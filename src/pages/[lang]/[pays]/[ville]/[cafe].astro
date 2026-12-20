@@ -80,7 +80,7 @@ const sourceLabel = (t: string) => t.replace(/\s*\(.*\)$/, '').replace('openstre
       {cafe.status === 'closed' && <p class="banner warn" role="status"><strong>Définitivement fermé.</strong> Cette fiche reste en ligne pour mémoire.</p>}
       {cafe.toConfirm && (
         <p class="banner confirm" role="note"><span>
-          <strong>Informations à confirmer.</strong> Cette fiche repose sur peu de sources récentes. Vérifiez avant de vous déplacer, et signalez-nous toute erreur : <a href={`mailto:contact@wheres.coffee?subject=${encodeURIComponent(`Fiche ${cafe.name}`)}`}>contact@wheres.coffee</a>.
+          <strong>Infos à confirmer.</strong> Une erreur ? <a href={`mailto:contact@wheres.coffee?subject=${encodeURIComponent(`Fiche ${cafe.name}`)}`}>contact@wheres.coffee</a>.
         </span></p>
       )}
 
@@ -103,7 +103,6 @@ const sourceLabel = (t: string) => t.replace(/\s*\(.*\)$/, '').replace('openstre
         <section class="block" aria-labelledby="spec">
           <h2 id="spec">Au comptoir</h2>
           <ul class="specs">{cafe.specialties.map((s) => <li>{s}</li>)}</ul>
-          <p class="small">D'après les canaux officiels du lieu et la presse citée ci-dessous.</p>
         </section>
       )}
 

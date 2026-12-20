@@ -31,7 +31,7 @@ const user = Astro.locals.user;
   <section class="hero wrap" aria-labelledby="hero-title">
     <p class="eyebrow">Guide indépendant · ville par ville</p>
     <h1 id="hero-title">Trouvez votre prochain café préféré.</h1>
-    <p class="lede">Une sélection de coffee shops, chaque adresse avec ses sources, et un passeport pour noter vos visites.</p>
+    <p class="lede">Les adresses où l’on boit bien, ville par ville. Et un passeport pour collectionner vos visites.</p>
 
     <form class="search" action={`/${lang}/explore/`} method="get" role="search">
       <label for="q" class="visually-hidden">Chercher une ville ou un café</label>
@@ -45,7 +45,7 @@ const user = Astro.locals.user;
       <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s-6.5-5.6-6.5-11a6.5 6.5 0 0 1 13 0c0 5.4-6.5 11-6.5 11z" /><circle cx="12" cy="10" r="2.3" /></svg>
       <span data-nearby-label>Autour de moi</span>
     </a>
-    <p class="hint" data-nearby-hint role="status">Votre position n'est demandée qu'au clic, une seule fois, et n'est jamais enregistrée.</p>
+    <p class="hint" data-nearby-hint role="status"></p>
   </section>
 
   <section class="cities wrap" aria-labelledby="cities-title">
@@ -90,7 +90,7 @@ const user = Astro.locals.user;
   <section class="passport wrap" aria-labelledby="passport-title">
     <div>
       <h2 id="passport-title">Votre passeport café</h2>
-      <p>Chaque visite consignée devient un tampon. Une ville complète, un carnet qui se remplit. Gratuit, et privé par défaut.</p>
+      <p>Chaque visite consignée devient un tampon. Une ville complète, un carnet qui se remplit.</p>
       <a class="btn btn-forest" href={user ? `/${lang}/passport/` : `/${lang}/connexion/?next=${encodeURIComponent(`/${lang}/passport/`)}`}>{user ? 'Ouvrir mon passeport' : 'Créer mon passeport'}</a>
     </div>
     <span class="stamp" aria-hidden="true"></span>

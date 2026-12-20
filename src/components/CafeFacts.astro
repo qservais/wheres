@@ -1,5 +1,4 @@
 ---
-import NotFilled from './NotFilled.astro';
 import type { CafeDetail } from '../domain/cafes';
 
 interface Props { cafe: CafeDetail }
@@ -38,7 +37,7 @@ const byDay = DAYS.map((label, i) => ({ label, slots: cafe.hours.filter((h) => h
             </tbody>
           </table>
         </>
-      ) : <NotFilled />}
+      ) : <span class="muted">—</span>}
       {cafe.exceptions.length > 0 && (
         <ul class="exceptions">
           {cafe.exceptions.map((e) => (
@@ -49,21 +48,12 @@ const byDay = DAYS.map((label, i) => ({ label, slots: cafe.hours.filter((h) => h
     </dd>
   </div>
 
-  <div class="row">
-    <dt>Site</dt>
-    <dd>{cafe.website ? <a href={cafe.website} rel="noopener" target="_blank">{host(cafe.website)}</a> : <NotFilled />}</dd>
-  </div>
-  <div class="row">
-    <dt>Instagram</dt>
-    <dd>{cafe.instagram ? <a href={cafe.instagram} rel="noopener" target="_blank">{handle(cafe.instagram)}</a> : <NotFilled />}</dd>
-  </div>
+  {cafe.website && <div class="row"><dt>Site</dt><dd><a href={cafe.website} rel="noopener" target="_blank">{host(cafe.website)}</a></dd></div>}
+  {cafe.instagram && <div class="row"><dt>Instagram</dt><dd><a href={cafe.instagram} rel="noopener" target="_blank">{handle(cafe.instagram)}</a></dd></div>}
   {cafe.facebook && (
     <div class="row"><dt>Facebook</dt><dd><a href={cafe.facebook} rel="noopener" target="_blank">Page officielle</a></dd></div>
   )}
-  <div class="row">
-    <dt>Téléphone</dt>
-    <dd>{cafe.phone ? <a href={`tel:${cafe.phone.replace(/\s/g, '')}`}>{cafe.phone}</a> : <NotFilled />}</dd>
-  </div>
+  {cafe.phone && <div class="row"><dt>Téléphone</dt><dd><a href={`tel:${cafe.phone.replace(/\s/g, '')}`}>{cafe.phone}</a></dd></div>}
   {cafe.priceNote && (
     <div class="row"><dt>Prix</dt><dd>{cafe.priceNote}</dd></div>
   )}

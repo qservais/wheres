@@ -14,10 +14,9 @@ export const CITY = {
   slug: 'liege', nameFr: 'Liège', lat: 50.6326, lon: 5.5797,
   introFr: [
     "Du centre historique aux Guillemins, Liège compte aujourd'hui des torréfacteurs qui travaillent sur place, des bars de spécialité qui indiquent l'origine de leurs grains, des adresses à brunch et des comptoirs à matcha, à côté des cafés de quartier.",
-    "Ce guide réunit 32 adresses. Chaque fiche décrit ce que le lieu propose d'après ses propres canaux et la presse locale, avec les sources et leur date de consultation. Les adresses sont classées par ordre alphabétique, sans note.",
   ].join('\n\n'),
   methodFr: [
-    "Recensement réalisé le 20 décembre 2026 à partir de sources ouvertes et officielles : OpenStreetMap (données ODbL) pour l'emplacement, les sites et réseaux sociaux officiels des établissements pour l'offre et les horaires, la presse et les guides locaux (ELLE Belgique, European Coffee Trip, office du tourisme) pour recouper. Aucune donnée n'est copiée depuis Google.",
+    "Les fiches s'appuient sur des sources ouvertes et officielles : OpenStreetMap (données ODbL) pour l'emplacement, les sites et réseaux sociaux officiels des établissements pour l'offre et les horaires, la presse et les guides locaux (ELLE Belgique, European Coffee Trip, office du tourisme) pour recouper. Aucune donnée n'est copiée depuis Google.",
     "Nous retenons les lieux où le café est au centre de l'offre : coffee shops, bars de spécialité, torréfacteurs avec comptoir, et quelques cafés de quartier cités par la presse. Les textes décrivent ce que chaque adresse annonce et ce que les sources rapportent ; ils ne reposent pas sur une dégustation de notre part.",
     "Une fiche marquée « Informations à confirmer » s'appuie sur trop peu de sources récentes : elle reste visible, mais vérifiez avant de vous déplacer. Une erreur, une fermeture ? Écrivez à contact@wheres.coffee.",
   ].join('\n\n'),

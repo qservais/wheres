@@ -57,7 +57,7 @@ const remaining = progress ? progress.total - progress.visited : 0;
     <nav class="crumbs" aria-label="Fil d'Ariane"><a href={`/${lang}/`}>Accueil</a><span aria-hidden="true">/</span><span>{city.countryName}</span></nav>
     <p class="eyebrow">Guide · {city.countryName}</p>
     <h1>Les meilleurs cafés de <span class="city">{city.nameFr}</span></h1>
-    <p class="byline">Par {author} · mis à jour le {fmt(city.updatedAt)} · {cafes.length} adresses</p>
+    <p class="byline">{cafes.length} adresses</p>
   </header>
 
   {progress && (
@@ -98,19 +98,17 @@ const remaining = progress ? progress.total - progress.visited : 0;
   <section class="all wrap" aria-labelledby="all-title">
     <div class="all-head">
       <h2 id="all-title">Toutes les adresses</h2>
-      <p>Par ordre alphabétique. Ce n'est pas un classement.</p>
     </div>
     <ol class="list" role="list">
       {cafes.map((c, i) => <li id={c.slug}><CafeCard cafe={c} href={`${cityPath}${c.slug}/`} index={i + 1} visited={visited.has(c.id)} /></li>)}
     </ol>
   </section>
 
-  <section class="method wrap" id="methode" aria-labelledby="method-title">
-    <h2 id="method-title">Notre méthode</h2>
+  <details class="method wrap" id="methode">
+    <summary>Comment on choisit les adresses</summary>
     {paras(city.methodFr).map((p) => <p>{frTypo(p)}</p>)}
-    <p class="sign">— {author}, {fmt(city.updatedAt)}</p>
     <PhotoCredit notice />
-  </section>
+  </details>
 </Base>
 
 <style>

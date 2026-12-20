@@ -10,18 +10,14 @@ const { placeId } = Astro.props;
 const key = env.PUBLIC_GOOGLE_MAPS_BROWSER_KEY ?? '';
 const available = Boolean(placeId && key);
 ---
+{available && (
 <section class="gplace" aria-labelledby="gplace-title" data-gplace data-place-id={placeId ?? ''} data-key={key}>
   <h2 id="gplace-title" class="gplace-title">Horaires selon Google</h2>
-  {available ? (
-    <>
-      <button type="button" class="btn btn-ghost" data-gplace-open aria-expanded="false">Voir les horaires Google</button>
-      <p class="gplace-status" data-gplace-status role="status" aria-live="polite"></p>
-      <div class="gplace-slot" data-gplace-slot hidden></div>
-    </>
-  ) : (
-    <p class="gplace-status">Horaires Google indisponibles</p>
-  )}
+  <button type="button" class="btn btn-ghost" data-gplace-open aria-expanded="false">Voir les horaires Google</button>
+  <p class="gplace-status" data-gplace-status role="status" aria-live="polite"></p>
+  <div class="gplace-slot" data-gplace-slot hidden></div>
 </section>
+)}
 
 <script>
   const UNAVAILABLE = 'Horaires Google indisponibles';
