@@ -442,7 +442,7 @@
     ],
     "indices_teletravail_terrasse_accessibilite_chiens": null,
     "horaires_officiels": null,
-    "resume_factuel": "Boutique de torréfaction artisanale fondée en 1970, transmise de génération en génération. Une seconde adresse existe rue Saint-Adalbert 20. Le site officiel vend aussi les cafés en ligne.",
+    "resume_factuel": "Boutique de torréfaction artisanale fondée en 1970, transmise de génération en génération. La maison a deux boutiques à Liège : place Cockerill 16 et rue Saint-Adalbert 20. Le site officiel vend aussi les cafés en ligne.",
     "photos_candidates": [
       {
         "url_page_source": "https://cafesmeers.be/",
@@ -465,7 +465,8 @@
     ],
     "statut": "ouvert_probable",
     "score_pertinence": 4,
-    "motif_pertinence": "Torréfacteur liégeois historique ; la possibilité de consommer sur place est à confirmer."
+    "motif_pertinence": "Torréfacteur liégeois historique ; la possibilité de consommer sur place est à confirmer.",
+    "telephone": "+32 4 223 02 32"
   },
   {
     "slug": "grand-maison",
@@ -1110,7 +1111,7 @@
     "lon": 5.580995,
     "source_coords": "geocodage-nominatim",
     "site": "https://torrefactory.coffee/",
-    "instagram": "https://www.instagram.com/latorrefactory/",
+    "instagram": "https://www.instagram.com/torrefactory/",
     "facebook": "https://www.facebook.com/torrefactory",
     "specialites": [
       "specialty coffee",

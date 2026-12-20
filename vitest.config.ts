@@ -15,6 +15,7 @@ export default defineConfig({
           TEST_MIGRATIONS: await readD1Migrations(path.join(import.meta.dirname, 'migrations')),
           PUBLIC_SITE_URL: 'https://wheres.coffee',
           BETTER_AUTH_SECRET: 'test-secret-not-for-prod-0123456789abcdef',
+          LIKE_SALT: 'test-like-salt',
         },
       },
     })),
