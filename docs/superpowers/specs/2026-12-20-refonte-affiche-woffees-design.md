@@ -103,3 +103,42 @@ Chaque ville a sa planche de timbres. Les badges sont des timbres de la ville, q
 ## Hors périmètre
 
 Paiement réel, offres créées par les cafés eux-mêmes, notifications push, commentaires publics.
+
+## Passe UX et animation (retours de Quentin du 20/12, soir)
+
+- **Crédits photo** : ils sortent de dessous les photos et vont uniquement dans le volet « Sources et crédits » de la fiche. Aucun crédit sur les cartes, l'accueil ni la page ville. La mention légale (photos appartenant aux cafés, retrait sur demande) reste dans ce volet et dans les mentions légales.
+- **Barre d'actions du bas** : aujourd'hui, la barre « À visiter / J'y suis allé » est empilée sur la barre d'onglets, avec deux rangées de bordures épaisses. Il faut repenser ces deux barres comme un seul ensemble cohérent.
+- **En-tête collant sur mobile**, compact au défilement.
+- **Animation et micro-interactions partout**, sans tomber dans les signes de design IA listés plus bas :
+  - pulsation pour confirmer une action ;
+  - un élément qui s'agrandit sur place plutôt que d'ouvrir autre chose ;
+  - icônes qui se remplacent en fondu avec un flou ;
+  - effet élastique en bout de défilement ;
+  - révélations par masque ;
+  - mettre en scène l'élément sur lequel on agit ;
+  - loi de Fitts (cibles proches du pouce, de 44 px au moins) ;
+  - loi de Hick (moins de choix à la fois) ;
+  - seuil de Doherty (réponse en moins de 400 ms, interface optimiste).
+- **À éviter** (« 20 signes qu'un design est fait par IA ») :
+  - flèches sur chaque bouton ;
+  - petits points entre les mots (« CAFÉ · LIÈGE ») ;
+  - surtitres en série ;
+  - un mot en italique dans le titre ;
+  - icônes étincelles ;
+  - tout mettre dans des cartes ;
+  - le mot « calme » ou « quiet » ;
+  - sections numérotées ;
+  - points verts qui pulsent ;
+  - halos flous ;
+  - Instrument Serif ;
+  - bordure gauche colorée ;
+  - trois cartes à icône en rangée ;
+  - pastilles au-dessus du titre ;
+  - le mot « vrai » ou « real » ;
+  - chiffres inventés ;
+  - phrases de deux mots ;
+  - sections qui apparaissent en fondu au défilement ;
+  - effet de trame (dithering).
+  
+  Le papier crème reste : c'est le support de la marque, assumé (papier quadrillé, scotch).
+- **La carte** : il doit être évident que chaque section se déplie (chevron qui tourne, nombre d'articles, ligne touchable entière). Le dépliage est animé avec une hauteur interpolée.
