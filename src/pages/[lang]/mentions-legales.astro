@@ -1,0 +1,27 @@
+---
+import Legal from '../../layouts/Legal.astro';
+import { isPublishedLang } from '../../lib/i18n';
+
+const { lang } = Astro.params;
+if (!isPublishedLang(lang)) return new Response(null, { status: 404 });
+---
+<Legal lang={lang} title="Mentions légales" description="Éditeur, hébergeur, crédits photos et attributions de Where's Coffee?." updated="20 décembre 2026">
+  <h2>Éditeur</h2>
+  <p>Where's Coffee? est édité par Quentin Servais, personne physique.<br />
+  Contact : <a href="mailto:contact@wheres.coffee">contact@wheres.coffee</a></p>
+
+  <h2>Hébergement</h2>
+  <p>Le site, sa base de données et ses fichiers sont hébergés par Cloudflare, Inc., 101 Townsend St, San Francisco, CA 94107, États-Unis (<a href="https://www.cloudflare.com/">cloudflare.com</a>).</p>
+
+  <h2>Photos</h2>
+  <p>Les photos des établissements proviennent de leurs sites officiels et de leurs réseaux sociaux. Chacune est créditée et sourcée (adresse d'origine, compte, date de récupération). Elles appartiennent à leurs auteurs et sont utilisées uniquement pour mettre le café en avant. Un simple e-mail à <a href="mailto:contact@wheres.coffee">contact@wheres.coffee</a> suffit pour obtenir leur retrait.</p>
+
+  <h2>Cartes et données tierces</h2>
+  <ul>
+    <li>Fond de carte : données © les contributeurs d'<a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> (licence ODbL), tuiles <a href="https://openfreemap.org/">OpenFreeMap</a>. Les positions des cafés sont les nôtres.</li>
+    <li>Le bloc « Horaires selon Google » est fourni par Google (Places UI Kit) et ne se charge que si vous le demandez. Ses informations restent celles de Google : nous ne les copions ni ne les stockons.</li>
+  </ul>
+
+  <h2>Contenus</h2>
+  <p>Les textes éditoriaux, le logo et l'identité visuelle de Where's Coffee? sont protégés. Les marques et noms des établissements appartiennent à leurs titulaires. Une erreur sur une fiche ? Écrivez-nous, nous corrigeons.</p>
+</Legal>

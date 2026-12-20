@@ -1,0 +1,64 @@
+import { env } from 'cloudflare:workers';
+import { applyD1Migrations } from 'cloudflare:test';
+import { beforeAll, describe, expect, it } from 'vitest';
+import { getDb } from '../../src/db/client';
+import * as schema from '../../src/db/schema';
+import { logAudit } from '../../src/domain/audit';
+import { POST as deletePOST } from '../../src/pages/api/account/delete';
+import { GET as exportGET } from '../../src/pages/api/account/export';
+
+const db = getDb(env);
+const now = new Date('2026-12-20T12:00:00Z');
+// Astro.locals.user mocké : le middleware Better Auth (Task 6) le posera en vrai.
+const ctx = (user: { id: string } | null) => ({ locals: { user }, redirect: (to: string, status: number) => new Response(null, { status, headers: { Location: to } }) }) as never;
+
+beforeAll(async () => {
+  await applyD1Migrations(env.DB, env.TEST_MIGRATIONS);
+  await db.insert(schema.countries).values({ id: 'c1', slug: 'belgique', nameFr: 'Belgique', currency: 'EUR' });
+  await db.insert(schema.cities).values({ id: 'ci1', countryId: 'c1', slug: 'liege', nameFr: 'Liège', lat: 50.63, lon: 5.57, updatedAt: now });
+  await db.insert(schema.cafes).values({ id: 'k1', cityId: 'ci1', slug: 'k1', name: 'K1', address: 'x', lat: 50.6, lon: 5.5, createdAt: now, updatedAt: now });
+  for (const id of ['u1', 'u2']) await db.insert(schema.user).values({ id, name: id, email: `${id}@example.com`, createdAt: now, updatedAt: now });
+  await db.insert(schema.session).values({ id: 's1', userId: 'u1', token: 't1', expiresAt: new Date('2027-01-01'), createdAt: now, updatedAt: now });
+  await db.insert(schema.favorites).values({ userId: 'u1', cafeId: 'k1', createdAt: now });
+  await db.insert(schema.visits).values([
+    { id: 'v1', userId: 'u1', cafeId: 'k1', visitedOn: '2026-12-19', notePrivate: 'bon flat white', photoR2Key: 'visits/u1/a.webp', createdAt: now },
+    { id: 'v2', userId: 'u2', cafeId: 'k1', visitedOn: '2026-12-19', photoR2Key: 'visits/u2/b.webp', createdAt: now },
+  ]);
+  await db.insert(schema.userBadges).values({ userId: 'u1', badgeId: 'first-sip', ruleVersion: 1, awardedAt: now });
+  await env.MEDIA.put('visits/u1/a.webp', 'a');
+  await env.MEDIA.put('visits/u1/orpheline.webp', 'o');
+  await env.MEDIA.put('visits/u2/b.webp', 'b');
+  await logAudit(db, 'u1', 'cafe.edit', 'cafe', 'k1', { field: 'phone' });
+});
+
+describe('compte', () => {
+  it('sans session : 401', async () => {
+    expect((await exportGET(ctx(null))).status).toBe(401);
+    expect((await deletePOST(ctx(null))).status).toBe(401);
+  });
+
+  it('l’export renvoie profil, favoris, visites et badges', async () => {
+    const res = await exportGET(ctx({ id: 'u1' }));
+    expect(res.headers.get('Cache-Control')).toBe('private, no-store');
+    const data = await res.json() as Record<string, any>;
+    expect(data.profile).toMatchObject({ id: 'u1', email: 'u1@example.com' });
+    expect(data.favorites).toEqual([expect.objectContaining({ cafeId: 'k1' })]);
+    expect(data.visits).toEqual([expect.objectContaining({ id: 'v1', notePrivate: 'bon flat white' })]);
+    expect(data.badges).toEqual([expect.objectContaining({ badgeId: 'first-sip' })]);
+  });
+
+  it('la suppression efface utilisateur, visites, photos R2, sessions et anonymise le journal', async () => {
+    const res = await deletePOST(ctx({ id: 'u1' }));
+    expect(res.status).toBe(303);
+    expect(await db.select().from(schema.user)).toEqual([expect.objectContaining({ id: 'u2' })]);
+    expect((await db.select().from(schema.visits)).map((v) => v.id)).toEqual(['v2']);
+    expect(await db.select().from(schema.session)).toHaveLength(0);
+    expect(await db.select().from(schema.favorites)).toHaveLength(0);
+    expect(await db.select().from(schema.userBadges)).toHaveLength(0);
+    expect(await env.MEDIA.get('visits/u1/a.webp')).toBeNull();
+    expect(await env.MEDIA.get('visits/u1/orpheline.webp')).toBeNull();
+    expect(await env.MEDIA.get('visits/u2/b.webp')).not.toBeNull();
+    const [a] = await db.select().from(schema.auditLog);
+    expect(a.actorId).toBeNull();
+  });
+});

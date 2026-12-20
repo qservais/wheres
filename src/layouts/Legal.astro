@@ -1,0 +1,28 @@
+---
+// Gabarit des pages de texte (légal, méthode) : Base + prose lisible.
+import Base from './Base.astro';
+import type { Lang } from '../lib/i18n';
+
+export interface Props { lang: Lang; title: string; description: string; updated: string }
+const { lang, title, description, updated } = Astro.props;
+const canonical = new URL(Astro.url.pathname, Astro.site).href;
+---
+<Base lang={lang} title={title} description={description} canonical={canonical}>
+  <article class="prose wrap">
+    <h1>{title}</h1>
+    <p class="updated">Mise à jour : {updated}</p>
+    <slot />
+  </article>
+</Base>
+
+<style>
+  .prose { max-width: 42rem; padding-block: var(--s-5) var(--s-8); line-height: 1.6; }
+  .prose h1 { font-family: var(--font-display); font-size: var(--fs-xl); margin: 0 0 var(--s-2); }
+  .prose :global(h2) { font-family: var(--font-display); font-size: var(--fs-lg); margin: var(--s-6) 0 var(--s-2); }
+  .prose :global(p), .prose :global(li) { font-size: var(--fs-md); }
+  .prose :global(ul) { padding-left: 1.25rem; }
+  .prose :global(a) { color: var(--forest); text-decoration-thickness: 1px; text-underline-offset: 3px; }
+  .prose :global(table) { width: 100%; border-collapse: collapse; font-size: var(--fs-sm); }
+  .prose :global(th), .prose :global(td) { text-align: left; vertical-align: top; padding: var(--s-2); border-bottom: 1px solid var(--line); }
+  .updated { color: var(--muted); font-size: var(--fs-sm); margin: 0 0 var(--s-5); }
+</style>
