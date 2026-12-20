@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="fr"><head><meta charset="utf-8"><title>Where’s Coffee? — planche de marque</title>
+<style>
+  body{margin:0;font:13px/1.4 system-ui,sans-serif;color:#25251D;background:#fff}
+  h1{font-size:18px;margin:20px 24px 4px} h2{font-size:12px;letter-spacing:.12em;text-transform:uppercase;margin:0 0 10px;opacity:.7}
+  section{display:grid;grid-template-columns:1fr 1fr}
+  .pane{padding:20px 24px;border-top:1px solid #0001}
+  .light{background:#F5E9D4}.dark{background:#143D25;color:#F5E9D4}
+  .row{display:flex;align-items:flex-end;gap:18px;flex-wrap:wrap}
+  figure{margin:0;text-align:center} figcaption{font-size:10px;opacity:.6;margin-top:4px}
+  img{display:block} .px{image-rendering:pixelated}
+  .mono{color:#25251D}.dark .mono{color:#F5E9D4}
+</style></head><body>
+<h1>Where’s Coffee? — planche de marque (générée par scripts/vectorize-brand.mjs)</h1>
+<div id="root"></div>
+<script>
+const B='../public/brand/';
+const rows=[
+ ['Wordmark 6C (forêt / crème)',f=>f==='light'?'logo-6c.svg':'logo-6c-cream.svg',[64,96,160,256,512],'w'],
+ ['Wordmark mono (currentColor, inline)','mono',[64,128,256],'w'],
+ ['Compact (tuile W + une ligne)',f=>f==='light'?'logo-compact.svg':'logo-compact-cream.svg',[24,32,48,64],'h'],
+ ['Monogramme W',f=>f==='light'?'w.svg':'w-cream.svg',[16,24,32,64,128,256],'w'],
+ ['Favicon SVG',()=> 'favicon.svg',[16,24,32,48,64,128],'w'],
+ ['PNG favicon-32 · apple 180 · icon 192 · 512 · maskable 512',null,null],
+ ['Marqueurs carte (normal / visité)',null,null],
+ ['Tampons (Liège / gabarit)',null,null],
+];
+const root=document.getElementById('root');
+for(const [title,file,sizes,dim] of rows){
+  const s=document.createElement('section');
+  for(const f of ['light','dark']){
+    const p=document.createElement('div');p.className='pane '+f;p.innerHTML=`<h2>${title}</h2>`;
+    const r=document.createElement('div');r.className='row';
+    const add=(src,w,h,cap,cls='')=>{r.insertAdjacentHTML('beforeend',`<figure><img class="${cls}" src="${B+src}" ${w?`width="${w}"`:''} ${h?`height="${h}"`:''}><figcaption>${cap}</figcaption></figure>`)};
+    if(file==='mono'){ fetch(B+'logo-6c-mono.svg').then(x=>x.text()).then(t=>{for(const z of sizes) r.insertAdjacentHTML('beforeend',`<figure class="mono"><div style="width:${z}px">${t}</div><figcaption>${z}px</figcaption></figure>`)}) }
+    else if(file) for(const z of sizes) add(file(f),dim==='w'?z:0,dim==='h'?z:0,z+'px');
+    else if(title.startsWith('PNG')){add('favicon-32.png',32,32,'32');add('favicon-180.png',90,90,'180 (½)');add('icon-192.png',96,96,'192 (½)');add('icon-512.png',128,128,'512 (¼)');r.insertAdjacentHTML('beforeend',`<figure><img src="${B}icon-maskable-512.png" width="128" style="clip-path:circle(40%)"><figcaption>maskable (masque cercle)</figcaption></figure>`)}
+    else if(title.startsWith('Marq')){for(const z of [24,36,48,72]){add('marker.svg',z,0,z+'px');}for(const z of [36,48,72]) add('marker-visited.svg',z,0,'visité '+z)}
+    else {add('stamp-liege.svg',96,0,'96');add('stamp-liege.svg',180,0,'180');add('stamp-template.svg',180,0,'gabarit (placeholders)')}
+    p.append(r);s.append(p);
+  }
+  root.append(s);
+}
+</script>
+<section><div class="pane light" style="grid-column:1/3"><h2>Open Graph 1200×630 (½)</h2><img src="../public/brand/og-default.png" width="600"></div></section>
+</body></html>
