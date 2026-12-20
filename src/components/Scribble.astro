@@ -1,0 +1,37 @@
+---
+// Trait dessiné à la main (flèche, soulignement, entourage, étoile) : décor de carnet, toujours aria-hidden.
+// Le trait se dessine une fois au chargement ; sans animation (prefers-reduced-motion), il est simplement là.
+interface Props {
+  kind: 'arrow-down' | 'arrow-left' | 'underline' | 'circle' | 'star';
+  class?: string;
+  /** Retourne le dessin horizontalement (flèche vers la droite, etc.). */
+  flip?: boolean;
+  /** Délai avant le tracé, en secondes. */
+  delay?: number;
+}
+const { kind, class: cls, flip = false, delay = 0.35 } = Astro.props;
+// Tracés volontairement irréguliers : pas de courbe parfaite, des départs et des fins qui débordent.
+const shapes: Record<Props['kind'], { box: string; d: string[] }> = {
+  'arrow-down': { box: '0 0 60 84', d: ['M50 4c-14 4-31 15-34 33-3 16 5 28 9 41', 'M13 66c4 4 8 9 12 13 3-6 6-11 10-15'] },
+  'arrow-left': { box: '0 0 84 32', d: ['M80 19c-14-7-33-3-49-4-9 0-17-1-24-2', 'M17 4C13 8 9 11 5 13c5 3 10 7 13 13'] },
+  underline: { box: '0 0 200 18', d: ['M3 11c38-6 84-6 126-3 24 2 47 3 68-4', 'M24 15c46-5 99-5 151-3'] },
+  circle: { box: '0 0 200 84', d: ['M152 9C108-1 24 7 9 38c-11 25 74 42 148 34 41-5 44-37 13-52-14-7-33-10-52-11'] },
+  star: { box: '0 0 40 40', d: ['M20 3l4 13 15 0-12 9 5 13-12-8-11 9 4-14L2 16l15-1z'] },
+};
+const s = shapes[kind];
+---
+<svg class:list={['scribble', kind, cls, { flip }]} viewBox={s.box} aria-hidden="true" focusable="false" style={`--d:${delay}s`}>
+  {s.d.map((d, i) => <path d={d} pathLength="1" style={`--i:${i}`} />)}
+</svg>
+
+<style>
+  .scribble { overflow: visible; color: var(--orange-text); }
+  .scribble path {
+    fill: none; stroke: currentColor; stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round;
+    vector-effect: non-scaling-stroke; stroke-dasharray: 1;
+    animation: draw .55s cubic-bezier(0.65, 0, 0.35, 1) both; animation-delay: calc(var(--d) + var(--i) * .4s);
+  }
+  .star path { fill: currentColor; fill-opacity: .18; }
+  .flip { scale: -1 1; }
+  @keyframes draw { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+</style>

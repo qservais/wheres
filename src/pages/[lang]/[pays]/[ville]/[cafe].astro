@@ -10,7 +10,8 @@ import PhotoCredit from '../../../../components/PhotoCredit.astro';
 import Regulars from '../../../../components/Regulars.astro';
 import Reviews from '../../../../components/Reviews.astro';
 import { getDb } from '../../../../db/client';
-import { frTypo, getCafe, getCity, listPublishedCafes, photoUrl, tagLabel } from '../../../../domain/cafes';
+import Scribble from '../../../../components/Scribble.astro';
+import { ENVIES, frTypo, getCafe, getCity, listPublishedCafes, photoUrl, tagLabel } from '../../../../domain/cafes';
 import { cityProgress } from '../../../../domain/collection';
 import { haversineMeters } from '../../../../lib/geo';
 import CafeMenu from '../../../../components/CafeMenu.astro';
@@ -41,6 +42,8 @@ const tags = cafe.tags.slice(0, 3).map(tagLabel);
 const sources = [...new Map(cafe.sources.map((s) => [s.url, s])).values()];
 const tones = ['forest', 'ink', 'orange', 'forest', 'ink'] as const;
 const tone = tones[[...cafe.slug].reduce((n, ch) => n + ch.charCodeAt(0), 0) % tones.length]; // même aplat que la carte
+// Note en marge : l'envie à laquelle le café répond, tirée de ses tags (rien d'inventé).
+const margin = ENVIES.find((e) => cafe.tags.includes(e.tag))?.title.toLocaleLowerCase('fr');
 const sourceLabel = (t: string) => t.replace(/\s*\(.*\)$/, '').replace('openstreetmap', 'OpenStreetMap');
 ---
 <Base
@@ -87,6 +90,7 @@ const sourceLabel = (t: string) => t.replace(/\s*\(.*\)$/, '').replace('openstre
       <header class="head wrap">
         <h1>{cafe.name}</h1>
         <span class="like" data-like-slot data-cafe-id={cafe.id} data-cafe-name={cafe.name}></span>
+        {margin && <p class="h-note" aria-hidden="true"><Scribble kind="arrow-left" class="h-arrow" delay={0.5} /><span class="hand">{margin}</span></p>}
         <p class="addr">{cafe.address}</p>
         {tags.length > 0 && <ul class="tags" aria-label="Repères">{tags.map((t) => <li>{t}</li>)}</ul>}
       </header>
@@ -188,6 +192,9 @@ const sourceLabel = (t: string) => t.replace(/\s*\(.*\)$/, '').replace('openstre
   .head { display: grid; grid-template-columns: 1fr auto; align-items: start; column-gap: var(--s-3); }
   .head h1 { font-size: clamp(3rem, 1.4rem + 8vw, 5.5rem); line-height: .95; }
   .like:empty { display: none; }
+  .h-note { grid-column: 1 / -1; display: flex; align-items: center; gap: var(--s-2); margin: var(--s-2) 0 0; }
+  .h-note .hand { font-size: 1.625rem; }
+  .h-note :global(.h-arrow) { width: 2.75rem; height: auto; flex: none; rotate: 35deg; translate: 0 -.5rem; }
   .addr { grid-column: 1 / -1; margin: var(--s-3) 0 0; font-weight: 500; }
   .tags { grid-column: 1 / -1; list-style: none; padding: 0; margin: var(--s-4) 0 0; display: flex; flex-wrap: wrap; gap: var(--s-2); }
   .tags li { font-size: var(--fs-sm); font-weight: 600; padding: 6px 10px; border: var(--rule); }

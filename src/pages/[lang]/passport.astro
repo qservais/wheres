@@ -8,6 +8,8 @@ import { requireUser } from '../../auth/guards';
 import { getDb } from '../../db/client';
 import { cities, collections, countries } from '../../db/schema';
 import BadgeBoard from '../../components/BadgeBoard.astro';
+import RansomTitle from '../../components/RansomTitle.astro';
+import Scribble from '../../components/Scribble.astro';
 import { evaluateBadges, listUserBadges } from '../../domain/badges';
 import { myRedemptions } from '../../domain/shop';
 import { ledger } from '../../domain/woffees';
@@ -82,6 +84,7 @@ const ovalDate = (d: string) => new Date(`${d}T12:00:00Z`).toLocaleDateString('f
         <h1>Passeport café</h1>
         {firstName && <p class="holder">{firstName}</p>}
       </div>
+      <p class="cover-note" aria-hidden="true"><Scribble kind="star" class="cover-star" delay={0.6} /><span class="hand">à remplir café après café</span></p>
     </header>
 
     <section class="page id-page" aria-label="Résumé">
@@ -123,7 +126,7 @@ const ovalDate = (d: string) => new Date(`${d}T12:00:00Z`).toLocaleDateString('f
     </section>
 
     <section class="page" aria-labelledby="badges">
-      <h2 id="badges">Timbres</h2>
+      <RansomTitle id="badges" text="Timbres" />
       <div data-badge-slot><BadgeBoard progress={progress} info={info} held={heldIds} /></div>
       <p class="rule">Chaque café compte une fois. Le timbre Local Legend demande des visites confirmées sur place. Chaque timbre obtenu rapporte 50 woffees.</p>
       <span class="folio" aria-hidden="true">3</span>
@@ -190,6 +193,11 @@ const ovalDate = (d: string) => new Date(`${d}T12:00:00Z`).toLocaleDateString('f
   }
   .cover-in { display: grid; justify-items: center; text-align: center; gap: var(--s-3); }
   .cover h1 { color: var(--paper); font-size: clamp(3rem, 1.5rem + 7vw, 4.5rem); line-height: .92; }
+  .cover-note { display: flex; align-items: center; gap: var(--s-2); justify-content: flex-end; margin: var(--s-4) 0 0; }
+  .cover-note .hand { color: var(--paper); font-size: 1.5rem; }
+  .cover-note :global(.cover-star) { width: 1.75rem; height: auto; flex: none; color: var(--orange); }
+  .cover-note :global(.cover-star path) { fill-opacity: .85; }
+  .page :global(.ransom) { margin-bottom: var(--s-5); --ransom-size: clamp(2.25rem, 1.6rem + 3vw, 3rem); }
   .holder { margin: 0; font-weight: 600; letter-spacing: .04em; }
   .seal {
     width: 76px; height: 76px; border-radius: 50%; display: grid; place-items: center;

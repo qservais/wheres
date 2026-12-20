@@ -1,0 +1,73 @@
+---
+// Titre en lettres découpées façon magazine : chaque lettre a sa police, son fond, sa casse et son angle.
+// Tirage déterministe (graine = le texte) : même rendu à chaque requête, rien ne bouge à l'hydratation.
+// À garder rare : trois ou quatre titres de section sur tout le site.
+interface Props {
+  text: string;
+  as?: 'h1' | 'h2' | 'h3';
+  id?: string;
+  class?: string;
+}
+const { text, as: Tag = 'h2', id, class: cls } = Astro.props;
+
+// Découpes disponibles : chaque paire fond/encre passe AA en grand texte (≥ 3:1).
+const cuts = [
+  { f: 'anton', bg: 'var(--ink)', fg: 'var(--paper)', up: true },
+  { f: 'retro', bg: 'var(--orange)', fg: 'var(--ink)', up: true },
+  { f: 'serif', bg: 'var(--paper-hi)', fg: 'var(--ink)', up: false },
+  { f: 'marker', bg: 'var(--forest)', fg: 'var(--paper)', up: false },
+  { f: 'grot', bg: 'var(--paper)', fg: 'var(--ink)', up: true },
+  { f: 'anton', bg: 'var(--forest)', fg: 'var(--paper)', up: true },
+  { f: 'serif', bg: '#F3E3A6', fg: 'var(--ink)', up: true },
+  { f: 'retro', bg: 'var(--ink)', fg: 'var(--orange)', up: false },
+] as const;
+
+// mulberry32 sur un hash FNV du texte : petit, stable, sans dépendance.
+let h = 2166136261;
+for (const ch of text) h = Math.imul(h ^ ch.codePointAt(0)!, 16777619);
+const rand = () => {
+  h = (h + 0x6d2b79f5) | 0;
+  let t = Math.imul(h ^ (h >>> 15), 1 | h);
+  t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+  return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+};
+let prev = -1;
+const words = text.split(/\s+/).filter(Boolean).map((w) =>
+  [...w].map((ch) => {
+    let k = Math.floor(rand() * cuts.length);
+    if (k === prev) k = (k + 1 + Math.floor(rand() * (cuts.length - 1))) % cuts.length; // jamais deux découpes identiques côte à côte
+    prev = k;
+    const c = cuts[k];
+    const rot = (rand() * 12 - 6).toFixed(1);
+    const y = (rand() * 0.12 - 0.06).toFixed(2);
+    const size = (0.88 + rand() * 0.24).toFixed(2);
+    return { ch: c.up ? ch.toLocaleUpperCase('fr') : ch.toLocaleLowerCase('fr'), c, style: `--bg:${c.bg};--fg:${c.fg};--r:${rot}deg;--y:${y}em;--s:${size}` };
+  }),
+);
+---
+<Tag id={id} class:list={['ransom', cls]} aria-label={text}>
+  {words.map((w) => (
+    <span class="word" aria-hidden="true">{w.map((l) => <span class:list={['cut', l.c.f]} style={l.style}>{l.ch}</span>)}</span>
+  ))}
+</Tag>
+
+<style>
+  .ransom {
+    display: flex; flex-wrap: wrap; align-items: center; gap: .18em .32em;
+    font-size: var(--ransom-size, clamp(2.5rem, 1.6rem + 4vw, 3.5rem)); line-height: 1;
+    text-transform: none; text-wrap: wrap;
+  }
+  .word { display: inline-flex; align-items: center; gap: .04em; white-space: nowrap; }
+  .cut {
+    display: inline-grid; place-items: center; min-width: .62em; padding: .08em .1em .04em;
+    background: var(--bg); color: var(--fg);
+    font-size: calc(var(--s) * 1em); line-height: 1;
+    rotate: var(--r); translate: 0 var(--y);
+    box-shadow: 0 0 0 1px var(--ransom-edge, color-mix(in oklab, var(--ink) 35%, transparent));
+  }
+  .anton { font-family: var(--font-display); }
+  .retro { font-family: var(--font-retro); }
+  .serif { font-family: Georgia, 'Times New Roman', ui-serif, serif; font-style: italic; font-weight: 700; }
+  .marker { font-family: var(--font-hand); padding-top: .14em; }
+  .grot { font-family: var(--font-ui); font-weight: 900; font-feature-settings: 'cv08'; font-size: calc(var(--s) * .82em); }
+</style>

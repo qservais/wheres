@@ -3,6 +3,7 @@
 import { env } from 'cloudflare:workers';
 import { getDb } from '../db/client';
 import { cafeRegulars } from '../domain/leaderboard';
+import RansomTitle from './RansomTitle.astro';
 
 interface Props { cafeId: string }
 const { cafeId } = Astro.props;
@@ -12,7 +13,7 @@ const days = (n: number) => `${n} visite${n > 1 ? 's' : ''}`;
 const ord = (n: number) => (n === 1 ? '1er' : `${n}e`);
 ---
 <section class="regulars wrap" aria-labelledby="hab-t">
-  <h2 id="hab-t" class="reveal">Les habitués</h2>
+  <RansomTitle id="hab-t" text="Les habitués" />
   {crown ? (
     <a class="crown" href={`/fr/membres/${crown.handle}/`}>
       <svg viewBox="0 0 40 28" width="40" height="28" aria-hidden="true"><path d="M3 24h34M4 20 2 6l10 7 8-11 8 11 10-7-2 14z" /></svg>
@@ -42,7 +43,7 @@ const ord = (n: number) => (n === 1 ? '1er' : `${n}e`);
 
 <style>
   .regulars { margin-top: var(--s-7); display: grid; gap: var(--s-3); }
-  h2 { font-size: var(--fs-xl); margin-bottom: var(--s-1); }
+  .regulars :global(.ransom) { margin-bottom: var(--s-2); }
   .crown { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: var(--s-3); padding: var(--s-4); background: var(--orange); color: var(--ink); text-decoration: none; border: var(--rule); }
   .crown svg path { fill: var(--ink); stroke: var(--ink); stroke-width: 1.5; stroke-linejoin: round; }
   .crown span { display: grid; font: 400 clamp(1.75rem, 1rem + 4vw, 2.5rem)/1 var(--font-display); text-transform: uppercase; overflow-wrap: anywhere; }

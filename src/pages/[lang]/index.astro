@@ -3,6 +3,8 @@ import { env } from 'cloudflare:workers';
 import Base from '../../layouts/Base.astro';
 import CafeCard from '../../components/CafeCard.astro';
 import PhotoCredit from '../../components/PhotoCredit.astro';
+import RansomTitle from '../../components/RansomTitle.astro';
+import Scribble from '../../components/Scribble.astro';
 import { getDb } from '../../db/client';
 import { enviesFor, listCities, listPublishedCafes, photoUrl } from '../../domain/cafes';
 import { isPublishedLang } from '../../lib/i18n';
@@ -34,9 +36,11 @@ const grid = picks.slice(0, picks.length - (picks.length % 2));
   canonical={canonical}
   jsonLd={[jsonLdWebSite()]}
 >
-  <section class="hero" aria-labelledby="hero-title">
+  <section class="hero paper-grid" aria-labelledby="hero-title">
     <h1 id="hero-title" class="wrap">Trouvez votre prochain café préféré.</h1>
+    <div class="wrap h1-mark"><Scribble kind="underline" delay={0.6} /></div>
     <p class="lede wrap">Les adresses où l’on boit bien, ville par ville. Et un passeport pour collectionner vos visites.</p>
+    {liege && <p class="hero-note wrap" aria-hidden="true"><span class="hand">on commence par {liege.nameFr}</span><Scribble kind="arrow-down" delay={0.9} /></p>}
 
     <form class="search" action={`/${lang}/explore/`} method="get" role="search">
       <label for="q" class="visually-hidden">Chercher une ville ou un café</label>
@@ -73,6 +77,7 @@ const grid = picks.slice(0, picks.length - (picks.length % 2));
       <a class="city" href={cityHref}>
         {cover?.photo && <img class="reveal-img" src={photoUrl(cover.photo)} alt="" width="800" height="1000" loading="lazy" decoding="async" />}
         <span class="city-txt">
+          <span class="hand city-hand" aria-hidden="true">notre première ville</span>
           <span class="city-name">{liege.nameFr}</span>
           <span class="city-note">{count('liege')} cafés · {liege.countryName}</span>
         </span>
@@ -84,20 +89,20 @@ const grid = picks.slice(0, picks.length - (picks.length % 2));
   )}
 
   {grid.length > 0 && (
-    <section class="picks" aria-labelledby="picks-title">
+    <section class="picks paper-grid" aria-labelledby="picks-title">
       <div class="head wrap reveal">
         <h2 id="picks-title">À Liège, en ce moment</h2>
         <a href={cityHref} class="see-all">Tout voir</a>
       </div>
       <ul class="grid" role="list">
-        {grid.map((c, i) => <li><CafeCard cafe={c} href={`/${lang}/${c.countrySlug}/${c.citySlug}/${c.slug}/`} variant="rail" eager={i < 2} morph /></li>)}
+        {grid.map((c, i) => <li class="taped"><CafeCard cafe={c} href={`/${lang}/${c.countrySlug}/${c.citySlug}/${c.slug}/`} variant="rail" eager={i < 2} morph /></li>)}
       </ul>
     </section>
   )}
 
   {envies.length > 0 && (
     <section class="envies" aria-labelledby="envies-title">
-      <h2 id="envies-title" class="wrap reveal">Selon l'envie</h2>
+      <div class="wrap"><RansomTitle id="envies-title" text="Selon l'envie" /></div>
       <ul role="list">
         {envies.map((e) => (
           <li><a href={`${cityHref}#${e.slug}`}><span>{e.title}</span><span class="n">{e.cafes.length}</span></a></li>
@@ -142,10 +147,15 @@ const grid = picks.slice(0, picks.length - (picks.length % 2));
 
 <style>
   .hero { padding-top: var(--s-5); }
-  .hero h1 { font-size: var(--fs-hero); line-height: 1.02; }
+  .h1-mark { margin-top: var(--s-1); }
+  .h1-mark :global(.scribble) { width: min(78%, 22rem); height: auto; }
+  .hero-note { display: flex; align-items: flex-end; justify-content: flex-end; gap: var(--s-1); margin-block: calc(-1 * var(--s-3)) var(--s-1); }
+  .hero-note .hand { padding-bottom: 2.6rem; font-size: 1.625rem; }
+  .hero-note :global(.scribble) { width: 2.6rem; height: auto; flex: none; margin-bottom: -.5rem; }
+  .hero h1 { font-size: var(--fs-hero); line-height: 1.1; padding-top: .1em; }
   .hero h1 { animation: slam .7s var(--ease-out) both; }
   @keyframes slam { from { clip-path: inset(0 0 100% 0); translate: 0 .4em; } to { clip-path: inset(0 0 -10% 0); } }
-  .lede { font-size: var(--fs-md); max-width: 34ch; margin-block: var(--s-4) var(--s-5); }
+  .lede { font-size: var(--fs-md); max-width: 34ch; margin-block: var(--s-3) var(--s-4); }
 
   .search {
     display: flex; align-items: center; gap: var(--s-3);
@@ -174,12 +184,12 @@ const grid = picks.slice(0, picks.length - (picks.length % 2));
   .hint { font-size: var(--fs-sm); margin: var(--s-3) auto 0; }
   .hint:empty { display: none; }
 
-  .marquee { margin-top: var(--s-6); background: var(--ink); color: var(--paper); overflow: hidden; border-block: var(--rule); }
+  .marquee { background: var(--orange); color: var(--ink); overflow: hidden; border-block: var(--rule); }
   .track { display: flex; width: max-content; animation: marquee 60s linear infinite; }
   .marquee:hover .track { animation-play-state: paused; }
   .run { display: flex; }
-  .run > span { display: inline-flex; align-items: center; font: 400 1.75rem/1 var(--font-display); text-transform: uppercase; padding-block: .6rem; white-space: nowrap; }
-  .run i { display: inline-block; width: .55em; height: .55em; margin-inline: .6em; background: var(--orange); rotate: 45deg; }
+  .run > span { display: inline-flex; align-items: center; font: 400 1.75rem/1 var(--font-retro); text-transform: uppercase; padding-block: .7rem .6rem; white-space: nowrap; }
+  .run i { display: inline-block; width: .5em; height: .5em; margin-inline: .6em; background: var(--ink); border-radius: 50%; }
   @keyframes marquee { to { translate: -50% 0; } }
 
   .city {
@@ -190,7 +200,8 @@ const grid = picks.slice(0, picks.length - (picks.length % 2));
   .city::after { content: ''; position: absolute; inset: 40% 0 0; background: linear-gradient(transparent, rgb(20 20 16 / .82)); }
   .city:hover img { scale: 1.04; }
   .city-txt { position: relative; z-index: 1; display: grid; padding: var(--gutter); padding-right: 5rem; }
-  .city-name { font: 400 clamp(5.5rem, 3rem + 14vw, 9rem)/.82 var(--font-display); text-transform: uppercase; }
+  .city-name { font: 400 clamp(5rem, 2.6rem + 13vw, 8.5rem)/.9 var(--font-retro); text-transform: uppercase; }
+  .city-hand { color: var(--paper); font-size: 1.625rem; justify-self: start; margin-bottom: var(--s-1); }
   .city-note { font-weight: 600; margin-top: var(--s-2); }
   .arrow {
     position: absolute; z-index: 1; right: var(--gutter); bottom: var(--gutter);
@@ -201,30 +212,38 @@ const grid = picks.slice(0, picks.length - (picks.length % 2));
   .cover-credit { margin-top: var(--s-2); }
   .soon { font-size: var(--fs-sm); margin: var(--s-2) auto 0; }
 
-  .picks { margin-top: var(--s-7); }
+  .picks { margin-top: var(--s-5); padding-block: var(--s-6) var(--s-7); border-block: var(--rule); }
   .head { display: flex; align-items: flex-end; justify-content: space-between; gap: var(--s-3); margin-bottom: var(--s-4); }
-  .head h2, .envies h2, .passport h2 { font-size: var(--fs-xl); }
+  .head h2, .passport h2 { font-size: var(--fs-xl); }
   .see-all { flex: none; font-weight: 700; min-height: var(--tap); display: inline-flex; align-items: center; }
+  /* Carnet : cartes scotchées, légèrement de travers en alternance ; elles se redressent au survol. */
   .grid {
-    list-style: none; margin: 0; padding: 0;
-    display: grid; grid-template-columns: repeat(2, 1fr); gap: 1px; background: var(--ink); border-block: var(--rule);
+    list-style: none; margin: var(--s-5) 0 0; padding: 0 var(--gutter);
+    display: grid; grid-template-columns: repeat(2, 1fr); gap: var(--s-6) var(--s-4);
   }
-  .grid li { display: grid; }
+  .grid li { display: grid; rotate: -1.5deg; transition: rotate .25s var(--ease-out); }
+  .grid li:nth-child(even) { rotate: 1.2deg; }
+  .grid li:nth-child(4n + 3) { rotate: 1deg; }
+  .grid li:nth-child(4n) { rotate: -1.2deg; }
+  .grid li:hover, .grid li:focus-within { rotate: 0deg; }
+  .grid li > :global(.card) { border: var(--rule); }
+  @media (prefers-reduced-motion: reduce) { .grid li, .grid li:nth-child(n) { rotate: 0deg; } }
 
-  .envies { margin-top: var(--s-7); }
-  .envies h2 { margin-bottom: var(--s-4); }
-  .envies ul { list-style: none; padding: 0; margin: 0; border-top: var(--rule); }
-  .envies li { border-bottom: var(--rule); }
+  /* Bloc sombre façon Loud Haus : titre découpé, liste à filets clairs. */
+  .envies { padding-block: var(--s-7) var(--s-6); background: var(--ink); color: var(--paper); }
+  .envies :global(.ransom) { margin-bottom: var(--s-5); --ransom-edge: color-mix(in oklab, var(--paper) 60%, transparent); }
+  .envies ul { list-style: none; padding: 0; margin: 0; border-top: 1px solid color-mix(in oklab, var(--paper) 40%, transparent); }
+  .envies li { border-bottom: 1px solid color-mix(in oklab, var(--paper) 40%, transparent); }
   .envies a {
     display: flex; justify-content: space-between; align-items: center; gap: var(--s-3);
     min-height: 64px; padding: var(--s-2) var(--gutter); text-decoration: none;
-    font: 400 1.75rem/1 var(--font-display); text-transform: uppercase;
+    font: 400 1.75rem/1 var(--font-display); text-transform: uppercase; color: var(--paper);
     transition: background-color .12s ease, color .12s ease, padding .2s var(--ease-out);
   }
-  .envies a:hover { background: var(--ink); color: var(--paper); padding-left: calc(var(--gutter) + var(--s-3)); }
+  .envies a:hover { background: var(--orange); color: var(--ink); padding-left: calc(var(--gutter) + var(--s-3)); }
   .envies .n { font: 700 var(--fs-sm)/1 var(--font-ui); min-width: 2.5rem; padding: 6px 8px; text-align: center; border: 1px solid currentColor; }
 
-  .passport { margin-top: var(--s-7); background: var(--forest); color: var(--paper); }
+  .passport { background: var(--forest); color: var(--paper); }
   .pp { position: relative; display: grid; gap: var(--s-3); padding-block: var(--s-7); }
   .passport h2 { color: var(--paper); padding-right: 7.5rem; }
   .passport p { margin: 0; max-width: 30ch; }
@@ -235,7 +254,7 @@ const grid = picks.slice(0, picks.length - (picks.length % 2));
   @media (min-width: 48rem) {
     .grid { grid-template-columns: repeat(4, 1fr); }
     .envies ul { display: grid; grid-template-columns: 1fr 1fr; }
-    .envies li:nth-child(odd) { border-right: var(--rule); }
+    .envies li:nth-child(odd) { border-right: 1px solid color-mix(in oklab, var(--paper) 40%, transparent); }
     .search { padding-inline: max(var(--gutter), (100% - var(--page-max)) / 2); }
   }
 </style>

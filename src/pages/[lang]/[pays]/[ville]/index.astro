@@ -4,6 +4,7 @@ import Base from '../../../../layouts/Base.astro';
 import CafeCard from '../../../../components/CafeCard.astro';
 import CafeMap from '../../../../components/CafeMap.astro';
 import PhotoCredit from '../../../../components/PhotoCredit.astro';
+import Scribble from '../../../../components/Scribble.astro';
 import { getDb } from '../../../../db/client';
 import { enviesFor, frTypo, getCity, listPublishedCafes, photoUrl, pickRandomUnvisited, visitedCafeIds } from '../../../../domain/cafes';
 import { cityProgress } from '../../../../domain/collection';
@@ -58,6 +59,7 @@ const remaining = progress ? progress.total - progress.visited : 0;
       <nav class="crumbs" aria-label="Fil d'Ariane"><a href={`/${lang}/`}>Accueil</a><span aria-hidden="true">/</span><span>{city.countryName}</span></nav>
       <h1>Les meilleurs cafés de {city.nameFr}</h1>
       <p class="byline">{cafes.length} adresses</p>
+      <p class="dice-note" aria-hidden="true"><span class="hand">pas d’idée ? lancez le dé</span><Scribble kind="arrow-down" class="dice-arrow" delay={0.8} /></p>
     </div>
   </header>
   {cover?.photo && <div class="cover-credit wrap"><PhotoCredit photo={cover.photo} /></div>}
@@ -126,6 +128,9 @@ const remaining = progress ? progress.total - progress.visited : 0;
   .crumbs a { color: inherit; display: inline-flex; min-height: var(--tap); align-items: center; }
   .guide-head h1 { color: var(--paper); font-size: clamp(3.5rem, 1.5rem + 9vw, 6rem); line-height: 1; margin-top: var(--s-2); }
   .byline { margin: var(--s-3) 0 0; font-weight: 600; }
+  .dice-note { display: flex; align-items: flex-end; gap: var(--s-2); margin: var(--s-4) 0 calc(-1 * var(--s-5)); }
+  .dice-note .hand { color: var(--paper); font-size: 1.5rem; padding-bottom: 2rem; order: 2; text-shadow: 0 1px 6px rgb(20 20 16 / .7); }
+  .dice-note :global(.dice-arrow) { width: 2.4rem; height: 4.5rem; flex: none; color: var(--orange); margin-left: 18%; scale: -1 1; }
 
   .cover-credit { padding-block: var(--s-2); }
   .go { display: grid; border-top: var(--rule); grid-template-columns: 1fr 1fr; border-bottom: var(--rule); }
