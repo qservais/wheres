@@ -1,0 +1,21 @@
+---
+// Grandes cartes photo : la première en pleine largeur, les suivantes deux par deux.
+import CafeCard from '../CafeCard.astro';
+import type { CafeSummary } from '../../domain/cafes';
+import { bandStyle, type RubriqueColor } from '../../lib/rubriques';
+
+interface Props { title: string; cafes: CafeSummary[]; color: RubriqueColor; base: string; visited: Set<string> }
+const { title, cafes, color, base, visited } = Astro.props;
+---
+<ul class="cards" role="list" aria-label={title} style={bandStyle(color)}>
+  {cafes.map((c, i) => <li><CafeCard cafe={c} href={`${base}${c.slug}/`} variant="rail" visited={visited.has(c.id)} eager={i === 0} /></li>)}
+</ul>
+
+<style>
+  .cards { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 1px; background: var(--ink); border-bottom: var(--rule); }
+  .cards li { display: grid; min-width: 0; }
+  .cards li:first-child { grid-column: 1 / -1; }
+  /* Une carte seule dans sa rangée finale prend toute la largeur : pas de trou. */
+  .cards li:nth-child(even):last-child { grid-column: 1 / -1; }
+  @media (min-width: 48rem) { .cards { grid-template-columns: repeat(3, 1fr); } .cards li:nth-child(even):last-child { grid-column: auto; } }
+</style>

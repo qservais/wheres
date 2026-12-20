@@ -1,0 +1,26 @@
+---
+// Carrousel à aimantation (scroll-snap). Deux cafés ou moins : une liste, pas un carrousel à moitié vide.
+import CafeCard from '../CafeCard.astro';
+import RubriqueList from './RubriqueList.astro';
+import type { CafeSummary } from '../../domain/cafes';
+import { bandStyle, type RubriqueColor } from '../../lib/rubriques';
+
+interface Props { title: string; cafes: CafeSummary[]; color: RubriqueColor; base: string; visited: Set<string> }
+const { title, cafes, color, base, visited } = Astro.props;
+---
+{cafes.length <= 2 ? <RubriqueList {...Astro.props} /> : (
+  <ul class="carousel" role="list" aria-label={title} tabindex="0" data-elastic style={bandStyle(color)}>
+    {cafes.map((c) => <li><CafeCard cafe={c} href={`${base}${c.slug}/`} variant="rail" visited={visited.has(c.id)} /></li>)}
+  </ul>
+)}
+
+<style>
+  .carousel {
+    list-style: none; margin: 0; padding: var(--s-4); display: flex; gap: var(--s-3);
+    background: color-mix(in oklab, var(--paper) 80%, var(--band)); border-bottom: var(--rule);
+    overflow-x: auto; scroll-snap-type: x mandatory; scroll-padding-inline: var(--s-4); overscroll-behavior-x: none; scrollbar-width: thin;
+  }
+  .carousel li { display: flex; flex: none; width: min(78%, 17rem); scroll-snap-align: start; border: var(--rule); }
+  .carousel li > :global(.card) { width: 100%; }
+  .carousel:focus-visible { outline: 3px solid var(--focus); outline-offset: -3px; }
+</style>

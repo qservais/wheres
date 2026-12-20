@@ -1,0 +1,34 @@
+---
+// Grille de stickers : chaque café en pastille ronde découpée (photo ou initiale), un peu de travers.
+import { frTypo, photoUrl, type CafeSummary } from '../../domain/cafes';
+import { bandStyle, type RubriqueColor } from '../../lib/rubriques';
+
+interface Props { title: string; cafes: CafeSummary[]; color: RubriqueColor; base: string; visited: Set<string> }
+const { title, cafes, color, base, visited } = Astro.props;
+const tilts = [-4, 3, -2, 5];
+---
+<ul class="stickers" role="list" aria-label={title} style={bandStyle(color)}>
+  {cafes.map((c, i) => (
+    <li style={`--tilt: ${tilts[i % tilts.length]}deg`}>
+      <a href={`${base}${c.slug}/`}>
+        <span class="disc" aria-hidden="true">
+          {c.photo ? <img src={photoUrl(c.photo)} alt="" loading="lazy" decoding="async" width="240" height="240" /> : <span class="ini">{c.name.charAt(0)}</span>}
+        </span>
+        <span class="name">{frTypo(c.name)}{visited.has(c.id) && <span class="seen"> · visité</span>}</span>
+      </a>
+    </li>
+  ))}
+</ul>
+
+<style>
+  .stickers { list-style: none; margin: 0; padding: var(--s-5) var(--s-4); display: grid; grid-template-columns: repeat(auto-fill, minmax(9rem, 1fr)); gap: var(--s-5) var(--s-3); border-bottom: var(--rule); }
+  .stickers a { display: grid; justify-items: center; gap: var(--s-2); color: var(--ink); text-decoration: none; text-align: center; rotate: var(--tilt); transition: rotate .2s var(--ease-out), scale .2s var(--ease-out); }
+  .stickers a:hover { rotate: 0deg; scale: 1.04; }
+  /* Vinyle découpé : marge Crema épaisse, filet d'encre, ombre portée franche. */
+  .disc { display: grid; place-items: center; width: 8rem; aspect-ratio: 1; border-radius: 50%; overflow: hidden; background: var(--band); color: var(--band-ink); border: 6px solid var(--paper); outline: 1px solid var(--ink); box-shadow: 3px 3px 0 var(--ink); }
+  .disc img { width: 100%; height: 100%; object-fit: cover; }
+  .ini { font: var(--display-weight) 3rem/1 var(--font-display); text-transform: uppercase; }
+  .name { font: var(--display-weight) .9375rem/1.05 var(--font-display); text-transform: uppercase; text-wrap: balance; overflow-wrap: break-word; max-width: 100%; }
+  .seen { font: 700 var(--fs-xs) var(--font-ui); text-transform: none; }
+  @media (prefers-reduced-motion: reduce) { .stickers a { transition: none; } }
+</style>

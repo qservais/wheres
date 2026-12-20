@@ -9,6 +9,11 @@ import { getDb } from '../../../../db/client';
 import { enviesFor, frTypo, getCity, listPublishedCafes, photoUrl, pickRandomUnvisited, visitedCafeIds } from '../../../../domain/cafes';
 import { cityProgress } from '../../../../domain/collection';
 import { isPublishedLang } from '../../../../lib/i18n';
+import { bandStyle, rubriqueColor, rubriqueLayout } from '../../../../lib/rubriques';
+import RubriqueCards from '../../../../components/rubriques/RubriqueCards.astro';
+import RubriqueList from '../../../../components/rubriques/RubriqueList.astro';
+import RubriqueCarousel from '../../../../components/rubriques/RubriqueCarousel.astro';
+import RubriqueStickers from '../../../../components/rubriques/RubriqueStickers.astro';
 import { jsonLdArticle, jsonLdBreadcrumb, jsonLdItemList } from '../../../../lib/seo';
 
 const { lang, pays, ville } = Astro.params;
@@ -41,6 +46,7 @@ const withPhoto = cafes.filter((c) => c.photo);
 const cover = withPhoto[0];
 const paras = (t: string | null) => (t ?? '').split(/\n{2,}/).filter(Boolean);
 const remaining = progress ? progress.total - progress.visited : 0;
+const RUBRIQUES = { cards: RubriqueCards, list: RubriqueList, carousel: RubriqueCarousel, stickers: RubriqueStickers };
 const seen = (list: { id: string }[]) => list.filter((c) => visited.has(c.id)).length;
 ---
 <Base
@@ -91,17 +97,24 @@ const seen = (list: { id: string }[]) => list.filter((c) => visited.has(c.id)).l
     </section>
   )}
 
-  {envies.map((e) => (
-    <section class="envie" id={e.slug} aria-labelledby={`t-${e.slug}`}>
-      <div class="wrap envie-head">
-        <h2 id={`t-${e.slug}`} class="unveil">{e.title}</h2>
-        <p>{e.blurb} <span class="count">{e.cafes.length}{user && ` dont ${seen(e.cafes)} visité${seen(e.cafes) > 1 ? 's' : ''}`}</span></p>
-      </div>
-      <ul class="rail" role="list" data-elastic>
-        {e.cafes.map((c) => <li><CafeCard cafe={c} href={`${cityPath}${c.slug}/`} variant="rail" visited={visited.has(c.id)} /></li>)}
-      </ul>
-    </section>
-  ))}
+  {envies.map((e, i) => {
+    const Rubrique = RUBRIQUES[rubriqueLayout(e.slug)];
+    const color = rubriqueColor(i);
+    return (
+      <>
+        {i > 0 && <div class="checker" aria-hidden="true"></div>}
+        <section class="envie" id={e.slug} aria-labelledby={`t-${e.slug}`}>
+          <div class="band" style={bandStyle(color)}>
+            <div class="wrap">
+              <h2 id={`t-${e.slug}`} class="section-title">{e.title}</h2>
+              <p>{e.blurb} <span class="count">{e.cafes.length} adresses{user && ` · ${seen(e.cafes)} visitée${seen(e.cafes) > 1 ? 's' : ''}`}</span></p>
+            </div>
+          </div>
+          <Rubrique title={e.title} cafes={e.cafes} color={color} base={cityPath} visited={visited} />
+        </section>
+      </>
+    );
+  })}
 
   <section class="map-wrap" aria-label={`Carte des cafés de ${city.nameFr}`}>
     <CafeMap class="guide-map" label={`Carte des ${cafes.length} cafés de ${city.nameFr}`} center={city}
@@ -118,7 +131,7 @@ const seen = (list: { id: string }[]) => list.filter((c) => visited.has(c.id)).l
 
 <style>
   .guide-head { position: relative; display: grid; align-content: end; min-height: 22rem; background: var(--espresso); color: var(--paper); overflow: hidden; }
-  .guide-head:not(:has(.cover)) { min-height: 0; padding-top: var(--s-6); background: var(--forest); }
+  .guide-head:not(:has(.cover)) { min-height: 0; padding-top: var(--s-6); background: var(--ink); }
   /* Photo éteinte sur aplat Espresso : lisibilité du titre Crema sans voile dégradé (kit). */
   .cover { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: .42; }
   .head-txt { position: relative; padding-bottom: var(--s-5); }
@@ -145,26 +158,22 @@ const seen = (list: { id: string }[]) => list.filter((c) => visited.has(c.id)).l
 
   .progress { margin-top: var(--s-5); }
   .progress p { margin: 0 0 var(--s-2); display: flex; align-items: baseline; gap: var(--s-3); }
-  .progress strong { font: var(--display-weight) 2.5rem/1 var(--font-display); color: var(--forest); }
+  .progress strong { font: var(--display-weight) 2.5rem/1 var(--font-display); color: var(--ink); }
   .bar { display: block; height: 10px; border: var(--rule); }
-  .bar span { display: block; height: 100%; background: var(--forest); }
+  .bar span { display: block; height: 100%; background: var(--ink); }
 
   .intro { margin-top: var(--s-6); }
   .intro p { margin: 0 0 var(--s-4); max-width: 38rem; }
   .intro .lede { font-size: 1.25rem; line-height: 1.45; font-weight: 500; }
 
-  .envie { margin-top: var(--s-7); scroll-margin-top: var(--s-4); }
-  .envie-head h2, .all h2 { font-size: var(--fs-xl); }
-  .envie-head p { margin: var(--s-2) 0 0; font-size: var(--fs-sm); max-width: 38rem; }
-  .count { white-space: nowrap; font-weight: 700; padding: 2px 6px; background: var(--ink); color: var(--paper); }
-  .rail {
-    list-style: none; margin: var(--s-4) 0 0; padding: 0;
-    display: flex; gap: 1px; background: var(--ink); border-block: var(--rule);
-    overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; overscroll-behavior-x: none;
-  }
-  .rail::-webkit-scrollbar { display: none; }
-  .rail li { display: flex; flex: none; width: 15rem; scroll-snap-align: start; }
-  .rail li > :global(.card) { width: 100%; }
+  /* Rubriques : bandeau de couleur, puis le format propre à l'envie (src/lib/rubriques.ts). Damier entre deux rubriques. */
+  .envie { scroll-margin-top: var(--s-4); }
+  .envie:first-of-type { margin-top: var(--s-7); }
+  .band { background: var(--band); color: var(--band-ink); padding-block: var(--s-5) var(--s-4); border-block: var(--rule); }
+  .section-title { font-size: var(--fs-xl); color: inherit; }
+  .band p { margin: var(--s-2) 0 0; font-size: var(--fs-sm); font-weight: 500; max-width: 38rem; }
+  .count { white-space: nowrap; font-weight: 700; padding: 2px 6px; background: var(--paper); color: var(--ink); }
+  .all h2 { font-size: var(--fs-xl); }
 
   .map-wrap { margin-top: var(--s-7); border-block: var(--rule); }
   .map-wrap :global(.guide-map) { height: 22rem; }
