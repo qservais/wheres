@@ -48,7 +48,7 @@ const until = (d: Date) => d.toLocaleDateString('fr-BE', { day: 'numeric', month
     </header>
 
     {error && <p class="wrap msg err" role="alert"><Icon name="error" size={20} />{error}</p>}
-    {bought && <p class="wrap msg ok" role="status"><Icon name="check-circle" size={20} />{bought.name} a rejoint votre collection.</p>}
+    {bought && <p class="wrap msg ok" role="status" data-bought={bought.id}><Icon name="check-circle" size={20} />{bought.name} a rejoint votre collection.</p>}
 
     {ticket && (
       <section class="wrap" aria-labelledby="ticket-t">
@@ -169,6 +169,18 @@ const until = (d: Date) => d.toLocaleDateString('fr-BE', { day: 'numeric', month
     </section>
   </div>
 </Base>
+
+<script>
+  // Achat réussi (retour `?sticker=<id>`) : le sticker se colle à l'écran, puis le paramètre quitte l'URL.
+  import { revealBadges } from '../../scripts/sticker-reveal';
+  const bought = document.querySelector<HTMLElement>('[data-bought]')?.dataset.bought;
+  if (bought) {
+    const url = new URL(location.href);
+    url.searchParams.delete('sticker');
+    history.replaceState(history.state, '', url.pathname + url.search + url.hash);
+    revealBadges([`shop:${bought}`]);
+  }
+</script>
 
 <style>
   .shop { padding-bottom: var(--s-7); }

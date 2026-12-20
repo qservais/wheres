@@ -1,0 +1,98 @@
+---
+// Révélation d'un sticker obtenu : un seul <dialog> par page (membre connecté), piloté par src/scripts/sticker-reveal.ts.
+// Les métadonnées (nom, image, woffees) sont écrites ici en JSON, depuis stickers.ts, badges.ts et shop.ts.
+// Badge sans visuel du kit (autre ville, quartier non dessiné) : rendu de repli de BadgeStamp, pré-rendu dans un <template>.
+import BadgeStamp from './BadgeStamp.astro';
+import { BADGE_RULES, badgeFamily } from '../domain/badges';
+import { shopStickers } from '../domain/shop';
+import { WOFFEE_RULES } from '../domain/woffees';
+import { BADGE_STICKERS, stickerById, stickerSrc } from '../lib/stickers';
+import type { RevealMeta } from '../scripts/sticker-reveal';
+
+interface Props { lang: string }
+const { lang } = Astro.props;
+
+const gain = (badge: string) => (BADGE_RULES.noWoffees.includes(badge) ? 0 : WOFFEE_RULES.badge);
+const meta: RevealMeta = {};
+for (const [badge, id] of Object.entries(BADGE_STICKERS)) {
+  const s = stickerById(id);
+  meta[badge] = { name: s.name, img: stickerSrc(s), delta: gain(badge) };
+}
+// Genres sans correspondance exacte (`bronze`, `quartier`…) : clé = genre, l'image pointe vers le <template> de repli.
+const generic = (Object.keys(BADGE_RULES.badges) as (keyof typeof BADGE_RULES.badges)[]).filter((k) => !(k in BADGE_STICKERS));
+for (const k of generic) meta[k] = { name: BADGE_RULES.badges[k].name, img: `#rv-${k}`, delta: gain(k) };
+for (const s of shopStickers()) meta[`shop:${s.id}`] = { name: s.name, img: stickerSrc(s), delta: -s.price };
+---
+<script type="application/json" id="sticker-meta" set:html={JSON.stringify(meta).replace(/</g, '\\u003c')} />
+{generic.map((k) => (
+  <template id={`rv-${k}`}>
+    <BadgeStamp id={`${k}:_`} title={BADGE_RULES.badges[k].name} sub="Passeport" family={badgeFamily(`${k}:_`)} held size={220} tilt={0} />
+  </template>
+))}
+
+<dialog class="rv" data-sticker-reveal aria-labelledby="rv-name">
+  <div class="rv-card">
+    <p class="rv-count" data-rv-count></p>
+    <div class="rv-stk" data-rv-art></div>
+    <div class="rv-text">
+      <p class="rv-kicker">Collé !</p>
+      <h2 id="rv-name" data-rv-name></h2>
+      <p class="rv-delta" data-rv-delta></p>
+    </div>
+    <div class="rv-row">
+      <a class="btn btn-ghost" href={`/${lang}/passport/#stickers`}>Voir ma planche</a>
+      <button type="button" class="btn btn-cta" data-rv-next>Continuer</button>
+    </div>
+    <button type="button" class="rv-skip" data-rv-skip hidden>Tout passer</button>
+    <p class="visually-hidden" aria-live="polite" data-rv-live></p>
+  </div>
+</dialog>
+
+<script>
+  import { revealFromUrl } from '../scripts/sticker-reveal';
+  // Sur la fiche café, le moment « Tamponné ! » (2,4 s) passe d'abord.
+  revealFromUrl(document.querySelector('[data-moment]') ? 2400 : 0);
+</script>
+
+<style>
+  .rv {
+    width: min(22rem, calc(100vw - 2rem)); max-width: none; max-height: calc(100dvh - 2rem); padding: 0;
+    border: 0; background: transparent; color: var(--ink); overflow: visible;
+  }
+  .rv::backdrop { background: rgb(27 23 20 / .45); }
+  .rv[open]::backdrop { animation: rv-dim .25s ease-out both; }
+  .rv-card {
+    display: grid; justify-items: center; gap: var(--s-3); margin-top: 96px; padding: 120px var(--s-4) var(--s-4);
+    border: var(--rule); background: var(--paper); text-align: center; position: relative;
+  }
+  .rv-count { position: absolute; top: var(--s-3); right: var(--s-3); margin: 0; font: 700 var(--fs-sm)/1 var(--font-ui); font-variant-numeric: tabular-nums; }
+  .rv-count:empty { display: none; }
+  /* Le sticker déborde au-dessus de la carte, plaqué au centre de l'écran. */
+  .rv-stk {
+    position: absolute; top: -96px; left: 50%; width: 208px; height: 208px; margin-left: -104px;
+    filter: drop-shadow(0 3px 2px rgb(27 23 20 / .3)) drop-shadow(2px 10px 14px rgb(27 23 20 / .18));
+  }
+  .rv-stk > :global(*) { display: block; width: 100%; height: 100%; rotate: none; }
+  .rv-text { display: grid; gap: var(--s-1); }
+  .rv-kicker { margin: 0; font: 400 1.25rem/1 var(--font-hand); color: var(--tomate-text); rotate: -3deg; }
+  .rv h2 { margin: 0; font-size: var(--fs-lg); line-height: 1.05; }
+  .rv-delta { margin: 0; font: var(--display-weight) 1.5rem/1 var(--font-display); font-variant-numeric: tabular-nums; }
+  .rv-delta.spend { color: var(--tomate-text); }
+  .rv-row { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s-2); width: 100%; margin-top: var(--s-2); }
+  .rv-row .btn { padding-inline: var(--s-2); }
+  .rv-skip {
+    min-height: var(--tap); padding: 0 var(--s-3); border: 0; background: none; cursor: pointer; color: var(--ink);
+    font: 600 var(--fs-sm)/1 var(--font-ui); text-decoration: underline; text-underline-offset: .2em;
+  }
+
+  /* Chute (≈ 900 ms) : il tombe en tournant, un coin se soulève, il se plaque avec un petit rebond. */
+  .rv.is-dropping .rv-stk { animation: rv-drop .9s both; }
+  .rv.is-dropping .rv-text { animation: rv-dim .3s .6s both; }
+  @keyframes rv-drop {
+    0% { opacity: 0; transform: translateY(-70vh) perspective(600px) rotate3d(1, -1, 0, 0deg) rotate(-200deg) scale(1.25); animation-timing-function: cubic-bezier(.55, 0, .8, .45); }
+    50% { opacity: 1; transform: translateY(0) perspective(600px) rotate3d(1, -1, 0, 0deg) rotate(-12deg) scale(1.08); animation-timing-function: ease-out; }
+    68% { transform: translateY(-6px) perspective(600px) rotate3d(1, -1, 0, 34deg) rotate(-8deg) scale(1.06); animation-timing-function: cubic-bezier(.34, 1.56, .64, 1); }
+    100% { opacity: 1; transform: translateY(0) perspective(600px) rotate3d(1, -1, 0, 0deg) rotate(-4deg) scale(1); }
+  }
+  @keyframes rv-dim { from { opacity: 0; } }
+</style>

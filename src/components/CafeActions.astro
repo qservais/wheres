@@ -191,6 +191,7 @@ const barState = todayVisit ? (todayVisit.c === 'confirmed' ? 'done' : 'declared
 {user && <CityComplete city={city.name} citySlug={city.slug} country={city.country} closeHref={next} passportHref="/fr/passport/" hidden={!cityDone} />}
 
 <script>
+  import { revealBadges } from '../scripts/sticker-reveal';
   const actions = document.querySelector<HTMLElement>('[data-cafe-actions]');
   document.querySelector<HTMLElement>('[popover][data-open]')?.showPopover();
 
@@ -234,6 +235,8 @@ const barState = todayVisit ? (todayVisit.c === 'confirmed' ? 'done' : 'declared
       pulse(bal.closest('a'));
     }
     if (r.confirmed) showMoment();
+    // D'abord « Tamponné ! », puis les stickers obtenus.
+    if (r.newBadges.length) setTimeout(() => revealBadges(r.newBadges), r.confirmed ? MOMENT_MS : 0);
     const city = document.querySelector<HTMLElement>('[data-city-complete]');
     if (city && r.newBadges.some((b) => b === `local-legend:${city.dataset.citySlug}`)) city.hidden = false;
   }

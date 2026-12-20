@@ -114,6 +114,7 @@ const self = `/${lang}/passport/remplir/${citySlug === 'liege' ? '' : `?ville=${
 </Base>
 
 <script>
+  import { revealBadges } from '../../../scripts/sticker-reveal';
   const form = document.querySelector<HTMLFormElement>('form[data-fill]')!;
   const MAX = Number(form.dataset.max);
   const items = [...form.querySelectorAll<HTMLLIElement>('.item')];
@@ -171,6 +172,7 @@ const self = `/${lang}/passport/remplir/${citySlug === 'liege' ? '' : `?ville=${
     if (bal && r.woffees) bal.textContent = String(Number(bal.textContent) + r.woffees);
     const city = document.querySelector<HTMLElement>('[data-city-complete]');
     if (city && r.completedCities.includes(city.dataset.citySlug!)) city.hidden = false;
+    revealBadges(r.newBadges);
   });
   count();
 </script>

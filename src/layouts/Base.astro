@@ -3,6 +3,7 @@ import Icon from '../components/Icon.astro';
 import '../styles/tokens.css';
 import { env } from 'cloudflare:workers';
 import TabBar from '../components/TabBar.astro';
+import StickerReveal from '../components/StickerReveal.astro';
 import { getDb } from '../db/client';
 import { balance } from '../domain/woffees';
 import type { Lang } from '../lib/i18n';
@@ -79,6 +80,7 @@ const og = new URL(ogImage ?? '/brand/og-default.png', Astro.site).href; // repl
       <slot />
     </main>
     {tabbar && <TabBar lang={lang} />}
+    {user && <StickerReveal lang={lang} />}
     <template id="heart-tpl"><span class="swap"><Icon name="heart" size={20} class="off" /><Icon name="heart-filled" size={20} class="on" /></span></template>
     <script>
       // Likes sans compte : un seul GET pour tous les compteurs de la page, puis interrupteur optimiste.
