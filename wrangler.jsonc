@@ -1,7 +1,8 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "wheres-coffee",
-  "main": "@astrojs/cloudflare/entrypoints/server",
+  "main": "./src/worker.ts",
+  "triggers": { "crons": ["0 4 * * 1"] },
   "compatibility_date": "2026-12-01",
   "compatibility_flags": ["nodejs_compat"],
   "assets": { "binding": "ASSETS", "directory": "./dist" },
@@ -16,6 +17,8 @@
     }
   ],
   "r2_buckets": [{ "binding": "MEDIA", "bucket_name": "wheres-coffee-media" }],
+  // Cloudflare Email Sending (lien magique). En dev, sendMail écrit en console.
+  "send_email": [{ "name": "EMAIL", "allowed_sender_addresses": ["noreply@wheres.coffee"] }],
   "vars": {
     "PUBLIC_SITE_URL": "https://wheres.coffee",
     "PUBLIC_GOOGLE_MAPS_BROWSER_KEY": ""
@@ -32,6 +35,7 @@
         }
       ],
       "r2_buckets": [{ "binding": "MEDIA", "bucket_name": "wheres-coffee-media" }],
+      "send_email": [{ "name": "EMAIL", "allowed_sender_addresses": ["noreply@wheres.coffee"] }],
       "vars": {
         "PUBLIC_SITE_URL": "https://wheres.coffee",
         "PUBLIC_GOOGLE_MAPS_BROWSER_KEY": ""

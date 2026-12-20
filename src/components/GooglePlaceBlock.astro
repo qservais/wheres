@@ -1,0 +1,94 @@
+---
+// Bloc Google séparé et attribué. Rien de Google n'est chargé au rendu (SEO, cache) : Maps JS + Places UI Kit au tap uniquement.
+import { env } from 'cloudflare:workers';
+
+export interface Props {
+  /** Place ID confirmé (place_links.match_status = 'confirmed'), sinon null. */
+  placeId?: string | null;
+}
+const { placeId } = Astro.props;
+const key = env.PUBLIC_GOOGLE_MAPS_BROWSER_KEY ?? '';
+const available = Boolean(placeId && key);
+---
+<section class="gplace" aria-labelledby="gplace-title" data-gplace data-place-id={placeId ?? ''} data-key={key}>
+  <h2 id="gplace-title" class="gplace-title">Horaires selon Google</h2>
+  {available ? (
+    <>
+      <button type="button" class="btn btn-ghost" data-gplace-open aria-expanded="false">Voir les horaires Google</button>
+      <p class="gplace-status" data-gplace-status role="status" aria-live="polite"></p>
+      <div class="gplace-slot" data-gplace-slot hidden></div>
+    </>
+  ) : (
+    <p class="gplace-status">Horaires Google indisponibles</p>
+  )}
+</section>
+
+<script>
+  const UNAVAILABLE = 'Horaires Google indisponibles';
+  type Block = HTMLElement & { dataset: { placeId: string; key: string } };
+
+  function fail(block: Block) {
+    block.querySelector('[data-gplace-slot]')?.setAttribute('hidden', '');
+    const status = block.querySelector('[data-gplace-status]');
+    if (status) status.textContent = UNAVAILABLE;
+  }
+
+  let mapsReady: Promise<unknown> | undefined;
+  function loadPlaces(key: string) {
+    return (mapsReady ??= new Promise<void>((resolve, reject) => {
+      const w = window as unknown as Record<string, unknown>;
+      // Clé invalide ou referrer refusé : Google appelle gm_authFailure, parfois après le chargement.
+      w.gm_authFailure = () => document.querySelectorAll<Block>('[data-gplace]').forEach(fail);
+      w.__wcMapsReady = () => resolve();
+      const s = document.createElement('script');
+      s.src = `https://maps.googleapis.com/maps/api/js?key=${encodeURIComponent(key)}&v=weekly&loading=async&language=fr&region=BE&callback=__wcMapsReady`;
+      s.async = true;
+      s.onerror = () => reject(new Error('maps'));
+      document.head.append(s);
+    }).then(() => (window as any).google.maps.importLibrary('places')));
+  }
+
+  async function open(block: Block, button: HTMLButtonElement) {
+    button.disabled = true;
+    button.setAttribute('aria-expanded', 'true');
+    const status = block.querySelector('[data-gplace-status]')!;
+    const slot = block.querySelector<HTMLElement>('[data-gplace-slot]')!;
+    status.textContent = 'Chargement…';
+    const timer = setTimeout(() => fail(block), 12_000);
+    try {
+      await loadPlaces(block.dataset.key);
+      const details = document.createElement('gmp-place-details');
+      const request = document.createElement('gmp-place-details-place-request');
+      request.setAttribute('place', block.dataset.placeId);
+      // Contenu en enfants directs (gmp-place-content-config est déprécié). L'attribution Google est rendue par l'élément.
+      details.append(request, document.createElement('gmp-place-opening-hours'));
+      details.addEventListener('gmp-load', () => { clearTimeout(timer); status.textContent = ''; button.hidden = true; });
+      details.addEventListener('gmp-error', () => { clearTimeout(timer); fail(block); });
+      slot.replaceChildren(details);
+      slot.hidden = false;
+    } catch {
+      clearTimeout(timer);
+      fail(block);
+    }
+  }
+
+  document.querySelectorAll<Block>('[data-gplace]').forEach((block) => {
+    const button = block.querySelector<HTMLButtonElement>('[data-gplace-open]');
+    button?.addEventListener('click', () => open(block, button), { once: true });
+  });
+</script>
+
+<style>
+  .gplace {
+    margin-block: var(--s-6);
+    padding: var(--s-5);
+    border-radius: var(--radius);
+    background: var(--paper);
+    box-shadow: inset 0 0 0 1px var(--line);
+  }
+  .gplace-title { font-size: var(--fs-md); margin: 0 0 var(--s-3); }
+  .gplace .btn { min-height: var(--tap, 44px); }
+  .gplace-status { color: var(--muted); font-size: var(--fs-sm); margin: var(--s-3) 0 0; }
+  .gplace-status:empty { display: none; }
+  .gplace-slot { margin-top: var(--s-3); }
+</style>

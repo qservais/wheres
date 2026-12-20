@@ -1,0 +1,16 @@
+---
+// Page de test e2e du bloc Google (dev uniquement, 404 en build de prod).
+import '../../styles/tokens.css';
+import GooglePlaceBlock from '../../components/GooglePlaceBlock.astro';
+if (!import.meta.env.DEV) return new Response(null, { status: 404 });
+const placeId = Astro.url.searchParams.get('place');
+---
+<!doctype html>
+<html lang="fr">
+  <head><meta charset="utf-8" /><meta name="robots" content="noindex" /><title>Test bloc Google</title></head>
+  <body>
+    <h1>Café de test</h1>
+    <p data-our-data>Rue du Palais 2, 4000 Liège</p>
+    <GooglePlaceBlock placeId={placeId} />
+  </body>
+</html>
