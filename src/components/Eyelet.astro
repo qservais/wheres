@@ -1,0 +1,30 @@
+---
+// Œillet métallique qui agrafe la photo d'identité : anneau en laiton, trou sombre, reflet.
+interface Props { class?: string }
+const { class: cls } = Astro.props;
+const locals = Astro.locals as unknown as { eyeletN?: number };
+locals.eyeletN = (locals.eyeletN ?? 0) + 1;
+const uid = `eye${locals.eyeletN}`;
+---
+<svg class:list={['eyelet', cls]} viewBox="0 0 32 32" width="26" height="26" aria-hidden="true" focusable="false">
+  <defs>
+    <radialGradient id={`${uid}-r`} cx="38%" cy="32%" r="75%">
+      <stop offset="0" stop-color="#F3E3B0" />
+      <stop offset=".45" stop-color="#B8954A" />
+      <stop offset="1" stop-color="#5E4A22" />
+    </radialGradient>
+    <radialGradient id={`${uid}-h`} cx="60%" cy="65%" r="70%">
+      <stop offset="0" stop-color="#3A3326" />
+      <stop offset="1" stop-color="#0E0C08" />
+    </radialGradient>
+  </defs>
+  <circle cx="16" cy="17" r="14" fill="rgb(20 20 16 / .25)" />
+  <circle cx="16" cy="16" r="14" fill={`url(#${uid}-r)`} />
+  <circle cx="16" cy="16" r="10.5" fill="none" stroke="#4A3A18" stroke-opacity=".55" stroke-width="1" />
+  <circle cx="16" cy="16" r="7" fill={`url(#${uid}-h)`} />
+  <path d="M8.5 10.5a9.5 9.5 0 0 1 8-5" fill="none" stroke="#FFF8E0" stroke-opacity=".8" stroke-width="1.6" stroke-linecap="round" />
+</svg>
+
+<style>
+  .eyelet { position: absolute; display: block; }
+</style>
