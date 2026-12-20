@@ -4,6 +4,7 @@ import { env } from 'cloudflare:workers';
 import Base from '../../../../layouts/Base.astro';
 import CafeCard from '../../../../components/CafeCard.astro';
 import CafeMap from '../../../../components/CafeMap.astro';
+import SectionLabel from '../../../../components/SectionLabel.astro';
 import Scribble from '../../../../components/Scribble.astro';
 import { getDb } from '../../../../db/client';
 import { enviesFor, frTypo, getCity, listPublishedCafes, photoUrl, pickRandomUnvisited, visitedCafeIds } from '../../../../domain/cafes';
@@ -106,7 +107,7 @@ const seen = (list: { id: string }[]) => list.filter((c) => visited.has(c.id)).l
         <section class="envie" id={e.slug} aria-labelledby={`t-${e.slug}`}>
           <div class="band" style={bandStyle(color)}>
             <div class="wrap">
-              <h2 id={`t-${e.slug}`} class="section-title">{e.title}</h2>
+              <SectionLabel id={`t-${e.slug}`} class="section-title" text={e.title} />
               <p>{e.blurb} <span class="count">{e.cafes.length} adresses{user && ` · ${seen(e.cafes)} visitée${seen(e.cafes) > 1 ? 's' : ''}`}</span></p>
             </div>
           </div>
@@ -170,7 +171,7 @@ const seen = (list: { id: string }[]) => list.filter((c) => visited.has(c.id)).l
   .envie { scroll-margin-top: var(--s-4); }
   .envie:first-of-type { margin-top: var(--s-7); }
   .band { background: var(--band); color: var(--band-ink); padding-block: var(--s-5) var(--s-4); border-block: var(--rule); }
-  .section-title { font-size: var(--fs-xl); color: inherit; }
+  .band :global(.section-title) { font-size: var(--fs-xl); }
   .band p { margin: var(--s-2) 0 0; font-size: var(--fs-sm); font-weight: 500; max-width: 38rem; }
   .count { white-space: nowrap; font-weight: 700; padding: 2px 6px; background: var(--paper); color: var(--ink); }
   .all h2 { font-size: var(--fs-xl); }
