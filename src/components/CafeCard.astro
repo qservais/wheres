@@ -1,0 +1,86 @@
+---
+import { photoUrl, tagLabel, type CafeSummary } from '../domain/cafes';
+
+interface Props {
+  cafe: CafeSummary;
+  href: string;
+  /** rail : carte verticale (carrousels) · row : ligne compacte (listes). */
+  variant?: 'rail' | 'row';
+  visited?: boolean;
+  index?: number;
+  eager?: boolean;
+}
+const { cafe, href, variant = 'row', visited = false, index, eager = false } = Astro.props;
+const tags = cafe.tags.filter((t) => t !== 'patisserie').slice(0, 2);
+---
+<a class:list={['card', variant, { visited }]} href={href} data-slug={cafe.slug}>
+  <span class="media">
+    {cafe.photo ? (
+      <img src={photoUrl(cafe.photo)} alt="" loading={eager ? 'eager' : 'lazy'} decoding="async" width="400" height="300" />
+    ) : (
+      <span class="fallback" aria-hidden="true"></span>
+    )}
+    {visited && <span class="stamp" title="Déjà visité"><span class="visually-hidden">Déjà visité</span></span>}
+  </span>
+  <span class="body">
+    {index !== undefined && <span class="num" aria-hidden="true">{String(index).padStart(2, '0')}</span>}
+    <span class="name">{cafe.name}</span>
+    <span class="addr">{cafe.address}</span>
+    <span class="meta">
+      {cafe.status === 'temp_closed' && <span class="pill warn">Temporairement fermé</span>}
+      {cafe.toConfirm && <span class="pill warn">À confirmer</span>}
+      {tags.map((t) => <span class="pill">{tagLabel(t)}</span>)}
+      <span class="dist" data-distance hidden></span>
+    </span>
+  </span>
+</a>
+
+<style>
+  .card {
+    display: grid; text-decoration: none; color: var(--espresso);
+    background: var(--paper); border-radius: var(--radius);
+    box-shadow: inset 0 0 0 1px var(--line);
+    overflow: hidden; position: relative;
+    transition: box-shadow .15s ease, transform .15s ease;
+  }
+  .card:hover { box-shadow: inset 0 0 0 1.5px var(--forest), var(--shadow); }
+  .card[aria-current='true'] { box-shadow: inset 0 0 0 2px var(--orange), var(--shadow); }
+  .media { position: relative; display: block; background: var(--forest); }
+  .media img { width: 100%; height: 100%; object-fit: cover; }
+  .fallback {
+    position: absolute; inset: 0;
+    background: radial-gradient(120% 100% at 100% 0%, color-mix(in oklab, var(--forest) 72%, var(--cream)) 0%, transparent 65%), var(--forest);
+  }
+  .fallback::after { content: ''; position: absolute; inset: 0; background: url('/brand/w-cream.svg') center / 22% no-repeat; opacity: .28; }
+  .stamp {
+    position: absolute; top: 8px; right: 8px; width: 34px; height: 34px; border-radius: 50%;
+    background: var(--orange) url('/brand/w-cream.svg') center / 55% no-repeat;
+    box-shadow: 0 0 0 2px var(--cream); transform: rotate(-8deg);
+  }
+  .body { display: grid; gap: 2px; padding: var(--s-3) var(--s-4) var(--s-4); align-content: start; min-width: 0; }
+  .num { font: 600 var(--fs-xs)/1 var(--font-ui); color: var(--orange-text); letter-spacing: .08em; margin-bottom: 2px; }
+  .name {
+    font-family: var(--font-display); font-variation-settings: var(--display-axes);
+    font-size: 1.1875rem; font-weight: 700; line-height: 1.15; color: var(--forest); letter-spacing: -0.01em;
+  }
+  .addr { font-size: var(--fs-xs); color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .meta { display: flex; flex-wrap: wrap; gap: 6px; margin-top: var(--s-2); }
+  .pill {
+    font-size: 0.75rem; font-weight: 600; line-height: 1; padding: 6px 9px; border-radius: var(--radius-pill);
+    background: color-mix(in oklab, var(--forest) 8%, transparent); color: var(--forest);
+  }
+  .pill.warn { background: color-mix(in oklab, var(--orange) 14%, transparent); color: var(--orange-text); }
+  .dist { font-size: 0.75rem; font-weight: 700; color: var(--forest); padding: 6px 0; }
+
+  /* Carte verticale (carrousels) */
+  .rail { grid-template-rows: auto 1fr; width: 15.5rem; flex: none; scroll-snap-align: start; }
+  .rail .media { aspect-ratio: 4 / 3; }
+  .rail .media:has(.fallback) { aspect-ratio: 16 / 7; }
+
+  /* Ligne compacte (listes) */
+  .row { grid-template-columns: 6.5rem 1fr; min-height: 6.5rem; }
+  .row .media { height: 100%; min-height: 6.5rem; }
+  .row .fallback::after { background-size: 40%; }
+  .row .stamp { width: 28px; height: 28px; top: 6px; right: 6px; }
+  @media (min-width: 48rem) { .row { grid-template-columns: 9rem 1fr; } }
+</style>

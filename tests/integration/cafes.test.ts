@@ -1,0 +1,91 @@
+import { env } from 'cloudflare:workers';
+import { applyD1Migrations } from 'cloudflare:test';
+import { beforeAll, describe, expect, it } from 'vitest';
+import { getDb } from '../../src/db/client';
+import * as schema from '../../src/db/schema';
+import { enviesFor, getCafe, getCity, listPublishedCafes, pickRandomUnvisited } from '../../src/domain/cafes';
+import { jsonLdCafe } from '../../src/lib/seo';
+
+const db = getDb(env);
+const now = new Date('2026-12-20T12:00:00Z');
+
+beforeAll(async () => {
+  await applyD1Migrations(env.DB, env.TEST_MIGRATIONS);
+  await db.insert(schema.countries).values({ id: 'be', slug: 'belgique', nameFr: 'Belgique', currency: 'EUR', status: 'published' });
+  await db.insert(schema.cities).values({ id: 'lg', countryId: 'be', slug: 'liege', nameFr: 'Liège', lat: 50.63, lon: 5.57, status: 'published', updatedAt: now });
+  const base = { cityId: 'lg', lat: 50.64, lon: 5.57, createdAt: now, updatedAt: now, verifiedAt: now };
+  await db.insert(schema.cafes).values([
+    { ...base, id: 'a', slug: 'cafe-a', name: 'Café Élan', address: 'Rue Féronstrée 1', status: 'published', tags: ['brunch', 'specialty'] },
+    { ...base, id: 'b', slug: 'cafe-b', name: 'Bar B', address: 'Place du Marché 2', status: 'published', tags: ['specialty'], verifiedAt: null },
+    { ...base, id: 'c', slug: 'cafe-c', name: 'Draft C', address: 'Rue C', status: 'draft', tags: ['brunch'] },
+    { ...base, id: 'd', slug: 'cafe-d', name: 'Verif D', address: 'Rue D', status: 'to_verify', tags: ['brunch'] },
+    { ...base, id: 'e', slug: 'cafe-e', name: 'Pause E', address: 'Rue E', status: 'temp_closed', tags: ['brunch'] },
+    { ...base, id: 'f', slug: 'cafe-f', name: 'Fermé F', address: 'Rue F', status: 'closed', tags: ['brunch'] },
+  ]);
+  await db.insert(schema.openingHours).values({ cafeId: 'a', weekday: 0, opens: '08:00', closes: '18:00', source: 'https://x.test', verifiedAt: now });
+  await db.insert(schema.cafeMedia).values([
+    { id: 'm1', cafeId: 'a', r2Key: 'cafes/a/1.webp', sourceUrl: 'https://x.test', author: 'X', platform: 'site officiel', retrievedAt: now, status: 'removed', position: 1 },
+    { id: 'm2', cafeId: 'a', r2Key: 'cafes/a/2.webp', sourceUrl: 'https://x.test', author: 'X', platform: 'site officiel', retrievedAt: now, position: 2 },
+  ]);
+});
+
+describe('listPublishedCafes', () => {
+  it('exclut draft, to_verify et closed', async () => {
+    const slugs = (await listPublishedCafes(db, { citySlug: 'liege' })).map((c) => c.slug);
+    expect(slugs.sort()).toEqual(['cafe-a', 'cafe-b', 'cafe-e']);
+  });
+  it("le filtre tags:['brunch'] ne garde que les cafés tagués", async () => {
+    const r = await listPublishedCafes(db, { citySlug: 'liege', tags: ['brunch'] });
+    expect(r.map((c) => c.slug).sort()).toEqual(['cafe-a', 'cafe-e']);
+  });
+  it('q cherche dans le nom et l’adresse sans tenir compte des accents', async () => {
+    expect((await listPublishedCafes(db, { q: 'elan' })).map((c) => c.slug)).toEqual(['cafe-a']);
+    expect((await listPublishedCafes(db, { q: 'MARCHE' })).map((c) => c.slug)).toEqual(['cafe-b']);
+  });
+  it('photo : seule une photo active est utilisée, toConfirm suit verified_at', async () => {
+    const [a, b] = await listPublishedCafes(db, { q: 'e', citySlug: 'liege' }).then((l) => [l.find((c) => c.id === 'a')!, l.find((c) => c.id === 'b')!]);
+    expect(a.photo?.key).toBe('cafes/a/2.webp');
+    expect(a.toConfirm).toBe(false);
+    expect(b.toConfirm).toBe(true);
+  });
+});
+
+describe('getCafe / getCity', () => {
+  it('renvoie published, temp_closed et closed ; null pour draft et to_verify', async () => {
+    for (const s of ['cafe-a', 'cafe-e', 'cafe-f']) expect(await getCafe(db, 'liege', s)).not.toBeNull();
+    for (const s of ['cafe-c', 'cafe-d', 'inconnu']) expect(await getCafe(db, 'liege', s)).toBeNull();
+  });
+  it('détail : horaires, téléphone null conservé, pas de place ID non confirmé', async () => {
+    const c = (await getCafe(db, 'liege', 'cafe-a'))!;
+    expect(c.hours).toEqual([{ weekday: 0, opens: '08:00', closes: '18:00' }]);
+    expect(c.phone).toBeNull();
+    expect(c.placeId).toBeNull();
+  });
+  it('getCity ne renvoie que des villes publiées du bon pays', async () => {
+    expect((await getCity(db, 'belgique', 'liege'))?.nameFr).toBe('Liège');
+    expect(await getCity(db, 'pays-bas', 'liege')).toBeNull();
+  });
+});
+
+describe('envies, hasard et JSON-LD', () => {
+  it('une envie n’apparaît qu’à partir de 3 cafés', async () => {
+    const list = await listPublishedCafes(db, { citySlug: 'liege' });
+    expect(enviesFor(list).map((e) => e.tag)).toEqual([]); // specialty : 2, brunch : 2
+    const many = [...list, ...list].map((c, i) => ({ ...c, id: `${c.id}${i}` }));
+    expect(enviesFor(many).map((e) => e.tag)).toContain('specialty');
+  });
+  it('un café au hasard : parmi les non visités, null si tout est visité', () => {
+    const l = [{ id: 'a' }, { id: 'b' }, { id: 'c' }];
+    for (let i = 0; i < 20; i++) expect(pickRandomUnvisited(l, new Set(['a', 'b']))?.id).toBe('c');
+    expect(pickRandomUnvisited(l, new Set(['a', 'b', 'c']))).toBeNull();
+  });
+  it('jsonLdCafe : nos champs non nuls uniquement, jamais d’aggregateRating', async () => {
+    const c = (await getCafe(db, 'liege', 'cafe-a'))!;
+    const ld = jsonLdCafe({ ...c, path: '/fr/belgique/liege/cafe-a/' });
+    const s = JSON.stringify(ld);
+    expect(ld['@type']).toBe('CafeOrCoffeeShop');
+    expect(s).not.toMatch(/aggregateRating|review|google/i);
+    expect(s).not.toContain('telephone');
+    expect(s).not.toContain('null');
+  });
+});

@@ -1,0 +1,20 @@
+---
+import type { Photo } from '../domain/cafes';
+interface Props { photo?: Photo | null; notice?: boolean }
+const { photo, notice = false } = Astro.props;
+---
+{photo && (
+  <p class="credit">
+    Photo : <a href={photo.sourceUrl} rel="nofollow noopener" target="_blank">{photo.author}</a> ({photo.platform})
+  </p>
+)}
+{notice && (
+  <p class="notice">
+    Photos : © leurs auteurs, utilisées pour mettre en avant le café. Retrait sur simple demande :{' '}
+    <a href="mailto:contact@wheres.coffee">contact@wheres.coffee</a>
+  </p>
+)}
+<style>
+  .credit, .notice { margin: 0; font-size: var(--fs-xs); color: var(--muted); line-height: 1.45; }
+  .credit a, .notice a { color: inherit; }
+</style>

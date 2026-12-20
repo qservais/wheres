@@ -1,0 +1,55 @@
+---
+import { FILTER_TAGS } from '../domain/cafes';
+
+interface Props { action: string; q: string; tags: string[]; unvisited: boolean; showUnvisited: boolean; vue: string | null; available: Set<string> }
+const { action, q, tags, unvisited, showUnvisited, vue, available } = Astro.props;
+---
+<form class="filters" action={action} method="get" role="search" data-filters>
+  <div class="search">
+    <label for="ex-q" class="visually-hidden">Chercher un café ou une adresse</label>
+    <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="6.5" /><path d="m16 16 4.5 4.5" /></svg>
+    <input id="ex-q" name="q" type="search" value={q} placeholder="Un café, une rue…" autocomplete="off" enterkeyhint="search" />
+  </div>
+  <fieldset>
+    <legend class="visually-hidden">Filtres</legend>
+    <div class="chips">
+      {showUnvisited && (
+        <label class="chip accent"><input type="checkbox" name="nonvisites" value="1" checked={unvisited} /><span>Pas encore visités</span></label>
+      )}
+      {FILTER_TAGS.filter((f) => available.has(f.tag)).map((f) => (
+        <label class="chip"><input type="checkbox" name="tag" value={f.tag} checked={tags.includes(f.tag)} /><span>{f.label}</span></label>
+      ))}
+    </div>
+  </fieldset>
+  {vue && <input type="hidden" name="vue" value={vue} />}
+  <button type="submit" class="btn btn-forest apply" data-apply>Appliquer</button>
+</form>
+
+<style>
+  .filters { display: grid; gap: var(--s-3); }
+  .search {
+    display: flex; align-items: center; gap: var(--s-3); min-height: 48px; padding: 0 var(--s-4);
+    background: var(--paper); color: var(--forest); border-radius: var(--radius-pill); box-shadow: inset 0 0 0 1.5px var(--line);
+  }
+  .search:focus-within { box-shadow: inset 0 0 0 2px var(--forest); }
+  .search input { flex: 1; min-width: 0; min-height: 46px; border: 0; background: none; outline: none; font: 500 var(--fs-md) var(--font-ui); color: var(--espresso); }
+  .search input::placeholder { color: var(--muted); }
+  fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
+  .chips {
+    display: flex; gap: var(--s-2); overflow-x: auto; scrollbar-width: none;
+    margin-inline: calc(-1 * var(--gutter)); padding: 2px var(--gutter);
+  }
+  .chips::-webkit-scrollbar { display: none; }
+  .chip { position: relative; flex: none; }
+  .chip input { position: absolute; opacity: 0; inset: 0; margin: 0; cursor: pointer; }
+  .chip span {
+    display: inline-flex; align-items: center; min-height: var(--tap); padding: 0 var(--s-4);
+    border-radius: var(--radius-pill); font-size: var(--fs-sm); font-weight: 600; white-space: nowrap;
+    color: var(--forest); background: var(--paper); box-shadow: inset 0 0 0 1.5px var(--line);
+    transition: background-color .15s ease, color .15s ease;
+  }
+  .chip input:checked + span { background: var(--forest); color: var(--cream); box-shadow: none; }
+  .chip.accent input:checked + span { background: var(--orange); color: #fff; }
+  .chip input:focus-visible + span { outline: 3px solid var(--orange); outline-offset: 2px; }
+  .apply { justify-self: start; }
+</style>

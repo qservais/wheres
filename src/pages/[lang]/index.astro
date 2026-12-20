@@ -1,60 +1,125 @@
 ---
+import { env } from 'cloudflare:workers';
 import Base from '../../layouts/Base.astro';
+import CafeCard from '../../components/CafeCard.astro';
+import { getDb } from '../../db/client';
+import { enviesFor, listCities, listPublishedCafes } from '../../domain/cafes';
 import { isPublishedLang } from '../../lib/i18n';
+import { jsonLdWebSite } from '../../lib/seo';
 
 const { lang } = Astro.params;
 if (!isPublishedLang(lang)) return new Response(null, { status: 404 });
+Astro.response.headers.set('Cache-Control', 'public, s-maxage=300');
 
+const db = getDb(env);
+const [cities, cafes] = await Promise.all([listCities(db), listPublishedCafes(db)]);
+const count = (slug: string) => cafes.filter((c) => c.citySlug === slug).length;
+// Sélection d'accueil : d'abord les fiches avec une vraie photo, puis par ordre alphabétique.
+const picks = [...cafes.filter((c) => c.photo), ...cafes.filter((c) => !c.photo)].slice(0, 8);
+const liege = cities.find((c) => c.slug === 'liege');
+const envies = enviesFor(cafes.filter((c) => c.citySlug === 'liege'));
 const canonical = new URL(`/${lang}/`, Astro.site).href;
-// Page provisoire (Task 1) : l'accueil complet arrive en Task 4.
+const user = Astro.locals.user;
 ---
 <Base
   lang={lang}
   title="Where's Coffee? — les meilleurs cafés, ville par ville"
-  description="Un guide éditorial indépendant des meilleurs cafés et coffee shops, ville par ville. On commence par Liège."
+  description="Un guide éditorial indépendant des meilleurs cafés et coffee shops, ville par ville. On commence par Liège : 33 adresses sourcées, une carte et un passeport pour vos visites."
   canonical={canonical}
-  jsonLd={[{ '@context': 'https://schema.org', '@type': 'WebSite', name: "Where's Coffee?", url: new URL('/', Astro.site).href, inLanguage: 'fr' }]}
+  jsonLd={[jsonLdWebSite()]}
 >
   <section class="hero wrap" aria-labelledby="hero-title">
     <p class="eyebrow">Guide indépendant · ville par ville</p>
     <h1 id="hero-title">Trouvez votre prochain café préféré.</h1>
-    <p class="lede">Une sélection éditoriale de coffee shops, des adresses vérifiées et un passeport pour garder la trace de chaque tasse.</p>
+    <p class="lede">Une sélection éditoriale de coffee shops, des adresses sourcées et un passeport pour garder la trace de chaque tasse.</p>
 
     <form class="search" action={`/${lang}/explore/`} method="get" role="search">
-      <label for="ville" class="visually-hidden">Chercher une ville</label>
+      <label for="q" class="visually-hidden">Chercher une ville ou un café</label>
       <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="6.5" /><path d="m16 16 4.5 4.5" /></svg>
-      <input id="ville" name="ville" type="search" placeholder="Chercher une ville" autocomplete="off" enterkeyhint="search" />
+      <input id="q" name="q" type="search" placeholder="Chercher une ville" autocomplete="off" enterkeyhint="search" list="villes" />
+      <datalist id="villes">{cities.map((c) => <option value={c.nameFr} />)}</datalist>
       <button type="submit" class="visually-hidden">Rechercher</button>
     </form>
 
-    <button type="button" class="btn btn-cta nearby" data-nearby>
+    <a class="btn btn-cta nearby" href={`/${lang}/explore/`} data-nearby>
       <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s-6.5-5.6-6.5-11a6.5 6.5 0 0 1 13 0c0 5.4-6.5 11-6.5 11z" /><circle cx="12" cy="10" r="2.3" /></svg>
-      Autour de moi
-    </button>
-    <p class="hint">Votre position n'est demandée qu'au clic, une seule fois, et n'est jamais enregistrée.</p>
+      <span data-nearby-label>Autour de moi</span>
+    </a>
+    <p class="hint" data-nearby-hint role="status">Votre position n'est demandée qu'au clic, une seule fois, et n'est jamais enregistrée.</p>
   </section>
 
   <section class="cities wrap" aria-labelledby="cities-title">
     <div class="section-head">
       <h2 id="cities-title">Explorer par ville</h2>
     </div>
-    <a class="city" href={`/${lang}/belgique/liege/`}>
-      <span class="eyebrow">Belgique</span>
-      <span class="city-name">Liège</span>
-      <span class="city-note">Premier guide en préparation</span>
-      <span class="arrow" aria-hidden="true">→</span>
-    </a>
+    {liege && (
+      <a class="city" href={`/${lang}/${liege.countrySlug}/${liege.slug}/`}>
+        <img class="city-stamp" src="/brand/stamp-liege.svg" alt="" width="120" height="120" />
+        <span class="eyebrow">{liege.countryName}</span>
+        <span class="city-name">{liege.nameFr}</span>
+        <span class="city-note">{count('liege')} adresses · le guide complet</span>
+        <span class="arrow" aria-hidden="true">→</span>
+      </a>
+    )}
     <p class="soon">Maastricht et Bruxelles suivront.</p>
   </section>
+
+  {picks.length > 0 && (
+    <section class="picks" aria-labelledby="picks-title">
+      <div class="wrap section-head">
+        <h2 id="picks-title">À Liège, en ce moment</h2>
+        <a href={`/${lang}/belgique/liege/`} class="see-all">Tout voir</a>
+      </div>
+      <ul class="rail" role="list">
+        {picks.map((c, i) => <li><CafeCard cafe={c} href={`/${lang}/${c.countrySlug}/${c.citySlug}/${c.slug}/`} variant="rail" eager={i < 2} /></li>)}
+      </ul>
+    </section>
+  )}
+
+  {envies.length > 0 && (
+    <section class="envies wrap" aria-labelledby="envies-title">
+      <h2 id="envies-title">Selon l'envie</h2>
+      <ul role="list">
+        {envies.map((e) => (
+          <li><a href={`/${lang}/belgique/liege/#${e.slug}`}><span>{e.title}</span><span class="n">{e.cafes.length}</span></a></li>
+        ))}
+      </ul>
+    </section>
+  )}
 
   <section class="passport wrap" aria-labelledby="passport-title">
     <div>
       <h2 id="passport-title">Votre passeport café</h2>
       <p>Chaque visite consignée devient un tampon. Une ville complète, un carnet qui se remplit. Gratuit, et privé par défaut.</p>
+      <a class="btn btn-forest" href={user ? `/${lang}/passport/` : `/${lang}/connexion/?next=${encodeURIComponent(`/${lang}/passport/`)}`}>{user ? 'Ouvrir mon passeport' : 'Créer mon passeport'}</a>
     </div>
     <span class="stamp" aria-hidden="true"></span>
   </section>
 </Base>
+
+<script>
+  // « Autour de moi » : position demandée au clic seulement, transmise à Explorer via sessionStorage (jamais dans l'URL ni au serveur).
+  document.querySelectorAll<HTMLAnchorElement>('[data-nearby]').forEach((a) => {
+    a.addEventListener('click', (ev) => {
+      if (!('geolocation' in navigator)) return;
+      ev.preventDefault();
+      const label = a.querySelector('[data-nearby-label]')!;
+      const hint = document.querySelector('[data-nearby-hint]');
+      label.textContent = 'Localisation…';
+      navigator.geolocation.getCurrentPosition(
+        (p) => {
+          sessionStorage.setItem('wc:near', JSON.stringify({ lat: p.coords.latitude, lon: p.coords.longitude }));
+          location.href = a.href;
+        },
+        () => {
+          label.textContent = 'Autour de moi';
+          if (hint) hint.textContent = "Position indisponible. Cherchez une ville, ou ouvrez Explorer.";
+        },
+        { enableHighAccuracy: false, timeout: 10000, maximumAge: 60000 },
+      );
+    });
+  });
+</script>
 
 <style>
   .hero { padding-block: var(--s-5) var(--s-6); }
@@ -98,11 +163,6 @@ const canonical = new URL(`/${lang}/`, Astro.site).href;
       var(--forest);
     color: var(--cream); text-decoration: none; overflow: hidden;
   }
-  .city::after {
-    /* W en filigrane (fichier fourni par l'agent DA) */
-    content: ''; position: absolute; right: -1.5rem; top: -1rem; width: 9rem; height: 9rem;
-    background: url('/brand/w.svg') center / contain no-repeat; opacity: .12; filter: brightness(0) invert(1);
-  }
   .city .eyebrow { color: color-mix(in oklab, var(--cream) 78%, var(--forest)); }
   .city-name {
     font-family: var(--font-display); font-variation-settings: var(--display-axes);
@@ -134,7 +194,31 @@ const canonical = new URL(`/${lang}/`, Astro.site).href;
     transform: rotate(-8deg);
   }
 
+  .city-stamp { position: absolute; right: -0.75rem; top: -0.5rem; width: 8.5rem; height: auto; opacity: .28; filter: brightness(0) invert(1); }
+  .see-all { font-weight: 600; font-size: var(--fs-sm); min-height: var(--tap); display: inline-flex; align-items: center; }
+  .picks { margin-top: var(--s-7); }
+  .rail {
+    list-style: none; margin: 0; padding: 0 var(--gutter) var(--s-2);
+    display: flex; gap: var(--s-3); overflow-x: auto; scroll-snap-type: x mandatory; scroll-padding-inline: var(--gutter); scrollbar-width: none;
+  }
+  .rail::-webkit-scrollbar { display: none; }
+  .rail li { display: flex; }
+  .envies { margin-top: var(--s-7); }
+  .envies h2 { font-size: var(--fs-xl); font-weight: 750; margin-bottom: var(--s-4); }
+  .envies ul { list-style: none; padding: 0; margin: 0; display: grid; }
+  .envies a {
+    display: flex; justify-content: space-between; align-items: baseline; gap: var(--s-3);
+    min-height: 56px; padding: var(--s-3) var(--s-1); border-top: 1px solid var(--line);
+    text-decoration: none; color: var(--forest);
+    font-family: var(--font-display); font-variation-settings: 'SOFT' 100, 'opsz' 36; font-size: 1.375rem; font-weight: 600;
+  }
+  .envies li:last-child a { border-bottom: 1px solid var(--line); }
+  .envies a:hover span:first-child { text-decoration: underline; text-decoration-thickness: 1.5px; }
+  .envies .n { font: 600 var(--fs-xs)/1 var(--font-ui); color: var(--orange-text); letter-spacing: .06em; }
+  .passport .btn { margin-top: var(--s-4); white-space: nowrap; }
+
   @media (min-width: 48rem) {
+    .envies ul { grid-template-columns: 1fr 1fr; column-gap: var(--s-6); }
     .hero { padding-block: var(--s-7) var(--s-8); }
     .search { max-width: 30rem; }
     .nearby { width: auto; }

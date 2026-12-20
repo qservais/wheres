@@ -1,0 +1,181 @@
+// Requêtes publiques : villes et cafés visibles. Aucune donnée Google ici.
+import { and, asc, eq, inArray } from 'drizzle-orm';
+import type { Db } from '../db/client';
+import { cafeMedia, cafes, cities, countries, fieldSources, openingExceptions, openingHours, placeLinks, visits } from '../db/schema';
+
+/** Statuts listés (guide, explore, API). Une fiche `closed` reste consultable par URL mais sort des listes. */
+export const LISTED_STATUS = ['published', 'temp_closed'] as const;
+/** Statuts dont la fiche répond (404 sinon). */
+export const VISIBLE_STATUS = ['published', 'temp_closed', 'closed'] as const;
+
+export interface Photo { key: string; alt: string; author: string; platform: string; sourceUrl: string; retrievedAt: Date }
+
+export interface CafeSummary {
+  id: string; slug: string; name: string; address: string; postalCode: string | null;
+  lat: number; lon: number; tags: string[]; specialties: string[];
+  status: (typeof cafes.$inferSelect)['status'];
+  /** Fiche publiée sans date de vérification : bandeau « Informations à confirmer ». */
+  toConfirm: boolean;
+  citySlug: string; cityName: string; countrySlug: string;
+  photo: Photo | null;
+}
+
+export interface CafeDetail extends CafeSummary {
+  website: string | null; instagram: string | null; facebook: string | null; phone: string | null;
+  priceNote: string | null; editorialFr: string | null; editorialAuthor: string | null;
+  coordsSource: string | null; verifiedAt: Date | null; updatedAt: Date;
+  photos: Photo[];
+  hours: { weekday: number; opens: string; closes: string }[];
+  hoursSource: { url: string; verifiedAt: Date } | null;
+  exceptions: { date: string; closed: boolean; opens: string | null; closes: string | null; note: string | null }[];
+  sources: { field: string; url: string; type: string; verifiedAt: Date }[];
+  placeId: string | null;
+}
+
+export interface City {
+  id: string; slug: string; nameFr: string; lat: number; lon: number;
+  introFr: string | null; methodFr: string | null; updatedAt: Date;
+  countrySlug: string; countryName: string;
+}
+
+/** Typographie française : espace fine insécable avant ; : ! ? (évite « ; » en début de ligne). */
+export const frTypo = (s: string) => s.replace(/ ([;:!?»])/g, '\u202F$1').replace(/« /g, '«\u202F');
+
+/** Minuscules sans accents, pour la recherche. */
+export const fold = (s: string) => s.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase().trim();
+
+const summaryCols = {
+  id: cafes.id, slug: cafes.slug, name: cafes.name, address: cafes.address, postalCode: cafes.postalCode,
+  lat: cafes.lat, lon: cafes.lon, tags: cafes.tags, specialties: cafes.specialties, status: cafes.status,
+  verifiedAt: cafes.verifiedAt, citySlug: cities.slug, cityName: cities.nameFr, countrySlug: countries.slug,
+};
+
+async function photosFor(db: Db, ids: string[]): Promise<Map<string, Photo[]>> {
+  const map = new Map<string, Photo[]>();
+  if (!ids.length) return map;
+  const rows = await db.select().from(cafeMedia)
+    .where(and(inArray(cafeMedia.cafeId, ids), eq(cafeMedia.status, 'active')))
+    .orderBy(asc(cafeMedia.position));
+  for (const m of rows) {
+    const list = map.get(m.cafeId) ?? [];
+    list.push({ key: m.r2Key, alt: m.altFr ?? '', author: m.author, platform: m.platform, sourceUrl: m.sourceUrl, retrievedAt: m.retrievedAt });
+    map.set(m.cafeId, list);
+  }
+  return map;
+}
+
+/** URL publique d'une photo (servie depuis R2 par src/pages/media/[...key].ts). */
+export const photoUrl = (p: Photo) => `/media/${p.key}`;
+
+export async function listPublishedCafes(db: Db, opts: { citySlug?: string; tags?: string[]; q?: string } = {}): Promise<CafeSummary[]> {
+  const rows = await db.select(summaryCols).from(cafes)
+    .innerJoin(cities, eq(cities.id, cafes.cityId))
+    .innerJoin(countries, eq(countries.id, cities.countryId))
+    .where(and(
+      inArray(cafes.status, [...LISTED_STATUS]),
+      eq(cities.status, 'published'),
+      opts.citySlug ? eq(cities.slug, opts.citySlug) : undefined,
+    ))
+    .orderBy(asc(cafes.name));
+  // shortcut: filtres tags/q en mémoire (quelques dizaines de cafés par ville) ; passer en SQL (json_each, colonne normalisée) au-delà de ~500.
+  const tags = opts.tags?.filter(Boolean) ?? [];
+  const q = opts.q ? fold(opts.q) : '';
+  const kept = rows.filter((r) =>
+    tags.every((t) => r.tags.includes(t)) && (!q || fold(`${r.name} ${r.address}`).includes(q)));
+  const photos = await photosFor(db, kept.map((r) => r.id));
+  return kept.map(({ verifiedAt, ...r }) => ({ ...r, toConfirm: verifiedAt === null, photo: photos.get(r.id)?.[0] ?? null }));
+}
+
+export async function getCity(db: Db, countrySlug: string, citySlug: string): Promise<City | null> {
+  const r = await db.select({
+    id: cities.id, slug: cities.slug, nameFr: cities.nameFr, lat: cities.lat, lon: cities.lon,
+    introFr: cities.introFr, methodFr: cities.methodFr, updatedAt: cities.updatedAt,
+    countrySlug: countries.slug, countryName: countries.nameFr,
+  }).from(cities).innerJoin(countries, eq(countries.id, cities.countryId))
+    .where(and(eq(countries.slug, countrySlug), eq(cities.slug, citySlug), eq(cities.status, 'published'), eq(countries.status, 'published')))
+    .get();
+  return r ?? null;
+}
+
+/** Villes publiées (accueil). */
+export function listCities(db: Db) {
+  return db.select({ slug: cities.slug, nameFr: cities.nameFr, countrySlug: countries.slug, countryName: countries.nameFr })
+    .from(cities).innerJoin(countries, eq(countries.id, cities.countryId))
+    .where(and(eq(cities.status, 'published'), eq(countries.status, 'published')))
+    .orderBy(asc(cities.nameFr));
+}
+
+/** Fiche café : seulement published / temp_closed / closed, sinon null (→ 404). */
+export async function getCafe(db: Db, citySlug: string, cafeSlug: string): Promise<CafeDetail | null> {
+  const r = await db.select({
+    ...summaryCols, website: cafes.website, instagram: cafes.instagram, facebook: cafes.facebook, phone: cafes.phone,
+    priceNote: cafes.priceNote, editorialFr: cafes.editorialFr, editorialAuthor: cafes.editorialAuthor,
+    coordsSource: cafes.coordsSource, updatedAt: cafes.updatedAt,
+  }).from(cafes)
+    .innerJoin(cities, eq(cities.id, cafes.cityId))
+    .innerJoin(countries, eq(countries.id, cities.countryId))
+    .where(and(eq(cities.slug, citySlug), eq(cafes.slug, cafeSlug), inArray(cafes.status, [...VISIBLE_STATUS]), eq(cities.status, 'published')))
+    .get();
+  if (!r) return null;
+
+  const today = new Date().toISOString().slice(0, 10);
+  const [photos, hours, sources, exceptions, link] = await Promise.all([
+    photosFor(db, [r.id]),
+    db.select().from(openingHours).where(eq(openingHours.cafeId, r.id)).orderBy(asc(openingHours.weekday), asc(openingHours.opens)),
+    db.select().from(fieldSources).where(eq(fieldSources.cafeId, r.id)),
+    db.select().from(openingExceptions).where(and(eq(openingExceptions.cafeId, r.id), eq(openingExceptions.status, 'approved'))).orderBy(asc(openingExceptions.date)),
+    db.select({ placeId: placeLinks.placeId }).from(placeLinks).where(and(eq(placeLinks.cafeId, r.id), eq(placeLinks.matchStatus, 'confirmed'))).get(),
+  ]);
+  const hs = sources.find((s) => s.field === 'horaires') ?? (hours[0] ? { sourceUrl: hours[0].source, verifiedAt: hours[0].verifiedAt } : null);
+  const list = photos.get(r.id) ?? [];
+  const { verifiedAt, ...rest } = r;
+  return {
+    ...rest, verifiedAt, toConfirm: verifiedAt === null, photo: list[0] ?? null, photos: list,
+    hours: hours.map(({ weekday, opens, closes }) => ({ weekday, opens, closes })),
+    hoursSource: hours.length && hs ? { url: hs.sourceUrl, verifiedAt: hs.verifiedAt } : null,
+    exceptions: exceptions.filter((e) => e.date >= today).map(({ date, closed, opens, closes, note }) => ({ date, closed, opens, closes, note })),
+    sources: sources.map((s) => ({ field: s.field, url: s.sourceUrl, type: s.sourceType, verifiedAt: s.verifiedAt })),
+    placeId: link?.placeId ?? null,
+  };
+}
+
+/** IDs des cafés visités par l'utilisateur (marqueurs « visité », filtre « Pas encore visités »). */
+export async function visitedCafeIds(db: Db, userId: string): Promise<Set<string>> {
+  const rows = await db.selectDistinct({ cafeId: visits.cafeId }).from(visits).where(eq(visits.userId, userId));
+  return new Set(rows.map((r) => r.cafeId));
+}
+
+// ── Collections « par envie » (construites depuis les tags sourcés, sans badge) ──────────────
+
+export const FILTER_TAGS: { tag: string; label: string }[] = [
+  { tag: 'specialty', label: 'Café de spécialité' },
+  { tag: 'torrefaction', label: 'Torréfie sur place' },
+  { tag: 'matcha', label: 'Matcha' },
+  { tag: 'brunch', label: 'Brunch' },
+  { tag: 'patisserie', label: 'Pâtisserie' },
+  { tag: 'terrasse', label: 'Terrasse' },
+  { tag: 'teletravail', label: 'Télétravail' },
+  { tag: 'filtre', label: 'Filtre' },
+];
+export const tagLabel = (t: string) => FILTER_TAGS.find((f) => f.tag === t)?.label ?? t;
+
+export const ENVIES: { slug: string; tag: string; title: string; blurb: string }[] = [
+  { slug: 'torrefie-sur-place', tag: 'torrefaction', title: 'Torréfié sur place', blurb: 'Des comptoirs qui torréfient eux-mêmes leurs grains.' },
+  { slug: 'specialite', tag: 'specialty', title: 'Pour le café de spécialité', blurb: 'Origines affichées, extractions soignées.' },
+  { slug: 'brunch', tag: 'brunch', title: 'Pour un brunch', blurb: 'Le café, et de quoi tenir jusqu’au soir.' },
+  { slug: 'matcha', tag: 'matcha', title: 'Matcha & co', blurb: 'Pour les jours sans espresso.' },
+  { slug: 'terrasse', tag: 'terrasse', title: 'Avec une terrasse', blurb: 'Terrasse mentionnée par le lieu ou la presse.' },
+  { slug: 'travailler', tag: 'teletravail', title: 'Pour travailler au calme', blurb: 'Wi-Fi et prises annoncés par le lieu.' },
+];
+/** Une envie n'est affichée qu'à partir de 3 cafés (sinon pas une vraie sélection). */
+export const MIN_ENVIE = 3;
+
+export function enviesFor(list: CafeSummary[]) {
+  return ENVIES.map((e) => ({ ...e, cafes: list.filter((c) => c.tags.includes(e.tag)) })).filter((e) => e.cafes.length >= MIN_ENVIE);
+}
+
+/** « Un café au hasard » : parmi les non visités s'il en reste, null si la ville est complète. */
+export function pickRandomUnvisited<T extends { id: string }>(list: T[], visited: Set<string> = new Set(), rnd = Math.random): T | null {
+  const pool = list.filter((c) => !visited.has(c.id));
+  return pool.length ? pool[Math.floor(rnd() * pool.length)] : null;
+}

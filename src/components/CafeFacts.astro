@@ -1,0 +1,91 @@
+---
+import NotFilled from './NotFilled.astro';
+import type { CafeDetail } from '../domain/cafes';
+
+interface Props { cafe: CafeDetail }
+const { cafe } = Astro.props;
+const DAYS = ['Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi', 'Dimanche'];
+const fmt = (d: Date) => d.toLocaleDateString('fr-BE', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Europe/Brussels' });
+const hhmm = (t: string) => t.replace(':', ' h ');
+const host = (u: string) => u.replace(/^https?:\/\/(www\.)?/, '').replace(/\/$/, '');
+const handle = (u: string) => '@' + u.replace(/\/$/, '').split('/').pop();
+const directions = `https://www.openstreetmap.org/directions?to=${cafe.lat}%2C${cafe.lon}`;
+const byDay = DAYS.map((label, i) => ({ label, slots: cafe.hours.filter((h) => h.weekday === i) }));
+---
+<dl class="facts">
+  <div class="row">
+    <dt>Adresse</dt>
+    <dd>
+      <span>{cafe.address}{cafe.postalCode && `, ${cafe.postalCode}`} {cafe.cityName}</span>
+      <a class="inline-link" href={directions} rel="nofollow noopener" target="_blank">Itinéraire</a>
+    </dd>
+  </div>
+
+  <div class="row hours">
+    <dt>Horaires</dt>
+    <dd>
+      {cafe.hours.length ? (
+        <>
+          <table>
+            <caption class="visually-hidden">Horaires habituels</caption>
+            <tbody>
+              {byDay.map((d) => (
+                <tr>
+                  <th scope="row">{d.label}</th>
+                  <td>{d.slots.length ? d.slots.map((s) => `${hhmm(s.opens)} – ${hhmm(s.closes)}`).join(', ') : <span class="closed">Fermé</span>}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          {cafe.hoursSource && (
+            <p class="src">Selon <a href={cafe.hoursSource.url} rel="nofollow noopener" target="_blank">{host(cafe.hoursSource.url)}</a>, consulté le {fmt(cafe.hoursSource.verifiedAt)}. Jours fériés non garantis.</p>
+          )}
+        </>
+      ) : <NotFilled />}
+      {cafe.exceptions.length > 0 && (
+        <ul class="exceptions">
+          {cafe.exceptions.map((e) => (
+            <li><strong>{new Date(`${e.date}T12:00:00Z`).toLocaleDateString('fr-BE', { weekday: 'long', day: 'numeric', month: 'long' })}</strong> : {e.closed ? 'fermé' : `${e.opens} – ${e.closes}`}{e.note && ` (${e.note})`}</li>
+          ))}
+        </ul>
+      )}
+    </dd>
+  </div>
+
+  <div class="row">
+    <dt>Site</dt>
+    <dd>{cafe.website ? <a href={cafe.website} rel="noopener" target="_blank">{host(cafe.website)}</a> : <NotFilled />}</dd>
+  </div>
+  <div class="row">
+    <dt>Instagram</dt>
+    <dd>{cafe.instagram ? <a href={cafe.instagram} rel="noopener" target="_blank">{handle(cafe.instagram)}</a> : <NotFilled />}</dd>
+  </div>
+  {cafe.facebook && (
+    <div class="row"><dt>Facebook</dt><dd><a href={cafe.facebook} rel="noopener" target="_blank">Page officielle</a></dd></div>
+  )}
+  <div class="row">
+    <dt>Téléphone</dt>
+    <dd>{cafe.phone ? <a href={`tel:${cafe.phone.replace(/\s/g, '')}`}>{cafe.phone}</a> : <NotFilled />}</dd>
+  </div>
+  {cafe.priceNote && (
+    <div class="row"><dt>Prix</dt><dd>{cafe.priceNote}</dd></div>
+  )}
+</dl>
+
+<style>
+  .facts { margin: 0; display: grid; }
+  .row { display: grid; grid-template-columns: 6.5rem 1fr; gap: var(--s-3); padding: var(--s-3) 0; border-top: 1px solid var(--line); }
+  .row:last-child { border-bottom: 1px solid var(--line); }
+  dt { font-size: var(--fs-xs); font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); padding-top: 3px; }
+  dd { margin: 0; font-size: var(--fs-sm); min-width: 0; overflow-wrap: anywhere; }
+  dd > span { display: block; }
+  .inline-link { display: inline-flex; align-items: center; min-height: var(--tap); font-weight: 600; }
+  table { border-collapse: collapse; width: 100%; font-variant-numeric: tabular-nums; }
+  th, td { text-align: left; padding: 3px 0; font-size: var(--fs-sm); vertical-align: top; }
+  th { font-weight: 500; width: 7rem; color: var(--espresso); }
+  .closed { color: var(--muted); }
+  .src { margin: var(--s-2) 0 0; font-size: var(--fs-xs); color: var(--muted); }
+  .src a { color: inherit; }
+  .exceptions { margin: var(--s-2) 0 0; padding-left: 1.1rem; font-size: var(--fs-sm); }
+  dd a:not(.inline-link) { display: inline-block; padding-block: 10px; margin-block: -10px; }
+</style>

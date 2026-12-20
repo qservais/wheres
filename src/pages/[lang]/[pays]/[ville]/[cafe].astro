@@ -1,0 +1,208 @@
+---
+import { env } from 'cloudflare:workers';
+import Base from '../../../../layouts/Base.astro';
+import CafeActions from '../../../../components/CafeActions.astro';
+import CafeCard from '../../../../components/CafeCard.astro';
+import CafeFacts from '../../../../components/CafeFacts.astro';
+import ClaimLink from '../../../../components/ClaimLink.astro';
+import GooglePlaceBlock from '../../../../components/GooglePlaceBlock.astro';
+import PhotoCredit from '../../../../components/PhotoCredit.astro';
+import { getDb } from '../../../../db/client';
+import { frTypo, getCafe, getCity, listPublishedCafes, photoUrl, tagLabel } from '../../../../domain/cafes';
+import { cityProgress } from '../../../../domain/collection';
+import { haversineMeters } from '../../../../lib/geo';
+import { isPublishedLang } from '../../../../lib/i18n';
+import { jsonLdBreadcrumb, jsonLdCafe } from '../../../../lib/seo';
+
+const { lang, pays, ville, cafe: slug } = Astro.params;
+if (!isPublishedLang(lang) || !pays || !ville || !slug) return new Response(null, { status: 404 });
+const db = getDb(env);
+const [city, cafe] = await Promise.all([getCity(db, pays, ville), getCafe(db, ville, slug)]);
+if (!city || !cafe || cafe.countrySlug !== pays) return new Response(null, { status: 404 });
+Astro.response.headers.set('Cache-Control', 'public, s-maxage=300');
+
+const user = Astro.locals.user;
+const progress = user ? await cityProgress(db, user.id, city.slug) : null;
+const others = (await listPublishedCafes(db, { citySlug: city.slug })).filter((c) => c.id !== cafe.id);
+const nearby = others
+  .map((c) => ({ c, d: haversineMeters(cafe, c) }))
+  .sort((a, b) => a.d - b.d).slice(0, 3);
+
+const cityPath = `/${lang}/${pays}/${ville}/`;
+const path = `${cityPath}${slug}/`;
+const canonical = new URL(path, Astro.site).href;
+const fmt = (d: Date) => d.toLocaleDateString('fr-BE', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Europe/Brussels' });
+const host = (u: string) => u.replace(/^https?:\/\/(www\.)?/, '').split('/')[0];
+const meters = (m: number) => (m < 1000 ? `${Math.round(m / 10) * 10} m` : `${(m / 1000).toFixed(1).replace('.', ',')} km`);
+const description = (cafe.editorialFr ?? `${cafe.name}, ${cafe.address}, ${city.nameFr}.`).slice(0, 155);
+const tags = cafe.tags.slice(0, 3).map(tagLabel);
+const sources = [...new Map(cafe.sources.filter((s) => s.field !== 'horaires').map((s) => [s.url, s])).values()];
+const sourceLabel = (t: string) => t.replace(/\s*\(.*\)$/, '').replace('openstreetmap', 'OpenStreetMap');
+---
+<Base
+  lang={lang}
+  title={`${cafe.name}, café à ${city.nameFr}`}
+  description={description}
+  canonical={canonical}
+  ogImage={cafe.photo ? photoUrl(cafe.photo) : undefined}
+  jsonLd={[
+    jsonLdCafe({ ...cafe, path, image: cafe.photo ? photoUrl(cafe.photo) : null }),
+    jsonLdBreadcrumb([
+      { name: 'Accueil', path: `/${lang}/` },
+      { name: `Cafés de ${city.nameFr}`, path: cityPath },
+      { name: cafe.name, path },
+    ]),
+  ]}
+>
+  <article class="cafe">
+    <figure class="hero">
+      {cafe.photo ? (
+        <img src={photoUrl(cafe.photo)} alt={cafe.photo.alt} width="1200" height="900" fetchpriority="high" decoding="async" />
+      ) : (
+        <span class="hero-fallback" role="img" aria-label="Pas encore de photo de ce café"><span>Photo à venir</span></span>
+      )}
+      {cafe.photo && <figcaption><PhotoCredit photo={cafe.photo} /></figcaption>}
+    </figure>
+
+    <div class="sheet wrap">
+      <nav class="crumbs" aria-label="Fil d'Ariane">
+        <a href={`/${lang}/`}>Accueil</a><span aria-hidden="true">/</span><a href={cityPath}>{city.nameFr}</a>
+      </nav>
+
+      <header class="head">
+        <p class="eyebrow">Café · {city.nameFr}</p>
+        <h1>{cafe.name}</h1>
+        <p class="addr">{cafe.address}</p>
+        {tags.length > 0 && <ul class="tags" aria-label="Repères">{tags.map((t) => <li>{t}</li>)}</ul>}
+      </header>
+
+      {cafe.status === 'temp_closed' && <p class="banner warn" role="status"><strong>Temporairement fermé.</strong> Vérifiez sa réouverture avant de vous déplacer.</p>}
+      {cafe.status === 'closed' && <p class="banner warn" role="status"><strong>Définitivement fermé.</strong> Cette fiche reste en ligne pour mémoire.</p>}
+      {cafe.toConfirm && (
+        <p class="banner confirm" role="note"><span>
+          <strong>Informations à confirmer.</strong> Cette fiche repose sur peu de sources récentes. Vérifiez avant de vous déplacer, et signalez-nous toute erreur : <a href={`mailto:contact@wheres.coffee?subject=${encodeURIComponent(`Fiche ${cafe.name}`)}`}>contact@wheres.coffee</a>.
+        </span></p>
+      )}
+
+      <div class="actions">
+        <CafeActions cafeId={cafe.id} cafeSlug={cafe.slug} next={path} />
+        {progress && (
+          <p class="counts" data-city-progress>Ce café compte pour votre carnet : <strong>{city.nameFr} {progress.visited}/{progress.total}</strong></p>
+        )}
+      </div>
+
+      {cafe.editorialFr && (
+        <section class="editorial" aria-labelledby="edito">
+          <h2 id="edito" class="eyebrow">Le mot de la rédaction</h2>
+          <p>{frTypo(cafe.editorialFr)}</p>
+          <p class="sign">— {cafe.editorialAuthor}{cafe.verifiedAt && `, ${fmt(cafe.verifiedAt)}`}</p>
+        </section>
+      )}
+
+      {cafe.specialties.length > 0 && (
+        <section class="block" aria-labelledby="spec">
+          <h2 id="spec">Au comptoir</h2>
+          <ul class="specs">{cafe.specialties.map((s) => <li>{s}</li>)}</ul>
+          <p class="small">D'après les canaux officiels du lieu et la presse citée ci-dessous.</p>
+        </section>
+      )}
+
+      <section class="block" aria-labelledby="infos">
+        <h2 id="infos">Infos pratiques</h2>
+        <CafeFacts cafe={cafe} />
+      </section>
+
+      <GooglePlaceBlock placeId={cafe.placeId} />
+
+      <section class="block sources" aria-labelledby="src">
+        <h2 id="src">Sources</h2>
+        <p class="verified">
+          {cafe.verifiedAt ? <>Fiche vérifiée le <strong>{fmt(cafe.verifiedAt)}</strong> par la rédaction.</> : <><strong>Informations à confirmer</strong> : fiche publiée sans vérification complète.</>}
+        </p>
+        <ul>
+          {sources.map((s) => (
+            <li><a href={s.url} rel="nofollow noopener" target="_blank">{host(s.url)}</a> <span>· {sourceLabel(s.type)}, consulté le {fmt(s.verifiedAt)}</span></li>
+          ))}
+        </ul>
+        <p class="small">Emplacement : © les contributeurs d'<a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> (ODbL). <a href="/fr/methode/">Notre méthode</a>.</p>
+        <PhotoCredit notice />
+      </section>
+
+      <ClaimLink cafeId={cafe.id} href={`${path}revendiquer/`} />
+
+      {nearby.length > 0 && (
+        <section class="block nearby" aria-labelledby="near">
+          <h2 id="near">À quelques pas</h2>
+          <ul>
+            {nearby.map(({ c, d }) => (
+              <li><span class="away">{meters(d)}</span><CafeCard cafe={c} href={`${cityPath}${c.slug}/`} /></li>
+            ))}
+          </ul>
+          <a class="more" href={cityPath}>Tous les cafés de {city.nameFr} →</a>
+        </section>
+      )}
+    </div>
+  </article>
+</Base>
+
+<style>
+  .hero { margin: 0; position: relative; }
+  .hero img, .hero-fallback { display: block; width: 100%; aspect-ratio: 4 / 3; object-fit: cover; max-height: 44vh; }
+  .hero-fallback {
+    display: grid; place-items: end start; padding: var(--s-5);
+    background: url('/brand/w-cream.svg') 50% 44% / 28% no-repeat, radial-gradient(110% 90% at 100% 0%, color-mix(in oklab, var(--forest) 70%, var(--cream)) 0%, transparent 60%), var(--forest);
+    aspect-ratio: 16 / 9;
+  }
+  .hero-fallback span { font-size: var(--fs-xs); font-weight: 600; letter-spacing: .12em; text-transform: uppercase; color: color-mix(in oklab, var(--cream) 80%, var(--forest)); }
+  .hero figcaption { padding: var(--s-2) var(--gutter) 0; }
+
+  .sheet { position: relative; padding-bottom: var(--s-7); }
+  .crumbs { display: flex; align-items: center; gap: var(--s-2); font-size: var(--fs-xs); color: var(--muted); padding-top: var(--s-3); }
+  .crumbs a { color: var(--muted); display: inline-flex; min-height: var(--tap); align-items: center; }
+  .head h1 { font-size: clamp(2.25rem, 1.6rem + 3vw, 3.5rem); font-weight: 800; margin: var(--s-2) 0 var(--s-2); }
+  .addr { margin: 0; color: var(--muted); font-size: var(--fs-sm); }
+  .tags { list-style: none; padding: 0; margin: var(--s-4) 0 0; display: flex; flex-wrap: wrap; gap: var(--s-2); }
+  .tags li { font-size: var(--fs-xs); font-weight: 600; padding: 7px 12px; border-radius: var(--radius-pill); background: color-mix(in oklab, var(--forest) 9%, transparent); color: var(--forest); }
+
+  .banner { margin: var(--s-5) 0 0; padding: var(--s-4); border-radius: var(--radius); font-size: var(--fs-sm); line-height: 1.5; }
+  .banner.confirm { background: color-mix(in oklab, var(--orange) 11%, var(--paper)); display: grid; grid-template-columns: auto 1fr; gap: var(--s-3); }
+  .banner.confirm::before { content: '!'; display: grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; background: var(--orange); color: #fff; font-weight: 800; font-size: .875rem; }
+  .banner.warn { background: var(--espresso); color: var(--cream); }
+  .banner a { color: inherit; font-weight: 600; }
+
+  .actions { margin-top: var(--s-5); display: grid; gap: var(--s-3); }
+  .counts { margin: 0; font-size: var(--fs-sm); color: var(--muted); }
+  .counts strong { color: var(--forest); }
+
+  .editorial { margin-top: var(--s-6); padding: var(--s-5); border-radius: var(--radius-lg); background: var(--forest); color: var(--cream); position: relative; overflow: hidden; }
+  .editorial::after { content: ''; position: absolute; right: -1.25rem; bottom: -1.25rem; width: 7rem; height: 7rem; background: url('/brand/w-cream.svg') center / contain no-repeat; opacity: .1; }
+  .editorial .eyebrow { color: color-mix(in oklab, var(--cream) 75%, var(--forest)); font-family: var(--font-ui); font-variation-settings: normal; margin: 0 0 var(--s-3); line-height: 1.2; letter-spacing: 0.14em; }
+  .editorial p { margin: 0; font-family: var(--font-display); font-variation-settings: 'SOFT' 100, 'opsz' 24; font-size: 1.1875rem; line-height: 1.5; }
+  .editorial .sign { margin-top: var(--s-4); font: 500 var(--fs-xs)/1.4 var(--font-ui); color: color-mix(in oklab, var(--cream) 80%, var(--forest)); }
+
+  .block { margin-top: var(--s-7); }
+  .block h2 { font-size: var(--fs-lg); font-weight: 750; margin-bottom: var(--s-4); }
+  .specs { list-style: none; padding: 0; margin: 0; display: flex; flex-wrap: wrap; gap: var(--s-2) var(--s-4); font-family: var(--font-display); font-variation-settings: 'SOFT' 100, 'opsz' 24; font-size: 1.125rem; color: var(--forest); }
+  .specs li::first-letter { text-transform: uppercase; }
+  .specs li:not(:last-child)::after { content: '·'; margin-left: var(--s-4); color: var(--orange); }
+  .small { font-size: var(--fs-xs); color: var(--muted); margin: var(--s-3) 0 0; }
+
+  :global(.gplace) { margin-top: var(--s-7); }
+
+  .sources ul { list-style: none; padding: 0; margin: var(--s-3) 0 var(--s-4); display: grid; gap: var(--s-1); font-size: var(--fs-sm); }
+  .sources li { padding-block: 5px; line-height: 1.45; }
+  .sources li span { color: var(--muted); font-size: var(--fs-xs); }
+  .verified { margin: 0; font-size: var(--fs-sm); }
+  .sources :global(.notice) { margin-top: var(--s-3); }
+
+
+  .nearby ul { list-style: none; padding: 0; margin: 0; display: grid; gap: var(--s-3); }
+  .nearby li { display: grid; gap: var(--s-1); }
+  .away { font-size: var(--fs-xs); font-weight: 600; color: var(--orange-text); letter-spacing: .04em; }
+  .more { display: inline-flex; min-height: var(--tap); align-items: center; margin-top: var(--s-3); font-weight: 600; }
+
+  @media (min-width: 64rem) {
+    .hero img, .hero-fallback { aspect-ratio: 21 / 9; }
+    .sheet { max-width: 46rem; }
+  }
+</style>

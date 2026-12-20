@@ -1,0 +1,161 @@
+---
+import { env } from 'cloudflare:workers';
+import Base from '../../../../layouts/Base.astro';
+import CafeCard from '../../../../components/CafeCard.astro';
+import CafeMap from '../../../../components/CafeMap.astro';
+import PhotoCredit from '../../../../components/PhotoCredit.astro';
+import { getDb } from '../../../../db/client';
+import { enviesFor, frTypo, getCity, listPublishedCafes, photoUrl, pickRandomUnvisited, visitedCafeIds } from '../../../../domain/cafes';
+import { cityProgress } from '../../../../domain/collection';
+import { isPublishedLang } from '../../../../lib/i18n';
+import { jsonLdArticle, jsonLdBreadcrumb } from '../../../../lib/seo';
+
+const { lang, pays, ville } = Astro.params;
+if (!isPublishedLang(lang) || !pays || !ville) return new Response(null, { status: 404 });
+const db = getDb(env);
+const city = await getCity(db, pays, ville);
+if (!city) return new Response(null, { status: 404 });
+const cafes = await listPublishedCafes(db, { citySlug: city.slug });
+if (!cafes.length) return new Response(null, { status: 404 }); // jamais de page ville vide
+
+const user = Astro.locals.user;
+const [visited, progress] = user
+  ? await Promise.all([visitedCafeIds(db, user.id), cityProgress(db, user.id, city.slug)])
+  : [new Set<string>(), null];
+const cityPath = `/${lang}/${pays}/${ville}/`;
+
+// « Un café au hasard » : marche sans JS (lien → redirection), parmi les non visités si connecté.
+if (Astro.url.searchParams.has('hasard')) {
+  const pick = pickRandomUnvisited(cafes, visited) ?? pickRandomUnvisited(cafes);
+  return new Response(null, { status: 302, headers: { location: `${cityPath}${pick!.slug}/`, 'cache-control': 'no-store' } });
+}
+Astro.response.headers.set('Cache-Control', 'public, s-maxage=300');
+
+const title = `Les meilleurs cafés de ${city.nameFr}`;
+const description = `${cafes.length} coffee shops et cafés de spécialité à ${city.nameFr}, sélectionnés et sourcés par la rédaction : adresses, horaires, carte et méthode.`;
+const canonical = new URL(cityPath, Astro.site).href;
+const author = "La rédaction Where's Coffee?";
+const fmt = (d: Date) => d.toLocaleDateString('fr-BE', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Europe/Brussels' });
+const envies = enviesFor(cafes);
+const withPhoto = cafes.filter((c) => c.photo);
+const cover = withPhoto[0];
+const paras = (t: string | null) => (t ?? '').split(/\n{2,}/).filter(Boolean);
+const remaining = progress ? progress.total - progress.visited : 0;
+---
+<Base
+  lang={lang}
+  title={`${title} — guide ${new Date(city.updatedAt).getFullYear()}`}
+  description={description}
+  canonical={canonical}
+  ogImage={cover?.photo ? photoUrl(cover.photo) : undefined}
+  jsonLd={[
+    jsonLdArticle({ title, description, path: cityPath, author, published: city.updatedAt, modified: city.updatedAt, image: cover?.photo ? photoUrl(cover.photo) : null }),
+    jsonLdBreadcrumb([{ name: 'Accueil', path: `/${lang}/` }, { name: title, path: cityPath }]),
+  ]}
+>
+  <header class="guide-head wrap">
+    <nav class="crumbs" aria-label="Fil d'Ariane"><a href={`/${lang}/`}>Accueil</a><span aria-hidden="true">/</span><span>{city.countryName}</span></nav>
+    <p class="eyebrow">Guide · {city.countryName}</p>
+    <h1>Les meilleurs cafés de <span class="city">{city.nameFr}</span></h1>
+    <p class="byline">Par {author} · mis à jour le {fmt(city.updatedAt)} · {cafes.length} adresses</p>
+  </header>
+
+  {progress && (
+    <section class="progress wrap" aria-label="Votre progression" data-city-progress>
+      <img src={city.slug === 'liege' ? '/brand/stamp-liege.svg' : '/brand/w.svg'} alt="" width="64" height="64" />
+      <div>
+        <p><strong>{city.nameFr} : {progress.visited}/{progress.total}</strong> {remaining > 0 ? `· encore ${remaining} cafés pour compléter la ville` : '· ville complète'}</p>
+        <span class="bar" role="progressbar" aria-valuemin="0" aria-valuemax={progress.total} aria-valuenow={progress.visited} aria-label="Cafés visités"><span style={`width:${(100 * progress.visited) / progress.total}%`}></span></span>
+      </div>
+    </section>
+  )}
+
+  <section class="intro wrap">
+    {paras(city.introFr).map((p, i) => <p class:list={{ lede: i === 0 }}>{frTypo(p)}</p>)}
+    <div class="cta-row">
+      <a class="btn btn-forest" href={`/${lang}/explore/?vue=carte`}>Voir la carte</a>
+      <a class="btn btn-ghost" href={`${cityPath}?hasard`} rel="nofollow" data-random>{user ? 'Un café pas encore visité' : 'Un café au hasard'}</a>
+    </div>
+  </section>
+
+  <section class="map-wrap wrap" aria-label={`Carte des cafés de ${city.nameFr}`}>
+    <CafeMap class="guide-map" label={`Carte des ${cafes.length} cafés de ${city.nameFr}`} center={city}
+      cafes={cafes.map((c) => ({ slug: c.slug, name: c.name, lat: c.lat, lon: c.lon, visited: visited.has(c.id) }))} />
+  </section>
+
+  {envies.map((e) => (
+    <section class="envie" id={e.slug} aria-labelledby={`t-${e.slug}`}>
+      <div class="wrap envie-head">
+        <h2 id={`t-${e.slug}`}>{e.title}</h2>
+        <p>{e.blurb} <span class="count">{e.cafes.length} adresses{user && ` · ${e.cafes.filter((c) => visited.has(c.id)).length} visitées`}</span></p>
+      </div>
+      <ul class="rail" role="list">
+        {e.cafes.map((c) => <li><CafeCard cafe={c} href={`${cityPath}${c.slug}/`} variant="rail" visited={visited.has(c.id)} /></li>)}
+      </ul>
+    </section>
+  ))}
+
+  <section class="all wrap" aria-labelledby="all-title">
+    <div class="all-head">
+      <h2 id="all-title">Toutes les adresses</h2>
+      <p>Par ordre alphabétique. Ce n'est pas un classement.</p>
+    </div>
+    <ol class="list" role="list">
+      {cafes.map((c, i) => <li id={c.slug}><CafeCard cafe={c} href={`${cityPath}${c.slug}/`} index={i + 1} visited={visited.has(c.id)} /></li>)}
+    </ol>
+  </section>
+
+  <section class="method wrap" id="methode" aria-labelledby="method-title">
+    <h2 id="method-title">Notre méthode</h2>
+    {paras(city.methodFr).map((p) => <p>{frTypo(p)}</p>)}
+    <p class="sign">— {author}, {fmt(city.updatedAt)}</p>
+    <PhotoCredit notice />
+  </section>
+</Base>
+
+<style>
+  .guide-head { padding-top: var(--s-3); }
+  .crumbs { display: flex; align-items: center; gap: var(--s-2); font-size: var(--fs-xs); color: var(--muted); }
+  .crumbs a { color: var(--muted); display: inline-flex; min-height: var(--tap); align-items: center; }
+  .crumbs span { display: inline-flex; align-items: center; }
+  .guide-head h1 { font-size: clamp(2.5rem, 1.6rem + 4.5vw, 4.25rem); font-weight: 800; margin: var(--s-3) 0 var(--s-3); max-width: 14ch; }
+  .guide-head h1 .city { display: block; color: var(--orange-text); font-style: italic; font-weight: 700; }
+  .byline { margin: 0; font-size: var(--fs-xs); color: var(--muted); }
+
+  .progress { margin-top: var(--s-5); display: grid; grid-template-columns: auto 1fr; gap: var(--s-4); align-items: center; padding: var(--s-4); border-radius: var(--radius); background: var(--paper); box-shadow: inset 0 0 0 1px var(--line); }
+  .progress p { margin: 0 0 var(--s-2); font-size: var(--fs-sm); }
+  .bar { display: block; height: 8px; border-radius: 8px; background: color-mix(in oklab, var(--forest) 12%, transparent); overflow: hidden; }
+  .bar span { display: block; height: 100%; background: var(--orange); border-radius: inherit; }
+
+  .intro { margin-top: var(--s-5); }
+  .intro p { margin: 0 0 var(--s-4); max-width: 40rem; }
+  .intro .lede { font-family: var(--font-display); font-variation-settings: 'SOFT' 100, 'opsz' 30; font-size: 1.25rem; line-height: 1.45; color: var(--forest); }
+  .intro .lede::first-letter { float: left; font-size: 3.6em; line-height: .82; font-weight: 800; padding: .06em .08em 0 0; color: var(--orange-text); }
+  .cta-row { display: flex; flex-wrap: wrap; gap: var(--s-3); margin-top: var(--s-5); }
+  .cta-row .btn { flex: 1 1 auto; white-space: nowrap; padding-inline: var(--s-4); }
+
+  .map-wrap { margin-top: var(--s-6); }
+  .map-wrap :global(.guide-map) { height: 18rem; }
+
+  .envie { margin-top: var(--s-7); scroll-margin-top: var(--s-4); }
+  .envie-head h2, .all-head h2, .method h2 { font-size: var(--fs-xl); font-weight: 750; }
+  .envie-head p, .all-head p { margin: var(--s-2) 0 0; color: var(--muted); font-size: var(--fs-sm); }
+  .count { white-space: nowrap; color: var(--orange-text); font-weight: 600; }
+  .rail {
+    list-style: none; margin: var(--s-4) 0 0; padding: 0 var(--gutter) var(--s-2);
+    display: flex; gap: var(--s-3); overflow-x: auto; scroll-snap-type: x mandatory; scroll-padding-inline: var(--gutter);
+    scrollbar-width: none;
+  }
+  .rail::-webkit-scrollbar { display: none; }
+  .rail li { display: flex; }
+  @media (min-width: 72rem) { .rail { padding-inline: calc((100vw - var(--page-max)) / 2); } }
+
+  .all { margin-top: var(--s-7); }
+  .list { list-style: none; padding: 0; margin: var(--s-4) 0 0; display: grid; gap: var(--s-3); }
+  .list li { scroll-margin-top: var(--s-4); }
+  @media (min-width: 48rem) { .list { grid-template-columns: 1fr 1fr; } }
+
+  .method { margin-block: var(--s-7) var(--s-6); padding: var(--s-5); border-radius: var(--radius-lg); background: var(--paper); box-shadow: inset 0 0 0 1px var(--line); }
+  .method p { margin: var(--s-3) 0 0; font-size: var(--fs-sm); max-width: 42rem; }
+  .method .sign { font-weight: 600; color: var(--forest); margin-bottom: var(--s-4); }
+</style>

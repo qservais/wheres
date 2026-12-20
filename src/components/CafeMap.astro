@@ -1,0 +1,104 @@
+---
+// Carte MapLibre (tuiles OpenFreeMap, données OSM). Îlot vanilla : chargé au premier affichage, jamais bloquant.
+// Événements : la carte émet `cafe-select` {slug} sur document ; elle écoute `cafes-filter` {slugs} et `user-position` {lat, lon}.
+export interface MapCafe { slug: string; name: string; lat: number; lon: number; visited: boolean }
+interface Props { cafes: MapCafe[]; center: { lat: number; lon: number }; label: string; class?: string }
+const { cafes, center, label, class: cls } = Astro.props;
+---
+<div class:list={['cafe-map', cls]} data-cafe-map data-center={`${center.lon},${center.lat}`} role="region" aria-label={label}>
+  <script type="application/json" data-cafes set:html={JSON.stringify(cafes).replace(/</g, '\\u003c')} />
+  <p class="map-status" data-map-status>Chargement de la carte…</p>
+</div>
+
+<style is:global>
+  .cafe-map { position: relative; overflow: hidden; border-radius: var(--radius-lg); background: color-mix(in oklab, var(--cream) 70%, var(--forest) 6%); box-shadow: inset 0 0 0 1px var(--line); isolation: isolate; }
+  .cafe-map .map-status { position: absolute; inset: 0; display: grid; place-items: center; margin: 0; padding: var(--s-4); text-align: center; font-size: var(--fs-sm); color: var(--muted); }
+  .cafe-map .maplibregl-canvas { outline: none; }
+  .cafe-map .wc-marker { width: var(--marker-width); height: calc(var(--marker-width) * 1.25); padding: 0; border: 0; background: url('/brand/marker.svg') center / contain no-repeat; cursor: pointer; filter: drop-shadow(0 2px 2px rgb(37 37 29 / .25)); }
+  .cafe-map .wc-marker[data-visited='true'] { background-image: url('/brand/marker-visited.svg'); }
+  .cafe-map .wc-marker[aria-pressed='true'] { background-image: url('/brand/marker-visited.svg'); transform-origin: bottom center; scale: 1.25; z-index: 2; }
+  .cafe-map .wc-marker:focus-visible { outline: 3px solid var(--orange); outline-offset: 2px; border-radius: 8px; }
+  .cafe-map .wc-me { width: 18px; height: 18px; border-radius: 50%; background: #2b6cb0; box-shadow: 0 0 0 4px rgb(255 255 255 / .9), 0 0 0 10px rgb(43 108 176 / .2); }
+  .cafe-map .maplibregl-ctrl-attrib { font: 11px/1.4 var(--font-ui); background: rgb(255 255 255 / .8); }
+  .cafe-map .maplibregl-ctrl-attrib a { color: var(--espresso); }
+</style>
+
+<script>
+  type C = { slug: string; name: string; lat: number; lon: number; visited: boolean };
+  const STYLE = 'https://tiles.openfreemap.org/styles/positron';
+
+  async function init(el: HTMLElement) {
+    const status = el.querySelector<HTMLElement>('[data-map-status]')!;
+    const cafes: C[] = JSON.parse(el.querySelector('[data-cafes]')!.textContent || '[]');
+    const [lon, lat] = el.dataset.center!.split(',').map(Number);
+    try {
+      const [{ default: maplibregl }] = await Promise.all([import('maplibre-gl'), import('maplibre-gl/dist/maplibre-gl.css')]);
+      const map = new maplibregl.Map({
+        container: el, style: STYLE, center: [lon, lat], zoom: 13, attributionControl: { compact: false },
+        cooperativeGestures: false, dragRotate: false, pitchWithRotate: false,
+      });
+      map.touchZoomRotate.disableRotation();
+      map.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'top-right');
+      map.on('error', (e) => console.warn('carte', e.error?.message));
+
+      const markers = new Map<string, { m: InstanceType<typeof maplibregl.Marker>; btn: HTMLButtonElement; c: C }>();
+      for (const c of cafes) {
+        const btn = document.createElement('button');
+        btn.type = 'button'; btn.className = 'wc-marker'; btn.dataset.visited = String(c.visited);
+        btn.setAttribute('aria-label', c.visited ? `${c.name} (visité)` : c.name);
+        btn.setAttribute('aria-pressed', 'false');
+        btn.addEventListener('click', (ev) => {
+          ev.stopPropagation();
+          select(c.slug);
+          document.dispatchEvent(new CustomEvent('cafe-select', { detail: { slug: c.slug } }));
+        });
+        const m = new maplibregl.Marker({ element: btn, anchor: 'bottom' }).setLngLat([c.lon, c.lat]).addTo(map);
+        markers.set(c.slug, { m, btn, c });
+      }
+      const fit = (list: C[], extra?: [number, number]) => {
+        if (!list.length && !extra) return;
+        const b = new maplibregl.LngLatBounds();
+        list.forEach((c) => b.extend([c.lon, c.lat]));
+        if (extra) b.extend(extra);
+        map.fitBounds(b, { padding: 48, maxZoom: 15, duration: 0 });
+      };
+      fit(cafes);
+
+      function select(slug: string | null) {
+        for (const [s, { btn }] of markers) btn.setAttribute('aria-pressed', String(s === slug));
+        const hit = slug && markers.get(slug);
+        if (hit) map.easeTo({ center: [hit.c.lon, hit.c.lat], duration: 300 });
+      }
+      el.addEventListener('cafe-highlight', (e) => select((e as CustomEvent).detail.slug));
+      el.addEventListener('cafes-filter', (e) => {
+        const keep = new Set<string>((e as CustomEvent).detail.slugs);
+        for (const [s, { m }] of markers) m.getElement().hidden = !keep.has(s);
+        fit(cafes.filter((c) => keep.has(c.slug)));
+      });
+      let me: InstanceType<typeof maplibregl.Marker> | null = null;
+      el.addEventListener('user-position', (e) => {
+        const { lat: ulat, lon: ulon } = (e as CustomEvent).detail;
+        const dot = document.createElement('span'); dot.className = 'wc-me'; dot.setAttribute('aria-label', 'Votre position');
+        me?.remove();
+        me = new maplibregl.Marker({ element: dot }).setLngLat([ulon, ulat]).addTo(map);
+        const near = [...markers.values()].filter(({ m }) => !m.getElement().hidden).map(({ c }) => c)
+          .sort((a, b) => Math.hypot(a.lat - ulat, a.lon - ulon) - Math.hypot(b.lat - ulat, b.lon - ulon)).slice(0, 5);
+        fit(near, [ulon, ulat]);
+      });
+      // Rejoue l'état posé avant l'initialisation (filtres de l'URL, position « Autour de moi »).
+      if (el.dataset.filter) el.dispatchEvent(new CustomEvent('cafes-filter', { detail: { slugs: JSON.parse(el.dataset.filter) } }));
+      if (el.dataset.me) el.dispatchEvent(new CustomEvent('user-position', { detail: JSON.parse(el.dataset.me) }));
+      map.once('load', () => status.remove());
+      el.dataset.ready = 'true';
+    } catch (err) {
+      status.textContent = 'Carte indisponible pour le moment. La liste reste complète.';
+      el.dataset.ready = 'error';
+      console.warn('carte', err);
+    }
+  }
+
+  const io = new IntersectionObserver((entries) => {
+    for (const e of entries) if (e.isIntersecting) { io.unobserve(e.target); init(e.target as HTMLElement); }
+  }, { rootMargin: '200px' });
+  document.querySelectorAll<HTMLElement>('[data-cafe-map]').forEach((el) => io.observe(el));
+</script>
