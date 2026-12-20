@@ -4,6 +4,7 @@ import { and, eq } from 'drizzle-orm';
 import Base from '../../layouts/Base.astro';
 import PassportStats from '../../components/PassportStats.astro';
 import PassportPage from '../../components/PassportPage.astro';
+import PassportBook from '../../components/PassportBook.astro';
 import Eyelet from '../../components/Eyelet.astro';
 import Stamp from '../../components/Stamp.astro';
 import { requireUser } from '../../auth/guards';
@@ -114,23 +115,17 @@ const recent = [...held].filter((b) => info[b.badgeId])
   .sort((a, b) => +new Date(b.awardedAt) - +new Date(a.awardedAt)).slice(0, 6);
 
 const pages = [
-  { id: 'p-identite', label: 'Identité' },
-  { id: 'p-collection', label: 'Collection' },
-  { id: 'p-visas', label: 'Visas' },
-  { id: 'historique', label: 'Journal' },
-  { id: 'releve', label: 'Woffees' },
-  { id: 'p-planche', label: 'Planche' },
-];
+  { id: 'couverture', label: 'Couverture', color: 'cobalt' },
+  { id: 'identite', label: 'Identité', color: 'tomate' },
+  { id: 'stickers', label: 'Stickers', color: 'miel' },
+  { id: 'visas', label: 'Visas', color: 'praline' },
+  { id: 'historique', label: 'Journal', color: 'cobalt' },
+  { id: 'releve', label: 'Woffees', color: 'tomate' },
+  { id: 'planche', label: 'Planche', color: 'miel' },
+] as const;
 ---
 <Base lang={lang} title="Mon passeport" description="Votre passeport café : villes, tampons et visites." canonical={new URL(`/${lang}/passport/`, Astro.site).href} noindex>
   <div class="passport">
-    <header class="cover">
-      <span class="seal" aria-hidden="true"><i class="seal-mark"></i></span>
-      <h1>Passeport café</h1>
-      <p class="cover-note" aria-hidden="true"><Scribble kind="star" class="cover-star" delay={0.6} /><span class="hand">à remplir café après café</span></p>
-    </header>
-    <div class="checker" aria-hidden="true"></div>
-
     {cafeCount < 5 && (
       <a class="fill-cta" href={fillHref}>
         <strong>Remplir avec mes visites passées</strong>
@@ -138,18 +133,14 @@ const pages = [
       </a>
     )}
 
-    <nav class="pager" aria-label="Pages du passeport" data-pager>
-      <p class="count" hidden data-count><span data-count-n>1 / {pages.length}</span> <span class="count-name" data-count-name>{pages[0].label}</span></p>
-      <ol>
-        {pages.map((p, i) => (
-          <li><a href={`#${p.id}`} data-go={i} aria-current={i === 0 ? 'true' : undefined}><span class="dot" aria-hidden="true"></span><span class="tab">{p.label}</span></a></li>
-        ))}
-      </ol>
-    </nav>
+    <PassportBook pages={[...pages]}>
+      <header class="cover" id="couverture" slot="couverture">
+        <span class="seal" aria-hidden="true"><i class="seal-mark"></i></span>
+        <h1>Passeport café</h1>
+        <p class="cover-note" aria-hidden="true"><Scribble kind="star" class="cover-star" delay={0.6} /><span class="hand">à remplir café après café</span></p>
+      </header>
 
-    <div class="book-wrap">
-      <div class="book" data-book>
-        <PassportPage id="p-identite" title="Identité du titulaire" n={1} hideTitle>
+        <PassportPage id="identite" slot="identite" title="Identité du titulaire" n={1} hideTitle>
           <div class="idp">
             <dl class="fields">
               <div><dt>1. Prénom</dt><dd>{given || '—'}</dd></div>
@@ -200,7 +191,7 @@ const pages = [
           </div>
         </PassportPage>
 
-        <PassportPage id="p-collection" title="Collection de stickers" n={2} paper="crema">
+        <PassportPage id="stickers" slot="stickers" title="Collection de stickers" n={2} paper="crema">
           <p class="tally"><strong>{stickerCount}</strong> {stickerCount > 1 ? 'stickers' : 'sticker'} sur {stickerTotal}</p>
           <span class="tally-bar" aria-hidden="true"><span style={`width:${Math.round((stickerCount / Math.max(1, stickerTotal)) * 100)}%`}></span></span>
           {recent.length > 0 ? (
@@ -233,10 +224,10 @@ const pages = [
           ) : (
             <p class="shop-cta"><Icon name="shopping-bag" size={20} /><a href={shopHref}>Échange tes woffees contre des stickers</a></p>
           )}
-          <a class="more" href="#p-planche" data-go="5">Voir toute la planche<span aria-hidden="true">&nbsp;→</span></a>
+          <a class="more" href="#planche">Voir toute la planche<span aria-hidden="true">&nbsp;→</span></a>
         </PassportPage>
 
-        <PassportPage id="p-visas" title="Visas" n={3}>
+        <PassportPage id="visas" slot="visas" title="Visas" n={3}>
           <PassportStats cafes={cafeCount} cities={carnet.filter((c) => c.first).length} countries={countryCount} visits={history.length} />
           {current?.ref && (
             <a class="next" href={`/${lang}/${current.countrySlug}/${current.slug}/`}>
@@ -267,7 +258,7 @@ const pages = [
           </ul>
         </PassportPage>
 
-        <PassportPage id="historique" title="Journal de route" n={4}>
+        <PassportPage id="historique" slot="historique" title="Journal de route" n={4}>
           {history.length === 0 ? (
             <div class="empty">
               <img class="mascot" src="/brand/mascots/08-collection.svg" alt="" width="256" height="256" loading="lazy" style="--mascot-size:120px" />
@@ -297,7 +288,7 @@ const pages = [
           )}
         </PassportPage>
 
-        <PassportPage id="releve" title="Relevé de woffees" n={5}>
+        <PassportPage id="releve" slot="releve" title="Relevé de woffees" n={5}>
           {releve.length === 0 ? (
             <p class="empty-l">Aucune opération. Une visite consignée rapporte 5 woffees, 30 si votre présence est confirmée sur place.</p>
           ) : (
@@ -325,141 +316,40 @@ const pages = [
           </ul>
         </PassportPage>
 
-        <PassportPage id="p-planche" title="La planche" n={6} paper="crema">
+        <PassportPage id="planche" slot="planche" title="La planche" n={6} paper="crema">
           <p class="tally"><strong>{stickerCount}</strong> {stickerCount > 1 ? 'stickers' : 'sticker'} sur {stickerTotal}</p>
           <span class="tally-bar" aria-hidden="true"><span style={`width:${Math.round((stickerCount / Math.max(1, stickerTotal)) * 100)}%`}></span></span>
           <div data-badge-slot><BadgeBoard progress={progress} info={info} held={heldIds} awarded={awarded} fillHref={fillHref} shop={shopBought} shopHref={shopHref} /></div>
           <p class="rule">Chaque café compte une fois. Le sticker Local Legend demande des visites confirmées sur place. Chaque sticker obtenu rapporte 50 woffees.</p>
         </PassportPage>
-      </div>
-    </div>
+    </PassportBook>
   </div>
 </Base>
 
-<script>
-  // Carnet : une page (mobile) ou une double page (≥ 900 px) à la fois. Sans JS, les pages défilent quand même
-  // (scroll-snap) et les liens de l'indicateur sont des ancres.
-  const book = document.querySelector<HTMLElement>('[data-book]');
-  const pager = document.querySelector<HTMLElement>('[data-pager]');
-  if (book && pager) {
-    const leaves = [...book.querySelectorAll<HTMLElement>('[data-leaf]')];
-    const links = [...pager.querySelectorAll<HTMLAnchorElement>('a[data-go]')];
-    const count = pager.querySelector<HTMLElement>('[data-count]')!;
-    const countN = pager.querySelector<HTMLElement>('[data-count-n]')!;
-    const countName = pager.querySelector<HTMLElement>('[data-count-name]')!;
-    const wide = matchMedia('(min-width: 56.25rem)');
-    const still = matchMedia('(prefers-reduced-motion: reduce)');
-    const per = () => (wide.matches ? 2 : 1);
-    let cur = -1;
-    count.hidden = false;
-
-    // Hauteur du carnet = celle de la page (ou double page) affichée : pas de grand blanc sous une page courte.
-    const natural = (leaf: HTMLElement) => {
-      const body = leaf.querySelector<HTMLElement>('[data-leaf-body]')!;
-      const inner = body.parentElement!;
-      const pad = parseFloat(getComputedStyle(leaf).paddingBottom) + parseFloat(getComputedStyle(inner).paddingBottom) + 2;
-      return body.getBoundingClientRect().bottom - leaf.getBoundingClientRect().top + pad;
-    };
-    const fit = () => {
-      const shown = leaves.slice(cur, cur + per());
-      book.style.height = `${Math.ceil(Math.max(...shown.map(natural)))}px`;
-    };
-    const sync = () => {
-      const w = leaves[1].offsetLeft - leaves[0].offsetLeft || 1;
-      let i = Math.round(book.scrollLeft / w);
-      i -= i % per();
-      if (i === cur) return;
-      cur = i;
-      const last = Math.min(leaves.length, cur + per());
-      links.forEach((a, k) => (k >= cur && k < last ? a.setAttribute('aria-current', 'true') : a.removeAttribute('aria-current')));
-      countN.textContent = `${per() === 2 ? `${cur + 1}–${last}` : cur + 1} / ${leaves.length}`;
-      countName.textContent = leaves.slice(cur, last).map((l) => links[leaves.indexOf(l)].textContent).join(' · ');
-      // Les stickers neufs ne se collent qu'une fois leur page ouverte.
-      for (const l of leaves.slice(cur, last)) l.classList.add('opened');
-      fit();
-    };
-    const go = (i: number, focus = false) => {
-      i = Math.max(0, Math.min(leaves.length - 1, i));
-      i -= i % per();
-      book.style.height = `${Math.ceil(Math.max(book.offsetHeight, ...leaves.slice(i, i + per()).map(natural)))}px`;
-      book.scrollTo({ left: leaves[i].offsetLeft - leaves[0].offsetLeft, behavior: still.matches ? 'auto' : 'smooth' });
-      if (focus) links[i].focus();
-      if (pager.getBoundingClientRect().top < 0) pager.scrollIntoView({ block: 'start' });
-    };
-
-    let raf = 0;
-    book.addEventListener('scroll', () => { cancelAnimationFrame(raf); raf = requestAnimationFrame(sync); }, { passive: true });
-    document.addEventListener('click', (e) => {
-      const a = (e.target as Element).closest<HTMLAnchorElement>('a[data-go]');
-      if (!a) return;
-      e.preventDefault();
-      go(Number(a.dataset.go));
-      history.replaceState(null, '', a.hash);
-    });
-    pager.addEventListener('keydown', (e) => {
-      if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
-      e.preventDefault();
-      go(cur + (e.key === 'ArrowRight' ? per() : -per()), true);
-    });
-    new ResizeObserver(() => { if (cur >= 0) fit(); }).observe(book.querySelector('[data-leaf]')!.parentElement!);
-    for (const l of leaves) new ResizeObserver(() => { if (cur >= 0) fit(); }).observe(l.querySelector('[data-leaf-body]')!);
-    wide.addEventListener('change', () => { cur = -1; sync(); go(cur); });
-    // Lien profond (#historique, #releve) : on ouvre le carnet à cette page.
-    const start = leaves.findIndex((l) => `#${l.id}` === location.hash);
-    if (start > 0) book.scrollLeft = leaves[start - (start % per())].offsetLeft - leaves[0].offsetLeft;
-    sync();
-  }
-</script>
 
 <style>
   /* Champs « tapés » : Inter à chasse fixe des chiffres, pas de fonte machine à écrire hors système. */
-  .passport { --font-type: var(--font-ui);max-width: 40rem; margin: 0 auto; padding: var(--s-4) var(--s-3) var(--s-7); display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s-4); }
-  @media (min-width: 56.25rem) { .passport { max-width: 68rem; padding-inline: var(--s-5); } }
+  .passport { --font-type: var(--font-ui); max-width: 40rem; overflow-x: clip; margin: 0 auto; padding: var(--s-4) var(--s-3) var(--s-7); display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s-4); }
 
+  /* Couverture : le carnet fermé, reliure à gauche, coins arrondis côté tranche. */
   .cover {
-    display: grid; grid-template-columns: auto 1fr; align-items: center; gap: var(--s-2) var(--s-4);
-    background: var(--forest); color: var(--paper); padding: var(--s-4) var(--s-5);
-    box-shadow: inset 0 0 0 6px var(--forest), inset 0 0 0 7px color-mix(in oklab, var(--paper) 45%, var(--forest));
+    display: grid; justify-items: center; align-content: center; gap: var(--s-4); text-align: center;
+    min-height: min(32rem, 68svh); padding: var(--s-6) var(--s-5); border-radius: 2px 10px 10px 2px;
+    background: linear-gradient(to right, rgb(0 0 0 / .28), rgb(0 0 0 / .06) 4%, transparent 9%), var(--cobalt); color: var(--paper);
+    box-shadow: inset 0 0 0 8px var(--cobalt), inset 0 0 0 9px color-mix(in oklab, var(--paper) 45%, var(--cobalt));
   }
   .cover h1 { color: var(--paper); font-size: clamp(2.25rem, 1.5rem + 3.5vw, 3.25rem); line-height: 1.02; margin: 0; }
-  .cover-note { grid-column: 1 / -1; display: flex; align-items: center; gap: var(--s-2); justify-content: flex-end; margin: 0; }
+  .cover-note { display: flex; align-items: center; gap: var(--s-2); margin: 0; }
   .cover-note .hand { color: var(--paper); }
   .cover-note :global(.cover-star) { width: 1.5rem; height: auto; flex: none; }
   .cover-note :global(.cover-star path) { fill-opacity: .85; }
   .seal {
-    width: 60px; height: 60px; border-radius: 50%; display: grid; place-items: center;
-    border: 2px solid currentColor; box-shadow: inset 0 0 0 4px var(--forest), inset 0 0 0 5px var(--paper);
+    width: 96px; height: 96px; border-radius: 50%; display: grid; place-items: center;
+    border: 2px solid currentColor; box-shadow: inset 0 0 0 4px var(--cobalt), inset 0 0 0 5px var(--paper);
   }
-  /* Monogramme W? du kit, teinté par masque (Crema sur la couverture Cardamome). */
-  .seal-mark { width: 38px; aspect-ratio: 160 / 120; background: currentColor; mask: url('/brand/logos/mark-w-question.svg') center / contain no-repeat; }
+  /* Monogramme W? du kit, teinté par masque (Crema sur la couverture Cobalt). */
+  .seal-mark { width: 60px; aspect-ratio: 160 / 120; background: currentColor; mask: url('/brand/logos/mark-w-question.svg') center / contain no-repeat; }
 
-  /* Indicateur : « 2 / 6 Collection » et une pastille par page ; onglets nommés sur ordinateur. */
-  .pager { display: flex; align-items: center; justify-content: space-between; gap: var(--s-3); flex-wrap: wrap; }
-  .count { margin: 0; font: 600 var(--fs-sm)/1.2 var(--font-type); font-variant-numeric: tabular-nums; }
-  .count-name { font: 700 var(--fs-xs)/1 var(--font-ui); letter-spacing: .1em; text-transform: uppercase; margin-left: var(--s-2); }
-  .pager ol { list-style: none; margin: 0; padding: 0; display: flex; }
-  .pager a { display: grid; place-items: center; min-width: 32px; min-height: var(--tap, 44px); color: var(--ink); text-decoration: none; }
-  .dot { width: 10px; height: 10px; border: 1.5px solid var(--forest); border-radius: 50%; transition: background-color .15s ease; }
-  .pager a[aria-current] .dot { background: var(--forest); }
-  .tab { display: none; }
-  @media (min-width: 56.25rem) {
-    .pager a { padding: 0 var(--s-3); font: 700 var(--fs-xs)/1 var(--font-ui); letter-spacing: .08em; text-transform: uppercase; border-bottom: 2px solid transparent; }
-    .pager a:hover { border-bottom-color: color-mix(in oklab, var(--forest) 40%, transparent); }
-    .pager a[aria-current] { border-bottom-color: var(--forest); color: var(--forest); }
-    .dot { display: none; }
-    .tab { display: inline; }
-  }
-
-  /* Le carnet : bande horizontale aimantée page par page (double page sur ordinateur). */
-  .book {
-    display: flex; overflow-x: auto; overflow-y: hidden; scroll-snap-type: x mandatory; overscroll-behavior-x: contain;
-    scrollbar-width: none; align-items: stretch; transition: height .25s var(--ease-out);
-  }
-  .book::-webkit-scrollbar { display: none; }
-  @media (min-width: 56.25rem) {
-    .book :global(.leaf) { flex-basis: 50%; scroll-snap-align: none; }
-    .book :global(.leaf:nth-child(odd)) { scroll-snap-align: start; }
-  }
 
   /* Page d'identité : champs numérotés à la machine à écrire. */
   .idp { display: grid; gap: var(--s-4); }
@@ -491,7 +381,7 @@ const pages = [
 
   .sign-row { display: grid; grid-template-columns: 1fr auto; align-items: end; border-top: 1px solid var(--rule, var(--ink)); }
   .sign { padding: var(--s-4) var(--s-2) 0 0; min-width: 0; }
-  .sig { margin: 0; min-height: 2.4rem; font: 400 clamp(1.125rem, .95rem + .8vw, 1.5rem)/1.2 var(--font-hand); color: var(--forest); border-bottom: 1.5px dotted currentColor; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; rotate: -2deg; }
+  .sig { margin: 0; min-height: 2.4rem; font: 400 clamp(1.125rem, .95rem + .8vw, 1.5rem)/1.2 var(--font-hand); color: var(--cobalt); border-bottom: 1.5px dotted currentColor; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; rotate: -2deg; }
   .sig-l { margin: var(--s-1) 0 0; font-size: 0.6875rem; letter-spacing: .1em; text-transform: uppercase; }
   .valid { display: grid; justify-items: center; gap: 2px; padding: var(--s-2) 0 0 var(--s-3); border-left: 1px solid var(--rule, var(--ink)); }
   .vstamp { color: var(--stamp-violet); rotate: -12deg; mix-blend-mode: multiply; opacity: .88; font-family: var(--font-ui); }
@@ -500,14 +390,14 @@ const pages = [
 
   /* Aperçu de collection : compte, derniers stickers collés de travers, prochain à gagner. */
   .tally { margin: 0; font: 700 var(--fs-sm)/1.2 var(--font-ui); }
-  .tally strong { font: var(--display-weight) 2.5rem/1 var(--font-display); letter-spacing: var(--display-tracking); color: var(--forest); margin-right: 2px; font-variant-numeric: tabular-nums; }
+  .tally strong { font: var(--display-weight) 2.5rem/1 var(--font-display); letter-spacing: var(--display-tracking); color: var(--cobalt); margin-right: 2px; font-variant-numeric: tabular-nums; }
   .tally-bar { display: block; height: 6px; margin: var(--s-2) 0 var(--s-5); background: color-mix(in oklab, var(--ink) 12%, transparent); }
-  .tally-bar > span { display: block; height: 100%; background: var(--forest); }
+  .tally-bar > span { display: block; height: 100%; background: var(--cobalt); }
   .sub-h { margin: 0 0 var(--s-3); font: 800 0.75rem/1.2 var(--font-ui); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
   .recent { list-style: none; margin: 0 0 var(--s-5); padding: 0 4px; display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--s-4) 0; }
   .shop-h { margin-top: var(--s-5); }
   .shop-cta { display: flex; align-items: center; gap: var(--s-2); margin: var(--s-4) 0 0; min-height: var(--tap); font-weight: 700; }
-  :global(.leaf:not(.opened) .stick) { animation-play-state: paused; }
+  :global(.is-book .sheet:not(.opened) .stick) { animation-play-state: paused; }
   .invite img { width: 120px; height: auto; justify-self: center; }
   .invite { display: grid; gap: var(--s-3); justify-items: start; margin-bottom: var(--s-5); }
   .invite p { margin: 0; }
@@ -518,14 +408,14 @@ const pages = [
   .meter { display: block; height: 6px; border: 1px solid currentColor; }
   .meter > span { display: block; height: 100%; background: currentColor; }
 
-  .next { display: grid; gap: var(--s-3); padding: var(--s-4); margin-top: var(--s-4); background: var(--forest); color: var(--paper); text-decoration: none; transition: background-color .12s ease; }
+  .next { display: grid; gap: var(--s-3); padding: var(--s-4); margin-top: var(--s-4); background: var(--cobalt); color: var(--paper); text-decoration: none; transition: background-color .12s ease; }
   .next:hover { background: var(--ink); }
   .next-txt { display: flex; flex-direction: column; gap: 2px; }
   .next strong { font: var(--display-weight) var(--fs-lg)/1 var(--font-display); text-transform: uppercase; }
   .next-txt span { font-size: var(--fs-sm); }
 
   .cities { list-style: none; margin: var(--s-4) 0 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(8.5rem, 1fr)); gap: var(--s-4) var(--s-3); }
-  .cities a { display: grid; justify-items: center; gap: var(--s-1); padding: var(--s-2); text-decoration: none; color: var(--forest); }
+  .cities a { display: grid; justify-items: center; gap: var(--s-1); padding: var(--s-2); text-decoration: none; color: var(--cobalt); }
   .cities a:hover .city { text-decoration: underline; }
   .city { font: var(--display-weight) 1.375rem/1 var(--font-display); text-transform: uppercase; margin-top: var(--s-1); }
   .ratio { font-variant-numeric: tabular-nums; font-size: var(--fs-sm); font-weight: 700; }
@@ -535,18 +425,18 @@ const pages = [
 
   /* Relevé façon livret d'épargne : colonnes réglées, montants alignés, solde tamponné. */
   .ledger { width: 100%; border-collapse: collapse; font-size: var(--fs-sm); font-variant-numeric: tabular-nums; }
-  .ledger th { text-align: left; font-size: 0.6875rem; font-weight: 700; color: var(--forest); padding: 0 0 var(--s-2); border-bottom: 2px solid var(--forest); }
+  .ledger th { text-align: left; font-size: 0.6875rem; font-weight: 700; color: var(--cobalt); padding: 0 0 var(--s-2); border-bottom: 2px solid var(--cobalt); }
   .ledger th:nth-child(n+3), .ledger td:nth-child(n+3) { text-align: right; }
-  .ledger td { padding: 10px 0; border-bottom: 1px dashed color-mix(in oklab, var(--forest) 45%, transparent); vertical-align: top; }
+  .ledger td { padding: 10px 0; border-bottom: 1px dashed color-mix(in oklab, var(--cobalt) 45%, transparent); vertical-align: top; }
   .ledger td:first-child { width: 4.6rem; color: var(--muted); font: 400 var(--fs-xs)/1.3 var(--font-type); padding-top: 12px; }
   .ledger td:nth-child(2) { padding-right: var(--s-2); line-height: 1.35; }
-  .amt { font-weight: 800; color: var(--forest); white-space: nowrap; }
+  .amt { font-weight: 800; color: var(--cobalt); white-space: nowrap; }
   .amt.neg { color: var(--orange-text); }
   .bal { width: 3.2rem; font-weight: 600; font-family: var(--font-type); }
   .empty-l { margin: 0; }
 
   .visits { list-style: none; margin: 0; padding: 0; }
-  .visits li { display: grid; grid-template-columns: 6.25rem 1fr; gap: var(--s-3); align-items: start; padding-block: var(--s-4); border-top: 1px dashed color-mix(in oklab, var(--forest) 50%, transparent); }
+  .visits li { display: grid; grid-template-columns: 6.25rem 1fr; gap: var(--s-3); align-items: start; padding-block: var(--s-4); border-top: 1px dashed color-mix(in oklab, var(--cobalt) 50%, transparent); }
   .oval {
     display: grid; place-items: center; width: 6rem; height: 3.5rem; border-radius: 50%;
     border: 2px solid var(--orange-text); box-shadow: inset 0 0 0 3px transparent, inset 0 0 0 4px var(--orange-text);
@@ -558,14 +448,14 @@ const pages = [
   .v-body > a:hover { text-decoration: underline; text-decoration-thickness: 2px; }
   .v-meta { font-size: var(--fs-sm); }
   .chip { font-size: var(--fs-xs); font-weight: 700; padding: 2px 6px; border: 1px solid var(--ink); }
-  .chip.confirmed { background: var(--forest); color: var(--paper); border-color: var(--forest); }
+  .chip.confirmed { background: var(--miel); color: var(--cobalt); border-color: var(--miel); }
   .chip.souvenir { color: var(--orange-text); border: 1px dashed var(--orange-text); }
   /* Souvenir : tampon plus pâle, encre délavée, pour le distinguer d'une visite du jour. */
   .retro .oval { border-style: dashed; opacity: .78; }
-  .fill-cta { display: grid; gap: 2px; padding: var(--s-4); border: 2px dashed var(--forest); color: var(--forest); text-decoration: none; background: var(--paper-hi); }
+  .fill-cta { display: grid; gap: 2px; padding: var(--s-4); border: 2px dashed var(--cobalt); color: var(--cobalt); text-decoration: none; background: var(--paper-hi); }
   .fill-cta strong { font: var(--display-weight) var(--fs-lg)/1 var(--font-display); text-transform: uppercase; text-wrap: balance; }
   .fill-cta span { font-size: var(--fs-sm); text-wrap: pretty; color: var(--ink); }
-  .fill-cta:hover { background: var(--forest); color: var(--paper); }
+  .fill-cta:hover { background: var(--cobalt); color: var(--paper); }
   .fill-cta:hover span { color: var(--paper); }
   .fill-link { display: inline-flex; min-height: var(--tap); align-items: center; font-weight: 700; font-size: var(--fs-sm); margin-bottom: var(--s-2); }
   .note { margin: 0; font-size: var(--fs-sm); font-style: italic; }

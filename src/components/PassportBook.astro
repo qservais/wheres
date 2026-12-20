@@ -1,0 +1,75 @@
+---
+// Carnet feuilleté : une page à la fois, qu'on tourne au doigt (src/scripts/page-turn.ts), intercalaires de couleur sur la tranche.
+// Sans JS : pile verticale de pages, les intercalaires restent des ancres.
+interface Props {
+  pages: { id: string; label: string; color: 'tomate' | 'miel' | 'praline' | 'cobalt' }[];
+}
+const { pages } = Astro.props;
+const html = await Promise.all(pages.map((p) => Astro.slots.render(p.id)));
+---
+<div class="pbook" data-pbook>
+  <nav class="tabs" aria-label="Intercalaires du passeport">
+    {pages.map((p) => <a href={`#${p.id}`} class={`tab ${p.color}`} data-tab>{p.label}</a>)}
+  </nav>
+  <div class="stack" data-stack>
+    {pages.map((_, i) => <div class="sheet" data-sheet set:html={html[i]} />)}
+  </div>
+</div>
+
+<script>
+  import { initPageTurn } from '../scripts/page-turn';
+  document.querySelectorAll<HTMLElement>('[data-pbook]').forEach((root) => initPageTurn(root));
+</script>
+
+<style>
+  .pbook { display: grid; grid-template-columns: minmax(0, 1fr) 1.75rem; align-items: start; }
+
+  /* Intercalaires : onglets de couleur collés sous la tranche droite, qui dépassent un peu du bord. */
+  .tabs { grid-column: 2; grid-row: 1; position: sticky; top: var(--s-3); display: flex; flex-direction: column; gap: 3px; margin-left: -6px; padding-block: var(--s-4); }
+  .tab {
+    writing-mode: vertical-rl; display: grid; place-items: center; min-height: 44px; padding: .55rem 0 .55rem 6px;
+    font: 800 .625rem/1 var(--font-ui); letter-spacing: .06em; text-transform: uppercase; text-decoration: none;
+    color: var(--espresso); background: var(--c); border-radius: 0 7px 7px 0;
+    box-shadow: inset 4px 0 4px -2px rgb(27 23 20 / .28); transition: translate .2s var(--ease-out);
+  }
+  /* Texte Espresso sur Tomate, Miel, Praline ; Crema sur Cobalt : tous AA. */
+  .tomate { --c: var(--tomate); }
+  .miel { --c: var(--miel); }
+  .praline { --c: var(--praline); }
+  .cobalt { --c: var(--cobalt); color: var(--paper); }
+  .tab[aria-current] { translate: 4px 0; box-shadow: none; }
+  :global(.is-book) .tab:not([aria-current]) { translate: -3px 0; }
+  .tab:focus-visible { outline-offset: 2px; }
+
+  .stack { grid-column: 1; grid-row: 1; position: relative; z-index: 1; display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s-4); touch-action: pan-y; }
+
+  /* Avec JS : une page visible, les autres rangées dessous ; la page qui tourne est une copie en 3 bandes. */
+  :global(.is-book) .stack { display: block; perspective: 1700px; perspective-origin: 0 40%; }
+  :global(.is-book) .sheet { position: absolute; inset: 0 0 auto; display: none; }
+  :global(.is-book) .sheet:global(.is-current) { position: relative; display: block; }
+  :global(.is-book) .sheet:global(.is-under) { display: block; }
+  :global(.is-book) .sheet:global(.is-lifted) { display: block; visibility: hidden; }
+  :global(.is-turning) { user-select: none; }
+
+  /* Ombre portée par le pli sur la page du dessous, qui s'efface quand la page se pose. */
+  .sheet:global(.is-under)::after {
+    content: ''; position: absolute; inset: 0; pointer-events: none;
+    background: linear-gradient(to right, rgb(27 23 20 / .32), transparent calc((1 - var(--turn, 0)) * 85% + 4%));
+    opacity: calc(1 - var(--turn, 0) * .6);
+  }
+  .stack :global(.fly) { position: absolute; top: 0; left: 0; z-index: 2; transform-style: preserve-3d; pointer-events: none; }
+  .stack :global(.band) { position: absolute; top: 0; transform-origin: 0 50%; transform-style: preserve-3d; will-change: transform; }
+  .stack :global(.win) { position: absolute; inset: 0; overflow: hidden; backface-visibility: hidden; }
+  .stack :global(.win) > :global(.face) { position: absolute; top: 0; left: 0; }
+  .stack :global(.face)::after { content: ''; position: absolute; inset: 0; background: rgb(27 23 20); opacity: var(--shade, 0); pointer-events: none; }
+  .stack :global(.back) {
+    position: absolute; inset: 0; transform: rotateY(180deg); backface-visibility: hidden;
+    background: linear-gradient(to left, rgb(27 23 20 / var(--shade, 0)), transparent), color-mix(in oklab, var(--paper) 87%, var(--orange));
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .tab { transition: none; }
+    :global(.is-book) .sheet:global(.is-current) { animation: sheet-fade .25s ease-out; }
+  }
+  @keyframes sheet-fade { from { opacity: 0; } }
+</style>
