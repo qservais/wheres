@@ -174,7 +174,7 @@ export async function submitOwnerEdit(db: Db, userId: string, cafeId: string, pa
     if (raw === undefined) continue;
     const v = raw.trim().slice(0, 300) || null;
     if (v === cafe[f]) continue;
-    if (v && (f === 'website' || f === 'facebook') && !/^https:\/\/[^\s]+\.[^\s]+$/.test(v)) throw new ClaimError(422, 'Les liens doivent commencer par https://');
+    if (v && (f === 'website' || f === 'facebook' || f === 'instagram') &&!/^https:\/\/[^\s]+\.[^\s]+$/.test(v)) throw new ClaimError(422, 'Les liens doivent commencer par https://');
     if (v && f === 'phone' && !/^\+?[\d\s./()-]{6,25}$/.test(v)) throw new ClaimError(422, 'Ce numéro de téléphone ne semble pas valide.');
     facts[f] = v;
   }
@@ -248,7 +248,8 @@ export async function decideEdit(db: Db, bucket: R2Bucket, reviewerId: string, e
         db.select({ website: cafes.website }).from(cafes).where(eq(cafes.id, req.cafeId)).get(),
         db.select({ p: max(cafeMedia.position) }).from(cafeMedia).where(eq(cafeMedia.cafeId, req.cafeId)).get(),
       ]);
-      const key = `cafes/${req.cafeId}/owner-${ulid()}`;
+      // `.webp` : seul suffixe servi par /media/ ; le vrai type (JPEG, PNG, WebP) reste dans les métadonnées R2.
+      const key = `cafes/${req.cafeId}/owner-${ulid()}.webp`;
       await bucket.put(key, await obj.arrayBuffer(), { httpMetadata: obj.httpMetadata });
       await bucket.delete(photo.r2Key);
       await db.insert(cafeMedia).values({ id: ulid(), cafeId: req.cafeId, r2Key: key, sourceUrl: cafe?.website ?? 'https://wheres.coffee/', author: photo.credit, platform: 'owner', retrievedAt: new Date(), position: (pos?.p ?? -1) + 1 });

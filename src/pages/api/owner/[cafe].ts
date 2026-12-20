@@ -31,7 +31,8 @@ export const POST: APIRoute = async (ctx) => {
       if (form.get('rights') !== 'on') throw new ClaimError(422, 'Confirmez que vous détenez les droits sur cette photo.');
       const file = form.get('photo');
       const type = file instanceof File ? await sniffPhoto(file) : null;
-      if (!type) throw new ClaimError(422, 'Photo refusée : 8 Mo maximum, JPEG, PNG, WebP ou HEIC.');
+      // HEIC exclu : publiée telle quelle, elle ne s'afficherait pas dans la plupart des navigateurs.
+      if (!type || type === 'image/heic') throw new ClaimError(422, 'Photo refusée : 8 Mo maximum, JPEG, PNG ou WebP.');
       key = await storeOwnerPhoto(env.MEDIA, cafeId, file as File, type);
       patch.photo = { r2Key: key, credit: str('credit') ?? '' };
     } else {

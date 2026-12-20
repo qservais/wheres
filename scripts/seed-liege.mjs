@@ -69,6 +69,13 @@ const insert = (table, row, conflict) => {
   return `INSERT INTO ${table} (${cols.join(', ')}) VALUES (${cols.map((c) => q(row[c])).join(', ')})${upd}`;
 };
 const ms = (d) => Date.parse(`${d}T12:00:00Z`);
+/** Fiche touchée par un gérant (droit accordé ou demande de modification) : le seed ne réécrit plus ses faits. */
+const touched = (id) => `(EXISTS (SELECT 1 FROM business_managers WHERE cafe_id = ${q(id)}) OR EXISTS (SELECT 1 FROM edit_requests WHERE cafe_id = ${q(id)}))`;
+/** INSERT … SELECT qui ne fait rien si `cond` est vraie ou si la ligne existe déjà. */
+const insertUnless = (table, row, cond) => {
+  const cols = Object.keys(row);
+  return `INSERT INTO ${table} (${cols.join(', ')}) SELECT ${cols.map((c) => q(row[c])).join(', ')} WHERE NOT ${cond} ON CONFLICT DO NOTHING`;
+};
 
 /**
  * @param candidats contenu de data/liege/candidats.json
@@ -94,7 +101,7 @@ export function buildSeedStatements(candidats, selection, { media = {}, hours = 
     const id = stableId(`cafe:liege/${c.slug}`);
     const isPub = sel.has(c.slug);
     if (isPub) published.push(id);
-    out.push(insert('cafes', {
+    const cafeRow = {
       id, city_id: cityId, slug: c.slug, name: c.nom, address: c.adresse, postal_code: c.code_postal ?? null,
       lat: c.lat, lon: c.lon, coords_source: c.source_coords ?? null,
       website: c.site ?? null, instagram: c.instagram ?? null, facebook: c.facebook ?? null, phone: c.telephone ?? null,
@@ -104,28 +111,35 @@ export function buildSeedStatements(candidats, selection, { media = {}, hours = 
       // verified_at NULL = « Informations à confirmer » (fiches a_confirmer de la sélection).
       verified_at: toConfirm.has(c.slug) ? null : ms(DAY),
       created_at: NOW, updated_at: NOW,
-    }, 'id'));
+    };
+    // Rejouable sans écraser le travail fait après le lancement : fiche touchée par un gérant → seuls texte éditorial,
+    // spécialités et tags changent ; statut closed / temp_closed posé par set-status conservé.
+    const upd = Object.keys(cafeRow).filter((c) => c !== 'id' && c !== 'created_at')
+      .map((c) => (c === 'status' ? "status = CASE WHEN cafes.status IN ('closed', 'temp_closed') THEN cafes.status ELSE excluded.status END" : `${c} = excluded.${c}`));
+    out.push(`${insert('cafes', cafeRow)} ON CONFLICT(id) DO UPDATE SET ${upd.join(', ')} WHERE NOT ${touched(id)}`);
+    out.push(`UPDATE cafes SET editorial_fr = ${q(cafeRow.editorial_fr)}, editorial_author = ${q(cafeRow.editorial_author)}, specialties = ${q(cafeRow.specialties)}, tags = ${q(cafeRow.tags)} WHERE id = ${q(id)}`);
 
-    for (const t of ['field_sources', 'cafe_media', 'opening_hours']) out.push(`DELETE FROM ${t} WHERE cafe_id = ${q(id)}`);
+    // Sources et horaires : rechargés seulement si la fiche n'est pas touchée. Médias : jamais effacés (un retrait ops reste retiré).
+    for (const t of ['field_sources', 'opening_hours']) out.push(`DELETE FROM ${t} WHERE cafe_id = ${q(id)} AND NOT ${touched(id)}`);
     const seen = new Set();
     for (const s of c.sources) {
       const field = /openstreetmap|geocodage/i.test(s.type) ? 'coords' : 'fiche';
       if (seen.has(field + s.url)) continue;
       seen.add(field + s.url);
-      out.push(insert('field_sources', { cafe_id: id, field, source_url: s.url, source_type: s.type, verified_at: ms(s.consulte_le) }));
+      out.push(insertUnless('field_sources', { cafe_id: id, field, source_url: s.url, source_type: s.type, verified_at: ms(s.consulte_le) }, touched(id)));
     }
     const h = c.horaires_officiels;
     if (h && hours[c.slug]) {
-      out.push(insert('field_sources', { cafe_id: id, field: 'horaires', source_url: h.source, source_type: 'horaires officiels', verified_at: ms(h.date) }));
+      out.push(insertUnless('field_sources', { cafe_id: id, field: 'horaires', source_url: h.source, source_type: 'horaires officiels', verified_at: ms(h.date) }, touched(id)));
       for (const [days, opens, closes] of hours[c.slug]) {
-        for (const d of days) out.push(insert('opening_hours', { cafe_id: id, weekday: d, opens, closes, source: h.source, verified_at: ms(h.date) }));
+        for (const d of days) out.push(insertUnless('opening_hours', { cafe_id: id, weekday: d, opens, closes, source: h.source, verified_at: ms(h.date) }, touched(id)));
       }
     }
     for (const m of media[c.slug] ?? []) {
       out.push(insert('cafe_media', {
         id: stableId(`media:${m.r2_key}`), cafe_id: id, r2_key: m.r2_key, source_url: m.source_url, author: m.author,
         platform: m.platform, retrieved_at: ms(m.retrieved_at), alt_fr: `Photo publiée par ${m.author} (${m.platform})`, status: 'active', position: m.n,
-      }));
+      }) + ' ON CONFLICT(id) DO NOTHING');
     }
   }
 

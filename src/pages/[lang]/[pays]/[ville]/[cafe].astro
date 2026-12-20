@@ -36,7 +36,7 @@ const host = (u: string) => u.replace(/^https?:\/\/(www\.)?/, '').split('/')[0];
 const meters = (m: number) => (m < 1000 ? `${Math.round(m / 10) * 10} m` : `${(m / 1000).toFixed(1).replace('.', ',')} km`);
 const description = (cafe.editorialFr ?? `${cafe.name}, ${cafe.address}, ${city.nameFr}.`).slice(0, 155);
 const tags = cafe.tags.slice(0, 3).map(tagLabel);
-const sources = [...new Map(cafe.sources.filter((s) => s.field !== 'horaires').map((s) => [s.url, s])).values()];
+const sources = [...new Map(cafe.sources.map((s) => [s.url, s])).values()];
 const sourceLabel = (t: string) => t.replace(/\s*\(.*\)$/, '').replace('openstreetmap', 'OpenStreetMap');
 ---
 <Base
@@ -95,7 +95,7 @@ const sourceLabel = (t: string) => t.replace(/\s*\(.*\)$/, '').replace('openstre
         <section class="editorial" aria-labelledby="edito">
           <h2 id="edito" class="eyebrow">Le mot de la rédaction</h2>
           <p>{frTypo(cafe.editorialFr)}</p>
-          <p class="sign">— {cafe.editorialAuthor}{cafe.verifiedAt && `, ${fmt(cafe.verifiedAt)}`}</p>
+          <p class="sign">— {cafe.editorialAuthor}</p>
         </section>
       )}
 
@@ -114,20 +114,6 @@ const sourceLabel = (t: string) => t.replace(/\s*\(.*\)$/, '').replace('openstre
 
       <GooglePlaceBlock placeId={cafe.placeId} />
 
-      <section class="block sources" aria-labelledby="src">
-        <h2 id="src">Sources</h2>
-        <p class="verified">
-          {cafe.verifiedAt ? <>Fiche vérifiée le <strong>{fmt(cafe.verifiedAt)}</strong> par la rédaction.</> : <><strong>Informations à confirmer</strong> : fiche publiée sans vérification complète.</>}
-        </p>
-        <ul>
-          {sources.map((s) => (
-            <li><a href={s.url} rel="nofollow noopener" target="_blank">{host(s.url)}</a> <span>· {sourceLabel(s.type)}, consulté le {fmt(s.verifiedAt)}</span></li>
-          ))}
-        </ul>
-        <p class="small">Emplacement : © les contributeurs d'<a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> (ODbL). <a href="/fr/methode/">Notre méthode</a>.</p>
-        <PhotoCredit notice />
-      </section>
-
       <ClaimLink cafeId={cafe.id} href={`${path}revendiquer/`} />
 
       {nearby.length > 0 && (
@@ -141,6 +127,17 @@ const sourceLabel = (t: string) => t.replace(/\s*\(.*\)$/, '').replace('openstre
           <a class="more" href={cityPath}>Tous les cafés de {city.nameFr} →</a>
         </section>
       )}
+
+      <details class="block sources">
+        <summary>Sources et crédits</summary>
+        <ul>
+          {sources.map((s) => (
+            <li><a href={s.url} rel="nofollow noopener" target="_blank">{host(s.url)}</a> <span>· {sourceLabel(s.type)}</span></li>
+          ))}
+        </ul>
+        <p class="small">Emplacement : © les contributeurs d'<a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> (ODbL). <a href="/fr/methode/">Notre méthode</a>.</p>
+        <PhotoCredit notice />
+      </details>
     </div>
   </article>
 </Base>
@@ -189,6 +186,7 @@ const sourceLabel = (t: string) => t.replace(/\s*\(.*\)$/, '').replace('openstre
 
   :global(.gplace) { margin-top: var(--s-7); }
 
+  .sources summary { cursor: pointer; font-size: var(--fs-sm); color: var(--muted); min-height: 44px; display: flex; align-items: center; }
   .sources ul { list-style: none; padding: 0; margin: var(--s-3) 0 var(--s-4); display: grid; gap: var(--s-1); font-size: var(--fs-sm); }
   .sources li { padding-block: 5px; line-height: 1.45; }
   .sources li span { color: var(--muted); font-size: var(--fs-xs); }

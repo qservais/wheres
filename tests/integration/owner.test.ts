@@ -9,6 +9,7 @@ import { claimsOf, createClaim, decideClaim, decideEdit, managedCafes } from '..
 import { addVisit, toggleFavorite } from '../../src/domain/collection';
 import { POST as postOwner } from '../../src/pages/api/owner/[cafe]';
 import { GET as getVisitPhoto } from '../../src/pages/api/visits/[id]/photo';
+import { GET as getMedia } from '../../src/pages/media/[...key].webp';
 import { apiCtx, seedUser, seedWorld } from '../helpers/fixtures';
 
 const JPEG = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 0, 0x10, 0x4a, 0x46, 0x49, 0x46, 0, 1, 1, 0, 0, 1]);
@@ -90,8 +91,24 @@ describe('espace propriétaire', () => {
     await decideEdit(db, env.MEDIA, OPS_ACTOR, req.id, 'approved');
     const [m] = await db.select().from(s.cafeMedia);
     expect(m).toMatchObject({ cafeId: 'k1', author: 'Studio X', platform: 'owner', status: 'active' });
-    expect(m.r2Key).toMatch(/^cafes\/k1\//);
+    expect(m.r2Key).toMatch(/^cafes\/k1\/.+\.webp$/);
     expect((await env.MEDIA.list({ prefix: 'owner/' })).objects).toHaveLength(0);
+    // L'URL publique sert bien la photo (route /media/[...key].webp).
+    const res = await getMedia({ params: { key: m.r2Key.slice(0, -'.webp'.length) } } as never);
+    expect(res.status).toBe(200);
+    expect(res.headers.get('content-type')).toBe('image/jpeg');
+  });
+
+  it('photo HEIC refusée (non affichable une fois publiée)', async () => {
+    const HEIC = new Uint8Array([0, 0, 0, 0x18, 0x66, 0x74, 0x79, 0x70, 0x68, 0x65, 0x69, 0x63, 0, 0, 0, 0]);
+    const res = await post('k1', { section: 'photo', rights: 'on', photo: new File([HEIC], 'p.heic') });
+    expect(res.headers.get('location')).toContain('erreur=');
+  });
+
+  it('lien Instagram : seul https:// est accepté (pas de javascript:)', async () => {
+    const res = await post('k1', { section: 'infos', instagram: 'javascript:alert(1)' });
+    expect(res.headers.get('location')).toContain('erreur=');
+    expect((await db.select({ i: s.cafes.instagram }).from(s.cafes).where(eq(s.cafes.id, 'k1')).get())!.i ?? '').not.toContain('javascript');
   });
 
   it('le propriétaire ne peut lire ni visites, ni favoris, ni notes', async () => {

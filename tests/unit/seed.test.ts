@@ -61,4 +61,20 @@ describe('seed Liège', () => {
     const m = await one<{ author: string; platform: string }>('SELECT author, platform FROM cafe_media');
     expect(m).toEqual({ author: 'UTAMU', platform: 'site officiel' });
   });
+
+  it('rejouer le seed ne touche ni une fiche gérée, ni un statut posé par set-status', async () => {
+    const id = (await one<{ id: string }>("SELECT id FROM cafes WHERE slug='le-mog-coffee'"))!.id;
+    await env.DB.batch([
+      env.DB.prepare("INSERT INTO user (id, name, email, email_verified, created_at, updated_at) VALUES ('own', 'O', 'o@x.be', 1, 0, 0) ON CONFLICT DO NOTHING"),
+      env.DB.prepare('INSERT INTO business_managers (cafe_id, user_id, granted_at) VALUES (?, ?, 0)').bind(id, 'own'),
+      env.DB.prepare("UPDATE cafes SET website = 'https://gerant.example' WHERE id = ?").bind(id),
+      env.DB.prepare("UPDATE opening_hours SET closes = '22:00' WHERE cafe_id = ?").bind(id),
+      env.DB.prepare("UPDATE cafes SET status = 'closed' WHERE slug = 'grain-liege'"),
+    ]);
+    const stmts: string[] = buildSeedStatements(all, selection, { hours: { 'le-mog-coffee': [[[0, 1, 2, 3, 4, 5], '08:00', '18:00']] } });
+    await env.DB.batch(stmts.map((s) => env.DB.prepare(s)));
+    expect((await one<{ w: string }>(`SELECT website w FROM cafes WHERE id = '${id}'`))!.w).toBe('https://gerant.example');
+    expect((await one<{ n: number }>(`SELECT count(*) n FROM opening_hours WHERE cafe_id = '${id}' AND closes = '22:00'`))!.n).toBe(6);
+    expect((await one<{ s: string }>("SELECT status s FROM cafes WHERE slug = 'grain-liege'"))!.s).toBe('closed');
+  });
 });

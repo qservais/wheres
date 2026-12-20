@@ -37,9 +37,6 @@ const byDay = DAYS.map((label, i) => ({ label, slots: cafe.hours.filter((h) => h
               ))}
             </tbody>
           </table>
-          {cafe.hoursSource && (
-            <p class="src">Selon <a href={cafe.hoursSource.url} rel="nofollow noopener" target="_blank">{host(cafe.hoursSource.url)}</a>, consulté le {fmt(cafe.hoursSource.verifiedAt)}. Jours fériés non garantis.</p>
-          )}
         </>
       ) : <NotFilled />}
       {cafe.exceptions.length > 0 && (
