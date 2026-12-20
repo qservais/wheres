@@ -204,7 +204,7 @@ const plural = (n: number) => `${n} café${n > 1 ? 's' : ''}`;
     const withD = items.map((li) => ({ li, d: haversine(pos, { lat: Number(li.dataset.lat), lon: Number(li.dataset.lon) }) }));
     withD.sort((a, b) => a.d - b.d).forEach(({ li, d }) => {
       const el = li.querySelector<HTMLElement>('[data-distance]');
-      if (el) { el.hidden = false; el.textContent = d < 1000 ? `${Math.round(d / 10) * 10} m` : `${(d / 1000).toFixed(1).replace('.', ',')} km`; }
+      if (el) { el.hidden = false; el.textContent = d < 1000 ? `${Math.round(d / 10) * 10} m` : `${(d / 1000).toFixed(1).replace('.', ',')} km`; }
       list.appendChild(li);
     });
     nearBtn.setAttribute('aria-pressed', 'true');

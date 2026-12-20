@@ -12,7 +12,7 @@ import { credit, WOFFEE_RULES } from './woffees';
  * ni une note ni une photo ne font progresser. Les visites confirmées sur place sont exigées par Local Legend,
  * Premier tampon, J'y retourne, Weekend café et Mon café préféré.
  * Dérogation assumée : `cafe-prefere` compte les visites confirmées d'un même café. Elle reste bornée par l'index unique
- * (membre, café, jour) : au plus une visite par café et par jour, donc 5 visites = 5 jours différents.
+ * (membre, café, jour) : au plus une visite par café et par jour, donc 5 visites = 5 jours différents.
  *
  * Identifiants : `first-sip`, `bronze:liege`, `local-legend:liege`, `quartier:liege:outremeuse`, `theme:liege:brunch`,
  * `carnet-complet:liege`, `bonjour-cafe`, `tour-liege`…
@@ -21,23 +21,23 @@ export const BADGE_RULES = {
   version: 3,
   badges: {
     'first-sip': { name: 'First Sip', description: 'Un premier café consigné.', target: 1 },
-    'coffee-traveller': { name: 'Coffee Traveller', description: 'Des cafés visités dans 5 villes.', target: 5 },
-    'hidden-gems': { name: 'Hidden Gems', description: '5 adresses de la collection « Pépites ».', target: 5 },
+    'coffee-traveller': { name: 'Coffee Traveller', description: 'Des cafés visités dans 5 villes.', target: 5 },
+    'hidden-gems': { name: 'Hidden Gems', description: '5 adresses de la collection « Pépites ».', target: 5 },
     'espresso-explorer': { name: 'Espresso Explorer', description: '50 cafés différents.', target: 50 },
     // v3
     'bonjour-cafe': { name: 'Bonjour café', description: 'Bienvenue dans Where’s Coffee.', target: 1 },
     'premier-tampon': { name: 'Premier tampon', description: 'Une première visite confirmée sur place.', target: 1 },
-    'jy-retourne': { name: 'J’y retourne !', description: '3 cafés où vous êtes revenu, visites confirmées à des jours différents.', target: 3 },
-    'cafe-prefere': { name: 'Mon café préféré', description: '5 visites confirmées du même café, 5 jours différents.', target: 5 },
-    'new-city': { name: 'Nouvelle ville', description: 'Des cafés visités dans 2 villes.', target: 2 },
-    'three-cities': { name: '3 villes', description: 'Des cafés visités dans 3 villes.', target: 3 },
+    'jy-retourne': { name: 'J’y retourne !', description: '3 cafés où vous êtes revenu, visites confirmées à des jours différents.', target: 3 },
+    'cafe-prefere': { name: 'Mon café préféré', description: '5 visites confirmées du même café, 5 jours différents.', target: 5 },
+    'new-city': { name: 'Nouvelle ville', description: 'Des cafés visités dans 2 villes.', target: 2 },
+    'three-cities': { name: '3 villes', description: 'Des cafés visités dans 3 villes.', target: 3 },
     'explorer-100': { name: '100 cafés', description: '100 cafés différents.', target: 100 },
-    'tour-liege': { name: 'Tour de Liège', description: 'Des cafés dans 5 quartiers de Liège.', target: 5 },
+    'tour-liege': { name: 'Tour de Liège', description: 'Des cafés dans 5 quartiers de Liège.', target: 5 },
     'hors-sentiers': { name: 'Hors des sentiers', description: '5 cafés de Liège hors du Centre.', target: 5 },
     'weekend-cafe': { name: 'Weekend café', description: '5 cafés confirmés sur place un samedi ou un dimanche.', target: 5 },
     specialite: { name: 'Café de spécialité', description: '10 cafés de spécialité différents.', target: 10 },
     'grand-bonheur': { name: 'Petit café grand bonheur', description: 'Un premier avis publié.', target: 1 },
-    'one-more': { name: 'One More Coffee?', description: '10 avis publiés sur 10 cafés.', target: 10 },
+    'one-more': { name: 'One More Coffee?', description: '10 avis publiés sur 10 cafés.', target: 10 },
     // Paliers de ville, sur la sélection de référence : 5, 10, la moitié, toute la sélection (confirmée).
     bronze: { name: 'Bronze', description: '5 cafés de la sélection.', target: 5 },
     argent: { name: 'Argent', description: '10 cafés de la sélection.', target: 10 },

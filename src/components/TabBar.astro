@@ -1,8 +1,15 @@
 ---
+// Seule barre du site : une pilule flottante, deux contenus.
+// - Sans contenu fourni : la navigation (Explorer, Carte, Passeport, Profil), rendue par Base.
+// - Avec contenu (slot par défaut) : les boutons d'une page, ex. les actions de la fiche café (CafeActions).
+//   Le slot « above » reçoit les messages posés au-dessus de la pilule.
+// Même repli en grain, même réouverture, mêmes styles (.tab, .tab-main) pour les deux.
+// Animation à venir : elle se branchera sur [data-tabbar] (classe .is-collapsed, attribut data-variant), commune aux deux variantes.
 import Icon, { type IconName } from './Icon.astro';
 import type { Lang } from '../lib/i18n';
-interface Props { lang: Lang }
-const { lang } = Astro.props;
+interface Props { lang: Lang; label?: string }
+const { lang, label } = Astro.props;
+const actions = Astro.slots.has('default');
 const path = Astro.url.pathname;
 const view = Astro.url.searchParams.get('vue');
 
@@ -14,35 +21,44 @@ const tabs: { key: string; icon: IconName; label: string; href: string; active: 
   { key: 'passport', icon: 'passport', label: 'Passeport', href: `/${lang}/passport/`, active: path.startsWith(`/${lang}/passport/`) },
   { key: 'profile', icon: 'profile', label: 'Profil', href: `/${lang}/profil/`, active: path.startsWith(`/${lang}/profil/`) },
 ];
+const Tag = actions ? 'div' : 'nav';
 ---
 <!-- Barre flottante : elle se replie en grain de café quand on descend, se rouvre quand on remonte ou qu'on touche le grain. -->
-<nav class="tabbar" aria-label="Navigation principale" data-tabbar>
-  <button type="button" class="bean" data-tabbar-open aria-label="Ouvrir la navigation" tabindex="-1">
-    <Icon name="bean" size={26} />
-  </button>
-  <ul>
-    {tabs.map((t) => (
-      <li>
-        <a href={t.href} aria-current={t.active ? 'page' : undefined}>
-          <Icon name={t.icon} size={24} />
-          <span>{t.label}</span>
-        </a>
-      </li>
-    ))}
-  </ul>
-</nav>
+<div class="dock" data-tabbar data-variant={actions ? 'actions' : 'nav'}>
+  <slot name="above" />
+  <Tag class="tabbar" role={actions ? 'group' : undefined} aria-label={label ?? 'Navigation principale'}>
+    <button type="button" class="bean" data-tabbar-open aria-label={actions ? 'Ouvrir les actions' : 'Ouvrir la navigation'} tabindex="-1">
+      <Icon name="bean" size={26} />
+    </button>
+    <div class="items">
+      {actions ? <slot /> : (
+        <ul>
+          {tabs.map((t) => (
+            <li>
+              <a class="tab" href={t.href} aria-current={t.active ? 'page' : undefined}>
+                <Icon name={t.icon} size={24} />
+                <span>{t.label}</span>
+              </a>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  </Tag>
+</div>
 
 <script>
-  const bar = document.querySelector<HTMLElement>('[data-tabbar]');
-  const open = bar?.querySelector<HTMLButtonElement>('[data-tabbar-open]');
-  if (bar && open) {
+  const dock = document.querySelector<HTMLElement>('[data-tabbar]');
+  const open = dock?.querySelector<HTMLButtonElement>('[data-tabbar-open]');
+  if (dock && open) {
     let lastY = scrollY;
     let ticking = false;
+    const items = () => dock.querySelectorAll<HTMLElement>('.items :is(a, button)');
     const setCollapsed = (on: boolean) => {
-      if (bar.classList.contains('is-collapsed') === on) return;
-      bar.classList.toggle('is-collapsed', on);
+      if (dock.classList.contains('is-collapsed') === on) return;
+      dock.classList.toggle('is-collapsed', on);
       open.tabIndex = on ? 0 : -1;
-      bar.querySelectorAll('a').forEach((a) => (a.tabIndex = on ? -1 : 0));
+      items().forEach((el) => (el.tabIndex = on ? -1 : 0));
     };
     addEventListener('scroll', () => {
       if (ticking) return;
@@ -58,19 +74,26 @@ const tabs: { key: string; icon: IconName; label: string; href: string; active: 
         ticking = false;
       });
     }, { passive: true });
-    open.addEventListener('click', () => { setCollapsed(false); bar.querySelector<HTMLElement>('[aria-current="page"], a')?.focus(); });
-    bar.addEventListener('focusin', (e) => { if (e.target !== open) setCollapsed(false); });
+    open.addEventListener('click', () => {
+      setCollapsed(false);
+      dock.querySelector<HTMLElement>('.items [aria-current="page"], .items :is(a, button)')?.focus();
+    });
+    dock.addEventListener('focusin', (e) => { if (e.target !== open) setCollapsed(false); });
   }
 </script>
 
 <style>
+  .dock {
+    position: fixed; z-index: 50;
+    left: 12px; right: 12px; bottom: calc(12px + env(safe-area-inset-bottom));
+    display: grid; justify-items: center; gap: var(--s-2);
+    pointer-events: none;
+  }
+  .dock > :global(*) { pointer-events: auto; }
   .tabbar {
     --bar-h: var(--tabbar-h);
-    --gap: 12px;
-    position: fixed; z-index: 50;
-    left: 50%; bottom: calc(var(--gap) + env(safe-area-inset-bottom));
-    translate: -50% 0;
-    width: min(calc(100vw - 2 * var(--gap)), 26rem); height: var(--bar-h);
+    position: relative;
+    width: min(100%, 26rem); height: var(--bar-h);
     padding: 6px;
     background: color-mix(in oklab, var(--ink) 88%, transparent);
     -webkit-backdrop-filter: blur(14px) saturate(1.4); backdrop-filter: blur(14px) saturate(1.4);
@@ -81,21 +104,28 @@ const tabs: { key: string; icon: IconName; label: string; href: string; active: 
     view-transition-name: tabbar;
     transition: width .42s cubic-bezier(.32, .72, 0, 1), border-radius .42s cubic-bezier(.32, .72, 0, 1), background-color .3s ease;
   }
+  .items { height: 100%; transition: opacity .2s ease, scale .3s cubic-bezier(.32, .72, 0, 1); }
   ul {
     list-style: none; margin: 0; padding: 0; height: 100%;
     display: grid; grid-template-columns: repeat(4, 1fr); gap: 2px;
-    transition: opacity .2s ease, scale .3s cubic-bezier(.32, .72, 0, 1);
   }
-  a {
+
+  /* Boutons de la barre, communs aux deux variantes (:global : les actions arrivent par le slot). */
+  .tabbar :global(.tab) {
     display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
-    height: 100%; border-radius: 999px; color: inherit;
-    font-size: 0.6875rem; font-weight: 700; text-decoration: none; white-space: nowrap;
-    transition: background-color .15s ease;
+    width: 100%; height: 100%; min-width: 0; margin: 0; padding: 0 4px;
+    border: 0; border-radius: 999px; background: none; color: inherit; cursor: pointer;
+    font: 700 0.6875rem/1.1 var(--font-ui); text-decoration: none; white-space: nowrap;
+    transition: background-color .15s ease, color .15s ease;
   }
-  a[aria-current='page'] { background: color-mix(in oklab, var(--paper) 18%, transparent); }
-  a:active { background: var(--paper); color: var(--ink); }
-  @media (hover: hover) { a:hover:not([aria-current='page']) { background: color-mix(in oklab, var(--paper) 9%, transparent); } }
-  a:focus-visible, .bean:focus-visible { outline: 2px solid var(--paper); outline-offset: -4px; }
+  .tabbar :global(.tab[aria-current='page']), .tabbar :global(.tab[aria-pressed='true']) { background: color-mix(in oklab, var(--paper) 18%, transparent); }
+  .tabbar :global(.tab:active) { background: var(--paper); color: var(--ink); }
+  @media (hover: hover) { .tabbar :global(.tab:hover:not([aria-current='page'], .tab-main)) { background: color-mix(in oklab, var(--paper) 9%, transparent); } }
+  /* Action principale : aplat Miel, texte Cobalt (≈ 4,9:1), une rangée. */
+  .tabbar :global(.tab-main) { flex-direction: row; gap: var(--s-2); padding-inline: var(--s-3); background: var(--miel); color: var(--ink); font-size: var(--fs-md); }
+  .tabbar :global(.tab-main:active) { background: var(--paper); }
+  .tabbar :global(:is(a, button):focus-visible), .bean:focus-visible { outline: 2px solid var(--paper); outline-offset: -4px; box-shadow: none; }
+  .tabbar :global(.tab-main:focus-visible) { outline-color: var(--ink); }
 
   .bean {
     position: absolute; inset: 0; display: grid; place-items: center;
@@ -104,15 +134,17 @@ const tabs: { key: string; icon: IconName; label: string; href: string; active: 
     transition: opacity .2s ease, scale .35s cubic-bezier(.32, .72, 0, 1);
   }
 
-  /* Replié : la pilule se resserre en rond autour du grain. */
-  .tabbar.is-collapsed { width: var(--bar-h); background: var(--ink); }
-  .is-collapsed ul { opacity: 0; scale: .85; pointer-events: none; }
+  /* Replié : la pilule se resserre en rond autour du grain, les messages au-dessus s'effacent. */
+  .is-collapsed .tabbar { width: var(--bar-h); background: var(--ink); }
+  .is-collapsed .items { opacity: 0; scale: .85; pointer-events: none; }
   .is-collapsed .bean { opacity: 1; scale: 1; pointer-events: auto; transition-delay: .12s; }
+  .dock > :global(:not(.tabbar)) { transition: opacity .2s ease, translate .3s cubic-bezier(.32, .72, 0, 1); }
+  .is-collapsed > :global(:not(.tabbar)) { opacity: 0; translate: 0 8px; pointer-events: none; }
 
   @media (prefers-reduced-motion: reduce) {
-    .tabbar, ul, .bean { transition-duration: .01ms; transition-delay: 0s; }
+    .tabbar, .items, .bean { transition-duration: .01ms; transition-delay: 0s; }
   }
   @media (min-width: 64rem) {
-    .tabbar { bottom: var(--s-4); width: 26rem; }
+    .dock { bottom: var(--s-4); }
   }
 </style>

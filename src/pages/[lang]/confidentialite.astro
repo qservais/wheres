@@ -7,10 +7,10 @@ if (!isPublishedLang(lang)) return new Response(null, { status: 404 });
 ---
 <Legal lang={lang} title="Politique de confidentialité" description="Quelles données Where's Coffee? traite, pourquoi, combien de temps, et comment exercer vos droits (RGPD)." updated="20 décembre 2026">
   <h2>Responsable du traitement</h2>
-  <p>Quentin Servais, éditeur de Where's Coffee?. Contact : <a href="mailto:contact@wheres.coffee">contact@wheres.coffee</a>.</p>
+  <p>Quentin Servais, éditeur de Where's Coffee?. Contact : <a href="mailto:contact@wheres.coffee">contact@wheres.coffee</a>.</p>
 
   <h2>Sans compte</h2>
-  <p>Vous pouvez explorer le guide sans compte. Nous ne posons aucun cookie publicitaire ni de mesure d'audience. La fonction « Autour de moi » demande votre position une seule fois, au clic ; elle sert au tri des résultats et n'est ni stockée ni journalisée.</p>
+  <p>Vous pouvez explorer le guide sans compte. Nous ne posons aucun cookie publicitaire ni de mesure d'audience. La fonction « Autour de moi » demande votre position une seule fois, au clic ; elle sert au tri des résultats et n'est ni stockée ni journalisée.</p>
 
   <h2>Données traitées et bases légales</h2>
   <table>
@@ -18,8 +18,8 @@ if (!isPublishedLang(lang)) return new Response(null, { status: 404 });
     <tbody>
       <tr><td>Nom, e-mail, photo de profil Google si vous l'utilisez pour vous connecter</td><td>Créer et sécuriser votre compte</td><td>Exécution du service demandé (6.1.b)</td></tr>
       <tr><td>Favoris, visites, notes et photos de visite, badges</td><td>Votre passeport et votre collection</td><td>Exécution du service demandé (6.1.b)</td></tr>
-      <tr><td>Position ponctuelle lors d'une visite (si vous l'acceptez)</td><td>Confirmer une visite à moins de 150 m du café. Seul le résultat (« confirmée » ou « déclarée ») est gardé, jamais la position</td><td>Consentement (6.1.a), donné dans le navigateur</td></tr>
-      <tr><td>Revendication : rôle, e-mail professionnel, preuve ou justificatif</td><td>Vérifier que vous gérez l'établissement</td><td>Exécution du service demandé (6.1.b) et intérêt légitime à éviter les usurpations (6.1.f)</td></tr>
+      <tr><td>Position ponctuelle lors d'une visite (si vous l'acceptez)</td><td>Confirmer une visite à moins de 150 m du café. Seul le résultat (« confirmée » ou « déclarée ») est gardé, jamais la position</td><td>Consentement (6.1.a), donné dans le navigateur</td></tr>
+      <tr><td>Revendication : rôle, e-mail professionnel, preuve ou justificatif</td><td>Vérifier que vous gérez l'établissement</td><td>Exécution du service demandé (6.1.b) et intérêt légitime à éviter les usurpations (6.1.f)</td></tr>
       <tr><td>Cookie <code>wc_like</code> : identifiant aléatoire, posé seulement quand vous aimez un café sans être connecté, gardé un an. Nous n'en conservons qu'une empreinte chiffrée (hachage)</td><td>Compter un seul « j'aime » par personne et vous permettre de le retirer</td><td>Intérêt légitime (6.1.f) ; cookie strictement nécessaire à la fonction que vous utilisez</td></tr>
       <tr><td>Pseudo, choix du profil public, woffees, avis et leurs signalements</td><td>Profil public, classement, boutique d'offres, avis sur les cafés</td><td>Exécution du service demandé (6.1.b)</td></tr>
       <tr><td>Cookie de session, adresse IP et navigateur liés à la session, journal des modifications de fiches</td><td>Sécurité, prévention des abus, traçabilité des modifications</td><td>Intérêt légitime (6.1.f)</td></tr>
@@ -29,12 +29,12 @@ if (!isPublishedLang(lang)) return new Response(null, { status: 404 });
 
   <h2>Durées de conservation</h2>
   <ul>
-    <li>Compte, favoris, visites, notes, photos de visite, badges, woffees et avis : jusqu'à la suppression de votre compte.</li>
-    <li>Cookie <code>wc_like</code> : un an ; il disparaît si vous effacez vos cookies (vos « j'aime » anonymes restent comptés, sans lien avec vous).</li>
-    <li>Justificatifs de revendication : supprimés 90 jours après la décision.</li>
-    <li>Sessions : jusqu'à leur expiration ou votre déconnexion. Liens de connexion par e-mail : 15 minutes.</li>
-    <li>Journaux techniques : minimaux (sans position ni note), conservés quelques jours par l'hébergeur.</li>
-    <li>Journal des modifications de fiches : conservé, mais votre identifiant y est effacé à la suppression du compte.</li>
+    <li>Compte, favoris, visites, notes, photos de visite, badges, woffees et avis : jusqu'à la suppression de votre compte.</li>
+    <li>Cookie <code>wc_like</code> : un an ; il disparaît si vous effacez vos cookies (vos « j'aime » anonymes restent comptés, sans lien avec vous).</li>
+    <li>Justificatifs de revendication : supprimés 90 jours après la décision.</li>
+    <li>Sessions : jusqu'à leur expiration ou votre déconnexion. Liens de connexion par e-mail : 15 minutes.</li>
+    <li>Journaux techniques : minimaux (sans position ni note), conservés quelques jours par l'hébergeur.</li>
+    <li>Journal des modifications de fiches : conservé, mais votre identifiant y est effacé à la suppression du compte.</li>
   </ul>
 
   <h2>Destinataires et sous-traitants</h2>
@@ -45,6 +45,6 @@ if (!isPublishedLang(lang)) return new Response(null, { status: 404 });
   <p>Ces prestataires peuvent traiter des données hors de l'Union européenne, avec les garanties prévues par le RGPD (Data Privacy Framework UE–États-Unis ou clauses contractuelles types). Aucune donnée n'est vendue.</p>
 
   <h2>Vos droits</h2>
-  <p>Vous pouvez accéder à vos données, les rectifier, les effacer, les récupérer, limiter leur traitement ou vous y opposer. Depuis votre profil, vous pouvez exporter toutes vos données (fichier JSON) et supprimer votre compte ; la suppression efface aussi vos photos et vos sessions. Pour toute autre demande : <a href="mailto:contact@wheres.coffee">contact@wheres.coffee</a>.</p>
+  <p>Vous pouvez accéder à vos données, les rectifier, les effacer, les récupérer, limiter leur traitement ou vous y opposer. Depuis votre profil, vous pouvez exporter toutes vos données (fichier JSON) et supprimer votre compte ; la suppression efface aussi vos photos et vos sessions. Pour toute autre demande : <a href="mailto:contact@wheres.coffee">contact@wheres.coffee</a>.</p>
   <p>Vous pouvez aussi introduire une réclamation auprès de l'<a href="https://www.autoriteprotectiondonnees.be/">Autorité de protection des données</a> (Belgique).</p>
 </Legal>

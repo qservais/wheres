@@ -4,6 +4,7 @@
 // visité un autre jour → « J'y suis retourné » ; « À visiter » disparaît dès la première visite.
 // Fonctionne sans JS (formulaires + popover natif) ; le script lit la position une fois, envoie en JSON et met la barre à jour sans recharger.
 import Icon from './Icon.astro';
+import TabBar from './TabBar.astro';
 import { env } from 'cloudflare:workers';
 import { getDb } from '../db/client';
 import CityComplete from './CityComplete.astro';
@@ -12,8 +13,12 @@ import { visits } from '../db/schema';
 import { cafeUserState } from '../domain/collection';
 import { CONFIRMED_VISIT_STICKER, stickerById, stickerSrc } from '../lib/stickers';
 
-interface Props { cafeId: string; cafeSlug: string; next: string; city: { slug: string; name: string; country: string } }
-const { cafeId, cafeSlug, next, city } = Astro.props;
+interface Props {
+  cafeId: string; cafeSlug: string; next: string; city: { slug: string; name: string; country: string };
+  /** Carnet de la ville (« Liège 3/38 »), null sans liste de référence ou sans compte. */
+  progress?: { visited: number; total: number } | null;
+}
+const { cafeId, cafeSlug, next, city, progress = null } = Astro.props;
 const user = Astro.locals.user;
 const db = getDb(env);
 const state = user ? await cafeUserState(db, user.id, cafeId) : null;
@@ -25,6 +30,7 @@ const flash = Astro.url.searchParams.get('visite');
 const earned = Number(Astro.url.searchParams.get('woffees')) || 0;
 const cityDone = (Astro.url.searchParams.get('timbres') ?? '').split(',').includes(`local-legend:${city.slug}`);
 const sheetId = `visite-${cafeSlug}`;
+const confirmId = `confirmer-${cafeSlug}`; // le bouton du bloc « Mon passage ici » soumet ce formulaire de la barre
 const todayVisit = user ? await db.select({ c: visits.confirmation }).from(visits)
   .where(and(eq(visits.userId, user.id), eq(visits.cafeId, cafeId), eq(visits.visitedOn, today), isNull(visits.retro))).get() : undefined; // un souvenir n'est pas la visite du jour
 const pastId = `souvenir-${cafeSlug}`;
@@ -35,74 +41,96 @@ const barState = todayVisit ? (todayVisit.c === 'confirmed' ? 'done' : 'declared
 ---
 <div class="cafe-actions" data-cafe-actions data-moment-src={momentSrc}>
   {flash === 'confirmed' && <img class="moment" data-moment src={momentSrc} alt="" width="240" height="240" />}
-  {state && state.visits > 0 && !flash && (
-    <p class="been">Déjà consigné {state.visits === 1 ? 'une fois' : `${state.visits} fois`} dans <a href="/fr/passport/#historique">votre passeport</a>.</p>
-  )}
 
-  <div class="bar">
-    {(flash === 'confirmed' || flash === 'declared') && (
-      <p class:list={['flash', flash]} role="status">
-        {earned > 0 && <span class="gain" aria-label={`plus ${earned} woffees`}><Icon name="bean" size={16} />+{earned}<small> woffees</small></span>}
-        <span class="msg">{flash === 'confirmed'
-          ? <><strong>Tamponné !</strong> Présence confirmée, elle compte au classement.</>
-          : <><strong>Bien joué !</strong> Repassez sur place pour qu’elle compte au classement.</>}</span>
-      </p>
-    )}
-    {souvenir && (
-      <p class="flash souvenir" role="status">
-        {souvenir.woffees > 0 && <span class="gain" aria-label={`plus ${souvenir.woffees} woffees`}><Icon name="bean" size={16} />+{souvenir.woffees}<small> woffees</small></span>}
-        <span class="msg">{souvenir.added > 0 ? <><strong>Souvenir ajouté.</strong> Il remplit votre passeport et vos timbres.</> : <><strong>Déjà noté</strong> à cette date dans votre passeport.</>}</span>
-      </p>
-    )}
-    {scan && !user && (
-      <p class="flash scan" role="status"><span class="msg"><strong>Vous êtes sur place ?</strong> <a href={login}>Connectez-vous</a> pour tamponner votre passeport, vous reviendrez ici.</span></p>
-    )}
-    {user ? (
-      <>
-        {barState === 'new' && (
-          <form method="post" action="/api/favorites/" data-fav>
-            <input type="hidden" name="cafeId" value={cafeId} />
-            <input type="hidden" name="next" value={next} />
-            <button type="submit" class="btn fav" aria-pressed={state?.favorite ? 'true' : 'false'}>
-              <span class="swap"><Icon name="bookmark" size={20} class="off" /><Icon name="bookmark-filled" size={20} class="on" /></span>
-              <span>À visiter</span>
-            </button>
-          </form>
-        )}
-        <div class="state" data-bar={barState}>
-          <button type="button" class="btn btn-cta go" popovertarget={sheetId} data-when="new again">
-            <Icon name="stamp" size={20} />{scan ? 'Tamponner mon passeport' : barState === 'again' ? "J'y suis retourné" : "J'y suis allé"}
-          </button>
-          <p class="stamped" data-when="done"><span class="tick" aria-hidden="true"><Icon name="check-circle" size={24} /></span>Tamponné aujourd'hui</p>
-          <form method="post" action="/api/visits/" enctype="multipart/form-data" class="declared" data-visit data-when="declared">
-            <input type="hidden" name="cafeId" value={cafeId} />
-            <input type="hidden" name="visitedOn" value={today} />
-            <input type="hidden" name="next" value={next} />
-            <input type="hidden" name="confirm" value="1" />
-            <input type="hidden" name="lat" /><input type="hidden" name="lon" /><input type="hidden" name="accuracy" />
-            <span class="d-txt">Visite déclarée aujourd’hui</span>
-            <button type="submit" class="btn btn-cta" data-submit>Confirmer sur place</button>
-            <span class="status" role="status" aria-live="polite" data-status></span>
-          </form>
-        </div>
-      </>
-    ) : (
-      <>
-        <a class="btn fav" href={login}>
-          <span class="swap"><Icon name="bookmark" size={20} /></span>
-          <span>À visiter</span>
-        </a>
-        <div class="state"><a class="btn btn-cta go" href={login}><Icon name="stamp" size={20} />{scan ? 'Tamponner mon passeport' : "J'y suis allé"}</a></div>
-      </>
-    )}
-    <a class="pp" href="/fr/passport/"><Icon name="passport" size={24} /><span>Passeport</span></a>
-  </div>
-
+  <!-- « Mon passage ici » : l'état de la visite, l'action suivante, le carnet de la ville et le passeport, au même endroit.
+       Les lignes suivent l'état de la barre ([data-bar]) en CSS : le script ne touche que la barre. -->
   {user ? (
-    <button type="button" class="past-link" popovertarget={pastId}>Déjà venu avant ?</button>
+    <section class="passage" aria-labelledby={`passage-${cafeSlug}`}>
+      <h2 id={`passage-${cafeSlug}`}>Mon passage ici</h2>
+      <p class="p-state" data-when="new"><Icon name="stamp" size={20} />Pas encore de visite ici.</p>
+      <p class="p-state" data-when="again"><Icon name="check-circle" size={20} /><span>{state && state.visits > 0
+        ? <>Déjà consigné {state.visits === 1 ? 'une fois' : `${state.visits} fois`} dans <a href="/fr/passport/#historique">votre passeport</a>.</>
+        : 'Visite ajoutée à votre passeport.'}</span></p>
+      <p class="p-state" data-when="declared"><Icon name="stamp" size={20} /><span>Visite déclarée aujourd’hui<small>Repassez la confirmer sur place pour le classement.</small></span></p>
+      <p class="p-state" data-when="done"><Icon name="check-circle" size={20} />Tamponné aujourd'hui</p>
+      <div class="p-next">
+        <button type="submit" form={confirmId} class="btn btn-cta" data-when="declared"><Icon name="locate" size={20} />Confirmer sur place</button>
+        <button type="button" class="past-link" popovertarget={pastId} data-when="new again">Déjà venu avant ?</button>
+      </div>
+      {progress && (
+        <div class="p-city" data-city-progress>
+          <p>Ce café compte pour votre carnet : <strong>{city.name} {progress.visited}/{progress.total}</strong></p>
+          <span class="meter" aria-hidden="true"><span style={`width:${Math.round((100 * progress.visited) / Math.max(progress.total, 1))}%`}></span></span>
+        </div>
+      )}
+      <a class="p-pp" href="/fr/passport/" data-when="again declared done"><Icon name="passport" size={20} />Mon passeport</a>
+    </section>
   ) : (
-    <a class="past-link" href={login}>Déjà venu avant ?</a>
+    <p class="passage invite"><Icon name="passport" size={20} /><span>Gardez la trace de vos cafés : <a href={login}>créez votre passeport</a>, c’est gratuit.</span></p>
   )}
+
+  <TabBar lang="fr" label="Actions du café">
+    <div slot="above" class="msgs" data-bar-msgs>
+      {(flash === 'confirmed' || flash === 'declared') && (
+        <p class:list={['flash', flash]} role="status">
+          {earned > 0 && <span class="gain" aria-label={`plus ${earned} woffees`}><Icon name="bean" size={16} />+{earned}<small> woffees</small></span>}
+          <span class="msg">{flash === 'confirmed'
+            ? <><strong>Tamponné !</strong> Présence confirmée, elle compte au classement.</>
+            : <><strong>Bien joué !</strong> Repassez sur place pour qu’elle compte au classement.</>}</span>
+        </p>
+      )}
+      {souvenir && (
+        <p class="flash souvenir" role="status">
+          {souvenir.woffees > 0 && <span class="gain" aria-label={`plus ${souvenir.woffees} woffees`}><Icon name="bean" size={16} />+{souvenir.woffees}<small> woffees</small></span>}
+          <span class="msg">{souvenir.added > 0 ? <><strong>Souvenir ajouté.</strong> Il remplit votre passeport et vos timbres.</> : <><strong>Déjà noté</strong> à cette date dans votre passeport.</>}</span>
+        </p>
+      )}
+      {scan && !user && (
+        <p class="flash scan" role="status"><span class="msg"><strong>Vous êtes sur place ?</strong> <a href={login}>Connectez-vous</a> pour tamponner votre passeport, vous reviendrez ici.</span></p>
+      )}
+    </div>
+    <div class="bar">
+      {user ? (
+        <>
+          {barState === 'new' && (
+            <form method="post" action="/api/favorites/" data-fav>
+              <input type="hidden" name="cafeId" value={cafeId} />
+              <input type="hidden" name="next" value={next} />
+              <button type="submit" class="tab fav" aria-pressed={state?.favorite ? 'true' : 'false'}>
+                <span class="swap"><Icon name="bookmark" size={24} class="off" /><Icon name="bookmark-filled" size={24} class="on" /></span>
+                <span>À visiter</span>
+              </button>
+            </form>
+          )}
+          <div class="state" data-bar={barState}>
+            <button type="button" class="tab tab-main go" popovertarget={sheetId} data-when="new again">
+              <Icon name="stamp" size={22} />{scan ? 'Tamponner mon passeport' : barState === 'again' ? "J'y suis retourné" : "J'y suis allé"}
+            </button>
+            <p class="stamped" data-when="done"><span class="tick" aria-hidden="true"><Icon name="check-circle" size={24} /></span>Tamponné aujourd'hui</p>
+            <form method="post" action="/api/visits/" enctype="multipart/form-data" class="declared" id={confirmId} data-visit data-when="declared">
+              <input type="hidden" name="cafeId" value={cafeId} />
+              <input type="hidden" name="visitedOn" value={today} />
+              <input type="hidden" name="next" value={next} />
+              <input type="hidden" name="confirm" value="1" />
+              <input type="hidden" name="lat" /><input type="hidden" name="lon" /><input type="hidden" name="accuracy" />
+              <span class="d-txt visually-hidden">Visite déclarée aujourd’hui</span>
+              <button type="submit" class="tab tab-main" data-submit><Icon name="locate" size={22} />Confirmer sur place</button>
+              <span class="status" role="status" aria-live="polite" data-status></span>
+            </form>
+          </div>
+        </>
+      ) : (
+        <>
+          <a class="tab fav" href={login}>
+            <span class="swap"><Icon name="bookmark" size={24} /></span>
+            <span>À visiter</span>
+          </a>
+          <div class="state"><a class="tab tab-main go" href={login}><Icon name="stamp" size={22} />{scan ? 'Tamponner mon passeport' : "J'y suis allé"}</a></div>
+        </>
+      )}
+      <a class="tab pp" href="/fr/passport/"><Icon name="passport" size={24} /><span>Passeport</span></a>
+    </div>
+  </TabBar>
 
   {user && (
     <div id={pastId} popover class="sheet" role="dialog" aria-labelledby={`${pastId}-t`}>
@@ -119,7 +147,7 @@ const barState = todayVisit ? (todayVisit.c === 'confirmed' ? 'done' : 'declared
         <label class="check dunno"><input type="checkbox" checked data-past-dunno /><span>Je ne sais plus</span></label>
         <div class="row">
           <button type="button" class="btn btn-ghost" popovertarget={pastId} popovertargetaction="hide">Annuler</button>
-          <button type="submit" class="btn btn-forest">Ajouter à mon passeport</button>
+          <button type="submit" class="btn btn-cta">Ajouter à mon passeport</button>
         </div>
       </form>
     </div>
@@ -154,7 +182,7 @@ const barState = todayVisit ? (todayVisit.c === 'confirmed' ? 'done' : 'declared
         <p class="status" role="status" aria-live="polite" data-status></p>
         <div class="row">
           <button type="button" class="btn btn-ghost" popovertarget={sheetId} popovertargetaction="hide">Annuler</button>
-          <button type="submit" class="btn btn-forest" data-submit>{scan ? 'Tamponner' : 'Enregistrer la visite'}</button>
+          <button type="submit" class="btn btn-cta" data-submit>{scan ? 'Tamponner' : 'Enregistrer la visite'}</button>
         </div>
       </form>
     </div>
@@ -198,8 +226,8 @@ const barState = todayVisit ? (todayVisit.c === 'confirmed' ? 'done' : 'declared
     flash.setAttribute('role', 'status');
     flash.innerHTML = (r.woffees > 0 ? `<span class="gain"><svg class="icon" width="16" height="16" aria-hidden="true" focusable="false"><use href="/brand/icons/sprite.svg#wc-bean" /></svg>+${r.woffees}<small> woffees</small></span>` : '')
       + `<span class="msg">${r.confirmed ? '<strong>Tamponné !</strong> Présence confirmée, elle compte au classement.' : '<strong>Bien joué !</strong> Repassez sur place pour qu’elle compte au classement.'}</span>`;
-    const barEl = actions.querySelector<HTMLElement>('.bar')!;
-    barEl.insertBefore(flash, barEl.firstChild);
+    const msgs = actions.querySelector<HTMLElement>('[data-bar-msgs]')!; // messages posés au-dessus de la pilule
+    msgs.insertBefore(flash, msgs.firstChild);
     const bal = document.querySelector<HTMLElement>('[data-woffee-balance]');
     if (bal && r.woffees) {
       bal.textContent = String(Number(bal.textContent) + r.woffees);
@@ -277,80 +305,75 @@ const barState = todayVisit ? (todayVisit.c === 'confirmed' ? 'done' : 'declared
     20%, 80% { opacity: 1; scale: 1; rotate: -6deg; }
     100% { opacity: 0; scale: 1; rotate: -6deg; }
   }
-  .bar { display: grid; grid-template-columns: auto 1fr; }
+  /* Bloc « Mon passage ici » : carte sur papier, filet Cobalt. */
+  .passage { display: grid; gap: var(--s-3); margin: 0; padding: var(--s-4); border: var(--rule); background: var(--paper); }
+  .passage h2 { font-size: var(--fs-md); line-height: 1.1; }
+  .passage [data-when] { display: none; }
+  .cafe-actions:has([data-bar='new']) .passage [data-when~='new'],
+  .cafe-actions:has([data-bar='again']) .passage [data-when~='again'],
+  .cafe-actions:has([data-bar='declared']) .passage [data-when~='declared'],
+  .cafe-actions:has([data-bar='done']) .passage [data-when~='done'] { display: flex; }
+  .p-state { align-items: flex-start; gap: var(--s-2); margin: 0; font-weight: 700; line-height: 1.3; }
+  .p-state :global(.icon) { flex: none; margin-top: 1px; }
+  .p-state span { display: grid; gap: 2px; }
+  .p-state small { font-size: var(--fs-xs); font-weight: 500; color: var(--muted); }
+  .p-next { display: grid; justify-items: start; }
+  .p-next .btn { width: 100%; }
+  .cafe-actions:has([data-bar='done']) .p-next { display: none; }
+  .p-city { display: grid; gap: var(--s-2); padding-top: var(--s-3); border-top: var(--rule); }
+  .p-city p { margin: 0; font-size: var(--fs-sm); }
+  .meter { display: block; height: 10px; border: var(--rule); background: var(--paper-hi); }
+  .meter span { display: block; height: 100%; background: var(--ink); }
+  .p-pp { align-items: center; gap: var(--s-2); justify-self: start; min-height: var(--tap); font-size: var(--fs-sm); font-weight: 700; }
+  .invite { display: flex; align-items: center; gap: var(--s-3); padding: var(--s-3) var(--s-4); font-size: var(--fs-sm); }
+  .invite :global(.icon) { flex: none; }
+  .invite a { font-weight: 700; }
+
+  /* Contenu de la pilule (TabBar, variante actions) : À visiter | action principale | Passeport. */
+  .bar { display: grid; grid-template-columns: 1fr 2fr 1fr; gap: 2px; height: 100%; }
   .bar form[data-fav] { display: contents; }
   .bar .fav { grid-column: 1; }
   .state { grid-column: 2; display: grid; min-width: 0; }
-  .bar:not(:has(.fav)) .state { grid-column: 1 / -1; }
-  .pp { display: none; }
+  .bar:not(:has(.fav)) .state { grid-column: 1 / 3; }
+  .pp { grid-column: 3; }
   .state > [data-when] { display: none; }
   .state[data-bar='new'] > [data-when~='new'], .state[data-bar='again'] > [data-when~='again'],
-  .state[data-bar='done'] > [data-when~='done'], .state[data-bar='declared'] > [data-when~='declared'] { display: flex; }
+  .state[data-bar='done'] > [data-when~='done'] { display: flex; }
+  .state[data-bar='declared'] > .declared { display: grid; }
+  .go { overflow: hidden; text-overflow: ellipsis; }
   .stamped {
-    margin: 0; align-items: center; justify-content: center; gap: var(--s-2); min-height: 52px;
-    background: var(--forest); color: var(--paper); border: var(--rule); font: var(--display-weight) 1.375rem/1 var(--font-display); text-transform: uppercase;
+    margin: 0; align-items: center; justify-content: center; gap: var(--s-2); border-radius: 999px;
+    background: color-mix(in oklab, var(--paper) 18%, transparent);
+    font: var(--display-weight) 1.125rem/1 var(--font-display); text-transform: uppercase;
   }
+  .tick { display: grid; place-items: center; rotate: -8deg; color: var(--miel); }
   /* Tampon du jour : il s'abat une fois, juste après la confirmation. */
-  .bar:has(.flash.confirmed) .stamped .tick { animation: stamp-in .45s var(--ease-out) both; }
+  .cafe-actions:has(.flash.confirmed) .stamped .tick { animation: stamp-in .45s var(--ease-out) both; }
   @keyframes stamp-in { 0% { scale: 2; rotate: -30deg; opacity: 0; } 60% { scale: .9; opacity: 1; } }
-  .tick { display: grid; place-items: center; rotate: -8deg; }
-  .declared { align-items: center; flex-wrap: wrap; gap: 0 var(--s-3); padding-left: var(--s-3); border: var(--rule); background: var(--paper); }
-  .declared .d-txt { flex: 1 1 8rem; font-size: var(--fs-xs); font-weight: 700; line-height: 1.25; }
-  .declared .btn { border-width: 0 0 0 1px; }
-  .declared .status { flex-basis: 100%; font-size: var(--fs-xs); }
-  .declared .status:empty { display: none; }
-  .fav { padding-inline: var(--s-4); font-size: var(--fs-sm); border-right: 0; transition: background-color .2s ease, color .2s ease; }
-  .fav[aria-pressed='true'] { background: var(--forest); color: var(--paper); border-color: var(--ink); }
+  /* Formulaire « Confirmer sur place » : la lecture de position s'écrit à la place du libellé du bouton. */
+  .declared > * { grid-area: 1 / 1; }
+  .declared .status { display: none; place-items: center; padding-inline: var(--s-3); border-radius: 999px; background: var(--paper); color: var(--ink); font-size: var(--fs-xs); font-weight: 700; text-align: center; line-height: 1.2; }
+  .declared .status:not(:empty) { display: grid; }
   .fav:not(:disabled):active .swap { scale: .9; }
-  /* Le flash est aussi reconstruit en JS après le POST : sans attribut de portée Astro, ses règles passent en :global sous .bar. */
-  .been, .bar :global(.flash) { margin: 0; font-size: var(--fs-sm); }
-  .bar :global(.flash) { grid-column: 1 / -1; display: flex; align-items: center; gap: var(--s-3); margin: 0; background: var(--forest); color: var(--paper); padding: var(--s-3) var(--s-4); }
-  .bar :global(.flash.declared), .bar :global(.flash.scan) { background: var(--ink); }
-  .bar :global(.flash a) { color: var(--paper); }
-  .bar :global(.gain) {
+
+  /* Messages au-dessus de la pilule (le flash est aussi reconstruit en JS, d'où :global). */
+  .msgs { display: grid; gap: var(--s-2); width: min(100%, 26rem); }
+  .msgs:empty { display: none; }
+  .msgs :global(.flash) {
+    display: flex; align-items: center; gap: var(--s-3); margin: 0; padding: var(--s-3) var(--s-4);
+    background: var(--paper-hi); color: var(--ink); border: var(--rule);
+    box-shadow: 0 6px 24px color-mix(in oklab, var(--ink) 18%, transparent);
+  }
+  .msgs :global(.flash a) { color: var(--ink); font-weight: 700; }
+  .msgs :global(.gain) {
     flex: none; display: inline-flex; align-items: baseline; gap: 4px; padding: 6px 10px 4px;
     background: var(--miel); color: var(--ink); rotate: -4deg;
     font: var(--display-weight) 2rem/1 var(--font-display); animation: gain .6s var(--ease-out) both;
   }
-  .bar :global(.gain .icon) { align-self: center; }
-  .bar :global(.gain small) { font: 700 var(--fs-xs)/1 var(--font-ui); }
-  .bar :global(.msg) { font-size: var(--fs-sm); line-height: 1.35; }
+  .msgs :global(.gain .icon) { align-self: center; }
+  .msgs :global(.gain small) { font: 700 var(--fs-xs)/1 var(--font-ui); }
+  .msgs :global(.msg) { font-size: var(--fs-sm); line-height: 1.35; }
   @keyframes gain { 0% { opacity: 0; scale: 2.2; rotate: 8deg; } 55% { opacity: 1; scale: .92; } 100% { scale: 1; } }
-
-  /* Mobile : sur la fiche, la barre d'onglets cède la place à une seule barre d'actions, à portée de pouce.
-     Une rangée, un filet : « À visiter » et « Passeport » gardent le vocabulaire des onglets (icône + mot),
-     l'action principale prend le centre. Même nom de transition que la barre d'onglets : l'une se change en l'autre. */
-  @media (max-width: 63.99rem) {
-    .bar {
-      /* Même pilule flottante que la barre d'onglets : on voit le site continuer dessous. */
-      position: fixed; z-index: 50; left: 12px; right: 12px; bottom: calc(12px + env(safe-area-inset-bottom));
-      grid-template-columns: 4.75rem 1fr 4.75rem;
-      /* Pilule Cobalt, comme la barre d'onglets qu'elle remplace : Crema dessus ≈ 7:1. */
-      background: var(--ink); border: var(--rule); border-radius: 999px; overflow: hidden;
-      box-shadow: 0 6px 24px color-mix(in oklab, var(--ink) 18%, transparent);
-      view-transition-name: tabbar;
-    }
-    :global(body:has([data-cafe-actions]) .tabbar) { display: none; }
-    :global(body:has([data-cafe-actions])) { padding-bottom: calc(var(--tabbar-h) + 24px + env(safe-area-inset-bottom)); }
-    .bar:not(:has(.fav)) .state { grid-column: 1 / 3; }
-    .bar .btn { border-width: 0; min-height: var(--tabbar-h); }
-    .bar .fav, .pp {
-      display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 4px;
-      min-height: var(--tabbar-h); padding: 0 var(--s-1);
-      font: 700 .75rem/1.1 var(--font-ui); color: var(--paper); text-decoration: none;
-    }
-    .bar .fav { border-right: 1px solid color-mix(in oklab, var(--paper) 35%, transparent); background: transparent; }
-    .bar .fav[aria-pressed='true'] { color: var(--paper); }
-    .pp { grid-column: 3; border-left: 1px solid color-mix(in oklab, var(--paper) 35%, transparent); transition: background-color .12s ease; }
-    .pp:active { background: var(--miel); color: var(--ink); }
-    .bar .go { font-size: var(--fs-md); padding-inline: var(--s-3); }
-    .bar .declared { flex-wrap: nowrap; }
-    .bar .declared .d-txt { flex: 1 1 0; min-width: 0; }
-    .bar .declared .btn { flex: none; border-left-width: 1px; padding-inline: var(--s-3); font-size: var(--fs-sm); }
-    .bar .declared .status:not(:empty) { position: absolute; bottom: 100%; left: 0; right: 0; padding: var(--s-2) var(--s-4); background: var(--paper); border-top: var(--rule); }
-    .stamped, .declared { min-height: var(--tabbar-h); border-width: 0; }
-    .bar :global(.flash) { position: absolute; bottom: 100%; left: 0; right: 0; border-top: var(--rule); }
-  }
 
   .sheet {
     position: fixed; inset: auto 0 0 0; margin: 0 auto; width: min(100%, 34rem);
@@ -372,7 +395,7 @@ const barState = todayVisit ? (todayVisit.c === 'confirmed' ? 'done' : 'declared
   .field input[type='file'] { font-size: var(--fs-sm); min-height: var(--tap); }
   .check { display: grid; grid-template-columns: auto 1fr; gap: var(--s-3); align-items: start; padding: var(--s-3); border: var(--rule); cursor: pointer; }
   .check strong { font-size: var(--fs-sm); }
-  .check input { width: 22px; height: 22px; margin: 2px 0 0; accent-color: var(--forest); }
+  .check input { width: 22px; height: 22px; margin: 2px 0 0; accent-color: var(--ink); }
   .status { margin: 0; font-size: var(--fs-sm); min-height: 1.2em; }
   .status:empty { display: none; }
   .row { display: grid; grid-template-columns: auto 1fr; gap: var(--s-3); }

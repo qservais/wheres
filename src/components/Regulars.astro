@@ -9,7 +9,7 @@ interface Props { cafeId: string }
 const { cafeId } = Astro.props;
 const user = Astro.locals.user;
 const { rows, crown, me, total } = await cafeRegulars(getDb(env), cafeId, { userId: user?.id, limit: 5 });
-const days = (n: number) => `${n} visite${n > 1 ? 's' : ''}`;
+const days = (n: number) => `${n} visite${n > 1 ? 's' : ''}`;
 const ord = (n: number) => (n === 1 ? '1er' : `${n}e`);
 ---
 <section class="regulars wrap" aria-labelledby="hab-t">
@@ -33,8 +33,8 @@ const ord = (n: number) => (n === 1 ? '1er' : `${n}e`);
   {me && (
     <p class="me">
       {me.rank
-        ? <><strong>Vous : {days(me.days)}, {ord(me.rank)}{total > 1 || !me.profilePublic ? ` sur ${total + (me.profilePublic ? 0 : 1)}` : ''}</strong></>
-        : <strong>Vous : aucune visite confirmée ici.</strong>}
+        ? <><strong>Vous : {days(me.days)}, {ord(me.rank)}{total > 1 || !me.profilePublic ? ` sur ${total + (me.profilePublic ? 0 : 1)}` : ''}</strong></>
+        : <strong>Vous : aucune visite confirmée ici.</strong>}
       {me.rank && !me.profilePublic && <> Votre profil est privé. <a href="/fr/profil/#public">Rendez-le public</a> pour entrer au classement.</>}
     </p>
   )}
@@ -45,7 +45,7 @@ const ord = (n: number) => (n === 1 ? '1er' : `${n}e`);
   .regulars { margin-top: var(--s-7); display: grid; gap: var(--s-3); }
   .regulars h2 { font-size: var(--fs-xl); margin-bottom: var(--s-2); }
   .crown { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: var(--s-3); padding: var(--s-4); background: var(--miel); color: var(--ink); text-decoration: none; border: var(--rule); }
-  .crown span { display: grid; font: var(--display-weight) clamp(1.75rem, 1rem + 4vw, 2.5rem)/1 var(--font-display); text-transform: uppercase; overflow-wrap: anywhere; }
+  .crown span { display: grid; font: var(--display-weight) clamp(1.75rem, 1rem + 4vw, 2.5rem)/1 var(--font-display); text-transform: uppercase; overflow-wrap: break-word; text-wrap: balance; }
   .crown small { font: 700 var(--fs-xs)/1.4 var(--font-ui); text-transform: none; }
   .crown b { font-size: var(--fs-sm); }
   .crown:hover span { text-decoration: underline; }

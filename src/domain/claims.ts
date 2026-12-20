@@ -101,7 +101,7 @@ export async function isClaimed(db: Db, cafeId: string): Promise<boolean> {
     .where(and(eq(businessManagers.cafeId, cafeId), isNull(businessManagers.revokedAt))).get());
 }
 
-/** Justificatifs (R2 `claims/`) décidés depuis plus de 90 jours : objet supprimé, référence effacée. */
+/** Justificatifs (R2 `claims/`) décidés depuis plus de 90 jours : objet supprimé, référence effacée. */
 export async function purgeClaimProofs(db: Db, bucket: R2Bucket, now = new Date()): Promise<number> {
   const old = await db.select({ id: businessClaims.id, key: businessClaims.proofRef }).from(businessClaims)
     .where(and(eq(businessClaims.proofType, 'document'), isNotNull(businessClaims.proofRef), lt(businessClaims.decidedAt, new Date(now.getTime() - PROOF_RETENTION_MS))));

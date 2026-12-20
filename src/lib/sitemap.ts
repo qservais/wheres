@@ -1,22 +1,16 @@
-import { and, eq } from 'drizzle-orm';
 import type { Db } from '../db/client';
-import { cafes, cities, countries } from '../db/schema';
+import { loadGraph } from './linking';
 
 /** Pages statiques indexables (FR seule publiée). */
 export const STATIC_PATHS = ['/fr/', '/fr/explore/', '/fr/methode/', '/fr/mentions-legales/', '/fr/confidentialite/', '/fr/conditions/'];
 
-/** Uniquement les villes et cafés publiés (pays publié compris) : jamais de brouillon ni de fiche fermée. */
+/** Depuis le graphe de maillage : villes et cafés publiés seulement (jamais de brouillon, de fiche fermée ni de pause temporaire). */
 export async function sitemapUrls(db: Db): Promise<{ path: string; lastmod?: Date }[]> {
-  const cityRows = await db.select({ country: countries.slug, city: cities.slug, updatedAt: cities.updatedAt })
-    .from(cities).innerJoin(countries, eq(cities.countryId, countries.id))
-    .where(and(eq(cities.status, 'published'), eq(countries.status, 'published')));
-  const cafeRows = await db.select({ country: countries.slug, city: cities.slug, cafe: cafes.slug, updatedAt: cafes.updatedAt })
-    .from(cafes).innerJoin(cities, eq(cafes.cityId, cities.id)).innerJoin(countries, eq(cities.countryId, countries.id))
-    .where(and(eq(cafes.status, 'published'), eq(cities.status, 'published'), eq(countries.status, 'published')));
+  const g = await loadGraph(db);
   return [
     ...STATIC_PATHS.map((path) => ({ path })),
-    ...cityRows.map((r) => ({ path: `/fr/${r.country}/${r.city}/`, lastmod: r.updatedAt })),
-    ...cafeRows.map((r) => ({ path: `/fr/${r.country}/${r.city}/${r.cafe}/`, lastmod: r.updatedAt })),
+    ...g.cities.map((c) => ({ path: c.path, lastmod: c.lastmod })),
+    ...g.cafes.filter((c) => c.status === 'published').map((c) => ({ path: c.path, lastmod: c.updatedAt })),
   ];
 }
 
@@ -28,6 +22,10 @@ export function sitemapXml(site: URL | string, urls: { path: string; lastmod?: D
 }
 
 export const ROBOTS_DISALLOW = ['/admin/', '/api/', '/dev/', '/fr/passport/', '/fr/favorites/', '/fr/claim/', '/fr/owner/', '/fr/connexion/', '/fr/profil/'];
+/** Robots des moteurs IA, autorisés explicitement (mêmes zones privées que pour tous). */
+export const AI_BOTS = ['GPTBot', 'OAI-SearchBot', 'ChatGPT-User', 'ClaudeBot', 'Claude-SearchBot', 'Claude-User', 'PerplexityBot', 'Perplexity-User', 'Google-Extended', 'Applebot-Extended'];
+
+const group = (agents: string[]) => `${agents.map((a) => `User-agent: ${a}`).join('\n')}\nAllow: /\n${ROBOTS_DISALLOW.map((p) => `Disallow: ${p}`).join('\n')}\n`;
 
 export const robotsTxt = (site: URL | string) =>
-  `User-agent: *\n${ROBOTS_DISALLOW.map((p) => `Disallow: ${p}`).join('\n')}\n\nSitemap: ${new URL('/sitemap.xml', site).href}\n`;
+  `${group(['*'])}\n${group(AI_BOTS)}\nSitemap: ${new URL('/sitemap.xml', site).href}\n# Guide pour les modèles de langue : ${new URL('/llms.txt', site).href}\n`;

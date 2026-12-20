@@ -22,14 +22,14 @@ const self = `/${lang}/favorites/`;
   <div class="acct favs wrap">
     <header>
       <h1>À visiter</h1>
-      {favs.length > 0 && <p class="sub">{todo.length === 0 ? 'Tout est visité' : `${todo.length} ${todo.length > 1 ? 'cafés vous attendent' : 'café vous attend'}`}{done.length > 0 && `, dont ${done.length} déjà visité${done.length > 1 ? 's' : ''}`}</p>}
+      {favs.length > 0 && <p class="sub">{todo.length === 0 ? 'Tout est visité' : `${todo.length} ${todo.length > 1 ? 'cafés vous attendent' : 'café vous attend'}`}{done.length > 0 && todo.length > 0 && `, plus ${done.length} déjà visité${done.length > 1 ? 's' : ''}`}</p>}
     </header>
 
     {favs.length === 0 ? (
       <div class="empty">
-        <img class="mascot" src="/brand/mascots/06-favorite.svg" alt="" width="256" height="256" loading="lazy" style="--mascot-size:120px" />
-        <p><strong>Aucun café dans votre liste.</strong> Touchez « À visiter » sur la fiche d’un café pour le garder ici.</p>
-        <a class="btn btn-forest" href={`/${lang}/belgique/liege/`}><Icon name="explore" size={20} />Parcourir Liège</a>
+        <img class="mascot" src="/brand/mascots/06-favorite.svg" alt="" width="256" height="256" loading="lazy" style="--mascot-size:144px" />
+        <p><strong>Aucun café dans votre liste.</strong> Touchez «&nbsp;À visiter&nbsp;» sur la fiche d’un café pour le garder ici.</p>
+        <a class="btn btn-cta" href={`/${lang}/belgique/liege/`}><Icon name="explore" size={20} />Parcourir Liège</a>
       </div>
     ) : (
       <ul class="list">
@@ -57,17 +57,20 @@ const self = `/${lang}/favorites/`;
 </Base>
 
 <style>
+  /* Grille et marges du profil (.acct) ; pas d'aplat sur la liste, le seul est le bouton Miel de l'état vide. */
   .sub { margin: var(--s-2) 0 0; color: var(--muted); font-weight: 600; }
+  .empty { justify-items: stretch; text-align: left; }
+  .empty .mascot { justify-self: center; }
+  .empty .btn { width: 100%; min-height: 56px; }
   .list { list-style: none; margin: 0 calc(-1 * var(--gutter)); padding: 0; border-top: var(--rule); }
-  .list li { display: grid; grid-template-columns: 1fr auto; align-items: center; border-bottom: var(--rule); }
-  .main { display: grid; gap: 4px; padding: var(--s-3) var(--gutter); text-decoration: none; min-height: var(--tap); transition: background-color .12s ease; }
+  .list li { display: grid; grid-template-columns: 1fr auto; align-items: stretch; border-bottom: var(--rule); }
+  .main { display: grid; gap: 4px; align-content: center; padding: var(--s-4) var(--gutter); text-decoration: none; min-height: 72px; transition: background-color .12s ease; }
   .main:hover { background: color-mix(in oklab, var(--ink) 7%, var(--paper)); }
-  .main strong { font: var(--display-weight) 1.25rem/1.1 var(--font-display); }
+  .main strong { font: var(--display-weight) 1.25rem/1.1 var(--font-display); text-transform: uppercase; }
   .main span { font-size: var(--fs-sm); }
-  .main .pill { justify-self: start; font-size: var(--fs-xs); font-weight: 700; padding: 3px 7px; border: var(--rule); }
-  .main .pill.ok { display: inline-flex; gap: 4px; align-items: center; background: var(--forest); color: var(--paper); border-color: var(--forest); }
+  .main .pill { justify-self: start; display: inline-flex; gap: 4px; align-items: center; font-size: var(--fs-xs); font-weight: 700; padding: 3px 7px; border: var(--rule); }
   .visited .main strong { color: var(--muted); text-decoration: line-through; text-decoration-thickness: 2px; }
-  .remove { width: 56px; height: 100%; min-height: var(--tap); display: grid; place-items: center; border: 0; border-left: var(--rule); background: transparent; color: var(--ink); cursor: pointer; }
+  .remove { width: 64px; height: 100%; min-height: 72px; display: grid; place-items: center; border: 0; border-left: var(--rule); background: transparent; color: var(--ink); cursor: pointer; }
   .remove:hover { background: var(--ink); color: var(--paper); }
   .remove:active { background: var(--tomate); color: var(--paper); }
   .list form { height: 100%; }

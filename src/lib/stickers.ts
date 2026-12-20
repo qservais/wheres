@@ -14,21 +14,21 @@ export const STICKERS = [
   { id: "centre-liege", name: "Centre · Liège", file: "stickers/09-centre-liege.svg", series: "A — Passeport & Liège", category: "district", integrationStatus: "district_candidate" },
   { id: "coffee-traveller", name: "Coffee Traveller", file: "stickers/10-coffee-traveller.svg", series: "A — Passeport & Liège", category: "travel", integrationStatus: "candidate" },
   { id: "explorer-50", name: "50 Cafés · Explorer", file: "stickers/11-explorer-50.svg", series: "A — Passeport & Liège", category: "milestone", integrationStatus: "threshold_candidate_50" },
-  { id: "tamponne", name: "Tamponné !", file: "stickers/12-tamponne.svg", series: "A — Passeport & Liège", category: "milestone", integrationStatus: "confirmed_visit_candidate" },
+  { id: "tamponne", name: "Tamponné !", file: "stickers/12-tamponne.svg", series: "A — Passeport & Liège", category: "milestone", integrationStatus: "confirmed_visit_candidate" },
   { id: "brand", name: "Where’s Coffee?", file: "stickers/13-brand.svg", series: "B — Coffee lifestyle", category: "brand", integrationStatus: "decorative" },
   { id: "cafe-dabord", name: "Café d’abord", file: "stickers/14-cafe-dabord.svg", series: "B — Coffee lifestyle", category: "lifestyle", integrationStatus: "decorative" },
-  { id: "jy-retourne", name: "J’y retourne !", file: "stickers/15-jy-retourne.svg", series: "B — Coffee lifestyle", category: "lifestyle", integrationStatus: "candidate" },
+  { id: "jy-retourne", name: "J’y retourne !", file: "stickers/15-jy-retourne.svg", series: "B — Coffee lifestyle", category: "lifestyle", integrationStatus: "candidate" },
   { id: "moka", name: "Moka", file: "stickers/16-moka.svg", series: "B — Coffee lifestyle", category: "methods", integrationStatus: "candidate" },
   { id: "bons-filtres", name: "Bon pour les filtres", file: "stickers/17-bons-filtres.svg", series: "B — Coffee lifestyle", category: "methods", integrationStatus: "candidate" },
   { id: "matcha-club", name: "Matcha Club", file: "stickers/18-matcha-club.svg", series: "B — Coffee lifestyle", category: "methods", integrationStatus: "candidate" },
-  { id: "brunch", name: "Brunch ?", file: "stickers/19-brunch.svg", series: "B — Coffee lifestyle", category: "lifestyle", integrationStatus: "candidate" },
+  { id: "brunch", name: "Brunch ?", file: "stickers/19-brunch.svg", series: "B — Coffee lifestyle", category: "lifestyle", integrationStatus: "candidate" },
   { id: "lait-avoine", name: "Lait d’avoine", file: "stickers/20-lait-avoine.svg", series: "B — Coffee lifestyle", category: "lifestyle", integrationStatus: "decorative" },
   { id: "pause-cafe", name: "Pause café", file: "stickers/21-pause-cafe.svg", series: "B — Coffee lifestyle", category: "lifestyle", integrationStatus: "decorative" },
   { id: "pepites", name: "Pépites", file: "stickers/22-pepites.svg", series: "B — Coffee lifestyle", category: "lifestyle", integrationStatus: "candidate" },
   { id: "torrefie", name: "Torréfié sur place", file: "stickers/23-torrefie.svg", series: "B — Coffee lifestyle", category: "methods", integrationStatus: "candidate" },
   { id: "one-more", name: "One More Coffee?", file: "stickers/24-one-more.svg", series: "B — Coffee lifestyle", category: "lifestyle", integrationStatus: "decorative" },
   { id: "explorer-100", name: "100 Cafés · Explorer", file: "stickers/25-explorer-100.svg", series: "C — Explorer & voyages", category: "milestone", integrationStatus: "threshold_candidate_100" },
-  { id: "three-cities", name: "3 villes · Coffee Traveller", file: "stickers/26-three-cities.svg", series: "C — Explorer & voyages", category: "travel", integrationStatus: "candidate" },
+  { id: "three-cities", name: "3 villes · Coffee Traveller", file: "stickers/26-three-cities.svg", series: "C — Explorer & voyages", category: "travel", integrationStatus: "candidate" },
   { id: "new-city", name: "Nouvelle ville", file: "stickers/27-new-city.svg", series: "C — Explorer & voyages", category: "travel", integrationStatus: "candidate" },
   { id: "weekend-cafe", name: "Weekend café", file: "stickers/28-weekend-cafe.svg", series: "C — Explorer & voyages", category: "habits", integrationStatus: "candidate" },
   { id: "cafes-matin", name: "Cafés du matin", file: "stickers/29-cafes-matin.svg", series: "C — Explorer & voyages", category: "habits", integrationStatus: "candidate" },
@@ -97,10 +97,10 @@ export const BADGE_STICKERS: Record<string, StickerId> = {
   'one-more': 'one-more',
 };
 
-/** Moment de confirmation (« Tamponné ! » après une visite confirmée), jamais un badge. */
+/** Moment de confirmation (« Tamponné ! » après une visite confirmée), jamais un badge. */
 export const CONFIRMED_VISIT_STICKER: StickerId = 'tamponne';
 
-/** Pas encore activés : aucune règle, aucun prix. belgium-club attend 3 villes belges ; cafes-matin exigerait l'heure de visite (non stockée). */
+/** Pas encore activés : aucune règle, aucun prix. belgium-club attend 3 villes belges ; cafes-matin exigerait l'heure de visite (non stockée). */
 export const SOON_STICKERS: readonly StickerId[] = ['belgium-club', 'cafes-matin'];
 
 /** Écran « ville complétée » (CityComplete), par slug de ville. */

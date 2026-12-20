@@ -49,7 +49,7 @@ function build(env: AuthEnv, baseURL: string) {
       magicLink({
         expiresIn: MAGIC_LINK_TTL_S,
         storeToken: 'hashed', // une fuite de la base ne donne pas de lien valide
-        sendMagicLink: async ({ email, url }) => sendMail({ to: email, ...magicLinkMail(url) }),
+        sendMagicLink: async ({ email, url }) => sendMail({ to: email, ...magicLinkMail(url, MAGIC_LINK_TTL_S / 60) }),
       }),
     ],
     // shortcut: compteur en mémoire par isolat Worker (pas de table rate_limit, schéma figé) ; passer à `storage: 'database'` via migration si abus constaté.

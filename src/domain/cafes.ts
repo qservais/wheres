@@ -12,7 +12,7 @@ export interface Photo { key: string; alt: string; author: string; platform: str
 
 export interface CafeSummary {
   id: string; slug: string; name: string; address: string; postalCode: string | null;
-  lat: number; lon: number; tags: string[]; specialties: string[];
+  lat: number; lon: number; quartier: string | null; tags: string[]; specialties: string[];
   status: (typeof cafes.$inferSelect)['status'];
   /** Fiche publiée sans date de vérification : bandeau « Informations à confirmer ». */
   toConfirm: boolean;
@@ -39,14 +39,14 @@ export interface City {
 }
 
 /** Typographie française : espace fine insécable avant ; : ! ? (évite « ; » en début de ligne). */
-export const frTypo = (s: string) => s.replace(/ ([;:!?»])/g, '\u202F$1').replace(/« /g, '«\u202F');
+export const frTypo = (s: string) => s.replace(/ ([;:!?»])/g, '\u202F$1').replace(/« /g, '«\u202F').replace(/(\d) (?=\p{L}|%|€)/gu, '$1\u00A0'); // et « 38 adresses », « 3 km » insécables
 
 /** Minuscules sans accents, pour la recherche. */
 export const fold = (s: string) => s.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase().trim();
 
 const summaryCols = {
   id: cafes.id, slug: cafes.slug, name: cafes.name, address: cafes.address, postalCode: cafes.postalCode,
-  lat: cafes.lat, lon: cafes.lon, tags: cafes.tags, specialties: cafes.specialties, status: cafes.status,
+  lat: cafes.lat, lon: cafes.lon, quartier: cafes.quartier, tags: cafes.tags, specialties: cafes.specialties, status: cafes.status,
   verifiedAt: cafes.verifiedAt, citySlug: cities.slug, cityName: cities.nameFr, countrySlug: countries.slug,
 };
 
@@ -171,7 +171,7 @@ export const ENVIES: { slug: string; tag: string; title: string; blurb: string }
 /** Une envie n'est affichée qu'à partir de 3 cafés (sinon pas une vraie sélection). */
 export const MIN_ENVIE = 3;
 
-export function enviesFor(list: CafeSummary[]) {
+export function enviesFor<T extends { tags: string[] }>(list: T[]) {
   return ENVIES.map((e) => ({ ...e, cafes: list.filter((c) => c.tags.includes(e.tag)) })).filter((e) => e.cafes.length >= MIN_ENVIE);
 }
 

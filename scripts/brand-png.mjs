@@ -27,4 +27,7 @@ const logo = await sharp(svg('logo-primary.svg'), { density: 200 }).resize({ hei
 await sharp({ create: { width: 1200, height: 630, channels: 4, background: CREMA } })
   .composite([{ input: logo, gravity: 'center' }]).png().toFile(out('og-default.png'));
 
+// E-mails : logo horizontal en PNG (les clients mail ne lisent pas le SVG), 2× pour un affichage à 240 × 40.
+await sharp(svg('logo-horizontal.svg'), { density: 216 }).resize({ width: 480 }).png().toFile(out('logo-email.png'));
+
 console.log('PNG de marque régénérés dans public/brand/');

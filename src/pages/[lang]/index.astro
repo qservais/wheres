@@ -31,7 +31,7 @@ const grid = picks.slice(0, picks.length - (picks.length % 2));
 <Base
   lang={lang}
   title="Where's Coffee? — les meilleurs cafés, ville par ville"
-  description="Un guide indépendant des meilleurs cafés et coffee shops, ville par ville. On commence par Liège : une carte, des photos et un passeport pour vos visites."
+  description={`Un guide indépendant des meilleurs cafés et coffee shops, ville par ville. ${liege ? `${count(liege.slug)} cafés sélectionnés à ${liege.nameFr}` : 'Des adresses sélectionnées'} : une carte, des photos et un passeport pour vos visites.`}
   canonical={canonical}
   jsonLd={[jsonLdWebSite()]}
 >
@@ -76,16 +76,13 @@ const grid = picks.slice(0, picks.length - (picks.length % 2));
   {liege && (
     <section class="city-sec" aria-labelledby="cities-title">
       <h2 id="cities-title" class="visually-hidden">Explorer par ville</h2>
-      <p class="city-lead wrap" aria-hidden="true"><span class="hand">on commence par {liege.nameFr}</span><Scribble kind="arrow-down" class="city-arrow" delay={0.9} /></p>
       <a class="city" href={cityHref}>
         {cover?.photo && <img class="reveal-img" src={photoUrl(cover.photo)} alt="" width="800" height="1000" loading="lazy" decoding="async" />}
         <span class="city-txt">
-          <span class="hand city-hand" aria-hidden="true">notre première ville</span>
           <span class="city-name">{liege.nameFr}</span>
-          <span class="city-note">{count('liege')} cafés sélectionnés en {liege.countryName}</span>
+          <span class="city-note">{count('liege')} cafés sélectionnés en {liege.countryName}</span>
         </span>
       </a>
-      <p class="soon wrap">Maastricht et Bruxelles suivront.</p>
     </section>
   )}
 
@@ -168,7 +165,7 @@ const grid = picks.slice(0, picks.length - (picks.length % 2));
   .go-cell {
     display: flex; flex-direction: column; justify-content: space-between; gap: var(--s-4);
     min-height: 7.5rem; padding: var(--s-3) var(--s-4) var(--s-4);
-    font-family: var(--font-display); font-weight: var(--display-weight); font-size: 1.5rem; line-height: .95; text-transform: uppercase; text-decoration: none;
+    font-family: var(--font-display); font-weight: var(--display-weight); font-size: 1.5rem; line-height: .95; text-transform: uppercase; text-decoration: none; text-wrap: balance;
     transition: background-color .12s ease, color .12s ease;
   }
   .go-cell:active { transform: translate(2px, 2px); }
@@ -197,12 +194,7 @@ const grid = picks.slice(0, picks.length - (picks.length % 2));
   /* Lisibilité sur photo : un aplat Espresso franc, pas de voile dégradé (kit). */
   .city-txt { position: relative; z-index: 1; display: grid; justify-self: start; margin: var(--gutter); padding: var(--s-4) var(--s-5) var(--s-5); background: var(--espresso); }
   .city-name { font: var(--display-weight) clamp(4rem, 2rem + 11vw, 7.5rem)/.9 var(--font-display); letter-spacing: var(--display-tracking); text-transform: uppercase; }
-  .city-note { font-weight: 600; margin-top: var(--s-2); }
-  .city-lead { display: flex; align-items: flex-end; justify-content: flex-end; gap: var(--s-1); margin-block: var(--s-4) var(--s-1); }
-  .city-lead .hand { padding-bottom: 1.75rem; }
-  .city-lead :global(.city-arrow) { width: 2.25rem; height: auto; flex: none; margin-bottom: -.5rem; }
-  .city-hand { color: var(--accent); justify-self: start; margin-bottom: var(--s-2); }
-  .soon { font-size: var(--fs-sm); margin: var(--s-2) auto 0; }
+  .city-note { font-weight: 600; margin-top: var(--s-2); text-wrap: balance; }
 
   .picks { margin-top: var(--s-5); padding-block: var(--s-6) var(--s-7); border-block: var(--rule); }
   .head { display: flex; align-items: flex-end; justify-content: space-between; gap: var(--s-3); margin-bottom: var(--s-4); }
@@ -223,7 +215,7 @@ const grid = picks.slice(0, picks.length - (picks.length % 2));
   .envies a {
     display: flex; justify-content: space-between; align-items: center; gap: var(--s-3);
     min-height: 64px; padding: var(--s-2) var(--gutter); text-decoration: none;
-    font: var(--display-weight) 1.75rem/1 var(--font-display); text-transform: uppercase; color: var(--paper);
+    font: var(--display-weight) 1.75rem/1 var(--font-display); text-transform: uppercase; color: var(--paper); text-wrap: balance;
     transition: background-color .12s ease, color .12s ease, padding .2s var(--ease-out);
   }
   .envies a:hover { background: var(--tomate); color: var(--paper); padding-left: calc(var(--gutter) + var(--s-3)); }

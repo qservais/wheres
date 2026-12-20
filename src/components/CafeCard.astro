@@ -1,7 +1,7 @@
 ---
 import { photoUrl, tagLabel, type CafeSummary } from '../domain/cafes';
 import Icon from './Icon.astro';
-import { splitCafeName } from '../lib/names';
+import { keepHyphens, splitCafeName } from '../lib/names';
 
 interface Props {
   cafe: CafeSummary;
@@ -28,14 +28,14 @@ const vt = morph ? `view-transition-name: cafe-${cafe.slug}` : undefined;
       {cafe.photo ? (
         <img class="reveal-img" src={photoUrl(cafe.photo)} alt="" loading={eager ? 'eager' : 'lazy'} decoding="async" width="400" height="400" />
       ) : (
-        <span class:list={['fallback', tone]} aria-hidden="true"><span>{display.main}</span></span>
+        <span class:list={['fallback', tone]} aria-hidden="true"><span>{keepHyphens(display.main)}</span></span>
       )}
       {visited && <span class="stamp"><Icon name="check" size={16} /><span aria-hidden="true">Visité</span><span class="visually-hidden">Déjà visité</span></span>}
     </span>
     <span class="body">
       <span class="name" style={morph ? `view-transition-name: cafe-name-${cafe.slug}` : undefined}>
         {index !== undefined && <span class="num" aria-hidden="true">{index}</span>}
-        {display.main}{display.branch && <span class="visually-hidden"> ({display.branch})</span>}
+        {keepHyphens(display.main)}{display.branch && <span class="visually-hidden"> ({display.branch})</span>}
       </span>
       {display.branch && <span class="branch" aria-hidden="true">{display.branch}</span>}
       <span class="addr">{cafe.address}</span>
@@ -61,7 +61,7 @@ const vt = morph ? `view-transition-name: cafe-${cafe.slug}` : undefined;
   .fallback { position: absolute; inset: 0; display: flex; align-items: flex-end; padding: var(--s-3); overflow: hidden; }
   .fallback span {
     font-family: var(--font-display); font-weight: var(--display-weight); text-transform: uppercase; line-height: 1;
-    font-size: clamp(1.25rem, 7cqi, 2.25rem); overflow-wrap: anywhere; hyphens: auto;
+    font-size: clamp(1.25rem, 7cqi, 2.25rem); overflow-wrap: break-word; text-wrap: balance;
   }
   .fallback.forest { background: var(--forest); color: var(--paper); }
   /* Nom en gros texte (≥ 20 px) : Crema sur Tomate ≈ 3,2:1 et Cobalt sur Praline ≈ 4,2:1 suffisent. */
@@ -82,7 +82,7 @@ const vt = morph ? `view-transition-name: cafe-${cafe.slug}` : undefined;
   .body { display: grid; gap: 4px; padding: var(--s-3); align-content: start; min-width: 0; }
   .name {
     font-family: var(--font-display); font-weight: var(--display-weight); letter-spacing: var(--display-tracking); text-transform: uppercase;
-    font-size: 1.1875rem; line-height: 1.02; overflow-wrap: break-word; hyphens: auto;
+    font-size: 1.1875rem; line-height: 1.02; overflow-wrap: break-word; text-wrap: balance;
   }
   .num { color: var(--orange-text); margin-right: .3em; }
   .branch { font-size: var(--fs-xs); font-weight: 700; }

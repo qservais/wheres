@@ -9,7 +9,7 @@ import { getDb } from '../../../../db/client';
 import { enviesFor, frTypo, getCity, listPublishedCafes, photoUrl, pickRandomUnvisited, visitedCafeIds } from '../../../../domain/cafes';
 import { cityProgress } from '../../../../domain/collection';
 import { isPublishedLang } from '../../../../lib/i18n';
-import { jsonLdArticle, jsonLdBreadcrumb } from '../../../../lib/seo';
+import { jsonLdArticle, jsonLdBreadcrumb, jsonLdItemList } from '../../../../lib/seo';
 
 const { lang, pays, ville } = Astro.params;
 if (!isPublishedLang(lang) || !pays || !ville) return new Response(null, { status: 404 });
@@ -52,6 +52,8 @@ const seen = (list: { id: string }[]) => list.filter((c) => visited.has(c.id)).l
   jsonLd={[
     jsonLdArticle({ title, description, path: cityPath, author, published: city.updatedAt, modified: city.updatedAt, image: cover?.photo ? photoUrl(cover.photo) : null }),
     jsonLdBreadcrumb([{ name: 'Accueil', path: `/${lang}/` }, { name: title, path: cityPath }]),
+    jsonLdItemList(title, cityPath, cafes.map((c) => ({ name: c.name, path: `${cityPath}${c.slug}/` }))),
+    ...envies.map((e) => jsonLdItemList(`${e.title}, ${city.nameFr}`, `${cityPath}#${e.slug}`, e.cafes.map((c) => ({ name: c.name, path: `${cityPath}${c.slug}/` })))),
   ]}
 >
   <header class="guide-head">
@@ -59,7 +61,7 @@ const seen = (list: { id: string }[]) => list.filter((c) => visited.has(c.id)).l
     <div class="head-txt wrap">
       <p class="where"><Icon name="pin" size={16} />{city.countryName}</p>
       <h1>Les meilleurs cafés de {city.nameFr}</h1>
-      <p class="byline">{cafes.length} adresses</p>
+      <p class="byline">{cafes.length} adresses</p>
       <p class="dice-note" aria-hidden="true"><span class="hand">pas d’idée ? lancez le dé</span><Scribble kind="arrow-down" class="dice-arrow" delay={0.8} /></p>
     </div>
   </header>
@@ -133,7 +135,7 @@ const seen = (list: { id: string }[]) => list.filter((c) => visited.has(c.id)).l
   .go-cell {
     display: flex; flex-direction: column; justify-content: space-between; gap: var(--s-3);
     min-height: 6.5rem; padding: var(--s-3) var(--s-4) var(--s-4);
-    font: var(--display-weight) 1.5rem/.95 var(--font-display); text-transform: uppercase; text-decoration: none; color: var(--ink);
+    font: var(--display-weight) 1.5rem/.95 var(--font-display); text-transform: uppercase; text-decoration: none; color: var(--ink); text-wrap: balance;
     transition: background-color .12s ease, color .12s ease;
   }
   .go-cell:active { transform: translate(2px, 2px); }

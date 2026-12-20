@@ -19,7 +19,7 @@ function once(opts: PositionOptions): Promise<Pos> {
   );
 }
 
-// Un premier essai rapide (position réseau, cache 5 min), puis un second en GPS si le premier expire ou échoue.
+// Un premier essai rapide (position réseau, cache 5 min), puis un second en GPS si le premier expire ou échoue.
 export async function locate(): Promise<Pos> {
   if (!('geolocation' in navigator)) throw { code: 2 };
   try {

@@ -42,7 +42,7 @@ function cleanTags(raw: string[]): string[] {
 const woffeeRef = (cafeId: string) => `review:${cafeId}`;
 
 /**
- * Crée ou modifie l'avis du membre sur ce café. Exige une visite confirmée. +15 woffees au premier avis seulement
+ * Crée ou modifie l'avis du membre sur ce café. Exige une visite confirmée. +15 woffees au premier avis seulement
  * (clé review:<cafeId> : supprimer puis réécrire ne rapporte plus rien). Un avis masqué ou retiré le reste.
  */
 export async function upsertReview(db: Db, userId: string, input: { cafeId: string; body: string; tags?: string[] }) {

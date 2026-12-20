@@ -52,7 +52,7 @@ const fmtDay = (d: string) => new Date(`${d}T12:00:00Z`).toLocaleDateString('fr-
 
     <form class="card code-card" id="code" method="post" action="/api/shop/validate/">
       <div><h2>Valider un code</h2><p class="hint">Le client vous montre un code de la boutique Where's Coffee? : saisissez-le avant de servir l'offre. Un code ne sert qu'une fois.</p></div>
-      {valid && <p class="msg ok" role="status"><Icon name="check-circle" size={20} />Code valide : « {valid} ». Vous pouvez servir l'offre.</p>}
+      {valid && <p class="msg ok" role="status"><Icon name="check-circle" size={20} />Code valide : « {valid} ». Vous pouvez servir l'offre.</p>}
       <input type="hidden" name="next" value={`${self}#code`} />
       <div class="field"><label for="code-in">Code</label><input id="code-in" name="code" required maxlength="12" autocapitalize="characters" autocomplete="off" spellcheck="false" placeholder="K7MZ-3QXA" class="code-in" /></div>
       <button class="btn btn-forest" type="submit">Valider le code</button>
@@ -61,7 +61,7 @@ const fmtDay = (d: string) => new Date(`${d}T12:00:00Z`).toLocaleDateString('fr-
     <section class="card" id="avis" aria-labelledby="avis-t">
       <div><h2 id="avis-t">Avis des membres</h2><p class="hint">Vous pouvez répondre une fois, publiquement, à chaque avis.</p></div>
       {replied && <p class="msg ok" role="status"><Icon name="check-circle" size={20} />Réponse publiée.</p>}
-      {reviews.length === 0 ? <p class="hint">Aucun avis pour l'instant.</p> : (
+      {reviews.length === 0 ? <p class="hint">Aucun avis.</p> : (
         <ul class="revs">
           {reviews.map((r) => (
             <li>
@@ -122,8 +122,8 @@ const fmtDay = (d: string) => new Date(`${d}T12:00:00Z`).toLocaleDateString('fr-
       <div class="field"><label for="facebook">Facebook</label><input id="facebook" name="facebook" type="url" inputmode="url" placeholder="https://" value={cafe.facebook ?? ''} /></div>
       <div class="sensitive">
         <p class="hint"><strong>Nom et adresse</strong> : publiés après vérification par notre équipe.</p>
-        <div class="field"><label for="name">Nom</label><input id="name" name="name" required maxlength="200" value={cafe.name} />{pendingOf('name') && <p class="hint pend">En attente : « {pendingOf('name')} »</p>}</div>
-        <div class="field"><label for="address">Adresse</label><input id="address" name="address" required maxlength="200" autocomplete="street-address" value={cafe.address} />{pendingOf('address') && <p class="hint pend">En attente : « {pendingOf('address')} »</p>}</div>
+        <div class="field"><label for="name">Nom</label><input id="name" name="name" required maxlength="200" value={cafe.name} />{pendingOf('name') && <p class="hint pend">En attente : « {pendingOf('name')} »</p>}</div>
+        <div class="field"><label for="address">Adresse</label><input id="address" name="address" required maxlength="200" autocomplete="street-address" value={cafe.address} />{pendingOf('address') && <p class="hint pend">En attente : « {pendingOf('address')} »</p>}</div>
       </div>
       <button class="btn btn-forest" type="submit">Enregistrer</button>
     </form>

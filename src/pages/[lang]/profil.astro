@@ -79,10 +79,10 @@ if (Astro.request.method === 'POST') {
     </header>
 
     <AccountMenu label="Mon compte" rows={[
-      { icon: 'passport', label: 'Mon passeport', sub: plural(nCafes, 'café consigné', 'cafés consignés', 'Aucun café pour l’instant'), href: `/${lang}/passport/` },
+      { icon: 'passport', label: 'Mon passeport', sub: plural(nCafes, 'café consigné', 'cafés consignés', 'Aucun café consigné'), href: `/${lang}/passport/` },
       { icon: 'plus', label: 'Remplir avec mes visites passées', href: `/${lang}/passport/remplir/` },
       { icon: 'bookmark', label: 'À visiter', sub: plural(nFavs, 'adresse', 'adresses', 'Aucune adresse gardée'), href: `/${lang}/favorites/` },
-      { icon: 'shopping-bag', label: 'Boutique', sub: plural(woffees, 'woffee', 'woffees', '0 woffee'), href: `/${lang}/boutique/` },
+      { icon: 'shopping-bag', label: 'Boutique', sub: plural(woffees, 'woffee', 'woffees', '0 woffee'), href: `/${lang}/boutique/` },
       { icon: 'trophy', label: 'Classement', href: `/${lang}/classement/` },
       ...(manages ? [{ icon: 'store' as const, label: 'Espace gérant', sub: 'Vos cafés', href: `/${lang}/proprietaire/` }] : []),
       { icon: 'logout', label: 'Se déconnecter', form: 'logout' },
@@ -125,7 +125,7 @@ if (Astro.request.method === 'POST') {
         <select id="lang" name="lang" aria-describedby="lang-hint">
           {LANGS.map((l) => <option value={l} selected={l === prefLang}>{LANG_LABELS[l]}</option>)}
         </select>
-        <p class="hint" id="lang-hint">Le site existe en français pour l’instant ; les autres langues arrivent.</p>
+        <p class="hint" id="lang-hint">Le guide est publié en français.</p>
       </div>
       <button type="submit" class="btn btn-forest">Enregistrer</button>
     </form>

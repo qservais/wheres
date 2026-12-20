@@ -47,7 +47,7 @@ const items = (n: number) => `${n} article${n > 1 ? 's' : ''}`;
   .sec summary::-webkit-details-marker { display: none; }
   @media (hover: hover) { .sec summary:hover { background: color-mix(in oklab, var(--ink) 6%, var(--paper)); } }
   .sec summary:active { background: color-mix(in oklab, var(--orange) 35%, var(--paper)); }
-  .s-name { font-family: var(--font-display); font-weight: var(--display-weight); text-transform: uppercase; font-size: var(--fs-lg); line-height: 1; }
+  .s-name { font-family: var(--font-display); font-weight: var(--display-weight); text-transform: uppercase; font-size: var(--fs-lg); line-height: 1; text-wrap: balance; }
   .s-n { font-size: var(--fs-xs); font-weight: 600; color: var(--muted); font-variant-numeric: tabular-nums; }
   .sec :global(.chev) { transition: rotate .3s var(--ease-out); }
   .sec[open] :global(.chev) { rotate: 180deg; }

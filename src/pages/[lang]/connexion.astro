@@ -4,6 +4,7 @@ import { env } from 'cloudflare:workers';
 import Base from '../../layouts/Base.astro';
 import { callAuth, googleEnabled, safeNext } from '../../auth/auth';
 import { isPublishedLang } from '../../lib/i18n';
+import '../../styles/account.css';
 
 const { lang } = Astro.params;
 if (!isPublishedLang(lang)) return new Response(null, { status: 404 });
@@ -47,7 +48,7 @@ if (Astro.request.method === 'POST') {
 Astro.response.headers.set('cache-control', 'private, no-store');
 ---
 <Base lang={lang} title="Connexion" description="Connectez-vous pour tenir votre passeport café." canonical={new URL(`/${lang}/connexion/`, Astro.site).href} noindex>
-  <section class="login wrap" aria-labelledby="t">
+  <section class="acct login wrap" aria-labelledby="t">
     {sentTo ? (
       <div class="sent" role="status">
         <img class="mascot" src="/brand/mascots/28-message.svg" alt="" width="256" height="256" />
@@ -80,7 +81,7 @@ Astro.response.headers.set('cache-control', 'private, no-store');
           <input type="hidden" name="how" value="email" />
           <label for="email">Adresse e-mail</label>
           <input id="email" name="email" type="email" inputmode="email" autocomplete="email" autocapitalize="none" spellcheck="false" required value={email} placeholder="vous@exemple.be" />
-          <button type="submit" class="btn btn-forest">Recevoir un lien de connexion</button>
+          <button type="submit" class="btn btn-cta"><Icon name="email" size={20} />Recevoir un lien de connexion</button>
         </form>
 
         <p class="small legal">En continuant, vous acceptez les <a href={`/${lang}/conditions/`}>conditions d'utilisation</a> et la <a href={`/${lang}/confidentialite/`}>politique de confidentialité</a>.</p>
@@ -90,25 +91,20 @@ Astro.response.headers.set('cache-control', 'private, no-store');
 </Base>
 
 <style>
-  .login { max-width: 28rem; padding-block: var(--s-5) var(--s-7); display: grid; gap: var(--s-4); }
-  h1 { font-size: var(--fs-xl); line-height: .95; }
-  .sent h1 { font-size: var(--fs-xl); }
-  .lede { margin: 0; }
+  /* Grille et marges du profil (.acct, account.css) ; un seul aplat : le bouton Miel. */
+  .login { gap: var(--s-4); }
+  h1 { line-height: .95; }
+  .lede { color: var(--ink); }
   .error { display: flex; gap: var(--s-2); align-items: center; margin: 0; padding: var(--s-3) var(--s-4); border: var(--rule); background: var(--ink); color: var(--paper); font-weight: 600; font-size: var(--fs-sm); }
-  .btn { width: 100%; min-height: 56px; }
+  .btn { min-height: 56px; }
   .google:hover { background: var(--paper-hi); color: var(--ink); }
   .or { display: flex; align-items: center; gap: var(--s-3); margin: 0; font-size: var(--fs-sm); font-weight: 600; }
   .or::before, .or::after { content: ''; flex: 1; height: 1px; background: var(--ink); }
-  .mail { display: grid; gap: var(--s-2); }
-  label { font-weight: 700; font-size: var(--fs-sm); }
-  input[type='email'] {
-    font: inherit; font-size: 1.0625rem; min-height: 56px; padding: 0 var(--s-4);
-    background: var(--paper-hi); color: var(--ink); border: var(--rule); border-radius: 0;
-  }
+  .mail { gap: var(--s-2); }
+  label { font-weight: 700; }
+  input[type='email'] { min-height: 56px; }
   input[type='email']::placeholder { color: var(--muted); }
-  input[type='email']:focus-visible { outline-offset: -3px; }
   .mail .btn { margin-top: var(--s-2); }
-  .small { margin: 0; font-size: var(--fs-xs); color: var(--muted); }
   .legal { text-align: center; }
   .sent { display: grid; gap: var(--s-3); justify-items: start; padding-top: var(--s-5); }
   .mascot { --mascot-size: 128px; margin-bottom: calc(-1 * var(--s-2)); }

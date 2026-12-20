@@ -112,7 +112,7 @@ const month = (d: Date) => d.toLocaleDateString('fr-BE', { month: 'long', year: 
         const done = document.createElement('p');
         done.className = 'note ok';
         done.setAttribute('role', 'status');
-        done.innerHTML = woffees > 0 ? `<span class="gain">+${woffees} woffees</span> Avis publié. Merci !` : 'Avis mis à jour.';
+        done.innerHTML = woffees > 0 ? `<span class="gain">+${woffees} woffees</span> Avis publié. Merci !` : 'Avis mis à jour.';
         form.replaceWith(done);
         setTimeout(() => { history.replaceState(null, '', `${location.pathname}#avis`); location.reload(); }, 1600);
         return;

@@ -27,7 +27,7 @@ export async function visibleCafe(db: Db, cafeId: string) {
   return c;
 }
 
-/** confirmed si position précise (accuracy ≤ 150 m) à ≤ 150 m de NOS coordonnées. */
+/** confirmed si position précise (accuracy ≤ 150 m) à ≤ 150 m de NOS coordonnées. */
 export function confirmationFor(cafe: { lat: number; lon: number }, position?: Position | null): Visit['confirmation'] {
   if (!position || ![position.lat, position.lon, position.accuracy].every(Number.isFinite)) return 'declared';
   if (position.accuracy > MAX_ACCURACY_M) return 'declared';
@@ -121,7 +121,7 @@ export function pastVisitDate(raw: string | null | undefined, now = new Date()):
 /**
  * Remplit le passeport avec des visites passées : toujours `declared`, marquées `retro`.
  * Elles comptent pour les timbres (cafés distincts), jamais pour Local Legend, le classement ni la Couronne (visites confirmées).
- * +5 woffees une seule fois par café (ref retro:<cafeId>), et rien si une autre visite de ce café a déjà rapporté.
+ * +5 woffees une seule fois par café (ref retro:<cafeId>), et rien si une autre visite de ce café a déjà rapporté.
  * Un jour déjà consigné pour ce café est conservé tel quel (index unique, la visite existante l'emporte).
  * Tout ou rien : une date invalide ou un café invisible rejette l'appel avant toute écriture.
  */

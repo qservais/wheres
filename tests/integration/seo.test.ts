@@ -5,6 +5,9 @@ import { getDb } from '../../src/db/client';
 import * as schema from '../../src/db/schema';
 import { GET as robotsGET } from '../../src/pages/robots.txt';
 import { GET as sitemapGET } from '../../src/pages/sitemap.xml';
+import { GET as llmsGET } from '../../src/pages/llms.txt';
+import { GET as llmsFullGET } from '../../src/pages/llms-full.txt';
+import { GET as maillageGET } from '../../src/pages/maillage.json';
 
 const db = getDb(env);
 const now = new Date('2026-12-20T12:00:00Z');
@@ -38,5 +41,20 @@ describe('sitemap et robots', () => {
     const txt = await (await robotsGET({ site } as never)).text();
     for (const p of ['/admin/', '/api/', '/fr/passport/', '/fr/favorites/', '/fr/claim/', '/fr/owner/']) expect(txt).toContain(`Disallow: ${p}\n`);
     expect(txt).toContain('Sitemap: https://wheres.coffee/sitemap.xml');
+    for (const bot of ['GPTBot', 'ClaudeBot', 'PerplexityBot', 'Google-Extended']) expect(txt).toContain(`User-agent: ${bot}\n`);
+  });
+
+  it('llms.txt, llms-full.txt et maillage.json : depuis la D1, sans café non publié', async () => {
+    const llms = await (await llmsGET({ site } as never)).text();
+    expect(llms).toMatch(/^# Where's Coffee\?\n\n> /);
+    expect(llms).toContain('- [Les meilleurs cafés de Liège](https://wheres.coffee/fr/belgique/liege/): 2 cafés, Belgique');
+    expect(llms).toContain('contact@wheres.coffee');
+    const full = await (await llmsFullGET({ site } as never)).text();
+    const graph = await (await maillageGET({ site } as never)).json() as { cafes: { url: string }[] };
+    for (const out of [llms, full, JSON.stringify(graph)]) {
+      expect(out).toContain('/cafe-published/');
+      for (const bad of ['cafe-draft', 'cafe-to_verify', 'cafe-closed', 'cafe-bx', 'bruxelles']) expect(out).not.toContain(bad);
+    }
+    expect(graph.cafes.map((c) => c.url).sort()).toEqual(['https://wheres.coffee/fr/belgique/liege/cafe-published/', 'https://wheres.coffee/fr/belgique/liege/cafe-temp_closed/']);
   });
 });
