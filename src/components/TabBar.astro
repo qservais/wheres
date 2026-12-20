@@ -4,7 +4,9 @@
 // - Avec contenu (slot par défaut) : les boutons d'une page, ex. les actions de la fiche café (CafeActions).
 //   Le slot « above » reçoit les messages posés au-dessus de la pilule.
 // Même repli en grain, même réouverture, mêmes styles (.tab, .tab-main) pour les deux.
-// Animation à venir : elle se branchera sur [data-tabbar] (classe .is-collapsed, attribut data-variant), commune aux deux variantes.
+// « Bulle qui s'étire » (d'après le Bottom Menu de 21st.dev, id 10458, réécrit sans React) : l'onglet actif (.is-active)
+// est une pastille Tomate qui s'élargit avec son libellé ; les autres ne montrent que l'icône Cobalt. Variante fiche : l'action
+// principale (.tab-main) est la pastille, en Miel.
 import Icon, { type IconName } from './Icon.astro';
 import type { Lang } from '../lib/i18n';
 interface Props { lang: Lang; label?: string }
@@ -14,12 +16,12 @@ const path = Astro.url.pathname;
 const view = Astro.url.searchParams.get('vue');
 
 const tabs: { key: string; icon: IconName; label: string; href: string; active: boolean }[] = [
-  { key: 'explore', icon: 'explore', label: 'Explorer', href: `/${lang}/explore/`,
+  { key: 'explore', icon: 'nav-explore', label: 'Explorer', href: `/${lang}/explore/`,
     active: path.startsWith(`/${lang}/explore/`) && view !== 'carte' },
-  { key: 'map', icon: 'map', label: 'Carte', href: `/${lang}/explore/?vue=carte`,
+  { key: 'map', icon: 'nav-map', label: 'Carte', href: `/${lang}/explore/?vue=carte`,
     active: path.startsWith(`/${lang}/explore/`) && view === 'carte' },
-  { key: 'passport', icon: 'passport', label: 'Passeport', href: `/${lang}/passport/`, active: path.startsWith(`/${lang}/passport/`) },
-  { key: 'profile', icon: 'profile', label: 'Profil', href: `/${lang}/profil/`, active: path.startsWith(`/${lang}/profil/`) },
+  { key: 'passport', icon: 'nav-passport', label: 'Passeport', href: `/${lang}/passport/`, active: path.startsWith(`/${lang}/passport/`) },
+  { key: 'profile', icon: 'nav-profile', label: 'Profil', href: `/${lang}/profil/`, active: path.startsWith(`/${lang}/profil/`) },
 ];
 const Tag = actions ? 'div' : 'nav';
 ---
@@ -35,7 +37,7 @@ const Tag = actions ? 'div' : 'nav';
         <ul>
           {tabs.map((t) => (
             <li>
-              <a class="tab" href={t.href} aria-current={t.active ? 'page' : undefined}>
+              <a class:list={['tab', { 'is-active': t.active }]} href={t.href} aria-current={t.active ? 'page' : undefined}>
                 <Icon name={t.icon} size={24} />
                 <span>{t.label}</span>
               </a>
@@ -79,6 +81,12 @@ const Tag = actions ? 'div' : 'nav';
       dock.querySelector<HTMLElement>('.items [aria-current="page"], .items :is(a, button)')?.focus();
     });
     dock.addEventListener('focusin', (e) => { if (e.target !== open) setCollapsed(false); });
+    // La bulle part vers l'onglet touché sans attendre la page suivante.
+    dock.querySelectorAll<HTMLAnchorElement>('nav .tab').forEach((tab) => tab.addEventListener('click', (e) => {
+      if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;
+      dock.querySelector('.tab.is-active')?.classList.remove('is-active');
+      tab.classList.add('is-active');
+    }));
   }
 </script>
 
@@ -92,57 +100,66 @@ const Tag = actions ? 'div' : 'nav';
   .dock > :global(*) { pointer-events: auto; }
   .tabbar {
     --bar-h: var(--tabbar-h);
+    --bubble: cubic-bezier(.32, .72, 0, 1);
     position: relative;
     width: min(100%, 26rem); height: var(--bar-h);
-    padding: 6px;
-    background: color-mix(in oklab, var(--ink) 88%, transparent);
+    padding: 5px;
+    background: color-mix(in oklab, var(--paper) 94%, transparent);
     -webkit-backdrop-filter: blur(14px) saturate(1.4); backdrop-filter: blur(14px) saturate(1.4);
-    border: 1px solid color-mix(in oklab, var(--paper) 14%, transparent);
+    border: 1.5px solid var(--ink);
     border-radius: 999px;
-    color: var(--paper);
+    box-shadow: 0 6px 24px color-mix(in oklab, var(--ink) 18%, transparent);
+    color: var(--ink);
     overflow: hidden;
     view-transition-name: tabbar;
-    transition: width .42s cubic-bezier(.32, .72, 0, 1), border-radius .42s cubic-bezier(.32, .72, 0, 1), background-color .3s ease;
+    transition: width .42s var(--bubble), background-color .3s ease;
   }
-  .items { height: 100%; transition: opacity .2s ease, scale .3s cubic-bezier(.32, .72, 0, 1); }
+  .items { height: 100%; transition: opacity .2s ease, scale .3s var(--bubble); }
   ul {
     list-style: none; margin: 0; padding: 0; height: 100%;
-    display: grid; grid-template-columns: repeat(4, 1fr); gap: 2px;
+    display: flex; justify-content: space-between; gap: 4px;
   }
+  li { display: flex; }
 
-  /* Boutons de la barre, communs aux deux variantes (:global : les actions arrivent par le slot). */
+  /* Onglets, communs aux deux variantes (:global : les actions arrivent par le slot).
+     Icône + libellé dans une grille : la colonne du libellé passe de 0fr à 1fr, la pastille s'étire avec elle. */
   .tabbar :global(.tab) {
-    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
-    width: 100%; height: 100%; min-width: 0; margin: 0; padding: 0 4px;
-    border: 0; border-radius: 999px; background: none; color: inherit; cursor: pointer;
-    font: 700 0.6875rem/1.1 var(--font-ui); text-decoration: none; white-space: nowrap;
-    transition: background-color .15s ease, color .15s ease;
+    display: grid; grid-template-columns: auto 0fr; column-gap: 0; align-items: center; justify-content: center;
+    height: 100%; min-width: 48px; margin: 0; padding: 0 12px;
+    border: 0; border-radius: 999px; background: none; color: var(--ink); cursor: pointer;
+    font: 800 1.1875rem/1 var(--font-ui); text-decoration: none; white-space: nowrap;
+    transition: grid-template-columns .32s var(--bubble), column-gap .32s var(--bubble), background-color .2s ease, color .2s ease;
   }
-  .tabbar :global(.tab[aria-current='page']), .tabbar :global(.tab[aria-pressed='true']) { background: color-mix(in oklab, var(--paper) 18%, transparent); }
-  .tabbar :global(.tab:active) { background: var(--paper); color: var(--ink); }
-  @media (hover: hover) { .tabbar :global(.tab:hover:not([aria-current='page'], .tab-main)) { background: color-mix(in oklab, var(--paper) 9%, transparent); } }
-  /* Action principale : aplat Miel, texte Cobalt (≈ 4,9:1), une rangée. */
-  .tabbar :global(.tab-main) { flex-direction: row; gap: var(--s-2); padding-inline: var(--s-3); background: var(--miel); color: var(--ink); font-size: var(--fs-md); }
-  .tabbar :global(.tab-main:active) { background: var(--paper); }
-  .tabbar :global(:is(a, button):focus-visible), .bean:focus-visible { outline: 2px solid var(--paper); outline-offset: -4px; box-shadow: none; }
-  .tabbar :global(.tab-main:focus-visible) { outline-color: var(--ink); }
+  .tabbar :global(.tab > span:last-child:not(:first-child)) { min-width: 0; overflow: hidden; opacity: 0; transition: opacity .2s ease; }
+  /* Actif : pastille Tomate, texte Crema (≈ 3,2:1, d'où 19 px gras = gros texte AA). */
+  .tabbar :global(.tab.is-active) { grid-template-columns: auto 1fr; column-gap: 8px; background: var(--tomate); color: var(--paper); }
+  .tabbar :global(.tab.is-active > span:last-child) { opacity: 1; transition-delay: .08s; }
+  .tabbar :global(.tab:not(.is-active, .tab-main):active) { background: color-mix(in oklab, var(--ink) 12%, transparent); }
+  @media (hover: hover) { .tabbar :global(.tab:hover:not(.is-active, .tab-main)) { background: color-mix(in oklab, var(--ink) 8%, transparent); } }
+  .tabbar :global(.fav[aria-pressed='true']) { color: var(--tomate); }
+  /* Variante fiche : l'action principale est la pastille, en Miel, texte Cobalt (≈ 4,9:1), toujours dépliée. */
+  .tabbar :global(.tab-main) { display: flex; gap: var(--s-2); width: 100%; padding-inline: var(--s-3); background: var(--miel); color: var(--ink); font-size: var(--fs-md); }
+  .tabbar :global(.tab-main:active) { background: color-mix(in oklab, var(--miel) 82%, var(--ink)); }
+  .tabbar :global(:is(a, button):focus-visible), .bean:focus-visible { outline: 2px solid var(--focus); outline-offset: -4px; box-shadow: none; }
+  .tabbar :global(:is(.is-active, .tab-main):focus-visible) { outline-color: var(--ink); }
 
   .bean {
     position: absolute; inset: 0; display: grid; place-items: center;
     border: 0; padding: 0; background: none; color: var(--paper); cursor: pointer;
     opacity: 0; scale: .6; pointer-events: none;
-    transition: opacity .2s ease, scale .35s cubic-bezier(.32, .72, 0, 1);
+    transition: opacity .2s ease, scale .35s var(--bubble);
   }
 
-  /* Replié : la pilule se resserre en rond autour du grain, les messages au-dessus s'effacent. */
+  /* Replié : la pilule se resserre en grain Cobalt ; le toucher rouvre la barre (le grain couvre tout, aucun onglet n'est atteint). */
   .is-collapsed .tabbar { width: var(--bar-h); background: var(--ink); }
   .is-collapsed .items { opacity: 0; scale: .85; pointer-events: none; }
   .is-collapsed .bean { opacity: 1; scale: 1; pointer-events: auto; transition-delay: .12s; }
-  .dock > :global(:not(.tabbar)) { transition: opacity .2s ease, translate .3s cubic-bezier(.32, .72, 0, 1); }
+  .dock > :global(:not(.tabbar)) { transition: opacity .2s ease, translate .3s var(--bubble); }
   .is-collapsed > :global(:not(.tabbar)) { opacity: 0; translate: 0 8px; pointer-events: none; }
 
   @media (prefers-reduced-motion: reduce) {
-    .tabbar, .items, .bean { transition-duration: .01ms; transition-delay: 0s; }
+    .tabbar, .items, .bean, .tabbar :global(.tab), .tabbar :global(.tab > span) { transition-duration: .01ms; transition-delay: 0s; }
+    .tabbar :global(.tab > span:last-child) { transition: opacity .2s ease; } /* fondu seul */
   }
   @media (min-width: 64rem) {
     .dock { bottom: var(--s-4); }
