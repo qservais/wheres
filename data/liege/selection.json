@@ -31,7 +31,6 @@
     "cafe-persona",
     "d-brick-cafe",
     "tatily-cafe",
-    "simplicity-coffee",
     "mockamore",
     "the-coffee-liege-yosh-club"
   ],
@@ -39,5 +38,8 @@
     "eggs-belle-ile",
     "simplicity-coffee",
     "mockamore"
-  ]
+  ],
+  "masques": {
+    "simplicity-coffee": "Masqué le 20/12/2026 : signalé fermé définitivement par un annuaire tiers, aucune source officielle."
+  }
 }

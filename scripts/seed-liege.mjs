@@ -14,7 +14,7 @@ export const CITY = {
   slug: 'liege', nameFr: 'Liège', lat: 50.6326, lon: 5.5797,
   introFr: [
     "Du centre historique aux Guillemins, Liège compte aujourd'hui des torréfacteurs qui travaillent sur place, des bars de spécialité qui indiquent l'origine de leurs grains, des adresses à brunch et des comptoirs à matcha, à côté des cafés de quartier.",
-    "Ce guide réunit 33 adresses. Chaque fiche décrit ce que le lieu propose d'après ses propres canaux et la presse locale, avec les sources et leur date de consultation. Les adresses sont classées par ordre alphabétique, sans note.",
+    "Ce guide réunit 32 adresses. Chaque fiche décrit ce que le lieu propose d'après ses propres canaux et la presse locale, avec les sources et leur date de consultation. Les adresses sont classées par ordre alphabétique, sans note.",
   ].join('\n\n'),
   methodFr: [
     "Recensement réalisé le 20 décembre 2026 à partir de sources ouvertes et officielles : OpenStreetMap (données ODbL) pour l'emplacement, les sites et réseaux sociaux officiels des établissements pour l'offre et les horaires, la presse et les guides locaux (ELLE Belgique, European Coffee Trip, office du tourisme) pour recouper. Aucune donnée n'est copiée depuis Google.",
