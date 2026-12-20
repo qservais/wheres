@@ -1,0 +1,9 @@
+---
+// Logo 6C (fichiers vectoriels fournis par l'agent DA dans public/brand/).
+interface Props { variant?: 'forest' | 'cream'; height?: number; class?: string }
+const { variant = 'forest', height = 56, class: cls } = Astro.props;
+const src = variant === 'cream' ? '/brand/logo-6c-cream.svg' : '/brand/logo-6c.svg';
+// Ratio de la référence raster du brief (454 × 250).
+const width = Math.round((height * 454) / 250);
+---
+<img class:list={[cls]} src={src} alt="Where's Coffee?" width={width} height={height} decoding="async" />

@@ -1,0 +1,76 @@
+---
+import '../styles/tokens.css';
+import Logo from '../components/Logo.astro';
+import TabBar from '../components/TabBar.astro';
+import type { Lang } from '../lib/i18n';
+
+export interface Props {
+  title: string;
+  description: string;
+  /** URL absolue canonique. */
+  canonical: string;
+  noindex?: boolean;
+  ogImage?: string;
+  jsonLd?: object[];
+  lang: Lang;
+}
+const { title, description, canonical, noindex = false, ogImage, jsonLd = [], lang } = Astro.props;
+const fullTitle = title.includes("Where's Coffee?") ? title : `${title} · Where's Coffee?`;
+const og = ogImage ? new URL(ogImage, Astro.site).href : undefined;
+---
+<!doctype html>
+<html lang={lang}>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>{fullTitle}</title>
+    <meta name="description" content={description} />
+    <link rel="canonical" href={canonical} />
+    {noindex && <meta name="robots" content="noindex, nofollow" />}
+    <meta name="theme-color" content="#143D25" />
+    <link rel="icon" href="/brand/favicon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="/brand/favicon-180.png" />
+    <link rel="manifest" href="/brand/manifest.webmanifest" />
+    <link rel="preload" href="/fonts/fraunces-latin-full.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="preload" href="/fonts/inter-latin-wght.woff2" as="font" type="font/woff2" crossorigin />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Where's Coffee?" />
+    <meta property="og:locale" content={lang === 'fr' ? 'fr_BE' : lang} />
+    <meta property="og:title" content={fullTitle} />
+    <meta property="og:description" content={description} />
+    <meta property="og:url" content={canonical} />
+    {og && <meta property="og:image" content={og} />}
+    <meta name="twitter:card" content={og ? 'summary_large_image' : 'summary'} />
+    {jsonLd.map((d) => <script type="application/ld+json" set:html={JSON.stringify(d).replace(/</g, '\\u003c')} />)}
+  </head>
+  <body>
+    <a class="skip" href="#contenu">Aller au contenu</a>
+    <header class="site-header">
+      <div class="wrap">
+        <a href={`/${lang}/`} class="home" aria-label="Accueil Where's Coffee?">
+          <Logo height={44} />
+        </a>
+      </div>
+    </header>
+    <main id="contenu">
+      <slot />
+    </main>
+    <TabBar lang={lang} />
+  </body>
+</html>
+
+<style>
+  body { padding-bottom: calc(var(--tabbar-h) + env(safe-area-inset-bottom)); }
+  .skip {
+    position: absolute; left: var(--s-4); top: -100px; z-index: 100;
+    background: var(--forest); color: var(--cream); padding: var(--s-3) var(--s-4);
+    border-radius: var(--radius-sm); font-weight: 600;
+  }
+  .skip:focus { top: var(--s-4); }
+  .site-header .wrap { display: flex; justify-content: center; padding-block: var(--s-4) var(--s-2); }
+  .home { display: inline-flex; min-height: var(--tap); align-items: center; }
+  @media (min-width: 64rem) {
+    body { padding-bottom: var(--s-8); }
+    .site-header .wrap { justify-content: flex-start; padding-block: var(--s-5); }
+  }
+</style>

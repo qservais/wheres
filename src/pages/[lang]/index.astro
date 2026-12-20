@@ -1,0 +1,143 @@
+---
+import Base from '../../layouts/Base.astro';
+import { isPublishedLang } from '../../lib/i18n';
+
+const { lang } = Astro.params;
+if (!isPublishedLang(lang)) return new Response(null, { status: 404 });
+
+const canonical = new URL(`/${lang}/`, Astro.site).href;
+// Page provisoire (Task 1) : l'accueil complet arrive en Task 4.
+---
+<Base
+  lang={lang}
+  title="Where's Coffee? — les meilleurs cafés, ville par ville"
+  description="Un guide éditorial indépendant des meilleurs cafés et coffee shops, ville par ville. On commence par Liège."
+  canonical={canonical}
+  jsonLd={[{ '@context': 'https://schema.org', '@type': 'WebSite', name: "Where's Coffee?", url: new URL('/', Astro.site).href, inLanguage: 'fr' }]}
+>
+  <section class="hero wrap" aria-labelledby="hero-title">
+    <p class="eyebrow">Guide indépendant · ville par ville</p>
+    <h1 id="hero-title">Trouvez votre prochain café préféré.</h1>
+    <p class="lede">Une sélection éditoriale de coffee shops, des adresses vérifiées et un passeport pour garder la trace de chaque tasse.</p>
+
+    <form class="search" action={`/${lang}/explore/`} method="get" role="search">
+      <label for="ville" class="visually-hidden">Chercher une ville</label>
+      <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="6.5" /><path d="m16 16 4.5 4.5" /></svg>
+      <input id="ville" name="ville" type="search" placeholder="Chercher une ville" autocomplete="off" enterkeyhint="search" />
+      <button type="submit" class="visually-hidden">Rechercher</button>
+    </form>
+
+    <button type="button" class="btn btn-cta nearby" data-nearby>
+      <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s-6.5-5.6-6.5-11a6.5 6.5 0 0 1 13 0c0 5.4-6.5 11-6.5 11z" /><circle cx="12" cy="10" r="2.3" /></svg>
+      Autour de moi
+    </button>
+    <p class="hint">Votre position n'est demandée qu'au clic, une seule fois, et n'est jamais enregistrée.</p>
+  </section>
+
+  <section class="cities wrap" aria-labelledby="cities-title">
+    <div class="section-head">
+      <h2 id="cities-title">Explorer par ville</h2>
+    </div>
+    <a class="city" href={`/${lang}/belgique/liege/`}>
+      <span class="eyebrow">Belgique</span>
+      <span class="city-name">Liège</span>
+      <span class="city-note">Premier guide en préparation</span>
+      <span class="arrow" aria-hidden="true">→</span>
+    </a>
+    <p class="soon">Maastricht et Bruxelles suivront.</p>
+  </section>
+
+  <section class="passport wrap" aria-labelledby="passport-title">
+    <div>
+      <h2 id="passport-title">Votre passeport café</h2>
+      <p>Chaque visite consignée devient un tampon. Une ville complète, un carnet qui se remplit. Gratuit, et privé par défaut.</p>
+    </div>
+    <span class="stamp" aria-hidden="true"></span>
+  </section>
+</Base>
+
+<style>
+  .hero { padding-block: var(--s-5) var(--s-6); }
+  .hero h1 {
+    font-size: var(--fs-hero);
+    font-weight: 800;
+    margin-block: var(--s-3) var(--s-4);
+    max-width: 11ch;
+  }
+  .lede { font-size: var(--fs-md); color: var(--muted); max-width: 34ch; margin: 0 0 var(--s-6); }
+
+  .search {
+    display: flex; align-items: center; gap: var(--s-3);
+    min-height: 56px; padding: 0 var(--s-5);
+    background: var(--paper); color: var(--forest);
+    border-radius: var(--radius-pill);
+    box-shadow: inset 0 0 0 1.5px var(--line), var(--shadow);
+  }
+  .search:focus-within { box-shadow: inset 0 0 0 2px var(--forest), var(--shadow); }
+  .search svg { flex: none; }
+  .search input {
+    flex: 1; min-width: 0; min-height: 54px;
+    border: 0; background: none; outline: none;
+    font: 500 var(--fs-md) var(--font-ui); color: var(--espresso);
+  }
+  .search input::placeholder { color: var(--muted); }
+
+  .nearby { width: 100%; min-height: 56px; margin-top: var(--s-3); }
+  .hint { font-size: var(--fs-xs); color: var(--muted); margin: var(--s-3) var(--s-2) 0; }
+
+  .section-head { display: flex; align-items: baseline; justify-content: space-between; margin-bottom: var(--s-4); }
+  .section-head h2, .passport h2 { font-size: var(--fs-xl); font-weight: 750; }
+
+  .city {
+    position: relative; display: grid; gap: var(--s-1);
+    padding: var(--s-6) var(--s-5) var(--s-5);
+    min-height: 11rem; align-content: end;
+    border-radius: var(--radius-lg);
+    background:
+      radial-gradient(120% 90% at 100% 0%, color-mix(in oklab, var(--forest) 70%, var(--cream)) 0%, transparent 60%),
+      var(--forest);
+    color: var(--cream); text-decoration: none; overflow: hidden;
+  }
+  .city::after {
+    /* W en filigrane (fichier fourni par l'agent DA) */
+    content: ''; position: absolute; right: -1.5rem; top: -1rem; width: 9rem; height: 9rem;
+    background: url('/brand/w.svg') center / contain no-repeat; opacity: .12; filter: brightness(0) invert(1);
+  }
+  .city .eyebrow { color: color-mix(in oklab, var(--cream) 78%, var(--forest)); }
+  .city-name {
+    font-family: var(--font-display); font-variation-settings: var(--display-axes);
+    font-size: 2.75rem; font-weight: 800; line-height: 1; letter-spacing: -0.02em;
+  }
+  .city-note { font-size: var(--fs-sm); color: color-mix(in oklab, var(--cream) 85%, var(--forest)); }
+  .arrow {
+    position: absolute; right: var(--s-5); bottom: var(--s-5);
+    display: grid; place-items: center; width: 44px; height: 44px;
+    border-radius: 50%; background: var(--cream); color: var(--forest); font-size: 1.25rem;
+    transition: transform .2s ease;
+  }
+  .city:hover .arrow { transform: translateX(3px); }
+  .soon { font-size: var(--fs-sm); color: var(--muted); margin: var(--s-3) var(--s-2) 0; }
+
+  .passport {
+    display: grid; grid-template-columns: 1fr auto; gap: var(--s-4); align-items: center;
+    margin-block: var(--s-7) var(--s-6);
+    padding: var(--s-5);
+    border-radius: var(--radius-lg);
+    background: var(--paper);
+    box-shadow: inset 0 0 0 1px var(--line);
+  }
+  .passport p { margin: var(--s-2) 0 0; color: var(--muted); font-size: var(--fs-sm); }
+  .stamp {
+    width: 84px; height: 84px; border-radius: 50%;
+    border: 2px dashed color-mix(in oklab, var(--forest) 55%, transparent);
+    background: url('/brand/w.svg') center / 46% no-repeat;
+    transform: rotate(-8deg);
+  }
+
+  @media (min-width: 48rem) {
+    .hero { padding-block: var(--s-7) var(--s-8); }
+    .search { max-width: 30rem; }
+    .nearby { width: auto; }
+    .cities .city { max-width: 26rem; }
+  }
+</style>
