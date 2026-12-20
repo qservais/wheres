@@ -20,5 +20,17 @@
   ],
   "torrefactory-mediacite": [
     {"url": "https://torrefactory.coffee/", "fait": "torréfaction à Mont-Saint-Guibert, commerce direct, partenaire Efico, 1,5 % du chiffre d'affaires à l'Efico Foundation"}
+  ],
+  "grand-maison": [
+    {"url": "https://grandmaison.be/f-a-q/", "fait": "terrasse par beau temps ; pas de réservation ; pas de carte bancaire (Payconiq)"}
+  ],
+  "get-your-mug-carmes": [
+    {"url": "https://getyourmugcoffee.com/", "fait": "commande à emporter (pick-up) aux Carmes, rue des Carmes 17"}
+  ],
+  "get-your-mug-guillemins": [
+    {"url": "https://getyourmugcoffee.com/", "fait": "commande à emporter (pick-up) aux Guillemins, rue des Guillemins 106"}
+  ],
+  "madame-boverie": [
+    {"url": "https://www.madameboverie.be/", "fait": "adresse : Parc de la Boverie 3, 4020 Liège"}
   ]
 }

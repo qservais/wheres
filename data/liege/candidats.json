@@ -484,9 +484,14 @@
     "specialites": [
       "espresso bar",
       "petit-dejeuner",
-      "cuisine maison"
+      "cuisine maison",
+      "terrasse"
     ],
-    "indices_teletravail_terrasse_accessibilite_chiens": null,
+    "indices_teletravail_terrasse_accessibilite_chiens": {
+      "teletravail": null,
+      "terrasse": "terrasse par beau temps (FAQ du site officiel)",
+      "chiens": null
+    },
     "horaires_officiels": {
       "texte": "Lundi 07:30-15:00 ; mardi et mercredi fermé ; jeudi et vendredi 07:30-15:00 ; samedi et dimanche 10:00-15:00. Pas de réservation, pas de carte bancaire (Payconiq accepté)",
       "source": "https://grandmaison.be/",
@@ -520,6 +525,11 @@
       {
         "url": "https://lefooding.com/restaurants/grand-maison",
         "type": "guide (Le Fooding)",
+        "consulte_le": "2026-12-20"
+      },
+      {
+        "url": "https://grandmaison.be/f-a-q/",
+        "type": "site officiel (FAQ : terrasse par beau temps)",
         "consulte_le": "2026-12-20"
       }
     ],
@@ -755,7 +765,8 @@
       "brunch",
       "matcha",
       "bagels",
-      "cafe en grains"
+      "cafe en grains",
+      "a emporter"
     ],
     "indices_teletravail_terrasse_accessibilite_chiens": null,
     "horaires_officiels": null,
@@ -806,7 +817,8 @@
       "coffee shop",
       "brunch",
       "matcha",
-      "bagels"
+      "bagels",
+      "a emporter"
     ],
     "indices_teletravail_terrasse_accessibilite_chiens": null,
     "horaires_officiels": null,
@@ -1197,7 +1209,7 @@
   {
     "slug": "madame-boverie",
     "nom": "Madame Boverie",
-    "adresse": "Parc de la Boverie (Musée de La Boverie)",
+    "adresse": "Parc de la Boverie 3 (Musée de La Boverie)",
     "code_postal": "4020",
     "commune": "Liège",
     "quartier": "Outremeuse",
