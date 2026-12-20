@@ -1,7 +1,8 @@
 // Logique des scripts ops (testée en intégration). Chaque mutation écrit audit_log avec actor_id = 'claude-ops'.
-import { and, eq, ne, or } from 'drizzle-orm';
+import { and, eq, ne, or, sql } from 'drizzle-orm';
 import type { Db } from '../../src/db/client';
-import { cafeMedia, cafes, CAFE_STATUS, cities, placeLinks, user, USER_ROLE } from '../../src/db/schema';
+import { cafeMedia, cafes, CAFE_STATUS, cities, OFFER_STATUS, offers, placeLinks, user, USER_ROLE } from '../../src/db/schema';
+import { ulid } from '../../src/lib/id';
 import { logAudit, OPS_ACTOR } from '../../src/domain/audit';
 import type { PlaceCandidate, PlaceProvider } from '../../src/providers/place-provider';
 
@@ -81,4 +82,46 @@ export async function setRole(db: Db, email: string, role: Role): Promise<void> 
   if (!u) throw new OpsError(`Aucun compte pour ${email}`);
   await db.update(user).set({ role, updatedAt: new Date() }).where(eq(user.id, u.id));
   await logAudit(db, OPS_ACTOR, 'user.set_role', 'user', u.id, { from: u.role, to: role });
+}
+
+// ── Boutique ─────────────────────────────────────────────────────────────────
+
+export interface OfferInput { cafe: string; title: string; description?: string; cost: string; stock: string; starts?: string; ends?: string; status?: string }
+
+const intArg = (v: string, name: string, min: number) => {
+  const n = Number(v);
+  if (!Number.isInteger(n) || n < min) throw new OpsError(`--${name} doit être un entier ≥ ${min}`);
+  return n;
+};
+const dateArg = (v: string | undefined, name: string) => {
+  if (!v) return null;
+  const d = new Date(v);
+  if (Number.isNaN(d.getTime())) throw new OpsError(`--${name} : date invalide (ISO, ex. 2027-01-15)`);
+  return d;
+};
+
+export async function createOffer(db: Db, input: OfferInput) {
+  const cafe = await resolveCafe(db, input.cafe);
+  const status = (input.status ?? 'active') as (typeof OFFER_STATUS)[number];
+  if (!OFFER_STATUS.includes(status)) throw new OpsError(`Statut invalide : ${status} (${OFFER_STATUS.join(', ')})`);
+  if (!input.title.trim()) throw new OpsError('--title est requis');
+  const [startsAt, endsAt] = [dateArg(input.starts, 'starts'), dateArg(input.ends, 'ends')];
+  if (startsAt && endsAt && endsAt <= startsAt) throw new OpsError('--ends doit suivre --starts');
+  const [offer] = await db.insert(offers).values({
+    id: ulid(), cafeId: cafe.id, title: input.title.trim(), description: input.description?.trim() || null,
+    cost: intArg(input.cost, 'cost', 1), stock: intArg(input.stock, 'stock', 0), startsAt, endsAt, status,
+  }).returning();
+  await logAudit(db, OPS_ACTOR, 'offer.create', 'offer', offer.id, { cafeId: cafe.id, cost: offer.cost, stock: offer.stock });
+  return offer;
+}
+
+/** Toutes les offres (ou d'un statut), avec le nombre d'échanges et de codes utilisés. */
+export function listOffers(db: Db, status?: string) {
+  return db.select({
+    id: offers.id, cafeId: offers.cafeId, cafe: cafes.name, title: offers.title, cost: offers.cost, stock: offers.stock,
+    startsAt: offers.startsAt, endsAt: offers.endsAt, status: offers.status,
+    redeemed: sql<number>`(SELECT COUNT(*) FROM redemptions r WHERE r.offer_id = ${offers.id})`,
+    used: sql<number>`(SELECT COUNT(*) FROM redemptions r WHERE r.offer_id = ${offers.id} AND r.used_at IS NOT NULL)`,
+  }).from(offers).innerJoin(cafes, eq(cafes.id, offers.cafeId))
+    .where(status ? eq(offers.status, status as (typeof OFFER_STATUS)[number]) : undefined);
 }

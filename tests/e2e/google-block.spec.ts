@@ -22,11 +22,12 @@ test('aucun script Google avant le tap ; clé refusée → message de repli', as
   await expect(page.locator('[data-our-data]')).toHaveText(/Rue du Palais 2/);
 });
 
-test('sans Place ID : message de repli direct, aucun appel Google', async ({ page }) => {
+test('sans Place ID : pas de bloc Google, aucun appel Google', async ({ page }) => {
   const googleRequests: string[] = [];
   page.on('request', (r) => { if (isGoogle(r.url())) googleRequests.push(r.url()); });
   await page.goto('/dev/google-block/');
-  await expect(page.getByText('Horaires Google indisponibles')).toBeVisible();
+  await expect(page.locator('[data-our-data]')).toHaveText(/Rue du Palais 2/);
+  await expect(page.locator('[data-gplace]')).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Voir les horaires Google' })).toHaveCount(0);
   expect(googleRequests).toEqual([]);
 });

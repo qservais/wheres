@@ -24,7 +24,7 @@ Quentin trouve le site trop simple, trop « IA » et pas assez dynamique. Il veu
 - Grille : filets de 1 px couleur encre, cellules carrées, photos plein cadre sans coins arrondis. Mobile d'abord, de 360 à 430 px de large.
 - Dynamique : transitions entre pages (View Transitions), apparitions au défilement, bandeau défilant des cafés, états appuyé et survol nets, explosion de cœurs au like, tampon animé à la visite. Tout respecte `prefers-reduced-motion`.
 - La photo d'abord : chaque fiche et chaque carte s'ouvrent sur la photo du café (`cafe_media`). Sans photo, un aplat typographique (nom du café en Anton sur couleur), jamais une image vide.
-- Badges stylisés dans le même langage : tampons d'affiche en SVG, une couleur par famille.
+- Badges et passeport dans l'esprit carnet de voyage, comme Quentin l'a demandé : timbres-poste à bords dentelés, tampons encrés de travers avec date et ville, cachets ronds ou ovales, texture d'encre. Les badges sont des SVG, une couleur par famille.
 
 ## Woffees
 
@@ -59,6 +59,46 @@ Ces montants sont une proposition de Claude, réglables dans une seule constante
 - Page `/fr/boutique/` : les offres actives. Sans offre, elle explique le principe (« Les cafés partenaires arrivent ») et affiche le solde du membre.
 - Échange : le membre dépense ses woffees et reçoit un code à montrer au comptoir. Le gérant valide le code dans son espace propriétaire. Un code ne sert qu'une fois.
 - Les offres sont créées par le script ops `create-offer`, sans admin.
+
+## Badges à collectionner (demande de Quentin du 20/12)
+
+Chaque ville a sa planche de timbres. Les badges sont des timbres de la ville, qui progressent par paliers. Seuls les cafés distincts comptent (règle actuelle) ; le palier final demande des visites confirmées.
+
+- **Timbre de ville**, en paliers bronze, argent, or puis « Local Legend » : 5 cafés, 10 cafés, la moitié de la sélection, toute la sélection. Il porte une illustration propre à la ville (Perron et Montagne de Bueren pour Liège). Un badge `local-legend:<ville>` existe déjà, il devient le dernier palier.
+- **Timbres de quartier** : tous les cafés d'un quartier (Carré, Outremeuse, Guillemins, Saint-Paul…). Le quartier est déduit des coordonnées ou ajouté dans les données.
+- **Timbres thématiques par ville** : tous les torréfacteurs, toutes les adresses brunch, tous les comptoirs à matcha (à partir des tags existants).
+- **Timbres transversaux** (existants) : First Sip, Coffee Traveller (5 villes), Hidden Gems, Espresso Explorer (50 cafés).
+- Le passeport montre la planche entière : timbres obtenus en couleur, timbres à venir en gris, chacun avec sa progression (« Outremeuse 2/4 »). Chaque timbre obtenu rapporte +50 woffees.
+- Quand une ville est complétée : écran plein, tampon animé, carte à partager (image OG générée).
+
+## Après la visite, et les habitués façon Strava (demande de Quentin du 20/12)
+
+- **Une fois la visite du jour consignée, le bouton « J'y suis allé » disparaît.** À sa place, un état tamponné : « Tamponné aujourd'hui ✓ » (ou « Visite déclarée · repassez sur place » si elle n'est pas confirmée, avec un bouton « Confirmer sur place » qui relance la position). Le lendemain, le bouton revient sous la forme « J'y suis retourné ». Le bouton « À visiter » disparaît dès qu'un café a été visité.
+- **Classement par café, comme les segments Strava** : sur chaque fiche, une section « Les habitués » classe les membres au profil public par nombre de **jours distincts de visite confirmée** dans ce café. Le n°1 porte la **Couronne du comptoir** (l'équivalent du KOM). Elle s'affiche sur son profil public et sur la fiche (« Couronne : @lea »). Elle se perd si quelqu'un le dépasse, et l'égalité revient au premier arrivé à ce nombre.
+- Le membre connecté voit son propre rang dans ce café (« Vous : 3 visites · 4e »), même avec un profil privé, et une invitation à le rendre public.
+- Gagner une couronne rapporte +20 woffees une seule fois par café. Elle ne se reprend pas si on la perd.
+
+## La carte et la devanture (demande de Quentin du 20/12)
+
+- Chaque fiche affiche **la carte** du café : sections, articles, et le prix quand une source datée le donne. Les données viennent de `data/liege/menus.json`, alimenté uniquement par des sources officielles (site, Instagram, Facebook, plateformes de livraison). Un lien « Voir la carte complète » mène à la source. Rien n'est inventé. Le gérant pourra mettre sa carte à jour depuis son espace (prévu, pas encore construit).
+- La photo de couverture d'une fiche est **la devanture**, l'enseigne vue de la rue, avec l'enseigne lisible. Les photos de boissons et de salle viennent ensuite dans la galerie.
+
+## Avis des membres (décisions du 20/12)
+
+- **Qui** : un membre connecté qui a au moins une visite confirmée sur place (position ou scan) de ce café. Chaque avis porte la mention « Visite vérifiée ». Une phrase sur les pages légales explique cette vérification, comme le demande la directive Omnibus (UE 2019/2161).
+- **Forme** : un texte de 280 caractères maximum, plus des tags à cocher (bon espresso, filtre, calme pour travailler, brunch, terrasse, accueil, wifi…). Pas d'étoiles ni de moyenne. Un avis par membre et par café, qu'il peut modifier ou supprimer.
+- **Modération** : publication immédiate. Un filtre automatique refuse les liens, les e-mails, les numéros et une liste de mots injurieux. Le bouton « Signaler » est ouvert à tous, avec une limite de débit. À partir d'un signalement, l'avis est masqué et part en file ops (`list-reports` / `decide-report`, décision par Claude sur demande de Quentin). Le gérant peut répondre une fois, publiquement, depuis son espace.
+- **Woffees** : +15 pour le premier avis d'un café par un membre, annulé si l'avis est supprimé ou retiré.
+- **Affichage** : la fiche montre les avis les plus récents, le pseudo et le lien du profil s'il est public (sinon « Membre »), et les tags les plus cités sous forme de compteurs. Le profil public liste les avis du membre.
+- **RGPD** : les avis figurent dans l'export de compte. À la suppression du compte, ils sont supprimés.
+
+## Scan en magasin (décision du 20/12 : QR fixe + position, maintenant)
+
+- Chaque café a un QR code imprimable, généré par le script ops `qr-cafe`. Il produit un PDF ou un SVG au format chevalet A6, dans le design « L'affiche », avec le logo et le nom du café.
+- Le QR pointe vers `https://wheres.coffee/fr/belgique/liege/<slug>/?scan=1`. Le scan ouvre la fiche et propose tout de suite « Tamponner mon passeport ».
+- La visite est confirmée si la position est à moins de 150 m (même règle qu'aujourd'hui). Sans position, elle reste déclarée et affiche le message « Repassez sur place pour qu'elle compte ».
+- Le paramètre `scan=1` ne confirme rien à lui seul : seule la position compte. Un visiteur sans compte est invité à se connecter, puis revient sur la fiche avec la visite déjà préparée.
+- Plus tard, pour les cafés partenaires : un QR qui change toutes les 30 s, affiché dans l'espace du gérant.
 
 ## Hors périmètre
 

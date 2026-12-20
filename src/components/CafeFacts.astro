@@ -4,7 +4,6 @@ import type { CafeDetail } from '../domain/cafes';
 interface Props { cafe: CafeDetail }
 const { cafe } = Astro.props;
 const DAYS = ['Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi', 'Dimanche'];
-const fmt = (d: Date) => d.toLocaleDateString('fr-BE', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Europe/Brussels' });
 const hhmm = (t: string) => t.replace(':', ' h ');
 const host = (u: string) => u.replace(/^https?:\/\/(www\.)?/, '').replace(/\/$/, '');
 const handle = (u: string) => '@' + u.replace(/\/$/, '').split('/').pop();
@@ -20,33 +19,31 @@ const byDay = DAYS.map((label, i) => ({ label, slots: cafe.hours.filter((h) => h
     </dd>
   </div>
 
-  <div class="row hours">
-    <dt>Horaires</dt>
-    <dd>
-      {cafe.hours.length ? (
-        <>
-          <table>
-            <caption class="visually-hidden">Horaires habituels</caption>
-            <tbody>
-              {byDay.map((d) => (
-                <tr>
-                  <th scope="row">{d.label}</th>
-                  <td>{d.slots.length ? d.slots.map((s) => `${hhmm(s.opens)} – ${hhmm(s.closes)}`).join(', ') : <span class="closed">Fermé</span>}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </>
-      ) : <span class="muted">—</span>}
-      {cafe.exceptions.length > 0 && (
-        <ul class="exceptions">
-          {cafe.exceptions.map((e) => (
-            <li><strong>{new Date(`${e.date}T12:00:00Z`).toLocaleDateString('fr-BE', { weekday: 'long', day: 'numeric', month: 'long' })}</strong> : {e.closed ? 'fermé' : `${e.opens} – ${e.closes}`}{e.note && ` (${e.note})`}</li>
-          ))}
-        </ul>
-      )}
-    </dd>
-  </div>
+  {cafe.hours.length > 0 && (
+    <div class="row hours">
+      <dt>Horaires</dt>
+      <dd>
+        <table>
+          <caption class="visually-hidden">Horaires habituels</caption>
+          <tbody>
+            {byDay.map((d) => (
+              <tr>
+                <th scope="row">{d.label}</th>
+                <td>{d.slots.length ? d.slots.map((s) => `${hhmm(s.opens)} – ${hhmm(s.closes)}`).join(', ') : <span class="closed">Fermé</span>}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+        {cafe.exceptions.length > 0 && (
+          <ul class="exceptions">
+            {cafe.exceptions.map((e) => (
+              <li><strong>{new Date(`${e.date}T12:00:00Z`).toLocaleDateString('fr-BE', { weekday: 'long', day: 'numeric', month: 'long' })}</strong> : {e.closed ? 'fermé' : `${e.opens} – ${e.closes}`}{e.note && ` (${e.note})`}</li>
+            ))}
+          </ul>
+        )}
+      </dd>
+    </div>
+  )}
 
   {cafe.website && <div class="row"><dt>Site</dt><dd><a href={cafe.website} rel="noopener" target="_blank">{host(cafe.website)}</a></dd></div>}
   {cafe.instagram && <div class="row"><dt>Instagram</dt><dd><a href={cafe.instagram} rel="noopener" target="_blank">{handle(cafe.instagram)}</a></dd></div>}
@@ -60,19 +57,16 @@ const byDay = DAYS.map((label, i) => ({ label, slots: cafe.hours.filter((h) => h
 </dl>
 
 <style>
-  .facts { margin: 0; display: grid; }
-  .row { display: grid; grid-template-columns: 6.5rem 1fr; gap: var(--s-3); padding: var(--s-3) 0; border-top: 1px solid var(--line); }
-  .row:last-child { border-bottom: 1px solid var(--line); }
-  dt { font-size: var(--fs-xs); font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); padding-top: 3px; }
+  .facts { margin: 0; display: grid; border-top: var(--rule); }
+  .row { display: grid; grid-template-columns: 6.5rem 1fr; gap: var(--s-3); padding: var(--s-3) 0; border-bottom: var(--rule); }
+  dt { font-size: var(--fs-sm); font-weight: 700; padding-top: 1px; }
   dd { margin: 0; font-size: var(--fs-sm); min-width: 0; overflow-wrap: anywhere; }
   dd > span { display: block; }
-  .inline-link { display: inline-flex; align-items: center; min-height: var(--tap); font-weight: 600; }
+  .inline-link { display: inline-flex; align-items: center; min-height: var(--tap); font-weight: 700; }
   table { border-collapse: collapse; width: 100%; font-variant-numeric: tabular-nums; }
   th, td { text-align: left; padding: 3px 0; font-size: var(--fs-sm); vertical-align: top; }
-  th { font-weight: 500; width: 7rem; color: var(--espresso); }
+  th { font-weight: 500; width: 6.5rem; }
   .closed { color: var(--muted); }
-  .src { margin: var(--s-2) 0 0; font-size: var(--fs-xs); color: var(--muted); }
-  .src a { color: inherit; }
   .exceptions { margin: var(--s-2) 0 0; padding-left: 1.1rem; font-size: var(--fs-sm); }
-  dd a:not(.inline-link) { display: inline-block; padding-block: 10px; margin-block: -10px; }
+  dd a:not(.inline-link) { display: inline-block; padding-block: 10px; margin-block: -10px; font-weight: 600; }
 </style>

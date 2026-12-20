@@ -101,7 +101,7 @@ export function buildSeedStatements(candidats, selection, { media = {}, hours = 
     const isPub = sel.has(c.slug);
     if (isPub) published.push(id);
     const cafeRow = {
-      id, city_id: cityId, slug: c.slug, name: c.nom, address: c.adresse, postal_code: c.code_postal ?? null,
+      id, city_id: cityId, slug: c.slug, name: c.nom, address: c.adresse, postal_code: c.code_postal ?? null, quartier: c.quartier ?? null,
       lat: c.lat, lon: c.lon, coords_source: c.source_coords ?? null,
       website: c.site ?? null, instagram: c.instagram ?? null, facebook: c.facebook ?? null, phone: c.telephone ?? null,
       specialties: JSON.stringify(c.specialites.map(prettySpecialty)), tags: JSON.stringify(tagsOf(c)),
@@ -112,11 +112,11 @@ export function buildSeedStatements(candidats, selection, { media = {}, hours = 
       created_at: NOW, updated_at: NOW,
     };
     // Rejouable sans écraser le travail fait après le lancement : fiche touchée par un gérant → seuls texte éditorial,
-    // spécialités et tags changent ; statut closed / temp_closed posé par set-status conservé.
+    // spécialités, tags et quartier changent ; statut closed / temp_closed posé par set-status conservé.
     const upd = Object.keys(cafeRow).filter((c) => c !== 'id' && c !== 'created_at')
       .map((c) => (c === 'status' ? "status = CASE WHEN cafes.status IN ('closed', 'temp_closed') THEN cafes.status ELSE excluded.status END" : `${c} = excluded.${c}`));
     out.push(`${insert('cafes', cafeRow)} ON CONFLICT(id) DO UPDATE SET ${upd.join(', ')} WHERE NOT ${touched(id)}`);
-    out.push(`UPDATE cafes SET editorial_fr = ${q(cafeRow.editorial_fr)}, editorial_author = ${q(cafeRow.editorial_author)}, specialties = ${q(cafeRow.specialties)}, tags = ${q(cafeRow.tags)} WHERE id = ${q(id)}`);
+    out.push(`UPDATE cafes SET editorial_fr = ${q(cafeRow.editorial_fr)}, editorial_author = ${q(cafeRow.editorial_author)}, specialties = ${q(cafeRow.specialties)}, tags = ${q(cafeRow.tags)}, quartier = ${q(cafeRow.quartier)} WHERE id = ${q(id)}`);
 
     // Sources et horaires : rechargés seulement si la fiche n'est pas touchée. Médias : jamais effacés (un retrait ops reste retiré).
     for (const t of ['field_sources', 'opening_hours']) out.push(`DELETE FROM ${t} WHERE cafe_id = ${q(id)} AND NOT ${touched(id)}`);

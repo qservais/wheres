@@ -34,37 +34,38 @@ test.describe('pages publiques', () => {
     await expect(page.getByRole('heading', { level: 1 })).toContainText('Liège');
   });
 
-  test('guide Liège : auteur, date, envies, méthode, un café au hasard', async ({ page }) => {
+  test('guide Liège : envies, liste complète, auteur en JSON-LD, un café au hasard', async ({ page }) => {
     const res = await page.goto('/fr/belgique/liege/');
     expect(res?.headers()['cache-control']).toContain('s-maxage=300');
-    await expect(page.getByText(/Par La rédaction Where's Coffee\? · mis à jour le 20 décembre 2026/)).toBeVisible();
     await expect(page.getByRole('heading', { name: 'Torréfié sur place' })).toBeVisible();
-    await expect(page.getByRole('heading', { name: 'Notre méthode' })).toBeVisible();
-    await expect(page.locator('ol.list > li')).toHaveCount(33);
+    await expect(page.getByRole('heading', { name: 'Toutes les adresses' })).toBeVisible();
+    await expect(page.locator('ol.list > li')).toHaveCount(32);
     const ld = await page.locator('script[type="application/ld+json"]').allTextContents();
     expect(ld.join()).toContain('"Article"');
+    expect(ld.join()).toContain("La rédaction Where's Coffee?");
     await page.getByRole('link', { name: 'Un café au hasard' }).click();
     await expect(page).toHaveURL(/\/fr\/belgique\/liege\/[a-z0-9-]+\/$/);
     await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
   });
 
-  test('fiche : « Non renseigné » pour un téléphone absent, date de vérification, mention photos', async ({ page }) => {
+  test('fiche : pas de ligne téléphone vide, crédits photo, sources repliées, like', async ({ page }) => {
     await page.goto('/fr/belgique/liege/utamu-coffee-n-pastries/');
     await expect(page.getByRole('heading', { level: 1 })).toHaveText("UTAMU Coffee'n Pastries");
-    const phone = page.locator('.facts .row', { hasText: 'Téléphone' });
-    await expect(phone).toContainText('Non renseigné');
-    await expect(page.getByText(/Fiche vérifiée le 20 décembre 2026/)).toBeVisible();
+    await expect(page.locator('.facts .row', { hasText: 'Téléphone' })).toHaveCount(0);
+    await expect(page.getByText('Photo : UTAMU').first()).toBeVisible();
+    await page.getByText('Sources et crédits').click();
     await expect(page.getByText(/Photos : © leurs auteurs/)).toBeVisible();
-    await expect(page.getByText('Photo : UTAMU')).toBeVisible();
+    await expect(page.getByRole('button', { name: /Aimer UTAMU/ }).first()).toHaveAttribute('aria-pressed', 'false');
     const ld = (await page.locator('script[type="application/ld+json"]').allTextContents()).join();
     expect(ld).toContain('CafeOrCoffeeShop');
     expect(ld).not.toContain('aggregateRating');
   });
 
-  test('fiche à confirmer : bandeau « Informations à confirmer » et visuel de marque sans photo', async ({ page }) => {
+  test('fiche sans photo : titre, adresse et actions restent présents', async ({ page }) => {
     await page.goto('/fr/belgique/liege/mockamore/');
-    await expect(page.getByRole('note')).toContainText('Informations à confirmer');
-    await expect(page.getByRole('img', { name: 'Pas encore de photo de ce café' })).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Mockamore');
+    await expect(page.getByText('Quai des Vennes 1').first()).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Les habitués' })).toBeVisible();
   });
 
   test.describe('fiche temporairement fermée', () => {

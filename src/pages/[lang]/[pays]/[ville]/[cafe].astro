@@ -7,6 +7,8 @@ import CafeFacts from '../../../../components/CafeFacts.astro';
 import ClaimLink from '../../../../components/ClaimLink.astro';
 import GooglePlaceBlock from '../../../../components/GooglePlaceBlock.astro';
 import PhotoCredit from '../../../../components/PhotoCredit.astro';
+import Regulars from '../../../../components/Regulars.astro';
+import Reviews from '../../../../components/Reviews.astro';
 import { getDb } from '../../../../db/client';
 import { frTypo, getCafe, getCity, listPublishedCafes, photoUrl, tagLabel } from '../../../../domain/cafes';
 import { cityProgress } from '../../../../domain/collection';
@@ -31,12 +33,13 @@ const nearby = others
 const cityPath = `/${lang}/${pays}/${ville}/`;
 const path = `${cityPath}${slug}/`;
 const canonical = new URL(path, Astro.site).href;
-const fmt = (d: Date) => d.toLocaleDateString('fr-BE', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Europe/Brussels' });
 const host = (u: string) => u.replace(/^https?:\/\/(www\.)?/, '').split('/')[0];
 const meters = (m: number) => (m < 1000 ? `${Math.round(m / 10) * 10} m` : `${(m / 1000).toFixed(1).replace('.', ',')} km`);
 const description = (cafe.editorialFr ?? `${cafe.name}, ${cafe.address}, ${city.nameFr}.`).slice(0, 155);
 const tags = cafe.tags.slice(0, 3).map(tagLabel);
 const sources = [...new Map(cafe.sources.map((s) => [s.url, s])).values()];
+const tones = ['forest', 'ink', 'orange', 'forest', 'ink'] as const;
+const tone = tones[[...cafe.slug].reduce((n, ch) => n + ch.charCodeAt(0), 0) % tones.length]; // même aplat que la carte
 const sourceLabel = (t: string) => t.replace(/\s*\(.*\)$/, '').replace('openstreetmap', 'OpenStreetMap');
 ---
 <Base
@@ -55,37 +58,43 @@ const sourceLabel = (t: string) => t.replace(/\s*\(.*\)$/, '').replace('openstre
   ]}
 >
   <article class="cafe">
-    <figure class="hero">
-      {cafe.photo ? (
-        <img src={photoUrl(cafe.photo)} alt={cafe.photo.alt} width="1200" height="900" fetchpriority="high" decoding="async" />
-      ) : (
-        <span class="hero-fallback" role="img" aria-label="Pas encore de photo de ce café"><span>Photo à venir</span></span>
-      )}
-      {cafe.photo && <figcaption><PhotoCredit photo={cafe.photo} /></figcaption>}
-    </figure>
+    {cafe.photos.length > 0 ? (
+      <section class="gallery" aria-label={cafe.photos.length > 1 ? `Photos de ${cafe.name}, faites défiler` : `Photo de ${cafe.name}`}>
+        <ul class="slides" role="list" tabindex={cafe.photos.length > 1 ? 0 : undefined}>
+          {cafe.photos.map((ph, i) => (
+            <li>
+              <figure>
+                <img src={photoUrl(ph)} alt={ph.alt} width="1200" height="1500" decoding="async"
+                  loading={i === 0 ? 'eager' : 'lazy'} fetchpriority={i === 0 ? 'high' : undefined}
+                  style={i === 0 ? `view-transition-name: cafe-${cafe.slug}` : undefined} />
+                {cafe.photos.length > 1 && <span class="count" aria-hidden="true">{i + 1}/{cafe.photos.length}</span>}
+                <figcaption><PhotoCredit photo={ph} /></figcaption>
+              </figure>
+            </li>
+          ))}
+        </ul>
+      </section>
+    ) : (
+      <div class:list={['hero-fallback', tone]} aria-hidden="true" style={`view-transition-name: cafe-${cafe.slug}`}><span>{cafe.name}</span></div>
+    )}
 
-    <div class="sheet wrap">
-      <nav class="crumbs" aria-label="Fil d'Ariane">
+    <div class="sheet">
+      <nav class="crumbs wrap" aria-label="Fil d'Ariane">
         <a href={`/${lang}/`}>Accueil</a><span aria-hidden="true">/</span><a href={cityPath}>{city.nameFr}</a>
       </nav>
 
-      <header class="head">
-        <p class="eyebrow">Café · {city.nameFr}</p>
+      <header class="head wrap">
         <h1>{cafe.name}</h1>
+        <span class="like" data-like-slot data-cafe-id={cafe.id} data-cafe-name={cafe.name}></span>
         <p class="addr">{cafe.address}</p>
         {tags.length > 0 && <ul class="tags" aria-label="Repères">{tags.map((t) => <li>{t}</li>)}</ul>}
       </header>
 
-      {cafe.status === 'temp_closed' && <p class="banner warn" role="status"><strong>Temporairement fermé.</strong> Vérifiez sa réouverture avant de vous déplacer.</p>}
-      {cafe.status === 'closed' && <p class="banner warn" role="status"><strong>Définitivement fermé.</strong> Cette fiche reste en ligne pour mémoire.</p>}
-      {cafe.toConfirm && (
-        <p class="banner confirm" role="note"><span>
-          <strong>Infos à confirmer.</strong> Une erreur ? <a href={`mailto:contact@wheres.coffee?subject=${encodeURIComponent(`Fiche ${cafe.name}`)}`}>contact@wheres.coffee</a>.
-        </span></p>
-      )}
+      {cafe.status === 'temp_closed' && <p class="banner wrap" role="status"><strong>Temporairement fermé.</strong> Vérifiez sa réouverture avant de vous déplacer.</p>}
+      {cafe.status === 'closed' && <p class="banner wrap" role="status"><strong>Définitivement fermé.</strong> Cette fiche reste en ligne pour mémoire.</p>}
 
-      <div class="actions">
-        <CafeActions cafeId={cafe.id} cafeSlug={cafe.slug} next={path} />
+      <div class="actions wrap">
+        <CafeActions cafeId={cafe.id} cafeSlug={cafe.slug} next={path} city={{ slug: city.slug, name: city.nameFr, country: city.countryName }} />
         {progress && (
           <p class="counts" data-city-progress>Ce café compte pour votre carnet : <strong>{city.nameFr} {progress.visited}/{progress.total}</strong></p>
         )}
@@ -93,41 +102,47 @@ const sourceLabel = (t: string) => t.replace(/\s*\(.*\)$/, '').replace('openstre
 
       {cafe.editorialFr && (
         <section class="editorial" aria-labelledby="edito">
-          <h2 id="edito" class="eyebrow">Le mot de la rédaction</h2>
-          <p>{frTypo(cafe.editorialFr)}</p>
-          <p class="sign">— {cafe.editorialAuthor}</p>
+          <div class="wrap">
+            <h2 id="edito">Le mot de la rédaction</h2>
+            <p>{frTypo(cafe.editorialFr)}</p>
+            {cafe.editorialAuthor && <p class="sign">{cafe.editorialAuthor}</p>}
+          </div>
         </section>
       )}
 
       {cafe.specialties.length > 0 && (
-        <section class="block" aria-labelledby="spec">
-          <h2 id="spec">Au comptoir</h2>
+        <section class="block wrap" aria-labelledby="spec">
+          <h2 id="spec" class="reveal">Au comptoir</h2>
           <ul class="specs">{cafe.specialties.map((s) => <li>{s}</li>)}</ul>
         </section>
       )}
 
-      <section class="block" aria-labelledby="infos">
-        <h2 id="infos">Infos pratiques</h2>
+      <section class="block wrap" aria-labelledby="infos">
+        <h2 id="infos" class="reveal">Infos pratiques</h2>
         <CafeFacts cafe={cafe} />
       </section>
 
-      <GooglePlaceBlock placeId={cafe.placeId} />
+      <Regulars cafeId={cafe.id} />
 
-      <ClaimLink cafeId={cafe.id} href={`${path}revendiquer/`} />
+      <Reviews cafeId={cafe.id} cafeName={cafe.name} next={path} />
+
+      <div class="wrap"><GooglePlaceBlock placeId={cafe.placeId} /></div>
+
+      <div class="wrap"><ClaimLink cafeId={cafe.id} href={`${path}revendiquer/`} /></div>
 
       {nearby.length > 0 && (
         <section class="block nearby" aria-labelledby="near">
-          <h2 id="near">À quelques pas</h2>
+          <h2 id="near" class="wrap reveal">À quelques pas</h2>
           <ul>
             {nearby.map(({ c, d }) => (
               <li><span class="away">{meters(d)}</span><CafeCard cafe={c} href={`${cityPath}${c.slug}/`} /></li>
             ))}
           </ul>
-          <a class="more" href={cityPath}>Tous les cafés de {city.nameFr} →</a>
+          <a class="more wrap" href={cityPath}>Tous les cafés de {city.nameFr}</a>
         </section>
       )}
 
-      <details class="block sources">
+      <details class="sources wrap">
         <summary>Sources et crédits</summary>
         <ul>
           {sources.map((s) => (
@@ -135,6 +150,7 @@ const sourceLabel = (t: string) => t.replace(/\s*\(.*\)$/, '').replace('openstre
           ))}
         </ul>
         <p class="small">Emplacement : © les contributeurs d'<a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> (ODbL). <a href="/fr/methode/">Notre méthode</a>.</p>
+        <p class="small">Une erreur sur cette fiche ? <a href={`mailto:contact@wheres.coffee?subject=${encodeURIComponent(`Fiche ${cafe.name}`)}`}>contact@wheres.coffee</a></p>
         <PhotoCredit notice />
       </details>
     </div>
@@ -142,64 +158,72 @@ const sourceLabel = (t: string) => t.replace(/\s*\(.*\)$/, '').replace('openstre
 </Base>
 
 <style>
-  .hero { margin: 0; position: relative; }
-  .hero img, .hero-fallback { display: block; width: 100%; aspect-ratio: 4 / 3; object-fit: cover; max-height: 44vh; }
-  .hero-fallback {
-    display: grid; place-items: end start; padding: var(--s-5);
-    background: url('/brand/w-cream.svg') 50% 44% / 28% no-repeat, radial-gradient(110% 90% at 100% 0%, color-mix(in oklab, var(--forest) 70%, var(--cream)) 0%, transparent 60%), var(--forest);
-    aspect-ratio: 16 / 9;
+  .gallery { border-bottom: var(--rule); background: var(--ink); }
+  .slides {
+    list-style: none; margin: 0; padding: 0; display: flex; gap: 1px;
+    overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; overscroll-behavior-x: contain;
   }
-  .hero-fallback span { font-size: var(--fs-xs); font-weight: 600; letter-spacing: .12em; text-transform: uppercase; color: color-mix(in oklab, var(--cream) 80%, var(--forest)); }
-  .hero figcaption { padding: var(--s-2) var(--gutter) 0; }
+  .slides::-webkit-scrollbar { display: none; }
+  .slides:focus-visible { outline-offset: -3px; }
+  .slides li { flex: none; width: 100%; scroll-snap-align: start; }
+  .slides li:not(:only-child) { width: 88%; }
+  .slides li:last-child:not(:only-child) { width: 100%; }
+  figure { margin: 0; position: relative; background: var(--paper); }
+  figure img { width: 100%; aspect-ratio: 4 / 5; max-height: 50svh; object-fit: cover; background: var(--ink); }
+  .count { position: absolute; top: var(--s-3); right: var(--s-3); padding: 4px 8px; background: var(--paper); color: var(--ink); font: 700 var(--fs-xs)/1 var(--font-ui); font-variant-numeric: tabular-nums; }
+  figcaption { padding: var(--s-2) var(--s-3); border-top: var(--rule); }
 
-  .sheet { position: relative; padding-bottom: var(--s-7); }
-  .crumbs { display: flex; align-items: center; gap: var(--s-2); font-size: var(--fs-xs); color: var(--muted); padding-top: var(--s-3); }
-  .crumbs a { color: var(--muted); display: inline-flex; min-height: var(--tap); align-items: center; }
-  .head h1 { font-size: clamp(2.25rem, 1.6rem + 3vw, 3.5rem); font-weight: 800; margin: var(--s-2) 0 var(--s-2); }
-  .addr { margin: 0; color: var(--muted); font-size: var(--fs-sm); }
-  .tags { list-style: none; padding: 0; margin: var(--s-4) 0 0; display: flex; flex-wrap: wrap; gap: var(--s-2); }
-  .tags li { font-size: var(--fs-xs); font-weight: 600; padding: 7px 12px; border-radius: var(--radius-pill); background: color-mix(in oklab, var(--forest) 9%, transparent); color: var(--forest); }
+  .hero-fallback { display: flex; align-items: flex-end; min-height: 16rem; max-height: 44svh; padding: var(--gutter); border-bottom: var(--rule); }
+  .hero-fallback span { font: 400 clamp(4rem, 2rem + 10vw, 7rem)/.84 var(--font-display); text-transform: uppercase; overflow-wrap: anywhere; }
+  .hero-fallback.forest { background: var(--forest); color: var(--paper); }
+  .hero-fallback.orange { background: var(--orange); color: var(--ink); }
+  .hero-fallback.ink { background: var(--ink); color: var(--paper); }
 
-  .banner { margin: var(--s-5) 0 0; padding: var(--s-4); border-radius: var(--radius); font-size: var(--fs-sm); line-height: 1.5; }
-  .banner.confirm { background: color-mix(in oklab, var(--orange) 11%, var(--paper)); display: grid; grid-template-columns: auto 1fr; gap: var(--s-3); }
-  .banner.confirm::before { content: '!'; display: grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; background: var(--orange); color: #fff; font-weight: 800; font-size: .875rem; }
-  .banner.warn { background: var(--espresso); color: var(--cream); }
-  .banner a { color: inherit; font-weight: 600; }
+  .sheet { padding-bottom: var(--s-7); }
+  .crumbs { display: flex; align-items: center; gap: var(--s-2); font-size: var(--fs-sm); font-weight: 600; padding-top: var(--s-2); }
+  .crumbs a { display: inline-flex; min-height: var(--tap); align-items: center; }
+  .head { display: grid; grid-template-columns: 1fr auto; align-items: start; column-gap: var(--s-3); }
+  .head h1 { font-size: clamp(3rem, 1.4rem + 8vw, 5.5rem); line-height: .95; }
+  .like:empty { display: none; }
+  .addr { grid-column: 1 / -1; margin: var(--s-3) 0 0; font-weight: 500; }
+  .tags { grid-column: 1 / -1; list-style: none; padding: 0; margin: var(--s-4) 0 0; display: flex; flex-wrap: wrap; gap: var(--s-2); }
+  .tags li { font-size: var(--fs-sm); font-weight: 600; padding: 6px 10px; border: var(--rule); }
+
+  .banner { margin-top: var(--s-5); margin-bottom: 0; padding: var(--s-4); font-size: var(--fs-sm); background: var(--ink); color: var(--paper); }
 
   .actions { margin-top: var(--s-5); display: grid; gap: var(--s-3); }
-  .counts { margin: 0; font-size: var(--fs-sm); color: var(--muted); }
+  .counts { margin: 0; font-size: var(--fs-sm); }
   .counts strong { color: var(--forest); }
 
-  .editorial { margin-top: var(--s-6); padding: var(--s-5); border-radius: var(--radius-lg); background: var(--forest); color: var(--cream); position: relative; overflow: hidden; }
-  .editorial::after { content: ''; position: absolute; right: -1.25rem; bottom: -1.25rem; width: 7rem; height: 7rem; background: url('/brand/w-cream.svg') center / contain no-repeat; opacity: .1; }
-  .editorial .eyebrow { color: color-mix(in oklab, var(--cream) 75%, var(--forest)); font-family: var(--font-ui); font-variation-settings: normal; margin: 0 0 var(--s-3); line-height: 1.2; letter-spacing: 0.14em; }
-  .editorial p { margin: 0; font-family: var(--font-display); font-variation-settings: 'SOFT' 100, 'opsz' 24; font-size: 1.1875rem; line-height: 1.5; }
-  .editorial .sign { margin-top: var(--s-4); font: 500 var(--fs-xs)/1.4 var(--font-ui); color: color-mix(in oklab, var(--cream) 80%, var(--forest)); }
+  .editorial { margin-top: var(--s-7); padding-block: var(--s-6); background: var(--forest); color: var(--paper); }
+  .editorial h2 { color: var(--paper); font-size: var(--fs-lg); margin-bottom: var(--s-4); }
+  .editorial p { margin: 0; font-size: 1.25rem; line-height: 1.5; max-width: 38rem; }
+  .editorial .sign { margin-top: var(--s-4); font-size: var(--fs-sm); font-weight: 600; }
 
   .block { margin-top: var(--s-7); }
-  .block h2 { font-size: var(--fs-lg); font-weight: 750; margin-bottom: var(--s-4); }
-  .specs { list-style: none; padding: 0; margin: 0; display: flex; flex-wrap: wrap; gap: var(--s-2) var(--s-4); font-family: var(--font-display); font-variation-settings: 'SOFT' 100, 'opsz' 24; font-size: 1.125rem; color: var(--forest); }
+  .block h2 { font-size: var(--fs-xl); margin-bottom: var(--s-4); }
+  .specs { list-style: none; padding: 0; margin: 0; border-top: var(--rule); }
+  .specs li { padding: var(--s-3) 0; border-bottom: var(--rule); font-weight: 600; font-size: 1.125rem; }
   .specs li::first-letter { text-transform: uppercase; }
-  .specs li:not(:last-child)::after { content: '·'; margin-left: var(--s-4); color: var(--orange); }
-  .small { font-size: var(--fs-xs); color: var(--muted); margin: var(--s-3) 0 0; }
 
-  :global(.gplace) { margin-top: var(--s-7); }
+  .nearby ul { list-style: none; padding: 0; margin: 0; border-top: var(--rule); }
+  .nearby li { position: relative; border-bottom: var(--rule); }
+  .away { position: absolute; z-index: 1; right: 0; top: 0; padding: 4px 8px; background: var(--orange); color: var(--ink); font-size: var(--fs-xs); font-weight: 700; pointer-events: none; }
+  .more { display: flex; min-height: var(--tap); align-items: center; margin-top: var(--s-3); font-weight: 700; }
 
-  .sources summary { cursor: pointer; font-size: var(--fs-sm); color: var(--muted); min-height: 44px; display: flex; align-items: center; }
-  .sources ul { list-style: none; padding: 0; margin: var(--s-3) 0 var(--s-4); display: grid; gap: var(--s-1); font-size: var(--fs-sm); }
+  .sources { margin-top: var(--s-7); border-top: var(--rule); }
+  .sources summary { cursor: pointer; font-size: var(--fs-sm); font-weight: 600; min-height: 48px; display: flex; align-items: center; }
+  .sources ul { list-style: none; padding: 0; margin: var(--s-2) 0 var(--s-3); display: grid; gap: var(--s-1); font-size: var(--fs-sm); }
   .sources li { padding-block: 5px; line-height: 1.45; }
+  .sources li a { display: inline-block; padding-block: 8px; margin-block: -8px; }
   .sources li span { color: var(--muted); font-size: var(--fs-xs); }
-  .verified { margin: 0; font-size: var(--fs-sm); }
+  .small { font-size: var(--fs-xs); color: var(--muted); margin: var(--s-3) 0 0; }
   .sources :global(.notice) { margin-top: var(--s-3); }
 
-
-  .nearby ul { list-style: none; padding: 0; margin: 0; display: grid; gap: var(--s-3); }
-  .nearby li { display: grid; gap: var(--s-1); }
-  .away { font-size: var(--fs-xs); font-weight: 600; color: var(--orange-text); letter-spacing: .04em; }
-  .more { display: inline-flex; min-height: var(--tap); align-items: center; margin-top: var(--s-3); font-weight: 600; }
-
   @media (min-width: 64rem) {
-    .hero img, .hero-fallback { aspect-ratio: 21 / 9; }
-    .sheet { max-width: 46rem; }
+    .slides li, .slides li:not(:only-child), .slides li:last-child:not(:only-child) { width: 42%; }
+    .slides li:only-child { width: 100%; }
+    .slides li:only-child img { aspect-ratio: 21 / 9; }
+    .sheet > .wrap, .sheet > section > .wrap, .sheet > .block { max-width: 46rem; }
   }
 </style>

@@ -20,6 +20,8 @@ if (!isPublishedLang(lang)) return new Response(null, { status: 404 });
       <tr><td>Favoris, visites, notes et photos de visite, badges</td><td>Votre passeport et votre collection</td><td>Exécution du service demandé (6.1.b)</td></tr>
       <tr><td>Position ponctuelle lors d'une visite (si vous l'acceptez)</td><td>Confirmer une visite à moins de 150 m du café. Seul le résultat (« confirmée » ou « déclarée ») est gardé, jamais la position</td><td>Consentement (6.1.a), donné dans le navigateur</td></tr>
       <tr><td>Revendication : rôle, e-mail professionnel, preuve ou justificatif</td><td>Vérifier que vous gérez l'établissement</td><td>Exécution du service demandé (6.1.b) et intérêt légitime à éviter les usurpations (6.1.f)</td></tr>
+      <tr><td>Cookie <code>wc_like</code> : identifiant aléatoire, posé seulement quand vous aimez un café sans être connecté, gardé un an. Nous n'en conservons qu'une empreinte chiffrée (hachage)</td><td>Compter un seul « j'aime » par personne et vous permettre de le retirer</td><td>Intérêt légitime (6.1.f) ; cookie strictement nécessaire à la fonction que vous utilisez</td></tr>
+      <tr><td>Pseudo, choix du profil public, woffees, avis et leurs signalements</td><td>Profil public, classement, boutique d'offres, avis sur les cafés</td><td>Exécution du service demandé (6.1.b)</td></tr>
       <tr><td>Cookie de session, adresse IP et navigateur liés à la session, journal des modifications de fiches</td><td>Sécurité, prévention des abus, traçabilité des modifications</td><td>Intérêt légitime (6.1.f)</td></tr>
     </tbody>
   </table>
@@ -27,7 +29,8 @@ if (!isPublishedLang(lang)) return new Response(null, { status: 404 });
 
   <h2>Durées de conservation</h2>
   <ul>
-    <li>Compte, favoris, visites, notes, photos de visite et badges : jusqu'à la suppression de votre compte.</li>
+    <li>Compte, favoris, visites, notes, photos de visite, badges, woffees et avis : jusqu'à la suppression de votre compte.</li>
+    <li>Cookie <code>wc_like</code> : un an ; il disparaît si vous effacez vos cookies (vos « j'aime » anonymes restent comptés, sans lien avec vous).</li>
     <li>Justificatifs de revendication : supprimés 90 jours après la décision.</li>
     <li>Sessions : jusqu'à leur expiration ou votre déconnexion. Liens de connexion par e-mail : 15 minutes.</li>
     <li>Journaux techniques : minimaux (sans position ni note), conservés quelques jours par l'hébergeur.</li>

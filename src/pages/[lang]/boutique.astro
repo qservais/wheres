@@ -1,0 +1,165 @@
+---
+import { env } from 'cloudflare:workers';
+import Base from '../../layouts/Base.astro';
+import { getDb } from '../../db/client';
+import { activeOffers, myRedemptions } from '../../domain/shop';
+import { balance, WOFFEE_RULES } from '../../domain/woffees';
+import { isPublishedLang } from '../../lib/i18n';
+
+const { lang } = Astro.params;
+if (!isPublishedLang(lang)) return new Response(null, { status: 404 });
+Astro.response.headers.set('cache-control', 'private, no-store');
+const db = getDb(env);
+const user = Astro.locals.user;
+const [offers, solde, mine] = await Promise.all([activeOffers(db), user ? balance(db, user.id) : null, user ? myRedemptions(db, user.id) : []]);
+
+const self = `/${lang}/boutique/`;
+const login = `/${lang}/connexion/?next=${encodeURIComponent(self)}`;
+const ticket = mine.find((r) => r.id === Astro.url.searchParams.get('echange'));
+const error = Astro.url.searchParams.get('erreur');
+const open = mine.filter((r) => !r.usedAt && r.id !== ticket?.id);
+const cafeOf = new Map(offers.map((o) => [o.cafeId, o.cafeName]));
+const R = WOFFEE_RULES;
+const rules = [
+  [`+${R.firstConfirmedVisit}`, 'Première visite confirmée sur place d’un café'],
+  [`+${R.repeatConfirmedVisit}`, 'Nouvelle visite confirmée du même café, un autre jour'],
+  [`+${R.declaredVisit}`, 'Visite consignée sans confirmation'],
+  [`+${R.firstReview}`, 'Premier avis sur un café'],
+  [`+${R.badge}`, 'Chaque timbre obtenu'],
+];
+const until = (d: Date) => d.toLocaleDateString('fr-BE', { day: 'numeric', month: 'long', timeZone: 'Europe/Brussels' });
+---
+<Base lang={lang} title="Boutique" description="Échangez vos woffees contre les offres des cafés partenaires." canonical={new URL(self, Astro.site).href}>
+  <div class="shop">
+    <header class="wrap head">
+      <h1>Boutique</h1>
+      <p class="lede">Vos visites rapportent des woffees. Les cafés partenaires les échangent contre un café, une viennoiserie, un sachet de grains.</p>
+      {user ? (
+        <p class="purse"><img src="/brand/w-cream.svg" alt="" width="28" height="19" /><span><b>{solde}</b> woffees</span><a href={`/${lang}/passport/#releve`}>Relevé</a></p>
+      ) : (
+        <p class="purse anon"><a href={login}>Connectez-vous</a> pour voir votre solde.</p>
+      )}
+    </header>
+
+    {error && <p class="wrap msg err" role="alert">{error}</p>}
+
+    {ticket && (
+      <section class="wrap" aria-labelledby="ticket-t">
+        <div class="ticket big" role="status">
+          <p class="t-k" id="ticket-t">À montrer au comptoir</p>
+          <p class="t-title">{ticket.title}</p>
+          <p class="code" aria-label={`Code ${ticket.code.split('').join(' ')}`}>{ticket.code}</p>
+          <p class="t-k">Valable une fois. Le café le valide devant vous.</p>
+        </div>
+      </section>
+    )}
+
+    {offers.length > 0 ? (
+      <section class="wrap block" aria-labelledby="offres">
+        <h2 id="offres">Offres</h2>
+        <ul class="offers">
+          {offers.map((o) => {
+            const short = solde !== null && solde < o.cost;
+            return (
+              <li class="ticket">
+                <div class="t-main">
+                  <a class="t-cafe" href={`/${lang}/belgique/${o.citySlug}/${o.cafeSlug}/`}>{o.cafeName}</a>
+                  <p class="t-title">{o.title}</p>
+                  {o.description && <p class="t-desc">{o.description}</p>}
+                  <p class="t-k">{o.stock} restant{o.stock > 1 ? 's' : ''}{o.endsAt && ` · jusqu’au ${until(o.endsAt)}`}</p>
+                </div>
+                <div class="t-stub">
+                  <span class="cost">{o.cost}<small>woffees</small></span>
+                  {user ? (
+                    <form method="post" action="/api/shop/redeem/">
+                      <input type="hidden" name="offerId" value={o.id} />
+                      <input type="hidden" name="next" value={self} />
+                      <button class="btn btn-cta" type="submit" disabled={short}>{short ? `Encore ${o.cost - (solde ?? 0)}` : 'Échanger'}</button>
+                    </form>
+                  ) : <a class="btn btn-cta" href={login}>Échanger</a>}
+                </div>
+              </li>
+            );
+          })}
+        </ul>
+      </section>
+    ) : (
+      <section class="wrap block soon" aria-labelledby="soon">
+        <h2 id="soon">Les cafés partenaires arrivent</h2>
+        <p>Les premières offres arrivent à Liège. D’ici là, vos woffees s’accumulent : rien ne se perd.</p>
+      </section>
+    )}
+
+    {open.length > 0 && (
+      <section class="wrap block" aria-labelledby="codes">
+        <h2 id="codes">Mes codes</h2>
+        <ul class="codes">
+          {open.map((r) => <li><span>{r.title}{cafeOf.get(r.cafeId) && ` · ${cafeOf.get(r.cafeId)}`}</span><b>{r.code}</b></li>)}
+        </ul>
+      </section>
+    )}
+
+    <section class="wrap block" aria-labelledby="gagner">
+      <h2 id="gagner">Gagner des woffees</h2>
+      <table class="rules">
+        <tbody>{rules.map(([n, what]) => <tr><td>{n}</td><th scope="row">{what}</th></tr>)}</tbody>
+      </table>
+      <p class="small">Un café rapporte au plus une fois par jour. Un « j’aime » ne rapporte rien. Supprimer une visite ou un avis annule ses woffees.</p>
+    </section>
+  </div>
+</Base>
+
+<style>
+  .shop { padding-bottom: var(--s-7); }
+  .head { padding-block: var(--s-5) var(--s-4); display: grid; gap: var(--s-4); }
+  h1 { font-size: var(--fs-hero); }
+  .lede { margin: 0; max-width: 34rem; font-size: 1.125rem; }
+  .purse { margin: 0; display: flex; align-items: center; gap: var(--s-3); padding: var(--s-3) var(--s-4); background: var(--forest); color: var(--paper); }
+  .purse img { width: 28px; height: auto; }
+  .purse b { font: 400 2.5rem/1 var(--font-display); font-variant-numeric: tabular-nums; margin-right: 6px; }
+  .purse a { margin-left: auto; color: var(--paper); font-weight: 700; font-size: var(--fs-sm); }
+  .purse.anon { background: transparent; color: var(--ink); border: var(--rule); }
+  .purse.anon a { margin: 0; color: var(--ink); }
+  .msg { padding: var(--s-3) var(--s-4); font-weight: 600; }
+  .msg.err { background: var(--ink); color: var(--paper); }
+  .block { margin-top: var(--s-7); }
+  h2 { font-size: var(--fs-xl); margin-bottom: var(--s-4); }
+
+  /* Tickets : talon détachable, encoches rondes sur la ligne pointillée. */
+  .ticket {
+    --notch: radial-gradient(circle at 0 0, #0000 10px, #000 10.5px) top left, radial-gradient(circle at 0 100%, #0000 10px, #000 10.5px) bottom left;
+    position: relative; background: color-mix(in oklab, var(--paper) 55%, white); border: var(--rule);
+  }
+  .offers { list-style: none; padding: 0; margin: 0; display: grid; gap: var(--s-4); }
+  .offers .ticket { display: grid; grid-template-columns: 1fr 7.5rem; }
+  .t-main { display: grid; gap: 6px; padding: var(--s-4); align-content: start; }
+  .t-stub { display: grid; gap: var(--s-3); align-content: space-between; justify-items: stretch; padding: var(--s-4) var(--s-3); border-left: 2px dashed var(--ink); background: var(--orange); }
+  .t-stub .btn { width: 100%; padding: 0 var(--s-2); min-height: 44px; font-size: var(--fs-sm); background: var(--ink); color: var(--paper); border-color: var(--ink); }
+  .t-stub .btn:hover { background: var(--paper); color: var(--ink); }
+  .t-stub .btn:disabled { background: transparent; color: var(--ink); cursor: not-allowed; font-size: var(--fs-xs); }
+  .cost { display: grid; font: 400 3rem/.9 var(--font-display); font-variant-numeric: tabular-nums; text-align: center; }
+  .cost small { font: 700 var(--fs-xs)/1.2 var(--font-ui); }
+  .t-cafe { font-size: var(--fs-sm); font-weight: 700; }
+  .t-title { margin: 0; font: 400 1.75rem/1 var(--font-display); text-transform: uppercase; }
+  .t-desc { margin: 0; font-size: var(--fs-sm); }
+  .t-k { margin: 0; font-size: var(--fs-xs); font-weight: 600; }
+
+  .ticket.big { display: grid; gap: var(--s-3); justify-items: center; text-align: center; margin-top: var(--s-4); padding: var(--s-5) var(--s-4); background: var(--ink); color: var(--paper); border-color: var(--ink); animation: issue .5s var(--ease-out) both; }
+  .ticket.big .t-title { color: var(--paper); }
+  .code { margin: 0; padding: var(--s-3) var(--s-4); background: var(--orange); color: var(--ink); font: 400 clamp(3rem, 1.5rem + 8vw, 4.5rem)/1 var(--font-display); letter-spacing: .06em; font-variant-numeric: tabular-nums; }
+  @keyframes issue { from { clip-path: inset(0 0 100% 0); } }
+
+  .soon { padding: var(--s-5) var(--s-4); border: var(--rule); background: repeating-linear-gradient(-45deg, transparent 0 12px, color-mix(in oklab, var(--orange) 14%, transparent) 12px 13px); }
+  .soon h2 { margin-bottom: var(--s-3); }
+  .soon p { margin: 0; max-width: 32rem; }
+
+  .codes { list-style: none; padding: 0; margin: 0; border-top: var(--rule); }
+  .codes li { display: flex; justify-content: space-between; align-items: center; gap: var(--s-3); min-height: 56px; border-bottom: var(--rule); font-size: var(--fs-sm); }
+  .codes b { font: 400 1.5rem/1 var(--font-display); letter-spacing: .05em; }
+
+  .rules { width: 100%; border-collapse: collapse; border-top: var(--rule); }
+  .rules td, .rules th { padding: var(--s-3) 0; border-bottom: var(--rule); text-align: left; vertical-align: baseline; }
+  .rules td { width: 4.5rem; font: 400 1.75rem/1 var(--font-display); color: var(--forest); }
+  .rules th { font-weight: 500; font-size: var(--fs-sm); }
+  .small { font-size: var(--fs-xs); color: var(--muted); margin: var(--s-3) 0 0; }
+</style>

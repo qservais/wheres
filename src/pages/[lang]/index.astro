@@ -2,8 +2,9 @@
 import { env } from 'cloudflare:workers';
 import Base from '../../layouts/Base.astro';
 import CafeCard from '../../components/CafeCard.astro';
+import PhotoCredit from '../../components/PhotoCredit.astro';
 import { getDb } from '../../db/client';
-import { enviesFor, listCities, listPublishedCafes } from '../../domain/cafes';
+import { enviesFor, listCities, listPublishedCafes, photoUrl } from '../../domain/cafes';
 import { isPublishedLang } from '../../lib/i18n';
 import { jsonLdWebSite } from '../../lib/seo';
 
@@ -20,80 +21,98 @@ const liege = cities.find((c) => c.slug === 'liege');
 const envies = enviesFor(cafes.filter((c) => c.citySlug === 'liege'));
 const canonical = new URL(`/${lang}/`, Astro.site).href;
 const user = Astro.locals.user;
+const liegeCafes = cafes.filter((c) => c.citySlug === 'liege');
+const cover = liegeCafes.find((c) => c.photo && !picks.slice(0, 2).includes(c)) ?? liegeCafes.find((c) => c.photo);
+const cityHref = liege ? `/${lang}/${liege.countrySlug}/${liege.slug}/` : `/${lang}/explore/`;
+// Grille paire : un nombre impair laisserait une case vide.
+const grid = picks.slice(0, picks.length - (picks.length % 2));
 ---
 <Base
   lang={lang}
   title="Where's Coffee? — les meilleurs cafés, ville par ville"
-  description="Un guide éditorial indépendant des meilleurs cafés et coffee shops, ville par ville. On commence par Liège : 32 adresses sourcées, une carte et un passeport pour vos visites."
+  description="Un guide indépendant des meilleurs cafés et coffee shops, ville par ville. On commence par Liège : une carte, des photos et un passeport pour vos visites."
   canonical={canonical}
   jsonLd={[jsonLdWebSite()]}
 >
-  <section class="hero wrap" aria-labelledby="hero-title">
-    <p class="eyebrow">Guide indépendant · ville par ville</p>
-    <h1 id="hero-title">Trouvez votre prochain café préféré.</h1>
-    <p class="lede">Les adresses où l’on boit bien, ville par ville. Et un passeport pour collectionner vos visites.</p>
+  <section class="hero" aria-labelledby="hero-title">
+    <h1 id="hero-title" class="wrap">Trouvez votre prochain café préféré.</h1>
+    <p class="lede wrap">Les adresses où l’on boit bien, ville par ville. Et un passeport pour collectionner vos visites.</p>
 
     <form class="search" action={`/${lang}/explore/`} method="get" role="search">
       <label for="q" class="visually-hidden">Chercher une ville ou un café</label>
-      <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="6.5" /><path d="m16 16 4.5 4.5" /></svg>
+      <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="square"><circle cx="11" cy="11" r="6.5" /><path d="m16 16 4.5 4.5" /></svg>
       <input id="q" name="q" type="search" placeholder="Chercher une ville" autocomplete="off" enterkeyhint="search" list="villes" />
       <datalist id="villes">{cities.map((c) => <option value={c.nameFr} />)}</datalist>
       <button type="submit" class="visually-hidden">Rechercher</button>
     </form>
 
-    <a class="btn btn-cta nearby" href={`/${lang}/explore/`} data-nearby>
-      <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s-6.5-5.6-6.5-11a6.5 6.5 0 0 1 13 0c0 5.4-6.5 11-6.5 11z" /><circle cx="12" cy="10" r="2.3" /></svg>
-      <span data-nearby-label>Autour de moi</span>
-    </a>
-    <p class="hint" data-nearby-hint role="status"></p>
-  </section>
-
-  <section class="cities wrap" aria-labelledby="cities-title">
-    <div class="section-head">
-      <h2 id="cities-title">Explorer par ville</h2>
-    </div>
-    {liege && (
-      <a class="city" href={`/${lang}/${liege.countrySlug}/${liege.slug}/`}>
-        <img class="city-stamp" src="/brand/stamp-liege.svg" alt="" width="120" height="120" />
-        <span class="eyebrow">{liege.countryName}</span>
-        <span class="city-name">{liege.nameFr}</span>
-        <span class="city-note">{count('liege')} adresses · le guide complet</span>
-        <span class="arrow" aria-hidden="true">→</span>
+    <div class="go">
+      <a class="go-cell near" href={`/${lang}/explore/`} data-nearby>
+        <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M12 21s-6.5-5.6-6.5-11a6.5 6.5 0 0 1 13 0c0 5.4-6.5 11-6.5 11z" /><circle cx="12" cy="10" r="2.3" /></svg>
+        <span data-nearby-label>Autour de moi</span>
       </a>
-    )}
-    <p class="soon">Maastricht et Bruxelles suivront.</p>
+      <a class="go-cell dice" href={`${cityHref}?hasard`} rel="nofollow">
+        <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="4" width="16" height="16" /><circle cx="9" cy="9" r="1.2" fill="currentColor" /><circle cx="15" cy="15" r="1.2" fill="currentColor" /><circle cx="15" cy="9" r="1.2" fill="currentColor" /><circle cx="9" cy="15" r="1.2" fill="currentColor" /></svg>
+        <span>Un café au hasard</span>
+      </a>
+    </div>
+    <p class="hint wrap" data-nearby-hint role="status"></p>
   </section>
 
-  {picks.length > 0 && (
-    <section class="picks" aria-labelledby="picks-title">
-      <div class="wrap section-head">
-        <h2 id="picks-title">À Liège, en ce moment</h2>
-        <a href={`/${lang}/belgique/liege/`} class="see-all">Tout voir</a>
+  {liegeCafes.length > 0 && (
+    <div class="marquee" aria-hidden="true">
+      <div class="track">
+        {[0, 1].map(() => <span class="run">{liegeCafes.map((c) => <span>{c.name}<i></i></span>)}</span>)}
       </div>
-      <ul class="rail" role="list">
-        {picks.map((c, i) => <li><CafeCard cafe={c} href={`/${lang}/${c.countrySlug}/${c.citySlug}/${c.slug}/`} variant="rail" eager={i < 2} /></li>)}
+    </div>
+  )}
+
+  {liege && (
+    <section class="city-sec" aria-labelledby="cities-title">
+      <h2 id="cities-title" class="visually-hidden">Explorer par ville</h2>
+      <a class="city" href={cityHref}>
+        {cover?.photo && <img class="reveal-img" src={photoUrl(cover.photo)} alt="" width="800" height="1000" loading="lazy" decoding="async" />}
+        <span class="city-txt">
+          <span class="city-name">{liege.nameFr}</span>
+          <span class="city-note">{count('liege')} cafés · {liege.countryName}</span>
+        </span>
+        <span class="arrow" aria-hidden="true"><svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M4 12h15M13 6l6 6-6 6" /></svg></span>
+      </a>
+      {cover?.photo && <div class="wrap cover-credit"><PhotoCredit photo={cover.photo} /></div>}
+      <p class="soon wrap">Maastricht et Bruxelles suivront.</p>
+    </section>
+  )}
+
+  {grid.length > 0 && (
+    <section class="picks" aria-labelledby="picks-title">
+      <div class="head wrap reveal">
+        <h2 id="picks-title">À Liège, en ce moment</h2>
+        <a href={cityHref} class="see-all">Tout voir</a>
+      </div>
+      <ul class="grid" role="list">
+        {grid.map((c, i) => <li><CafeCard cafe={c} href={`/${lang}/${c.countrySlug}/${c.citySlug}/${c.slug}/`} variant="rail" eager={i < 2} morph /></li>)}
       </ul>
     </section>
   )}
 
   {envies.length > 0 && (
-    <section class="envies wrap" aria-labelledby="envies-title">
-      <h2 id="envies-title">Selon l'envie</h2>
+    <section class="envies" aria-labelledby="envies-title">
+      <h2 id="envies-title" class="wrap reveal">Selon l'envie</h2>
       <ul role="list">
         {envies.map((e) => (
-          <li><a href={`/${lang}/belgique/liege/#${e.slug}`}><span>{e.title}</span><span class="n">{e.cafes.length}</span></a></li>
+          <li><a href={`${cityHref}#${e.slug}`}><span>{e.title}</span><span class="n">{e.cafes.length}</span></a></li>
         ))}
       </ul>
     </section>
   )}
 
-  <section class="passport wrap" aria-labelledby="passport-title">
-    <div>
+  <section class="passport" aria-labelledby="passport-title">
+    <div class="wrap pp">
+      <img class="pp-stamp" src="/brand/stamp-liege.svg" alt="" width="132" height="132" loading="lazy" />
       <h2 id="passport-title">Votre passeport café</h2>
-      <p>Chaque visite consignée devient un tampon. Une ville complète, un carnet qui se remplit.</p>
-      <a class="btn btn-forest" href={user ? `/${lang}/passport/` : `/${lang}/connexion/?next=${encodeURIComponent(`/${lang}/passport/`)}`}>{user ? 'Ouvrir mon passeport' : 'Créer mon passeport'}</a>
+      <p>Chaque visite devient un tampon. Une ville complète, un carnet qui se remplit.</p>
+      <a class="btn pp-btn" href={user ? `/${lang}/passport/` : `/${lang}/connexion/?next=${encodeURIComponent(`/${lang}/passport/`)}`}>{user ? 'Ouvrir mon passeport' : 'Créer mon passeport'}</a>
     </div>
-    <span class="stamp" aria-hidden="true"></span>
   </section>
 </Base>
 
@@ -122,106 +141,101 @@ const user = Astro.locals.user;
 </script>
 
 <style>
-  .hero { padding-block: var(--s-5) var(--s-6); }
-  .hero h1 {
-    font-size: var(--fs-hero);
-    font-weight: 800;
-    margin-block: var(--s-3) var(--s-4);
-    max-width: 11ch;
-  }
-  .lede { font-size: var(--fs-md); color: var(--muted); max-width: 34ch; margin: 0 0 var(--s-6); }
+  .hero { padding-top: var(--s-5); }
+  .hero h1 { font-size: var(--fs-hero); line-height: 1.02; }
+  .hero h1 { animation: slam .7s var(--ease-out) both; }
+  @keyframes slam { from { clip-path: inset(0 0 100% 0); translate: 0 .4em; } to { clip-path: inset(0 0 -10% 0); } }
+  .lede { font-size: var(--fs-md); max-width: 34ch; margin-block: var(--s-4) var(--s-5); }
 
   .search {
     display: flex; align-items: center; gap: var(--s-3);
-    min-height: 56px; padding: 0 var(--s-5);
-    background: var(--paper); color: var(--forest);
-    border-radius: var(--radius-pill);
-    box-shadow: inset 0 0 0 1.5px var(--line), var(--shadow);
+    min-height: 60px; padding: 0 var(--gutter);
+    border-block: var(--rule); background: var(--paper-hi);
   }
-  .search:focus-within { box-shadow: inset 0 0 0 2px var(--forest), var(--shadow); }
+  .search:focus-within { outline: 3px solid var(--orange); outline-offset: -3px; }
   .search svg { flex: none; }
   .search input {
-    flex: 1; min-width: 0; min-height: 54px;
-    border: 0; background: none; outline: none;
-    font: 500 var(--fs-md) var(--font-ui); color: var(--espresso);
+    flex: 1; min-width: 0; min-height: 58px; border: 0; background: none; outline: none;
+    font: 500 var(--fs-md) var(--font-ui); color: var(--ink);
   }
   .search input::placeholder { color: var(--muted); }
 
-  .nearby { width: 100%; min-height: 56px; margin-top: var(--s-3); }
-  .hint { font-size: var(--fs-xs); color: var(--muted); margin: var(--s-3) var(--s-2) 0; }
+  .go { display: grid; grid-template-columns: 1fr 1fr; border-bottom: var(--rule); }
+  .go-cell {
+    display: flex; flex-direction: column; justify-content: space-between; gap: var(--s-4);
+    min-height: 7.5rem; padding: var(--s-3) var(--s-4) var(--s-4);
+    font-family: var(--font-display); font-size: 1.625rem; line-height: .95; text-transform: uppercase; text-decoration: none;
+    transition: background-color .12s ease, color .12s ease;
+  }
+  .go-cell:active { transform: translate(2px, 2px); }
+  .near { background: var(--orange); color: var(--ink); }
+  .dice { border-left: var(--rule); color: var(--ink); }
+  .go-cell:hover { background: var(--ink); color: var(--paper); }
+  .hint { font-size: var(--fs-sm); margin: var(--s-3) auto 0; }
+  .hint:empty { display: none; }
 
-  .section-head { display: flex; align-items: baseline; justify-content: space-between; margin-bottom: var(--s-4); }
-  .section-head h2, .passport h2 { font-size: var(--fs-xl); font-weight: 750; }
+  .marquee { margin-top: var(--s-6); background: var(--ink); color: var(--paper); overflow: hidden; border-block: var(--rule); }
+  .track { display: flex; width: max-content; animation: marquee 60s linear infinite; }
+  .marquee:hover .track { animation-play-state: paused; }
+  .run { display: flex; }
+  .run > span { display: inline-flex; align-items: center; font: 400 1.75rem/1 var(--font-display); text-transform: uppercase; padding-block: .6rem; white-space: nowrap; }
+  .run i { display: inline-block; width: .55em; height: .55em; margin-inline: .6em; background: var(--orange); rotate: 45deg; }
+  @keyframes marquee { to { translate: -50% 0; } }
 
   .city {
-    position: relative; display: grid; gap: var(--s-1);
-    padding: var(--s-6) var(--s-5) var(--s-5);
-    min-height: 11rem; align-content: end;
-    border-radius: var(--radius-lg);
-    background:
-      radial-gradient(120% 90% at 100% 0%, color-mix(in oklab, var(--forest) 70%, var(--cream)) 0%, transparent 60%),
-      var(--forest);
-    color: var(--cream); text-decoration: none; overflow: hidden;
+    position: relative; display: grid; align-content: end; min-height: 26rem; overflow: hidden;
+    background: var(--forest); color: var(--paper); text-decoration: none;
   }
-  .city .eyebrow { color: color-mix(in oklab, var(--cream) 78%, var(--forest)); }
-  .city-name {
-    font-family: var(--font-display); font-variation-settings: var(--display-axes);
-    font-size: 2.75rem; font-weight: 800; line-height: 1; letter-spacing: -0.02em;
-  }
-  .city-note { font-size: var(--fs-sm); color: color-mix(in oklab, var(--cream) 85%, var(--forest)); }
+  .city img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; transition: scale .6s var(--ease-out); }
+  .city::after { content: ''; position: absolute; inset: 40% 0 0; background: linear-gradient(transparent, rgb(20 20 16 / .82)); }
+  .city:hover img { scale: 1.04; }
+  .city-txt { position: relative; z-index: 1; display: grid; padding: var(--gutter); padding-right: 5rem; }
+  .city-name { font: 400 clamp(5.5rem, 3rem + 14vw, 9rem)/.82 var(--font-display); text-transform: uppercase; }
+  .city-note { font-weight: 600; margin-top: var(--s-2); }
   .arrow {
-    position: absolute; right: var(--s-5); bottom: var(--s-5);
-    display: grid; place-items: center; width: 44px; height: 44px;
-    border-radius: 50%; background: var(--cream); color: var(--forest); font-size: 1.25rem;
-    transition: transform .2s ease;
+    position: absolute; z-index: 1; right: var(--gutter); bottom: var(--gutter);
+    display: grid; place-items: center; width: 56px; height: 56px; background: var(--orange); color: var(--ink);
+    transition: translate .2s var(--ease-out);
   }
-  .city:hover .arrow { transform: translateX(3px); }
-  .soon { font-size: var(--fs-sm); color: var(--muted); margin: var(--s-3) var(--s-2) 0; }
+  .city:hover .arrow { translate: 4px 0; }
+  .cover-credit { margin-top: var(--s-2); }
+  .soon { font-size: var(--fs-sm); margin: var(--s-2) auto 0; }
 
-  .passport {
-    display: grid; grid-template-columns: 1fr auto; gap: var(--s-4); align-items: center;
-    margin-block: var(--s-7) var(--s-6);
-    padding: var(--s-5);
-    border-radius: var(--radius-lg);
-    background: var(--paper);
-    box-shadow: inset 0 0 0 1px var(--line);
-  }
-  .passport p { margin: var(--s-2) 0 0; color: var(--muted); font-size: var(--fs-sm); }
-  .stamp {
-    width: 84px; height: 84px; border-radius: 50%;
-    border: 2px dashed color-mix(in oklab, var(--forest) 55%, transparent);
-    background: url('/brand/w.svg') center / 46% no-repeat;
-    transform: rotate(-8deg);
-  }
-
-  .city-stamp { position: absolute; right: -0.75rem; top: -0.5rem; width: 8.5rem; height: auto; opacity: .28; filter: brightness(0) invert(1); }
-  .see-all { font-weight: 600; font-size: var(--fs-sm); min-height: var(--tap); display: inline-flex; align-items: center; }
   .picks { margin-top: var(--s-7); }
-  .rail {
-    list-style: none; margin: 0; padding: 0 var(--gutter) var(--s-2);
-    display: flex; gap: var(--s-3); overflow-x: auto; scroll-snap-type: x mandatory; scroll-padding-inline: var(--gutter); scrollbar-width: none;
+  .head { display: flex; align-items: flex-end; justify-content: space-between; gap: var(--s-3); margin-bottom: var(--s-4); }
+  .head h2, .envies h2, .passport h2 { font-size: var(--fs-xl); }
+  .see-all { flex: none; font-weight: 700; min-height: var(--tap); display: inline-flex; align-items: center; }
+  .grid {
+    list-style: none; margin: 0; padding: 0;
+    display: grid; grid-template-columns: repeat(2, 1fr); gap: 1px; background: var(--ink); border-block: var(--rule);
   }
-  .rail::-webkit-scrollbar { display: none; }
-  .rail li { display: flex; }
+  .grid li { display: grid; }
+
   .envies { margin-top: var(--s-7); }
-  .envies h2 { font-size: var(--fs-xl); font-weight: 750; margin-bottom: var(--s-4); }
-  .envies ul { list-style: none; padding: 0; margin: 0; display: grid; }
+  .envies h2 { margin-bottom: var(--s-4); }
+  .envies ul { list-style: none; padding: 0; margin: 0; border-top: var(--rule); }
+  .envies li { border-bottom: var(--rule); }
   .envies a {
-    display: flex; justify-content: space-between; align-items: baseline; gap: var(--s-3);
-    min-height: 56px; padding: var(--s-3) var(--s-1); border-top: 1px solid var(--line);
-    text-decoration: none; color: var(--forest);
-    font-family: var(--font-display); font-variation-settings: 'SOFT' 100, 'opsz' 36; font-size: 1.375rem; font-weight: 600;
+    display: flex; justify-content: space-between; align-items: center; gap: var(--s-3);
+    min-height: 64px; padding: var(--s-2) var(--gutter); text-decoration: none;
+    font: 400 1.75rem/1 var(--font-display); text-transform: uppercase;
+    transition: background-color .12s ease, color .12s ease, padding .2s var(--ease-out);
   }
-  .envies li:last-child a { border-bottom: 1px solid var(--line); }
-  .envies a:hover span:first-child { text-decoration: underline; text-decoration-thickness: 1.5px; }
-  .envies .n { font: 600 var(--fs-xs)/1 var(--font-ui); color: var(--orange-text); letter-spacing: .06em; }
-  .passport .btn { margin-top: var(--s-4); white-space: nowrap; }
+  .envies a:hover { background: var(--ink); color: var(--paper); padding-left: calc(var(--gutter) + var(--s-3)); }
+  .envies .n { font: 700 var(--fs-sm)/1 var(--font-ui); min-width: 2.5rem; padding: 6px 8px; text-align: center; border: 1px solid currentColor; }
+
+  .passport { margin-top: var(--s-7); background: var(--forest); color: var(--paper); }
+  .pp { position: relative; display: grid; gap: var(--s-3); padding-block: var(--s-7); }
+  .passport h2 { color: var(--paper); padding-right: 7.5rem; }
+  .passport p { margin: 0; max-width: 30ch; }
+  .pp-stamp { position: absolute; right: 0; top: var(--s-6); width: 7rem; rotate: -12deg; filter: brightness(0) invert(.92); opacity: .9; }
+  .pp-btn { justify-self: start; margin-top: var(--s-3); background: var(--paper); border-color: var(--paper); }
+  .pp-btn:hover { background: var(--orange); border-color: var(--orange); color: var(--ink); }
 
   @media (min-width: 48rem) {
-    .envies ul { grid-template-columns: 1fr 1fr; column-gap: var(--s-6); }
-    .hero { padding-block: var(--s-7) var(--s-8); }
-    .search { max-width: 30rem; }
-    .nearby { width: auto; }
-    .cities .city { max-width: 26rem; }
+    .grid { grid-template-columns: repeat(4, 1fr); }
+    .envies ul { display: grid; grid-template-columns: 1fr 1fr; }
+    .envies li:nth-child(odd) { border-right: var(--rule); }
+    .search { padding-inline: max(var(--gutter), (100% - var(--page-max)) / 2); }
   }
 </style>

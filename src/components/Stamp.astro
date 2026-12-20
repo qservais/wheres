@@ -4,6 +4,11 @@ import template from '../../public/brand/stamp-template.svg?raw';
 
 interface Props { city: string; country: string; date?: string; inked?: boolean; size?: number }
 const { city, country, date = '', inked = true, size = 120 } = Astro.props;
+// Carnet de voyage : chaque tampon a son encre et son angle, stables pour une ville donnée.
+const seed = [...city].reduce((n, ch) => n * 31 + ch.charCodeAt(0), 7) >>> 0;
+const inks = ['#143D25', '#9E4413', '#141410'];
+const ink = inks[seed % inks.length];
+const tilt = (seed % 17) - 8;
 const esc = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 const uid = `s${Math.random().toString(36).slice(2, 8)}`; // ids uniques : plusieurs tampons par page
 const svg = template
@@ -14,11 +19,14 @@ const svg = template
   .replace('{{CITY}}', esc(city.toLocaleUpperCase('fr')))
   .replace('{{COUNTRY}}', esc(country.toLocaleUpperCase('fr')))
   .replace('{{DATE}}', esc(date))
+  .replace(/#143D25/g, ink)
   .replace('<svg ', `<svg width="${size}" height="${size}" `);
 ---
-<span class:list={['stamp', { ghost: !inked }]} set:html={svg} />
+<span class:list={['stamp', { ghost: !inked }]} style={`--tilt:${tilt}deg`} set:html={svg} />
 
 <style>
-  .stamp { display: inline-block; line-height: 0; }
-  .ghost { opacity: 0.22; filter: grayscale(1); }
+  .stamp { display: inline-block; line-height: 0; rotate: var(--tilt, -6deg); mix-blend-mode: multiply; }
+  .stamp:not(.ghost) { animation: thump .5s var(--ease-out) both; animation-delay: .15s; }
+  .ghost { opacity: 0.16; filter: grayscale(1); rotate: 0deg; }
+  @keyframes thump { from { opacity: 0; scale: 1.35; } 60% { opacity: 1; scale: .96; } to { scale: 1; } }
 </style>

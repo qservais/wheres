@@ -1,0 +1,130 @@
+---
+// Timbre-poste de badge : bords dentelés, une couleur par famille, illustration propre (Perron pour Liège).
+// Obtenu : en couleur, légèrement de travers et oblitéré. À venir : gris, droit.
+import { badgeKind, type BadgeFamily } from '../domain/badges';
+
+interface Props {
+  id: string;
+  /** Titre principal du timbre (nom de ville pour un palier, quartier, thème, badge transversal). */
+  title: string;
+  /** Petite ligne sous le titre (palier, ville). */
+  sub?: string;
+  family: BadgeFamily;
+  held: boolean;
+  /** Largeur en px (hauteur = 1,28 ×). */
+  size?: number;
+}
+const { id, title, sub = '', family, held, size = 104 } = Astro.props;
+const kind = badgeKind(id);
+const theme = id.split(':')[2];
+const city = id.split(':')[1];
+const art =
+  family === 'ville' ? (city === 'liege' ? 'perron' : 'city')
+  : family === 'quartier' ? 'roofs'
+  : family === 'theme' ? (theme === 'torrefaction' ? 'bean' : theme === 'brunch' ? 'egg' : theme === 'matcha' ? 'bowl' : 'cup')
+  : kind === 'coffee-traveller' ? 'globe' : kind === 'hidden-gems' ? 'gem' : kind === 'espresso-explorer' ? 'compass' : 'cup';
+const tier = family === 'ville' ? kind : null;
+const uid = `b${Math.random().toString(36).slice(2, 8)}`;
+// Perforations : un trou tous les 8 unités sur le pourtour (viewBox 100 × 128).
+const holes: [number, number][] = [];
+for (let x = 2; x <= 98; x += 8) holes.push([x, 0], [x, 128]);
+for (let y = 8; y <= 120; y += 8) holes.push([0, y], [100, y]);
+const seed = [...id].reduce((n, ch) => n * 31 + ch.charCodeAt(0), 7) >>> 0;
+const tilt = held ? (seed % 7) - 3 : 0;
+const T = title.toLocaleUpperCase('fr');
+const titleSize = Math.min(17, 150 / Math.max(T.length, 1));
+const metal = tier === 'bronze' ? '#B87333' : tier === 'argent' ? '#C9C9C2' : tier === 'or' ? '#E0B12E' : tier === 'local-legend' ? 'var(--orange)' : null;
+---
+<svg class:list={['badge-stamp', family, { held }]} viewBox="0 0 100 128" width={size} height={Math.round(size * 1.28)}
+  style={`--tilt:${tilt}deg`} aria-hidden="true">
+  <defs>
+    <mask id={`${uid}-perf`}>
+      <rect width="100" height="128" fill="#fff" />
+      {holes.map(([x, y]) => <circle cx={x} cy={y} r="3" fill="#000" />)}
+    </mask>
+  </defs>
+  <g mask={`url(#${uid}-perf)`}>
+    <rect class="margin" width="100" height="128" />
+    <rect class="panel" x="7" y="7" width="86" height="114" />
+    <rect class="frame" x="10.5" y="10.5" width="79" height="107" />
+  </g>
+  <text class="value" x="86" y="22" text-anchor="end">50 W</text>
+  {metal && <circle cx="18" cy="19" r="4.5" fill={held ? metal : 'none'} class="metal" />}
+  <g class="art" transform="translate(20 22)">
+    {art === 'perron' && <>
+      <path d="M6 58h48M10 53h40M14 48h32" />
+      <path class="fill" d="M27 48V22h6v26z" />
+      <path d="M23 22h14M24 18h12" />
+      <ellipse class="fill" cx="30" cy="12" rx="3.6" ry="4.6" />
+      <path d="M30 1v5M27.5 3h5" />
+      <path d="M17 48c0-5 3-8 6-8M43 48c0-5-3-8-6-8" />
+    </>}
+    {art === 'city' && <path d="M4 58V30h10v28M14 58V16h14v42M28 58V26h12v32M40 58V36h14v22M2 58h56" />}
+    {art === 'roofs' && <>
+      <path d="M4 58V36l8-8 8 8v22M20 58V30l10-10 10 10v28M40 58V38l8-8 8 8v20M2 58h56" />
+      <path class="fill" d="M27 40h6v8h-6zM9 44h5v6H9zM46 44h5v6h-5z" />
+    </>}
+    {art === 'bean' && <>
+      <ellipse cx="30" cy="32" rx="16" ry="23" transform="rotate(28 30 32)" />
+      <path d="M38 12c-10 10 2 22-8 40" />
+    </>}
+    {art === 'egg' && <>
+      <path d="M14 30c-6-12 8-20 16-16 6-8 22-4 18 10 10 6 4 22-8 20-4 10-22 10-24 0-12 0-12-12-2-14z" />
+      <circle class="fill" cx="31" cy="32" r="7.5" />
+    </>}
+    {art === 'bowl' && <>
+      <path d="M8 34h44c0 12-9 20-22 20S8 46 8 34z" />
+      <path d="M22 54h16M30 6v16M25 8l2 14M35 8l-2 14M21 12l5 10M39 12l-5 10" />
+    </>}
+    {art === 'cup' && <>
+      <path d="M12 26h30v14a12 12 0 0 1-12 12h-6a12 12 0 0 1-12-12z" />
+      <path d="M42 30h4a5 5 0 0 1 0 10h-4M8 56h40M22 6c-3 4 3 7 0 12M31 6c-3 4 3 7 0 12" />
+    </>}
+    {art === 'globe' && <>
+      <circle cx="30" cy="32" r="22" />
+      <path d="M8 32h44M30 10c-10 10-10 34 0 44M30 10c10 10 10 34 0 44M12 20h36M12 44h36" />
+    </>}
+    {art === 'gem' && <path d="M12 22l8-12h20l8 12-18 30zM12 22h36M24 10l-4 12 10 30 10-30-4-12" />}
+    {art === 'compass' && <>
+      <circle cx="30" cy="32" r="22" />
+      <path class="fill" d="M30 14l5 18-5 18-5-18z" />
+      <path d="M30 4v6M30 54v6M2 32h6M52 32h6" />
+    </>}
+  </g>
+  <text class="title" x="50" y={sub ? 101 : 106} text-anchor="middle" style={`font-size:${titleSize}px`}>{T}</text>
+  {sub && <text class="sub" x="50" y="112" text-anchor="middle">{sub.toLocaleUpperCase('fr')}</text>}
+  {held && (
+    <g class="cancel">
+      <circle cx="74" cy="50" r="15" />
+      <circle cx="74" cy="50" r="11.5" />
+      <path d="M48 70q6-4 12 0t12 0t12 0t12 0M48 76q6-4 12 0t12 0t12 0t12 0M48 82q6-4 12 0t12 0t12 0t12 0" />
+    </g>
+  )}
+</svg>
+
+<style>
+  .badge-stamp {
+    --c: var(--stamp-off); --on: var(--paper);
+    display: block; overflow: visible; rotate: var(--tilt);
+    filter: drop-shadow(1px 1.5px 0 rgb(20 20 16 / .22));
+  }
+  .badge-stamp.held.ville { --c: var(--stamp-ville); }
+  .badge-stamp.held.quartier { --c: var(--stamp-quartier); --on: var(--ink); }
+  .badge-stamp.held.theme { --c: var(--stamp-theme); }
+  .badge-stamp.held.voyage { --c: var(--stamp-voyage); }
+  .badge-stamp:not(.held) { filter: none; }
+  .margin { fill: #FBF8F1; }
+  .panel { fill: var(--c); }
+  .frame { fill: none; stroke: var(--on); stroke-width: 1; opacity: .55; }
+  .art path, .art circle, .art ellipse { fill: none; stroke: var(--on); stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
+  .art .fill { fill: var(--on); }
+  .metal { stroke: var(--on); stroke-width: 1.4; }
+  text { fill: var(--on); }
+  .value { font: 700 8px var(--font-ui); }
+  .title { font-family: var(--font-display); }
+  .sub { font: 700 6.5px var(--font-ui); letter-spacing: .08em; }
+  /* Oblitération : encre posée par-dessus, un peu baveuse. */
+  .cancel { fill: none; stroke: var(--ink); stroke-width: 1.6; opacity: .5; mix-blend-mode: multiply; }
+  .held { animation: stamp-in .5s var(--ease-out) both; }
+  @keyframes stamp-in { from { opacity: 0; scale: 1.15; } }
+</style>

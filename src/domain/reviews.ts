@@ -1,0 +1,162 @@
+// Avis des membres : réservés à une visite confirmée, publiés tout de suite, masqués dès un signalement (file ops).
+import { and, desc, eq, isNull, sql } from 'drizzle-orm';
+import type { Db } from '../db/client';
+import { businessManagers, cafes, cities, reviewReplies, reviewReports, reviews, user, visits, woffeeLedger } from '../db/schema';
+import { ulid } from '../lib/id';
+import { logAudit } from './audit';
+import { NotFoundError, visibleCafe } from './collection';
+import { credit, reversalFor, WOFFEE_RULES } from './woffees';
+
+export const REVIEW_TAGS = ['espresso', 'filtre', 'calme-pour-travailler', 'brunch', 'terrasse', 'accueil', 'wifi', 'patisseries', 'vegetal', 'matcha'] as const;
+export const REVIEW_MAX = 280;
+export const REPLY_MAX = 500;
+
+export class ReviewError extends Error {
+  constructor(public status: 403 | 404 | 409 | 422, message: string) { super(message); }
+}
+
+const URL_RE = /https?:\/\/|www\.|\b[a-z0-9-]+\.(?:com|be|fr|net|org|eu|io|nl|lu|ch|app|info)\b/i;
+const EMAIL_RE = /[^\s@]+@[^\s@]+\.[^\s@]+/;
+const PHONE_RE = /(?:\+|\b)\d(?:[\s./-]?\d){7,}/;
+const INSULT_RE = /\b(?:connard|connasse|salope|salaud|pute|putain|encule|batard|fdp|ntm|nique|niquer|abruti|fuck\w*|shit|bitch|asshole|cunt|bastard|dickhead|motherfucker)s?\b/;
+
+/** Texte nettoyé (1 à `max` caractères, sans lien, e-mail, téléphone ni injure), sinon ReviewError 422. */
+export function cleanText(raw: string, max: number): string {
+  const t = raw.trim().replace(/\s+/g, ' ');
+  if (!t) throw new ReviewError(422, 'Écrivez quelques mots.');
+  if (t.length > max) throw new ReviewError(422, `${max} caractères maximum.`);
+  if (URL_RE.test(t)) throw new ReviewError(422, 'Les liens ne sont pas acceptés.');
+  if (EMAIL_RE.test(t)) throw new ReviewError(422, 'Les adresses e-mail ne sont pas acceptées.');
+  if (PHONE_RE.test(t)) throw new ReviewError(422, 'Les numéros de téléphone ne sont pas acceptés.');
+  if (INSULT_RE.test(t.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase())) throw new ReviewError(422, 'Merci de reformuler sans propos injurieux.');
+  return t;
+}
+
+function cleanTags(raw: string[]): string[] {
+  const tags = [...new Set(raw.map((t) => t.trim()).filter(Boolean))];
+  const bad = tags.find((t) => !(REVIEW_TAGS as readonly string[]).includes(t));
+  if (bad) throw new ReviewError(422, `Tag inconnu : ${bad}`);
+  return tags;
+}
+
+const woffeeRef = (cafeId: string) => `review:${cafeId}`;
+
+/**
+ * Crée ou modifie l'avis du membre sur ce café. Exige une visite confirmée. +15 woffees au premier avis seulement
+ * (clé review:<cafeId> : supprimer puis réécrire ne rapporte plus rien). Un avis masqué ou retiré le reste.
+ */
+export async function upsertReview(db: Db, userId: string, input: { cafeId: string; body: string; tags?: string[] }) {
+  try { await visibleCafe(db, input.cafeId); } catch (e) {
+    if (e instanceof NotFoundError) throw new ReviewError(404, 'Café introuvable.');
+    throw e;
+  }
+  const visited = await db.select({ id: visits.id }).from(visits)
+    .where(and(eq(visits.userId, userId), eq(visits.cafeId, input.cafeId), eq(visits.confirmation, 'confirmed'))).get();
+  if (!visited) throw new ReviewError(403, 'Pour laisser un avis, confirmez d’abord une visite sur place dans ce café.');
+  const body = cleanText(input.body, REVIEW_MAX);
+  const tags = cleanTags(input.tags ?? []);
+  const now = new Date();
+  const [review] = await db.insert(reviews).values({ id: ulid(), cafeId: input.cafeId, userId, body, tags, createdAt: now, updatedAt: now })
+    .onConflictDoUpdate({ target: [reviews.userId, reviews.cafeId], set: { body, tags, updatedAt: now } }).returning();
+  const woffees = await credit(db, userId, WOFFEE_RULES.firstReview, 'review', woffeeRef(input.cafeId));
+  return { review, woffees };
+}
+
+/** Écriture inverse des woffees de l'avis (null si rien à annuler). */
+const reviewReversal = (db: Db, r: { userId: string; cafeId: string }) => reversalFor(db, r.userId, woffeeRef(r.cafeId), 'review_reversal');
+
+/** Le membre supprime son avis ; ses woffees sont annulés. ReviewError 404 si l'avis n'est pas le sien. */
+export async function deleteReview(db: Db, userId: string, reviewId: string): Promise<void> {
+  const r = await db.select().from(reviews).where(and(eq(reviews.id, reviewId), eq(reviews.userId, userId))).get();
+  if (!r) throw new ReviewError(404, 'Avis introuvable.');
+  const reversal = await reviewReversal(db, r);
+  await db.batch([
+    db.delete(reviews).where(eq(reviews.id, reviewId)),
+    ...(reversal ? [db.insert(woffeeLedger).values(reversal)] : []),
+  ]);
+}
+
+/** Avis publiés d'un café, les plus récents d'abord. Auteur : pseudo si profil public (handle pour le lien), sinon « Membre ». */
+export async function listReviews(db: Db, cafeId: string, limit = 50) {
+  const rows = await db.select({
+    id: reviews.id, body: reviews.body, tags: reviews.tags, createdAt: reviews.createdAt, updatedAt: reviews.updatedAt,
+    handle: sql<string | null>`CASE WHEN ${user.profilePublic} = 1 THEN ${user.handle} END`,
+    replyBody: reviewReplies.body, replyAt: reviewReplies.createdAt,
+  }).from(reviews).innerJoin(user, eq(user.id, reviews.userId)).leftJoin(reviewReplies, eq(reviewReplies.reviewId, reviews.id))
+    .where(and(eq(reviews.cafeId, cafeId), eq(reviews.status, 'published'))).orderBy(desc(reviews.createdAt)).limit(limit);
+  return rows.map(({ handle, replyBody, replyAt, ...r }) => ({
+    ...r, author: handle ?? 'Membre', handle, reply: replyBody ? { body: replyBody, createdAt: replyAt! } : null,
+  }));
+}
+
+/** Tags des avis publiés, du plus cité au moins cité. */
+export function tagCounts(db: Db, cafeId: string) {
+  return db.all<{ tag: string; count: number }>(sql`SELECT t.value AS tag, COUNT(*) AS count
+    FROM reviews r, json_each(r.tags) t WHERE r.cafe_id = ${cafeId} AND r.status = 'published'
+    GROUP BY t.value ORDER BY count DESC, tag`);
+}
+
+/** L'avis du membre sur ce café, quel que soit son statut (pour pré-remplir le formulaire). */
+export function myReview(db: Db, userId: string, cafeId: string) {
+  return db.select().from(reviews).where(and(eq(reviews.userId, userId), eq(reviews.cafeId, cafeId))).get();
+}
+
+/**
+ * Signalement (reporter `u:`/`a:` comme les likes). Le premier signalement d'une personne masque l'avis ;
+ * le même signalement répété ne compte pas, et ne re-masque pas un avis rétabli par ops.
+ */
+export async function reportReview(db: Db, reviewId: string, reporter: string, reason?: string) {
+  const r = await db.select({ status: reviews.status }).from(reviews).where(eq(reviews.id, reviewId)).get();
+  if (!r || r.status === 'removed') throw new ReviewError(404, 'Avis introuvable.');
+  const added = await db.insert(reviewReports).values({ reviewId, reporter, reason: reason?.trim().slice(0, 500) || null, createdAt: new Date() })
+    .onConflictDoNothing().returning({ reviewId: reviewReports.reviewId });
+  if (added.length) await db.update(reviews).set({ status: 'hidden' }).where(and(eq(reviews.id, reviewId), eq(reviews.status, 'published')));
+  return { reported: true };
+}
+
+/** Réponse publique unique du gérant actif du café de l'avis. */
+export async function replyAsManager(db: Db, managerUserId: string, reviewId: string, rawBody: string) {
+  const r = await db.select({ cafeId: reviews.cafeId, status: reviews.status }).from(reviews).where(eq(reviews.id, reviewId)).get();
+  if (!r || r.status === 'removed') throw new ReviewError(404, 'Avis introuvable.');
+  const manager = await db.select({ c: businessManagers.cafeId }).from(businessManagers)
+    .where(and(eq(businessManagers.cafeId, r.cafeId), eq(businessManagers.userId, managerUserId), isNull(businessManagers.revokedAt))).get();
+  if (!manager) throw new ReviewError(403, 'Seul le gérant de ce café peut répondre.');
+  const body = cleanText(rawBody, REPLY_MAX);
+  const [reply] = await db.insert(reviewReplies).values({ reviewId, cafeId: r.cafeId, managerUserId, body, createdAt: new Date() })
+    .onConflictDoNothing().returning();
+  if (!reply) throw new ReviewError(409, 'Vous avez déjà répondu à cet avis.');
+  await logAudit(db, managerUserId, 'review.reply', 'review', reviewId, { cafeId: r.cafeId });
+  return reply;
+}
+
+/** File ops : avis masqués avec leurs signalements. */
+export async function listReports(db: Db) {
+  const rows = await db.select({ id: reviews.id, cafeId: reviews.cafeId, userId: reviews.userId, body: reviews.body, tags: reviews.tags, updatedAt: reviews.updatedAt })
+    .from(reviews).where(eq(reviews.status, 'hidden')).orderBy(reviews.updatedAt);
+  return Promise.all(rows.map(async (r) => ({
+    ...r, reports: await db.select({ reporter: reviewReports.reporter, reason: reviewReports.reason, createdAt: reviewReports.createdAt })
+      .from(reviewReports).where(eq(reviewReports.reviewId, r.id)),
+  })));
+}
+
+/** Décision ops : restore = republier (les signalements restent, leurs auteurs ne peuvent plus re-masquer) ; remove = retirer et annuler les woffees. */
+export async function decideReport(db: Db, actorId: string, reviewId: string, decision: 'restore' | 'remove') {
+  if (decision !== 'restore' && decision !== 'remove') throw new ReviewError(422, `Décision invalide : ${decision} (restore, remove)`);
+  const r = await db.select().from(reviews).where(eq(reviews.id, reviewId)).get();
+  if (!r) throw new ReviewError(404, `Avis introuvable : ${reviewId}`);
+  const status = decision === 'restore' ? 'published' : 'removed';
+  const reversal = decision === 'remove' ? await reviewReversal(db, r) : null;
+  await db.batch([
+    db.update(reviews).set({ status }).where(eq(reviews.id, reviewId)),
+    ...(reversal ? [db.insert(woffeeLedger).values(reversal)] : []),
+  ]);
+  await logAudit(db, actorId, `review.${decision}`, 'review', reviewId, { from: r.status, to: status, cafeId: r.cafeId, woffees: reversal?.amount ?? 0 });
+  return { id: reviewId, status };
+}
+
+/** Avis publiés d'un membre (profil public), avec le café, les plus récents d'abord. */
+export function memberReviews(db: Db, userId: string, limit = 50) {
+  return db.select({ id: reviews.id, body: reviews.body, tags: reviews.tags, createdAt: reviews.createdAt, cafeName: cafes.name, cafeSlug: cafes.slug, citySlug: cities.slug })
+    .from(reviews).innerJoin(cafes, eq(cafes.id, reviews.cafeId)).innerJoin(cities, eq(cities.id, cafes.cityId))
+    .where(and(eq(reviews.userId, userId), eq(reviews.status, 'published'))).orderBy(desc(reviews.createdAt)).limit(limit);
+}

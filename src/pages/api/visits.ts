@@ -4,6 +4,7 @@ import { safeNext } from '../../auth/auth';
 import { requireUser } from '../../auth/guards';
 import { getDb } from '../../db/client';
 import { evaluateBadges } from '../../domain/badges';
+import { awardCrown } from '../../domain/leaderboard';
 import { addVisit, NOTE_MAX, NotFoundError, type Position, sniffPhoto, storeVisitPhoto } from '../../domain/collection';
 
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
@@ -11,7 +12,7 @@ const num = (v: FormDataEntryValue | null) => (v === null || v === '' ? NaN : Nu
 
 /**
  * POST multipart : cafeId, visitedOn, note?, photo?, lat/lon/accuracy? (lecture ponctuelle, jamais stockée ni loggée), next?.
- * Réponse JSON (Accept: application/json) sans note privée, sinon 303 vers `next?visite=…`.
+ * Réponse JSON (Accept: application/json) sans note privée : { visit, newBadges, woffees, confirmed }, sinon 303 vers `next?visite=…&woffees=…&timbres=…` (timbres : nouveaux badges, séparés par des virgules).
  */
 export const POST: APIRoute = async (ctx) => {
   const user = requireUser(ctx);
@@ -49,11 +50,17 @@ export const POST: APIRoute = async (ctx) => {
     throw e;
   }
   const badges = await evaluateBadges(db, user.id);
+  const crown = visit.confirmation === 'confirmed' ? await awardCrown(db, cafeId) : null;
 
+  // woffees = gagnés par cette requête (visite + badges + couronne du comptoir) ; confirmed = compte au classement.
+  const woffees = visit.woffees + badges.woffees + (crown?.userId === user.id ? crown.woffees : 0);
+  const confirmed = visit.confirmation === 'confirmed';
   if (ctx.request.headers.get('accept')?.includes('application/json')) {
-    return Response.json({ visit: { id: visit.id, cafeId: visit.cafeId, visitedOn: visit.visitedOn, confirmation: visit.confirmation }, newBadges: badges.newly });
+    return Response.json({ visit: { id: visit.id, cafeId: visit.cafeId, visitedOn: visit.visitedOn, confirmation: visit.confirmation }, newBadges: badges.newly, woffees, confirmed });
   }
   const next = new URL(safeNext(String(form.get('next') ?? ''), '/fr/passport/'), ctx.url);
   next.searchParams.set('visite', visit.confirmation);
+  next.searchParams.set('woffees', String(woffees));
+  if (badges.newly.length) next.searchParams.set('timbres', badges.newly.join(','));
   return ctx.redirect(next.pathname + next.search, 303);
 };

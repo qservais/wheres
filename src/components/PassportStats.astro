@@ -15,10 +15,10 @@ const items = [
 </dl>
 
 <style>
-  .stats { display: grid; grid-template-columns: repeat(4, 1fr); margin: 0; border-block: 1px solid var(--line); }
-  .stats div { display: flex; flex-direction: column-reverse; align-items: flex-start; padding: var(--s-3) 0 var(--s-3) var(--s-3); }
-  .stats div:first-child { padding-left: 0; }
-  .stats div + div { border-left: 1px solid var(--line); }
-  dd { margin: 0; font-family: var(--font-display); font-variation-settings: var(--display-axes); font-weight: 700; font-size: 2rem; line-height: 1; color: var(--forest); font-variant-numeric: tabular-nums; }
-  dt { font-size: var(--fs-xs); color: var(--muted); font-weight: 600; margin-top: var(--s-1); }
+  /* Page d'identité du passeport : champs encadrés, chiffres tamponnés. */
+  .stats { display: grid; grid-template-columns: repeat(4, 1fr); margin: 0; border: 1px solid var(--forest); }
+  .stats div { display: flex; flex-direction: column-reverse; justify-content: flex-end; gap: 6px; padding: var(--s-3) var(--s-2) var(--s-3) var(--s-3); }
+  .stats div + div { border-left: 1px solid var(--forest); }
+  dd { margin: 0; font: 400 2.5rem/.9 var(--font-display); color: var(--forest); font-variant-numeric: tabular-nums; }
+  dt { font-size: 0.6875rem; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--forest); }
 </style>

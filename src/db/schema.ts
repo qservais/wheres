@@ -19,6 +19,8 @@ export const COLLECTION_KIND = ['city_reference', 'editorial'] as const;
 export const PROOF_TYPE = ['domain_challenge', 'phone_callback', 'document'] as const;
 export const CLAIM_STATUS = ['pending', 'verified', 'refused', 'disputed', 'revoked'] as const;
 export const EDIT_STATUS = ['pending', 'approved', 'refused'] as const;
+export const OFFER_STATUS = ['draft', 'active', 'archived'] as const;
+export const REVIEW_STATUS = ['published', 'hidden', 'removed'] as const;
 
 // ── Géographie ────────────────────────────────────────────────────────────────
 
@@ -55,6 +57,7 @@ export const cafes = sqliteTable('cafes', {
   name: text('name').notNull(),
   address: text('address').notNull(),
   postalCode: text('postal_code'),
+  quartier: text('quartier'), // quartier affiché (timbres de quartier), posé par le seed
   lat: real('lat').notNull(),
   lon: real('lon').notNull(),
   coordsSource: text('coords_source'),
@@ -156,6 +159,8 @@ export const user = sqliteTable('user', {
   role: text('role', { enum: USER_ROLE }).notNull().default('user'),
   publicName: text('public_name'),
   lang: text('lang').notNull().default('fr'),
+  handle: text('handle').unique(),
+  profilePublic: bool('profile_public').notNull().default(false),
 }, (t) => [check('user_role', inList('role', USER_ROLE))]);
 
 export const session = sqliteTable('session', {
@@ -214,6 +219,7 @@ export const visits = sqliteTable('visits', {
   createdAt: ts('created_at').notNull(),
 }, (t) => [
   index('visits_user').on(t.userId, t.visitedOn),
+  uniqueIndex('visits_user_cafe_day').on(t.userId, t.cafeId, t.visitedOn),
   check('visits_confirmation', inList('confirmation', VISIT_CONFIRMATION)),
 ]);
 
@@ -285,6 +291,90 @@ export const editRequests = sqliteTable('edit_requests', {
   index('edit_requests_status').on(t.status, t.cafeId),
   check('edit_requests_status', inList('status', EDIT_STATUS)),
 ]);
+
+// ── Woffees, likes, boutique ─────────────────────────────────────────────────
+
+/**
+ * Journal en ajout seul : le solde est la somme. (user_id, reason, ref) unique rend chaque gain idempotent
+ * (ref = id de visite, id de badge ou id d'échange).
+ */
+export const woffeeLedger = sqliteTable('woffee_ledger', {
+  id: text('id').primaryKey(),
+  userId: text('user_id').notNull().references(() => user.id, { onDelete: 'cascade' }),
+  amount: integer('amount').notNull(),
+  reason: text('reason').notNull(),
+  ref: text('ref').notNull(),
+  createdAt: ts('created_at').notNull(),
+}, (t) => [uniqueIndex('woffee_ledger_user_reason_ref').on(t.userId, t.reason, t.ref)]);
+
+/** voter = `u:<userId>` (membre) ou `a:<sha256>` (cookie anonyme salé). */
+export const cafeLikes = sqliteTable('cafe_likes', {
+  cafeId: text('cafe_id').notNull().references(() => cafes.id, { onDelete: 'cascade' }),
+  voter: text('voter').notNull(),
+  createdAt: ts('created_at').notNull(),
+}, (t) => [primaryKey({ columns: [t.cafeId, t.voter] })]);
+
+export const offers = sqliteTable('offers', {
+  id: text('id').primaryKey(),
+  cafeId: text('cafe_id').notNull().references(() => cafes.id, { onDelete: 'cascade' }),
+  title: text('title').notNull(),
+  description: text('description'),
+  cost: integer('cost').notNull(),
+  stock: integer('stock').notNull(),
+  startsAt: ts('starts_at'),
+  endsAt: ts('ends_at'),
+  status: text('status', { enum: OFFER_STATUS }).notNull().default('active'),
+}, (t) => [
+  index('offers_status').on(t.status),
+  check('offers_status', inList('status', OFFER_STATUS)),
+  check('offers_cost', sql`cost > 0`),
+  check('offers_stock', sql`stock >= 0`),
+]);
+
+export const redemptions = sqliteTable('redemptions', {
+  id: text('id').primaryKey(),
+  offerId: text('offer_id').notNull().references(() => offers.id, { onDelete: 'cascade' }),
+  userId: text('user_id').notNull().references(() => user.id, { onDelete: 'cascade' }),
+  code: text('code').notNull().unique(),
+  createdAt: ts('created_at').notNull(),
+  usedAt: ts('used_at'),
+}, (t) => [index('redemptions_user').on(t.userId)]);
+
+// ── Avis des membres ─────────────────────────────────────────────────────────
+
+/** Un avis par (membre, café). tags = tableau JSON de REVIEW_TAGS. hidden = signalé, en attente de décision ops. */
+export const reviews = sqliteTable('reviews', {
+  id: text('id').primaryKey(),
+  cafeId: text('cafe_id').notNull().references(() => cafes.id, { onDelete: 'cascade' }),
+  userId: text('user_id').notNull().references(() => user.id, { onDelete: 'cascade' }),
+  body: text('body').notNull(),
+  tags: text('tags', { mode: 'json' }).$type<string[]>().notNull().default([]),
+  status: text('status', { enum: REVIEW_STATUS }).notNull().default('published'),
+  createdAt: ts('created_at').notNull(),
+  updatedAt: ts('updated_at').notNull(),
+}, (t) => [
+  uniqueIndex('reviews_user_cafe').on(t.userId, t.cafeId),
+  index('reviews_cafe_status').on(t.cafeId, t.status, t.createdAt),
+  check('reviews_status', inList('status', REVIEW_STATUS)),
+  check('reviews_body', sql`length(body) <= 280`),
+]);
+
+/** reporter = `u:<userId>` ou `a:<sha256>` (même convention que cafe_likes). */
+export const reviewReports = sqliteTable('review_reports', {
+  reviewId: text('review_id').notNull().references(() => reviews.id, { onDelete: 'cascade' }),
+  reporter: text('reporter').notNull(),
+  reason: text('reason'),
+  createdAt: ts('created_at').notNull(),
+}, (t) => [primaryKey({ columns: [t.reviewId, t.reporter] })]);
+
+/** Une seule réponse publique du gérant par avis. */
+export const reviewReplies = sqliteTable('review_replies', {
+  reviewId: text('review_id').primaryKey().references(() => reviews.id, { onDelete: 'cascade' }),
+  cafeId: text('cafe_id').notNull().references(() => cafes.id, { onDelete: 'cascade' }),
+  managerUserId: text('manager_user_id').notNull().references(() => user.id, { onDelete: 'cascade' }),
+  body: text('body').notNull(),
+  createdAt: ts('created_at').notNull(),
+}, (t) => [check('review_replies_body', sql`length(body) <= 500`)]);
 
 // ── Journal et compteurs ─────────────────────────────────────────────────────
 

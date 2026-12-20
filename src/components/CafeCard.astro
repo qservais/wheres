@@ -4,83 +4,96 @@ import { photoUrl, tagLabel, type CafeSummary } from '../domain/cafes';
 interface Props {
   cafe: CafeSummary;
   href: string;
-  /** rail : carte verticale (carrousels) · row : ligne compacte (listes). */
+  /** rail : affiche verticale (grilles, carrousels) · row : ligne compacte (listes). */
   variant?: 'rail' | 'row';
   visited?: boolean;
   index?: number;
   eager?: boolean;
+  /** Nom de transition vers la fiche ; à n'activer qu'une fois par café et par page. */
+  morph?: boolean;
 }
-const { cafe, href, variant = 'row', visited = false, index, eager = false } = Astro.props;
+const { cafe, href, variant = 'row', visited = false, index, eager = false, morph = false } = Astro.props;
 const tags = cafe.tags.filter((t) => t !== 'patisserie').slice(0, 2);
+// Aplat sans photo : une des trois couleurs de l'affiche, stable pour un café donné.
+const tones = ['forest', 'ink', 'orange', 'forest', 'ink'] as const;
+const tone = tones[[...cafe.slug].reduce((n, ch) => n + ch.charCodeAt(0), 0) % tones.length];
+const vt = morph ? `view-transition-name: cafe-${cafe.slug}` : undefined;
 ---
-<a class:list={['card', variant, { visited }]} href={href} data-slug={cafe.slug}>
-  <span class="media">
-    {cafe.photo ? (
-      <img src={photoUrl(cafe.photo)} alt="" loading={eager ? 'eager' : 'lazy'} decoding="async" width="400" height="300" />
-    ) : (
-      <span class="fallback" aria-hidden="true"></span>
-    )}
-    {visited && <span class="stamp" title="Déjà visité"><span class="visually-hidden">Déjà visité</span></span>}
-  </span>
-  <span class="body">
-    {index !== undefined && <span class="num" aria-hidden="true">{String(index).padStart(2, '0')}</span>}
-    <span class="name">{cafe.name}</span>
-    <span class="addr">{cafe.address}</span>
-    <span class="meta">
-      {cafe.status === 'temp_closed' && <span class="pill warn">Temporairement fermé</span>}
-      {cafe.toConfirm && <span class="pill warn">À confirmer</span>}
-      {tags.map((t) => <span class="pill">{tagLabel(t)}</span>)}
-      <span class="dist" data-distance hidden></span>
+<div class:list={['card', variant, { visited }]} data-slug={cafe.slug}>
+  <a class="hit" href={href}>
+    <span class="media" style={vt}>
+      {cafe.photo ? (
+        <img class="reveal-img" src={photoUrl(cafe.photo)} alt="" loading={eager ? 'eager' : 'lazy'} decoding="async" width="400" height="400" />
+      ) : (
+        <span class:list={['fallback', tone]} aria-hidden="true"><span>{cafe.name}</span></span>
+      )}
+      {visited && <span class="stamp"><span class="visually-hidden">Déjà visité</span></span>}
     </span>
-  </span>
-</a>
+    <span class="body">
+      <span class="name">
+        {index !== undefined && <span class="num" aria-hidden="true">{index}</span>}
+        {cafe.name}
+      </span>
+      <span class="addr">{cafe.address}</span>
+      <span class="meta">
+        {cafe.status === 'temp_closed' && <span class="pill warn">Temporairement fermé</span>}
+        {tags.map((t) => <span class="pill">{tagLabel(t)}</span>)}
+        <span class="dist" data-distance hidden></span>
+      </span>
+    </span>
+  </a>
+  <span class="like" data-like-slot data-cafe-id={cafe.id} data-cafe-name={cafe.name}></span>
+</div>
 
 <style>
-  .card {
-    display: grid; text-decoration: none; color: var(--espresso);
-    background: var(--paper); border-radius: var(--radius);
-    box-shadow: inset 0 0 0 1px var(--line);
-    overflow: hidden; position: relative;
-    transition: box-shadow .15s ease, transform .15s ease;
+  .card { position: relative; background: var(--paper); color: var(--ink); }
+  .hit { display: grid; height: 100%; text-decoration: none; color: inherit; }
+  .hit:active .media img { scale: 0.985; }
+  .card[aria-current='true'] { outline: 3px solid var(--orange); outline-offset: -3px; }
+  .media { position: relative; display: block; overflow: hidden; background: var(--ink); }
+  .media img { width: 100%; height: 100%; object-fit: cover; transition: scale .4s var(--ease-out), filter .2s ease; }
+  .hit:hover .media img { scale: 1.04; }
+
+  .fallback { position: absolute; inset: 0; display: flex; align-items: flex-end; padding: var(--s-3); overflow: hidden; }
+  .fallback span {
+    font-family: var(--font-display); text-transform: uppercase; line-height: .88;
+    font-size: clamp(1.75rem, 9cqi, 3rem); overflow-wrap: anywhere; hyphens: auto;
   }
-  .card:hover { box-shadow: inset 0 0 0 1.5px var(--forest), var(--shadow); }
-  .card[aria-current='true'] { box-shadow: inset 0 0 0 2px var(--orange), var(--shadow); }
-  .media { position: relative; display: block; background: var(--forest); }
-  .media img { width: 100%; height: 100%; object-fit: cover; }
-  .fallback {
-    position: absolute; inset: 0;
-    background: radial-gradient(120% 100% at 100% 0%, color-mix(in oklab, var(--forest) 72%, var(--cream)) 0%, transparent 65%), var(--forest);
-  }
-  .fallback::after { content: ''; position: absolute; inset: 0; background: url('/brand/w-cream.svg') center / 22% no-repeat; opacity: .28; }
+  .fallback.forest { background: var(--forest); color: var(--paper); }
+  .fallback.orange { background: var(--orange); color: var(--ink); }
+  .fallback.ink { background: var(--ink); color: var(--paper); }
+
   .stamp {
-    position: absolute; top: 8px; right: 8px; width: 34px; height: 34px; border-radius: 50%;
-    background: var(--orange) url('/brand/w-cream.svg') center / 55% no-repeat;
-    box-shadow: 0 0 0 2px var(--cream); transform: rotate(-8deg);
+    position: absolute; top: 8px; left: 8px; width: 40px; height: 40px; border-radius: 50%;
+    background: var(--forest) url('/brand/w-cream.svg') center / 55% no-repeat;
+    box-shadow: 0 0 0 2px var(--paper); rotate: -10deg;
   }
-  .body { display: grid; gap: 2px; padding: var(--s-3) var(--s-4) var(--s-4); align-content: start; min-width: 0; }
-  .num { font: 600 var(--fs-xs)/1 var(--font-ui); color: var(--orange-text); letter-spacing: .08em; margin-bottom: 2px; }
+  .like { position: absolute; top: 0; right: 0; z-index: 1; }
+  .like:empty { display: none; }
+
+  .body { display: grid; gap: 4px; padding: var(--s-3); align-content: start; min-width: 0; }
   .name {
-    font-family: var(--font-display); font-variation-settings: var(--display-axes);
-    font-size: 1.1875rem; font-weight: 700; line-height: 1.15; color: var(--forest); letter-spacing: -0.01em;
+    font-family: var(--font-display); text-transform: uppercase;
+    font-size: 1.375rem; line-height: 1; overflow-wrap: anywhere;
   }
+  .num { color: var(--orange-text); margin-right: .3em; }
   .addr { font-size: var(--fs-xs); color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .meta { display: flex; flex-wrap: wrap; gap: 6px; margin-top: var(--s-2); }
-  .pill {
-    font-size: 0.75rem; font-weight: 600; line-height: 1; padding: 6px 9px; border-radius: var(--radius-pill);
-    background: color-mix(in oklab, var(--forest) 8%, transparent); color: var(--forest);
-  }
-  .pill.warn { background: color-mix(in oklab, var(--orange) 14%, transparent); color: var(--orange-text); }
-  .dist { font-size: 0.75rem; font-weight: 700; color: var(--forest); padding: 6px 0; }
+  .meta:not(:has(> :not([hidden]))) { display: none; }
+  .meta { display: flex; flex-wrap: wrap; gap: 4px; margin-top: var(--s-1); }
+  .pill { font-size: 0.75rem; font-weight: 600; line-height: 1; padding: 5px 7px; border: var(--rule); }
+  .pill.warn { background: var(--ink); color: var(--paper); }
+  .dist { font-size: 0.75rem; font-weight: 700; padding: 5px 7px; background: var(--orange); color: var(--ink); }
+  .dist[hidden] { display: none; }
 
-  /* Carte verticale (carrousels) */
-  .rail { grid-template-rows: auto 1fr; width: 15.5rem; flex: none; scroll-snap-align: start; }
-  .rail .media { aspect-ratio: 4 / 3; }
-  .rail .media:has(.fallback) { aspect-ratio: 16 / 7; }
+  /* Affiche verticale : photo carrée plein cadre, nom en dessous. */
+  .rail .media { aspect-ratio: 1; container-type: inline-size; }
+  .rail .hit { grid-template-rows: auto 1fr; }
 
-  /* Ligne compacte (listes) */
-  .row { grid-template-columns: 6.5rem 1fr; min-height: 6.5rem; }
-  .row .media { height: 100%; min-height: 6.5rem; }
-  .row .fallback::after { background-size: 40%; }
-  .row .stamp { width: 28px; height: 28px; top: 6px; right: 6px; }
-  @media (min-width: 48rem) { .row { grid-template-columns: 9rem 1fr; } }
+  /* Ligne : photo carrée à gauche, filet entre les deux. */
+  .row .hit { grid-template-columns: 7.5rem 1fr; min-height: 7.5rem; }
+  .row .media { border-right: var(--rule); container-type: inline-size; }
+  .row .body { align-content: center; }
+  .row .fallback span { font-size: 1.25rem; }
+  .row .stamp { width: 32px; height: 32px; top: 6px; left: 6px; }
+  @media (min-width: 48rem) { .row .hit { grid-template-columns: 10rem 1fr; } }
 </style>

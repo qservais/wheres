@@ -1,0 +1,62 @@
+---
+// « Les habitués » : classement du café par jours de visite confirmée (segments façon Strava), avec la Couronne du comptoir.
+import { env } from 'cloudflare:workers';
+import { getDb } from '../db/client';
+import { cafeRegulars } from '../domain/leaderboard';
+
+interface Props { cafeId: string }
+const { cafeId } = Astro.props;
+const user = Astro.locals.user;
+const { rows, crown, me, total } = await cafeRegulars(getDb(env), cafeId, { userId: user?.id, limit: 5 });
+const days = (n: number) => `${n} visite${n > 1 ? 's' : ''}`;
+const ord = (n: number) => (n === 1 ? '1er' : `${n}e`);
+---
+<section class="regulars wrap" aria-labelledby="hab-t">
+  <h2 id="hab-t" class="reveal">Les habitués</h2>
+  {crown ? (
+    <a class="crown" href={`/fr/membres/${crown.handle}/`}>
+      <svg viewBox="0 0 40 28" width="40" height="28" aria-hidden="true"><path d="M3 24h34M4 20 2 6l10 7 8-11 8 11 10-7-2 14z" /></svg>
+      <span><small>Couronne du comptoir</small>{crown.handle}</span>
+      <b>{days(crown.days)}</b>
+    </a>
+  ) : (
+    <p class="free">La Couronne du comptoir est à prendre : le membre qui confirme le plus de visites ici la porte.</p>
+  )}
+  {rows.length > 1 && (
+    <ol class="rows">
+      {rows.slice(1).map((r) => (
+        <li><span class="n">{r.rank}</span><a href={`/fr/membres/${r.handle}/`}>{r.handle}</a><span class="d">{days(r.days)}</span></li>
+      ))}
+    </ol>
+  )}
+  {me && (
+    <p class="me">
+      {me.rank
+        ? <><strong>Vous : {days(me.days)} · {ord(me.rank)}{total > 1 || !me.profilePublic ? ` sur ${total + (me.profilePublic ? 0 : 1)}` : ''}</strong></>
+        : <strong>Vous : aucune visite confirmée ici.</strong>}
+      {me.rank && !me.profilePublic && <> Votre profil est privé. <a href="/fr/profil/#public">Rendez-le public</a> pour entrer au classement.</>}
+    </p>
+  )}
+  <p class="rule">Un jour de visite confirmée sur place = une visite. À égalité, le premier arrivé garde sa place.</p>
+</section>
+
+<style>
+  .regulars { margin-top: var(--s-7); display: grid; gap: var(--s-3); }
+  h2 { font-size: var(--fs-xl); margin-bottom: var(--s-1); }
+  .crown { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: var(--s-3); padding: var(--s-4); background: var(--orange); color: var(--ink); text-decoration: none; border: var(--rule); }
+  .crown svg path { fill: var(--ink); stroke: var(--ink); stroke-width: 1.5; stroke-linejoin: round; }
+  .crown span { display: grid; font: 400 clamp(1.75rem, 1rem + 4vw, 2.5rem)/1 var(--font-display); text-transform: uppercase; overflow-wrap: anywhere; }
+  .crown small { font: 700 var(--fs-xs)/1.4 var(--font-ui); text-transform: none; }
+  .crown b { font-size: var(--fs-sm); }
+  .crown:hover span { text-decoration: underline; }
+  .free { margin: 0; padding: var(--s-4); border: 1px dashed var(--ink); font-size: var(--fs-sm); }
+  .rows { list-style: none; padding: 0; margin: 0; border-top: var(--rule); }
+  .rows li { display: grid; grid-template-columns: 2rem 1fr auto; gap: var(--s-3); align-items: center; min-height: 48px; border-bottom: var(--rule); font-variant-numeric: tabular-nums; }
+  .rows .n { font: 400 1.375rem/1 var(--font-display); }
+  .rows a { font-weight: 700; text-decoration: none; }
+  .rows .d { font-size: var(--fs-sm); }
+  .me { margin: 0; padding: var(--s-3) var(--s-4); background: var(--ink); color: var(--paper); font-size: var(--fs-sm); }
+  .me strong { display: block; }
+  .me a { color: var(--paper); }
+  .rule { margin: 0; font-size: var(--fs-xs); color: var(--muted); }
+</style>

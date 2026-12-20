@@ -2,9 +2,10 @@
 // Règles : position jamais stockée ni loggée ; une visite par café et par jour (fusion) ; notes privées.
 import { and, count, countDistinct, desc, eq, inArray } from 'drizzle-orm';
 import type { Db } from '../db/client';
-import { cafes, cities, collectionItems, collections, countries, favorites, visits } from '../db/schema';
+import { cafes, cities, collectionItems, collections, countries, favorites, visits, woffeeLedger } from '../db/schema';
 import { haversineMeters } from '../lib/geo';
 import { ulid } from '../lib/id';
+import { awardVisit, reversalFor } from './woffees';
 
 export type Visit = typeof visits.$inferSelect;
 export interface Position { lat: number; lon: number; accuracy: number }
@@ -17,7 +18,7 @@ export const NOTE_MAX = 2000;
 
 export class NotFoundError extends Error {}
 
-async function visibleCafe(db: Db, cafeId: string) {
+export async function visibleCafe(db: Db, cafeId: string) {
   const c = await db.select({ id: cafes.id, lat: cafes.lat, lon: cafes.lon }).from(cafes)
     .where(and(eq(cafes.id, cafeId), inArray(cafes.status, [...VISIBLE_CAFE_STATUS]))).get();
   if (!c) throw new NotFoundError('café introuvable');
@@ -52,26 +53,43 @@ export interface VisitInput {
  * Consigne une visite. `position` sert uniquement au calcul de `confirmation`, puis est jetée.
  * Une seule visite par café et par jour : un doublon est fusionné (confirmation conservée, note/photo complétées).
  */
-export async function addVisit(db: Db, userId: string, input: VisitInput): Promise<Visit> {
+export async function addVisit(db: Db, userId: string, input: VisitInput): Promise<Visit & { woffees: number }> {
   const cafe = await visibleCafe(db, input.cafeId);
   const confirmation = confirmationFor(cafe, input.position);
   const note = input.notePrivate?.trim().slice(0, NOTE_MAX) || null;
-
-  const same = await db.select().from(visits)
+  const sameDay = () => db.select().from(visits)
     .where(and(eq(visits.userId, userId), eq(visits.cafeId, input.cafeId), eq(visits.visitedOn, input.visitedOn))).get();
+
+  let v: Visit;
+  let same = await sameDay();
+  if (!same) {
+    // L'index unique (user, café, jour) départage deux requêtes simultanées : la perdante fusionne.
+    [v] = await db.insert(visits).values({
+      id: ulid(), userId, cafeId: input.cafeId, visitedOn: input.visitedOn, confirmation,
+      notePrivate: note, photoR2Key: input.photoR2Key ?? null, createdAt: new Date(),
+    }).onConflictDoNothing().returning();
+    if (!v) same = await sameDay();
+  }
   if (same) {
-    const [v] = await db.update(visits).set({
+    [v] = await db.update(visits).set({
       confirmation: same.confirmation === 'confirmed' ? 'confirmed' : confirmation,
       notePrivate: note ?? same.notePrivate,
       photoR2Key: input.photoR2Key ?? same.photoR2Key,
     }).where(eq(visits.id, same.id)).returning();
-    return v;
   }
-  const [v] = await db.insert(visits).values({
-    id: ulid(), userId, cafeId: input.cafeId, visitedOn: input.visitedOn, confirmation,
-    notePrivate: note, photoR2Key: input.photoR2Key ?? null, createdAt: new Date(),
-  }).returning();
-  return v;
+  return { ...v!, woffees: await awardVisit(db, userId, v!) };
+}
+
+/** Supprime une visite du membre et annule ses woffees (écriture inverse). Renvoie la clé R2 de la photo à effacer. */
+export async function deleteVisit(db: Db, userId: string, visitId: string): Promise<{ photoR2Key: string | null }> {
+  const v = await db.select().from(visits).where(and(eq(visits.id, visitId), eq(visits.userId, userId))).get();
+  if (!v) throw new NotFoundError('visite introuvable');
+  const reversal = await reversalFor(db, userId, visitId);
+  await db.batch([
+    db.delete(visits).where(eq(visits.id, visitId)),
+    ...(reversal ? [db.insert(woffeeLedger).values(reversal)] : []),
+  ]);
+  return { photoR2Key: v.photoR2Key };
 }
 
 const placeCols = {

@@ -1,0 +1,133 @@
+---
+import { env } from 'cloudflare:workers';
+import Base from '../../../layouts/Base.astro';
+import BadgeBoard from '../../../components/BadgeBoard.astro';
+import Stamp from '../../../components/Stamp.astro';
+import { getDb } from '../../../db/client';
+import { evaluateBadges } from '../../../domain/badges';
+import { listCities } from '../../../domain/cafes';
+import { crownsOf, publicProfile, rankOf } from '../../../domain/leaderboard';
+import { memberReviews } from '../../../domain/reviews';
+import { isPublishedLang } from '../../../lib/i18n';
+
+const { lang, handle = '' } = Astro.params;
+if (!isPublishedLang(lang)) return new Response(null, { status: 404 });
+const db = getDb(env);
+const p = await publicProfile(db, handle);
+if (!p) return new Response(null, { status: 404 }); // profil privé ou inconnu : même réponse
+Astro.response.headers.set('cache-control', 'public, s-maxage=120');
+
+const [rank, evaluation, reviews, cities, crowns] = await Promise.all([rankOf(db, p.userId), evaluateBadges(db, p.userId), memberReviews(db, p.userId, 20), listCities(db), crownsOf(db, p.userId)]);
+const held = new Set(p.badges);
+const confirmed = p.stamps.filter((s) => s.confirmed);
+const visas = cities
+  .map((c) => ({ ...c, n: confirmed.filter((s) => s.citySlug === c.slug).length, done: p.citiesCompleted.includes(c.slug) }))
+  .filter((c) => c.n > 0);
+const pays = (citySlug: string) => cities.find((c) => c.slug === citySlug)?.countrySlug ?? 'belgique';
+const month = (d: Date) => d.toLocaleDateString('fr-BE', { month: 'long', year: 'numeric', timeZone: 'Europe/Brussels' });
+---
+<Base lang={lang} title={`${p.handle}, membre`} description={`${p.handle} : ${p.confirmedCafes} cafés confirmés sur Where's Coffee?.`} canonical={new URL(`/${lang}/membres/${p.handle}/`, Astro.site).href} noindex>
+  <article class="member">
+    <header class="head">
+      <div class="wrap">
+        <h1>{p.handle}</h1>
+        <dl class="facts">
+          <div><dt>Rang</dt><dd>{rank?.rank ?? '–'}</dd></div>
+          <div><dt>Cafés confirmés</dt><dd>{p.confirmedCafes}</dd></div>
+          <div><dt>Timbres</dt><dd>{p.badges.length}</dd></div>
+        </dl>
+      </div>
+    </header>
+
+    {crowns.length > 0 && (
+      <section class="wrap block" aria-labelledby="couronnes">
+        <h2 id="couronnes">Couronnes du comptoir</h2>
+        <ul class="crowns">
+          {crowns.map((c) => (
+            <li><a href={`/${lang}/${pays(c.citySlug)}/${c.citySlug}/${c.slug}/`}>
+              <svg viewBox="0 0 40 28" width="32" height="22" aria-hidden="true"><path d="M3 24h34M4 20 2 6l10 7 8-11 8 11 10-7-2 14z" /></svg>{c.name}
+            </a></li>
+          ))}
+        </ul>
+      </section>
+    )}
+
+    {visas.length > 0 && (
+      <section class="wrap block" aria-labelledby="visas">
+        <h2 id="visas">Visas</h2>
+        <ul class="visas">
+          {visas.map((c) => (
+            <li>
+              <a href={`/${lang}/${c.countrySlug}/${c.slug}/`}>
+                <Stamp city={c.nameFr} country={c.countryName} size={120} />
+                <span>{c.n} café{c.n > 1 ? 's' : ''}{c.done && ' · Local Legend'}</span>
+              </a>
+            </li>
+          ))}
+        </ul>
+      </section>
+    )}
+
+    {p.badges.length > 0 && (
+      <section class="wrap block" aria-labelledby="timbres">
+        <h2 id="timbres">Timbres obtenus</h2>
+        <BadgeBoard progress={evaluation.progress} info={evaluation.info} held={held} heldOnly />
+      </section>
+    )}
+
+    {confirmed.length > 0 && (
+      <section class="wrap block" aria-labelledby="tampons">
+        <h2 id="tampons">Tampons</h2>
+        <ul class="cafes">
+          {confirmed.map((s) => <li><a href={`/${lang}/${pays(s.citySlug)}/${s.citySlug}/${s.slug}/`}>{s.name}</a></li>)}
+        </ul>
+      </section>
+    )}
+
+    {reviews.length > 0 && (
+      <section class="wrap block" aria-labelledby="avis">
+        <h2 id="avis">Avis</h2>
+        <ol class="reviews">
+          {reviews.map((r) => (
+            <li>
+              <p class="on"><a href={`/${lang}/${pays(r.citySlug)}/${r.citySlug}/${r.cafeSlug}/#avis`}>{r.cafeName}</a> <span class="verified">Visite vérifiée</span> <time datetime={r.createdAt.toISOString()}>{month(r.createdAt)}</time></p>
+              <p>{r.body}</p>
+            </li>
+          ))}
+        </ol>
+      </section>
+    )}
+
+    <p class="wrap foot"><a href={`/${lang}/classement/`}>Voir le classement</a></p>
+  </article>
+</Base>
+
+<style>
+  .member { padding-bottom: var(--s-7); }
+  .head { background: var(--forest); color: var(--paper); padding-block: var(--s-6) var(--s-5); border-bottom: var(--rule); }
+  h1 { color: var(--paper); font-size: clamp(3rem, 1.5rem + 9vw, 6rem); overflow-wrap: anywhere; }
+  .facts { display: grid; grid-template-columns: repeat(3, 1fr); margin: var(--s-5) 0 0; border: 1px solid var(--paper); }
+  .facts div { display: flex; flex-direction: column-reverse; justify-content: flex-end; gap: 4px; padding: var(--s-3); }
+  .facts div + div { border-left: 1px solid var(--paper); }
+  dd { margin: 0; font: 400 2.75rem/.9 var(--font-display); font-variant-numeric: tabular-nums; }
+  dt { font-size: var(--fs-xs); font-weight: 700; }
+  .block { margin-top: var(--s-7); }
+  h2 { font-size: var(--fs-xl); margin-bottom: var(--s-4); }
+  .crowns { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: var(--s-2); }
+  .crowns a { display: inline-flex; align-items: center; gap: var(--s-2); min-height: var(--tap); padding: var(--s-2) var(--s-3); line-height: 1.05 !important; background: var(--orange); color: var(--ink); border: var(--rule); font: 400 1.25rem/1 var(--font-display); text-transform: uppercase; text-decoration: none; }
+  .crowns path { fill: var(--ink); }
+  .visas { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: var(--s-4); }
+  .visas a { display: grid; justify-items: center; gap: var(--s-2); text-decoration: none; font-size: var(--fs-sm); font-weight: 700; color: var(--forest); }
+  .cafes { list-style: none; margin: 0; padding: 0; border-top: var(--rule); columns: 2; column-gap: var(--s-4); }
+  .cafes li { break-inside: avoid; border-bottom: var(--rule); }
+  .cafes a { display: flex; align-items: center; min-height: 48px; font: 400 1.125rem/1.05 var(--font-display); text-transform: uppercase; text-decoration: none; }
+  .cafes a:hover { text-decoration: underline; }
+  .reviews { list-style: none; margin: 0; padding: 0; border-top: var(--rule); }
+  .reviews li { padding: var(--s-4) 0; border-bottom: var(--rule); }
+  .reviews p { margin: 0; }
+  .on { display: flex; flex-wrap: wrap; align-items: center; gap: 6px var(--s-3); font-size: var(--fs-sm); margin-bottom: var(--s-2) !important; }
+  .on a { font: 400 1.25rem/1 var(--font-display); text-transform: uppercase; }
+  .on time { color: var(--muted); }
+  .verified { padding: 2px 7px; border: 1.5px solid var(--forest); color: var(--forest); font-size: .75rem; font-weight: 800; rotate: -2deg; }
+  .foot { margin-top: var(--s-6); font-weight: 700; }
+</style>

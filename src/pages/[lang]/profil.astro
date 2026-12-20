@@ -17,6 +17,9 @@ let saved = false;
 let error = '';
 let publicName = me.publicName ?? '';
 let prefLang = (me.lang as Lang) ?? 'fr';
+const pub = await getDb(env).select({ handle: users.handle, profilePublic: users.profilePublic }).from(users).where(eq(users.id, me.id)).get();
+const pubOk = Astro.url.searchParams.get('ok') === '1';
+const pubErr = Astro.url.searchParams.get('erreur');
 
 if (Astro.request.method === 'POST') {
   const form = await Astro.request.formData();
@@ -50,6 +53,26 @@ if (Astro.request.method === 'POST') {
       <a href={`/${lang}/favorites/`}>À visiter</a>
     </nav>
 
+    <form method="post" action="/api/profile/" class="card" id="public">
+      <h2>Profil public</h2>
+      {pubOk && <p class="ok" role="status">Profil enregistré.</p>}
+      {pubErr && <p class="err" role="alert">{pubErr}</p>}
+      <input type="hidden" name="next" value={`/${lang}/profil/#public`} />
+      <label class="field">
+        <span>Pseudo</span>
+        <input name="handle" value={pub?.handle ?? ''} minlength="3" maxlength="24" pattern="[a-z0-9\-]{3,24}" autocapitalize="none" autocomplete="username" spellcheck="false" placeholder="ex. lea-cafe" />
+        <small>3 à 24 caractères : minuscules, chiffres, tirets. Il apparaît au classement et sur vos avis si votre profil est public.</small>
+      </label>
+      <input type="hidden" name="profilePublic" value="off" />
+      <label class="switch">
+        <input type="checkbox" name="profilePublic" value="on" role="switch" checked={pub?.profilePublic} />
+        <span class="track" aria-hidden="true"></span>
+        <span><strong>Profil public</strong><br />Pseudo, cafés confirmés, timbres et avis visibles de tous, et place au classement. Vos notes et photos de visite restent privées.</span>
+      </label>
+      {pub?.profilePublic && pub.handle && <p class="link">Votre page : <a href={`/${lang}/membres/${pub.handle}/`}>wheres.coffee/{lang}/membres/{pub.handle}</a></p>}
+      <button type="submit" class="btn btn-forest">Enregistrer le profil</button>
+    </form>
+
     <form method="post" class="card">
       <h2>Préférences</h2>
       {saved && <p class="ok" role="status">Enregistré.</p>}
@@ -57,7 +80,7 @@ if (Astro.request.method === 'POST') {
       <label class="field">
         <span>Nom public <em>facultatif</em></span>
         <input name="publicName" maxlength="40" value={publicName} autocomplete="nickname" placeholder="Comment vous signer" />
-        <small>Rien n’est publié en V1 : ce nom servira si vous partagez un jour votre passeport.</small>
+        <small>Affiché sur votre passeport. Le classement et vos avis utilisent votre pseudo.</small>
       </label>
       <label class="field">
         <span>Langue</span>
@@ -106,6 +129,14 @@ if (Astro.request.method === 'POST') {
     background: var(--cream); color: var(--espresso); border: 1.5px solid var(--line); border-radius: var(--radius-sm);
   }
   .ok { color: var(--forest); font-weight: 600; }
+  .switch { display: grid; grid-template-columns: auto 1fr; gap: var(--s-3); align-items: start; font-size: var(--fs-sm); cursor: pointer; position: relative; }
+  .switch input { position: absolute; opacity: 0; width: 52px; height: 30px; margin: 0; cursor: pointer; }
+  .track { position: relative; width: 52px; height: 30px; border: var(--rule); background: var(--paper); transition: background-color .15s ease; }
+  .track::after { content: ''; position: absolute; top: 3px; left: 3px; width: 22px; height: 22px; background: var(--ink); transition: translate .15s var(--ease-out); }
+  .switch input:checked + .track { background: var(--forest); }
+  .switch input:checked + .track::after { translate: 22px 0; background: var(--paper); }
+  .switch input:focus-visible + .track { outline: 3px solid var(--orange); outline-offset: 2px; }
+  .link { font-size: var(--fs-sm); overflow-wrap: anywhere; }
   .err { color: var(--orange-text); font-weight: 600; }
   .danger summary { cursor: pointer; min-height: var(--tap); display: flex; align-items: center; color: var(--orange-text); font-weight: 600; }
   .danger form { display: grid; gap: var(--s-3); }

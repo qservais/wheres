@@ -16,5 +16,5 @@ const { photo, notice = false } = Astro.props;
 )}
 <style>
   .credit, .notice { margin: 0; font-size: var(--fs-xs); color: var(--muted); line-height: 1.45; }
-  .credit a, .notice a { color: inherit; }
+  .credit a, .notice a { color: inherit; display: inline-block; padding-block: 6px; margin-block: -6px; }
 </style>

@@ -1,20 +1,29 @@
 // Droits RGPD : export (accès/portabilité) et suppression du compte.
 import { and, eq, isNotNull } from 'drizzle-orm';
 import type { Db } from '../db/client';
-import { auditLog, businessClaims, favorites, user, userBadges, visits } from '../db/schema';
+import { auditLog, businessClaims, cafeLikes, favorites, reviewReplies, reviewReports, reviews, user, userBadges, visits } from '../db/schema';
+import { myRedemptions } from './shop';
+import { ledger } from './woffees';
 
 export async function exportAccount(db: Db, userId: string) {
   const [profile] = await db.select({
-    id: user.id, name: user.name, email: user.email, publicName: user.publicName, lang: user.lang, role: user.role, createdAt: user.createdAt,
+    id: user.id, name: user.name, email: user.email, publicName: user.publicName, handle: user.handle, profilePublic: user.profilePublic, lang: user.lang, role: user.role, createdAt: user.createdAt,
   }).from(user).where(eq(user.id, userId));
   if (!profile) return null;
-  const [favs, vis, badges, claims] = await Promise.all([
+  const [favs, vis, badges, claims, woffees, likes, redeemed, myReviews, reports, replies] = await Promise.all([
     db.select({ cafeId: favorites.cafeId, createdAt: favorites.createdAt }).from(favorites).where(eq(favorites.userId, userId)),
     db.select({ id: visits.id, cafeId: visits.cafeId, visitedOn: visits.visitedOn, confirmation: visits.confirmation, notePrivate: visits.notePrivate, hasPhoto: isNotNull(visits.photoR2Key), createdAt: visits.createdAt }).from(visits).where(eq(visits.userId, userId)),
     db.select({ badgeId: userBadges.badgeId, ruleVersion: userBadges.ruleVersion, awardedAt: userBadges.awardedAt }).from(userBadges).where(eq(userBadges.userId, userId)),
     db.select({ id: businessClaims.id, cafeId: businessClaims.cafeId, role: businessClaims.role, proEmail: businessClaims.proEmail, status: businessClaims.status, createdAt: businessClaims.createdAt }).from(businessClaims).where(eq(businessClaims.userId, userId)),
+    ledger(db, userId),
+    db.select({ cafeId: cafeLikes.cafeId, createdAt: cafeLikes.createdAt }).from(cafeLikes).where(eq(cafeLikes.voter, `u:${userId}`)),
+    myRedemptions(db, userId),
+    db.select({ id: reviews.id, cafeId: reviews.cafeId, body: reviews.body, tags: reviews.tags, status: reviews.status, createdAt: reviews.createdAt, updatedAt: reviews.updatedAt }).from(reviews).where(eq(reviews.userId, userId)),
+    db.select({ reviewId: reviewReports.reviewId, reason: reviewReports.reason, createdAt: reviewReports.createdAt }).from(reviewReports).where(eq(reviewReports.reporter, `u:${userId}`)),
+    db.select({ reviewId: reviewReplies.reviewId, cafeId: reviewReplies.cafeId, body: reviewReplies.body, createdAt: reviewReplies.createdAt }).from(reviewReplies).where(eq(reviewReplies.managerUserId, userId)),
   ]);
-  return { exportedAt: new Date().toISOString(), profile, favorites: favs, visits: vis, badges, claims };
+  // Les likes anonymes (cookie) ne sont rattachés à aucun compte : ils ne peuvent pas figurer ici.
+  return { exportedAt: new Date().toISOString(), profile, favorites: favs, visits: vis, badges, claims, woffees, likes, redemptions: redeemed, reviews: myReviews, reviewReports: reports, reviewReplies: replies };
 }
 
 /** Supprime le compte et ses données (cascade SQL), ses fichiers R2, et anonymise le journal. */
@@ -31,8 +40,11 @@ export async function deleteAccount(db: Db, bucket: R2Bucket, userId: string): P
     cursor = page.truncated ? page.cursor : undefined;
   } while (cursor);
   if (keys.length) await bucket.delete([...new Set(keys)]);
-  // Sessions, comptes OAuth, favoris, visites, badges, revendications : ON DELETE CASCADE.
+  // Sessions, comptes OAuth, favoris, visites, badges, revendications, journal de woffees, échanges, avis (et leurs réponses) : ON DELETE CASCADE.
+  // Likes et signalements n'ont pas de clé étrangère vers le membre (`u:<id>`) : suppression explicite.
   await db.batch([
+    db.delete(cafeLikes).where(eq(cafeLikes.voter, `u:${userId}`)),
+    db.delete(reviewReports).where(eq(reviewReports.reporter, `u:${userId}`)),
     db.update(auditLog).set({ actorId: null }).where(eq(auditLog.actorId, userId)),
     db.delete(user).where(eq(user.id, userId)),
   ]);

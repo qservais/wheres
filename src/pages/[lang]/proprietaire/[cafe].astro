@@ -5,6 +5,7 @@ import Base from '../../../layouts/Base.astro';
 import { HttpError, loginUrl, requireCafeManager } from '../../../auth/guards';
 import { getDb } from '../../../db/client';
 import { cafes, cities, countries, editRequests, openingExceptions, openingHours } from '../../../db/schema';
+import { listReviews } from '../../../domain/reviews';
 import { isPublishedLang } from '../../../lib/i18n';
 import '../../../styles/owner.css';
 
@@ -24,6 +25,10 @@ const [cafe, hours, exceptions, pending] = await Promise.all([
   db.select({ field: editRequests.field, newValue: editRequests.newValue }).from(editRequests).where(and(eq(editRequests.cafeId, cafeId), eq(editRequests.status, 'pending'))),
 ]);
 if (!cafe) return new Response(null, { status: 404 });
+const reviews = await listReviews(db, cafeId, 30);
+const valid = Astro.url.searchParams.get('valide');
+const replied = Astro.url.searchParams.get('reponse') === 'ok';
+const self = `/${lang}/proprietaire/${cafe.id}/`;
 const DAYS = ['Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi', 'Dimanche'];
 const hour = (d: number) => hours.find((h) => h.weekday === d);
 const pendingOf = (f: string) => pending.find((p) => p.field === f)?.newValue;
@@ -44,6 +49,36 @@ const fmtDay = (d: string) => new Date(`${d}T12:00:00Z`).toLocaleDateString('fr-
     {ok === '1' && <p class="msg ok" role="status">C'est enregistré, la fiche publique est à jour.</p>}
     {ok === 'attente' && <p class="msg ok" role="status">Merci&nbsp;! Nous vérifions ce changement avant de le publier.</p>}
     {error && <p class="msg err" role="alert">{error}</p>}
+
+    <form class="card code-card" id="code" method="post" action="/api/shop/validate/">
+      <div><h2>Valider un code</h2><p class="hint">Le client vous montre un code de la boutique Where's Coffee? : saisissez-le avant de servir l'offre. Un code ne sert qu'une fois.</p></div>
+      {valid && <p class="msg ok" role="status">Code valide : « {valid} ». Vous pouvez servir l'offre.</p>}
+      <input type="hidden" name="next" value={`${self}#code`} />
+      <div class="field"><label for="code-in">Code</label><input id="code-in" name="code" required maxlength="12" autocapitalize="characters" autocomplete="off" spellcheck="false" placeholder="K7MZ-3QXA" class="code-in" /></div>
+      <button class="btn btn-forest" type="submit">Valider le code</button>
+    </form>
+
+    <section class="card" id="avis" aria-labelledby="avis-t">
+      <div><h2 id="avis-t">Avis des membres</h2><p class="hint">Vous pouvez répondre une fois, publiquement, à chaque avis.</p></div>
+      {replied && <p class="msg ok" role="status">Réponse publiée.</p>}
+      {reviews.length === 0 ? <p class="hint">Aucun avis pour l'instant.</p> : (
+        <ul class="revs">
+          {reviews.map((r) => (
+            <li>
+              <p class="r-who"><strong>{r.author}</strong> · Visite vérifiée</p>
+              <p>{r.body}</p>
+              {r.reply ? <p class="r-reply"><strong>Votre réponse :</strong> {r.reply.body}</p> : (
+                <form method="post" action={`/api/reviews/${r.id}/reply/`}>
+                  <input type="hidden" name="next" value={`${self}#avis`} />
+                  <div class="field"><label for={`rep-${r.id}`}>Répondre</label><textarea id={`rep-${r.id}`} name="body" rows="3" maxlength="500" required></textarea></div>
+                  <button class="btn btn-forest" type="submit">Publier la réponse</button>
+                </form>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
 
     <form class="card" id="exception" method="post" action={action}>
       <input type="hidden" name="section" value="exception" />
@@ -121,4 +156,12 @@ const fmtDay = (d: string) => new Date(`${d}T12:00:00Z`).toLocaleDateString('fr-
   .exc { margin: 0; padding-left: 1.1rem; font-size: var(--fs-sm); display: grid; gap: var(--s-1); }
   .sensitive { display: grid; gap: var(--s-4); padding-top: var(--s-4); border-top: 1px solid var(--line); }
   .pend { color: var(--orange-text); font-weight: 600; }
+  .code-in { font: 400 1.75rem/1 var(--font-display) !important; letter-spacing: .08em; text-transform: uppercase; }
+  .revs { list-style: none; margin: 0; padding: 0; display: grid; }
+  .revs li { display: grid; gap: var(--s-2); padding-block: var(--s-4); border-top: 1px solid var(--line); }
+  .revs p { margin: 0; }
+  .revs form { display: grid; gap: var(--s-3); }
+  .r-who { font-size: var(--fs-sm); }
+  .r-reply { font-size: var(--fs-sm); padding: var(--s-3); background: var(--forest); color: var(--paper); }
+  textarea { font: inherit; padding: var(--s-2) var(--s-3); border: var(--rule); background: var(--paper-hi); border-radius: 0; }
 </style>

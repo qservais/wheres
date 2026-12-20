@@ -1,0 +1,60 @@
+---
+// Écran plein « ville complétée » : le tampon de la ville s'abat sur la page, puis on partage.
+import Stamp from './Stamp.astro';
+
+interface Props { city: string; citySlug: string; country: string; closeHref: string; passportHref: string; hidden?: boolean }
+const { city, citySlug, country, closeHref, passportHref, hidden = false } = Astro.props;
+const today = new Date().toLocaleDateString('fr-BE', { day: '2-digit', month: '2-digit', year: 'numeric', timeZone: 'Europe/Brussels' }).replaceAll('/', ' · ');
+---
+<div class="done" role="dialog" aria-modal="true" aria-labelledby="done-t" data-city-complete data-city-slug={citySlug} hidden={hidden}>
+  <div class="in">
+    <div class="stamp-wrap"><Stamp city={city} country={country} date={today} size={248} /></div>
+    <h2 id="done-t">{city} complétée</h2>
+    <p>Tous les cafés de la sélection, visités et confirmés sur place. Vous êtes <strong>Local Legend</strong>, et 50 woffees rejoignent votre relevé.</p>
+    <div class="row">
+      <button type="button" class="btn btn-cta" data-share hidden>Partager</button>
+      <a class="btn" href={passportHref}>Voir mon passeport</a>
+    </div>
+    <a class="close" href={closeHref} data-close>Fermer</a>
+  </div>
+</div>
+
+<script>
+  for (const el of document.querySelectorAll<HTMLElement>('[data-city-complete]')) {
+    const share = el.querySelector<HTMLButtonElement>('[data-share]')!;
+    const title = el.querySelector('h2')!.textContent ?? '';
+    if ('share' in navigator) {
+      share.hidden = false;
+      share.addEventListener('click', () => navigator.share({ title, text: `${title} sur Where's Coffee?`, url: location.origin + location.pathname }).catch(() => {}));
+    }
+    el.querySelector<HTMLAnchorElement>('[data-close]')!.addEventListener('click', (e) => {
+      e.preventDefault();
+      el.remove();
+      history.replaceState(null, '', location.pathname);
+    });
+    // Montré d'emblée (retour de formulaire) ou plus tard par la fiche : on place le focus dès qu'il est visible.
+    const focus = () => el.querySelector<HTMLElement>('[data-close]')!.focus();
+    if (!el.hidden) focus();
+    else new MutationObserver((_, o) => { if (!el.hidden) { focus(); o.disconnect(); } }).observe(el, { attributes: true, attributeFilter: ['hidden'] });
+  }
+</script>
+
+<style>
+  .done[hidden] { display: none; }
+  .done {
+    position: fixed; inset: 0; z-index: 90; display: grid; place-items: center; overflow: auto;
+    padding: var(--s-5) var(--gutter); background: var(--forest); color: var(--paper);
+    animation: fade .3s ease both;
+  }
+  .in { display: grid; justify-items: center; gap: var(--s-4); text-align: center; max-width: 26rem; }
+  .stamp-wrap { padding: var(--s-4); background: color-mix(in oklab, var(--paper) 92%, white); rotate: -4deg; animation: slam .7s .25s var(--ease-out) both; }
+  .stamp-wrap :global(.stamp) { animation-delay: .6s; }
+  h2 { color: var(--paper); font-size: clamp(3rem, 2rem + 6vw, 4.5rem); }
+  p { margin: 0; }
+  .row { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--s-3); }
+  .row .btn:not(.btn-cta) { background: transparent; color: var(--paper); border-color: var(--paper); }
+  .row .btn:not(.btn-cta):hover { background: var(--paper); color: var(--forest); }
+  .close { color: var(--paper); font-weight: 600; min-height: var(--tap); display: inline-flex; align-items: center; }
+  @keyframes fade { from { opacity: 0; } }
+  @keyframes slam { from { opacity: 0; scale: 1.6; rotate: 8deg; } 70% { opacity: 1; scale: .97; } }
+</style>

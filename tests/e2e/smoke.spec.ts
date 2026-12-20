@@ -4,7 +4,7 @@ test('smoke : /fr/ répond, logo et barre d’onglets basse', async ({ page }) =
   const res = await page.goto('/fr/');
   expect(res?.status()).toBe(200);
 
-  await expect(page.getByRole('img', { name: "Where's Coffee?" }).first()).toBeAttached();
+  await expect(page.getByRole('link', { name: "Accueil Where's Coffee?" })).toBeVisible();
 
   const nav = page.getByRole('navigation', { name: 'Navigation principale' });
   const links = nav.getByRole('link');

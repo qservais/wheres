@@ -1,16 +1,9 @@
-/* Where's Coffee? — design tokens (palette du brief 6C). L'agent DA peut compléter. */
+/* Where's Coffee? — design tokens « L'affiche » : papier, encre, filets de 1 px, Anton géante. */
 @font-face {
-  font-family: 'Fraunces';
-  src: url('/fonts/fraunces-latin-full.woff2') format('woff2');
-  font-weight: 100 900;
+  font-family: 'Anton';
+  src: url('/fonts/anton-latin.woff2') format('woff2');
+  font-weight: 400;
   font-style: normal;
-  font-display: swap;
-}
-@font-face {
-  font-family: 'Fraunces';
-  src: url('/fonts/fraunces-latin-full-italic.woff2') format('woff2');
-  font-weight: 100 900;
-  font-style: italic;
   font-display: swap;
 }
 @font-face {
@@ -23,106 +16,126 @@
 
 :root {
   /* Palette */
-  --forest: #143D25;
-  --cream: #F5E9D4;
-  --orange: #D45C1B; /* CTA uniquement */
-  --espresso: #25251D;
+  --paper: #EFEAE0;
+  --ink: #141410;
+  --orange: #D45C1B; /* actions : porte seulement de l'encre ou du grand texte */
+  --forest: #143D25; /* marque, passeport */
+  /* Timbres du passeport : une couleur par famille (papier dessus, sauf orange : encre). */
+  --stamp-ville: var(--forest);
+  --stamp-quartier: var(--orange);
+  --stamp-theme: #23406E;
+  --stamp-voyage: #6E1F2B;
+  --stamp-off: #B9B4A9; /* timbre à venir */
 
-  /* Dérivés (mélanges de la palette, pas de nouvelle teinte) */
+  /* Anciens noms, gardés pour les pages non refondues (propriétaire, profil). */
+  --cream: var(--paper);
+  --espresso: var(--ink);
   --forest-ink: color-mix(in oklab, var(--forest) 88%, black);
-  --cream-deep: color-mix(in oklab, var(--cream) 88%, var(--forest) 4%);
-  --paper: color-mix(in oklab, var(--cream) 55%, white);
-  --line: color-mix(in oklab, var(--forest) 16%, transparent);
-  --muted: color-mix(in oklab, var(--espresso) 72%, var(--cream)); /* ≥ 4.5:1 sur crème */
-  --orange-press: color-mix(in oklab, var(--orange) 85%, black);
+  --cream-deep: color-mix(in oklab, var(--paper) 90%, var(--ink));
+  --line: var(--ink);
+  --muted: color-mix(in oklab, var(--ink) 74%, var(--paper)); /* ≈ 7:1 sur papier */
+  --orange-press: color-mix(in oklab, var(--orange) 82%, black);
+  --orange-text: #9E4413; /* orange en texte courant sur papier : ≥ 5:1 */
+  --paper-hi: color-mix(in oklab, var(--paper) 55%, white);
 
   /* Typo */
-  --font-display: 'Fraunces', ui-serif, Georgia, serif;
+  --font-display: 'Anton', 'Impact', 'Arial Narrow', sans-serif;
   --font-ui: 'Inter', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
-  --display-axes: 'SOFT' 100, 'WONK' 0, 'opsz' 144;
+  --display-axes: normal;
   --fs-xs: 0.8125rem;
   --fs-sm: 0.9375rem;
   --fs-md: 1.0625rem;
-  --fs-lg: 1.375rem;
-  --fs-xl: clamp(1.75rem, 1.2rem + 2.4vw, 2.5rem);
-  --fs-hero: clamp(2.75rem, 1.6rem + 5.6vw, 4.75rem);
+  --fs-lg: 1.5rem;
+  --fs-xl: clamp(2.5rem, 1.6rem + 4vw, 3.75rem);
+  --fs-hero: clamp(3.75rem, 1.8rem + 9vw, 6rem);
 
-  /* Espaces, rayons, ombres */
+  /* Espaces ; aucun arrondi, aucune ombre : l'affiche est plate. */
   --s-1: 0.25rem; --s-2: 0.5rem; --s-3: 0.75rem; --s-4: 1rem;
   --s-5: 1.5rem; --s-6: 2rem; --s-7: 3rem; --s-8: 4.5rem;
-  --radius-sm: 10px;
-  --radius: 18px;
-  --radius-lg: 28px;
-  --radius-pill: 999px;
-  --shadow: 0 1px 0 rgb(20 61 37 / 0.06), 0 8px 24px -12px rgb(37 37 29 / 0.25);
+  --radius-sm: 0;
+  --radius: 0;
+  --radius-lg: 0;
+  --radius-pill: 0;
+  --shadow: none;
+  --rule: 1px solid var(--ink);
 
   --tap: 44px;
-  --tabbar-h: 64px;
+  --tabbar-h: 60px;
   --page-max: 72rem;
-  --gutter: clamp(1.25rem, 4vw, 2.5rem);
+  --gutter: clamp(1rem, 4vw, 2.5rem);
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
 }
+
+@view-transition { navigation: auto; }
+::view-transition-old(root), ::view-transition-new(root) { animation-duration: .28s; animation-timing-function: var(--ease-out); }
 
 *, *::before, *::after { box-sizing: border-box; }
 html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
 body {
   margin: 0;
-  background: var(--cream);
-  color: var(--espresso);
+  background: var(--paper);
+  color: var(--ink);
   font-family: var(--font-ui);
   font-size: var(--fs-md);
-  line-height: 1.55;
+  line-height: 1.5;
   -webkit-font-smoothing: antialiased;
 }
 img, svg { display: block; max-width: 100%; }
-a { color: var(--forest); text-underline-offset: 0.18em; }
-:focus-visible { outline: 3px solid var(--orange); outline-offset: 2px; border-radius: 4px; }
+a { color: var(--ink); text-underline-offset: 0.2em; text-decoration-thickness: 1px; }
+a:hover { text-decoration-thickness: 2px; }
+:focus-visible { outline: 3px solid var(--orange); outline-offset: 2px; }
 h1, h2, h3, .display {
   font-family: var(--font-display);
-  font-variation-settings: var(--display-axes);
-  color: var(--forest);
-  line-height: 1.02;
-  letter-spacing: -0.02em;
+  font-weight: 400;
+  text-transform: uppercase;
+  color: var(--ink);
+  line-height: 0.95;
+  letter-spacing: 0;
   margin: 0;
   text-wrap: balance;
+  overflow-wrap: break-word;
 }
 p { text-wrap: pretty; }
 
 .wrap { width: min(100% - 2 * var(--gutter), var(--page-max)); margin-inline: auto; }
-.eyebrow {
-  font-family: var(--font-ui);
-  font-size: var(--fs-xs);
-  font-weight: 600;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-  color: var(--muted);
-}
+.eyebrow { font: 600 var(--fs-sm)/1.3 var(--font-ui); color: var(--ink); margin: 0; }
 .visually-hidden {
   position: absolute !important; width: 1px; height: 1px; padding: 0; margin: -1px;
   overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0;
 }
 
-/* Boutons */
+/* Boutons : rectangles d'affiche, appui net (décalage de 2 px, ombre portée pleine). */
 .btn {
   display: inline-flex; align-items: center; justify-content: center; gap: var(--s-2);
-  min-height: var(--tap); padding: 0 var(--s-5);
-  border-radius: var(--radius-pill); border: 0;
-  font: 600 var(--fs-md)/1 var(--font-ui);
+  min-height: 52px; padding: 0 var(--s-5);
+  border: var(--rule); background: var(--paper); color: var(--ink);
+  font: 700 var(--fs-md)/1 var(--font-ui);
   text-decoration: none; cursor: pointer;
-  transition: background-color .15s ease, transform .1s ease;
+  transition: background-color .12s ease, color .12s ease, transform .08s ease;
 }
-.btn:active { transform: translateY(1px); }
-.btn-cta { background: var(--orange); color: #fff; font-weight: 700; font-size: 1.1875rem; } /* 19px gras = « grand texte » AA : blanc/orange ≈ 3,9:1 */
-.btn-cta:hover { background: var(--orange-press); }
-.btn-forest { background: var(--forest); color: var(--cream); }
-.btn-ghost { background: transparent; color: var(--forest); box-shadow: inset 0 0 0 1.5px var(--forest); }
+.btn:hover { background: var(--ink); color: var(--paper); }
+.btn:active { transform: translate(2px, 2px); }
+.btn-cta { background: var(--orange); color: var(--ink); } /* encre sur orange ≈ 4,9:1 */
+.btn-cta:hover { background: var(--ink); color: var(--orange); }
+.btn-forest { background: var(--forest); color: var(--paper); border-color: var(--forest); }
+.btn-forest:hover { background: var(--ink); border-color: var(--ink); }
+.btn-ghost { background: transparent; color: var(--ink); }
+
+/* Apparitions au défilement : le contenu est visible par défaut, l'animation ne fait qu'enrichir. */
+@keyframes rise { from { opacity: .001; translate: 0 1.5rem; } }
+@keyframes unveil { from { clip-path: inset(0 0 100% 0); } }
+@supports (animation-timeline: view()) {
+  .reveal { animation: rise linear both; animation-timeline: view(); animation-range: entry 0% entry 55%; }
+  .reveal-img { animation: unveil linear both; animation-timeline: view(); animation-range: entry 0% entry 70%; }
+}
 
 @media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after { transition: none !important; animation: none !important; }
+  *, *::before, *::after { transition: none !important; animation: none !important; scroll-behavior: auto !important; }
+  ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; }
 }
 
 /* brand tokens — générés/maintenus par l'agent DA (voir brand/BRAND.md) */
 :root {
-  --orange-text: #AA4A16;            /* orange lisible en texte courant sur crème : 4,73:1 (AA) */
   --logo-clearspace: 0.13;           /* zone de protection = 0,13 × hauteur du wordmark (point du « ? ») */
   --logo-min-width: 96px;            /* wordmark empilé, écran */
   --logo-compact-min-height: 24px;

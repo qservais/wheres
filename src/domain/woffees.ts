@@ -1,0 +1,64 @@
+// Woffees : monnaie du passeport. Le solde est la somme d'un journal en ajout seul (woffee_ledger).
+// Une visite est unique par (membre, café, jour) : la créditer une seule fois par id suffit pour « au plus une fois par jour ».
+import { and, eq, ne, sum } from 'drizzle-orm';
+import type { Db } from '../db/client';
+import { visits, woffeeLedger } from '../db/schema';
+import { ulid } from '../lib/id';
+
+/** Montants réglables ici seulement. */
+export const WOFFEE_RULES = {
+  firstConfirmedVisit: 30, // première visite confirmée d'un café
+  repeatConfirmedVisit: 10, // nouvelle visite confirmée du même café, un autre jour
+  declaredVisit: 5, // visite déclarée (non confirmée)
+  badge: 50,
+  firstReview: 15, // premier avis d'un membre sur un café
+  crown: 20, // première Couronne du comptoir d'un café (clé crown:<cafeId>), jamais reprise
+} as const;
+
+type Visit = typeof visits.$inferSelect;
+
+export async function balance(db: Db, userId: string): Promise<number> {
+  const r = await db.select({ n: sum(woffeeLedger.amount) }).from(woffeeLedger).where(eq(woffeeLedger.userId, userId)).get();
+  return Number(r?.n ?? 0);
+}
+
+async function creditedFor(db: Db, userId: string, ref: string): Promise<number> {
+  const r = await db.select({ n: sum(woffeeLedger.amount) }).from(woffeeLedger)
+    .where(and(eq(woffeeLedger.userId, userId), eq(woffeeLedger.ref, ref))).get();
+  return Number(r?.n ?? 0);
+}
+
+/** Inscrit une ligne ; idempotent sur (user, reason, ref). Renvoie le montant réellement crédité. */
+export async function credit(db: Db, userId: string, amount: number, reason: string, ref: string): Promise<number> {
+  const rows = await db.insert(woffeeLedger).values({ id: ulid(), userId, amount, reason, ref, createdAt: new Date() })
+    .onConflictDoNothing().returning({ amount: woffeeLedger.amount });
+  return rows[0]?.amount ?? 0;
+}
+
+/**
+ * Crédite une visite qui vient d'être enregistrée ou fusionnée. Une visite déclarée devenue confirmée
+ * le même jour reçoit la différence (ligne `visit_upgrade`). Renvoie les woffees gagnés par cet appel.
+ */
+export async function awardVisit(db: Db, userId: string, visit: Visit): Promise<number> {
+  let target: number = WOFFEE_RULES.declaredVisit;
+  if (visit.confirmation === 'confirmed') {
+    const earlier = await db.select({ id: visits.id }).from(visits).where(and(
+      eq(visits.userId, userId), eq(visits.cafeId, visit.cafeId), eq(visits.confirmation, 'confirmed'), ne(visits.id, visit.id),
+    )).get();
+    target = earlier ? WOFFEE_RULES.repeatConfirmedVisit : WOFFEE_RULES.firstConfirmedVisit;
+  }
+  const already = await creditedFor(db, userId, visit.id);
+  if (target <= already) return 0;
+  return credit(db, userId, target - already, already ? 'visit_upgrade' : 'visit', visit.id);
+}
+
+/** Écriture inverse de tout ce qu'une ref (visite, avis) a rapporté (à joindre au batch de suppression). */
+export async function reversalFor(db: Db, userId: string, ref: string, reason = 'visit_reversal') {
+  const earned = await creditedFor(db, userId, ref);
+  return earned ? { id: ulid(), userId, amount: -earned, reason, ref, createdAt: new Date() } : null;
+}
+
+export function ledger(db: Db, userId: string) {
+  return db.select({ amount: woffeeLedger.amount, reason: woffeeLedger.reason, ref: woffeeLedger.ref, createdAt: woffeeLedger.createdAt })
+    .from(woffeeLedger).where(eq(woffeeLedger.userId, userId)).orderBy(woffeeLedger.createdAt);
+}

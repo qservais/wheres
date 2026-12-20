@@ -1,6 +1,7 @@
 import { env } from 'cloudflare:workers';
 import { applyD1Migrations } from 'cloudflare:test';
 import { beforeAll, describe, expect, it } from 'vitest';
+import { eq } from 'drizzle-orm';
 import { getDb } from '../../src/db/client';
 import * as schema from '../../src/db/schema';
 import { logAudit } from '../../src/domain/audit';
@@ -29,6 +30,17 @@ beforeAll(async () => {
   await env.MEDIA.put('visits/u1/orpheline.webp', 'o');
   await env.MEDIA.put('visits/u2/b.webp', 'b');
   await logAudit(db, 'u1', 'cafe.edit', 'cafe', 'k1', { field: 'phone' });
+  await db.update(schema.user).set({ handle: 'marie', profilePublic: true }).where(eq(schema.user.id, 'u1'));
+  await db.insert(schema.woffeeLedger).values([
+    { id: 'w1', userId: 'u1', amount: 30, reason: 'visit', ref: 'v1', createdAt: now },
+    { id: 'w2', userId: 'u2', amount: 5, reason: 'visit', ref: 'v2', createdAt: now },
+  ]);
+  await db.insert(schema.cafeLikes).values([
+    { cafeId: 'k1', voter: 'u:u1', createdAt: now },
+    { cafeId: 'k1', voter: 'u:u2', createdAt: now },
+  ]);
+  await db.insert(schema.offers).values({ id: 'o1', cafeId: 'k1', title: 'Cookie', cost: 10, stock: 3 });
+  await db.insert(schema.redemptions).values({ id: 'r1', offerId: 'o1', userId: 'u1', code: 'ABCD-EFGH', createdAt: now });
 });
 
 describe('compte', () => {
@@ -45,6 +57,10 @@ describe('compte', () => {
     expect(data.favorites).toEqual([expect.objectContaining({ cafeId: 'k1' })]);
     expect(data.visits).toEqual([expect.objectContaining({ id: 'v1', notePrivate: 'bon flat white' })]);
     expect(data.badges).toEqual([expect.objectContaining({ badgeId: 'first-sip' })]);
+    expect(data.profile).toMatchObject({ handle: 'marie', profilePublic: true });
+    expect(data.woffees).toEqual([expect.objectContaining({ amount: 30, reason: 'visit', ref: 'v1' })]);
+    expect(data.likes).toEqual([expect.objectContaining({ cafeId: 'k1' })]);
+    expect(data.redemptions).toEqual([expect.objectContaining({ code: 'ABCD-EFGH', title: 'Cookie' })]);
   });
 
   it('la suppression efface utilisateur, visites, photos R2, sessions et anonymise le journal', async () => {
@@ -55,6 +71,9 @@ describe('compte', () => {
     expect(await db.select().from(schema.session)).toHaveLength(0);
     expect(await db.select().from(schema.favorites)).toHaveLength(0);
     expect(await db.select().from(schema.userBadges)).toHaveLength(0);
+    expect((await db.select().from(schema.woffeeLedger)).map((w) => w.userId)).toEqual(['u2']);
+    expect((await db.select().from(schema.cafeLikes)).map((l) => l.voter)).toEqual(['u:u2']);
+    expect(await db.select().from(schema.redemptions)).toHaveLength(0);
     expect(await env.MEDIA.get('visits/u1/a.webp')).toBeNull();
     expect(await env.MEDIA.get('visits/u1/orpheline.webp')).toBeNull();
     expect(await env.MEDIA.get('visits/u2/b.webp')).not.toBeNull();
