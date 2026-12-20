@@ -5,6 +5,7 @@ import { getDb } from '../../db/client';
 import { activeOffers, myRedemptions } from '../../domain/shop';
 import { balance, WOFFEE_RULES } from '../../domain/woffees';
 import { isPublishedLang } from '../../lib/i18n';
+import Icon from '../../components/Icon.astro';
 
 const { lang } = Astro.params;
 if (!isPublishedLang(lang)) return new Response(null, { status: 404 });
@@ -35,13 +36,13 @@ const until = (d: Date) => d.toLocaleDateString('fr-BE', { day: 'numeric', month
       <h1>Boutique</h1>
       <p class="lede">Vos visites rapportent des woffees. Les cafés partenaires les échangent contre un café, une viennoiserie, un sachet de grains.</p>
       {user ? (
-        <p class="purse"><img src="/brand/w-cream.svg" alt="" width="28" height="19" /><span><b>{solde}</b> woffees</span><a href={`/${lang}/passport/#releve`}>Relevé</a></p>
+        <p class="purse"><Icon name="bean" size={24} /><span><b>{solde}</b> woffees</span><a href={`/${lang}/passport/#releve`}>Relevé</a></p>
       ) : (
         <p class="purse anon"><a href={login}>Connectez-vous</a> pour voir votre solde.</p>
       )}
     </header>
 
-    {error && <p class="wrap msg err" role="alert">{error}</p>}
+    {error && <p class="wrap msg err" role="alert"><Icon name="error" size={20} />{error}</p>}
 
     {ticket && (
       <section class="wrap" aria-labelledby="ticket-t">
@@ -85,8 +86,10 @@ const until = (d: Date) => d.toLocaleDateString('fr-BE', { day: 'numeric', month
       </section>
     ) : (
       <section class="wrap block soon" aria-labelledby="soon">
+        <img class="mascot" src="/brand/mascots/20-cups.svg" alt="" width="256" height="256" loading="lazy" style="--mascot-size:120px" />
         <h2 id="soon">Les cafés partenaires arrivent</h2>
         <p>Les premières offres arrivent à Liège. D’ici là, vos woffees s’accumulent : rien ne se perd.</p>
+        <a class="btn btn-forest" href={`/${lang}/belgique/liege/`}><Icon name="explore" size={20} />Gagner des woffees à Liège</a>
       </section>
     )}
 
@@ -111,19 +114,19 @@ const until = (d: Date) => d.toLocaleDateString('fr-BE', { day: 'numeric', month
 
 <style>
   .shop { padding-bottom: var(--s-7); }
+  .shop > .wrap { max-width: 40rem; }
   .head { padding-block: var(--s-5) var(--s-4); display: grid; gap: var(--s-4); }
-  h1 { font-size: var(--fs-hero); }
+  h1 { font-size: var(--fs-xl); }
   .lede { margin: 0; max-width: 34rem; font-size: 1.125rem; }
   .purse { margin: 0; display: flex; align-items: center; gap: var(--s-3); padding: var(--s-3) var(--s-4); background: var(--forest); color: var(--paper); }
-  .purse img { width: 28px; height: auto; }
-  .purse b { font: 400 2.5rem/1 var(--font-display); font-variant-numeric: tabular-nums; margin-right: 6px; }
+  .purse b { font: var(--display-weight) 2.5rem/1 var(--font-display); font-variant-numeric: tabular-nums; margin-right: 6px; }
   .purse a { margin-left: auto; color: var(--paper); font-weight: 700; font-size: var(--fs-sm); }
   .purse.anon { background: transparent; color: var(--ink); border: var(--rule); }
   .purse.anon a { margin: 0; color: var(--ink); }
-  .msg { padding: var(--s-3) var(--s-4); font-weight: 600; }
-  .msg.err { background: var(--ink); color: var(--paper); }
+  .msg { display: flex; gap: var(--s-2); align-items: flex-start; padding: var(--s-3) var(--s-4); font-weight: 600; border: 1px solid var(--tomate-text); }
+  .msg.err { background: color-mix(in oklab, var(--tomate) 12%, var(--paper)); color: var(--tomate-text); }
   .block { margin-top: var(--s-7); }
-  h2 { font-size: var(--fs-xl); margin-bottom: var(--s-4); }
+  h2 { font-size: var(--fs-lg); margin-bottom: var(--s-4); }
 
   /* Tickets : talon détachable, encoches rondes sur la ligne pointillée. */
   .ticket {
@@ -137,29 +140,29 @@ const until = (d: Date) => d.toLocaleDateString('fr-BE', { day: 'numeric', month
   .t-stub .btn { width: 100%; padding: 0 var(--s-2); min-height: 44px; font-size: var(--fs-sm); background: var(--ink); color: var(--paper); border-color: var(--ink); }
   .t-stub .btn:hover { background: var(--paper); color: var(--ink); }
   .t-stub .btn:disabled { background: transparent; color: var(--ink); cursor: not-allowed; font-size: var(--fs-xs); }
-  .cost { display: grid; font: 400 3rem/.9 var(--font-display); font-variant-numeric: tabular-nums; text-align: center; }
+  .cost { display: grid; font: var(--display-weight) 3rem/.9 var(--font-display); font-variant-numeric: tabular-nums; text-align: center; }
   .cost small { font: 700 var(--fs-xs)/1.2 var(--font-ui); }
   .t-cafe { font-size: var(--fs-sm); font-weight: 700; }
-  .t-title { margin: 0; font: 400 1.75rem/1 var(--font-display); text-transform: uppercase; }
+  .t-title { margin: 0; font: var(--display-weight) 1.75rem/1 var(--font-display); text-transform: uppercase; }
   .t-desc { margin: 0; font-size: var(--fs-sm); }
   .t-k { margin: 0; font-size: var(--fs-xs); font-weight: 600; }
 
   .ticket.big { display: grid; gap: var(--s-3); justify-items: center; text-align: center; margin-top: var(--s-4); padding: var(--s-5) var(--s-4); background: var(--ink); color: var(--paper); border-color: var(--ink); animation: issue .5s var(--ease-out) both; }
   .ticket.big .t-title { color: var(--paper); }
-  .code { margin: 0; padding: var(--s-3) var(--s-4); background: var(--orange); color: var(--ink); font: 400 clamp(3rem, 1.5rem + 8vw, 4.5rem)/1 var(--font-display); letter-spacing: .06em; font-variant-numeric: tabular-nums; }
+  .code { margin: 0; padding: var(--s-3) var(--s-4); background: var(--orange); color: var(--ink); font: var(--display-weight) clamp(3rem, 1.5rem + 8vw, 4.5rem)/1 var(--font-display); letter-spacing: .06em; font-variant-numeric: tabular-nums; }
   @keyframes issue { from { clip-path: inset(0 0 100% 0); } }
 
-  .soon { padding: var(--s-5) var(--s-4); border: var(--rule); background: repeating-linear-gradient(-45deg, transparent 0 12px, color-mix(in oklab, var(--orange) 14%, transparent) 12px 13px); }
-  .soon h2 { margin-bottom: var(--s-3); }
+  .soon { display: grid; gap: var(--s-3); justify-items: start; padding: var(--s-5) var(--s-4); border: var(--rule); }
+  .soon h2 { margin-bottom: 0; }
   .soon p { margin: 0; max-width: 32rem; }
 
   .codes { list-style: none; padding: 0; margin: 0; border-top: var(--rule); }
   .codes li { display: flex; justify-content: space-between; align-items: center; gap: var(--s-3); min-height: 56px; border-bottom: var(--rule); font-size: var(--fs-sm); }
-  .codes b { font: 400 1.5rem/1 var(--font-display); letter-spacing: .05em; }
+  .codes b { font: var(--display-weight) 1.5rem/1 var(--font-display); letter-spacing: .05em; }
 
   .rules { width: 100%; border-collapse: collapse; border-top: var(--rule); }
   .rules td, .rules th { padding: var(--s-3) 0; border-bottom: var(--rule); text-align: left; vertical-align: baseline; }
-  .rules td { width: 4.5rem; font: 400 1.75rem/1 var(--font-display); color: var(--forest); }
+  .rules td { width: 4.5rem; font: var(--display-weight) 1.75rem/1 var(--font-display); color: var(--forest); }
   .rules th { font-weight: 500; font-size: var(--fs-sm); }
   .small { font-size: var(--fs-xs); color: var(--muted); margin: var(--s-3) 0 0; }
 </style>

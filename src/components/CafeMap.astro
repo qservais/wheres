@@ -14,12 +14,13 @@ const { cafes, center, label, class: cls } = Astro.props;
   .cafe-map { position: relative; overflow: hidden; background: color-mix(in oklab, var(--paper) 85%, var(--ink)); isolation: isolate; }
   .cafe-map .map-status { position: absolute; inset: 0; display: grid; place-items: center; margin: 0; padding: var(--s-4); text-align: center; font-size: var(--fs-sm); color: var(--muted); }
   .cafe-map .maplibregl-canvas { outline: none; }
-  .cafe-map .wc-marker { width: var(--marker-width); height: calc(var(--marker-width) * 1.25); padding: 0; border: 0; background: url('/brand/marker.svg') center / contain no-repeat; cursor: pointer; filter: drop-shadow(0 2px 2px rgb(37 37 29 / .25)); }
-  .cafe-map .wc-marker[data-visited='true'] { background-image: url('/brand/marker-visited.svg'); }
-  .cafe-map .wc-marker[aria-pressed='true'] { background-image: url('/brand/marker-visited.svg'); transform-origin: bottom center; scale: 1.25; z-index: 2; }
-  .cafe-map .wc-marker:focus-visible { outline: 3px solid var(--orange); outline-offset: 2px; }
-  .cafe-map .wc-me { width: 18px; height: 18px; border-radius: 50%; background: #2b6cb0; box-shadow: 0 0 0 4px rgb(255 255 255 / .9), 0 0 0 10px rgb(43 108 176 / .2); }
-  .cafe-map .maplibregl-ctrl-attrib { font: 11px/1.4 var(--font-ui); background: rgb(239 234 224 / .9); }
+  /* Marqueurs du kit (36 × 43) : à visiter Crema, visité Cardamome coché, sélectionné Tomate. */
+  .cafe-map .wc-marker { width: var(--marker-width); height: calc(var(--marker-width) * 43 / 36); padding: 0; border: 0; background: url('/brand/logos/map-pin-unvisited.svg') center / contain no-repeat; cursor: pointer; }
+  .cafe-map .wc-marker[data-visited='true'] { background-image: url('/brand/logos/map-pin-visited.svg'); }
+  .cafe-map .wc-marker[aria-pressed='true'] { background-image: url('/brand/logos/map-pin-selected.svg'); transform-origin: bottom center; scale: 1.25; z-index: 2; }
+  .cafe-map .wc-marker:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+  .cafe-map .wc-me { width: 18px; height: 18px; border-radius: 50%; background: var(--cobalt); box-shadow: 0 0 0 4px var(--paper-hi), 0 0 0 10px color-mix(in oklab, var(--cobalt) 20%, transparent); }
+  .cafe-map .maplibregl-ctrl-attrib { font: 11px/1.4 var(--font-ui); background: color-mix(in oklab, var(--paper) 90%, transparent); }
   .cafe-map .maplibregl-ctrl-group { border-radius: 0; box-shadow: none; border: 1px solid var(--ink); }
   .cafe-map .maplibregl-ctrl-attrib a { color: var(--espresso); }
 </style>

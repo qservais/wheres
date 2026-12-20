@@ -1,4 +1,5 @@
 ---
+import Icon from '../../../../../components/Icon.astro';
 import { env } from 'cloudflare:workers';
 import { and, eq } from 'drizzle-orm';
 import Base from '../../../../../layouts/Base.astro';
@@ -8,7 +9,7 @@ import { businessClaims } from '../../../../../db/schema';
 import { getCafe } from '../../../../../domain/cafes';
 import { isActiveManager, officialDomain } from '../../../../../domain/claims';
 import { isPublishedLang } from '../../../../../lib/i18n';
-import '../../../../../styles/owner.css';
+import '../../../../../styles/account.css';
 
 const { lang, pays, ville, cafe: slug } = Astro.params;
 if (!isPublishedLang(lang) || !pays || !ville || !slug) return new Response(null, { status: 404 });
@@ -28,7 +29,7 @@ const domain = officialDomain(cafe.website);
 ---
 <Base lang={lang} title={`Revendiquer ${cafe.name}`} description={`Vous gérez ${cafe.name} ? Revendiquez gratuitement sa fiche.`} canonical={new URL(self, Astro.site).href} noindex>
   <section class="ow wrap" aria-labelledby="t">
-    <a class="back" href={cafePath}>Retour à la fiche {cafe.name}</a>
+    <a class="back" href={cafePath}><Icon name="arrow-left" size={16} />Retour à la fiche {cafe.name}</a>
     <div>
       <h1 id="t">Vous gérez {cafe.name}&nbsp;?</h1>
       <p class="free">L’espace propriétaire est gratuit.</p>
@@ -36,11 +37,13 @@ const domain = officialDomain(cafe.website);
 
     {manager ? (
       <div class="card">
-        <p class="msg ok" role="status">Votre accès à cette fiche est déjà validé.</p>
+        <img class="mascot" src="/brand/mascots/16-approved.svg" alt="" width="256" height="256" style="--mascot-size:112px" />
+        <p class="msg ok" role="status"><Icon name="check-circle" size={20} />Votre accès à cette fiche est déjà validé.</p>
         <a class="btn btn-forest" href={`/${lang}/proprietaire/${cafe.id}/`}>Gérer la fiche</a>
       </div>
     ) : pending ? (
       <div class="card" role="status">
+        <img class="mascot" src="/brand/mascots/11-waiting.svg" alt="" width="256" height="256" style="--mascot-size:112px" />
         <h2>Demande bien reçue</h2>
         <p>Nous vérifions votre lien avec {cafe.name}. Nous revenons vers vous à <strong>{pending.proEmail}</strong>, en général sous quelques jours ouvrés.</p>
         {pending.proofType === 'domain_challenge' && pending.challengeToken && (
@@ -58,6 +61,7 @@ const domain = officialDomain(cafe.website);
       </div>
     ) : !user ? (
       <div class="card">
+        <img class="mascot" src="/brand/mascots/14-owner.svg" alt="" width="256" height="256" style="--mascot-size:112px" />
         <p>Revendiquez la fiche pour tenir vos horaires, vos fermetures et vos photos à jour. C'est gratuit, sans abonnement.</p>
         <ol class="how">
           <li>Connectez-vous.</li>
@@ -70,7 +74,7 @@ const domain = officialDomain(cafe.website);
     ) : (
       <>
         <p class="lede">Gratuit. Une fois votre demande vérifiée, vous pourrez mettre à jour horaires, fermetures, coordonnées et photos. Votre connexion ne suffit pas comme preuve&nbsp;: choisissez-en une ci-dessous.</p>
-        {error && <p class="msg err" role="alert">{error}</p>}
+        {error && <p class="msg err" role="alert"><Icon name="error" size={20} />{error}</p>}
         <form class="card" method="post" action="/api/claims/" enctype="multipart/form-data">
           <input type="hidden" name="cafeId" value={cafe.id} />
           <input type="hidden" name="next" value={self} />
@@ -116,7 +120,7 @@ const domain = officialDomain(cafe.website);
 </Base>
 
 <style>
-  .opt { display: grid; grid-template-columns: auto 1fr; gap: var(--s-3); align-items: start; padding: var(--s-4); border-radius: var(--radius); border: 1.5px solid var(--line); background: #fff; cursor: pointer; font-weight: 400; }
+  .opt { display: grid; grid-template-columns: auto 1fr; gap: var(--s-3); align-items: start; padding: var(--s-4); border-radius: var(--radius); border: 1.5px solid var(--line); background: var(--paper-hi); cursor: pointer; font-weight: 400; }
   .opt:has(input:checked) { border-color: var(--forest); box-shadow: inset 0 0 0 1px var(--forest); }
   .opt:has(input:disabled) { opacity: .55; cursor: not-allowed; }
   .opt input { width: 22px; height: 22px; margin: 1px 0 0; accent-color: var(--forest); }

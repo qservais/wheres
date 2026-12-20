@@ -62,7 +62,7 @@ const plural = (n: number) => `${n} café${n > 1 ? 's' : ''}`;
       <div class="toolbar">
         <p class="count" data-count aria-live="polite">{plural(shown)}</p>
         <button type="button" class="near" data-near>
-          <Icon name="pin" size={18} />
+          <Icon name="pin" size={16} />
           <span data-near-label>Autour de moi</span>
         </button>
       </div>
@@ -83,7 +83,7 @@ const plural = (n: number) => `${n} café${n > 1 ? 's' : ''}`;
         </li>
       ))}
     </ol>
-    <p class="empty wrap" data-empty hidden={shown > 0}>Aucun café ne correspond à ces filtres. <a href={`/${lang}/explore/`}>Tout afficher</a></p>
+    <p class="empty wrap" data-empty hidden={shown > 0}><img class="mascot" src="/brand/mascots/10-empty.svg" alt="" width="256" height="256" loading="lazy" style="--mascot-size:112px" />Aucun café ne correspond à ces filtres. <a href={`/${lang}/explore/`}>Tout afficher</a></p>
   </div>
 </Base>
 
@@ -97,7 +97,7 @@ const plural = (n: number) => `${n} café${n > 1 ? 's' : ''}`;
   .seg a:hover { background: color-mix(in oklab, var(--ink) 8%, var(--paper)); }
   .seg a[aria-current='page'] { background: var(--ink); color: var(--paper); }
   .toolbar { display: flex; align-items: center; justify-content: space-between; gap: var(--s-3); }
-  .count { margin: 0; font: 400 1.5rem/1 var(--font-display); text-transform: uppercase; }
+  .count { margin: 0; font: var(--display-weight) 1.5rem/1 var(--font-display); text-transform: uppercase; }
   .near {
     display: inline-flex; align-items: center; gap: var(--s-2); min-height: var(--tap); padding: 0 var(--s-3);
     border: var(--rule); background: var(--orange); color: var(--ink); font: 700 var(--fs-sm) var(--font-ui); cursor: pointer;

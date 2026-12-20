@@ -1,0 +1,59 @@
+/* Espace membre (profil, à visiter, remplir, boutique, profil public, connexion) et espace propriétaire / revendication.
+   Recettes du kit : surfaces à filet Espresso de 1 px, coins droits, champs label + aide + erreur, focus Cobalt.
+   `.acct` pour l'espace membre, `.ow` (historique) pour les gérants : mêmes règles. */
+:is(.ow, .acct) { max-width: 40rem; padding-block: var(--s-4) var(--s-7); display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s-5); }
+:is(.ow, .acct) form, :is(.ow, .acct) .field { grid-template-columns: minmax(0, 1fr); }
+:is(.ow, .acct) h1 { font-size: var(--fs-xl); }
+:is(.ow, .acct) h2 { font-size: var(--fs-lg); }
+:is(.ow, .acct) .lede { margin: 0; color: var(--muted); }
+:is(.ow, .acct) .back { display: inline-flex; gap: var(--s-2); min-height: var(--tap); align-items: center; font-size: var(--fs-sm); font-weight: 600; }
+
+/* Messages : picto + texte, jamais la couleur seule. */
+:is(.ow, .acct) .msg { display: flex; gap: var(--s-2); align-items: flex-start; margin: 0; padding: var(--s-3) var(--s-4); border: var(--rule); font-size: var(--fs-sm); font-weight: 600; }
+:is(.ow, .acct) .msg.err { background: color-mix(in oklab, var(--tomate) 12%, var(--paper)); color: var(--tomate-text); border-color: var(--tomate-text); }
+:is(.ow, .acct) .msg.ok { background: color-mix(in oklab, var(--cardamome) 10%, var(--paper)); color: var(--cardamome); border-color: var(--cardamome); }
+
+:is(.ow, .acct) .card { background: var(--paper); border: var(--rule); padding: var(--s-5) var(--s-4); display: grid; gap: var(--s-4); }
+:is(.ow, .acct) form { display: grid; gap: var(--s-4); }
+:is(.ow, .acct) .field { display: grid; gap: var(--s-2); }
+:is(.ow, .acct) label, :is(.ow, .acct) legend { font-weight: 600; font-size: var(--fs-sm); }
+:is(.ow, .acct) .field em { font-style: normal; font-weight: 400; color: var(--muted); }
+:is(.ow, .acct) .hint, :is(.ow, .acct) .field small { margin: 0; font-size: var(--fs-xs); color: var(--muted); font-weight: 400; }
+:is(.ow, .acct) input:not([type='checkbox'], [type='radio'], [type='file']), :is(.ow, .acct) select, :is(.ow, .acct) textarea {
+  font: inherit; font-weight: 400; font-size: 1.0625rem; min-height: 52px; padding: 0 var(--s-4); width: 100%;
+  background: var(--paper-hi); color: var(--ink); border: var(--rule); border-radius: 0;
+}
+:is(.ow, .acct) textarea { padding-block: var(--s-3); }
+:is(.ow, .acct) input:focus-visible, :is(.ow, .acct) select:focus-visible, :is(.ow, .acct) textarea:focus-visible { outline-offset: -3px; }
+:is(.ow, .acct) input:user-invalid { border-color: var(--tomate-text); box-shadow: inset 0 0 0 1px var(--tomate-text); }
+:is(.ow, .acct) input[type='file'] { font: inherit; font-size: var(--fs-sm); min-height: var(--tap); }
+:is(.ow, .acct) fieldset { border: 0; padding: 0; margin: 0; display: grid; gap: var(--s-2); }
+:is(.ow, .acct) .check { display: flex; gap: var(--s-3); align-items: flex-start; min-height: var(--tap); font-weight: 500; }
+:is(.ow, .acct) .check input { width: 22px; height: 22px; margin-top: 1px; accent-color: var(--cardamome); flex: none; }
+:is(.ow, .acct) .btn { width: 100%; min-height: 52px; }
+:is(.ow, .acct) .small { margin: 0; font-size: var(--fs-xs); color: var(--muted); }
+:is(.ow, .acct) code { font-size: .875em; background: color-mix(in oklab, var(--cardamome) 8%, transparent); padding: 2px 6px; word-break: break-all; }
+
+/* Interrupteur du kit : vraie case à cocher (role="switch"), piste à filet, Cardamome une fois actif, état écrit à côté. */
+.acct .switch { position: relative; display: grid; grid-template-columns: auto 1fr; gap: var(--s-3); align-items: start; font-size: var(--fs-sm); font-weight: 400; cursor: pointer; }
+.acct .switch input { position: absolute; opacity: 0; width: 52px; height: 30px; margin: 0; cursor: pointer; }
+.acct .track { position: relative; width: 52px; height: 30px; border: var(--rule); border-radius: var(--radius-chip, 999px); background: var(--paper-hi); transition: background-color .15s ease; }
+.acct .track::after { content: ''; position: absolute; top: 3px; left: 3px; width: 22px; height: 22px; border-radius: 50%; background: var(--ink); transition: translate .15s var(--ease-out); }
+.acct .switch input:checked + .track { background: var(--cardamome); }
+.acct .switch input:checked + .track::after { translate: 22px 0; background: var(--paper); }
+.acct .switch input:focus-visible + .track { outline: 3px solid var(--focus); outline-offset: 2px; }
+.acct .switch .state { font-weight: 700; }
+.acct .switch input:not(:checked) ~ * .on, .acct .switch input:checked ~ * .off { display: none; }
+
+/* Zone dangereuse : à part, filet Tomate, action irréversible derrière une confirmation. */
+.acct .danger { border-color: var(--tomate-text); }
+.acct .danger h2 { color: var(--tomate-text); }
+.acct .danger summary { cursor: pointer; min-height: var(--tap); display: flex; align-items: center; gap: var(--s-2); color: var(--tomate-text); font-weight: 700; }
+.acct .danger form { display: grid; gap: var(--s-3); margin-top: var(--s-3); }
+.acct .btn-danger { background: var(--tomate-text); border-color: var(--tomate-text); color: var(--paper-hi); }
+@media (hover: hover) { .acct .btn-danger:hover { background: var(--ink); border-color: var(--ink); } }
+
+/* État vide : une mascotte, une phrase, un CTA. */
+.acct .empty { display: grid; gap: var(--s-3); justify-items: start; padding: var(--s-5) var(--s-4); border: var(--rule); }
+.acct .empty p { margin: 0; max-width: 34ch; }
+.acct .empty .btn { width: auto; }

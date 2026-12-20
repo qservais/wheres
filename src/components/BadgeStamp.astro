@@ -1,9 +1,11 @@
 ---
-// Adaptateur badge → sticker : une forme et une palette par famille (règles dans src/domain/badges.ts).
+// Adaptateur badge → sticker. Badge avec un visuel de la Sticker Library (src/lib/stickers.ts) : le SVG du kit en <img>.
+// Sinon, rendu de repli dessiné (Sticker.astro) : une forme et une palette par famille (règles dans src/domain/badges.ts).
 // Paliers de ville : rond à texte circulaire autour du Perron ; Local Legend : starburst orange.
 // Quartiers : arche, pilule ou ovale selon le nom. Thèmes : l'objet (moka, tasse, bol, V60). Voyageur : triangle ou carré.
 import Sticker, { type StickerPicto, type StickerShape } from './Sticker.astro';
 import { badgeCity, badgeKind, type BadgeFamily } from '../domain/badges';
+import { stickerForBadge, stickerSrc } from '../lib/stickers';
 
 interface Props {
   id: string;
@@ -61,5 +63,48 @@ const spec: Spec =
         : { ...(VOYAGE[kind] ?? { shape: 'square', bg: 'var(--sticker-yellow)', fg: INK, picto: 'cup' }), title };
 // Obtenu : légèrement de travers (± 6°), toujours le même angle pour le même badge.
 const angle = tilt ?? (held ? (seed % 13) - 6 : 0);
+const art = stickerForBadge(id);
 ---
-<Sticker {...spec} earned={held} size={size} tilt={angle} label={label} seenKey={seenKey} class="badge-stamp" />
+{art ? (
+  <img
+    class:list={['badge-stamp', 'kit-sticker', { earned: held }]} src={stickerSrc(art)} width={size} height={size}
+    alt={label ?? ''} loading="lazy" decoding="async" style={`--tilt:${angle}deg`}
+    data-state={held ? 'obtenu' : 'à venir'} data-sticker-new={held && seenKey ? seenKey : undefined}
+  />
+) : (
+  <Sticker {...spec} earned={held} size={size} tilt={angle} label={label} seenKey={seenKey} class="badge-stamp" />
+)}
+
+<script>
+  // Premier collage : chaque sticker obtenu joue l'animation une seule fois par appareil (SVG du kit ou rendu de repli).
+  const KEY = 'wc:stickers-colles';
+  try {
+    const seen = new Set<string>(JSON.parse(localStorage.getItem(KEY) ?? '[]'));
+    let i = 0;
+    for (const el of document.querySelectorAll<HTMLElement | SVGElement>('[data-sticker-new]')) {
+      const k = el.dataset.stickerNew!;
+      if (seen.has(k)) continue;
+      el.style.setProperty('--i', String(i++));
+      el.classList.add('stick');
+      seen.add(k);
+    }
+    if (i) localStorage.setItem(KEY, JSON.stringify([...seen]));
+  } catch { /* stockage indisponible : pas d'animation, rien de cassé */ }
+</script>
+
+<style>
+  /* SVG du kit : carré, contenu entier (jamais recadré), contours d'origine. */
+  .kit-sticker { display: block; aspect-ratio: 1; height: auto; object-fit: contain; rotate: var(--tilt); }
+  /* À débloquer : désaturé et atténué ; le nom et le statut sont écrits à côté. */
+  .kit-sticker:not(.earned) { filter: grayscale(1); opacity: .45; }
+  /* Collage : il se pose, un coin se décolle, il se plaque, une pulsation. Coupé par prefers-reduced-motion (tokens.css). */
+  :global(.stick) { transform-origin: 70% 75%; animation: stick 1.25s calc(.15s + var(--i, 0) * .12s) var(--ease-out) both; }
+  @keyframes stick {
+    0% { opacity: 0; transform: translate(0, -18px) scale(1.25); }
+    30% { opacity: 1; transform: none; }
+    50% { transform: perspective(260px) rotate3d(1, -1, 0, 32deg); }
+    68% { transform: none; }
+    80% { transform: scale(1.08); }
+    100% { transform: none; }
+  }
+</style>

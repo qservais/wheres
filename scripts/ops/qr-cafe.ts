@@ -8,7 +8,7 @@ import { encode } from 'uqr';
 
 const USAGE = 'qr-cafe <slug> [<slug>…] [--all] [--out <dossier>]';
 const ROOT = path.resolve(import.meta.dirname, '../..');
-const PAPIER = '#EFEAE0', ENCRE = '#141410', ORANGE = '#D45C1B';
+const PAPIER = '#F5EDDA', ENCRE = '#1B1714', ORANGE = '#B8381F'; // Crema, Espresso, Tomate texte (petit corps sur papier)
 const W = 105, H = 148, MARGE = 7, LARGEUR_UTILE = W - 2 * MARGE;
 
 const lire = (p: string) => readFileSync(path.join(ROOT, p));
@@ -54,9 +54,9 @@ function qr(url: string, x: number, y: number, cote: number): string {
   <path transform="translate(${x} ${y}) scale(${m})" fill="${ENCRE}" shape-rendering="crispEdges" d="${d}"/>`;
 }
 
-/** Logo empilé (une couleur, forêt) imbriqué en <svg> positionné. */
+/** Logo principal du kit (WHERE’S / COFFEE? et le grain) imbriqué en <svg> positionné. */
 function logo(x: number, y: number, largeur: number): string {
-  const src = lire('public/brand/logo-6c.svg').toString().replace(/<title>.*?<\/title>/, '');
+  const src = lire('public/brand/logos/logo-primary.svg').toString().replace(/<title>.*?<\/title>/, '');
   const [, , vw, vh] = src.match(/viewBox="([^"]+)"/)![1].split(/\s+/).map(Number);
   return src.replace(/^<svg[^>]*>/, `<svg x="${(x).toFixed(2)}" y="${y}" width="${largeur}" height="${(largeur * vh / vw).toFixed(2)}" viewBox="0 0 ${vw} ${vh}">`);
 }
@@ -65,7 +65,7 @@ function chevalet(c: { slug: string; nom: string }): string {
   const url = `https://wheres.coffee/fr/belgique/liege/${c.slug}/?scan=1`;
   const court = `wheres.coffee/fr/belgique/liege/${c.slug}`;
   const tailleUrl = Math.min(3, LARGEUR_UTILE / (court.length * INTER_EM));
-  const logoL = 40, cote = 56;
+  const logoL = 34, cote = 56; // logo 600 × 440 : 34 mm de large tiennent au-dessus du filet (y = 34)
   return `<?xml version="1.0" encoding="UTF-8"?>
 <svg xmlns="http://www.w3.org/2000/svg" width="${W}mm" height="${H}mm" viewBox="0 0 ${W} ${H}">
   <title>${xml(c.nom)} — Where’s Coffee?</title>

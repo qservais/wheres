@@ -20,7 +20,7 @@ const tabs: { key: string; icon: IconName; label: string; href: string; active: 
     {tabs.map((t) => (
       <li>
         <a href={t.href} aria-current={t.active ? 'page' : undefined}>
-          <Icon name={t.icon} />
+          <Icon name={t.icon} size={24} />
           <span>{t.label}</span>
         </a>
       </li>
@@ -45,7 +45,8 @@ const tabs: { key: string; icon: IconName; label: string; href: string; active: 
   }
   a:hover { background: color-mix(in oklab, var(--ink) 8%, var(--paper)); }
   a:active { background: var(--orange); }
-  a[aria-current='page'] { background: var(--ink); color: var(--paper); --icon-accent: var(--orange); }
+  a[aria-current='page'] { background: var(--ink); color: var(--paper); }
+  a[aria-current='page'] span { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: .25em; text-decoration-color: var(--tomate); }
   @media (min-width: 64rem) {
     .tabbar { inset: auto 50% var(--s-4) auto; transform: translateX(50%); border: var(--rule); padding-bottom: 0; }
     ul { width: 28rem; }

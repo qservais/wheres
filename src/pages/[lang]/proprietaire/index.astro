@@ -1,11 +1,12 @@
 ---
+import Icon from '../../../components/Icon.astro';
 import { env } from 'cloudflare:workers';
 import Base from '../../../layouts/Base.astro';
 import { loginUrl } from '../../../auth/guards';
 import { getDb } from '../../../db/client';
 import { claimsOf, managedCafes } from '../../../domain/claims';
 import { isPublishedLang } from '../../../lib/i18n';
-import '../../../styles/owner.css';
+import '../../../styles/account.css';
 
 const { lang } = Astro.params;
 if (!isPublishedLang(lang)) return new Response(null, { status: 404 });
@@ -24,11 +25,12 @@ const label = { pending: 'En cours de vérification', disputed: 'Contestée : no
     {cafesList.length > 0 ? (
       <ul class="list">
         {cafesList.map((c) => (
-          <li><a class="row" href={`/${lang}/proprietaire/${c.id}/`}><span><strong>{c.name}</strong><span class="hint">{c.address}</span></span></a></li>
+          <li><a class="row" href={`/${lang}/proprietaire/${c.id}/`}><span><strong>{c.name}</strong><span class="hint">{c.address}</span></span><Icon name="chevron-right" size={20} /></a></li>
         ))}
       </ul>
     ) : (
       <div class="card">
+        <img class="mascot" src="/brand/mascots/14-owner.svg" alt="" width="256" height="256" loading="lazy" style="--mascot-size:120px" />
         <p>Vous ne gérez encore aucune fiche. Depuis la page de votre café, touchez « Vous gérez ce café&nbsp;? » pour la revendiquer gratuitement.</p>
       </div>
     )}
@@ -47,10 +49,12 @@ const label = { pending: 'En cours de vérification', disputed: 'Contestée : no
 </Base>
 
 <style>
-  .list { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--s-3); }
-  .row { display: flex; justify-content: space-between; align-items: center; gap: var(--s-3); padding: var(--s-4) var(--s-5); min-height: 64px; border-radius: var(--radius); background: var(--paper); box-shadow: var(--shadow); text-decoration: none; color: inherit; }
+  .list { list-style: none; margin: 0; padding: 0; display: grid; border-top: var(--rule); }
+  .list li { border-bottom: 1px solid color-mix(in oklab, var(--ink) 22%, transparent); }
+  .row { display: flex; justify-content: space-between; align-items: center; gap: var(--s-3); padding: var(--s-3) var(--s-1); min-height: 56px; text-decoration: none; color: inherit; }
+  @media (hover: hover) { .row:hover { background: color-mix(in oklab, var(--ink) 6%, transparent); } }
   .row > span:first-child { display: grid; gap: 2px; }
-  .row strong { color: var(--forest); font-size: var(--fs-md); }
+  .row strong { font-size: var(--fs-md); }
   .claims { display: grid; gap: var(--s-3); }
   .pill { font-size: var(--fs-xs); font-weight: 600; padding: 6px 10px; border-radius: var(--radius-pill); background: color-mix(in oklab, var(--forest) 10%, transparent); color: var(--forest); text-align: right; }
   .pill.refused, .pill.disputed { background: color-mix(in oklab, var(--orange) 12%, transparent); color: var(--orange-text); }

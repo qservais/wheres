@@ -23,10 +23,10 @@ export function magicLinkMail(url: string): Omit<Mail, 'to'> {
   return {
     subject: "Votre lien de connexion · Where's Coffee?",
     text: `Bonjour,\n\nPour vous connecter à Where's Coffee?, ouvrez ce lien (valable 15 minutes, une seule fois) :\n${url}\n\nSi vous n'avez rien demandé, ignorez cet e-mail.`,
-    html: `<div style="font-family:system-ui,sans-serif;max-width:32rem;margin:auto;color:#25251D">
-<p style="font:700 22px Georgia,serif;color:#143D25">Where's Coffee?</p>
+    html: `<div style="font-family:system-ui,sans-serif;max-width:32rem;margin:auto;color:#1B1714">
+<p style="font:900 22px system-ui,sans-serif;color:#1E4A37;text-transform:uppercase">Where's Coffee?</p>
 <p>Bonjour,</p><p>Pour vous connecter, touchez le bouton ci-dessous. Le lien est valable 15&nbsp;minutes et ne sert qu'une fois.</p>
-<p><a href="${esc(url)}" style="display:inline-block;background:#143D25;color:#F5E9D4;padding:14px 22px;border-radius:999px;text-decoration:none;font-weight:600">Me connecter</a></p>
-<p style="font-size:13px;color:#5a574c">Si vous n'avez rien demandé, ignorez cet e-mail.</p></div>`,
+<p><a href="${esc(url)}" style="display:inline-block;background:#1E4A37;color:#F5EDDA;padding:14px 22px;border-radius:0;text-decoration:none;font-weight:600">Me connecter</a></p>
+<p style="font-size:13px;color:#61584D">Si vous n'avez rien demandé, ignorez cet e-mail.</p></div>`,
   };
 }

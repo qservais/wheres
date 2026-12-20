@@ -39,7 +39,7 @@ const barState = todayVisit ? (todayVisit.c === 'confirmed' ? 'done' : 'declared
   <div class="bar">
     {(flash === 'confirmed' || flash === 'declared') && (
       <p class:list={['flash', flash]} role="status">
-        {earned > 0 && <span class="gain" aria-label={`plus ${earned} woffees`}><img src="/brand/w-cream.svg" alt="" width="20" height="14" />+{earned}<small> woffees</small></span>}
+        {earned > 0 && <span class="gain" aria-label={`plus ${earned} woffees`}><Icon name="bean" size={16} />+{earned}<small> woffees</small></span>}
         <span class="msg">{flash === 'confirmed'
           ? <><strong>Tamponné !</strong> Présence confirmée, elle compte au classement.</>
           : <><strong>Bien joué !</strong> Repassez sur place pour qu’elle compte au classement.</>}</span>
@@ -47,7 +47,7 @@ const barState = todayVisit ? (todayVisit.c === 'confirmed' ? 'done' : 'declared
     )}
     {souvenir && (
       <p class="flash souvenir" role="status">
-        {souvenir.woffees > 0 && <span class="gain" aria-label={`plus ${souvenir.woffees} woffees`}><img src="/brand/w-cream.svg" alt="" width="20" height="14" />+{souvenir.woffees}<small> woffees</small></span>}
+        {souvenir.woffees > 0 && <span class="gain" aria-label={`plus ${souvenir.woffees} woffees`}><Icon name="bean" size={16} />+{souvenir.woffees}<small> woffees</small></span>}
         <span class="msg">{souvenir.added > 0 ? <><strong>Souvenir ajouté.</strong> Il remplit votre passeport et vos timbres.</> : <><strong>Déjà noté</strong> à cette date dans votre passeport.</>}</span>
       </p>
     )}
@@ -61,16 +61,16 @@ const barState = todayVisit ? (todayVisit.c === 'confirmed' ? 'done' : 'declared
             <input type="hidden" name="cafeId" value={cafeId} />
             <input type="hidden" name="next" value={next} />
             <button type="submit" class="btn fav" aria-pressed={state?.favorite ? 'true' : 'false'}>
-              <span class="swap"><Icon name="bookmark" size={22} class="off" /><Icon name="bookmark" size={22} class="on" /></span>
+              <span class="swap"><Icon name="bookmark" size={20} class="off" /><Icon name="bookmark-filled" size={20} class="on" /></span>
               <span>À visiter</span>
             </button>
           </form>
         )}
         <div class="state" data-bar={barState}>
           <button type="button" class="btn btn-cta go" popovertarget={sheetId} data-when="new again">
-            <img src="/brand/w.svg" alt="" width="22" height="16" />{scan ? 'Tamponner mon passeport' : barState === 'again' ? "J'y suis retourné" : "J'y suis allé"}
+            <Icon name="stamp" size={20} />{scan ? 'Tamponner mon passeport' : barState === 'again' ? "J'y suis retourné" : "J'y suis allé"}
           </button>
-          <p class="stamped" data-when="done"><span class="tick" aria-hidden="true">✓</span>Tamponné aujourd'hui</p>
+          <p class="stamped" data-when="done"><span class="tick" aria-hidden="true"><Icon name="check-circle" size={24} /></span>Tamponné aujourd'hui</p>
           <form method="post" action="/api/visits/" enctype="multipart/form-data" class="declared" data-visit data-when="declared">
             <input type="hidden" name="cafeId" value={cafeId} />
             <input type="hidden" name="visitedOn" value={today} />
@@ -86,13 +86,13 @@ const barState = todayVisit ? (todayVisit.c === 'confirmed' ? 'done' : 'declared
     ) : (
       <>
         <a class="btn fav" href={login}>
-          <span class="swap"><Icon name="bookmark" size={22} /></span>
+          <span class="swap"><Icon name="bookmark" size={20} /></span>
           <span>À visiter</span>
         </a>
-        <div class="state"><a class="btn btn-cta go" href={login}><img src="/brand/w.svg" alt="" width="22" height="16" />{scan ? 'Tamponner mon passeport' : "J'y suis allé"}</a></div>
+        <div class="state"><a class="btn btn-cta go" href={login}><Icon name="stamp" size={20} />{scan ? 'Tamponner mon passeport' : "J'y suis allé"}</a></div>
       </>
     )}
-    <a class="pp" href="/fr/passport/"><Icon name="passport" size={22} /><span>Passeport</span></a>
+    <a class="pp" href="/fr/passport/"><Icon name="passport" size={24} /><span>Passeport</span></a>
   </div>
 
   {user ? (
@@ -180,7 +180,7 @@ const barState = todayVisit ? (todayVisit.c === 'confirmed' ? 'done' : 'declared
     const flash = document.createElement('p');
     flash.className = `flash ${r.confirmed ? 'confirmed' : 'declared'}`;
     flash.setAttribute('role', 'status');
-    flash.innerHTML = (r.woffees > 0 ? `<span class="gain"><img src="/brand/w-cream.svg" alt="" width="20" height="14" />+${r.woffees}<small> woffees</small></span>` : '')
+    flash.innerHTML = (r.woffees > 0 ? `<span class="gain"><svg class="icon" width="16" height="16" aria-hidden="true" focusable="false"><use href="/brand/icons/sprite.svg#wc-bean" /></svg>+${r.woffees}<small> woffees</small></span>` : '')
       + `<span class="msg">${r.confirmed ? '<strong>Tamponné !</strong> Présence confirmée, elle compte au classement.' : '<strong>Bien joué !</strong> Repassez sur place pour qu’elle compte au classement.'}</span>`;
     const barEl = actions.querySelector<HTMLElement>('.bar')!;
     barEl.insertBefore(flash, barEl.firstChild);
@@ -260,12 +260,12 @@ const barState = todayVisit ? (todayVisit.c === 'confirmed' ? 'done' : 'declared
   .state[data-bar='done'] > [data-when~='done'], .state[data-bar='declared'] > [data-when~='declared'] { display: flex; }
   .stamped {
     margin: 0; align-items: center; justify-content: center; gap: var(--s-2); min-height: 52px;
-    background: var(--forest); color: var(--paper); border: var(--rule); font: 400 1.375rem/1 var(--font-display); text-transform: uppercase;
+    background: var(--forest); color: var(--paper); border: var(--rule); font: var(--display-weight) 1.375rem/1 var(--font-display); text-transform: uppercase;
   }
   /* Tampon du jour : il s'abat une fois, juste après la confirmation. */
   .bar:has(.flash.confirmed) .stamped .tick { animation: stamp-in .45s var(--ease-out) both; }
   @keyframes stamp-in { 0% { scale: 2; rotate: -30deg; opacity: 0; } 60% { scale: .9; opacity: 1; } }
-  .tick { display: grid; place-items: center; width: 28px; height: 28px; border: 2px solid currentColor; border-radius: 50%; font: 800 1rem/1 var(--font-ui); rotate: -8deg; }
+  .tick { display: grid; place-items: center; rotate: -8deg; }
   .declared { align-items: center; flex-wrap: wrap; gap: 0 var(--s-3); padding-left: var(--s-3); border: var(--rule); background: var(--paper); }
   .declared .d-txt { flex: 1 1 8rem; font-size: var(--fs-xs); font-weight: 700; line-height: 1.25; }
   .declared .btn { border-width: 0 0 0 1px; }
@@ -274,7 +274,6 @@ const barState = todayVisit ? (todayVisit.c === 'confirmed' ? 'done' : 'declared
   .fav { padding-inline: var(--s-4); font-size: var(--fs-sm); border-right: 0; transition: background-color .2s ease, color .2s ease; }
   .fav[aria-pressed='true'] { background: var(--forest); color: var(--paper); border-color: var(--ink); }
   .fav:not(:disabled):active .swap { scale: .9; }
-  .go img { width: 22px; height: auto; }
   /* Le flash est aussi reconstruit en JS après le POST : sans attribut de portée Astro, ses règles passent en :global sous .bar. */
   .been, .bar :global(.flash) { margin: 0; font-size: var(--fs-sm); }
   .bar :global(.flash) { grid-column: 1 / -1; display: flex; align-items: center; gap: var(--s-3); margin: 0; background: var(--forest); color: var(--paper); padding: var(--s-3) var(--s-4); }
@@ -283,9 +282,9 @@ const barState = todayVisit ? (todayVisit.c === 'confirmed' ? 'done' : 'declared
   .bar :global(.gain) {
     flex: none; display: inline-flex; align-items: baseline; gap: 4px; padding: 6px 10px 4px;
     background: var(--orange); color: var(--ink); rotate: -4deg;
-    font: 400 2rem/1 var(--font-display); animation: gain .6s var(--ease-out) both;
+    font: var(--display-weight) 2rem/1 var(--font-display); animation: gain .6s var(--ease-out) both;
   }
-  .bar :global(.gain img) { align-self: center; width: 20px; height: auto; filter: brightness(0); }
+  .bar :global(.gain .icon) { align-self: center; }
   .bar :global(.gain small) { font: 700 var(--fs-xs)/1 var(--font-ui); }
   .bar :global(.msg) { font-size: var(--fs-sm); line-height: 1.35; }
   @keyframes gain { 0% { opacity: 0; scale: 2.2; rotate: 8deg; } 55% { opacity: 1; scale: .92; } 100% { scale: 1; } }

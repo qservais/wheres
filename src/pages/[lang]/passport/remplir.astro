@@ -49,7 +49,7 @@ const self = `/${lang}/passport/remplir/${citySlug === 'liege' ? '' : `?ville=${
 <Base lang={lang} title="Remplir mon passeport" description="Ajoutez à votre passeport les cafés que vous avez déjà faits." canonical={new URL(`/${lang}/passport/remplir/`, Astro.site).href} noindex>
   <div class="fill wrap">
     <header class="head">
-      <a class="back" href={`/${lang}/passport/`}>Retour à mon passeport</a>
+      <a class="back" href={`/${lang}/passport/`}><Icon name="arrow-left" size={16} />Retour à mon passeport</a>
       <h1>Remplir mon passeport</h1>
       <p class="lede">Touchez les cafés de {city.nameFr} que vous avez déjà faits. Une date ? Si vous l’avez, sinon tant pis.</p>
       <p class="margin" aria-hidden="true"><Scribble kind="arrow-down" class="m-arrow" delay={0.4} /><span class="hand">vos archives photo font foi</span></p>
@@ -59,7 +59,7 @@ const self = `/${lang}/passport/remplir/${citySlug === 'liege' ? '' : `?ville=${
     <div class="result" role="status" aria-live="polite" data-result hidden={!done}>
       {done && (
         <>
-          {done.woffees > 0 && <span class="gain"><img src="/brand/w-cream.svg" alt="" width="20" height="14" />+{done.woffees}<small> woffees</small></span>}
+          {done.woffees > 0 && <span class="gain"><Icon name="bean" size={16} />+{done.woffees}<small> woffees</small></span>}
           <p><strong>{done.added} {done.added > 1 ? 'cafés ajoutés' : 'café ajouté'}</strong> à votre passeport.
             {done.timbres.length > 0 && <> Nouveaux timbres : {done.timbres.map(badgeLabel).join(', ')}.</>}
             {' '}<a href={`/${lang}/passport/#historique`}>Voir mon passeport</a></p>
@@ -160,7 +160,7 @@ const self = `/${lang}/passport/remplir/${citySlug === 'liege' ? '' : `?ville=${
     count();
     search.dispatchEvent(new Event('input')); // les cartes envoyées ne restent plus affichées hors recherche
     const timbres = r.newBadges.map((b) => labels[b] ?? b);
-    result.innerHTML = (r.woffees > 0 ? `<span class="gain"><img src="/brand/w-cream.svg" alt="" width="20" height="14" />+${r.woffees}<small> woffees</small></span>` : '')
+    result.innerHTML = (r.woffees > 0 ? `<span class="gain"><svg class="icon" width="16" height="16" aria-hidden="true" focusable="false"><use href="/brand/icons/sprite.svg#wc-bean" /></svg>+${r.woffees}<small> woffees</small></span>` : '')
       + `<p><strong>${r.added} ${r.added > 1 ? 'cafés ajoutés' : 'café ajouté'}</strong> à votre passeport.${timbres.length ? ` Nouveaux timbres : ${timbres.join(', ')}.` : ''} <a href="/fr/passport/#historique">Voir mon passeport</a></p>`;
     result.hidden = false;
     result.scrollIntoView({ block: 'center', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
@@ -175,7 +175,7 @@ const self = `/${lang}/passport/remplir/${citySlug === 'liege' ? '' : `?ville=${
 <style>
   .fill { padding-block: var(--s-4) calc(var(--s-8) + 60px); display: grid; gap: var(--s-4); }
   .head { display: grid; gap: var(--s-3); position: relative; }
-  .back { font-size: var(--fs-sm); font-weight: 600; min-height: var(--tap); display: inline-flex; align-items: center; justify-self: start; }
+  .back { font-size: var(--fs-sm); font-weight: 600; min-height: var(--tap); display: inline-flex; gap: var(--s-2); align-items: center; justify-self: start; }
   h1 { font-size: var(--fs-xl); color: var(--forest); max-width: 12ch; }
   .lede, .honest { margin: 0; }
   .honest { font-size: var(--fs-sm); padding: var(--s-2) var(--s-3); border: 1px dashed var(--forest); color: var(--forest); }
@@ -198,11 +198,11 @@ const self = `/${lang}/passport/remplir/${citySlug === 'liege' ? '' : `?ville=${
   .media { position: relative; display: block; aspect-ratio: 1; overflow: hidden; background: var(--ink); container-type: inline-size; border-bottom: var(--rule); }
   .media img { width: 100%; height: 100%; object-fit: cover; transition: filter .2s ease; }
   .fallback { position: absolute; inset: 0; display: flex; align-items: flex-end; padding: var(--s-3); }
-  .fallback span { font-family: var(--font-display); text-transform: uppercase; line-height: .88; font-size: clamp(1.5rem, 14cqi, 2.5rem); overflow-wrap: anywhere; hyphens: auto; }
+  .fallback span { font-family: var(--font-editorial); text-transform: uppercase; line-height: .88; font-size: clamp(1.5rem, 14cqi, 2.5rem); overflow-wrap: anywhere; hyphens: auto; }
   .fallback.forest { background: var(--forest); color: var(--paper); }
   .fallback.orange { background: var(--orange); color: var(--ink); }
   .fallback.ink { background: var(--ink); color: var(--paper); }
-  .name { padding: var(--s-2) var(--s-3) 0; font: 400 1.25rem/1 var(--font-display); text-transform: uppercase; overflow-wrap: anywhere; }
+  .name { padding: var(--s-2) var(--s-3) 0; font: var(--display-weight) 1.25rem/1 var(--font-display); text-transform: uppercase; overflow-wrap: anywhere; }
   .tag { padding: 4px var(--s-3) var(--s-2); font-size: var(--fs-xs); font-weight: 700; color: var(--forest); min-height: 1.6em; }
 
   /* Tampon encré « déjà fait » : s'abat de travers sur la photo quand on coche. */
@@ -210,7 +210,7 @@ const self = `/${lang}/passport/remplir/${citySlug === 'liege' ? '' : `?ville=${
     position: absolute; left: 50%; top: 50%; translate: -50% -50%; rotate: -14deg; opacity: 0;
     padding: 6px 12px 4px; border: 3px solid currentColor; outline: 1px solid currentColor; outline-offset: 3px;
     color: var(--orange); background: color-mix(in oklab, var(--paper) 88%, transparent);
-    font: 400 1.75rem/1 var(--font-display); text-transform: uppercase; white-space: nowrap; pointer-events: none;
+    font: var(--display-weight) 1.75rem/1 var(--font-display); text-transform: uppercase; white-space: nowrap; pointer-events: none;
   }
   .card:has(.pick:checked) .inked { opacity: 1; color: var(--orange-text); animation: ink .32s var(--ease-out) both; }
   .card:has(.pick:checked) .media img { filter: grayscale(.6) contrast(1.05); }
@@ -232,7 +232,7 @@ const self = `/${lang}/passport/remplir/${citySlug === 'liege' ? '' : `?ville=${
   }
   @media (min-width: 64rem) { .dock { bottom: 0; } }
   .count { margin: 0; display: grid; place-items: center; padding-inline: var(--s-3); font-size: var(--fs-xs); text-align: center; line-height: 1.1; border-right: var(--rule); max-width: 7rem; }
-  .count strong { display: block; font: 400 1.75rem/1 var(--font-display); }
+  .count strong { display: block; font: var(--display-weight) 1.75rem/1 var(--font-display); }
   .dock .btn { border-width: 0; min-height: 60px; padding-inline: var(--s-3); font-size: var(--fs-sm); }
   .dock .btn:disabled { background: var(--paper); color: var(--muted); cursor: not-allowed; }
 
@@ -242,9 +242,9 @@ const self = `/${lang}/passport/remplir/${citySlug === 'liege' ? '' : `?ville=${
   .result :global(a) { color: var(--paper); font-weight: 700; }
   .result :global(.gain) {
     flex: none; display: inline-flex; align-items: baseline; gap: 4px; padding: 6px 10px 4px; background: var(--orange); color: var(--ink); rotate: -4deg;
-    font: 400 2rem/1 var(--font-display); animation: gain .6s var(--ease-out) both;
+    font: var(--display-weight) 2rem/1 var(--font-display); animation: gain .6s var(--ease-out) both;
   }
-  .result :global(.gain img) { align-self: center; width: 20px; height: auto; filter: brightness(0); }
+  .result :global(.gain .icon) { align-self: center; }
   .result :global(.gain small) { font: 700 var(--fs-xs)/1 var(--font-ui); }
   @keyframes gain { 0% { opacity: 0; scale: 2.2; rotate: 8deg; } 55% { opacity: 1; scale: .92; } 100% { scale: 1; } }
 </style>

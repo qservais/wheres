@@ -1,4 +1,5 @@
 ---
+import Icon from '../../../components/Icon.astro';
 import { env } from 'cloudflare:workers';
 import { and, asc, eq, gte } from 'drizzle-orm';
 import Base from '../../../layouts/Base.astro';
@@ -7,7 +8,7 @@ import { getDb } from '../../../db/client';
 import { cafes, cities, countries, editRequests, openingExceptions, openingHours } from '../../../db/schema';
 import { listReviews } from '../../../domain/reviews';
 import { isPublishedLang } from '../../../lib/i18n';
-import '../../../styles/owner.css';
+import '../../../styles/account.css';
 
 const { lang, cafe: cafeId = '' } = Astro.params;
 if (!isPublishedLang(lang)) return new Response(null, { status: 404 });
@@ -40,18 +41,18 @@ const fmtDay = (d: string) => new Date(`${d}T12:00:00Z`).toLocaleDateString('fr-
 ---
 <Base lang={lang} title={`Gérer ${cafe.name}`} description={`Espace propriétaire de ${cafe.name}.`} canonical={new URL(`/${lang}/proprietaire/${cafe.id}/`, Astro.site).href} noindex>
   <section class="ow wrap" aria-labelledby="t">
-    <a class="back" href={`/${lang}/proprietaire/`}>Retour à vos cafés</a>
+    <a class="back" href={`/${lang}/proprietaire/`}><Icon name="arrow-left" size={16} />Retour à vos cafés</a>
     <div>
       <h1 id="t">{cafe.name}</h1>
       <p class="lede"><a href={`/${lang}/${cafe.pays}/${cafe.ville}/${cafe.slug}/`}>Voir la fiche publique</a></p>
     </div>
-    {ok === '1' && <p class="msg ok" role="status">C'est enregistré, la fiche publique est à jour.</p>}
-    {ok === 'attente' && <p class="msg ok" role="status">Merci&nbsp;! Nous vérifions ce changement avant de le publier.</p>}
-    {error && <p class="msg err" role="alert">{error}</p>}
+    {ok === '1' && <p class="msg ok" role="status"><Icon name="check-circle" size={20} />C'est enregistré, la fiche publique est à jour.</p>}
+    {ok === 'attente' && <p class="msg ok" role="status"><Icon name="check-circle" size={20} />Merci&nbsp;! Nous vérifions ce changement avant de le publier.</p>}
+    {error && <p class="msg err" role="alert"><Icon name="error" size={20} />{error}</p>}
 
     <form class="card code-card" id="code" method="post" action="/api/shop/validate/">
       <div><h2>Valider un code</h2><p class="hint">Le client vous montre un code de la boutique Where's Coffee? : saisissez-le avant de servir l'offre. Un code ne sert qu'une fois.</p></div>
-      {valid && <p class="msg ok" role="status">Code valide : « {valid} ». Vous pouvez servir l'offre.</p>}
+      {valid && <p class="msg ok" role="status"><Icon name="check-circle" size={20} />Code valide : « {valid} ». Vous pouvez servir l'offre.</p>}
       <input type="hidden" name="next" value={`${self}#code`} />
       <div class="field"><label for="code-in">Code</label><input id="code-in" name="code" required maxlength="12" autocapitalize="characters" autocomplete="off" spellcheck="false" placeholder="K7MZ-3QXA" class="code-in" /></div>
       <button class="btn btn-forest" type="submit">Valider le code</button>
@@ -59,7 +60,7 @@ const fmtDay = (d: string) => new Date(`${d}T12:00:00Z`).toLocaleDateString('fr-
 
     <section class="card" id="avis" aria-labelledby="avis-t">
       <div><h2 id="avis-t">Avis des membres</h2><p class="hint">Vous pouvez répondre une fois, publiquement, à chaque avis.</p></div>
-      {replied && <p class="msg ok" role="status">Réponse publiée.</p>}
+      {replied && <p class="msg ok" role="status"><Icon name="check-circle" size={20} />Réponse publiée.</p>}
       {reviews.length === 0 ? <p class="hint">Aucun avis pour l'instant.</p> : (
         <ul class="revs">
           {reviews.map((r) => (
@@ -155,7 +156,7 @@ const fmtDay = (d: string) => new Date(`${d}T12:00:00Z`).toLocaleDateString('fr-
   .exc { margin: 0; padding-left: 1.1rem; font-size: var(--fs-sm); display: grid; gap: var(--s-1); }
   .sensitive { display: grid; gap: var(--s-4); padding-top: var(--s-4); border-top: 1px solid var(--line); }
   .pend { color: var(--orange-text); font-weight: 600; }
-  .code-in { font: 400 1.75rem/1 var(--font-display) !important; letter-spacing: .08em; text-transform: uppercase; }
+  .code-in { font: var(--display-weight) 1.75rem/1 var(--font-display) !important; letter-spacing: .08em; text-transform: uppercase; }
   .revs { list-style: none; margin: 0; padding: 0; display: grid; }
   .revs li { display: grid; gap: var(--s-2); padding-block: var(--s-4); border-top: 1px solid var(--line); }
   .revs p { margin: 0; }

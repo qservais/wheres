@@ -126,7 +126,7 @@ const pages = [
 <Base lang={lang} title="Mon passeport" description="Votre passeport café : villes, tampons et visites." canonical={new URL(`/${lang}/passport/`, Astro.site).href} noindex>
   <div class="passport">
     <header class="cover">
-      <span class="seal" aria-hidden="true"><img src="/brand/w-cream.svg" alt="" width="32" height="22" /></span>
+      <span class="seal" aria-hidden="true"><i class="seal-mark"></i></span>
       <h1>Passeport café</h1>
       <p class="cover-note" aria-hidden="true"><Scribble kind="star" class="cover-star" delay={0.6} /><span class="hand">à remplir café après café</span></p>
     </header>
@@ -161,7 +161,7 @@ const pages = [
               <div class="photo-id">
                 {user.image
                   ? <img src={user.image} alt="Votre photo de profil" width="120" height="150" referrerpolicy="no-referrer" />
-                  : <span class="no-photo"><img src="/brand/w.svg" alt="" width="72" height="50" /></span>}
+                  : <span class="no-photo"><img src="/brand/logos/mascot-mark.svg" alt="" width="88" height="88" /></span>}
                 <Eyelet class="eye-a" />
                 <Eyelet class="eye-b" />
               </div>
@@ -212,7 +212,7 @@ const pages = [
             {cells.map((c, k) => (
               <li class:list={['slot', { filled: c, peel: c?.peel }]}>
                 {c
-                  ? <span class="stuck" style={`--dx:${c.dx}px;--dy:${c.dy}px`}><BadgeStamp id={c.id} title={c.title} sub={c.sub} family={c.i.family} held size={84} label={c.label} seenKey={c.id} /></span>
+                  ? <span class="stuck" style={`--dx:${c.dx}px;--dy:${c.dy}px`}><BadgeStamp id={c.id} title={c.title} sub={c.sub} family={c.i.family} held size={112} label={c.label} seenKey={c.id} /></span>
                   : k === recent.length && <span class="hand next-slot" aria-hidden="true">la suivante ?</span>}
               </li>
             ))}
@@ -261,6 +261,7 @@ const pages = [
         <PassportPage id="historique" title="Journal de route" n={4}>
           {history.length === 0 ? (
             <div class="empty">
+              <img class="mascot" src="/brand/mascots/08-collection.svg" alt="" width="256" height="256" loading="lazy" style="--mascot-size:120px" />
               <p><strong>Votre carnet est encore vierge.</strong> Consignez une visite depuis la fiche d’un café avec « J’y suis allé », ou ajoutez ceux que vous avez déjà faits.</p>
               <a class="btn btn-forest" href={fillHref}>Remplir avec mes visites passées</a>
               <a href={`/${lang}/belgique/liege/`}>Ou commencer par Liège</a>
@@ -418,6 +419,8 @@ const pages = [
     width: 60px; height: 60px; border-radius: 50%; display: grid; place-items: center;
     border: 2px solid currentColor; box-shadow: inset 0 0 0 4px var(--forest), inset 0 0 0 5px var(--paper);
   }
+  /* Monogramme W? du kit, teinté par masque (Crema sur la couverture Cardamome). */
+  .seal-mark { width: 38px; aspect-ratio: 160 / 120; background: currentColor; mask: url('/brand/logos/mark-w-question.svg') center / contain no-repeat; }
 
   /* Indicateur : « 2 / 6 Collection » et une pastille par page ; onglets nommés sur ordinateur. */
   .pager { display: flex; align-items: center; justify-content: space-between; gap: var(--s-3); flex-wrap: wrap; }
@@ -463,7 +466,7 @@ const pages = [
   .photo-id { position: relative; width: 7.5rem; aspect-ratio: 4 / 5; background: var(--paper-hi); box-shadow: 0 1px 2px rgb(20 20 16 / .3); rotate: -1deg; }
   .photo-id > img { width: 100%; height: 100%; object-fit: cover; display: block; filter: grayscale(1) contrast(1.18) brightness(1.03); border: 3px solid var(--paper-hi); box-sizing: border-box; }
   .no-photo { display: grid; place-items: center; height: 100%; border: 1px solid var(--rule, var(--ink)); box-sizing: border-box; }
-  .no-photo img { opacity: .8; }
+  .no-photo img { width: 88px; height: auto; }
   .photo-id :global(.eye-a) { top: 6px; right: 6px; }
   .photo-id :global(.eye-b) { bottom: 6px; left: 6px; }
   .side { display: grid; gap: var(--s-3); justify-items: start; }
@@ -488,7 +491,7 @@ const pages = [
   /* Identifications récentes : grille tracée, stickers collés de travers, un coin parfois décollé. */
   .slots { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, 1fr); border-top: 1px solid var(--rule, var(--ink)); border-left: 1px solid var(--rule, var(--ink)); }
   .slot { position: relative; aspect-ratio: 1; display: grid; place-items: center; border-right: 1px solid var(--rule, var(--ink)); border-bottom: 1px solid var(--rule, var(--ink)); min-width: 0; }
-  .stuck { display: block; translate: var(--dx) var(--dy); width: 78%; }
+  .stuck { display: block; translate: var(--dx) var(--dy); width: 86%; }
   .stuck :global(.badge-stamp) { width: 100%; height: auto; }
   .peel .stuck :global(.badge-stamp:not(.stick)) {
     transform: perspective(240px) rotate3d(1, -1, 0, 16deg); transform-origin: 30% 30%;
@@ -508,13 +511,13 @@ const pages = [
   .next { display: grid; gap: var(--s-3); padding: var(--s-4); margin-top: var(--s-4); background: var(--forest); color: var(--paper); text-decoration: none; transition: background-color .12s ease; }
   .next:hover { background: var(--ink); }
   .next-txt { display: flex; flex-direction: column; gap: 2px; }
-  .next strong { font: 400 var(--fs-lg)/1 var(--font-display); text-transform: uppercase; }
+  .next strong { font: var(--display-weight) var(--fs-lg)/1 var(--font-display); text-transform: uppercase; }
   .next-txt span { font-size: var(--fs-sm); }
 
   .cities { list-style: none; margin: var(--s-4) 0 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(8.5rem, 1fr)); gap: var(--s-4) var(--s-3); }
   .cities a { display: grid; justify-items: center; gap: var(--s-1); padding: var(--s-2); text-decoration: none; color: var(--forest); }
   .cities a:hover .city { text-decoration: underline; }
-  .city { font: 400 1.375rem/1 var(--font-display); text-transform: uppercase; margin-top: var(--s-1); }
+  .city { font: var(--display-weight) 1.375rem/1 var(--font-display); text-transform: uppercase; margin-top: var(--s-1); }
   .ratio { font-variant-numeric: tabular-nums; font-size: var(--fs-sm); font-weight: 700; }
   .cities .meter { width: 70%; }
 
@@ -544,7 +547,7 @@ const pages = [
     rotate: var(--tilt); mix-blend-mode: multiply;
   }
   .v-body { display: grid; gap: var(--s-1); }
-  .v-body > a { font: 400 1.5rem/1 var(--font-display); text-transform: uppercase; text-decoration: none; min-height: 24px; }
+  .v-body > a { font: var(--display-weight) 1.5rem/1 var(--font-display); text-transform: uppercase; text-decoration: none; min-height: 24px; }
   .v-body > a:hover { text-decoration: underline; text-decoration-thickness: 2px; }
   .v-meta { font-size: var(--fs-sm); }
   .chip { font-size: var(--fs-xs); font-weight: 700; padding: 2px 6px; border: 1px solid var(--ink); }
@@ -553,7 +556,7 @@ const pages = [
   /* Souvenir : tampon plus pâle, encre délavée, pour le distinguer d'une visite du jour. */
   .retro .oval { border-style: dashed; opacity: .78; }
   .fill-cta { display: grid; gap: 2px; padding: var(--s-4); border: 2px dashed var(--forest); color: var(--forest); text-decoration: none; background: var(--paper-hi); }
-  .fill-cta strong { font: 400 var(--fs-lg)/1 var(--font-display); text-transform: uppercase; }
+  .fill-cta strong { font: var(--display-weight) var(--fs-lg)/1 var(--font-display); text-transform: uppercase; }
   .fill-cta span { font-size: var(--fs-sm); color: var(--ink); }
   .fill-cta:hover { background: var(--forest); color: var(--paper); }
   .fill-cta:hover span { color: var(--paper); }

@@ -21,7 +21,7 @@ const { title, description, canonical, noindex = false, ogImage, jsonLd = [], la
 const fullTitle = title.includes("Where's Coffee?") ? title : `${title} · Where's Coffee?`;
 const user = Astro.locals.user;
 const woffees = user ? await balance(getDb(env), user.id) : null;
-const og = ogImage ? new URL(ogImage, Astro.site).href : undefined;
+const og = new URL(ogImage ?? '/brand/og-default.png', Astro.site).href; // repli : image OG du kit
 ---
 <!doctype html>
 <html lang={lang}>
@@ -32,11 +32,11 @@ const og = ogImage ? new URL(ogImage, Astro.site).href : undefined;
     <meta name="description" content={description} />
     <link rel="canonical" href={canonical} />
     {noindex && <meta name="robots" content="noindex, nofollow" />}
-    <meta name="theme-color" content="#EFEAE0" />
-    <link rel="icon" href="/brand/favicon.svg" type="image/svg+xml" />
+    <meta name="theme-color" content="#F5EDDA" />
+    <link rel="icon" href="/brand/logos/favicon.svg" type="image/svg+xml" />
+    <link rel="icon" href="/brand/favicon-32.png" sizes="32x32" type="image/png" />
     <link rel="apple-touch-icon" href="/brand/favicon-180.png" />
     <link rel="manifest" href="/brand/manifest.webmanifest" />
-    <link rel="preload" href="/fonts/anton-latin.woff2" as="font" type="font/woff2" crossorigin />
     <link rel="preload" href="/fonts/inter-latin-wght.woff2" as="font" type="font/woff2" crossorigin />
     <link rel="preload" href="/fonts/covered-by-your-grace-latin.woff2" as="font" type="font/woff2" crossorigin />
     <meta property="og:type" content="website" />
@@ -57,7 +57,8 @@ const og = ogImage ? new URL(ogImage, Astro.site).href : undefined;
     <a class="skip" href="#contenu">Aller au contenu</a>
     <header class="site-header">
       <a href={`/${lang}/`} class="home" aria-label="Accueil Where's Coffee?">
-        <img src="/brand/logo-compact.svg" alt="" width="163" height="20" />
+        <img class="logo-full" src="/brand/logos/logo-horizontal.svg" alt="" width="720" height="120" />
+        <img class="logo-mark" src="/brand/logos/mark-w-question.svg" alt="" width="160" height="120" />
       </a>
       <nav class="top-nav" aria-label="Rubriques">
         <a href={`/${lang}/classement/`}>Classement</a>
@@ -66,7 +67,7 @@ const og = ogImage ? new URL(ogImage, Astro.site).href : undefined;
       {user && (
         <span class="woffees" data-woffee-slot>
           <a href={`/${lang}/boutique/`} aria-label={`${woffees} woffees, ouvrir la boutique`}>
-            <img src="/brand/w-cream.svg" alt="" width="16" height="11" /><span data-woffee-balance>{woffees}</span>
+            <Icon name="bean" size={16} /><span data-woffee-balance>{woffees}</span>
           </a>
         </span>
       )}
@@ -75,7 +76,7 @@ const og = ogImage ? new URL(ogImage, Astro.site).href : undefined;
       <slot />
     </main>
     <TabBar lang={lang} />
-    <template id="heart-tpl"><span class="swap"><Icon name="heart" size={22} class="off" /><Icon name="heart" size={22} class="on" /></span></template>
+    <template id="heart-tpl"><span class="swap"><Icon name="heart" size={20} class="off" /><Icon name="heart-filled" size={20} class="on" /></span></template>
     <script>
       // Likes sans compte : un seul GET pour tous les compteurs de la page, puis interrupteur optimiste.
       const slots = [...document.querySelectorAll<HTMLElement>('[data-like-slot][data-cafe-id]')];
@@ -169,7 +170,10 @@ const og = ogImage ? new URL(ogImage, Astro.site).href : undefined;
   @keyframes hdr-shift { to { translate: 0 6px; } }
   @keyframes hdr-logo { to { scale: .8; } }
   .home { display: inline-flex; align-items: center; min-height: 52px; margin-right: auto; }
-  .home img { width: auto; height: 19px; }
+  .home img { width: auto; height: 22px; }
+  .home .logo-mark { display: none; height: 30px; }
+  /* Très petit écran (< 360 px) : le monogramme W? remplace le logo horizontal (le lien garde son nom accessible). */
+  @media (max-width: 22.49rem) { .home .logo-full { display: none; } .home .logo-mark { display: block; } }
   .top-nav { display: flex; }
   .top-nav a {
     display: inline-flex; align-items: center; min-height: 52px; padding: 0 var(--s-2);
@@ -183,7 +187,6 @@ const og = ogImage ? new URL(ogImage, Astro.site).href : undefined;
     font: 700 var(--fs-sm)/1 var(--font-ui); font-variant-numeric: tabular-nums;
   }
   .woffees a:hover { background: var(--ink); }
-  .woffees img { width: 16px; height: auto; }
   /* Mobile : le solde mène à la boutique, son lien texte s'efface pour laisser la place. */
   @media (max-width: 39.99rem) { .site-header:has(.woffees) .top-nav a.shop { display: none; } }
 
@@ -196,7 +199,8 @@ const og = ogImage ? new URL(ogImage, Astro.site).href : undefined;
   :global(.like-btn .swap) { transition: scale .15s var(--ease-out); }
   @media (hover: hover) { :global(.like-btn:hover) { background: var(--ink); color: var(--paper); } }
   :global(.like-btn:active .swap) { scale: .85; }
-  :global(.like-btn .swap .on) { --icon-accent: var(--orange); }
+  :global(.like-btn .swap .on) { color: var(--tomate); }
+  @media (hover: hover) { :global(.like-btn:hover .swap .on) { color: var(--paper); } }
   :global(.like-btn.pop .swap) { animation: heart-beat .45s var(--ease-out); }
   :global(.like-btn .burst) { position: absolute; left: 21px; top: 50%; pointer-events: none; }
   :global(.like-btn .burst i) {
@@ -215,10 +219,10 @@ const og = ogImage ? new URL(ogImage, Astro.site).href : undefined;
     0% { opacity: 1; transform: rotate(var(--a)) translateX(4px) scale(.4); }
     100% { opacity: 0; transform: rotate(var(--a)) translateX(30px) scale(1); }
   }
-  @media (max-width: 22.4rem) { .home img { height: 16px; } .top-nav a { font-size: var(--fs-xs); } }
+  @media (max-width: 22.4rem) { .top-nav a { font-size: var(--fs-xs); } }
   @media (min-width: 64rem) {
     body { padding-bottom: var(--s-8); }
-    .home img { height: 24px; }
+    .home .logo-full { height: 30px; }
     .top-nav a { padding-inline: var(--s-4); }
   }
 </style>

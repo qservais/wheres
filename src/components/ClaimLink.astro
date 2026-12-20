@@ -11,7 +11,7 @@ const claimed = await isClaimed(getDb(env), cafeId);
 ---
 <aside class="claim-link">
   {claimed && (
-    <p class="claimed"><Icon name="visited" size={18} />Établissement revendiqué</p>
+    <p class="claimed"><Icon name="verified" size={16} />Établissement revendiqué</p>
   )}
   <a href={href}>Vous gérez ce café&nbsp;?<span>{claimed ? 'Rejoindre la gestion de la fiche' : 'Revendiquez la fiche gratuitement'}</span></a>
 </aside>

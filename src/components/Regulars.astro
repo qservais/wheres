@@ -17,7 +17,7 @@ const ord = (n: number) => (n === 1 ? '1er' : `${n}e`);
   <RansomTitle id="hab-t" text="Les habitués" />
   {crown ? (
     <a class="crown" href={`/fr/membres/${crown.handle}/`}>
-      <Icon name="crown" size={32} />
+      <Icon name="crown" size={24} />
       <span><small>Couronne du comptoir</small>{crown.handle}</span>
       <b>{days(crown.days)}</b>
     </a>
@@ -46,15 +46,14 @@ const ord = (n: number) => (n === 1 ? '1er' : `${n}e`);
   .regulars { margin-top: var(--s-7); display: grid; gap: var(--s-3); }
   .regulars :global(.ransom) { margin-bottom: var(--s-2); }
   .crown { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: var(--s-3); padding: var(--s-4); background: var(--orange); color: var(--ink); text-decoration: none; border: var(--rule); }
-  .crown { --icon-accent: var(--paper); }
-  .crown span { display: grid; font: 400 clamp(1.75rem, 1rem + 4vw, 2.5rem)/1 var(--font-display); text-transform: uppercase; overflow-wrap: anywhere; }
+  .crown span { display: grid; font: var(--display-weight) clamp(1.75rem, 1rem + 4vw, 2.5rem)/1 var(--font-display); text-transform: uppercase; overflow-wrap: anywhere; }
   .crown small { font: 700 var(--fs-xs)/1.4 var(--font-ui); text-transform: none; }
   .crown b { font-size: var(--fs-sm); }
   .crown:hover span { text-decoration: underline; }
   .free { margin: 0; padding: var(--s-4); border: 1px dashed var(--ink); font-size: var(--fs-sm); }
   .rows { list-style: none; padding: 0; margin: 0; border-top: var(--rule); }
   .rows li { display: grid; grid-template-columns: 2rem 1fr auto; gap: var(--s-3); align-items: center; min-height: 48px; border-bottom: var(--rule); font-variant-numeric: tabular-nums; }
-  .rows .n { font: 400 1.375rem/1 var(--font-display); }
+  .rows .n { font: var(--display-weight) 1.375rem/1 var(--font-display); }
   .rows a { font-weight: 700; text-decoration: none; }
   .rows .d { font-size: var(--fs-sm); }
   .me { margin: 0; padding: var(--s-3) var(--s-4); background: var(--ink); color: var(--paper); font-size: var(--fs-sm); }

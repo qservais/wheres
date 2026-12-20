@@ -140,7 +140,7 @@ const month = (d: Date) => d.toLocaleDateString('fr-BE', { month: 'long', year: 
   .counts { list-style: none; padding: 0; margin: 0; display: flex; flex-wrap: wrap; gap: var(--s-2); }
   .counts li { display: inline-flex; align-items: stretch; border: var(--rule); font-size: var(--fs-sm); font-weight: 600; }
   .counts span { padding: 6px 10px; }
-  .counts b { display: grid; place-items: center; min-width: 2rem; padding: 0 8px; background: var(--ink); color: var(--paper); font: 400 1.125rem/1 var(--font-display); }
+  .counts b { display: grid; place-items: center; min-width: 2rem; padding: 0 8px; background: var(--ink); color: var(--paper); font: var(--display-weight) 1.125rem/1 var(--font-display); }
   .list { list-style: none; padding: 0; margin: 0; border-top: var(--rule); }
   .list > li { display: grid; gap: var(--s-2); padding: var(--s-4) 0; border-bottom: var(--rule); }
   .who { margin: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 6px var(--s-3); font-size: var(--fs-sm); font-weight: 700; }
@@ -166,7 +166,7 @@ const month = (d: Date) => d.toLocaleDateString('fr-BE', { month: 'long', year: 
   .note.ok { background: var(--forest); color: var(--paper); border-color: var(--forest); }
   .note.err { background: var(--ink); color: var(--paper); }
   .note[hidden] { display: none; }
-  :global(.reviews .gain) { display: inline-block; margin-right: var(--s-2); padding: 4px 8px 2px; background: var(--orange); color: var(--ink); font: 400 1.5rem/1 var(--font-display); rotate: -3deg; animation: pop .5s var(--ease-out) both; }
+  :global(.reviews .gain) { display: inline-block; margin-right: var(--s-2); padding: 4px 8px 2px; background: var(--orange); color: var(--ink); font: var(--display-weight) 1.5rem/1 var(--font-display); rotate: -3deg; animation: pop .5s var(--ease-out) both; }
   @keyframes pop { from { opacity: 0; scale: 2; } }
 
   .give { display: grid; gap: var(--s-4); }

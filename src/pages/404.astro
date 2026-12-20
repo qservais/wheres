@@ -1,0 +1,23 @@
+---
+// Page introuvable (rendue aussi pour les pages qui répondent 404 sans corps).
+import Base from '../layouts/Base.astro';
+---
+<Base lang="fr" title="Page introuvable" description="Cette page n'existe pas ou plus." canonical={new URL('/fr/', Astro.site).href} noindex>
+  <section class="nf wrap" aria-labelledby="t">
+    <img class="mascot" src="/brand/mascots/17-lookout.svg" alt="" width="256" height="256" />
+    <h1 id="t">Pas de café ici.</h1>
+    <p>Cette page n'existe pas ou plus. L'adresse a peut-être changé.</p>
+    <div class="go">
+      <a class="btn btn-cta" href="/fr/explore/">Explorer les cafés</a>
+      <a class="btn" href="/fr/">Retour à l'accueil</a>
+    </div>
+  </section>
+</Base>
+
+<style>
+  .nf { display: grid; gap: var(--s-4); justify-items: start; padding-block: var(--s-6) var(--s-7); max-width: 34rem; }
+  .nf .mascot { --mascot-size: clamp(120px, 30vw, 180px); }
+  h1 { font-size: var(--fs-xl); }
+  p { margin: 0; }
+  .go { display: flex; flex-wrap: wrap; gap: var(--s-3); }
+</style>

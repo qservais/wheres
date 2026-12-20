@@ -1,6 +1,7 @@
 ---
 import { env } from 'cloudflare:workers';
 import Base from '../../../../layouts/Base.astro';
+import Icon from '../../../../components/Icon.astro';
 import CafeActions from '../../../../components/CafeActions.astro';
 import CafeCard from '../../../../components/CafeCard.astro';
 import CafeFacts from '../../../../components/CafeFacts.astro';
@@ -16,6 +17,7 @@ import { cityProgress } from '../../../../domain/collection';
 import { haversineMeters } from '../../../../lib/geo';
 import CafeMenu from '../../../../components/CafeMenu.astro';
 import { isPublishedLang } from '../../../../lib/i18n';
+import { splitCafeName } from '../../../../lib/names';
 import { jsonLdBreadcrumb, jsonLdCafe } from '../../../../lib/seo';
 
 const { lang, pays, ville, cafe: slug } = Astro.params;
@@ -45,6 +47,7 @@ const tone = tones[[...cafe.slug].reduce((n, ch) => n + ch.charCodeAt(0), 0) % t
 // Note en marge : l'envie à laquelle le café répond, tirée de ses tags (rien d'inventé).
 const envie = ENVIES.find((e) => cafe.tags.includes(e.tag));
 const margin = envie && envie.title.toLocaleLowerCase('fr');
+const display = splitCafeName(cafe.name); // titre sans l'antenne entre parenthèses
 const sourceLabel = (t: string) => t.replace(/\s*\(.*\)$/, '').replace('openstreetmap', 'OpenStreetMap');
 ---
 <Base
@@ -80,24 +83,23 @@ const sourceLabel = (t: string) => t.replace(/\s*\(.*\)$/, '').replace('openstre
         </ul>
       </section>
     ) : (
-      <div class:list={['hero-fallback', tone]} aria-hidden="true" style={`view-transition-name: cafe-${cafe.slug}`}><span>{cafe.name}</span></div>
+      <div class:list={['hero-fallback', tone]} aria-hidden="true" style={`view-transition-name: cafe-${cafe.slug}`}><span>{display.main}</span></div>
     )}
 
     <div class="sheet">
-      <nav class="crumbs wrap" aria-label="Fil d'Ariane">
-        <a href={`/${lang}/`}>Accueil</a><span aria-hidden="true">/</span><a href={cityPath}>{city.nameFr}</a>
-      </nav>
+      <a class="back wrap" href={cityPath}><Icon name="arrow-left" size={16} />Tous les cafés de {city.nameFr}</a>
 
       <header class="head wrap">
-        <h1 style={`view-transition-name: cafe-name-${cafe.slug}`}>{cafe.name}</h1>
+        <h1 style={`view-transition-name: cafe-name-${cafe.slug}`}>{display.main}{display.branch && <span class="visually-hidden"> ({display.branch})</span>}</h1>
+        {display.branch && <p class="branch" aria-hidden="true">{display.branch}</p>}
         <span class="like" data-like-slot data-cafe-id={cafe.id} data-cafe-name={cafe.name}></span>
         {margin && <p class="h-note" aria-hidden="true"><Scribble kind="arrow-left" class="h-arrow" delay={0.5} /><span class="hand">{margin}</span></p>}
         <p class="addr">{cafe.address}</p>
         {tags.length > 0 && <ul class="tags" aria-label="Repères">{tags.map((t) => <li>{t}</li>)}</ul>}
       </header>
 
-      {cafe.status === 'temp_closed' && <p class="banner wrap" role="status"><strong>Temporairement fermé.</strong> Vérifiez sa réouverture avant de vous déplacer.</p>}
-      {cafe.status === 'closed' && <p class="banner wrap" role="status"><strong>Définitivement fermé.</strong> Cette fiche reste en ligne pour mémoire.</p>}
+      {cafe.status === 'temp_closed' && <p class="banner wrap" role="status"><Icon name="alert" size={20} /><span><strong>Temporairement fermé.</strong> Vérifiez sa réouverture avant de vous déplacer.</span></p>}
+      {cafe.status === 'closed' && <p class="banner wrap" role="status"><Icon name="door" size={20} /><span><strong>Définitivement fermé.</strong> Cette fiche reste en ligne pour mémoire.</span></p>}
 
       <div class="actions wrap">
         <CafeActions cafeId={cafe.id} cafeSlug={cafe.slug} next={path} city={{ slug: city.slug, name: city.nameFr, country: city.countryName }} />
@@ -185,16 +187,17 @@ const sourceLabel = (t: string) => t.replace(/\s*\(.*\)$/, '').replace('openstre
   .count { position: absolute; top: var(--s-3); right: var(--s-3); padding: 4px 8px; background: var(--paper); color: var(--ink); font: 700 var(--fs-xs)/1 var(--font-ui); font-variant-numeric: tabular-nums; }
 
   .hero-fallback { display: flex; align-items: flex-end; min-height: 16rem; max-height: 44svh; padding: var(--gutter); border-bottom: var(--rule); }
-  .hero-fallback span { font: 400 clamp(4rem, 2rem + 10vw, 7rem)/.84 var(--font-display); text-transform: uppercase; overflow-wrap: anywhere; }
+  .hero-fallback span { font: 400 clamp(4rem, 2rem + 10vw, 7rem)/.84 var(--font-editorial); text-transform: uppercase; overflow-wrap: anywhere; }
   .hero-fallback.forest { background: var(--forest); color: var(--paper); }
   .hero-fallback.orange { background: var(--orange); color: var(--ink); }
   .hero-fallback.ink { background: var(--ink); color: var(--paper); }
 
   .sheet { padding-bottom: var(--s-7); }
-  .crumbs { display: flex; align-items: center; gap: var(--s-2); font-size: var(--fs-sm); font-weight: 600; padding-top: var(--s-2); }
-  .crumbs a { display: inline-flex; min-height: var(--tap); align-items: center; }
+  .back { display: flex; align-items: center; gap: var(--s-2); min-height: var(--tap); padding-top: var(--s-2); font-size: var(--fs-sm); font-weight: 600; text-decoration: none; }
+  .back:hover { text-decoration: underline; }
+  .branch { grid-column: 1 / -1; margin: var(--s-1) 0 0; font: 600 var(--fs-md)/1.3 var(--font-ui); }
   .head { display: grid; grid-template-columns: 1fr auto; align-items: start; column-gap: var(--s-3); }
-  .head h1 { font-size: clamp(3rem, 1.4rem + 8vw, 5.5rem); line-height: .95; }
+  .head h1 { font-size: clamp(2.25rem, 1.2rem + 5vw, 4.5rem); line-height: .95; }
   .like:empty { display: none; }
   .h-note { grid-column: 1 / -1; display: flex; align-items: center; gap: var(--s-2); margin: var(--s-2) 0 0; }
   .h-note .hand { font-size: 1.625rem; }
@@ -203,7 +206,7 @@ const sourceLabel = (t: string) => t.replace(/\s*\(.*\)$/, '').replace('openstre
   .tags { grid-column: 1 / -1; list-style: none; padding: 0; margin: var(--s-4) 0 0; display: flex; flex-wrap: wrap; gap: var(--s-2); }
   .tags li { font-size: var(--fs-sm); font-weight: 600; padding: 6px 10px; border: var(--rule); }
 
-  .banner { margin-top: var(--s-5); margin-bottom: 0; padding: var(--s-4); font-size: var(--fs-sm); background: var(--ink); color: var(--paper); }
+  .banner { display: flex; gap: var(--s-2); align-items: flex-start; margin-top: var(--s-5); margin-bottom: 0; padding: var(--s-4); font-size: var(--fs-sm); background: var(--ink); color: var(--paper); }
 
   .actions { margin-top: var(--s-5); display: grid; gap: var(--s-3); }
   .counts { margin: 0; font-size: var(--fs-sm); }

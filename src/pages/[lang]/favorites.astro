@@ -6,6 +6,7 @@ import { requireUser } from '../../auth/guards';
 import { getDb } from '../../db/client';
 import { listFavorites, listVisits } from '../../domain/collection';
 import { isPublishedLang } from '../../lib/i18n';
+import '../../styles/account.css';
 
 const { lang } = Astro.params;
 if (!isPublishedLang(lang)) return new Response(null, { status: 404 });
@@ -18,16 +19,17 @@ const done = favs.filter((f) => visited.has(f.cafeId));
 const self = `/${lang}/favorites/`;
 ---
 <Base lang={lang} title="À visiter" description="Vos cafés à visiter." canonical={new URL(self, Astro.site).href} noindex>
-  <div class="favs wrap">
+  <div class="acct favs wrap">
     <header>
       <h1>À visiter</h1>
-      {favs.length > 0 && <p class="sub">{todo.length} {todo.length > 1 ? 'cafés vous attendent' : 'café vous attend'}{done.length > 0 && `, dont ${done.length} déjà visité${done.length > 1 ? 's' : ''}`}</p>}
+      {favs.length > 0 && <p class="sub">{todo.length === 0 ? 'Tout est visité' : `${todo.length} ${todo.length > 1 ? 'cafés vous attendent' : 'café vous attend'}`}{done.length > 0 && `, dont ${done.length} déjà visité${done.length > 1 ? 's' : ''}`}</p>}
     </header>
 
     {favs.length === 0 ? (
       <div class="empty">
+        <img class="mascot" src="/brand/mascots/06-favorite.svg" alt="" width="256" height="256" loading="lazy" style="--mascot-size:120px" />
         <p><strong>Aucun café dans votre liste.</strong> Touchez « À visiter » sur la fiche d’un café pour le garder ici.</p>
-        <a class="btn btn-forest" href={`/${lang}/belgique/liege/`}>Parcourir Liège</a>
+        <a class="btn btn-forest" href={`/${lang}/belgique/liege/`}><Icon name="explore" size={20} />Parcourir Liège</a>
       </div>
     ) : (
       <ul class="list">
@@ -38,7 +40,7 @@ const self = `/${lang}/favorites/`;
               <span>{f.cafeAddress}, {f.cityName}</span>
               {f.cafeStatus === 'temp_closed' && <span class="pill">Temporairement fermé</span>}
               {f.cafeStatus === 'closed' && <span class="pill">Fermé</span>}
-              {visited.has(f.cafeId) && <span class="pill ok">Visité</span>}
+              {visited.has(f.cafeId) && <span class="pill ok"><Icon name="check-circle" size={16} />Visité</span>}
             </a>
             <form method="post" action="/api/favorites/">
               <input type="hidden" name="cafeId" value={f.cafeId} />
@@ -55,22 +57,18 @@ const self = `/${lang}/favorites/`;
 </Base>
 
 <style>
-  .favs { display: grid; gap: var(--s-5); padding-block: var(--s-5) var(--s-7); max-width: 44rem; }
-  h1 { font-size: var(--fs-hero); line-height: .95; }
-  .sub { margin: var(--s-3) 0 0; font-weight: 600; }
+  .sub { margin: var(--s-2) 0 0; color: var(--muted); font-weight: 600; }
   .list { list-style: none; margin: 0 calc(-1 * var(--gutter)); padding: 0; border-top: var(--rule); }
   .list li { display: grid; grid-template-columns: 1fr auto; align-items: center; border-bottom: var(--rule); }
   .main { display: grid; gap: 4px; padding: var(--s-3) var(--gutter); text-decoration: none; min-height: var(--tap); transition: background-color .12s ease; }
   .main:hover { background: color-mix(in oklab, var(--ink) 7%, var(--paper)); }
-  .main strong { font: 400 1.75rem/1 var(--font-display); text-transform: uppercase; }
+  .main strong { font: var(--display-weight) 1.25rem/1.1 var(--font-display); }
   .main span { font-size: var(--fs-sm); }
   .main .pill { justify-self: start; font-size: var(--fs-xs); font-weight: 700; padding: 3px 7px; border: var(--rule); }
-  .main .pill.ok { background: var(--forest); color: var(--paper); border-color: var(--forest); }
+  .main .pill.ok { display: inline-flex; gap: 4px; align-items: center; background: var(--forest); color: var(--paper); border-color: var(--forest); }
   .visited .main strong { color: var(--muted); text-decoration: line-through; text-decoration-thickness: 2px; }
   .remove { width: 56px; height: 100%; min-height: var(--tap); display: grid; place-items: center; border: 0; border-left: var(--rule); background: transparent; color: var(--ink); cursor: pointer; }
   .remove:hover { background: var(--ink); color: var(--paper); }
-  .remove:active { background: var(--orange); color: var(--ink); }
+  .remove:active { background: var(--tomate); color: var(--ink); }
   .list form { height: 100%; }
-  .empty { display: grid; gap: var(--s-4); justify-items: start; }
-  .empty p { margin: 0; max-width: 34ch; }
 </style>

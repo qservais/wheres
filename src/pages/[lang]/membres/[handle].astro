@@ -105,29 +105,29 @@ const month = (d: Date) => d.toLocaleDateString('fr-BE', { month: 'long', year: 
 
 <style>
   .member { padding-bottom: var(--s-7); }
+  .member .wrap { max-width: 40rem; }
   .head { background: var(--forest); color: var(--paper); padding-block: var(--s-6) var(--s-5); border-bottom: var(--rule); }
-  h1 { color: var(--paper); font-size: clamp(3rem, 1.5rem + 9vw, 6rem); overflow-wrap: anywhere; }
+  h1 { color: var(--paper); font-size: var(--fs-xl); overflow-wrap: anywhere; }
   .facts { display: grid; grid-template-columns: repeat(3, 1fr); margin: var(--s-5) 0 0; border: 1px solid var(--paper); }
   .facts div { display: flex; flex-direction: column-reverse; justify-content: flex-end; gap: 4px; padding: var(--s-3); }
   .facts div + div { border-left: 1px solid var(--paper); }
-  dd { margin: 0; font: 400 2.75rem/.9 var(--font-display); font-variant-numeric: tabular-nums; }
+  dd { margin: 0; font: var(--display-weight) var(--fs-lg)/1 var(--font-display); font-variant-numeric: tabular-nums; }
   dt { font-size: var(--fs-xs); font-weight: 700; }
   .block { margin-top: var(--s-7); }
-  h2 { font-size: var(--fs-xl); margin-bottom: var(--s-4); }
+  h2 { font-size: var(--fs-lg); margin-bottom: var(--s-4); }
   .crowns { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: var(--s-2); }
-  .crowns a { display: inline-flex; align-items: center; gap: var(--s-2); min-height: var(--tap); padding: var(--s-2) var(--s-3); line-height: 1.05 !important; background: var(--orange); color: var(--ink); border: var(--rule); font: 400 1.25rem/1 var(--font-display); text-transform: uppercase; text-decoration: none; }
-  .crowns { --icon-accent: var(--paper); }
+  .crowns a { display: inline-flex; align-items: center; gap: var(--s-2); min-height: var(--tap); padding: var(--s-2) var(--s-3); line-height: 1.05 !important; background: var(--miel); color: var(--ink); border: var(--rule); font: var(--display-weight) 1rem/1 var(--font-display); text-decoration: none; }
   .visas { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: var(--s-4); }
   .visas a { display: grid; justify-items: center; gap: var(--s-2); text-decoration: none; font-size: var(--fs-sm); font-weight: 700; color: var(--forest); }
   .cafes { list-style: none; margin: 0; padding: 0; border-top: var(--rule); columns: 2; column-gap: var(--s-4); }
   .cafes li { break-inside: avoid; border-bottom: var(--rule); }
-  .cafes a { display: flex; align-items: center; min-height: 48px; font: 400 1.125rem/1.05 var(--font-display); text-transform: uppercase; text-decoration: none; }
+  .cafes a { display: flex; align-items: center; min-height: 48px; font: 700 1rem/1.1 var(--font-ui); text-decoration: none; }
   .cafes a:hover { text-decoration: underline; }
   .reviews { list-style: none; margin: 0; padding: 0; border-top: var(--rule); }
   .reviews li { padding: var(--s-4) 0; border-bottom: var(--rule); }
   .reviews p { margin: 0; }
   .on { display: flex; flex-wrap: wrap; align-items: center; gap: 6px var(--s-3); font-size: var(--fs-sm); margin-bottom: var(--s-2) !important; }
-  .on a { font: 400 1.25rem/1 var(--font-display); text-transform: uppercase; }
+  .on a { font: var(--display-weight) 1.25rem/1 var(--font-display); text-transform: uppercase; }
   .on time { color: var(--muted); }
   .verified { padding: 2px 7px; border: 1.5px solid var(--forest); color: var(--forest); font-size: .75rem; font-weight: 800; rotate: -2deg; }
   .foot { margin-top: var(--s-6); font-weight: 700; }

@@ -11,20 +11,20 @@ interface Props {
 }
 const { text, as: Tag = 'h2', id, class: cls } = Astro.props;
 
-// Papiers de magazine (fond) et encres d'impression ; chaque couple reste lisible en grand (≥ 3:1).
+// Papiers et encres pris dans la palette riso du kit ; chaque couple reste lisible en grand (≥ 3:1).
 const cuts = [
-  { f: 'didone', bg: '#C9573F', fg: '#1E1A17', up: true },
-  { f: 'grot', bg: '#F4EFE4', fg: '#141410', up: false },
-  { f: 'anton', bg: '#E2A93B', fg: '#1E1A17', up: true },
-  { f: 'didone', bg: '#EFE6D2', fg: '#A3322A', up: true },
-  { f: 'slab', bg: '#BFC6CC', fg: '#1B2F6B', up: true },
-  { f: 'retro', bg: '#3B3530', fg: '#6FD3BF', up: true },
-  { f: 'didone', bg: '#C8336E', fg: '#141410', up: false },
-  { f: 'grot', bg: '#E8C547', fg: '#141410', up: true },
-  { f: 'slab', bg: '#F7F3EA', fg: '#141410', up: true },
-  { f: 'anton', bg: '#143D25', fg: '#F4EFE4', up: true },
-  { f: 'outline', bg: '#4A433C', fg: '#F4EFE4', up: true },
-  { f: 'didone', bg: '#D9CFBF', fg: '#141410', up: false },
+  { f: 'didone', bg: 'var(--tomate)', fg: 'var(--espresso)', up: true },
+  { f: 'grot', bg: 'var(--crema)', fg: 'var(--espresso)', up: false },
+  { f: 'anton', bg: 'var(--miel)', fg: 'var(--espresso)', up: true },
+  { f: 'didone', bg: 'var(--paper-hi)', fg: 'var(--tomate-text)', up: true },
+  { f: 'slab', bg: 'var(--praline)', fg: 'var(--espresso)', up: true },
+  { f: 'retro', bg: 'var(--cobalt)', fg: 'var(--crema)', up: true },
+  { f: 'didone', bg: 'var(--praline)', fg: 'var(--cardamome)', up: false },
+  { f: 'grot', bg: 'var(--miel)', fg: 'var(--cobalt)', up: true },
+  { f: 'slab', bg: 'var(--paper-hi)', fg: 'var(--espresso)', up: true },
+  { f: 'anton', bg: 'var(--cardamome)', fg: 'var(--crema)', up: true },
+  { f: 'outline', bg: 'var(--espresso)', fg: 'var(--miel)', up: true },
+  { f: 'didone', bg: 'var(--crema)', fg: 'var(--cobalt)', up: false },
 ] as const;
 
 // mulberry32 sur un hash FNV du texte : petit, stable, sans dépendance.
@@ -92,11 +92,11 @@ const words = text.split(/\s+/).filter(Boolean).map((w) =>
       radial-gradient(circle at var(--gx) 30%, rgb(255 255 255 / .18), transparent 70%),
       var(--bg);
   }
-  .anton { font-family: var(--font-display); }
+  .anton { font-family: var(--font-editorial); }
   .retro { font-family: var(--font-retro); }
   .grot { font-family: var(--font-ui); font-weight: 900; font-feature-settings: 'cv08'; font-size: calc(var(--s) * .86em); }
   /* Polices système (iOS, macOS, Windows) : zéro octet de plus, et la variété d'un magazine. */
   .didone { font-family: 'Bodoni 72', Didot, 'Bodoni MT', Georgia, serif; font-weight: 700; }
   .slab { font-family: Rockwell, 'American Typewriter', 'Courier New', serif; font-weight: 700; }
-  .outline { font-family: var(--font-display); color: transparent; -webkit-text-stroke: .045em var(--fg); }
+  .outline { font-family: var(--font-editorial); color: transparent; -webkit-text-stroke: .045em var(--fg); }
 </style>

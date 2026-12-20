@@ -50,17 +50,18 @@ Astro.response.headers.set('cache-control', 'private, no-store');
   <section class="login wrap" aria-labelledby="t">
     {sentTo ? (
       <div class="sent" role="status">
-        <Icon name="mail" size={56} class="env" />
+        <img class="mascot" src="/brand/mascots/28-message.svg" alt="" width="256" height="256" />
         <h1 id="t">Vérifiez votre boîte mail</h1>
         <p>Un lien de connexion part vers <strong>{sentTo}</strong>. Il est valable 15&nbsp;minutes et ne sert qu'une fois.</p>
         <p class="small">Rien reçu&nbsp;? Regardez dans les indésirables, ou <a href={selfUrl}>utilisez une autre adresse</a>.</p>
       </div>
     ) : (
       <>
+        <img class="mascot" src="/brand/mascots/12-welcome.svg" alt="" width="256" height="256" />
         <h1 id="t">Chaque café,<br />une page de plus.</h1>
         <p class="lede">Connectez-vous pour garder vos adresses à visiter, consigner vos visites et remplir le carnet de chaque ville. Sans mot de passe.</p>
 
-        {error && <p class="error" role="alert">{error}</p>}
+        {error && <p class="error" role="alert"><Icon name="error" size={20} />{error}</p>}
 
         {googleEnabled(env) && (
           <>
@@ -90,10 +91,10 @@ Astro.response.headers.set('cache-control', 'private, no-store');
 
 <style>
   .login { max-width: 28rem; padding-block: var(--s-5) var(--s-7); display: grid; gap: var(--s-4); }
-  h1 { font-size: var(--fs-hero); line-height: .95; }
+  h1 { font-size: var(--fs-xl); line-height: .95; }
   .sent h1 { font-size: var(--fs-xl); }
   .lede { margin: 0; }
-  .error { margin: 0; padding: var(--s-3) var(--s-4); border: var(--rule); background: var(--ink); color: var(--paper); font-weight: 600; font-size: var(--fs-sm); }
+  .error { display: flex; gap: var(--s-2); align-items: center; margin: 0; padding: var(--s-3) var(--s-4); border: var(--rule); background: var(--ink); color: var(--paper); font-weight: 600; font-size: var(--fs-sm); }
   .btn { width: 100%; min-height: 56px; }
   .google:hover { background: var(--paper-hi); color: var(--ink); }
   .or { display: flex; align-items: center; gap: var(--s-3); margin: 0; font-size: var(--fs-sm); font-weight: 600; }
@@ -110,6 +111,6 @@ Astro.response.headers.set('cache-control', 'private, no-store');
   .small { margin: 0; font-size: var(--fs-xs); color: var(--muted); }
   .legal { text-align: center; }
   .sent { display: grid; gap: var(--s-3); justify-items: start; padding-top: var(--s-5); }
-  .sent .env { color: var(--forest); }
+  .mascot { --mascot-size: 128px; margin-bottom: calc(-1 * var(--s-2)); }
   .sent p { margin: 0; }
 </style>

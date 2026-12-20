@@ -1,24 +1,24 @@
 ---
-// Planche des icônes maison, servie en dev uniquement.
+// Planche des icônes du kit (sprite wc-*), servie en dev uniquement.
 import Base from '../../../layouts/Base.astro';
 import Icon, { ICON_NAMES } from '../../../components/Icon.astro';
 import { isPublishedLang } from '../../../lib/i18n';
 
 const { lang } = Astro.params;
 if (!import.meta.env.DEV || !isPublishedLang(lang)) return new Response(null, { status: 404 });
-const sizes = [20, 24, 32];
+const sizes = [16, 20, 24];
 ---
-<Base lang={lang} title="Planche d'icônes" description="Planche des icônes maison (dev)." canonical={new URL(`/${lang}/dev/icones/`, Astro.site).href} noindex>
+<Base lang={lang} title="Planche d'icônes" description="Planche des icônes du kit (dev)." canonical={new URL(`/${lang}/dev/icones/`, Astro.site).href} noindex>
   <section class="wrap sheet">
     <h1>Icônes</h1>
-    <p>20, 24 et 32 px ; la dernière colonne montre l'aplat d'accent (état actif).</p>
+    <p>16 (méta), 20 (action) et 24 px (navigation) ; la dernière colonne en Cobalt.</p>
     {['paper', 'dark'].map((tone) => (
       <ul class:list={['grid', tone]}>
         {ICON_NAMES.map((n) => (
           <li>
             <span class="row">
               {sizes.map((s) => <Icon name={n} size={s} />)}
-              <span class="on"><Icon name={n} size={32} /></span>
+              <span class="on"><Icon name={n} size={24} /></span>
             </span>
             <code>{n}</code>
           </li>
@@ -34,6 +34,7 @@ const sizes = [20, 24, 32];
   .grid.dark { background: var(--ink); color: var(--paper); }
   li { display: grid; gap: var(--s-1); }
   .row { display: flex; align-items: center; gap: var(--s-2); }
-  .on { --icon-accent: var(--orange); }
+  .on { color: var(--cobalt); }
+  .dark .on { color: var(--miel); }
   code { font-size: var(--fs-xs); }
 </style>
