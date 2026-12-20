@@ -14,6 +14,10 @@ Un guide éditorial indépendant des meilleurs cafés, ville par ville. Le SEO a
 - **Stack : approche A** (ci-dessous).
 - **Infra entièrement gérée par Claude** : projet Google Cloud et API, Cloudflare (nouveau projet), DNS du domaine OVH `wheres.coffee` (déjà acheté). Quentin n'intervient que pour se connecter (OAuth navigateur) et pour tout ce qui est payant (compte de facturation Google).
 - Questions à Quentin : toujours en modal.
+- **Avis éditoriaux et guide** : rédigés par Claude à partir des sources citées, présentation factuelle (ce que propose le lieu, son style), signés « La rédaction Where's Coffee? », sans prétendre à une dégustation. Un avis vécu de Quentin pourra s'y ajouter plus tard.
+- **DNS** : bascule OVH → Cloudflare **tout de suite**, sans attendre la fin de la V1. La zone OVH ne contient que le parking par défaut et des MX OVH. Le site public est mis en ligne dès qu'il est prêt.
+- **Éditeur légal** : Quentin Servais (personne physique). Contact : `contact@wheres.coffee`, redirigé vers sa boîte via Cloudflare Email Routing, qui remplace les MX OVH par défaut, aujourd'hui inutilisés. *(Choix de Claude.)*
+- **Photos** : extraites des sites officiels et des réseaux sociaux des cafés. Chaque photo est créditée et sourcée (URL, compte, date). Une mention légale sur chaque fiche et dans les mentions légales indique que les photos appartiennent à leurs auteurs, qu'elles servent uniquement à mettre le café en avant, et qu'un e-mail à `contact@wheres.coffee` suffit pour les faire retirer. Retrait admin en un clic. *Risque assumé par Quentin : droit d'auteur et CGU des réseaux sociaux ; la mention ne vaut pas autorisation.*
 
 ## Objectifs / non-objectifs / anti-objectifs
 
@@ -70,7 +74,7 @@ Pourquoi A : c'est l'infra que Quentin maîtrise déjà (Cloudflare, D1 dans jec
 
 1. Des sous-agents recensent les coffee shops et cafés de spécialité de Liège à partir de sources autorisées : OpenStreetMap (ODbL, attribution), sites et réseaux officiels des établissements, presse et guides locaux cités comme sources, **jamais en copiant le contenu Google**. Pour chaque lieu : nom, adresse, coordonnées (OSM ou géocodage sur nos propres données), site, spécialités observables, sources et date.
 2. Liste présentée à Quentin (en modal ou en tableau) : environ 25 à 40 candidats, Quentin coche ce qui entre dans la sélection.
-3. Fiches publiées en statut « publié » uniquement après validation. Photos : uniquement celles avec droits (fournies par l'établissement ou faites par Quentin). Sinon, la fiche affiche un visuel de marque (tampon W), jamais une photo générée présentée comme réelle.
+3. Fiches publiées en statut « publié » uniquement après validation. Photos : celles des sites et réseaux officiels du café, créditées, avec la mention de retrait (voir Décisions). Sans photo disponible, la fiche affiche un visuel de marque (tampon W). Jamais de photo générée présentée comme réelle.
 4. Guide « Les meilleurs cafés de Liège » avec méthode de sélection explicite, auteur et date.
 
 ## Identité
