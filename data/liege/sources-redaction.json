@@ -1,0 +1,19 @@
+{
+  "_note": "URL supplémentaires utilisées pour réécrire resume_factuel (« Le mot de la rédaction »), consultées le 20/12/2026. Les autres faits viennent des sources déjà listées dans candidats.json et de menus.json / horaires.json.",
+  "utamu-coffee-n-pastries": [
+    {"url": "https://orcoffee.be/", "fait": "OR Coffee (Westrem) achète en direct à l'origine"}
+  ],
+  "constantin-cafe-mineurs": [
+    {"url": "https://wideawake.coffee/", "fait": "Wide Awake, torréfacteur bruxellois, partenariats au long cours avec les producteurs"},
+    {"url": "https://europeancoffeetrip.com/roaster/wideawakecoffee-bussels/", "fait": "torréfactions espresso et filtre distinctes"}
+  ],
+  "constantin-cafe-cathedrale": [
+    {"url": "https://wideawake.coffee/", "fait": "Wide Awake, torréfacteur bruxellois"}
+  ],
+  "grain-liege": [
+    {"url": "https://mokcoffee.be/", "fait": "MOK fondé en 2012 par Jens Crabbé, deux fois champion de Belgique de Cup Tasters"}
+  ],
+  "torrefactory-mediacite": [
+    {"url": "https://torrefactory.coffee/", "fait": "torréfaction à Mont-Saint-Guibert, commerce direct, partenaire Efico, 1,5 % du chiffre d'affaires à l'Efico Foundation"}
+  ]
+}
