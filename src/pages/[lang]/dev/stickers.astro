@@ -7,7 +7,8 @@ import BadgeBoard from '../../../components/BadgeBoard.astro';
 import CityComplete from '../../../components/CityComplete.astro';
 import { badgeFamily, type BadgeInfo, type Progress } from '../../../domain/badges';
 import { isPublishedLang } from '../../../lib/i18n';
-import { BADGE_STICKERS, CITY_COMPLETE_STICKERS, STICKERS, stickerSrc } from '../../../lib/stickers';
+import { BADGE_STICKERS, CITY_COMPLETE_STICKERS, SOON_STICKERS, STICKERS, stickerSrc } from '../../../lib/stickers';
+import { STICKER_PRICES } from '../../../domain/shop';
 
 const { lang } = Astro.params;
 if (!import.meta.env.DEV || !isPublishedLang(lang)) return new Response(null, { status: 404 });
@@ -61,14 +62,14 @@ const held = new Set(rows.filter(([, , , c, t]) => c >= t).map(([id]) => id));
   <section class="wrap sheet">
     <h1>Stickers</h1>
     <h2>Sticker Library : 48 SVG</h2>
-    <p>Activé = associé à un badge réel. Les autres restent dans le registre sans activation (décoratif ou candidat).</p>
+    <p>Activé = associé à un badge réel. Boutique = échangeable contre des woffees (prix affiché). Bientôt = ni règle ni prix pour l’instant.</p>
     <ul class="lib" role="list">
       {STICKERS.map((st) => (
-        <li class:list={{ active: usedBy.has(st.id) }}>
+        <li class:list={{ active: usedBy.has(st.id), shop: !!STICKER_PRICES[st.id], soon: SOON_STICKERS.includes(st.id) }}>
           <img src={stickerSrc(st)} alt="" width="112" height="112" loading="lazy" />
           <strong>{st.name}</strong>
           <code>{st.id}</code>
-          <span>{usedBy.get(st.id)?.join(', ') ?? `non activé · ${st.integrationStatus}`}</span>
+          <span>{usedBy.get(st.id)?.join(', ') ?? (STICKER_PRICES[st.id] ? `boutique · ${STICKER_PRICES[st.id]} woffees` : SOON_STICKERS.includes(st.id) ? 'bientôt' : `non activé · ${st.integrationStatus}`)}</span>
         </li>
       ))}
     </ul>
@@ -122,7 +123,8 @@ const held = new Set(rows.filter(([, , , c, t]) => c >= t).map(([id]) => id));
   .lib li { align-content: start; text-align: center; font-size: var(--fs-xs); }
   .lib img { width: 100%; max-width: 112px; height: auto; aspect-ratio: 1; object-fit: contain; }
   .lib li:not(.active) span { color: var(--muted); }
-  .lib li.active span { font-weight: 700; color: var(--forest); }
+  .lib li.active span, .lib li.shop span { font-weight: 700; color: var(--forest); }
+  .lib li.soon span { font-weight: 700; color: var(--tomate-text); }
   .map { border-collapse: collapse; font-size: var(--fs-sm); }
   .map th, .map td { text-align: left; padding: var(--s-1) var(--s-3); border-bottom: 1px solid var(--ink); }
 </style>

@@ -103,7 +103,7 @@ describe('visites passées (souvenirs)', () => {
     fd.set('next', '/fr/passport/');
     const res = await postPast(apiCtx(new Request('https://wheres.coffee/api/visits/past/', { method: 'POST', body: fd }), u1));
     expect(res.status).toBe(303);
-    expect(res.headers.get('location')).toBe('/fr/passport/?souvenirs=2&woffees=60&timbres=first-sip');
+    expect(res.headers.get('location')).toBe('/fr/passport/?souvenirs=2&woffees=60&timbres=bonjour-cafe%2Cfirst-sip');
     const json = (body: unknown, origin = 'https://wheres.coffee') => postPast(apiCtx(new Request('https://wheres.coffee/api/visits/past/', {
       method: 'POST', body: JSON.stringify(body), headers: { 'content-type': 'application/json', accept: 'application/json', origin },
     }), u1));

@@ -38,7 +38,7 @@ const og = new URL(ogImage ?? '/brand/og-default.png', Astro.site).href; // repl
     <link rel="apple-touch-icon" href="/brand/favicon-180.png" />
     <link rel="manifest" href="/brand/manifest.webmanifest" />
     <link rel="preload" href="/fonts/inter-latin-wght.woff2" as="font" type="font/woff2" crossorigin />
-    <link rel="preload" href="/fonts/covered-by-your-grace-latin.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="preload" href="/fonts/bowlby-one-latin.woff2" as="font" type="font/woff2" crossorigin />
     <meta property="og:type" content="website" />
     <meta property="og:site_name" content="Where's Coffee?" />
     <meta property="og:locale" content={lang === 'fr' ? 'fr_BE' : lang} />
@@ -144,7 +144,7 @@ const og = new URL(ogImage ?? '/brand/og-default.png', Astro.site).href; // repl
 </html>
 
 <style>
-  body { padding-bottom: calc(var(--tabbar-h) + env(safe-area-inset-bottom)); }
+  body { padding-bottom: calc(var(--tabbar-h) + 24px + env(safe-area-inset-bottom)); }
   .skip {
     position: absolute; left: var(--s-4); top: -100px; z-index: 100;
     background: var(--ink); color: var(--paper); padding: var(--s-3) var(--s-4); font-weight: 600;

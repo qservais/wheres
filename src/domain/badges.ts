@@ -1,24 +1,43 @@
 // Moteur de progression du passeport. Règles versionnées ; un badge acquis n'est jamais retiré.
 import { and, eq, inArray, type SQL } from 'drizzle-orm';
 import type { Db } from '../db/client';
-import { cafes, cities, collectionItems, collections, userBadges, visits } from '../db/schema';
+import { cafes, cities, collectionItems, collections, reviews, userBadges, visits } from '../db/schema';
 import { fold } from './cafes';
 import { credit, WOFFEE_RULES } from './woffees';
 
 /**
- * Règles v2 (v1 : transversaux + Local Legend sur toutes visites). Invariant (anti-répétition) : tout compteur porte
- * sur des cafés ou des villes DISTINCTS ; ni le nombre de visites d'un café, ni une note, ni une photo ne font progresser.
- * Seul le palier final « Local Legend » exige des visites confirmées sur place (un Local Legend v1 reste acquis).
+ * Règles v3 (v1 : transversaux + Local Legend sur toutes visites ; v2 : paliers, quartiers, thèmes ; v3 : bienvenue,
+ * habitudes, voyage, avis, carnet complet, thème Filtre). Un badge acquis n'est jamais retiré, quelle que soit sa version.
+ * Invariant (anti-répétition) : tout compteur porte sur des cafés, des villes, des quartiers ou des avis DISTINCTS ;
+ * ni une note ni une photo ne font progresser. Les visites confirmées sur place sont exigées par Local Legend,
+ * Premier tampon, J'y retourne, Weekend café et Mon café préféré.
+ * Dérogation assumée : `cafe-prefere` compte les visites confirmées d'un même café. Elle reste bornée par l'index unique
+ * (membre, café, jour) : au plus une visite par café et par jour, donc 5 visites = 5 jours différents.
  *
- * Identifiants : `first-sip`, `bronze:liege`, `local-legend:liege`, `quartier:liege:outremeuse`, `theme:liege:brunch`.
+ * Identifiants : `first-sip`, `bronze:liege`, `local-legend:liege`, `quartier:liege:outremeuse`, `theme:liege:brunch`,
+ * `carnet-complet:liege`, `bonjour-cafe`, `tour-liege`…
  */
 export const BADGE_RULES = {
-  version: 2,
+  version: 3,
   badges: {
     'first-sip': { name: 'First Sip', description: 'Un premier café consigné.', target: 1 },
     'coffee-traveller': { name: 'Coffee Traveller', description: 'Des cafés visités dans 5 villes.', target: 5 },
     'hidden-gems': { name: 'Hidden Gems', description: '5 adresses de la collection « Pépites ».', target: 5 },
     'espresso-explorer': { name: 'Espresso Explorer', description: '50 cafés différents.', target: 50 },
+    // v3
+    'bonjour-cafe': { name: 'Bonjour café', description: 'Bienvenue dans Where’s Coffee.', target: 1 },
+    'premier-tampon': { name: 'Premier tampon', description: 'Une première visite confirmée sur place.', target: 1 },
+    'jy-retourne': { name: 'J’y retourne !', description: '3 cafés où vous êtes revenu, visites confirmées à des jours différents.', target: 3 },
+    'cafe-prefere': { name: 'Mon café préféré', description: '5 visites confirmées du même café, 5 jours différents.', target: 5 },
+    'new-city': { name: 'Nouvelle ville', description: 'Des cafés visités dans 2 villes.', target: 2 },
+    'three-cities': { name: '3 villes', description: 'Des cafés visités dans 3 villes.', target: 3 },
+    'explorer-100': { name: '100 cafés', description: '100 cafés différents.', target: 100 },
+    'tour-liege': { name: 'Tour de Liège', description: 'Des cafés dans 5 quartiers de Liège.', target: 5 },
+    'hors-sentiers': { name: 'Hors des sentiers', description: '5 cafés de Liège hors du Centre.', target: 5 },
+    'weekend-cafe': { name: 'Weekend café', description: '5 cafés confirmés sur place un samedi ou un dimanche.', target: 5 },
+    specialite: { name: 'Café de spécialité', description: '10 cafés de spécialité différents.', target: 10 },
+    'grand-bonheur': { name: 'Petit café grand bonheur', description: 'Un premier avis publié.', target: 1 },
+    'one-more': { name: 'One More Coffee?', description: '10 avis publiés sur 10 cafés.', target: 10 },
     // Paliers de ville, sur la sélection de référence : 5, 10, la moitié, toute la sélection (confirmée).
     bronze: { name: 'Bronze', description: '5 cafés de la sélection.', target: 5 },
     argent: { name: 'Argent', description: '10 cafés de la sélection.', target: 10 },
@@ -26,24 +45,35 @@ export const BADGE_RULES = {
     'local-legend': { name: 'Local Legend', description: 'Toute la sélection, visites confirmées sur place.', target: null },
     quartier: { name: 'Quartier', description: 'Tous les cafés d’un quartier.', target: null },
     theme: { name: 'Thème', description: 'Tous les cafés d’un thème.', target: null },
+    'carnet-complet': { name: 'Carnet complet', description: 'Tous les timbres de quartier d’une ville.', target: null },
   },
   /** Timbres thématiques : tag des cafés → nom du timbre. */
-  themes: { torrefaction: 'Torréfacteurs', brunch: 'Brunch', matcha: 'Matcha' } as Record<string, string>,
+  themes: { torrefaction: 'Torréfacteurs', brunch: 'Brunch', matcha: 'Matcha', filtre: 'Filtre' } as Record<string, string>,
   /** Un quartier ou un thème ne fait un timbre qu'à partir de 2 cafés. */
   minGroup: 2,
+  /** Tag des cafés de spécialité (FILTER_TAGS). */
+  specialtyTag: 'specialty',
+  /** Tour de Liège et Hors des sentiers : ville et quartier central exclu. */
+  liege: { slug: 'liege', centre: 'Centre / Carré' },
+  /** Badges acquis sans gain de woffees. */
+  noWoffees: ['bonjour-cafe'] as readonly string[],
 } as const;
 
 export type BadgeKind = keyof typeof BADGE_RULES.badges;
-export type BadgeFamily = 'ville' | 'quartier' | 'theme' | 'voyage';
+/** `boutique` : stickers échangés contre des woffees (src/domain/shop.ts), jamais des badges. */
+export type BadgeFamily = 'ville' | 'quartier' | 'theme' | 'voyage' | 'bienvenue' | 'habitudes' | 'avis' | 'boutique';
 export const HIDDEN_GEMS_SLUG = 'hidden-gems';
+const FAMILY: Record<string, BadgeFamily> = {
+  quartier: 'quartier', theme: 'theme',
+  'bonjour-cafe': 'bienvenue', 'premier-tampon': 'bienvenue',
+  'jy-retourne': 'habitudes', 'cafe-prefere': 'habitudes', 'weekend-cafe': 'habitudes', specialite: 'habitudes',
+  'grand-bonheur': 'avis', 'one-more': 'avis',
+};
 
 /** `local-legend:liege` → `local-legend`. */
 export const badgeKind = (badgeId: string) => badgeId.split(':')[0] as BadgeKind;
 export const badgeCity = (badgeId: string): string | undefined => badgeId.split(':')[1];
-export const badgeFamily = (badgeId: string): BadgeFamily => {
-  const k = badgeKind(badgeId);
-  return k === 'quartier' ? 'quartier' : k === 'theme' ? 'theme' : badgeId.includes(':') ? 'ville' : 'voyage';
-};
+export const badgeFamily = (badgeId: string): BadgeFamily => FAMILY[badgeKind(badgeId)] ?? (badgeId.includes(':') ? 'ville' : 'voyage');
 export const CITY_TIERS = ['bronze', 'argent', 'or', 'local-legend'] as const;
 
 export interface Progress { current: number; target: number }
@@ -72,21 +102,55 @@ async function currentItems(db: Db, where: SQL | undefined) {
   })));
 }
 
+const isWeekend = (day: string) => [0, 6].includes(new Date(`${day}T12:00:00Z`).getUTCDay()); // visited_on : jour civil de Bruxelles
+const distinct = <T>(xs: T[]) => new Set(xs).size;
+
 /** Calcule la progression et attribue (sans jamais retirer) les badges éligibles. */
 export async function evaluateBadges(db: Db, userId: string, now = new Date()): Promise<BadgeEvaluation> {
-  const visited = await db.selectDistinct({ cafeId: visits.cafeId, cityId: cafes.cityId, confirmation: visits.confirmation })
-    .from(visits).innerJoin(cafes, eq(cafes.id, visits.cafeId)).where(eq(visits.userId, userId));
+  const [visited, reviewed, beforeRows] = await Promise.all([
+    db.select({ cafeId: visits.cafeId, cityId: cafes.cityId, citySlug: cities.slug, confirmation: visits.confirmation, visitedOn: visits.visitedOn, quartier: cafes.quartier, tags: cafes.tags })
+      .from(visits).innerJoin(cafes, eq(cafes.id, visits.cafeId)).innerJoin(cities, eq(cities.id, cafes.cityId)).where(eq(visits.userId, userId)),
+    db.selectDistinct({ cafeId: reviews.cafeId }).from(reviews).where(and(eq(reviews.userId, userId), eq(reviews.status, 'published'))),
+    db.select({ id: userBadges.badgeId }).from(userBadges).where(eq(userBadges.userId, userId)),
+  ]);
+  const before = new Set(beforeRows.map((r) => r.id));
   const cafeSet = new Set(visited.map((v) => v.cafeId));
-  const confirmedSet = new Set(visited.filter((v) => v.confirmation === 'confirmed').map((v) => v.cafeId));
-  const cityCount = new Set(visited.map((v) => v.cityId)).size;
+  const confirmed = visited.filter((v) => v.confirmation === 'confirmed');
+  const confirmedSet = new Set(confirmed.map((v) => v.cafeId));
+  const cityCount = distinct(visited.map((v) => v.cityId));
   const inSet = (ids: string[], set = cafeSet) => ids.filter((id) => set.has(id)).length;
+  // Visites confirmées par café : une par jour au plus (index unique), donc autant de jours différents.
+  const confirmedDays = new Map<string, number>();
+  for (const v of confirmed) confirmedDays.set(v.cafeId, (confirmedDays.get(v.cafeId) ?? 0) + 1);
+  const { slug: liegeSlug, centre } = BADGE_RULES.liege;
+  const liege = visited.filter((v) => v.citySlug === liegeSlug && v.quartier);
+  const liegeCity = { city: 'Liège', citySlug: liegeSlug };
 
   const { badges: B } = BADGE_RULES;
   const progress: Record<string, Progress> = {};
   const info: Record<string, BadgeInfo> = {};
   const add = (id: string, p: Progress, i: Omit<BadgeInfo, 'family'>) => { progress[id] = p; info[id] = { ...i, family: badgeFamily(id) }; };
-  for (const k of ['first-sip', 'coffee-traveller', 'espresso-explorer'] as const) {
-    add(k, { current: Math.min(k === 'coffee-traveller' ? cityCount : cafeSet.size, k === 'first-sip' ? 1 : Infinity), target: B[k].target }, B[k]);
+  const counters: [keyof typeof B, number, object?][] = [
+    ['bonjour-cafe', 1], // compte créé : premier sticker de toute collection
+    ['first-sip', cafeSet.size],
+    ['premier-tampon', confirmedSet.size],
+    ['jy-retourne', [...confirmedDays.values()].filter((n) => n >= 2).length],
+    ['cafe-prefere', Math.max(0, ...confirmedDays.values())],
+    ['new-city', cityCount],
+    ['three-cities', cityCount],
+    ['coffee-traveller', cityCount],
+    ['espresso-explorer', cafeSet.size],
+    ['explorer-100', cafeSet.size],
+    ['tour-liege', distinct(liege.map((v) => v.quartier)), liegeCity],
+    ['hors-sentiers', distinct(liege.filter((v) => v.quartier !== centre).map((v) => v.cafeId)), liegeCity],
+    ['weekend-cafe', distinct(confirmed.filter((v) => isWeekend(v.visitedOn)).map((v) => v.cafeId))],
+    ['specialite', distinct(visited.filter((v) => v.tags.includes(BADGE_RULES.specialtyTag)).map((v) => v.cafeId))],
+    ['grand-bonheur', reviewed.length],
+    ['one-more', reviewed.length],
+  ];
+  for (const [k, current, extra] of counters) {
+    const { target } = B[k] as { target: number };
+    add(k, { current: Math.min(current, target), target }, { ...B[k], ...extra });
   }
 
   for (const ref of await currentItems(db, eq(collections.kind, 'city_reference'))) {
@@ -116,11 +180,18 @@ export async function evaluateBadges(db: Db, userId: string, now = new Date()): 
     for (const [id, g] of groups) {
       if (g.ids.length >= BADGE_RULES.minGroup) add(id, { current: inSet(g.ids), target: g.ids.length }, { name: g.name, description: g.description, ...city });
     }
+    // Carnet complet : tous les timbres de quartier de la ville, acquis (même avant un changement de sélection) ou atteints.
+    const quartiers = Object.keys(progress).filter((id) => id.startsWith(`quartier:${ref.citySlug}:`));
+    const held = (id: string) => before.has(id) || progress[id].current >= progress[id].target;
+    if (quartiers.length) {
+      add(`carnet-complet:${ref.citySlug}`, { current: quartiers.filter(held).length, target: quartiers.length }, {
+        name: B['carnet-complet'].name, description: `Tous les timbres de quartier de ${city.city}.`, ...city,
+      });
+    }
   }
   const [gems] = await currentItems(db, and(eq(collections.kind, 'editorial'), eq(collections.slug, HIDDEN_GEMS_SLUG)));
   add('hidden-gems', { current: gems ? inSet(gems.cafeIds) : 0, target: B['hidden-gems'].target }, B['hidden-gems']);
 
-  const before = new Set((await db.select({ id: userBadges.badgeId }).from(userBadges).where(eq(userBadges.userId, userId))).map((r) => r.id));
   const eligible = Object.entries(progress).filter(([, p]) => p.target > 0 && p.current >= p.target).map(([id]) => id);
   const newly = eligible.filter((id) => !before.has(id));
   let woffees = 0;
@@ -128,7 +199,7 @@ export async function evaluateBadges(db: Db, userId: string, now = new Date()): 
     await db.insert(userBadges)
       .values(newly.map((badgeId) => ({ userId, badgeId, ruleVersion: BADGE_RULES.version, awardedAt: now })))
       .onConflictDoNothing();
-    for (const id of newly) woffees += await credit(db, userId, WOFFEE_RULES.badge, 'badge', id);
+    for (const id of newly) if (!BADGE_RULES.noWoffees.includes(id)) woffees += await credit(db, userId, WOFFEE_RULES.badge, 'badge', id);
   }
   return { awarded: [...before, ...newly], newly, progress, info, woffees };
 }

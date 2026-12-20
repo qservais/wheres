@@ -45,16 +45,17 @@ describe('badges v1', () => {
     expect(await db.select().from(s.userBadges).where(and(eq(s.userBadges.userId, 'u1'), eq(s.userBadges.badgeId, 'local-legend:liege')))).toHaveLength(1);
   });
 
-  it('les visites déclarées comptent autant que les confirmées, sauf pour Local Legend (v2)', async () => {
+  it('les visites déclarées comptent autant que les confirmées, sauf pour Local Legend (v2) et les habitudes confirmées (v3)', async () => {
     await addVisit(db, 'u4', { cafeId: 'k1', visitedOn: day(1), position: at(1) });
     await addVisit(db, 'u5', { cafeId: 'k1', visitedOn: day(1) });
     expect((await listVisits(db, 'u4'))[0].confirmation).toBe('confirmed');
     const [a, b] = [await evaluateBadges(db, 'u4'), await evaluateBadges(db, 'u5')];
-    const { 'local-legend:liege': la, ...ra } = a.progress;
-    const { 'local-legend:liege': lb, ...rb } = b.progress;
-    expect(ra).toEqual(rb);
-    expect([la.current, lb.current]).toEqual([1, 0]);
-    expect(a.awarded).toEqual(b.awarded);
+    const onSite = ['local-legend:liege', 'premier-tampon', 'jy-retourne', 'cafe-prefere', 'weekend-cafe']; // visites confirmées exigées
+    const rest = (p: Record<string, unknown>) => Object.fromEntries(Object.entries(p).filter(([id]) => !onSite.includes(id)));
+    expect(rest(a.progress)).toEqual(rest(b.progress));
+    expect([a.progress['local-legend:liege'].current, b.progress['local-legend:liege'].current]).toEqual([1, 0]);
+    expect(b.progress['premier-tampon'].current).toBe(0);
+    expect(a.awarded.filter((id) => !onSite.includes(id))).toEqual(b.awarded);
   });
 
   it('anti-répétition : 10 visites d’un café en un mois, des notes et des photos ne font rien progresser', async () => {
@@ -104,8 +105,8 @@ describe('badges v1', () => {
     // La liste de référence peut avoir gagné un café dans un test précédent : on confirme tous les cafés publiés.
     for (const c of await db.select().from(s.cafes).where(eq(s.cafes.cityId, 'lg'))) await addVisit(db, 'u8', { cafeId: c.id, visitedOn: day(25), position: { lat: c.lat, lon: c.lon, accuracy: 5 } });
     const r2 = await evaluateBadges(db, 'u8');
-    expect(r2.newly).toEqual(['local-legend:liege']); // seul nouveau timbre
-    expect(r2.woffees).toBe(50);
+    expect(r2.newly.sort()).toEqual(['local-legend:liege', 'premier-tampon']); // premières visites confirmées (v3)
+    expect(r2.woffees).toBe(100);
   });
 
   it('timbres de quartier et thématiques : tous les cafés du groupe, à partir de 2 cafés', async () => {

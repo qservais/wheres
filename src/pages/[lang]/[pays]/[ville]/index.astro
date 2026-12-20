@@ -116,15 +116,15 @@ const seen = (list: { id: string }[]) => list.filter((c) => visited.has(c.id)).l
 <style>
   .guide-head { position: relative; display: grid; align-content: end; min-height: 22rem; background: var(--ink); color: var(--paper); overflow: hidden; }
   .guide-head:not(:has(.cover)) { min-height: 0; padding-top: var(--s-6); background: var(--forest); }
-  .cover { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: .7; }
-  .guide-head:has(.cover)::before { content: ''; position: absolute; inset: 30% 0 0; z-index: 0; background: linear-gradient(transparent, rgb(20 20 16 / .85)); }
+  /* Photo éteinte sur aplat Espresso : lisibilité du titre Crema sans voile dégradé (kit). */
+  .cover { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: .42; }
   .head-txt { position: relative; padding-bottom: var(--s-5); }
   .where { display: flex; align-items: center; gap: var(--s-1); min-height: var(--tap); margin: 0; font-size: var(--fs-sm); font-weight: 600; }
   .guide-head h1 { color: var(--paper); font-size: clamp(3.5rem, 1.5rem + 9vw, 6rem); line-height: 1; margin-top: var(--s-2); }
   .byline { margin: var(--s-3) 0 0; font-weight: 600; }
-  .dice-note { display: flex; align-items: flex-end; gap: var(--s-2); margin: var(--s-4) 0 calc(-1 * var(--s-5)); }
-  .dice-note .hand { color: var(--paper); font-size: 1.5rem; padding-bottom: 2rem; order: 2; text-shadow: 0 1px 6px rgb(20 20 16 / .7); }
-  .dice-note :global(.dice-arrow) { width: 2.4rem; height: 4.5rem; flex: none; color: var(--orange); margin-left: 18%; scale: -1 1; }
+  .dice-note { display: flex; align-items: flex-end; gap: var(--s-2); margin: var(--s-3) 0 calc(-1 * var(--s-5)); }
+  .dice-note .hand { color: var(--accent); padding-bottom: 1.75rem; order: 2; text-shadow: 0 1px 6px rgb(20 20 16 / .8); }
+  .dice-note :global(.dice-arrow) { width: 2.25rem; height: 4rem; flex: none; margin-left: 12%; scale: -1 1; }
 
   @keyframes cover-in { from { clip-path: inset(0 0 34% 0); } }
   .cover { animation: cover-in .7s var(--ease-out) both; }

@@ -1,5 +1,5 @@
 ---
-// Trait dessiné à la main (flèche, soulignement, entourage, étoile) : décor de carnet, toujours aria-hidden.
+// Trait de feutre (flèche, soulignement, entourage, étoile) : décor de carnet, toujours aria-hidden.
 // Le trait se dessine une fois au chargement ; sans animation (prefers-reduced-motion), il est simplement là.
 interface Props {
   kind: 'arrow-down' | 'arrow-left' | 'underline' | 'circle' | 'star';
@@ -25,13 +25,15 @@ const s = shapes[kind];
 </svg>
 
 <style>
-  .scribble { overflow: visible; color: var(--orange-text); }
+  .scribble { overflow: visible; color: var(--accent); }
+  /* Feutre : trait épais, bouts ronds, légère transparence pour l'encre qui se superpose. */
   .scribble path {
-    fill: none; stroke: currentColor; stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round;
+    fill: none; stroke: currentColor; stroke-width: 3.2; stroke-linecap: round; stroke-linejoin: round; stroke-opacity: .92;
     vector-effect: non-scaling-stroke; stroke-dasharray: 1;
     animation: draw .55s cubic-bezier(0.65, 0, 0.35, 1) both; animation-delay: calc(var(--d) + var(--i) * .4s);
   }
   .star path { fill: currentColor; fill-opacity: .18; }
   .flip { scale: -1 1; }
   @keyframes draw { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+  @media (prefers-reduced-motion: reduce) { .scribble path { animation: none; } }
 </style>

@@ -1,7 +1,8 @@
-// Boutique : offres des cafés contre des woffees. Échange atomique (un seul batch D1), code à usage unique validé par le gérant.
+// Boutique : offres des cafés et stickers contre des woffees. Échange atomique (un seul batch D1), code à usage unique validé par le gérant.
 import { and, desc, eq, gt, isNull, lte, or } from 'drizzle-orm';
 import type { Db } from '../db/client';
-import { businessManagers, cafes, cities, offers, redemptions } from '../db/schema';
+import { businessManagers, cafes, cities, offers, redemptions, stickerPurchases, woffeeLedger } from '../db/schema';
+import { STICKERS, type StickerId } from '../lib/stickers';
 import { ulid } from '../lib/id';
 import { logAudit } from './audit';
 import { balance } from './woffees';
@@ -87,4 +88,52 @@ export async function validateCode(db: Db, managerUserId: string, rawCode: strin
   if (!used.length) throw new ShopError(409, 'Code déjà utilisé.');
   await logAudit(db, managerUserId, 'redemption.validate', 'redemption', r.id, { cafeId: r.cafeId });
   return { id: r.id, title: r.title, cafeId: r.cafeId, usedAt: now };
+}
+
+// ── Stickers de la boutique ──────────────────────────────────────────────────
+// Table dédiée (sticker_purchases) plutôt qu'une offre sans café : pas de stock, pas de code, pas de reconstruction de `offers`.
+// Un sticker acheté rejoint la collection (famille « Boutique ») ; ce n'est pas un badge : ni user_badges, ni classement.
+
+/** Prix en woffees (une visite confirmée rapporte 30, un badge 50). */
+export const STICKER_PRICES: Partial<Record<StickerId, number>> = {
+  'lait-avoine': 60, 'pas-de-deca': 60, 'decaf-club': 60, 'double-shot': 60, 'cafe-dabord': 60, 'pause-cafe': 60, 'coffee-date': 60, 'cafe-velo': 60,
+  moka: 90, 'pour-over': 90, 'flat-white': 90, 'cold-brew': 90, 'espresso-club': 90,
+  brand: 120, 'random-cafe': 120,
+};
+
+/** Stickers en vente, du moins cher au plus cher, dans l'ordre du registre. */
+export const shopStickers = () => STICKERS.flatMap((s) => (STICKER_PRICES[s.id] ? [{ ...s, price: STICKER_PRICES[s.id]! }] : []))
+  .sort((a, b) => a.price - b.price);
+
+/** Achat atomique : débit `sticker:<id>` et achat écrits ensemble, ou rien. Un seul achat par sticker et par membre. */
+export async function buySticker(db: Db, userId: string, stickerId: string, now = new Date()) {
+  const price = STICKER_PRICES[stickerId as StickerId];
+  if (!price) throw new ShopError(404, 'Sticker indisponible.');
+  const ledgerId = ulid();
+  const t = now.getTime();
+  const d1 = db.$client;
+  // D1 batch = une transaction. Le débit n'est écrit que si le solde suffit et le sticker n'est pas déjà acquis ;
+  // l'index unique (user, reason, ref) du journal départage deux achats simultanés.
+  await d1.batch([
+    d1.prepare(`INSERT INTO woffee_ledger (id, user_id, amount, reason, ref, created_at)
+      SELECT ?1, ?2, ?3, 'sticker', 'sticker:' || ?4, ?5
+      WHERE (SELECT COALESCE(SUM(amount), 0) FROM woffee_ledger WHERE user_id = ?2) >= ?6
+        AND NOT EXISTS (SELECT 1 FROM sticker_purchases WHERE user_id = ?2 AND sticker_id = ?4)
+      ON CONFLICT DO NOTHING`).bind(ledgerId, userId, -price, stickerId, t, price),
+    d1.prepare(`INSERT INTO sticker_purchases (user_id, sticker_id, created_at)
+      SELECT ?1, ?2, ?3 WHERE EXISTS (SELECT 1 FROM woffee_ledger WHERE id = ?4)`).bind(userId, stickerId, t, ledgerId),
+  ]);
+  if (await db.select({ id: woffeeLedger.id }).from(woffeeLedger).where(eq(woffeeLedger.id, ledgerId)).get()) {
+    return { stickerId, price, balance: await balance(db, userId) };
+  }
+  const owned = await db.select({ s: stickerPurchases.stickerId }).from(stickerPurchases)
+    .where(and(eq(stickerPurchases.userId, userId), eq(stickerPurchases.stickerId, stickerId))).get();
+  if (owned) throw new ShopError(409, 'Ce sticker est déjà dans votre collection.');
+  throw new ShopError(422, 'Solde de woffees insuffisant.');
+}
+
+/** Stickers achetés par le membre (collection, profil public, export). */
+export function myStickers(db: Db, userId: string) {
+  return db.select({ stickerId: stickerPurchases.stickerId, createdAt: stickerPurchases.createdAt }).from(stickerPurchases)
+    .where(eq(stickerPurchases.userId, userId)).orderBy(stickerPurchases.createdAt);
 }

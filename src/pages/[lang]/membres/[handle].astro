@@ -69,10 +69,10 @@ const month = (d: Date) => d.toLocaleDateString('fr-BE', { month: 'long', year: 
       </section>
     )}
 
-    {p.badges.length > 0 && (
+    {(p.badges.length > 0 || p.shopStickers.length > 0) && (
       <section class="wrap block" aria-labelledby="timbres">
-        <h2 id="timbres">Timbres obtenus</h2>
-        <BadgeBoard progress={evaluation.progress} info={evaluation.info} held={held} heldOnly />
+        <h2 id="timbres">Stickers collés</h2>
+        <BadgeBoard progress={evaluation.progress} info={evaluation.info} held={held} heldOnly shop={p.shopStickers.map((stickerId) => ({ stickerId }))} />
       </section>
     )}
 

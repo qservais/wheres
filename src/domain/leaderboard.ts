@@ -1,7 +1,7 @@
 // Profil public et classement. Seuls les profils publics avec pseudo apparaissent ; seules les visites confirmées comptent.
 import { and, eq, ne, sql } from 'drizzle-orm';
 import type { Db } from '../db/client';
-import { cafes, cities, user, userBadges, visits } from '../db/schema';
+import { cafes, cities, stickerPurchases, user, userBadges, visits } from '../db/schema';
 import { credit, WOFFEE_RULES } from './woffees';
 
 export const HANDLE = /^[a-z0-9-]{3,24}$/;
@@ -43,11 +43,12 @@ export async function publicProfile(db: Db, handle: string) {
   const u = await db.select({ id: user.id, handle: user.handle }).from(user)
     .where(and(eq(user.handle, handle.toLowerCase()), eq(user.profilePublic, true))).get();
   if (!u) return null;
-  const [stamps, badges] = await Promise.all([
+  const [stamps, badges, bought] = await Promise.all([
     db.select({ name: cafes.name, slug: cafes.slug, citySlug: cities.slug, confirmed: sql<number>`max(${visits.confirmation} = 'confirmed')` })
       .from(visits).innerJoin(cafes, eq(cafes.id, visits.cafeId)).innerJoin(cities, eq(cities.id, cafes.cityId))
       .where(eq(visits.userId, u.id)).groupBy(cafes.id).orderBy(cafes.name),
     db.select({ badgeId: userBadges.badgeId }).from(userBadges).where(eq(userBadges.userId, u.id)),
+    db.select({ stickerId: stickerPurchases.stickerId }).from(stickerPurchases).where(eq(stickerPurchases.userId, u.id)).orderBy(stickerPurchases.createdAt),
   ]);
   return {
     userId: u.id, // usage serveur (rang, avis), jamais affiché
@@ -55,6 +56,7 @@ export async function publicProfile(db: Db, handle: string) {
     confirmedCafes: stamps.filter((s) => s.confirmed).length,
     citiesCompleted: badges.filter((b) => b.badgeId.startsWith('local-legend:')).map((b) => b.badgeId.slice('local-legend:'.length)),
     badges: badges.map((b) => b.badgeId),
+    shopStickers: bought.map((b) => b.stickerId), // famille « Boutique » : hors badges, hors classement
     stamps: stamps.map(({ name, slug, citySlug, confirmed }) => ({ name, slug, citySlug, confirmed: !!confirmed })),
   };
 }

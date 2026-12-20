@@ -16,5 +16,9 @@ describe('registre des stickers', () => {
     expect(stickerForBadge('bronze:maastricht')).toBeUndefined();
     expect(stickerForBadge('quartier:liege:guillemins')).toBeUndefined();
     expect(stickerForBadge('theme:bruxelles:brunch')).toBeUndefined();
+    expect(stickerForBadge('carnet-complet:liege')?.id).toBe('carnet-complet');
+    expect(stickerForBadge('carnet-complet:bruxelles')).toBeUndefined();
+    expect(stickerForBadge('theme:liege:filtre')?.id).toBe('bons-filtres');
+    expect(stickerForBadge('bonjour-cafe')?.id).toBe('bonjour-cafe');
   });
 });

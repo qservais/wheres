@@ -2,7 +2,8 @@
 import { env } from 'cloudflare:workers';
 import Base from '../../layouts/Base.astro';
 import { getDb } from '../../db/client';
-import { activeOffers, myRedemptions } from '../../domain/shop';
+import { activeOffers, myRedemptions, myStickers, shopStickers } from '../../domain/shop';
+import { stickerSrc } from '../../lib/stickers';
 import { balance, WOFFEE_RULES } from '../../domain/woffees';
 import { isPublishedLang } from '../../lib/i18n';
 import Icon from '../../components/Icon.astro';
@@ -12,7 +13,10 @@ if (!isPublishedLang(lang)) return new Response(null, { status: 404 });
 Astro.response.headers.set('cache-control', 'private, no-store');
 const db = getDb(env);
 const user = Astro.locals.user;
-const [offers, solde, mine] = await Promise.all([activeOffers(db), user ? balance(db, user.id) : null, user ? myRedemptions(db, user.id) : []]);
+const [offers, solde, mine, owned] = await Promise.all([activeOffers(db), user ? balance(db, user.id) : null, user ? myRedemptions(db, user.id) : [], user ? myStickers(db, user.id) : []]);
+const stickers = shopStickers();
+const ownedIds = new Set(owned.map((o) => o.stickerId));
+const bought = stickers.find((x) => x.id === Astro.url.searchParams.get('sticker') && ownedIds.has(x.id));
 
 const self = `/${lang}/boutique/`;
 const login = `/${lang}/connexion/?next=${encodeURIComponent(self)}`;
@@ -30,7 +34,7 @@ const rules = [
 ];
 const until = (d: Date) => d.toLocaleDateString('fr-BE', { day: 'numeric', month: 'long', timeZone: 'Europe/Brussels' });
 ---
-<Base lang={lang} title="Boutique" description="Échangez vos woffees contre les offres des cafés partenaires." canonical={new URL(self, Astro.site).href}>
+<Base lang={lang} title="Boutique" description="Échangez vos woffees contre les offres des cafés partenaires et des stickers pour votre passeport." canonical={new URL(self, Astro.site).href}>
   <div class="shop">
     <header class="wrap head">
       <h1>Boutique</h1>
@@ -43,6 +47,7 @@ const until = (d: Date) => d.toLocaleDateString('fr-BE', { day: 'numeric', month
     </header>
 
     {error && <p class="wrap msg err" role="alert"><Icon name="error" size={20} />{error}</p>}
+    {bought && <p class="wrap msg ok" role="status"><Icon name="check-circle" size={20} />{bought.name} a rejoint votre collection.</p>}
 
     {ticket && (
       <section class="wrap" aria-labelledby="ticket-t">
@@ -92,6 +97,58 @@ const until = (d: Date) => d.toLocaleDateString('fr-BE', { day: 'numeric', month
         <a class="btn btn-forest" href={`/${lang}/belgique/liege/`}><Icon name="explore" size={20} />Gagner des woffees à Liège</a>
       </section>
     )}
+
+
+    <section class="wrap block" aria-labelledby="stickers">
+      <h2 id="stickers">Stickers</h2>
+      <p class="intro">Des stickers pour votre passeport, à échanger contre vos woffees. Ils rejoignent votre collection, famille Boutique, et se voient sur votre profil public. Ils ne comptent pas au classement.</p>
+      {!user && <p class="intro"><a href={login}>Connectez-vous</a> pour échanger vos woffees contre des stickers.</p>}
+      <ul class="stickers">
+        {stickers.map((x) => {
+          const has = ownedIds.has(x.id);
+          const missing = solde !== null ? x.price - solde : 0;
+          const sheet = `sticker-${x.id}`;
+          return (
+            <li class:list={['st', { has }]}>
+              <img src={stickerSrc(x)} alt="" width="512" height="512" loading="lazy" decoding="async" />
+              <p class="st-name">{x.name}</p>
+              {has ? (
+                <p class="st-has"><Icon name="check-circle" size={18} />Dans votre collection</p>
+              ) : (
+                <>
+                  <p class="st-cost"><Icon name="bean" size={18} /><b>{x.price}</b> woffees</p>
+                  {!user ? (
+                    <a class="btn btn-cta" href={login}>Connexion</a>
+                  ) : missing > 0 ? (
+                    <>
+                      <button class="btn btn-cta" type="button" disabled aria-describedby={`${sheet}-why`}>Échanger</button>
+                      <p class="st-why" id={`${sheet}-why`}>Il vous manque {missing} woffees.</p>
+                    </>
+                  ) : (
+                    <>
+                      <button class="btn btn-cta" type="button" popovertarget={sheet}>Échanger</button>
+                      <div id={sheet} popover class="sheet" role="dialog" aria-labelledby={`${sheet}-t`}>
+                        <form method="post" action="/api/shop/sticker/">
+                          <img src={stickerSrc(x)} alt="" width="512" height="512" loading="lazy" />
+                          <h2 id={`${sheet}-t`}>{x.name}</h2>
+                          <p>Échanger {x.price} woffees contre ce sticker&#8239;? Il vous restera {(solde ?? 0) - x.price} woffees. L’échange est définitif.</p>
+                          <input type="hidden" name="stickerId" value={x.id} />
+                          <input type="hidden" name="next" value={self} />
+                          <div class="row">
+                            <button type="button" class="btn btn-ghost" popovertarget={sheet} popovertargetaction="hide">Annuler</button>
+                            <button type="submit" class="btn btn-cta">Échanger {x.price} woffees</button>
+                          </div>
+                        </form>
+                      </div>
+                    </>
+                  )}
+                </>
+              )}
+            </li>
+          );
+        })}
+      </ul>
+    </section>
 
     {open.length > 0 && (
       <section class="wrap block" aria-labelledby="codes">
@@ -165,4 +222,27 @@ const until = (d: Date) => d.toLocaleDateString('fr-BE', { day: 'numeric', month
   .rules td { width: 4.5rem; font: var(--display-weight) 1.75rem/1 var(--font-display); color: var(--forest); }
   .rules th { font-weight: 500; font-size: var(--fs-sm); }
   .small { font-size: var(--fs-xs); color: var(--muted); margin: var(--s-3) 0 0; }
+  .msg.ok { background: color-mix(in oklab, var(--forest) 12%, var(--paper)); color: var(--forest); border-color: var(--forest); }
+  .intro { margin: 0 0 var(--s-4); font-size: var(--fs-sm); max-width: 34rem; }
+  .stickers { list-style: none; padding: 0; margin: var(--s-4) 0 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(10rem, 1fr)); gap: var(--s-3); }
+  .st { display: grid; grid-template-rows: auto 1fr auto auto; gap: var(--s-2); padding: var(--s-3); border: var(--rule); background: color-mix(in oklab, var(--paper) 55%, white); }
+  .st > img { width: 100%; max-width: 8.5rem; height: auto; justify-self: center; }
+  .st-name { margin: 0; font-weight: 700; font-size: var(--fs-sm); line-height: 1.25; }
+  .st-cost, .st-has { margin: 0; display: flex; align-items: center; gap: 6px; font-size: var(--fs-xs); font-weight: 700; }
+  .st-cost b { font: var(--display-weight) 1.75rem/1 var(--font-display); font-variant-numeric: tabular-nums; }
+  .st-has { color: var(--forest); min-height: 44px; }
+  .st.has { background: var(--paper); }
+  .st .btn { width: 100%; min-height: 44px; }
+  .st .btn:disabled { background: transparent; color: var(--muted); border-color: var(--muted); cursor: not-allowed; }
+  .st-why { margin: 0; font-size: var(--fs-xs); color: var(--muted); }
+  .sheet {
+    position: fixed; inset: auto 0 0 0; margin: 0 auto; width: min(100%, 34rem); max-height: 92dvh; overflow: auto;
+    border: var(--rule); border-bottom: 0; padding: var(--s-4) var(--gutter) calc(var(--s-5) + env(safe-area-inset-bottom));
+    background: var(--paper); color: var(--ink);
+  }
+  .sheet form { display: grid; gap: var(--s-3); justify-items: center; text-align: center; }
+  .sheet img { width: 200px; height: auto; }
+  .sheet h2 { margin: 0; }
+  .sheet p { margin: 0; max-width: 28rem; }
+  .sheet .row { display: grid; grid-template-columns: auto 1fr; gap: var(--s-3); width: 100%; }
 </style>

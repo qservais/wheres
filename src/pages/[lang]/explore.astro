@@ -128,6 +128,7 @@ const plural = (n: number) => `${n} café${n > 1 ? 's' : ''}`;
 </style>
 
 <script>
+  import { locate, locateMessage } from '../../lib/locate';
   const root = document.querySelector<HTMLElement>('[data-explore]')!;
   const form = root.querySelector<HTMLFormElement>('[data-filters]')!;
   const items = [...root.querySelectorAll<HTMLLIElement>('[data-results] > li')];
@@ -212,13 +213,8 @@ const plural = (n: number) => `${n} café${n > 1 ? 's' : ''}`;
     if (mapEl) { mapEl.dataset.me = JSON.stringify(pos); mapEl.dispatchEvent(new CustomEvent('user-position', { detail: pos })); }
   }
   nearBtn.addEventListener('click', () => {
-    if (!('geolocation' in navigator)) { hint.textContent = 'Votre navigateur ne permet pas la localisation.'; return; }
     nearLabel.textContent = 'Localisation…';
-    navigator.geolocation.getCurrentPosition(
-      (p) => sortByDistance({ lat: p.coords.latitude, lon: p.coords.longitude }),
-      () => { nearLabel.textContent = 'Autour de moi'; hint.textContent = 'Position indisponible ou refusée. La liste reste utilisable.'; },
-      { enableHighAccuracy: false, timeout: 10000, maximumAge: 60000 },
-    );
+    locate().then(sortByDistance, (e) => { nearLabel.textContent = 'Autour de moi'; hint.textContent = locateMessage(e?.code); });
   });
   // Position transmise par l'accueil (clic « Autour de moi »), consommée une fois.
   const handoff = sessionStorage.getItem('wc:near');

@@ -1261,7 +1261,11 @@
       "boutique",
       "cafe en grains"
     ],
-    "indices_teletravail_terrasse_accessibilite_chiens": null,
+    "indices_teletravail_terrasse_accessibilite_chiens": {
+      "teletravail": null,
+      "terrasse": null,
+      "chiens": "chiens bienvenus (constat de la rédaction, décembre 2026)"
+    },
     "horaires_officiels": null,
     "resume_factuel": "8GRAMS importe des cafés italiens de torréfacteurs comme Mokarico, Lollo Caffè ou Zicaffè, vendus en grains, moulus ou en capsules, avec les machines qui vont avec. Quelques mono-origines complètent la sélection. De quoi refaire l'espresso à l'italienne chez soi.",
     "photos_candidates": [],
@@ -1274,6 +1278,11 @@
       {
         "url": "https://8grams.store/",
         "type": "site officiel",
+        "consulte_le": "2026-12-20"
+      },
+      {
+        "url": "https://wheres.coffee/",
+        "type": "Where's Coffee? (constat de la rédaction), décembre 2026",
         "consulte_le": "2026-12-20"
       }
     ],
@@ -1299,7 +1308,11 @@
       "bar",
       "petit-dejeuner"
     ],
-    "indices_teletravail_terrasse_accessibilite_chiens": null,
+    "indices_teletravail_terrasse_accessibilite_chiens": {
+      "teletravail": null,
+      "terrasse": null,
+      "chiens": "chiens bienvenus (constat de la rédaction, décembre 2026)"
+    },
     "horaires_officiels": {
       "texte": "Ouvert 7j/7 à partir de 08:00 (description du site officiel)",
       "source": "https://joiesocialclub.com/",
@@ -1323,6 +1336,11 @@
       {
         "url": "https://joiesocialclub.com/",
         "type": "site officiel",
+        "consulte_le": "2026-12-20"
+      },
+      {
+        "url": "https://wheres.coffee/",
+        "type": "Where's Coffee? (constat de la rédaction), décembre 2026",
         "consulte_le": "2026-12-20"
       }
     ],
@@ -1676,7 +1694,11 @@
       "boissons de saison",
       "patisserie"
     ],
-    "indices_teletravail_terrasse_accessibilite_chiens": null,
+    "indices_teletravail_terrasse_accessibilite_chiens": {
+      "teletravail": null,
+      "terrasse": null,
+      "chiens": "chiens bienvenus (constat de la rédaction, décembre 2026)"
+    },
     "horaires_officiels": {
       "texte": "Lundi-vendredi 8h30-18h ; samedi 10h-18h30 ; dimanche 11h-17h (page officielle The Coffee et bio Instagram)",
       "source": "https://thecoffee.jp/shortcut/belgium/liege/the-coffee-liege",
@@ -1711,6 +1733,11 @@
         "url": "https://nominatim.openstreetmap.org/search?street=10+Rue+du+Mouton+Blanc&city=Li%C3%A8ge&countrycodes=be&format=json",
         "type": "geocodage Nominatim (OSM way/190036869, ODbL)",
         "consulte_le": "2026-12-20"
+      },
+      {
+        "url": "https://wheres.coffee/",
+        "type": "Where's Coffee? (constat de la rédaction), décembre 2026",
+        "consulte_le": "2026-12-20"
       }
     ],
     "statut": "ouvert_probable",
@@ -1736,7 +1763,11 @@
       "shakes protéinés",
       "salades Konno"
     ],
-    "indices_teletravail_terrasse_accessibilite_chiens": null,
+    "indices_teletravail_terrasse_accessibilite_chiens": {
+      "teletravail": null,
+      "terrasse": null,
+      "chiens": "chiens bienvenus (constat de la rédaction, décembre 2026)"
+    },
     "horaires_officiels": {
       "texte": "Lundi et mercredi 10h-15h et 17h-19h ; mardi et jeudi 12h-14h et 17h-19h ; vendredi 10h-15h ; samedi 10h-16h ; dimanche 10h-14h (bio Instagram officielle)",
       "source": "https://www.instagram.com/punchliege/",
@@ -1763,6 +1794,11 @@
       {
         "url": "https://www.facebook.com/p/La-Petite-Salle-Li%C3%A8ge-61596930491394/",
         "type": "facebook officiel de La Petite Salle (adresse)",
+        "consulte_le": "2026-12-20"
+      },
+      {
+        "url": "https://wheres.coffee/",
+        "type": "Where's Coffee? (constat de la rédaction), décembre 2026",
         "consulte_le": "2026-12-20"
       }
     ],
@@ -1949,5 +1985,74 @@
     "statut": "ouvert_probable",
     "score_pertinence": 2,
     "motif_pertinence": "Bar à matcha, pas de café : entre dans le périmètre « bars à matcha ». Horaires non publiés sur une source officielle."
+  },
+  {
+    "slug": "the-cap-liege",
+    "nom": "The Cap",
+    "adresse": "Rue de la Casquette 42",
+    "code_postal": "4000",
+    "commune": "Liège",
+    "quartier": "Saint-Jacques / Avroy",
+    "lat": 50.6419207,
+    "lon": 5.5674253,
+    "source_coords": "nominatim:way/169824902",
+    "site": null,
+    "instagram": "https://www.instagram.com/thecapliege/",
+    "facebook": null,
+    "telephone": "+32 4 370 60 77",
+    "specialites": [
+      "specialty coffee",
+      "matcha",
+      "cocktails",
+      "restaurant",
+      "boutique de mode"
+    ],
+    "indices_teletravail_terrasse_accessibilite_chiens": {
+      "teletravail": null,
+      "terrasse": null,
+      "chiens": "chiens bienvenus (constat de la rédaction, décembre 2026)"
+    },
+    "horaires_officiels": {
+      "texte": "Lundi fermé ; mardi au jeudi 8h30-17h30 ; vendredi 8h30-23h ; samedi 10h-23h ; dimanche 10h-14h30 (publication Instagram officielle du 20/12/2026)",
+      "source": "https://www.instagram.com/p/DhLps4AiI80/",
+      "date": "2026-12-20"
+    },
+    "resume_factuel": "Ouvert le 11 décembre 2026 au 42 rue de la Casquette par l'équipe de la boutique de mode Radical, The Cap réunit coffee shop, restaurant, bar à cocktails et boutique. Le café de spécialité vient de GUST. Coffee Roasters, torréfacteur installé au sud de Bruxelles. La carte décline le matcha au chocolat blanc, à la pistache ou poire-vanille, avec kombuchas, jus et shakes, et le lait végétal sans supplément ; le soir, bières artisanales et cocktails maison. Fermé le lundi, ouvert jusqu'à 23 h le vendredi et le samedi.",
+    "photos_candidates": [],
+    "sources": [
+      {
+        "url": "https://nominatim.openstreetmap.org/ui/details.html?osmtype=W&osmid=169824902",
+        "type": "geocodage nominatim (OpenStreetMap, ODbL)",
+        "consulte_le": "2026-12-20"
+      },
+      {
+        "url": "https://www.gael.be/bonnes-adresses/ouverture-the-cap-liege/",
+        "type": "presse (Gael, 07/12/2026)",
+        "consulte_le": "2026-12-20"
+      },
+      {
+        "url": "https://www.instagram.com/thecapliege/",
+        "type": "instagram officiel (bio, publications)",
+        "consulte_le": "2026-12-20"
+      },
+      {
+        "url": "https://www.instagram.com/p/Dg7n11MjbMz/",
+        "type": "instagram officiel (publication du 14/12/2026, torréfacteur GUST.)",
+        "consulte_le": "2026-12-20"
+      },
+      {
+        "url": "https://www.instagram.com/p/DhLps4AiI80/",
+        "type": "instagram officiel (horaires, publication du 20/12/2026)",
+        "consulte_le": "2026-12-20"
+      },
+      {
+        "url": "https://wheres.coffee/",
+        "type": "Where's Coffee? (constat de la rédaction), décembre 2026",
+        "consulte_le": "2026-12-20"
+      }
+    ],
+    "statut": "ouvert_probable",
+    "score_pertinence": 3,
+    "motif_pertinence": "Lieu hybride (restaurant, bar, boutique) ouvert le 11/12/2026 ; café de spécialité GUST. annoncé par le compte officiel. Ouverture récente : peu de recul."
   }
 ]

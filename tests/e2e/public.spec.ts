@@ -39,7 +39,7 @@ test.describe('pages publiques', () => {
     expect(res?.headers()['cache-control']).toContain('s-maxage=300');
     await expect(page.getByRole('heading', { name: 'Torréfié sur place' })).toBeVisible();
     await expect(page.getByRole('heading', { name: 'Toutes les adresses' })).toBeVisible();
-    await expect(page.locator('ol.list > li')).toHaveCount(32);
+    await expect(page.locator('ol.list > li')).toHaveCount(38);
     const ld = await page.locator('script[type="application/ld+json"]').allTextContents();
     expect(ld.join()).toContain('"Article"');
     expect(ld.join()).toContain("La rédaction Where's Coffee?");

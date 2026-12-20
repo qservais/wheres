@@ -108,15 +108,13 @@ const sourceLabel = (t: string) => t.replace(/\s*\(.*\)$/, '').replace('openstre
         )}
       </div>
 
-      {cafe.editorialFr && (
-        <section class="editorial" aria-labelledby="edito">
-          <div class="wrap">
-            <h2 id="edito">Le mot de la rédaction</h2>
-            <p>{frTypo(cafe.editorialFr)}</p>
-            {cafe.editorialAuthor && <p class="sign">{cafe.editorialAuthor}</p>}
-          </div>
-        </section>
-      )}
+      <!-- Ordre : d'abord le pratique (infos, horaires, spécialités, carte), puis la rédaction, puis la communauté. -->
+      <section class="block wrap" aria-labelledby="infos">
+        <h2 id="infos" class="unveil">Infos pratiques</h2>
+        <CafeFacts cafe={cafe} />
+      </section>
+
+      <div class="wrap"><GooglePlaceBlock placeId={cafe.placeId} /></div>
 
       {cafe.specialties.length > 0 && (
         <section class="block wrap" aria-labelledby="spec">
@@ -127,16 +125,19 @@ const sourceLabel = (t: string) => t.replace(/\s*\(.*\)$/, '').replace('openstre
 
       {cafe.menu && <CafeMenu menu={cafe.menu} />}
 
-      <section class="block wrap" aria-labelledby="infos">
-        <h2 id="infos" class="unveil">Infos pratiques</h2>
-        <CafeFacts cafe={cafe} />
-      </section>
+      {cafe.editorialFr && (
+        <section class="editorial" aria-labelledby="edito">
+          <div class="wrap">
+            <h2 id="edito">Le mot de la rédaction</h2>
+            <p>{frTypo(cafe.editorialFr)}</p>
+            {cafe.editorialAuthor && <p class="sign">{cafe.editorialAuthor}</p>}
+          </div>
+        </section>
+      )}
 
       <Regulars cafeId={cafe.id} />
 
       <Reviews cafeId={cafe.id} cafeName={cafe.name} next={path} />
-
-      <div class="wrap"><GooglePlaceBlock placeId={cafe.placeId} /></div>
 
       <div class="wrap"><ClaimLink cafeId={cafe.id} href={`${path}revendiquer/`} /></div>
 
@@ -187,7 +188,7 @@ const sourceLabel = (t: string) => t.replace(/\s*\(.*\)$/, '').replace('openstre
   .count { position: absolute; top: var(--s-3); right: var(--s-3); padding: 4px 8px; background: var(--paper); color: var(--ink); font: 700 var(--fs-xs)/1 var(--font-ui); font-variant-numeric: tabular-nums; }
 
   .hero-fallback { display: flex; align-items: flex-end; min-height: 16rem; max-height: 44svh; padding: var(--gutter); border-bottom: var(--rule); }
-  .hero-fallback span { font: 400 clamp(4rem, 2rem + 10vw, 7rem)/.84 var(--font-editorial); text-transform: uppercase; overflow-wrap: anywhere; }
+  .hero-fallback span { font: var(--display-weight) clamp(2.5rem, 1.25rem + 6vw, 4.5rem)/1 var(--font-display); text-transform: uppercase; overflow-wrap: anywhere; hyphens: auto; text-wrap: balance; }
   .hero-fallback.forest { background: var(--forest); color: var(--paper); }
   .hero-fallback.orange { background: var(--orange); color: var(--ink); }
   .hero-fallback.ink { background: var(--ink); color: var(--paper); }
@@ -200,8 +201,7 @@ const sourceLabel = (t: string) => t.replace(/\s*\(.*\)$/, '').replace('openstre
   .head h1 { font-size: clamp(2.25rem, 1.2rem + 5vw, 4.5rem); line-height: .95; }
   .like:empty { display: none; }
   .h-note { grid-column: 1 / -1; display: flex; align-items: center; gap: var(--s-2); margin: var(--s-2) 0 0; }
-  .h-note .hand { font-size: 1.625rem; }
-  .h-note :global(.h-arrow) { width: 2.75rem; height: auto; flex: none; rotate: 35deg; translate: 0 -.5rem; }
+  .h-note :global(.h-arrow) { width: 2.5rem; height: auto; flex: none; rotate: 35deg; translate: 0 -.5rem; }
   .addr { grid-column: 1 / -1; margin: var(--s-3) 0 0; font-weight: 500; }
   .tags { grid-column: 1 / -1; list-style: none; padding: 0; margin: var(--s-4) 0 0; display: flex; flex-wrap: wrap; gap: var(--s-2); }
   .tags li { font-size: var(--fs-sm); font-weight: 600; padding: 6px 10px; border: var(--rule); }
@@ -213,7 +213,7 @@ const sourceLabel = (t: string) => t.replace(/\s*\(.*\)$/, '').replace('openstre
   .counts strong { color: var(--forest); }
 
   .editorial { margin-top: var(--s-7); padding-block: var(--s-6); background: var(--forest); color: var(--paper); }
-  .editorial h2 { color: var(--paper); font-size: var(--fs-lg); margin-bottom: var(--s-4); }
+  .editorial h2 { color: var(--paper); font-size: var(--fs-xl); margin-bottom: var(--s-4); }
   .editorial p { margin: 0; font-size: 1.25rem; line-height: 1.5; max-width: 38rem; }
   .editorial .sign { margin-top: var(--s-4); font-size: var(--fs-sm); font-weight: 600; }
 

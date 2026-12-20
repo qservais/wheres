@@ -5,11 +5,11 @@ const visible = (page: import('@playwright/test').Page) => page.locator('[data-r
 test('un filtre met à jour la liste et les marqueurs', async ({ page }) => {
   await page.goto('/fr/explore/');
   await expect(page.locator('[data-cafe-map][data-ready="true"]')).toBeAttached({ timeout: 20_000 });
-  await expect(page.locator('.wc-marker:not([hidden])')).toHaveCount(32);
+  await expect(page.locator('.wc-marker:not([hidden])')).toHaveCount(38);
   await page.locator('label.chip', { hasText: 'Matcha' }).click();
   const n = await visible(page).count();
   expect(n).toBeGreaterThan(0);
-  expect(n).toBeLessThan(33);
+  expect(n).toBeLessThan(39);
   for (const tags of await visible(page).evaluateAll((els) => els.map((e) => (e as HTMLElement).dataset.tags))) expect(tags).toContain('matcha');
   await expect(page.locator('.wc-marker:not([hidden])')).toHaveCount(n);
   await expect(page.locator('[data-count]')).toHaveText(`${n} cafés`);
@@ -28,9 +28,9 @@ test('la liste reste utilisable si MapLibre échoue', async ({ page }) => {
   await page.route(/maplibre/, (r) => r.abort());
   await page.goto('/fr/explore/');
   await expect(page.getByText('Carte indisponible pour le moment. La liste reste complète.')).toBeVisible({ timeout: 20_000 });
-  await expect(visible(page)).toHaveCount(32);
+  await expect(visible(page)).toHaveCount(38);
   await page.locator('label.chip', { hasText: 'Brunch' }).click();
-  expect(await visible(page).count()).toBeLessThan(33);
+  expect(await visible(page).count()).toBeLessThan(39);
 });
 
 test('les URL à facettes portent noindex, pas la page nue', async ({ page }) => {
@@ -39,7 +39,7 @@ test('les URL à facettes portent noindex, pas la page nue', async ({ page }) =>
   await page.goto('/fr/explore/?tag=matcha');
   await expect(page.locator('meta[name="robots"]')).toHaveAttribute('content', /noindex/);
   // Sans JS aussi, le filtre serveur s'applique.
-  expect(await visible(page).count()).toBeLessThan(33);
+  expect(await visible(page).count()).toBeLessThan(39);
 });
 
 test('API : /api/cafes.json filtre et trie par distance', async ({ request }) => {

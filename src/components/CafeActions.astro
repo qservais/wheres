@@ -10,6 +10,7 @@ import CityComplete from './CityComplete.astro';
 import { and, eq, isNull } from 'drizzle-orm';
 import { visits } from '../db/schema';
 import { cafeUserState } from '../domain/collection';
+import { CONFIRMED_VISIT_STICKER, stickerById, stickerSrc } from '../lib/stickers';
 
 interface Props { cafeId: string; cafeSlug: string; next: string; city: { slug: string; name: string; country: string } }
 const { cafeId, cafeSlug, next, city } = Astro.props;
@@ -29,9 +30,11 @@ const todayVisit = user ? await db.select({ c: visits.confirmation }).from(visit
 const pastId = `souvenir-${cafeSlug}`;
 const thisMonth = today.slice(0, 7);
 const souvenir = Astro.url.searchParams.has('souvenirs') ? { added: Number(Astro.url.searchParams.get('souvenirs')) || 0, woffees: earned } : null;
+const momentSrc = stickerSrc(stickerById(CONFIRMED_VISIT_STICKER)); // « Tamponné ! » : moment de succès, pas un badge
 const barState = todayVisit ? (todayVisit.c === 'confirmed' ? 'done' : 'declared') : state && state.visits > 0 ? 'again' : 'new';
 ---
-<div class="cafe-actions" data-cafe-actions>
+<div class="cafe-actions" data-cafe-actions data-moment-src={momentSrc}>
+  {flash === 'confirmed' && <img class="moment" data-moment src={momentSrc} alt="" width="240" height="240" />}
   {state && state.visits > 0 && !flash && (
     <p class="been">Déjà consigné {state.visits === 1 ? 'une fois' : `${state.visits} fois`} dans <a href="/fr/passport/#historique">votre passeport</a>.</p>
   )}
@@ -113,7 +116,7 @@ const barState = todayVisit ? (todayVisit.c === 'confirmed' ? 'done' : 'declared
           <span>Quand ? <em>mois et année, facultatif</em></span>
           <input type="month" name={`when-${cafeId}`} min="2000-01" max={thisMonth} data-past-month />
         </label>
-        <label class="check dunno"><input type="checkbox" checked data-past-dunno /><span>je ne sais plus</span></label>
+        <label class="check dunno"><input type="checkbox" checked data-past-dunno /><span>Je ne sais plus</span></label>
         <div class="row">
           <button type="button" class="btn btn-ghost" popovertarget={pastId} popovertargetaction="hide">Annuler</button>
           <button type="submit" class="btn btn-forest">Ajouter à mon passeport</button>
@@ -163,6 +166,19 @@ const barState = todayVisit ? (todayVisit.c === 'confirmed' ? 'done' : 'declared
   const actions = document.querySelector<HTMLElement>('[data-cafe-actions]');
   document.querySelector<HTMLElement>('[popover][data-open]')?.showPopover();
 
+  /** Sticker « Tamponné ! » après une visite confirmée par le serveur : il s'abat, reste un instant, puis s'efface. */
+  const MOMENT_MS = 2400;
+  const dropMoment = (el: Element) => setTimeout(() => el.remove(), MOMENT_MS);
+  document.querySelectorAll('[data-moment]').forEach(dropMoment);
+  function showMoment() {
+    if (!actions?.dataset.momentSrc) return;
+    actions.querySelector('[data-moment]')?.remove();
+    const img = Object.assign(document.createElement('img'), { src: actions.dataset.momentSrc, alt: '', width: 240, height: 240, className: 'moment' });
+    img.dataset.moment = '';
+    actions.appendChild(img);
+    dropMoment(img);
+  }
+
   /** Pulsation de confirmation (la règle globale la coupe sous mouvement réduit). */
   const pulse = (el: Element | null) => { el?.classList.remove('pulse'); void (el as HTMLElement | null)?.offsetWidth; el?.classList.add('pulse'); };
 
@@ -189,6 +205,7 @@ const barState = todayVisit ? (todayVisit.c === 'confirmed' ? 'done' : 'declared
       bal.textContent = String(Number(bal.textContent) + r.woffees);
       pulse(bal.closest('a'));
     }
+    if (r.confirmed) showMoment();
     const city = document.querySelector<HTMLElement>('[data-city-complete]');
     if (city && r.newBadges.some((b) => b === `local-legend:${city.dataset.citySlug}`)) city.hidden = false;
   }
@@ -249,6 +266,17 @@ const barState = todayVisit ? (todayVisit.c === 'confirmed' ? 'done' : 'declared
 
 <style>
   .cafe-actions { display: grid; gap: var(--s-3); }
+  /* Moment « Tamponné ! » (créé aussi en JS, d'où :global) : décoratif, le message d'état porte l'information. */
+  .cafe-actions :global(.moment) {
+    position: fixed; z-index: 60; inset: 0; margin: auto; width: clamp(200px, 62vw, 260px); height: auto;
+    pointer-events: none; animation: moment 2.4s var(--ease-out) both;
+  }
+  @keyframes moment {
+    0% { opacity: 0; scale: 1.8; rotate: -24deg; }
+    14% { opacity: 1; scale: .94; rotate: -6deg; }
+    20%, 80% { opacity: 1; scale: 1; rotate: -6deg; }
+    100% { opacity: 0; scale: 1; rotate: -6deg; }
+  }
   .bar { display: grid; grid-template-columns: auto 1fr; }
   .bar form[data-fav] { display: contents; }
   .bar .fav { grid-column: 1; }
@@ -294,14 +322,15 @@ const barState = todayVisit ? (todayVisit.c === 'confirmed' ? 'done' : 'declared
      l'action principale prend le centre. Même nom de transition que la barre d'onglets : l'une se change en l'autre. */
   @media (max-width: 63.99rem) {
     .bar {
-      position: fixed; z-index: 50; inset: auto 0 0 0;
+      /* Même pilule flottante que la barre d'onglets : on voit le site continuer dessous. */
+      position: fixed; z-index: 50; left: 12px; right: 12px; bottom: calc(12px + env(safe-area-inset-bottom));
       grid-template-columns: 4.75rem 1fr 4.75rem;
-      background: var(--paper); border-top: var(--rule);
-      padding-bottom: env(safe-area-inset-bottom);
+      background: var(--paper); border: var(--rule); border-radius: 999px; overflow: hidden;
+      box-shadow: 0 6px 24px color-mix(in oklab, var(--ink) 18%, transparent);
       view-transition-name: tabbar;
     }
     :global(body:has([data-cafe-actions]) .tabbar) { display: none; }
-    :global(body:has([data-cafe-actions])) { padding-bottom: calc(var(--tabbar-h) + env(safe-area-inset-bottom)); }
+    :global(body:has([data-cafe-actions])) { padding-bottom: calc(var(--tabbar-h) + 24px + env(safe-area-inset-bottom)); }
     .bar:not(:has(.fav)) .state { grid-column: 1 / 3; }
     .bar .btn { border-width: 0; min-height: var(--tabbar-h); }
     .bar .fav, .pp {
@@ -348,8 +377,8 @@ const barState = todayVisit ? (todayVisit.c === 'confirmed' ? 'done' : 'declared
   .row { display: grid; grid-template-columns: auto 1fr; gap: var(--s-3); }
   .past-link {
     justify-self: start; display: inline-flex; align-items: center; min-height: var(--tap); padding: 0; border: 0; background: none; cursor: pointer;
-    font: 400 1.375rem/1 var(--font-hand); color: var(--orange-text); text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: .2em; rotate: -2deg;
+    font: 600 var(--fs-sm)/1.2 var(--font-ui); color: var(--ink); text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: .2em;
   }
   .past-note { margin: 0; font-size: var(--fs-sm); }
-  .dunno span { font: 400 1.25rem/1 var(--font-hand); color: var(--orange-text); align-self: center; }
+  .dunno span { font-size: var(--fs-sm); font-weight: 600; align-self: center; }
 </style>

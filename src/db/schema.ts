@@ -351,6 +351,13 @@ export const redemptions = sqliteTable('redemptions', {
   usedAt: ts('used_at'),
 }, (t) => [index('redemptions_user').on(t.userId)]);
 
+/** Stickers de la boutique échangés contre des woffees : un seul achat par (membre, sticker), débit `sticker:<id>` au journal. */
+export const stickerPurchases = sqliteTable('sticker_purchases', {
+  userId: text('user_id').notNull().references(() => user.id, { onDelete: 'cascade' }),
+  stickerId: text('sticker_id').notNull(),
+  createdAt: ts('created_at').notNull(),
+}, (t) => [primaryKey({ columns: [t.userId, t.stickerId] })]);
+
 // ── Avis des membres ─────────────────────────────────────────────────────────
 
 /** Un avis par (membre, café). tags = tableau JSON de REVIEW_TAGS. hidden = signalé, en attente de décision ops. */

@@ -3,7 +3,6 @@ import Icon from '../../components/Icon.astro';
 import { env } from 'cloudflare:workers';
 import Base from '../../layouts/Base.astro';
 import CafeCard from '../../components/CafeCard.astro';
-import RansomTitle from '../../components/RansomTitle.astro';
 import Scribble from '../../components/Scribble.astro';
 import { getDb } from '../../db/client';
 import { enviesFor, listCities, listPublishedCafes, photoUrl } from '../../domain/cafes';
@@ -36,14 +35,13 @@ const grid = picks.slice(0, picks.length - (picks.length % 2));
   canonical={canonical}
   jsonLd={[jsonLdWebSite()]}
 >
-  <section class="hero paper-grid" aria-labelledby="hero-title">
+  <section class="hero" aria-labelledby="hero-title">
     <div class="wrap hero-top">
       <h1 id="hero-title">Trouvez votre prochain café préféré.</h1>
       <img class="mascot hero-mascot" src="/brand/mascots/01-discover.svg" alt="" width="256" height="256" />
     </div>
     <div class="wrap h1-mark"><Scribble kind="underline" delay={0.6} /></div>
     <p class="lede wrap">Les adresses où l’on boit bien, ville par ville. Et un passeport pour collectionner vos visites.</p>
-    {liege && <p class="hero-note wrap" aria-hidden="true"><span class="hand">on commence par {liege.nameFr}</span><Scribble kind="arrow-down" delay={0.9} /></p>}
 
     <form class="search" action={`/${lang}/explore/`} method="get" role="search">
       <label for="q" class="visually-hidden">Chercher une ville ou un café</label>
@@ -77,6 +75,7 @@ const grid = picks.slice(0, picks.length - (picks.length % 2));
   {liege && (
     <section class="city-sec" aria-labelledby="cities-title">
       <h2 id="cities-title" class="visually-hidden">Explorer par ville</h2>
+      <p class="city-lead wrap" aria-hidden="true"><span class="hand">on commence par {liege.nameFr}</span><Scribble kind="arrow-down" class="city-arrow" delay={0.9} /></p>
       <a class="city" href={cityHref}>
         {cover?.photo && <img class="reveal-img" src={photoUrl(cover.photo)} alt="" width="800" height="1000" loading="lazy" decoding="async" />}
         <span class="city-txt">
@@ -90,20 +89,20 @@ const grid = picks.slice(0, picks.length - (picks.length % 2));
   )}
 
   {grid.length > 0 && (
-    <section class="picks paper-grid" aria-labelledby="picks-title">
+    <section class="picks" aria-labelledby="picks-title">
       <div class="head wrap">
         <h2 id="picks-title" class="unveil">À Liège, en ce moment</h2>
         <a href={cityHref} class="see-all">Tout voir</a>
       </div>
       <ul class="grid" role="list">
-        {grid.map((c, i) => <li class="taped"><CafeCard cafe={c} href={`/${lang}/${c.countrySlug}/${c.citySlug}/${c.slug}/`} variant="rail" eager={i < 2} morph /></li>)}
+        {grid.map((c, i) => <li><CafeCard cafe={c} href={`/${lang}/${c.countrySlug}/${c.citySlug}/${c.slug}/`} variant="rail" eager={i < 2} morph /></li>)}
       </ul>
     </section>
   )}
 
   {envies.length > 0 && (
     <section class="envies" aria-labelledby="envies-title">
-      <div class="wrap"><RansomTitle id="envies-title" text="Selon l'envie" /></div>
+      <h2 id="envies-title" class="wrap unveil">Selon l’envie</h2>
       <ul role="list">
         {envies.map((e) => (
           <li><a href={`${cityHref}#${e.slug}`}><span>{e.title}</span><span class="n">{e.cafes.length}</span></a></li>
@@ -123,6 +122,7 @@ const grid = picks.slice(0, picks.length - (picks.length % 2));
 </Base>
 
 <script>
+  import { locate, locateMessage } from '../../lib/locate';
   // « Autour de moi » : position demandée au clic seulement, transmise à Explorer via sessionStorage (jamais dans l'URL ni au serveur).
   document.querySelectorAll<HTMLAnchorElement>('[data-nearby]').forEach((a) => {
     a.addEventListener('click', (ev) => {
@@ -131,16 +131,9 @@ const grid = picks.slice(0, picks.length - (picks.length % 2));
       const label = a.querySelector('[data-nearby-label]')!;
       const hint = document.querySelector('[data-nearby-hint]');
       label.textContent = 'Localisation…';
-      navigator.geolocation.getCurrentPosition(
-        (p) => {
-          sessionStorage.setItem('wc:near', JSON.stringify({ lat: p.coords.latitude, lon: p.coords.longitude }));
-          location.href = a.href;
-        },
-        () => {
-          label.textContent = 'Autour de moi';
-          if (hint) hint.textContent = "Position indisponible. Cherchez une ville, ou ouvrez Explorer.";
-        },
-        { enableHighAccuracy: false, timeout: 10000, maximumAge: 60000 },
+      locate().then(
+        (pos) => { sessionStorage.setItem('wc:near', JSON.stringify(pos)); location.href = a.href; },
+        (e) => { label.textContent = 'Autour de moi'; if (hint) hint.textContent = locateMessage(e?.code); },
       );
     });
   });
@@ -148,16 +141,13 @@ const grid = picks.slice(0, picks.length - (picks.length % 2));
 
 <style>
   .hero { padding-top: var(--s-5); }
-  .h1-mark { margin-top: var(--s-1); }
-  .h1-mark :global(.scribble) { width: min(78%, 22rem); height: auto; }
-  .hero-note { display: flex; align-items: flex-end; justify-content: flex-end; gap: var(--s-1); margin-block: calc(-1 * var(--s-3)) var(--s-1); }
-  .hero-note .hand { padding-bottom: 2.6rem; font-size: 1.625rem; }
-  .hero-note :global(.scribble) { width: 2.6rem; height: auto; flex: none; margin-bottom: -.5rem; }
   .hero-top { display: flex; align-items: flex-end; gap: var(--s-3); }
   .hero-mascot { --mascot-size: clamp(88px, 24vw, 180px); margin-bottom: -.25rem; }
   .hero h1 { flex: 1; min-width: 0; font-size: var(--fs-hero); line-height: 1.02; padding-top: .1em; }
   .hero h1 { animation: slam .7s var(--ease-out) both; }
   @keyframes slam { from { clip-path: inset(0 0 100% 0); translate: 0 .4em; } to { clip-path: inset(0 0 -10% 0); } }
+  .h1-mark { margin-top: var(--s-1); }
+  .h1-mark :global(.scribble) { width: min(70%, 22rem); height: auto; }
   .lede { font-size: var(--fs-md); max-width: 34ch; margin-block: var(--s-3) var(--s-4); }
 
   .search {
@@ -201,34 +191,31 @@ const grid = picks.slice(0, picks.length - (picks.length % 2));
     background: var(--forest); color: var(--paper); text-decoration: none;
   }
   .city img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; transition: scale .6s var(--ease-out); }
-  .city::after { content: ''; position: absolute; inset: 40% 0 0; background: linear-gradient(transparent, rgb(27 23 20 / .82)); } /* voile de lisibilité sur photo */
   .city:hover img { scale: 1.04; }
-  .city-txt { position: relative; z-index: 1; display: grid; padding: var(--gutter); }
+  /* Lisibilité sur photo : un aplat Espresso franc, pas de voile dégradé (kit). */
+  .city-txt { position: relative; z-index: 1; display: grid; justify-self: start; margin: var(--gutter); padding: var(--s-4) var(--s-5) var(--s-5); background: var(--ink); }
   .city-name { font: var(--display-weight) clamp(4rem, 2rem + 11vw, 7.5rem)/.9 var(--font-display); letter-spacing: var(--display-tracking); text-transform: uppercase; }
-  .city-hand { color: var(--paper); font-size: 1.625rem; justify-self: start; margin-bottom: var(--s-1); }
   .city-note { font-weight: 600; margin-top: var(--s-2); }
+  .city-lead { display: flex; align-items: flex-end; justify-content: flex-end; gap: var(--s-1); margin-block: var(--s-4) var(--s-1); }
+  .city-lead .hand { padding-bottom: 1.75rem; }
+  .city-lead :global(.city-arrow) { width: 2.25rem; height: auto; flex: none; margin-bottom: -.5rem; }
+  .city-hand { color: var(--accent); justify-self: start; margin-bottom: var(--s-2); }
   .soon { font-size: var(--fs-sm); margin: var(--s-2) auto 0; }
 
   .picks { margin-top: var(--s-5); padding-block: var(--s-6) var(--s-7); border-block: var(--rule); }
   .head { display: flex; align-items: flex-end; justify-content: space-between; gap: var(--s-3); margin-bottom: var(--s-4); }
   .head h2, .passport h2 { font-size: var(--fs-xl); }
   .see-all { flex: none; font-weight: 700; min-height: var(--tap); display: inline-flex; align-items: center; }
-  /* Carnet : cartes scotchées, légèrement de travers en alternance ; elles se redressent au survol. */
   .grid {
-    list-style: none; margin: var(--s-5) 0 0; padding: 0 var(--gutter);
-    display: grid; grid-template-columns: repeat(2, 1fr); gap: var(--s-6) var(--s-4);
+    list-style: none; width: min(100% - 2 * var(--gutter), var(--page-max)); margin: var(--s-5) auto 0; padding: 0; /* aligné sur le titre (.wrap) */
+    display: grid; grid-template-columns: repeat(2, 1fr); gap: var(--s-4);
   }
-  .grid li { display: grid; rotate: -1.5deg; transition: rotate .25s var(--ease-out); }
-  .grid li:nth-child(even) { rotate: 1.2deg; }
-  .grid li:nth-child(4n + 3) { rotate: 1deg; }
-  .grid li:nth-child(4n) { rotate: -1.2deg; }
-  .grid li:hover, .grid li:focus-within { rotate: 0deg; }
+  .grid li { display: grid; }
   .grid li > :global(.card) { border: var(--rule); }
-  @media (prefers-reduced-motion: reduce) { .grid li, .grid li:nth-child(n) { rotate: 0deg; } }
 
-  /* Bloc sombre façon Loud Haus : titre découpé, liste à filets clairs. */
+  /* Bloc sombre : titre Inter 900 Crema, liste à filets clairs. */
   .envies { padding-block: var(--s-7) var(--s-6); background: var(--ink); color: var(--paper); }
-  .envies :global(.ransom) { margin-bottom: var(--s-5); --ransom-edge: color-mix(in oklab, var(--paper) 60%, transparent); }
+  .envies h2 { font-size: var(--fs-xl); color: var(--paper); margin-bottom: var(--s-5); }
   .envies ul { list-style: none; padding: 0; margin: 0; border-top: 1px solid color-mix(in oklab, var(--paper) 40%, transparent); }
   .envies li { border-bottom: 1px solid color-mix(in oklab, var(--paper) 40%, transparent); }
   .envies a {

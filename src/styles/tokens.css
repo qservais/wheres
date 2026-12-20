@@ -1,4 +1,15 @@
-/* Where's Coffee? — design tokens, kit de marque riso : papier Crema, encre Espresso, filets de 1 px, Inter 900 pour les titres. */
+/* Where's Coffee? — design tokens, kit de marque riso : papier Crema, encre Espresso, filets de 1 px, Bowlby One pour les titres. */
+/* Titres : Bowlby One (une graisse). Déclarée sur 400-900 pour répondre au poids 900 des titres sans graisse synthétique,
+   et réduite (size-adjust) pour garder l'encombrement d'Inter 900 : les tailles existantes restent valables, Inter 900 reste le repli. */
+@font-face {
+  font-family: 'Bowlby One';
+  src: url('/fonts/bowlby-one-latin.woff2') format('woff2');
+  font-weight: 400 900;
+  font-style: normal;
+  font-display: swap;
+  size-adjust: 84%;
+}
+/* Anton : uniquement les titres du sticker de repli (Sticker.astro, gabarit calé sur ses métriques) et l'affiche QR imprimée. */
 @font-face {
   font-family: 'Anton';
   src: url('/fonts/anton-latin.woff2') format('woff2');
@@ -13,10 +24,10 @@
   font-style: normal;
   font-display: swap;
 }
-/* Couche « carnet annoté » : marqueur pour les notes en marge, display rétro pour un ou deux éléments forts. */
+/* Écriture manuelle ponctuelle (kit) : Permanent Marker, notes courtes. Righteous : rendu de repli de Sticker.astro uniquement. */
 @font-face {
-  font-family: 'Covered By Your Grace';
-  src: url('/fonts/covered-by-your-grace-latin.woff2') format('woff2');
+  font-family: 'Permanent Marker';
+  src: url('/fonts/permanent-marker-latin.woff2') format('woff2');
   font-weight: 400;
   font-style: normal;
   font-display: swap;
@@ -78,20 +89,20 @@
   --sticker-backing: var(--paper-hi); /* marge de vinyle blanc */
 
   /* Typo */
-  /* Titres : Inter 900 (direction du kit). Anton reste pour l'affiche éditoriale (nom géant sur aplat sans photo). */
-  --font-display: 'Inter', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
+  /* Titres : Bowlby One (choix du propriétaire), repli Inter 900. Anton ne sert plus qu'au sticker de repli. */
+  --font-display: 'Bowlby One', 'Inter', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
   --display-weight: 900;
-  --display-tracking: -0.02em;
+  --display-tracking: 0;
   --font-editorial: 'Anton', 'Impact', 'Arial Narrow', sans-serif;
   --font-ui: 'Inter', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
   --display-axes: normal;
-  --font-hand: 'Covered By Your Grace', 'Bradley Hand', 'Segoe Print', cursive; /* notes en marge seulement */
+  --font-hand: 'Permanent Marker', 'Marker Felt', 'Segoe Print', cursive; /* signature du passeport et notes au feutre */
   --font-retro: 'Righteous', var(--font-editorial); /* stickers de récompense uniquement */
   --fs-xs: 0.8125rem;
   --fs-sm: 0.9375rem;
   --fs-md: 1.0625rem;
   --fs-lg: 1.5rem;
-  --fs-xl: clamp(2rem, 1.3rem + 3vw, 3.25rem); /* Inter 900 est plus large qu’Anton : échelle resserrée */
+  --fs-xl: clamp(2rem, 1.3rem + 3vw, 3.25rem); /* Bowlby One ramenée à l'encombrement d'Inter 900 par size-adjust */
   --fs-hero: clamp(2.5rem, 1.2rem + 6vw, 5.5rem);
 
   /* Espaces ; aucun arrondi, aucune ombre : l'affiche est plate. */
@@ -136,7 +147,7 @@ h1, h2, h3, .display {
   font-weight: var(--display-weight);
   text-transform: uppercase;
   color: var(--ink);
-  line-height: 0.95;
+  line-height: 1.02; /* Bowlby One : capitales hautes, accents (É, À) à ne pas rogner */
   letter-spacing: var(--display-tracking);
   margin: 0;
   text-wrap: balance;
@@ -168,26 +179,13 @@ p { text-wrap: pretty; }
 @media (hover: hover) { .btn-forest:hover { background: var(--ink); border-color: var(--ink); } }
 .btn-ghost { background: transparent; color: var(--ink); }
 
-/* Carnet annoté : notes manuscrites en marge, papier quadrillé, photos scotchées. */
+/* Notes au feutre en marge (toujours aria-hidden) : Permanent Marker, plus large, donc plus petite. */
 .hand {
-  font: 400 1.375rem/1.05 var(--font-hand);
-  color: var(--orange-text);
+  font: 400 clamp(1.15rem, 1rem + .6vw, 1.35rem)/1.1 var(--font-hand);
+  color: var(--tomate-text);
   text-transform: none;
   letter-spacing: 0;
-  rotate: -3deg;
-}
-.paper-grid {
-  background:
-    linear-gradient(color-mix(in oklab, var(--ink) 7%, transparent) 1px, transparent 1px) 0 0 / 22px 22px,
-    linear-gradient(90deg, color-mix(in oklab, var(--ink) 7%, transparent) 1px, transparent 1px) 0 0 / 22px 22px,
-    var(--paper);
-}
-.taped { position: relative; }
-.taped::before {
-  content: ''; position: absolute; z-index: 2; top: -10px; left: 50%; width: 76px; height: 22px; translate: -50% 0; rotate: -4deg;
-  background: color-mix(in oklab, var(--miel) 45%, transparent);
-  clip-path: polygon(3% 0, 97% 6%, 100% 30%, 96% 55%, 100% 100%, 2% 94%, 0 60%, 4% 35%);
-  pointer-events: none;
+  rotate: -2.5deg;
 }
 
 /* Révélations par masque, jamais de fondu de section : le contenu est visible par défaut,

@@ -1,0 +1,82 @@
+---
+// Feuille de détail d'un sticker : un seul <dialog> par page, créé au premier toucher d'un [data-sticker-detail].
+// Le contenu vient des attributs du bouton (textContent seulement). Sans JS, rien ne manque : tout est écrit sur la planche.
+---
+<script>
+  const icon = (id: string, s = 16) => `<svg class="icon" width="${s}" height="${s}" aria-hidden="true" focusable="false"><use href="/brand/icons/sprite.svg#wc-${id}"/></svg>`;
+  let dlg: HTMLDialogElement | undefined;
+  const sheet = () => {
+    if (dlg) return dlg;
+    dlg = document.createElement('dialog');
+    dlg.className = 'sd';
+    dlg.setAttribute('aria-labelledby', 'sd-t');
+    dlg.innerHTML = `
+      <form method="dialog" class="sd-close"><button type="submit" aria-label="Fermer">${icon('close', 24)}</button></form>
+      <div class="sd-art"></div>
+      <h2 id="sd-t" class="sd-t"></h2>
+      <p class="sd-state"><span class="sd-ic"></span><span class="sd-st"></span></p>
+      <p class="sd-cond"></p>
+      <p class="sd-prog"><span class="sd-bar" aria-hidden="true"><span></span></span><span class="sd-ratio"></span></p>`;
+    // Toucher le voile ferme la feuille.
+    dlg.addEventListener('click', (e) => { if (e.target === dlg) dlg!.close(); });
+    document.body.appendChild(dlg);
+    return dlg;
+  };
+  document.addEventListener('click', (e) => {
+    const btn = (e.target as Element).closest<HTMLElement>('[data-sticker-detail]');
+    if (!btn) return;
+    const d = sheet();
+    const { name = '', cond = '', state = '', date, cur, target } = btn.dataset;
+    const art = btn.querySelector('.badge-stamp')?.cloneNode(true) as HTMLElement | SVGElement | undefined;
+    const box = d.querySelector('.sd-art')!;
+    box.replaceChildren();
+    if (art) {
+      art.classList.remove('stick');
+      art.removeAttribute('data-sticker-new');
+      art.setAttribute('width', '220'); art.setAttribute('height', '220');
+      if (art instanceof HTMLImageElement) art.loading = 'eager';
+      box.appendChild(art);
+    }
+    const held = state === 'obtenu';
+    d.querySelector('.sd-t')!.textContent = name;
+    d.querySelector('.sd-ic')!.innerHTML = icon(held ? 'check-circle' : 'lock');
+    d.querySelector('.sd-st')!.textContent = held ? (date ? `Obtenu le ${date}` : 'Obtenu') : 'À débloquer';
+    d.querySelector('.sd-cond')!.textContent = cond;
+    const prog = d.querySelector<HTMLElement>('.sd-prog')!;
+    prog.hidden = !target || held;
+    if (target) {
+      const c = Number(cur), t = Number(target);
+      prog.querySelector<HTMLElement>('.sd-bar > span')!.style.width = `${Math.min(100, Math.round((c / t) * 100))}%`;
+      prog.querySelector('.sd-ratio')!.textContent = `${c}/${t}${c < t ? ` · encore ${t - c}` : ''}`;
+    }
+    d.classList.toggle('held', held);
+    d.showModal();
+  });
+</script>
+
+<style is:global>
+  .sd {
+    width: min(22rem, calc(100vw - 2rem)); max-height: calc(100dvh - 2rem); box-sizing: border-box; padding: var(--s-5) var(--s-4) var(--s-5);
+    border: 2px solid var(--ink); background: var(--paper); color: var(--ink); text-align: center; overflow: auto;
+  }
+  .sd::backdrop { background: rgb(27 23 20 / .55); }
+  .sd-close { position: absolute; top: 4px; right: 4px; margin: 0; }
+  .sd-close button { display: grid; place-items: center; width: var(--tap); height: var(--tap); border: 0; background: none; color: var(--ink); cursor: pointer; }
+  .sd-art { display: grid; place-items: center; min-height: 220px; margin-bottom: var(--s-3); }
+  .sd-art > * { width: 220px; height: auto; max-width: 100%; }
+  .sd:not(.held) .sd-art > img { opacity: .55; }
+  .sd-t { margin: 0; font: var(--display-weight) var(--fs-lg)/1.05 var(--font-display); letter-spacing: var(--display-tracking); text-transform: uppercase; }
+  .sd-state { display: inline-flex; align-items: center; gap: 6px; margin: var(--s-2) 0 0; font-size: var(--fs-sm); font-weight: 700; color: var(--muted); }
+  .sd.held .sd-state { color: var(--forest); }
+  .sd-ic { display: inline-flex; }
+  .sd-cond { margin: var(--s-3) 0 0; font-size: var(--fs-sm); line-height: 1.4; }
+  .sd-prog { display: flex; align-items: center; gap: var(--s-3); margin: var(--s-4) 0 0; }
+  .sd-prog[hidden] { display: none; }
+  .sd-bar { flex: 1; height: 8px; background: color-mix(in oklab, var(--ink) 12%, transparent); }
+  .sd-bar > span { display: block; height: 100%; background: var(--forest); }
+  .sd-ratio { font: 800 var(--fs-sm)/1 var(--font-ui); font-variant-numeric: tabular-nums; white-space: nowrap; }
+  @media (prefers-reduced-motion: no-preference) {
+    .sd[open] { animation: sd-in .22s var(--ease-out); }
+    @keyframes sd-in { from { opacity: 0; translate: 0 12px; } }
+  }
+</style>

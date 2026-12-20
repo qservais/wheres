@@ -1222,5 +1222,48 @@
    "platform": "Instagram",
    "retrieved_at": "2026-12-20"
   }
+ ],
+ "the-cap-liege": [
+  {
+   "n": 1,
+   "r2_key": "cafes/01MA9N5CG0YVS4NJT006KDF5BK/1.webp",
+   "source_url": "https://www.instagram.com/p/DgiPPO0O-T8/",
+   "author": "@thecapliege (collab @label5.9)",
+   "platform": "Instagram",
+   "retrieved_at": "2026-12-20",
+   "cover": true
+  },
+  {
+   "n": 2,
+   "r2_key": "cafes/01MA9N5CG0YVS4NJT006KDF5BK/2.webp",
+   "source_url": "https://www.instagram.com/p/Dg2R8kbtW_N/",
+   "author": "@thecapliege",
+   "platform": "Instagram",
+   "retrieved_at": "2026-12-20"
+  },
+  {
+   "n": 3,
+   "r2_key": "cafes/01MA9N5CG0YVS4NJT006KDF5BK/3.webp",
+   "source_url": "https://www.instagram.com/p/Dgqc00QOQEn/",
+   "author": "@thecapliege",
+   "platform": "Instagram",
+   "retrieved_at": "2026-12-20"
+  },
+  {
+   "n": 4,
+   "r2_key": "cafes/01MA9N5CG0YVS4NJT006KDF5BK/4.webp",
+   "source_url": "https://www.instagram.com/p/Dg7n11MjbMz/",
+   "author": "@thecapliege",
+   "platform": "Instagram",
+   "retrieved_at": "2026-12-20"
+  },
+  {
+   "n": 5,
+   "r2_key": "cafes/01MA9N5CG0YVS4NJT006KDF5BK/5.webp",
+   "source_url": "https://www.instagram.com/p/DgqlfTeOsFD/",
+   "author": "@thecapliege",
+   "platform": "Instagram",
+   "retrieved_at": "2026-12-20"
+  }
  ]
 }

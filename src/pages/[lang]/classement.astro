@@ -129,7 +129,7 @@ const cafesLabel = (n: number) => `${n} café${n > 1 ? 's' : ''}`;
   .empty p { margin: 0; }
 
   /* Ligne « Vous », épinglée au-dessus de la barre d'onglets. */
-  .you { position: sticky; bottom: calc(var(--tabbar-h) + env(safe-area-inset-bottom)); z-index: 30; margin-top: var(--s-5); background: var(--ink); color: var(--paper); }
+  .you { position: sticky; bottom: calc(var(--tabbar-h) + 20px + env(safe-area-inset-bottom)); z-index: 30; margin-top: var(--s-5); background: var(--ink); color: var(--paper); }
   .you-in { display: grid; grid-template-columns: auto 1fr auto; gap: var(--s-3); align-items: center; padding-block: var(--s-3); }
   .you .n { font: var(--display-weight) 2.5rem/1 var(--font-display); color: var(--orange); min-width: 2.5rem; }
   .you-t { display: grid; font-size: var(--fs-xs); }

@@ -20,7 +20,7 @@ export const POST: APIRoute = async (ctx) => {
   if (!form) return new Response('Formulaire invalide', { status: 400 });
 
   const cafeId = String(form.get('cafeId') ?? '');
-  const today = new Date().toISOString().slice(0, 10);
+  const today = new Date().toLocaleDateString('en-CA', { timeZone: 'Europe/Brussels' }); // visited_on : jour civil de Bruxelles
   const maxDay = new Date(Date.now() + 86_400_000).toISOString().slice(0, 10); // fuseaux en avance sur UTC
   const visitedOn = String(form.get('visitedOn') || today);
   if (!cafeId || !DAY.test(visitedOn) || visitedOn > maxDay || visitedOn < '2000-01-01' || Number.isNaN(Date.parse(visitedOn))) {

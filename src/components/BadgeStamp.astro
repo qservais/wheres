@@ -5,7 +5,7 @@
 // Quartiers : arche, pilule ou ovale selon le nom. Thèmes : l'objet (moka, tasse, bol, V60). Voyageur : triangle ou carré.
 import Sticker, { type StickerPicto, type StickerShape } from './Sticker.astro';
 import { badgeCity, badgeKind, type BadgeFamily } from '../domain/badges';
-import { stickerForBadge, stickerSrc } from '../lib/stickers';
+import { stickerForBadge, stickerSrc, type StickerEntry } from '../lib/stickers';
 
 interface Props {
   id: string;
@@ -22,8 +22,10 @@ interface Props {
   /** Active l'animation de premier collage (passeport du membre). */
   seenKey?: string;
   tilt?: number;
+  /** Visuel imposé (stickers de la boutique, qui ne sont pas des badges). */
+  art?: StickerEntry;
 }
-const { id, title, sub = '', family, held, size = 112, label, seenKey, tilt } = Astro.props;
+const { id, title, sub = '', family, held, size = 112, label, seenKey, tilt, art: forced } = Astro.props;
 // Millésime imprimé sur les paliers : l'édition de la sélection de référence.
 const EDITION = 2026;
 const kind = badgeKind(id);
@@ -51,6 +53,13 @@ const VOYAGE: Record<string, Spec> = {
   'hidden-gems': { shape: 'triangle', bg: 'var(--orange)', fg: INK, picto: 'grain' },
   'espresso-explorer': { shape: 'square', bg: INK, fg: 'var(--sticker-yellow)', picto: 'flame' },
 };
+// Repli des familles v3 (badge sans visuel du kit) : une forme et une couleur par famille.
+const OTHER: Record<string, Spec> = {
+  bienvenue: { shape: 'square', bg: 'var(--sticker-yellow)', fg: INK, picto: 'cup' },
+  habitudes: { shape: 'cup', bg: 'var(--sticker-lilac)', fg: INK, picto: 'grain' },
+  avis: { shape: 'pill', bg: 'var(--sticker-blue)', fg: PAPER },
+  boutique: { shape: 'oval', bg: 'var(--orange)', fg: INK, picto: 'grain' },
+};
 const spec: Spec =
   family === 'ville'
     ? kind === 'local-legend'
@@ -60,10 +69,12 @@ const spec: Spec =
       ? { ...QUARTIERS[seed % QUARTIERS.length], title, sub }
       : family === 'theme'
         ? { ...(THEMES[id.split(':')[2]] ?? { shape: 'v60', bg: 'var(--sticker-blue)', fg: PAPER, picto: 'grain' }), title }
-        : { ...(VOYAGE[kind] ?? { shape: 'square', bg: 'var(--sticker-yellow)', fg: INK, picto: 'cup' }), title };
+        : family === 'voyage'
+          ? { ...(VOYAGE[kind] ?? { shape: 'square', bg: 'var(--sticker-yellow)', fg: INK, picto: 'cup' }), title }
+          : { ...OTHER[family], title };
 // Obtenu : légèrement de travers (± 6°), toujours le même angle pour le même badge.
 const angle = tilt ?? (held ? (seed % 13) - 6 : 0);
-const art = stickerForBadge(id);
+const art = forced ?? stickerForBadge(id);
 ---
 {art ? (
   <img

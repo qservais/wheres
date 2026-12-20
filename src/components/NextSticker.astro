@@ -1,0 +1,23 @@
+---
+// Le prochain sticker à débloquer, mis en avant (aperçu de collection et planche). Rien si tout est obtenu.
+import StickerPick from './StickerPick.astro';
+import type { BadgeInfo, Progress } from '../domain/badges';
+import { nextSticker } from '../lib/sticker-collection';
+
+interface Props { progress: Record<string, Progress>; info: Record<string, BadgeInfo>; held: Set<string> }
+const { progress, info, held } = Astro.props;
+const next = nextSticker(progress, info, held);
+const left = next ? next.p.target - next.p.current : 0;
+---
+{next && (
+  <div class="next-st">
+    <p class="eyebrow">Prochain sticker <span>· {left === 1 ? 'plus qu’un café' : `encore ${left} cafés`}</span></p>
+    <StickerPick id={next.id} info={info[next.id]} held={false} p={next.p} />
+  </div>
+)}
+
+<style>
+  .next-st { padding: var(--s-3) var(--s-3) var(--s-2); border: 2px solid var(--ink); background: var(--paper-hi); }
+  .eyebrow { margin: 0; font: 800 0.75rem/1.2 var(--font-ui); letter-spacing: .08em; text-transform: uppercase; color: var(--forest); }
+  .eyebrow span { color: var(--ink); letter-spacing: 0; text-transform: none; font-weight: 700; }
+</style>

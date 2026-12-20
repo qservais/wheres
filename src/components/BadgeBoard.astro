@@ -1,8 +1,11 @@
 ---
-// Planche de stickers façon carnet : par ville (paliers, quartiers, thèmes), puis le voyageur. Notes manuscrites en marge.
-import BadgeStamp from './BadgeStamp.astro';
+// Planche de stickers : par famille (bienvenue, paliers de la ville, quartiers, envies, habitudes, voyage, avis, boutique). Dans chaque famille, les stickers
+// obtenus d'abord, grands et collés de travers ; puis ceux à gagner, en silhouette avec condition et progression écrites.
 import Icon from './Icon.astro';
-import { badgeKind, CITY_TIERS, type BadgeInfo, type Progress } from '../domain/badges';
+import NextSticker from './NextSticker.astro';
+import StickerPick from './StickerPick.astro';
+import { badgeKind, CITY_TIERS, type BadgeFamily, type BadgeInfo, type Progress } from '../domain/badges';
+import { stickerById, type StickerId } from '../lib/stickers';
 
 interface Props {
   progress: Record<string, Progress>;
@@ -10,88 +13,138 @@ interface Props {
   held: Set<string>;
   /** Profil public : seulement les stickers obtenus, sans progression ni animation. */
   heldOnly?: boolean;
+  /** Date d'obtention par id, affichée dans la feuille de détail. */
+  awarded?: Record<string, Date | string>;
+  /** Planche vide : lien « Remplir avec mes visites passées ». */
+  fillHref?: string;
+  /** Stickers échangés à la boutique (ids de la Sticker Library) : sans progression, jamais « prochain sticker ». */
+  shop?: { stickerId: string; createdAt?: Date | string }[];
+  /** Aucun sticker de boutique : lien « Échange tes woffees contre des stickers ». */
+  shopHref?: string;
 }
-const { progress, info, held, heldOnly = false } = Astro.props;
+const { progress, info, held, heldOnly = false, awarded = {}, fillHref, shop = [], shopHref } = Astro.props;
+const shopItems = shop.map((b) => ({ ...b, st: stickerById(b.stickerId as StickerId) })).filter((b) => b.st);
 
-interface Item { id: string; title: string; sub: string; info: BadgeInfo; p: Progress; held: boolean }
+interface Item { id: string; info: BadgeInfo; p: Progress; held: boolean }
 const items: Item[] = Object.keys(info)
   .filter((id) => !heldOnly || held.has(id))
-  .map((id) => {
-    const i = info[id];
-    const ville = i.family === 'ville';
-    return { id, info: i, p: progress[id], held: held.has(id), title: ville ? (i.city ?? i.name) : i.name, sub: ville ? i.name : i.family === 'voyage' ? '' : (i.city ?? '') };
-  });
-const tierRank = (id: string) => CITY_TIERS.indexOf(badgeKind(id) as (typeof CITY_TIERS)[number]);
+  .map((id) => ({ id, info: info[id], p: progress[id] ?? { current: 0, target: 1 }, held: held.has(id) }));
+// Carnet complet : objectif final, toujours en dernier des paliers.
+const tierRank = (id: string) => { const r = CITY_TIERS.indexOf(badgeKind(id) as (typeof CITY_TIERS)[number]); return r < 0 ? CITY_TIERS.length : r; };
 const byCity = new Map<string, { name: string; tiers: Item[]; quartiers: Item[]; themes: Item[] }>();
-const voyage: Item[] = [];
+const loose: Partial<Record<BadgeFamily, Item[]>> = {};
 for (const it of items) {
-  if (it.info.family === 'voyage' || !it.info.citySlug) { voyage.push(it); continue; }
-  const c = byCity.get(it.info.citySlug) ?? { name: it.info.city ?? it.info.citySlug, tiers: [], quartiers: [], themes: [] };
-  (it.info.family === 'ville' ? c.tiers : it.info.family === 'quartier' ? c.quartiers : c.themes).push(it);
-  byCity.set(it.info.citySlug, c);
+  const f = it.info.family;
+  // Badges de ville : paliers, quartiers (avec les badges « voyage » rattachés à une ville : Tour de Liège, Hors des sentiers), envies.
+  if (it.info.citySlug && (f === 'ville' || f === 'quartier' || f === 'theme' || f === 'voyage')) {
+    const c = byCity.get(it.info.citySlug) ?? { name: it.info.city ?? it.info.citySlug, tiers: [], quartiers: [], themes: [] };
+    (f === 'ville' ? c.tiers : f === 'theme' ? c.themes : c.quartiers).push(it);
+    byCity.set(it.info.citySlug, c);
+  } else (loose[f === 'ville' || f === 'quartier' || f === 'theme' ? 'voyage' : f] ??= []).push(it);
 }
-const sortGroup = (l: Item[]) => l.sort((a, b) => Number(b.held) - Number(a.held) || b.p.current / b.p.target - a.p.current / a.p.target || a.title.localeCompare(b.title, 'fr'));
+const sortGroup = (l: Item[]) => l.sort((a, b) => b.p.current / b.p.target - a.p.current / a.p.target || a.info.name.localeCompare(b.info.name, 'fr'));
 for (const c of byCity.values()) { c.tiers.sort((a, b) => tierRank(a.id) - tierRank(b.id)); sortGroup(c.quartiers); sortGroup(c.themes); }
-sortGroup(voyage);
-const label = (it: Item) => (it.info.family === 'ville' ? it.sub : it.title);
-const sections = [...byCity.values()].flatMap((c) => [
-  { title: `${c.name} : paliers`, list: c.tiers },
-  { title: `${c.name} : quartiers`, list: c.quartiers },
-  { title: `${c.name} : thèmes`, list: c.themes },
-]).concat([{ title: 'Stickers du voyageur', list: voyage }]).filter((s) => s.list.length);
-// Notes manuscrites : une par famille (« encore 2 »), et « ton premier ! » quand un seul sticker est collé.
+for (const l of Object.values(loose)) sortGroup(l!);
+const sections = [{ title: 'Bienvenue', list: loose.bienvenue ?? [] }]
+  .concat([...byCity.values()].flatMap((c) => [
+    { title: `${c.name} · paliers`, list: c.tiers },
+    { title: `Quartiers de ${c.name}`, list: c.quartiers },
+    { title: `Envies à ${c.name}`, list: c.themes },
+  ]))
+  .concat([{ title: 'Habitudes', list: loose.habitudes ?? [] }, { title: 'Voyage', list: loose.voyage ?? [] }, { title: 'Avis', list: loose.avis ?? [] }])
+  .filter((s) => s.list.length);
 const heldCount = items.filter((it) => it.held).length;
-const left = (it: Item) => Math.max(0, it.p.target - it.p.current);
-const note = (list: Item[]) => {
-  if (heldOnly) return '';
-  const todo = list.filter((it) => !it.held);
-  if (!todo.length) return 'planche complète !';
-  const r = Math.min(...todo.map(left));
-  return r === 1 ? 'plus qu’un café !' : `encore ${r}`;
-};
-const name = (it: Item) => {
-  const what = it.info.family === 'ville' ? `${it.title}, palier ${it.sub}` : it.sub ? `${it.title}, ${it.sub}` : it.title;
-  return `${what} : ${it.held ? 'obtenu' : heldOnly ? 'à venir' : `à venir, ${it.p.current} sur ${it.p.target}`}`;
-};
 ---
-<div class="board paper-grid">
-  {sections.map((s) => (
+<div class="board">
+  {!heldOnly && heldCount === 0 && (
+    <div class="empty">
+      <img src="/brand/mascots/08-collection.svg" alt="" width="256" height="256" loading="lazy" />
+      <p>Votre planche est encore vierge. Chaque café consigné peut y coller un sticker, à commencer par First Sip.</p>
+      {fillHref && <a class="btn btn-forest" href={fillHref}>Remplir avec mes visites passées</a>}
+    </div>
+  )}
+  {!heldOnly && <NextSticker progress={progress} info={info} held={held} />}
+  {sections.map((s) => {
+    const got = s.list.filter((it) => it.held);
+    // Les 3 plus avancés en vue, les autres repliés dans un <details> natif (lisible sans JS).
+    const todo = s.list.filter((it) => !it.held).sort((a, b) => Number(badgeKind(a.id) === 'carnet-complet') - Number(badgeKind(b.id) === 'carnet-complet') || b.p.current / b.p.target - a.p.current / a.p.target);
+    const [top, rest] = [todo.slice(0, 3), todo.slice(3)];
+    return (
+      <section>
+        <h3>{s.title} {!heldOnly && <span class="tally">{got.length}/{s.list.length}</span>}</h3>
+        {got.length > 0 && (
+          <ul class="stuck-list" role="list">
+            {got.map((it) => (
+              <li><StickerPick id={it.id} info={it.info} held p={heldOnly ? undefined : it.p} short={it.info.family === 'ville' ? it.info.name : undefined} awardedAt={awarded[it.id]} seenKey={heldOnly ? undefined : it.id} /></li>
+            ))}
+          </ul>
+        )}
+        {!heldOnly && todo.length > 0 && (
+          <>
+            <p class="todo-h"><Icon name="lock" size={16} />À gagner : {todo.length}</p>
+            <ul class="todo" role="list">
+              {top.map((it) => (
+                <li><StickerPick id={it.id} info={it.info} held={false} p={it.p} short={it.info.family === 'ville' ? it.info.name : undefined} /></li>
+              ))}
+            </ul>
+            {rest.length > 0 && (
+              <details class="more-todo">
+                <summary>Voir {rest.length > 1 ? `les ${rest.length} autres` : 'l’autre'}<Icon name="chevron-down" size={20} /></summary>
+                <ul class="todo" role="list">
+                  {rest.map((it) => (
+                    <li><StickerPick id={it.id} info={it.info} held={false} p={it.p} short={it.info.family === 'ville' ? it.info.name : undefined} /></li>
+                  ))}
+                </ul>
+              </details>
+            )}
+          </>
+        )}
+      </section>
+    );
+  })}
+  {(shopItems.length > 0 || (!heldOnly && shopHref)) && (
     <section>
-      <h3>{s.title} {note(s.list) && <span class="hand note" aria-hidden="true">{note(s.list)}</span>}</h3>
-      <ul role="list">
-        {s.list.map((it) => (
-          <li class:list={{ held: it.held }}>
-            <BadgeStamp id={it.id} title={it.title} sub={it.sub} family={it.info.family} held={it.held} label={name(it)} seenKey={heldOnly ? undefined : it.id} />
-            {it.held && heldCount === 1 && !heldOnly && <span class="hand first" aria-hidden="true">ton premier !</span>}
-            {!heldOnly && !it.held && <span class="hand ratio" aria-hidden="true">{it.p.current}/{it.p.target}</span>}
-            <span class="lbl" aria-hidden="true">{label(it)}</span>
-            {!heldOnly && !it.held && <span class="lock" aria-hidden="true"><Icon name="lock" size={16} />à débloquer</span>}
-            {!heldOnly && <span class="hint">{it.info.description}</span>}
-          </li>
-        ))}
-      </ul>
+      <h3>Boutique {shopItems.length > 0 && <span class="tally">{shopItems.length}</span>}</h3>
+      {shopItems.length > 0 ? (
+        <ul class="stuck-list" role="list">
+          {shopItems.map((b) => (
+            <li><StickerPick id={`boutique:${b.stickerId}`} info={{ name: b.st.name, description: 'Échangé contre des woffees à la boutique.', family: 'boutique' }} held art={b.st} awardedAt={b.createdAt} seenKey={heldOnly ? undefined : `boutique:${b.stickerId}`} /></li>
+          ))}
+        </ul>
+      ) : (
+        <p class="shop-cta"><Icon name="shopping-bag" size={20} /><a href={shopHref}>Échange tes woffees contre des stickers</a></p>
+      )}
     </section>
-  ))}
+  )}
 </div>
 
 <style>
-  .board { display: grid; gap: var(--s-6); padding: var(--s-4) var(--s-3) var(--s-5); }
-  h3 { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 var(--s-3); font: 700 var(--fs-sm)/1.2 var(--font-ui); text-transform: none; color: var(--forest); padding-bottom: var(--s-2); border-bottom: 1px dashed color-mix(in oklab, var(--forest) 50%, transparent); margin-bottom: var(--s-4); }
-  .note { font-size: 1.25rem; }
-  /* Planche un peu libre : chaque case décale son sticker de quelques px, l'inclinaison (± 6°) reste dans sa case. */
-  ul { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(6.25rem, 1fr)); gap: var(--s-5) var(--s-3); }
-  li { position: relative; display: grid; justify-items: center; align-content: start; gap: 4px; text-align: center; }
-  li:nth-child(3n + 2) { padding-top: 10px; }
-  li:nth-child(4n + 3) { padding-top: 4px; }
-  li :global(.badge-stamp) { width: 100%; max-width: 6.75rem; height: auto; }
-  .lock { display: inline-flex; align-items: center; gap: 4px; font-size: 0.6875rem; font-weight: 700; color: var(--muted); }
-  @media (min-width: 64rem) {
-    ul { grid-template-columns: repeat(auto-fill, minmax(9rem, 1fr)); }
-    li :global(.badge-stamp) { max-width: 8.75rem; }
-  }
-  .lbl { font-size: var(--fs-xs); font-weight: 700; line-height: 1.25; }
-  li:not(.held) .lbl { color: var(--muted); }
-  .hand.ratio { font-size: 1.375rem; margin-top: -6px; font-variant-numeric: tabular-nums; }
-  .hand.first { position: absolute; top: -6px; right: -4px; font-size: 1.125rem; rotate: 8deg; pointer-events: none; }
-  .hint { font-size: 0.6875rem; line-height: 1.3; color: var(--muted); }
+  .board { display: grid; gap: var(--s-6); padding-block: var(--s-2) var(--s-4); }
+  h3 { display: flex; align-items: baseline; justify-content: space-between; gap: var(--s-3); margin: 0 0 var(--s-4); padding-bottom: var(--s-2); border-bottom: 2px solid var(--ink); font: var(--display-weight) var(--fs-md)/1.1 var(--font-display); letter-spacing: var(--display-tracking); text-transform: uppercase; color: var(--ink); }
+  .tally { font: 800 var(--fs-xs)/1 var(--font-ui); letter-spacing: 0; font-variant-numeric: tabular-nums; color: var(--forest); }
+  ul { list-style: none; margin: 0; padding: 0; }
+  /* Collés : trois de front sur mobile, qui se chevauchent un peu ; plus d'air sur ordinateur. */
+  .stuck-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(6.25rem, 1fr)); gap: var(--s-4) 0; padding-inline: 4px; }
+  @media (min-width: 56.25rem) { .stuck-list { grid-template-columns: repeat(auto-fill, minmax(8.5rem, 1fr)); } }
+  .todo-h { display: flex; align-items: center; gap: 6px; margin: var(--s-5) 0 var(--s-1); font: 700 var(--fs-xs)/1 var(--font-ui); color: var(--muted); }
+  .stuck-list + .todo-h { padding-top: var(--s-4); border-top: 1px dashed color-mix(in oklab, var(--ink) 30%, transparent); }
+  h3 + .todo-h { margin-top: 0; }
+  .todo { display: grid; grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr)); column-gap: var(--s-4); }
+  .todo li + li { border-top: 1px solid color-mix(in oklab, var(--ink) 12%, transparent); }
+  @media (min-width: 56.25rem) { .todo li + li { border-top: 0; } .todo li { border-bottom: 1px solid color-mix(in oklab, var(--ink) 12%, transparent); } }
+  /* Repli façon carte du kit : filet, papier, toute la ligne cliquable, chevron qui tourne. */
+  .more-todo { margin-top: var(--s-3); border: var(--rule); background: var(--paper); }
+  .more-todo summary { display: flex; align-items: center; justify-content: space-between; gap: var(--s-2); min-height: var(--tap); padding: var(--s-2) var(--s-3); font: 700 var(--fs-sm)/1.2 var(--font-ui); cursor: pointer; list-style: none; }
+  .more-todo summary::-webkit-details-marker { display: none; }
+  .more-todo summary:hover { background: color-mix(in oklab, var(--ink) 6%, var(--paper)); }
+  .more-todo summary:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+  .more-todo summary :global(.icon) { flex: none; transition: rotate .2s var(--ease-out); }
+  .more-todo[open] summary :global(.icon) { rotate: 180deg; }
+  .more-todo[open] summary { border-bottom: var(--rule); }
+  .more-todo > .todo { padding-inline: var(--s-3); }
+  @media (prefers-reduced-motion: reduce) { .more-todo summary :global(.icon) { transition: none; } }
+  .shop-cta { display: flex; align-items: center; gap: var(--s-2); margin: 0; min-height: var(--tap); font-weight: 700; }
+  .empty { display: grid; justify-items: center; gap: var(--s-3); text-align: center; padding: var(--s-2) 0; }
+  .empty img { width: 132px; height: auto; }
+  .empty p { margin: 0; max-width: 30ch; font-size: var(--fs-sm); }
 </style>

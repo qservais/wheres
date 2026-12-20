@@ -7,9 +7,11 @@ interface Props {
   n: number;
   /** Titre pour les lecteurs d'écran seulement (la page d'identité n'a pas de bandeau). */
   hideTitle?: boolean;
+  /** « crema » : pages de stickers, papier clair uni (sans taches ni vieillissement), même bord de page et même reliure. */
+  paper?: 'aged' | 'crema';
   class?: string;
 }
-const { id, title, n, hideTitle = false, class: cls } = Astro.props;
+const { id, title, n, hideTitle = false, paper = 'aged', class: cls } = Astro.props;
 
 // Bords usés : un contour légèrement irrégulier, toujours le même pour un folio donné.
 let s = n * 7919;
@@ -21,7 +23,7 @@ for (let x = 100; x >= 0; x -= 5) pts.push(`${x}% calc(100% - ${(r() * 3).toFixe
 for (let y = 95; y >= 5; y -= 5) pts.push(`${(r() * 2.5).toFixed(1)}px ${y}%`);
 const style = `--edge:polygon(${pts.join(',')});--sx:${15 + Math.round(r() * 60)}%;--sy:${20 + Math.round(r() * 60)}%`;
 ---
-<section class:list={['leaf', n % 2 ? 'left' : 'right', cls]} id={id} aria-labelledby={`${id}-t`} style={style} data-leaf>
+<section class:list={['leaf', n % 2 ? 'left' : 'right', { crema: paper === 'crema' }, cls]} id={id} aria-labelledby={`${id}-t`} style={style} data-leaf>
   <div class="leaf-in">
     <div class="leaf-body" data-leaf-body>
       <h2 id={`${id}-t`} class:list={['leaf-t', { 'visually-hidden': hideTitle }]}>{title}</h2>
@@ -50,6 +52,8 @@ const style = `--edge:polygon(${pts.join(',')});--sx:${15 + Math.round(r() * 60)
     clip-path: var(--edge);
     color: var(--ink);
   }
+  /* Pages de stickers : papier clair uni (Crema relevé, comme le dos d’une planche), filet plus léger ; les stickers portent la page. */
+  .crema { --leaf: var(--paper-hi); --rule: color-mix(in oklab, var(--ink) 35%, var(--paper-hi)); background: var(--spine), var(--leaf); }
   /* Reliure côté intérieur : à droite pour une page de gauche (impaire), à gauche pour une page de droite. */
   .left { --spine: linear-gradient(to left, rgb(70 36 16 / .26), rgb(70 36 16 / .07) 3%, transparent 8%); }
   .right { --spine: linear-gradient(to right, rgb(70 36 16 / .26), rgb(70 36 16 / .07) 3%, transparent 8%); }

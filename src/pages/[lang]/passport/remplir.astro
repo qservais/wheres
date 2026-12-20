@@ -94,7 +94,7 @@ const self = `/${lang}/passport/remplir/${citySlug === 'liege' ? '' : `?ville=${
             <fieldset class="when">
               <legend>Quand ?</legend>
               <input type="month" name={`when-${c.id}`} min="2000-01" max={thisMonth} aria-label={`Mois de visite, ${c.name}`} data-month />
-              <label class="dunno"><input type="checkbox" checked data-dunno /> je ne sais plus</label>
+              <label class="dunno"><input type="checkbox" checked data-dunno /> Je ne sais plus</label>
             </fieldset>
           </li>
         ))}
@@ -175,14 +175,14 @@ const self = `/${lang}/passport/remplir/${citySlug === 'liege' ? '' : `?ville=${
 <style>
   .fill { padding-block: var(--s-4) calc(var(--s-8) + 60px); display: grid; gap: var(--s-4); }
   .head { display: grid; gap: var(--s-3); position: relative; }
+  .margin { position: absolute; top: 3.25rem; right: 0; display: grid; justify-items: end; gap: 2px; margin: 0; width: 9rem; text-align: right; }
+  .margin .hand { rotate: 3deg; }
+  .margin :global(.m-arrow) { width: 2rem; height: auto; order: 2; margin-right: 1.5rem; scale: -1 1; }
+  @media (max-width: 26rem) { .margin { position: static; justify-self: end; } .margin :global(.m-arrow) { display: none; } }
   .back { font-size: var(--fs-sm); font-weight: 600; min-height: var(--tap); display: inline-flex; gap: var(--s-2); align-items: center; justify-self: start; }
   h1 { font-size: var(--fs-xl); color: var(--forest); max-width: 12ch; }
   .lede, .honest { margin: 0; }
   .honest { font-size: var(--fs-sm); padding: var(--s-2) var(--s-3); border: 1px dashed var(--forest); color: var(--forest); }
-  .margin { position: absolute; top: 3.25rem; right: 0; display: grid; justify-items: end; gap: 2px; margin: 0; width: 9rem; text-align: right; }
-  .margin .hand { rotate: 4deg; }
-  .margin :global(.m-arrow) { width: 2rem; order: 2; margin-right: 1.5rem; scale: -1 1; }
-  @media (max-width: 26rem) { .margin { position: static; justify-self: end; } .margin :global(.m-arrow) { display: none; } }
 
   .search { display: flex; align-items: center; gap: var(--s-2); padding-inline: var(--s-3); border: var(--rule); background: var(--paper-hi); }
   .search input { flex: 1; min-height: var(--tap); border: 0; background: transparent; font: inherit; font-size: 1rem; color: var(--ink); }
@@ -198,7 +198,7 @@ const self = `/${lang}/passport/remplir/${citySlug === 'liege' ? '' : `?ville=${
   .media { position: relative; display: block; aspect-ratio: 1; overflow: hidden; background: var(--ink); container-type: inline-size; border-bottom: var(--rule); }
   .media img { width: 100%; height: 100%; object-fit: cover; transition: filter .2s ease; }
   .fallback { position: absolute; inset: 0; display: flex; align-items: flex-end; padding: var(--s-3); }
-  .fallback span { font-family: var(--font-editorial); text-transform: uppercase; line-height: .88; font-size: clamp(1.5rem, 14cqi, 2.5rem); overflow-wrap: anywhere; hyphens: auto; }
+  .fallback span { font-family: var(--font-display); font-weight: var(--display-weight); text-transform: uppercase; line-height: 1; font-size: clamp(1rem, 9cqi, 1.625rem); overflow-wrap: anywhere; hyphens: auto; }
   .fallback.forest { background: var(--forest); color: var(--paper); }
   .fallback.orange { background: var(--orange); color: var(--ink); }
   .fallback.ink { background: var(--ink); color: var(--paper); }
@@ -215,14 +215,15 @@ const self = `/${lang}/passport/remplir/${citySlug === 'liege' ? '' : `?ville=${
   .card:has(.pick:checked) .inked { opacity: 1; color: var(--orange-text); animation: ink .32s var(--ease-out) both; }
   .card:has(.pick:checked) .media img { filter: grayscale(.6) contrast(1.05); }
   .item:has(.pick:checked) { outline: 3px solid var(--ink); outline-offset: -1px; }
-  .have .tag::before { content: '✓ '; }
+  /* Coche du kit (wc-check) en masque, à la couleur du texte : pas de glyphe Unicode. */
+  .have .tag::before { content: ''; display: inline-block; width: 1.1em; height: 1.1em; margin-right: .3em; vertical-align: -.2em; background: currentColor; mask: url('/brand/icons/check.svg') center / contain no-repeat; }
   @keyframes ink { from { opacity: 0; scale: 1.9; rotate: -2deg; } 60% { opacity: 1; scale: .94; } to { scale: 1; } }
 
   .when { display: none; min-width: 0; margin: 0; padding: var(--s-2) var(--s-3) var(--s-3); border: 0; border-top: 1px dashed var(--ink); gap: var(--s-2); }
   .item:has(.pick:checked) .when { display: grid; }
   .when legend { float: left; padding: 0; font-size: var(--fs-xs); font-weight: 700; }
   .when input[type='month'] { width: 100%; min-width: 0; min-height: var(--tap); padding: 0 var(--s-2); font: inherit; font-size: 1rem; color: var(--ink); background: var(--paper-hi); border: var(--rule); border-radius: 0; }
-  .dunno { display: flex; align-items: center; gap: var(--s-2); min-height: var(--tap); font: 400 1.25rem/1 var(--font-hand); color: var(--orange-text); }
+  .dunno { display: flex; align-items: center; gap: var(--s-2); min-height: var(--tap); font-size: var(--fs-sm); font-weight: 600; }
   .dunno input { width: 20px; height: 20px; accent-color: var(--forest); margin: 0; }
   .none { margin: 0; }
 

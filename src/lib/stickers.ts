@@ -1,6 +1,7 @@
 // Registre de la Sticker Library (48 SVG 512 × 512 dans public/brand/stickers/), généré depuis son manifest.json.
 // `id` est la clé graphique stable. `integrationStatus` est une intention éditoriale, jamais une règle de déblocage :
 // seules les correspondances de BADGE_STICKERS, vers des badges réels de src/domain/badges.ts, sont actives.
+// Les stickers de la boutique (prix dans src/domain/shop.ts, STICKER_PRICES) s'échangent contre des woffees.
 export const STICKERS = [
   { id: "first-sip", name: "First Sip", file: "stickers/01-first-sip.svg", series: "A — Passeport & Liège", category: "milestone", integrationStatus: "once_first_confirmed" },
   { id: "bronze-5", name: "5 Cafés · Bronze", file: "stickers/02-bronze-5.svg", series: "A — Passeport & Liège", category: "milestone", integrationStatus: "threshold_candidate_5" },
@@ -78,7 +79,29 @@ export const BADGE_STICKERS: Record<string, StickerId> = {
   'theme:liege:torrefaction': 'torrefie',
   'theme:liege:brunch': 'brunch',
   'theme:liege:matcha': 'matcha-club',
+  'theme:liege:filtre': 'bons-filtres',
+  'carnet-complet:liege': 'carnet-complet',
+  // Règles v3 : bienvenue, habitudes, voyage, avis.
+  'bonjour-cafe': 'bonjour-cafe',
+  'premier-tampon': 'premier-tampon',
+  'jy-retourne': 'jy-retourne',
+  'cafe-prefere': 'cafe-prefere',
+  'new-city': 'new-city',
+  'three-cities': 'three-cities',
+  'explorer-100': 'explorer-100',
+  'tour-liege': 'tour-liege',
+  'hors-sentiers': 'hors-sentiers',
+  'weekend-cafe': 'weekend-cafe',
+  specialite: 'specialite',
+  'grand-bonheur': 'grand-bonheur',
+  'one-more': 'one-more',
 };
+
+/** Moment de confirmation (« Tamponné ! » après une visite confirmée), jamais un badge. */
+export const CONFIRMED_VISIT_STICKER: StickerId = 'tamponne';
+
+/** Pas encore activés : aucune règle, aucun prix. belgium-club attend 3 villes belges ; cafes-matin exigerait l'heure de visite (non stockée). */
+export const SOON_STICKERS: readonly StickerId[] = ['belgium-club', 'cafes-matin'];
 
 /** Écran « ville complétée » (CityComplete), par slug de ville. */
 export const CITY_COMPLETE_STICKERS: Record<string, StickerId> = { liege: 'city-complete-liege' };

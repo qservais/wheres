@@ -7,7 +7,7 @@ const path = Astro.url.pathname;
 const view = Astro.url.searchParams.get('vue');
 
 const tabs: { key: string; icon: IconName; label: string; href: string; active: boolean }[] = [
-  { key: 'explore', icon: 'compass', label: 'Explorer', href: `/${lang}/explore/`,
+  { key: 'explore', icon: 'explore', label: 'Explorer', href: `/${lang}/explore/`,
     active: path.startsWith(`/${lang}/explore/`) && view !== 'carte' },
   { key: 'map', icon: 'map', label: 'Carte', href: `/${lang}/explore/?vue=carte`,
     active: path.startsWith(`/${lang}/explore/`) && view === 'carte' },
@@ -15,7 +15,11 @@ const tabs: { key: string; icon: IconName; label: string; href: string; active: 
   { key: 'profile', icon: 'profile', label: 'Profil', href: `/${lang}/profil/`, active: path.startsWith(`/${lang}/profil/`) },
 ];
 ---
-<nav class="tabbar" aria-label="Navigation principale">
+<!-- Barre flottante : elle se replie en grain de café quand on descend, se rouvre quand on remonte ou qu'on touche le grain. -->
+<nav class="tabbar" aria-label="Navigation principale" data-tabbar>
+  <button type="button" class="bean" data-tabbar-open aria-label="Ouvrir la navigation" tabindex="-1">
+    <Icon name="bean" size={26} />
+  </button>
   <ul>
     {tabs.map((t) => (
       <li>
@@ -28,28 +32,87 @@ const tabs: { key: string; icon: IconName; label: string; href: string; active: 
   </ul>
 </nav>
 
+<script>
+  const bar = document.querySelector<HTMLElement>('[data-tabbar]');
+  const open = bar?.querySelector<HTMLButtonElement>('[data-tabbar-open]');
+  if (bar && open) {
+    let lastY = scrollY;
+    let ticking = false;
+    const setCollapsed = (on: boolean) => {
+      if (bar.classList.contains('is-collapsed') === on) return;
+      bar.classList.toggle('is-collapsed', on);
+      open.tabIndex = on ? 0 : -1;
+      bar.querySelectorAll('a').forEach((a) => (a.tabIndex = on ? -1 : 0));
+    };
+    addEventListener('scroll', () => {
+      if (ticking) return;
+      ticking = true;
+      requestAnimationFrame(() => {
+        const y = scrollY;
+        const dy = y - lastY;
+        // Seuil de 8 px pour ignorer les micro-mouvements du doigt ; toujours ouverte en haut de page.
+        if (y < 80) setCollapsed(false);
+        else if (dy > 8) setCollapsed(true);
+        else if (dy < -8) setCollapsed(false);
+        if (Math.abs(dy) > 8) lastY = y;
+        ticking = false;
+      });
+    }, { passive: true });
+    open.addEventListener('click', () => { setCollapsed(false); bar.querySelector<HTMLElement>('[aria-current="page"], a')?.focus(); });
+    bar.addEventListener('focusin', (e) => { if (e.target !== open) setCollapsed(false); });
+  }
+</script>
+
 <style>
   .tabbar {
-    position: fixed; inset: auto 0 0 0; z-index: 50;
-    background: var(--paper); border-top: var(--rule);
-    padding-bottom: env(safe-area-inset-bottom);
+    --bar-h: var(--tabbar-h);
+    --gap: 12px;
+    position: fixed; z-index: 50;
+    left: 50%; bottom: calc(var(--gap) + env(safe-area-inset-bottom));
+    translate: -50% 0;
+    width: min(calc(100vw - 2 * var(--gap)), 26rem); height: var(--bar-h);
+    padding: 6px;
+    background: color-mix(in oklab, var(--ink) 88%, transparent);
+    -webkit-backdrop-filter: blur(14px) saturate(1.4); backdrop-filter: blur(14px) saturate(1.4);
+    border: 1px solid color-mix(in oklab, var(--paper) 14%, transparent);
+    border-radius: 999px;
+    color: var(--paper);
+    overflow: hidden;
     view-transition-name: tabbar;
+    transition: width .42s cubic-bezier(.32, .72, 0, 1), border-radius .42s cubic-bezier(.32, .72, 0, 1), background-color .3s ease;
   }
-  ul { list-style: none; margin: 0 auto; padding: 0; max-width: 40rem; display: grid; grid-template-columns: repeat(4, 1fr); }
-  li + li { border-left: var(--rule); }
+  ul {
+    list-style: none; margin: 0; padding: 0; height: 100%;
+    display: grid; grid-template-columns: repeat(4, 1fr); gap: 2px;
+    transition: opacity .2s ease, scale .3s cubic-bezier(.32, .72, 0, 1);
+  }
   a {
-    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px;
-    min-height: var(--tabbar-h); color: var(--ink);
-    font-size: 0.75rem; font-weight: 700; text-decoration: none;
-    transition: background-color .12s ease, color .12s ease;
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
+    height: 100%; border-radius: 999px; color: inherit;
+    font-size: 0.6875rem; font-weight: 700; text-decoration: none; white-space: nowrap;
+    transition: background-color .15s ease;
   }
-  a:hover { background: color-mix(in oklab, var(--ink) 8%, var(--paper)); }
+  a[aria-current='page'] { background: color-mix(in oklab, var(--paper) 18%, transparent); }
   a:active { background: var(--orange); }
-  a[aria-current='page'] { background: var(--ink); color: var(--paper); }
-  a[aria-current='page'] span { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: .25em; text-decoration-color: var(--tomate); }
+  @media (hover: hover) { a:hover:not([aria-current='page']) { background: color-mix(in oklab, var(--paper) 9%, transparent); } }
+  a:focus-visible, .bean:focus-visible { outline: 2px solid var(--paper); outline-offset: -4px; }
+
+  .bean {
+    position: absolute; inset: 0; display: grid; place-items: center;
+    border: 0; padding: 0; background: none; color: var(--paper); cursor: pointer;
+    opacity: 0; scale: .6; pointer-events: none;
+    transition: opacity .2s ease, scale .35s cubic-bezier(.32, .72, 0, 1);
+  }
+
+  /* Replié : la pilule se resserre en rond autour du grain. */
+  .tabbar.is-collapsed { width: var(--bar-h); background: var(--ink); }
+  .is-collapsed ul { opacity: 0; scale: .85; pointer-events: none; }
+  .is-collapsed .bean { opacity: 1; scale: 1; pointer-events: auto; transition-delay: .12s; }
+
+  @media (prefers-reduced-motion: reduce) {
+    .tabbar, ul, .bean { transition-duration: .01ms; transition-delay: 0s; }
+  }
   @media (min-width: 64rem) {
-    .tabbar { inset: auto 50% var(--s-4) auto; transform: translateX(50%); border: var(--rule); padding-bottom: 0; }
-    ul { width: 28rem; }
-    a { min-height: 56px; }
+    .tabbar { bottom: var(--s-4); width: 26rem; }
   }
 </style>

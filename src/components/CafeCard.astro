@@ -30,7 +30,7 @@ const vt = morph ? `view-transition-name: cafe-${cafe.slug}` : undefined;
       ) : (
         <span class:list={['fallback', tone]} aria-hidden="true"><span>{display.main}</span></span>
       )}
-      {visited && <span class="stamp"><Icon name="check-circle" size={20} /><span class="visually-hidden">Déjà visité</span></span>}
+      {visited && <span class="stamp"><Icon name="check" size={16} /><span aria-hidden="true">Visité</span><span class="visually-hidden">Déjà visité</span></span>}
     </span>
     <span class="body">
       <span class="name" style={morph ? `view-transition-name: cafe-name-${cafe.slug}` : undefined}>
@@ -60,16 +60,18 @@ const vt = morph ? `view-transition-name: cafe-${cafe.slug}` : undefined;
 
   .fallback { position: absolute; inset: 0; display: flex; align-items: flex-end; padding: var(--s-3); overflow: hidden; }
   .fallback span {
-    font-family: var(--font-editorial); text-transform: uppercase; line-height: .88;
-    font-size: clamp(1.75rem, 9cqi, 3rem); overflow-wrap: anywhere; hyphens: auto;
+    font-family: var(--font-display); font-weight: var(--display-weight); text-transform: uppercase; line-height: 1;
+    font-size: clamp(1.25rem, 7cqi, 2.25rem); overflow-wrap: anywhere; hyphens: auto;
   }
   .fallback.forest { background: var(--forest); color: var(--paper); }
   .fallback.orange { background: var(--orange); color: var(--ink); }
   .fallback.ink { background: var(--ink); color: var(--paper); }
 
+  /* Visité : pastille Cardamome du kit (comme le marqueur carte visité), coche wc-check + libellé ; picto ET texte. */
   .stamp {
-    position: absolute; top: 8px; left: 8px; display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50%;
-    background: var(--forest); color: var(--paper); outline: 2px solid var(--paper); rotate: -10deg;
+    position: absolute; top: 0; left: 0; display: inline-flex; align-items: center; gap: 4px; padding: 5px 8px 5px 6px;
+    background: var(--cardamome); color: var(--paper); border-right: 1px solid var(--paper); border-bottom: 1px solid var(--paper);
+    font: 700 0.75rem/1 var(--font-ui);
   }
   .like { position: absolute; top: 0; right: 0; z-index: 1; }
   .like:empty { display: none; }
@@ -97,7 +99,6 @@ const vt = morph ? `view-transition-name: cafe-${cafe.slug}` : undefined;
   .row .hit { grid-template-columns: 7.5rem 1fr; min-height: 7.5rem; }
   .row .media { border-right: var(--rule); container-type: inline-size; }
   .row .body { align-content: center; }
-  .row .fallback span { font-size: 1.25rem; }
-  .row .stamp { width: 32px; height: 32px; top: 6px; left: 6px; }
+  .row .fallback span { font-size: 1rem; }
   @media (min-width: 48rem) { .row .hit { grid-template-columns: 10rem 1fr; } }
 </style>

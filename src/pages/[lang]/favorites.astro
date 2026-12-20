@@ -40,7 +40,7 @@ const self = `/${lang}/favorites/`;
               <span>{f.cafeAddress}, {f.cityName}</span>
               {f.cafeStatus === 'temp_closed' && <span class="pill">Temporairement fermé</span>}
               {f.cafeStatus === 'closed' && <span class="pill">Fermé</span>}
-              {visited.has(f.cafeId) && <span class="pill ok"><Icon name="check-circle" size={16} />Visité</span>}
+              {visited.has(f.cafeId) && <span class="pill ok"><Icon name="check" size={16} />Visité</span>}
             </a>
             <form method="post" action="/api/favorites/">
               <input type="hidden" name="cafeId" value={f.cafeId} />

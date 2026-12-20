@@ -5,16 +5,18 @@ import Base from '../../layouts/Base.astro';
 import PassportStats from '../../components/PassportStats.astro';
 import PassportPage from '../../components/PassportPage.astro';
 import Eyelet from '../../components/Eyelet.astro';
-import BadgeStamp from '../../components/BadgeStamp.astro';
 import Stamp from '../../components/Stamp.astro';
 import { requireUser } from '../../auth/guards';
 import { getDb } from '../../db/client';
 import { cities, collections, countries, user as users } from '../../db/schema';
 import BadgeBoard from '../../components/BadgeBoard.astro';
-import RansomTitle from '../../components/RansomTitle.astro';
+import NextSticker from '../../components/NextSticker.astro';
+import StickerPick from '../../components/StickerPick.astro';
+import Icon from '../../components/Icon.astro';
 import Scribble from '../../components/Scribble.astro';
 import { evaluateBadges, listUserBadges } from '../../domain/badges';
-import { myRedemptions } from '../../domain/shop';
+import { myRedemptions, myStickers } from '../../domain/shop';
+import { stickerById, type StickerId } from '../../lib/stickers';
 import { ledger } from '../../domain/woffees';
 import { listVisits } from '../../domain/collection';
 import { isPublishedLang } from '../../lib/i18n';
@@ -25,7 +27,7 @@ const user = requireUser(Astro);
 const db = getDb(env);
 
 const { progress, info } = await evaluateBadges(db, user.id); // attribue d'abord, puis on lit
-const [history, held, refCities, entries, redemptions] = await Promise.all([
+const [history, held, refCities, entries, redemptions, shopBought] = await Promise.all([
   listVisits(db, user.id),
   listUserBadges(db, user.id),
   db.select({ slug: cities.slug, name: cities.nameFr, countrySlug: countries.slug, country: countries.nameFr })
@@ -33,6 +35,7 @@ const [history, held, refCities, entries, redemptions] = await Promise.all([
     .where(and(eq(collections.kind, 'city_reference'), eq(cities.status, 'published'))),
   ledger(db, user.id),
   myRedemptions(db, user.id),
+  myStickers(db, user.id),
 ]);
 const pub = await db.select({ handle: users.handle, profilePublic: users.profilePublic }).from(users).where(eq(users.id, user.id)).get();
 
@@ -89,6 +92,9 @@ const shortDate = (d: Date) => d.toLocaleDateString('fr-BE', { day: '2-digit', m
 const ovalDate = (v: { visitedOn: string; retro: string | null }) => v.retro === 'unknown' ? 'DATE INCONNUE'
   : new Date(`${v.visitedOn}T12:00:00Z`).toLocaleDateString('fr-BE', v.retro === 'month' ? { month: 'long', year: 'numeric' } : { day: '2-digit', month: 'short', year: 'numeric' }).toUpperCase();
 const fillHref = `/${lang}/passport/remplir/`;
+const shopHref = `/${lang}/boutique/#stickers`;
+// Stickers de la boutique : les 6 derniers échangés, pour l'aperçu de collection.
+const shopRecent = shopBought.filter((b) => stickerById(b.stickerId as StickerId)).slice(-6).reverse();
 
 // Page d'identité : chaque champ vient du compte ou des visites.
 const surname = rest.join(' ');
@@ -101,18 +107,11 @@ const memberNo = String(fnv(`membre:${user.id}`) % 1e8).padStart(8, '0').replace
 const issued = new Date(user.createdAt).toLocaleDateString('fr-BE', { day: '2-digit', month: '2-digit', year: 'numeric', timeZone: 'Europe/Brussels' }).replace(/\//g, '.');
 const stickerCount = held.filter((b) => info[b.badgeId]).length;
 
-// Identifications récentes : les derniers stickers collés, dans une grille de 9 cases.
+// Aperçu de collection : les 6 derniers stickers collés, le compte et le prochain à gagner.
+const stickerTotal = Object.keys(info).length;
+const awarded = Object.fromEntries(held.map((b) => [b.badgeId, b.awardedAt]));
 const recent = [...held].filter((b) => info[b.badgeId])
-  .sort((a, b) => +new Date(b.awardedAt) - +new Date(a.awardedAt)).slice(0, 9)
-  .map((b) => {
-    const i = info[b.badgeId];
-    const ville = i.family === 'ville';
-    const title = ville ? (i.city ?? i.name) : i.name;
-    const sub = ville ? i.name : i.family === 'voyage' ? '' : (i.city ?? '');
-    const h = fnv(b.badgeId);
-    return { id: b.badgeId, i, title, sub, peel: h % 3 === 1, dx: (h >> 3) % 9 - 4, dy: (h >> 7) % 9 - 4, label: `${ville ? `${title}, palier ${sub}` : sub ? `${title}, ${sub}` : title} : obtenu` };
-  });
-const cells = Array.from({ length: 9 }, (_, k) => recent[k]);
+  .sort((a, b) => +new Date(b.awardedAt) - +new Date(a.awardedAt)).slice(0, 6);
 
 const pages = [
   { id: 'p-identite', label: 'Identité' },
@@ -182,16 +181,9 @@ const pages = [
               <div class="valid">
                 <svg class="vstamp" viewBox="0 0 120 120" width="96" height="96" role="img" aria-label={`Validé le ${issued}`}>
                   <defs>
-                    <filter id="vs-ink" x="-5%" y="-5%" width="110%" height="110%">
-                      <feTurbulence type="fractalNoise" baseFrequency="0.9" numOctaves="2" seed="11" result="n" />
-                      <feDisplacementMap in="SourceGraphic" in2="n" scale="1.6" result="d" />
-                      <feTurbulence type="fractalNoise" baseFrequency="0.14" numOctaves="2" seed="5" result="m" />
-                      <feColorMatrix in="m" type="matrix" values="0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 -9 6.6" result="holes" />
-                      <feComposite in="d" in2="holes" operator="in" />
-                    </filter>
                     <path id="vs-top" d="M23 60a37 37 0 0 1 74 0" />
                   </defs>
-                  <g filter="url(#vs-ink)" fill="currentColor" stroke="currentColor">
+                  <g fill="currentColor" stroke="currentColor">
                     <circle cx="60" cy="60" r="55" fill="none" stroke-width="3.5" />
                     <circle cx="60" cy="60" r="49" fill="none" stroke-width="1" />
                     <text font-size="9" font-weight="700" letter-spacing="1.6" text-anchor="middle" stroke="none"><textPath href="#vs-top" startOffset="50%">WHERE’S COFFEE?</textPath></text>
@@ -207,24 +199,40 @@ const pages = [
           </div>
         </PassportPage>
 
-        <PassportPage id="p-collection" title="Identifications récentes" n={2}>
-          <ul class="slots" role="list">
-            {cells.map((c, k) => (
-              <li class:list={['slot', { filled: c, peel: c?.peel }]}>
-                {c
-                  ? <span class="stuck" style={`--dx:${c.dx}px;--dy:${c.dy}px`}><BadgeStamp id={c.id} title={c.title} sub={c.sub} family={c.i.family} held size={112} label={c.label} seenKey={c.id} /></span>
-                  : k === recent.length && <span class="hand next-slot" aria-hidden="true">la suivante ?</span>}
-              </li>
-            ))}
-          </ul>
-          {recent.length === 0 ? (
+        <PassportPage id="p-collection" title="Collection de stickers" n={2} paper="crema">
+          <p class="tally"><strong>{stickerCount}</strong> {stickerCount > 1 ? 'stickers' : 'sticker'} sur {stickerTotal}</p>
+          <span class="tally-bar" aria-hidden="true"><span style={`width:${Math.round((stickerCount / Math.max(1, stickerTotal)) * 100)}%`}></span></span>
+          {recent.length > 0 ? (
+            <>
+              <h3 class="sub-h">Derniers collés</h3>
+              <ul class="recent" role="list">
+                {recent.map((b) => (
+                  <li><StickerPick id={b.badgeId} info={info[b.badgeId]} held p={progress[b.badgeId]} awardedAt={b.awardedAt} seenKey={b.badgeId} /></li>
+                ))}
+              </ul>
+            </>
+          ) : (
             <div class="invite">
+              <img src="/brand/mascots/08-collection.svg" alt="" width="256" height="256" loading="lazy" />
               <p>Aucun sticker collé pour l’instant. Le premier arrive avec votre première visite consignée.</p>
               <a class="btn btn-forest" href={fillHref}>Remplir avec mes visites passées</a>
             </div>
-          ) : (
-            <a class="more" href="#p-planche" data-go="5">Voir toute la collection</a>
           )}
+          <NextSticker progress={progress} info={info} held={heldIds} />
+          {shopRecent.length > 0 ? (
+            <>
+              <h3 class="sub-h shop-h">Boutique</h3>
+              <ul class="recent" role="list">
+                {shopRecent.map((b) => {
+                  const st = stickerById(b.stickerId as StickerId);
+                  return <li><StickerPick id={`boutique:${b.stickerId}`} info={{ name: st.name, description: 'Échangé contre des woffees à la boutique.', family: 'boutique' }} held art={st} awardedAt={b.createdAt} seenKey={`boutique:${b.stickerId}`} /></li>;
+                })}
+              </ul>
+            </>
+          ) : (
+            <p class="shop-cta"><Icon name="shopping-bag" size={20} /><a href={shopHref}>Échange tes woffees contre des stickers</a></p>
+          )}
+          <a class="more" href="#p-planche" data-go="5">Voir toute la planche<span aria-hidden="true">&nbsp;→</span></a>
         </PassportPage>
 
         <PassportPage id="p-visas" title="Visas" n={3}>
@@ -316,10 +324,11 @@ const pages = [
           </ul>
         </PassportPage>
 
-        <PassportPage id="p-planche" title="Toute la collection" n={6}>
-          <RansomTitle text="Timbres" as="h3" />
-          <div data-badge-slot><BadgeBoard progress={progress} info={info} held={heldIds} /></div>
-          <p class="rule">Chaque café compte une fois. Le timbre Local Legend demande des visites confirmées sur place. Chaque timbre obtenu rapporte 50 woffees.</p>
+        <PassportPage id="p-planche" title="La planche" n={6} paper="crema">
+          <p class="tally"><strong>{stickerCount}</strong> {stickerCount > 1 ? 'stickers' : 'sticker'} sur {stickerTotal}</p>
+          <span class="tally-bar" aria-hidden="true"><span style={`width:${Math.round((stickerCount / Math.max(1, stickerTotal)) * 100)}%`}></span></span>
+          <div data-badge-slot><BadgeBoard progress={progress} info={info} held={heldIds} awarded={awarded} fillHref={fillHref} shop={shopBought} shopHref={shopHref} /></div>
+          <p class="rule">Chaque café compte une fois. Le sticker Local Legend demande des visites confirmées sur place. Chaque sticker obtenu rapporte 50 woffees.</p>
         </PassportPage>
       </div>
     </div>
@@ -402,7 +411,8 @@ const pages = [
 </script>
 
 <style>
-  .passport { --font-type: 'American Typewriter', 'Courier New', monospace; max-width: 40rem; margin: 0 auto; padding: var(--s-4) var(--s-3) var(--s-7); display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s-4); }
+  /* Champs « tapés » : Inter à chasse fixe des chiffres, pas de fonte machine à écrire hors système. */
+  .passport { --font-type: var(--font-ui);max-width: 40rem; margin: 0 auto; padding: var(--s-4) var(--s-3) var(--s-7); display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s-4); }
   @media (min-width: 56.25rem) { .passport { max-width: 68rem; padding-inline: var(--s-5); } }
 
   .cover {
@@ -410,10 +420,10 @@ const pages = [
     background: var(--forest); color: var(--paper); padding: var(--s-4) var(--s-5);
     box-shadow: inset 0 0 0 6px var(--forest), inset 0 0 0 7px color-mix(in oklab, var(--paper) 45%, var(--forest));
   }
-  .cover h1 { color: var(--paper); font-size: clamp(2.25rem, 1.5rem + 3.5vw, 3.25rem); line-height: .92; margin: 0; }
+  .cover h1 { color: var(--paper); font-size: clamp(2.25rem, 1.5rem + 3.5vw, 3.25rem); line-height: 1.02; margin: 0; }
   .cover-note { grid-column: 1 / -1; display: flex; align-items: center; gap: var(--s-2); justify-content: flex-end; margin: 0; }
-  .cover-note .hand { color: var(--paper); font-size: 1.375rem; }
-  .cover-note :global(.cover-star) { width: 1.5rem; height: auto; flex: none; color: var(--orange); }
+  .cover-note .hand { color: var(--paper); }
+  .cover-note :global(.cover-star) { width: 1.5rem; height: auto; flex: none; }
   .cover-note :global(.cover-star path) { fill-opacity: .85; }
   .seal {
     width: 60px; height: 60px; border-radius: 50%; display: grid; place-items: center;
@@ -440,7 +450,6 @@ const pages = [
   }
 
   /* Le carnet : bande horizontale aimantée page par page (double page sur ordinateur). */
-  .book-wrap { filter: drop-shadow(0 2px 1px rgb(20 20 16 / .12)) drop-shadow(0 10px 18px rgb(20 20 16 / .14)); }
   .book {
     display: flex; overflow-x: auto; overflow-y: hidden; scroll-snap-type: x mandatory; overscroll-behavior-x: contain;
     scrollbar-width: none; align-items: stretch; transition: height .25s var(--ease-out);
@@ -460,10 +469,10 @@ const pages = [
   .fields dd.lc { text-transform: none; }
   .dotted div { border-bottom: 1px dotted var(--rule, currentColor); padding-bottom: 2px; }
   .dotted dd { margin-left: auto; color: var(--stamp-violet); }
-  .idp { --stamp-violet: color-mix(in oklab, var(--sticker-blue) 50%, var(--stamp-voyage)); }
+  .idp { --stamp-violet: var(--cobalt); } /* encre de tampon : Cobalt du kit, pas un violet mélangé */
 
   .mid { display: grid; grid-template-columns: 7.5rem 1fr; gap: var(--s-3); align-items: start; }
-  .photo-id { position: relative; width: 7.5rem; aspect-ratio: 4 / 5; background: var(--paper-hi); box-shadow: 0 1px 2px rgb(20 20 16 / .3); rotate: -1deg; }
+  .photo-id { position: relative; width: 7.5rem; aspect-ratio: 4 / 5; background: var(--paper-hi); border: 1px solid var(--ink); rotate: -1deg; }
   .photo-id > img { width: 100%; height: 100%; object-fit: cover; display: block; filter: grayscale(1) contrast(1.18) brightness(1.03); border: 3px solid var(--paper-hi); box-sizing: border-box; }
   .no-photo { display: grid; place-items: center; height: 100%; border: 1px solid var(--rule, var(--ink)); box-sizing: border-box; }
   .no-photo img { width: 88px; height: auto; }
@@ -481,25 +490,25 @@ const pages = [
 
   .sign-row { display: grid; grid-template-columns: 1fr auto; align-items: end; border-top: 1px solid var(--rule, var(--ink)); }
   .sign { padding: var(--s-4) var(--s-2) 0 0; min-width: 0; }
-  .sig { margin: 0; min-height: 2.4rem; font: 400 clamp(1.5rem, 1.1rem + 1.4vw, 2rem)/1.1 var(--font-hand); color: var(--forest); border-bottom: 1.5px dotted currentColor; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; rotate: -2deg; }
+  .sig { margin: 0; min-height: 2.4rem; font: 400 clamp(1.125rem, .95rem + .8vw, 1.5rem)/1.2 var(--font-hand); color: var(--forest); border-bottom: 1.5px dotted currentColor; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; rotate: -2deg; }
   .sig-l { margin: var(--s-1) 0 0; font-size: 0.6875rem; letter-spacing: .1em; text-transform: uppercase; }
   .valid { display: grid; justify-items: center; gap: 2px; padding: var(--s-2) 0 0 var(--s-3); border-left: 1px solid var(--rule, var(--ink)); }
   .vstamp { color: var(--stamp-violet); rotate: -12deg; mix-blend-mode: multiply; opacity: .88; font-family: var(--font-ui); }
   .valid-l { font-size: 0.625rem; letter-spacing: .08em; text-transform: uppercase; }
   .mrz { margin: 0; padding-top: var(--s-2); border-top: 1px solid var(--rule, var(--ink)); font: 600 0.625rem/1.6 var(--font-type); letter-spacing: .08em; color: color-mix(in oklab, var(--ink) 75%, transparent); overflow: hidden; white-space: nowrap; }
 
-  /* Identifications récentes : grille tracée, stickers collés de travers, un coin parfois décollé. */
-  .slots { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, 1fr); border-top: 1px solid var(--rule, var(--ink)); border-left: 1px solid var(--rule, var(--ink)); }
-  .slot { position: relative; aspect-ratio: 1; display: grid; place-items: center; border-right: 1px solid var(--rule, var(--ink)); border-bottom: 1px solid var(--rule, var(--ink)); min-width: 0; }
-  .stuck { display: block; translate: var(--dx) var(--dy); width: 86%; }
-  .stuck :global(.badge-stamp) { width: 100%; height: auto; }
-  .peel .stuck :global(.badge-stamp:not(.stick)) {
-    transform: perspective(240px) rotate3d(1, -1, 0, 16deg); transform-origin: 30% 30%;
-    filter: drop-shadow(0 1.5px 1px rgb(20 20 16 / .28)) drop-shadow(4px 7px 6px rgb(20 20 16 / .2));
-  }
+  /* Aperçu de collection : compte, derniers stickers collés de travers, prochain à gagner. */
+  .tally { margin: 0; font: 700 var(--fs-sm)/1.2 var(--font-ui); }
+  .tally strong { font: var(--display-weight) 2.5rem/1 var(--font-display); letter-spacing: var(--display-tracking); color: var(--forest); margin-right: 2px; font-variant-numeric: tabular-nums; }
+  .tally-bar { display: block; height: 6px; margin: var(--s-2) 0 var(--s-5); background: color-mix(in oklab, var(--ink) 12%, transparent); }
+  .tally-bar > span { display: block; height: 100%; background: var(--forest); }
+  .sub-h { margin: 0 0 var(--s-3); font: 800 0.75rem/1.2 var(--font-ui); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+  .recent { list-style: none; margin: 0 0 var(--s-5); padding: 0 4px; display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--s-4) 0; }
+  .shop-h { margin-top: var(--s-5); }
+  .shop-cta { display: flex; align-items: center; gap: var(--s-2); margin: var(--s-4) 0 0; min-height: var(--tap); font-weight: 700; }
   :global(.leaf:not(.opened) .stick) { animation-play-state: paused; }
-  .next-slot { font-size: clamp(1.0625rem, .8rem + 1vw, 1.375rem); color: var(--forest); rotate: -8deg; text-align: center; line-height: 1; max-width: 88%; }
-  .invite { display: grid; gap: var(--s-3); justify-items: start; margin-top: var(--s-4); }
+  .invite img { width: 120px; height: auto; justify-self: center; }
+  .invite { display: grid; gap: var(--s-3); justify-items: start; margin-bottom: var(--s-5); }
   .invite p { margin: 0; }
   .more { display: inline-flex; min-height: var(--tap, 44px); align-items: center; margin-top: var(--s-3); font-weight: 700; }
   .links { list-style: none; margin: var(--s-4) 0 0; padding: 0; display: grid; }
@@ -522,9 +531,6 @@ const pages = [
   .cities .meter { width: 70%; }
 
   .rule { font-size: var(--fs-sm); margin: var(--s-4) 0 0; }
-  .leaf :global(.ransom) { margin-bottom: var(--s-4); --ransom-size: clamp(2rem, 1.6rem + 2vw, 2.5rem); }
-  /* La planche garde son quadrillage, mais sur le papier du carnet. */
-  [data-badge-slot] :global(.board) { padding-inline: 0; background-color: transparent; }
 
   /* Relevé façon livret d'épargne : colonnes réglées, montants alignés, solde tamponné. */
   .ledger { width: 100%; border-collapse: collapse; font-size: var(--fs-sm); font-variant-numeric: tabular-nums; }
@@ -552,7 +558,7 @@ const pages = [
   .v-meta { font-size: var(--fs-sm); }
   .chip { font-size: var(--fs-xs); font-weight: 700; padding: 2px 6px; border: 1px solid var(--ink); }
   .chip.confirmed { background: var(--forest); color: var(--paper); border-color: var(--forest); }
-  .chip.souvenir { font: 400 1.0625rem/1 var(--font-hand); color: var(--orange-text); border: 1px dashed var(--orange-text); padding: 3px 6px 1px; }
+  .chip.souvenir { color: var(--orange-text); border: 1px dashed var(--orange-text); }
   /* Souvenir : tampon plus pâle, encre délavée, pour le distinguer d'une visite du jour. */
   .retro .oval { border-style: dashed; opacity: .78; }
   .fill-cta { display: grid; gap: 2px; padding: var(--s-4); border: 2px dashed var(--forest); color: var(--forest); text-decoration: none; background: var(--paper-hi); }
@@ -562,7 +568,7 @@ const pages = [
   .fill-cta:hover span { color: var(--paper); }
   .fill-link { display: inline-flex; min-height: var(--tap); align-items: center; font-weight: 700; font-size: var(--fs-sm); margin-bottom: var(--s-2); }
   .note { margin: 0; font-size: var(--fs-sm); font-style: italic; }
-  .photo img { width: 96px; height: 96px; object-fit: cover; border: 6px solid white; box-shadow: 1px 1px 0 rgb(20 20 16 / .25); rotate: 2deg; }
+  .photo img { width: 96px; height: 96px; object-fit: cover; border: 6px solid var(--paper-hi); outline: 1px solid var(--ink); rotate: 2deg; }
   .empty { display: grid; gap: var(--s-3); justify-items: start; }
   .empty p { margin: 0; }
 </style>
