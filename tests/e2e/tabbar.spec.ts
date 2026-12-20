@@ -49,4 +49,31 @@ test.describe('Barre de navigation', () => {
     await expect(dock).not.toHaveClass(/is-collapsed/);
     expect(page.url()).toBe(url);
   });
+
+  test('Accueil → Explorer : la pastille suit l’onglet et garde son nom de transition', async ({ page }) => {
+    await page.goto('/fr/');
+    const nav = page.getByRole('navigation', { name: 'Navigation principale' });
+    await nav.getByRole('link', { name: 'Explorer' }).click();
+    await expect(page).toHaveURL(/\/fr\/explore\/$/);
+    const active = nav.locator('.tab.is-active');
+    await expect(active).toHaveCount(1);
+    await expect(active).toHaveText(/Explorer/);
+    await expect(active).toHaveCSS('view-transition-name', 'tab-pill');
+    // Une seule pastille nommée : un nom en double annulerait toute la transition.
+    expect(await page.evaluate(() => [...document.querySelectorAll('*')].filter((el) => getComputedStyle(el).viewTransitionName === 'tab-pill').length)).toBe(1);
+  });
+
+  test('onglet Carte : pointe vers /fr/carte/', async ({ page }) => {
+    await page.goto('/fr/explore/');
+    await expect(page.getByRole('navigation', { name: 'Navigation principale' }).getByRole('link', { name: 'Carte' })).toHaveAttribute('href', '/fr/carte/');
+  });
+
+  test('en-tête : Classement est une icône trophée avec un nom accessible', async ({ page }) => {
+    await page.goto('/fr/');
+    const link = page.getByRole('navigation', { name: 'Rubriques' }).getByRole('link', { name: 'Classement' });
+    await expect(link).toHaveAttribute('href', '/fr/classement/');
+    await expect(link).toHaveAttribute('title', 'Classement');
+    await expect(link.locator('use')).toHaveAttribute('href', /#wc-nav-trophy$/);
+    await expect(page.getByRole('navigation', { name: 'Rubriques' }).getByRole('link', { name: 'Boutique' })).toBeVisible();
+  });
 });

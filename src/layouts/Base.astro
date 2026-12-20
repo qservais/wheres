@@ -54,7 +54,29 @@ const og = new URL(ogImage ?? '/brand/og-default.png', Astro.site).href; // repl
     <script is:inline>
       // Arrivée par View Transition : la photo et le titre viennent de la carte, on saute leur masque d'entrée.
       addEventListener('pagereveal', (e) => { if (e.viewTransition) document.documentElement.dataset.vt = ''; });
+      // Seule la carte touchée porte un nom de transition : nommer toutes les cartes faisait voler 60 à 120 calques à chaque page.
+      const nameCard = (a) => {
+        document.querySelectorAll('[data-vt-name]').forEach((el) => (el.style.viewTransitionName = ''));
+        a?.closest('.card')?.querySelectorAll('[data-vt-name]').forEach((el) => (el.style.viewTransitionName = el.dataset.vtName));
+      };
+      addEventListener('click', (e) => nameCard(e.target.closest?.('.card a.hit')), true);
+      // Retour arrière vers une liste : la carte du café quitté reprend la photo.
+      addEventListener('pagereveal', (e) => {
+        const from = e.viewTransition && window.navigation?.activation?.navigationType === 'traverse' && navigation.activation.from?.url;
+        if (from) nameCard([...document.querySelectorAll('.card:has([data-vt-name]) a.hit')].find((a) => a.pathname === new URL(from).pathname));
+      });
     </script>
+    <script type="speculationrules" set:html={JSON.stringify({
+      prerender: [{
+        where: { and: [
+          { href_matches: '/*' },
+          { not: { href_matches: '/api/*' } },
+          { not: { href_matches: '/media/*' } },
+          { not: { selector_matches: '[download], [rel~=nofollow], [data-no-prerender]' } },
+        ] },
+        eagerness: 'moderate',
+      }],
+    })} />
     {jsonLd.map((d) => <script type="application/ld+json" set:html={JSON.stringify(d).replace(/</g, '\\u003c')} />)}
   </head>
   <body>
@@ -65,7 +87,7 @@ const og = new URL(ogImage ?? '/brand/og-default.png', Astro.site).href; // repl
         <img class="logo-mark" src="/brand/logos/mark-w-question.svg" alt="" width="160" height="120" />
       </a>
       <nav class="top-nav" aria-label="Rubriques">
-        <a href={`/${lang}/classement/`}>Classement</a>
+        <a class="icon-link" href={`/${lang}/classement/`} aria-label="Classement" title="Classement"><Icon name="nav-trophy" size={24} /></a>
         <a class="shop" href={`/${lang}/boutique/`}>Boutique</a>
       </nav>
       {user && (
@@ -185,6 +207,9 @@ const og = new URL(ogImage ?? '/brand/og-default.png', Astro.site).href; // repl
     font-size: var(--fs-sm); font-weight: 600; text-decoration: none;
   }
   .top-nav a:hover { text-decoration: underline; text-decoration-thickness: 2px; }
+  /* Classement : icône seule, cible de 44 px, même trait que la barre. */
+  .top-nav a.icon-link { justify-content: center; min-width: var(--tap); padding: 0; color: var(--ink); transition: scale .15s var(--ease-out); }
+  .top-nav a.icon-link:active { scale: .96; }
   .top-nav a:last-child { padding-right: 0; }
   .woffees a {
     display: inline-flex; align-items: center; gap: 6px; min-height: 32px; padding: 0 10px; margin-left: var(--s-1);

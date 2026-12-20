@@ -13,13 +13,10 @@ interface Props { lang: Lang; label?: string }
 const { lang, label } = Astro.props;
 const actions = Astro.slots.has('default');
 const path = Astro.url.pathname;
-const view = Astro.url.searchParams.get('vue');
 
 const tabs: { key: string; icon: IconName; label: string; href: string; active: boolean }[] = [
-  { key: 'explore', icon: 'nav-explore', label: 'Explorer', href: `/${lang}/explore/`,
-    active: path.startsWith(`/${lang}/explore/`) && view !== 'carte' },
-  { key: 'map', icon: 'nav-map', label: 'Carte', href: `/${lang}/explore/?vue=carte`,
-    active: path.startsWith(`/${lang}/explore/`) && view === 'carte' },
+  { key: 'explore', icon: 'nav-explore', label: 'Explorer', href: `/${lang}/explore/`, active: path.startsWith(`/${lang}/explore/`) },
+  { key: 'map', icon: 'nav-map', label: 'Carte', href: `/${lang}/carte/`, active: path.startsWith(`/${lang}/carte/`) },
   { key: 'passport', icon: 'nav-passport', label: 'Passeport', href: `/${lang}/passport/`, active: path.startsWith(`/${lang}/passport/`) },
   { key: 'profile', icon: 'nav-profile', label: 'Profil', href: `/${lang}/profil/`, active: path.startsWith(`/${lang}/profil/`) },
 ];
@@ -128,8 +125,14 @@ const Tag = actions ? 'div' : 'nav';
     height: 100%; min-width: 48px; margin: 0; padding: 0 12px;
     border: 0; border-radius: 999px; background: none; color: var(--ink); cursor: pointer;
     font: 800 1.1875rem/1 var(--font-ui); text-decoration: none; white-space: nowrap;
-    transition: grid-template-columns .32s var(--bubble), column-gap .32s var(--bubble), background-color .2s ease, color .2s ease;
+    transition: grid-template-columns .32s var(--bubble), column-gap .32s var(--bubble), background-color .2s ease, color .2s ease, scale .15s var(--ease-out);
   }
+  /* Retour au toucher, avant même la page suivante. */
+  .tabbar :global(:is(a, button).tab:not(:disabled):active) { scale: .96; }
+  /* La pastille a son propre nom : d'une page à l'autre, elle glisse de l'ancien onglet au nouveau au lieu d'être redessinée.
+     Repliée en grain, elle est cachée : pas de nom, sinon sa capture apparaîtrait par-dessus le grain. */
+  .tabbar :global(.tab.is-active) { view-transition-name: tab-pill; }
+  .is-collapsed .tabbar :global(.tab.is-active) { view-transition-name: none; }
   .tabbar :global(.tab > span:last-child:not(:first-child)) { min-width: 0; overflow: hidden; opacity: 0; transition: opacity .2s ease; }
   /* Actif : pastille Tomate, texte Crema (≈ 3,2:1, d'où 19 px gras = gros texte AA). */
   .tabbar :global(.tab.is-active) { grid-template-columns: auto 1fr; column-gap: 8px; background: var(--tomate); color: var(--paper); }

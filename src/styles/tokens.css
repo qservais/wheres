@@ -123,7 +123,14 @@
 }
 
 @view-transition { navigation: auto; }
-::view-transition-old(root), ::view-transition-new(root) { animation-duration: .28s; animation-timing-function: var(--ease-out); }
+/* Fond Crema sous la transition : plus de voile blanc entre deux pages. */
+html { background: var(--paper); }
+/* Le contenu part en fondu court et le nouveau monte de 8 px ; en-tête, barre et pastille ont leur nom et ne bougent pas avec lui. */
+::view-transition-old(root) { animation: vt-out .15s var(--ease-out) both; }
+::view-transition-new(root) { animation: vt-in .28s var(--ease-out) both; }
+@keyframes vt-out { to { opacity: 0; } }
+@keyframes vt-in { from { opacity: 0; transform: translateY(8px); } }
+@keyframes vt-fade { from { opacity: 0; } }
 /* Carte → fiche : la photo et le nom s'agrandissent sur place. */
 ::view-transition-group(*) { animation-duration: .4s; animation-timing-function: cubic-bezier(0.2, 0, 0, 1); }
 
@@ -257,6 +264,7 @@ p, dd, figcaption, blockquote {
   *, *::before, *::after { transition: none !important; animation: none !important; scroll-behavior: auto !important; }
   /* Rien ne se déplace : les vues se remplacent en simple fondu. */
   ::view-transition-group(*) { animation: none !important; }
+  ::view-transition-new(root) { animation-name: vt-fade; }
   [popover].sheet:popover-open::backdrop { background: rgb(27 23 20 / 0.42); }
 }
 

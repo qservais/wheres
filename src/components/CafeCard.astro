@@ -11,7 +11,7 @@ interface Props {
   visited?: boolean;
   index?: number;
   eager?: boolean;
-  /** Nom de transition vers la fiche ; à n'activer qu'une fois par café et par page. */
+  /** Transition vers la fiche (photo et nom), activée au toucher de la carte. */
   morph?: boolean;
 }
 const { cafe, href, variant = 'row', visited = false, index, eager = false, morph = false } = Astro.props;
@@ -20,11 +20,12 @@ const tags = cafe.tags.filter((t) => t !== 'patisserie').slice(0, 2);
 const tones = ['miel', 'tomate', 'praline', 'ink'] as const;
 const tone = tones[[...cafe.slug].reduce((n, ch) => n + ch.charCodeAt(0), 0) % tones.length];
 const display = splitCafeName(cafe.name); // l'antenne entre parenthèses passe en petite ligne
-const vt = morph ? `view-transition-name: cafe-${cafe.slug}` : undefined;
+// Nom posé au toucher par Base (data-vt-name) : une seule carte nommée par navigation.
+const vt = (part: string) => (morph ? `${part}${cafe.slug}` : undefined);
 ---
 <div class:list={['card', variant, { visited }]} data-slug={cafe.slug}>
   <a class="hit" href={href}>
-    <span class="media" style={vt}>
+    <span class="media" data-vt-name={vt('cafe-')}>
       {cafe.photo ? (
         <img class="reveal-img" src={photoUrl(cafe.photo)} alt="" loading={eager ? 'eager' : 'lazy'} decoding="async" width="400" height="400" />
       ) : (
@@ -33,7 +34,7 @@ const vt = morph ? `view-transition-name: cafe-${cafe.slug}` : undefined;
       {visited && <span class="stamp"><Icon name="check" size={16} /><span aria-hidden="true">Visité</span><span class="visually-hidden">Déjà visité</span></span>}
     </span>
     <span class="body">
-      <span class="name" style={morph ? `view-transition-name: cafe-name-${cafe.slug}` : undefined}>
+      <span class="name" data-vt-name={vt('cafe-name-')}>
         {index !== undefined && <span class="num" aria-hidden="true">{index}</span>}
         {keepHyphens(display.main)}{display.branch && <span class="visually-hidden"> ({display.branch})</span>}
       </span>
