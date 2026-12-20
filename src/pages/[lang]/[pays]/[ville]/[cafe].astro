@@ -42,7 +42,7 @@ const meters = (m: number) => (m < 1000 ? `${Math.round(m / 10) * 10} m` : `${(m
 const description = (cafe.editorialFr ?? `${cafe.name}, ${cafe.address}, ${city.nameFr}.`).slice(0, 155);
 const tags = cafe.tags.slice(0, 3).map(tagLabel);
 const sources = [...new Map(cafe.sources.map((s) => [s.url, s])).values()];
-const tones = ['forest', 'ink', 'orange', 'forest', 'ink'] as const;
+const tones = ['miel', 'tomate', 'praline', 'forest', 'ink'] as const;
 const tone = tones[[...cafe.slug].reduce((n, ch) => n + ch.charCodeAt(0), 0) % tones.length]; // même aplat que la carte
 // Note en marge : l'envie à laquelle le café répond, tirée de ses tags (rien d'inventé).
 const envie = ENVIES.find((e) => cafe.tags.includes(e.tag));
@@ -190,7 +190,9 @@ const sourceLabel = (t: string) => t.replace(/\s*\(.*\)$/, '').replace('openstre
   .hero-fallback { display: flex; align-items: flex-end; min-height: 16rem; max-height: 44svh; padding: var(--gutter); border-bottom: var(--rule); }
   .hero-fallback span { font: var(--display-weight) clamp(2.5rem, 1.25rem + 6vw, 4.5rem)/1 var(--font-display); text-transform: uppercase; overflow-wrap: anywhere; hyphens: auto; text-wrap: balance; }
   .hero-fallback.forest { background: var(--forest); color: var(--paper); }
-  .hero-fallback.orange { background: var(--orange); color: var(--ink); }
+  .hero-fallback.tomate { background: var(--tomate); color: var(--paper); }
+  .hero-fallback.miel { background: var(--miel); color: var(--ink); }
+  .hero-fallback.praline { background: var(--praline); color: var(--ink); }
   .hero-fallback.ink { background: var(--ink); color: var(--paper); }
 
   .sheet { padding-bottom: var(--s-7); }
@@ -225,7 +227,7 @@ const sourceLabel = (t: string) => t.replace(/\s*\(.*\)$/, '').replace('openstre
 
   .nearby ul { list-style: none; padding: 0; margin: 0; border-top: var(--rule); }
   .nearby li { position: relative; border-bottom: var(--rule); }
-  .away { position: absolute; z-index: 1; right: 0; top: 0; padding: 4px 8px; background: var(--orange); color: var(--ink); font-size: var(--fs-xs); font-weight: 700; pointer-events: none; }
+  .away { position: absolute; z-index: 1; right: 0; top: 0; padding: 4px 8px; background: var(--miel); color: var(--ink); font-size: var(--fs-xs); font-weight: 700; pointer-events: none; }
   .more { display: flex; min-height: var(--tap); align-items: center; margin-top: var(--s-3); font-weight: 700; }
 
   .sources { margin-top: var(--s-7); border-top: var(--rule); }

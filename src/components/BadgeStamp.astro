@@ -35,7 +35,7 @@ for (const ch of id) seed = Math.imul(seed ^ ch.charCodeAt(0), 16777619) >>> 0;
 const cityPicto: StickerPicto = city === 'liege' ? 'perron' : 'compass';
 
 type Spec = { shape: StickerShape; bg: string; fg: string; ring?: string; picto?: StickerPicto; title?: string; sub?: string };
-const INK = 'var(--ink)', PAPER = 'var(--paper)';
+const INK = 'var(--espresso)', PAPER = 'var(--paper)';
 const METAL: Record<string, string> = { bronze: 'var(--sticker-bronze)', argent: 'var(--sticker-silver)', or: 'var(--sticker-gold)' };
 const QUARTIERS: Spec[] = [
   { shape: 'arch', bg: 'var(--forest)', fg: PAPER },

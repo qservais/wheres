@@ -93,7 +93,7 @@ const tabs: { key: string; icon: IconName; label: string; href: string; active: 
     transition: background-color .15s ease;
   }
   a[aria-current='page'] { background: color-mix(in oklab, var(--paper) 18%, transparent); }
-  a:active { background: var(--orange); }
+  a:active { background: var(--paper); color: var(--ink); }
   @media (hover: hover) { a:hover:not([aria-current='page']) { background: color-mix(in oklab, var(--paper) 9%, transparent); } }
   a:focus-visible, .bean:focus-visible { outline: 2px solid var(--paper); outline-offset: -4px; }
 

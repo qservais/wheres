@@ -16,8 +16,8 @@ interface Props {
 }
 const { cafe, href, variant = 'row', visited = false, index, eager = false, morph = false } = Astro.props;
 const tags = cafe.tags.filter((t) => t !== 'patisserie').slice(0, 2);
-// Aplat sans photo : une des trois couleurs de l'affiche, stable pour un café donné.
-const tones = ['forest', 'ink', 'orange', 'forest', 'ink'] as const;
+// Aplat sans photo : une couleur de la palette riso, stable pour un café donné.
+const tones = ['miel', 'tomate', 'praline', 'forest', 'ink'] as const;
 const tone = tones[[...cafe.slug].reduce((n, ch) => n + ch.charCodeAt(0), 0) % tones.length];
 const display = splitCafeName(cafe.name); // l'antenne entre parenthèses passe en petite ligne
 const vt = morph ? `view-transition-name: cafe-${cafe.slug}` : undefined;
@@ -54,7 +54,7 @@ const vt = morph ? `view-transition-name: cafe-${cafe.slug}` : undefined;
   .hit { display: grid; height: 100%; text-decoration: none; color: inherit; }
   .hit:active .media img { scale: 0.985; }
   .card[aria-current='true'] { outline: 3px solid var(--tomate); outline-offset: -3px; }
-  .media { position: relative; display: block; overflow: hidden; background: var(--ink); }
+  .media { position: relative; display: block; overflow: hidden; background: color-mix(in oklab, var(--paper) 78%, var(--ink)); } /* attente de photo : lavis d'encre, pas un aplat plein */
   .media img { width: 100%; height: 100%; object-fit: cover; transition: scale .4s var(--ease-out), filter .2s ease; }
   .hit:hover .media img { scale: 1.04; }
 
@@ -64,7 +64,10 @@ const vt = morph ? `view-transition-name: cafe-${cafe.slug}` : undefined;
     font-size: clamp(1.25rem, 7cqi, 2.25rem); overflow-wrap: anywhere; hyphens: auto;
   }
   .fallback.forest { background: var(--forest); color: var(--paper); }
-  .fallback.orange { background: var(--orange); color: var(--ink); }
+  /* Nom en gros texte (≥ 20 px) : Crema sur Tomate ≈ 3,2:1 et Cobalt sur Praline ≈ 4,2:1 suffisent. */
+  .fallback.tomate { background: var(--tomate); color: var(--paper); }
+  .fallback.miel { background: var(--miel); color: var(--ink); }
+  .fallback.praline { background: var(--praline); color: var(--ink); }
   .fallback.ink { background: var(--ink); color: var(--paper); }
 
   /* Visité : pastille Cardamome du kit (comme le marqueur carte visité), coche wc-check + libellé ; picto ET texte. */
@@ -88,7 +91,7 @@ const vt = morph ? `view-transition-name: cafe-${cafe.slug}` : undefined;
   .meta { display: flex; flex-wrap: wrap; gap: 4px; margin-top: var(--s-1); }
   .pill { font-size: 0.75rem; font-weight: 600; line-height: 1; padding: 5px 7px; border: var(--rule); }
   .pill.warn { background: var(--ink); color: var(--paper); }
-  .dist { font-size: 0.75rem; font-weight: 700; padding: 5px 7px; background: var(--orange); color: var(--ink); }
+  .dist { font-size: 0.75rem; font-weight: 700; padding: 5px 7px; background: var(--miel); color: var(--ink); }
   .dist[hidden] { display: none; }
 
   /* Affiche verticale : photo carrée plein cadre, nom en dessous. */
@@ -99,6 +102,6 @@ const vt = morph ? `view-transition-name: cafe-${cafe.slug}` : undefined;
   .row .hit { grid-template-columns: 7.5rem 1fr; min-height: 7.5rem; }
   .row .media { border-right: var(--rule); container-type: inline-size; }
   .row .body { align-content: center; }
-  .row .fallback span { font-size: 1rem; }
+  .row .fallback span { font-size: 1.25rem; }
   @media (min-width: 48rem) { .row .hit { grid-template-columns: 10rem 1fr; } }
 </style>

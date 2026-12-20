@@ -44,7 +44,7 @@ const { action, q, tags, unvisited, showUnvisited, vue, available } = Astro.prop
   }
   .chip:hover span { background: color-mix(in oklab, var(--ink) 8%, var(--paper)); }
   .chip input:checked + span { background: var(--ink); color: var(--paper); }
-  .chip.accent input:checked + span { background: var(--orange); color: var(--ink); }
-  .chip input:focus-visible + span { outline: 3px solid var(--orange); outline-offset: 2px; }
+  .chip.accent input:checked + span { background: var(--miel); color: var(--ink); }
+  .chip input:focus-visible + span { outline: 3px solid var(--focus); outline-offset: 2px; box-shadow: 0 0 0 2px var(--paper); }
   .apply { justify-self: start; }
 </style>

@@ -74,6 +74,7 @@ const seen = (list: { id: string }[]) => list.filter((c) => visited.has(c.id)).l
       <span>Voir la carte</span>
     </a>
   </div>
+  <div class="checker" aria-hidden="true"></div>
 
   {progress && (
     <section class="progress wrap" aria-label="Votre progression" data-city-progress>
@@ -114,7 +115,7 @@ const seen = (list: { id: string }[]) => list.filter((c) => visited.has(c.id)).l
 </Base>
 
 <style>
-  .guide-head { position: relative; display: grid; align-content: end; min-height: 22rem; background: var(--ink); color: var(--paper); overflow: hidden; }
+  .guide-head { position: relative; display: grid; align-content: end; min-height: 22rem; background: var(--espresso); color: var(--paper); overflow: hidden; }
   .guide-head:not(:has(.cover)) { min-height: 0; padding-top: var(--s-6); background: var(--forest); }
   /* Photo éteinte sur aplat Espresso : lisibilité du titre Crema sans voile dégradé (kit). */
   .cover { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: .42; }
@@ -136,7 +137,7 @@ const seen = (list: { id: string }[]) => list.filter((c) => visited.has(c.id)).l
     transition: background-color .12s ease, color .12s ease;
   }
   .go-cell:active { transform: translate(2px, 2px); }
-  .dice { background: var(--orange); }
+  .dice { background: var(--tomate); color: var(--paper); } /* gros texte 24 px : Crema sur Tomate ≈ 3,2:1 */
   .map { border-left: var(--rule); }
   .go-cell:hover { background: var(--ink); color: var(--paper); }
 

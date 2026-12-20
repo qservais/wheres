@@ -18,7 +18,7 @@ const year = new Date().toLocaleDateString('fr-BE', { year: 'numeric', timeZone:
         ? <img class="kit" src={stickerSrc(art)} alt="" width="240" height="240" />
         : legend
         ? <BadgeStamp id={`local-legend:${citySlug}`} title={city} sub="Local Legend" family="ville" held size={232} tilt={-5} label={`Sticker Local Legend ${city}`} />
-        : <Sticker shape="round" bg="var(--sticker-gold)" fg="var(--ink)" ring={`${city} · complétée · ${year}`} picto={citySlug === 'liege' ? 'perron' : 'compass'} earned size={232} tilt={-5} label={`Sticker souvenir ${city} complétée`} />}
+        : <Sticker shape="round" bg="var(--sticker-gold)" fg="var(--espresso)" ring={`${city} · complétée · ${year}`} picto={citySlug === 'liege' ? 'perron' : 'compass'} earned size={232} tilt={-5} label={`Sticker souvenir ${city} complétée`} />}
     </div>
     <h2 id="done-t">{city} complétée</h2>
     {legend

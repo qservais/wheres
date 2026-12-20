@@ -31,7 +31,7 @@ const [mine, { info }] = await Promise.all([
   evaluateBadges(db, user.id),
 ]);
 const inPassport = new Set(mine.map((r) => r.cafeId));
-const tones = ['forest', 'ink', 'orange', 'forest', 'ink'] as const;
+const tones = ['miel', 'tomate', 'praline', 'forest', 'ink'] as const;
 const toneOf = (slug: string) => tones[[...slug].reduce((n, ch) => n + ch.charCodeAt(0), 0) % tones.length];
 const thisMonth = new Date().toLocaleDateString('en-CA', { timeZone: 'Europe/Brussels' }).slice(0, 7);
 const badgeLabel = (id: string) => {
@@ -200,7 +200,9 @@ const self = `/${lang}/passport/remplir/${citySlug === 'liege' ? '' : `?ville=${
   .fallback { position: absolute; inset: 0; display: flex; align-items: flex-end; padding: var(--s-3); }
   .fallback span { font-family: var(--font-display); font-weight: var(--display-weight); text-transform: uppercase; line-height: 1; font-size: clamp(1rem, 9cqi, 1.625rem); overflow-wrap: anywhere; hyphens: auto; }
   .fallback.forest { background: var(--forest); color: var(--paper); }
-  .fallback.orange { background: var(--orange); color: var(--ink); }
+  .fallback.tomate { background: var(--tomate); color: var(--paper); }
+  .fallback.miel { background: var(--miel); color: var(--ink); }
+  .fallback.praline { background: var(--praline); color: var(--ink); }
   .fallback.ink { background: var(--ink); color: var(--paper); }
   .name { padding: var(--s-2) var(--s-3) 0; font: var(--display-weight) 1.25rem/1 var(--font-display); text-transform: uppercase; overflow-wrap: anywhere; }
   .tag { padding: 4px var(--s-3) var(--s-2); font-size: var(--fs-xs); font-weight: 700; color: var(--forest); min-height: 1.6em; }
@@ -242,7 +244,7 @@ const self = `/${lang}/passport/remplir/${citySlug === 'liege' ? '' : `?ville=${
   .result :global(p) { margin: 0; font-size: var(--fs-sm); }
   .result :global(a) { color: var(--paper); font-weight: 700; }
   .result :global(.gain) {
-    flex: none; display: inline-flex; align-items: baseline; gap: 4px; padding: 6px 10px 4px; background: var(--orange); color: var(--ink); rotate: -4deg;
+    flex: none; display: inline-flex; align-items: baseline; gap: 4px; padding: 6px 10px 4px; background: var(--miel); color: var(--ink); rotate: -4deg;
     font: var(--display-weight) 2rem/1 var(--font-display); animation: gain .6s var(--ease-out) both;
   }
   .result :global(.gain .icon) { align-self: center; }

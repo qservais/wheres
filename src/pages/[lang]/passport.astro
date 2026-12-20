@@ -129,6 +129,7 @@ const pages = [
       <h1>Passeport café</h1>
       <p class="cover-note" aria-hidden="true"><Scribble kind="star" class="cover-star" delay={0.6} /><span class="hand">à remplir café après café</span></p>
     </header>
+    <div class="checker" aria-hidden="true"></div>
 
     {cafeCount < 5 && (
       <a class="fill-cta" href={fillHref}>
@@ -480,7 +481,7 @@ const pages = [
   .photo-id :global(.eye-b) { bottom: 6px; left: 6px; }
   .side { display: grid; gap: var(--s-3); justify-items: start; }
   .issuer {
-    margin: 0; width: 4.5rem; min-height: 8rem; background: var(--orange); color: var(--ink); display: grid; place-items: center;
+    margin: 0; width: 4.5rem; min-height: 8rem; background: var(--orange); color: var(--espresso); display: grid; place-items: center; /* bandeau imprimé : Espresso sur Tomate ≈ 4,8:1 */
     padding: var(--s-2) 0; mix-blend-mode: multiply; opacity: .92; rotate: .6deg;
   }
   .issuer span { writing-mode: vertical-rl; font: 700 0.6875rem/1.25 var(--font-type); letter-spacing: .1em; text-transform: uppercase; max-height: 7.5rem; text-align: center; }

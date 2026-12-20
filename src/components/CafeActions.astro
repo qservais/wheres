@@ -309,7 +309,7 @@ const barState = todayVisit ? (todayVisit.c === 'confirmed' ? 'done' : 'declared
   .bar :global(.flash a) { color: var(--paper); }
   .bar :global(.gain) {
     flex: none; display: inline-flex; align-items: baseline; gap: 4px; padding: 6px 10px 4px;
-    background: var(--orange); color: var(--ink); rotate: -4deg;
+    background: var(--miel); color: var(--ink); rotate: -4deg;
     font: var(--display-weight) 2rem/1 var(--font-display); animation: gain .6s var(--ease-out) both;
   }
   .bar :global(.gain .icon) { align-self: center; }
@@ -325,7 +325,8 @@ const barState = todayVisit ? (todayVisit.c === 'confirmed' ? 'done' : 'declared
       /* Même pilule flottante que la barre d'onglets : on voit le site continuer dessous. */
       position: fixed; z-index: 50; left: 12px; right: 12px; bottom: calc(12px + env(safe-area-inset-bottom));
       grid-template-columns: 4.75rem 1fr 4.75rem;
-      background: var(--paper); border: var(--rule); border-radius: 999px; overflow: hidden;
+      /* Pilule Cobalt, comme la barre d'onglets qu'elle remplace : Crema dessus ≈ 7:1. */
+      background: var(--ink); border: var(--rule); border-radius: 999px; overflow: hidden;
       box-shadow: 0 6px 24px color-mix(in oklab, var(--ink) 18%, transparent);
       view-transition-name: tabbar;
     }
@@ -336,12 +337,12 @@ const barState = todayVisit ? (todayVisit.c === 'confirmed' ? 'done' : 'declared
     .bar .fav, .pp {
       display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 4px;
       min-height: var(--tabbar-h); padding: 0 var(--s-1);
-      font: 700 .75rem/1.1 var(--font-ui); color: var(--ink); text-decoration: none;
+      font: 700 .75rem/1.1 var(--font-ui); color: var(--paper); text-decoration: none;
     }
-    .bar .fav { border-right: var(--rule); }
+    .bar .fav { border-right: 1px solid color-mix(in oklab, var(--paper) 35%, transparent); background: transparent; }
     .bar .fav[aria-pressed='true'] { color: var(--paper); }
-    .pp { grid-column: 3; border-left: var(--rule); transition: background-color .12s ease; }
-    .pp:active { background: var(--orange); }
+    .pp { grid-column: 3; border-left: 1px solid color-mix(in oklab, var(--paper) 35%, transparent); transition: background-color .12s ease; }
+    .pp:active { background: var(--miel); color: var(--ink); }
     .bar .go { font-size: var(--fs-md); padding-inline: var(--s-3); }
     .bar .declared { flex-wrap: nowrap; }
     .bar .declared .d-txt { flex: 1 1 0; min-width: 0; }

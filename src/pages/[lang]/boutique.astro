@@ -193,7 +193,7 @@ const until = (d: Date) => d.toLocaleDateString('fr-BE', { day: 'numeric', month
   .offers { list-style: none; padding: 0; margin: 0; display: grid; gap: var(--s-4); }
   .offers .ticket { display: grid; grid-template-columns: 1fr 7.5rem; }
   .t-main { display: grid; gap: 6px; padding: var(--s-4); align-content: start; }
-  .t-stub { display: grid; gap: var(--s-3); align-content: space-between; justify-items: stretch; padding: var(--s-4) var(--s-3); border-left: 2px dashed var(--ink); background: var(--orange); }
+  .t-stub { display: grid; gap: var(--s-3); align-content: space-between; justify-items: stretch; padding: var(--s-4) var(--s-3); border-left: 2px dashed var(--ink); background: var(--miel); }
   .t-stub .btn { width: 100%; padding: 0 var(--s-2); min-height: 44px; font-size: var(--fs-sm); background: var(--ink); color: var(--paper); border-color: var(--ink); }
   .t-stub .btn:hover { background: var(--paper); color: var(--ink); }
   .t-stub .btn:disabled { background: transparent; color: var(--ink); cursor: not-allowed; font-size: var(--fs-xs); }
@@ -206,7 +206,7 @@ const until = (d: Date) => d.toLocaleDateString('fr-BE', { day: 'numeric', month
 
   .ticket.big { display: grid; gap: var(--s-3); justify-items: center; text-align: center; margin-top: var(--s-4); padding: var(--s-5) var(--s-4); background: var(--ink); color: var(--paper); border-color: var(--ink); animation: issue .5s var(--ease-out) both; }
   .ticket.big .t-title { color: var(--paper); }
-  .code { margin: 0; padding: var(--s-3) var(--s-4); background: var(--orange); color: var(--ink); font: var(--display-weight) clamp(3rem, 1.5rem + 8vw, 4.5rem)/1 var(--font-display); letter-spacing: .06em; font-variant-numeric: tabular-nums; }
+  .code { margin: 0; padding: var(--s-3) var(--s-4); background: var(--miel); color: var(--ink); font: var(--display-weight) clamp(3rem, 1.5rem + 8vw, 4.5rem)/1 var(--font-display); letter-spacing: .06em; font-variant-numeric: tabular-nums; }
   @keyframes issue { from { clip-path: inset(0 0 100% 0); } }
 
   .soon { display: grid; gap: var(--s-3); justify-items: start; padding: var(--s-5) var(--s-4); border: var(--rule); }

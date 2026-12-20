@@ -51,17 +51,19 @@
   --cardamome: #1E4A37;
   /* Rôles sémantiques. */
   --paper: var(--crema);
-  --ink: var(--espresso);
-  --accent: var(--tomate);   /* CTA principal : porte de l'encre (≈ 4,8:1), jamais du petit texte Crema */
-  --action: var(--cardamome); /* CTA secondaire : Crema dessus (≈ 8,5:1) */
+  /* Direction « Encre bleue » : le trait riso est Cobalt (Crema dessus ≈ 7:1). L'Espresso ne reste que là où il faut un noir (voiles sur photo, stickers). */
+  --ink: var(--cobalt);
+  --accent: var(--tomate);   /* aplat : Crema dessus ≈ 3,2:1, donc gros texte seulement (≥ 24 px ou 19 px gras) */
+  --action: var(--cardamome); /* CTA secondaire : Crema dessus (≈ 8,6:1) */
+  --cta: var(--miel);        /* CTA principal : Cobalt dessus ≈ 4,9:1 */
   --link: var(--cobalt);
-  --focus: var(--cobalt);
+  --focus: var(--tomate);    /* distinct de l'encre ; anneau doublé de Crema pour rester visible sur les aplats Cobalt */
   --success: var(--cardamome);
   --warning: var(--miel);
   --error: var(--tomate);
   --tomate-text: #B8381F; /* Tomate assombrie pour le texte courant sur Crema : ≈ 4,9:1 */
   --paper-hi: #FFFDF7;
-  --muted: #61584D; /* ≈ 5,9:1 sur Crema */
+  --muted: #4D5A94; /* Cobalt atténué : ≈ 5,6:1 sur Crema, 6,4:1 sur Paper-hi */
 
   /* Anciens noms, alias vers la nouvelle palette (ne pas réintroduire d'anciennes valeurs). */
   --orange: var(--tomate);
@@ -141,7 +143,7 @@ body {
 img, svg { display: block; max-width: 100%; }
 a { color: var(--ink); text-underline-offset: 0.2em; text-decoration-thickness: 1px; }
 a:hover { text-decoration-thickness: 2px; }
-:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; box-shadow: 0 0 0 2px var(--paper); } /* Tomate cerné de Crema */
 h1, h2, h3, .display {
   font-family: var(--font-display);
   font-weight: var(--display-weight);
@@ -173,8 +175,8 @@ p { text-wrap: pretty; }
 }
 @media (hover: hover) { .btn:hover { background: var(--ink); color: var(--paper); } }
 .btn:active { transform: translate(2px, 2px); }
-.btn-cta { background: var(--accent); color: var(--ink); } /* Espresso sur Tomate ≈ 4,8:1 */
-@media (hover: hover) { .btn-cta:hover { background: var(--ink); color: var(--accent); } }
+.btn-cta { background: var(--cta); color: var(--ink); } /* Cobalt sur Miel ≈ 4,9:1 */
+@media (hover: hover) { .btn-cta:hover { background: var(--ink); color: var(--cta); } }
 .btn-forest { background: var(--action); color: var(--paper); border-color: var(--action); }
 @media (hover: hover) { .btn-forest:hover { background: var(--ink); border-color: var(--ink); } }
 .btn-ghost { background: transparent; color: var(--ink); }
@@ -186,6 +188,13 @@ p { text-wrap: pretty; }
   text-transform: none;
   letter-spacing: 0;
   rotate: -2.5deg;
+}
+
+/* Bandeau damier (nappe riso) : séparateur décoratif, toujours aria-hidden. Deux rangées de carreaux de 15 px. */
+.checker {
+  --sq: 15px;
+  display: block; height: calc(2 * var(--sq));
+  background: conic-gradient(var(--ink) 25%, var(--paper) 0 50%, var(--ink) 0 75%, var(--paper) 0) 0 0 / calc(2 * var(--sq)) calc(2 * var(--sq));
 }
 
 /* Révélations par masque, jamais de fondu de section : le contenu est visible par défaut,

@@ -109,12 +109,12 @@ const cafesLabel = (n: number) => `${n} café${n > 1 ? 's' : ''}`;
   .podium .h { font: var(--display-weight) clamp(1.75rem, 1rem + 4vw, 2.5rem)/1 var(--font-display); text-transform: uppercase; text-decoration: none; overflow-wrap: anywhere; }
   .podium .h:hover { text-decoration: underline; }
   .podium .s { font-size: var(--fs-sm); }
-  .podium .r1 { background: var(--orange); color: var(--ink); }
+  .podium .r1 { background: var(--miel); color: var(--ink); }
   .podium .r1 .n { font-size: 7.5rem; }
   .podium .r1 .h { color: var(--ink); }
   .podium .r2 { background: var(--forest); color: var(--paper); }
-  .podium .r2 .h, .podium .r3 .h { color: var(--paper); }
-  .podium .r3 { background: var(--ink); color: var(--paper); }
+  .podium .r2 .h { color: var(--paper); }
+  .podium .r3 { background: var(--paper); color: var(--ink); } /* papier : l'aplat Cobalt reste à la ligne « Vous » */
 
   .rows { list-style: none; padding: 0; margin-top: var(--s-4); border-top: var(--rule); }
   .rows li { display: grid; grid-template-columns: 2.5rem 1fr auto 4.5rem; gap: var(--s-3); align-items: center; min-height: 52px; border-bottom: var(--rule); font-variant-numeric: tabular-nums; }
@@ -131,10 +131,10 @@ const cafesLabel = (n: number) => `${n} café${n > 1 ? 's' : ''}`;
   /* Ligne « Vous », épinglée au-dessus de la barre d'onglets. */
   .you { position: sticky; bottom: calc(var(--tabbar-h) + 20px + env(safe-area-inset-bottom)); z-index: 30; margin-top: var(--s-5); background: var(--ink); color: var(--paper); }
   .you-in { display: grid; grid-template-columns: auto 1fr auto; gap: var(--s-3); align-items: center; padding-block: var(--s-3); }
-  .you .n { font: var(--display-weight) 2.5rem/1 var(--font-display); color: var(--orange); min-width: 2.5rem; }
+  .you .n { font: var(--display-weight) 2.5rem/1 var(--font-display); color: var(--miel); min-width: 2.5rem; }
   .you-t { display: grid; font-size: var(--fs-xs); }
   .you-t strong { font: var(--display-weight) 1.375rem/1 var(--font-display); text-transform: uppercase; }
-  .cta { display: inline-flex; align-items: center; min-height: var(--tap); padding: 0 var(--s-3); background: var(--orange); color: var(--ink); font-size: var(--fs-xs); font-weight: 800; text-decoration: none; max-width: 9rem; line-height: 1.2; }
+  .cta { display: inline-flex; align-items: center; min-height: var(--tap); padding: 0 var(--s-3); background: var(--miel); color: var(--ink); font-size: var(--fs-xs); font-weight: 800; text-decoration: none; max-width: 9rem; line-height: 1.2; }
   .cta.ghost { background: transparent; color: var(--paper); border: 1px solid var(--paper); }
   .you-note { margin: 0 auto; padding-bottom: var(--s-3); font-size: var(--fs-xs); }
   .join { margin-top: var(--s-5); }
