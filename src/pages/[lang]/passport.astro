@@ -32,14 +32,15 @@ const [history, held, refCities, entries, redemptions] = await Promise.all([
   myRedemptions(db, user.id),
 ]);
 
-const stampDate = (d: string) => d.split('-').reverse().join(' · ');
+const stampDate = (v: { visitedOn: string; retro: string | null }) =>
+  v.retro === 'unknown' ? '' : (v.retro === 'month' ? v.visitedOn.slice(0, 7) : v.visitedOn).split('-').reverse().join(' · ');
 
 // Carnet : villes de référence + villes visitées hors référence.
-const byCity = new Map<string, { slug: string; name: string; countrySlug: string; country: string; first?: string; cafes: Set<string> }>();
+const byCity = new Map<string, { slug: string; name: string; countrySlug: string; country: string; first?: { visitedOn: string; retro: string | null }; cafes: Set<string> }>();
 for (const c of refCities) byCity.set(c.slug, { ...c, cafes: new Set() });
 for (const v of [...history].reverse()) {
   const c = byCity.get(v.citySlug) ?? { slug: v.citySlug, name: v.cityName, countrySlug: v.countrySlug, country: v.countryName, cafes: new Set<string>() };
-  c.first ??= v.visitedOn;
+  c.first ??= v;
   c.cafes.add(v.cafeId);
   byCity.set(v.citySlug, c);
 }
@@ -52,15 +53,21 @@ const carnet = [...byCity.values()].map((c) => {
   .sort((a, b) => Number(!!b.first) - Number(!!a.first) || a.name.localeCompare(b.name, 'fr'));
 
 const cafeCount = new Set(history.map((v) => v.cafeId)).size;
+// Journal : les souvenirs sans date (rangés au jour de saisie) passent en fin de carnet.
+const journal = [...history].sort((a, b) => Number(a.retro === 'unknown') - Number(b.retro === 'unknown'));
 const countryCount = new Set(history.map((v) => v.countrySlug)).size;
 const current = carnet.find((c) => c.first && c.ref && c.ref.current < c.ref.target) ?? carnet.find((c) => c.ref && c.ref.current < c.ref.target);
 
 const pct = (p: { current: number; target: number }) => Math.min(100, Math.round((p.current / p.target) * 100));
-const firstName = user.publicName || user.name || '';
-// Ligne « lisible par machine » du passeport, purement décorative.
-const mrz = `P<WOFFEE<<${firstName.normalize('NFD').replace(/[^A-Za-z]/g, '').toUpperCase().slice(0, 18)}`.padEnd(44, '<');
+// Ligne « lisible par machine » du passeport, purement décorative, au format réel NOM<<PRÉNOMS.
+// Le nom complet du compte (page privée) plutôt que le nom public, qui peut n'être qu'une initiale.
+const mrzPart = (s: string) => s.normalize('NFD').replace(/[-']/g, ' ').replace(/[^A-Za-z ]/g, '').trim().toUpperCase().split(/\s+/).filter(Boolean).join('<');
+const holder = (user.name || user.publicName || '').trim();
+const [given = '', ...rest] = holder.split(/\s+/);
+const mrz = `P<WOFFEE${rest.length ? `<${mrzPart(rest.join(' '))}<<${mrzPart(given)}` : `<<${mrzPart(given)}`}`.slice(0, 44).padEnd(44, '<');
 // Relevé de woffees, du plus récent au plus ancien, avec le solde après chaque ligne.
 const visitName = new Map(history.map((v) => [v.id, v.cafeName]));
+const cafeById = new Map(history.map((v) => [v.cafeId, v.cafeName]));
 const offerName = new Map(redemptions.map((r) => [r.id, r.title]));
 const refLabel = (reason: string, ref: string) => {
   if (reason === 'badge') return `Timbre ${info[ref]?.family === 'ville' ? `${info[ref].name} · ${info[ref].city}` : info[ref]?.name ?? 'obtenu'}`;
@@ -68,13 +75,16 @@ const refLabel = (reason: string, ref: string) => {
   if (reason.startsWith('review')) return reason === 'review' ? 'Avis publié' : 'Avis retiré';
   const cafe = visitName.get(ref);
   if (reason === 'visit_reversal') return 'Visite supprimée';
+  if (reason === 'retro') return `Souvenir${cafeById.get(ref.slice('retro:'.length)) ? ` · ${cafeById.get(ref.slice('retro:'.length))}` : ''}`;
   if (reason === 'visit_upgrade') return `Présence confirmée${cafe ? ` · ${cafe}` : ''}`;
   return `Visite${cafe ? ` · ${cafe}` : ''}`;
 };
 let run = 0;
 const releve = entries.map((e) => ({ ...e, label: refLabel(e.reason, e.ref), solde: (run += e.amount) })).reverse();
 const shortDate = (d: Date) => d.toLocaleDateString('fr-BE', { day: '2-digit', month: '2-digit', year: '2-digit', timeZone: 'Europe/Brussels' });
-const ovalDate = (d: string) => new Date(`${d}T12:00:00Z`).toLocaleDateString('fr-BE', { day: '2-digit', month: 'short', year: 'numeric' }).toUpperCase();
+const ovalDate = (v: { visitedOn: string; retro: string | null }) => v.retro === 'unknown' ? 'DATE INCONNUE'
+  : new Date(`${v.visitedOn}T12:00:00Z`).toLocaleDateString('fr-BE', v.retro === 'month' ? { month: 'long', year: 'numeric' } : { day: '2-digit', month: 'short', year: 'numeric' }).toUpperCase();
+const fillHref = `/${lang}/passport/remplir/`;
 ---
 <Base lang={lang} title="Mon passeport" description="Votre passeport café : villes, tampons et visites." canonical={new URL(`/${lang}/passport/`, Astro.site).href} noindex>
   <div class="booklet">
@@ -82,13 +92,19 @@ const ovalDate = (d: string) => new Date(`${d}T12:00:00Z`).toLocaleDateString('f
       <div class="cover-in">
         <span class="seal" aria-hidden="true"><img src="/brand/w-cream.svg" alt="" width="40" height="28" /></span>
         <h1>Passeport café</h1>
-        {firstName && <p class="holder">{firstName}</p>}
+        {holder && <p class="holder">{holder}</p>}
       </div>
       <p class="cover-note" aria-hidden="true"><Scribble kind="star" class="cover-star" delay={0.6} /><span class="hand">à remplir café après café</span></p>
     </header>
 
     <section class="page id-page" aria-label="Résumé">
       <PassportStats cafes={cafeCount} cities={carnet.filter((c) => c.first).length} countries={countryCount} visits={history.length} />
+      {cafeCount < 5 && (
+        <a class="fill-cta" href={fillHref}>
+          <strong>Remplir avec mes visites passées</strong>
+          <span>Cochez d’un coup les cafés que vous avez déjà faits, avec un mois si vous l’avez.</span>
+        </a>
+      )}
       {current?.ref && (
         <a class="next" href={`/${lang}/${current.countrySlug}/${current.slug}/`}>
           <span class="next-txt">
@@ -136,23 +152,29 @@ const ovalDate = (d: string) => new Date(`${d}T12:00:00Z`).toLocaleDateString('f
       <h2 id="historique-t">Journal de route</h2>
       {history.length === 0 ? (
         <div class="empty">
-          <p><strong>Votre carnet est encore vierge.</strong> Consignez une visite depuis la fiche d’un café avec « J’y suis allé ».</p>
-          <a class="btn btn-forest" href={`/${lang}/belgique/liege/`}>Commencer par Liège</a>
+          <p><strong>Votre carnet est encore vierge.</strong> Consignez une visite depuis la fiche d’un café avec « J’y suis allé », ou ajoutez ceux que vous avez déjà faits.</p>
+          <a class="btn btn-forest" href={fillHref}>Remplir avec mes visites passées</a>
+          <a href={`/${lang}/belgique/liege/`}>Ou commencer par Liège</a>
         </div>
       ) : (
+        <>
+        <a class="fill-link" href={fillHref}>Ajouter des visites passées</a>
         <ol class="visits">
-          {history.map((v, i) => (
-            <li>
-              <time datetime={v.visitedOn} class="oval" style={`--tilt:${(i % 5) * 3 - 6}deg`}>{ovalDate(v.visitedOn)}</time>
+          {journal.map((v, i) => (
+            <li class:list={{ retro: v.retro }}>
+              {v.retro === 'unknown'
+                ? <span class="oval" style={`--tilt:${(i % 5) * 3 - 6}deg`}>{ovalDate(v)}</span>
+                : <time datetime={v.retro === 'month' ? v.visitedOn.slice(0, 7) : v.visitedOn} class="oval" style={`--tilt:${(i % 5) * 3 - 6}deg`}>{ovalDate(v)}</time>}
               <div class="v-body">
                 <a href={`/${lang}/${v.countrySlug}/${v.citySlug}/${v.cafeSlug}/`}>{v.cafeName}</a>
-                <span class="v-meta">{v.cityName} · <span class:list={['chip', v.confirmation]}>{v.confirmation === 'confirmed' ? 'Présence confirmée' : 'Déclarée'}</span></span>
+                <span class="v-meta">{v.cityName} · {v.retro ? <span class="chip souvenir">Souvenir</span> : <span class:list={['chip', v.confirmation]}>{v.confirmation === 'confirmed' ? 'Présence confirmée' : 'Déclarée'}</span>}</span>
                 {v.notePrivate && <p class="note">{v.notePrivate}</p>}
                 {v.photoR2Key && <a class="photo" href={`/api/visits/${v.id}/photo/`}><img src={`/api/visits/${v.id}/photo/`} alt={`Votre photo chez ${v.cafeName}`} loading="lazy" width="96" height="96" /></a>}
               </div>
             </li>
           ))}
         </ol>
+        </>
       )}
       <span class="folio" aria-hidden="true">4</span>
     </section>
@@ -264,6 +286,15 @@ const ovalDate = (d: string) => new Date(`${d}T12:00:00Z`).toLocaleDateString('f
   .v-meta { font-size: var(--fs-sm); }
   .chip { font-size: var(--fs-xs); font-weight: 700; padding: 2px 6px; border: 1px solid var(--ink); }
   .chip.confirmed { background: var(--forest); color: var(--paper); border-color: var(--forest); }
+  .chip.souvenir { font: 400 1.0625rem/1 var(--font-hand); color: var(--orange-text); border: 1px dashed var(--orange-text); padding: 3px 6px 1px; }
+  /* Souvenir : tampon plus pâle, encre délavée, pour le distinguer d'une visite du jour. */
+  .retro .oval { border-style: dashed; opacity: .78; }
+  .fill-cta { display: grid; gap: 2px; padding: var(--s-4); border: 2px dashed var(--forest); color: var(--forest); text-decoration: none; background: var(--paper-hi); }
+  .fill-cta strong { font: 400 var(--fs-lg)/1 var(--font-display); text-transform: uppercase; }
+  .fill-cta span { font-size: var(--fs-sm); color: var(--ink); }
+  .fill-cta:hover { background: var(--forest); color: var(--paper); }
+  .fill-cta:hover span { color: var(--paper); }
+  .fill-link { display: inline-flex; min-height: var(--tap); align-items: center; font-weight: 700; font-size: var(--fs-sm); margin-bottom: var(--s-2); }
   .note { margin: 0; font-size: var(--fs-sm); font-style: italic; }
   .photo img { width: 96px; height: 96px; object-fit: cover; border: 6px solid white; box-shadow: 1px 1px 0 rgb(20 20 16 / .25); rotate: 2deg; }
   .empty { display: grid; gap: var(--s-3); justify-items: start; }

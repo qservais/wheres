@@ -970,7 +970,7 @@
     ],
     "indices_teletravail_terrasse_accessibilite_chiens": null,
     "horaires_officiels": null,
-    "resume_factuel": "Coffee bar familial qui mise sur le fait maison : cafés, matchas, hojichas et boissons à l'ube, avec pâtisseries comme les cinnamon rolls. Une publication officielle de 2025 mentionnait aussi la rue de la Régence 34 : l'adresse active est à confirmer.",
+    "resume_factuel": "Coffee bar familial qui mise sur le fait maison : cafés, matchas, hojichas et boissons à l'ube, avec pâtisseries comme les cinnamon rolls. Baliô a une seconde adresse rue Hors-Château 4.",
     "photos_candidates": [
       {
         "url_page_source": "https://www.instagram.com/balio.cafe/",
@@ -1716,5 +1716,238 @@
     "statut": "ouvert_probable",
     "score_pertinence": 3,
     "motif_pertinence": "Coffee shop récent et actif, centré sur le café, mais chaîne franchisée au concept standardisé, sans torréfacteur ni origines mises en avant."
+  },
+  {
+    "slug": "punch-liege",
+    "nom": "Punch",
+    "adresse": "Quai sur Meuse 16",
+    "code_postal": "4000",
+    "commune": "Liège",
+    "quartier": "Centre / Carré",
+    "lat": 50.6424636,
+    "lon": 5.576924,
+    "source_coords": "nominatim:way/191905030",
+    "site": "https://lapetitesalleliege.com/",
+    "instagram": "https://www.instagram.com/punchliege/",
+    "facebook": null,
+    "specialites": [
+      "specialty coffee",
+      "matcha",
+      "shakes protéinés",
+      "salades Konno"
+    ],
+    "indices_teletravail_terrasse_accessibilite_chiens": null,
+    "horaires_officiels": {
+      "texte": "Lundi et mercredi 10h-15h et 17h-19h ; mardi et jeudi 12h-14h et 17h-19h ; vendredi 10h-15h ; samedi 10h-16h ; dimanche 10h-14h (bio Instagram officielle)",
+      "source": "https://www.instagram.com/punchliege/",
+      "date": "2026-12-20"
+    },
+    "resume_factuel": "Comptoir de café de spécialité installé dans La Petite Salle, studio de pilates et de yoga du quai sur Meuse, et ouvert aussi aux personnes qui ne viennent pas pour le sport. La carte annonce café de spécialité, matcha, shakes et smoothies, avec des salades de Konno. Le compte officiel publiait encore le 11 décembre 2026.",
+    "photos_candidates": [],
+    "sources": [
+      {
+        "url": "https://lapetitesalleliege.com/",
+        "type": "site officiel (La Petite Salle, section Punch)",
+        "consulte_le": "2026-12-20"
+      },
+      {
+        "url": "https://www.instagram.com/punchliege/",
+        "type": "instagram officiel (bio, horaires)",
+        "consulte_le": "2026-12-20"
+      },
+      {
+        "url": "https://www.instagram.com/p/DgzpNiahvYY/",
+        "type": "instagram officiel (publication du 11/12/2026)",
+        "consulte_le": "2026-12-20"
+      },
+      {
+        "url": "https://www.facebook.com/p/La-Petite-Salle-Li%C3%A8ge-61596930491394/",
+        "type": "facebook officiel de La Petite Salle (adresse)",
+        "consulte_le": "2026-12-20"
+      }
+    ],
+    "statut": "ouvert_probable",
+    "score_pertinence": 4,
+    "motif_pertinence": "Se présente comme café de spécialité avec matcha ; torréfacteur non identifié. Lieu partagé avec un studio de sport, mais accessible à tous."
+  },
+  {
+    "slug": "corta-coffee",
+    "nom": "Corta Coffee",
+    "adresse": "Place Saint-Lambert 80",
+    "code_postal": "4000",
+    "commune": "Liège",
+    "quartier": "Centre / Carré",
+    "lat": 50.6450495,
+    "lon": 5.5722615,
+    "source_coords": "nominatim:node/7103991175",
+    "site": "https://ilot-shopping.com/coffee-beanz/",
+    "instagram": "https://www.instagram.com/corta.coffee_liege/",
+    "facebook": null,
+    "specialites": [
+      "espresso",
+      "matcha",
+      "breakfast",
+      "patisserie maison"
+    ],
+    "indices_teletravail_terrasse_accessibilite_chiens": {
+      "teletravail": "Wi-Fi gratuit annoncé (page de l'Îlot Saint-Michel)",
+      "terrasse": null,
+      "chiens": null
+    },
+    "horaires_officiels": null,
+    "resume_factuel": "Coffee shop de l'Îlot Saint-Michel, place Saint-Lambert, qui sert cafés, matchas, thés, jus et smoothies, avec sandwichs et gâteaux maison. Le compte officiel se présente avec la devise « Coffee, Matcha, Breakfast » et publiait encore le 3 décembre 2026.",
+    "photos_candidates": [],
+    "sources": [
+      {
+        "url": "https://ilot-shopping.com/coffee-beanz/",
+        "type": "site du centre commercial Îlot Saint-Michel (fiche officielle)",
+        "consulte_le": "2026-12-20"
+      },
+      {
+        "url": "https://www.instagram.com/corta.coffee_liege/",
+        "type": "instagram officiel",
+        "consulte_le": "2026-12-20"
+      },
+      {
+        "url": "https://www.instagram.com/p/Dge10YqIyIl/",
+        "type": "instagram officiel (publication du 03/12/2026)",
+        "consulte_le": "2026-12-20"
+      }
+    ],
+    "statut": "ouvert_probable",
+    "score_pertinence": 3,
+    "motif_pertinence": "Coffee shop généraliste (café, matcha, petit-déjeuner) ; ni origine ni torréfacteur précisés. Horaires contradictoires entre l'Îlot (7h30) et la bio Instagram (8h, samedi 10h) : non repris."
+  },
+  {
+    "slug": "les-cafes-meers-adalbert",
+    "nom": "Les cafés Meers (rue Saint-Adalbert)",
+    "adresse": "Rue Saint-Adalbert 20",
+    "code_postal": "4000",
+    "commune": "Liège",
+    "quartier": "Saint-Jacques / Avroy",
+    "lat": 50.64186,
+    "lon": 5.56967,
+    "source_coords": "osm:node/13272074266",
+    "site": "https://cafesmeers.be/",
+    "instagram": "https://www.instagram.com/lescafesmeers/",
+    "facebook": null,
+    "specialites": [
+      "torrefacteur",
+      "cafe en grains",
+      "the en vrac"
+    ],
+    "indices_teletravail_terrasse_accessibilite_chiens": null,
+    "horaires_officiels": null,
+    "resume_factuel": "Seconde boutique de la maison Meers, torréfacteur liégeois fondé en 1970, rue Saint-Adalbert. On y trouve les cafés de la maison en grains, des thés en vrac et des biscuits. La page contact du site officiel liste les deux boutiques, place Cockerill et rue Saint-Adalbert.",
+    "photos_candidates": [],
+    "sources": [
+      {
+        "url": "https://www.openstreetmap.org/node/13272074266",
+        "type": "openstreetmap (ODbL)",
+        "consulte_le": "2026-12-20"
+      },
+      {
+        "url": "https://cafesmeers.be/pages/contact",
+        "type": "site officiel (liste des boutiques)",
+        "consulte_le": "2026-12-20"
+      },
+      {
+        "url": "https://www.instagram.com/lescafesmeers/",
+        "type": "instagram officiel (rubrique Adalbert)",
+        "consulte_le": "2026-12-20"
+      }
+    ],
+    "statut": "ouvert_probable",
+    "score_pertinence": 3,
+    "motif_pertinence": "Boutique d'un torréfacteur local ; le site ne précise ni les horaires de cette adresse ni la présence d'un comptoir de dégustation."
+  },
+  {
+    "slug": "balio-cafe-hors-chateau",
+    "nom": "Baliô Café (rue Hors-Château)",
+    "adresse": "Rue Hors-Château 4",
+    "code_postal": "4000",
+    "commune": "Liège",
+    "quartier": "Hors-Château / Marché",
+    "lat": 50.6464694,
+    "lon": 5.5764774,
+    "source_coords": "nominatim:way/113806810",
+    "site": null,
+    "instagram": "https://www.instagram.com/balio.cafe/",
+    "facebook": null,
+    "specialites": [
+      "specialty coffee",
+      "matcha",
+      "ube",
+      "patisserie maison",
+      "cinnamon rolls"
+    ],
+    "indices_teletravail_terrasse_accessibilite_chiens": null,
+    "horaires_officiels": null,
+    "resume_factuel": "Seconde adresse de Baliô, coffee shop familial de la rue de la Cathédrale. La carte associe espresso et boissons lactées à des créations à l'ube et au matcha, avec des pâtisseries maison. Sudinfo cite les deux adresses liégeoises en septembre 2026.",
+    "photos_candidates": [],
+    "sources": [
+      {
+        "url": "https://www.sudinfo.be/id1192604/article/2026-09-12/le-cafe-de-specialite-infuse-en-wallonie-7-endroits-ou-le-cafe-vaut-vraiment-le",
+        "type": "presse (Sudinfo, 12/09/2026)",
+        "consulte_le": "2026-12-20"
+      },
+      {
+        "url": "https://www.tiktok.com/@balio.cafe",
+        "type": "tiktok officiel (bio : deux adresses)",
+        "consulte_le": "2026-12-20"
+      },
+      {
+        "url": "https://www.instagram.com/balio.cafe/",
+        "type": "instagram officiel",
+        "consulte_le": "2026-12-20"
+      }
+    ],
+    "statut": "ouvert_probable",
+    "score_pertinence": 3,
+    "motif_pertinence": "Même concept que l'adresse de la Cathédrale (score 3) : café travaillé mais carte tournée vers les boissons créatives."
+  },
+  {
+    "slug": "bash-o-matcha-studio",
+    "nom": "Bash-o Matcha Studio",
+    "adresse": "Rue de la Casquette 16",
+    "code_postal": "4000",
+    "commune": "Liège",
+    "quartier": "Saint-Jacques / Avroy",
+    "lat": 50.6424681,
+    "lon": 5.5686943,
+    "source_coords": "nominatim:way/170720665",
+    "site": "https://bash-o.com/",
+    "instagram": "https://www.instagram.com/basho.matcha/",
+    "facebook": null,
+    "specialites": [
+      "matcha",
+      "matcha ceremonial",
+      "hojicha",
+      "bar a matcha"
+    ],
+    "indices_teletravail_terrasse_accessibilite_chiens": null,
+    "horaires_officiels": null,
+    "resume_factuel": "Bar à matcha de la marque liégeoise Bash-o, qui vend un matcha cérémonial produit à Uji (Japon), du hojicha et des ustensiles. Le site officiel donne l'adresse du Matcha Studio rue de la Casquette ; le compte Instagram publiait en décembre 2026.",
+    "photos_candidates": [],
+    "sources": [
+      {
+        "url": "https://bash-o.com/",
+        "type": "site officiel (adresse du Matcha Studio)",
+        "consulte_le": "2026-12-20"
+      },
+      {
+        "url": "https://www.instagram.com/basho.matcha/",
+        "type": "instagram officiel",
+        "consulte_le": "2026-12-20"
+      },
+      {
+        "url": "https://www.instagram.com/reel/DgsYf6nKw0S/",
+        "type": "instagram officiel (coffret de Noël, décembre 2026)",
+        "consulte_le": "2026-12-20"
+      }
+    ],
+    "statut": "ouvert_probable",
+    "score_pertinence": 2,
+    "motif_pertinence": "Bar à matcha, pas de café : entre dans le périmètre « bars à matcha ». Horaires non publiés sur une source officielle."
   }
 ]

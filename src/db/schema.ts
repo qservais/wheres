@@ -15,6 +15,8 @@ export const MATCH_STATUS = ['proposed', 'confirmed', 'stale'] as const;
 export const EXCEPTION_STATUS = ['pending', 'approved'] as const;
 export const USER_ROLE = ['user', 'editor', 'admin'] as const;
 export const VISIT_CONFIRMATION = ['declared', 'confirmed'] as const;
+/** Visite passée (« souvenir ») : précision de la date saisie. NULL = visite du jour, consignée normalement. */
+export const VISIT_RETRO = ['day', 'month', 'unknown'] as const;
 export const COLLECTION_KIND = ['city_reference', 'editorial'] as const;
 export const PROOF_TYPE = ['domain_challenge', 'phone_callback', 'document'] as const;
 export const CLAIM_STATUS = ['pending', 'verified', 'refused', 'disputed', 'revoked'] as const;
@@ -222,6 +224,9 @@ export const visits = sqliteTable('visits', {
   confirmation: text('confirmation', { enum: VISIT_CONFIRMATION }).notNull().default('declared'),
   notePrivate: text('note_private'),
   photoR2Key: text('photo_r2_key'),
+  // Souvenir : day = visited_on exact ; month = 1er du mois ; unknown = jour de saisie (affiché « date inconnue »).
+  // Sans CHECK : l'ajouter forcerait drizzle-kit à reconstruire la table ; les valeurs sont posées par addPastVisits seul.
+  retro: text('retro', { enum: VISIT_RETRO }),
   createdAt: ts('created_at').notNull(),
 }, (t) => [
   index('visits_user').on(t.userId, t.visitedOn),

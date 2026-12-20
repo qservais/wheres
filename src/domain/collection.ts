@@ -1,11 +1,12 @@
 // Collection personnelle : favoris, visites, progression par ville.
 // Règles : position jamais stockée ni loggée ; une visite par café et par jour (fusion) ; notes privées.
-import { and, count, countDistinct, desc, eq, inArray } from 'drizzle-orm';
+import { and, count, countDistinct, desc, eq, inArray, isNotNull, ne, sum } from 'drizzle-orm';
 import type { Db } from '../db/client';
 import { cafes, cities, collectionItems, collections, countries, favorites, visits, woffeeLedger } from '../db/schema';
 import { haversineMeters } from '../lib/geo';
 import { ulid } from '../lib/id';
-import { awardVisit, reversalFor } from './woffees';
+import { evaluateBadges } from './badges';
+import { awardVisit, credit, reversalFor, WOFFEE_RULES } from './woffees';
 
 export type Visit = typeof visits.$inferSelect;
 export interface Position { lat: number; lon: number; accuracy: number }
@@ -17,6 +18,7 @@ export const PHOTO_MAX_BYTES = 8 * 1024 * 1024;
 export const NOTE_MAX = 2000;
 
 export class NotFoundError extends Error {}
+export class InvalidVisitError extends Error {}
 
 export async function visibleCafe(db: Db, cafeId: string) {
   const c = await db.select({ id: cafes.id, lat: cafes.lat, lon: cafes.lon }).from(cafes)
@@ -73,6 +75,7 @@ export async function addVisit(db: Db, userId: string, input: VisitInput): Promi
   if (same) {
     [v] = await db.update(visits).set({
       confirmation: same.confirmation === 'confirmed' ? 'confirmed' : confirmation,
+      retro: null, // une vraie visite du même jour remplace le souvenir
       notePrivate: note ?? same.notePrivate,
       photoR2Key: input.photoR2Key ?? same.photoR2Key,
     }).where(eq(visits.id, same.id)).returning();
@@ -85,11 +88,79 @@ export async function deleteVisit(db: Db, userId: string, visitId: string): Prom
   const v = await db.select().from(visits).where(and(eq(visits.id, visitId), eq(visits.userId, userId))).get();
   if (!v) throw new NotFoundError('visite introuvable');
   const reversal = await reversalFor(db, userId, visitId);
+  // Le bonus souvenir (+5, ref retro:<cafeId>) part avec le dernier souvenir du café (ou la visite qui l'a absorbé).
+  const otherRetro = await db.select({ id: visits.id }).from(visits)
+    .where(and(eq(visits.userId, userId), eq(visits.cafeId, v.cafeId), isNotNull(visits.retro), ne(visits.id, visitId))).get();
+  const retroReversal = otherRetro ? null : await reversalFor(db, userId, `retro:${v.cafeId}`);
   await db.batch([
     db.delete(visits).where(eq(visits.id, visitId)),
-    ...(reversal ? [db.insert(woffeeLedger).values(reversal)] : []),
+    ...[reversal, retroReversal].filter((r) => r !== null).map((r) => db.insert(woffeeLedger).values(r)),
   ]);
   return { photoR2Key: v.photoR2Key };
+}
+
+// ── Visites passées (« souvenirs ») ─────────────────────────────────────────
+
+export const PAST_VISITS_MAX = 60;
+const PAST_DAY = /^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/;
+const PAST_MONTH = /^\d{4}-(0[1-9]|1[0-2])$/;
+export interface PastVisitInput { cafeId: string; visitedOn?: string | null } // 'AAAA-MM-JJ', 'AAAA-MM' ou rien (date inconnue)
+export interface PastVisitsResult { added: Visit[]; woffees: number; newBadges: string[]; completedCities: string[] }
+
+const brusselsDay = (now: Date) => now.toLocaleDateString('en-CA', { timeZone: 'Europe/Brussels' });
+
+/** Date stockée et précision d'un souvenir. Jamais dans le futur, pas avant 2000. */
+export function pastVisitDate(raw: string | null | undefined, now = new Date()): { visitedOn: string; retro: NonNullable<Visit['retro']> } {
+  const today = brusselsDay(now);
+  if (!raw) return { visitedOn: today, retro: 'unknown' };
+  if (PAST_MONTH.test(raw) && raw >= '2000-01' && raw <= today.slice(0, 7)) return { visitedOn: `${raw}-01`, retro: 'month' };
+  if (PAST_DAY.test(raw) && raw >= '2000-01-01' && raw <= today && new Date(`${raw}T00:00:00Z`).toISOString().startsWith(raw)) return { visitedOn: raw, retro: 'day' };
+  throw new InvalidVisitError(`date invalide : ${raw}`);
+}
+
+/**
+ * Remplit le passeport avec des visites passées : toujours `declared`, marquées `retro`.
+ * Elles comptent pour les timbres (cafés distincts), jamais pour Local Legend, le classement ni la Couronne (visites confirmées).
+ * +5 woffees une seule fois par café (ref retro:<cafeId>), et rien si une autre visite de ce café a déjà rapporté.
+ * Un jour déjà consigné pour ce café est conservé tel quel (index unique, la visite existante l'emporte).
+ * Tout ou rien : une date invalide ou un café invisible rejette l'appel avant toute écriture.
+ */
+export async function addPastVisits(db: Db, userId: string, items: PastVisitInput[], now = new Date()): Promise<PastVisitsResult> {
+  if (items.length > PAST_VISITS_MAX) throw new InvalidVisitError(`${PAST_VISITS_MAX} cafés au plus par envoi`);
+  const unique = [...new Map(items.map((i) => [i.cafeId, i])).values()];
+  const dated = unique.map((i) => ({ cafeId: i.cafeId, ...pastVisitDate(i.visitedOn, now) }));
+  const ids = dated.map((d) => d.cafeId);
+  if (!ids.length) return { added: [], woffees: 0, newBadges: [], completedCities: [] };
+  const found = await db.select({ id: cafes.id, cityId: cafes.cityId, citySlug: cities.slug }).from(cafes)
+    .innerJoin(cities, eq(cities.id, cafes.cityId))
+    .where(and(inArray(cafes.id, ids), inArray(cafes.status, [...VISIBLE_CAFE_STATUS])));
+  if (found.length !== ids.length) throw new NotFoundError('café introuvable');
+
+  const before = new Set((await db.selectDistinct({ cafeId: visits.cafeId }).from(visits).where(eq(visits.userId, userId))).map((r) => r.cafeId));
+  // Une requête par ligne, en un seul batch : D1 limite à 100 paramètres liés par requête.
+  const [first, ...rest] = dated.map((d) => db.insert(visits).values({
+    id: ulid(), userId, cafeId: d.cafeId, visitedOn: d.visitedOn, retro: d.retro, confirmation: 'declared', createdAt: now,
+  }).onConflictDoNothing().returning());
+  const added = (await db.batch([first, ...rest])).flat();
+
+  let woffees = 0;
+  for (const cafeId of new Set(added.map((v) => v.cafeId))) {
+    const mine = (await db.select({ id: visits.id }).from(visits).where(and(eq(visits.userId, userId), eq(visits.cafeId, cafeId)))).map((r) => r.id);
+    const earned = await db.select({ n: sum(woffeeLedger.amount) }).from(woffeeLedger)
+      .where(and(eq(woffeeLedger.userId, userId), inArray(woffeeLedger.ref, [...mine, `retro:${cafeId}`]))).get();
+    if (Number(earned?.n ?? 0) > 0) continue;
+    woffees += await credit(db, userId, WOFFEE_RULES.declaredVisit, 'retro', `retro:${cafeId}`);
+  }
+  const badges = await evaluateBadges(db, userId, now);
+
+  // Visa complété par cet envoi : tous les cafés de la sélection de la ville sont désormais au passeport.
+  const after = new Set([...before, ...added.map((v) => v.cafeId)]);
+  const completedCities: string[] = [];
+  for (const [cityId, citySlug] of new Map(found.map((f) => [f.cityId, f.citySlug]))) {
+    const ref = await cityReferenceCafeIds(db, cityId);
+    if (ref.length && ref.some((id) => !before.has(id)) && ref.every((id) => after.has(id))) completedCities.push(citySlug);
+  }
+  return { added, woffees: woffees + badges.woffees, newBadges: badges.newly, completedCities };
 }
 
 const placeCols = {
@@ -100,7 +171,7 @@ const placeCols = {
 /** Historique complet de l'utilisateur (le sien uniquement : contient ses notes privées). */
 export function listVisits(db: Db, userId: string) {
   return db.select({
-    id: visits.id, visitedOn: visits.visitedOn, confirmation: visits.confirmation,
+    id: visits.id, visitedOn: visits.visitedOn, confirmation: visits.confirmation, retro: visits.retro,
     notePrivate: visits.notePrivate, photoR2Key: visits.photoR2Key, ...placeCols,
   }).from(visits)
     .innerJoin(cafes, eq(cafes.id, visits.cafeId))

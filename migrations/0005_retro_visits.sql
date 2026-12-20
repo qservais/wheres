@@ -1,0 +1,1 @@
+ALTER TABLE `visits` ADD `retro` text;

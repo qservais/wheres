@@ -1,0 +1,250 @@
+---
+// « Remplir mon passeport » : cocher d'un coup les cafés déjà faits (souvenirs), avec un mois facultatif.
+// Fonctionne sans JS (formulaire, champ mois vide = date inconnue, retour par redirection) ; le script filtre,
+// compte, envoie en JSON et affiche le gain sans recharger.
+import { env } from 'cloudflare:workers';
+import { eq } from 'drizzle-orm';
+import Base from '../../../layouts/Base.astro';
+import CityComplete from '../../../components/CityComplete.astro';
+import Icon from '../../../components/Icon.astro';
+import Scribble from '../../../components/Scribble.astro';
+import { requireUser } from '../../../auth/guards';
+import { getDb } from '../../../db/client';
+import { visits } from '../../../db/schema';
+import { evaluateBadges } from '../../../domain/badges';
+import { getCity, listPublishedCafes, photoUrl } from '../../../domain/cafes';
+import { PAST_VISITS_MAX } from '../../../domain/collection';
+import { isPublishedLang } from '../../../lib/i18n';
+
+const { lang } = Astro.params;
+if (!isPublishedLang(lang)) return new Response(null, { status: 404 });
+const user = requireUser(Astro);
+const db = getDb(env);
+
+const citySlug = Astro.url.searchParams.get('ville') ?? 'liege';
+const list = await listPublishedCafes(db, { citySlug });
+const city = list[0] ? await getCity(db, list[0].countrySlug, citySlug) : null;
+if (!city) return new Response(null, { status: 404 });
+
+const [mine, { info }] = await Promise.all([
+  db.selectDistinct({ cafeId: visits.cafeId }).from(visits).where(eq(visits.userId, user.id)),
+  evaluateBadges(db, user.id),
+]);
+const inPassport = new Set(mine.map((r) => r.cafeId));
+const tones = ['forest', 'ink', 'orange', 'forest', 'ink'] as const;
+const toneOf = (slug: string) => tones[[...slug].reduce((n, ch) => n + ch.charCodeAt(0), 0) % tones.length];
+const thisMonth = new Date().toLocaleDateString('en-CA', { timeZone: 'Europe/Brussels' }).slice(0, 7);
+const badgeLabel = (id: string) => {
+  const i = info[id];
+  return !i ? id : i.family === 'ville' ? `${i.name} · ${i.city}` : i.name;
+};
+const labels = Object.fromEntries(Object.keys(info).map((id) => [id, badgeLabel(id)]));
+
+// Retour sans JS (redirection de l'API).
+const q = Astro.url.searchParams;
+const done = q.has('souvenirs') ? { added: Number(q.get('souvenirs')) || 0, woffees: Number(q.get('woffees')) || 0, timbres: (q.get('timbres') ?? '').split(',').filter(Boolean) } : null;
+const cityDone = (q.get('ville') ?? '').split(',').includes(city.slug) && q.has('souvenirs');
+const self = `/${lang}/passport/remplir/${citySlug === 'liege' ? '' : `?ville=${citySlug}`}`;
+---
+<Base lang={lang} title="Remplir mon passeport" description="Ajoutez à votre passeport les cafés que vous avez déjà faits." canonical={new URL(`/${lang}/passport/remplir/`, Astro.site).href} noindex>
+  <div class="fill wrap">
+    <header class="head">
+      <a class="back" href={`/${lang}/passport/`}>← Mon passeport</a>
+      <h1>Remplir mon passeport</h1>
+      <p class="lede">Touchez les cafés de {city.nameFr} que vous avez déjà faits. Une date ? Si vous l’avez, sinon tant pis.</p>
+      <p class="margin" aria-hidden="true"><Scribble kind="arrow-down" class="m-arrow" delay={0.4} /><span class="hand">vos archives photo font foi</span></p>
+      <p class="honest">Les visites passées remplissent votre passeport et vos timbres. Le classement et la Couronne du comptoir ne comptent que les visites confirmées sur place.</p>
+    </header>
+
+    <div class="result" role="status" aria-live="polite" data-result hidden={!done}>
+      {done && (
+        <>
+          {done.woffees > 0 && <span class="gain"><img src="/brand/w-cream.svg" alt="" width="20" height="14" />+{done.woffees}<small> woffees</small></span>}
+          <p><strong>{done.added} {done.added > 1 ? 'cafés ajoutés' : 'café ajouté'}</strong> à votre passeport.
+            {done.timbres.length > 0 && <> Nouveaux timbres : {done.timbres.map(badgeLabel).join(', ')}.</>}
+            {' '}<a href={`/${lang}/passport/#historique`}>Voir mon passeport</a></p>
+        </>
+      )}
+    </div>
+
+    <label class="search">
+      <Icon name="search" size={20} />
+      <span class="visually-hidden">Chercher un café par son nom</span>
+      <input type="search" placeholder="Chercher un café" autocomplete="off" data-search />
+    </label>
+
+    <form method="post" action="/api/visits/past/" data-fill data-max={PAST_VISITS_MAX}>
+      <input type="hidden" name="next" value={self} />
+      <ul class="grid" role="list">
+        {list.map((c, i) => (
+          <li class:list={['item', { have: inPassport.has(c.id) }]} data-name={c.name.toLocaleLowerCase('fr').normalize('NFD').replace(/\p{M}/gu, '')} data-id={c.id}>
+            <label class="card">
+              <input type="checkbox" name="cafeId" value={c.id} class="pick" />
+              <span class="media">
+                {c.photo ? (
+                  <img src={photoUrl(c.photo)} alt="" loading={i < 4 ? 'eager' : 'lazy'} decoding="async" width="400" height="400" />
+                ) : (
+                  <span class:list={['fallback', toneOf(c.slug)]} aria-hidden="true"><span>{c.name}</span></span>
+                )}
+                <span class="inked" aria-hidden="true">Déjà fait</span>
+              </span>
+              <span class="name">{c.name}</span>
+              <span class="tag" data-have-tag>{inPassport.has(c.id) ? 'Au passeport' : ''}</span>
+            </label>
+            <fieldset class="when">
+              <legend>Quand ?</legend>
+              <input type="month" name={`when-${c.id}`} min="2000-01" max={thisMonth} aria-label={`Mois de visite, ${c.name}`} data-month />
+              <label class="dunno"><input type="checkbox" checked data-dunno /> je ne sais plus</label>
+            </fieldset>
+          </li>
+        ))}
+      </ul>
+      <p class="none" data-none hidden>Aucun café de ce nom à {city.nameFr}.</p>
+
+      <div class="dock">
+        <p class="count" aria-live="polite"><strong data-count>0</strong> <span data-count-label>café coché</span></p>
+        <button type="submit" class="btn btn-cta" data-submit disabled><span>Ajouter <span data-count-btn>0</span> <span data-count-word>café</span> à mon passeport</span></button>
+      </div>
+    </form>
+  </div>
+  <CityComplete city={city.nameFr} citySlug={city.slug} country={city.countryName} closeHref={self} passportHref={`/${lang}/passport/`} hidden={!cityDone} legend={false} />
+  <script is:inline type="application/json" id="badge-labels" set:html={JSON.stringify(labels)}></script>
+</Base>
+
+<script>
+  const form = document.querySelector<HTMLFormElement>('form[data-fill]')!;
+  const MAX = Number(form.dataset.max);
+  const items = [...form.querySelectorAll<HTMLLIElement>('.item')];
+  const search = document.querySelector<HTMLInputElement>('[data-search]')!;
+  const btn = form.querySelector<HTMLButtonElement>('[data-submit]')!;
+  const result = document.querySelector<HTMLElement>('[data-result]')!;
+  const labels = JSON.parse(document.getElementById('badge-labels')?.textContent || '{}') as Record<string, string>;
+  const fold = (s: string) => s.toLocaleLowerCase('fr').normalize('NFD').replace(/\p{M}/gu, '');
+
+  function count() {
+    const n = form.querySelectorAll('.pick:checked').length;
+    const word = n > 1 ? 'cafés' : 'café';
+    form.querySelector('[data-count]')!.textContent = String(n);
+    form.querySelector('[data-count-label]')!.textContent = n > MAX ? `cochés : ${MAX} au plus par envoi` : `${word} ${n > 1 ? 'cochés' : 'coché'}`;
+    form.querySelector('[data-count-btn]')!.textContent = String(n);
+    form.querySelector('[data-count-word]')!.textContent = word;
+    btn.disabled = n === 0 || n > MAX;
+  }
+  form.addEventListener('change', (e) => {
+    const t = e.target as HTMLInputElement;
+    const when = t.closest('.when');
+    if (t.matches('[data-month]') && when) (when.querySelector('[data-dunno]') as HTMLInputElement).checked = !t.value;
+    if (t.matches('[data-dunno]') && when && t.checked) (when.querySelector('[data-month]') as HTMLInputElement).value = '';
+    count();
+  });
+  search.addEventListener('input', () => {
+    const q = fold(search.value.trim());
+    let shown = 0;
+    for (const li of items) { li.hidden = !!q && !li.dataset.name!.includes(q) && !li.querySelector<HTMLInputElement>('.pick')!.checked; shown += Number(!li.hidden); }
+    form.querySelector<HTMLElement>('[data-none]')!.hidden = shown > 0;
+  });
+
+  form.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const picked = items.filter((li) => li.querySelector<HTMLInputElement>('.pick')!.checked);
+    const body = { items: picked.map((li) => ({ cafeId: li.dataset.id!, visitedOn: li.querySelector<HTMLInputElement>('[data-month]')!.value || undefined })) };
+    btn.disabled = true;
+    const res = await fetch(form.action, { method: 'POST', body: JSON.stringify(body), headers: { 'content-type': 'application/json', accept: 'application/json' } }).catch(() => null);
+    if (!res?.ok) { btn.disabled = false; return form.submit(); } // repli : formulaire classique
+    const r = (await res.json()) as { added: number; woffees: number; newBadges: string[]; completedCities: string[] };
+    for (const li of picked) {
+      li.classList.add('have');
+      li.querySelector<HTMLInputElement>('.pick')!.checked = false;
+      li.querySelector('[data-have-tag]')!.textContent = 'Au passeport';
+    }
+    count();
+    search.dispatchEvent(new Event('input')); // les cartes envoyées ne restent plus affichées hors recherche
+    const timbres = r.newBadges.map((b) => labels[b] ?? b);
+    result.innerHTML = (r.woffees > 0 ? `<span class="gain"><img src="/brand/w-cream.svg" alt="" width="20" height="14" />+${r.woffees}<small> woffees</small></span>` : '')
+      + `<p><strong>${r.added} ${r.added > 1 ? 'cafés ajoutés' : 'café ajouté'}</strong> à votre passeport.${timbres.length ? ` Nouveaux timbres : ${timbres.join(', ')}.` : ''} <a href="/fr/passport/#historique">Voir mon passeport</a></p>`;
+    result.hidden = false;
+    result.scrollIntoView({ block: 'center', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+    const bal = document.querySelector('[data-woffee-balance]');
+    if (bal && r.woffees) bal.textContent = String(Number(bal.textContent) + r.woffees);
+    const city = document.querySelector<HTMLElement>('[data-city-complete]');
+    if (city && r.completedCities.includes(city.dataset.citySlug!)) city.hidden = false;
+  });
+  count();
+</script>
+
+<style>
+  .fill { padding-block: var(--s-4) calc(var(--s-8) + 60px); display: grid; gap: var(--s-4); }
+  .head { display: grid; gap: var(--s-3); position: relative; }
+  .back { font-size: var(--fs-sm); font-weight: 600; min-height: var(--tap); display: inline-flex; align-items: center; justify-self: start; }
+  h1 { font-size: var(--fs-xl); color: var(--forest); max-width: 12ch; }
+  .lede, .honest { margin: 0; }
+  .honest { font-size: var(--fs-sm); padding: var(--s-2) var(--s-3); border: 1px dashed var(--forest); color: var(--forest); }
+  .margin { position: absolute; top: 3.25rem; right: 0; display: grid; justify-items: end; gap: 2px; margin: 0; width: 9rem; text-align: right; }
+  .margin .hand { rotate: 4deg; }
+  .margin :global(.m-arrow) { width: 2rem; order: 2; margin-right: 1.5rem; scale: -1 1; }
+  @media (max-width: 26rem) { .margin { position: static; justify-self: end; } .margin :global(.m-arrow) { display: none; } }
+
+  .search { display: flex; align-items: center; gap: var(--s-2); padding-inline: var(--s-3); border: var(--rule); background: var(--paper-hi); }
+  .search input { flex: 1; min-height: var(--tap); border: 0; background: transparent; font: inherit; font-size: 1rem; color: var(--ink); }
+  .search input:focus { outline: none; }
+  .search:focus-within { outline: 3px solid var(--orange); outline-offset: 2px; }
+
+  .grid { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(10rem, 100%), 1fr)); gap: var(--s-3); }
+  .item { display: grid; align-content: start; min-width: 0; border: var(--rule); background: var(--paper); }
+  .item[hidden] { display: none; }
+  .card { position: relative; display: grid; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+  .pick { position: absolute; inset: 0; opacity: 0; margin: 0; cursor: pointer; z-index: 1; }
+  .card:has(.pick:focus-visible) { outline: 3px solid var(--orange); outline-offset: 2px; }
+  .media { position: relative; display: block; aspect-ratio: 1; overflow: hidden; background: var(--ink); container-type: inline-size; border-bottom: var(--rule); }
+  .media img { width: 100%; height: 100%; object-fit: cover; transition: filter .2s ease; }
+  .fallback { position: absolute; inset: 0; display: flex; align-items: flex-end; padding: var(--s-3); }
+  .fallback span { font-family: var(--font-display); text-transform: uppercase; line-height: .88; font-size: clamp(1.5rem, 14cqi, 2.5rem); overflow-wrap: anywhere; hyphens: auto; }
+  .fallback.forest { background: var(--forest); color: var(--paper); }
+  .fallback.orange { background: var(--orange); color: var(--ink); }
+  .fallback.ink { background: var(--ink); color: var(--paper); }
+  .name { padding: var(--s-2) var(--s-3) 0; font: 400 1.25rem/1 var(--font-display); text-transform: uppercase; overflow-wrap: anywhere; }
+  .tag { padding: 4px var(--s-3) var(--s-2); font-size: var(--fs-xs); font-weight: 700; color: var(--forest); min-height: 1.6em; }
+
+  /* Tampon encré « déjà fait » : s'abat de travers sur la photo quand on coche. */
+  .inked {
+    position: absolute; left: 50%; top: 50%; translate: -50% -50%; rotate: -14deg; opacity: 0;
+    padding: 6px 12px 4px; border: 3px solid currentColor; outline: 1px solid currentColor; outline-offset: 3px;
+    color: var(--orange); background: color-mix(in oklab, var(--paper) 88%, transparent);
+    font: 400 1.75rem/1 var(--font-display); text-transform: uppercase; white-space: nowrap; pointer-events: none;
+  }
+  .card:has(.pick:checked) .inked { opacity: 1; color: var(--orange-text); animation: ink .32s var(--ease-out) both; }
+  .card:has(.pick:checked) .media img { filter: grayscale(.6) contrast(1.05); }
+  .item:has(.pick:checked) { outline: 3px solid var(--ink); outline-offset: -1px; }
+  .have .tag::before { content: '✓ '; }
+  @keyframes ink { from { opacity: 0; scale: 1.9; rotate: -2deg; } 60% { opacity: 1; scale: .94; } to { scale: 1; } }
+
+  .when { display: none; min-width: 0; margin: 0; padding: var(--s-2) var(--s-3) var(--s-3); border: 0; border-top: 1px dashed var(--ink); gap: var(--s-2); }
+  .item:has(.pick:checked) .when { display: grid; }
+  .when legend { float: left; padding: 0; font-size: var(--fs-xs); font-weight: 700; }
+  .when input[type='month'] { width: 100%; min-width: 0; min-height: var(--tap); padding: 0 var(--s-2); font: inherit; font-size: 1rem; color: var(--ink); background: var(--paper-hi); border: var(--rule); border-radius: 0; }
+  .dunno { display: flex; align-items: center; gap: var(--s-2); min-height: var(--tap); font: 400 1.25rem/1 var(--font-hand); color: var(--orange-text); }
+  .dunno input { width: 20px; height: 20px; accent-color: var(--forest); margin: 0; }
+  .none { margin: 0; }
+
+  .dock {
+    position: fixed; z-index: 40; inset: auto 0 calc(var(--tabbar-h) + env(safe-area-inset-bottom)) 0;
+    display: grid; grid-template-columns: auto 1fr; align-items: stretch; background: var(--paper); border-top: var(--rule);
+  }
+  @media (min-width: 64rem) { .dock { bottom: 0; } }
+  .count { margin: 0; display: grid; place-items: center; padding-inline: var(--s-3); font-size: var(--fs-xs); text-align: center; line-height: 1.1; border-right: var(--rule); max-width: 7rem; }
+  .count strong { display: block; font: 400 1.75rem/1 var(--font-display); }
+  .dock .btn { border-width: 0; min-height: 60px; padding-inline: var(--s-3); font-size: var(--fs-sm); }
+  .dock .btn:disabled { background: var(--paper); color: var(--muted); cursor: not-allowed; }
+
+  .result { display: flex; align-items: center; gap: var(--s-3); padding: var(--s-3) var(--s-4); background: var(--forest); color: var(--paper); }
+  .result[hidden] { display: none; }
+  .result :global(p) { margin: 0; font-size: var(--fs-sm); }
+  .result :global(a) { color: var(--paper); font-weight: 700; }
+  .result :global(.gain) {
+    flex: none; display: inline-flex; align-items: baseline; gap: 4px; padding: 6px 10px 4px; background: var(--orange); color: var(--ink); rotate: -4deg;
+    font: 400 2rem/1 var(--font-display); animation: gain .6s var(--ease-out) both;
+  }
+  .result :global(.gain img) { align-self: center; width: 20px; height: auto; filter: brightness(0); }
+  .result :global(.gain small) { font: 700 var(--fs-xs)/1 var(--font-ui); }
+  @keyframes gain { 0% { opacity: 0; scale: 2.2; rotate: 8deg; } 55% { opacity: 1; scale: .92; } 100% { scale: 1; } }
+</style>

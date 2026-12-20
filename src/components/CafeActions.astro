@@ -7,7 +7,7 @@ import Icon from './Icon.astro';
 import { env } from 'cloudflare:workers';
 import { getDb } from '../db/client';
 import CityComplete from './CityComplete.astro';
-import { and, eq } from 'drizzle-orm';
+import { and, eq, isNull } from 'drizzle-orm';
 import { visits } from '../db/schema';
 import { cafeUserState } from '../domain/collection';
 
@@ -25,7 +25,10 @@ const earned = Number(Astro.url.searchParams.get('woffees')) || 0;
 const cityDone = (Astro.url.searchParams.get('timbres') ?? '').split(',').includes(`local-legend:${city.slug}`);
 const sheetId = `visite-${cafeSlug}`;
 const todayVisit = user ? await db.select({ c: visits.confirmation }).from(visits)
-  .where(and(eq(visits.userId, user.id), eq(visits.cafeId, cafeId), eq(visits.visitedOn, today))).get() : undefined;
+  .where(and(eq(visits.userId, user.id), eq(visits.cafeId, cafeId), eq(visits.visitedOn, today), isNull(visits.retro))).get() : undefined; // un souvenir n'est pas la visite du jour
+const pastId = `souvenir-${cafeSlug}`;
+const thisMonth = today.slice(0, 7);
+const souvenir = Astro.url.searchParams.has('souvenirs') ? { added: Number(Astro.url.searchParams.get('souvenirs')) || 0, woffees: earned } : null;
 const barState = todayVisit ? (todayVisit.c === 'confirmed' ? 'done' : 'declared') : state && state.visits > 0 ? 'again' : 'new';
 ---
 <div class="cafe-actions" data-cafe-actions>
@@ -40,6 +43,12 @@ const barState = todayVisit ? (todayVisit.c === 'confirmed' ? 'done' : 'declared
         <span class="msg">{flash === 'confirmed'
           ? <><strong>Tamponné !</strong> Présence confirmée, elle compte au classement.</>
           : <><strong>Bien joué !</strong> Repassez sur place pour qu’elle compte au classement.</>}</span>
+      </p>
+    )}
+    {souvenir && (
+      <p class="flash souvenir" role="status">
+        {souvenir.woffees > 0 && <span class="gain" aria-label={`plus ${souvenir.woffees} woffees`}><img src="/brand/w-cream.svg" alt="" width="20" height="14" />+{souvenir.woffees}<small> woffees</small></span>}
+        <span class="msg">{souvenir.added > 0 ? <><strong>Souvenir ajouté.</strong> Il remplit votre passeport et vos timbres.</> : <><strong>Déjà noté</strong> à cette date dans votre passeport.</>}</span>
       </p>
     )}
     {scan && !user && (
@@ -84,6 +93,33 @@ const barState = todayVisit ? (todayVisit.c === 'confirmed' ? 'done' : 'declared
       </>
     )}
   </div>
+
+  {user ? (
+    <button type="button" class="past-link" popovertarget={pastId}>Déjà venu avant ?</button>
+  ) : (
+    <a class="past-link" href={login}>Déjà venu avant ?</a>
+  )}
+
+  {user && (
+    <div id={pastId} popover class="sheet" role="dialog" aria-labelledby={`${pastId}-t`}>
+      <form method="post" action="/api/visits/past/">
+        <div class="grab" aria-hidden="true"></div>
+        <h2 id={`${pastId}-t`}>Déjà venu avant ?</h2>
+        <p class="past-note">Ajoutez ce café à votre passeport comme souvenir. Il compte pour vos timbres, pas pour le classement.</p>
+        <input type="hidden" name="cafeId" value={cafeId} />
+        <input type="hidden" name="next" value={next} />
+        <label class="field">
+          <span>Quand ? <em>mois et année, facultatif</em></span>
+          <input type="month" name={`when-${cafeId}`} min="2000-01" max={thisMonth} data-past-month />
+        </label>
+        <label class="check dunno"><input type="checkbox" checked data-past-dunno /><span>je ne sais plus</span></label>
+        <div class="row">
+          <button type="button" class="btn btn-ghost" popovertarget={pastId} popovertargetaction="hide">Annuler</button>
+          <button type="submit" class="btn btn-forest">Ajouter à mon passeport</button>
+        </div>
+      </form>
+    </div>
+  )}
 
   {user && (
     <div id={sheetId} popover class="sheet" role="dialog" aria-labelledby={`${sheetId}-t`} data-open={scan ? '' : undefined}>
@@ -182,6 +218,12 @@ const barState = todayVisit ? (todayVisit.c === 'confirmed' ? 'done' : 'declared
     });
   }
 
+  // « Déjà venu avant ? » : le mois et « je ne sais plus » s'excluent (sans JS, un mois vide vaut date inconnue).
+  const pastMonth = document.querySelector<HTMLInputElement>('[data-past-month]');
+  const pastDunno = document.querySelector<HTMLInputElement>('[data-past-dunno]');
+  pastMonth?.addEventListener('change', () => { pastDunno!.checked = !pastMonth.value; });
+  pastDunno?.addEventListener('change', () => { if (pastDunno.checked) pastMonth!.value = ''; });
+
   for (const form of document.querySelectorAll<HTMLFormElement>('form[data-fav]')) {
     form.addEventListener('submit', async (e) => {
       e.preventDefault();
@@ -271,4 +313,10 @@ const barState = todayVisit ? (todayVisit.c === 'confirmed' ? 'done' : 'declared
   .status { margin: 0; font-size: var(--fs-sm); min-height: 1.2em; }
   .status:empty { display: none; }
   .row { display: grid; grid-template-columns: auto 1fr; gap: var(--s-3); }
+  .past-link {
+    justify-self: start; display: inline-flex; align-items: center; min-height: var(--tap); padding: 0; border: 0; background: none; cursor: pointer;
+    font: 400 1.375rem/1 var(--font-hand); color: var(--orange-text); text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: .2em; rotate: -2deg;
+  }
+  .past-note { margin: 0; font-size: var(--fs-sm); }
+  .dunno span { font: 400 1.25rem/1 var(--font-hand); color: var(--orange-text); align-self: center; }
 </style>

@@ -2,15 +2,18 @@
 // Écran plein « ville complétée » : le tampon de la ville s'abat sur la page, puis on partage.
 import Stamp from './Stamp.astro';
 
-interface Props { city: string; citySlug: string; country: string; closeHref: string; passportHref: string; hidden?: boolean }
-const { city, citySlug, country, closeHref, passportHref, hidden = false } = Astro.props;
+/** legend=false : visa complété par des visites (souvenirs compris), sans le timbre Local Legend qui exige la présence confirmée. */
+interface Props { city: string; citySlug: string; country: string; closeHref: string; passportHref: string; hidden?: boolean; legend?: boolean }
+const { city, citySlug, country, closeHref, passportHref, hidden = false, legend = true } = Astro.props;
 const today = new Date().toLocaleDateString('fr-BE', { day: '2-digit', month: '2-digit', year: 'numeric', timeZone: 'Europe/Brussels' }).replaceAll('/', ' · ');
 ---
 <div class="done" role="dialog" aria-modal="true" aria-labelledby="done-t" data-city-complete data-city-slug={citySlug} hidden={hidden}>
   <div class="in">
     <div class="stamp-wrap"><Stamp city={city} country={country} date={today} size={248} /></div>
     <h2 id="done-t">{city} complétée</h2>
-    <p>Tous les cafés de la sélection, visités et confirmés sur place. Vous êtes <strong>Local Legend</strong>, et 50 woffees rejoignent votre relevé.</p>
+    {legend
+      ? <p>Tous les cafés de la sélection, visités et confirmés sur place. Vous êtes <strong>Local Legend</strong>, et 50 woffees rejoignent votre relevé.</p>
+      : <p>Tous les cafés de la sélection sont dans votre passeport. Repassez-y sur place pour devenir <strong>Local Legend</strong>.</p>}
     <div class="row">
       <button type="button" class="btn btn-cta" data-share hidden>Partager</button>
       <a class="btn" href={passportHref}>Voir mon passeport</a>
