@@ -1,4 +1,5 @@
-// TODO(Task 9/10) : à brancher sur src/domain/claims.ts (decideClaim, edit_requests) quand il existera.
-// Squelette attendu : run(usage, options, async ({ db, args }) => …) depuis ./_cli, audit via logAudit(db, OPS_ACTOR, …).
-console.error('list-claims : pas encore implémenté (attend src/domain/claims.ts).');
-process.exit(1);
+import { run } from './_cli';
+import { listClaims, type Claim } from '../../src/domain/claims';
+
+run('list-claims --env dev|prod [--status pending|verified|refused|disputed|revoked]', { status: { type: 'string' } },
+  ({ db, args }) => listClaims(db, (args.status as Claim['status']) ?? 'pending'));

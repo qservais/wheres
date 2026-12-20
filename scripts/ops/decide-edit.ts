@@ -1,4 +1,14 @@
-// TODO(Task 9/10) : à brancher sur src/domain/claims.ts (decideClaim, edit_requests) quand il existera.
-// Squelette attendu : run(usage, options, async ({ db, args }) => …) depuis ./_cli, audit via logAudit(db, OPS_ACTOR, …).
-console.error('decide-edit : pas encore implémenté (attend src/domain/claims.ts).');
-process.exit(1);
+import { run, required } from './_cli';
+import { OpsError } from './ops';
+import { OPS_ACTOR } from '../../src/domain/audit';
+import { ClaimError, decideEdit } from '../../src/domain/claims';
+
+run('decide-edit --env dev|prod --edit <id> --status approved|refused [--reason "…"]', { edit: { type: 'string' }, status: { type: 'string' }, reason: { type: 'string' } },
+  async ({ db, env, args }) => {
+    try {
+      const r = await decideEdit(db, env.MEDIA, OPS_ACTOR, required(args.edit, 'edit'), required(args.status, 'status') as 'approved', args.reason as string | undefined);
+      return { id: r.id, cafeId: r.cafeId, field: r.field, status: r.status };
+    } catch (e) {
+      throw e instanceof ClaimError ? new OpsError(e.message) : e;
+    }
+  });

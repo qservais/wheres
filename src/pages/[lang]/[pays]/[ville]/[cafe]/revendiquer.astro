@@ -1,0 +1,133 @@
+---
+import { env } from 'cloudflare:workers';
+import { and, eq } from 'drizzle-orm';
+import Base from '../../../../../layouts/Base.astro';
+import { loginUrl } from '../../../../../auth/guards';
+import { getDb } from '../../../../../db/client';
+import { businessClaims } from '../../../../../db/schema';
+import { getCafe } from '../../../../../domain/cafes';
+import { isActiveManager, officialDomain } from '../../../../../domain/claims';
+import { isPublishedLang } from '../../../../../lib/i18n';
+import '../../../../../styles/owner.css';
+
+const { lang, pays, ville, cafe: slug } = Astro.params;
+if (!isPublishedLang(lang) || !pays || !ville || !slug) return new Response(null, { status: 404 });
+const db = getDb(env);
+const cafe = await getCafe(db, ville, slug);
+if (!cafe || cafe.countrySlug !== pays) return new Response(null, { status: 404 });
+Astro.response.headers.set('cache-control', 'private, no-store');
+
+const user = Astro.locals.user;
+const self = `/${lang}/${pays}/${ville}/${slug}/revendiquer/`;
+const cafePath = `/${lang}/${pays}/${ville}/${slug}/`;
+const manager = user ? await isActiveManager(db, user.id, cafe.id) : false;
+const pending = user ? await db.select().from(businessClaims)
+  .where(and(eq(businessClaims.userId, user.id), eq(businessClaims.cafeId, cafe.id), eq(businessClaims.status, 'pending'))).get() : null;
+const error = Astro.url.searchParams.get('erreur');
+const domain = officialDomain(cafe.website);
+---
+<Base lang={lang} title={`Revendiquer ${cafe.name}`} description={`Vous gérez ${cafe.name} ? Revendiquez gratuitement sa fiche.`} canonical={new URL(self, Astro.site).href} noindex>
+  <section class="ow wrap" aria-labelledby="t">
+    <a class="back" href={cafePath}>← {cafe.name}</a>
+    <div>
+      <p class="eyebrow">Espace propriétaire · gratuit</p>
+      <h1 id="t">Vous gérez {cafe.name}&nbsp;?</h1>
+    </div>
+
+    {manager ? (
+      <div class="card">
+        <p class="msg ok" role="status">Votre accès à cette fiche est déjà validé.</p>
+        <a class="btn btn-forest" href={`/${lang}/proprietaire/${cafe.id}/`}>Gérer la fiche</a>
+      </div>
+    ) : pending ? (
+      <div class="card" role="status">
+        <h2>Demande bien reçue</h2>
+        <p>Nous vérifions votre lien avec {cafe.name}. Nous revenons vers vous à <strong>{pending.proEmail}</strong>, en général sous quelques jours ouvrés.</p>
+        {pending.proofType === 'domain_challenge' && pending.challengeToken && (
+          <div class="steps">
+            <p><strong>Dernière étape : prouvez le contrôle de {domain ?? 'votre site'}.</strong> Publiez ce code, au choix&nbsp;:</p>
+            <p><code>{pending.challengeToken}</code></p>
+            <ul>
+              <li>un enregistrement DNS TXT sur <code>_wheres-coffee.{domain ?? 'votre-domaine'}</code>&nbsp;;</li>
+              <li>ou un fichier <code>https://{domain ?? 'votre-domaine'}/.well-known/wheres-coffee.txt</code> qui le contient.</li>
+            </ul>
+          </div>
+        )}
+        {pending.proofType === 'phone_callback' && <p class="small">Nous vous rappellerons sur un numéro professionnel que nous vérifions nous-mêmes (site officiel, annuaires), pas seulement sur celui que vous avez indiqué.</p>}
+        <a class="btn btn-ghost" href={user ? `/${lang}/proprietaire/` : cafePath}>Suivre mes demandes</a>
+      </div>
+    ) : !user ? (
+      <div class="card">
+        <p>Revendiquez la fiche pour tenir vos horaires, vos fermetures et vos photos à jour. C'est gratuit, sans abonnement.</p>
+        <ol class="how">
+          <li>Connectez-vous.</li>
+          <li>Indiquez votre rôle et une preuve de votre lien avec le café.</li>
+          <li>Nous vérifions, puis vous gérez la fiche.</li>
+        </ol>
+        <a class="btn btn-forest" href={loginUrl(Astro.url)}>Se connecter pour continuer</a>
+        <p class="small">Se connecter, avec Google ou par e-mail, ne prouve pas que vous gérez le café&nbsp;: une vérification suit toujours.</p>
+      </div>
+    ) : (
+      <>
+        <p class="lede">Gratuit. Une fois votre demande vérifiée, vous pourrez mettre à jour horaires, fermetures, coordonnées et photos. Votre connexion ne suffit pas comme preuve&nbsp;: choisissez-en une ci-dessous.</p>
+        {error && <p class="msg err" role="alert">{error}</p>}
+        <form class="card" method="post" action="/api/claims/" enctype="multipart/form-data">
+          <input type="hidden" name="cafeId" value={cafe.id} />
+          <input type="hidden" name="next" value={self} />
+          <div class="field">
+            <label for="role">Votre rôle</label>
+            <input id="role" name="role" list="roles" required maxlength="80" autocomplete="organization-title" placeholder="Propriétaire, gérant·e…" />
+            <datalist id="roles"><option value="Propriétaire" /><option value="Gérant·e" /><option value="Responsable de salle" /><option value="Chargé·e de communication" /></datalist>
+          </div>
+          <div class="field">
+            <label for="proEmail">E-mail professionnel</label>
+            <input id="proEmail" name="proEmail" type="email" inputmode="email" autocomplete="email" autocapitalize="none" spellcheck="false" required value={user.email} />
+            <p class="hint">Idéalement à l'adresse du café{domain && <> (…@{domain})</>}.</p>
+          </div>
+          <fieldset>
+            <legend>Votre preuve</legend>
+            <label class="opt">
+              <input type="radio" name="proofType" value="domain_challenge" required disabled={!domain} />
+              <span><strong>Code sur le site du café</strong><span class="hint">{domain ? `Vous publiez un code sur ${domain} (DNS ou fichier). Le plus rapide.` : 'Indisponible : aucun site officiel connu pour ce café.'}</span></span>
+            </label>
+            <label class="opt">
+              <input type="radio" name="proofType" value="phone_callback" />
+              <span><strong>Rappel téléphonique</strong><span class="hint">Nous appelons le numéro public du café et demandons à vous parler.</span></span>
+            </label>
+            <div class="more" data-for="phone_callback">
+              <label for="proofRef">Numéro où vous joindre</label>
+              <input id="proofRef" name="proofRef" type="tel" inputmode="tel" autocomplete="tel" maxlength="25" placeholder="+32 4…" />
+            </div>
+            <label class="opt">
+              <input type="radio" name="proofType" value="document" />
+              <span><strong>Justificatif</strong><span class="hint">Extrait BCE, facture d'énergie ou bail au nom du café. Examiné à la main, supprimé 90&nbsp;jours après la décision.</span></span>
+            </label>
+            <div class="more" data-for="document">
+              <label for="document">Document (PDF ou photo, 8&nbsp;Mo max.)</label>
+              <input id="document" name="document" type="file" accept="application/pdf,image/jpeg,image/png,image/webp,image/heic" />
+            </div>
+          </fieldset>
+          <button type="submit" class="btn btn-forest">Envoyer ma demande</button>
+          <p class="small">Revendiquer ne donne aucun accès aux avis, au classement ni aux visites des utilisateurs. Données traitées selon notre <a href={`/${lang}/confidentialite/`}>politique de confidentialité</a>.</p>
+        </form>
+      </>
+    )}
+  </section>
+</Base>
+
+<style>
+  .opt { display: grid; grid-template-columns: auto 1fr; gap: var(--s-3); align-items: start; padding: var(--s-4); border-radius: var(--radius); border: 1.5px solid var(--line); background: #fff; cursor: pointer; font-weight: 400; }
+  .opt:has(input:checked) { border-color: var(--forest); box-shadow: inset 0 0 0 1px var(--forest); }
+  .opt:has(input:disabled) { opacity: .55; cursor: not-allowed; }
+  .opt input { width: 22px; height: 22px; margin: 1px 0 0; accent-color: var(--forest); }
+  .opt > span { display: grid; gap: 2px; }
+  .opt strong { color: var(--forest); }
+  .more { display: none; gap: var(--s-2); padding: 0 var(--s-2) var(--s-2); }
+  fieldset:has(input[value='phone_callback']:checked) .more[data-for='phone_callback'],
+  fieldset:has(input[value='document']:checked) .more[data-for='document'] { display: grid; }
+  .how { margin: 0; padding-left: 1.25rem; display: grid; gap: var(--s-1); font-size: var(--fs-sm); }
+  .steps { display: grid; gap: var(--s-2); font-size: var(--fs-sm); }
+  .steps p, .steps ul { margin: 0; }
+  .steps ul { padding-left: 1.1rem; display: grid; gap: var(--s-1); }
+  .card > p { margin: 0; }
+</style>

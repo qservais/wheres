@@ -1,0 +1,53 @@
+import type { APIRoute } from 'astro';
+import { env } from 'cloudflare:workers';
+import { requireCafeManager } from '../../../auth/guards';
+import { getDb } from '../../../db/client';
+import { ClaimError, opsMail, type OwnerPatch, storeOwnerPhoto, submitOwnerEdit } from '../../../domain/claims';
+import { sniffPhoto } from '../../../domain/collection';
+import { sendMail } from '../../../lib/email';
+
+const WEEK = [0, 1, 2, 3, 4, 5, 6];
+
+/** POST multipart, champ `section` = infos | hours | exception | photo. Le droit est vérifié avant toute lecture du formulaire. */
+export const POST: APIRoute = async (ctx) => {
+  const cafeId = ctx.params.cafe ?? '';
+  const user = await requireCafeManager(ctx, cafeId);
+  const form = await ctx.request.formData().catch(() => null);
+  if (!form) return new Response('Formulaire invalide', { status: 400 });
+  const str = (k: string) => (form.has(k) ? String(form.get(k) ?? '') : undefined);
+  const section = str('section');
+  const back = (q: string) => ctx.redirect(`/fr/proprietaire/${cafeId}/?${q}#${section}`, 303);
+
+  const patch: OwnerPatch = {};
+  let key: string | null = null;
+  try {
+    if (section === 'infos') {
+      Object.assign(patch, { name: str('name'), address: str('address'), website: str('website'), phone: str('phone'), instagram: str('instagram'), facebook: str('facebook') });
+    } else if (section === 'hours') {
+      patch.hours = WEEK.filter((d) => !form.get(`closed-${d}`) && str(`opens-${d}`)).map((d) => ({ weekday: d, opens: str(`opens-${d}`)!, closes: str(`closes-${d}`) ?? '' }));
+    } else if (section === 'exception') {
+      patch.exception = { date: str('date') ?? '', closed: form.get('closed') === 'on', opens: str('opens') || null, closes: str('closes') || null, note: str('note') };
+    } else if (section === 'photo') {
+      if (form.get('rights') !== 'on') throw new ClaimError(422, 'Confirmez que vous détenez les droits sur cette photo.');
+      const file = form.get('photo');
+      const type = file instanceof File ? await sniffPhoto(file) : null;
+      if (!type) throw new ClaimError(422, 'Photo refusée : 8 Mo maximum, JPEG, PNG, WebP ou HEIC.');
+      key = await storeOwnerPhoto(env.MEDIA, cafeId, file as File, type);
+      patch.photo = { r2Key: key, credit: str('credit') ?? '' };
+    } else {
+      return new Response('Section inconnue', { status: 400 });
+    }
+    const reqs = await submitOwnerEdit(getDb(env), user.id, cafeId, patch);
+    if (reqs.length) {
+      await sendMail(opsMail(`Modification ${cafeId}`, [
+        `Modification de fiche par ${user.email} (café ${cafeId})`,
+        ...reqs.map((r) => `- ${r.field} [${r.status}] ${r.id} : ${r.oldValue ?? '∅'} → ${r.newValue ?? '∅'}`),
+      ])).catch((e) => console.error('[owner] notification', e));
+    }
+    return back(reqs.some((r) => r.status === 'pending') ? 'ok=attente' : 'ok=1');
+  } catch (e) {
+    if (key) await env.MEDIA.delete(key);
+    if (e instanceof ClaimError) return back(`erreur=${encodeURIComponent(e.message)}`);
+    throw e;
+  }
+};

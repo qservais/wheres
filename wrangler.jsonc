@@ -2,7 +2,7 @@
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "wheres-coffee",
   "main": "./src/worker.ts",
-  "triggers": { "crons": ["0 4 * * 1"] },
+  "triggers": { "crons": ["0 4 * * 1", "30 3 * * *"] },
   "compatibility_date": "2026-12-01",
   "compatibility_flags": ["nodejs_compat"],
   "assets": { "binding": "ASSETS", "directory": "./dist" },

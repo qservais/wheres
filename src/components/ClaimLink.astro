@@ -1,0 +1,23 @@
+---
+// Bas de fiche café : statut « Établissement revendiqué » (gestionnaire actif) et accès à la revendication.
+import { env } from 'cloudflare:workers';
+import { getDb } from '../db/client';
+import { isClaimed } from '../domain/claims';
+
+interface Props { cafeId: string; href: string }
+const { cafeId, href } = Astro.props;
+const claimed = await isClaimed(getDb(env), cafeId);
+---
+<aside class="claim-link">
+  {claimed && (
+    <p class="claimed"><svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="currentColor" /><path d="m6 10.2 2.6 2.6L14 7.4" fill="none" stroke="#F5E9D4" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" /></svg>Établissement revendiqué</p>
+  )}
+  <a href={href}>Vous gérez ce café&nbsp;?<span>{claimed ? 'Rejoindre la gestion de la fiche' : 'Revendiquez la fiche gratuitement'}</span></a>
+</aside>
+
+<style>
+  .claim-link { margin-top: var(--s-7); display: grid; gap: var(--s-3); }
+  .claimed { margin: 0; display: inline-flex; align-items: center; gap: var(--s-2); font-size: var(--fs-sm); font-weight: 600; color: var(--forest); }
+  a { display: grid; gap: 2px; padding: var(--s-4) var(--s-5); min-height: var(--tap); border-radius: var(--radius-lg); border: 1.5px dashed color-mix(in oklab, var(--forest) 40%, transparent); font-weight: 700; text-decoration: none; }
+  a span { font-weight: 400; font-size: var(--fs-sm); color: var(--muted); text-decoration: underline; text-underline-offset: .18em; }
+</style>

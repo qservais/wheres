@@ -1,0 +1,124 @@
+---
+import { env } from 'cloudflare:workers';
+import { and, asc, eq, gte } from 'drizzle-orm';
+import Base from '../../../layouts/Base.astro';
+import { HttpError, loginUrl, requireCafeManager } from '../../../auth/guards';
+import { getDb } from '../../../db/client';
+import { cafes, cities, countries, editRequests, openingExceptions, openingHours } from '../../../db/schema';
+import { isPublishedLang } from '../../../lib/i18n';
+import '../../../styles/owner.css';
+
+const { lang, cafe: cafeId = '' } = Astro.params;
+if (!isPublishedLang(lang)) return new Response(null, { status: 404 });
+if (!Astro.locals.user) return Astro.redirect(loginUrl(Astro.url), 303);
+try { await requireCafeManager(Astro, cafeId); } catch (e) { if (e instanceof HttpError) return e.response; throw e; }
+Astro.response.headers.set('cache-control', 'private, no-store');
+
+const db = getDb(env);
+const today = new Date().toISOString().slice(0, 10);
+const [cafe, hours, exceptions, pending] = await Promise.all([
+  db.select({ id: cafes.id, slug: cafes.slug, name: cafes.name, address: cafes.address, website: cafes.website, phone: cafes.phone, instagram: cafes.instagram, facebook: cafes.facebook, ville: cities.slug, pays: countries.slug })
+    .from(cafes).innerJoin(cities, eq(cities.id, cafes.cityId)).innerJoin(countries, eq(countries.id, cities.countryId)).where(eq(cafes.id, cafeId)).get(),
+  db.select().from(openingHours).where(eq(openingHours.cafeId, cafeId)),
+  db.select().from(openingExceptions).where(and(eq(openingExceptions.cafeId, cafeId), gte(openingExceptions.date, today))).orderBy(asc(openingExceptions.date)),
+  db.select({ field: editRequests.field, newValue: editRequests.newValue }).from(editRequests).where(and(eq(editRequests.cafeId, cafeId), eq(editRequests.status, 'pending'))),
+]);
+if (!cafe) return new Response(null, { status: 404 });
+const DAYS = ['Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi', 'Dimanche'];
+const hour = (d: number) => hours.find((h) => h.weekday === d);
+const pendingOf = (f: string) => pending.find((p) => p.field === f)?.newValue;
+const photosPending = pending.filter((p) => p.field === 'photo').length;
+const ok = Astro.url.searchParams.get('ok');
+const error = Astro.url.searchParams.get('erreur');
+const action = `/api/owner/${cafe.id}/`;
+const fmtDay = (d: string) => new Date(`${d}T12:00:00Z`).toLocaleDateString('fr-BE', { weekday: 'long', day: 'numeric', month: 'long' });
+---
+<Base lang={lang} title={`Gérer ${cafe.name}`} description={`Espace propriétaire de ${cafe.name}.`} canonical={new URL(`/${lang}/proprietaire/${cafe.id}/`, Astro.site).href} noindex>
+  <section class="ow wrap" aria-labelledby="t">
+    <a class="back" href={`/${lang}/proprietaire/`}>← Vos cafés</a>
+    <div>
+      <p class="eyebrow">Espace propriétaire</p>
+      <h1 id="t">{cafe.name}</h1>
+      <p class="lede"><a href={`/${lang}/${cafe.pays}/${cafe.ville}/${cafe.slug}/`}>Voir la fiche publique</a></p>
+    </div>
+    {ok === '1' && <p class="msg ok" role="status">C'est enregistré, la fiche publique est à jour.</p>}
+    {ok === 'attente' && <p class="msg ok" role="status">Merci&nbsp;! Nous vérifions ce changement avant de le publier.</p>}
+    {error && <p class="msg err" role="alert">{error}</p>}
+
+    <form class="card" id="exception" method="post" action={action}>
+      <input type="hidden" name="section" value="exception" />
+      <div><h2>Jour férié, congés, fermeture</h2><p class="hint">Affiché sur la fiche jusqu'à la date passée.</p></div>
+      {exceptions.length > 0 && (
+        <ul class="exc">{exceptions.map((e) => <li><strong>{fmtDay(e.date)}</strong> : {e.closed ? 'fermé' : `${e.opens}–${e.closes}`}{e.note && ` (${e.note})`}</li>)}</ul>
+      )}
+      <div class="field"><label for="date">Date</label><input id="date" name="date" type="date" min={today} required /></div>
+      <label class="check"><input type="checkbox" name="closed" checked />Fermé toute la journée</label>
+      <div class="pair">
+        <div class="field"><label for="ex-opens">Ouvre à</label><input id="ex-opens" name="opens" type="time" /></div>
+        <div class="field"><label for="ex-closes">Ferme à</label><input id="ex-closes" name="closes" type="time" /></div>
+      </div>
+      <div class="field"><label for="note">Précision (facultatif)</label><input id="note" name="note" maxlength="140" placeholder="Congés de fin d'année" /></div>
+      <button class="btn btn-forest" type="submit">Ajouter</button>
+    </form>
+
+    <form class="card" id="hours" method="post" action={action}>
+      <input type="hidden" name="section" value="hours" />
+      <div><h2>Horaires habituels</h2><p class="hint">Un créneau par jour. Cochez « Fermé » les jours de repos.</p></div>
+      {DAYS.map((name, d) => (
+        <fieldset class="day">
+          <legend>{name}</legend>
+          <label class="visually-hidden" for={`opens-${d}`}>{name}, ouverture</label>
+          <input id={`opens-${d}`} name={`opens-${d}`} type="time" value={hour(d)?.opens ?? ''} />
+          <span aria-hidden="true">–</span>
+          <label class="visually-hidden" for={`closes-${d}`}>{name}, fermeture</label>
+          <input id={`closes-${d}`} name={`closes-${d}`} type="time" value={hour(d)?.closes ?? ''} />
+          <label class="check closed"><input type="checkbox" name={`closed-${d}`} checked={hours.length > 0 && !hour(d)} />Fermé</label>
+        </fieldset>
+      ))}
+      <button class="btn btn-forest" type="submit">Enregistrer les horaires</button>
+    </form>
+
+    <form class="card" id="infos" method="post" action={action}>
+      <input type="hidden" name="section" value="infos" />
+      <h2>Coordonnées</h2>
+      <div class="field"><label for="phone">Téléphone</label><input id="phone" name="phone" type="tel" inputmode="tel" value={cafe.phone ?? ''} /></div>
+      <div class="field"><label for="website">Site web</label><input id="website" name="website" type="url" inputmode="url" placeholder="https://" value={cafe.website ?? ''} /></div>
+      <div class="field"><label for="instagram">Instagram</label><input id="instagram" name="instagram" autocapitalize="none" spellcheck="false" placeholder="@votre.cafe" value={cafe.instagram ?? ''} /></div>
+      <div class="field"><label for="facebook">Facebook</label><input id="facebook" name="facebook" type="url" inputmode="url" placeholder="https://" value={cafe.facebook ?? ''} /></div>
+      <div class="sensitive">
+        <p class="hint"><strong>Nom et adresse</strong> : publiés après vérification par notre équipe.</p>
+        <div class="field"><label for="name">Nom</label><input id="name" name="name" required maxlength="200" value={cafe.name} />{pendingOf('name') && <p class="hint pend">En attente : « {pendingOf('name')} »</p>}</div>
+        <div class="field"><label for="address">Adresse</label><input id="address" name="address" required maxlength="200" autocomplete="street-address" value={cafe.address} />{pendingOf('address') && <p class="hint pend">En attente : « {pendingOf('address')} »</p>}</div>
+      </div>
+      <button class="btn btn-forest" type="submit">Enregistrer</button>
+    </form>
+
+    <form class="card" id="photo" method="post" action={action} enctype="multipart/form-data">
+      <input type="hidden" name="section" value="photo" />
+      <div><h2>Vos photos</h2><p class="hint">Publiées après un rapide contrôle. JPEG, PNG, WebP ou HEIC, 8&nbsp;Mo max.</p></div>
+      {photosPending > 0 && <p class="hint pend">{photosPending} photo{photosPending > 1 ? 's' : ''} en attente de publication.</p>}
+      <div class="field"><label for="ph">Photo</label><input id="ph" name="photo" type="file" accept="image/jpeg,image/png,image/webp,image/heic" required /></div>
+      <div class="field"><label for="credit">Crédit affiché</label><input id="credit" name="credit" maxlength="120" placeholder={cafe.name} /></div>
+      <label class="check"><input type="checkbox" name="rights" required />Je détiens les droits sur cette photo et j'autorise Where's Coffee? à la publier sur la fiche.</label>
+      <button class="btn btn-forest" type="submit">Envoyer la photo</button>
+    </form>
+
+    <p class="small">Cet espace ne donne accès ni aux avis, ni au classement, ni aux visites des utilisateurs. Toutes les modifications sont journalisées.</p>
+  </section>
+</Base>
+
+<style>
+  .card h2 { margin: 0; }
+  .card > div > .hint { margin-top: var(--s-1); }
+  .day { grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: var(--s-1) var(--s-2); padding-top: var(--s-2); border-top: 1px solid var(--line); position: relative; }
+  .day legend { float: left; grid-column: 1 / -1; min-height: var(--tap); display: flex; align-items: center; padding: 0; }
+  .day .closed { position: absolute; top: var(--s-2); right: 0; min-height: var(--tap); align-items: center; font-size: var(--fs-sm); }
+  .day .closed input { margin-top: 0; }
+  .day:has(.closed input:checked) input[type='time'] { opacity: .35; }
+  .day input[type='time'] { min-width: 0; min-height: 46px !important; padding: 0 var(--s-3) !important; }
+  .pair { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s-3); }
+  form:has(input[name='closed']:checked) .pair { display: none; }
+  .exc { margin: 0; padding-left: 1.1rem; font-size: var(--fs-sm); display: grid; gap: var(--s-1); }
+  .sensitive { display: grid; gap: var(--s-4); padding-top: var(--s-4); border-top: 1px solid var(--line); }
+  .pend { color: var(--orange-text); font-weight: 600; }
+</style>
