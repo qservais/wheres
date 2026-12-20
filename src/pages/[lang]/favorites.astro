@@ -1,4 +1,5 @@
 ---
+import Icon from '../../components/Icon.astro';
 import { env } from 'cloudflare:workers';
 import Base from '../../layouts/Base.astro';
 import { requireUser } from '../../auth/guards';
@@ -43,7 +44,7 @@ const self = `/${lang}/favorites/`;
               <input type="hidden" name="cafeId" value={f.cafeId} />
               <input type="hidden" name="next" value={self} />
               <button type="submit" class="remove" aria-label={`Retirer ${f.cafeName} de la liste`}>
-                <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18" /></svg>
+                <Icon name="close" size={20} />
               </button>
             </form>
           </li>

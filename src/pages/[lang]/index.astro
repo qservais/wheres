@@ -1,4 +1,5 @@
 ---
+import Icon from '../../components/Icon.astro';
 import { env } from 'cloudflare:workers';
 import Base from '../../layouts/Base.astro';
 import CafeCard from '../../components/CafeCard.astro';
@@ -44,7 +45,7 @@ const grid = picks.slice(0, picks.length - (picks.length % 2));
 
     <form class="search" action={`/${lang}/explore/`} method="get" role="search">
       <label for="q" class="visually-hidden">Chercher une ville ou un café</label>
-      <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="square"><circle cx="11" cy="11" r="6.5" /><path d="m16 16 4.5 4.5" /></svg>
+      <Icon name="search" size={22} />
       <input id="q" name="q" type="search" placeholder="Chercher une ville" autocomplete="off" enterkeyhint="search" list="villes" />
       <datalist id="villes">{cities.map((c) => <option value={c.nameFr} />)}</datalist>
       <button type="submit" class="visually-hidden">Rechercher</button>
@@ -52,11 +53,11 @@ const grid = picks.slice(0, picks.length - (picks.length % 2));
 
     <div class="go">
       <a class="go-cell near" href={`/${lang}/explore/`} data-nearby>
-        <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M12 21s-6.5-5.6-6.5-11a6.5 6.5 0 0 1 13 0c0 5.4-6.5 11-6.5 11z" /><circle cx="12" cy="10" r="2.3" /></svg>
+        <Icon name="pin" size={22} />
         <span data-nearby-label>Autour de moi</span>
       </a>
       <a class="go-cell dice" href={`${cityHref}?hasard`} rel="nofollow">
-        <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="4" width="16" height="16" /><circle cx="9" cy="9" r="1.2" fill="currentColor" /><circle cx="15" cy="15" r="1.2" fill="currentColor" /><circle cx="15" cy="9" r="1.2" fill="currentColor" /><circle cx="9" cy="15" r="1.2" fill="currentColor" /></svg>
+        <Icon name="dice" size={22} />
         <span>Un café au hasard</span>
       </a>
     </div>
@@ -81,7 +82,7 @@ const grid = picks.slice(0, picks.length - (picks.length % 2));
           <span class="city-name">{liege.nameFr}</span>
           <span class="city-note">{count('liege')} cafés · {liege.countryName}</span>
         </span>
-        <span class="arrow" aria-hidden="true"><svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M4 12h15M13 6l6 6-6 6" /></svg></span>
+        <span class="arrow" aria-hidden="true"><Icon name="arrow" size={28} /></span>
       </a>
       {cover?.photo && <div class="wrap cover-credit"><PhotoCredit photo={cover.photo} /></div>}
       <p class="soon wrap">Maastricht et Bruxelles suivront.</p>

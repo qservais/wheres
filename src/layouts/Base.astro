@@ -1,4 +1,5 @@
 ---
+import Icon from '../components/Icon.astro';
 import '../styles/tokens.css';
 import { env } from 'cloudflare:workers';
 import TabBar from '../components/TabBar.astro';
@@ -70,10 +71,11 @@ const og = ogImage ? new URL(ogImage, Astro.site).href : undefined;
       <slot />
     </main>
     <TabBar lang={lang} />
+    <template id="heart-tpl"><Icon name="heart" size={22} /></template>
     <script>
       // Likes sans compte : un seul GET pour tous les compteurs de la page, puis interrupteur optimiste.
       const slots = [...document.querySelectorAll<HTMLElement>('[data-like-slot][data-cafe-id]')];
-      const heart = '<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M12 20.5s-7.5-4.6-7.5-10.3A4.2 4.2 0 0 1 12 7.6a4.2 4.2 0 0 1 7.5 2.6c0 5.7-7.5 10.3-7.5 10.3Z" /></svg>';
+      const heart = document.querySelector<HTMLTemplateElement>('#heart-tpl')!.innerHTML;
       const render = (slot: HTMLElement, liked: boolean, n: number) => {
         const b = slot.querySelector('button')!;
         b.setAttribute('aria-pressed', String(liked));
@@ -149,10 +151,10 @@ const og = ogImage ? new URL(ogImage, Astro.site).href : undefined;
     border: var(--rule); background: var(--paper); color: var(--ink); cursor: pointer;
     font: 700 var(--fs-sm)/1 var(--font-ui); font-variant-numeric: tabular-nums;
   }
-  :global(.like-btn svg) { fill: none; stroke: currentColor; stroke-width: 2; stroke-linejoin: round; transition: scale .2s var(--ease-out); }
+  :global(.like-btn svg) { transition: scale .2s var(--ease-out); }
   :global(.like-btn:hover) { background: var(--ink); color: var(--paper); }
   :global(.like-btn:active svg) { scale: .85; }
-  :global(.like-btn[aria-pressed='true'] svg) { fill: var(--orange); stroke: var(--ink); }
+  :global(.like-btn[aria-pressed='true']) { --icon-accent: var(--orange); }
   :global(.like-btn.pop svg) { animation: heart-beat .45s var(--ease-out); }
   :global(.like-btn .burst) { position: absolute; left: 21px; top: 50%; pointer-events: none; }
   :global(.like-btn .burst i) {

@@ -1,4 +1,5 @@
 ---
+import Icon from '../../components/Icon.astro';
 import { env } from 'cloudflare:workers';
 import Base from '../../layouts/Base.astro';
 import CafeCard from '../../components/CafeCard.astro';
@@ -61,7 +62,7 @@ const plural = (n: number) => `${n} café${n > 1 ? 's' : ''}`;
       <div class="toolbar">
         <p class="count" data-count aria-live="polite">{plural(shown)}</p>
         <button type="button" class="near" data-near>
-          <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s-6.5-5.6-6.5-11a6.5 6.5 0 0 1 13 0c0 5.4-6.5 11-6.5 11z" /><circle cx="12" cy="10" r="2.3" /></svg>
+          <Icon name="pin" size={18} />
           <span data-near-label>Autour de moi</span>
         </button>
       </div>

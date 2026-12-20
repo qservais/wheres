@@ -1,4 +1,5 @@
 ---
+import Icon from '../../../components/Icon.astro';
 import { env } from 'cloudflare:workers';
 import Base from '../../../layouts/Base.astro';
 import BadgeBoard from '../../../components/BadgeBoard.astro';
@@ -45,7 +46,7 @@ const month = (d: Date) => d.toLocaleDateString('fr-BE', { month: 'long', year: 
         <ul class="crowns">
           {crowns.map((c) => (
             <li><a href={`/${lang}/${pays(c.citySlug)}/${c.citySlug}/${c.slug}/`}>
-              <svg viewBox="0 0 40 28" width="32" height="22" aria-hidden="true"><path d="M3 24h34M4 20 2 6l10 7 8-11 8 11 10-7-2 14z" /></svg>{c.name}
+              <Icon name="crown" size={24} />{c.name}
             </a></li>
           ))}
         </ul>
@@ -115,7 +116,7 @@ const month = (d: Date) => d.toLocaleDateString('fr-BE', { month: 'long', year: 
   h2 { font-size: var(--fs-xl); margin-bottom: var(--s-4); }
   .crowns { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: var(--s-2); }
   .crowns a { display: inline-flex; align-items: center; gap: var(--s-2); min-height: var(--tap); padding: var(--s-2) var(--s-3); line-height: 1.05 !important; background: var(--orange); color: var(--ink); border: var(--rule); font: 400 1.25rem/1 var(--font-display); text-transform: uppercase; text-decoration: none; }
-  .crowns path { fill: var(--ink); }
+  .crowns { --icon-accent: var(--paper); }
   .visas { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: var(--s-4); }
   .visas a { display: grid; justify-items: center; gap: var(--s-2); text-decoration: none; font-size: var(--fs-sm); font-weight: 700; color: var(--forest); }
   .cafes { list-style: none; margin: 0; padding: 0; border-top: var(--rule); columns: 2; column-gap: var(--s-4); }

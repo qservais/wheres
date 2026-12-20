@@ -1,5 +1,6 @@
 ---
 // Bas de fiche café : statut « Établissement revendiqué » (gestionnaire actif) et accès à la revendication.
+import Icon from './Icon.astro';
 import { env } from 'cloudflare:workers';
 import { getDb } from '../db/client';
 import { isClaimed } from '../domain/claims';
@@ -10,7 +11,7 @@ const claimed = await isClaimed(getDb(env), cafeId);
 ---
 <aside class="claim-link">
   {claimed && (
-    <p class="claimed"><svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="currentColor" /><path d="m6 10.2 2.6 2.6L14 7.4" fill="none" stroke="#EFEAE0" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" /></svg>Établissement revendiqué</p>
+    <p class="claimed"><Icon name="visited" size={18} />Établissement revendiqué</p>
   )}
   <a href={href}>Vous gérez ce café&nbsp;?<span>{claimed ? 'Rejoindre la gestion de la fiche' : 'Revendiquez la fiche gratuitement'}</span></a>
 </aside>

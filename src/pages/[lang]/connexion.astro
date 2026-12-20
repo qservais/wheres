@@ -1,4 +1,5 @@
 ---
+import Icon from '../../components/Icon.astro';
 import { env } from 'cloudflare:workers';
 import Base from '../../layouts/Base.astro';
 import { callAuth, googleEnabled, safeNext } from '../../auth/auth';
@@ -49,7 +50,7 @@ Astro.response.headers.set('cache-control', 'private, no-store');
   <section class="login wrap" aria-labelledby="t">
     {sentTo ? (
       <div class="sent" role="status">
-        <svg class="env" viewBox="0 0 48 48" width="56" height="56" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"><rect x="6" y="11" width="36" height="26" rx="4" /><path d="m7 13 17 13 17-13" /></svg>
+        <Icon name="mail" size={56} class="env" />
         <h1 id="t">Vérifiez votre boîte mail</h1>
         <p>Un lien de connexion part vers <strong>{sentTo}</strong>. Il est valable 15&nbsp;minutes et ne sert qu'une fois.</p>
         <p class="small">Rien reçu&nbsp;? Regardez dans les indésirables, ou <a href={selfUrl}>utilisez une autre adresse</a>.</p>

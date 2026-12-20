@@ -1,4 +1,5 @@
 ---
+import Icon from './Icon.astro';
 import { FILTER_TAGS } from '../domain/cafes';
 
 interface Props { action: string; q: string; tags: string[]; unvisited: boolean; showUnvisited: boolean; vue: string | null; available: Set<string> }
@@ -7,7 +8,7 @@ const { action, q, tags, unvisited, showUnvisited, vue, available } = Astro.prop
 <form class="filters" action={action} method="get" role="search" data-filters>
   <div class="search">
     <label for="ex-q" class="visually-hidden">Chercher un café ou une adresse</label>
-    <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="6.5" /><path d="m16 16 4.5 4.5" /></svg>
+    <Icon name="search" size={20} />
     <input id="ex-q" name="q" type="search" value={q} placeholder="Un café, une rue…" autocomplete="off" enterkeyhint="search" />
   </div>
   <fieldset>

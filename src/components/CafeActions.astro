@@ -3,6 +3,7 @@
 // État lu côté serveur : visite du jour confirmée → « Tamponné aujourd'hui ✓ » ; déclarée → « Confirmer sur place » ;
 // visité un autre jour → « J'y suis retourné » ; « À visiter » disparaît dès la première visite.
 // Fonctionne sans JS (formulaires + popover natif) ; le script lit la position une fois, envoie en JSON et met la barre à jour sans recharger.
+import Icon from './Icon.astro';
 import { env } from 'cloudflare:workers';
 import { getDb } from '../db/client';
 import CityComplete from './CityComplete.astro';
@@ -51,7 +52,7 @@ const barState = todayVisit ? (todayVisit.c === 'confirmed' ? 'done' : 'declared
             <input type="hidden" name="cafeId" value={cafeId} />
             <input type="hidden" name="next" value={next} />
             <button type="submit" class="btn fav" aria-pressed={state?.favorite ? 'true' : 'false'}>
-              <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M6.5 3.5h11v17l-5.5-4-5.5 4z" /></svg>
+              <Icon name="bookmark" size={20} />
               <span>À visiter</span>
             </button>
           </form>
@@ -76,7 +77,7 @@ const barState = todayVisit ? (todayVisit.c === 'confirmed' ? 'done' : 'declared
     ) : (
       <>
         <a class="btn fav" href={login}>
-          <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M6.5 3.5h11v17l-5.5-4-5.5 4z" /></svg>
+          <Icon name="bookmark" size={20} />
           <span>À visiter</span>
         </a>
         <a class="btn btn-cta go" href={login}><img src="/brand/w.svg" alt="" width="22" height="16" />{scan ? 'Tamponner mon passeport' : "J'y suis allé"}</a>
@@ -214,7 +215,7 @@ const barState = todayVisit ? (todayVisit.c === 'confirmed' ? 'done' : 'declared
   .declared .status:empty { display: none; }
   .fav { padding-inline: var(--s-4); font-size: var(--fs-sm); border-right: 0; }
   .fav[aria-pressed='true'] { background: var(--forest); color: var(--paper); border-color: var(--ink); }
-  .fav[aria-pressed='true'] path { fill: currentColor; }
+  .fav[aria-pressed='true'] { --icon-accent: currentColor; }
   .go img { width: 22px; height: auto; }
   /* Le flash est aussi reconstruit en JS après le POST : sans attribut de portée Astro, ses règles passent en :global sous .bar. */
   .been, .bar :global(.flash) { margin: 0; font-size: var(--fs-sm); }
