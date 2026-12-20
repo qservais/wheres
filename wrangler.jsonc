@@ -12,7 +12,7 @@
       "binding": "DB",
       "database_name": "wheres-coffee-dev",
       // TODO(Task 0) : remplacer par l'ID réel (wrangler d1 create wheres-coffee-dev)
-      "database_id": "00000000-0000-0000-0000-000000000000",
+      "database_id": "f5393fc5-9b65-42ae-9ff0-48727871505b",
       "migrations_dir": "migrations"
     }
   ],
@@ -30,7 +30,7 @@
           "binding": "DB",
           "database_name": "wheres-coffee-prod",
           // TODO(Task 0) : remplacer par l'ID réel (wrangler d1 create wheres-coffee-prod)
-          "database_id": "00000000-0000-0000-0000-000000000001",
+          "database_id": "3544d6f2-8b06-4782-b51b-a939fe1de37f",
           "migrations_dir": "migrations"
         }
       ],
