@@ -16,7 +16,7 @@ const items = (n: number) => `${n} article${n > 1 ? 's' : ''}`;
         <span class="s-name">{s.name}</span>
         <span class="s-n">{items(s.items.length)}</span>
         <Icon name="chevron-down" size={20} class="chev" />
-        <span class="visually-hidden">, touchez pour afficher ou masquer</span>
+        <span class="visually-hidden">, touche pour afficher ou masquer</span>
       </summary>
       <ul>
         {s.items.map((it) => (

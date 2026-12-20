@@ -31,11 +31,11 @@ export const POST: APIRoute = async (ctx) => {
       const doc = form.get('document');
       const head = doc instanceof File && doc.size > 0 && doc.size <= 8 * 1024 * 1024 ? new Uint8Array(await doc.slice(0, 4).arrayBuffer()) : null;
       const type = !head ? null : PDF(head) ? 'application/pdf' : await sniffPhoto(doc as File);
-      if (!type) throw new ClaimError(422, 'Joignez un justificatif : PDF ou photo, 8 Mo maximum.');
+      if (!type) throw new ClaimError(422, 'Joins un justificatif : PDF ou photo, 8 Mo maximum.');
       key = await storeClaimProof(env.MEDIA, user.id, doc as File, type);
       proofRef = key;
     } else if (proofType === 'phone_callback' && !proofRef) {
-      throw new ClaimError(422, 'Indiquez le numéro professionnel sur lequel vous rappeler.');
+      throw new ClaimError(422, 'Donne-nous le numéro professionnel où te rappeler.');
     }
     const claim = await createClaim(db, user.id, String(form.get('cafeId') ?? ''), { role: String(form.get('role') ?? ''), proEmail: String(form.get('proEmail') ?? ''), proofType, proofRef });
     await sendMail(opsMail(`Revendication ${claim.id}`, [

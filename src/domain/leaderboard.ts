@@ -25,7 +25,7 @@ export async function updateProfile(db: Db, userId: string, input: { handle?: st
   if (!cur) throw new ProfileError(422, 'Compte introuvable.');
   const handle = input.handle === undefined ? cur.handle : input.handle ? validateHandle(input.handle) : null;
   const profilePublic = input.profilePublic ?? cur.profilePublic;
-  if (profilePublic && !handle) throw new ProfileError(422, 'Choisissez un pseudo pour rendre votre profil public.');
+  if (profilePublic && !handle) throw new ProfileError(422, 'Choisis un pseudo pour rendre ton profil public.');
   if (handle && handle !== cur.handle && await db.select({ id: user.id }).from(user).where(and(eq(user.handle, handle), ne(user.id, userId))).get()) {
     throw new ProfileError(409, 'Ce pseudo est déjà pris.');
   }
@@ -78,7 +78,7 @@ export function leaderboard(db: Db, { cityId, limit = 50 }: { cityId?: string; l
     FROM s WHERE ${RANKED} ORDER BY rank, handle LIMIT ${Math.min(Math.max(limit, 1), 200)}`);
 }
 
-/** Ligne « Vous », même pour un profil privé : rang qu'aurait le membre parmi les profils publics (null sans café confirmé). */
+/** Ligne « Toi », même pour un profil privé : rang qu'aurait le membre parmi les profils publics (null sans café confirmé). */
 export async function rankOf(db: Db, userId: string, { cityId }: { cityId?: string } = {}) {
   const [r] = await db.all<{ cafes: number; woffees: number; pub: number; ahead: number }>(sql`WITH s AS (${scores(cityId)})
     SELECT me.cafes, me.woffees, me.pub,

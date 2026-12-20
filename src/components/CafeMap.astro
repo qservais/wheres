@@ -115,7 +115,7 @@ import GoThere from './GoThere.astro';
       let me: InstanceType<typeof maplibregl.Marker> | null = null;
       el.addEventListener('user-position', (e) => {
         const { lat: ulat, lon: ulon } = (e as CustomEvent).detail;
-        const dot = document.createElement('span'); dot.className = 'wc-me'; dot.setAttribute('aria-label', 'Votre position');
+        const dot = document.createElement('span'); dot.className = 'wc-me'; dot.setAttribute('aria-label', 'Ta position');
         me?.remove();
         me = new maplibregl.Marker({ element: dot }).setLngLat([ulon, ulat]).addTo(map);
         const near = [...markers.values()].filter(({ m }) => !m.getElement().hidden).map(({ c }) => c)

@@ -124,12 +124,12 @@ const pages = [
   { id: 'planche', label: 'Planche', color: 'miel' },
 ] as const;
 ---
-<Base lang={lang} title="Mon passeport" description="Votre passeport café : villes, tampons et visites." canonical={new URL(`/${lang}/passport/`, Astro.site).href} noindex>
+<Base lang={lang} title="Mon passeport" description="Ton passeport café : villes, tampons et visites." canonical={new URL(`/${lang}/passport/`, Astro.site).href} noindex>
   <div class="passport">
     {cafeCount < 5 && (
       <a class="fill-cta" href={fillHref}>
         <strong>Remplir avec mes visites passées</strong>
-        <span>Cochez d’un coup les cafés que vous avez déjà faits, avec un mois si vous l’avez.</span>
+        <span>Coche d’un coup les cafés que tu as déjà faits, avec le mois si tu t’en souviens.</span>
       </a>
     )}
 
@@ -151,7 +151,7 @@ const pages = [
             <div class="mid">
               <div class="photo-id">
                 {user.image
-                  ? <img src={user.image} alt="Votre photo de profil" width="120" height="150" referrerpolicy="no-referrer" />
+                  ? <img src={user.image} alt="Ta photo de profil" width="120" height="150" referrerpolicy="no-referrer" />
                   : <span class="no-photo"><img src="/brand/logos/mascot-mark.svg" alt="" width="88" height="88" /></span>}
                 <Eyelet class="eye-a" />
                 <Eyelet class="eye-b" />
@@ -205,9 +205,9 @@ const pages = [
             </>
           ) : (
             <div class="invite">
-              <img src="/brand/mascots/08-collection.svg" alt="" width="256" height="256" loading="lazy" />
-              <p>Aucun sticker collé. Le premier arrive avec votre première visite consignée.</p>
-              <a class="btn btn-forest" href={fillHref}>Remplir avec mes visites passées</a>
+              <img src="/brand/mascots/outfits/empty.svg" alt="" width="256" height="256" loading="lazy" />
+              <p>Aucun sticker collé. Le premier arrive avec ta première visite consignée.</p>
+              <a class="btn btn-ink" href={fillHref}>Remplir avec mes visites passées</a>
             </div>
           )}
           <NextSticker progress={progress} info={info} held={heldIds} />
@@ -261,9 +261,9 @@ const pages = [
         <PassportPage id="historique" slot="historique" title="Journal de route" n={4}>
           {history.length === 0 ? (
             <div class="empty">
-              <img class="mascot" src="/brand/mascots/08-collection.svg" alt="" width="256" height="256" loading="lazy" style="--mascot-size:120px" />
-              <p><strong>Votre carnet est encore vierge.</strong> Consignez une visite depuis la fiche d’un café avec « J’y suis allé », ou ajoutez ceux que vous avez déjà faits.</p>
-              <a class="btn btn-forest" href={fillHref}>Remplir avec mes visites passées</a>
+              <img class="mascot" src="/brand/mascots/outfits/passport.svg" alt="" width="256" height="256" loading="lazy" style="--mascot-size:120px" />
+              <p><strong>Ton carnet attend son premier tampon.</strong> Consigne une visite depuis la fiche d’un café avec « J’y suis allé », ou ajoute ceux que tu as déjà faits.</p>
+              <a class="btn btn-ink" href={fillHref}>Remplir avec mes visites passées</a>
               <a href={`/${lang}/belgique/liege/`}>Ou commencer par Liège</a>
             </div>
           ) : (
@@ -279,7 +279,7 @@ const pages = [
                     <a href={`/${lang}/${v.countrySlug}/${v.citySlug}/${v.cafeSlug}/`}>{v.cafeName}</a>
                     <span class="v-meta">{v.cityName} {v.retro ? <span class="chip souvenir">Souvenir</span> : <span class:list={['chip', v.confirmation]}>{v.confirmation === 'confirmed' ? 'Présence confirmée' : 'Déclarée'}</span>}</span>
                     {v.notePrivate && <p class="note">{v.notePrivate}</p>}
-                    {v.photoR2Key && <a class="photo" href={`/api/visits/${v.id}/photo/`}><img src={`/api/visits/${v.id}/photo/`} alt={`Votre photo chez ${v.cafeName}`} loading="lazy" width="96" height="96" /></a>}
+                    {v.photoR2Key && <a class="photo" href={`/api/visits/${v.id}/photo/`}><img src={`/api/visits/${v.id}/photo/`} alt={`Ta photo chez ${v.cafeName}`} loading="lazy" width="96" height="96" /></a>}
                   </div>
                 </li>
               ))}
@@ -290,7 +290,7 @@ const pages = [
 
         <PassportPage id="releve" slot="releve" title="Relevé de woffees" n={5}>
           {releve.length === 0 ? (
-            <p class="empty-l">Aucune opération. Une visite consignée rapporte 5 woffees, 30 si votre présence est confirmée sur place.</p>
+            <p class="empty-l">Aucune opération. Une visite consignée rapporte 5 woffees, 30 si ta présence est confirmée sur place.</p>
           ) : (
             <table class="ledger">
               <caption class="visually-hidden">Opérations, de la plus récente à la plus ancienne</caption>

@@ -15,12 +15,12 @@ if (!user) return Astro.redirect(loginUrl(Astro.url), 303);
 const db = getDb(env);
 const [cafesList, claims] = await Promise.all([managedCafes(db, user.id), claimsOf(db, user.id)]);
 const open = claims.filter((c) => c.status === 'pending' || c.status === 'disputed' || c.status === 'refused');
-const label = { pending: 'En cours de vérification', disputed: 'Contestée : nous vous contactons', refused: 'Refusée', verified: 'Vérifiée', revoked: 'Révoquée' } as const;
+const label = { pending: 'En cours de vérification', disputed: 'Contestée : on te contacte', refused: 'Refusée', verified: 'Vérifiée', revoked: 'Révoquée' } as const;
 ---
-<Base lang={lang} title="Espace propriétaire" description="Gérez gratuitement la fiche de votre café." canonical={new URL(`/${lang}/proprietaire/`, Astro.site).href} noindex>
+<Base lang={lang} title="Espace propriétaire" description="Gère gratuitement la fiche de ton café." canonical={new URL(`/${lang}/proprietaire/`, Astro.site).href} noindex>
   <section class="ow wrap" aria-labelledby="t">
     <div>
-      <h1 id="t">Vos cafés en gestion</h1>
+      <h1 id="t">Tes cafés en gestion</h1>
     </div>
     {cafesList.length > 0 ? (
       <ul class="list">
@@ -31,12 +31,12 @@ const label = { pending: 'En cours de vérification', disputed: 'Contestée : no
     ) : (
       <div class="card">
         <img class="mascot" src="/brand/mascots/14-owner.svg" alt="" width="256" height="256" loading="lazy" style="--mascot-size:120px" />
-        <p>Vous ne gérez encore aucune fiche. Depuis la page de votre café, touchez « Vous gérez ce café&nbsp;? » pour la revendiquer gratuitement.</p>
+        <p>Tu ne gères encore aucune fiche. Depuis la page de ton café, touche « Tu tiens ce comptoir&nbsp;? » pour la revendiquer gratuitement.</p>
       </div>
     )}
     {open.length > 0 && (
       <section aria-labelledby="d" class="claims">
-        <h2 id="d">Vos demandes</h2>
+        <h2 id="d">Tes demandes</h2>
         <ul class="list">
           {open.map((c) => (
             <li class="row"><span><strong>{c.cafeName}</strong><span class="hint">Envoyée le {c.createdAt.toLocaleDateString('fr-BE', { timeZone: 'Europe/Brussels' })}</span></span><span class={`pill ${c.status}`}>{label[c.status]}</span></li>
@@ -44,7 +44,7 @@ const label = { pending: 'En cours de vérification', disputed: 'Contestée : no
         </ul>
       </section>
     )}
-    <p class="small">Cet espace sert uniquement à tenir votre fiche à jour. Il ne donne accès ni aux avis, ni au classement, ni aux visites des utilisateurs. Une question&nbsp;: <a href="mailto:contact@wheres.coffee">contact@wheres.coffee</a>.</p>
+    <p class="small">Cet espace sert uniquement à tenir ta fiche à jour. Il ne donne accès ni aux avis, ni au classement, ni aux visites des utilisateurs. Une question&nbsp;: <a href="mailto:contact@wheres.coffee">contact@wheres.coffee</a>.</p>
   </section>
 </Base>
 

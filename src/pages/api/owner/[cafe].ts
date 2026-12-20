@@ -28,7 +28,7 @@ export const POST: APIRoute = async (ctx) => {
     } else if (section === 'exception') {
       patch.exception = { date: str('date') ?? '', closed: form.get('closed') === 'on', opens: str('opens') || null, closes: str('closes') || null, note: str('note') };
     } else if (section === 'photo') {
-      if (form.get('rights') !== 'on') throw new ClaimError(422, 'Confirmez que vous détenez les droits sur cette photo.');
+      if (form.get('rights') !== 'on') throw new ClaimError(422, 'Confirme que tu as les droits sur cette photo.');
       const file = form.get('photo');
       const type = file instanceof File ? await sniffPhoto(file) : null;
       // HEIC exclu : publiée telle quelle, elle ne s'afficherait pas dans la plupart des navigateurs.

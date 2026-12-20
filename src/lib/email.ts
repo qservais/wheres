@@ -30,18 +30,18 @@ const UI = "Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif";
 export function magicLinkMail(url: string, ttlMinutes: number): Omit<Mail, 'to'> {
   const u = esc(url);
   return {
-    subject: "Votre lien pour entrer · Where's Coffee?",
+    subject: "Ton lien pour entrer · Where's Coffee?",
     text: `Where's Coffee?
 
-VOTRE LIEN POUR ENTRER
+TON LIEN POUR ENTRER
 
-Il marche ${ttlMinutes} minutes, une seule fois :
+Il marche ${ttlMinutes} minutes, une seule fois. Après, il refroidit :
 ${url}
 
-Vous n'avez rien demandé ? Ignorez cet e-mail, rien ne se passera.
+Ce n'est pas toi qui l'as demandé ? Ignore cet e-mail, il ne se passera rien.
 `,
     html: `<!doctype html>
-<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light only"><title>Votre lien pour entrer</title></head>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light only"><title>Ton lien pour entrer</title></head>
 <body style="margin:0;padding:0;background:${CREMA}">
 <div style="display:none;max-height:0;overflow:hidden">Il marche ${ttlMinutes} minutes, une seule fois.</div>
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="${CREMA}" style="background:${CREMA}">
@@ -51,16 +51,16 @@ Vous n'avez rien demandé ? Ignorez cet e-mail, rien ne se passera.
 <a href="https://wheres.coffee/fr/"><img src="https://wheres.coffee/brand/logo-email.png" width="240" height="40" alt="Where's Coffee?" style="display:block;border:0;width:240px;height:40px;color:${COBALT};font:900 20px ${DISPLAY}"></a>
 </td></tr>
 <tr><td style="padding:32px 28px 8px;font-family:${UI};color:${COBALT}">
-<h1 style="margin:0 0 16px;font-family:${DISPLAY};font-weight:900;font-size:32px;line-height:1.05;text-transform:uppercase;color:${COBALT}">Votre lien pour entrer</h1>
-<p style="margin:0 0 28px;font-size:17px;line-height:1.5;color:${COBALT}">Il marche ${ttlMinutes}&nbsp;minutes, une seule fois.</p>
+<h1 style="margin:0 0 16px;font-family:${DISPLAY};font-weight:900;font-size:32px;line-height:1.05;text-transform:uppercase;color:${COBALT}">Ton lien pour entrer</h1>
+<p style="margin:0 0 28px;font-size:17px;line-height:1.5;color:${COBALT}">Il marche ${ttlMinutes}&nbsp;minutes, une seule fois. Après, il refroidit.</p>
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr>
 <td align="center" bgcolor="${TOMATE}" style="background:${TOMATE};border:1px solid ${COBALT}">
 <a href="${u}" style="display:block;padding:18px 24px;font-family:${UI};font-size:20px;font-weight:700;line-height:1.2;color:${CREMA};text-decoration:none">Me connecter</a>
 </td></tr></table>
-<p style="margin:24px 0 0;font-size:13px;line-height:1.5;color:${COBALT}">Le bouton ne répond pas&nbsp;? Copiez ce lien dans votre navigateur&nbsp;:<br><a href="${u}" style="color:${COBALT};word-break:break-all">${u}</a></p>
+<p style="margin:24px 0 0;font-size:13px;line-height:1.5;color:${COBALT}">Le bouton fait la tête&nbsp;? Copie ce lien dans ton navigateur&nbsp;:<br><a href="${u}" style="color:${COBALT};word-break:break-all">${u}</a></p>
 </td></tr>
 <tr><td style="padding:24px 28px 28px">
-<p style="margin:0;padding-top:16px;border-top:1px solid ${COBALT};font-family:${UI};font-size:13px;line-height:1.5;color:${COBALT}">Vous n'avez rien demandé&nbsp;? Ignorez cet e-mail, rien ne se passera.</p>
+<p style="margin:0;padding-top:16px;border-top:1px solid ${COBALT};font-family:${UI};font-size:13px;line-height:1.5;color:${COBALT}">Ce n'est pas toi qui l'as demandé&nbsp;? Ignore cet e-mail, il ne se passera rien.</p>
 </td></tr>
 </table>
 </td></tr>

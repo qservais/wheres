@@ -20,14 +20,14 @@ import { credit, WOFFEE_RULES } from './woffees';
 export const BADGE_RULES = {
   version: 3,
   badges: {
-    'first-sip': { name: 'First Sip', description: 'Un premier café consigné.', target: 1 },
+    'first-sip': { name: 'First Sip', description: 'Ton premier café consigné. Le début des ennuis.', target: 1 },
     'coffee-traveller': { name: 'Coffee Traveller', description: 'Des cafés visités dans 5 villes.', target: 5 },
     'hidden-gems': { name: 'Hidden Gems', description: '5 adresses de la collection « Pépites ».', target: 5 },
     'espresso-explorer': { name: 'Espresso Explorer', description: '50 cafés différents.', target: 50 },
     // v3
     'bonjour-cafe': { name: 'Bonjour café', description: 'Bienvenue dans Where’s Coffee.', target: 1 },
-    'premier-tampon': { name: 'Premier tampon', description: 'Une première visite confirmée sur place.', target: 1 },
-    'jy-retourne': { name: 'J’y retourne !', description: '3 cafés où vous êtes revenu, visites confirmées à des jours différents.', target: 3 },
+    'premier-tampon': { name: 'Premier tampon', description: 'Ta première visite confirmée sur place.', target: 1 },
+    'jy-retourne': { name: 'J’y retourne !', description: '3 cafés où tu es revenu, visites confirmées à des jours différents.', target: 3 },
     'cafe-prefere': { name: 'Mon café préféré', description: '5 visites confirmées du même café, 5 jours différents.', target: 5 },
     'new-city': { name: 'Nouvelle ville', description: 'Des cafés visités dans 2 villes.', target: 2 },
     'three-cities': { name: '3 villes', description: 'Des cafés visités dans 3 villes.', target: 3 },
@@ -36,13 +36,13 @@ export const BADGE_RULES = {
     'hors-sentiers': { name: 'Hors des sentiers', description: '5 cafés de Liège hors du Centre.', target: 5 },
     'weekend-cafe': { name: 'Weekend café', description: '5 cafés confirmés sur place un samedi ou un dimanche.', target: 5 },
     specialite: { name: 'Café de spécialité', description: '10 cafés de spécialité différents.', target: 10 },
-    'grand-bonheur': { name: 'Petit café grand bonheur', description: 'Un premier avis publié.', target: 1 },
+    'grand-bonheur': { name: 'Petit café grand bonheur', description: 'Ton premier avis publié.', target: 1 },
     'one-more': { name: 'One More Coffee?', description: '10 avis publiés sur 10 cafés.', target: 10 },
     // Paliers de ville, sur la sélection de référence : 5, 10, la moitié, toute la sélection (confirmée).
     bronze: { name: 'Bronze', description: '5 cafés de la sélection.', target: 5 },
     argent: { name: 'Argent', description: '10 cafés de la sélection.', target: 10 },
     or: { name: 'Or', description: 'La moitié de la sélection.', target: null },
-    'local-legend': { name: 'Local Legend', description: 'Toute la sélection, visites confirmées sur place.', target: null },
+    'local-legend': { name: 'Local Legend', description: 'Toute la sélection, visites confirmées sur place. Les baristas te connaissent.', target: null },
     quartier: { name: 'Quartier', description: 'Tous les cafés d’un quartier.', target: null },
     theme: { name: 'Thème', description: 'Tous les cafés d’un thème.', target: null },
     'carnet-complet': { name: 'Carnet complet', description: 'Tous les timbres de quartier d’une ville.', target: null },

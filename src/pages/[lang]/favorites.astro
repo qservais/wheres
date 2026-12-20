@@ -17,18 +17,20 @@ const visited = new Set(visits.map((v) => v.cafeId));
 const todo = favs.filter((f) => !visited.has(f.cafeId));
 const done = favs.filter((f) => visited.has(f.cafeId));
 const self = `/${lang}/favorites/`;
+const closedTodo = todo.filter((f) => f.cafeStatus === 'temp_closed').length;
 ---
-<Base lang={lang} title="À visiter" description="Vos cafés à visiter." canonical={new URL(self, Astro.site).href} noindex>
+<Base lang={lang} title="À visiter" description="Tes cafés à visiter." canonical={new URL(self, Astro.site).href} noindex>
   <div class="acct favs wrap">
     <header>
       <h1>À visiter</h1>
-      {favs.length > 0 && <p class="sub">{todo.length === 0 ? 'Tout est visité' : `${todo.length} ${todo.length > 1 ? 'cafés vous attendent' : 'café vous attend'}`}{done.length > 0 && todo.length > 0 && `, plus ${done.length} déjà visité${done.length > 1 ? 's' : ''}`}</p>}
+      {favs.length > 0 && <p class="sub">{todo.length === 0 ? 'Tout est visité. Chapeau.' : `${todo.length} ${todo.length > 1 ? 'cafés t’attendent' : 'café t’attend'}`}{done.length > 0 && todo.length > 0 && `, plus ${done.length} déjà visité${done.length > 1 ? 's' : ''}`}</p>}
+      {closedTodo > 0 && <p class="closed-note" aria-hidden="true"><span class="hand">{closedTodo} fermé{closedTodo > 1 ? 's' : ''} pour l’instant : vérifie avant d’y aller</span></p>}
     </header>
 
     {favs.length === 0 ? (
       <div class="empty">
-        <img class="mascot" src="/brand/mascots/06-favorite.svg" alt="" width="256" height="256" loading="lazy" style="--mascot-size:144px" />
-        <p><strong>Aucun café dans votre liste.</strong> Touchez «&nbsp;À visiter&nbsp;» sur la fiche d’un café pour le garder ici.</p>
+        <img class="mascot" src="/brand/mascots/outfits/empty.svg" alt="" width="256" height="256" loading="lazy" style="--mascot-size:144px" />
+        <p><strong>Ta liste est vide.</strong> Touche «&nbsp;À visiter&nbsp;» sur la fiche d’un café pour le garder ici. Pratique quand un pote te souffle une adresse.</p>
         <a class="btn btn-cta" href={`/${lang}/belgique/liege/`}><Icon name="explore" size={20} />Parcourir Liège</a>
       </div>
     ) : (
@@ -59,6 +61,7 @@ const self = `/${lang}/favorites/`;
 <style>
   /* Grille et marges du profil (.acct) ; pas d'aplat sur la liste, le seul est le bouton Miel de l'état vide. */
   .sub { margin: var(--s-2) 0 0; color: var(--muted); font-weight: 600; }
+  .closed-note { margin: var(--s-2) 0 0; }
   .empty { justify-items: stretch; text-align: left; }
   .empty .mascot { justify-self: center; }
   .empty .btn { width: 100%; min-height: 56px; }

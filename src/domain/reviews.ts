@@ -23,7 +23,7 @@ const INSULT_RE = /\b(?:connard|connasse|salope|salaud|pute|putain|encule|batard
 /** Texte nettoyé (1 à `max` caractères, sans lien, e-mail, téléphone ni injure), sinon ReviewError 422. */
 export function cleanText(raw: string, max: number): string {
   const t = raw.trim().replace(/\s+/g, ' ');
-  if (!t) throw new ReviewError(422, 'Écrivez quelques mots.');
+  if (!t) throw new ReviewError(422, 'Écris quelques mots, même trois.');
   if (t.length > max) throw new ReviewError(422, `${max} caractères maximum.`);
   if (URL_RE.test(t)) throw new ReviewError(422, 'Les liens ne sont pas acceptés.');
   if (EMAIL_RE.test(t)) throw new ReviewError(422, 'Les adresses e-mail ne sont pas acceptées.');
@@ -52,7 +52,7 @@ export async function upsertReview(db: Db, userId: string, input: { cafeId: stri
   }
   const visited = await db.select({ id: visits.id }).from(visits)
     .where(and(eq(visits.userId, userId), eq(visits.cafeId, input.cafeId), eq(visits.confirmation, 'confirmed'))).get();
-  if (!visited) throw new ReviewError(403, 'Pour laisser un avis, confirmez d’abord une visite sur place dans ce café.');
+  if (!visited) throw new ReviewError(403, 'Pour laisser un avis, confirme d’abord une visite sur place dans ce café.');
   const body = cleanText(input.body, REVIEW_MAX);
   const tags = cleanTags(input.tags ?? []);
   const now = new Date();
@@ -124,7 +124,7 @@ export async function replyAsManager(db: Db, managerUserId: string, reviewId: st
   const body = cleanText(rawBody, REPLY_MAX);
   const [reply] = await db.insert(reviewReplies).values({ reviewId, cafeId: r.cafeId, managerUserId, body, createdAt: new Date() })
     .onConflictDoNothing().returning();
-  if (!reply) throw new ReviewError(409, 'Vous avez déjà répondu à cet avis.');
+  if (!reply) throw new ReviewError(409, 'Tu as déjà répondu à cet avis.');
   await logAudit(db, managerUserId, 'review.reply', 'review', reviewId, { cafeId: r.cafeId });
   return reply;
 }

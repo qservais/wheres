@@ -47,11 +47,12 @@ const barState = todayVisit ? (todayVisit.c === 'confirmed' ? 'done' : 'declared
   {user ? (
     <section class="passage" aria-labelledby={`passage-${cafeSlug}`}>
       <h2 id={`passage-${cafeSlug}`}>Mon passage ici</h2>
-      <p class="p-state" data-when="new"><Icon name="stamp" size={20} />Pas encore de visite ici.</p>
+      <img class="p-mascot" data-when="again declared done" src="/brand/mascots/outfits/visit.svg" alt="" width="256" height="256" loading="lazy" />
+      <p class="p-state" data-when="new"><Icon name="stamp" size={20} />Pas encore de visite ici. Le comptoir t’attend.</p>
       <p class="p-state" data-when="again"><Icon name="check-circle" size={20} /><span>{state && state.visits > 0
-        ? <>Déjà consigné {state.visits === 1 ? 'une fois' : `${state.visits} fois`} dans <a href="/fr/passport/#historique">votre passeport</a>.</>
-        : 'Visite ajoutée à votre passeport.'}</span></p>
-      <p class="p-state" data-when="declared"><Icon name="stamp" size={20} /><span>Visite déclarée aujourd’hui<small>Repassez la confirmer sur place pour le classement.</small></span></p>
+        ? <span>Déjà consigné {state.visits === 1 ? 'une fois' : `${state.visits} fois`} dans <a href="/fr/passport/#historique">ton passeport</a>.</span>
+        : 'Visite ajoutée à ton passeport.'}</span></p>
+      <p class="p-state" data-when="declared"><Icon name="stamp" size={20} /><span>Visite déclarée aujourd’hui<small>Repasse la confirmer sur place pour le classement.</small></span></p>
       <p class="p-state" data-when="done"><Icon name="check-circle" size={20} />Tamponné aujourd'hui</p>
       <div class="p-next">
         <button type="submit" form={confirmId} class="btn btn-cta" data-when="declared"><Icon name="locate" size={20} />Confirmer sur place</button>
@@ -59,14 +60,14 @@ const barState = todayVisit ? (todayVisit.c === 'confirmed' ? 'done' : 'declared
       </div>
       {progress && (
         <div class="p-city" data-city-progress>
-          <p>Ce café compte pour votre carnet : <strong>{city.name} {progress.visited}/{progress.total}</strong></p>
+          <p>Ce café compte pour ton carnet : <strong>{city.name} {progress.visited}/{progress.total}</strong></p>
           <span class="meter" aria-hidden="true"><span style={`width:${Math.round((100 * progress.visited) / Math.max(progress.total, 1))}%`}></span></span>
         </div>
       )}
       <a class="p-pp" href="/fr/passport/" data-when="again declared done"><Icon name="passport" size={20} />Mon passeport</a>
     </section>
   ) : (
-    <p class="passage invite"><Icon name="passport" size={20} /><span>Gardez la trace de vos cafés : <a href={login}>créez votre passeport</a>, c’est gratuit.</span></p>
+    <p class="passage invite"><Icon name="passport" size={20} /><span>Garde la trace de tes cafés : <a href={login}>crée ton passeport</a>, c’est gratuit.</span></p>
   )}
 
   <TabBar lang="fr" label="Actions du café">
@@ -76,17 +77,17 @@ const barState = todayVisit ? (todayVisit.c === 'confirmed' ? 'done' : 'declared
           {earned > 0 && <span class="gain" aria-label={`plus ${earned} woffees`}><Icon name="bean" size={16} />+{earned}<small> woffees</small></span>}
           <span class="msg">{flash === 'confirmed'
             ? <><strong>Tamponné !</strong> Présence confirmée, elle compte au classement.</>
-            : <><strong>Bien joué !</strong> Repassez sur place pour qu’elle compte au classement.</>}</span>
+            : <><strong>Bien joué !</strong> Repasse sur place pour qu’elle compte au classement.</>}</span>
         </p>
       )}
       {souvenir && (
         <p class="flash souvenir" role="status">
           {souvenir.woffees > 0 && <span class="gain" aria-label={`plus ${souvenir.woffees} woffees`}><Icon name="bean" size={16} />+{souvenir.woffees}<small> woffees</small></span>}
-          <span class="msg">{souvenir.added > 0 ? <><strong>Souvenir ajouté.</strong> Il remplit votre passeport et vos timbres.</> : <><strong>Déjà noté</strong> à cette date dans votre passeport.</>}</span>
+          <span class="msg">{souvenir.added > 0 ? <><strong>Souvenir ajouté.</strong> Il remplit ton passeport et tes timbres.</> : <><strong>Déjà noté</strong> à cette date dans ton passeport.</>}</span>
         </p>
       )}
       {scan && !user && (
-        <p class="flash scan" role="status"><span class="msg"><strong>Vous êtes sur place ?</strong> <a href={login}>Connectez-vous</a> pour tamponner votre passeport, vous reviendrez ici.</span></p>
+        <p class="flash scan" role="status"><span class="msg"><strong>Tu es au comptoir ?</strong> <a href={login}>Connecte-toi</a> pour tamponner ton passeport, tu reviendras ici.</span></p>
       )}
     </div>
     <div class="bar">
@@ -137,7 +138,7 @@ const barState = todayVisit ? (todayVisit.c === 'confirmed' ? 'done' : 'declared
       <form method="post" action="/api/visits/past/">
         <div class="grab" aria-hidden="true"></div>
         <h2 id={`${pastId}-t`}>Déjà venu avant ?</h2>
-        <p class="past-note">Ajoutez ce café à votre passeport comme souvenir. Il compte pour vos timbres, pas pour le classement.</p>
+        <p class="past-note">Ajoute ce café à ton passeport comme souvenir. Il compte pour tes timbres, pas pour le classement.</p>
         <input type="hidden" name="cafeId" value={cafeId} />
         <input type="hidden" name="next" value={next} />
         <label class="field">
@@ -168,7 +169,7 @@ const barState = todayVisit ? (todayVisit.c === 'confirmed' ? 'done' : 'declared
         </label>
         <label class="field">
           <span>Note privée <em>facultatif</em></span>
-          <textarea name="note" rows="3" maxlength="2000" placeholder="Ce que vous avez bu, l'ambiance…"></textarea>
+          <textarea name="note" rows="3" maxlength="2000" placeholder="Ce que tu as bu, l'ambiance…"></textarea>
         </label>
         <label class="field">
           <span>Photo <em>facultatif</em></span>
@@ -177,7 +178,7 @@ const barState = todayVisit ? (todayVisit.c === 'confirmed' ? 'done' : 'declared
         </label>
         <label class="check">
           <input type="checkbox" name="confirm" value="1" checked={scan} />
-          <span><strong>Confirmer ma présence</strong><br />Votre position est lue une fois, pour vérifier que vous êtes sur place. Seule une visite confirmée compte au classement.</span>
+          <span><strong>Confirmer ma présence</strong><br />On lit ta position une fois, juste pour vérifier que tu es sur place. Seule une visite confirmée compte au classement.</span>
         </label>
         <p class="status" role="status" aria-live="polite" data-status></p>
         <div class="row">
@@ -226,7 +227,7 @@ const barState = todayVisit ? (todayVisit.c === 'confirmed' ? 'done' : 'declared
     flash.className = `flash ${r.confirmed ? 'confirmed' : 'declared'}`;
     flash.setAttribute('role', 'status');
     flash.innerHTML = (r.woffees > 0 ? `<span class="gain"><svg class="icon" width="16" height="16" aria-hidden="true" focusable="false"><use href="/brand/icons/sprite.svg#wc-bean" /></svg>+${r.woffees}<small> woffees</small></span>` : '')
-      + `<span class="msg">${r.confirmed ? '<strong>Tamponné !</strong> Présence confirmée, elle compte au classement.' : '<strong>Bien joué !</strong> Repassez sur place pour qu’elle compte au classement.'}</span>`;
+      + `<span class="msg">${r.confirmed ? '<strong>Tamponné !</strong> Présence confirmée, elle compte au classement.' : '<strong>Bien joué !</strong> Repasse sur place pour qu’elle compte au classement.'}</span>`;
     const msgs = actions.querySelector<HTMLElement>('[data-bar-msgs]')!; // messages posés au-dessus de la pilule
     msgs.insertBefore(flash, msgs.firstChild);
     const bal = document.querySelector<HTMLElement>('[data-woffee-balance]');
@@ -250,7 +251,7 @@ const barState = todayVisit ? (todayVisit.c === 'confirmed' ? 'done' : 'declared
       const btn = form.querySelector<HTMLButtonElement>('[data-submit]')!;
       btn.disabled = true;
       if (wantPos) {
-        if (status) status.textContent = 'Lecture de votre position…';
+        if (status) status.textContent = 'On cherche où tu es…';
         // Une seule lecture, jamais de suivi continu.
         await new Promise<void>((done) => navigator.geolocation.getCurrentPosition(
           ({ coords }) => {
@@ -309,8 +310,11 @@ const barState = todayVisit ? (todayVisit.c === 'confirmed' ? 'done' : 'declared
     100% { opacity: 0; scale: 1; rotate: -6deg; }
   }
   /* Bloc « Mon passage ici » : carte sur papier, filet Cobalt. */
-  .passage { display: grid; gap: var(--s-3); margin: 0; padding: var(--s-4); border: var(--rule); background: var(--paper); }
+  .passage { position: relative; display: grid; gap: var(--s-3); margin: 0; padding: var(--s-4); border: var(--rule); background: var(--paper); }
   .passage h2 { font-size: var(--fs-md); line-height: 1.1; }
+  /* Mascotte au tampon dès qu'une visite existe : elle déborde du coin, sans pousser le texte. */
+  .p-mascot { position: absolute; top: -34px; right: 4px; width: 76px; height: auto; pointer-events: none; }
+  .cafe-actions:not(:has([data-bar='new'])) .passage h2 { padding-right: 72px; }
   .passage [data-when] { display: none; }
   .cafe-actions:has([data-bar='new']) .passage [data-when~='new'],
   .cafe-actions:has([data-bar='again']) .passage [data-when~='again'],
@@ -318,7 +322,7 @@ const barState = todayVisit ? (todayVisit.c === 'confirmed' ? 'done' : 'declared
   .cafe-actions:has([data-bar='done']) .passage [data-when~='done'] { display: flex; }
   .p-state { align-items: flex-start; gap: var(--s-2); margin: 0; font-weight: 700; line-height: 1.3; }
   .p-state :global(.icon) { flex: none; margin-top: 1px; }
-  .p-state span { display: grid; gap: 2px; }
+  .p-state > span { display: grid; gap: 2px; }
   .p-state small { font-size: var(--fs-xs); font-weight: 500; color: var(--muted); }
   .p-next { display: grid; justify-items: start; }
   .p-next .btn { width: 100%; }

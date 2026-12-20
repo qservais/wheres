@@ -66,8 +66,6 @@
 
   /* Anciens noms, alias vers la nouvelle palette (ne pas réintroduire d'anciennes valeurs). */
   --orange: var(--tomate);
-  /* shortcut: alias sans vert pour les fichiers des tâches 1, 2, 4 et 5, à retirer quand ils n'emploient plus --forest. */
-  --forest: var(--cobalt);
   --cream: var(--paper);
   --cream-deep: color-mix(in oklab, var(--paper) 90%, var(--ink));
   --line: var(--ink);
@@ -197,9 +195,9 @@ p, dd, figcaption, blockquote {
 .btn:active { transform: translate(2px, 2px); }
 .btn-cta { background: var(--cta); color: var(--ink); } /* Cobalt sur Miel ≈ 4,9:1 */
 @media (hover: hover) { .btn-cta:hover { background: var(--ink); color: var(--cta); } }
-/* CTA secondaire : aplat Cobalt. shortcut: .btn-forest reste pour les fichiers des tâches 1, 2, 4 et 5, à retirer ensuite. */
-.btn-ink, .btn-forest { background: var(--action); color: var(--paper); border-color: var(--action); }
-@media (hover: hover) { :is(.btn-ink, .btn-forest):hover { background: var(--cta); color: var(--ink); border-color: var(--ink); } }
+/* CTA secondaire : aplat Cobalt. */
+.btn-ink { background: var(--action); color: var(--paper); border-color: var(--action); }
+@media (hover: hover) { .btn-ink:hover { background: var(--cta); color: var(--ink); border-color: var(--ink); } }
 
 /* États positifs (validé, visité, confirmé, enregistré) : aplat Miel, texte Cobalt ≈ 4,9:1. Toujours doublés d'un texte. */
 .state-ok { background: var(--miel); color: var(--ink); border-color: var(--ink); }

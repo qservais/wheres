@@ -128,7 +128,7 @@ export async function buySticker(db: Db, userId: string, stickerId: string, now 
   }
   const owned = await db.select({ s: stickerPurchases.stickerId }).from(stickerPurchases)
     .where(and(eq(stickerPurchases.userId, userId), eq(stickerPurchases.stickerId, stickerId))).get();
-  if (owned) throw new ShopError(409, 'Ce sticker est déjà dans votre collection.');
+  if (owned) throw new ShopError(409, 'Ce sticker est déjà dans ta collection.');
   throw new ShopError(422, 'Solde de woffees insuffisant.');
 }
 

@@ -13,8 +13,8 @@ const next = safeNext(Astro.url.searchParams.get('next'), `/${lang}/passport/`);
 if (Astro.locals.user) return Astro.redirect(next, 303);
 
 const errors: Record<string, string> = {
-  lien: 'Ce lien a expiré ou a déjà servi. Demandez-en un nouveau, il arrive en quelques secondes.',
-  google: "La connexion avec Google n'a pas abouti. Réessayez, ou recevez un lien par e-mail.",
+  lien: 'Ce lien a refroidi ou a déjà servi. Demandes-en un nouveau, il arrive en quelques secondes.',
+  google: "La connexion avec Google n'a pas abouti. Réessaie, ou reçois un lien par e-mail.",
 };
 let error = errors[Astro.url.searchParams.get('erreur') ?? ''] ?? '';
 let sentTo = '';
@@ -33,34 +33,34 @@ if (Astro.request.method === 'POST') {
       for (const c of res.headers.getSetCookie()) headers.append('set-cookie', c);
       return new Response(null, { status: 303, headers });
     }
-    error = res.status === 429 ? 'Trop de tentatives. Patientez une minute.' : errors.google;
+    error = res.status === 429 ? 'Trop de tentatives. Souffle une minute, puis réessaie.' : errors.google;
   } else if (how === 'email') {
     email = String(form.get('email') ?? '').trim().slice(0, 254);
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-      error = 'Cette adresse e-mail ne semble pas valide.';
+      error = 'Cette adresse e-mail a l’air bancale. Vérifie-la ?';
     } else {
       const res = await callAuth(env, Astro.request, '/sign-in/magic-link', { email, callbackURL: next, errorCallbackURL: `/${lang}/connexion/?erreur=lien` });
       if (res.ok) sentTo = email;
-      else error = res.status === 429 ? 'Trop de demandes. Patientez une minute avant de réessayer.' : "L'envoi a échoué. Réessayez dans un instant.";
+      else error = res.status === 429 ? 'Trop de demandes. Attends une minute avant de réessayer.' : "L'envoi a échoué. Réessaie dans un instant.";
     }
   }
 }
 Astro.response.headers.set('cache-control', 'private, no-store');
 ---
-<Base lang={lang} title="Connexion" description="Connectez-vous pour tenir votre passeport café." canonical={new URL(`/${lang}/connexion/`, Astro.site).href} noindex>
+<Base lang={lang} title="Connexion" description="Connecte-toi pour tenir ton passeport café." canonical={new URL(`/${lang}/connexion/`, Astro.site).href} noindex>
   <section class="acct login wrap" aria-labelledby="t">
     {sentTo ? (
       <div class="sent" role="status">
         <img class="mascot" src="/brand/mascots/28-message.svg" alt="" width="256" height="256" />
-        <h1 id="t">Vérifiez votre boîte mail</h1>
+        <h1 id="t">Va voir ta boîte mail</h1>
         <p>Un lien de connexion part vers <strong>{sentTo}</strong>. Il est valable 15&nbsp;minutes et ne sert qu'une fois.</p>
-        <p class="small">Rien reçu&nbsp;? Regardez dans les indésirables, ou <a href={selfUrl}>utilisez une autre adresse</a>.</p>
+        <p class="small">Rien reçu&nbsp;? Jette un œil aux indésirables, ou <a href={selfUrl}>essaie une autre adresse</a>.</p>
       </div>
     ) : (
       <>
         <img class="mascot" src="/brand/mascots/12-welcome.svg" alt="" width="256" height="256" />
         <h1 id="t">Chaque café,<br />une page de plus.</h1>
-        <p class="lede">Connectez-vous pour garder vos adresses à visiter, consigner vos visites et remplir le carnet de chaque ville. Sans mot de passe.</p>
+        <p class="lede">Connecte-toi pour garder tes adresses à visiter, consigner tes visites et remplir le carnet de chaque ville. Pas de mot de passe à retenir.</p>
 
         {error && <p class="error" role="alert"><Icon name="error" size={20} />{error}</p>}
 
@@ -80,11 +80,11 @@ Astro.response.headers.set('cache-control', 'private, no-store');
         <form method="post" action={selfUrl} class="mail">
           <input type="hidden" name="how" value="email" />
           <label for="email">Adresse e-mail</label>
-          <input id="email" name="email" type="email" inputmode="email" autocomplete="email" autocapitalize="none" spellcheck="false" required value={email} placeholder="vous@exemple.be" />
+          <input id="email" name="email" type="email" inputmode="email" autocomplete="email" autocapitalize="none" spellcheck="false" required value={email} placeholder="toi@exemple.be" />
           <button type="submit" class="btn btn-cta"><Icon name="email" size={20} />Recevoir un lien de connexion</button>
         </form>
 
-        <p class="small legal">En continuant, vous acceptez les <a href={`/${lang}/conditions/`}>conditions d'utilisation</a> et la <a href={`/${lang}/confidentialite/`}>politique de confidentialité</a>.</p>
+        <p class="small legal">En continuant, tu acceptes les <a href={`/${lang}/conditions/`}>conditions d'utilisation</a> et la <a href={`/${lang}/confidentialite/`}>politique de confidentialité</a>.</p>
       </>
     )}
   </section>

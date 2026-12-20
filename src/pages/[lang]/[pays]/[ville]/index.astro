@@ -69,7 +69,7 @@ const seen = (list: { id: string }[]) => list.filter((c) => visited.has(c.id)).l
       <p class="where"><Icon name="pin" size={16} />{city.countryName}</p>
       <h1>Les meilleurs cafés de {city.nameFr}</h1>
       <p class="byline">{cafes.length} adresses</p>
-      <p class="dice-note" aria-hidden="true"><span class="hand">pas d’idée ? lancez le dé</span><Scribble kind="arrow-down" class="dice-arrow" delay={0.8} /></p>
+      <p class="dice-note" aria-hidden="true"><span class="hand">pas d’idée ? lance le dé</span><Scribble kind="arrow-down" class="dice-arrow" delay={0.8} /></p>
     </div>
   </header>
 
@@ -86,7 +86,7 @@ const seen = (list: { id: string }[]) => list.filter((c) => visited.has(c.id)).l
   <div class="checker" aria-hidden="true"></div>
 
   {progress && (
-    <section class="progress wrap" aria-label="Votre progression" data-city-progress>
+    <section class="progress wrap" aria-label="Ta progression" data-city-progress>
       <p><strong>{progress.visited}/{progress.total}</strong> <span>{remaining > 0 ? `Encore ${remaining} cafés pour compléter ${city.nameFr}` : `${city.nameFr} est complète`}</span></p>
       <span class="bar" role="progressbar" aria-valuemin="0" aria-valuemax={progress.total} aria-valuenow={progress.visited} aria-label="Cafés visités"><span style={`width:${(100 * progress.visited) / progress.total}%`}></span></span>
     </section>
@@ -123,7 +123,10 @@ const seen = (list: { id: string }[]) => list.filter((c) => visited.has(c.id)).l
   </section>
 
   <section class="all" aria-labelledby="all-title">
-    <h2 id="all-title" class="wrap unveil">Toutes les adresses</h2>
+    <div class="all-head wrap">
+      <SectionLabel id="all-title" class="unveil" text="Toutes les adresses" />
+      <p class="all-note" aria-hidden="true"><span class="hand">les {cafes.length}, de A à Z</span></p>
+    </div>
     <ol class="list" role="list">
       {cafes.map((c, i) => <li id={c.slug}><CafeCard cafe={c} href={`${cityPath}${c.slug}/`} index={i + 1} visited={visited.has(c.id)} morph /></li>)}
     </ol>
@@ -175,6 +178,8 @@ const seen = (list: { id: string }[]) => list.filter((c) => visited.has(c.id)).l
   .band p { margin: var(--s-2) 0 0; font-size: var(--fs-sm); font-weight: 500; max-width: 38rem; }
   .count { white-space: nowrap; font-weight: 700; padding: 2px 6px; background: var(--paper); color: var(--ink); }
   .all h2 { font-size: var(--fs-xl); }
+  .all-head { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: var(--s-1) var(--s-3); }
+  .all-note { margin: 0 0 var(--s-2); }
 
   .map-wrap { margin-top: var(--s-7); border-block: var(--rule); }
   .map-wrap :global(.guide-map) { height: 22rem; }

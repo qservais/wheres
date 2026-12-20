@@ -1,6 +1,7 @@
 ---
 // « Les habitués » : classement du café par jours de visite confirmée (segments façon Strava), avec la Couronne du comptoir.
 import Icon from './Icon.astro';
+import SectionLabel from './SectionLabel.astro';
 import { env } from 'cloudflare:workers';
 import { getDb } from '../db/client';
 import { cafeRegulars } from '../domain/leaderboard';
@@ -13,7 +14,7 @@ const days = (n: number) => `${n} visite${n > 1 ? 's' : ''}`;
 const ord = (n: number) => (n === 1 ? '1er' : `${n}e`);
 ---
 <section class="regulars wrap" aria-labelledby="hab-t">
-  <h2 id="hab-t" class="unveil">Les habitués</h2>
+  <SectionLabel id="hab-t" class="unveil" text="Les habitués" />
   {crown ? (
     <a class="crown" href={`/fr/membres/${crown.handle}/`}>
       <Icon name="crown" size={24} />
@@ -33,9 +34,9 @@ const ord = (n: number) => (n === 1 ? '1er' : `${n}e`);
   {me && (
     <p class="me">
       {me.rank
-        ? <><strong>Vous : {days(me.days)}, {ord(me.rank)}{total > 1 || !me.profilePublic ? ` sur ${total + (me.profilePublic ? 0 : 1)}` : ''}</strong></>
-        : <strong>Vous : aucune visite confirmée ici.</strong>}
-      {me.rank && !me.profilePublic && <> Votre profil est privé. <a href="/fr/profil/#public">Rendez-le public</a> pour entrer au classement.</>}
+        ? <><strong>Toi : {days(me.days)}, {ord(me.rank)}{total > 1 || !me.profilePublic ? ` sur ${total + (me.profilePublic ? 0 : 1)}` : ''}</strong></>
+        : <strong>Toi : aucune visite confirmée ici. Pour l’instant.</strong>}
+      {me.rank && !me.profilePublic && <> Ton profil est privé. <a href="/fr/profil/#public">Rends-le public</a> pour entrer au classement.</>}
     </p>
   )}
   <p class="rule">Un jour de visite confirmée sur place = une visite. À égalité, le premier arrivé garde sa place.</p>
@@ -43,7 +44,7 @@ const ord = (n: number) => (n === 1 ? '1er' : `${n}e`);
 
 <style>
   .regulars { margin-top: var(--s-7); display: grid; gap: var(--s-3); }
-  .regulars h2 { font-size: var(--fs-xl); margin-bottom: var(--s-2); }
+  .regulars h2 { margin-bottom: var(--s-2); }
   .crown { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: var(--s-3); padding: var(--s-4); background: var(--miel); color: var(--ink); text-decoration: none; border: var(--rule); }
   .crown span { display: grid; font: var(--display-weight) clamp(1.75rem, 1rem + 4vw, 2.5rem)/1 var(--font-display); text-transform: uppercase; overflow-wrap: break-word; text-wrap: balance; }
   .crown small { font: 700 var(--fs-xs)/1.4 var(--font-ui); text-transform: none; }
@@ -55,8 +56,8 @@ const ord = (n: number) => (n === 1 ? '1er' : `${n}e`);
   .rows .n { font: var(--display-weight) 1.375rem/1 var(--font-display); }
   .rows a { font-weight: 700; text-decoration: none; }
   .rows .d { font-size: var(--fs-sm); }
-  .me { margin: 0; padding: var(--s-3) var(--s-4); background: var(--ink); color: var(--paper); font-size: var(--fs-sm); }
+  /* Encadré, pas d'aplat : la Couronne Miel reste le seul aplat de l'écran. */
+  .me { margin: 0; padding: var(--s-3) var(--s-4); border: 2px solid var(--ink); color: var(--ink); font-size: var(--fs-sm); }
   .me strong { display: block; }
-  .me a { color: var(--paper); }
   .rule { margin: 0; font-size: var(--fs-xs); color: var(--muted); }
 </style>

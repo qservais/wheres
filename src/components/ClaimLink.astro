@@ -13,7 +13,7 @@ const claimed = await isClaimed(getDb(env), cafeId);
   {claimed && (
     <p class="claimed"><Icon name="verified" size={16} />Établissement revendiqué</p>
   )}
-  <a href={href}>Vous gérez ce café&nbsp;?<span>{claimed ? 'Rejoindre la gestion de la fiche' : 'Revendiquez la fiche gratuitement'}</span></a>
+  <a href={href}>Tu tiens ce comptoir&nbsp;?<span>{claimed ? 'Rejoindre la gestion de la fiche' : 'Revendique la fiche, c’est gratuit'}</span></a>
 </aside>
 
 <style>

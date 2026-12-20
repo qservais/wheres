@@ -7,30 +7,41 @@ const files = {
   ...import.meta.glob('/public/brand/**/*.svg', { query: '?raw', import: 'default', eager: true }),
 } as Record<string, string>;
 
-// shortcut: à retirer après les tâches 1, 2, 4 et 5 (fichiers tenus par ces agents, encore en cours).
-const EXCLUDED = [
-  '/src/components/TabBar.astro',
-  '/public/brand/icons/sprite.svg',
-  '/src/pages/[lang]/passport.astro',
-  '/src/components/PassportPage.astro',
-  '/src/components/PassportStats.astro',
-  '/src/components/PassportBook.astro',
-  '/src/components/CafeMap.astro',
-  '/src/pages/[lang]/[pays]/[ville]/index.astro',
-];
-const excluded = (p: string) => EXCLUDED.includes(p) || p.startsWith('/src/components/rubriques/');
+// Le nom, le hex, et l'ancien alias --forest / .btn-forest (supprimés).
+const GREEN = /cardamome|#1e4a37|--forest\b|\bbtn-forest\b/i;
 
-// Le nom, le hex, et les usages de l'ancien alias (--forest reste défini, sans vert, pour les fichiers exclus).
-const GREEN = /cardamome|#1e4a37|var\(--forest\)|class="[^"]*\bbtn-forest/i;
+/** Teinte d'un hex en degrés et saturation (0-1), pour repérer n'importe quel vert. */
+function hsl(hex: string) {
+  const h = hex.length === 4 ? [...hex.slice(1)].map((c) => c + c).join('') : hex.slice(1);
+  const [r, g, b] = [0, 2, 4].map((i) => parseInt(h.slice(i, i + 2), 16) / 255);
+  const max = Math.max(r, g, b), min = Math.min(r, g, b), d = max - min;
+  const l = (max + min) / 2;
+  const s = d === 0 ? 0 : d / (1 - Math.abs(2 * l - 1));
+  const hue = d === 0 ? 0 : max === r ? 60 * (((g - b) / d) % 6) : max === g ? 60 * ((b - r) / d + 2) : 60 * ((r - g) / d + 4);
+  return { hue: (hue + 360) % 360, s };
+}
+const isGreen = (hex: string) => { const { hue, s } = hsl(hex); return hue >= 75 && hue <= 170 && s > 0.2; };
+
+// Exception légitime : le « G » officiel de Google (#34A853) sur le bouton « Continuer avec Google »,
+// imposé par les règles de marque de Google ; ce n'est pas une couleur de la DA.
+const GOOGLE_LOGO = { file: '/src/pages/[lang]/connexion.astro', hex: '#34A853' };
 
 describe('palette sans vert', () => {
   it('lit bien les sources', () => {
     expect(Object.keys(files).length).toBeGreaterThan(50);
   });
-  it('aucun fichier ne contient le vert', () => {
-    const hits = Object.entries(files)
-      .filter(([p, src]) => !excluded(p) && GREEN.test(src))
-      .map(([p]) => p);
+  it('aucun fichier ne contient le vert Cardamome ni son ancien alias', () => {
+    const hits = Object.entries(files).filter(([, src]) => GREEN.test(src)).map(([p]) => p);
     expect(hits).toEqual([]);
+  });
+  it('aucune couleur verte, hors le logo Google de la connexion', () => {
+    const hits = Object.entries(files).flatMap(([p, src]) =>
+      (src.match(/#[0-9a-f]{6}\b|#[0-9a-f]{3}\b/gi) ?? [])
+        .filter((hex) => isGreen(hex) && !(p === GOOGLE_LOGO.file && hex.toUpperCase() === GOOGLE_LOGO.hex))
+        .map((hex) => `${p} ${hex}`));
+    expect(hits).toEqual([]);
+  });
+  it('le logo Google est bien là où l’exception le dit', () => {
+    expect(files[GOOGLE_LOGO.file]).toMatch(new RegExp(GOOGLE_LOGO.hex, 'i'));
   });
 });

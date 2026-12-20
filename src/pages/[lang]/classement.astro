@@ -30,7 +30,7 @@ const cafesLabel = (n: number) => `${n} café${n > 1 ? 's' : ''}`;
     <header class="wrap head">
       <h1>Classement</h1>
       <p class="rule">Seules les visites confirmées sur place comptent.</p>
-      <p class="how">Rang au nombre de cafés différents, puis aux woffees. Seuls les profils publics y figurent.</p>
+      <p class="how">On classe au nombre de cafés différents, puis aux woffees. Seuls les profils publics y figurent.</p>
     </header>
 
     <nav class="tabs wrap" aria-label="Classements">
@@ -40,8 +40,8 @@ const cafesLabel = (n: number) => `${n} café${n > 1 ? 's' : ''}`;
 
     {rows.length === 0 ? (
       <div class="empty wrap">
-        <img class="mascot" src="/brand/mascots/24-trophy.svg" alt="" width="256" height="256" loading="lazy" />
-        <p><strong>Personne au classement{ville ? ` de ${ville.nameFr}` : ''}.</strong> La première place revient au premier profil public avec une visite confirmée.</p>
+        <img class="mascot" src="/brand/mascots/outfits/empty.svg" alt="" width="256" height="256" loading="lazy" />
+        <p><strong>Personne au classement{ville ? ` de ${ville.nameFr}` : ''}.</strong> La première place est pour le premier profil public avec une visite confirmée. Ça peut être toi.</p>
         <a class="btn btn-cta" href={`/${lang}/belgique/liege/`}>Trouver un café à Liège</a>
       </div>
     ) : (
@@ -71,21 +71,21 @@ const cafesLabel = (n: number) => `${n} café${n > 1 ? 's' : ''}`;
     )}
 
     {user ? (
-      <aside class="you" aria-label="Votre position">
+      <aside class="you" aria-label="Ta position">
         <div class="you-in wrap">
           <span class="n">{me?.rank ?? '–'}</span>
           <span class="you-t">
-            <strong>Vous</strong>
-            <span>{me && me.cafes > 0 ? `${cafesLabel(me.cafes)} confirmé${me.cafes > 1 ? 's' : ''}, ${me.woffees} woffees` : 'Aucune visite confirmée'}</span>
+            <strong>Toi</strong>
+            <span>{me && me.cafes > 0 ? `${cafesLabel(me.cafes)} confirmé${me.cafes > 1 ? 's' : ''}, ${me.woffees} woffees` : 'Aucune visite confirmée, pour l’instant'}</span>
           </span>
           {me && !me.profilePublic
             ? <a class="cta" href={`/${lang}/profil/#public`}>Rendre mon profil public</a>
             : myHandle && <a class="cta ghost" href={`/${lang}/membres/${myHandle}/`}>Mon profil</a>}
         </div>
-        {me && !me.profilePublic && me.cafes > 0 && <p class="you-note wrap">Votre profil est privé : ce rang est le vôtre, mais il n’apparaît pas aux autres.</p>}
+        {me && !me.profilePublic && me.cafes > 0 && <p class="you-note wrap">Ton profil est privé : ce rang est bien le tien, mais les autres ne le voient pas.</p>}
       </aside>
     ) : (
-      <p class="join wrap"><a href={`/${lang}/connexion/?next=${encodeURIComponent(base)}`}>Connectez-vous</a> pour voir votre rang.</p>
+      <p class="join wrap"><a href={`/${lang}/connexion/?next=${encodeURIComponent(base)}`}>Connecte-toi</a> pour voir ton rang.</p>
     )}
   </div>
 </Base>
@@ -112,9 +112,8 @@ const cafesLabel = (n: number) => `${n} café${n > 1 ? 's' : ''}`;
   .podium .r1 { background: var(--miel); color: var(--ink); }
   .podium .r1 .n { font-size: 7.5rem; }
   .podium .r1 .h { color: var(--ink); }
-  .podium .r2 { background: var(--ink); color: var(--paper); }
-  .podium .r2 .h { color: var(--paper); }
-  .podium .r3 { background: var(--paper); color: var(--ink); } /* papier : l'aplat Cobalt reste à la ligne « Vous » */
+  /* Un seul aplat par écran : Miel pour le 1er ; 2e, 3e et la ligne « Toi » restent sur papier. */
+  .podium .r2, .podium .r3 { background: var(--paper); color: var(--ink); }
 
   .rows { list-style: none; padding: 0; margin-top: var(--s-4); border-top: var(--rule); }
   .rows li { display: grid; grid-template-columns: 2.5rem 1fr auto 4.5rem; gap: var(--s-3); align-items: center; min-height: 52px; border-bottom: var(--rule); font-variant-numeric: tabular-nums; }
@@ -128,14 +127,15 @@ const cafesLabel = (n: number) => `${n} café${n > 1 ? 's' : ''}`;
   .empty { display: grid; gap: var(--s-4); justify-items: start; margin-top: var(--s-5); padding: var(--s-5) var(--s-4); border: var(--rule); }
   .empty p { margin: 0; }
 
-  /* Ligne « Vous », épinglée au-dessus de la barre d'onglets. */
-  .you { position: sticky; bottom: calc(var(--tabbar-h) + 20px + env(safe-area-inset-bottom)); z-index: 30; margin-top: var(--s-5); background: var(--ink); color: var(--paper); }
+  /* Ligne « Toi », épinglée au-dessus de la barre d'onglets. */
+  .you { position: sticky; bottom: calc(var(--tabbar-h) + 20px + env(safe-area-inset-bottom)); z-index: 30; margin-top: var(--s-5); background: var(--paper-hi); color: var(--ink); border-block: 2px solid var(--ink); }
   .you-in { display: grid; grid-template-columns: auto 1fr auto; gap: var(--s-3); align-items: center; padding-block: var(--s-3); }
-  .you .n { font: var(--display-weight) 2.5rem/1 var(--font-display); color: var(--miel); min-width: 2.5rem; }
+  .you .n { font: var(--display-weight) 2.5rem/1 var(--font-display); color: var(--tomate-text); min-width: 2.5rem; }
   .you-t { display: grid; font-size: var(--fs-xs); }
   .you-t strong { font: var(--display-weight) 1.375rem/1 var(--font-display); text-transform: uppercase; }
   .cta { display: inline-flex; align-items: center; text-wrap: balance; text-align: center; min-height: var(--tap); padding: 0 var(--s-3); background: var(--miel); color: var(--ink); font-size: var(--fs-xs); font-weight: 800; text-decoration: none; max-width: 9rem; line-height: 1.2; }
-  .cta.ghost { background: transparent; color: var(--paper); border: 1px solid var(--paper); }
+  .cta { border: 1px solid var(--ink); }
+  .cta.ghost { background: transparent; color: var(--ink); }
   .you-note { margin: 0 auto; padding-bottom: var(--s-3); font-size: var(--fs-xs); }
   .join { margin-top: var(--s-5); }
   @media (min-width: 64rem) { .you { bottom: var(--s-4); } }

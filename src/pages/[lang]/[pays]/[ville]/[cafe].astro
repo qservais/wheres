@@ -100,7 +100,7 @@ const sourceLabel = (t: string) => t.replace(/\s*\(.*\)$/, '').replace('openstre
         {tags.length > 0 && <ul class="tags" aria-label="Repères">{tags.map((t) => <li>{t}</li>)}</ul>}
       </header>
 
-      {cafe.status === 'temp_closed' && <p class="banner wrap" role="status"><Icon name="alert" size={20} /><span><strong>Temporairement fermé.</strong> Vérifiez sa réouverture avant de vous déplacer.</span></p>}
+      {cafe.status === 'temp_closed' && <p class="banner wrap" role="status"><Icon name="alert" size={20} /><span><strong>Temporairement fermé.</strong> Vérifie qu’il a rouvert avant de te déplacer.</span></p>}
       {cafe.status === 'closed' && <p class="banner wrap" role="status"><Icon name="door" size={20} /><span><strong>Définitivement fermé.</strong> Cette fiche reste en ligne pour mémoire.</span></p>}
 
       <div class="actions wrap">

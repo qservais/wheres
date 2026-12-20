@@ -5,8 +5,8 @@ const DENIED = 1;
 
 export function locateMessage(code: number): string {
   return code === DENIED
-    ? "Localisation refusée. Autorisez-la pour wheres.coffee dans les réglages du navigateur (iPhone : Réglages › Confidentialité › Service de localisation › Safari), puis réessayez."
-    : "Position introuvable pour l'instant. Réessayez dans un instant, ou choisissez une ville.";
+    ? "Localisation refusée. Autorise-la pour wheres.coffee dans les réglages du navigateur (iPhone : Réglages › Confidentialité › Service de localisation › Safari), puis réessaie."
+    : "Impossible de te trouver pour l'instant. Réessaie dans un instant, ou choisis une ville.";
 }
 
 function once(opts: PositionOptions): Promise<Pos> {

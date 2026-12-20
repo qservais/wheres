@@ -61,7 +61,7 @@ if (Astro.request.method === 'POST') {
   }
 }
 ---
-<Base lang={lang} title="Profil" description="Votre profil Where's Coffee?." canonical={new URL(`/${lang}/profil/`, Astro.site).href} noindex>
+<Base lang={lang} title="Profil" description="Ton profil Where's Coffee?." canonical={new URL(`/${lang}/profil/`, Astro.site).href} noindex>
   <div class="acct wrap">
     <header class="who-card">
       {me.image
@@ -85,26 +85,27 @@ if (Astro.request.method === 'POST') {
       { icon: 'bookmark', label: 'À visiter', sub: plural(nFavs, 'adresse', 'adresses', 'Aucune adresse gardée'), href: `/${lang}/favorites/` },
       { icon: 'shopping-bag', label: 'Boutique', sub: plural(woffees, 'woffee', 'woffees', '0 woffee'), href: `/${lang}/boutique/` },
       { icon: 'trophy', label: 'Classement', href: `/${lang}/classement/` },
-      ...(manages ? [{ icon: 'store' as const, label: 'Espace gérant', sub: 'Vos cafés', href: `/${lang}/proprietaire/` }] : []),
+      ...(manages ? [{ icon: 'store' as const, label: 'Espace gérant', sub: 'Tes cafés', href: `/${lang}/proprietaire/` }] : []),
       { icon: 'logout', label: 'Se déconnecter', form: 'logout' },
     ]} />
     <form method="post" id="logout" hidden><input type="hidden" name="action" value="logout" /></form>
 
     <form method="post" action="/api/profile/" class="card" id="public">
       <SectionLabel text="Profil public" />
+      {!pub?.profilePublic && <p class="pub-note" aria-hidden="true"><span class="hand">privé pour l’instant : personne ne te voit au classement</span></p>}
       {pubOk && <p class="msg ok" role="status" data-flash><Icon name="check-circle" size={20} />Profil enregistré.</p>}
       {pubErr && <p class="msg err" role="alert"><Icon name="error" size={20} />{pubErr}</p>}
       <input type="hidden" name="next" value={`/${lang}/profil/#public`} />
       <div class="field">
         <label for="handle">Pseudo</label>
         <input id="handle" name="handle" value={pub?.handle ?? ''} minlength="3" maxlength="24" pattern="[a-z0-9\-]{3,24}" autocapitalize="none" autocomplete="username" spellcheck="false" placeholder="ex. lea-cafe" aria-describedby="handle-hint" />
-        <p class="hint" id="handle-hint">3 à 24 caractères : minuscules, chiffres, tirets. Il apparaît au classement et sur vos avis si votre profil est public.</p>
+        <p class="hint" id="handle-hint">3 à 24 caractères : minuscules, chiffres, tirets. Il apparaît au classement et sur tes avis si ton profil est public.</p>
       </div>
       <input type="hidden" name="profilePublic" value="off" />
       <label class="switch">
         <input type="checkbox" name="profilePublic" value="on" role="switch" checked={pub?.profilePublic} />
         <span class="track" aria-hidden="true"></span>
-        <span><strong>Profil public</strong> <span class="state" aria-hidden="true"><span class="on">· activé</span><span class="off">· désactivé</span></span><br />Pseudo, cafés confirmés, timbres et avis visibles de tous, et place au classement. Vos notes et photos de visite restent privées.</span>
+        <span><strong>Profil public</strong> <span class="state" aria-hidden="true"><span class="on">· activé</span><span class="off">· désactivé</span></span><br />Pseudo, cafés confirmés, timbres et avis visibles de tous, et place au classement. Tes notes et photos de visite restent pour toi.</span>
       </label>
       {pub?.profilePublic && pub.handle && (
         <a class="btn btn-ghost see" href={`/${lang}/membres/${pub.handle}/`}>Voir ma page publique<Icon name="arrow-up-right" size={20} /></a>
@@ -118,8 +119,8 @@ if (Astro.request.method === 'POST') {
       {error && <p class="msg err" role="alert"><Icon name="error" size={20} />{error}</p>}
       <div class="field">
         <label for="publicName">Nom public <em>facultatif</em></label>
-        <input id="publicName" name="publicName" maxlength="40" value={publicName} autocomplete="nickname" placeholder="Comment vous signer" aria-describedby="publicName-hint" />
-        <p class="hint" id="publicName-hint">Affiché sur votre passeport. Le classement et vos avis utilisent votre pseudo.</p>
+        <input id="publicName" name="publicName" maxlength="40" value={publicName} autocomplete="nickname" placeholder="Ta signature" aria-describedby="publicName-hint" />
+        <p class="hint" id="publicName-hint">Affiché sur ton passeport. Le classement et tes avis utilisent ton pseudo.</p>
       </div>
       <div class="field">
         <label for="lang">Langue</label>
@@ -132,15 +133,15 @@ if (Astro.request.method === 'POST') {
     </form>
 
     <section class="card" aria-labelledby="data-t">
-      <SectionLabel id="data-t" text="Vos données" />
-      <p>Vos visites, notes et photos sont privées. Vous pouvez les télécharger à tout moment.</p>
+      <SectionLabel id="data-t" text="Tes données" />
+      <p>Tes visites, notes et photos sont privées. Tu peux les télécharger quand tu veux.</p>
       <a class="btn btn-ghost" href="/api/account/export" download><Icon name="package" size={20} />Exporter mes données</a>
-      <p class="hint">Un fichier JSON avec vos visites, avis, favoris et woffees.</p>
+      <p class="hint">Un fichier JSON avec tes visites, avis, favoris et woffees.</p>
     </section>
 
     <section class="card danger" aria-labelledby="danger-t">
       <SectionLabel id="danger-t" text="Zone dangereuse" />
-      <p>La suppression efface votre passeport, vos visites, vos photos et vos woffees. Elle est définitive.</p>
+      <p>Supprimer ton compte efface ton passeport, tes visites, tes photos et tes woffees. Pas de retour en arrière.</p>
       <details>
         <summary><Icon name="trash" size={20} />Supprimer mon compte</summary>
         <form method="post" action="/api/account/delete">
@@ -163,6 +164,7 @@ if (Astro.request.method === 'POST') {
 </script>
 
 <style>
+  .pub-note { margin: calc(-1 * var(--s-2)) 0 0; }
   .who-card { display: grid; grid-template-columns: auto 1fr; gap: var(--s-2) var(--s-4); align-items: center; padding-bottom: var(--s-4); }
   .avatar { width: 72px; height: 72px; border-radius: 50%; border: var(--rule); object-fit: cover; background: var(--paper-hi); }
   .mono { display: grid; place-items: center; font-size: 2rem; font-weight: 900; background: var(--miel); color: var(--ink); }

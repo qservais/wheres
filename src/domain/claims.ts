@@ -29,12 +29,12 @@ export interface ClaimInput { role: string; proEmail: string; proofType: ProofTy
 export async function createClaim(db: Db, userId: string, cafeId: string, input: ClaimInput): Promise<Claim> {
   const role = input.role.trim().slice(0, 80);
   const proEmail = input.proEmail.trim().toLowerCase().slice(0, 254);
-  if (!role) throw new ClaimError(422, 'Indiquez votre rôle dans l’établissement.');
+  if (!role) throw new ClaimError(422, 'Dis-nous ton rôle dans l’établissement.');
   if (!EMAIL.test(proEmail)) throw new ClaimError(422, 'Cette adresse professionnelle ne semble pas valide.');
-  if (!PROOF_TYPE.includes(input.proofType)) throw new ClaimError(422, 'Choisissez une preuve.');
+  if (!PROOF_TYPE.includes(input.proofType)) throw new ClaimError(422, 'Choisis une preuve.');
   const cafe = await db.select({ id: cafes.id }).from(cafes).where(eq(cafes.id, cafeId)).get();
   if (!cafe) throw new ClaimError(404, 'Café introuvable.');
-  if (await isActiveManager(db, userId, cafeId)) throw new ClaimError(409, 'Vous gérez déjà cette fiche.');
+  if (await isActiveManager(db, userId, cafeId)) throw new ClaimError(409, 'Tu gères déjà cette fiche.');
   const pending = await db.select({ id: businessClaims.id }).from(businessClaims)
     .where(and(eq(businessClaims.userId, userId), eq(businessClaims.cafeId, cafeId), eq(businessClaims.status, 'pending'))).get();
   if (pending) throw new ClaimError(409, 'Une demande est déjà en cours pour cette fiche.');
@@ -203,7 +203,7 @@ export async function submitOwnerEdit(db: Db, userId: string, cafeId: string, pa
   if (patch.exception) {
     const e = patch.exception;
     if (!DAY.test(e.date) || Number.isNaN(Date.parse(e.date))) throw new ClaimError(422, 'Date invalide.');
-    if (!e.closed && !(e.opens && e.closes && TIME.test(e.opens) && TIME.test(e.closes))) throw new ClaimError(422, 'Indiquez des horaires (HH:MM) ou cochez « Fermé ».');
+    if (!e.closed && !(e.opens && e.closes && TIME.test(e.opens) && TIME.test(e.closes))) throw new ClaimError(422, 'Mets des horaires (HH:MM) ou coche « Fermé ».');
     const row = { id: ulid(), cafeId, date: e.date, closed: e.closed, opens: e.closed ? null : e.opens!, closes: e.closed ? null : e.closes!, note: e.note?.trim().slice(0, 140) || null, source: 'owner', createdBy: userId, status: 'approved' as const };
     await db.insert(openingExceptions).values(row);
     await request('exception', null, JSON.stringify(row), false);

@@ -4,6 +4,7 @@
 import { env } from 'cloudflare:workers';
 import { getDb } from '../db/client';
 import { listReviews, myReview, REVIEW_MAX, REVIEW_TAGS, tagCounts } from '../domain/reviews';
+import SectionLabel from './SectionLabel.astro';
 
 interface Props { cafeId: string; cafeName: string; next: string }
 const { cafeId, cafeName, next } = Astro.props;
@@ -23,8 +24,8 @@ const back = `${next}#avis`;
 const month = (d: Date) => d.toLocaleDateString('fr-BE', { month: 'long', year: 'numeric', timeZone: 'Europe/Brussels' });
 ---
 <section class="reviews wrap" id="avis" aria-labelledby="avis-t">
-  <h2 id="avis-t" class="unveil">Avis</h2>
-  <p class="why">Seuls les membres qui ont confirmé leur visite sur place peuvent donner leur avis.</p>
+  <SectionLabel id="avis-t" class="unveil" text="Avis" />
+  <p class="why">Ici, seuls ceux qui ont confirmé leur visite sur place ont la parole.</p>
   {flash && <p class="note ok" role="status">{flash}</p>}
 
   {tags.length > 0 && (
@@ -58,7 +59,10 @@ const month = (d: Date) => d.toLocaleDateString('fr-BE', { month: 'long', year: 
       ))}
     </ol>
   ) : (
-    <p class="none">Pas encore d’avis sur {cafeName}. Passez-y, confirmez votre visite, et soyez le premier.</p>
+    <div class="none">
+      <img class="mascot" src="/brand/mascots/outfits/empty.svg" alt="" width="256" height="256" loading="lazy" style="--mascot-size:96px" />
+      <p>Pas encore d’avis sur {cafeName}. Passe, confirme ta visite sur place, et la première ligne est pour toi.</p>
+    </div>
   )}
 
   {user ? (
@@ -67,10 +71,10 @@ const month = (d: Date) => d.toLocaleDateString('fr-BE', { month: 'long', year: 
       <form method="post" action="/api/reviews/" data-review>
         <input type="hidden" name="cafeId" value={cafeId} />
         <input type="hidden" name="next" value={back} />
-        {mine && mine.status !== 'published' && <p class="note">Votre avis est masqué le temps d’être examiné.</p>}
+        {mine && mine.status !== 'published' && <p class="note">Ton avis est masqué le temps qu’on le relise.</p>}
         <label class="field">
-          <span>Votre avis</span>
-          <textarea name="body" rows="4" maxlength={REVIEW_MAX} required placeholder="Ce qui vous a plu, ce qu’il faut commander…" data-count>{mine?.body ?? ''}</textarea>
+          <span>Ton avis</span>
+          <textarea name="body" rows="4" maxlength={REVIEW_MAX} required placeholder="Ce qui t’a plu, ce qu’il faut commander…" data-count>{mine?.body ?? ''}</textarea>
           <small><span data-left>{REVIEW_MAX - (mine?.body.length ?? 0)}</span> caractères restants. Sans lien, e-mail ni numéro.</small>
         </label>
         <fieldset>
@@ -90,7 +94,7 @@ const month = (d: Date) => d.toLocaleDateString('fr-BE', { month: 'long', year: 
       )}
     </details>
   ) : (
-    <p class="login"><a href={`/fr/connexion/?next=${encodeURIComponent(back)}`}>Connectez-vous</a> pour donner votre avis après une visite confirmée.</p>
+    <p class="login"><a href={`/fr/connexion/?next=${encodeURIComponent(back)}`}>Connecte-toi</a> pour donner ton avis après une visite confirmée.</p>
   )}
 </section>
 
@@ -119,8 +123,8 @@ const month = (d: Date) => d.toLocaleDateString('fr-BE', { month: 'long', year: 
       }
       err.hidden = false;
       err.textContent = res.status === 403
-        ? 'Confirmez une visite sur place pour donner votre avis.'
-        : ((await res.json().catch(() => null)) as { error?: string } | null)?.error ?? 'L’avis n’a pas pu être publié. Réessayez.';
+        ? 'Confirme une visite sur place pour donner ton avis.'
+        : ((await res.json().catch(() => null)) as { error?: string } | null)?.error ?? 'L’avis n’est pas passé. Réessaie.';
     });
   }
   for (const form of document.querySelectorAll<HTMLFormElement>('form[data-report]')) {
@@ -135,8 +139,9 @@ const month = (d: Date) => d.toLocaleDateString('fr-BE', { month: 'long', year: 
 
 <style>
   .reviews { margin-top: var(--s-7); display: grid; gap: var(--s-4); }
-  h2 { font-size: var(--fs-xl); }
   .why { margin: 0; font-size: var(--fs-sm); }
+  .none { display: flex; align-items: center; gap: var(--s-3); }
+  .none p { margin: 0; }
   .counts { list-style: none; padding: 0; margin: 0; display: flex; flex-wrap: wrap; gap: var(--s-2); }
   .counts li { display: inline-flex; align-items: stretch; border: var(--rule); font-size: var(--fs-sm); font-weight: 600; }
   .counts span { padding: 6px 10px; }
@@ -161,7 +166,7 @@ const month = (d: Date) => d.toLocaleDateString('fr-BE', { month: 'long', year: 
     font: 600 var(--fs-xs)/1 var(--font-ui); text-decoration: underline; text-underline-offset: .2em;
   }
   .report { justify-self: end; margin-top: calc(-1 * var(--s-2)); }
-  .none, .login { margin: 0; }
+  .login { margin: 0; }
   .note { margin: 0; font-size: var(--fs-sm); padding: var(--s-3) var(--s-4); border: var(--rule); }
   .note.ok { background: var(--miel); color: var(--ink); border-color: var(--ink); }
   .note.err { background: var(--ink); color: var(--paper); }

@@ -41,7 +41,7 @@ const fmtDay = (d: string) => new Date(`${d}T12:00:00Z`).toLocaleDateString('fr-
 ---
 <Base lang={lang} title={`Gérer ${cafe.name}`} description={`Espace propriétaire de ${cafe.name}.`} canonical={new URL(`/${lang}/proprietaire/${cafe.id}/`, Astro.site).href} noindex>
   <section class="ow wrap" aria-labelledby="t">
-    <a class="back" href={`/${lang}/proprietaire/`}><Icon name="arrow-left" size={16} />Retour à vos cafés</a>
+    <a class="back" href={`/${lang}/proprietaire/`}><Icon name="arrow-left" size={16} />Retour à tes cafés</a>
     <div>
       <h1 id="t">{cafe.name}</h1>
       <p class="lede"><a href={`/${lang}/${cafe.pays}/${cafe.ville}/${cafe.slug}/`}>Voir la fiche publique</a></p>
@@ -51,15 +51,15 @@ const fmtDay = (d: string) => new Date(`${d}T12:00:00Z`).toLocaleDateString('fr-
     {error && <p class="msg err" role="alert"><Icon name="error" size={20} />{error}</p>}
 
     <form class="card code-card" id="code" method="post" action="/api/shop/validate/">
-      <div><h2>Valider un code</h2><p class="hint">Le client vous montre un code de la boutique Where's Coffee? : saisissez-le avant de servir l'offre. Un code ne sert qu'une fois.</p></div>
-      {valid && <p class="msg ok" role="status"><Icon name="check-circle" size={20} />Code valide : « {valid} ». Vous pouvez servir l'offre.</p>}
+      <div><h2>Valider un code</h2><p class="hint">Le client te montre un code de la boutique Where's Coffee? : saisis-le avant de servir l'offre. Un code ne sert qu'une fois.</p></div>
+      {valid && <p class="msg ok" role="status"><Icon name="check-circle" size={20} />Code valide : « {valid} ». Tu peux servir l'offre.</p>}
       <input type="hidden" name="next" value={`${self}#code`} />
       <div class="field"><label for="code-in">Code</label><input id="code-in" name="code" required maxlength="12" autocapitalize="characters" autocomplete="off" spellcheck="false" placeholder="K7MZ-3QXA" class="code-in" /></div>
       <button class="btn btn-ink" type="submit">Valider le code</button>
     </form>
 
     <section class="card" id="avis" aria-labelledby="avis-t">
-      <div><h2 id="avis-t">Avis des membres</h2><p class="hint">Vous pouvez répondre une fois, publiquement, à chaque avis.</p></div>
+      <div><h2 id="avis-t">Avis des membres</h2><p class="hint">Tu peux répondre une fois, publiquement, à chaque avis.</p></div>
       {replied && <p class="msg ok" role="status"><Icon name="check-circle" size={20} />Réponse publiée.</p>}
       {reviews.length === 0 ? <p class="hint">Aucun avis.</p> : (
         <ul class="revs">
@@ -67,7 +67,7 @@ const fmtDay = (d: string) => new Date(`${d}T12:00:00Z`).toLocaleDateString('fr-
             <li>
               <p class="r-who"><strong>{r.author}</strong>, visite vérifiée</p>
               <p>{r.body}</p>
-              {r.reply ? <p class="r-reply"><strong>Votre réponse :</strong> {r.reply.body}</p> : (
+              {r.reply ? <p class="r-reply"><strong>Ta réponse :</strong> {r.reply.body}</p> : (
                 <form method="post" action={`/api/reviews/${r.id}/reply/`}>
                   <input type="hidden" name="next" value={`${self}#avis`} />
                   <div class="field"><label for={`rep-${r.id}`}>Répondre</label><textarea id={`rep-${r.id}`} name="body" rows="3" maxlength="500" required></textarea></div>
@@ -98,7 +98,7 @@ const fmtDay = (d: string) => new Date(`${d}T12:00:00Z`).toLocaleDateString('fr-
 
     <form class="card" id="hours" method="post" action={action}>
       <input type="hidden" name="section" value="hours" />
-      <div><h2>Horaires habituels</h2><p class="hint">Un créneau par jour. Cochez « Fermé » les jours de repos.</p></div>
+      <div><h2>Horaires habituels</h2><p class="hint">Un créneau par jour. Coche « Fermé » les jours de repos.</p></div>
       {DAYS.map((name, d) => (
         <fieldset class="day">
           <legend>{name}</legend>
@@ -118,7 +118,7 @@ const fmtDay = (d: string) => new Date(`${d}T12:00:00Z`).toLocaleDateString('fr-
       <h2>Coordonnées</h2>
       <div class="field"><label for="phone">Téléphone</label><input id="phone" name="phone" type="tel" inputmode="tel" value={cafe.phone ?? ''} /></div>
       <div class="field"><label for="website">Site web</label><input id="website" name="website" type="url" inputmode="url" placeholder="https://" value={cafe.website ?? ''} /></div>
-      <div class="field"><label for="instagram">Instagram</label><input id="instagram" name="instagram" autocapitalize="none" spellcheck="false" placeholder="@votre.cafe" value={cafe.instagram ?? ''} /></div>
+      <div class="field"><label for="instagram">Instagram</label><input id="instagram" name="instagram" autocapitalize="none" spellcheck="false" placeholder="@ton.cafe" value={cafe.instagram ?? ''} /></div>
       <div class="field"><label for="facebook">Facebook</label><input id="facebook" name="facebook" type="url" inputmode="url" placeholder="https://" value={cafe.facebook ?? ''} /></div>
       <div class="sensitive">
         <p class="hint"><strong>Nom et adresse</strong> : publiés après vérification par notre équipe.</p>
@@ -130,7 +130,7 @@ const fmtDay = (d: string) => new Date(`${d}T12:00:00Z`).toLocaleDateString('fr-
 
     <form class="card" id="photo" method="post" action={action} enctype="multipart/form-data">
       <input type="hidden" name="section" value="photo" />
-      <div><h2>Vos photos</h2><p class="hint">Publiées après un rapide contrôle. JPEG, PNG, WebP ou HEIC, 8&nbsp;Mo max.</p></div>
+      <div><h2>Tes photos</h2><p class="hint">Publiées après un rapide contrôle. JPEG, PNG, WebP ou HEIC, 8&nbsp;Mo max.</p></div>
       {photosPending > 0 && <p class="hint pend">{photosPending} photo{photosPending > 1 ? 's' : ''} en attente de publication.</p>}
       <div class="field"><label for="ph">Photo</label><input id="ph" name="photo" type="file" accept="image/jpeg,image/png,image/webp,image/heic" required /></div>
       <div class="field"><label for="credit">Crédit affiché</label><input id="credit" name="credit" maxlength="120" placeholder={cafe.name} /></div>

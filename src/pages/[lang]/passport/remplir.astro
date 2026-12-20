@@ -44,21 +44,21 @@ const done = q.has('souvenirs') ? { added: Number(q.get('souvenirs')) || 0, woff
 const cityDone = (q.get('ville') ?? '').split(',').includes(city.slug) && q.has('souvenirs');
 const self = `/${lang}/passport/remplir/${citySlug === 'liege' ? '' : `?ville=${citySlug}`}`;
 ---
-<Base lang={lang} title="Remplir mon passeport" description="Ajoutez à votre passeport les cafés que vous avez déjà faits." canonical={new URL(`/${lang}/passport/remplir/`, Astro.site).href} noindex>
+<Base lang={lang} title="Remplir mon passeport" description="Ajoute à ton passeport les cafés que tu as déjà faits." canonical={new URL(`/${lang}/passport/remplir/`, Astro.site).href} noindex>
   <div class="fill wrap">
     <header class="head">
       <a class="back" href={`/${lang}/passport/`}><Icon name="arrow-left" size={16} />Retour à mon passeport</a>
       <h1>Remplir mon passeport</h1>
-      <p class="lede">Touchez les cafés de {city.nameFr} que vous avez déjà faits. Une date ? Si vous l’avez, sinon tant pis.</p>
-      <p class="margin" aria-hidden="true"><Scribble kind="arrow-down" class="m-arrow" delay={0.4} /><span class="hand">vos archives photo font foi</span></p>
-      <p class="honest">Les visites passées remplissent votre passeport et vos timbres. Le classement et la Couronne du comptoir ne comptent que les visites confirmées sur place.</p>
+      <p class="lede">Touche les cafés de {city.nameFr} que tu as déjà faits. Une date ? Si tu l’as, sinon tant pis.</p>
+      <p class="margin" aria-hidden="true"><Scribble kind="arrow-down" class="m-arrow" delay={0.4} /><span class="hand">tes archives photo font foi</span></p>
+      <p class="honest">Les visites passées remplissent ton passeport et tes timbres. Le classement et la Couronne du comptoir ne comptent que les visites confirmées sur place.</p>
     </header>
 
     <div class="result" role="status" aria-live="polite" data-result hidden={!done}>
       {done && (
         <>
           {done.woffees > 0 && <span class="gain"><Icon name="bean" size={16} />+{done.woffees}<small> woffees</small></span>}
-          <p><strong>{done.added} {done.added > 1 ? 'cafés ajoutés' : 'café ajouté'}</strong> à votre passeport.
+          <p><strong>{done.added} {done.added > 1 ? 'cafés ajoutés' : 'café ajouté'}</strong> à ton passeport.
             {done.timbres.length > 0 && <> Nouveaux timbres : {done.timbres.map(badgeLabel).join(', ')}.</>}
             {' '}<a href={`/${lang}/passport/#historique`}>Voir mon passeport</a></p>
         </>
@@ -98,7 +98,7 @@ const self = `/${lang}/passport/remplir/${citySlug === 'liege' ? '' : `?ville=${
         ))}
       </ul>
       <div class="none" data-none hidden>
-        <img class="mascot" src="/brand/mascots/17-lookout.svg" alt="" width="256" height="256" />
+        <img class="mascot" src="/brand/mascots/outfits/empty.svg" alt="" width="256" height="256" />
         <p>Aucun café de ce nom à {city.nameFr}.</p>
         <button type="button" class="btn" data-clear><Icon name="close" size={20} />Effacer la recherche</button>
       </div>
@@ -165,7 +165,7 @@ const self = `/${lang}/passport/remplir/${citySlug === 'liege' ? '' : `?ville=${
     search.dispatchEvent(new Event('input')); // les cartes envoyées ne restent plus affichées hors recherche
     const timbres = r.newBadges.map((b) => labels[b] ?? b);
     result.innerHTML = (r.woffees > 0 ? `<span class="gain"><svg class="icon" width="16" height="16" aria-hidden="true" focusable="false"><use href="/brand/icons/sprite.svg#wc-bean" /></svg>+${r.woffees}<small> woffees</small></span>` : '')
-      + `<p><strong>${r.added} ${r.added > 1 ? 'cafés ajoutés' : 'café ajouté'}</strong> à votre passeport.${timbres.length ? ` Nouveaux timbres : ${timbres.join(', ')}.` : ''} <a href="/fr/passport/#historique">Voir mon passeport</a></p>`;
+      + `<p><strong>${r.added} ${r.added > 1 ? 'cafés ajoutés' : 'café ajouté'}</strong> à ton passeport.${timbres.length ? ` Nouveaux timbres : ${timbres.join(', ')}.` : ''} <a href="/fr/passport/#historique">Voir mon passeport</a></p>`;
     result.hidden = false;
     result.scrollIntoView({ block: 'center', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
     const bal = document.querySelector('[data-woffee-balance]');

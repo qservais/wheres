@@ -35,20 +35,23 @@ const rules = [
 ];
 const until = (d: Date) => d.toLocaleDateString('fr-BE', { day: 'numeric', month: 'long', timeZone: 'Europe/Brussels' });
 ---
-<Base lang={lang} title="Boutique" description="Échangez vos woffees contre les offres des cafés partenaires et des stickers pour votre passeport." canonical={new URL(self, Astro.site).href}>
+<Base lang={lang} title="Boutique" description="Échange tes woffees contre les offres des cafés partenaires et des stickers pour ton passeport." canonical={new URL(self, Astro.site).href}>
   <div class="shop">
     <header class="wrap head">
-      <h1>Boutique</h1>
-      <p class="lede">Vos visites rapportent des woffees. Les cafés partenaires les échangent contre un café, une viennoiserie, un sachet de grains.</p>
+      <div class="title-row">
+        <h1>Boutique</h1>
+        <img class="mascot" src="/brand/mascots/outfits/shop.svg" alt="" width="256" height="256" style="--mascot-size:96px" />
+      </div>
+      <p class="lede">Tes visites rapportent des woffees, la monnaie maison. Les cafés partenaires les échangent contre un café, une viennoiserie ou un sachet de grains.</p>
       {user ? (
         <p class="purse"><Icon name="bean" size={24} /><span><b>{solde}</b> woffees</span><a href={`/${lang}/passport/#releve`}>Relevé</a></p>
       ) : (
-        <p class="purse anon"><a href={login}>Connectez-vous</a> pour voir votre solde.</p>
+        <p class="purse anon"><a href={login}>Connecte-toi</a> pour voir ton solde.</p>
       )}
     </header>
 
     {error && <p class="wrap msg err" role="alert"><Icon name="error" size={20} />{error}</p>}
-    {bought && <p class="wrap msg ok" role="status" data-bought={bought.id}><Icon name="check-circle" size={20} />{bought.name} a rejoint votre collection.</p>}
+    {bought && <p class="wrap msg ok" role="status" data-bought={bought.id}><Icon name="check-circle" size={20} />{bought.name} a rejoint ta collection.</p>}
 
     {ticket && (
       <section class="wrap" aria-labelledby="ticket-t">
@@ -56,7 +59,7 @@ const until = (d: Date) => d.toLocaleDateString('fr-BE', { day: 'numeric', month
           <p class="t-k" id="ticket-t">À montrer au comptoir</p>
           <p class="t-title">{ticket.title}</p>
           <p class="code" aria-label={`Code ${ticket.code.split('').join(' ')}`}>{ticket.code}</p>
-          <p class="t-k">Valable une fois. Le café le valide devant vous.</p>
+          <p class="t-k">Valable une fois. Le café le valide devant toi.</p>
         </div>
       </section>
     )}
@@ -92,9 +95,8 @@ const until = (d: Date) => d.toLocaleDateString('fr-BE', { day: 'numeric', month
       </section>
     ) : (
       <section class="wrap block soon" aria-labelledby="soon">
-        <img class="mascot" src="/brand/mascots/20-cups.svg" alt="" width="256" height="256" loading="lazy" style="--mascot-size:120px" />
         <h2 id="soon">Aucune offre en cours</h2>
-        <p>Vos woffees restent sur votre compte. Une visite consignée en rapporte 5, 30 si votre présence est confirmée sur place.</p>
+        <p>Rien au comptoir pour l’instant. Tes woffees t’attendent sur ton compte : une visite consignée en rapporte {R.declaredVisit}, {R.firstConfirmedVisit} si ta présence est confirmée sur place.</p>
         <a class="btn btn-ink" href={`/${lang}/belgique/liege/`}><Icon name="explore" size={20} />Gagner des woffees à Liège</a>
       </section>
     )}
@@ -102,8 +104,8 @@ const until = (d: Date) => d.toLocaleDateString('fr-BE', { day: 'numeric', month
 
     <section class="wrap block" aria-labelledby="stickers">
       <SectionLabel id="stickers" text="Stickers" />
-      <p class="intro">Des stickers pour votre passeport, à échanger contre vos woffees. Ils rejoignent votre collection, famille Boutique, et se voient sur votre profil public. Ils ne comptent pas au classement.</p>
-      {!user && <p class="intro"><a href={login}>Connectez-vous</a> pour échanger vos woffees contre des stickers.</p>}
+      <p class="intro">Des stickers pour ton passeport, contre tes woffees. Ils rejoignent ta collection, famille Boutique, et se voient sur ton profil public. Pour le classement, ils ne comptent pas : on ne s’achète pas une place.</p>
+      {!user && <p class="intro"><a href={login}>Connecte-toi</a> pour échanger tes woffees contre des stickers.</p>}
       <ul class="stickers">
         {stickers.map((x) => {
           const has = ownedIds.has(x.id);
@@ -114,7 +116,7 @@ const until = (d: Date) => d.toLocaleDateString('fr-BE', { day: 'numeric', month
               <img src={stickerSrc(x)} alt="" width="512" height="512" loading="lazy" decoding="async" />
               <p class="st-name">{x.name}</p>
               {has ? (
-                <p class="st-has"><Icon name="check-circle" size={18} />Dans votre collection</p>
+                <p class="st-has"><Icon name="check-circle" size={18} />Dans ta collection</p>
               ) : (
                 <>
                   <p class="st-cost"><Icon name="bean" size={18} /><b>{x.price}</b> woffees</p>
@@ -123,7 +125,7 @@ const until = (d: Date) => d.toLocaleDateString('fr-BE', { day: 'numeric', month
                   ) : missing > 0 ? (
                     <>
                       <button class="btn btn-cta" type="button" disabled aria-describedby={`${sheet}-why`}>Échanger</button>
-                      <p class="st-why" id={`${sheet}-why`}>Il vous manque {missing} woffees.</p>
+                      <p class="st-why" id={`${sheet}-why`}>Il te manque {missing} woffees.</p>
                     </>
                   ) : (
                     <>
@@ -132,7 +134,7 @@ const until = (d: Date) => d.toLocaleDateString('fr-BE', { day: 'numeric', month
                         <form method="post" action="/api/shop/sticker/">
                           <img src={stickerSrc(x)} alt="" width="512" height="512" loading="lazy" />
                           <h2 id={`${sheet}-t`}>{x.name}</h2>
-                          <p>Échanger {x.price} woffees contre ce sticker&#8239;? Il vous restera {(solde ?? 0) - x.price} woffees. L’échange est définitif.</p>
+                          <p>Échanger {x.price} woffees contre ce sticker&#8239;? Il te restera {(solde ?? 0) - x.price} woffees. L’échange est définitif.</p>
                           <input type="hidden" name="stickerId" value={x.id} />
                           <input type="hidden" name="next" value={self} />
                           <div class="row">
@@ -161,7 +163,10 @@ const until = (d: Date) => d.toLocaleDateString('fr-BE', { day: 'numeric', month
     )}
 
     <section class="wrap block" aria-labelledby="gagner">
-      <SectionLabel id="gagner" text="Gagner des woffees" />
+      <div class="gain-head">
+        <SectionLabel id="gagner" text="Gagner des woffees" />
+        <p class="gain-note" aria-hidden="true"><span class="hand">première visite confirmée : {R.firstConfirmedVisit / R.declaredVisit}× plus qu’une consignée</span></p>
+      </div>
       <table class="rules">
         <tbody>{rules.map(([n, what]) => <tr><td>{n}</td><th scope="row">{what}</th></tr>)}</tbody>
       </table>
@@ -187,6 +192,11 @@ const until = (d: Date) => d.toLocaleDateString('fr-BE', { day: 'numeric', month
   .shop > .wrap { max-width: 40rem; }
   .head { padding-block: var(--s-5) var(--s-4); display: grid; gap: var(--s-4); }
   h1 { font-size: var(--fs-xl); }
+  .title-row { display: flex; align-items: flex-end; justify-content: space-between; gap: var(--s-3); }
+  .title-row .mascot { margin-bottom: calc(-1 * var(--s-3)); rotate: 4deg; }
+  .gain-head { display: grid; gap: var(--s-1); margin-bottom: var(--s-4); }
+  .gain-head h2 { margin-bottom: 0; }
+  .gain-note { margin: 0; justify-self: end; max-width: 16rem; text-align: right; }
   .lede { margin: 0; max-width: 34rem; font-size: 1.125rem; }
   .purse { margin: 0; display: flex; align-items: center; gap: var(--s-3); padding: var(--s-3) var(--s-4); background: var(--miel); color: var(--ink); }
   .purse b { font: var(--display-weight) 2.5rem/1 var(--font-display); font-variant-numeric: tabular-nums; margin-right: 6px; }

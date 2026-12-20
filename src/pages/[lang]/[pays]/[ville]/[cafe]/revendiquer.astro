@@ -27,59 +27,59 @@ const pending = user ? await db.select().from(businessClaims)
 const error = Astro.url.searchParams.get('erreur');
 const domain = officialDomain(cafe.website);
 ---
-<Base lang={lang} title={`Revendiquer ${cafe.name}`} description={`Vous gérez ${cafe.name} ? Revendiquez gratuitement sa fiche.`} canonical={new URL(self, Astro.site).href} noindex>
+<Base lang={lang} title={`Revendiquer ${cafe.name}`} description={`Tu tiens le comptoir de ${cafe.name} ? Revendique sa fiche, c’est gratuit.`} canonical={new URL(self, Astro.site).href} noindex>
   <section class="ow wrap" aria-labelledby="t">
     <a class="back" href={cafePath}><Icon name="arrow-left" size={16} />Retour à la fiche {cafe.name}</a>
     <div>
-      <h1 id="t">Vous gérez {cafe.name}&nbsp;?</h1>
+      <h1 id="t">Tu gères {cafe.name}&nbsp;?</h1>
       <p class="free">L’espace propriétaire est gratuit.</p>
     </div>
 
     {manager ? (
       <div class="card">
         <img class="mascot" src="/brand/mascots/16-approved.svg" alt="" width="256" height="256" style="--mascot-size:112px" />
-        <p class="msg ok" role="status"><Icon name="check-circle" size={20} />Votre accès à cette fiche est déjà validé.</p>
+        <p class="msg ok" role="status"><Icon name="check-circle" size={20} />Ton accès à cette fiche est déjà validé.</p>
         <a class="btn btn-ink" href={`/${lang}/proprietaire/${cafe.id}/`}>Gérer la fiche</a>
       </div>
     ) : pending ? (
       <div class="card" role="status">
         <img class="mascot" src="/brand/mascots/11-waiting.svg" alt="" width="256" height="256" style="--mascot-size:112px" />
         <h2>Demande bien reçue</h2>
-        <p>Nous vérifions votre lien avec {cafe.name}. Nous revenons vers vous à <strong>{pending.proEmail}</strong>, en général sous quelques jours ouvrés.</p>
+        <p>On vérifie ton lien avec {cafe.name}, puis on te répond à <strong>{pending.proEmail}</strong>, en général sous quelques jours ouvrés.</p>
         {pending.proofType === 'domain_challenge' && pending.challengeToken && (
           <div class="steps">
-            <p><strong>Dernière étape : prouvez le contrôle de {domain ?? 'votre site'}.</strong> Publiez ce code, au choix&nbsp;:</p>
+            <p><strong>Dernière étape : prouve que tu contrôles {domain ?? 'ton site'}.</strong> Publie ce code, au choix&nbsp;:</p>
             <p><code>{pending.challengeToken}</code></p>
             <ul>
-              <li>un enregistrement DNS TXT sur <code>_wheres-coffee.{domain ?? 'votre-domaine'}</code>&nbsp;;</li>
-              <li>ou un fichier <code>https://{domain ?? 'votre-domaine'}/.well-known/wheres-coffee.txt</code> qui le contient.</li>
+              <li>un enregistrement DNS TXT sur <code>_wheres-coffee.{domain ?? 'ton-domaine'}</code>&nbsp;;</li>
+              <li>ou un fichier <code>https://{domain ?? 'ton-domaine'}/.well-known/wheres-coffee.txt</code> qui le contient.</li>
             </ul>
           </div>
         )}
-        {pending.proofType === 'phone_callback' && <p class="small">Nous vous rappellerons sur un numéro professionnel que nous vérifions nous-mêmes (site officiel, annuaires), pas seulement sur celui que vous avez indiqué.</p>}
+        {pending.proofType === 'phone_callback' && <p class="small">On te rappellera sur un numéro professionnel qu’on vérifie nous-mêmes (site officiel, annuaires), pas seulement sur celui que tu as donné.</p>}
         <a class="btn btn-ghost" href={user ? `/${lang}/proprietaire/` : cafePath}>Suivre mes demandes</a>
       </div>
     ) : !user ? (
       <div class="card">
         <img class="mascot" src="/brand/mascots/14-owner.svg" alt="" width="256" height="256" style="--mascot-size:112px" />
-        <p>Revendiquez la fiche pour tenir vos horaires, vos fermetures et vos photos à jour. C'est gratuit, sans abonnement.</p>
+        <p>Revendique la fiche pour tenir tes horaires, tes fermetures et tes photos à jour. C'est gratuit, sans abonnement.</p>
         <ol class="how">
-          <li>Connectez-vous.</li>
-          <li>Indiquez votre rôle et une preuve de votre lien avec le café.</li>
-          <li>Nous vérifions, puis vous gérez la fiche.</li>
+          <li>Connecte-toi.</li>
+          <li>Donne ton rôle et une preuve de ton lien avec le café.</li>
+          <li>On vérifie, puis la fiche est à toi.</li>
         </ol>
         <a class="btn btn-ink" href={loginUrl(Astro.url)}>Se connecter pour continuer</a>
-        <p class="small">Se connecter, avec Google ou par e-mail, ne prouve pas que vous gérez le café&nbsp;: une vérification suit toujours.</p>
+        <p class="small">Se connecter, avec Google ou par e-mail, ne prouve pas que tu gères le café&nbsp;: une vérification suit toujours.</p>
       </div>
     ) : (
       <>
-        <p class="lede">Gratuit. Une fois votre demande vérifiée, vous pourrez mettre à jour horaires, fermetures, coordonnées et photos. Votre connexion ne suffit pas comme preuve&nbsp;: choisissez-en une ci-dessous.</p>
+        <p class="lede">Gratuit. Une fois ta demande vérifiée, tu pourras mettre à jour horaires, fermetures, coordonnées et photos. Te connecter ne suffit pas comme preuve&nbsp;: choisis-en une ci-dessous.</p>
         {error && <p class="msg err" role="alert"><Icon name="error" size={20} />{error}</p>}
         <form class="card" method="post" action="/api/claims/" enctype="multipart/form-data">
           <input type="hidden" name="cafeId" value={cafe.id} />
           <input type="hidden" name="next" value={self} />
           <div class="field">
-            <label for="role">Votre rôle</label>
+            <label for="role">Ton rôle</label>
             <input id="role" name="role" list="roles" required maxlength="80" autocomplete="organization-title" placeholder="Propriétaire, gérant·e…" />
             <datalist id="roles"><option value="Propriétaire" /><option value="Gérant·e" /><option value="Responsable de salle" /><option value="Chargé·e de communication" /></datalist>
           </div>
@@ -89,17 +89,17 @@ const domain = officialDomain(cafe.website);
             <p class="hint">Idéalement à l'adresse du café{domain && <> (…@{domain})</>}.</p>
           </div>
           <fieldset>
-            <legend>Votre preuve</legend>
+            <legend>Ta preuve</legend>
             <label class="opt">
               <input type="radio" name="proofType" value="domain_challenge" required disabled={!domain} />
-              <span><strong>Code sur le site du café</strong><span class="hint">{domain ? `Vous publiez un code sur ${domain} (DNS ou fichier). Le plus rapide.` : 'Indisponible : aucun site officiel connu pour ce café.'}</span></span>
+              <span><strong>Code sur le site du café</strong><span class="hint">{domain ? `Tu publies un code sur ${domain} (DNS ou fichier). Le plus rapide.` : 'Indisponible : aucun site officiel connu pour ce café.'}</span></span>
             </label>
             <label class="opt">
               <input type="radio" name="proofType" value="phone_callback" />
-              <span><strong>Rappel téléphonique</strong><span class="hint">Nous appelons le numéro public du café et demandons à vous parler.</span></span>
+              <span><strong>Rappel téléphonique</strong><span class="hint">On appelle le numéro public du café et on demande à te parler.</span></span>
             </label>
             <div class="more" data-for="phone_callback">
-              <label for="proofRef">Numéro où vous joindre</label>
+              <label for="proofRef">Numéro où te joindre</label>
               <input id="proofRef" name="proofRef" type="tel" inputmode="tel" autocomplete="tel" maxlength="25" placeholder="+32 4…" />
             </div>
             <label class="opt">
