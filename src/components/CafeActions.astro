@@ -47,7 +47,7 @@ const barState = todayVisit ? (todayVisit.c === 'confirmed' ? 'done' : 'declared
   {user ? (
     <section class="passage" aria-labelledby={`passage-${cafeSlug}`}>
       <h2 id={`passage-${cafeSlug}`}>Mon passage ici</h2>
-      <img class="p-mascot" data-when="again declared done" src="/brand/mascots/outfits/visit.svg" alt="" width="256" height="256" loading="lazy" />
+      <img class="p-mascot" data-when="again declared done" src="/brand/mascots/07-check-in.svg" alt="" width="256" height="256" loading="lazy" />
       <p class="p-state" data-when="new"><Icon name="stamp" size={20} />Pas encore de visite ici. Le comptoir t’attend.</p>
       <p class="p-state" data-when="again"><Icon name="check-circle" size={20} /><span>{state && state.visits > 0
         ? <span>Déjà consigné {state.visits === 1 ? 'une fois' : `${state.visits} fois`} dans <a href="/fr/passport/#historique">ton passeport</a>.</span>
