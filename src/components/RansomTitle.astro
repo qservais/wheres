@@ -1,5 +1,6 @@
 ---
-// Titre en lettres découpées façon magazine : chaque lettre a sa police, son fond, sa casse et son angle.
+// Titre en lettres découpées dans des magazines : chaque lettre est un bout de papier
+// (bords déchirés, grain, ombre portée) avec sa police, son papier, son encre et son angle.
 // Tirage déterministe (graine = le texte) : même rendu à chaque requête, rien ne bouge à l'hydratation.
 // À garder rare : trois ou quatre titres de section sur tout le site.
 interface Props {
@@ -10,16 +11,20 @@ interface Props {
 }
 const { text, as: Tag = 'h2', id, class: cls } = Astro.props;
 
-// Découpes disponibles : chaque paire fond/encre passe AA en grand texte (≥ 3:1).
+// Papiers de magazine (fond) et encres d'impression ; chaque couple reste lisible en grand (≥ 3:1).
 const cuts = [
-  { f: 'anton', bg: 'var(--ink)', fg: 'var(--paper)', up: true },
-  { f: 'retro', bg: 'var(--orange)', fg: 'var(--ink)', up: true },
-  { f: 'serif', bg: 'var(--paper-hi)', fg: 'var(--ink)', up: false },
-  { f: 'marker', bg: 'var(--forest)', fg: 'var(--paper)', up: false },
-  { f: 'grot', bg: 'var(--paper)', fg: 'var(--ink)', up: true },
-  { f: 'anton', bg: 'var(--forest)', fg: 'var(--paper)', up: true },
-  { f: 'serif', bg: '#F3E3A6', fg: 'var(--ink)', up: true },
-  { f: 'retro', bg: 'var(--ink)', fg: 'var(--orange)', up: false },
+  { f: 'didone', bg: '#C9573F', fg: '#1E1A17', up: true },
+  { f: 'grot', bg: '#F4EFE4', fg: '#141410', up: false },
+  { f: 'anton', bg: '#E2A93B', fg: '#1E1A17', up: true },
+  { f: 'didone', bg: '#EFE6D2', fg: '#A3322A', up: true },
+  { f: 'slab', bg: '#BFC6CC', fg: '#1B2F6B', up: true },
+  { f: 'retro', bg: '#3B3530', fg: '#6FD3BF', up: true },
+  { f: 'didone', bg: '#C8336E', fg: '#141410', up: false },
+  { f: 'grot', bg: '#E8C547', fg: '#141410', up: true },
+  { f: 'slab', bg: '#F7F3EA', fg: '#141410', up: true },
+  { f: 'anton', bg: '#143D25', fg: '#F4EFE4', up: true },
+  { f: 'outline', bg: '#4A433C', fg: '#F4EFE4', up: true },
+  { f: 'didone', bg: '#D9CFBF', fg: '#141410', up: false },
 ] as const;
 
 // mulberry32 sur un hash FNV du texte : petit, stable, sans dépendance.
@@ -31,43 +36,67 @@ const rand = () => {
   t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
   return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
 };
+const j = (n: number) => +(rand() * n).toFixed(1); // petit écart en %, pour les bords coupés aux ciseaux
+
 let prev = -1;
 const words = text.split(/\s+/).filter(Boolean).map((w) =>
   [...w].map((ch) => {
     let k = Math.floor(rand() * cuts.length);
-    if (k === prev) k = (k + 1 + Math.floor(rand() * (cuts.length - 1))) % cuts.length; // jamais deux découpes identiques côte à côte
+    if (k === prev) k = (k + 1 + Math.floor(rand() * (cuts.length - 1))) % cuts.length; // jamais deux papiers identiques côte à côte
     prev = k;
     const c = cuts[k];
-    const rot = (rand() * 12 - 6).toFixed(1);
-    const y = (rand() * 0.12 - 0.06).toFixed(2);
-    const size = (0.88 + rand() * 0.24).toFixed(2);
-    return { ch: c.up ? ch.toLocaleUpperCase('fr') : ch.toLocaleLowerCase('fr'), c, style: `--bg:${c.bg};--fg:${c.fg};--r:${rot}deg;--y:${y}em;--s:${size}` };
+    // Découpe irrégulière : 8 points, chaque coin et chaque milieu de bord décalé de quelques %.
+    const clip = `polygon(${j(6)}% ${j(7)}%, 50% ${j(4)}%, ${100 - j(6)}% ${j(8)}%, ${100 - j(4)}% 50%, ${100 - j(7)}% ${100 - j(6)}%, 50% ${100 - j(4)}%, ${j(8)}% ${100 - j(7)}%, ${j(4)}% 50%)`;
+    const style = [
+      `--bg:${c.bg}`, `--fg:${c.fg}`, `--clip:${clip}`,
+      `--r:${(rand() * 14 - 7).toFixed(1)}deg`,
+      `--y:${(rand() * 0.16 - 0.08).toFixed(2)}em`,
+      `--s:${(0.78 + rand() * 0.52).toFixed(2)}`,
+      `--px:${(0.1 + rand() * 0.12).toFixed(2)}em`,
+      `--py:${(0.06 + rand() * 0.1).toFixed(2)}em`,
+      `--gx:${Math.round(rand() * 100)}%`,
+    ].join(';');
+    return { ch: c.up ? ch.toLocaleUpperCase('fr') : ch.toLocaleLowerCase('fr'), f: c.f, style };
   }),
 );
 ---
 <Tag id={id} class:list={['ransom', cls]} aria-label={text}>
   {words.map((w) => (
-    <span class="word" aria-hidden="true">{w.map((l) => <span class:list={['cut', l.c.f]} style={l.style}>{l.ch}</span>)}</span>
+    <span class="word" aria-hidden="true">
+      {w.map((l) => <span class="cut" style={l.style}><span class:list={['paper', l.f]}>{l.ch}</span></span>)}
+    </span>
   ))}
 </Tag>
 
 <style>
   .ransom {
-    display: flex; flex-wrap: wrap; align-items: center; gap: .18em .32em;
+    display: flex; flex-wrap: wrap; align-items: center; gap: .2em .34em;
     font-size: var(--ransom-size, clamp(2.5rem, 1.6rem + 4vw, 3.5rem)); line-height: 1;
     text-transform: none; text-wrap: wrap;
   }
-  .word { display: inline-flex; align-items: center; gap: .04em; white-space: nowrap; }
+  .word { display: inline-flex; align-items: center; white-space: nowrap; }
+  /* L'ombre vit sur l'enveloppe : posée sur le papier, elle serait coupée par la découpe. */
   .cut {
-    display: inline-grid; place-items: center; min-width: .62em; padding: .08em .1em .04em;
-    background: var(--bg); color: var(--fg);
-    font-size: calc(var(--s) * 1em); line-height: 1;
+    display: inline-block; margin-inline: -.02em;
     rotate: var(--r); translate: 0 var(--y);
-    box-shadow: 0 0 0 1px var(--ransom-edge, color-mix(in oklab, var(--ink) 35%, transparent));
+    filter: drop-shadow(.03em .05em 0 rgb(0 0 0 / .32));
+  }
+  .paper {
+    display: inline-grid; place-items: center; min-width: .6em;
+    padding: var(--py) var(--px) calc(var(--py) * .6);
+    font-size: calc(var(--s) * 1em); line-height: 1; color: var(--fg);
+    clip-path: var(--clip);
+    /* Grain de papier imprimé + léger voile d'encre passée, sans image à charger. */
+    background:
+      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 .22 0'/%3E%3C/filter%3E%3Crect width='120' height='120' filter='url(%23n)'/%3E%3C/svg%3E"),
+      radial-gradient(circle at var(--gx) 30%, rgb(255 255 255 / .18), transparent 70%),
+      var(--bg);
   }
   .anton { font-family: var(--font-display); }
   .retro { font-family: var(--font-retro); }
-  .serif { font-family: Georgia, 'Times New Roman', ui-serif, serif; font-style: italic; font-weight: 700; }
-  .marker { font-family: var(--font-hand); padding-top: .14em; }
-  .grot { font-family: var(--font-ui); font-weight: 900; font-feature-settings: 'cv08'; font-size: calc(var(--s) * .82em); }
+  .grot { font-family: var(--font-ui); font-weight: 900; font-feature-settings: 'cv08'; font-size: calc(var(--s) * .86em); }
+  /* Polices système (iOS, macOS, Windows) : zéro octet de plus, et la variété d'un magazine. */
+  .didone { font-family: 'Bodoni 72', Didot, 'Bodoni MT', Georgia, serif; font-weight: 700; }
+  .slab { font-family: Rockwell, 'American Typewriter', 'Courier New', serif; font-weight: 700; }
+  .outline { font-family: var(--font-display); color: transparent; -webkit-text-stroke: .045em var(--fg); }
 </style>
