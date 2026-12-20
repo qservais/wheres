@@ -1,0 +1,70 @@
+[
+  {
+    "nom": "Costa Coffee (gare de Liège-Guillemins)",
+    "motif": "Chaîne ; seule boutique belge, fermée en février 2026 (RetailDetail)."
+  },
+  {
+    "nom": "Starbucks",
+    "motif": "Chaîne sans intérêt éditorial ; aucune adresse à Liège trouvée dans OSM ni dans les sources consultées."
+  },
+  {
+    "nom": "Nespresso Boutique (place de la Cathédrale 12)",
+    "motif": "Boutique de marque (capsules), pas un coffee shop."
+  },
+  {
+    "nom": "Le Pain Quotidien",
+    "motif": "Chaîne boulangerie-restaurant, café secondaire."
+  },
+  {
+    "nom": "Merlix Cats Café (rue des Clarisses 50)",
+    "motif": "Bar à chats : le café n'est pas central ; site officiel injoignable."
+  },
+  {
+    "nom": "Möge Tee (rue de la Régence 19)",
+    "motif": "Chaîne de bubble tea / thé."
+  },
+  {
+    "nom": "Thélixir / Maison Lune",
+    "motif": "Thé ; le coffee bar Maison Lune annoncé est à Huy, hors Liège."
+  },
+  {
+    "nom": "Viveur (rue Sébastien Laruelle 1)",
+    "motif": "Bar à vin."
+  },
+  {
+    "nom": "Get Your Mug Beaufays (voie de l'Air Pur 162)",
+    "motif": "Hors commune de Liège (Chaudfontaine)."
+  },
+  {
+    "nom": "Cafés Preko (rue Puits-Marie 92)",
+    "motif": "Torréfacteur situé hors commune de Liège (zone Seraing/Ougrée) ; aucun bar vérifié."
+  },
+  {
+    "nom": "Charles Liégeois / L'Artisan du Café",
+    "motif": "Torréfacteurs hors Liège (Thimister, Verlaine), sans bar en ville."
+  },
+  {
+    "nom": "Le café des arts (Théâtre de Liège)",
+    "motif": "Café de théâtre, café non central."
+  },
+  {
+    "nom": "Le Bouquin",
+    "motif": "Restaurant."
+  },
+  {
+    "nom": "Brunch de Ginette, La Rive, Chez Mapa (rue Saint-Gilles)",
+    "motif": "Adresses brunch/food où le café est secondaire ; non vérifiées plus avant."
+  },
+  {
+    "nom": "Pepouz Café, Iced coffee, Coffee Time, Café grain de soleil (rue du Méry)",
+    "motif": "Vus dans OSM ou des annuaires, mais aucun site ni réseau officiel trouvé : impossible à vérifier."
+  },
+  {
+    "nom": "Addict Coffee, Cupper Café, Casa Ponton Cafe",
+    "motif": "Pistes issues d'annuaires (Yelp) seulement ; non vérifiées par une source autorisée."
+  },
+  {
+    "nom": "Brasseries et bars classiques tagués amenity=cafe dans OSM (Café le Parc, Café Montjoie, Charlemagne Café, Le Petit Paris, Bus Taverne, Le Legia, L'aigle d'Or, etc.)",
+    "motif": "Bars et brasseries traditionnels, hors périmètre."
+  }
+]

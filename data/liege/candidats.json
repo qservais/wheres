@@ -1,0 +1,1686 @@
+[
+  {
+    "slug": "utamu-coffee-n-pastries",
+    "nom": "UTAMU Coffee'n Pastries",
+    "adresse": "Rue du Palais 2",
+    "code_postal": "4000",
+    "commune": "Liège",
+    "lat": 50.64665,
+    "lon": 5.575936,
+    "source_coords": "osm:way/168322464",
+    "site": "https://utamu.eu/",
+    "instagram": "https://www.instagram.com/utamu_liege/",
+    "facebook": "https://www.facebook.com/61553306296555",
+    "specialites": [
+      "specialty coffee",
+      "single origin",
+      "filtre V60",
+      "brunch",
+      "patisserie maison",
+      "matcha",
+      "teletravail",
+      "terrasse"
+    ],
+    "indices_teletravail_terrasse_accessibilite_chiens": {
+      "teletravail": "Wi-Fi gratuit et prises à la plupart des tables, ordinateur bienvenu (FAQ du site officiel)",
+      "terrasse": "terrasse mentionnée sur le site officiel",
+      "chiens": null
+    },
+    "horaires_officiels": null,
+    "resume_factuel": "Coffee shop de spécialité consacré aux cafés d'Afrique de l'Est (Éthiopie, Rwanda, Burundi, Kenya), torréfiés en Belgique par OR Coffee. La carte propose espresso blend ou single origin, filtres V60, brunch et pâtisseries maison. Cité par European Coffee Trip et ELLE Belgique ; une seconde adresse existe à Bruxelles.",
+    "photos_candidates": [
+      {
+        "url_page_source": "https://utamu.eu/",
+        "url_image": "https://utamu.eu/img/03-specialty-latte-art-at-utamu-single.webp",
+        "auteur_compte": "UTAMU",
+        "plateforme": "site officiel"
+      },
+      {
+        "url_page_source": "https://www.instagram.com/utamu_liege/",
+        "url_image": null,
+        "auteur_compte": "@utamu_liege",
+        "plateforme": "instagram"
+      }
+    ],
+    "sources": [
+      {
+        "url": "https://www.openstreetmap.org/way/168322464",
+        "type": "openstreetmap (ODbL)",
+        "consulte_le": "2026-12-20"
+      },
+      {
+        "url": "https://utamu.eu/",
+        "type": "site officiel",
+        "consulte_le": "2026-12-20"
+      },
+      {
+        "url": "https://europeancoffeetrip.com/liege-belgium/",
+        "type": "guide (European Coffee Trip)",
+        "consulte_le": "2026-12-20"
+      },
+      {
+        "url": "https://www.elle.be/nl/427435-luik-top-10-adressen-koffiepauze.html",
+        "type": "presse (ELLE Belgique, 29/03/2026)",
+        "consulte_le": "2026-12-20"
+      }
+    ],
+    "statut": "ouvert_probable",
+    "score_pertinence": 5,
+    "motif_pertinence": "Café de spécialité au cœur du concept (origines, V60, torréfacteur nommé), présent dans le guide European Coffee Trip."
+  },
+  {
+    "slug": "constantin-cafe-mineurs",
+    "nom": "Constantin Café (rue des Mineurs)",
+    "adresse": "Rue des Mineurs 21",
+    "code_postal": "4000",
+    "commune": "Liège",
+    "lat": 50.646334,
+    "lon": 5.576182,
+    "source_coords": "osm:node/10316471504",
+    "site": null,
+    "instagram": "https://www.instagram.com/constantin.cafe/",
+    "facebook": null,
+    "specialites": [
+      "specialty coffee",
+      "biscuits bio locaux",
+      "terrasse"
+    ],
+    "indices_teletravail_terrasse_accessibilite_chiens": {
+      "teletravail": null,
+      "terrasse": "« large terrasse » selon le compte Instagram officiel",
+      "chiens": null
+    },
+    "horaires_officiels": null,
+    "resume_factuel": "Petit coffee bar fondé en 2022 dans le centre historique, à deux pas de l'Hôtel de Ville. Le café vient du torréfacteur Wide Awake ; des biscuits bio et locaux accompagnent les boissons. Première adresse de Constantin, référencée par European Coffee Trip et l'office du tourisme.",
+    "photos_candidates": [
+      {
+        "url_page_source": "https://www.instagram.com/constantin.cafe/",
+        "url_image": null,
+        "auteur_compte": "@constantin.cafe",
+        "plateforme": "instagram"
+      }
+    ],
+    "sources": [
+      {
+        "url": "https://www.openstreetmap.org/node/10316471504",
+        "type": "openstreetmap (ODbL)",
+        "consulte_le": "2026-12-20"
+      },
+      {
+        "url": "https://www.instagram.com/p/DBqrj5ktK9T/",
+        "type": "instagram officiel",
+        "consulte_le": "2026-12-20"
+      },
+      {
+        "url": "https://www.instagram.com/p/De4hXfDjhy3/",
+        "type": "instagram officiel",
+        "consulte_le": "2026-12-20"
+      },
+      {
+        "url": "https://www.visitezliege.be/nl/offre/constantin-cafe-0",
+        "type": "office du tourisme (visitezliege.be)",
+        "consulte_le": "2026-12-20"
+      },
+      {
+        "url": "https://europeancoffeetrip.com/liege-belgium/",
+        "type": "guide (European Coffee Trip)",
+        "consulte_le": "2026-12-20"
+      },
+      {
+        "url": "https://www.elle.be/nl/427435-luik-top-10-adressen-koffiepauze.html",
+        "type": "presse (ELLE Belgique, 29/03/2026)",
+        "consulte_le": "2026-12-20"
+      }
+    ],
+    "statut": "ouvert_probable",
+    "score_pertinence": 5,
+    "motif_pertinence": "Coffee bar pur, torréfacteur de spécialité reconnu (Wide Awake), cité par plusieurs guides."
+  },
+  {
+    "slug": "constantin-cafe-cathedrale",
+    "nom": "Constantin Café #2 (rue de la Cathédrale)",
+    "adresse": "Rue de la Cathédrale 32",
+    "code_postal": "4000",
+    "commune": "Liège",
+    "lat": 50.643417,
+    "lon": 5.576343,
+    "source_coords": "osm:node/14206949357",
+    "site": null,
+    "instagram": "https://www.instagram.com/constantin.cafe/",
+    "facebook": null,
+    "specialites": [
+      "specialty coffee",
+      "petit-dejeuner"
+    ],
+    "indices_teletravail_terrasse_accessibilite_chiens": null,
+    "horaires_officiels": null,
+    "resume_factuel": "Seconde adresse de Constantin, plus grande, ouverte début octobre 2026 : murs en béton, grande table centrale en bois blond, comptoir de commande au centre. Même café que la première adresse selon le compte officiel.",
+    "photos_candidates": [
+      {
+        "url_page_source": "https://www.instagram.com/constantin.cafe/",
+        "url_image": null,
+        "auteur_compte": "@constantin.cafe",
+        "plateforme": "instagram"
+      }
+    ],
+    "sources": [
+      {
+        "url": "https://www.openstreetmap.org/node/14206949357",
+        "type": "openstreetmap (ODbL)",
+        "consulte_le": "2026-12-20"
+      },
+      {
+        "url": "https://www.parismatch.be/lifestyle/food/2026/10/10/de-bruxelles-a-liege-decouvrez-ces-nouveaux-bars-cafes-et-comptoirs-branches-KX3TKGYV5FGC7BY6EAKQUT5JEU/",
+        "type": "presse (Paris Match Belgique, 10/10/2026)",
+        "consulte_le": "2026-12-20"
+      },
+      {
+        "url": "https://www.instagram.com/p/De4hXfDjhy3/",
+        "type": "instagram officiel",
+        "consulte_le": "2026-12-20"
+      }
+    ],
+    "statut": "ouvert_probable",
+    "score_pertinence": 5,
+    "motif_pertinence": "Même maison que Constantin 1, café au centre du concept ; ouverture très récente."
+  },
+  {
+    "slug": "grain-liege",
+    "nom": "Grain",
+    "adresse": "Rue Saint-Rémy 14",
+    "code_postal": "4000",
+    "commune": "Liège",
+    "lat": 50.638562,
+    "lon": 5.569765,
+    "source_coords": "osm:node/9105082217",
+    "site": null,
+    "instagram": "https://www.instagram.com/grain.liege/",
+    "facebook": null,
+    "specialites": [
+      "specialty coffee",
+      "matcha",
+      "brunch",
+      "patisserie maison",
+      "terrasse"
+    ],
+    "indices_teletravail_terrasse_accessibilite_chiens": {
+      "teletravail": null,
+      "terrasse": "terrasse dès le printemps (ELLE Belgique)",
+      "chiens": null
+    },
+    "horaires_officiels": null,
+    "resume_factuel": "Coffee shop ouvert il y a environ trois ans, qui sert le café du torréfacteur belge MOK. Il propose aussi du matcha cérémonial Basho (avec un comptoir matcha à emporter) et une cuisine à base de produits locaux. Référencé par European Coffee Trip.",
+    "photos_candidates": [
+      {
+        "url_page_source": "https://www.instagram.com/grain.liege/",
+        "url_image": null,
+        "auteur_compte": "@grain.liege",
+        "plateforme": "instagram"
+      }
+    ],
+    "sources": [
+      {
+        "url": "https://www.openstreetmap.org/node/9105082217",
+        "type": "openstreetmap (ODbL)",
+        "consulte_le": "2026-12-20"
+      },
+      {
+        "url": "https://www.instagram.com/grain.liege/",
+        "type": "instagram officiel",
+        "consulte_le": "2026-12-20"
+      },
+      {
+        "url": "https://europeancoffeetrip.com/liege-belgium/",
+        "type": "guide (European Coffee Trip)",
+        "consulte_le": "2026-12-20"
+      },
+      {
+        "url": "https://www.elle.be/nl/427435-luik-top-10-adressen-koffiepauze.html",
+        "type": "presse (ELLE Belgique, 29/03/2026)",
+        "consulte_le": "2026-12-20"
+      }
+    ],
+    "statut": "ouvert_probable",
+    "score_pertinence": 5,
+    "motif_pertinence": "Torréfacteur de spécialité nommé (MOK), présent dans European Coffee Trip."
+  },
+  {
+    "slug": "cafes-ubuntu",
+    "nom": "Cafés Ubuntu",
+    "adresse": "Rue Paradis 104",
+    "code_postal": "4000",
+    "commune": "Liège",
+    "lat": 50.625804,
+    "lon": 5.568545,
+    "source_coords": "osm:node/10074571817",
+    "site": "https://cafes-ubuntu.com/",
+    "instagram": "https://www.instagram.com/cafesubuntu/",
+    "facebook": "https://www.facebook.com/Ubuntu.coffee.roastery",
+    "specialites": [
+      "specialty coffee",
+      "torrefaction maison",
+      "single origin",
+      "brunch",
+      "patisserie maison"
+    ],
+    "indices_teletravail_terrasse_accessibilite_chiens": null,
+    "horaires_officiels": null,
+    "resume_factuel": "Torréfacteur artisanal avec coffee shop face à la gare des Guillemins, spécialisé dans les cafés d'origine unique traçables. Pâtisseries maison, brunchs et événements (vernissages, club de course). Ses cafés sont aussi servis ailleurs à Liège, par exemple chez Sam's Coffee House.",
+    "photos_candidates": [
+      {
+        "url_page_source": "https://www.instagram.com/cafesubuntu/",
+        "url_image": null,
+        "auteur_compte": "@cafesubuntu",
+        "plateforme": "instagram"
+      }
+    ],
+    "sources": [
+      {
+        "url": "https://www.openstreetmap.org/node/10074571817",
+        "type": "openstreetmap (ODbL)",
+        "consulte_le": "2026-12-20"
+      },
+      {
+        "url": "https://cafes-ubuntu.com/",
+        "type": "site officiel",
+        "consulte_le": "2026-12-20"
+      },
+      {
+        "url": "https://europeancoffeetrip.com/liege-belgium/",
+        "type": "guide (European Coffee Trip)",
+        "consulte_le": "2026-12-20"
+      },
+      {
+        "url": "https://www.elle.be/nl/427435-luik-top-10-adressen-koffiepauze.html",
+        "type": "presse (ELLE Belgique, 29/03/2026)",
+        "consulte_le": "2026-12-20"
+      },
+      {
+        "url": "https://www.samscoffeehouse.be/",
+        "type": "site officiel d'un client (Sam's Coffee House)",
+        "consulte_le": "2026-12-20"
+      }
+    ],
+    "statut": "ouvert_probable",
+    "score_pertinence": 5,
+    "motif_pertinence": "Torréfacteur avec bar, référencé European Coffee Trip : le café est le métier."
+  },
+  {
+    "slug": "le-mog-coffee",
+    "nom": "Le Mog Coffee",
+    "adresse": "Rue Pont d'Île 25",
+    "code_postal": "4000",
+    "commune": "Liège",
+    "lat": 50.642563,
+    "lon": 5.571781,
+    "source_coords": "osm:node/13255863301",
+    "site": "https://mog-coffee.be/",
+    "instagram": "https://www.instagram.com/mogcoffeeliege/",
+    "facebook": null,
+    "specialites": [
+      "specialty coffee",
+      "torrefaction maison",
+      "matcha",
+      "the"
+    ],
+    "indices_teletravail_terrasse_accessibilite_chiens": null,
+    "horaires_officiels": {
+      "texte": "Du lundi au samedi de 08:00 à 18:00 (le soir : formule « Le Mogturne », cocktails, selon ELLE)",
+      "source": "https://mog-coffee.be/",
+      "date": "2026-12-20"
+    },
+    "resume_factuel": "Bar à café de spécialité qui torréfie sur place, près de l'Opéra. Il propose aussi une sélection de thés et des boissons au matcha ; le soir, le lieu devient « Le Mogturne » avec une carte de cocktails.",
+    "photos_candidates": [
+      {
+        "url_page_source": "https://www.instagram.com/mogcoffeeliege/",
+        "url_image": null,
+        "auteur_compte": "@mogcoffeeliege",
+        "plateforme": "instagram"
+      }
+    ],
+    "sources": [
+      {
+        "url": "https://www.openstreetmap.org/node/13255863301",
+        "type": "openstreetmap (ODbL)",
+        "consulte_le": "2026-12-20"
+      },
+      {
+        "url": "https://mog-coffee.be/",
+        "type": "site officiel",
+        "consulte_le": "2026-12-20"
+      },
+      {
+        "url": "https://www.elle.be/nl/427435-luik-top-10-adressen-koffiepauze.html",
+        "type": "presse (ELLE Belgique, 29/03/2026)",
+        "consulte_le": "2026-12-20"
+      }
+    ],
+    "statut": "ouvert_probable",
+    "score_pertinence": 5,
+    "motif_pertinence": "Torréfaction sur place et bar à café de spécialité revendiqué."
+  },
+  {
+    "slug": "la-cafeiere",
+    "nom": "La Caféière",
+    "adresse": "Rue Puits-en-Sock 118",
+    "code_postal": "4020",
+    "commune": "Liège (Outremeuse)",
+    "lat": 50.639068,
+    "lon": 5.585221,
+    "source_coords": "osm:node/7129389244",
+    "site": "https://la-cafeiere.be/fr",
+    "instagram": "https://www.instagram.com/la.cafeiere/",
+    "facebook": null,
+    "specialites": [
+      "torrefaction maison",
+      "single origin",
+      "the",
+      "terrasse"
+    ],
+    "indices_teletravail_terrasse_accessibilite_chiens": {
+      "teletravail": null,
+      "terrasse": "« Terrasse » listée sur le site officiel",
+      "chiens": null
+    },
+    "horaires_officiels": {
+      "texte": "Lundi fermé ; mardi à samedi 10:00-18:00 ; dimanche fermé",
+      "source": "https://la-cafeiere.be/fr",
+      "date": "2026-12-20"
+    },
+    "resume_factuel": "Boutique de torréfaction en Outremeuse, tenue par Cécile Bosh depuis 1998 : tous les cafés sont torréfiés sur place, dans une torréfactrice visible en boutique. Vente et dégustation de cafés de diverses origines (Rwanda, Burundi, Costa Rica…) et large choix de thés.",
+    "photos_candidates": [
+      {
+        "url_page_source": "https://la-cafeiere.be/fr",
+        "url_image": "https://v2cdn1.centralappstatic.com/image/resize/658x494_cover_a4508e1d48664b3e942cf7efcc97631b.webp?w=1200",
+        "auteur_compte": "La Caféière",
+        "plateforme": "site officiel"
+      }
+    ],
+    "sources": [
+      {
+        "url": "https://www.openstreetmap.org/node/7129389244",
+        "type": "openstreetmap (ODbL)",
+        "consulte_le": "2026-12-20"
+      },
+      {
+        "url": "https://la-cafeiere.be/fr",
+        "type": "site officiel",
+        "consulte_le": "2026-12-20"
+      },
+      {
+        "url": "https://www.rtbf.be/article/ou-boire-un-delicieux-cafe-ou-the-en-outremeuse-a-liege-11320826",
+        "type": "presse (RTBF, 30/01/2024)",
+        "consulte_le": "2026-12-20"
+      }
+    ],
+    "statut": "ouvert_probable",
+    "score_pertinence": 4,
+    "motif_pertinence": "Torréfacteur historique avec dégustation ; davantage boutique que coffee shop assis."
+  },
+  {
+    "slug": "les-cafes-meers",
+    "nom": "Les cafés Meers",
+    "adresse": "Place Cockerill 16",
+    "code_postal": "4000",
+    "commune": "Liège",
+    "lat": 50.641494,
+    "lon": 5.574964,
+    "source_coords": "osm:node/3681454100",
+    "site": "https://cafesmeers.be/",
+    "instagram": "https://www.instagram.com/lescafesmeers/",
+    "facebook": null,
+    "specialites": [
+      "torrefaction maison"
+    ],
+    "indices_teletravail_terrasse_accessibilite_chiens": null,
+    "horaires_officiels": null,
+    "resume_factuel": "Boutique de torréfaction artisanale fondée en 1970, transmise de génération en génération. Une seconde adresse existe rue Saint-Adalbert 20. Le site officiel vend aussi les cafés en ligne.",
+    "photos_candidates": [
+      {
+        "url_page_source": "https://cafesmeers.be/",
+        "url_image": "https://cafesmeers.be/cdn/shop/files/1200x628.png?v=1710237537&width=1024",
+        "auteur_compte": "Les cafés Meers",
+        "plateforme": "site officiel"
+      }
+    ],
+    "sources": [
+      {
+        "url": "https://www.openstreetmap.org/node/3681454100",
+        "type": "openstreetmap (ODbL)",
+        "consulte_le": "2026-12-20"
+      },
+      {
+        "url": "https://cafesmeers.be/",
+        "type": "site officiel",
+        "consulte_le": "2026-12-20"
+      }
+    ],
+    "statut": "ouvert_probable",
+    "score_pertinence": 4,
+    "motif_pertinence": "Torréfacteur liégeois historique ; la possibilité de consommer sur place est à confirmer."
+  },
+  {
+    "slug": "grand-maison",
+    "nom": "Grand Maison",
+    "adresse": "Quai de la Goffe 37",
+    "code_postal": "4000",
+    "commune": "Liège",
+    "lat": 50.645372,
+    "lon": 5.579275,
+    "source_coords": "osm:node/4679719998",
+    "site": "https://grandmaison.be/",
+    "instagram": "https://www.instagram.com/grandmaison.cafe/",
+    "facebook": "https://www.facebook.com/grandmaison.be",
+    "specialites": [
+      "espresso bar",
+      "petit-dejeuner",
+      "cuisine maison"
+    ],
+    "indices_teletravail_terrasse_accessibilite_chiens": null,
+    "horaires_officiels": {
+      "texte": "Lundi 07:30-15:00 ; mardi et mercredi fermé ; jeudi et vendredi 07:30-15:00 ; samedi et dimanche 10:00-15:00. Pas de réservation, pas de carte bancaire (Payconiq accepté)",
+      "source": "https://grandmaison.be/",
+      "date": "2026-12-20"
+    },
+    "resume_factuel": "Espresso bar et cuisine maison au coin du quai de la Goffe et de la rue Barbe d'Or, avec une carte qui change chaque semaine. Repris à l'été 2025 par Maxime Reginster et Elisa Stolz selon ELLE Belgique. Pain bio et douceurs, plat du dimanche pour les visiteurs du marché de la Batte.",
+    "photos_candidates": [
+      {
+        "url_page_source": "https://grandmaison.be/",
+        "url_image": "https://grandmaison.be/og.jpg",
+        "auteur_compte": "Grand Maison",
+        "plateforme": "site officiel"
+      }
+    ],
+    "sources": [
+      {
+        "url": "https://www.openstreetmap.org/node/4679719998",
+        "type": "openstreetmap (ODbL)",
+        "consulte_le": "2026-12-20"
+      },
+      {
+        "url": "https://grandmaison.be/",
+        "type": "site officiel",
+        "consulte_le": "2026-12-20"
+      },
+      {
+        "url": "https://www.elle.be/nl/427435-luik-top-10-adressen-koffiepauze.html",
+        "type": "presse (ELLE Belgique, 29/03/2026)",
+        "consulte_le": "2026-12-20"
+      },
+      {
+        "url": "https://lefooding.com/restaurants/grand-maison",
+        "type": "guide (Le Fooding)",
+        "consulte_le": "2026-12-20"
+      }
+    ],
+    "statut": "ouvert_probable",
+    "score_pertinence": 4,
+    "motif_pertinence": "Se présente comme espresso bar ; la cuisine occupe une place égale."
+  },
+  {
+    "slug": "mur-coffee-and-cycling-liege",
+    "nom": "MUR Coffee and Cycling",
+    "adresse": "Rue Bonne Fortune 15",
+    "code_postal": "4000",
+    "commune": "Liège",
+    "lat": 50.639665,
+    "lon": 5.571852,
+    "source_coords": "osm:node/13723696749",
+    "site": "https://www.murcoffee.be/",
+    "instagram": "https://www.instagram.com/murcoffeeandcycling/",
+    "facebook": "https://www.facebook.com/MURCOFFEEHUY",
+    "specialites": [
+      "coffee shop",
+      "velo"
+    ],
+    "indices_teletravail_terrasse_accessibilite_chiens": null,
+    "horaires_officiels": null,
+    "resume_factuel": "Coffee shop sur le thème du vélo, avec une adresse à Huy (place Saint-Séverin) et une à Liège, rue Bonne Fortune. Le site officiel ne détaille pas l'origine des cafés.",
+    "photos_candidates": [
+      {
+        "url_page_source": "https://www.murcoffee.be/",
+        "url_image": "https://www.murcoffee.be/user/pages/home/11072025-_DSC7967.jpg",
+        "auteur_compte": "MUR Coffee",
+        "plateforme": "site officiel"
+      }
+    ],
+    "sources": [
+      {
+        "url": "https://www.openstreetmap.org/node/13723696749",
+        "type": "openstreetmap (ODbL)",
+        "consulte_le": "2026-12-20"
+      },
+      {
+        "url": "https://www.murcoffee.be/",
+        "type": "site officiel",
+        "consulte_le": "2026-12-20"
+      }
+    ],
+    "statut": "ouvert_probable",
+    "score_pertinence": 4,
+    "motif_pertinence": "Concept coffee shop assumé ; torréfacteur non identifié."
+  },
+  {
+    "slug": "sams-coffee-house",
+    "nom": "Sam's Coffee House",
+    "adresse": "Place des Déportés 5",
+    "code_postal": "4000",
+    "commune": "Liège",
+    "lat": 50.647508,
+    "lon": 5.586225,
+    "source_coords": "osm:node/12135558901",
+    "site": "https://www.samscoffeehouse.be/",
+    "instagram": "https://www.instagram.com/sams.coffeehouse/",
+    "facebook": null,
+    "specialites": [
+      "specialty coffee",
+      "cuisine maison"
+    ],
+    "indices_teletravail_terrasse_accessibilite_chiens": null,
+    "horaires_officiels": {
+      "texte": "Du lundi au vendredi 8h30-18h00 ; samedi et dimanche 10h00-16h00. Fermetures annoncées : 24, 25 et 30 décembre, 1er janvier",
+      "source": "https://www.samscoffeehouse.be/",
+      "date": "2026-12-20"
+    },
+    "resume_factuel": "Bar à café local qui sert les cafés du torréfacteur liégeois Ubuntu, avec des plats sucrés et salés faits maison. Fondé par une ancienne danseuse professionnelle selon ELLE Belgique.",
+    "photos_candidates": [
+      {
+        "url_page_source": "https://www.instagram.com/sams.coffeehouse/",
+        "url_image": null,
+        "auteur_compte": "@sams.coffeehouse",
+        "plateforme": "instagram"
+      }
+    ],
+    "sources": [
+      {
+        "url": "https://www.openstreetmap.org/node/12135558901",
+        "type": "openstreetmap (ODbL)",
+        "consulte_le": "2026-12-20"
+      },
+      {
+        "url": "https://www.samscoffeehouse.be/",
+        "type": "site officiel",
+        "consulte_le": "2026-12-20"
+      },
+      {
+        "url": "https://www.elle.be/nl/427435-luik-top-10-adressen-koffiepauze.html",
+        "type": "presse (ELLE Belgique, 29/03/2026)",
+        "consulte_le": "2026-12-20"
+      },
+      {
+        "url": "https://visitezliege.be/fr/offre/sam-s-coffee-house-0",
+        "type": "office du tourisme (visitezliege.be)",
+        "consulte_le": "2026-12-20"
+      }
+    ],
+    "statut": "ouvert_probable",
+    "score_pertinence": 4,
+    "motif_pertinence": "Bar à café avec torréfacteur de spécialité nommé (Ubuntu)."
+  },
+  {
+    "slug": "kawa-liege",
+    "nom": "KAWA",
+    "adresse": "Rue Saint-Denis 2",
+    "code_postal": "4000",
+    "commune": "Liège",
+    "lat": 50.643399,
+    "lon": 5.573692,
+    "source_coords": "osm:node/2268467456",
+    "site": null,
+    "instagram": "https://www.instagram.com/kawa.liege/",
+    "facebook": "https://www.facebook.com/61563759758421/",
+    "specialites": [
+      "specialty coffee",
+      "matcha",
+      "cold brew"
+    ],
+    "indices_teletravail_terrasse_accessibilite_chiens": null,
+    "horaires_officiels": {
+      "texte": "Lundi à vendredi 8h00-16h00 (bio de la page Facebook officielle)",
+      "source": "https://www.facebook.com/61563759758421/",
+      "date": "2026-12-20"
+    },
+    "resume_factuel": "Café de spécialité du centre qui sert cafés et matchas, chauds ou glacés. Le compte officiel a fêté ses deux ans en septembre 2026.",
+    "photos_candidates": [
+      {
+        "url_page_source": "https://www.instagram.com/kawa.liege/",
+        "url_image": null,
+        "auteur_compte": "@kawa.liege",
+        "plateforme": "instagram"
+      }
+    ],
+    "sources": [
+      {
+        "url": "https://www.openstreetmap.org/node/2268467456",
+        "type": "openstreetmap (ODbL)",
+        "consulte_le": "2026-12-20"
+      },
+      {
+        "url": "https://www.facebook.com/61563759758421/",
+        "type": "facebook officiel",
+        "consulte_le": "2026-12-20"
+      },
+      {
+        "url": "https://www.instagram.com/p/DdPC08qMxJ0/",
+        "type": "instagram officiel (2 ans, 09/2026)",
+        "consulte_le": "2026-12-20"
+      }
+    ],
+    "statut": "ouvert_probable",
+    "score_pertinence": 4,
+    "motif_pertinence": "Se présente comme café de spécialité ; torréfacteur non identifié. Un annuaire tiers le signalait fermé, contredit par l'activité récente."
+  },
+  {
+    "slug": "cafe-wuasikamas",
+    "nom": "Café Wuasikamas",
+    "adresse": "Rue Hors-Château 35",
+    "code_postal": "4000",
+    "commune": "Liège",
+    "lat": 50.647551,
+    "lon": 5.579982,
+    "source_coords": "osm:node/14004391917",
+    "site": null,
+    "instagram": "https://www.instagram.com/cafe_wuasikamas/",
+    "facebook": null,
+    "specialites": [
+      "specialty coffee",
+      "single origin",
+      "cafe colombien"
+    ],
+    "indices_teletravail_terrasse_accessibilite_chiens": null,
+    "horaires_officiels": {
+      "texte": "Mardi à vendredi 8h-17h ; samedi et dimanche 10h-17h (bio Instagram officielle ; la bio TikTok indique mardi-dimanche 10h-17h, à vérifier)",
+      "source": "https://www.instagram.com/cafe_wuasikamas/",
+      "date": "2026-12-20"
+    },
+    "resume_factuel": "Café consacré au café colombien de haute altitude, cultivé par des communautés autochtones, rue Hors-Château.",
+    "photos_candidates": [
+      {
+        "url_page_source": "https://www.instagram.com/cafe_wuasikamas/",
+        "url_image": null,
+        "auteur_compte": "@cafe_wuasikamas",
+        "plateforme": "instagram"
+      }
+    ],
+    "sources": [
+      {
+        "url": "https://www.openstreetmap.org/node/14004391917",
+        "type": "openstreetmap (ODbL)",
+        "consulte_le": "2026-12-20"
+      },
+      {
+        "url": "https://www.instagram.com/cafe_wuasikamas/",
+        "type": "instagram officiel",
+        "consulte_le": "2026-12-20"
+      },
+      {
+        "url": "https://www.tiktok.com/@cafewuasikamas",
+        "type": "tiktok officiel",
+        "consulte_le": "2026-12-20"
+      }
+    ],
+    "statut": "ouvert_probable",
+    "score_pertinence": 4,
+    "motif_pertinence": "Concept centré sur une origine de café ; adresse confirmée par le compte officiel."
+  },
+  {
+    "slug": "get-your-mug-carmes",
+    "nom": "Get Your Mug (rue des Carmes)",
+    "adresse": "Rue des Carmes 17",
+    "code_postal": "4000",
+    "commune": "Liège",
+    "lat": 50.639567,
+    "lon": 5.573706,
+    "source_coords": "osm:node/5105607023",
+    "site": "https://getyourmugcoffee.com/",
+    "instagram": "https://www.instagram.com/getyourmug/",
+    "facebook": "https://www.facebook.com/getyourmug",
+    "specialites": [
+      "coffee shop",
+      "brunch",
+      "matcha",
+      "bagels",
+      "cafe en grains"
+    ],
+    "indices_teletravail_terrasse_accessibilite_chiens": null,
+    "horaires_officiels": null,
+    "resume_factuel": "Enseigne liégeoise de coffee shops née en 2014, axée café, brunch, bagels et toasts ; elle vend aussi du café en grains. ELLE Belgique cite un chaï soda maison et quatre versions de matcha.",
+    "photos_candidates": [
+      {
+        "url_page_source": "https://www.instagram.com/getyourmug/",
+        "url_image": null,
+        "auteur_compte": "@getyourmug",
+        "plateforme": "instagram"
+      }
+    ],
+    "sources": [
+      {
+        "url": "https://www.openstreetmap.org/node/5105607023",
+        "type": "openstreetmap (ODbL)",
+        "consulte_le": "2026-12-20"
+      },
+      {
+        "url": "https://getyourmugcoffee.com/",
+        "type": "site officiel",
+        "consulte_le": "2026-12-20"
+      },
+      {
+        "url": "https://www.elle.be/nl/427435-luik-top-10-adressen-koffiepauze.html",
+        "type": "presse (ELLE Belgique, 29/03/2026)",
+        "consulte_le": "2026-12-20"
+      }
+    ],
+    "statut": "ouvert_probable",
+    "score_pertinence": 3,
+    "motif_pertinence": "Coffee shop établi, mais orienté brunch ; torréfacteur non indiqué."
+  },
+  {
+    "slug": "get-your-mug-guillemins",
+    "nom": "Get Your Mug (rue des Guillemins)",
+    "adresse": "Rue des Guillemins 106",
+    "code_postal": "4000",
+    "commune": "Liège",
+    "lat": 50.626744,
+    "lon": 5.566216,
+    "source_coords": "osm:node/11486568050",
+    "site": "https://getyourmugcoffee.com/",
+    "instagram": "https://www.instagram.com/getyourmug/",
+    "facebook": "https://www.facebook.com/getyourmug",
+    "specialites": [
+      "coffee shop",
+      "brunch",
+      "matcha",
+      "bagels"
+    ],
+    "indices_teletravail_terrasse_accessibilite_chiens": null,
+    "horaires_officiels": null,
+    "resume_factuel": "Deuxième adresse liégeoise de Get Your Mug, près de la gare des Guillemins, avec la même offre café, brunch, bagels et toasts.",
+    "photos_candidates": [
+      {
+        "url_page_source": "https://www.instagram.com/getyourmug/",
+        "url_image": null,
+        "auteur_compte": "@getyourmug",
+        "plateforme": "instagram"
+      }
+    ],
+    "sources": [
+      {
+        "url": "https://www.openstreetmap.org/node/11486568050",
+        "type": "openstreetmap (ODbL)",
+        "consulte_le": "2026-12-20"
+      },
+      {
+        "url": "https://getyourmugcoffee.com/",
+        "type": "site officiel",
+        "consulte_le": "2026-12-20"
+      },
+      {
+        "url": "https://www.elle.be/nl/427435-luik-top-10-adressen-koffiepauze.html",
+        "type": "presse (ELLE Belgique, 29/03/2026)",
+        "consulte_le": "2026-12-20"
+      }
+    ],
+    "statut": "ouvert_probable",
+    "score_pertinence": 3,
+    "motif_pertinence": "Même enseigne que rue des Carmes."
+  },
+  {
+    "slug": "coffee-club-liege",
+    "nom": "Coffee Club",
+    "adresse": "Rue Ernest Solvay 224",
+    "code_postal": "4000",
+    "commune": "Liège (Sclessin)",
+    "lat": 50.610912,
+    "lon": 5.545404,
+    "source_coords": "osm:node/13638542799",
+    "site": "https://www.coffee-club.be/",
+    "instagram": "https://www.instagram.com/coffeeclub.liege/",
+    "facebook": null,
+    "specialites": [
+      "specialty coffee",
+      "a emporter",
+      "sandwichs"
+    ],
+    "indices_teletravail_terrasse_accessibilite_chiens": null,
+    "horaires_officiels": {
+      "texte": "Lundi au vendredi : 8h à 15h",
+      "source": "https://www.coffee-club.be/",
+      "date": "2026-12-20"
+    },
+    "resume_factuel": "Comptoir de café de spécialité et de sandwichs généreux, surtout à emporter, à Sclessin. Le café vient de la maison Preko, torréfacteur familial de Seraing depuis près de 60 ans selon le site.",
+    "photos_candidates": [
+      {
+        "url_page_source": "https://www.coffee-club.be/",
+        "url_image": "https://www.coffee-club.be/web/image/3307-e25ea42f/19032026-DSC00286.jpg",
+        "auteur_compte": "Coffee Club",
+        "plateforme": "site officiel"
+      },
+      {
+        "url_page_source": "https://www.instagram.com/coffeeclub.liege/",
+        "url_image": null,
+        "auteur_compte": "@coffeeclub.liege",
+        "plateforme": "instagram"
+      }
+    ],
+    "sources": [
+      {
+        "url": "https://www.openstreetmap.org/node/13638542799",
+        "type": "openstreetmap (ODbL)",
+        "consulte_le": "2026-12-20"
+      },
+      {
+        "url": "https://www.coffee-club.be/",
+        "type": "site officiel",
+        "consulte_le": "2026-12-20"
+      }
+    ],
+    "statut": "ouvert_probable",
+    "score_pertinence": 3,
+    "motif_pertinence": "Café de spécialité revendiqué avec torréfacteur local, mais format surtout à emporter."
+  },
+  {
+    "slug": "darius-cafe",
+    "nom": "Darius Café",
+    "adresse": "Rue Charles Magnette 1C",
+    "code_postal": "4000",
+    "commune": "Liège",
+    "lat": 50.640906,
+    "lon": 5.574472,
+    "source_coords": "osm:node/13194303896",
+    "site": null,
+    "instagram": "https://www.instagram.com/darius_cafe/",
+    "facebook": null,
+    "specialites": [
+      "coffee shop",
+      "brunch"
+    ],
+    "indices_teletravail_terrasse_accessibilite_chiens": null,
+    "horaires_officiels": {
+      "texte": "Semaine 7h30-18h00 ; samedi et dimanche 7h30-18h00 ; sans réservation (bio Instagram officielle)",
+      "source": "https://www.instagram.com/darius_cafe/",
+      "date": "2026-12-20"
+    },
+    "resume_factuel": "Coffee shop proche de la place du XX Août et de l'Université, qui sert café et brunch toute la journée. La carte cite espresso, lungo, macchiato et americano, avec thés, chocolat chaud et jus frais (ELLE Belgique).",
+    "photos_candidates": [
+      {
+        "url_page_source": "https://www.instagram.com/darius_cafe/",
+        "url_image": null,
+        "auteur_compte": "@darius_cafe",
+        "plateforme": "instagram"
+      }
+    ],
+    "sources": [
+      {
+        "url": "https://www.openstreetmap.org/node/13194303896",
+        "type": "openstreetmap (ODbL)",
+        "consulte_le": "2026-12-20"
+      },
+      {
+        "url": "https://www.instagram.com/darius_cafe/",
+        "type": "instagram officiel",
+        "consulte_le": "2026-12-20"
+      },
+      {
+        "url": "https://www.elle.be/nl/427435-luik-top-10-adressen-koffiepauze.html",
+        "type": "presse (ELLE Belgique, 29/03/2026)",
+        "consulte_le": "2026-12-20"
+      }
+    ],
+    "statut": "ouvert_probable",
+    "score_pertinence": 3,
+    "motif_pertinence": "Coffee shop populaire, sans indication de café de spécialité."
+  },
+  {
+    "slug": "balio-cafe",
+    "nom": "Baliô Café",
+    "adresse": "Rue de la Cathédrale 56",
+    "code_postal": "4000",
+    "commune": "Liège",
+    "lat": 50.642877,
+    "lon": 5.575342,
+    "source_coords": "osm:node/13267517186",
+    "site": null,
+    "instagram": "https://www.instagram.com/balio.cafe/",
+    "facebook": null,
+    "specialites": [
+      "coffee shop",
+      "matcha",
+      "hojicha",
+      "patisserie maison",
+      "brunch"
+    ],
+    "indices_teletravail_terrasse_accessibilite_chiens": null,
+    "horaires_officiels": null,
+    "resume_factuel": "Coffee bar familial qui mise sur le fait maison : cafés, matchas, hojichas et boissons à l'ube, avec pâtisseries comme les cinnamon rolls. Une publication officielle de 2025 mentionnait aussi la rue de la Régence 34 : l'adresse active est à confirmer.",
+    "photos_candidates": [
+      {
+        "url_page_source": "https://www.instagram.com/balio.cafe/",
+        "url_image": null,
+        "auteur_compte": "@balio.cafe",
+        "plateforme": "instagram"
+      }
+    ],
+    "sources": [
+      {
+        "url": "https://www.openstreetmap.org/node/13267517186",
+        "type": "openstreetmap (ODbL)",
+        "consulte_le": "2026-12-20"
+      },
+      {
+        "url": "https://www.instagram.com/p/DcMeFaaDgqi/",
+        "type": "instagram officiel",
+        "consulte_le": "2026-12-20"
+      },
+      {
+        "url": "https://www.instagram.com/p/DZA8QvQMNGc/",
+        "type": "instagram officiel",
+        "consulte_le": "2026-12-20"
+      }
+    ],
+    "statut": "ouvert_probable",
+    "score_pertinence": 3,
+    "motif_pertinence": "Coffee bar revendiqué, offre large ; torréfacteur non identifié."
+  },
+  {
+    "slug": "posi-liege",
+    "nom": "Posi",
+    "adresse": "Rue Sœurs-de-Hasque 16",
+    "code_postal": "4000",
+    "commune": "Liège",
+    "lat": 50.640298,
+    "lon": 5.572842,
+    "source_coords": "osm:node/14442224896",
+    "site": null,
+    "instagram": "https://www.instagram.com/posi.liege/",
+    "facebook": null,
+    "specialites": [
+      "glace a l'italienne",
+      "matcha",
+      "ube",
+      "gaufres"
+    ],
+    "indices_teletravail_terrasse_accessibilite_chiens": null,
+    "horaires_officiels": null,
+    "resume_factuel": "Glacerie ouverte fin 2026 rue Sœurs-de-Hasque : glaces à l'italienne, matcha, ube et gaufres, selon le compte Instagram officiel (publications de novembre et décembre 2026).",
+    "photos_candidates": [
+      {
+        "url_page_source": "https://www.instagram.com/posi.liege/",
+        "url_image": null,
+        "auteur_compte": "@posi.liege",
+        "plateforme": "instagram"
+      }
+    ],
+    "sources": [
+      {
+        "url": "https://www.openstreetmap.org/node/14442224896",
+        "type": "openstreetmap (ODbL)",
+        "consulte_le": "2026-12-20"
+      },
+      {
+        "url": "https://www.instagram.com/reel/DgM8y5Yx8x1/",
+        "type": "instagram officiel",
+        "consulte_le": "2026-12-20"
+      },
+      {
+        "url": "https://www.instagram.com/posi.liege/",
+        "type": "instagram officiel",
+        "consulte_le": "2026-12-20"
+      }
+    ],
+    "statut": "ouvert_probable",
+    "score_pertinence": 1,
+    "motif_pertinence": "Glacerie avec matcha ; le café n'apparaît pas dans l'offre annoncée."
+  },
+  {
+    "slug": "le-cappuccino-1971",
+    "nom": "Le Cappuccino 1971",
+    "adresse": "Rue Lulay des Fèbvres 4",
+    "code_postal": "4000",
+    "commune": "Liège",
+    "lat": 50.638899,
+    "lon": 5.574239,
+    "source_coords": "osm:node/5604845121",
+    "site": null,
+    "instagram": "https://www.instagram.com/le.cappuccino.1971/",
+    "facebook": "https://www.facebook.com/lecappuccino1971/",
+    "specialites": [
+      "cafe italien",
+      "espresso"
+    ],
+    "indices_teletravail_terrasse_accessibilite_chiens": null,
+    "horaires_officiels": null,
+    "resume_factuel": "Petit café de café italien dans le centre historique, dont le nom renvoie à une adresse fondée en 1971.",
+    "photos_candidates": [
+      {
+        "url_page_source": "https://www.instagram.com/le.cappuccino.1971/",
+        "url_image": null,
+        "auteur_compte": "@le.cappuccino.1971",
+        "plateforme": "instagram"
+      }
+    ],
+    "sources": [
+      {
+        "url": "https://www.openstreetmap.org/node/5604845121",
+        "type": "openstreetmap (ODbL)",
+        "consulte_le": "2026-12-20"
+      },
+      {
+        "url": "https://www.instagram.com/le.cappuccino.1971/",
+        "type": "instagram officiel",
+        "consulte_le": "2026-12-20"
+      },
+      {
+        "url": "https://www.facebook.com/lecappuccino1971/",
+        "type": "facebook officiel",
+        "consulte_le": "2026-12-20"
+      }
+    ],
+    "statut": "ouvert_probable",
+    "score_pertinence": 3,
+    "motif_pertinence": "Le café est au centre (espresso italien), sans démarche specialty affichée."
+  },
+  {
+    "slug": "torrefactory-mediacite",
+    "nom": "Torrefactory (Médiacité)",
+    "adresse": "Boulevard Raymond Poincaré 7 (Médiacité, rez-de-chaussée)",
+    "code_postal": "4020",
+    "commune": "Liège (Longdoz)",
+    "lat": 50.633565,
+    "lon": 5.580995,
+    "source_coords": "geocodage-nominatim",
+    "site": "https://torrefactory.coffee/",
+    "instagram": "https://www.instagram.com/latorrefactory/",
+    "facebook": "https://www.facebook.com/torrefactory",
+    "specialites": [
+      "specialty coffee",
+      "commerce equitable",
+      "patisserie"
+    ],
+    "indices_teletravail_terrasse_accessibilite_chiens": null,
+    "horaires_officiels": {
+      "texte": "Lundi-samedi 10h-20h ; dimanche fermé (fiche Médiacité)",
+      "source": "https://mediacite.be/nl/page/torrefactory-3/",
+      "date": "2026-12-20"
+    },
+    "resume_factuel": "Premier coffee shop du torréfacteur belge Torrefactory (Mont-Saint-Guibert), ouvert en 2024 dans la Médiacité. Torrefactory met en avant ses relations directes avec les producteurs et la traçabilité des grains ; boissons classiques et créations, pâtisseries et petite restauration.",
+    "photos_candidates": [],
+    "sources": [
+      {
+        "url": "https://www.elle.be/fr/?p=421674",
+        "type": "presse (ELLE Belgique, 05/04/2024)",
+        "consulte_le": "2026-12-20"
+      },
+      {
+        "url": "https://www.parismatch.be/lifestyle/food/2024/04/20/ce-nouveau-lieu-ou-boire-un-cafe-de-qualite-a-liege-C64UBZ4HIZGD3JXOXK2DWNXLBM/",
+        "type": "presse (Paris Match Belgique, 20/04/2024)",
+        "consulte_le": "2026-12-20"
+      },
+      {
+        "url": "https://mediacite.be/nl/page/torrefactory-3/",
+        "type": "site officiel du centre commercial Médiacité (fiche mise à jour le 18/05/2026)",
+        "consulte_le": "2026-12-20"
+      }
+    ],
+    "statut": "ouvert_probable",
+    "score_pertinence": 3,
+    "motif_pertinence": "Torréfacteur de spécialité ; comptoir toujours listé par la Médiacité en 2026, mais aucune publication propre au comptoir liégeois vérifiée."
+  },
+  {
+    "slug": "eggs-belle-ile",
+    "nom": "Eggs",
+    "adresse": "Quai des Vennes 1 (Shopping Belle-Île)",
+    "code_postal": "4020",
+    "commune": "Liège (Vennes)",
+    "lat": 50.616254,
+    "lon": 5.593193,
+    "source_coords": "geocodage-nominatim",
+    "site": "https://www.eggs-cafe.be",
+    "instagram": "https://www.instagram.com/eggscafe/",
+    "facebook": null,
+    "specialites": [
+      "brunch",
+      "matcha",
+      "chai"
+    ],
+    "indices_teletravail_terrasse_accessibilite_chiens": null,
+    "horaires_officiels": {
+      "texte": "Lundi-samedi 8h-19h, vendredi jusqu'à 20h (bio Instagram officielle)",
+      "source": "https://www.instagram.com/eggscafe/",
+      "date": "2026-12-20"
+    },
+    "resume_factuel": "Adresse centrée sur les œufs (pochés, mollets, sando japonais) et les bowls, dans le centre commercial Belle-Île. On y sert aussi matcha, chai et golden latte (ELLE Belgique).",
+    "photos_candidates": [],
+    "sources": [
+      {
+        "url": "https://www.elle.be/nl/427435-luik-top-10-adressen-koffiepauze.html",
+        "type": "presse (ELLE Belgique, 29/03/2026)",
+        "consulte_le": "2026-12-20"
+      },
+      {
+        "url": "https://www.instagram.com/eggscafe/",
+        "type": "instagram officiel (dernière publication vue : 02/04/2026)",
+        "consulte_le": "2026-12-20"
+      },
+      {
+        "url": "https://www.belle-ile.be/fr/boutiques",
+        "type": "site officiel Shopping Belle-Île (Eggs absent de la liste des boutiques)",
+        "consulte_le": "2026-12-20"
+      }
+    ],
+    "statut": "a_verifier",
+    "score_pertinence": 2,
+    "motif_pertinence": "La cuisine passe avant le café. Statut incertain : Instagram muet depuis avril 2026, absent de la liste officielle des boutiques de Belle-Île, site eggs-cafe.be injoignable le 20/12/2026 ; aucune fermeture annoncée."
+  },
+  {
+    "slug": "madame-boverie",
+    "nom": "Madame Boverie",
+    "adresse": "Parc de la Boverie (Musée de La Boverie)",
+    "code_postal": "4020",
+    "commune": "Liège",
+    "lat": 50.627613,
+    "lon": 5.577261,
+    "source_coords": "osm:node/11971642269",
+    "site": "https://www.madameboverie.be/",
+    "instagram": null,
+    "facebook": "https://www.facebook.com/Madame-Boverie-1204774846229931",
+    "specialites": [
+      "sandwichs",
+      "salades",
+      "musee"
+    ],
+    "indices_teletravail_terrasse_accessibilite_chiens": null,
+    "horaires_officiels": {
+      "texte": "Du mardi au dimanche de 10h00 à 18h00",
+      "source": "https://www.madameboverie.be/",
+      "date": "2026-12-20"
+    },
+    "resume_factuel": "Sandwicherie fine installée dans le musée de La Boverie, avec une carte de sandwiches et de salades.",
+    "photos_candidates": [
+      {
+        "url_page_source": "https://www.madameboverie.be/",
+        "url_image": "http://www.madameboverie.be/wp-content/uploads/2023/10/social-og-madame-boverie.jpg",
+        "auteur_compte": "Madame Boverie",
+        "plateforme": "site officiel"
+      }
+    ],
+    "sources": [
+      {
+        "url": "https://www.openstreetmap.org/node/11971642269",
+        "type": "openstreetmap (ODbL)",
+        "consulte_le": "2026-12-20"
+      },
+      {
+        "url": "https://www.madameboverie.be/",
+        "type": "site officiel",
+        "consulte_le": "2026-12-20"
+      }
+    ],
+    "statut": "ouvert_probable",
+    "score_pertinence": 2,
+    "motif_pertinence": "Café de musée axé sandwiches ; le café n'est pas central."
+  },
+  {
+    "slug": "8grams-store",
+    "nom": "8GRAMS Store",
+    "adresse": "Rue Sébastien Laruelle 2",
+    "code_postal": "4000",
+    "commune": "Liège",
+    "lat": 50.642626,
+    "lon": 5.568882,
+    "source_coords": "osm:node/12091612863",
+    "site": "https://8grams.store/",
+    "instagram": "https://www.instagram.com/8grams.store/",
+    "facebook": "https://www.facebook.com/8GRAMSSTORE",
+    "specialites": [
+      "cafe italien",
+      "boutique",
+      "cafe en grains"
+    ],
+    "indices_teletravail_terrasse_accessibilite_chiens": null,
+    "horaires_officiels": null,
+    "resume_factuel": "Importateur et boutique de cafés italiens (Mokarico, Lollo Caffè, Zicaffè…) : grains, moulu, capsules et machines, avec quelques mono-origines.",
+    "photos_candidates": [],
+    "sources": [
+      {
+        "url": "https://www.openstreetmap.org/node/12091612863",
+        "type": "openstreetmap (ODbL)",
+        "consulte_le": "2026-12-20"
+      },
+      {
+        "url": "https://8grams.store/",
+        "type": "site officiel",
+        "consulte_le": "2026-12-20"
+      }
+    ],
+    "statut": "ouvert_probable",
+    "score_pertinence": 2,
+    "motif_pertinence": "Boutique de café active (site mis à jour en 2026) ; la présence d'un bar où consommer sur place n'est pas confirmée."
+  },
+  {
+    "slug": "joie-social-club",
+    "nom": "Joie Social Club",
+    "adresse": "Rue du Méry 27",
+    "code_postal": "4000",
+    "commune": "Liège",
+    "lat": 50.639122,
+    "lon": 5.574081,
+    "source_coords": "osm:node/14442238925",
+    "site": "https://joiesocialclub.com/",
+    "instagram": "https://www.instagram.com/joiesocialclub/",
+    "facebook": null,
+    "specialites": [
+      "cafe",
+      "bar",
+      "petit-dejeuner"
+    ],
+    "indices_teletravail_terrasse_accessibilite_chiens": null,
+    "horaires_officiels": {
+      "texte": "Ouvert 7j/7 à partir de 08:00 (description du site officiel)",
+      "source": "https://joiesocialclub.com/",
+      "date": "2026-12-20"
+    },
+    "resume_factuel": "Lieu « day-to-night » qui enchaîne café, cuisine, boissons et musique, ouvert tous les jours dès 8 h.",
+    "photos_candidates": [
+      {
+        "url_page_source": "https://www.instagram.com/joiesocialclub/",
+        "url_image": null,
+        "auteur_compte": "@joiesocialclub",
+        "plateforme": "instagram"
+      }
+    ],
+    "sources": [
+      {
+        "url": "https://www.openstreetmap.org/node/14442238925",
+        "type": "openstreetmap (ODbL)",
+        "consulte_le": "2026-12-20"
+      },
+      {
+        "url": "https://joiesocialclub.com/",
+        "type": "site officiel",
+        "consulte_le": "2026-12-20"
+      }
+    ],
+    "statut": "ouvert_probable",
+    "score_pertinence": 2,
+    "motif_pertinence": "Café le matin, puis bar ; le café n'est qu'une partie du concept."
+  },
+  {
+    "slug": "theorie-liege",
+    "nom": "Théorie",
+    "adresse": "Rue Lulay des Fèbvres 13",
+    "code_postal": "4000",
+    "commune": "Liège",
+    "lat": 50.64185,
+    "lon": 5.572504,
+    "source_coords": "osm:node/13955324988",
+    "site": null,
+    "instagram": "https://www.instagram.com/theorie_liege/",
+    "facebook": null,
+    "specialites": [
+      "the chinois",
+      "cocktails",
+      "cafe"
+    ],
+    "indices_teletravail_terrasse_accessibilite_chiens": null,
+    "horaires_officiels": {
+      "texte": "Mardi-jeudi 12h-19h ; vendredi-samedi 13h-21h ; dimanche-lundi fermé (bio Instagram officielle)",
+      "source": "https://www.instagram.com/theorie_liege/",
+      "date": "2026-12-20"
+    },
+    "resume_factuel": "Salon de thé chinois (gōngfū chá) qui propose aussi cocktails au thé et café, ainsi que des ateliers et soirées.",
+    "photos_candidates": [
+      {
+        "url_page_source": "https://www.instagram.com/theorie_liege/",
+        "url_image": null,
+        "auteur_compte": "@theorie_liege",
+        "plateforme": "instagram"
+      }
+    ],
+    "sources": [
+      {
+        "url": "https://www.openstreetmap.org/node/13955324988",
+        "type": "openstreetmap (ODbL)",
+        "consulte_le": "2026-12-20"
+      },
+      {
+        "url": "https://www.instagram.com/theorie_liege/",
+        "type": "instagram officiel",
+        "consulte_le": "2026-12-20"
+      }
+    ],
+    "statut": "ouvert_probable",
+    "score_pertinence": 2,
+    "motif_pertinence": "Thé d'abord, café secondaire."
+  },
+  {
+    "slug": "chez-moi-cafe-bar",
+    "nom": "Chez Moi Café-Bar",
+    "adresse": "Rue de la Casquette 45",
+    "code_postal": "4000",
+    "commune": "Liège",
+    "lat": 50.641816,
+    "lon": 5.56756,
+    "source_coords": "osm:node/11682488031",
+    "site": null,
+    "instagram": "https://www.instagram.com/chezmoi_liege/",
+    "facebook": null,
+    "specialites": [
+      "cafe",
+      "the",
+      "cocktails"
+    ],
+    "indices_teletravail_terrasse_accessibilite_chiens": null,
+    "horaires_officiels": null,
+    "resume_factuel": "Bar vintage ouvert dès le matin pour un café ou un thé, dont la carte change chaque mois selon l'office du tourisme ; cocktails et vin le soir, ambiance jazzy. Le compte officiel annonce un partenariat avec illy pour le café (décembre 2026).",
+    "photos_candidates": [
+      {
+        "url_page_source": "https://www.instagram.com/chezmoi_liege/",
+        "url_image": null,
+        "auteur_compte": "@chezmoi_liege",
+        "plateforme": "instagram"
+      }
+    ],
+    "sources": [
+      {
+        "url": "https://www.openstreetmap.org/node/11682488031",
+        "type": "openstreetmap (ODbL)",
+        "consulte_le": "2026-12-20"
+      },
+      {
+        "url": "https://www.visitezliege.be/fr/offre/chez-moi-cafe-bar",
+        "type": "office du tourisme (visitezliege.be)",
+        "consulte_le": "2026-12-20"
+      },
+      {
+        "url": "https://www.instagram.com/chezmoi_liege/",
+        "type": "instagram officiel (publications de décembre 2026)",
+        "consulte_le": "2026-12-20"
+      }
+    ],
+    "statut": "ouvert_probable",
+    "score_pertinence": 2,
+    "motif_pertinence": "Café-bar mixte ; carte café tournante intéressante mais non détaillée."
+  },
+  {
+    "slug": "cafe-persona",
+    "nom": "Café Persona",
+    "adresse": "Rue Charles Magnette 2/A",
+    "code_postal": "4000",
+    "commune": "Liège",
+    "lat": 50.641146,
+    "lon": 5.574415,
+    "source_coords": "osm:node/11708581555",
+    "site": null,
+    "instagram": "https://www.instagram.com/cafepersonaliege/",
+    "facebook": "https://www.facebook.com/p/Caf%C3%A9-Persona-Li%C3%A8ge-61556290891573/",
+    "specialites": [
+      "cafe",
+      "patisserie maison"
+    ],
+    "indices_teletravail_terrasse_accessibilite_chiens": null,
+    "horaires_officiels": null,
+    "resume_factuel": "Café qui se présente comme une cuisine maison et saine (soupes, quiches, salades, porridge, gâteaux), avec des thés bio. Rouvert en février 2025 selon le compte officiel.",
+    "photos_candidates": [
+      {
+        "url_page_source": "https://www.instagram.com/cafepersonaliege/",
+        "url_image": null,
+        "auteur_compte": "@cafepersonaliege",
+        "plateforme": "instagram"
+      }
+    ],
+    "sources": [
+      {
+        "url": "https://www.openstreetmap.org/node/11708581555",
+        "type": "openstreetmap (ODbL)",
+        "consulte_le": "2026-12-20"
+      },
+      {
+        "url": "https://www.facebook.com/p/Caf%C3%A9-Persona-Li%C3%A8ge-61556290891573/",
+        "type": "facebook officiel",
+        "consulte_le": "2026-12-20"
+      },
+      {
+        "url": "https://www.instagram.com/cafepersonaliege/",
+        "type": "instagram officiel",
+        "consulte_le": "2026-12-20"
+      }
+    ],
+    "statut": "ouvert_probable",
+    "score_pertinence": 2,
+    "motif_pertinence": "Café-cantine santé ; café secondaire. Dernière publication Instagram vue : 27/06/2026."
+  },
+  {
+    "slug": "d-brick-cafe",
+    "nom": "D-Brick Café",
+    "adresse": "Rue de la Boucherie 1",
+    "code_postal": "4000",
+    "commune": "Liège",
+    "lat": 50.645485,
+    "lon": 5.57755,
+    "source_coords": "osm:node/13782486089",
+    "site": "https://www.d-brick.com/",
+    "instagram": "https://www.instagram.com/dbrickcafe/",
+    "facebook": "https://www.facebook.com/dbrickcafe/",
+    "specialites": [
+      "cafe italien",
+      "lego",
+      "patisserie sicilienne"
+    ],
+    "indices_teletravail_terrasse_accessibilite_chiens": {
+      "teletravail": null,
+      "terrasse": "terrasse de 18 places dont 10 couvertes (site officiel)",
+      "chiens": null
+    },
+    "horaires_officiels": {
+      "texte": "Mercredi-vendredi 10h30-18h ; samedi 10h-18h ; dimanche 10h-16h30 ; lundi-mardi fermé (site officiel)",
+      "source": "https://www.d-brick.com/",
+      "date": "2026-12-20"
+    },
+    "resume_factuel": "Boutique LEGO (sets neufs et de collection) doublée d'un café italien : espresso, douceurs à la pistache et à la noisette, plats salés. On peut construire son set sur place sans limite de temps ; ateliers et anniversaires sur réservation. Petite salle de 7-8 places.",
+    "photos_candidates": [
+      {
+        "url_page_source": "https://www.d-brick.com/",
+        "url_image": "https://www.d-brick.com/img/comptoir.jpg",
+        "auteur_compte": "D-Brick Café",
+        "plateforme": "site officiel"
+      }
+    ],
+    "sources": [
+      {
+        "url": "https://www.openstreetmap.org/node/13782486089",
+        "type": "openstreetmap (ODbL)",
+        "consulte_le": "2026-12-20"
+      },
+      {
+        "url": "https://www.facebook.com/dbrickcafe/",
+        "type": "facebook officiel",
+        "consulte_le": "2026-12-20"
+      },
+      {
+        "url": "https://www.d-brick.com/",
+        "type": "site officiel",
+        "consulte_le": "2026-12-20"
+      }
+    ],
+    "statut": "ouvert_probable",
+    "score_pertinence": 2,
+    "motif_pertinence": "Concept LEGO d'abord ; le café accompagne."
+  },
+  {
+    "slug": "tatily-cafe",
+    "nom": "Tatily Café",
+    "adresse": "Rue Hocheporte 20",
+    "code_postal": "4000",
+    "commune": "Liège",
+    "lat": 50.646342,
+    "lon": 5.565423,
+    "source_coords": "osm:node/12547371901",
+    "site": null,
+    "instagram": "https://www.instagram.com/cafetatily/",
+    "facebook": "https://www.facebook.com/61562026500458",
+    "specialites": [
+      "cafe litteraire",
+      "livres d'occasion",
+      "petite restauration maison",
+      "brunch"
+    ],
+    "indices_teletravail_terrasse_accessibilite_chiens": null,
+    "horaires_officiels": {
+      "texte": "Mercredi-samedi 9h-17h ; 1er dimanche du mois 10h-14h (bio Instagram officielle)",
+      "source": "https://www.instagram.com/cafetatily/",
+      "date": "2026-12-20"
+    },
+    "resume_factuel": "Café littéraire ouvert en novembre 2024 rue Hocheporte : livres d'occasion, ateliers, plats et pâtisseries maison qui changent chaque semaine. Le compte officiel publie régulièrement (décembre 2026).",
+    "photos_candidates": [],
+    "sources": [
+      {
+        "url": "https://www.openstreetmap.org/node/12547371901",
+        "type": "openstreetmap (ODbL)",
+        "consulte_le": "2026-12-20"
+      },
+      {
+        "url": "https://www.facebook.com/photo.php?fbid=122174900390400883&set=a.122107324586400883&id=61562026500458",
+        "type": "facebook officiel",
+        "consulte_le": "2026-12-20"
+      },
+      {
+        "url": "https://www.instagram.com/cafetatily/",
+        "type": "instagram officiel (adresse en bio, publications de décembre 2026)",
+        "consulte_le": "2026-12-20"
+      }
+    ],
+    "statut": "ouvert_probable",
+    "score_pertinence": 2,
+    "motif_pertinence": "Café de quartier convivial ; pas de travail du café de spécialité mis en avant."
+  },
+  {
+    "slug": "simplicity-coffee",
+    "nom": "Simplicity Coffee",
+    "adresse": "Rue Grétry",
+    "code_postal": "4020",
+    "commune": "Liège (Longdoz)",
+    "lat": 50.635329,
+    "lon": 5.580694,
+    "source_coords": "osm:node/7040316585",
+    "site": null,
+    "instagram": null,
+    "facebook": null,
+    "specialites": [
+      "coffee shop"
+    ],
+    "indices_teletravail_terrasse_accessibilite_chiens": null,
+    "horaires_officiels": null,
+    "resume_factuel": "Coffee shop référencé dans OpenStreetMap rue Grétry. Aucun site ni réseau officiel trouvé, et un annuaire tiers le signale fermé définitivement.",
+    "photos_candidates": [],
+    "sources": [
+      {
+        "url": "https://www.openstreetmap.org/node/7040316585",
+        "type": "openstreetmap (ODbL)",
+        "consulte_le": "2026-12-20"
+      },
+      {
+        "url": "https://cafeindebuurt.be/cafe/liege/simplicity-cofee/",
+        "type": "annuaire tiers (signalement de fermeture)",
+        "consulte_le": "2026-12-20"
+      }
+    ],
+    "statut": "a_verifier",
+    "score_pertinence": 2,
+    "motif_pertinence": "Probablement fermé ; aucune source officielle ni presse trouvée (ni numéro de rue). OSM vérifié pour la dernière fois le 07/11/2024. À confirmer sur place."
+  },
+  {
+    "slug": "mockamore",
+    "nom": "Mockamore",
+    "adresse": "Quai des Vennes 1 (Shopping Belle-Île, niveau 1 selon OSM)",
+    "code_postal": "4020",
+    "commune": "Liège",
+    "lat": 50.615699,
+    "lon": 5.59396,
+    "source_coords": "osm:node/5484326613",
+    "site": null,
+    "instagram": null,
+    "facebook": null,
+    "specialites": [
+      "coffee shop"
+    ],
+    "indices_teletravail_terrasse_accessibilite_chiens": null,
+    "horaires_officiels": null,
+    "resume_factuel": "Point café référencé dans OpenStreetMap comme coffee shop au niveau 1 du centre commercial Belle-Île. Il ne figure plus dans la liste officielle des boutiques du centre (consultée le 20/12/2026).",
+    "photos_candidates": [],
+    "sources": [
+      {
+        "url": "https://www.openstreetmap.org/node/5484326613",
+        "type": "openstreetmap (ODbL)",
+        "consulte_le": "2026-12-20"
+      },
+      {
+        "url": "https://www.belle-ile.be/fr/boutiques",
+        "type": "site officiel Shopping Belle-Île (Mockamore absent de la liste des boutiques)",
+        "consulte_le": "2026-12-20"
+      }
+    ],
+    "statut": "a_verifier",
+    "score_pertinence": 2,
+    "motif_pertinence": "Aucune source hors OSM ; absent de la liste officielle de Belle-Île, fermeture possible mais non annoncée."
+  },
+  {
+    "slug": "the-coffee-liege-yosh-club",
+    "nom": "The Coffee Liège (Yosh Club)",
+    "adresse": "Rue du Mouton Blanc 10",
+    "code_postal": "4000",
+    "commune": "Liège",
+    "lat": 50.6413823,
+    "lon": 5.5700987,
+    "source_coords": "geocodage-nominatim",
+    "site": "https://thecoffee.jp/shortcut/belgium/liege/the-coffee-liege",
+    "instagram": "https://www.instagram.com/yoshclub/",
+    "facebook": null,
+    "specialites": [
+      "franchise The Coffee",
+      "matcha",
+      "iced latte",
+      "boissons de saison",
+      "patisserie"
+    ],
+    "indices_teletravail_terrasse_accessibilite_chiens": null,
+    "horaires_officiels": {
+      "texte": "Lundi-vendredi 8h30-18h ; samedi 10h-18h30 ; dimanche 11h-17h (page officielle The Coffee et bio Instagram)",
+      "source": "https://thecoffee.jp/shortcut/belgium/liege/the-coffee-liege",
+      "date": "2026-12-20"
+    },
+    "resume_factuel": "Comptoir de la franchise The Coffee (enseigne d'origine brésilienne) ouvert le 23 juillet 2026 rue du Mouton Blanc, dans le Carré. Yosh Club est la société franchisée, gérée par Élise Grignard selon La Meuse. Carte de lattes chauds ou glacés, matcha, boissons de saison et petite restauration ; pâtisseries de @loic_gffrt annoncées à l'ouverture.",
+    "photos_candidates": [
+      {
+        "url_page_source": "https://www.instagram.com/yoshclub/",
+        "url_image": null,
+        "auteur_compte": "@yoshclub",
+        "plateforme": "instagram"
+      }
+    ],
+    "sources": [
+      {
+        "url": "https://thecoffee.jp/shortcut/belgium/liege/the-coffee-liege",
+        "type": "site officiel de l'enseigne The Coffee",
+        "consulte_le": "2026-12-20"
+      },
+      {
+        "url": "https://www.instagram.com/yoshclub/",
+        "type": "instagram officiel (publications jusqu'au 18/12/2026)",
+        "consulte_le": "2026-12-20"
+      },
+      {
+        "url": "https://www.sudinfo.be/id1174217/article/2026-07-23/une-nouvelle-adresse-pour-les-amateurs-de-cafe-liege-coffee-deja-ouvert-ses",
+        "type": "presse (La Meuse / Sudinfo, 23/07/2026)",
+        "consulte_le": "2026-12-20"
+      },
+      {
+        "url": "https://nominatim.openstreetmap.org/search?street=10+Rue+du+Mouton+Blanc&city=Li%C3%A8ge&countrycodes=be&format=json",
+        "type": "geocodage Nominatim (OSM way/190036869, ODbL)",
+        "consulte_le": "2026-12-20"
+      }
+    ],
+    "statut": "ouvert_probable",
+    "score_pertinence": 3,
+    "motif_pertinence": "Coffee shop récent et actif, centré sur le café, mais chaîne franchisée au concept standardisé, sans torréfacteur ni origines mises en avant."
+  }
+]
