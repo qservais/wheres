@@ -14,7 +14,7 @@
 
 - Mobile-first : maquettes et tests e2e d'abord en 390×844. Cibles tactiles ≥ 44 px, contraste AA, navigation clavier.
 - Palette : `--forest #143D25`, `--cream #F5E9D4`, `--orange #D45C1B` (CTA uniquement), `--espresso #25251D`. Logo 6C et W extraits du brief, sans réinterprétation.
-- Routes : `/{lang}/`, `/{lang}/explore/`, `/{lang}/{pays}/{ville}/`, `/{lang}/{pays}/{ville}/{cafe}/`, `/{lang}/claim/{cafe}/`, `/{lang}/owner/`, `/{lang}/passport/`, `/{lang}/favorites/`, `/admin/`. Seule `lang = fr` est publiée. Pays et ville en slug : `belgique`, `liege`.
+- Routes : `/{lang}/`, `/{lang}/explore/`, `/{lang}/{pays}/{ville}/`, `/{lang}/{pays}/{ville}/{cafe}/`, `/{lang}/claim/{cafe}/`, `/{lang}/owner/`, `/{lang}/passport/`, `/{lang}/favorites/`, (pas d'`/admin/`). Seule `lang = fr` est publiée. Pays et ville en slug : `belgique`, `liege`.
 - Jamais de valeur inventée. Un champ absent s'affiche « Non renseigné ». Jamais d'aggregateRating, jamais de donnée Google en base, dans le JSON-LD, le sitemap, les logs ou le cache.
 - Données Google : seul `google_place_id` est stocké, avec sa date. Les horaires Google passent uniquement par `<gmp-place-details>` chargé au tap.
 - Les clés serveur sont des secrets Wrangler et ne vont jamais dans le dépôt. La clé navigateur Google est restreinte aux referrers `https://wheres.coffee/*` et `http://localhost:4321/*`.
@@ -226,19 +226,22 @@ Pas de TDD. Chaque étape se vérifie par une commande.
   - Aucun script Google n'est chargé avant le tap.
 - [ ] Étape 2 : implémenter. Un cron hebdomadaire marque `stale` les place_links `checked_at` de plus de 12 mois. PASS. Commit.
 
-### Task 12 : Administration
+### Task 12 : Opérations via Claude (remplace l'admin UI, décision de Quentin du 20/12)
 
-**Files :** `src/pages/admin/index.astro`, `admin/cafes/[id].astro`, `admin/claims.astro`, `admin/edits.astro`, `admin/media.astro`, `src/pages/api/admin/*.ts`, `src/domain/audit.ts`. Test : `tests/integration/admin.test.ts`.
+Pas d'interface `/admin/`. Les opérations passent par des scripts lancés par Claude contre D1 (`--remote` en prod).
 
-**Interfaces :** Consumes toutes les fonctions de domaine. Produces `logAudit(db, actorId, action, entity, entityId, payload)`.
+**Files :** `scripts/ops/*.mjs` (`publish-cafe`, `set-status`, `decide-claim`, `remove-media`, `match-place`, `confirm-place`, `set-role`, `list-claims`, `list-edits`, `decide-edit`), `src/domain/audit.ts`. Test : `tests/integration/ops.test.ts`.
+
+**Interfaces :** chaque script appelle les fonctions de domaine (`decideClaim`, `submitOwnerEdit`…) via une petite CLI `node scripts/ops/<cmd>.mjs --env dev|prod ...`. Elles s'exécutent en SQL via `wrangler d1 execute` (et R2 via `wrangler r2 object delete`), et chaque mutation écrit `audit_log` avec `actor_id='claude-ops'`. `logAudit(db, actorId, action, entity, entityId, payload)`.
 
 - [ ] Étape 1 : tests.
-  - Un `editor` peut créer, éditer et passer `to_verify` → `published`. Seul `admin` décide des revendications et des rôles.
-  - Retirer un média le passe à `removed`, le supprime de R2 et le retire de la fiche dans la minute (purge du cache de la fiche).
+  - `decide-claim` verified crée `business_managers`.
+  - `remove-media` passe le média à `removed` et supprime l'objet R2.
+  - `match-place` affiche les candidats sans rien écrire.
+  - `confirm-place` écrit `place_links`.
   - La détection de doublon signale un nom normalisé identique à moins de 50 m.
-  - Le rapprochement Place ID propose les candidats, et seul un clic « Confirmer » écrit `place_links`.
   - Chaque mutation écrit `audit_log`.
-- [ ] Étape 2 : implémenter (UI simple, mobile utilisable). PASS. Commit.
+- [ ] Étape 2 : implémenter. Notifications par e-mail à `contact@wheres.coffee` pour chaque nouvelle revendication, nouvelle `edit_request` et demande de retrait, afin que Quentin sache quoi demander à Claude. PASS. Commit.
 
 ### Task 13 : SEO, pages légales et compte
 
@@ -268,5 +271,5 @@ Pas de TDD. Chaque étape se vérifie par une commande.
 - **En parallèle dès maintenant :** Task 0 (ops navigateur), recensement Liège (en cours), Task 1 puis Task 2.
 - **Ensuite, en parallèle sur le schéma :** Tasks 4-5 (public), 6 → 7 → 8 (compte, puis collection et passeport), 11 (Google).
 - **Puis :** 9 → 10 (claims, owner), 12 (admin), 13 (SEO, légal).
-- **Task 3** attend la validation de la sélection par Quentin. **Task 14** vient en dernier.
+- **Task 3** : Quentin a validé de publier **tous** les candidats (+ Yosh Club), après revérification des fiches à vérifier. **Task 14** vient en dernier.
 - Un seul sous-agent écrit à la fois dans un même fichier. Les tâches parallèles touchent des dossiers distincts (`src/pages/[lang]/explore*` vs `src/domain/badges.ts`, etc.). `src/db/schema.ts` est figé après la Task 2 : tout ajout passe par une nouvelle migration et une revue.
