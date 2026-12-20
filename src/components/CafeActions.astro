@@ -1,0 +1,174 @@
+---
+// Actions de la fiche café : « À visiter » (favori) et « J'y suis allé » (feuille de visite).
+// Fonctionne sans JS (formulaires + popover natif) ; le script ajoute la lecture de position ponctuelle et le favori sans rechargement.
+import { env } from 'cloudflare:workers';
+import { getDb } from '../db/client';
+import { cafeUserState } from '../domain/collection';
+
+interface Props { cafeId: string; cafeSlug: string; next: string }
+const { cafeId, cafeSlug, next } = Astro.props;
+const user = Astro.locals.user;
+const state = user ? await cafeUserState(getDb(env), user.id, cafeId) : null;
+const login = `/fr/connexion/?next=${encodeURIComponent(next)}`;
+const today = new Date().toLocaleDateString('en-CA', { timeZone: 'Europe/Brussels' });
+const flash = Astro.url.searchParams.get('visite');
+const sheetId = `visite-${cafeSlug}`;
+---
+<div class="cafe-actions" data-cafe-actions>
+  {flash === 'confirmed' && <p class="flash" role="status"><strong>Visite consignée.</strong> Présence confirmée sur place.</p>}
+  {flash === 'declared' && <p class="flash" role="status"><strong>Visite consignée.</strong> Elle compte dans votre passeport.</p>}
+  {state && state.visits > 0 && !flash && (
+    <p class="been">Déjà consigné {state.visits === 1 ? 'une fois' : `${state.visits} fois`} · <a href="/fr/passport/#historique">votre historique</a></p>
+  )}
+
+  <div class="bar">
+    {user ? (
+      <form method="post" action="/api/favorites/" data-fav>
+        <input type="hidden" name="cafeId" value={cafeId} />
+        <input type="hidden" name="next" value={next} />
+        <button type="submit" class="btn fav" aria-pressed={state?.favorite ? 'true' : 'false'}>
+          <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M6.5 3.5h11v17l-5.5-4-5.5 4z" /></svg>
+          <span>À visiter</span>
+        </button>
+      </form>
+      <button type="button" class="btn btn-cta go" popovertarget={sheetId}>
+        <img src="/brand/w-cream.svg" alt="" width="22" height="16" />J'y suis allé
+      </button>
+    ) : (
+      <>
+        <a class="btn fav" href={login}>
+          <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M6.5 3.5h11v17l-5.5-4-5.5 4z" /></svg>
+          <span>À visiter</span>
+        </a>
+        <a class="btn btn-cta go" href={login}><img src="/brand/w-cream.svg" alt="" width="22" height="16" />J'y suis allé</a>
+      </>
+    )}
+  </div>
+
+  {user && (
+    <div id={sheetId} popover class="sheet" role="dialog" aria-labelledby={`${sheetId}-t`}>
+      <form method="post" action="/api/visits/" enctype="multipart/form-data" data-visit>
+        <div class="grab" aria-hidden="true"></div>
+        <h2 id={`${sheetId}-t`}>Consigner ma visite</h2>
+        <input type="hidden" name="cafeId" value={cafeId} />
+        <input type="hidden" name="next" value={next} />
+        <input type="hidden" name="lat" /><input type="hidden" name="lon" /><input type="hidden" name="accuracy" />
+
+        <label class="field">
+          <span>Date</span>
+          <input type="date" name="visitedOn" value={today} max={today} min="2000-01-01" required />
+        </label>
+        <label class="field">
+          <span>Note privée <em>facultatif</em></span>
+          <textarea name="note" rows="3" maxlength="2000" placeholder="Ce que vous avez bu, l'ambiance…"></textarea>
+          <small>Visible par vous seul.</small>
+        </label>
+        <label class="field">
+          <span>Photo <em>facultatif</em></span>
+          <input type="file" name="photo" accept="image/jpeg,image/png,image/webp,image/heic,image/heif" />
+          <small>JPEG, PNG, WebP ou HEIC, 8 Mo maximum. Privée.</small>
+        </label>
+        <label class="check">
+          <input type="checkbox" name="confirm" value="1" />
+          <span><strong>Confirmer ma présence</strong><br />Votre position est lue une seule fois pour vérifier que vous êtes à moins de 150 m du café, puis oubliée. Elle n'est jamais enregistrée.</span>
+        </label>
+        <p class="status" role="status" aria-live="polite" data-status></p>
+        <div class="row">
+          <button type="button" class="btn btn-ghost" popovertarget={sheetId} popovertargetaction="hide">Annuler</button>
+          <button type="submit" class="btn btn-forest" data-submit>Enregistrer la visite</button>
+        </div>
+      </form>
+    </div>
+  )}
+</div>
+
+<script>
+  for (const form of document.querySelectorAll<HTMLFormElement>('form[data-visit]')) {
+    form.addEventListener('submit', (e) => {
+      const confirm = form.elements.namedItem('confirm') as HTMLInputElement;
+      if (!confirm.checked || !('geolocation' in navigator)) return;
+      e.preventDefault();
+      const status = form.querySelector<HTMLElement>('[data-status]')!;
+      const btn = form.querySelector<HTMLButtonElement>('[data-submit]')!;
+      btn.disabled = true;
+      status.textContent = 'Lecture de votre position…';
+      const send = () => form.submit(); // form.submit() ne redéclenche pas cet écouteur
+      // Une seule lecture, jamais de suivi continu.
+      navigator.geolocation.getCurrentPosition(
+        ({ coords }) => {
+          for (const [k, v] of [['lat', coords.latitude], ['lon', coords.longitude], ['accuracy', coords.accuracy]] as const) {
+            (form.elements.namedItem(k) as HTMLInputElement).value = String(v);
+          }
+          send();
+        },
+        () => { status.textContent = 'Position indisponible : la visite est enregistrée sans confirmation.'; send(); },
+        { enableHighAccuracy: true, timeout: 10_000, maximumAge: 0 },
+      );
+    });
+  }
+
+  for (const form of document.querySelectorAll<HTMLFormElement>('form[data-fav]')) {
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const btn = form.querySelector('button')!;
+      const res = await fetch(form.action, { method: 'POST', body: new FormData(form), headers: { accept: 'application/json' } }).catch(() => null);
+      if (!res?.ok) return form.submit();
+      const { favorite } = (await res.json()) as { favorite: boolean };
+      btn.setAttribute('aria-pressed', String(favorite));
+    });
+  }
+</script>
+
+<style>
+  .cafe-actions { display: grid; gap: var(--s-3); }
+  .bar { display: grid; grid-template-columns: auto 1fr; gap: var(--s-3); }
+  .bar form { display: contents; }
+  .fav {
+    background: var(--paper); color: var(--forest); box-shadow: inset 0 0 0 1.5px var(--line);
+    padding-inline: var(--s-4); font-size: var(--fs-sm);
+  }
+  .fav[aria-pressed='true'] { background: var(--forest); color: var(--cream); box-shadow: none; }
+  .fav[aria-pressed='true'] path { fill: currentColor; }
+  .go img { width: 22px; height: auto; }
+  .flash, .been { margin: 0; font-size: var(--fs-sm); }
+  .flash { background: var(--forest); color: var(--cream); padding: var(--s-3) var(--s-4); border-radius: var(--radius-sm); }
+  .been { color: var(--muted); }
+
+  /* Mobile : barre d'action collante au-dessus de la barre d'onglets. */
+  @media (max-width: 63.99rem) {
+    .bar {
+      position: fixed; z-index: 40; inset: auto 0 calc(var(--tabbar-h) + env(safe-area-inset-bottom)) 0;
+      padding: var(--s-3) var(--gutter);
+      background: color-mix(in oklab, var(--cream) 94%, transparent);
+      backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+      border-top: 1px solid var(--line);
+    }
+    :global(body:has([data-cafe-actions])) { padding-bottom: calc(var(--tabbar-h) + 76px + env(safe-area-inset-bottom)); }
+  }
+
+  .sheet {
+    position: fixed; inset: auto 0 0 0; margin: 0 auto; width: min(100%, 34rem);
+    max-height: 92dvh; overflow: auto; border: 0; padding: var(--s-3) var(--gutter) calc(var(--s-5) + env(safe-area-inset-bottom));
+    background: var(--cream); color: var(--espresso);
+    border-radius: var(--radius-lg) var(--radius-lg) 0 0; box-shadow: 0 -12px 40px -12px rgb(37 37 29 / 0.35);
+  }
+  .sheet::backdrop { background: rgb(37 37 29 / 0.45); }
+  .sheet form { display: grid; gap: var(--s-4); }
+  .grab { width: 40px; height: 5px; border-radius: 3px; background: var(--line); margin: 0 auto; }
+  .sheet h2 { font-size: var(--fs-lg); }
+  .field { display: grid; gap: var(--s-1); font-weight: 600; font-size: var(--fs-sm); }
+  .field em { font-style: normal; font-weight: 400; color: var(--muted); }
+  .field small, .check { font-weight: 400; color: var(--muted); font-size: var(--fs-xs); }
+  .field input:not([type='file']), .field textarea {
+    font: inherit; font-weight: 400; font-size: 1rem; color: var(--espresso);
+    min-height: var(--tap); padding: var(--s-2) var(--s-3);
+    background: var(--paper); border: 1.5px solid var(--line); border-radius: var(--radius-sm);
+  }
+  .field input[type='file'] { font-size: var(--fs-sm); min-height: var(--tap); }
+  .check { display: grid; grid-template-columns: auto 1fr; gap: var(--s-3); align-items: start; padding: var(--s-3); background: var(--paper); border-radius: var(--radius-sm); cursor: pointer; }
+  .check strong { color: var(--espresso); font-size: var(--fs-sm); }
+  .check input { width: 22px; height: 22px; margin: 2px 0 0; accent-color: var(--forest); }
+  .status { margin: 0; font-size: var(--fs-sm); min-height: 1.2em; }
+  .status:empty { display: none; }
+  .row { display: grid; grid-template-columns: auto 1fr; gap: var(--s-3); }
+</style>

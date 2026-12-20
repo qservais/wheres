@@ -14,7 +14,9 @@
   "dependencies": {
     "@astrojs/cloudflare": "^14.4.11",
     "astro": "^7.5.2",
-    "drizzle-orm": "^0.45.4"
+    "better-auth": "^1.7.31",
+    "drizzle-orm": "^0.45.4",
+    "maplibre-gl": "^5.24.2"
   },
   "devDependencies": {
     "@cloudflare/vitest-plugin": "^1.13.0",

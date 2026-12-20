@@ -11,7 +11,11 @@ export default defineConfig({
         compatibilityFlags: ['nodejs_compat'],
         d1Databases: ['DB'],
         r2Buckets: ['MEDIA'],
-        bindings: { TEST_MIGRATIONS: await readD1Migrations(path.join(import.meta.dirname, 'migrations')) },
+        bindings: {
+          TEST_MIGRATIONS: await readD1Migrations(path.join(import.meta.dirname, 'migrations')),
+          PUBLIC_SITE_URL: 'https://wheres.coffee',
+          BETTER_AUTH_SECRET: 'test-secret-not-for-prod-0123456789abcdef',
+        },
       },
     })),
   ],
