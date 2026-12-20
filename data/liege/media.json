@@ -53,6 +53,30 @@
    "author": "La Caféière",
    "platform": "site officiel",
    "retrieved_at": "2026-12-20"
+  },
+  {
+   "n": 3,
+   "r2_key": "cafes/01MA9N5CG0BNWQ4WY410NB2Y9K/3.webp",
+   "source_url": "https://www.instagram.com/p/DeMXuPqjIlB/",
+   "author": "@la.cafeiere",
+   "platform": "Instagram",
+   "retrieved_at": "2026-12-20"
+  },
+  {
+   "n": 4,
+   "r2_key": "cafes/01MA9N5CG0BNWQ4WY410NB2Y9K/4.webp",
+   "source_url": "https://www.instagram.com/p/DdG4SKdDLco/",
+   "author": "@la.cafeiere",
+   "platform": "Instagram",
+   "retrieved_at": "2026-12-20"
+  },
+  {
+   "n": 5,
+   "r2_key": "cafes/01MA9N5CG0BNWQ4WY410NB2Y9K/5.webp",
+   "source_url": "https://www.instagram.com/p/DQXAadiDIGo/",
+   "author": "@la.cafeiere",
+   "platform": "Instagram",
+   "retrieved_at": "2026-12-20"
   }
  ],
  "grand-maison": [
@@ -165,6 +189,30 @@
    "author": "Madame Boverie",
    "platform": "site officiel",
    "retrieved_at": "2026-12-20"
+  },
+  {
+   "n": 2,
+   "r2_key": "cafes/01MA9N5CG0X9RAM87P3ZDVJS7B/2.webp",
+   "source_url": "https://www.facebook.com/photo.php?fbid=1245333201037820",
+   "author": "Madame Boverie",
+   "platform": "Facebook",
+   "retrieved_at": "2026-12-20"
+  },
+  {
+   "n": 3,
+   "r2_key": "cafes/01MA9N5CG0X9RAM87P3ZDVJS7B/3.webp",
+   "source_url": "https://www.facebook.com/photo.php?fbid=775620064675805",
+   "author": "Madame Boverie",
+   "platform": "Facebook",
+   "retrieved_at": "2026-12-20"
+  },
+  {
+   "n": 4,
+   "r2_key": "cafes/01MA9N5CG0X9RAM87P3ZDVJS7B/4.webp",
+   "source_url": "https://www.facebook.com/photo.php?fbid=775619888009156",
+   "author": "Madame Boverie",
+   "platform": "Facebook",
+   "retrieved_at": "2026-12-20"
   }
  ],
  "d-brick-cafe": [
@@ -173,6 +221,42 @@
    "r2_key": "cafes/01MA9N5CG07CK9P3DZNRQ6MMPW/1.webp",
    "source_url": "https://www.d-brick.com/",
    "image_url": "https://www.d-brick.com/img/comptoir.jpg",
+   "author": "D-Brick Café",
+   "platform": "site officiel",
+   "retrieved_at": "2026-12-20"
+  },
+  {
+   "n": 2,
+   "r2_key": "cafes/01MA9N5CG07CK9P3DZNRQ6MMPW/2.webp",
+   "source_url": "https://www.d-brick.com/",
+   "image_url": "https://www.d-brick.com/img/vitrine.jpg",
+   "author": "D-Brick Café",
+   "platform": "site officiel",
+   "retrieved_at": "2026-12-20"
+  },
+  {
+   "n": 3,
+   "r2_key": "cafes/01MA9N5CG07CK9P3DZNRQ6MMPW/3.webp",
+   "source_url": "https://www.d-brick.com/",
+   "image_url": "https://www.d-brick.com/img/coin-cafe.jpg",
+   "author": "D-Brick Café",
+   "platform": "site officiel",
+   "retrieved_at": "2026-12-20"
+  },
+  {
+   "n": 4,
+   "r2_key": "cafes/01MA9N5CG07CK9P3DZNRQ6MMPW/4.webp",
+   "source_url": "https://www.d-brick.com/",
+   "image_url": "https://www.d-brick.com/img/mur-sets.jpg",
+   "author": "D-Brick Café",
+   "platform": "site officiel",
+   "retrieved_at": "2026-12-20"
+  },
+  {
+   "n": 5,
+   "r2_key": "cafes/01MA9N5CG07CK9P3DZNRQ6MMPW/5.webp",
+   "source_url": "https://www.d-brick.com/",
+   "image_url": "https://www.d-brick.com/img/douceur.jpg",
    "author": "D-Brick Café",
    "platform": "site officiel",
    "retrieved_at": "2026-12-20"
@@ -224,8 +308,41 @@
  "constantin-cafe-mineurs": [
   {
    "n": 1,
+   "r2_key": "cafes/01MA9N5CG0MESDZ7VD27ZWNRDH/2.webp",
+   "source_url": "https://www.instagram.com/p/CkoZaegNsjM/",
+   "author": "@constantin.cafe",
+   "platform": "Instagram",
+   "retrieved_at": "2026-12-20",
+   "cover": true
+  },
+  {
+   "n": 2,
    "r2_key": "cafes/01MA9N5CG0MESDZ7VD27ZWNRDH/1.webp",
    "source_url": "https://www.instagram.com/p/C8SIlnOtOlj/",
+   "author": "@constantin.cafe",
+   "platform": "Instagram",
+   "retrieved_at": "2026-12-20"
+  },
+  {
+   "n": 3,
+   "r2_key": "cafes/01MA9N5CG0MESDZ7VD27ZWNRDH/3.webp",
+   "source_url": "https://www.instagram.com/p/CjNB7gntUb0/",
+   "author": "@constantin.cafe",
+   "platform": "Instagram",
+   "retrieved_at": "2026-12-20"
+  },
+  {
+   "n": 4,
+   "r2_key": "cafes/01MA9N5CG0MESDZ7VD27ZWNRDH/4.webp",
+   "source_url": "https://www.instagram.com/p/Cl9LZqkNX9o/",
+   "author": "@constantin.cafe",
+   "platform": "Instagram",
+   "retrieved_at": "2026-12-20"
+  },
+  {
+   "n": 5,
+   "r2_key": "cafes/01MA9N5CG0MESDZ7VD27ZWNRDH/5.webp",
+   "source_url": "https://www.instagram.com/p/CjAQI9QtGxH/",
    "author": "@constantin.cafe",
    "platform": "Instagram",
    "retrieved_at": "2026-12-20"
@@ -295,6 +412,15 @@
  "sams-coffee-house": [
   {
    "n": 1,
+   "r2_key": "cafes/01MA9N5CG053GFE7V0Z6W4RTHT/3.webp",
+   "source_url": "https://www.instagram.com/p/DeWX8aDOQTP/",
+   "author": "@sams.coffeehouse",
+   "platform": "Instagram",
+   "retrieved_at": "2026-12-20",
+   "cover": true
+  },
+  {
+   "n": 2,
    "r2_key": "cafes/01MA9N5CG053GFE7V0Z6W4RTHT/1.webp",
    "source_url": "https://www.instagram.com/p/Df9ankYDivQ/",
    "author": "@sams.coffeehouse",
@@ -302,9 +428,17 @@
    "retrieved_at": "2026-12-20"
   },
   {
-   "n": 2,
+   "n": 3,
    "r2_key": "cafes/01MA9N5CG053GFE7V0Z6W4RTHT/2.webp",
    "source_url": "https://www.instagram.com/p/DecEWZqiCCW/",
+   "author": "@sams.coffeehouse",
+   "platform": "Instagram",
+   "retrieved_at": "2026-12-20"
+  },
+  {
+   "n": 4,
+   "r2_key": "cafes/01MA9N5CG053GFE7V0Z6W4RTHT/4.webp",
+   "source_url": "https://www.instagram.com/p/Dd1-rHAuLAr/",
    "author": "@sams.coffeehouse",
    "platform": "Instagram",
    "retrieved_at": "2026-12-20"
@@ -424,6 +558,22 @@
    "author": "@balio.cafe",
    "platform": "Instagram",
    "retrieved_at": "2026-12-20"
+  },
+  {
+   "n": 2,
+   "r2_key": "cafes/01MA9N5CG06NRZFZ3GWZXPXQKF/2.webp",
+   "source_url": "https://www.instagram.com/p/DfkoZzIAFiP/",
+   "author": "@balio.cafe",
+   "platform": "Instagram",
+   "retrieved_at": "2026-12-20"
+  },
+  {
+   "n": 3,
+   "r2_key": "cafes/01MA9N5CG06NRZFZ3GWZXPXQKF/3.webp",
+   "source_url": "https://www.instagram.com/p/DdE-pwaAlVj/",
+   "author": "@balio.cafe",
+   "platform": "Instagram",
+   "retrieved_at": "2026-12-20"
   }
  ],
  "posi-liege": [
@@ -439,6 +589,14 @@
    "n": 2,
    "r2_key": "cafes/01MA9N5CG07YP56GB999BK8GVF/2.webp",
    "source_url": "https://www.instagram.com/p/Dg2H2jMASmJ/",
+   "author": "@posi.liege",
+   "platform": "Instagram",
+   "retrieved_at": "2026-12-20"
+  },
+  {
+   "n": 3,
+   "r2_key": "cafes/01MA9N5CG07YP56GB999BK8GVF/3.webp",
+   "source_url": "https://www.instagram.com/p/DhLQ1opg-1r/",
    "author": "@posi.liege",
    "platform": "Instagram",
    "retrieved_at": "2026-12-20"
@@ -458,6 +616,30 @@
    "r2_key": "cafes/01MA9N5CG0SMNM0SEDZ239PPND/2.webp",
    "source_url": "https://www.instagram.com/p/DfZWGFktm95/",
    "author": "@latorrefactory",
+   "platform": "Instagram",
+   "retrieved_at": "2026-12-20"
+  },
+  {
+   "n": 3,
+   "r2_key": "cafes/01MA9N5CG0SMNM0SEDZ239PPND/3.webp",
+   "source_url": "https://www.instagram.com/p/De9q3NXulxL/",
+   "author": "@torrefactory",
+   "platform": "Instagram",
+   "retrieved_at": "2026-12-20"
+  },
+  {
+   "n": 4,
+   "r2_key": "cafes/01MA9N5CG0SMNM0SEDZ239PPND/4.webp",
+   "source_url": "https://www.instagram.com/p/DeRhnHLOxr7/",
+   "author": "@torrefactory",
+   "platform": "Instagram",
+   "retrieved_at": "2026-12-20"
+  },
+  {
+   "n": 5,
+   "r2_key": "cafes/01MA9N5CG0SMNM0SEDZ239PPND/5.webp",
+   "source_url": "https://www.instagram.com/p/Dd-_qMwuScs/",
+   "author": "@torrefactory",
    "platform": "Instagram",
    "retrieved_at": "2026-12-20"
   }
@@ -504,6 +686,30 @@
    "author": "@8grams.store",
    "platform": "Instagram",
    "retrieved_at": "2026-12-20"
+  },
+  {
+   "n": 2,
+   "r2_key": "cafes/01MA9N5CG0D4TBRYV3KJF0Y3E6/2.webp",
+   "source_url": "https://www.instagram.com/p/DGGcRnnNVFl/",
+   "author": "@8grams.store",
+   "platform": "Instagram",
+   "retrieved_at": "2026-12-20"
+  },
+  {
+   "n": 3,
+   "r2_key": "cafes/01MA9N5CG0D4TBRYV3KJF0Y3E6/3.webp",
+   "source_url": "https://www.instagram.com/p/C9sLtd1NLog/",
+   "author": "@8grams.store",
+   "platform": "Instagram",
+   "retrieved_at": "2026-12-20"
+  },
+  {
+   "n": 4,
+   "r2_key": "cafes/01MA9N5CG0D4TBRYV3KJF0Y3E6/4.webp",
+   "source_url": "https://www.instagram.com/p/DDb1vhjuEFB/",
+   "author": "@8grams.store",
+   "platform": "Instagram",
+   "retrieved_at": "2026-12-20"
   }
  ],
  "joie-social-club": [
@@ -536,6 +742,15 @@
  "theorie-liege": [
   {
    "n": 1,
+   "r2_key": "cafes/01MA9N5CG005JDV0H1PMTK1DAQ/3.webp",
+   "source_url": "https://www.instagram.com/p/DbEKrzIF-oE/",
+   "author": "@theorie_liege",
+   "platform": "Instagram",
+   "retrieved_at": "2026-12-20",
+   "cover": true
+  },
+  {
+   "n": 2,
    "r2_key": "cafes/01MA9N5CG005JDV0H1PMTK1DAQ/1.webp",
    "source_url": "https://www.instagram.com/p/DetpaxWJGGd/",
    "author": "@theorie_liege",
@@ -543,7 +758,7 @@
    "retrieved_at": "2026-12-20"
   },
   {
-   "n": 2,
+   "n": 3,
    "r2_key": "cafes/01MA9N5CG005JDV0H1PMTK1DAQ/2.webp",
    "source_url": "https://www.instagram.com/p/Df7DGF5ht5t/",
    "author": "@theorie_liege",
@@ -590,6 +805,14 @@
    "n": 2,
    "r2_key": "cafes/01MA9N5CG01PNTCWHF72HWAX4K/2.webp",
    "source_url": "https://www.instagram.com/p/DF96JJ4saLm/",
+   "author": "@cafepersonaliege",
+   "platform": "Instagram",
+   "retrieved_at": "2026-12-20"
+  },
+  {
+   "n": 3,
+   "r2_key": "cafes/01MA9N5CG01PNTCWHF72HWAX4K/3.webp",
+   "source_url": "https://www.instagram.com/p/C6Osmyasxlh/",
    "author": "@cafepersonaliege",
    "platform": "Instagram",
    "retrieved_at": "2026-12-20"
@@ -653,6 +876,349 @@
    "r2_key": "cafes/01MA9N5CG03G2W672KD7WAGJPV/3.webp",
    "source_url": "https://www.instagram.com/p/DhFmuyClic2/",
    "author": "@yoshclub",
+   "platform": "Instagram",
+   "retrieved_at": "2026-12-20"
+  }
+ ],
+ "constantin-cafe-cathedrale": [
+  {
+   "n": 1,
+   "r2_key": "cafes/01MA9N5CG0MJ0GNR7TARBT38V4/1.webp",
+   "source_url": "https://www.instagram.com/p/DdUSXE3Mbpg/",
+   "author": "@constantin.cafe",
+   "platform": "Instagram",
+   "retrieved_at": "2026-12-20"
+  },
+  {
+   "n": 2,
+   "r2_key": "cafes/01MA9N5CG0MJ0GNR7TARBT38V4/2.webp",
+   "source_url": "https://www.instagram.com/p/DTdjOfYjBuE/",
+   "author": "@constantin.cafe",
+   "platform": "Instagram",
+   "retrieved_at": "2026-12-20"
+  },
+  {
+   "n": 3,
+   "r2_key": "cafes/01MA9N5CG0MJ0GNR7TARBT38V4/3.webp",
+   "source_url": "https://www.instagram.com/p/DLfju79t3XH/",
+   "author": "@constantin.cafe",
+   "platform": "Instagram",
+   "retrieved_at": "2026-12-20"
+  },
+  {
+   "n": 4,
+   "r2_key": "cafes/01MA9N5CG0MJ0GNR7TARBT38V4/4.webp",
+   "source_url": "https://www.instagram.com/p/Cja2GpZtRgL/",
+   "author": "@constantin.cafe",
+   "platform": "Instagram",
+   "retrieved_at": "2026-12-20"
+  }
+ ],
+ "les-cafes-meers": [
+  {
+   "n": 1,
+   "r2_key": "cafes/01MA9N5CG078CGWJPFS5KHP9VG/1.webp",
+   "source_url": "https://www.instagram.com/p/DebaHAiM3To/",
+   "author": "@lescafesmeers",
+   "platform": "Instagram",
+   "retrieved_at": "2026-12-20"
+  },
+  {
+   "n": 2,
+   "r2_key": "cafes/01MA9N5CG078CGWJPFS5KHP9VG/2.webp",
+   "source_url": "https://www.instagram.com/p/DaPwYDqDEoh/",
+   "author": "@lescafesmeers",
+   "platform": "Instagram",
+   "retrieved_at": "2026-12-20"
+  },
+  {
+   "n": 3,
+   "r2_key": "cafes/01MA9N5CG078CGWJPFS5KHP9VG/3.webp",
+   "source_url": "https://www.instagram.com/p/DYmt7yhDHPf/",
+   "author": "@lescafesmeers",
+   "platform": "Instagram",
+   "retrieved_at": "2026-12-20"
+  },
+  {
+   "n": 4,
+   "r2_key": "cafes/01MA9N5CG078CGWJPFS5KHP9VG/4.webp",
+   "source_url": "https://www.instagram.com/p/DSAW-zxDOXY/",
+   "author": "@lescafesmeers",
+   "platform": "Instagram",
+   "retrieved_at": "2026-12-20"
+  }
+ ],
+ "les-cafes-meers-adalbert": [
+  {
+   "n": 1,
+   "r2_key": "cafes/01MA9N5CG0DYY1MSSSBYNYJM9E/1.webp",
+   "source_url": "https://www.instagram.com/p/DZzBWwtM6dR/",
+   "author": "@lescafesmeers",
+   "platform": "Instagram",
+   "retrieved_at": "2026-12-20"
+  },
+  {
+   "n": 2,
+   "r2_key": "cafes/01MA9N5CG0DYY1MSSSBYNYJM9E/2.webp",
+   "source_url": "https://www.instagram.com/p/DZCYeuGDFeU/",
+   "author": "@lescafesmeers",
+   "platform": "Instagram",
+   "retrieved_at": "2026-12-20"
+  },
+  {
+   "n": 3,
+   "r2_key": "cafes/01MA9N5CG0DYY1MSSSBYNYJM9E/3.webp",
+   "source_url": "https://www.instagram.com/p/DX7KO95CBds/",
+   "author": "@lescafesmeers",
+   "platform": "Instagram",
+   "retrieved_at": "2026-12-20"
+  }
+ ],
+ "kawa-liege": [
+  {
+   "n": 1,
+   "r2_key": "cafes/01MA9N5CG0EA0H379002JD58Y3/1.webp",
+   "source_url": "https://www.instagram.com/p/Dg-SIW1syn5/",
+   "author": "@kawa.liege",
+   "platform": "Instagram",
+   "retrieved_at": "2026-12-20",
+   "cover": true
+  },
+  {
+   "n": 2,
+   "r2_key": "cafes/01MA9N5CG0EA0H379002JD58Y3/2.webp",
+   "source_url": "https://www.instagram.com/p/DdlNLfhMSDQ/",
+   "author": "@kawa.liege",
+   "platform": "Instagram",
+   "retrieved_at": "2026-12-20"
+  },
+  {
+   "n": 3,
+   "r2_key": "cafes/01MA9N5CG0EA0H379002JD58Y3/3.webp",
+   "source_url": "https://www.instagram.com/p/DbaUuJjMlat/",
+   "author": "@kawa.liege",
+   "platform": "Instagram",
+   "retrieved_at": "2026-12-20"
+  },
+  {
+   "n": 4,
+   "r2_key": "cafes/01MA9N5CG0EA0H379002JD58Y3/4.webp",
+   "source_url": "https://www.instagram.com/p/DafK7YBsuyR/",
+   "author": "@kawa.liege",
+   "platform": "Instagram",
+   "retrieved_at": "2026-12-20"
+  },
+  {
+   "n": 5,
+   "r2_key": "cafes/01MA9N5CG0EA0H379002JD58Y3/5.webp",
+   "source_url": "https://www.instagram.com/p/Dcs7r8tDKAO/",
+   "author": "@kawa.liege",
+   "platform": "Instagram",
+   "retrieved_at": "2026-12-20"
+  }
+ ],
+ "darius-cafe": [
+  {
+   "n": 1,
+   "r2_key": "cafes/01MA9N5CG0KYA10RYWNNSYASS7/1.webp",
+   "source_url": "https://www.instagram.com/p/Db5javjgPat/",
+   "author": "@darius_cafe",
+   "platform": "Instagram",
+   "retrieved_at": "2026-12-20",
+   "cover": true
+  },
+  {
+   "n": 2,
+   "r2_key": "cafes/01MA9N5CG0KYA10RYWNNSYASS7/2.webp",
+   "source_url": "https://www.instagram.com/p/DguUR8iIxEA/",
+   "author": "@darius_cafe",
+   "platform": "Instagram",
+   "retrieved_at": "2026-12-20"
+  },
+  {
+   "n": 3,
+   "r2_key": "cafes/01MA9N5CG0KYA10RYWNNSYASS7/3.webp",
+   "source_url": "https://www.instagram.com/p/Deti-yLglwe/",
+   "author": "@darius_cafe",
+   "platform": "Instagram",
+   "retrieved_at": "2026-12-20"
+  },
+  {
+   "n": 4,
+   "r2_key": "cafes/01MA9N5CG0KYA10RYWNNSYASS7/4.webp",
+   "source_url": "https://www.instagram.com/p/DdGyI5KAARL/",
+   "author": "@darius_cafe",
+   "platform": "Instagram",
+   "retrieved_at": "2026-12-20"
+  },
+  {
+   "n": 5,
+   "r2_key": "cafes/01MA9N5CG0KYA10RYWNNSYASS7/5.webp",
+   "source_url": "https://www.instagram.com/p/DgKS93eRIpV/",
+   "author": "@darius_cafe",
+   "platform": "Instagram",
+   "retrieved_at": "2026-12-20"
+  }
+ ],
+ "le-cappuccino-1971": [
+  {
+   "n": 1,
+   "r2_key": "cafes/01MA9N5CG0ZP92A3X6XSTYRWG0/1.webp",
+   "source_url": "https://www.instagram.com/p/DV1E2B3jPGr/",
+   "author": "@le.cappuccino.1971",
+   "platform": "Instagram",
+   "retrieved_at": "2026-12-20"
+  },
+  {
+   "n": 2,
+   "r2_key": "cafes/01MA9N5CG0ZP92A3X6XSTYRWG0/2.webp",
+   "source_url": "https://www.instagram.com/p/DYUoOOIDE1-/",
+   "author": "@le.cappuccino.1971",
+   "platform": "Instagram",
+   "retrieved_at": "2026-12-20"
+  },
+  {
+   "n": 3,
+   "r2_key": "cafes/01MA9N5CG0ZP92A3X6XSTYRWG0/3.webp",
+   "source_url": "https://www.instagram.com/p/DRM2imYjHNX/",
+   "author": "@le.cappuccino.1971",
+   "platform": "Instagram",
+   "retrieved_at": "2026-12-20"
+  },
+  {
+   "n": 4,
+   "r2_key": "cafes/01MA9N5CG0ZP92A3X6XSTYRWG0/4.webp",
+   "source_url": "https://www.instagram.com/p/DWT8Xq1DK1Q/",
+   "author": "@le.cappuccino.1971",
+   "platform": "Instagram",
+   "retrieved_at": "2026-12-20"
+  },
+  {
+   "n": 5,
+   "r2_key": "cafes/01MA9N5CG0ZP92A3X6XSTYRWG0/5.webp",
+   "source_url": "https://www.instagram.com/p/DbAqwXHDOaW/",
+   "author": "@le.cappuccino.1971",
+   "platform": "Instagram",
+   "retrieved_at": "2026-12-20"
+  }
+ ],
+ "balio-cafe-hors-chateau": [
+  {
+   "n": 1,
+   "r2_key": "cafes/01MA9N5CG01MHFAWSNB4A8MYF9/1.webp",
+   "source_url": "https://www.instagram.com/p/Daw28c4Nxt8/",
+   "author": "@balio.cafe",
+   "platform": "Instagram",
+   "retrieved_at": "2026-12-20",
+   "cover": true
+  },
+  {
+   "n": 2,
+   "r2_key": "cafes/01MA9N5CG01MHFAWSNB4A8MYF9/2.webp",
+   "source_url": "https://www.instagram.com/p/DcneKp7NjcE/",
+   "author": "@balio.cafe",
+   "platform": "Instagram",
+   "retrieved_at": "2026-12-20"
+  },
+  {
+   "n": 3,
+   "r2_key": "cafes/01MA9N5CG01MHFAWSNB4A8MYF9/3.webp",
+   "source_url": "https://www.instagram.com/p/DZ-jilNgxnt/",
+   "author": "@balio.cafe",
+   "platform": "Instagram",
+   "retrieved_at": "2026-12-20"
+  }
+ ],
+ "punch-liege": [
+  {
+   "n": 1,
+   "r2_key": "cafes/01MA9N5CG0MF64QPTSJBBK526E/1.webp",
+   "source_url": "https://www.instagram.com/p/DfMmcLikZLc/",
+   "author": "@punchliege",
+   "platform": "Instagram",
+   "retrieved_at": "2026-12-20"
+  },
+  {
+   "n": 2,
+   "r2_key": "cafes/01MA9N5CG0MF64QPTSJBBK526E/2.webp",
+   "source_url": "https://www.instagram.com/p/De1B0MYlhbm/",
+   "author": "@punchliege",
+   "platform": "Instagram",
+   "retrieved_at": "2026-12-20"
+  },
+  {
+   "n": 3,
+   "r2_key": "cafes/01MA9N5CG0MF64QPTSJBBK526E/3.webp",
+   "source_url": "https://www.instagram.com/p/Deq5J7BkYY-/",
+   "author": "@punchliege",
+   "platform": "Instagram",
+   "retrieved_at": "2026-12-20"
+  },
+  {
+   "n": 4,
+   "r2_key": "cafes/01MA9N5CG0MF64QPTSJBBK526E/4.webp",
+   "source_url": "https://www.instagram.com/p/DgzpNiahvYY/",
+   "author": "@punchliege",
+   "platform": "Instagram",
+   "retrieved_at": "2026-12-20"
+  }
+ ],
+ "corta-coffee": [
+  {
+   "n": 1,
+   "r2_key": "cafes/01MA9N5CG0K1M2JYVND34XCJ36/1.webp",
+   "source_url": "https://www.instagram.com/p/DRWriAxCIVI/",
+   "author": "@corta.coffee_liege",
+   "platform": "Instagram",
+   "retrieved_at": "2026-12-20"
+  },
+  {
+   "n": 2,
+   "r2_key": "cafes/01MA9N5CG0K1M2JYVND34XCJ36/2.webp",
+   "source_url": "https://www.instagram.com/p/DDE7ZYrIz3w/",
+   "author": "@corta.coffee_liege",
+   "platform": "Instagram",
+   "retrieved_at": "2026-12-20"
+  },
+  {
+   "n": 3,
+   "r2_key": "cafes/01MA9N5CG0K1M2JYVND34XCJ36/3.webp",
+   "source_url": "https://www.instagram.com/p/DBYvJQOIH8t/",
+   "author": "@corta.coffee_liege",
+   "platform": "Instagram",
+   "retrieved_at": "2026-12-20"
+  }
+ ],
+ "bash-o-matcha-studio": [
+  {
+   "n": 1,
+   "r2_key": "cafes/01MA9N5CG07TR96TYR5D7GMZTN/1.webp",
+   "source_url": "https://www.instagram.com/p/DhJAuk5lTzB/",
+   "author": "@basho.matcha",
+   "platform": "Instagram",
+   "retrieved_at": "2026-12-20"
+  },
+  {
+   "n": 2,
+   "r2_key": "cafes/01MA9N5CG07TR96TYR5D7GMZTN/2.webp",
+   "source_url": "https://www.instagram.com/p/DfwlarEv8Pi/",
+   "author": "@basho.matcha",
+   "platform": "Instagram",
+   "retrieved_at": "2026-12-20"
+  },
+  {
+   "n": 3,
+   "r2_key": "cafes/01MA9N5CG07TR96TYR5D7GMZTN/3.webp",
+   "source_url": "https://www.instagram.com/p/DfT2LOGsXZV/",
+   "author": "@basho.matcha",
+   "platform": "Instagram",
+   "retrieved_at": "2026-12-20"
+  },
+  {
+   "n": 4,
+   "r2_key": "cafes/01MA9N5CG07TR96TYR5D7GMZTN/4.webp",
+   "source_url": "https://www.instagram.com/p/DdWQj9Si6Ke/",
+   "author": "@basho.matcha",
    "platform": "Instagram",
    "retrieved_at": "2026-12-20"
   }
