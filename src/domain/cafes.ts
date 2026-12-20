@@ -1,7 +1,7 @@
 // Requêtes publiques : villes et cafés visibles. Aucune donnée Google ici.
 import { and, asc, eq, inArray } from 'drizzle-orm';
 import type { Db } from '../db/client';
-import { cafeMedia, cafes, cities, countries, fieldSources, openingExceptions, openingHours, placeLinks, visits } from '../db/schema';
+import { type CafeMenu, cafeMedia, cafes, cities, countries, fieldSources, openingExceptions, openingHours, placeLinks, visits } from '../db/schema';
 
 /** Statuts listés (guide, explore, API). Une fiche `closed` reste consultable par URL mais sort des listes. */
 export const LISTED_STATUS = ['published', 'temp_closed'] as const;
@@ -22,7 +22,7 @@ export interface CafeSummary {
 
 export interface CafeDetail extends CafeSummary {
   website: string | null; instagram: string | null; facebook: string | null; phone: string | null;
-  priceNote: string | null; editorialFr: string | null; editorialAuthor: string | null;
+  priceNote: string | null; editorialFr: string | null; editorialAuthor: string | null; menu: CafeMenu | null;
   coordsSource: string | null; verifiedAt: Date | null; updatedAt: Date;
   photos: Photo[];
   hours: { weekday: number; opens: string; closes: string }[];
@@ -109,7 +109,7 @@ export function listCities(db: Db) {
 export async function getCafe(db: Db, citySlug: string, cafeSlug: string): Promise<CafeDetail | null> {
   const r = await db.select({
     ...summaryCols, website: cafes.website, instagram: cafes.instagram, facebook: cafes.facebook, phone: cafes.phone,
-    priceNote: cafes.priceNote, editorialFr: cafes.editorialFr, editorialAuthor: cafes.editorialAuthor,
+    priceNote: cafes.priceNote, editorialFr: cafes.editorialFr, editorialAuthor: cafes.editorialAuthor, menu: cafes.menu,
     coordsSource: cafes.coordsSource, updatedAt: cafes.updatedAt,
   }).from(cafes)
     .innerJoin(cities, eq(cities.id, cafes.cityId))

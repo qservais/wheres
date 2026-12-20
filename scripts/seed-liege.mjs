@@ -82,7 +82,7 @@ const insertUnless = (table, row, cond) => {
  * @param opts { media?: Record<slug, {n, r2_key, source_url, author, platform, retrieved_at}[]>, hours?: Record<slug, [number[], string, string][]> }
  * @returns string[] une instruction SQL par élément (sans point-virgule)
  */
-export function buildSeedStatements(candidats, selection, { media = {}, hours = {} } = {}) {
+export function buildSeedStatements(candidats, selection, { media = {}, hours = {}, menus = {} } = {}) {
   const sel = new Set(selection.slugs);
   const toConfirm = new Set(selection.a_confirmer ?? []);
   const countryId = stableId('country:belgique');
@@ -105,7 +105,7 @@ export function buildSeedStatements(candidats, selection, { media = {}, hours = 
       lat: c.lat, lon: c.lon, coords_source: c.source_coords ?? null,
       website: c.site ?? null, instagram: c.instagram ?? null, facebook: c.facebook ?? null, phone: c.telephone ?? null,
       specialties: JSON.stringify(c.specialites.map(prettySpecialty)), tags: JSON.stringify(tagsOf(c)),
-      price_note: null, editorial_fr: c.resume_factuel ?? null, editorial_author: c.resume_factuel ? EDITORIAL_AUTHOR : null,
+      price_note: null, menu: menus[c.slug] ? JSON.stringify(menus[c.slug]) : null, editorial_fr: c.resume_factuel ?? null, editorial_author: c.resume_factuel ? EDITORIAL_AUTHOR : null,
       status: isPub ? 'published' : 'draft',
       // verified_at NULL = « Informations à confirmer » (fiches a_confirmer de la sélection).
       verified_at: toConfirm.has(c.slug) ? null : ms(DAY),
@@ -137,8 +137,8 @@ export function buildSeedStatements(candidats, selection, { media = {}, hours = 
     for (const m of media[c.slug] ?? []) {
       out.push(insert('cafe_media', {
         id: stableId(`media:${m.r2_key}`), cafe_id: id, r2_key: m.r2_key, source_url: m.source_url, author: m.author,
-        platform: m.platform, retrieved_at: ms(m.retrieved_at), alt_fr: `Photo publiée par ${m.author} (${m.platform})`, status: 'active', position: m.n,
-      }) + ' ON CONFLICT(id) DO NOTHING');
+        platform: m.platform, retrieved_at: ms(m.retrieved_at), alt_fr: m.platform === m.author ? `Devanture de ${c.nom}` : `Photo publiée par ${m.author} (${m.platform})`, status: 'active', position: m.n,
+      }) + ' ON CONFLICT(id) DO UPDATE SET position = excluded.position');
     }
   }
 
@@ -167,8 +167,11 @@ async function main() {
   const { _note, ...hours } = await read('horaires.json');
   const mediaPath = path.join(dataDir, 'media.json');
   let media = existsSync(mediaPath) ? await read('media.json') : {};
+  const menus = existsSync(path.join(dataDir, 'menus.json')) ? await read('menus.json') : {};
 
   if (process.argv.includes('--photos')) {
+    // media.json contient des photos ajoutées à la main (Instagram, devantures) : --photos les effacerait.
+    if (existsSync(mediaPath)) throw new Error('media.json existe déjà : --photos le réécrirait. Supprimez-le d’abord si c’est voulu.');
     const sharp = (await import('sharp')).default;
     const tmp = await mkdtemp(path.join(os.tmpdir(), 'wc-photos-'));
     media = {};
@@ -201,7 +204,7 @@ async function main() {
 
   const out = path.join(root, 'migrations/seed/liege.sql');
   await mkdir(path.dirname(out), { recursive: true });
-  await writeFile(out, buildSeedSql(candidats, selection, { media, hours }));
+  await writeFile(out, buildSeedSql(candidats, selection, { media, hours, menus }));
   console.log(`SQL écrit : ${path.relative(root, out)}`);
 }
 

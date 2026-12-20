@@ -1,0 +1,2244 @@
+{
+ "utamu-coffee-n-pastries": {
+  "source_url": "https://utamu.eu/#menu",
+  "source_type": "site",
+  "retrieved_at": "2026-12-20",
+  "sections": [
+   {
+    "name": "Our Signature",
+    "items": [
+     {
+      "name": "Utamu Discovery",
+      "price": 7,
+      "note": "Africano Latte or Batch Brew · Amandazi"
+     },
+     {
+      "name": "Africano",
+      "price": 4.8,
+      "note": "Ginger-based coffee creation · East African single origin"
+     },
+     {
+      "name": "Africano Latte",
+      "price": 5.3,
+      "note": "1 shot · ginger · steamed milk"
+     },
+     {
+      "name": "Iced Africano Latte",
+      "price": 5.5,
+      "note": "Double shot · ginger · cold milk"
+     }
+    ]
+   },
+   {
+    "name": "Coffee",
+    "items": [
+     {
+      "name": "Espresso — Blend",
+      "price": 3.3,
+      "note": null
+     },
+     {
+      "name": "Espresso — Single Origin",
+      "price": 3.7,
+      "note": null
+     },
+     {
+      "name": "Long Black",
+      "price": 3.6,
+      "note": "Double ristretto, hot water"
+     },
+     {
+      "name": "Cappuccino",
+      "price": 4.3,
+      "note": null
+     },
+     {
+      "name": "Flat White",
+      "price": 4.7,
+      "note": null
+     },
+     {
+      "name": "Latte",
+      "price": 4.5,
+      "note": "1 shot, more steamed milk"
+     },
+     {
+      "name": "Cortado",
+      "price": 3.9,
+      "note": null
+     },
+     {
+      "name": "Batch Brew",
+      "price": 5,
+      "note": "East African single origin"
+     },
+     {
+      "name": "Hand Brew",
+      "price": 5.5,
+      "note": "East African single origin"
+     }
+    ]
+   },
+   {
+    "name": "Iced Coffee",
+    "items": [
+     {
+      "name": "Espresso Over Ice",
+      "price": 3.8,
+      "note": "Always double shot"
+     },
+     {
+      "name": "Iced Latte",
+      "price": 5,
+      "note": null
+     },
+     {
+      "name": "Cleared Iced Latte",
+      "price": 6,
+      "note": "vanilla, orange, lemon"
+     }
+    ]
+   },
+   {
+    "name": "Hot Drinks",
+    "items": [
+     {
+      "name": "Chai Latte",
+      "price": 6.5,
+      "note": "Our house-made spice blend"
+     },
+     {
+      "name": "Matcha Latte",
+      "price": 5.5,
+      "note": null
+     },
+     {
+      "name": "Hot Chocolate",
+      "price": 5,
+      "note": "Rich & dark"
+     },
+     {
+      "name": "Tea",
+      "price": 4.5,
+      "note": "On request"
+     }
+    ]
+   },
+   {
+    "name": "Cold Drinks",
+    "items": [
+     {
+      "name": "Agashya Juice",
+      "price": 4.8,
+      "note": "Rwandan passion fruit, sparkling"
+     },
+     {
+      "name": "Kombucha",
+      "price": 5.5,
+      "note": "By Smile"
+     },
+     {
+      "name": "Organic Juice",
+      "price": 4.4,
+      "note": null
+     },
+     {
+      "name": "Homemade Iced Tea",
+      "price": 4.5,
+      "note": null
+     },
+     {
+      "name": "Mineral Water",
+      "price": 3.3,
+      "note": "Still or sparkling"
+     }
+    ]
+   },
+   {
+    "name": "Mocktails & Cocktails",
+    "items": [
+     {
+      "name": "African Bliss",
+      "price": 7,
+      "note": "sans alcool ; version alcoolisée 9,00 €"
+     },
+     {
+      "name": "Ginger Smash",
+      "price": 7,
+      "note": "sans alcool ; version alcoolisée 9,00 €"
+     }
+    ]
+   },
+   {
+    "name": "To Eat · All Homemade",
+    "items": [
+     {
+      "name": "Amandazi",
+      "price": 2.5,
+      "note": "East African doughnut · vanilla, orange blossom"
+     },
+     {
+      "name": "Cinnamon Roll",
+      "price": 4.2,
+      "note": null
+     },
+     {
+      "name": "Cake of the Day",
+      "price": 4.9,
+      "note": "Ask us"
+     },
+     {
+      "name": "Ikijumba Plates",
+      "price": 13.5,
+      "note": "Savoury plates — separate card"
+     }
+    ]
+   },
+   {
+    "name": "Lunch (page Liège)",
+    "items": [
+     {
+      "name": "Ikijumba Végé",
+      "price": 13.5,
+      "note": null
+     },
+     {
+      "name": "Ikijumba Yassa",
+      "price": 14.9,
+      "note": null
+     },
+     {
+      "name": "Ikijumba Saumon",
+      "price": 16.5,
+      "note": null
+     },
+     {
+      "name": "Quiche végé ou quiche poulet",
+      "price": 12.9,
+      "note": null
+     },
+     {
+      "name": "Mafé vegan",
+      "price": 12.9,
+      "note": null
+     }
+    ]
+   },
+   {
+    "name": "Petit-déjeuner Asubuhi (page Liège)",
+    "items": [
+     {
+      "name": "Asubuhi",
+      "price": 5.5,
+      "note": "café et amandazi"
+     },
+     {
+      "name": "Asubuhi Plus",
+      "price": 7.5,
+      "note": "café et cinnamon roll maison"
+     }
+    ]
+   }
+  ]
+ },
+ "le-mog-coffee": {
+  "source_url": "https://mog-coffee.be/menu/",
+  "source_type": "site",
+  "retrieved_at": "2026-12-20",
+  "sections": [
+   {
+    "name": "Cafés",
+    "items": [
+     {
+      "name": "Espresso",
+      "price": 2.5,
+      "note": null
+     },
+     {
+      "name": "Espresso Double",
+      "price": 3.5,
+      "note": null
+     },
+     {
+      "name": "Long Black",
+      "price": 3.2,
+      "note": null
+     },
+     {
+      "name": "Cortado",
+      "price": 3,
+      "note": null
+     },
+     {
+      "name": "LAtte macchiato",
+      "price": 3.5,
+      "note": null
+     },
+     {
+      "name": "Cappucino",
+      "price": 3.5,
+      "note": null
+     },
+     {
+      "name": "Flat white",
+      "price": 4.3,
+      "note": null
+     },
+     {
+      "name": "Extra shot",
+      "price": 0.5,
+      "note": "supplément"
+     },
+     {
+      "name": "Sirop Maison",
+      "price": 1,
+      "note": "supplément, en fonction des saisons"
+     }
+    ]
+   },
+   {
+    "name": "Thés",
+    "items": [
+     {
+      "name": "Les thés verts",
+      "price": 3,
+      "note": "Jasmin - City trip à Marrakech - Délice à la poire"
+     },
+     {
+      "name": "Les thés noir",
+      "price": 3,
+      "note": "Earl Grey - Pomme cannelle - Rêve de Cuba"
+     },
+     {
+      "name": "Les infusions",
+      "price": 3,
+      "note": "Pomme d’Amour - Tropical summer - Lovely sleep"
+     }
+    ]
+   },
+   {
+    "name": "Boissons chaudes",
+    "items": [
+     {
+      "name": "Choco hot",
+      "price": 4.5,
+      "note": null
+     },
+     {
+      "name": "Chaï latte",
+      "price": 4.5,
+      "note": null
+     }
+    ]
+   },
+   {
+    "name": "Smoothies",
+    "items": [
+     {
+      "name": "The MOG",
+      "price": null,
+      "note": "500 ml"
+     },
+     {
+      "name": "The Coffee One",
+      "price": null,
+      "note": "500 ml"
+     },
+     {
+      "name": "MOG Red",
+      "price": null,
+      "note": "500 ml"
+     },
+     {
+      "name": "MOG Sunrise",
+      "price": null,
+      "note": "500 ml ; un prix 5.80 figure sous cet article, attribution incertaine"
+     },
+     {
+      "name": "MOG Matcha",
+      "price": null,
+      "note": "500 ml"
+     }
+    ]
+   },
+   {
+    "name": "Oeufs",
+    "items": [
+     {
+      "name": "Omelette nature",
+      "price": 8,
+      "note": null
+     },
+     {
+      "name": "oeuf au plat",
+      "price": 8,
+      "note": null
+     },
+     {
+      "name": "Omelette bacon",
+      "price": 9.5,
+      "note": null
+     },
+     {
+      "name": "oeufs brouillé",
+      "price": 11,
+      "note": "Oignon, lardons, fromage"
+     }
+    ]
+   },
+   {
+    "name": "Salées",
+    "items": [
+     {
+      "name": "Saumon",
+      "price": 10.5,
+      "note": null
+     },
+     {
+      "name": "guacamole & oeufs",
+      "price": 8.5,
+      "note": null
+     },
+     {
+      "name": "chèvre miel",
+      "price": 10.5,
+      "note": null
+     },
+     {
+      "name": "végé",
+      "price": 8.5,
+      "note": null
+     }
+    ]
+   },
+   {
+    "name": "Pâtisseries",
+    "items": [
+     {
+      "name": "Cookie classique",
+      "price": 3.6,
+      "note": null
+     },
+     {
+      "name": "brownie",
+      "price": 3.6,
+      "note": null
+     },
+     {
+      "name": "Muffin tout chocolat",
+      "price": 4.2,
+      "note": null
+     },
+     {
+      "name": "Financier",
+      "price": 2,
+      "note": null
+     },
+     {
+      "name": "Cake pistache",
+      "price": 4,
+      "note": null
+     }
+    ]
+   }
+  ]
+ },
+ "sams-coffee-house": {
+  "source_url": "https://www.samscoffeehouse.be/wp-content/uploads/2026/05/SAMS_MENU_FR_TMA_2026_Weekday_FR-web.pdf",
+  "source_type": "site",
+  "retrieved_at": "2026-12-20",
+  "sections": [
+   {
+    "name": "Espresso favourites",
+    "items": [
+     {
+      "name": "Espresso",
+      "price": 2.6,
+      "note": "double 3,30 €"
+     },
+     {
+      "name": "Espresso Macchiato",
+      "price": 3,
+      "note": "double 3,70 €"
+     },
+     {
+      "name": "Long Black",
+      "price": 3.5,
+      "note": "double 4,20 €"
+     },
+     {
+      "name": "Americano",
+      "price": 3.6,
+      "note": "double 4,30 €"
+     },
+     {
+      "name": "Cappuccino",
+      "price": 3.7,
+      "note": "double 4,40 €"
+     },
+     {
+      "name": "Flat White",
+      "price": 4,
+      "note": "double uniquement"
+     },
+     {
+      "name": "Latte Macchiato",
+      "price": 4.1,
+      "note": "double 4,80 €"
+     }
+    ]
+   },
+   {
+    "name": "Iced coffee",
+    "items": [
+     {
+      "name": "Café Frappé",
+      "price": 4.6,
+      "note": "double 5,30 €"
+     },
+     {
+      "name": "Iced Coffee",
+      "price": 4.5,
+      "note": "double 5,20 €"
+     }
+    ]
+   },
+   {
+    "name": "Suppléments",
+    "items": [
+     {
+      "name": "+ lait végétal",
+      "price": 0.8,
+      "note": "Tous les cafés sont disponibles en déca"
+     }
+    ]
+   },
+   {
+    "name": "Hot drinks & thés",
+    "items": [
+     {
+      "name": "Hot Chocolate",
+      "price": 3.9,
+      "note": null
+     },
+     {
+      "name": "Chaï Latte",
+      "price": 3.9,
+      "note": null
+     },
+     {
+      "name": "Dirty Chaï Latte",
+      "price": 4.6,
+      "note": null
+     },
+     {
+      "name": "Matcha Latte",
+      "price": 4.9,
+      "note": null
+     },
+     {
+      "name": "Jus de pomme-cannelle chaud",
+      "price": 4,
+      "note": null
+     },
+     {
+      "name": "Thé menthe fraîche",
+      "price": 3.9,
+      "note": null
+     },
+     {
+      "name": "Thé au gingembre frais",
+      "price": 3.9,
+      "note": null
+     },
+     {
+      "name": "Thé noir classique / parfumé",
+      "price": 3.6,
+      "note": null
+     }
+    ]
+   },
+   {
+    "name": "Homemade & boissons froides",
+    "items": [
+     {
+      "name": "Iced Tea",
+      "price": 3.9,
+      "note": null
+     },
+     {
+      "name": "Limonade citron",
+      "price": 4,
+      "note": null
+     },
+     {
+      "name": "Jus de fruits frais",
+      "price": 4.6,
+      "note": null
+     },
+     {
+      "name": "Smoothie fruits rouges - orange",
+      "price": 5,
+      "note": null
+     },
+     {
+      "name": "Limonade Ritchie",
+      "price": 3.9,
+      "note": null
+     },
+     {
+      "name": "Eau plate",
+      "price": 2.7,
+      "note": null
+     }
+    ]
+   },
+   {
+    "name": "Bières, cocktails & vins",
+    "items": [
+     {
+      "name": "Cristal",
+      "price": 3.2,
+      "note": null
+     },
+     {
+      "name": "Apérol Spritz",
+      "price": 8.7,
+      "note": null
+     },
+     {
+      "name": "Vin blanc /0,15l",
+      "price": 5.7,
+      "note": null
+     }
+    ]
+   },
+   {
+    "name": "Breakfast",
+    "items": [
+     {
+      "name": "Le Petit",
+      "price": 12.9,
+      "note": "jusqu'à 11h"
+     },
+     {
+      "name": "Le Grand Salé",
+      "price": 16.9,
+      "note": "jusqu'à 11h"
+     },
+     {
+      "name": "Le Grand Sucré",
+      "price": 16.9,
+      "note": "jusqu'à 11h"
+     }
+    ]
+   },
+   {
+    "name": "Lunch",
+    "items": [
+     {
+      "name": "Soupe du jour + pain et beurre",
+      "price": 7.2,
+      "note": null
+     },
+     {
+      "name": "Toast saumon et avocat",
+      "price": 13.9,
+      "note": null
+     },
+     {
+      "name": "Toast houmous et légumes grillés",
+      "price": 12.9,
+      "note": null
+     },
+     {
+      "name": "Bagel oeuf, bacon et épinards",
+      "price": 12.9,
+      "note": null
+     }
+    ]
+   },
+   {
+    "name": "Pancakes",
+    "items": [
+     {
+      "name": "3 pancakes au sirop d’érable",
+      "price": 7.5,
+      "note": null
+     },
+     {
+      "name": "3 pancakes aux fruits frais",
+      "price": 8.9,
+      "note": null
+     }
+    ]
+   }
+  ]
+ },
+ "get-your-mug-carmes": {
+  "source_url": "https://getyourmugcoffee.com/wp-content/uploads/2026/12/menu_get_your_mug_carmes2.pdf",
+  "source_type": "site",
+  "retrieved_at": "2026-12-20",
+  "sections": [
+   {
+    "name": "Cafés",
+    "items": [
+     {
+      "name": "Espresso",
+      "price": 2.7,
+      "note": null
+     },
+     {
+      "name": "Espresso macchiato",
+      "price": 2.9,
+      "note": null
+     },
+     {
+      "name": "Doppio",
+      "price": 3.2,
+      "note": null
+     },
+     {
+      "name": "Lungo",
+      "price": 2.7,
+      "note": null
+     },
+     {
+      "name": "Cappuccino",
+      "price": 4,
+      "note": null
+     },
+     {
+      "name": "Flat white",
+      "price": 4.6,
+      "note": null
+     },
+     {
+      "name": "Latte macchiato",
+      "price": 4.4,
+      "note": null
+     }
+    ]
+   },
+   {
+    "name": "Cafés signatures",
+    "items": [
+     {
+      "name": "Pumpkin spice latte",
+      "price": 4.8,
+      "note": null
+     },
+     {
+      "name": "Crème brûlée",
+      "price": 4.8,
+      "note": "Cappuccino au caramel et sucre brun caramélisé"
+     },
+     {
+      "name": "Salty cappuccino",
+      "price": 4.6,
+      "note": null
+     },
+     {
+      "name": "Mochaccino",
+      "price": 5,
+      "note": null
+     },
+     {
+      "name": "Caramel macchiato",
+      "price": 5.5,
+      "note": null
+     }
+    ]
+   },
+   {
+    "name": "Thés & matcha",
+    "items": [
+     {
+      "name": "Thés & infusions",
+      "price": 4,
+      "note": "Earl Grey, menthe fraîche, infusion ou jasmin"
+     },
+     {
+      "name": "Chai latte",
+      "price": 4.5,
+      "note": "Dirty + 1 € · Version glacée + 1 €"
+     },
+     {
+      "name": "London’s Fog",
+      "price": 4.6,
+      "note": null
+     },
+     {
+      "name": "Matcha latte",
+      "price": 5,
+      "note": "Nature ou vanille · Version glacée + 1 €"
+     }
+    ]
+   },
+   {
+    "name": "Sans café",
+    "items": [
+     {
+      "name": "Hot choco",
+      "price": 4.8,
+      "note": null
+     },
+     {
+      "name": "Vanilla cream",
+      "price": 3.8,
+      "note": null
+     }
+    ]
+   },
+   {
+    "name": "Cafés glacés",
+    "items": [
+     {
+      "name": "Cold brew",
+      "price": 4.5,
+      "note": null
+     },
+     {
+      "name": "Freddo espresso",
+      "price": 3.8,
+      "note": null
+     },
+     {
+      "name": "Iced latte",
+      "price": 5,
+      "note": "Nature, caramel, vanille, noisette grillée"
+     },
+     {
+      "name": "Frappé",
+      "price": 5,
+      "note": null
+     }
+    ]
+   },
+   {
+    "name": "Matchas glacés & fraîcheur",
+    "items": [
+     {
+      "name": "Matcha lime",
+      "price": 5.5,
+      "note": null
+     },
+     {
+      "name": "Nordic matcha",
+      "price": 6,
+      "note": null
+     }
+    ]
+   },
+   {
+    "name": "Rafraîchissements",
+    "items": [
+     {
+      "name": "Jus Paulette",
+      "price": 4.8,
+      "note": "Jus pressés à froid"
+     },
+     {
+      "name": "Kombucha Rish",
+      "price": 4.5,
+      "note": null
+     },
+     {
+      "name": "Thé glacé maison",
+      "price": 4.5,
+      "note": null
+     },
+     {
+      "name": "Smoothies",
+      "price": 6,
+      "note": "Framboise-mangue ou fraise-banane"
+     }
+    ]
+   },
+   {
+    "name": "Suppléments",
+    "items": [
+     {
+      "name": "Lait végétal ou déca",
+      "price": 0.6,
+      "note": null
+     },
+     {
+      "name": "Crème fraîche, sirop ou shot",
+      "price": 1,
+      "note": null
+     }
+    ]
+   },
+   {
+    "name": "Petit déjeuner",
+    "items": [
+     {
+      "name": "Granola bowl",
+      "price": 8.5,
+      "note": null
+     },
+     {
+      "name": "Toast avocado",
+      "price": 7,
+      "note": null
+     },
+     {
+      "name": "Morning deal",
+      "price": 6.5,
+      "note": "Bagel cream cheese / confiture + café ou thé"
+     }
+    ]
+   },
+   {
+    "name": "Lunch (jusqu’à 14 h 30)",
+    "items": [
+     {
+      "name": "Ham & double cheese",
+      "price": 9,
+      "note": "Cheesy toast"
+     },
+     {
+      "name": "New York",
+      "price": 15,
+      "note": "Bagel saumon fumé, avocat, cream cheese"
+     },
+     {
+      "name": "East Village",
+      "price": 12.5,
+      "note": "Bagel végétarien"
+     }
+    ]
+   },
+   {
+    "name": "Douceurs",
+    "items": [
+     {
+      "name": "Pancakes",
+      "price": 11,
+      "note": null
+     },
+     {
+      "name": "Cookies",
+      "price": 4,
+      "note": null
+     },
+     {
+      "name": "Carrot cake",
+      "price": 4,
+      "note": null
+     },
+     {
+      "name": "Banana bread",
+      "price": 4,
+      "note": null
+     }
+    ]
+   }
+  ]
+ },
+ "get-your-mug-guillemins": {
+  "source_url": "https://getyourmugcoffee.com/wp-content/uploads/2026/12/menu_get_your_mug_guillemins1.pdf",
+  "source_type": "site",
+  "retrieved_at": "2026-12-20",
+  "sections": [
+   {
+    "name": "Cafés",
+    "items": [
+     {
+      "name": "Espresso",
+      "price": 2.7,
+      "note": null
+     },
+     {
+      "name": "Espresso macchiato",
+      "price": 2.9,
+      "note": null
+     },
+     {
+      "name": "Doppio",
+      "price": 3.2,
+      "note": null
+     },
+     {
+      "name": "Lungo",
+      "price": 2.7,
+      "note": null
+     },
+     {
+      "name": "Cappuccino",
+      "price": 4,
+      "note": null
+     },
+     {
+      "name": "Flat white",
+      "price": 4.6,
+      "note": null
+     },
+     {
+      "name": "Latte macchiato",
+      "price": 4.4,
+      "note": null
+     }
+    ]
+   },
+   {
+    "name": "Cafés signatures",
+    "items": [
+     {
+      "name": "Pumpkin spice latte",
+      "price": 4.8,
+      "note": null
+     },
+     {
+      "name": "Crème brûlée",
+      "price": 4.8,
+      "note": null
+     },
+     {
+      "name": "Salty cappuccino",
+      "price": 4.6,
+      "note": null
+     },
+     {
+      "name": "Mochaccino",
+      "price": 5,
+      "note": null
+     },
+     {
+      "name": "Caramel macchiato",
+      "price": 5.5,
+      "note": null
+     }
+    ]
+   },
+   {
+    "name": "Thés & matcha",
+    "items": [
+     {
+      "name": "Thés & infusions",
+      "price": 4,
+      "note": "Earl Grey, menthe fraîche, infusion ou jasmin"
+     },
+     {
+      "name": "Chai latte",
+      "price": 4.5,
+      "note": "Dirty + 1 € · Version glacée + 1 €"
+     },
+     {
+      "name": "London’s Fog",
+      "price": 4.6,
+      "note": null
+     },
+     {
+      "name": "Matcha latte",
+      "price": 5,
+      "note": "Nature ou vanille · Version glacée + 1 €"
+     },
+     {
+      "name": "Hot choco",
+      "price": 4.8,
+      "note": null
+     }
+    ]
+   },
+   {
+    "name": "Cafés glacés",
+    "items": [
+     {
+      "name": "Cold brew",
+      "price": 4.5,
+      "note": null
+     },
+     {
+      "name": "Freddo espresso",
+      "price": 3.8,
+      "note": null
+     },
+     {
+      "name": "Iced americano",
+      "price": 3.8,
+      "note": null
+     },
+     {
+      "name": "Iced latte",
+      "price": 5,
+      "note": "Nature, caramel, vanille, noisette grillée"
+     },
+     {
+      "name": "Frappé",
+      "price": 5,
+      "note": null
+     }
+    ]
+   },
+   {
+    "name": "Rafraîchissements",
+    "items": [
+     {
+      "name": "Jus Paulette",
+      "price": 4.8,
+      "note": "Jus pressés à froid"
+     },
+     {
+      "name": "Kombucha Rish",
+      "price": 4.5,
+      "note": null
+     },
+     {
+      "name": "Thé glacé maison",
+      "price": 4.5,
+      "note": null
+     },
+     {
+      "name": "Smoothies",
+      "price": 6,
+      "note": "Framboise-mangue ou fraise-banane"
+     }
+    ]
+   },
+   {
+    "name": "Suppléments",
+    "items": [
+     {
+      "name": "Lait végétal ou déca",
+      "price": 0.6,
+      "note": null
+     }
+    ]
+   },
+   {
+    "name": "Lunch",
+    "items": [
+     {
+      "name": "Ham & double cheese",
+      "price": 9,
+      "note": "Cheesy toast"
+     },
+     {
+      "name": "Tuna melt",
+      "price": 12,
+      "note": "Cheesy toast"
+     },
+     {
+      "name": "Empire",
+      "price": 12.5,
+      "note": "Bagel"
+     },
+     {
+      "name": "New York",
+      "price": 15,
+      "note": "Bagel"
+     },
+     {
+      "name": "East Village",
+      "price": 12.5,
+      "note": "Bagel, végétarien"
+     },
+     {
+      "name": "The Real One",
+      "price": 6,
+      "note": "Bagel"
+     }
+    ]
+   },
+   {
+    "name": "Petit déjeuner & douceurs",
+    "items": [
+     {
+      "name": "Granola bowl",
+      "price": 8.5,
+      "note": null
+     },
+     {
+      "name": "Toast avocado",
+      "price": 7,
+      "note": null
+     },
+     {
+      "name": "Pancakes",
+      "price": 11,
+      "note": null
+     },
+     {
+      "name": "Cookies",
+      "price": 4,
+      "note": null
+     },
+     {
+      "name": "Carrot cake",
+      "price": 4,
+      "note": null
+     },
+     {
+      "name": "Banana bread",
+      "price": 4,
+      "note": null
+     },
+     {
+      "name": "Cinnamon roll",
+      "price": 3,
+      "note": null
+     }
+    ]
+   }
+  ]
+ },
+ "coffee-club-liege": {
+  "source_url": "https://www.coffee-club.be/web/content/5300?unique=1d4071a2f00d4eff501143749449be12142c730d&download=true",
+  "source_type": "site",
+  "retrieved_at": "2026-12-20",
+  "sections": [
+   {
+    "name": "Hot",
+    "items": [
+     {
+      "name": "Espresso",
+      "price": 2.5,
+      "note": null
+     },
+     {
+      "name": "Double Espresso",
+      "price": 3.5,
+      "note": null
+     },
+     {
+      "name": "Café long",
+      "price": 3,
+      "note": null
+     },
+     {
+      "name": "Cappuccino",
+      "price": 4,
+      "note": null
+     },
+     {
+      "name": "Flat White",
+      "price": 4.5,
+      "note": null
+     },
+     {
+      "name": "Latte Macchiato",
+      "price": 4.5,
+      "note": null
+     },
+     {
+      "name": "Matcha Latte",
+      "price": 4.5,
+      "note": null
+     },
+     {
+      "name": "Chocolat chaud",
+      "price": 3,
+      "note": null
+     },
+     {
+      "name": "Thé noir, thé vert, infusion",
+      "price": 3,
+      "note": null
+     },
+     {
+      "name": "Sirops",
+      "price": 0.5,
+      "note": "caramel, speculoos, vanille, noisette, chocolat"
+     },
+     {
+      "name": "Lait végétal",
+      "price": null,
+      "note": "avoine, coco : pas de suppl."
+     }
+    ]
+   },
+   {
+    "name": "Cold",
+    "items": [
+     {
+      "name": "Iced Latte",
+      "price": 5,
+      "note": null
+     },
+     {
+      "name": "Iced Matcha",
+      "price": 5,
+      "note": null
+     },
+     {
+      "name": "Thé glacé maison",
+      "price": 4.5,
+      "note": "pêche, jasmin, citron"
+     },
+     {
+      "name": "Coca Cola, Coca Cola Zero, Fanta",
+      "price": 3.5,
+      "note": null
+     },
+     {
+      "name": "Eau plate, eau pétillante",
+      "price": 3,
+      "note": null
+     }
+    ]
+   },
+   {
+    "name": "Sandwiches",
+    "items": [
+     {
+      "name": "Classico",
+      "price": 8,
+      "note": "jambon à l’os, fromage, mayo fines herbes, crudités"
+     },
+     {
+      "name": "Ricain",
+      "price": 8,
+      "note": "américain préparation maison, cornichons, pickles d’oignons rouges, salade"
+     },
+     {
+      "name": "Crispy Chicken",
+      "price": 8,
+      "note": null
+     },
+     {
+      "name": "De la Boulette",
+      "price": 8,
+      "note": "boulets liégeois, sauce tartare maison"
+     },
+     {
+      "name": "Luigi",
+      "price": 8,
+      "note": "option végé ; mortadelle, mozzarella, tomates cerise confites, pesto maison, roquette"
+     },
+     {
+      "name": "Club Bacon",
+      "price": 7.5,
+      "note": null
+     },
+     {
+      "name": "Thonique",
+      "price": 7.5,
+      "note": "thon fines herbes, crudités"
+     }
+    ]
+   },
+   {
+    "name": "Sweet",
+    "items": [
+     {
+      "name": "Muffin nature",
+      "price": 3,
+      "note": null
+     },
+     {
+      "name": "Muffin chocolat",
+      "price": 3,
+      "note": null
+     },
+     {
+      "name": "Muffin fruits rouges",
+      "price": 3,
+      "note": null
+     },
+     {
+      "name": "Cookie / Cookie double choc’",
+      "price": 2.5,
+      "note": null
+     }
+    ]
+   }
+  ]
+ },
+ "darius-cafe": {
+  "source_url": "https://www.takeaway.com/be-fr/menu/kraime",
+  "source_type": "livraison",
+  "retrieved_at": "2026-12-20",
+  "sections": [
+   {
+    "name": "Boissons chaudes",
+    "items": [
+     {
+      "name": "Latte macchiato",
+      "price": 4.8,
+      "note": null
+     },
+     {
+      "name": "Matcha latte",
+      "price": 6.5,
+      "note": null
+     },
+     {
+      "name": "Le chocolat chaud maison",
+      "price": 5.4,
+      "note": null
+     },
+     {
+      "name": "Mocaccino",
+      "price": 6,
+      "note": null
+     },
+     {
+      "name": "Latte au curcuma",
+      "price": 6.5,
+      "note": null
+     },
+     {
+      "name": "Latte de betterave",
+      "price": 6.5,
+      "note": null
+     },
+     {
+      "name": "Chaï Tea latte",
+      "price": 5.4,
+      "note": null
+     }
+    ]
+   },
+   {
+    "name": "Boissons fraîches",
+    "items": [
+     {
+      "name": "Latte Glacé",
+      "price": 5.9,
+      "note": null
+     },
+     {
+      "name": "Americano glacé",
+      "price": 5.4,
+      "note": null
+     },
+     {
+      "name": "Café limonade",
+      "price": 5.4,
+      "note": null
+     },
+     {
+      "name": "Thé glacé Chaï",
+      "price": 5.4,
+      "note": null
+     },
+     {
+      "name": "Matcha latte glacé",
+      "price": 6.6,
+      "note": null
+     },
+     {
+      "name": "Jus d'orange pressé",
+      "price": 6.9,
+      "note": null
+     },
+     {
+      "name": "Smoothie aux fruits du jour",
+      "price": 5.9,
+      "note": null
+     },
+     {
+      "name": "Limonade maison du jour",
+      "price": 5.5,
+      "note": null
+     },
+     {
+      "name": "Thé glacé maison du jour",
+      "price": 5.5,
+      "note": null
+     },
+     {
+      "name": "Mocktail Gingembre Citron Vert",
+      "price": 9,
+      "note": null
+     },
+     {
+      "name": "Bouteille de Kombucha Rish du jour",
+      "price": 5.5,
+      "note": null
+     },
+     {
+      "name": "Bouteille d'eau plate",
+      "price": 3,
+      "note": "50 cl"
+     },
+     {
+      "name": "Canette de Coca-Cola zéro",
+      "price": 3.5,
+      "note": "33 cl"
+     }
+    ]
+   },
+   {
+    "name": "Pâtisseries Darius",
+    "items": [
+     {
+      "name": "Cookie chocolat noir fleur de sel",
+      "price": 4,
+      "note": null
+     },
+     {
+      "name": "Cookie surprise du jour",
+      "price": 4.5,
+      "note": null
+     },
+     {
+      "name": "Brownie",
+      "price": 4,
+      "note": null
+     },
+     {
+      "name": "Brookie",
+      "price": 4.5,
+      "note": null
+     },
+     {
+      "name": "Cheesecake aux fruits rouges",
+      "price": 5.5,
+      "note": null
+     },
+     {
+      "name": "Cheesecake au caramel",
+      "price": 5.5,
+      "note": null
+     },
+     {
+      "name": "Carré Magique",
+      "price": 4.5,
+      "note": null
+     },
+     {
+      "name": "Twix maison",
+      "price": 4.5,
+      "note": null
+     },
+     {
+      "name": "Gâteau du jour",
+      "price": 4,
+      "note": null
+     },
+     {
+      "name": "Gâteau aux carottes",
+      "price": 5.5,
+      "note": null
+     }
+    ]
+   }
+  ]
+ },
+ "eggs-belle-ile": {
+  "source_url": "https://www.instagram.com/p/DV8P_rwCXoX/",
+  "source_type": "instagram",
+  "retrieved_at": "2026-12-20",
+  "sections": [
+   {
+    "name": "Boissons",
+    "items": [
+     {
+      "name": "Espresso",
+      "price": null,
+      "note": null
+     },
+     {
+      "name": "Lungo",
+      "price": null,
+      "note": null
+     },
+     {
+      "name": "Americano",
+      "price": null,
+      "note": null
+     },
+     {
+      "name": "Cappuccino",
+      "price": null,
+      "note": null
+     },
+     {
+      "name": "Latte",
+      "price": null,
+      "note": null
+     },
+     {
+      "name": "Flat white",
+      "price": null,
+      "note": null
+     },
+     {
+      "name": "Mocha",
+      "price": null,
+      "note": null
+     },
+     {
+      "name": "Chai latte",
+      "price": null,
+      "note": null
+     },
+     {
+      "name": "Dirty chai",
+      "price": null,
+      "note": null
+     },
+     {
+      "name": "Matcha latte",
+      "price": null,
+      "note": null
+     },
+     {
+      "name": "Golden latte",
+      "price": null,
+      "note": null
+     },
+     {
+      "name": "Thé / infusion",
+      "price": null,
+      "note": null
+     }
+    ]
+   },
+   {
+    "name": "Douceurs",
+    "items": [
+     {
+      "name": "Croissant",
+      "price": null,
+      "note": null
+     },
+     {
+      "name": "Pain au chocolat",
+      "price": null,
+      "note": null
+     },
+     {
+      "name": "Pastéis de nata",
+      "price": null,
+      "note": null
+     },
+     {
+      "name": "Madeleine",
+      "price": null,
+      "note": null
+     },
+     {
+      "name": "Porridge froid",
+      "price": null,
+      "note": null
+     },
+     {
+      "name": "Mousse au chocolat",
+      "price": null,
+      "note": null
+     },
+     {
+      "name": "Ile flottante",
+      "price": null,
+      "note": null
+     },
+     {
+      "name": "Banana bread",
+      "price": null,
+      "note": null
+     },
+     {
+      "name": "Carrot cake",
+      "price": null,
+      "note": null
+     },
+     {
+      "name": "Cake citron pavot",
+      "price": null,
+      "note": null
+     },
+     {
+      "name": "Brownie",
+      "price": null,
+      "note": null
+     }
+    ]
+   }
+  ]
+ },
+ "madame-boverie": {
+  "source_url": "https://www.madameboverie.be/madame-boverie/carte/",
+  "source_type": "site",
+  "retrieved_at": "2026-12-20",
+  "sections": [
+   {
+    "name": "Boissons chaudes",
+    "items": [
+     {
+      "name": "Expresso",
+      "price": 2.8,
+      "note": null
+     },
+     {
+      "name": "Café",
+      "price": 2.8,
+      "note": null
+     },
+     {
+      "name": "Décaféiné",
+      "price": 2.8,
+      "note": null
+     },
+     {
+      "name": "Cappuccino",
+      "price": 4.5,
+      "note": null
+     },
+     {
+      "name": "Café Viennois",
+      "price": 4.5,
+      "note": null
+     },
+     {
+      "name": "Latte Macchiato",
+      "price": 4.5,
+      "note": null
+     },
+     {
+      "name": "Chocolat chaud maison",
+      "price": 4,
+      "note": null
+     },
+     {
+      "name": "Chocolat Viennois",
+      "price": 4.5,
+      "note": null
+     },
+     {
+      "name": "Thé – Harney & Son’s",
+      "price": 4,
+      "note": null
+     }
+    ]
+   },
+   {
+    "name": "Softs & jus",
+    "items": [
+     {
+      "name": "Coca 50 cl",
+      "price": 3.8,
+      "note": null
+     },
+     {
+      "name": "Eau Plate 50 cl",
+      "price": 2.9,
+      "note": null
+     },
+     {
+      "name": "Schweppes",
+      "price": 2.9,
+      "note": null
+     },
+     {
+      "name": "Paola Cola 25 CL",
+      "price": 3,
+      "note": null
+     },
+     {
+      "name": "Orange",
+      "price": 4.5,
+      "note": "jus"
+     },
+     {
+      "name": "Mysmoothie Mango",
+      "price": 4.5,
+      "note": null
+     },
+     {
+      "name": "Lemonaid Ginger",
+      "price": 4.9,
+      "note": null
+     }
+    ]
+   },
+   {
+    "name": "Cocktails, bières & vins",
+    "items": [
+     {
+      "name": "Aperol Spritz",
+      "price": 8,
+      "note": null
+     },
+     {
+      "name": "Spritz 0%",
+      "price": 7,
+      "note": null
+     },
+     {
+      "name": "Curtius (Fût)",
+      "price": 4.5,
+      "note": null
+     },
+     {
+      "name": "Jupiler 25cl (Fût)",
+      "price": 2.5,
+      "note": null
+     },
+     {
+      "name": "Vin blanc (Verre – 1/4 – 1/2)",
+      "price": 4,
+      "note": "verre 4,00 € · 1/4 8,00 € · 1/2 16,00 €"
+     }
+    ]
+   },
+   {
+    "name": "Pistolets",
+    "items": [
+     {
+      "name": "Dagobert 1pc / 2pcs",
+      "price": 4,
+      "note": "1 pc à emporter ; 2 pcs 7,00 € ; sur place 4,50 € / 7,50 €"
+     },
+     {
+      "name": "Jambon Italien (1pc / 2pcs)",
+      "price": 4,
+      "note": "1 pc à emporter ; 2 pcs 7,00 € ; sur place 4,50 € / 7,50 €"
+     },
+     {
+      "name": "Fromage d’Abbaye (1pc / 2 pcs)",
+      "price": 5,
+      "note": "1 pc à emporter ; 2 pcs 8,00 € ; sur place 6,00 € / 9,00 €"
+     },
+     {
+      "name": "Crevettes grises & écrevisses (1pc / 2 pcs)",
+      "price": 5,
+      "note": "1 pc à emporter ; 2 pcs 8,00 € ; sur place 6,00 € / 9,00 €"
+     }
+    ]
+   },
+   {
+    "name": "Salades & plats chauds",
+    "items": [
+     {
+      "name": "Salade César",
+      "price": 16,
+      "note": null
+     },
+     {
+      "name": "Salade Caprese",
+      "price": 16,
+      "note": null
+     },
+     {
+      "name": "Salade de Chèvre",
+      "price": 16,
+      "note": null
+     },
+     {
+      "name": "Potage du jour",
+      "price": 6,
+      "note": "Servi avec du pain"
+     },
+     {
+      "name": "Croque Monsieur",
+      "price": 13,
+      "note": "Servi avec Salade"
+     },
+     {
+      "name": "Quiche du jour",
+      "price": 9.5,
+      "note": "Servi avec Salade"
+     }
+    ]
+   },
+   {
+    "name": "Desserts",
+    "items": [
+     {
+      "name": "Tartes du jour 1/8",
+      "price": 4.5,
+      "note": null
+     },
+     {
+      "name": "Tiramisu",
+      "price": 7,
+      "note": null
+     },
+     {
+      "name": "Cookies",
+      "price": 4,
+      "note": null
+     },
+     {
+      "name": "Gaufre de Liège",
+      "price": 4,
+      "note": null
+     },
+     {
+      "name": "Muffins",
+      "price": 3.5,
+      "note": null
+     }
+    ]
+   }
+  ]
+ },
+ "d-brick-cafe": {
+  "source_url": "https://www.d-brick.com/cafe/",
+  "source_type": "site",
+  "retrieved_at": "2026-12-20",
+  "sections": [
+   {
+    "name": "Cafés et boissons chaudes",
+    "items": [
+     {
+      "name": "Espresso",
+      "price": 2.6,
+      "note": null
+     },
+     {
+      "name": "Lungo",
+      "price": 2.8,
+      "note": null
+     },
+     {
+      "name": "Caffè macchiato",
+      "price": 2.9,
+      "note": null
+     },
+     {
+      "name": "Latte macchiato",
+      "price": 3,
+      "note": null
+     },
+     {
+      "name": "Doppio",
+      "price": 3.3,
+      "note": null
+     },
+     {
+      "name": "Cappuccino",
+      "price": 3.3,
+      "note": null
+     },
+     {
+      "name": "Café pistache / noisette",
+      "price": 3.5,
+      "note": null
+     },
+     {
+      "name": "Cappuccino pistache / noisette",
+      "price": 4,
+      "note": null
+     },
+     {
+      "name": "Chocolat chaud",
+      "price": 3.2,
+      "note": null
+     }
+    ]
+   },
+   {
+    "name": "Boissons froides",
+    "items": [
+     {
+      "name": "Eau 0,5 L",
+      "price": 2.6,
+      "note": null
+     },
+     {
+      "name": "Thé glacé",
+      "price": 2.8,
+      "note": null
+     },
+     {
+      "name": "Jus de fruit",
+      "price": 2.9,
+      "note": null
+     },
+     {
+      "name": "Soft drinks 0,33 L",
+      "price": 3,
+      "note": null
+     },
+     {
+      "name": "Estathé",
+      "price": 3.2,
+      "note": null
+     },
+     {
+      "name": "Ice coffee",
+      "price": 3.2,
+      "note": null
+     },
+     {
+      "name": "Ice macchiato / latte",
+      "price": 3.3,
+      "note": null
+     },
+     {
+      "name": "Ice coffee pistache / noisette",
+      "price": 3.9,
+      "note": null
+     },
+     {
+      "name": "Cappuccino frappé",
+      "price": 3.7,
+      "note": null
+     },
+     {
+      "name": "Frappé pistache / noisette",
+      "price": 4.4,
+      "note": null
+     }
+    ]
+   },
+   {
+    "name": "Douceurs & salé",
+    "items": [
+     {
+      "name": "Biscuits du jour (2)",
+      "price": 1.5,
+      "note": "Selon la disponibilité du jour"
+     },
+     {
+      "name": "Cookie",
+      "price": 2,
+      "note": null
+     },
+     {
+      "name": "Gaufrette",
+      "price": 2.2,
+      "note": null
+     },
+     {
+      "name": "Biscuit sicilien / beignet belge",
+      "price": 2.5,
+      "note": null
+     },
+     {
+      "name": "Gaufrette pistache / noisette",
+      "price": 2.9,
+      "note": null
+     },
+     {
+      "name": "Muffin",
+      "price": 3,
+      "note": null
+     },
+     {
+      "name": "Gâteau du jour",
+      "price": 3.2,
+      "note": null
+     },
+     {
+      "name": "Gâteau pistache / noisette",
+      "price": 3.9,
+      "note": null
+     },
+     {
+      "name": "Panini aux boulettes d'aubergines",
+      "price": 6.5,
+      "note": null
+     },
+     {
+      "name": "Assiette sicilienne salée",
+      "price": 8,
+      "note": null
+     }
+    ]
+   }
+  ]
+ },
+ "the-coffee-liege-yosh-club": {
+  "source_url": "https://thecoffee.jp/shortcut/belgium/liege/the-coffee-liege/menu",
+  "source_type": "site",
+  "retrieved_at": "2026-12-20",
+  "sections": [
+   {
+    "name": "Puristes chauds",
+    "items": [
+     {
+      "name": "Pure Black (single shot - 18 ml)",
+      "price": 2.5,
+      "note": null
+     },
+     {
+      "name": "Pure Black (Double Shot - 36 ml)",
+      "price": 3.2,
+      "note": null
+     },
+     {
+      "name": "Americano",
+      "price": 3.2,
+      "note": "160 ml"
+     },
+     {
+      "name": "True White",
+      "price": 4.2,
+      "note": "230 ml"
+     },
+     {
+      "name": "Spanish Latte",
+      "price": 5.2,
+      "note": "230 ml"
+     },
+     {
+      "name": "Matcha Latte",
+      "price": 5,
+      "note": "230 ml"
+     },
+     {
+      "name": "Chai Latte",
+      "price": 4.9,
+      "note": "230 ml"
+     }
+    ]
+   },
+   {
+    "name": "Puristes glacés",
+    "items": [
+     {
+      "name": "Iced Black",
+      "price": 3.8,
+      "note": "400 ml"
+     },
+     {
+      "name": "Iced Latte",
+      "price": 4.5,
+      "note": "400 ml"
+     },
+     {
+      "name": "Iced Spanish Latte",
+      "price": 6,
+      "note": "400 ml"
+     },
+     {
+      "name": "Espresso Tonic",
+      "price": 5.5,
+      "note": "400 ml"
+     },
+     {
+      "name": "Matcha Iced Latte",
+      "price": 5.5,
+      "note": "400 ml"
+     }
+    ]
+   },
+   {
+    "name": "Signatures",
+    "items": [
+     {
+      "name": "Nutty Latte",
+      "price": 5.2,
+      "note": "230 ml"
+     },
+     {
+      "name": "Tiramisu Latte",
+      "price": 5.2,
+      "note": "230 ml"
+     },
+     {
+      "name": "Vanilla Latte",
+      "price": 5,
+      "note": "230 ml"
+     },
+     {
+      "name": "Flat Caramel",
+      "price": 5,
+      "note": "230 ml"
+     },
+     {
+      "name": "Mad Mocha",
+      "price": 4.9,
+      "note": "230 ml"
+     },
+     {
+      "name": "Urban Chocolate",
+      "price": 4.2,
+      "note": "230 ml"
+     },
+     {
+      "name": "Tonka Latte",
+      "price": 5.3,
+      "note": "230 ml"
+     },
+     {
+      "name": "Ichigo Matcha",
+      "price": 6.3,
+      "note": "400 ml, glacé"
+     },
+     {
+      "name": "Salted Caramel",
+      "price": 5.9,
+      "note": "400 ml, glacé"
+     }
+    ]
+   },
+   {
+    "name": "Saison & filtre",
+    "items": [
+     {
+      "name": "Hojicha Latte",
+      "price": 5,
+      "note": "230 ml"
+     },
+     {
+      "name": "Gingerbread Latte",
+      "price": 5.3,
+      "note": "230 ml"
+     },
+     {
+      "name": "Hot Drip V60",
+      "price": 5.9,
+      "note": null
+     },
+     {
+      "name": "Cold Drip V60",
+      "price": 6.5,
+      "note": "400 ml"
+     },
+     {
+      "name": "Fresh Soda Pink Lemonade",
+      "price": 4.5,
+      "note": "400 ml"
+     }
+    ]
+   },
+   {
+    "name": "À manger",
+    "items": [
+     {
+      "name": "Truffle Chicken Melt",
+      "price": 8.9,
+      "note": null
+     },
+     {
+      "name": "Sun-dried Tomato, Pesto & Cheese Sando",
+      "price": 6.9,
+      "note": null
+     },
+     {
+      "name": "Glazed Cinnamon Roll",
+      "price": 4.5,
+      "note": null
+     },
+     {
+      "name": "Pain au Chocolat",
+      "price": 2.5,
+      "note": null
+     },
+     {
+      "name": "Croissant Traditional",
+      "price": 2,
+      "note": null
+     },
+     {
+      "name": "Brownie",
+      "price": 5,
+      "note": null
+     },
+     {
+      "name": "Banana Cake",
+      "price": 4,
+      "note": null
+     },
+     {
+      "name": "Cookie Matcha & White Chocolate",
+      "price": 4.2,
+      "note": null
+     },
+     {
+      "name": "Yogurt Granola Bowl",
+      "price": 7.5,
+      "note": null
+     }
+    ]
+   }
+  ]
+ }
+}

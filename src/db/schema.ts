@@ -50,6 +50,11 @@ export const cities = sqliteTable('cities', {
 
 // ── Cafés ─────────────────────────────────────────────────────────────────────
 
+export interface CafeMenu {
+  source_url: string; source_type: 'site' | 'instagram' | 'facebook' | 'livraison'; retrieved_at: string;
+  sections: { name: string; items: { name: string; price: number | null; note: string | null }[] }[];
+}
+
 export const cafes = sqliteTable('cafes', {
   id: text('id').primaryKey(),
   cityId: text('city_id').notNull().references(() => cities.id),
@@ -68,6 +73,7 @@ export const cafes = sqliteTable('cafes', {
   specialties: text('specialties', { mode: 'json' }).$type<string[]>().notNull().default(sql`'[]'`),
   tags: text('tags', { mode: 'json' }).$type<string[]>().notNull().default(sql`'[]'`),
   priceNote: text('price_note'),
+  menu: text('menu', { mode: 'json' }).$type<CafeMenu | null>(), // carte relevée sur une source officielle (data/liege/menus.json)
   editorialFr: text('editorial_fr'),
   editorialAuthor: text('editorial_author'),
   status: text('status', { enum: CAFE_STATUS }).notNull().default('draft'),

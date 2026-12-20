@@ -13,6 +13,7 @@ import { getDb } from '../../../../db/client';
 import { frTypo, getCafe, getCity, listPublishedCafes, photoUrl, tagLabel } from '../../../../domain/cafes';
 import { cityProgress } from '../../../../domain/collection';
 import { haversineMeters } from '../../../../lib/geo';
+import CafeMenu from '../../../../components/CafeMenu.astro';
 import { isPublishedLang } from '../../../../lib/i18n';
 import { jsonLdBreadcrumb, jsonLdCafe } from '../../../../lib/seo';
 
@@ -116,6 +117,8 @@ const sourceLabel = (t: string) => t.replace(/\s*\(.*\)$/, '').replace('openstre
           <ul class="specs">{cafe.specialties.map((s) => <li>{s}</li>)}</ul>
         </section>
       )}
+
+      {cafe.menu && <CafeMenu menu={cafe.menu} />}
 
       <section class="block wrap" aria-labelledby="infos">
         <h2 id="infos" class="reveal">Infos pratiques</h2>
