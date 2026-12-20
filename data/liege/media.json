@@ -1,0 +1,79 @@
+{
+ "utamu-coffee-n-pastries": [
+  {
+   "n": 1,
+   "r2_key": "cafes/01MA9N5CG0BBTFGD64D85V23FR/1.webp",
+   "source_url": "https://utamu.eu/",
+   "image_url": "https://utamu.eu/img/03-specialty-latte-art-at-utamu-single.webp",
+   "author": "UTAMU",
+   "platform": "site officiel",
+   "retrieved_at": "2026-12-20"
+  }
+ ],
+ "la-cafeiere": [
+  {
+   "n": 1,
+   "r2_key": "cafes/01MA9N5CG0BNWQ4WY410NB2Y9K/1.webp",
+   "source_url": "https://la-cafeiere.be/fr",
+   "image_url": "https://v2cdn1.centralappstatic.com/image/resize/658x494_cover_a4508e1d48664b3e942cf7efcc97631b.webp?w=1200",
+   "author": "La Caféière",
+   "platform": "site officiel",
+   "retrieved_at": "2026-12-20"
+  }
+ ],
+ "grand-maison": [
+  {
+   "n": 1,
+   "r2_key": "cafes/01MA9N5CG0701TEDMQ5XN4C2VB/1.webp",
+   "source_url": "https://grandmaison.be/",
+   "image_url": "https://grandmaison.be/og.jpg",
+   "author": "Grand Maison",
+   "platform": "site officiel",
+   "retrieved_at": "2026-12-20"
+  }
+ ],
+ "mur-coffee-and-cycling-liege": [
+  {
+   "n": 1,
+   "r2_key": "cafes/01MA9N5CG0H8M8W63TVM8X6RF7/1.webp",
+   "source_url": "https://www.murcoffee.be/",
+   "image_url": "https://www.murcoffee.be/user/pages/home/11072025-_DSC7967.jpg",
+   "author": "MUR Coffee",
+   "platform": "site officiel",
+   "retrieved_at": "2026-12-20"
+  }
+ ],
+ "coffee-club-liege": [
+  {
+   "n": 1,
+   "r2_key": "cafes/01MA9N5CG0ZCFKC0AW52TGTGSZ/1.webp",
+   "source_url": "https://www.coffee-club.be/",
+   "image_url": "https://www.coffee-club.be/web/image/3307-e25ea42f/19032026-DSC00286.jpg",
+   "author": "Coffee Club",
+   "platform": "site officiel",
+   "retrieved_at": "2026-12-20"
+  }
+ ],
+ "madame-boverie": [
+  {
+   "n": 1,
+   "r2_key": "cafes/01MA9N5CG0X9RAM87P3ZDVJS7B/1.webp",
+   "source_url": "https://www.madameboverie.be/",
+   "image_url": "http://www.madameboverie.be/wp-content/uploads/2023/10/social-og-madame-boverie.jpg",
+   "author": "Madame Boverie",
+   "platform": "site officiel",
+   "retrieved_at": "2026-12-20"
+  }
+ ],
+ "d-brick-cafe": [
+  {
+   "n": 1,
+   "r2_key": "cafes/01MA9N5CG07CK9P3DZNRQ6MMPW/1.webp",
+   "source_url": "https://www.d-brick.com/",
+   "image_url": "https://www.d-brick.com/img/comptoir.jpg",
+   "author": "D-Brick Café",
+   "platform": "site officiel",
+   "retrieved_at": "2026-12-20"
+  }
+ ]
+}

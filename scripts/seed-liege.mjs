@@ -1,0 +1,197 @@
+#!/usr/bin/env node
+// Seed Liège : data/liege/*.json → migrations/seed/liege.sql (idempotent, rejouable).
+//   node scripts/seed-liege.mjs            # génère le SQL (utilise data/liege/media.json s'il existe)
+//   node scripts/seed-liege.mjs --photos   # télécharge d'abord les photos vers R2 LOCAL (wrangler --local)
+// Puis : npx wrangler d1 execute DB --local --file migrations/seed/liege.sql
+// La partie « pure » (buildSeedStatements / buildSeedSql) est testée dans tests/unit/seed.test.ts.
+
+export const EDITORIAL_AUTHOR = "La rédaction Where's Coffee?";
+const DAY = '2026-12-20';
+const NOW = Date.parse(`${DAY}T12:00:00Z`);
+
+export const COUNTRY = { slug: 'belgique', nameFr: 'Belgique', currency: 'EUR' };
+export const CITY = {
+  slug: 'liege', nameFr: 'Liège', lat: 50.6326, lon: 5.5797,
+  introFr: [
+    "Liège boit son café au comptoir comme en terrasse. Du centre historique aux Guillemins, une génération de coffee shops s'est installée à côté des cafés de quartier : torréfacteurs qui travaillent sur place, bars de spécialité qui affichent l'origine de leurs grains, adresses à brunch et comptoirs à matcha.",
+    "Ce guide réunit 33 adresses. Chaque fiche décrit ce que le lieu propose d'après ses propres canaux et la presse locale, avec les sources et leur date de consultation. Ce n'est pas un classement : l'ordre de la liste ne note personne.",
+  ].join('\n\n'),
+  methodFr: [
+    "Recensement réalisé le 20 décembre 2026 à partir de sources ouvertes et officielles : OpenStreetMap (données ODbL) pour l'emplacement, les sites et réseaux sociaux officiels des établissements pour l'offre et les horaires, la presse et les guides locaux (ELLE Belgique, European Coffee Trip, office du tourisme) pour recouper. Aucune donnée n'est copiée depuis Google.",
+    "Nous retenons les lieux où le café est au centre de l'offre : coffee shops, bars de spécialité, torréfacteurs avec comptoir, et quelques cafés de quartier cités par la presse. Les textes décrivent ce que chaque adresse annonce et ce que les sources rapportent ; ils ne reposent pas sur une dégustation de notre part.",
+    "Une fiche marquée « Informations à confirmer » s'appuie sur trop peu de sources récentes : elle reste visible, mais vérifiez avant de vous déplacer. Une erreur, une fermeture ? Écrivez à contact@wheres.coffee.",
+  ].join('\n\n'),
+};
+
+// ── IDs stables : ULID au temps fixe du recensement + 16 caractères dérivés de la clé (rejouable sans casser les FK).
+const B32 = '0123456789ABCDEFGHJKMNPQRSTVWXYZ';
+function fnv(str, seed) {
+  let h = 0x811c9dc5 ^ seed;
+  for (let i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 0x01000193) >>> 0; }
+  return h >>> 0;
+}
+export function stableId(key) {
+  let t = '';
+  for (let i = 0, n = NOW; i < 10; i++, n = Math.floor(n / 32)) t = B32[n % 32] + t;
+  let r = '';
+  for (let s = 0; s < 4; s++) { let h = fnv(key, s * 7919); for (let i = 0; i < 4; i++, h >>>= 5) r += B32[h % 32]; }
+  return t + r;
+}
+
+// ── Normalisation
+const WORDS = {
+  the: 'thé', cafe: 'café', patisserie: 'pâtisserie', teletravail: 'télétravail', torrefaction: 'torréfaction',
+  'petit-dejeuner': 'petit-déjeuner', litteraire: 'littéraire', equitable: 'équitable', velo: 'vélo', musee: 'musée', a: 'à',
+};
+export const prettySpecialty = (s) => s.split(' ').map((w) => WORDS[w] ?? w).join(' ');
+
+/** Tags de filtre (slugs stables) dérivés des spécialités et indices sourcés. */
+export function tagsOf(c) {
+  const sp = new Set(c.specialites);
+  const ind = c.indices_teletravail_terrasse_accessibilite_chiens ?? {};
+  const tags = [];
+  if (sp.has('specialty coffee')) tags.push('specialty');
+  if (sp.has('torrefaction maison')) tags.push('torrefaction');
+  if (sp.has('filtre V60')) tags.push('filtre');
+  if (sp.has('matcha') || sp.has('hojicha')) tags.push('matcha');
+  if (sp.has('brunch')) tags.push('brunch');
+  if ([...sp].some((s) => s.startsWith('patisserie'))) tags.push('patisserie');
+  if (sp.has('teletravail') || ind.teletravail) tags.push('teletravail');
+  if (sp.has('terrasse') || ind.terrasse) tags.push('terrasse');
+  if (ind.chiens) tags.push('chiens');
+  return tags;
+}
+
+const q = (v) => (v === null || v === undefined ? 'NULL' : typeof v === 'number' ? String(v) : `'${String(v).replace(/'/g, "''")}'`);
+const insert = (table, row, conflict) => {
+  const cols = Object.keys(row);
+  const upd = conflict ? ` ON CONFLICT(${conflict}) DO UPDATE SET ${cols.filter((c) => !conflict.split(',').includes(c) && c !== 'created_at').map((c) => `${c}=excluded.${c}`).join(', ')}` : '';
+  return `INSERT INTO ${table} (${cols.join(', ')}) VALUES (${cols.map((c) => q(row[c])).join(', ')})${upd}`;
+};
+const ms = (d) => Date.parse(`${d}T12:00:00Z`);
+
+/**
+ * @param candidats contenu de data/liege/candidats.json
+ * @param selection { slugs: string[], a_confirmer?: string[] }
+ * @param opts { media?: Record<slug, {n, r2_key, source_url, author, platform, retrieved_at}[]>, hours?: Record<slug, [number[], string, string][]> }
+ * @returns string[] une instruction SQL par élément (sans point-virgule)
+ */
+export function buildSeedStatements(candidats, selection, { media = {}, hours = {} } = {}) {
+  const sel = new Set(selection.slugs);
+  const toConfirm = new Set(selection.a_confirmer ?? []);
+  const countryId = stableId('country:belgique');
+  const cityId = stableId('city:belgique/liege');
+  const out = [];
+
+  out.push(insert('countries', { id: countryId, slug: COUNTRY.slug, name_fr: COUNTRY.nameFr, currency: COUNTRY.currency, status: 'published' }, 'id'));
+  out.push(insert('cities', {
+    id: cityId, country_id: countryId, slug: CITY.slug, name_fr: CITY.nameFr, lat: CITY.lat, lon: CITY.lon,
+    status: 'published', intro_fr: CITY.introFr, method_fr: CITY.methodFr, updated_at: NOW,
+  }, 'id'));
+
+  const published = [];
+  for (const c of candidats) {
+    const id = stableId(`cafe:liege/${c.slug}`);
+    const isPub = sel.has(c.slug);
+    if (isPub) published.push(id);
+    out.push(insert('cafes', {
+      id, city_id: cityId, slug: c.slug, name: c.nom, address: c.adresse, postal_code: c.code_postal ?? null,
+      lat: c.lat, lon: c.lon, coords_source: c.source_coords ?? null,
+      website: c.site ?? null, instagram: c.instagram ?? null, facebook: c.facebook ?? null, phone: c.telephone ?? null,
+      specialties: JSON.stringify(c.specialites.map(prettySpecialty)), tags: JSON.stringify(tagsOf(c)),
+      price_note: null, editorial_fr: c.resume_factuel ?? null, editorial_author: c.resume_factuel ? EDITORIAL_AUTHOR : null,
+      status: isPub ? 'published' : 'draft',
+      // verified_at NULL = « Informations à confirmer » (fiches a_confirmer de la sélection).
+      verified_at: toConfirm.has(c.slug) ? null : ms(DAY),
+      created_at: NOW, updated_at: NOW,
+    }, 'id'));
+
+    for (const t of ['field_sources', 'cafe_media', 'opening_hours']) out.push(`DELETE FROM ${t} WHERE cafe_id = ${q(id)}`);
+    const seen = new Set();
+    for (const s of c.sources) {
+      const field = /openstreetmap|geocodage/i.test(s.type) ? 'coords' : 'fiche';
+      if (seen.has(field + s.url)) continue;
+      seen.add(field + s.url);
+      out.push(insert('field_sources', { cafe_id: id, field, source_url: s.url, source_type: s.type, verified_at: ms(s.consulte_le) }));
+    }
+    const h = c.horaires_officiels;
+    if (h && hours[c.slug]) {
+      out.push(insert('field_sources', { cafe_id: id, field: 'horaires', source_url: h.source, source_type: 'horaires officiels', verified_at: ms(h.date) }));
+      for (const [days, opens, closes] of hours[c.slug]) {
+        for (const d of days) out.push(insert('opening_hours', { cafe_id: id, weekday: d, opens, closes, source: h.source, verified_at: ms(h.date) }));
+      }
+    }
+    for (const m of media[c.slug] ?? []) {
+      out.push(insert('cafe_media', {
+        id: stableId(`media:${m.r2_key}`), cafe_id: id, r2_key: m.r2_key, source_url: m.source_url, author: m.author,
+        platform: m.platform, retrieved_at: ms(m.retrieved_at), alt_fr: `Photo publiée par ${m.author} (${m.platform})`, status: 'active', position: m.n,
+      }));
+    }
+  }
+
+  const collId = stableId('collection:liege-reference');
+  out.push(insert('collections', { id: collId, slug: 'liege-reference', kind: 'city_reference', city_id: cityId, version: 1, title_fr: 'Liège — sélection de référence' }, 'id'));
+  out.push(`DELETE FROM collection_items WHERE collection_id = ${q(collId)} AND version = 1`);
+  for (const id of published) out.push(insert('collection_items', { collection_id: collId, version: 1, cafe_id: id }));
+  return out;
+}
+
+export const buildSeedSql = (candidats, selection, opts) =>
+  `-- Généré par scripts/seed-liege.mjs, ne pas éditer à la main.\n${buildSeedStatements(candidats, selection, opts).join(';\n')};\n`;
+
+// ── CLI (Node uniquement)
+async function main() {
+  const { readFile, writeFile, mkdir, mkdtemp, rm } = await import('node:fs/promises');
+  const { existsSync } = await import('node:fs');
+  const { execFileSync } = await import('node:child_process');
+  const path = await import('node:path');
+  const os = await import('node:os');
+  const root = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..');
+  const dataDir = path.join(root, 'data/liege');
+  const read = async (f) => JSON.parse(await readFile(path.join(dataDir, f), 'utf8'));
+  const candidats = await read('candidats.json');
+  const selection = await read('selection.json');
+  const { _note, ...hours } = await read('horaires.json');
+  const mediaPath = path.join(dataDir, 'media.json');
+  let media = existsSync(mediaPath) ? await read('media.json') : {};
+
+  if (process.argv.includes('--photos')) {
+    const sharp = (await import('sharp')).default;
+    const tmp = await mkdtemp(path.join(os.tmpdir(), 'wc-photos-'));
+    media = {};
+    for (const c of candidats) {
+      let n = 0;
+      for (const p of c.photos_candidates) {
+        if (!p.url_image) continue;
+        try {
+          const res = await fetch(p.url_image, { headers: { 'user-agent': 'WheresCoffeeBot/1.0 (+https://wheres.coffee)' }, redirect: 'follow' });
+          const type = res.headers.get('content-type') ?? '';
+          if (!res.ok || !type.startsWith('image/')) throw new Error(`${res.status} ${type}`);
+          const buf = Buffer.from(await res.arrayBuffer());
+          const webp = await sharp(buf).rotate().resize({ width: 1200, height: 1200, fit: 'inside', withoutEnlargement: true }).webp({ quality: 80 }).toBuffer();
+          n += 1;
+          const key = `cafes/${stableId(`cafe:liege/${c.slug}`)}/${n}.webp`;
+          const file = path.join(tmp, `${c.slug}-${n}.webp`);
+          await writeFile(file, webp);
+          // R2 LOCAL uniquement : jamais le bucket distant depuis ce script.
+          execFileSync('npx', ['wrangler', 'r2', 'object', 'put', `wheres-coffee-media/${key}`, '--local', '--file', file, '--content-type', 'image/webp'], { cwd: root, stdio: 'pipe' });
+          (media[c.slug] ??= []).push({ n, r2_key: key, source_url: p.url_page_source, image_url: p.url_image, author: p.auteur_compte, platform: p.plateforme, retrieved_at: DAY });
+          console.log(`✓ ${c.slug} → ${key}`);
+        } catch (e) {
+          console.warn(`✗ ${c.slug} ${p.url_image} : ${e.message}`);
+        }
+      }
+    }
+    await rm(tmp, { recursive: true, force: true });
+    await writeFile(mediaPath, JSON.stringify(media, null, 1) + '\n');
+  }
+
+  const out = path.join(root, 'migrations/seed/liege.sql');
+  await mkdir(path.dirname(out), { recursive: true });
+  await writeFile(out, buildSeedSql(candidats, selection, { media, hours }));
+  console.log(`SQL écrit : ${path.relative(root, out)}`);
+}
+
+if (typeof process !== 'undefined' && process.argv?.[1] && new URL(import.meta.url).pathname === process.argv[1]) {
+  main().catch((e) => { console.error(e); process.exit(1); });
+}
