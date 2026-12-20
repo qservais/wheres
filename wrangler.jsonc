@@ -19,11 +19,14 @@
   // Cloudflare Email Sending (lien magique). En dev, sendMail écrit en console.
   "send_email": [{ "name": "EMAIL", "allowed_sender_addresses": ["noreply@wheres.coffee"] }],
   "vars": {
-    "PUBLIC_SITE_URL": "https://wheres.coffee",
-    "PUBLIC_GOOGLE_MAPS_BROWSER_KEY": ""
+    "PUBLIC_SITE_URL": "https://wheres.coffee"
   },
   "env": {
     "production": {
+      "routes": [
+        { "pattern": "wheres.coffee", "custom_domain": true },
+        { "pattern": "www.wheres.coffee", "custom_domain": true }
+      ],
       "d1_databases": [
         {
           "binding": "DB",
@@ -35,8 +38,7 @@
       "r2_buckets": [{ "binding": "MEDIA", "bucket_name": "wheres-coffee-media" }],
       "send_email": [{ "name": "EMAIL", "allowed_sender_addresses": ["noreply@wheres.coffee"] }],
       "vars": {
-        "PUBLIC_SITE_URL": "https://wheres.coffee",
-        "PUBLIC_GOOGLE_MAPS_BROWSER_KEY": ""
+        "PUBLIC_SITE_URL": "https://wheres.coffee"
       }
     }
   }

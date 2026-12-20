@@ -8,8 +8,12 @@ import { markStalePlaceLinks } from './providers/place-provider';
 export default {
   // Better Auth sert ses chemins sans barre finale (/api/auth/callback/google est déclaré ainsi chez Google) :
   // on les lui passe avant le routage Astro (trailingSlash: 'always').
-  fetch: (request, env, ctx) =>
-    new URL(request.url).pathname.startsWith('/api/auth/') ? getAuth(env, request.url).handler(request) : handle(request, env, ctx),
+  fetch: (request, env, ctx) => {
+    const url = new URL(request.url);
+    // www → domaine nu (une seule URL canonique).
+    if (url.hostname === 'www.wheres.coffee') { url.hostname = 'wheres.coffee'; return Response.redirect(url.toString(), 301); }
+    return url.pathname.startsWith('/api/auth/') ? getAuth(env, request.url).handler(request) : handle(request, env, ctx);
+  },
   async scheduled(controller, env, ctx) {
     // « 0 4 * * 1 » : lundi 04:00 UTC. Les autres crons (purge des justificatifs…) s'ajoutent ici par expression.
     if (controller.cron === '0 4 * * 1') ctx.waitUntil(markStalePlaceLinks(getDb(env)));
