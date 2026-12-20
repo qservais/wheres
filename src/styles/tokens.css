@@ -41,6 +41,14 @@
   --stamp-theme: #23406E;
   --stamp-voyage: #6E1F2B;
   --stamp-off: #B9B4A9; /* timbre à venir */
+  /* Stickers des récompenses : aplats francs. Texte encre sur les clairs (≥ 4,8:1), papier sur les foncés (≥ 7:1). */
+  --sticker-blue: #2B3FA8;   /* outremer : papier dessus */
+  --sticker-yellow: #F2C14E; /* encre dessus */
+  --sticker-lilac: #C9B6F0;  /* encre dessus */
+  --sticker-bronze: #C47A3D; /* encre dessus */
+  --sticker-silver: #C9C9C2; /* encre dessus */
+  --sticker-gold: #E0B12E;   /* encre dessus */
+  --sticker-backing: #FFFDF8; /* marge de vinyle blanc */
 
   /* Anciens noms, gardés pour les pages non refondues (propriétaire, profil). */
   --cream: var(--paper);
@@ -85,9 +93,11 @@
 
 @view-transition { navigation: auto; }
 ::view-transition-old(root), ::view-transition-new(root) { animation-duration: .28s; animation-timing-function: var(--ease-out); }
+/* Carte → fiche : la photo et le nom s'agrandissent sur place. */
+::view-transition-group(*) { animation-duration: .4s; animation-timing-function: cubic-bezier(0.2, 0, 0, 1); }
 
 *, *::before, *::after { box-sizing: border-box; }
-html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; scroll-padding-top: 52px; }
 body {
   margin: 0;
   background: var(--paper);
@@ -130,12 +140,12 @@ p { text-wrap: pretty; }
   text-decoration: none; cursor: pointer;
   transition: background-color .12s ease, color .12s ease, transform .08s ease;
 }
-.btn:hover { background: var(--ink); color: var(--paper); }
+@media (hover: hover) { .btn:hover { background: var(--ink); color: var(--paper); } }
 .btn:active { transform: translate(2px, 2px); }
 .btn-cta { background: var(--orange); color: var(--ink); } /* encre sur orange ≈ 4,9:1 */
-.btn-cta:hover { background: var(--ink); color: var(--orange); }
+@media (hover: hover) { .btn-cta:hover { background: var(--ink); color: var(--orange); } }
 .btn-forest { background: var(--forest); color: var(--paper); border-color: var(--forest); }
-.btn-forest:hover { background: var(--ink); border-color: var(--ink); }
+@media (hover: hover) { .btn-forest:hover { background: var(--ink); border-color: var(--ink); } }
 .btn-ghost { background: transparent; color: var(--ink); }
 
 /* Carnet annoté : notes manuscrites en marge, papier quadrillé, photos scotchées. */
@@ -160,17 +170,41 @@ p { text-wrap: pretty; }
   pointer-events: none;
 }
 
-/* Apparitions au défilement : le contenu est visible par défaut, l'animation ne fait qu'enrichir. */
-@keyframes rise { from { opacity: .001; translate: 0 1.5rem; } }
+/* Révélations par masque, jamais de fondu de section : le contenu est visible par défaut,
+   le masque ne fait qu'enrichir là où les animations liées au défilement existent. */
 @keyframes unveil { from { clip-path: inset(0 0 100% 0); } }
+@keyframes unveil-up { from { clip-path: inset(100% 0 -.2em 0); } to { clip-path: inset(0 0 -.2em 0); } }
 @supports (animation-timeline: view()) {
-  .reveal { animation: rise linear both; animation-timeline: view(); animation-range: entry 0% entry 55%; }
+  .unveil { animation: unveil-up linear both; animation-timeline: view(); animation-range: entry 10% entry 90%; }
   .reveal-img { animation: unveil linear both; animation-timeline: view(); animation-range: entry 0% entry 70%; }
 }
 
+/* Confirmation : une pulsation brève sur l'élément qui vient de changer. */
+@keyframes pulse { 40% { scale: 1.1; } }
+.pulse { animation: pulse .38s var(--ease-out); }
+
+/* Icônes qui se remplacent : les deux restent dans le DOM, fondu + flou + échelle. */
+.swap { display: inline-grid; }
+.swap > * { grid-area: 1 / 1; transition: opacity .3s cubic-bezier(0.2, 0, 0, 1), scale .3s cubic-bezier(0.2, 0, 0, 1), filter .3s cubic-bezier(0.2, 0, 0, 1); }
+.swap .on { --icon-accent: currentColor; }
+[aria-pressed='true'] .swap .off, :not([aria-pressed='true']) > .swap .on { opacity: 0; scale: .25; filter: blur(4px); }
+
+/* Mise en scène des feuilles : le fond s'atténue, la feuille monte du bas. */
+[popover].sheet {
+  transition: translate .38s cubic-bezier(0.2, 0, 0, 1), overlay .38s allow-discrete, display .38s allow-discrete;
+}
+[popover].sheet:popover-open { translate: 0 0; }
+@starting-style { [popover].sheet:popover-open { translate: 0 100%; } }
+[popover].sheet:not(:popover-open) { translate: 0 100%; transition-duration: .2s; }
+[popover].sheet::backdrop { background: rgb(20 20 16 / 0); transition: background-color .3s ease, overlay .3s allow-discrete, display .3s allow-discrete; }
+[popover].sheet:popover-open::backdrop { background: rgb(20 20 16 / 0.42); }
+@starting-style { [popover].sheet:popover-open::backdrop { background: rgb(20 20 16 / 0); } }
+
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { transition: none !important; animation: none !important; scroll-behavior: auto !important; }
-  ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; }
+  /* Rien ne se déplace : les vues se remplacent en simple fondu. */
+  ::view-transition-group(*) { animation: none !important; }
+  [popover].sheet:popover-open::backdrop { background: rgb(20 20 16 / 0.42); }
 }
 
 /* brand tokens — générés/maintenus par l'agent DA (voir brand/BRAND.md) */

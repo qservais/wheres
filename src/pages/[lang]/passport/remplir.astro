@@ -36,7 +36,7 @@ const toneOf = (slug: string) => tones[[...slug].reduce((n, ch) => n + ch.charCo
 const thisMonth = new Date().toLocaleDateString('en-CA', { timeZone: 'Europe/Brussels' }).slice(0, 7);
 const badgeLabel = (id: string) => {
   const i = info[id];
-  return !i ? id : i.family === 'ville' ? `${i.name} · ${i.city}` : i.name;
+  return !i ? id : i.family === 'ville' ? `${i.name} (${i.city})` : i.name;
 };
 const labels = Object.fromEntries(Object.keys(info).map((id) => [id, badgeLabel(id)]));
 
@@ -49,7 +49,7 @@ const self = `/${lang}/passport/remplir/${citySlug === 'liege' ? '' : `?ville=${
 <Base lang={lang} title="Remplir mon passeport" description="Ajoutez à votre passeport les cafés que vous avez déjà faits." canonical={new URL(`/${lang}/passport/remplir/`, Astro.site).href} noindex>
   <div class="fill wrap">
     <header class="head">
-      <a class="back" href={`/${lang}/passport/`}>← Mon passeport</a>
+      <a class="back" href={`/${lang}/passport/`}>Retour à mon passeport</a>
       <h1>Remplir mon passeport</h1>
       <p class="lede">Touchez les cafés de {city.nameFr} que vous avez déjà faits. Une date ? Si vous l’avez, sinon tant pis.</p>
       <p class="margin" aria-hidden="true"><Scribble kind="arrow-down" class="m-arrow" delay={0.4} /><span class="hand">vos archives photo font foi</span></p>

@@ -61,7 +61,7 @@ const month = (d: Date) => d.toLocaleDateString('fr-BE', { month: 'long', year: 
             <li>
               <a href={`/${lang}/${c.countrySlug}/${c.slug}/`}>
                 <Stamp city={c.nameFr} country={c.countryName} size={120} />
-                <span>{c.n} café{c.n > 1 ? 's' : ''}{c.done && ' · Local Legend'}</span>
+                <span>{c.n} café{c.n > 1 ? 's' : ''}{c.done && ', Local Legend'}</span>
               </a>
             </li>
           ))}

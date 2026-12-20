@@ -1,20 +1,27 @@
 ---
+// Crédits photo : seulement dans le volet « Sources et crédits » de la fiche, jamais sous les images.
 import type { Photo } from '../domain/cafes';
-interface Props { photo?: Photo | null; notice?: boolean }
-const { photo, notice = false } = Astro.props;
+interface Props { photos: Photo[] }
+const { photos } = Astro.props;
 ---
-{photo && (
-  <p class="credit">
-    {photo.platform === photo.author ? <>Photo : {photo.author}</> : <>Photo : <a href={photo.sourceUrl} rel="nofollow noopener" target="_blank">{photo.author}</a> ({photo.platform})</>}
-  </p>
+{photos.length > 0 && (
+  <ol class="credits" aria-label="Crédits photo">
+    {photos.map((ph, i) => (
+      <li>
+        Photo {i + 1} : {ph.author}{ph.platform !== ph.author && ` (${ph.platform})`},{' '}
+        <a href={ph.sourceUrl} rel="nofollow noopener" target="_blank">voir la publication</a>
+      </li>
+    ))}
+  </ol>
 )}
-{notice && (
-  <p class="notice">
-    Photos : © leurs auteurs, utilisées pour mettre en avant le café. Retrait sur simple demande :{' '}
-    <a href="mailto:contact@wheres.coffee">contact@wheres.coffee</a>
-  </p>
-)}
+<p class="notice">
+  Les photos appartiennent aux cafés et à leurs auteurs. Elles servent à mettre chaque adresse en avant et sont retirées sur simple demande à{' '}
+  <a href="mailto:contact@wheres.coffee">contact@wheres.coffee</a>.
+</p>
 <style>
-  .credit, .notice { margin: 0; font-size: var(--fs-xs); color: var(--muted); line-height: 1.45; }
-  .credit a, .notice a { color: inherit; display: inline-block; padding-block: 6px; margin-block: -6px; }
+  .credits { list-style: none; margin: var(--s-3) 0 0; padding: 0; display: grid; gap: 2px; font-size: var(--fs-sm); }
+  .credits li { padding-block: 4px; line-height: 1.45; }
+  .credits a, .notice a { display: inline-block; padding-block: 10px; margin-block: -10px; }
+  .notice { margin: var(--s-3) 0 0; font-size: var(--fs-xs); color: var(--muted); line-height: 1.45; }
+  .notice a { color: inherit; }
 </style>

@@ -21,7 +21,7 @@ const self = `/${lang}/favorites/`;
   <div class="favs wrap">
     <header>
       <h1>À visiter</h1>
-      {favs.length > 0 && <p class="sub">{todo.length} {todo.length > 1 ? 'cafés vous attendent' : 'café vous attend'}{done.length > 0 && ` · ${done.length} déjà visité${done.length > 1 ? 's' : ''}`}</p>}
+      {favs.length > 0 && <p class="sub">{todo.length} {todo.length > 1 ? 'cafés vous attendent' : 'café vous attend'}{done.length > 0 && `, dont ${done.length} déjà visité${done.length > 1 ? 's' : ''}`}</p>}
     </header>
 
     {favs.length === 0 ? (
@@ -35,7 +35,7 @@ const self = `/${lang}/favorites/`;
           <li class:list={{ visited: visited.has(f.cafeId) }}>
             <a class="main" href={`/${lang}/${f.countrySlug}/${f.citySlug}/${f.cafeSlug}/`}>
               <strong>{f.cafeName}</strong>
-              <span>{f.cafeAddress} · {f.cityName}</span>
+              <span>{f.cafeAddress}, {f.cityName}</span>
               {f.cafeStatus === 'temp_closed' && <span class="pill">Temporairement fermé</span>}
               {f.cafeStatus === 'closed' && <span class="pill">Fermé</span>}
               {visited.has(f.cafeId) && <span class="pill ok">Visité</span>}

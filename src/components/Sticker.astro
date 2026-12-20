@@ -1,0 +1,204 @@
+---
+// Sticker de récompense, découpé dans du vinyle : marge blanche épaisse, aplat franc, grain d'impression,
+// texte qui tourne sur un cercle. SVG en ligne, sans image. Obtenu : en couleur, de travers, et la première
+// fois il se colle (script plus bas). À venir : gris, sous le film, contour de prédécoupe en pointillé.
+import { ICONS } from './Icon.astro';
+
+export type StickerShape = 'round' | 'starburst' | 'arch' | 'pill' | 'triangle' | 'square' | 'oval' | 'cup' | 'moka' | 'v60' | 'bowl';
+export type StickerPicto = 'perron' | 'grain' | 'cup' | 'croissant' | 'matcha' | 'flame' | 'crown' | 'compass';
+
+interface Props {
+  shape: StickerShape;
+  /** Couleur de l'aplat et de l'encre (valeurs CSS, tokens de préférence). */
+  bg: string;
+  fg: string;
+  /** Texte qui fait le tour (rond et starburst seulement). */
+  ring?: string;
+  title?: string;
+  sub?: string;
+  picto?: StickerPicto;
+  earned?: boolean;
+  /** Largeur en px. */
+  size?: number;
+  /** Inclinaison en degrés. */
+  tilt?: number;
+  /** Nom accessible ; sans lui le sticker est décoratif. */
+  label?: string;
+  /** Clé mémorisée après le premier collage : sans clé, pas d'animation au chargement. */
+  seenKey?: string;
+  class?: string;
+}
+const { shape, bg, fg, ring, title, sub, picto, earned = false, size = 112, tilt = 0, label, seenKey, class: cls } = Astro.props;
+
+// Identifiants des <defs> : compteur propre à la requête, donc stable d'un rendu à l'autre et unique dans la page.
+const locals = Astro.locals as unknown as { stickerN?: number };
+locals.stickerN = (locals.stickerN ?? 0) + 1;
+const uid = `stk${locals.stickerN}`;
+
+// Silhouettes dans une boîte de 120 ; la marge blanche déborde de 7 tout autour.
+const star = Array.from({ length: 44 }, (_, i) => {
+  const a = (i / 44) * Math.PI * 2 - Math.PI / 2;
+  const r = i % 2 ? 50 : 58;
+  return `${(60 + r * Math.cos(a)).toFixed(1)} ${(60 + r * Math.sin(a)).toFixed(1)}`;
+});
+const SHAPES: Record<StickerShape, string> = {
+  round: 'M6 60a54 54 0 1 0 108 0a54 54 0 1 0-108 0z',
+  starburst: `M${star.join('L')}z`,
+  arch: 'M12 112V60a48 48 0 0 1 96 0v52z',
+  pill: 'M6 60a30 30 0 0 1 30-30h48a30 30 0 0 1 0 60H36A30 30 0 0 1 6 60z',
+  triangle: 'M60 10L113 106H7z',
+  square: 'M16 8h88a8 8 0 0 1 8 8v88a8 8 0 0 1-8 8H16a8 8 0 0 1-8-8V16a8 8 0 0 1 8-8z',
+  oval: 'M4 60a56 38 0 1 0 112 0a56 38 0 1 0-112 0z',
+  cup: 'M10 28h72v44a32 32 0 0 1-32 32h-8a32 32 0 0 1-32-32zM82 40h8a18 18 0 0 1 0 36H80V64h10a6 6 0 0 0 0-12h-8z',
+  moka: 'M52 4h16v10H52zM32 14h56l-8 42H40zM42 56h36v8H42zM38 64h44l4 20h16v24H18V84h16zM86 16l18-6-14 16zM32 18H20l-6 36h11l4-26h4z',
+  v60: 'M8 18h92l-32 54H40zM98 28h6a11 11 0 0 1 0 22H90zM38 72h44v10H38zM28 82h64l-6 30H34z',
+  bowl: 'M6 44h108c0 36-24 58-54 58S6 80 6 44zM40 100h40v12H40z',
+};
+// Où poser le picto (centre, taille), le titre (centre, largeur utile) et le sous-titre.
+interface Layout { p?: [number, number, number]; t: [number, number, number]; s?: number; r?: number }
+const LAYOUT: Record<StickerShape, Layout> = {
+  round: { p: [60, 60, 46], t: [60, 64, 70], r: 41 },
+  starburst: { p: [60, 60, 40], t: [60, 64, 60], r: 35 },
+  arch: { p: [60, 40, 26], t: [60, 76, 80], s: 98 },
+  pill: { t: [60, 66, 88], s: 48 },
+  triangle: { p: [60, 64, 26], t: [60, 94, 66] },
+  square: { p: [60, 42, 36], t: [60, 84, 84], s: 102 },
+  oval: { p: [60, 38, 16], t: [60, 66, 92], s: 82 },
+  cup: { p: [46, 48, 26], t: [46, 80, 56] },
+  moka: { p: [60, 34, 22], t: [60, 97, 78] },
+  v60: { p: [60, 98, 18], t: [56, 40, 62] },
+  bowl: { p: [60, 62, 22], t: [60, 88, 66] },
+};
+const L = LAYOUT[shape];
+const hasRing = !!ring && L.r !== undefined;
+
+// Titre sur une ou deux lignes, taille ajustée à la largeur (capitale ≈ 0,46 em en Anton, 0,64 em en Righteous).
+const T = (title ?? '').toLocaleUpperCase('fr');
+const lines = T.length > 10 && T.includes(' ') ? [T.slice(0, T.lastIndexOf(' ', Math.ceil(T.length / 2) + 2)), T.slice(T.lastIndexOf(' ', Math.ceil(T.length / 2) + 2) + 1)].filter(Boolean) : T ? [T] : [];
+const longest = Math.max(1, ...lines.map((l) => l.length));
+const retro = shape === 'arch' || shape === 'pill' || shape === 'oval';
+const fs = Math.min(retro ? 20 : 18, L.t[2] / (longest * (retro ? 0.64 : 0.46)));
+
+// Texte circulaire : répété jusqu'à faire le tour, puis étiré à la circonférence exacte.
+const circ = hasRing ? 2 * Math.PI * L.r! : 0;
+let ringText = '';
+if (hasRing) {
+  const unit = `${ring!.toLocaleUpperCase('fr')} · `;
+  while ((ringText + unit).length * 8 <= circ || !ringText) ringText += unit;
+}
+const P = picto ? L.p : undefined;
+const icon = picto === 'cup' || picto === 'crown' || picto === 'compass' ? ICONS[picto] : null;
+const PICTOS: Partial<Record<StickerPicto, string[]>> = {
+  grain: ['M8.2 4.6c3.6-2.4 8.6-.6 10.4 4 1.9 4.8-.2 10-4.4 11.3-4 1.3-8.6-1.4-10-5.9-1.2-3.8.6-7.6 4-9.4', 'M15.6 5.4c-3.4 2.4-1.8 6.2-3.6 8.8-1.4 2-3.6 2.6-5 4.4'],
+  croissant: ['M3.5 14.5C4.6 8.6 8 5.2 12 5.2s7.4 3.4 8.5 9.3c-1.6 1.2-3.4 1.3-4.8.6-.8-2.3-2.2-3.6-3.7-3.6s-2.9 1.3-3.7 3.6c-1.4.7-3.2.6-4.8-.6', 'M8.4 14.6 7.2 8.8', 'M15.6 14.6l1.2-5.8', 'M12 11.4c0-2 0-4 .1-6.1'],
+  matcha: ['M3.4 12.8c5.7-.2 11.4-.2 17.2 0-.3 4.4-3.8 7.4-8.6 7.4s-8.2-3-8.6-7.4', 'M9.2 12.6c.4-3.4 1.5-6.6 2.8-9.1 1.3 2.5 2.3 5.7 2.7 9', 'M12 3.8c-.1 2.9 0 5.9.1 8.7', 'M8.2 20.6c2.6-.1 5.1-.1 7.7 0'],
+  flame: ['M12.2 21c-4 0-6.8-2.8-6.8-6.4 0-4.4 4.2-6.6 4.6-11.4 2.6 1.8 4.4 4.4 4.6 7 1-.8 1.6-2 1.8-3.2 1.6 1.8 2.6 4.4 2.6 7 0 4-2.8 7-6.8 7', 'M12.1 21c-1.8 0-3-1.3-3-3 0-2 1.8-3 2.3-5.2 1.6 1.2 3.6 2.8 3.6 5.2 0 1.7-1.2 3-2.9 3'],
+};
+const strokes = icon ? icon.d : picto ? PICTOS[picto] : undefined;
+const shown = earned ? 'obtenu' : 'à venir';
+---
+<svg
+  class:list={['sticker', shape, cls, { earned }]}
+  viewBox="-8 -8 136 136" width={size} height={size}
+  style={`--bg:${bg};--fg:${fg};--tilt:${tilt}deg`}
+  role={label ? 'img' : undefined} aria-label={label} aria-hidden={label ? undefined : 'true'} focusable="false"
+  data-sticker-new={earned && seenKey ? seenKey : undefined} data-state={shown}
+>
+  <defs>
+    <path id={`${uid}-s`} d={SHAPES[shape]} />
+    {hasRing && <path id={`${uid}-r`} d={`M${60 - L.r!} 60a${L.r} ${L.r} 0 1 1 ${2 * L.r!} 0a${L.r} ${L.r} 0 1 1 ${-2 * L.r!} 0`} />}
+    <clipPath id={`${uid}-c`}><use href={`#${uid}-s`} /></clipPath>
+    <!-- Grain d'impression : un bruit fin, en encre très diluée, qui ne sort pas de la forme. -->
+    <filter id={`${uid}-g`} x="0" y="0" width="100%" height="100%">
+      <feTurbulence type="fractalNoise" baseFrequency=".85" numOctaves="2" stitchTiles="stitch" />
+      <feColorMatrix values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 .32 0" />
+    </filter>
+  </defs>
+  <use class="backing" href={`#${uid}-s`} />
+  <g class="face">
+    <use class="fill" href={`#${uid}-s`} />
+    {shape === 'cup' && <ellipse class="ink-soft" cx="46" cy="30" rx="32" ry="5" />}
+    {shape === 'moka' && <path class="ink-soft" d="M42 56h36v8H42zM18 84h84v3H18z" />}
+    {shape === 'v60' && <path class="ink-soft" d="M38 72h44v10H38z" />}
+    {shape === 'bowl' && <path class="ink-soft" d="M6 44h108v6H6z" />}
+    {hasRing && (
+      <text class="ring" dy="3.9">
+        <textPath href={`#${uid}-r`} textLength={circ.toFixed(1)} lengthAdjust="spacing">{ringText}</textPath>
+      </text>
+    )}
+    {picto === 'perron' && P && (
+      <g class="art" transform={`translate(${P[0] - P[2] / 2} ${P[1] - P[2] / 2}) scale(${P[2] / 60})`} stroke-width="3">
+        <path d="M6 58h48M10 53h40M14 48h32" />
+        <path class="solid" d="M27 48V22h6v26z" />
+        <path d="M23 22h14M24 18h12" />
+        <ellipse class="solid" cx="30" cy="12" rx="3.6" ry="4.6" />
+        <path d="M30 1v5M27.5 3h5" />
+        <path d="M17 48c0-5 3-8 6-8M43 48c0-5-3-8-6-8" />
+      </g>
+    )}
+    {strokes && P && (
+      <g class="art" transform={`translate(${P[0] - P[2] / 2} ${P[1] - P[2] / 2}) scale(${P[2] / 24})`} stroke-width="2">
+        {strokes.map((d) => <path d={d} />)}
+      </g>
+    )}
+    {!hasRing && lines.map((l, i) => (
+      <text class:list={['title', { retro }]} x={L.t[0]} y={L.t[1] + (i - (lines.length - 1) / 2) * fs * 0.98} text-anchor="middle" font-size={fs.toFixed(1)}>{l}</text>
+    ))}
+    {sub && !hasRing && L.s && <text class="sub" x={L.t[0]} y={L.s} text-anchor="middle">{sub.toLocaleUpperCase('fr')}</text>}
+    <rect class="grain" x="-8" y="-8" width="136" height="136" clip-path={`url(#${uid}-c)`} filter={`url(#${uid}-g)`} />
+  </g>
+  {!earned && <use class="cut" href={`#${uid}-s`} />}
+</svg>
+
+<script>
+  // Premier collage : chaque sticker obtenu joue l'animation une seule fois par appareil.
+  const KEY = 'wc:stickers-colles';
+  try {
+    const seen = new Set<string>(JSON.parse(localStorage.getItem(KEY) ?? '[]'));
+    let i = 0;
+    for (const el of document.querySelectorAll<SVGElement>('[data-sticker-new]')) {
+      const k = el.dataset.stickerNew!;
+      if (seen.has(k)) continue;
+      el.style.setProperty('--i', String(i++));
+      el.classList.add('stick');
+      seen.add(k);
+    }
+    if (i) localStorage.setItem(KEY, JSON.stringify([...seen]));
+  } catch { /* stockage indisponible : pas d'animation, rien de cassé */ }
+</script>
+
+<style>
+  .sticker {
+    display: block; overflow: visible; rotate: var(--tilt);
+    filter: drop-shadow(0 1.5px 1px rgb(20 20 16 / .28)) drop-shadow(1px 4px 6px rgb(20 20 16 / .14));
+  }
+  /* Marge de vinyle : le contour épais, en joints ronds, suit la découpe. */
+  .backing { fill: var(--sticker-backing); stroke: var(--sticker-backing); stroke-width: 14; stroke-linejoin: round; }
+  .fill { fill: var(--bg); stroke: var(--bg); stroke-width: 3; stroke-linejoin: round; }
+  .ink-soft { fill: var(--fg); opacity: .2; }
+  .art { fill: none; stroke: var(--fg); stroke-linecap: round; stroke-linejoin: round; }
+  .art .solid { fill: var(--fg); stroke: none; }
+  text { fill: var(--fg); }
+  .ring { font: 800 11px var(--font-ui); letter-spacing: .04em; }
+  .title { font-family: var(--font-display); }
+  .title.retro { font-family: var(--font-retro); }
+  .sub { font: 700 7.5px var(--font-ui); letter-spacing: .1em; }
+  .grain { fill: #000; mix-blend-mode: multiply; pointer-events: none; }
+
+  /* À venir : sous le film de la planche, gris, la prédécoupe en pointillé. */
+  .sticker:not(.earned) { filter: none; }
+  .sticker:not(.earned) .face { filter: grayscale(1) contrast(.85); opacity: .42; }
+  .sticker:not(.earned) .backing { fill-opacity: .55; stroke-opacity: .55; }
+  .cut { fill: none; stroke: color-mix(in oklab, var(--ink) 55%, transparent); stroke-width: 1.4; stroke-dasharray: 4 3.5; stroke-linejoin: round; }
+
+  /* Collage : il se pose, un coin se décolle, il se plaque, une pulsation. Coupé par prefers-reduced-motion (tokens.css). */
+  .stick { transform-origin: 70% 75%; animation: stick 1.25s calc(.15s + var(--i, 0) * .12s) var(--ease-out) both; }
+  @keyframes stick {
+    0% { opacity: 0; transform: translate(0, -18px) scale(1.25); }
+    30% { opacity: 1; transform: none; }
+    50% { transform: perspective(260px) rotate3d(1, -1, 0, 32deg); }
+    68% { transform: none; }
+    80% { transform: scale(1.08); }
+    100% { transform: none; }
+  }
+</style>

@@ -1,15 +1,21 @@
 ---
-// Écran plein « ville complétée » : le tampon de la ville s'abat sur la page, puis on partage.
-import Stamp from './Stamp.astro';
+// Écran plein « ville complétée » : le sticker de la ville arrive en grand et se colle sur l'écran, puis on partage.
+import BadgeStamp from './BadgeStamp.astro';
+import Sticker from './Sticker.astro';
 
 /** legend=false : visa complété par des visites (souvenirs compris), sans le timbre Local Legend qui exige la présence confirmée. */
+/** country : gardé pour les appelants, le sticker ne l'affiche pas. */
 interface Props { city: string; citySlug: string; country: string; closeHref: string; passportHref: string; hidden?: boolean; legend?: boolean }
-const { city, citySlug, country, closeHref, passportHref, hidden = false, legend = true } = Astro.props;
-const today = new Date().toLocaleDateString('fr-BE', { day: '2-digit', month: '2-digit', year: 'numeric', timeZone: 'Europe/Brussels' }).replaceAll('/', ' · ');
+const { city, citySlug, closeHref, passportHref, hidden = false, legend = true } = Astro.props;
+const year = new Date().toLocaleDateString('fr-BE', { year: 'numeric', timeZone: 'Europe/Brussels' });
 ---
 <div class="done" role="dialog" aria-modal="true" aria-labelledby="done-t" data-city-complete data-city-slug={citySlug} hidden={hidden}>
   <div class="in">
-    <div class="stamp-wrap"><Stamp city={city} country={country} date={today} size={248} /></div>
+    <div class="slap">
+      {legend
+        ? <BadgeStamp id={`local-legend:${citySlug}`} title={city} sub="Local Legend" family="ville" held size={232} tilt={-5} label={`Sticker Local Legend ${city}`} />
+        : <Sticker shape="round" bg="var(--sticker-gold)" fg="var(--ink)" ring={`${city} · complétée · ${year}`} picto={citySlug === 'liege' ? 'perron' : 'compass'} earned size={232} tilt={-5} label={`Sticker souvenir ${city} complétée`} />}
+    </div>
     <h2 id="done-t">{city} complétée</h2>
     {legend
       ? <p>Tous les cafés de la sélection, visités et confirmés sur place. Vous êtes <strong>Local Legend</strong>, et 50 woffees rejoignent votre relevé.</p>
@@ -50,8 +56,8 @@ const today = new Date().toLocaleDateString('fr-BE', { day: '2-digit', month: '2
     animation: fade .3s ease both;
   }
   .in { display: grid; justify-items: center; gap: var(--s-4); text-align: center; max-width: 26rem; }
-  .stamp-wrap { padding: var(--s-4); background: color-mix(in oklab, var(--paper) 92%, white); rotate: -4deg; animation: slam .7s .25s var(--ease-out) both; }
-  .stamp-wrap :global(.stamp) { animation-delay: .6s; }
+  /* Arrive en grand, se pose, un coin se soulève, se plaque, pulse. */
+  .slap { transform-origin: 72% 78%; animation: slap 1.5s .2s var(--ease-out) both; }
   h2 { color: var(--paper); font-size: clamp(3rem, 2rem + 6vw, 4.5rem); }
   p { margin: 0; }
   .row { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--s-3); }
@@ -59,5 +65,12 @@ const today = new Date().toLocaleDateString('fr-BE', { day: '2-digit', month: '2
   .row .btn:not(.btn-cta):hover { background: var(--paper); color: var(--forest); }
   .close { color: var(--paper); font-weight: 600; min-height: var(--tap); display: inline-flex; align-items: center; }
   @keyframes fade { from { opacity: 0; } }
-  @keyframes slam { from { opacity: 0; scale: 1.6; rotate: 8deg; } 70% { opacity: 1; scale: .97; } }
+  @keyframes slap {
+    0% { opacity: 0; transform: translateY(-8vh) scale(1.9) rotate(9deg); }
+    32% { opacity: 1; transform: scale(.97); }
+    50% { transform: perspective(500px) rotate3d(1, -1, 0, 26deg); }
+    66% { transform: none; }
+    78% { transform: scale(1.06); }
+    100% { transform: none; }
+  }
 </style>

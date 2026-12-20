@@ -1,0 +1,95 @@
+---
+// Planche des stickers de récompense, servie en dev uniquement : formes, planche du passeport, écran « ville complétée ».
+import Base from '../../../layouts/Base.astro';
+import Sticker, { type StickerShape } from '../../../components/Sticker.astro';
+import BadgeBoard from '../../../components/BadgeBoard.astro';
+import CityComplete from '../../../components/CityComplete.astro';
+import { badgeFamily, type BadgeInfo, type Progress } from '../../../domain/badges';
+import { isPublishedLang } from '../../../lib/i18n';
+
+const { lang } = Astro.params;
+if (!import.meta.env.DEV || !isPublishedLang(lang)) return new Response(null, { status: 404 });
+
+const shapes: { shape: StickerShape; bg: string; fg: string; ring?: string; title?: string; sub?: string; picto?: 'perron' | 'grain' | 'cup' | 'croissant' | 'matcha' | 'flame' | 'crown' | 'compass' }[] = [
+  { shape: 'round', bg: 'var(--sticker-bronze)', fg: 'var(--ink)', ring: 'Liège · Bronze · 2026', picto: 'perron' },
+  { shape: 'starburst', bg: 'var(--orange)', fg: 'var(--ink)', ring: 'Local Legend · Liège', picto: 'crown' },
+  { shape: 'arch', bg: 'var(--forest)', fg: 'var(--paper)', title: 'Outremeuse', sub: 'Liège' },
+  { shape: 'pill', bg: 'var(--sticker-blue)', fg: 'var(--paper)', title: 'Saint-Paul', sub: 'Liège' },
+  { shape: 'oval', bg: 'var(--sticker-lilac)', fg: 'var(--ink)', title: 'Guillemins', sub: 'Liège', picto: 'grain' },
+  { shape: 'triangle', bg: 'var(--sticker-blue)', fg: 'var(--paper)', title: 'Coffee Traveller', picto: 'compass' },
+  { shape: 'square', bg: 'var(--ink)', fg: 'var(--sticker-yellow)', title: 'Espresso Explorer', picto: 'flame' },
+  { shape: 'cup', bg: 'var(--sticker-lilac)', fg: 'var(--ink)', title: 'Brunch', picto: 'croissant' },
+  { shape: 'moka', bg: 'var(--sticker-yellow)', fg: 'var(--ink)', title: 'Torréfacteurs', picto: 'flame' },
+  { shape: 'v60', bg: 'var(--sticker-blue)', fg: 'var(--paper)', title: 'Filtre', picto: 'grain' },
+  { shape: 'bowl', bg: 'var(--forest)', fg: 'var(--paper)', title: 'Matcha', picto: 'matcha' },
+];
+
+// Une ville fictive à moitié remplie, pour voir la planche du passeport sans compte.
+const city = { city: 'Liège', citySlug: 'liege' };
+const rows: [string, string, string, number, number][] = [
+  ['bronze:liege', 'Bronze', '5 cafés de Liège.', 5, 5],
+  ['argent:liege', 'Argent', '10 cafés de Liège.', 7, 10],
+  ['or:liege', 'Or', '14 cafés de Liège.', 7, 14],
+  ['local-legend:liege', 'Local Legend', 'Les 27 cafés de Liège, visites confirmées sur place.', 3, 27],
+  ['quartier:liege:outremeuse', 'Outremeuse', 'Tous les cafés du quartier Outremeuse.', 3, 3],
+  ['quartier:liege:carre', 'Carré', 'Tous les cafés du quartier Carré.', 1, 4],
+  ['quartier:liege:guillemins', 'Guillemins', 'Tous les cafés du quartier Guillemins.', 0, 2],
+  ['quartier:liege:saint-paul', 'Saint-Paul', 'Tous les cafés du quartier Saint-Paul.', 2, 3],
+  ['theme:liege:torrefaction', 'Torréfacteurs', 'Toutes les adresses « Torréfacteurs » de Liège.', 4, 4],
+  ['theme:liege:brunch', 'Brunch', 'Toutes les adresses « Brunch » de Liège.', 1, 3],
+  ['theme:liege:matcha', 'Matcha', 'Toutes les adresses « Matcha » de Liège.', 0, 2],
+  ['first-sip', 'First Sip', 'Un premier café consigné.', 1, 1],
+  ['coffee-traveller', 'Coffee Traveller', 'Des cafés visités dans 5 villes.', 2, 5],
+  ['hidden-gems', 'Hidden Gems', '5 adresses de la collection « Pépites ».', 3, 5],
+  ['espresso-explorer', 'Espresso Explorer', '50 cafés différents.', 9, 50],
+];
+const info: Record<string, BadgeInfo> = {};
+const progress: Record<string, Progress> = {};
+for (const [id, name, description, current, target] of rows) {
+  const family = badgeFamily(id);
+  info[id] = { name, description, family, ...(family === 'voyage' ? {} : city) };
+  progress[id] = { current, target };
+}
+const held = new Set(rows.filter(([, , , c, t]) => c >= t).map(([id]) => id));
+---
+<Base lang={lang} title="Planche de stickers" description="Planche des stickers de récompense (dev)." canonical={new URL(`/${lang}/dev/stickers/`, Astro.site).href} noindex>
+  <section class="wrap sheet">
+    <h1>Stickers</h1>
+    <p>Chaque forme, obtenue puis à venir, sur papier et sur noir. <button type="button" class="btn btn-cta" data-show-done>Voir « ville complétée »</button></p>
+    {['paper', 'dark'].map((tone) => (
+      <ul class:list={['grid', tone]} role="list">
+        {shapes.map((s, i) => (
+          <li>
+            <span class="pair">
+              <Sticker {...s} earned size={120} tilt={(i % 5) - 2} />
+              <Sticker {...s} size={120} />
+            </span>
+            <code>{s.shape}</code>
+          </li>
+        ))}
+      </ul>
+    ))}
+    <h2>Planche du passeport</h2>
+    <BadgeBoard progress={progress} info={info} held={held} />
+    <h2>Profil public</h2>
+    <BadgeBoard progress={progress} info={info} held={held} heldOnly />
+  </section>
+  <CityComplete city="Liège" citySlug="liege" country="Belgique" closeHref={`/${lang}/dev/stickers/`} passportHref={`/${lang}/passport/`} hidden />
+</Base>
+
+<script>
+  document.querySelector('[data-show-done]')?.addEventListener('click', () => {
+    document.querySelector<HTMLElement>('[data-city-complete]')!.hidden = false;
+  });
+</script>
+
+<style>
+  .sheet { display: grid; gap: var(--s-5); padding-block: var(--s-5) var(--s-7); }
+  .sheet p { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-3); margin: 0; }
+  .grid { list-style: none; margin: 0; padding: var(--s-4); display: grid; grid-template-columns: repeat(auto-fill, minmax(16rem, 1fr)); gap: var(--s-5) var(--s-3); border: var(--rule); }
+  .grid.dark { background: var(--ink); color: var(--paper); }
+  li { display: grid; justify-items: center; gap: var(--s-1); }
+  .pair { display: flex; gap: var(--s-3); }
+  .pair :global(.sticker) { width: min(120px, 38vw); height: auto; }
+  code { font-size: var(--fs-xs); }
+</style>

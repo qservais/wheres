@@ -19,18 +19,17 @@ const label = { pending: 'En cours de vérification', disputed: 'Contestée : no
 <Base lang={lang} title="Espace propriétaire" description="Gérez gratuitement la fiche de votre café." canonical={new URL(`/${lang}/proprietaire/`, Astro.site).href} noindex>
   <section class="ow wrap" aria-labelledby="t">
     <div>
-      <p class="eyebrow">Espace propriétaire</p>
-      <h1 id="t">Vos cafés</h1>
+      <h1 id="t">Vos cafés en gestion</h1>
     </div>
     {cafesList.length > 0 ? (
       <ul class="list">
         {cafesList.map((c) => (
-          <li><a class="row" href={`/${lang}/proprietaire/${c.id}/`}><span><strong>{c.name}</strong><span class="hint">{c.address}</span></span><span aria-hidden="true">→</span></a></li>
+          <li><a class="row" href={`/${lang}/proprietaire/${c.id}/`}><span><strong>{c.name}</strong><span class="hint">{c.address}</span></span></a></li>
         ))}
       </ul>
     ) : (
       <div class="card">
-        <p>Vous ne gérez encore aucune fiche. Depuis la page de votre café, touchez « Vous gérez ce café&nbsp;? » pour la revendiquer. C'est gratuit.</p>
+        <p>Vous ne gérez encore aucune fiche. Depuis la page de votre café, touchez « Vous gérez ce café&nbsp;? » pour la revendiquer gratuitement.</p>
       </div>
     )}
     {open.length > 0 && (
@@ -52,7 +51,6 @@ const label = { pending: 'En cours de vérification', disputed: 'Contestée : no
   .row { display: flex; justify-content: space-between; align-items: center; gap: var(--s-3); padding: var(--s-4) var(--s-5); min-height: 64px; border-radius: var(--radius); background: var(--paper); box-shadow: var(--shadow); text-decoration: none; color: inherit; }
   .row > span:first-child { display: grid; gap: 2px; }
   .row strong { color: var(--forest); font-size: var(--fs-md); }
-  a.row > span:last-child { color: var(--forest); font-weight: 700; font-size: 1.25rem; }
   .claims { display: grid; gap: var(--s-3); }
   .pill { font-size: var(--fs-xs); font-weight: 600; padding: 6px 10px; border-radius: var(--radius-pill); background: color-mix(in oklab, var(--forest) 10%, transparent); color: var(--forest); text-align: right; }
   .pill.refused, .pill.disputed { background: color-mix(in oklab, var(--orange) 12%, transparent); color: var(--orange-text); }

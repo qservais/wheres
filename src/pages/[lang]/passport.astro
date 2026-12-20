@@ -33,7 +33,7 @@ const [history, held, refCities, entries, redemptions] = await Promise.all([
 ]);
 
 const stampDate = (v: { visitedOn: string; retro: string | null }) =>
-  v.retro === 'unknown' ? '' : (v.retro === 'month' ? v.visitedOn.slice(0, 7) : v.visitedOn).split('-').reverse().join(' · ');
+  v.retro === 'unknown' ? '' : (v.retro === 'month' ? v.visitedOn.slice(0, 7) : v.visitedOn).split('-').reverse().join('.');
 
 // Carnet : villes de référence + villes visitées hors référence.
 const byCity = new Map<string, { slug: string; name: string; countrySlug: string; country: string; first?: { visitedOn: string; retro: string | null }; cafes: Set<string> }>();
@@ -70,14 +70,14 @@ const visitName = new Map(history.map((v) => [v.id, v.cafeName]));
 const cafeById = new Map(history.map((v) => [v.cafeId, v.cafeName]));
 const offerName = new Map(redemptions.map((r) => [r.id, r.title]));
 const refLabel = (reason: string, ref: string) => {
-  if (reason === 'badge') return `Timbre ${info[ref]?.family === 'ville' ? `${info[ref].name} · ${info[ref].city}` : info[ref]?.name ?? 'obtenu'}`;
+  if (reason === 'badge') return `Timbre ${info[ref]?.family === 'ville' ? `${info[ref].name} (${info[ref].city})` : info[ref]?.name ?? 'obtenu'}`;
   if (reason === 'redemption') return `Échange : ${offerName.get(ref) ?? 'offre'}`;
   if (reason.startsWith('review')) return reason === 'review' ? 'Avis publié' : 'Avis retiré';
   const cafe = visitName.get(ref);
   if (reason === 'visit_reversal') return 'Visite supprimée';
-  if (reason === 'retro') return `Souvenir${cafeById.get(ref.slice('retro:'.length)) ? ` · ${cafeById.get(ref.slice('retro:'.length))}` : ''}`;
-  if (reason === 'visit_upgrade') return `Présence confirmée${cafe ? ` · ${cafe}` : ''}`;
-  return `Visite${cafe ? ` · ${cafe}` : ''}`;
+  if (reason === 'retro') return `Souvenir${cafeById.get(ref.slice('retro:'.length)) ? ` de ${cafeById.get(ref.slice('retro:'.length))}` : ''}`;
+  if (reason === 'visit_upgrade') return `Présence confirmée${cafe ? ` chez ${cafe}` : ''}`;
+  return `Visite${cafe ? ` chez ${cafe}` : ''}`;
 };
 let run = 0;
 const releve = entries.map((e) => ({ ...e, label: refLabel(e.reason, e.ref), solde: (run += e.amount) })).reverse();
@@ -167,7 +167,7 @@ const fillHref = `/${lang}/passport/remplir/`;
                 : <time datetime={v.retro === 'month' ? v.visitedOn.slice(0, 7) : v.visitedOn} class="oval" style={`--tilt:${(i % 5) * 3 - 6}deg`}>{ovalDate(v)}</time>}
               <div class="v-body">
                 <a href={`/${lang}/${v.countrySlug}/${v.citySlug}/${v.cafeSlug}/`}>{v.cafeName}</a>
-                <span class="v-meta">{v.cityName} · {v.retro ? <span class="chip souvenir">Souvenir</span> : <span class:list={['chip', v.confirmation]}>{v.confirmation === 'confirmed' ? 'Présence confirmée' : 'Déclarée'}</span>}</span>
+                <span class="v-meta">{v.cityName} {v.retro ? <span class="chip souvenir">Souvenir</span> : <span class:list={['chip', v.confirmation]}>{v.confirmation === 'confirmed' ? 'Présence confirmée' : 'Déclarée'}</span>}</span>
                 {v.notePrivate && <p class="note">{v.notePrivate}</p>}
                 {v.photoR2Key && <a class="photo" href={`/api/visits/${v.id}/photo/`}><img src={`/api/visits/${v.id}/photo/`} alt={`Votre photo chez ${v.cafeName}`} loading="lazy" width="96" height="96" /></a>}
               </div>

@@ -47,6 +47,10 @@ const og = ogImage ? new URL(ogImage, Astro.site).href : undefined;
     <meta property="og:url" content={canonical} />
     {og && <meta property="og:image" content={og} />}
     <meta name="twitter:card" content={og ? 'summary_large_image' : 'summary'} />
+    <script is:inline>
+      // Arrivée par View Transition : la photo et le titre viennent de la carte, on saute leur masque d'entrée.
+      addEventListener('pagereveal', (e) => { if (e.viewTransition) document.documentElement.dataset.vt = ''; });
+    </script>
     {jsonLd.map((d) => <script type="application/ld+json" set:html={JSON.stringify(d).replace(/</g, '\\u003c')} />)}
   </head>
   <body>
@@ -71,7 +75,7 @@ const og = ogImage ? new URL(ogImage, Astro.site).href : undefined;
       <slot />
     </main>
     <TabBar lang={lang} />
-    <template id="heart-tpl"><Icon name="heart" size={22} /></template>
+    <template id="heart-tpl"><span class="swap"><Icon name="heart" size={22} class="off" /><Icon name="heart" size={22} class="on" /></span></template>
     <script>
       // Likes sans compte : un seul GET pour tous les compteurs de la page, puis interrupteur optimiste.
       const slots = [...document.querySelectorAll<HTMLElement>('[data-like-slot][data-cafe-id]')];
@@ -100,6 +104,7 @@ const og = ogImage ? new URL(ogImage, Astro.site).href : undefined;
                 const same = slots.filter((s) => s.dataset.cafeId === id); // un café peut apparaître deux fois
                 for (const s of same) render(s, !was, n + (was ? -1 : 1));
                 if (!was) { b.classList.remove('pop'); void b.offsetWidth; b.classList.add('pop'); }
+                // Réponse optimiste : l'état est déjà affiché, le serveur ne fait que confirmer ou corriger.
                 const body = new FormData();
                 body.set('cafeId', id);
                 const res = await fetch('/api/likes/', { method: 'POST', body, headers: { accept: 'application/json' } }).catch(() => null);
@@ -109,6 +114,29 @@ const og = ogImage ? new URL(ogImage, Astro.site).href : undefined;
             }
           })
           .catch(() => {});
+      }
+
+      // Bout de carrousel : on tire, la bande résiste puis revient en place (élastique amorti).
+      const still = matchMedia('(prefers-reduced-motion: reduce)');
+      for (const el of document.querySelectorAll<HTMLElement>('[data-elastic]')) {
+        let x0 = 0, y0 = 0, pull = 0, axis: 'x' | 'y' | null = null;
+        el.addEventListener('touchstart', (e) => { x0 = e.touches[0].clientX; y0 = e.touches[0].clientY; pull = 0; axis = null; }, { passive: true });
+        el.addEventListener('touchmove', (e) => {
+          if (still.matches) return;
+          const dx = e.touches[0].clientX - x0, dy = e.touches[0].clientY - y0;
+          axis ??= Math.abs(dx) > Math.abs(dy) ? 'x' : 'y';
+          if (axis !== 'x') return;
+          const max = el.scrollWidth - el.clientWidth;
+          const atStart = el.scrollLeft <= 0 && dx > 0, atEnd = el.scrollLeft >= max - 1 && dx < 0;
+          pull = atStart || atEnd ? Math.sign(dx) * Math.min(64, Math.abs(dx) ** 0.8) : 0;
+          el.style.translate = pull ? `${pull}px 0` : '';
+        }, { passive: true });
+        el.addEventListener('touchend', () => {
+          if (!pull) return;
+          el.style.translate = '';
+          el.animate([{ translate: `${pull}px 0` }, { translate: '0 0' }], { duration: 450, easing: 'cubic-bezier(0.2, 0, 0, 1)' });
+          pull = 0;
+        });
       }
     </script>
   </body>
@@ -126,6 +154,20 @@ const og = ogImage ? new URL(ogImage, Astro.site).href : undefined;
     padding-inline: var(--gutter); border-bottom: var(--rule);
     view-transition-name: site-header;
   }
+  /* Mobile : en-tête collant (sticky, pas fixed : les View Transitions restent intactes).
+     Il remonte de 12 px puis s'accroche : 52 px au repos, 40 px au défilement, sans rien décaler dessous.
+     Le contenu redescend de 6 px pour rester centré et le logo rétrécit, au rythme du défilement. */
+  @media (max-width: 63.99rem) {
+    .site-header { position: sticky; top: 0; z-index: 45; background: var(--paper); }
+    @supports (animation-timeline: scroll()) {
+      .site-header { top: -12px; }
+      .site-header > * { animation: hdr-shift linear both; animation-timeline: scroll(root); animation-range: 0 12px; }
+      .home img { transform-origin: 0 50%; animation: hdr-logo linear both; animation-timeline: scroll(root); animation-range: 0 64px; }
+    }
+  }
+  @media (prefers-reduced-motion: reduce) { .site-header { top: 0; } }
+  @keyframes hdr-shift { to { translate: 0 6px; } }
+  @keyframes hdr-logo { to { scale: .8; } }
   .home { display: inline-flex; align-items: center; min-height: 52px; margin-right: auto; }
   .home img { width: auto; height: 19px; }
   .top-nav { display: flex; }
@@ -151,11 +193,11 @@ const og = ogImage ? new URL(ogImage, Astro.site).href : undefined;
     border: var(--rule); background: var(--paper); color: var(--ink); cursor: pointer;
     font: 700 var(--fs-sm)/1 var(--font-ui); font-variant-numeric: tabular-nums;
   }
-  :global(.like-btn svg) { transition: scale .2s var(--ease-out); }
-  :global(.like-btn:hover) { background: var(--ink); color: var(--paper); }
-  :global(.like-btn:active svg) { scale: .85; }
-  :global(.like-btn[aria-pressed='true']) { --icon-accent: var(--orange); }
-  :global(.like-btn.pop svg) { animation: heart-beat .45s var(--ease-out); }
+  :global(.like-btn .swap) { transition: scale .15s var(--ease-out); }
+  @media (hover: hover) { :global(.like-btn:hover) { background: var(--ink); color: var(--paper); } }
+  :global(.like-btn:active .swap) { scale: .85; }
+  :global(.like-btn .swap .on) { --icon-accent: var(--orange); }
+  :global(.like-btn.pop .swap) { animation: heart-beat .45s var(--ease-out); }
   :global(.like-btn .burst) { position: absolute; left: 21px; top: 50%; pointer-events: none; }
   :global(.like-btn .burst i) {
     position: absolute; width: 9px; height: 9px; margin: -4.5px; opacity: 0; background: var(--orange);

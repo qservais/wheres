@@ -30,7 +30,7 @@ const vt = morph ? `view-transition-name: cafe-${cafe.slug}` : undefined;
       {visited && <span class="stamp"><span class="visually-hidden">Déjà visité</span></span>}
     </span>
     <span class="body">
-      <span class="name">
+      <span class="name" style={morph ? `view-transition-name: cafe-name-${cafe.slug}` : undefined}>
         {index !== undefined && <span class="num" aria-hidden="true">{index}</span>}
         {cafe.name}
       </span>

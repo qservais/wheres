@@ -43,7 +43,8 @@ const sources = [...new Map(cafe.sources.map((s) => [s.url, s])).values()];
 const tones = ['forest', 'ink', 'orange', 'forest', 'ink'] as const;
 const tone = tones[[...cafe.slug].reduce((n, ch) => n + ch.charCodeAt(0), 0) % tones.length]; // même aplat que la carte
 // Note en marge : l'envie à laquelle le café répond, tirée de ses tags (rien d'inventé).
-const margin = ENVIES.find((e) => cafe.tags.includes(e.tag))?.title.toLocaleLowerCase('fr');
+const envie = ENVIES.find((e) => cafe.tags.includes(e.tag));
+const margin = envie && envie.title.toLocaleLowerCase('fr');
 const sourceLabel = (t: string) => t.replace(/\s*\(.*\)$/, '').replace('openstreetmap', 'OpenStreetMap');
 ---
 <Base
@@ -64,15 +65,15 @@ const sourceLabel = (t: string) => t.replace(/\s*\(.*\)$/, '').replace('openstre
   <article class="cafe">
     {cafe.photos.length > 0 ? (
       <section class="gallery" aria-label={cafe.photos.length > 1 ? `Photos de ${cafe.name}, faites défiler` : `Photo de ${cafe.name}`}>
-        <ul class="slides" role="list" tabindex={cafe.photos.length > 1 ? 0 : undefined}>
+        <ul class="slides" role="list" data-elastic tabindex={cafe.photos.length > 1 ? 0 : undefined}>
           {cafe.photos.map((ph, i) => (
             <li>
               <figure>
                 <img src={photoUrl(ph)} alt={ph.alt} width="1200" height="1500" decoding="async"
                   loading={i === 0 ? 'eager' : 'lazy'} fetchpriority={i === 0 ? 'high' : undefined}
+                  class={i === 0 ? 'cover' : undefined}
                   style={i === 0 ? `view-transition-name: cafe-${cafe.slug}` : undefined} />
                 {cafe.photos.length > 1 && <span class="count" aria-hidden="true">{i + 1}/{cafe.photos.length}</span>}
-                <figcaption><PhotoCredit photo={ph} /></figcaption>
               </figure>
             </li>
           ))}
@@ -88,7 +89,7 @@ const sourceLabel = (t: string) => t.replace(/\s*\(.*\)$/, '').replace('openstre
       </nav>
 
       <header class="head wrap">
-        <h1>{cafe.name}</h1>
+        <h1 style={`view-transition-name: cafe-name-${cafe.slug}`}>{cafe.name}</h1>
         <span class="like" data-like-slot data-cafe-id={cafe.id} data-cafe-name={cafe.name}></span>
         {margin && <p class="h-note" aria-hidden="true"><Scribble kind="arrow-left" class="h-arrow" delay={0.5} /><span class="hand">{margin}</span></p>}
         <p class="addr">{cafe.address}</p>
@@ -117,7 +118,7 @@ const sourceLabel = (t: string) => t.replace(/\s*\(.*\)$/, '').replace('openstre
 
       {cafe.specialties.length > 0 && (
         <section class="block wrap" aria-labelledby="spec">
-          <h2 id="spec" class="reveal">Au comptoir</h2>
+          <h2 id="spec" class="unveil">Au comptoir</h2>
           <ul class="specs">{cafe.specialties.map((s) => <li>{s}</li>)}</ul>
         </section>
       )}
@@ -125,7 +126,7 @@ const sourceLabel = (t: string) => t.replace(/\s*\(.*\)$/, '').replace('openstre
       {cafe.menu && <CafeMenu menu={cafe.menu} />}
 
       <section class="block wrap" aria-labelledby="infos">
-        <h2 id="infos" class="reveal">Infos pratiques</h2>
+        <h2 id="infos" class="unveil">Infos pratiques</h2>
         <CafeFacts cafe={cafe} />
       </section>
 
@@ -139,7 +140,7 @@ const sourceLabel = (t: string) => t.replace(/\s*\(.*\)$/, '').replace('openstre
 
       {nearby.length > 0 && (
         <section class="block nearby" aria-labelledby="near">
-          <h2 id="near" class="wrap reveal">À quelques pas</h2>
+          <h2 id="near" class="wrap unveil">À quelques pas</h2>
           <ul>
             {nearby.map(({ c, d }) => (
               <li><span class="away">{meters(d)}</span><CafeCard cafe={c} href={`${cityPath}${c.slug}/`} /></li>
@@ -153,12 +154,12 @@ const sourceLabel = (t: string) => t.replace(/\s*\(.*\)$/, '').replace('openstre
         <summary>Sources et crédits</summary>
         <ul>
           {sources.map((s) => (
-            <li><a href={s.url} rel="nofollow noopener" target="_blank">{host(s.url)}</a> <span>· {sourceLabel(s.type)}</span></li>
+            <li><a href={s.url} rel="nofollow noopener" target="_blank">{host(s.url)}</a> <span>({sourceLabel(s.type)})</span></li>
           ))}
         </ul>
         <p class="small">Emplacement : © les contributeurs d'<a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> (ODbL). <a href="/fr/methode/">Notre méthode</a>.</p>
         <p class="small">Une erreur sur cette fiche ? <a href={`mailto:contact@wheres.coffee?subject=${encodeURIComponent(`Fiche ${cafe.name}`)}`}>contact@wheres.coffee</a></p>
-        <PhotoCredit notice />
+        <PhotoCredit photos={cafe.photos} />
       </details>
     </div>
   </article>
@@ -168,7 +169,7 @@ const sourceLabel = (t: string) => t.replace(/\s*\(.*\)$/, '').replace('openstre
   .gallery { border-bottom: var(--rule); background: var(--ink); }
   .slides {
     list-style: none; margin: 0; padding: 0; display: flex; gap: 1px;
-    overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; overscroll-behavior-x: contain;
+    overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; overscroll-behavior-x: none;
   }
   .slides::-webkit-scrollbar { display: none; }
   .slides:focus-visible { outline-offset: -3px; }
@@ -177,8 +178,11 @@ const sourceLabel = (t: string) => t.replace(/\s*\(.*\)$/, '').replace('openstre
   .slides li:last-child:not(:only-child) { width: 100%; }
   figure { margin: 0; position: relative; background: var(--paper); }
   figure img { width: 100%; aspect-ratio: 4 / 5; max-height: 50svh; object-fit: cover; background: var(--ink); }
+  /* Révélation par masque de la couverture, sauf si elle arrive d'une carte par View Transition.
+     Le masque part déjà ouvert aux deux tiers : la première image peinte reste le LCP. */
+  @keyframes cover-in { from { clip-path: inset(0 0 34% 0); } }
+  :global(html:not([data-vt])) .cover, :global(html:not([data-vt])) .hero-fallback { animation: cover-in .7s var(--ease-out) both; }
   .count { position: absolute; top: var(--s-3); right: var(--s-3); padding: 4px 8px; background: var(--paper); color: var(--ink); font: 700 var(--fs-xs)/1 var(--font-ui); font-variant-numeric: tabular-nums; }
-  figcaption { padding: var(--s-2) var(--s-3); border-top: var(--rule); }
 
   .hero-fallback { display: flex; align-items: flex-end; min-height: 16rem; max-height: 44svh; padding: var(--gutter); border-bottom: var(--rule); }
   .hero-fallback span { font: 400 clamp(4rem, 2rem + 10vw, 7rem)/.84 var(--font-display); text-transform: uppercase; overflow-wrap: anywhere; }

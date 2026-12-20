@@ -28,10 +28,10 @@ const domain = officialDomain(cafe.website);
 ---
 <Base lang={lang} title={`Revendiquer ${cafe.name}`} description={`Vous gérez ${cafe.name} ? Revendiquez gratuitement sa fiche.`} canonical={new URL(self, Astro.site).href} noindex>
   <section class="ow wrap" aria-labelledby="t">
-    <a class="back" href={cafePath}>← {cafe.name}</a>
+    <a class="back" href={cafePath}>Retour à la fiche {cafe.name}</a>
     <div>
-      <p class="eyebrow">Espace propriétaire · gratuit</p>
       <h1 id="t">Vous gérez {cafe.name}&nbsp;?</h1>
+      <p class="free">L’espace propriétaire est gratuit.</p>
     </div>
 
     {manager ? (

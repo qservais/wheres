@@ -165,7 +165,7 @@ export const ENVIES: { slug: string; tag: string; title: string; blurb: string }
   { slug: 'brunch', tag: 'brunch', title: 'Pour un brunch', blurb: 'Le café, et de quoi tenir jusqu’au soir.' },
   { slug: 'matcha', tag: 'matcha', title: 'Matcha & co', blurb: 'Pour les jours sans espresso.' },
   { slug: 'terrasse', tag: 'terrasse', title: 'Avec une terrasse', blurb: 'Terrasse mentionnée par le lieu ou la presse.' },
-  { slug: 'travailler', tag: 'teletravail', title: 'Pour travailler au calme', blurb: 'Wi-Fi et prises annoncés par le lieu.' },
+  { slug: 'travailler', tag: 'teletravail', title: 'Pour travailler', blurb: 'Wi-Fi et prises annoncés par le lieu.' },
 ];
 /** Une envie n'est affichée qu'à partir de 3 cafés (sinon pas une vraie sélection). */
 export const MIN_ENVIE = 3;

@@ -66,7 +66,7 @@ const until = (d: Date) => d.toLocaleDateString('fr-BE', { day: 'numeric', month
                   <a class="t-cafe" href={`/${lang}/belgique/${o.citySlug}/${o.cafeSlug}/`}>{o.cafeName}</a>
                   <p class="t-title">{o.title}</p>
                   {o.description && <p class="t-desc">{o.description}</p>}
-                  <p class="t-k">{o.stock} restant{o.stock > 1 ? 's' : ''}{o.endsAt && ` · jusqu’au ${until(o.endsAt)}`}</p>
+                  <p class="t-k">{o.stock} restant{o.stock > 1 ? 's' : ''}{o.endsAt && `, jusqu’au ${until(o.endsAt)}`}</p>
                 </div>
                 <div class="t-stub">
                   <span class="cost">{o.cost}<small>woffees</small></span>
@@ -94,7 +94,7 @@ const until = (d: Date) => d.toLocaleDateString('fr-BE', { day: 'numeric', month
       <section class="wrap block" aria-labelledby="codes">
         <h2 id="codes">Mes codes</h2>
         <ul class="codes">
-          {open.map((r) => <li><span>{r.title}{cafeOf.get(r.cafeId) && ` · ${cafeOf.get(r.cafeId)}`}</span><b>{r.code}</b></li>)}
+          {open.map((r) => <li><span>{r.title}{cafeOf.get(r.cafeId) && ` chez ${cafeOf.get(r.cafeId)}`}</span><b>{r.code}</b></li>)}
         </ul>
       </section>
     )}

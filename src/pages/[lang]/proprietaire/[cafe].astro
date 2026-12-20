@@ -40,9 +40,8 @@ const fmtDay = (d: string) => new Date(`${d}T12:00:00Z`).toLocaleDateString('fr-
 ---
 <Base lang={lang} title={`Gérer ${cafe.name}`} description={`Espace propriétaire de ${cafe.name}.`} canonical={new URL(`/${lang}/proprietaire/${cafe.id}/`, Astro.site).href} noindex>
   <section class="ow wrap" aria-labelledby="t">
-    <a class="back" href={`/${lang}/proprietaire/`}>← Vos cafés</a>
+    <a class="back" href={`/${lang}/proprietaire/`}>Retour à vos cafés</a>
     <div>
-      <p class="eyebrow">Espace propriétaire</p>
       <h1 id="t">{cafe.name}</h1>
       <p class="lede"><a href={`/${lang}/${cafe.pays}/${cafe.ville}/${cafe.slug}/`}>Voir la fiche publique</a></p>
     </div>
@@ -65,7 +64,7 @@ const fmtDay = (d: string) => new Date(`${d}T12:00:00Z`).toLocaleDateString('fr-
         <ul class="revs">
           {reviews.map((r) => (
             <li>
-              <p class="r-who"><strong>{r.author}</strong> · Visite vérifiée</p>
+              <p class="r-who"><strong>{r.author}</strong>, visite vérifiée</p>
               <p>{r.body}</p>
               {r.reply ? <p class="r-reply"><strong>Votre réponse :</strong> {r.reply.body}</p> : (
                 <form method="post" action={`/api/reviews/${r.id}/reply/`}>

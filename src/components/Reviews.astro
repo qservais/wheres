@@ -12,7 +12,7 @@ const user = Astro.locals.user;
 const [list, tags, mine] = await Promise.all([listReviews(db, cafeId, 20), tagCounts(db, cafeId), user ? myReview(db, user.id, cafeId) : null]);
 
 const TAG_LABELS: Record<(typeof REVIEW_TAGS)[number], string> = {
-  espresso: 'Bon espresso', filtre: 'Filtre', 'calme-pour-travailler': 'Calme pour travailler', brunch: 'Brunch', terrasse: 'Terrasse',
+  espresso: 'Bon espresso', filtre: 'Filtre', 'calme-pour-travailler': 'Bon pour travailler', brunch: 'Brunch', terrasse: 'Terrasse',
   accueil: 'Accueil', wifi: 'Wi-Fi', patisseries: 'Pâtisseries', vegetal: 'Options végétales', matcha: 'Matcha',
 };
 const label = (t: string) => TAG_LABELS[t as keyof typeof TAG_LABELS] ?? t;
@@ -23,7 +23,7 @@ const back = `${next}#avis`;
 const month = (d: Date) => d.toLocaleDateString('fr-BE', { month: 'long', year: 'numeric', timeZone: 'Europe/Brussels' });
 ---
 <section class="reviews wrap" id="avis" aria-labelledby="avis-t">
-  <h2 id="avis-t" class="reveal">Avis</h2>
+  <h2 id="avis-t" class="unveil">Avis</h2>
   <p class="why">Seuls les membres qui ont confirmé leur visite sur place peuvent donner leur avis.</p>
   {flash && <p class="note ok" role="status">{flash}</p>}
 

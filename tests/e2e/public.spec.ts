@@ -52,9 +52,10 @@ test.describe('pages publiques', () => {
     await page.goto('/fr/belgique/liege/utamu-coffee-n-pastries/');
     await expect(page.getByRole('heading', { level: 1 })).toHaveText("UTAMU Coffee'n Pastries");
     await expect(page.locator('.facts .row', { hasText: 'Téléphone' })).toHaveCount(0);
-    await expect(page.getByText('Photo : UTAMU').first()).toBeVisible();
+    await expect(page.locator('figcaption')).toHaveCount(0); // plus de crédit sous les photos
     await page.getByText('Sources et crédits').click();
-    await expect(page.getByText(/Photos : © leurs auteurs/)).toBeVisible();
+    await expect(page.getByText(/Photo 1 : UTAMU/)).toBeVisible();
+    await expect(page.getByText(/retirées sur simple demande/)).toBeVisible();
     await expect(page.getByRole('button', { name: /Aimer UTAMU/ }).first()).toHaveAttribute('aria-pressed', 'false');
     const ld = (await page.locator('script[type="application/ld+json"]').allTextContents()).join();
     expect(ld).toContain('CafeOrCoffeeShop');

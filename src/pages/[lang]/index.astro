@@ -3,7 +3,6 @@ import Icon from '../../components/Icon.astro';
 import { env } from 'cloudflare:workers';
 import Base from '../../layouts/Base.astro';
 import CafeCard from '../../components/CafeCard.astro';
-import PhotoCredit from '../../components/PhotoCredit.astro';
 import RansomTitle from '../../components/RansomTitle.astro';
 import Scribble from '../../components/Scribble.astro';
 import { getDb } from '../../db/client';
@@ -80,19 +79,17 @@ const grid = picks.slice(0, picks.length - (picks.length % 2));
         <span class="city-txt">
           <span class="hand city-hand" aria-hidden="true">notre première ville</span>
           <span class="city-name">{liege.nameFr}</span>
-          <span class="city-note">{count('liege')} cafés · {liege.countryName}</span>
+          <span class="city-note">{count('liege')} cafés sélectionnés en {liege.countryName}</span>
         </span>
-        <span class="arrow" aria-hidden="true"><Icon name="arrow" size={28} /></span>
       </a>
-      {cover?.photo && <div class="wrap cover-credit"><PhotoCredit photo={cover.photo} /></div>}
       <p class="soon wrap">Maastricht et Bruxelles suivront.</p>
     </section>
   )}
 
   {grid.length > 0 && (
     <section class="picks paper-grid" aria-labelledby="picks-title">
-      <div class="head wrap reveal">
-        <h2 id="picks-title">À Liège, en ce moment</h2>
+      <div class="head wrap">
+        <h2 id="picks-title" class="unveil">À Liège, en ce moment</h2>
         <a href={cityHref} class="see-all">Tout voir</a>
       </div>
       <ul class="grid" role="list">
@@ -190,7 +187,8 @@ const grid = picks.slice(0, picks.length - (picks.length % 2));
   .marquee:hover .track { animation-play-state: paused; }
   .run { display: flex; }
   .run > span { display: inline-flex; align-items: center; font: 400 1.75rem/1 var(--font-retro); text-transform: uppercase; padding-block: .7rem .6rem; white-space: nowrap; }
-  .run i { display: inline-block; width: .5em; height: .5em; margin-inline: .6em; background: var(--ink); border-radius: 50%; }
+  /* Entre deux noms, le W de la marque plutôt qu'un point. */
+  .run i { display: inline-block; width: .9em; height: .62em; margin-inline: .5em; background: var(--ink); mask: url('/brand/w.svg') center / contain no-repeat; }
   @keyframes marquee { to { translate: -50% 0; } }
 
   .city {
@@ -200,17 +198,10 @@ const grid = picks.slice(0, picks.length - (picks.length % 2));
   .city img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; transition: scale .6s var(--ease-out); }
   .city::after { content: ''; position: absolute; inset: 40% 0 0; background: linear-gradient(transparent, rgb(20 20 16 / .82)); }
   .city:hover img { scale: 1.04; }
-  .city-txt { position: relative; z-index: 1; display: grid; padding: var(--gutter); padding-right: 5rem; }
+  .city-txt { position: relative; z-index: 1; display: grid; padding: var(--gutter); }
   .city-name { font: 400 clamp(5rem, 2.6rem + 13vw, 8.5rem)/.9 var(--font-retro); text-transform: uppercase; }
   .city-hand { color: var(--paper); font-size: 1.625rem; justify-self: start; margin-bottom: var(--s-1); }
   .city-note { font-weight: 600; margin-top: var(--s-2); }
-  .arrow {
-    position: absolute; z-index: 1; right: var(--gutter); bottom: var(--gutter);
-    display: grid; place-items: center; width: 56px; height: 56px; background: var(--orange); color: var(--ink);
-    transition: translate .2s var(--ease-out);
-  }
-  .city:hover .arrow { translate: 4px 0; }
-  .cover-credit { margin-top: var(--s-2); }
   .soon { font-size: var(--fs-sm); margin: var(--s-2) auto 0; }
 
   .picks { margin-top: var(--s-5); padding-block: var(--s-6) var(--s-7); border-block: var(--rule); }
