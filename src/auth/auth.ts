@@ -34,6 +34,7 @@ function build(env: AuthEnv, baseURL: string) {
     basePath: '/api/auth',
     secret: env.BETTER_AUTH_SECRET,
     trustedOrigins: [baseURL],
+    onAPIError: { errorURL: '/fr/connexion/?erreur=google' },
     database: drizzleAdapter(getDb(env), { provider: 'sqlite', schema: { user, session, account, verification } }),
     user: {
       additionalFields: {

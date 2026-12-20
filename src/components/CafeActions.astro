@@ -15,13 +15,13 @@ const flash = Astro.url.searchParams.get('visite');
 const sheetId = `visite-${cafeSlug}`;
 ---
 <div class="cafe-actions" data-cafe-actions>
-  {flash === 'confirmed' && <p class="flash" role="status"><strong>Visite consignée.</strong> Présence confirmée sur place.</p>}
-  {flash === 'declared' && <p class="flash" role="status"><strong>Visite consignée.</strong> Elle compte dans votre passeport.</p>}
   {state && state.visits > 0 && !flash && (
     <p class="been">Déjà consigné {state.visits === 1 ? 'une fois' : `${state.visits} fois`} · <a href="/fr/passport/#historique">votre historique</a></p>
   )}
 
   <div class="bar">
+    {flash === 'confirmed' && <p class="flash" role="status"><strong>Visite consignée.</strong> Présence confirmée sur place.</p>}
+    {flash === 'declared' && <p class="flash" role="status"><strong>Visite consignée.</strong> Elle compte dans votre passeport.</p>}
     {user ? (
       <form method="post" action="/api/favorites/" data-fav>
         <input type="hidden" name="cafeId" value={cafeId} />
@@ -131,6 +131,7 @@ const sheetId = `visite-${cafeSlug}`;
   .fav[aria-pressed='true'] path { fill: currentColor; }
   .go img { width: 22px; height: auto; }
   .flash, .been { margin: 0; font-size: var(--fs-sm); }
+  .flash { grid-column: 1 / -1; }
   .flash { background: var(--forest); color: var(--cream); padding: var(--s-3) var(--s-4); border-radius: var(--radius-sm); }
   .been { color: var(--muted); }
 

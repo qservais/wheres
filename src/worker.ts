@@ -1,11 +1,15 @@
 // Point d'entrée Worker : le fetch reste celui d'Astro, on ajoute le handler `scheduled` (crons de wrangler.jsonc).
 import { handle } from '@astrojs/cloudflare/handler';
+import { getAuth } from './auth/auth';
 import { getDb } from './db/client';
 import { purgeClaimProofs } from './domain/claims';
 import { markStalePlaceLinks } from './providers/place-provider';
 
 export default {
-  fetch: handle,
+  // Better Auth sert ses chemins sans barre finale (/api/auth/callback/google est déclaré ainsi chez Google) :
+  // on les lui passe avant le routage Astro (trailingSlash: 'always').
+  fetch: (request, env, ctx) =>
+    new URL(request.url).pathname.startsWith('/api/auth/') ? getAuth(env, request.url).handler(request) : handle(request, env, ctx),
   async scheduled(controller, env, ctx) {
     // « 0 4 * * 1 » : lundi 04:00 UTC. Les autres crons (purge des justificatifs…) s'ajoutent ici par expression.
     if (controller.cron === '0 4 * * 1') ctx.waitUntil(markStalePlaceLinks(getDb(env)));

@@ -1,0 +1,24 @@
+---
+interface Props { cafes: number; cities: number; countries: number; visits: number }
+const { cafes, cities, countries, visits } = Astro.props;
+const items = [
+  { n: cafes, label: cafes > 1 ? 'cafés' : 'café' },
+  { n: cities, label: cities > 1 ? 'villes' : 'ville' },
+  { n: countries, label: 'pays' },
+  { n: visits, label: visits > 1 ? 'visites' : 'visite' },
+];
+---
+<dl class="stats">
+  {items.map((i) => (
+    <div><dt>{i.label}</dt><dd>{i.n}</dd></div>
+  ))}
+</dl>
+
+<style>
+  .stats { display: grid; grid-template-columns: repeat(4, 1fr); margin: 0; border-block: 1px solid var(--line); }
+  .stats div { display: flex; flex-direction: column-reverse; align-items: flex-start; padding: var(--s-3) 0 var(--s-3) var(--s-3); }
+  .stats div:first-child { padding-left: 0; }
+  .stats div + div { border-left: 1px solid var(--line); }
+  dd { margin: 0; font-family: var(--font-display); font-variation-settings: var(--display-axes); font-weight: 700; font-size: 2rem; line-height: 1; color: var(--forest); font-variant-numeric: tabular-nums; }
+  dt { font-size: var(--fs-xs); color: var(--muted); font-weight: 600; margin-top: var(--s-1); }
+</style>

@@ -1,0 +1,24 @@
+---
+// Tampon de ville : gabarit de marque inline (texte en Inter du site). Encré si la ville est entamée, en filigrane sinon.
+import template from '../../public/brand/stamp-template.svg?raw';
+
+interface Props { city: string; country: string; date?: string; inked?: boolean; size?: number }
+const { city, country, date = '', inked = true, size = 120 } = Astro.props;
+const esc = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+const uid = `s${Math.random().toString(36).slice(2, 8)}`; // ids uniques : plusieurs tampons par page
+const svg = template
+  .replace(/id="(ink|arcTop|arcBottom)"/g, `id="${uid}-$1"`)
+  .replace(/(url\(#|href="#)(ink|arcTop|arcBottom)/g, `$1${uid}-$2`)
+  .replace(' role="img" aria-label="Tampon de ville"', ' aria-hidden="true"')
+  .replace(/<title>[^<]*<\/title>/, '')
+  .replace('{{CITY}}', esc(city.toLocaleUpperCase('fr')))
+  .replace('{{COUNTRY}}', esc(country.toLocaleUpperCase('fr')))
+  .replace('{{DATE}}', esc(date))
+  .replace('<svg ', `<svg width="${size}" height="${size}" `);
+---
+<span class:list={['stamp', { ghost: !inked }]} set:html={svg} />
+
+<style>
+  .stamp { display: inline-block; line-height: 0; }
+  .ghost { opacity: 0.22; filter: grayscale(1); }
+</style>

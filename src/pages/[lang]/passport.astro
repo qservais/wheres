@@ -1,0 +1,204 @@
+---
+import { env } from 'cloudflare:workers';
+import { and, eq } from 'drizzle-orm';
+import Base from '../../layouts/Base.astro';
+import PassportStats from '../../components/PassportStats.astro';
+import Stamp from '../../components/Stamp.astro';
+import { requireUser } from '../../auth/guards';
+import { getDb } from '../../db/client';
+import { cities, collections, countries } from '../../db/schema';
+import { BADGE_RULES, badgeKind, evaluateBadges, listUserBadges } from '../../domain/badges';
+import { listVisits } from '../../domain/collection';
+import { isPublishedLang } from '../../lib/i18n';
+
+const { lang } = Astro.params;
+if (!isPublishedLang(lang)) return new Response(null, { status: 404 });
+const user = requireUser(Astro);
+const db = getDb(env);
+
+const { progress } = await evaluateBadges(db, user.id); // attribue d'abord, puis on lit
+const [history, held, refCities] = await Promise.all([
+  listVisits(db, user.id),
+  listUserBadges(db, user.id),
+  db.select({ slug: cities.slug, name: cities.nameFr, countrySlug: countries.slug, country: countries.nameFr })
+    .from(collections).innerJoin(cities, eq(cities.id, collections.cityId)).innerJoin(countries, eq(countries.id, cities.countryId))
+    .where(and(eq(collections.kind, 'city_reference'), eq(cities.status, 'published'))),
+]);
+
+const fmt = (d: string, o: Intl.DateTimeFormatOptions = { day: 'numeric', month: 'long', year: 'numeric' }) =>
+  new Date(`${d}T12:00:00Z`).toLocaleDateString('fr-BE', o);
+const stampDate = (d: string) => d.split('-').reverse().join(' · ');
+
+// Carnet : villes de référence + villes visitées hors référence.
+const byCity = new Map<string, { slug: string; name: string; countrySlug: string; country: string; first?: string; cafes: Set<string> }>();
+for (const c of refCities) byCity.set(c.slug, { ...c, cafes: new Set() });
+for (const v of [...history].reverse()) {
+  const c = byCity.get(v.citySlug) ?? { slug: v.citySlug, name: v.cityName, countrySlug: v.countrySlug, country: v.countryName, cafes: new Set<string>() };
+  c.first ??= v.visitedOn;
+  c.cafes.add(v.cafeId);
+  byCity.set(v.citySlug, c);
+}
+const carnet = [...byCity.values()].map((c) => ({ ...c, ref: progress[`local-legend:${c.slug}`] }))
+  .sort((a, b) => Number(!!b.first) - Number(!!a.first) || a.name.localeCompare(b.name, 'fr'));
+
+const cafeCount = new Set(history.map((v) => v.cafeId)).size;
+const countryCount = new Set(history.map((v) => v.countrySlug)).size;
+const current = carnet.find((c) => c.first && c.ref && c.ref.current < c.ref.target) ?? carnet.find((c) => c.ref && c.ref.current < c.ref.target);
+
+const heldIds = new Map(held.map((b) => [b.badgeId, b.awardedAt]));
+const badgeList = Object.entries(progress)
+  .map(([id, p]) => {
+    const rule = BADGE_RULES.badges[badgeKind(id)];
+    const city = id.includes(':') ? carnet.find((c) => c.slug === id.split(':')[1])?.name : undefined;
+    return { id, p, name: rule.name + (city ? ` · ${city}` : ''), description: city ? `Les ${p.target} cafés de la sélection de ${city}.` : rule.description, at: heldIds.get(id) };
+  })
+  .sort((a, b) => Number(!!b.at) - Number(!!a.at) || b.p.current / b.p.target - a.p.current / a.p.target);
+const pct = (p: { current: number; target: number }) => Math.min(100, Math.round((p.current / p.target) * 100));
+const firstName = user.publicName || user.name || '';
+---
+<Base lang={lang} title="Mon passeport" description="Votre passeport café : villes, tampons et visites." canonical={new URL(`/${lang}/passport/`, Astro.site).href} noindex>
+  <div class="passport wrap">
+    <header class="head">
+      <div>
+        <p class="eyebrow">Coffee Passport{firstName && ` · ${firstName}`}</p>
+        <h1>Mon passeport</h1>
+      </div>
+      <span class="seal" aria-hidden="true"><img src="/brand/w.svg" alt="" width="34" height="25" /></span>
+    </header>
+
+    <PassportStats cafes={cafeCount} cities={carnet.filter((c) => c.first).length} countries={countryCount} visits={history.length} />
+
+    {current?.ref && (
+      <a class="next" href={`/${lang}/${current.countrySlug}/${current.slug}/`}>
+        <span class="next-txt">
+          <strong>{current.name} {current.ref.current}/{current.ref.target}</strong>
+          <span>{current.ref.target - current.ref.current === 1 ? 'Plus qu’un café pour compléter la ville' : `Encore ${current.ref.target - current.ref.current} cafés pour compléter la ville`}</span>
+        </span>
+        <span class="meter" role="img" aria-label={`${pct(current.ref)} %`}><span style={`width:${pct(current.ref)}%`}></span></span>
+      </a>
+    )}
+
+    <section aria-labelledby="carnet">
+      <h2 id="carnet">Carnet de villes</h2>
+      <ul class="cities">
+        {carnet.map((c) => (
+          <li class:list={{ done: c.ref && c.ref.current >= c.ref.target }}>
+            <a href={`/${lang}/${c.countrySlug}/${c.slug}/`}>
+              <Stamp city={c.name} country={c.country} date={c.first ? stampDate(c.first) : ''} inked={!!c.first} size={112} />
+              <span class="city">{c.name}</span>
+              {c.ref ? (
+                <>
+                  <span class="ratio">{c.ref.current} / {c.ref.target}</span>
+                  <span class="meter" aria-hidden="true"><span style={`width:${pct(c.ref)}%`}></span></span>
+                </>
+              ) : (
+                <span class="ratio">{c.cafes.size} {c.cafes.size > 1 ? 'cafés' : 'café'}</span>
+              )}
+            </a>
+          </li>
+        ))}
+      </ul>
+    </section>
+
+    <section aria-labelledby="badges">
+      <h2 id="badges">Distinctions</h2>
+      <ul class="badges">
+        {badgeList.map((b) => (
+          <li class:list={{ held: !!b.at }}>
+            <span class="mark" aria-hidden="true">
+              {b.at ? <img src="/brand/w-cream.svg" alt="" width="22" height="16" /> : <span>{b.p.current}</span>}
+            </span>
+            <span class="b-txt">
+              <strong>{b.name}</strong>
+              <span>{b.description}</span>
+              {b.at
+                ? <span class="when">Obtenu le {b.at.toLocaleDateString('fr-BE', { day: 'numeric', month: 'long', year: 'numeric' })}</span>
+                : <span class="when">{b.p.current} / {b.p.target}<span class="meter" aria-hidden="true"><span style={`width:${pct(b.p)}%`}></span></span></span>}
+            </span>
+          </li>
+        ))}
+      </ul>
+      <p class="rule">Chaque café compte une fois. Revenir au même endroit enrichit votre historique, pas vos distinctions.</p>
+    </section>
+
+    <section aria-labelledby="historique-t" id="historique">
+      <h2 id="historique-t">Historique</h2>
+      {history.length === 0 ? (
+        <div class="empty">
+          <p><strong>Votre carnet est encore vierge.</strong> Consignez une visite depuis la fiche d’un café avec « J’y suis allé ».</p>
+          <a class="btn btn-forest" href={`/${lang}/belgique/liege/`}>Commencer par Liège</a>
+        </div>
+      ) : (
+        <ol class="visits">
+          {history.map((v) => (
+            <li>
+              <time datetime={v.visitedOn}><span>{fmt(v.visitedOn, { day: 'numeric' })}</span>{fmt(v.visitedOn, { month: 'short', year: 'numeric' })}</time>
+              <div class="v-body">
+                <a href={`/${lang}/${v.countrySlug}/${v.citySlug}/${v.cafeSlug}/`}>{v.cafeName}</a>
+                <span class="v-meta">{v.cityName} · <span class:list={['chip', v.confirmation]}>{v.confirmation === 'confirmed' ? 'Présence confirmée' : 'Déclarée'}</span></span>
+                {v.notePrivate && <p class="note">{v.notePrivate}</p>}
+                {v.photoR2Key && <a class="photo" href={`/api/visits/${v.id}/photo/`}><img src={`/api/visits/${v.id}/photo/`} alt={`Votre photo chez ${v.cafeName}`} loading="lazy" width="96" height="96" /></a>}
+              </div>
+            </li>
+          ))}
+        </ol>
+      )}
+    </section>
+  </div>
+</Base>
+
+<style>
+  .passport { display: grid; gap: var(--s-6); padding-block: var(--s-4) var(--s-7); max-width: 44rem; }
+  .head { display: flex; align-items: center; justify-content: space-between; gap: var(--s-4); }
+  h1 { font-size: var(--fs-xl); }
+  h2 { font-size: var(--fs-lg); margin-bottom: var(--s-4); }
+  .seal {
+    flex: none; width: 72px; height: 72px; border-radius: 50%; display: grid; place-items: center;
+    border: 2px solid var(--forest); box-shadow: inset 0 0 0 4px var(--cream), inset 0 0 0 5px var(--forest); transform: rotate(-6deg);
+  }
+  .meter { display: block; height: 6px; border-radius: 3px; background: var(--line); overflow: hidden; }
+  .meter > span { display: block; height: 100%; background: var(--orange); border-radius: inherit; }
+
+  .next { display: grid; gap: var(--s-3); padding: var(--s-4); border-radius: var(--radius); background: var(--forest); color: var(--cream); text-decoration: none; }
+  .next-txt { display: flex; flex-direction: column; gap: 2px; }
+  .next strong { font-family: var(--font-display); font-variation-settings: var(--display-axes); font-size: var(--fs-lg); }
+  .next-txt span { font-size: var(--fs-sm); opacity: .9; }
+  .next .meter { background: color-mix(in oklab, var(--cream) 25%, transparent); }
+
+  .cities { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(9.5rem, 1fr)); gap: var(--s-3); }
+  .cities a {
+    display: grid; justify-items: center; gap: var(--s-2); padding: var(--s-4) var(--s-3);
+    text-decoration: none; color: var(--espresso); background: var(--paper);
+    border: 1.5px dashed color-mix(in oklab, var(--forest) 28%, transparent); border-radius: var(--radius);
+  }
+  .cities .done a { border-style: solid; border-color: var(--forest); }
+  .city { font-weight: 700; color: var(--forest); }
+  .ratio { font-variant-numeric: tabular-nums; font-size: var(--fs-sm); color: var(--muted); font-weight: 600; }
+  .cities .meter { width: 70%; }
+
+  .badges { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--s-2); }
+  .badges li { display: grid; grid-template-columns: 48px 1fr; gap: var(--s-3); align-items: center; padding: var(--s-3); border-radius: var(--radius-sm); }
+  .badges li.held { background: var(--paper); }
+  .mark { width: 48px; height: 48px; border-radius: 50%; display: grid; place-items: center; border: 1.5px dashed var(--line); color: var(--muted); font-weight: 700; font-variant-numeric: tabular-nums; }
+  .held .mark { background: var(--forest); border: 0; }
+  .b-txt { display: grid; gap: 2px; font-size: var(--fs-sm); }
+  .b-txt strong { font-size: var(--fs-md); color: var(--espresso); }
+  .b-txt > span:not(.when) { color: var(--muted); }
+  .when { display: flex; align-items: center; gap: var(--s-2); font-size: var(--fs-xs); font-weight: 600; color: var(--muted); font-variant-numeric: tabular-nums; }
+  .when .meter { flex: 1; max-width: 8rem; }
+  .rule { font-size: var(--fs-xs); color: var(--muted); margin: var(--s-3) 0 0; }
+
+  .visits { list-style: none; margin: 0; padding: 0; }
+  .visits li { display: grid; grid-template-columns: 3.5rem 1fr; gap: var(--s-3); padding-block: var(--s-3); border-top: 1px solid var(--line); }
+  time { display: grid; font-size: var(--fs-xs); color: var(--muted); text-align: center; line-height: 1.2; }
+  time span { font-family: var(--font-display); font-variation-settings: var(--display-axes); font-size: 1.5rem; font-weight: 700; color: var(--forest); }
+  .v-body { display: grid; gap: var(--s-1); }
+  .v-body > a { font-weight: 700; color: var(--espresso); text-decoration: none; min-height: 24px; }
+  .v-meta { font-size: var(--fs-sm); color: var(--muted); }
+  .chip { font-size: var(--fs-xs); font-weight: 600; padding: 2px 8px; border-radius: var(--radius-pill); background: var(--line); color: var(--espresso); }
+  .chip.confirmed { background: var(--forest); color: var(--cream); }
+  .note { margin: 0; font-size: var(--fs-sm); font-style: italic; }
+  .photo img { width: 96px; height: 96px; object-fit: cover; border-radius: var(--radius-sm); }
+  .empty { display: grid; gap: var(--s-3); justify-items: start; }
+  .empty p { margin: 0; }
+</style>

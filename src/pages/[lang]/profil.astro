@@ -1,0 +1,116 @@
+---
+import { env } from 'cloudflare:workers';
+import { eq } from 'drizzle-orm';
+import Base from '../../layouts/Base.astro';
+import { callAuth } from '../../auth/auth';
+import { requireUser } from '../../auth/guards';
+import { getDb } from '../../db/client';
+import { user as users } from '../../db/schema';
+import { isPublishedLang, LANGS, type Lang } from '../../lib/i18n';
+
+const { lang } = Astro.params;
+if (!isPublishedLang(lang)) return new Response(null, { status: 404 });
+const me = requireUser(Astro);
+const LANG_LABELS: Record<Lang, string> = { fr: 'Français', en: 'English', nl: 'Nederlands', de: 'Deutsch' };
+
+let saved = false;
+let error = '';
+let publicName = me.publicName ?? '';
+let prefLang = (me.lang as Lang) ?? 'fr';
+
+if (Astro.request.method === 'POST') {
+  const form = await Astro.request.formData();
+  if (form.get('action') === 'logout') {
+    const res = await callAuth(env, Astro.request, '/sign-out');
+    const headers = new Headers({ location: `/${lang}/`, 'cache-control': 'no-store' });
+    for (const c of res.headers.getSetCookie()) headers.append('set-cookie', c);
+    return new Response(null, { status: 303, headers });
+  }
+  publicName = String(form.get('publicName') ?? '').trim().replace(/\s+/g, ' ');
+  const l = String(form.get('lang') ?? '');
+  if (publicName.length > 40) error = 'Le nom public fait 40 caractères au plus.';
+  else if (!LANGS.includes(l as Lang)) error = 'Langue inconnue.';
+  else {
+    prefLang = l as Lang;
+    await getDb(env).update(users).set({ publicName: publicName || null, lang: prefLang, updatedAt: new Date() }).where(eq(users.id, me.id));
+    saved = true;
+  }
+}
+---
+<Base lang={lang} title="Profil" description="Votre profil Where's Coffee?." canonical={new URL(`/${lang}/profil/`, Astro.site).href} noindex>
+  <div class="profil wrap">
+    <header>
+      <p class="eyebrow">Compte</p>
+      <h1>Profil</h1>
+      <p class="who">Connecté avec <strong>{me.email}</strong></p>
+    </header>
+
+    <nav class="shortcuts" aria-label="Raccourcis">
+      <a href={`/${lang}/passport/`}>Mon passeport</a>
+      <a href={`/${lang}/favorites/`}>À visiter</a>
+    </nav>
+
+    <form method="post" class="card">
+      <h2>Préférences</h2>
+      {saved && <p class="ok" role="status">Enregistré.</p>}
+      {error && <p class="err" role="alert">{error}</p>}
+      <label class="field">
+        <span>Nom public <em>facultatif</em></span>
+        <input name="publicName" maxlength="40" value={publicName} autocomplete="nickname" placeholder="Comment vous signer" />
+        <small>Rien n’est publié en V1 : ce nom servira si vous partagez un jour votre passeport.</small>
+      </label>
+      <label class="field">
+        <span>Langue</span>
+        <select name="lang">
+          {LANGS.map((l) => <option value={l} selected={l === prefLang}>{LANG_LABELS[l]}</option>)}
+        </select>
+        <small>Le site existe en français pour l’instant ; les autres langues arrivent.</small>
+      </label>
+      <button type="submit" class="btn btn-forest">Enregistrer</button>
+    </form>
+
+    <section class="card">
+      <h2>Vos données</h2>
+      <p>Vos visites, notes et photos sont privées. Vous pouvez les télécharger ou tout effacer.</p>
+      <a class="btn btn-ghost" href="/api/account/export" download>Exporter mes données (JSON)</a>
+      <details class="danger">
+        <summary>Supprimer mon compte</summary>
+        <form method="post" action="/api/account/delete">
+          <label class="confirm"><input type="checkbox" required /> Je comprends que mon passeport, mes visites et mes photos seront effacés définitivement.</label>
+          <button type="submit" class="btn del">Supprimer définitivement</button>
+        </form>
+      </details>
+    </section>
+
+    <form method="post">
+      <input type="hidden" name="action" value="logout" />
+      <button type="submit" class="btn btn-ghost out">Se déconnecter</button>
+    </form>
+  </div>
+</Base>
+
+<style>
+  .profil { display: grid; gap: var(--s-5); padding-block: var(--s-4) var(--s-7); max-width: 34rem; }
+  h1 { font-size: var(--fs-xl); }
+  h2 { font-size: var(--fs-lg); }
+  .who { margin: var(--s-2) 0 0; color: var(--muted); font-size: var(--fs-sm); overflow-wrap: anywhere; }
+  .shortcuts { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s-3); }
+  .shortcuts a { display: flex; align-items: center; min-height: 56px; padding: 0 var(--s-4); border-radius: var(--radius); background: var(--paper); font-weight: 600; text-decoration: none; }
+  .card { display: grid; gap: var(--s-4); padding: var(--s-5) var(--s-4); background: var(--paper); border-radius: var(--radius); }
+  .card p { margin: 0; }
+  .field { display: grid; gap: var(--s-1); font-weight: 600; font-size: var(--fs-sm); }
+  .field em { font-style: normal; font-weight: 400; color: var(--muted); }
+  .field small { font-weight: 400; color: var(--muted); font-size: var(--fs-xs); }
+  .field input, .field select {
+    font: inherit; font-weight: 400; font-size: 1rem; min-height: var(--tap); padding: 0 var(--s-3);
+    background: var(--cream); color: var(--espresso); border: 1.5px solid var(--line); border-radius: var(--radius-sm);
+  }
+  .ok { color: var(--forest); font-weight: 600; }
+  .err { color: var(--orange-text); font-weight: 600; }
+  .danger summary { cursor: pointer; min-height: var(--tap); display: flex; align-items: center; color: var(--orange-text); font-weight: 600; }
+  .danger form { display: grid; gap: var(--s-3); }
+  .confirm { display: grid; grid-template-columns: auto 1fr; gap: var(--s-2); font-size: var(--fs-sm); }
+  .confirm input { width: 20px; height: 20px; accent-color: var(--forest); }
+  .del { background: var(--orange-text); color: #fff; }
+  .out { width: 100%; }
+</style>
