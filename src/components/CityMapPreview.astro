@@ -1,0 +1,51 @@
+---
+// Aperçu statique de la carte d'une ville : SVG rendu côté serveur, sans JS ni tuiles. Mène à la carte plein écran /{lang}/carte/.
+// Pas de fond géographique (pas de donnée fiable à portée) : juste les cafés, projetés sur papier.
+import { projectPoints } from '../lib/geo';
+
+interface Props { cafes: { lat: number; lon: number; visited: boolean }[]; href: string; city: string }
+const { cafes, href, city } = Astro.props;
+const W = 360, H = 220;
+const xy = projectPoints(cafes, W, H, 20);
+const n = cafes.length;
+---
+<a class="city-map-preview" href={href} aria-label={`Voir les ${n} cafés de ${city} sur la carte`} data-city-map-preview>
+  <svg viewBox={`0 0 ${W} ${H}`} aria-hidden="true" focusable="false">
+    {xy.map((p, i) => (
+      <g class:list={['stamp', { visited: cafes[i].visited, out: p.out }]} transform={`translate(${p.x.toFixed(1)} ${p.y.toFixed(1)})`}>
+        <circle r={p.out ? 5 : 7} /><circle class="ring" r={p.out ? 2.6 : 3.8} />
+      </g>
+    ))}
+  </svg>
+  <span class="cta">Voir les {n} cafés sur la carte <span aria-hidden="true">→</span></span>
+</a>
+
+<style>
+  .city-map-preview { position: relative; display: block; overflow: hidden; isolation: isolate; background: var(--paper); color: var(--cobalt); text-decoration: none; }
+  svg { display: block; width: 100%; height: auto; }
+  /* Papier imprimé : grain + deux plis, comme la carte plein écran. */
+  .city-map-preview::after {
+    content: ''; position: absolute; inset: 0; pointer-events: none;
+    background:
+      linear-gradient(90deg, transparent 36%, rgb(32 68 184 / .07) 38.5%, rgb(255 253 247 / .45) 38.8%, transparent 41.5%),
+      linear-gradient(180deg, transparent 52%, rgb(32 68 184 / .06) 54.5%, rgb(255 253 247 / .4) 54.8%, transparent 57.5%),
+      url('data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIxNjAiIGhlaWdodD0iMTYwIj48ZmlsdGVyIGlkPSJnIj48ZmVUdXJidWxlbmNlIHR5cGU9ImZyYWN0YWxOb2lzZSIgYmFzZUZyZXF1ZW5jeT0iLjkiIG51bU9jdGF2ZXM9IjIiIHN0aXRjaFRpbGVzPSJzdGl0Y2giLz48ZmVDb2xvck1hdHJpeCB2YWx1ZXM9IjAgMCAwIDAgLjEzIDAgMCAwIDAgLjI3IDAgMCAwIDAgLjcyIDAgMCAwIC41IDAiLz48L2ZpbHRlcj48cmVjdCB3aWR0aD0iMTYwIiBoZWlnaHQ9IjE2MCIgZmlsdGVyPSJ1cmwoI2cpIi8+PC9zdmc+') 0 0 / 160px;
+    mix-blend-mode: multiply; opacity: .35;
+  }
+  /* Tampons ronds : à visiter cobalt sur crème, visité Tomate. */
+  .stamp circle { fill: var(--paper-hi); stroke: var(--cobalt); stroke-width: 2; }
+  .stamp .ring { fill: none; stroke-width: 1.2; }
+  .stamp.visited circle { fill: var(--tomate); stroke: var(--tomate); }
+  .stamp.visited .ring { stroke: var(--paper-hi); }
+  /* Hors cadre : ramené au bord, donc plus discret que les cafés à leur vraie place. */
+  .stamp.out { opacity: .5; }
+  /* Le bouton sous les points, jamais par-dessus. */
+  .cta {
+    position: relative; z-index: 1; display: flex; width: fit-content; margin: 0 var(--s-3) var(--s-3) auto; align-items: center; gap: var(--s-2); min-height: var(--tap); padding: 0 var(--s-4);
+    border: 2px solid var(--cobalt); border-radius: 999px; background: var(--paper-hi);
+    font: 700 var(--fs-sm)/1 var(--font-ui); transition: background-color .12s ease, color .12s ease;
+  }
+  .city-map-preview:hover .cta { background: var(--cobalt); color: var(--paper-hi); }
+  .city-map-preview:active .cta { translate: 2px 2px; }
+  .city-map-preview:focus-visible { outline: 3px solid var(--focus); outline-offset: -3px; }
+</style>
