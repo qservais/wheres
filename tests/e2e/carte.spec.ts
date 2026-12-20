@@ -1,0 +1,86 @@
+import { test, expect, type Page } from '@playwright/test';
+
+test.use({ viewport: { width: 375, height: 812 } });
+
+const ready = async (page: Page) => {
+  await page.goto('/fr/carte/');
+  await expect(page.locator('[data-carte][data-ready="true"]')).toBeAttached({ timeout: 20_000 });
+  await page.waitForTimeout(800); // tuiles et regroupements rendus
+};
+const center = (page: Page) => page.evaluate(() => (window as unknown as { __carte: { getCenter(): { lng: number; lat: number } } }).__carte.getCenter());
+// Point écran d'une entité rendue (marqueur ou pastille), cherchée dans la carte.
+const screenPoint = (page: Page, layer: 'points' | 'clusters') => page.evaluate((l) => {
+  const m = (window as unknown as { __carte: import('maplibre-gl').Map }).__carte;
+  const [f] = m.queryRenderedFeatures(undefined, { layers: [l] }).filter((x) => {
+    const p = m.project((x.geometry as { coordinates: [number, number] }).coordinates);
+    return p.y > 120 && p.y < 520 && p.x > 30 && p.x < 345; // hors pastilles du haut et hors ruban
+  });
+  if (!f) return null;
+  const p = m.project((f.geometry as { coordinates: [number, number] }).coordinates);
+  const box = m.getContainer().getBoundingClientRect();
+  return { x: box.left + p.x, y: box.top + p.y, slug: f.properties.slug as string | undefined };
+}, layer);
+
+test('toucher un marqueur fait défiler le ruban jusqu’à sa carte', async ({ page }) => {
+  await ready(page);
+  // Zoom fort : plus de regroupement, les marqueurs sont seuls.
+  await page.evaluate(() => (window as unknown as { __carte: import('maplibre-gl').Map }).__carte.jumpTo({ zoom: 16.5 }));
+  await page.waitForTimeout(600);
+  const pt = await screenPoint(page, 'points');
+  expect(pt).not.toBeNull();
+  await page.touchscreen.tap(pt!.x, pt!.y);
+  const card = page.locator(`[data-ribbon] li[data-slug="${pt!.slug}"]`);
+  await expect(card.locator('[data-card]')).toHaveAttribute('aria-current', 'true');
+  await expect(card).toBeInViewport({ ratio: 0.9 });
+});
+
+test('toucher une pastille de regroupement zoome', async ({ page }) => {
+  await ready(page);
+  const pt = await screenPoint(page, 'clusters');
+  expect(pt).not.toBeNull();
+  const z0 = await page.evaluate(() => (window as unknown as { __carte: import('maplibre-gl').Map }).__carte.getZoom());
+  await page.touchscreen.tap(pt!.x, pt!.y);
+  await expect.poll(() => page.evaluate(() => (window as unknown as { __carte: import('maplibre-gl').Map }).__carte.getZoom())).toBeGreaterThan(z0 + 0.5);
+});
+
+test('glisser le ruban déplace le centre de la carte', async ({ page }) => {
+  await ready(page);
+  const before = await center(page);
+  await page.locator('[data-ribbon]').evaluate((el) => el.scrollBy({ left: el.clientWidth * 2 }));
+  await expect(page.locator('[data-ribbon] [data-card][aria-current="true"]')).toHaveCount(1);
+  await expect.poll(async () => {
+    const after = await center(page);
+    return Math.abs(after.lng - before.lng) + Math.abs(after.lat - before.lat);
+  }).toBeGreaterThan(0.0005);
+});
+
+test('la page ne défile pas : la molette reste sur la carte', async ({ page }) => {
+  await ready(page);
+  await page.mouse.move(187, 300);
+  await page.mouse.wheel(0, 600);
+  await page.waitForTimeout(300);
+  expect(await page.evaluate(() => scrollY)).toBe(0);
+});
+
+test('un filtre retire les cafés du ruban et garde l’URL partageable', async ({ page }) => {
+  await ready(page);
+  const all = await page.locator('[data-ribbon] > li:not([hidden])').count();
+  await page.locator('[data-filters] label', { hasText: 'Matcha' }).click();
+  const n = await page.locator('[data-ribbon] > li:not([hidden])').count();
+  expect(n).toBeGreaterThan(0);
+  expect(n).toBeLessThan(all);
+  expect(page.url()).toContain('tag=matcha');
+});
+
+test('/fr/explore/?vue=carte renvoie 301 vers /fr/carte/ avec les filtres', async ({ request }) => {
+  const r = await request.get('/fr/explore/?vue=carte&tag=matcha', { maxRedirects: 0 });
+  expect(r.status()).toBe(301);
+  expect(r.headers().location).toMatch(/\/fr\/carte\/\?tag=matcha$/);
+});
+
+test('la carte reste utilisable si MapLibre échoue : le ruban garde les cafés', async ({ page }) => {
+  await page.route(/maplibre/, (r) => r.abort());
+  await page.goto('/fr/carte/');
+  await expect(page.getByText('Carte indisponible pour le moment.', { exact: false })).toBeVisible({ timeout: 20_000 });
+  await expect(page.locator('[data-ribbon] > li:not([hidden])')).toHaveCount(38);
+});

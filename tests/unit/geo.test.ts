@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { haversineMeters } from '../../src/lib/geo';
+import { corePoints, haversineMeters } from '../../src/lib/geo';
 
 describe('haversineMeters', () => {
   it('Place Saint-Lambert → gare des Guillemins ≈ 2 390 m', () => {
@@ -8,5 +8,18 @@ describe('haversineMeters', () => {
   });
   it('distance nulle sur un même point', () => {
     expect(haversineMeters({ lat: 50.6, lon: 5.5 }, { lat: 50.6, lon: 5.5 })).toBe(0);
+  });
+});
+
+describe('corePoints', () => {
+  it('écarte les points excentrés au-delà du 80ᵉ centile', () => {
+    const centre = Array.from({ length: 8 }, (_, i) => ({ lat: 50.64 + i * 0.001, lon: 5.57 }));
+    const loin = [{ lat: 50.9, lon: 5.9 }, { lat: 50.3, lon: 5.2 }];
+    const core = corePoints([...centre, ...loin]);
+    expect(core).toHaveLength(8);
+    expect(core).not.toContainEqual(loin[0]);
+  });
+  it('garde tout sous 3 points', () => {
+    expect(corePoints([{ lat: 1, lon: 1 }, { lat: 9, lon: 9 }])).toHaveLength(2);
   });
 });

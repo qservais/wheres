@@ -1,6 +1,6 @@
 ---
 // Carte MapLibre (tuiles OpenFreeMap, données OSM), style « plan papier imprimé ». Îlot vanilla : chargé au premier affichage, jamais bloquant.
-// Événements : la carte émet `cafe-select` {slug} sur document ; elle écoute `cafes-filter` {slugs} et `user-position` {lat, lon}.
+// Carte embarquée dans une page qui défile (guide de ville) : deux doigts pour la bouger, la molette laisse défiler la page.
 export interface MapCafe { slug: string; name: string; lat: number; lon: number; visited: boolean }
 interface Props { cafes: MapCafe[]; center: { lat: number; lon: number }; label: string; class?: string }
 const { cafes, center, label, class: cls } = Astro.props;
@@ -35,7 +35,6 @@ import GoThere from './GoThere.astro';
   .cafe-map .maplibregl-popup-close-button { width: 32px; height: 32px; font-size: 20px; color: var(--cobalt); }
   .cafe-map .map-popup-name { margin: 0 var(--s-5) var(--s-2) 0; font-weight: 700; }
   .cafe-map .wc-marker:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
-  .cafe-map .wc-me { width: 18px; height: 18px; border-radius: 50%; background: var(--cobalt); box-shadow: 0 0 0 4px var(--paper-hi), 0 0 0 10px color-mix(in oklab, var(--cobalt) 20%, transparent); }
   .cafe-map .maplibregl-ctrl-attrib { font: 11px/1.4 var(--font-ui); background: color-mix(in oklab, var(--paper) 90%, transparent); }
   .cafe-map .maplibregl-ctrl-group { border-radius: 0; box-shadow: none; border: 1px solid var(--ink); }
   .cafe-map .maplibregl-ctrl-attrib a { color: var(--espresso); }
@@ -54,7 +53,12 @@ import GoThere from './GoThere.astro';
       const [{ default: maplibregl }] = await Promise.all([import('maplibre-gl'), import('maplibre-gl/dist/maplibre-gl.css')]);
       const map = new maplibregl.Map({
         container: el, style: paperStyle(), center: [lon, lat], zoom: 13, attributionControl: { compact: false },
-        cooperativeGestures: false, dragRotate: false, pitchWithRotate: false,
+        cooperativeGestures: true, dragRotate: false, pitchWithRotate: false,
+        locale: {
+          'CooperativeGesturesHandler.WindowsHelpText': 'Ctrl + molette pour zoomer sur la carte',
+          'CooperativeGesturesHandler.MacHelpText': '⌘ + molette pour zoomer sur la carte',
+          'CooperativeGesturesHandler.MobileHelpText': 'Deux doigts pour bouger la carte',
+        },
       });
       map.touchZoomRotate.disableRotation();
       map.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'top-right');
@@ -87,44 +91,21 @@ import GoThere from './GoThere.astro';
           ev.stopPropagation();
           select(c.slug);
           openPopup(c);
-          document.dispatchEvent(new CustomEvent('cafe-select', { detail: { slug: c.slug } }));
         });
         const m = new maplibregl.Marker({ element: btn }).setLngLat([c.lon, c.lat]).addTo(map);
         markers.set(c.slug, { m, btn, c });
       }
-      const fit = (list: C[], extra?: [number, number]) => {
-        if (!list.length && !extra) return;
+      if (cafes.length) {
         const b = new maplibregl.LngLatBounds();
-        list.forEach((c) => b.extend([c.lon, c.lat]));
-        if (extra) b.extend(extra);
+        cafes.forEach((c) => b.extend([c.lon, c.lat]));
         map.fitBounds(b, { padding: 48, maxZoom: 15, duration: 0 });
-      };
-      fit(cafes);
+      }
 
       function select(slug: string | null) {
         for (const [s, { btn }] of markers) btn.setAttribute('aria-pressed', String(s === slug));
         const hit = slug && markers.get(slug);
         if (hit) map.easeTo({ center: [hit.c.lon, hit.c.lat], duration: 300 });
       }
-      el.addEventListener('cafe-highlight', (e) => select((e as CustomEvent).detail.slug));
-      el.addEventListener('cafes-filter', (e) => {
-        const keep = new Set<string>((e as CustomEvent).detail.slugs);
-        for (const [s, { m }] of markers) m.getElement().hidden = !keep.has(s);
-        fit(cafes.filter((c) => keep.has(c.slug)));
-      });
-      let me: InstanceType<typeof maplibregl.Marker> | null = null;
-      el.addEventListener('user-position', (e) => {
-        const { lat: ulat, lon: ulon } = (e as CustomEvent).detail;
-        const dot = document.createElement('span'); dot.className = 'wc-me'; dot.setAttribute('aria-label', 'Ta position');
-        me?.remove();
-        me = new maplibregl.Marker({ element: dot }).setLngLat([ulon, ulat]).addTo(map);
-        const near = [...markers.values()].filter(({ m }) => !m.getElement().hidden).map(({ c }) => c)
-          .sort((a, b) => Math.hypot(a.lat - ulat, a.lon - ulon) - Math.hypot(b.lat - ulat, b.lon - ulon)).slice(0, 5);
-        fit(near, [ulon, ulat]);
-      });
-      // Rejoue l'état posé avant l'initialisation (filtres de l'URL, position « Autour de moi »).
-      if (el.dataset.filter) el.dispatchEvent(new CustomEvent('cafes-filter', { detail: { slugs: JSON.parse(el.dataset.filter) } }));
-      if (el.dataset.me) el.dispatchEvent(new CustomEvent('user-position', { detail: JSON.parse(el.dataset.me) }));
       map.once('load', () => status.remove());
       el.dataset.ready = 'true';
     } catch (err) {

@@ -2,8 +2,8 @@
 import Icon from './Icon.astro';
 import { FILTER_TAGS } from '../domain/cafes';
 
-interface Props { action: string; q: string; tags: string[]; unvisited: boolean; showUnvisited: boolean; vue: string | null; available: Set<string> }
-const { action, q, tags, unvisited, showUnvisited, vue, available } = Astro.props;
+interface Props { action: string; q: string; tags: string[]; unvisited: boolean; showUnvisited: boolean; available: Set<string> }
+const { action, q, tags, unvisited, showUnvisited, available } = Astro.props;
 ---
 <form class="filters" action={action} method="get" role="search" data-filters>
   <div class="search">
@@ -22,7 +22,6 @@ const { action, q, tags, unvisited, showUnvisited, vue, available } = Astro.prop
       ))}
     </div>
   </fieldset>
-  {vue && <input type="hidden" name="vue" value={vue} />}
   <button type="submit" class="btn btn-ink apply" data-apply>Appliquer</button>
 </form>
 

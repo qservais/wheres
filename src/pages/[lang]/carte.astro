@@ -1,0 +1,310 @@
+---
+// Carte plein écran : la page ne défile pas, seule la carte bouge. Un ruban de cartes café glisse en bas ; marqueurs regroupés (clustering MapLibre).
+import { env } from 'cloudflare:workers';
+import Base from '../../layouts/Base.astro';
+import GoThere from '../../components/GoThere.astro';
+import Icon from '../../components/Icon.astro';
+import { getDb } from '../../db/client';
+import { FILTER_TAGS, listPublishedCafes, photoUrl, visitedCafeIds } from '../../domain/cafes';
+import { isPublishedLang } from '../../lib/i18n';
+import { jsonLdBreadcrumb } from '../../lib/seo';
+
+const { lang } = Astro.params;
+if (!isPublishedLang(lang)) return new Response(null, { status: 404 });
+const db = getDb(env);
+const sp = Astro.url.searchParams;
+const tags = sp.getAll('tag').slice(0, 10);
+const user = Astro.locals.user;
+const unvisited = Boolean(user) && sp.get('nonvisites') === '1';
+const [all, visited] = await Promise.all([
+  listPublishedCafes(db),
+  user ? visitedCafeIds(db, user.id) : Promise.resolve(new Set<string>()),
+]);
+Astro.response.headers.set('Cache-Control', user ? 'private, no-store' : 'public, s-maxage=300');
+const available = new Set(all.flatMap((c) => c.tags));
+const isShown = (c: (typeof all)[number]) => tags.every((t) => c.tags.includes(t)) && (!unvisited || !visited.has(c.id));
+const canonical = new URL(`/${lang}/carte/`, Astro.site).href;
+---
+<Base
+  lang={lang}
+  title="La carte des cafés"
+  description="Tous les cafés du guide Where's Coffee? sur une carte : glisse d'un café à l'autre, filtre par envie, trouve le plus proche de toi."
+  canonical={canonical}
+  noindex={Astro.url.search.length > 0}
+  jsonLd={[jsonLdBreadcrumb([{ name: 'Accueil', path: `/${lang}/` }, { name: 'Carte', path: `/${lang}/carte/` }])]}
+>
+  <div class="carte" data-carte>
+    <h1 class="visually-hidden">La carte des cafés</h1>
+    <div class="map" data-map role="region" aria-label="Carte des cafés">
+      <p class="status" data-status>Chargement de la carte…</p>
+    </div>
+
+    <form class="chips" action={`/${lang}/carte/`} method="get" data-filters aria-label="Filtres">
+      {user && <label class="chip"><input type="checkbox" name="nonvisites" value="1" checked={unvisited} /><span>Pas encore visités</span></label>}
+      {FILTER_TAGS.filter((f) => available.has(f.tag)).map((f) => (
+        <label class="chip"><input type="checkbox" name="tag" value={f.tag} checked={tags.includes(f.tag)} /><span>{f.label}</span></label>
+      ))}
+      <noscript><button type="submit" class="chip-go">OK</button></noscript>
+    </form>
+
+    <button type="button" class="near" data-near aria-label="Autour de moi"><Icon name="pin" size={22} /></button>
+    <p class="hint" data-hint role="status"></p>
+
+    <ol class="ribbon" role="list" data-ribbon aria-label="Cafés">
+      {all.map((c) => (
+        <li data-slug={c.slug} data-lat={c.lat} data-lon={c.lon} data-tags={c.tags.join(' ')}
+            data-visited={visited.has(c.id) ? '1' : '0'} hidden={!isShown(c)}>
+          <article class="cc" data-card>
+            {c.photo
+              ? <img class="ph" src={photoUrl(c.photo)} alt="" width="96" height="96" loading="lazy" decoding="async" />
+              : <span class="ph none" aria-hidden="true">{c.name.slice(0, 1)}</span>}
+            <div class="bd">
+              <h2 class="nm"><a href={`/${lang}/${c.countrySlug}/${c.citySlug}/${c.slug}/`}>{c.name}</a></h2>
+              <p class="qt">{c.quartier ?? c.cityName}</p>
+              <div class="row">
+                {visited.has(c.id) ? <span class="st done">Visité</span> : <span class="st">À visiter</span>}
+                <GoThere lat={c.lat} lon={c.lon} name={c.name} />
+              </div>
+            </div>
+          </article>
+        </li>
+      ))}
+    </ol>
+    <p class="empty" data-empty hidden={all.some(isShown)}>Aucun café avec ces filtres. Enlève une pastille.</p>
+  </div>
+</Base>
+
+<style>
+  /* Seule la carte bouge : la page elle-même ne défile jamais. */
+  :global(html:has([data-carte])), :global(html:has([data-carte]) body) { overflow: hidden; overscroll-behavior: none; }
+  .carte { position: fixed; inset: var(--hdr, 52px) 0 0 0; z-index: 1; }
+  .map { position: absolute; inset: 0; background: color-mix(in oklab, var(--paper) 85%, var(--ink)); }
+  .status { position: absolute; inset: 0; display: grid; place-items: center; margin: 0; padding: var(--s-4); text-align: center; font-size: var(--fs-sm); color: var(--ink); }
+
+  .chips { position: absolute; z-index: 2; top: var(--s-3); left: 0; right: 0; display: flex; gap: var(--s-2); margin: 0; padding: 2px var(--s-3); overflow-x: auto; scrollbar-width: none; }
+  .chips::-webkit-scrollbar { display: none; }
+  .chip { position: relative; flex: none; }
+  .chip input { position: absolute; inset: 0; margin: 0; opacity: 0; cursor: pointer; }
+  .chip span, .chip-go {
+    display: inline-flex; align-items: center; min-height: 40px; padding: 0 var(--s-3); border: 2px solid var(--cobalt); border-radius: 999px;
+    background: var(--paper-hi); color: var(--cobalt); font: 700 var(--fs-sm)/1 var(--font-ui); white-space: nowrap;
+  }
+  .chip input:checked + span { background: var(--cobalt); color: var(--paper-hi); }
+  .chip input:focus-visible + span { outline: 3px solid var(--focus); outline-offset: 2px; }
+
+  .near {
+    position: absolute; z-index: 2; top: calc(var(--s-3) + 52px); right: var(--s-3); display: grid; place-items: center;
+    width: 48px; height: 48px; padding: 0; border: 2px solid var(--cobalt); border-radius: 50%; background: var(--paper-hi); color: var(--cobalt); cursor: pointer;
+  }
+  .near[aria-busy='true'] { background: var(--miel); }
+  .near:active { scale: .94; }
+  .hint { position: absolute; z-index: 2; top: calc(var(--s-3) + 52px); left: var(--s-3); right: calc(var(--s-3) + 60px); margin: 0; padding: var(--s-2) var(--s-3); border: 2px solid var(--cobalt); border-radius: 12px; background: var(--paper-hi); font-size: var(--fs-sm); }
+  .hint:empty { display: none; }
+
+  /* Ruban au-dessus de la barre flottante (60 px + 12 px de marge). */
+  .ribbon {
+    position: absolute; z-index: 2; left: 0; right: 0; bottom: calc(var(--tabbar-h) + 24px + env(safe-area-inset-bottom));
+    display: flex; gap: var(--s-3); margin: 0; padding: 4px 9vw; list-style: none;
+    overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; overscroll-behavior-x: contain;
+  }
+  .ribbon::-webkit-scrollbar { display: none; }
+  .ribbon li { flex: 0 0 min(82vw, 22rem); scroll-snap-align: center; }
+  .ribbon li[hidden] { display: none; }
+  .cc { display: grid; grid-template-columns: 96px 1fr; gap: var(--s-3); padding: var(--s-2); border: 2px solid var(--cobalt); border-radius: 16px; background: var(--paper-hi); color: var(--cobalt); }
+  .cc[aria-current='true'] { border-color: var(--tomate); box-shadow: 0 0 0 2px var(--tomate); }
+  .ph { width: 96px; height: 96px; border-radius: 10px; object-fit: cover; }
+  .ph.none { display: grid; place-items: center; background: var(--praline); font: var(--display-weight) 2.5rem/1 var(--font-display); }
+  .bd { display: grid; align-content: space-between; min-width: 0; }
+  .nm { margin: 0; font: var(--display-weight) 1rem/1.1 var(--font-display); text-transform: uppercase; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+  .nm a { color: inherit; text-decoration: none; }
+  .nm a::after { content: ' →'; }
+  .qt { margin: 2px 0 0; font-size: var(--fs-sm); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .row { display: flex; align-items: center; justify-content: space-between; gap: var(--s-2); }
+  .st { display: inline-flex; align-items: center; min-height: 24px; padding: 0 8px; border: 1.5px solid var(--cobalt); border-radius: 999px; font: 700 .75rem/1 var(--font-ui); }
+  .st.done { border-color: var(--tomate); background: var(--tomate); color: var(--paper-hi); }
+  .empty { position: absolute; z-index: 2; left: var(--s-3); right: var(--s-3); bottom: calc(var(--tabbar-h) + 24px + env(safe-area-inset-bottom)); margin: 0; padding: var(--s-3); border: 2px solid var(--cobalt); border-radius: 16px; background: var(--paper-hi); }
+
+  .map :global(.maplibregl-canvas) { outline: none; }
+  .map :global(.maplibregl-ctrl-top-left) { top: 56px; }
+  .map :global(.maplibregl-ctrl-attrib) { font: 11px/1.4 var(--font-ui); background: color-mix(in oklab, var(--paper) 90%, transparent); }
+  .map :global(.maplibregl-ctrl-attrib a) { color: var(--cobalt); }
+  .map :global(.wc-me) { width: 18px; height: 18px; border-radius: 50%; background: var(--cobalt); box-shadow: 0 0 0 4px var(--paper-hi), 0 0 0 10px color-mix(in oklab, var(--cobalt) 20%, transparent); }
+  @media (min-width: 64rem) { .ribbon { padding-inline: calc(50vw - 11rem); } }
+</style>
+
+<script>
+  import type { GeoJSONSource, Map as MlMap } from 'maplibre-gl';
+  import { paperStyle } from '../../lib/map-style';
+  import { corePoints, haversineMeters } from '../../lib/geo';
+  import { locate, locateMessage } from '../../lib/locate';
+
+  const root = document.querySelector<HTMLElement>('[data-carte]')!;
+  const mapEl = root.querySelector<HTMLElement>('[data-map]')!;
+  const ribbon = root.querySelector<HTMLOListElement>('[data-ribbon]')!;
+  const form = root.querySelector<HTMLFormElement>('[data-filters]')!;
+  const empty = root.querySelector<HTMLElement>('[data-empty]')!;
+  const hint = root.querySelector<HTMLElement>('[data-hint]')!;
+  const nearBtn = root.querySelector<HTMLButtonElement>('[data-near]')!;
+  const items = [...ribbon.querySelectorAll<HTMLLIElement>(':scope > li')];
+  const pt = (li: HTMLLIElement) => ({ lat: Number(li.dataset.lat), lon: Number(li.dataset.lon) });
+  const shown = () => items.filter((li) => !li.hidden);
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const header = document.querySelector('.site-header');
+  root.style.setProperty('--hdr', `${header ? Math.round(header.getBoundingClientRect().bottom) : 0}px`);
+
+  const COBALT = '#2044B8', TOMATE = '#EC4C2F', PAPIER = '#FFFDF7';
+  let map: MlMap | null = null;
+  let current: string | null = null;
+
+  const features = () => ({
+    type: 'FeatureCollection' as const,
+    features: shown().map((li) => ({
+      type: 'Feature' as const, properties: { slug: li.dataset.slug!, visited: li.dataset.visited === '1' },
+      geometry: { type: 'Point' as const, coordinates: [pt(li).lon, pt(li).lat] },
+    })),
+  });
+
+  // Ruban → carte : le café centré dans le ruban devient le café sélectionné.
+  function select(slug: string | null, fly = true) {
+    if (slug === current) return;
+    current = slug;
+    items.forEach((li) => li.querySelector('[data-card]')!.setAttribute('aria-current', String(li.dataset.slug === slug)));
+    const li = items.find((x) => x.dataset.slug === slug);
+    const sel = map?.getSource('sel') as GeoJSONSource | undefined;
+    sel?.setData({ type: 'FeatureCollection', features: li ? [{ type: 'Feature', properties: { visited: li.dataset.visited === '1' }, geometry: { type: 'Point', coordinates: [pt(li).lon, pt(li).lat] } }] : [] });
+    if (li && fly && map) map.flyTo({ center: [pt(li).lon, pt(li).lat], zoom: Math.max(map.getZoom(), 15), duration: reduced ? 0 : 800, essential: true });
+  }
+  function centered() {
+    const mid = ribbon.getBoundingClientRect().left + ribbon.clientWidth / 2;
+    let best: HTMLLIElement | null = null, bd = Infinity;
+    for (const li of shown()) { const r = li.getBoundingClientRect(); const d = Math.abs(r.left + r.width / 2 - mid); if (d < bd) { bd = d; best = li; } }
+    return best;
+  }
+  let st: number | undefined;
+  let quietUntil = 0; // un filtre recadre la carte : le défilement qu'il provoque ne doit pas sélectionner un café
+  ribbon.addEventListener('scroll', () => {
+    clearTimeout(st);
+    st = window.setTimeout(() => { if (performance.now() > quietUntil) select(centered()?.dataset.slug ?? null); }, 120);
+  }, { passive: true });
+  // Carte → ruban : un marqueur touché fait défiler le ruban jusqu'à sa carte.
+  function reveal(slug: string) {
+    select(slug);
+    items.find((x) => x.dataset.slug === slug)?.scrollIntoView({ inline: 'center', block: 'nearest', behavior: reduced ? 'auto' : 'smooth' });
+  }
+  ribbon.addEventListener('click', (e) => {
+    const li = (e.target as HTMLElement).closest<HTMLLIElement>('li[data-slug]');
+    if (li && !(e.target as HTMLElement).closest('a, button, [popover]')) reveal(li.dataset.slug!);
+  });
+
+  function frame(list = shown()) {
+    if (!map || !list.length) return;
+    const core = corePoints(list.map(pt));
+    const lons = core.map((p) => p.lon), lats = core.map((p) => p.lat);
+    map.fitBounds([[Math.min(...lons), Math.min(...lats)], [Math.max(...lons), Math.max(...lats)]], { padding: 40, maxZoom: 15, duration: 0 });
+  }
+
+  function apply() {
+    const fd = new FormData(form);
+    const tags = fd.getAll('tag').map(String);
+    const unvisited = fd.get('nonvisites') === '1';
+    for (const li of items) li.hidden = !(tags.every((t) => li.dataset.tags!.split(' ').includes(t)) && (!unvisited || li.dataset.visited !== '1'));
+    empty.hidden = shown().length > 0;
+    if (current && items.find((x) => x.dataset.slug === current)?.hidden) select(null, false);
+    (map?.getSource('cafes') as GeoJSONSource | undefined)?.setData(features());
+    frame();
+    quietUntil = performance.now() + 600;
+    ribbon.scrollTo({ left: 0 });
+    const qs = new URLSearchParams([...fd].map(([k, v]) => [k, String(v)])).toString();
+    history.replaceState(null, '', `${location.pathname}${qs ? `?${qs}` : ''}`);
+  }
+  form.addEventListener('change', apply);
+  form.addEventListener('submit', (e) => { e.preventDefault(); apply(); });
+
+  async function init() {
+    const status = mapEl.querySelector<HTMLElement>('[data-status]')!;
+    try {
+      const [{ default: maplibregl }] = await Promise.all([import('maplibre-gl'), import('maplibre-gl/dist/maplibre-gl.css')]);
+      map = new maplibregl.Map({
+        container: mapEl, style: paperStyle(), center: [5.5797, 50.6326], zoom: 13,
+        attributionControl: false, dragRotate: false, pitchWithRotate: false, touchPitch: false,
+      });
+      map.touchZoomRotate.disableRotation();
+      map.addControl(new maplibregl.AttributionControl({ compact: true }), 'top-left');
+      // Crédits repliés dès le départ (le ⓘ les rouvre) : déplié, le bandeau masque la carte sous les pastilles.
+      map.once('idle', () => mapEl.querySelector('.maplibregl-ctrl-attrib')?.classList.remove('maplibregl-compact-show'));
+      // Le ruban et la barre couvrent le bas : le « centre » utile de la carte est au-dessus.
+      map.setPadding({ top: 56, bottom: Math.max(0, mapEl.getBoundingClientRect().bottom - ribbon.getBoundingClientRect().top), left: 0, right: 0 });
+      frame();
+      map.on('error', (e) => console.warn('carte', e.error?.message));
+      map.once('load', () => {
+        const m = map!;
+        m.addSource('cafes', { type: 'geojson', data: features(), cluster: true, clusterRadius: 44, clusterMaxZoom: 15 });
+        m.addSource('sel', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
+        const isVisited = ['get', 'visited'] as ['get', string];
+        // Tampons : pastille de regroupement cobalt avec le nombre, café à visiter cerclé cobalt, café visité Tomate.
+        m.addLayer({ id: 'clusters', type: 'circle', source: 'cafes', filter: ['has', 'point_count'],
+          paint: { 'circle-color': COBALT, 'circle-radius': ['step', ['get', 'point_count'], 17, 5, 21, 15, 25], 'circle-stroke-color': PAPIER, 'circle-stroke-width': 3 } });
+        m.addLayer({ id: 'cluster-n', type: 'symbol', source: 'cafes', filter: ['has', 'point_count'],
+          layout: { 'text-field': ['get', 'point_count_abbreviated'], 'text-font': ['Noto Sans Bold'], 'text-size': 14, 'text-allow-overlap': true },
+          paint: { 'text-color': PAPIER } });
+        m.addLayer({ id: 'points', type: 'circle', source: 'cafes', filter: ['!', ['has', 'point_count']],
+          paint: { 'circle-radius': 11, 'circle-color': ['case', isVisited, TOMATE, PAPIER], 'circle-stroke-color': ['case', isVisited, TOMATE, COBALT], 'circle-stroke-width': 2.5 } });
+        m.addLayer({ id: 'points-ring', type: 'circle', source: 'cafes', filter: ['!', ['has', 'point_count']],
+          paint: { 'circle-radius': 6, 'circle-color': 'rgba(0,0,0,0)', 'circle-stroke-color': ['case', isVisited, PAPIER, COBALT], 'circle-stroke-width': 1.5 } });
+        m.addLayer({ id: 'sel', type: 'circle', source: 'sel',
+          paint: { 'circle-radius': 16, 'circle-color': ['case', isVisited, TOMATE, COBALT], 'circle-stroke-color': PAPIER, 'circle-stroke-width': 4 } });
+        m.addLayer({ id: 'sel-ring', type: 'circle', source: 'sel',
+          paint: { 'circle-radius': 7, 'circle-color': 'rgba(0,0,0,0)', 'circle-stroke-color': PAPIER, 'circle-stroke-width': 2 } });
+
+        // Toucher : on cherche dans un carré de 32 px, plus tolérant qu'un point au doigt.
+        m.on('click', async (e) => {
+          const { x, y } = e.point;
+          const [f] = m.queryRenderedFeatures([[x - 16, y - 16], [x + 16, y + 16]], { layers: ['clusters', 'points'] });
+          if (!f) return;
+          const [lon, lat] = (f.geometry as { coordinates: number[] }).coordinates;
+          if (f.properties.cluster) {
+            const zoom = await (m.getSource('cafes') as GeoJSONSource).getClusterExpansionZoom(f.properties.cluster_id);
+            m.easeTo({ center: [lon, lat], zoom: zoom + 0.5, duration: reduced ? 0 : 500 });
+          } else reveal(f.properties.slug);
+        });
+        for (const l of ['clusters', 'points']) {
+          m.on('mouseenter', l, () => { m.getCanvas().style.cursor = 'pointer'; });
+          m.on('mouseleave', l, () => { m.getCanvas().style.cursor = ''; });
+        }
+        status.remove();
+        Object.assign(window, { __carte: m }); // lu par les tests e2e
+        root.dataset.ready = 'true';
+      });
+    } catch (err) {
+      status.textContent = 'Carte indisponible pour le moment. Les cafés restent dans le ruban en bas.';
+      root.dataset.ready = 'error';
+      console.warn('carte', err);
+    }
+  }
+  init();
+
+  // « Autour de moi » : une seule lecture, au toucher, jamais envoyée au serveur.
+  let me: { remove(): void } | null = null;
+  nearBtn.addEventListener('click', async () => {
+    nearBtn.setAttribute('aria-busy', 'true');
+    hint.textContent = '';
+    try {
+      const pos = await locate();
+      const near = shown().map((li) => ({ li, d: haversineMeters(pos, pt(li)) })).sort((a, b) => a.d - b.d)[0];
+      if (map) {
+        const { default: maplibregl } = await import('maplibre-gl');
+        const dot = document.createElement('span'); dot.className = 'wc-me'; dot.setAttribute('aria-label', 'Ta position');
+        me?.remove();
+        me = new maplibregl.Marker({ element: dot }).setLngLat([pos.lon, pos.lat]).addTo(map);
+      }
+      if (near) {
+        reveal(near.li.dataset.slug!);
+        hint.textContent = `Le plus proche : ${near.li.querySelector('.nm')!.textContent}, à ${near.d < 1000 ? `${Math.round(near.d / 10) * 10} m` : `${(near.d / 1000).toFixed(1).replace('.', ',')} km`}.`;
+      }
+    } catch (e) {
+      hint.textContent = locateMessage((e as GeolocationPositionError)?.code);
+    } finally {
+      nearBtn.removeAttribute('aria-busy');
+    }
+  });
+</script>

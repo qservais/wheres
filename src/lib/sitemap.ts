@@ -2,7 +2,7 @@ import type { Db } from '../db/client';
 import { loadGraph } from './linking';
 
 /** Pages statiques indexables (FR seule publiée). */
-export const STATIC_PATHS = ['/fr/', '/fr/explore/', '/fr/methode/', '/fr/mentions-legales/', '/fr/confidentialite/', '/fr/conditions/'];
+export const STATIC_PATHS = ['/fr/', '/fr/explore/', '/fr/carte/', '/fr/methode/', '/fr/mentions-legales/', '/fr/confidentialite/', '/fr/conditions/'];
 
 /** Depuis le graphe de maillage : villes et cafés publiés seulement (jamais de brouillon, de fiche fermée ni de pause temporaire). */
 export async function sitemapUrls(db: Db): Promise<{ path: string; lastmod?: Date }[]> {

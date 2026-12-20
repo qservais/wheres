@@ -78,7 +78,7 @@ const seen = (list: { id: string }[]) => list.filter((c) => visited.has(c.id)).l
       <Icon name="dice" size={20} />
       <span>{user ? 'Un café pas encore visité' : 'Un café au hasard'}</span>
     </a>
-    <a class="go-cell map" href={`/${lang}/explore/?vue=carte`}>
+    <a class="go-cell map" href={`/${lang}/carte/`}>
       <Icon name="map" size={20} />
       <span>Voir la carte</span>
     </a>
