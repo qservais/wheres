@@ -2,6 +2,7 @@
 import { env } from 'cloudflare:workers';
 import Base from '../../../../layouts/Base.astro';
 import Icon from '../../../../components/Icon.astro';
+import SectionLabel from '../../../../components/SectionLabel.astro';
 import CafeActions from '../../../../components/CafeActions.astro';
 import CafeCard from '../../../../components/CafeCard.astro';
 import CafeFacts from '../../../../components/CafeFacts.astro';
@@ -40,7 +41,7 @@ const meters = (m: number) => (m < 1000 ? `${Math.round(m / 10) * 10}\u00A0m` : 
 const description = (cafe.editorialFr ?? `${cafe.name}, ${cafe.address}, ${city.nameFr}.`).slice(0, 155);
 const tags = cafe.tags.slice(0, 3).map(tagLabel);
 const sources = [...new Map(cafe.sources.map((s) => [s.url, s])).values()];
-const tones = ['miel', 'tomate', 'praline', 'forest', 'ink'] as const;
+const tones = ['miel', 'tomate', 'praline', 'ink'] as const;
 const tone = tones[[...cafe.slug].reduce((n, ch) => n + ch.charCodeAt(0), 0) % tones.length]; // même aplat que la carte
 // Note en marge : l'envie à laquelle le café répond, tirée de ses tags (rien d'inventé).
 const envie = ENVIES.find((e) => cafe.tags.includes(e.tag));
@@ -106,7 +107,7 @@ const sourceLabel = (t: string) => t.replace(/\s*\(.*\)$/, '').replace('openstre
 
       <!-- Ordre : d'abord le pratique (infos, horaires, spécialités, carte), puis la rédaction, puis la communauté. -->
       <section class="block wrap" aria-labelledby="infos">
-        <h2 id="infos" class="unveil">Infos pratiques</h2>
+        <SectionLabel id="infos" class="unveil" text="Infos pratiques" />
         <CafeFacts cafe={cafe} />
       </section>
 
@@ -114,7 +115,7 @@ const sourceLabel = (t: string) => t.replace(/\s*\(.*\)$/, '').replace('openstre
 
       {cafe.specialties.length > 0 && (
         <section class="block wrap" aria-labelledby="spec">
-          <h2 id="spec" class="unveil">Au comptoir</h2>
+          <SectionLabel id="spec" class="unveil" text="Au comptoir" />
           <ul class="specs">{cafe.specialties.map((s) => <li>{s}</li>)}</ul>
         </section>
       )}
@@ -124,7 +125,7 @@ const sourceLabel = (t: string) => t.replace(/\s*\(.*\)$/, '').replace('openstre
       {cafe.editorialFr && (
         <section class="editorial" aria-labelledby="edito">
           <div class="wrap">
-            <h2 id="edito">Le mot de la rédaction</h2>
+            <SectionLabel id="edito" text="Le mot de la rédaction" />
             <p>{frTypo(cafe.editorialFr)}</p>
             {cafe.editorialAuthor && <p class="sign">{cafe.editorialAuthor}</p>}
           </div>
@@ -139,7 +140,7 @@ const sourceLabel = (t: string) => t.replace(/\s*\(.*\)$/, '').replace('openstre
 
       {links.nearby.length > 0 && (
         <section class="block nearby" aria-labelledby="near">
-          <h2 id="near" class="wrap unveil">Autour de ce café</h2>
+          <SectionLabel id="near" class="wrap unveil" text="Autour de ce café" />
           <ul>
             {links.nearby.map(({ cafe: c, meters: d }) => (
               <li><span class="away">{meters(d)}</span><CafeCard cafe={c} href={`${cityPath}${c.slug}/`} /></li>
@@ -151,7 +152,7 @@ const sourceLabel = (t: string) => t.replace(/\s*\(.*\)$/, '').replace('openstre
 
       {links.spirit.length > 0 && (
         <section class="block nearby" aria-labelledby="spirit">
-          <h2 id="spirit" class="wrap unveil">Dans le même esprit</h2>
+          <SectionLabel id="spirit" class="wrap unveil" text="Dans le même esprit" />
           <ul>
             {links.spirit.map(({ cafe: c, envies }) => (
               <li><span class="away">{tagLabel(envies[0].tag)}</span><CafeCard cafe={c} href={`${cityPath}${c.slug}/`} /></li>
@@ -197,7 +198,6 @@ const sourceLabel = (t: string) => t.replace(/\s*\(.*\)$/, '').replace('openstre
 
   .hero-fallback { display: flex; align-items: flex-end; min-height: 16rem; max-height: 44svh; padding: var(--gutter); border-bottom: var(--rule); }
   .hero-fallback span { font: var(--display-weight) clamp(2.5rem, 1.25rem + 6vw, 4.5rem)/1 var(--font-display); text-transform: uppercase; overflow-wrap: break-word; text-wrap: balance; }
-  .hero-fallback.forest { background: var(--forest); color: var(--paper); }
   .hero-fallback.tomate { background: var(--tomate); color: var(--paper); }
   .hero-fallback.miel { background: var(--miel); color: var(--ink); }
   .hero-fallback.praline { background: var(--praline); color: var(--ink); }
@@ -220,8 +220,8 @@ const sourceLabel = (t: string) => t.replace(/\s*\(.*\)$/, '').replace('openstre
 
   .actions { margin-top: var(--s-5); display: grid; gap: var(--s-3); }
 
-  .editorial { margin-top: var(--s-7); padding-block: var(--s-6); background: var(--forest); color: var(--paper); }
-  .editorial h2 { color: var(--paper); font-size: var(--fs-xl); margin-bottom: var(--s-4); }
+  .editorial { margin-top: var(--s-7); padding-block: var(--s-6); background: var(--praline); color: var(--ink); }
+  .editorial h2 { color: var(--ink); font-size: var(--fs-xl); margin-bottom: var(--s-4); }
   .editorial p { margin: 0; font-size: 1.25rem; line-height: 1.5; max-width: 38rem; }
   .editorial .sign { margin-top: var(--s-4); font-size: var(--fs-sm); font-weight: 600; }
 

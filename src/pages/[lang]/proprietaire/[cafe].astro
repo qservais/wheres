@@ -55,7 +55,7 @@ const fmtDay = (d: string) => new Date(`${d}T12:00:00Z`).toLocaleDateString('fr-
       {valid && <p class="msg ok" role="status"><Icon name="check-circle" size={20} />Code valide : « {valid} ». Vous pouvez servir l'offre.</p>}
       <input type="hidden" name="next" value={`${self}#code`} />
       <div class="field"><label for="code-in">Code</label><input id="code-in" name="code" required maxlength="12" autocapitalize="characters" autocomplete="off" spellcheck="false" placeholder="K7MZ-3QXA" class="code-in" /></div>
-      <button class="btn btn-forest" type="submit">Valider le code</button>
+      <button class="btn btn-ink" type="submit">Valider le code</button>
     </form>
 
     <section class="card" id="avis" aria-labelledby="avis-t">
@@ -71,7 +71,7 @@ const fmtDay = (d: string) => new Date(`${d}T12:00:00Z`).toLocaleDateString('fr-
                 <form method="post" action={`/api/reviews/${r.id}/reply/`}>
                   <input type="hidden" name="next" value={`${self}#avis`} />
                   <div class="field"><label for={`rep-${r.id}`}>Répondre</label><textarea id={`rep-${r.id}`} name="body" rows="3" maxlength="500" required></textarea></div>
-                  <button class="btn btn-forest" type="submit">Publier la réponse</button>
+                  <button class="btn btn-ink" type="submit">Publier la réponse</button>
                 </form>
               )}
             </li>
@@ -93,7 +93,7 @@ const fmtDay = (d: string) => new Date(`${d}T12:00:00Z`).toLocaleDateString('fr-
         <div class="field"><label for="ex-closes">Ferme à</label><input id="ex-closes" name="closes" type="time" /></div>
       </div>
       <div class="field"><label for="note">Précision (facultatif)</label><input id="note" name="note" maxlength="140" placeholder="Congés de fin d'année" /></div>
-      <button class="btn btn-forest" type="submit">Ajouter</button>
+      <button class="btn btn-ink" type="submit">Ajouter</button>
     </form>
 
     <form class="card" id="hours" method="post" action={action}>
@@ -110,7 +110,7 @@ const fmtDay = (d: string) => new Date(`${d}T12:00:00Z`).toLocaleDateString('fr-
           <label class="check closed"><input type="checkbox" name={`closed-${d}`} checked={hours.length > 0 && !hour(d)} />Fermé</label>
         </fieldset>
       ))}
-      <button class="btn btn-forest" type="submit">Enregistrer les horaires</button>
+      <button class="btn btn-ink" type="submit">Enregistrer les horaires</button>
     </form>
 
     <form class="card" id="infos" method="post" action={action}>
@@ -125,7 +125,7 @@ const fmtDay = (d: string) => new Date(`${d}T12:00:00Z`).toLocaleDateString('fr-
         <div class="field"><label for="name">Nom</label><input id="name" name="name" required maxlength="200" value={cafe.name} />{pendingOf('name') && <p class="hint pend">En attente : « {pendingOf('name')} »</p>}</div>
         <div class="field"><label for="address">Adresse</label><input id="address" name="address" required maxlength="200" autocomplete="street-address" value={cafe.address} />{pendingOf('address') && <p class="hint pend">En attente : « {pendingOf('address')} »</p>}</div>
       </div>
-      <button class="btn btn-forest" type="submit">Enregistrer</button>
+      <button class="btn btn-ink" type="submit">Enregistrer</button>
     </form>
 
     <form class="card" id="photo" method="post" action={action} enctype="multipart/form-data">
@@ -135,7 +135,7 @@ const fmtDay = (d: string) => new Date(`${d}T12:00:00Z`).toLocaleDateString('fr-
       <div class="field"><label for="ph">Photo</label><input id="ph" name="photo" type="file" accept="image/jpeg,image/png,image/webp,image/heic" required /></div>
       <div class="field"><label for="credit">Crédit affiché</label><input id="credit" name="credit" maxlength="120" placeholder={cafe.name} /></div>
       <label class="check"><input type="checkbox" name="rights" required />Je détiens les droits sur cette photo et j'autorise Where's Coffee? à la publier sur la fiche.</label>
-      <button class="btn btn-forest" type="submit">Envoyer la photo</button>
+      <button class="btn btn-ink" type="submit">Envoyer la photo</button>
     </form>
 
     <p class="small">Cet espace ne donne accès ni aux avis, ni au classement, ni aux visites des utilisateurs. Toutes les modifications sont journalisées.</p>
@@ -162,6 +162,6 @@ const fmtDay = (d: string) => new Date(`${d}T12:00:00Z`).toLocaleDateString('fr-
   .revs p { margin: 0; }
   .revs form { display: grid; gap: var(--s-3); }
   .r-who { font-size: var(--fs-sm); }
-  .r-reply { font-size: var(--fs-sm); padding: var(--s-3); background: var(--forest); color: var(--paper); }
+  .r-reply { font-size: var(--fs-sm); padding: var(--s-3); background: var(--ink); color: var(--paper); }
   textarea { font: inherit; padding: var(--s-2) var(--s-3); border: var(--rule); background: var(--paper-hi); border-radius: 0; }
 </style>

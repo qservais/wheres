@@ -186,10 +186,10 @@ const og = new URL(ogImage ?? '/brand/og-default.png', Astro.site).href; // repl
   .top-nav a:last-child { padding-right: 0; }
   .woffees a {
     display: inline-flex; align-items: center; gap: 6px; min-height: 32px; padding: 0 10px; margin-left: var(--s-1);
-    background: var(--forest); color: var(--paper); text-decoration: none;
+    background: var(--miel); color: var(--ink); text-decoration: none;
     font: 700 var(--fs-sm)/1 var(--font-ui); font-variant-numeric: tabular-nums;
   }
-  .woffees a:hover { background: var(--ink); }
+  .woffees a:hover { background: var(--ink); color: var(--miel); }
   /* Mobile : le solde mène à la boutique, son lien texte s'efface pour laisser la place. */
   @media (max-width: 39.99rem) { .site-header:has(.woffees) .top-nav a.shop { display: none; } }
 
@@ -212,11 +212,11 @@ const og = new URL(ogImage ?? '/brand/og-default.png', Astro.site).href; // repl
   }
   :global(.like-btn.pop .burst i) { animation: heart-fly .7s var(--ease-out) both; }
   :global(.like-btn .burst i:nth-child(1)) { --a: -90deg; }
-  :global(.like-btn .burst i:nth-child(2)) { --a: -30deg; background: var(--forest); }
+  :global(.like-btn .burst i:nth-child(2)) { --a: -30deg; background: var(--miel); }
   :global(.like-btn .burst i:nth-child(3)) { --a: 30deg; }
   :global(.like-btn .burst i:nth-child(4)) { --a: 90deg; background: var(--ink); }
   :global(.like-btn .burst i:nth-child(5)) { --a: 150deg; }
-  :global(.like-btn .burst i:nth-child(6)) { --a: 210deg; background: var(--forest); }
+  :global(.like-btn .burst i:nth-child(6)) { --a: 210deg; background: var(--miel); }
   @keyframes heart-beat { 30% { scale: 1.35; } }
   @keyframes heart-fly {
     0% { opacity: 1; transform: rotate(var(--a)) translateX(4px) scale(.4); }

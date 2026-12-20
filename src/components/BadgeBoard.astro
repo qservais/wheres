@@ -60,7 +60,7 @@ const heldCount = items.filter((it) => it.held).length;
     <div class="empty">
       <img src="/brand/mascots/08-collection.svg" alt="" width="256" height="256" loading="lazy" />
       <p>Votre planche est encore vierge. Chaque café consigné peut y coller un sticker, à commencer par First Sip.</p>
-      {fillHref && <a class="btn btn-forest" href={fillHref}>Remplir avec mes visites passées</a>}
+      {fillHref && <a class="btn btn-ink" href={fillHref}>Remplir avec mes visites passées</a>}
     </div>
   )}
   {!heldOnly && <NextSticker progress={progress} info={info} held={held} />}
@@ -121,7 +121,7 @@ const heldCount = items.filter((it) => it.held).length;
 <style>
   .board { display: grid; gap: var(--s-6); padding-block: var(--s-2) var(--s-4); }
   h3 { display: flex; align-items: baseline; justify-content: space-between; gap: var(--s-3); margin: 0 0 var(--s-4); padding-bottom: var(--s-2); border-bottom: 2px solid var(--ink); font: var(--display-weight) var(--fs-md)/1.1 var(--font-display); letter-spacing: var(--display-tracking); text-transform: uppercase; color: var(--ink); }
-  .tally { font: 800 var(--fs-xs)/1 var(--font-ui); letter-spacing: 0; font-variant-numeric: tabular-nums; color: var(--forest); }
+  .tally { font: 800 var(--fs-xs)/1 var(--font-ui); letter-spacing: 0; font-variant-numeric: tabular-nums; color: var(--ink); }
   ul { list-style: none; margin: 0; padding: 0; }
   /* Collés : trois de front sur mobile, qui se chevauchent un peu ; plus d'air sur ordinateur. */
   .stuck-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(6.25rem, 1fr)); gap: var(--s-4) 0; padding-inline: 4px; }

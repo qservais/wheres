@@ -56,7 +56,7 @@ const year = new Date().toLocaleDateString('fr-BE', { year: 'numeric', timeZone:
   .done[hidden] { display: none; }
   .done {
     position: fixed; inset: 0; z-index: 90; display: grid; place-items: center; overflow: auto;
-    padding: var(--s-5) var(--gutter); background: var(--forest); color: var(--paper);
+    padding: var(--s-5) var(--gutter); background: var(--ink); color: var(--paper);
     animation: fade .3s ease both;
   }
   .in { display: grid; justify-items: center; gap: var(--s-4); text-align: center; max-width: 26rem; }
@@ -67,7 +67,7 @@ const year = new Date().toLocaleDateString('fr-BE', { year: 'numeric', timeZone:
   p { margin: 0; }
   .row { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--s-3); }
   .row .btn:not(.btn-cta) { background: transparent; color: var(--paper); border-color: var(--paper); }
-  .row .btn:not(.btn-cta):hover { background: var(--paper); color: var(--forest); }
+  .row .btn:not(.btn-cta):hover { background: var(--paper); color: var(--ink); }
   .close { color: var(--paper); font-weight: 600; min-height: var(--tap); display: inline-flex; align-items: center; }
   @keyframes fade { from { opacity: 0; } }
   @keyframes slap {

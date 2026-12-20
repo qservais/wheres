@@ -11,7 +11,7 @@
 /* Messages : picto + texte, jamais la couleur seule. */
 :is(.ow, .acct) .msg { display: flex; gap: var(--s-2); align-items: flex-start; margin: 0; padding: var(--s-3) var(--s-4); border: var(--rule); font-size: var(--fs-sm); font-weight: 600; }
 :is(.ow, .acct) .msg.err { background: color-mix(in oklab, var(--tomate) 12%, var(--paper)); color: var(--tomate-text); border-color: var(--tomate-text); }
-:is(.ow, .acct) .msg.ok { background: color-mix(in oklab, var(--cardamome) 10%, var(--paper)); color: var(--cardamome); border-color: var(--cardamome); }
+:is(.ow, .acct) .msg.ok { background: var(--miel); color: var(--ink); border-color: var(--ink); }
 
 :is(.ow, .acct) .card { background: var(--paper); border: var(--rule); padding: var(--s-5) var(--s-4); display: grid; gap: var(--s-4); }
 :is(.ow, .acct) form { display: grid; gap: var(--s-4); }
@@ -29,18 +29,18 @@
 :is(.ow, .acct) input[type='file'] { font: inherit; font-size: var(--fs-sm); min-height: var(--tap); }
 :is(.ow, .acct) fieldset { border: 0; padding: 0; margin: 0; display: grid; gap: var(--s-2); }
 :is(.ow, .acct) .check { display: flex; gap: var(--s-3); align-items: flex-start; min-height: var(--tap); font-weight: 500; }
-:is(.ow, .acct) .check input { width: 22px; height: 22px; margin-top: 1px; accent-color: var(--cardamome); flex: none; }
+:is(.ow, .acct) .check input { width: 22px; height: 22px; margin-top: 1px; accent-color: var(--ink); flex: none; }
 :is(.ow, .acct) .btn { width: 100%; min-height: 52px; }
 :is(.ow, .acct) .small { margin: 0; font-size: var(--fs-xs); color: var(--muted); }
-:is(.ow, .acct) code { font-size: .875em; background: color-mix(in oklab, var(--cardamome) 8%, transparent); padding: 2px 6px; word-break: break-all; }
+:is(.ow, .acct) code { font-size: .875em; background: color-mix(in oklab, var(--ink) 8%, transparent); padding: 2px 6px; word-break: break-all; }
 
-/* Interrupteur du kit : vraie case à cocher (role="switch"), piste à filet, Cardamome une fois actif, état écrit à côté. */
+/* Interrupteur du kit : vraie case à cocher (role="switch"), piste à filet, Miel une fois active, état écrit à côté. */
 .acct .switch { position: relative; display: grid; grid-template-columns: auto 1fr; gap: var(--s-3); align-items: start; font-size: var(--fs-sm); font-weight: 400; cursor: pointer; }
 .acct .switch input { position: absolute; opacity: 0; width: 52px; height: 30px; margin: 0; cursor: pointer; }
 .acct .track { position: relative; width: 52px; height: 30px; border: var(--rule); border-radius: var(--radius-chip, 999px); background: var(--paper-hi); transition: background-color .15s ease; }
 .acct .track::after { content: ''; position: absolute; top: 3px; left: 3px; width: 22px; height: 22px; border-radius: 50%; background: var(--ink); transition: translate .15s var(--ease-out); }
-.acct .switch input:checked + .track { background: var(--cardamome); }
-.acct .switch input:checked + .track::after { translate: 22px 0; background: var(--paper); }
+.acct .switch input:checked + .track { background: var(--miel); }
+.acct .switch input:checked + .track::after { translate: 22px 0; background: var(--ink); }
 .acct .switch input:focus-visible + .track { outline: 3px solid var(--focus); outline-offset: 2px; }
 .acct .switch .state { font-weight: 700; }
 .acct .switch input:not(:checked) ~ * .on, .acct .switch input:checked ~ * .off { display: none; }

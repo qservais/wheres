@@ -4,6 +4,7 @@ import { and, countDistinct, eq, isNull, sql } from 'drizzle-orm';
 import Base from '../../layouts/Base.astro';
 import AccountMenu from '../../components/AccountMenu.astro';
 import Icon from '../../components/Icon.astro';
+import SectionLabel from '../../components/SectionLabel.astro';
 import { balance } from '../../domain/woffees';
 import { callAuth } from '../../auth/auth';
 import { requireUser } from '../../auth/guards';
@@ -90,7 +91,7 @@ if (Astro.request.method === 'POST') {
     <form method="post" id="logout" hidden><input type="hidden" name="action" value="logout" /></form>
 
     <form method="post" action="/api/profile/" class="card" id="public">
-      <h2>Profil public</h2>
+      <SectionLabel text="Profil public" />
       {pubOk && <p class="msg ok" role="status" data-flash><Icon name="check-circle" size={20} />Profil enregistré.</p>}
       {pubErr && <p class="msg err" role="alert"><Icon name="error" size={20} />{pubErr}</p>}
       <input type="hidden" name="next" value={`/${lang}/profil/#public`} />
@@ -108,11 +109,11 @@ if (Astro.request.method === 'POST') {
       {pub?.profilePublic && pub.handle && (
         <a class="btn btn-ghost see" href={`/${lang}/membres/${pub.handle}/`}>Voir ma page publique<Icon name="arrow-up-right" size={20} /></a>
       )}
-      <button type="submit" class="btn btn-forest">Enregistrer le profil</button>
+      <button type="submit" class="btn btn-ink">Enregistrer le profil</button>
     </form>
 
     <form method="post" class="card" id="prefs">
-      <h2>Préférences</h2>
+      <SectionLabel text="Préférences" />
       {saved && <p class="msg ok" role="status" data-flash><Icon name="check-circle" size={20} />Préférences enregistrées.</p>}
       {error && <p class="msg err" role="alert"><Icon name="error" size={20} />{error}</p>}
       <div class="field">
@@ -127,18 +128,18 @@ if (Astro.request.method === 'POST') {
         </select>
         <p class="hint" id="lang-hint">Le guide est publié en français.</p>
       </div>
-      <button type="submit" class="btn btn-forest">Enregistrer</button>
+      <button type="submit" class="btn btn-ink">Enregistrer</button>
     </form>
 
     <section class="card" aria-labelledby="data-t">
-      <h2 id="data-t">Vos données</h2>
+      <SectionLabel id="data-t" text="Vos données" />
       <p>Vos visites, notes et photos sont privées. Vous pouvez les télécharger à tout moment.</p>
       <a class="btn btn-ghost" href="/api/account/export" download><Icon name="package" size={20} />Exporter mes données</a>
       <p class="hint">Un fichier JSON avec vos visites, avis, favoris et woffees.</p>
     </section>
 
     <section class="card danger" aria-labelledby="danger-t">
-      <h2 id="danger-t">Zone dangereuse</h2>
+      <SectionLabel id="danger-t" text="Zone dangereuse" />
       <p>La suppression efface votre passeport, vos visites, vos photos et vos woffees. Elle est définitive.</p>
       <details>
         <summary><Icon name="trash" size={20} />Supprimer mon compte</summary>

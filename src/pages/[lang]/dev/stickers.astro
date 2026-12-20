@@ -16,7 +16,7 @@ if (!import.meta.env.DEV || !isPublishedLang(lang)) return new Response(null, { 
 const shapes: { shape: StickerShape; bg: string; fg: string; ring?: string; title?: string; sub?: string; picto?: 'perron' | 'grain' | 'cup' | 'croissant' | 'matcha' | 'flame' | 'crown' | 'compass' }[] = [
   { shape: 'round', bg: 'var(--sticker-bronze)', fg: 'var(--ink)', ring: 'Liège · Bronze · 2026', picto: 'perron' },
   { shape: 'starburst', bg: 'var(--orange)', fg: 'var(--ink)', ring: 'Local Legend · Liège', picto: 'crown' },
-  { shape: 'arch', bg: 'var(--forest)', fg: 'var(--paper)', title: 'Outremeuse', sub: 'Liège' },
+  { shape: 'arch', bg: 'var(--sticker-yellow)', fg: 'var(--espresso)', title: 'Outremeuse', sub: 'Liège' },
   { shape: 'pill', bg: 'var(--sticker-blue)', fg: 'var(--paper)', title: 'Saint-Paul', sub: 'Liège' },
   { shape: 'oval', bg: 'var(--sticker-lilac)', fg: 'var(--ink)', title: 'Guillemins', sub: 'Liège', picto: 'grain' },
   { shape: 'triangle', bg: 'var(--sticker-blue)', fg: 'var(--paper)', title: 'Coffee Traveller', picto: 'compass' },
@@ -24,7 +24,7 @@ const shapes: { shape: StickerShape; bg: string; fg: string; ring?: string; titl
   { shape: 'cup', bg: 'var(--sticker-lilac)', fg: 'var(--ink)', title: 'Brunch', picto: 'croissant' },
   { shape: 'moka', bg: 'var(--sticker-yellow)', fg: 'var(--ink)', title: 'Torréfacteurs', picto: 'flame' },
   { shape: 'v60', bg: 'var(--sticker-blue)', fg: 'var(--paper)', title: 'Filtre', picto: 'grain' },
-  { shape: 'bowl', bg: 'var(--forest)', fg: 'var(--paper)', title: 'Matcha', picto: 'matcha' },
+  { shape: 'bowl', bg: 'var(--sticker-blue)', fg: 'var(--paper)', title: 'Matcha', picto: 'matcha' },
 ];
 
 // Une ville fictive à moitié remplie, pour voir la planche du passeport sans compte.
@@ -123,7 +123,7 @@ const held = new Set(rows.filter(([, , , c, t]) => c >= t).map(([id]) => id));
   .lib li { align-content: start; text-align: center; font-size: var(--fs-xs); }
   .lib img { width: 100%; max-width: 112px; height: auto; aspect-ratio: 1; object-fit: contain; }
   .lib li:not(.active) span { color: var(--muted); }
-  .lib li.active span, .lib li.shop span { font-weight: 700; color: var(--forest); }
+  .lib li.active span, .lib li.shop span { font-weight: 700; color: var(--ink); }
   .lib li.soon span { font-weight: 700; color: var(--tomate-text); }
   .map { border-collapse: collapse; font-size: var(--fs-sm); }
   .map th, .map td { text-align: left; padding: var(--s-1) var(--s-3); border-bottom: 1px solid var(--ink); }

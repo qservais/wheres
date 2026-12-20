@@ -48,17 +48,16 @@
   --cobalt: #2044B8;
   --miel: #F5C232;
   --praline: #F3A5BC;
-  --cardamome: #1E4A37;
   /* Rôles sémantiques. */
   --paper: var(--crema);
   /* Direction « Encre bleue » : le trait riso est Cobalt (Crema dessus ≈ 7:1). L'Espresso ne reste que là où il faut un noir (voiles sur photo, stickers). */
   --ink: var(--cobalt);
   --accent: var(--tomate);   /* aplat : Crema dessus ≈ 3,2:1, donc gros texte seulement (≥ 24 px ou 19 px gras) */
-  --action: var(--cardamome); /* CTA secondaire : Crema dessus (≈ 8,6:1) */
+  --action: var(--cobalt);  /* CTA secondaire : Crema dessus (≈ 7:1) */
   --cta: var(--miel);        /* CTA principal : Cobalt dessus ≈ 4,9:1 */
   --link: var(--cobalt);
   --focus: var(--tomate);    /* distinct de l'encre ; anneau doublé de Crema pour rester visible sur les aplats Cobalt */
-  --success: var(--cardamome);
+  --success: var(--miel);   /* état positif : aplat Miel, texte Cobalt (.state-ok) */
   --warning: var(--miel);
   --error: var(--tomate);
   --tomate-text: #B8381F; /* Tomate assombrie pour le texte courant sur Crema : ≈ 4,9:1 */
@@ -67,16 +66,16 @@
 
   /* Anciens noms, alias vers la nouvelle palette (ne pas réintroduire d'anciennes valeurs). */
   --orange: var(--tomate);
-  --forest: var(--cardamome);
+  /* shortcut: alias sans vert pour les fichiers des tâches 1, 2, 4 et 5, à retirer quand ils n'emploient plus --forest. */
+  --forest: var(--cobalt);
   --cream: var(--paper);
-  --forest-ink: color-mix(in oklab, var(--cardamome) 88%, black);
   --cream-deep: color-mix(in oklab, var(--paper) 90%, var(--ink));
   --line: var(--ink);
   --orange-press: color-mix(in oklab, var(--tomate) 82%, black);
   --orange-text: var(--tomate-text);
 
   /* Timbres du passeport : une couleur par famille (papier dessus, sauf Tomate : encre). */
-  --stamp-ville: var(--cardamome);
+  --stamp-ville: var(--cobalt);
   --stamp-quartier: var(--tomate);
   --stamp-theme: var(--cobalt);
   --stamp-voyage: color-mix(in oklab, var(--tomate) 55%, var(--espresso));
@@ -198,8 +197,17 @@ p, dd, figcaption, blockquote {
 .btn:active { transform: translate(2px, 2px); }
 .btn-cta { background: var(--cta); color: var(--ink); } /* Cobalt sur Miel ≈ 4,9:1 */
 @media (hover: hover) { .btn-cta:hover { background: var(--ink); color: var(--cta); } }
-.btn-forest { background: var(--action); color: var(--paper); border-color: var(--action); }
-@media (hover: hover) { .btn-forest:hover { background: var(--ink); border-color: var(--ink); } }
+/* CTA secondaire : aplat Cobalt. shortcut: .btn-forest reste pour les fichiers des tâches 1, 2, 4 et 5, à retirer ensuite. */
+.btn-ink, .btn-forest { background: var(--action); color: var(--paper); border-color: var(--action); }
+@media (hover: hover) { :is(.btn-ink, .btn-forest):hover { background: var(--cta); color: var(--ink); border-color: var(--ink); } }
+
+/* États positifs (validé, visité, confirmé, enregistré) : aplat Miel, texte Cobalt ≈ 4,9:1. Toujours doublés d'un texte. */
+.state-ok { background: var(--miel); color: var(--ink); border-color: var(--ink); }
+/* Solde de woffees : pastille Miel. */
+.chip-woffee {
+  display: inline-flex; align-items: center; gap: 6px; min-height: 32px; padding: 0 10px;
+  background: var(--miel); color: var(--ink); font: 700 var(--fs-sm)/1 var(--font-ui); font-variant-numeric: tabular-nums;
+}
 .btn-ghost { background: transparent; color: var(--ink); }
 
 /* Notes au feutre en marge (toujours aria-hidden) : Permanent Marker, plus large, donc plus petite. */

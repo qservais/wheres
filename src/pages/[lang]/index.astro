@@ -1,5 +1,6 @@
 ---
 import Icon from '../../components/Icon.astro';
+import SectionLabel from '../../components/SectionLabel.astro';
 import { env } from 'cloudflare:workers';
 import Base from '../../layouts/Base.astro';
 import CafeCard from '../../components/CafeCard.astro';
@@ -89,7 +90,7 @@ const grid = picks.slice(0, picks.length - (picks.length % 2));
   {grid.length > 0 && (
     <section class="picks" aria-labelledby="picks-title">
       <div class="head wrap">
-        <h2 id="picks-title" class="unveil">À Liège, en ce moment</h2>
+        <SectionLabel id="picks-title" class="unveil" text="À Liège, en ce moment" />
         <a href={cityHref} class="see-all">Tout voir</a>
       </div>
       <ul class="grid" role="list">
@@ -100,7 +101,7 @@ const grid = picks.slice(0, picks.length - (picks.length % 2));
 
   {envies.length > 0 && (
     <section class="envies" aria-labelledby="envies-title">
-      <h2 id="envies-title" class="wrap unveil">Selon l’envie</h2>
+      <SectionLabel id="envies-title" class="wrap unveil" text="Selon l’envie" />
       <ul role="list">
         {envies.map((e) => (
           <li><a href={`${cityHref}#${e.slug}`}><span>{e.title}</span><span class="n">{e.cafes.length}</span></a></li>
@@ -112,7 +113,7 @@ const grid = picks.slice(0, picks.length - (picks.length % 2));
   <section class="passport" aria-labelledby="passport-title">
     <div class="wrap pp">
       <img class="pp-stamp" src="/brand/logos/passport-stamp.svg" alt="" width="256" height="256" loading="lazy" />
-      <h2 id="passport-title">Votre passeport café</h2>
+      <SectionLabel id="passport-title" text="Votre passeport café" />
       <p>Chaque visite devient un tampon. Une ville complète, un carnet qui se remplit.</p>
       <a class="btn pp-btn" href={user ? `/${lang}/passport/` : `/${lang}/connexion/?next=${encodeURIComponent(`/${lang}/passport/`)}`}>{user ? 'Ouvrir mon passeport' : 'Créer mon passeport'}</a>
     </div>
@@ -187,7 +188,7 @@ const grid = picks.slice(0, picks.length - (picks.length % 2));
 
   .city {
     position: relative; display: grid; align-content: end; min-height: 26rem; overflow: hidden;
-    background: var(--forest); color: var(--paper); text-decoration: none;
+    background: var(--ink); color: var(--paper); text-decoration: none;
   }
   .city img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; transition: scale .6s var(--ease-out); }
   .city:hover img { scale: 1.04; }
@@ -221,15 +222,15 @@ const grid = picks.slice(0, picks.length - (picks.length % 2));
   .envies a:hover { background: var(--tomate); color: var(--paper); padding-left: calc(var(--gutter) + var(--s-3)); }
   .envies .n { font: 700 var(--fs-sm)/1 var(--font-ui); min-width: 2.5rem; padding: 6px 8px; text-align: center; border: 1px solid currentColor; }
 
-  .passport { background: var(--forest); color: var(--paper); }
+  .passport { background: var(--miel); color: var(--ink); }
   .pp { position: relative; display: grid; gap: var(--s-3); padding-block: var(--s-7); }
-  .passport h2 { color: var(--paper); padding-right: 7.5rem; }
+  .passport h2 { color: var(--ink); padding-right: 7.5rem; }
   .passport p { margin: 0; max-width: 30ch; }
-  /* Tampon du kit sur une pastille Crema : l'encre Espresso reste lisible sur la Cardamome. */
+  /* Tampon du kit sur une pastille Crema, posée sur l'aplat Miel. */
   .pp-stamp { position: absolute; right: 0; top: var(--s-6); width: 7rem; height: auto; rotate: -12deg; background: var(--paper); border-radius: 50%; }
-  /* Miel sur Cardamome, texte Cardamome ≈ 6,1:1. */
-  .pp-btn { justify-self: start; margin-top: var(--s-3); background: var(--miel); border-color: var(--miel); color: var(--cardamome); }
-  @media (hover: hover) { .pp-btn:hover { background: var(--paper); border-color: var(--paper); color: var(--cardamome); } }
+  /* Cobalt sur Miel : Crema sur le bouton ≈ 7:1. */
+  .pp-btn { justify-self: start; margin-top: var(--s-3); background: var(--ink); border-color: var(--ink); color: var(--paper); }
+  @media (hover: hover) { .pp-btn:hover { background: var(--paper); border-color: var(--ink); color: var(--ink); } }
 
   @media (min-width: 48rem) {
     .grid { grid-template-columns: repeat(4, 1fr); }

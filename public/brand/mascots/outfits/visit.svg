@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" role="img" aria-label="Tampon de visite"><title>Tampon de visite</title>
+<g fill="none" stroke="#2044B8" stroke-width="5" stroke-linecap="round" stroke-linejoin="round">
+  <path d="M116 196l-6 28M146 192l8 30" fill="none"/>
+  <path d="M96 226c2-6 12-7 15-2zM152 224c3-6 13-5 15 1z" fill="#2044B8"/>
+  <g transform="rotate(-10 128 134)">
+    <ellipse cx="128" cy="134" rx="50" ry="64" fill="#FFFDF7"/>
+    <path d="M138 74c-22 30 8 62-12 120" fill="none"/>
+    <ellipse cx="104" cy="122" rx="3.6" ry="5.4" fill="#2044B8" stroke="none"/>
+    <ellipse cx="120" cy="120" rx="3.6" ry="5.4" fill="#2044B8" stroke="none"/>
+    <path d="M104 140q8 6 15 0" fill="none"/>
+    <ellipse cx="128" cy="134" rx="50" ry="64" fill="none"/>
+  </g>
+  <g transform="rotate(-10 128 134)">
+    <path d="M80 86c-4-34 22-52 48-52s52 16 48 50c-30-8-66-8-96 2z" fill="#FFFDF7"/>
+    <path d="M128 34c-10 14-12 34-10 48M128 34c12 14 18 32 18 48" fill="none" stroke-width="3"/>
+    <path d="M164 72c20-2 38 6 42 16c-16 4-34 0-46-8z" fill="#2044B8"/>
+    <circle cx="128" cy="33" r="4" fill="#2044B8"/>
+  </g>
+  <path d="M172 146l36-30" fill="none"/>
+  <circle cx="214" cy="90" r="9" fill="#FFFDF7"/>
+  <rect x="207" y="98" width="14" height="22" fill="#FFFDF7"/>
+  <rect x="194" y="120" width="40" height="18" rx="2" fill="#FFFDF7"/>
+  <rect x="192" y="138" width="44" height="8" rx="1" fill="#EC4C2F" stroke="#EC4C2F"/>
+  <circle cx="214" cy="110" r="9" fill="#FFFDF7"/>
+  <path d="M84 150l-14 26" fill="none"/><circle cx="68" cy="180" r="9" fill="#FFFDF7"/>
+  <g stroke="#EC4C2F" stroke-width="4"><circle cx="40" cy="214" r="18" fill="none"/>
+  <path d="M40 202l3.5 7.5 8 1-6 5.5 1.5 8-7-4-7 4 1.5-8-6-5.5 8-1z" fill="#EC4C2F" stroke-width="1.5"/></g>
+  <path d="M238 100l8-7M240 116l10 0M232 84l3-10" fill="none" stroke-width="4"/>
+</g></svg>

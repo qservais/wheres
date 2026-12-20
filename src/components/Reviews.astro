@@ -63,7 +63,7 @@ const month = (d: Date) => d.toLocaleDateString('fr-BE', { month: 'long', year: 
 
   {user ? (
     <details class="give" open={!!error || undefined}>
-      <summary class="btn btn-forest">{mine ? 'Modifier mon avis' : 'Donner mon avis'}</summary>
+      <summary class="btn btn-ink">{mine ? 'Modifier mon avis' : 'Donner mon avis'}</summary>
       <form method="post" action="/api/reviews/" data-review>
         <input type="hidden" name="cafeId" value={cafeId} />
         <input type="hidden" name="next" value={back} />
@@ -146,14 +146,14 @@ const month = (d: Date) => d.toLocaleDateString('fr-BE', { month: 'long', year: 
   .who { margin: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 6px var(--s-3); font-size: var(--fs-sm); font-weight: 700; }
   .who time { font-weight: 500; color: var(--muted); }
   .verified {
-    display: inline-flex; align-items: center; gap: 4px; padding: 2px 7px; border: 1.5px solid var(--forest); color: var(--forest);
+    display: inline-flex; align-items: center; gap: 4px; padding: 2px 7px; border: 1.5px solid var(--ink); background: var(--miel); color: var(--ink);
     font-size: 0.75rem; font-weight: 800; rotate: -2deg;
   }
   .verified::before { content: ''; width: 9px; height: 5px; border: solid currentColor; border-width: 0 0 2px 2px; rotate: -45deg; translate: 0 -2px; }
   .body { margin: 0; font-size: 1.0625rem; line-height: 1.5; max-width: 38rem; }
   .tags { list-style: none; padding: 0; margin: 0; display: flex; flex-wrap: wrap; gap: 4px; }
   .tags li { font-size: 0.75rem; font-weight: 600; padding: 4px 7px; border: var(--rule); }
-  .reply { margin-left: var(--s-4); padding: var(--s-3) var(--s-4); background: var(--forest); color: var(--paper); font-size: var(--fs-sm); }
+  .reply { margin-left: var(--s-4); padding: var(--s-3) var(--s-4); background: var(--ink); color: var(--paper); font-size: var(--fs-sm); }
   .reply p { margin: 0; }
   .r-who { font-weight: 800; margin-bottom: 4px !important; }
   .report button, .del button {
@@ -163,7 +163,7 @@ const month = (d: Date) => d.toLocaleDateString('fr-BE', { month: 'long', year: 
   .report { justify-self: end; margin-top: calc(-1 * var(--s-2)); }
   .none, .login { margin: 0; }
   .note { margin: 0; font-size: var(--fs-sm); padding: var(--s-3) var(--s-4); border: var(--rule); }
-  .note.ok { background: var(--forest); color: var(--paper); border-color: var(--forest); }
+  .note.ok { background: var(--miel); color: var(--ink); border-color: var(--ink); }
   .note.err { background: var(--ink); color: var(--paper); }
   .note[hidden] { display: none; }
   :global(.reviews .gain) { display: inline-block; margin-right: var(--s-2); padding: 4px 8px 2px; background: var(--miel); color: var(--ink); font: var(--display-weight) 1.5rem/1 var(--font-display); rotate: -3deg; animation: pop .5s var(--ease-out) both; }

@@ -7,7 +7,7 @@ interface Props { city: string; country: string; date?: string; inked?: boolean;
 const { city, country, date = '', inked = true, size = 120 } = Astro.props;
 // Carnet de voyage : chaque tampon a son encre et son angle, stables pour une ville donnée.
 const seed = [...city].reduce((n, ch) => n * 31 + ch.charCodeAt(0), 7) >>> 0;
-const inks = ['#1E4A37', '#B8381F', '#2044B8']; // Cardamome, Tomate texte, Cobalt
+const inks = ['#B8381F', '#2044B8']; // Tomate texte, Cobalt
 const ink = inks[seed % inks.length];
 const tilt = (seed % 17) - 8;
 const esc = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);

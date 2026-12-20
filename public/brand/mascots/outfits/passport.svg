@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" role="img" aria-label="Valise du voyageur"><title>Valise du voyageur</title>
+<g fill="none" stroke="#2044B8" stroke-width="5" stroke-linecap="round" stroke-linejoin="round">
+  <path d="M116 194l-14 26M146 190l14 28" fill="none"/>
+  <path d="M90 222c4-6 12-6 14-1zM158 221c4-6 14-5 16 1z" fill="#2044B8"/>
+  <g transform="rotate(-10 128 134)">
+    <ellipse cx="128" cy="134" rx="50" ry="64" fill="#FFFDF7"/>
+    <path d="M138 74c-22 30 8 62-12 120" fill="none"/>
+    <ellipse cx="104" cy="122" rx="3.6" ry="5.4" fill="#2044B8" stroke="none"/>
+    <ellipse cx="120" cy="120" rx="3.6" ry="5.4" fill="#2044B8" stroke="none"/>
+    <path d="M104 140q8 6 15 0" fill="none"/>
+    <ellipse cx="128" cy="134" rx="50" ry="64" fill="none"/>
+  </g>
+  <g transform="rotate(-10 128 134)">
+    <path d="M80 86c-4-34 22-52 48-52s52 16 48 50c-30-8-66-8-96 2z" fill="#FFFDF7"/>
+    <path d="M128 34c-10 14-12 34-10 48M128 34c12 14 18 32 18 48" fill="none" stroke-width="3"/>
+    <path d="M164 72c20-2 38 6 42 16c-16 4-34 0-46-8z" fill="#2044B8"/>
+    <circle cx="128" cy="33" r="4" fill="#2044B8"/>
+  </g>
+  <path d="M84 150l-14 34" fill="none"/>
+  <rect x="22" y="190" width="70" height="46" rx="6" fill="#FFFDF7"/>
+  <path d="M46 190v-10h22v10" fill="none"/>
+  <path d="M38 190v46M76 190v46" fill="none" stroke-width="3.5"/>
+  <circle cx="57" cy="212" r="8" fill="#EC4C2F" stroke="none"/>
+  <rect x="50" y="222" width="14" height="6" fill="#F5C232" stroke-width="2"/>
+  <circle cx="60" cy="182" r="9" fill="#FFFDF7"/>
+  <path d="M174 132l18-14" fill="none"/><circle cx="198" cy="112" r="9" fill="#FFFDF7"/>
+  <path d="M212 92l8-12M222 104l14-4M206 84l-2-14" fill="none" stroke-width="4"/>
+</g></svg>

@@ -17,7 +17,7 @@ interface Props {
 const { cafe, href, variant = 'row', visited = false, index, eager = false, morph = false } = Astro.props;
 const tags = cafe.tags.filter((t) => t !== 'patisserie').slice(0, 2);
 // Aplat sans photo : une couleur de la palette riso, stable pour un café donné.
-const tones = ['miel', 'tomate', 'praline', 'forest', 'ink'] as const;
+const tones = ['miel', 'tomate', 'praline', 'ink'] as const;
 const tone = tones[[...cafe.slug].reduce((n, ch) => n + ch.charCodeAt(0), 0) % tones.length];
 const display = splitCafeName(cafe.name); // l'antenne entre parenthèses passe en petite ligne
 const vt = morph ? `view-transition-name: cafe-${cafe.slug}` : undefined;
@@ -63,17 +63,16 @@ const vt = morph ? `view-transition-name: cafe-${cafe.slug}` : undefined;
     font-family: var(--font-display); font-weight: var(--display-weight); text-transform: uppercase; line-height: 1;
     font-size: clamp(1.25rem, 7cqi, 2.25rem); overflow-wrap: break-word; text-wrap: balance;
   }
-  .fallback.forest { background: var(--forest); color: var(--paper); }
   /* Nom en gros texte (≥ 20 px) : Crema sur Tomate ≈ 3,2:1 et Cobalt sur Praline ≈ 4,2:1 suffisent. */
   .fallback.tomate { background: var(--tomate); color: var(--paper); }
   .fallback.miel { background: var(--miel); color: var(--ink); }
   .fallback.praline { background: var(--praline); color: var(--ink); }
   .fallback.ink { background: var(--ink); color: var(--paper); }
 
-  /* Visité : pastille Cardamome du kit (comme le marqueur carte visité), coche wc-check + libellé ; picto ET texte. */
+  /* Visité : état positif, pastille Miel (comme le marqueur carte visité), coche wc-check + libellé ; picto ET texte. */
   .stamp {
     position: absolute; top: 0; left: 0; display: inline-flex; align-items: center; gap: 4px; padding: 5px 8px 5px 6px;
-    background: var(--cardamome); color: var(--paper); border-right: 1px solid var(--paper); border-bottom: 1px solid var(--paper);
+    background: var(--miel); color: var(--ink); border-right: 1px solid var(--ink); border-bottom: 1px solid var(--ink);
     font: 700 0.75rem/1 var(--font-ui);
   }
   .like { position: absolute; top: 0; right: 0; z-index: 1; }

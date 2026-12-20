@@ -7,6 +7,7 @@ import { stickerSrc } from '../../lib/stickers';
 import { balance, WOFFEE_RULES } from '../../domain/woffees';
 import { isPublishedLang } from '../../lib/i18n';
 import Icon from '../../components/Icon.astro';
+import SectionLabel from '../../components/SectionLabel.astro';
 
 const { lang } = Astro.params;
 if (!isPublishedLang(lang)) return new Response(null, { status: 404 });
@@ -62,7 +63,7 @@ const until = (d: Date) => d.toLocaleDateString('fr-BE', { day: 'numeric', month
 
     {offers.length > 0 ? (
       <section class="wrap block" aria-labelledby="offres">
-        <h2 id="offres">Offres</h2>
+        <SectionLabel id="offres" text="Offres" />
         <ul class="offers">
           {offers.map((o) => {
             const short = solde !== null && solde < o.cost;
@@ -94,13 +95,13 @@ const until = (d: Date) => d.toLocaleDateString('fr-BE', { day: 'numeric', month
         <img class="mascot" src="/brand/mascots/20-cups.svg" alt="" width="256" height="256" loading="lazy" style="--mascot-size:120px" />
         <h2 id="soon">Aucune offre en cours</h2>
         <p>Vos woffees restent sur votre compte. Une visite consignée en rapporte 5, 30 si votre présence est confirmée sur place.</p>
-        <a class="btn btn-forest" href={`/${lang}/belgique/liege/`}><Icon name="explore" size={20} />Gagner des woffees à Liège</a>
+        <a class="btn btn-ink" href={`/${lang}/belgique/liege/`}><Icon name="explore" size={20} />Gagner des woffees à Liège</a>
       </section>
     )}
 
 
     <section class="wrap block" aria-labelledby="stickers">
-      <h2 id="stickers">Stickers</h2>
+      <SectionLabel id="stickers" text="Stickers" />
       <p class="intro">Des stickers pour votre passeport, à échanger contre vos woffees. Ils rejoignent votre collection, famille Boutique, et se voient sur votre profil public. Ils ne comptent pas au classement.</p>
       {!user && <p class="intro"><a href={login}>Connectez-vous</a> pour échanger vos woffees contre des stickers.</p>}
       <ul class="stickers">
@@ -152,7 +153,7 @@ const until = (d: Date) => d.toLocaleDateString('fr-BE', { day: 'numeric', month
 
     {open.length > 0 && (
       <section class="wrap block" aria-labelledby="codes">
-        <h2 id="codes">Mes codes</h2>
+        <SectionLabel id="codes" text="Mes codes" />
         <ul class="codes">
           {open.map((r) => <li><span>{r.title}{cafeOf.get(r.cafeId) && ` chez ${cafeOf.get(r.cafeId)}`}</span><b>{r.code}</b></li>)}
         </ul>
@@ -160,7 +161,7 @@ const until = (d: Date) => d.toLocaleDateString('fr-BE', { day: 'numeric', month
     )}
 
     <section class="wrap block" aria-labelledby="gagner">
-      <h2 id="gagner">Gagner des woffees</h2>
+      <SectionLabel id="gagner" text="Gagner des woffees" />
       <table class="rules">
         <tbody>{rules.map(([n, what]) => <tr><td>{n}</td><th scope="row">{what}</th></tr>)}</tbody>
       </table>
@@ -175,9 +176,9 @@ const until = (d: Date) => d.toLocaleDateString('fr-BE', { day: 'numeric', month
   .head { padding-block: var(--s-5) var(--s-4); display: grid; gap: var(--s-4); }
   h1 { font-size: var(--fs-xl); }
   .lede { margin: 0; max-width: 34rem; font-size: 1.125rem; }
-  .purse { margin: 0; display: flex; align-items: center; gap: var(--s-3); padding: var(--s-3) var(--s-4); background: var(--forest); color: var(--paper); }
+  .purse { margin: 0; display: flex; align-items: center; gap: var(--s-3); padding: var(--s-3) var(--s-4); background: var(--miel); color: var(--ink); }
   .purse b { font: var(--display-weight) 2.5rem/1 var(--font-display); font-variant-numeric: tabular-nums; margin-right: 6px; }
-  .purse a { margin-left: auto; color: var(--paper); font-weight: 700; font-size: var(--fs-sm); }
+  .purse a { margin-left: auto; color: var(--ink); font-weight: 700; font-size: var(--fs-sm); }
   .purse.anon { background: transparent; color: var(--ink); border: var(--rule); }
   .purse.anon a { margin: 0; color: var(--ink); }
   .msg { display: flex; gap: var(--s-2); align-items: flex-start; padding: var(--s-3) var(--s-4); font-weight: 600; border: 1px solid var(--tomate-text); }
@@ -219,10 +220,10 @@ const until = (d: Date) => d.toLocaleDateString('fr-BE', { day: 'numeric', month
 
   .rules { width: 100%; border-collapse: collapse; border-top: var(--rule); }
   .rules td, .rules th { padding: var(--s-3) 0; border-bottom: var(--rule); text-align: left; vertical-align: baseline; }
-  .rules td { width: 4.5rem; font: var(--display-weight) 1.75rem/1 var(--font-display); color: var(--forest); }
+  .rules td { width: 4.5rem; font: var(--display-weight) 1.75rem/1 var(--font-display); color: var(--ink); }
   .rules th { font-weight: 500; font-size: var(--fs-sm); }
   .small { font-size: var(--fs-xs); color: var(--muted); margin: var(--s-3) 0 0; }
-  .msg.ok { background: color-mix(in oklab, var(--forest) 12%, var(--paper)); color: var(--forest); border-color: var(--forest); }
+  .msg.ok { background: var(--miel); color: var(--ink); border-color: var(--ink); }
   .intro { margin: 0 0 var(--s-4); font-size: var(--fs-sm); max-width: 34rem; }
   .stickers { list-style: none; padding: 0; margin: var(--s-4) 0 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(10rem, 1fr)); gap: var(--s-3); }
   .st { display: grid; grid-template-rows: auto 1fr auto auto; gap: var(--s-2); padding: var(--s-3); border: var(--rule); background: color-mix(in oklab, var(--paper) 55%, white); }
@@ -230,7 +231,7 @@ const until = (d: Date) => d.toLocaleDateString('fr-BE', { day: 'numeric', month
   .st-name { margin: 0; font-weight: 700; font-size: var(--fs-sm); line-height: 1.25; }
   .st-cost, .st-has { margin: 0; display: flex; align-items: center; gap: 6px; font-size: var(--fs-xs); font-weight: 700; }
   .st-cost b { font: var(--display-weight) 1.75rem/1 var(--font-display); font-variant-numeric: tabular-nums; }
-  .st-has { color: var(--forest); min-height: 44px; }
+  .st-has { color: var(--ink); min-height: 44px; }
   .st.has { background: var(--paper); }
   .st .btn { width: 100%; min-height: 44px; }
   .st .btn:disabled { background: transparent; color: var(--muted); border-color: var(--muted); cursor: not-allowed; }

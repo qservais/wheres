@@ -1,0 +1,28 @@
+---
+// Titre de section en paperwork : étiquette de papier déchiré, scotchée de travers. Les grands titres de page (h1) restent en Bowlby net.
+// Le h2/h3 garde sa place dans la mise en page (.wrap, .unveil, id) ; seule l'étiquette intérieure s'incline.
+import type { HTMLAttributes } from 'astro/types';
+
+interface Props extends HTMLAttributes<'h2'> { text: string; tilt?: number; as?: 'h2' | 'h3' }
+const { text, tilt = -2, as: Tag = 'h2', class: cls, ...rest } = Astro.props;
+---
+<Tag class:list={['section-label', cls]} {...rest}><span class="sl" style={`--tilt:${tilt}deg`}><span class="paper">{text}</span></span></Tag>
+
+<style>
+  /* Place pour le scotch au-dessus de l'étiquette : le masque .unveil (inset 0) ne le rogne pas. */
+  .section-label { padding-top: .32em; }
+  .sl { position: relative; display: inline-block; max-width: 100%; rotate: var(--tilt); }
+  /* Bords gauche et droit déchirés ; papier plus clair que la page, encre Cobalt quel que soit l'aplat dessous. */
+  .paper {
+    display: block; padding: .28em .55em .2em; background: var(--paper-hi); color: var(--ink);
+    clip-path: polygon(5px 0, calc(100% - 4px) 0, 100% 16%, calc(100% - 5px) 33%, calc(100% - 1px) 50%, calc(100% - 6px) 68%, 100% 84%, calc(100% - 3px) 100%,
+      4px 100%, 0 86%, 5px 70%, 1px 52%, 6px 35%, 0 18%);
+  }
+  /* Bande de scotch semi-transparente, à cheval sur le haut. */
+  .sl::before {
+    content: ''; position: absolute; z-index: 1; top: -.3em; left: 50%; width: min(3.4em, 60%); height: .62em;
+    translate: -50% 0; rotate: calc(var(--tilt) * -1.5 + 1deg);
+    background: color-mix(in oklab, color-mix(in oklab, var(--miel) 55%, var(--paper-hi)) 78%, transparent);
+    border-inline: 1px dashed color-mix(in oklab, var(--ink) 25%, transparent);
+  }
+</style>

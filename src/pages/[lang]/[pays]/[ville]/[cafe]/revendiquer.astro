@@ -39,7 +39,7 @@ const domain = officialDomain(cafe.website);
       <div class="card">
         <img class="mascot" src="/brand/mascots/16-approved.svg" alt="" width="256" height="256" style="--mascot-size:112px" />
         <p class="msg ok" role="status"><Icon name="check-circle" size={20} />Votre accès à cette fiche est déjà validé.</p>
-        <a class="btn btn-forest" href={`/${lang}/proprietaire/${cafe.id}/`}>Gérer la fiche</a>
+        <a class="btn btn-ink" href={`/${lang}/proprietaire/${cafe.id}/`}>Gérer la fiche</a>
       </div>
     ) : pending ? (
       <div class="card" role="status">
@@ -68,7 +68,7 @@ const domain = officialDomain(cafe.website);
           <li>Indiquez votre rôle et une preuve de votre lien avec le café.</li>
           <li>Nous vérifions, puis vous gérez la fiche.</li>
         </ol>
-        <a class="btn btn-forest" href={loginUrl(Astro.url)}>Se connecter pour continuer</a>
+        <a class="btn btn-ink" href={loginUrl(Astro.url)}>Se connecter pour continuer</a>
         <p class="small">Se connecter, avec Google ou par e-mail, ne prouve pas que vous gérez le café&nbsp;: une vérification suit toujours.</p>
       </div>
     ) : (
@@ -111,7 +111,7 @@ const domain = officialDomain(cafe.website);
               <input id="document" name="document" type="file" accept="application/pdf,image/jpeg,image/png,image/webp,image/heic" />
             </div>
           </fieldset>
-          <button type="submit" class="btn btn-forest">Envoyer ma demande</button>
+          <button type="submit" class="btn btn-ink">Envoyer ma demande</button>
           <p class="small">Revendiquer ne donne aucun accès aux avis, au classement ni aux visites des utilisateurs. Données traitées selon notre <a href={`/${lang}/confidentialite/`}>politique de confidentialité</a>.</p>
         </form>
       </>
@@ -121,11 +121,11 @@ const domain = officialDomain(cafe.website);
 
 <style>
   .opt { display: grid; grid-template-columns: auto 1fr; gap: var(--s-3); align-items: start; padding: var(--s-4); border-radius: var(--radius); border: 1.5px solid var(--line); background: var(--paper-hi); cursor: pointer; font-weight: 400; }
-  .opt:has(input:checked) { border-color: var(--forest); box-shadow: inset 0 0 0 1px var(--forest); }
+  .opt:has(input:checked) { border-color: var(--ink); box-shadow: inset 0 0 0 1px var(--ink); background: var(--miel); }
   .opt:has(input:disabled) { opacity: .55; cursor: not-allowed; }
-  .opt input { width: 22px; height: 22px; margin: 1px 0 0; accent-color: var(--forest); }
+  .opt input { width: 22px; height: 22px; margin: 1px 0 0; accent-color: var(--ink); }
   .opt > span { display: grid; gap: 2px; }
-  .opt strong { color: var(--forest); }
+  .opt strong { color: var(--ink); }
   .more { display: none; gap: var(--s-2); padding: 0 var(--s-2) var(--s-2); }
   fieldset:has(input[value='phone_callback']:checked) .more[data-for='phone_callback'],
   fieldset:has(input[value='document']:checked) .more[data-for='document'] { display: grid; }

@@ -18,7 +18,7 @@ const claimed = await isClaimed(getDb(env), cafeId);
 
 <style>
   .claim-link { margin-top: var(--s-7); display: grid; gap: var(--s-3); }
-  .claimed { margin: 0; display: inline-flex; align-items: center; gap: var(--s-2); font-size: var(--fs-sm); font-weight: 600; color: var(--forest); }
+  .claimed { margin: 0; display: inline-flex; align-items: center; gap: var(--s-2); font-size: var(--fs-sm); font-weight: 600; color: var(--ink); }
   a { display: grid; gap: 2px; padding: var(--s-4); min-height: var(--tap); border: 1px dashed var(--ink); font-weight: 700; text-decoration: none; transition: background-color .12s ease; }
   a:hover { background: color-mix(in oklab, var(--ink) 7%, var(--paper)); }
   a span { font-weight: 400; font-size: var(--fs-sm); text-decoration: underline; text-underline-offset: .2em; }
