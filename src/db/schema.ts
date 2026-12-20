@@ -1,0 +1,306 @@
+// Schéma D1 (SQLite) — figé après la Task 2 : tout ajout passe par une nouvelle migration.
+// Colonnes SQL en snake_case, propriétés TS en camelCase. Instants en ms epoch, dates « AAAA-MM-JJ », heures « HH:MM ».
+import { sql } from 'drizzle-orm';
+import { check, index, integer, primaryKey, real, sqliteTable, text, uniqueIndex } from 'drizzle-orm/sqlite-core';
+
+const ts = (name: string) => integer(name, { mode: 'timestamp_ms' });
+const bool = (name: string) => integer(name, { mode: 'boolean' });
+/** CHECK (col IN (...)) pour garder les enums honnêtes côté base. */
+const inList = (col: string, values: readonly string[]) => sql.raw(`${col} IN (${values.map((v) => `'${v}'`).join(', ')})`);
+
+export const PUBLICATION_STATUS = ['draft', 'published'] as const;
+export const CAFE_STATUS = ['draft', 'to_verify', 'published', 'temp_closed', 'closed'] as const;
+export const MEDIA_STATUS = ['active', 'removed'] as const;
+export const MATCH_STATUS = ['proposed', 'confirmed', 'stale'] as const;
+export const EXCEPTION_STATUS = ['pending', 'approved'] as const;
+export const USER_ROLE = ['user', 'editor', 'admin'] as const;
+export const VISIT_CONFIRMATION = ['declared', 'confirmed'] as const;
+export const COLLECTION_KIND = ['city_reference', 'editorial'] as const;
+export const PROOF_TYPE = ['domain_challenge', 'phone_callback', 'document'] as const;
+export const CLAIM_STATUS = ['pending', 'verified', 'refused', 'disputed', 'revoked'] as const;
+export const EDIT_STATUS = ['pending', 'approved', 'refused'] as const;
+
+// ── Géographie ────────────────────────────────────────────────────────────────
+
+export const countries = sqliteTable('countries', {
+  id: text('id').primaryKey(),
+  slug: text('slug').notNull().unique(),
+  nameFr: text('name_fr').notNull(),
+  currency: text('currency').notNull(),
+  status: text('status', { enum: PUBLICATION_STATUS }).notNull().default('draft'),
+}, (t) => [check('countries_status', inList('status', PUBLICATION_STATUS))]);
+
+export const cities = sqliteTable('cities', {
+  id: text('id').primaryKey(),
+  countryId: text('country_id').notNull().references(() => countries.id),
+  slug: text('slug').notNull(),
+  nameFr: text('name_fr').notNull(),
+  lat: real('lat').notNull(),
+  lon: real('lon').notNull(),
+  status: text('status', { enum: PUBLICATION_STATUS }).notNull().default('draft'),
+  introFr: text('intro_fr'),
+  methodFr: text('method_fr'),
+  updatedAt: ts('updated_at').notNull(),
+}, (t) => [
+  uniqueIndex('cities_country_slug').on(t.countryId, t.slug),
+  check('cities_status', inList('status', PUBLICATION_STATUS)),
+]);
+
+// ── Cafés ─────────────────────────────────────────────────────────────────────
+
+export const cafes = sqliteTable('cafes', {
+  id: text('id').primaryKey(),
+  cityId: text('city_id').notNull().references(() => cities.id),
+  slug: text('slug').notNull(),
+  name: text('name').notNull(),
+  address: text('address').notNull(),
+  postalCode: text('postal_code'),
+  lat: real('lat').notNull(),
+  lon: real('lon').notNull(),
+  coordsSource: text('coords_source'),
+  website: text('website'),
+  instagram: text('instagram'),
+  facebook: text('facebook'),
+  phone: text('phone'),
+  specialties: text('specialties', { mode: 'json' }).$type<string[]>().notNull().default(sql`'[]'`),
+  tags: text('tags', { mode: 'json' }).$type<string[]>().notNull().default(sql`'[]'`),
+  priceNote: text('price_note'),
+  editorialFr: text('editorial_fr'),
+  editorialAuthor: text('editorial_author'),
+  status: text('status', { enum: CAFE_STATUS }).notNull().default('draft'),
+  verifiedAt: ts('verified_at'),
+  createdAt: ts('created_at').notNull(),
+  updatedAt: ts('updated_at').notNull(),
+}, (t) => [
+  uniqueIndex('cafes_city_slug').on(t.cityId, t.slug),
+  index('cafes_city_status').on(t.cityId, t.status),
+  check('cafes_status', inList('status', CAFE_STATUS)),
+]);
+
+/** Provenance d'un champ de fiche (une ligne par source). */
+export const fieldSources = sqliteTable('field_sources', {
+  cafeId: text('cafe_id').notNull().references(() => cafes.id, { onDelete: 'cascade' }),
+  field: text('field').notNull(),
+  sourceUrl: text('source_url').notNull(),
+  sourceType: text('source_type').notNull(),
+  verifiedAt: ts('verified_at').notNull(),
+}, (t) => [primaryKey({ columns: [t.cafeId, t.field, t.sourceUrl] })]);
+
+export const cafeMedia = sqliteTable('cafe_media', {
+  id: text('id').primaryKey(),
+  cafeId: text('cafe_id').notNull().references(() => cafes.id, { onDelete: 'cascade' }),
+  r2Key: text('r2_key').notNull(),
+  sourceUrl: text('source_url').notNull(),
+  author: text('author').notNull(),
+  platform: text('platform').notNull(),
+  retrievedAt: ts('retrieved_at').notNull(),
+  altFr: text('alt_fr'),
+  status: text('status', { enum: MEDIA_STATUS }).notNull().default('active'),
+  position: integer('position').notNull().default(0),
+}, (t) => [
+  index('cafe_media_cafe').on(t.cafeId, t.status, t.position),
+  check('cafe_media_status', inList('status', MEDIA_STATUS)),
+]);
+
+/** Seul le Place ID Google est stocké (avec ses dates), jamais d'autre donnée Google. */
+export const placeLinks = sqliteTable('place_links', {
+  cafeId: text('cafe_id').primaryKey().references(() => cafes.id, { onDelete: 'cascade' }),
+  provider: text('provider').notNull().default('google'),
+  placeId: text('place_id').notNull(),
+  matchStatus: text('match_status', { enum: MATCH_STATUS }).notNull().default('proposed'),
+  matchedAt: ts('matched_at').notNull(),
+  checkedAt: ts('checked_at'),
+}, (t) => [
+  check('place_links_provider', sql`provider = 'google'`),
+  check('place_links_match_status', inList('match_status', MATCH_STATUS)),
+]);
+
+export const openingHours = sqliteTable('opening_hours', {
+  cafeId: text('cafe_id').notNull().references(() => cafes.id, { onDelete: 'cascade' }),
+  weekday: integer('weekday').notNull(), // 0 = lundi … 6 = dimanche
+  opens: text('opens').notNull(),
+  closes: text('closes').notNull(),
+  source: text('source').notNull(),
+  verifiedAt: ts('verified_at').notNull(),
+}, (t) => [
+  primaryKey({ columns: [t.cafeId, t.weekday, t.opens] }),
+  check('opening_hours_weekday', sql`weekday BETWEEN 0 AND 6`),
+]);
+
+export const openingExceptions = sqliteTable('opening_exceptions', {
+  id: text('id').primaryKey(),
+  cafeId: text('cafe_id').notNull().references(() => cafes.id, { onDelete: 'cascade' }),
+  date: text('date').notNull(),
+  closed: bool('closed').notNull(),
+  opens: text('opens'),
+  closes: text('closes'),
+  note: text('note'),
+  source: text('source').notNull(),
+  createdBy: text('created_by'),
+  status: text('status', { enum: EXCEPTION_STATUS }).notNull().default('pending'),
+}, (t) => [
+  index('opening_exceptions_cafe_date').on(t.cafeId, t.date),
+  check('opening_exceptions_status', inList('status', EXCEPTION_STATUS)),
+]);
+
+// ── Better Auth (noms de tables imposés, IDs générés par Better Auth) ────────
+
+export const user = sqliteTable('user', {
+  id: text('id').primaryKey(),
+  name: text('name').notNull(),
+  email: text('email').notNull().unique(),
+  emailVerified: bool('email_verified').notNull().default(false),
+  image: text('image'),
+  createdAt: ts('created_at').notNull(),
+  updatedAt: ts('updated_at').notNull(),
+  role: text('role', { enum: USER_ROLE }).notNull().default('user'),
+  publicName: text('public_name'),
+  lang: text('lang').notNull().default('fr'),
+}, (t) => [check('user_role', inList('role', USER_ROLE))]);
+
+export const session = sqliteTable('session', {
+  id: text('id').primaryKey(),
+  expiresAt: ts('expires_at').notNull(),
+  token: text('token').notNull().unique(),
+  createdAt: ts('created_at').notNull(),
+  updatedAt: ts('updated_at').notNull(),
+  ipAddress: text('ip_address'),
+  userAgent: text('user_agent'),
+  userId: text('user_id').notNull().references(() => user.id, { onDelete: 'cascade' }),
+}, (t) => [index('session_user').on(t.userId)]);
+
+export const account = sqliteTable('account', {
+  id: text('id').primaryKey(),
+  accountId: text('account_id').notNull(),
+  providerId: text('provider_id').notNull(),
+  userId: text('user_id').notNull().references(() => user.id, { onDelete: 'cascade' }),
+  accessToken: text('access_token'),
+  refreshToken: text('refresh_token'),
+  idToken: text('id_token'),
+  accessTokenExpiresAt: ts('access_token_expires_at'),
+  refreshTokenExpiresAt: ts('refresh_token_expires_at'),
+  scope: text('scope'),
+  password: text('password'),
+  createdAt: ts('created_at').notNull(),
+  updatedAt: ts('updated_at').notNull(),
+}, (t) => [index('account_user').on(t.userId)]);
+
+export const verification = sqliteTable('verification', {
+  id: text('id').primaryKey(),
+  identifier: text('identifier').notNull(),
+  value: text('value').notNull(),
+  expiresAt: ts('expires_at').notNull(),
+  createdAt: ts('created_at'),
+  updatedAt: ts('updated_at'),
+}, (t) => [index('verification_identifier').on(t.identifier)]);
+
+// ── Collection personnelle ───────────────────────────────────────────────────
+
+export const favorites = sqliteTable('favorites', {
+  userId: text('user_id').notNull().references(() => user.id, { onDelete: 'cascade' }),
+  cafeId: text('cafe_id').notNull().references(() => cafes.id, { onDelete: 'cascade' }),
+  createdAt: ts('created_at').notNull(),
+}, (t) => [primaryKey({ columns: [t.userId, t.cafeId] })]);
+
+/** Jamais de position utilisateur ici : seul le statut de confirmation est stocké. */
+export const visits = sqliteTable('visits', {
+  id: text('id').primaryKey(),
+  userId: text('user_id').notNull().references(() => user.id, { onDelete: 'cascade' }),
+  cafeId: text('cafe_id').notNull().references(() => cafes.id, { onDelete: 'cascade' }),
+  visitedOn: text('visited_on').notNull(),
+  confirmation: text('confirmation', { enum: VISIT_CONFIRMATION }).notNull().default('declared'),
+  notePrivate: text('note_private'),
+  photoR2Key: text('photo_r2_key'),
+  createdAt: ts('created_at').notNull(),
+}, (t) => [
+  index('visits_user').on(t.userId, t.visitedOn),
+  check('visits_confirmation', inList('confirmation', VISIT_CONFIRMATION)),
+]);
+
+export const collections = sqliteTable('collections', {
+  id: text('id').primaryKey(),
+  slug: text('slug').notNull().unique(),
+  kind: text('kind', { enum: COLLECTION_KIND }).notNull(),
+  cityId: text('city_id').references(() => cities.id),
+  version: integer('version').notNull().default(1), // version courante
+  titleFr: text('title_fr').notNull(),
+}, (t) => [check('collections_kind', inList('kind', COLLECTION_KIND))]);
+
+export const collectionItems = sqliteTable('collection_items', {
+  collectionId: text('collection_id').notNull().references(() => collections.id, { onDelete: 'cascade' }),
+  version: integer('version').notNull(),
+  cafeId: text('cafe_id').notNull().references(() => cafes.id),
+}, (t) => [primaryKey({ columns: [t.collectionId, t.version, t.cafeId] })]);
+
+export const userBadges = sqliteTable('user_badges', {
+  userId: text('user_id').notNull().references(() => user.id, { onDelete: 'cascade' }),
+  badgeId: text('badge_id').notNull(),
+  ruleVersion: integer('rule_version').notNull(),
+  awardedAt: ts('awarded_at').notNull(),
+}, (t) => [primaryKey({ columns: [t.userId, t.badgeId] })]);
+
+// ── Propriétaires ────────────────────────────────────────────────────────────
+
+export const businessClaims = sqliteTable('business_claims', {
+  id: text('id').primaryKey(),
+  cafeId: text('cafe_id').notNull().references(() => cafes.id, { onDelete: 'cascade' }),
+  userId: text('user_id').notNull().references(() => user.id, { onDelete: 'cascade' }),
+  role: text('role').notNull(),
+  proEmail: text('pro_email').notNull(),
+  proofType: text('proof_type', { enum: PROOF_TYPE }).notNull(),
+  proofRef: text('proof_ref'),
+  challengeToken: text('challenge_token'),
+  status: text('status', { enum: CLAIM_STATUS }).notNull().default('pending'),
+  reviewerId: text('reviewer_id'),
+  reason: text('reason'),
+  createdAt: ts('created_at').notNull(),
+  decidedAt: ts('decided_at'),
+}, (t) => [
+  index('business_claims_cafe').on(t.cafeId, t.status),
+  index('business_claims_user').on(t.userId, t.status),
+  check('business_claims_proof_type', inList('proof_type', PROOF_TYPE)),
+  check('business_claims_status', inList('status', CLAIM_STATUS)),
+]);
+
+/** Manager actif = revoked_at IS NULL. */
+export const businessManagers = sqliteTable('business_managers', {
+  cafeId: text('cafe_id').notNull().references(() => cafes.id, { onDelete: 'cascade' }),
+  userId: text('user_id').notNull().references(() => user.id, { onDelete: 'cascade' }),
+  grantedAt: ts('granted_at').notNull(),
+  revokedAt: ts('revoked_at'),
+}, (t) => [primaryKey({ columns: [t.cafeId, t.userId] })]);
+
+export const editRequests = sqliteTable('edit_requests', {
+  id: text('id').primaryKey(),
+  cafeId: text('cafe_id').notNull().references(() => cafes.id, { onDelete: 'cascade' }),
+  userId: text('user_id').references(() => user.id, { onDelete: 'set null' }),
+  field: text('field').notNull(),
+  oldValue: text('old_value'),
+  newValue: text('new_value'),
+  sensitive: bool('sensitive').notNull(),
+  status: text('status', { enum: EDIT_STATUS }).notNull().default('pending'),
+  createdAt: ts('created_at').notNull(),
+  decidedBy: text('decided_by'),
+}, (t) => [
+  index('edit_requests_status').on(t.status, t.cafeId),
+  check('edit_requests_status', inList('status', EDIT_STATUS)),
+]);
+
+// ── Journal et compteurs ─────────────────────────────────────────────────────
+
+/** actor_id sans clé étrangère : anonymisé (NULL) à la suppression d'un compte, ou 'claude-ops'. */
+export const auditLog = sqliteTable('audit_log', {
+  id: text('id').primaryKey(),
+  actorId: text('actor_id'),
+  action: text('action').notNull(),
+  entity: text('entity').notNull(),
+  entityId: text('entity_id'),
+  payload: text('payload', { mode: 'json' }),
+  createdAt: ts('created_at').notNull(),
+}, (t) => [index('audit_log_entity').on(t.entity, t.entityId)]);
+
+export const apiUsage = sqliteTable('api_usage', {
+  day: text('day').notNull(),
+  api: text('api').notNull(),
+  count: integer('count').notNull().default(0),
+}, (t) => [primaryKey({ columns: [t.day, t.api] })]);

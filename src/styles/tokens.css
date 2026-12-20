@@ -119,3 +119,15 @@ p { text-wrap: pretty; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { transition: none !important; animation: none !important; }
 }
+
+/* brand tokens — générés/maintenus par l'agent DA (voir brand/BRAND.md) */
+:root {
+  --orange-text: #AA4A16;            /* orange lisible en texte courant sur crème : 4,73:1 (AA) */
+  --logo-clearspace: 0.13;           /* zone de protection = 0,13 × hauteur du wordmark (point du « ? ») */
+  --logo-min-width: 96px;            /* wordmark empilé, écran */
+  --logo-compact-min-height: 24px;
+  --mark-min-size: 16px;             /* monogramme W / favicon */
+  --marker-width: 36px;              /* marqueur carte, ancre en bas au centre (24,58 dans viewBox 48×60) */
+  --marker-anchor-y: 96.67%;
+}
+/* /brand tokens */
