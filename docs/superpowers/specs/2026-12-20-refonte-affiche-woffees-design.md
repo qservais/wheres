@@ -142,3 +142,21 @@ Paiement réel, offres créées par les cafés eux-mêmes, notifications push, c
   
   Le papier crème reste : c'est le support de la marque, assumé (papier quadrillé, scotch).
 - **La carte** : il doit être évident que chaque section se déplie (chevron qui tourne, nombre d'articles, ligne touchable entière). Le dépliage est animé avec une hauteur interpolée.
+
+## Le passeport comme un vrai carnet (demande de Quentin du 20/12, soir)
+
+Référence : un passeport ouvert sur deux pages, en papier vieilli, avec des cadres fins. Image dans `/private/tmp/claude-501/s/618403165218/scratchpad/inspi-passeport.jpg`.
+- **Page d'identité (à gauche)** :
+  - champs numérotés en typo machine à écrire : 1. Prénom, 2. Nom, 3. Ville de résidence (la ville la plus visitée, sinon Liège), 4. Pseudo ;
+  - la photo du compte Google (`user.image`, page privée) agrafée avec deux œillets, avec le monogramme W en repli ;
+  - un carré orange « Délivré par Where's Coffee? » écrit à la verticale ;
+  - « Valable jusqu'au » : « toujours » ;
+  - « Collection » : la progression des stickers ;
+  - le n° de membre ;
+  - la signature du titulaire en police manuscrite sur une ligne pointillée ;
+  - un tampon violet « validé » avec la date d'inscription ;
+  - la ligne lisible par machine en pied de page.
+- **Page de collection (à droite)** : « Identifications récentes », une grille de cases où les stickers et timbres gagnés sont collés, chacun un peu de travers, avec un coin qui se décolle de temps en temps ; les cases vides restent tracées.
+- **Pages suivantes** : les visas de ville (tampons encrés), puis le journal des visites et le relevé de woffees, toujours dans le même papier.
+- **Mobile** : une seule page à la fois, avec un balayage horizontal (scroll-snap) entre les pages, un indicateur de page, une légère courbure ou une ombre de reliure, et une animation de tourne de page coupée sous mouvement réduit. Sur ordinateur, deux pages côte à côte, comme un carnet ouvert.
+- **Matière** : papier rosé ou crème vieilli, grain, taches légères, bords un peu usés, cadres d'un filet de 1 px. Rien n'est inventé : chaque champ vient du compte ou des visites.
