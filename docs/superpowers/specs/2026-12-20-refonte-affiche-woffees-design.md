@@ -160,3 +160,17 @@ Référence : un passeport ouvert sur deux pages, en papier vieilli, avec des ca
 - **Pages suivantes** : les visas de ville (tampons encrés), puis le journal des visites et le relevé de woffees, toujours dans le même papier.
 - **Mobile** : une seule page à la fois, avec un balayage horizontal (scroll-snap) entre les pages, un indicateur de page, une légère courbure ou une ombre de reliure, et une animation de tourne de page coupée sous mouvement réduit. Sur ordinateur, deux pages côte à côte, comme un carnet ouvert.
 - **Matière** : papier rosé ou crème vieilli, grain, taches légères, bords un peu usés, cadres d'un filet de 1 px. Rien n'est inventé : chaque champ vient du compte ou des visites.
+
+## Nouvelle direction : riso, mascotte, mélange de lettres (20 décembre 2026, retours de Quentin)
+
+Retours sur le logo et le site, de Quentin et de deux proches :
+- On abandonne le W comme symbole : il rappelle le logo Walkman.
+- Le duo vert forêt et crème fait « Tom&Co / Forestia » et paraît terne. Il faut du peps, et une identité qui se décline en saveurs.
+
+Direction retenue, encore à valider sur une planche :
+- **Logo** : un mélange façon « BASEMENT Bakery », une grotesk large et grasse avec un mot écrit à la main au feutre qui la chevauche. Le picto est un grain de café explorateur dessiné au trait (façon BOHNE), qui sert de mascotte, d'icône d'app et de stickers en plusieurs poses.
+- **Palette riso** : fond crème papier, rouge tomate, bleu cobalt, jaune, rose, vert foncé pour les fonds sombres, et encre noire. Texture de grain, léger décalage entre les couleurs.
+- **Illustrations** : trait de feutre cobalt avec des aplats décalés ; scènes de café (moka, nappe à carreaux, personnages assis).
+- **Typo display** : des capitales en blocs très gras pour les affiches, des caractères ronds et rebondis pour les accents.
+
+Une fois la planche validée, le site passe dans cette direction : les jetons de `tokens.css`, les fichiers `/brand`, les stickers et le passeport. Les illustrations sont dessinées en SVG et ne passent jamais pour des photos. Image de référence : `scratchpad/inspi-riso.jpg`.
