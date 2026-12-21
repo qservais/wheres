@@ -1,11 +1,11 @@
 ---
-interface Props { cafes: number; cities: number; countries: number; visits: number }
-const { cafes, cities, countries, visits } = Astro.props;
+// Chiffres clés du carnet, en haut : cafés distincts, villes, stickers obtenus.
+interface Props { cafes: number; cities: number; stickers: number }
+const { cafes, cities, stickers } = Astro.props;
 const items = [
   { n: cafes, label: cafes > 1 ? 'cafés' : 'café' },
   { n: cities, label: cities > 1 ? 'villes' : 'ville' },
-  { n: countries, label: 'pays' },
-  { n: visits, label: visits > 1 ? 'visites' : 'visite' },
+  { n: stickers, label: stickers > 1 ? 'stickers' : 'sticker' },
 ];
 ---
 <dl class="stats">
@@ -15,15 +15,14 @@ const items = [
 </dl>
 
 <style>
-  /* Page d'identité du passeport : champs encadrés, chiffres tamponnés. */
-  .stats { display: grid; grid-template-columns: repeat(4, 1fr); margin: 0; border: 1px solid var(--cobalt); }
-  .stats div { display: flex; flex-direction: column-reverse; justify-content: flex-end; gap: 6px; padding: var(--s-3) var(--s-2) var(--s-3) var(--s-3); }
+  .stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); margin: 0; border: 1px solid var(--cobalt); background: var(--paper-hi); }
+  .stats div { display: flex; flex-direction: column-reverse; justify-content: flex-end; gap: 6px; padding: var(--s-3); min-width: 0; }
   .stats div + div { border-left: 1px solid var(--cobalt); }
-  dd { margin: 0; font: var(--display-weight) 2.5rem/.9 var(--font-display); color: var(--cobalt); font-variant-numeric: tabular-nums; }
+  dd { margin: 0; font: var(--display-weight) 2.25rem/.9 var(--font-display); color: var(--cobalt); font-variant-numeric: tabular-nums; }
   dt { font-size: 0.6875rem; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--cobalt); }
   @media (max-width: 359px) {
-    .stats div { padding: var(--s-3) var(--s-1) var(--s-3) var(--s-2); }
-    dd { font-size: 2rem; }
+    .stats div { padding: var(--s-3) var(--s-2); }
+    dd { font-size: 1.875rem; }
     dt { letter-spacing: .02em; }
   }
 </style>

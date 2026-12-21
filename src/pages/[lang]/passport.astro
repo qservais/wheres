@@ -3,8 +3,6 @@ import { env } from 'cloudflare:workers';
 import { and, eq } from 'drizzle-orm';
 import Base from '../../layouts/Base.astro';
 import PassportStats from '../../components/PassportStats.astro';
-import PassportPage from '../../components/PassportPage.astro';
-import PassportBook from '../../components/PassportBook.astro';
 import Eyelet from '../../components/Eyelet.astro';
 import ActionRow from '../../components/ActionRow.astro';
 import Progress from '../../components/Progress.astro';
@@ -16,7 +14,6 @@ import BadgeBoard from '../../components/BadgeBoard.astro';
 import NextSticker from '../../components/NextSticker.astro';
 import StickerPick from '../../components/StickerPick.astro';
 import Icon from '../../components/Icon.astro';
-import Scribble from '../../components/Scribble.astro';
 import { evaluateBadges, listUserBadges } from '../../domain/badges';
 import { myRedemptions, myStickers } from '../../domain/shop';
 import { BADGE_STICKERS, CITY_COMPLETE_STICKERS, stickerById, stickerSrc, type StickerId } from '../../lib/stickers';
@@ -71,11 +68,24 @@ const civil = (v: { visitedOn: string; retro: string | null }) => ({
   datetime: v.retro === 'month' ? v.visitedOn.slice(0, 7) : v.visitedOn,
   text: new Date(`${v.visitedOn}T12:00:00Z`).toLocaleDateString('fr-BE', { ...(v.retro === 'month' ? {} : { day: 'numeric' }), month: 'long', year: 'numeric', timeZone: 'UTC' }),
 });
+const visaHint = (r: { current: number; target: number }) =>
+  r.current === r.target ? 'Tous les cafés de la sélection sont dans ton passeport.' : r.target - r.current === 1 ? 'Plus qu’un café à découvrir.' : `Encore ${r.target - r.current} cafés à découvrir.`;
+// Prochaine escale : la ville commencée et pas finie, sinon une ville de la sélection à commencer, sinon la dernière découverte.
+const escale = carnet.find((c) => c.ref && !c.complete && c.discovered) ?? carnet.find((c) => c.ref && !c.complete) ?? carnet.find((c) => c.discovered);
 
 const cafeCount = new Set(history.map((v) => v.cafeId)).size;
-// Journal : les souvenirs sans date (rangés au jour de saisie) passent en fin de carnet.
-const journal = [...history].sort((a, b) => Number(a.retro === 'unknown') - Number(b.retro === 'unknown'));
-const countryCount = new Set(history.map((v) => v.countrySlug)).size;
+const cityCount = carnet.filter((c) => c.discovered).length;
+
+// Journal : du plus récent au plus ancien, groupé par mois ; les souvenirs sans date (rangés au jour de saisie) ferment le carnet.
+const monthLabel = (d: string) => new Date(`${d}T12:00:00Z`).toLocaleDateString('fr-BE', { month: 'long', year: 'numeric', timeZone: 'UTC' });
+const journal: { label: string; key: string; visits: typeof history }[] = [];
+for (const v of [...history].sort((a, b) => Number(a.retro === 'unknown') - Number(b.retro === 'unknown'))) {
+  const key = v.retro === 'unknown' ? 'sans-date' : v.visitedOn.slice(0, 7);
+  const g = journal.at(-1);
+  if (g?.key === key) g.visits.push(v);
+  else journal.push({ key, label: key === 'sans-date' ? 'Souvenirs sans date' : monthLabel(v.visitedOn), visits: [v] });
+}
+
 // Ligne « lisible par machine » du passeport, purement décorative, au format réel NOM<<PRÉNOMS.
 // Le nom complet du compte (page privée) plutôt que le nom public, qui peut n'être qu'une initiale.
 const mrzPart = (s: string) => s.normalize('NFD').replace(/[-']/g, ' ').replace(/[^A-Za-z ]/g, '').trim().toUpperCase().split(/\s+/).filter(Boolean).join('<');
@@ -98,30 +108,32 @@ const refLabel = (reason: string, ref: string) => {
 };
 let run = 0;
 const releve = entries.map((e) => ({ ...e, label: refLabel(e.reason, e.ref), solde: (run += e.amount) })).reverse();
+const solde = run;
 const shortDate = (d: Date) => d.toLocaleDateString('fr-BE', { day: '2-digit', month: '2-digit', year: '2-digit', timeZone: 'Europe/Brussels' });
 const fillHref = `/${lang}/passport/remplir/`;
 const shopHref = `/${lang}/boutique/#stickers`;
-// Stickers de la boutique : les 6 derniers échangés, pour l'aperçu de collection.
-const shopRecent = shopBought.filter((b) => stickerById(b.stickerId as StickerId)).slice(-6).reverse();
 
-// Page d'identité : chaque champ vient du compte ou des visites.
+// Feuillet d'identité : chaque champ vient du compte ou des visites.
 const surname = rest.join(' ');
 const visitsByCity = new Map<string, number>();
 for (const v of history) visitsByCity.set(v.cityName, (visitsByCity.get(v.cityName) ?? 0) + 1);
-const homeCity = [...visitsByCity].sort((a, b) => b[1] - a[1])[0]?.[0] ?? 'Liège';
+const homeCity = [...visitsByCity].sort((a, b) => b[1] - a[1])[0]?.[0];
 const fnv = (str: string) => { let h = 2166136261; for (const ch of str) h = Math.imul(h ^ ch.charCodeAt(0), 16777619) >>> 0; return h; };
 // N° de membre : empreinte stable de l'id, qui ne permet pas de le retrouver.
 const memberNo = String(fnv(`membre:${user.id}`) % 1e8).padStart(8, '0').replace(/^(\d{4})/, '$1 ');
 // Cachet membre du kit, réencré en Cobalt : le vert est réservé aux cachets du journal.
 const memberSealSvg = memberSeal.replace(/(fill|stroke)="#(?!F5EDDA)[0-9A-F]{6}"/gi, '$1="#2044B8"').replace(/<title>[^<]*<\/title>/, '').replace(/ role="img" aria-label="[^"]*"/, ' aria-hidden="true"');
-const memberSince = new Date(user.createdAt).toLocaleDateString('fr-BE', { day: '2-digit', month: '2-digit', year: 'numeric', timeZone: 'Europe/Brussels' }).replace(/\//g, '.');
-const stickerCount = held.filter((b) => info[b.badgeId]).length;
+const created = new Date(user.createdAt);
+const memberSince = created.toLocaleDateString('fr-BE', { day: '2-digit', month: '2-digit', year: 'numeric', timeZone: 'Europe/Brussels' }).replace(/\//g, '.');
+const memberSinceMonth = created.toLocaleDateString('fr-BE', { month: 'long', year: 'numeric', timeZone: 'Europe/Brussels' });
 
-// Aperçu de collection : les 6 derniers stickers collés, le compte et le prochain à gagner.
+// Collection : stickers obtenus (les plus récents d'abord), puis ceux échangés à la boutique.
 const stickerTotal = Object.keys(info).length;
 const awarded = Object.fromEntries(held.map((b) => [b.badgeId, b.awardedAt]));
-const recent = [...held].filter((b) => info[b.badgeId])
-  .sort((a, b) => +new Date(b.awardedAt) - +new Date(a.awardedAt)).slice(0, 6);
+const mine = [...held].filter((b) => info[b.badgeId]).sort((a, b) => +new Date(b.awardedAt) - +new Date(a.awardedAt));
+const stickerCount = mine.length;
+const shopMine = shopBought.filter((b) => stickerById(b.stickerId as StickerId)).reverse();
+const ownedCount = stickerCount + shopMine.length;
 
 // Stickers de quartier de Liège (table BADGE_STICKERS) : obtenus ou objectif à débloquer, jamais décernés ici.
 const QUARTIER_ORDER = ['centre-liege', 'outremeuse', 'hors-chateau'];
@@ -130,115 +142,190 @@ const quartiers = Object.entries(BADGE_STICKERS)
   .map(([id, st]) => ({ id, art: stickerById(st), held: heldIds.has(id) }))
   .sort((a, b) => QUARTIER_ORDER.indexOf(a.art.id) - QUARTIER_ORDER.indexOf(b.art.id));
 const liegeDone = carnet.find((c) => c.slug === 'liege')?.complete ? stickerById(CITY_COMPLETE_STICKERS.liege) : undefined;
-
-const pages = [
-  { id: 'couverture', label: 'Couverture', color: 'cobalt' },
-  { id: 'identite', label: 'Identité', color: 'tomate' },
-  { id: 'stickers', label: 'Stickers', color: 'miel' },
-  { id: 'visas', label: 'Visas', color: 'praline' },
-  { id: 'historique', label: 'Journal', color: 'cobalt' },
-  { id: 'releve', label: 'Woffees', color: 'tomate' },
-  { id: 'planche', label: 'Planche', color: 'miel' },
-] as const;
+const plural = (n: number, one: string, many: string) => `${n} ${n > 1 ? many : one}`;
 ---
 <Base lang={lang} title="Mon passeport" description="Ton passeport café : villes, tampons et visites." canonical={new URL(`/${lang}/passport/`, Astro.site).href} noindex>
-  <div class="passport">
-    {cafeCount < 5 && (
-      <a class="fill-cta" href={fillHref}>
-        <strong>Remplir avec mes visites passées</strong>
-        <span>Coche d’un coup les cafés que tu as déjà faits, avec le mois si tu t’en souviens.</span>
-      </a>
-    )}
+  <div class="pp" data-pp>
+    <h1 class="visually-hidden">Mon passeport</h1>
+    <!-- Trois entrées : des ancres de la même page. Sans JS, tout reste lisible à la suite. -->
+    <nav class="entries" aria-label="Passeport" data-entries>
+      <a href="#carnet" data-entry="carnet" aria-current="true">Carnet</a>
+      <a href="#journal" data-entry="journal">Journal</a>
+      <a href="#collection" data-entry="collection">Collection</a>
+    </nav>
 
-    <PassportBook pages={[...pages]}>
-      <header class="cover" id="couverture" slot="couverture">
-        <span class="seal" aria-hidden="true"><i class="seal-mark"></i></span>
-        <h1>Passeport café</h1>
-        <p class="cover-note" aria-hidden="true"><Scribble kind="star" class="cover-star" delay={0.6} /><span class="hand">à remplir café après café</span></p>
-      </header>
+    <div class="book">
+      <div class="leaf side">
+        <section class="cover" id="couverture" aria-label="Couverture du passeport">
+          <p class="cv-kicker">Passeport café</p>
+          <p class="cv-title">Mon carnet</p>
+          {pub?.handle && <p class="cv-handle">@{pub.handle}</p>}
+          <p class="cv-since">Membre depuis <time datetime={created.toISOString().slice(0, 7)}>{memberSinceMonth}</time></p>
+          <span class="cv-mark" aria-hidden="true"></span>
+        </section>
+        <PassportStats cafes={cafeCount} cities={cityCount} stickers={ownedCount} />
+        <div class="rows">
+          <ActionRow icon="map" title="Mes visas" desc="Villes et cachets" href="#visas" />
+          <ActionRow icon="passport" title="Mon identité" desc="Ton feuillet personnel" href="#identite" />
+          <ActionRow icon="bean" title="Mon solde" desc={plural(solde, 'woffee', 'woffees')} href="#woffees" />
+        </div>
+      </div>
 
-        <PassportPage id="identite" slot="identite" title="Identité du titulaire" n={1} hideTitle>
-          <div class="idp">
-            <p class="id-kicker">Passeport café</p>
-            <div class="mid">
-              <div class="photo-id">
-                {user.image
-                  ? <img src={user.image} alt="Ta photo de profil" width="120" height="150" referrerpolicy="no-referrer" />
-                  : <span class="no-photo"><img src="/brand/logos/mascot-mark.svg" alt="" width="88" height="88" /></span>}
-                <Eyelet class="eye-a" />
-                <Eyelet class="eye-b" />
-              </div>
-              <dl class="fields">
-                <div><dt>Prénom</dt><dd>{given || '—'}</dd></div>
-                <div><dt>Nom</dt><dd>{surname || '—'}</dd></div>
-                <div><dt>Pseudo</dt><dd class="lc">{pub?.handle ?? '—'}</dd></div>
-                <div><dt>Ville</dt><dd>{homeCity}</dd></div>
-              </dl>
-            </div>
-            <dl class="rows">
-              <div><dt>N° de membre</dt><dd class="type">{memberNo}</dd></div>
-              <div><dt>Délivré par</dt><dd>Where’s Coffee?</dd></div>
-              <div><dt>Valable jusqu’au</dt><dd>toujours</dd></div>
-              <div><dt>Collection</dt><dd>{stickerCount} {stickerCount > 1 ? 'stickers' : 'sticker'}</dd></div>
-            </dl>
-            <div class="seal-zone">
-              <span class="id-seal" set:html={memberSealSvg} />
-              <div>
-                <p class="seal-t">Membre du carnet</p>
-                <p>Membre depuis le <time datetime={new Date(user.createdAt).toISOString().slice(0, 10)}>{memberSince}</time>.</p>
-                <p class="seal-n">Cachet du carnet. Ne vaut pas validation d’identité.</p>
+      <span class="spine" aria-hidden="true"></span>
+
+      <div class="leaf main">
+        <section id="carnet" class="panel" data-panel="main" data-entry-of="carnet" aria-labelledby="escale-t">
+          <h2 id="escale-t" class="h">Ma prochaine escale</h2>
+          {escale ? (
+            <div class="escale">
+              <img class="escale-stamp" src={visaArt(escale)} alt="" width="96" height="96" />
+              <div class="escale-body">
+                <h3 class="escale-city">{escale.name}</h3>
+                {escale.ref
+                  ? <Progress label="Cafés de la sélection" value={escale.ref.current} max={escale.ref.target} hint={visaHint(escale.ref)} />
+                  : <p class="visa-count">{plural(escale.cafes.size, 'café', 'cafés')} au passeport</p>}
+                <a class="go" href={`/${lang}/${escale.countrySlug}/${escale.slug}/`}>Explorer la ville<Icon name="arrow-right" size={20} /></a>
               </div>
             </div>
-            <div class="sign">
-              <p class="sig">{holder}</p>
-              <p class="sig-l">Signature du titulaire</p>
-            </div>
-            <div class="id-actions">
-              <ActionRow icon="edit" title="Modifier mon profil" desc="Pseudo et visibilité" href={`/${lang}/profil/`} />
-              <ActionRow icon="grid" title="Voir ma collection" desc="Tes stickers obtenus" href="#planche" />
-            </div>
-            <p class="mrz" aria-hidden="true">{mrz}<br />{`${memberNo.replace(' ', '')}<`.padEnd(44, '<')}</p>
+          ) : (
+            <ActionRow icon="explore" title="Explorer les cafés" desc="Trouve ta première adresse" href={`/${lang}/explore/`} />
+          )}
+
+          <h2 class="h">Mes derniers stickers</h2>
+          {mine.length > 0 ? (
+            <ul class="stuck-grid" role="list">
+              {mine.slice(0, 3).map((b) => (
+                <li><StickerPick id={b.badgeId} info={info[b.badgeId]} held p={progress[b.badgeId]} awardedAt={b.awardedAt} /></li>
+              ))}
+            </ul>
+          ) : (
+            <p class="quiet">Aucun sticker pour l’instant : le premier arrive avec ta première visite consignée.</p>
+          )}
+          <div class="rows">
+            <ActionRow icon="grid" title="Ouvrir ma collection" desc={`${plural(ownedCount, 'sticker obtenu', 'stickers obtenus')}`} href="#stickers" />
+            {cafeCount < 5 && <ActionRow icon="plus" title="Ajouter des visites passées" desc="Les cafés que tu as déjà faits" href={fillHref} />}
           </div>
-        </PassportPage>
+        </section>
 
-        <PassportPage id="stickers" slot="stickers" title="Collection de stickers" n={2} paper="crema">
-          <p class="tally"><strong>{stickerCount}</strong> {stickerCount > 1 ? 'stickers' : 'sticker'} sur {stickerTotal}</p>
-          <span class="tally-bar" aria-hidden="true"><span style={`width:${Math.round((stickerCount / Math.max(1, stickerTotal)) * 100)}%`}></span></span>
-          {recent.length > 0 ? (
-            <>
-              <h3 class="sub-h">Derniers collés</h3>
-              <ul class="recent" role="list">
-                {recent.map((b) => (
+        <section id="journal" class="panel" data-panel="main" data-entry-of="journal" aria-labelledby="historique">
+          <h2 id="historique" class="h h-page">Mes passages</h2>
+          <a class="btn add" href={fillHref}><Icon name="plus" size={20} /><span>Ajouter une visite passée</span></a>
+          {history.length === 0 ? (
+            <div class="empty">
+              <img class="mascot" src="/brand/mascots/11-waiting.svg" alt="" width="256" height="256" loading="lazy" />
+              <p><strong>Ton carnet attend son premier tampon.</strong> Consigne une visite depuis la fiche d’un café avec « J’y suis allé », ou ajoute ceux que tu as déjà faits.</p>
+              <a class="go" href={`/${lang}/belgique/liege/`}>Commencer par Liège<Icon name="arrow-right" size={20} /></a>
+            </div>
+          ) : journal.map((g) => (
+            <section class="month" aria-labelledby={`m-${g.key}`}>
+              <h3 id={`m-${g.key}`} class="month-t">{g.label}</h3>
+              <ol class="visits">
+                {g.visits.map((v) => {
+                  const st = getStamp({ cafeId: v.cafeId, visitId: v.id, localDate: v.retro === 'unknown' ? null : v.visitedOn, precision: v.retro === 'month' ? 'month' : 'day' });
+                  return (
+                    <li>
+                      <div class="vstamp" style={`--tilt:${st.tilt}deg;--ink-c:${st.ink}`}>
+                        <img src={st.file} alt="" width="240" height="140" loading="lazy" />
+                        {st.dateTime
+                          ? <time class="vdate" datetime={st.dateTime}><span>{st.top}</span> <span>{st.bottom}</span></time>
+                          : <span class="vdate"><span>{st.top}</span> <span>{st.bottom}</span></span>}
+                      </div>
+                      <div class="v-body">
+                        <a class="v-name" href={`/${lang}/${v.countrySlug}/${v.citySlug}/${v.cafeSlug}/`}>{v.cafeName}</a>
+                        <span class="v-meta">{v.cityName}</span>
+                        <span><StatusChip status={v.retro ? 'souvenir' : v.confirmation} /></span>
+                        {v.notePrivate && <p class="note"><span class="visually-hidden">Ta note privée : </span>{v.notePrivate}</p>}
+                        {v.photoR2Key && <a class="photo" href={`/api/visits/${v.id}/photo/`}><img src={`/api/visits/${v.id}/photo/`} alt={`Ta photo chez ${v.cafeName}`} loading="lazy" width="96" height="96" /></a>}
+                      </div>
+                    </li>
+                  );
+                })}
+              </ol>
+            </section>
+          ))}
+        </section>
+
+        <section id="collection" class="panel" data-panel="main" data-entry-of="collection" aria-labelledby="col-t">
+          <div class="col-head">
+            <h2 id="col-t" class="h h-page">Mes stickers</h2>
+            <p>{plural(ownedCount, 'obtenu', 'obtenus')}</p>
+          </div>
+          <nav class="seg" aria-label="Vue de la collection" data-seg>
+            <a href="#stickers" aria-current="true">Ma collection</a>
+            <a href="#planche">Toutes les vignettes</a>
+          </nav>
+
+          <div id="stickers" class="sub" data-panel="col">
+            <h3 class="visually-hidden">Ma collection</h3>
+            {ownedCount > 0 ? (
+              <ul class="stuck-grid" role="list">
+                {mine.map((b) => (
                   <li><StickerPick id={b.badgeId} info={info[b.badgeId]} held p={progress[b.badgeId]} awardedAt={b.awardedAt} seenKey={b.badgeId} /></li>
                 ))}
-              </ul>
-            </>
-          ) : (
-            <div class="invite">
-              <img src="/brand/mascots/10-empty.svg" alt="" width="256" height="256" loading="lazy" />
-              <p>Aucun sticker collé. Le premier arrive avec ta première visite consignée.</p>
-              <a class="btn btn-ink" href={fillHref}>Remplir avec mes visites passées</a>
-            </div>
-          )}
-          <NextSticker progress={progress} info={info} held={heldIds} />
-          {shopRecent.length > 0 ? (
-            <>
-              <h3 class="sub-h shop-h">Boutique</h3>
-              <ul class="recent" role="list">
-                {shopRecent.map((b) => {
+                {shopMine.map((b) => {
                   const st = stickerById(b.stickerId as StickerId);
                   return <li><StickerPick id={`boutique:${b.stickerId}`} info={{ name: st.name, description: 'Échangé contre des woffees à la boutique.', family: 'boutique' }} held art={st} awardedAt={b.createdAt} seenKey={`boutique:${b.stickerId}`} /></li>;
                 })}
               </ul>
-            </>
-          ) : (
-            <p class="shop-cta"><Icon name="shopping-bag" size={20} /><a href={shopHref}>Échange tes woffees contre des stickers</a></p>
-          )}
-          <a class="more" href="#planche">Voir toute la planche<span aria-hidden="true">&nbsp;→</span></a>
-        </PassportPage>
+            ) : (
+              <div class="empty">
+                <img class="mascot" src="/brand/mascots/10-empty.svg" alt="" width="256" height="256" loading="lazy" />
+                <p>Aucun sticker collé. Le premier arrive avec ta première visite consignée.</p>
+              </div>
+            )}
+            <NextSticker progress={progress} info={info} held={heldIds} />
+          </div>
 
-        <PassportPage id="visas" slot="visas" title="Visas" n={3}>
-          <PassportStats cafes={cafeCount} cities={carnet.filter((c) => c.discovered).length} countries={countryCount} visits={history.length} />
+          <div id="planche" class="sub" data-panel="col">
+            <h3 class="visually-hidden">Toutes les vignettes</h3>
+            <Progress label="Stickers de la planche" value={stickerCount} max={Math.max(1, stickerTotal)} />
+            <div data-badge-slot><BadgeBoard progress={progress} info={info} held={heldIds} awarded={awarded} fillHref={fillHref} shop={shopBought} shopHref={shopHref} /></div>
+            <p class="rule">Chaque café compte une fois. Le sticker Local Legend demande des visites confirmées sur place. Chaque sticker obtenu rapporte 50 woffees.</p>
+          </div>
+
+          <div id="releve" class="sub" data-panel="col">
+            <a class="back" href="#stickers"><Icon name="arrow-left" size={20} />Ma collection</a>
+            <h3 class="h">Relevé de woffees</h3>
+            {releve.length === 0 ? (
+              <p class="quiet">Aucune opération. Une visite consignée rapporte 5 woffees, 30 si ta présence est confirmée sur place.</p>
+            ) : (
+              <table class="ledger">
+                <caption class="visually-hidden">Opérations, de la plus récente à la plus ancienne</caption>
+                <thead><tr><th scope="col">Date</th><th scope="col">Opération</th><th scope="col">Woffees</th><th scope="col">Solde</th></tr></thead>
+                <tbody>
+                  {releve.map((e) => (
+                    <tr>
+                      <td>{shortDate(e.createdAt)}</td>
+                      <td>{e.label}</td>
+                      <td class:list={['amt', { neg: e.amount < 0 }]}>{e.amount > 0 ? `+${e.amount}` : `−${-e.amount}`}</td>
+                      <td class="bal">{e.solde}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            )}
+            <div class="rows">
+              <ActionRow icon="medal" title="Voir le classement" href={`/${lang}/classement/`} />
+              {pub?.profilePublic && pub.handle
+                ? <ActionRow icon="profile" title="Voir mon profil public" href={`/${lang}/membres/${pub.handle}/`} />
+                : <ActionRow icon="profile" title="Mon profil" desc="Pseudo et visibilité" href={`/${lang}/profil/`} />}
+            </div>
+          </div>
+
+          <section id="woffees" class="solde" aria-labelledby="solde-t">
+            <h3 id="solde-t" class="visually-hidden">Mon solde</h3>
+            <p class="solde-n"><Icon name="bean" size={28} /><strong>{solde}</strong> {solde > 1 ? 'woffees' : 'woffee'}</p>
+            <a href="#releve">Voir mon relevé<Icon name="arrow-right" size={20} /></a>
+          </section>
+          <div class="rows">
+            <ActionRow class="to-planche" icon="grid" title="Voir toute la planche" desc="Toutes les vignettes à gagner" href="#planche" />
+            <ActionRow icon="shopping-bag" title="Boutique" desc="Échanger mes woffees" href={`/${lang}/boutique/`} />
+          </div>
+        </section>
+
+        <section id="visas" class="panel sheet" data-panel="main" data-entry-of="carnet" aria-labelledby="visas-t">
+          <a class="back" href="#carnet"><Icon name="arrow-left" size={20} />Carnet</a>
+          <h2 id="visas-t" class="h h-page">Mes visas</h2>
           <ul class="visas" role="list">
             {carnet.map((c) => (
               <li class:list={['visa', { locked: !c.discovered }]}>
@@ -252,217 +339,225 @@ const pages = [
                   </div>
                 </div>
                 {c.ref
-                  ? <Progress label="Cafés du carnet" value={c.ref.current} max={c.ref.target}
-                      hint={c.complete ? 'Tous les cafés de la sélection sont dans ton passeport.' : c.ref.target - c.ref.current === 1 ? 'Plus qu’un café à découvrir.' : `Encore ${c.ref.target - c.ref.current} cafés à découvrir.`} />
-                  : <p class="visa-count">{c.cafes.size} {c.cafes.size > 1 ? 'cafés' : 'café'} au passeport</p>}
-                <a class="btn visa-go" href={`/${lang}/${c.countrySlug}/${c.slug}/`}><Icon name="arrow-right" size={20} />Explorer {c.name}</a>
+                  ? <Progress label="Cafés de la sélection" value={c.ref.current} max={c.ref.target} hint={visaHint(c.ref)} />
+                  : <p class="visa-count">{plural(c.cafes.size, 'café', 'cafés')} au passeport</p>}
+                <a class="go" href={`/${lang}/${c.countrySlug}/${c.slug}/`}>Explorer {c.name}<Icon name="arrow-right" size={20} /></a>
               </li>
             ))}
           </ul>
           {quartiers.length > 0 && (
             <section class="quartiers" aria-labelledby="quartiers-t">
-              <h3 id="quartiers-t" class="q-h">Les quartiers</h3>
-              <p class="q-sub">Stickers de ta collection</p>
+              <h3 id="quartiers-t" class="h">Les quartiers</h3>
               <ul class="q-list" role="list">
                 {quartiers.map((q) => (
                   <li class:list={{ 'q-locked': !q.held }}>
                     <span class="q-art"><img src={stickerSrc(q.art)} alt="" width="96" height="96" loading="lazy" />{!q.held && <span class="q-pad"><Icon name="lock" size={16} /></span>}</span>
                     <span class="q-name">{q.art.name}</span>
-                    {!q.held && <span class="q-lock">À débloquer</span>}
+                    <span class="q-state">{q.held ? 'Obtenu' : 'À débloquer'}</span>
                   </li>
                 ))}
                 {liegeDone && (
-                  <li><img src={stickerSrc(liegeDone)} alt="" width="96" height="96" loading="lazy" /><span class="q-name">{liegeDone.name}</span></li>
+                  <li><span class="q-art"><img src={stickerSrc(liegeDone)} alt="" width="96" height="96" loading="lazy" /></span><span class="q-name">{liegeDone.name}</span><span class="q-state">Obtenu</span></li>
                 )}
               </ul>
             </section>
           )}
-          <div class="visa-more"><ActionRow icon="grid" title="Voir toute la planche" desc="Tous les stickers à gagner" href="#planche" /></div>
-        </PassportPage>
+          <div class="rows"><ActionRow icon="grid" title="Voir toute la planche" desc="Toutes les vignettes à gagner" href="#planche" /></div>
+        </section>
 
-        <PassportPage id="historique" slot="historique" title="Journal de route" n={4}>
-          {history.length === 0 ? (
-            <div class="empty">
-              <img class="mascot" src="/brand/mascots/11-waiting.svg" alt="" width="256" height="256" loading="lazy" style="--mascot-size:120px" />
-              <p><strong>Ton carnet attend son premier tampon.</strong> Consigne une visite depuis la fiche d’un café avec « J’y suis allé », ou ajoute ceux que tu as déjà faits.</p>
-              <a class="btn btn-ink" href={fillHref}>Remplir avec mes visites passées</a>
-              <a href={`/${lang}/belgique/liege/`}>Ou commencer par Liège</a>
+        <section id="identite" class="panel sheet" data-panel="main" data-entry-of="carnet" aria-labelledby="identite-t">
+          <a class="back" href="#carnet"><Icon name="arrow-left" size={20} />Carnet</a>
+          <h2 id="identite-t" class="h h-page">Mon identité</h2>
+          <div class="idp">
+            <div class="mid">
+              <div class="photo-id">
+                {user.image
+                  ? <img src={user.image} alt="Ta photo de profil" width="120" height="150" referrerpolicy="no-referrer" />
+                  : <span class="no-photo"><img src="/brand/logos/mascot-mark.svg" alt="" width="88" height="88" /></span>}
+                <Eyelet class="eye-a" />
+                <Eyelet class="eye-b" />
+              </div>
+              <dl class="fields">
+                <div><dt>Prénom</dt><dd>{given || '—'}</dd></div>
+                <div><dt>Nom</dt><dd>{surname || '—'}</dd></div>
+                <div><dt>Pseudo</dt><dd>{pub?.handle ?? '—'}</dd></div>
+                {homeCity && <div><dt>Ville</dt><dd>{homeCity}</dd></div>}
+              </dl>
             </div>
-          ) : (
-            <>
-            <a class="btn fill-btn" href={fillHref}><Icon name="plus" size={20} /><span>Ajouter des visites passées</span></a>
-            <ol class="visits">
-              {journal.map((v) => {
-                const st = getStamp({ cafeId: v.cafeId, visitId: v.id, localDate: v.retro === 'unknown' ? null : v.visitedOn, precision: v.retro === 'month' ? 'month' : 'day' });
-                return (
-                <li>
-                  <div class="vstamp" style={`--tilt:${st.tilt}deg;--ink-c:${st.ink}`}>
-                    <img src={st.file} alt="" width="240" height="140" loading="lazy" />
-                    {st.dateTime
-                      ? <time class="vdate" datetime={st.dateTime}><span>{st.top}</span> <span>{st.bottom}</span></time>
-                      : <span class="vdate"><span>{st.top}</span> <span>{st.bottom}</span></span>}
-                  </div>
-                  <div class="v-body">
-                    <a href={`/${lang}/${v.countrySlug}/${v.citySlug}/${v.cafeSlug}/`}>{v.cafeName}</a>
-                    <span class="v-meta">{v.cityName}</span>
-                    <span><StatusChip status={v.retro ? 'souvenir' : v.confirmation} /></span>
-                    {v.notePrivate && <p class="note">{v.notePrivate}</p>}
-                    {v.photoR2Key && <a class="photo" href={`/api/visits/${v.id}/photo/`}><img src={`/api/visits/${v.id}/photo/`} alt={`Ta photo chez ${v.cafeName}`} loading="lazy" width="96" height="96" /></a>}
-                  </div>
-                </li>
-                );
-              })}
-            </ol>
-            </>
-          )}
-        </PassportPage>
-
-        <PassportPage id="releve" slot="releve" title="Relevé de woffees" n={5}>
-          {releve.length === 0 ? (
-            <p class="empty-l">Aucune opération. Une visite consignée rapporte 5 woffees, 30 si ta présence est confirmée sur place.</p>
-          ) : (
-            <table class="ledger">
-              <caption class="visually-hidden">Opérations, de la plus récente à la plus ancienne</caption>
-              <thead><tr><th scope="col">Date</th><th scope="col">Opération</th><th scope="col">Woffees</th><th scope="col">Solde</th></tr></thead>
-              <tbody>
-                {releve.map((e) => (
-                  <tr>
-                    <td>{shortDate(e.createdAt)}</td>
-                    <td>{e.label}</td>
-                    <td class:list={['amt', { neg: e.amount < 0 }]}>{e.amount > 0 ? `+${e.amount}` : `−${-e.amount}`}</td>
-                    <td class="bal">{e.solde}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          )}
-          <ul class="links" role="list">
-            <li><a href={`/${lang}/boutique/`}>Dépenser mes woffees à la boutique</a></li>
-            <li><a href={`/${lang}/classement/`}>Voir le classement</a></li>
-            <li>{pub?.profilePublic && pub.handle
-              ? <a href={`/${lang}/membres/${pub.handle}/`}>Voir mon profil public</a>
-              : <a href={`/${lang}/profil/`}>Rendre mon profil public</a>}</li>
-          </ul>
-        </PassportPage>
-
-        <PassportPage id="planche" slot="planche" title="La planche" n={6} paper="crema">
-          <p class="tally"><strong>{stickerCount}</strong> {stickerCount > 1 ? 'stickers' : 'sticker'} sur {stickerTotal}</p>
-          <span class="tally-bar" aria-hidden="true"><span style={`width:${Math.round((stickerCount / Math.max(1, stickerTotal)) * 100)}%`}></span></span>
-          <div data-badge-slot><BadgeBoard progress={progress} info={info} held={heldIds} awarded={awarded} fillHref={fillHref} shop={shopBought} shopHref={shopHref} /></div>
-          <p class="rule">Chaque café compte une fois. Le sticker Local Legend demande des visites confirmées sur place. Chaque sticker obtenu rapporte 50 woffees.</p>
-        </PassportPage>
-    </PassportBook>
+            <dl class="id-rows">
+              <div><dt>N° de membre</dt><dd class="type">{memberNo}</dd></div>
+              <div><dt>Collection</dt><dd>{plural(ownedCount, 'sticker', 'stickers')}</dd></div>
+            </dl>
+            <div class="seal-zone">
+              <span class="id-seal" set:html={memberSealSvg} />
+              <div>
+                <p class="seal-t">Membre du carnet</p>
+                <p>Depuis le <time datetime={created.toISOString().slice(0, 10)}>{memberSince}</time>.</p>
+                <p class="seal-n">Cachet du carnet, sans valeur de pièce d’identité.</p>
+              </div>
+            </div>
+            <div class="sign">
+              <p class="sig">{holder}</p>
+              <p class="sig-l">Signature du titulaire</p>
+            </div>
+            <p class="mrz" aria-hidden="true">{mrz}<br />{`${memberNo.replace(' ', '')}<`.padEnd(44, '<')}</p>
+            <div class="rows"><ActionRow icon="edit" title="Modifier mon profil" desc="Pseudo, photo et visibilité" href={`/${lang}/profil/`} /></div>
+          </div>
+        </section>
+      </div>
+    </div>
   </div>
+
+  <!-- Juste après le balisage : la bonne entrée s'affiche avant le premier rendu. Anciennes ancres comprises
+       (#couverture, #identite, #visas, #stickers, #planche, #historique, #releve, #woffees) : c'est l'élément visé qui choisit le panneau. -->
+  <script is:inline>
+    (() => {
+      const root = document.querySelector('[data-pp]');
+      if (!root) return;
+      const panels = [...root.querySelectorAll('[data-panel]')];
+      const groups = [...new Set(panels.map((p) => p.dataset.panel))];
+      const entries = [...root.querySelectorAll('[data-entry]')];
+      const seg = [...root.querySelectorAll('[data-seg] a')];
+      const apply = (scroll) => {
+        let target = null;
+        try { target = location.hash.length > 1 ? document.getElementById(decodeURIComponent(location.hash.slice(1))) : null; } catch {}
+        if (target && !root.contains(target)) target = null;
+        const chain = [];
+        for (let p = target?.closest('[data-panel]'); p; p = p.parentElement?.closest('[data-panel]')) chain.push(p);
+        for (const g of groups) {
+          const members = panels.filter((p) => p.dataset.panel === g);
+          const on = members.find((m) => chain.includes(m)) ?? members[0];
+          for (const m of members) m.hidden = m !== on;
+        }
+        const main = panels.find((p) => p.dataset.panel === 'main' && !p.hidden);
+        root.dataset.view = main.id;
+        for (const a of entries) a.toggleAttribute('aria-current', a.dataset.entry === main.dataset.entryOf);
+        for (const a of seg) a.toggleAttribute('aria-current', !document.getElementById(a.hash.slice(1)).hidden);
+        for (const a of root.querySelectorAll('.side .rows a')) a.toggleAttribute('aria-current', a.hash === `#${main.id}`);
+        if (!scroll) return;
+        // Changer d'entrée ou de vue ramène en haut ; une ancre plus précise (#woffees) est montrée elle-même.
+        if (!target || target.matches('[data-panel], #couverture')) { if (root.getBoundingClientRect().top < 0) scrollTo(0, 0); }
+        else target.scrollIntoView({ block: 'start' });
+      };
+      addEventListener('hashchange', () => apply(true));
+      apply(false);
+      addEventListener('load', () => location.hash && apply(true), { once: true });
+    })();
+  </script>
 </Base>
 
-
 <style>
-  /* Champs « tapés » : Inter à chasse fixe des chiffres, pas de fonte machine à écrire hors système. */
-  .passport { --font-type: var(--font-ui); max-width: 40rem; overflow-x: clip; margin: 0 auto; padding: var(--s-4) var(--s-3) var(--s-7); display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s-4); }
+  /* Champs « tapés » : Inter à chasse fixe des chiffres. */
+  .pp { --font-type: var(--font-ui); --rule: 1px solid var(--ink); width: min(100% - 2 * var(--s-4), 40rem); margin: 0 auto; padding: var(--s-4) 0 var(--s-7); display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s-4); }
+  .pp [hidden] { display: none !important; }
 
-  /* Couverture : le carnet fermé, reliure à gauche, coins arrondis côté tranche. */
+  /* Trois entrées libellées, côte à côte. Actif : aplat Cobalt, texte Crema, gras et souligné (pas la couleur seule). */
+  .entries { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); border: 1px solid var(--ink); background: var(--paper-hi); }
+  .entries a {
+    display: grid; place-items: center; min-height: 48px; padding: 0 var(--s-2);
+    font: 700 var(--fs-md)/1.1 var(--font-ui); color: var(--ink); text-decoration: none; text-align: center;
+  }
+  .entries a + a { border-left: 1px solid var(--ink); }
+  .entries a[aria-current] { background: var(--cobalt); color: var(--paper); text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 5px; }
+  .entries a:not([aria-current]):hover { background: color-mix(in oklab, var(--cobalt) 10%, var(--paper-hi)); }
+  .entries a:focus-visible, .seg a:focus-visible { outline: 3px solid var(--focus, var(--ink)); outline-offset: 2px; position: relative; z-index: 1; }
+
+  .book { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s-5); }
+  .leaf { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s-4); align-content: start; min-width: 0; }
+  .spine { display: none; }
+  /* Mobile et intermédiaire : la synthèse (couverture, chiffres, rangées) n'appartient qu'au Carnet. */
+  @media (max-width: 63.99rem) {
+    .pp[data-view]:not([data-view='carnet']) .side { display: none; }
+  }
+
+  /* Couverture compacte : carton Cobalt, bande de reliure piquée à gauche, grain doux. */
   .cover {
-    display: grid; justify-items: center; align-content: center; gap: var(--s-4); text-align: center;
-    min-height: min(32rem, 68svh); padding: var(--s-6) var(--s-5); border-radius: 2px 10px 10px 2px;
-    background: linear-gradient(to right, rgb(0 0 0 / .28), rgb(0 0 0 / .06) 4%, transparent 9%), var(--cobalt); color: var(--paper);
-    box-shadow: inset 0 0 0 8px var(--cobalt), inset 0 0 0 9px color-mix(in oklab, var(--paper) 45%, var(--cobalt));
+    position: relative; display: grid; align-content: center; gap: 2px; min-height: 8.5rem;
+    padding: var(--s-4) var(--s-4) var(--s-4) calc(var(--s-4) + 18px); color: var(--paper); overflow: hidden;
+    background:
+      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 .07 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E"),
+      linear-gradient(to right, rgb(0 0 0 / .3), rgb(0 0 0 / .18) 14px, transparent 15px),
+      var(--cobalt);
+    box-shadow: inset 0 0 0 6px var(--cobalt), inset 0 0 0 7px color-mix(in oklab, var(--paper) 40%, var(--cobalt));
   }
-  .cover h1 { color: var(--paper); font-size: clamp(2.25rem, 1.5rem + 3.5vw, 3.25rem); line-height: 1.02; margin: 0; }
-  .cover-note { display: flex; align-items: center; gap: var(--s-2); margin: 0; }
-  .cover-note .hand { color: var(--paper); }
-  .cover-note :global(.cover-star) { width: 1.5rem; height: auto; flex: none; }
-  .cover-note :global(.cover-star path) { fill-opacity: .85; }
-  .seal {
-    width: 96px; height: 96px; border-radius: 50%; display: grid; place-items: center;
-    border: 2px solid currentColor; box-shadow: inset 0 0 0 4px var(--cobalt), inset 0 0 0 5px var(--paper);
-  }
-  /* Monogramme W? du kit, teinté par masque (Crema sur la couverture Cobalt). */
-  .seal-mark { width: 60px; aspect-ratio: 160 / 120; background: currentColor; mask: url('/brand/logos/mark-w-question.svg') center / contain no-repeat; }
+  /* Piqûre de reliure. */
+  .cover::before { content: ''; position: absolute; top: 10px; bottom: 10px; left: 7px; border-left: 1.5px dashed color-mix(in oklab, var(--paper) 55%, transparent); }
+  .cover p { margin: 0; min-width: 0; padding-right: 4.5rem; }
+  .cv-kicker { font: 700 var(--fs-xs)/1.2 var(--font-ui); letter-spacing: .14em; text-transform: uppercase; }
+  .cv-title { font: var(--display-weight) clamp(1.625rem, 1.4rem + 1vw, 1.875rem)/1 var(--font-display); letter-spacing: var(--display-tracking); text-transform: uppercase; margin-block: 2px !important; }
+  .cv-handle { font: 700 var(--fs-md)/1.25 var(--font-ui); overflow-wrap: anywhere; }
+  .cv-since { font-size: var(--fs-sm); }
+  .cv-mark { position: absolute; top: 50%; right: var(--s-4); translate: 0 -50%; width: 3.75rem; aspect-ratio: 160 / 120; background: currentColor; mask: url('/brand/logos/mark-w-question.svg') center / contain no-repeat; }
 
+  .rows { display: grid; }
+  .side .rows :global(.action-row[aria-current] strong) { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: .2em; }
+  .rows :global(.action-row:first-child) { border-top: 1px solid color-mix(in oklab, var(--ink) 23%, transparent); }
 
-  /* Page d'identité : colonne photo + champs principaux, champs secondaires en lignes, cachet membre dans sa zone. */
-  .idp { display: grid; gap: var(--s-4); }
-  .id-kicker { margin: 0; font: 700 var(--fs-xs)/1.2 var(--font-ui); letter-spacing: .14em; text-transform: uppercase; color: var(--ink); }
-  .mid { display: grid; grid-template-columns: 7.5rem minmax(0, 1fr); gap: var(--s-4); align-items: start; }
-  .fields { margin: 0; display: grid; gap: var(--s-3); }
-  .fields dt, .rows dt { font: 700 0.6875rem/1.2 var(--font-ui); letter-spacing: .1em; text-transform: uppercase; color: var(--espresso); }
-  .fields dd { margin: 2px 0 0; font: 700 1.0625rem/1.2 var(--font-type); color: var(--ink); overflow-wrap: anywhere; }
-  .fields dd.lc { text-transform: none; }
-  .rows { margin: 0; display: grid; }
-  .rows div { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 2px var(--s-3); padding: var(--s-2) 0; border-bottom: 1px dotted var(--rule); }
-  .rows dd { margin: 0 0 0 auto; font: 700 var(--fs-sm)/1.3 var(--font-type); color: var(--ink); text-align: right; overflow-wrap: anywhere; }
-  .type { letter-spacing: .12em; font-variant-numeric: tabular-nums; }
-  .photo-id { position: relative; width: 7.5rem; aspect-ratio: 4 / 5; background: var(--paper-hi); border: 1px solid var(--ink); rotate: -1deg; }
-  .photo-id > img { width: 100%; height: 100%; object-fit: cover; display: block; filter: grayscale(1) contrast(1.18) brightness(1.03); border: 3px solid var(--paper-hi); box-sizing: border-box; }
-  .no-photo { display: grid; place-items: center; height: 100%; border: 1px solid var(--rule, var(--ink)); box-sizing: border-box; }
-  .no-photo img { width: 88px; height: auto; }
-  .photo-id :global(.eye-a) { top: 6px; right: 6px; }
-  .photo-id :global(.eye-b) { bottom: 6px; left: 6px; }
-  .seal-zone { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: var(--s-3); align-items: center; padding: var(--s-3); border: 1px solid var(--rule); }
-  .seal-zone p { margin: 0; font-size: var(--fs-sm); }
-  .seal-zone .seal-t { font: 800 var(--fs-sm)/1.2 var(--font-ui); letter-spacing: .08em; text-transform: uppercase; color: var(--ink); margin-bottom: var(--s-1); }
-  .seal-zone .seal-n { margin-top: var(--s-1); font-size: var(--fs-xs); }
-  .id-seal { display: block; width: 5.5rem; rotate: -6deg; }
-  .id-seal :global(svg) { display: block; width: 100%; height: auto; }
-  .sign { min-width: 0; }
-  .sig { margin: 0; min-height: 2.4rem; font: 400 clamp(1.125rem, .95rem + .8vw, 1.5rem)/1.2 var(--font-hand); color: var(--cobalt); border-bottom: 1.5px dotted currentColor; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; rotate: -2deg; }
-  .sig-l { margin: var(--s-1) 0 0; font-size: 0.6875rem; letter-spacing: .1em; text-transform: uppercase; }
-  /* Les composants partagés attendent --rule en bordure complète ; la page du carnet l'utilise en couleur. */
-  .id-actions, .visa, .visa-more { --rule: 1px solid var(--ink); }
-  .mrz { margin: 0; padding-top: var(--s-2); border-top: 1px solid var(--rule, var(--ink)); font: 600 0.625rem/1.6 var(--font-type); letter-spacing: .08em; color: color-mix(in oklab, var(--ink) 75%, transparent); overflow: hidden; white-space: nowrap; }
+  /* Titres de section du carnet : capitales Bowlby, Cobalt. */
+  .h { margin: 0; font: var(--display-weight) var(--fs-lg)/1.05 var(--font-display); letter-spacing: var(--display-tracking); text-transform: uppercase; color: var(--ink); }
+  .h-page { font-size: clamp(1.625rem, 1.3rem + 1.2vw, 2rem); }
+  .panel { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s-4); align-content: start; min-width: 0; }
+  .quiet { margin: 0; font-size: var(--fs-sm); }
+  .go { display: inline-flex; align-items: center; justify-content: space-between; gap: var(--s-2); min-height: var(--tap); font-weight: 700; color: var(--ink); text-decoration: none; }
+  .go:hover { text-decoration: underline; text-underline-offset: .2em; }
+  .back { justify-self: start; display: inline-flex; align-items: center; gap: var(--s-2); min-height: var(--tap); padding-right: var(--s-3); font-weight: 700; color: var(--ink); text-decoration: none; }
+  .back:hover { text-decoration: underline; }
+  .empty { display: grid; gap: var(--s-3); justify-items: start; }
+  .empty p { margin: 0; }
+  .empty .mascot { width: 112px; height: auto; }
+
+  /* Prochaine escale : vrai cachet de visa, progression réelle, lien vers la ville. */
+  .escale { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: var(--s-4); align-items: center; padding: var(--s-4); border: 1px solid var(--ink); background: var(--paper-hi); }
+  .escale-stamp { width: 6rem; height: auto; rotate: -4deg; }
+  .escale-body { display: grid; gap: var(--s-2); min-width: 0; }
+  .escale-city { margin: 0; font: var(--display-weight) clamp(1.5rem, 1.25rem + 1vw, 2rem)/1 var(--font-display); letter-spacing: var(--display-tracking); text-transform: uppercase; color: var(--ink); overflow-wrap: anywhere; }
+  .escale .go { width: 100%; }
   @media (max-width: 359px) {
-    .mid { grid-template-columns: 6rem minmax(0, 1fr); gap: var(--s-3); }
-    .photo-id { width: 6rem; }
-    .id-seal { width: 4.5rem; }
-    .seal-zone { padding: var(--s-2); }
+    .escale { grid-template-columns: minmax(0, 1fr); }
+    .escale-stamp { width: 4.5rem; }
   }
 
-  /* Aperçu de collection : compte, derniers stickers collés de travers, prochain à gagner. */
-  .tally { margin: 0; font: 700 var(--fs-sm)/1.2 var(--font-ui); }
-  .tally strong { font: var(--display-weight) 2.5rem/1 var(--font-display); letter-spacing: var(--display-tracking); color: var(--cobalt); margin-right: 2px; font-variant-numeric: tabular-nums; }
-  .tally-bar { display: block; height: 6px; margin: var(--s-2) 0 var(--s-5); background: color-mix(in oklab, var(--ink) 12%, transparent); }
-  .tally-bar > span { display: block; height: 100%; background: var(--cobalt); }
-  .sub-h { margin: 0 0 var(--s-3); font: 800 0.75rem/1.2 var(--font-ui); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
-  .recent { list-style: none; margin: 0 0 var(--s-5); padding: 0 4px; display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--s-4) 0; }
-  .shop-h { margin-top: var(--s-5); }
-  .shop-cta { display: flex; align-items: center; gap: var(--s-2); margin: var(--s-4) 0 0; min-height: var(--tap); font-weight: 700; }
-  :global(.is-book .sheet:not(.opened) .stick) { animation-play-state: paused; }
-  .invite img { width: 120px; height: auto; justify-self: center; }
-  .invite { display: grid; gap: var(--s-3); justify-items: start; margin-bottom: var(--s-5); }
-  .invite p { margin: 0; }
-  .more { display: inline-flex; min-height: var(--tap, 44px); align-items: center; margin-top: var(--s-3); font-weight: 700; }
-  .links { list-style: none; margin: var(--s-4) 0 0; padding: 0; display: grid; }
-  .links a { display: inline-flex; min-height: var(--tap, 44px); align-items: center; font-weight: 700; }
+  .stuck-grid { list-style: none; margin: 0; padding: 0 4px; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--s-4) 0; }
 
-  /* Visas : une carte par ville (cachet, nom, état, progression, lien), puis les stickers de quartier. */
-  .visas { list-style: none; margin: var(--s-4) 0 0; padding: 0; display: grid; gap: var(--s-4); }
-  .visa { display: grid; gap: var(--s-4); padding: var(--s-4) var(--s-3); background: var(--paper-hi); border: 1px solid var(--ink); }
-  .visa-head { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: var(--s-3); align-items: center; }
-  .visa-stamp { width: 6rem; height: auto; rotate: -4deg; }
-  .locked .visa-stamp { opacity: .18; filter: grayscale(1); rotate: 0deg; }
-  .visa-id > * { margin: 0; }
-  .visa-country { font: 700 var(--fs-xs)/1.2 var(--font-ui); letter-spacing: .12em; text-transform: uppercase; color: var(--ink); }
-  .visa-city { font: var(--display-weight) clamp(1.75rem, 1.4rem + 1.5vw, 2.25rem)/1 var(--font-display); letter-spacing: var(--display-tracking); text-transform: uppercase; color: var(--ink); overflow-wrap: anywhere; }
-  .visa-state { margin-top: var(--s-1); font-size: var(--fs-sm); }
-  .visa-date { margin-top: 2px; font-size: var(--fs-xs); }
-  .visa-count { margin: 0; font-weight: 700; font-size: var(--fs-sm); }
-  .visa-go { width: 100%; min-height: 48px; padding-inline: var(--s-3); }
-  .quartiers { margin-top: var(--s-5); }
-  .q-h { margin: 0; font: var(--display-weight) var(--fs-lg)/1 var(--font-display); text-transform: uppercase; color: var(--ink); }
-  .q-sub { margin: var(--s-1) 0 var(--s-3); font-size: var(--fs-sm); }
-  .q-list { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(5.5rem, 1fr)); gap: var(--s-3); }
-  .q-list li { display: grid; justify-items: center; align-content: start; gap: var(--s-1); text-align: center; }
-  .q-list img { display: block; width: 100%; max-width: 6rem; height: auto; }
-  .q-locked img { opacity: .35; filter: grayscale(1); }
-  .q-name { font: 700 var(--fs-xs)/1.2 var(--font-ui); color: var(--ink); }
-  .q-art { position: relative; display: block; width: 100%; max-width: 6rem; }
-  .q-pad { position: absolute; right: 0; bottom: 0; display: grid; place-items: center; width: 28px; height: 28px; border: 1px solid var(--ink); background: var(--paper-hi); color: var(--ink); }
-  .q-lock { font: 700 var(--fs-xs)/1.2 var(--font-ui); color: var(--ink); white-space: nowrap; }
-  .visa-more { margin-top: var(--s-4); }
+  /* Journal : ajout en bouton secondaire, mois en intertitre, cachet daté à gauche. */
+  .add { width: 100%; min-height: 48px; padding-inline: var(--s-3); justify-content: flex-start; }
+  .add :global(svg) { flex: none; }
+  .add span { min-width: 0; line-height: 1.25; white-space: normal; text-align: start; }
+  .month { display: grid; }
+  .month-t { margin: 0; padding-bottom: var(--s-1); font: 800 var(--fs-xs)/1.2 var(--font-ui); letter-spacing: .12em; text-transform: uppercase; color: var(--ink); }
+  .visits { list-style: none; margin: 0; padding: 0; }
+  .visits li { display: grid; grid-template-columns: 8.5rem minmax(0, 1fr); gap: var(--s-3); align-items: center; padding-block: var(--s-4); border-top: 1px dashed color-mix(in oklab, var(--cobalt) 50%, transparent); }
+  .vstamp { position: relative; width: 8.5rem; aspect-ratio: 240 / 140; rotate: var(--tilt); color: var(--ink-c); mix-blend-mode: multiply; }
+  .vstamp img { display: block; width: 100%; height: auto; }
+  .vdate { position: absolute; inset: 0; display: flex; flex-direction: column; justify-content: center; align-items: center; text-align: center; font: 800 1rem/1.05 var(--font-ui); letter-spacing: .02em; }
+  .vdate > span + span { font-size: .875rem; }
+  .v-body { display: grid; gap: var(--s-1); justify-items: start; min-width: 0; }
+  .v-name { font: var(--display-weight) 1.25rem/1.05 var(--font-display); text-transform: uppercase; text-decoration: none; color: var(--ink); min-height: 24px; overflow-wrap: anywhere; }
+  .v-name:hover { text-decoration: underline; text-decoration-thickness: 2px; }
+  .v-meta { font-size: var(--fs-sm); }
+  .note { margin: 0; font-size: var(--fs-sm); font-style: italic; }
+  .photo img { width: 96px; height: 96px; object-fit: cover; border: 6px solid var(--paper-hi); outline: 1px solid var(--ink); rotate: 2deg; }
+  @media (max-width: 359px) {
+    .visits li { grid-template-columns: minmax(0, 1fr); gap: var(--s-2); }
+    .add { font-size: var(--fs-sm); gap: var(--s-1); }
+  }
 
-  .rule { font-size: var(--fs-sm); margin: var(--s-4) 0 0; }
+  /* Collection : deux vues nettement séparées, solde en aplat Miel. */
+  .col-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: var(--s-2); }
+  .col-head p { margin: 0; font-weight: 700; }
+  .seg { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); border: 1px solid var(--ink); background: var(--paper-hi); }
+  .seg a { display: grid; place-items: center; min-height: var(--tap); padding: 0 var(--s-2); font: 700 var(--fs-sm)/1.15 var(--font-ui); color: var(--ink); text-decoration: none; text-align: center; }
+  .seg a + a { border-left: 1px solid var(--ink); }
+  .seg a[aria-current] { background: var(--cobalt); color: var(--paper); text-decoration: underline; text-underline-offset: 4px; }
+  .sub { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s-4); min-width: 0; }
+  .solde { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--s-2) var(--s-4); padding: var(--s-4); background: var(--miel); color: var(--ink); border: 1px solid var(--ink); }
+  .solde-n { display: flex; align-items: center; gap: var(--s-2); margin: 0; font-weight: 700; }
+  .solde-n strong { font: var(--display-weight) 2.25rem/1 var(--font-display); font-variant-numeric: tabular-nums; }
+  .solde a { display: inline-flex; align-items: center; gap: var(--s-2); min-height: var(--tap); font-weight: 700; color: var(--ink); }
+  .pp:has(#releve:not([hidden])) .solde a, .pp:has(#planche:not([hidden])) :global(.to-planche) { display: none; }
+  .rule { font-size: var(--fs-sm); margin: 0; }
 
-  /* Relevé façon livret d'épargne : colonnes réglées, montants alignés, solde tamponné. */
+  /* Relevé façon livret d'épargne : colonnes réglées, montants alignés. */
   .ledger { width: 100%; border-collapse: collapse; font-size: var(--fs-sm); font-variant-numeric: tabular-nums; }
   .ledger th { text-align: left; font-size: 0.6875rem; font-weight: 700; color: var(--cobalt); padding: 0 0 var(--s-2); border-bottom: 2px solid var(--cobalt); }
   .ledger th:nth-child(n+3), .ledger td:nth-child(n+3) { text-align: right; }
@@ -472,35 +567,74 @@ const pages = [
   .amt { font-weight: 800; color: var(--cobalt); white-space: nowrap; }
   .amt.neg { color: var(--orange-text); }
   .bal { width: 3.2rem; font-weight: 600; font-family: var(--font-type); }
-  .empty-l { margin: 0; }
 
-  /* Journal : cachet daté (cadre SVG du kit + date en texte) à gauche, café et statut à droite. */
-  .visits { list-style: none; margin: 0; padding: 0; }
-  .visits li { display: grid; grid-template-columns: 8.5rem minmax(0, 1fr); gap: var(--s-3); align-items: center; padding-block: var(--s-4); border-top: 1px dashed color-mix(in oklab, var(--cobalt) 50%, transparent); }
-  .vstamp { position: relative; width: 8.5rem; aspect-ratio: 240 / 140; rotate: var(--tilt); color: var(--ink-c); mix-blend-mode: multiply; }
-  .vstamp img { display: block; width: 100%; height: auto; }
-  .vdate { position: absolute; inset: 0; display: flex; flex-direction: column; justify-content: center; align-items: center; text-align: center; font: 800 1rem/1.05 var(--font-ui); letter-spacing: .02em; }
-  .vdate > span + span { font-size: .875rem; }
-  .v-body { display: grid; gap: var(--s-1); justify-items: start; min-width: 0; }
-  .v-body > a { font: var(--display-weight) 1.375rem/1 var(--font-display); text-transform: uppercase; text-decoration: none; min-height: 24px; overflow-wrap: anywhere; }
-  .v-body > a:hover { text-decoration: underline; text-decoration-thickness: 2px; }
-  .v-meta { font-size: var(--fs-sm); }
-  .fill-btn { width: 100%; margin-bottom: var(--s-3); min-height: 48px; padding-inline: var(--s-3); }
-  .fill-btn :global(svg) { flex: none; }
-  .fill-btn span { min-width: 0; line-height: 1.25; white-space: normal; text-align: start; }
-  /* Très petit écran : cachet réduit, date toujours ≥ 14 px. */
-  /* Très petit écran : le cachet passe au-dessus, le nom et le statut gardent toute la largeur. */
+  /* Visas : une carte par ville (cachet, nom, état, progression, lien), puis les stickers de quartier. */
+  .visas { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--s-4); }
+  .visa { display: grid; gap: var(--s-3); padding: var(--s-4); background: var(--paper-hi); border: 1px solid var(--ink); }
+  .visa-head { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: var(--s-3); align-items: center; }
+  .visa-stamp { width: 6rem; height: auto; rotate: -4deg; }
+  .locked .visa-stamp { opacity: .18; filter: grayscale(1); rotate: 0deg; }
+  .visa-id > * { margin: 0; }
+  .visa-country { font: 700 var(--fs-xs)/1.2 var(--font-ui); letter-spacing: .12em; text-transform: uppercase; color: var(--ink); }
+  .visa-city { font: var(--display-weight) clamp(1.5rem, 1.25rem + 1vw, 2rem)/1 var(--font-display); letter-spacing: var(--display-tracking); text-transform: uppercase; color: var(--ink); overflow-wrap: anywhere; }
+  .visa-state { margin-top: var(--s-1); font-size: var(--fs-sm); }
+  .visa-date { margin-top: 2px; font-size: var(--fs-xs); }
+  .visa-count { margin: 0; font-weight: 700; font-size: var(--fs-sm); }
+  .quartiers { display: grid; gap: var(--s-3); }
+  .q-list { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(5.5rem, 1fr)); gap: var(--s-3); }
+  .q-list li { display: grid; justify-items: center; align-content: start; gap: var(--s-1); text-align: center; }
+  .q-list img { display: block; width: 100%; max-width: 6rem; height: auto; }
+  .q-locked img { opacity: .35; filter: grayscale(1); }
+  .q-name { font: 700 var(--fs-xs)/1.2 var(--font-ui); color: var(--ink); }
+  .q-state { font-size: var(--fs-xs); color: var(--ink); }
+  .q-art { position: relative; display: block; width: 100%; max-width: 6rem; }
+  .q-pad { position: absolute; right: 0; bottom: 0; display: grid; place-items: center; width: 28px; height: 28px; border: 1px solid var(--ink); background: var(--paper-hi); color: var(--ink); }
+
+  /* Feuillet d'identité : photo + champs principaux, champs secondaires en lignes, cachet membre dans sa zone. */
+  .idp { display: grid; gap: var(--s-4); padding: var(--s-4); background: var(--paper-hi); border: 1px solid var(--ink); }
+  .mid { display: grid; grid-template-columns: 7.5rem minmax(0, 1fr); gap: var(--s-4); align-items: start; }
+  .fields { margin: 0; display: grid; gap: var(--s-3); }
+  .fields dt, .id-rows dt { font: 700 0.6875rem/1.2 var(--font-ui); letter-spacing: .1em; text-transform: uppercase; color: var(--espresso); }
+  .fields dd { margin: 2px 0 0; font: 700 1.0625rem/1.2 var(--font-type); color: var(--ink); overflow-wrap: anywhere; }
+  .id-rows { margin: 0; display: grid; }
+  .id-rows div { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 2px var(--s-3); padding: var(--s-2) 0; border-bottom: 1px dotted color-mix(in oklab, var(--ink) 50%, transparent); }
+  .id-rows dd { margin: 0 0 0 auto; font: 700 var(--fs-sm)/1.3 var(--font-type); color: var(--ink); text-align: right; overflow-wrap: anywhere; }
+  .type { letter-spacing: .12em; font-variant-numeric: tabular-nums; }
+  .photo-id { position: relative; width: 7.5rem; aspect-ratio: 4 / 5; background: var(--paper); border: 1px solid var(--ink); rotate: -1deg; }
+  .photo-id > img { width: 100%; height: 100%; object-fit: cover; display: block; filter: grayscale(1) contrast(1.18) brightness(1.03); border: 3px solid var(--paper-hi); box-sizing: border-box; }
+  .no-photo { display: grid; place-items: center; height: 100%; }
+  .no-photo img { width: 88px; height: auto; }
+  .photo-id :global(.eye-a) { top: 6px; right: 6px; }
+  .photo-id :global(.eye-b) { bottom: 6px; left: 6px; }
+  .seal-zone { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: var(--s-3); align-items: center; padding: var(--s-3); border: 1px solid color-mix(in oklab, var(--ink) 50%, transparent); }
+  .seal-zone p { margin: 0; font-size: var(--fs-sm); }
+  .seal-zone .seal-t { font: 800 var(--fs-sm)/1.2 var(--font-ui); letter-spacing: .08em; text-transform: uppercase; color: var(--ink); margin-bottom: var(--s-1); }
+  .seal-zone .seal-n { margin-top: var(--s-1); font-size: var(--fs-xs); }
+  .id-seal { display: block; width: 5.5rem; rotate: -6deg; }
+  .id-seal :global(svg) { display: block; width: 100%; height: auto; }
+  .sign { min-width: 0; }
+  .sig { margin: 0; min-height: 2.4rem; font: 400 clamp(1.125rem, .95rem + .8vw, 1.5rem)/1.2 var(--font-hand); color: var(--cobalt); border-bottom: 1.5px dotted currentColor; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; rotate: -2deg; }
+  .sig-l { margin: var(--s-1) 0 0; font-size: 0.6875rem; letter-spacing: .1em; text-transform: uppercase; }
+  .mrz { margin: 0; padding-top: var(--s-2); border-top: 1px solid var(--ink); font: 600 0.625rem/1.6 var(--font-type); letter-spacing: .08em; color: color-mix(in oklab, var(--ink) 75%, transparent); overflow: hidden; white-space: nowrap; }
   @media (max-width: 359px) {
-    .visits li { grid-template-columns: minmax(0, 1fr); gap: var(--s-2); }
-    .fill-btn { font-size: var(--fs-sm); gap: var(--s-1); }
+    .mid { grid-template-columns: 6rem minmax(0, 1fr); gap: var(--s-3); }
+    .photo-id { width: 6rem; }
+    .id-seal { width: 4.5rem; }
+    .seal-zone, .idp { padding: var(--s-3); }
   }
-  .fill-cta { display: grid; gap: 2px; padding: var(--s-4); border: 2px dashed var(--cobalt); color: var(--cobalt); text-decoration: none; background: var(--paper-hi); }
-  .fill-cta strong { font: var(--display-weight) var(--fs-lg)/1 var(--font-display); text-transform: uppercase; text-wrap: balance; }
-  .fill-cta span { font-size: var(--fs-sm); text-wrap: pretty; color: var(--ink); }
-  .fill-cta:hover { background: var(--cobalt); color: var(--paper); }
-  .fill-cta:hover span { color: var(--paper); }
-  .note { margin: 0; font-size: var(--fs-sm); font-style: italic; }
-  .photo img { width: 96px; height: 96px; object-fit: cover; border: 6px solid var(--paper-hi); outline: 1px solid var(--ink); rotate: 2deg; }
-  .empty { display: grid; gap: var(--s-3); justify-items: start; }
-  .empty p { margin: 0; }
+
+  /* Ordinateur : passeport ouvert à deux feuillets, reliure étroite au milieu. Synthèse à gauche, entrée choisie à droite. */
+  @media (min-width: 64rem) {
+    .pp { width: min(100% - 80px, 75rem); padding-top: var(--s-6); gap: var(--s-5); }
+    .book {
+      grid-template-columns: minmax(0, 5fr) 14px minmax(0, 7fr); gap: 0; border: 1px solid var(--ink);
+      background:
+        url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .32 0 0 0 0 .2 0 0 0 0 .12 0 0 0 .09 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E"),
+        color-mix(in oklab, var(--paper) 90%, var(--orange));
+    }
+    .leaf { padding: var(--s-5) var(--s-6) var(--s-6); gap: var(--s-5); }
+    .spine { display: block; background: linear-gradient(to right, rgb(70 36 16 / .2), rgb(70 36 16 / .05) 45%, rgb(70 36 16 / .2)); border-inline: 1px solid color-mix(in oklab, var(--ink) 40%, transparent); }
+    .panel { gap: var(--s-5); }
+    .stuck-grid { grid-template-columns: repeat(auto-fill, minmax(9rem, 1fr)); }
+  }
 </style>
