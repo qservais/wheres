@@ -20,23 +20,3 @@ export function corePoints<T extends LatLon>(points: T[], q = 0.8): T[] {
   return points.filter((_, i) => d[i] <= max);
 }
 
-/**
- * Projection équirectangulaire locale (x ∝ lon·cos(lat0), y ∝ −lat) dans une boîte w×h, échelle uniforme.
- * Le cadrage se fait sur `corePoints` ; les cafés excentrés sont ramenés au bord du cadre (marge `pad`, `out: true`), jamais hors de la boîte.
- */
-export function projectPoints(points: LatLon[], w: number, h: number, pad = 16): { x: number; y: number; out: boolean }[] {
-  if (!points.length) return [];
-  const core = corePoints(points);
-  const k = Math.cos(rad(core.reduce((s, p) => s + p.lat, 0) / core.length));
-  const px = (p: LatLon) => p.lon * k;
-  const xs = core.map(px), ys = core.map((p) => -p.lat);
-  const [x0, x1, y0, y1] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
-  const s = Math.min((w - 2 * pad) / (x1 - x0 || 1e-9), (h - 2 * pad) / (y1 - y0 || 1e-9));
-  const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2;
-  const clamp = (v: number, max: number) => Math.min(max - pad, Math.max(pad, v));
-  return points.map((p) => {
-    const x = w / 2 + (px(p) - cx) * s, y = h / 2 + (-p.lat - cy) * s;
-    const [cx2, cy2] = [clamp(x, w), clamp(y, h)];
-    return { x: cx2, y: cy2, out: cx2 !== x || cy2 !== y };
-  });
-}

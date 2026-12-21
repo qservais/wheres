@@ -1,6 +1,7 @@
 ---
 import { photoUrl, tagLabel, type CafeSummary } from '../domain/cafes';
-import Icon from './Icon.astro';
+import StatusChip from './StatusChip.astro';
+import { STATUS_LABEL, type CafeStatus } from '../lib/cafe-status';
 import { keepHyphens, splitCafeName } from '../lib/names';
 
 interface Props {
@@ -8,13 +9,14 @@ interface Props {
   href: string;
   /** rail : affiche verticale (grilles, carrousels) · row : ligne compacte (listes). */
   variant?: 'rail' | 'row';
-  visited?: boolean;
+  /** Statut du membre pour ce café (visite confirmée/déclarée, à visiter), tiré de la donnée : voir lib/cafe-status. */
+  status?: CafeStatus;
   index?: number;
   eager?: boolean;
   /** Transition vers la fiche (photo et nom), activée au toucher de la carte. */
   morph?: boolean;
 }
-const { cafe, href, variant = 'row', visited = false, index, eager = false, morph = false } = Astro.props;
+const { cafe, href, variant = 'row', status, index, eager = false, morph = false } = Astro.props;
 const tags = cafe.tags.filter((t) => t !== 'patisserie').slice(0, 2);
 // Aplat sans photo : une couleur de la palette riso, stable pour un café donné.
 const tones = ['miel', 'tomate', 'praline', 'ink'] as const;
@@ -23,7 +25,7 @@ const display = splitCafeName(cafe.name); // l'antenne entre parenthèses passe 
 // Nom posé au toucher par Base (data-vt-name) : une seule carte nommée par navigation.
 const vt = (part: string) => (morph ? `${part}${cafe.slug}` : undefined);
 ---
-<div class:list={['card', variant, { visited }]} data-slug={cafe.slug}>
+<div class:list={['card', variant, { visited: status === 'confirmed' || status === 'declared' }]} data-slug={cafe.slug}>
   <a class="hit" href={href}>
     <span class="media" data-vt-name={vt('cafe-')}>
       {cafe.photo ? (
@@ -31,7 +33,6 @@ const vt = (part: string) => (morph ? `${part}${cafe.slug}` : undefined);
       ) : (
         <span class:list={['fallback', tone]} aria-hidden="true"><span>{keepHyphens(display.main)}</span></span>
       )}
-      {visited && <span class="stamp"><Icon name="check" size={16} /><span aria-hidden="true">Visité</span><span class="visually-hidden">Déjà visité</span></span>}
     </span>
     <span class="body">
       <span class="name" data-vt-name={vt('cafe-name-')}>
@@ -40,8 +41,10 @@ const vt = (part: string) => (morph ? `${part}${cafe.slug}` : undefined);
       </span>
       {display.branch && <span class="branch" aria-hidden="true">{display.branch}</span>}
       <span class="addr">{cafe.address}</span>
+      {status && <span class="status"><StatusChip status={status} label={STATUS_LABEL[status]} /></span>}
       <span class="meta">
         {cafe.status === 'temp_closed' && <span class="pill warn">Temporairement fermé</span>}
+        {cafe.status === 'closed' && <span class="pill warn">Fermé</span>}
         {tags.map((t) => <span class="pill">{tagLabel(t)}</span>)}
         <span class="dist" data-distance hidden></span>
       </span>
@@ -70,12 +73,9 @@ const vt = (part: string) => (morph ? `${part}${cafe.slug}` : undefined);
   .fallback.praline { background: var(--praline); color: var(--ink); }
   .fallback.ink { background: var(--ink); color: var(--paper); }
 
-  /* Visité : état positif, pastille Miel (comme le marqueur carte visité), coche wc-check + libellé ; picto ET texte. */
-  .stamp {
-    position: absolute; top: 0; left: 0; display: inline-flex; align-items: center; gap: 4px; padding: 5px 8px 5px 6px;
-    background: var(--miel); color: var(--ink); border-right: 1px solid var(--ink); border-bottom: 1px solid var(--ink);
-    font: 700 0.75rem/1 var(--font-ui);
-  }
+  /* Statut du membre : chip du kit (picto + texte), sous le nom : jamais rognée ni posée sur la photo. */
+  .status { justify-self: start; margin-top: 2px; }
+  .status :global(.status-chip) { font-size: var(--fs-xs); }
   .like { position: absolute; top: 0; right: 0; z-index: 1; }
   .like:empty { display: none; }
 

@@ -1,25 +1,31 @@
 ---
-// Liste compacte : une ligne par café, picto tasse (coche si visité), nom, adresse.
+// Liste compacte : une ligne par café, picto tasse, nom, adresse, et le même statut que CafeCard.
 import Icon from '../Icon.astro';
+import StatusChip from '../StatusChip.astro';
 import { frTypo, type CafeSummary } from '../../domain/cafes';
+import { STATUS_LABEL, type CafeStatus } from '../../lib/cafe-status';
 import { bandStyle, type RubriqueColor } from '../../lib/rubriques';
 
-interface Props { title: string; cafes: CafeSummary[]; color: RubriqueColor; base: string; visited: Set<string> }
-const { title, cafes, color, base, visited } = Astro.props;
+interface Props { title: string; cafes: CafeSummary[]; color: RubriqueColor; base: string; statuses: Map<string, CafeStatus> }
+const { title, cafes, color, base, statuses } = Astro.props;
 ---
 <ol class="compact" role="list" aria-label={title} style={bandStyle(color)}>
-  {cafes.map((c) => (
-    <li>
-      <a href={`${base}${c.slug}/`}>
-        <span class="ico"><Icon name={visited.has(c.id) ? 'check' : 'cup'} size={20} /></span>
-        <span class="txt">
-          <span class="name">{frTypo(c.name)}</span>
-          <span class="addr">{c.address}{visited.has(c.id) && <span class="visually-hidden"> · déjà visité</span>}</span>
-        </span>
-        <Icon name="chevron" size={18} />
-      </a>
-    </li>
-  ))}
+  {cafes.map((c) => {
+    const s = statuses.get(c.id);
+    return (
+      <li>
+        <a href={`${base}${c.slug}/`}>
+          <span class="ico"><Icon name="cup" size={20} /></span>
+          <span class="txt">
+            <span class="name">{frTypo(c.name)}</span>
+            <span class="addr">{c.address}</span>
+            {s && <span class="st"><StatusChip status={s} label={STATUS_LABEL[s]} /></span>}
+          </span>
+          <Icon name="chevron" size={18} />
+        </a>
+      </li>
+    );
+  })}
 </ol>
 
 <style>
@@ -31,4 +37,6 @@ const { title, cafes, color, base, visited } = Astro.props;
   .txt { display: grid; gap: 2px; flex: 1; min-width: 0; }
   .name { font: var(--display-weight) 1.0625rem/1.05 var(--font-display); text-transform: uppercase; overflow-wrap: break-word; }
   .addr { font-size: var(--fs-xs); color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .st { margin-top: 4px; }
+  .st :global(.status-chip) { font-size: var(--fs-xs); }
 </style>

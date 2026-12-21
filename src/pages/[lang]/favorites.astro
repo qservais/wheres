@@ -2,9 +2,12 @@
 import Icon from '../../components/Icon.astro';
 import { env } from 'cloudflare:workers';
 import Base from '../../layouts/Base.astro';
+import CafeCard from '../../components/CafeCard.astro';
 import { requireUser } from '../../auth/guards';
 import { getDb } from '../../db/client';
+import { listPublishedCafes, type CafeSummary } from '../../domain/cafes';
 import { listFavorites, listVisits } from '../../domain/collection';
+import { cafeStatuses, isVisited } from '../../lib/cafe-status';
 import { isPublishedLang } from '../../lib/i18n';
 import '../../styles/account.css';
 
@@ -12,19 +15,27 @@ const { lang } = Astro.params;
 if (!isPublishedLang(lang)) return new Response(null, { status: 404 });
 const user = requireUser(Astro);
 const db = getDb(env);
-const [favs, visits] = await Promise.all([listFavorites(db, user.id), listVisits(db, user.id)]);
-const visited = new Set(visits.map((v) => v.cafeId));
-const todo = favs.filter((f) => !visited.has(f.cafeId));
-const done = favs.filter((f) => visited.has(f.cafeId));
+const [favs, visits, published] = await Promise.all([listFavorites(db, user.id), listVisits(db, user.id), listPublishedCafes(db)]);
+const statuses = cafeStatuses(visits, favs.map((f) => f.cafeId));
+const visited = (id: string) => isVisited(statuses.get(id));
+const todo = favs.filter((f) => !visited(f.cafeId));
+const done = favs.filter((f) => visited(f.cafeId));
 const self = `/${lang}/favorites/`;
 const closedTodo = todo.filter((f) => f.cafeStatus === 'temp_closed').length;
+// Même carte que partout ailleurs ; un café fermé définitivement n'est plus listé, on garde alors ce que la favorite connaît.
+const byId = new Map(published.map((c) => [c.id, c]));
+const summary = (f: (typeof favs)[number]): CafeSummary => byId.get(f.cafeId) ?? {
+  id: f.cafeId, slug: f.cafeSlug, name: f.cafeName, address: `${f.cafeAddress}, ${f.cityName}`, postalCode: null,
+  lat: 0, lon: 0, quartier: null, tags: [], specialties: [], status: f.cafeStatus, toConfirm: false,
+  citySlug: f.citySlug, cityName: f.cityName, countrySlug: f.countrySlug, photo: null,
+};
 ---
 <Base lang={lang} title="À visiter" description="Tes cafés à visiter." canonical={new URL(self, Astro.site).href} noindex>
   <div class="acct favs wrap">
     <header>
       <h1>À visiter</h1>
       {favs.length > 0 && <p class="sub">{todo.length === 0 ? 'Tout est visité. Chapeau.' : `${todo.length} ${todo.length > 1 ? 'cafés t’attendent' : 'café t’attend'}`}{done.length > 0 && todo.length > 0 && `, plus ${done.length} déjà visité${done.length > 1 ? 's' : ''}`}</p>}
-      {closedTodo > 0 && <p class="closed-note" aria-hidden="true"><span class="hand">{closedTodo} fermé{closedTodo > 1 ? 's' : ''} pour l’instant : vérifie avant d’y aller</span></p>}
+      {closedTodo > 0 && <p class="closed-note" aria-hidden="true"><span class="hand">{closedTodo} fermé{closedTodo > 1 ? 's' : ''} temporairement : vérifie avant d’y aller</span></p>}
     </header>
 
     {favs.length === 0 ? (
@@ -34,16 +45,10 @@ const closedTodo = todo.filter((f) => f.cafeStatus === 'temp_closed').length;
         <a class="btn btn-cta" href={`/${lang}/belgique/liege/`}><Icon name="explore" size={20} />Parcourir Liège</a>
       </div>
     ) : (
-      <ul class="list">
+      <ul class="list" role="list">
         {[...todo, ...done].map((f) => (
-          <li class:list={{ visited: visited.has(f.cafeId) }}>
-            <a class="main" href={`/${lang}/${f.countrySlug}/${f.citySlug}/${f.cafeSlug}/`}>
-              <strong>{f.cafeName}</strong>
-              <span>{f.cafeAddress}, {f.cityName}</span>
-              {f.cafeStatus === 'temp_closed' && <span class="pill">Temporairement fermé</span>}
-              {f.cafeStatus === 'closed' && <span class="pill">Fermé</span>}
-              {visited.has(f.cafeId) && <span class="pill ok"><Icon name="check" size={16} />Visité</span>}
-            </a>
+          <li>
+            <CafeCard cafe={summary(f)} href={`/${lang}/${f.countrySlug}/${f.citySlug}/${f.cafeSlug}/`} status={statuses.get(f.cafeId)} />
             <form method="post" action="/api/favorites/">
               <input type="hidden" name="cafeId" value={f.cafeId} />
               <input type="hidden" name="next" value={self} />
@@ -59,7 +64,7 @@ const closedTodo = todo.filter((f) => f.cafeStatus === 'temp_closed').length;
 </Base>
 
 <style>
-  /* Grille et marges du profil (.acct) ; pas d'aplat sur la liste, le seul est le bouton Miel de l'état vide. */
+  /* Grille et marges du profil (.acct) ; les cafés passent par CafeCard, comme sur la ville et Explorer. */
   .sub { margin: var(--s-2) 0 0; color: var(--muted); font-weight: 600; }
   .closed-note { margin: var(--s-2) 0 0; }
   .empty { justify-items: stretch; text-align: left; }
@@ -67,13 +72,7 @@ const closedTodo = todo.filter((f) => f.cafeStatus === 'temp_closed').length;
   .empty .btn { width: 100%; min-height: 56px; }
   .list { list-style: none; margin: 0 calc(-1 * var(--gutter)); padding: 0; border-top: var(--rule); }
   .list li { display: grid; grid-template-columns: 1fr auto; align-items: stretch; border-bottom: var(--rule); }
-  .main { display: grid; gap: 4px; align-content: center; padding: var(--s-4) var(--gutter); text-decoration: none; min-height: 72px; transition: background-color .12s ease; }
-  .main:hover { background: color-mix(in oklab, var(--ink) 7%, var(--paper)); }
-  .main strong { font: var(--display-weight) 1.25rem/1.1 var(--font-display); text-transform: uppercase; }
-  .main span { font-size: var(--fs-sm); }
-  .main .pill { justify-self: start; display: inline-flex; gap: 4px; align-items: center; font-size: var(--fs-xs); font-weight: 700; padding: 3px 7px; border: var(--rule); }
-  .visited .main strong { color: var(--muted); text-decoration: line-through; text-decoration-thickness: 2px; }
-  .remove { width: 64px; height: 100%; min-height: 72px; display: grid; place-items: center; border: 0; border-left: var(--rule); background: transparent; color: var(--ink); cursor: pointer; }
+  .remove { width: 56px; height: 100%; min-height: 72px; display: grid; place-items: center; border: 0; border-left: var(--rule); background: transparent; color: var(--ink); cursor: pointer; }
   .remove:hover { background: var(--ink); color: var(--paper); }
   .remove:active { background: var(--tomate); color: var(--paper); }
   .list form { height: 100%; }

@@ -6,7 +6,7 @@ import Base from '../../layouts/Base.astro';
 import CafeCard from '../../components/CafeCard.astro';
 import Scribble from '../../components/Scribble.astro';
 import { getDb } from '../../db/client';
-import { enviesFor, listCities, listPublishedCafes, photoUrl } from '../../domain/cafes';
+import { enviesFor, listCities, listPublishedCafes } from '../../domain/cafes';
 import { isPublishedLang } from '../../lib/i18n';
 import { jsonLdWebSite } from '../../lib/seo';
 
@@ -24,7 +24,6 @@ const envies = enviesFor(cafes.filter((c) => c.citySlug === 'liege'));
 const canonical = new URL(`/${lang}/`, Astro.site).href;
 const user = Astro.locals.user;
 const liegeCafes = cafes.filter((c) => c.citySlug === 'liege');
-const cover = liegeCafes.find((c) => c.photo && !picks.slice(0, 2).includes(c)) ?? liegeCafes.find((c) => c.photo);
 const cityHref = liege ? `/${lang}/${liege.countrySlug}/${liege.slug}/` : `/${lang}/explore/`;
 // Grille paire : un nombre impair laisserait une case vide.
 const grid = picks.slice(0, picks.length - (picks.length % 2));
@@ -78,11 +77,13 @@ const grid = picks.slice(0, picks.length - (picks.length % 2));
     <section class="city-sec" aria-labelledby="cities-title">
       <h2 id="cities-title" class="visually-hidden">Explorer par ville</h2>
       <a class="city" href={cityHref}>
-        {cover?.photo && <img class="reveal-img" src={photoUrl(cover.photo)} alt="" width="800" height="1000" loading="lazy" decoding="async" />}
+        <img src="/brand/maps/liege-thumbnail.svg" alt="" width="360" height="260" loading="lazy" decoding="async" />
         <span class="city-txt">
-          <span class="city-name">{liege.nameFr}</span>
+          <span class="city-name">Le guide de {liege.nameFr}</span>
           <span class="city-note">{count('liege')} cafés sélectionnés en {liege.countryName}</span>
+          <span class="city-cap">Carte illustrée — non à l’échelle</span>
         </span>
+        <Icon name="chevron-right" size={28} />
       </a>
     </section>
   )}
@@ -91,7 +92,7 @@ const grid = picks.slice(0, picks.length - (picks.length % 2));
     <section class="picks" aria-labelledby="picks-title">
       <div class="head wrap">
         <SectionLabel id="picks-title" class="unveil" text="À Liège, en ce moment" />
-        <a href={cityHref} class="see-all">Tout voir</a>
+        <a href={cityHref} class="btn see-all">Tout voir<Icon name="chevron-right" size={20} /></a>
       </div>
       <ul class="grid" role="list">
         {grid.map((c, i) => <li><CafeCard cafe={c} href={`/${lang}/${c.countrySlug}/${c.citySlug}/${c.slug}/`} variant="rail" eager={i < 2} morph /></li>)}
@@ -186,21 +187,26 @@ const grid = picks.slice(0, picks.length - (picks.length % 2));
   .run i { display: inline-block; width: .8em; height: .8em; margin-inline: .5em; background: var(--ink); mask: url('/brand/icons/bean.svg') center / contain no-repeat; }
   @keyframes marquee { to { translate: -50% 0; } }
 
+  /* Tuile de ville : la carte illustrée (kit) à la place d'une photo de café ; nom et compte en HTML. */
   .city {
-    position: relative; display: grid; align-content: end; min-height: 26rem; overflow: hidden;
-    background: var(--ink); color: var(--paper); text-decoration: none;
+    display: grid; grid-template-columns: 1fr auto; align-items: center; gap: var(--s-3) var(--s-4);
+    width: min(100% - 2 * var(--gutter), var(--page-max)); margin: var(--s-5) auto 0; padding: var(--s-3);
+    border: var(--rule); background: var(--paper-hi); color: var(--ink); text-decoration: none;
+    transition: background-color .12s ease;
   }
-  .city img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; transition: scale .6s var(--ease-out); }
-  .city:hover img { scale: 1.04; }
-  /* Lisibilité sur photo : un aplat Espresso franc, pas de voile dégradé (kit). */
-  .city-txt { position: relative; z-index: 1; display: grid; justify-self: start; margin: var(--gutter); padding: var(--s-4) var(--s-5) var(--s-5); background: var(--espresso); }
-  .city-name { font: var(--display-weight) clamp(4rem, 2rem + 11vw, 7.5rem)/.9 var(--font-display); letter-spacing: var(--display-tracking); text-transform: uppercase; }
-  .city-note { font-weight: 600; margin-top: var(--s-2); text-wrap: balance; }
+  .city img { grid-column: 1 / -1; display: block; width: 100%; height: auto; border: var(--rule); }
+  .city:hover { background: color-mix(in oklab, var(--ink) 7%, var(--paper-hi)); }
+  .city:active { transform: translate(2px, 2px); }
+  .city-txt { display: grid; }
+  .city-name { font: var(--display-weight) clamp(1.75rem, 1.25rem + 2.5vw, 2.75rem)/1 var(--font-display); letter-spacing: var(--display-tracking); text-transform: uppercase; }
+  .city-note { font-weight: 700; margin-top: var(--s-2); text-wrap: balance; }
+  .city-cap { margin-top: var(--s-1); font-size: var(--fs-xs); }
+  @media (min-width: 48rem) { .city { grid-template-columns: minmax(0, 26rem) 1fr auto; } .city img { grid-column: auto; } }
 
   .picks { margin-top: var(--s-5); padding-block: var(--s-6) var(--s-7); border-block: var(--rule); }
   .head { display: flex; align-items: flex-end; justify-content: space-between; gap: var(--s-3); margin-bottom: var(--s-4); }
   .head h2, .passport h2 { font-size: var(--fs-xl); }
-  .see-all { flex: none; font-weight: 700; min-height: var(--tap); display: inline-flex; align-items: center; }
+  .see-all { flex: none; min-height: var(--tap); padding-inline: var(--s-4); font-size: var(--fs-sm); }
   .grid {
     list-style: none; width: min(100% - 2 * var(--gutter), var(--page-max)); margin: var(--s-5) auto 0; padding: 0; /* aligné sur le titre (.wrap) */
     display: grid; grid-template-columns: repeat(2, 1fr); gap: var(--s-4);

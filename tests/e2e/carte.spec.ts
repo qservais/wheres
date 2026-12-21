@@ -85,15 +85,15 @@ test('la carte reste utilisable si MapLibre échoue : le ruban garde les cafés'
   await expect(page.locator('[data-ribbon] > li:not([hidden])')).toHaveCount(38);
 });
 
-test('page ville : aperçu statique qui mène à /fr/carte/, sans MapLibre', async ({ page }) => {
+test('page ville : carte illustrée, « Voir la carte » mène à /fr/carte/, sans MapLibre', async ({ page }) => {
   const libs: string[] = [];
   page.on('request', (r) => { if (/maplibre/i.test(r.url())) libs.push(r.url()); });
   await page.goto('/fr/belgique/liege/');
-  const preview = page.getByRole('link', { name: /^Voir les \d+ cafés de Liège sur la carte$/ });
-  await expect(preview).toHaveAttribute('href', '/fr/carte/');
-  await expect(preview.locator('.stamp').first()).toBeAttached();
-  await preview.scrollIntoViewIfNeeded();
+  await expect(page.getByRole('img', { name: /Carte illustrée de Liège/ })).toHaveAttribute('src', '/brand/maps/liege-landscape.svg');
+  await expect(page.getByText('Carte illustrée — non à l’échelle')).toBeVisible();
+  const toMap = page.getByRole('link', { name: 'Voir la carte' });
+  await expect(toMap).toHaveAttribute('href', '/fr/carte/');
   expect(libs).toEqual([]);
-  await preview.click();
+  await toMap.click();
   await expect(page).toHaveURL(/\/fr\/carte\/$/);
 });

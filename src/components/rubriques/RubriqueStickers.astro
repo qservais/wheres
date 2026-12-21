@@ -1,23 +1,29 @@
 ---
 // Grille de stickers : chaque café en pastille ronde découpée (photo ou initiale), un peu de travers.
+import StatusChip from '../StatusChip.astro';
 import { frTypo, photoUrl, type CafeSummary } from '../../domain/cafes';
+import { STATUS_LABEL, type CafeStatus } from '../../lib/cafe-status';
 import { bandStyle, type RubriqueColor } from '../../lib/rubriques';
 
-interface Props { title: string; cafes: CafeSummary[]; color: RubriqueColor; base: string; visited: Set<string> }
-const { title, cafes, color, base, visited } = Astro.props;
+interface Props { title: string; cafes: CafeSummary[]; color: RubriqueColor; base: string; statuses: Map<string, CafeStatus> }
+const { title, cafes, color, base, statuses } = Astro.props;
 const tilts = [-4, 3, -2, 5];
 ---
 <ul class="stickers" role="list" aria-label={title} style={bandStyle(color)}>
-  {cafes.map((c, i) => (
-    <li style={`--tilt: ${tilts[i % tilts.length]}deg`}>
-      <a href={`${base}${c.slug}/`}>
-        <span class="disc" aria-hidden="true">
-          {c.photo ? <img src={photoUrl(c.photo)} alt="" loading="lazy" decoding="async" width="240" height="240" /> : <span class="ini">{c.name.charAt(0)}</span>}
-        </span>
-        <span class="name">{frTypo(c.name)}{visited.has(c.id) && <span class="seen"> · visité</span>}</span>
-      </a>
-    </li>
-  ))}
+  {cafes.map((c, i) => {
+    const s = statuses.get(c.id);
+    return (
+      <li style={`--tilt: ${tilts[i % tilts.length]}deg`}>
+        <a href={`${base}${c.slug}/`}>
+          <span class="disc" aria-hidden="true">
+            {c.photo ? <img src={photoUrl(c.photo)} alt="" loading="lazy" decoding="async" width="240" height="240" /> : <span class="ini">{c.name.charAt(0)}</span>}
+          </span>
+          <span class="name">{frTypo(c.name)}</span>
+          {s && <StatusChip status={s} label={STATUS_LABEL[s]} />}
+        </a>
+      </li>
+    );
+  })}
 </ul>
 
 <style>
@@ -29,6 +35,7 @@ const tilts = [-4, 3, -2, 5];
   .disc img { width: 100%; height: 100%; object-fit: cover; }
   .ini { font: var(--display-weight) 3rem/1 var(--font-display); text-transform: uppercase; }
   .name { font: var(--display-weight) .9375rem/1.05 var(--font-display); text-transform: uppercase; text-wrap: balance; overflow-wrap: break-word; max-width: 100%; }
-  .seen { font: 700 var(--fs-xs) var(--font-ui); text-transform: none; }
+  .stickers :global(.status-chip) { font-size: var(--fs-xs); background-color: var(--paper); }
+  .stickers :global(.status-chip.is-confirmed) { background-color: var(--miel); }
   @media (prefers-reduced-motion: reduce) { .stickers a { transition: none; } }
 </style>

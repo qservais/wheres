@@ -3,12 +3,13 @@ import Icon from '../../../../components/Icon.astro';
 import { env } from 'cloudflare:workers';
 import Base from '../../../../layouts/Base.astro';
 import CafeCard from '../../../../components/CafeCard.astro';
-import CityMapPreview from '../../../../components/CityMapPreview.astro';
 import SectionLabel from '../../../../components/SectionLabel.astro';
-import Scribble from '../../../../components/Scribble.astro';
+import Progress from '../../../../components/Progress.astro';
 import { getDb } from '../../../../db/client';
-import { enviesFor, frTypo, getCity, listPublishedCafes, photoUrl, pickRandomUnvisited, visitedCafeIds } from '../../../../domain/cafes';
-import { cityProgress } from '../../../../domain/collection';
+import { enviesFor, frTypo, getCity, listPublishedCafes, photoUrl, pickRandomUnvisited } from '../../../../domain/cafes';
+import { cityProgress, listFavorites, listVisits } from '../../../../domain/collection';
+import { cafeStatuses, isVisited, type CafeStatus } from '../../../../lib/cafe-status';
+import { stickerById, stickerSrc } from '../../../../lib/stickers';
 import { isPublishedLang } from '../../../../lib/i18n';
 import { bandStyle, rubriqueColor, rubriqueLayout } from '../../../../lib/rubriques';
 import RubriqueCards from '../../../../components/rubriques/RubriqueCards.astro';
@@ -26,9 +27,13 @@ const cafes = await listPublishedCafes(db, { citySlug: city.slug });
 if (!cafes.length) return new Response(null, { status: 404 }); // jamais de page ville vide
 
 const user = Astro.locals.user;
-const [visited, progress] = user
-  ? await Promise.all([visitedCafeIds(db, user.id), cityProgress(db, user.id, city.slug)])
-  : [new Set<string>(), null];
+const [statuses, progress] = user
+  ? await Promise.all([
+      Promise.all([listVisits(db, user.id), listFavorites(db, user.id)]).then(([v, f]) => cafeStatuses(v, f.map((x) => x.cafeId))),
+      cityProgress(db, user.id, city.slug),
+    ])
+  : [new Map<string, CafeStatus>(), null];
+const visited = new Set([...statuses].filter(([, s]) => isVisited(s)).map(([id]) => id));
 const cityPath = `/${lang}/${pays}/${ville}/`;
 
 // « Un café au hasard » : marche sans JS (lien → redirection), parmi les non visités si connecté.
@@ -49,6 +54,20 @@ const paras = (t: string | null) => (t ?? '').split(/\n{2,}/).filter(Boolean);
 const remaining = progress ? progress.total - progress.visited : 0;
 const RUBRIQUES = { cards: RubriqueCards, list: RubriqueList, carousel: RubriqueCarousel, stickers: RubriqueStickers };
 const seen = (list: { id: string }[]) => list.filter((c) => visited.has(c.id)).length;
+// Cartes illustrées originales (kit) : une ville sans la sienne garde le visuel neutre, jamais celle d'une autre ville.
+const CITY_MAPS: Record<string, { src: string; alt: string }> = {
+  liege: {
+    src: '/brand/maps/liege-landscape.svg',
+    alt: 'Carte illustrée de Liège : la Meuse et la Dérivation, le Centre et le Perron, Hors-Château, Outremeuse, les Guillemins, la Boverie et le Longdoz. Repères stylisés, sans les cafés.',
+  },
+};
+const cityMap = CITY_MAPS[city.slug];
+// Stickers de quartier (src/lib/stickers.ts) : aucun filtre ni page par quartier n'existe, donc décor non cliquable.
+const QUARTIER_STICKERS: Record<string, { id: Parameters<typeof stickerById>[0]; name: string }[]> = {
+  liege: [{ id: 'centre-liege', name: 'Centre' }, { id: 'outremeuse', name: 'Outremeuse' }, { id: 'hors-chateau', name: 'Hors-Château' }],
+};
+const quartiers = QUARTIER_STICKERS[city.slug] ?? [];
+const plural = (n: number, w: string) => `${n} ${w}${n > 1 ? 's' : ''}`;
 ---
 <Base
   lang={lang}
@@ -63,32 +82,40 @@ const seen = (list: { id: string }[]) => list.filter((c) => visited.has(c.id)).l
     ...envies.map((e) => jsonLdItemList(`${e.title}, ${city.nameFr}`, `${cityPath}#${e.slug}`, e.cafes.map((c) => ({ name: c.name, path: `${cityPath}${c.slug}/` })))),
   ]}
 >
-  <header class="guide-head">
-    {cover?.photo && <img class="cover" src={photoUrl(cover.photo)} alt="" width="1200" height="1500" fetchpriority="high" decoding="async" />}
-    <div class="head-txt wrap">
-      <p class="where"><Icon name="pin" size={16} />{city.countryName}</p>
-      <h1>Les meilleurs cafés de {city.nameFr}</h1>
-      <p class="byline">{cafes.length} adresses</p>
-      <p class="dice-note" aria-hidden="true"><span class="hand">pas d’idée ? lance le dé</span><Scribble kind="arrow-down" class="dice-arrow" delay={0.8} /></p>
-    </div>
+  <div class="checker" aria-hidden="true"></div>
+  <header class="guide-head wrap">
+    <p class="where"><Icon name="pin" size={16} />{city.countryName} · guide café</p>
+    <h1>Les meilleurs cafés de {city.nameFr}</h1>
+    <p class="byline">{plural(cafes.length, 'adresse')} au total</p>
   </header>
 
-  <div class="go">
-    <a class="go-cell dice" href={`${cityPath}?hasard`} rel="nofollow" data-random>
-      <Icon name="dice" size={20} />
-      <span>{user ? 'Un café pas encore visité' : 'Un café au hasard'}</span>
-    </a>
-    <a class="go-cell map" href={`/${lang}/carte/`}>
-      <Icon name="map" size={20} />
-      <span>Voir la carte</span>
-    </a>
+  {cityMap ? (
+    <figure class="city-map wrap">
+      <img src={cityMap.src} alt={cityMap.alt} width="1000" height="680" fetchpriority="high" decoding="async" />
+      <figcaption>Carte illustrée — non à l’échelle</figcaption>
+    </figure>
+  ) : (
+    <div class="city-fallback wrap" aria-hidden="true"><span>{city.nameFr}</span></div>
+  )}
+
+  <div class="go wrap">
+    <a class="btn btn-ink" href={`/${lang}/carte/`}><Icon name="map" size={20} />Voir la carte</a>
+    <a class="btn" href={`${cityPath}?hasard`} rel="nofollow" data-random><Icon name="dice" size={20} />{user ? 'Un café pas encore visité' : 'Un café au hasard'}</a>
   </div>
-  <div class="checker" aria-hidden="true"></div>
 
   {progress && (
     <section class="progress wrap" aria-label="Ta progression" data-city-progress>
-      <p><strong>{progress.visited}/{progress.total}</strong> <span>{remaining > 0 ? `Encore ${remaining} cafés pour compléter ${city.nameFr}` : `${city.nameFr} est complète`}</span></p>
-      <span class="bar" role="progressbar" aria-valuemin="0" aria-valuemax={progress.total} aria-valuenow={progress.visited} aria-label="Cafés visités"><span style={`width:${(100 * progress.visited) / progress.total}%`}></span></span>
+      <Progress label={`Cafés visités à ${city.nameFr}`} value={progress.visited} max={progress.total} hint={remaining > 0 ? `Encore ${plural(remaining, 'café')} pour compléter ${city.nameFr}` : `${city.nameFr} est complète`} />
+    </section>
+  )}
+
+  {quartiers.length > 0 && (
+    <section class="quartiers wrap" aria-labelledby="quartiers-title">
+      <SectionLabel id="quartiers-title" text="Explorer par quartier" />
+      <ul role="list">
+        {quartiers.map((q) => <li><img src={stickerSrc(stickerById(q.id))} alt={`Sticker ${q.name}`} width="112" height="112" loading="lazy" /></li>)}
+      </ul>
+      <p>Des stickers à gagner sur place : visite tous les cafés d’un quartier pour décrocher le sien. Pour choisir, parcours les rubriques ou la carte.</p>
     </section>
   )}
 
@@ -108,18 +135,14 @@ const seen = (list: { id: string }[]) => list.filter((c) => visited.has(c.id)).l
           <div class="band" style={bandStyle(color)}>
             <div class="wrap">
               <SectionLabel id={`t-${e.slug}`} class="section-title" text={e.title} />
-              <p>{e.blurb} <span class="count">{e.cafes.length} adresses{user && ` · ${seen(e.cafes)} visitée${seen(e.cafes) > 1 ? 's' : ''}`}</span></p>
+              <p>{e.blurb} <span class="count">{plural(e.cafes.length, 'café')} dans cette rubrique{user && ` · ${seen(e.cafes)} visité${seen(e.cafes) > 1 ? 's' : ''}`}</span></p>
             </div>
           </div>
-          <Rubrique title={e.title} cafes={e.cafes} color={color} base={cityPath} visited={visited} />
+          <Rubrique title={e.title} cafes={e.cafes} color={color} base={cityPath} statuses={statuses} />
         </section>
       </>
     );
   })}
-
-  <section class="map-wrap" aria-label={`Carte des cafés de ${city.nameFr}`}>
-    <CityMapPreview href={`/${lang}/carte/`} city={city.nameFr} cafes={cafes.map((c) => ({ lat: c.lat, lon: c.lon, visited: visited.has(c.id) }))} />
-  </section>
 
   <section class="all" aria-labelledby="all-title">
     <div class="all-head wrap">
@@ -127,43 +150,38 @@ const seen = (list: { id: string }[]) => list.filter((c) => visited.has(c.id)).l
       <p class="all-note" aria-hidden="true"><span class="hand">les {cafes.length}, de A à Z</span></p>
     </div>
     <ol class="list" role="list">
-      {cafes.map((c, i) => <li id={c.slug}><CafeCard cafe={c} href={`${cityPath}${c.slug}/`} index={i + 1} visited={visited.has(c.id)} morph /></li>)}
+      {cafes.map((c, i) => <li id={c.slug}><CafeCard cafe={c} href={`${cityPath}${c.slug}/`} index={i + 1} status={statuses.get(c.id)} morph /></li>)}
     </ol>
   </section>
 </Base>
 
 <style>
-  .guide-head { position: relative; display: grid; align-content: end; min-height: 22rem; background: var(--espresso); color: var(--paper); overflow: hidden; }
-  .guide-head:not(:has(.cover)) { min-height: 0; padding-top: var(--s-6); background: var(--ink); }
-  /* Photo éteinte sur aplat Espresso : lisibilité du titre Crema sans voile dégradé (kit). */
-  .cover { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: .42; }
-  .head-txt { position: relative; padding-bottom: var(--s-5); }
-  .where { display: flex; align-items: center; gap: var(--s-1); min-height: var(--tap); margin: 0; font-size: var(--fs-sm); font-weight: 600; }
-  .guide-head h1 { color: var(--paper); font-size: clamp(3.5rem, 1.5rem + 9vw, 6rem); line-height: 1; margin-top: var(--s-2); }
-  .byline { margin: var(--s-3) 0 0; font-weight: 600; }
-  .dice-note { display: flex; align-items: flex-end; gap: var(--s-2); margin: var(--s-3) 0 calc(-1 * var(--s-5)); }
-  .dice-note .hand { color: var(--accent); padding-bottom: 1.75rem; order: 2; text-shadow: 0 1px 6px rgb(20 20 16 / .8); }
-  .dice-note :global(.dice-arrow) { width: 2.25rem; height: 4rem; flex: none; margin-left: 12%; scale: -1 1; }
+  .guide-head { padding-top: var(--s-5); }
+  .where { display: flex; align-items: center; gap: var(--s-1); min-height: var(--tap); margin: 0; font-size: var(--fs-sm); font-weight: 700; text-transform: uppercase; letter-spacing: .04em; }
+  .guide-head h1 { font-size: clamp(2.75rem, 1.5rem + 6vw, 5rem); line-height: 1; margin-top: var(--s-1); }
+  .byline { margin: var(--s-2) 0 0; font-size: var(--fs-md); font-weight: 700; }
 
-  @keyframes cover-in { from { clip-path: inset(0 0 34% 0); } }
-  .cover { animation: cover-in .7s var(--ease-out) both; }
-  .go { display: grid; border-top: var(--rule); grid-template-columns: 1fr 1fr; border-bottom: var(--rule); }
-  .go-cell {
-    display: flex; flex-direction: column; justify-content: space-between; gap: var(--s-3);
-    min-height: 6.5rem; padding: var(--s-3) var(--s-4) var(--s-4);
-    font: var(--display-weight) 1.5rem/.95 var(--font-display); text-transform: uppercase; text-decoration: none; color: var(--ink); text-wrap: balance;
-    transition: background-color .12s ease, color .12s ease;
-  }
-  .go-cell:active { transform: translate(2px, 2px); }
-  .dice { background: var(--tomate); color: var(--paper); } /* gros texte 24 px : Crema sur Tomate ≈ 3,2:1 */
-  .map { border-left: var(--rule); }
-  .go-cell:hover { background: var(--ink); color: var(--paper); }
+  /* Carte illustrée (kit) : repères stylisés, sans café ; la mention reste en HTML, lisible. */
+  .city-map { margin-top: var(--s-4); }
+  .city-map img { display: block; width: 100%; height: auto; border: var(--rule); background: var(--paper); }
+  .city-map figcaption { margin-top: var(--s-1); font-size: var(--fs-xs); font-weight: 600; }
+  @media (min-width: 64rem) { .city-map img { max-width: 52rem; } }
+  /* Repli sans carte propre à la ville : motif de grains + nom en HTML, jamais la carte d'une autre ville. */
+  .city-fallback { position: relative; display: grid; place-items: center; aspect-ratio: 1000 / 680; max-height: 22rem; margin-top: var(--s-4); border: var(--rule); background: var(--paper-hi); overflow: hidden; }
+  .city-fallback::before { content: ''; position: absolute; inset: 0; background: var(--ink); opacity: .14; mask: url('/brand/icons/bean.svg') 0 0 / 36px repeat; }
+  .city-fallback span { position: relative; padding: var(--s-2) var(--s-4); background: var(--ink); color: var(--paper); font: var(--display-weight) clamp(2rem, 1rem + 5vw, 3.5rem)/1 var(--font-display); text-transform: uppercase; }
+
+  .go { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s-3); margin-top: var(--s-4); }
+  .go .btn { padding-inline: var(--s-3); white-space: normal; text-align: center; line-height: 1.15; }
+  @media (max-width: 22rem) { .go { grid-template-columns: 1fr; } }
+  @media (min-width: 64rem) { .go { grid-template-columns: repeat(2, minmax(0, 25.5rem)); } }
 
   .progress { margin-top: var(--s-5); }
-  .progress p { margin: 0 0 var(--s-2); display: flex; align-items: baseline; gap: var(--s-3); }
-  .progress strong { font: var(--display-weight) 2.5rem/1 var(--font-display); color: var(--ink); }
-  .bar { display: block; height: 10px; border: var(--rule); }
-  .bar span { display: block; height: 100%; background: var(--ink); }
+
+  .quartiers { margin-top: var(--s-6); }
+  .quartiers ul { list-style: none; margin: var(--s-3) 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: var(--s-4); }
+  .quartiers img { display: block; width: 6.5rem; height: auto; }
+  .quartiers p { margin: var(--s-3) 0 0; max-width: 38rem; font-size: var(--fs-sm); }
 
   .intro { margin-top: var(--s-6); }
   .intro p { margin: 0 0 var(--s-4); max-width: 38rem; }
@@ -180,7 +198,6 @@ const seen = (list: { id: string }[]) => list.filter((c) => visited.has(c.id)).l
   .all-head { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: var(--s-1) var(--s-3); }
   .all-note { margin: 0 0 var(--s-2); }
 
-  .map-wrap { margin-top: var(--s-7); border-block: var(--rule); }
 
   .all { margin-top: var(--s-7); }
   .list { list-style: none; padding: 0; margin: var(--s-4) 0 0; display: grid; gap: 1px; background: var(--ink); border-block: var(--rule); }

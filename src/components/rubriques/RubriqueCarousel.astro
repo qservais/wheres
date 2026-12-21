@@ -3,14 +3,15 @@
 import CafeCard from '../CafeCard.astro';
 import RubriqueList from './RubriqueList.astro';
 import type { CafeSummary } from '../../domain/cafes';
+import type { CafeStatus } from '../../lib/cafe-status';
 import { bandStyle, type RubriqueColor } from '../../lib/rubriques';
 
-interface Props { title: string; cafes: CafeSummary[]; color: RubriqueColor; base: string; visited: Set<string> }
-const { title, cafes, color, base, visited } = Astro.props;
+interface Props { title: string; cafes: CafeSummary[]; color: RubriqueColor; base: string; statuses: Map<string, CafeStatus> }
+const { title, cafes, color, base, statuses } = Astro.props;
 ---
 {cafes.length <= 2 ? <RubriqueList {...Astro.props} /> : (
   <ul class="carousel" role="list" aria-label={title} tabindex="0" data-elastic style={bandStyle(color)}>
-    {cafes.map((c) => <li><CafeCard cafe={c} href={`${base}${c.slug}/`} variant="rail" visited={visited.has(c.id)} /></li>)}
+    {cafes.map((c) => <li><CafeCard cafe={c} href={`${base}${c.slug}/`} variant="rail" status={statuses.get(c.id)} /></li>)}
   </ul>
 )}
 

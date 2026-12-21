@@ -5,7 +5,9 @@ import Base from '../../layouts/Base.astro';
 import CafeCard from '../../components/CafeCard.astro';
 import Filters from '../../components/Filters.astro';
 import { getDb } from '../../db/client';
-import { fold, listCities, listPublishedCafes, visitedCafeIds } from '../../domain/cafes';
+import { fold, listCities, listPublishedCafes } from '../../domain/cafes';
+import { listFavorites, listVisits } from '../../domain/collection';
+import { cafeStatuses, isVisited, type CafeStatus } from '../../lib/cafe-status';
 import { isPublishedLang } from '../../lib/i18n';
 import { jsonLdBreadcrumb } from '../../lib/seo';
 
@@ -29,10 +31,13 @@ if (cityHit) return Astro.redirect(`/${lang}/${cityHit.countrySlug}/${cityHit.sl
 Astro.response.headers.set('Cache-Control', 'public, s-maxage=300');
 
 const user = Astro.locals.user;
-const [all, visited] = await Promise.all([
+const [all, statuses] = await Promise.all([
   listPublishedCafes(db),
-  user ? visitedCafeIds(db, user.id) : Promise.resolve(new Set<string>()),
+  user
+    ? Promise.all([listVisits(db, user.id), listFavorites(db, user.id)]).then(([v, f]) => cafeStatuses(v, f.map((x) => x.cafeId)))
+    : Promise.resolve(new Map<string, CafeStatus>()),
 ]);
+const visited = new Set([...statuses].filter(([, s]) => isVisited(s)).map(([id]) => id));
 // Tous les cafés sont rendus (les filtres JS en ont besoin) ; ceux hors filtre sont masqués côté serveur pour le parcours sans JS.
 const matched = new Set((await listPublishedCafes(db, { tags, q })).map((c) => c.id));
 const isShown = (id: string) => matched.has(id) && (!unvisited || !visited.has(id));
@@ -71,7 +76,7 @@ const plural = (n: number) => `${n} café${n > 1 ? 's' : ''}`;
       {all.map((c) => (
         <li data-slug={c.slug} data-tags={c.tags.join(' ')} data-visited={visited.has(c.id) ? '1' : '0'}
             data-text={fold(`${c.name} ${c.address}`)} data-lat={c.lat} data-lon={c.lon} hidden={!isShown(c.id)}>
-          <CafeCard cafe={c} href={`/${lang}/${c.countrySlug}/${c.citySlug}/${c.slug}/`} visited={visited.has(c.id)} morph />
+          <CafeCard cafe={c} href={`/${lang}/${c.countrySlug}/${c.citySlug}/${c.slug}/`} status={statuses.get(c.id)} morph />
         </li>
       ))}
     </ol>
