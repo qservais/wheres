@@ -5,6 +5,7 @@ import { env } from 'cloudflare:workers';
 import Base from '../../layouts/Base.astro';
 import CafeCard from '../../components/CafeCard.astro';
 import Scribble from '../../components/Scribble.astro';
+import Intro from '../../components/Intro.astro';
 import { getDb } from '../../db/client';
 import { enviesFor, listCities, listPublishedCafes } from '../../domain/cafes';
 import { isPublishedLang } from '../../lib/i18n';
@@ -37,6 +38,7 @@ const shownCities = cities.filter((c) => count(c.slug) > 0);
   canonical={canonical}
   jsonLd={[jsonLdWebSite()]}
 >
+  <Intro lang={lang} city={liege ? 'liege' : null} />
   <section class="hero wrap" aria-labelledby="hero-title">
     <div class="hero-txt">
       <div class="hero-top">

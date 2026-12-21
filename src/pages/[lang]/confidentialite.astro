@@ -33,6 +33,7 @@ if (!isPublishedLang(lang)) return new Response(null, { status: 404 });
   <ul>
     <li>Compte, favoris, visites, notes, photos de visite, badges, woffees et avis : jusqu'à la suppression de votre compte.</li>
     <li>Cookie <code>wc_like</code> : un an ; il disparaît si vous effacez vos cookies (vos « j'aime » anonymes restent comptés, sans lien avec vous).</li>
+    <li>Stockage local du navigateur <code>wc:intro:v1:*</code> (pas un cookie, jamais envoyé) : la date de la dernière animation d'accueil affichée, pour ne pas la rejouer. Il reste dans votre navigateur jusqu'à ce que vous l'effaciez.</li>
     <li>Cookie <code>wc_day</code> (connecté seulement) : la date du jour, gardée deux jours, pour ne noter votre passage qu'une fois par jour.</li>
     <li>Jours d'ouverture d'une page connecté : 31 jours, puis effacés automatiquement. Historique « À visiter » et stickers secrets : jusqu'à la suppression de votre compte.</li>
     <li>Justificatifs de revendication : supprimés 90 jours après la décision.</li>

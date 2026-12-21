@@ -48,6 +48,8 @@ if (Astro.request.method === 'POST') {
 Astro.response.headers.set('cache-control', 'private, no-store');
 ---
 <Base lang={lang} title="Connexion" description="Connecte-toi pour tenir ton passeport café." canonical={new URL(`/${lang}/connexion/`, Astro.site).href} noindex>
+  {/* Le lien de connexion peut ramener sur l'accueil : pas d'intro animée pendant 15 minutes (durée du lien). */}
+  <script is:inline>try { localStorage.setItem('wc:intro:v1:auth', String(Date.now())); } catch (e) {}</script>
   <section class="acct login wrap" aria-labelledby="t">
     {sentTo ? (
       <div class="sent" role="status">

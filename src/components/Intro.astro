@@ -1,0 +1,126 @@
+---
+// Intro animée de l'accueil (kit motion) : clin d'œil de marque, jamais un obstacle.
+// Aucun HTML rendu côté serveur : la page, son SEO et son LCP sont intacts. Tout se décide dans le navigateur,
+// avec des marqueurs locaux versionnés (aucun cookie, aucune donnée envoyée). Au moindre doute : pas d'intro.
+import type { Lang } from '../lib/i18n';
+import type { IntroAssets, IntroLabels } from '../scripts/intro';
+
+export interface Props { lang: Lang; /** Ville réelle de l'accueil, si son sticker existe ; sinon aucun sticker de ville. */ city?: string | null }
+const { lang, city } = Astro.props;
+
+// Textes par langue : seul le français est publié. Une langue sans textes n'a pas d'intro.
+const LABELS: Partial<Record<Lang, IntroLabels>> = {
+  fr: {
+    intro: 'Animation d’accueil Where’s Coffee?',
+    discovery: 'Une ville. Des cafés. Une aventure.',
+    tagline: 'Le prochain café t’attend.',
+    back: 'On repart en exploration ?',
+    skip: 'Passer',
+  },
+};
+const CITY_STICKERS: Record<string, string> = { liege: '/brand/stickers/31-tour-liege.svg' };
+const labels = LABELS[lang];
+// Assets officiels du dépôt (aucun doublon) ; seul le monogramme Crema vient du kit.
+const assets: IntroAssets = {
+  explorer: '/brand/mascots/02-explore.svg',
+  success: '/brand/mascots/07-check-in.svg',
+  celebrate: '/brand/mascots/22-celebrate.svg',
+  logo: '/brand/logos/logo-primary-inverse.svg',
+  mark: '/brand/logos/mark-w-question-crema.svg',
+  blueMark: '/brand/logos/mark-w-question.svg',
+  firstsip: '/brand/stickers/01-first-sip.svg',
+  traveller: '/brand/stickers/10-coffee-traveller.svg',
+  coffee: '/brand/stickers/14-cafe-dabord.svg',
+  pepites: '/brand/stickers/22-pepites.svg',
+  tampon: '/brand/stickers/12-tamponne.svg',
+  ...(city && CITY_STICKERS[city] ? { city: CITY_STICKERS[city] } : {}),
+};
+// Rejouable à la main en développement seulement (`?intro=first|return|special`), jamais en production.
+const preview = import.meta.env.DEV ? Astro.url.searchParams.get('intro') : null;
+const required = {
+  first: [assets.explorer, assets.blueMark, assets.firstsip, assets.traveller, assets.coffee, assets.pepites, assets.logo, ...(assets.city ? [assets.city] : [])],
+  return: [assets.mark, assets.success, assets.tampon],
+};
+---
+{labels && (
+  <>
+    {/* Garde synchrone, tôt dans le corps : décide la variante et précharge seulement ses images. */}
+    <script is:inline define:vars={{ labels, assets, required, preview }}>
+      (function () {
+        try {
+          var forced = preview === 'first' || preview === 'return' || preview === 'special' ? preview : null;
+          var mode = null;
+          if (forced) mode = forced;
+          else {
+            if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+            if (document.prerendering || document.hidden) return; // page préchargée = navigation interne
+            var nav = performance.getEntriesByType('navigation')[0];
+            if (!nav || nav.type !== 'navigate' || nav.activationStart > 0) return; // refresh, précédent/suivant
+            if (location.hash) return;
+            if (document.referrer) { try { if (new URL(document.referrer).origin === location.origin) return; } catch (e) { return; } }
+            var c = navigator.connection;
+            if (c && (c.saveData || /2g/.test(c.effectiveType || ''))) return;
+            var ls = window.localStorage, ss = window.sessionStorage;
+            ss.setItem('wc:intro:v1:probe', '1'); ss.removeItem('wc:intro:v1:probe'); // stockage bloqué : on saute
+            if (ss.getItem('wc:intro:v1:session')) return; // jamais deux fois dans la même session
+            var auth = Number(ls.getItem('wc:intro:v1:auth')) || 0;
+            if (Date.now() - auth < 15 * 60 * 1000) return; // retour d'un lien de connexion
+            var last = Number(ls.getItem('wc:intro:v1:last-shown')) || 0;
+            if (!ls.getItem('wc:intro:v1:seen')) mode = 'first';
+            else if (Date.now() - last >= 24 * 3600 * 1000) mode = 'return';
+            else return;
+          }
+          var g = { mode: mode, labels: labels, assets: assets, preview: !!forced, touched: false };
+          var touch = function () { g.touched = true; };
+          var evs = ['pointerdown', 'keydown', 'wheel', 'touchstart', 'scroll'];
+          evs.forEach(function (e) { addEventListener(e, touch, { capture: true, passive: true }); });
+          g.off = function () { evs.forEach(function (e) { removeEventListener(e, touch, { capture: true }); }); };
+          var list = mode === 'return' ? required.return : mode === 'special' ? [assets.celebrate].concat(required.first.slice(1)) : required.first;
+          list.forEach(function (u) { var l = document.createElement('link'); l.rel = 'preload'; l.as = 'image'; l.href = u; l.setAttribute('fetchpriority', 'low'); document.head.appendChild(l); });
+          window.__wcIntro = g;
+        } catch (e) { /* stockage refusé ou API absente : pas d'intro */ }
+      })();
+    </script>
+    <script>
+      import { assetsFor, mount, type IntroAssets, type IntroLabels, type IntroMode } from '../scripts/intro';
+      import css from '../styles/intro.css?inline';
+
+      type Guard = { mode: IntroMode; labels: IntroLabels; assets: IntroAssets; preview: boolean; touched: boolean; off?: () => void };
+      const g = (window as unknown as { __wcIntro?: Guard }).__wcIntro;
+      const BUDGET_MS = 120; // ressources décodées dans ce délai, sinon pas d'intro (pas d'apparition tardive)
+
+      async function start(g: Guard) {
+        if (!g.preview && performance.now() > 4000) return; // rendu déjà en retard
+        const decoded = Promise.all(assetsFor(g.mode, g.assets).map((u) => { const i = new Image(); i.src = u; return i.decode(); }));
+        const ok = await Promise.race([
+          decoded.then(() => true, () => false), // un SVG manquant ou illisible : on abandonne
+          new Promise<boolean>((r) => setTimeout(() => r(false), g.preview ? 5000 : BUDGET_MS)),
+        ]);
+        g.off?.();
+        if (!ok) return;
+        if (!g.preview && (g.touched || document.hidden || document.querySelector('dialog[open]'))) return;
+        if (!g.preview) {
+          // Marqué seulement quand l'intro s'affiche vraiment (même si elle est passée).
+          try {
+            localStorage.setItem('wc:intro:v1:seen', '1');
+            localStorage.setItem('wc:intro:v1:last-shown', String(Date.now()));
+            sessionStorage.setItem('wc:intro:v1:session', '1');
+          } catch { return; }
+        }
+        const style = document.createElement('style');
+        style.textContent = css;
+        const host = document.createElement('div');
+        host.className = 'wc-intro-host';
+        const cleanup = () => { host.remove(); style.remove(); };
+        try {
+          document.head.appendChild(style);
+          document.body.appendChild(host);
+          const ctrl = mount(host, { mode: g.mode, assets: g.assets, labels: g.labels, onFinish: cleanup });
+          if (!ctrl) cleanup();
+        } catch { cleanup(); }
+      }
+
+      if (g) start(g).catch(() => document.querySelectorAll('.wc-intro-host').forEach((h) => h.remove()));
+    </script>
+  </>
+)}

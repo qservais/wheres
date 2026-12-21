@@ -6,7 +6,11 @@ export default defineConfig({
   testDir: 'tests/e2e',
   fullyParallel: true,
   reporter: 'list',
-  use: { baseURL, trace: 'retain-on-failure' },
+  use: {
+    baseURL, trace: 'retain-on-failure',
+    // L'intro animée de l'accueil est marquée « déjà vue » partout, sauf dans intro.spec.ts qui teste ses règles.
+    storageState: { cookies: [], origins: [{ origin: baseURL, localStorage: [{ name: 'wc:intro:v1:seen', value: '1' }, { name: 'wc:intro:v1:last-shown', value: '9999999999999' }] }] },
+  },
   projects: [
     // Mobile d'abord : 390 × 844.
     { name: 'mobile', use: { ...devices['iPhone 13'], viewport: { width: 390, height: 844 }, browserName: 'chromium' } },
