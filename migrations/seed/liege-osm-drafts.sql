@@ -1,0 +1,112 @@
+-- Complément des 10 fiches importées d'OSM (ids 01OSMMXX…, statut to_verify), 21/12/2026.
+-- Écrit à la main : ces lignes ne viennent pas de seed-liege.mjs (ids non stableId), d'où ce fichier séparé.
+-- Rejouable : UPDATE + DELETE/INSERT des sources et horaires de ces seules fiches. Ne publie rien :
+-- la publication passe par scripts/ops/publish-cafe.ts. Sources lues le 21/12/2026 ; rien de Google.
+-- 1797854400000 = 2026-12-21T12:00:00Z
+
+DELETE FROM field_sources WHERE cafe_id LIKE '01OSMMXX%';
+DELETE FROM opening_hours WHERE cafe_id LIKE '01OSMMXX%';
+
+-- slow-now : ouvert (site et Instagram actifs en décembre 2026).
+UPDATE cafes SET name = 'Slow Now', address = 'Rue de Fétinne 39', postal_code = '4020', quartier = 'Longdoz / Médiacité',
+  website = 'https://www.slownow.be/',
+  specialties = '["thés et infusions","pâtisserie maison","potage et quiche du jour"]', tags = '["patisserie"]',
+  editorial_fr = 'Slow Now, rue de Fétinne, est d''abord une boutique « slow living » : thés et infusions, bougies, papeterie, objets d''artisans du coin. Dans la partie café, la carte des boissons change avec les saisons, et il y a selon les jours un cookie, une part de gâteau ou de cake. Chaque jour aussi, un potage ou une part de quiche avec une salade. Tu viens à plusieurs ? Le site conseille de réserver par téléphone.',
+  editorial_author = 'La rédaction Where''s Coffee?', verified_at = 1797854400000, updated_at = 1797854400000
+WHERE id = '01OSMMXXNA9UB1';
+INSERT INTO field_sources (cafe_id, field, source_url, source_type, verified_at) VALUES
+  ('01OSMMXXNA9UB1', 'coords', 'https://www.openstreetmap.org/node/6652529897', 'openstreetmap (ODbL)', 1797854400000),
+  ('01OSMMXXNA9UB1', 'fiche', 'https://www.slownow.be/un-cafe-ou-se-poser/', 'site officiel', 1797854400000),
+  ('01OSMMXXNA9UB1', 'fiche', 'https://www.slownow.be/a-boire-et-a-savourer/', 'site officiel', 1797854400000),
+  ('01OSMMXXNA9UB1', 'fiche', 'https://www.instagram.com/p/DhBFvvfnEFx/', 'instagram officiel', 1797854400000),
+  ('01OSMMXXNA9UB1', 'horaires', 'https://www.slownow.be/a-boire-et-a-savourer/', 'horaires officiels', 1797854400000);
+INSERT INTO opening_hours (cafe_id, weekday, opens, closes, source, verified_at) VALUES
+  ('01OSMMXXNA9UB1', 2, '10:00', '18:00', 'https://www.slownow.be/a-boire-et-a-savourer/', 1797854400000),
+  ('01OSMMXXNA9UB1', 3, '10:00', '18:00', 'https://www.slownow.be/a-boire-et-a-savourer/', 1797854400000),
+  ('01OSMMXXNA9UB1', 4, '10:00', '18:00', 'https://www.slownow.be/a-boire-et-a-savourer/', 1797854400000),
+  ('01OSMMXXNA9UB1', 5, '10:00', '18:00', 'https://www.slownow.be/a-boire-et-a-savourer/', 1797854400000);
+
+-- le-peristyle : café des Serres du Jardin botanique (page officielle à jour).
+UPDATE cafes SET address = 'Rue Fusch 3', postal_code = '4000', quartier = 'Saint-Jacques / Avroy',
+  website = 'https://www.botaniqueliege.be/fr/le-peristyle', facebook = 'https://www.facebook.com/serres.amis.7/',
+  specialties = '["café bio Caféz","pâtisserie","terrasse","Wi-Fi"]', tags = '["patisserie","terrasse"]',
+  editorial_fr = 'Le Péristyle, c''est le café des Serres du Jardin botanique, à l''entrée rue Fusch. Tu t''assieds en terrasse ou dans la petite serre intérieure. Le café vient de Caféz : un bio récolté par des coopératives zapatistes. Les pâtisseries sont de Rire&Vivre, les plats du jour des traiteurs Polpé et Tatie Soleil, et la maison annonce zéro boisson de multinationale. Wi-Fi gratuit sur demande ; concerts et expos d''artistes liégeois au fil de l''agenda.',
+  editorial_author = 'La rédaction Where''s Coffee?', verified_at = 1797854400000, updated_at = 1797854400000
+WHERE id = '01OSMMXXNA9UB3';
+INSERT INTO field_sources (cafe_id, field, source_url, source_type, verified_at) VALUES
+  ('01OSMMXXNA9UB3', 'coords', 'https://www.openstreetmap.org/node/11065195826', 'openstreetmap (ODbL)', 1797854400000),
+  ('01OSMMXXNA9UB3', 'fiche', 'https://www.botaniqueliege.be/fr/le-peristyle', 'site officiel', 1797854400000),
+  ('01OSMMXXNA9UB3', 'horaires', 'https://www.botaniqueliege.be/fr/le-peristyle', 'horaires officiels', 1797854400000);
+INSERT INTO opening_hours (cafe_id, weekday, opens, closes, source, verified_at) VALUES
+  ('01OSMMXXNA9UB3', 1, '10:00', '18:00', 'https://www.botaniqueliege.be/fr/le-peristyle', 1797854400000),
+  ('01OSMMXXNA9UB3', 2, '10:00', '18:00', 'https://www.botaniqueliege.be/fr/le-peristyle', 1797854400000),
+  ('01OSMMXXNA9UB3', 3, '10:00', '18:00', 'https://www.botaniqueliege.be/fr/le-peristyle', 1797854400000),
+  ('01OSMMXXNA9UB3', 4, '10:00', '18:00', 'https://www.botaniqueliege.be/fr/le-peristyle', 1797854400000),
+  ('01OSMMXXNA9UB3', 5, '10:00', '18:00', 'https://www.botaniqueliege.be/fr/le-peristyle', 1797854400000);
+
+-- mapa : ouvert, horaires officiels ; aucun tag de filtre sourçable → reste to_verify.
+UPDATE cafes SET name = 'Mapa', address = 'Rue Saint-Gilles 114', postal_code = '4000', quartier = 'Saint-Jacques / Avroy',
+  website = 'https://chezmapa.be/', specialties = '["petit-déjeuner","lunch fait maison","café Meers"]', tags = '[]',
+  editorial_fr = 'Mapa veut dire « pains » en lingala. Christiane y cuisine des lunchs faits maison : sandwichs sur le pain de l''Arche du Pain, soupes, salades. Le matin, croissants et cookies avec un café des Cafés Meers. Ouvert en semaine seulement, sur place ou à emporter.',
+  editorial_author = 'La rédaction Where''s Coffee?', updated_at = 1797854400000
+WHERE id = '01OSMMXXNA9UB7';
+INSERT INTO field_sources (cafe_id, field, source_url, source_type, verified_at) VALUES
+  ('01OSMMXXNA9UB7', 'coords', 'https://www.openstreetmap.org/node/13970084492', 'openstreetmap (ODbL)', 1797854400000),
+  ('01OSMMXXNA9UB7', 'fiche', 'https://chezmapa.be/', 'site officiel', 1797854400000),
+  ('01OSMMXXNA9UB7', 'horaires', 'https://chezmapa.be/', 'horaires officiels', 1797854400000);
+INSERT INTO opening_hours (cafe_id, weekday, opens, closes, source, verified_at) VALUES
+  ('01OSMMXXNA9UB7', 0, '08:00', '17:00', 'https://chezmapa.be/', 1797854400000),
+  ('01OSMMXXNA9UB7', 1, '08:00', '17:00', 'https://chezmapa.be/', 1797854400000),
+  ('01OSMMXXNA9UB7', 2, '08:00', '17:00', 'https://chezmapa.be/', 1797854400000),
+  ('01OSMMXXNA9UB7', 3, '08:00', '17:00', 'https://chezmapa.be/', 1797854400000),
+  ('01OSMMXXNA9UB7', 4, '08:00', '17:00', 'https://chezmapa.be/', 1797854400000);
+
+-- le-cafe-des-arts : ouvert, mais horaires contradictoires (Instagram Lu-Sa 10-19, site 11-23, JSON-LD du site Ma-Sa 10-18:30) → to_verify.
+UPDATE cafes SET name = 'Le Café des Arts', address = 'Place du Vingt-Août 18', postal_code = '4000', quartier = 'Centre / Carré',
+  website = 'https://www.le-cafe-des-arts.be/', instagram = 'https://www.instagram.com/le.cafedesarts/', updated_at = 1797854400000
+WHERE id = '01OSMMXXNA9UB0';
+INSERT INTO field_sources (cafe_id, field, source_url, source_type, verified_at) VALUES
+  ('01OSMMXXNA9UB0', 'coords', 'https://www.openstreetmap.org/node/5562635214', 'openstreetmap (ODbL)', 1797854400000),
+  ('01OSMMXXNA9UB0', 'fiche', 'https://www.le-cafe-des-arts.be/', 'site officiel', 1797854400000),
+  ('01OSMMXXNA9UB0', 'fiche', 'https://www.instagram.com/le.cafedesarts/', 'instagram officiel', 1797854400000);
+
+-- merlix-cats-cafe : ouvert (posts décembre 2026), site merlix.cafe hors ligne, horaires de fin d'année modifiés et non publiés en texte → to_verify.
+UPDATE cafes SET address = 'Rue des Clarisses 50', postal_code = '4000', quartier = 'Centre / Carré', website = NULL,
+  instagram = 'https://www.instagram.com/merlixcatscafe/', facebook = 'https://www.facebook.com/MerlixCatsCafe/', updated_at = 1797854400000
+WHERE id = '01OSMMXXNA9UB2';
+INSERT INTO field_sources (cafe_id, field, source_url, source_type, verified_at) VALUES
+  ('01OSMMXXNA9UB2', 'coords', 'https://www.openstreetmap.org/node/10244941153', 'openstreetmap (ODbL)', 1797854400000),
+  ('01OSMMXXNA9UB2', 'fiche', 'https://www.instagram.com/merlixcatscafe/', 'instagram officiel', 1797854400000);
+
+-- cafe-jasette : ouvert (n'est plus en travaux, posts décembre 2026), aucun horaire régulier publié ; quartier Saint-Léonard hors liste → to_verify.
+UPDATE cafes SET address = 'Rue Maghin 75', postal_code = '4000',
+  instagram = 'https://www.instagram.com/cafe.jasette/', facebook = 'https://www.facebook.com/61577765760553', updated_at = 1797854400000
+WHERE id = '01OSMMXXNA9UB4';
+INSERT INTO field_sources (cafe_id, field, source_url, source_type, verified_at) VALUES
+  ('01OSMMXXNA9UB4', 'coords', 'https://www.openstreetmap.org/node/13786700375', 'openstreetmap (ODbL)', 1797854400000),
+  ('01OSMMXXNA9UB4', 'fiche', 'https://www.instagram.com/cafe.jasette/', 'instagram officiel', 1797854400000);
+
+-- la-rive : brunch / sandwicherie / café, adresse d'après le compte TikTok officiel ; pas d'horaires → to_verify.
+UPDATE cafes SET name = 'La Rive', address = 'Boulevard d''Avroy 70', postal_code = '4000', quartier = 'Saint-Jacques / Avroy', updated_at = 1797854400000
+WHERE id = '01OSMMXXNA9UB6';
+INSERT INTO field_sources (cafe_id, field, source_url, source_type, verified_at) VALUES
+  ('01OSMMXXNA9UB6', 'coords', 'https://www.openstreetmap.org/node/13834676120', 'openstreetmap (ODbL)', 1797854400000),
+  ('01OSMMXXNA9UB6', 'fiche', 'https://www.tiktok.com/@la.rive_brunch', 'tiktok officiel', 1797854400000);
+
+-- quebec-cafe : ouvert Ve-Di 9-14 (bio Instagram), mais adresse seulement sur des annuaires → to_verify.
+UPDATE cafes SET name = 'Le Québec Café', instagram = 'https://www.instagram.com/le_quebec_cafe/',
+  facebook = 'https://www.facebook.com/p/Le-Qu%C3%A9bec-Caf%C3%A9-100039830476234/', updated_at = 1797854400000
+WHERE id = '01OSMMXXNDXOBB0';
+INSERT INTO field_sources (cafe_id, field, source_url, source_type, verified_at) VALUES
+  ('01OSMMXXNDXOBB0', 'coords', 'https://www.openstreetmap.org/node/1637501045', 'openstreetmap (ODbL)', 1797854400000),
+  ('01OSMMXXNDXOBB0', 'fiche', 'https://www.instagram.com/le_quebec_cafe/', 'instagram officiel', 1797854400000);
+
+-- brunch-de-ginette : « FERMÉ DÉFINITIVEMENT » (bio Instagram, post d'adieu du 08/12/2026).
+UPDATE cafes SET name = 'Le Brunch de Ginette', address = 'Boulevard d''Avroy 90', postal_code = '4000', quartier = 'Saint-Jacques / Avroy',
+  instagram = 'https://www.instagram.com/lebrunchdeginette/', status = 'closed', updated_at = 1797854400000
+WHERE id = '01OSMMXXNA9UB5';
+INSERT INTO field_sources (cafe_id, field, source_url, source_type, verified_at) VALUES
+  ('01OSMMXXNA9UB5', 'coords', 'https://www.openstreetmap.org/node/13834670348', 'openstreetmap (ODbL)', 1797854400000),
+  ('01OSMMXXNA9UB5', 'fiche', 'https://www.instagram.com/p/DgsyDy2kYdc/', 'instagram officiel', 1797854400000);
+
+-- coffee-time : comptoir niveau 0 de la gare des Guillemins d'après OSM, aucune source officielle → inchangé, to_verify.
