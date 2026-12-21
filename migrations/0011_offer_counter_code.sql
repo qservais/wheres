@@ -1,0 +1,1 @@
+ALTER TABLE `offers` ADD `counter_code` text;

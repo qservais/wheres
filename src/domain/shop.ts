@@ -1,5 +1,5 @@
 // Boutique : offres des cafés et stickers contre des woffees. Échange atomique (un seul batch D1), code à usage unique validé par le gérant.
-import { and, desc, eq, gt, isNull, lte, or } from 'drizzle-orm';
+import { and, desc, eq, gt, isNull, lte, or, sql } from 'drizzle-orm';
 import type { Db } from '../db/client';
 import { businessManagers, cafes, cities, offers, redemptions, stickerPurchases, woffeeLedger } from '../db/schema';
 import { STICKERS, type StickerId } from '../lib/stickers';
@@ -58,7 +58,8 @@ export async function redeem(db: Db, userId: string, offerId: string, now = new 
       SELECT ?2, ?3, -o.cost, 'redemption', ?1, ?4 FROM offers o WHERE o.id = ?5 AND ${done}`).bind(id, ulid(), userId, t, offerId),
   ]);
   if (await db.select({ id: redemptions.id }).from(redemptions).where(eq(redemptions.id, id)).get()) {
-    return { id, code, balance: await balance(db, userId) };
+    const o = await db.select({ counterCode: offers.counterCode }).from(offers).where(eq(offers.id, offerId)).get();
+    return { id, code: o?.counterCode ?? code, balance: await balance(db, userId) };
   }
   // Rien n'a été écrit : on explique pourquoi.
   const o = await db.select({ id: offers.id, stock: offers.stock }).from(offers).where(and(eq(offers.id, offerId), isActive(now))).get();
@@ -69,7 +70,7 @@ export async function redeem(db: Db, userId: string, offerId: string, now = new 
 
 /** Échanges du membre (codes à montrer au comptoir). */
 export function myRedemptions(db: Db, userId: string) {
-  return db.select({ id: redemptions.id, code: redemptions.code, createdAt: redemptions.createdAt, usedAt: redemptions.usedAt, offerId: offers.id, title: offers.title, cost: offers.cost, cafeId: offers.cafeId })
+  return db.select({ id: redemptions.id, code: sql<string>`COALESCE(${offers.counterCode}, ${redemptions.code})`, createdAt: redemptions.createdAt, usedAt: redemptions.usedAt, offerId: offers.id, title: offers.title, cost: offers.cost, cafeId: offers.cafeId })
     .from(redemptions).innerJoin(offers, eq(offers.id, redemptions.offerId))
     .where(eq(redemptions.userId, userId)).orderBy(desc(redemptions.createdAt));
 }

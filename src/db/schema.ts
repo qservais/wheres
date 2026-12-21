@@ -382,6 +382,8 @@ export const offers = sqliteTable('offers', {
   startsAt: ts('starts_at'),
   endsAt: ts('ends_at'),
   status: text('status', { enum: OFFER_STATUS }).notNull().default('active'),
+  /** Code fixe convenu avec le café, affiché à la place du code unique de l'échange (qui reste en base). */
+  counterCode: text('counter_code'),
 }, (t) => [
   index('offers_status').on(t.status),
   check('offers_status', inList('status', OFFER_STATUS)),
