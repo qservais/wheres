@@ -3,6 +3,7 @@
 // Les métadonnées (nom, image, woffees) sont écrites ici en JSON, depuis stickers.ts, badges.ts et shop.ts.
 // Badge sans visuel du kit (autre ville, quartier non dessiné) : rendu de repli de BadgeStamp, pré-rendu dans un <template>.
 import BadgeStamp from './BadgeStamp.astro';
+import Mascot from './Mascot.astro';
 import { BADGE_RULES, badgeFamily } from '../domain/badges';
 import { shopStickers } from '../domain/shop';
 import { WOFFEE_RULES } from '../domain/woffees';
@@ -33,6 +34,7 @@ for (const s of shopStickers()) meta[`shop:${s.id}`] = { name: s.name, img: stic
 <dialog class="rv" data-sticker-reveal aria-labelledby="rv-name">
   <div class="rv-card">
     <p class="rv-count" data-rv-count></p>
+    <Mascot name="celebrate" trigger="manual" class="rv-mascot" data-rv-mascot />
     <div class="rv-stk" data-rv-art></div>
     <div class="rv-text">
       <p class="rv-kicker">Collé !</p>
@@ -73,6 +75,9 @@ for (const s of shopStickers()) meta[`shop:${s.id}`] = { name: s.name, img: stic
     filter: drop-shadow(0 3px 2px rgb(27 23 20 / .3)) drop-shadow(2px 10px 14px rgb(27 23 20 / .18));
   }
   .rv-stk > :global(*) { display: block; width: 100%; height: 100%; rotate: none; }
+  /* Grain qui saute de joie, dans le coin libre à gauche du sticker ; il ne bouge qu'une fois par révélation. */
+  .rv-mascot { --wc-size: 64px; position: absolute; top: var(--s-2); left: var(--s-2); }
+  @media (max-width: 22.49rem) { .rv-mascot { display: none; } }
   .rv-text { display: grid; gap: var(--s-1); }
   .rv-kicker { margin: 0; font: 400 1.25rem/1 var(--font-hand); color: var(--tomate-text); rotate: -3deg; }
   .rv h2 { margin: 0; font-size: var(--fs-lg); line-height: 1.05; }

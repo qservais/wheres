@@ -1,6 +1,7 @@
 // Requêtes publiques : villes et cafés visibles. Aucune donnée Google ici.
 import { and, asc, eq, inArray } from 'drizzle-orm';
 import type { Db } from '../db/client';
+import { cafeBadges, popularCafeIds, type CafeBadge } from './cafe-badges';
 import { type CafeMenu, cafeMedia, cafes, cities, countries, fieldSources, openingExceptions, openingHours, placeLinks, visits } from '../db/schema';
 
 /** Statuts listés (guide, explore, API). Une fiche `closed` reste consultable par URL mais sort des listes. */
@@ -18,6 +19,8 @@ export interface CafeSummary {
   toConfirm: boolean;
   citySlug: string; cityName: string; countrySlug: string;
   photo: Photo | null;
+  /** Badges éditoriaux vrais, par priorité (une carte n'affiche que le premier). Absent sur un résumé reconstruit hors guide. */
+  badges?: CafeBadge[];
 }
 
 export interface CafeDetail extends CafeSummary {
@@ -47,7 +50,8 @@ export const fold = (s: string) => s.normalize('NFD').replace(/\p{Diacritic}/gu,
 const summaryCols = {
   id: cafes.id, slug: cafes.slug, name: cafes.name, address: cafes.address, postalCode: cafes.postalCode,
   lat: cafes.lat, lon: cafes.lon, quartier: cafes.quartier, tags: cafes.tags, specialties: cafes.specialties, status: cafes.status,
-  verifiedAt: cafes.verifiedAt, citySlug: cities.slug, cityName: cities.nameFr, countrySlug: countries.slug,
+  verifiedAt: cafes.verifiedAt, guidePublishedAt: cafes.guidePublishedAt, institutionAt: cafes.institutionAt,
+  citySlug: cities.slug, cityName: cities.nameFr, countrySlug: countries.slug,
 };
 
 async function photosFor(db: Db, ids: string[]): Promise<Map<string, Photo[]>> {
@@ -82,8 +86,12 @@ export async function listPublishedCafes(db: Db, opts: { citySlug?: string; tags
   const q = opts.q ? fold(opts.q) : '';
   const kept = rows.filter((r) =>
     tags.every((t) => r.tags.includes(t)) && (!q || fold(`${r.name} ${r.address}`).includes(q)));
-  const photos = await photosFor(db, kept.map((r) => r.id));
-  return kept.map(({ verifiedAt, ...r }) => ({ ...r, toConfirm: verifiedAt === null, photo: photos.get(r.id)?.[0] ?? null }));
+  const now = new Date();
+  const [photos, popular] = await Promise.all([photosFor(db, kept.map((r) => r.id)), popularCafeIds(db, now)]);
+  return kept.map(({ verifiedAt, guidePublishedAt, institutionAt, ...r }) => ({
+    ...r, toConfirm: verifiedAt === null, photo: photos.get(r.id)?.[0] ?? null,
+    badges: cafeBadges({ guidePublishedAt, institutionAt }, popular.has(r.id), now),
+  }));
 }
 
 export async function getCity(db: Db, countrySlug: string, citySlug: string): Promise<City | null> {
@@ -119,18 +127,21 @@ export async function getCafe(db: Db, citySlug: string, cafeSlug: string): Promi
   if (!r) return null;
 
   const today = new Date().toISOString().slice(0, 10);
-  const [photos, hours, sources, exceptions, link] = await Promise.all([
+  const now = new Date();
+  const [photos, hours, sources, exceptions, link, popular] = await Promise.all([
     photosFor(db, [r.id]),
     db.select().from(openingHours).where(eq(openingHours.cafeId, r.id)).orderBy(asc(openingHours.weekday), asc(openingHours.opens)),
     db.select().from(fieldSources).where(eq(fieldSources.cafeId, r.id)),
     db.select().from(openingExceptions).where(and(eq(openingExceptions.cafeId, r.id), eq(openingExceptions.status, 'approved'))).orderBy(asc(openingExceptions.date)),
     db.select({ placeId: placeLinks.placeId }).from(placeLinks).where(and(eq(placeLinks.cafeId, r.id), eq(placeLinks.matchStatus, 'confirmed'))).get(),
+    popularCafeIds(db, now),
   ]);
   const hs = sources.find((s) => s.field === 'horaires') ?? (hours[0] ? { sourceUrl: hours[0].source, verifiedAt: hours[0].verifiedAt } : null);
   const list = photos.get(r.id) ?? [];
-  const { verifiedAt, ...rest } = r;
+  const { verifiedAt, guidePublishedAt, institutionAt, ...rest } = r;
   return {
     ...rest, verifiedAt, toConfirm: verifiedAt === null, photo: list[0] ?? null, photos: list,
+    badges: cafeBadges({ guidePublishedAt, institutionAt }, popular.has(r.id), now),
     hours: hours.map(({ weekday, opens, closes }) => ({ weekday, opens, closes })),
     hoursSource: hours.length && hs ? { url: hs.sourceUrl, verifiedAt: hs.verifiedAt } : null,
     exceptions: exceptions.filter((e) => e.date >= today).map(({ date, closed, opens, closes, note }) => ({ date, closed, opens, closes, note })),

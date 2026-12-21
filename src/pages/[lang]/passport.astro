@@ -14,6 +14,7 @@ import BadgeBoard from '../../components/BadgeBoard.astro';
 import NextSticker from '../../components/NextSticker.astro';
 import StickerPick from '../../components/StickerPick.astro';
 import Icon from '../../components/Icon.astro';
+import Mascot from '../../components/Mascot.astro';
 import { evaluateBadges, listUserBadges } from '../../domain/badges';
 import { myRedemptions, myStickers } from '../../domain/shop';
 import { BADGE_STICKERS, CITY_COMPLETE_STICKERS, stickerById, stickerSrc, type StickerId } from '../../lib/stickers';
@@ -214,7 +215,7 @@ const plural = (n: number, one: string, many: string) => `${n} ${n > 1 ? many : 
           <a class="btn add" href={fillHref}><Icon name="plus" size={20} /><span>Ajouter une visite passée</span></a>
           {history.length === 0 ? (
             <div class="empty">
-              <img class="mascot" src="/brand/mascots/11-waiting.svg" alt="" width="256" height="256" loading="lazy" />
+              <Mascot name="coffee" class="empty-mascot" />
               <p><strong>Ton carnet attend son premier tampon.</strong> Consigne une visite depuis la fiche d’un café avec « J’y suis allé », ou ajoute ceux que tu as déjà faits.</p>
               <a class="go" href={`/${lang}/belgique/liege/`}>Commencer par Liège<Icon name="arrow-right" size={20} /></a>
             </div>
@@ -525,6 +526,7 @@ const plural = (n: number, one: string, many: string) => `${n} ${n > 1 ? many : 
   .empty { display: grid; gap: var(--s-3); justify-items: start; }
   .empty p { margin: 0; }
   .empty .mascot { width: 112px; height: auto; }
+  .empty-mascot { --wc-size: 112px; }
 
   /* Prochaine escale : vrai cachet de visa, progression réelle, lien vers la ville. */
   .escale { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: var(--s-4); align-items: center; padding: var(--s-4); border: 1px solid var(--ink); background: var(--paper-hi); }

@@ -90,7 +90,7 @@ test('page ville : carte illustrée, « Voir la carte » mène à /fr/carte/, sa
   page.on('request', (r) => { if (/maplibre/i.test(r.url())) libs.push(r.url()); });
   await page.goto('/fr/belgique/liege/');
   await expect(page.getByRole('img', { name: /Carte illustrée de Liège/ })).toHaveAttribute('src', '/brand/maps/liege-landscape.svg');
-  await expect(page.getByText('Carte illustrée — non à l’échelle')).toBeVisible();
+  await expect(page.getByRole('img', { name: /non à l’échelle/ })).toBeVisible();
   const toMap = page.getByRole('link', { name: 'Voir la carte' });
   await expect(toMap).toHaveAttribute('href', '/fr/carte/');
   expect(libs).toEqual([]);

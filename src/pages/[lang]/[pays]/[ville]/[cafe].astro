@@ -6,6 +6,7 @@ import SectionLabel from '../../../../components/SectionLabel.astro';
 import Annotation from '../../../../components/Annotation.astro';
 import AttrChip from '../../../../components/AttrChip.astro';
 import CafeActions from '../../../../components/CafeActions.astro';
+import CafeBadge from '../../../../components/CafeBadge.astro';
 import CafeCard from '../../../../components/CafeCard.astro';
 import CafeFacts from '../../../../components/CafeFacts.astro';
 import ClaimLink from '../../../../components/ClaimLink.astro';
@@ -101,6 +102,7 @@ const cited = edito ? cafe.specialties.find((s) => { const k = s.toLocaleLowerCa
           <span class="like" data-like-slot data-cafe-id={cafe.id} data-cafe-name={cafe.name}></span>
           {display.branch && <p class="branch" aria-hidden="true">{display.branch}</p>}
           <p class="addr">{cafe.address}</p>
+          {cafe.badges?.length ? <ul class="badges" aria-label="Distinctions du guide">{cafe.badges.map((b) => <li><CafeBadge kind={b} /></li>)}</ul> : null}
           {cafe.tags.length > 0 && <ul class="tags" aria-label="Attributs">{cafe.tags.map((t) => <li><AttrChip tag={t} /></li>)}</ul>}
         </header>
 
@@ -244,6 +246,7 @@ const cited = edito ? cafe.specialties.find((s) => { const k = s.toLocaleLowerCa
   .like :global(.like-btn) { border-color: transparent; background: transparent; }
   .branch { grid-column: 1 / -1; margin: var(--s-1) 0 0; font: 600 var(--fs-md)/1.3 var(--font-ui); }
   .addr { grid-column: 1 / -1; margin: var(--s-2) 0 0; font-weight: 500; }
+  .badges { grid-column: 1 / -1; list-style: none; padding: 0; margin: var(--s-3) 0 0; display: flex; flex-wrap: wrap; gap: 5px; }
   .tags { grid-column: 1 / -1; list-style: none; padding: 0; margin: var(--s-3) 0 0; display: flex; flex-wrap: wrap; gap: var(--s-2); }
 
   .banner { display: flex; gap: var(--s-2); align-items: flex-start; margin-top: var(--s-4); margin-bottom: 0; padding: var(--s-4); font-size: var(--fs-sm); background: var(--ink); color: var(--paper); }

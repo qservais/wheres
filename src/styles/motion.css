@@ -1,0 +1,11 @@
+/* Mascottes animées et ornements (kit motion, déc. 2026) : détails opt-in, jamais interactifs, taille réservée.
+   Le sprite (images de 256 px côte à côte) est posé en ligne par Mascot.astro : sans JS, la première image reste affichée.
+   page-motion.ts ne change que --wc-frame, le temps d'une courte séquence. */
+.wc-mascot {
+  display: block; flex: none; width: var(--wc-size, 112px); aspect-ratio: 1;
+  background: var(--wc-sprite) no-repeat; background-size: var(--wc-strip, 100%) 100%; background-position: var(--wc-frame, 0%) 0;
+  pointer-events: none; user-select: none; contain: layout paint;
+}
+.wc-ornament { display: block; height: auto; pointer-events: none; user-select: none; }
+@keyframes wc-ornament-pop { 40% { transform: translateY(-3px) rotate(-4deg); } 70% { transform: translateY(-1px) rotate(1deg); } }
+.wc-ornament[data-wc-playing] { animation: wc-ornament-pop 650ms ease-out 1; }

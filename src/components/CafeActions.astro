@@ -7,6 +7,7 @@
 // ou « Ajouter au carnet » (visite déclarée, sans position). Règles de visite inchangées : le serveur décide de la confirmation.
 // Fonctionne sans JS (formulaires + popover natif, visite alors déclarée) ; le script envoie en JSON et met l'état à jour sans recharger.
 import Icon from './Icon.astro';
+import Mascot from './Mascot.astro';
 import TabBar from './TabBar.astro';
 import ActionRow from './ActionRow.astro';
 import GoThere from './GoThere.astro';
@@ -91,8 +92,10 @@ const visitCount = state && state.visits > 0 ? `${state.visits} visite${state.vi
       ) : <p class="p-status">Garde la trace de tes cafés dans un carnet, c’est gratuit.</p>}
     </div>
     <div class="p-mascot" aria-hidden="true">
-      <img data-when="guest new" src="/brand/mascots/17-lookout.svg" alt="" width="256" height="256" loading="lazy" />
-      <img data-when="again declared done" src="/brand/mascots/07-check-in.svg" alt="" width="256" height="256" loading="lazy" />
+      <!-- Pas encore visité : le grain explore (une fois à l'apparition). Visité : grain au passeport, qui ne tamponne
+           qu'après une visite confirmée par le serveur (applyVisit), jamais au chargement. -->
+      <Mascot name="discover" data-when="guest new" />
+      <Mascot name="stamp" trigger="manual" data-when="again declared done" data-stamp-mascot />
     </div>
 
     <div class="p-cta" data-bar={barState} data-inline-cta>
@@ -228,6 +231,7 @@ const visitCount = state && state.visits > 0 ? `${state.visits} visite${state.vi
 
 <script>
   import { revealBadges } from '../scripts/sticker-reveal';
+  import { playMascot } from '../scripts/page-motion';
   const actions = document.querySelector<HTMLElement>('[data-cafe-actions]');
   document.querySelector<HTMLElement>('[popover][data-open]')?.showPopover();
 
@@ -290,7 +294,7 @@ const visitCount = state && state.visits > 0 ? `${state.visits} visite${state.vi
       bal.textContent = String(Number(bal.textContent) + r.woffees);
       pulse(bal.closest('a'));
     }
-    if (r.confirmed) showMoment();
+    if (r.confirmed) { showMoment(); playMascot(actions.querySelector('[data-stamp-mascot]')); }
     // D'abord « Tamponné ! », puis les stickers obtenus.
     if (r.newBadges.length) setTimeout(() => revealBadges(r.newBadges), r.confirmed ? MOMENT_MS : 0);
     // Sticker secret : sa carte attend la fin de la révélation classique.
@@ -402,7 +406,7 @@ const visitCount = state && state.visits > 0 ? `${state.visits} visite${state.vi
   .p-status { display: flex; align-items: center; gap: 6px; margin: 0; font: 600 var(--fs-sm)/1.35 var(--font-ui); }
   .p-status :global(.icon) { flex: none; }
   .p-mascot { display: grid; align-self: start; }
-  .p-mascot img { grid-area: 1 / 1; width: 100%; height: auto; }
+  .p-mascot > :global(.wc-mascot) { grid-area: 1 / 1; --wc-size: 100%; }
   .p-cta, .p-city, .p-rows { grid-column: 1 / -1; }
   .p-cta { display: grid; }
   .p-city { display: grid; gap: var(--s-2); }

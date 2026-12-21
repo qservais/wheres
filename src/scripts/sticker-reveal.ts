@@ -1,5 +1,6 @@
 // Révélation d'un sticker obtenu (badge ou achat) : le <dialog> de StickerReveal.astro, rempli depuis son JSON serveur.
 // Rien n'est écrit en dur ici : noms, images et woffees viennent de #sticker-meta.
+import { playMascot } from './page-motion';
 
 export type RevealItem = { id: string; name: string; img: string; delta: number };
 export type RevealMeta = Record<string, Omit<RevealItem, 'id'>>;
@@ -72,6 +73,7 @@ export function revealStickers(items: RevealItem[]): Promise<void> {
     }, { once: true });
     show();
     dlg.showModal();
+    playMascot(dlg.querySelector('[data-rv-mascot]')); // célébration : une fois par obtention réelle, pas à chaque sticker de la file
     q<HTMLElement>('[data-rv-next]').focus();
   });
 }

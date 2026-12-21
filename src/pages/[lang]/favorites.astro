@@ -3,6 +3,7 @@ import Icon from '../../components/Icon.astro';
 import { env } from 'cloudflare:workers';
 import Base from '../../layouts/Base.astro';
 import CafeCard from '../../components/CafeCard.astro';
+import Mascot from '../../components/Mascot.astro';
 import { requireUser } from '../../auth/guards';
 import { getDb } from '../../db/client';
 import { listPublishedCafes, type CafeSummary } from '../../domain/cafes';
@@ -40,7 +41,7 @@ const summary = (f: (typeof favs)[number]): CafeSummary => byId.get(f.cafeId) ??
 
     {favs.length === 0 ? (
       <div class="empty">
-        <img class="mascot" src="/brand/mascots/06-favorite.svg" alt="" width="256" height="256" loading="lazy" style="--mascot-size:144px" />
+        <Mascot name="favorite" class="empty-mascot" />
         <p><strong>Ta liste est vide.</strong> Touche «&nbsp;À visiter&nbsp;» sur la fiche d’un café pour le garder ici. Pratique quand un pote te souffle une adresse.</p>
         <a class="btn btn-cta" href={`/${lang}/belgique/liege/`}><Icon name="explore" size={20} />Parcourir Liège</a>
       </div>
@@ -68,7 +69,7 @@ const summary = (f: (typeof favs)[number]): CafeSummary => byId.get(f.cafeId) ??
   .sub { margin: var(--s-2) 0 0; color: var(--muted); font-weight: 600; }
   .closed-note { margin: var(--s-2) 0 0; }
   .empty { justify-items: stretch; text-align: left; }
-  .empty .mascot { justify-self: center; }
+  .empty-mascot { --wc-size: 144px; justify-self: center; }
   .empty .btn { width: 100%; min-height: 56px; }
   .list { list-style: none; margin: 0 calc(-1 * var(--gutter)); padding: 0; border-top: var(--rule); }
   .list li { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: stretch; border-bottom: var(--rule); }

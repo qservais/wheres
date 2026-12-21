@@ -1,0 +1,21 @@
+---
+// Badge éditorial d'un café (domain/cafe-badges) : picto décoratif + libellé visible. Ni sticker, ni récompense du passeport,
+// ni statut de visite (StatusChip), ni attribut (AttrChip).
+import { BADGE_LABEL, type CafeBadge } from '../domain/cafe-badges';
+
+interface Props { kind: CafeBadge }
+const { kind } = Astro.props;
+---
+<span class="cafe-badge" data-kind={kind}><img src={`/brand/badges/${kind}.svg`} alt="" width="20" height="20" />{BADGE_LABEL[kind]}</span>
+
+<style>
+  .cafe-badge {
+    display: inline-flex; align-items: center; gap: 6px; max-width: 100%; width: fit-content; min-height: 28px;
+    padding: 3px 8px 3px 5px; border: 1px solid var(--espresso); border-radius: 4px;
+    font: 750 var(--fs-xs, .8125rem)/1.2 var(--font-ui); background: var(--miel); color: var(--espresso);
+  }
+  .cafe-badge img { width: 20px; height: 20px; flex: none; object-fit: contain; }
+  .cafe-badge[data-kind='institution'] { background: var(--cobalt); color: var(--paper); border-color: var(--cobalt); }
+  .cafe-badge[data-kind='popular'] { background: var(--praline); }
+  @media (max-width: 480px) { .cafe-badge img { width: 18px; height: 18px; } }
+</style>

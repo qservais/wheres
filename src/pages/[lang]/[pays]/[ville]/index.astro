@@ -65,7 +65,7 @@ const seen = (list: { id: string }[]) => list.filter((c) => visited.has(c.id)).l
 const CITY_MAPS: Record<string, { src: string; alt: string }> = {
   liege: {
     src: '/brand/maps/liege-landscape.svg',
-    alt: 'Carte illustrée de Liège : la Meuse et la Dérivation, le Centre et le Perron, Hors-Château, Outremeuse, les Guillemins, la Boverie et le Longdoz. Repères stylisés, sans les cafés.',
+    alt: 'Carte illustrée de Liège : la Meuse, la Dérivation et l’Ourthe, le Centre et le Perron, Hors-Château, Outremeuse, les Guillemins, la Boverie et le Longdoz. Plan non à l’échelle, repères stylisés, sans les cafés.',
   },
 };
 const cityMap = CITY_MAPS[city.slug];
@@ -113,8 +113,7 @@ const plural = (n: number, w: string) => `${n} ${w}${n > 1 ? 's' : ''}`;
 
   {cityMap ? (
     <figure class="city-map">
-      <img src={cityMap.src} alt={cityMap.alt} width="1000" height="680" fetchpriority="high" decoding="async" />
-      <figcaption>Carte illustrée — non à l’échelle</figcaption>
+      <img src={cityMap.src} alt={cityMap.alt} width="1000" height="810" fetchpriority="high" decoding="async" />
     </figure>
   ) : (
     <div class="city-fallback" aria-hidden="true"><span>{city.nameFr}</span></div>

@@ -64,6 +64,13 @@
       "when": 1797842236049,
       "tag": "0008_secret_coffee_club",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "6",
+      "when": 1797851496105,
+      "tag": "0009_cafe_badges",
+      "breakpoints": true
     }
   ]
 }

@@ -37,9 +37,36 @@ export async function findDuplicates(db: Db, cafe: Cafe): Promise<Cafe[]> {
 export async function setCafeStatus(db: Db, ref: string, status: CafeStatus): Promise<Cafe> {
   if (!CAFE_STATUS.includes(status)) throw new OpsError(`Statut invalide : ${status} (${CAFE_STATUS.join(', ')})`);
   const cafe = await resolveCafe(db, ref);
-  await db.update(cafes).set({ status, updatedAt: new Date() }).where(eq(cafes.id, cafe.id));
+  const now = new Date();
+  // Première publication réelle (badge « Nouveau ! ») : posée une fois, jamais réécrite par une republication.
+  const guidePublishedAt = cafe.guidePublishedAt ?? (status === 'published' ? now : null);
+  await db.update(cafes).set({ status, guidePublishedAt, updatedAt: now }).where(eq(cafes.id, cafe.id));
   await logAudit(db, OPS_ACTOR, 'cafe.set_status', 'cafe', cafe.id, { from: cafe.status, to: status });
-  return { ...cafe, status };
+  return { ...cafe, status, guidePublishedAt };
+}
+
+// ── Badges éditoriaux ────────────────────────────────────────────────────────
+
+/** « Institution » : décision éditoriale manuelle, raison interne obligatoire (jamais affichée), journalisée. */
+export async function setInstitution(db: Db, ref: string, on: boolean, reason: string): Promise<Cafe> {
+  if (!reason.trim()) throw new OpsError('--reason est requis');
+  const cafe = await resolveCafe(db, ref);
+  const now = new Date();
+  const set = on ? { institutionAt: cafe.institutionAt ?? now, institutionReason: reason.trim() } : { institutionAt: null, institutionReason: null };
+  await db.update(cafes).set({ ...set, updatedAt: now }).where(eq(cafes.id, cafe.id));
+  await logAudit(db, OPS_ACTOR, on ? 'cafe.institution_set' : 'cafe.institution_unset', 'cafe', cafe.id, { reason: reason.trim() });
+  return { ...cafe, ...set };
+}
+
+/** Retire (ou rend) le badge calculé « Chouchou du coin » d'un café, sans toucher aux visites ni aux « j'aime ». */
+export async function suppressPopular(db: Db, ref: string, suppress: boolean, reason: string): Promise<Cafe> {
+  if (!reason.trim()) throw new OpsError('--reason est requis');
+  const cafe = await resolveCafe(db, ref);
+  const now = new Date();
+  const popularSuppressedAt = suppress ? cafe.popularSuppressedAt ?? now : null;
+  await db.update(cafes).set({ popularSuppressedAt, updatedAt: now }).where(eq(cafes.id, cafe.id));
+  await logAudit(db, OPS_ACTOR, suppress ? 'cafe.popular_suppress' : 'cafe.popular_restore', 'cafe', cafe.id, { reason: reason.trim() });
+  return { ...cafe, popularSuppressedAt };
 }
 
 export async function publishCafe(db: Db, ref: string, { force = false } = {}): Promise<Cafe> {

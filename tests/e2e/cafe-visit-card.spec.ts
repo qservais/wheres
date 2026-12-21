@@ -38,7 +38,7 @@ test('invité : CTA « J’y suis allé » vers la connexion avec retour, un seu
   await expect(card.getByRole('link', { name: "J'y suis allé" })).toHaveAttribute('href', `/fr/connexion/?next=${encodeURIComponent(FICHE)}`);
   await oneCta(page);
   // Mascotte 60–84 px contenue dans le bloc ; titre 20–24 px.
-  const [c, m] = await Promise.all([card.boundingBox(), card.locator('.p-mascot img:visible').boundingBox()]);
+  const [c, m] = await Promise.all([card.boundingBox(), card.locator('.p-mascot .wc-mascot:visible').boundingBox()]);
   expect(m!.x + m!.width).toBeLessThanOrEqual(c!.x + c!.width);
   expect(m!.width).toBeGreaterThanOrEqual(60);
   expect(m!.width).toBeLessThanOrEqual(84);
@@ -79,7 +79,7 @@ for (const [who, env] of [['jamais visité', 'CARD_COOKIE_NEW'], ['déjà visit�
       const card = page.locator('.passage');
       await expect(card.locator('.p-status:visible')).toHaveCount(1);
       if (who === 'jamais visité') await expect(card.locator('.p-status:visible')).toHaveText('Pas encore visité');
-      await expect(card.locator('.p-mascot img:visible')).toHaveAttribute('src', who === 'déjà visité' ? /07-check-in/ : /17-lookout/);
+      await expect(card.locator('.p-mascot .wc-mascot:visible')).toHaveAttribute('data-wc-mascot', who === 'déjà visité' ? 'stamp' : 'discover');
       await expect(page.locator('progress:visible')).toHaveCount(1);
       await expect(card.getByRole('link', { name: /Voir mon carnet/ })).toHaveAttribute('href', '/fr/passport/');
       await oneCta(page);

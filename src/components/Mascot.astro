@@ -1,0 +1,12 @@
+---
+// Mascotte animée du kit motion (styles : src/styles/motion.css ; lecture : src/scripts/page-motion.ts, monté par Base).
+// trigger : « enter » joue une fois à l'apparition, « idle » de temps en temps (~15 s, une seule à la fois),
+// « manual » seulement après un vrai succès (playMascot). Décorative : aria-hidden, aucun clic, taille réservée.
+import { MOTIONS, type MotionName } from '../scripts/page-motion';
+
+interface Props { name: MotionName; trigger?: 'enter' | 'idle' | 'manual'; class?: string; [attr: `data-${string}`]: unknown }
+const { name, trigger = 'enter', class: cls, ...rest } = Astro.props;
+const m = MOTIONS[name];
+---
+<span class:list={['wc-mascot', cls]} data-wc-mascot={name} data-wc-trigger={trigger} aria-hidden="true"
+  style={`--wc-sprite:url(/brand/motion/${m.file});--wc-strip:${m.frames * 100}%`} {...rest}></span>

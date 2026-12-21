@@ -6,6 +6,7 @@ import Base from '../../layouts/Base.astro';
 import CafeCard from '../../components/CafeCard.astro';
 import Scribble from '../../components/Scribble.astro';
 import Intro from '../../components/Intro.astro';
+import Mascot from '../../components/Mascot.astro';
 import { getDb } from '../../db/client';
 import { enviesFor, listCities, listPublishedCafes } from '../../domain/cafes';
 import { isPublishedLang } from '../../lib/i18n';
@@ -43,9 +44,9 @@ const shownCities = cities.filter((c) => count(c.slug) > 0);
     <div class="hero-txt">
       <div class="hero-top">
         <h1 id="hero-title">Trouve ton prochain café préféré.</h1>
-        <img class="mascot hero-mascot" src="/brand/mascots/01-discover.svg" alt="" width="256" height="256" />
+        <Mascot name="discover" class="hero-mascot" />
       </div>
-      <div class="h1-mark"><Scribble kind="underline" delay={0.6} /></div>
+      <div class="h1-mark"><Scribble kind="underline" delay={0.6} /><img class="wc-ornament hero-trail" src="/brand/ornaments/trail.svg" alt="" width="128" height="80" data-wc-motion="accent" aria-hidden="true" /></div>
       <p class="lede">Les adresses où l’on boit bien, ville par ville. Et un passeport pour collectionner tes visites, tampon après tampon.</p>
 
       <form class="search" action={`/${lang}/explore/`} method="get" role="search" aria-label="Chercher une ville ou un café">
@@ -66,10 +67,10 @@ const shownCities = cities.filter((c) => count(c.slug) > 0);
 
     {liege && (
       <a class="hero-map" href={cityHref}>
-        <img src="/brand/maps/liege-landscape.svg" alt="" width="1000" height="680" fetchpriority="high" decoding="async" />
+        <img src="/brand/maps/liege-landscape.svg" alt="" width="1000" height="810" fetchpriority="high" decoding="async" />
         <span class="hero-map-txt">
           <span class="hero-map-name">Le guide de {liege.nameFr}</span>
-          <span>{count('liege')} cafés sélectionnés · carte illustrée, non à l’échelle</span>
+          <span>{count('liege')} cafés sélectionnés</span>
         </span>
         <Icon name="arrow-right" size={24} />
       </a>
@@ -92,7 +93,7 @@ const shownCities = cities.filter((c) => count(c.slug) > 0);
           <li>
             <a class="city" href={`/${lang}/${c.countrySlug}/${c.slug}/`}>
               {c.slug === 'liege'
-                ? <img src="/brand/maps/liege-thumbnail.svg" alt="" width="360" height="260" loading="lazy" decoding="async" />
+                ? <img src="/brand/maps/liege-thumbnail.svg" alt="" width="360" height="292" loading="lazy" decoding="async" />
                 : <span class="city-blank" aria-hidden="true"></span>}
               <span class="city-txt">
                 <span class="city-name">{c.nameFr}</span>
@@ -103,6 +104,12 @@ const shownCities = cities.filter((c) => count(c.slug) > 0);
           </li>
         ))}
       </ul>
+      {shownCities.length === 1 && (
+        <div class="city-walk" aria-hidden="true">
+          <img class="wc-ornament" src="/brand/ornaments/bean-trail.svg" alt="" width="128" height="80" />
+          <Mascot name="walk" trigger="idle" />
+        </div>
+      )}
     </section>
   )}
 
@@ -162,7 +169,13 @@ const shownCities = cities.filter((c) => count(c.slug) > 0);
   .hero { display: grid; gap: var(--s-5); padding-top: var(--s-5); }
   .hero-txt { min-width: 0; }
   .hero-top { display: flex; align-items: flex-end; gap: var(--s-3); }
-  .hero-mascot { --mascot-size: clamp(80px, 22vw, 140px); margin-bottom: -.25rem; }
+  .hero-mascot { --wc-size: clamp(80px, 22vw, 140px); margin-bottom: -.25rem; }
+  /* Sous 360 px, le grain coupait « PROCHAIN » : le titre passe d'abord. */
+  @media (max-width: 22.49rem) { .hero-mascot { display: none; } }
+  /* Piste pointillée (kit) au bout du soulignement, desktop seulement : sur mobile, la recherche passe d'abord. */
+  .h1-mark { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--s-3); }
+  .hero-trail { display: none; width: 88px; margin-top: -.75rem; }
+  @media (min-width: 64rem) { .hero-trail { display: block; } }
   .hero h1 { flex: 1; min-width: 0; font-size: var(--fs-hero); line-height: 1.02; padding-top: .1em; }
   .hero h1 { animation: slam .7s var(--ease-out) both; }
   @keyframes slam { from { clip-path: inset(0 0 100% 0); translate: 0 .4em; } to { clip-path: inset(0 0 -10% 0); } }
@@ -210,10 +223,18 @@ const shownCities = cities.filter((c) => count(c.slug) > 0);
   /* Villes du guide : la carte illustrée (kit) à la place d'une photo ; nom et compte en HTML. 2–3 colonnes. */
   .city-sec { margin-top: var(--s-6); }
   .city-sec h2 { font-size: var(--fs-xl); }
+  /* Une seule ville : à droite de sa carte, quelques empreintes et le grain qui marche (desktop). Rien sur mobile. */
+  .city-walk { display: none; }
+  @media (min-width: 64rem) {
+    .city-sec:has(.city-walk) { display: grid; grid-template-columns: minmax(17rem, 22rem) 1fr; column-gap: var(--s-6); align-items: end; }
+    .city-sec:has(.city-walk) > :global(:first-child) { grid-column: 1 / -1; }
+    .city-walk { display: flex; align-items: flex-end; gap: var(--s-2); padding-bottom: var(--s-3); }
+    .city-walk .wc-ornament { width: 128px; opacity: .55; }
+  }
   .cities { list-style: none; margin: var(--s-4) 0 0; padding: 0; display: grid; gap: var(--s-4); grid-template-columns: repeat(auto-fill, minmax(min(100%, 17rem), 1fr)); }
   .cities li { display: grid; }
   .city { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: var(--s-2) var(--s-3); padding: var(--s-3); border: var(--rule); background: var(--paper-hi); color: var(--ink); text-decoration: none; }
-  .city img, .city-blank { grid-column: 1 / -1; display: block; width: 100%; height: auto; aspect-ratio: 360 / 260; border: var(--rule); }
+  .city img, .city-blank { grid-column: 1 / -1; display: block; width: 100%; height: auto; aspect-ratio: 360 / 292; object-fit: contain; border: var(--rule); }
   .city-blank { background: var(--paper); }
   @media (hover: hover) { .city:hover { background: color-mix(in oklab, var(--ink) 7%, var(--paper-hi)); } }
   .city-txt { display: grid; }

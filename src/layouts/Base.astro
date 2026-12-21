@@ -1,6 +1,7 @@
 ---
 import Icon from '../components/Icon.astro';
 import '../styles/tokens.css';
+import '../styles/motion.css';
 import { env } from 'cloudflare:workers';
 import TabBar from '../components/TabBar.astro';
 import AppFooter from '../components/AppFooter.astro';
@@ -101,6 +102,13 @@ const og = new URL(ogImage ?? '/brand/og-default.png', Astro.site).href; // repl
     {tabbar && <TabBar lang={lang} />}
     {user && <StickerReveal lang={lang} />}
     {user && <SecretReveal lang={lang} unseen={secretsUnseen} />}
+    <script>
+      // Mascottes animées (kit motion) : un contrôleur par page, détruit au départ, remonté au retour depuis le bfcache.
+      import { mountPageMotion } from '../scripts/page-motion';
+      let motion = mountPageMotion();
+      addEventListener('pagehide', () => motion.destroy());
+      addEventListener('pageshow', (e) => { if (e.persisted) motion = mountPageMotion(); });
+    </script>
     <template id="heart-tpl"><span class="swap"><Icon name="heart" size={20} class="off" /><Icon name="heart-filled" size={20} class="on" /></span></template>
     <script>
       // Likes sans compte : un seul GET pour tous les compteurs de la page, puis interrupteur optimiste.

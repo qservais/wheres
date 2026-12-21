@@ -4,6 +4,7 @@ import { env } from 'cloudflare:workers';
 import Base from '../../layouts/Base.astro';
 import CafeCard from '../../components/CafeCard.astro';
 import Filters from '../../components/Filters.astro';
+import Mascot from '../../components/Mascot.astro';
 import { getDb } from '../../db/client';
 import { fold, listCities, listPublishedCafes } from '../../domain/cafes';
 import { listFavorites, listVisits } from '../../domain/collection';
@@ -89,8 +90,8 @@ const plural = (n: number) => `${n} café${n > 1 ? 's' : ''}`;
       ))}
     </ol>
     <div class="empty" data-empty hidden={shown > 0}>
-      <img class="mascot" src="/brand/mascots/04-nearby.svg" alt="" width="256" height="256" loading="lazy" style="--mascot-size:112px" />
-      <p><strong>Aucun café ne correspond.</strong> Enlève un filtre ou change ta recherche.</p>
+      <Mascot name="orient" class="empty-mascot" />
+      <p><strong>Aucun café ne correspond.</strong> Enlève un filtre, ou cherche autrement : le nom d’une rue, d’un quartier ou une partie du nom suffit.</p>
       <a class="btn" href={`/${lang}/explore/`} data-clear-all>Effacer les filtres</a>
     </div>
   </div>
@@ -125,7 +126,8 @@ const plural = (n: number) => `${n} café${n > 1 ? 's' : ''}`;
   .results li[hidden] { display: none; }
   .empty { display: grid; justify-items: start; gap: var(--s-3); margin-top: var(--s-5); }
   .empty[hidden] { display: none; }
-  .empty p { margin: 0; }
+  .empty p { margin: 0; max-width: 46ch; }
+  .empty-mascot { --wc-size: 112px; }
 
   /* Tablette et desktop : vraie grille de cartes, chacune possède son contour, l'écart sépare. */
   @media (min-width: 48rem) {
