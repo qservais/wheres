@@ -100,3 +100,43 @@ test.describe('sans JavaScript', () => {
     await expect(page.locator('#releve')).toBeInViewport();
   });
 });
+
+test.describe('harmonisation : visas, identité, journal', () => {
+  test('intercalaire ouvert : aria-current et souligné (pas la couleur seule)', async ({ page }) => {
+    await page.goto('/fr/passport/#visas');
+    const tab = tabs(page).filter({ hasText: 'Visas' });
+    await expect(tab).toHaveAttribute('aria-current', 'true');
+    expect(await tab.evaluate((el) => getComputedStyle(el).textDecorationLine)).toContain('underline');
+  });
+
+  test('visa : cachet du kit, vraie progression, plus de « W? » ni de titre répété', async ({ page }) => {
+    await page.goto('/fr/passport/#visas');
+    const visa = page.locator('.visa').first();
+    await expect(visa.locator('img.visa-stamp')).toHaveAttribute('src', /\/brand\/stamps\/visa-/);
+    await expect(visa.locator('progress')).toHaveCount(1);
+    await expect(visa.getByRole('link', { name: /^Explorer / })).toBeVisible();
+    await expect(page.locator('#visas .next')).toHaveCount(0);
+  });
+
+  test('identité : cachet membre, plus de « VALIDÉ », actions profil et collection', async ({ page }) => {
+    await page.goto('/fr/passport/#identite');
+    await expect(page.locator('#identite')).not.toContainText('VALIDÉ');
+    await expect(page.locator('#identite .id-seal svg')).toHaveCount(1);
+    await expect(page.locator('#identite').getByRole('link', { name: /Modifier mon profil/ })).toHaveAttribute('href', '/fr/profil/');
+    await expect(page.locator('#identite').getByRole('link', { name: /Voir ma collection/ })).toHaveAttribute('href', '#planche');
+  });
+
+  test('journal : cadres du kit, dates en <time>, date inconnue sans datetime', async ({ page }) => {
+    await page.goto('/fr/passport/#historique');
+    const stamps = page.locator('#historique .vstamp');
+    const n = await stamps.count();
+    test.skip(n === 0, 'compte sans visite');
+    for (let i = 0; i < n; i++) {
+      const s = stamps.nth(i);
+      await expect(s.locator('img')).toHaveAttribute('src', /\/brand\/stamps\/(0\d|10|1[12])-[a-z-]+\.svg$/);
+      if (await s.locator('time').count()) await expect(s.locator('time')).toHaveAttribute('datetime', /^\d{4}-\d{2}(-\d{2})?$/);
+      else await expect(s).toHaveText(/DATE\s+INCONNUE/);
+      expect(parseFloat(await s.locator('.vdate span').last().evaluate((el) => getComputedStyle(el).fontSize))).toBeGreaterThanOrEqual(14);
+    }
+  });
+});

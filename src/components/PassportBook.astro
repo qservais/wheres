@@ -37,7 +37,12 @@ const html = await Promise.all(pages.map((p) => Astro.slots.render(p.id)));
   .miel { --c: var(--miel); }
   .praline { --c: var(--praline); }
   .cobalt { --c: var(--cobalt); color: var(--paper); }
-  .tab[aria-current] { translate: 4px 0; box-shadow: none; }
+  /* Onglet ouvert : il sort davantage, cerné d'un filet Espresso, libellé souligné (forme + texte, pas la couleur seule). */
+  .tab[aria-current] {
+    translate: 4px 0; box-shadow: none; outline: 2px solid var(--espresso); outline-offset: -2px;
+    text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 3px;
+  }
+  .tab[aria-current]:focus-visible { outline: 3px solid var(--espresso); outline-offset: 2px; }
   :global(.is-book) .tab:not([aria-current]) { translate: -3px 0; }
   .tab:focus-visible { outline-offset: 2px; }
 
