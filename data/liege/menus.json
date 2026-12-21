@@ -2240,5 +2240,257 @@
     ]
    }
   ]
+ },
+ "mapa": {
+  "source_url": "https://chezmapa.be/",
+  "source_type": "carte officielle (photo transmise par Quentin)",
+  "retrieved_at": "2026-12-21",
+  "sections": [
+   {
+    "name": "Petits-déjeuners",
+    "items": [
+     {
+      "name": "Croissant / pain au chocolat",
+      "price": 1.8,
+      "note": null
+     },
+     {
+      "name": "Pain perdu nature",
+      "price": 10,
+      "note": "garni de fruits de saison"
+     },
+     {
+      "name": "Pain perdu au sirop d'agave",
+      "price": 10,
+      "note": "garni de fruits de saison"
+     },
+     {
+      "name": "Pain perdu au beurre de cacahuète",
+      "price": 10,
+      "note": "garni de fruits de saison"
+     },
+     {
+      "name": "Petit-déjeuner sucré",
+      "price": 10,
+      "note": "croissant ou pain au chocolat, jus Jusré, boisson chaude"
+     },
+     {
+      "name": "Petit-déjeuner salé",
+      "price": 10,
+      "note": "œuf, jambon, salade, pain, boisson chaude"
+     }
+    ]
+   },
+   {
+    "name": "Sandwichs",
+    "items": [
+     {
+      "name": "Le « Creamy Chicken »",
+      "price": 8.5,
+      "note": "poulet, sauce tahini, oignons rouges, persil, cornichons, romaine"
+     },
+     {
+      "name": "Le Mapa",
+      "price": 8.5,
+      "note": "boulettes maison, sauce tartare maison, œufs durs, oignons rouges, roquette"
+     },
+     {
+      "name": "Le HEC",
+      "price": 8.5,
+      "note": "polpette maison, sauce tomate, pignons, parmesan, aubergine, roquette"
+     },
+     {
+      "name": "Club sandwich",
+      "price": 8.5,
+      "note": "comté, jambon cuit, mayonnaise, tomates, œuf, cornichons, salade"
+     },
+     {
+      "name": "Le Saint-Gilles",
+      "price": 8.5,
+      "note": "thon mayo, oignons rouges, citron vert, anchois, persil"
+     },
+     {
+      "name": "Le sandwich du Sud",
+      "price": 8.5,
+      "note": "poulet sauté, bananes plantains, tomates, oignons rouges, poivrons"
+     },
+     {
+      "name": "Menu étudiant",
+      "price": 8,
+      "note": "un sandwich avec un soft ou une eau"
+     }
+    ]
+   },
+   {
+    "name": "Salades, soupe, desserts",
+    "items": [
+     {
+      "name": "Salade du jour",
+      "price": 10,
+      "note": "deux salades maison au choix"
+     },
+     {
+      "name": "Soupe du jour",
+      "price": 4,
+      "note": null
+     },
+     {
+      "name": "Classic cookie",
+      "price": 2.5,
+      "note": null
+     },
+     {
+      "name": "Special cookie",
+      "price": 2.8,
+      "note": null
+     }
+    ]
+   },
+   {
+    "name": "Cafés",
+    "items": [
+     {
+      "name": "Espresso",
+      "price": 2.8,
+      "note": null
+     },
+     {
+      "name": "Espresso macchiato",
+      "price": 3.5,
+      "note": null
+     },
+     {
+      "name": "Café",
+      "price": 3.5,
+      "note": null
+     },
+     {
+      "name": "Lungo",
+      "price": 3.9,
+      "note": null
+     },
+     {
+      "name": "Déca",
+      "price": 3.5,
+      "note": null
+     },
+     {
+      "name": "Cappuccino",
+      "price": 3.5,
+      "note": null
+     },
+     {
+      "name": "Latte macchiato",
+      "price": 4.5,
+      "note": null
+     },
+     {
+      "name": "Hot chocolate",
+      "price": 4.5,
+      "note": null
+     },
+     {
+      "name": "Matcha latte",
+      "price": 6.5,
+      "note": null
+     },
+     {
+      "name": "Matcha latte vanille",
+      "price": 6.5,
+      "note": null
+     },
+     {
+      "name": "Supplément lait végétal, déca, crème, sirop ou extra shot",
+      "price": 0.5,
+      "note": null
+     }
+    ]
+   },
+   {
+    "name": "Boissons froides",
+    "items": [
+     {
+      "name": "Freddo espresso",
+      "price": 3.5,
+      "note": "double espresso glacé"
+     },
+     {
+      "name": "Iced americano",
+      "price": 3.5,
+      "note": null
+     },
+     {
+      "name": "Iced cappuccino",
+      "price": 4,
+      "note": null
+     },
+     {
+      "name": "Iced chai",
+      "price": 5,
+      "note": null
+     },
+     {
+      "name": "Iced latte",
+      "price": 4.5,
+      "note": "arôme vanille ou caramel +0,5 €"
+     },
+     {
+      "name": "Iced matcha latte",
+      "price": 6.5,
+      "note": null
+     },
+     {
+      "name": "Limonade maison",
+      "price": 3.5,
+      "note": "gingembre et citron"
+     },
+     {
+      "name": "Jus Jusré",
+      "price": 3.5,
+      "note": "orange ; carottes-pomme-orange-curcuma 3,55 €"
+     },
+     {
+      "name": "Kombucha",
+      "price": 3.5,
+      "note": "pêche, églantier, hibiscus"
+     }
+    ]
+   },
+   {
+    "name": "Thé, softs, bières, vin",
+    "items": [
+     {
+      "name": "Thé Dammann",
+      "price": 4.5,
+      "note": null
+     },
+     {
+      "name": "Softs",
+      "price": 2.5,
+      "note": "Spa, Pepsi ; Paola 3,5 € ; Ice Tea Green 3 €"
+     },
+     {
+      "name": "Jupiler",
+      "price": 2.5,
+      "note": null
+     },
+     {
+      "name": "Smash Original",
+      "price": 5.2,
+      "note": null
+     },
+     {
+      "name": "Curtius",
+      "price": 5.5,
+      "note": null
+     },
+     {
+      "name": "Verre de vin du patron",
+      "price": 4,
+      "note": null
+     }
+    ]
+   }
+  ]
  }
 }
