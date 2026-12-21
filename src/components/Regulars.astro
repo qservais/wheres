@@ -35,7 +35,7 @@ const ord = (n: number) => (n === 1 ? '1er' : `${n}e`);
     <p class="me">
       {me.rank
         ? <><strong>Toi : {days(me.days)}, {ord(me.rank)}{total > 1 || !me.profilePublic ? ` sur ${total + (me.profilePublic ? 0 : 1)}` : ''}</strong></>
-        : <strong>Toi : aucune visite confirmée ici. Pour l’instant.</strong>}
+        : <strong>Toi : aucune visite confirmée ici.</strong>}
       {me.rank && !me.profilePublic && <> Ton profil est privé. <a href="/fr/profil/#public">Rends-le public</a> pour entrer au classement.</>}
     </p>
   )}

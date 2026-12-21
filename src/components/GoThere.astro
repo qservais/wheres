@@ -2,12 +2,13 @@
 // « Y aller » : un menu (popover natif) vers l'app d'itinéraire de son choix. Que des liens, aucune clé, rien de stocké.
 // Le popover se ferme seul avec Échap ou un toucher à l'extérieur ; le script ajoute le retour arrière.
 import { directionsLinks } from '../lib/directions';
-interface Props { lat: number; lon: number; name: string }
-const { lat, lon, name } = Astro.props;
-const id = `go-${crypto.randomUUID().slice(0, 8)}`;
+import Icon from './Icon.astro';
+// id facultatif : une autre commande (ligne « Itinéraire » de la fiche) peut ouvrir le même menu.
+interface Props { lat: number; lon: number; name: string; id?: string }
+const { lat, lon, name, id = `go-${crypto.randomUUID().slice(0, 8)}` } = Astro.props;
 ---
 <div class="go-there">
-  <button type="button" class="go-there-btn" popovertarget={id}>Y aller <span aria-hidden="true">→</span></button>
+  <button type="button" class="go-there-btn" popovertarget={id}><Icon name="route" size={20} />Y aller</button>
   <div class="go-there-menu" id={id} popover role="dialog" aria-label={`Itinéraire vers ${name}`}>
     <p class="go-there-title">Y aller avec…</p>
     <ul role="list">

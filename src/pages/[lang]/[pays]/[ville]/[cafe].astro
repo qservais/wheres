@@ -8,7 +8,6 @@ import CafeCard from '../../../../components/CafeCard.astro';
 import CafeFacts from '../../../../components/CafeFacts.astro';
 import ClaimLink from '../../../../components/ClaimLink.astro';
 import GooglePlaceBlock from '../../../../components/GooglePlaceBlock.astro';
-import GoThere from '../../../../components/GoThere.astro';
 import PhotoCredit from '../../../../components/PhotoCredit.astro';
 import Regulars from '../../../../components/Regulars.astro';
 import Reviews from '../../../../components/Reviews.astro';
@@ -41,6 +40,7 @@ const host = (u: string) => u.replace(/^https?:\/\/(www\.)?/, '').split('/')[0];
 const meters = (m: number) => (m < 1000 ? `${Math.round(m / 10) * 10}\u00A0m` : `${(m / 1000).toFixed(1).replace('.', ',')}\u00A0km`);
 const description = (cafe.editorialFr ?? `${cafe.name}, ${cafe.address}, ${city.nameFr}.`).slice(0, 155);
 const tags = cafe.tags.slice(0, 3).map(tagLabel);
+const goId = `go-${cafe.slug}`; // menu « Y aller », ouvert aussi par la ligne Itinéraire
 const sources = [...new Map(cafe.sources.map((s) => [s.url, s])).values()];
 const tones = ['miel', 'tomate', 'praline', 'ink'] as const;
 const tone = tones[[...cafe.slug].reduce((n, ch) => n + ch.charCodeAt(0), 0) % tones.length]; // même aplat que la carte
@@ -96,7 +96,6 @@ const sourceLabel = (t: string) => t.replace(/\s*\(.*\)$/, '').replace('openstre
         <span class="like" data-like-slot data-cafe-id={cafe.id} data-cafe-name={cafe.name}></span>
         {margin && <p class="h-note" aria-hidden="true"><Scribble kind="arrow-left" class="h-arrow" delay={0.5} /><span class="hand">{margin}</span></p>}
         <p class="addr">{cafe.address}</p>
-        <GoThere lat={cafe.lat} lon={cafe.lon} name={cafe.name} />
         {tags.length > 0 && <ul class="tags" aria-label="Repères">{tags.map((t) => <li>{t}</li>)}</ul>}
       </header>
 
@@ -104,13 +103,13 @@ const sourceLabel = (t: string) => t.replace(/\s*\(.*\)$/, '').replace('openstre
       {cafe.status === 'closed' && <p class="banner wrap" role="status"><Icon name="door" size={20} /><span><strong>Définitivement fermé.</strong> Cette fiche reste en ligne pour mémoire.</span></p>}
 
       <div class="actions wrap">
-        <CafeActions cafeId={cafe.id} cafeSlug={cafe.slug} next={path} city={{ slug: city.slug, name: city.nameFr, country: city.countryName }} progress={progress} />
+        <CafeActions cafeId={cafe.id} cafeSlug={cafe.slug} next={path} city={{ slug: city.slug, name: city.nameFr, country: city.countryName }} progress={progress} go={{ id: goId, lat: cafe.lat, lon: cafe.lon, name: cafe.name }} />
       </div>
 
       <!-- Ordre : d'abord le pratique (infos, horaires, spécialités, carte), puis la rédaction, puis la communauté. -->
       <section class="block wrap" aria-labelledby="infos">
         <SectionLabel id="infos" class="unveil" text="Infos pratiques" />
-        <CafeFacts cafe={cafe} />
+        <CafeFacts cafe={cafe} goId={goId} />
       </section>
 
       <div class="wrap"><GooglePlaceBlock placeId={cafe.placeId} /></div>

@@ -1,10 +1,16 @@
 ---
-// Actions de la fiche café : « À visiter » (favori) et « J'y suis allé » (feuille de visite).
-// État lu côté serveur : visite du jour confirmée → « Tamponné aujourd'hui ✓ » ; déclarée → « Confirmer sur place » ;
-// visité un autre jour → « J'y suis retourné » ; « À visiter » disparaît dès la première visite.
+// Actions de la fiche café : « Y aller » | « À visiter » (favori), carte « Mon passage ici » et barre d'actions fixe.
+// Règle : l'action principale (J'y suis allé / retourné, Confirmer sur place) vit UNIQUEMENT dans la barre fixe,
+// toujours présente sur la fiche ; la carte montre l'état, le compteur, la ville et les actions secondaires (testé en e2e).
+// État lu côté serveur : visite du jour confirmée → « Tamponné aujourd'hui » ; déclarée → « Confirmer sur place » ;
+// visité un autre jour → « J'y suis retourné ».
 // Fonctionne sans JS (formulaires + popover natif) ; le script lit la position une fois, envoie en JSON et met la barre à jour sans recharger.
 import Icon from './Icon.astro';
 import TabBar from './TabBar.astro';
+import ActionRow from './ActionRow.astro';
+import GoThere from './GoThere.astro';
+import Progress from './Progress.astro';
+import StatusChip, { type VisitStatus } from './StatusChip.astro';
 import { env } from 'cloudflare:workers';
 import { getDb } from '../db/client';
 import CityComplete from './CityComplete.astro';
@@ -17,8 +23,10 @@ interface Props {
   cafeId: string; cafeSlug: string; next: string; city: { slug: string; name: string; country: string };
   /** Carnet de la ville (« Liège 3/38 »), null sans liste de référence ou sans compte. */
   progress?: { visited: number; total: number } | null;
+  /** « Y aller » : coordonnées et id du menu (partagé avec la ligne Itinéraire des infos pratiques). */
+  go: { id: string; lat: number; lon: number; name: string };
 }
-const { cafeId, cafeSlug, next, city, progress = null } = Astro.props;
+const { cafeId, cafeSlug, next, city, progress = null, go } = Astro.props;
 const user = Astro.locals.user;
 const db = getDb(env);
 const state = user ? await cafeUserState(db, user.id, cafeId) : null;
@@ -30,44 +38,78 @@ const flash = Astro.url.searchParams.get('visite');
 const earned = Number(Astro.url.searchParams.get('woffees')) || 0;
 const cityDone = (Astro.url.searchParams.get('timbres') ?? '').split(',').includes(`local-legend:${city.slug}`);
 const sheetId = `visite-${cafeSlug}`;
-const confirmId = `confirmer-${cafeSlug}`; // le bouton du bloc « Mon passage ici » soumet ce formulaire de la barre
-const todayVisit = user ? await db.select({ c: visits.confirmation }).from(visits)
-  .where(and(eq(visits.userId, user.id), eq(visits.cafeId, cafeId), eq(visits.visitedOn, today), isNull(visits.retro))).get() : undefined; // un souvenir n'est pas la visite du jour
+const confirmId = `confirmer-${cafeSlug}`;
+const mine = user && state && state.visits > 0
+  ? await db.select({ c: visits.confirmation, retro: visits.retro, on: visits.visitedOn }).from(visits)
+    .where(and(eq(visits.userId, user.id), eq(visits.cafeId, cafeId))).all()
+  : [];
+const todayVisit = mine.find((v) => v.on === today && !v.retro); // un souvenir n'est pas la visite du jour
+// Statut affiché = celui de la donnée : une visite confirmée l'emporte, puis déclarée, sinon souvenir.
+const pastStatus: VisitStatus = mine.some((v) => v.c === 'confirmed') ? 'confirmed' : mine.some((v) => !v.retro) ? 'declared' : mine.length ? 'souvenir' : 'declared';
+const pastLabel = { confirmed: 'Visite confirmée', declared: 'Visite déclarée', souvenir: 'Souvenir' }[pastStatus as 'confirmed' | 'declared' | 'souvenir'];
 const pastId = `souvenir-${cafeSlug}`;
 const thisMonth = today.slice(0, 7);
 const souvenir = Astro.url.searchParams.has('souvenirs') ? { added: Number(Astro.url.searchParams.get('souvenirs')) || 0, woffees: earned } : null;
 const momentSrc = stickerSrc(stickerById(CONFIRMED_VISIT_STICKER)); // « Tamponné ! » : moment de succès, pas un badge
 const barState = todayVisit ? (todayVisit.c === 'confirmed' ? 'done' : 'declared') : state && state.visits > 0 ? 'again' : 'new';
+const left = progress ? progress.total - progress.visited : 0;
 ---
 <div class="cafe-actions" data-cafe-actions data-moment-src={momentSrc}>
   {flash === 'confirmed' && <img class="moment" data-moment src={momentSrc} alt="" width="240" height="240" />}
 
-  <!-- « Mon passage ici » : l'état de la visite, l'action suivante, le carnet de la ville et le passeport, au même endroit.
+  <div class="duo">
+    <GoThere id={go.id} lat={go.lat} lon={go.lon} name={go.name} />
+    {user ? (
+      <form method="post" action="/api/favorites/" data-fav>
+        <input type="hidden" name="cafeId" value={cafeId} />
+        <input type="hidden" name="next" value={next} />
+        <button type="submit" class="duo-btn fav" aria-pressed={state?.favorite ? 'true' : 'false'}>
+          <span class="swap"><Icon name="bookmark" size={20} class="off" /><Icon name="bookmark-filled" size={20} class="on" /></span>
+          <span class="off">À visiter</span><span class="on">Enregistré</span>
+        </button>
+      </form>
+    ) : (
+      <a class="duo-btn" href={login}><Icon name="bookmark" size={20} />À visiter</a>
+    )}
+  </div>
+
+  <!-- VisitCard « Mon passage ici » : état (donnée stockée), compteur, carnet de la ville et actions secondaires.
        Les lignes suivent l'état de la barre ([data-bar]) en CSS : le script ne touche que la barre. -->
   {user ? (
     <section class="passage" aria-labelledby={`passage-${cafeSlug}`}>
-      <h2 id={`passage-${cafeSlug}`}>Mon passage ici</h2>
-      <img class="p-mascot" data-when="again declared done" src="/brand/mascots/07-check-in.svg" alt="" width="256" height="256" loading="lazy" />
-      <p class="p-state" data-when="new"><Icon name="stamp" size={20} />Pas encore de visite ici. Le comptoir t’attend.</p>
-      <p class="p-state" data-when="again"><Icon name="check-circle" size={20} /><span>{state && state.visits > 0
-        ? <span>Déjà consigné {state.visits === 1 ? 'une fois' : `${state.visits} fois`} dans <a href="/fr/passport/#historique">ton passeport</a>.</span>
-        : 'Visite ajoutée à ton passeport.'}</span></p>
-      <p class="p-state" data-when="declared"><Icon name="stamp" size={20} /><span>Visite déclarée aujourd’hui<small>Repasse la confirmer sur place pour le classement.</small></span></p>
-      <p class="p-state" data-when="done"><Icon name="check-circle" size={20} />Tamponné aujourd'hui</p>
-      <div class="p-next">
-        <button type="submit" form={confirmId} class="btn btn-cta" data-when="declared"><Icon name="locate" size={20} />Confirmer sur place</button>
-        <button type="button" class="past-link" popovertarget={pastId} data-when="new again">Déjà venu avant ?</button>
+      <div class="p-head">
+        <h2 id={`passage-${cafeSlug}`}>Mon passage ici</h2>
+        <div class="p-state" data-when="new"><StatusChip status="not-visited" /><p>Le comptoir t’attend.</p></div>
+        <div class="p-state" data-when="again"><StatusChip status={pastStatus} label={pastLabel} /><p>{state && state.visits > 0
+          ? `${state.visits} visite${state.visits > 1 ? 's' : ''} dans ton passeport.`
+          : 'Visite ajoutée à ton passeport.'}</p></div>
+        <div class="p-state" data-when="declared"><StatusChip status="declared" label="Déclarée aujourd’hui" /><p>Confirme-la sur place avec la barre en bas, pour le classement.</p></div>
+        <div class="p-state" data-when="done"><StatusChip status="confirmed" label="Tamponné aujourd’hui" /><p>Présence confirmée, elle compte au classement.</p></div>
+      </div>
+      <div class="p-mascot" aria-hidden="true">
+        <img data-when="new" src="/brand/mascots/17-lookout.svg" alt="" width="256" height="256" loading="lazy" />
+        <img data-when="again declared done" src="/brand/mascots/07-check-in.svg" alt="" width="256" height="256" loading="lazy" />
       </div>
       {progress && (
         <div class="p-city" data-city-progress>
-          <p>Ce café compte pour ton carnet : <strong>{city.name} {progress.visited}/{progress.total}</strong></p>
-          <span class="meter" aria-hidden="true"><span style={`width:${Math.round((100 * progress.visited) / Math.max(progress.total, 1))}%`}></span></span>
+          <Progress label={`Carnet de ${city.name}`} value={progress.visited} max={progress.total}
+            hint={left > 0 ? `${left} café${left > 1 ? 's' : ''} encore à explorer.` : 'Carnet de la ville complet.'} />
         </div>
       )}
-      <a class="p-pp" href="/fr/passport/" data-when="again declared done"><Icon name="passport" size={20} />Mon passeport</a>
+      <div class="p-rows">
+        <ActionRow icon="passport" title="Mon passeport" desc="Retrouver mes visites" href="/fr/passport/" />
+        <ActionRow icon="history" title="Déjà venu avant ?" desc="Ajouter un passage passé" popovertarget={pastId} data-when="new again" />
+      </div>
     </section>
   ) : (
-    <p class="passage invite"><Icon name="passport" size={20} /><span>Garde la trace de tes cafés : <a href={login}>crée ton passeport</a>, c’est gratuit.</span></p>
+    <section class="passage" aria-labelledby={`passage-${cafeSlug}`}>
+      <div class="p-head">
+        <h2 id={`passage-${cafeSlug}`}>Mon passage ici</h2>
+        <p>Garde la trace de tes cafés dans un passeport, c’est gratuit.</p>
+      </div>
+      <div class="p-mascot" aria-hidden="true"><img src="/brand/mascots/17-lookout.svg" alt="" width="256" height="256" loading="lazy" /></div>
+      <a class="btn btn-ink p-cta" href={login}><Icon name="passport" size={20} />Créer mon passeport</a>
+    </section>
   )}
 
   <TabBar lang="fr" label="Actions du café">
@@ -93,16 +135,6 @@ const barState = todayVisit ? (todayVisit.c === 'confirmed' ? 'done' : 'declared
     <div class="bar">
       {user ? (
         <>
-          {barState === 'new' && (
-            <form method="post" action="/api/favorites/" data-fav>
-              <input type="hidden" name="cafeId" value={cafeId} />
-              <input type="hidden" name="next" value={next} />
-              <button type="submit" class="tab fav" aria-pressed={state?.favorite ? 'true' : 'false'}>
-                <span class="swap"><Icon name="nav-visit" size={24} class="off" /><Icon name="nav-visit-on" size={24} class="on" /></span>
-                <span>À visiter</span>
-              </button>
-            </form>
-          )}
           <div class="state" data-bar={barState}>
             <button type="button" class="tab tab-main go" popovertarget={sheetId} data-when="new again">
               <Icon name="nav-checkin" size={22} />{scan ? 'Tamponner mon passeport' : barState === 'again' ? "J'y suis retourné" : "J'y suis allé"}
@@ -122,10 +154,6 @@ const barState = todayVisit ? (todayVisit.c === 'confirmed' ? 'done' : 'declared
         </>
       ) : (
         <>
-          <a class="tab fav" href={login}>
-            <span class="swap"><Icon name="nav-visit" size={24} /></span>
-            <span>À visiter</span>
-          </a>
           <div class="state"><a class="tab tab-main go" href={login}><Icon name="nav-checkin" size={22} />{scan ? 'Tamponner mon passeport' : "J'y suis allé"}</a></div>
         </>
       )}
@@ -217,7 +245,6 @@ const barState = todayVisit ? (todayVisit.c === 'confirmed' ? 'done' : 'declared
   function applyVisit(r: VisitResult, today: string) {
     const bar = actions?.querySelector<HTMLElement>('[data-bar]');
     if (!actions || !bar) return;
-    actions.querySelector('[data-fav]')?.remove();
     if (r.visit.visitedOn === today) bar.dataset.bar = r.confirmed ? 'done' : 'declared';
     else if (bar.dataset.bar === 'new') bar.dataset.bar = 'again';
     const go = bar.querySelector('.go');
@@ -309,40 +336,45 @@ const barState = todayVisit ? (todayVisit.c === 'confirmed' ? 'done' : 'declared
     20%, 80% { opacity: 1; scale: 1; rotate: -6deg; }
     100% { opacity: 0; scale: 1; rotate: -6deg; }
   }
-  /* Bloc « Mon passage ici » : carte sur papier, filet Cobalt. */
-  .passage { position: relative; display: grid; gap: var(--s-3); margin: 0; padding: var(--s-4); border: var(--rule); background: var(--paper); }
-  .passage h2 { font-size: var(--fs-md); line-height: 1.1; }
-  /* Mascotte au tampon dès qu'une visite existe : elle déborde du coin, sans pousser le texte. */
-  .p-mascot { position: absolute; top: -34px; right: 4px; width: 76px; height: auto; pointer-events: none; }
-  .cafe-actions:not(:has([data-bar='new'])) .passage h2 { padding-right: 72px; }
-  .passage [data-when] { display: none; }
-  .cafe-actions:has([data-bar='new']) .passage [data-when~='new'],
-  .cafe-actions:has([data-bar='again']) .passage [data-when~='again'],
-  .cafe-actions:has([data-bar='declared']) .passage [data-when~='declared'],
-  .cafe-actions:has([data-bar='done']) .passage [data-when~='done'] { display: flex; }
-  .p-state { align-items: flex-start; gap: var(--s-2); margin: 0; font-weight: 700; line-height: 1.3; }
-  .p-state :global(.icon) { flex: none; margin-top: 1px; }
-  .p-state > span { display: grid; gap: 2px; }
-  .p-state small { font-size: var(--fs-xs); font-weight: 500; color: var(--muted); }
-  .p-next { display: grid; justify-items: start; }
-  .p-next .btn { width: 100%; }
-  .cafe-actions:has([data-bar='done']) .p-next { display: none; }
-  .p-city { display: grid; gap: var(--s-2); padding-top: var(--s-3); border-top: var(--rule); }
-  .p-city p { margin: 0; font-size: var(--fs-sm); }
-  .meter { display: block; height: 10px; border: var(--rule); background: var(--paper-hi); }
-  .meter span { display: block; height: 100%; background: var(--ink); }
-  .p-pp { align-items: center; gap: var(--s-2); justify-self: start; min-height: var(--tap); font-size: var(--fs-sm); font-weight: 700; }
-  .invite { display: flex; align-items: center; gap: var(--s-3); padding: var(--s-3) var(--s-4); font-size: var(--fs-sm); }
-  .invite :global(.icon) { flex: none; }
-  .invite a { font-weight: 700; }
+  /* « Y aller » | « À visiter » : deux actions de même poids, côte à côte. */
+  .duo { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s-3); }
+  .duo form { display: contents; }
+  .duo :global(.go-there-btn), .duo-btn {
+    display: flex; align-items: center; justify-content: center; gap: var(--s-2); width: 100%; min-height: 48px; padding: 0 var(--s-3);
+    border: 2px solid var(--ink); border-radius: 0; background: transparent; color: var(--ink);
+    font: 700 var(--fs-md)/1.1 var(--font-ui); text-decoration: none; cursor: pointer;
+  }
+  .duo-btn .swap { display: grid; }
+  .duo-btn .swap > :global(*) { grid-area: 1 / 1; transition: opacity .15s ease, scale .2s var(--ease-out); }
+  .fav[aria-pressed='true'] { background: var(--ink); color: var(--paper); }
+  .fav[aria-pressed='true'] > .off, .fav:not([aria-pressed='true']) > .on { display: none; }
+  .fav:not(:disabled):active .swap { scale: .9; }
 
-  /* Contenu de la pilule (TabBar, variante actions) : À visiter | action principale | Passeport. */
-  .bar { display: grid; grid-template-columns: auto 1fr auto; gap: 4px; height: 100%; }
-  .bar form[data-fav] { display: contents; }
-  .bar .fav { grid-column: 1; }
-  .state { grid-column: 2; display: grid; min-width: 0; }
-  .bar:not(:has(.fav)) .state { grid-column: 1 / 3; }
-  .pp { grid-column: 3; }
+  /* VisitCard « Mon passage ici » : texte à gauche, colonne mascotte réservée à droite (92–124 px), rien ne déborde. */
+  .passage {
+    display: grid; grid-template-columns: minmax(0, 1fr) clamp(92px, 28vw, 124px); column-gap: var(--s-3); row-gap: var(--s-4);
+    margin: 0; padding: var(--s-4); border: var(--rule); background: var(--paper); overflow: hidden;
+  }
+  .passage h2 { font-size: var(--fs-xl); line-height: 1; margin: 0; }
+  .p-head { display: grid; gap: var(--s-3); align-content: start; min-width: 0; }
+  .p-head p { margin: 0; font-size: var(--fs-sm); line-height: 1.4; }
+  .p-mascot { display: grid; align-self: start; }
+  .p-mascot img { grid-area: 1 / 1; width: 100%; height: auto; }
+  .p-city, .p-rows, .p-cta { grid-column: 1 / -1; }
+  .p-cta { display: flex; justify-content: center; gap: var(--s-2); }
+  .p-rows { display: grid; }
+  /* Chaque élément [data-when] n'apparaît que dans l'état courant de la barre (mis à jour par le script). */
+  .cafe-actions:has([data-bar='new']) .passage :global([data-when]:not([data-when~='new'])),
+  .cafe-actions:has([data-bar='again']) .passage :global([data-when]:not([data-when~='again'])),
+  .cafe-actions:has([data-bar='declared']) .passage :global([data-when]:not([data-when~='declared'])),
+  .cafe-actions:has([data-bar='done']) .passage :global([data-when]:not([data-when~='done'])) { display: none; }
+  .p-state { display: grid; justify-items: start; gap: var(--s-2); }
+  .p-city { padding-top: var(--s-4); border-top: var(--rule); }
+
+  /* Contenu de la pilule (TabBar, variante actions) : action principale | Passeport. Seule place de l'action principale. */
+  .bar { display: grid; grid-template-columns: 1fr auto; gap: 4px; height: 100%; }
+  .state { grid-column: 1; display: grid; min-width: 0; }
+  .pp { grid-column: 2; }
   .state > [data-when] { display: none; }
   .state[data-bar='new'] > [data-when~='new'], .state[data-bar='again'] > [data-when~='again'],
   .state[data-bar='done'] > [data-when~='done'] { display: flex; }
@@ -406,10 +438,6 @@ const barState = todayVisit ? (todayVisit.c === 'confirmed' ? 'done' : 'declared
   .status { margin: 0; font-size: var(--fs-sm); min-height: 1.2em; }
   .status:empty { display: none; }
   .row { display: grid; grid-template-columns: auto 1fr; gap: var(--s-3); }
-  .past-link {
-    justify-self: start; display: inline-flex; align-items: center; min-height: var(--tap); padding: 0; border: 0; background: none; cursor: pointer;
-    font: 600 var(--fs-sm)/1.2 var(--font-ui); color: var(--ink); text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: .2em;
-  }
   .past-note { margin: 0; font-size: var(--fs-sm); }
   .dunno span { font-size: var(--fs-sm); font-weight: 600; align-self: center; }
 </style>

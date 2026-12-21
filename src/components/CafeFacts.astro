@@ -1,24 +1,25 @@
 ---
 import type { CafeDetail } from '../domain/cafes';
+import ActionRow from './ActionRow.astro';
 
-interface Props { cafe: CafeDetail }
-const { cafe } = Astro.props;
+// goId : menu « Y aller » (GoThere) de la fiche, ouvert aussi par la ligne Itinéraire.
+interface Props { cafe: CafeDetail; goId: string }
+const { cafe, goId } = Astro.props;
 const DAYS = ['Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi', 'Dimanche'];
 const hhmm = (t: string) => t.replace(':', ' h ');
 const host = (u: string) => u.replace(/^https?:\/\/(www\.)?/, '').replace(/\/$/, '');
 const handle = (u: string) => '@' + u.replace(/\/$/, '').split('/').pop();
-const directions = `https://www.openstreetmap.org/directions?to=${cafe.lat}%2C${cafe.lon}`;
 const byDay = DAYS.map((label, i) => ({ label, slots: cafe.hours.filter((h) => h.weekday === i) }));
 ---
-<dl class="facts">
-  <div class="row">
-    <dt>Adresse</dt>
-    <dd>
-      <span>{cafe.address}{cafe.postalCode && `, ${cafe.postalCode}`} {cafe.cityName}</span>
-      <a class="inline-link" href={directions} rel="nofollow noopener" target="_blank">Itinéraire</a>
-    </dd>
-  </div>
-
+<!-- Lignes cliquables seulement quand la donnée existe ; liens externes : même destination, nouvel onglet, noopener. -->
+<div class="links">
+  <ActionRow icon="route" title="Itinéraire" desc={`${cafe.address}${cafe.postalCode ? `, ${cafe.postalCode}` : ''} ${cafe.cityName}`} popovertarget={goId} />
+  {cafe.website && <ActionRow icon="website" title="Site" desc={host(cafe.website)} href={cafe.website} external />}
+  {cafe.instagram && <ActionRow icon="camera" title="Instagram" desc={handle(cafe.instagram)} href={cafe.instagram} external />}
+  {cafe.facebook && <ActionRow icon="share" title="Facebook" desc="Page officielle" href={cafe.facebook} external />}
+  {cafe.phone && <ActionRow icon="phone" title="Téléphone" desc={cafe.phone} href={`tel:${cafe.phone.replace(/\s/g, '')}`} />}
+</div>
+{(cafe.hours.length > 0 || cafe.priceNote) && <dl class="facts">
   {cafe.hours.length > 0 && (
     <div class="row hours">
       <dt>Horaires</dt>
@@ -45,28 +46,20 @@ const byDay = DAYS.map((label, i) => ({ label, slots: cafe.hours.filter((h) => h
     </div>
   )}
 
-  {cafe.website && <div class="row"><dt>Site</dt><dd><a href={cafe.website} rel="noopener" target="_blank">{host(cafe.website)}</a></dd></div>}
-  {cafe.instagram && <div class="row"><dt>Instagram</dt><dd><a href={cafe.instagram} rel="noopener" target="_blank">{handle(cafe.instagram)}</a></dd></div>}
-  {cafe.facebook && (
-    <div class="row"><dt>Facebook</dt><dd><a href={cafe.facebook} rel="noopener" target="_blank">Page officielle</a></dd></div>
-  )}
-  {cafe.phone && <div class="row"><dt>Téléphone</dt><dd><a href={`tel:${cafe.phone.replace(/\s/g, '')}`}>{cafe.phone}</a></dd></div>}
   {cafe.priceNote && (
     <div class="row"><dt>Prix</dt><dd>{cafe.priceNote}</dd></div>
   )}
-</dl>
+</dl>}
 
 <style>
-  .facts { margin: 0; display: grid; border-top: var(--rule); }
+  .links { display: grid; border-top: var(--rule); }
+  .facts { margin: var(--s-4) 0 0; display: grid; border-top: var(--rule); }
   .row { display: grid; grid-template-columns: 6.5rem 1fr; gap: var(--s-3); padding: var(--s-3) 0; border-bottom: var(--rule); }
   dt { font-size: var(--fs-sm); font-weight: 700; padding-top: 1px; }
   dd { margin: 0; font-size: var(--fs-sm); min-width: 0; overflow-wrap: anywhere; }
-  dd > span { display: block; }
-  .inline-link { display: inline-flex; align-items: center; min-height: var(--tap); font-weight: 700; }
   table { border-collapse: collapse; width: 100%; font-variant-numeric: tabular-nums; }
   th, td { text-align: left; padding: 3px 0; font-size: var(--fs-sm); vertical-align: top; }
   th { font-weight: 500; width: 6.5rem; }
   .closed { color: var(--muted); }
   .exceptions { margin: var(--s-2) 0 0; padding-left: 1.1rem; font-size: var(--fs-sm); }
-  dd a:not(.inline-link) { display: inline-block; padding-block: 10px; margin-block: -10px; font-weight: 600; }
 </style>
