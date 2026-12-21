@@ -63,6 +63,39 @@ test.describe('Barre de navigation', () => {
     expect(await page.evaluate(() => [...document.querySelectorAll('*')].filter((el) => getComputedStyle(el).viewTransitionName === 'tab-pill').length)).toBe(1);
   });
 
+  test('onglet actif : pastille Cobalt, texte crème ; toutes les cibles font au moins 44 px', async ({ page }) => {
+    await page.goto('/fr/explore/');
+    const nav = page.getByRole('navigation', { name: 'Navigation principale' });
+    const active = nav.locator('.tab.is-active');
+    await expect(active).toHaveCSS('background-color', 'rgb(32, 68, 184)'); // Cobalt #2044B8
+    await expect(active).toHaveCSS('color', 'rgb(245, 237, 218)'); // Crème #F5EDDA
+    for (const tab of await nav.locator('.tab').all()) {
+      const box = (await tab.boundingBox())!;
+      expect(box.width).toBeGreaterThanOrEqual(44);
+      expect(box.height).toBeGreaterThanOrEqual(44);
+    }
+  });
+
+  test('pied de page : le dernier lien reste au-dessus de la barre flottante', async ({ page }) => {
+    for (const path of ['/fr/', '/fr/belgique/liege/']) {
+      await page.goto(path);
+      const footer = page.locator('footer.app-footer');
+      await expect(footer.getByRole('link', { name: 'Confidentialité' })).toHaveAttribute('href', '/fr/confidentialite/');
+      await page.evaluate(() => scrollTo(0, document.documentElement.scrollHeight));
+      await page.waitForTimeout(500); // fin du repli de la barre
+      const last = (await footer.locator('a').last().boundingBox())!;
+      const bar = (await page.locator('[data-tabbar] .tabbar').boundingBox())!;
+      expect(last.y + last.height).toBeLessThanOrEqual(bar.y);
+    }
+  });
+
+  test('profil invité : proposition de connexion, sans chiffres', async ({ page }) => {
+    await page.goto('/fr/profil/');
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText(/Ton carnet/);
+    await expect(page.getByRole('link', { name: 'Se connecter' })).toHaveAttribute('href', /\/fr\/connexion\/\?next=/);
+    await expect(page.locator('.figures')).toHaveCount(0);
+  });
+
   test('onglet Carte : pointe vers /fr/carte/', async ({ page }) => {
     await page.goto('/fr/explore/');
     await expect(page.getByRole('navigation', { name: 'Navigation principale' }).getByRole('link', { name: 'Carte' })).toHaveAttribute('href', '/fr/carte/');

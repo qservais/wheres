@@ -5,7 +5,7 @@
 //   Le slot « above » reçoit les messages posés au-dessus de la pilule.
 // Même repli en grain, même réouverture, mêmes styles (.tab, .tab-main) pour les deux.
 // « Bulle qui s'étire » (d'après le Bottom Menu de 21st.dev, id 10458, réécrit sans React) : l'onglet actif (.is-active)
-// est une pastille Tomate qui s'élargit avec son libellé ; les autres ne montrent que l'icône Cobalt. Variante fiche : l'action
+// est une pastille Cobalt, texte Crème, qui s'élargit avec son libellé ; les autres ne montrent que l'icône Cobalt. Variante fiche : l'action
 // principale (.tab-main) est la pastille, en Miel.
 import Icon, { type IconName } from './Icon.astro';
 import type { Lang } from '../lib/i18n';
@@ -134,8 +134,8 @@ const Tag = actions ? 'div' : 'nav';
   .tabbar :global(.tab.is-active) { view-transition-name: tab-pill; }
   .is-collapsed .tabbar :global(.tab.is-active) { view-transition-name: none; }
   .tabbar :global(.tab > span:last-child:not(:first-child)) { min-width: 0; overflow: hidden; opacity: 0; transition: opacity .2s ease; }
-  /* Actif : pastille Tomate, texte Crema (≈ 3,2:1, d'où 19 px gras = gros texte AA). */
-  .tabbar :global(.tab.is-active) { grid-template-columns: auto 1fr; column-gap: 8px; background: var(--tomate); color: var(--paper); }
+  /* Actif : pastille Cobalt, texte Crème (≈ 7:1), même rendu sur toutes les routes. */
+  .tabbar :global(.tab.is-active) { grid-template-columns: auto 1fr; column-gap: 8px; background: var(--ink); color: var(--paper); }
   .tabbar :global(.tab.is-active > span:last-child) { opacity: 1; transition-delay: .08s; }
   .tabbar :global(.tab:not(.is-active, .tab-main):active) { background: color-mix(in oklab, var(--ink) 12%, transparent); }
   @media (hover: hover) { .tabbar :global(.tab:hover:not(.is-active, .tab-main)) { background: color-mix(in oklab, var(--ink) 8%, transparent); } }
@@ -144,7 +144,8 @@ const Tag = actions ? 'div' : 'nav';
   .tabbar :global(.tab-main) { display: flex; gap: var(--s-2); width: 100%; padding-inline: var(--s-3); background: var(--miel); color: var(--ink); font-size: var(--fs-md); }
   .tabbar :global(.tab-main:active) { background: color-mix(in oklab, var(--miel) 82%, var(--ink)); }
   .tabbar :global(:is(a, button):focus-visible), .bean:focus-visible { outline: 2px solid var(--focus); outline-offset: -4px; box-shadow: none; }
-  .tabbar :global(:is(.is-active, .tab-main):focus-visible) { outline-color: var(--ink); }
+  .tabbar :global(.tab-main:focus-visible) { outline-color: var(--ink); }
+  .tabbar :global(.tab.is-active:focus-visible) { outline-color: var(--paper); }
 
   .bean {
     position: absolute; inset: 0; display: grid; place-items: center;

@@ -1,0 +1,69 @@
+---
+// Pied de page commun (kit d'harmonisation, 05-composants). Uniquement des routes qui existent dans src/pages.
+// « compact » : passeport et profil, une ligne de liens utiles sans polluer le carnet.
+// Pas de lien « Proposer un café », « Contact », « À propos » ni « Préférences cookies » : ces pages n'existent pas.
+import type { Lang } from '../lib/i18n';
+interface Props { lang: Lang; compact?: boolean }
+const { lang, compact = false } = Astro.props;
+const u = (p: string) => `/${lang}/${p}`;
+const cols = [
+  { title: 'Explorer', links: [['Les cafés', u('explore/')], ['La carte', u('carte/')], ['Le classement', u('classement/')]] },
+  { title: 'Mon carnet', links: [['Mon passeport', u('passport/')], ['Mes stickers', u('passport/#planche')], ['Boutique', u('boutique/')]] },
+  { title: "Where's Coffee?", links: [['Notre méthode', u('methode/')]] },
+];
+const legal = [['Confidentialité', u('confidentialite/')], ['Mentions légales', u('mentions-legales/')], ['Conditions', u('conditions/')]];
+---
+<footer class:list={['app-footer', { compact }]}>
+  <div class="wrap">
+    {!compact && (
+      <>
+        <div class="lead">
+          <img src="/brand/mascots/17-lookout.svg" alt="" width="96" height="96" loading="lazy" />
+          <p><strong>Le prochain café est peut-être tout près.</strong> Explore les adresses, collectionne tes passages.</p>
+        </div>
+        <nav class="cols" aria-label="Pied de page">
+          {cols.map((c) => (
+            <div>
+              <h2>{c.title}</h2>
+              <ul role="list">{c.links.map(([label, href]) => <li><a href={href}>{label}</a></li>)}</ul>
+            </div>
+          ))}
+        </nav>
+      </>
+    )}
+    <div class="base">
+      <ul role="list" aria-label="Informations légales">
+        {compact && <li><a href={u('methode/')}>Notre méthode</a></li>}
+        {legal.map(([label, href]) => <li><a href={href}>{label}</a></li>)}
+      </ul>
+      <p class="lang"><span class="visually-hidden">Langue : </span><abbr title="Français" lang="fr">FR</abbr></p>
+    </div>
+  </div>
+</footer>
+
+<style>
+  /* La barre flottante reste par-dessus la page : le pied réserve sa hauteur réelle + safe-area + marge, pour que le dernier lien reste touchable. */
+  .app-footer {
+    --clear: calc(var(--tabbar-h) + 12px + env(safe-area-inset-bottom) + var(--s-6));
+    margin-top: var(--s-7); padding: var(--s-6) 0 var(--clear);
+    background: var(--ink); color: var(--paper);
+  }
+  .app-footer.compact { margin-top: var(--s-6); padding-top: var(--s-3); background: none; color: var(--ink); border-top: var(--rule); }
+  @media (min-width: 64rem) { .app-footer { --clear: calc(var(--tabbar-h) + var(--s-4) + var(--s-5)); } }
+  a { color: inherit; text-decoration: none; display: inline-flex; align-items: center; min-height: var(--tap); }
+  a:hover { text-decoration: underline; text-underline-offset: .2em; }
+  .app-footer:not(.compact) a:focus-visible { outline-color: var(--miel); }
+  ul { list-style: none; margin: 0; padding: 0; }
+  .lead { display: flex; align-items: center; gap: var(--s-4); padding-bottom: var(--s-5); border-bottom: 1px solid color-mix(in oklab, var(--paper) 45%, transparent); }
+  .lead img { flex: none; width: 72px; height: 72px; border-radius: 50%; background: var(--paper); }
+  .lead p { margin: 0; max-width: 48ch; font-size: var(--fs-sm); }
+  .lead strong { display: block; font: var(--display-weight) var(--fs-lg)/1.05 var(--font-display); letter-spacing: var(--display-tracking); text-transform: uppercase; margin-bottom: var(--s-1); }
+  .cols { display: grid; gap: var(--s-4); padding-block: var(--s-5); }
+  @media (min-width: 40rem) { .cols { grid-template-columns: repeat(3, 1fr); } }
+  h2 { margin: 0 0 var(--s-1); font: 800 var(--fs-sm)/1.2 var(--font-ui); letter-spacing: .04em; text-transform: uppercase; color: var(--miel); }
+  .base { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 var(--s-4); border-top: 1px solid color-mix(in oklab, var(--paper) 45%, transparent); font-size: var(--fs-sm); }
+  .compact .base { border-top: 0; }
+  .base ul { display: flex; flex-wrap: wrap; column-gap: var(--s-4); }
+  .lang { margin: 0; font-weight: 800; }
+  .lang abbr { text-decoration: none; }
+</style>

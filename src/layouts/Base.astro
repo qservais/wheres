@@ -3,6 +3,7 @@ import Icon from '../components/Icon.astro';
 import '../styles/tokens.css';
 import { env } from 'cloudflare:workers';
 import TabBar from '../components/TabBar.astro';
+import AppFooter from '../components/AppFooter.astro';
 import StickerReveal from '../components/StickerReveal.astro';
 import { getDb } from '../db/client';
 import { balance } from '../domain/woffees';
@@ -24,6 +25,9 @@ const { title, description, canonical, noindex = false, ogImage, jsonLd = [], la
 const fullTitle = title.includes("Where's Coffee?") ? title : `${title} · Where's Coffee?`;
 const user = Astro.locals.user;
 const woffees = user ? await balance(getDb(env), user.id) : null;
+// Pied de page : complet sur les pages publiques, compact dans le carnet (passeport, profil), absent sur la carte plein écran.
+const path = Astro.url.pathname;
+const footer = path.startsWith(`/${lang}/carte/`) ? null : /^\/[a-z]{2}\/(passport|profil)\//.test(path) ? 'compact' : 'full';
 const og = new URL(ogImage ?? '/brand/og-default.png', Astro.site).href; // repli : image OG du kit
 ---
 <!doctype html>
@@ -101,6 +105,7 @@ const og = new URL(ogImage ?? '/brand/og-default.png', Astro.site).href; // repl
     <main id="contenu">
       <slot />
     </main>
+    {footer && <AppFooter lang={lang} compact={footer === 'compact'} />}
     {tabbar && <TabBar lang={lang} />}
     {user && <StickerReveal lang={lang} />}
     <template id="heart-tpl"><span class="swap"><Icon name="heart" size={20} class="off" /><Icon name="heart-filled" size={20} class="on" /></span></template>
@@ -172,6 +177,9 @@ const og = new URL(ogImage ?? '/brand/og-default.png', Astro.site).href; // repl
 
 <style>
   body { padding-bottom: calc(var(--tabbar-h) + 24px + env(safe-area-inset-bottom)); }
+  /* Le pied de page réserve lui-même la place de la barre flottante (son fond va jusqu'en bas). */
+  body:has(> :global(.app-footer)) { padding-bottom: 0; }
+  :global(html) { scroll-padding-bottom: calc(var(--tabbar-h) + 24px + env(safe-area-inset-bottom)); }
   .skip {
     position: absolute; left: var(--s-4); top: -100px; z-index: 100;
     background: var(--ink); color: var(--paper); padding: var(--s-3) var(--s-4); font-weight: 600;
