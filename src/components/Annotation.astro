@@ -1,0 +1,19 @@
+---
+// Annotation feutre : une info éditoriale réelle, posée à côté de sa cible visible (jamais sur un titre, un visage ou un bouton).
+// Au plus une par module. Dans le flux (pas de position absolue) : elle passe sous la cible quand la ligne manque de place,
+// et perd sa flèche sous 360 px. Comme toutes les notes au feutre, aria-hidden : l'info existe déjà dans le texte de la page.
+interface Props { text: string; arrow?: 'arrow-short' | 'arrow-bent' | 'arrow-down' }
+const { text, arrow = 'arrow-short' } = Astro.props;
+---
+<span class="annotation" aria-hidden="true">
+  <img src={`/brand/annotations/${arrow}.svg`} alt="" width="37" height="20" />
+  <span class="hand">{text}</span>
+</span>
+
+<style>
+  .annotation { display: inline-flex; align-items: center; gap: 4px; max-width: 100%; }
+  /* La flèche pointe vers la cible, à gauche. */
+  .annotation img { flex: none; width: 37px; height: 20px; scale: -1 1; }
+  .annotation .hand { font-size: var(--fs-sm); line-height: 1.1; }
+  @media (max-width: 22.49rem) { .annotation img { display: none; } }
+</style>

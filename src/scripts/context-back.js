@@ -1,0 +1,50 @@
+// Retour contextuel de la fiche café : libellé de la vraie provenance, déduit d'un référent interne (même origine, route connue).
+// Pas de provenance sûre → null : le lien garde sa cible canonique (page ville) et le navigateur fait le reste.
+// JS simple (pas de TS) : ContextBack l'insère tel quel en script classique, juste après le lien, pour que le bon libellé
+// soit là dès la première image (pas de « Liège » qui devient « Explorer »). Les `export` sont retirés à l'insertion.
+
+/** @type {[RegExp, string][]} Rubriques connues → libellé du bouton retour. */
+export const BACK_ROUTES = [
+  [/^\/[a-z]{2}\/explore\/$/, 'Explorer'],
+  [/^\/[a-z]{2}\/carte\/$/, 'Carte'],
+  [/^\/[a-z]{2}\/passport\/$/, 'Passeport'],
+  [/^\/[a-z]{2}\/favorites\/$/, 'À visiter'],
+  [/^\/[a-z]{2}\/classement\/$/, 'Classement'],
+  [/^\/[a-z]{2}\/profil\/$/, 'Profil'],
+  [/^\/[a-z]{2}\/$/, 'Accueil'],
+];
+
+/**
+ * Libellé du retour si le référent est une page interne connue, sinon null.
+ * Un référent égal à la fiche elle-même (rechargement, retour de formulaire) n'est pas une provenance : pas de boucle.
+ * @param {string} referrer @param {string} here @param {{ path: string, name: string }} city
+ * @returns {string | null}
+ */
+export function backLabel(referrer, here, city) {
+  let from, now;
+  try { from = new URL(referrer); now = new URL(here); } catch { return null; }
+  if (from.origin !== now.origin || from.pathname === now.pathname) return null;
+  const p = from.pathname;
+  if (p === city.path) return city.name;
+  // Autre fiche de la même ville (« Autour de ce café », « Dans le même esprit »).
+  if (p.startsWith(city.path) && /^[a-z0-9-]+\/$/.test(p.slice(city.path.length))) return 'Café précédent';
+  const hit = BACK_ROUTES.find(([re]) => re.test(p));
+  return hit ? hit[1] : null;
+}
+
+/** Branche le lien [data-context-back] : libellé réel et history.back() si l'onglet peut revenir en arrière. */
+export function initContextBack(/** @type {HTMLAnchorElement | null} */ a) {
+  if (!a) return;
+  const label = backLabel(document.referrer, location.href, { path: a.dataset.cityPath || '', name: a.dataset.cityName || '' });
+  const nav = /** @type {any} */ (window).navigation;
+  const canGoBack = typeof nav?.canGoBack === 'boolean' ? nav.canGoBack : history.length > 1; // onglet neuf (clic molette) : non
+  if (!label || !canGoBack) return;
+  a.querySelector('[data-label]').textContent = label;
+  a.setAttribute('aria-label', `Retour : ${label}`);
+  // Retour natif : le navigateur restaure filtres, défilement et carte (bfcache) ; le lien canonique reste pour le clic molette.
+  a.addEventListener('click', (e) => {
+    if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
+    e.preventDefault();
+    history.back();
+  });
+}

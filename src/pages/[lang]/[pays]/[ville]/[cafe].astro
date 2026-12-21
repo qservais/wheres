@@ -3,17 +3,19 @@ import { env } from 'cloudflare:workers';
 import Base from '../../../../layouts/Base.astro';
 import Icon from '../../../../components/Icon.astro';
 import SectionLabel from '../../../../components/SectionLabel.astro';
+import Annotation from '../../../../components/Annotation.astro';
+import AttrChip from '../../../../components/AttrChip.astro';
 import CafeActions from '../../../../components/CafeActions.astro';
 import CafeCard from '../../../../components/CafeCard.astro';
 import CafeFacts from '../../../../components/CafeFacts.astro';
 import ClaimLink from '../../../../components/ClaimLink.astro';
+import ContextBack from '../../../../components/ContextBack.astro';
 import GooglePlaceBlock from '../../../../components/GooglePlaceBlock.astro';
 import PhotoCredit from '../../../../components/PhotoCredit.astro';
 import Regulars from '../../../../components/Regulars.astro';
 import Reviews from '../../../../components/Reviews.astro';
 import { getDb } from '../../../../db/client';
-import Scribble from '../../../../components/Scribble.astro';
-import { ENVIES, frTypo, getCafe, getCity, listPublishedCafes, photoUrl, tagLabel } from '../../../../domain/cafes';
+import { frTypo, getCafe, getCity, listPublishedCafes, photoUrl, tagLabel } from '../../../../domain/cafes';
 import { cityProgress } from '../../../../domain/collection';
 import { cafeLinks } from '../../../../lib/linking';
 import CafeMenu from '../../../../components/CafeMenu.astro';
@@ -39,16 +41,17 @@ const canonical = new URL(path, Astro.site).href;
 const host = (u: string) => u.replace(/^https?:\/\/(www\.)?/, '').split('/')[0];
 const meters = (m: number) => (m < 1000 ? `${Math.round(m / 10) * 10}\u00A0m` : `${(m / 1000).toFixed(1).replace('.', ',')}\u00A0km`);
 const description = (cafe.editorialFr ?? `${cafe.name}, ${cafe.address}, ${city.nameFr}.`).slice(0, 155);
-const tags = cafe.tags.slice(0, 3).map(tagLabel);
 const goId = `go-${cafe.slug}`; // menu « Y aller », ouvert aussi par la ligne Itinéraire
 const sources = [...new Map(cafe.sources.map((s) => [s.url, s])).values()];
-const tones = ['miel', 'tomate', 'praline', 'ink'] as const;
-const tone = tones[[...cafe.slug].reduce((n, ch) => n + ch.charCodeAt(0), 0) % tones.length]; // même aplat que la carte
-// Note en marge : l'envie à laquelle le café répond, tirée de ses tags (rien d'inventé).
-const envie = ENVIES.find((e) => cafe.tags.includes(e.tag));
-const margin = envie && envie.title.toLocaleLowerCase('fr');
+// Repli sans photo : même illustration pour un café donné (crème ou praline), jamais une fausse photo.
+const fallback = [...cafe.slug].reduce((n, ch) => n + ch.charCodeAt(0), 0) % 2 ? 'cafe-praline' : 'cafe-crema';
 const display = splitCafeName(cafe.name); // titre sans l'antenne entre parenthèses
 const sourceLabel = (t: string) => t.replace(/\s*\(.*\)$/, '').replace('openstreetmap', 'OpenStreetMap');
+// Annotation feutre (au plus une, module « Au comptoir ») : une spécialité que la rédaction cite dans son texte
+// et qui n'est pas déjà un attribut affiché. Sinon, aucune annotation.
+const chipLabels = new Set(cafe.tags.map((t) => tagLabel(t).toLocaleLowerCase('fr')));
+const edito = cafe.editorialFr?.toLocaleLowerCase('fr') ?? '';
+const cited = edito ? cafe.specialties.find((s) => { const k = s.toLocaleLowerCase('fr'); return !chipLabels.has(k) && edito.includes(k); }) : undefined;
 ---
 <Base
   lang={lang}
@@ -67,118 +70,149 @@ const sourceLabel = (t: string) => t.replace(/\s*\(.*\)$/, '').replace('openstre
   ]}
 >
   <article class="cafe">
-    {cafe.photos.length > 0 ? (
-      <section class="gallery" aria-label={cafe.photos.length > 1 ? `Photos de ${cafe.name}, faites défiler` : `Photo de ${cafe.name}`}>
-        <ul class="slides" role="list" data-elastic tabindex={cafe.photos.length > 1 ? 0 : undefined}>
-          {cafe.photos.map((ph, i) => (
-            <li>
-              <figure>
-                <img src={photoUrl(ph)} alt={ph.alt} width="1200" height="1500" decoding="async"
-                  loading={i === 0 ? 'eager' : 'lazy'} fetchpriority={i === 0 ? 'high' : undefined}
-                  class={i === 0 ? 'cover' : undefined} />
-                {cafe.photos.length > 1 && <span class="count" aria-hidden="true">{i + 1}/{cafe.photos.length}</span>}
-              </figure>
-            </li>
-          ))}
-        </ul>
-      </section>
-    ) : (
-      <div class:list={['hero-fallback', tone]} aria-hidden="true"><span>{keepHyphens(display.main)}</span></div>
-    )}
+    <div class="back-row"><ContextBack cityPath={cityPath} cityName={city.nameFr} /></div>
 
-    <div class="sheet">
-      <a class="back wrap" href={cityPath}><Icon name="arrow-left" size={16} />Tous les cafés de {city.nameFr}</a>
+    <!-- Mobile et 768–1023 : une colonne (intro, aside, contenu). ≥ 1024 : intro + contenu à gauche (2/3), aside à droite (1/3). -->
+    <div class="layout">
+      <div class="intro">
+        {cafe.photos.length > 0 ? (
+          <section class="gallery" aria-label={cafe.photos.length > 1 ? `Photos de ${cafe.name}, faites défiler` : `Photo de ${cafe.name}`}>
+            <ul class="slides" role="list" data-elastic tabindex={cafe.photos.length > 1 ? 0 : undefined}>
+              {cafe.photos.map((ph, i) => (
+                <li>
+                  <figure data-photo>
+                    <img src={photoUrl(ph)} alt={ph.alt} width="1200" height="1500" decoding="async"
+                      loading={i === 0 ? 'eager' : 'lazy'} fetchpriority={i === 0 ? 'high' : undefined} />
+                    {cafe.photos.length > 1 && <span class="count" aria-hidden="true">{i + 1}/{cafe.photos.length}</span>}
+                  </figure>
+                </li>
+              ))}
+            </ul>
+          </section>
+        ) : (
+          <figure class="no-photo">
+            <img src={`/brand/fallback/${fallback}.svg`} alt="" width="480" height="184" />
+            <figcaption>Photo non disponible</figcaption>
+          </figure>
+        )}
 
-      <header class="head wrap">
-        <h1>{keepHyphens(display.main)}{display.branch && <span class="visually-hidden"> ({display.branch})</span>}</h1>
-        {display.branch && <p class="branch" aria-hidden="true">{display.branch}</p>}
-        <span class="like" data-like-slot data-cafe-id={cafe.id} data-cafe-name={cafe.name}></span>
-        {margin && <p class="h-note" aria-hidden="true"><Scribble kind="arrow-left" class="h-arrow" delay={0.5} /><span class="hand">{margin}</span></p>}
-        <p class="addr">{cafe.address}</p>
-        {tags.length > 0 && <ul class="tags" aria-label="Repères">{tags.map((t) => <li>{t}</li>)}</ul>}
-      </header>
+        <header class="head">
+          <h1>{keepHyphens(display.main)}{display.branch && <span class="visually-hidden"> ({display.branch})</span>}</h1>
+          <span class="like" data-like-slot data-cafe-id={cafe.id} data-cafe-name={cafe.name}></span>
+          {display.branch && <p class="branch" aria-hidden="true">{display.branch}</p>}
+          <p class="addr">{cafe.address}</p>
+          {cafe.tags.length > 0 && <ul class="tags" aria-label="Attributs">{cafe.tags.map((t) => <li><AttrChip tag={t} /></li>)}</ul>}
+        </header>
 
-      {cafe.status === 'temp_closed' && <p class="banner wrap" role="status"><Icon name="alert" size={20} /><span><strong>Temporairement fermé.</strong> Vérifie qu’il a rouvert avant de te déplacer.</span></p>}
-      {cafe.status === 'closed' && <p class="banner wrap" role="status"><Icon name="door" size={20} /><span><strong>Définitivement fermé.</strong> Cette fiche reste en ligne pour mémoire.</span></p>}
-
-      <div class="actions wrap">
-        <CafeActions cafeId={cafe.id} cafeSlug={cafe.slug} next={path} city={{ slug: city.slug, name: city.nameFr, country: city.countryName }} progress={progress} go={{ id: goId, lat: cafe.lat, lon: cafe.lon, name: cafe.name }} />
+        {cafe.status === 'temp_closed' && <p class="banner" role="status"><Icon name="alert" size={20} /><span><strong>Temporairement fermé.</strong> Vérifie qu’il a rouvert avant de te déplacer.</span></p>}
+        {cafe.status === 'closed' && <p class="banner" role="status"><Icon name="door" size={20} /><span><strong>Définitivement fermé.</strong> Cette fiche reste en ligne pour mémoire.</span></p>}
       </div>
 
-      <!-- Ordre : d'abord le pratique (infos, horaires, spécialités, carte), puis la rédaction, puis la communauté. -->
-      <section class="block wrap" aria-labelledby="infos">
-        <SectionLabel id="infos" class="unveil" text="Infos pratiques" />
-        <CafeFacts cafe={cafe} goId={goId} />
-      </section>
-
-      <div class="wrap"><GooglePlaceBlock placeId={cafe.placeId} /></div>
-
-      {cafe.specialties.length > 0 && (
-        <section class="block wrap" aria-labelledby="spec">
-          <SectionLabel id="spec" class="unveil" text="Au comptoir" />
-          <ul class="specs">{cafe.specialties.map((s) => <li>{s}</li>)}</ul>
+      <aside class="side" aria-label="Ma visite et infos pratiques" data-side>
+        <CafeActions cafeId={cafe.id} cafeSlug={cafe.slug} next={path} city={{ slug: city.slug, name: city.nameFr, country: city.countryName }} progress={progress} go={{ id: goId, lat: cafe.lat, lon: cafe.lon, name: cafe.name }} />
+        <section class="infos" aria-labelledby="infos">
+          <SectionLabel id="infos" text="Infos pratiques" />
+          <CafeFacts cafe={cafe} goId={goId} />
         </section>
-      )}
+      </aside>
 
-      {cafe.menu && <CafeMenu menu={cafe.menu} />}
+      <div class="content">
+        <GooglePlaceBlock placeId={cafe.placeId} />
 
-      {cafe.editorialFr && (
-        <section class="editorial" aria-labelledby="edito">
-          <div class="wrap">
+        {cafe.specialties.length > 0 && (
+          <section class="block" aria-labelledby="spec">
+            <SectionLabel id="spec" text="Au comptoir" />
+            <ul class="specs">{cafe.specialties.map((s) => <li><span>{s}</span>{s === cited && <Annotation text="cité par la rédaction" />}</li>)}</ul>
+          </section>
+        )}
+
+        {cafe.menu && <CafeMenu menu={cafe.menu} />}
+
+        {cafe.editorialFr && (
+          <section class="editorial" aria-labelledby="edito">
             <SectionLabel id="edito" text="Le mot de la rédaction" />
             <p>{frTypo(cafe.editorialFr)}</p>
             {cafe.editorialAuthor && <p class="sign">{cafe.editorialAuthor}</p>}
-          </div>
-        </section>
-      )}
+          </section>
+        )}
 
-      <Regulars cafeId={cafe.id} />
+        <Regulars cafeId={cafe.id} />
 
-      <Reviews cafeId={cafe.id} cafeName={cafe.name} next={path} />
+        <Reviews cafeId={cafe.id} cafeName={cafe.name} next={path} />
 
-      <div class="wrap"><ClaimLink cafeId={cafe.id} href={`${path}revendiquer/`} /></div>
+        <ClaimLink cafeId={cafe.id} href={`${path}revendiquer/`} />
 
-      {links.nearby.length > 0 && (
-        <section class="block nearby" aria-labelledby="near">
-          <SectionLabel id="near" class="wrap unveil" text="Autour de ce café" />
+        {links.nearby.length > 0 && (
+          <section class="block nearby" aria-labelledby="near">
+            <SectionLabel id="near" text="Autour de ce café" />
+            <ul>
+              {links.nearby.map(({ cafe: c, meters: d }) => (
+                <li><span class="away">{meters(d)}</span><CafeCard cafe={c} href={`${cityPath}${c.slug}/`} /></li>
+              ))}
+            </ul>
+            {links.spirit.length === 0 && <a class="more" href={cityPath}>Tous les cafés de {city.nameFr}</a>}
+          </section>
+        )}
+
+        {links.spirit.length > 0 && (
+          <section class="block nearby" aria-labelledby="spirit">
+            <SectionLabel id="spirit" text="Dans le même esprit" />
+            <ul>
+              {links.spirit.map(({ cafe: c, envies }) => (
+                <li><span class="away">{tagLabel(envies[0].tag)}</span><CafeCard cafe={c} href={`${cityPath}${c.slug}/`} /></li>
+              ))}
+            </ul>
+            <a class="more" href={cityPath}>Tous les cafés de {city.nameFr}</a>
+          </section>
+        )}
+
+        <details class="sources">
+          <summary>Sources et crédits</summary>
           <ul>
-            {links.nearby.map(({ cafe: c, meters: d }) => (
-              <li><span class="away">{meters(d)}</span><CafeCard cafe={c} href={`${cityPath}${c.slug}/`} /></li>
+            {sources.map((s) => (
+              <li><a href={s.url} rel="nofollow noopener" target="_blank">{host(s.url)}</a> <span>({sourceLabel(s.type)})</span></li>
             ))}
           </ul>
-          {links.spirit.length === 0 && <a class="more wrap" href={cityPath}>Tous les cafés de {city.nameFr}</a>}
-        </section>
-      )}
-
-      {links.spirit.length > 0 && (
-        <section class="block nearby" aria-labelledby="spirit">
-          <SectionLabel id="spirit" class="wrap unveil" text="Dans le même esprit" />
-          <ul>
-            {links.spirit.map(({ cafe: c, envies }) => (
-              <li><span class="away">{tagLabel(envies[0].tag)}</span><CafeCard cafe={c} href={`${cityPath}${c.slug}/`} /></li>
-            ))}
-          </ul>
-          <a class="more wrap" href={cityPath}>Tous les cafés de {city.nameFr}</a>
-        </section>
-      )}
-
-      <details class="sources wrap">
-        <summary>Sources et crédits</summary>
-        <ul>
-          {sources.map((s) => (
-            <li><a href={s.url} rel="nofollow noopener" target="_blank">{host(s.url)}</a> <span>({sourceLabel(s.type)})</span></li>
-          ))}
-        </ul>
-        <p class="small">Emplacement : © les contributeurs d'<a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> (ODbL). <a href="/fr/methode/">Notre méthode</a>.</p>
-        <p class="small">Une erreur sur cette fiche ? <a href={`mailto:contact@wheres.coffee?subject=${encodeURIComponent(`Fiche ${cafe.name}`)}`}>contact@wheres.coffee</a></p>
-        <PhotoCredit photos={cafe.photos} />
-      </details>
+          <p class="small">Emplacement : © les contributeurs d'<a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> (ODbL). <a href="/fr/methode/">Notre méthode</a>.</p>
+          <p class="small">Une erreur sur cette fiche ? <a href={`mailto:contact@wheres.coffee?subject=${encodeURIComponent(`Fiche ${cafe.name}`)}`}>contact@wheres.coffee</a></p>
+          <PhotoCredit photos={cafe.photos} />
+        </details>
+      </div>
     </div>
   </article>
 </Base>
 
+<script>
+  // Photo en erreur de chargement (≠ café sans photo) : on garde la place, l'illustration et un mot « pour le moment ».
+  for (const img of document.querySelectorAll<HTMLImageElement>('[data-photo] img')) {
+    const broken = () => img.parentElement!.classList.add('is-broken');
+    if (img.complete && img.naturalWidth === 0) broken();
+    else img.addEventListener('error', broken, { once: true });
+  }
+  // Desktop : l'aside ne colle en haut que s'il tient entier dans la fenêtre (sinon il cacherait sa fin).
+  const side = document.querySelector<HTMLElement>('[data-side]');
+  if (side) {
+    const fit = () => side.classList.toggle('is-sticky', side.offsetHeight + 120 < innerHeight);
+    new ResizeObserver(fit).observe(side);
+    addEventListener('resize', fit, { passive: true });
+  }
+</script>
+
+<style is:global>
+  /* P0 : changement de page net vers et depuis une fiche (aucun fondu enchaîné : plus d'ancienne page ni de barre
+     fantôme par-dessus la photo et le titre). Une transition croisée exige l'accord des deux documents. */
+  @view-transition { navigation: none; }
+</style>
+
 <style>
-  .gallery { border-bottom: var(--rule); background: var(--ink); }
+  /* ── Une colonne (mobile, 768–1023) : chaque bloc garde la gouttière de la page ; la galerie va bord à bord. ── */
+  .back-row, .head, .banner, .side, .content > :global(*:not(.editorial, .nearby)), .content > .nearby > :global(*:not(ul)) {
+    width: min(100% - 2 * var(--gutter), 46rem); margin-inline: auto;
+  }
+  .back-row { padding-block: var(--s-3); }
+
+  /* Fond papier à peine teinté : sur réseau lent, la place réservée ne flashe pas en aplat cobalt. */
+  .gallery { background: var(--cream-deep); }
   .slides {
     list-style: none; margin: 0; padding: 0; display: flex; gap: 1px;
     overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; overscroll-behavior-x: none;
@@ -188,48 +222,45 @@ const sourceLabel = (t: string) => t.replace(/\s*\(.*\)$/, '').replace('openstre
   .slides li { flex: none; width: 100%; scroll-snap-align: start; }
   .slides li:not(:only-child) { width: 88%; }
   .slides li:last-child:not(:only-child) { width: 100%; }
-  figure { margin: 0; position: relative; background: var(--paper); }
-  figure img { width: 100%; aspect-ratio: 4 / 5; max-height: 50svh; object-fit: cover; background: var(--ink); }
-  /* Révélation par masque de la couverture, sauf si elle arrive d'une carte par View Transition.
-     Le masque part déjà ouvert aux deux tiers : la première image peinte reste le LCP. */
-  @keyframes cover-in { from { clip-path: inset(0 0 34% 0); } }
-  .cover, .hero-fallback { animation: cover-in .7s var(--ease-out) both; }
+  figure { margin: 0; position: relative; }
+  /* Boîte fixée avant chargement (ratio + plafond) : rien ne bouge quand l'image arrive. Pas d'animation d'entrée. */
+  [data-photo] { background: var(--cream-deep); }
+  [data-photo] img { display: block; width: 100%; height: auto; aspect-ratio: 4 / 5; max-height: 50svh; object-fit: cover; object-position: center; }
+  [data-photo].is-broken { background: var(--paper) url('/brand/fallback/cafe-crema.svg') center / min(100%, 480px) auto no-repeat; }
+  [data-photo].is-broken img { visibility: hidden; }
+  [data-photo].is-broken::after { content: 'Photo indisponible pour le moment'; position: absolute; left: var(--s-3); bottom: var(--s-3); font-size: var(--fs-xs); color: var(--muted); }
   .count { position: absolute; top: var(--s-3); right: var(--s-3); padding: 4px 8px; background: var(--paper); color: var(--ink); font: 700 var(--fs-xs)/1 var(--font-ui); font-variant-numeric: tabular-nums; }
 
-  .hero-fallback { display: flex; align-items: flex-end; min-height: 16rem; max-height: 44svh; padding: var(--gutter); border-bottom: var(--rule); }
-  .hero-fallback span { font: var(--display-weight) clamp(2.5rem, 1.25rem + 6vw, 4.5rem)/1 var(--font-display); text-transform: uppercase; overflow-wrap: break-word; text-wrap: balance; }
-  .hero-fallback.tomate { background: var(--tomate); color: var(--paper); }
-  .hero-fallback.miel { background: var(--miel); color: var(--ink); }
-  .hero-fallback.praline { background: var(--praline); color: var(--ink); }
-  .hero-fallback.ink { background: var(--ink); color: var(--paper); }
+  .no-photo { width: min(100% - 2 * var(--gutter), 46rem); margin-inline: auto; }
+  .no-photo img { display: block; width: 100%; height: auto; aspect-ratio: 480 / 184; max-height: 160px; object-fit: contain; object-position: left center; }
+  .no-photo figcaption { margin-top: var(--s-1); font-size: var(--fs-xs); color: var(--muted); }
 
-  .sheet { padding-bottom: var(--s-7); }
-  .back { display: flex; align-items: center; gap: var(--s-2); min-height: var(--tap); padding-top: var(--s-2); font-size: var(--fs-sm); font-weight: 600; text-decoration: none; }
-  .back:hover { text-decoration: underline; }
+  .head { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: start; column-gap: var(--s-3); margin-top: var(--s-4); }
+  /* Plafonné à 9vw sur petit écran : un nom d'un seul mot (« Mockamore ») tient sur une ligne à 320 px. */
+  .head h1 { font-size: min(var(--fs-title), 9vw); line-height: .95; overflow-wrap: break-word; }
+  @media (min-width: 48rem) { .head h1 { font-size: var(--fs-title); } }
+  /* Compteur « j'aime » sans gros cadre ; sa place est réservée avant la réponse de l'API. */
+  .like { min-width: 56px; min-height: 44px; display: flex; justify-content: flex-end; }
+  .like :global(.like-btn) { border-color: transparent; background: transparent; }
   .branch { grid-column: 1 / -1; margin: var(--s-1) 0 0; font: 600 var(--fs-md)/1.3 var(--font-ui); }
-  .head { display: grid; grid-template-columns: 1fr auto; align-items: start; column-gap: var(--s-3); }
-  .head h1 { font-size: var(--fs-title); line-height: .95; }
-  .like:empty { display: none; }
-  .h-note { grid-column: 1 / -1; display: flex; align-items: center; gap: var(--s-2); margin: var(--s-2) 0 0; }
-  .h-note :global(.h-arrow) { width: 2.5rem; height: auto; flex: none; rotate: 35deg; translate: 0 -.5rem; }
-  .addr { grid-column: 1 / -1; margin: var(--s-3) 0 0; font-weight: 500; }
-  .tags { grid-column: 1 / -1; list-style: none; padding: 0; margin: var(--s-4) 0 0; display: flex; flex-wrap: wrap; gap: var(--s-2); }
-  .tags li { font-size: var(--fs-sm); font-weight: 600; padding: 6px 10px; border: var(--rule); }
+  .addr { grid-column: 1 / -1; margin: var(--s-2) 0 0; font-weight: 500; }
+  .tags { grid-column: 1 / -1; list-style: none; padding: 0; margin: var(--s-3) 0 0; display: flex; flex-wrap: wrap; gap: var(--s-2); }
 
-  .banner { display: flex; gap: var(--s-2); align-items: flex-start; margin-top: var(--s-5); margin-bottom: 0; padding: var(--s-4); font-size: var(--fs-sm); background: var(--ink); color: var(--paper); }
+  .banner { display: flex; gap: var(--s-2); align-items: flex-start; margin-top: var(--s-4); margin-bottom: 0; padding: var(--s-4); font-size: var(--fs-sm); background: var(--ink); color: var(--paper); }
 
-  .actions { margin-top: var(--s-5); display: grid; gap: var(--s-3); }
+  .side { display: grid; gap: var(--s-6); margin-top: var(--s-5); align-content: start; }
+  .infos :global(h2) { margin-bottom: var(--s-3); }
 
-  .editorial { margin-top: var(--s-7); padding-block: var(--s-6); background: var(--praline); color: var(--ink); }
-  .editorial h2 { color: var(--ink); font-size: var(--fs-xl); margin-bottom: var(--s-4); }
+  .content { padding-bottom: var(--s-7); }
+  .editorial { margin-top: var(--s-7); padding: var(--s-6) max(var(--gutter), calc((100% - 46rem) / 2)); background: var(--praline); color: var(--ink); }
   .editorial p { margin: 0; font-size: 1.25rem; line-height: 1.5; max-width: 38rem; }
   .editorial .sign { margin-top: var(--s-4); font-size: var(--fs-sm); font-weight: 600; }
 
   .block { margin-top: var(--s-7); }
-  .block h2 { font-size: var(--fs-xl); margin-bottom: var(--s-4); }
+  .block :global(h2) { margin-bottom: var(--s-4); }
   .specs { list-style: none; padding: 0; margin: 0; border-top: var(--rule); }
-  .specs li { padding: var(--s-3) 0; border-bottom: var(--rule); font-weight: 600; font-size: 1.125rem; }
-  .specs li::first-letter { text-transform: uppercase; }
+  .specs li { display: flex; flex-wrap: wrap; align-items: center; column-gap: var(--s-3); row-gap: var(--s-1); padding: var(--s-3) 0; border-bottom: var(--rule); font-weight: 600; font-size: 1.125rem; }
+  .specs li > span:first-child::first-letter { text-transform: uppercase; }
 
   .nearby ul { list-style: none; padding: 0; margin: 0; border-top: var(--rule); }
   .nearby li { position: relative; border-bottom: var(--rule); }
@@ -245,10 +276,21 @@ const sourceLabel = (t: string) => t.replace(/\s*\(.*\)$/, '').replace('openstre
   .small { font-size: var(--fs-xs); color: var(--muted); margin: var(--s-3) 0 0; }
   .sources :global(.notice) { margin-top: var(--s-3); }
 
+  /* ── Desktop ≥ 1024 : conteneur 1280, contenu 2/3 + aside 1/3, galerie cadrée à hauteur limitée. ── */
   @media (min-width: 64rem) {
-    .slides li, .slides li:not(:only-child), .slides li:last-child:not(:only-child) { width: 42%; }
+    .back-row, .layout { width: min(100% - 80px, 1280px); margin-inline: auto; }
+    .back-row { padding-block: var(--s-5) var(--s-4); }
+    .layout { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); column-gap: 40px; align-items: start; }
+    .intro { grid-column: 1; grid-row: 1; }
+    .content { grid-column: 1; grid-row: 2; }
+    .side { grid-column: 2; grid-row: 1 / span 2; margin-top: 0; }
+    .side.is-sticky { position: sticky; top: var(--s-5); }
+    .head, .banner, .side, .no-photo, .content > :global(*:not(.editorial, .nearby)), .content > .nearby > :global(*:not(ul)) { width: 100%; }
+    .editorial { padding-inline: var(--s-6); }
+    .slides li, .slides li:not(:only-child), .slides li:last-child:not(:only-child) { width: 72%; }
     .slides li:only-child { width: 100%; }
-    .slides li:only-child img { aspect-ratio: 21 / 9; }
-    .sheet > .wrap, .sheet > section > .wrap, .sheet > .block { max-width: 46rem; }
+    [data-photo] img { aspect-ratio: 4 / 3; max-height: 460px; }
+    .slides li:only-child img { aspect-ratio: 3 / 2; }
+    .no-photo img { max-height: 180px; }
   }
 </style>

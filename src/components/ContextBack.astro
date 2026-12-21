@@ -1,0 +1,25 @@
+---
+// Retour contextuel : pilule crème, contour cobalt, flèche. Sans JS ou sans provenance interne sûre : lien vers la page ville canonique.
+// Avec une provenance interne connue (Explorer, Carte, Passeport…) : son libellé, et history.back() pour retrouver filtres et défilement.
+import Icon from './Icon.astro';
+import code from '../scripts/context-back.js?raw';
+interface Props { cityPath: string; cityName: string }
+const { cityPath, cityName } = Astro.props;
+// Script classique juste après le lien : le libellé est posé avant la première image (pas de saut de texte).
+const inline = `(()=>{${code.replace(/^export /gm, '')}\ninitContextBack(document.currentScript.previousElementSibling)})()`;
+---
+<a class="context-back" href={cityPath} data-context-back data-city-path={cityPath} data-city-name={cityName} aria-label={`Retour : ${cityName}`}>
+  <Icon name="arrow-left" size={18} /><span data-label>{cityName}</span>
+</a><script is:inline set:html={inline}></script>
+
+<style>
+  .context-back {
+    display: inline-flex; align-items: center; gap: var(--s-2); min-height: 44px; max-width: 100%;
+    padding: 0 var(--s-4) 0 var(--s-3); border: 1.5px solid var(--ink); border-radius: 999px;
+    background: var(--paper); color: var(--ink); text-decoration: none;
+    font: 700 var(--fs-sm)/1.1 var(--font-ui);
+  }
+  .context-back span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .context-back:hover { background: var(--paper-hi); }
+  .context-back:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+</style>
