@@ -68,7 +68,7 @@ describe('stickers de la boutique', () => {
 
   it('un sticker acheté n’est pas un badge : ni user_badges, ni classement, mais visible au profil public', async () => {
     await addVisit(db, 'u1', { cafeId: 'k1', visitedOn: '2026-12-19', position: { lat: LIEGE.lat + 0.001, lon: LIEGE.lon, accuracy: 5 } });
-    await updateProfile(db, 'u1', { handle: 'marie', profilePublic: true });
+    await updateProfile(db, 'u1', { handle: 'marie', profilePublic: true, rankingOptIn: true });
     await evaluateBadges(db, 'u1', NOW);
     await give('u1', 200);
     const badgesBefore = (await db.select().from(s.userBadges).where(eq(s.userBadges.userId, 'u1'))).map((b) => b.badgeId).sort();

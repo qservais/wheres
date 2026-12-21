@@ -29,8 +29,8 @@ const cafesLabel = (n: number) => `${n} café${n > 1 ? 's' : ''}`;
   <div class="lb">
     <header class="wrap head">
       <h1>Classement</h1>
-      <p class="rule">Seules les visites confirmées sur place comptent.</p>
-      <p class="how">On classe au nombre de cafés différents, puis aux woffees. Seuls les profils publics y figurent.</p>
+      <p class="rule">Seuls les cafés confirmés sur place comptent.</p>
+      <p class="how">Le classement affiche les pseudos des membres qui y participent. On classe au nombre de cafés différents, puis aux woffees.</p>
     </header>
 
     <nav class="tabs wrap" aria-label="Classements">
@@ -41,8 +41,11 @@ const cafesLabel = (n: number) => `${n} café${n > 1 ? 's' : ''}`;
     {rows.length === 0 ? (
       <div class="empty wrap">
         <img class="mascot" src="/brand/mascots/24-trophy.svg" alt="" width="256" height="256" loading="lazy" />
-        <p><strong>Personne au classement{ville ? ` de ${ville.nameFr}` : ''}.</strong> La première place est pour le premier profil public avec une visite confirmée. Ça peut être toi.</p>
-        <a class="btn btn-cta" href={`/${lang}/belgique/liege/`}>Trouver un café à Liège</a>
+        <div>
+          <p><strong>Le classement attend ses premiers explorateurs.</strong></p>
+          <p>Confirme une visite sur place et choisis d’y apparaître : la première place peut être la tienne.</p>
+        </div>
+        <a class="btn btn-cta" href={`/${lang}/explore/`}>Explorer les cafés</a>
       </div>
     ) : (
       <>
@@ -50,7 +53,7 @@ const cafesLabel = (n: number) => `${n} café${n > 1 ? 's' : ''}`;
           {podium.map((r) => (
             <li class:list={[`r${r.rank}`, { me: r.handle === myHandle }]}>
               <span class="n" aria-label={`Rang ${r.rank}`}>{r.rank}</span>
-              <a class="h" href={`/${lang}/membres/${r.handle}/`}>{r.handle}</a>
+              {r.linked ? <a class="h" href={`/${lang}/membres/${r.handle}/`}>{r.handle}</a> : <span class="h">{r.handle}</span>}
               <span class="s"><b>{cafesLabel(r.cafes)}</b>, {r.woffees} woffees</span>
             </li>
           ))}
@@ -60,7 +63,7 @@ const cafesLabel = (n: number) => `${n} café${n > 1 ? 's' : ''}`;
             {rest.map((r) => (
               <li class:list={{ me: r.handle === myHandle }}>
                 <span class="n">{r.rank}</span>
-                <a class="h" href={`/${lang}/membres/${r.handle}/`}>{r.handle}</a>
+                {r.linked ? <a class="h" href={`/${lang}/membres/${r.handle}/`}>{r.handle}</a> : <span class="h">{r.handle}</span>}
                 <span class="c">{r.cafes}<span class="visually-hidden"> cafés</span></span>
                 <span class="w">{r.woffees} W</span>
               </li>
@@ -78,11 +81,11 @@ const cafesLabel = (n: number) => `${n} café${n > 1 ? 's' : ''}`;
             <strong>Toi</strong>
             <span>{me && me.cafes > 0 ? `${cafesLabel(me.cafes)} confirmé${me.cafes > 1 ? 's' : ''}, ${me.woffees} woffees` : 'Aucune visite confirmée, pour l’instant'}</span>
           </span>
-          {me && !me.profilePublic
-            ? <a class="cta" href={`/${lang}/profil/#public`}>Rendre mon profil public</a>
-            : myHandle && <a class="cta ghost" href={`/${lang}/membres/${myHandle}/`}>Mon profil</a>}
+          {me && !me.rankingOptIn
+            ? <a class="cta" href={`/${lang}/profil/#classement`}>Apparaître au classement</a>
+            : me?.profilePublic && myHandle && <a class="cta ghost" href={`/${lang}/membres/${myHandle}/`}>Mon profil</a>}
         </div>
-        {me && !me.profilePublic && me.cafes > 0 && <p class="you-note wrap">Ton profil est privé : ce rang est bien le tien, mais les autres ne le voient pas.</p>}
+        {me && !me.rankingOptIn && me.cafes > 0 && <p class="you-note wrap">Tu ne participes pas au classement : ce rang est bien le tien, mais les autres ne le voient pas.</p>}
       </aside>
     ) : (
       <p class="join wrap"><a href={`/${lang}/connexion/?next=${encodeURIComponent(base)}`}>Connecte-toi</a> pour voir ton rang.</p>
@@ -138,5 +141,17 @@ const cafesLabel = (n: number) => `${n} café${n > 1 ? 's' : ''}`;
   .cta.ghost { background: transparent; color: var(--ink); }
   .you-note { margin: 0 auto; padding-bottom: var(--s-3); font-size: var(--fs-xs); }
   .join { margin-top: var(--s-5); }
-  @media (min-width: 64rem) { .you { bottom: var(--s-4); } }
+  /* Desktop : podium en trois colonnes, état vide sur une ligne (mascotte réduite), pas de grand vide avant le pied de page. */
+  @media (min-width: 64rem) {
+    .lb { padding-bottom: 0; }
+    .you { bottom: var(--s-4); }
+    .podium { grid-template-columns: repeat(3, minmax(0, 1fr)); border-top: 0; }
+    .podium li { border-top: var(--rule); }
+    .podium li + li { border-left: 0; }
+    .podium .n { font-size: 4.5rem; }
+    .podium .r1 .n { font-size: 5.5rem; }
+    .empty { grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; }
+  }
+  .empty .mascot { width: 96px; height: auto; }
+  .empty > div { display: grid; gap: var(--s-1); }
 </style>

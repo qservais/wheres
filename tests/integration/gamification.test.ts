@@ -141,6 +141,14 @@ describe('profil public et classement', () => {
     expect(await send('off')).toBe(false);
   });
 
+  it('formulaire profil : la case classement est indépendante de la case profil public', async () => {
+    const fd = new FormData(); fd.set('handle', 'marie'); fd.set('next', '/fr/profil/');
+    fd.append('profilePublic', 'off'); fd.append('rankingOptIn', 'off'); fd.append('rankingOptIn', 'on');
+    const res = await postProfile(apiCtx(new Request('https://wheres.coffee/api/profile/', { method: 'POST', body: fd }), { id: 'u1' }));
+    expect(res.status).toBe(303);
+    expect(await db.select({ p: s.user.profilePublic, r: s.user.rankingOptIn }).from(s.user).where(eq(s.user.id, 'u1')).get()).toEqual({ p: false, r: true });
+  });
+
   it('publicProfile : null si privé', async () => {
     await updateProfile(db, 'u1', { handle: 'marie' });
     expect(await publicProfile(db, 'marie')).toBeNull();
@@ -150,23 +158,43 @@ describe('profil public et classement', () => {
     expect(await publicProfile(db, 'marie')).toMatchObject({ handle: 'marie', confirmedCafes: 1, stamps: [{ name: 'Café 1', confirmed: true }, { name: 'Café 2', confirmed: false }] });
   });
 
-  it('classement : profils publics seulement, cafés confirmés puis woffees ; rang « Vous » même privé', async () => {
-    // u1 : 2 cafés confirmés. u2 : 1 confirmé + beaucoup de déclarées. u3 : privé, 3 confirmés.
+  it('classement : public/privé × participe/ne participe pas ; cafés confirmés puis woffees ; rang « Toi » même hors classement', async () => {
+    // u1 : public, participe, 2 confirmés. u2 : privé, participe, 1 confirmé + beaucoup de déclarées.
+    // u3 : public, ne participe pas, 3 confirmés. u4 : privé, ne participe pas, 3 confirmés.
+    await seedUser(db, 'u4');
     for (const i of [1, 2]) await addVisit(db, 'u1', { cafeId: `k${i}`, visitedOn: '2026-12-01', position: at(i) });
     await addVisit(db, 'u2', { cafeId: 'k1', visitedOn: '2026-12-01', position: at(1) });
     for (const i of [2, 3, 4, 5, 6]) await addVisit(db, 'u2', { cafeId: `k${i}`, visitedOn: '2026-12-01' });
-    for (const i of [1, 2, 3]) await addVisit(db, 'u3', { cafeId: `k${i}`, visitedOn: '2026-12-01', position: at(i) });
-    await updateProfile(db, 'u1', { handle: 'une', profilePublic: true });
-    await updateProfile(db, 'u2', { handle: 'deux', profilePublic: true });
-    await updateProfile(db, 'u3', { handle: 'trois' });
+    for (const u of ['u3', 'u4']) for (const i of [1, 2, 3]) await addVisit(db, u, { cafeId: `k${i}`, visitedOn: '2026-12-01', position: at(i) });
+    await updateProfile(db, 'u1', { handle: 'une', profilePublic: true, rankingOptIn: true });
+    await updateProfile(db, 'u2', { handle: 'deux', rankingOptIn: true });
+    await updateProfile(db, 'u3', { handle: 'trois', profilePublic: true });
+    await updateProfile(db, 'u4', { handle: 'quatre' });
 
-    expect(await leaderboard(db, { limit: 10 })).toEqual([
-      { rank: 1, handle: 'une', cafes: 2, woffees: 60 },
-      { rank: 2, handle: 'deux', cafes: 1, woffees: 55 },
+    const rows = await leaderboard(db, { limit: 10 });
+    expect(rows).toEqual([
+      { rank: 1, handle: 'une', cafes: 2, woffees: 60, linked: true },
+      { rank: 2, handle: 'deux', cafes: 1, woffees: 55, linked: false }, // profil privé : pas de lien
     ]);
-    expect(await rankOf(db, 'u3')).toEqual({ rank: 1, cafes: 3, woffees: 90, profilePublic: false });
+    for (const r of rows) expect(Object.keys(r).sort()).toEqual(['cafes', 'handle', 'linked', 'rank', 'woffees']); // allowlist publique
+    expect(await publicProfile(db, 'deux')).toBeNull(); // participer n'ouvre pas la page membre
+    expect(await publicProfile(db, 'trois')).not.toBeNull();
+    expect(await rankOf(db, 'u3')).toEqual({ rank: 1, cafes: 3, woffees: 90, profilePublic: true, rankingOptIn: false });
+    expect(await rankOf(db, 'u4')).toEqual({ rank: 1, cafes: 3, woffees: 90, profilePublic: false, rankingOptIn: false });
     expect((await leaderboard(db, { cityId: 'lg' })).map((r) => r.handle)).toEqual(['une', 'deux']);
     expect(await leaderboard(db, { cityId: 'ailleurs' })).toEqual([]);
+
+    // Retrait : disparaît aussitôt, profil public inchangé.
+    expect(await updateProfile(db, 'u1', { rankingOptIn: false })).toEqual({ handle: 'une', profilePublic: true, rankingOptIn: false });
+    expect((await leaderboard(db)).map((r) => r.handle)).toEqual(['deux']);
+    expect((await rankOf(db, 'u2'))?.rank).toBe(1);
+  });
+
+  it('classement : participer exige un pseudo, effacer le pseudo d’un participant est refusé', async () => {
+    await expect(updateProfile(db, 'u1', { rankingOptIn: true })).rejects.toMatchObject({ status: 422 });
+    await updateProfile(db, 'u1', { handle: 'une', rankingOptIn: true });
+    await expect(updateProfile(db, 'u1', { handle: null })).rejects.toMatchObject({ status: 422 });
+    expect((await db.select({ p: s.user.profilePublic }).from(s.user).where(eq(s.user.id, 'u1')).get())!.p).toBe(false); // aucun profil réactivé
   });
 });
 

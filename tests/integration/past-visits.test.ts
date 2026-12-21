@@ -61,7 +61,7 @@ describe('visites passées (souvenirs)', () => {
   });
 
   it('absents du classement et de la Couronne du comptoir', async () => {
-    await updateProfile(db, 'u1', { handle: 'souvenirs', profilePublic: true });
+    await updateProfile(db, 'u1', { handle: 'souvenirs', profilePublic: true, rankingOptIn: true });
     await addPastVisits(db, 'u1', [{ cafeId: 'k1', visitedOn: '2024-03' }, { cafeId: 'k2' }], NOW);
     expect(await leaderboard(db)).toEqual([]);
     expect((await rankOf(db, 'u1'))?.rank).toBeNull();

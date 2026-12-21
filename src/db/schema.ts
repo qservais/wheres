@@ -169,6 +169,8 @@ export const user = sqliteTable('user', {
   lang: text('lang').notNull().default('fr'),
   handle: text('handle').unique(),
   profilePublic: bool('profile_public').notNull().default(false),
+  /** Participation au classement avec le pseudo, indépendante du profil public (opt-in). */
+  rankingOptIn: bool('ranking_opt_in').notNull().default(false),
 }, (t) => [check('user_role', inList('role', USER_ROLE))]);
 
 export const session = sqliteTable('session', {

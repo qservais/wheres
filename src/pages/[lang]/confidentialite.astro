@@ -5,7 +5,7 @@ import { isPublishedLang } from '../../lib/i18n';
 const { lang } = Astro.params;
 if (!isPublishedLang(lang)) return new Response(null, { status: 404 });
 ---
-<Legal lang={lang} title="Politique de confidentialité" description="Quelles données Where's Coffee? traite, pourquoi, combien de temps, et comment exercer vos droits (RGPD)." updated="20 décembre 2026">
+<Legal lang={lang} title="Politique de confidentialité" description="Quelles données Where's Coffee? traite, pourquoi, combien de temps, et comment exercer vos droits (RGPD)." updated="21 décembre 2026">
   <h2>Responsable du traitement</h2>
   <p>Quentin Servais, éditeur de Where's Coffee?. Contact : <a href="mailto:contact@wheres.coffee">contact@wheres.coffee</a>.</p>
 
@@ -21,10 +21,11 @@ if (!isPublishedLang(lang)) return new Response(null, { status: 404 });
       <tr><td>Position ponctuelle lors d'une visite (si vous l'acceptez)</td><td>Confirmer une visite à moins de 150 m du café. Seul le résultat (« confirmée » ou « déclarée ») est gardé, jamais la position</td><td>Consentement (6.1.a), donné dans le navigateur</td></tr>
       <tr><td>Revendication : rôle, e-mail professionnel, preuve ou justificatif</td><td>Vérifier que vous gérez l'établissement</td><td>Exécution du service demandé (6.1.b) et intérêt légitime à éviter les usurpations (6.1.f)</td></tr>
       <tr><td>Cookie <code>wc_like</code> : identifiant aléatoire, posé seulement quand vous aimez un café sans être connecté, gardé un an. Nous n'en conservons qu'une empreinte chiffrée (hachage)</td><td>Compter un seul « j'aime » par personne et vous permettre de le retirer</td><td>Intérêt légitime (6.1.f) ; cookie strictement nécessaire à la fonction que vous utilisez</td></tr>
-      <tr><td>Pseudo, choix du profil public, woffees, avis et leurs signalements</td><td>Profil public, classement, boutique d'offres, avis sur les cafés</td><td>Exécution du service demandé (6.1.b)</td></tr>
+      <tr><td>Pseudo, choix du profil public, choix de participer au classement, woffees, avis et leurs signalements</td><td>Profil public, classement, boutique d'offres, avis sur les cafés</td><td>Exécution du service demandé (6.1.b)</td></tr>
       <tr><td>Cookie de session, adresse IP et navigateur liés à la session, journal des modifications de fiches</td><td>Sécurité, prévention des abus, traçabilité des modifications</td><td>Intérêt légitime (6.1.f)</td></tr>
     </tbody>
   </table>
+  <p>La participation au classement est un choix distinct du profil public : elle est désactivée par défaut et fonctionne aussi avec un profil privé. Si vous l'activez, le classement public affiche votre pseudo, votre rang, votre nombre de cafés confirmés sur place et votre solde de woffees, rien d'autre ; votre page membre reste fermée si votre profil est privé. Les comptes dont le profil était déjà public au moment de cette séparation y restent inscrits. Vous pouvez vous retirer à tout moment en décochant « Apparaître au classement avec mon pseudo » dans Profil, Paramètres : votre pseudo disparaît du classement dès l'enregistrement.</p>
   <p>Notes et photos de visite sont privées. Un propriétaire d'établissement n'a jamais accès à vos visites, favoris ou notes.</p>
 
   <h2>Durées de conservation</h2>

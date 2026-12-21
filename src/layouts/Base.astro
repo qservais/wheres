@@ -71,21 +71,24 @@ const og = new URL(ogImage ?? '/brand/og-default.png', Astro.site).href; // repl
   <body>
     <a class="skip" href="#contenu">Aller au contenu</a>
     <header class="site-header">
+      <div class="hdr">
       <a href={`/${lang}/`} class="home" aria-label="Accueil Where's Coffee?">
         <img class="logo-full" src="/brand/logos/logo-horizontal.svg" alt="" width="720" height="120" />
         <img class="logo-mark" src="/brand/logos/mark-w-question.svg" alt="" width="160" height="120" />
       </a>
+      <TabBar lang={lang} placement="header" />
       <nav class="top-nav" aria-label="Rubriques">
-        <a class="icon-link" href={`/${lang}/classement/`} aria-label="Classement" title="Classement"><Icon name="nav-trophy" size={24} /></a>
-        <a class="shop" href={`/${lang}/boutique/`}>Boutique</a>
+        <a class="icon-link" href={`/${lang}/classement/`} aria-label="Classement" title="Classement" aria-current={path.startsWith(`/${lang}/classement/`) ? 'page' : undefined}><Icon name="nav-trophy" size={24} /></a>
+        <a class="shop" href={`/${lang}/boutique/`} aria-current={path.startsWith(`/${lang}/boutique/`) ? 'page' : undefined}>Boutique</a>
       </nav>
       {user && (
         <span class="woffees" data-woffee-slot>
-          <a href={`/${lang}/boutique/`} aria-label={`${woffees} woffees, ouvrir la boutique`}>
+          <a href={`/${lang}/passport/#woffees`} aria-label={`${woffees} woffees, voir mon solde`}>
             <Icon name="bean" size={16} /><span data-woffee-balance>{woffees}</span>
           </a>
         </span>
       )}
+      </div>
     </header>
     <main id="contenu">
       <slot />
@@ -170,11 +173,9 @@ const og = new URL(ogImage ?? '/brand/og-default.png', Astro.site).href; // repl
     background: var(--ink); color: var(--paper); padding: var(--s-3) var(--s-4); font-weight: 600;
   }
   .skip:focus { top: var(--s-4); }
-  .site-header {
-    display: flex; align-items: center; gap: var(--s-3);
-    padding-inline: var(--gutter); border-bottom: var(--rule);
-    view-transition-name: site-header;
-  }
+  .site-header { border-bottom: var(--rule); view-transition-name: site-header; }
+  /* Contenu de l'en-tête aligné sur le conteneur des pages (mêmes gouttières, même largeur max). */
+  .hdr { display: flex; align-items: center; gap: var(--s-3); width: min(100% - 2 * var(--gutter), var(--page-max)); margin-inline: auto; }
   /* Mobile : en-tête collant (sticky, pas fixed : les View Transitions restent intactes).
      Il remonte de 12 px puis s'accroche : 52 px au repos, 40 px au défilement, sans rien décaler dessous.
      Le contenu redescend de 6 px pour rester centré et le logo rétrécit, au rythme du défilement. */
@@ -204,13 +205,15 @@ const og = new URL(ogImage ?? '/brand/og-default.png', Astro.site).href; // repl
   .top-nav a.icon-link { justify-content: center; min-width: var(--tap); padding: 0; color: var(--ink); transition: scale .15s var(--ease-out); }
   .top-nav a.icon-link:active { scale: .96; }
   .top-nav a:last-child { padding-right: 0; }
+  .top-nav a[aria-current='page'] { background: var(--ink); color: var(--paper); text-decoration: none; }
+  .top-nav a.icon-link[aria-current='page'] { border-radius: 999px; }
   .woffees a {
-    display: inline-flex; align-items: center; gap: 6px; min-height: 32px; padding: 0 10px; margin-left: var(--s-1);
+    display: inline-flex; align-items: center; gap: 6px; min-height: var(--tap); padding: 0 12px; margin-left: var(--s-1);
     background: var(--miel); color: var(--ink); text-decoration: none;
     font: 700 var(--fs-sm)/1 var(--font-ui); font-variant-numeric: tabular-nums;
   }
   .woffees a:hover { background: var(--ink); color: var(--miel); }
-  /* Mobile : le solde mène à la boutique, son lien texte s'efface pour laisser la place. */
+  /* Mobile : avec le solde, le lien texte Boutique s'efface pour laisser la place (la boutique reste au pied de page et au passeport). */
   @media (max-width: 39.99rem) { .site-header:has(.woffees) .top-nav a.shop { display: none; } }
 
   /* Bouton cœur (injecté dans [data-like-slot]) : case d'affiche, cœur orange une fois aimé. */
@@ -244,8 +247,13 @@ const og = new URL(ogImage ?? '/brand/og-default.png', Astro.site).href; // repl
   }
   @media (max-width: 22.4rem) { .top-nav a { font-size: var(--fs-xs); } }
   @media (min-width: 64rem) {
+    /* Plus de barre en bas : tout ce qui se calait au-dessus d'elle (pied de page, CTA collants) retombe à sa place. */
+    :global(:root) { --tabbar-h: 0px; }
     body { padding-bottom: var(--s-8); }
+    .hdr { gap: var(--s-2); min-height: 72px; }
+    .home { margin-right: var(--s-4); }
     .home .logo-full { height: 30px; }
-    .top-nav a { padding-inline: var(--s-4); }
+    .top-nav { margin-left: auto; }
+    .top-nav a { padding-inline: var(--s-3); }
   }
 </style>

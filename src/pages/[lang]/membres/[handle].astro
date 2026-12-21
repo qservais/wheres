@@ -15,7 +15,8 @@ if (!isPublishedLang(lang)) return new Response(null, { status: 404 });
 const db = getDb(env);
 const p = await publicProfile(db, handle);
 if (!p) return new Response(null, { status: 404 }); // profil privé ou inconnu : même réponse
-Astro.response.headers.set('cache-control', 'public, s-maxage=120');
+// Cache court : un profil repassé en privé (ou retiré du classement) disparaît en une minute au plus.
+Astro.response.headers.set('cache-control', 'public, s-maxage=60');
 
 const [rank, evaluation, reviews, cities, crowns] = await Promise.all([rankOf(db, p.userId), evaluateBadges(db, p.userId), memberReviews(db, p.userId, 20), listCities(db), crownsOf(db, p.userId)]);
 const held = new Set(p.badges);
@@ -32,7 +33,7 @@ const month = (d: Date) => d.toLocaleDateString('fr-BE', { month: 'long', year: 
       <div class="wrap">
         <h1>{p.handle}</h1>
         <dl class="facts">
-          <div><dt>Rang</dt><dd>{rank?.rank ?? '–'}</dd></div>
+          <div><dt>Rang</dt><dd>{(rank?.rankingOptIn && rank.rank) || '–'}</dd></div>
           <div><dt>Cafés confirmés</dt><dd>{p.confirmedCafes}</dd></div>
           <div><dt>Timbres</dt><dd>{p.badges.length}</dd></div>
         </dl>

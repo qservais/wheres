@@ -9,8 +9,10 @@
 // principale (.tab-main) est la pastille, en Miel.
 import Icon, { type IconName } from './Icon.astro';
 import type { Lang } from '../lib/i18n';
-interface Props { lang: Lang; label?: string }
-const { lang, label } = Astro.props;
+// - placement « header » : les mêmes onglets, avec libellés, dans l'en-tête desktop (≥ 1024 px, rendu par Base).
+//   Une seule navigation existe à chaque largeur : l'autre est en display:none, donc absente de l'arbre d'accessibilité.
+interface Props { lang: Lang; label?: string; placement?: 'dock' | 'header' }
+const { lang, label, placement = 'dock' } = Astro.props;
 const actions = Astro.slots.has('default');
 const path = Astro.url.pathname;
 
@@ -22,7 +24,21 @@ const tabs: { key: string; icon: IconName; label: string; href: string; active: 
 ];
 const Tag = actions ? 'div' : 'nav';
 ---
-<!-- Barre flottante : elle se replie en grain de café quand on descend, se rouvre quand on remonte ou qu'on touche le grain. -->
+<!-- Barre flottante (dock) : elle se replie en grain de café quand on descend, se rouvre quand on remonte ou qu'on touche le grain. -->
+{placement === 'header' ? (
+  <nav class="main-nav" aria-label="Navigation principale">
+    <ul>
+      {tabs.map((t) => (
+        <li>
+          <a class:list={['mtab', { 'is-active': t.active }]} href={t.href} aria-current={t.active ? 'page' : undefined}>
+            <Icon name={t.icon} size={22} />
+            <span>{t.label}</span>
+          </a>
+        </li>
+      ))}
+    </ul>
+  </nav>
+) : (
 <div class="dock" data-tabbar data-variant={actions ? 'actions' : 'nav'}>
   <slot name="above" />
   <Tag class="tabbar" role={actions ? 'group' : undefined} aria-label={label ?? 'Navigation principale'}>
@@ -45,6 +61,7 @@ const Tag = actions ? 'div' : 'nav';
     </div>
   </Tag>
 </div>
+)}
 
 <script>
   const dock = document.querySelector<HTMLElement>('[data-tabbar]');
@@ -165,7 +182,28 @@ const Tag = actions ? 'div' : 'nav';
     .tabbar, .items, .bean, .tabbar :global(.tab), .tabbar :global(.tab > span) { transition-duration: .01ms; transition-delay: 0s; }
     .tabbar :global(.tab > span:last-child) { transition: opacity .2s ease; } /* fondu seul */
   }
+  /* 320 px : on resserre les onglets pour que « Explorer » / « Passeport » actifs ne soient pas rognés (cibles toujours ≥ 44 px). */
+  @media (max-width: 22.49rem) {
+    ul { gap: 0; }
+    .tabbar :global(.tab) { min-width: var(--tap); padding-inline: 9px; }
+    .tabbar :global(.tab.is-active) { column-gap: 6px; }
+  }
+
+  /* En-tête desktop : onglets avec libellés, l'actif en pastille Cobalt / Crème. Pas de nom de transition (pas d'animation de la nav). */
+  .main-nav { display: none; }
+  .main-nav ul { list-style: none; margin: 0; padding: 0; display: flex; gap: var(--s-1); }
+  .mtab {
+    display: inline-flex; align-items: center; gap: var(--s-2); min-height: var(--tap); padding: 0 var(--s-4);
+    border-radius: 999px; color: var(--ink); text-decoration: none; font: 700 var(--fs-sm)/1 var(--font-ui); white-space: nowrap;
+    transition: background-color .15s ease, color .15s ease;
+  }
+  .mtab.is-active { background: var(--ink); color: var(--paper); }
+  .mtab.is-active:focus-visible { outline-color: var(--ink); outline-offset: 2px; }
+  @media (hover: hover) { .mtab:not(.is-active):hover { background: color-mix(in oklab, var(--ink) 8%, transparent); } }
+
+  /* Desktop : la navigation passe dans l'en-tête, plus aucune barre en bas (ni onglets, ni actions de fiche). */
   @media (min-width: 64rem) {
-    .dock { bottom: var(--s-4); }
+    .dock { display: none; }
+    .main-nav { display: block; }
   }
 </style>

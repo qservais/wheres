@@ -7,7 +7,7 @@ import { ledger } from './woffees';
 
 export async function exportAccount(db: Db, userId: string) {
   const [profile] = await db.select({
-    id: user.id, name: user.name, email: user.email, publicName: user.publicName, handle: user.handle, profilePublic: user.profilePublic, lang: user.lang, role: user.role, createdAt: user.createdAt,
+    id: user.id, name: user.name, email: user.email, publicName: user.publicName, handle: user.handle, profilePublic: user.profilePublic, rankingOptIn: user.rankingOptIn, lang: user.lang, role: user.role, createdAt: user.createdAt,
   }).from(user).where(eq(user.id, userId));
   if (!profile) return null;
   const [favs, vis, badges, claims, woffees, likes, redeemed, myReviews, reports, replies, stickers] = await Promise.all([

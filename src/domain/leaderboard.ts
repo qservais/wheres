@@ -1,4 +1,5 @@
-// Profil public et classement. Seuls les profils publics avec pseudo apparaissent ; seules les visites confirmées comptent.
+// Profil public et classement, deux choix séparés. Au classement : les membres qui y participent (ranking_opt_in) avec un pseudo,
+// même à profil privé ; seules les visites confirmées comptent. Données publiées : pseudo, rang, cafés confirmés, woffees.
 import { and, eq, ne, sql } from 'drizzle-orm';
 import type { Db } from '../db/client';
 import { cafes, cities, stickerPurchases, user, userBadges, visits } from '../db/schema';
@@ -19,23 +20,24 @@ export function validateHandle(raw: string): string {
   return h;
 }
 
-/** Règle pseudo et visibilité. `handle: null` efface le pseudo ; un profil public exige un pseudo. */
-export async function updateProfile(db: Db, userId: string, input: { handle?: string | null; profilePublic?: boolean }) {
-  const cur = await db.select({ handle: user.handle, profilePublic: user.profilePublic }).from(user).where(eq(user.id, userId)).get();
+/** Règle pseudo, visibilité et participation au classement. `handle: null` efface le pseudo ; profil public et classement exigent un pseudo. */
+export async function updateProfile(db: Db, userId: string, input: { handle?: string | null; profilePublic?: boolean; rankingOptIn?: boolean }) {
+  const cur = await db.select({ handle: user.handle, profilePublic: user.profilePublic, rankingOptIn: user.rankingOptIn }).from(user).where(eq(user.id, userId)).get();
   if (!cur) throw new ProfileError(422, 'Compte introuvable.');
   const handle = input.handle === undefined ? cur.handle : input.handle ? validateHandle(input.handle) : null;
   const profilePublic = input.profilePublic ?? cur.profilePublic;
-  if (profilePublic && !handle) throw new ProfileError(422, 'Choisis un pseudo pour rendre ton profil public.');
+  const rankingOptIn = input.rankingOptIn ?? cur.rankingOptIn;
+  if ((profilePublic || rankingOptIn) && !handle) throw new ProfileError(422, 'Choisis un pseudo pour rendre ton profil public ou apparaître au classement.');
   if (handle && handle !== cur.handle && await db.select({ id: user.id }).from(user).where(and(eq(user.handle, handle), ne(user.id, userId))).get()) {
     throw new ProfileError(409, 'Ce pseudo est déjà pris.');
   }
   try {
-    await db.update(user).set({ handle, profilePublic, updatedAt: new Date() }).where(eq(user.id, userId));
+    await db.update(user).set({ handle, profilePublic, rankingOptIn, updatedAt: new Date() }).where(eq(user.id, userId));
   } catch (e) {
     if (String((e as Error)?.message ?? e).includes('UNIQUE')) throw new ProfileError(409, 'Ce pseudo est déjà pris.'); // course entre deux requêtes
     throw e;
   }
-  return { handle, profilePublic };
+  return { handle, profilePublic, rankingOptIn };
 }
 
 /** Profil public par pseudo, ou null s'il est privé ou inconnu (→ 404). Tampons : noms des cafés, sans date. */
@@ -62,30 +64,32 @@ export async function publicProfile(db: Db, handle: string) {
 }
 
 // shortcut: scores recalculés à chaque lecture (sous-requêtes par membre) ; passer à une table de scores ou un cache au-delà de quelques milliers de membres.
-const scores = (cityId?: string) => sql`SELECT u.id, u.handle, u.profile_public AS pub,
+const scores = (cityId?: string) => sql`SELECT u.id, u.handle, u.profile_public AS pub, u.ranking_opt_in AS opt,
   (SELECT COUNT(DISTINCT v.cafe_id) FROM visits v JOIN cafes c ON c.id = v.cafe_id
     WHERE v.user_id = u.id AND v.confirmation = 'confirmed' ${cityId ? sql`AND c.city_id = ${cityId}` : sql``}) AS cafes,
   (SELECT COALESCE(SUM(w.amount), 0) FROM woffee_ledger w WHERE w.user_id = u.id) AS woffees
   FROM "user" u`;
-const RANKED = sql`pub = 1 AND handle IS NOT NULL AND cafes > 0`;
+const RANKED = sql`opt = 1 AND handle IS NOT NULL AND cafes > 0`;
 
-export interface LeaderRow { rank: number; handle: string; cafes: number; woffees: number }
+/** Allowlist publique. `linked` : profil public, seule condition pour un lien vers /membres/. */
+export interface LeaderRow { rank: number; handle: string; cafes: number; woffees: number; linked: boolean }
 
 /** Rang par cafés distincts confirmés (dans la ville si cityId), puis par solde de woffees (global). */
 export function leaderboard(db: Db, { cityId, limit = 50 }: { cityId?: string; limit?: number } = {}): Promise<LeaderRow[]> {
   return db.all<LeaderRow>(sql`WITH s AS (${scores(cityId)})
-    SELECT RANK() OVER (ORDER BY cafes DESC, woffees DESC) AS rank, handle, cafes, woffees
-    FROM s WHERE ${RANKED} ORDER BY rank, handle LIMIT ${Math.min(Math.max(limit, 1), 200)}`);
+    SELECT RANK() OVER (ORDER BY cafes DESC, woffees DESC) AS rank, handle, cafes, woffees, pub AS linked
+    FROM s WHERE ${RANKED} ORDER BY rank, handle LIMIT ${Math.min(Math.max(limit, 1), 200)}`)
+    .then((rows) => rows.map((r) => ({ ...r, linked: !!r.linked })));
 }
 
-/** Ligne « Toi », même pour un profil privé : rang qu'aurait le membre parmi les profils publics (null sans café confirmé). */
+/** Ligne « Toi », même hors classement : rang qu'aurait le membre parmi les participants (null sans café confirmé). */
 export async function rankOf(db: Db, userId: string, { cityId }: { cityId?: string } = {}) {
-  const [r] = await db.all<{ cafes: number; woffees: number; pub: number; ahead: number }>(sql`WITH s AS (${scores(cityId)})
-    SELECT me.cafes, me.woffees, me.pub,
+  const [r] = await db.all<{ cafes: number; woffees: number; pub: number; opt: number; ahead: number }>(sql`WITH s AS (${scores(cityId)})
+    SELECT me.cafes, me.woffees, me.pub, me.opt,
       (SELECT COUNT(*) FROM s o WHERE ${RANKED} AND o.id <> me.id AND (o.cafes > me.cafes OR (o.cafes = me.cafes AND o.woffees > me.woffees))) AS ahead
     FROM s me WHERE me.id = ${userId}`);
   if (!r) return null;
-  return { rank: r.cafes > 0 ? r.ahead + 1 : null, cafes: r.cafes, woffees: r.woffees, profilePublic: !!r.pub };
+  return { rank: r.cafes > 0 ? r.ahead + 1 : null, cafes: r.cafes, woffees: r.woffees, profilePublic: !!r.pub, rankingOptIn: !!r.opt };
 }
 
 // ── Les habitués d'un café (segments façon Strava) ───────────────────────────

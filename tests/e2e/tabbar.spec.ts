@@ -20,13 +20,13 @@ test.describe('Barre de navigation', () => {
     }
   });
 
-  test('« Passeport » actif tient à 360 px', async ({ page }) => {
-    await page.setViewportSize({ width: 360, height: 760 });
+  for (const [width, name] of [[320, 'Explorer'], [320, 'Passeport'], [360, 'Passeport']] as const) test(`« ${name} » actif tient à ${width} px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 760 });
     await page.goto('/fr/explore/'); // /passport/ demande un compte : on y pose la bulle à la main
     const nav = page.getByRole('navigation', { name: 'Navigation principale' });
-    await nav.locator('.tab').evaluateAll((tabs) => tabs.forEach((t) => t.classList.toggle('is-active', /Passeport/.test(t.textContent!))));
+    await nav.locator('.tab').evaluateAll((tabs, n) => tabs.forEach((t) => t.classList.toggle('is-active', t.textContent!.includes(n))), name);
     const active = nav.locator('.tab.is-active');
-    await expect(active).toHaveText(/Passeport/);
+    await expect(active).toHaveText(name);
     await page.waitForTimeout(400); // fin de l'étirement
     const label = (await active.locator('span').boundingBox())!;
     const bar = (await nav.boundingBox())!;
@@ -94,6 +94,41 @@ test.describe('Barre de navigation', () => {
     await expect(page.getByRole('heading', { level: 1 })).toHaveText(/Ton carnet/);
     await expect(page.getByRole('link', { name: 'Se connecter' })).toHaveAttribute('href', /\/fr\/connexion\/\?next=/);
     await expect(page.locator('.figures')).toHaveCount(0);
+  });
+
+  test('une seule navigation principale accessible à chaque largeur ; desktop : en-tête à libellés, aucune barre en bas', async ({ page }) => {
+    for (const [width, desktop] of [[320, false], [390, false], [768, false], [1024, true], [1440, true], [1920, true]] as const) {
+      await page.setViewportSize({ width, height: 900 });
+      await page.goto('/fr/explore/');
+      const nav = page.getByRole('navigation', { name: 'Navigation principale' });
+      await expect(nav).toHaveCount(1); // l'autre est en display:none, hors de l'arbre d'accessibilité
+      await expect(page.locator('[data-tabbar]')).toBeVisible({ visible: !desktop });
+      await expect(page.locator('header .main-nav')).toBeVisible({ visible: desktop });
+      if (!desktop) continue;
+      await expect(nav.getByRole('link')).toHaveText(['Explorer', 'Carte', 'Passeport', 'Profil']);
+      const active = nav.locator('[aria-current="page"]');
+      await expect(active).toHaveText('Explorer');
+      await expect(active).toHaveCSS('background-color', 'rgb(32, 68, 184)');
+      await expect(active).toHaveCSS('color', 'rgb(245, 237, 218)');
+      for (const link of await page.locator('.site-header a:visible').all()) expect((await link.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+      // En-tête aligné sur le conteneur des pages.
+      const hdr = (await page.locator('header .hdr').boundingBox())!;
+      const wrap = (await page.locator('footer.app-footer .wrap').boundingBox())!;
+      expect(Math.abs(hdr.x - wrap.x)).toBeLessThanOrEqual(1);
+      expect(Math.abs(hdr.width - wrap.width)).toBeLessThanOrEqual(1);
+    }
+  });
+
+  test('desktop : pied de page atteignable jusqu’au dernier lien, sans barre par-dessus', async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    for (const path of ['/fr/', '/fr/classement/', '/fr/profil/', '/fr/confidentialite/']) {
+      await page.goto(path, { waitUntil: 'domcontentloaded' });
+      await page.evaluate(() => scrollTo(0, document.documentElement.scrollHeight));
+      const last = page.locator('footer.app-footer a').last();
+      await expect(last).toBeInViewport();
+      const box = (await last.boundingBox())!;
+      expect(await page.evaluate(([x, y]) => document.elementFromPoint(x, y)?.closest('footer') !== null, [box.x + box.width / 2, box.y + box.height / 2])).toBe(true);
+    }
   });
 
   test('onglet Carte : pointe vers /fr/carte/', async ({ page }) => {
