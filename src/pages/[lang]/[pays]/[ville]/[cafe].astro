@@ -192,7 +192,7 @@ const cited = edito ? cafe.specialties.find((s) => { const k = s.toLocaleLowerCa
   // Desktop : l'aside ne colle en haut que s'il tient entier dans la fenêtre (sinon il cacherait sa fin).
   const side = document.querySelector<HTMLElement>('[data-side]');
   if (side) {
-    const fit = () => side.classList.toggle('is-sticky', side.offsetHeight + 120 < innerHeight);
+    const fit = () => side.classList.toggle('is-sticky', side.offsetHeight + 150 < innerHeight);
     new ResizeObserver(fit).observe(side);
     addEventListener('resize', fit, { passive: true });
   }
@@ -284,7 +284,7 @@ const cited = edito ? cafe.specialties.find((s) => { const k = s.toLocaleLowerCa
     .intro { grid-column: 1; grid-row: 1; }
     .content { grid-column: 1; grid-row: 2; }
     .side { grid-column: 2; grid-row: 1 / span 2; margin-top: 0; }
-    .side.is-sticky { position: sticky; top: var(--s-5); }
+    .side.is-sticky { position: sticky; top: calc(73px + var(--s-5)); } /* sous l'en-tête collant (73 px au desktop) */
     .head, .banner, .side, .no-photo, .content > :global(*:not(.editorial, .nearby)), .content > .nearby > :global(*:not(ul)) { width: 100%; }
     .editorial { padding-inline: var(--s-6); }
     .slides li, .slides li:not(:only-child), .slides li:last-child:not(:only-child) { width: 72%; }

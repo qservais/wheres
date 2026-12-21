@@ -176,11 +176,11 @@ const og = new URL(ogImage ?? '/brand/og-default.png', Astro.site).href; // repl
   .site-header { border-bottom: var(--rule); view-transition-name: site-header; }
   /* Contenu de l'en-tête aligné sur le conteneur des pages (mêmes gouttières, même largeur max). */
   .hdr { display: flex; align-items: center; gap: var(--s-3); width: min(100% - 2 * var(--gutter), var(--page-max)); margin-inline: auto; }
-  /* Mobile : en-tête collant (sticky, pas fixed : les View Transitions restent intactes).
+  /* En-tête collant à toutes les tailles (sticky, pas fixed : les View Transitions restent intactes).
      Il remonte de 12 px puis s'accroche : 52 px au repos, 40 px au défilement, sans rien décaler dessous.
      Le contenu redescend de 6 px pour rester centré et le logo rétrécit, au rythme du défilement. */
+  .site-header { position: sticky; top: 0; z-index: 45; background: var(--paper); }
   @media (max-width: 63.99rem) {
-    .site-header { position: sticky; top: 0; z-index: 45; background: var(--paper); }
     @supports (animation-timeline: scroll()) {
       .site-header { top: -12px; }
       .site-header > * { animation: hdr-shift linear both; animation-timeline: scroll(root); animation-range: 0 12px; }
