@@ -34,8 +34,10 @@ const assets: IntroAssets = {
   tampon: '/brand/stickers/12-tamponne.svg',
   ...(city && CITY_STICKERS[city] ? { city: CITY_STICKERS[city] } : {}),
 };
-// Rejouable à la main en développement seulement (`?intro=first|return|special`), jamais en production.
-const preview = import.meta.env.DEV ? Astro.url.searchParams.get('intro') : null;
+// Rejouable à la main par l'adresse (`?intro=first|return`) ; l'édition spéciale reste réservée au développement.
+// Ce rejeu ne pose aucun marqueur et ne change rien pour les autres visiteurs.
+const asked = Astro.url.searchParams.get('intro');
+const preview = asked === 'first' || asked === 'return' || (import.meta.env.DEV && asked === 'special') ? asked : null;
 const required = {
   first: [assets.walk, assets.blueMark, assets.firstsip, assets.traveller, assets.coffee, assets.pepites, assets.logo, ...(assets.city ? [assets.city] : [])],
   return: [assets.mark, assets.stamp, assets.tampon],

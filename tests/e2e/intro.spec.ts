@@ -126,3 +126,13 @@ test('pas de débordement horizontal de 320 à 430 px ni sur ordinateur', async 
     await page.keyboard.press('Escape');
   }
 });
+
+test('rejeu par l’adresse : ?intro=first même déjà vue, sans toucher aux marqueurs', async ({ page }) => {
+  await seed(page, Date.now() - 60_000);
+  await page.goto('/fr/?intro=first');
+  await expect(page.locator('.wc-intro[data-mode="first"]')).toBeVisible();
+  expect(await page.evaluate(() => localStorage.getItem('wc:intro:v1:last-shown'))).not.toBe(String(Date.now()));
+  expect(await page.evaluate(() => sessionStorage.getItem('wc:intro:v1:session'))).toBeNull();
+  await page.goto('/fr/?intro=return');
+  await expect(page.locator('.wc-intro[data-mode="return"]')).toBeVisible();
+});
