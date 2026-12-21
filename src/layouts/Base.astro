@@ -209,10 +209,11 @@ const og = new URL(ogImage ?? '/brand/og-default.png', Astro.site).href; // repl
   .top-nav a.icon-link[aria-current='page'] { border-radius: 999px; }
   .woffees a {
     display: inline-flex; align-items: center; gap: 6px; min-height: var(--tap); padding: 0 12px; margin-left: var(--s-1);
-    background: var(--miel); color: var(--ink); text-decoration: none;
+    /* Cible de 44 px, pastille dessinée sur 36 px : elle tient dans les 40 px de l'en-tête au défilement. */
+    background: linear-gradient(var(--miel), var(--miel)) center / 100% 36px no-repeat; color: var(--ink); text-decoration: none;
     font: 700 var(--fs-sm)/1 var(--font-ui); font-variant-numeric: tabular-nums;
   }
-  .woffees a:hover { background: var(--ink); color: var(--miel); }
+  .woffees a:hover { background-image: linear-gradient(var(--ink), var(--ink)); color: var(--miel); }
   /* Mobile : avec le solde, le lien texte Boutique s'efface pour laisser la place (la boutique reste au pied de page et au passeport). */
   @media (max-width: 39.99rem) { .site-header:has(.woffees) .top-nav a.shop { display: none; } }
 
