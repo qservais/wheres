@@ -6,7 +6,9 @@ import CafeCard from '../../../../components/CafeCard.astro';
 import SectionLabel from '../../../../components/SectionLabel.astro';
 import Progress from '../../../../components/Progress.astro';
 import { getDb } from '../../../../db/client';
-import { enviesFor, frTypo, getCity, listPublishedCafes, photoUrl, pickRandomUnvisited } from '../../../../domain/cafes';
+import Filters from '../../../../components/Filters.astro';
+import { readFilters, toggledUrl } from '../../../../lib/explore-filters';
+import { enviesFor, fold, frTypo, getCity, listPublishedCafes, photoUrl, pickRandomUnvisited } from '../../../../domain/cafes';
 import { cityProgress, listFavorites, listVisits } from '../../../../domain/collection';
 import { cafeStatuses, isVisited, type CafeStatus } from '../../../../lib/cafe-status';
 import { stickerById, stickerSrc } from '../../../../lib/stickers';
@@ -25,6 +27,11 @@ const city = await getCity(db, pays, ville);
 if (!city) return new Response(null, { status: 404 });
 const cafes = await listPublishedCafes(db, { citySlug: city.slug });
 if (!cafes.length) return new Response(null, { status: 404 }); // jamais de page ville vide
+
+// Parcours sans JS des filtres de « Toutes les adresses » : état basculé, ancre conservée côté liste.
+const toggled = toggledUrl(Astro.url);
+if (toggled) return Astro.redirect(`${toggled}#toutes`, 303);
+const filters = readFilters(Astro.url.searchParams);
 
 const user = Astro.locals.user;
 const [statuses, progress] = user
@@ -67,6 +74,10 @@ const QUARTIER_STICKERS: Record<string, { id: Parameters<typeof stickerById>[0];
   liege: [{ id: 'centre-liege', name: 'Centre' }, { id: 'outremeuse', name: 'Outremeuse' }, { id: 'hors-chateau', name: 'Hors-Château' }],
 };
 const quartiers = QUARTIER_STICKERS[city.slug] ?? [];
+const matched = new Set(cafes.filter((c) => filters.tags.every((t) => c.tags.includes(t)) && (!filters.q || fold(`${c.name} ${c.address}`).includes(fold(filters.q)))).map((c) => c.id));
+const isShown = (id: string) => matched.has(id) && (!filters.unvisited || !visited.has(id));
+const shownAll = cafes.filter((c) => isShown(c.id)).length;
+const available = new Set(cafes.flatMap((c) => c.tags));
 const plural = (n: number, w: string) => `${n} ${w}${n > 1 ? 's' : ''}`;
 ---
 <Base
@@ -83,31 +94,32 @@ const plural = (n: number, w: string) => `${n} ${w}${n > 1 ? 's' : ''}`;
   ]}
 >
   <div class="checker" aria-hidden="true"></div>
-  <header class="guide-head wrap">
+  <div class="city-top wrap">
+  <header class="guide-head">
     <p class="where"><Icon name="pin" size={16} />{city.countryName} · guide café</p>
     <h1>Les meilleurs cafés de {city.nameFr}</h1>
     <p class="byline">{plural(cafes.length, 'adresse')} au total</p>
+    <div class="go">
+      <a class="btn btn-ink" href={`/${lang}/carte/`}><Icon name="map" size={20} />Voir la carte</a>
+      <a class="btn" href={`${cityPath}?hasard`} rel="nofollow" data-random><Icon name="dice" size={20} />{user ? 'Un café pas encore visité' : 'Un café au hasard'}</a>
+      <a class="btn" href="#toutes"><Icon name="list" size={20} />Toutes les adresses</a>
+    </div>
+    {progress && (
+      <section class="progress" aria-label="Ta progression" data-city-progress>
+        <Progress label={`Cafés visités à ${city.nameFr}`} value={progress.visited} max={progress.total} hint={remaining > 0 ? `Encore ${plural(remaining, 'café')} pour compléter ${city.nameFr}` : `${city.nameFr} est complète`} />
+      </section>
+    )}
   </header>
 
   {cityMap ? (
-    <figure class="city-map wrap">
+    <figure class="city-map">
       <img src={cityMap.src} alt={cityMap.alt} width="1000" height="680" fetchpriority="high" decoding="async" />
       <figcaption>Carte illustrée — non à l’échelle</figcaption>
     </figure>
   ) : (
-    <div class="city-fallback wrap" aria-hidden="true"><span>{city.nameFr}</span></div>
+    <div class="city-fallback" aria-hidden="true"><span>{city.nameFr}</span></div>
   )}
-
-  <div class="go wrap">
-    <a class="btn btn-ink" href={`/${lang}/carte/`}><Icon name="map" size={20} />Voir la carte</a>
-    <a class="btn" href={`${cityPath}?hasard`} rel="nofollow" data-random><Icon name="dice" size={20} />{user ? 'Un café pas encore visité' : 'Un café au hasard'}</a>
   </div>
-
-  {progress && (
-    <section class="progress wrap" aria-label="Ta progression" data-city-progress>
-      <Progress label={`Cafés visités à ${city.nameFr}`} value={progress.visited} max={progress.total} hint={remaining > 0 ? `Encore ${plural(remaining, 'café')} pour compléter ${city.nameFr}` : `${city.nameFr} est complète`} />
-    </section>
-  )}
 
   {quartiers.length > 0 && (
     <section class="quartiers wrap" aria-labelledby="quartiers-title">
@@ -144,19 +156,40 @@ const plural = (n: number, w: string) => `${n} ${w}${n > 1 ? 's' : ''}`;
     );
   })}
 
-  <section class="all" aria-labelledby="all-title">
-    <div class="all-head wrap">
+  <section class="all wrap" id="toutes" aria-labelledby="all-title" data-city-list>
+    <div class="all-head">
       <SectionLabel id="all-title" class="unveil" text="Toutes les adresses" />
       <p class="all-note" aria-hidden="true"><span class="hand">les {cafes.length}, de A à Z</span></p>
     </div>
-    <ol class="list" role="list">
-      {cafes.map((c, i) => <li id={c.slug}><CafeCard cafe={c} href={`${cityPath}${c.slug}/`} index={i + 1} status={statuses.get(c.id)} morph /></li>)}
+    <Filters action={`${cityPath}#toutes`} q={filters.q} tags={filters.tags} unvisited={filters.unvisited} showUnvisited={Boolean(user)} available={available} idPrefix="ville" />
+    <p class="all-count" data-count aria-live="polite">{plural(shownAll, 'café')}</p>
+    <ol class="list" role="list" data-results>
+      {cafes.map((c, i) => (
+        <li id={c.slug} data-tags={c.tags.join(' ')} data-visited={visited.has(c.id) ? '1' : '0'} data-text={fold(`${c.name} ${c.address}`)} hidden={!isShown(c.id)}>
+          <CafeCard cafe={c} href={`${cityPath}${c.slug}/`} index={i + 1} status={statuses.get(c.id)} variant="grid" />
+        </li>
+      ))}
     </ol>
+    <div class="empty" data-empty hidden={shownAll > 0}>
+      <p><strong>Aucun café ne correspond.</strong> Enlève un filtre ou change ta recherche.</p>
+      <a class="btn" href={`${cityPath}#toutes`} data-clear-all>Effacer les filtres</a>
+    </div>
   </section>
 </Base>
 
+<script>
+  import { initCafeFilter } from '../../../../scripts/cafe-filter';
+  const root = document.querySelector<HTMLElement>('[data-city-list]');
+  if (root) initCafeFilter(root, [...root.querySelectorAll<HTMLElement>('[data-results] > li')]);
+</script>
+
 <style>
-  .guide-head { padding-top: var(--s-5); }
+  /* En-tête : titre, compte et actions ; carte éditoriale à côté dès 1024 px. */
+  .city-top { display: grid; gap: var(--s-4); padding-top: var(--s-5); }
+  @media (min-width: 64rem) {
+    .city-top { grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); gap: var(--s-6); align-items: center; padding-top: var(--s-6); }
+    .city-top .city-map, .city-top .city-fallback { margin-top: 0; }
+  }
   .where { display: flex; align-items: center; gap: var(--s-1); min-height: var(--tap); margin: 0; font-size: var(--fs-sm); font-weight: 700; text-transform: uppercase; letter-spacing: .04em; }
   .guide-head h1 { font-size: clamp(2.75rem, 1.5rem + 6vw, 5rem); line-height: 1; margin-top: var(--s-1); }
   .byline { margin: var(--s-2) 0 0; font-size: var(--fs-md); font-weight: 700; }
@@ -165,16 +198,15 @@ const plural = (n: number, w: string) => `${n} ${w}${n > 1 ? 's' : ''}`;
   .city-map { margin-top: var(--s-4); }
   .city-map img { display: block; width: 100%; height: auto; border: var(--rule); background: var(--paper); }
   .city-map figcaption { margin-top: var(--s-1); font-size: var(--fs-xs); font-weight: 600; }
-  @media (min-width: 64rem) { .city-map img { max-width: 52rem; } }
   /* Repli sans carte propre à la ville : motif de grains + nom en HTML, jamais la carte d'une autre ville. */
   .city-fallback { position: relative; display: grid; place-items: center; aspect-ratio: 1000 / 680; max-height: 22rem; margin-top: var(--s-4); border: var(--rule); background: var(--paper-hi); overflow: hidden; }
   .city-fallback::before { content: ''; position: absolute; inset: 0; background: var(--ink); opacity: .14; mask: url('/brand/icons/bean.svg') 0 0 / 36px repeat; }
   .city-fallback span { position: relative; padding: var(--s-2) var(--s-4); background: var(--ink); color: var(--paper); font: var(--display-weight) clamp(2rem, 1rem + 5vw, 3.5rem)/1 var(--font-display); text-transform: uppercase; }
 
   .go { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s-3); margin-top: var(--s-4); }
-  .go .btn { padding-inline: var(--s-3); white-space: normal; text-align: center; line-height: 1.15; }
+  .go .btn { min-height: 48px; padding-inline: var(--s-3); white-space: normal; text-align: center; line-height: 1.15; font-size: var(--fs-sm); }
+  .go .btn:last-child { grid-column: 1 / -1; }
   @media (max-width: 22rem) { .go { grid-template-columns: 1fr; } }
-  @media (min-width: 64rem) { .go { grid-template-columns: repeat(2, minmax(0, 25.5rem)); } }
 
   .progress { margin-top: var(--s-5); }
 
@@ -199,9 +231,18 @@ const plural = (n: number, w: string) => `${n} ${w}${n > 1 ? 's' : ''}`;
   .all-note { margin: 0 0 var(--s-2); }
 
 
-  .all { margin-top: var(--s-7); }
-  .list { list-style: none; padding: 0; margin: var(--s-4) 0 0; display: grid; gap: 1px; background: var(--ink); border-block: var(--rule); }
-  .list li { display: grid; scroll-margin-top: var(--s-4); }
-  @media (min-width: 48rem) { .list { grid-template-columns: 1fr 1fr; } }
+  .all { margin-top: var(--s-7); display: grid; gap: var(--s-3); scroll-margin-top: var(--s-4); }
+  .all-count { margin: var(--s-2) 0 0; font: var(--display-weight) 1.25rem/1 var(--font-display); text-transform: uppercase; }
+  /* Même liste qu'Explorer : filets partagés sur mobile, grille de cartes au-delà. */
+  .list { list-style: none; padding: 0; margin: 0 calc(-1 * var(--gutter)); display: grid; gap: 1px; background: var(--ink); border-block: var(--rule); }
+  .list li { display: grid; min-width: 0; scroll-margin-top: var(--s-4); }
+  .list li[hidden], .empty[hidden] { display: none; }
+  .empty { display: grid; justify-items: start; gap: var(--s-3); }
+  .empty p { margin: 0; }
+  @media (min-width: 48rem) {
+    .list { margin-inline: 0; background: none; border: 0; gap: var(--s-4); grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .list li > :global(.card) { border: var(--rule); }
+  }
+  @media (min-width: 64rem) { .list { gap: var(--s-5); grid-template-columns: repeat(auto-fill, minmax(max(280px, calc((100% - 2 * var(--s-5)) / 3)), 1fr)); } }
 
 </style>

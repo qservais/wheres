@@ -1,5 +1,5 @@
 ---
-// Grandes cartes photo : la première en pleine largeur, les suivantes deux par deux.
+// Grandes cartes photo : sur mobile la première en pleine largeur, les suivantes deux par deux ; grille de 3 au-delà.
 import CafeCard from '../CafeCard.astro';
 import type { CafeSummary } from '../../domain/cafes';
 import type { CafeStatus } from '../../lib/cafe-status';
@@ -18,5 +18,10 @@ const { title, cafes, color, base, statuses } = Astro.props;
   .cards li:first-child { grid-column: 1 / -1; }
   /* Une carte seule dans sa rangée finale prend toute la largeur : pas de trou. */
   .cards li:nth-child(even):last-child { grid-column: 1 / -1; }
-  @media (min-width: 48rem) { .cards { grid-template-columns: repeat(3, 1fr); } .cards li:nth-child(even):last-child { grid-column: auto; } }
+  /* Tablette et desktop : grille alignée sur le conteneur, chaque carte possède son contour, l'écart sépare (pas de trou d'encre). */
+  @media (min-width: 48rem) {
+    .cards { grid-template-columns: repeat(auto-fill, minmax(max(240px, calc((100% - 2 * var(--s-4)) / 3)), 1fr)); gap: var(--s-4); background: none; padding: var(--s-5) max(var(--gutter), (100% - var(--page-max)) / 2); }
+    .cards li:first-child, .cards li:nth-child(even):last-child { grid-column: auto; }
+    .cards li > :global(.card) { border: var(--rule); }
+  }
 </style>

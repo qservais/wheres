@@ -65,7 +65,7 @@ test('la page ne défile pas : la molette reste sur la carte', async ({ page }) 
 test('un filtre retire les cafés du ruban et garde l’URL partageable', async ({ page }) => {
   await ready(page);
   const all = await page.locator('[data-ribbon] > li:not([hidden])').count();
-  await page.locator('[data-filters] label', { hasText: 'Matcha' }).click();
+  await page.locator('[data-filters]').getByRole('button', { name: 'Matcha', exact: true }).click();
   const n = await page.locator('[data-ribbon] > li:not([hidden])').count();
   expect(n).toBeGreaterThan(0);
   expect(n).toBeLessThan(all);
@@ -96,4 +96,36 @@ test('page ville : carte illustrée, « Voir la carte » mène à /fr/carte/, sa
   expect(libs).toEqual([]);
   await toMap.click();
   await expect(page).toHaveURL(/\/fr\/carte\/$/);
+});
+
+test('retour depuis une fiche : même zoom, même centre, même café choisi', async ({ page }) => {
+  await ready(page);
+  await page.evaluate(() => (window as unknown as { __carte: import('maplibre-gl').Map }).__carte.jumpTo({ zoom: 16.2, center: [5.5735, 50.6427] }));
+  await page.locator('[data-ribbon]').evaluate((el) => el.scrollBy({ left: el.clientWidth }));
+  const sel = page.locator('[data-ribbon] li:has([data-card][aria-current="true"])');
+  await expect(sel).toHaveCount(1);
+  const slug = await sel.getAttribute('data-slug');
+  await page.waitForTimeout(1200); // fin du vol vers le café
+  const before = await page.evaluate(() => { const m = (window as unknown as { __carte: import('maplibre-gl').Map }).__carte; return { z: m.getZoom(), c: m.getCenter() }; });
+  await sel.locator('.nm a').click();
+  await page.waitForURL(/\/fr\/belgique\/liege\/[^/]+\/$/);
+  await page.goBack();
+  await expect(page.locator('[data-carte][data-ready="true"]')).toBeAttached({ timeout: 20_000 });
+  const after = await page.evaluate(() => { const m = (window as unknown as { __carte: import('maplibre-gl').Map }).__carte; return { z: m.getZoom(), c: m.getCenter() }; });
+  expect(Math.abs(after.z - before.z)).toBeLessThan(0.05);
+  expect(Math.abs(after.c.lng - before.c.lng) + Math.abs(after.c.lat - before.c.lat)).toBeLessThan(0.0005);
+  await expect(page.locator(`[data-ribbon] li[data-slug="${slug}"] [data-card]`)).toHaveAttribute('aria-current', 'true');
+  expect(page.url()).not.toMatch(/50\.6|5\.5/); // jamais de coordonnées dans l'URL
+});
+
+test('desktop : panneau liste à gauche (380–420 px), carte à droite', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 860 });
+  await ready(page);
+  const panel = await page.locator('.panel').boundingBox();
+  const map = await page.locator('[data-map]').boundingBox();
+  expect(panel!.width).toBeGreaterThanOrEqual(380);
+  expect(panel!.width).toBeLessThanOrEqual(421);
+  expect(map!.x).toBeGreaterThanOrEqual(panel!.x + panel!.width - 1);
+  await page.getByRole('searchbox', { name: 'Chercher un café ou une rue' }).fill('matcha');
+  await expect.poll(() => page.locator('[data-ribbon] > li:not([hidden])').count()).toBeLessThan(38);
 });

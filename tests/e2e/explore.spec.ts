@@ -6,7 +6,8 @@ test('un filtre met à jour la liste et le lien vers la carte', async ({ page })
   await page.goto('/fr/explore/');
   await expect(page.locator('[data-cafe-map]')).toHaveCount(0); // liste seule : la carte vit sur /fr/carte/
   await expect(visible(page)).toHaveCount(38);
-  await page.locator('label.chip', { hasText: 'Matcha' }).click();
+  await page.getByRole('button', { name: 'Matcha', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Matcha', exact: true })).toHaveAttribute('aria-pressed', 'true');
   const n = await visible(page).count();
   expect(n).toBeGreaterThan(0);
   expect(n).toBeLessThan(39);
@@ -19,7 +20,7 @@ test('un filtre met à jour la liste et le lien vers la carte', async ({ page })
 test('la liste filtre sans carte', async ({ page }) => {
   await page.goto('/fr/explore/');
   await expect(visible(page)).toHaveCount(38);
-  await page.locator('label.chip', { hasText: 'Brunch' }).click();
+  await page.getByRole('button', { name: 'Brunch', exact: true }).click();
   expect(await visible(page).count()).toBeLessThan(39);
 });
 
@@ -40,4 +41,71 @@ test('API : /api/cafes.json filtre et trie par distance', async ({ request }) =>
   expect(cafes.every((c: { tags: string[] }) => c.tags.includes('matcha'))).toBe(true);
   const d = cafes.map((c: { distance_m: number }) => c.distance_m);
   expect(d).toEqual([...d].sort((a: number, b: number) => a - b));
+});
+
+test('recherche nom + adresse, 0 résultat, « Effacer les filtres »', async ({ page }) => {
+  await page.goto('/fr/explore/');
+  const search = page.getByRole('searchbox', { name: 'Chercher un café ou une rue' });
+  await expect(search).toHaveAttribute('placeholder', 'Un café, une rue…');
+  await search.fill('hors-chateau');
+  await expect.poll(() => visible(page).count()).toBeLessThan(38);
+  for (const t of await visible(page).evaluateAll((els) => els.map((e) => (e as HTMLElement).dataset.text))) expect(t).toContain('hors-chateau');
+  expect(page.url()).toContain('q=hors-chateau');
+  await search.fill('zzzz-introuvable');
+  await expect(visible(page)).toHaveCount(0);
+  await expect(page.locator('[data-count]')).toHaveText('0 café');
+  await page.locator('[data-empty]').getByRole('link', { name: 'Effacer les filtres' }).click();
+  await expect(visible(page)).toHaveCount(38);
+  await expect(search).toHaveValue('');
+  expect(page.url()).not.toContain('q=');
+});
+
+test('les filtres reviennent avec le retour arrière depuis une fiche', async ({ page }) => {
+  await page.goto('/fr/explore/');
+  await page.getByRole('button', { name: 'Brunch', exact: true }).click();
+  const n = await visible(page).count();
+  const first = visible(page).first().locator('h3 a');
+  await first.click();
+  await page.waitForURL(/\/fr\/belgique\/liege\/[^/]+\/$/);
+  await page.goBack();
+  await expect(page).toHaveURL(/tag=brunch/);
+  await expect(page.getByRole('button', { name: 'Brunch', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  await expect(visible(page)).toHaveCount(n);
+});
+
+test('sans JS, un filtre bascule par redirection', async ({ request }) => {
+  const r = await request.get('/fr/explore/?tag=brunch&toggle=tag:matcha', { maxRedirects: 0 });
+  expect(r.status()).toBe(303);
+  expect(r.headers().location).toBe('/fr/explore/?tag=brunch&tag=matcha');
+});
+
+test('carte café : cœur hors du lien, titre h3, adresse ; « Autour de moi » ne géolocalise qu’au clic', async ({ page }) => {
+  await page.addInitScript(() => {
+    (window as any).__geo = 0;
+    navigator.geolocation.getCurrentPosition = (_ok: unknown, ko: (e: { code: number }) => void) => { (window as any).__geo++; ko({ code: 1 }); };
+  });
+  await page.goto('/fr/explore/');
+  const card = page.locator('[data-results] > li').first();
+  await expect(card.locator('h3 a')).toBeVisible();
+  await expect(card.locator('.like-btn')).toBeVisible();
+  expect(await card.locator('a .like-btn, a button').count()).toBe(0);
+  const box = await card.locator('.like-btn').boundingBox();
+  expect(box!.width).toBeGreaterThanOrEqual(44);
+  expect(box!.height).toBeGreaterThanOrEqual(44);
+  const url = page.url();
+  await card.locator('.like-btn').click();
+  expect(page.url()).toBe(url);
+  expect(await page.evaluate(() => (window as any).__geo)).toBe(0);
+  await page.getByRole('button', { name: 'Autour de moi' }).click();
+  await expect(page.getByText('Localisation refusée', { exact: false })).toBeVisible();
+  await expect(page.locator('[data-near-hint]').getByRole('link', { name: 'Liège' })).toBeVisible();
+  expect(page.url()).toBe(url);
+});
+
+test('pas de débordement horizontal à 320 px', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 700 });
+  for (const path of ['/fr/explore/', '/fr/', '/fr/belgique/liege/']) {
+    await page.goto(path);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), path).toBeLessThanOrEqual(0);
+  }
 });

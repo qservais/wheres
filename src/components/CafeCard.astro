@@ -1,5 +1,6 @@
 ---
-import { photoUrl, tagLabel, type CafeSummary } from '../domain/cafes';
+import { photoUrl, type CafeSummary } from '../domain/cafes';
+import AttrChip from './AttrChip.astro';
 import StatusChip from './StatusChip.astro';
 import { STATUS_LABEL, type CafeStatus } from '../lib/cafe-status';
 import { keepHyphens, splitCafeName } from '../lib/names';
@@ -7,101 +8,96 @@ import { keepHyphens, splitCafeName } from '../lib/names';
 interface Props {
   cafe: CafeSummary;
   href: string;
-  /** rail : affiche verticale (grilles, carrousels) · row : ligne compacte (listes). */
-  variant?: 'rail' | 'row';
-  /** Statut du membre pour ce café (visite confirmée/déclarée, à visiter), tiré de la donnée : voir lib/cafe-status. */
+  /** rail : texte sous la photo (grilles, carrousels) · row : ligne photo / texte · grid : ligne sur mobile, texte sous la photo dès 768 px. */
+  variant?: 'rail' | 'row' | 'grid';
+  /** Statut du membre pour ce café (sur place, déclarée, souvenir, à visiter), tiré de la donnée : voir lib/cafe-status. */
   status?: CafeStatus;
   index?: number;
   eager?: boolean;
-  /** Transition vers la fiche (photo et nom), activée au toucher de la carte. */
-  morph?: boolean;
 }
-const { cafe, href, variant = 'row', status, index, eager = false, morph = false } = Astro.props;
-const tags = cafe.tags.filter((t) => t !== 'patisserie').slice(0, 2);
-// Aplat sans photo : une couleur de la palette riso, stable pour un café donné.
-const tones = ['miel', 'tomate', 'praline', 'ink'] as const;
-const tone = tones[[...cafe.slug].reduce((n, ch) => n + ch.charCodeAt(0), 0) % tones.length];
-const display = splitCafeName(cafe.name); // l'antenne entre parenthèses passe en petite ligne
-// Nom posé au toucher par Base (data-vt-name) : une seule carte nommée par navigation.
-const vt = (part: string) => (morph ? `${part}${cafe.slug}` : undefined);
+const { cafe, href, variant = 'row', status, index, eager = false } = Astro.props;
+const tags = cafe.tags.slice(0, 2);
+const display = splitCafeName(cafe.name); // l'antenne entre parenthèses passe en petite ligne discriminante
+// Sans photo : illustration de repli du kit, stable pour un café donné.
+const fallback = [...cafe.slug].reduce((n, ch) => n + ch.charCodeAt(0), 0) % 2 ? 'cafe-praline' : 'cafe-crema';
 ---
-<div class:list={['card', variant, { visited: status === 'confirmed' || status === 'declared' }]} data-slug={cafe.slug}>
-  <a class="hit" href={href}>
-    <span class="media" data-vt-name={vt('cafe-')}>
-      {cafe.photo ? (
-        <img class="reveal-img" src={photoUrl(cafe.photo)} alt="" loading={eager ? 'eager' : 'lazy'} decoding="async" width="400" height="400" />
-      ) : (
-        <span class:list={['fallback', tone]} aria-hidden="true"><span>{keepHyphens(display.main)}</span></span>
-      )}
+<article class:list={['card', variant]} data-slug={cafe.slug}>
+  <span class="media">
+    {cafe.photo
+      ? <img src={photoUrl(cafe.photo)} alt="" loading={eager ? 'eager' : 'lazy'} decoding="async" width="400" height="300" />
+      : <img class="fallback" src={`/brand/fallback/${fallback}.svg`} alt="" loading="lazy" decoding="async" width="480" height="184" />}
+  </span>
+  <div class="body">
+    <div class="head">
+      <h3 class="name">
+        <a class="hit" href={href}>
+          {index !== undefined && <span class="num" aria-hidden="true">{index}</span>}
+          {keepHyphens(display.main)}{display.branch && <span class="visually-hidden"> ({display.branch})</span>}
+        </a>
+      </h3>
+      <span class="like" data-like-slot data-cafe-id={cafe.id} data-cafe-name={cafe.name}></span>
+    </div>
+    {display.branch && <span class="branch" aria-hidden="true">{display.branch}</span>}
+    <span class="addr">{cafe.address}</span>
+    {status && <span class="status"><StatusChip status={status} label={STATUS_LABEL[status]} /></span>}
+    <span class="meta">
+      {cafe.status === 'temp_closed' && <span class="warn">Temporairement fermé</span>}
+      {cafe.status === 'closed' && <span class="warn">Fermé</span>}
+      {tags.map((t) => <AttrChip tag={t} />)}
+      <span class="dist" data-distance hidden></span>
     </span>
-    <span class="body">
-      <span class="name" data-vt-name={vt('cafe-name-')}>
-        {index !== undefined && <span class="num" aria-hidden="true">{index}</span>}
-        {keepHyphens(display.main)}{display.branch && <span class="visually-hidden"> ({display.branch})</span>}
-      </span>
-      {display.branch && <span class="branch" aria-hidden="true">{display.branch}</span>}
-      <span class="addr">{cafe.address}</span>
-      {status && <span class="status"><StatusChip status={status} label={STATUS_LABEL[status]} /></span>}
-      <span class="meta">
-        {cafe.status === 'temp_closed' && <span class="pill warn">Temporairement fermé</span>}
-        {cafe.status === 'closed' && <span class="pill warn">Fermé</span>}
-        {tags.map((t) => <span class="pill">{tagLabel(t)}</span>)}
-        <span class="dist" data-distance hidden></span>
-      </span>
-    </span>
-  </a>
-  <span class="like" data-like-slot data-cafe-id={cafe.id} data-cafe-name={cafe.name}></span>
-</div>
+  </div>
+</article>
 
 <style>
-  .card { position: relative; background: var(--paper); color: var(--ink); }
-  .hit { display: grid; height: 100%; text-decoration: none; color: inherit; }
-  .hit:active .media img { scale: 0.985; }
+  /* Pas de contour propre : la liste parente possède les séparations (un seul filet par bord). */
+  .card { position: relative; display: grid; background: var(--paper); color: var(--ink); min-width: 0; }
   .card[aria-current='true'] { outline: 3px solid var(--tomate); outline-offset: -3px; }
-  .media { position: relative; display: block; overflow: hidden; background: color-mix(in oklab, var(--paper) 78%, var(--ink)); } /* attente de photo : lavis d'encre, pas un aplat plein */
-  .media img { width: 100%; height: 100%; object-fit: cover; transition: scale .4s var(--ease-out), filter .2s ease; }
-  .hit:hover .media img { scale: 1.04; }
 
-  .fallback { position: absolute; inset: 0; display: flex; align-items: flex-end; padding: var(--s-3); overflow: hidden; }
-  .fallback span {
-    font-family: var(--font-display); font-weight: var(--display-weight); text-transform: uppercase; line-height: 1;
-    font-size: clamp(1.25rem, 7cqi, 2.25rem); overflow-wrap: break-word; text-wrap: balance;
-  }
-  /* Nom en gros texte (≥ 20 px) : Crema sur Tomate ≈ 3,2:1 et Cobalt sur Praline ≈ 4,2:1 suffisent. */
-  .fallback.tomate { background: var(--tomate); color: var(--paper); }
-  .fallback.miel { background: var(--miel); color: var(--ink); }
-  .fallback.praline { background: var(--praline); color: var(--ink); }
-  .fallback.ink { background: var(--ink); color: var(--paper); }
+  .media { position: relative; display: block; overflow: hidden; background: var(--paper-hi); }
+  .media img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; transition: scale .4s var(--ease-out); }
+  .card:has(.hit:hover) .media img:not(.fallback) { scale: 1.04; }
 
-  /* Statut du membre : chip du kit (picto + texte), sous le nom : jamais rognée ni posée sur la photo. */
-  .status { justify-self: start; margin-top: 2px; }
-  .status :global(.status-chip) { font-size: var(--fs-xs); }
-  .like { position: absolute; top: 0; right: 0; z-index: 1; }
-  .like:empty { display: none; }
-
-  .body { display: grid; gap: 4px; padding: var(--s-3); align-content: start; min-width: 0; }
+  .body { display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px; padding: var(--s-3); align-content: start; min-width: 0; }
+  .head { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: start; gap: var(--s-2); }
   .name {
-    font-family: var(--font-display); font-weight: var(--display-weight); letter-spacing: var(--display-tracking); text-transform: uppercase;
-    font-size: 1.1875rem; line-height: 1.02; overflow-wrap: break-word; text-wrap: balance;
+    margin: 0; font-family: var(--font-display); font-weight: var(--display-weight); letter-spacing: var(--display-tracking); text-transform: uppercase;
+    font-size: 1.1875rem; line-height: 1.05; overflow-wrap: break-word; text-wrap: balance; padding-top: 2px;
   }
+  /* Lien étiré : toute la carte mène à la fiche ; le cœur, frère du lien, reste un bouton indépendant. */
+  .hit { color: inherit; text-decoration: none; outline: none; }
+  .hit::after { content: ''; position: absolute; inset: 0; z-index: 0; }
+  .hit:focus-visible::after { outline: 3px solid var(--focus); outline-offset: -3px; box-shadow: inset 0 0 0 5px var(--paper); }
   .num { color: var(--orange-text); margin-right: .3em; }
+
+  /* Cœur : zone 44 × 44 dans la carte, en haut à droite du titre, sans cadre. Réservée avant l'arrivée des compteurs. */
+  .like { position: relative; z-index: 1; display: block; min-width: var(--tap); min-height: var(--tap); margin: -10px -8px -8px 0; }
+  .like :global(.like-btn) { border: 0; background: transparent; color: var(--ink); padding: 0 8px; gap: 4px; }
+  @media (hover: hover) {
+    .like :global(.like-btn:hover) { background: color-mix(in oklab, var(--ink) 8%, transparent); color: var(--ink); }
+    .like :global(.like-btn:hover .swap .on) { color: var(--tomate); }
+  }
+
   .branch { font-size: var(--fs-xs); font-weight: 700; }
-  .addr { font-size: var(--fs-xs); color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .addr { font-size: var(--fs-xs); color: var(--muted); overflow-wrap: anywhere; }
+  .status { margin-top: 2px; }
   .meta:not(:has(> :not([hidden]))) { display: none; }
-  .meta { display: flex; flex-wrap: wrap; gap: 4px; margin-top: var(--s-1); }
-  .pill { font-size: 0.75rem; font-weight: 600; line-height: 1; padding: 5px 7px; border: var(--rule); }
-  .pill.warn { background: var(--ink); color: var(--paper); }
-  .dist { font-size: 0.75rem; font-weight: 700; padding: 5px 7px; background: var(--miel); color: var(--ink); }
+  .meta { display: flex; flex-wrap: wrap; gap: 4px; margin-top: var(--s-1); min-width: 0; }
+  .meta :global(.attr-chip) { white-space: normal; max-width: 100%; }
+  .warn { font-size: .75rem; font-weight: 700; line-height: 1.3; padding: 3px 8px; background: var(--ink); color: var(--paper); }
+  .dist { font-size: .75rem; font-weight: 700; line-height: 1.3; padding: 3px 8px; background: var(--miel); color: var(--ink); }
   .dist[hidden] { display: none; }
 
-  /* Affiche verticale : photo carrée plein cadre, nom en dessous. */
-  .rail .media { aspect-ratio: 1; container-type: inline-size; }
-  .rail .hit { grid-template-rows: auto 1fr; }
+  /* Texte sous la photo, ratio 4:3 homogène. Un seul filet, entre photo et texte. */
+  .rail { grid-template-rows: auto 1fr; }
+  .rail .media { aspect-ratio: 4 / 3; border-bottom: var(--rule); }
 
-  /* Ligne : photo carrée à gauche, filet entre les deux. */
-  .row .hit { grid-template-columns: 7.5rem 1fr; min-height: 7.5rem; }
-  .row .media { border-right: var(--rule); container-type: inline-size; }
-  .row .body { align-content: center; }
-  .row .fallback span { font-size: 1.25rem; }
-  @media (min-width: 48rem) { .row .hit { grid-template-columns: 10rem 1fr; } }
+  /* Ligne : photo ~32 % (100 px mini à 390), texte flexible ; filet vertical une seule fois. */
+  .row, .grid { grid-template-columns: clamp(100px, 32%, 11rem) minmax(0, 1fr); }
+  :is(.row, .grid) .media { border-right: var(--rule); min-height: 7rem; }
+  @media (min-width: 48rem) {
+    .grid { grid-template-columns: none; grid-template-rows: auto 1fr; }
+    .grid .media { aspect-ratio: 4 / 3; min-height: 0; border-right: 0; border-bottom: var(--rule); }
+  }
+  @media (prefers-reduced-motion: reduce) { .media img { transition: none; } }
 </style>

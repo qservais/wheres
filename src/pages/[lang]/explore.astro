@@ -8,6 +8,7 @@ import { getDb } from '../../db/client';
 import { fold, listCities, listPublishedCafes } from '../../domain/cafes';
 import { listFavorites, listVisits } from '../../domain/collection';
 import { cafeStatuses, isVisited, type CafeStatus } from '../../lib/cafe-status';
+import { readFilters, toggledUrl } from '../../lib/explore-filters';
 import { isPublishedLang } from '../../lib/i18n';
 import { jsonLdBreadcrumb } from '../../lib/seo';
 
@@ -15,9 +16,10 @@ const { lang } = Astro.params;
 if (!isPublishedLang(lang)) return new Response(null, { status: 404 });
 const db = getDb(env);
 const sp = Astro.url.searchParams;
-const q = (sp.get('q') ?? '').slice(0, 80);
-const tags = sp.getAll('tag').slice(0, 10);
-const unvisited = sp.get('nonvisites') === '1';
+// Parcours sans JS : un bouton filtre a été envoyé, on renvoie vers l'état basculé.
+const toggled = toggledUrl(Astro.url);
+if (toggled) return Astro.redirect(toggled, 303);
+const { q, tags, unvisited } = readFilters(sp);
 // L'ancienne vue carte vit sur /carte/ ; les filtres suivent.
 if (sp.get('vue') === 'carte') {
   const rest = new URLSearchParams(sp); rest.delete('vue'); rest.delete('q');
@@ -44,7 +46,7 @@ const isShown = (id: string) => matched.has(id) && (!unvisited || !visited.has(i
 const shown = all.filter((c) => isShown(c.id)).length;
 const available = new Set(all.flatMap((c) => c.tags));
 const canonical = new URL(`/${lang}/explore/`, Astro.site).href;
-const mapHref = (() => { const u = new URLSearchParams(sp); u.delete('q'); return `/${lang}/carte/${u.size ? `?${u}` : ''}`; })();
+const mapHref = (() => { const u = new URLSearchParams(); for (const t of tags) u.append('tag', t); if (unvisited) u.set('nonvisites', '1'); return `/${lang}/carte/${u.size ? `?${u}` : ''}`; })();
 const plural = (n: number) => `${n} café${n > 1 ? 's' : ''}`;
 ---
 <Base
@@ -55,123 +57,139 @@ const plural = (n: number) => `${n} café${n > 1 ? 's' : ''}`;
   noindex={Astro.url.search.length > 0}
   jsonLd={[jsonLdBreadcrumb([{ name: 'Accueil', path: `/${lang}/` }, { name: 'Explorer', path: `/${lang}/explore/` }])]}
 >
-  <div class="explore" data-explore data-lang={lang}>
-    <header class="ex-head wrap">
-      <div class="title-row">
-        <h1>Explorer</h1>
-        <a class="to-map" href={mapHref} data-to-map><Icon name="map" size={16} />Voir sur la carte</a>
+  <div class="explore wrap" data-explore data-lang={lang}>
+    <header class="ex-head">
+      <Filters action={`/${lang}/explore/`} q={q} tags={tags} unvisited={unvisited} showUnvisited={Boolean(user)} available={available}>
+        <h1 slot="lead">Explorer</h1>
+        <div slot="actions" class="actions">
+          <a class="act" href={mapHref} data-to-map><Icon name="map" size={20} />Voir sur la carte</a>
+          <button type="button" class="act near" data-near><Icon name="locate" size={20} /><span data-near-label>Autour de moi</span></button>
+        </div>
+      </Filters>
+      <div class="near-hint" data-near-hint role="status" hidden>
+        <p data-near-msg></p>
+        <p class="cities">Ou choisis une ville : {cities.map((c, i) => <>{i > 0 && ', '}<a href={`/${lang}/${c.countrySlug}/${c.slug}/`}>{c.nameFr}</a></>)}</p>
       </div>
-      <Filters action={`/${lang}/explore/`} q={q} tags={tags} unvisited={unvisited} showUnvisited={Boolean(user)} available={available} />
-      <div class="toolbar">
-        <p class="count" data-count aria-live="polite">{plural(shown)}</p>
-        <button type="button" class="near" data-near>
-          <Icon name="pin" size={16} />
-          <span data-near-label>Autour de moi</span>
-        </button>
-      </div>
-      <p class="near-hint" data-near-hint role="status"></p>
     </header>
+
+    <div class="toolbar">
+      <h2 class="count" data-count aria-live="polite">{plural(shown)}</h2>
+      <p class="sort">
+        <Icon name="sort" size={18} /><span data-sort-label>Trié par nom, de A à Z</span>
+        <button type="button" class="sort-reset" data-sort-reset hidden>Revenir à A → Z</button>
+      </p>
+    </div>
 
     <ol class="results" role="list" data-results>
       {all.map((c) => (
         <li data-slug={c.slug} data-tags={c.tags.join(' ')} data-visited={visited.has(c.id) ? '1' : '0'}
             data-text={fold(`${c.name} ${c.address}`)} data-lat={c.lat} data-lon={c.lon} hidden={!isShown(c.id)}>
-          <CafeCard cafe={c} href={`/${lang}/${c.countrySlug}/${c.citySlug}/${c.slug}/`} status={statuses.get(c.id)} morph />
+          <CafeCard cafe={c} href={`/${lang}/${c.countrySlug}/${c.citySlug}/${c.slug}/`} status={statuses.get(c.id)} variant="grid" />
         </li>
       ))}
     </ol>
-    <p class="empty wrap" data-empty hidden={shown > 0}><img class="mascot" src="/brand/mascots/04-nearby.svg" alt="" width="256" height="256" loading="lazy" style="--mascot-size:112px" />Aucun café ne correspond à ces filtres. <a href={`/${lang}/explore/`}>Tout afficher</a></p>
+    <div class="empty" data-empty hidden={shown > 0}>
+      <img class="mascot" src="/brand/mascots/04-nearby.svg" alt="" width="256" height="256" loading="lazy" style="--mascot-size:112px" />
+      <p><strong>Aucun café ne correspond.</strong> Enlève un filtre ou change ta recherche.</p>
+      <a class="btn" href={`/${lang}/explore/`} data-clear-all>Effacer les filtres</a>
+    </div>
   </div>
 </Base>
 
 <style>
-  .ex-head { padding-top: var(--s-4); display: grid; gap: var(--s-3); }
-  .title-row { display: flex; align-items: flex-end; justify-content: space-between; gap: var(--s-3); }
-  .title-row h1 { font-size: var(--fs-xl); }
-  .to-map { display: inline-flex; align-items: center; gap: var(--s-2); min-height: var(--tap); padding: 0 var(--s-3); border: var(--rule); font-size: var(--fs-sm); font-weight: 700; text-decoration: none; white-space: nowrap; }
-  .to-map:hover { background: var(--ink); color: var(--paper); }
-  .toolbar { display: flex; align-items: center; justify-content: space-between; gap: var(--s-3); }
-  .count { margin: 0; font: var(--display-weight) 1.5rem/1 var(--font-display); text-transform: uppercase; }
-  .near {
-    display: inline-flex; align-items: center; gap: var(--s-2); min-height: var(--tap); padding: 0 var(--s-3);
-    border: var(--rule); background: var(--miel); color: var(--ink); font: 700 var(--fs-sm) var(--font-ui); cursor: pointer;
+  .explore { padding-top: var(--s-4); padding-bottom: var(--s-6); }
+  .ex-head { display: grid; gap: var(--s-3); }
+  .ex-head h1 { flex: 1 0 100%; margin: 0; font-size: var(--fs-xl); line-height: 1; }
+  .actions { flex: 1 0 100%; display: grid; grid-template-columns: 1fr 1fr; gap: var(--s-2); }
+  .act {
+    display: inline-flex; align-items: center; justify-content: center; gap: var(--s-2); min-height: 48px; padding: 0 var(--s-3);
+    border: var(--rule); background: var(--paper-hi); color: var(--ink); font: 700 var(--fs-sm)/1.1 var(--font-ui); text-decoration: none; cursor: pointer; text-align: center;
   }
-  .near:hover { background: var(--ink); color: var(--paper); }
-  .near:active { transform: translate(2px, 2px); }
-  .near[aria-pressed='true'] { background: var(--miel); color: var(--ink); }
-  .near-hint { margin: 0; font-size: var(--fs-sm); }
-  .near-hint:empty { display: none; }
+  @media (hover: hover) { .act:hover { background: var(--ink); color: var(--paper); } }
+  .near { background: var(--miel); }
+  .near[aria-busy='true'] { cursor: progress; }
+  .near-hint { padding: var(--s-3); border: var(--rule); background: var(--paper-hi); font-size: var(--fs-sm); }
+  .near-hint[hidden] { display: none; }
+  .near-hint p { margin: 0; }
+  .near-hint .cities { margin-top: var(--s-2); font-weight: 700; }
 
-  .results { list-style: none; padding: 0; margin: var(--s-4) 0 var(--s-6); border-top: var(--rule); display: grid; gap: 1px; background: var(--ink); border-bottom: var(--rule); }
-  .results li { display: grid; scroll-margin-top: var(--s-4); scroll-margin-bottom: calc(var(--tabbar-h) + var(--s-4)); }
+  .toolbar { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: var(--s-1) var(--s-3); margin-top: var(--s-5); }
+  .count { margin: 0; font: var(--display-weight) 1.5rem/1 var(--font-display); text-transform: uppercase; }
+  .sort { display: flex; align-items: center; gap: var(--s-2); margin: 0; font-size: var(--fs-sm); font-weight: 600; }
+  .sort-reset { min-height: var(--tap); padding: 0 var(--s-2); border: 0; background: none; color: var(--ink); font: 700 var(--fs-sm) var(--font-ui); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+  .sort-reset[hidden] { display: none; }
+
+  /* Mobile : liste, les cartes partagent un filet (gap 1 px sur fond d'encre) : jamais deux bords empilés. */
+  .results { list-style: none; padding: 0; margin: var(--s-3) calc(-1 * var(--gutter)) 0; display: grid; gap: 1px; background: var(--ink); border-block: var(--rule); }
+  .results li { display: grid; min-width: 0; scroll-margin-top: var(--s-4); scroll-margin-bottom: calc(var(--tabbar-h) + var(--s-4)); }
   .results li[hidden] { display: none; }
-  .empty { margin-bottom: var(--s-7); }
-  @media (min-width: 64rem) { .explore { width: min(100% - 2 * var(--gutter), 48rem); margin-inline: auto; } .explore > * { width: auto; margin-inline: 0; } }
+  .empty { display: grid; justify-items: start; gap: var(--s-3); margin-top: var(--s-5); }
+  .empty[hidden] { display: none; }
+  .empty p { margin: 0; }
+
+  /* Tablette et desktop : vraie grille de cartes, chacune possède son contour, l'écart sépare. */
+  @media (min-width: 48rem) {
+    .ex-head h1 { flex: 1 0 100%; }
+    .actions { flex: 0 0 auto; display: flex; }
+    .results { margin-inline: 0; background: none; border: 0; gap: var(--s-4); grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .results li > :global(.card) { border: var(--rule); }
+  }
+  @media (min-width: 64rem) {
+    .explore { padding-top: var(--s-6); }
+    .ex-head h1 { flex: 0 0 auto; margin-right: var(--s-4); align-self: center; }
+    /* 3 colonnes, 2 si une carte passerait sous 280 px. */
+    .results { gap: var(--s-5); grid-template-columns: repeat(auto-fill, minmax(max(280px, calc((100% - 2 * var(--s-5)) / 3)), 1fr)); }
+  }
 </style>
 
 <script>
   import { locate, locateMessage } from '../../lib/locate';
+  import { initCafeFilter } from '../../scripts/cafe-filter';
   const root = document.querySelector<HTMLElement>('[data-explore]')!;
-  const form = root.querySelector<HTMLFormElement>('[data-filters]')!;
-  const items = [...root.querySelectorAll<HTMLLIElement>('[data-results] > li')];
   const list = root.querySelector<HTMLOListElement>('[data-results]')!;
-  const count = root.querySelector<HTMLElement>('[data-count]')!;
-  const empty = root.querySelector<HTMLElement>('[data-empty]')!;
-  const toMap = root.querySelector<HTMLAnchorElement>('[data-to-map]')!;
-  form.querySelector<HTMLElement>('[data-apply]')!.style.display = 'none'; // filtres appliqués en direct
+  const items = [...list.querySelectorAll<HTMLLIElement>(':scope > li')];
+  const original = [...items];
+  initCafeFilter(root, items);
 
-  const fold = (s: string) => s.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase().trim();
   const rad = (d: number) => (d * Math.PI) / 180;
   const haversine = (a: { lat: number; lon: number }, b: { lat: number; lon: number }) => {
     const h = Math.sin(rad(b.lat - a.lat) / 2) ** 2 + Math.cos(rad(a.lat)) * Math.cos(rad(b.lat)) * Math.sin(rad(b.lon - a.lon) / 2) ** 2;
     return 2 * 6371008.8 * Math.asin(Math.sqrt(h));
   };
 
-  function apply() {
-    const fd = new FormData(form);
-    const tags = fd.getAll('tag').map(String);
-    const q = fold(String(fd.get('q') ?? ''));
-    const unvisited = fd.get('nonvisites') === '1';
-    const keep: string[] = [];
-    for (const li of items) {
-      const t = li.dataset.tags!.split(' ');
-      const ok = tags.every((x) => t.includes(x)) && (!q || li.dataset.text!.includes(q)) && (!unvisited || li.dataset.visited !== '1');
-      li.hidden = !ok;
-      if (ok) keep.push(li.dataset.slug!);
-    }
-    count.textContent = `${keep.length} café${keep.length > 1 ? 's' : ''}`;
-    empty.hidden = keep.length > 0;
-    // URL partageable, sans la position (jamais dans l'URL).
-    const params = new URLSearchParams();
-    for (const [k, v] of fd) if (String(v)) params.append(k, String(v));
-    const qs = params.toString();
-    history.replaceState(null, '', `${location.pathname}${qs ? `?${qs}` : ''}`);
-    params.delete('q');
-    toMap.href = `/${root.dataset.lang}/carte/${params.size ? `?${params}` : ''}`;
-  }
-  let t: number | undefined;
-  form.addEventListener('change', apply);
-  form.addEventListener('input', () => { clearTimeout(t); t = window.setTimeout(apply, 150); });
-  form.addEventListener('submit', (e) => { e.preventDefault(); apply(); });
-
-  // « Autour de moi » : une seule lecture de position, au clic, jamais envoyée au serveur.
+  // « Autour de moi » : une seule lecture de position, au clic, jamais envoyée au serveur ni mise dans l'URL.
   const nearBtn = root.querySelector<HTMLButtonElement>('[data-near]')!;
   const nearLabel = root.querySelector<HTMLElement>('[data-near-label]')!;
   const hint = root.querySelector<HTMLElement>('[data-near-hint]')!;
+  const hintMsg = root.querySelector<HTMLElement>('[data-near-msg]')!;
+  const sortLabel = root.querySelector<HTMLElement>('[data-sort-label]')!;
+  const sortReset = root.querySelector<HTMLButtonElement>('[data-sort-reset]')!;
   function sortByDistance(pos: { lat: number; lon: number }) {
+    hint.hidden = true;
     const withD = items.map((li) => ({ li, d: haversine(pos, { lat: Number(li.dataset.lat), lon: Number(li.dataset.lon) }) }));
     withD.sort((a, b) => a.d - b.d).forEach(({ li, d }) => {
       const el = li.querySelector<HTMLElement>('[data-distance]');
-      if (el) { el.hidden = false; el.textContent = d < 1000 ? `${Math.round(d / 10) * 10} m` : `${(d / 1000).toFixed(1).replace('.', ',')} km`; }
+      if (el) { el.hidden = false; el.textContent = d < 1000 ? `${Math.round(d / 10) * 10} m` : `${(d / 1000).toFixed(1).replace('.', ',')} km`; }
       list.appendChild(li);
     });
-    nearBtn.setAttribute('aria-pressed', 'true');
     nearLabel.textContent = 'Trié par distance';
-    hint.textContent = 'Liste triée du plus proche au plus loin.';
+    sortLabel.textContent = 'Trié du plus proche au plus loin';
+    sortReset.hidden = false;
   }
+  sortReset.addEventListener('click', () => {
+    for (const li of original) { list.appendChild(li); li.querySelector<HTMLElement>('[data-distance]')?.setAttribute('hidden', ''); }
+    nearLabel.textContent = 'Autour de moi';
+    sortLabel.textContent = 'Trié par nom, de A à Z';
+    sortReset.hidden = true;
+  });
   nearBtn.addEventListener('click', () => {
     nearLabel.textContent = 'Localisation…';
-    locate().then(sortByDistance, (e) => { nearLabel.textContent = 'Autour de moi'; hint.textContent = locateMessage(e?.code); });
+    nearBtn.setAttribute('aria-busy', 'true');
+    locate().then(sortByDistance, (e) => {
+      nearLabel.textContent = 'Autour de moi';
+      hintMsg.textContent = locateMessage(e?.code);
+      hint.hidden = false;
+    }).finally(() => nearBtn.removeAttribute('aria-busy'));
   });
   // Position transmise par l'accueil (clic « Autour de moi »), consommée une fois.
   const handoff = sessionStorage.getItem('wc:near');
@@ -179,5 +197,4 @@ const plural = (n: number) => `${n} café${n > 1 ? 's' : ''}`;
     sessionStorage.removeItem('wc:near');
     try { sortByDistance(JSON.parse(handoff)); } catch {}
   }
-  if (new URLSearchParams(location.search).size) apply();
 </script>

@@ -1,49 +1,90 @@
 ---
+// Recherche + filtres d'une liste de cafés (Explorer, page ville, carte). Filtres = vrais boutons (aria-pressed), ≥ 44 px.
+// Sans JS : chaque bouton envoie `toggle=…` et la page renvoie l'état basculé (lib/explore-filters) ; avec JS : src/scripts/cafe-filter.ts.
 import Icon from './Icon.astro';
 import { FILTER_TAGS } from '../domain/cafes';
+import { TAG_ICONS, attrLabel } from '../lib/explore-filters';
 
-interface Props { action: string; q: string; tags: string[]; unvisited: boolean; showUnvisited: boolean; available: Set<string> }
-const { action, q, tags, unvisited, showUnvisited, available } = Astro.props;
+interface Props {
+  action: string; q: string; tags: string[]; unvisited: boolean; showUnvisited: boolean; available: Set<string>;
+  /** Placeholder et nom accessible : ce que la recherche cherche vraiment (nom + adresse). */
+  placeholder?: string; searchLabel?: string; idPrefix?: string;
+}
+const {
+  action, q, tags, unvisited, showUnvisited, available,
+  placeholder = 'Un café, une rue…', searchLabel = 'Chercher un café ou une rue', idPrefix = 'ex',
+} = Astro.props;
+const active = tags.length + (unvisited ? 1 : 0);
+const chips = FILTER_TAGS.filter((f) => available.has(f.tag));
 ---
-<form class="filters" action={action} method="get" role="search" data-filters>
-  <div class="search">
-    <label for="ex-q" class="visually-hidden">Chercher un café ou une adresse</label>
-    <Icon name="search" size={20} />
-    <input id="ex-q" name="q" type="search" value={q} placeholder="Un café, une rue…" autocomplete="off" enterkeyhint="search" />
+<form class="filters" action={action} method="get" role="search" aria-label={searchLabel} data-filters>
+  <div class="bar">
+    <slot name="lead" />
+    <div class="search">
+      <label for={`${idPrefix}-q`} class="visually-hidden">{searchLabel}</label>
+      <Icon name="search" size={20} />
+      <input id={`${idPrefix}-q`} name="q" type="search" value={q} placeholder={placeholder} autocomplete="off" enterkeyhint="search" />
+      <button type="submit" class="visually-hidden" data-apply>Rechercher</button>
+    </div>
+    <slot name="actions" />
   </div>
-  <fieldset>
-    <legend class="visually-hidden">Filtres</legend>
-    <div class="chips">
+  {tags.map((t) => <input type="hidden" name="tag" value={t} />)}
+  {unvisited && <input type="hidden" name="nonvisites" value="1" />}
+  <div class="chips-wrap" data-chips-wrap>
+    <div class="chips" role="group" aria-label="Filtres" data-chips>
       {showUnvisited && (
-        <label class="chip accent"><input type="checkbox" name="nonvisites" value="1" checked={unvisited} /><span>Pas encore visités</span></label>
+        <button type="submit" class="chip" name="toggle" value="nonvisites" aria-pressed={unvisited ? 'true' : 'false'} data-filter="nonvisites">
+          <Icon name="calendar" size={18} />Pas encore visités
+        </button>
       )}
-      {FILTER_TAGS.filter((f) => available.has(f.tag)).map((f) => (
-        <label class="chip"><input type="checkbox" name="tag" value={f.tag} checked={tags.includes(f.tag)} /><span>{f.label}</span></label>
+      {chips.map((f) => (
+        <button type="submit" class="chip" name="toggle" value={`tag:${f.tag}`} aria-pressed={tags.includes(f.tag) ? 'true' : 'false'} data-filter={f.tag}>
+          {TAG_ICONS[f.tag] && <Icon name={TAG_ICONS[f.tag]} size={18} />}{attrLabel(f.tag)}
+        </button>
       ))}
     </div>
-  </fieldset>
-  <button type="submit" class="btn btn-ink apply" data-apply>Appliquer</button>
+  </div>
+  <p class="active" data-active hidden={active === 0}>
+    <span data-active-n>{active} filtre{active > 1 ? 's' : ''} actif{active > 1 ? 's' : ''}</span>
+    <button type="submit" class="clear" name="toggle" value="tout" data-clear>Effacer les filtres</button>
+  </p>
 </form>
 
 <style>
-  .filters { display: grid; gap: var(--s-3); }
-  .search { display: flex; align-items: center; gap: var(--s-3); min-height: 52px; padding: 0 var(--s-3); background: var(--paper-hi); border: var(--rule); }
-  .search:focus-within { outline: 3px solid var(--orange); outline-offset: -3px; }
-  .search input { flex: 1; min-width: 0; min-height: 50px; border: 0; background: none; outline: none; font: 500 var(--fs-md) var(--font-ui); color: var(--ink); }
+  .filters { display: grid; gap: var(--s-3); min-width: 0; }
+  .bar { display: flex; flex-wrap: wrap; gap: var(--s-2) var(--s-3); align-items: stretch; }
+  .search { flex: 1 1 18rem; display: flex; align-items: center; gap: var(--s-3); min-height: 48px; padding: 0 var(--s-3); background: var(--paper-hi); border: var(--rule); min-width: 0; }
+  .search:focus-within { outline: 3px solid var(--focus); outline-offset: 2px; }
+  .search input { flex: 1; min-width: 0; min-height: 46px; border: 0; background: none; outline: none; font: 500 var(--fs-md) var(--font-ui); color: var(--ink); }
   .search input::placeholder { color: var(--muted); }
-  fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
-  .chips { display: flex; gap: var(--s-2); overflow-x: auto; scrollbar-width: none; margin-inline: calc(-1 * var(--gutter)); padding: 2px var(--gutter); }
+
+  /* Mobile : une seule ligne qui défile, fondu au bord tant qu'il reste des filtres à droite. */
+  .chips-wrap { position: relative; min-width: 0; margin-inline: calc(-1 * var(--gutter)); }
+  .chips { display: flex; gap: var(--s-2); overflow-x: auto; scrollbar-width: none; padding: 4px var(--gutter); scroll-padding-inline: var(--gutter); }
   .chips::-webkit-scrollbar { display: none; }
-  .chip { position: relative; flex: none; }
-  .chip input { position: absolute; opacity: 0; inset: 0; margin: 0; cursor: pointer; }
-  .chip span {
-    display: inline-flex; align-items: center; min-height: var(--tap); padding: 0 var(--s-3);
-    font-size: var(--fs-sm); font-weight: 600; white-space: nowrap; border: var(--rule);
-    transition: background-color .12s ease, color .12s ease;
+  .chips-wrap[data-more]::after {
+    content: '›'; position: absolute; top: 4px; bottom: 4px; right: 0; width: 3rem; display: grid; place-items: center end; padding-right: 6px;
+    background: linear-gradient(to right, transparent, var(--paper) 60%); color: var(--ink); font: 700 1.5rem/1 var(--font-ui); pointer-events: none;
   }
-  .chip:hover span { background: color-mix(in oklab, var(--ink) 8%, var(--paper)); }
-  .chip input:checked + span { background: var(--ink); color: var(--paper); }
-  .chip.accent input:checked + span { background: var(--miel); color: var(--ink); }
-  .chip input:focus-visible + span { outline: 3px solid var(--focus); outline-offset: 2px; box-shadow: 0 0 0 2px var(--paper); }
-  .apply { justify-self: start; }
+  .chip {
+    flex: none; display: inline-flex; align-items: center; gap: 6px; min-height: var(--tap); padding: 0 var(--s-3);
+    border: var(--rule); background: var(--paper-hi); color: var(--ink); cursor: pointer;
+    font: 600 var(--fs-sm)/1 var(--font-ui); white-space: nowrap; transition: background-color .12s ease, color .12s ease;
+  }
+  @media (hover: hover) { .chip:hover { background: color-mix(in oklab, var(--ink) 10%, var(--paper-hi)); } }
+  .chip[aria-pressed='true'] { background: var(--ink); color: var(--paper-hi); }
+  .chip[aria-pressed='true']::after { content: '✓' / ''; font-weight: 700; } /* l'état est dit par aria-pressed, pas par le nom */
+  .chip:disabled { opacity: .45; cursor: not-allowed; }
+  .chip:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+
+  .active { display: flex; align-items: center; gap: var(--s-3); margin: 0; font-size: var(--fs-sm); font-weight: 700; }
+  .active[hidden] { display: none; }
+  .clear { min-height: var(--tap); padding: 0 var(--s-2); border: 0; background: none; color: var(--ink); font: 700 var(--fs-sm) var(--font-ui); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+
+  /* Desktop : tous les filtres visibles, sur plusieurs lignes. */
+  @media (min-width: 64rem) {
+    .chips-wrap { margin-inline: 0; }
+    .chips { flex-wrap: wrap; overflow: visible; padding: 0; }
+    .chips-wrap[data-more]::after { display: none; }
+  }
 </style>

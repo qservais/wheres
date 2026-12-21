@@ -27,6 +27,8 @@ const liegeCafes = cafes.filter((c) => c.citySlug === 'liege');
 const cityHref = liege ? `/${lang}/${liege.countrySlug}/${liege.slug}/` : `/${lang}/explore/`;
 // Grille paire : un nombre impair laisserait une case vide.
 const grid = picks.slice(0, picks.length - (picks.length % 2));
+// Seulement les villes qui ont des cafés publiés : jamais de ville vide ni inventée.
+const shownCities = cities.filter((c) => count(c.slug) > 0);
 ---
 <Base
   lang={lang}
@@ -35,34 +37,41 @@ const grid = picks.slice(0, picks.length - (picks.length % 2));
   canonical={canonical}
   jsonLd={[jsonLdWebSite()]}
 >
-  <section class="hero" aria-labelledby="hero-title">
-    <div class="wrap hero-top">
-      <h1 id="hero-title">Trouve ton prochain café préféré.</h1>
-      <img class="mascot hero-mascot" src="/brand/mascots/01-discover.svg" alt="" width="256" height="256" />
-    </div>
-    <div class="wrap h1-mark"><Scribble kind="underline" delay={0.6} /></div>
-    <p class="lede wrap">Les adresses où l’on boit bien, ville par ville. Et un passeport pour collectionner tes visites, tampon après tampon.</p>
+  <section class="hero wrap" aria-labelledby="hero-title">
+    <div class="hero-txt">
+      <div class="hero-top">
+        <h1 id="hero-title">Trouve ton prochain café préféré.</h1>
+        <img class="mascot hero-mascot" src="/brand/mascots/01-discover.svg" alt="" width="256" height="256" />
+      </div>
+      <div class="h1-mark"><Scribble kind="underline" delay={0.6} /></div>
+      <p class="lede">Les adresses où l’on boit bien, ville par ville. Et un passeport pour collectionner tes visites, tampon après tampon.</p>
 
-    <form class="search" action={`/${lang}/explore/`} method="get" role="search">
-      <label for="q" class="visually-hidden">Chercher une ville ou un café</label>
-      <Icon name="search" size={24} />
-      <input id="q" name="q" type="search" placeholder="Chercher une ville" autocomplete="off" enterkeyhint="search" list="villes" />
-      <datalist id="villes">{cities.map((c) => <option value={c.nameFr} />)}</datalist>
-      <button type="submit" class="visually-hidden">Rechercher</button>
-    </form>
+      <form class="search" action={`/${lang}/explore/`} method="get" role="search" aria-label="Chercher une ville ou un café">
+        <label for="q" class="visually-hidden">Chercher une ville ou un café</label>
+        <Icon name="search" size={22} />
+        <input id="q" name="q" type="search" placeholder="Une ville, un café…" autocomplete="off" enterkeyhint="search" list="villes" />
+        <datalist id="villes">{cities.map((c) => <option value={c.nameFr} />)}</datalist>
+        <button type="submit" class="search-go">Chercher</button>
+      </form>
 
-    <div class="go">
-      <a class="go-cell near" href={`/${lang}/explore/`} data-nearby>
-        <Icon name="locate" size={24} />
-        <span data-nearby-label>Autour de moi</span>
-      </a>
-      <a class="go-cell dice" href={`${cityHref}?hasard`} rel="nofollow">
-        <Icon name="dice" size={24} />
-        <span>Un café au hasard</span>
-      </a>
+      <div class="go">
+        {liege && <a class="btn btn-ink go-main" href={cityHref}><Icon name="explore" size={20} />Explorer {liege.nameFr}</a>}
+        <a class="btn go-cell" href={`/${lang}/explore/`} data-nearby><Icon name="locate" size={20} /><span data-nearby-label>Autour de moi</span></a>
+        <a class="btn go-cell" href={`${cityHref}?hasard`} rel="nofollow"><Icon name="dice" size={20} />Un café au hasard</a>
+      </div>
+      <p class="hint" data-nearby-hint role="status"></p>
     </div>
-    <div class="checker" aria-hidden="true"></div>
-    <p class="hint wrap" data-nearby-hint role="status"></p>
+
+    {liege && (
+      <a class="hero-map" href={cityHref}>
+        <img src="/brand/maps/liege-landscape.svg" alt="" width="1000" height="680" fetchpriority="high" decoding="async" />
+        <span class="hero-map-txt">
+          <span class="hero-map-name">Le guide de {liege.nameFr}</span>
+          <span>{count('liege')} cafés sélectionnés · carte illustrée, non à l’échelle</span>
+        </span>
+        <Icon name="arrow-right" size={24} />
+      </a>
+    )}
   </section>
 
   {liegeCafes.length > 0 && (
@@ -73,18 +82,25 @@ const grid = picks.slice(0, picks.length - (picks.length % 2));
     </div>
   )}
 
-  {liege && (
-    <section class="city-sec" aria-labelledby="cities-title">
-      <h2 id="cities-title" class="visually-hidden">Explorer par ville</h2>
-      <a class="city" href={cityHref}>
-        <img src="/brand/maps/liege-thumbnail.svg" alt="" width="360" height="260" loading="lazy" decoding="async" />
-        <span class="city-txt">
-          <span class="city-name">Le guide de {liege.nameFr}</span>
-          <span class="city-note">{count('liege')} cafés sélectionnés en {liege.countryName}</span>
-          <span class="city-cap">Carte illustrée — non à l’échelle</span>
-        </span>
-        <Icon name="chevron-right" size={28} />
-      </a>
+  {shownCities.length > 0 && (
+    <section class="city-sec wrap" aria-labelledby="cities-title">
+      <SectionLabel id="cities-title" class="unveil" text="Les villes du guide" />
+      <ul class="cities" role="list">
+        {shownCities.map((c) => (
+          <li>
+            <a class="city" href={`/${lang}/${c.countrySlug}/${c.slug}/`}>
+              {c.slug === 'liege'
+                ? <img src="/brand/maps/liege-thumbnail.svg" alt="" width="360" height="260" loading="lazy" decoding="async" />
+                : <span class="city-blank" aria-hidden="true"></span>}
+              <span class="city-txt">
+                <span class="city-name">{c.nameFr}</span>
+                <span class="city-note">{count(c.slug)} café{count(c.slug) > 1 ? 's' : ''} · {c.countryName}</span>
+              </span>
+              <Icon name="chevron-right" size={24} />
+            </a>
+          </li>
+        ))}
+      </ul>
     </section>
   )}
 
@@ -95,7 +111,7 @@ const grid = picks.slice(0, picks.length - (picks.length % 2));
         <a href={cityHref} class="btn see-all">Tout voir<Icon name="chevron-right" size={20} /></a>
       </div>
       <ul class="grid" role="list">
-        {grid.map((c, i) => <li><CafeCard cafe={c} href={`/${lang}/${c.countrySlug}/${c.citySlug}/${c.slug}/`} variant="rail" eager={i < 2} morph /></li>)}
+        {grid.map((c, i) => <li><CafeCard cafe={c} href={`/${lang}/${c.countrySlug}/${c.citySlug}/${c.slug}/`} variant="rail" eager={i < 2} /></li>)}
       </ul>
     </section>
   )}
@@ -140,43 +156,45 @@ const grid = picks.slice(0, picks.length - (picks.length % 2));
 </script>
 
 <style>
-  .hero { padding-top: var(--s-5); }
+  /* Accueil : titre, texte et vraie destination à gauche, carte de Liège à droite dès 1024 px. */
+  .hero { display: grid; gap: var(--s-5); padding-top: var(--s-5); }
+  .hero-txt { min-width: 0; }
   .hero-top { display: flex; align-items: flex-end; gap: var(--s-3); }
-  .hero-mascot { --mascot-size: clamp(88px, 24vw, 180px); margin-bottom: -.25rem; }
+  .hero-mascot { --mascot-size: clamp(80px, 22vw, 140px); margin-bottom: -.25rem; }
   .hero h1 { flex: 1; min-width: 0; font-size: var(--fs-hero); line-height: 1.02; padding-top: .1em; }
   .hero h1 { animation: slam .7s var(--ease-out) both; }
   @keyframes slam { from { clip-path: inset(0 0 100% 0); translate: 0 .4em; } to { clip-path: inset(0 0 -10% 0); } }
+  @media (prefers-reduced-motion: reduce) { .hero h1 { animation: none; } }
   .h1-mark { margin-top: var(--s-1); }
   .h1-mark :global(.scribble) { width: min(70%, 22rem); height: auto; }
-  .lede { font-size: var(--fs-md); max-width: 34ch; margin-block: var(--s-3) var(--s-4); }
+  .lede { font-size: var(--fs-md); max-width: 38ch; margin-block: var(--s-3) var(--s-4); }
 
-  .search {
-    display: flex; align-items: center; gap: var(--s-3);
-    min-height: 60px; padding: 0 var(--gutter);
-    border-block: var(--rule); background: var(--paper-hi);
-  }
-  .search:focus-within { outline: 3px solid var(--focus); outline-offset: -3px; }
-  .search svg { flex: none; }
-  .search input {
-    flex: 1; min-width: 0; min-height: 58px; border: 0; background: none; outline: none;
-    font: 500 var(--fs-md) var(--font-ui); color: var(--ink);
-  }
+  .search { display: flex; align-items: center; gap: var(--s-2); min-height: 52px; padding-left: var(--s-3); border: var(--rule); background: var(--paper-hi); }
+  .search:focus-within { outline: 3px solid var(--focus); outline-offset: 2px; }
+  .search > :global(svg) { flex: none; }
+  .search input { flex: 1; min-width: 0; min-height: 50px; border: 0; background: none; outline: none; font: 500 var(--fs-md) var(--font-ui); color: var(--ink); }
   .search input::placeholder { color: var(--muted); }
+  .search-go { align-self: stretch; min-width: var(--tap); padding: 0 var(--s-4); border: 0; border-left: var(--rule); background: var(--ink); color: var(--paper); font: 700 var(--fs-sm) var(--font-ui); cursor: pointer; }
+  @media (hover: hover) { .search-go:hover { background: var(--miel); color: var(--ink); } }
 
-  .go { display: grid; grid-template-columns: 1fr 1fr; border-bottom: var(--rule); }
-  .go-cell {
-    display: flex; flex-direction: column; justify-content: space-between; gap: var(--s-4);
-    min-height: 7.5rem; padding: var(--s-3) var(--s-4) var(--s-4);
-    font-family: var(--font-display); font-weight: var(--display-weight); font-size: 1.5rem; line-height: .95; text-transform: uppercase; text-decoration: none; text-wrap: balance;
-    transition: background-color .12s ease, color .12s ease;
-  }
-  .go-cell:active { transform: translate(2px, 2px); }
-  /* Aplats riso : Crema sur Tomate (≈ 3,2:1) et Cobalt sur Praline (≈ 4,2:1), valables car le libellé est du gros texte (24 px Bowlby). */
-  .near { background: var(--tomate); color: var(--paper); }
-  .dice { background: var(--praline); border-left: var(--rule); color: var(--ink); }
-  .go-cell:hover { background: var(--ink); color: var(--paper); }
-  .hint { font-size: var(--fs-sm); margin: var(--s-3) auto 0; }
+  .go { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s-2); margin-top: var(--s-3); }
+  .go .btn { min-height: 48px; padding-inline: var(--s-3); font-size: var(--fs-sm); white-space: normal; text-align: center; line-height: 1.15; }
+  .go-main { grid-column: 1 / -1; }
+  .hint { font-size: var(--fs-sm); margin: var(--s-3) 0 0; }
   .hint:empty { display: none; }
+
+  .hero-map { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: var(--s-2) var(--s-3); padding: var(--s-3); border: var(--rule); background: var(--paper-hi); color: var(--ink); text-decoration: none; }
+  .hero-map img { grid-column: 1 / -1; display: block; width: 100%; height: auto; border: var(--rule); background: var(--paper); }
+  .hero-map-txt { display: grid; gap: 2px; font-size: var(--fs-xs); font-weight: 600; }
+  .hero-map-name { font: var(--display-weight) 1.375rem/1 var(--font-display); text-transform: uppercase; }
+  @media (hover: hover) { .hero-map:hover { background: color-mix(in oklab, var(--ink) 7%, var(--paper-hi)); } }
+  @media (min-width: 64rem) {
+    .hero { grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr); gap: var(--s-6); align-items: center; padding-block: var(--s-6) var(--s-5); }
+    .go { display: flex; flex-wrap: wrap; }
+    .go .btn { white-space: nowrap; }
+    .hero h1 { font-size: clamp(2.75rem, 1rem + 3.6vw, 4.75rem); overflow-wrap: normal; }
+    .go-main { grid-column: auto; }
+  }
 
   .marquee { background: var(--paper); color: var(--ink); overflow: hidden; border-block: var(--rule); }
   .track { display: flex; width: max-content; animation: marquee 60s linear infinite; }
@@ -187,29 +205,26 @@ const grid = picks.slice(0, picks.length - (picks.length % 2));
   .run i { display: inline-block; width: .8em; height: .8em; margin-inline: .5em; background: var(--ink); mask: url('/brand/icons/bean.svg') center / contain no-repeat; }
   @keyframes marquee { to { translate: -50% 0; } }
 
-  /* Tuile de ville : la carte illustrée (kit) à la place d'une photo de café ; nom et compte en HTML. */
-  .city {
-    display: grid; grid-template-columns: 1fr auto; align-items: center; gap: var(--s-3) var(--s-4);
-    width: min(100% - 2 * var(--gutter), var(--page-max)); margin: var(--s-5) auto 0; padding: var(--s-3);
-    border: var(--rule); background: var(--paper-hi); color: var(--ink); text-decoration: none;
-    transition: background-color .12s ease;
-  }
-  .city img { grid-column: 1 / -1; display: block; width: 100%; height: auto; border: var(--rule); }
-  .city:hover { background: color-mix(in oklab, var(--ink) 7%, var(--paper-hi)); }
-  .city:active { transform: translate(2px, 2px); }
+  /* Villes du guide : la carte illustrée (kit) à la place d'une photo ; nom et compte en HTML. 2–3 colonnes. */
+  .city-sec { margin-top: var(--s-6); }
+  .city-sec h2 { font-size: var(--fs-xl); }
+  .cities { list-style: none; margin: var(--s-4) 0 0; padding: 0; display: grid; gap: var(--s-4); grid-template-columns: repeat(auto-fill, minmax(min(100%, 17rem), 1fr)); }
+  .cities li { display: grid; }
+  .city { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: var(--s-2) var(--s-3); padding: var(--s-3); border: var(--rule); background: var(--paper-hi); color: var(--ink); text-decoration: none; }
+  .city img, .city-blank { grid-column: 1 / -1; display: block; width: 100%; height: auto; aspect-ratio: 360 / 260; border: var(--rule); }
+  .city-blank { background: var(--paper); }
+  @media (hover: hover) { .city:hover { background: color-mix(in oklab, var(--ink) 7%, var(--paper-hi)); } }
   .city-txt { display: grid; }
-  .city-name { font: var(--display-weight) clamp(1.75rem, 1.25rem + 2.5vw, 2.75rem)/1 var(--font-display); letter-spacing: var(--display-tracking); text-transform: uppercase; }
-  .city-note { font-weight: 700; margin-top: var(--s-2); text-wrap: balance; }
-  .city-cap { margin-top: var(--s-1); font-size: var(--fs-xs); }
-  @media (min-width: 48rem) { .city { grid-template-columns: minmax(0, 26rem) 1fr auto; } .city img { grid-column: auto; } }
+  .city-name { font: var(--display-weight) 1.75rem/1 var(--font-display); letter-spacing: var(--display-tracking); text-transform: uppercase; }
+  .city-note { font-size: var(--fs-sm); font-weight: 700; margin-top: var(--s-1); }
 
   .picks { margin-top: var(--s-5); padding-block: var(--s-6) var(--s-7); border-block: var(--rule); }
-  .head { display: flex; align-items: flex-end; justify-content: space-between; gap: var(--s-3); margin-bottom: var(--s-4); }
+  .head { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: var(--s-3); margin-bottom: var(--s-4); }
   .head h2, .passport h2 { font-size: var(--fs-xl); }
   .see-all { flex: none; min-height: var(--tap); padding-inline: var(--s-4); font-size: var(--fs-sm); }
   .grid {
     list-style: none; width: min(100% - 2 * var(--gutter), var(--page-max)); margin: var(--s-5) auto 0; padding: 0; /* aligné sur le titre (.wrap) */
-    display: grid; grid-template-columns: repeat(2, 1fr); gap: var(--s-4);
+    display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s-4);
   }
   .grid li { display: grid; }
   .grid li > :global(.card) { border: var(--rule); }
@@ -230,18 +245,17 @@ const grid = picks.slice(0, picks.length - (picks.length % 2));
 
   .passport { background: var(--miel); color: var(--ink); }
   .pp { position: relative; display: grid; gap: var(--s-3); padding-block: var(--s-7); }
-  .passport h2 { color: var(--ink); padding-right: 7.5rem; }
-  .passport p { margin: 0; max-width: 30ch; }
+  .passport h2 { color: var(--ink); padding-right: clamp(4rem, 30vw - 2rem, 7.5rem); }
+  .passport p { margin: 0; max-width: min(30ch, 100%); }
   /* Tampon du kit sur une pastille Crema, posée sur l'aplat Miel. */
-  .pp-stamp { position: absolute; right: 0; top: var(--s-6); width: 7rem; height: auto; rotate: -12deg; background: var(--paper); border-radius: 50%; }
+  .pp-stamp { position: absolute; right: 0; top: var(--s-6); width: clamp(4.5rem, 22vw, 7rem); height: auto; rotate: -12deg; background: var(--paper); border-radius: 50%; }
   /* Cobalt sur Miel : Crema sur le bouton ≈ 7:1. */
   .pp-btn { justify-self: start; margin-top: var(--s-3); background: var(--ink); border-color: var(--ink); color: var(--paper); }
   @media (hover: hover) { .pp-btn:hover { background: var(--paper); border-color: var(--ink); color: var(--ink); } }
 
+  @media (min-width: 64rem) { .grid { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
   @media (min-width: 48rem) {
-    .grid { grid-template-columns: repeat(4, 1fr); }
     .envies ul { display: grid; grid-template-columns: 1fr 1fr; }
     .envies li:nth-child(odd) { border-right: 1px solid color-mix(in oklab, var(--paper) 40%, transparent); }
-    .search { padding-inline: max(var(--gutter), (100% - var(--page-max)) / 2); }
   }
 </style>

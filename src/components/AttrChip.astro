@@ -1,17 +1,13 @@
 ---
 // Attribut réel d'un café (tag sourcé) : picto + libellé court, bord discret, encre cobalt. Informatif : pas de hover ni de curseur d'action.
 // Différent d'un statut de visite (StatusChip) et d'un filtre (bouton).
-import Icon, { type IconName } from './Icon.astro';
-import { tagLabel } from '../domain/cafes';
+import Icon from './Icon.astro';
+import { TAG_ICONS, attrLabel } from '../lib/explore-filters';
 
-const TAG_ICONS: Record<string, IconName> = {
-  specialty: 'coffee', torrefaction: 'roaster', matcha: 'matcha', brunch: 'brunch', patisserie: 'pastry',
-  terrasse: 'terrace', teletravail: 'laptop', filtre: 'filter-coffee', chiens: 'dog',
-};
 interface Props { tag: string }
 const { tag } = Astro.props;
 ---
-<span class="attr-chip">{TAG_ICONS[tag] && <Icon name={TAG_ICONS[tag]} size={16} />}{tagLabel(tag)}</span>
+<span class="attr-chip">{TAG_ICONS[tag] && <Icon name={TAG_ICONS[tag]} size={16} />}{attrLabel(tag)}</span>
 
 <style>
   .attr-chip {

@@ -1,22 +1,31 @@
 ---
-// Statut métier d'une visite ou d'une adresse : pictogramme + texte, jamais la couleur seule.
+// Statut personnel de visite ou d'adresse : petite étiquette, picto + texte, jamais la couleur seule.
 // Le statut vient de la donnée stockée (visits.confirmation, souvenir, favori) ; le rendu ne le déduit jamais.
+// Sur place = picto visit-onsite, jamais en vert ; un souvenir ou une visite déclarée ne se présente jamais comme confirmé.
+import Icon, { type IconName } from './Icon.astro';
+
 export type VisitStatus = 'declared' | 'confirmed' | 'souvenir' | 'saved' | 'not-visited' | 'private';
 const LABELS: Record<VisitStatus, string> = {
-  declared: 'Déclarée', confirmed: 'Confirmée', souvenir: 'Souvenir', saved: 'À visiter', 'not-visited': 'Pas encore visité', private: 'Privé',
+  declared: 'Déclarée', confirmed: 'Sur place', souvenir: 'Souvenir', saved: 'À visiter', 'not-visited': 'Pas encore visité', private: 'Privé',
+};
+const ICONS: Partial<Record<VisitStatus, IconName>> = {
+  declared: 'visit-declared', confirmed: 'visit-onsite', souvenir: 'visit-memory', saved: 'bookmark', private: 'lock',
 };
 interface Props { status: VisitStatus; label?: string }
 const { status, label = LABELS[status] } = Astro.props;
+const icon = ICONS[status];
 ---
-<span class={`status-chip is-${status}`}><img src={`/brand/status/${status}.svg`} alt="" width="18" height="18" />{label}</span>
+<span class={`status-chip is-${status}`}>{icon && <Icon name={icon} size={16} />}{label}</span>
 
 <style>
+  /* Étiquette compacte : pas de cadre, pas de fausse affordance de bouton. */
   .status-chip {
-    display: inline-flex; align-items: center; gap: 6px; padding: 4px 8px; border: 1px solid currentColor;
-    font: 700 var(--fs-sm)/1.25 var(--font-ui); color: var(--ink); white-space: nowrap;
+    display: inline-flex; align-items: center; gap: 5px; padding: 2px 0;
+    font: 700 var(--fs-xs)/1.25 var(--font-ui); color: var(--ink); white-space: nowrap; cursor: default;
   }
-  .status-chip img { width: 18px; height: 18px; }
-  /* Pas de vert hors des cachets : confirmé = aplat Miel, encre cobalt (comme .state-ok). */
-  .is-confirmed { background: var(--miel); }
-  .is-souvenir { color: #A72E21; border-style: dashed; }
+  .status-chip :global(.icon) { flex: none; }
+  /* Sur place : léger soulignement Miel (la donnée est portée par le picto et le texte). */
+  .is-confirmed { padding-inline: 6px; background: var(--miel); }
+  .is-souvenir { color: var(--tomate-text, #A72E21); }
+  .is-not-visited { font-weight: 600; color: var(--muted); }
 </style>
