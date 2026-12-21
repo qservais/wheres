@@ -1,27 +1,29 @@
 import { test, expect } from '@playwright/test';
 
 const visible = (page: import('@playwright/test').Page) => page.locator('[data-results] > li:not([hidden])');
+// Adresses d'une ligne : enseigne (data-addrs) ou café seul. Chaque adresse est évaluée à part.
+const addrsOf = (els: Element[]) => els.map((e) => { const d = (e as HTMLElement).dataset; return d.addrs ? JSON.parse(d.addrs) as { tags: string[]; text: string }[] : [{ tags: (d.tags ?? '').split(' '), text: d.text ?? '' }]; });
 
 test('un filtre met à jour la liste et le lien vers la carte', async ({ page }) => {
   await page.goto('/fr/explore/');
   await expect(page.locator('[data-cafe-map]')).toHaveCount(0); // liste seule : la carte vit sur /fr/carte/
-  await expect(visible(page)).toHaveCount(38);
+  await expect(visible(page)).toHaveCount(34);
   await page.getByRole('button', { name: 'Matcha', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Matcha', exact: true })).toHaveAttribute('aria-pressed', 'true');
   const n = await visible(page).count();
   expect(n).toBeGreaterThan(0);
-  expect(n).toBeLessThan(39);
-  for (const tags of await visible(page).evaluateAll((els) => els.map((e) => (e as HTMLElement).dataset.tags))) expect(tags).toContain('matcha');
+  expect(n).toBeLessThan(35);
+  for (const a of await visible(page).evaluateAll(addrsOf)) expect(a.some((x) => x.tags.includes('matcha'))).toBe(true);
   await expect(page.locator('[data-to-map]')).toHaveAttribute('href', '/fr/carte/?tag=matcha');
-  await expect(page.locator('[data-count]')).toHaveText(`${n} cafés`);
+  await expect(page.locator('[data-count]')).toHaveText(new RegExp(`^\\d+ cafés?( · ${n} enseignes?)?$`));
   expect(page.url()).toContain('tag=matcha');
 });
 
 test('la liste filtre sans carte', async ({ page }) => {
   await page.goto('/fr/explore/');
-  await expect(visible(page)).toHaveCount(38);
+  await expect(visible(page)).toHaveCount(34);
   await page.getByRole('button', { name: 'Brunch', exact: true }).click();
-  expect(await visible(page).count()).toBeLessThan(39);
+  expect(await visible(page).count()).toBeLessThan(35);
 });
 
 test('les URL à facettes portent noindex, pas la page nue', async ({ page }) => {
@@ -30,7 +32,7 @@ test('les URL à facettes portent noindex, pas la page nue', async ({ page }) =>
   await page.goto('/fr/explore/?tag=matcha');
   await expect(page.locator('meta[name="robots"]')).toHaveAttribute('content', /noindex/);
   // Sans JS aussi, le filtre serveur s'applique.
-  expect(await visible(page).count()).toBeLessThan(39);
+  expect(await visible(page).count()).toBeLessThan(35);
 });
 
 test('API : /api/cafes.json filtre et trie par distance', async ({ request }) => {
@@ -48,14 +50,14 @@ test('recherche nom + adresse, 0 résultat, « Effacer les filtres »', async ({
   const search = page.getByRole('searchbox', { name: 'Chercher un café ou une rue' });
   await expect(search).toHaveAttribute('placeholder', 'Un café, une rue…');
   await search.fill('hors-chateau');
-  await expect.poll(() => visible(page).count()).toBeLessThan(38);
-  for (const t of await visible(page).evaluateAll((els) => els.map((e) => (e as HTMLElement).dataset.text))) expect(t).toContain('hors-chateau');
+  await expect.poll(() => visible(page).count()).toBeLessThan(34);
+  for (const a of await visible(page).evaluateAll(addrsOf)) expect(a.some((x) => x.text.includes('hors-chateau'))).toBe(true);
   expect(page.url()).toContain('q=hors-chateau');
   await search.fill('zzzz-introuvable');
   await expect(visible(page)).toHaveCount(0);
   await expect(page.locator('[data-count]')).toHaveText('0 café');
   await page.locator('[data-empty]').getByRole('link', { name: 'Effacer les filtres' }).click();
-  await expect(visible(page)).toHaveCount(38);
+  await expect(visible(page)).toHaveCount(34);
   await expect(search).toHaveValue('');
   expect(page.url()).not.toContain('q=');
 });

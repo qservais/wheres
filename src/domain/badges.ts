@@ -107,7 +107,8 @@ const isWeekend = (day: string) => [0, 6].includes(new Date(`${day}T12:00:00Z`).
 const distinct = <T>(xs: T[]) => new Set(xs).size;
 
 /** Calcule la progression et attribue (sans jamais retirer) les badges éligibles. */
-export async function evaluateBadges(db: Db, userId: string, now = new Date()): Promise<BadgeEvaluation> {
+/** `award: false` = lecture seule (progression sans attribution ni woffees), pour l'affichage. */
+export async function evaluateBadges(db: Db, userId: string, now = new Date(), { award = true } = {}): Promise<BadgeEvaluation> {
   const [visited, reviewed, beforeRows] = await Promise.all([
     db.select({ cafeId: visits.cafeId, cityId: cafes.cityId, citySlug: cities.slug, confirmation: visits.confirmation, visitedOn: visits.visitedOn, quartier: cafes.quartier, tags: cafes.tags })
       .from(visits).innerJoin(cafes, eq(cafes.id, visits.cafeId)).innerJoin(cities, eq(cities.id, cafes.cityId)).where(eq(visits.userId, userId)),
@@ -196,6 +197,7 @@ export async function evaluateBadges(db: Db, userId: string, now = new Date()): 
   const eligible = Object.entries(progress).filter(([, p]) => p.target > 0 && p.current >= p.target).map(([id]) => id);
   const newly = eligible.filter((id) => !before.has(id));
   let woffees = 0;
+  if (!award) return { awarded: [...before], newly: [], progress, info, woffees };
   if (newly.length) {
     await db.insert(userBadges)
       .values(newly.map((badgeId) => ({ userId, badgeId, ruleVersion: BADGE_RULES.version, awardedAt: now })))

@@ -18,6 +18,8 @@ import Reviews from '../../../../components/Reviews.astro';
 import { getDb } from '../../../../db/client';
 import { frTypo, getCafe, getCity, listPublishedCafes, photoUrl, tagLabel } from '../../../../domain/cafes';
 import { cityProgress } from '../../../../domain/collection';
+import { groupsOf } from '../../../../domain/cafe-groups';
+import { visitedCafeIds } from '../../../../domain/cafes';
 import { cafeLinks } from '../../../../lib/linking';
 import CafeMenu from '../../../../components/CafeMenu.astro';
 import { isPublishedLang } from '../../../../lib/i18n';
@@ -34,6 +36,12 @@ Astro.response.headers.set('Cache-Control', 'public, s-maxage=300');
 const user = Astro.locals.user;
 const progress = user ? await cityProgress(db, user.id, city.slug) : null;
 const others = (await listPublishedCafes(db, { citySlug: city.slug })).filter((c) => c.id !== cafe.id);
+// Enseigne multi-adresses : chaque adresse garde sa fiche (URL canonique, QR, check-in) ; on liste ses sœurs.
+const groups = await groupsOf(db, [cafe.id, ...others.map((o) => o.id)]);
+const group = groups.get(cafe.id) ?? null;
+const siblings = group ? others.filter((o) => groups.get(o.id)?.id === group.id) : [];
+const addresses = siblings.length ? [cafe, ...siblings].sort((a, b) => a.name.localeCompare(b.name, 'fr')) : [];
+const seen = user && addresses.length ? await visitedCafeIds(db, user.id) : null;
 const links = cafeLinks(cafe, others); // maillage : 3 plus proches, puis 3 qui partagent une envie (sans doublon)
 
 const cityPath = `/${lang}/${pays}/${ville}/`;
@@ -102,16 +110,34 @@ const cited = edito ? cafe.specialties.find((s) => { const k = s.toLocaleLowerCa
           <span class="like" data-like-slot data-cafe-id={cafe.id} data-cafe-name={cafe.name}></span>
           {display.branch && <p class="branch" aria-hidden="true">{display.branch}</p>}
           <p class="addr">{cafe.address}</p>
+          {addresses.length > 0 && <p class="group-line"><strong>{group!.name}</strong> · {city.nameFr} · {addresses.length} adresses</p>}
           {cafe.badges?.length ? <ul class="badges" aria-label="Distinctions du guide">{cafe.badges.map((b) => <li><CafeBadge kind={b} /></li>)}</ul> : null}
           {cafe.tags.length > 0 && <ul class="tags" aria-label="Attributs">{cafe.tags.map((t) => <li><AttrChip tag={t} /></li>)}</ul>}
         </header>
 
+        {addresses.length > 0 && (
+          <section class="addresses" aria-labelledby="choose" data-addresses>
+            <SectionLabel id="choose" text="Choisir une adresse" />
+            <ul role="list">
+              {addresses.map((a) => { const here = a.id === cafe.id; const done = seen?.has(a.id); return (
+                <li>
+                  <a href={`${cityPath}${a.slug}/`} aria-current={here ? 'page' : undefined} class:list={['addr-card', { here }]}>
+                    <span class="a-name">{splitCafeName(a.name).branch ?? a.address}</span>
+                    {splitCafeName(a.name).branch && <span class="a-addr">{a.address}</span>}
+                    {seen && <span class:list={['a-state', { done }]}>{done ? 'Visitée' : 'À découvrir'}</span>}
+                    {here && <span class="a-here">Tu es ici</span>}
+                  </a>
+                </li>
+              ); })}
+            </ul>
+          </section>
+        )}
         {cafe.status === 'temp_closed' && <p class="banner" role="status"><Icon name="alert" size={20} /><span><strong>Temporairement fermé.</strong> Vérifie qu’il a rouvert avant de te déplacer.</span></p>}
         {cafe.status === 'closed' && <p class="banner" role="status"><Icon name="door" size={20} /><span><strong>Définitivement fermé.</strong> Cette fiche reste en ligne pour mémoire.</span></p>}
       </div>
 
       <aside class="side" aria-label="Ma visite et infos pratiques" data-side>
-        <CafeActions cafeId={cafe.id} cafeSlug={cafe.slug} next={path} city={{ slug: city.slug, name: city.nameFr, country: city.countryName }} progress={progress} go={{ id: goId, lat: cafe.lat, lon: cafe.lon, name: cafe.name }} />
+        <CafeActions cafeId={cafe.id} cafeSlug={cafe.slug} next={path} city={{ slug: city.slug, name: city.nameFr, country: city.countryName }} progress={progress} go={{ id: goId, lat: cafe.lat, lon: cafe.lon, name: cafe.name }} place={{ quartier: cafe.quartier, tags: cafe.tags }} />
         <section class="infos" aria-labelledby="infos">
           <SectionLabel id="infos" text="Infos pratiques" />
           <CafeFacts cafe={cafe} goId={goId} />
@@ -208,7 +234,7 @@ const cited = edito ? cafe.specialties.find((s) => { const k = s.toLocaleLowerCa
 
 <style>
   /* ── Une colonne (mobile, 768–1023) : chaque bloc garde la gouttière de la page ; la galerie va bord à bord. ── */
-  .back-row, .head, .banner, .side, .content > :global(*:not(.editorial, .nearby)), .content > .nearby > :global(*:not(ul)) {
+  .back-row, .head, .addresses, .banner, .side, .content > :global(*:not(.editorial, .nearby)), .content > .nearby > :global(*:not(ul)) {
     width: min(100% - 2 * var(--gutter), 46rem); margin-inline: auto;
   }
   .back-row { padding-block: var(--s-3); }
@@ -246,6 +272,17 @@ const cited = edito ? cafe.specialties.find((s) => { const k = s.toLocaleLowerCa
   .like :global(.like-btn) { border-color: transparent; background: transparent; }
   .branch { grid-column: 1 / -1; margin: var(--s-1) 0 0; font: 600 var(--fs-md)/1.3 var(--font-ui); }
   .addr { grid-column: 1 / -1; margin: var(--s-2) 0 0; font-weight: 500; }
+  .group-line { grid-column: 1 / -1; margin: var(--s-2) 0 0; font-size: var(--fs-sm); }
+  .addresses { margin-top: var(--s-5); }
+  .addresses ul { list-style: none; margin: var(--s-2) 0 0; padding: 0; display: grid; gap: var(--s-2); grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr)); }
+  .addr-card { display: grid; gap: 2px; min-height: var(--tap); padding: var(--s-3); border: var(--rule); background: var(--paper); color: var(--ink); text-decoration: none; }
+  .addr-card.here { background: var(--paper-hi); box-shadow: inset 4px 0 0 var(--cobalt); }
+  @media (hover: hover) { .addr-card:not(.here):hover { background: var(--miel); } }
+  .a-name { font-weight: 700; }
+  .a-addr { font-size: var(--fs-xs); color: var(--muted); }
+  .a-state, .a-here { justify-self: start; margin-top: var(--s-1); padding: 2px 8px; font-size: var(--fs-xs); font-weight: 700; background: var(--miel); }
+  .a-state.done { background: var(--ink); color: var(--paper); }
+  .a-here { background: none; padding: 0; }
   .badges { grid-column: 1 / -1; list-style: none; padding: 0; margin: var(--s-3) 0 0; display: flex; flex-wrap: wrap; gap: 5px; }
   .tags { grid-column: 1 / -1; list-style: none; padding: 0; margin: var(--s-3) 0 0; display: flex; flex-wrap: wrap; gap: var(--s-2); }
 
@@ -288,7 +325,7 @@ const cited = edito ? cafe.specialties.find((s) => { const k = s.toLocaleLowerCa
     .content { grid-column: 1; grid-row: 2; }
     .side { grid-column: 2; grid-row: 1 / span 2; margin-top: 0; }
     .side.is-sticky { position: sticky; top: calc(73px + var(--s-5)); } /* sous l'en-tête collant (73 px au desktop) */
-    .head, .banner, .side, .no-photo, .content > :global(*:not(.editorial, .nearby)), .content > .nearby > :global(*:not(ul)) { width: 100%; }
+    .head, .addresses, .banner, .side, .no-photo, .content > :global(*:not(.editorial, .nearby)), .content > .nearby > :global(*:not(ul)) { width: 100%; }
     .editorial { padding-inline: var(--s-6); }
     .slides li, .slides li:not(:only-child), .slides li:last-child:not(:only-child) { width: 72%; }
     .slides li:only-child { width: 100%; }

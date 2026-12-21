@@ -9,7 +9,8 @@ const PRONOUN = /\b(vous|votre|vos|vôtres?)\b/i;
 // Verbe à la 2e personne du pluriel (« Touchez », « avez ») ; « chez », « assez », « nez » ne sont pas des verbes.
 const VERB = /(?<![\p{L}-])(?!(?:chez|assez|nez|rez)\b)\p{L}+ez(?![\p{L}-])/iu;
 // Pseudos réservés : « vous » y est une donnée (règle), pas du texte affiché.
-const ignored = (line: string) => line.includes('RESERVED_HANDLES = new Set(');
+// « Rendez-vous café ? » : nom commun (libellé du sticker coffee-date), pas un vouvoiement.
+const ignored = (line: string) => line.includes('RESERVED_HANDLES = new Set(') || line.includes('"Rendez-vous café ?"');
 
 const hits = (re: RegExp) =>
   Object.entries(files)

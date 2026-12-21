@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { type AdmissibleVisit, isoWeek, localParts, type SecretFacts, secretEligibility } from '../../src/domain/secret-stickers';
-import { SCC, SECRET_STICKERS } from '../../src/secret/scc/catalog';
+import { SCC, SECRET_STICKERS, type SecretId } from '../../src/secret/scc/catalog';
+import { SECRET_I18N } from '../../src/secret/scc/i18n';
+import { secretSvg } from '../../src/secret/scc/svgs';
 
 const at = (iso: string) => new Date(iso);
 /** Visite confirmée ; `time` = heure locale de Bruxelles en hiver (UTC+1), ou null (heure inconnue). */
@@ -120,14 +122,16 @@ describe('Secret Coffee Club : prédicats', () => {
 
 describe('Secret Coffee Club : catalogue privé', () => {
   // Tests exécutés dans workerd (pas de fs) : les fichiers sont lus par Vite au chargement.
-  const svgs = import.meta.glob('../../src/secret/scc/*.svg', { query: '?raw', import: 'default', eager: true }) as Record<string, string>;
+  const svgs = import.meta.glob('../../src/secret/scc/**/*.svg', { query: '?raw', import: 'default', eager: true }) as Record<string, string>;
   const pub = import.meta.glob('../../public/**/*.{svg,json,js,txt,html,xml,webmanifest}', { query: '?raw', import: 'default', eager: true }) as Record<string, string>;
 
-  it('14 SVG sans script, sans ressource externe, sans bitmap', () => {
-    expect(Object.keys(svgs)).toHaveLength(14);
+  it('14 SVG FR + 14 internationaux, sans script, sans ressource externe, sans bitmap', () => {
+    expect(Object.keys(svgs)).toHaveLength(28);
+    for (const id of Object.keys(SECRET_STICKERS)) expect(secretSvg(id as SecretId, 'en')).toBe(svgs[`../../src/secret/scc/intl/${id}.svg`]);
+    for (const id of Object.keys(SECRET_STICKERS)) expect(secretSvg(id as SecretId, 'fr')).toBe(svgs[`../../src/secret/scc/${id}.svg`]);
     expect(Object.keys(SECRET_STICKERS)).toHaveLength(14);
     for (const svg of Object.values(svgs)) {
-      expect(svg).not.toMatch(/<script|<foreignObject|<image|href\s*=\s*["']?(https?:|data:|\/\/)|\son[a-z]+\s*=|@import|url\(/i);
+      expect(svg).not.toMatch(/<script|<foreignObject|<image|href\s*=\s*["']?(https?:|data:|\/\/)|\son[a-z]+\s*=|@import|url\((?!#)/i); // url(#id) : référence interne (clip-path), pas une ressource
     }
   });
 
@@ -135,6 +139,9 @@ describe('Secret Coffee Club : catalogue privé', () => {
     const all = Object.values(pub).join('\n');
     expect(all.length).toBeGreaterThan(1000);
     for (const s of Object.values(SECRET_STICKERS)) expect(all).not.toContain(s.message);
+    for (const { label, explanation } of Object.values(SECRET_I18N)) for (const x of [...Object.values(label), ...Object.values(explanation)]) {
+      if (x.length > 8) expect(all, x).not.toContain(x); // noms courts (« Zigzag ») trop communs pour être une preuve
+    }
     expect(all).not.toMatch(/scc_\d\d_/);
   });
 });

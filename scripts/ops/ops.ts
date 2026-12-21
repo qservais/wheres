@@ -1,7 +1,7 @@
 // Logique des scripts ops (testée en intégration). Chaque mutation écrit audit_log avec actor_id = 'claude-ops'.
-import { and, eq, ne, or, sql } from 'drizzle-orm';
+import { and, eq, inArray, ne, or, sql } from 'drizzle-orm';
 import type { Db } from '../../src/db/client';
-import { cafeMedia, cafes, CAFE_STATUS, cities, OFFER_STATUS, offers, placeLinks, user, USER_ROLE } from '../../src/db/schema';
+import { cafeGroupMembers, cafeGroups, cafeMedia, cafes, CAFE_STATUS, cities, OFFER_STATUS, offers, placeLinks, user, USER_ROLE } from '../../src/db/schema';
 import { ulid } from '../../src/lib/id';
 import { logAudit, OPS_ACTOR } from '../../src/domain/audit';
 import type { PlaceCandidate, PlaceProvider } from '../../src/providers/place-provider';
@@ -151,4 +151,35 @@ export function listOffers(db: Db, status?: string) {
     used: sql<number>`(SELECT COUNT(*) FROM redemptions r WHERE r.offer_id = ${offers.id} AND r.used_at IS NOT NULL)`,
   }).from(offers).innerJoin(cafes, eq(cafes.id, offers.cafeId))
     .where(status ? eq(offers.status, status as (typeof OFFER_STATUS)[number]) : undefined);
+}
+
+/**
+ * Regroupe des adresses sous une même enseigne (affichage seulement), ou les en retire (`group` null).
+ * Décision manuelle : jamais heuristique, jamais entre deux villes. Rejouable.
+ */
+export async function setCafeGroup(db: Db, refs: string[], group: { slug: string; name?: string } | null) {
+  if (!refs.length) throw new OpsError('--cafes est requis');
+  const list = await Promise.all(refs.map((r) => resolveCafe(db, r)));
+  const ids = [...new Set(list.map((c) => c.id))];
+  if (!group) {
+    await db.delete(cafeGroupMembers).where(inArray(cafeGroupMembers.cafeId, ids));
+    await db.delete(cafeGroups).where(sql`${cafeGroups.id} NOT IN (SELECT ${cafeGroupMembers.groupId} FROM ${cafeGroupMembers})`);
+    for (const id of ids) await logAudit(db, OPS_ACTOR, 'cafe.group_clear', 'cafe', id, {});
+    return { cleared: ids };
+  }
+  const cityIds = new Set(list.map((c) => c.cityId));
+  if (cityIds.size > 1) throw new OpsError('Cafés de villes différentes : une enseigne se groupe ville par ville');
+  if (!/^[a-z0-9]+(-[a-z0-9]+)*$/.test(group.slug)) throw new OpsError(`Slug invalide : ${group.slug}`);
+  const [cityId] = cityIds;
+  const id = `${cityId}:${group.slug}`;
+  const existing = await db.select().from(cafeGroups).where(eq(cafeGroups.id, id)).get();
+  const name = group.name?.trim() || existing?.name;
+  if (!name) throw new OpsError('--name est requis pour une nouvelle enseigne');
+  if (existing) await db.update(cafeGroups).set({ name }).where(eq(cafeGroups.id, id));
+  else await db.insert(cafeGroups).values({ id, cityId, slug: group.slug, name, createdAt: new Date() });
+  await db.insert(cafeGroupMembers).values(ids.map((cafeId) => ({ cafeId, groupId: id })))
+    .onConflictDoUpdate({ target: cafeGroupMembers.cafeId, set: { groupId: id } });
+  for (const cafeId of ids) await logAudit(db, OPS_ACTOR, 'cafe.group_set', 'cafe', cafeId, { group: id });
+  const members = await db.select({ cafeId: cafeGroupMembers.cafeId }).from(cafeGroupMembers).where(eq(cafeGroupMembers.groupId, id));
+  return { id, name, members: members.map((m) => m.cafeId) };
 }

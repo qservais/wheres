@@ -1,6 +1,6 @@
 ---
 // Seule barre du site : une pilule flottante, deux contenus.
-// - Sans contenu fourni : la navigation (Explorer, Carte, Passeport, Profil), rendue par Base.
+// - Sans contenu fourni : la navigation (Explorer, Carte, Passeport, Moi), rendue par Base. Les quatre libellés restent visibles (kit V7 § 1).
 // - Avec contenu (slot par défaut) : les boutons d'une page, ex. les actions de la fiche café (CafeActions).
 //   Le slot « above » reçoit les messages posés au-dessus de la pilule.
 // Même repli en grain, même réouverture, mêmes styles (.tab, .tab-main) pour les deux.
@@ -20,7 +20,7 @@ const tabs: { key: string; icon: IconName; label: string; href: string; active: 
   { key: 'explore', icon: 'nav-explore', label: 'Explorer', href: `/${lang}/explore/`, active: path.startsWith(`/${lang}/explore/`) },
   { key: 'map', icon: 'nav-map', label: 'Carte', href: `/${lang}/carte/`, active: path.startsWith(`/${lang}/carte/`) },
   { key: 'passport', icon: 'nav-passport', label: 'Passeport', href: `/${lang}/passport/`, active: path.startsWith(`/${lang}/passport/`) },
-  { key: 'profile', icon: 'nav-profile', label: 'Profil', href: `/${lang}/profil/`, active: path.startsWith(`/${lang}/profil/`) },
+  { key: 'profile', icon: 'nav-profile', label: 'Moi', href: `/${lang}/profil/`, active: path.startsWith(`/${lang}/profil/`) },
 ];
 const Tag = actions ? 'div' : 'nav';
 ---
@@ -47,7 +47,8 @@ const Tag = actions ? 'div' : 'nav';
     </button>
     <div class="items">
       {actions ? <slot /> : (
-        <ul>
+        <ul style={`--i:${Math.max(0, tabs.findIndex((t) => t.active))}`} class:list={{ 'has-pill': tabs.some((t) => t.active) }}>
+          <li class="pill" aria-hidden="true"></li>
           {tabs.map((t) => (
             <li>
               <a class:list={['tab', { 'is-active': t.active }]} href={t.href} aria-current={t.active ? 'page' : undefined}>
@@ -95,11 +96,21 @@ const Tag = actions ? 'div' : 'nav';
       dock.querySelector<HTMLElement>('.items [aria-current="page"], .items :is(a, button)')?.focus();
     });
     dock.addEventListener('focusin', (e) => { if (e.target !== open) setCollapsed(false); });
-    // La bulle part vers l'onglet touché sans attendre la page suivante.
-    dock.querySelectorAll<HTMLAnchorElement>('nav .tab').forEach((tab) => tab.addEventListener('click', (e) => {
-      if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;
+    // La pastille glisse vers l'onglet touché, puis la page suivante s'ouvre (elle arrive déjà au bon endroit : rien ne clignote).
+    const list = dock.querySelector<HTMLElement>('nav ul');
+    const navTabs = [...dock.querySelectorAll<HTMLAnchorElement>('nav .tab')];
+    const still = matchMedia('(prefers-reduced-motion: reduce)');
+    navTabs.forEach((tab, i) => tab.addEventListener('click', (e) => {
+      if (!list || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
+      if (tab.classList.contains('is-active')) return;
+      const wasHidden = !list.classList.contains('has-pill');
       dock.querySelector('.tab.is-active')?.classList.remove('is-active');
       tab.classList.add('is-active');
+      list.style.setProperty('--i', String(i));
+      list.classList.add('has-pill');
+      if (still.matches || wasHidden) return;
+      e.preventDefault();
+      setTimeout(() => location.assign(tab.href), 260);
     }));
   }
 </script>
@@ -182,9 +193,32 @@ const Tag = actions ? 'div' : 'nav';
     .tabbar, .items, .bean, .tabbar :global(.tab), .tabbar :global(.tab > span) { transition-duration: .01ms; transition-delay: 0s; }
     .tabbar :global(.tab > span:last-child) { transition: opacity .2s ease; } /* fondu seul */
   }
+  /* Navigation : libellé toujours visible sous l'icône (pas seulement l'onglet actif) ; l'actif garde sa pastille Cobalt. */
+  [data-variant='nav'] .tabbar :global(.tab) {
+    grid-template-columns: auto; grid-template-rows: auto auto; row-gap: 2px; justify-items: center; align-content: center;
+    min-width: 0; flex: 1; padding: 0 6px; font-size: .75rem; font-weight: 700;
+  }
+  [data-variant='nav'] li { flex: 1; min-width: 0; }
+  [data-variant='nav'] .tabbar :global(.tab > span:last-child:not(:first-child)) { opacity: 1; min-width: 0; }
+  [data-variant='nav'] .tabbar :global(.tab.is-active) { grid-template-columns: auto; column-gap: 0; background: none; view-transition-name: none; }
+  /* Une seule pastille sous les quatre onglets (largeurs égales) : elle glisse d'un onglet à l'autre au lieu d'être redessinée. */
+  [data-variant='nav'] ul { --gap: 4px; position: relative; gap: var(--gap); }
+  [data-variant='nav'] .tab { position: relative; z-index: 1; }
+  [data-variant='nav'] .pill {
+    position: absolute; top: 0; bottom: 0; z-index: 0; flex: none; pointer-events: none;
+    width: calc((100% - 3 * var(--gap)) / 4);
+    translate: calc(var(--i) * (100% + var(--gap))) 0;
+    border-radius: 999px; background: var(--ink); opacity: 0;
+    transition: translate .42s var(--bubble), opacity .2s ease;
+    view-transition-name: tab-pill;
+  }
+  [data-variant='nav'] .has-pill > .pill { opacity: 1; }
+  .is-collapsed [data-variant='nav'] .pill, .is-collapsed .pill { view-transition-name: none; }
+  .tabbar :global(.tab) { transition-property: grid-template-columns, column-gap, background-color, color, scale; }
+  [data-variant='nav'] .tabbar :global(.tab) { transition: color .25s ease .05s, scale .15s var(--ease-out); }
   /* 320 px : on resserre les onglets pour que « Explorer » / « Passeport » actifs ne soient pas rognés (cibles toujours ≥ 44 px). */
   @media (max-width: 22.49rem) {
-    ul { gap: 0; }
+    ul { gap: 0; --gap: 0px; }
     .tabbar :global(.tab) { min-width: var(--tap); padding-inline: 9px; }
     .tabbar :global(.tab.is-active) { column-gap: 6px; }
   }

@@ -7,6 +7,7 @@ import TabBar from '../components/TabBar.astro';
 import AppFooter from '../components/AppFooter.astro';
 import StickerReveal from '../components/StickerReveal.astro';
 import SecretReveal from '../components/SecretReveal.astro';
+import QrScanner from '../components/QrScanner.astro';
 import { mySecrets } from '../domain/secret-stickers';
 import { getDb } from '../db/client';
 import { balance } from '../domain/woffees';
@@ -87,6 +88,9 @@ const og = new URL(ogImage ?? '/brand/og-default.png', Astro.site).href; // repl
         <a class="shop" href={`/${lang}/boutique/`} aria-current={path.startsWith(`/${lang}/boutique/`) ? 'page' : undefined}>Boutique</a>
       </nav>
       {user && (
+        <button type="button" class="scan-open" data-scan-open aria-label="Scanner un tampon" title="Scanner un tampon"><Icon name="qr" size={22} /></button>
+      )}
+      {user && (
         <span class="woffees" data-woffee-slot>
           <a href={`/${lang}/boutique/`} aria-label={`${woffees} woffees, ouvrir la boutique`} aria-current={path.startsWith(`/${lang}/boutique/`) ? 'page' : undefined}>
             <Icon name="bean" size={16} /><span data-woffee-balance>{woffees}</span>
@@ -100,6 +104,7 @@ const og = new URL(ogImage ?? '/brand/og-default.png', Astro.site).href; // repl
     </main>
     {footer && <AppFooter lang={lang} compact={footer === 'compact'} />}
     {tabbar && <TabBar lang={lang} />}
+    {user && <QrScanner />}
     {user && <StickerReveal lang={lang} />}
     {user && <SecretReveal lang={lang} unseen={secretsUnseen} />}
     <script>
@@ -221,6 +226,14 @@ const og = new URL(ogImage ?? '/brand/og-default.png', Astro.site).href; // repl
   .top-nav a[aria-current='page'] { background: var(--ink); color: var(--paper); text-decoration: none; }
   /* Actif : disque de 40 px dessiné au centre de la cible, il tient dans l'en-tête (la cible fait 44 × 52). */
   .top-nav a.icon-link[aria-current='page'] { background: radial-gradient(circle 20px at center, var(--ink) 19.5px, transparent 20px); }
+  /* Raccourci scanner : un seul pour tout le site, à côté du solde. */
+  .scan-open {
+    display: grid; place-items: center; min-width: var(--tap); min-height: var(--tap); padding: 0;
+    border: 0; background: none; color: var(--ink); cursor: pointer; transition: scale .15s var(--ease-out);
+  }
+  .scan-open:active { scale: .96; }
+  .scan-open:focus-visible { outline: 3px solid var(--focus); outline-offset: -2px; }
+  .scan-open + .woffees a { margin-left: 0; }
   .woffees a {
     display: inline-flex; align-items: center; gap: 6px; min-height: var(--tap); padding: 0 12px; margin-left: var(--s-1);
     /* Cible de 44 px, pastille dessinée sur 36 px : elle tient dans les 40 px de l'en-tête au défilement. */

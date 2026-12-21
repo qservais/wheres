@@ -1,0 +1,143 @@
+---
+// Mon document : couverture papier et feuillet d'identité du passeport (anciens #couverture / #identite). Titulaire seul.
+import { env } from 'cloudflare:workers';
+import { eq } from 'drizzle-orm';
+import Base from '../../../layouts/Base.astro';
+import ActionRow from '../../../components/ActionRow.astro';
+import Eyelet from '../../../components/Eyelet.astro';
+import Icon from '../../../components/Icon.astro';
+import { requireUser } from '../../../auth/guards';
+import { getDb } from '../../../db/client';
+import { user as users } from '../../../db/schema';
+import { loadPassport, plural } from '../../../domain/passport';
+import memberSeal from '../../../../public/brand/stamps/identity-member.svg?raw';
+import { isPublishedLang } from '../../../lib/i18n';
+
+const { lang } = Astro.params;
+if (!isPublishedLang(lang)) return new Response(null, { status: 404 });
+const user = requireUser(Astro);
+const db = getDb(env);
+const [pp, pub] = await Promise.all([loadPassport(db, user.id), db.select({ handle: users.handle }).from(users).where(eq(users.id, user.id)).get()]);
+const { history, ownedCount } = pp;
+
+// Ligne « lisible par machine », décorative, au format réel NOM<<PRÉNOMS, depuis le nom complet du compte (page privée).
+const mrzPart = (s: string) => s.normalize('NFD').replace(/[-']/g, ' ').replace(/[^A-Za-z ]/g, '').trim().toUpperCase().split(/\s+/).filter(Boolean).join('<');
+const holder = (user.name || user.publicName || '').trim();
+const [given = '', ...rest] = holder.split(/\s+/);
+const mrz = `P<WOFFEE${rest.length ? `<${mrzPart(rest.join(' '))}<<${mrzPart(given)}` : `<<${mrzPart(given)}`}`.slice(0, 44).padEnd(44, '<');
+const surname = rest.join(' ');
+const visitsByCity = new Map<string, number>();
+for (const v of history) visitsByCity.set(v.cityName, (visitsByCity.get(v.cityName) ?? 0) + 1);
+const homeCity = [...visitsByCity].sort((a, b) => b[1] - a[1])[0]?.[0];
+const fnv = (str: string) => { let h = 2166136261; for (const ch of str) h = Math.imul(h ^ ch.charCodeAt(0), 16777619) >>> 0; return h; };
+// N° de membre : empreinte stable de l'id, qui ne permet pas de le retrouver.
+const memberNo = String(fnv(`membre:${user.id}`) % 1e8).padStart(8, '0').replace(/^(\d{4})/, '$1 ');
+const memberSealSvg = memberSeal.replace(/(fill|stroke)="#(?!F5EDDA)[0-9A-F]{6}"/gi, '$1="#2044B8"').replace(/<title>[^<]*<\/title>/, '').replace(/ role="img" aria-label="[^"]*"/, ' aria-hidden="true"');
+const created = new Date(user.createdAt);
+const memberSince = created.toLocaleDateString('fr-BE', { day: '2-digit', month: '2-digit', year: 'numeric', timeZone: 'Europe/Brussels' }).replace(/\//g, '.');
+const memberSinceMonth = created.toLocaleDateString('fr-BE', { month: 'long', year: 'numeric', timeZone: 'Europe/Brussels' });
+---
+<Base lang={lang} title="Mon document" description="La couverture et le feuillet d’identité de ton passeport." canonical={new URL(`/${lang}/passport/document/`, Astro.site).href} noindex>
+  <div class="doc">
+    <a class="back" href={`/${lang}/passport/`}><Icon name="arrow-left" size={20} />Passeport</a>
+    <h1 class="h">Mon document</h1>
+    <section class="cover" id="couverture" aria-label="Couverture du passeport">
+      <p class="cv-kicker">Passeport café</p>
+      <p class="cv-title">Mon carnet</p>
+      {pub?.handle && <p class="cv-handle">@{pub.handle}</p>}
+      <p class="cv-since">Membre depuis <time datetime={created.toISOString().slice(0, 7)}>{memberSinceMonth}</time></p>
+      <span class="cv-mark" aria-hidden="true"></span>
+    </section>
+
+    <section id="identite" aria-labelledby="identite-t" class="block">
+      <h2 id="identite-t" class="sub-h">Mon identité</h2>
+      <div class="idp">
+        <div class="mid">
+          <div class="photo-id">
+            {user.image
+              ? <img src={user.image} alt="Ta photo de profil" width="120" height="150" referrerpolicy="no-referrer" />
+              : <span class="no-photo"><img src="/brand/logos/mascot-mark.svg" alt="" width="88" height="88" /></span>}
+            <Eyelet class="eye-a" />
+            <Eyelet class="eye-b" />
+          </div>
+          <dl class="fields">
+            <div><dt>Prénom</dt><dd>{given || '—'}</dd></div>
+            <div><dt>Nom</dt><dd>{surname || '—'}</dd></div>
+            <div><dt>Pseudo</dt><dd>{pub?.handle ?? '—'}</dd></div>
+            {homeCity && <div><dt>Ville</dt><dd>{homeCity}</dd></div>}
+          </dl>
+        </div>
+        <dl class="id-rows">
+          <div><dt>N° de membre</dt><dd class="type">{memberNo}</dd></div>
+          <div><dt>Collection</dt><dd>{plural(ownedCount, 'sticker', 'stickers')}</dd></div>
+        </dl>
+        <div class="seal-zone">
+          <span class="id-seal" set:html={memberSealSvg} />
+          <div>
+            <p class="seal-t">Membre du carnet</p>
+            <p>Depuis le <time datetime={created.toISOString().slice(0, 10)}>{memberSince}</time>.</p>
+            <p class="seal-n">Cachet du carnet, sans valeur de pièce d’identité.</p>
+          </div>
+        </div>
+        <div class="sign">
+          <p class="sig">{holder}</p>
+          <p class="sig-l">Signature du titulaire</p>
+        </div>
+        <p class="mrz" aria-hidden="true">{mrz}<br />{`${memberNo.replace(' ', '')}<`.padEnd(44, '<')}</p>
+        <div class="rows"><ActionRow icon="edit" title="Modifier mon profil" desc="Pseudo, photo et visibilité" href={`/${lang}/profil/parametres/`} /></div>
+      </div>
+    </section>
+  </div>
+</Base>
+
+<style>
+  .doc { --font-type: var(--font-ui); width: min(100% - 2 * var(--s-4), 40rem); margin: 0 auto; padding: var(--s-4) 0 var(--s-7); display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s-4); }
+  .h { margin: 0; font: var(--display-weight) clamp(1.625rem, 1.3rem + 1.2vw, 2rem)/1.05 var(--font-display); letter-spacing: var(--display-tracking); text-transform: uppercase; color: var(--ink); }
+  .sub-h { margin: 0; font: var(--display-weight) var(--fs-md)/1.1 var(--font-display); text-transform: uppercase; color: var(--ink); }
+  .block { display: grid; gap: var(--s-3); }
+  .back { justify-self: start; display: inline-flex; align-items: center; gap: var(--s-2); min-height: var(--tap); font-weight: 700; color: var(--ink); text-decoration: none; }
+  .cover {
+    position: relative; display: grid; align-content: center; gap: 2px; min-height: 8.5rem;
+    padding: var(--s-4) var(--s-4) var(--s-4) calc(var(--s-4) + 18px); color: var(--paper); overflow: hidden;
+    background: linear-gradient(to right, rgb(0 0 0 / .3), rgb(0 0 0 / .18) 14px, transparent 15px), var(--cobalt);
+    box-shadow: inset 0 0 0 6px var(--cobalt), inset 0 0 0 7px color-mix(in oklab, var(--paper) 40%, var(--cobalt));
+  }
+  .cover::before { content: ''; position: absolute; top: 10px; bottom: 10px; left: 7px; border-left: 1.5px dashed color-mix(in oklab, var(--paper) 55%, transparent); }
+  .cover p { margin: 0; min-width: 0; padding-right: 4.5rem; }
+  .cv-kicker { font: 700 var(--fs-xs)/1.2 var(--font-ui); letter-spacing: .14em; text-transform: uppercase; }
+  .cv-title { font: var(--display-weight) clamp(1.625rem, 1.4rem + 1vw, 1.875rem)/1 var(--font-display); letter-spacing: var(--display-tracking); text-transform: uppercase; margin-block: 2px !important; }
+  .cv-handle { font: 700 var(--fs-md)/1.25 var(--font-ui); overflow-wrap: anywhere; }
+  .cv-since { font-size: var(--fs-sm); }
+  .cv-mark { position: absolute; top: 50%; right: var(--s-4); translate: 0 -50%; width: 3.75rem; aspect-ratio: 160 / 120; background: currentColor; mask: url('/brand/logos/mark-w-question.svg') center / contain no-repeat; }
+  .idp { display: grid; gap: var(--s-4); padding: var(--s-4); background: var(--paper-hi); border: 1px solid var(--ink); }
+  .mid { display: grid; grid-template-columns: 7.5rem minmax(0, 1fr); gap: var(--s-4); align-items: start; }
+  .fields { margin: 0; display: grid; gap: var(--s-3); }
+  .fields dt, .id-rows dt { font: 700 0.6875rem/1.2 var(--font-ui); letter-spacing: .1em; text-transform: uppercase; color: var(--espresso); }
+  .fields dd { margin: 2px 0 0; font: 700 1.0625rem/1.2 var(--font-type); color: var(--ink); overflow-wrap: anywhere; }
+  .id-rows { margin: 0; display: grid; }
+  .id-rows div { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 2px var(--s-3); padding: var(--s-2) 0; border-bottom: 1px dotted color-mix(in oklab, var(--ink) 50%, transparent); }
+  .id-rows dd { margin: 0 0 0 auto; font: 700 var(--fs-sm)/1.3 var(--font-type); color: var(--ink); text-align: right; overflow-wrap: anywhere; }
+  .type { letter-spacing: .12em; font-variant-numeric: tabular-nums; }
+  .photo-id { position: relative; width: 7.5rem; aspect-ratio: 4 / 5; background: var(--paper); border: 1px solid var(--ink); rotate: -1deg; }
+  .photo-id > img { width: 100%; height: 100%; object-fit: cover; display: block; filter: grayscale(1) contrast(1.18) brightness(1.03); border: 3px solid var(--paper-hi); box-sizing: border-box; }
+  .no-photo { display: grid; place-items: center; height: 100%; }
+  .no-photo img { width: 88px; height: auto; }
+  .photo-id :global(.eye-a) { top: 6px; right: 6px; }
+  .photo-id :global(.eye-b) { bottom: 6px; left: 6px; }
+  .seal-zone { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: var(--s-3); align-items: center; padding: var(--s-3); border: 1px solid color-mix(in oklab, var(--ink) 50%, transparent); }
+  .seal-zone p { margin: 0; font-size: var(--fs-sm); }
+  .seal-zone .seal-t { font: 800 var(--fs-sm)/1.2 var(--font-ui); letter-spacing: .08em; text-transform: uppercase; color: var(--ink); margin-bottom: var(--s-1); }
+  .seal-zone .seal-n { margin-top: var(--s-1); font-size: var(--fs-xs); }
+  .id-seal { display: block; width: 5.5rem; rotate: -6deg; }
+  .id-seal :global(svg) { display: block; width: 100%; height: auto; }
+  .sig { margin: 0; min-height: 2.4rem; font: 400 clamp(1.125rem, .95rem + .8vw, 1.5rem)/1.2 var(--font-hand); color: var(--cobalt); border-bottom: 1.5px dotted currentColor; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; rotate: -2deg; }
+  .sig-l { margin: var(--s-1) 0 0; font-size: 0.6875rem; letter-spacing: .1em; text-transform: uppercase; }
+  .mrz { margin: 0; padding-top: var(--s-2); border-top: 1px solid var(--ink); font: 600 0.625rem/1.6 var(--font-type); letter-spacing: .08em; color: color-mix(in oklab, var(--ink) 75%, transparent); overflow: hidden; white-space: nowrap; }
+  .rows { display: grid; }
+  @media (max-width: 359px) {
+    .mid { grid-template-columns: 6rem minmax(0, 1fr); gap: var(--s-3); }
+    .photo-id { width: 6rem; }
+    .id-seal { width: 4.5rem; }
+    .seal-zone, .idp { padding: var(--s-3); }
+  }
+</style>

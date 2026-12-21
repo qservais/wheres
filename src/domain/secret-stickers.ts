@@ -5,6 +5,7 @@ import { and, eq, gte, isNull, lt, sql } from 'drizzle-orm';
 import type { Db } from '../db/client';
 import { activityDays, cafes, favoriteAdds, reviews, secretStickers, userBadges, visits } from '../db/schema';
 import { SCC, SECRET_STICKERS, type SecretId } from '../secret/scc/catalog';
+import { secretExplanation, secretLabel } from '../secret/scc/i18n';
 
 export const TZ = 'Europe/Brussels'; // fuseau de référence du projet (visited_on est déjà un jour civil de Bruxelles)
 /** Stickers de départ, exclus du Jackpot (décision de Quentin du 21/12/2026) : sinon toute première visite confirmée le déclencherait. */
@@ -145,15 +146,16 @@ export async function recordActivityDay(db: Db, userId: string, now = new Date()
   return true;
 }
 
-/** Stickers secrets du membre (affichage privé du passeport), du plus récent au plus ancien. */
-export async function mySecrets(db: Db, userId: string) {
+/** Stickers secrets du membre (affichage privé du passeport), du plus récent au plus ancien. `label`/`explanation` dans `lang` (fr par défaut). */
+export async function mySecrets(db: Db, userId: string, lang?: string) {
   const rows = await db.select().from(secretStickers).where(eq(secretStickers.userId, userId));
   return rows
     .filter((r) => Object.hasOwn(SECRET_STICKERS, r.stickerId))
     .sort((a, b) => +b.awardedAt - +a.awardedAt)
     .map((r) => {
       const s = SECRET_STICKERS[r.stickerId as SecretId];
-      return { id: r.stickerId as SecretId, name: s.name, message: s.message, awardedAt: r.awardedAt, seen: !!r.seenAt };
+      const id = r.stickerId as SecretId;
+      return { id, name: s.name, message: s.message, label: secretLabel(id, lang), explanation: secretExplanation(id, lang), awardedAt: r.awardedAt, seen: !!r.seenAt };
     });
 }
 

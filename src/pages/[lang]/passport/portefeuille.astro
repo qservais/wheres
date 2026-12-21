@@ -1,0 +1,102 @@
+---
+// Portefeuille : solde de woffees, relevé (livret d'épargne), boutique et classement. Ancien #woffees / #releve du passeport.
+import { env } from 'cloudflare:workers';
+import Base from '../../../layouts/Base.astro';
+import ActionRow from '../../../components/ActionRow.astro';
+import Icon from '../../../components/Icon.astro';
+import { requireUser } from '../../../auth/guards';
+import { getDb } from '../../../db/client';
+import { evaluateBadges } from '../../../domain/badges';
+import { listVisits } from '../../../domain/collection';
+import { myRedemptions } from '../../../domain/shop';
+import { ledger } from '../../../domain/woffees';
+import { isPublishedLang } from '../../../lib/i18n';
+
+const { lang } = Astro.params;
+if (!isPublishedLang(lang)) return new Response(null, { status: 404 });
+const user = requireUser(Astro);
+const db = getDb(env);
+const { info } = await evaluateBadges(db, user.id);
+const [history, entries, redemptions] = await Promise.all([listVisits(db, user.id), ledger(db, user.id), myRedemptions(db, user.id)]);
+
+const visitName = new Map(history.map((v) => [v.id, v.cafeName]));
+const cafeById = new Map(history.map((v) => [v.cafeId, v.cafeName]));
+const offerName = new Map(redemptions.map((r) => [r.id, r.title]));
+const refLabel = (reason: string, ref: string) => {
+  if (reason === 'badge') return `Timbre ${info[ref]?.family === 'ville' ? `${info[ref].name} (${info[ref].city})` : info[ref]?.name ?? 'obtenu'}`;
+  if (reason === 'redemption') return `Échange : ${offerName.get(ref) ?? 'offre'}`;
+  if (reason.startsWith('review')) return reason === 'review' ? 'Avis publié' : 'Avis retiré';
+  const cafe = visitName.get(ref);
+  if (reason === 'visit_reversal') return 'Visite supprimée';
+  if (reason === 'retro') return `Souvenir${cafeById.get(ref.slice('retro:'.length)) ? ` de ${cafeById.get(ref.slice('retro:'.length))}` : ''}`;
+  if (reason === 'visit_upgrade') return `Présence confirmée${cafe ? ` chez ${cafe}` : ''}`;
+  return `Visite${cafe ? ` chez ${cafe}` : ''}`;
+};
+let run = 0;
+const releve = entries.map((e) => ({ ...e, label: refLabel(e.reason, e.ref), solde: (run += e.amount) })).reverse();
+const solde = run;
+const shortDate = (d: Date) => d.toLocaleDateString('fr-BE', { day: '2-digit', month: '2-digit', year: '2-digit', timeZone: 'Europe/Brussels' });
+const u = (p: string) => `/${lang}/${p}`;
+---
+<Base lang={lang} title="Mon portefeuille" description="Tes woffees, ton relevé et la boutique." canonical={new URL(`/${lang}/passport/portefeuille/`, Astro.site).href} noindex>
+  <div class="wl">
+    <a class="back" href={u('passport/')}><Icon name="arrow-left" size={20} />Passeport</a>
+    <h1 class="h">Mon portefeuille</h1>
+    <section id="woffees" class="solde" aria-labelledby="solde-t">
+      <h2 id="solde-t" class="visually-hidden">Mon solde</h2>
+      <p class="solde-n"><Icon name="bean" size={28} /><strong>{solde}</strong> {solde > 1 ? 'woffees' : 'woffee'}</p>
+      <a href={u('boutique/')}>Échanger à la boutique<Icon name="arrow-right" size={20} /></a>
+    </section>
+
+    <section id="releve" aria-labelledby="releve-t" class="block">
+      <h2 id="releve-t" class="sub-h">Relevé de woffees</h2>
+      {releve.length === 0 ? (
+        <p class="quiet">Aucune opération. Une visite consignée rapporte 5 woffees, 30 si ta présence est confirmée sur place.</p>
+      ) : (
+        <table class="ledger">
+          <caption class="visually-hidden">Opérations, de la plus récente à la plus ancienne</caption>
+          <thead><tr><th scope="col">Date</th><th scope="col">Opération</th><th scope="col">Woffees</th><th scope="col">Solde</th></tr></thead>
+          <tbody>
+            {releve.map((e) => (
+              <tr>
+                <td>{shortDate(e.createdAt)}</td>
+                <td>{e.label}</td>
+                <td class:list={['amt', { neg: e.amount < 0 }]}>{e.amount > 0 ? `+${e.amount}` : `−${-e.amount}`}</td>
+                <td class="bal">{e.solde}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
+    </section>
+    <nav class="rows" aria-label="Mon club">
+      <ActionRow icon="shopping-bag" title="Boutique" desc="Échanger mes woffees" href={u('boutique/')} />
+      <ActionRow icon="trophy" title="Classement" href={u('classement/')} />
+      <ActionRow icon="grid" title="Ma planche" desc="Stickers obtenus et à gagner" href={u('passport/planche/')} />
+    </nav>
+  </div>
+</Base>
+
+<style>
+  .wl { --font-type: var(--font-ui); width: min(100% - 2 * var(--s-4), 40rem); margin: 0 auto; padding: var(--s-4) 0 var(--s-7); display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s-4); }
+  .h { margin: 0; font: var(--display-weight) clamp(1.625rem, 1.3rem + 1.2vw, 2rem)/1.05 var(--font-display); letter-spacing: var(--display-tracking); text-transform: uppercase; color: var(--ink); }
+  .sub-h { margin: 0; font: var(--display-weight) var(--fs-md)/1.1 var(--font-display); text-transform: uppercase; color: var(--ink); }
+  .block { display: grid; gap: var(--s-3); }
+  .quiet { margin: 0; font-size: var(--fs-sm); }
+  .back { justify-self: start; display: inline-flex; align-items: center; gap: var(--s-2); min-height: var(--tap); font-weight: 700; color: var(--ink); text-decoration: none; }
+  .solde { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--s-2) var(--s-4); padding: var(--s-4); background: var(--miel); color: var(--ink); border: 1px solid var(--ink); }
+  .solde-n { display: flex; align-items: center; gap: var(--s-2); margin: 0; font-weight: 700; }
+  .solde-n strong { font: var(--display-weight) 2.25rem/1 var(--font-display); font-variant-numeric: tabular-nums; }
+  .solde a { display: inline-flex; align-items: center; gap: var(--s-2); min-height: var(--tap); font-weight: 700; color: var(--ink); }
+  .ledger { width: 100%; border-collapse: collapse; font-size: var(--fs-sm); font-variant-numeric: tabular-nums; }
+  .ledger th { text-align: left; font-size: 0.6875rem; font-weight: 700; color: var(--cobalt); padding: 0 0 var(--s-2); border-bottom: 2px solid var(--cobalt); }
+  .ledger th:nth-child(n+3), .ledger td:nth-child(n+3) { text-align: right; }
+  .ledger td { padding: 10px 0; border-bottom: 1px dashed color-mix(in oklab, var(--cobalt) 45%, transparent); vertical-align: top; }
+  .ledger td:first-child { width: 4.6rem; color: var(--muted); font: 400 var(--fs-xs)/1.3 var(--font-type); padding-top: 12px; }
+  .ledger td:nth-child(2) { padding-right: var(--s-2); line-height: 1.35; }
+  .amt { font-weight: 800; color: var(--cobalt); white-space: nowrap; }
+  .amt.neg { color: var(--orange-text); }
+  .bal { width: 3.2rem; font-weight: 600; }
+  .rows { display: grid; }
+  .rows :global(.action-row:first-child) { border-top: 1px solid color-mix(in oklab, var(--ink) 23%, transparent); }
+</style>

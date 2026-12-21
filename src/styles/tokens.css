@@ -133,6 +133,9 @@ html { background: var(--paper); }
 @keyframes vt-fade { from { opacity: 0; } }
 /* Carte → fiche : la photo et le nom s'agrandissent sur place. */
 ::view-transition-group(*) { animation-duration: .4s; animation-timing-function: cubic-bezier(0.2, 0, 0, 1); }
+/* Barre et pastille : déjà à leur place quand la page change, aucun fondu par-dessus. */
+::view-transition-old(tabbar), ::view-transition-old(tab-pill) { display: none; }
+::view-transition-new(tabbar), ::view-transition-new(tab-pill) { animation: none; }
 
 *, *::before, *::after { box-sizing: border-box; }
 html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; scroll-padding-top: 52px; }

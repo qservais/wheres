@@ -18,7 +18,10 @@ import { getDb } from '../db/client';
 import CityComplete from './CityComplete.astro';
 import { and, eq } from 'drizzle-orm';
 import { visits } from '../db/schema';
-import { cafeUserState } from '../domain/collection';
+import { cafeUserState, cityReferenceCafeIds } from '../domain/collection';
+import { evaluateBadges, listUserBadges, type Progress as BadgeProgress } from '../domain/badges';
+import { cities } from '../db/schema';
+import { cafeObjectiveIds, closestOf, stickerName } from '../lib/sticker-collection';
 import { CONFIRMED_VISIT_STICKER, stickerById, stickerSrc } from '../lib/stickers';
 
 interface Props {
@@ -27,8 +30,10 @@ interface Props {
   progress?: { visited: number; total: number } | null;
   /** « Y aller » : coordonnées et id du menu (partagé avec la ligne Itinéraire des infos pratiques). */
   go: { id: string; lat: number; lon: number; name: string };
+  /** Quartier et tags du café : annotation « Ce café compte pour… » sur un café pas encore visité. */
+  place?: { quartier: string | null; tags: string[] };
 }
-const { cafeId, cafeSlug, next, city, progress = null, go } = Astro.props;
+const { cafeId, cafeSlug, next, city, progress = null, go, place } = Astro.props;
 const user = Astro.locals.user;
 const db = getDb(env);
 const state = user ? await cafeUserState(db, user.id, cafeId) : null;
@@ -56,6 +61,18 @@ const momentSrc = stickerSrc(stickerById(CONFIRMED_VISIT_STICKER)); // « Tampon
 const barState = !user ? 'guest' : todayVisit ? (todayVisit.c === 'confirmed' ? 'done' : 'declared') : state && state.visits > 0 ? 'again' : 'new';
 const left = progress ? progress.total - progress.visited : 0;
 const goLabel = scan ? 'Tamponner mon passeport' : barState === 'again' ? "J'y suis retourné" : "J'y suis allé";
+// Progression contextualisée (kit V7 § 5) : seulement si le café compte réellement pour un objectif public non obtenu.
+let counts: { name: string; p: BadgeProgress } | undefined;
+if (user && state && state.visits === 0 && place) {
+  const cityRow = await db.select({ id: cities.id }).from(cities).where(eq(cities.slug, city.slug)).get();
+  const inReference = cityRow ? (await cityReferenceCafeIds(db, cityRow.id)).includes(cafeId) : false;
+  const ids = cafeObjectiveIds({ citySlug: city.slug, quartier: place.quartier, tags: place.tags, inReference });
+  if (ids.length) {
+    const [{ progress: bp, info }, held] = await Promise.all([evaluateBadges(db, user.id, new Date(), { award: false }), listUserBadges(db, user.id)]);
+    const id = closestOf(ids, bp, info, new Set(held.map((b) => b.badgeId)));
+    if (id) counts = { name: stickerName(info[id]), p: bp[id] };
+  }
+}
 const visitCount = state && state.visits > 0 ? `${state.visits} visite${state.visits > 1 ? 's' : ''} dans ton carnet` : 'Visite ajoutée à ton carnet';
 ---
 <div class="cafe-actions" data-cafe-actions data-moment-src={momentSrc}>
@@ -119,6 +136,12 @@ const visitCount = state && state.visits > 0 ? `${state.visits} visite${state.vi
       )}
     </div>
 
+    {counts && (
+      <p class="p-counts" data-when="new" data-counts>
+        <Icon name="medal" size={18} />
+        <span>Ce café compte pour <strong>{counts.name}</strong> · {counts.p.current}/{counts.p.target}</span>
+      </p>
+    )}
     {progress && (
       <div class="p-city" data-city-progress data-total={progress.total}>
         <Progress label={`Carnet de ${city.name}`} value={progress.visited} max={progress.total}
@@ -258,7 +281,8 @@ const visitCount = state && state.visits > 0 ? `${state.visits} visite${state.vi
   /** Pulsation de confirmation (la règle globale la coupe sous mouvement réduit). */
   const pulse = (el: Element | null) => { el?.classList.remove('pulse'); void (el as HTMLElement | null)?.offsetWidth; el?.classList.add('pulse'); };
 
-  type VisitResult = { visit: { visitedOn: string }; newBadges: string[]; woffees: number; confirmed: boolean; secrets?: number };
+  type VisitResult = { visit: { visitedOn: string }; newBadges: string[]; woffees: number; confirmed: boolean; secrets?: number;
+    recap?: { cafeNo: number; newCafe: boolean; visitsHere: number; newCity: string | null } };
   /** Met l'état à jour après une visite, sans recharger : bloc et barre, carnet de la ville, gain de woffees, solde, ville complétée. */
   function applyVisit(r: VisitResult, today: string, askedOnsite: boolean) {
     const cta = actions?.querySelector<HTMLElement>('[data-bar]');
@@ -286,6 +310,21 @@ const visitCount = state && state.visits > 0 ? `${state.visits} visite${state.vi
       : '<strong>Ajoutée au carnet.</strong> Repasse sur place pour qu’elle compte au classement.';
     flash.innerHTML = (r.woffees > 0 ? `<span class="gain"><svg class="icon" width="16" height="16" aria-hidden="true" focusable="false"><use href="/brand/icons/sprite.svg#wc-bean" /></svg>+${r.woffees}<small> woffees</small></span>` : '')
       + `<span class="msg">${msg}</span>`;
+    // Récap (chiffres du serveur) : café n° N ou nouveau passage, puis nouveau timbre de ville s'il vient d'être gagné.
+    if (r.recap) {
+      const line = document.createElement('span');
+      line.className = 'recap';
+      line.dataset.recap = '';
+      line.textContent = r.recap.newCafe ? `Nouveau café · café n° ${r.recap.cafeNo} de ton carnet.` : `Nouveau passage · ${r.recap.visitsHere} passages ici.`;
+      if (r.recap.newCity) {
+        const a = Object.assign(document.createElement('a'), { href: '/fr/passport/#visas', textContent: `Nouveau timbre : ${r.recap.newCity}` });
+        line.appendChild(document.createTextNode(' '));
+        line.appendChild(a);
+      }
+      const m = flash.querySelector('.msg')!;
+      m.appendChild(document.createElement('br'));
+      m.appendChild(line);
+    }
     const msgs = actions.querySelector<HTMLElement>('[data-bar-msgs]')!; // messages posés en bas de l'écran
     msgs.insertBefore(flash, msgs.firstChild);
     setTimeout(() => flash.remove(), 8000);
@@ -337,9 +376,14 @@ const visitCount = state && state.visits > 0 ? `${state.visits} visite${state.vi
         }
       }
       const body = new FormData(form, submitter?.form === form ? submitter : null);
+      if (status) status.textContent = 'Enregistrement de ta visite…';
+      form.setAttribute('aria-busy', 'true');
       const res = await fetch(form.action, { method: 'POST', body, headers: { accept: 'application/json' } }).catch(() => null);
+      form.removeAttribute('aria-busy');
       buttons.forEach((b) => (b.disabled = false));
-      if (!res?.ok) return form.submit(); // repli : formulaire classique, redirection avec le même retour
+      // Réseau coupé : rien n'est compté ; les boutons restent là pour réessayer (le serveur ne double pas une visite du même jour).
+      if (!res) { if (status) status.textContent = 'Connexion perdue : ta visite n’est pas encore enregistrée. Réessaie.'; return; }
+      if (!res.ok) return form.submit(); // repli : formulaire classique, redirection avec le même retour
       const day = form.elements.namedItem('visitedOn') as HTMLInputElement;
       applyVisit((await res.json()) as VisitResult, day.max || day.value, onsite);
       form.closest<HTMLElement>('[popover]')?.hidePopover();
@@ -407,7 +451,9 @@ const visitCount = state && state.visits > 0 ? `${state.visits} visite${state.vi
   .p-status :global(.icon) { flex: none; }
   .p-mascot { display: grid; align-self: start; }
   .p-mascot > :global(.wc-mascot) { grid-area: 1 / 1; --wc-size: 100%; }
-  .p-cta, .p-city, .p-rows { grid-column: 1 / -1; }
+  .p-cta, .p-city, .p-rows, .p-counts { grid-column: 1 / -1; }
+  .p-counts { display: flex; align-items: center; gap: var(--s-2); margin: 0; padding: var(--s-2) var(--s-3); background: color-mix(in oklab, var(--miel) 35%, var(--paper)); font-size: var(--fs-sm); }
+  .p-counts :global(.icon) { flex: none; }
   .p-cta { display: grid; }
   .p-city { display: grid; gap: var(--s-2); }
   .p-link { display: inline-flex; align-items: center; justify-content: space-between; gap: var(--s-2); min-height: 44px; font-weight: 700; text-decoration: none; }

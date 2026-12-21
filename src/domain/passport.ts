@@ -1,0 +1,64 @@
+// Données du passeport, partagées par ses écrans (tableau de bord, planche, journal, portefeuille, document) et par Moi.
+// Lecture seule après evaluateBadges (qui attribue d'abord ce qui est déjà mérité) ; aucune règle de déblocage ici.
+import { and, eq } from 'drizzle-orm';
+import type { Db } from '../db/client';
+import { cities, collections, countries } from '../db/schema';
+import { evaluateBadges, listUserBadges } from './badges';
+import { cityReferenceCafeIds, listVisits } from './collection';
+import { myStickers } from './shop';
+import { stickerById, type StickerId } from '../lib/stickers';
+
+export type PassportVisit = Awaited<ReturnType<typeof listVisits>>[number];
+
+export async function loadPassport(db: Db, userId: string) {
+  const { progress, info } = await evaluateBadges(db, userId);
+  const [history, held, refCities, shopBought] = await Promise.all([
+    listVisits(db, userId),
+    listUserBadges(db, userId),
+    db.select({ id: cities.id, slug: cities.slug, name: cities.nameFr, countrySlug: countries.slug, country: countries.nameFr })
+      .from(collections).innerJoin(cities, eq(cities.id, collections.cityId)).innerJoin(countries, eq(countries.id, cities.countryId))
+      .where(and(eq(collections.kind, 'city_reference'), eq(cities.status, 'published'))),
+    myStickers(db, userId),
+  ]);
+
+  // Villes : villes publiées de la sélection + villes visitées hors sélection (souvenirs compris).
+  type CityRow = { slug: string; name: string; countrySlug: string; country: string; cafes: Set<string>; dated: PassportVisit[]; unknown: boolean };
+  const byCity = new Map<string, CityRow>();
+  for (const c of refCities) byCity.set(c.slug, { ...c, cafes: new Set(), dated: [], unknown: false });
+  for (const v of history) {
+    const c = byCity.get(v.citySlug) ?? { slug: v.citySlug, name: v.cityName, countrySlug: v.countrySlug, country: v.countryName, cafes: new Set<string>(), dated: [], unknown: false };
+    c.cafes.add(v.cafeId);
+    if (v.retro === 'unknown') c.unknown = true; else c.dated.push(v);
+    byCity.set(v.citySlug, c);
+  }
+  const refIds = new Map(await Promise.all(refCities.map(async (c) => [c.slug, new Set(await cityReferenceCafeIds(db, c.id))] as const)));
+  // Ville complétée : même règle que addPastVisits (tous les cafés de la sélection au passeport, souvenirs compris).
+  const carnet = [...byCity.values()].map((c) => {
+    const ref = refIds.get(c.slug);
+    const current = ref ? [...ref].filter((id) => c.cafes.has(id)).length : 0;
+    // Premier passage : seulement si aucune visite de la ville n'a une date inconnue (elle pourrait être plus ancienne).
+    const first = c.unknown ? undefined : c.dated.at(-1);
+    return { ...c, first, discovered: c.cafes.size > 0, ref: ref?.size ? { current, target: ref.size } : undefined, complete: !!ref?.size && current === ref.size };
+  }).sort((a, b) => Number(b.discovered) - Number(a.discovered) || a.name.localeCompare(b.name, 'fr'));
+  // Ville active : la dernière explorée (visite datée la plus récente), sinon la première ville de la sélection. Jamais la position.
+  const lastSlug = history.find((v) => v.retro !== 'unknown')?.citySlug ?? history[0]?.citySlug;
+  const active = carnet.find((c) => c.slug === lastSlug) ?? carnet.find((c) => c.ref) ?? carnet[0];
+
+  const heldIds = new Set(held.map((b) => b.badgeId));
+  const mine = held.filter((b) => info[b.badgeId]).sort((a, b) => +new Date(b.awardedAt) - +new Date(a.awardedAt));
+  const shopMine = shopBought.filter((b) => stickerById(b.stickerId as StickerId)).reverse();
+  return {
+    progress, info, history, held, heldIds, mine, shopMine, shopBought, carnet, active,
+    publishedCities: new Set(refCities.map((c) => c.slug)),
+    countryOf: new Map(carnet.map((c) => [c.slug, c.countrySlug])),
+    cafeCount: new Set(history.map((v) => v.cafeId)).size,
+    cityCount: carnet.filter((c) => c.discovered).length,
+    ownedCount: mine.length + shopMine.length,
+  };
+}
+
+export type Passport = Awaited<ReturnType<typeof loadPassport>>;
+
+export const plural = (n: number, one: string, many: string) => `${n} ${n > 1 ? many : one}`;
+export const cityHint = (r: { current: number; target: number }) =>
+  r.current === r.target ? 'Tous les cafés de la sélection sont dans ton passeport.' : r.target - r.current === 1 ? 'Plus qu’un café à découvrir.' : `Encore ${r.target - r.current} cafés à découvrir.`;

@@ -8,6 +8,8 @@ import Mascot from '../../components/Mascot.astro';
 import { getDb } from '../../db/client';
 import { fold, listCities, listPublishedCafes } from '../../domain/cafes';
 import { listFavorites, listVisits } from '../../domain/collection';
+import { groupByBrand, groupsOf, visitedCount } from '../../domain/cafe-groups';
+import { countLabel } from '../../scripts/cafe-filter';
 import { cafeStatuses, isVisited, type CafeStatus } from '../../lib/cafe-status';
 import { readFilters, toggledUrl } from '../../lib/explore-filters';
 import { isPublishedLang } from '../../lib/i18n';
@@ -44,11 +46,13 @@ const visited = new Set([...statuses].filter(([, s]) => isVisited(s)).map(([id])
 // Tous les cafés sont rendus (les filtres JS en ont besoin) ; ceux hors filtre sont masqués côté serveur pour le parcours sans JS.
 const matched = new Set((await listPublishedCafes(db, { tags, q })).map((c) => c.id));
 const isShown = (id: string) => matched.has(id) && (!unvisited || !visited.has(id));
+// Une ligne par enseigne ; filtres et visites restent évalués adresse par adresse.
+const brands = groupByBrand(all, await groupsOf(db, all.map((c) => c.id)));
 const shown = all.filter((c) => isShown(c.id)).length;
+const shownBrands = brands.filter((b) => b.members.some((c) => isShown(c.id))).length;
 const available = new Set(all.flatMap((c) => c.tags));
 const canonical = new URL(`/${lang}/explore/`, Astro.site).href;
 const mapHref = (() => { const u = new URLSearchParams(); for (const t of tags) u.append('tag', t); if (unvisited) u.set('nonvisites', '1'); return `/${lang}/carte/${u.size ? `?${u}` : ''}`; })();
-const plural = (n: number) => `${n} café${n > 1 ? 's' : ''}`;
 ---
 <Base
   lang={lang}
@@ -74,7 +78,7 @@ const plural = (n: number) => `${n} café${n > 1 ? 's' : ''}`;
     </header>
 
     <div class="toolbar">
-      <h2 class="count" data-count aria-live="polite">{plural(shown)}</h2>
+      <h2 class="count" data-count aria-live="polite">{countLabel(shown, shownBrands)}</h2>
       <p class="sort">
         <Icon name="sort" size={18} /><span data-sort-label>Trié par nom, de A à Z</span>
         <button type="button" class="sort-reset" data-sort-reset hidden>Revenir à A → Z</button>
@@ -82,12 +86,18 @@ const plural = (n: number) => `${n} café${n > 1 ? 's' : ''}`;
     </div>
 
     <ol class="results" role="list" data-results>
-      {all.map((c) => (
+      {brands.map(({ group, members }) => { const c = members[0]; return group && members.length > 1 ? (
+        <li data-slug={c.slug} data-group={group.slug} data-lat={c.lat} data-lon={c.lon} hidden={!members.some((m) => isShown(m.id))}
+            data-addrs={JSON.stringify(members.map((m) => ({ tags: m.tags, text: fold(`${group.name} ${m.name} ${m.address}`), visited: visited.has(m.id), lat: m.lat, lon: m.lon })))}>
+          <CafeCard cafe={{ ...c, name: group.name, tags: [...new Set(members.flatMap((m) => m.tags))] }} href={`/${lang}/${c.countrySlug}/${c.citySlug}/${c.slug}/`} variant="grid"
+            group={{ count: members.length, visited: user ? visitedCount(members, visited) : null, matching: members.filter((m) => isShown(m.id)).length }} />
+        </li>
+      ) : (
         <li data-slug={c.slug} data-tags={c.tags.join(' ')} data-visited={visited.has(c.id) ? '1' : '0'}
             data-text={fold(`${c.name} ${c.address}`)} data-lat={c.lat} data-lon={c.lon} hidden={!isShown(c.id)}>
           <CafeCard cafe={c} href={`/${lang}/${c.countrySlug}/${c.citySlug}/${c.slug}/`} status={statuses.get(c.id)} variant="grid" />
         </li>
-      ))}
+      ); })}
     </ol>
     <div class="empty" data-empty hidden={shown > 0}>
       <Mascot name="orient" class="empty-mascot" />
@@ -168,7 +178,9 @@ const plural = (n: number) => `${n} café${n > 1 ? 's' : ''}`;
   const sortReset = root.querySelector<HTMLButtonElement>('[data-sort-reset]')!;
   function sortByDistance(pos: { lat: number; lon: number }) {
     hint.hidden = true;
-    const withD = items.map((li) => ({ li, d: haversine(pos, { lat: Number(li.dataset.lat), lon: Number(li.dataset.lon) }) }));
+    // Enseigne : distance de l'adresse la plus proche.
+    const coords = (li: HTMLElement): { lat: number; lon: number }[] => li.dataset.addrs ? JSON.parse(li.dataset.addrs) : [{ lat: Number(li.dataset.lat), lon: Number(li.dataset.lon) }];
+    const withD = items.map((li) => ({ li, d: Math.min(...coords(li).map((c) => haversine(pos, c))) }));
     withD.sort((a, b) => a.d - b.d).forEach(({ li, d }) => {
       const el = li.querySelector<HTMLElement>('[data-distance]');
       if (el) { el.hidden = false; el.textContent = d < 1000 ? `${Math.round(d / 10) * 10} m` : `${(d / 1000).toFixed(1).replace('.', ',')} km`; }

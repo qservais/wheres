@@ -71,6 +71,13 @@
       "when": 1797851496105,
       "tag": "0009_cafe_badges",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "6",
+      "when": 1797871724521,
+      "tag": "0010_cafe_groups",
+      "breakpoints": true
     }
   ]
 }

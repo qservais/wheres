@@ -1,5 +1,5 @@
 ---
-// Scanner de tampon (Check-in V2, § 2) : un seul <dialog> par page, ouvert par un [data-scan-open] (CTA du passeport).
+// Scanner de tampon (Check-in V2, § 2) : un seul <dialog> par page, ouvert par un [data-scan-open] (raccourci QR de l'en-tête, CTA du passeport).
 // Caméra arrière sur appui explicite, décodage local (BarcodeDetector, sinon jsQR chargé à la demande), import photo en repli.
 // Un QR valide mène à la fiche du café avec ?scan=1 : la feuille existante consigne le passage (POST /api/visits).
 ---
@@ -24,10 +24,18 @@
 </dialog>
 
 <script>
-  import { createJsQRDecoder, createQRScanner, parseCheckInURL, type ScanStatus } from '../scripts/qr-scanner';
+  import type { ScanStatus } from '../scripts/qr-scanner';
 
+  // Monté dans l'en-tête de chaque page connectée : le module de scan n'est chargé qu'au premier appui.
   const dlg = document.querySelector<HTMLDialogElement>('[data-scanner]');
-  if (dlg) {
+  let ready: Promise<() => void> | undefined;
+  if (dlg) document.addEventListener('click', async (e) => {
+    if (!(e.target as Element).closest?.('[data-scan-open]')) return;
+    dlg.showModal();
+    (await (ready ??= import('../scripts/qr-scanner').then((m) => setup(dlg, m))))();
+  });
+
+  function setup(dlg: HTMLDialogElement, { createJsQRDecoder, createQRScanner, parseCheckInURL }: typeof import('../scripts/qr-scanner')) {
     const video = dlg.querySelector<HTMLVideoElement>('[data-qs-video]')!;
     const status = dlg.querySelector<HTMLElement>('[data-qs-status]')!;
     const retry = dlg.querySelector<HTMLButtonElement>('[data-qs-retry]')!;
@@ -67,11 +75,6 @@
     });
 
     const desktop = () => !matchMedia('(pointer: coarse)').matches;
-    document.addEventListener('click', (e) => {
-      if (!(e.target as Element).closest?.('[data-scan-open]')) return;
-      dlg.showModal();
-      if (desktop()) show('desktop'); else scanner.start();
-    });
     retry.addEventListener('click', () => scanner.start());
     dlg.querySelector('[data-qs-close]')!.addEventListener('click', () => dlg.close());
     dlg.addEventListener('close', () => { scanner.stop(); delete dlg.dataset.state; status.textContent = ''; });
@@ -102,6 +105,7 @@
       } catch { show('no-code'); }
       finally { URL.revokeObjectURL(url); }
     });
+    return () => { if (!dlg.open) return; if (desktop()) show('desktop'); else scanner.start(); };
   }
 </script>
 

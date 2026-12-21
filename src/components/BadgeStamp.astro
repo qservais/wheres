@@ -109,7 +109,8 @@ const art = forced ?? stickerForBadge(id);
   /* SVG du kit : carré, contenu entier (jamais recadré), contours d'origine. */
   .kit-sticker { display: block; aspect-ratio: 1; height: auto; object-fit: contain; rotate: var(--tilt); }
   /* À débloquer : désaturé et atténué ; le nom et le statut sont écrits à côté. */
-  .kit-sticker:not(.earned) { filter: grayscale(1); opacity: .45; }
+  /* À gagner : silhouette lisible, désaturée à 60 % (kit V7 : 50–70 % max). */
+  .kit-sticker:not(.earned) { filter: grayscale(.6); opacity: .85; }
   /* Collage : il se pose, un coin se décolle, il se plaque, une pulsation. Coupé par prefers-reduced-motion (tokens.css). */
   :global(.stick) { transform-origin: 70% 75%; animation: stick 1.25s calc(.15s + var(--i, 0) * .12s) var(--ease-out) both; }
   @keyframes stick {

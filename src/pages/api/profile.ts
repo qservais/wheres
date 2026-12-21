@@ -17,7 +17,7 @@ export const POST: APIRoute = async (ctx) => {
   const form = await ctx.request.formData().catch(() => null);
   if (!form) return new Response('Formulaire invalide', { status: 400 });
   const json = ctx.request.headers.get('accept')?.includes('application/json');
-  const back = new URL(safeNext(String(form.get('next') ?? ''), '/fr/profil/'), ctx.url);
+  const back = new URL(safeNext(String(form.get('next') ?? ''), '/fr/profil/parametres/'), ctx.url);
   try {
     const r = await updateProfile(getDb(env), user.id, {
       handle: form.has('handle') ? String(form.get('handle') ?? '') || null : undefined,

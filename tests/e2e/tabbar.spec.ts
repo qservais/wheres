@@ -2,7 +2,7 @@ import { test, expect } from '@playwright/test';
 
 // Barre « bulle qui s'étire » : l'onglet actif s'élargit avec son libellé, les autres ne montrent que l'icône.
 test.describe('Barre de navigation', () => {
-  test('onglet actif : classe is-active, plus large, seul libellé visible', async ({ page }) => {
+  test('onglet actif : classe is-active, aria-current, les quatre libellés visibles', async ({ page }) => {
     await page.goto('/fr/explore/');
     const nav = page.getByRole('navigation', { name: 'Navigation principale' });
     const active = nav.locator('.tab.is-active');
@@ -13,10 +13,10 @@ test.describe('Barre de navigation', () => {
 
     const inactive = nav.locator('.tab:not(.is-active)');
     await expect(inactive).toHaveCount(3);
-    const wActive = (await active.boundingBox())!.width;
+    // Kit V7 § 1 : libellés toujours lisibles, cibles ≥ 44 px.
     for (const tab of await inactive.all()) {
-      await expect(tab.locator('span')).toBeHidden();
-      expect(wActive).toBeGreaterThan((await tab.boundingBox())!.width);
+      await expect(tab.locator('span')).toBeVisible();
+      expect((await tab.boundingBox())!.height).toBeGreaterThanOrEqual(44);
     }
   });
 
@@ -58,7 +58,7 @@ test.describe('Barre de navigation', () => {
     const active = nav.locator('.tab.is-active');
     await expect(active).toHaveCount(1);
     await expect(active).toHaveText(/Explorer/);
-    await expect(active).toHaveCSS('view-transition-name', 'tab-pill');
+    await expect(nav.locator('.pill')).toHaveCSS('view-transition-name', 'tab-pill'); // pastille glissante sous l'onglet actif
     // Une seule pastille nommée : un nom en double annulerait toute la transition.
     expect(await page.evaluate(() => [...document.querySelectorAll('*')].filter((el) => getComputedStyle(el).viewTransitionName === 'tab-pill').length)).toBe(1);
   });
@@ -67,7 +67,7 @@ test.describe('Barre de navigation', () => {
     await page.goto('/fr/explore/');
     const nav = page.getByRole('navigation', { name: 'Navigation principale' });
     const active = nav.locator('.tab.is-active');
-    await expect(active).toHaveCSS('background-color', 'rgb(32, 68, 184)'); // Cobalt #2044B8
+    await expect(nav.locator('.pill')).toHaveCSS('background-color', 'rgb(32, 68, 184)'); // Cobalt #2044B8, pastille sous l'actif
     await expect(active).toHaveCSS('color', 'rgb(245, 237, 218)'); // Crème #F5EDDA
     for (const tab of await nav.locator('.tab').all()) {
       const box = (await tab.boundingBox())!;
@@ -105,7 +105,7 @@ test.describe('Barre de navigation', () => {
       await expect(page.locator('[data-tabbar]')).toBeVisible({ visible: !desktop });
       await expect(page.locator('header .main-nav')).toBeVisible({ visible: desktop });
       if (!desktop) continue;
-      await expect(nav.getByRole('link')).toHaveText(['Explorer', 'Carte', 'Passeport', 'Profil']);
+      await expect(nav.getByRole('link')).toHaveText(['Explorer', 'Carte', 'Passeport', 'Moi']);
       const active = nav.locator('[aria-current="page"]');
       await expect(active).toHaveText('Explorer');
       await expect(active).toHaveCSS('background-color', 'rgb(32, 68, 184)');

@@ -1,0 +1,157 @@
+---
+// Ma planche (kit V7 § 1) : Tout / Obtenus / À gagner (?filtre=, lisible sans JS, rétabli au retour arrière).
+// « À gagner » = objectifs publics actifs (BADGE_RULES, villes publiées) seulement. Boutique à part, jamais présentée comme un défi.
+// Secrets : une seule tuile générique tant qu'ils ne sont pas obtenus (ni nombre, ni nom, ni condition) ; obtenus, servis par /api/scc.
+import { env } from 'cloudflare:workers';
+import Base from '../../../layouts/Base.astro';
+import Icon from '../../../components/Icon.astro';
+import StickerPick from '../../../components/StickerPick.astro';
+import { requireUser } from '../../../auth/guards';
+import { getDb } from '../../../db/client';
+import { loadPassport, plural } from '../../../domain/passport';
+import { mySecrets } from '../../../domain/secret-stickers';
+import { stickerById, type StickerId } from '../../../lib/stickers';
+import { REACH_FAMILY_ORDER, reachHref } from '../../../lib/sticker-collection';
+import type { BadgeFamily } from '../../../domain/badges';
+import { isPublishedLang } from '../../../lib/i18n';
+
+const { lang } = Astro.params;
+if (!isPublishedLang(lang)) return new Response(null, { status: 404 });
+const user = requireUser(Astro);
+const db = getDb(env);
+const pp = await loadPassport(db, user.id);
+const secrets = await mySecrets(db, user.id, lang);
+const { info, progress, heldIds } = pp;
+const filtre = ({ obtenus: 'obtenus', 'a-gagner': 'a-gagner' } as const)[Astro.url.searchParams.get('filtre') ?? ''] ?? 'tout';
+const u = (p: string) => `/${lang}/${p}`;
+
+const FAMILY_LABEL: Record<BadgeFamily, string> = {
+  ville: 'Paliers de ville', quartier: 'Quartiers', theme: 'Envies', voyage: 'Voyage', habitudes: 'Habitudes', avis: 'Avis', bienvenue: 'Bienvenue', boutique: 'Boutique',
+};
+const live = (id: string) => info[id].family !== 'boutique' && (!info[id].citySlug || pp.publishedCities.has(info[id].citySlug!));
+const toWin = Object.keys(info).filter((id) => !heldIds.has(id) && live(id) && (progress[id]?.target ?? 0) > 0)
+  .sort((a, b) => progress[b].current / progress[b].target - progress[a].current / progress[a].target || a.localeCompare(b));
+const groups = REACH_FAMILY_ORDER.map((f) => ({ f, ids: toWin.filter((id) => info[id].family === f) })).filter((g) => g.ids.length);
+const owned = pp.mine; // badges obtenus, du plus récent au plus ancien
+const awardedLabel = (d: Date) => d.toLocaleDateString('fr-BE', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Europe/Brussels' });
+const ownedTotal = owned.length + secrets.length + pp.shopMine.length;
+const show = { owned: filtre !== 'a-gagner', win: filtre !== 'obtenus' };
+const segs = [['tout', 'Tout', ''], ['obtenus', 'Obtenus', '?filtre=obtenus'], ['a-gagner', 'À gagner', '?filtre=a-gagner']] as const;
+---
+<Base lang={lang} title="Ma planche" description="Tes stickers obtenus et ceux qui restent à gagner." canonical={new URL(`/${lang}/passport/planche/`, Astro.site).href} noindex>
+  <div class="pl" id="planche">
+    <a class="back" href={u('passport/')}><Icon name="arrow-left" size={20} />Passeport</a>
+    <h1 class="h h-page" id="stickers">Ma planche</h1>
+    <nav class="seg" aria-label="Filtrer la planche">
+      {segs.map(([k, label, q]) => <a href={u(`passport/planche/${q}`)} aria-current={filtre === k ? 'page' : undefined}>{label}</a>)}
+    </nav>
+    <p class="tally" id="collection">{plural(ownedTotal, 'obtenu', 'obtenus')} · {plural(toWin.length, 'objectif visible', 'objectifs visibles')}</p>
+
+    {show.owned && (
+      <section class="block" aria-labelledby="own-t">
+        <h2 id="own-t" class="sub-h">Obtenus</h2>
+        {owned.length + secrets.length > 0 ? (
+          <ul class="stuck-grid" role="list">
+            {owned.map((b) => <li><StickerPick id={b.badgeId} info={info[b.badgeId]} held p={progress[b.badgeId]} awardedAt={b.awardedAt} seenKey={b.badgeId} /></li>)}
+            {secrets.map((s) => (
+              <li class="secret">
+                <img src={`/api/scc/${s.id}.svg`} alt="" width="120" height="120" loading="lazy" decoding="async" />
+                <details>
+                  <summary>{s.label ?? s.name}<span class="visually-hidden">, obtenu, Secret Coffee Club</span></summary>
+                  <p>{s.explanation ?? s.message}</p>
+                  <p class="date">Obtenu le <time datetime={new Date(s.awardedAt).toISOString().slice(0, 10)}>{awardedLabel(new Date(s.awardedAt))}</time></p>
+                </details>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <div class="empty">
+            <img src="/brand/mascots/08-collection.svg" alt="" width="112" height="112" loading="lazy" />
+            <p>Aucun sticker collé pour l’instant. Le premier arrive avec ta première visite consignée.</p>
+            <a class="btn btn-cta" href={u('explore/')}><Icon name="explore" size={20} />Explorer les cafés</a>
+          </div>
+        )}
+      </section>
+    )}
+
+    {show.win && (
+      <section class="block" aria-labelledby="win-t">
+        <h2 id="win-t" class="sub-h">À gagner</h2>
+        {groups.length === 0 && <p class="quiet">Tous les objectifs publics sont à toi.</p>}
+        {groups.map((g) => (
+          <section class="fam" aria-label={FAMILY_LABEL[g.f]}>
+            <h3 class="fam-t">{FAMILY_LABEL[g.f]} <span>{g.ids.length}</span></h3>
+            <ul class="todo" role="list">
+              {g.ids.map((id) => {
+                const next = reachHref(id, info[id], lang, pp.countryOf);
+                return (
+                  <li>
+                    <StickerPick id={id} info={info[id]} held={false} p={progress[id]} />
+                    <a class="next" href={next.href}>{progress[id].current === 0 ? 'À découvrir · ' : ''}{next.filtered ? 'Voir les cafés qui comptent' : 'Explorer'}<Icon name="arrow-right" size={18} /></a>
+                  </li>
+                );
+              })}
+            </ul>
+          </section>
+        ))}
+        <div class="mystery" id="secrets">
+          <img src="/brand/mystery.svg" alt="" width="72" height="72" loading="lazy" />
+          <div><p class="m-t">Stickers mystère</p><p>Des surprises à découvrir en chemin.</p></div>
+        </div>
+      </section>
+    )}
+
+    {show.owned && (
+      <section class="block" aria-labelledby="shop-t">
+        <h2 id="shop-t" class="sub-h">Boutique</h2>
+        {pp.shopMine.length > 0 ? (
+          <ul class="stuck-grid" role="list">
+            {pp.shopMine.map((b) => {
+              const st = stickerById(b.stickerId as StickerId);
+              return <li><StickerPick id={`boutique:${b.stickerId}`} info={{ name: st.name, description: 'Échangé contre des woffees à la boutique.', family: 'boutique' }} held art={st} awardedAt={b.createdAt} seenKey={`boutique:${b.stickerId}`} /></li>;
+            })}
+          </ul>
+        ) : <p class="quiet">Des stickers à échanger contre tes woffees, à part des défis.</p>}
+        <a class="go" href={u('boutique/#stickers')}><Icon name="shopping-bag" size={20} />Voir la boutique</a>
+      </section>
+    )}
+    <p class="rule">Chaque café compte une fois. Le sticker Local Legend demande des visites confirmées sur place. Chaque sticker obtenu rapporte 50 woffees.</p>
+  </div>
+</Base>
+
+<style>
+  .pl { width: min(100% - 2 * var(--s-4), 60rem); margin: 0 auto; padding: var(--s-4) 0 var(--s-7); display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s-4); }
+  .h { margin: 0; font: var(--display-weight) clamp(1.625rem, 1.3rem + 1.2vw, 2rem)/1.05 var(--font-display); letter-spacing: var(--display-tracking); text-transform: uppercase; color: var(--ink); }
+  .sub-h { margin: 0; padding-bottom: var(--s-2); border-bottom: 2px solid var(--ink); font: var(--display-weight) var(--fs-md)/1.1 var(--font-display); text-transform: uppercase; color: var(--ink); }
+  .back, .go, .next { justify-self: start; display: inline-flex; align-items: center; gap: var(--s-2); min-height: var(--tap); font-weight: 700; color: var(--ink); text-decoration: none; }
+  .back:hover, .go:hover, .next:hover { text-decoration: underline; }
+  .seg { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); border: 1px solid var(--ink); background: var(--paper-hi); }
+  .seg a { display: grid; place-items: center; min-height: var(--tap); padding: 0 var(--s-1); font: 700 var(--fs-sm)/1.15 var(--font-ui); color: var(--ink); text-decoration: none; text-align: center; }
+  .seg a + a { border-left: 1px solid var(--ink); }
+  .seg a[aria-current] { background: var(--cobalt); color: var(--paper); text-decoration: underline; text-underline-offset: 4px; }
+  .seg a:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; position: relative; }
+  .tally { margin: 0; font-weight: 700; font-size: var(--fs-sm); }
+  .block { display: grid; gap: var(--s-4); margin-top: var(--s-2); }
+  .quiet, .rule { margin: 0; font-size: var(--fs-sm); }
+  ul { list-style: none; margin: 0; padding: 0; }
+  .stuck-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(6.25rem, 1fr)); gap: var(--s-4) 0; padding-inline: 4px; }
+  @media (min-width: 56.25rem) { .stuck-grid { grid-template-columns: repeat(auto-fill, minmax(8.5rem, 1fr)); } }
+  .secret { display: grid; justify-items: center; gap: 6px; text-align: center; }
+  .secret img { width: clamp(100px, 28vw, 120px); height: auto; aspect-ratio: 1; }
+  .secret summary { display: flex; align-items: center; justify-content: center; min-height: var(--tap); font: 700 var(--fs-xs)/1.2 var(--font-ui); cursor: pointer; }
+  .secret summary:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+  .secret details p { margin: 0 0 var(--s-1); font-size: var(--fs-xs); }
+  .fam { display: grid; gap: var(--s-2); }
+  .fam-t { display: flex; justify-content: space-between; margin: var(--s-2) 0 0; font: 800 var(--fs-xs)/1.2 var(--font-ui); letter-spacing: .1em; text-transform: uppercase; }
+  .todo { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 16rem), 1fr)); column-gap: var(--s-5); }
+  .todo li { display: grid; padding-bottom: var(--s-2); border-bottom: 1px solid color-mix(in oklab, var(--ink) 12%, transparent); }
+  .next { font-size: var(--fs-sm); padding-left: calc(64px + var(--s-3)); }
+  .mystery { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: var(--s-4); align-items: center; padding: var(--s-4); border: 1px solid var(--ink); background: var(--paper-hi); }
+  .mystery img { width: 72px; height: 72px; }
+  .mystery p { margin: 0; }
+  .m-t { font: var(--display-weight) var(--fs-md)/1.1 var(--font-display); text-transform: uppercase; }
+  .empty { display: grid; gap: var(--s-3); justify-items: start; padding: var(--s-4); border: 1px solid var(--ink); background: var(--paper-hi); }
+  .empty p { margin: 0; }
+  .empty img { width: 112px; height: auto; }
+  .empty .btn { min-height: 48px; gap: var(--s-2); }
+</style>

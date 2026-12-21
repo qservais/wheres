@@ -76,6 +76,7 @@ const canonical = new URL(`/${lang}/carte/`, Astro.site).href;
       <div class="map" data-map role="region" aria-label="Carte des cafés">
         <p class="status" data-status>Chargement de la carte…</p>
       </div>
+      <button type="button" class="fit" data-fit hidden>Voir tous les résultats</button>
       <button type="button" class="near" data-near aria-label="Autour de moi"><Icon name="locate" size={22} /></button>
       <p class="hint" data-hint role="status"></p>
     </div>
@@ -107,6 +108,11 @@ const canonical = new URL(`/${lang}/carte/`, Astro.site).href;
   .near:active { scale: .94; }
   .hint { position: absolute; z-index: 2; top: calc(var(--s-2) + 56px); left: var(--s-3); right: calc(var(--s-3) + 60px); margin: 0; padding: var(--s-2) var(--s-3); border: 2px solid var(--cobalt); border-radius: 12px; background: var(--paper-hi); font-size: var(--fs-sm); }
   .hint:empty { display: none; }
+  .fit { position: absolute; z-index: 2; top: calc(var(--s-2) + 112px); right: var(--s-3); min-height: var(--tap); padding: 0 var(--s-3); border: 2px solid var(--cobalt); border-radius: 999px; background: var(--paper-hi); color: var(--cobalt); font: 700 var(--fs-sm)/1 var(--font-ui); cursor: pointer; }
+  .fit[hidden] { display: none; }
+  /* Mobile : message en haut, au-dessus du ruban qui couvre le bas. */
+  .status { align-content: start; padding-top: 128px; }
+  .status button { margin-top: var(--s-3); min-height: var(--tap); padding: 0 var(--s-4); border: 2px solid var(--cobalt); border-radius: 999px; background: var(--paper-hi); color: var(--cobalt); font-weight: 700; cursor: pointer; }
 
   /* Ruban au-dessus de la barre flottante (60 px + 12 px de marge). */
   .ribbon {
@@ -160,6 +166,8 @@ const canonical = new URL(`/${lang}/carte/`, Astro.site).href;
     .empty { position: static; margin: var(--s-4); }
     .near { top: var(--s-3); }
     .hint { top: var(--s-3); }
+    .fit { top: calc(var(--s-3) + 56px); }
+    .status { align-content: center; padding-top: var(--s-4); }
     .map :global(.maplibregl-ctrl-top-left) { top: 0; }
   }
 </style>
@@ -176,6 +184,7 @@ const canonical = new URL(`/${lang}/carte/`, Astro.site).href;
   const ribbon = root.querySelector<HTMLOListElement>('[data-ribbon]')!;
   const hint = root.querySelector<HTMLElement>('[data-hint]')!;
   const nearBtn = root.querySelector<HTMLButtonElement>('[data-near]')!;
+  const fitBtn = root.querySelector<HTMLButtonElement>('[data-fit]')!;
   const items = [...ribbon.querySelectorAll<HTMLLIElement>(':scope > li')];
   const pt = (li: HTMLLIElement) => ({ lat: Number(li.dataset.lat), lon: Number(li.dataset.lon) });
   const shown = () => items.filter((li) => !li.hidden);
@@ -183,11 +192,15 @@ const canonical = new URL(`/${lang}/carte/`, Astro.site).href;
   const desktop = matchMedia('(min-width: 64rem)');
   // Cadrage gardé dans l'entrée d'historique (centre, zoom, café choisi), jamais la position du visiteur.
   type View = { c: [number, number]; z: number; s: string | null };
-  const saved = (history.state as { carte?: View } | null)?.carte ?? null;
+  // Copie en sessionStorage : un changement de langue (nouvelle entrée d'historique) garde le même cadrage.
+  const fromSession = (): View | null => { try { return JSON.parse(sessionStorage.getItem('wc:carte') ?? 'null'); } catch { return null; } };
+  const saved = (history.state as { carte?: View } | null)?.carte ?? fromSession();
   const save = () => {
     if (!map) return;
     const c = map.getCenter();
-    history.replaceState({ ...(history.state ?? {}), carte: { c: [c.lng, c.lat], z: map.getZoom(), s: current } satisfies View }, '', location.href);
+    const v: View = { c: [c.lng, c.lat], z: map.getZoom(), s: current };
+    history.replaceState({ ...(history.state ?? {}), carte: v }, '', location.href);
+    try { sessionStorage.setItem('wc:carte', JSON.stringify(v)); } catch { /* navigation privée pleine : l'historique suffit */ }
   };
   const header = document.querySelector('.site-header');
   root.style.setProperty('--hdr', `${header ? Math.round(header.getBoundingClientRect().bottom) : 0}px`);
@@ -238,23 +251,34 @@ const canonical = new URL(`/${lang}/carte/`, Astro.site).href;
     if (li && !(e.target as HTMLElement).closest('a, button, [popover]')) reveal(li.dataset.slug!);
   });
 
-  function frame(list = shown()) {
+  function frame(list = shown(), every = false) {
     if (!map || !list.length) return;
-    const core = corePoints(list.map(pt));
+    const core = every ? list.map(pt) : corePoints(list.map(pt));
     const lons = core.map((p) => p.lon), lats = core.map((p) => p.lat);
     map.fitBounds([[Math.min(...lons), Math.min(...lats)], [Math.max(...lons), Math.max(...lats)]], { padding: 40, maxZoom: 15, duration: 0 });
   }
 
+  // « Voir tous les résultats » n'apparaît que si des cafés filtrés sont hors de la vue.
+  function outOfView() {
+    const b = map?.getBounds();
+    fitBtn.hidden = !b || !shown().some((li) => !b.contains([pt(li).lon, pt(li).lat]));
+  }
+  fitBtn.addEventListener('click', () => frame(shown(), true)); // tous, y compris les cafés isolés
+
+  // Filtrer ne touche jamais au cadrage : seuls les marqueurs et la liste changent.
   initCafeFilter(root, items, () => {
     if (current && items.find((x) => x.dataset.slug === current)?.hidden) select(null, false);
     (map?.getSource('cafes') as GeoJSONSource | undefined)?.setData(features());
-    frame();
+    outOfView();
     quietUntil = performance.now() + 600;
-    ribbon.scrollTo({ left: 0, top: 0 });
+    const sel = current ? items.find((x) => x.dataset.slug === current) : null;
+    if (sel) sel.scrollIntoView({ inline: 'center', block: 'nearest' }); else ribbon.scrollTo({ left: 0, top: 0 });
   });
 
   async function init() {
     const status = mapEl.querySelector<HTMLElement>('[data-status]')!;
+    status.textContent = 'Chargement de la carte…';
+    root.dataset.ready = '';
     try {
       const [{ default: maplibregl }] = await Promise.all([import('maplibre-gl'), import('maplibre-gl/dist/maplibre-gl.css')]);
       map = new maplibregl.Map({
@@ -271,7 +295,7 @@ const canonical = new URL(`/${lang}/carte/`, Astro.site).href;
       desktop.addEventListener('change', pad);
       // Retour depuis une fiche : même cadrage et même café choisi qu'au départ.
       if (saved) map.jumpTo({ center: saved.c, zoom: saved.z }); else frame();
-      map.on('moveend', save);
+      map.on('moveend', () => { save(); outOfView(); });
       map.on('error', (e) => console.warn('carte', e.error?.message));
       map.once('load', () => {
         const m = map!;
@@ -314,11 +338,17 @@ const canonical = new URL(`/${lang}/carte/`, Astro.site).href;
           items.find((x) => x.dataset.slug === saved.s)?.scrollIntoView({ inline: 'center', block: 'nearest' });
         }
         status.remove();
+        outOfView();
         Object.assign(window, { __carte: m }); // lu par les tests e2e
         root.dataset.ready = 'true';
       });
     } catch (err) {
-      status.textContent = 'Carte indisponible pour le moment. Les cafés restent dans le ruban en bas.';
+      map?.remove(); map = null;
+      status.textContent = 'Carte indisponible pour le moment. Les cafés restent dans la liste.';
+      const retry = document.createElement('button');
+      retry.type = 'button'; retry.textContent = 'Réessayer';
+      retry.addEventListener('click', init, { once: true });
+      status.appendChild(retry); // grille : le bouton passe sous le texte
       root.dataset.ready = 'error';
       console.warn('carte', err);
     }

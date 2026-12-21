@@ -31,3 +31,13 @@ export const SECRET_SVGS: Record<SecretId, string> = {
   [SCC.doubleEscale]: s13,
   [SCC.jackpot]: s14,
 };
+
+// Déclinaisons internationales V7 (nl/en/es), même schéma opaque : intl/<id>.svg. Serveur uniquement, comme ci-dessus.
+const INTL = import.meta.glob('./intl/scc_*.svg', { query: '?raw', import: 'default', eager: true }) as Record<string, string>;
+export const SECRET_SVGS_INTL = Object.fromEntries(
+  Object.entries(INTL).map(([p, svg]) => [p.slice('./intl/'.length, -'.svg'.length), svg]),
+) as Record<SecretId, string>;
+
+/** SVG d'un secret pour une langue : original FR, sinon variante internationale (repli FR si absente). */
+export const secretSvg = (id: SecretId, lang?: string | null): string =>
+  (lang && ['nl', 'en', 'es'].includes(lang) && SECRET_SVGS_INTL[id]) || SECRET_SVGS[id];

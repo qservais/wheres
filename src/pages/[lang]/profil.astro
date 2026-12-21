@@ -1,97 +1,43 @@
 ---
+// Moi (ancien Profil, même route) : identité et activité. Réglages sur une route dédiée (/profil/parametres/), via le rouage.
+// Pas de seconde planche ni de second gros solde : le passeport et le portefeuille les portent.
 import { env } from 'cloudflare:workers';
-import { and, countDistinct, eq, isNull, sql } from 'drizzle-orm';
+import { and, eq, isNull } from 'drizzle-orm';
 import Base from '../../layouts/Base.astro';
 import ActionRow from '../../components/ActionRow.astro';
 import Icon from '../../components/Icon.astro';
-import NextSticker from '../../components/NextSticker.astro';
-import Progress from '../../components/Progress.astro';
-import SectionLabel from '../../components/SectionLabel.astro';
-import StickerPick from '../../components/StickerPick.astro';
-import { balance } from '../../domain/woffees';
-import { evaluateBadges, listUserBadges } from '../../domain/badges';
-import { callAuth } from '../../auth/auth';
-import { loginUrl, requireUser } from '../../auth/guards';
+import PassportStats from '../../components/PassportStats.astro';
+import StatusChip from '../../components/StatusChip.astro';
+import { loginUrl } from '../../auth/guards';
 import { getDb } from '../../db/client';
-import { businessManagers, cafes, cities, collections, countries, favorites, user as users, visits } from '../../db/schema';
-import { isPublishedLang, LANGS, type Lang } from '../../lib/i18n';
+import { businessManagers, user as users } from '../../db/schema';
+import { listFavorites } from '../../domain/collection';
+import { loadPassport, plural } from '../../domain/passport';
+import { isPublishedLang } from '../../lib/i18n';
 import '../../styles/account.css';
 
 const { lang } = Astro.params;
 if (!isPublishedLang(lang)) return new Response(null, { status: 404 });
-// Invité : une vraie proposition de connexion (GET) ; un envoi de formulaire sans session repart vers la connexion.
-const me = Astro.locals.user ?? (Astro.request.method === 'POST' ? requireUser(Astro) : null);
-const LANG_LABELS: Record<Lang, string> = { fr: 'Français', en: 'English', nl: 'Nederlands', de: 'Deutsch' };
+const me = Astro.locals.user ?? null;
 const canonical = new URL(`/${lang}/profil/`, Astro.site).href;
-
-let saved = false;
-let error = '';
-let publicName = me?.publicName ?? '';
-let prefLang = (me?.lang as Lang) ?? 'fr';
+const u = (p: string) => `/${lang}/${p}`;
 const db = getDb(env);
 
-if (me && Astro.request.method === 'POST') {
-  const form = await Astro.request.formData();
-  if (form.get('action') === 'logout') {
-    const res = await callAuth(env, Astro.request, '/sign-out');
-    const headers = new Headers({ location: `/${lang}/`, 'cache-control': 'no-store' });
-    for (const c of res.headers.getSetCookie()) headers.append('set-cookie', c);
-    return new Response(null, { status: 303, headers });
-  }
-  publicName = String(form.get('publicName') ?? '').trim().replace(/\s+/g, ' ');
-  const l = String(form.get('lang') ?? '');
-  if (publicName.length > 40) error = 'Le nom public fait 40 caractères au plus.';
-  else if (!LANGS.includes(l as Lang)) error = 'Langue inconnue.';
-  else {
-    prefLang = l as Lang;
-    await db.update(users).set({ publicName: publicName || null, lang: prefLang, updatedAt: new Date() }).where(eq(users.id, me.id));
-    saved = true;
-  }
-}
-
-// Carnet : mêmes sources que le passeport (stickers, visas), lues côté serveur pour le seul titulaire.
-const evaluation = me ? await evaluateBadges(db, me.id) : null; // comme le passeport : attribue d'abord ce qui est déjà mérité, puis on lit
-const [pub, perCity, refCities, held, favs, manages, woffees] = me ? await Promise.all([
+const [pp, pub, favs, manages] = me ? await Promise.all([
+  loadPassport(db, me.id),
   db.select({ handle: users.handle, profilePublic: users.profilePublic, rankingOptIn: users.rankingOptIn }).from(users).where(eq(users.id, me.id)).get(),
-  db.select({ slug: cities.slug, name: cities.nameFr, countrySlug: countries.slug, n: countDistinct(visits.cafeId) })
-    .from(visits).innerJoin(cafes, eq(cafes.id, visits.cafeId)).innerJoin(cities, eq(cities.id, cafes.cityId)).innerJoin(countries, eq(countries.id, cities.countryId))
-    .where(eq(visits.userId, me.id)).groupBy(cities.id).orderBy(cities.nameFr),
-  db.select({ slug: cities.slug, name: cities.nameFr, countrySlug: countries.slug })
-    .from(collections).innerJoin(cities, eq(cities.id, collections.cityId)).innerJoin(countries, eq(countries.id, cities.countryId))
-    .where(and(eq(collections.kind, 'city_reference'), eq(cities.status, 'published'))).orderBy(cities.nameFr),
-  listUserBadges(db, me.id),
-  db.select({ n: sql<number>`count(*)` }).from(favorites).where(eq(favorites.userId, me.id)).get(),
+  listFavorites(db, me.id),
   db.select({ c: businessManagers.cafeId }).from(businessManagers).where(and(eq(businessManagers.userId, me.id), isNull(businessManagers.revokedAt))).limit(1).get(),
-  balance(db, me.id),
 ]) : [];
-
-const plural = (n: number, one: string, many: string, none: string) => (n === 0 ? none : `${n} ${n > 1 ? many : one}`);
-const info = evaluation?.info ?? {};
-const progress = evaluation?.progress ?? {};
-const mine = (held ?? []).filter((b) => info[b.badgeId]);
-const heldIds = new Set(mine.map((b) => b.badgeId));
-const recent = [...mine].sort((a, b) => +new Date(b.awardedAt) - +new Date(a.awardedAt)).slice(0, 6);
-const nCafes = (perCity ?? []).reduce((s, c) => s + c.n, 0); // un café n'appartient qu'à une ville
-const nCities = perCity?.length ?? 0;
-const nStickers = mine.length;
-const nFavs = favs?.n ?? 0;
-// Ville en cours : même calcul que le visa du passeport (cafés distincts de la ville, plafonnés à la sélection).
-const visa = (c: { slug: string; name: string; countrySlug: string; n?: number }) => {
-  const target = progress[`local-legend:${c.slug}`]?.target;
-  return target ? { ...c, current: Math.min(c.n ?? 0, target), target } : null;
-};
-const visited = (perCity ?? []).map(visa).filter((c) => c !== null);
-const city = visited.find((c) => c.current < c.target) ?? visited[0] ?? (refCities ?? []).map(visa).find((c) => c !== null);
-const displayName = pub?.handle ?? me?.publicName ?? me?.name ?? me?.email.split('@')[0] ?? '';
-const initial = displayName.trim().charAt(0).toLocaleUpperCase('fr');
-const pubOk = Astro.url.searchParams.get('ok') === '1';
-const pubErr = Astro.url.searchParams.get('erreur');
-// Après un enregistrement, on rouvre les paramètres (sans JS, les deux vues sont l'une sous l'autre).
-const settingsFirst = saved || !!error || pubOk || !!pubErr;
-const u = (p: string) => `/${lang}/${p}`;
+const visitedIds = new Set(pp?.history.map((v) => v.cafeId));
+const toVisit = (favs ?? []).filter((f) => !visitedIds.has(f.cafeId)).length;
+const recent = (pp?.history ?? []).filter((v) => v.retro !== 'unknown').slice(0, 3);
+const displayName = pub?.handle ? `@${pub.handle}` : me?.publicName ?? me?.name ?? me?.email.split('@')[0] ?? '';
+const initial = displayName.replace(/^@/, '').trim().charAt(0).toLocaleUpperCase('fr');
+const dayLabel = (d: string, month: boolean) => new Date(`${d}T12:00:00Z`).toLocaleDateString('fr-BE', { ...(month ? {} : { day: 'numeric' }), month: 'short', year: 'numeric', timeZone: 'UTC' });
 ---
-{!me ? (
-  <Base lang={lang} title="Profil" description="Ton profil Where's Coffee?." canonical={canonical} noindex>
+{!me || !pp ? (
+  <Base lang={lang} title="Moi" description="Ton espace Where's Coffee?." canonical={canonical} noindex>
     <div class="acct wrap guest">
       <img src="/brand/mascots/12-welcome.svg" alt="" width="200" height="200" />
       <h1>Ton carnet t’attend</h1>
@@ -104,193 +50,79 @@ const u = (p: string) => `/${lang}/${p}`;
     </div>
   </Base>
 ) : (
-<Base lang={lang} title="Profil" description="Ton profil Where's Coffee?." canonical={canonical} noindex>
-  <div class="acct wrap">
+<Base lang={lang} title="Moi" description="Ton espace Where's Coffee?." canonical={canonical} noindex>
+  <!-- Anciens onglets « Paramètres » (#parametres, #public, #prefs, #classement) : la page dédiée, ancre conservée. -->
+  <script is:inline>
+    (() => {
+      const h = location.hash.slice(1);
+      if (['parametres', 'public', 'prefs', 'classement', 'donnees'].includes(h)) location.replace(location.pathname.replace(/\/?$/, '/') + 'parametres/' + (h === 'parametres' ? '' : location.hash));
+    })();
+  </script>
+  <div class="acct wrap moi" id="carnet">
     <header class="who">
       {me.image
         ? <img class="avatar" src={me.image} alt="" width="72" height="72" referrerpolicy="no-referrer" />
         : <span class="avatar mono" aria-hidden="true">{initial}</span>}
       <div class="id">
-        <p class="eyebrow">Mon carnet</p>
+        <p class="eyebrow">Ton profil</p>
         <h1>{displayName}</h1>
-        <p class="vis">
-          <Icon name={pub?.profilePublic ? 'eye' : 'lock'} size={16} />
-          {pub?.profilePublic ? 'Profil public activé' : 'Profil privé'}
-        </p>
+        <p class="vis"><Icon name={pub?.profilePublic ? 'eye' : 'lock'} size={16} />{pub?.profilePublic ? 'Profil public' : 'Profil privé'}</p>
       </div>
-      <a class="bal" href={u('boutique/')}>
-        <span class="bal-l">Mon solde</span>
-        <span class="bal-n"><Icon name="bean" size={28} /><strong>{woffees}</strong> woffees</span>
-        <span class="visually-hidden">, ouvrir la boutique</span>
-      </a>
-      <dl class="figures">
-        <div><dt>{nCafes > 1 ? 'Cafés' : 'Café'}</dt><dd>{nCafes}</dd></div>
-        <div><dt>{nCities > 1 ? 'Villes' : 'Ville'}</dt><dd>{nCities}</dd></div>
-        <div><dt>{nStickers > 1 ? 'Stickers' : 'Sticker'}</dt><dd>{nStickers}</dd></div>
-      </dl>
+      <a class="gear" href={u('profil/parametres/')} aria-label="Paramètres" title="Paramètres"><Icon name="settings" size={24} /></a>
     </header>
 
-    <div class="tabs" role="tablist" aria-label="Profil" data-ptabs>
-      <a role="tab" id="tab-carnet" href="#carnet" aria-controls="carnet" aria-selected={settingsFirst ? 'false' : 'true'}>Mon carnet</a>
-      <a role="tab" id="tab-parametres" href="#parametres" aria-controls="parametres" aria-selected={settingsFirst ? 'true' : 'false'}>Paramètres</a>
-    </div>
+    <PassportStats cafes={pp.cafeCount} cities={pp.cityCount} stickers={pp.ownedCount} />
 
-    <section class="panel" id="carnet" role="tabpanel" aria-labelledby="tab-carnet" tabindex="-1">
-      <div class="coll">
-        <h2>Ma collection <span>{plural(nStickers, 'sticker', 'stickers', 'aucun sticker')}</span></h2>
-        {recent.length > 0 ? (
-          <ul class="recent" role="list">
-            {recent.map((b) => (
-              <li><StickerPick id={b.badgeId} info={info[b.badgeId]} held p={progress[b.badgeId]} awardedAt={b.awardedAt} seenKey={b.badgeId} /></li>
-            ))}
-          </ul>
-        ) : (
-          <div class="empty">
-            <img src="/brand/mascots/08-collection.svg" alt="" width="132" height="132" loading="lazy" />
-            <p>Ta planche est encore vierge. Chaque café consigné peut y coller un sticker, à commencer par First Sip.</p>
-            <a class="btn btn-ink" href={u('explore/')}>Explorer les cafés</a>
-          </div>
-        )}
-        <NextSticker progress={progress} info={info} held={heldIds} />
-        <ActionRow icon="grid" title="Voir ma planche" desc="Tes stickers et tes prochains défis" href={u('passport/#planche')} />
+    <section class="pp-card" aria-labelledby="ppc-t">
+      <img src="/brand/mascots/07-check-in.svg" alt="" width="96" height="96" loading="lazy" />
+      <div>
+        <h2 id="ppc-t">Ton passeport t’attend.</h2>
+        <p>{plural(pp.cafeCount, 'café', 'cafés')} · {plural(pp.ownedCount, 'sticker', 'stickers')}</p>
+        <a class="btn btn-ink" href={u('passport/')}><Icon name="passport" size={20} />Ouvrir mon passeport</a>
       </div>
-
-      {city && (
-        <div class="city">
-          <Progress label={city.name} value={city.current} max={city.target}
-            hint={city.current >= city.target ? 'Toute la sélection est dans ton carnet.' : `${city.target - city.current} ${city.target - city.current > 1 ? 'cafés restent' : 'café reste'} à explorer.`} />
-          <ActionRow icon="arrow-right" title="Continuer à explorer" desc={`Les cafés de ${city.name}`} href={u(`${city.countrySlug}/${city.slug}/`)} />
-        </div>
-      )}
-
-      <nav aria-label="Mon carnet">
-        <ActionRow icon="passport" title="Mon passeport" desc={plural(nCafes, 'café dans mon carnet', 'cafés dans mon carnet', 'Aucun café consigné')} href={u('passport/')} />
-        <ActionRow icon="plus" title="Remplir avec mes visites passées" desc="Les cafés que tu as déjà faits" href={u('passport/remplir/')} />
-        <ActionRow icon="bookmark" title="À visiter" desc={plural(nFavs, 'adresse enregistrée', 'adresses enregistrées', 'Aucune adresse gardée')} href={u('favorites/')} />
-        <ActionRow icon="shopping-bag" title="Boutique" desc="Échanger mes woffees" href={u('boutique/')} />
-        <ActionRow icon="trophy" title="Classement" desc={pub?.rankingOptIn ? 'Ta place parmi les membres' : 'Tu ne participes pas : tu n’y apparais pas'} href={u('classement/')} />
-        {manages && <ActionRow icon="store" title="Espace gérant" desc="Tes cafés" href={u('proprietaire/')} />}
-      </nav>
     </section>
 
-    <section class="panel settings" id="parametres" role="tabpanel" aria-labelledby="tab-parametres" tabindex="-1">
-      <form method="post" action="/api/profile/" class="card" id="public">
-        <SectionLabel text="Pseudo et visibilité" />
-        {!pub?.profilePublic && !pub?.rankingOptIn && <p class="pub-note" aria-hidden="true"><span class="hand">privé : personne ne te voit</span></p>}
-        {pubOk && <p class="msg ok" role="status" data-flash><Icon name="check-circle" size={20} />Profil enregistré.</p>}
-        {pubErr && <p class="msg err" role="alert"><Icon name="error" size={20} />{pubErr}</p>}
-        <input type="hidden" name="next" value={`/${lang}/profil/#public`} />
-        <div class="field">
-          <label for="handle">Pseudo</label>
-          <input id="handle" name="handle" value={pub?.handle ?? ''} minlength="3" maxlength="24" pattern="[a-z0-9\-]{3,24}" autocapitalize="none" autocomplete="username" spellcheck="false" placeholder="ex. lea-cafe" aria-describedby="handle-hint" />
-          <p class="hint" id="handle-hint">3 à 24 caractères : minuscules, chiffres, tirets. Il apparaît sur ta page membre et tes avis si ton profil est public, et au classement si tu y participes.</p>
-        </div>
-        <input type="hidden" name="profilePublic" value="off" />
-        <label class="switch">
-          <input type="checkbox" name="profilePublic" value="on" role="switch" checked={pub?.profilePublic} />
-          <span class="track" aria-hidden="true"></span>
-          <span><strong>Profil public</strong> <span class="state" aria-hidden="true"><span class="on">· activé</span><span class="off">· désactivé</span></span><br />Ta page membre : pseudo, cafés confirmés, timbres et avis visibles de tous. Tes notes et photos de visite restent pour toi.</span>
-        </label>
-        <input type="hidden" name="rankingOptIn" value="off" />
-        <label class="switch" id="classement">
-          <input type="checkbox" name="rankingOptIn" value="on" role="switch" checked={pub?.rankingOptIn} />
-          <span class="track" aria-hidden="true"></span>
-          <span><strong>Apparaître au classement avec mon pseudo</strong> <span class="state" aria-hidden="true"><span class="on">· activé</span><span class="off">· désactivé</span></span><br />Au classement, on voit seulement ton pseudo, ton rang, ton nombre de cafés confirmés et tes woffees ; chez les habitués d'un café, ton pseudo et tes visites confirmées là-bas. Ça marche aussi avec un profil privé : ta page membre reste fermée.</span>
-        </label>
-        {pub?.profilePublic && pub.handle && (
-          <a class="btn btn-ghost see" href={u(`membres/${pub.handle}/`)}>Voir ma page publique<Icon name="arrow-up-right" size={20} /></a>
-        )}
-        <button type="submit" class="btn btn-ink">Enregistrer le profil</button>
-      </form>
-
-      <form method="post" action="#prefs" class="card" id="prefs">
-        <SectionLabel text="Préférences" />
-        {saved && <p class="msg ok" role="status" data-flash><Icon name="check-circle" size={20} />Préférences enregistrées.</p>}
-        {error && <p class="msg err" role="alert"><Icon name="error" size={20} />{error}</p>}
-        <div class="field">
-          <label for="publicName">Nom public <em>facultatif</em></label>
-          <input id="publicName" name="publicName" maxlength="40" value={publicName} autocomplete="nickname" placeholder="Ta signature" aria-describedby="publicName-hint" />
-          <p class="hint" id="publicName-hint">Affiché sur ton passeport. Le classement et tes avis utilisent ton pseudo.</p>
-        </div>
-        <div class="field">
-          <label for="lang">Langue</label>
-          <select id="lang" name="lang" aria-describedby="lang-hint">
-            {LANGS.map((l) => <option value={l} selected={l === prefLang}>{LANG_LABELS[l]}</option>)}
-          </select>
-          <p class="hint" id="lang-hint">Le guide est publié en français.</p>
-        </div>
-        <button type="submit" class="btn btn-ink">Enregistrer</button>
-      </form>
-
-      <section class="card" aria-labelledby="data-t">
-        <SectionLabel id="data-t" text="Mes données" />
-        <p>Tes visites, notes et photos sont privées. Tu peux les télécharger quand tu veux.</p>
-        <div>
-          <ActionRow icon="package" title="Exporter mes données" desc="Un fichier JSON avec tes visites, avis, favoris et woffees" href="/api/account/export" download />
-          <ActionRow icon="logout" title="Se déconnecter" desc={`Connecté avec ${me.email}`} form="logout" type="submit" />
-        </div>
-        <form method="post" id="logout" hidden><input type="hidden" name="action" value="logout" /></form>
+    <div class="cols">
+      <section class="block" aria-labelledby="last-t">
+        <div class="bh"><h2 id="last-t">Derniers passages</h2>{pp.history.length > 0 && <a href={u('passport/journal/')}>Tout voir<Icon name="arrow-right" size={18} /></a>}</div>
+        {recent.length ? (
+          <ol class="last" role="list">
+            {recent.map((v) => (
+              <li>
+                <time class="d" datetime={v.retro === 'month' ? v.visitedOn.slice(0, 7) : v.visitedOn}>{dayLabel(v.visitedOn, v.retro === 'month')}</time>
+                <span class="t">
+                  <a href={u(`${v.countrySlug}/${v.citySlug}/${v.cafeSlug}/`)}>{v.cafeName}</a>
+                  <span class="m">{v.cityName} · <StatusChip status={v.retro ? 'souvenir' : v.confirmation} /></span>
+                </span>
+              </li>
+            ))}
+          </ol>
+        ) : <p class="quiet">Aucun passage pour l’instant. <a href={u('explore/')}>Trouve un café</a> et consigne ta visite.</p>}
       </section>
 
-      <section class="card danger" aria-labelledby="danger-t">
-        <SectionLabel id="danger-t" text="Zone dangereuse" />
-        <p>Supprimer ton compte efface ton passeport, tes visites, tes photos et tes woffees. Pas de retour en arrière.</p>
-        <details>
-          <summary><Icon name="trash" size={20} />Supprimer mon compte</summary>
-          <form method="post" action="/api/account/delete">
-            <label class="check"><input type="checkbox" required /> Je comprends que mon passeport, mes visites et mes photos seront effacés définitivement.</label>
-            <button type="submit" class="btn btn-danger">Supprimer définitivement</button>
-          </form>
-        </details>
-      </section>
-    </section>
+      <div class="block">
+        <section aria-labelledby="addr-t" class="block">
+          <h2 id="addr-t">Mes adresses</h2>
+          <div class="rows">
+            <ActionRow icon="bookmark" title="À visiter" desc={toVisit ? plural(toVisit, 'adresse gardée', 'adresses gardées') : 'Aucune adresse gardée'} href={u('favorites/')} />
+            <ActionRow icon="coffee" title="Mes cafés visités" desc={pp.cafeCount ? plural(pp.cafeCount, 'café', 'cafés') : 'Aucun café consigné'} href={u('passport/journal/?vue=cafes')} />
+          </div>
+        </section>
+        <section aria-labelledby="club-t" class="block">
+          <h2 id="club-t">Mon club</h2>
+          <div class="rows">
+            <ActionRow icon="bean" title="Mes woffees" desc="Solde et relevé" href={u('passport/portefeuille/')} />
+            <ActionRow icon="shopping-bag" title="Boutique" desc="Échanger mes woffees" href={u('boutique/')} />
+            <ActionRow icon="trophy" title="Classement" desc={pub?.rankingOptIn ? 'Ta place parmi les membres' : 'Tu ne participes pas : tu n’y apparais pas'} href={u('classement/')} />
+            {pub?.profilePublic && pub.handle && <ActionRow icon="profile" title="Ma page publique" href={u(`membres/${pub.handle}/`)} />}
+            {manages && <ActionRow icon="store" title="Espace gérant" desc="Tes cafés" href={u('proprietaire/')} />}
+          </div>
+        </section>
+      </div>
+    </div>
   </div>
-  <script is:inline>
-    // Onglets « Mon carnet » / « Paramètres » : l'ancre choisit la vue (#parametres, #public, #prefs…), le retour arrière la rétablit.
-    // Sans JS, les deux vues restent l'une sous l'autre et les ancres suffisent.
-    (() => {
-      const list = document.querySelector('[data-ptabs]');
-      const tabs = [...list.querySelectorAll('[role=tab]')];
-      const panelOf = (hash) => { try { return document.querySelector(hash)?.closest('[role=tabpanel]')?.id; } catch { return undefined; } };
-      const fallback = tabs.find((t) => t.getAttribute('aria-selected') === 'true').getAttribute('aria-controls');
-      const show = (id, focus) => tabs.forEach((t) => {
-        const on = t.getAttribute('aria-controls') === id;
-        t.setAttribute('aria-selected', String(on));
-        t.tabIndex = on ? 0 : -1;
-        document.getElementById(t.getAttribute('aria-controls')).hidden = !on;
-        if (on && focus) t.focus();
-      });
-      const sync = () => show((location.hash && panelOf(location.hash)) || fallback);
-      sync();
-      const go = (t, push) => {
-        const hash = t.getAttribute('href');
-        if (location.hash !== hash) history[push ? 'pushState' : 'replaceState'](null, '', hash);
-        show(t.getAttribute('aria-controls'), true);
-      };
-      tabs.forEach((t) => t.addEventListener('click', (e) => { e.preventDefault(); go(t, true); }));
-      list.addEventListener('keydown', (e) => {
-        const i = tabs.indexOf(document.activeElement);
-        const j = { ArrowRight: i + 1, ArrowLeft: i - 1, Home: 0, End: tabs.length - 1 }[e.key];
-        if (i < 0 || j === undefined) return;
-        e.preventDefault();
-        go(tabs[(j + tabs.length) % tabs.length], false);
-      });
-      addEventListener('popstate', sync);
-      addEventListener('hashchange', sync);
-    })();
-  </script>
 </Base>
 )}
-
-<script>
-  // Confirmation d'enregistrement : visible après la sauvegarde, puis retirée (et de l'URL, pour ne pas revenir au rechargement).
-  const flash = document.querySelectorAll<HTMLElement>('[data-flash]');
-  if (flash.length) {
-    const u = new URL(location.href);
-    if (u.searchParams.has('ok')) { u.searchParams.delete('ok'); history.replaceState(null, '', u); }
-    setTimeout(() => flash.forEach((el) => el.remove()), 6000);
-  }
-</script>
 
 <style>
   .guest { justify-items: start; }
@@ -299,55 +131,38 @@ const u = (p: string) => `/${lang}/${p}`;
   .guest .btn { width: auto; padding-inline: var(--s-6); }
   .guest > div { width: 100%; }
 
-  .who { display: grid; grid-template-columns: auto 1fr; gap: var(--s-3) var(--s-4); align-items: center; }
+  .moi { gap: var(--s-5); }
+  .who { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: var(--s-4); align-items: center; }
   .avatar { width: 72px; height: 72px; border-radius: 50%; border: var(--rule); object-fit: cover; background: var(--praline); }
   .mono { display: grid; place-items: center; font-size: 2rem; font-weight: 900; background: var(--miel); color: var(--ink); }
   .id { min-width: 0; }
   .eyebrow { margin: 0; font: 800 var(--fs-xs)/1.2 var(--font-ui); letter-spacing: .08em; text-transform: uppercase; }
   .id h1 { margin: 2px 0 0; font-size: var(--fs-xl); line-height: 1; overflow-wrap: anywhere; }
   .vis { display: flex; align-items: center; gap: 6px; margin: var(--s-1) 0 0; font-size: var(--fs-sm); }
-  .bal { grid-column: 1 / -1; display: grid; gap: 2px; padding: var(--s-3) var(--s-4); border: var(--rule); background: var(--miel); color: var(--ink); text-decoration: none; }
-  .bal-l { font: 800 var(--fs-xs)/1.2 var(--font-ui); letter-spacing: .08em; text-transform: uppercase; }
-  .bal-n { display: flex; align-items: center; gap: var(--s-2); font-weight: 700; }
-  .bal-n strong { font: var(--display-weight) 2.5rem/1 var(--font-display); font-variant-numeric: tabular-nums; }
-  @media (hover: hover) { .bal:hover .bal-n { text-decoration: underline; text-underline-offset: .2em; } }
-  .figures { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(3, 1fr); margin: 0; border: var(--rule); }
-  .figures div { display: flex; flex-direction: column-reverse; gap: 2px; padding: var(--s-2) var(--s-3); }
-  .figures div + div { border-left: var(--rule); }
-  .figures dt { font-size: var(--fs-xs); font-weight: 700; text-transform: uppercase; letter-spacing: .04em; }
-  .figures dd { margin: 0; font-size: var(--fs-xl); font-weight: 900; font-variant-numeric: tabular-nums; line-height: 1; }
-
-  /* Onglets : deux moitiés à filet, l'active en Cobalt plein. */
-  .tabs { display: grid; grid-template-columns: 1fr 1fr; border: var(--rule); }
-  .tabs a { display: grid; place-items: center; min-height: 48px; padding: 0 var(--s-3); font-weight: 700; text-decoration: none; color: var(--ink); }
-  .tabs a + a { border-left: var(--rule); }
-  .tabs a[aria-selected='true'] { background: var(--ink); color: var(--paper); }
-  .tabs a:focus-visible { outline-offset: -4px; }
-  .tabs a[aria-selected='true']:focus-visible { outline-color: var(--paper); }
-  @media (hover: hover) { .tabs a[aria-selected='false']:hover { background: color-mix(in oklab, var(--ink) 8%, transparent); } }
-
-  .panel { display: grid; gap: var(--s-5); }
-  .panel[hidden], .card > form[hidden] { display: none; }
-  .panel:focus { outline: none; }
-  .coll { display: grid; gap: var(--s-3); }
-  .coll h2 { display: flex; align-items: baseline; justify-content: space-between; gap: var(--s-3); margin: 0; }
-  .coll h2 span { font: 700 var(--fs-sm)/1 var(--font-ui); text-transform: none; letter-spacing: 0; }
-  .recent { list-style: none; margin: 0; padding: 0 4px; display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--s-3) 0; }
-  .empty img { width: 132px; height: auto; }
-  .city { display: grid; gap: var(--s-2); padding: var(--s-4) var(--s-4) 0; border: var(--rule); }
-  .city :global(.action-row) { border-bottom: 0; }
-
-  .settings :global(.action-row:last-child) { border-bottom: 0; }
-
-  /* Desktop : plus d'onglets, le carnet à gauche, les paramètres à droite (chaque colonne garde une largeur de lecture). */
+  .gear { display: grid; place-items: center; width: 48px; height: 48px; border: var(--rule); border-radius: 50%; color: var(--ink); }
+  .gear:hover { background: color-mix(in oklab, var(--ink) 8%, transparent); }
+  .gear:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+  .pp-card { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: var(--s-4); align-items: center; padding: var(--s-4); border: var(--rule); background: var(--praline); }
+  .pp-card img { width: clamp(64px, 20vw, 96px); height: auto; }
+  .pp-card h2 { margin: 0; font-size: var(--fs-lg); line-height: 1.1; }
+  .pp-card p { margin: var(--s-1) 0 var(--s-3); }
+  .pp-card .btn { gap: var(--s-2); min-height: 48px; width: 100%; }
+  .cols { display: grid; gap: var(--s-5); }
+  .block { display: grid; gap: var(--s-3); align-content: start; min-width: 0; }
+  .block h2 { margin: 0; }
+  .bh { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 var(--s-3); }
+  .bh a { display: inline-flex; align-items: center; gap: var(--s-1); min-height: var(--tap); font-weight: 700; font-size: var(--fs-sm); color: var(--ink); text-decoration: none; }
+  .last { list-style: none; margin: 0; padding: 0; }
+  .last li { display: grid; grid-template-columns: 5.5rem minmax(0, 1fr); gap: var(--s-3); align-items: center; padding-block: var(--s-3); border-top: 1px dashed color-mix(in oklab, var(--cobalt) 50%, transparent); }
+  .d { display: grid; place-items: center; min-height: 44px; padding: 2px 6px; border: 2px solid var(--tomate); border-radius: 999px; color: var(--tomate); font: 800 var(--fs-xs)/1.15 var(--font-ui); text-align: center; text-transform: uppercase; }
+  .t { display: grid; gap: 2px; min-width: 0; }
+  .t a { font-weight: 800; color: var(--ink); text-decoration: none; overflow-wrap: anywhere; min-height: 24px; }
+  .t a:hover { text-decoration: underline; }
+  .m { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; font-size: var(--fs-sm); }
+  .quiet { margin: 0; font-size: var(--fs-sm); }
+  .rows :global(.action-row:first-child) { border-top: 1px solid color-mix(in oklab, var(--ink) 23%, transparent); }
   @media (min-width: 64rem) {
-    .acct:not(.guest) { max-width: 72rem; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: var(--s-6); align-items: start; }
-    .who { grid-column: 1 / -1; grid-template-columns: auto minmax(0, 1fr) auto minmax(18rem, auto); }
-    .bal, .figures { grid-column: auto; }
-    .tabs { display: none; }
-    .panel[hidden] { display: grid; }
+    .moi { max-width: 72rem; }
+    .cols { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: var(--s-7); }
   }
-  .pub-note { margin: calc(-1 * var(--s-2)) 0 0; }
-  .card p { margin: 0; }
-  .see, .card .btn-ghost { display: inline-flex; gap: var(--s-2); justify-content: center; align-items: center; }
 </style>

@@ -5,9 +5,19 @@ describe('visit-stamps', () => {
   it('même visite = même cachet, quelle que soit la date affichée ou la langue', () => {
     const a = getStamp({ cafeId: 'cafe-1', visitId: 'v1', localDate: '2026-12-20' });
     const b = getStamp({ cafeId: 'cafe-2', visitId: 'v1', localDate: '2025-03-01', locale: 'en-GB' });
-    expect(b.file).toBe(a.file);
+    expect(b.file.split('/').pop()).toBe(a.file.split('/').pop());
     expect(b.ink).toBe(a.ink);
     expect(b.tilt).toBe(a.tilt);
+  });
+
+  it('dossier du cadre selon la langue : fr à la racine, nl/en/es dans leur sous-dossier', () => {
+    const at = (locale: string) => getStamp({ visitId: 'v1', localDate: '2026-12-20', locale }).file;
+    const name = at('fr-BE').split('/').pop();
+    expect(at('fr-BE')).toBe(`/brand/visit-stamps/${name}`);
+    expect(at('nl-BE')).toBe(`/brand/visit-stamps/nl/${name}`);
+    expect(at('en-GB')).toBe(`/brand/visit-stamps/en/${name}`);
+    expect(at('es')).toBe(`/brand/visit-stamps/es/${name}`);
+    expect(at('de-DE')).toBe(`/brand/visit-stamps/${name}`);
   });
 
   it('repli sur l’id du café, erreur sans aucun id', () => {

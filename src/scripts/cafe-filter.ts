@@ -4,9 +4,29 @@ export type FilterState = { q: string; tags: string[]; unvisited: boolean };
 
 export const fold = (s: string) => s.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase().trim();
 
+/** Une adresse (un café) : tags, texte plié, visitée. */
+export type Addr = { tags: string[]; text: string; visited: boolean };
+
+/** Filtre évalué adresse par adresse : jamais de AND entre deux adresses d'une même enseigne. */
+export const addrMatches = (a: Addr, s: FilterState) =>
+  s.tags.every((x) => a.tags.includes(x)) && (!s.q || a.text.includes(s.q)) && (!s.unvisited || !a.visited);
+
+/** Adresses d'une ligne : `data-addrs` (enseigne multi-adresses, JSON) ou les data-* d'un café seul. */
+export const addrsOf = (li: HTMLElement): Addr[] => li.dataset.addrs
+  ? JSON.parse(li.dataset.addrs)
+  : [{ tags: (li.dataset.tags ?? '').split(' '), text: li.dataset.text ?? '', visited: li.dataset.visited === '1' }];
+
+/** « 38 cafés · 34 enseignes » : chaque adresse est un café ; le second compte n'apparaît que s'il diffère. */
+export const countLabel = (cafes: number, entries: number) =>
+  `${cafes} café${cafes > 1 ? 's' : ''}${entries !== cafes ? ` · ${entries} enseigne${entries > 1 ? 's' : ''}` : ''}`;
+
 export function matches(li: HTMLElement, s: FilterState) {
-  const t = (li.dataset.tags ?? '').split(' ');
-  return s.tags.every((x) => t.includes(x)) && (!s.q || (li.dataset.text ?? '').includes(s.q)) && (!s.unvisited || li.dataset.visited !== '1');
+  const addrs = addrsOf(li);
+  const n = addrs.filter((a) => addrMatches(a, s)).length;
+  // « 1/2 adresses » quand le filtre n'en garde qu'une partie.
+  const out = li.querySelector<HTMLElement>('[data-addr-match]');
+  if (out) { out.hidden = n === 0 || n === addrs.length; out.textContent = `${n}/${addrs.length} adresses`; }
+  return n > 0;
 }
 
 export function initCafeFilter(root: HTMLElement, items: HTMLElement[], onChange?: (s: FilterState, shown: HTMLElement[]) => void) {
@@ -29,7 +49,7 @@ export function initCafeFilter(root: HTMLElement, items: HTMLElement[], onChange
   function apply() {
     const s = state();
     const shown = items.filter((li) => (li.hidden = !matches(li, s), !li.hidden));
-    if (count) count.textContent = `${shown.length} café${shown.length > 1 ? 's' : ''}${count.dataset.suffix ?? ''}`;
+    if (count) count.textContent = countLabel(shown.reduce((n, li) => n + addrsOf(li).filter((a) => addrMatches(a, s)).length, 0), shown.length) + (count.dataset.suffix ?? '');
     if (empty) empty.hidden = shown.length > 0;
     const n = s.tags.length + (s.unvisited ? 1 : 0);
     active.hidden = n === 0 && !s.q;

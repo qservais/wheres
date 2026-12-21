@@ -82,7 +82,7 @@ const cafesLabel = (n: number) => `${n} café${n > 1 ? 's' : ''}`;
             <span>{me && me.cafes > 0 ? `${cafesLabel(me.cafes)} confirmé${me.cafes > 1 ? 's' : ''}, ${me.woffees} woffees` : 'Aucune visite confirmée, pour l’instant'}</span>
           </span>
           {me && !me.rankingOptIn
-            ? <a class="cta" href={`/${lang}/profil/#classement`}>Apparaître au classement</a>
+            ? <a class="cta" href={`/${lang}/profil/parametres/#classement`}>Apparaître au classement</a>
             : me?.profilePublic && myHandle && <a class="cta ghost" href={`/${lang}/membres/${myHandle}/`}>Mon profil</a>}
         </div>
         {me && !me.rankingOptIn && me.cafes > 0 && <p class="you-note wrap">Tu ne participes pas au classement : ce rang est bien le tien, mais les autres ne le voient pas.</p>}

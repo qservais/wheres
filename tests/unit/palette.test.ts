@@ -28,6 +28,9 @@ const GOOGLE_LOGO = { file: '/src/pages/[lang]/connexion.astro', hex: '#34A853' 
 
 // Exception décidée par Quentin : le vert Cardamome reste l'encre de certains cachets du journal, et nulle part ailleurs.
 const STAMP_INK = '#1E4A37';
+// Décision de Quentin du 2026-12-21 : les objets collectionnés (stickers publics FR et internationaux, stickers secrets)
+// reprennent leurs SVG du kit V7 octet pour octet, vert Cardamome compris. Le vert reste interdit dans l'UI, le CSS et les composants.
+const collectible = (p: string) => p.startsWith('/public/brand/stickers/') || p.startsWith('/src/secret/scc/') && p.endsWith('.svg');
 const stampInkAllowed = (p: string) => p === '/src/lib/visit-stamps.ts' || p.startsWith('/public/brand/stamps/') || p.startsWith('/public/brand/visit-stamps/');
 
 describe('palette sans vert', () => {
@@ -36,17 +39,21 @@ describe('palette sans vert', () => {
   });
   it('aucun fichier ne contient le vert Cardamome ni son ancien alias', () => {
     const hits = Object.entries(files)
+      .filter(([p]) => !collectible(p))
       .filter(([p, src]) => GREEN.test(stampInkAllowed(p) ? src.replaceAll(new RegExp(STAMP_INK, 'gi'), '') : src))
       .map(([p]) => p);
     expect(hits).toEqual([]);
   });
   it('aucune couleur verte, hors le logo Google de la connexion', () => {
-    const hits = Object.entries(files).flatMap(([p, src]) =>
+    const hits = Object.entries(files).filter(([p]) => !collectible(p)).flatMap(([p, src]) =>
       (src.match(/#[0-9a-f]{6}\b|#[0-9a-f]{3}\b/gi) ?? [])
         .filter((hex) => isGreen(hex) && !(p === GOOGLE_LOGO.file && hex.toUpperCase() === GOOGLE_LOGO.hex)
           && !(stampInkAllowed(p) && hex.toUpperCase() === STAMP_INK))
         .map((hex) => `${p} ${hex}`));
     expect(hits).toEqual([]);
+  });
+  it('les stickers collectionnés gardent leur vert (décision du 2026-12-21)', () => {
+    expect(files['/public/brand/stickers/18-matcha-club.svg']).toMatch(/#1e4a37/i);
   });
   it('le logo Google est bien là où l’exception le dit', () => {
     expect(files[GOOGLE_LOGO.file]).toMatch(new RegExp(GOOGLE_LOGO.hex, 'i'));

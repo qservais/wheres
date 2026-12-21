@@ -1,0 +1,170 @@
+---
+// Paramètres (route dédiée, ouverte par le rouage de Moi) : Identité / Préférences / Confidentialité / Données & compte.
+// Chaque section s'enregistre seule (POST ici, champ « section »), avec son message de succès ou d'erreur.
+// Opt-ins et visibilité inchangés : mêmes champs, mêmes valeurs par défaut, même domaine (updateProfile).
+import { env } from 'cloudflare:workers';
+import { eq } from 'drizzle-orm';
+import Base from '../../../layouts/Base.astro';
+import ActionRow from '../../../components/ActionRow.astro';
+import Icon from '../../../components/Icon.astro';
+import SectionLabel from '../../../components/SectionLabel.astro';
+import { callAuth } from '../../../auth/auth';
+import { requireUser } from '../../../auth/guards';
+import { getDb } from '../../../db/client';
+import { user as users } from '../../../db/schema';
+import { ProfileError, updateProfile } from '../../../domain/leaderboard';
+import { isPublishedLang, LANGS, type Lang } from '../../../lib/i18n';
+import '../../../styles/account.css';
+
+const { lang } = Astro.params;
+if (!isPublishedLang(lang)) return new Response(null, { status: 404 });
+const me = requireUser(Astro);
+const db = getDb(env);
+const LANG_LABELS: Record<Lang, string> = { fr: 'Français', en: 'English', nl: 'Nederlands', de: 'Deutsch' };
+const u = (p: string) => `/${lang}/${p}`;
+
+type Section = 'identite' | 'prefs' | 'public';
+const msg: Partial<Record<Section, { ok?: string; err?: string }>> = {};
+let publicName = me.publicName ?? '';
+let prefLang = (me.lang as Lang) ?? 'fr';
+let handleDraft: string | undefined;
+
+if (Astro.request.method === 'POST') {
+  const form = await Astro.request.formData();
+  const section = String(form.get('section') ?? '');
+  if (form.get('action') === 'logout') {
+    const res = await callAuth(env, Astro.request, '/sign-out');
+    const headers = new Headers({ location: `/${lang}/`, 'cache-control': 'no-store' });
+    for (const c of res.headers.getSetCookie()) headers.append('set-cookie', c);
+    return new Response(null, { status: 303, headers });
+  }
+  // Case à cocher : champ caché « off » avant la case, la dernière valeur gagne.
+  const checked = (k: string) => ['on', 'true', '1'].includes(String(form.getAll(k).at(-1)));
+  if (section === 'identite') {
+    publicName = String(form.get('publicName') ?? '').trim().replace(/\s+/g, ' ');
+    handleDraft = String(form.get('handle') ?? '');
+    if (publicName.length > 40) msg.identite = { err: 'Le nom public fait 40 caractères au plus.' };
+    else {
+      try {
+        await updateProfile(db, me.id, { handle: handleDraft || null });
+        await db.update(users).set({ publicName: publicName || null, updatedAt: new Date() }).where(eq(users.id, me.id));
+        msg.identite = { ok: 'Identité enregistrée.' };
+        handleDraft = undefined;
+      } catch (e) {
+        if (!(e instanceof ProfileError)) throw e;
+        msg.identite = { err: e.message };
+      }
+    }
+  } else if (section === 'prefs') {
+    const l = String(form.get('lang') ?? '');
+    if (!LANGS.includes(l as Lang)) msg.prefs = { err: 'Langue inconnue.' };
+    else {
+      prefLang = l as Lang;
+      await db.update(users).set({ lang: prefLang, updatedAt: new Date() }).where(eq(users.id, me.id));
+      msg.prefs = { ok: 'Préférences enregistrées.' };
+    }
+  } else if (section === 'public') {
+    try {
+      await updateProfile(db, me.id, { profilePublic: checked('profilePublic'), rankingOptIn: checked('rankingOptIn') });
+      msg.public = { ok: 'Confidentialité enregistrée.' };
+    } catch (e) {
+      if (!(e instanceof ProfileError)) throw e;
+      msg.public = { err: e.message };
+    }
+  }
+}
+// Retours de /api/profile (anciens liens « next ») : ?ok=1 / ?erreur=…
+if (Astro.url.searchParams.get('ok') === '1') msg.public ??= { ok: 'Profil enregistré.' };
+if (Astro.url.searchParams.get('erreur')) msg.public ??= { err: Astro.url.searchParams.get('erreur')! };
+const pub = await db.select({ handle: users.handle, profilePublic: users.profilePublic, rankingOptIn: users.rankingOptIn }).from(users).where(eq(users.id, me.id)).get();
+---
+<Base lang={lang} title="Paramètres" description="Tes réglages Where's Coffee?." canonical={new URL(`/${lang}/profil/parametres/`, Astro.site).href} noindex>
+  <div class="acct wrap settings" id="parametres">
+    <a class="back" href={u('profil/')}><Icon name="arrow-left" size={20} />Moi</a>
+    <h1>Paramètres</h1>
+
+    <form method="post" action="#identite" class="card" id="identite">
+      <input type="hidden" name="section" value="identite" />
+      <SectionLabel text="Identité" />
+      {msg.identite?.ok && <p class="msg ok" role="status"><Icon name="check-circle" size={20} />{msg.identite.ok}</p>}
+      {msg.identite?.err && <p class="msg err" role="alert"><Icon name="error" size={20} />{msg.identite.err}</p>}
+      <div class="field">
+        <label for="handle">Pseudo</label>
+        <input id="handle" name="handle" value={handleDraft ?? pub?.handle ?? ''} minlength="3" maxlength="24" pattern="[a-z0-9\-]{3,24}" autocapitalize="none" autocomplete="username" spellcheck="false" placeholder="ex. lea-cafe" aria-describedby="handle-hint" />
+        <p class="hint" id="handle-hint">3 à 24 caractères : minuscules, chiffres, tirets. Il apparaît sur ta page membre et tes avis si ton profil est public, et au classement si tu y participes. Un pseudo n’est pas anonyme par nature.</p>
+      </div>
+      <div class="field">
+        <label for="publicName">Nom public <em>facultatif</em></label>
+        <input id="publicName" name="publicName" maxlength="40" value={publicName} autocomplete="nickname" placeholder="Ta signature" aria-describedby="publicName-hint" />
+        <p class="hint" id="publicName-hint">Affiché sur ton passeport. Le classement et tes avis utilisent ton pseudo.</p>
+      </div>
+      <button type="submit" class="btn btn-ink">Enregistrer l’identité</button>
+    </form>
+
+    <form method="post" action="#prefs" class="card" id="prefs">
+      <input type="hidden" name="section" value="prefs" />
+      <SectionLabel text="Préférences" />
+      {msg.prefs?.ok && <p class="msg ok" role="status"><Icon name="check-circle" size={20} />{msg.prefs.ok}</p>}
+      {msg.prefs?.err && <p class="msg err" role="alert"><Icon name="error" size={20} />{msg.prefs.err}</p>}
+      <div class="field">
+        <label for="lang">Langue</label>
+        <select id="lang" name="lang" aria-describedby="lang-hint">
+          {LANGS.map((l) => <option value={l} selected={l === prefLang}>{LANG_LABELS[l]}</option>)}
+        </select>
+        <p class="hint" id="lang-hint">Le guide est publié en français.</p>
+      </div>
+      <button type="submit" class="btn btn-ink">Enregistrer les préférences</button>
+    </form>
+
+    <form method="post" action="#public" class="card" id="public">
+      <input type="hidden" name="section" value="public" />
+      <SectionLabel text="Confidentialité" />
+      {msg.public?.ok && <p class="msg ok" role="status"><Icon name="check-circle" size={20} />{msg.public.ok}</p>}
+      {msg.public?.err && <p class="msg err" role="alert"><Icon name="error" size={20} />{msg.public.err}</p>}
+      <input type="hidden" name="profilePublic" value="off" />
+      <label class="switch">
+        <input type="checkbox" name="profilePublic" value="on" role="switch" checked={pub?.profilePublic} />
+        <span class="track" aria-hidden="true"></span>
+        <span><strong>Profil public</strong> <span class="state" aria-hidden="true"><span class="on">· activé</span><span class="off">· désactivé</span></span><br />Ta page membre : pseudo, cafés confirmés, timbres et avis visibles de tous. Tes notes et photos de visite restent pour toi.</span>
+      </label>
+      <input type="hidden" name="rankingOptIn" value="off" />
+      <label class="switch" id="classement">
+        <input type="checkbox" name="rankingOptIn" value="on" role="switch" checked={pub?.rankingOptIn} />
+        <span class="track" aria-hidden="true"></span>
+        <span><strong>Apparaître au classement avec mon pseudo</strong> <span class="state" aria-hidden="true"><span class="on">· activé</span><span class="off">· désactivé</span></span><br />Au classement, on voit seulement ton pseudo, ton rang, ton nombre de cafés confirmés et tes woffees ; chez les habitués d'un café, ton pseudo et tes visites confirmées là-bas. Ça marche aussi avec un profil privé : ta page membre reste fermée.</span>
+      </label>
+      {pub?.profilePublic && pub.handle && <a class="btn btn-ghost see" href={u(`membres/${pub.handle}/`)}>Voir ma page publique<Icon name="arrow-up-right" size={20} /></a>}
+      <button type="submit" class="btn btn-ink">Enregistrer la confidentialité</button>
+    </form>
+
+    <section class="card" id="donnees" aria-labelledby="data-t">
+      <SectionLabel id="data-t" text="Données & compte" />
+      <p>Tes visites, notes et photos sont privées. Tu peux les télécharger quand tu veux.</p>
+      <div>
+        <ActionRow icon="package" title="Exporter mes données" desc="Un fichier JSON avec tes visites, avis, favoris et woffees" href="/api/account/export" download />
+        <ActionRow icon="logout" title="Se déconnecter" desc={`Connecté avec ${me.email}`} form="logout" type="submit" />
+      </div>
+      <form method="post" id="logout" hidden><input type="hidden" name="action" value="logout" /></form>
+      <div class="danger">
+        <p>Supprimer ton compte efface ton passeport, tes visites, tes photos et tes woffees. Pas de retour en arrière.</p>
+        <details>
+          <summary><Icon name="trash" size={20} />Supprimer mon compte</summary>
+          <form method="post" action="/api/account/delete">
+            <label class="check"><input type="checkbox" required /> Je comprends que mon passeport, mes visites et mes photos seront effacés définitivement.</label>
+            <button type="submit" class="btn btn-danger">Supprimer définitivement</button>
+          </form>
+        </details>
+      </div>
+    </section>
+  </div>
+</Base>
+
+<style>
+  .settings { max-width: 40rem; }
+  .settings h1 { margin: 0; }
+  .back { justify-self: start; display: inline-flex; align-items: center; gap: var(--s-2); min-height: var(--tap); font-weight: 700; color: var(--ink); text-decoration: none; }
+  .card p { margin: 0; }
+  .see { display: inline-flex; gap: var(--s-2); justify-content: center; align-items: center; }
+  .card :global(.action-row:last-child) { border-bottom: 0; }
+  .danger { display: grid; gap: var(--s-3); padding-top: var(--s-3); border-top: 1px dashed color-mix(in oklab, var(--ink) 40%, transparent); }
+</style>

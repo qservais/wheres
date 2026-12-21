@@ -1,6 +1,7 @@
 // Affichage de la collection (passeport, planche, profil public) : noms et « prochain sticker ».
 // Lecture seule des données déjà calculées par src/domain/badges.ts ; aucune règle de déblocage ici.
-import type { BadgeInfo, Progress } from '../domain/badges';
+import { BADGE_RULES, type BadgeInfo, type Progress } from '../domain/badges';
+import { fold } from '../domain/cafes';
 
 /** Titre et petite ligne passés à BadgeStamp (nom de ville pour un palier, ville pour un quartier ou un thème). */
 export const stampText = (i: BadgeInfo) => {
@@ -26,4 +27,59 @@ export function nextSticker(progress: Record<string, Progress>, info: Record<str
     ) best = { id, p };
   }
   return best;
+}
+
+/** Ordre éditorial des familles pour « À portée de main » : la ville d'abord, puis le local, puis le reste. */
+export const REACH_FAMILY_ORDER: readonly BadgeInfo['family'][] = ['ville', 'quartier', 'theme', 'voyage', 'habitudes', 'avis', 'bienvenue'];
+
+/**
+ * « À portée de main » : l'objectif public le plus proche, choix déterministe.
+ * Candidats : présents dans `info` (règles actives de BADGE_RULES ; les secrets n'y sont jamais), non obtenus, hors boutique,
+ * progression mesurée 0 < current < target, ville publiée s'il y en a une. Dans chaque famille : le moins de pas restants
+ * (unités de la famille : cafés, villes, quartiers ou avis), puis l'id. Entre familles : REACH_FAMILY_ORDER, sans comparer les unités.
+ */
+export function withinReach(progress: Record<string, Progress>, info: Record<string, BadgeInfo>, held: Set<string>, publishedCities: Set<string>) {
+  const best = new Map<BadgeInfo['family'], { id: string; p: Progress }>();
+  for (const id of Object.keys(info).sort()) {
+    const i = info[id], p = progress[id];
+    if (held.has(id) || !p || p.target <= 0 || p.current <= 0 || p.current >= p.target || i.family === 'boutique') continue;
+    if (i.citySlug && !publishedCities.has(i.citySlug)) continue;
+    const cur = best.get(i.family);
+    if (!cur || p.target - p.current < cur.p.target - cur.p.current) best.set(i.family, { id, p });
+  }
+  for (const f of REACH_FAMILY_ORDER) if (best.has(f)) return best.get(f)!;
+  return undefined;
+}
+
+/** Lien vers les cafés qui font réellement avancer l'objectif (filtres existants d'Explorer / de la ville), sinon Explorer. */
+export function reachHref(id: string, i: BadgeInfo, lang: string, countryOf: Map<string, string>): { href: string; filtered: boolean } {
+  const [kind, , tag] = id.split(':');
+  const city = i.citySlug && countryOf.get(i.citySlug) ? `/${lang}/${countryOf.get(i.citySlug)}/${i.citySlug}/` : undefined;
+  const q = (p: Record<string, string>) => `?${new URLSearchParams({ ...p, nonvisites: '1' })}`;
+  if (city && kind === 'quartier') return { href: `${city}${q({ q: i.name })}#toutes`, filtered: true };
+  if (city && kind === 'theme') return { href: `${city}${q({ tag })}#toutes`, filtered: true };
+  if (city && i.family !== 'avis') return { href: `${city}${q({})}#toutes`, filtered: true };
+  if (kind === 'specialite') return { href: `/${lang}/explore/${q({ tag: 'specialty' })}`, filtered: true };
+  return { href: `/${lang}/explore/`, filtered: false };
+}
+
+/**
+ * Objectifs publics qu'un café non visité ferait avancer, d'après les mêmes règles que evaluateBadges (src/domain/badges.ts) :
+ * quartier et thème seulement pour un café de la sélection de référence ; Tour de Liège / Hors des sentiers selon le quartier ;
+ * Café de spécialité selon le tag. Les paliers de ville (tout café de la sélection) ne sont pas annotés : trop génériques.
+ */
+export function cafeObjectiveIds(c: { citySlug: string; quartier: string | null; tags: string[]; inReference: boolean }): string[] {
+  const ids: string[] = [];
+  const { slug: liege, centre } = BADGE_RULES.liege;
+  if (c.inReference && c.quartier) ids.push(`quartier:${c.citySlug}:${fold(c.quartier).replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')}`);
+  if (c.inReference) for (const t of c.tags) if (BADGE_RULES.themes[t]) ids.push(`theme:${c.citySlug}:${t}`);
+  if (c.citySlug === liege && c.quartier) { ids.push('tour-liege'); if (c.quartier !== centre) ids.push('hors-sentiers'); }
+  if (c.tags.includes(BADGE_RULES.specialtyTag)) ids.push('specialite');
+  return ids;
+}
+
+/** Parmi ces objectifs : le non obtenu le plus proche (pas restants, puis id), progression 0 comprise. */
+export function closestOf(ids: string[], progress: Record<string, Progress>, info: Record<string, BadgeInfo>, held: Set<string>) {
+  return ids.filter((id) => info[id] && progress[id] && !held.has(id) && progress[id].current < progress[id].target)
+    .sort((a, b) => progress[a].target - progress[a].current - (progress[b].target - progress[b].current) || a.localeCompare(b))[0];
 }

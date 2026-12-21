@@ -95,6 +95,21 @@ export const cafes = sqliteTable('cafes', {
   check('cafes_status', inList('status', CAFE_STATUS)),
 ]);
 
+/** Enseigne multi-adresses (affichage seulement) : chaque adresse reste un café distinct pour visites, scores, badges.
+ * Groupement manuel (scripts/ops/set-cafe-group.ts), jamais heuristique, jamais entre deux villes. */
+export const cafeGroups = sqliteTable('cafe_groups', {
+  id: text('id').primaryKey(),
+  cityId: text('city_id').notNull().references(() => cities.id),
+  slug: text('slug').notNull(),
+  name: text('name').notNull(),
+  createdAt: ts('created_at').notNull(),
+}, (t) => [uniqueIndex('cafe_groups_city_slug').on(t.cityId, t.slug)]);
+
+export const cafeGroupMembers = sqliteTable('cafe_group_members', {
+  cafeId: text('cafe_id').primaryKey().references(() => cafes.id, { onDelete: 'cascade' }),
+  groupId: text('group_id').notNull().references(() => cafeGroups.id, { onDelete: 'cascade' }),
+}, (t) => [index('cafe_group_members_group').on(t.groupId)]);
+
 /** Provenance d'un champ de fiche (une ligne par source). */
 export const fieldSources = sqliteTable('field_sources', {
   cafeId: text('cafe_id').notNull().references(() => cafes.id, { onDelete: 'cascade' }),

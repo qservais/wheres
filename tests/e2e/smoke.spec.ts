@@ -8,7 +8,7 @@ test('smoke : /fr/ répond, logo et barre d’onglets basse', async ({ page }) =
 
   const nav = page.getByRole('navigation', { name: 'Navigation principale' });
   const links = nav.getByRole('link');
-  await expect(links).toHaveText([/Explorer/, /Carte/, /Passeport/, /Profil/]);
+  await expect(links).toHaveText([/Explorer/, /Carte/, /Passeport/, /Moi/]);
 
   const vh = page.viewportSize()!.height;
   for (const link of await links.all()) {

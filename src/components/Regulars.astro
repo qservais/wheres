@@ -40,7 +40,7 @@ const ord = (n: number) => (n === 1 ? '1er' : `${n}e`);
       {me.rank
         ? <><strong>Toi : {days(me.days)}, {ord(me.rank)}{total > 1 || !me.listed ? ` sur ${total + (me.listed ? 0 : 1)}` : ''}</strong></>
         : <strong>Toi : aucune visite confirmée ici.</strong>}
-      {me.rank && !me.listed && <> Tu n'apparais pas ici. <a href="/fr/profil/#public">Coche « Apparaître au classement avec mon pseudo »</a> pour y entrer, même avec un profil privé.</>}
+      {me.rank && !me.listed && <> Tu n'apparais pas ici. <a href="/fr/profil/parametres/#public">Coche « Apparaître au classement avec mon pseudo »</a> pour y entrer, même avec un profil privé.</>}
     </p>
   )}
   <p class="rule">Un jour de visite confirmée sur place = une visite. À égalité, le premier arrivé garde sa place.</p>

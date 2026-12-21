@@ -15,8 +15,10 @@ interface Props {
   status?: CafeStatus;
   index?: number;
   eager?: boolean;
+  /** Enseigne multi-adresses (Explorer) : nombre d'adresses, visitées par le membre (null sans compte), qui matchent le filtre. */
+  group?: { count: number; visited: number | null; matching: number };
 }
-const { cafe, href, variant = 'row', status, index, eager = false } = Astro.props;
+const { cafe, href, variant = 'row', status, index, eager = false, group } = Astro.props;
 const tags = cafe.tags.slice(0, 2);
 const badge = cafe.badges?.[0]; // un seul badge en liste, par priorité (nouveau > institution > chouchou)
 const display = splitCafeName(cafe.name); // l'antenne entre parenthèses passe en petite ligne discriminante
@@ -37,10 +39,16 @@ const fallback = [...cafe.slug].reduce((n, ch) => n + ch.charCodeAt(0), 0) % 2 ?
           {keepHyphens(display.main)}{display.branch && <span class="visually-hidden"> ({display.branch})</span>}
         </a>
       </h3>
-      <span class="like" data-like-slot data-cafe-id={cafe.id} data-cafe-name={cafe.name}></span>
+      {!group && <span class="like" data-like-slot data-cafe-id={cafe.id} data-cafe-name={cafe.name}></span>}
     </div>
     {display.branch && <span class="branch" aria-hidden="true">{display.branch}</span>}
-    <span class="addr">{cafe.address}</span>
+    {group ? (
+      <span class="addrs">
+        <span>{group.count} adresses</span>
+        {group.visited !== null && <span class="seen">{group.visited}/{group.count} visitées</span>}
+        <span class="seen part" data-addr-match hidden={group.matching === 0 || group.matching === group.count}>{group.matching}/{group.count} adresses</span>
+      </span>
+    ) : <span class="addr">{cafe.address}</span>}
     {badge && <span class="badge"><CafeBadge kind={badge} /></span>}
     {status && <span class="status"><StatusChip status={status} label={STATUS_LABEL[status]} /></span>}
     <span class="meta">
@@ -83,6 +91,10 @@ const fallback = [...cafe.slug].reduce((n, ch) => n + ch.charCodeAt(0), 0) % 2 ?
 
   .branch { font-size: var(--fs-xs); font-weight: 700; }
   .addr { font-size: var(--fs-xs); color: var(--muted); overflow-wrap: anywhere; }
+  .addrs { display: flex; flex-wrap: wrap; gap: 4px var(--s-2); font-size: var(--fs-xs); font-weight: 700; }
+  .seen { padding: 0 6px; background: var(--paper-hi); border: 1px solid currentColor; }
+  .part { background: var(--miel); }
+  .seen[hidden] { display: none; }
   .badge, .status { margin-top: 2px; }
   .meta:not(:has(> :not([hidden]))) { display: none; }
   .meta { display: flex; flex-wrap: wrap; gap: 4px; margin-top: var(--s-1); min-width: 0; }

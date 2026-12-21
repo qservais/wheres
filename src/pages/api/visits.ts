@@ -2,7 +2,9 @@ import type { APIRoute } from 'astro';
 import { env } from 'cloudflare:workers';
 import { safeNext } from '../../auth/auth';
 import { requireUser } from '../../auth/guards';
+import { and, count, countDistinct, eq } from 'drizzle-orm';
 import { getDb } from '../../db/client';
+import { cafes, cities, visits } from '../../db/schema';
 import { evaluateBadges } from '../../domain/badges';
 import { awardCrown } from '../../domain/leaderboard';
 import { evaluateSecrets } from '../../domain/secret-stickers';
@@ -59,7 +61,19 @@ export const POST: APIRoute = async (ctx) => {
   const woffees = visit.woffees + badges.woffees + (crown?.userId === user.id ? crown.woffees : 0);
   const confirmed = visit.confirmation === 'confirmed';
   if (ctx.request.headers.get('accept')?.includes('application/json')) {
-    return Response.json({ visit: { id: visit.id, cafeId: visit.cafeId, visitedOn: visit.visitedOn, confirmation: visit.confirmation }, newBadges: badges.newly, woffees, confirmed, secrets });
+    // Récap après confirmation serveur : « café n° N », nouveau café ou nouveau passage, nouveau timbre de ville (premier café de la ville).
+    const at = await db.select({ cityId: cafes.cityId }).from(cafes).where(eq(cafes.id, cafeId)).get();
+    const [all, here, city] = await Promise.all([
+      db.select({ n: countDistinct(visits.cafeId) }).from(visits).where(eq(visits.userId, user.id)).get(),
+      db.select({ n: count() }).from(visits).where(and(eq(visits.userId, user.id), eq(visits.cafeId, cafeId))).get(),
+      db.select({ n: countDistinct(visits.cafeId), name: cities.nameFr }).from(visits).innerJoin(cafes, eq(cafes.id, visits.cafeId)).innerJoin(cities, eq(cities.id, cafes.cityId))
+        .where(and(eq(visits.userId, user.id), eq(cafes.cityId, at?.cityId ?? ''))).groupBy(cities.id).get(),
+    ]);
+    const newCafe = (here?.n ?? 0) === 1;
+    return Response.json({
+      visit: { id: visit.id, cafeId: visit.cafeId, visitedOn: visit.visitedOn, confirmation: visit.confirmation }, newBadges: badges.newly, woffees, confirmed, secrets,
+      recap: { cafeNo: all?.n ?? 0, newCafe, visitsHere: here?.n ?? 0, newCity: newCafe && city?.n === 1 ? city.name : null },
+    });
   }
   const next = new URL(safeNext(String(form.get('next') ?? ''), '/fr/passport/'), ctx.url);
   next.searchParams.set('visite', visit.confirmation);

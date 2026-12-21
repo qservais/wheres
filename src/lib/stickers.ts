@@ -1,3 +1,5 @@
+import { uiLang } from "./i18n";
+import { STICKER_LABELS } from "./sticker-labels";
 // Registre de la Sticker Library (48 SVG 512 × 512 dans public/brand/stickers/), généré depuis son manifest.json.
 // `id` est la clé graphique stable. `integrationStatus` est une intention éditoriale, jamais une règle de déblocage :
 // seules les correspondances de BADGE_STICKERS, vers des badges réels de src/domain/badges.ts, sont actives.
@@ -110,3 +112,18 @@ export const stickerForBadge = (badgeId: string): StickerEntry | undefined => {
   const id = BADGE_STICKERS[badgeId];
   return id ? stickerById(id) : undefined;
 };
+
+/**
+ * Visuel d'un sticker selon la langue : FR = original (public/brand/stickers/), nl/en/es = déclinaison internationale V7
+ * (public/brand/stickers/intl/, même nom de fichier). L'id ne change jamais avec la langue.
+ */
+export const stickerArt = (id: StickerId, lang?: string): string => {
+  const file = stickerById(id).file;
+  return INTL_LANGS.has(uiLang(lang)) ? `/brand/${file.replace('stickers/', 'stickers/intl/')}` : `/brand/${file}`;
+};
+/** Libellé d'un sticker : en français, le nom historique (inchangé) ; sinon la traduction du kit V7. */
+export const stickerLabel = (id: StickerId, lang?: string): string => {
+  const l = uiLang(lang);
+  return l === 'fr' ? stickerById(id).name : STICKER_LABELS[id][l];
+};
+const INTL_LANGS = new Set(['nl', 'en', 'es']);

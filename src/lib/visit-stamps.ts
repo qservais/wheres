@@ -55,7 +55,9 @@ export function getStamp({ cafeId, visitId, localDate, precision = 'day', locale
   if (key == null) throw new TypeError('Un id de visite ou de café est requis.');
   const hash = stableHash(key);
   const frame = FRAMES[hash % FRAMES.length];
-  const base = { file: `/brand/visit-stamps/${frame.id}.svg`, ink: frame.ink, tilt: frame.rotation + ((hash >>> 8) % 3) - 1 };
+  // Cadre traduit du kit V7 pour nl/en/es (sous-dossier) ; fr et toute autre langue gardent le chemin historique.
+  const dir = ['nl', 'en', 'es'].find((l) => locale.toLowerCase().startsWith(l));
+  const base = { file: `/brand/visit-stamps/${dir ? `${dir}/` : ''}${frame.id}.svg`, ink: frame.ink, tilt: frame.rotation + ((hash >>> 8) % 3) - 1 };
   const fr = locale.startsWith('fr');
   const date = parseDateOnly(localDate);
   if (!date) {
