@@ -1,9 +1,15 @@
-// Cachets du journal (port de ui/visit-stamps.js du kit) : rendu seul, ne dit jamais rien du statut de la visite.
-// Cadre choisi par hash stable de l'id du café (repli : id de visite), jamais par nom, date, tri ou langue.
+// Cachets du journal (kit Coffee Post, visit-stamps/manifest.json) : rendu seul, ne dit jamais rien du statut de la visite.
+// Cadre choisi par hash stable de l'id de visite (repli : id du café), jamais par nom, date, tri ou langue.
 
-const NAMES = ['01-oval', '02-ticket', '03-arch', '04-hex', '05-box', '06-scallop', '07-postcard', '08-pill', '09-rail', '10-flag'] as const;
-// Encres du manifest : le vert n’est autorisé que dans ces cachets.
-const INKS = ['#A72E21', '#2044B8', '#1E4A37', '#2044B8', '#A72E21', '#1E4A37', '#2044B8', '#A72E21', '#1E4A37', '#2044B8'] as const;
+// Encres et inclinaisons du manifest ; leur encre verte n'est autorisée nulle part ailleurs.
+const FRAMES = [
+  { id: 'oval', ink: '#A72E21', rotation: -5 },
+  { id: 'ticket', ink: '#1E4A37', rotation: 3 },
+  { id: 'arch', ink: '#2044B8', rotation: -2 },
+  { id: 'square', ink: '#1B1714', rotation: 4 },
+  { id: 'flag', ink: '#2044B8', rotation: -3 },
+  { id: 'capsule', ink: '#A72E21', rotation: 2 },
+] as const;
 
 export interface VisitStamp {
   file: string;
@@ -13,7 +19,7 @@ export interface VisitStamp {
   /** Valeur de `<time datetime>` ; null si la date est inconnue (pas d'attribut fictif). */
   dateTime: string | null;
   label: string;
-  /** Rotation légère du bloc, en degrés, entre -4 et 4. */
+  /** Rotation du cadre et de la date ensemble, en degrés (manifest ± 1). */
   tilt: number;
 }
 
@@ -45,28 +51,26 @@ interface StampInput {
 }
 
 export function getStamp({ cafeId, visitId, localDate, precision = 'day', locale = 'fr-BE' }: StampInput): VisitStamp {
-  const key = cafeId ?? visitId;
-  if (key == null) throw new TypeError('Un id de café ou de visite est requis.');
+  const key = visitId ?? cafeId;
+  if (key == null) throw new TypeError('Un id de visite ou de café est requis.');
   const hash = stableHash(key);
-  const tilt = ((hash >>> 8) % 9) - 4;
+  const frame = FRAMES[hash % FRAMES.length];
+  const base = { file: `/brand/visit-stamps/${frame.id}.svg`, ink: frame.ink, tilt: frame.rotation + ((hash >>> 8) % 3) - 1 };
   const fr = locale.startsWith('fr');
   const date = parseDateOnly(localDate);
   if (!date) {
-    const i = hash % 2;
-    return {
-      file: `/brand/stamps/${i ? '12-souvenir-ticket' : '11-souvenir-oval'}.svg`, ink: i ? '#1E4A37' : '#A72E21',
-      top: 'DATE', bottom: fr ? 'INCONNUE' : 'UNKNOWN', dateTime: null, label: fr ? 'Date inconnue' : 'Unknown date', tilt,
-    };
+    return { ...base, top: 'DATE', bottom: fr ? 'INCONNUE' : 'UNKNOWN', dateTime: null, label: fr ? 'Date inconnue' : 'Unknown date' };
   }
-  const i = hash % NAMES.length;
   const fmt = (o: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat(locale, { ...o, timeZone: 'UTC' }).format(date);
   const month = precision === 'month';
   return {
-    file: `/brand/stamps/${NAMES[i]}.svg`, ink: INKS[i],
+    ...base,
     top: fmt(month ? { month: 'short' } : { day: '2-digit', month: 'short' }).toLocaleUpperCase(locale),
     bottom: fmt({ year: 'numeric' }),
     dateTime: month ? localDate!.slice(0, 7) : localDate,
     label: fmt(month ? { month: 'long', year: 'numeric' } : { dateStyle: 'long' }),
-    tilt,
   };
 }
+
+/** Taille de la ligne jour + mois : 38 dans le cadre de 320, réduite pour qu'un mois long ne déborde jamais. */
+export const topFontSize = (top: string) => Math.min(38, Math.floor(196 / (top.length * 0.68)));

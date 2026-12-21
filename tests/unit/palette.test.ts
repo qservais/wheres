@@ -28,7 +28,7 @@ const GOOGLE_LOGO = { file: '/src/pages/[lang]/connexion.astro', hex: '#34A853' 
 
 // Exception décidée par Quentin : le vert Cardamome reste l'encre de certains cachets du journal, et nulle part ailleurs.
 const STAMP_INK = '#1E4A37';
-const stampInkAllowed = (p: string) => p === '/src/lib/visit-stamps.ts' || p.startsWith('/public/brand/stamps/');
+const stampInkAllowed = (p: string) => p === '/src/lib/visit-stamps.ts' || p.startsWith('/public/brand/stamps/') || p.startsWith('/public/brand/visit-stamps/');
 
 describe('palette sans vert', () => {
   it('lit bien les sources', () => {

@@ -1,24 +1,25 @@
 import { describe, expect, it } from 'vitest';
-import { getStamp, parseDateOnly, stableHash } from '../../src/lib/visit-stamps';
+import { getStamp, parseDateOnly, stableHash, topFontSize } from '../../src/lib/visit-stamps';
 
 describe('visit-stamps', () => {
-  it('même café = même cachet, quelle que soit la visite, la date ou la langue', () => {
+  it('même visite = même cachet, quelle que soit la date affichée ou la langue', () => {
     const a = getStamp({ cafeId: 'cafe-1', visitId: 'v1', localDate: '2026-12-20' });
-    const b = getStamp({ cafeId: 'cafe-1', visitId: 'v2', localDate: '2025-03-01', locale: 'en-GB' });
+    const b = getStamp({ cafeId: 'cafe-2', visitId: 'v1', localDate: '2025-03-01', locale: 'en-GB' });
     expect(b.file).toBe(a.file);
     expect(b.ink).toBe(a.ink);
     expect(b.tilt).toBe(a.tilt);
   });
 
-  it('repli sur l’id de visite, erreur sans aucun id', () => {
-    expect(getStamp({ visitId: 'v9', localDate: '2026-12-20' }).file).toBe(getStamp({ cafeId: 'v9', localDate: '2026-12-20' }).file);
+  it('repli sur l’id du café, erreur sans aucun id', () => {
+    expect(getStamp({ cafeId: 'v9', localDate: '2026-12-20' }).file).toBe(getStamp({ visitId: 'v9', localDate: '2026-12-20' }).file);
     expect(() => getStamp({ localDate: '2026-12-20' })).toThrow(TypeError);
   });
 
-  it('les cafés reçoivent des cadres variés, rotation ±4° au plus', () => {
-    const stamps = Array.from({ length: 40 }, (_, i) => getStamp({ cafeId: `cafe-${i}`, localDate: '2026-12-20' }));
-    expect(new Set(stamps.map((s) => s.file)).size).toBeGreaterThan(5);
-    for (const s of stamps) expect(Math.abs(s.tilt)).toBeLessThanOrEqual(4);
+  it('les visites reçoivent les six cadres du kit, rotation ±6° au plus', () => {
+    const stamps = Array.from({ length: 60 }, (_, i) => getStamp({ visitId: `v-${i}`, localDate: '2026-12-20' }));
+    expect(new Set(stamps.map((s) => s.file)).size).toBe(6);
+    for (const s of stamps) expect(s.file).toMatch(/^\/brand\/visit-stamps\/(oval|ticket|arch|square|flag|capsule)\.svg$/);
+    for (const s of stamps) expect(Math.abs(s.tilt)).toBeLessThanOrEqual(6);
   });
 
   it('format local « 20 DÉC. » / « 2026 », sans décalage de jour', () => {
@@ -47,13 +48,18 @@ describe('visit-stamps', () => {
     expect(getStamp({ cafeId: 'c', localDate: '2028-02-29' }).top).toBe('29 FÉVR.');
   });
 
-  it('date inconnue : cachet souvenir, « DATE INCONNUE », aucun datetime', () => {
+  it('date inconnue : « DATE INCONNUE », aucun datetime', () => {
     for (const localDate of [null, '', '2026-02-29']) {
       const s = getStamp({ cafeId: 'c', localDate });
-      expect(s.file).toMatch(/1[12]-souvenir-(oval|ticket)\.svg$/);
       expect(`${s.top} ${s.bottom}`).toBe('DATE INCONNUE');
       expect(s.dateTime).toBeNull();
     }
+  });
+
+  it('un mois long réduit la taille sans dépasser 38', () => {
+    expect(topFontSize('20 DÉC.')).toBe(38);
+    expect(topFontSize('12 SEPT.')).toBeLessThanOrEqual(38);
+    expect(topFontSize('12 SEPT.') * 8 * 0.68).toBeLessThanOrEqual(196);
   });
 
   it('FNV-1a stable', () => {

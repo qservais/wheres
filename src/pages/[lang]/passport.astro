@@ -18,7 +18,8 @@ import Mascot from '../../components/Mascot.astro';
 import { evaluateBadges, listUserBadges } from '../../domain/badges';
 import { myRedemptions, myStickers } from '../../domain/shop';
 import { BADGE_STICKERS, CITY_COMPLETE_STICKERS, stickerById, stickerSrc, type StickerId } from '../../lib/stickers';
-import { getStamp } from '../../lib/visit-stamps';
+import { getStamp, topFontSize } from '../../lib/visit-stamps';
+import { stampFor } from '../../lib/city-stamps';
 import memberSeal from '../../../public/brand/stamps/identity-member.svg?raw';
 import { ledger } from '../../domain/woffees';
 import { cityReferenceCafeIds, listVisits } from '../../domain/collection';
@@ -65,8 +66,8 @@ const carnet = [...byCity.values()].map((c) => {
   const first = c.unknown ? undefined : c.dated.at(-1);
   return { ...c, first, discovered: c.cafes.size > 0, ref: ref?.size ? { current, target: ref.size } : undefined, complete: !!ref?.size && current === ref.size };
 }).sort((a, b) => Number(b.discovered) - Number(a.discovered) || a.name.localeCompare(b.name, 'fr'));
-const visaArt = (c: (typeof carnet)[number]) =>
-  `/brand/stamps/${c.slug === 'liege' ? (c.complete ? 'visa-liege-complete' : 'visa-liege-discovered') : 'visa-city-generic'}.svg`;
+// Timbre « Coffee Post » de la ville (même éligibilité qu'avant : un café au passeport suffit à la découvrir).
+const visaArt = (c: (typeof carnet)[number]) => stampFor(c.slug);
 const civil = (v: { visitedOn: string; retro: string | null }) => ({
   datetime: v.retro === 'month' ? v.visitedOn.slice(0, 7) : v.visitedOn,
   text: new Date(`${v.visitedOn}T12:00:00Z`).toLocaleDateString('fr-BE', { ...(v.retro === 'month' ? {} : { day: 'numeric' }), month: 'long', year: 'numeric', timeZone: 'UTC' }),
@@ -181,7 +182,7 @@ const plural = (n: number, one: string, many: string) => `${n} ${n > 1 ? many : 
           <h2 id="escale-t" class="h">Ma prochaine escale</h2>
           {escale ? (
             <div class="escale">
-              <img class="escale-stamp" src={visaArt(escale)} alt="" width="96" height="96" />
+              {(() => { const s = visaArt(escale); return <img class="escale-stamp" src={s.file} alt="" width={s.width} height={s.height} />; })()}
               <div class="escale-body">
                 <h3 class="escale-city">{escale.name}</h3>
                 {escale.ref
@@ -227,11 +228,16 @@ const plural = (n: number, one: string, many: string) => `${n} ${n > 1 ? many : 
                   const st = getStamp({ cafeId: v.cafeId, visitId: v.id, localDate: v.retro === 'unknown' ? null : v.visitedOn, precision: v.retro === 'month' ? 'month' : 'day' });
                   return (
                     <li>
-                      <div class="vstamp" style={`--tilt:${st.tilt}deg;--ink-c:${st.ink}`}>
-                        <img src={st.file} alt="" width="240" height="140" loading="lazy" />
+                      <div class="vstamp" style={`--tilt:${st.tilt}deg`}>
+                        <img src={st.file} alt="" width="320" height="184" loading="lazy" />
+                        {/* Date réelle posée sur le cadre (repères du manifest : x 160, lignes 84 et 117) ; le texte reste net, sans grain. */}
+                        <svg class="vdate" viewBox="0 0 320 184" aria-hidden="true" fill={st.ink}>
+                          <text x="160" y="84" text-anchor="middle" font-size={topFontSize(st.top)}>{st.top}</text>
+                          <text x="160" y="117" text-anchor="middle" font-size="29">{st.bottom}</text>
+                        </svg>
                         {st.dateTime
-                          ? <time class="vdate" datetime={st.dateTime}><span>{st.top}</span> <span>{st.bottom}</span></time>
-                          : <span class="vdate"><span>{st.top}</span> <span>{st.bottom}</span></span>}
+                          ? <time class="visually-hidden" datetime={st.dateTime}>{st.label}</time>
+                          : <span class="visually-hidden">{st.label}</span>}
                       </div>
                       <div class="v-body">
                         <a class="v-name" href={`/${lang}/${v.countrySlug}/${v.citySlug}/${v.cafeSlug}/`}>{v.cafeName}</a>
@@ -351,11 +357,15 @@ const plural = (n: number, one: string, many: string) => `${n} ${n > 1 ? many : 
             {carnet.map((c) => (
               <li class:list={['visa', { locked: !c.discovered }]}>
                 <div class="visa-head">
-                  <img class="visa-stamp" src={visaArt(c)} alt="" width="96" height="96" loading="lazy" />
+                  {(() => {
+                    const s = visaArt(c);
+                    const img = <img class="visa-stamp" src={s.file} alt="" width={s.width} height={s.height} loading="lazy" />;
+                    return c.discovered ? <a class="visa-zoom" href={s.file} aria-label={`Voir le timbre de ${c.name} en grand`}>{img}</a> : img;
+                  })()}
                   <div class="visa-id">
                     <p class="visa-country">{c.country}</p>
                     <h3 class="visa-city">{c.name}</h3>
-                    <p class="visa-state">{c.complete ? 'Ville complétée' : c.discovered ? 'Ville découverte' : 'Pas encore visitée'}</p>
+                    <p class="visa-state">{c.complete ? 'Ville complétée' : c.discovered ? 'Ville découverte' : 'À découvrir'}</p>
                     {c.first && (() => { const d = civil(c.first); return <p class="visa-date">Premier passage : <time datetime={d.datetime}>{d.text}</time></p>; })()}
                   </div>
                 </div>
@@ -530,13 +540,13 @@ const plural = (n: number, one: string, many: string) => `${n} ${n > 1 ? many : 
 
   /* Prochaine escale : vrai cachet de visa, progression réelle, lien vers la ville. */
   .escale { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: var(--s-4); align-items: center; padding: var(--s-4); border: 1px solid var(--ink); background: var(--paper-hi); }
-  .escale-stamp { width: 6rem; height: auto; rotate: -4deg; }
+  .escale-stamp { width: 8rem; height: auto; max-height: 9rem; object-fit: contain; rotate: -2deg; }
   .escale-body { display: grid; gap: var(--s-2); min-width: 0; }
   .escale-city { margin: 0; font: var(--display-weight) clamp(1.5rem, 1.25rem + 1vw, 2rem)/1 var(--font-display); letter-spacing: var(--display-tracking); text-transform: uppercase; color: var(--ink); overflow-wrap: anywhere; }
   .escale .go { width: 100%; }
   @media (max-width: 359px) {
     .escale { grid-template-columns: minmax(0, 1fr); }
-    .escale-stamp { width: 4.5rem; }
+    .escale-stamp { width: 7rem; }
   }
 
   .scc { display: grid; gap: var(--s-3); margin-top: var(--s-6); padding-top: var(--s-4); border-top: 2px dashed var(--cobalt); }
@@ -557,10 +567,9 @@ const plural = (n: number, one: string, many: string) => `${n} ${n > 1 ? many : 
   .month-t { margin: 0; padding-bottom: var(--s-1); font: 800 var(--fs-xs)/1.2 var(--font-ui); letter-spacing: .12em; text-transform: uppercase; color: var(--ink); }
   .visits { list-style: none; margin: 0; padding: 0; }
   .visits li { display: grid; grid-template-columns: 8.5rem minmax(0, 1fr); gap: var(--s-3); align-items: center; padding-block: var(--s-4); border-top: 1px dashed color-mix(in oklab, var(--cobalt) 50%, transparent); }
-  .vstamp { position: relative; width: 8.5rem; aspect-ratio: 240 / 140; rotate: var(--tilt); color: var(--ink-c); mix-blend-mode: multiply; }
+  .vstamp { position: relative; width: 8.5rem; aspect-ratio: 320 / 184; rotate: var(--tilt); mix-blend-mode: multiply; }
   .vstamp img { display: block; width: 100%; height: auto; }
-  .vdate { position: absolute; inset: 0; display: flex; flex-direction: column; justify-content: center; align-items: center; text-align: center; font: 800 1rem/1.05 var(--font-ui); letter-spacing: .02em; }
-  .vdate > span + span { font-size: .875rem; }
+  .vdate { position: absolute; inset: 0; width: 100%; height: 100%; font-family: var(--font-ui); font-weight: 800; }
   .v-body { display: grid; gap: var(--s-1); justify-items: start; min-width: 0; }
   .v-name { font: var(--display-weight) 1.25rem/1.05 var(--font-display); text-transform: uppercase; text-decoration: none; color: var(--ink); min-height: 24px; overflow-wrap: anywhere; }
   .v-name:hover { text-decoration: underline; text-decoration-thickness: 2px; }
@@ -599,11 +608,14 @@ const plural = (n: number, one: string, many: string) => `${n} ${n > 1 ? many : 
   .bal { width: 3.2rem; font-weight: 600; font-family: var(--font-type); }
 
   /* Visas : une carte par ville (cachet, nom, état, progression, lien), puis les stickers de quartier. */
-  .visas { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--s-4); }
+  .visas { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--s-4); grid-template-columns: repeat(auto-fill, minmax(min(100%, 20rem), 1fr)); }
+  .visa-zoom { display: block; line-height: 0; }
+  .visa-zoom:focus-visible { outline: 2px solid var(--cobalt); outline-offset: 4px; }
   .visa { display: grid; gap: var(--s-3); padding: var(--s-4); background: var(--paper-hi); border: 1px solid var(--ink); }
   .visa-head { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: var(--s-3); align-items: center; }
-  .visa-stamp { width: 6rem; height: auto; rotate: -4deg; }
-  .locked .visa-stamp { opacity: .18; filter: grayscale(1); rotate: 0deg; }
+  /* Timbre dentelé : jamais recadré ni étiré ; paysage ou portrait tient dans la même boîte. */
+  .visa-stamp { width: clamp(6.875rem, 30vw, 9.375rem); height: auto; max-height: 9.375rem; object-fit: contain; rotate: -2deg; }
+  .locked .visa-stamp { opacity: .4; filter: grayscale(1); rotate: 0deg; }
   .visa-id > * { margin: 0; }
   .visa-country { font: 700 var(--fs-xs)/1.2 var(--font-ui); letter-spacing: .12em; text-transform: uppercase; color: var(--ink); }
   .visa-city { font: var(--display-weight) clamp(1.5rem, 1.25rem + 1vw, 2rem)/1 var(--font-display); letter-spacing: var(--display-tracking); text-transform: uppercase; color: var(--ink); overflow-wrap: anywhere; }
