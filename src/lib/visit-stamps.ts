@@ -2,7 +2,7 @@
 // Cadre choisi par hash stable de l'id du café (repli : id de visite), jamais par nom, date, tri ou langue.
 
 const NAMES = ['01-oval', '02-ticket', '03-arch', '04-hex', '05-box', '06-scallop', '07-postcard', '08-pill', '09-rail', '10-flag'] as const;
-// Encres du manifest : le vert Cardamome n'est autorisé que dans ces cachets.
+// Encres du manifest : le vert n’est autorisé que dans ces cachets.
 const INKS = ['#A72E21', '#2044B8', '#1E4A37', '#2044B8', '#A72E21', '#1E4A37', '#2044B8', '#A72E21', '#1E4A37', '#2044B8'] as const;
 
 export interface VisitStamp {

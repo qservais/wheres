@@ -112,7 +112,7 @@ const homeCity = [...visitsByCity].sort((a, b) => b[1] - a[1])[0]?.[0] ?? 'Lièg
 const fnv = (str: string) => { let h = 2166136261; for (const ch of str) h = Math.imul(h ^ ch.charCodeAt(0), 16777619) >>> 0; return h; };
 // N° de membre : empreinte stable de l'id, qui ne permet pas de le retrouver.
 const memberNo = String(fnv(`membre:${user.id}`) % 1e8).padStart(8, '0').replace(/^(\d{4})/, '$1 ');
-// Cachet membre du kit, réencré en Cobalt : le vert Cardamome est réservé aux cachets du journal.
+// Cachet membre du kit, réencré en Cobalt : le vert est réservé aux cachets du journal.
 const memberSealSvg = memberSeal.replace(/(fill|stroke)="#(?!F5EDDA)[0-9A-F]{6}"/gi, '$1="#2044B8"').replace(/<title>[^<]*<\/title>/, '').replace(/ role="img" aria-label="[^"]*"/, ' aria-hidden="true"');
 const memberSince = new Date(user.createdAt).toLocaleDateString('fr-BE', { day: '2-digit', month: '2-digit', year: 'numeric', timeZone: 'Europe/Brussels' }).replace(/\//g, '.');
 const stickerCount = held.filter((b) => info[b.badgeId]).length;

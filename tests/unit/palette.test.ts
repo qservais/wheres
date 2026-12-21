@@ -26,18 +26,25 @@ const isGreen = (hex: string) => { const { hue, s } = hsl(hex); return hue >= 75
 // imposé par les règles de marque de Google ; ce n'est pas une couleur de la DA.
 const GOOGLE_LOGO = { file: '/src/pages/[lang]/connexion.astro', hex: '#34A853' };
 
+// Exception décidée par Quentin : le vert Cardamome reste l'encre de certains cachets du journal, et nulle part ailleurs.
+const STAMP_INK = '#1E4A37';
+const stampInkAllowed = (p: string) => p === '/src/lib/visit-stamps.ts' || p.startsWith('/public/brand/stamps/');
+
 describe('palette sans vert', () => {
   it('lit bien les sources', () => {
     expect(Object.keys(files).length).toBeGreaterThan(50);
   });
   it('aucun fichier ne contient le vert Cardamome ni son ancien alias', () => {
-    const hits = Object.entries(files).filter(([, src]) => GREEN.test(src)).map(([p]) => p);
+    const hits = Object.entries(files)
+      .filter(([p, src]) => GREEN.test(stampInkAllowed(p) ? src.replaceAll(new RegExp(STAMP_INK, 'gi'), '') : src))
+      .map(([p]) => p);
     expect(hits).toEqual([]);
   });
   it('aucune couleur verte, hors le logo Google de la connexion', () => {
     const hits = Object.entries(files).flatMap(([p, src]) =>
       (src.match(/#[0-9a-f]{6}\b|#[0-9a-f]{3}\b/gi) ?? [])
-        .filter((hex) => isGreen(hex) && !(p === GOOGLE_LOGO.file && hex.toUpperCase() === GOOGLE_LOGO.hex))
+        .filter((hex) => isGreen(hex) && !(p === GOOGLE_LOGO.file && hex.toUpperCase() === GOOGLE_LOGO.hex)
+          && !(stampInkAllowed(p) && hex.toUpperCase() === STAMP_INK))
         .map((hex) => `${p} ${hex}`));
     expect(hits).toEqual([]);
   });
