@@ -16,27 +16,31 @@ const ord = (n: number) => (n === 1 ? '1er' : `${n}e`);
 <section class="regulars wrap" aria-labelledby="hab-t">
   <SectionLabel id="hab-t" class="unveil" text="Les habitués" />
   {crown ? (
-    <a class="crown" href={`/fr/membres/${crown.handle}/`}>
-      <Icon name="crown" size={24} />
-      <span><small>Couronne du comptoir</small>{crown.handle}</span>
-      <b>{days(crown.days)}</b>
-    </a>
+    <Fragment>
+      {(() => { const Tag = crown.public ? 'a' : 'div'; return (
+        <Tag class="crown" href={crown.public ? `/fr/membres/${crown.handle}/` : undefined}>
+          <Icon name="crown" size={24} />
+          <span><small>Couronne du comptoir</small>{crown.handle}</span>
+          <b>{days(crown.days)}</b>
+        </Tag>
+      ); })()}
+    </Fragment>
   ) : (
     <p class="free">La Couronne du comptoir est à prendre : le membre qui confirme le plus de visites ici la porte.</p>
   )}
   {rows.length > 1 && (
     <ol class="rows">
       {rows.slice(1).map((r) => (
-        <li><span class="n">{r.rank}</span><a href={`/fr/membres/${r.handle}/`}>{r.handle}</a><span class="d">{days(r.days)}</span></li>
+        <li><span class="n">{r.rank}</span>{r.public ? <a href={`/fr/membres/${r.handle}/`}>{r.handle}</a> : <span class="h">{r.handle}</span>}<span class="d">{days(r.days)}</span></li>
       ))}
     </ol>
   )}
   {me && (
     <p class="me">
       {me.rank
-        ? <><strong>Toi : {days(me.days)}, {ord(me.rank)}{total > 1 || !me.profilePublic ? ` sur ${total + (me.profilePublic ? 0 : 1)}` : ''}</strong></>
+        ? <><strong>Toi : {days(me.days)}, {ord(me.rank)}{total > 1 || !me.listed ? ` sur ${total + (me.listed ? 0 : 1)}` : ''}</strong></>
         : <strong>Toi : aucune visite confirmée ici.</strong>}
-      {me.rank && !me.profilePublic && <> Ton profil est privé. <a href="/fr/profil/#public">Rends-le public</a> pour entrer au classement.</>}
+      {me.rank && !me.listed && <> Tu n'apparais pas ici. <a href="/fr/profil/#public">Coche « Apparaître au classement avec mon pseudo »</a> pour y entrer, même avec un profil privé.</>}
     </p>
   )}
   <p class="rule">Un jour de visite confirmée sur place = une visite. À égalité, le premier arrivé garde sa place.</p>
@@ -49,7 +53,8 @@ const ord = (n: number) => (n === 1 ? '1er' : `${n}e`);
   .crown span { display: grid; font: var(--display-weight) clamp(1.75rem, 1rem + 4vw, 2.5rem)/1 var(--font-display); text-transform: uppercase; overflow-wrap: break-word; text-wrap: balance; }
   .crown small { font: 700 var(--fs-xs)/1.4 var(--font-ui); text-transform: none; }
   .crown b { font-size: var(--fs-sm); }
-  .crown:hover span { text-decoration: underline; }
+  a.crown:hover span { text-decoration: underline; }
+  .rows .h { font-weight: 700; }
   .free { margin: 0; padding: var(--s-4); border: 1px dashed var(--ink); font-size: var(--fs-sm); }
   .rows { list-style: none; padding: 0; margin: 0; border-top: var(--rule); }
   .rows li { display: grid; grid-template-columns: 2rem 1fr auto; gap: var(--s-3); align-items: center; min-height: 48px; border-bottom: var(--rule); font-variant-numeric: tabular-nums; }

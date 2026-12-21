@@ -195,7 +195,7 @@ const u = (p: string) => `/${lang}/${p}`;
         <label class="switch" id="classement">
           <input type="checkbox" name="rankingOptIn" value="on" role="switch" checked={pub?.rankingOptIn} />
           <span class="track" aria-hidden="true"></span>
-          <span><strong>Apparaître au classement avec mon pseudo</strong> <span class="state" aria-hidden="true"><span class="on">· activé</span><span class="off">· désactivé</span></span><br />Au classement, on voit seulement ton pseudo, ton rang, ton nombre de cafés confirmés et tes woffees. Ça marche aussi avec un profil privé : ta page membre reste fermée.</span>
+          <span><strong>Apparaître au classement avec mon pseudo</strong> <span class="state" aria-hidden="true"><span class="on">· activé</span><span class="off">· désactivé</span></span><br />Au classement, on voit seulement ton pseudo, ton rang, ton nombre de cafés confirmés et tes woffees ; chez les habitués d'un café, ton pseudo et tes visites confirmées là-bas. Ça marche aussi avec un profil privé : ta page membre reste fermée.</span>
         </label>
         {pub?.profilePublic && pub.handle && (
           <a class="btn btn-ghost see" href={u(`membres/${pub.handle}/`)}>Voir ma page publique<Icon name="arrow-up-right" size={20} /></a>

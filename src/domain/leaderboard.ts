@@ -94,26 +94,28 @@ export async function rankOf(db: Db, userId: string, { cityId }: { cityId?: stri
 
 // ── Les habitués d'un café (segments façon Strava) ───────────────────────────
 
-export interface RegularRow { rank: number; handle: string; days: number }
+export interface RegularRow { rank: number; handle: string; days: number; public: boolean }
 
 /**
  * Habitués d'un café : jours distincts de visite confirmée, à égalité le premier arrivé à ce nombre
- * (dernier jour le plus ancien, puis saisie la plus ancienne). Seuls les profils publics avec pseudo sont classés ;
- * `me` donne le rang qu'aurait le membre parmi eux, même privé. Le n°1 porte la Couronne du comptoir.
+ * (dernier jour le plus ancien, puis saisie la plus ancienne). Sont classés les membres avec pseudo qui ont
+ * un profil public OU qui participent au classement (profil privé accepté) ; seul un profil public est lié.
+ * `me` donne le rang qu'aurait le membre parmi eux, même non listé. Le n°1 porte la Couronne du comptoir.
  */
 export async function cafeRegulars(db: Db, cafeId: string, { userId, limit = 10 }: { userId?: string; limit?: number } = {}) {
-  const all = await db.all<{ id: string; handle: string | null; pub: number; days: number }>(sql`
-    SELECT u.id, u.handle, u.profile_public AS pub, COUNT(DISTINCT v.visited_on) AS days
+  const all = await db.all<{ id: string; handle: string | null; pub: number; opt: number; days: number }>(sql`
+    SELECT u.id, u.handle, u.profile_public AS pub, u.ranking_opt_in AS opt, COUNT(DISTINCT v.visited_on) AS days
     FROM visits v JOIN "user" u ON u.id = v.user_id
     WHERE v.cafe_id = ${cafeId} AND v.confirmation = 'confirmed'
     GROUP BY u.id ORDER BY days DESC, MAX(v.visited_on) ASC, MAX(v.created_at) ASC, u.id`);
-  const ranked = all.filter((r) => r.pub && r.handle);
-  const rows: RegularRow[] = ranked.slice(0, limit).map((r, i) => ({ rank: i + 1, handle: r.handle!, days: r.days }));
+  const listed = (r: (typeof all)[number]) => !!r.handle && (!!r.pub || !!r.opt);
+  const ranked = all.filter(listed);
+  const rows: RegularRow[] = ranked.slice(0, limit).map((r, i) => ({ rank: i + 1, handle: r.handle!, days: r.days, public: !!r.pub }));
   const mine = userId ? all.find((r) => r.id === userId) : undefined;
   const me = !userId ? null : mine
-    ? { rank: all.filter((r) => (r.pub && r.handle) || r.id === userId).indexOf(mine) + 1, days: mine.days, profilePublic: !!(mine.pub && mine.handle) }
-    : { rank: null, days: 0, profilePublic: false };
-  return { rows, total: ranked.length, crown: ranked[0] ? { userId: ranked[0].id, handle: ranked[0].handle!, days: ranked[0].days } : null, me };
+    ? { rank: all.filter((r) => listed(r) || r.id === userId).indexOf(mine) + 1, days: mine.days, listed: listed(mine) }
+    : { rank: null, days: 0, listed: false };
+  return { rows, total: ranked.length, crown: ranked[0] ? { userId: ranked[0].id, handle: ranked[0].handle!, days: ranked[0].days, public: !!ranked[0].pub } : null, me };
 }
 
 /** Crédite la Couronne du comptoir à son détenteur actuel (+20 une seule fois par café et par membre). Renvoie le gain. */
@@ -122,7 +124,7 @@ export async function awardCrown(db: Db, cafeId: string): Promise<{ userId: stri
   return crown ? { userId: crown.userId, woffees: await credit(db, crown.userId, WOFFEE_RULES.crown, 'crown', `crown:${cafeId}`) } : null;
 }
 
-/** Cafés dont le membre détient la couronne (profil public). */
+/** Cafés dont le membre détient la couronne. */
 export async function crownsOf(db: Db, userId: string) {
   const mine = await db.selectDistinct({ id: cafes.id, name: cafes.name, slug: cafes.slug, citySlug: cities.slug })
     .from(visits).innerJoin(cafes, eq(cafes.id, visits.cafeId)).innerJoin(cities, eq(cities.id, cafes.cityId))

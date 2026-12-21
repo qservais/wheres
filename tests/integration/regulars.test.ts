@@ -25,20 +25,30 @@ describe('les habitués d’un café', () => {
     await visit('ana', 2); await visit('ana', 3); // 2 jours atteints le 3, avant bob (le 5)
     await visit('cleo', 4);
     const r = await cafeRegulars(db, 'k1');
-    expect(r.rows).toEqual([{ rank: 1, handle: 'ana', days: 2 }, { rank: 2, handle: 'bob', days: 2 }, { rank: 3, handle: 'cleo', days: 1 }]);
+    expect(r.rows).toEqual([{ rank: 1, handle: 'ana', days: 2, public: true }, { rank: 2, handle: 'bob', days: 2, public: true }, { rank: 3, handle: 'cleo', days: 1, public: true }]);
     expect(r.crown?.handle).toBe('ana');
   });
 
-  it('visites déclarées exclues, profils privés exclus mais « Vous » classé', async () => {
+  it('visites déclarées exclues, profils privés non participants exclus mais « Toi » classé', async () => {
     await visit('ana', 1, false); await visit('ana', 2, false); await visit('ana', 3, false);
     await visit('bob', 1);
     await visit('dan', 1); await visit('dan', 2);
     await db.update(s.user).set({ profilePublic: false }).where(eq(s.user.id, 'dan'));
     const r = await cafeRegulars(db, 'k1', { userId: 'dan' });
     expect(r.rows.map((x) => x.handle)).toEqual(['bob']);
-    expect(r.me).toEqual({ rank: 1, days: 2, profilePublic: false });
+    expect(r.me).toEqual({ rank: 1, days: 2, listed: false });
     expect(r.crown?.handle).toBe('bob'); // un profil privé ne prend pas la couronne
-    expect((await cafeRegulars(db, 'k1', { userId: 'ana' })).me).toEqual({ rank: null, days: 0, profilePublic: false });
+    expect((await cafeRegulars(db, 'k1', { userId: 'ana' })).me).toEqual({ rank: null, days: 0, listed: false });
+  });
+
+  it('profil privé qui participe au classement : listé et couronné, sans lien vers son profil', async () => {
+    await visit('bob', 1);
+    await visit('dan', 1); await visit('dan', 2);
+    await db.update(s.user).set({ profilePublic: false, rankingOptIn: true }).where(eq(s.user.id, 'dan'));
+    const r = await cafeRegulars(db, 'k1', { userId: 'dan' });
+    expect(r.rows).toEqual([{ rank: 1, handle: 'dan', days: 2, public: false }, { rank: 2, handle: 'bob', days: 1, public: true }]);
+    expect(r.crown).toMatchObject({ handle: 'dan', public: false });
+    expect(r.me).toEqual({ rank: 1, days: 2, listed: true });
   });
 
   it('couronne : +20 une seule fois par café, jamais reprise', async () => {
