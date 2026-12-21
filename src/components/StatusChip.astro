@@ -1,0 +1,22 @@
+---
+// Statut métier d'une visite ou d'une adresse : pictogramme + texte, jamais la couleur seule.
+// Le statut vient de la donnée stockée (visits.confirmation, souvenir, favori) ; le rendu ne le déduit jamais.
+export type VisitStatus = 'declared' | 'confirmed' | 'souvenir' | 'saved' | 'not-visited' | 'private';
+const LABELS: Record<VisitStatus, string> = {
+  declared: 'Déclarée', confirmed: 'Confirmée', souvenir: 'Souvenir', saved: 'À visiter', 'not-visited': 'Pas encore visité', private: 'Privé',
+};
+interface Props { status: VisitStatus; label?: string }
+const { status, label = LABELS[status] } = Astro.props;
+---
+<span class={`status-chip is-${status}`}><img src={`/brand/status/${status}.svg`} alt="" width="18" height="18" />{label}</span>
+
+<style>
+  .status-chip {
+    display: inline-flex; align-items: center; gap: 6px; padding: 4px 8px; border: 1px solid currentColor;
+    font: 700 var(--fs-sm)/1.25 var(--font-ui); color: var(--ink); white-space: nowrap;
+  }
+  .status-chip img { width: 18px; height: 18px; }
+  /* Pas de vert hors des cachets : confirmé = aplat Miel, encre cobalt (comme .state-ok). */
+  .is-confirmed { background: var(--miel); }
+  .is-souvenir { color: #A72E21; border-style: dashed; }
+</style>

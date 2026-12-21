@@ -1,0 +1,21 @@
+---
+// Progression accessible et libellée (vrai <progress>) : même composant pour visas, fiche café et profil.
+interface Props { label: string; value: number; max: number; hint?: string }
+const { label, value, max, hint } = Astro.props;
+const id = `pg-${Math.random().toString(36).slice(2, 8)}`;
+---
+<div class="progress">
+  <div class="pg-label"><span id={id}>{label}</span><span>{value} / {max}</span></div>
+  <progress aria-labelledby={id} max={max} value={value}>{value} / {max}</progress>
+  {hint && <p class="pg-hint">{hint}</p>}
+</div>
+
+<style>
+  .progress { display: grid; gap: 8px; }
+  .pg-label { display: flex; gap: 10px; justify-content: space-between; font: 700 var(--fs-sm)/1.3 var(--font-ui); color: var(--ink); }
+  progress { width: 100%; height: 12px; appearance: none; border: var(--rule); border-radius: 0; background: var(--paper-hi, var(--paper)); color: var(--ink); }
+  progress::-webkit-progress-bar { background: var(--paper-hi, var(--paper)); }
+  progress::-webkit-progress-value { background: var(--ink); }
+  progress::-moz-progress-bar { background: var(--ink); }
+  .pg-hint { margin: 0; font: 400 var(--fs-sm)/1.4 var(--font-ui); }
+</style>

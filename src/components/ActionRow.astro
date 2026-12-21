@@ -1,0 +1,39 @@
+---
+// Ligne d'action du kit d'harmonisation : un lien (destination) ou un bouton (action), jamais un div cliquable.
+// Zone entière ≥ 44 px : icône du kit, titre, description courte optionnelle, chevron.
+import Icon, { type IconName } from './Icon.astro';
+
+interface Props {
+  icon: IconName;
+  title: string;
+  desc?: string;
+  /** Avec href : lien. Sans href : bouton (type button), le reste des attributs passe dessus (data-*, form…). */
+  href?: string;
+  external?: boolean;
+  [key: string]: unknown;
+}
+const { icon, title, desc, href, external = false, class: cls, ...rest } = Astro.props;
+const Tag = href ? 'a' : 'button';
+const ext = href && external ? { target: '_blank', rel: 'noopener' } : {};
+---
+<Tag class:list={['action-row', cls]} href={href} type={href ? undefined : 'button'} {...ext} {...rest}>
+  <span class="ar-icon"><Icon name={icon} size={20} /></span>
+  <span class="ar-copy"><strong>{title}</strong>{desc && <small>{desc}</small>}</span>
+  <Icon name={external ? 'arrow-up-right' : 'chevron-right'} size={20} />
+</Tag>
+
+<style>
+  .action-row {
+    display: flex; align-items: center; gap: 12px; width: 100%; min-height: 48px; padding: 12px 0;
+    color: var(--ink); text-decoration: none; text-align: start; font: inherit;
+    background: none; border: 0; border-bottom: 1px solid color-mix(in oklab, var(--ink) 23%, transparent); cursor: pointer;
+  }
+  .ar-icon { display: grid; place-items: center; flex: none; width: 40px; height: 40px; border: var(--rule); background: var(--paper-hi, var(--paper)); }
+  .ar-copy { flex: 1; min-width: 0; }
+  .ar-copy strong, .ar-copy small { display: block; overflow-wrap: anywhere; }
+  .ar-copy strong { font: 700 var(--fs-md, 1rem)/1.28 var(--font-ui); }
+  .ar-copy small { margin-top: 3px; font: 400 var(--fs-sm)/1.4 var(--font-ui); color: var(--espresso, #1B1714); }
+  .action-row:hover strong { text-decoration: underline; text-underline-offset: .2em; }
+  .action-row:active { scale: .99; }
+  @media (max-width: 350px) { .action-row { gap: 8px; } }
+</style>
