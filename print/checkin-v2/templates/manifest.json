@@ -1,0 +1,63 @@
+{
+  "version": 2,
+  "coordinateUnits": "10 units/mm",
+  "qrColor": "#000000",
+  "qrBackground": "#FFFFFF",
+  "quietZoneModules": 4,
+  "templates": [
+    {
+      "id": "vitrine",
+      "widthMm": 110,
+      "heightMm": 110,
+      "viewBox": [
+        0,
+        0,
+        1100,
+        1100
+      ],
+      "cutPath": "M550 0A550 550 0 1 1 550 1100A550 550 0 1 1 550 0Z",
+      "qrSlot": {
+        "x": 305,
+        "y": 357,
+        "size": 490,
+        "physicalMm": 49
+      },
+      "cafeName": {
+        "x": 550,
+        "baselineY": 955,
+        "maxWidth": 700,
+        "fontSize": 54,
+        "minFontSize": 32,
+        "color": "#F5C232"
+      },
+      "file": "templates/vitrine.svg"
+    },
+    {
+      "id": "comptoir",
+      "widthMm": 90,
+      "heightMm": 98,
+      "viewBox": [
+        0,
+        0,
+        900,
+        980
+      ],
+      "cutPath": "M 105 27 Q 169 6 246 18 L 718 7 Q 790 5 815 54 L 863 126 Q 887 172 879 230 L 866 334 Q 900 392 887 454 L 875 557 Q 899 627 868 690 L 846 757 Q 877 808 862 867 Q 851 928 775 950 L 203 974 Q 128 978 81 941 L 39 900 Q 8 866 16 813 L 26 726 Q 0 677 14 613 L 26 491 Q 3 437 17 386 L 36 306 Q 8 250 30 180 L 48 104 Q 65 54 105 27 Z",
+      "qrSlot": {
+        "x": 63,
+        "y": 330,
+        "size": 445,
+        "physicalMm": 44.5
+      },
+      "cafeName": {
+        "x": 449,
+        "baselineY": 852,
+        "maxWidth": 690,
+        "fontSize": 51,
+        "minFontSize": 29,
+        "color": "#1B1714"
+      },
+      "file": "templates/comptoir.svg"
+    }
+  ]
+}
