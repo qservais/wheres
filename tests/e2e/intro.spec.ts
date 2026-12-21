@@ -12,7 +12,7 @@ const seed = (p: Page, lastShown: number) => p.addInitScript((t) => {
   localStorage.setItem('wc:intro:v1:last-shown', String(t));
 }, lastShown);
 /** Les SVG en cache, comme pour un visiteur dont le navigateur les a déjà : le budget de 120 ms se joue sur le décodage. */
-const warm = async (p: Page) => { await p.goto('/fr/explore/'); await p.evaluate(() => Promise.all(['/brand/mascots/02-explore.svg', '/brand/logos/logo-primary-inverse.svg', '/brand/stickers/31-tour-liege.svg', '/brand/stickers/01-first-sip.svg', '/brand/stickers/10-coffee-traveller.svg', '/brand/stickers/14-cafe-dabord.svg', '/brand/stickers/22-pepites.svg', '/brand/logos/mark-w-question.svg', '/brand/logos/mark-w-question-crema.svg', '/brand/mascots/07-check-in.svg', '/brand/stickers/12-tamponne.svg'].map((u) => fetch(u)))); };
+const warm = async (p: Page) => { await p.goto('/fr/explore/'); await p.evaluate(() => Promise.all(['/brand/motion/walk-sprite.svg', '/brand/motion/stamp-sprite.svg', '/brand/logos/logo-primary-inverse.svg', '/brand/stickers/31-tour-liege.svg', '/brand/stickers/01-first-sip.svg', '/brand/stickers/10-coffee-traveller.svg', '/brand/stickers/14-cafe-dabord.svg', '/brand/stickers/22-pepites.svg', '/brand/logos/mark-w-question.svg', '/brand/logos/mark-w-question-crema.svg', '/brand/stickers/12-tamponne.svg'].map((u) => fetch(u)))); };
 // L'accueil ouvert « directement » : sans référent du site (la page explore préchauffe le cache mais ne doit pas compter).
 const openHome = (p: Page) => p.goto('/fr/', { referer: '' });
 

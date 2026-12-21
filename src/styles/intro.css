@@ -5,6 +5,10 @@
    The host supplies the viewport; no hiding/locking the real document. */
 .wc-intro{--crema:var(--paper,#F5EDDA);position:absolute;inset:0;isolation:isolate;overflow:hidden;container-type:size;z-index:20;display:block;background:transparent;overflow:clip;touch-action:manipulation}
 .wc-intro[hidden]{display:none}
+/* Motion V2 : planches SVG décodées (marche 9 cases, tampon 4 cases), sans vidéo ; seul le wrapper sort. */
+.wc-intro{transform-origin:center top;will-change:transform}
+.wc-intro__walk{background-repeat:no-repeat;background-size:900% 100%;background-position:0 0;will-change:transform,background-position}
+.wc-intro__stamp-motion{background-repeat:no-repeat;background-size:400% 100%;background-position:0 0;flex-shrink:0}
 .wc-intro *{box-sizing:border-box}
 .wc-intro__stage{position:absolute;inset:0;overflow:hidden;isolation:isolate;background:var(--crema);transform-origin:center top;will-change:transform,opacity}
 .wc-intro__paper{position:absolute;inset:0;pointer-events:none;background-color:var(--crema);background-image:radial-gradient(var(--cobalt) .48px,transparent .6px);background-size:8px 8px;opacity:.10}

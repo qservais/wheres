@@ -20,11 +20,10 @@ const LABELS: Partial<Record<Lang, IntroLabels>> = {
 };
 const CITY_STICKERS: Record<string, string> = { liege: '/brand/stickers/31-tour-liege.svg' };
 const labels = LABELS[lang];
-// Assets officiels du dépôt (aucun doublon) ; seul le monogramme Crema vient du kit.
+// Assets officiels du dépôt (aucun doublon) ; le monogramme Crema et les planches de marche et de tampon viennent du kit motion.
 const assets: IntroAssets = {
-  explorer: '/brand/mascots/02-explore.svg',
-  success: '/brand/mascots/07-check-in.svg',
-  celebrate: '/brand/mascots/22-celebrate.svg',
+  walk: '/brand/motion/walk-sprite.svg',
+  stamp: '/brand/motion/stamp-sprite.svg',
   logo: '/brand/logos/logo-primary-inverse.svg',
   mark: '/brand/logos/mark-w-question-crema.svg',
   blueMark: '/brand/logos/mark-w-question.svg',
@@ -38,8 +37,8 @@ const assets: IntroAssets = {
 // Rejouable à la main en développement seulement (`?intro=first|return|special`), jamais en production.
 const preview = import.meta.env.DEV ? Astro.url.searchParams.get('intro') : null;
 const required = {
-  first: [assets.explorer, assets.blueMark, assets.firstsip, assets.traveller, assets.coffee, assets.pepites, assets.logo, ...(assets.city ? [assets.city] : [])],
-  return: [assets.mark, assets.success, assets.tampon],
+  first: [assets.walk, assets.blueMark, assets.firstsip, assets.traveller, assets.coffee, assets.pepites, assets.logo, ...(assets.city ? [assets.city] : [])],
+  return: [assets.mark, assets.stamp, assets.tampon],
 };
 ---
 {labels && (
@@ -75,7 +74,7 @@ const required = {
           var evs = ['pointerdown', 'keydown', 'wheel', 'touchstart', 'scroll'];
           evs.forEach(function (e) { addEventListener(e, touch, { capture: true, passive: true }); });
           g.off = function () { evs.forEach(function (e) { removeEventListener(e, touch, { capture: true }); }); };
-          var list = mode === 'return' ? required.return : mode === 'special' ? [assets.celebrate].concat(required.first.slice(1)) : required.first;
+          var list = mode === 'return' ? required.return : required.first;
           list.forEach(function (u) { var l = document.createElement('link'); l.rel = 'preload'; l.as = 'image'; l.href = u; l.setAttribute('fetchpriority', 'low'); document.head.appendChild(l); });
           window.__wcIntro = g;
         } catch (e) { /* stockage refusé ou API absente : pas d'intro */ }
