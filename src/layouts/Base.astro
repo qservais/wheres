@@ -105,7 +105,7 @@ const og = new URL(ogImage ?? '/brand/og-default.png', Astro.site).href; // repl
         const b = slot.querySelector('button')!;
         b.setAttribute('aria-pressed', String(liked));
         b.querySelector('[data-n]')!.textContent = String(n);
-        b.setAttribute('aria-label', `${liked ? 'Ne plus aimer' : 'Aimer'} ${slot.dataset.cafeName ?? 'ce café'} (${n} j'aime)`);
+        b.setAttribute('aria-label', liked ? `Retirer mon like de ${slot.dataset.cafeName ?? 'ce café'} (${n} j'aime)` : `Aimer ${slot.dataset.cafeName ?? 'ce café'} (${n} j'aime)`);
       };
       if (slots.length) {
         const ids = [...new Set(slots.map((s) => s.dataset.cafeId!))];

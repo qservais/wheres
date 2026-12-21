@@ -1104,21 +1104,13 @@
  ],
  "balio-cafe-hors-chateau": [
   {
-   "n": 1,
-   "r2_key": "cafes/01MA9N5CG01MHFAWSNB4A8MYF9/1.webp",
-   "source_url": "https://www.instagram.com/p/Daw28c4Nxt8/",
-   "author": "@balio.cafe",
-   "platform": "Instagram",
-   "retrieved_at": "2026-12-20",
-   "cover": true
-  },
-  {
    "n": 2,
    "r2_key": "cafes/01MA9N5CG01MHFAWSNB4A8MYF9/2.webp",
    "source_url": "https://www.instagram.com/p/DcneKp7NjcE/",
    "author": "@balio.cafe",
    "platform": "Instagram",
-   "retrieved_at": "2026-12-20"
+   "retrieved_at": "2026-12-20",
+   "cover": true
   },
   {
    "n": 3,
