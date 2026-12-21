@@ -87,7 +87,7 @@ const og = new URL(ogImage ?? '/brand/og-default.png', Astro.site).href; // repl
       </nav>
       {user && (
         <span class="woffees" data-woffee-slot>
-          <a href={`/${lang}/passport/#woffees`} aria-label={`${woffees} woffees, voir mon solde`}>
+          <a href={`/${lang}/boutique/`} aria-label={`${woffees} woffees, ouvrir la boutique`} aria-current={path.startsWith(`/${lang}/boutique/`) ? 'page' : undefined}>
             <Icon name="bean" size={16} /><span data-woffee-balance>{woffees}</span>
           </a>
         </span>
@@ -211,7 +211,8 @@ const og = new URL(ogImage ?? '/brand/og-default.png', Astro.site).href; // repl
   .top-nav a.icon-link:active { scale: .96; }
   .top-nav a:last-child { padding-right: 0; }
   .top-nav a[aria-current='page'] { background: var(--ink); color: var(--paper); text-decoration: none; }
-  .top-nav a.icon-link[aria-current='page'] { border-radius: 999px; }
+  /* Actif : disque de 40 px dessiné au centre de la cible, il tient dans l'en-tête (la cible fait 44 × 52). */
+  .top-nav a.icon-link[aria-current='page'] { background: radial-gradient(circle 20px at center, var(--ink) 19.5px, transparent 20px); }
   .woffees a {
     display: inline-flex; align-items: center; gap: 6px; min-height: var(--tap); padding: 0 12px; margin-left: var(--s-1);
     /* Cible de 44 px, pastille dessinée sur 36 px : elle tient dans les 40 px de l'en-tête au défilement. */
