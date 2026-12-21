@@ -75,8 +75,7 @@ const sourceLabel = (t: string) => t.replace(/\s*\(.*\)$/, '').replace('openstre
               <figure>
                 <img src={photoUrl(ph)} alt={ph.alt} width="1200" height="1500" decoding="async"
                   loading={i === 0 ? 'eager' : 'lazy'} fetchpriority={i === 0 ? 'high' : undefined}
-                  class={i === 0 ? 'cover' : undefined}
-                  style={i === 0 ? `view-transition-name: cafe-${cafe.slug}` : undefined} />
+                  class={i === 0 ? 'cover' : undefined} />
                 {cafe.photos.length > 1 && <span class="count" aria-hidden="true">{i + 1}/{cafe.photos.length}</span>}
               </figure>
             </li>
@@ -84,14 +83,14 @@ const sourceLabel = (t: string) => t.replace(/\s*\(.*\)$/, '').replace('openstre
         </ul>
       </section>
     ) : (
-      <div class:list={['hero-fallback', tone]} aria-hidden="true" style={`view-transition-name: cafe-${cafe.slug}`}><span>{keepHyphens(display.main)}</span></div>
+      <div class:list={['hero-fallback', tone]} aria-hidden="true"><span>{keepHyphens(display.main)}</span></div>
     )}
 
     <div class="sheet">
       <a class="back wrap" href={cityPath}><Icon name="arrow-left" size={16} />Tous les cafés de {city.nameFr}</a>
 
       <header class="head wrap">
-        <h1 style={`view-transition-name: cafe-name-${cafe.slug}`}>{keepHyphens(display.main)}{display.branch && <span class="visually-hidden"> ({display.branch})</span>}</h1>
+        <h1>{keepHyphens(display.main)}{display.branch && <span class="visually-hidden"> ({display.branch})</span>}</h1>
         {display.branch && <p class="branch" aria-hidden="true">{display.branch}</p>}
         <span class="like" data-like-slot data-cafe-id={cafe.id} data-cafe-name={cafe.name}></span>
         {margin && <p class="h-note" aria-hidden="true"><Scribble kind="arrow-left" class="h-arrow" delay={0.5} /><span class="hand">{margin}</span></p>}
@@ -194,7 +193,7 @@ const sourceLabel = (t: string) => t.replace(/\s*\(.*\)$/, '').replace('openstre
   /* Révélation par masque de la couverture, sauf si elle arrive d'une carte par View Transition.
      Le masque part déjà ouvert aux deux tiers : la première image peinte reste le LCP. */
   @keyframes cover-in { from { clip-path: inset(0 0 34% 0); } }
-  :global(html:not([data-vt])) .cover, :global(html:not([data-vt])) .hero-fallback { animation: cover-in .7s var(--ease-out) both; }
+  .cover, .hero-fallback { animation: cover-in .7s var(--ease-out) both; }
   .count { position: absolute; top: var(--s-3); right: var(--s-3); padding: 4px 8px; background: var(--paper); color: var(--ink); font: 700 var(--fs-xs)/1 var(--font-ui); font-variant-numeric: tabular-nums; }
 
   .hero-fallback { display: flex; align-items: flex-end; min-height: 16rem; max-height: 44svh; padding: var(--gutter); border-bottom: var(--rule); }
