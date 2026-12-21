@@ -4,6 +4,7 @@ import type { Db } from '../db/client';
 import { cafes, cities, collectionItems, collections, reviews, userBadges, visits } from '../db/schema';
 import { fold } from './cafes';
 import { credit, WOFFEE_RULES } from './woffees';
+import { evaluateSecrets } from './secret-stickers';
 
 /**
  * Règles v3 (v1 : transversaux + Local Legend sur toutes visites ; v2 : paliers, quartiers, thèmes ; v3 : bienvenue,
@@ -200,6 +201,7 @@ export async function evaluateBadges(db: Db, userId: string, now = new Date()): 
       .values(newly.map((badgeId) => ({ userId, badgeId, ruleVersion: BADGE_RULES.version, awardedAt: now })))
       .onConflictDoNothing();
     for (const id of newly) if (!BADGE_RULES.noWoffees.includes(id)) woffees += await credit(db, userId, WOFFEE_RULES.badge, 'badge', id);
+    if (newly.length >= 2) await evaluateSecrets(db, userId, now); // Jackpot ! : plusieurs classiques d'un même événement
   }
   return { awarded: [...before, ...newly], newly, progress, info, woffees };
 }

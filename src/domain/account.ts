@@ -1,7 +1,8 @@
 // Droits RGPD : export (accès/portabilité) et suppression du compte.
 import { and, eq, isNotNull } from 'drizzle-orm';
 import type { Db } from '../db/client';
-import { auditLog, businessClaims, cafeLikes, favorites, reviewReplies, reviewReports, reviews, user, userBadges, visits } from '../db/schema';
+import { activityDays, auditLog, businessClaims, cafeLikes, favoriteAdds, favorites, reviewReplies, reviewReports, reviews, user, userBadges, visits } from '../db/schema';
+import { mySecrets } from './secret-stickers';
 import { myRedemptions, myStickers } from './shop';
 import { ledger } from './woffees';
 
@@ -10,9 +11,9 @@ export async function exportAccount(db: Db, userId: string) {
     id: user.id, name: user.name, email: user.email, publicName: user.publicName, handle: user.handle, profilePublic: user.profilePublic, rankingOptIn: user.rankingOptIn, lang: user.lang, role: user.role, createdAt: user.createdAt,
   }).from(user).where(eq(user.id, userId));
   if (!profile) return null;
-  const [favs, vis, badges, claims, woffees, likes, redeemed, myReviews, reports, replies, stickers] = await Promise.all([
+  const [favs, vis, badges, claims, woffees, likes, redeemed, myReviews, reports, replies, stickers, secrets, firstAdds, days] = await Promise.all([
     db.select({ cafeId: favorites.cafeId, createdAt: favorites.createdAt }).from(favorites).where(eq(favorites.userId, userId)),
-    db.select({ id: visits.id, cafeId: visits.cafeId, visitedOn: visits.visitedOn, confirmation: visits.confirmation, retro: visits.retro, notePrivate: visits.notePrivate, hasPhoto: isNotNull(visits.photoR2Key), createdAt: visits.createdAt }).from(visits).where(eq(visits.userId, userId)),
+    db.select({ id: visits.id, cafeId: visits.cafeId, visitedOn: visits.visitedOn, confirmation: visits.confirmation, retro: visits.retro, notePrivate: visits.notePrivate, hasPhoto: isNotNull(visits.photoR2Key), confirmedAt: visits.confirmedAt, createdAt: visits.createdAt }).from(visits).where(eq(visits.userId, userId)),
     db.select({ badgeId: userBadges.badgeId, ruleVersion: userBadges.ruleVersion, awardedAt: userBadges.awardedAt }).from(userBadges).where(eq(userBadges.userId, userId)),
     db.select({ id: businessClaims.id, cafeId: businessClaims.cafeId, role: businessClaims.role, proEmail: businessClaims.proEmail, status: businessClaims.status, createdAt: businessClaims.createdAt }).from(businessClaims).where(eq(businessClaims.userId, userId)),
     ledger(db, userId),
@@ -22,9 +23,13 @@ export async function exportAccount(db: Db, userId: string) {
     db.select({ reviewId: reviewReports.reviewId, reason: reviewReports.reason, createdAt: reviewReports.createdAt }).from(reviewReports).where(eq(reviewReports.reporter, `u:${userId}`)),
     db.select({ reviewId: reviewReplies.reviewId, cafeId: reviewReplies.cafeId, body: reviewReplies.body, createdAt: reviewReplies.createdAt }).from(reviewReplies).where(eq(reviewReplies.managerUserId, userId)),
     myStickers(db, userId),
+    mySecrets(db, userId),
+    db.select({ cafeId: favoriteAdds.cafeId, firstAddedAt: favoriteAdds.firstAddedAt }).from(favoriteAdds).where(eq(favoriteAdds.userId, userId)),
+    db.select({ day: activityDays.day }).from(activityDays).where(eq(activityDays.userId, userId)),
   ]);
   // Les likes anonymes (cookie) ne sont rattachés à aucun compte : ils ne peuvent pas figurer ici.
-  return { exportedAt: new Date().toISOString(), profile, favorites: favs, visits: vis, badges, claims, woffees, likes, redemptions: redeemed, reviews: myReviews, reviewReports: reports, reviewReplies: replies, stickerPurchases: stickers };
+  return { exportedAt: new Date().toISOString(), profile, favorites: favs, visits: vis, badges, claims, woffees, likes, redemptions: redeemed, reviews: myReviews, reviewReports: reports, reviewReplies: replies, stickerPurchases: stickers,
+    secretStickers: secrets, favoriteFirstAdds: firstAdds, activityDays: days.map((d) => d.day) };
 }
 
 /** Supprime le compte et ses données (cascade SQL), ses fichiers R2, et anonymise le journal. */

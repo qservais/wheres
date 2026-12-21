@@ -4,6 +4,7 @@ import { safeNext } from '../../../auth/auth';
 import { requireUser } from '../../../auth/guards';
 import { getDb } from '../../../db/client';
 import { listReviews, myReview, ReviewError, tagCounts, upsertReview } from '../../../domain/reviews';
+import { evaluateSecrets } from '../../../domain/secret-stickers';
 
 /**
  * POST formulaire cafeId, body, tags (répétable) (+ next?) : crée ou modifie l'avis du membre.
@@ -17,8 +18,10 @@ export const POST: APIRoute = async (ctx) => {
   const json = ctx.request.headers.get('accept')?.includes('application/json');
   const back = new URL(safeNext(String(form?.get('next') ?? ''), '/fr/passport/'), ctx.url);
   try {
-    const r = await upsertReview(getDb(env), user.id, { cafeId, body: String(form?.get('body') ?? ''), tags: form?.getAll('tags').map(String) });
-    if (json) return Response.json(r);
+    const db = getDb(env);
+    const r = await upsertReview(db, user.id, { cafeId, body: String(form?.get('body') ?? ''), tags: form?.getAll('tags').map(String) });
+    const secrets = (await evaluateSecrets(db, user.id)).length; // révélation au prochain affichage, jamais les noms ici
+    if (json) return Response.json({ ...r, secrets });
     back.searchParams.set('avis', 'ok');
   } catch (e) {
     if (!(e instanceof ReviewError)) throw e;

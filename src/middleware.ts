@@ -2,6 +2,8 @@ import { defineMiddleware } from 'astro:middleware';
 import { env } from 'cloudflare:workers';
 import { getAuth } from './auth/auth';
 import { HttpError, requireRole } from './auth/guards';
+import { getDb } from './db/client';
+import { evaluateSecrets, recordActivityDay, todayInBrussels } from './domain/secret-stickers';
 
 export const onRequest = defineMiddleware(async (ctx, next) => {
   ctx.locals.user = null;
@@ -16,6 +18,18 @@ export const onRequest = defineMiddleware(async (ctx, next) => {
   try {
     // Pas d'interface /admin/ en V1 (ops via scripts) : tout /admin/ reste réservé aux admins.
     if (path.startsWith('/admin')) requireRole(ctx, 'admin');
+    // Jour d'activité (sticker secret « Toujours là ») : vraie ouverture de page par un membre connecté, une fois par jour.
+    // Préchargements (Speculation Rules), API et requêtes non-document exclus ; ni URL, ni IP, ni appareil enregistrés.
+    // Le cookie wc_day (date seule) évite une écriture D1 à chaque page.
+    const today = ctx.locals.user ? todayInBrussels() : '';
+    const req = ctx.request.headers;
+    const realView = ctx.locals.user && ctx.request.method === 'GET' && !path.startsWith('/api/') && req.get('sec-fetch-dest') === 'document'
+      && !/prefetch|prerender/.test(`${req.get('sec-purpose') ?? ''}${req.get('purpose') ?? ''}`) && ctx.cookies.get('wc_day')?.value !== today;
+    if (realView) {
+      const db = getDb(env);
+      if (await recordActivityDay(db, ctx.locals.user!.id)) await evaluateSecrets(db, ctx.locals.user!.id);
+      ctx.cookies.set('wc_day', today, { path: '/', maxAge: 2 * 86_400, httpOnly: true, secure: true, sameSite: 'lax' });
+    }
     const res = await next();
     if (ctx.locals.user) res.headers.set('cache-control', 'private, no-store');
     return res;

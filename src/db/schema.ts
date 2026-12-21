@@ -217,6 +217,27 @@ export const favorites = sqliteTable('favorites', {
   createdAt: ts('created_at').notNull(),
 }, (t) => [primaryKey({ columns: [t.userId, t.cafeId] })]);
 
+/** Premier ajout d'un café à « À visiter », conservé même après retrait (sticker secret « Coché ! »). Privé, effacé avec le compte. */
+export const favoriteAdds = sqliteTable('favorite_adds', {
+  userId: text('user_id').notNull().references(() => user.id, { onDelete: 'cascade' }),
+  cafeId: text('cafe_id').notNull().references(() => cafes.id, { onDelete: 'cascade' }),
+  firstAddedAt: ts('first_added_at').notNull(),
+}, (t) => [primaryKey({ columns: [t.userId, t.cafeId] })]);
+
+/** Un jour civil (Bruxelles) où le membre connecté a ouvert une page. Date seule : ni URL, ni IP, ni appareil. Purgé après 31 jours. */
+export const activityDays = sqliteTable('activity_days', {
+  userId: text('user_id').notNull().references(() => user.id, { onDelete: 'cascade' }),
+  day: text('day').notNull(),
+}, (t) => [primaryKey({ columns: [t.userId, t.day] })]);
+
+/** Stickers secrets obtenus (catalogue privé côté serveur). seen_at : révélation déjà montrée. Aucun woffee, aucun effet de classement. */
+export const secretStickers = sqliteTable('secret_stickers', {
+  userId: text('user_id').notNull().references(() => user.id, { onDelete: 'cascade' }),
+  stickerId: text('sticker_id').notNull(),
+  awardedAt: ts('awarded_at').notNull(),
+  seenAt: ts('seen_at'),
+}, (t) => [primaryKey({ columns: [t.userId, t.stickerId] })]);
+
 /** Jamais de position utilisateur ici : seul le statut de confirmation est stocké. */
 export const visits = sqliteTable('visits', {
   id: text('id').primaryKey(),
@@ -230,6 +251,8 @@ export const visits = sqliteTable('visits', {
   // Sans CHECK : l'ajouter forcerait drizzle-kit à reconstruire la table ; les valeurs sont posées par addPastVisits seul.
   retro: text('retro', { enum: VISIT_RETRO }),
   createdAt: ts('created_at').notNull(),
+  /** Moment où la visite est passée « confirmée » (null avant 2026-12-21 : heure exacte inconnue, jamais reconstituée). */
+  confirmedAt: ts('confirmed_at'),
 }, (t) => [
   index('visits_user').on(t.userId, t.visitedOn),
   uniqueIndex('visits_user_cafe_day').on(t.userId, t.cafeId, t.visitedOn),

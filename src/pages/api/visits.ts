@@ -5,6 +5,7 @@ import { requireUser } from '../../auth/guards';
 import { getDb } from '../../db/client';
 import { evaluateBadges } from '../../domain/badges';
 import { awardCrown } from '../../domain/leaderboard';
+import { evaluateSecrets } from '../../domain/secret-stickers';
 import { addVisit, NOTE_MAX, NotFoundError, type Position, sniffPhoto, storeVisitPhoto } from '../../domain/collection';
 
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
@@ -51,12 +52,14 @@ export const POST: APIRoute = async (ctx) => {
   }
   const badges = await evaluateBadges(db, user.id);
   const crown = visit.confirmation === 'confirmed' ? await awardCrown(db, cafeId) : null;
+  // Secrets : seules les visites confirmées comptent ; le Jackpot est déjà évalué par evaluateBadges. Nombre seul, jamais les noms.
+  const secrets = visit.confirmation === 'confirmed' ? (await evaluateSecrets(db, user.id)).length : 0;
 
   // woffees = gagnés par cette requête (visite + badges + couronne du comptoir) ; confirmed = compte au classement.
   const woffees = visit.woffees + badges.woffees + (crown?.userId === user.id ? crown.woffees : 0);
   const confirmed = visit.confirmation === 'confirmed';
   if (ctx.request.headers.get('accept')?.includes('application/json')) {
-    return Response.json({ visit: { id: visit.id, cafeId: visit.cafeId, visitedOn: visit.visitedOn, confirmation: visit.confirmation }, newBadges: badges.newly, woffees, confirmed });
+    return Response.json({ visit: { id: visit.id, cafeId: visit.cafeId, visitedOn: visit.visitedOn, confirmation: visit.confirmation }, newBadges: badges.newly, woffees, confirmed, secrets });
   }
   const next = new URL(safeNext(String(form.get('next') ?? ''), '/fr/passport/'), ctx.url);
   next.searchParams.set('visite', visit.confirmation);

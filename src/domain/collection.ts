@@ -2,7 +2,7 @@
 // Règles : position jamais stockée ni loggée ; une visite par café et par jour (fusion) ; notes privées.
 import { and, count, countDistinct, desc, eq, inArray, isNotNull, ne, sum } from 'drizzle-orm';
 import type { Db } from '../db/client';
-import { cafes, cities, collectionItems, collections, countries, favorites, visits, woffeeLedger } from '../db/schema';
+import { cafes, cities, collectionItems, collections, countries, favoriteAdds, favorites, visits, woffeeLedger } from '../db/schema';
 import { haversineMeters } from '../lib/geo';
 import { ulid } from '../lib/id';
 import { evaluateBadges } from './badges';
@@ -39,7 +39,11 @@ export async function toggleFavorite(db: Db, userId: string, cafeId: string): Pr
   await visibleCafe(db, cafeId);
   const del = await db.delete(favorites).where(and(eq(favorites.userId, userId), eq(favorites.cafeId, cafeId))).returning();
   if (del.length) return false;
-  await db.insert(favorites).values({ userId, cafeId, createdAt: new Date() }).onConflictDoNothing();
+  const now = new Date();
+  await db.batch([
+    db.insert(favorites).values({ userId, cafeId, createdAt: now }).onConflictDoNothing(),
+    db.insert(favoriteAdds).values({ userId, cafeId, firstAddedAt: now }).onConflictDoNothing(), // premier ajout seulement
+  ]);
   return true;
 }
 
@@ -69,12 +73,14 @@ export async function addVisit(db: Db, userId: string, input: VisitInput): Promi
     [v] = await db.insert(visits).values({
       id: ulid(), userId, cafeId: input.cafeId, visitedOn: input.visitedOn, confirmation,
       notePrivate: note, photoR2Key: input.photoR2Key ?? null, createdAt: new Date(),
+      confirmedAt: confirmation === 'confirmed' ? new Date() : null,
     }).onConflictDoNothing().returning();
     if (!v) same = await sameDay();
   }
   if (same) {
     [v] = await db.update(visits).set({
       confirmation: same.confirmation === 'confirmed' ? 'confirmed' : confirmation,
+      confirmedAt: same.confirmedAt ?? (confirmation === 'confirmed' ? new Date() : null),
       retro: null, // une vraie visite du même jour remplace le souvenir
       notePrivate: note ?? same.notePrivate,
       photoR2Key: input.photoR2Key ?? same.photoR2Key,

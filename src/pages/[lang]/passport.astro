@@ -21,6 +21,7 @@ import { getStamp } from '../../lib/visit-stamps';
 import memberSeal from '../../../public/brand/stamps/identity-member.svg?raw';
 import { ledger } from '../../domain/woffees';
 import { cityReferenceCafeIds, listVisits } from '../../domain/collection';
+import { mySecrets } from '../../domain/secret-stickers';
 import { isPublishedLang } from '../../lib/i18n';
 
 const { lang } = Astro.params;
@@ -39,6 +40,7 @@ const [history, held, refCities, entries, redemptions, shopBought] = await Promi
   myRedemptions(db, user.id),
   myStickers(db, user.id),
 ]);
+const secrets = await mySecrets(db, user.id); // obtenus seulement : aucun nom, aucune silhouette, aucun total des autres
 const pub = await db.select({ handle: users.handle, profilePublic: users.profilePublic }).from(users).where(eq(users.id, user.id)).get();
 
 const heldIds = new Set(held.map((b) => b.badgeId));
@@ -274,6 +276,24 @@ const plural = (n: number, one: string, many: string) => `${n} ${n > 1 ? many : 
               </div>
             )}
             <NextSticker progress={progress} info={info} held={heldIds} />
+            <section class="scc" id="secrets" aria-labelledby="scc-t">
+              <h3 id="scc-t" class="h">Secret Coffee Club</h3>
+              {secrets.length === 0 ? (
+                <p class="quiet">Certains stickers se découvrent par surprise…</p>
+              ) : (
+                <>
+                  <p class="quiet">{plural(secrets.length, 'sticker découvert', 'stickers découverts')}</p>
+                  <ul class="scc-grid" role="list">
+                    {secrets.map((s) => (
+                      <li>
+                        <img src={`/api/scc/${s.id}.svg`} alt={s.name} width="160" height="160" loading="lazy" decoding="async" />
+                        <p><strong>{s.name}</strong><span>{s.message}</span></p>
+                      </li>
+                    ))}
+                  </ul>
+                </>
+              )}
+            </section>
           </div>
 
           <div id="planche" class="sub" data-panel="col">
@@ -517,6 +537,14 @@ const plural = (n: number, one: string, many: string) => `${n} ${n > 1 ? many : 
     .escale-stamp { width: 4.5rem; }
   }
 
+  .scc { display: grid; gap: var(--s-3); margin-top: var(--s-6); padding-top: var(--s-4); border-top: 2px dashed var(--cobalt); }
+  .scc .h { margin: 0; }
+  .scc .quiet { margin: 0; }
+  .scc-grid { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: var(--s-4); }
+  .scc-grid li { display: grid; gap: var(--s-2); justify-items: center; text-align: center; }
+  .scc-grid img { width: 100%; max-width: 160px; height: auto; aspect-ratio: 1; }
+  .scc-grid p { margin: 0; display: grid; gap: 2px; font-size: var(--fs-sm); }
+  .scc-grid strong { font-size: var(--fs-md); }
   .stuck-grid { list-style: none; margin: 0; padding: 0 4px; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--s-4) 0; }
 
   /* Journal : ajout en bouton secondaire, mois en intertitre, cachet daté à gauche. */

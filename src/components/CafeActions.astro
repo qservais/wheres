@@ -254,7 +254,7 @@ const visitCount = state && state.visits > 0 ? `${state.visits} visite${state.vi
   /** Pulsation de confirmation (la règle globale la coupe sous mouvement réduit). */
   const pulse = (el: Element | null) => { el?.classList.remove('pulse'); void (el as HTMLElement | null)?.offsetWidth; el?.classList.add('pulse'); };
 
-  type VisitResult = { visit: { visitedOn: string }; newBadges: string[]; woffees: number; confirmed: boolean };
+  type VisitResult = { visit: { visitedOn: string }; newBadges: string[]; woffees: number; confirmed: boolean; secrets?: number };
   /** Met l'état à jour après une visite, sans recharger : bloc et barre, carnet de la ville, gain de woffees, solde, ville complétée. */
   function applyVisit(r: VisitResult, today: string, askedOnsite: boolean) {
     const cta = actions?.querySelector<HTMLElement>('[data-bar]');
@@ -293,6 +293,8 @@ const visitCount = state && state.visits > 0 ? `${state.visits} visite${state.vi
     if (r.confirmed) showMoment();
     // D'abord « Tamponné ! », puis les stickers obtenus.
     if (r.newBadges.length) setTimeout(() => revealBadges(r.newBadges), r.confirmed ? MOMENT_MS : 0);
+    // Sticker secret : sa carte attend la fin de la révélation classique.
+    if (r.secrets) setTimeout(() => document.dispatchEvent(new Event('wc:secrets')), (r.confirmed ? MOMENT_MS : 0) + 100);
     const done = document.querySelector<HTMLElement>('[data-city-complete]');
     if (done && r.newBadges.some((b) => b === `local-legend:${done.dataset.citySlug}`)) done.hidden = false;
   }

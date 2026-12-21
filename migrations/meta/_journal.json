@@ -57,6 +57,13 @@
       "when": 1797838744914,
       "tag": "0007_ranking_opt_in",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "6",
+      "when": 1797842236049,
+      "tag": "0008_secret_coffee_club",
+      "breakpoints": true
     }
   ]
 }

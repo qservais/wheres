@@ -5,6 +5,8 @@ import { env } from 'cloudflare:workers';
 import TabBar from '../components/TabBar.astro';
 import AppFooter from '../components/AppFooter.astro';
 import StickerReveal from '../components/StickerReveal.astro';
+import SecretReveal from '../components/SecretReveal.astro';
+import { mySecrets } from '../domain/secret-stickers';
 import { getDb } from '../db/client';
 import { balance } from '../domain/woffees';
 import type { Lang } from '../lib/i18n';
@@ -24,7 +26,9 @@ export interface Props {
 const { title, description, canonical, noindex = false, ogImage, jsonLd = [], lang, tabbar = true } = Astro.props;
 const fullTitle = title.includes("Where's Coffee?") ? title : `${title} · Where's Coffee?`;
 const user = Astro.locals.user;
-const woffees = user ? await balance(getDb(env), user.id) : null;
+const [woffees, secretsUnseen] = user
+  ? await Promise.all([balance(getDb(env), user.id), mySecrets(getDb(env), user.id).then((s) => s.filter((x) => !x.seen))])
+  : [null, []];
 // Pied de page : complet sur les pages publiques, compact dans le carnet (passeport, profil), absent sur la carte plein écran.
 const path = Astro.url.pathname;
 const footer = path.startsWith(`/${lang}/carte/`) ? null : /^\/[a-z]{2}\/(passport|profil)\//.test(path) ? 'compact' : 'full';
@@ -96,6 +100,7 @@ const og = new URL(ogImage ?? '/brand/og-default.png', Astro.site).href; // repl
     {footer && <AppFooter lang={lang} compact={footer === 'compact'} />}
     {tabbar && <TabBar lang={lang} />}
     {user && <StickerReveal lang={lang} />}
+    {user && <SecretReveal lang={lang} unseen={secretsUnseen} />}
     <template id="heart-tpl"><span class="swap"><Icon name="heart" size={20} class="off" /><Icon name="heart-filled" size={20} class="on" /></span></template>
     <script>
       // Likes sans compte : un seul GET pour tous les compteurs de la page, puis interrupteur optimiste.
