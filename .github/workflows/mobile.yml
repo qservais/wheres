@@ -87,6 +87,8 @@ jobs:
           api-level: 35
           arch: x86_64
           target: google_apis
+          # Le runner n'a plus 7 Go libres après les deux builds Gradle : partition de données réduite.
+          disk-size: 4096M
           script: |
             adb install mobile/android/app/build/outputs/apk/release/app-release.apk
             adb shell ping -c 2 wheres.coffee || true
