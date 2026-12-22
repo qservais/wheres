@@ -60,28 +60,101 @@ test.describe('Barre de navigation', () => {
     await expect(active).toHaveText(/Explorer/);
   });
 
-  test('changer d’onglet : la pastille part au toucher sur la page quittée, la page d’arrivée continue le mouvement', async ({ page }) => {
+  // Pastille sous le doigt. Safari fige la page quittée dès que la navigation part : tout ce qui se voit se joue entre le toucher et le clic,
+  // puis sur la page d'arrivée, qui reprend la pastille là où elle a été laissée.
+  const mid = async (l: import('@playwright/test').Locator) => { const b = (await l.boundingBox())!; return { x: b.x + b.width / 2, y: b.y + b.height / 2, w: b.width }; };
+
+  test('toucher un onglet : la pastille file sous le doigt et grossit, avant même le clic', async ({ page }) => {
     await page.goto('/fr/explore/');
     const nav = page.getByRole('navigation', { name: 'Navigation principale' });
-    const glide = () => page.evaluate(() => document.querySelector('.dock .pill')!.getAnimations().map((a) => (a.effect as KeyframeEffect).getKeyframes().map((k) => String(k.translate))));
-    // Navigation retenue : on observe la page quittée juste après le toucher.
-    await page.evaluate(() => document.addEventListener('click', (e) => e.preventDefault()));
-    await nav.getByRole('link', { name: 'Moi' }).click();
-    const leaving = await glide();
-    expect(leaving).toHaveLength(1);
-    expect(leaving[0][0]).toMatch(/^calc\(0(%| \*)/);
-    expect(leaving[0][1]).toMatch(/^calc\(3(00%| \*)/);
-    expect(await page.evaluate(() => sessionStorage.getItem('wc:tab-from'))).toMatch(/^0\|\d{13}$/);
-    // Arrivée pendant la glissade : elle continue (même trajet) ; l'heure de départ est consommée.
-    await page.evaluate(() => sessionStorage.setItem('wc:tab-from', `0|${Date.now()}`));
-    await page.goto('/fr/profil/');
-    await expect(nav.locator('.tab.is-active')).toHaveText(/Moi/);
-    expect(await page.evaluate(() => sessionStorage.getItem('wc:tab-from'))).toBeNull();
-    // Arrivée après la fin (serveur lent) : la pastille est déjà en place, rien ne rejoue.
-    await page.evaluate(() => sessionStorage.setItem('wc:tab-from', `0|${Date.now() - 2000}`));
-    await page.goto('/fr/carte/');
-    expect(await glide()).toHaveLength(0);
+    const pill = nav.locator('.pill'), moi = nav.getByRole('link', { name: 'Moi' });
+    const rest = (await mid(pill)).w, to = await mid(moi);
+    await page.mouse.move(to.x, to.y);
+    await page.mouse.down();
+    await page.waitForTimeout(250);
+    const held = await mid(pill);
+    expect(Math.abs(held.x - to.x)).toBeLessThan(2);
+    expect(held.w).toBeGreaterThan(rest + 4); // 8 % plus large sous le doigt
+    await expect(moi).toHaveClass(/is-active/);
+    await expect(nav.locator('.tab.is-active')).toHaveCount(1);
+    await expect(nav.getByRole('link', { name: 'Explorer' })).toHaveAttribute('aria-current', 'page'); // la page n'a pas changé
+    await page.mouse.up();
+    await expect(page).toHaveURL(/\/fr\/profil\/$/);
+  });
+
+  test('changer d’onglet : la page quittée transmet la position de la pastille, la page d’arrivée la pose depuis là', async ({ page }) => {
+    await page.addInitScript(() => { (window as any).__from = sessionStorage.getItem('wc:tab-from'); });
+    await page.goto('/fr/explore/');
+    const nav = page.getByRole('navigation', { name: 'Navigation principale' });
+    await nav.getByRole('link', { name: 'Carte' }).click();
+    await expect(page).toHaveURL(/\/fr\/carte\/$/);
+    const from = Number(await page.evaluate(() => (window as any).__from));
+    expect(from).toBeGreaterThanOrEqual(-0.01);
+    expect(from).toBeLessThanOrEqual(1.01);
+    expect(await page.evaluate(() => sessionStorage.getItem('wc:tab-from'))).toBeNull(); // consommée à l'arrivée
     await expect(nav.locator('.tab.is-active')).toHaveText(/Carte/);
+    // La pose : trajet depuis la position reçue (même entre deux onglets), étirement puis calage à l'échelle 1.
+    const frames = await page.evaluate(() => {
+      const ul = document.querySelector('.dock nav ul') as HTMLElement & { glide: (from: number, to: number) => void };
+      ul.glide(2.5, 1);
+      return ul.querySelector('.pill')!.getAnimations().map((a) => (a.effect as KeyframeEffect).getKeyframes().map((k) => String(k.translate ?? k.scale)));
+    });
+    expect(frames).toHaveLength(2);
+    expect(frames[0][0]).toMatch(/^calc\(2\.5 \*|^calc\(250%/);
+    expect(frames[0][1]).toMatch(/^calc\(1 \*|^calc\(100%/);
+    expect(frames[1].at(-1)).toMatch(/^1( 1)?$/); // calée à l'échelle 1
+    // Valeur illisible (ancienne page en cache) : la pastille est en place, rien ne joue.
+    expect(await page.evaluate(() => { const ul = document.querySelector('.dock nav ul') as any; ul.glide(NaN, 1); return ul.querySelector('.pill').getAnimations().length; })).toBe(0);
+  });
+
+  test('glisser sur la barre : la pastille suit le doigt, relâcher ouvre l’onglet survolé', async ({ page }) => {
+    await page.goto('/fr/explore/');
+    const nav = page.getByRole('navigation', { name: 'Navigation principale' });
+    const pill = nav.locator('.pill');
+    const [explorer, carte, moi] = await Promise.all(['Explorer', 'Carte', 'Moi'].map((name) => mid(nav.getByRole('link', { name }))));
+    await page.mouse.move(explorer.x, explorer.y);
+    await page.mouse.down();
+    await page.mouse.move(moi.x, moi.y, { steps: 8 });
+    await page.waitForTimeout(250);
+    expect(Math.abs((await mid(pill)).x - moi.x)).toBeLessThan(2);
+    await expect(nav.locator('.tab.is-active')).toHaveText(/Moi/);
+    await page.mouse.move(carte.x, carte.y, { steps: 8 });
+    await page.waitForTimeout(250);
+    expect(Math.abs((await mid(pill)).x - carte.x)).toBeLessThan(2);
+    await expect(nav.locator('.tab.is-active')).toHaveText(/Carte/);
+    expect(page.url()).toMatch(/\/fr\/explore\/$/); // rien ne s'ouvre tant que le doigt est posé
+    await page.mouse.up();
+    await expect(page).toHaveURL(/\/fr\/carte\/$/);
+  });
+
+  test('glissé ramené sur l’onglet de la page : rien ne s’ouvre, la pastille rentre à sa taille', async ({ page }) => {
+    await page.goto('/fr/explore/');
+    const nav = page.getByRole('navigation', { name: 'Navigation principale' });
+    const pill = nav.locator('.pill');
+    const rest = await mid(pill), moi = await mid(nav.getByRole('link', { name: 'Moi' }));
+    await page.mouse.move(rest.x, rest.y);
+    await page.mouse.down();
+    await page.mouse.move(moi.x, moi.y, { steps: 6 });
+    await page.mouse.move(rest.x, rest.y, { steps: 6 });
+    await page.mouse.up();
+    await page.waitForTimeout(600); // fin de la pose
+    expect(page.url()).toMatch(/\/fr\/explore\/$/);
+    await expect(nav.locator('.tab.is-active')).toHaveText(/Explorer/);
+    const back = await mid(pill);
+    expect(Math.abs(back.x - rest.x)).toBeLessThan(1);
+    expect(Math.abs(back.w - rest.w)).toBeLessThan(1);
+  });
+
+  test('mouvement réduit : pas de suivi, la pastille est posée d’un coup sous l’onglet touché', async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await page.goto('/fr/explore/');
+    const nav = page.getByRole('navigation', { name: 'Navigation principale' });
+    await page.evaluate(() => document.addEventListener('click', (e) => e.preventDefault())); // navigation retenue : on observe la page quittée
+    await nav.getByRole('link', { name: 'Moi' }).click();
+    const pill = nav.locator('.pill'), moi = await mid(nav.getByRole('link', { name: 'Moi' }));
+    expect(Math.abs((await mid(pill)).x - moi.x)).toBeLessThan(1);
+    expect(await pill.evaluate((el) => el.getAnimations().length)).toBe(0);
+    await expect(nav.locator('.tab.is-active')).toHaveText(/Moi/);
   });
 
   test('onglet actif : pastille Cobalt, texte crème ; toutes les cibles font au moins 44 px', async ({ page }) => {
