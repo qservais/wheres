@@ -49,9 +49,9 @@ android {
     }
     buildTypes {
         release {
-            if (releaseSigning.storeFile) {
-                signingConfig signingConfigs.release
-            }
+            // Sans keystore, la variante release est signée avec la clé debug : c'est ce build minifié (R8) que le test de fumée
+            // installe dans l'émulateur. Google Play refuse une signature debug, il ne peut donc pas partir en production.
+            signingConfig releaseSigning.storeFile ? signingConfigs.release : signingConfigs.debug
             minifyEnabled true
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
         }

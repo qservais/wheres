@@ -27,6 +27,8 @@ const config: CapacitorConfig = {
   },
   android: {
     appendUserAgent: ua('android'),
+    // Test de fumée seulement (CI) : ouvre l'inspection de la webview sur le build release, fermée sinon.
+    ...(process.env.WC_FUMEE === '1' ? { webContentsDebuggingEnabled: true } : {}),
   },
   plugins: {
     SplashScreen: {
