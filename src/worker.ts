@@ -4,6 +4,7 @@ import { getAuth } from './auth/auth';
 import { getDb } from './db/client';
 import { appLinks, type AppLinksEnv } from './lib/app-links';
 import { purgeClaimProofs } from './domain/claims';
+import { sendMonthlyRecaps, unsubscribe } from './domain/recap';
 import { markStalePlaceLinks } from './providers/place-provider';
 
 export default {
@@ -16,6 +17,11 @@ export default {
     // Liens universels : chemins sans barre finale, eux aussi servis avant Astro. Variables optionnelles, absentes du type généré.
     const wellKnown = appLinks(url.pathname, env as AppLinksEnv);
     if (wellKnown) return wellKnown;
+    // Désinscription en un clic des messageries (RFC 8058, en-tête List-Unsubscribe-Post du récap) : un POST sans en-tête Origin,
+    // qu'Astro refuserait (checkOrigin). La page elle-même (GET, lien du mail) reste servie par Astro.
+    if (request.method === 'POST' && /^\/[a-z]{2}\/desabonnement\/?$/.test(url.pathname)) {
+      return unsubscribe(getDb(env), env.BETTER_AUTH_SECRET, url.searchParams.get('t')).then((ok) => new Response(null, { status: ok ? 200 : 400 }));
+    }
     return url.pathname.startsWith('/api/auth/') ? getAuth(env, request.url).handler(request) : handle(request, env, ctx);
   },
   async scheduled(controller, env, ctx) {
@@ -23,5 +29,8 @@ export default {
     if (controller.cron === '0 4 * * 1') ctx.waitUntil(markStalePlaceLinks(getDb(env)));
     // « 30 3 * * * » : chaque nuit, justificatifs de revendication décidés depuis plus de 90 jours.
     if (controller.cron === '30 3 * * *') ctx.waitUntil(purgeClaimProofs(getDb(env), env.MEDIA));
+    // « 0 7-10 1 * * » : le 1er du mois, quatre passages entre 8 h et midi à Bruxelles. Chaque passage sert un lot de membres
+    // pas encore servis ce mois-ci ; quand tout le monde l'est, les suivants n'envoient rien. Attendu (await) : le passage dure tant que le lot n'est pas fini.
+    if (controller.cron === '0 7-10 1 * *') await sendMonthlyRecaps(getDb(env), env.BETTER_AUTH_SECRET, env.PUBLIC_SITE_URL);
   },
 } satisfies ExportedHandler<Env>;
