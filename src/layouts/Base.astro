@@ -44,30 +44,8 @@ const og = new URL(ogImage ?? '/brand/og-default.png', Astro.site).href; // repl
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-    {/* Mode app : décidé dans le navigateur, avant le premier rendu. Le HTML est le même pour tous (pages en cache périphérique). */}
-    <script is:inline set:html={`(function(m){if(m)document.documentElement.dataset.app=m[1]})(navigator.userAgent.match(${APP_UA}))`} />
-    {/* Sens du changement de page (tokens.css) : posé avant la première image de la page qui arrive. Retour dans l'historique → « back » ;
-        d'un onglet à l'autre → « tab-next » / « tab-prev » selon l'ordre de la barre ; sinon la montée par défaut. Rien ne tourne au clic. */}
-    <script is:inline>
-      (function () {
-        var tabs = ['explore', 'carte', 'passport', 'profil'], seen = false;
-        var tab = function (p) { var m = p && p.match(/^\/[a-z]{2}\/([a-z]+)\/$/); return m ? tabs.indexOf(m[1]) : -1; };
-        addEventListener('pagehide', function () { try { sessionStorage.setItem('wc:from', location.pathname); } catch (e) {} });
-        addEventListener('pagereveal', function (e) {
-          var vt = e.viewTransition, nav = self.navigation, act = nav && nav.activation, again = seen;
-          seen = true;
-          if (!vt || document.documentElement.dataset.app) return; // l'app pose elle-même son type « back » (native.ts)
-          // Sans Navigation API (Safari avant 26.2) : page révélée une seconde fois ou rechargée par l'historique = retour.
-          var entry = performance.getEntriesByType('navigation')[0];
-          var back = act ? act.navigationType === 'traverse' && !!act.from && act.from.index > nav.currentEntry.index : again || (entry && entry.type === 'back_forward');
-          var from = null;
-          try { from = act && act.from ? new URL(act.from.url).pathname : sessionStorage.getItem('wc:from'); } catch (err) {}
-          var a = tab(from), b = tab(location.pathname);
-          if (a > -1 && b > -1 && a !== b) vt.types.add(b > a ? 'tab-next' : 'tab-prev');
-          else if (back) vt.types.add('back');
-        });
-      })();
-    </script>
+    {/* Mode app : décidé dans le navigateur, avant le premier rendu. Hors de l'app, aucune transition entre pages (elles buguaient dans Safari iPhone) : le changement est net. Le HTML est le même pour tous (pages en cache périphérique). */}
+    <script is:inline set:html={`(function(m,d){if(m)d.documentElement.dataset.app=m[1];var s=d.createElement('style');s.dataset.vt=m?'auto':'none';s.textContent='@view-transition{navigation:'+s.dataset.vt+'}';d.head.appendChild(s)})(navigator.userAgent.match(${APP_UA}),document)`} />
     <script>
       import { initNative } from '../scripts/native';
       initNative();
@@ -258,9 +236,9 @@ const og = new URL(ogImage ?? '/brand/og-default.png', Astro.site).href; // repl
   .top-nav a:last-child { padding-right: 0; }
   .top-nav a[aria-current='page'] { background: var(--ink); color: var(--paper); text-decoration: none; }
   /* Dernier lien actif : l'aplat déborde de 8 px dans la gouttière, le libellé ne colle plus à son bord droit. */
-  .top-nav a[aria-current='page']:last-child { padding-right: var(--s-2); margin-right: calc(-1 * var(--s-2)); }
-  /* Actif : disque de 40 px dessiné au centre de la cible, il tient dans l'en-tête (la cible fait 44 × 52). */
-  .top-nav a.icon-link[aria-current='page'] { background: radial-gradient(circle 20px at center, var(--ink) 19.5px, transparent 20px); }
+  .top-nav a[aria-current='page']:last-child:not(.icon-link) { padding-right: var(--s-2); margin-right: calc(-1 * var(--s-2)); }
+  /* Actif : disque de 34 px dessiné au centre de la cible : 3 px d'air dans les 40 px de l'en-tête au défilement. */
+  .top-nav a.icon-link[aria-current='page'] { background: radial-gradient(circle 17px at center, var(--ink) 16.5px, transparent 17px); }
   /* Raccourci scanner : un seul pour tout le site, à côté du solde. */
   .scan-open {
     display: grid; place-items: center; min-width: var(--tap); min-height: var(--tap); padding: 0;

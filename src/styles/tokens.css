@@ -126,10 +126,9 @@
   --page-max: 72rem;
   --gutter: clamp(1rem, 4vw, 2.5rem);
   --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
-  --ease-scene: cubic-bezier(.76, 0, .24, 1); /* changement de scène de l'intro (intro.ts) : l'aplat qui monte, la sortie */
 }
 
-@view-transition { navigation: auto; }
+/* Transitions entre pages : dans l'app seulement. La règle @view-transition est posée par Base.astro (auto dans l'app, none sur le site). */
 /* Fond Crema sous la transition : plus de voile blanc entre deux pages. */
 html { background: var(--paper); }
 /* Base (app, et repli si la règle plus bas ne s'applique pas) : le contenu part en fondu court et le nouveau monte de 8 px ;
@@ -147,36 +146,6 @@ html { background: var(--paper); }
 /* Pendant la transition, le navigateur reporte le flou d'arrière-plan de la barre sur son groupe, qui est un rectangle : un voile carré
    dépassait aux coins de la pilule dès que quelque chose passait dessous. Le groupe n'a pas de flou ; la barre garde le sien au repos. */
 ::view-transition-group(tabbar) { -webkit-backdrop-filter: none; backdrop-filter: none; }
-/* La pastille finit sa glissade pendant la transition, sans retarder la page. */
-
-/* ── Changement de page (site) : le langage de l'intro ── Dans l'intro, une scène en chasse une autre par un aplat qui monte
-   (translateY 105 % → 0, courbe --ease-scene, 310 ms). Ici la page suivante est une feuille qu'on pose :
-   elle se découvre par un bord net (masque, jamais de fondu), précédée d'un filet Cobalt qui s'amincit jusqu'à disparaître.
-   Sens = geste : on avance, la feuille monte du bas ; on revient (type « back »), l'ancienne se retire vers le bas ;
-   d'un onglet à l'autre (« tab-next » / « tab-prev », posés par Base.astro), elle arrive du côté où glisse la pastille.
-   320 ms, lancés à l'arrivée de la nouvelle page : rien n'attend avant la navigation. En-tête, barre et pastille gardent leur groupe.
-   L'app (html[data-app]) garde ses glissements (app.css) ; mouvement réduit : le fondu simple plus bas ; sans types : la montée. */
-@media (prefers-reduced-motion: no-preference) {
-  html:not([data-app])::view-transition-image-pair(root) { background: var(--cobalt); }
-  html:not([data-app])::view-transition-old(root) { animation: vt-rise-out .32s var(--ease-scene) both; mix-blend-mode: normal; }
-  html:not([data-app])::view-transition-new(root) { animation: vt-rise-in .32s var(--ease-scene) both; mix-blend-mode: normal; }
-  html:not([data-app]):active-view-transition-type(back)::view-transition-old(root) { animation-name: vt-drop-out; }
-  html:not([data-app]):active-view-transition-type(back)::view-transition-new(root) { animation-name: vt-drop-in; }
-  html:not([data-app]):active-view-transition-type(tab-next)::view-transition-old(root) { animation-name: vt-next-out; }
-  html:not([data-app]):active-view-transition-type(tab-next)::view-transition-new(root) { animation-name: vt-next-in; }
-  html:not([data-app]):active-view-transition-type(tab-prev)::view-transition-old(root) { animation-name: vt-prev-out; }
-  html:not([data-app]):active-view-transition-type(tab-prev)::view-transition-new(root) { animation-name: vt-prev-in; }
-}
-/* L'ancienne page reste immobile et se fait recouvrir ; la nouvelle finit sa course de 16 px en se posant. L'écart entre les deux
-   masques (10 px + la course) laisse voir le filet Cobalt du fond. */
-@keyframes vt-rise-out { from { clip-path: inset(0); } to { clip-path: inset(0 0 100% 0); } }
-@keyframes vt-rise-in { from { clip-path: inset(calc(100% + 10px) 0 0 0); translate: 0 16px; } to { clip-path: inset(0); } }
-@keyframes vt-drop-out { from { clip-path: inset(0); } to { clip-path: inset(100% 0 0 0); } }
-@keyframes vt-drop-in { from { clip-path: inset(0 0 calc(100% + 10px) 0); translate: 0 -16px; } to { clip-path: inset(0); } }
-@keyframes vt-next-out { from { clip-path: inset(0); } to { clip-path: inset(0 100% 0 0); } }
-@keyframes vt-next-in { from { clip-path: inset(0 0 0 calc(100% + 10px)); translate: 16px 0; } to { clip-path: inset(0); } }
-@keyframes vt-prev-out { from { clip-path: inset(0); } to { clip-path: inset(0 0 0 100%); } }
-@keyframes vt-prev-in { from { clip-path: inset(0 calc(100% + 10px) 0 0); translate: -16px 0; } to { clip-path: inset(0); } }
 
 *, *::before, *::after { box-sizing: border-box; }
 html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; scroll-padding-top: 52px; }
