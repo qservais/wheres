@@ -68,6 +68,12 @@ jobs:
 
       # Test de fumée, à la demande : l'APK tourne dans un émulateur, on vérifie dans sa webview que le site est chargé,
       # le mode app posé et le pont Capacitor injecté (mobile/scripts/fumee-android.mjs), puis on garde une capture.
+      # La fumée porte sur le build release minifié (R8), celui qui part sur Google Play, pas sur le build debug.
+      - name: APK release pour la fumée
+        if: env.FUMEE == 'true'
+        run: |
+          WC_FUMEE=1 npx cap sync android
+          cd android && ./gradlew assembleRelease
       - name: KVM pour l'émulateur
         if: env.FUMEE == 'true'
         run: |
@@ -82,7 +88,7 @@ jobs:
           arch: x86_64
           target: google_apis
           script: |
-            adb install mobile/android/app/build/outputs/apk/debug/app-debug.apk
+            adb install mobile/android/app/build/outputs/apk/release/app-release.apk
             adb shell ping -c 2 wheres.coffee || true
             adb shell am start -n coffee.wheres.app/.MainActivity
             sleep 25
@@ -107,6 +113,8 @@ jobs:
           WC_VERSION_CODE: ${{ github.run_number }}
         run: |
           echo "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$ANDROID_KEYSTORE_PATH"
+          # Config remise à neuf : la fumée a pu ouvrir l'inspection de la webview.
+          (cd .. && npx cap sync android)
           ./gradlew bundleRelease
       - uses: actions/upload-artifact@v7
         if: env.HAS_KEYSTORE == 'true'
