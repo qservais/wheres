@@ -87,5 +87,14 @@ describe('envies, hasard et JSON-LD', () => {
     expect(s).not.toMatch(/aggregateRating|review|google/i);
     expect(s).not.toContain('telephone');
     expect(s).not.toContain('null');
+    // Sans équipement ni carte en base : aucune des deux clés. Les attributs (brunch, spécialité) ne sont ni une cuisine ni un équipement.
+    expect(ld['@id']).toBe('https://wheres.coffee/fr/belgique/liege/cafe-a/#cafe');
+    expect(s).not.toMatch(/servesCuisine|amenityFeature|hasMenu/);
+  });
+  it('jsonLdCafe : équipements depuis les tags, avec le libellé de la fiche, et carte quand elle existe', async () => {
+    const c = (await getCafe(db, 'liege', 'cafe-a'))!;
+    const ld = jsonLdCafe({ ...c, path: '/x/', tags: ['specialty', 'terrasse', 'teletravail', 'chiens'], menu: { source_url: 'https://x.test/carte' } }) as Record<string, unknown>;
+    expect(ld.amenityFeature).toEqual(['Terrasse', 'Télétravail', 'Chiens admis'].map((name) => ({ '@type': 'LocationFeatureSpecification', name, value: true })));
+    expect(ld.hasMenu).toBe('https://x.test/carte');
   });
 });

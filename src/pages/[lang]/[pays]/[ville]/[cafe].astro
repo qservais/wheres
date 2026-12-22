@@ -26,7 +26,7 @@ import { cafeData } from '../../../../lib/once';
 import CafeMenu from '../../../../components/CafeMenu.astro';
 import { isPublishedLang } from '../../../../lib/i18n';
 import { keepHyphens, splitCafeName } from '../../../../lib/names';
-import { jsonLdBreadcrumb, jsonLdCafe } from '../../../../lib/seo';
+import { cafeDescription, cafeTitle, jsonLdBreadcrumb, jsonLdCafe } from '../../../../lib/seo';
 
 const { lang, pays, ville, cafe: slug } = Astro.params;
 if (!isPublishedLang(lang) || !pays || !ville || !slug) return new Response(null, { status: 404 });
@@ -54,7 +54,7 @@ const path = `${cityPath}${slug}/`;
 const canonical = new URL(path, Astro.site).href;
 const host = (u: string) => u.replace(/^https?:\/\/(www\.)?/, '').split('/')[0];
 const meters = (m: number) => (m < 1000 ? `${Math.round(m / 10) * 10}\u00A0m` : `${(m / 1000).toFixed(1).replace('.', ',')}\u00A0km`);
-const description = (cafe.editorialFr ?? `${cafe.name}, ${cafe.address}, ${city.nameFr}.`).slice(0, 155);
+const description = cafeDescription(cafe, city.nameFr);
 const goId = `go-${cafe.slug}`; // menu « Y aller », ouvert aussi par la ligne Itinéraire
 const sources = [...new Map(cafe.sources.map((s) => [s.url, s])).values()];
 // Repli sans photo : même illustration pour un café donné (crème ou praline), jamais une fausse photo.
@@ -69,7 +69,7 @@ const cited = edito ? cafe.specialties.find((s) => { const k = s.toLocaleLowerCa
 ---
 <Base
   lang={lang}
-  title={`${cafe.name}, café à ${city.nameFr}`}
+  title={cafeTitle(cafe.name, cafe.tags, city.nameFr)}
   description={description}
   canonical={canonical}
   ogImage={cafe.photo ? photoUrl(cafe.photo) : undefined}
