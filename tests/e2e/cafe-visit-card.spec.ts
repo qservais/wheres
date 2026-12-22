@@ -105,4 +105,36 @@ test.describe('connecté', () => {
     await sheet.getByRole('button', { name: 'Ajouter une visite passée' }).click();
     await expect(page.locator('.sheet:popover-open').getByRole('heading', { name: 'Ajouter une visite passée' })).toBeVisible();
   });
+
+  // « Et maintenant ? » : la réponse du serveur est simulée (rien n'est écrit), l'objectif reste sous la rangée.
+  test('après un tampon : l’objectif suivant se pose sous la rangée, avec le lien vers les cafés qui comptent', async ({ page }) => {
+    const next = { text: 'Plus qu’un pas pour Outremeuse', href: '/fr/belgique/liege/?q=Outremeuse&nonvisites=1#toutes', cta: 'Voir les cafés qui comptent' };
+    await page.route('**/api/visits/', (r) => r.fulfill({ json: { visit: { visitedOn: '2000-01-01' }, newBadges: [], woffees: 5, confirmed: false, next } }));
+    await page.goto(FICHE);
+    const go = page.locator('.trio .visit-btn.go');
+    test.skip(!(await go.isVisible()), 'visite du jour déjà consignée');
+    await go.click();
+    await page.locator('.sheet:popover-open').getByRole('button', { name: /Ajouter au carnet/ }).click();
+    const line = page.locator('.cafe-actions > [data-next]'); // hors du message qui s'efface
+    await expect(line).toBeVisible();
+    await expect(line).toContainText(next.text);
+    const link = line.getByRole('link', { name: next.cta });
+    await expect(link).toHaveAttribute('href', next.href);
+    expect((await link.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+  });
+
+  test.describe('sans JS', () => {
+    test.use({ javaScriptEnabled: false });
+    test('un café déjà au passeport montre le même objectif que « À portée de main »', async ({ page }) => {
+      expect((await page.goto('/fr/passport/'))!.status()).toBe(200);
+      const reach = page.locator('a[data-reach-id]');
+      test.skip(!(await reach.count()), 'aucun défi entamé pour ce compte');
+      const href = await reach.getAttribute('href');
+      await page.goto('/fr/passport/journal/?vue=cafes');
+      const cafe = await page.locator('main a[href^="/fr/belgique/"]').first().getAttribute('href');
+      await page.goto(`${cafe}?visite=declared&woffees=5`); // retour du formulaire classique
+      await expect(page.locator('[data-next]').getByRole('link')).toHaveAttribute('href', href!);
+      await expect(page.locator('[data-next]')).toBeVisible();
+    });
+  });
 });

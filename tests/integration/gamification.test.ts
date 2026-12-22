@@ -73,6 +73,8 @@ describe('woffees des visites', () => {
     const res = await postVisit(apiCtx(new Request('https://wheres.coffee/api/visits/', { method: 'POST', body: fd, headers: { accept: 'application/json' } }), user));
     const body = await res.json() as { woffees: number; confirmed: boolean; visit: { id: string } };
     expect(body).toMatchObject({ woffees: R.declaredVisit + R.badge, confirmed: false });
+    // « Et maintenant ? » : l'objectif le plus proche, calculé après la visite (1/5 du palier Bronze), avec les cafés qui comptent.
+    expect(body).toMatchObject({ next: { text: 'Encore 4 pour Liège · Bronze', href: '/fr/belgique/liege/?nonvisites=1#toutes', cta: 'Voir les cafés qui comptent' } });
 
     const del = (u: unknown) => deleteVisitRoute(apiCtx(new Request(`https://wheres.coffee/api/visits/${body.visit.id}/delete/`, { method: 'POST', headers: { accept: 'application/json' } }), u, { id: body.visit.id }));
     expect((await del(await seedUser(db, 'u2'))).status).toBe(404); // pas la sienne

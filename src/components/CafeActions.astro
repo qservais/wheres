@@ -22,6 +22,7 @@ import { cityReferenceCafeIds } from '../domain/collection';
 import { cafeData } from '../lib/once';
 import { evaluateBadges, listUserBadges, type Progress as BadgeProgress } from '../domain/badges';
 import { cities } from '../db/schema';
+import { nextGoal } from '../domain/passport';
 import { cafeObjectiveIds, closestOf, stickerName } from '../lib/sticker-collection';
 import { CONFIRMED_VISIT_STICKER, stickerById, stickerSrc } from '../lib/stickers';
 
@@ -73,6 +74,8 @@ if (user && state && state.visits === 0 && place) {
     if (id) counts = { name: stickerName(info[id]), p: bp[id] };
   }
 }
+// « Et maintenant ? » : dès que le café est au passeport, l'objectif suivant reste sous la rangée (le script le met à jour après un tampon).
+const goal = user && state && state.visits > 0 ? await nextGoal(db, 'fr', await evaluateBadges(db, user.id, new Date(), { award: false })) : null;
 const passages = (n: number) => `${n} passage${n > 1 ? 's' : ''}`;
 const visitCount = passages(state?.visits || 1);
 ---
@@ -105,6 +108,13 @@ const visitCount = passages(state?.visits || 1);
     )}
   </div>
 
+  <!-- « Et maintenant ? » : juste sous la rangée, au-dessus des messages du bas d'écran. -->
+  {user && (
+    <p class="p-next" data-next data-when="again declared done" data-fresh={flash ? '' : undefined} hidden={!goal}>
+      <Icon name="medal" size={18} />
+      <span><span data-next-text>{goal?.text}</span> · <a href={goal?.href} data-next-link>{goal?.cta}</a></span>
+    </p>
+  )}
   <!-- Ligne d'état compacte : chaque [data-when] n'apparaît que dans l'état courant. -->
   <div class="status-line">
     {user ? (
@@ -272,7 +282,19 @@ const visitCount = passages(state?.visits || 1);
   const pulse = (el: Element | null) => { el?.classList.remove('pulse'); void (el as HTMLElement | null)?.offsetWidth; el?.classList.add('pulse'); };
 
   type VisitResult = { visit: { visitedOn: string }; newBadges: string[]; woffees: number; confirmed: boolean; secrets?: number;
-    recap?: { cafeNo: number; newCafe: boolean; visitsHere: number; newCity: string | null } };
+    recap?: { cafeNo: number; newCafe: boolean; visitsHere: number; newCity: string | null }; next?: { text: string; href: string; cta: string } | null };
+  /** « Et maintenant ? » : l'objectif suivant se pose sous la rangée et y reste (rien si aucun défi n'est entamé). */
+  function showNext(next: VisitResult['next']) {
+    const p = actions?.querySelector<HTMLElement>('[data-next]');
+    if (!p) return;
+    p.hidden = !next;
+    if (!next) return;
+    p.querySelector('[data-next-text]')!.textContent = next.text;
+    const a = p.querySelector<HTMLAnchorElement>('[data-next-link]')!;
+    a.href = next.href;
+    a.textContent = next.cta;
+    p.removeAttribute('data-fresh'); void p.offsetWidth; p.dataset.fresh = ''; // rejoue l'entrée
+  }
   /** Met l'état à jour après une visite, sans recharger : bloc et barre, carnet de la ville, gain de woffees, solde, ville complétée. */
   function applyVisit(r: VisitResult, today: string, askedOnsite: boolean) {
     const cta = actions?.querySelector<HTMLElement>('[data-bar]');
@@ -326,8 +348,8 @@ const visitCount = passages(state?.visits || 1);
       pulse(bal.closest('a'));
     }
     if (r.confirmed) { showMoment(); document.dispatchEvent(new CustomEvent('wc:haptic', { detail: 'checkin' })); } // l'app y répond (native.ts)
-    // D'abord « Tamponné ! », puis les stickers obtenus.
-    if (r.newBadges.length) setTimeout(() => revealBadges(r.newBadges), r.confirmed ? MOMENT_MS : 0);
+    // D'abord « Tamponné ! », puis les stickers obtenus, puis l'objectif suivant.
+    setTimeout(async () => { if (r.newBadges.length) await revealBadges(r.newBadges); showNext(r.next); }, r.confirmed ? MOMENT_MS : 0);
     // Sticker secret : sa carte attend la fin de la révélation classique.
     if (r.secrets) setTimeout(() => document.dispatchEvent(new Event('wc:secrets')), (r.confirmed ? MOMENT_MS : 0) + 100);
     const done = document.querySelector<HTMLElement>('[data-city-complete]');
@@ -441,8 +463,13 @@ const visitCount = passages(state?.visits || 1);
   .status-line { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; column-gap: var(--s-3); min-height: var(--tap); border-bottom: 1px solid color-mix(in oklab, var(--ink) 23%, transparent); }
   .p-status { display: flex; align-items: center; gap: 6px; margin: 0; font: 600 var(--fs-sm)/1.35 var(--font-ui); }
   .p-status :global(.icon) { flex: none; }
-  .p-counts { display: flex; align-items: center; gap: var(--s-2); margin: 0; padding: var(--s-2) var(--s-3); background: color-mix(in oklab, var(--miel) 35%, var(--paper)); font-size: var(--fs-sm); }
-  .p-counts :global(.icon) { flex: none; }
+  .p-counts, .p-next { display: flex; align-items: center; gap: var(--s-2); margin: 0; padding: var(--s-2) var(--s-3); background: color-mix(in oklab, var(--miel) 35%, var(--paper)); font-size: var(--fs-sm); }
+  .p-counts :global(.icon), .p-next :global(.icon) { flex: none; }
+  .p-next[hidden] { display: none; }
+  /* Lien dans la phrase : le rembourrage vertical fait une cible de 44 px sans écarter les lignes. */
+  .p-next a { display: inline-block; padding-block: 12px; margin-block: -12px; font-weight: 700; }
+  /* L'aplat monte (même masque que les révélations du site), jamais un fondu. */
+  .p-next[data-fresh] { animation: unveil-up .45s var(--ease-out) both; }
   .p-city { display: grid; gap: var(--s-2); }
   .p-link { display: inline-flex; align-items: center; gap: 4px; min-height: var(--tap); font-size: var(--fs-sm); font-weight: 700; text-decoration: none; }
   .p-link:hover { text-decoration: underline; }

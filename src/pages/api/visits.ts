@@ -7,6 +7,7 @@ import { getDb } from '../../db/client';
 import { cafes, cities, visits } from '../../db/schema';
 import { evaluateBadges } from '../../domain/badges';
 import { awardCrown } from '../../domain/leaderboard';
+import { nextGoal } from '../../domain/passport';
 import { evaluateSecrets } from '../../domain/secret-stickers';
 import { addVisit, NOTE_MAX, NotFoundError, type Position, sniffPhoto, storeVisitPhoto } from '../../domain/collection';
 
@@ -15,7 +16,7 @@ const num = (v: FormDataEntryValue | null) => (v === null || v === '' ? NaN : Nu
 
 /**
  * POST multipart : cafeId, visitedOn, note?, photo?, lat/lon/accuracy? (lecture ponctuelle, jamais stockée ni loggée), next?.
- * Réponse JSON (Accept: application/json) sans note privée : { visit, newBadges, woffees, confirmed }, sinon 303 vers `next?visite=…&woffees=…&timbres=…` (timbres : nouveaux badges, séparés par des virgules).
+ * Réponse JSON (Accept: application/json) sans note privée : { visit, newBadges, woffees, confirmed, next }, sinon 303 vers `next?visite=…&woffees=…&timbres=…` (timbres : nouveaux badges, séparés par des virgules).
  */
 export const POST: APIRoute = async (ctx) => {
   const user = requireUser(ctx);
@@ -63,7 +64,8 @@ export const POST: APIRoute = async (ctx) => {
   if (ctx.request.headers.get('accept')?.includes('application/json')) {
     // Récap après confirmation serveur : « café n° N », nouveau café ou nouveau passage, nouveau timbre de ville (premier café de la ville).
     const at = await db.select({ cityId: cafes.cityId }).from(cafes).where(eq(cafes.id, cafeId)).get();
-    const [all, here, city] = await Promise.all([
+    const [next, all, here, city] = await Promise.all([
+      nextGoal(db, 'fr', badges), // recalculé après la visite
       db.select({ n: countDistinct(visits.cafeId) }).from(visits).where(eq(visits.userId, user.id)).get(),
       db.select({ n: count() }).from(visits).where(and(eq(visits.userId, user.id), eq(visits.cafeId, cafeId))).get(),
       db.select({ n: countDistinct(visits.cafeId), name: cities.nameFr }).from(visits).innerJoin(cafes, eq(cafes.id, visits.cafeId)).innerJoin(cities, eq(cities.id, cafes.cityId))
@@ -73,6 +75,7 @@ export const POST: APIRoute = async (ctx) => {
     return Response.json({
       visit: { id: visit.id, cafeId: visit.cafeId, visitedOn: visit.visitedOn, confirmation: visit.confirmation }, newBadges: badges.newly, woffees, confirmed, secrets,
       recap: { cafeNo: all?.n ?? 0, newCafe, visitsHere: here?.n ?? 0, newCity: newCafe && city?.n === 1 ? city.name : null },
+      next,
     });
   }
   const next = new URL(safeNext(String(form.get('next') ?? ''), '/fr/passport/'), ctx.url);
