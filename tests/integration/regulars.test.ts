@@ -36,9 +36,9 @@ describe('les habitués d’un café', () => {
     await db.update(s.user).set({ profilePublic: false }).where(eq(s.user.id, 'dan'));
     const r = await cafeRegulars(db, 'k1', { userId: 'dan' });
     expect(r.rows.map((x) => x.handle)).toEqual(['bob']);
-    expect(r.me).toEqual({ rank: 1, days: 2, listed: false });
+    expect(r.me).toEqual({ rank: 1, days: 2, listed: false, toCrown: 0, lostCrown: false });
     expect(r.crown?.handle).toBe('bob'); // un profil privé ne prend pas la couronne
-    expect((await cafeRegulars(db, 'k1', { userId: 'ana' })).me).toEqual({ rank: null, days: 0, listed: false });
+    expect((await cafeRegulars(db, 'k1', { userId: 'ana' })).me).toEqual({ rank: null, days: 0, listed: false, toCrown: 0, lostCrown: false });
   });
 
   it('profil privé qui participe au classement : listé et couronné, sans lien vers son profil', async () => {
@@ -48,7 +48,7 @@ describe('les habitués d’un café', () => {
     const r = await cafeRegulars(db, 'k1', { userId: 'dan' });
     expect(r.rows).toEqual([{ rank: 1, handle: 'dan', days: 2, public: false }, { rank: 2, handle: 'bob', days: 1, public: true }]);
     expect(r.crown).toMatchObject({ handle: 'dan', public: false });
-    expect(r.me).toEqual({ rank: 1, days: 2, listed: true });
+    expect(r.me).toEqual({ rank: 1, days: 2, listed: true, toCrown: 0, lostCrown: false });
   });
 
   it('couronne : +20 une seule fois par café, jamais reprise', async () => {
@@ -61,5 +61,21 @@ describe('les habitués d’un café', () => {
     expect(await balance(db, 'ana')).toBe(before + WOFFEE_RULES.crown);
     expect((await crownsOf(db, 'bob')).map((c) => c.id)).toEqual(['k1']);
     expect(await crownsOf(db, 'ana')).toEqual([]);
+  });
+
+  it('écart avec la Couronne : une visite de plus que le détenteur, même à égalité ; couronne perdue signalée à qui l’a portée', async () => {
+    const me = async (id: string) => (await cafeRegulars(db, 'k1', { userId: id })).me;
+    await visit('ana', 1); await awardCrown(db, 'k1');
+    await visit('bob', 2);
+    expect(await me('ana')).toMatchObject({ rank: 1, toCrown: 0, lostCrown: false }); // détentrice : rien à rattraper
+    expect(await me('bob')).toMatchObject({ rank: 2, toCrown: 1, lostCrown: false }); // égalité : le premier arrivé garde sa place
+    await visit('bob', 3); await awardCrown(db, 'k1');
+    expect(await me('ana')).toMatchObject({ rank: 2, days: 1, toCrown: 2, lostCrown: true });
+    expect(await me('bob')).toMatchObject({ toCrown: 0, lostCrown: false });
+    await visit('cleo', 4);
+    expect(await me('cleo')).toMatchObject({ toCrown: 2, lostCrown: false }); // ne l'a jamais portée
+    // Hors liste (profil privé, hors classement) : pas d'écart annoncé, il faudrait d'abord apparaître.
+    await db.update(s.user).set({ profilePublic: false }).where(eq(s.user.id, 'ana'));
+    expect(await me('ana')).toMatchObject({ listed: false, toCrown: 0, lostCrown: false });
   });
 });
