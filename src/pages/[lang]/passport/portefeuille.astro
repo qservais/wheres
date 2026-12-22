@@ -27,6 +27,7 @@ const refLabel = (reason: string, ref: string) => {
   if (reason === 'redemption') return `Échange : ${offerName.get(ref) ?? 'offre'}`;
   if (reason.startsWith('review')) return reason === 'review' ? 'Avis publié' : 'Avis retiré';
   if (reason === 'streak') return `Série de ${ref.slice('streak:'.length)} semaines`;
+  if (reason === 'quest') return 'Quête de la semaine';
   const cafe = visitName.get(ref);
   if (reason === 'visit_reversal') return 'Visite supprimée';
   if (reason === 'retro') return `Souvenir${cafeById.get(ref.slice('retro:'.length)) ? ` de ${cafeById.get(ref.slice('retro:'.length))}` : ''}`;

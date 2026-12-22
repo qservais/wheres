@@ -34,6 +34,7 @@ const rules = [
   [`+${R.firstReview}`, 'Premier avis sur un café'],
   [`+${R.badge}`, 'Chaque timbre obtenu'],
   [`+${R.streak}`, `Série de ${new Intl.ListFormat('fr').format(STREAK_TIERS.map(String))} semaines avec un café confirmé, une fois par palier`],
+  [`+${R.quest}`, 'Quête de la semaine réussie, une fois par semaine'],
 ];
 const until = (d: Date) => d.toLocaleDateString('fr-BE', { day: 'numeric', month: 'long', timeZone: 'Europe/Brussels' });
 ---

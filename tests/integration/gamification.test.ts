@@ -8,7 +8,8 @@ import { addPastVisits, addVisit, deleteVisit } from '../../src/domain/collectio
 import { leaderboard, ProfileError, publicProfile, rankOf, updateProfile, validateHandle } from '../../src/domain/leaderboard';
 import { anonVoter, toggleLike } from '../../src/domain/likes';
 import { activeOffers, redeem, ShopError, validateCode } from '../../src/domain/shop';
-import { addDays, todayInBrussels } from '../../src/domain/secret-stickers';
+import { loadQuest } from '../../src/domain/quests';
+import { addDays, isoWeek, todayInBrussels } from '../../src/domain/secret-stickers';
 import { loadStreak } from '../../src/domain/streak';
 import { balance, WOFFEE_RULES } from '../../src/domain/woffees';
 import { GET as getLikes, POST as postLike } from '../../src/pages/api/likes';
@@ -28,6 +29,14 @@ beforeEach(async () => {
   await db.batch([db.delete(s.user), db.delete(s.cafeLikes), db.delete(s.offers)]);
   for (const id of ['u1', 'u2', 'u3']) await seedUser(db, id);
 });
+
+/** Visite par l'API, en JSON ; `i` place le membre au comptoir du café k{i} (NaN : sans position, donc déclarée). */
+const post = async (cafeId: string, visitedOn: string, i: number, userId = 'u1') => {
+  const fd = new FormData();
+  for (const [k, v] of Object.entries({ cafeId, visitedOn, ...at(i) })) fd.set(k, String(v));
+  const res = await postVisit(apiCtx(new Request('https://wheres.coffee/api/visits/', { method: 'POST', body: fd, headers: { accept: 'application/json' } }), await seedUser(db, userId)));
+  return await res.json() as { woffees: number; confirmed: boolean; week: string[] };
+};
 
 describe('woffees des visites', () => {
   it('première visite confirmée +30, autre jour +10, déclarée +5', async () => {
@@ -87,12 +96,6 @@ describe('woffees des visites', () => {
 describe('série de semaines', () => {
   const confirmedOn = (userId: string, cafeId: string, visitedOn: string, confirmation: 'confirmed' | 'declared' = 'confirmed') =>
     db.insert(s.visits).values({ id: `${userId}-${cafeId}-${visitedOn}`, userId, cafeId, visitedOn, confirmation, createdAt: NOW });
-  const post = async (cafeId: string, visitedOn: string, i: number) => {
-    const fd = new FormData();
-    for (const [k, v] of Object.entries({ cafeId, visitedOn, ...at(i) })) fd.set(k, String(v));
-    const res = await postVisit(apiCtx(new Request('https://wheres.coffee/api/visits/', { method: 'POST', body: fd, headers: { accept: 'application/json' } }), await seedUser(db, 'u1')));
-    return await res.json() as { woffees: number; confirmed: boolean; week: string[] };
-  };
   const streakRows = async () => (await db.select().from(s.woffeeLedger).where(eq(s.woffeeLedger.reason, 'streak'))).map((r) => [r.userId, r.ref, r.amount]);
 
   it('prime de palier : rien à la lecture, versée une seule fois, même si la série est perdue puis refaite', async () => {
@@ -131,6 +134,49 @@ describe('série de semaines', () => {
     for (const i of [4, 5, 6, 7]) expect(await post('k4', addDays(today, -7 * i), 4)).toMatchObject({ confirmed: true, week: [] });
     expect(await loadStreak(db, 'u1')).toMatchObject({ current: 4, thisWeek: 5 });
     expect(await streakRows()).toEqual([['u1', 'streak:4', R.streak]]);
+  });
+});
+
+describe('quête de la semaine', () => {
+  const questRows = async () => (await db.select().from(s.woffeeLedger).where(eq(s.woffeeLedger.reason, 'quest'))).map((r) => [r.userId, r.ref, r.amount]);
+  const line = `Quête de la semaine réussie\u00a0: +${R.quest} woffees.`;
+
+  it('passeport vide : un café jamais visité ; prime versée une seule fois par semaine, sur une visite confirmée', async () => {
+    const today = todayInBrussels(), ref = `quest:${isoWeek(today)}`;
+    expect(await loadQuest(db, 'u1')).toMatchObject({ label: 'Tamponne un café où tu n’es jamais allé.', done: false, woffees: 0 });
+    // Déclarée : la quête attend. Lecture seule (passeport) : rien ne se verse.
+    expect((await post('k1', today, NaN)).week).toEqual([]);
+    expect(await loadQuest(db, 'u1')).toMatchObject({ done: false, woffees: 0 });
+    // La même visite confirmée sur place : quête réussie, prime comptée dans les woffees de la réponse.
+    const before = await balance(db, 'u1');
+    const ok = await post('k1', today, 1);
+    expect(ok.week).toContain(line);
+    expect(await balance(db, 'u1') - before).toBe(ok.woffees);
+    // Un second café confirmé la même semaine : plus de prime, la quête reste la même et reste réussie.
+    expect((await post('k2', today, 2)).week).not.toContain(line);
+    expect(await loadQuest(db, 'u1', new Date(), { award: true })).toMatchObject({ label: 'Tamponne un café où tu n’es jamais allé.', done: true, woffees: 0 });
+    expect(await questRows()).toEqual([['u1', ref, R.quest]]);
+    // Supprimer la visite ne reprend pas la prime et ne la reverse pas une seconde fois.
+    const [v] = await db.select().from(s.visits).where(eq(s.visits.cafeId, 'k1'));
+    await deleteVisit(db, 'u1', v.id);
+    await post('k3', today, 3);
+    expect(await questRows()).toEqual([['u1', ref, R.quest]]);
+  });
+
+  it('semaine suivante : nouvelle clé, la prime peut retomber ; chaque membre a la sienne', async () => {
+    const now = new Date('2026-12-23T12:00:00Z'), next = new Date('2026-12-30T12:00:00Z');
+    const confirmed = (userId: string, cafeId: string, at: Date) => db.insert(s.visits)
+      .values({ id: `${userId}-${cafeId}-${+at}`, userId, cafeId, visitedOn: at.toISOString().slice(0, 10), confirmation: 'confirmed', createdAt: at, confirmedAt: at });
+    await confirmed('u1', 'k1', now);
+    await confirmed('u2', 'k1', now);
+    expect((await loadQuest(db, 'u1', now, { award: true }))!.woffees).toBe(R.quest);
+    expect((await loadQuest(db, 'u2', now, { award: true }))!.woffees).toBe(R.quest);
+    // S53 : k1 est désormais au passeport ; une visite de la semaine passée ne réussit pas la quête de celle-ci.
+    expect(await loadQuest(db, 'u1', next, { award: true })).toMatchObject({ done: false, woffees: 0 });
+    for (let i = 1; i <= 6; i++) await confirmed('u1', `k${i}`, next); // de quoi réussir n'importe quel gabarit : un retour et des nouveaux
+    expect((await loadQuest(db, 'u1', next, { award: true }))!.woffees).toBe(R.quest);
+    expect((await loadQuest(db, 'u1', next, { award: true }))!.woffees).toBe(0);
+    expect((await questRows()).sort()).toEqual([['u1', 'quest:2026-W52', R.quest], ['u1', 'quest:2026-W53', R.quest], ['u2', 'quest:2026-W52', R.quest]]);
   });
 });
 

@@ -14,6 +14,7 @@ export const WOFFEE_RULES = {
   firstReview: 15, // premier avis d'un membre sur un café
   crown: 20, // première Couronne du comptoir d'un café (clé crown:<cafeId>), jamais reprise
   streak: 30, // palier de série (4, 8 et 12 semaines validées d'affilée), une fois par palier (clé streak:<n>)
+  quest: 20, // quête de la semaine réussie, une fois par semaine (clé quest:<semaine ISO>)
 } as const;
 
 type Visit = typeof visits.$inferSelect;
