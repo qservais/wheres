@@ -1,0 +1,26 @@
+---
+// Désinscription du récap du mois, sans connexion : le lien de chaque mail porte un jeton signé (src/domain/recap.ts).
+// Un clic suffit : la page coupe le récap dès qu'elle s'ouvre. Le POST des messageries (RFC 8058) est traité dans src/worker.ts.
+import { env } from 'cloudflare:workers';
+import Base from '../../layouts/Base.astro';
+import { getDb } from '../../db/client';
+import { unsubscribe } from '../../domain/recap';
+import { isPublishedLang } from '../../lib/i18n';
+import '../../styles/account.css';
+
+const { lang } = Astro.params;
+if (!isPublishedLang(lang)) return new Response(null, { status: 404 });
+const done = await unsubscribe(getDb(env), env.BETTER_AUTH_SECRET, Astro.url.searchParams.get('t'));
+Astro.response.headers.set('cache-control', 'private, no-store');
+if (!done) Astro.response.status = 400;
+---
+<Base lang={lang} title="Désinscription" description="Arrêter le récap du mois par e-mail." canonical={new URL(`/${lang}/desabonnement/`, Astro.site).href} noindex>
+  <section class="acct wrap" aria-labelledby="t">
+    <div class="empty" role="status">
+      <img class="mascot" src="/brand/mascots/28-message.svg" alt="" width="256" height="256" />
+      <h1 id="t">{done ? 'C’est coupé.' : 'Ce lien ne passe pas.'}</h1>
+      <p>{done ? 'Tu ne recevras plus le récap du mois. Ton passeport, lui, ne bouge pas. Changé d’avis ? Ça se rallume dans tes paramètres.' : 'Il est incomplet ou abîmé, rien n’a changé. Tu peux couper le récap du mois dans tes paramètres.'}</p>
+      <a class="btn btn-ink" href={`/${lang}/profil/parametres/#recap`}>{done ? 'Le réactiver' : 'Ouvrir mes paramètres'}</a>
+    </div>
+  </section>
+</Base>

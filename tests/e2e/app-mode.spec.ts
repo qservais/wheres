@@ -38,6 +38,12 @@ for (const [name, path] of PAGES) test(`${name} : chrome de l'app`, async ({ pag
   await expectAppChrome(page, { footer: name !== 'carte' }); // la carte plein écran n'a jamais de pied de page
 });
 
+test('désinscription du récap (lien d’un mail ouvert dans l’app) : chrome de l’app', async ({ page }) => {
+  await page.goto('/fr/desabonnement/'); // sans jeton : la page d'erreur, même gabarit que la confirmation
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Ce lien ne passe pas.');
+  await expectAppChrome(page);
+});
+
 test('passeport anonyme : envoi vers la connexion, toujours en mode app', async ({ page }) => {
   await page.goto('/fr/passport/');
   await expect(page).toHaveURL(/\/fr\/connexion\/\?next=%2Ffr%2Fpassport%2F/);
