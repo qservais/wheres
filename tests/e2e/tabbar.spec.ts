@@ -60,25 +60,28 @@ test.describe('Barre de navigation', () => {
     await expect(active).toHaveText(/Explorer/);
   });
 
-  test('changer d’onglet : la page quittée ne bouge pas, la page d’arrivée fait glisser la pastille depuis l’onglet quitté', async ({ page }) => {
+  test('changer d’onglet : la pastille part au toucher sur la page quittée, la page d’arrivée continue le mouvement', async ({ page }) => {
     await page.goto('/fr/explore/');
     const nav = page.getByRole('navigation', { name: 'Navigation principale' });
-    // Safari fige l'écran en attendant la page suivante : aucun état intermédiaire ne doit y rester (pastille déplacée, libellés invisibles).
-    // On relève l'état de la barre juste après les gestionnaires du clic, sur la page quittée.
-    await page.evaluate(() => document.addEventListener('click', () => {
-      const ul = document.querySelector('.dock nav ul')!;
-      sessionStorage.setItem('t-leave', `${ul.querySelector('.tab.is-active')?.textContent?.trim()}|${(ul as HTMLElement).style.getPropertyValue('--i').trim()}`);
-    }));
+    const glide = () => page.evaluate(() => document.querySelector('.dock .pill')!.getAnimations().map((a) => (a.effect as KeyframeEffect).getKeyframes().map((k) => String(k.translate))));
+    // Navigation retenue : on observe la page quittée juste après le toucher.
+    await page.evaluate(() => document.addEventListener('click', (e) => e.preventDefault()));
     await nav.getByRole('link', { name: 'Moi' }).click();
-    await expect(page).toHaveURL(/\/fr\/profil\/$/);
-    // À l'arrivée : une glissade de la pastille (translate) de l'onglet 0 vers l'onglet 3, et l'onglet actif est le bon.
-    const glide = await page.evaluate(() => document.querySelector('.dock .pill')!.getAnimations().map((a) => (a.effect as KeyframeEffect).getKeyframes().map((k) => k.translate)));
-    expect(glide).toHaveLength(1);
-    expect(String(glide[0][0])).toMatch(/^calc\(0(%| \*)/);
-    expect(String(glide[0][1])).toMatch(/^calc\(3(00%| \*)/);
+    const leaving = await glide();
+    expect(leaving).toHaveLength(1);
+    expect(leaving[0][0]).toMatch(/^calc\(0(%| \*)/);
+    expect(leaving[0][1]).toMatch(/^calc\(3(00%| \*)/);
+    expect(await page.evaluate(() => sessionStorage.getItem('wc:tab-from'))).toMatch(/^0\|\d{13}$/);
+    // Arrivée pendant la glissade : elle continue (même trajet) ; l'heure de départ est consommée.
+    await page.evaluate(() => sessionStorage.setItem('wc:tab-from', `0|${Date.now()}`));
+    await page.goto('/fr/profil/');
     await expect(nav.locator('.tab.is-active')).toHaveText(/Moi/);
     expect(await page.evaluate(() => sessionStorage.getItem('wc:tab-from'))).toBeNull();
-    expect(await page.evaluate(() => sessionStorage.getItem('t-leave'))).toBe('Explorer|0');
+    // Arrivée après la fin (serveur lent) : la pastille est déjà en place, rien ne rejoue.
+    await page.evaluate(() => sessionStorage.setItem('wc:tab-from', `0|${Date.now() - 2000}`));
+    await page.goto('/fr/carte/');
+    expect(await glide()).toHaveLength(0);
+    await expect(nav.locator('.tab.is-active')).toHaveText(/Carte/);
   });
 
   test('onglet actif : pastille Cobalt, texte crème ; toutes les cibles font au moins 44 px', async ({ page }) => {

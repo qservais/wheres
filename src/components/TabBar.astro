@@ -65,20 +65,23 @@ const parent = sub ? { path: `/${lang}/${sub[1]}/`, name: sub[1] === 'passport' 
           ))}
         </ul>
         <script is:inline>
-          // Glissade de la pastille depuis l'onglet quitté, jouée par cette page dès son premier affichage (rien n'attend, rien ne dépend de la page précédente).
+          // Glissade de la pastille : lancée au toucher sur la page quittée (réaction immédiate, pendant que le serveur répond),
+          // reprise là où elle en était par la page d'arrivée. Même animation des deux côtés, 320 ms au total.
           (() => {
-            const ul = document.currentScript.previousElementSibling;
-            let from = null;
-            try { from = sessionStorage.getItem('wc:tab-from'); sessionStorage.removeItem('wc:tab-from'); } catch {}
-            const tabs = ul.querySelectorAll('.tab'), pill = ul.querySelector('.pill');
-            const to = [...tabs].findIndex((t) => t.classList.contains('is-active'));
-            if (from === null || to < 0 || +from === to || !tabs[+from] || !pill.animate || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-            const cs = getComputedStyle(ul), gap = cs.getPropertyValue('--gap').trim() || '4px';
-            const at = (i) => `calc(${i} * (100% + ${gap})) 0`;
-            const o = { duration: 320, easing: 'cubic-bezier(.32, .72, 0, 1)', fill: 'backwards' };
-            const on = getComputedStyle(tabs[to]).color, off = getComputedStyle(tabs[+from]).color;
-            // Animations déclarées avant le premier rendu : le navigateur les démarre avec la première image, même si la page est encore occupée à charger (carte).
-            pill.animate({ translate: [at(+from), at(to)] }, o); tabs[+from].animate({ color: [on, off] }, o); tabs[to].animate({ color: [off, on] }, o);
+            const ul = document.currentScript.previousElementSibling, D = 320;
+            const tabs = [...ul.querySelectorAll('.tab')], pill = ul.querySelector('.pill');
+            const active = () => tabs.findIndex((t) => t.classList.contains('is-active'));
+            ul.glide = (from, to, elapsed) => {
+              if (from === to || !tabs[from] || !tabs[to] || !pill.animate || elapsed >= D || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+              const gap = getComputedStyle(ul).getPropertyValue('--gap').trim() || '4px';
+              const at = (i) => `calc(${i} * (100% + ${gap})) 0`;
+              const on = getComputedStyle(tabs[active()]).color, off = getComputedStyle(tabs[active() === from ? to : from]).color;
+              const o = { duration: D, delay: -elapsed, easing: 'cubic-bezier(.32, .72, 0, 1)', fill: 'both' };
+              pill.animate({ translate: [at(from), at(to)] }, o); tabs[from].animate({ color: [on, off] }, o); tabs[to].animate({ color: [off, on] }, o);
+            };
+            let s = null;
+            try { s = sessionStorage.getItem('wc:tab-from'); sessionStorage.removeItem('wc:tab-from'); } catch {}
+            if (s && active() > -1) ul.glide(+s.split('|')[0], active(), Math.max(0, Date.now() - +s.split('|')[1]));
           })();
         </script>
       </>)}
@@ -119,13 +122,17 @@ const parent = sub ? { path: `/${lang}/${sub[1]}/`, name: sub[1] === 'passport' 
       dock.querySelector<HTMLElement>('.items [aria-current="page"], .items :is(a, button)')?.focus();
     });
     dock.addEventListener('focusin', (e) => { if (e.target !== open) setCollapsed(false); });
-    // Au toucher, rien ne bouge sur la page quittée (Safari fige l'écran pendant qu'il attend la suivante : un état à moitié animé y restait affiché).
-    // On note seulement l'onglet de départ ; la page suivante fait glisser la pastille depuis là (script en ligne sous la liste).
+    // Au toucher, la pastille part tout de suite vers l'onglet choisi ; l'heure de départ suit dans la page d'arrivée, qui continue le mouvement.
+    const list = dock.querySelector<HTMLElement & { glide?: (from: number, to: number, elapsed: number) => void }>('nav ul');
     const navTabs = [...dock.querySelectorAll<HTMLAnchorElement>('nav ul .tab')];
-    navTabs.forEach((tab) => tab.addEventListener('click', () => {
+    navTabs.forEach((tab, to) => tab.addEventListener('click', (e) => {
       const from = navTabs.findIndex((t) => t.classList.contains('is-active'));
-      try { from < 0 || tab === navTabs[from] ? sessionStorage.removeItem('wc:tab-from') : sessionStorage.setItem('wc:tab-from', String(from)); } catch { /* stockage indisponible : pas de glissade */ }
+      if (from < 0 || from === to || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
+      try { sessionStorage.setItem('wc:tab-from', `${from}|${Date.now()}`); } catch { /* stockage indisponible : la page d'arrivée affiche la pastille en place */ }
+      list?.glide?.(from, to, 0);
     }));
+    // Retour par l'historique sur une page gardée en mémoire : la pastille revient sous son onglet.
+    addEventListener('pageshow', (e) => { if (e.persisted) dock.getAnimations({ subtree: true }).forEach((a) => a.cancel()); });
   }
 </script>
 
