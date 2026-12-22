@@ -37,6 +37,8 @@ Il fait deux choses :
 
 Le job iOS coûte dix fois plus de minutes que le job Android : inutile de le relancer sans raison.
 
+En le lançant à la main, la case **fumee** fait tourner l'app dans un émulateur Android et un simulateur iPhone : le run vérifie que le site s'affiche en mode app et que le pont natif répond, et garde deux captures d'écran (artefacts `fumee-android` et `fumee-ios`).
+
 ### Récupérer l'APK et l'essayer
 
 1. Ouvre le run terminé (onglet Actions), descends jusqu'à **Artifacts**.
