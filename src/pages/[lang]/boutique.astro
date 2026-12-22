@@ -197,12 +197,13 @@ const until = (d: Date) => d.toLocaleDateString('fr-BE', { day: 'numeric', month
   .gain-head { display: grid; gap: var(--s-1); margin-bottom: var(--s-4); }
   .gain-head h2 { margin-bottom: 0; }
   .gain-note { margin: 0; justify-self: end; max-width: 16rem; text-align: right; }
-  .lede { margin: 0; max-width: 34rem; font-size: 1.125rem; }
+  .lede { margin: 0; max-width: 34rem; font-size: var(--fs-ml); }
   .purse { margin: 0; display: flex; align-items: center; gap: var(--s-3); padding: var(--s-3) var(--s-4); background: var(--miel); color: var(--ink); }
   .purse b { font: var(--display-weight) 2.5rem/1 var(--font-display); font-variant-numeric: tabular-nums; margin-right: 6px; }
   .purse a { margin-left: auto; color: var(--ink); font-weight: 700; font-size: var(--fs-sm); }
-  .purse.anon { background: transparent; color: var(--ink); border: var(--rule); }
-  .purse.anon a { margin: 0; color: var(--ink); }
+  /* Une phrase, pas une rangée : en flex, le lien et la suite formaient deux colonnes et « Connecte-toi » se coupait au trait d'union. */
+  .purse.anon { display: block; background: transparent; color: var(--ink); border: var(--rule); }
+  .purse.anon a { margin: 0; color: var(--ink); font-size: inherit; }
   .msg { display: flex; gap: var(--s-2); align-items: flex-start; padding: var(--s-3) var(--s-4); font-weight: 600; border: 1px solid var(--tomate-text); }
   .msg.err { background: color-mix(in oklab, var(--tomate) 12%, var(--paper)); color: var(--tomate-text); }
   .block { margin-top: var(--s-7); }
@@ -214,7 +215,7 @@ const until = (d: Date) => d.toLocaleDateString('fr-BE', { day: 'numeric', month
     position: relative; background: color-mix(in oklab, var(--paper) 55%, white); border: var(--rule);
   }
   .offers { list-style: none; padding: 0; margin: 0; display: grid; gap: var(--s-4); }
-  .offers .ticket { display: grid; grid-template-columns: 1fr 7.5rem; }
+  .offers .ticket { display: grid; grid-template-columns: minmax(0, 1fr) 7.5rem; }
   .t-main { display: grid; gap: 6px; padding: var(--s-4); align-content: start; }
   .t-stub { display: grid; gap: var(--s-3); align-content: space-between; justify-items: stretch; padding: var(--s-4) var(--s-3); border-left: 2px dashed var(--ink); background: var(--miel); }
   .t-stub .btn { width: 100%; padding: 0 var(--s-2); min-height: 44px; font-size: var(--fs-sm); background: var(--ink); color: var(--paper); border-color: var(--ink); }
@@ -222,8 +223,10 @@ const until = (d: Date) => d.toLocaleDateString('fr-BE', { day: 'numeric', month
   .t-stub .btn:disabled { background: transparent; color: var(--ink); cursor: not-allowed; font-size: var(--fs-xs); }
   .cost { display: grid; font: var(--display-weight) 3rem/.9 var(--font-display); font-variant-numeric: tabular-nums; text-align: center; }
   .cost small { font: 700 var(--fs-xs)/1.2 var(--font-ui); }
-  .t-cafe { font-size: var(--fs-sm); font-weight: 700; }
-  .t-title { margin: 0; font: var(--display-weight) 1.75rem/1 var(--font-display); text-transform: uppercase; }
+  .t-cafe { position: relative; justify-self: start; font-size: var(--fs-sm); font-weight: 700; }
+  .t-cafe::after { content: ''; position: absolute; inset: 50% 0 auto; height: var(--tap); translate: 0 -50%; } /* cible de 44 px sans grandir le ticket */
+  /* Plafonné à 7.5vw : à 320 px, il reste 134 px à côté du talon, « COMMANDE » y tient à 24 px (la page débordait de 10 px). */
+  .t-title { margin: 0; font: var(--display-weight) min(var(--fs-sub), 7.5vw)/1 var(--font-display); text-transform: uppercase; overflow-wrap: break-word; }
   .t-desc { margin: 0; font-size: var(--fs-sm); }
   .t-k { margin: 0; font-size: var(--fs-xs); font-weight: 600; }
 
@@ -238,21 +241,21 @@ const until = (d: Date) => d.toLocaleDateString('fr-BE', { day: 'numeric', month
 
   .codes { list-style: none; padding: 0; margin: 0; border-top: var(--rule); }
   .codes li { display: flex; justify-content: space-between; align-items: center; gap: var(--s-3); min-height: 56px; border-bottom: var(--rule); font-size: var(--fs-sm); }
-  .codes b { font: var(--display-weight) 1.5rem/1 var(--font-display); letter-spacing: .05em; }
+  .codes b { font: var(--display-weight) var(--fs-lg)/1 var(--font-display); letter-spacing: .05em; }
 
   .rules { width: 100%; border-collapse: collapse; border-top: var(--rule); }
   .rules td, .rules th { padding: var(--s-3) 0; border-bottom: var(--rule); text-align: left; vertical-align: baseline; }
-  .rules td { width: 4.5rem; font: var(--display-weight) 1.75rem/1 var(--font-display); color: var(--ink); }
+  .rules td { width: 4.5rem; font: var(--display-weight) var(--fs-sub)/1 var(--font-display); color: var(--ink); }
   .rules th { font-weight: 500; font-size: var(--fs-sm); }
   .small { font-size: var(--fs-xs); color: var(--muted); margin: var(--s-3) 0 0; }
   .msg.ok { background: var(--miel); color: var(--ink); border-color: var(--ink); }
-  .intro { margin: 0 0 var(--s-4); font-size: var(--fs-sm); max-width: 34rem; }
+  .intro { margin: 0 0 var(--s-4); max-width: 34rem; }
   .stickers { list-style: none; padding: 0; margin: var(--s-4) 0 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(10rem, 1fr)); gap: var(--s-3); }
   .st { display: grid; grid-template-rows: auto 1fr auto auto; gap: var(--s-2); padding: var(--s-3); border: var(--rule); background: color-mix(in oklab, var(--paper) 55%, white); }
   .st > img { width: 100%; max-width: 8.5rem; height: auto; justify-self: center; }
   .st-name { margin: 0; font-weight: 700; font-size: var(--fs-sm); line-height: 1.25; }
   .st-cost, .st-has { margin: 0; display: flex; align-items: center; gap: 6px; font-size: var(--fs-xs); font-weight: 700; }
-  .st-cost b { font: var(--display-weight) 1.75rem/1 var(--font-display); font-variant-numeric: tabular-nums; }
+  .st-cost b { font: var(--display-weight) var(--fs-sub)/1 var(--font-display); font-variant-numeric: tabular-nums; }
   .st-has { color: var(--ink); min-height: 44px; }
   .st.has { background: var(--paper); }
   .st .btn { width: 100%; min-height: 44px; }

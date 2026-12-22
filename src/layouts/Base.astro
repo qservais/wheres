@@ -216,7 +216,7 @@ const og = new URL(ogImage ?? '/brand/og-default.png', Astro.site).href; // repl
   @media (prefers-reduced-motion: reduce) { .site-header { top: 0; } }
   @keyframes hdr-shift { to { translate: 0 6px; } }
   @keyframes hdr-logo { to { scale: .8; } }
-  .home { display: inline-flex; align-items: center; min-height: 52px; margin-right: auto; }
+  .home { display: inline-flex; align-items: center; min-width: var(--tap); min-height: 52px; margin-right: auto; }
   .home img { width: auto; height: 22px; }
   .home .logo-mark { display: none; height: 30px; }
   /* Très petit écran (< 360 px) : le monogramme W? remplace le logo horizontal (le lien garde son nom accessible). */
@@ -232,6 +232,8 @@ const og = new URL(ogImage ?? '/brand/og-default.png', Astro.site).href; // repl
   .top-nav a.icon-link:active { scale: .96; }
   .top-nav a:last-child { padding-right: 0; }
   .top-nav a[aria-current='page'] { background: var(--ink); color: var(--paper); text-decoration: none; }
+  /* Dernier lien actif : l'aplat déborde de 8 px dans la gouttière, le libellé ne colle plus à son bord droit. */
+  .top-nav a[aria-current='page']:last-child { padding-right: var(--s-2); margin-right: calc(-1 * var(--s-2)); }
   /* Actif : disque de 40 px dessiné au centre de la cible, il tient dans l'en-tête (la cible fait 44 × 52). */
   .top-nav a.icon-link[aria-current='page'] { background: radial-gradient(circle 20px at center, var(--ink) 19.5px, transparent 20px); }
   /* Raccourci scanner : un seul pour tout le site, à côté du solde. */

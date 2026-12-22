@@ -238,7 +238,7 @@ const cited = edito ? cafe.specialties.find((s) => { const k = s.toLocaleLowerCa
 
   .head { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: start; column-gap: var(--s-3); margin-top: var(--s-4); }
   /* Plafonné à 9vw sur petit écran : un nom d'un seul mot (« Mockamore ») tient sur une ligne à 320 px. */
-  .head h1 { font-size: min(var(--fs-title), 9vw); line-height: .95; overflow-wrap: break-word; }
+  .head h1 { font-size: min(var(--fs-title), 9vw); overflow-wrap: break-word; }
   @media (min-width: 48rem) { .head h1 { font-size: var(--fs-title); } }
   /* Compteur « j'aime » sans gros cadre ; sa place est réservée avant la réponse de l'API. */
   .like { min-width: 56px; min-height: 44px; display: flex; justify-content: flex-end; }
@@ -271,15 +271,15 @@ const cited = edito ? cafe.specialties.find((s) => { const k = s.toLocaleLowerCa
 
   .content { padding-bottom: var(--s-7); }
   .editorial { margin-top: var(--s-7); padding: var(--s-6) max(var(--gutter), calc((100% - 46rem) / 2)); background: var(--praline); color: var(--ink); }
-  .editorial :global(h2) { margin: 0 0 16px; }
-  @media (min-width: 64rem) { .editorial :global(h2) { margin-bottom: 24px; } }
-  .editorial p { margin: 0; font-size: 1.25rem; line-height: 1.5; max-width: 38rem; }
+  .editorial :global(h2) { margin: 0 0 var(--s-4); }
+  @media (min-width: 64rem) { .editorial :global(h2) { margin-bottom: var(--s-5); } }
+  .editorial p { margin: 0; font-size: var(--fs-ml); line-height: 1.5; max-width: 38rem; }
   .editorial .sign { margin-top: var(--s-4); font-size: var(--fs-sm); font-weight: 600; }
 
   .block { margin-top: var(--s-7); }
   .block :global(h2) { margin-bottom: var(--s-4); }
   .specs { list-style: none; padding: 0; margin: 0; border-top: var(--rule); }
-  .specs li { display: flex; flex-wrap: wrap; align-items: center; column-gap: var(--s-3); row-gap: var(--s-1); padding: var(--s-3) 0; border-bottom: var(--rule); font-weight: 600; font-size: 1.125rem; }
+  .specs li { display: flex; flex-wrap: wrap; align-items: center; column-gap: var(--s-3); row-gap: var(--s-1); padding: var(--s-3) 0; border-bottom: var(--rule); font-weight: 600; font-size: var(--fs-ml); }
   .specs li > span:first-child::first-letter { text-transform: uppercase; }
 
   .nearby ul { list-style: none; padding: 0; margin: 0; border-top: var(--rule); }
@@ -297,11 +297,11 @@ const cited = edito ? cafe.specialties.find((s) => { const k = s.toLocaleLowerCa
   .small { font-size: var(--fs-xs); color: var(--muted); margin: var(--s-3) 0 0; }
   .sources :global(.notice) { margin-top: var(--s-3); }
 
-  /* ── Desktop ≥ 1024 : conteneur 1280, contenu 2/3 + aside 1/3, galerie cadrée à hauteur limitée. ── */
+  /* ── Desktop ≥ 1024 : conteneur de la page (aligné sur l'en-tête et le pied), contenu 2/3 + aside 1/3, galerie cadrée à hauteur limitée. ── */
   @media (min-width: 64rem) {
-    .back-row, .layout { width: min(100% - 80px, 1280px); margin-inline: auto; }
+    .back-row, .layout { width: min(100% - 2 * var(--gutter), var(--page-max)); margin-inline: auto; }
     .back-row { padding-block: var(--s-5) var(--s-4); }
-    .layout { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); column-gap: 40px; align-items: start; }
+    .layout { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); column-gap: var(--gutter); align-items: start; }
     .intro { grid-column: 1; grid-row: 1; }
     .content { grid-column: 1; grid-row: 2; }
     .side { grid-column: 2; grid-row: 1 / span 2; margin-top: 0; }

@@ -198,7 +198,7 @@ const shownCities = cities.filter((c) => count(c.slug) > 0);
   .art-head { grid-column: 1 / -1; font: 800 var(--fs-xs)/1.2 var(--font-ui); letter-spacing: .08em; text-transform: uppercase; }
   .art-map { display: none; }
   .art-foot { display: grid; gap: 2px; min-width: 0; }
-  .art-city { font: var(--display-weight) 1.75rem/1 var(--font-display); letter-spacing: var(--display-tracking); text-transform: uppercase; }
+  .art-city { font: var(--display-weight) var(--fs-sub)/1 var(--font-display); letter-spacing: var(--display-tracking); text-transform: uppercase; }
   .art-count { font-size: var(--fs-sm); font-weight: 700; }
   @media (hover: hover) and (pointer: fine) { .hero-art:hover { background: color-mix(in oklab, var(--ink) 8%, var(--miel)); } }
   @media (min-width: 64rem) {
@@ -226,7 +226,7 @@ const shownCities = cities.filter((c) => count(c.slug) > 0);
   .track { display: flex; width: max-content; animation: marquee 60s linear infinite; }
   .marquee:hover .track { animation-play-state: paused; }
   .run { display: flex; }
-  .run > span { display: inline-flex; align-items: center; font: var(--display-weight) 1.5rem/1 var(--font-display); letter-spacing: var(--display-tracking); text-transform: uppercase; padding-block: .75rem .7rem; white-space: nowrap; }
+  .run > span { display: inline-flex; align-items: center; font: var(--display-weight) var(--fs-lg)/1 var(--font-display); letter-spacing: var(--display-tracking); text-transform: uppercase; padding-block: .75rem .7rem; white-space: nowrap; }
   /* Entre deux noms, le grain du kit plutôt qu'un point. */
   .run i { display: inline-block; width: .8em; height: .8em; margin-inline: .5em; background: var(--ink); mask: url('/brand/icons/bean.svg') center / contain no-repeat; }
   @keyframes marquee { to { translate: -50% 0; } }
@@ -249,7 +249,7 @@ const shownCities = cities.filter((c) => count(c.slug) > 0);
   .city-blank { background: var(--paper); }
   @media (hover: hover) { .city:hover { background: color-mix(in oklab, var(--ink) 7%, var(--paper-hi)); } }
   .city-txt { display: grid; }
-  .city-name { font: var(--display-weight) 1.75rem/1 var(--font-display); letter-spacing: var(--display-tracking); text-transform: uppercase; }
+  .city-name { font: var(--display-weight) var(--fs-sub)/1 var(--font-display); letter-spacing: var(--display-tracking); text-transform: uppercase; }
   .city-note { font-size: var(--fs-sm); font-weight: 700; margin-top: var(--s-1); }
 
   .picks { margin-top: var(--s-7); padding-block: var(--s-6) var(--s-7); border-block: var(--rule); }
@@ -271,7 +271,7 @@ const shownCities = cities.filter((c) => count(c.slug) > 0);
   .envies a {
     display: flex; justify-content: space-between; align-items: center; gap: var(--s-3);
     min-height: 64px; padding: var(--s-2) var(--gutter); text-decoration: none;
-    font: var(--display-weight) 1.75rem/1 var(--font-display); text-transform: uppercase; color: var(--paper); text-wrap: balance;
+    font: var(--display-weight) var(--fs-sub)/1 var(--font-display); text-transform: uppercase; color: var(--paper); text-wrap: balance;
     transition: background-color .12s ease, color .12s ease, padding .2s var(--ease-out);
   }
   .envies a:hover { background: var(--tomate); color: var(--paper); padding-left: calc(var(--gutter) + var(--s-3)); }

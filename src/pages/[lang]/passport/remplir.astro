@@ -206,7 +206,7 @@ const self = `/${lang}/passport/remplir/${citySlug === 'liege' ? '' : `?ville=${
   .fallback { position: absolute; inset: 0; display: flex; align-items: flex-end; padding: var(--s-3); }
   .fallback span { font-family: var(--font-display); font-weight: var(--display-weight); text-transform: uppercase; line-height: 1; font-size: clamp(1rem, 9cqi, 1.625rem); overflow-wrap: anywhere; hyphens: auto; }
   .fallback { background: var(--ink); color: var(--paper); }
-  .name { padding: var(--s-2) var(--s-3) 0; font: var(--display-weight) 1.25rem/1 var(--font-display); text-transform: uppercase; overflow-wrap: anywhere; }
+  .name { padding: var(--s-2) var(--s-3) 0; font: var(--display-weight) var(--fs-ml)/1 var(--font-display); text-transform: uppercase; overflow-wrap: anywhere; }
   .tag { padding: 4px var(--s-3) var(--s-2); font-size: var(--fs-xs); font-weight: 700; color: var(--ink); min-height: 1.6em; }
 
   /* Tampon encré « déjà fait » : s'abat de travers sur la photo quand on coche. */
@@ -214,7 +214,7 @@ const self = `/${lang}/passport/remplir/${citySlug === 'liege' ? '' : `?ville=${
     position: absolute; left: 50%; top: 50%; translate: -50% -50%; rotate: -14deg; opacity: 0;
     padding: 6px 12px 4px; border: 3px solid currentColor; outline: 1px solid currentColor; outline-offset: 3px;
     color: var(--orange); background: color-mix(in oklab, var(--paper) 88%, transparent);
-    font: var(--display-weight) 1.75rem/1 var(--font-display); text-transform: uppercase; white-space: nowrap; pointer-events: none;
+    font: var(--display-weight) var(--fs-sub)/1 var(--font-display); text-transform: uppercase; white-space: nowrap; pointer-events: none;
   }
   .card:has(.pick:checked) .inked { opacity: 1; color: var(--orange-text); animation: ink .32s var(--ease-out) both; }
   .card:has(.pick:checked) .media img { filter: grayscale(.6) contrast(1.05); }
@@ -243,7 +243,7 @@ const self = `/${lang}/passport/remplir/${citySlug === 'liege' ? '' : `?ville=${
   }
   @media (min-width: 64rem) { .dock { bottom: calc(var(--s-4) + var(--tabbar-h) + var(--s-2)); } }
   .count { margin: 0; display: grid; place-items: center; padding-inline: var(--s-3); font-size: var(--fs-xs); text-align: center; line-height: 1.1; border-right: var(--rule); max-width: 7rem; }
-  .count strong { display: block; font: var(--display-weight) 1.75rem/1 var(--font-display); }
+  .count strong { display: block; font: var(--display-weight) var(--fs-sub)/1 var(--font-display); }
   .dock .btn { border-width: 0; min-height: 60px; padding-inline: var(--s-3); font-size: var(--fs-md); }
   .dock .btn:disabled { background: var(--paper); color: var(--muted); cursor: not-allowed; }
 

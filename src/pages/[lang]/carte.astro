@@ -137,7 +137,7 @@ const canonical = new URL(`/${lang}/carte/`, Astro.site).href;
   .nm a::after { content: ' →'; }
   .qt { margin: 2px 0 0; font-size: var(--fs-sm); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .row { display: flex; align-items: center; justify-content: space-between; gap: var(--s-2); }
-  .st { display: inline-flex; align-items: center; min-height: 24px; padding: 0 8px; border: 1.5px solid var(--cobalt); border-radius: 999px; font: 700 .75rem/1 var(--font-ui); }
+  .st { display: inline-flex; align-items: center; min-height: 24px; padding: 0 8px; border: 1.5px solid var(--cobalt); border-radius: 999px; font: 700 var(--fs-2xs)/1 var(--font-ui); }
   .st.done { border-color: var(--tomate); background: var(--tomate); color: var(--paper-hi); }
   .empty { position: absolute; z-index: 2; left: var(--s-3); right: var(--s-3); bottom: calc(var(--tabbar-h) + 24px + env(safe-area-inset-bottom)); display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--s-2); margin: 0; padding: var(--s-2) var(--s-3); border: 2px solid var(--cobalt); border-radius: 16px; background: var(--paper-hi); }
   .empty[hidden] { display: none; }
@@ -146,7 +146,7 @@ const canonical = new URL(`/${lang}/carte/`, Astro.site).href;
 
   .map :global(.maplibregl-canvas) { outline: none; }
   .map :global(.maplibregl-ctrl-top-left) { top: var(--ui-h); }
-  .map :global(.maplibregl-ctrl-attrib) { font: 11px/1.4 var(--font-ui); background: color-mix(in oklab, var(--paper) 90%, transparent); }
+  .map :global(.maplibregl-ctrl-attrib) { font: var(--fs-2xs)/1.4 var(--font-ui); background: color-mix(in oklab, var(--paper) 90%, transparent); }
   .map :global(.maplibregl-ctrl-attrib a) { color: var(--cobalt); }
   .map :global(.wc-me) { width: 18px; height: 18px; border-radius: 50%; background: var(--cobalt); box-shadow: 0 0 0 4px var(--paper-hi), 0 0 0 10px color-mix(in oklab, var(--cobalt) 20%, transparent); }
 
@@ -156,7 +156,7 @@ const canonical = new URL(`/${lang}/carte/`, Astro.site).href;
     .stage { position: relative; inset: auto; }
     .panel { display: flex; flex-direction: column; min-height: 0; border-right: var(--rule); background: var(--paper); }
     .panel-head { position: static; width: auto; height: auto; overflow: visible; clip: auto; white-space: normal; display: flex; align-items: baseline; justify-content: space-between; gap: var(--s-3); padding: var(--s-4) var(--s-4) 0; }
-    .panel-head h1 { margin: 0; font-size: 1.75rem; line-height: 1; }
+    .panel-head h1 { margin: 0; font-size: var(--fs-sub); line-height: 1; }
     .count { margin: 0; font-weight: 700; font-size: var(--fs-sm); white-space: nowrap; }
     .panel :global(.filters) { position: relative; z-index: 3; padding: var(--s-3) var(--s-4); gap: var(--s-3); border-bottom: var(--rule); }
     .panel :global(.filters .bar) { display: flex; margin-inline: 0; }
