@@ -110,6 +110,17 @@ export async function getCity(db: Db, countrySlug: string, citySlug: string): Pr
   return r ?? null;
 }
 
+/** Faits par café listé d'une ville, pour les pages ville, thème et quartier : texte, carte relevée, dates, horaires. */
+export async function cityFacts(db: Db, cityId: string) {
+  const listed = and(eq(cafes.cityId, cityId), inArray(cafes.status, [...LISTED_STATUS]));
+  const [rows, hours] = await Promise.all([
+    db.select({ id: cafes.id, editorialFr: cafes.editorialFr, menu: cafes.menu, verifiedAt: cafes.verifiedAt, updatedAt: cafes.updatedAt }).from(cafes).where(listed),
+    db.select({ cafeId: openingHours.cafeId, weekday: openingHours.weekday, opens: openingHours.opens, closes: openingHours.closes, verifiedAt: openingHours.verifiedAt })
+      .from(openingHours).innerJoin(cafes, eq(cafes.id, openingHours.cafeId)).where(listed),
+  ]);
+  return { rows, hours };
+}
+
 /** Villes publiées (accueil). */
 export function listCities(db: Db) {
   return db.select({ slug: cities.slug, nameFr: cities.nameFr, countrySlug: countries.slug, countryName: countries.nameFr })

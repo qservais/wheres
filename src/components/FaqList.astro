@@ -1,0 +1,31 @@
+---
+// FAQ visible, générée depuis la base (src/lib/themes.ts) : une question, sa réponse, puis au besoin des liens.
+import SectionLabel from './SectionLabel.astro';
+import { frTypo } from '../domain/cafes';
+import type { Faq } from '../lib/themes';
+
+/** base : chemin de la ville, les liens d'une réponse lui sont relatifs. */
+interface Props { items: Faq[]; base: string }
+const { items, base } = Astro.props;
+---
+<section class="faq wrap" aria-labelledby="faq-title">
+  <SectionLabel id="faq-title" text="Questions fréquentes" />
+  {items.map((f) => (
+    <div class="qa">
+      <h3>{frTypo(f.q)}</h3>
+      <p>{frTypo(f.a)}</p>
+      {f.links && f.links.length > 0 && <ul role="list">{f.links.map((l) => <li><a href={`${base}${l.path}`}>{l.name}</a></li>)}</ul>}
+    </div>
+  ))}
+</section>
+
+<style>
+  .faq { margin-top: var(--s-7); }
+  .faq :global(h2) { font-size: var(--fs-xl); margin-bottom: var(--s-4); }
+  .qa { padding-block: var(--s-4); border-top: var(--rule); max-width: 46rem; }
+  .qa:last-child { border-bottom: var(--rule); }
+  h3 { font-size: var(--fs-ml); }
+  p { margin: var(--s-2) 0 0; }
+  ul { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; column-gap: var(--s-4); }
+  a { display: inline-flex; align-items: center; min-width: var(--tap); min-height: var(--tap); font-weight: 700; }
+</style>

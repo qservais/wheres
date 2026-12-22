@@ -79,6 +79,52 @@ test.describe('pages publiques', () => {
     });
   });
 
+  test('page thématique : sa propre URL, en cache, liste, fait du thème, FAQ et JSON-LD sans note', async ({ page }) => {
+    const res = await page.goto('/fr/belgique/liege/cafes/ouvert-dimanche/');
+    expect(res?.status()).toBe(200);
+    expect(res?.headers()['cache-control']).toBe('public, s-maxage=300');
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Les cafés ouverts le dimanche à Liège');
+    await expect(page).toHaveTitle(/^Cafés ouverts le dimanche à Liège : \d+ adresses et leurs horaires/);
+    await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', 'https://wheres.coffee/fr/belgique/liege/cafes/ouvert-dimanche/');
+    // Jamais sous 3 cafés ; chaque café porte ses horaires du dimanche, et la page dit sa couverture et sa date.
+    const items = page.locator('ol.list > li');
+    expect(await items.count()).toBeGreaterThanOrEqual(3);
+    await expect(items.locator('.note')).toHaveCount(await items.count());
+    await expect(items.locator('.note').first()).toHaveText(/^Dimanche\s: \d\d\sh\s\d\d/);
+    await expect(page.locator('.lede')).toHaveText(/Horaires vérifiés pour \d+\sdes \d+\scafés du guide, en \S+ \d{4}\./);
+    await expect(page.getByRole('heading', { name: 'Questions fréquentes' })).toBeVisible();
+    await expect(page.getByRole('link', { name: 'Les meilleurs cafés de Liège' })).toHaveAttribute('href', '/fr/belgique/liege/');
+    const ld = (await page.locator('script[type="application/ld+json"]').allTextContents()).join();
+    for (const type of ['"ItemList"', '"BreadcrumbList"', '"FAQPage"']) expect(ld).toContain(type);
+    expect(ld).not.toContain('aggregateRating');
+    expect(await page.locator('main').innerText()).not.toMatch(/—|ouvert maintenant|testé|goûté|préféré/i);
+  });
+
+  for (const [slug, h1] of [
+    ['specialite', 'Où boire un bon café de spécialité à Liège'], ['brunch', 'Où bruncher à Liège'], ['terrasse', 'Les cafés avec terrasse à Liège'],
+    ['matcha', 'Où boire un matcha à Liège'], ['torrefacteurs', 'Les torréfacteurs de Liège'], ['chiens-admis', 'Les cafés où ton chien est le bienvenu à Liège'],
+    ['gare-guillemins', 'Un café près de la gare des Guillemins'],
+  ]) test(`page thématique « ${slug} » : 200, H1, au moins 3 cafés`, async ({ page }) => {
+    expect((await page.goto(`/fr/belgique/liege/cafes/${slug}/`))?.status()).toBe(200);
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText(h1);
+    expect(await page.locator('ol.list > li').count()).toBeGreaterThanOrEqual(3);
+  });
+
+  test('gare des Guillemins : 5 cafés, du plus près au plus loin, distance à vol d’oiseau', async ({ page }) => {
+    await page.goto('/fr/belgique/liege/cafes/gare-guillemins/');
+    const notes = await page.locator('ol.list .note').allTextContents();
+    expect(notes).toHaveLength(5);
+    for (const n of notes) expect(n).toMatch(/^[\d,]+\s(m|km) de la gare des Guillemins, à vol d’oiseau$/);
+    const m = notes.map((n) => parseFloat(n.replace(',', '.')) * (/\skm /.test(n) ? 1000 : 1));
+    expect(m).toEqual([...m].sort((a, b) => a - b));
+  });
+
+  test('thème inconnu ou sous le seuil : 404', async ({ request }) => {
+    expect((await request.get('/fr/belgique/liege/cafes/cosy/')).status()).toBe(404);
+    expect((await request.get('/fr/belgique/liege/cafes/')).status()).toBe(404);
+    expect((await request.get('/nl/belgique/liege/cafes/brunch/')).status()).toBe(404);
+  });
+
   test('404 pour une fiche inconnue', async ({ page }) => {
     const res = await page.goto('/fr/belgique/liege/nexiste-pas/');
     expect(res?.status()).toBe(404);

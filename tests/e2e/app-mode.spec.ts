@@ -7,6 +7,7 @@ const PAGES = [
   ['explore', '/fr/explore/'],
   ['carte', '/fr/carte/'],
   ['fiche café', '/fr/belgique/liege/8grams-store/'],
+  ['page thématique', '/fr/belgique/liege/cafes/brunch/'],
   ['classement', '/fr/classement/'],
   ['boutique', '/fr/boutique/'],
 ] as const;

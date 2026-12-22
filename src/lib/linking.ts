@@ -3,8 +3,9 @@
 import { and, asc, eq, inArray } from 'drizzle-orm';
 import type { Db } from '../db/client';
 import { cafes, cities, countries, fieldSources } from '../db/schema';
-import { ENVIES, LISTED_STATUS, enviesFor } from '../domain/cafes';
+import { ENVIES, LISTED_STATUS, cityFacts, enviesFor, getCity, listPublishedCafes } from '../domain/cafes';
 import { haversineMeters } from './geo';
+import { cityPages } from './themes';
 
 export interface LinkCafe { id: string; slug: string; lat: number; lon: number; tags: string[] }
 export type Envie = (typeof ENVIES)[number];
@@ -101,6 +102,17 @@ export async function loadGraph(db: Db): Promise<Graph> {
     .where(and(inArray(cafes.status, [...LISTED_STATUS]), eq(cities.status, 'published'), eq(countries.status, 'published')))
     .orderBy(asc(cafes.name));
   return buildGraph(rows);
+}
+
+/** Une ville, ses cafés listés, leurs faits et les pages thématiques et quartier qui existent : commun à la page ville et à ces pages. */
+export async function loadCityPages(db: Db, pays: string, ville: string) {
+  const city = await getCity(db, pays, ville);
+  if (!city) return null;
+  const [list, facts] = await Promise.all([listPublishedCafes(db, { citySlug: city.slug }), cityFacts(db, city.id)]);
+  const verified = facts.rows.flatMap((r) => r.verifiedAt ?? []);
+  const ctx = { slug: city.slug, name: city.nameFr, verified: verified.length ? verified : [city.updatedAt] };
+  const menus = new Map(facts.rows.flatMap((r) => (r.menu ? [[r.id, r.menu] as const] : [])));
+  return { city, ctx, cafes: list, menus, facts: new Map(facts.rows.map((r) => [r.id, r])), pages: cityPages(ctx, list, facts.hours, menus) };
 }
 
 /** Sources citées par café (sans aucune source Google). */
