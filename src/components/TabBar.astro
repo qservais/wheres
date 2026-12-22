@@ -125,14 +125,23 @@ const parent = sub ? { path: `/${lang}/${sub[1]}/`, name: sub[1] === 'passport' 
     // Au toucher, la pastille part tout de suite vers l'onglet choisi ; l'heure de départ suit dans la page d'arrivée, qui continue le mouvement.
     const list = dock.querySelector<HTMLElement & { glide?: (from: number, to: number, elapsed: number) => void }>('nav ul');
     const navTabs = [...dock.querySelectorAll<HTMLAnchorElement>('nav ul .tab')];
+    let lit: HTMLElement | null = null;
     navTabs.forEach((tab, to) => tab.addEventListener('click', (e) => {
       const from = navTabs.findIndex((t) => t.classList.contains('is-active'));
-      if (from < 0 || from === to || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
+      if (from === to || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
+      if (from < 0) { // page sans onglet actif (accueil, fiche…) : la pastille apparaît tout de suite sous l'onglet touché
+        list?.style.setProperty('--i', String(to)); list?.classList.add('has-pill'); tab.classList.add('is-active'); lit = tab;
+        return;
+      }
       try { sessionStorage.setItem('wc:tab-from', `${from}|${Date.now()}`); } catch { /* stockage indisponible : la page d'arrivée affiche la pastille en place */ }
       list?.glide?.(from, to, 0);
     }));
     // Retour par l'historique sur une page gardée en mémoire : la pastille revient sous son onglet.
-    addEventListener('pageshow', (e) => { if (e.persisted) dock.getAnimations({ subtree: true }).forEach((a) => a.cancel()); });
+    addEventListener('pageshow', (e) => {
+      if (!e.persisted) return;
+      dock.getAnimations({ subtree: true }).forEach((a) => a.cancel());
+      if (lit) { lit.classList.remove('is-active'); list?.classList.remove('has-pill'); lit = null; }
+    });
   }
 </script>
 
