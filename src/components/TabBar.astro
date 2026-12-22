@@ -57,7 +57,7 @@ const parent = sub ? { path: `/${lang}/${sub[1]}/`, name: sub[1] === 'passport' 
           <li class="pill" aria-hidden="true"></li>
           {tabs.map((t) => (
             <li>
-              <a class:list={['tab', { 'is-active': t.active }]} href={t.href} aria-current={t.active ? 'page' : undefined}>
+              <a class:list={['tab', { 'is-active': t.active }]} href={t.href} aria-current={t.active ? 'page' : undefined} draggable="false">
                 <Icon name={t.icon} size={24} />
                 <span>{t.label}</span>
               </a>
@@ -65,23 +65,23 @@ const parent = sub ? { path: `/${lang}/${sub[1]}/`, name: sub[1] === 'passport' 
           ))}
         </ul>
         <script is:inline>
-          // Glissade de la pastille : lancée au toucher sur la page quittée (réaction immédiate, pendant que le serveur répond),
-          // reprise là où elle en était par la page d'arrivée. Même animation des deux côtés, 320 ms au total.
+          // Pose de la pastille : elle finit son trajet depuis l'endroit où la page quittée l'a laissée (sous le doigt, parfois entre deux
+          // onglets), s'étire en route, s'écrase un peu puis se cale. Trajet vif : 80 % fait en 100 ms sur 380.
           (() => {
-            const ul = document.currentScript.previousElementSibling, D = 320;
-            const tabs = [...ul.querySelectorAll('.tab')], pill = ul.querySelector('.pill');
-            const active = () => tabs.findIndex((t) => t.classList.contains('is-active'));
-            ul.glide = (from, to, elapsed) => {
-              if (from === to || !tabs[from] || !tabs[to] || !pill.animate || elapsed >= D || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+            const ul = document.currentScript.previousElementSibling, pill = ul.querySelector('.pill');
+            ul.glide = (from, to) => {
+              const held = getComputedStyle(pill).scale;
+              pill.getAnimations().forEach((a) => a.cancel());
+              if (!(Math.abs(to - from) < 4) || !pill.animate || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
               const gap = getComputedStyle(ul).getPropertyValue('--gap').trim() || '4px';
-              const at = (i) => `calc(${i} * (100% + ${gap})) 0`;
-              const on = getComputedStyle(tabs[active()]).color, off = getComputedStyle(tabs[active() === from ? to : from]).color;
-              const o = { duration: D, delay: -elapsed, easing: 'cubic-bezier(.32, .72, 0, 1)', fill: 'both' };
-              pill.animate({ translate: [at(from), at(to)] }, o); tabs[from].animate({ color: [on, off] }, o); tabs[to].animate({ color: [off, on] }, o);
+              const at = (i) => `calc(${i} * (100% + ${gap})) 0`, k = Math.min(.3, .12 * Math.abs(to - from));
+              pill.animate({ translate: [at(from), at(to)] }, { duration: 380, easing: 'cubic-bezier(.22, 1, .36, 1)' });
+              pill.animate({ scale: [!held || held === 'none' ? '1.08 1.1' : held, `${1 + k} ${1 - k / 3}`, '.97 1.02', '1 1'], offset: [0, .15, .6, 1], easing: 'ease-out' }, 380);
             };
-            let s = null;
-            try { s = sessionStorage.getItem('wc:tab-from'); sessionStorage.removeItem('wc:tab-from'); } catch {}
-            if (s && active() > -1) ul.glide(+s.split('|')[0], active(), Math.max(0, Date.now() - +s.split('|')[1]));
+            let p = null;
+            try { p = sessionStorage.getItem('wc:tab-from'); sessionStorage.removeItem('wc:tab-from'); } catch {}
+            const to = [...ul.querySelectorAll('.tab')].findIndex((t) => t.classList.contains('is-active'));
+            if (p !== null && to > -1) ul.glide(+p, to);
           })();
         </script>
       </>)}
@@ -122,26 +122,87 @@ const parent = sub ? { path: `/${lang}/${sub[1]}/`, name: sub[1] === 'passport' 
       dock.querySelector<HTMLElement>('.items [aria-current="page"], .items :is(a, button)')?.focus();
     });
     dock.addEventListener('focusin', (e) => { if (e.target !== open) setCollapsed(false); });
-    // Au toucher, la pastille part tout de suite vers l'onglet choisi ; l'heure de départ suit dans la page d'arrivée, qui continue le mouvement.
-    const list = dock.querySelector<HTMLElement & { glide?: (from: number, to: number, elapsed: number) => void }>('nav ul');
-    const navTabs = [...dock.querySelectorAll<HTMLAnchorElement>('nav ul .tab')];
-    let lit: HTMLElement | null = null;
-    navTabs.forEach((tab, to) => tab.addEventListener('click', (e) => {
-      const from = navTabs.findIndex((t) => t.classList.contains('is-active'));
-      if (from === to || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
-      if (from < 0) { // page sans onglet actif (accueil, fiche…) : la pastille apparaît tout de suite sous l'onglet touché
-        list?.style.setProperty('--i', String(to)); list?.classList.add('has-pill'); tab.classList.add('is-active'); lit = tab;
-        return;
-      }
-      try { sessionStorage.setItem('wc:tab-from', `${from}|${Date.now()}`); } catch { /* stockage indisponible : la page d'arrivée affiche la pastille en place */ }
-      list?.glide?.(from, to, 0);
-    }));
-    // Retour par l'historique sur une page gardée en mémoire : la pastille revient sous son onglet.
-    addEventListener('pageshow', (e) => {
-      if (!e.persisted) return;
-      dock.getAnimations({ subtree: true }).forEach((a) => a.cancel());
-      if (lit) { lit.classList.remove('is-active'); list?.classList.remove('has-pill'); lit = null; }
-    });
+    // Pastille sous le doigt, comme une barre d'onglets native : au toucher elle file sous le doigt, grossit, s'étire avec sa vitesse et suit
+    // le glissé d'un onglet à l'autre ; au relâcher, la page s'ouvre. Tout se joue avant le clic : Safari fige la page quittée dès que la
+    // navigation part. La page d'arrivée reprend la pastille là où elle a été figée (pagehide) et la pose (script en ligne).
+    const list = dock.querySelector<HTMLElement & { glide?: (from: number, to: number) => void }>('nav ul');
+    const pill = list?.querySelector<HTMLElement>('.pill');
+    const navTabs = [...(list?.querySelectorAll<HTMLAnchorElement>('.tab') ?? [])];
+    if (list && pill && navTabs.length > 1) {
+      const still = matchMedia('(prefers-reduced-motion: reduce)');
+      const mid = (el: Element) => { const r = el.getBoundingClientRect(); return r.left + r.width / 2; };
+      const step = () => mid(navTabs[1]) - mid(navTabs[0]);
+      const home = () => navTabs.findIndex((t) => t.getAttribute('aria-current') === 'page');
+      const shown = () => list.classList.contains('has-pill');
+      const where = () => (mid(pill) - mid(navTabs[0])) / step(); // position de la pastille, en onglets (1,5 = entre le 2e et le 3e)
+      // Aimantée : la pastille se cale sur l'onglet le plus proche et ne penche que d'un cinquième vers le doigt, pour que le libellé clair
+      // reste toujours sur le Cobalt (un libellé à cheval sur le bord serait illisible).
+      const under = (x: number) => { const p = Math.min(navTabs.length - 1, Math.max(0, (x - mid(navTabs[0])) / step())), r = Math.round(p); return r + (p - r) * .2; };
+      const light = (i: number) => navTabs.forEach((t, j) => t.classList.toggle('is-active', j === i));
+      let cur = 0, target = 0, grow = 0, pull = 0, last = 0, raf = 0, held = false, going = false, swallow = false, idle = 0;
+      let drag: { x: number; moved: boolean } | null = null;
+      // Suivi image par image : la pastille rattrape sa cible (constante de temps 35 ms, indépendante du taux de rafraîchissement),
+      // d'autant plus étirée qu'elle en est loin.
+      const follow = (now: number) => {
+        const k = 1 - Math.exp(-Math.max(0, now - last) / 35); last = now; // l'heure de l'image peut précéder celle du toucher (WebKit)
+        cur += (target - cur) * k; grow += (1 - grow) * k;
+        pull += (Math.min(.3, Math.abs(target - cur) * .5) - pull) * k; // étirement lissé : le doigt avance par à-coups
+        list.style.setProperty('--i', cur.toFixed(4));
+        pill.style.scale = `${(1 + grow * .08 + pull).toFixed(4)} ${(1 + grow * .1 - pull / 3).toFixed(4)}`;
+        raf = held || Math.abs(target - cur) > .002 ? requestAnimationFrame(follow) : 0;
+      };
+      const aim = (p: number) => {
+        if (!raf) {
+          cur = shown() ? where() : p; list.style.setProperty('--i', cur.toFixed(4)); // écrit tout de suite : c'est --i que lit pagehide
+          pill.getAnimations().forEach((a) => a.cancel()); last = performance.now(); raf = requestAnimationFrame(follow);
+        }
+        target = p; list.classList.add('has-pill'); light(Math.round(p));
+      };
+      // Sans changement de page (même onglet, geste annulé, retour par l'historique) : la pastille revient se poser sous l'onglet de la page.
+      const settle = () => {
+        const to = home(), from = where();
+        cancelAnimationFrame(raf); clearTimeout(idle); raf = 0; grow = pull = 0; held = going = false; drag = null;
+        if (to > -1 && shown()) list.glide?.(from, to); else pill.getAnimations().forEach((a) => a.cancel());
+        pill.style.scale = ''; list.style.setProperty('--i', String(Math.max(0, to))); list.classList.toggle('has-pill', to > -1); light(to);
+      };
+      list.addEventListener('pointerdown', (e) => {
+        if (!e.isPrimary || e.button !== 0 || still.matches) return;
+        clearTimeout(idle); held = true; going = false; drag = { x: e.clientX, moved: false };
+        aim(under(e.clientX));
+      });
+      addEventListener('pointermove', (e) => {
+        if (!drag || !e.isPrimary || (!drag.moved && Math.abs(e.clientX - drag.x) < 8)) return;
+        drag.moved = true;
+        const was = Math.round(target);
+        aim(under(e.clientX));
+        if (Math.round(target) !== was) document.dispatchEvent(new CustomEvent('wc:haptic', { detail: 'tab' })); // un cran par onglet survolé (app)
+      }, { passive: true });
+      const release = (e: PointerEvent) => {
+        if (!drag || !e.isPrimary) return;
+        const { moved } = drag, to = Math.round(target);
+        drag = null; held = false;
+        if (e.type === 'pointercancel' || (moved && to === home())) return settle();
+        if (!moved) { idle = window.setTimeout(settle, 600); return; } // toucher simple : le clic suit ; s'il ne vient pas, la pastille rentre
+        swallow = true; setTimeout(() => (swallow = false)); // glissé : c'est l'onglet d'arrivée qui s'ouvre, pas celui du départ
+        navTabs[to].click();
+      };
+      addEventListener('pointerup', release);
+      addEventListener('pointercancel', release);
+      list.addEventListener('click', (e) => { if (swallow && e.isTrusted) { e.preventDefault(); e.stopPropagation(); } }, true);
+      list.addEventListener('click', (e) => {
+        const to = navTabs.indexOf((e.target as Element).closest<HTMLAnchorElement>('.tab')!);
+        if (to < 0) return;
+        clearTimeout(idle);
+        if (to === home() || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return settle();
+        going = true;
+        if (still.matches) { list.style.setProperty('--i', String(to)); list.classList.add('has-pill'); light(to); } else aim(to);
+      });
+      addEventListener('pagehide', () => {
+        if (going) try { sessionStorage.setItem('wc:tab-from', list.style.getPropertyValue('--i')); } catch { /* stockage indisponible : la page d'arrivée affiche la pastille en place */ }
+      });
+      // Retour par l'historique sur une page gardée en mémoire : la pastille revient sous son onglet.
+      addEventListener('pageshow', (e) => { if (e.persisted) settle(); });
+    }
   }
 </script>
 
@@ -227,9 +288,9 @@ const parent = sub ? { path: `/${lang}/${sub[1]}/`, name: sub[1] === 'passport' 
   [data-variant='nav'] li { flex: 1; min-width: 0; }
   [data-variant='nav'] .tabbar :global(.tab > span:last-child:not(:first-child)) { opacity: 1; min-width: 0; }
   [data-variant='nav'] .tabbar :global(.tab.is-active) { grid-template-columns: auto; column-gap: 0; background: none; }
-  /* Une seule pastille sous les quatre onglets (largeurs égales). D'une page à l'autre, la page d'arrivée la fait glisser depuis l'onglet quitté (script en ligne). */
-  [data-variant='nav'] ul { --gap: 4px; position: relative; gap: var(--gap); }
-  [data-variant='nav'] .tab { position: relative; z-index: 1; }
+  /* Une seule pastille sous les quatre onglets (largeurs égales). Elle suit le doigt (--i fractionnaire, script du module) ; la page d'arrivée la pose (script en ligne). */
+  [data-variant='nav'] ul { --gap: 4px; position: relative; gap: var(--gap); touch-action: none; } /* le glissé sur la barre déplace la pastille, pas la page */
+  [data-variant='nav'] .tab { position: relative; z-index: 1; -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
   [data-variant='nav'] .pill {
     position: absolute; top: 0; bottom: 0; z-index: 0; flex: none; pointer-events: none;
     width: calc((100% - 3 * var(--gap)) / 4);
@@ -239,7 +300,8 @@ const parent = sub ? { path: `/${lang}/${sub[1]}/`, name: sub[1] === 'passport' 
   }
   [data-variant='nav'] .has-pill > .pill { opacity: 1; }
   .tabbar :global(.tab) { transition-property: grid-template-columns, column-gap, background-color, color, scale; }
-  [data-variant='nav'] .tabbar :global(.tab) { transition: scale .15s var(--ease-out); }
+  [data-variant='nav'] .tabbar :global(.tab) { transition: scale .15s var(--ease-out), color .15s ease; }
+  [data-variant='nav'] .tabbar :global(.tab:active) { background: none; } /* la pastille vient sous le doigt : pas de second fond */
   /* 320 px : on resserre les onglets pour que « Explorer » / « Passeport » actifs ne soient pas rognés (cibles toujours ≥ 44 px). */
   @media (max-width: 22.49rem) {
     ul { gap: 0; --gap: 0px; }
