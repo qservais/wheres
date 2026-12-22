@@ -10,10 +10,40 @@ html[data-app] {
   overscroll-behavior-x: none;
   scroll-padding-top: calc(52px + env(safe-area-inset-top));
 }
-/* Chrome (en-tête, barre, boutons) : ni sélection ni menu d'appui long. Le contenu texte reste sélectionnable. */
-html[data-app] :is(.site-header, .dock, button, .btn, summary) { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
-/* Sans voile de webview, un lien de contenu touché s'estompe, comme une rangée de liste native (les boutons ont déjà leur appui). */
-html[data-app] main a:not(.btn):active { opacity: .7; }
+/* Chrome, liens et images : ni sélection, ni menu d'appui long (aperçu de lien, « Enregistrer l'image »), ni image qu'on traîne.
+   Le texte courant reste sélectionnable : on doit pouvoir copier une adresse. */
+html[data-app] :is(.site-header, .dock, a, img, button, .btn, summary) { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; -webkit-user-drag: none; }
+
+/* ── Appui ── Sans voile de webview, chaque cible répond elle-même, avec un seul vocabulaire : une commande se resserre (0,96, la valeur
+   de la barre), une rangée ou une carte fonce son papier (teinte opaque : la liste dessine ses filets avec son fond Cobalt), un lien de
+   texte s'estompe. [data-going] (native.ts) garde cet état jusqu'à la page suivante : une app n'a pas de barre de chargement pour dire
+   que le toucher est pris.
+   :where() sur les commandes : un composant qui a son propre appui (barre, rangée d'action) garde la main. */
+html[data-app] :where(button, .btn):where(:active, [data-going]):where(:not(:disabled)) { scale: .96; transition: scale .15s var(--ease-out); }
+html[data-app] :is(.card:has(.hit:is(:active, [data-going])), .action-row:is(:active, [data-going])) { background-color: var(--cream-deep); }
+html[data-app] main a:not(.btn, .hit, .action-row):is(:active, [data-going]) { opacity: .7; }
+
+/* ── Transitions de page ── Navigation d'app plutôt que page qui se charge : fondu sur place entre onglets, glissement depuis la droite
+   en entrant dans une sous-page (celles qui portent le retour dans la barre), sens inverse quand on remonte l'historique (type « back »
+   posé par native.ts). L'en-tête et la barre ont leur propre nom de transition : ils ne bougent pas, seul le contenu glisse.
+   Sortie plus courte et plus brève que l'entrée (12 px / 150 ms contre 32 px / 280 ms). Mouvement réduit : le fondu de tokens.css reste.
+   La fiche café n'a aucune transition, ici comme sur le web (@view-transition: none dans [cafe].astro). */
+html[data-app]::view-transition-new(root) { animation-name: vt-fade; }
+@media (prefers-reduced-motion: no-preference) {
+  html[data-app]:active-view-transition-type(back) { --nav-dir: -1; }
+  html[data-app]:is(:has(.dock[data-sub]), :active-view-transition-type(back))::view-transition-old(root) { animation: app-nav-out .15s var(--ease-out) both; }
+  html[data-app]:is(:has(.dock[data-sub]), :active-view-transition-type(back))::view-transition-new(root) { animation: app-nav-in .28s cubic-bezier(0.2, 0, 0, 1) both; }
+}
+@keyframes app-nav-out { to { opacity: 0; translate: calc(var(--nav-dir, 1) * -12px) 0; } }
+@keyframes app-nav-in { from { opacity: 0; translate: calc(var(--nav-dir, 1) * 32px) 0; } }
+
+/* ── Clavier ── Pendant la saisie, la barre s'efface (comme une barre d'onglets native). Sur Android la fenêtre se réduit avec le
+   clavier : la barre flotterait sinon sur le formulaire. Elle sort par le bas, sans visibility : la tabulation l'atteint encore. */
+html[data-app] .dock { transition: translate .2s var(--ease-out); }
+html[data-app]:has(:is(input:not([type='checkbox'], [type='radio'], [type='range'], [type='file'], [type='submit'], [type='button']), textarea):focus) .dock { translate: 0 calc(100% + 12px + env(safe-area-inset-bottom)); }
+
+/* ── Android ── Cible tactile de 48 dp (Material), 44 pt sur iOS : tout ce qui se cale sur --tap suit. */
+html[data-app='android'] { --tap: 48px; }
 
 /* En-tête : le papier monte sous l'encoche et la barre d'état, le contenu reste dessous. Il ne garde que le logo, le scanner
    et le solde : Classement et Boutique sont dans Moi et dans le portefeuille. */

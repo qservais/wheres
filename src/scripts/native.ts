@@ -67,12 +67,38 @@ export function initNative() {
   const share = plugin('Share');
   if (share && !('share' in navigator)) Object.defineProperty(navigator, 'share', { value: (data: ShareData) => share.share(data), configurable: true });
 
+  // Transition de page : un retour dans l'historique reçoit le type « back » (app.css inverse alors le glissement). Le type doit être posé
+  // avant la première image de la page : acquis quand elle sort de la mémoire ou du cache ; si ce module arrive trop tard, le fondu reste.
+  let revealed = false;
+  addEventListener('pagereveal', (e: any) => {
+    const nav = (globalThis as any).navigation;
+    // Sans Navigation API (WKWebView avant iOS 26.2) : une page révélée une seconde fois sort du cache d'historique, c'est un retour.
+    const back = nav?.activation ? nav.activation.navigationType === 'traverse' && nav.activation.from?.index > nav.currentEntry.index : revealed;
+    revealed = true;
+    if (back) e.viewTransition?.types.add('back');
+  });
+  // Retour sur une page gardée en mémoire : le lien qui y était resté « appuyé » se relâche.
+  addEventListener('pageshow', () => document.querySelectorAll<HTMLElement>('[data-going]').forEach((el) => delete el.dataset.going));
+  // WebKit sur iOS peut ignorer :active au toucher tant que la page n'écoute pas touchstart : sans cet écouteur vide, pas d'état pressé garanti.
+  document.addEventListener('touchstart', () => {}, { passive: true });
+
   // Les composants annoncent leurs moments (« wc:haptic ») ; preventDefault leur dit que l'app a répondu (pas de vibration web en double).
   document.addEventListener('wc:haptic', (e) => { e.preventDefault(); haptic((e as CustomEvent<HapticKind>).detail); });
   document.addEventListener('click', (e) => {
     const t = e.target as Element;
+    const tab = t.closest<HTMLAnchorElement>('[data-tabbar] .tab');
     if (t.closest('.like-btn')) haptic('like');
-    else if (t.closest('[data-tabbar] .tab')) haptic('tab');
+    else if (tab) {
+      haptic('tab');
+      // Onglet déjà affiché : on remonte en haut de page, comme une barre d'onglets native, au lieu de recharger.
+      if (tab.href === location.href) {
+        e.preventDefault();
+        scrollTo({ top: 0, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+      }
+    }
+    // Pas de barre de chargement dans une app : le lien touché reste « appuyé » (app.css) jusqu'à la page suivante.
+    const a = t.closest<HTMLAnchorElement>('a[href]');
+    if (a && !e.defaultPrevented && !a.target && a.origin === location.origin && a.pathname !== location.pathname) a.dataset.going = '';
   });
   // Check-in confirmé arrivé par rechargement (formulaire sans fetch) : le sticker « Tamponné ! » est déjà dans la page.
   if (document.querySelector('[data-moment]')) haptic('checkin');

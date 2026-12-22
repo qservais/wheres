@@ -83,6 +83,9 @@ test('chrome sans sélection ni voile au toucher, contenu texte sélectionnable'
   expect(await css('[data-tabbar]', 'user-select')).toBe('none');
   expect(await css('main .btn', 'user-select')).toBe('none');
   expect(await css('main p', 'user-select')).not.toBe('none');
+  expect(await css('main a:not(.btn)', 'user-select')).toBe('none'); // un lien est une commande : pas de loupe de sélection à l'appui long
+  expect(await css('main img', '-webkit-user-drag')).toBe('none');
+  expect(await css('html', '--tap')).toBe('44px');
   expect(await css('main a', '-webkit-tap-highlight-color')).toBe('rgba(0, 0, 0, 0)');
   expect(await css('html', 'overscroll-behavior-x')).toBe('none');
 });
@@ -93,7 +96,103 @@ test('Android : data-app="android"', async ({ browser, baseURL, storageState }) 
   await page.goto('/fr/');
   await expect(page.locator('html')).toHaveAttribute('data-app', 'android');
   await expect(page.locator('.app-footer')).toBeHidden();
+  // Cible Material de 48 dp : tout ce qui se cale sur --tap suit, sans rien faire déborder.
+  await page.goto('/fr/explore/');
+  expect(await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--tap'))).toBe('48px');
+  expect((await page.locator('main button.chip').first().boundingBox())!.height).toBeGreaterThanOrEqual(48);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
   await ctx.close();
+});
+
+/** Nom de l'animation d'entrée du contenu pendant une transition de vue lancée sur place (mêmes règles CSS qu'entre deux pages). */
+const entryAnimation = (page: Page, types: string[] = []) => page.evaluate(async (types) => {
+  const vt = (document as any).startViewTransition({ update: () => {}, types });
+  await vt.ready;
+  const out = [getComputedStyle(document.documentElement, '::view-transition-new(root)').animationName, getComputedStyle(document.documentElement).getPropertyValue('--nav-dir')];
+  vt.skipTransition();
+  await vt.finished;
+  return out;
+}, types);
+
+test('transitions : fondu entre onglets, glissement vers une sous-page, sens inverse au retour', async ({ page }) => {
+  await page.goto('/fr/explore/');
+  expect(await entryAnimation(page)).toEqual(['vt-fade', '']); // onglet : fondu sur place, plus de montée de 8 px
+  expect(await entryAnimation(page, ['back'])).toEqual(['app-nav-in', '-1']);
+  // Sous-page (journal, paramètres… : derrière la connexion) : la barre y porte data-sub, c'est lui que la règle lit.
+  await page.locator('.dock').evaluate((el) => el.setAttribute('data-sub', ''));
+  expect(await entryAnimation(page)).toEqual(['app-nav-in', '']);
+});
+
+test('transitions, mouvement réduit : rien ne glisse, le fondu reste', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto('/fr/explore/');
+  expect((await entryAnimation(page, ['back']))[0]).toBe('vt-fade');
+});
+
+test('retour dans l’historique : la transition d’arrivée porte le type « back »', async ({ page }) => {
+  // Posé avant les scripts de la page : note les types de la transition d'arrivée, une fois celle-ci prête.
+  await page.addInitScript(() => addEventListener('pagereveal', (e: any) => { const vt = e.viewTransition; vt?.ready.then(() => { (window as any).__types = [...vt.types]; }); }));
+  await page.goto('/fr/profil/');
+  await page.locator('main a.action-row', { hasText: 'Classement' }).click();
+  await expect(page).toHaveURL(/\/fr\/classement\/$/);
+  await page.goBack();
+  await expect(page).toHaveURL(/\/fr\/profil\/$/);
+  await expect.poll(() => page.evaluate(() => (window as any).__types)).toEqual(['back']);
+});
+
+test('appui : une commande se resserre, une carte fonce son papier, un lien s’estompe', async ({ page }) => {
+  await page.goto('/fr/explore/');
+  const paper = await page.locator('main .card').first().evaluate((el) => getComputedStyle(el).backgroundColor);
+  // Appui maintenu (souris enfoncée), relâché ailleurs : aucun clic, aucune navigation.
+  const hold = async (sel: string, check: () => Promise<void>) => {
+    const box = (await page.locator(sel).first().boundingBox())!;
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+    await page.mouse.down();
+    await check();
+    await page.mouse.move(2, 2);
+    await page.mouse.up();
+  };
+  await hold('main button.chip', () => expect(page.locator('main button.chip').first()).toHaveCSS('scale', '0.96'));
+  await hold('main .card .addr', async () => { await expect.poll(() => page.locator('main .card').first().evaluate((el) => getComputedStyle(el).backgroundColor)).not.toBe(paper); });
+  await hold('main a.act', () => expect(page.locator('main a.act').first()).toHaveCSS('opacity', '0.7'));
+  await expect(page).toHaveURL(/\/fr\/explore\/$/);
+  await expect(page.locator('main .card').first()).toHaveCSS('background-color', paper);
+});
+
+test('lien touché : il reste « appuyé » jusqu’à la page suivante, relâché au retour', async ({ page }) => {
+  await page.goto('/fr/profil/');
+  // La navigation est retenue par un écouteur placé après celui de l'app : on observe l'attente, sans dépendre du réseau ni du prérendu.
+  await page.evaluate(() => addEventListener('click', (e) => e.preventDefault()));
+  const link = page.locator('main a.action-row', { hasText: 'Classement' });
+  const rest = await link.evaluate((el) => getComputedStyle(el).backgroundColor);
+  await link.click();
+  await expect(link).toHaveAttribute('data-going', '');
+  await page.mouse.move(2, 2);
+  expect(await link.evaluate((el) => getComputedStyle(el).backgroundColor)).not.toBe(rest);
+  // Retour sur la page gardée en mémoire (pageshow) : plus rien n'est appuyé.
+  await page.evaluate(() => dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true })));
+  await expect(page.locator('[data-going]')).toHaveCount(0);
+  expect(await link.evaluate((el) => getComputedStyle(el).backgroundColor)).toBe(rest);
+});
+
+test('clavier : la barre s’efface pendant la saisie et revient ensuite', async ({ page }) => {
+  await page.goto('/fr/explore/');
+  const barTop = async () => (await page.locator('[data-tabbar] .tabbar').boundingBox())!.y;
+  const vh = page.viewportSize()!.height;
+  await page.locator('main input[type="search"]').focus();
+  await expect.poll(barTop).toBeGreaterThanOrEqual(vh);
+  await page.locator('main input[type="search"]').blur();
+  await expect.poll(barTop).toBeLessThan(vh - 60);
+});
+
+test('onglet déjà affiché : retour en haut de page, sans recharger', async ({ page }) => {
+  await page.goto('/fr/explore/');
+  await page.evaluate(() => { (window as any).__same = true; scrollTo(0, 900); });
+  // En descendant, la barre s'est repliée en grain : on la rouvre comme le ferait le pouce, puis on touche l'onglet actif.
+  await page.locator('[data-tabbar-open]').click();
+  await page.getByRole('navigation', { name: 'Navigation principale' }).getByRole('link', { name: 'Explorer' }).click();
+  await expect.poll(() => page.evaluate(() => scrollY)).toBe(0);
+  expect(await page.evaluate(() => (window as any).__same)).toBe(true);
 });
 
 // Pointeur fin (souris, trackpad : tablette avec clavier) : sur le web le scanner disparaît, dans l'app il reste.
@@ -154,6 +253,12 @@ test('hors de l’app : native.ts ne touche à rien, même si Capacitor existe',
   await page.goto('/fr/explore/');
   await expect(page.locator('html')).not.toHaveAttribute('data-app', /.*/);
   await expect(page.locator('.app-footer')).toBeVisible();
+  // Les règles de l'app ne débordent pas : montée de 8 px du site entre deux pages, cible de 44 px, barre en place pendant la saisie, liens sélectionnables.
+  expect((await entryAnimation(page, ['back']))[0]).toBe('vt-in');
+  expect(await page.evaluate(() => [getComputedStyle(document.documentElement).getPropertyValue('--tap'), getComputedStyle(document.querySelector('main a:not(.btn)')!).userSelect])).toEqual(['44px', 'auto']);
+  await page.locator('main input[type="search"]').focus();
+  expect((await page.locator('[data-tabbar] .tabbar').boundingBox())!.y).toBeLessThan(844 - 60);
+  await page.locator('main input[type="search"]').blur();
   expect(await page.evaluate(() => document.dispatchEvent(new CustomEvent('wc:haptic', { detail: 'checkin', cancelable: true })))).toBe(true);
   await page.getByRole('navigation', { name: 'Navigation principale' }).getByRole('link', { name: 'Carte' }).click();
   await expect(page).toHaveURL(/\/fr\/carte\/$/);

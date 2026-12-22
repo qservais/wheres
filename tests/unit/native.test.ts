@@ -27,15 +27,18 @@ function fakeStorage() {
 function fakePage(app?: 'ios' | 'android', sw?: { checked: boolean; addEventListener: (t: string, f: () => void) => void }) {
   const on: Record<string, (e: any) => void> = {};
   const msg = { textContent: '' };
+  const going: { dataset: Record<string, string> }[] = []; // éléments que la page retrouve par [data-going]
   vi.stubGlobal('document', {
     documentElement: { dataset: app ? { app } : {} },
     addEventListener: (t: string, f: (e: any) => void) => { on[t] = f; },
     querySelector: (s: string) => (s === '[data-weekend-reminder]' ? sw ?? null : s === '[data-weekend-msg]' ? msg : null),
+    querySelectorAll: (s: string) => (s === '[data-going]' ? going : []),
   });
+  vi.stubGlobal('addEventListener', (t: string, f: (e: any) => void) => { on[t] = f; }); // écouteurs de fenêtre : pagereveal, pageshow
   vi.stubGlobal('history', { back: vi.fn() });
   vi.stubGlobal('location', { href: '' });
   vi.stubGlobal('navigator', {});
-  return { on, msg };
+  return { on, msg, going };
 }
 const names = (calls: Call[]) => calls.map(([n]) => n);
 afterEach(() => vi.unstubAllGlobals());
@@ -182,6 +185,67 @@ describe('initNative', () => {
     on.click(target('[data-tabbar] .tab'));
     on.click(target('.ailleurs'));
     expect(calls.filter(([n]) => n.startsWith('Haptics.'))).toEqual([['Haptics.impact', { style: 'HEAVY' }], ['Haptics.impact', { style: 'LIGHT' }], ['Haptics.impact', { style: 'LIGHT' }]]);
+  });
+  it('transition de page : seul un retour dans l’historique reçoit le type « back »', () => {
+    fakeCapacitor();
+    const { on } = fakePage('android');
+    initNative();
+    const reveal = (activation: object) => {
+      vi.stubGlobal('navigation', { activation, currentEntry: { index: 2 } });
+      const types = new Set<string>();
+      on.pagereveal({ viewTransition: { types } });
+      return [...types];
+    };
+    expect(reveal({ navigationType: 'traverse', from: { index: 3 } })).toEqual(['back']);
+    expect(reveal({ navigationType: 'traverse', from: { index: 1 } })).toEqual([]); // « suivant » : on avance
+    expect(reveal({ navigationType: 'push', from: { index: 1 } })).toEqual([]);
+    expect(reveal({ navigationType: 'traverse', from: null })).toEqual([]);
+    expect(() => on.pagereveal({ viewTransition: null })).not.toThrow(); // geste de retour du système : pas de transition à typer
+  });
+  it('transition de page sans Navigation API : une page révélée une seconde fois (cache d’historique) est un retour', () => {
+    fakeCapacitor();
+    const { on } = fakePage('ios');
+    initNative();
+    const reveal = () => { const types = new Set<string>(); on.pagereveal({ viewTransition: { types } }); return [...types]; };
+    expect(reveal()).toEqual([]);
+    expect(reveal()).toEqual(['back']);
+  });
+  it('onglet déjà affiché : remonte en haut sans recharger ; un autre onglet navigue', () => {
+    fakeCapacitor();
+    const { on } = fakePage('ios');
+    vi.stubGlobal('location', { href: 'https://wheres.coffee/fr/explore/', origin: 'https://wheres.coffee', pathname: '/fr/explore/' });
+    vi.stubGlobal('matchMedia', () => ({ matches: false }));
+    const scrollTo = vi.fn();
+    vi.stubGlobal('scrollTo', scrollTo);
+    initNative();
+    const tap = (href: string) => {
+      const e = { target: { closest: (s: string) => (s === '[data-tabbar] .tab' ? { href } : null) }, preventDefault: vi.fn(), defaultPrevented: false };
+      on.click(e);
+      return e.preventDefault.mock.calls.length;
+    };
+    expect(tap('https://wheres.coffee/fr/explore/')).toBe(1);
+    expect(scrollTo).toHaveBeenCalledWith({ top: 0, behavior: 'smooth' });
+    expect(tap('https://wheres.coffee/fr/carte/')).toBe(0);
+    expect(scrollTo).toHaveBeenCalledTimes(1);
+  });
+  it('lien touché : reste « appuyé » jusqu’à la page suivante, relâché au retour ; jamais pour un lien qui ne change pas de page', () => {
+    fakeCapacitor();
+    const { on, going } = fakePage('ios');
+    vi.stubGlobal('location', { href: 'https://wheres.coffee/fr/explore/', origin: 'https://wheres.coffee', pathname: '/fr/explore/' });
+    initNative();
+    const tap = (a: object, defaultPrevented = false) => {
+      const link = { origin: 'https://wheres.coffee', pathname: '/fr/classement/', target: '', dataset: {} as Record<string, string>, ...a };
+      on.click({ target: { closest: (s: string) => (s === 'a[href]' ? link : null) }, defaultPrevented });
+      return 'going' in link.dataset;
+    };
+    expect(tap({})).toBe(true);
+    expect(tap({ origin: 'https://maps.apple.com' })).toBe(false); // sort de l'app
+    expect(tap({ target: '_blank' })).toBe(false);
+    expect(tap({ pathname: '/fr/explore/' })).toBe(false); // ancre ou filtre de la même page
+    expect(tap({}, true)).toBe(false); // un composant a pris le clic (visionneuse, retour)
+    going.push({ dataset: { going: '' } });
+    on.pageshow({});
+    expect(going[0].dataset).toEqual({});
   });
   it('interrupteur du rappel : reflète l’état retenu, revient en arrière et explique si le système refuse', async () => {
     fakeStorage();
