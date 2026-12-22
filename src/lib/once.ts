@@ -1,0 +1,44 @@
+// Une lecture par requête, lancée au plus tôt : la page (ou le middleware) démarre la lecture sans l'attendre, le composant qui en a
+// besoin retrouve la même promesse. Les lectures indépendantes partent ainsi ensemble au lieu de s'enchaîner composant après composant
+// (une page connectée faisait 10 à 30 allers-retours D1 en file).
+import { env } from 'cloudflare:workers';
+import { and, eq } from 'drizzle-orm';
+import { getDb } from '../db/client';
+import { visits } from '../db/schema';
+import { isClaimed } from '../domain/claims';
+import { cafeRegulars } from '../domain/leaderboard';
+import { listReviews, myReview, tagCounts } from '../domain/reviews';
+import { mySecrets } from '../domain/secret-stickers';
+import { cafeUserState } from '../domain/collection';
+import { balance } from '../domain/woffees';
+
+export function once<T>(locals: App.Locals, key: string, fn: () => Promise<T>): Promise<T> {
+  const m = (locals.once ??= new Map<string, Promise<unknown>>());
+  let p = m.get(key) as Promise<T> | undefined;
+  if (!p) {
+    p = fn();
+    p.catch(() => {}); // lancée d'avance : l'erreur revient à qui l'attend, pas en rejet non géré
+    m.set(key, p);
+  }
+  return p;
+}
+
+/** En-tête de toutes les pages d'un membre : solde de woffees et stickers secrets pas encore vus. */
+export const headerData = (locals: App.Locals) => once(locals, 'header', () => {
+  const db = getDb(env), id = locals.user!.id;
+  return Promise.all([balance(db, id), mySecrets(db, id).then((s) => s.filter((x) => !x.seen))]);
+});
+
+/** Fiche café : ce que lisent CafeActions, Regulars et Reviews. */
+export const cafeData = (locals: App.Locals, cafeId: string) => {
+  const db = getDb(env), uid = locals.user?.id;
+  return {
+    state: () => once(locals, `state:${cafeId}`, async () => (uid ? cafeUserState(db, uid, cafeId) : null)),
+    visits: () => once(locals, `visits:${cafeId}`, async () => (uid
+      ? db.select({ c: visits.confirmation, retro: visits.retro, on: visits.visitedOn }).from(visits).where(and(eq(visits.userId, uid), eq(visits.cafeId, cafeId))).all()
+      : [])),
+    claimed: () => once(locals, `claimed:${cafeId}`, () => isClaimed(db, cafeId)),
+    regulars: () => once(locals, `regulars:${cafeId}`, () => cafeRegulars(db, cafeId, { userId: uid, limit: 5 })),
+    reviews: () => once(locals, `reviews:${cafeId}`, () => Promise.all([listReviews(db, cafeId, 20, uid), tagCounts(db, cafeId), uid ? myReview(db, uid, cafeId) : null])),
+  };
+};

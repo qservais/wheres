@@ -10,9 +10,7 @@ import AppFooter from '../components/AppFooter.astro';
 import StickerReveal from '../components/StickerReveal.astro';
 import SecretReveal from '../components/SecretReveal.astro';
 import QrScanner from '../components/QrScanner.astro';
-import { mySecrets } from '../domain/secret-stickers';
-import { getDb } from '../db/client';
-import { balance } from '../domain/woffees';
+import { headerData } from '../lib/once';
 import { APP_UA } from '../lib/app';
 import type { Lang } from '../lib/i18n';
 
@@ -31,9 +29,7 @@ export interface Props {
 const { title, description, canonical, noindex = false, ogImage, jsonLd = [], lang, tabbar = true } = Astro.props;
 const fullTitle = title.includes("Where's Coffee?") ? title : `${title} · Where's Coffee?`;
 const user = Astro.locals.user;
-const [woffees, secretsUnseen] = user
-  ? await Promise.all([balance(getDb(env), user.id), mySecrets(getDb(env), user.id).then((s) => s.filter((x) => !x.seen))])
-  : [null, []];
+const [woffees, secretsUnseen] = user ? await headerData(Astro.locals) : [null, []];
 // Pied de page : complet sur les pages publiques, compact dans le carnet (passeport, profil), absent sur la carte plein écran.
 const path = Astro.url.pathname;
 const footer = path.startsWith(`/${lang}/carte/`) ? null : /^\/[a-z]{2}\/(passport|profil)\//.test(path) ? 'compact' : 'full';

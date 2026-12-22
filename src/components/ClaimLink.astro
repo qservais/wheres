@@ -1,13 +1,11 @@
 ---
 // Bas de fiche café : statut « Établissement revendiqué » (gestionnaire actif) et accès à la revendication.
 import Icon from './Icon.astro';
-import { env } from 'cloudflare:workers';
-import { getDb } from '../db/client';
-import { isClaimed } from '../domain/claims';
+import { cafeData } from '../lib/once';
 
 interface Props { cafeId: string; href: string }
 const { cafeId, href } = Astro.props;
-const claimed = await isClaimed(getDb(env), cafeId);
+const claimed = await cafeData(Astro.locals, cafeId).claimed();
 ---
 <aside class="claim-link">
   {claimed && (

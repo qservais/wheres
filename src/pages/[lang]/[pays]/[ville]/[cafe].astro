@@ -22,6 +22,7 @@ import { cityProgress } from '../../../../domain/collection';
 import { groupsOf } from '../../../../domain/cafe-groups';
 import { visitedCafeIds } from '../../../../domain/cafes';
 import { cafeLinks } from '../../../../lib/linking';
+import { cafeData } from '../../../../lib/once';
 import CafeMenu from '../../../../components/CafeMenu.astro';
 import { isPublishedLang } from '../../../../lib/i18n';
 import { keepHyphens, splitCafeName } from '../../../../lib/names';
@@ -30,12 +31,15 @@ import { jsonLdBreadcrumb, jsonLdCafe } from '../../../../lib/seo';
 const { lang, pays, ville, cafe: slug } = Astro.params;
 if (!isPublishedLang(lang) || !pays || !ville || !slug) return new Response(null, { status: 404 });
 const db = getDb(env);
-const [city, cafe] = await Promise.all([getCity(db, pays, ville), getCafe(db, ville, slug)]);
+const user = Astro.locals.user;
+// Progression et liste de la ville ne dépendent que de l'URL : elles partent avec la fiche, pas après.
+const [city, cafe, progress, listed] = await Promise.all([getCity(db, pays, ville), getCafe(db, ville, slug), user ? cityProgress(db, user.id, ville) : null, listPublishedCafes(db, { citySlug: ville })]);
 if (!city || !cafe || cafe.countrySlug !== pays) return new Response(null, { status: 404 });
 Astro.response.headers.set('Cache-Control', 'public, s-maxage=300');
 
-const user = Astro.locals.user;
-const [progress, listed] = await Promise.all([user ? cityProgress(db, user.id, city.slug) : null, listPublishedCafes(db, { citySlug: city.slug })]);
+// Les lectures des composants de la fiche (actions, habitués, avis) et de l'en-tête partent maintenant, en même temps que celles de la page.
+const pre = cafeData(Astro.locals, cafe.id);
+pre.state(); pre.visits(); pre.regulars(); pre.reviews(); pre.claimed();
 const others = listed.filter((c) => c.id !== cafe.id);
 // Enseigne multi-adresses : chaque adresse garde sa fiche (URL canonique, QR, check-in) ; on liste ses sœurs.
 const groups = await groupsOf(db, [cafe.id, ...others.map((o) => o.id)]);

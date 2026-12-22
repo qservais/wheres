@@ -109,11 +109,18 @@ const distinct = <T>(xs: T[]) => new Set(xs).size;
 /** Calcule la progression et attribue (sans jamais retirer) les badges éligibles. */
 /** `award: false` = lecture seule (progression sans attribution ni woffees), pour l'affichage. */
 export async function evaluateBadges(db: Db, userId: string, now = new Date(), { award = true } = {}): Promise<BadgeEvaluation> {
-  const [visited, reviewed, beforeRows] = await Promise.all([
+  // Sélections de référence (avec leurs cafés) et pépites : lues en même temps que les visites, plus à la file dans la boucle.
+  const refsP = currentItems(db, eq(collections.kind, 'city_reference')).then((refs) => Promise.all(refs.map(async (ref) => ({
+    ...ref,
+    rows: ref.citySlug && ref.cafeIds.length ? await db.select({ id: cafes.id, quartier: cafes.quartier, tags: cafes.tags }).from(cafes).where(inArray(cafes.id, ref.cafeIds)) : [],
+  }))));
+  const [visited, reviewed, beforeRows, refs, [gems]] = await Promise.all([
     db.select({ cafeId: visits.cafeId, cityId: cafes.cityId, citySlug: cities.slug, confirmation: visits.confirmation, visitedOn: visits.visitedOn, quartier: cafes.quartier, tags: cafes.tags })
       .from(visits).innerJoin(cafes, eq(cafes.id, visits.cafeId)).innerJoin(cities, eq(cities.id, cafes.cityId)).where(eq(visits.userId, userId)),
     db.selectDistinct({ cafeId: reviews.cafeId }).from(reviews).where(and(eq(reviews.userId, userId), eq(reviews.status, 'published'))),
     db.select({ id: userBadges.badgeId }).from(userBadges).where(eq(userBadges.userId, userId)),
+    refsP,
+    currentItems(db, and(eq(collections.kind, 'editorial'), eq(collections.slug, HIDDEN_GEMS_SLUG))),
   ]);
   const before = new Set(beforeRows.map((r) => r.id));
   const cafeSet = new Set(visited.map((v) => v.cafeId));
@@ -155,7 +162,7 @@ export async function evaluateBadges(db: Db, userId: string, now = new Date(), {
     add(k, { current: Math.min(current, target), target }, { ...B[k], ...extra });
   }
 
-  for (const ref of await currentItems(db, eq(collections.kind, 'city_reference'))) {
+  for (const ref of refs) {
     if (!ref.citySlug || !ref.cafeIds.length) continue;
     const city = { city: ref.cityName ?? ref.citySlug, citySlug: ref.citySlug };
     for (const t of cityTiers(ref.cafeIds.length)) {
@@ -165,7 +172,7 @@ export async function evaluateBadges(db: Db, userId: string, now = new Date(), {
         description: legend ? `Les ${t.target} cafés de ${city.city}, visites confirmées sur place.` : `${t.target} cafés de ${city.city}.`,
       });
     }
-    const rows = await db.select({ id: cafes.id, quartier: cafes.quartier, tags: cafes.tags }).from(cafes).where(inArray(cafes.id, ref.cafeIds));
+    const rows = ref.rows;
     const groups = new Map<string, { name: string; description: string; ids: string[] }>();
     const push = (id: string, name: string, description: string, cafeId: string) => {
       const g = groups.get(id) ?? { name, description, ids: [] };
@@ -191,7 +198,6 @@ export async function evaluateBadges(db: Db, userId: string, now = new Date(), {
       });
     }
   }
-  const [gems] = await currentItems(db, and(eq(collections.kind, 'editorial'), eq(collections.slug, HIDDEN_GEMS_SLUG)));
   add('hidden-gems', { current: gems ? inSet(gems.cafeIds) : 0, target: B['hidden-gems'].target }, B['hidden-gems']);
 
   const eligible = Object.entries(progress).filter(([, p]) => p.target > 0 && p.current >= p.target).map(([id]) => id);

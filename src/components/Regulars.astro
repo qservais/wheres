@@ -4,12 +4,12 @@ import Icon from './Icon.astro';
 import SectionLabel from './SectionLabel.astro';
 import { env } from 'cloudflare:workers';
 import { getDb } from '../db/client';
-import { cafeRegulars } from '../domain/leaderboard';
+import { cafeData } from '../lib/once';
 
 interface Props { cafeId: string }
 const { cafeId } = Astro.props;
 const user = Astro.locals.user;
-const { rows, crown, me, total } = await cafeRegulars(getDb(env), cafeId, { userId: user?.id, limit: 5 });
+const { rows, crown, me, total } = await cafeData(Astro.locals, cafeId).regulars();
 const days = (n: number) => `${n} visite${n > 1 ? 's' : ''}`;
 const ord = (n: number) => (n === 1 ? '1er' : `${n}e`);
 ---

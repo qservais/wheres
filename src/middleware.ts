@@ -3,6 +3,7 @@ import { env } from 'cloudflare:workers';
 import { getAuth } from './auth/auth';
 import { HttpError, requireRole } from './auth/guards';
 import { getDb } from './db/client';
+import { headerData } from './lib/once';
 import { evaluateSecrets, recordActivityDay, todayInBrussels } from './domain/secret-stickers';
 
 export const onRequest = defineMiddleware(async (ctx, next) => {
@@ -31,6 +32,8 @@ export const onRequest = defineMiddleware(async (ctx, next) => {
       if (await recordActivityDay(db, ctx.locals.user!.id)) await evaluateSecrets(db, ctx.locals.user!.id);
       ctx.cookies.set('wc_day', today, { path: '/', maxAge: 2 * 86_400, httpOnly: true, secure: true, sameSite: 'lax' });
     }
+    // En-tête d'un membre (solde, secrets non vus) : lu pendant que la page prépare le reste, plus après.
+    if (ctx.locals.user && ctx.request.method === 'GET' && !path.startsWith('/api/') && req.get('accept')?.includes('text/html')) headerData(ctx.locals);
     const res = await next();
     // Les photos (/media/) sont publiques et identiques pour tous : elles gardent leur cache long, même connecté.
     if (ctx.locals.user) res.headers.set('cache-control', 'private, no-store');

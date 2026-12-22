@@ -17,9 +17,9 @@ import { type VisitStatus } from './StatusChip.astro';
 import { env } from 'cloudflare:workers';
 import { getDb } from '../db/client';
 import CityComplete from './CityComplete.astro';
-import { and, eq } from 'drizzle-orm';
-import { visits } from '../db/schema';
-import { cafeUserState, cityReferenceCafeIds } from '../domain/collection';
+import { eq } from 'drizzle-orm';
+import { cityReferenceCafeIds } from '../domain/collection';
+import { cafeData } from '../lib/once';
 import { evaluateBadges, listUserBadges, type Progress as BadgeProgress } from '../domain/badges';
 import { cities } from '../db/schema';
 import { cafeObjectiveIds, closestOf, stickerName } from '../lib/sticker-collection';
@@ -39,7 +39,8 @@ interface Props {
 const { back, cafeId, cafeSlug, next, city, progress = null, go, place } = Astro.props;
 const user = Astro.locals.user;
 const db = getDb(env);
-const state = user ? await cafeUserState(db, user.id, cafeId) : null;
+const pre = cafeData(Astro.locals, cafeId);
+const [state, mine] = await Promise.all([pre.state(), pre.visits()]);
 // Scan du QR en magasin (?scan=1) : la feuille s'ouvre d'elle-même ; sans compte, on revient ici après connexion.
 const scan = Astro.url.searchParams.get('scan') === '1';
 const login = `/fr/connexion/?next=${encodeURIComponent(scan ? `${next}?scan=1` : next)}`;
@@ -49,10 +50,6 @@ const earned = Number(Astro.url.searchParams.get('woffees')) || 0;
 const cityDone = (Astro.url.searchParams.get('timbres') ?? '').split(',').includes(`local-legend:${city.slug}`);
 const sheetId = `visite-${cafeSlug}`;
 const confirmId = `confirmer-${cafeSlug}`;
-const mine = user && state && state.visits > 0
-  ? await db.select({ c: visits.confirmation, retro: visits.retro, on: visits.visitedOn }).from(visits)
-    .where(and(eq(visits.userId, user.id), eq(visits.cafeId, cafeId))).all()
-  : [];
 const todayVisit = mine.find((v) => v.on === today && !v.retro); // un souvenir n'est pas la visite du jour
 // Statut affiché = celui de la donnée : une visite confirmée l'emporte, puis déclarée, sinon souvenir.
 const pastStatus: VisitStatus = mine.some((v) => v.c === 'confirmed') ? 'confirmed' : mine.some((v) => !v.retro) ? 'declared' : mine.length ? 'souvenir' : 'declared';

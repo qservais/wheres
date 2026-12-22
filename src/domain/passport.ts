@@ -11,15 +11,15 @@ import { stickerById, type StickerId } from '../lib/stickers';
 export type PassportVisit = Awaited<ReturnType<typeof listVisits>>[number];
 
 export async function loadPassport(db: Db, userId: string) {
-  const { progress, info } = await evaluateBadges(db, userId);
-  const [history, held, refCities, shopBought] = await Promise.all([
-    listVisits(db, userId),
-    listUserBadges(db, userId),
-    db.select({ id: cities.id, slug: cities.slug, name: cities.nameFr, countrySlug: countries.slug, country: countries.nameFr })
+  // L'évaluation peut attribuer un badge : les badges détenus se lisent après elle. Le reste n'en dépend pas et part en même temps.
+  const refCitiesP = db.select({ id: cities.id, slug: cities.slug, name: cities.nameFr, countrySlug: countries.slug, country: countries.nameFr })
       .from(collections).innerJoin(cities, eq(cities.id, collections.cityId)).innerJoin(countries, eq(countries.id, cities.countryId))
-      .where(and(eq(collections.kind, 'city_reference'), eq(cities.status, 'published'))),
-    myStickers(db, userId),
+      .where(and(eq(collections.kind, 'city_reference'), eq(cities.status, 'published'))).all();
+  const refIdsP = refCitiesP.then((rc) => Promise.all(rc.map(async (c) => [c.slug, new Set(await cityReferenceCafeIds(db, c.id))] as const)));
+  const [{ progress, info }, history, refCities, shopBought, refPairs] = await Promise.all([
+    evaluateBadges(db, userId), listVisits(db, userId), refCitiesP, myStickers(db, userId), refIdsP,
   ]);
+  const held = await listUserBadges(db, userId);
 
   // Villes : villes publiées de la sélection + villes visitées hors sélection (souvenirs compris).
   type CityRow = { slug: string; name: string; countrySlug: string; country: string; cafes: Set<string>; dated: PassportVisit[]; unknown: boolean };
@@ -31,7 +31,7 @@ export async function loadPassport(db: Db, userId: string) {
     if (v.retro === 'unknown') c.unknown = true; else c.dated.push(v);
     byCity.set(v.citySlug, c);
   }
-  const refIds = new Map(await Promise.all(refCities.map(async (c) => [c.slug, new Set(await cityReferenceCafeIds(db, c.id))] as const)));
+  const refIds = new Map(refPairs);
   // Ville complétée : même règle que addPastVisits (tous les cafés de la sélection au passeport, souvenirs compris).
   const carnet = [...byCity.values()].map((c) => {
     const ref = refIds.get(c.slug);

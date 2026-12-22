@@ -3,14 +3,15 @@
 // Fonctionne sans JS (formulaires + redirections) ; le script affiche le gain de woffees et le refus sans visite confirmée.
 import { env } from 'cloudflare:workers';
 import { getDb } from '../db/client';
-import { listReviews, myReview, REVIEW_MAX, REVIEW_TAGS, tagCounts } from '../domain/reviews';
+import { REVIEW_MAX, REVIEW_TAGS } from '../domain/reviews';
+import { cafeData } from '../lib/once';
 import SectionLabel from './SectionLabel.astro';
 
 interface Props { cafeId: string; cafeName: string; next: string }
 const { cafeId, cafeName, next } = Astro.props;
 const db = getDb(env);
 const user = Astro.locals.user;
-const [list, tags, mine] = await Promise.all([listReviews(db, cafeId, 20, user?.id), tagCounts(db, cafeId), user ? myReview(db, user.id, cafeId) : null]);
+const [list, tags, mine] = await cafeData(Astro.locals, cafeId).reviews();
 
 const TAG_LABELS: Record<(typeof REVIEW_TAGS)[number], string> = {
   espresso: 'Bon espresso', filtre: 'Bon filtre', 'calme-pour-travailler': 'Bon pour travailler', brunch: 'Brunch', terrasse: 'Terrasse',
