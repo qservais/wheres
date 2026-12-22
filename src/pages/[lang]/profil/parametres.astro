@@ -13,6 +13,7 @@ import { requireUser } from '../../../auth/guards';
 import { getDb } from '../../../db/client';
 import { user as users } from '../../../db/schema';
 import { ProfileError, updateProfile } from '../../../domain/leaderboard';
+import { listBlocked, unblockMember } from '../../../domain/reviews';
 import { isPublishedLang, LANGS, type Lang } from '../../../lib/i18n';
 import '../../../styles/account.css';
 
@@ -71,12 +72,17 @@ if (Astro.request.method === 'POST') {
       if (!(e instanceof ProfileError)) throw e;
       msg.public = { err: e.message };
     }
+  } else if (section === 'blocages') {
+    await unblockMember(db, me.id, String(form.get('blocked') ?? ''));
+    msg.public = { ok: 'Membre débloqué. Tu revois ses avis.' };
   }
 }
 // Retours de /api/profile (anciens liens « next ») : ?ok=1 / ?erreur=…
 if (Astro.url.searchParams.get('ok') === '1') msg.public ??= { ok: 'Profil enregistré.' };
 if (Astro.url.searchParams.get('erreur')) msg.public ??= { err: Astro.url.searchParams.get('erreur')! };
 const pub = await db.select({ handle: users.handle, profilePublic: users.profilePublic, rankingOptIn: users.rankingOptIn }).from(users).where(eq(users.id, me.id)).get();
+const blocked = await listBlocked(db, me.id);
+const day = (d: Date) => d.toLocaleDateString('fr-BE', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Europe/Brussels' });
 ---
 <Base lang={lang} title="Paramètres" description="Tes réglages Where's Coffee?." canonical={new URL(`/${lang}/profil/parametres/`, Astro.site).href} noindex>
   <div class="acct wrap settings" id="parametres">
@@ -144,7 +150,21 @@ const pub = await db.select({ handle: users.handle, profilePublic: users.profile
       </label>
       {pub?.profilePublic && pub.handle && <a class="btn btn-ghost see" href={u(`membres/${pub.handle}/`)}>Voir ma page publique<Icon name="arrow-up-right" size={20} /></a>}
       <button type="submit" class="btn btn-ink">Enregistrer la confidentialité</button>
+      {blocked.length > 0 && (
+        <div class="blocked" id="bloques">
+          <p><strong>Membres bloqués</strong><br />Tu ne vois plus leurs avis. Ils ne sont pas prévenus.</p>
+          <ul>
+            {blocked.map((b) => (
+              <li>
+                <span>{b.name}<br /><span class="hint">Bloqué le {day(b.createdAt)}</span></span>
+                <button type="submit" form="unblock" name="blocked" value={b.id} class="btn btn-ghost">Débloquer<span class="visually-hidden"> {b.name}, bloqué le {day(b.createdAt)}</span></button>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
     </form>
+    <form method="post" action="#public" id="unblock" hidden><input type="hidden" name="section" value="blocages" /></form>
 
     <section class="card" id="donnees" aria-labelledby="data-t">
       <SectionLabel id="data-t" text="Données & compte" />
@@ -175,6 +195,10 @@ const pub = await db.select({ handle: users.handle, profilePublic: users.profile
   .card p { margin: 0; }
   .card [data-weekend-msg]:not(:empty) { margin-top: var(--s-2); }
   .see { display: inline-flex; gap: var(--s-2); justify-content: center; align-items: center; }
+  .blocked { display: grid; gap: var(--s-3); padding-top: var(--s-4); border-top: var(--rule); font-size: var(--fs-sm); }
+  .blocked ul { list-style: none; padding: 0; margin: 0; display: grid; gap: var(--s-2); }
+  .blocked li { display: flex; align-items: center; justify-content: space-between; gap: var(--s-3); }
+  .blocked .btn { width: auto; }
   .card :global(.action-row:last-child) { border-bottom: 0; }
   .danger { display: grid; gap: var(--s-3); padding-top: var(--s-3); border-top: 1px dashed color-mix(in oklab, var(--ink) 40%, transparent); }
 </style>

@@ -5,7 +5,7 @@ import { eq } from 'drizzle-orm';
 import { getDb } from '../../src/db/client';
 import * as schema from '../../src/db/schema';
 import { FakePlaceProvider } from '../../src/providers/place-provider';
-import { confirmPlace, matchPlace, OpsError, publishCafe, removeMedia, setCafeStatus, setRole } from '../../scripts/ops/ops';
+import { confirmPlace, excludeMember, matchPlace, OpsError, publishCafe, removeMedia, setCafeStatus, setRole } from '../../scripts/ops/ops';
 
 const db = getDb(env);
 const now = new Date('2026-12-20T12:00:00Z');
@@ -73,5 +73,29 @@ describe('scripts ops', () => {
     expect(u.role).toBe('editor');
     expect((await audits('user.set_role'))[0].payload).toEqual({ from: 'user', to: 'editor' });
     await expect(setRole(db, 'inconnu@example.com', 'admin')).rejects.toBeInstanceOf(OpsError);
+  });
+
+  it('exclude-member retire les avis et le compte, journalise la raison sans l’e-mail ; refuse un rôle, un inconnu, une raison vide', async () => {
+    await db.insert(schema.user).values([
+      { id: 'abus', name: 'A', email: 'abus@example.com', createdAt: now, updatedAt: now },
+      { id: 'sage', name: 'S', email: 'sage@example.com', createdAt: now, updatedAt: now },
+    ]);
+    const review = (id: string, userId: string, cafeId: string) => ({ id, userId, cafeId, body: 'x', createdAt: now, updatedAt: now });
+    await db.insert(schema.reviews).values([review('r1', 'abus', 'utamu'), review('r2', 'abus', 'autre'), review('r3', 'sage', 'utamu')]);
+    await db.insert(schema.reviewReports).values({ reviewId: 'r1', reporter: 'u:sage', createdAt: now });
+    await db.insert(schema.userBlocks).values({ blockerId: 'sage', blockedId: 'abus', createdAt: now });
+
+    await expect(excludeMember(db, env.MEDIA, 'q@example.com', 'test')).rejects.toThrow(/editor/); // rôle posé par le test précédent
+    await expect(excludeMember(db, env.MEDIA, 'inconnu@example.com', 'test')).rejects.toBeInstanceOf(OpsError);
+    await expect(excludeMember(db, env.MEDIA, 'abus@example.com', ' ')).rejects.toBeInstanceOf(OpsError);
+    expect(await excludeMember(db, env.MEDIA, 'Abus@example.com', 'injures répétées')).toEqual({ id: 'abus', reviews: 2 });
+
+    expect((await db.select().from(schema.user)).map((u) => u.id).sort()).toEqual(['sage', 'u1']);
+    expect((await db.select().from(schema.reviews)).map((r) => r.id)).toEqual(['r3']);
+    expect(await db.select().from(schema.reviewReports)).toEqual([]);
+    expect(await db.select().from(schema.userBlocks)).toEqual([]);
+    const [a] = await audits('user.exclude');
+    expect(a).toMatchObject({ actorId: 'claude-ops', entityId: 'abus', payload: { reason: 'injures répétées', reviews: 2 } });
+    expect(JSON.stringify(a)).not.toContain('example.com');
   });
 });

@@ -1,8 +1,9 @@
 // Logique des scripts ops (testée en intégration). Chaque mutation écrit audit_log avec actor_id = 'claude-ops'.
 import { and, eq, inArray, ne, or, sql } from 'drizzle-orm';
 import type { Db } from '../../src/db/client';
-import { cafeGroupMembers, cafeGroups, cafeMedia, cafes, CAFE_STATUS, cities, OFFER_STATUS, offers, placeLinks, user, USER_ROLE } from '../../src/db/schema';
+import { cafeGroupMembers, cafeGroups, cafeMedia, cafes, CAFE_STATUS, cities, OFFER_STATUS, offers, placeLinks, reviews, user, USER_ROLE } from '../../src/db/schema';
 import { ulid } from '../../src/lib/id';
+import { deleteAccount } from '../../src/domain/account';
 import { logAudit, OPS_ACTOR } from '../../src/domain/audit';
 import type { PlaceCandidate, PlaceProvider } from '../../src/providers/place-provider';
 
@@ -109,6 +110,22 @@ export async function setRole(db: Db, email: string, role: Role): Promise<void> 
   if (!u) throw new OpsError(`Aucun compte pour ${email}`);
   await db.update(user).set({ role, updatedAt: new Date() }).where(eq(user.id, u.id));
   await logAudit(db, OPS_ACTOR, 'user.set_role', 'user', u.id, { from: u.role, to: role });
+}
+
+/**
+ * Exclusion d'un compte abusif (e-mail ou id) : ses avis sont retirés avec le compte (cascade de deleteAccount), comme le reste de ses données.
+ * Raison interne obligatoire, journalisée sans l'adresse e-mail.
+ */
+export async function excludeMember(db: Db, bucket: R2Bucket, ref: string, reason: string) {
+  if (!reason.trim()) throw new OpsError('--reason est requis');
+  const [u] = await db.select({ id: user.id, role: user.role }).from(user).where(or(eq(user.id, ref), eq(user.email, ref.trim().toLowerCase())));
+  if (!u) throw new OpsError(`Aucun compte pour ${ref}`);
+  if (u.role !== 'user') throw new OpsError(`Compte ${u.role} : retire d'abord son rôle (set-role)`);
+  const removed = await db.select({ id: reviews.id }).from(reviews).where(eq(reviews.userId, u.id));
+  // shortcut: rien n'empêche la même adresse de se réinscrire (il faudrait une table d'adresses exclues, hachées, consultée à l'inscription dans src/auth) ; à ajouter au premier récidiviste.
+  await deleteAccount(db, bucket, u.id);
+  await logAudit(db, OPS_ACTOR, 'user.exclude', 'user', u.id, { reason: reason.trim(), reviews: removed.length });
+  return { id: u.id, reviews: removed.length };
 }
 
 // ── Boutique ─────────────────────────────────────────────────────────────────

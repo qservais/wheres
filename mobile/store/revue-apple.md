@@ -37,7 +37,7 @@ WOFFEES (POINTS) AND THE "BOUTIQUE" SCREEN
 Woffees are loyalty points with no monetary value. They cannot be bought, sold, transferred or cashed out, in the app or on the website: the product has no payment of any kind. They are earned only through activity (logging a visit, earning a badge, writing a first review). In "Boutique" they are exchanged for cosmetic passport stickers, or for offers from partner cafés (for example a coffee) redeemed in person at the counter with a one-time code. Nothing is sold, so there is no in-app purchase.
 
 USER-GENERATED CONTENT
-Members can post short text reviews (280 characters, no photos), only after a visit confirmed on site. Every review has a "Signaler" (report) button; a reported review is hidden immediately until we examine it. Contact: contact@wheres.coffee.
+Members can post short text reviews (280 characters, no photos), only after a visit confirmed on site. Every review has a "Signaler" (report) button; a reported review is hidden immediately until we examine it, within 24 hours. Every review also has "Bloquer ce membre" (block this member): the member's reviews disappear for the user at once and we are notified. Blocked members are listed, and can be unblocked, in "Moi" > "Paramètres" > "Confidentialité". Abusive accounts are removed; our terms state zero tolerance for objectionable content. Contact: contact@wheres.coffee.
 
 No ads, no analytics, no tracking. HTTPS only, no non-exempt encryption.
 ```
@@ -101,11 +101,11 @@ Le contenu se limite à Liège et l'interface est en français (`src/lib/i18n.ts
 2. **2.1, compte de démonstration.** Voir plus haut : le code est prêt, il reste à poser les deux secrets et à remplir le compte.
 3. **5.1.1, libellé de la position.** Corrigé : `Info.plist` cite les cafés autour de toi et la confirmation de visite.
 4. **5.2, photos des cafés.** Les photos viennent des sites et réseaux sociaux des cafés, sans autorisation écrite (`src/pages/[lang]/mentions-legales.astro`). Apple peut demander une preuve de droits sur le contenu tiers. La procédure de retrait par e-mail aide, elle ne vaut pas autorisation.
-5. **1.2, contenu généré par les utilisateurs.** Le signalement et le masquage existent (`src/domain/reviews.ts`), le contact aussi. Je n'ai pas trouvé de moyen pour un membre de bloquer un autre membre, ni de script pour suspendre un compte abusif (`scripts/ops/`). Apple le demande parfois.
+5. **1.2, contenu généré par les utilisateurs.** Couvert : signalement et masquage, blocage d'un membre (`src/domain/reviews.ts`, `src/components/Reviews.astro`), exclusion d'un compte (`scripts/ops/exclude-member.ts`), contact. À tenir : examiner les signalements sous 24 heures.
 6. **2.3, fiche et app dans des langues différentes.** La fiche anglaise annonce une app en français. C'est dit dans la description et dans les notes. Si Apple tique, retire la localisation anglaise.
 7. **4.8, connexion tierce.** Le bouton Google doit rester masqué dans l'app (`src/pages/[lang]/connexion.astro`, variable `inApp`). S'il apparaît, « Sign in with Apple » devient obligatoire.
 8. **5.1.1, politique de confidentialité.** Corrigé : elle a une section « Application mobile ». Voir `confidentialite.md`, point 4.
 9. **Statut de commerçant (DSA, Union européenne).** Les deux stores demandent si tu es commerçant. Le site se dit « personnel et non commercial » (mentions légales), mais la boutique relaie des offres de cafés. À toi de trancher : en commerçant, ton adresse et ton téléphone s'affichent sur la fiche.
-10. **1.2, conditions d'utilisation.** `src/pages/[lang]/conditions.astro` ne dit pas que les contenus injurieux et les comptes abusifs ne sont pas tolérés, ni en combien de temps un signalement est traité (Apple attend 24 heures), et décrit encore la connexion « avec Google ou par un lien », sans le code à 6 chiffres. Avec le point 5, c'est ce qu'Apple réclame le plus souvent pour une app avec des avis.
+10. **1.2, conditions d'utilisation.** Corrigé : `src/pages/[lang]/conditions.astro` cite le code à 6 chiffres, la tolérance zéro et le délai de 24 heures.
 11. **Revue sur iPad.** L'app est réservée à l'iPhone (`TARGETED_DEVICE_FAMILY = 1`), mais Apple la teste souvent sur un iPad, en mode iPhone agrandi. À essayer une fois sur TestFlight : connexion, scanner, carte.
 12. **Captures sans le Passeport.** `captures/` n'a pas l'écran Passeport (il faut `PASSPORT_COOKIE`, voir `README.md`). C'est l'écran qui distingue l'app d'un site : à refaire avec lui avant de soumettre.

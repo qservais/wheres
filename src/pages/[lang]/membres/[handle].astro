@@ -8,7 +8,7 @@ import { getDb } from '../../../db/client';
 import { evaluateBadges } from '../../../domain/badges';
 import { listCities } from '../../../domain/cafes';
 import { crownsOf, publicProfile, rankOf } from '../../../domain/leaderboard';
-import { memberReviews } from '../../../domain/reviews';
+import { listBlocked, memberReviews } from '../../../domain/reviews';
 import { isPublishedLang } from '../../../lib/i18n';
 
 const { lang, handle = '' } = Astro.params;
@@ -19,7 +19,10 @@ if (!p) return new Response(null, { status: 404 }); // profil privé ou inconnu 
 // Cache court : un profil repassé en privé (ou retiré du classement) disparaît en une minute au plus.
 Astro.response.headers.set('cache-control', 'public, s-maxage=60');
 
-const [rank, evaluation, reviews, cities, crowns] = await Promise.all([rankOf(db, p.userId), evaluateBadges(db, p.userId), memberReviews(db, p.userId, 20), listCities(db), crownsOf(db, p.userId)]);
+// Un membre bloqué par le visiteur : ses avis restent cachés ici aussi (réponse private, no-store pour un connecté).
+const viewer = Astro.locals.user;
+const blocked = viewer ? (await listBlocked(db, viewer.id)).some((b) => b.id === p.userId) : false;
+const [rank, evaluation, reviews, cities, crowns] = await Promise.all([rankOf(db, p.userId), evaluateBadges(db, p.userId), blocked ? [] : memberReviews(db, p.userId, 20), listCities(db), crownsOf(db, p.userId)]);
 const held = new Set(p.badges);
 const confirmed = p.stamps.filter((s) => s.confirmed);
 const visas = cities

@@ -1,7 +1,7 @@
 // Avis des membres : réservés à une visite confirmée, publiés tout de suite, masqués dès un signalement (file ops).
-import { and, desc, eq, isNull, sql } from 'drizzle-orm';
+import { and, desc, eq, isNull, notInArray, sql } from 'drizzle-orm';
 import type { Db } from '../db/client';
-import { businessManagers, cafes, cities, reviewReplies, reviewReports, reviews, user, visits, woffeeLedger } from '../db/schema';
+import { businessManagers, cafes, cities, reviewReplies, reviewReports, reviews, user, userBlocks, visits, woffeeLedger } from '../db/schema';
 import { ulid } from '../lib/id';
 import { logAudit } from './audit';
 import { NotFoundError, visibleCafe } from './collection';
@@ -76,14 +76,19 @@ export async function deleteReview(db: Db, userId: string, reviewId: string): Pr
   ]);
 }
 
-/** Avis publiés d'un café, les plus récents d'abord. Auteur : pseudo si profil public (handle pour le lien), sinon « Membre ». */
-export async function listReviews(db: Db, cafeId: string, limit = 50) {
+/**
+ * Avis publiés d'un café, les plus récents d'abord. Auteur : pseudo si profil public (handle pour le lien), sinon « Membre ».
+ * Avec `viewerId`, les avis des membres qu'il a bloqués sont exclus : une liste ainsi filtrée ne doit jamais partir dans une réponse en cache partagé.
+ */
+export async function listReviews(db: Db, cafeId: string, limit = 50, viewerId?: string) {
   const rows = await db.select({
     id: reviews.id, body: reviews.body, tags: reviews.tags, createdAt: reviews.createdAt, updatedAt: reviews.updatedAt,
     handle: sql<string | null>`CASE WHEN ${user.profilePublic} = 1 THEN ${user.handle} END`,
     replyBody: reviewReplies.body, replyAt: reviewReplies.createdAt,
   }).from(reviews).innerJoin(user, eq(user.id, reviews.userId)).leftJoin(reviewReplies, eq(reviewReplies.reviewId, reviews.id))
-    .where(and(eq(reviews.cafeId, cafeId), eq(reviews.status, 'published'))).orderBy(desc(reviews.createdAt)).limit(limit);
+    .where(and(eq(reviews.cafeId, cafeId), eq(reviews.status, 'published'),
+      viewerId ? notInArray(reviews.userId, db.select({ id: userBlocks.blockedId }).from(userBlocks).where(eq(userBlocks.blockerId, viewerId))) : undefined))
+    .orderBy(desc(reviews.createdAt)).limit(limit);
   return rows.map(({ handle, replyBody, replyAt, ...r }) => ({
     ...r, author: handle ?? 'Membre', handle, reply: replyBody ? { body: replyBody, createdAt: replyAt! } : null,
   }));
@@ -112,6 +117,33 @@ export async function reportReview(db: Db, reviewId: string, reporter: string, r
     .onConflictDoNothing().returning({ reviewId: reviewReports.reviewId });
   if (added.length) await db.update(reviews).set({ status: 'hidden' }).where(and(eq(reviews.id, reviewId), eq(reviews.status, 'published')));
   return { reported: true };
+}
+
+/**
+ * Blocage de l'auteur d'un avis : le membre ne voit plus aucun de ses avis, tout de suite, et l'avis part en file ops
+ * (signalement, donc masqué pour tous le temps d'être examiné). L'auteur n'est prévenu de rien.
+ */
+export async function blockAuthor(db: Db, userId: string, reviewId: string) {
+  const r = await db.select({ author: reviews.userId }).from(reviews).where(eq(reviews.id, reviewId)).get();
+  if (!r) throw new ReviewError(404, 'Avis introuvable.');
+  if (r.author === userId) throw new ReviewError(422, 'Tu ne peux pas te bloquer toi-même.');
+  await reportReview(db, reviewId, `u:${userId}`, 'Membre bloqué');
+  await db.insert(userBlocks).values({ blockerId: userId, blockedId: r.author, createdAt: new Date() }).onConflictDoNothing();
+  return { blocked: true };
+}
+
+/** Débloque un membre ; sans effet s'il n'était pas bloqué (aucun indice sur l'existence du compte). */
+export async function unblockMember(db: Db, userId: string, blockedId: string): Promise<void> {
+  await db.delete(userBlocks).where(and(eq(userBlocks.blockerId, userId), eq(userBlocks.blockedId, blockedId)));
+}
+
+/** Membres bloqués par ce membre, les plus récents d'abord. Nom : pseudo si profil public, sinon « Membre » (comme sur les avis). */
+export async function listBlocked(db: Db, userId: string) {
+  const rows = await db.select({
+    id: userBlocks.blockedId, createdAt: userBlocks.createdAt,
+    handle: sql<string | null>`CASE WHEN ${user.profilePublic} = 1 THEN ${user.handle} END`,
+  }).from(userBlocks).innerJoin(user, eq(user.id, userBlocks.blockedId)).where(eq(userBlocks.blockerId, userId)).orderBy(desc(userBlocks.createdAt));
+  return rows.map(({ handle, ...b }) => ({ ...b, name: handle ?? 'Membre' }));
 }
 
 /** Réponse publique unique du gérant actif du café de l'avis. */

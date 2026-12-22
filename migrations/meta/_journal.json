@@ -85,6 +85,13 @@
       "when": 1797882743452,
       "tag": "0011_offer_counter_code",
       "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "6",
+      "when": 1797928735664,
+      "tag": "0012_user_blocks",
+      "breakpoints": true
     }
   ]
 }
