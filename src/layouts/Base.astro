@@ -93,14 +93,14 @@ const og = new URL(ogImage ?? '/brand/og-default.png', Astro.site).href; // repl
       <TabBar lang={lang} placement="header" />
       <nav class="top-nav" aria-label="Rubriques">
         <a class="icon-link" href={`/${lang}/classement/`} aria-label="Classement" title="Classement" aria-current={path.startsWith(`/${lang}/classement/`) ? 'page' : undefined}><Icon name="nav-trophy" size={24} /></a>
-        <a class="shop" href={`/${lang}/boutique/`} aria-current={path.startsWith(`/${lang}/boutique/`) ? 'page' : undefined}>Boutique</a>
+        {!user && <a class="shop" href={`/${lang}/boutique/`} aria-current={path.startsWith(`/${lang}/boutique/`) ? 'page' : undefined}>Boutique</a>}
       </nav>
       {user && (
         <button type="button" class="scan-open" data-scan-open aria-label="Scanner un tampon" title="Scanner un tampon"><Icon name="qr" size={22} /></button>
       )}
       {user && (
         <span class="woffees" data-woffee-slot>
-          <a href={`/${lang}/passport/portefeuille/`} aria-label={`${woffees} woffees, ouvrir mon portefeuille`} aria-current={path.startsWith(`/${lang}/passport/portefeuille/`) ? 'page' : undefined}>
+          <a href={`/${lang}/boutique/`} aria-label={`${woffees} woffees, ouvrir la boutique`} aria-current={path.startsWith(`/${lang}/boutique/`) ? 'page' : undefined}>
             <Icon name="bean" size={16} /><span data-woffee-balance>{woffees}</span>
           </a>
         </span>
@@ -244,8 +244,8 @@ const og = new URL(ogImage ?? '/brand/og-default.png', Astro.site).href; // repl
   .scan-open + .woffees a { margin-left: 0; }
   .woffees a {
     display: inline-flex; align-items: center; gap: 6px; min-height: var(--tap); padding: 0 12px; margin-left: var(--s-1);
-    /* Cible de 44 px, pastille dessinée sur 36 px : elle tient dans les 40 px de l'en-tête au défilement. */
-    background: linear-gradient(var(--miel), var(--miel)) center / 100% 36px no-repeat; color: var(--ink); text-decoration: none;
+    /* Cible de 44 px, pastille dessinée sur 28 px : 6 px d'air de chaque côté dans les 40 px de l'en-tête au défilement. */
+    background: linear-gradient(var(--miel), var(--miel)) center / 100% 28px no-repeat; color: var(--ink); text-decoration: none;
     font: 700 var(--fs-sm)/1 var(--font-ui); font-variant-numeric: tabular-nums;
   }
   .woffees a:hover { background-image: linear-gradient(var(--ink), var(--ink)); color: var(--miel); }
@@ -254,7 +254,7 @@ const og = new URL(ogImage ?? '/brand/og-default.png', Astro.site).href; // repl
      [data-scan-open] du site (en-tête, passeport, journal). Les deep-links ?scan=1 ne passent pas par là : la feuille de visite
      s'ouvre toujours, et la caméra n'est jamais demandée sans geste. Dans l'app (html[data-app]), le scanner reste toujours là. */
   @media (hover: hover) and (pointer: fine) { :global(html:not([data-app]) [data-scan-open]) { display: none !important; } }
-  /* Une seule entrée Boutique, à toutes les largeurs ; le solde mène au portefeuille. */
+  /* Une seule entrée Boutique, à toutes les largeurs : le solde une fois connecté, le lien texte sinon. */
 
   /* Bouton cœur (injecté dans [data-like-slot]) : case d'affiche, cœur orange une fois aimé. */
   :global(.like-btn) {

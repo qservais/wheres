@@ -68,10 +68,10 @@ test.describe('connecté', () => {
     await ctx.close();
   });
 
-  test('en-tête : une seule entrée Boutique, solde vers le portefeuille', async ({ page }) => {
+  test('en-tête : une seule entrée Boutique, le solde', async ({ page }) => {
     await page.goto('/fr/explore/');
     await expect(page.locator('header a[href="/fr/boutique/"]')).toHaveCount(1);
-    await expect(page.locator('header [data-woffee-slot] a')).toHaveAttribute('href', '/fr/passport/portefeuille/');
+    await expect(page.locator('header [data-woffee-slot] a')).toHaveAttribute('href', '/fr/boutique/');
   });
 
   test('sous-page : retour à gauche dans la barre du bas + navigation ; repli vers la page parente', async ({ page }) => {
