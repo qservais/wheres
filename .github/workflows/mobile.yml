@@ -25,6 +25,11 @@ concurrency:
 permissions:
   contents: read
 
+env:
+  # Test de fumée : case « fumee » du lancement à la main, ou « [fumee] » dans le message du commit poussé
+  # (le lancement à la main n'existe que pour un workflow déjà présent sur la branche principale).
+  FUMEE: ${{ inputs.fumee || contains(github.event.head_commit.message, '[fumee]') }}
+
 jobs:
   android:
     name: Android
@@ -64,13 +69,13 @@ jobs:
       # Test de fumée, à la demande : l'APK tourne dans un émulateur, on vérifie dans sa webview que le site est chargé,
       # le mode app posé et le pont Capacitor injecté (mobile/scripts/fumee-android.mjs), puis on garde une capture.
       - name: KVM pour l'émulateur
-        if: inputs.fumee
+        if: env.FUMEE == 'true'
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
       - name: Test de fumée (émulateur)
-        if: inputs.fumee
+        if: env.FUMEE == 'true'
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 35
@@ -84,7 +89,7 @@ jobs:
             adb forward tcp:9222 localabstract:webview_devtools_remote_$(adb shell pidof coffee.wheres.app | tr -d '\r')
             node mobile/scripts/fumee-android.mjs
       - uses: actions/upload-artifact@v7
-        if: always() && inputs.fumee
+        if: always() && env.FUMEE == 'true'
         with:
           name: fumee-android
           path: fumee-android.png
@@ -148,7 +153,7 @@ jobs:
 
       # Test de fumée, à la demande : l'app tourne dans un simulateur iPhone, on garde une capture.
       - name: Test de fumée (simulateur)
-        if: inputs.fumee
+        if: env.FUMEE == 'true'
         run: |
           UDID=$(xcrun simctl list devices available -j | node -e 'const d=JSON.parse(require("fs").readFileSync(0));console.log(Object.entries(d.devices).filter(([k])=>k.includes("iOS")).flatMap(([,v])=>v).filter((x)=>x.name.startsWith("iPhone")).at(-1).udid)')
           xcrun simctl boot "$UDID"
@@ -158,7 +163,7 @@ jobs:
           sleep 30
           xcrun simctl io "$UDID" screenshot "$RUNNER_TEMP/fumee-ios.png"
       - uses: actions/upload-artifact@v7
-        if: always() && inputs.fumee
+        if: always() && env.FUMEE == 'true'
         with:
           name: fumee-ios
           path: ${{ runner.temp }}/fumee-ios.png
