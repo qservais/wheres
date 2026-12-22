@@ -46,11 +46,10 @@ Coordonnées de contact demandées par le même écran : ton nom, ton téléphon
 
 ## Compte de démonstration
 
-Apple teste avec un compte fourni. Ici la connexion passe par un code envoyé par e-mail, et le relecteur ne lit pas ta boîte. Aucun contournement n'existe dans le code aujourd'hui (`src/auth/auth.ts` génère un code aléatoire pour toute adresse). Deux façons de faire :
+Apple teste avec un compte fourni. Ici la connexion passe par un code envoyé par e-mail, et le relecteur ne lit pas ta boîte. `src/auth/auth.ts` prévoit donc un compte de démonstration : une adresse qui reçoit toujours le même code, sans e-mail.
 
-**A. Code fixe pour une seule adresse (recommandé).**
-1. Choisis une adresse de démonstration sur ton domaine et un code à 6 chiffres. Range-les dans deux secrets du Worker (`wrangler secret put`), jamais dans le dépôt.
-2. Dans `src/auth/auth.ts`, passe l'option `generateOTP` au plugin `emailOTP` (elle existe : `node_modules/better-auth/dist/plugins/email-otp/types.d.mts`) pour renvoyer le code fixe quand l'adresse est celle de démonstration, et le code aléatoire sinon. Ce changement est hors de `mobile/store/` : il n'est pas fait.
+1. Choisis une adresse de démonstration dédiée sur ton domaine (jamais ton compte ni un compte avec un rôle) et un code à 6 chiffres.
+2. Range-les dans deux secrets du Worker, `DEMO_EMAIL` et `DEMO_CODE` (`wrangler secret put … --env production`), jamais dans le dépôt.
 3. Connecte-toi avec ce compte dans l'app ou sur le site, choisis un pseudo, puis consigne quelques visites depuis des fiches (« J'y suis allé ») pour que le passeport, la planche de stickers et le solde de woffees ne soient pas vides.
 4. Reporte l'adresse et le code dans les notes ci-dessus, et dans les champs « Nom d'utilisateur » et « Mot de passe » d'App Store Connect (mets le code dans le champ mot de passe).
 5. Après validation, change le code ou retire les deux secrets. Garde le compte pour les mises à jour suivantes.
@@ -96,9 +95,9 @@ Le contenu se limite à Liège et l'interface est en français (`src/lib/i18n.ts
 
 ## Risques de refus repérés
 
-1. **4.2, « site web emballé ».** Le risque principal, déjà noté dans le design. Les notes ci-dessus listent les fonctions natives. Les raccourcis d'icône (`Info.plist`, `AndroidManifest.xml`) et l'interrupteur du rappel (`src/pages/[lang]/profil/parametres.astro`) sont dans le code. Pour la page hors ligne, `mobile/capacitor.config.ts` pointe vers `offline.html` alors que `mobile/www/` ne contenait que `index.html` quand je l'ai lu : à vérifier sur le build avant de l'annoncer.
-2. **2.1, compte de démonstration.** Voir plus haut : rien n'est prêt côté serveur.
-3. **5.1.1, libellé de la position.** `Info.plist` annonce « Pour te montrer les cafés autour de toi. » alors que la position sert aussi à confirmer une visite, avec un envoi au serveur. Un libellé incomplet est un motif de refus courant : ajoute la confirmation de visite. Les libellés caméra et photos sont justes.
+1. **4.2, « site web emballé ».** Le risque principal, déjà noté dans le design. Les notes ci-dessus listent les fonctions natives. Les raccourcis d'icône (`Info.plist`, `AndroidManifest.xml`) et l'interrupteur du rappel (`src/pages/[lang]/profil/parametres.astro`) sont dans le code. La page hors ligne est `mobile/www/offline.html`.
+2. **2.1, compte de démonstration.** Voir plus haut : le code est prêt, il reste à poser les deux secrets et à remplir le compte.
+3. **5.1.1, libellé de la position.** Corrigé : `Info.plist` cite les cafés autour de toi et la confirmation de visite.
 4. **5.2, photos des cafés.** Les photos viennent des sites et réseaux sociaux des cafés, sans autorisation écrite (`src/pages/[lang]/mentions-legales.astro`). Apple peut demander une preuve de droits sur le contenu tiers. La procédure de retrait par e-mail aide, elle ne vaut pas autorisation.
 5. **1.2, contenu généré par les utilisateurs.** Le signalement et le masquage existent (`src/domain/reviews.ts`), le contact aussi. Je n'ai pas trouvé de moyen pour un membre de bloquer un autre membre, ni de script pour suspendre un compte abusif (`scripts/ops/`). Apple le demande parfois.
 6. **2.3, fiche et app dans des langues différentes.** La fiche anglaise annonce une app en français. C'est dit dans la description et dans les notes. Si Apple tique, retire la localisation anglaise.

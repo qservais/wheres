@@ -38,6 +38,8 @@ function build(env: AuthEnv, baseURL: string) {
   return betterAuth({
     baseURL,
     basePath: '/api/auth',
+    // emailOTP expose aussi mot de passe oublié et vérification d'adresse : seule la connexion par code sert ici.
+    disabledPaths: ['/email-otp/request-password-reset', '/forget-password/email-otp', '/email-otp/reset-password', '/email-otp/verify-email', '/email-otp/check-verification-otp'],
     secret: env.BETTER_AUTH_SECRET,
     trustedOrigins: [baseURL],
     onAPIError: { errorURL: '/fr/connexion/?erreur=google' },
@@ -67,8 +69,9 @@ function build(env: AuthEnv, baseURL: string) {
         sendVerificationOTP: async ({ email, otp, type }) => {
           if (type === 'sign-in' && !isDemo(email)) await sendMail({ to: email, ...otpMail(otp, OTP_TTL_S / 60) });
         },
-        // Les relecteurs Apple / Google ne lisent pas notre boîte mail : code fixe pour la seule adresse de démonstration (3 essais comme les autres).
-        generateOTP: ({ email }) => (isDemo(email) ? env.DEMO_CODE : undefined),
+        // Les relecteurs Apple / Google ne lisent pas notre boîte mail : code fixe pour la seule adresse de démonstration.
+        // shortcut: ce code ne change pas d'une demande à l'autre, seul le limiteur par IP freine une recherche exhaustive ; adresse dédiée sans rôle, secrets posés seulement pendant une revue.
+        generateOTP: ({ email, type }) => (type === 'sign-in' && isDemo(email) ? env.DEMO_CODE : undefined),
       }),
     ],
     // shortcut: compteur en mémoire par isolat Worker (pas de table rate_limit, schéma figé) ; passer à `storage: 'database'` via migration si abus constaté.
@@ -113,6 +116,6 @@ export function callAuth(env: AuthEnv, request: Request, path: string, body?: un
 
 /** Chemin interne sûr pour `?next=` (pas d'URL absolue ni de `//hôte`). */
 export function safeNext(next: string | null | undefined, fallback = '/fr/passport/'): string {
-  if (!next || !next.startsWith('/') || next.startsWith('//') || next.includes('\\')) return fallback;
+  if (!next || !next.startsWith('/') || next.startsWith('//') || next.includes('\\') || /[\x00-\x1f]/.test(next)) return fallback;
   return next;
 }

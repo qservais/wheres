@@ -54,7 +54,7 @@ describe('gardes', () => {
 
   it('safeNext refuse les redirections externes', () => {
     expect(safeNext('/fr/favorites/')).toBe('/fr/favorites/');
-    for (const bad of ['https://evil.example', '//evil.example', '/\\evil', '', null]) expect(safeNext(bad)).toBe('/fr/passport/');
+    for (const bad of ['https://evil.example', '//evil.example', '/\\evil', '/\t/evil.example', '', null]) expect(safeNext(bad)).toBe('/fr/passport/');
   });
 });
 

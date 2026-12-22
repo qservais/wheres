@@ -63,11 +63,11 @@ if (Astro.request.method === 'POST') {
       const res = how === 'code'
         ? await callAuth(env, Astro.request, '/email-otp/send-verification-otp', { email, type: 'sign-in' })
         : await callAuth(env, Astro.request, '/sign-in/magic-link', { email, callbackURL: next, errorCallbackURL: `/${lang}/connexion/?erreur=lien` });
-      // Renvoi depuis l'écran du code : on y reste, même si l'envoi échoue (le code précédent marche encore).
+      // Renvoi depuis l'écran du code : on y reste, même si l'envoi échoue (sur un 429 le code précédent marche encore ; sinon il est déjà remplacé).
       const again = how === 'code' && form.has('again');
       if (how === 'code' && (res.ok || again)) codeFor = email;
       if (res.ok) { if (how === 'email') sentTo = email; resent = again; }
-      else error = res.status === 429 ? 'Trop de demandes. Attends une minute avant de réessayer.' : "L'envoi a échoué. Réessaie dans un instant.";
+      else error = res.status === 429 ? 'Trop de demandes. Attends une minute avant de réessayer.' : again ? "L'envoi a échoué. Redemande un code dans un instant." : "L'envoi a échoué. Réessaie dans un instant.";
     }
   }
 }

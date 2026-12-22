@@ -107,7 +107,7 @@ describe('code e-mail (connexion dans l’app)', () => {
 
   it('seul le code de connexion part par e-mail (pas de mot de passe oublié)', async () => {
     sent.delete('new@example.com');
-    expect((await call('/email-otp/request-password-reset', { email: 'new@example.com' })).status).toBe(200);
+    expect((await call('/email-otp/request-password-reset', { email: 'new@example.com' })).status).toBe(404); // endpoint fermé (disabledPaths)
     expect((await call('/email-otp/send-verification-otp', { email: 'new@example.com', type: 'email-verification' })).status).toBe(200);
     expect(sent.has('new@example.com')).toBe(false);
   });

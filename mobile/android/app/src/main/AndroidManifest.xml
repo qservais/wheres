@@ -28,7 +28,12 @@
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
-                <data android:scheme="https" android:host="wheres.coffee" />
+                <!-- Pas tout le site : /api/ reste au navigateur (retour Google du site web), sauf le lien magique, comme sur iOS (src/lib/app-links.ts). -->
+                <data android:scheme="https" />
+                <data android:host="wheres.coffee" />
+                <data android:path="/" />
+                <data android:pathPrefix="/fr/" />
+                <data android:pathPrefix="/api/auth/magic-link/verify" />
             </intent-filter>
 
             <meta-data android:name="android.app.shortcuts" android:resource="@xml/shortcuts" />
