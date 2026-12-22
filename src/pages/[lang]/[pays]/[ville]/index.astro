@@ -8,7 +8,7 @@ import Progress from '../../../../components/Progress.astro';
 import { getDb } from '../../../../db/client';
 import Filters from '../../../../components/Filters.astro';
 import { readFilters, toggledUrl } from '../../../../lib/explore-filters';
-import { enviesFor, fold, frTypo, getCity, listPublishedCafes, photoUrl, pickRandomUnvisited } from '../../../../domain/cafes';
+import { enviesFor, fold, frTypo, photoUrl, pickRandomUnvisited } from '../../../../domain/cafes';
 import { cityProgress, listFavorites, listVisits } from '../../../../domain/collection';
 import { cafeStatuses, isVisited, type CafeStatus } from '../../../../lib/cafe-status';
 import { badgeArtSrc } from '../../../../lib/stickers';
@@ -19,13 +19,15 @@ import RubriqueList from '../../../../components/rubriques/RubriqueList.astro';
 import RubriqueCarousel from '../../../../components/rubriques/RubriqueCarousel.astro';
 import RubriqueStickers from '../../../../components/rubriques/RubriqueStickers.astro';
 import { jsonLdArticle, jsonLdBreadcrumb, jsonLdItemList } from '../../../../lib/seo';
+import { loadCityPages } from '../../../../lib/linking';
+import { slugify } from '../../../../lib/themes';
 
 const { lang, pays, ville } = Astro.params;
 if (!isPublishedLang(lang) || !pays || !ville) return new Response(null, { status: 404 });
 const db = getDb(env);
-const city = await getCity(db, pays, ville);
-if (!city) return new Response(null, { status: 404 });
-const cafes = await listPublishedCafes(db, { citySlug: city.slug });
+const data = await loadCityPages(db, pays, ville);
+if (!data) return new Response(null, { status: 404 });
+const { city, cafes, pages } = data;
 if (!cafes.length) return new Response(null, { status: 404 }); // jamais de page ville vide
 
 // Parcours sans JS des filtres de « Toutes les adresses » : état basculé, ancre conservée côté liste.
@@ -69,13 +71,11 @@ const CITY_MAPS: Record<string, { src: string; alt: string }> = {
   },
 };
 const cityMap = CITY_MAPS[city.slug];
-// Stickers de quartier (src/lib/stickers.ts) : aucun filtre ni page par quartier n'existe, donc décor non cliquable.
-// Quartiers à timbre de Liège ayant des cafés publiés (Belle-Île : plus aucun café ouvert, donc absent ici).
-const LIEGE_Q = ['centre-carre', 'hors-chateau-marche', 'outremeuse', 'saint-jacques-avroy', 'saint-paul-cathedrale', 'guillemins'];
-const QUARTIER_STICKERS: Record<string, { src: string; name: string }[]> = {
-  liege: LIEGE_Q.map((k) => `quartier:liege:${k}`).map((id) => ({ src: badgeArtSrc(id)!, name: cafes.find((c) => c.quartier && `quartier:liege:${fold(c.quartier).replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')}` === id)?.quartier ?? '' })).filter((q) => q.src && q.name),
-};
-const quartiers = QUARTIER_STICKERS[city.slug] ?? [];
+// Stickers de quartier (src/lib/stickers.ts) des quartiers qui ont des cafés publiés : lien vers la page du quartier quand elle existe
+// (au moins 3 cafés), sinon simple décor. Les quartiers à page d'abord.
+const quartiers = [...new Set(cafes.flatMap((c) => c.quartier ?? []))]
+  .map((name) => ({ name, src: badgeArtSrc(`quartier:${city.slug}:${slugify(name)}`), page: pages.find((p) => p.kind === 'quartier' && p.label === name) }))
+  .filter((q) => q.src).sort((a, b) => (b.page?.cafes.length ?? 0) - (a.page?.cafes.length ?? 0));
 const matched = new Set(cafes.filter((c) => filters.tags.every((t) => c.tags.includes(t)) && (!filters.q || fold(`${c.name} ${c.address} ${c.quartier ?? ''}`).includes(fold(filters.q)))).map((c) => c.id));
 const isShown = (id: string) => matched.has(id) && (!filters.unvisited || !visited.has(id));
 const shownAll = cafes.filter((c) => isShown(c.id)).length;
@@ -126,9 +126,15 @@ const plural = (n: number, w: string) => `${n} ${w}${n > 1 ? 's' : ''}`;
     <section class="quartiers wrap" aria-labelledby="quartiers-title">
       <SectionLabel id="quartiers-title" text="Explorer par quartier" />
       <ul role="list">
-        {quartiers.map((q) => <li><img src={q.src} alt={`Sticker ${q.name}`} width="112" height="112" loading="lazy" /></li>)}
+        {quartiers.map((q) => (
+          <li>
+            {q.page
+              ? <a href={`${cityPath}${q.page.path}`}><img src={q.src} alt="" width="112" height="112" loading="lazy" /><span>{q.name}</span><span class="n">{plural(q.page.cafes.length, 'café')}</span></a>
+              : <img src={q.src} alt={`Sticker ${q.name}`} width="112" height="112" loading="lazy" />}
+          </li>
+        ))}
       </ul>
-      <p>Des stickers à gagner sur place : visite tous les cafés d’un quartier pour décrocher le sien. Pour choisir, parcours les rubriques ou la carte.</p>
+      <p>Des stickers à gagner sur place : visite tous les cafés d’un quartier pour décrocher le sien.</p>
     </section>
   )}
 
@@ -214,8 +220,15 @@ const plural = (n: number, w: string) => `${n} ${w}${n > 1 ? 's' : ''}`;
   .progress { margin-top: var(--s-5); }
 
   .quartiers { margin-top: var(--s-6); }
-  .quartiers ul { list-style: none; margin: var(--s-3) 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: var(--s-4); }
+  .quartiers ul { list-style: none; margin: var(--s-3) 0 0; padding: 0; display: flex; flex-wrap: wrap; align-items: start; gap: var(--s-4); }
   .quartiers img { display: block; width: 6.5rem; height: auto; }
+  /* Quartier à page : le sticker devient un lien, son nom et son compte dessous ; au survol il se redresse (même geste que les pastilles des rubriques). */
+  .quartiers a { display: grid; justify-items: center; gap: 2px; width: 6.5rem; color: var(--ink); text-decoration: none; text-align: center; font-size: var(--fs-xs); font-weight: 700; line-height: 1.2; }
+  .quartiers a img { margin-bottom: var(--s-1); rotate: -3deg; transition: rotate .2s var(--ease-out), scale .2s var(--ease-out); }
+  .quartiers li:nth-child(even) a img { rotate: 3deg; }
+  .quartiers .n { font-weight: 500; }
+  @media (hover: hover) { .quartiers a:hover img { rotate: 0deg; scale: 1.04; } .quartiers a:hover span:first-of-type { text-decoration: underline; } }
+  @media (prefers-reduced-motion: reduce) { .quartiers a img { transition: none; } }
   .quartiers p { margin: var(--s-3) 0 0; max-width: 38rem; }
 
   .intro { margin-top: var(--s-6); }

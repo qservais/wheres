@@ -1,0 +1,15 @@
+---
+// Page quartier d'une ville : n'existe que si le résolveur (src/lib/themes.ts) la renvoie, donc à partir de 3 cafés. Sinon 404.
+import { env } from 'cloudflare:workers';
+import ThemePage from '../../../../../components/ThemePage.astro';
+import { getDb } from '../../../../../db/client';
+import { isPublishedLang } from '../../../../../lib/i18n';
+import { loadCityPages } from '../../../../../lib/linking';
+
+const { lang, pays, ville, quartier } = Astro.params;
+const data = isPublishedLang(lang) && pays && ville ? await loadCityPages(getDb(env), pays, ville) : null;
+const page = data?.pages.find((p) => p.kind === 'quartier' && p.slug === quartier);
+if (!isPublishedLang(lang) || !data || !page) return new Response(null, { status: 404 });
+Astro.response.headers.set('Cache-Control', 'public, s-maxage=300');
+---
+<ThemePage lang={lang} data={data} page={page} />
