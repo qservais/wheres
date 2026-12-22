@@ -10,6 +10,10 @@ on:
         description: "Lancer l'app dans un émulateur Android et un simulateur iOS (captures en artefacts)"
         type: boolean
         default: false
+      ios:
+        description: "Compiler aussi iOS (la minute macOS compte dix fois : décocher pour un essai Android seul)"
+        type: boolean
+        default: true
   push:
     paths:
       - 'mobile/**'
@@ -74,6 +78,9 @@ jobs:
         run: |
           WC_FUMEE=1 npx cap sync android
           cd android && ./gradlew assembleRelease
+          # L'émulateur réclame 7,4 Go libres : après deux builds Gradle il en manque, on retire des outils inutiles ici.
+          sudo rm -rf /usr/share/dotnet /opt/ghc
+          df -h / | tail -1
       - name: KVM pour l'émulateur
         if: env.FUMEE == 'true'
         run: |
@@ -87,8 +94,6 @@ jobs:
           api-level: 35
           arch: x86_64
           target: google_apis
-          # Le runner n'a plus 7 Go libres après les deux builds Gradle : partition de données réduite.
-          disk-size: 4096M
           script: |
             adb install mobile/android/app/build/outputs/apk/release/app-release.apk
             adb shell ping -c 2 wheres.coffee || true
@@ -127,6 +132,7 @@ jobs:
 
   ios:
     name: iOS
+    if: github.event_name != 'workflow_dispatch' || inputs.ios
     # Capacitor 9 exige Xcode 27 : image dédiée de GitHub (Xcode 27 par défaut).
     runs-on: xcode-27
     timeout-minutes: 45
