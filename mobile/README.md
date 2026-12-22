@@ -1,0 +1,85 @@
+# App mobile Where's Coffee? (iOS + Android)
+
+## Ce que c'est
+
+Une « coque » : une app presque vide qui ouvre https://wheres.coffee/fr/ en plein écran. **Le site est l'app.** La coque n'apporte que ce qu'un site ne peut pas faire seul : l'icône sur l'écran d'accueil, les raccourcis d'icône (Scanner, Passeport, Carte), les vibrations, le partage natif, le rappel du week-end, et une page « Pas de réseau » quand il n'y a pas de connexion.
+
+Elle est faite avec Capacitor 9. Rien ne se compile sur ce Mac (ni Xcode ni Android Studio) : c'est GitHub qui fabrique les apps (`.github/workflows/mobile.yml`).
+
+| Dossier | Contenu |
+|---|---|
+| `capacitor.config.ts` | Les réglages : adresse du site, couleur de fond, splash |
+| `www/` | La page hors ligne (la seule page embarquée dans l'app) |
+| `assets/` | Les images sources de l'icône et du splash |
+| `ios/`, `android/` | Les deux projets natifs |
+| `store/` | Les fiches App Store et Google Play |
+
+## Quand faut-il republier sur les stores ?
+
+**Non**, pour tout ce qui est sur le site : nouvelle page, nouveau café, texte, couleur, nouvelle fonctionnalité du passeport. Dès que le site est déployé, l'app l'affiche.
+
+**Oui**, seulement quand quelque chose change dans ce dossier `mobile/` :
+
+- l'icône ou le splash (`assets/`, puis `npm run assets`) ;
+- la page hors ligne (`www/`) ;
+- une permission (caméra, position, notifications) ou un raccourci d'icône ;
+- un nouveau plugin natif, ou une montée de version de Capacitor ;
+- les réglages de `capacitor.config.ts`.
+
+## Fabriquer l'app
+
+Le workflow **App mobile** part tout seul à chaque push qui touche `mobile/` (sauf `store/` et les `.md`). Pour le lancer à la main : GitHub, onglet **Actions**, **App mobile**, **Run workflow**, choisir la branche. Ce bouton n'apparaît qu'une fois le workflow présent sur la branche principale.
+
+Il fait deux choses :
+
+- **Android** : un APK de test, toujours. Un fichier AAB signé pour Google Play si les secrets Android existent.
+- **iOS** : une compilation de vérification pour le simulateur, toujours. Un envoi vers TestFlight si les secrets Apple existent, et seulement depuis un lancement à la main ou la branche principale.
+
+Le job iOS coûte dix fois plus de minutes que le job Android : inutile de le relancer sans raison.
+
+### Récupérer l'APK et l'essayer
+
+1. Ouvre le run terminé (onglet Actions), descends jusqu'à **Artifacts**.
+2. Télécharge `wheres-coffee-debug-apk` et dézippe : tu obtiens `app-debug.apk`.
+3. Envoie ce fichier sur un téléphone Android et ouvre-le (Android demande d'autoriser l'installation depuis cette source).
+
+L'AAB signé (`wheres-coffee-release-aab`) se dépose dans la Play Console. Le build iOS, lui, arrive directement dans TestFlight.
+
+## Secrets GitHub à créer
+
+Dans le dépôt : **Settings**, **Secrets and variables**, **Actions**, **New repository secret**. Sans eux, le workflow fonctionne quand même, il ne fait que les builds de test.
+
+### Android (compte Google Play Console, 25 $ une fois)
+
+| Secret | D'où il vient |
+|---|---|
+| `ANDROID_KEYSTORE_BASE64` | Le fichier de clé d'envoi (keystore), encodé en base64. Voir ci-dessous. |
+| `ANDROID_KEYSTORE_PASSWORD` | Le mot de passe choisi à la création du keystore |
+| `ANDROID_KEY_ALIAS` | Le nom de la clé dans le keystore (`upload` ci-dessous) |
+| `ANDROID_KEY_PASSWORD` | Le mot de passe de la clé (le même que celui du keystore avec la commande ci-dessous) |
+
+Créer le keystore, une seule fois, sans rien installer (remplace `MOT_DE_PASSE`) :
+
+```sh
+openssl req -x509 -newkey rsa:2048 -nodes -days 10000 -subj "/CN=Where's Coffee" -keyout cle.pem -out cert.pem
+openssl pkcs12 -export -in cert.pem -inkey cle.pem -name upload -passout pass:MOT_DE_PASSE -out upload.keystore
+base64 -i upload.keystore | pbcopy   # le secret ANDROID_KEYSTORE_BASE64 est dans le presse-papiers
+rm cle.pem cert.pem
+```
+
+Garde `upload.keystore` et son mot de passe en lieu sûr, **hors du dépôt** : sans eux, plus de mise à jour possible sans passer par le support Google. Cette recette n'a pas encore servi : à valider au premier AAB signé.
+
+### iOS (Apple Developer Program, 99 $ par an)
+
+| Secret | D'où il vient |
+|---|---|
+| `APPLE_TEAM_ID` | developer.apple.com, **Membership details**, « Team ID » (10 caractères) |
+| `ASC_KEY_ID` | App Store Connect, **Users and Access**, **Integrations**, **App Store Connect API** : crée une clé d'équipe avec le rôle **Admin**. « Key ID » de cette clé. |
+| `ASC_ISSUER_ID` | Même page, « Issuer ID » en haut |
+| `ASC_KEY_P8` | Le fichier `.p8` de cette clé (téléchargeable une seule fois) : colle tout son contenu, lignes `BEGIN` et `END` comprises |
+
+Avant le premier envoi, crée la fiche de l'app dans App Store Connect avec l'identifiant `coffee.wheres.app`.
+
+## Ouvrir un lien wheres.coffee dans l'app
+
+Pour qu'un lien `https://wheres.coffee/...` ouvre l'app plutôt que le navigateur, le site doit publier deux fichiers de preuve. Ils sont servis par le site dès que ces deux variables existent côté Cloudflare : `APPLE_TEAM_ID` (le même que ci-dessus) et `ANDROID_CERT_SHA256` (Play Console, **Intégrité de l'app**, empreinte SHA-256 de la clé de signature d'application).

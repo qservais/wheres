@@ -1,0 +1,10 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Where\'s Coffee?</string>
+    <string name="title_activity_main">Where\'s Coffee?</string>
+    <string name="package_name">coffee.wheres.app</string>
+    <string name="custom_url_scheme">coffee.wheres.app</string>
+    <string name="shortcut_scanner">Scanner</string>
+    <string name="shortcut_passeport">Passeport</string>
+    <string name="shortcut_carte">Carte</string>
+</resources>

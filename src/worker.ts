@@ -2,6 +2,7 @@
 import { handle } from '@astrojs/cloudflare/handler';
 import { getAuth } from './auth/auth';
 import { getDb } from './db/client';
+import { appLinks, type AppLinksEnv } from './lib/app-links';
 import { purgeClaimProofs } from './domain/claims';
 import { markStalePlaceLinks } from './providers/place-provider';
 
@@ -12,6 +13,9 @@ export default {
     const url = new URL(request.url);
     // www → domaine nu (une seule URL canonique).
     if (url.hostname === 'www.wheres.coffee') { url.hostname = 'wheres.coffee'; return Response.redirect(url.toString(), 301); }
+    // Liens universels : chemins sans barre finale, eux aussi servis avant Astro. Variables optionnelles, absentes du type généré.
+    const wellKnown = appLinks(url.pathname, env as AppLinksEnv);
+    if (wellKnown) return wellKnown;
     return url.pathname.startsWith('/api/auth/') ? getAuth(env, request.url).handler(request) : handle(request, env, ctx);
   },
   async scheduled(controller, env, ctx) {

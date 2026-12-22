@@ -106,6 +106,15 @@ const pub = await db.select({ handle: users.handle, profilePublic: users.profile
       <SectionLabel text="Préférences" />
       {msg.prefs?.ok && <p class="msg ok" role="status"><Icon name="check-circle" size={20} />{msg.prefs.ok}</p>}
       {msg.prefs?.err && <p class="msg err" role="alert"><Icon name="error" size={20} />{msg.prefs.err}</p>}
+      {/* App seulement (html[data-app], app.css) : notification locale, réglée sur l'appareil par src/scripts/native.ts, sans passer par ce formulaire. */}
+      <div data-app-only>
+        <label class="switch">
+          <input type="checkbox" role="switch" data-weekend-reminder aria-describedby="weekend-msg" />
+          <span class="track" aria-hidden="true"></span>
+          <span><strong>Rappel du week-end</strong> <span class="state" aria-hidden="true"><span class="on">· activé</span><span class="off">· désactivé</span></span><br />Une notification le samedi à 10&nbsp;h, pour te donner envie d’un nouveau café. Rien d’autre.</span>
+        </label>
+        <p class="hint" id="weekend-msg" data-weekend-msg role="status"></p>
+      </div>
       <div class="field">
         <label for="lang">Langue</label>
         <select id="lang" name="lang" aria-describedby="lang-hint">
@@ -164,6 +173,7 @@ const pub = await db.select({ handle: users.handle, profilePublic: users.profile
   .settings h1 { margin: 0; }
   .back { justify-self: start; display: inline-flex; align-items: center; gap: var(--s-2); min-height: var(--tap); font-weight: 700; color: var(--ink); text-decoration: none; }
   .card p { margin: 0; }
+  .card [data-weekend-msg]:not(:empty) { margin-top: var(--s-2); }
   .see { display: inline-flex; gap: var(--s-2); justify-content: center; align-items: center; }
   .card :global(.action-row:last-child) { border-bottom: 0; }
   .danger { display: grid; gap: var(--s-3); padding-top: var(--s-3); border-top: 1px dashed color-mix(in oklab, var(--ink) 40%, transparent); }

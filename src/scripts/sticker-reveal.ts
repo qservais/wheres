@@ -53,7 +53,8 @@ export function revealStickers(items: RevealItem[]): Promise<void> {
       dlg.querySelector('.rv-card')!.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 200, easing: 'ease-out' });
     } else {
       dlg.classList.add('is-dropping');
-      setTimeout(() => navigator.vibrate?.(30), PLAQUE_MS);
+      // Dans l'app, native.ts annule l'événement et répond par un retour haptique natif ; ailleurs, vibration web.
+      setTimeout(() => document.dispatchEvent(new CustomEvent('wc:haptic', { detail: 'sticker', cancelable: true })) && navigator.vibrate?.(30), PLAQUE_MS);
     }
   };
 

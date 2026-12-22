@@ -1,0 +1,1 @@
+Première version de l'appli. Le guide des cafés de Liège, la carte, le scanner de QR code et ton passeport, dans ta poche.

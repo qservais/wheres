@@ -1,0 +1,48 @@
+<!doctype html>
+<!-- Page hors ligne de l'app (server.errorPath). Autonome : rien ici ne vient du réseau.
+     Sur Android elle s'affiche aussi quand le site répond par une erreur HTTP : le texte reste vrai dans les deux cas. -->
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Pas de réseau · Where’s Coffee?</title>
+<style>
+  /* Mêmes déclarations que src/styles/tokens.css (size-adjust compris), polices copiées de public/fonts/. */
+  @font-face { font-family: 'Bowlby One'; src: url('bowlby-one-latin.woff2') format('woff2'); font-weight: 400 900; size-adjust: 84%; }
+  @font-face { font-family: 'Inter'; src: url('inter-latin-wght.woff2') format('woff2'); font-weight: 100 900; }
+  :root { --crema: #F5EDDA; --cobalt: #2044B8; --miel: #F5C232; --tomate: #EC4C2F; color-scheme: light; }
+  * { box-sizing: border-box; }
+  html { background: var(--crema); -webkit-text-size-adjust: 100%; }
+  body {
+    margin: 0; min-height: 100dvh;
+    padding: calc(1.5rem + env(safe-area-inset-top)) calc(1.5rem + env(safe-area-inset-right)) calc(1.5rem + env(safe-area-inset-bottom)) calc(1.5rem + env(safe-area-inset-left));
+    display: grid; place-content: center; justify-items: center; gap: 1rem; text-align: center;
+    color: var(--cobalt); font: 400 1.0625rem/1.5 'Inter', ui-sans-serif, system-ui, -apple-system, sans-serif;
+    -webkit-tap-highlight-color: transparent; -webkit-user-select: none; user-select: none;
+  }
+  img { width: min(60vw, 14rem); height: auto; }
+  h1 { margin: 0; font: 900 clamp(2rem, 1.3rem + 3vw, 3.25rem)/1.05 'Bowlby One', 'Inter', system-ui, sans-serif; }
+  h1 span { display: inline-block; } /* la coupure tombe après la virgule */
+  p { margin: 0; max-width: 30ch; text-wrap: pretty; }
+  button {
+    margin-top: .5rem; min-height: 52px; min-width: min(100%, 16rem); padding: 0 1.5rem;
+    border: 1px solid var(--cobalt); border-radius: 0; background: var(--miel); color: var(--cobalt);
+    font: 700 1.0625rem/1 'Inter', system-ui, sans-serif; cursor: pointer;
+  }
+  button:active { transform: translateY(1px); }
+  button:focus-visible { outline: 3px solid var(--tomate); outline-offset: 2px; }
+</style>
+</head>
+<body>
+  <img src="mascot-empty.svg" width="256" height="256" alt="">
+  <h1><span>Pas de réseau,</span> <span>pas de café.</span></h1>
+  <p>La page ne veut pas se charger. Vérifie ta connexion, puis réessaie : ton passeport t’attend bien au chaud.</p>
+  <button type="button" id="retry">Réessayer</button>
+  <script>
+    // replace : la page hors ligne ne reste pas dans l'historique (le retour Android n'y revient pas).
+    var retry = function () { location.replace('https://wheres.coffee/fr/'); };
+    document.getElementById('retry').addEventListener('click', retry);
+    addEventListener('online', retry);
+  </script>
+</body>
+</html>

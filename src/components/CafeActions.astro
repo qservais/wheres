@@ -328,7 +328,7 @@ const visitCount = passages(state?.visits || 1);
       bal.textContent = String(Number(bal.textContent) + r.woffees);
       pulse(bal.closest('a'));
     }
-    if (r.confirmed) showMoment();
+    if (r.confirmed) { showMoment(); document.dispatchEvent(new CustomEvent('wc:haptic', { detail: 'checkin' })); } // l'app y répond (native.ts)
     // D'abord « Tamponné ! », puis les stickers obtenus.
     if (r.newBadges.length) setTimeout(() => revealBadges(r.newBadges), r.confirmed ? MOMENT_MS : 0);
     // Sticker secret : sa carte attend la fin de la révélation classique.

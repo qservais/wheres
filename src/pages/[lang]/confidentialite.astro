@@ -5,7 +5,7 @@ import { isPublishedLang } from '../../lib/i18n';
 const { lang } = Astro.params;
 if (!isPublishedLang(lang)) return new Response(null, { status: 404 });
 ---
-<Legal lang={lang} title="Politique de confidentialité" description="Quelles données Where's Coffee? traite, pourquoi, combien de temps, et comment exercer vos droits (RGPD)." updated="21 décembre 2026">
+<Legal lang={lang} title="Politique de confidentialité" description="Quelles données Where's Coffee? traite, pourquoi, combien de temps, et comment exercer vos droits (RGPD)." updated="22 décembre 2026">
   <h2>Responsable du traitement</h2>
   <p>Quentin Servais, éditeur de Where's Coffee?. Contact : <a href="mailto:contact@wheres.coffee">contact@wheres.coffee</a>.</p>
 
@@ -18,7 +18,7 @@ if (!isPublishedLang(lang)) return new Response(null, { status: 404 });
     <tbody>
       <tr><td>Nom, e-mail, photo de profil Google si vous l'utilisez pour vous connecter</td><td>Créer et sécuriser votre compte</td><td>Exécution du service demandé (6.1.b)</td></tr>
       <tr><td>Favoris, visites, notes et photos de visite, badges</td><td>Votre passeport et votre collection</td><td>Exécution du service demandé (6.1.b)</td></tr>
-      <tr><td>Position ponctuelle lors d'une visite (si vous l'acceptez)</td><td>Confirmer une visite à moins de 150 m du café. Seul le résultat (« confirmée » ou « déclarée ») est gardé, jamais la position</td><td>Consentement (6.1.a), donné dans le navigateur</td></tr>
+      <tr><td>Position ponctuelle lors d'une visite (si vous l'acceptez)</td><td>Confirmer une visite à moins de 150 m du café. Seul le résultat (« confirmée » ou « déclarée ») est gardé, jamais la position</td><td>Consentement (6.1.a), donné dans le navigateur ou dans l'application</td></tr>
       <tr><td>Revendication : rôle, e-mail professionnel, preuve ou justificatif</td><td>Vérifier que vous gérez l'établissement</td><td>Exécution du service demandé (6.1.b) et intérêt légitime à éviter les usurpations (6.1.f)</td></tr>
       <tr><td>Cookie <code>wc_like</code> : identifiant aléatoire, posé seulement quand vous aimez un café sans être connecté, gardé un an. Nous n'en conservons qu'une empreinte chiffrée (hachage)</td><td>Compter un seul « j'aime » par personne et vous permettre de le retirer</td><td>Intérêt légitime (6.1.f) ; cookie strictement nécessaire à la fonction que vous utilisez</td></tr>
       <tr><td>Pseudo, choix du profil public, choix de participer au classement, woffees, avis et leurs signalements</td><td>Profil public, classement, boutique d'offres, avis sur les cafés</td><td>Exécution du service demandé (6.1.b)</td></tr>
@@ -29,6 +29,14 @@ if (!isPublishedLang(lang)) return new Response(null, { status: 404 });
   <p>La participation au classement est un choix distinct du profil public : elle est désactivée par défaut et fonctionne aussi avec un profil privé. Si vous l'activez, le classement public affiche votre pseudo, votre rang, votre nombre de cafés confirmés sur place et votre solde de woffees, et la section « Les habitués » d'un café affiche votre pseudo et votre nombre de visites confirmées dans ce café, rien d'autre ; votre page membre reste fermée si votre profil est privé. Les comptes dont le profil était déjà public au moment de cette séparation y restent inscrits. Vous pouvez vous retirer à tout moment en décochant « Apparaître au classement avec mon pseudo » dans Profil, Paramètres : votre pseudo disparaît du classement et des habitués dès l'enregistrement.</p>
   <p>Notes et photos de visite sont privées. Un propriétaire d'établissement n'a jamais accès à vos visites, favoris ou notes.</p>
 
+  <h2>Application mobile</h2>
+  <p>L'application iOS et Android affiche ce même site : elle traite les mêmes données, de la même façon, et ne contient ni publicité ni outil de mesure d'audience. Trois précisions :</p>
+  <ul>
+    <li>Connexion : vous recevez un code à 6 chiffres par e-mail, valable 10 minutes et utilisable une fois.</li>
+    <li>Appareil photo : il sert à scanner le QR du comptoir et à ajouter une photo à une visite. Le QR est lu sur votre appareil ; seule une photo que vous choisissez d'ajouter nous est envoyée.</li>
+    <li>Rappel du week-end : si vous l'activez dans Moi, Paramètres, la notification est programmée sur votre appareil. Rien ne nous est envoyé et vous pouvez la couper au même endroit.</li>
+  </ul>
+
   <h2>Durées de conservation</h2>
   <ul>
     <li>Compte, favoris, visites, notes, photos de visite, badges, woffees et avis : jusqu'à la suppression de votre compte.</li>
@@ -37,7 +45,7 @@ if (!isPublishedLang(lang)) return new Response(null, { status: 404 });
     <li>Cookie <code>wc_day</code> (connecté seulement) : la date du jour, gardée deux jours, pour ne noter votre passage qu'une fois par jour.</li>
     <li>Jours d'ouverture d'une page connecté : 31 jours, puis effacés automatiquement. Historique « À visiter » et stickers secrets : jusqu'à la suppression de votre compte.</li>
     <li>Justificatifs de revendication : supprimés 90 jours après la décision.</li>
-    <li>Sessions : jusqu'à leur expiration ou votre déconnexion. Liens de connexion par e-mail : 15 minutes.</li>
+    <li>Sessions : jusqu'à leur expiration ou votre déconnexion. Liens de connexion par e-mail : 15 minutes. Codes de connexion de l'application : 10 minutes.</li>
     <li>Journaux techniques : minimaux (sans position ni note), conservés quelques jours par l'hébergeur.</li>
     <li>Journal des modifications de fiches : conservé, mais votre identifiant y est effacé à la suppression du compte.</li>
   </ul>
@@ -47,9 +55,10 @@ if (!isPublishedLang(lang)) return new Response(null, { status: 404 });
     <li>Cloudflare (hébergement, base de données, stockage des photos, envoi des e-mails).</li>
     <li>Google, seulement si vous choisissez « Continuer avec Google » ou si vous ouvrez le bloc « Horaires selon Google ». Google reçoit alors les données techniques de votre navigateur, selon sa <a href="https://policies.google.com/privacy?hl=fr">politique de confidentialité</a>.</li>
   </ul>
+  <p>La carte est dessinée avec les fonds de carte d'<a href="https://openfreemap.org/">OpenFreeMap</a> : pour vous les envoyer, ce service reçoit votre adresse IP et la zone de carte affichée, sans lien avec votre compte.</p>
   <p>Ces prestataires peuvent traiter des données hors de l'Union européenne, avec les garanties prévues par le RGPD (Data Privacy Framework UE–États-Unis ou clauses contractuelles types). Aucune donnée n'est vendue.</p>
 
-  <h2>Vos droits</h2>
-  <p>Vous pouvez accéder à vos données, les rectifier, les effacer, les récupérer, limiter leur traitement ou vous y opposer. Depuis votre profil, vous pouvez exporter toutes vos données (fichier JSON) et supprimer votre compte ; la suppression efface aussi vos photos et vos sessions. Pour toute autre demande : <a href="mailto:contact@wheres.coffee">contact@wheres.coffee</a>.</p>
+  <h2 id="suppression">Vos droits et la suppression du compte</h2>
+  <p>Vous pouvez accéder à vos données, les rectifier, les effacer, les récupérer, limiter leur traitement ou vous y opposer. Sur le site comme dans l'application, ouvrez Moi, Paramètres, Données et compte : vous pouvez y exporter toutes vos données (fichier JSON) et supprimer votre compte. La suppression est immédiate et efface aussi vos visites, vos photos, vos avis et vos sessions. Pour toute autre demande : <a href="mailto:contact@wheres.coffee">contact@wheres.coffee</a>.</p>
   <p>Vous pouvez aussi introduire une réclamation auprès de l'<a href="https://www.autoriteprotectiondonnees.be/">Autorité de protection des données</a> (Belgique).</p>
 </Legal>

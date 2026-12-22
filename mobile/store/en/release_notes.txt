@@ -1,0 +1,1 @@
+First version of the app. The Liège coffee guide, the map, the QR code scanner and your passport, now in your pocket.
