@@ -2,6 +2,7 @@
 import Icon from '../components/Icon.astro';
 import '../styles/tokens.css';
 import '../styles/motion.css';
+import '../styles/app.css';
 import { env } from 'cloudflare:workers';
 import TabBar from '../components/TabBar.astro';
 import AppFooter from '../components/AppFooter.astro';
@@ -11,6 +12,7 @@ import QrScanner from '../components/QrScanner.astro';
 import { mySecrets } from '../domain/secret-stickers';
 import { getDb } from '../db/client';
 import { balance } from '../domain/woffees';
+import { APP_UA } from '../lib/app';
 import type { Lang } from '../lib/i18n';
 
 export interface Props {
@@ -41,6 +43,12 @@ const og = new URL(ogImage ?? '/brand/og-default.png', Astro.site).href; // repl
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    {/* Mode app : décidé dans le navigateur, avant le premier rendu. Le HTML est le même pour tous (pages en cache périphérique). */}
+    <script is:inline set:html={`(function(m){if(m)document.documentElement.dataset.app=m[1]})(navigator.userAgent.match(${APP_UA}))`} />
+    <script>
+      import { initNative } from '../scripts/native';
+      initNative();
+    </script>
     <title>{fullTitle}</title>
     <meta name="description" content={description} />
     <link rel="canonical" href={canonical} />
@@ -244,8 +252,8 @@ const og = new URL(ogImage ?? '/brand/og-default.png', Astro.site).href; // repl
   /* Scanner (kit V8 § 1) : aucune invitation sur ordinateur. Critère « pointeur fin + survol » (souris/trackpad) plutôt qu'une largeur :
      une tablette tactile en paysage (≥ 1024 px) garde le scanner, une petite fenêtre de bureau ne l'a pas. Vaut pour tous les
      [data-scan-open] du site (en-tête, passeport, journal). Les deep-links ?scan=1 ne passent pas par là : la feuille de visite
-     s'ouvre toujours, et la caméra n'est jamais demandée sans geste. */
-  @media (hover: hover) and (pointer: fine) { :global([data-scan-open]) { display: none !important; } }
+     s'ouvre toujours, et la caméra n'est jamais demandée sans geste. Dans l'app (html[data-app]), le scanner reste toujours là. */
+  @media (hover: hover) and (pointer: fine) { :global(html:not([data-app]) [data-scan-open]) { display: none !important; } }
   /* Une seule entrée Boutique, à toutes les largeurs ; le solde mène au portefeuille. */
 
   /* Bouton cœur (injecté dans [data-like-slot]) : case d'affiche, cœur orange une fois aimé. */

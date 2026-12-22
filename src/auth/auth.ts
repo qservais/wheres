@@ -1,9 +1,10 @@
 import { betterAuth } from 'better-auth';
 import { drizzleAdapter } from 'better-auth/adapters/drizzle';
+import { emailOTP } from 'better-auth/plugins/email-otp';
 import { magicLink } from 'better-auth/plugins/magic-link';
 import { getDb } from '../db/client';
 import { account, session, user, verification } from '../db/schema';
-import { magicLinkMail, sendMail } from '../lib/email';
+import { magicLinkMail, otpMail, sendMail } from '../lib/email';
 
 export interface AuthEnv {
   DB: D1Database;
@@ -11,9 +12,13 @@ export interface AuthEnv {
   BETTER_AUTH_SECRET?: string;
   GOOGLE_CLIENT_ID?: string;
   GOOGLE_CLIENT_SECRET?: string;
+  /** Compte de démonstration pour la revue des stores (secrets Worker) : cette adresse reçoit toujours ce code, sans e-mail. */
+  DEMO_EMAIL?: string;
+  DEMO_CODE?: string;
 }
 
 export const MAGIC_LINK_TTL_S = 15 * 60;
+export const OTP_TTL_S = 10 * 60;
 
 /** Origine publique : celle de la requête en local / préprod, sinon PUBLIC_SITE_URL (jamais un Host arbitraire). */
 export function authBaseURL(env: AuthEnv, requestUrl: string): string {
@@ -29,9 +34,12 @@ function build(env: AuthEnv, baseURL: string) {
   const google = googleEnabled(env)
     ? { google: { clientId: env.GOOGLE_CLIENT_ID!, clientSecret: env.GOOGLE_CLIENT_SECRET!, prompt: 'select_account' as const } }
     : {};
+  const isDemo = (email: string) => Boolean(env.DEMO_EMAIL && /^\d{6}$/.test(env.DEMO_CODE ?? '') && email.toLowerCase() === env.DEMO_EMAIL.toLowerCase());
   return betterAuth({
     baseURL,
     basePath: '/api/auth',
+    // emailOTP expose aussi mot de passe oublié et vérification d'adresse : seule la connexion par code sert ici.
+    disabledPaths: ['/email-otp/request-password-reset', '/forget-password/email-otp', '/email-otp/reset-password', '/email-otp/verify-email', '/email-otp/check-verification-otp'],
     secret: env.BETTER_AUTH_SECRET,
     trustedOrigins: [baseURL],
     onAPIError: { errorURL: '/fr/connexion/?erreur=google' },
@@ -50,6 +58,20 @@ function build(env: AuthEnv, baseURL: string) {
         expiresIn: MAGIC_LINK_TTL_S,
         storeToken: 'hashed', // une fuite de la base ne donne pas de lien valide
         sendMagicLink: async ({ email, url }) => sendMail({ to: email, ...magicLinkMail(url, MAGIC_LINK_TTL_S / 60) }),
+      }),
+      // Connexion dans l'app (webview : ni Google ni lien magique). Compte créé à la première connexion, comme le lien magique.
+      emailOTP({
+        expiresIn: OTP_TTL_S,
+        allowedAttempts: 3,
+        // Chiffré avec BETTER_AUTH_SECRET : un simple hachage de 6 chiffres se retrouve par force brute depuis une copie de la base.
+        storeOTP: 'encrypted',
+        // Le plugin expose aussi vérification d'adresse et mot de passe oublié : seul le code de connexion part.
+        sendVerificationOTP: async ({ email, otp, type }) => {
+          if (type === 'sign-in' && !isDemo(email)) await sendMail({ to: email, ...otpMail(otp, OTP_TTL_S / 60) });
+        },
+        // Les relecteurs Apple / Google ne lisent pas notre boîte mail : code fixe pour la seule adresse de démonstration.
+        // shortcut: ce code ne change pas d'une demande à l'autre, seul le limiteur par IP freine une recherche exhaustive ; adresse dédiée sans rôle, secrets posés seulement pendant une revue.
+        generateOTP: ({ email, type }) => (type === 'sign-in' && isDemo(email) ? env.DEMO_CODE : undefined),
       }),
     ],
     // shortcut: compteur en mémoire par isolat Worker (pas de table rate_limit, schéma figé) ; passer à `storage: 'database'` via migration si abus constaté.
@@ -94,6 +116,6 @@ export function callAuth(env: AuthEnv, request: Request, path: string, body?: un
 
 /** Chemin interne sûr pour `?next=` (pas d'URL absolue ni de `//hôte`). */
 export function safeNext(next: string | null | undefined, fallback = '/fr/passport/'): string {
-  if (!next || !next.startsWith('/') || next.startsWith('//') || next.includes('\\')) return fallback;
+  if (!next || !next.startsWith('/') || next.startsWith('//') || next.includes('\\') || /[\x00-\x1f]/.test(next)) return fallback;
   return next;
 }

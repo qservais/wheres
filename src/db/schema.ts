@@ -443,6 +443,13 @@ export const reviewReplies = sqliteTable('review_replies', {
   createdAt: ts('created_at').notNull(),
 }, (t) => [check('review_replies_body', sql`length(body) <= 500`)]);
 
+/** Blocage entre membres : le bloqueur ne voit plus les avis du bloqué. Jamais montré au bloqué. */
+export const userBlocks = sqliteTable('user_blocks', {
+  blockerId: text('blocker_id').notNull().references(() => user.id, { onDelete: 'cascade' }),
+  blockedId: text('blocked_id').notNull().references(() => user.id, { onDelete: 'cascade' }),
+  createdAt: ts('created_at').notNull(),
+}, (t) => [primaryKey({ columns: [t.blockerId, t.blockedId] }), check('user_blocks_not_self', sql`blocker_id <> blocked_id`)]);
+
 // ── Journal et compteurs ─────────────────────────────────────────────────────
 
 /** actor_id sans clé étrangère : anonymisé (NULL) à la suppression d'un compte, ou 'claude-ops'. */

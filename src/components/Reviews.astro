@@ -1,5 +1,5 @@
 ---
-// Avis des membres sur la fiche : tags les plus cités, avis « Visite vérifiée », réponse du gérant, signalement, formulaire.
+// Avis des membres sur la fiche : tags les plus cités, avis « Visite vérifiée », réponse du gérant, signalement, blocage de l'auteur, formulaire.
 // Fonctionne sans JS (formulaires + redirections) ; le script affiche le gain de woffees et le refus sans visite confirmée.
 import { env } from 'cloudflare:workers';
 import { getDb } from '../db/client';
@@ -10,7 +10,7 @@ interface Props { cafeId: string; cafeName: string; next: string }
 const { cafeId, cafeName, next } = Astro.props;
 const db = getDb(env);
 const user = Astro.locals.user;
-const [list, tags, mine] = await Promise.all([listReviews(db, cafeId, 20), tagCounts(db, cafeId), user ? myReview(db, user.id, cafeId) : null]);
+const [list, tags, mine] = await Promise.all([listReviews(db, cafeId, 20, user?.id), tagCounts(db, cafeId), user ? myReview(db, user.id, cafeId) : null]);
 
 const TAG_LABELS: Record<(typeof REVIEW_TAGS)[number], string> = {
   espresso: 'Bon espresso', filtre: 'Filtre', 'calme-pour-travailler': 'Bon pour travailler', brunch: 'Brunch', terrasse: 'Terrasse',
@@ -18,8 +18,9 @@ const TAG_LABELS: Record<(typeof REVIEW_TAGS)[number], string> = {
 };
 const label = (t: string) => TAG_LABELS[t as keyof typeof TAG_LABELS] ?? t;
 const q = Astro.url.searchParams;
-const flash = q.get('avis') === 'ok' ? 'Avis publié. Merci !' : q.get('signale') === '1' ? 'Merci. L’avis est masqué le temps d’être examiné.' : '';
-const error = q.has('avis') || q.has('signale') ? '' : (q.get('erreur') ?? '');
+const BLOCKED = 'Membre bloqué. Tu ne verras plus ses avis. Pour le débloquer : Paramètres, Confidentialité.';
+const flash = q.get('avis') === 'ok' ? 'Avis publié. Merci !' : q.get('signale') === '1' ? 'Merci. L’avis est masqué le temps d’être examiné.' : q.get('bloque') === '1' ? BLOCKED : '';
+const error = q.has('avis') || q.has('signale') || q.has('bloque') ? '' : (q.get('erreur') ?? '');
 const back = `${next}#avis`;
 const month = (d: Date) => d.toLocaleDateString('fr-BE', { month: 'long', year: 'numeric', timeZone: 'Europe/Brussels' });
 ---
@@ -51,10 +52,22 @@ const month = (d: Date) => d.toLocaleDateString('fr-BE', { month: 'long', year: 
               <p>{r.reply.body}</p>
             </div>
           )}
-          <form method="post" action={`/api/reviews/${r.id}/report/`} class="report" data-report>
-            <input type="hidden" name="next" value={next} />
-            <button type="submit">Signaler<span class="visually-hidden"> l’avis de {r.author}</span></button>
-          </form>
+          <div class="acts">
+            <form method="post" action={`/api/reviews/${r.id}/report/`} class="report" data-report>
+              <input type="hidden" name="next" value={next} />
+              <button type="submit">Signaler<span class="visually-hidden"> l’avis de {r.author}</span></button>
+            </form>
+            {user && r.id !== mine?.id && (
+              <details class="block">
+                <summary>Bloquer ce membre<span class="visually-hidden"> ({r.author})</span></summary>
+                <form method="post" action={`/api/reviews/${r.id}/block/`} data-block data-done={BLOCKED}>
+                  <input type="hidden" name="next" value={next} />
+                  <p>Tu ne verras plus aucun avis de ce membre, et on examine celui-ci sous 24&nbsp;heures.</p>
+                  <button type="submit" class="btn btn-ink">Confirmer le blocage</button>
+                </form>
+              </details>
+            )}
+          </div>
         </li>
       ))}
     </ol>
@@ -135,6 +148,18 @@ const month = (d: Date) => d.toLocaleDateString('fr-BE', { month: 'long', year: 
       form.closest('li')!.innerHTML = '<p class="note">Merci. L’avis est masqué le temps d’être examiné.</p>';
     });
   }
+  for (const form of document.querySelectorAll<HTMLFormElement>('form[data-block]')) {
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const res = await fetch(form.action, { method: 'POST', body: new FormData(form), headers: { accept: 'application/json' } }).catch(() => null);
+      if (!res?.ok) return form.submit();
+      const done = document.createElement('p');
+      done.className = 'note';
+      done.setAttribute('role', 'status');
+      done.textContent = form.dataset.done!;
+      form.closest('li')!.replaceChildren(done);
+    });
+  }
 </script>
 
 <style>
@@ -161,11 +186,16 @@ const month = (d: Date) => d.toLocaleDateString('fr-BE', { month: 'long', year: 
   .reply { margin-left: var(--s-4); padding: var(--s-3) var(--s-4); background: var(--ink); color: var(--paper); font-size: var(--fs-sm); }
   .reply p { margin: 0; }
   .r-who { font-weight: 800; margin-bottom: 4px !important; }
-  .report button, .del button {
+  .report button, .del button, .block summary {
     min-height: var(--tap); padding: 0; border: 0; background: none; color: var(--muted); cursor: pointer;
     font: 600 var(--fs-xs)/1 var(--font-ui); text-decoration: underline; text-underline-offset: .2em;
   }
-  .report { justify-self: end; margin-top: calc(-1 * var(--s-2)); }
+  .acts { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 0 var(--s-4); margin-top: calc(-1 * var(--s-2)); }
+  .block summary { display: flex; align-items: center; justify-content: flex-end; list-style: none; }
+  .block summary::-webkit-details-marker { display: none; }
+  .block[open] { flex-basis: 100%; }
+  .block form { display: grid; gap: var(--s-3); justify-items: start; padding: var(--s-3) var(--s-4); border: var(--rule); font-size: var(--fs-sm); }
+  .block p { margin: 0; }
   .login { margin: 0; }
   .note { margin: 0; font-size: var(--fs-sm); padding: var(--s-3) var(--s-4); border: var(--rule); }
   .note.ok { background: var(--miel); color: var(--ink); border-color: var(--ink); }

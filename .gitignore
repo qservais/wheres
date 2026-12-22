@@ -6,3 +6,17 @@ dist/
 .env*
 test-results/
 playwright-report/
+
+# App mobile (mobile/) : les projets natifs ios/ et android/ sont commités ; leurs builds et les secrets de signature, jamais.
+# mobile/ios/.gitignore et mobile/android/.gitignore (générés par Capacitor) ignorent déjà les copies de www/ et la config générée.
+mobile/**/build/
+mobile/**/DerivedData/
+mobile/ios/App/Pods/
+*.xcarchive
+local.properties
+keystore.properties
+*.keystore
+*.jks
+*.p8
+*.p12
+*.mobileprovision

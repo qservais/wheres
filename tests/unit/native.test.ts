@@ -1,0 +1,263 @@
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { WEEKEND_REMINDER, deepLinkPath, haptic, hapticFor, initNative, setWeekendReminder, weekendReminderOn } from '../../src/scripts/native';
+
+// Faux Capacitor : chaque appel de plugin est noté « Plugin.méthode », avec son premier argument.
+type Call = [string, unknown?];
+function fakeCapacitor(overrides: Record<string, Record<string, (a?: any, b?: any) => unknown>> = {}) {
+  const calls: Call[] = [];
+  const rec = (name: string, methods: string[]) => Object.fromEntries(methods.map((m) => [m, (a?: unknown, b?: unknown) => {
+    calls.push([`${name}.${m}`, a]);
+    return overrides[name]?.[m]?.(a, b) ?? Promise.resolve();
+  }]));
+  vi.stubGlobal('Capacitor', { Plugins: {
+    Haptics: rec('Haptics', ['impact', 'notification']),
+    StatusBar: rec('StatusBar', ['setStyle', 'setBackgroundColor']),
+    SplashScreen: rec('SplashScreen', ['hide']),
+    App: rec('App', ['addListener', 'exitApp']),
+    Share: rec('Share', ['share']),
+    LocalNotifications: rec('LocalNotifications', ['requestPermissions', 'schedule', 'cancel']),
+  } });
+  return calls;
+}
+function fakeStorage() {
+  const m = new Map<string, string>();
+  vi.stubGlobal('localStorage', { getItem: (k: string) => m.get(k) ?? null, setItem: (k: string, v: string) => void m.set(k, v), removeItem: (k: string) => void m.delete(k) });
+}
+/** Page minimale : écouteurs du document, bouton retour, adresse. `sw` = l'interrupteur du rappel s'il est dans la page. */
+function fakePage(app?: 'ios' | 'android', sw?: { checked: boolean; addEventListener: (t: string, f: () => void) => void }) {
+  const on: Record<string, (e: any) => void> = {};
+  const msg = { textContent: '' };
+  const going: { dataset: Record<string, string> }[] = []; // éléments que la page retrouve par [data-going]
+  vi.stubGlobal('document', {
+    documentElement: { dataset: app ? { app } : {} },
+    addEventListener: (t: string, f: (e: any) => void) => { on[t] = f; },
+    querySelector: (s: string) => (s === '[data-weekend-reminder]' ? sw ?? null : s === '[data-weekend-msg]' ? msg : null),
+    querySelectorAll: (s: string) => (s === '[data-going]' ? going : []),
+  });
+  vi.stubGlobal('addEventListener', (t: string, f: (e: any) => void) => { on[t] = f; }); // écouteurs de fenêtre : pagereveal, pageshow
+  vi.stubGlobal('history', { back: vi.fn() });
+  vi.stubGlobal('location', { href: '' });
+  vi.stubGlobal('navigator', {});
+  return { on, msg, going };
+}
+const names = (calls: Call[]) => calls.map(([n]) => n);
+afterEach(() => vi.unstubAllGlobals());
+
+describe('retour haptique', () => {
+  it('un moment gagné = succès, un sticker = impact franc, un toucher = impact léger', () => {
+    expect(hapticFor('checkin')).toEqual(['notification', { type: 'SUCCESS' }]);
+    expect(hapticFor('secret')).toEqual(['notification', { type: 'SUCCESS' }]);
+    expect(hapticFor('sticker')).toEqual(['impact', { style: 'HEAVY' }]);
+    expect(hapticFor('like')).toEqual(['impact', { style: 'LIGHT' }]);
+    expect(hapticFor('tab')).toEqual(['impact', { style: 'LIGHT' }]);
+  });
+  it('appelle le plugin Haptics', async () => {
+    const calls = fakeCapacitor();
+    await haptic('checkin');
+    await haptic('like');
+    expect(calls).toEqual([['Haptics.notification', { type: 'SUCCESS' }], ['Haptics.impact', { style: 'LIGHT' }]]);
+  });
+  it('sans Capacitor, ou si le plugin échoue : rien ne casse', async () => {
+    await expect(haptic('tab')).resolves.toBeUndefined();
+    fakeCapacitor({ Haptics: { impact: () => Promise.reject(new Error('non implémenté')) } });
+    await expect(haptic('tab')).resolves.toBeUndefined();
+  });
+});
+
+describe('lien profond', () => {
+  it('garde chemin, requête et ancre d’une URL du site', () => {
+    expect(deepLinkPath('https://wheres.coffee/fr/belgique/liege/cafe-1/?scan=1#avis')).toBe('/fr/belgique/liege/cafe-1/?scan=1#avis');
+    expect(deepLinkPath('https://wheres.coffee')).toBe('/');
+  });
+  it.each([
+    'https://evil.invalid/fr/',
+    'https://wheres.coffee.evil.invalid/fr/',
+    'https://www.wheres.coffee/fr/',
+    'http://wheres.coffee/fr/',
+    'https://wheres.coffee:8443/fr/',
+    'https://wheres.coffee//evil.invalid/fr/',
+    'https://wheres.coffee/\\evil.invalid/fr/',
+    'coffee.wheres.app://fr/carte/',
+    'javascript:alert(1)',
+    'pas une url',
+    '',
+  ])('ignore %s', (url) => expect(deepLinkPath(url)).toBeNull());
+});
+
+describe('rappel du week-end', () => {
+  it('samedi 10:00 chaque semaine, texte du site sans tiret cadratin', () => {
+    expect(WEEKEND_REMINDER.schedule.on).toEqual({ weekday: 7, hour: 10, minute: 0 }); // Capacitor : 1 = dimanche, 7 = samedi
+    expect(`${WEEKEND_REMINDER.title} ${WEEKEND_REMINDER.body}`).not.toMatch(/[—–]/);
+    expect(Number.isInteger(WEEKEND_REMINDER.id)).toBe(true);
+  });
+  it('coupé par défaut ; activé : permission demandée à ce moment-là, puis programmé et retenu', async () => {
+    fakeStorage();
+    const calls = fakeCapacitor({ LocalNotifications: { requestPermissions: () => Promise.resolve({ display: 'granted' }) } });
+    expect(weekendReminderOn()).toBe(false);
+    expect(await setWeekendReminder(true)).toBe(true);
+    expect(calls).toEqual([['LocalNotifications.requestPermissions', undefined], ['LocalNotifications.schedule', { notifications: [WEEKEND_REMINDER] }]]);
+    expect(weekendReminderOn()).toBe(true);
+  });
+  it('permission refusée : rien de programmé, reste coupé', async () => {
+    fakeStorage();
+    const calls = fakeCapacitor({ LocalNotifications: { requestPermissions: () => Promise.resolve({ display: 'denied' }) } });
+    expect(await setWeekendReminder(true)).toBe(false);
+    expect(names(calls)).toEqual(['LocalNotifications.requestPermissions']);
+    expect(weekendReminderOn()).toBe(false);
+  });
+  it('désactivé : notification annulée, état oublié', async () => {
+    fakeStorage();
+    localStorage.setItem('wc:app:weekend-reminder', '1');
+    const calls = fakeCapacitor();
+    expect(await setWeekendReminder(false)).toBe(false);
+    expect(calls).toEqual([['LocalNotifications.cancel', { notifications: [{ id: WEEKEND_REMINDER.id }] }]]);
+    expect(weekendReminderOn()).toBe(false);
+  });
+  it('plugin absent ou en erreur : l’état réel ne change pas', async () => {
+    fakeStorage();
+    expect(await setWeekendReminder(true)).toBe(false);
+    fakeCapacitor({ LocalNotifications: { requestPermissions: () => Promise.resolve({ display: 'granted' }), schedule: () => Promise.reject(new Error('x')) } });
+    expect(await setWeekendReminder(true)).toBe(false);
+    expect(weekendReminderOn()).toBe(false);
+  });
+});
+
+describe('initNative', () => {
+  it('hors de l’app : aucun appel, aucun écouteur', () => {
+    const calls = fakeCapacitor();
+    const { on } = fakePage();
+    initNative();
+    expect(calls).toEqual([]);
+    expect(on).toEqual({});
+  });
+  it('barre d’état Crema à texte sombre, splash masqué', () => {
+    const calls = fakeCapacitor();
+    fakePage('ios');
+    initNative();
+    expect(calls).toContainEqual(['StatusBar.setStyle', { style: 'LIGHT' }]);
+    expect(calls).toContainEqual(['StatusBar.setBackgroundColor', { color: '#F5EDDA' }]);
+    expect(names(calls)).toContain('SplashScreen.hide');
+  });
+  it('bouton retour Android : history.back() s’il y a un historique, sinon on quitte', () => {
+    const handlers: Record<string, (e: any) => void> = {};
+    const calls = fakeCapacitor({ App: { addListener: (name, f) => { handlers[name] = f; } } });
+    fakePage('android');
+    initNative();
+    handlers.backButton({ canGoBack: true });
+    expect(history.back).toHaveBeenCalledTimes(1);
+    expect(names(calls)).not.toContain('App.exitApp');
+    handlers.backButton({ canGoBack: false });
+    expect(history.back).toHaveBeenCalledTimes(1);
+    expect(names(calls)).toContain('App.exitApp');
+  });
+  it('appUrlOpen : navigue pour une URL du site, ignore le reste', () => {
+    const handlers: Record<string, (e: any) => void> = {};
+    fakeCapacitor({ App: { addListener: (name, f) => { handlers[name] = f; } } });
+    fakePage('ios');
+    initNative();
+    handlers.appUrlOpen({ url: 'https://evil.invalid/fr/carte/' });
+    expect(location.href).toBe('');
+    handlers.appUrlOpen({ url: 'https://wheres.coffee/fr/carte/?q=liege' });
+    expect(location.href).toBe('/fr/carte/?q=liege');
+  });
+  it('partage : repli sur le plugin Share quand navigator.share n’existe pas, jamais par-dessus le vrai', async () => {
+    const calls = fakeCapacitor();
+    fakePage('android');
+    initNative();
+    await navigator.share({ title: 'Liège complétée', url: 'https://wheres.coffee/fr/' });
+    expect(calls).toContainEqual(['Share.share', { title: 'Liège complétée', url: 'https://wheres.coffee/fr/' }]);
+
+    fakePage('ios');
+    const real = vi.fn();
+    vi.stubGlobal('navigator', { share: real });
+    initNative();
+    expect(navigator.share).toBe(real);
+  });
+  it('wc:haptic : l’app répond et annule l’événement ; like et onglet au clic', () => {
+    const calls = fakeCapacitor();
+    const { on } = fakePage('ios');
+    initNative();
+    const preventDefault = vi.fn();
+    on['wc:haptic']({ detail: 'sticker', preventDefault });
+    expect(preventDefault).toHaveBeenCalled();
+    const target = (match: string) => ({ target: { closest: (s: string) => (s === match ? {} : null) } });
+    on.click(target('.like-btn'));
+    on.click(target('[data-tabbar] .tab'));
+    on.click(target('.ailleurs'));
+    expect(calls.filter(([n]) => n.startsWith('Haptics.'))).toEqual([['Haptics.impact', { style: 'HEAVY' }], ['Haptics.impact', { style: 'LIGHT' }], ['Haptics.impact', { style: 'LIGHT' }]]);
+  });
+  it('transition de page : seul un retour dans l’historique reçoit le type « back »', () => {
+    fakeCapacitor();
+    const { on } = fakePage('android');
+    initNative();
+    const reveal = (activation: object) => {
+      vi.stubGlobal('navigation', { activation, currentEntry: { index: 2 } });
+      const types = new Set<string>();
+      on.pagereveal({ viewTransition: { types } });
+      return [...types];
+    };
+    expect(reveal({ navigationType: 'traverse', from: { index: 3 } })).toEqual(['back']);
+    expect(reveal({ navigationType: 'traverse', from: { index: 1 } })).toEqual([]); // « suivant » : on avance
+    expect(reveal({ navigationType: 'push', from: { index: 1 } })).toEqual([]);
+    expect(reveal({ navigationType: 'traverse', from: null })).toEqual([]);
+    expect(() => on.pagereveal({ viewTransition: null })).not.toThrow(); // geste de retour du système : pas de transition à typer
+  });
+  it('transition de page sans Navigation API : une page révélée une seconde fois (cache d’historique) est un retour', () => {
+    fakeCapacitor();
+    const { on } = fakePage('ios');
+    initNative();
+    const reveal = () => { const types = new Set<string>(); on.pagereveal({ viewTransition: { types } }); return [...types]; };
+    expect(reveal()).toEqual([]);
+    expect(reveal()).toEqual(['back']);
+  });
+  it('onglet déjà affiché : remonte en haut sans recharger ; un autre onglet navigue', () => {
+    fakeCapacitor();
+    const { on } = fakePage('ios');
+    vi.stubGlobal('location', { href: 'https://wheres.coffee/fr/explore/', origin: 'https://wheres.coffee', pathname: '/fr/explore/' });
+    vi.stubGlobal('matchMedia', () => ({ matches: false }));
+    const scrollTo = vi.fn();
+    vi.stubGlobal('scrollTo', scrollTo);
+    initNative();
+    const tap = (href: string) => {
+      const e = { target: { closest: (s: string) => (s === '[data-tabbar] .tab' ? { href } : null) }, preventDefault: vi.fn(), defaultPrevented: false };
+      on.click(e);
+      return e.preventDefault.mock.calls.length;
+    };
+    expect(tap('https://wheres.coffee/fr/explore/')).toBe(1);
+    expect(scrollTo).toHaveBeenCalledWith({ top: 0, behavior: 'smooth' });
+    expect(tap('https://wheres.coffee/fr/carte/')).toBe(0);
+    expect(scrollTo).toHaveBeenCalledTimes(1);
+  });
+  it('lien touché : reste « appuyé » jusqu’à la page suivante, relâché au retour ; jamais pour un lien qui ne change pas de page', () => {
+    fakeCapacitor();
+    const { on, going } = fakePage('ios');
+    vi.stubGlobal('location', { href: 'https://wheres.coffee/fr/explore/', origin: 'https://wheres.coffee', pathname: '/fr/explore/' });
+    initNative();
+    const tap = (a: object, defaultPrevented = false) => {
+      const link = { origin: 'https://wheres.coffee', pathname: '/fr/classement/', target: '', dataset: {} as Record<string, string>, ...a };
+      on.click({ target: { closest: (s: string) => (s === 'a[href]' ? link : null) }, defaultPrevented });
+      return 'going' in link.dataset;
+    };
+    expect(tap({})).toBe(true);
+    expect(tap({ origin: 'https://maps.apple.com' })).toBe(false); // sort de l'app
+    expect(tap({ target: '_blank' })).toBe(false);
+    expect(tap({ pathname: '/fr/explore/' })).toBe(false); // ancre ou filtre de la même page
+    expect(tap({}, true)).toBe(false); // un composant a pris le clic (visionneuse, retour)
+    going.push({ dataset: { going: '' } });
+    on.pageshow({});
+    expect(going[0].dataset).toEqual({});
+  });
+  it('interrupteur du rappel : reflète l’état retenu, revient en arrière et explique si le système refuse', async () => {
+    fakeStorage();
+    fakeCapacitor({ LocalNotifications: { requestPermissions: () => Promise.resolve({ display: 'denied' }) } });
+    let change = async () => {};
+    const sw = { checked: true, addEventListener: (_: string, f: () => void) => { change = f as typeof change; } };
+    const { msg } = fakePage('ios', sw);
+    initNative();
+    expect(sw.checked).toBe(false); // coupé par défaut
+    sw.checked = true;
+    await change();
+    expect(sw.checked).toBe(false);
+    expect(msg.textContent).toMatch(/réglages de ton téléphone/);
+  });
+});

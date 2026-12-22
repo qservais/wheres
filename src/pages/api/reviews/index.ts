@@ -31,12 +31,12 @@ export const POST: APIRoute = async (ctx) => {
   return ctx.redirect(back.pathname + back.search, 303);
 };
 
-/** GET ?cafeId= → { reviews, tags: [{ tag, count }], mine } (mine : l'avis du membre connecté, tout statut, sinon null). */
+/** GET ?cafeId= → { reviews, tags: [{ tag, count }], mine } (mine : l'avis du membre connecté, tout statut, sinon null ; sans les avis des membres qu'il a bloqués). */
 export const GET: APIRoute = async (ctx) => {
   const cafeId = ctx.url.searchParams.get('cafeId');
   if (!cafeId) return new Response('cafeId requis', { status: 400 });
   const db = getDb(env);
   const u = ctx.locals.user;
-  const [list, tags, mine] = await Promise.all([listReviews(db, cafeId), tagCounts(db, cafeId), u ? myReview(db, u.id, cafeId) : null]);
+  const [list, tags, mine] = await Promise.all([listReviews(db, cafeId, 50, u?.id), tagCounts(db, cafeId), u ? myReview(db, u.id, cafeId) : null]);
   return Response.json({ reviews: list, tags, mine: mine ?? null }, { headers: { 'cache-control': 'private, no-store' } });
 };

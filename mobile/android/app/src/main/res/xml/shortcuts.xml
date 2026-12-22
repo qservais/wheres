@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Raccourcis d'icône (appui long). Un intent VIEW https arrive au web par l'événement appUrlOpen du plugin App,
+     à froid comme à chaud (src/scripts/native.ts navigue si l'origine est wheres.coffee). Mêmes trois que dans ios/App/App/Info.plist. -->
+<!-- shortcut: pas d'icône propre (le lanceur met celle par défaut), à ajouter quand le kit fournit des pictos en VectorDrawable. -->
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:shortcutId="scanner"
+        android:enabled="true"
+        android:shortcutShortLabel="@string/shortcut_scanner">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetPackage="coffee.wheres.app"
+            android:targetClass="coffee.wheres.app.MainActivity"
+            android:data="https://wheres.coffee/fr/passport/?scan=1" />
+    </shortcut>
+    <shortcut
+        android:shortcutId="passeport"
+        android:enabled="true"
+        android:shortcutShortLabel="@string/shortcut_passeport">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetPackage="coffee.wheres.app"
+            android:targetClass="coffee.wheres.app.MainActivity"
+            android:data="https://wheres.coffee/fr/passport/" />
+    </shortcut>
+    <shortcut
+        android:shortcutId="carte"
+        android:enabled="true"
+        android:shortcutShortLabel="@string/shortcut_carte">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetPackage="coffee.wheres.app"
+            android:targetClass="coffee.wheres.app.MainActivity"
+            android:data="https://wheres.coffee/fr/carte/" />
+    </shortcut>
+</shortcuts>

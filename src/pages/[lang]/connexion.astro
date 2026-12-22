@@ -2,7 +2,8 @@
 import Icon from '../../components/Icon.astro';
 import { env } from 'cloudflare:workers';
 import Base from '../../layouts/Base.astro';
-import { callAuth, googleEnabled, safeNext } from '../../auth/auth';
+import { callAuth, googleEnabled, OTP_TTL_S, safeNext } from '../../auth/auth';
+import { appPlatform } from '../../lib/app';
 import { isPublishedLang } from '../../lib/i18n';
 import '../../styles/account.css';
 
@@ -16,10 +17,26 @@ const errors: Record<string, string> = {
   lien: 'Ce lien a refroidi ou a déjà servi. Demandes-en un nouveau, il arrive en quelques secondes.',
   google: "La connexion avec Google n'a pas abouti. Réessaie, ou reçois un lien par e-mail.",
 };
+// Réponses du plugin emailOTP à la validation du code.
+const codeErrors: Record<string, string> = {
+  INVALID_OTP: 'Ce code ne passe pas. Vérifie les 6 chiffres, ou demande-en un nouveau.',
+  OTP_EXPIRED: 'Ce code a refroidi. Demandes-en un nouveau, il arrive en quelques secondes.',
+  TOO_MANY_ATTEMPTS: "Trop d'essais avec ce code. Demandes-en un nouveau.",
+};
+// Dans l'app (webview), Google refuse OAuth et le lien magique s'ouvrirait dans le navigateur : on se connecte par code.
+const inApp = Boolean(appPlatform(Astro.request.headers.get('user-agent')));
 let error = errors[Astro.url.searchParams.get('erreur') ?? ''] ?? '';
 let sentTo = '';
+let codeFor = '';
+let resent = false;
 let email = '';
 const selfUrl = `/${lang}/connexion/?next=${encodeURIComponent(next)}`;
+// Better Auth pose ses cookies (état OAuth, session) sur sa réponse : on les relaie avec la redirection.
+const relay = (res: Response, location: string) => {
+  const headers = new Headers({ location, 'cache-control': 'no-store' });
+  for (const c of res.headers.getSetCookie()) headers.append('set-cookie', c);
+  return new Response(null, { status: 303, headers });
+};
 
 if (Astro.request.method === 'POST') {
   const form = await Astro.request.formData();
@@ -27,21 +44,30 @@ if (Astro.request.method === 'POST') {
   if (how === 'google' && googleEnabled(env)) {
     const res = await callAuth(env, Astro.request, '/sign-in/social', { provider: 'google', callbackURL: next, errorCallbackURL: `/${lang}/connexion/?erreur=google` });
     const data = res.ok ? ((await res.json()) as { url?: string }) : null;
-    if (data?.url) {
-      // Better Auth pose un cookie d'état OAuth : on le relaie avec la redirection.
-      const headers = new Headers({ location: data.url, 'cache-control': 'no-store' });
-      for (const c of res.headers.getSetCookie()) headers.append('set-cookie', c);
-      return new Response(null, { status: 303, headers });
-    }
+    if (data?.url) return relay(res, data.url);
     error = res.status === 429 ? 'Trop de tentatives. Souffle une minute, puis réessaie.' : errors.google;
-  } else if (how === 'email') {
+  } else if (how === 'email' || (inApp && (how === 'code' || how === 'verify'))) {
     email = String(form.get('email') ?? '').trim().slice(0, 254);
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
       error = 'Cette adresse e-mail a l’air bancale. Vérifie-la ?';
+    } else if (how === 'verify') {
+      codeFor = email;
+      const otp = String(form.get('code') ?? '').replace(/\D/g, '');
+      // Un code qui n'a pas 6 chiffres est forcément faux : inutile de brûler un des essais.
+      const res = otp.length === 6 ? await callAuth(env, Astro.request, '/sign-in/email-otp', { email, otp }) : null;
+      if (res?.ok) return relay(res, next);
+      if (!res) error = codeErrors.INVALID_OTP;
+      else if (res.status === 429) error = 'Trop de tentatives. Souffle une minute, puis réessaie.';
+      else error = codeErrors[((await res.json().catch(() => null)) as { code?: string } | null)?.code ?? ''] ?? 'La connexion a échoué. Réessaie dans un instant.';
     } else {
-      const res = await callAuth(env, Astro.request, '/sign-in/magic-link', { email, callbackURL: next, errorCallbackURL: `/${lang}/connexion/?erreur=lien` });
-      if (res.ok) sentTo = email;
-      else error = res.status === 429 ? 'Trop de demandes. Attends une minute avant de réessayer.' : "L'envoi a échoué. Réessaie dans un instant.";
+      const res = how === 'code'
+        ? await callAuth(env, Astro.request, '/email-otp/send-verification-otp', { email, type: 'sign-in' })
+        : await callAuth(env, Astro.request, '/sign-in/magic-link', { email, callbackURL: next, errorCallbackURL: `/${lang}/connexion/?erreur=lien` });
+      // Renvoi depuis l'écran du code : on y reste, même si l'envoi échoue (sur un 429 le code précédent marche encore ; sinon il est déjà remplacé).
+      const again = how === 'code' && form.has('again');
+      if (how === 'code' && (res.ok || again)) codeFor = email;
+      if (res.ok) { if (how === 'email') sentTo = email; resent = again; }
+      else error = res.status === 429 ? 'Trop de demandes. Attends une minute avant de réessayer.' : again ? "L'envoi a échoué. Redemande un code dans un instant." : "L'envoi a échoué. Réessaie dans un instant.";
     }
   }
 }
@@ -51,7 +77,30 @@ Astro.response.headers.set('cache-control', 'private, no-store');
   {/* Le lien de connexion peut ramener sur l'accueil : pas d'intro animée pendant 15 minutes (durée du lien). */}
   <script is:inline>try { localStorage.setItem('wc:intro:v1:auth', String(Date.now())); } catch (e) {}</script>
   <section class="acct login wrap" aria-labelledby="t">
-    {sentTo ? (
+    {codeFor ? (
+      <div class="sent">
+        <img class="mascot" src="/brand/mascots/28-message.svg" alt="" width="256" height="256" />
+        <h1 id="t">Tape ton code</h1>
+        <p>Un code à 6&nbsp;chiffres part vers <strong>{codeFor}</strong>. Il est valable {OTP_TTL_S / 60}&nbsp;minutes et ne sert qu'une fois.</p>
+        {error && <p class="error" role="alert"><Icon name="error" size={20} />{error}</p>}
+        {resent && <p class="resent" role="status"><Icon name="check" size={20} />Un nouveau code est parti. L'ancien ne marche plus.</p>}
+        <form method="post" action={selfUrl} class="mail">
+          <input type="hidden" name="how" value="verify" />
+          <input type="hidden" name="email" value={codeFor} />
+          <label for="code">Code à 6 chiffres</label>
+          <input id="code" name="code" class="code" type="text" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" required autofocus />
+          <button type="submit" class="btn btn-cta"><Icon name="check" size={20} />Valider</button>
+        </form>
+        <p class="small">Rien reçu&nbsp;? Jette un œil aux indésirables.</p>
+        <form method="post" action={selfUrl} class="more">
+          <input type="hidden" name="how" value="code" />
+          <input type="hidden" name="email" value={codeFor} />
+          <input type="hidden" name="again" value="1" />
+          <button type="submit" class="textlink">Renvoyer un code</button>
+          <a class="textlink" href={selfUrl}>Changer d'adresse</a>
+        </form>
+      </div>
+    ) : sentTo ? (
       <div class="sent" role="status">
         <img class="mascot" src="/brand/mascots/28-message.svg" alt="" width="256" height="256" />
         <h1 id="t">Va voir ta boîte mail</h1>
@@ -66,7 +115,7 @@ Astro.response.headers.set('cache-control', 'private, no-store');
 
         {error && <p class="error" role="alert"><Icon name="error" size={20} />{error}</p>}
 
-        {googleEnabled(env) && (
+        {!inApp && googleEnabled(env) && (
           <>
             <form method="post" action={selfUrl}>
               <input type="hidden" name="how" value="google" />
@@ -80,10 +129,10 @@ Astro.response.headers.set('cache-control', 'private, no-store');
         )}
 
         <form method="post" action={selfUrl} class="mail">
-          <input type="hidden" name="how" value="email" />
+          <input type="hidden" name="how" value={inApp ? 'code' : 'email'} />
           <label for="email">Adresse e-mail</label>
           <input id="email" name="email" type="email" inputmode="email" autocomplete="email" autocapitalize="none" spellcheck="false" required value={email} placeholder="toi@exemple.be" />
-          <button type="submit" class="btn btn-cta"><Icon name="email" size={20} />Recevoir un lien de connexion</button>
+          <button type="submit" class="btn btn-cta"><Icon name="email" size={20} />{inApp ? 'Recevoir un code' : 'Recevoir un lien de connexion'}</button>
         </form>
 
         <p class="small legal">En continuant, tu acceptes les <a href={`/${lang}/conditions/`}>conditions d'utilisation</a> et la <a href={`/${lang}/confidentialite/`}>politique de confidentialité</a>.</p>
@@ -111,4 +160,10 @@ Astro.response.headers.set('cache-control', 'private, no-store');
   .sent { display: grid; gap: var(--s-3); justify-items: start; padding-top: var(--s-5); }
   .mascot { --mascot-size: 128px; margin-bottom: calc(-1 * var(--s-2)); }
   .sent p { margin: 0; }
+  /* Écran du code (app) : chiffres gros et espacés, actions secondaires en liens à hauteur de doigt. */
+  .sent form { width: 100%; }
+  .sent input.code { min-height: 72px; text-align: center; font-size: var(--fs-lg); font-weight: 700; font-variant-numeric: tabular-nums; letter-spacing: .3em; }
+  .resent { display: flex; gap: var(--s-2); align-items: center; font-size: var(--fs-sm); font-weight: 600; }
+  .more { display: flex; flex-wrap: wrap; gap: 0 var(--s-5); }
+  .textlink { display: inline-flex; align-items: center; min-height: var(--tap); padding: 0; border: 0; background: none; color: var(--ink); font: 600 var(--fs-sm)/1.3 var(--font-ui); text-decoration: underline; text-underline-offset: 0.2em; text-decoration-thickness: 1px; cursor: pointer; }
 </style>

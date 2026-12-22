@@ -4,9 +4,10 @@ import type { Db } from '../../src/db/client';
 import * as s from '../../src/db/schema';
 import { exportAccount, deleteAccount } from '../../src/domain/account';
 import { addVisit } from '../../src/domain/collection';
-import { decideReport, deleteReview, listReports, listReviews, replyAsManager, reportReview, ReviewError, tagCounts, upsertReview } from '../../src/domain/reviews';
+import { blockAuthor, decideReport, deleteReview, listBlocked, listReports, listReviews, replyAsManager, reportReview, ReviewError, tagCounts, unblockMember, upsertReview } from '../../src/domain/reviews';
 import { balance, WOFFEE_RULES } from '../../src/domain/woffees';
 import { GET as getReviews, POST as postReview } from '../../src/pages/api/reviews/index';
+import { POST as blockRoute } from '../../src/pages/api/reviews/[id]/block';
 import { POST as reportRoute } from '../../src/pages/api/reviews/[id]/report';
 import { env } from 'cloudflare:workers';
 import { apiCtx, LIEGE, NOW, seedUser, seedWorld } from '../helpers/fixtures';
@@ -123,6 +124,91 @@ describe('signalements et modération', () => {
     await replyAsManager(db, 'u3', review.id, 'Merci');
     await expect(replyAsManager(db, 'u3', review.id, 'Re-merci')).rejects.toBeInstanceOf(ReviewError);
     await expect(replyAsManager(db, 'u3', review.id, 'Re-merci')).rejects.toMatchObject({ status: 409 });
+  });
+});
+
+describe('blocage d’un membre', () => {
+  const bodies = async (cafeId: string, viewer?: string) => (await listReviews(db, cafeId, 50, viewer)).map((r) => r.body);
+  let onK1: string, onK2: string;
+  beforeEach(async () => {
+    for (const cafeId of ['k1', 'k2']) await addVisit(db, 'u2', { cafeId, visitedOn: '2026-12-02', position: at(cafeId === 'k1' ? 1 : 2) });
+    onK1 = (await upsertReview(db, 'u2', { cafeId: 'k1', body: 'Avis k1' })).review.id;
+    onK2 = (await upsertReview(db, 'u2', { cafeId: 'k2', body: 'Avis k2' })).review.id;
+  });
+
+  it('bloquer signale l’avis concerné et masque tous les avis de l’auteur, pour le bloqueur seulement', async () => {
+    expect(await blockAuthor(db, 'u1', onK1)).toEqual({ blocked: true });
+    await blockAuthor(db, 'u1', onK1); // rejouable
+    expect(await db.select().from(s.userBlocks)).toEqual([expect.objectContaining({ blockerId: 'u1', blockedId: 'u2' })]);
+    // L'éditeur est prévenu : l'avis concerné est dans la file ops (donc masqué pour tous le temps de l'examen).
+    expect(await listReports(db)).toEqual([expect.objectContaining({ id: onK1, reports: [expect.objectContaining({ reporter: 'u:u1' })] })]);
+    // L'autre avis du membre bloqué : invisible pour le bloqueur, intact pour les autres (connectés ou non) et pour son auteur.
+    expect(await bodies('k2', 'u1')).toEqual([]);
+    for (const viewer of [undefined, 'u2', 'u3']) expect(await bodies('k2', viewer)).toEqual(['Avis k2']);
+    // Rétabli par ops, l'avis signalé reste invisible pour le bloqueur.
+    await decideReport(db, 'claude-ops', onK1, 'restore');
+    expect(await bodies('k1', 'u1')).toEqual([]);
+    expect(await bodies('k1')).toEqual(['Avis k1']);
+    // Le blocage n'est pas réciproque.
+    await upsertReview(db, 'u1', { cafeId: 'k1', body: 'Le mien' });
+    expect(await bodies('k1', 'u2')).toEqual(['Le mien', 'Avis k1']);
+  });
+
+  it('débloquer réaffiche les avis ; la liste des bloqués ne montre le pseudo que si le profil est public', async () => {
+    await blockAuthor(db, 'u1', onK2);
+    expect(await listBlocked(db, 'u1')).toEqual([expect.objectContaining({ id: 'u2', name: 'Membre' })]);
+    await db.update(s.user).set({ handle: 'marie', profilePublic: true }).where(eq(s.user.id, 'u2'));
+    expect((await listBlocked(db, 'u1'))[0].name).toBe('marie');
+    expect(await listBlocked(db, 'u2')).toEqual([]); // le bloqué ne voit rien
+    await unblockMember(db, 'u3', 'u2'); // le blocage d'un autre ne se lève pas
+    expect(await bodies('k1', 'u1')).toEqual([]);
+    await unblockMember(db, 'u1', 'u2');
+    await unblockMember(db, 'u1', 'inconnu'); // sans effet, sans erreur
+    expect(await bodies('k1', 'u1')).toEqual(['Avis k1']);
+    expect(await listBlocked(db, 'u1')).toEqual([]);
+  });
+
+  it('pas d’auto-blocage, avis inconnu ou retiré : rien n’est enregistré', async () => {
+    const mine = (await upsertReview(db, 'u1', { cafeId: 'k1', body: 'Le mien' })).review.id;
+    await expect(blockAuthor(db, 'u1', mine)).rejects.toMatchObject({ status: 422 });
+    await expect(blockAuthor(db, 'u1', 'nope')).rejects.toMatchObject({ status: 404 });
+    await decideReport(db, 'claude-ops', onK1, 'remove');
+    await expect(blockAuthor(db, 'u1', onK1)).rejects.toMatchObject({ status: 404 });
+    await expect(db.insert(s.userBlocks).values({ blockerId: 'u1', blockedId: 'u1', createdAt: NOW })).rejects.toThrow();
+    expect(await db.select().from(s.userBlocks)).toEqual([]);
+    expect(await db.select().from(s.reviewReports)).toEqual([]);
+  });
+
+  it('route : réservée aux membres connectés ; JSON, redirection, et GET /api/reviews filtré pour le bloqueur', async () => {
+    const block = (user: unknown, accept?: string) => {
+      const fd = new FormData();
+      fd.set('next', '/fr/belgique/liege/cafe-2/');
+      const req = new Request(`https://wheres.coffee/api/reviews/${onK2}/block/`, { method: 'POST', body: fd, headers: accept ? { accept } : {} });
+      return blockRoute(apiCtx(req, user, { id: onK2 }));
+    };
+    await expect(block(null)).rejects.toMatchObject({ response: expect.objectContaining({ status: 303 }) }); // vers la connexion
+    expect(await db.select().from(s.userBlocks)).toEqual([]);
+    expect(await (await block({ id: 'u2' })).text()).toContain('toi-même');
+    const res = await block({ id: 'u1' }, 'application/json');
+    expect(await res.json()).toEqual({ blocked: true });
+    expect(res.headers.get('cache-control')).toBe('private, no-store');
+    const redirect = await block({ id: 'u1' });
+    expect([redirect.status, redirect.headers.get('location')]).toEqual([303, '/fr/belgique/liege/cafe-2/?bloque=1']);
+    const get = (user: unknown) => getReviews(apiCtx(new Request('https://wheres.coffee/api/reviews/?cafeId=k1'), user));
+    expect(((await (await get({ id: 'u1' })).json()) as any).reviews).toEqual([]);
+    expect(((await (await get(null)).json()) as any).reviews).toHaveLength(1);
+  });
+
+  it('suppression de compte : les blocages faits et reçus partent en cascade ; export : seulement ceux que le membre a faits', async () => {
+    await addVisit(db, 'u3', { cafeId: 'k1', visitedOn: '2026-12-03', position: at(1) });
+    const byU3 = (await upsertReview(db, 'u3', { cafeId: 'k1', body: 'Avis u3' })).review.id;
+    await blockAuthor(db, 'u1', onK2); // u1 → u2
+    await blockAuthor(db, 'u2', byU3); // u2 → u3
+    expect((await exportAccount(db, 'u2'))?.blockedMembers).toEqual([expect.objectContaining({ memberId: 'u3' })]);
+    expect((await exportAccount(db, 'u3'))?.blockedMembers).toEqual([]);
+    await deleteAccount(db, env.MEDIA, 'u2');
+    expect(await db.select().from(s.userBlocks)).toEqual([]);
+    expect(await listBlocked(db, 'u1')).toEqual([]);
   });
 });
 

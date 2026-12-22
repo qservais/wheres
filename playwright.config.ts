@@ -13,7 +13,9 @@ export default defineConfig({
   },
   projects: [
     // Mobile d'abord : 390 × 844.
-    { name: 'mobile', use: { ...devices['iPhone 13'], viewport: { width: 390, height: 844 }, browserName: 'chromium' } },
+    { name: 'mobile', testIgnore: /app-mode\.spec\.ts$/, use: { ...devices['iPhone 13'], viewport: { width: 390, height: 844 }, browserName: 'chromium' } },
+    // Coque Capacitor (mobile/) : même gabarit, User-Agent suffixé comme la vraie app. Règle de parité : toute nouvelle page repasse ici.
+    { name: 'app', testMatch: /app-mode\.spec\.ts$/, use: { ...devices['iPhone 13'], viewport: { width: 390, height: 844 }, browserName: 'chromium', userAgent: `${devices['iPhone 13'].userAgent} WheresCoffeeApp/1.0 (ios)` } },
   ],
   webServer: process.env.BASE_URL
     ? undefined
