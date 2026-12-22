@@ -192,11 +192,13 @@ const plural = (n: number, w: string) => `${n} ${w}${n > 1 ? 's' : ''}`;
     .city-top .city-map, .city-top .city-fallback { margin-top: 0; }
   }
   .where { display: flex; align-items: center; gap: var(--s-1); min-height: var(--tap); margin: 0; font-size: var(--fs-sm); font-weight: 700; text-transform: uppercase; letter-spacing: .04em; }
-  .guide-head h1 { font-size: clamp(2.75rem, 1.5rem + 6vw, 5rem); line-height: 1; margin-top: var(--s-1); }
+  .guide-head h1 { font-size: clamp(2.75rem, 1.5rem + 6vw, 5rem); margin-top: var(--s-1); }
+  /* Deux colonnes : le titre suit la sienne (5/11 de la page), sinon « MEILLEURS » se coupait à 1024 px. */
+  @media (min-width: 64rem) { .guide-head h1 { font-size: clamp(2.75rem, 1rem + 4.2vw, 5rem); } }
   .byline { margin: var(--s-2) 0 0; font-size: var(--fs-md); font-weight: 700; }
 
   /* Carte illustrée (kit) : repères stylisés, sans café ; la mention reste en HTML, lisible. */
-  .city-map { margin-top: var(--s-4); }
+  .city-map { margin: var(--s-4) 0 0; } /* sans la marge par défaut de <figure> (1em 40px) : la carte s'aligne sur la gouttière */
   .city-map img { display: block; width: 100%; height: auto; border: var(--rule); background: var(--paper); }
   .city-map figcaption { margin-top: var(--s-1); font-size: var(--fs-xs); font-weight: 600; }
   /* Repli sans carte propre à la ville : motif de grains + nom en HTML, jamais la carte d'une autre ville. */
@@ -214,11 +216,11 @@ const plural = (n: number, w: string) => `${n} ${w}${n > 1 ? 's' : ''}`;
   .quartiers { margin-top: var(--s-6); }
   .quartiers ul { list-style: none; margin: var(--s-3) 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: var(--s-4); }
   .quartiers img { display: block; width: 6.5rem; height: auto; }
-  .quartiers p { margin: var(--s-3) 0 0; max-width: 38rem; font-size: var(--fs-sm); }
+  .quartiers p { margin: var(--s-3) 0 0; max-width: 38rem; }
 
   .intro { margin-top: var(--s-6); }
   .intro p { margin: 0 0 var(--s-4); max-width: 38rem; }
-  .intro .lede { font-size: 1.25rem; line-height: 1.45; font-weight: 500; }
+  .intro .lede { font-size: var(--fs-ml); line-height: 1.45; font-weight: 500; }
 
   /* Rubriques : bandeau de couleur, puis le format propre à l'envie (src/lib/rubriques.ts). Damier entre deux rubriques. */
   .envie { scroll-margin-top: var(--s-4); }
@@ -233,7 +235,7 @@ const plural = (n: number, w: string) => `${n} ${w}${n > 1 ? 's' : ''}`;
 
 
   .all { margin-top: var(--s-7); display: grid; gap: var(--s-3); scroll-margin-top: var(--s-4); }
-  .all-count { margin: var(--s-2) 0 0; font: var(--display-weight) 1.25rem/1 var(--font-display); text-transform: uppercase; }
+  .all-count { margin: var(--s-2) 0 0; font: var(--display-weight) var(--fs-ml)/1 var(--font-display); text-transform: uppercase; }
   /* Même liste qu'Explorer : filets partagés sur mobile, grille de cartes au-delà. */
   .list { list-style: none; padding: 0; margin: 0 calc(-1 * var(--gutter)); display: grid; gap: 1px; background: var(--ink); border-block: var(--rule); }
   .list li { display: grid; min-width: 0; scroll-margin-top: var(--s-4); }

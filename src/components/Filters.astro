@@ -60,7 +60,7 @@ const chips = FILTER_TAGS.filter((f) => available.has(f.tag));
   .chips::-webkit-scrollbar { display: none; }
   .chips-wrap[data-more]::after {
     content: '›'; position: absolute; top: 4px; bottom: 4px; right: 0; width: 3rem; display: grid; place-items: center end; padding-right: 6px;
-    background: linear-gradient(to right, transparent, var(--paper) 60%); color: var(--ink); font: 700 1.5rem/1 var(--font-ui); pointer-events: none;
+    background: linear-gradient(to right, transparent, var(--paper) 60%); color: var(--ink); font: 700 var(--fs-lg)/1 var(--font-ui); pointer-events: none;
   }
   .chip {
     flex: none; display: inline-flex; align-items: center; gap: 6px; min-height: var(--tap); padding: 0 var(--s-3);

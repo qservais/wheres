@@ -60,12 +60,13 @@ const legal = [['Confidentialité', u('confidentialite/')], ['Mentions légales'
   a:hover { text-decoration: underline; text-underline-offset: .2em; }
   .app-footer:not(.compact) a:focus-visible { outline-color: var(--miel); }
   ul { list-style: none; margin: 0; padding: 0; }
-  .lead { display: flex; align-items: center; gap: var(--s-4); padding-bottom: var(--s-5); border-bottom: 1px solid color-mix(in oklab, var(--paper) 45%, transparent); }
+  .lead { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-4); padding-bottom: var(--s-5); border-bottom: 1px solid color-mix(in oklab, var(--paper) 45%, transparent); }
   /* Grain qui fait coucou derrière son panneau (kit V8.1, « wave », une fois à l'apparition) : le message est du texte HTML posé dans le panneau. */
   .lead-wave { position: relative; flex: none; width: 128px; aspect-ratio: 1; border-radius: 6px; background: var(--paper); }
   .lead-mascot { --wc-size: 128px; }
-  .wave-msg { position: absolute; left: 12%; top: 60%; width: 78%; height: 30%; display: grid; place-items: center; font: var(--display-weight) .75rem/1 var(--font-display); letter-spacing: var(--display-tracking); text-transform: uppercase; color: var(--ink); white-space: nowrap; pointer-events: none; }
-  .lead p { margin: 0; max-width: 48ch; font-size: var(--fs-sm); }
+  .wave-msg { position: absolute; left: 12%; top: 60%; width: 78%; height: 30%; display: grid; place-items: center; font: var(--display-weight) var(--fs-2xs)/1 var(--font-display); letter-spacing: var(--display-tracking); text-transform: uppercase; color: var(--ink); white-space: nowrap; pointer-events: none; }
+  /* Sous 15rem de large (téléphones jusqu'à 414 px), le texte passe sous la mascotte : à côté d'elle il ne tenait que 14 caractères par ligne. */
+  .lead p { flex: 1 1 15rem; margin: 0; max-width: 48ch; font-size: var(--fs-sm); }
   .lead strong { display: block; font: var(--display-weight) var(--fs-lg)/1.05 var(--font-display); letter-spacing: var(--display-tracking); text-transform: uppercase; margin-bottom: var(--s-1); }
   .cols { display: grid; gap: var(--s-4); padding-block: var(--s-5); }
   @media (min-width: 40rem) { .cols { grid-template-columns: repeat(3, 1fr); } }

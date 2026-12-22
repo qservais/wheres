@@ -97,17 +97,23 @@
   --display-axes: normal;
   --font-hand: 'Permanent Marker', 'Marker Felt', 'Segoe Print', cursive; /* signature du passeport et notes au feutre */
   --font-retro: 'Righteous', var(--font-editorial); /* stickers de récompense uniquement */
-  --fs-xs: 0.8125rem;
-  --fs-sm: 0.9375rem;
-  --fs-md: 1.0625rem;
-  --fs-lg: 1.5rem;
-  --fs-xl: clamp(2rem, 1.3rem + 3vw, 3.25rem); /* Bowlby One ramenée à l'encombrement d'Inter 900 par size-adjust */
-  --fs-hero: clamp(2.5rem, 1.2rem + 6vw, 5.5rem);
-  --fs-title: clamp(2.25rem, 1.2rem + 5vw, 4.5rem); /* nom d'un café en tête de fiche */
+  /* Échelle : en rem (le réglage de taille de texte du navigateur ou du système s'applique), une valeur par rôle.
+     Le texte garde sa taille sur tous les écrans ; seuls le chapô et les titres suivent la largeur (clamp borné). */
+  --fs-2xs: 0.75rem;   /* 12 : libellés de la barre, pastilles d'état. Plancher, jamais une phrase. */
+  --fs-xs: 0.8125rem;  /* 13 : adresses, légendes, mentions */
+  --fs-sm: 0.9375rem;  /* 15 : boutons, libellés, texte d'appoint court */
+  --fs-md: 1.0625rem;  /* 17 : texte courant */
+  --fs-ml: clamp(1.125rem, 1.04rem + .4vw, 1.25rem); /* 18 → 20 (dès 840 px) : chapô, nom d'un café en liste */
+  --fs-lg: 1.5rem;     /* 24 : titres de section */
+  --fs-sub: 1.75rem;   /* 28 : intitulés d'affichage (ville, envie, offre, chiffres) */
+  --fs-xl: clamp(2rem, 1.3rem + 3vw, 3.25rem); /* 32 → 52 : titres de page. Bowlby One ramenée à l'encombrement d'Inter 900 par size-adjust */
+  --fs-hero: clamp(2.5rem, 1.2rem + 6vw, 5.5rem); /* 40 → 88 : accueil, classement */
+  --fs-title: clamp(2.25rem, 1.2rem + 5vw, 4.5rem); /* 36 → 72 : nom d'un café en tête de fiche */
 
   /* Espaces ; aucun arrondi, aucune ombre : l'affiche est plate. */
   --s-1: 0.25rem; --s-2: 0.5rem; --s-3: 0.75rem; --s-4: 1rem;
-  --s-5: 1.5rem; --s-6: 2rem; --s-7: 3rem; --s-8: 4.5rem;
+  --s-5: 1.5rem; --s-6: 2rem; --s-8: 4.5rem;
+  --s-7: clamp(3rem, 2.25rem + 2.4vw, 4rem); /* entre deux sections : 48 sur téléphone, 64 dès 1170 px (les titres grandissent, l'air aussi) */
   --radius-sm: 0;
   --radius: 0;
   --radius-lg: 0;
@@ -163,6 +169,10 @@ h1, h2, h3, .display {
   letter-spacing: var(--display-tracking);
   margin: 0;
 }
+/* Taille par niveau, sur l'échelle : sans elle, un titre sans règle propre prend celle du navigateur (2em, 1.5em, 1.17em). */
+h1 { font-size: var(--fs-xl); }
+h2 { font-size: var(--fs-lg); }
+h3 { font-size: var(--fs-ml); }
 
 /* ── Césures et retours à la ligne (règle unique) ──────────────────────────────
    Titres en Bowlby One capitales (h1-h3, .display, et tout nom de café en Bowlby) : lignes équilibrées, jamais de

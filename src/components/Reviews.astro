@@ -170,19 +170,19 @@ const month = (d: Date) => d.toLocaleDateString('fr-BE', { month: 'long', year: 
   .counts { list-style: none; padding: 0; margin: 0; display: flex; flex-wrap: wrap; gap: var(--s-2); }
   .counts li { display: inline-flex; align-items: stretch; border: var(--rule); font-size: var(--fs-sm); font-weight: 600; }
   .counts span { padding: 6px 10px; }
-  .counts b { display: grid; place-items: center; min-width: 2rem; padding: 0 8px; background: var(--ink); color: var(--paper); font: var(--display-weight) 1.125rem/1 var(--font-display); }
+  .counts b { display: grid; place-items: center; min-width: 2rem; padding: 0 8px; background: var(--ink); color: var(--paper); font: var(--display-weight) var(--fs-ml)/1 var(--font-display); }
   .list { list-style: none; padding: 0; margin: 0; border-top: var(--rule); }
   .list > li { display: grid; gap: var(--s-2); padding: var(--s-4) 0; border-bottom: var(--rule); }
   .who { margin: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 6px var(--s-3); font-size: var(--fs-sm); font-weight: 700; }
   .who time { font-weight: 500; color: var(--muted); }
   .verified {
     display: inline-flex; align-items: center; gap: 4px; padding: 2px 7px; border: 1.5px solid var(--ink); background: var(--miel); color: var(--ink);
-    font-size: 0.75rem; font-weight: 800; rotate: -2deg;
+    font-size: var(--fs-2xs); font-weight: 800; rotate: -2deg;
   }
   .verified::before { content: ''; width: 9px; height: 5px; border: solid currentColor; border-width: 0 0 2px 2px; rotate: -45deg; translate: 0 -2px; }
-  .body { margin: 0; font-size: 1.0625rem; line-height: 1.5; max-width: 38rem; }
+  .body { margin: 0; font-size: var(--fs-md); line-height: 1.5; max-width: 38rem; }
   .tags { list-style: none; padding: 0; margin: 0; display: flex; flex-wrap: wrap; gap: 4px; }
-  .tags li { font-size: 0.75rem; font-weight: 600; padding: 4px 7px; border: var(--rule); }
+  .tags li { font-size: var(--fs-2xs); font-weight: 600; padding: 4px 7px; border: var(--rule); }
   .reply { margin-left: var(--s-4); padding: var(--s-3) var(--s-4); background: var(--ink); color: var(--paper); font-size: var(--fs-sm); }
   .reply p { margin: 0; }
   .r-who { font-weight: 800; margin-bottom: 4px !important; }
@@ -201,7 +201,7 @@ const month = (d: Date) => d.toLocaleDateString('fr-BE', { month: 'long', year: 
   .note.ok { background: var(--miel); color: var(--ink); border-color: var(--ink); }
   .note.err { background: var(--ink); color: var(--paper); }
   .note[hidden] { display: none; }
-  :global(.reviews .gain) { display: inline-block; margin-right: var(--s-2); padding: 4px 8px 2px; background: var(--miel); color: var(--ink); font: var(--display-weight) 1.5rem/1 var(--font-display); rotate: -3deg; animation: pop .5s var(--ease-out) both; }
+  :global(.reviews .gain) { display: inline-block; margin-right: var(--s-2); padding: 4px 8px 2px; background: var(--miel); color: var(--ink); font: var(--display-weight) var(--fs-lg)/1 var(--font-display); rotate: -3deg; animation: pop .5s var(--ease-out) both; }
   @keyframes pop { from { opacity: 0; scale: 2; } }
 
   .give { display: grid; gap: var(--s-4); }

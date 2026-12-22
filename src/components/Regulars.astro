@@ -55,10 +55,10 @@ const ord = (n: number) => (n === 1 ? '1er' : `${n}e`);
   .crown b { font-size: var(--fs-sm); }
   a.crown:hover span { text-decoration: underline; }
   .rows .h { font-weight: 700; }
-  .free { margin: 0; padding: var(--s-4); border: 1px dashed var(--ink); font-size: var(--fs-sm); }
+  .free { margin: 0; padding: var(--s-4); border: 1px dashed var(--ink); }
   .rows { list-style: none; padding: 0; margin: 0; border-top: var(--rule); }
   .rows li { display: grid; grid-template-columns: 2rem 1fr auto; gap: var(--s-3); align-items: center; min-height: 48px; border-bottom: var(--rule); font-variant-numeric: tabular-nums; }
-  .rows .n { font: var(--display-weight) 1.375rem/1 var(--font-display); }
+  .rows .n { font: var(--display-weight) var(--fs-ml)/1 var(--font-display); }
   .rows a { font-weight: 700; text-decoration: none; }
   .rows .d { font-size: var(--fs-sm); }
   /* Encadré, pas d'aplat : la Couronne Miel reste le seul aplat de l'écran. */

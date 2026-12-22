@@ -20,7 +20,7 @@
 :is(.ow, .acct) .field em { font-style: normal; font-weight: 400; color: var(--muted); }
 :is(.ow, .acct) .hint, :is(.ow, .acct) .field small { margin: 0; font-size: var(--fs-xs); color: var(--muted); font-weight: 400; }
 :is(.ow, .acct) input:not([type='checkbox'], [type='radio'], [type='file']), :is(.ow, .acct) select, :is(.ow, .acct) textarea {
-  font: inherit; font-weight: 400; font-size: 1.0625rem; min-height: 52px; padding: 0 var(--s-4); width: 100%;
+  font: inherit; font-weight: 400; font-size: var(--fs-md); min-height: 52px; padding: 0 var(--s-4); width: 100%;
   background: var(--paper-hi); color: var(--ink); border: var(--rule); border-radius: 0;
 }
 :is(.ow, .acct) textarea { padding-block: var(--s-3); }
