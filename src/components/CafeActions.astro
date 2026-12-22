@@ -23,6 +23,7 @@ import { cafeData } from '../lib/once';
 import { evaluateBadges, listUserBadges, type Progress as BadgeProgress } from '../domain/badges';
 import { cities } from '../db/schema';
 import { nextGoal } from '../domain/passport';
+import { WOFFEE_RULES } from '../domain/woffees';
 import { cafeObjectiveIds, closestOf, stickerName } from '../lib/sticker-collection';
 import { CONFIRMED_VISIT_STICKER, stickerById, stickerSrc } from '../lib/stickers';
 
@@ -62,6 +63,9 @@ const momentSrc = stickerSrc(stickerById(CONFIRMED_VISIT_STICKER)); // « Tampon
 const barState = !user ? 'guest' : todayVisit ? (todayVisit.c === 'confirmed' ? 'done' : 'declared') : state && state.visits > 0 ? 'again' : 'new';
 const left = progress ? progress.total - progress.visited : 0;
 const goLabel = scan ? 'Tamponner mon passeport' : barState === 'again' ? "J'y retourne" : "J'y suis allé";
+const rowLabel = scan ? 'Tamponner' : goLabel; // la case de la rangée est trop étroite pour le libellé long (tronqué en 375 px)
+// Premier gain, dit à l'invité qui scanne : première visite confirmée + First Sip + Premier tampon (montants de WOFFEE_RULES).
+const firstGain = WOFFEE_RULES.firstConfirmedVisit + 2 * WOFFEE_RULES.badge;
 // Progression contextualisée (kit V7 § 5) : seulement si le café compte réellement pour un objectif public non obtenu.
 let counts: { name: string; p: BadgeProgress } | undefined;
 if (user && state && state.visits === 0 && place) {
@@ -99,12 +103,12 @@ const visitCount = passages(state?.visits || 1);
     )}
     {user ? (
       <>
-        <button type="button" class="trio-btn visit-btn go" popovertarget={sheetId} data-when="new again"><Icon name="nav-checkin" size={22} /><span>{goLabel}</span></button>
+        <button type="button" class="trio-btn visit-btn go" popovertarget={sheetId} data-when="new again"><Icon name="nav-checkin" size={22} /><span>{rowLabel}</span></button>
         <p class="trio-btn visit-btn stamped" data-when="done"><span class="tick" aria-hidden="true"><Icon name="check-circle" size={22} /></span>Tamponné</p>
         <button type="submit" form={confirmId} class="trio-btn visit-btn" data-submit data-when="declared"><Icon name="visit-onsite" size={22} /><span>Confirmer sur place</span></button>
       </>
     ) : (
-      <a class="trio-btn visit-btn go" href={login}><Icon name="nav-checkin" size={22} /><span>{goLabel}</span></a>
+      <a class="trio-btn visit-btn go" href={login}><Icon name="nav-checkin" size={22} /><span>{rowLabel}</span></a>
     )}
   </div>
 
@@ -169,7 +173,7 @@ const visitCount = passages(state?.visits || 1);
         </p>
       )}
       {scan && !user && (
-        <p class="flash scan" role="status"><span class="msg"><strong>Tu es au comptoir ?</strong> <a href={login}>Connecte-toi</a> pour tamponner ton passeport, tu reviendras ici.</span></p>
+        <p class="flash scan" role="status"><span class="msg"><strong>Tu es au comptoir ?</strong> <a href={login}>Connecte-toi</a> pour tamponner ton passeport, tu reviendras ici. Ton premier tampon confirmé sur place rapporte {firstGain} woffees et tes premiers stickers.</span></p>
       )}
     </div>
     <!-- Retour (vraie provenance) | CTA de visite (seulement quand la rangée est hors écran) | Passeport. -->

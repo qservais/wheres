@@ -1,6 +1,6 @@
 ---
 // Ma planche (kit V7 § 1) : Tout / Obtenus / À gagner (?filtre=, lisible sans JS, rétabli au retour arrière).
-// « À gagner » = objectifs publics actifs (BADGE_RULES, villes publiées) seulement. Boutique à part, jamais présentée comme un défi.
+// « À gagner » = objectifs publics actifs (BADGE_RULES, villes publiées) et atteignables dans le guide d'aujourd'hui seulement. Boutique à part, jamais présentée comme un défi.
 // Mystère (V8 § 6) : les 14 dessins visibles même verrouillés (cadenas + « Mystère »), servis par /api/scc/<id opaque>.svg ;
 // jamais de nom, condition, explication ni progression avant obtention. Obtenus : nom, explication et date, dans « Obtenus ».
 import { env } from 'cloudflare:workers';
@@ -30,7 +30,7 @@ const u = (p: string) => `/${lang}/${p}`;
 const FAMILY_LABEL: Record<BadgeFamily, string> = {
   ville: 'Paliers de ville', quartier: 'Quartiers', theme: 'Envies', voyage: 'Voyage', habitudes: 'Habitudes', avis: 'Avis', bienvenue: 'Bienvenue', boutique: 'Boutique',
 };
-const live = (id: string) => info[id].family !== 'boutique' && (!info[id].citySlug || pp.publishedCities.has(info[id].citySlug!));
+const live = (id: string) => info[id].family !== 'boutique' && !info[id].out && (!info[id].citySlug || pp.publishedCities.has(info[id].citySlug!));
 const toWin = Object.keys(info).filter((id) => !heldIds.has(id) && live(id) && (progress[id]?.target ?? 0) > 0)
   .sort((a, b) => progress[b].current / progress[b].target - progress[a].current / progress[a].target || a.localeCompare(b));
 const groups = REACH_FAMILY_ORDER.map((f) => ({ f, ids: toWin.filter((id) => info[id].family === f) })).filter((g) => g.ids.length);

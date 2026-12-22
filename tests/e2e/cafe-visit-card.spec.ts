@@ -46,6 +46,18 @@ test('invité : CTA « J’y suis allé » vers la connexion avec retour, un seu
   await oneCta(page);
 });
 
+test('QR scanné sans compte : libellé court « Tamponner » jamais tronqué, premier gain annoncé en woffees', async ({ page }) => {
+  for (const width of [320, 375, 390]) {
+    await page.setViewportSize({ width, height: 800 });
+    await page.goto(`${FICHE}?scan=1`);
+    const label = page.locator('.trio .visit-btn.go > span');
+    await expect(label).toHaveText('Tamponner');
+    expect(await label.evaluate((el) => el.scrollWidth - el.clientWidth), `${width}px`).toBeLessThanOrEqual(0);
+    await expect(page.locator('.flash.scan')).toContainText(/Ton premier tampon confirmé sur place rapporte \d+ woffees/);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
+  }
+});
+
 test('barre du bas : retour à gauche (libellé quand la rangée est visible) et Passeport, sans second retour en haut', async ({ page }) => {
   await page.goto(FICHE);
   const back = page.locator('.dock [data-context-back]');

@@ -25,7 +25,7 @@ const { lang } = Astro.params;
 if (!isPublishedLang(lang)) return new Response(null, { status: 404 });
 const user = requireUser(Astro);
 const db = getDb(env);
-const [pp, streak, quest] = await Promise.all([loadPassport(db, user.id), loadStreak(db, user.id), loadQuest(db, user.id)]);
+const [pp, streak, quest] = await Promise.all([loadPassport(db, user.id, { award: true }), loadStreak(db, user.id), loadQuest(db, user.id)]);
 const { progress, info, heldIds, carnet, active, cafeCount, cityCount, ownedCount } = pp;
 const u = (p: string) => `/${lang}/${p}`;
 
@@ -33,7 +33,7 @@ const u = (p: string) => `/${lang}/${p}`;
 const reach = withinReach(progress, info, heldIds, pp.publishedCities);
 const reachLink = reach ? reachHref(reach.id, info[reach.id], lang, pp.countryOf) : undefined;
 const reachLeft = reach ? reach.p.target - reach.p.current : 0;
-const allPublicDone = !reach && Object.keys(info).every((id) => heldIds.has(id) || info[id].family === 'boutique' || (info[id].citySlug && !pp.publishedCities.has(info[id].citySlug!)));
+const allPublicDone = !reach && Object.keys(info).every((id) => heldIds.has(id) || info[id].family === 'boutique' || info[id].out || (info[id].citySlug && !pp.publishedCities.has(info[id].citySlug!)));
 
 // Mes stickers : les 3 dernières acquisitions, badges et boutique confondus.
 const latest = [
@@ -64,7 +64,7 @@ const activeStamp = active ? stampFor(active.slug) : undefined;
       if (to) location.replace(location.pathname.replace(/\/?$/, '/') + to);
     })();
   </script>
-  <div class="pp wrap-pp" id="carnet">
+  <div class="pp wrap-pp" id="carnet" data-newly={pp.newly.join(',') || undefined}>
     <header class="pp-head">
       <h1 class="h h-page">Mon passeport</h1>
       <a class="head-link" href={u('passport/journal/')}><Icon name="history" size={20} />Mon journal</a>
@@ -215,6 +215,13 @@ const activeStamp = active ? stampFor(active.slug) : undefined;
     </div>
   </div>
 </Base>
+
+<script>
+  // Stickers attribués à l'ouverture du passeport (bienvenue, premier avis publié…) : révélés comme après un tampon, plus en silence.
+  import { revealBadges } from '../../scripts/sticker-reveal';
+  const newly = document.querySelector<HTMLElement>('[data-newly]')?.dataset.newly;
+  if (newly) revealBadges(newly.split(','));
+</script>
 
 <style>
   .pp { width: min(100% - 2 * var(--s-4), 40rem); margin: 0 auto; padding: var(--s-4) 0 var(--s-7); display: grid; gap: var(--s-5); }
