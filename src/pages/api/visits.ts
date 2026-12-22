@@ -7,8 +7,9 @@ import { getDb } from '../../db/client';
 import { cafes, cities, visits } from '../../db/schema';
 import { evaluateBadges } from '../../domain/badges';
 import { awardCrown } from '../../domain/leaderboard';
-import { nextGoal } from '../../domain/passport';
+import { nextGoal, plural } from '../../domain/passport';
 import { evaluateSecrets } from '../../domain/secret-stickers';
+import { loadStreak } from '../../domain/streak';
 import { addVisit, NOTE_MAX, NotFoundError, type Position, sniffPhoto, storeVisitPhoto } from '../../domain/collection';
 
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
@@ -16,7 +17,7 @@ const num = (v: FormDataEntryValue | null) => (v === null || v === '' ? NaN : Nu
 
 /**
  * POST multipart : cafeId, visitedOn, note?, photo?, lat/lon/accuracy? (lecture ponctuelle, jamais stockée ni loggée), next?.
- * Réponse JSON (Accept: application/json) sans note privée : { visit, newBadges, woffees, confirmed, next }, sinon 303 vers `next?visite=…&woffees=…&timbres=…` (timbres : nouveaux badges, séparés par des virgules).
+ * Réponse JSON (Accept: application/json) sans note privée : { visit, newBadges, woffees, confirmed, next, week }, sinon 303 vers `next?visite=…&woffees=…&timbres=…` (timbres : nouveaux badges, séparés par des virgules).
  */
 export const POST: APIRoute = async (ctx) => {
   const user = requireUser(ctx);
@@ -58,9 +59,11 @@ export const POST: APIRoute = async (ctx) => {
   // Secrets : seules les visites confirmées comptent ; le Jackpot est déjà évalué par evaluateBadges. Nombre seul, jamais les noms.
   const secrets = visit.confirmation === 'confirmed' ? (await evaluateSecrets(db, user.id)).length : 0;
 
-  // woffees = gagnés par cette requête (visite + badges + couronne du comptoir) ; confirmed = compte au classement.
-  const woffees = visit.woffees + badges.woffees + (crown?.userId === user.id ? crown.woffees : 0);
   const confirmed = visit.confirmation === 'confirmed';
+  // Série de semaines : seule une visite confirmée la fait avancer et verse la prime d'un palier.
+  const streak = await loadStreak(db, user.id, new Date(), { award: confirmed });
+  // woffees = gagnés par cette requête (visite + badges + couronne du comptoir + prime de série) ; confirmed = compte au classement.
+  const woffees = visit.woffees + badges.woffees + (crown?.userId === user.id ? crown.woffees : 0) + streak.woffees;
   if (ctx.request.headers.get('accept')?.includes('application/json')) {
     // Récap après confirmation serveur : « café n° N », nouveau café ou nouveau passage, nouveau timbre de ville (premier café de la ville).
     const at = await db.select({ cityId: cafes.cityId }).from(cafes).where(eq(cafes.id, cafeId)).get();
@@ -72,10 +75,15 @@ export const POST: APIRoute = async (ctx) => {
         .where(and(eq(visits.userId, user.id), eq(cafes.cityId, at?.cityId ?? ''))).groupBy(cities.id).get(),
     ]);
     const newCafe = (here?.n ?? 0) === 1;
+    // Lignes « Cette semaine » du récap : à la première visite confirmée de la semaine, puis la prime de palier si elle tombe.
+    const week: string[] = [];
+    if (confirmed && streak.thisWeek === 1) week.push(`Semaine validée, série de ${plural(streak.current, 'semaine', 'semaines')}.`);
+    if (confirmed && streak.thisWeek === 1 && streak.joker) week.push('Joker utilisé, ta série continue.');
+    if (streak.woffees) week.push(`Prime de série\u00a0: +${streak.woffees} woffees.`);
     return Response.json({
       visit: { id: visit.id, cafeId: visit.cafeId, visitedOn: visit.visitedOn, confirmation: visit.confirmation }, newBadges: badges.newly, woffees, confirmed, secrets,
       recap: { cafeNo: all?.n ?? 0, newCafe, visitsHere: here?.n ?? 0, newCity: newCafe && city?.n === 1 ? city.name : null },
-      next,
+      next, week,
     });
   }
   const next = new URL(safeNext(String(form.get('next') ?? ''), '/fr/passport/'), ctx.url);

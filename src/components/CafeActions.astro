@@ -282,7 +282,7 @@ const visitCount = passages(state?.visits || 1);
   const pulse = (el: Element | null) => { el?.classList.remove('pulse'); void (el as HTMLElement | null)?.offsetWidth; el?.classList.add('pulse'); };
 
   type VisitResult = { visit: { visitedOn: string }; newBadges: string[]; woffees: number; confirmed: boolean; secrets?: number;
-    recap?: { cafeNo: number; newCafe: boolean; visitsHere: number; newCity: string | null }; next?: { text: string; href: string; cta: string } | null };
+    recap?: { cafeNo: number; newCafe: boolean; visitsHere: number; newCity: string | null }; week?: string[]; next?: { text: string; href: string; cta: string } | null };
   /** « Et maintenant ? » : l'objectif suivant se pose sous la rangée et y reste (rien si aucun défi n'est entamé). */
   function showNext(next: VisitResult['next']) {
     const p = actions?.querySelector<HTMLElement>('[data-next]');
@@ -324,6 +324,7 @@ const visitCount = passages(state?.visits || 1);
       : '<strong>Ajoutée au carnet.</strong> Repasse sur place pour qu’elle compte au classement.';
     flash.innerHTML = (r.woffees > 0 ? `<span class="gain"><svg class="icon" width="16" height="16" aria-hidden="true" focusable="false"><use href="/brand/icons/sprite.svg#wc-bean" /></svg>+${r.woffees}<small> woffees</small></span>` : '')
       + `<span class="msg">${msg}</span>`;
+    const m = flash.querySelector('.msg')!;
     // Récap (chiffres du serveur) : café n° N ou nouveau passage, puis nouveau timbre de ville s'il vient d'être gagné.
     if (r.recap) {
       const line = document.createElement('span');
@@ -335,13 +336,17 @@ const visitCount = passages(state?.visits || 1);
         line.appendChild(document.createTextNode(' '));
         line.appendChild(a);
       }
-      const m = flash.querySelector('.msg')!;
       m.appendChild(document.createElement('br'));
       m.appendChild(line);
     }
+    // « Cette semaine » : série validée, joker, prime (phrases du serveur), chacune sur sa ligne.
+    for (const text of r.week ?? []) {
+      m.appendChild(document.createElement('br'));
+      m.appendChild(Object.assign(document.createElement('span'), { className: 'wk', textContent: text }));
+    }
     const msgs = actions.querySelector<HTMLElement>('[data-bar-msgs]')!; // messages posés en bas de l'écran
     msgs.insertBefore(flash, msgs.firstChild);
-    setTimeout(() => flash.remove(), 8000);
+    setTimeout(() => flash.remove(), 8000 + 1500 * (r.week?.length ?? 0)); // le temps de lire les lignes en plus
     const bal = document.querySelector<HTMLElement>('[data-woffee-balance]');
     if (bal && r.woffees) {
       bal.textContent = String(Number(bal.textContent) + r.woffees);
@@ -532,7 +537,11 @@ const visitCount = passages(state?.visits || 1);
   }
   .msgs :global(.gain .icon) { align-self: center; }
   .msgs :global(.gain small) { font: 700 var(--fs-xs)/1 var(--font-ui); }
-  .msgs :global(.msg) { font-size: var(--fs-sm); line-height: 1.35; }
+  /* Écran étroit : le texte passe sous la pastille de gain au lieu de s'empiler dans une colonne de quelques mots. */
+  .msgs :global(.flash) { flex-wrap: wrap; }
+  .msgs :global(.msg) { flex: 1 1 14rem; font-size: var(--fs-sm); line-height: 1.35; }
+  /* Lignes « Cette semaine » : le texte monte dans son cadre, après la pastille de gain. */
+  .msgs :global(.wk) { display: inline-block; font-weight: 700; animation: unveil-up .4s .5s var(--ease-out) both; }
   @keyframes gain { 0% { opacity: 0; scale: 1.8; rotate: 8deg; } 55% { opacity: 1; scale: .92; } 100% { scale: 1; } }
 
   .sheet {

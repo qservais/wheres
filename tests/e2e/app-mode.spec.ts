@@ -45,6 +45,23 @@ test('passeport anonyme : envoi vers la connexion, toujours en mode app', async 
   await expect(page.getByRole('navigation', { name: 'Navigation principale' }).getByRole('link')).toHaveText([/Explorer/, /Carte/, /Passeport/, /Moi/]);
 });
 
+// Écrans connectés : session locale du compte de test dans PASSPORT_COOKIE (comme passport-entries.spec.ts).
+test.describe('connecté', () => {
+  const cookie = process.env.PASSPORT_COOKIE;
+  test.skip(!cookie, 'PASSPORT_COOKIE absent : pas de session locale');
+  test.beforeEach(async ({ context, baseURL }) => {
+    await context.addCookies([{ name: '__Secure-better-auth.session_token', value: cookie!, domain: new URL(baseURL!).hostname, path: '/', secure: true, httpOnly: true, sameSite: 'Lax' }]);
+  });
+  test('passeport : chrome de l’app, bloc « Cette semaine »', async ({ page }) => {
+    await page.goto('/fr/passport/');
+    // Page connectée : pied de page compact (ligne légale), donc pas expectAppChrome ; le reste du chrome est le même.
+    await expect(page.locator('html')).toHaveAttribute('data-app', 'ios');
+    await expect(page.locator('[data-tabbar] .tabbar')).toBeVisible();
+    await expect(page.locator('[data-week]').getByRole('heading', { name: 'Cette semaine' })).toBeVisible();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
+  });
+});
+
 test('Moi : la ligne légale compacte reste (confidentialité accessible dans l’app)', async ({ page }) => {
   await page.goto('/fr/profil/');
   await expect(page.locator('html')).toHaveAttribute('data-app', 'ios');

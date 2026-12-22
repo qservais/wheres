@@ -4,10 +4,12 @@ import { eq } from 'drizzle-orm';
 import type { Db } from '../../src/db/client';
 import * as s from '../../src/db/schema';
 import { evaluateBadges } from '../../src/domain/badges';
-import { addVisit, deleteVisit } from '../../src/domain/collection';
+import { addPastVisits, addVisit, deleteVisit } from '../../src/domain/collection';
 import { leaderboard, ProfileError, publicProfile, rankOf, updateProfile, validateHandle } from '../../src/domain/leaderboard';
 import { anonVoter, toggleLike } from '../../src/domain/likes';
 import { activeOffers, redeem, ShopError, validateCode } from '../../src/domain/shop';
+import { addDays, todayInBrussels } from '../../src/domain/secret-stickers';
+import { loadStreak } from '../../src/domain/streak';
 import { balance, WOFFEE_RULES } from '../../src/domain/woffees';
 import { GET as getLikes, POST as postLike } from '../../src/pages/api/likes';
 import { POST as postProfile } from '../../src/pages/api/profile';
@@ -79,6 +81,56 @@ describe('woffees des visites', () => {
     const del = (u: unknown) => deleteVisitRoute(apiCtx(new Request(`https://wheres.coffee/api/visits/${body.visit.id}/delete/`, { method: 'POST', headers: { accept: 'application/json' } }), u, { id: body.visit.id }));
     expect((await del(await seedUser(db, 'u2'))).status).toBe(404); // pas la sienne
     expect(await (await del(user)).json()).toEqual({ balance: R.badge }); // le badge reste acquis
+  });
+});
+
+describe('série de semaines', () => {
+  const confirmedOn = (userId: string, cafeId: string, visitedOn: string, confirmation: 'confirmed' | 'declared' = 'confirmed') =>
+    db.insert(s.visits).values({ id: `${userId}-${cafeId}-${visitedOn}`, userId, cafeId, visitedOn, confirmation, createdAt: NOW });
+  const post = async (cafeId: string, visitedOn: string, i: number) => {
+    const fd = new FormData();
+    for (const [k, v] of Object.entries({ cafeId, visitedOn, ...at(i) })) fd.set(k, String(v));
+    const res = await postVisit(apiCtx(new Request('https://wheres.coffee/api/visits/', { method: 'POST', body: fd, headers: { accept: 'application/json' } }), await seedUser(db, 'u1')));
+    return await res.json() as { woffees: number; confirmed: boolean; week: string[] };
+  };
+  const streakRows = async () => (await db.select().from(s.woffeeLedger).where(eq(s.woffeeLedger.reason, 'streak'))).map((r) => [r.userId, r.ref, r.amount]);
+
+  it('prime de palier : rien à la lecture, versée une seule fois, même si la série est perdue puis refaite', async () => {
+    for (const d of ['2026-11-24', '2026-12-01', '2026-12-08', '2026-12-15']) await confirmedOn('u1', 'k1', d); // NOW : dimanche 20/12
+    expect(await loadStreak(db, 'u1', NOW)).toMatchObject({ current: 4, thisWeek: 1, woffees: 0 });
+    expect(await balance(db, 'u1')).toBe(0);
+    expect((await loadStreak(db, 'u1', NOW, { award: true })).woffees).toBe(R.streak);
+    expect((await loadStreak(db, 'u1', NOW, { award: true })).woffees).toBe(0);
+    // Deux semaines vides (un seul joker), puis quatre nouvelles semaines : palier 4 atteint une seconde fois, déjà payé.
+    for (const d of ['2027-01-05', '2027-01-12', '2027-01-19', '2027-01-26']) await confirmedOn('u1', 'k1', d);
+    expect(await loadStreak(db, 'u1', new Date('2027-01-27T12:00:00Z'), { award: true })).toMatchObject({ current: 4, best: 4, woffees: 0 });
+    expect(await streakRows()).toEqual([['u1', 'streak:4', R.streak]]);
+    expect(await balance(db, 'u1')).toBe(R.streak);
+  });
+
+  it('8 semaines d’un coup : les deux paliers atteints sont versés, pas le troisième', async () => {
+    for (let i = 0; i < 8; i++) await confirmedOn('u1', 'k1', addDays('2026-12-15', -7 * i));
+    expect((await loadStreak(db, 'u1', NOW, { award: true })).woffees).toBe(2 * R.streak);
+    expect((await streakRows()).map((r) => r[1])).toEqual(['streak:4', 'streak:8']);
+  });
+
+  it('seules les visites confirmées comptent : déclarées et souvenirs ne valident aucune semaine', async () => {
+    for (const d of ['2026-11-24', '2026-12-01', '2026-12-08', '2026-12-15']) await confirmedOn('u1', 'k1', d, 'declared');
+    await addPastVisits(db, 'u1', [{ cafeId: 'k2', visitedOn: '2026-12-16' }], NOW);
+    expect(await loadStreak(db, 'u1', NOW, { award: true })).toMatchObject({ current: 0, best: 0, thisWeek: 0, woffees: 0 });
+  });
+
+  it('API : la première visite confirmée de la semaine valide la semaine et verse le palier ; une date choisie ne fabrique pas de semaine', async () => {
+    const today = todayInBrussels();
+    for (const i of [1, 2, 3]) await confirmedOn('u1', 'k2', addDays(today, -7 * i));
+    // Visite déclarée (sans position) : ni ligne ni prime.
+    expect(await post('k3', today, NaN)).toMatchObject({ confirmed: false, week: [] });
+    const first = await post('k1', today, 1);
+    expect(first).toMatchObject({ confirmed: true, week: ['Semaine validée, série de 4 semaines.', `Prime de série\u00a0: +${R.streak} woffees.`] });
+    // Sur place avec des dates anciennes : confirmées aujourd'hui, elles comptent pour cette semaine seulement.
+    for (const i of [4, 5, 6, 7]) expect(await post('k4', addDays(today, -7 * i), 4)).toMatchObject({ confirmed: true, week: [] });
+    expect(await loadStreak(db, 'u1')).toMatchObject({ current: 4, thisWeek: 5 });
+    expect(await streakRows()).toEqual([['u1', 'streak:4', R.streak]]);
   });
 });
 

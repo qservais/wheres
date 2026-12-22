@@ -5,6 +5,7 @@ import { getDb } from '../../db/client';
 import { activeOffers, myRedemptions, myStickers, shopStickers } from '../../domain/shop';
 import { stickerSrc } from '../../lib/stickers';
 import { balance, WOFFEE_RULES } from '../../domain/woffees';
+import { STREAK_TIERS } from '../../domain/streak';
 import { isPublishedLang } from '../../lib/i18n';
 import Icon from '../../components/Icon.astro';
 import SectionLabel from '../../components/SectionLabel.astro';
@@ -32,6 +33,7 @@ const rules = [
   [`+${R.declaredVisit}`, 'Visite consignée sans confirmation'],
   [`+${R.firstReview}`, 'Premier avis sur un café'],
   [`+${R.badge}`, 'Chaque timbre obtenu'],
+  [`+${R.streak}`, `Série de ${new Intl.ListFormat('fr').format(STREAK_TIERS.map(String))} semaines avec un café confirmé, une fois par palier`],
 ];
 const until = (d: Date) => d.toLocaleDateString('fr-BE', { day: 'numeric', month: 'long', timeZone: 'Europe/Brussels' });
 ---
