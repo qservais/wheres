@@ -13,7 +13,7 @@ if (!isPublishedLang(lang)) return new Response(null, { status: 404 });
   <p>Vous pouvez explorer le guide sans compte. Nous ne posons aucun cookie publicitaire ni de mesure d'audience. La fonction « Autour de moi » demande votre position une seule fois, au clic ; elle sert au tri des résultats et n'est ni stockée ni journalisée.</p>
 
   <h2>Données traitées et bases légales</h2>
-  <table>
+  <table class="rgpd">
     <thead><tr><th>Données</th><th>Finalité</th><th>Base légale (art. 6 RGPD)</th></tr></thead>
     <tbody>
       <tr><td>Nom, e-mail, photo de profil Google si vous l'utilisez pour vous connecter</td><td>Créer et sécuriser votre compte</td><td>Exécution du service demandé (6.1.b)</td></tr>
@@ -62,3 +62,16 @@ if (!isPublishedLang(lang)) return new Response(null, { status: 404 });
   <p>Vous pouvez accéder à vos données, les rectifier, les effacer, les récupérer, limiter leur traitement ou vous y opposer. Sur le site comme dans l'application, ouvrez Moi, Paramètres, Données et compte : vous pouvez y exporter toutes vos données (fichier JSON) et supprimer votre compte. La suppression est immédiate et efface aussi vos visites, vos photos, vos avis et vos sessions. Pour toute autre demande : <a href="mailto:contact@wheres.coffee">contact@wheres.coffee</a>.</p>
   <p>Vous pouvez aussi introduire une réclamation auprès de l'<a href="https://www.autoriteprotectiondonnees.be/">Autorité de protection des données</a> (Belgique).</p>
 </Legal>
+
+<style>
+  /* Téléphone : trois colonnes ne tiennent pas (le tableau dépassait de 61 px à 320). Chaque ligne devient un bloc, les deux dernières cellules reprennent leur intitulé. */
+  @media (max-width: 30rem) {
+    .rgpd, .rgpd tbody, .rgpd tr, .rgpd td { display: block; }
+    .rgpd thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+    .rgpd tr { padding-block: var(--s-3); border-bottom: var(--rule); }
+    .rgpd td { padding: 2px 0; border: 0; }
+    .rgpd td:first-child { font-weight: 700; }
+    .rgpd td:nth-child(2)::before { content: 'Finalité : '; font-weight: 600; }
+    .rgpd td:nth-child(3)::before { content: 'Base légale : '; font-weight: 600; }
+  }
+</style>
