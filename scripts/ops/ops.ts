@@ -5,6 +5,7 @@ import { cafeGroupMembers, cafeGroups, cafeMedia, cafes, CAFE_STATUS, cities, OF
 import { ulid } from '../../src/lib/id';
 import { deleteAccount } from '../../src/domain/account';
 import { logAudit, OPS_ACTOR } from '../../src/domain/audit';
+import { PHOTO_WIDTHS, variantKey } from '../../src/domain/cafes';
 import type { PlaceCandidate, PlaceProvider } from '../../src/providers/place-provider';
 
 type CafeStatus = (typeof CAFE_STATUS)[number];
@@ -81,7 +82,7 @@ export async function publishCafe(db: Db, ref: string, { force = false } = {}): 
 export async function removeMedia(db: Db, bucket: R2Bucket, mediaId: string): Promise<void> {
   const [media] = await db.select().from(cafeMedia).where(eq(cafeMedia.id, mediaId));
   if (!media) throw new OpsError(`Média introuvable : ${mediaId}`);
-  await bucket.delete(media.r2Key);
+  await bucket.delete([media.r2Key, ...PHOTO_WIDTHS.map((w) => variantKey(media.r2Key, w))]);
   await db.update(cafeMedia).set({ status: 'removed' }).where(eq(cafeMedia.id, mediaId));
   await logAudit(db, OPS_ACTOR, 'media.remove', 'cafe_media', mediaId, { cafeId: media.cafeId, r2Key: media.r2Key });
 }

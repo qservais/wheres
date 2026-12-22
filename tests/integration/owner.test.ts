@@ -97,6 +97,9 @@ describe('espace propriétaire', () => {
     const res = await getMedia({ params: { key: m.r2Key.slice(0, -'.webp'.length) } } as never);
     expect(res.status).toBe(200);
     expect(res.headers.get('content-type')).toBe('image/jpeg');
+    // Variante pas encore générée : repli sur l'original. Largeur hors liste : 404.
+    expect((await getMedia({ params: { key: m.r2Key.replace('.webp', '.w320') } } as never)).status).toBe(200);
+    expect((await getMedia({ params: { key: m.r2Key.replace('.webp', '.w999') } } as never)).status).toBe(404);
   });
 
   it('photo HEIC refusée (non affichable une fois publiée)', async () => {

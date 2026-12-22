@@ -69,7 +69,12 @@ async function photosFor(db: Db, ids: string[]): Promise<Map<string, Photo[]>> {
 }
 
 /** URL publique d'une photo (servie depuis R2 par src/pages/media/[...key].ts). */
-export const photoUrl = (p: Photo) => `/media/${p.key}`;
+/** Largeurs des variantes générées dans R2 par scripts/ops/media-variants.ts (`<clé>.w320.webp`…). */
+export const PHOTO_WIDTHS = [320, 480, 640, 1080] as const;
+export const variantKey = (key: string, w: number) => key.replace(/\.webp$/, `.w${w}.webp`);
+/** `w` : variante redimensionnée (sinon l'original). `?v=` (date du relevé) versionne l'URL : cache immuable. */
+export const photoUrl = (p: Photo, w?: (typeof PHOTO_WIDTHS)[number]) => `/media/${w ? variantKey(p.key, w) : p.key}?v=${(p.retrievedAt.getTime() / 1000).toString(36)}`;
+export const photoSrcset = (p: Photo) => PHOTO_WIDTHS.map((w) => `${photoUrl(p, w)} ${w}w`).join(', ');
 
 export async function listPublishedCafes(db: Db, opts: { citySlug?: string; tags?: string[]; q?: string } = {}): Promise<CafeSummary[]> {
   const rows = await db.select(summaryCols).from(cafes)

@@ -3,7 +3,7 @@
 // visionneuse <dialog> au clic (fermer, Échap, flèches, vignettes, swipe, focus rendu). Une photo : pas de faux carrousel.
 // Zéro photo : la page affiche son illustration de repli (pas ce composant). Le premier média réserve sa place (ratio fixé).
 import Icon from './Icon.astro';
-import { photoUrl } from '../domain/cafes';
+import { photoSrcset, photoUrl } from '../domain/cafes';
 import type { Photo } from '../domain/cafes';
 interface Props { photos: Photo[]; name: string }
 const { photos, name } = Astro.props;
@@ -15,7 +15,7 @@ const many = photos.length > 1;
       <li>
         <figure data-photo>
           <button type="button" class="open" data-open={i} aria-label={`Agrandir la photo ${i + 1}${many ? ` sur ${photos.length}` : ''}${ph.alt ? ` : ${ph.alt}` : ''}`}>
-            <img src={photoUrl(ph)} alt={ph.alt} width="1200" height="1500" decoding="async"
+            <img src={photoUrl(ph)} srcset={photoSrcset(ph)} sizes="(min-width: 64rem) 600px, 88vw" alt={ph.alt} width="1200" height="1500" decoding="async"
               loading={i === 0 ? 'eager' : 'lazy'} fetchpriority={i === 0 ? 'high' : undefined} />
           </button>
         </figure>
@@ -44,7 +44,7 @@ const many = photos.length > 1;
         <button type="button" class="lb-btn lb-next" data-lb-step="1" aria-label="Photo suivante"><Icon name="arrow-right" size={22} /></button>
         <ul class="lb-thumbs" role="list">
           {photos.map((ph, i) => (
-            <li><button type="button" data-lb-go={i} aria-label={`Photo ${i + 1}`}><img src={photoUrl(ph)} alt="" width="64" height="64" loading="lazy" decoding="async" /></button></li>
+            <li><button type="button" data-lb-go={i} aria-label={`Photo ${i + 1}`}><img src={photoUrl(ph, 320)} alt="" width="64" height="64" loading="lazy" decoding="async" /></button></li>
           ))}
         </ul>
       </>
@@ -71,12 +71,27 @@ const many = photos.length > 1;
     const lbCount = lb.querySelector('[data-lb-count]');
     const thumbs = [...lb.querySelectorAll<HTMLButtonElement>('[data-lb-go]')];
     let at = 0, opener: HTMLElement | null = null;
-    const show = (i: number) => {
+    const src = (i: number) => imgs[i].src; // l'original, pas la variante réduite de la vignette
+    // dir : +1 = suivante (la photo arrive par la droite), -1 = précédente, 0 = sans mouvement (ouverture).
+    const show = (i: number, dir = 0) => {
+      const from = big.style.translate || '0px';
+      big.style.translate = '';
+      lb.querySelector('[data-lb-ghost]')?.remove();
+      if (dir && !still.matches) {
+        // L'ancienne photo sort d'un côté pendant que la nouvelle entre de l'autre.
+        const ghost = big.cloneNode() as HTMLImageElement;
+        ghost.removeAttribute('data-lb-img'); ghost.setAttribute('data-lb-ghost', ''); ghost.alt = ''; ghost.ariaHidden = 'true';
+        big.parentNode!.insertBefore(ghost, big);
+        const opts = { duration: 320, easing: getComputedStyle(lb).getPropertyValue('--ease-out') || 'ease-out' };
+        ghost.animate({ translate: [from, `${-dir * 100}vw`], opacity: [1, 0] }, opts).finished.then(() => ghost.remove(), () => {});
+        big.animate({ translate: [`calc(${dir * 100}vw + ${from})`, '0px'], opacity: [0, 1] }, opts);
+      }
       at = (i + n) % n;
-      big.src = imgs[at].currentSrc || imgs[at].src;
+      big.src = src(at);
       big.alt = imgs[at].alt;
       if (lbCount) lbCount.textContent = `${at + 1}/${n}`;
       thumbs.forEach((t, k) => t.setAttribute('aria-current', String(k === at)));
+      if (n > 1) for (const k of [at + 1, at - 1 + n]) new Image().src = src(k % n); // voisines prêtes : pas de trou pendant le glissement
     };
     g.querySelectorAll<HTMLButtonElement>('[data-open]').forEach((b) => b.addEventListener('click', () => {
       opener = b;
@@ -86,19 +101,27 @@ const many = photos.length > 1;
     lb.addEventListener('close', () => { if (n > 1) goStrip(at); (n > 1 ? g.querySelector<HTMLElement>(`[data-open="${at}"]`) : opener)?.focus({ preventScroll: true }); });
     lb.querySelector('[data-lb-close]')!.addEventListener('click', () => lb.close());
     lb.addEventListener('click', (e) => { if (e.target === lb) lb.close(); }); // clic sur le fond
-    lb.querySelectorAll<HTMLButtonElement>('[data-lb-step]').forEach((b) => b.addEventListener('click', () => show(at + Number(b.dataset.lbStep))));
-    thumbs.forEach((t) => t.addEventListener('click', () => show(Number(t.dataset.lbGo))));
+    lb.querySelectorAll<HTMLButtonElement>('[data-lb-step]').forEach((b) => b.addEventListener('click', () => show(at + Number(b.dataset.lbStep), Number(b.dataset.lbStep))));
+    thumbs.forEach((t) => t.addEventListener('click', () => show(Number(t.dataset.lbGo), Math.sign(Number(t.dataset.lbGo) - at))));
     lb.addEventListener('keydown', (e) => {
       if (n < 2) return;
-      if (e.key === 'ArrowRight') { e.preventDefault(); show(at + 1); }
-      if (e.key === 'ArrowLeft') { e.preventDefault(); show(at - 1); }
+      if (e.key === 'ArrowRight') { e.preventDefault(); show(at + 1, 1); }
+      if (e.key === 'ArrowLeft') { e.preventDefault(); show(at - 1, -1); }
     });
-    // Swipe horizontal dans la visionneuse (le vertical n'est pas capturé).
+    // Swipe horizontal dans la visionneuse : la photo suit le doigt, puis part ou revient (le vertical n'est pas capturé).
     let x0 = 0, y0 = 0;
+    const horiz = (dx: number, dy: number) => n > 1 && Math.abs(dx) > Math.abs(dy) * 1.5;
     lb.addEventListener('touchstart', (e) => { x0 = e.touches[0].clientX; y0 = e.touches[0].clientY; }, { passive: true });
+    lb.addEventListener('touchmove', (e) => {
+      const dx = e.touches[0].clientX - x0, dy = e.touches[0].clientY - y0;
+      if (!still.matches && horiz(dx, dy)) big.style.translate = `${dx}px`;
+    }, { passive: true });
     lb.addEventListener('touchend', (e) => {
       const dx = e.changedTouches[0].clientX - x0, dy = e.changedTouches[0].clientY - y0;
-      if (n > 1 && Math.abs(dx) > 48 && Math.abs(dx) > Math.abs(dy) * 1.5) show(at + (dx < 0 ? 1 : -1));
+      if (Math.abs(dx) > 48 && horiz(dx, dy)) return show(at + (dx < 0 ? 1 : -1), dx < 0 ? 1 : -1);
+      const from = big.style.translate;
+      big.style.translate = '';
+      if (from) big.animate({ translate: [from, '0px'] }, { duration: 200, easing: 'ease-out' });
     }, { passive: true });
   }
 </script>
@@ -139,7 +162,8 @@ const many = photos.length > 1;
   .lb-btn { display: grid; place-items: center; width: 48px; height: 48px; padding: 0; border: 1.5px solid var(--paper); border-radius: 999px; background: var(--ink); color: var(--paper); cursor: pointer; }
   .lb-btn:focus-visible, .lb-thumbs button:focus-visible { outline: 3px solid var(--miel); outline-offset: 2px; }
   .lb-fig { display: grid; place-items: center; min-height: 0; padding: 0 var(--s-3); }
-  .lb-fig img { max-width: 100%; max-height: 100%; object-fit: contain; }
+  /* Même cellule : pendant le changement, l'ancienne photo (clone) et la nouvelle se croisent. */
+  .lb-fig img { grid-area: 1 / 1; max-width: 100%; max-height: 100%; object-fit: contain; }
   .lb-prev, .lb-next { position: absolute; top: 50%; translate: 0 -50%; }
   .lb-prev { left: var(--s-3); }
   .lb-next { right: var(--s-3); }

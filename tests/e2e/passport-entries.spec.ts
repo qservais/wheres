@@ -92,7 +92,7 @@ test('anciens onglets du profil → Paramètres, ancre conservée', async ({ pag
 test('préférences : enregistrement par section', async ({ page }) => {
   await page.goto('/fr/profil/parametres/');
   await page.locator('#prefs').getByRole('button').click();
-  await expect(page.locator('#prefs [role=status]')).toHaveText(/Préférences enregistrées/);
+  await expect(page.locator('#prefs [role=status].msg')).toHaveText(/Préférences enregistrées/);
   await expect(page.locator('#identite [role=status]')).toHaveCount(0);
 });
 

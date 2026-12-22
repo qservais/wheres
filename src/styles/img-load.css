@@ -1,0 +1,23 @@
+/* Apparition des photos de contenu (tout <img> servi par /media/ : cartes, galerie, accueil, carte, vignettes).
+   Emplacement réservé : aplat papier teinté rayé de filets fins, porté par le parent direct de l'image (aucune boîte ne bouge, les <img> ont width/height).
+   Fondu : le script d'en-tête de Base.astro pose html.img-fx puis, sur chaque image, data-ld = 1 (chargée : fondu), 0 (venue du cache : immédiat) ou x (échec).
+   Sans JavaScript, html.img-fx n'existe pas : les images restent visibles, sans fondu. */
+/* La visionneuse (data-lb-img) gère ses propres images : fond encre, glissements. [src] en double : passe devant les `background: none` scopés des boutons qui enveloppent une photo (galerie). */
+:has(> img[src^='/media/'][src]):not(:has(> [data-lb-img])) {
+  background-color: var(--cream-deep);
+  background-image: repeating-linear-gradient(135deg, transparent 0 11px, color-mix(in oklab, var(--ink) 7%, transparent) 11px 12px);
+}
+
+html.img-fx img[src^='/media/']:not([data-lb-img], [data-lb-ghost]) { opacity: 0; }
+html.img-fx img[src^='/media/'][data-ld]:not([data-lb-img], [data-lb-ghost]) { opacity: 1; }
+/* scale : conserve le zoom au survol des cartes (CafeCard), que cette règle plus spécifique écraserait. */
+html.img-fx img[src^='/media/'][data-ld='1'] { transition: opacity .25s var(--ease-out), scale .4s var(--ease-out); }
+
+/* Échec : pas d'icône d'image cassée ; l'illustration de repli du kit sur papier (la galerie de la fiche a son propre état .is-broken). */
+html.img-fx img[src^='/media/'][data-ld='x']:not([data-lb-img], [data-lb-ghost]) { opacity: 0; }
+:has(> img[src^='/media/'][src][data-ld='x']):not(:has(> [data-lb-img])) { background: var(--paper-hi) url('/brand/fallback/cafe-crema.svg') center / contain no-repeat; }
+[data-gallery] :has(> img[src^='/media/'][src][data-ld='x']):not(:has(> [data-lb-img])) { background: none; }
+
+@media (prefers-reduced-motion: reduce) {
+  html.img-fx img[src^='/media/'] { transition: none !important; }
+}

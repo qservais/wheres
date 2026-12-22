@@ -12,7 +12,11 @@ const cols = [
   { title: 'Mon carnet', links: [['Mon passeport', u('passport/')], ['Mes stickers', u('passport/planche/')], ['Boutique', u('boutique/')]] },
   { title: "Where's Coffee?", links: [['Notre méthode', u('methode/')]] },
 ];
-const legal = [['Confidentialité', u('confidentialite/')], ['Mentions légales', u('mentions-legales/')], ['Conditions', u('conditions/')]];
+// Rangée légale : libellés courts pour tenir sur une ligne dès 320 px, langue comprise ; le nom complet reste le nom accessible.
+const legal: [string, string, string?][] = [
+  ...(compact ? [['Méthode', u('methode/'), 'Notre méthode'] as [string, string, string]] : []),
+  ['Confidentialité', u('confidentialite/')], ['Mentions', u('mentions-legales/'), 'Mentions légales'], ['Conditions', u('conditions/')],
+];
 ---
 <footer class:list={['app-footer', { compact }]}>
   <div class="wrap">
@@ -34,8 +38,7 @@ const legal = [['Confidentialité', u('confidentialite/')], ['Mentions légales'
     )}
     <div class="base">
       <ul role="list" aria-label="Informations légales">
-        {compact && <li><a href={u('methode/')}>Notre méthode</a></li>}
-        {legal.map(([label, href]) => <li><a href={href}>{label}</a></li>)}
+        {legal.map(([label, href, full]) => <li><a href={href} aria-label={full}>{label}</a></li>)}
       </ul>
       <p class="lang"><span class="visually-hidden">Langue : </span><abbr title="Français" lang="fr">FR</abbr></p>
     </div>
@@ -71,9 +74,10 @@ const legal = [['Confidentialité', u('confidentialite/')], ['Mentions légales'
   .cols { display: grid; gap: var(--s-4); padding-block: var(--s-5); }
   @media (min-width: 40rem) { .cols { grid-template-columns: repeat(3, 1fr); } }
   h2 { margin: 0 0 var(--s-1); font: 800 var(--fs-sm)/1.2 var(--font-ui); letter-spacing: .04em; text-transform: uppercase; color: var(--miel); }
-  .base { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 var(--s-4); border-top: 1px solid color-mix(in oklab, var(--paper) 45%, transparent); font-size: var(--fs-sm); }
+  /* Une seule ligne à toutes les largeurs (320 px compris) : rien ne passe à la ligne, le texte descend à 12 px et l'espace à 6 px sur les plus petits écrans. */
+  .base { display: flex; align-items: center; justify-content: space-between; gap: 6px; border-top: 1px solid color-mix(in oklab, var(--paper) 45%, transparent); font-size: clamp(.75rem, 3.6vw, var(--fs-sm)); white-space: nowrap; }
   .compact .base { border-top: 0; }
-  .base ul { display: flex; flex-wrap: wrap; column-gap: var(--s-4); }
+  .base ul { display: flex; column-gap: clamp(6px, 6px + (100vw - 20rem) * .08, var(--s-4)); } /* 6 px à 320, 11 px à 390, 16 px dès 445 */
   .lang { margin: 0; font-weight: 800; }
   .lang abbr { text-decoration: none; }
 </style>

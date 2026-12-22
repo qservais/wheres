@@ -80,7 +80,7 @@ const self = `/${lang}/passport/remplir/${citySlug === 'liege' ? '' : `?ville=${
               <input type="checkbox" name="cafeId" value={c.id} class="pick" />
               <span class="media">
                 {c.photo ? (
-                  <img src={photoUrl(c.photo)} alt="" loading={i < 4 ? 'eager' : 'lazy'} decoding="async" width="400" height="400" />
+                  <img src={photoUrl(c.photo, 640)} alt="" loading={i < 4 ? 'eager' : 'lazy'} decoding="async" width="400" height="400" />
                 ) : (
                   <span class="fallback" aria-hidden="true"><span>{c.name}</span></span>
                 )}

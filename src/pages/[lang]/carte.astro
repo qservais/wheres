@@ -54,7 +54,7 @@ const canonical = new URL(`/${lang}/carte/`, Astro.site).href;
               data-visited={visited.has(c.id) ? '1' : '0'} hidden={!isShown(c)}>
             <article class="cc" data-card>
               {c.photo
-                ? <img class="ph" src={photoUrl(c.photo)} alt="" width="96" height="96" loading="lazy" decoding="async" />
+                ? <img class="ph" src={photoUrl(c.photo, 320)} alt="" width="96" height="96" loading="lazy" decoding="async" />
                 : <span class="ph none" aria-hidden="true">{c.name.slice(0, 1)}</span>}
               <div class="bd">
                 <h2 class="nm"><a href={`/${lang}/${c.countrySlug}/${c.citySlug}/${c.slug}/`}>{c.name}</a></h2>

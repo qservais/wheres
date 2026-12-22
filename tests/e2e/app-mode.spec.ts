@@ -253,8 +253,11 @@ test('hors de l’app : native.ts ne touche à rien, même si Capacitor existe',
   await page.goto('/fr/explore/');
   await expect(page.locator('html')).not.toHaveAttribute('data-app', /.*/);
   await expect(page.locator('.app-footer')).toBeVisible();
-  // Les règles de l'app ne débordent pas : montée de 8 px du site entre deux pages, cible de 44 px, barre en place pendant la saisie, liens sélectionnables.
-  expect((await entryAnimation(page, ['back']))[0]).toBe('vt-in');
+  // Les règles de l'app ne débordent pas : transitions du site entre deux pages (feuille qui monte, qui se retire au retour, qui arrive de côté entre onglets), cible de 44 px, barre en place pendant la saisie, liens sélectionnables.
+  expect((await entryAnimation(page))[0]).toBe('vt-rise-in');
+  expect((await entryAnimation(page, ['back']))[0]).toBe('vt-drop-in');
+  expect((await entryAnimation(page, ['tab-next']))[0]).toBe('vt-next-in');
+  expect((await entryAnimation(page, ['tab-prev']))[0]).toBe('vt-prev-in');
   expect(await page.evaluate(() => [getComputedStyle(document.documentElement).getPropertyValue('--tap'), getComputedStyle(document.querySelector('main a:not(.btn)')!).userSelect])).toEqual(['44px', 'auto']);
   await page.locator('main input[type="search"]').focus();
   expect((await page.locator('[data-tabbar] .tabbar').boundingBox())!.y).toBeLessThan(844 - 60);

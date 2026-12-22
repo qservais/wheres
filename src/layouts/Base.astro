@@ -3,6 +3,7 @@ import Icon from '../components/Icon.astro';
 import '../styles/tokens.css';
 import '../styles/motion.css';
 import '../styles/app.css';
+import '../styles/img-load.css';
 import { env } from 'cloudflare:workers';
 import TabBar from '../components/TabBar.astro';
 import AppFooter from '../components/AppFooter.astro';
@@ -45,10 +46,34 @@ const og = new URL(ogImage ?? '/brand/og-default.png', Astro.site).href; // repl
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     {/* Mode app : décidé dans le navigateur, avant le premier rendu. Le HTML est le même pour tous (pages en cache périphérique). */}
     <script is:inline set:html={`(function(m){if(m)document.documentElement.dataset.app=m[1]})(navigator.userAgent.match(${APP_UA}))`} />
+    {/* Sens du changement de page (tokens.css) : posé avant la première image de la page qui arrive. Retour dans l'historique → « back » ;
+        d'un onglet à l'autre → « tab-next » / « tab-prev » selon l'ordre de la barre ; sinon la montée par défaut. Rien ne tourne au clic. */}
+    <script is:inline>
+      (function () {
+        var tabs = ['explore', 'carte', 'passport', 'profil'], seen = false;
+        var tab = function (p) { var m = p && p.match(/^\/[a-z]{2}\/([a-z]+)\/$/); return m ? tabs.indexOf(m[1]) : -1; };
+        addEventListener('pagehide', function () { try { sessionStorage.setItem('wc:from', location.pathname); } catch (e) {} });
+        addEventListener('pagereveal', function (e) {
+          var vt = e.viewTransition, nav = self.navigation, act = nav && nav.activation, again = seen;
+          seen = true;
+          if (!vt || document.documentElement.dataset.app) return; // l'app pose elle-même son type « back » (native.ts)
+          // Sans Navigation API (Safari avant 26.2) : page révélée une seconde fois ou rechargée par l'historique = retour.
+          var entry = performance.getEntriesByType('navigation')[0];
+          var back = act ? act.navigationType === 'traverse' && !!act.from && act.from.index > nav.currentEntry.index : again || (entry && entry.type === 'back_forward');
+          var from = null;
+          try { from = act && act.from ? new URL(act.from.url).pathname : sessionStorage.getItem('wc:from'); } catch (err) {}
+          var a = tab(from), b = tab(location.pathname);
+          if (a > -1 && b > -1 && a !== b) vt.types.add(b > a ? 'tab-next' : 'tab-prev');
+          else if (back) vt.types.add('back');
+        });
+      })();
+    </script>
     <script>
       import { initNative } from '../scripts/native';
       initNative();
     </script>
+    {/* Apparition des photos (styles/img-load.css) : avant toute image. data-ld = x échec, 0 déjà en cache (pas de fondu), 1 fondu. */}
+    <script is:inline>(function(d){d.documentElement.classList.add('img-fx');function m(e){var t=e.target,r;if(t.tagName!=='IMG')return;r=performance.getEntriesByName(t.currentSrc).pop();t.dataset.ld=e.type==='error'?'x':r&&r.duration<40?'0':'1'}d.addEventListener('load',m,true);d.addEventListener('error',m,true)})(document)</script>
     <title>{fullTitle}</title>
     <meta name="description" content={description} />
     <link rel="canonical" href={canonical} />

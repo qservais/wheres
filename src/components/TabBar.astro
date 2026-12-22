@@ -64,6 +64,23 @@ const parent = sub ? { path: `/${lang}/${sub[1]}/`, name: sub[1] === 'passport' 
             </li>
           ))}
         </ul>
+        <script is:inline>
+          // Glissade de la pastille depuis l'onglet quitté, jouée par cette page dès son premier affichage (rien n'attend, rien ne dépend de la page précédente).
+          (() => {
+            const ul = document.currentScript.previousElementSibling;
+            let from = null;
+            try { from = sessionStorage.getItem('wc:tab-from'); sessionStorage.removeItem('wc:tab-from'); } catch {}
+            const tabs = ul.querySelectorAll('.tab'), pill = ul.querySelector('.pill');
+            const to = [...tabs].findIndex((t) => t.classList.contains('is-active'));
+            if (from === null || to < 0 || +from === to || !tabs[+from] || !pill.animate || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+            const cs = getComputedStyle(ul), gap = cs.getPropertyValue('--gap').trim() || '4px';
+            const at = (i) => `calc(${i} * (100% + ${gap})) 0`;
+            const o = { duration: 320, easing: 'cubic-bezier(.32, .72, 0, 1)', fill: 'backwards' };
+            const on = getComputedStyle(tabs[to]).color, off = getComputedStyle(tabs[+from]).color;
+            // Animations déclarées avant le premier rendu : le navigateur les démarre avec la première image, même si la page est encore occupée à charger (carte).
+            pill.animate({ translate: [at(+from), at(to)] }, o); tabs[+from].animate({ color: [on, off] }, o); tabs[to].animate({ color: [off, on] }, o);
+          })();
+        </script>
       </>)}
     </div>
   </Tag>
@@ -102,16 +119,12 @@ const parent = sub ? { path: `/${lang}/${sub[1]}/`, name: sub[1] === 'passport' 
       dock.querySelector<HTMLElement>('.items [aria-current="page"], .items :is(a, button)')?.focus();
     });
     dock.addEventListener('focusin', (e) => { if (e.target !== open) setCollapsed(false); });
-    // La pastille glisse vers l'onglet touché, sans retenir la navigation ; si la page arrive avant la fin, la transition de page (tab-pill) termine la glissade.
-    const list = dock.querySelector<HTMLElement>('nav ul');
+    // Au toucher, rien ne bouge sur la page quittée (Safari fige l'écran pendant qu'il attend la suivante : un état à moitié animé y restait affiché).
+    // On note seulement l'onglet de départ ; la page suivante fait glisser la pastille depuis là (script en ligne sous la liste).
     const navTabs = [...dock.querySelectorAll<HTMLAnchorElement>('nav ul .tab')];
-    navTabs.forEach((tab, i) => tab.addEventListener('click', (e) => {
-      if (!list || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
-      if (tab.classList.contains('is-active')) return;
-      dock.querySelector('.tab.is-active')?.classList.remove('is-active');
-      tab.classList.add('is-active');
-      list.style.setProperty('--i', String(i));
-      list.classList.add('has-pill');
+    navTabs.forEach((tab) => tab.addEventListener('click', () => {
+      const from = navTabs.findIndex((t) => t.classList.contains('is-active'));
+      try { from < 0 || tab === navTabs[from] ? sessionStorage.removeItem('wc:tab-from') : sessionStorage.setItem('wc:tab-from', String(from)); } catch { /* stockage indisponible : pas de glissade */ }
     }));
   }
 </script>
@@ -158,10 +171,6 @@ const parent = sub ? { path: `/${lang}/${sub[1]}/`, name: sub[1] === 'passport' 
   }
   /* Retour au toucher, avant même la page suivante. */
   .tabbar :global(:is(a, button).tab:not(:disabled):active) { scale: .96; }
-  /* La pastille a son propre nom : d'une page à l'autre, elle glisse de l'ancien onglet au nouveau au lieu d'être redessinée.
-     Repliée en grain, elle est cachée : pas de nom, sinon sa capture apparaîtrait par-dessus le grain. */
-  .tabbar :global(.tab.is-active) { view-transition-name: tab-pill; }
-  .is-collapsed .tabbar :global(.tab.is-active) { view-transition-name: none; }
   .tabbar :global(.tab > span:last-child:not(:first-child)) { min-width: 0; overflow: hidden; opacity: 0; transition: opacity .2s ease; }
   /* Actif : pastille Cobalt, texte Crème (≈ 7:1), même rendu sur toutes les routes. */
   .tabbar :global(.tab.is-active) { grid-template-columns: auto 1fr; column-gap: 8px; background: var(--ink); color: var(--paper); }
@@ -201,8 +210,8 @@ const parent = sub ? { path: `/${lang}/${sub[1]}/`, name: sub[1] === 'passport' 
   }
   [data-variant='nav'] li { flex: 1; min-width: 0; }
   [data-variant='nav'] .tabbar :global(.tab > span:last-child:not(:first-child)) { opacity: 1; min-width: 0; }
-  [data-variant='nav'] .tabbar :global(.tab.is-active) { grid-template-columns: auto; column-gap: 0; background: none; view-transition-name: none; }
-  /* Une seule pastille sous les quatre onglets (largeurs égales) : elle glisse d'un onglet à l'autre au lieu d'être redessinée. */
+  [data-variant='nav'] .tabbar :global(.tab.is-active) { grid-template-columns: auto; column-gap: 0; background: none; }
+  /* Une seule pastille sous les quatre onglets (largeurs égales). D'une page à l'autre, la page d'arrivée la fait glisser depuis l'onglet quitté (script en ligne). */
   [data-variant='nav'] ul { --gap: 4px; position: relative; gap: var(--gap); }
   [data-variant='nav'] .tab { position: relative; z-index: 1; }
   [data-variant='nav'] .pill {
@@ -210,13 +219,11 @@ const parent = sub ? { path: `/${lang}/${sub[1]}/`, name: sub[1] === 'passport' 
     width: calc((100% - 3 * var(--gap)) / 4);
     translate: calc(var(--i) * (100% + var(--gap))) 0;
     border-radius: 999px; background: var(--ink); opacity: 0;
-    transition: translate .42s var(--bubble), opacity .2s ease;
-    view-transition-name: tab-pill;
+    transition: opacity .2s ease;
   }
   [data-variant='nav'] .has-pill > .pill { opacity: 1; }
-  .is-collapsed [data-variant='nav'] .pill, .is-collapsed .pill { view-transition-name: none; }
   .tabbar :global(.tab) { transition-property: grid-template-columns, column-gap, background-color, color, scale; }
-  [data-variant='nav'] .tabbar :global(.tab) { transition: color .25s ease .05s, scale .15s var(--ease-out); }
+  [data-variant='nav'] .tabbar :global(.tab) { transition: scale .15s var(--ease-out); }
   /* 320 px : on resserre les onglets pour que « Explorer » / « Passeport » actifs ne soient pas rognés (cibles toujours ≥ 44 px). */
   @media (max-width: 22.49rem) {
     ul { gap: 0; --gap: 0px; }

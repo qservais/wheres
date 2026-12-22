@@ -1,5 +1,5 @@
 ---
-import { photoUrl, type CafeSummary } from '../domain/cafes';
+import { photoSrcset, photoUrl, type CafeSummary } from '../domain/cafes';
 import AttrChip from './AttrChip.astro';
 import CafeBadge from './CafeBadge.astro';
 import StatusChip from './StatusChip.astro';
@@ -15,20 +15,24 @@ interface Props {
   status?: CafeStatus;
   index?: number;
   eager?: boolean;
+  /** Photo visible dès l'arrivée (premières cartes d'une liste en haut de page) : chargée tout de suite et en priorité. */
+  priority?: boolean;
   /** Enseigne multi-adresses (Explorer) : nombre d'adresses, visitées par le membre (null sans compte), qui matchent le filtre. */
   group?: { count: number; visited: number | null; matching: number };
 }
-const { cafe, href, variant = 'row', status, index, eager = false, group } = Astro.props;
+const { cafe, href, variant = 'row', status, index, eager = false, priority = false, group } = Astro.props;
 const tags = cafe.tags.slice(0, 2);
 const badge = cafe.badges?.[0]; // un seul badge en liste, par priorité (nouveau > institution > chouchou)
 const display = splitCafeName(cafe.name); // l'antenne entre parenthèses passe en petite ligne discriminante
 // Sans photo : illustration de repli du kit, stable pour un café donné.
+// Largeur affichée, mesurée à 390, 768, 1280 et 1920 px sur Explorer, l'accueil, la page ville et la fiche : le navigateur choisit la variante 320, 480, 640 ou 1080.
+const SIZES = { row: '(min-width: 34rem) 176px, 32vw', grid: '(min-width: 48rem) 366px, 32vw', rail: '(min-width: 48rem) 371px, 50vw' };
 const fallback = [...cafe.slug].reduce((n, ch) => n + ch.charCodeAt(0), 0) % 2 ? 'cafe-praline' : 'cafe-crema';
 ---
 <article class:list={['card', variant]} data-slug={cafe.slug}>
   <span class="media">
     {cafe.photo
-      ? <img src={photoUrl(cafe.photo)} alt="" loading={eager ? 'eager' : 'lazy'} decoding="async" width="400" height="300" />
+      ? <img src={photoUrl(cafe.photo, 640)} srcset={photoSrcset(cafe.photo)} sizes={SIZES[variant]} alt="" loading={eager || priority ? 'eager' : 'lazy'} fetchpriority={priority ? 'high' : undefined} decoding="async" width="400" height="300" />
       : <img class="fallback" src={`/brand/fallback/${fallback}.svg`} alt="" loading="lazy" decoding="async" width="480" height="184" />}
   </span>
   <div class="body">
@@ -65,7 +69,9 @@ const fallback = [...cafe.slug].reduce((n, ch) => n + ch.charCodeAt(0), 0) % 2 ?
   .card { position: relative; display: grid; background: var(--paper); color: var(--ink); min-width: 0; }
   .card[aria-current='true'] { outline: 3px solid var(--tomate); outline-offset: -3px; }
 
-  .media { position: relative; display: block; overflow: hidden; background: var(--paper-hi); }
+  /* Fond : l'emplacement réservé teinté de styles/img-load.css tant que la photo charge ; papier clair sous l'illustration de repli. */
+  .media { position: relative; display: block; overflow: hidden; }
+  .media:has(> .fallback) { background: var(--paper-hi); }
   .media img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; transition: scale .4s var(--ease-out); }
   .card:has(.hit:hover) .media img:not(.fallback) { scale: 1.04; }
 

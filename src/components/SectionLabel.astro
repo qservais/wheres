@@ -25,4 +25,56 @@ const { text, tilt = -2, as: Tag = 'h2', class: cls, ...rest } = Astro.props;
     background: color-mix(in oklab, color-mix(in oklab, var(--miel) 55%, var(--paper-hi)) 78%, transparent);
     border-inline: 1px dashed color-mix(in oklab, var(--ink) 25%, transparent);
   }
+
+  /* ── Mouvement : du papier tenu par un bout de scotch ── Le masque .unveil (texte qui monte dans un cadre) n'a rien d'un papier :
+     il est neutralisé ici, quel que soit l'appelant. À la place, une seule fois, quand l'étiquette entre à l'écran :
+     « sl-land » (étiquette sous la ligne de flottaison) : le papier est présenté de travers, posé, le scotch claque dessus à l'instant
+     du contact, puis le papier pend à son scotch et oscille de moins en moins (pivot = le scotch, en haut au centre) ;
+     « sl-swing » (étiquette déjà visible à l'arrivée) : rien n'apparaît ni ne disparaît, le papier oscille seulement.
+     Sans JS ou en mouvement réduit : étiquette fixe, toujours visible. Les classes sont posées par le script ci-dessous. */
+  .section-label.unveil { animation: none; }
+  .paper { transform-origin: 50% 0; }
+  .sl::before { transform-origin: 50% 50%; }
+  @media (prefers-reduced-motion: no-preference) {
+    .sl-wait .paper, .sl-wait .sl::before { opacity: 0; }
+    .sl-land .paper { animation: sl-land .78s both; }
+    .sl-land .sl::before { animation: sl-tape .16s .2s cubic-bezier(.2, .8, .2, 1) both; }
+    .sl-swing .paper { animation: sl-swing .7s both; }
+  }
+  /* Pendule amorti : chaque demi-oscillation part vite et ralentit au bout (ease-in-out), l'amplitude tombe d'environ 45 % à chaque fois. */
+  @keyframes sl-land {
+    0% { opacity: 0; transform: translateY(-14px) rotate(-7deg); animation-timing-function: cubic-bezier(.2, .8, .2, 1); }
+    8% { opacity: 1; }
+    26% { opacity: 1; transform: translateY(0) rotate(0deg); animation-timing-function: ease-out; }
+    42% { transform: rotate(2.6deg); animation-timing-function: ease-in-out; }
+    60% { transform: rotate(-1.4deg); animation-timing-function: ease-in-out; }
+    78% { transform: rotate(.7deg); animation-timing-function: ease-in-out; }
+    90% { transform: rotate(-.3deg); animation-timing-function: ease-in-out; }
+    100% { transform: rotate(0deg); }
+  }
+  /* Le scotch arrive de face (plus grand, donc plus près) et se plaque : contact net, sans rebond. */
+  @keyframes sl-tape { from { opacity: 0; transform: scale(1.5); } 40% { opacity: 1; } to { opacity: 1; transform: scale(1); } }
+  @keyframes sl-swing {
+    0% { transform: rotate(0deg); animation-timing-function: ease-out; }
+    18% { transform: rotate(3deg); animation-timing-function: ease-in-out; }
+    42% { transform: rotate(-1.7deg); animation-timing-function: ease-in-out; }
+    64% { transform: rotate(.9deg); animation-timing-function: ease-in-out; }
+    84% { transform: rotate(-.4deg); animation-timing-function: ease-in-out; }
+    100% { transform: rotate(0deg); }
+  }
 </style>
+
+<script>
+  // Une fois par étiquette : déjà à l'écran au premier passage → elle oscille ; plus bas → mise en attente, puis posée à son entrée.
+  if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    let first = true;
+    const io = new IntersectionObserver((entries) => {
+      for (const { target, isIntersecting } of entries) {
+        if (isIntersecting) { target.classList.add(first ? 'sl-swing' : 'sl-land'); target.classList.remove('sl-wait'); io.unobserve(target); }
+        else if (first) target.classList.add('sl-wait');
+      }
+      first = false;
+    }, { rootMargin: '0px 0px -8% 0px', threshold: 0.5 });
+    document.querySelectorAll('.section-label').forEach((el) => io.observe(el));
+  }
+</script>

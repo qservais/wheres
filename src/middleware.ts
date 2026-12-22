@@ -31,7 +31,8 @@ export const onRequest = defineMiddleware(async (ctx, next) => {
       ctx.cookies.set('wc_day', today, { path: '/', maxAge: 2 * 86_400, httpOnly: true, secure: true, sameSite: 'lax' });
     }
     const res = await next();
-    if (ctx.locals.user) res.headers.set('cache-control', 'private, no-store');
+    // Les photos (/media/) sont publiques et identiques pour tous : elles gardent leur cache long, même connecté.
+    if (ctx.locals.user && !path.startsWith('/media/')) res.headers.set('cache-control', 'private, no-store');
     return res;
   } catch (e) {
     if (e instanceof HttpError) return e.response;

@@ -1,23 +1,39 @@
-// Photos publiques des fiches (toutes en .webp : l'extension dans le nom de fichier évite la règle trailingSlash), servies depuis R2. Seules les photos `active` en base sont servies (retrait = 404 immédiat).
+// Photos publiques des fiches (toutes en .webp : l'extension dans le nom de fichier évite la règle trailingSlash), servies depuis R2. Seules les photos `active` en base sont servies.
+// Variantes redimensionnées : `<clé>.w320.webp` etc., générées en amont (scripts/ops/media-variants.ts) ; variante absente = original, en cache court.
+// Cache périphérique (caches.default) : un Worker passe avant le cache Cloudflare, `s-maxage` seul n'y met rien. Un retrait reste donc visible jusqu'à 24 h par centre de données.
 import type { APIRoute } from 'astro';
 import { env } from 'cloudflare:workers';
 import { and, eq } from 'drizzle-orm';
 import { getDb } from '../../db/client';
 import { cafeMedia } from '../../db/schema';
+import { PHOTO_WIDTHS } from '../../domain/cafes';
 
-export const GET: APIRoute = async ({ params }) => {
+const VARIANT = new RegExp(`\\.w(${PHOTO_WIDTHS.join('|')})\\.webp$`);
+
+export const GET: APIRoute = async ({ params, request, locals }) => {
   const key = `${params.key ?? ''}.webp`;
   if (!key.startsWith('cafes/') || key.includes('..')) return new Response(null, { status: 404 });
+  const cache = request ? (caches as unknown as { default: Cache }).default : null;
+  const hit = await cache?.match(request);
+  if (hit) return new Response(hit.body, hit); // copie : les en-têtes d'une réponse du cache ne sont pas modifiables
+  const base = key.replace(VARIANT, '.webp');
   const row = await getDb(env).select({ id: cafeMedia.id }).from(cafeMedia)
-    .where(and(eq(cafeMedia.r2Key, key), eq(cafeMedia.status, 'active'))).get();
+    .where(and(eq(cafeMedia.r2Key, base), eq(cafeMedia.status, 'active'))).get();
   if (!row) return new Response(null, { status: 404 });
-  const obj = await env.MEDIA.get(key);
+  let obj = await env.MEDIA.get(key);
+  const fallback = !obj && key !== base;
+  if (fallback) obj = await env.MEDIA.get(base);
   if (!obj) return new Response(null, { status: 404 });
-  return new Response(obj.body, {
+  const res = new Response(obj.body, {
     headers: {
       'content-type': obj.httpMetadata?.contentType ?? 'image/webp',
-      'cache-control': 'public, max-age=3600, s-maxage=86400',
+      // Immuable : l'URL porte une version (?v=, voir photoUrl). Sans ?v ou en repli : cache court.
+      'cache-control': fallback || !new URL(request?.url ?? 'http://x').searchParams.has('v')
+        ? 'public, max-age=300'
+        : 'public, max-age=31536000, s-maxage=86400, immutable',
       etag: obj.httpEtag,
     },
   });
+  if (cache) locals.cfContext.waitUntil(cache.put(request, res.clone()));
+  return res;
 };

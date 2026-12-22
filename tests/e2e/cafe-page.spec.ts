@@ -11,6 +11,7 @@ test('retour : « Liège » par défaut (accès direct), libellé et history.bac
   await expect(back).toHaveAttribute('href', '/fr/belgique/liege/');
   expect((await back.boundingBox())!.height).toBeGreaterThanOrEqual(44);
   await expect(page.getByRole('link', { name: /Tous les cafés de Liège/ })).toHaveCount(1); // seulement en bas, après « Dans le même esprit »
+  await expect(page.locator('section[aria-labelledby="spirit"] li .away').first()).toHaveText(/^En commun : /); // la raison du rapprochement est dite, dans la carte
 
   await page.goto('/fr/explore/');
   await page.locator(`a[href$="${BALIO}"]`).first().click();

@@ -178,7 +178,7 @@ const cited = edito ? cafe.specialties.find((s) => { const k = s.toLocaleLowerCa
             <SectionLabel id="spirit" text="Dans le même esprit" />
             <ul>
               {links.spirit.map(({ cafe: c, envies }) => (
-                <li><span class="away"><Icon name="medal" size={14} />{tagLabel(envies[0].tag)}</span><CafeCard cafe={c} href={`${cityPath}${c.slug}/`} /></li>
+                <li><span class="away">En commun : {tagLabel(envies[0].tag)}</span><CafeCard cafe={c} href={`${cityPath}${c.slug}/`} /></li>
               ))}
             </ul>
             <a class="more" href={cityPath}>Tous les cafés de {city.nameFr}</a>
@@ -217,11 +217,6 @@ const cited = edito ? cafe.specialties.find((s) => { const k = s.toLocaleLowerCa
   }
 </script>
 
-<style is:global>
-  /* P0 : changement de page net vers et depuis une fiche (aucun fondu enchaîné : plus d'ancienne page ni de barre
-     fantôme par-dessus la photo et le titre). Une transition croisée exige l'accord des deux documents. */
-  @view-transition { navigation: none; }
-</style>
 
 <style>
   /* ── Une colonne (mobile, 768–1023) : chaque bloc garde la gouttière de la page ; la galerie va bord à bord. ── */
@@ -284,8 +279,15 @@ const cited = edito ? cafe.specialties.find((s) => { const k = s.toLocaleLowerCa
 
   .nearby ul { list-style: none; padding: 0; margin: 0; border-top: var(--rule); }
   .nearby li { border-bottom: var(--rule); }
-  /* Distance ou envie : petite ligne au-dessus de la carte, plus de bandeau jaune posé sur la photo. */
-  .away { display: flex; align-items: center; gap: 4px; padding-top: var(--s-2); color: var(--ink); font-size: var(--fs-xs); font-weight: 700; }
+  /* Distance ou point commun : étiquette posée dans la carte, en bas de la colonne de texte (place réservée sous le texte).
+     shortcut: reprend la largeur de la photo de CafeCard (.row) ; à remplacer par un slot de CafeCard dès qu'il existe. */
+  .nearby li { position: relative; }
+  .nearby li :global(.card .body) { padding-bottom: calc(var(--s-3) + 1.75rem); }
+  .away {
+    position: absolute; z-index: 1; left: calc(clamp(100px, 32%, 11rem) + var(--s-3)); bottom: var(--s-3); pointer-events: none;
+    display: inline-flex; align-items: center; gap: 4px; padding: 3px 8px; background: var(--miel); color: var(--ink);
+    font-size: .75rem; font-weight: 700; line-height: 1.3;
+  }
   .more { display: flex; min-height: var(--tap); align-items: center; margin-top: var(--s-3); font-weight: 700; }
 
   .sources { margin-top: var(--s-7); border-top: var(--rule); }

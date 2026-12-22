@@ -50,7 +50,7 @@ test.describe('Barre de navigation', () => {
     expect(page.url()).toBe(url);
   });
 
-  test('Accueil → Explorer : la pastille suit l’onglet et garde son nom de transition', async ({ page }) => {
+  test('Accueil → Explorer : la pastille est sous le nouvel onglet', async ({ page }) => {
     await page.goto('/fr/');
     const nav = page.getByRole('navigation', { name: 'Navigation principale' });
     await nav.getByRole('link', { name: 'Explorer' }).click();
@@ -58,9 +58,27 @@ test.describe('Barre de navigation', () => {
     const active = nav.locator('.tab.is-active');
     await expect(active).toHaveCount(1);
     await expect(active).toHaveText(/Explorer/);
-    await expect(nav.locator('.pill')).toHaveCSS('view-transition-name', 'tab-pill'); // pastille glissante sous l'onglet actif
-    // Une seule pastille nommée : un nom en double annulerait toute la transition.
-    expect(await page.evaluate(() => [...document.querySelectorAll('*')].filter((el) => getComputedStyle(el).viewTransitionName === 'tab-pill').length)).toBe(1);
+  });
+
+  test('changer d’onglet : la page quittée ne bouge pas, la page d’arrivée fait glisser la pastille depuis l’onglet quitté', async ({ page }) => {
+    await page.goto('/fr/explore/');
+    const nav = page.getByRole('navigation', { name: 'Navigation principale' });
+    // Safari fige l'écran en attendant la page suivante : aucun état intermédiaire ne doit y rester (pastille déplacée, libellés invisibles).
+    // On relève l'état de la barre juste après les gestionnaires du clic, sur la page quittée.
+    await page.evaluate(() => document.addEventListener('click', () => {
+      const ul = document.querySelector('.dock nav ul')!;
+      sessionStorage.setItem('t-leave', `${ul.querySelector('.tab.is-active')?.textContent?.trim()}|${(ul as HTMLElement).style.getPropertyValue('--i').trim()}`);
+    }));
+    await nav.getByRole('link', { name: 'Moi' }).click();
+    await expect(page).toHaveURL(/\/fr\/profil\/$/);
+    // À l'arrivée : une glissade de la pastille (translate) de l'onglet 0 vers l'onglet 3, et l'onglet actif est le bon.
+    const glide = await page.evaluate(() => document.querySelector('.dock .pill')!.getAnimations().map((a) => (a.effect as KeyframeEffect).getKeyframes().map((k) => k.translate)));
+    expect(glide).toHaveLength(1);
+    expect(String(glide[0][0])).toMatch(/^calc\(0(%| \*)/);
+    expect(String(glide[0][1])).toMatch(/^calc\(3(00%| \*)/);
+    await expect(nav.locator('.tab.is-active')).toHaveText(/Moi/);
+    expect(await page.evaluate(() => sessionStorage.getItem('wc:tab-from'))).toBeNull();
+    expect(await page.evaluate(() => sessionStorage.getItem('t-leave'))).toBe('Explorer|0');
   });
 
   test('onglet actif : pastille Cobalt, texte crème ; toutes les cibles font au moins 44 px', async ({ page }) => {

@@ -87,16 +87,16 @@ const mapHref = (() => { const u = new URLSearchParams(); for (const t of tags) 
     </div>
 
     <ol class="results" role="list" data-results>
-      {brands.map(({ group, members }) => { const c = members[0]; return group && members.length > 1 ? (
+      {brands.map(({ group, members }, i) => { const c = members[0]; return group && members.length > 1 ? (
         <li data-slug={c.slug} data-group={group.slug} data-lat={c.lat} data-lon={c.lon} hidden={!members.some((m) => isShown(m.id))}
             data-addrs={JSON.stringify(members.map((m) => ({ tags: m.tags, text: fold(`${group.name} ${m.name} ${m.address} ${m.quartier ?? ''}`), visited: visited.has(m.id), lat: m.lat, lon: m.lon })))}>
-          <CafeCard cafe={{ ...c, name: group.name, tags: [...new Set(members.flatMap((m) => m.tags))] }} href={`/${lang}/${c.countrySlug}/${c.citySlug}/${c.slug}/`} variant="grid"
+          <CafeCard cafe={{ ...c, name: group.name, tags: [...new Set(members.flatMap((m) => m.tags))] }} href={`/${lang}/${c.countrySlug}/${c.citySlug}/${c.slug}/`} variant="grid" priority={i < 3}
             group={{ count: members.length, visited: user ? visitedCount(members, visited) : null, matching: members.filter((m) => isShown(m.id)).length }} />
         </li>
       ) : (
         <li data-slug={c.slug} data-tags={c.tags.join(' ')} data-visited={visited.has(c.id) ? '1' : '0'}
             data-text={fold(`${c.name} ${c.address} ${c.quartier ?? ''}`)} data-lat={c.lat} data-lon={c.lon} hidden={!isShown(c.id)}>
-          <CafeCard cafe={c} href={`/${lang}/${c.countrySlug}/${c.citySlug}/${c.slug}/`} status={statuses.get(c.id)} variant="grid" />
+          <CafeCard cafe={c} href={`/${lang}/${c.countrySlug}/${c.citySlug}/${c.slug}/`} status={statuses.get(c.id)} variant="grid" priority={i < 3} />
         </li>
       ); })}
     </ol>
