@@ -13,15 +13,16 @@ describe('visit-stamps (matrices V8)', () => {
     expect(b.tilt).toBe(a.tilt);
   });
 
-  it('correspondance stable avec les 6 cadres V7 (hash % 6 inchangé)', () => {
-    const old = ['oval', 'ticket', 'arch', 'square', 'flag', 'capsule'];
-    const now = { oval: 'oval', ticket: 'ticket', arch: 'arch', square: 'box', flag: 'flag', capsule: 'roundrect' } as Record<string, string>;
-    for (let i = 0; i < 60; i++) {
+  it('les 10 matrices sortent, dans un ordre figé', () => {
+    const order = ['oval', 'ticket', 'arch', 'box', 'flag', 'roundrect', 'lozenge', 'postmark', 'octagon', 'circular'];
+    const seen = new Set<string>();
+    for (let i = 0; i < 200; i++) {
       const s = getStamp({ visitId: `v-${i}`, localDate: '2026-12-20' });
-      expect(s.matrix).toBe(now[old[stableHash(`v-${i}`) % 6]]);
+      expect(s.matrix).toBe(order[stableHash(`v-${i}`) % 10]);
       expect(Math.abs(s.tilt)).toBeLessThanOrEqual(6);
-      expect(STAMP_MATRICES).toContain(s.matrix);
+      seen.add(s.matrix);
     }
+    expect(seen.size).toBe(10);
   });
 
   it('URL : date locale du passage, mois pour un souvenir au mois, x si inconnue', () => {

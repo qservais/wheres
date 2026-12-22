@@ -54,6 +54,7 @@ export function renderStamp(templates: StampTemplate[], o: { templateId: string;
   const fit = (text: string, y: number, size: number, weight: number, tracking: number, max = t.slots.maxWidth) =>
     `<text x="180" y="${y}" text-anchor="middle" font-family="${face}" font-weight="${weight}" font-size="${size}" letter-spacing="${tracking}"${text.length * size * 0.69 > max ? ` textLength="${max}" lengthAdjust="spacingAndGlyphs"` : ''}>${xml(text)}</text>`;
   const big = t.id === 'circular';
-  const group = t.frame + fit(title, t.slots.top, 13, 700, 1.8) + fit(day, t.slots.day, big ? 34 : 43, 800, 0.5) + fit(year, t.slots.year, big ? 27 : 33, 800, 1) + fit('WHERE’S COFFEE?', t.slots.bottom, 12, 700, 1.6);
+  const dateMax = big ? 124 : t.id === 'postmark' ? 180 : t.slots.maxWidth; // rond et timbre : la date reste à l'intérieur du cadre
+  const group = t.frame + fit(title, t.slots.top, big ? 11 : 13, 700, big ? 0.6 : 1.8, big ? 98 : undefined) + fit(day, t.slots.day, big ? 34 : 43, 800, 0.5, dateMax) + fit(year, t.slots.year, big ? 27 : 33, 800, 1, dateMax) + fit('WHERE’S COFFEE?', t.slots.bottom, 12, 700, 1.6);
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 212" role="img" aria-label="${xml(`${day} ${year}`)}"><defs>${t.mask.replaceAll('__MASK__', maskId)}</defs><g transform="rotate(${o.rotation ?? t.rotation} 180 106)" color="${color}" fill="${color}" mask="url(#${maskId})">${group}</g></svg>`;
 }

@@ -2,17 +2,21 @@
 // Matrice choisie par hash stable de l'id de visite (repli : id du café), jamais par nom, date, tri ou langue.
 // L'image vient de /api/stamp/<matrice>.<encre>.<date>.<langue>.svg (src/pages/api/stamp) : SVG mis en cache, pas d'inline répété.
 
-// Correspondance stable avec les 6 cadres V7 (même hash % 6, même ordre) : chaque ancien cadre a sa matrice V8.
-// Encre du cadre d'origine (index dans STAMP_INKS : 0 Tomate, 1 cobalt, 2 encre) ; l'ancien ticket vert passe à l'encre.
+// Les 10 matrices du kit, tirées par hash % 10. Ne plus changer ni l'ordre ni la longueur : cela redessinerait les cachets existants.
+// Encre : index dans STAMP_INKS (0 Tomate, 1 cobalt, 2 encre).
 const FRAMES = [
-  { id: 'oval', ink: 0, rotation: -5 }, // oval
-  { id: 'ticket', ink: 2, rotation: 3 }, // ticket
-  { id: 'arch', ink: 1, rotation: -2 }, // arch
-  { id: 'box', ink: 2, rotation: 4 }, // square
-  { id: 'flag', ink: 1, rotation: -3 }, // flag
-  { id: 'roundrect', ink: 0, rotation: 2 }, // capsule
+  { id: 'oval', ink: 0, rotation: -5 },
+  { id: 'ticket', ink: 2, rotation: 3 },
+  { id: 'arch', ink: 1, rotation: -2 },
+  { id: 'box', ink: 2, rotation: 4 },
+  { id: 'flag', ink: 1, rotation: -3 },
+  { id: 'roundrect', ink: 0, rotation: 2 },
+  { id: 'lozenge', ink: 1, rotation: -4 },
+  { id: 'postmark', ink: 2, rotation: 5 },
+  { id: 'octagon', ink: 0, rotation: -2 },
+  { id: 'circular', ink: 1, rotation: 3 },
 ] as const;
-export const STAMP_MATRICES: readonly string[] = ['oval', 'box', 'ticket', 'arch', 'lozenge', 'flag', 'postmark', 'roundrect', 'octagon', 'circular'];
+export const STAMP_MATRICES: readonly string[] = FRAMES.map((f) => f.id);
 
 export interface VisitStamp {
   /** URL du SVG (matrice, encre, date locale, langue). */
@@ -21,7 +25,7 @@ export interface VisitStamp {
   /** Valeur de `<time datetime>` ; null si la date est inconnue (pas d'attribut fictif). */
   dateTime: string | null;
   label: string;
-  /** Inclinaison posée par la page, en degrés (cadre V7 ± 1). */
+  /** Inclinaison posée par la page, en degrés (celle de la matrice ± 1). */
   tilt: number;
 }
 
