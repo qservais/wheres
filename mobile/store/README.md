@@ -17,6 +17,6 @@ Tout ce qu'il faut coller dans App Store Connect et la Google Play Console pour 
 3. Lancer `node mobile/store/verifier.mjs`, puis coller les textes de `fr/` et de `en/`.
 4. Lancer le site (`npm run dev`), puis `node mobile/store/captures.mjs`. Avec `PASSPORT_COOKIE` (le cookie de session d'un compte de test, comme pour les tests e2e), l'écran Passeport est inclus. Téléverser les images.
 5. Répondre aux questionnaires avec `confidentialite.md` et `revue-apple.md` (confidentialité, classification d'âge, catégorie, pays). Lire d'abord les points incertains de `confidentialite.md`.
-6. Préparer le compte de démonstration (`revue-apple.md`), coller les notes de revue, envoyer le build depuis la CI (`.github/workflows/mobile.yml`, prévue par le design) et soumettre.
+6. Préparer le compte de démonstration (`revue-apple.md`), coller les notes de revue, envoyer le build depuis la CI (`.github/workflows/mobile.yml`, mode d'emploi dans `mobile/README.md`) et soumettre.
 
 Une nouveauté du site arrive dans l'app sans repasser par ici. On ne revient à ce dossier que pour une nouvelle version native ou un changement de fiche.

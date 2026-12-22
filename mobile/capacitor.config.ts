@@ -39,6 +39,9 @@ const config: CapacitorConfig = {
     SystemBars: {
       // Le site déclare viewport-fit=cover : le dire d'entrée évite un saut de mise en page au lancement sur Android.
       initialViewportFitValueHint: 'cover',
+      // « LIGHT » = icônes sombres sur fond clair. Le site n'a pas de thème sombre : sans ceci, un téléphone en mode sombre
+      // affiche des icônes blanches sur le papier Crema (splash, page hors ligne, barre de navigation Android).
+      style: 'LIGHT',
     },
   },
 };

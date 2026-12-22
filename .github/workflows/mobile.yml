@@ -157,7 +157,7 @@ jobs:
         if: env.FUMEE == 'true'
         run: |
           # Un iPhone classique : les modèles pliants ont deux écrans et simctl refuse alors la capture sans --display.
-          UDID=$(xcrun simctl list devices available -j | node -e 'const d=JSON.parse(require("fs").readFileSync(0));console.log(Object.entries(d.devices).filter(([k])=>k.includes("iOS")).flatMap(([,v])=>v).filter((x)=>/^iPhone \\d+( Pro)?$/.test(x.name)).at(-1).udid)')
+          UDID=$(xcrun simctl list devices available -j | node -e 'const d=JSON.parse(require("fs").readFileSync(0));console.log(Object.entries(d.devices).filter(([k])=>k.includes("iOS")).flatMap(([,v])=>v).filter((x)=>/^iPhone \d+( Pro)?$/.test(x.name)).at(-1).udid)')
           xcrun simctl boot "$UDID"
           xcrun simctl bootstatus "$UDID" -b
           xcrun simctl install "$UDID" "$RUNNER_TEMP/dd/Build/Products/Debug-iphonesimulator/App.app"

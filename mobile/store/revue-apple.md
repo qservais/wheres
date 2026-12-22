@@ -48,13 +48,15 @@ Coordonnées de contact demandées par le même écran : ton nom, ton téléphon
 
 Apple teste avec un compte fourni. Ici la connexion passe par un code envoyé par e-mail, et le relecteur ne lit pas ta boîte. `src/auth/auth.ts` prévoit donc un compte de démonstration : une adresse qui reçoit toujours le même code, sans e-mail.
 
+**A. Avec le compte de démonstration (recommandé).**
+
 1. Choisis une adresse de démonstration dédiée sur ton domaine (jamais ton compte ni un compte avec un rôle) et un code à 6 chiffres.
 2. Range-les dans deux secrets du Worker, `DEMO_EMAIL` et `DEMO_CODE` (`wrangler secret put … --env production`), jamais dans le dépôt.
 3. Connecte-toi avec ce compte dans l'app ou sur le site, choisis un pseudo, puis consigne quelques visites depuis des fiches (« J'y suis allé ») pour que le passeport, la planche de stickers et le solde de woffees ne soient pas vides.
 4. Reporte l'adresse et le code dans les notes ci-dessus, et dans les champs « Nom d'utilisateur » et « Mot de passe » d'App Store Connect (mets le code dans le champ mot de passe).
 5. Après validation, change le code ou retire les deux secrets. Garde le compte pour les mises à jour suivantes.
 
-**B. Sans toucher au code.** Supprime la ligne « Demo account » des notes et laisse « You can also use any address of your own ». Le relecteur crée son compte avec son adresse. Apple refuse parfois ce cas (règle 2.1, compte de démonstration manquant) : prévois alors de passer à A.
+**B. Sans compte de démonstration.** Supprime la ligne « Demo account » des notes et laisse « You can also use any address of your own ». Le relecteur crée son compte avec son adresse. Apple refuse parfois ce cas (règle 2.1, compte de démonstration manquant) : prévois alors de passer à A.
 
 Google Play pose la même question (« Accès aux applications ») : mêmes identifiants, mêmes instructions.
 
@@ -102,5 +104,8 @@ Le contenu se limite à Liège et l'interface est en français (`src/lib/i18n.ts
 5. **1.2, contenu généré par les utilisateurs.** Le signalement et le masquage existent (`src/domain/reviews.ts`), le contact aussi. Je n'ai pas trouvé de moyen pour un membre de bloquer un autre membre, ni de script pour suspendre un compte abusif (`scripts/ops/`). Apple le demande parfois.
 6. **2.3, fiche et app dans des langues différentes.** La fiche anglaise annonce une app en français. C'est dit dans la description et dans les notes. Si Apple tique, retire la localisation anglaise.
 7. **4.8, connexion tierce.** Le bouton Google doit rester masqué dans l'app (`src/pages/[lang]/connexion.astro`, variable `inApp`). S'il apparaît, « Sign in with Apple » devient obligatoire.
-8. **5.1.1, politique de confidentialité.** Elle ne mentionne ni l'app ni le code à 6 chiffres. Voir `confidentialite.md`, point 4.
+8. **5.1.1, politique de confidentialité.** Corrigé : elle a une section « Application mobile ». Voir `confidentialite.md`, point 4.
 9. **Statut de commerçant (DSA, Union européenne).** Les deux stores demandent si tu es commerçant. Le site se dit « personnel et non commercial » (mentions légales), mais la boutique relaie des offres de cafés. À toi de trancher : en commerçant, ton adresse et ton téléphone s'affichent sur la fiche.
+10. **1.2, conditions d'utilisation.** `src/pages/[lang]/conditions.astro` ne dit pas que les contenus injurieux et les comptes abusifs ne sont pas tolérés, ni en combien de temps un signalement est traité (Apple attend 24 heures), et décrit encore la connexion « avec Google ou par un lien », sans le code à 6 chiffres. Avec le point 5, c'est ce qu'Apple réclame le plus souvent pour une app avec des avis.
+11. **Revue sur iPad.** L'app est réservée à l'iPhone (`TARGETED_DEVICE_FAMILY = 1`), mais Apple la teste souvent sur un iPad, en mode iPhone agrandi. À essayer une fois sur TestFlight : connexion, scanner, carte.
+12. **Captures sans le Passeport.** `captures/` n'a pas l'écran Passeport (il faut `PASSPORT_COOKIE`, voir `README.md`). C'est l'écran qui distingue l'app d'un site : à refaire avec lui avant de soumettre.
