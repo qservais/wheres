@@ -48,6 +48,32 @@ test.describe('pages publiques', () => {
     await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
   });
 
+  test('guide Liège : title et sous-titre datés par la base, liens vers chaque page, prix relevés, FAQ, méthode au tutoiement', async ({ page }) => {
+    await page.goto('/fr/belgique/liege/');
+    await expect(page).toHaveTitle(/^Cafés et coffee shops à Liège : les 37 meilleures adresses \(\d{4}\)/);
+    await expect(page.locator('.byline')).toHaveText(/^37 coffee shops et cafés de spécialité, vérifiés (en|entre) \S+ \d{4}/);
+    // Chaque rubrique mène à sa page (plus seulement à une ancre), et le bloc « Selon l'envie » liste toutes les pages thématiques.
+    await expect(page.locator('#brunch .band-more')).toHaveAttribute('href', '/fr/belgique/liege/cafes/brunch/');
+    const themes = await page.locator('.themes a').evaluateAll((as) => as.map((a) => a.getAttribute('href')!));
+    expect(themes).toContain('/fr/belgique/liege/cafes/ouvert-dimanche/');
+    expect(themes).toContain('/fr/belgique/liege/cafes/gare-guillemins/');
+    for (const href of themes) expect((await page.request.get(href)).status(), href).toBe(200);
+    // Prix : une ligne par carte relevée, datée, avec le lien vers la source.
+    const rows = page.locator('.prices tbody tr');
+    expect(await rows.count()).toBeGreaterThan(0);
+    await expect(rows.first().locator('td').last().locator('a')).toHaveText(/^\d\d\/\d\d\/\d{4}$/);
+    await expect(rows.first().locator('td').last().locator('a')).toHaveAttribute('href', /^https:\/\//);
+    await expect(page.getByRole('heading', { name: 'Combien coûte un espresso à Liège ?' })).toBeVisible();
+    await expect(page.locator('.faq')).toContainText(/Horaires vérifiés pour \d+\sdes 37\scafés du guide/);
+    await expect(page.getByRole('heading', { name: 'Comment on a choisi' })).toBeVisible();
+    await expect(page.locator('.method')).toContainText('vérifie avant de te déplacer');
+    const ld = (await page.locator('script[type="application/ld+json"]').allTextContents()).join();
+    expect(ld).toContain('"datePublished":"2026-12-20T00:00:00.000Z"');
+    expect(ld).toContain('"FAQPage"');
+    expect(ld).not.toContain('/#brunch');
+    expect(await page.locator('main').innerText()).not.toMatch(/—|vérifiez|Écrivez/);
+  });
+
   test('fiche : pas de ligne téléphone vide, crédits photo, sources repliées, like', async ({ page }) => {
     await page.goto('/fr/belgique/liege/utamu-coffee-n-pastries/');
     await expect(page.getByRole('heading', { level: 1 })).toHaveText("UTAMU Coffee'n Pastries");

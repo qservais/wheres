@@ -53,7 +53,7 @@ export function menuPrices(menu: CafeMenu): (number | null)[] {
   const items = menu.sections.flatMap((s) => s.items).filter((it) => it.price != null);
   return DRINK_RE.map((re) => items.find((it) => re.test(fold(it.name.split(' — ')[0])))?.price ?? null);
 }
-const frDate = (iso: string) => iso.split('-').reverse().join('/');
+export const frDate = (iso: string) => iso.split('-').reverse().join('/');
 
 // Textes : {n} = nombre de cafés, {v} = ville. Toujours au pluriel (jamais de page sous 3 cafés).
 const TAG_THEMES = [
@@ -123,7 +123,7 @@ export function cityPages<T extends ThemeCafe>(city: CityCtx, cafes: T[], hours:
   const drafts = [
     ...tagThemes,
     {
-      ...SUNDAY_THEME, kind: 'cafes' as const, extra: `${cov.label} Un café absent de cette liste n’est pas forcément fermé le dimanche.`,
+      ...SUNDAY_THEME, kind: 'cafes' as const, lead: `${SUNDAY_THEME.lead} ${cov.label}`, extra: 'Un café absent de cette liste n’est pas forcément fermé le dimanche.',
       cafes: sunday.map((cafe) => ({ cafe, note: `Dimanche : ${day(cafe.id, SUNDAY)}` })).sort((a, b) => slots(a.cafe.id, SUNDAY)[0].opens.localeCompare(slots(b.cafe.id, SUNDAY)[0].opens)),
     },
     ...landmarks,
@@ -164,7 +164,7 @@ export function cityFaq(city: CityCtx, cafes: ThemeCafe[], pages: ThemePage[], m
   return [
     { q: `Combien de coffee shops compte le guide à ${city.name} ?`, a: `${cafes.length} adresses, vérifiées ${verifiedLabel(city.verified)}.` },
     ...['torrefacteurs', 'brunch', SUNDAY_THEME.slug].flatMap((slug) => pages.filter((p) => p.kind === 'cafes' && p.slug === slug))
-      .map((p) => ({ q: p.q, a: p.slug === SUNDAY_THEME.slug ? p.intro : p.lead, links: [{ name: p.h1, path: p.path }, ...p.cafes.map((x) => ({ name: x.cafe.name, path: `${x.cafe.slug}/` }))] })),
+      .map((p) => ({ q: p.q, a: p.lead, links: [{ name: p.h1, path: p.path }, ...p.cafes.map((x) => ({ name: x.cafe.name, path: `${x.cafe.slug}/` }))] })),
     { q: `Dans quels quartiers de ${city.name} sont les cafés ?`, a: counts(cafes.map((c) => c.quartier)), links: pages.filter((p) => p.kind === 'quartier').map((p) => ({ name: p.h1, path: p.path })) },
     ...(espresso.length ? [{
       q: `Combien coûte un espresso à ${city.name} ?`,

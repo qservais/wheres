@@ -81,7 +81,8 @@ describe('couverture des horaires', () => {
     expect(find(cityPages(city, cafes, hours), 'cafes/ouvert-dimanche/')).toBeUndefined();
     const page = find(cityPages(city, cafes, [...hours, hour('b', 6, '11:00')]), 'cafes/ouvert-dimanche/')!;
     expect(page.cafes.map((x) => x.cafe.id)).toEqual(['a', 'd', 'b']);
-    expect(page.intro).toContain('Horaires vérifiés pour 3 des 5 cafés du guide, en décembre 2026.');
+    expect(page.lead).toBe('3 cafés du guide ouvrent le dimanche à Liège. Horaires vérifiés pour 3 des 5 cafés du guide, en décembre 2026.');
+    expect(page.intro).toBe(`${page.lead} Un café absent de cette liste n’est pas forcément fermé le dimanche. Fiches vérifiées en décembre 2026.`);
   });
 
   it('brunch : horaires du week-end seulement quand ils sont en base, « fermé » si le jour manque', () => {
