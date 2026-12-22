@@ -47,8 +47,8 @@ test('API : /api/cafes.json filtre et trie par distance', async ({ request }) =>
 
 test('recherche nom + adresse, 0 résultat, « Effacer les filtres »', async ({ page }) => {
   await page.goto('/fr/explore/');
-  const search = page.getByRole('searchbox', { name: 'Chercher un café ou une rue' });
-  await expect(search).toHaveAttribute('placeholder', 'Un café, une rue…');
+  const search = page.getByRole('combobox', { name: 'Chercher un café, une rue ou un quartier' });
+  await expect(search).toHaveAttribute('placeholder', 'Un café, une rue, un quartier…');
   await search.fill('hors-chateau');
   await expect.poll(() => visible(page).count()).toBeLessThan(34);
   for (const a of await visible(page).evaluateAll(addrsOf)) expect(a.some((x) => x.text.includes('hors-chateau'))).toBe(true);

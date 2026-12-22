@@ -7,7 +7,8 @@ import GoThere from '../../components/GoThere.astro';
 import Icon from '../../components/Icon.astro';
 import Filters from '../../components/Filters.astro';
 import { getDb } from '../../db/client';
-import { fold, listPublishedCafes, photoUrl, visitedCafeIds } from '../../domain/cafes';
+import { fold, listCities, listPublishedCafes, photoUrl, visitedCafeIds } from '../../domain/cafes';
+import { toSuggestData } from '../../lib/search-suggest';
 import { readFilters, toggledUrl } from '../../lib/explore-filters';
 import { isPublishedLang } from '../../lib/i18n';
 import { jsonLdBreadcrumb } from '../../lib/seo';
@@ -20,13 +21,14 @@ if (toggled) return Astro.redirect(toggled, 303);
 const { q, tags, unvisited: wantsUnvisited } = readFilters(Astro.url.searchParams);
 const user = Astro.locals.user;
 const unvisited = Boolean(user) && wantsUnvisited;
-const [all, visited] = await Promise.all([
+const [all, visited, cities] = await Promise.all([
   listPublishedCafes(db),
   user ? visitedCafeIds(db, user.id) : Promise.resolve(new Set<string>()),
+  listCities(db),
 ]);
 Astro.response.headers.set('Cache-Control', user ? 'private, no-store' : 'public, s-maxage=300');
 const available = new Set(all.flatMap((c) => c.tags));
-const isShown = (c: (typeof all)[number]) => tags.every((t) => c.tags.includes(t)) && (!unvisited || !visited.has(c.id)) && (!q || fold(`${c.name} ${c.address}`).includes(fold(q)));
+const isShown = (c: (typeof all)[number]) => tags.every((t) => c.tags.includes(t)) && (!unvisited || !visited.has(c.id)) && (!q || fold(`${c.name} ${c.address} ${c.quartier ?? ''}`).includes(fold(q)));
 const shownN = all.filter(isShown).length;
 const canonical = new URL(`/${lang}/carte/`, Astro.site).href;
 ---
@@ -44,11 +46,11 @@ const canonical = new URL(`/${lang}/carte/`, Astro.site).href;
         <h1>La carte des cafés</h1>
         <p class="count" data-count aria-live="polite">{shownN} café{shownN > 1 ? 's' : ''}</p>
       </div>
-      <Filters action={`/${lang}/carte/`} q={q} tags={tags} unvisited={unvisited} showUnvisited={Boolean(user)} available={available} idPrefix="carte" />
+      <Filters action={`/${lang}/carte/`} q={q} tags={tags} unvisited={unvisited} showUnvisited={Boolean(user)} available={available} idPrefix="carte" suggest={toSuggestData(all, cities, lang)} />
 
       <ol class="ribbon" role="list" data-ribbon aria-label="Cafés">
         {all.map((c) => (
-          <li data-slug={c.slug} data-lat={c.lat} data-lon={c.lon} data-tags={c.tags.join(' ')} data-text={fold(`${c.name} ${c.address}`)}
+          <li data-slug={c.slug} data-lat={c.lat} data-lon={c.lon} data-tags={c.tags.join(' ')} data-text={fold(`${c.name} ${c.address} ${c.quartier ?? ''}`)}
               data-visited={visited.has(c.id) ? '1' : '0'} hidden={!isShown(c)}>
             <article class="cc" data-card>
               {c.photo
@@ -95,23 +97,25 @@ const canonical = new URL(`/${lang}/carte/`, Astro.site).href;
   .panel { display: contents; }
   .panel-head { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
   .panel :global(.filters) { position: absolute; z-index: 2; top: var(--s-2); left: 0; right: 0; gap: var(--s-1); --gutter: var(--s-3); }
-  .panel :global(.filters .bar) { display: none; }
+  /* Recherche puis filtres ; --ui-h = hauteur de ce bloc, sous lequel se posent les boutons de la carte. */
+  .carte { --ui-h: 112px; }
+  .panel :global(.filters .bar) { margin-inline: var(--s-3); }
   .panel :global(.filters .chips-wrap) { margin-inline: 0; }
   .panel :global(.filters .chips-wrap[data-more]::after) { background: linear-gradient(to right, transparent, var(--paper-hi) 70%); }
   .panel :global(.filters .active) { justify-self: start; margin-left: var(--s-3); padding-left: var(--s-3); border: var(--rule); background: var(--paper-hi); }
 
   .near {
-    position: absolute; z-index: 2; top: calc(var(--s-2) + 56px); right: var(--s-3); display: grid; place-items: center;
+    position: absolute; z-index: 2; top: calc(var(--s-2) + var(--ui-h)); right: var(--s-3); display: grid; place-items: center;
     width: 48px; height: 48px; padding: 0; border: 2px solid var(--cobalt); border-radius: 50%; background: var(--paper-hi); color: var(--cobalt); cursor: pointer;
   }
   .near[aria-busy='true'] { background: var(--miel); }
   .near:active { scale: .94; }
-  .hint { position: absolute; z-index: 2; top: calc(var(--s-2) + 56px); left: var(--s-3); right: calc(var(--s-3) + 60px); margin: 0; padding: var(--s-2) var(--s-3); border: 2px solid var(--cobalt); border-radius: 12px; background: var(--paper-hi); font-size: var(--fs-sm); }
+  .hint { position: absolute; z-index: 2; top: calc(var(--s-2) + var(--ui-h)); left: var(--s-3); right: calc(var(--s-3) + 60px); margin: 0; padding: var(--s-2) var(--s-3); border: 2px solid var(--cobalt); border-radius: 12px; background: var(--paper-hi); font-size: var(--fs-sm); }
   .hint:empty { display: none; }
-  .fit { position: absolute; z-index: 2; top: calc(var(--s-2) + 112px); right: var(--s-3); min-height: var(--tap); padding: 0 var(--s-3); border: 2px solid var(--cobalt); border-radius: 999px; background: var(--paper-hi); color: var(--cobalt); font: 700 var(--fs-sm)/1 var(--font-ui); cursor: pointer; }
+  .fit { position: absolute; z-index: 2; top: calc(var(--s-2) + var(--ui-h) + 56px); right: var(--s-3); min-height: var(--tap); padding: 0 var(--s-3); border: 2px solid var(--cobalt); border-radius: 999px; background: var(--paper-hi); color: var(--cobalt); font: 700 var(--fs-sm)/1 var(--font-ui); cursor: pointer; }
   .fit[hidden] { display: none; }
   /* Mobile : message en haut, au-dessus du ruban qui couvre le bas. */
-  .status { align-content: start; padding-top: 128px; }
+  .status { align-content: start; padding-top: calc(var(--ui-h) + 72px); }
   .status button { margin-top: var(--s-3); min-height: var(--tap); padding: 0 var(--s-4); border: 2px solid var(--cobalt); border-radius: 999px; background: var(--paper-hi); color: var(--cobalt); font-weight: 700; cursor: pointer; }
 
   /* Ruban au-dessus de la barre flottante (60 px + 12 px de marge). */
@@ -141,7 +145,7 @@ const canonical = new URL(`/${lang}/carte/`, Astro.site).href;
   .clear-all { display: inline-flex; align-items: center; min-height: var(--tap); font-weight: 700; }
 
   .map :global(.maplibregl-canvas) { outline: none; }
-  .map :global(.maplibregl-ctrl-top-left) { top: 56px; }
+  .map :global(.maplibregl-ctrl-top-left) { top: var(--ui-h); }
   .map :global(.maplibregl-ctrl-attrib) { font: 11px/1.4 var(--font-ui); background: color-mix(in oklab, var(--paper) 90%, transparent); }
   .map :global(.maplibregl-ctrl-attrib a) { color: var(--cobalt); }
   .map :global(.wc-me) { width: 18px; height: 18px; border-radius: 50%; background: var(--cobalt); box-shadow: 0 0 0 4px var(--paper-hi), 0 0 0 10px color-mix(in oklab, var(--cobalt) 20%, transparent); }
@@ -154,8 +158,8 @@ const canonical = new URL(`/${lang}/carte/`, Astro.site).href;
     .panel-head { position: static; width: auto; height: auto; overflow: visible; clip: auto; white-space: normal; display: flex; align-items: baseline; justify-content: space-between; gap: var(--s-3); padding: var(--s-4) var(--s-4) 0; }
     .panel-head h1 { margin: 0; font-size: 1.75rem; line-height: 1; }
     .count { margin: 0; font-weight: 700; font-size: var(--fs-sm); white-space: nowrap; }
-    .panel :global(.filters) { position: static; padding: var(--s-3) var(--s-4); gap: var(--s-3); border-bottom: var(--rule); }
-    .panel :global(.filters .bar) { display: flex; }
+    .panel :global(.filters) { position: relative; z-index: 3; padding: var(--s-3) var(--s-4); gap: var(--s-3); border-bottom: var(--rule); }
+    .panel :global(.filters .bar) { display: flex; margin-inline: 0; }
     .panel :global(.filters .chip) { min-height: var(--tap); padding-inline: var(--s-2); font-size: var(--fs-xs); }
     .panel :global(.filters .active) { margin-left: 0; padding-left: 0; border: 0; background: none; }
     .ribbon { position: static; flex: 1; min-height: 0; flex-direction: column; gap: 0; padding: 0; overflow-x: hidden; overflow-y: auto; scroll-snap-type: none; overscroll-behavior: contain; scrollbar-width: thin; }
@@ -290,7 +294,7 @@ const canonical = new URL(`/${lang}/carte/`, Astro.site).href;
       // Crédits repliés dès le départ (le ⓘ les rouvre) : déplié, le bandeau masque la carte sous les pastilles.
       map.once('idle', () => mapEl.querySelector('.maplibregl-ctrl-attrib')?.classList.remove('maplibregl-compact-show'));
       // Mobile : le ruban et la barre couvrent le bas, le « centre » utile de la carte est au-dessus.
-      const pad = () => map!.setPadding(desktop.matches ? { top: 0, bottom: 0, left: 0, right: 0 } : { top: 56, bottom: Math.max(0, mapEl.getBoundingClientRect().bottom - ribbon.getBoundingClientRect().top), left: 0, right: 0 });
+      const pad = () => map!.setPadding(desktop.matches ? { top: 0, bottom: 0, left: 0, right: 0 } : { top: 112, bottom: Math.max(0, mapEl.getBoundingClientRect().bottom - ribbon.getBoundingClientRect().top), left: 0, right: 0 });
       pad();
       desktop.addEventListener('change', pad);
       // Retour depuis une fiche : même cadrage et même café choisi qu'au départ.

@@ -20,4 +20,11 @@ describe('backLabel', () => {
     expect(backLabel('https://wheres.coffee.evil.test/fr/explore/', here, city)).toBeNull();
     expect(backLabel('https://wheres.coffee/fr/belgique/liege/balio-cafe/revendiquer/', here, city)).toBeNull();
   });
+  it('sous-pages du carnet : provenance journal / fiche café, repli page parente', () => {
+    const journal = 'https://wheres.coffee/fr/passport/journal/';
+    const parent = { path: '/fr/passport/', name: 'Passeport' };
+    expect(backLabel('https://wheres.coffee/fr/passport/', journal, parent)).toBe('Passeport');
+    expect(backLabel('https://wheres.coffee/fr/belgique/liege/balio-cafe/', journal, parent)).toBe('Café');
+    expect(backLabel('https://wheres.coffee/fr/passport/journal/', 'https://wheres.coffee/fr/passport/planche/', parent)).toBe('Journal');
+  });
 });

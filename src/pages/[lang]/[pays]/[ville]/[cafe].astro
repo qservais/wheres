@@ -8,6 +8,7 @@ import AttrChip from '../../../../components/AttrChip.astro';
 import CafeActions from '../../../../components/CafeActions.astro';
 import CafeBadge from '../../../../components/CafeBadge.astro';
 import CafeCard from '../../../../components/CafeCard.astro';
+import CafeGallery from '../../../../components/CafeGallery.astro';
 import CafeFacts from '../../../../components/CafeFacts.astro';
 import ClaimLink from '../../../../components/ClaimLink.astro';
 import ContextBack from '../../../../components/ContextBack.astro';
@@ -85,19 +86,7 @@ const cited = edito ? cafe.specialties.find((s) => { const k = s.toLocaleLowerCa
     <div class="layout">
       <div class="intro">
         {cafe.photos.length > 0 ? (
-          <section class="gallery" aria-label={cafe.photos.length > 1 ? `Photos de ${cafe.name}, faites défiler` : `Photo de ${cafe.name}`}>
-            <ul class="slides" role="list" data-elastic tabindex={cafe.photos.length > 1 ? 0 : undefined}>
-              {cafe.photos.map((ph, i) => (
-                <li>
-                  <figure data-photo>
-                    <img src={photoUrl(ph)} alt={ph.alt} width="1200" height="1500" decoding="async"
-                      loading={i === 0 ? 'eager' : 'lazy'} fetchpriority={i === 0 ? 'high' : undefined} />
-                    {cafe.photos.length > 1 && <span class="count" aria-hidden="true">{i + 1}/{cafe.photos.length}</span>}
-                  </figure>
-                </li>
-              ))}
-            </ul>
-          </section>
+          <CafeGallery photos={cafe.photos} name={cafe.name} />
         ) : (
           <figure class="no-photo">
             <img src={`/brand/fallback/${fallback}.svg`} alt="" width="480" height="184" />
@@ -124,8 +113,10 @@ const cited = edito ? cafe.specialties.find((s) => { const k = s.toLocaleLowerCa
                   <a href={`${cityPath}${a.slug}/`} aria-current={here ? 'page' : undefined} class:list={['addr-card', { here }]}>
                     <span class="a-name">{splitCafeName(a.name).branch ?? a.address}</span>
                     {splitCafeName(a.name).branch && <span class="a-addr">{a.address}</span>}
-                    {seen && <span class:list={['a-state', { done }]}>{done ? 'Visitée' : 'À découvrir'}</span>}
-                    {here && <span class="a-here">Tu es ici</span>}
+                    <span class="a-foot">
+                      {seen && <span class:list={['a-state', { done }]}>{done ? 'Visitée' : 'À découvrir'}</span>}
+                      {here && <span class="a-here"><Icon name="check" size={14} />Adresse sélectionnée</span>}
+                    </span>
                   </a>
                 </li>
               ); })}
@@ -137,7 +128,7 @@ const cited = edito ? cafe.specialties.find((s) => { const k = s.toLocaleLowerCa
       </div>
 
       <aside class="side" aria-label="Ma visite et infos pratiques" data-side>
-        <CafeActions cafeId={cafe.id} cafeSlug={cafe.slug} next={path} city={{ slug: city.slug, name: city.nameFr, country: city.countryName }} progress={progress} go={{ id: goId, lat: cafe.lat, lon: cafe.lon, name: cafe.name }} place={{ quartier: cafe.quartier, tags: cafe.tags }} />
+        <CafeActions back={{ path: cityPath, name: city.nameFr }} cafeId={cafe.id} cafeSlug={cafe.slug} next={path} city={{ slug: city.slug, name: city.nameFr, country: city.countryName }} progress={progress} go={{ id: goId, lat: cafe.lat, lon: cafe.lon, name: cafe.name }} place={{ quartier: cafe.quartier, tags: cafe.tags }} />
         <section class="infos" aria-labelledby="infos">
           <SectionLabel id="infos" text="Infos pratiques" />
           <CafeFacts cafe={cafe} goId={goId} />
@@ -175,7 +166,7 @@ const cited = edito ? cafe.specialties.find((s) => { const k = s.toLocaleLowerCa
             <SectionLabel id="near" text="Autour de ce café" />
             <ul>
               {links.nearby.map(({ cafe: c, meters: d }) => (
-                <li><span class="away">{meters(d)}</span><CafeCard cafe={c} href={`${cityPath}${c.slug}/`} /></li>
+                <li><span class="away"><Icon name="route" size={14} />{meters(d)}</span><CafeCard cafe={c} href={`${cityPath}${c.slug}/`} /></li>
               ))}
             </ul>
             {links.spirit.length === 0 && <a class="more" href={cityPath}>Tous les cafés de {city.nameFr}</a>}
@@ -187,7 +178,7 @@ const cited = edito ? cafe.specialties.find((s) => { const k = s.toLocaleLowerCa
             <SectionLabel id="spirit" text="Dans le même esprit" />
             <ul>
               {links.spirit.map(({ cafe: c, envies }) => (
-                <li><span class="away">{tagLabel(envies[0].tag)}</span><CafeCard cafe={c} href={`${cityPath}${c.slug}/`} /></li>
+                <li><span class="away"><Icon name="medal" size={14} />{tagLabel(envies[0].tag)}</span><CafeCard cafe={c} href={`${cityPath}${c.slug}/`} /></li>
               ))}
             </ul>
             <a class="more" href={cityPath}>Tous les cafés de {city.nameFr}</a>
@@ -213,7 +204,7 @@ const cited = edito ? cafe.specialties.find((s) => { const k = s.toLocaleLowerCa
 <script>
   // Photo en erreur de chargement (≠ café sans photo) : on garde la place, l'illustration et un mot « pour le moment ».
   for (const img of document.querySelectorAll<HTMLImageElement>('[data-photo] img')) {
-    const broken = () => img.parentElement!.classList.add('is-broken');
+    const broken = () => img.closest('[data-photo]')!.classList.add('is-broken');
     if (img.complete && img.naturalWidth === 0) broken();
     else img.addEventListener('error', broken, { once: true });
   }
@@ -238,26 +229,8 @@ const cited = edito ? cafe.specialties.find((s) => { const k = s.toLocaleLowerCa
     width: min(100% - 2 * var(--gutter), 46rem); margin-inline: auto;
   }
   .back-row { padding-block: var(--s-3); }
-
-  /* Fond papier à peine teinté : sur réseau lent, la place réservée ne flashe pas en aplat cobalt. */
-  .gallery { background: var(--cream-deep); }
-  .slides {
-    list-style: none; margin: 0; padding: 0; display: flex; gap: 1px;
-    overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; overscroll-behavior-x: none;
-  }
-  .slides::-webkit-scrollbar { display: none; }
-  .slides:focus-visible { outline-offset: -3px; }
-  .slides li { flex: none; width: 100%; scroll-snap-align: start; }
-  .slides li:not(:only-child) { width: 88%; }
-  .slides li:last-child:not(:only-child) { width: 100%; }
-  figure { margin: 0; position: relative; }
-  /* Boîte fixée avant chargement (ratio + plafond) : rien ne bouge quand l'image arrive. Pas d'animation d'entrée. */
-  [data-photo] { background: var(--cream-deep); }
-  [data-photo] img { display: block; width: 100%; height: auto; aspect-ratio: 4 / 5; max-height: 50svh; object-fit: cover; object-position: center; }
-  [data-photo].is-broken { background: var(--paper) url('/brand/fallback/cafe-crema.svg') center / min(100%, 480px) auto no-repeat; }
-  [data-photo].is-broken img { visibility: hidden; }
-  [data-photo].is-broken::after { content: 'Photo indisponible pour le moment'; position: absolute; left: var(--s-3); bottom: var(--s-3); font-size: var(--fs-xs); color: var(--muted); }
-  .count { position: absolute; top: var(--s-3); right: var(--s-3); padding: 4px 8px; background: var(--paper); color: var(--ink); font: 700 var(--fs-xs)/1 var(--font-ui); font-variant-numeric: tabular-nums; }
+  /* Mobile et tablette : le retour vit dans la barre du bas (CafeActions) ; le lien du haut ne sert qu'au desktop. */
+  @media (max-width: 63.99rem) { .back-row { display: none; } }
 
   .no-photo { width: min(100% - 2 * var(--gutter), 46rem); margin-inline: auto; }
   .no-photo img { display: block; width: 100%; height: auto; aspect-ratio: 480 / 184; max-height: 160px; object-fit: contain; object-position: left center; }
@@ -275,16 +248,21 @@ const cited = edito ? cafe.specialties.find((s) => { const k = s.toLocaleLowerCa
   .group-line { grid-column: 1 / -1; margin: var(--s-2) 0 0; font-size: var(--fs-sm); }
   .addresses { margin-top: var(--s-5); }
   .addresses ul { list-style: none; margin: var(--s-2) 0 0; padding: 0; display: grid; gap: var(--s-2); grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr)); }
-  .addr-card { display: grid; gap: 2px; min-height: var(--tap); padding: var(--s-3); border: var(--rule); background: var(--paper); color: var(--ink); text-decoration: none; }
-  .addr-card.here { background: var(--paper-hi); box-shadow: inset 4px 0 0 var(--cobalt); }
+  .addresses li { display: flex; }
+  /* Cartes de même hauteur par rangée ; même contour partout, l'accent de l'adresse active est à l'intérieur. */
+  .addr-card { flex: 1; display: grid; grid-template-rows: auto auto 1fr; gap: 2px; min-height: var(--tap); padding: var(--s-3); border: var(--rule); background: var(--paper); color: var(--ink); text-decoration: none; }
+  .addr-card.here { background: var(--paper-hi); box-shadow: inset 4px 0 0 var(--cobalt); padding-left: calc(var(--s-3) + 4px); }
+  .a-foot { align-self: end; display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-2); min-height: 24px; margin-top: var(--s-1); }
   @media (hover: hover) { .addr-card:not(.here):hover { background: var(--miel); } }
   .a-name { font-weight: 700; }
   .a-addr { font-size: var(--fs-xs); color: var(--muted); }
-  .a-state, .a-here { justify-self: start; margin-top: var(--s-1); padding: 2px 8px; font-size: var(--fs-xs); font-weight: 700; background: var(--miel); }
+  .a-state, .a-here { padding: 2px 8px; font-size: var(--fs-xs); font-weight: 700; background: var(--miel); }
   .a-state.done { background: var(--ink); color: var(--paper); }
-  .a-here { background: none; padding: 0; }
+  .a-here { display: inline-flex; align-items: center; gap: 4px; background: none; padding: 0; }
   .badges { grid-column: 1 / -1; list-style: none; padding: 0; margin: var(--s-3) 0 0; display: flex; flex-wrap: wrap; gap: 5px; }
-  .tags { grid-column: 1 / -1; list-style: none; padding: 0; margin: var(--s-3) 0 0; display: flex; flex-wrap: wrap; gap: var(--s-2); }
+  /* Attributs : petite ligne pictogramme + texte sous l'adresse (plus de pastilles encadrées). */
+  .tags { grid-column: 1 / -1; list-style: none; padding: 0; margin: var(--s-2) 0 0; display: flex; flex-wrap: wrap; column-gap: var(--s-3); row-gap: 2px; }
+  .tags :global(.attr-chip) { border: 0; padding: 0; font-size: var(--fs-sm); }
 
   .banner { display: flex; gap: var(--s-2); align-items: flex-start; margin-top: var(--s-4); margin-bottom: 0; padding: var(--s-4); font-size: var(--fs-sm); background: var(--ink); color: var(--paper); }
 
@@ -293,6 +271,8 @@ const cited = edito ? cafe.specialties.find((s) => { const k = s.toLocaleLowerCa
 
   .content { padding-bottom: var(--s-7); }
   .editorial { margin-top: var(--s-7); padding: var(--s-6) max(var(--gutter), calc((100% - 46rem) / 2)); background: var(--praline); color: var(--ink); }
+  .editorial :global(h2) { margin: 0 0 16px; }
+  @media (min-width: 64rem) { .editorial :global(h2) { margin-bottom: 24px; } }
   .editorial p { margin: 0; font-size: 1.25rem; line-height: 1.5; max-width: 38rem; }
   .editorial .sign { margin-top: var(--s-4); font-size: var(--fs-sm); font-weight: 600; }
 
@@ -303,8 +283,9 @@ const cited = edito ? cafe.specialties.find((s) => { const k = s.toLocaleLowerCa
   .specs li > span:first-child::first-letter { text-transform: uppercase; }
 
   .nearby ul { list-style: none; padding: 0; margin: 0; border-top: var(--rule); }
-  .nearby li { position: relative; border-bottom: var(--rule); }
-  .away { position: absolute; z-index: 1; left: 0; bottom: 0; white-space: nowrap; /* bas de la vignette : ni sous le cœur, ni sur le tampon « Visité » */ padding: 4px 8px; background: var(--miel); color: var(--ink); font-size: var(--fs-xs); font-weight: 700; pointer-events: none; }
+  .nearby li { border-bottom: var(--rule); }
+  /* Distance ou envie : petite ligne au-dessus de la carte, plus de bandeau jaune posé sur la photo. */
+  .away { display: flex; align-items: center; gap: 4px; padding-top: var(--s-2); color: var(--ink); font-size: var(--fs-xs); font-weight: 700; }
   .more { display: flex; min-height: var(--tap); align-items: center; margin-top: var(--s-3); font-weight: 700; }
 
   .sources { margin-top: var(--s-7); border-top: var(--rule); }
@@ -327,10 +308,6 @@ const cited = edito ? cafe.specialties.find((s) => { const k = s.toLocaleLowerCa
     .side.is-sticky { position: sticky; top: calc(73px + var(--s-5)); } /* sous l'en-tête collant (73 px au desktop) */
     .head, .addresses, .banner, .side, .no-photo, .content > :global(*:not(.editorial, .nearby)), .content > .nearby > :global(*:not(ul)) { width: 100%; }
     .editorial { padding-inline: var(--s-6); }
-    .slides li, .slides li:not(:only-child), .slides li:last-child:not(:only-child) { width: 72%; }
-    .slides li:only-child { width: 100%; }
-    [data-photo] img { aspect-ratio: 4 / 3; max-height: 460px; }
-    .slides li:only-child img { aspect-ratio: 3 / 2; }
     .no-photo img { max-height: 180px; }
   }
 </style>

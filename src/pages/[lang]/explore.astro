@@ -14,6 +14,7 @@ import { cafeStatuses, isVisited, type CafeStatus } from '../../lib/cafe-status'
 import { readFilters, toggledUrl } from '../../lib/explore-filters';
 import { isPublishedLang } from '../../lib/i18n';
 import { jsonLdBreadcrumb } from '../../lib/seo';
+import { toSuggestData } from '../../lib/search-suggest';
 
 const { lang } = Astro.params;
 if (!isPublishedLang(lang)) return new Response(null, { status: 404 });
@@ -64,7 +65,7 @@ const mapHref = (() => { const u = new URLSearchParams(); for (const t of tags) 
 >
   <div class="explore wrap" data-explore data-lang={lang}>
     <header class="ex-head">
-      <Filters action={`/${lang}/explore/`} q={q} tags={tags} unvisited={unvisited} showUnvisited={Boolean(user)} available={available}>
+      <Filters action={`/${lang}/explore/`} q={q} tags={tags} unvisited={unvisited} showUnvisited={Boolean(user)} available={available} suggest={toSuggestData(all, cities, lang)}>
         <h1 slot="lead">Explorer</h1>
         <div slot="actions" class="actions">
           <a class="act" href={mapHref} data-to-map><Icon name="map" size={20} />Voir sur la carte</a>
@@ -88,19 +89,19 @@ const mapHref = (() => { const u = new URLSearchParams(); for (const t of tags) 
     <ol class="results" role="list" data-results>
       {brands.map(({ group, members }) => { const c = members[0]; return group && members.length > 1 ? (
         <li data-slug={c.slug} data-group={group.slug} data-lat={c.lat} data-lon={c.lon} hidden={!members.some((m) => isShown(m.id))}
-            data-addrs={JSON.stringify(members.map((m) => ({ tags: m.tags, text: fold(`${group.name} ${m.name} ${m.address}`), visited: visited.has(m.id), lat: m.lat, lon: m.lon })))}>
+            data-addrs={JSON.stringify(members.map((m) => ({ tags: m.tags, text: fold(`${group.name} ${m.name} ${m.address} ${m.quartier ?? ''}`), visited: visited.has(m.id), lat: m.lat, lon: m.lon })))}>
           <CafeCard cafe={{ ...c, name: group.name, tags: [...new Set(members.flatMap((m) => m.tags))] }} href={`/${lang}/${c.countrySlug}/${c.citySlug}/${c.slug}/`} variant="grid"
             group={{ count: members.length, visited: user ? visitedCount(members, visited) : null, matching: members.filter((m) => isShown(m.id)).length }} />
         </li>
       ) : (
         <li data-slug={c.slug} data-tags={c.tags.join(' ')} data-visited={visited.has(c.id) ? '1' : '0'}
-            data-text={fold(`${c.name} ${c.address}`)} data-lat={c.lat} data-lon={c.lon} hidden={!isShown(c.id)}>
+            data-text={fold(`${c.name} ${c.address} ${c.quartier ?? ''}`)} data-lat={c.lat} data-lon={c.lon} hidden={!isShown(c.id)}>
           <CafeCard cafe={c} href={`/${lang}/${c.countrySlug}/${c.citySlug}/${c.slug}/`} status={statuses.get(c.id)} variant="grid" />
         </li>
       ); })}
     </ol>
     <div class="empty" data-empty hidden={shown > 0}>
-      <Mascot name="orient" class="empty-mascot" />
+      <Mascot name="lookout" class="empty-mascot" />
       <p><strong>Aucun café ne correspond.</strong> Enlève un filtre, ou cherche autrement : le nom d’une rue, d’un quartier ou une partie du nom suffit.</p>
       <a class="btn" href={`/${lang}/explore/`} data-clear-all>Effacer les filtres</a>
     </div>

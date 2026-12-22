@@ -2,6 +2,8 @@
 // Recherche + filtres d'une liste de cafés (Explorer, page ville, carte). Filtres = vrais boutons (aria-pressed), ≥ 44 px.
 // Sans JS : chaque bouton envoie `toggle=…` et la page renvoie l'état basculé (lib/explore-filters) ; avec JS : src/scripts/cafe-filter.ts.
 import Icon from './Icon.astro';
+import SearchBox from './SearchBox.astro';
+import type { SuggestData } from '../lib/search-suggest';
 import { FILTER_TAGS } from '../domain/cafes';
 import { TAG_ICONS, attrLabel } from '../lib/explore-filters';
 
@@ -9,10 +11,12 @@ interface Props {
   action: string; q: string; tags: string[]; unvisited: boolean; showUnvisited: boolean; available: Set<string>;
   /** Placeholder et nom accessible : ce que la recherche cherche vraiment (nom + adresse). */
   placeholder?: string; searchLabel?: string; idPrefix?: string;
+  /** Cafés et villes pour les suggestions du champ (SearchBox). */
+  suggest?: SuggestData;
 }
 const {
-  action, q, tags, unvisited, showUnvisited, available,
-  placeholder = 'Un café, une rue…', searchLabel = 'Chercher un café ou une rue', idPrefix = 'ex',
+  action, q, tags, unvisited, showUnvisited, available, suggest,
+  placeholder = 'Un café, une rue, un quartier…', searchLabel = 'Chercher un café, une rue ou un quartier', idPrefix = 'ex',
 } = Astro.props;
 const active = tags.length + (unvisited ? 1 : 0);
 const chips = FILTER_TAGS.filter((f) => available.has(f.tag));
@@ -20,12 +24,7 @@ const chips = FILTER_TAGS.filter((f) => available.has(f.tag));
 <form class="filters" action={action} method="get" role="search" aria-label={searchLabel} data-filters>
   <div class="bar">
     <slot name="lead" />
-    <div class="search">
-      <label for={`${idPrefix}-q`} class="visually-hidden">{searchLabel}</label>
-      <Icon name="search" size={20} />
-      <input id={`${idPrefix}-q`} name="q" type="search" value={q} placeholder={placeholder} autocomplete="off" enterkeyhint="search" />
-      <button type="submit" class="visually-hidden" data-apply>Rechercher</button>
-    </div>
+    <SearchBox id={`${idPrefix}-q`} value={q} placeholder={placeholder} label={searchLabel} data={suggest} class="search" />
     <slot name="actions" />
   </div>
   {tags.map((t) => <input type="hidden" name="tag" value={t} />)}
@@ -53,10 +52,7 @@ const chips = FILTER_TAGS.filter((f) => available.has(f.tag));
 <style>
   .filters { display: grid; gap: var(--s-3); min-width: 0; }
   .bar { display: flex; flex-wrap: wrap; gap: var(--s-2) var(--s-3); align-items: stretch; }
-  .search { flex: 1 1 18rem; display: flex; align-items: center; gap: var(--s-3); min-height: 48px; padding: 0 var(--s-3); background: var(--paper-hi); border: var(--rule); min-width: 0; }
-  .search:focus-within { outline: 3px solid var(--focus); outline-offset: 2px; }
-  .search input { flex: 1; min-width: 0; min-height: 46px; border: 0; background: none; outline: none; font: 500 var(--fs-md) var(--font-ui); color: var(--ink); }
-  .search input::placeholder { color: var(--muted); }
+  .bar > :global(.search) { flex: 1 1 18rem; }
 
   /* Mobile : une seule ligne qui défile, fondu au bord tant qu'il reste des filtres à droite. */
   .chips-wrap { position: relative; min-width: 0; margin-inline: calc(-1 * var(--gutter)); }

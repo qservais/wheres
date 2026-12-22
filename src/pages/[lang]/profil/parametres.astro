@@ -168,3 +168,19 @@ const pub = await db.select({ handle: users.handle, profilePublic: users.profile
   .card :global(.action-row:last-child) { border-bottom: 0; }
   .danger { display: grid; gap: var(--s-3); padding-top: var(--s-3); border-top: 1px dashed color-mix(in oklab, var(--ink) 40%, transparent); }
 </style>
+
+<style is:global>
+  /* Moi > Paramètres (V8 § 2) : pied de page sur une seule ligne « Confidentialité · Mentions légales · Conditions · FR ».
+     Propre à cette page (le pied éditorial ailleurs ne change pas) ; trop étroit : la rangée défile au lieu de passer à la ligne. */
+  .app-footer.compact .base { flex-wrap: nowrap; justify-content: flex-start; gap: 0; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; white-space: nowrap; }
+  .app-footer.compact .base::-webkit-scrollbar { display: none; }
+  .app-footer.compact .base ul { flex-wrap: nowrap; column-gap: 0; }
+  .app-footer.compact .base li { display: flex; align-items: center; flex: none; }
+  .app-footer.compact .base li:has(a[href$='/methode/']) { display: none; }
+  .app-footer.compact .base li + li::before, .app-footer.compact .base .lang::before { content: '·' / ''; padding-inline: var(--s-2); font-weight: 700; }
+  .app-footer.compact .base li:has(a[href$='/methode/']) + li::before { content: none; }
+  .app-footer.compact .base a { padding-inline: 2px; }
+  .app-footer.compact .base .lang { display: flex; align-items: center; flex: none; min-height: var(--tap); }
+  /* Sous 64rem, le retour est dans la barre du bas. */
+  @media (max-width: 63.99rem) { .back { display: none; } }
+</style>

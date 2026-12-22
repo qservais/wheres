@@ -74,7 +74,7 @@ export function initCafeFilter(root: HTMLElement, items: HTMLElement[], onChange
     e.preventDefault();
     if (b.value === 'tout') {
       chips.forEach((c) => c.setAttribute('aria-pressed', 'false'));
-      if (input) input.value = '';
+      if (input) { input.value = ''; input.dispatchEvent(new Event('input', { bubbles: true })); } // la croix du champ se cache
       apply();
       (input ?? chips[0])?.focus();
       return;

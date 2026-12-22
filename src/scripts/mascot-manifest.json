@@ -1,0 +1,176 @@
+[
+  {
+    "id": "walk",
+    "frames": 9,
+    "timingMs": [
+      105,
+      105,
+      105,
+      105,
+      105,
+      105,
+      105,
+      105,
+      200
+    ],
+    "restFrame": 8,
+    "sprite": "/brand/motion/walk-sprite.svg",
+    "still": "/motion/stills/walk.svg",
+    "source": "intro V2 byte-identical",
+    "sha256": "8caec87ad99b950c13102529f44d8f59b0c22dd4f120c42ef336ee10917529ef"
+  },
+  {
+    "id": "sip",
+    "frames": 9,
+    "timingMs": [
+      300,
+      90,
+      90,
+      240,
+      240,
+      100,
+      100,
+      330,
+      160
+    ],
+    "restFrame": 0,
+    "sprite": "/motion/sprites/sip.svg",
+    "still": "/motion/stills/sip.svg",
+    "source": "localized original vector contours"
+  },
+  {
+    "id": "hat-tip",
+    "frames": 8,
+    "timingMs": [
+      180,
+      85,
+      90,
+      280,
+      280,
+      100,
+      90,
+      220
+    ],
+    "restFrame": 0,
+    "sprite": "/motion/sprites/hat-tip.svg",
+    "still": "/motion/stills/hat-tip.svg",
+    "source": "localized original vector contours"
+  },
+  {
+    "id": "stamp",
+    "frames": 4,
+    "timingMs": [
+      190,
+      100,
+      180,
+      90
+    ],
+    "restFrame": 2,
+    "sprite": "/brand/motion/stamp-sprite.svg",
+    "still": "/motion/stills/stamp.svg",
+    "source": "intro V2 byte-identical",
+    "sha256": "7597893506e702f1febd939f84d75786e19be400f6f9acb5fcf765b30b9a8c99"
+  },
+  {
+    "id": "lookout",
+    "frames": 9,
+    "timingMs": [
+      130,
+      95,
+      160,
+      90,
+      90,
+      90,
+      160,
+      90,
+      170
+    ],
+    "restFrame": 0,
+    "sprite": "/motion/sprites/lookout.svg",
+    "still": "/motion/stills/lookout.svg",
+    "source": "localized original vector contours"
+  },
+  {
+    "id": "celebrate",
+    "frames": 12,
+    "timingMs": [
+      180,
+      75,
+      75,
+      95,
+      75,
+      75,
+      180,
+      100,
+      90,
+      95,
+      90,
+      220
+    ],
+    "restFrame": 0,
+    "sprite": "/motion/sprites/celebrate.svg",
+    "still": "/motion/stills/celebrate.svg",
+    "source": "localized original vector contours"
+  },
+  {
+    "id": "orient",
+    "frames": 11,
+    "timingMs": [
+      180,
+      85,
+      160,
+      180,
+      85,
+      100,
+      85,
+      160,
+      180,
+      85,
+      200
+    ],
+    "restFrame": 0,
+    "sprite": "/motion/sprites/orient.svg",
+    "still": "/motion/stills/orient.svg",
+    "source": "localized original vector contours"
+  },
+  {
+    "id": "waiting",
+    "frames": 10,
+    "timingMs": [
+      160,
+      80,
+      85,
+      80,
+      150,
+      160,
+      80,
+      85,
+      80,
+      180
+    ],
+    "restFrame": 0,
+    "sprite": "/motion/sprites/waiting.svg",
+    "still": "/motion/stills/waiting.svg",
+    "source": "localized original vector contours"
+  },
+  {
+    "id": "wave",
+    "frames": 10,
+    "timingMs": [
+      150,
+      80,
+      95,
+      80,
+      80,
+      95,
+      80,
+      80,
+      95,
+      180
+    ],
+    "restFrame": 0,
+    "sprite": "/motion/sprites/wave.svg",
+    "still": "/motion/stills/wave.svg",
+    "source": "localized original vector contours"
+  }
+]

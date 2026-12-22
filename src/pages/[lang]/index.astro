@@ -7,6 +7,8 @@ import CafeCard from '../../components/CafeCard.astro';
 import Scribble from '../../components/Scribble.astro';
 import Intro from '../../components/Intro.astro';
 import Mascot from '../../components/Mascot.astro';
+import SearchBox from '../../components/SearchBox.astro';
+import { toSuggestData } from '../../lib/search-suggest';
 import { getDb } from '../../db/client';
 import { enviesFor, listCities, listPublishedCafes } from '../../domain/cafes';
 import { isPublishedLang } from '../../lib/i18n';
@@ -42,35 +44,36 @@ const shownCities = cities.filter((c) => count(c.slug) > 0);
   <Intro lang={lang} city={liege ? 'liege' : null} />
   <section class="hero wrap" aria-labelledby="hero-title">
     <div class="hero-txt">
-      <div class="hero-top">
-        <h1 id="hero-title">Trouve ton prochain café préféré.</h1>
-        <Mascot name="discover" class="hero-mascot" />
-      </div>
+      <h1 id="hero-title">Trouve ton prochain café préféré.</h1>
       <div class="h1-mark"><Scribble kind="underline" delay={0.6} /><img class="wc-ornament hero-trail" src="/brand/ornaments/trail.svg" alt="" width="128" height="80" data-wc-motion="accent" aria-hidden="true" /></div>
       <p class="lede">Les adresses où l’on boit bien, ville par ville. Et un passeport pour collectionner tes visites, tampon après tampon.</p>
 
-      <form class="search" action={`/${lang}/explore/`} method="get" role="search" aria-label="Chercher une ville ou un café">
-        <label for="q" class="visually-hidden">Chercher une ville ou un café</label>
-        <Icon name="search" size={22} />
-        <input id="q" name="q" type="search" placeholder="Une ville, un café…" autocomplete="off" enterkeyhint="search" list="villes" />
-        <datalist id="villes">{cities.map((c) => <option value={c.nameFr} />)}</datalist>
+      <form class="search" action={`/${lang}/explore/`} method="get" role="search" aria-label="Chercher un café">
+        <SearchBox id="q" placeholder="Café, rue, quartier…" data={toSuggestData(cafes, shownCities, lang)} class="hero-box" />
         <button type="submit" class="search-go">Chercher</button>
       </form>
 
       <div class="go">
-        {liege && <a class="btn btn-ink go-main" href={cityHref}><Icon name="explore" size={20} />Explorer {liege.nameFr}</a>}
+        {liege && <a class="btn go-main" href={cityHref}><Icon name="explore" size={20} />Explorer {liege.nameFr}</a>}
         <a class="btn go-cell" href={`/${lang}/explore/`} data-nearby><Icon name="locate" size={20} /><span data-nearby-label>Autour de moi</span></a>
         <a class="btn go-cell" href={`${cityHref}?hasard`} rel="nofollow"><Icon name="dice" size={20} />Un café au hasard</a>
       </div>
       <p class="hint" data-nearby-hint role="status"></p>
     </div>
 
+    {/* Cadre éditorial : carte de Liège (desktop), grain qui marche, étoile, points et trame d'impression.
+        Mobile : un bandeau compact vers le guide, sans la carte (elle suit plus bas dans « Les villes du guide »). */}
     {liege && (
-      <a class="hero-map" href={cityHref}>
-        <img src="/brand/maps/liege-landscape.svg" alt="" width="1000" height="810" fetchpriority="high" decoding="async" />
-        <span class="hero-map-txt">
-          <span class="hero-map-name">Le guide de {liege.nameFr}</span>
-          <span>{count('liege')} cafés sélectionnés</span>
+      <a class="hero-art" href={cityHref}>
+        <span class="art-head">Le guide · {liege.countryName}</span>
+        <span class="art-map">
+          <img src="/brand/maps/liege-landscape.svg" alt="" width="1000" height="810" fetchpriority="high" decoding="async" />
+          <img class="art-spark" src="/brand/annotations/spark.svg" alt="" width="48" height="48" aria-hidden="true" />
+          <Mascot name="walk" class="art-mascot" />
+        </span>
+        <span class="art-foot">
+          <span class="art-city">{liege.nameFr}</span>
+          <span class="art-count">{count('liege')} cafés sélectionnés</span>
         </span>
         <Icon name="arrow-right" size={24} />
       </a>
@@ -107,7 +110,6 @@ const shownCities = cities.filter((c) => count(c.slug) > 0);
       {shownCities.length === 1 && (
         <div class="city-walk" aria-hidden="true">
           <img class="wc-ornament" src="/brand/ornaments/bean-trail.svg" alt="" width="128" height="80" />
-          <Mascot name="walk" trigger="idle" />
         </div>
       )}
     </section>
@@ -168,10 +170,6 @@ const shownCities = cities.filter((c) => count(c.slug) > 0);
   /* Accueil : titre, texte et vraie destination à gauche, carte de Liège à droite dès 1024 px. */
   .hero { display: grid; gap: var(--s-5); padding-top: var(--s-5); }
   .hero-txt { min-width: 0; }
-  .hero-top { display: flex; align-items: flex-end; gap: var(--s-3); }
-  .hero-mascot { --wc-size: clamp(80px, 22vw, 140px); margin-bottom: -.25rem; }
-  /* Sous 360 px, le grain coupait « PROCHAIN » : le titre passe d'abord. */
-  @media (max-width: 22.49rem) { .hero-mascot { display: none; } }
   /* Piste pointillée (kit) au bout du soulignement, desktop seulement : sur mobile, la recherche passe d'abord. */
   .h1-mark { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--s-3); }
   .hero-trail { display: none; width: 88px; margin-top: -.75rem; }
@@ -184,12 +182,9 @@ const shownCities = cities.filter((c) => count(c.slug) > 0);
   .h1-mark :global(.scribble) { width: min(70%, 22rem); height: auto; }
   .lede { font-size: var(--fs-md); max-width: 38ch; margin-block: var(--s-3) var(--s-4); }
 
-  .search { display: flex; align-items: center; gap: var(--s-2); min-height: 52px; padding-left: var(--s-3); border: var(--rule); background: var(--paper-hi); }
-  .search:focus-within { outline: 3px solid var(--focus); outline-offset: 2px; }
-  .search > :global(svg) { flex: none; }
-  .search input { flex: 1; min-width: 0; min-height: 50px; border: 0; background: none; outline: none; font: 500 var(--fs-md) var(--font-ui); color: var(--ink); }
-  .search input::placeholder { color: var(--muted); }
-  .search-go { align-self: stretch; min-width: var(--tap); padding: 0 var(--s-4); border: 0; border-left: var(--rule); background: var(--ink); color: var(--paper); font: 700 var(--fs-sm) var(--font-ui); cursor: pointer; }
+  .search { display: flex; min-height: 52px; }
+  .search :global(.hero-box) { flex: 1; min-height: 52px; }
+  .search-go { align-self: stretch; min-width: var(--tap); padding: 0 var(--s-4); border: var(--rule); border-left: 0; background: var(--ink); color: var(--paper); font: 700 var(--fs-sm) var(--font-ui); cursor: pointer; }
   @media (hover: hover) { .search-go:hover { background: var(--miel); color: var(--ink); } }
 
   .go { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s-2); margin-top: var(--s-3); }
@@ -198,17 +193,33 @@ const shownCities = cities.filter((c) => count(c.slug) > 0);
   .hint { font-size: var(--fs-sm); margin: var(--s-3) 0 0; }
   .hint:empty { display: none; }
 
-  .hero-map { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: var(--s-2) var(--s-3); padding: var(--s-3); border: var(--rule); background: var(--paper-hi); color: var(--ink); text-decoration: none; }
-  .hero-map img { grid-column: 1 / -1; display: block; width: 100%; height: auto; border: var(--rule); background: var(--paper); }
-  .hero-map-txt { display: grid; gap: 2px; font-size: var(--fs-xs); font-weight: 600; }
-  .hero-map-name { font: var(--display-weight) 1.375rem/1 var(--font-display); text-transform: uppercase; }
-  @media (hover: hover) { .hero-map:hover { background: color-mix(in oklab, var(--ink) 7%, var(--paper-hi)); } }
+  /* Mobile : bandeau Miel compact vers le guide (la carte n'apparaît qu'une fois, plus bas). */
+  .hero-art { position: relative; display: grid; grid-template-columns: 1fr auto; align-items: center; gap: var(--s-1) var(--s-3); padding: var(--s-3); border: var(--rule); background: var(--miel); color: var(--ink); text-decoration: none; transition: background-color 140ms ease; }
+  .art-head { grid-column: 1 / -1; font: 800 var(--fs-xs)/1.2 var(--font-ui); letter-spacing: .08em; text-transform: uppercase; }
+  .art-map { display: none; }
+  .art-foot { display: grid; gap: 2px; min-width: 0; }
+  .art-city { font: var(--display-weight) 1.75rem/1 var(--font-display); letter-spacing: var(--display-tracking); text-transform: uppercase; }
+  .art-count { font-size: var(--fs-sm); font-weight: 700; }
+  @media (hover: hover) and (pointer: fine) { .hero-art:hover { background: color-mix(in oklab, var(--ink) 8%, var(--miel)); } }
   @media (min-width: 64rem) {
     .hero { grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr); gap: var(--s-6); align-items: center; padding-block: var(--s-6) var(--s-5); }
     .go { display: flex; flex-wrap: wrap; }
     .go .btn { white-space: nowrap; }
     .hero h1 { font-size: clamp(2.75rem, 1rem + 3.6vw, 4.75rem); overflow-wrap: normal; }
     .go-main { grid-column: auto; }
+    /* Cadre éditorial : trame et points d'impression décalés derrière l'aplat Miel (décor CSS, rien à charger). */
+    .hero { position: relative; z-index: 1; isolation: isolate; } /* décor du cadre derrière son aplat, devant le fond de page */
+    .hero-art { grid-template-rows: auto 1fr auto; padding: var(--s-4); }
+    .hero-art::before, .hero-art::after { content: ''; position: absolute; z-index: -1; pointer-events: none; }
+    .hero-art::before { inset: var(--s-4) calc(-1 * var(--s-4)) calc(-1 * var(--s-4)) var(--s-4); background: repeating-linear-gradient(-45deg, color-mix(in oklab, var(--ink) 45%, transparent) 0 2px, transparent 2px 9px); }
+    .hero-art::after { width: 112px; height: 72px; top: calc(-1 * var(--s-5)); left: calc(-1 * var(--s-5)); background: radial-gradient(circle, var(--ink) 2px, transparent 2.5px) 0 0 / 13px 13px; }
+    .art-head { padding-bottom: var(--s-2); border-bottom: var(--rule); }
+    .art-map { position: relative; display: block; grid-column: 1 / -1; margin-block: var(--s-3); }
+    .art-map > img:first-child { display: block; width: 100%; height: auto; border: var(--rule); background: var(--paper); }
+    .art-spark { position: absolute; width: 44px; height: auto; top: -18px; right: -14px; rotate: 12deg; }
+    /* Grain en marche : boîte 1:1 fixe posée sur la carte, loin des boutons ; deux cycles au premier affichage. */
+    .art-mascot { --wc-size: clamp(104px, 22%, 150px); position: absolute; right: 6%; bottom: -10%; }
+    .art-city { font-size: clamp(2.5rem, 1rem + 2.6vw, 3.5rem); }
   }
 
   .marquee { background: var(--paper); color: var(--ink); overflow: hidden; border-block: var(--rule); }
@@ -221,9 +232,9 @@ const shownCities = cities.filter((c) => count(c.slug) > 0);
   @keyframes marquee { to { translate: -50% 0; } }
 
   /* Villes du guide : la carte illustrée (kit) à la place d'une photo ; nom et compte en HTML. 2–3 colonnes. */
-  .city-sec { margin-top: var(--s-6); }
+  .city-sec { margin-top: var(--s-7); }
   .city-sec h2 { font-size: var(--fs-xl); }
-  /* Une seule ville : à droite de sa carte, quelques empreintes et le grain qui marche (desktop). Rien sur mobile. */
+  /* Une seule ville : à droite de sa carte, quelques empreintes (desktop ; le grain marche désormais dans le hero). Rien sur mobile. */
   .city-walk { display: none; }
   @media (min-width: 64rem) {
     .city-sec:has(.city-walk) { display: grid; grid-template-columns: minmax(17rem, 22rem) 1fr; column-gap: var(--s-6); align-items: end; }
@@ -241,7 +252,7 @@ const shownCities = cities.filter((c) => count(c.slug) > 0);
   .city-name { font: var(--display-weight) 1.75rem/1 var(--font-display); letter-spacing: var(--display-tracking); text-transform: uppercase; }
   .city-note { font-size: var(--fs-sm); font-weight: 700; margin-top: var(--s-1); }
 
-  .picks { margin-top: var(--s-5); padding-block: var(--s-6) var(--s-7); border-block: var(--rule); }
+  .picks { margin-top: var(--s-7); padding-block: var(--s-6) var(--s-7); border-block: var(--rule); }
   .head { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: var(--s-3); margin-bottom: var(--s-4); }
   .head h2, .passport h2 { font-size: var(--fs-xl); }
   .see-all { flex: none; min-height: var(--tap); padding-inline: var(--s-4); font-size: var(--fs-sm); }

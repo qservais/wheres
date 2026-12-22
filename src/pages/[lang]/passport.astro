@@ -13,7 +13,7 @@ import Icon from '../../components/Icon.astro';
 import { requireUser } from '../../auth/guards';
 import { getDb } from '../../db/client';
 import { loadPassport, plural, cityHint } from '../../domain/passport';
-import { BADGE_STICKERS, CITY_COMPLETE_STICKERS, stickerById, stickerSrc, type StickerId } from '../../lib/stickers';
+import { CITY_COMPLETE_STICKERS, stickerById, stickerSrc, type StickerId } from '../../lib/stickers';
 import { stampFor } from '../../lib/city-stamps';
 import { reachHref, stampText, stickerName, withinReach } from '../../lib/sticker-collection';
 import { isPublishedLang } from '../../lib/i18n';
@@ -39,11 +39,10 @@ const latest = [
 
 // Mes villes : publiées (sélection) ou déjà découvertes (timbres acquis conservés).
 const villes = carnet.filter((c) => c.ref || c.discovered);
-const QUARTIER_ORDER = ['centre-liege', 'outremeuse', 'hors-chateau'];
-const quartiers = Object.entries(BADGE_STICKERS)
-  .filter(([id]) => id.startsWith('quartier:liege:') && info[id])
-  .map(([id, st]) => ({ id, art: stickerById(st), held: heldIds.has(id) }))
-  .sort((a, b) => QUARTIER_ORDER.indexOf(a.art.id) - QUARTIER_ORDER.indexOf(b.art.id));
+// Tous les quartiers de Liège qui font un timbre (badges réels), en ligne compacte : badge, nom, x/y, lien vers leurs cafés.
+const quartiers = Object.keys(info).filter((id) => id.startsWith('quartier:liege:'))
+  .map((id) => ({ id, name: info[id].name, held: heldIds.has(id), p: progress[id], href: reachHref(id, info[id], lang, pp.countryOf).href }))
+  .sort((a, b) => a.name.localeCompare(b.name, 'fr'));
 const liegeDone = carnet.find((c) => c.slug === 'liege')?.complete ? stickerById(CITY_COMPLETE_STICKERS.liege) : undefined;
 const civil = (v: { visitedOn: string; retro: string | null }) => ({
   datetime: v.retro === 'month' ? v.visitedOn.slice(0, 7) : v.visitedOn,
@@ -157,13 +156,16 @@ const activeStamp = active ? stampFor(active.slug) : undefined;
               <h3 id="quartiers-t" class="sub-h">Les quartiers de Liège</h3>
               <ul class="q-list" role="list">
                 {quartiers.map((q) => (
-                  <li class:list={{ 'q-locked': !q.held }}>
-                    <span class="q-art"><img src={stickerSrc(q.art)} alt="" width="96" height="96" loading="lazy" />{!q.held && <span class="q-pad"><Icon name="lock" size={16} /></span>}</span>
-                    <span class="q-name">{q.art.name}</span>
-                    <span class="q-state">{q.held ? 'Obtenu' : 'À débloquer'}</span>
+                  <li>
+                    <span class="q-art"><BadgeStamp id={q.id} title={q.name} family="quartier" held={q.held} size={56} tilt={0} />{!q.held && <span class="q-pad"><Icon name="lock" size={14} /></span>}</span>
+                    <span class="q-txt">
+                      <span class="q-name">{q.name}</span>
+                      <span class="q-state">{q.held ? 'Obtenu' : <>{q.p ? `${q.p.current}/${q.p.target}` : ''}<span class="visually-hidden"> cafés visités, à débloquer</span></>}</span>
+                    </span>
+                    <a class="q-go" href={q.href}>Voir les cafés<span class="visually-hidden"> de {q.name}</span><Icon name="arrow-right" size={16} /></a>
                   </li>
                 ))}
-                {liegeDone && <li><span class="q-art"><img src={stickerSrc(liegeDone)} alt="" width="96" height="96" loading="lazy" /></span><span class="q-name">{liegeDone.name}</span><span class="q-state">Obtenu</span></li>}
+                {liegeDone && <li><span class="q-art"><img src={stickerSrc(liegeDone)} alt="" width="56" height="56" loading="lazy" /></span><span class="q-txt"><span class="q-name">{liegeDone.name}</span><span class="q-state">Obtenu</span></span></li>}
               </ul>
             </section>
           )}
@@ -248,14 +250,16 @@ const activeStamp = active ? stampFor(active.slug) : undefined;
   .v-state { font-weight: 700; font-size: var(--fs-sm); }
   .v-date { font-size: var(--fs-xs); }
   .quartiers { display: grid; gap: var(--s-3); margin-top: var(--s-2); }
-  .q-list { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(5.5rem, 1fr)); gap: var(--s-3); }
-  .q-list li { display: grid; justify-items: center; align-content: start; gap: var(--s-1); text-align: center; }
-  .q-art { position: relative; display: block; width: 100%; max-width: 6rem; }
-  .q-list img { display: block; width: 100%; height: auto; }
-  .q-locked img { opacity: .55; filter: grayscale(.6); }
-  .q-name { font: 700 var(--fs-xs)/1.2 var(--font-ui); }
-  .q-state { font-size: var(--fs-xs); }
-  .q-pad { position: absolute; right: 0; bottom: 0; display: grid; place-items: center; width: 28px; height: 28px; border: 1px solid var(--ink); background: var(--paper-hi); }
+  .q-list { list-style: none; margin: 0; padding: 0; display: grid; }
+  .q-list li { display: grid; grid-template-columns: 56px minmax(0, 1fr) auto; gap: var(--s-3); align-items: center; padding-block: var(--s-2); border-top: 1px solid color-mix(in oklab, var(--ink) 12%, transparent); }
+  .q-art { position: relative; display: block; width: 56px; }
+  .q-art :global(.badge-stamp), .q-list img { display: block; width: 100%; height: auto; }
+  .q-txt { display: grid; gap: 2px; min-width: 0; }
+  .q-name { font: 700 var(--fs-sm)/1.2 var(--font-ui); overflow-wrap: anywhere; }
+  .q-state { font: 800 var(--fs-xs)/1 var(--font-ui); font-variant-numeric: tabular-nums; }
+  .q-go { display: inline-flex; align-items: center; gap: 4px; min-height: var(--tap); font: 700 var(--fs-xs)/1.2 var(--font-ui); color: var(--ink); text-decoration: none; white-space: nowrap; }
+  .q-go:hover { text-decoration: underline; }
+  .q-pad { position: absolute; right: -4px; bottom: -4px; display: grid; place-items: center; width: 22px; height: 22px; border: 1px solid var(--ink); background: var(--paper-hi); }
   .rows { display: grid; }
   .rows :global(.action-row:first-child) { border-top: 1px solid color-mix(in oklab, var(--ink) 23%, transparent); }
 

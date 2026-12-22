@@ -2,26 +2,43 @@
 // Un seul contrôleur par page (monté par Base.astro, détruit au pagehide). Règles du kit :
 // rien sous prefers-reduced-motion, rien hors écran ni onglet masqué, un seul sprite en mouvement à la fois,
 // aucune boucle rAF permanente (une animation s'arrête d'elle-même), aucun écouteur de défilement.
-// Sans JS, la mascotte reste sur sa première image (sprite posé en CSS par Mascot.astro).
+// Sans JS, la mascotte reste sur sa pose fixe (posée en CSS par Mascot.astro).
+import manifest from './mascot-manifest.json';
 
-export type Motion = { file: string; frames: number; sequence: readonly number[]; step: number };
+/** Une séquence : images (256 px côte à côte) jouées dans `sequence`, chacune pendant `timing[i]` ms, puis retour sur `rest`.
+ * `still` : pose fixe chargée d'abord ; le sprite n'est chargé qu'à la première lecture (kit V8.1, mascot-player.mjs). */
+export type Motion = { sprite: string; still?: string; frames: number; sequence: readonly number[]; timing: readonly number[]; rest: number };
 
-/** Sprites de public/brand/motion/ : images côte à côte, 256 px chacune. */
+type Entry = (typeof manifest)[number];
+/** Kit V8.1 : marche = 8 images de l'intro × 2 cycles max, puis repos (9e) ; tampon = 4 images puis l'impact. */
+function fromKit(m: Entry): Motion {
+  const sequence = m.id === 'walk' ? [0, 1, 2, 3, 4, 5, 6, 7, 0, 1, 2, 3, 4, 5, 6, 7]
+    : [...Array(m.frames).keys(), ...(m.id === 'stamp' ? [m.restFrame] : [])];
+  return { sprite: m.sprite, still: m.still, frames: m.frames, sequence, timing: sequence.map((i) => m.timingMs[i]), rest: m.restFrame };
+}
+const kit = Object.fromEntries(manifest.map((m) => [m.id, fromKit(m)])) as Record<Entry['id'], Motion>;
+/** Anciennes séquences sans équivalent V8.1, gardées pour leurs pages (pas de pose fixe : le sprite reste sur l'image 0). */
+const legacy = (file: string, step: number): Motion => ({ sprite: `/brand/motion/${file}`, frames: 5, sequence: [0, 1, 2, 3, 4], timing: Array(5).fill(step), rest: 0 });
+
 export const MOTIONS = {
-  walk: { file: 'walk-sprite.svg', frames: 9, sequence: [0, 1, 2, 3, 4, 5, 6, 7, 8, 0], step: 93 },
-  stamp: { file: 'stamp-sprite.svg', frames: 4, sequence: [0, 1, 2, 3, 3, 2, 1, 0], step: 110 },
-  discover: { file: 'discover-sprite.svg', frames: 5, sequence: [0, 1, 2, 3, 4], step: 155 },
-  orient: { file: 'orient-sprite.svg', frames: 5, sequence: [0, 1, 2, 3, 4], step: 150 },
-  coffee: { file: 'coffee-sprite.svg', frames: 5, sequence: [0, 1, 2, 3, 4], step: 200 },
-  favorite: { file: 'favorite-sprite.svg', frames: 5, sequence: [0, 1, 2, 3, 4], step: 150 },
-  celebrate: { file: 'celebrate-sprite.svg', frames: 5, sequence: [0, 1, 2, 3, 4], step: 105 },
+  walk: kit.walk, stamp: kit.stamp, sip: kit.sip, 'hat-tip': kit['hat-tip'], lookout: kit.lookout,
+  celebrate: kit.celebrate, orient: kit.orient, waiting: kit.waiting, wave: kit.wave,
+  coffee: kit.sip, // ancien nom de la pause café : même geste, version V8.1
+  discover: legacy('discover-sprite.svg', 155),
+  favorite: legacy('favorite-sprite.svg', 150),
 } as const satisfies Record<string, Motion>;
 export type MotionName = keyof typeof MOTIONS;
 
-/** Image du sprite à l'instant t (ms) ; reste sur la dernière une fois la séquence finie. */
-export const frameFor = (m: Motion, t: number) => m.sequence[Math.min(m.sequence.length - 1, Math.max(0, Math.floor(t / m.step)))];
 /** Durée totale d'une séquence (ms). */
-export const durationOf = (m: Motion) => m.sequence.length * m.step;
+export const durationOf = (m: Motion) => m.timing.reduce((a, b) => a + b, 0);
+/** Image du sprite à l'instant t (ms) ; image de repos une fois la séquence finie. */
+export function frameFor(m: Motion, t: number) {
+  let end = 0;
+  for (let i = 0; i < m.sequence.length; i++) if (t < (end += m.timing[i])) return m.sequence[i];
+  return m.rest;
+}
+/** Position CSS de l'image n dans la bande. */
+export const framePos = (m: Motion, n: number) => `${m.frames > 1 ? (n / (m.frames - 1)) * 100 : 0}%`;
 
 /** Événement à envoyer depuis une mascotte `data-wc-trigger="manual"` après un vrai succès (réponse serveur, sticker obtenu). */
 export const PLAY_EVENT = 'wc:motion';
@@ -43,28 +60,40 @@ export function mountPageMotion(root: Document | HTMLElement = document, idleMs 
 
   const quiet = () => stopped || reduce.matches || document.hidden;
   const visible = (el: HTMLElement) => shown.has(el) && el.isConnected && el.getClientRects().length > 0;
-  const setFrame = (el: HTMLElement, m: Motion, n: number) => el.style.setProperty('--wc-frame', `${m.frames > 1 ? (n / (m.frames - 1)) * 100 : 0}%`);
+  const loads = new Map<string, Promise<boolean>>(); // sprite chargé une fois par page, seulement s'il doit jouer
+  const load = (src: string) => loads.get(src) ?? loads.set(src, new Promise<boolean>((ok) => {
+    const img = new Image(); img.onload = () => ok(true); img.onerror = () => ok(false); img.src = src;
+  })).get(src)!;
+  const setFrame = (el: HTMLElement, m: Motion, n: number) => el.style.setProperty('--wc-frame', framePos(m, n));
+  const useSprite = (el: HTMLElement, m: Motion) => { el.style.setProperty('--wc-sprite', `url(${m.sprite})`); el.style.setProperty('--wc-strip', `${m.frames * 100}%`); };
 
   function cancel() {
     if (raf) cancelAnimationFrame(raf);
     raf = 0;
-    if (active) setFrame(active.el, sprites.get(active.el)!, 0);
+    if (active) setFrame(active.el, sprites.get(active.el)!, sprites.get(active.el)!.rest);
     active = null;
   }
 
+  /** Lecture : réservée tout de suite (un seul geste à la fois), démarre quand le sprite est chargé. */
   function play(el: HTMLElement, force = false) {
     const m = sprites.get(el);
     if (!m || quiet() || !visible(el) || (active && !force)) return false;
     cancel();
-    const run = (active = { el, start: performance.now() });
-    const tick = (now: number) => {
+    const run = (active = { el, start: 0 });
+    load(m.sprite).then((ok) => {
       if (active !== run) return;
-      const t = now - run.start;
-      if (quiet() || !visible(el) || t >= durationOf(m)) return cancel();
-      setFrame(el, m, frameFor(m, t));
+      if (!ok || quiet() || !visible(el)) return cancel();
+      useSprite(el, m);
+      const tick = (now: number) => {
+        if (active !== run) return;
+        run.start ||= now;
+        const t = now - run.start;
+        if (quiet() || !visible(el) || t >= durationOf(m)) return cancel();
+        setFrame(el, m, frameFor(m, t));
+        raf = requestAnimationFrame(tick);
+      };
       raf = requestAnimationFrame(tick);
-    };
-    raf = requestAnimationFrame(tick);
+    });
     return true;
   }
 

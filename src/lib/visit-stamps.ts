@@ -1,25 +1,27 @@
-// Cachets du journal (kit Coffee Post, visit-stamps/manifest.json) : rendu seul, ne dit jamais rien du statut de la visite.
-// Cadre choisi par hash stable de l'id de visite (repli : id du café), jamais par nom, date, tri ou langue.
+// Cachets du journal (kit V8 § 4, matrices d'encre) : rendu seul, ne dit jamais rien du statut de la visite.
+// Matrice choisie par hash stable de l'id de visite (repli : id du café), jamais par nom, date, tri ou langue.
+// L'image vient de /api/stamp/<matrice>.<encre>.<date>.<langue>.svg (src/pages/api/stamp) : SVG mis en cache, pas d'inline répété.
 
-// Encres et inclinaisons du manifest ; leur encre verte n'est autorisée nulle part ailleurs.
+// Correspondance stable avec les 6 cadres V7 (même hash % 6, même ordre) : chaque ancien cadre a sa matrice V8.
+// Encre du cadre d'origine (index dans STAMP_INKS : 0 Tomate, 1 cobalt, 2 encre) ; l'ancien ticket vert passe à l'encre.
 const FRAMES = [
-  { id: 'oval', ink: '#A72E21', rotation: -5 },
-  { id: 'ticket', ink: '#1E4A37', rotation: 3 },
-  { id: 'arch', ink: '#2044B8', rotation: -2 },
-  { id: 'square', ink: '#1B1714', rotation: 4 },
-  { id: 'flag', ink: '#2044B8', rotation: -3 },
-  { id: 'capsule', ink: '#A72E21', rotation: 2 },
+  { id: 'oval', ink: 0, rotation: -5 }, // oval
+  { id: 'ticket', ink: 2, rotation: 3 }, // ticket
+  { id: 'arch', ink: 1, rotation: -2 }, // arch
+  { id: 'box', ink: 2, rotation: 4 }, // square
+  { id: 'flag', ink: 1, rotation: -3 }, // flag
+  { id: 'roundrect', ink: 0, rotation: 2 }, // capsule
 ] as const;
+export const STAMP_MATRICES: readonly string[] = ['oval', 'box', 'ticket', 'arch', 'lozenge', 'flag', 'postmark', 'roundrect', 'octagon', 'circular'];
 
 export interface VisitStamp {
-  file: string;
-  ink: string;
-  top: string;
-  bottom: string;
+  /** URL du SVG (matrice, encre, date locale, langue). */
+  src: string;
+  matrix: string;
   /** Valeur de `<time datetime>` ; null si la date est inconnue (pas d'attribut fictif). */
   dateTime: string | null;
   label: string;
-  /** Rotation du cadre et de la date ensemble, en degrés (manifest ± 1). */
+  /** Inclinaison posée par la page, en degrés (cadre V7 ± 1). */
   tilt: number;
 }
 
@@ -43,7 +45,7 @@ export function parseDateOnly(value: unknown): Date | null {
 interface StampInput {
   cafeId?: string | null;
   visitId?: string | null;
-  /** Date locale déjà normalisée AAAA-MM-JJ, ou null si inconnue. */
+  /** Date locale du passage (jour civil de Bruxelles, `visited_on`) AAAA-MM-JJ, ou null si inconnue. */
   localDate: string | null;
   /** « month » : souvenir au mois près, le jour stocké (1er) n'est pas affiché. */
   precision?: 'day' | 'month';
@@ -55,24 +57,12 @@ export function getStamp({ cafeId, visitId, localDate, precision = 'day', locale
   if (key == null) throw new TypeError('Un id de visite ou de café est requis.');
   const hash = stableHash(key);
   const frame = FRAMES[hash % FRAMES.length];
-  // Cadre traduit du kit V7 pour nl/en/es (sous-dossier) ; fr et toute autre langue gardent le chemin historique.
-  const dir = ['nl', 'en', 'es'].find((l) => locale.toLowerCase().startsWith(l));
-  const base = { file: `/brand/visit-stamps/${dir ? `${dir}/` : ''}${frame.id}.svg`, ink: frame.ink, tilt: frame.rotation + ((hash >>> 8) % 3) - 1 };
-  const fr = locale.startsWith('fr');
+  const lang = ['nl', 'en', 'es'].find((l) => locale.toLowerCase().startsWith(l)) ?? 'fr';
   const date = parseDateOnly(localDate);
-  if (!date) {
-    return { ...base, top: 'DATE', bottom: fr ? 'INCONNUE' : 'UNKNOWN', dateTime: null, label: fr ? 'Date inconnue' : 'Unknown date' };
-  }
-  const fmt = (o: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat(locale, { ...o, timeZone: 'UTC' }).format(date);
   const month = precision === 'month';
-  return {
-    ...base,
-    top: fmt(month ? { month: 'short' } : { day: '2-digit', month: 'short' }).toLocaleUpperCase(locale),
-    bottom: fmt({ year: 'numeric' }),
-    dateTime: month ? localDate!.slice(0, 7) : localDate,
-    label: fmt(month ? { month: 'long', year: 'numeric' } : { dateStyle: 'long' }),
-  };
+  const dateKey = date ? (month ? localDate!.slice(0, 7) : localDate!) : 'x';
+  const base = { src: `/api/stamp/${frame.id}.${frame.ink}.${dateKey}.${lang}.svg`, matrix: frame.id, tilt: frame.rotation + ((hash >>> 8) % 3) - 1 };
+  if (!date) return { ...base, dateTime: null, label: lang === 'fr' ? 'Date inconnue' : 'Unknown date' };
+  const fmt = (o: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat(locale, { ...o, timeZone: 'UTC' }).format(date);
+  return { ...base, dateTime: dateKey, label: fmt(month ? { month: 'long', year: 'numeric' } : { dateStyle: 'long' }) };
 }
-
-/** Taille de la ligne jour + mois : 38 dans le cadre de 320, réduite pour qu'un mois long ne déborde jamais. */
-export const topFontSize = (top: string) => Math.min(38, Math.floor(196 / (top.length * 0.68)));

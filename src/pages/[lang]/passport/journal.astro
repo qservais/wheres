@@ -1,6 +1,7 @@
 ---
 // Mon journal : tous les passages, du plus récent au plus ancien, avec notes et photos privées (titulaire seul).
-// Filtres ville / statut / année / café en paramètres d'URL (sans JS, retour arrière conservé). ?vue=cafes : « Mes cafés ».
+// Filtres ville / statut / année / café : appliqués sur place (script, sans rechargement), reflétés dans l'URL (replaceState),
+// donc rétablis au retour ; sans JS, le formulaire GET fait la même chose. ?vue=cafes : « Mes cafés ».
 import { env } from 'cloudflare:workers';
 import Base from '../../../layouts/Base.astro';
 import Icon from '../../../components/Icon.astro';
@@ -10,7 +11,7 @@ import { requireUser } from '../../../auth/guards';
 import { getDb } from '../../../db/client';
 import { listVisits } from '../../../domain/collection';
 import { plural } from '../../../domain/passport';
-import { getStamp, topFontSize } from '../../../lib/visit-stamps';
+import { getStamp } from '../../../lib/visit-stamps';
 import { isPublishedLang } from '../../../lib/i18n';
 
 const { lang } = Astro.params;
@@ -39,8 +40,11 @@ const filtered = Object.values(f).some(Boolean);
 
 const monthLabel = (d: string) => new Date(`${d}T12:00:00Z`).toLocaleDateString('fr-BE', { month: 'long', year: 'numeric', timeZone: 'UTC' });
 const dayLabel = (d: string) => new Date(`${d}T12:00:00Z`).toLocaleDateString('fr-BE', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
+const keep = new Set(shown.map((v) => v.id));
+const annee = (v: (typeof history)[number]) => (v.retro === 'unknown' ? '' : v.visitedOn.slice(0, 4));
+// Toutes les visites sont rendues (les autres masquées) : le filtre côté client n'a rien à recharger.
 const journal: { label: string; key: string; visits: typeof history }[] = [];
-for (const v of [...shown].sort((a, b) => Number(a.retro === 'unknown') - Number(b.retro === 'unknown'))) {
+for (const v of [...history].sort((a, b) => Number(a.retro === 'unknown') - Number(b.retro === 'unknown'))) {
   const key = v.retro === 'unknown' ? 'sans-date' : v.visitedOn.slice(0, 7);
   const g = journal.at(-1);
   if (g?.key === key) g.visits.push(v);
@@ -83,37 +87,36 @@ const cafeHref = (v: (typeof history)[number]) => u(`${v.countrySlug}/${v.citySl
       </ul>
     ) : (
       <>
-        <form class="filters" method="get" aria-label="Filtrer le journal">
-          <label><span>Ville</span><select name="ville"><option value="">Toutes</option>{villes.map(([s, n]) => <option value={s} selected={f.ville === s}>{n}</option>)}</select></label>
-          <label><span>Statut</span><select name="statut">
-            <option value="">Tous</option>
-            <option value="confirmed" selected={f.statut === 'confirmed'}>Confirmée sur place</option>
-            <option value="declared" selected={f.statut === 'declared'}>Déclarée</option>
-            <option value="souvenir" selected={f.statut === 'souvenir'}>Souvenir</option>
-          </select></label>
-          <label><span>Année</span><select name="annee"><option value="">Toutes</option>{annees.map((a) => <option selected={f.annee === a}>{a}</option>)}</select></label>
-          <label><span>Café</span><select name="cafe"><option value="">Tous</option>{cafesList.map((v) => <option value={v.cafeId} selected={f.cafe === v.cafeId}>{v.cafeName}</option>)}</select></label>
+        <form class="filters" method="get" aria-label="Filtrer le journal" data-jfilters>
+          <div class="f-grid">
+            <label class:list={['f', { on: f.ville }]}><span>Ville</span><select name="ville"><option value="">Toutes</option>{villes.map(([s, n]) => <option value={s} selected={f.ville === s}>{n}</option>)}</select></label>
+            <label class:list={['f', { on: f.statut }]}><span>Statut</span><select name="statut">
+              <option value="">Tous</option>
+              <option value="confirmed" selected={f.statut === 'confirmed'}>Confirmée sur place</option>
+              <option value="declared" selected={f.statut === 'declared'}>Déclarée</option>
+              <option value="souvenir" selected={f.statut === 'souvenir'}>Souvenir</option>
+            </select></label>
+            <label class:list={['f', { on: f.annee }]}><span>Année</span><select name="annee"><option value="">Toutes</option>{annees.map((a) => <option selected={f.annee === a}>{a}</option>)}</select></label>
+            <label class:list={['f', { on: f.cafe }]}><span>Café</span><select name="cafe"><option value="">Tous</option>{cafesList.map((v) => <option value={v.cafeId} selected={f.cafe === v.cafeId}>{v.cafeName}</option>)}</select></label>
+          </div>
           <div class="f-acts">
-            <button type="submit" class="btn btn-ink">Filtrer</button>
-            {filtered && <a class="btn btn-ghost" href={u('passport/journal/')}>Tout afficher</a>}
+            <p class="count-line" role="status" data-jcount>{plural(shown.length, 'passage', 'passages')}{filtered ? ' avec ces filtres' : ''}</p>
+            <button type="submit" class="btn btn-ink" data-jsubmit>Filtrer</button>
+            <a class="clear" href={u('passport/journal/')} data-jclear hidden={!filtered}>Tout effacer</a>
           </div>
         </form>
-        <p class="count-line" role="status">{plural(shown.length, 'passage', 'passages')}{filtered ? ' avec ces filtres' : ''}</p>
+        <p class="quiet" data-jempty hidden={shown.length > 0}>Aucun passage avec ces filtres.</p>
         {journal.map((g) => (
-          <section class="month" aria-labelledby={`m-${g.key}`}>
+          <section class="month" aria-labelledby={`m-${g.key}`} hidden={!g.visits.some((v) => keep.has(v.id))}>
             <h2 id={`m-${g.key}`} class="month-t">{g.label}</h2>
             <ol class="visits">
               {g.visits.map((v) => {
                 const st = getStamp({ cafeId: v.cafeId, visitId: v.id, localDate: v.retro === 'unknown' ? null : v.visitedOn, precision: v.retro === 'month' ? 'month' : 'day' });
                 const pc = perCafe.get(v.cafeId)!;
                 return (
-                  <li>
+                  <li data-v={[v.citySlug, status(v), annee(v), v.cafeId].join('|')} hidden={!keep.has(v.id)}>
                     <div class="vstamp" style={`--tilt:${st.tilt}deg`}>
-                      <img src={st.file} alt="" width="320" height="184" loading="lazy" />
-                      <svg class="vdate" viewBox="0 0 320 184" aria-hidden="true" fill={st.ink}>
-                        <text x="160" y="84" text-anchor="middle" font-size={topFontSize(st.top)}>{st.top}</text>
-                        <text x="160" y="117" text-anchor="middle" font-size="29">{st.bottom}</text>
-                      </svg>
+                      <img src={st.src} alt="" width="360" height="212" loading="lazy" decoding="async" />
                       {st.dateTime ? <time class="visually-hidden" datetime={st.dateTime}>{st.label}</time> : <span class="visually-hidden">{st.label}</span>}
                     </div>
                     <div class="v-body">
@@ -135,6 +138,42 @@ const cafeHref = (v: (typeof history)[number]) => u(`${v.countrySlug}/${v.citySl
   </div>
 </Base>
 
+<script>
+  // Filtres sur place : chaque passage porte « ville|statut|année|café » ; l'URL suit (replaceState) pour le retour arrière.
+  const form = document.querySelector<HTMLFormElement>('[data-jfilters]');
+  if (form) {
+    const KEYS = ['ville', 'statut', 'annee', 'cafe'] as const;
+    // HTMLSelectElement entre en conflit avec les types Workers du projet : on ne lit que value.
+    const sel = (k: string) => form.querySelector<HTMLElement>(`select[name=${k}]`) as HTMLElement & { value: string };
+    const count = form.querySelector<HTMLElement>('[data-jcount]')!;
+    const clear = form.querySelector<HTMLElement>('[data-jclear]')!;
+    const empty = document.querySelector<HTMLElement>('[data-jempty]');
+    form.querySelector<HTMLElement>('[data-jsubmit]')!.hidden = true;
+    const apply = () => {
+      const want = KEYS.map((k) => sel(k).value);
+      let n = 0;
+      for (const li of document.querySelectorAll<HTMLElement>('.visits li[data-v]')) {
+        const v = li.dataset.v!.split('|');
+        li.hidden = !want.every((w, i) => !w || v[i] === w);
+        if (!li.hidden) n++;
+      }
+      for (const m of document.querySelectorAll<HTMLElement>('.month')) m.hidden = !m.querySelector('li[data-v]:not([hidden])');
+      const on = want.some(Boolean);
+      KEYS.forEach((k, i) => sel(k).parentElement!.classList.toggle('on', !!want[i]));
+      count.textContent = `${n} ${n > 1 ? 'passages' : 'passage'}${on ? ' avec ces filtres' : ''}`;
+      clear.hidden = !on;
+      if (empty) empty.hidden = n > 0;
+      const q = new URLSearchParams(KEYS.flatMap((k, i) => (want[i] ? [[k, want[i]]] : [])));
+      history.replaceState(history.state, '', `${location.pathname}${q.size ? `?${q}` : ''}`);
+    };
+    form.addEventListener('change', apply);
+    form.addEventListener('submit', (e) => { e.preventDefault(); apply(); });
+    clear.addEventListener('click', (e) => { e.preventDefault(); KEYS.forEach((k) => (sel(k).value = '')); apply(); sel('ville').focus(); });
+    // Retour arrière depuis le cache : le navigateur peut restaurer les selects, on resynchronise la liste.
+    addEventListener('pageshow', (e) => { if (e.persisted) apply(); });
+  }
+</script>
+
 <style>
   .jr { width: min(100% - 2 * var(--s-4), 44rem); margin: 0 auto; padding: var(--s-4) 0 var(--s-7); display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s-4); }
   .h { margin: 0; font: var(--display-weight) clamp(1.625rem, 1.3rem + 1.2vw, 2rem)/1.05 var(--font-display); letter-spacing: var(--display-tracking); text-transform: uppercase; color: var(--ink); }
@@ -149,11 +188,26 @@ const cafeHref = (v: (typeof history)[number]) => u(`${v.countrySlug}/${v.citySl
   .acts { display: grid; gap: var(--s-2); }
   .acts .btn { min-height: 48px; justify-content: flex-start; gap: var(--s-2); }
   @media (min-width: 40rem) { .acts { grid-template-columns: 1fr 1fr; } }
-  .filters { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 9rem), 1fr)); gap: var(--s-3); padding: var(--s-3); border: 1px solid var(--ink); background: var(--paper-hi); }
-  .filters label { display: grid; gap: 4px; font: 700 var(--fs-xs)/1.2 var(--font-ui); min-width: 0; }
-  .filters select { min-height: var(--tap); width: 100%; min-width: 0; font: inherit; font-weight: 400; font-size: var(--fs-sm); }
-  .f-acts { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: var(--s-2); }
-  .f-acts .btn { min-height: var(--tap); flex: 1 1 8rem; }
+  /* Filtres : selects natifs habillés comme les filtres du site (papier, filet cobalt, chevron dédié), 2 colonnes mobile, 4 desktop. */
+  .filters { display: grid; gap: var(--s-3); }
+  .f-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s-2) var(--s-3); }
+  @media (min-width: 48rem) { .f-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+  .f { display: grid; gap: 4px; min-width: 0; font: 700 var(--fs-xs)/1.2 var(--font-ui); color: var(--ink); }
+  .f select {
+    -webkit-appearance: none; appearance: none; width: 100%; min-width: 0; min-height: var(--tap); padding: 0 34px 0 var(--s-2);
+    border: 1px solid var(--cobalt); border-radius: 0; background: var(--paper-hi) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M3.5 6l4.5 4.5L12.5 6' fill='none' stroke='%232044B8' stroke-width='2' stroke-linecap='square'/%3E%3C/svg%3E") no-repeat right 10px center / 14px;
+    color: var(--ink); font: 400 1rem/1.2 var(--font-ui); text-overflow: ellipsis; cursor: pointer; transition: background-color .12s ease, box-shadow .12s ease;
+  }
+  @media (min-width: 48rem) { .f select { font-size: var(--fs-sm); } }
+  .f select:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+  /* Actif : filet doublé et fond teinté, l'intitulé dit déjà la valeur. */
+  .f.on select { box-shadow: inset 0 0 0 1px var(--cobalt); background-color: color-mix(in oklab, var(--cobalt) 9%, var(--paper-hi)); font-weight: 700; }
+  .f-acts { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-2) var(--s-3); }
+  .f-acts .btn { min-height: var(--tap); }
+  .clear { display: inline-flex; align-items: center; min-height: var(--tap); padding: 0 var(--s-1); color: var(--ink); font: 700 var(--fs-sm) var(--font-ui); text-decoration: underline; text-underline-offset: 3px; }
+  .clear[hidden], [data-jsubmit][hidden] { display: none; }
+  .quiet { margin: 0; font-size: var(--fs-sm); }
+  .month[hidden], .visits li[hidden] { display: none; }
   .count-line { margin: 0; font-weight: 700; font-size: var(--fs-sm); }
   .empty { display: grid; gap: var(--s-3); justify-items: start; }
   .empty p { margin: 0; }
@@ -164,10 +218,9 @@ const cafeHref = (v: (typeof history)[number]) => u(`${v.countrySlug}/${v.citySl
   .month { display: grid; }
   .month-t { margin: 0; padding-bottom: var(--s-1); font: 800 var(--fs-xs)/1.2 var(--font-ui); letter-spacing: .12em; text-transform: uppercase; color: var(--ink); }
   .visits { list-style: none; margin: 0; padding: 0; }
-  .visits li { display: grid; grid-template-columns: 8.5rem minmax(0, 1fr); gap: var(--s-3); align-items: center; padding-block: var(--s-4); border-top: 1px dashed color-mix(in oklab, var(--cobalt) 50%, transparent); }
-  .vstamp { position: relative; width: 8.5rem; aspect-ratio: 320 / 184; rotate: var(--tilt); mix-blend-mode: multiply; }
+  .visits li { display: grid; content-visibility: auto; contain-intrinsic-size: auto 9rem; grid-template-columns: 8.5rem minmax(0, 1fr); gap: var(--s-3); align-items: center; padding-block: var(--s-4); border-top: 1px dashed color-mix(in oklab, var(--cobalt) 50%, transparent); }
+  .vstamp { position: relative; width: 8.5rem; aspect-ratio: 360 / 212; rotate: var(--tilt); mix-blend-mode: multiply; }
   .vstamp img { display: block; width: 100%; height: auto; }
-  .vdate { position: absolute; inset: 0; width: 100%; height: 100%; font-family: var(--font-ui); font-weight: 800; }
   .v-body { display: grid; gap: var(--s-1); justify-items: start; min-width: 0; }
   .v-name { font: var(--display-weight) 1.25rem/1.05 var(--font-display); text-transform: uppercase; text-decoration: none; color: var(--ink); min-height: 24px; overflow-wrap: anywhere; }
   .v-name:hover { text-decoration: underline; text-decoration-thickness: 2px; }
@@ -175,4 +228,6 @@ const cafeHref = (v: (typeof history)[number]) => u(`${v.countrySlug}/${v.citySl
   .note { margin: 0; font-size: var(--fs-sm); font-style: italic; }
   .photo img { width: 96px; height: 96px; object-fit: cover; border: 6px solid var(--paper-hi); outline: 1px solid var(--ink); rotate: 2deg; }
   @media (max-width: 359px) { .visits li { grid-template-columns: minmax(0, 1fr); gap: var(--s-2); } }
+  /* Sous 64rem, le retour est dans la barre du bas. */
+  @media (max-width: 63.99rem) { .back { display: none; } }
 </style>

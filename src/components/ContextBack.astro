@@ -3,13 +3,14 @@
 // Avec une provenance interne connue (Explorer, Carte, Passeport…) : son libellé, et history.back() pour retrouver filtres et défilement.
 import Icon from './Icon.astro';
 import code from '../scripts/context-back.js?raw';
-interface Props { cityPath: string; cityName: string }
-const { cityPath, cityName } = Astro.props;
+// dock : onglet de la barre du bas (mobile), mêmes données et même script ; le libellé reste lisible par les lecteurs d'écran.
+interface Props { cityPath: string; cityName: string; dock?: boolean }
+const { cityPath, cityName, dock = false } = Astro.props;
 // Script classique juste après le lien : le libellé est posé avant la première image (pas de saut de texte).
 const inline = `(()=>{${code.replace(/^export /gm, '')}\ninitContextBack(document.currentScript.previousElementSibling)})()`;
 ---
-<a class="context-back" href={cityPath} data-context-back data-city-path={cityPath} data-city-name={cityName} aria-label={`Retour : ${cityName}`}>
-  <Icon name="arrow-left" size={18} /><span data-label>{cityName}</span>
+<a class:list={[dock ? 'tab back-tab' : 'context-back']} href={cityPath} data-context-back data-city-path={cityPath} data-city-name={cityName} aria-label={`Retour : ${cityName}`}>
+  <Icon name="arrow-left" size={dock ? 22 : 18} /><span data-label>{cityName}</span>
 </a><script is:inline set:html={inline}></script>
 
 <style>

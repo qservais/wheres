@@ -85,7 +85,7 @@ export async function listPublishedCafes(db: Db, opts: { citySlug?: string; tags
   const tags = opts.tags?.filter(Boolean) ?? [];
   const q = opts.q ? fold(opts.q) : '';
   const kept = rows.filter((r) =>
-    tags.every((t) => r.tags.includes(t)) && (!q || fold(`${r.name} ${r.address}`).includes(q)));
+    tags.every((t) => r.tags.includes(t)) && (!q || fold(`${r.name} ${r.address} ${r.quartier ?? ''}`).includes(q)));
   const now = new Date();
   const [photos, popular] = await Promise.all([photosFor(db, kept.map((r) => r.id)), popularCafeIds(db, now)]);
   return kept.map(({ verifiedAt, guidePublishedAt, institutionAt, ...r }) => ({

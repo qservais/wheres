@@ -127,15 +127,17 @@
 html { background: var(--paper); }
 /* Le contenu part en fondu court et le nouveau monte de 8 px ; en-tête, barre et pastille ont leur nom et ne bougent pas avec lui. */
 ::view-transition-old(root) { animation: vt-out .15s var(--ease-out) both; }
-::view-transition-new(root) { animation: vt-in .28s var(--ease-out) both; }
+::view-transition-new(root) { animation: vt-in .16s var(--ease-out) both; } /* §9 : 160 ms max, jamais bloquant */
 @keyframes vt-out { to { opacity: 0; } }
 @keyframes vt-in { from { opacity: 0; transform: translateY(8px); } }
 @keyframes vt-fade { from { opacity: 0; } }
 /* Carte → fiche : la photo et le nom s'agrandissent sur place. */
-::view-transition-group(*) { animation-duration: .4s; animation-timing-function: cubic-bezier(0.2, 0, 0, 1); }
+::view-transition-group(*) { animation-duration: .16s; animation-timing-function: cubic-bezier(0.2, 0, 0, 1); }
 /* Barre et pastille : déjà à leur place quand la page change, aucun fondu par-dessus. */
 ::view-transition-old(tabbar), ::view-transition-old(tab-pill) { display: none; }
 ::view-transition-new(tabbar), ::view-transition-new(tab-pill) { animation: none; }
+/* La pastille finit sa glissade pendant la transition, sans retarder la page. */
+::view-transition-group(tab-pill) { animation-duration: .26s; }
 
 *, *::before, *::after { box-sizing: border-box; }
 html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; scroll-padding-top: 52px; }
@@ -199,15 +201,19 @@ p, dd, figcaption, blockquote {
   border: var(--rule); background: var(--paper); color: var(--ink);
   font: 700 var(--fs-md)/1 var(--font-ui);
   text-decoration: none; cursor: pointer;
-  transition: background-color .12s ease, color .12s ease, transform .08s ease;
+  transition: background-color 140ms ease, color 140ms ease, border-color 140ms ease, box-shadow 120ms ease, transform 120ms ease;
 }
-@media (hover: hover) { .btn:hover { background: var(--ink); color: var(--paper); } }
-.btn:active { transform: translate(2px, 2px); }
+/* Micro-interactions (kit V8, src/motion.css) : survol seulement avec une vraie souris (pas de survol collé au toucher),
+   appui de 1 px sans changer la mise en page, focus et état occupé immédiats (pas de transition sur l'outline). */
+@media (hover: hover) and (pointer: fine) { .btn:hover { background: var(--ink); color: var(--paper); } }
+.btn:active { transform: translateY(1px); }
+.btn[aria-busy="true"] { cursor: progress; }
+@media (prefers-reduced-motion: reduce) { .btn { transition: none; } .btn:active { transform: none; } }
 .btn-cta { background: var(--cta); color: var(--ink); } /* Cobalt sur Miel ≈ 4,9:1 */
-@media (hover: hover) { .btn-cta:hover { background: var(--ink); color: var(--cta); } }
+@media (hover: hover) and (pointer: fine) { .btn-cta:hover { background: var(--ink); color: var(--cta); } }
 /* CTA secondaire : aplat Cobalt. */
 .btn-ink { background: var(--action); color: var(--paper); border-color: var(--action); }
-@media (hover: hover) { .btn-ink:hover { background: var(--cta); color: var(--ink); border-color: var(--ink); } }
+@media (hover: hover) and (pointer: fine) { .btn-ink:hover { background: var(--cta); color: var(--ink); border-color: var(--ink); } }
 
 /* États positifs (validé, visité, confirmé, enregistré) : aplat Miel, texte Cobalt ≈ 4,9:1. Toujours doublés d'un texte. */
 .state-ok { background: var(--miel); color: var(--ink); border-color: var(--ink); }

@@ -6,7 +6,7 @@ const NO_PHOTO = '/fr/belgique/liege/mockamore/';
 
 test('retour : « Liège » par défaut (accès direct), libellé et history.back() depuis Explorer', async ({ page }) => {
   await page.goto(BALIO);
-  const back = page.locator('[data-context-back]');
+  const back = page.locator('.dock [data-context-back]'); // mobile : le retour vit dans la barre du bas (kit V8 § 2)
   await expect(back).toHaveText('Liège');
   await expect(back).toHaveAttribute('href', '/fr/belgique/liege/');
   expect((await back.boundingBox())!.height).toBeGreaterThanOrEqual(44);
@@ -22,15 +22,15 @@ test('retour : « Liège » par défaut (accès direct), libellé et history.bac
 
 test('retour : référent externe → page ville, jamais history.back()', async ({ page }) => {
   await page.goto(BALIO, { referer: 'https://www.google.com/' });
-  await expect(page.locator('[data-context-back]')).toHaveText('Liège');
-  await page.locator('[data-context-back]').click();
+  await expect(page.locator('.dock [data-context-back]')).toHaveText('Liège');
+  await page.locator('.dock [data-context-back]').click();
   await expect(page).toHaveURL(/\/fr\/belgique\/liege\/$/);
 });
 
-test('ordre mobile : retour, galerie, H1 unique, adresse, attributs, Y aller, passage, infos pratiques', async ({ page }) => {
+test('ordre mobile : galerie, H1 unique, adresse, attributs, rangée d’actions, ligne d’état, infos pratiques', async ({ page }) => {
   await page.goto(BALIO);
   await expect(page.locator('h1')).toHaveCount(1);
-  const ys = await Promise.all(['[data-context-back]', '.gallery', 'h1', '.addr', '.tags', '.duo', '.passage', '#infos'].map(
+  const ys = await Promise.all(['.gallery', 'h1', '.addr', '.tags', '.trio', '.status-line', '#infos'].map(
     async (s) => (await page.locator(s).first().boundingBox())!.y));
   expect([...ys].sort((a, b) => a - b)).toEqual(ys);
   // Galerie : place réservée, image principale prioritaire, aucune annotation sur le nom.

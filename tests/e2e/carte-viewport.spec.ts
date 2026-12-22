@@ -26,14 +26,14 @@ test('filtres, remise à zéro et recherche vide ne recadrent pas la carte', asy
 
   await chip(page, 'Matcha').click();
   await expect(page).toHaveURL(/tag=matcha/);
-  await expect(page.locator('[data-ribbon] > li:not([hidden])')).toHaveCount(15);
+  await expect(page.locator('[data-ribbon] > li:not([hidden])')).toHaveCount(13);
   same(await view(page), b);
 
   await chip(page, 'Brunch').click();
   same(await view(page), b);
 
   await page.locator('[data-filters] [data-clear]').click();
-  await expect(page.locator('[data-ribbon] > li:not([hidden])')).toHaveCount(38);
+  await expect(page.locator('[data-ribbon] > li:not([hidden])')).toHaveCount(37);
   same(await view(page), b);
 
   // Recherche sans résultat : aucun recadrage implicite.
@@ -65,7 +65,7 @@ test('retour arrière avec ?tag= : même cadrage B et même filtre', async ({ pa
   await expect(page.locator('[data-carte][data-ready="true"]')).toBeAttached({ timeout: 20_000 });
   expect(page.url()).toContain('tag=matcha');
   await expect(chip(page, 'Matcha')).toHaveAttribute('aria-pressed', 'true');
-  await expect(page.locator('[data-ribbon] > li:not([hidden])')).toHaveCount(15);
+  await expect(page.locator('[data-ribbon] > li:not([hidden])')).toHaveCount(13);
   same(await view(page), b);
 });
 
@@ -87,7 +87,7 @@ test('MapLibre en échec : bouton Réessayer, la liste reste utilisable', async 
   const retry = page.getByRole('button', { name: 'Réessayer' });
   await expect(retry).toBeVisible({ timeout: 20_000 });
   await chip(page, 'Matcha').click();
-  await expect(page.locator('[data-ribbon] > li:not([hidden])')).toHaveCount(15);
+  await expect(page.locator('[data-ribbon] > li:not([hidden])')).toHaveCount(13);
   fail = false;
   await retry.click();
   await expect(page.locator('[data-carte][data-ready="true"]')).toBeAttached({ timeout: 20_000 });

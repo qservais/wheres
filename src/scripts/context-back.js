@@ -12,6 +12,10 @@ export const BACK_ROUTES = [
   [/^\/[a-z]{2}\/classement\/$/, 'Classement'],
   [/^\/[a-z]{2}\/profil\/$/, 'Profil'],
   [/^\/[a-z]{2}\/$/, 'Accueil'],
+  [/^\/[a-z]{2}\/passport\/journal\/$/, 'Journal'],
+  [/^\/[a-z]{2}\/passport\/planche\/$/, 'Ma planche'],
+  [/^\/[a-z]{2}\/profil\/parametres\/$/, 'Paramètres'],
+  [/^\/[a-z]{2}\/[a-z-]+\/[a-z0-9-]+\/[a-z0-9-]+\/$/, 'Café'], // fiche café (/fr/pays/ville/slug/)
 ];
 
 /**
@@ -27,8 +31,9 @@ export function backLabel(referrer, here, city) {
   const p = from.pathname;
   if (p === city.path) return city.name;
   // Autre fiche de la même ville (« Autour de ce café », « Dans le même esprit »).
-  if (p.startsWith(city.path) && /^[a-z0-9-]+\/$/.test(p.slice(city.path.length))) return 'Café précédent';
   const hit = BACK_ROUTES.find(([re]) => re.test(p));
+  // Sous-page voisine connue (journal → planche) : son propre libellé, pas « Café précédent ».
+  if (p.startsWith(city.path) && /^[a-z0-9-]+\/$/.test(p.slice(city.path.length))) return hit && hit[1] !== 'Café' ? hit[1] : 'Café précédent';
   return hit ? hit[1] : null;
 }
 

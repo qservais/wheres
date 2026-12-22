@@ -1,0 +1,162 @@
+---
+// Champ de recherche unique (combobox ARIA + liste de suggestions) : Explorer, carte, et l'accueil (lot D) dans son propre <form>.
+// Suggestions calculées sur place (lib/search-suggest) à partir de `data` embarqué : aucune requête réseau, aucun historique stocké
+// (la politique de confidentialité ne prévoit pas de « recherches récentes »).
+// Choisir un café ou une ville ouvre sa page ; choisir une rue ou un quartier remplit le champ et envoie le formulaire parent.
+import Icon from './Icon.astro';
+import type { SuggestData } from '../lib/search-suggest';
+
+interface Props {
+  /** id du champ ; la liste prend `${id}-list`. Unique dans la page. */
+  id: string;
+  value?: string;
+  placeholder?: string;
+  /** Nom accessible du champ. */
+  label?: string;
+  /** Cafés et villes pour les suggestions (toSuggestData). Absent : champ simple, sans liste. */
+  data?: SuggestData;
+  class?: string;
+}
+const { id, value = '', placeholder = 'Un café, une rue, un quartier…', label = 'Chercher un café, une rue ou un quartier', data, class: cls } = Astro.props;
+const list = `${id}-list`;
+// « </script> » impossible dans le JSON embarqué.
+const json = data ? JSON.stringify(data).replace(/</g, '\\u003c') : null;
+---
+<div class:list={['sbox', cls]} data-searchbox>
+  <label for={id} class="visually-hidden">{label}</label>
+  <Icon name="search" size={20} />
+  <input
+    id={id} name="q" type="search" value={value} placeholder={placeholder}
+    autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="search"
+    role={json ? 'combobox' : undefined} aria-autocomplete={json ? 'list' : undefined}
+    aria-expanded={json ? 'false' : undefined} aria-controls={json ? list : undefined}
+  />
+  <button type="button" class="sbox-clear" aria-label="Effacer la recherche" data-sbox-clear hidden={!value}><Icon name="close" size={20} /></button>
+  <button type="submit" class="visually-hidden">Rechercher</button>
+  {json && <ul id={list} class="sbox-list" role="listbox" aria-label="Suggestions" hidden></ul>}
+  {json && <p class="visually-hidden" role="status" data-sbox-status></p>}
+  {json && <script type="application/json" data-sbox-data set:html={json} />}
+</div>
+
+<style>
+  /* Une seule bordure ; le focus l'épaissit en cobalt, jamais un second contour d'une autre couleur. */
+  .sbox { position: relative; display: flex; align-items: center; gap: var(--s-2); min-height: 48px; padding: 0 0 0 var(--s-3); background: var(--paper-hi); border: var(--rule); min-width: 0; color: var(--ink); }
+  .sbox:focus-within { border-color: var(--cobalt); box-shadow: inset 0 0 0 2px var(--cobalt); }
+  .sbox > :global(.icon) { flex: none; }
+  .sbox input {
+    -webkit-appearance: none; appearance: none; flex: 1; min-width: 0; min-height: 46px; padding: 0; border: 0; background: none; outline: none; box-shadow: none;
+    font: 500 max(16px, var(--fs-md)) var(--font-ui); color: var(--ink);
+  }
+  .sbox input::placeholder { color: var(--muted); }
+  .sbox input::-webkit-search-cancel-button, .sbox input::-webkit-search-decoration { -webkit-appearance: none; appearance: none; }
+  .sbox-clear { flex: none; display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; background: none; color: var(--ink); cursor: pointer; }
+  .sbox-clear[hidden] { display: none; }
+  .sbox-clear:focus-visible { outline: 2px solid var(--cobalt); outline-offset: -4px; }
+
+  .sbox-list {
+    position: absolute; z-index: 40; top: calc(100% + 2px); left: -2px; right: -2px; margin: 0; padding: 0; list-style: none;
+    max-height: min(22rem, 55vh); overflow-y: auto; overscroll-behavior: contain; background: var(--paper-hi); border: var(--rule);
+  }
+  .sbox-list[hidden] { display: none; }
+  .sbox-list :global(li) { display: grid; gap: 2px; min-height: 48px; align-content: center; padding: 6px var(--s-3); cursor: pointer; border-top: 1px solid color-mix(in oklab, var(--ink) 18%, transparent); }
+  .sbox-list :global(li:first-child) { border-top: 0; }
+  .sbox-list :global(li[aria-selected='true']) { background: color-mix(in oklab, var(--ink) 10%, var(--paper-hi)); box-shadow: inset 3px 0 0 var(--cobalt); }
+  @media (hover: hover) { .sbox-list :global(li:hover) { background: color-mix(in oklab, var(--ink) 6%, var(--paper-hi)); } }
+  .sbox-list :global(.l) { font: 700 var(--fs-sm)/1.2 var(--font-ui); }
+  .sbox-list :global(.s) { font: 500 var(--fs-xs, .8125rem)/1.2 var(--font-ui); color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+</style>
+
+<script>
+  import { suggest, type SuggestData, type Suggestion } from '../lib/search-suggest';
+
+  for (const box of document.querySelectorAll<HTMLElement>('[data-searchbox]')) {
+    const input = box.querySelector<HTMLInputElement>('input[name="q"]')!;
+    const clear = box.querySelector<HTMLButtonElement>('[data-sbox-clear]')!;
+    const syncClear = () => { clear.hidden = !input.value; };
+    clear.addEventListener('click', () => {
+      input.value = '';
+      syncClear();
+      input.dispatchEvent(new Event('input', { bubbles: true })); // la liste filtrée (cafe-filter) se remet à jour
+      input.focus();
+    });
+    input.addEventListener('input', syncClear);
+    // Soumission : on ferme le clavier (iOS) pour rendre les résultats visibles.
+    input.form?.addEventListener('submit', () => input.blur());
+
+    const raw = box.querySelector('[data-sbox-data]')?.textContent;
+    if (!raw) continue; // champ simple, sans suggestions
+    const list = box.querySelector<HTMLUListElement>('[role="listbox"]')!;
+    const data = JSON.parse(raw) as SuggestData;
+    const status = box.querySelector<HTMLElement>('[data-sbox-status]')!;
+    let items: Suggestion[] = [];
+    let active = -1;
+    let shownKey = '';
+
+    const setActive = (i: number) => {
+      active = i;
+      [...list.children].forEach((li, j) => li.setAttribute('aria-selected', String(j === i)));
+      if (i < 0) input.removeAttribute('aria-activedescendant');
+      else { input.setAttribute('aria-activedescendant', `${list.id}-${i}`); list.children[i].scrollIntoView({ block: 'nearest' }); }
+    };
+    const close = () => { list.hidden = true; input.setAttribute('aria-expanded', 'false'); setActive(-1); };
+    function render() {
+      const next = suggest(data, input.value);
+      const key = next.map((s) => s.kind + s.label).join('|');
+      if (key === shownKey && !list.hidden) return; // mêmes suggestions : on ne retouche pas la liste (aucun clignotement)
+      shownKey = key;
+      items = next;
+      list.replaceChildren(...items.map((s, i) => {
+        const li = document.createElement('li');
+        li.id = `${list.id}-${i}`; li.setAttribute('role', 'option'); li.setAttribute('aria-selected', 'false');
+        const l = document.createElement('span'); l.className = 'l'; l.textContent = s.label;
+        const sub = document.createElement('span'); sub.className = 's'; sub.textContent = s.sub;
+        li.appendChild(l); li.appendChild(sub);
+        return li;
+      }));
+      active = -1;
+      input.removeAttribute('aria-activedescendant');
+      const open = items.length > 0 && document.activeElement === input;
+      list.hidden = !open;
+      input.setAttribute('aria-expanded', String(open));
+      status.textContent = input.value.trim() ? (items.length ? `${items.length} suggestion${items.length > 1 ? 's' : ''}` : 'Aucune suggestion') : '';
+    }
+    function choose(s: Suggestion) {
+      close();
+      input.blur();
+      if (s.href) { location.assign(s.href); return; }
+      input.value = s.q ?? s.label;
+      syncClear();
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+      input.form?.requestSubmit();
+    }
+
+    let t: number | undefined;
+    input.addEventListener('focus', render);
+    input.addEventListener('input', () => { clearTimeout(t); t = window.setTimeout(render, 150); });
+    input.addEventListener('keydown', (e) => {
+      if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+        e.preventDefault();
+        if (list.hidden) { clearTimeout(t); shownKey = ''; render(); }
+        if (!items.length) return;
+        const d = e.key === 'ArrowDown' ? 1 : -1;
+        setActive(active < 0 ? (d > 0 ? 0 : items.length - 1) : (active + d + items.length) % items.length);
+      } else if (e.key === 'Enter' && !list.hidden && active >= 0) {
+        e.preventDefault();
+        choose(items[active]);
+      } else if (e.key === 'Enter') {
+        clearTimeout(t); close();
+      } else if (e.key === 'Escape') {
+        if (!list.hidden) { e.preventDefault(); close(); }
+        else if (input.value) { e.preventDefault(); clear.click(); }
+      }
+    });
+    // pointerdown + preventDefault : le champ garde le focus jusqu'au choix.
+    list.addEventListener('pointerdown', (e) => e.preventDefault());
+    list.addEventListener('click', (e) => {
+      const li = (e.target as HTMLElement).closest('li');
+      if (li) choose(items[[...list.children].indexOf(li)]);
+    });
+    document.addEventListener('pointerdown', (e) => { if (!box.contains(e.target as Node)) close(); });
+    input.addEventListener('blur', () => setTimeout(() => { if (!box.contains(document.activeElement)) close(); }, 0));
+  }
+</script>

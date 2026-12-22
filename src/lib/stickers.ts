@@ -114,6 +114,22 @@ export const stickerForBadge = (badgeId: string): StickerEntry | undefined => {
 };
 
 /**
+ * Quartiers de Liège sans sticker de la Library (kit V8, même famille graphique ; ids exacts des badges, vérifiés en D1).
+ * Visuel seul, hors des 48 stickers du registre. Saint-Paul / Cathédrale : dessin de Saint-Jacques, lettrage refait au vrai nom.
+ */
+export const DISTRICT_ART: Record<string, string> = {
+  'quartier:liege:saint-jacques-avroy': '/brand/stickers/quartiers/saint-jacques-avroy.svg',
+  'quartier:liege:saint-paul-cathedrale': '/brand/stickers/quartiers/saint-paul-cathedrale.svg',
+  'quartier:liege:guillemins': '/brand/stickers/quartiers/guillemins.svg',
+  'quartier:liege:belle-ile': '/brand/stickers/quartiers/belle-ile.svg',
+};
+/** Visuel d'un badge : sticker de la Library, sinon dessin de quartier ; undefined = rendu de repli (Sticker.astro). */
+export const badgeArtSrc = (badgeId: string): string | undefined => {
+  const s = stickerForBadge(badgeId);
+  return s ? stickerSrc(s) : DISTRICT_ART[badgeId];
+};
+
+/**
  * Visuel d'un sticker selon la langue : FR = original (public/brand/stickers/), nl/en/es = déclinaison internationale V7
  * (public/brand/stickers/intl/, même nom de fichier). L'id ne change jamais avec la langue.
  */

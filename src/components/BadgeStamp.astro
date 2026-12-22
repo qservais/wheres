@@ -5,7 +5,7 @@
 // Quartiers : arche, pilule ou ovale selon le nom. Thèmes : l'objet (moka, tasse, bol, V60). Voyageur : triangle ou carré.
 import Sticker, { type StickerPicto, type StickerShape } from './Sticker.astro';
 import { badgeCity, badgeKind, type BadgeFamily } from '../domain/badges';
-import { stickerForBadge, stickerSrc, type StickerEntry } from '../lib/stickers';
+import { badgeArtSrc, stickerSrc, type StickerEntry } from '../lib/stickers';
 
 interface Props {
   id: string;
@@ -74,11 +74,11 @@ const spec: Spec =
           : { ...OTHER[family], title };
 // Obtenu : légèrement de travers (± 6°), toujours le même angle pour le même badge.
 const angle = tilt ?? (held ? (seed % 13) - 6 : 0);
-const art = forced ?? stickerForBadge(id);
+const art = forced ? stickerSrc(forced) : badgeArtSrc(id);
 ---
 {art ? (
   <img
-    class:list={['badge-stamp', 'kit-sticker', { earned: held }]} src={stickerSrc(art)} width={size} height={size}
+    class:list={['badge-stamp', 'kit-sticker', { earned: held }]} src={art} width={size} height={size}
     alt={label ?? ''} loading="lazy" decoding="async" style={`--tilt:${angle}deg`}
     data-state={held ? 'obtenu' : 'à venir'} data-sticker-new={held && seenKey ? seenKey : undefined}
   />

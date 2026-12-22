@@ -1,7 +1,8 @@
 ---
 // Ma planche (kit V7 § 1) : Tout / Obtenus / À gagner (?filtre=, lisible sans JS, rétabli au retour arrière).
 // « À gagner » = objectifs publics actifs (BADGE_RULES, villes publiées) seulement. Boutique à part, jamais présentée comme un défi.
-// Secrets : une seule tuile générique tant qu'ils ne sont pas obtenus (ni nombre, ni nom, ni condition) ; obtenus, servis par /api/scc.
+// Mystère (V8 § 6) : les 14 dessins visibles même verrouillés (cadenas + « Mystère »), servis par /api/scc/<id opaque>.svg ;
+// jamais de nom, condition, explication ni progression avant obtention. Obtenus : nom, explication et date, dans « Obtenus ».
 import { env } from 'cloudflare:workers';
 import Base from '../../../layouts/Base.astro';
 import Icon from '../../../components/Icon.astro';
@@ -10,6 +11,7 @@ import { requireUser } from '../../../auth/guards';
 import { getDb } from '../../../db/client';
 import { loadPassport, plural } from '../../../domain/passport';
 import { mySecrets } from '../../../domain/secret-stickers';
+import { SCC } from '../../../secret/scc/catalog';
 import { stickerById, type StickerId } from '../../../lib/stickers';
 import { REACH_FAMILY_ORDER, reachHref } from '../../../lib/sticker-collection';
 import type { BadgeFamily } from '../../../domain/badges';
@@ -35,6 +37,8 @@ const groups = REACH_FAMILY_ORDER.map((f) => ({ f, ids: toWin.filter((id) => inf
 const owned = pp.mine; // badges obtenus, du plus récent au plus ancien
 const awardedLabel = (d: Date) => d.toLocaleDateString('fr-BE', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Europe/Brussels' });
 const ownedTotal = owned.length + secrets.length + pp.shopMine.length;
+const mine = new Set<string>(secrets.map((s) => s.id));
+const lockedSecrets = Object.values(SCC).filter((id) => !mine.has(id)).sort();
 const show = { owned: filtre !== 'a-gagner', win: filtre !== 'obtenus' };
 const segs = [['tout', 'Tout', ''], ['obtenus', 'Obtenus', '?filtre=obtenus'], ['a-gagner', 'À gagner', '?filtre=a-gagner']] as const;
 ---
@@ -85,19 +89,30 @@ const segs = [['tout', 'Tout', ''], ['obtenus', 'Obtenus', '?filtre=obtenus'], [
               {g.ids.map((id) => {
                 const next = reachHref(id, info[id], lang, pp.countryOf);
                 return (
-                  <li>
-                    <StickerPick id={id} info={info[id]} held={false} p={progress[id]} />
-                    <a class="next" href={next.href}>{progress[id].current === 0 ? 'À découvrir · ' : ''}{next.filtered ? 'Voir les cafés qui comptent' : 'Explorer'}<Icon name="arrow-right" size={18} /></a>
+                  <li class:list={{ q: g.f === 'quartier' }}>
+                    <StickerPick id={id} info={info[id]} held={false} p={progress[id]} compact={g.f === 'quartier'} />
+                    {g.f === 'quartier'
+                      ? <a class="next" href={next.href}>Voir les cafés<span class="visually-hidden"> de {info[id].name}</span><Icon name="arrow-right" size={18} /></a>
+                      : <a class="next" href={next.href}>{progress[id].current === 0 ? 'À découvrir · ' : ''}{next.filtered ? 'Voir les cafés qui comptent' : 'Explorer'}<Icon name="arrow-right" size={18} /></a>}
                   </li>
                 );
               })}
             </ul>
           </section>
         ))}
-        <div class="mystery" id="secrets">
-          <img src="/brand/mystery.svg" alt="" width="72" height="72" loading="lazy" />
-          <div><p class="m-t">Stickers mystère</p><p>Des surprises à découvrir en chemin.</p></div>
-        </div>
+        {lockedSecrets.length > 0 && (
+          <section class="mystery fam" id="secrets" aria-labelledby="myst-t">
+            <h3 id="myst-t" class="fam-t">Mystère</h3>
+            <ul class="myst-grid" role="list">
+              {lockedSecrets.map((id) => (
+                <li>
+                  <span class="m-art"><img src={`/api/scc/${id}.svg`} alt="" width="96" height="96" loading="lazy" decoding="async" /><span class="m-lock"><Icon name="lock" size={14} /></span></span>
+                  <span class="m-lbl">Mystère<span class="visually-hidden">, à découvrir</span></span>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
       </section>
     )}
 
@@ -146,12 +161,18 @@ const segs = [['tout', 'Tout', ''], ['obtenus', 'Obtenus', '?filtre=obtenus'], [
   .todo { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 16rem), 1fr)); column-gap: var(--s-5); }
   .todo li { display: grid; padding-bottom: var(--s-2); border-bottom: 1px solid color-mix(in oklab, var(--ink) 12%, transparent); }
   .next { font-size: var(--fs-sm); padding-left: calc(64px + var(--s-3)); }
-  .mystery { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: var(--s-4); align-items: center; padding: var(--s-4); border: 1px solid var(--ink); background: var(--paper-hi); }
-  .mystery img { width: 72px; height: 72px; }
-  .mystery p { margin: 0; }
-  .m-t { font: var(--display-weight) var(--fs-md)/1.1 var(--font-display); text-transform: uppercase; }
+  .todo li.q { grid-template-columns: minmax(0, 1fr) auto; align-items: center; column-gap: var(--s-2); }
+  .q .next { padding-left: 0; white-space: nowrap; }
+  .myst-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(5.5rem, 1fr)); gap: var(--s-4) var(--s-2); }
+  .myst-grid li { display: grid; justify-items: center; gap: 4px; }
+  .m-art { position: relative; display: block; width: 88px; }
+  .m-art img { display: block; width: 100%; height: auto; aspect-ratio: 1; }
+  .m-lock { position: absolute; right: -6px; bottom: -6px; display: grid; place-items: center; width: 24px; height: 24px; border: 1px solid var(--ink); background: var(--paper-hi); }
+  .m-lbl { font: 700 var(--fs-xs)/1.2 var(--font-ui); }
   .empty { display: grid; gap: var(--s-3); justify-items: start; padding: var(--s-4); border: 1px solid var(--ink); background: var(--paper-hi); }
   .empty p { margin: 0; }
   .empty img { width: 112px; height: auto; }
   .empty .btn { min-height: 48px; gap: var(--s-2); }
+  /* Sous 64rem, le retour est dans la barre du bas. */
+  @media (max-width: 63.99rem) { .back { display: none; } }
 </style>

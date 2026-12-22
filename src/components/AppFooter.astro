@@ -19,7 +19,7 @@ const legal = [['Confidentialité', u('confidentialite/')], ['Mentions légales'
     {!compact && (
       <>
         <div class="lead">
-          <span class="lead-disc"><Mascot name="coffee" trigger="idle" class="lead-mascot" /></span>
+          <span class="lead-wave"><Mascot name="wave" class="lead-mascot" /><span class="wave-msg">À bientôt !</span></span>
           <p><strong>Le prochain café est peut-être tout près.</strong> Explore les adresses, collectionne tes passages.</p>
         </div>
         <nav class="cols" aria-label="Pied de page">
@@ -61,9 +61,10 @@ const legal = [['Confidentialité', u('confidentialite/')], ['Mentions légales'
   .app-footer:not(.compact) a:focus-visible { outline-color: var(--miel); }
   ul { list-style: none; margin: 0; padding: 0; }
   .lead { display: flex; align-items: center; gap: var(--s-4); padding-bottom: var(--s-5); border-bottom: 1px solid color-mix(in oklab, var(--paper) 45%, transparent); }
-  /* Grain assis, sa tasse fume de temps en temps (sprite « coffee », déclencheur idle). */
-  .lead-disc { flex: none; display: grid; place-items: center; width: 72px; height: 72px; border-radius: 50%; background: var(--paper); }
-  .lead-mascot { --wc-size: 60px; }
+  /* Grain qui fait coucou derrière son panneau (kit V8.1, « wave », une fois à l'apparition) : le message est du texte HTML posé dans le panneau. */
+  .lead-wave { position: relative; flex: none; width: 128px; aspect-ratio: 1; border-radius: 6px; background: var(--paper); }
+  .lead-mascot { --wc-size: 128px; }
+  .wave-msg { position: absolute; left: 12%; top: 60%; width: 78%; height: 30%; display: grid; place-items: center; font: var(--display-weight) .75rem/1 var(--font-display); letter-spacing: var(--display-tracking); text-transform: uppercase; color: var(--ink); white-space: nowrap; pointer-events: none; }
   .lead p { margin: 0; max-width: 48ch; font-size: var(--fs-sm); }
   .lead strong { display: block; font: var(--display-weight) var(--fs-lg)/1.05 var(--font-display); letter-spacing: var(--display-tracking); text-transform: uppercase; margin-bottom: var(--s-1); }
   .cols { display: grid; gap: var(--s-4); padding-block: var(--s-5); }

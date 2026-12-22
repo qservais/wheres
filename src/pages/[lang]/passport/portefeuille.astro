@@ -99,4 +99,6 @@ const u = (p: string) => `/${lang}/${p}`;
   .bal { width: 3.2rem; font-weight: 600; }
   .rows { display: grid; }
   .rows :global(.action-row:first-child) { border-top: 1px solid color-mix(in oklab, var(--ink) 23%, transparent); }
+  /* Sous 64rem, le retour est dans la barre du bas. */
+  @media (max-width: 63.99rem) { .back { display: none; } }
 </style>

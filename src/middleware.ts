@@ -9,8 +9,8 @@ export const onRequest = defineMiddleware(async (ctx, next) => {
   ctx.locals.user = null;
   const path = ctx.url.pathname;
 
-  // Pas de lecture D1 pour les anonymes : seulement si un cookie de session est présent.
-  if (!path.startsWith('/api/auth/') && ctx.request.headers.get('cookie')?.includes('session_token')) {
+  // Pas de lecture D1 pour les anonymes : seulement si un cookie de session est présent (ni pour les images publiques du journal).
+  if (!path.startsWith('/api/auth/') && !path.startsWith('/api/stamp/') && !(path.startsWith('/api/scc/') && path.endsWith('.svg')) && ctx.request.headers.get('cookie')?.includes('session_token')) {
     const s = await getAuth(env, ctx.request.url).api.getSession({ headers: ctx.request.headers }).catch(() => null);
     ctx.locals.user = s?.user ?? null;
   }

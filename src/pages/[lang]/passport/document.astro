@@ -140,4 +140,6 @@ const memberSinceMonth = created.toLocaleDateString('fr-BE', { month: 'long', ye
     .id-seal { width: 4.5rem; }
     .seal-zone, .idp { padding: var(--s-3); }
   }
+  /* Sous 64rem, le retour est dans la barre du bas. */
+  @media (max-width: 63.99rem) { .back { display: none; } }
 </style>

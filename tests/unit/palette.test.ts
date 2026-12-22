@@ -26,12 +26,12 @@ const isGreen = (hex: string) => { const { hue, s } = hsl(hex); return hue >= 75
 // imposé par les règles de marque de Google ; ce n'est pas une couleur de la DA.
 const GOOGLE_LOGO = { file: '/src/pages/[lang]/connexion.astro', hex: '#34A853' };
 
-// Exception décidée par Quentin : le vert Cardamome reste l'encre de certains cachets du journal, et nulle part ailleurs.
+// Exception décidée par Quentin : le vert Cardamome reste l'encre des timbres de ville, et nulle part ailleurs (journal V8 : sans vert).
 const STAMP_INK = '#1E4A37';
 // Décision de Quentin du 2026-12-21 : les objets collectionnés (stickers publics FR et internationaux, stickers secrets)
 // reprennent leurs SVG du kit V7 octet pour octet, vert Cardamome compris. Le vert reste interdit dans l'UI, le CSS et les composants.
 const collectible = (p: string) => p.startsWith('/public/brand/stickers/') || p.startsWith('/src/secret/scc/') && p.endsWith('.svg');
-const stampInkAllowed = (p: string) => p === '/src/lib/visit-stamps.ts' || p.startsWith('/public/brand/stamps/') || p.startsWith('/public/brand/visit-stamps/');
+const stampInkAllowed = (p: string) => p.startsWith('/public/brand/stamps/');
 
 describe('palette sans vert', () => {
   it('lit bien les sources', () => {

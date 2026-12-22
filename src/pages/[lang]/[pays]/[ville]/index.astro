@@ -11,7 +11,7 @@ import { readFilters, toggledUrl } from '../../../../lib/explore-filters';
 import { enviesFor, fold, frTypo, getCity, listPublishedCafes, photoUrl, pickRandomUnvisited } from '../../../../domain/cafes';
 import { cityProgress, listFavorites, listVisits } from '../../../../domain/collection';
 import { cafeStatuses, isVisited, type CafeStatus } from '../../../../lib/cafe-status';
-import { stickerById, stickerSrc } from '../../../../lib/stickers';
+import { badgeArtSrc } from '../../../../lib/stickers';
 import { isPublishedLang } from '../../../../lib/i18n';
 import { bandStyle, rubriqueColor, rubriqueLayout } from '../../../../lib/rubriques';
 import RubriqueCards from '../../../../components/rubriques/RubriqueCards.astro';
@@ -70,11 +70,13 @@ const CITY_MAPS: Record<string, { src: string; alt: string }> = {
 };
 const cityMap = CITY_MAPS[city.slug];
 // Stickers de quartier (src/lib/stickers.ts) : aucun filtre ni page par quartier n'existe, donc décor non cliquable.
-const QUARTIER_STICKERS: Record<string, { id: Parameters<typeof stickerById>[0]; name: string }[]> = {
-  liege: [{ id: 'centre-liege', name: 'Centre' }, { id: 'outremeuse', name: 'Outremeuse' }, { id: 'hors-chateau', name: 'Hors-Château' }],
+// Quartiers à timbre de Liège ayant des cafés publiés (Belle-Île : plus aucun café ouvert, donc absent ici).
+const LIEGE_Q = ['centre-carre', 'hors-chateau-marche', 'outremeuse', 'saint-jacques-avroy', 'saint-paul-cathedrale', 'guillemins'];
+const QUARTIER_STICKERS: Record<string, { src: string; name: string }[]> = {
+  liege: LIEGE_Q.map((k) => `quartier:liege:${k}`).map((id) => ({ src: badgeArtSrc(id)!, name: cafes.find((c) => c.quartier && `quartier:liege:${fold(c.quartier).replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')}` === id)?.quartier ?? '' })).filter((q) => q.src && q.name),
 };
 const quartiers = QUARTIER_STICKERS[city.slug] ?? [];
-const matched = new Set(cafes.filter((c) => filters.tags.every((t) => c.tags.includes(t)) && (!filters.q || fold(`${c.name} ${c.address}`).includes(fold(filters.q)))).map((c) => c.id));
+const matched = new Set(cafes.filter((c) => filters.tags.every((t) => c.tags.includes(t)) && (!filters.q || fold(`${c.name} ${c.address} ${c.quartier ?? ''}`).includes(fold(filters.q)))).map((c) => c.id));
 const isShown = (id: string) => matched.has(id) && (!filters.unvisited || !visited.has(id));
 const shownAll = cafes.filter((c) => isShown(c.id)).length;
 const available = new Set(cafes.flatMap((c) => c.tags));
@@ -124,7 +126,7 @@ const plural = (n: number, w: string) => `${n} ${w}${n > 1 ? 's' : ''}`;
     <section class="quartiers wrap" aria-labelledby="quartiers-title">
       <SectionLabel id="quartiers-title" text="Explorer par quartier" />
       <ul role="list">
-        {quartiers.map((q) => <li><img src={stickerSrc(stickerById(q.id))} alt={`Sticker ${q.name}`} width="112" height="112" loading="lazy" /></li>)}
+        {quartiers.map((q) => <li><img src={q.src} alt={`Sticker ${q.name}`} width="112" height="112" loading="lazy" /></li>)}
       </ul>
       <p>Des stickers à gagner sur place : visite tous les cafés d’un quartier pour décrocher le sien. Pour choisir, parcours les rubriques ou la carte.</p>
     </section>
@@ -164,7 +166,7 @@ const plural = (n: number, w: string) => `${n} ${w}${n > 1 ? 's' : ''}`;
     <p class="all-count" data-count aria-live="polite">{plural(shownAll, 'café')}</p>
     <ol class="list" role="list" data-results>
       {cafes.map((c, i) => (
-        <li id={c.slug} data-tags={c.tags.join(' ')} data-visited={visited.has(c.id) ? '1' : '0'} data-text={fold(`${c.name} ${c.address}`)} hidden={!isShown(c.id)}>
+        <li id={c.slug} data-tags={c.tags.join(' ')} data-visited={visited.has(c.id) ? '1' : '0'} data-text={fold(`${c.name} ${c.address} ${c.quartier ?? ''}`)} hidden={!isShown(c.id)}>
           <CafeCard cafe={c} href={`${cityPath}${c.slug}/`} index={i + 1} status={statuses.get(c.id)} variant="grid" />
         </li>
       ))}

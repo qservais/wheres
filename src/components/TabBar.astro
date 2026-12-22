@@ -8,6 +8,7 @@
 // est une pastille Cobalt, texte Crème, qui s'élargit avec son libellé ; les autres ne montrent que l'icône Cobalt. Variante fiche : l'action
 // principale (.tab-main) est la pastille, en Miel.
 import Icon, { type IconName } from './Icon.astro';
+import ContextBack from './ContextBack.astro';
 import type { Lang } from '../lib/i18n';
 // - placement « header » : les mêmes onglets, avec libellés, dans l'en-tête desktop (≥ 1024 px, rendu par Base).
 //   Une seule navigation existe à chaque largeur : l'autre est en display:none, donc absente de l'arbre d'accessibilité.
@@ -23,6 +24,10 @@ const tabs: { key: string; icon: IconName; label: string; href: string; active: 
   { key: 'profile', icon: 'nav-profile', label: 'Moi', href: `/${lang}/profil/`, active: path.startsWith(`/${lang}/profil/`) },
 ];
 const Tag = actions ? 'div' : 'nav';
+// Sous-pages (journal, planche, portefeuille…, paramètres) : retour à gauche dans la même barre, navigation compacte à droite.
+// Retour = vraie provenance (history.back via initContextBack) ; arrivée directe : page parente.
+const sub = path.match(new RegExp(`^/${lang}/(passport|profil)/[a-z-]+/$`));
+const parent = sub ? { path: `/${lang}/${sub[1]}/`, name: sub[1] === 'passport' ? 'Passeport' : 'Moi' } : null;
 ---
 <!-- Barre flottante (dock) : elle se replie en grain de café quand on descend, se rouvre quand on remonte ou qu'on touche le grain. -->
 {placement === 'header' ? (
@@ -39,14 +44,15 @@ const Tag = actions ? 'div' : 'nav';
     </ul>
   </nav>
 ) : (
-<div class="dock" data-tabbar data-variant={actions ? 'actions' : 'nav'}>
+<div class="dock" data-tabbar data-variant={actions ? 'actions' : 'nav'} data-sub={parent ? '' : undefined}>
   <slot name="above" />
   <Tag class="tabbar" role={actions ? 'group' : undefined} aria-label={label ?? 'Navigation principale'}>
     <button type="button" class="bean" data-tabbar-open aria-label={actions ? 'Ouvrir les actions' : 'Ouvrir la navigation'} tabindex="-1">
       <Icon name="bean" size={26} />
     </button>
     <div class="items">
-      {actions ? <slot /> : (
+      {actions ? <slot /> : (<>
+        {parent && <ContextBack dock cityPath={parent.path} cityName={parent.name} />}
         <ul style={`--i:${Math.max(0, tabs.findIndex((t) => t.active))}`} class:list={{ 'has-pill': tabs.some((t) => t.active) }}>
           <li class="pill" aria-hidden="true"></li>
           {tabs.map((t) => (
@@ -58,7 +64,7 @@ const Tag = actions ? 'div' : 'nav';
             </li>
           ))}
         </ul>
-      )}
+      </>)}
     </div>
   </Tag>
 </div>
@@ -96,21 +102,16 @@ const Tag = actions ? 'div' : 'nav';
       dock.querySelector<HTMLElement>('.items [aria-current="page"], .items :is(a, button)')?.focus();
     });
     dock.addEventListener('focusin', (e) => { if (e.target !== open) setCollapsed(false); });
-    // La pastille glisse vers l'onglet touché, puis la page suivante s'ouvre (elle arrive déjà au bon endroit : rien ne clignote).
+    // La pastille glisse vers l'onglet touché, sans retenir la navigation ; si la page arrive avant la fin, la transition de page (tab-pill) termine la glissade.
     const list = dock.querySelector<HTMLElement>('nav ul');
-    const navTabs = [...dock.querySelectorAll<HTMLAnchorElement>('nav .tab')];
-    const still = matchMedia('(prefers-reduced-motion: reduce)');
+    const navTabs = [...dock.querySelectorAll<HTMLAnchorElement>('nav ul .tab')];
     navTabs.forEach((tab, i) => tab.addEventListener('click', (e) => {
       if (!list || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
       if (tab.classList.contains('is-active')) return;
-      const wasHidden = !list.classList.contains('has-pill');
       dock.querySelector('.tab.is-active')?.classList.remove('is-active');
       tab.classList.add('is-active');
       list.style.setProperty('--i', String(i));
       list.classList.add('has-pill');
-      if (still.matches || wasHidden) return;
-      e.preventDefault();
-      setTimeout(() => location.assign(tab.href), 260);
     }));
   }
 </script>
@@ -221,6 +222,16 @@ const Tag = actions ? 'div' : 'nav';
     ul { gap: 0; --gap: 0px; }
     .tabbar :global(.tab) { min-width: var(--tap); padding-inline: 9px; }
     .tabbar :global(.tab.is-active) { column-gap: 6px; }
+  }
+
+  /* Sous-page : retour (icône, libellé pour les lecteurs d'écran) puis les quatre onglets. */
+  [data-sub] .items { display: flex; gap: 4px; }
+  [data-sub] .items > ul { flex: 1; min-width: 0; }
+  [data-sub] .tabbar :global(.back-tab) { flex: none; min-width: var(--tap); padding: 0 10px; }
+  [data-sub] .tabbar :global(.back-tab > span) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  /* 320 px : onglets en icônes seules (nom accessible conservé), pour que rien ne soit rogné. */
+  @media (max-width: 22.49rem) {
+    [data-sub] .tabbar :global(.tab > span:last-child:not(:first-child)) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
   }
 
   /* En-tête desktop : onglets avec libellés, l'actif en pastille Cobalt / Crème. Pas de nom de transition (pas d'animation de la nav). */

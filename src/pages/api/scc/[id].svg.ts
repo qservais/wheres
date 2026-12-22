@@ -1,26 +1,19 @@
 import type { APIRoute } from 'astro';
-import { env } from 'cloudflare:workers';
-import { and, eq } from 'drizzle-orm';
-import { getDb } from '../../../db/client';
-import { secretStickers } from '../../../db/schema';
 import { isSecretId } from '../../../secret/scc/catalog';
 import { secretSvg } from '../../../secret/scc/svgs';
 
-/** Même réponse pour : anonyme, sticker inconnu, sticker d'un autre membre ou pas encore obtenu (aucune fuite d'existence). */
-const notFound = () => new Response('Introuvable', { status: 404, headers: { 'cache-control': 'private, no-store' } });
-
-/** GET /api/scc/<id>.svg[?lang=nl|en|es] : visuel d'un sticker secret, servi seulement à son propriétaire. Identifiant opaque, jamais un chemin. */
-export const GET: APIRoute = async ({ params, locals, url }) => {
+/**
+ * GET /api/scc/<id>.svg[?lang=nl|en|es] : dessin d'un sticker mystère, par identifiant opaque (jamais un chemin).
+ * Décision V8 : les 14 dessins sont visibles même verrouillés ; seul le dessin sort d'ici, jamais un nom, une condition ou
+ * un état d'obtention (même réponse pour tous, connecté ou non). Les règles restent dans src/domain/secret-stickers.ts.
+ */
+export const GET: APIRoute = ({ params, url }) => {
   const id = params.id ?? '';
-  if (!locals.user || !isSecretId(id)) return notFound();
-  const owned = await getDb(env).select({ id: secretStickers.stickerId }).from(secretStickers)
-    .where(and(eq(secretStickers.userId, locals.user.id), eq(secretStickers.stickerId, id))).get();
-  if (!owned) return notFound();
-  // ?lang=nl|en|es : variante internationale, après le même contrôle de propriété.
+  if (!isSecretId(id)) return new Response('Introuvable', { status: 404 });
   return new Response(secretSvg(id, url.searchParams.get('lang')), {
     headers: {
       'content-type': 'image/svg+xml; charset=utf-8',
-      'cache-control': 'private, no-store',
+      'cache-control': 'public, max-age=86400',
       'content-security-policy': "default-src 'none'; style-src 'unsafe-inline'; sandbox",
       'x-content-type-options': 'nosniff',
     },

@@ -14,7 +14,7 @@ test.describe('pages publiques', () => {
       navigator.geolocation.getCurrentPosition = (...a: Parameters<typeof orig>) => { (window as any).__geo++; return orig(...a); };
     });
     await page.goto('/fr/');
-    await expect(page.getByRole('combobox', { name: /Chercher une ville/ })).toBeVisible();
+    await expect(page.getByRole('combobox', { name: /Chercher un café/ })).toBeVisible();
     const nearby = page.getByRole('link', { name: 'Autour de moi' });
     await expect(nearby).toBeVisible();
     await page.waitForTimeout(500);
@@ -28,7 +28,7 @@ test.describe('pages publiques', () => {
 
   test('accueil : chercher « Liège » mène au guide', async ({ page }) => {
     await page.goto('/fr/');
-    await page.getByRole('combobox', { name: /Chercher une ville/ }).fill('liege');
+    await page.getByRole('combobox', { name: /Chercher un café/ }).fill('liege');
     await page.keyboard.press('Enter');
     await page.waitForURL('**/fr/belgique/liege/');
     await expect(page.getByRole('heading', { level: 1 })).toContainText('Liège');
@@ -39,7 +39,7 @@ test.describe('pages publiques', () => {
     expect(res?.headers()['cache-control']).toContain('s-maxage=300');
     await expect(page.getByRole('heading', { name: 'Torréfié sur place' })).toBeVisible();
     await expect(page.getByRole('heading', { name: 'Toutes les adresses' })).toBeVisible();
-    await expect(page.locator('ol.list > li')).toHaveCount(38);
+    await expect(page.locator('ol.list > li')).toHaveCount(37);
     const ld = await page.locator('script[type="application/ld+json"]').allTextContents();
     expect(ld.join()).toContain('"Article"');
     expect(ld.join()).toContain("La rédaction Where's Coffee?");

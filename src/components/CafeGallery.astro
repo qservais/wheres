@@ -1,0 +1,158 @@
+---
+// Galerie de la fiche café (kit V8 § 1) : bande de photos recadrées (object-fit), chevrons et n/N dès 2 photos,
+// visionneuse <dialog> au clic (fermer, Échap, flèches, vignettes, swipe, focus rendu). Une photo : pas de faux carrousel.
+// Zéro photo : la page affiche son illustration de repli (pas ce composant). Le premier média réserve sa place (ratio fixé).
+import Icon from './Icon.astro';
+import { photoUrl } from '../domain/cafes';
+import type { Photo } from '../domain/cafes';
+interface Props { photos: Photo[]; name: string }
+const { photos, name } = Astro.props;
+const many = photos.length > 1;
+---
+<section class="gallery" data-gallery aria-roledescription={many ? 'carrousel' : undefined} aria-label={many ? `Photos de ${name}` : `Photo de ${name}`}>
+  <ul class="slides" role="list" data-slides data-elastic>
+    {photos.map((ph, i) => (
+      <li>
+        <figure data-photo>
+          <button type="button" class="open" data-open={i} aria-label={`Agrandir la photo ${i + 1}${many ? ` sur ${photos.length}` : ''}${ph.alt ? ` : ${ph.alt}` : ''}`}>
+            <img src={photoUrl(ph)} alt={ph.alt} width="1200" height="1500" decoding="async"
+              loading={i === 0 ? 'eager' : 'lazy'} fetchpriority={i === 0 ? 'high' : undefined} />
+          </button>
+        </figure>
+      </li>
+    ))}
+  </ul>
+  {many && (
+    <div class="ctrl">
+      <button type="button" class="chev" data-step="-1" aria-label="Photo précédente"><Icon name="arrow-left" size={20} /></button>
+      <span class="count" data-count aria-live="polite">1/{photos.length}</span>
+      <button type="button" class="chev" data-step="1" aria-label="Photo suivante"><Icon name="arrow-right" size={20} /></button>
+    </div>
+  )}
+
+  <dialog class="lb" data-lightbox aria-label={`Photos de ${name}`}>
+    <div class="lb-top">
+      {many && <span class="lb-count" data-lb-count aria-live="polite"></span>}
+      <button type="button" class="lb-btn lb-close" data-lb-close aria-label="Fermer la visionneuse"><Icon name="close" size={22} /></button>
+    </div>
+    <figure class="lb-fig">
+      <img data-lb-img src={photoUrl(photos[0])} alt={photos[0].alt} loading="lazy" decoding="async" />
+    </figure>
+    {many && (
+      <>
+        <button type="button" class="lb-btn lb-prev" data-lb-step="-1" aria-label="Photo précédente"><Icon name="arrow-left" size={22} /></button>
+        <button type="button" class="lb-btn lb-next" data-lb-step="1" aria-label="Photo suivante"><Icon name="arrow-right" size={22} /></button>
+        <ul class="lb-thumbs" role="list">
+          {photos.map((ph, i) => (
+            <li><button type="button" data-lb-go={i} aria-label={`Photo ${i + 1}`}><img src={photoUrl(ph)} alt="" width="64" height="64" loading="lazy" decoding="async" /></button></li>
+          ))}
+        </ul>
+      </>
+    )}
+  </dialog>
+</section>
+
+<script>
+  for (const g of document.querySelectorAll<HTMLElement>('[data-gallery]')) {
+    const track = g.querySelector<HTMLElement>('[data-slides]')!;
+    const slides = [...track.children] as HTMLElement[];
+    const imgs = slides.map((li) => li.querySelector('img')!);
+    const count = g.querySelector('[data-count]');
+    const n = slides.length;
+    // Photo courante de la bande : celle dont le bord gauche est le plus proche du bord gauche visible.
+    const current = () => slides.reduce((best, li, i) => Math.abs(li.offsetLeft - track.scrollLeft) < Math.abs(slides[best].offsetLeft - track.scrollLeft) ? i : best, 0);
+    const still = matchMedia('(prefers-reduced-motion: reduce)');
+    const goStrip = (i: number) => track.scrollTo({ left: slides[(i + n) % n].offsetLeft, behavior: still.matches ? 'auto' : 'smooth' });
+    track.addEventListener('scroll', () => { if (count) count.textContent = `${current() + 1}/${n}`; }, { passive: true });
+    g.querySelectorAll<HTMLButtonElement>('[data-step]').forEach((b) => b.addEventListener('click', () => goStrip(current() + Number(b.dataset.step))));
+
+    const lb = g.querySelector<HTMLDialogElement>('[data-lightbox]')!;
+    const big = lb.querySelector<HTMLImageElement>('[data-lb-img]')!;
+    const lbCount = lb.querySelector('[data-lb-count]');
+    const thumbs = [...lb.querySelectorAll<HTMLButtonElement>('[data-lb-go]')];
+    let at = 0, opener: HTMLElement | null = null;
+    const show = (i: number) => {
+      at = (i + n) % n;
+      big.src = imgs[at].currentSrc || imgs[at].src;
+      big.alt = imgs[at].alt;
+      if (lbCount) lbCount.textContent = `${at + 1}/${n}`;
+      thumbs.forEach((t, k) => t.setAttribute('aria-current', String(k === at)));
+    };
+    g.querySelectorAll<HTMLButtonElement>('[data-open]').forEach((b) => b.addEventListener('click', () => {
+      opener = b;
+      show(Number(b.dataset.open));
+      lb.showModal();
+    }));
+    lb.addEventListener('close', () => { if (n > 1) goStrip(at); (n > 1 ? g.querySelector<HTMLElement>(`[data-open="${at}"]`) : opener)?.focus({ preventScroll: true }); });
+    lb.querySelector('[data-lb-close]')!.addEventListener('click', () => lb.close());
+    lb.addEventListener('click', (e) => { if (e.target === lb) lb.close(); }); // clic sur le fond
+    lb.querySelectorAll<HTMLButtonElement>('[data-lb-step]').forEach((b) => b.addEventListener('click', () => show(at + Number(b.dataset.lbStep))));
+    thumbs.forEach((t) => t.addEventListener('click', () => show(Number(t.dataset.lbGo))));
+    lb.addEventListener('keydown', (e) => {
+      if (n < 2) return;
+      if (e.key === 'ArrowRight') { e.preventDefault(); show(at + 1); }
+      if (e.key === 'ArrowLeft') { e.preventDefault(); show(at - 1); }
+    });
+    // Swipe horizontal dans la visionneuse (le vertical n'est pas capturé).
+    let x0 = 0, y0 = 0;
+    lb.addEventListener('touchstart', (e) => { x0 = e.touches[0].clientX; y0 = e.touches[0].clientY; }, { passive: true });
+    lb.addEventListener('touchend', (e) => {
+      const dx = e.changedTouches[0].clientX - x0, dy = e.changedTouches[0].clientY - y0;
+      if (n > 1 && Math.abs(dx) > 48 && Math.abs(dx) > Math.abs(dy) * 1.5) show(at + (dx < 0 ? 1 : -1));
+    }, { passive: true });
+  }
+</script>
+
+<style>
+  /* Fond papier à peine teinté : sur réseau lent, la place réservée ne flashe pas en aplat cobalt. */
+  .gallery { position: relative; background: var(--cream-deep); }
+  .slides {
+    list-style: none; margin: 0; padding: 0; display: flex; gap: 1px;
+    overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; overscroll-behavior-x: contain;
+  }
+  .slides::-webkit-scrollbar { display: none; }
+  .slides li { flex: none; width: 100%; scroll-snap-align: start; }
+  .slides li:not(:only-child) { width: 88%; }
+  .slides li:last-child:not(:only-child) { width: 100%; }
+  figure { margin: 0; position: relative; }
+  .open { display: block; width: 100%; padding: 0; border: 0; background: none; cursor: zoom-in; }
+  .open:focus-visible { outline: 3px solid var(--focus); outline-offset: -3px; }
+  /* Boîte fixée avant chargement (ratio + plafond) : rien ne bouge quand l'image arrive. Pas d'animation d'entrée. */
+  [data-photo] { background: var(--cream-deep); }
+  [data-photo] img { display: block; width: 100%; height: auto; aspect-ratio: 4 / 5; max-height: 50svh; object-fit: cover; object-position: center; }
+  [data-photo]:global(.is-broken) { background: var(--paper) url('/brand/fallback/cafe-crema.svg') center / min(100%, 480px) auto no-repeat; }
+  [data-photo]:global(.is-broken) img { visibility: hidden; }
+  [data-photo]:global(.is-broken)::after { content: 'Photo indisponible pour le moment'; position: absolute; left: var(--s-3); bottom: var(--s-3); font-size: var(--fs-xs); color: var(--muted); }
+
+  .ctrl { position: absolute; right: var(--s-3); bottom: var(--s-3); display: flex; align-items: center; gap: 4px; padding: 2px; background: var(--paper); border: var(--rule); }
+  .chev { display: grid; place-items: center; width: var(--tap); height: var(--tap); padding: 0; border: 0; background: none; color: var(--ink); cursor: pointer; }
+  .chev:focus-visible { outline: 3px solid var(--focus); outline-offset: -3px; }
+  @media (hover: hover) { .chev:hover { background: color-mix(in oklab, var(--ink) 8%, transparent); } }
+  .count { min-width: 3ch; text-align: center; font: 700 var(--fs-xs)/1 var(--font-ui); font-variant-numeric: tabular-nums; color: var(--ink); }
+
+  .lb { width: 100vw; height: 100dvh; max-width: none; max-height: none; margin: 0; padding: 0; border: 0; background: var(--ink); color: var(--paper); overflow: hidden; }
+  .lb[open] { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; }
+  .lb::backdrop { background: var(--ink); }
+  .lb-top { display: flex; justify-content: space-between; align-items: center; padding: calc(var(--s-2) + env(safe-area-inset-top)) var(--s-3) var(--s-2); }
+  .lb-count { font: 700 var(--fs-sm)/1 var(--font-ui); font-variant-numeric: tabular-nums; }
+  .lb-close { margin-left: auto; }
+  .lb-btn { display: grid; place-items: center; width: 48px; height: 48px; padding: 0; border: 1.5px solid var(--paper); border-radius: 999px; background: var(--ink); color: var(--paper); cursor: pointer; }
+  .lb-btn:focus-visible, .lb-thumbs button:focus-visible { outline: 3px solid var(--miel); outline-offset: 2px; }
+  .lb-fig { display: grid; place-items: center; min-height: 0; padding: 0 var(--s-3); }
+  .lb-fig img { max-width: 100%; max-height: 100%; object-fit: contain; }
+  .lb-prev, .lb-next { position: absolute; top: 50%; translate: 0 -50%; }
+  .lb-prev { left: var(--s-3); }
+  .lb-next { right: var(--s-3); }
+  .lb-thumbs { list-style: none; display: flex; gap: var(--s-2); justify-content: center; margin: 0; padding: var(--s-3) var(--s-3) calc(var(--s-3) + env(safe-area-inset-bottom)); overflow-x: auto; }
+  .lb-thumbs button { display: block; padding: 0; border: 2px solid transparent; background: none; cursor: pointer; opacity: .6; }
+  .lb-thumbs button[aria-current='true'] { border-color: var(--miel); opacity: 1; }
+  .lb-thumbs img { display: block; width: 56px; height: 56px; object-fit: cover; }
+  @media (max-width: 47.99rem) { .lb-prev, .lb-next { display: none; } } /* mobile : swipe + vignettes */
+
+  @media (min-width: 64rem) {
+    .slides li, .slides li:not(:only-child), .slides li:last-child:not(:only-child) { width: 72%; }
+    .slides li:only-child { width: 100%; }
+    [data-photo] img { aspect-ratio: 4 / 3; max-height: 460px; }
+    .slides li:only-child img { aspect-ratio: 3 / 2; }
+  }
+</style>
