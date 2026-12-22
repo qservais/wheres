@@ -27,7 +27,11 @@
       "terrasse": "terrasse mentionnée sur le site officiel",
       "chiens": null
     },
-    "horaires_officiels": null,
+    "horaires_officiels": {
+      "texte": "Mardi à vendredi 8h-16h ; samedi et dimanche 9h-17h ; lundi fermé (site officiel)",
+      "source": "https://utamu.eu/",
+      "date": "2026-12-22"
+    },
     "resume_factuel": "Utamu veut dire « délicieux » en swahili, et ici toute la tasse regarde vers l'Afrique de l'Est : Éthiopie, Rwanda, Burundi, Kenya, torréfiés en Flandre orientale par OR Coffee, qui achète en direct à l'origine. Espresso en blend ou en single origin, V60 préparé à la commande, batch brew sur une origine qui tourne. Wi-Fi et prises à la plupart des tables : on peut y travailler, un amandazi à portée de main.",
     "photos_candidates": [
       {
@@ -92,7 +96,11 @@
       "terrasse": "« large terrasse » selon le compte Instagram officiel",
       "chiens": null
     },
-    "horaires_officiels": null,
+    "horaires_officiels": {
+      "texte": "Lundi à vendredi 8h-17h ; samedi 9h-17h ; dimanche 9h-16h (bio Instagram officielle ; mêmes horaires sur la page de l'office du tourisme pour la rue des Mineurs 21)",
+      "source": "https://www.instagram.com/constantin.cafe/",
+      "date": "2026-12-22"
+    },
     "resume_factuel": "Petite salle, haut plafond, métal industriel et vieux tableaux : Constantin a ouvert en 2022 à deux pas de l'Hôtel de Ville avec le café de Wide Awake, torréfacteur bruxellois qui travaille avec les mêmes producteurs sur la durée et distingue ses torréfactions espresso et filtre. Avec la tasse, un biscuit bio de Gram.laboratorium. Aux beaux jours, on s'installe sur la large terrasse.",
     "photos_candidates": [
       {
@@ -212,7 +220,11 @@
       "terrasse": "terrasse dès le printemps (ELLE Belgique)",
       "chiens": null
     },
-    "horaires_officiels": null,
+    "horaires_officiels": {
+      "texte": "Lundi à vendredi 8h-17h ; samedi 10h-17h (bio Instagram officielle)",
+      "source": "https://www.instagram.com/grain.liege/",
+      "date": "2026-12-22"
+    },
     "resume_factuel": "Grain suit la traçabilité jusque dans l'assiette : œufs de la Ferme de la Chapelle, farine des Grands Blés de Saint-Georges, chocolat de Didier Smeets. Le café vient de MOK, maison fondée en 2012 par Jens Crabbé, deux fois champion de Belgique de Cup Tasters. Le matcha cérémonial se boit à l'eau de rose, au lait de coco ou au sirop de fraise maison. Terrasse dès le printemps.",
     "photos_candidates": [
       {
@@ -269,7 +281,11 @@
       "patisserie maison"
     ],
     "indices_teletravail_terrasse_accessibilite_chiens": null,
-    "horaires_officiels": null,
+    "horaires_officiels": {
+      "texte": "Lundi à vendredi 7h30-17h ; week-end 9h-17h ; brunch 9h-14h, sans réservation (bio Instagram officielle)",
+      "source": "https://www.instagram.com/cafesubuntu/",
+      "date": "2026-12-22"
+    },
     "resume_factuel": "Face à la gare des Guillemins, Ubuntu torréfie lui-même ses cafés et s'est fait une spécialité des origines uniques traçables, qu'on retrouve aussi chez Sam's Coffee House. Sur place, brunch et pâtisseries maison, et un agenda chargé : vernissages, et le WeRun Club, des sorties course de 6 ou 10 km qui partent du café.",
     "photos_candidates": [
       {
@@ -441,7 +457,11 @@
       "torrefaction maison"
     ],
     "indices_teletravail_terrasse_accessibilite_chiens": null,
-    "horaires_officiels": null,
+    "horaires_officiels": {
+      "texte": "Du lundi au samedi de 8h30 à 18h ; fermé le dimanche (page contact du site officiel, boutique place Cockerill 16)",
+      "source": "https://cafesmeers.be/pages/contact",
+      "date": "2026-12-22"
+    },
     "resume_factuel": "Les Meers torréfient à Liège depuis 1970, et le métier passe d'une génération à l'autre. Place Cockerill, on vient pour les grains : Honduras bio, Costa Rica, Brésil ou le Patron de la maison. C'est une boutique de torréfacteur à l'ancienne plus qu'un coffee shop, avec une seconde adresse rue Saint-Adalbert et une vente en ligne.",
     "photos_candidates": [
       {
@@ -555,7 +575,11 @@
       "velo"
     ],
     "indices_teletravail_terrasse_accessibilite_chiens": null,
-    "horaires_officiels": null,
+    "horaires_officiels": {
+      "texte": "Mardi à samedi 9h-18h ; dimanche 9h-16h ; lundi fermé (site officiel, horaires communs aux adresses de Huy et de Liège ; mêmes horaires dans la bio Instagram)",
+      "source": "https://www.murcoffee.be/fr",
+      "date": "2026-12-22"
+    },
     "resume_factuel": "Chez MUR, le café se boit au rythme du vélo. La maison a deux adresses, place Saint-Séverin à Huy et rue Bonne Fortune à Liège.",
     "photos_candidates": [
       {
@@ -713,9 +737,9 @@
     ],
     "indices_teletravail_terrasse_accessibilite_chiens": null,
     "horaires_officiels": {
-      "texte": "Mardi à vendredi 8h-17h ; samedi et dimanche 10h-17h (bio Instagram officielle ; la bio TikTok indique mardi-dimanche 10h-17h, à vérifier)",
-      "source": "https://www.instagram.com/cafe_wuasikamas/",
-      "date": "2026-12-20"
+      "texte": "Mardi à dimanche 10h-17h (bio TikTok officielle). La bio Instagram officielle annonce une ouverture dès 8h du mardi au vendredi : les deux bios ne sont pas datées, seuls les créneaux communs aux deux sont repris",
+      "source": "https://www.tiktok.com/@cafewuasikamas",
+      "date": "2026-12-22"
     },
     "resume_factuel": "Rue Hors-Château, Wuasikamas sert un seul pays : la Colombie, avec un café de haute altitude cultivé par des communautés autochtones. Pour qui aime savoir d'où vient sa tasse.",
     "photos_candidates": [
@@ -769,7 +793,11 @@
       "a emporter"
     ],
     "indices_teletravail_terrasse_accessibilite_chiens": null,
-    "horaires_officiels": null,
+    "horaires_officiels": {
+      "texte": "Du lundi au vendredi 7h30-17h30 ; samedi 10h-18h ; dimanche fermé (page de l'adresse sur le site officiel)",
+      "source": "https://getyourmugcoffee.com/get-your-mug-carmes/",
+      "date": "2026-12-22"
+    },
     "resume_factuel": "Depuis 2014, Get Your Mug joue la carte new-yorkaise : bagels baptisés d'après les quartiers de New York, cold brew, freddo espresso et matcha en quatre versions. Espresso, doppio et flat white côtoient des lattes de saison comme le pumpkin spice ou le crème brûlée. La spécialité maison, rare en ville, c'est le chaï soda. Le café se vend aussi en grains.",
     "photos_candidates": [
       {
@@ -821,7 +849,11 @@
       "a emporter"
     ],
     "indices_teletravail_terrasse_accessibilite_chiens": null,
-    "horaires_officiels": null,
+    "horaires_officiels": {
+      "texte": "Du lundi au vendredi 7h30-15h30 ; samedi et dimanche 9h-15h (page de l'adresse sur le site officiel)",
+      "source": "https://getyourmugcoffee.com/get-your-mug-guillemins/",
+      "date": "2026-12-22"
+    },
     "resume_factuel": "Près de la gare des Guillemins, la deuxième adresse Get Your Mug reprend la recette de la rue des Carmes : espresso, flat white, cold brew et iced americano, bagels New York ou East Village, tuna melt, cinnamon roll et banana bread. Lait végétal et déca possibles. Pratique avant un train.",
     "photos_candidates": [
       {
@@ -981,7 +1013,11 @@
       "brunch"
     ],
     "indices_teletravail_terrasse_accessibilite_chiens": null,
-    "horaires_officiels": null,
+    "horaires_officiels": {
+      "texte": "Tous les jours 10h-18h (bio Instagram officielle, adresse rue de la Cathédrale 56)",
+      "source": "https://www.instagram.com/balio.cafe/",
+      "date": "2026-12-22"
+    },
     "resume_factuel": "Baliô est une affaire de famille où presque tout est fait maison, des cinnamon rolls aux boissons. La carte joue sur les couleurs : matcha, hojicha et créations à l'ube, en plus de l'espresso et des boissons lactées. La maison a une seconde adresse rue Hors-Château.",
     "photos_candidates": [
       {
@@ -1081,7 +1117,11 @@
       "espresso"
     ],
     "indices_teletravail_terrasse_accessibilite_chiens": null,
-    "horaires_officiels": null,
+    "horaires_officiels": {
+      "texte": "Lundi au mercredi 8h-18h ; jeudi et vendredi 8h-22h ; samedi 10h-22h (bio Instagram officielle)",
+      "source": "https://www.instagram.com/le.cappuccino.1971/",
+      "date": "2026-12-22"
+    },
     "resume_factuel": "Le Cappuccino 1971 parle italien : espresso et cappuccino dans un petit café du centre historique, dont le nom renvoie à une adresse fondée en 1971.",
     "photos_candidates": [
       {
@@ -1326,9 +1366,9 @@
       "chiens": "chiens bienvenus (constat de la rédaction, décembre 2026)"
     },
     "horaires_officiels": {
-      "texte": "Ouvert 7j/7 à partir de 08:00 (description du site officiel)",
+      "texte": "Ouvert 7j/7 à partir de 08:00 ; fermeture à 02:00 d'après les données structurées du site officiel (le texte de la page dit « 08:00 → Late », la bio Instagram « Open all day every day »)",
       "source": "https://joiesocialclub.com/",
-      "date": "2026-12-20"
+      "date": "2026-12-22"
     },
     "resume_factuel": "Joie Social Club vit du matin au soir : café dès 8 h tous les jours, puis cuisine, boissons et musique à mesure que la journée avance.",
     "photos_candidates": [
@@ -1589,7 +1629,7 @@
     "horaires_officiels": {
       "texte": "Mercredi-samedi 9h-17h ; 1er dimanche du mois 10h-14h (bio Instagram officielle)",
       "source": "https://www.instagram.com/cafetatily/",
-      "date": "2026-12-20"
+      "date": "2026-12-22"
     },
     "resume_factuel": "Tatily est un café littéraire ouvert en novembre 2024 rue Hocheporte : livres d'occasion, ateliers, plats et pâtisseries maison qui changent chaque semaine. On y feuillette un livre du mercredi au samedi.",
     "photos_candidates": [],
@@ -1842,7 +1882,11 @@
       "terrasse": null,
       "chiens": null
     },
-    "horaires_officiels": null,
+    "horaires_officiels": {
+      "texte": "Lundi à vendredi 8h-18h ; samedi 10h-18h (bio Instagram officielle). La page de l'Îlot Saint-Michel indique lundi-samedi 7h30-18h : les horaires du compte du café sont retenus",
+      "source": "https://www.instagram.com/corta.coffee_liege/",
+      "date": "2026-12-22"
+    },
     "resume_factuel": "Corta tient son comptoir dans l'Îlot Saint-Michel, place Saint-Lambert, avec une devise qui résume la carte : Coffee, Matcha, Breakfast. Cafés, matchas, thés et smoothies, sandwichs et gâteaux maison, et le Wi-Fi gratuit pour s'attarder avec un ordinateur entre deux rendez-vous en ville.",
     "photos_candidates": [],
     "sources": [
