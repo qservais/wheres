@@ -7,6 +7,8 @@
   "compatibility_flags": ["nodejs_compat"],
   "assets": { "binding": "ASSETS", "directory": "./dist" },
   "observability": { "enabled": true },
+  // Le Worker tourne près de la base D1 (WEUR) : une page connectée fait 10 à 30 requêtes D1, chacune payait un aller-retour depuis le point d'entrée.
+  "placement": { "mode": "smart" },
   "d1_databases": [
     {
       "binding": "DB",

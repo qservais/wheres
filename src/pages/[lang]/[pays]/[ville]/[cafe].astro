@@ -35,8 +35,8 @@ if (!city || !cafe || cafe.countrySlug !== pays) return new Response(null, { sta
 Astro.response.headers.set('Cache-Control', 'public, s-maxage=300');
 
 const user = Astro.locals.user;
-const progress = user ? await cityProgress(db, user.id, city.slug) : null;
-const others = (await listPublishedCafes(db, { citySlug: city.slug })).filter((c) => c.id !== cafe.id);
+const [progress, listed] = await Promise.all([user ? cityProgress(db, user.id, city.slug) : null, listPublishedCafes(db, { citySlug: city.slug })]);
+const others = listed.filter((c) => c.id !== cafe.id);
 // Enseigne multi-adresses : chaque adresse garde sa fiche (URL canonique, QR, check-in) ; on liste ses sœurs.
 const groups = await groupsOf(db, [cafe.id, ...others.map((o) => o.id)]);
 const group = groups.get(cafe.id) ?? null;

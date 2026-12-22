@@ -7,7 +7,7 @@ import { logAudit } from './audit';
 import { NotFoundError, visibleCafe } from './collection';
 import { credit, reversalFor, WOFFEE_RULES } from './woffees';
 
-export const REVIEW_TAGS = ['espresso', 'filtre', 'calme-pour-travailler', 'brunch', 'terrasse', 'accueil', 'wifi', 'patisseries', 'vegetal', 'matcha'] as const;
+export const REVIEW_TAGS = ['espresso', 'filtre', 'calme-pour-travailler', 'brunch', 'terrasse', 'accueil', 'wifi', 'patisseries', 'vegetal', 'matcha', 'lunch', 'ambiance', 'chiens', 'a-emporter', 'prix'] as const;
 export const REVIEW_MAX = 280;
 export const REPLY_MAX = 500;
 
