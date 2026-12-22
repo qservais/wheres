@@ -14,17 +14,24 @@ const CHECK = `JSON.stringify({
   barre: !!document.querySelector('[data-tabbar]')?.checkVisibility?.(),
 })`;
 
+let horsLigne = 0; // nombre de fois où l'app a montré sa page hors ligne (réseau de l'émulateur pas encore prêt au lancement)
 async function evaluate() {
-  const pages = await (await fetch('http://127.0.0.1:9222/json')).json();
-  const page = pages.find((p) => p.type === 'page' && p.url.includes('wheres.coffee'));
-  if (!page) throw new Error(`pas de page wheres.coffee : ${pages.map((p) => p.url).join(', ') || 'aucune page'}`);
+  const pages = (await (await fetch('http://127.0.0.1:9222/json')).json()).filter((p) => p.type === 'page');
+  const page = pages.find((p) => p.url.includes('wheres.coffee')) ?? pages[0];
+  if (!page) throw new Error('aucune page dans la webview');
   const ws = new WebSocket(page.webSocketDebuggerUrl);
   await new Promise((ok, ko) => { ws.onopen = ok; ws.onerror = () => ko(new Error('WebSocket DevTools refusé')); });
-  const result = new Promise((ok) => { ws.onmessage = (m) => ok(JSON.parse(m.data)); });
-  ws.send(JSON.stringify({ id: 1, method: 'Runtime.evaluate', params: { expression: CHECK, returnByValue: true } }));
-  const { result: r } = await result;
-  ws.close();
-  return JSON.parse(r.result.value);
+  const call = (method, params) => new Promise((ok) => { ws.onmessage = (m) => ok(JSON.parse(m.data)); ws.send(JSON.stringify({ id: 1, method, params })); });
+  try {
+    if (!page.url.includes('wheres.coffee')) {
+      // Page hors ligne : on fait ce que ferait la personne, toucher « Réessayer ».
+      horsLigne++;
+      await call('Runtime.evaluate', { expression: "document.getElementById('retry')?.click()" });
+      throw new Error(`page hors ligne affichée (${page.url}), nouvel essai`);
+    }
+    const { result: r } = await call('Runtime.evaluate', { expression: CHECK, returnByValue: true });
+    return JSON.parse(r.result.value);
+  } finally { ws.close(); }
 }
 
 // La page distante peut mettre quelques secondes à arriver sur un émulateur sans accélération graphique.
@@ -34,6 +41,7 @@ for (let i = 0; i < 20; i++) {
   await new Promise((r) => setTimeout(r, 3000));
 }
 console.log(state ?? String(error));
+console.log(`page hors ligne vue ${horsLigne} fois avant le chargement`);
 assert.ok(state, `webview injoignable : ${error}`);
 assert.equal(new URL(state.url).hostname, 'wheres.coffee');
 assert.equal(state.app, 'android', 'mode app non posé (User-Agent ?)');

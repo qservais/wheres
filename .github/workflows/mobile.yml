@@ -83,16 +83,17 @@ jobs:
           target: google_apis
           script: |
             adb install mobile/android/app/build/outputs/apk/debug/app-debug.apk
+            adb shell ping -c 2 wheres.coffee || true
             adb shell am start -n coffee.wheres.app/.MainActivity
             sleep 25
-            adb exec-out screencap -p > fumee-android.png
+            adb exec-out screencap -p > fumee-android-lancement.png
             adb forward tcp:9222 localabstract:webview_devtools_remote_$(adb shell pidof coffee.wheres.app | tr -d '\r')
-            node mobile/scripts/fumee-android.mjs
+            node mobile/scripts/fumee-android.mjs; R=$?; adb exec-out screencap -p > fumee-android.png; [ $R -eq 0 ] || { adb logcat -d | grep -iE "capacitor|chromium|net::" | tail -40; exit 1; }
       - uses: actions/upload-artifact@v7
         if: always() && env.FUMEE == 'true'
         with:
           name: fumee-android
-          path: fumee-android.png
+          path: fumee-android*.png
 
       - name: AAB signé pour Google Play
         if: env.HAS_KEYSTORE == 'true'
@@ -155,7 +156,8 @@ jobs:
       - name: Test de fumée (simulateur)
         if: env.FUMEE == 'true'
         run: |
-          UDID=$(xcrun simctl list devices available -j | node -e 'const d=JSON.parse(require("fs").readFileSync(0));console.log(Object.entries(d.devices).filter(([k])=>k.includes("iOS")).flatMap(([,v])=>v).filter((x)=>x.name.startsWith("iPhone")).at(-1).udid)')
+          # Un iPhone classique : les modèles pliants ont deux écrans et simctl refuse alors la capture sans --display.
+          UDID=$(xcrun simctl list devices available -j | node -e 'const d=JSON.parse(require("fs").readFileSync(0));console.log(Object.entries(d.devices).filter(([k])=>k.includes("iOS")).flatMap(([,v])=>v).filter((x)=>/^iPhone \\d+( Pro)?$/.test(x.name)).at(-1).udid)')
           xcrun simctl boot "$UDID"
           xcrun simctl bootstatus "$UDID" -b
           xcrun simctl install "$UDID" "$RUNNER_TEMP/dd/Build/Products/Debug-iphonesimulator/App.app"
