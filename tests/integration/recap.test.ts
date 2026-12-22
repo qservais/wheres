@@ -39,7 +39,8 @@ beforeAll(async () => {
   await db.update(s.cafes).set({ guidePublishedAt: new Date('2026-12-15T09:00:00Z') }).where(eq(s.cafes.id, 'k12')); // « Nouveau ! »
 });
 
-describe('récap du mois par e-mail', () => {
+// Chaque test rejoue le job plusieurs fois (une quinzaine de requêtes D1 par membre) : délai large pour une machine chargée.
+describe('récap du mois par e-mail', { timeout: 30_000 }, () => {
   it('inscrit avec visites : un mail aux chiffres réels du mois, et rien si on relance le job', async () => {
     await member('ana');
     await visit('ana', 'k1', '2026-12-05', { confirmation: 'confirmed', confirmedAt: new Date('2026-12-05T10:00:00Z') });
