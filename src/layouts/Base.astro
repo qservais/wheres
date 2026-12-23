@@ -81,6 +81,8 @@ const og = ogImage ?? { src: '/brand/og-default.png', alt: "Logo Where's Coffee?
           { href_matches: '/*' },
           { not: { href_matches: '/api/*' } },
           { not: { href_matches: '/media/*' } },
+          // Ouvrir le passeport attribue les stickers mérités et les annonce une seule fois : jamais dans une page prérendue puis jetée.
+          { not: { href_matches: '/*/passport/' } },
           { not: { selector_matches: '[download], [rel~=nofollow], [data-no-prerender]' } },
         ] },
         eagerness: 'moderate',
