@@ -16,9 +16,8 @@ export const addrsOf = (li: HTMLElement): Addr[] => li.dataset.addrs
   ? JSON.parse(li.dataset.addrs)
   : [{ tags: (li.dataset.tags ?? '').split(' '), text: li.dataset.text ?? '', visited: li.dataset.visited === '1' }];
 
-/** « 38 cafés · 34 enseignes » : chaque adresse est un café ; le second compte n'apparaît que s'il diffère. */
-export const countLabel = (cafes: number, entries: number) =>
-  `${cafes} café${cafes > 1 ? 's' : ''}${entries !== cafes ? ` · ${entries} enseigne${entries > 1 ? 's' : ''}` : ''}`;
+/** « 37 cafés » : chaque adresse est un café. Le nombre de lignes (une par enseigne) reste un détail d'affichage, on ne le dit pas. */
+export const countLabel = (cafes: number, _entries?: number) => `${cafes} café${cafes > 1 ? 's' : ''}`;
 
 export function matches(li: HTMLElement, s: FilterState) {
   const addrs = addrsOf(li);

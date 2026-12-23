@@ -36,8 +36,8 @@ describe('filtres évalués par adresse', () => {
   it('« non visités » garde l’adresse pas encore visitée', () => {
     expect([matcha, brunch].filter((a) => addrMatches(a, st({ unvisited: true })))).toEqual([matcha]);
   });
-  it('compte : cafés (adresses) d’abord, enseignes si différent', () => {
-    expect(countLabel(38, 34)).toBe('38 cafés · 34 enseignes');
+  it('compte : chaque adresse est un café, le nombre de lignes ne se dit pas', () => {
+    expect(countLabel(38, 34)).toBe('38 cafés');
     expect(countLabel(1, 1)).toBe('1 café');
   });
 });

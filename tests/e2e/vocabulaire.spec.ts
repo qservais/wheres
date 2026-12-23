@@ -17,8 +17,6 @@ for (const path of PAGES) {
         .flatMap((n) => ['aria-label', 'alt', 'title', 'placeholder', 'content'].map((a) => n.getAttribute(a) ?? ''));
       return [document.title, ...attrs, ...[...body.querySelectorAll('*')].flatMap((n) => [...n.childNodes].filter((c) => c.nodeType === 3).map((c) => c.textContent ?? ''))];
     });
-    // shortcut: la phrase d'invité de CafeActions (« dans un carnet ») est hors de cette passe ; retirer cette ligne quand elle est corrigée.
-    const read = texts.filter((t) => !t.includes('dans un carnet, c’est gratuit'));
-    expect(read.filter((t) => OLD.test(t)).map((t) => t.trim().slice(0, 120))).toEqual([]);
+    expect(texts.filter((t) => OLD.test(t)).map((t) => t.trim().slice(0, 120))).toEqual([]);
   });
 }

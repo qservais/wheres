@@ -110,9 +110,9 @@ test.describe('connecté', () => {
     page.on('request', (r) => { if (r.method() === 'POST' && r.url().includes('/api/visits')) posts.push(r.url()); });
     await go.click();
     const sheet = page.locator('.sheet:popover-open');
-    await expect(sheet.getByRole('button', { name: /Ajouter au carnet/ })).toBeVisible();
+    await expect(sheet.getByRole('button', { name: /Noter ma visite/ })).toBeVisible();
     await sheet.getByRole('button', { name: /Confirmer sur place/ }).click(); // pas de permission : refus
-    await expect(sheet.locator('[data-status]')).toContainText('ajouter au carnet comme visite déclarée');
+    await expect(sheet.locator('[data-status]')).toContainText('la noter sans confirmation');
     expect(posts).toHaveLength(0);
     await sheet.getByRole('button', { name: 'Ajouter une visite passée' }).click();
     await expect(page.locator('.sheet:popover-open').getByRole('heading', { name: 'Ajouter une visite passée' })).toBeVisible();
@@ -128,7 +128,7 @@ test.describe('connecté', () => {
     const go = page.locator('.trio .visit-btn.go');
     test.skip(!(await go.isVisible()), 'visite du jour déjà consignée');
     await go.click();
-    await page.locator('.sheet:popover-open').getByRole('button', { name: /Ajouter au carnet/ }).click();
+    await page.locator('.sheet:popover-open').getByRole('button', { name: /Noter ma visite/ }).click();
     const ticket = page.locator('.cafe-actions [data-ticket]');
     await expect(ticket.getByRole('heading', { name: 'Visite notée' })).toBeVisible({ timeout: 60_000 });
     await expect(page.locator('[data-next]')).toBeHidden(); // un seul objet : l'objectif suivant est dans le ticket, pas en double

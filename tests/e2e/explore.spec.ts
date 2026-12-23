@@ -15,7 +15,7 @@ test('un filtre met à jour la liste et le lien vers la carte', async ({ page })
   expect(n).toBeLessThan(35);
   for (const a of await visible(page).evaluateAll(addrsOf)) expect(a.some((x) => x.tags.includes('matcha'))).toBe(true);
   await expect(page.locator('[data-to-map]')).toHaveAttribute('href', '/fr/carte/?tag=matcha');
-  await expect(page.locator('[data-count]')).toHaveText(new RegExp(`^\\d+ cafés?( · ${n} enseignes?)?$`));
+  await expect(page.locator('[data-count]')).toHaveText(/^\d+ cafés?$/);
   expect(page.url()).toContain('tag=matcha');
 });
 

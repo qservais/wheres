@@ -47,7 +47,7 @@ export async function visitTicket(db: Db, userId: string, cafeId: string, from: 
     : r.reason === 'crown' ? 'Couronne du comptoir'
     : r.reason === 'visit_upgrade' ? 'Présence confirmée sur place'
     : r.amount === R.firstConfirmedVisit ? 'Nouveau café confirmé sur place'
-    : r.amount === R.repeatConfirmedVisit ? 'Retour confirmé sur place' : 'Visite ajoutée au carnet';
+    : r.amount === R.repeatConfirmedVisit ? 'Retour confirmé sur place' : 'Visite notée';
   const lines = rows.map((r) => ({ label: label(r), amount: r.amount }));
   const n = here?.n ?? 0;
   const week: string[] = [];
@@ -57,7 +57,7 @@ export async function visitTicket(db: Db, userId: string, cafeId: string, from: 
   return {
     from: +from, to: +to, lines, total: lines.reduce((s, l) => s + l.amount, 0),
     // Une ligne de contexte, sans points : un café de plus dans la ville, ou un passage de plus ici.
-    context: n === 1 && city ? [`Ton ${ordinal(city.n)} café à ${city.name}${city.n === 1 ? ', nouveau timbre de ville au passeport' : ''}.`] : n > 1 ? [`Ton ${ordinal(n)} passage ici.`] : [],
+    context: n === 1 && city ? [`Ton ${ordinal(city.n)} café à ${city.name}${city.n === 1 ? ', nouvelle ville au passeport' : ''}.`] : n > 1 ? [`Ton ${ordinal(n)} passage ici.`] : [],
     week,
     quest: quest && !quest.done ? { label: quest.label, href: quest.href, cta: quest.cta } : null,
     next: await nextGoal(db, lang, ev),

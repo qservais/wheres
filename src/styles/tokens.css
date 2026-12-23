@@ -81,7 +81,7 @@
   /* Stickers des récompenses : aplats riso. Encre sur les clairs, papier sur les foncés. */
   --sticker-blue: var(--cobalt);   /* papier dessus ≈ 6,9:1 */
   --sticker-yellow: var(--miel);   /* encre dessus ≈ 10:1 */
-  --sticker-lilac: var(--praline); /* encre dessus ≈ 9:1 */
+  --sticker-lilac: var(--praline); /* encre dessus ≈ 4,2:1 : réservé aux gros titres */
   --sticker-bronze: var(--tomate); /* encre dessus ≈ 4,8:1 */
   --sticker-silver: color-mix(in oklab, var(--paper) 78%, var(--ink)); /* encre dessus */
   --sticker-gold: var(--miel);     /* encre dessus */

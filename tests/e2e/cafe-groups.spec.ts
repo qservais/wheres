@@ -7,7 +7,7 @@ const visible = (page: import('@playwright/test').Page) => page.locator('[data-r
 test('Explorer : 34 fiches, 3 enseignes à 2 adresses, 37 cafés comptés', async ({ page }) => {
   await page.goto('/fr/explore/');
   await expect(visible(page)).toHaveCount(34);
-  await expect(page.locator('[data-count]')).toHaveText('37 cafés · 34 enseignes');
+  await expect(page.locator('[data-count]')).toHaveText('37 cafés');
   for (const g of GROUPS) await expect(page.locator(`li[data-group="${g}"]`)).toContainText('2 adresses');
 });
 
