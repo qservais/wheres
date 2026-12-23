@@ -11,18 +11,47 @@ struct Cafe: Decodable {
     let lon: Double
     let citySlug: String
     let countrySlug: String
+    let hours: [Hours]?
+    let exceptions: [Exception]?
+
+    struct Hours: Decodable { let weekday: Int, opens: String, closes: String } // 0 = lundi
+    struct Exception: Decodable { let date: String, closed: Bool, opens: String?, closes: String? }
 
     /// Sans l'antenne entre parenthèses, comme splitCafeName (src/lib/names.ts) : la place manque, et l'adresse suit.
     var shortName: String { name.replacingOccurrences(of: #"\s*\([^()]+\)\s*$"#, with: "", options: .regularExpression) }
     var url: URL { URL(string: "https://wheres.coffee/fr/\(countrySlug)/\(citySlug)/\(slug)/")! }
     var coordinate: CLLocationCoordinate2D { CLLocationCoordinate2D(latitude: lat, longitude: lon) }
     func meters(from here: CLLocation) -> Double { here.distance(from: CLLocation(latitude: lat, longitude: lon)) }
+
+    // shortcut: tous les cafés sont à l'heure de Bruxelles ; un fuseau par ville le jour où le guide sort de cette zone.
+    private static let calendar = { var c = Calendar(identifier: .gregorian); c.timeZone = TimeZone(identifier: "Europe/Brussels")!; return c }()
+
+    /// Ouvert à cet instant d'après nos horaires relevés. Horaires inconnus = faux : on n'envoie personne au hasard.
+    func isOpen(at date: Date) -> Bool {
+        let c = Self.calendar.dateComponents([.hour, .minute], from: date)
+        let now = String(format: "%02d:%02d", c.hour!, c.minute!)
+        let eve = Self.calendar.date(byAdding: .day, value: -1, to: date)!
+        // Une fermeture avant l'ouverture (« 14:00 à 02:00 ») tombe le lendemain.
+        return slots(on: date).contains { $0.opens <= now && (now < $0.closes || $0.closes <= $0.opens) }
+            || slots(on: eve).contains { $0.closes <= $0.opens && now < $0.closes }
+    }
+
+    private func slots(on date: Date) -> [(opens: String, closes: String)] {
+        let c = Self.calendar.dateComponents([.year, .month, .day, .weekday], from: date)
+        let day = String(format: "%04d-%02d-%02d", c.year!, c.month!, c.day!)
+        let special = (exceptions ?? []).filter { $0.date == day }
+        guard special.isEmpty else {
+            if special.contains(where: \.closed) { return [] }
+            return special.compactMap { e in e.opens.flatMap { o in e.closes.map { (o, $0) } } }
+        }
+        return (hours ?? []).filter { $0.weekday == (c.weekday! + 5) % 7 }.map { ($0.opens, $0.closes) } // Calendar : 1 = dimanche
+    }
 }
 
 enum Cafes {
     private struct Page: Decodable { let cafes: [Cafe] }
 
-    /// Ouverts seulement : la liste publique garde les fermetures temporaires, on n'envoie personne devant une porte close.
+    /// En activité seulement : la liste publique garde les fermetures temporaires. L'heure se vérifie avec isOpen(at:).
     static func load() async throws -> [Cafe] { try await fetch().filter { $0.status == "published" } }
 
     private static func fetch() async throws -> [Cafe] {
@@ -58,6 +87,9 @@ final class OneShotLocation: NSObject, CLLocationManagerDelegate {
     private var asking: CheckedContinuation<Void, Never>?
     private var reading: CheckedContinuation<CLLocation?, Never>?
 
+    /// Le système n'a encore jamais posé la question.
+    var isUndecided: Bool { manager.authorizationStatus == .notDetermined }
+
     /// Vrai si la position est autorisée ; `ask` affiche la demande du système quand rien n'a encore été choisi.
     @MainActor func allowed(ask: Bool) async -> Bool {
         if ask && manager.authorizationStatus == .notDetermined {
@@ -69,14 +101,17 @@ final class OneShotLocation: NSObject, CLLocationManagerDelegate {
     /// iOS ne surveille une zone qu'avec la position exacte.
     var isPrecise: Bool { manager.accuracyAuthorization == .fullAccuracy }
 
-    @MainActor func current() async -> CLLocation? {
-        if let last = manager.location, last.timestamp.timeIntervalSinceNow > -300 { return last }
-        return await withCheckedContinuation {
+    /// `precise` : une mesure GPS fraîche (tampon sur place), sinon une position de moins de 5 minutes suffit.
+    @MainActor func current(precise: Bool = false) async -> CLLocation? {
+        if !precise, let last = manager.location, last.timestamp.timeIntervalSinceNow > -300 { return last }
+        let read: CLLocation? = await withCheckedContinuation {
             reading = $0
             manager.delegate = self
-            manager.desiredAccuracy = kCLLocationAccuracyHundredMeters
+            manager.desiredAccuracy = precise ? kCLLocationAccuracyBest : kCLLocationAccuracyHundredMeters
             manager.requestLocation()
         }
+        // Sans mesure, iOS rend la dernière position connue : trop vieille pour confirmer une visite.
+        return precise && (read?.timestamp.timeIntervalSinceNow ?? 0) < -60 ? nil : read
     }
 
     func locationManagerDidChangeAuthorization(_ manager: CLLocationManager) {

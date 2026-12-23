@@ -68,7 +68,7 @@ URL de la politique de confidentialité : `https://wheres.coffee/fr/confidential
 **Collecte ou partage de données utilisateur :** Oui.
 **Données chiffrées en transit :** Oui.
 **Les utilisateurs peuvent demander la suppression de leurs données :** Oui.
-**Création de compte :** Oui, par « nom d'utilisateur et autre méthode d'authentification » (adresse e-mail et code à 6 chiffres). Le bouton Google est masqué dans l'app (`src/pages/[lang]/connexion.astro`, variable `inApp`).
+**Création de compte :** Oui, par « nom d'utilisateur et autre méthode d'authentification » (adresse e-mail et code à 6 chiffres). Apple et Google ne sont proposés que sur iPhone (`src/pages/[lang]/connexion.astro`, `nativeSignIns`).
 **Examen de sécurité indépendant :** Non.
 
 | Type de données (libellé Google) | Collectée | Partagée | Traitée de façon éphémère | Obligatoire ou facultative | Finalités |

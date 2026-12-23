@@ -1,3 +1,4 @@
+import CoreLocation
 import SwiftUI
 import WidgetKit
 
@@ -11,11 +12,14 @@ enum Charte { // src/styles/tokens.css
 
 struct NearbyEntry: TimelineEntry {
     var date = Date()
-    /// nil : position refusée ou introuvable.
     var spot: Spot?
+    /// Pourquoi il n'y a pas de café à montrer.
+    var empty = Empty.unknown
     var relevance: TimelineEntryRelevance?
 
-    struct Spot {
+    enum Empty { case location, closed, unknown }
+
+    struct Spot: Equatable {
         let name: String
         let address: String
         let meters: Double
@@ -25,8 +29,26 @@ struct NearbyEntry: TimelineEntry {
     }
 
     var headline: String {
-        guard let spot else { return "Un café près d’ici ?" }
+        guard let spot else { return empty == .closed ? "Tout est fermé ici" : "Un café près d’ici ?" }
         return spot.isClose ? "Arrête-toi pour un café" : "Ton prochain café"
+    }
+
+    var title: String {
+        if let spot { return spot.name }
+        return empty == .location ? "Active ta position" : "Ouvre la carte"
+    }
+
+    /// Le café ouvert le plus proche, maintenant puis à chaque quart d'heure où il change. Jamais vide.
+    static func timeline(_ cafes: [Cafe], around here: CLLocation, from now: Date) -> [NearbyEntry] {
+        let nearest = cafes.sorted { $0.meters(from: here) < $1.meters(from: here) }
+        let quarter = 900.0, next = (now.timeIntervalSince1970 / quarter).rounded(.down) * quarter
+        let dates = [now] + (1...48).map { Date(timeIntervalSince1970: next + Double($0) * quarter) }
+        return dates.reduce(into: []) { entries, date in
+            let spot = nearest.first { $0.isOpen(at: date) }.map { Spot(name: $0.shortName, address: $0.address, meters: $0.meters(from: here), url: $0.url) }
+            if let last = entries.last, last.spot == spot { return }
+            // La pile intelligente d'iOS fait remonter le widget quand un café est à portée de pas.
+            entries.append(NearbyEntry(date: date, spot: spot, empty: .closed, relevance: TimelineEntryRelevance(score: spot?.isClose == true ? 100 : 1)))
+        }
     }
 }
 
@@ -49,7 +71,7 @@ struct NearbyView: View {
     var lockScreen: some View {
         VStack(alignment: .leading, spacing: 1) {
             Text(entry.headline).font(.caption2.weight(.semibold)).lineLimit(1)
-            Text(entry.spot?.name ?? "Ouvre la carte").font(.headline).lineLimit(1).minimumScaleFactor(0.8)
+            Text(entry.title).font(.headline).lineLimit(1).minimumScaleFactor(0.8)
             if let spot = entry.spot { Text("à \(spot.distance)").font(.caption) }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -96,7 +118,7 @@ struct NearbyView: View {
 
     @ViewBuilder private func texts(size: CGFloat) -> some View {
         Text(entry.headline).font(.caption.weight(.semibold)).foregroundColor(Charte.espresso).lineLimit(1).minimumScaleFactor(0.8)
-        Text(entry.spot?.name ?? "Ouvre la carte")
+        Text(entry.title)
             .font(Charte.titre(size)).foregroundColor(Charte.cobalt)
             .lineLimit(2).minimumScaleFactor(0.7)
             .fixedSize(horizontal: false, vertical: true)

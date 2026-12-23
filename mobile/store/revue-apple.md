@@ -12,7 +12,7 @@ A Capacitor shell that loads our own site, https://wheres.coffee. All content is
 
 SIGN-IN
 Browsing the guide and the map needs no account. An account is only needed for the passport.
-Sign-in is passwordless: enter an email address, receive a 6-digit code by email (valid 10 minutes), type it in. No password, no third-party sign-in in the app.
+Sign-in is passwordless: Sign in with Apple, Google, or a 6-digit code sent by email (valid 10 minutes).
 Demo account: DEMO_EMAIL, code DEMO_CODE. Open the "Moi" tab, tap "Se connecter", enter the address, then the code. This account already has visits, stickers and woffees.
 You can also use any address of your own: the account is created on first sign-in.
 
@@ -24,12 +24,12 @@ NATIVE FEATURES
 - Home screen quick actions: Scanner, Passeport, Carte.
 - Optional weekly local notification (weekend reminder), off by default, switched on in Moi > Paramètres. No push notifications.
 - "Arrête-toi pour un café" (same screen, off by default): local notification within 150 m of a listed café. iOS monitors the regions (UNLocationNotificationTrigger, "While Using"); no background location mode.
-- Widget (home and lock screen): nearest café, computed on the device; a tap opens it.
+- Widget (home and lock screen): nearest café open right now, computed on the device; a tap opens it.
 - Offline screen with retry, share sheet, universal links.
 
 PERMISSIONS
 - Camera: to scan the QR code at a café's counter (decoded on the device) and to attach an optional photo to a visit; the photo library is the other way to pick it.
-- Location (when in use): asked only on a user action. "Autour de moi", "Me recentrer", "Arrête-toi pour un café" and the widget work on the device. "Je suis sur place" and visit confirmation send the position once to our server, which compares it with the cafés (150 m) and discards it. Only "confirmed" or "declared" is stored.
+- Location (when in use): asked once at first launch, for the cafés around you and the widget. The app works without it. "Autour de moi", "Me recentrer", "Arrête-toi pour un café" and the widget work on the device. "Je suis sur place" and visit confirmation send the position once to our server, which compares it with the cafés (150 m) and discards it. Only "confirmed" or "declared" is stored.
 - Notifications: only the two optional ones above.
 To test without being in Liège: open any café page and tap "J'y suis allé". The visit is saved as "notée" (unconfirmed) and appears in the passport.
 
@@ -106,7 +106,7 @@ Le contenu se limite à Liège et l'interface est en français (`src/lib/i18n.ts
 4. **5.2, photos des cafés.** Les photos viennent des sites et réseaux sociaux des cafés, sans autorisation écrite (`src/pages/[lang]/mentions-legales.astro`). Apple peut demander une preuve de droits sur le contenu tiers. La procédure de retrait par e-mail aide, elle ne vaut pas autorisation.
 5. **1.2, contenu généré par les utilisateurs.** Couvert : signalement et masquage, blocage d'un membre (`src/domain/reviews.ts`, `src/components/Reviews.astro`), exclusion d'un compte (`scripts/ops/exclude-member.ts`), contact. À tenir : examiner les signalements sous 24 heures.
 6. **2.3, fiche et app dans des langues différentes.** La fiche anglaise annonce une app en français. C'est dit dans la description et dans les notes. Si Apple tique, retire la localisation anglaise.
-7. **4.8, connexion tierce.** Le bouton Google doit rester masqué dans l'app (`src/pages/[lang]/connexion.astro`, variable `inApp`). S'il apparaît, « Sign in with Apple » devient obligatoire.
+7. **4.8, connexion tierce.** Couvert : « Continuer avec Apple » accompagne Google sur iPhone (`SignInPlugin.swift`, `src/pages/[lang]/connexion.astro`). Ne jamais retirer l'un sans l'autre. Reste ouvert : Apple demande de révoquer son jeton quand un compte créé avec Apple est supprimé (règle 5.1.1), ce qui exige une clé « Sign in with Apple » en secret du Worker. Pas fait.
 8. **5.1.1, politique de confidentialité.** Corrigé : elle a une section « Application mobile ». Voir `confidentialite.md`, point 4.
 9. **Statut de commerçant (DSA, Union européenne).** Les deux stores demandent si tu es commerçant. Le site se dit « personnel et non commercial » (mentions légales), mais la boutique relaie des offres de cafés. À toi de trancher : en commerçant, ton adresse et ton téléphone s'affichent sur la fiche.
 10. **1.2, conditions d'utilisation.** Corrigé : `src/pages/[lang]/conditions.astro` cite le code à 6 chiffres, la tolérance zéro et le délai de 24 heures.

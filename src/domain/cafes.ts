@@ -1,5 +1,5 @@
 // Requêtes publiques : villes et cafés visibles. Aucune donnée Google ici.
-import { and, asc, eq, inArray } from 'drizzle-orm';
+import { and, asc, eq, gte, inArray } from 'drizzle-orm';
 import { chunks, type Db } from '../db/client';
 import { cafeBadges, popularCafeIds, type CafeBadge } from './cafe-badges';
 import { type CafeMenu, cafeMedia, cafes, cities, countries, fieldSources, openingExceptions, openingHours, placeLinks, visits } from '../db/schema';
@@ -110,6 +110,19 @@ export async function listPublishedCafes(db: Db, opts: { citySlug?: string; tags
     ...r, toConfirm: verifiedAt === null, photo: photos.get(r.id)?.[0] ?? null,
     badges: cafeBadges({ guidePublishedAt, institutionAt }, popular.has(r.id), now),
   }));
+}
+
+/** Horaires et exceptions approuvées de tous les cafés, par id : l'app calcule elle-même ce qui est ouvert (mobile/ios/App/Shared/Cafes.swift). */
+export async function openingTimes(db: Db, now = new Date()) {
+  // Dès la veille : un café ouvert jusqu'à 2 h du matin dépend encore du jour d'avant.
+  const since = new Date(now.getTime() - 2 * 864e5).toISOString().slice(0, 10);
+  const [hours, exceptions] = await Promise.all([
+    db.select({ cafeId: openingHours.cafeId, weekday: openingHours.weekday, opens: openingHours.opens, closes: openingHours.closes }).from(openingHours),
+    db.select({ cafeId: openingExceptions.cafeId, date: openingExceptions.date, closed: openingExceptions.closed, opens: openingExceptions.opens, closes: openingExceptions.closes })
+      .from(openingExceptions).where(and(eq(openingExceptions.status, 'approved'), gte(openingExceptions.date, since))),
+  ]);
+  const of = <T extends { cafeId: string }>(rows: T[], id: string) => rows.filter((r) => r.cafeId === id).map(({ cafeId: _, ...r }) => r);
+  return (id: string) => ({ hours: of(hours, id), exceptions: of(exceptions, id) });
 }
 
 export async function getCity(db: Db, countrySlug: string, citySlug: string): Promise<City | null> {

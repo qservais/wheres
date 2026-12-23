@@ -12,7 +12,7 @@ struct NearbyWidget: Widget {
                 .widgetURL(entry.spot?.url ?? URL(string: "https://wheres.coffee/fr/carte/")!)
         }
         .configurationDisplayName("Un café près d’ici")
-        .description("Le café le plus proche de toi, et l’envie de t’y arrêter.")
+        .description("Le café ouvert le plus proche de toi, et l’envie de t’y arrêter.")
         .supportedFamilies([.systemSmall, .systemMedium, .accessoryRectangular, .accessoryInline])
     }
 }
@@ -34,21 +34,19 @@ struct NearbyProvider: TimelineProvider {
 
     func getSnapshot(in context: Context, completion: @escaping (NearbyEntry) -> Void) {
         if context.isPreview { return completion(Self.exemple) }
-        Task { completion(await Self.read()) }
+        Task { completion(await Self.read()[0]) }
     }
 
     func getTimeline(in context: Context, completion: @escaping (Timeline<NearbyEntry>) -> Void) {
         // iOS accorde quelques dizaines de rafraîchissements par jour : toutes les 20 minutes au mieux.
-        Task { completion(Timeline(entries: [await Self.read()], policy: .after(Date().addingTimeInterval(20 * 60)))) }
+        Task { completion(Timeline(entries: await Self.read(), policy: .after(Date().addingTimeInterval(20 * 60)))) }
     }
 
-    private static func read() async -> NearbyEntry {
+    /// Maintenant, puis chaque changement des 12 prochaines heures : si iOS tarde à rafraîchir, un café qui ferme disparaît quand même à l'heure.
+    private static func read() async -> [NearbyEntry] {
         let location = await MainActor.run { OneShotLocation() }
-        guard await location.allowed(ask: false),
-              let here = await location.current(),
-              let cafe = (try? await Cafes.load())?.min(by: { $0.meters(from: here) < $1.meters(from: here) }) else { return NearbyEntry() }
-        let spot = NearbyEntry.Spot(name: cafe.shortName, address: cafe.address, meters: cafe.meters(from: here), url: cafe.url)
-        // La pile intelligente d'iOS fait remonter le widget quand un café est à portée de pas.
-        return NearbyEntry(spot: spot, relevance: TimelineEntryRelevance(score: spot.isClose ? 100 : 1))
+        guard await location.allowed(ask: false) else { return [NearbyEntry(empty: .location)] }
+        guard let here = await location.current(), let cafes = try? await Cafes.load() else { return [NearbyEntry(empty: .unknown)] }
+        return NearbyEntry.timeline(cafes, around: here, from: Date())
     }
 }

@@ -2,18 +2,19 @@
 import type { APIRoute } from 'astro';
 import { env } from 'cloudflare:workers';
 import { getDb } from '../../db/client';
-import { listPublishedCafes, photoUrl } from '../../domain/cafes';
+import { listPublishedCafes, openingTimes, photoUrl } from '../../domain/cafes';
 import { haversineMeters } from '../../lib/geo';
 
 export const GET: APIRoute = async ({ url }) => {
   const sp = url.searchParams;
   const tags = (sp.get('tags') ?? '').split(',').map((t) => t.trim()).filter(Boolean).slice(0, 10);
-  const list = await listPublishedCafes(getDb(env), { citySlug: sp.get('city') || undefined, tags, q: sp.get('q')?.slice(0, 80) || undefined });
+  const db = getDb(env);
+  const [times, list] = await Promise.all([openingTimes(db), listPublishedCafes(db, { citySlug: sp.get('city') || undefined, tags, q: sp.get('q')?.slice(0, 80) || undefined })]);
 
   const m = /^(-?\d{1,2}(?:\.\d+)?),(-?\d{1,3}(?:\.\d+)?)$/.exec(sp.get('near') ?? '');
   const near = m && Math.abs(+m[1]) <= 90 && Math.abs(+m[2]) <= 180 ? { lat: +m[1], lon: +m[2] } : null;
   const cafes = list.map(({ photo, ...c }) => ({
-    ...c, photo: photo ? { url: photoUrl(photo), author: photo.author, platform: photo.platform } : null,
+    ...c, ...times(c.id), photo: photo ? { url: photoUrl(photo), author: photo.author, platform: photo.platform } : null,
     ...(near ? { distance_m: Math.round(haversineMeters(near, c)) } : {}),
   }));
   if (near) cafes.sort((a, b) => a.distance_m! - b.distance_m!);

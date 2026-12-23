@@ -1,6 +1,7 @@
 import Capacitor
 import CoreLocation
 import UserNotifications
+import WidgetKit
 
 // « Arrête-toi pour un café » : iOS surveille lui-même les abords des cafés et affiche la notification, app fermée, sans position en arrière-plan
 // (UNLocationNotificationTrigger se contente de « Lorsque l'app est active »). Le web décide quand armer (src/scripts/native.ts).
@@ -10,7 +11,9 @@ final class NearbyPlugin: CAPPlugin, CAPBridgedPlugin {
     let jsName = "Nearby"
     let pluginMethods: [CAPPluginMethod] = [
         CAPPluginMethod(name: "arm", returnType: CAPPluginReturnPromise),
-        CAPPluginMethod(name: "disarm", returnType: CAPPluginReturnPromise)
+        CAPPluginMethod(name: "disarm", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "askLocation", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "position", returnType: CAPPluginReturnPromise)
     ]
     private static let prefix = "nearby-"
 
@@ -32,6 +35,28 @@ final class NearbyPlugin: CAPPlugin, CAPBridgedPlugin {
             Self.generation += 1
             await Self.clear()
             call.resolve()
+        }
+    }
+
+    /// → { on }. Pose la question du système si elle ne l'a jamais été ; le widget, qui partage l'accord, se remplit dans la foulée.
+    @objc func askLocation(_ call: CAPPluginCall) {
+        Task { @MainActor in
+            let location = OneShotLocation()
+            let first = location.isUndecided
+            let on = await location.allowed(ask: true)
+            if first && on { WidgetCenter.shared.reloadAllTimelines() }
+            call.resolve(["on": on])
+        }
+    }
+
+    /// { precise } → { lat, lon, accuracy }. Rejet avec les codes de l'API web : « 1 » refusée, « 2 » introuvable.
+    @objc func position(_ call: CAPPluginCall) {
+        let precise = call.getBool("precise") ?? false
+        Task { @MainActor in
+            let location = OneShotLocation()
+            guard await location.allowed(ask: true) else { return call.reject("Position refusée", "1") }
+            guard let here = await location.current(precise: precise) else { return call.reject("Position introuvable", "2") }
+            call.resolve(["lat": here.coordinate.latitude, "lon": here.coordinate.longitude, "accuracy": here.horizontalAccuracy])
         }
     }
 
@@ -65,7 +90,7 @@ final class NearbyPlugin: CAPPlugin, CAPBridgedPlugin {
     private static func watch(_ cafe: Cafe) {
         let content = UNMutableNotificationContent()
         content.title = "Arrête-toi pour un café"
-        content.body = "\(cafe.shortName) est tout près : \(cafe.address)."
+        content.body = "\(cafe.shortName) est tout près : \(cafe.address). Touche pour voir ses horaires." // iOS déclenche sans nous demander l'heure
         content.sound = .default
         content.threadIdentifier = "nearby"
         // Forme lue par le plugin LocalNotifications, qui transmet le toucher au web avec notification.extra.url.
