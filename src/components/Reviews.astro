@@ -28,7 +28,9 @@ const TAG_GROUPS: [string, (typeof REVIEW_TAGS)[number][]][] = [
 const label = (t: string) => TAG_LABELS[t as keyof typeof TAG_LABELS] ?? t;
 const q = Astro.url.searchParams;
 const BLOCKED = 'Membre bloqué. Tu ne verras plus ses avis. Pour le débloquer : Paramètres, Confidentialité.';
-const flash = q.get('avis') === 'ok' ? 'Avis publié. Merci !' : q.get('signale') === '1' ? 'Merci. L’avis est masqué le temps d’être examiné.' : q.get('bloque') === '1' ? BLOCKED : '';
+// Seul le signalement d'un membre masque l'avis ; sans compte, il part à l'examen et l'avis reste en ligne.
+const REPORTED = user ? 'Merci. L’avis est masqué le temps d’être examiné.' : 'Merci, c’est transmis. Les signalements sont examinés sous 24 heures.';
+const flash = q.get('avis') === 'ok' ? 'Avis publié. Merci !' : q.get('signale') === '1' ? REPORTED : q.get('bloque') === '1' ? BLOCKED : '';
 const error = q.has('avis') || q.has('signale') || q.has('bloque') ? '' : (q.get('erreur') ?? '');
 const back = `${next}#avis`;
 const month = (d: Date) => d.toLocaleDateString('fr-BE', { month: 'long', year: 'numeric', timeZone: 'Europe/Brussels' });
@@ -63,7 +65,7 @@ const month = (d: Date) => d.toLocaleDateString('fr-BE', { month: 'long', year: 
             </div>
           )}
           <div class="acts">
-            <form method="post" action={`/api/reviews/${r.id}/report/`} class="report" data-report>
+            <form method="post" action={`/api/reviews/${r.id}/report/`} class="report" data-report data-done={REPORTED}>
               <input type="hidden" name="next" value={next} />
               <button type="submit">Signaler<span class="visually-hidden"> l’avis de {r.author}</span></button>
             </form>
@@ -170,7 +172,7 @@ const month = (d: Date) => d.toLocaleDateString('fr-BE', { month: 'long', year: 
       e.preventDefault();
       const res = await fetch(form.action, { method: 'POST', body: new FormData(form), headers: { accept: 'application/json' } }).catch(() => null);
       if (!res?.ok) return form.submit();
-      form.closest('li')!.innerHTML = '<p class="note">Merci. L’avis est masqué le temps d’être examiné.</p>';
+      form.closest('li')!.replaceChildren(Object.assign(document.createElement('p'), { className: 'note', textContent: form.dataset.done }));
     });
   }
   for (const form of document.querySelectorAll<HTMLFormElement>('form[data-block]')) {

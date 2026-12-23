@@ -84,7 +84,7 @@ describe('avis', () => {
 });
 
 describe('signalements et modération', () => {
-  it('un signalement masque l’avis ; un double signalement ne compte qu’une fois ; rétabli, son auteur ne le re-masque pas', async () => {
+  it('le signalement d’un membre masque l’avis ; un double signalement ne compte qu’une fois ; rétabli, son auteur ne le re-masque pas', async () => {
     const { review } = await upsertReview(db, 'u1', { cafeId: 'k1', body: 'Bof' });
     await reportReview(db, review.id, 'u:u2', 'faux');
     await reportReview(db, review.id, 'u:u2', 'encore');
@@ -95,8 +95,23 @@ describe('signalements et modération', () => {
     await decideReport(db, 'claude-ops', review.id, 'restore');
     await reportReview(db, review.id, 'u:u2');
     expect(await listReviews(db, 'k1')).toHaveLength(1);
-    await reportReview(db, review.id, 'a:autre');
+    await reportReview(db, review.id, 'u:u3');
     expect(await listReviews(db, 'k1')).toEqual([]);
+  });
+
+  it('sans compte : le signalement est gardé et arrive en file ops, mais l’avis reste en ligne', async () => {
+    const { review } = await upsertReview(db, 'u1', { cafeId: 'k1', body: 'Bof' });
+    await reportReview(db, review.id, 'a:anonyme', 'spam');
+    await reportReview(db, review.id, 'a:autre');
+    expect(await listReviews(db, 'k1')).toHaveLength(1);
+    expect(await listReports(db)).toEqual([expect.objectContaining({ id: review.id, status: 'published', reports: [expect.objectContaining({ reporter: 'a:anonyme', reason: 'spam' }), expect.objectContaining({ reporter: 'a:autre' })] })]);
+    // Examiné et gardé : il quitte la file ; un nouveau signalement sans compte l'y ramène, toujours sans le masquer.
+    await decideReport(db, 'claude-ops', review.id, 'restore');
+    expect(await listReports(db)).toEqual([]);
+    await new Promise((r) => setTimeout(r, 5));
+    await reportReview(db, review.id, 'a:encore');
+    expect((await listReports(db)).map((r) => [r.id, r.status])).toEqual([[review.id, 'published']]);
+    expect(await listReviews(db, 'k1')).toHaveLength(1);
   });
 
   it('remove retire l’avis, annule les woffees et journalise', async () => {
@@ -115,6 +130,10 @@ describe('signalements et modération', () => {
     expect(await res.json()).toEqual({ reported: true });
     expect(res.headers.get('set-cookie')).toMatch(/^wc_like=/);
     expect((await db.select().from(s.reviewReports))[0].reporter).toMatch(/^a:[0-9a-f]{64}$/);
+    expect(await listReviews(db, 'k1')).toHaveLength(1); // sans session, rien n'est masqué
+    // Le même appel par un membre connecté masque l'avis.
+    await reportRoute(apiCtx(new Request(`https://wheres.coffee/api/reviews/${review.id}/report/`, { method: 'POST', body: new FormData(), headers: { accept: 'application/json' } }), { id: 'u2' }, { id: review.id }));
+    expect(await listReviews(db, 'k1')).toEqual([]);
   });
 
   it('réponse : refusée à un non-gérant, une seule par avis', async () => {
