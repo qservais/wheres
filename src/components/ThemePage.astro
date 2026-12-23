@@ -1,0 +1,127 @@
+---
+// Gabarit commun des pages thématiques (/cafes/<thème>/) et quartier (/quartier/<quartier>/) d'une ville.
+// Même tenue que la page ville. Rien ici ne dépend du visiteur : la page est mise en cache telle quelle (s-maxage=300).
+import { env } from 'cloudflare:workers';
+import Base from '../layouts/Base.astro';
+import CafeCard from './CafeCard.astro';
+import FaqList from './FaqList.astro';
+import Icon from './Icon.astro';
+import SectionLabel from './SectionLabel.astro';
+import ThemeLinks from './ThemeLinks.astro';
+import { getDb } from '../db/client';
+import { fold, frTypo, photoUrl, type CafeSummary } from '../domain/cafes';
+import type { Lang } from '../lib/i18n';
+import { factLine, loadSources, type loadCityPages } from '../lib/linking';
+import { jsonLdBreadcrumb, jsonLdItemList } from '../lib/seo';
+import { badgeArtSrc } from '../lib/stickers';
+import { counts, jsonLdFaq, type ThemePage } from '../lib/themes';
+
+interface Props { lang: Lang; data: NonNullable<Awaited<ReturnType<typeof loadCityPages>>>; page: ThemePage<CafeSummary> }
+const { lang, data, page } = Astro.props;
+const { city, pages, facts } = data;
+const cityPath = `/${lang}/${city.countrySlug}/${city.slug}/`;
+const path = `${cityPath}${page.path}`;
+const cityTitle = `Les meilleurs cafés de ${city.nameFr}`;
+const cafes = page.cafes.map((x) => x.cafe);
+const cover = cafes.find((c) => c.photo)?.photo;
+const sticker = page.kind === 'quartier' ? badgeArtSrc(`quartier:${city.slug}:${page.slug}`) : undefined;
+// Preuve des sources : ce que citent les fiches de cette page, par famille (jamais de source Google : loadSources les écarte).
+const KINDS: Record<string, string> = {
+  instagram: 'Instagram', facebook: 'Facebook', tiktok: 'TikTok', site: 'sites officiels', carte: 'cartes des lieux', presse: 'presse', guide: 'guides',
+  office: 'office du tourisme', openstreetmap: 'OpenStreetMap', geocodage: 'OpenStreetMap',
+};
+const sources = [...(await loadSources(getDb(env), cafes.map((c) => c.id))).values()].flat();
+const others = pages.filter((p) => p !== page);
+---
+<Base
+  lang={lang}
+  title={page.title}
+  description={page.intro}
+  canonical={new URL(path, Astro.site).href}
+  ogImage={cover ? photoUrl(cover) : undefined}
+  jsonLd={[
+    jsonLdBreadcrumb([{ name: 'Accueil', path: `/${lang}/` }, { name: cityTitle, path: cityPath }, { name: page.h1, path }]),
+    jsonLdItemList(page.h1, path, cafes.map((c) => ({ name: c.name, path: `${cityPath}${c.slug}/` }))),
+    jsonLdFaq(page.faq),
+  ]}
+>
+  <div class="checker" aria-hidden="true"></div>
+  <header class:list={['head wrap', { 'with-sticker': sticker }]}>
+    <a class="where" href={cityPath}><Icon name="arrow-left" size={16} />{cityTitle}</a>
+    <h1>{page.h1}</h1>
+    <p class="lede">{frTypo(page.intro)}</p>
+    {sticker && (
+      <figure class="sticker">
+        <img src={sticker} alt={`Sticker ${page.label}`} width="112" height="112" />
+        <figcaption>Visite les {cafes.length} cafés du quartier pour décrocher son sticker dans ton passeport.</figcaption>
+      </figure>
+    )}
+  </header>
+
+  <section class="all wrap" aria-labelledby="list-title">
+    <SectionLabel id="list-title" text={`Les ${cafes.length} adresses`} />
+    <ol class="list" role="list">
+      {page.cafes.map(({ cafe, note }, i) => (
+        <li>
+          <CafeCard cafe={cafe} href={`${cityPath}${cafe.slug}/`} index={i + 1} variant="grid" priority={i < 2} />
+          <div class="fact">
+            {note && <p class="note">{frTypo(note)}</p>}
+            <p>{frTypo(factLine({ ...cafe, editorialFr: facts.get(cafe.id)?.editorialFr ?? null }))}</p>
+          </div>
+        </li>
+      ))}
+    </ol>
+  </section>
+
+  <FaqList items={page.faq} base={cityPath} />
+
+  <section class="sources wrap" aria-labelledby="sources-title">
+    <SectionLabel id="sources-title" text="D’où viennent ces infos" />
+    <p>Les fiches de cette page citent {sources.length} sources : {counts(sources.map((s) => KINDS[fold(s.type).split(' ')[0]] ?? 'autres sources'))} Chaque fiche liste les siennes. Rien n’est repris de Google ni de Tripadvisor, et les textes ne reposent pas sur une dégustation.</p>
+    <a class="more" href={`/${lang}/methode/`}>Notre méthode<Icon name="chevron-right" size={16} /></a>
+  </section>
+
+  <div class="checker next" aria-hidden="true"></div>
+  <ThemeLinks id="next-title" title={`Continuer à ${city.nameFr}`} links={[
+    ...others.map((p) => ({ label: p.label, href: `${cityPath}${p.path}`, n: p.cafes.length })),
+    { label: `Tous les cafés de ${city.nameFr}`, href: cityPath, n: data.cafes.length },
+  ]} />
+</Base>
+
+<style>
+  .head { display: grid; gap: var(--s-3); padding-top: var(--s-4); }
+  .where { justify-self: start; display: inline-flex; align-items: center; gap: var(--s-1); min-height: var(--tap); font-size: var(--fs-sm); font-weight: 700; text-transform: uppercase; letter-spacing: .04em; text-decoration: none; }
+  @media (hover: hover) { .where:hover { text-decoration: underline; } }
+  h1 { font-size: clamp(2.25rem, 1.3rem + 4.6vw, 4.5rem); max-width: 18ch; }
+  .lede { margin: 0; max-width: 38rem; font-size: var(--fs-ml); line-height: 1.45; font-weight: 500; hyphens: manual; }
+  /* Sticker du quartier (kit) : à gagner sur place, posé de travers à côté du titre dès qu'il y a la place. */
+  .sticker { display: flex; align-items: center; gap: var(--s-4); margin: var(--s-2) 0 0; max-width: 38rem; }
+  .sticker img { flex: none; width: 6.5rem; height: auto; rotate: -4deg; }
+  .sticker figcaption { font-size: var(--fs-sm); font-weight: 700; }
+  @media (min-width: 64rem) {
+    .with-sticker { grid-template-columns: minmax(0, 1fr) auto; column-gap: var(--s-6); }
+    .with-sticker > :not(.sticker) { grid-column: 1; }
+    .with-sticker .sticker { grid-column: 2; grid-row: 1 / span 3; align-self: center; flex-direction: column; max-width: 14rem; text-align: center; }
+    .with-sticker .sticker img { width: 10rem; }
+  }
+
+  .all { margin-top: var(--s-6); display: grid; gap: var(--s-4); }
+  .all :global(h2), .sources :global(h2) { font-size: var(--fs-xl); }
+  /* Même liste que la page ville : filets partagés sur mobile, grille de cartes au-delà. Sous chaque carte, le fait du thème puis la phrase de la rédaction. */
+  .list { list-style: none; padding: 0; margin: 0 calc(-1 * var(--gutter)); display: grid; gap: 1px; background: var(--ink); border-block: var(--rule); }
+  .list li { display: grid; grid-template-rows: auto 1fr; min-width: 0; background: var(--paper); }
+  .fact { display: grid; align-content: start; justify-items: start; gap: var(--s-2); padding: var(--s-3) var(--gutter) var(--s-4); border-top: 1px dashed color-mix(in oklab, var(--ink) 35%, transparent); }
+  .fact p { margin: 0; font-size: var(--fs-sm); }
+  .fact .note { padding: 3px 8px; background: var(--miel); font-weight: 700; hyphens: manual; }
+  @media (min-width: 48rem) {
+    .list { margin-inline: 0; background: none; border: 0; gap: var(--s-4); grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .list li { border: var(--rule); grid-template-rows: auto 1fr; }
+    .fact { padding-inline: var(--s-3); }
+  }
+  @media (min-width: 64rem) { .list { gap: var(--s-5); grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+
+  .sources { margin-top: var(--s-7); }
+  .sources p { margin: var(--s-4) 0 0; max-width: 38rem; }
+  .more { display: inline-flex; align-items: center; gap: var(--s-1); min-height: var(--tap); margin-top: var(--s-2); font-weight: 700; }
+  .next { margin-top: var(--s-7); }
+</style>

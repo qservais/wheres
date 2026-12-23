@@ -1,0 +1,67 @@
+// Ticket de tampon : ce qu'une visite vient de rapporter, relu dans le journal des woffees (jamais recalculé), puis la suite :
+// contexte tiré des visites du membre, série, quête, objectif suivant, invitation à donner son avis. Lecture seule.
+// Rien ici ne nomme ni ne suggère un sticker secret : ils ne rapportent pas de woffees, donc n'ont pas de ligne.
+import { and, count, countDistinct, eq, gte, lte } from 'drizzle-orm';
+import type { Db } from '../db/client';
+import { cafes, cities, visits, woffeeLedger } from '../db/schema';
+import { evaluateBadges } from './badges';
+import { nextGoal, plural } from './passport';
+import { loadQuest } from './quests';
+import { myReview } from './reviews';
+import { loadStreak } from './streak';
+import { WOFFEE_RULES } from './woffees';
+import { stickerName } from '../lib/sticker-collection';
+
+/** confirmed : présence confirmée ; declared : ajoutée au carnet ; far : position lue mais trop loin ou trop imprécise. */
+export type TicketStatus = 'confirmed' | 'declared' | 'far';
+/** Fenêtre la plus longue acceptée dans l'URL du ticket (une requête de visite dure quelques secondes). */
+export const TICKET_WINDOW_MS = 60_000;
+
+const ordinal = (n: number) => (n === 1 ? '1er' : `${n}e`);
+
+/**
+ * Ticket de la visite enregistrée entre `from` et `to` (début et fin de la requête qui l'a créditée).
+ * lines : une par écriture du journal dans cette fenêtre, libellé et montant ; total : leur somme.
+ */
+export async function visitTicket(db: Db, userId: string, cafeId: string, from: Date, to: Date, lang: string) {
+  const at = await db.select({ cityId: cafes.cityId }).from(cafes).where(eq(cafes.id, cafeId)).get();
+  const [rows, ev, here, city, streak, quest, review] = await Promise.all([
+    db.select({ amount: woffeeLedger.amount, reason: woffeeLedger.reason, ref: woffeeLedger.ref }).from(woffeeLedger)
+      .where(and(eq(woffeeLedger.userId, userId), gte(woffeeLedger.createdAt, from), lte(woffeeLedger.createdAt, to)))
+      .orderBy(woffeeLedger.createdAt),
+    evaluateBadges(db, userId, new Date(), { award: false }),
+    db.select({ n: count() }).from(visits).where(and(eq(visits.userId, userId), eq(visits.cafeId, cafeId))).get(),
+    db.select({ n: countDistinct(visits.cafeId), name: cities.nameFr }).from(visits).innerJoin(cafes, eq(cafes.id, visits.cafeId)).innerJoin(cities, eq(cities.id, cafes.cityId))
+      .where(and(eq(visits.userId, userId), eq(cafes.cityId, at?.cityId ?? ''))).groupBy(cities.id).get(),
+    loadStreak(db, userId),
+    loadQuest(db, userId),
+    myReview(db, userId, cafeId),
+  ]);
+  const R = WOFFEE_RULES;
+  const label = (r: (typeof rows)[number]) =>
+    r.reason === 'badge' ? `Sticker ${ev.info[r.ref] ? stickerName(ev.info[r.ref]) : 'obtenu'}`
+    : r.reason === 'streak' ? `Série de ${r.ref.slice('streak:'.length)} semaines`
+    : r.reason === 'quest' ? 'Quête de la semaine'
+    : r.reason === 'crown' ? 'Couronne du comptoir'
+    : r.reason === 'visit_upgrade' ? 'Présence confirmée sur place'
+    : r.amount === R.firstConfirmedVisit ? 'Nouveau café confirmé sur place'
+    : r.amount === R.repeatConfirmedVisit ? 'Retour confirmé sur place' : 'Visite ajoutée au carnet';
+  const lines = rows.map((r) => ({ label: label(r), amount: r.amount }));
+  const n = here?.n ?? 0;
+  const week: string[] = [];
+  if (streak.thisWeek > 0) week.push(`Série de ${plural(streak.current, 'semaine', 'semaines')}\u00a0: semaine validée.`);
+  if (streak.thisWeek > 0 && streak.joker) week.push('Joker utilisé, ta série continue.');
+  if (quest?.done) week.push('Quête de la semaine réussie.');
+  return {
+    from: +from, to: +to, lines, total: lines.reduce((s, l) => s + l.amount, 0),
+    // Une ligne de contexte, sans points : un café de plus dans la ville, ou un passage de plus ici.
+    context: n === 1 && city ? [`Ton ${ordinal(city.n)} café à ${city.name}${city.n === 1 ? ', nouveau timbre de ville au passeport' : ''}.`] : n > 1 ? [`Ton ${ordinal(n)} passage ici.`] : [],
+    week,
+    quest: quest && !quest.done ? { label: quest.label, href: quest.href, cta: quest.cta } : null,
+    next: await nextGoal(db, lang, ev),
+    /** Gain du premier avis, tant que le membre n'en a pas donné sur ce café. */
+    review: review ? null : R.firstReview,
+    visitsHere: n,
+  };
+}
+export type Ticket = Awaited<ReturnType<typeof visitTicket>>;

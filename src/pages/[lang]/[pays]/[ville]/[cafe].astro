@@ -26,7 +26,8 @@ import { cafeData } from '../../../../lib/once';
 import CafeMenu from '../../../../components/CafeMenu.astro';
 import { isPublishedLang } from '../../../../lib/i18n';
 import { keepHyphens, splitCafeName } from '../../../../lib/names';
-import { jsonLdBreadcrumb, jsonLdCafe } from '../../../../lib/seo';
+import { cafeDescription, cafeTitle, jsonLdBreadcrumb, jsonLdCafe } from '../../../../lib/seo';
+import { cityPages } from '../../../../lib/themes';
 
 const { lang, pays, ville, cafe: slug } = Astro.params;
 if (!isPublishedLang(lang) || !pays || !ville || !slug) return new Response(null, { status: 404 });
@@ -51,10 +52,14 @@ const links = cafeLinks(cafe, others); // maillage : 3 plus proches, puis 3 qui 
 
 const cityPath = `/${lang}/${pays}/${ville}/`;
 const path = `${cityPath}${slug}/`;
+// Maillage : un attribut ou le quartier n'est un lien que si sa page existe (au moins 3 cafés ; tags et quartiers ne demandent aucun horaire).
+const pages = cityPages({ slug: city.slug, name: city.nameFr, verified: [city.updatedAt] }, listed);
+const pageHref = (find: (p: (typeof pages)[number]) => boolean) => { const p = pages.find(find); return p && `${cityPath}${p.path}`; };
+const quartierHref = pageHref((p) => p.kind === 'quartier' && p.label === cafe.quartier);
 const canonical = new URL(path, Astro.site).href;
 const host = (u: string) => u.replace(/^https?:\/\/(www\.)?/, '').split('/')[0];
 const meters = (m: number) => (m < 1000 ? `${Math.round(m / 10) * 10}\u00A0m` : `${(m / 1000).toFixed(1).replace('.', ',')}\u00A0km`);
-const description = (cafe.editorialFr ?? `${cafe.name}, ${cafe.address}, ${city.nameFr}.`).slice(0, 155);
+const description = cafeDescription(cafe, city.nameFr);
 const goId = `go-${cafe.slug}`; // menu « Y aller », ouvert aussi par la ligne Itinéraire
 const sources = [...new Map(cafe.sources.map((s) => [s.url, s])).values()];
 // Repli sans photo : même illustration pour un café donné (crème ou praline), jamais une fausse photo.
@@ -69,7 +74,7 @@ const cited = edito ? cafe.specialties.find((s) => { const k = s.toLocaleLowerCa
 ---
 <Base
   lang={lang}
-  title={`${cafe.name}, café à ${city.nameFr}`}
+  title={cafeTitle(cafe.name, cafe.tags, city.nameFr)}
   description={description}
   canonical={canonical}
   ogImage={cafe.photo ? photoUrl(cafe.photo) : undefined}
@@ -79,6 +84,7 @@ const cited = edito ? cafe.specialties.find((s) => { const k = s.toLocaleLowerCa
     jsonLdBreadcrumb([
       { name: 'Accueil', path: `/${lang}/` },
       { name: `Cafés de ${city.nameFr}`, path: cityPath },
+      ...(quartierHref ? [{ name: cafe.quartier!, path: quartierHref }] : []),
       { name: cafe.name, path },
     ]),
   ]}
@@ -102,10 +108,10 @@ const cited = edito ? cafe.specialties.find((s) => { const k = s.toLocaleLowerCa
           <h1>{keepHyphens(display.main)}{display.branch && <span class="visually-hidden"> ({display.branch})</span>}</h1>
           <span class="like" data-like-slot data-cafe-id={cafe.id} data-cafe-name={cafe.name}></span>
           {display.branch && <p class="branch" aria-hidden="true">{display.branch}</p>}
-          <p class="addr">{cafe.address}</p>
+          <p class="addr">{cafe.address}{cafe.quartier && <> · {quartierHref ? <a href={quartierHref}>{cafe.quartier}</a> : cafe.quartier}</>}</p>
           {addresses.length > 0 && <p class="group-line"><strong>{group!.name}</strong> · {city.nameFr} · {addresses.length} adresses</p>}
           {cafe.badges?.length ? <ul class="badges" aria-label="Distinctions du guide">{cafe.badges.map((b) => <li><CafeBadge kind={b} /></li>)}</ul> : null}
-          {cafe.tags.length > 0 && <ul class="tags" aria-label="Attributs">{cafe.tags.map((t) => <li><AttrChip tag={t} /></li>)}</ul>}
+          {cafe.tags.length > 0 && <ul class="tags" aria-label="Attributs">{cafe.tags.map((t) => <li><AttrChip tag={t} href={pageHref((p) => p.tag === t)} /></li>)}</ul>}
         </header>
 
         {addresses.length > 0 && (
@@ -244,6 +250,7 @@ const cited = edito ? cafe.specialties.find((s) => { const k = s.toLocaleLowerCa
   .like :global(.like-btn) { border-color: transparent; background: transparent; }
   .branch { grid-column: 1 / -1; margin: var(--s-1) 0 0; font: 600 var(--fs-md)/1.3 var(--font-ui); }
   .addr { grid-column: 1 / -1; margin: var(--s-2) 0 0; font-weight: 500; }
+  .addr a { display: inline-flex; align-items: center; min-height: var(--tap); }
   .group-line { grid-column: 1 / -1; margin: var(--s-2) 0 0; font-size: var(--fs-sm); }
   .addresses { margin-top: var(--s-5); }
   .addresses ul { list-style: none; margin: var(--s-2) 0 0; padding: 0; display: grid; gap: var(--s-2); grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr)); }
@@ -260,8 +267,9 @@ const cited = edito ? cafe.specialties.find((s) => { const k = s.toLocaleLowerCa
   .a-here { display: inline-flex; align-items: center; gap: 4px; background: none; padding: 0; }
   .badges { grid-column: 1 / -1; list-style: none; padding: 0; margin: var(--s-3) 0 0; display: flex; flex-wrap: wrap; gap: 5px; }
   /* Attributs : petite ligne pictogramme + texte sous l'adresse (plus de pastilles encadrées). */
-  .tags { grid-column: 1 / -1; list-style: none; padding: 0; margin: var(--s-2) 0 0; display: flex; flex-wrap: wrap; column-gap: var(--s-3); row-gap: 2px; }
+  .tags { grid-column: 1 / -1; list-style: none; padding: 0; margin: var(--s-2) 0 0; display: flex; flex-wrap: wrap; align-items: center; column-gap: var(--s-3); row-gap: 2px; }
   .tags :global(.attr-chip) { border: 0; padding: 0; font-size: var(--fs-sm); }
+  .tags li { display: flex; } /* attributs liés (44 px) et non liés centrés sur la même ligne */
 
   .banner { display: flex; gap: var(--s-2); align-items: flex-start; margin-top: var(--s-4); margin-bottom: 0; padding: var(--s-4); font-size: var(--fs-sm); background: var(--ink); color: var(--paper); }
 

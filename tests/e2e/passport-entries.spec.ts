@@ -14,11 +14,33 @@ test('tableau de bord dans l’ordre : ville, chiffres, à portée de main, stic
   const heads = await page.locator('main h2').allTextContents();
   const idx = (re: RegExp) => heads.findIndex((h) => re.test(h));
   expect(idx(/portée de main/i)).toBeGreaterThan(-1);
+  expect(idx(/Cette semaine/i)).toBeGreaterThan(-1);
+  expect(idx(/Cette semaine/i)).toBeLessThan(idx(/portée de main/i));
   expect(idx(/portée de main/i)).toBeLessThan(idx(/Mes stickers/i));
   expect(idx(/Mes stickers/i)).toBeLessThan(idx(/Mes villes/i));
   await expect(page.getByRole('link', { name: /Continuer à explorer/ })).toBeVisible();
   await expect(page.getByRole('link', { name: /Mes cafés/ })).toBeVisible();
   await expect(page.getByRole('link', { name: /Mon journal/ }).first()).toBeVisible();
+});
+
+test('« Cette semaine » : la série en semaines réelles et la quête, sans compte à rebours', async ({ page }) => {
+  await page.goto('/fr/passport/');
+  const week = page.locator('[data-week]');
+  const n = Number(await week.locator('[data-streak]').getAttribute('data-streak'));
+  await expect(week.locator('[data-streak]')).toHaveText(n > 0 ? new RegExp(`^${n} semaines?$`) : 'Pas de série en cours');
+  // Validée ou pas encore : l'un des deux états, dit calmement (« avant dimanche » est la vraie échéance).
+  await expect(week).toContainText(/Semaine validée|avant dimanche|cette semaine en lance une/);
+  await expect(week).not.toContainText(/\d\s*(h|min|jours?)\b|plus que|vite|dernière chance/i);
+  // Quête de la semaine : une consigne, puis soit le lien vers les cafés qui comptent (cible de 44 px), soit l'état réussi.
+  const quest = week.locator('[data-quest]');
+  await expect(quest.locator('.q-label')).toHaveText(/^(Tamponne|Retourne) .+\.$/);
+  if (await quest.getAttribute('data-quest') === 'done') await expect(quest).toContainText('Réussie');
+  else {
+    const link = quest.getByRole('link', { name: /Voir les cafés qui comptent|Voir mes cafés|Explorer/ });
+    await expect(link).toHaveAttribute('href', /^\/fr\/(explore\/|passport\/journal\/\?vue=cafes)/);
+    expect((await link.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+    await expect(quest).toContainText('avant dimanche soir');
+  }
 });
 
 const legacy: [string, RegExp, string][] = [

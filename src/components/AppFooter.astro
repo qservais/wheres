@@ -7,8 +7,9 @@ import Mascot from './Mascot.astro';
 interface Props { lang: Lang; compact?: boolean }
 const { lang, compact = false } = Astro.props;
 const u = (p: string) => `/${lang}/${p}`;
+// shortcut: une seule ville publiée, son guide est lié en dur ; à l'ouverture d'une deuxième ville, lister les villes publiées.
 const cols = [
-  { title: 'Explorer', links: [['Les cafés', u('explore/')], ['La carte', u('carte/')], ['Le classement', u('classement/')]] },
+  { title: 'Explorer', links: [['Cafés à Liège', u('belgique/liege/')], ['Les cafés', u('explore/')], ['La carte', u('carte/')], ['Le classement', u('classement/')]] },
   { title: 'Mon carnet', links: [['Mon passeport', u('passport/')], ['Mes stickers', u('passport/planche/')], ['Boutique', u('boutique/')]] },
   { title: "Where's Coffee?", links: [['Notre méthode', u('methode/')]] },
 ];

@@ -35,14 +35,14 @@ export const REACH_FAMILY_ORDER: readonly BadgeInfo['family'][] = ['ville', 'qua
 /**
  * « À portée de main » : l'objectif public le plus proche, choix déterministe.
  * Candidats : présents dans `info` (règles actives de BADGE_RULES ; les secrets n'y sont jamais), non obtenus, hors boutique,
- * progression mesurée 0 < current < target, ville publiée s'il y en a une. Dans chaque famille : le moins de pas restants
+ * progression mesurée 0 < current < target, ville publiée s'il y en a une, atteignable dans le guide d'aujourd'hui (`out`). Dans chaque famille : le moins de pas restants
  * (unités de la famille : cafés, villes, quartiers ou avis), puis l'id. Entre familles : REACH_FAMILY_ORDER, sans comparer les unités.
  */
 export function withinReach(progress: Record<string, Progress>, info: Record<string, BadgeInfo>, held: Set<string>, publishedCities: Set<string>) {
   const best = new Map<BadgeInfo['family'], { id: string; p: Progress }>();
   for (const id of Object.keys(info).sort()) {
     const i = info[id], p = progress[id];
-    if (held.has(id) || !p || p.target <= 0 || p.current <= 0 || p.current >= p.target || i.family === 'boutique') continue;
+    if (held.has(id) || !p || p.target <= 0 || p.current <= 0 || p.current >= p.target || i.family === 'boutique' || i.out) continue;
     if (i.citySlug && !publishedCities.has(i.citySlug)) continue;
     const cur = best.get(i.family);
     if (!cur || p.target - p.current < cur.p.target - cur.p.current) best.set(i.family, { id, p });

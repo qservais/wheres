@@ -17,11 +17,15 @@ import { type VisitStatus } from './StatusChip.astro';
 import { env } from 'cloudflare:workers';
 import { getDb } from '../db/client';
 import CityComplete from './CityComplete.astro';
+import VisitTicket from './VisitTicket.astro';
 import { eq } from 'drizzle-orm';
 import { cityReferenceCafeIds } from '../domain/collection';
 import { cafeData } from '../lib/once';
 import { evaluateBadges, listUserBadges, type Progress as BadgeProgress } from '../domain/badges';
 import { cities } from '../db/schema';
+import { nextGoal } from '../domain/passport';
+import { TICKET_WINDOW_MS, visitTicket } from '../domain/ticket';
+import { WOFFEE_RULES } from '../domain/woffees';
 import { cafeObjectiveIds, closestOf, stickerName } from '../lib/sticker-collection';
 import { CONFIRMED_VISIT_STICKER, stickerById, stickerSrc } from '../lib/stickers';
 
@@ -61,6 +65,9 @@ const momentSrc = stickerSrc(stickerById(CONFIRMED_VISIT_STICKER)); // « Tampon
 const barState = !user ? 'guest' : todayVisit ? (todayVisit.c === 'confirmed' ? 'done' : 'declared') : state && state.visits > 0 ? 'again' : 'new';
 const left = progress ? progress.total - progress.visited : 0;
 const goLabel = scan ? 'Tamponner mon passeport' : barState === 'again' ? "J'y retourne" : "J'y suis allé";
+const rowLabel = scan ? 'Tamponner' : goLabel; // la case de la rangée est trop étroite pour le libellé long (tronqué en 375 px)
+// Premier gain, dit à l'invité qui scanne : première visite confirmée + First Sip + Premier tampon (montants de WOFFEE_RULES).
+const firstGain = WOFFEE_RULES.firstConfirmedVisit + 2 * WOFFEE_RULES.badge;
 // Progression contextualisée (kit V7 § 5) : seulement si le café compte réellement pour un objectif public non obtenu.
 let counts: { name: string; p: BadgeProgress } | undefined;
 if (user && state && state.visits === 0 && place) {
@@ -73,6 +80,12 @@ if (user && state && state.visits === 0 && place) {
     if (id) counts = { name: stickerName(info[id]), p: bp[id] };
   }
 }
+// Ticket de tampon (?visite=<état>&ticket=<début>-<fin>, posé par /api/visits) : rendu ici après la redirection sans JS, et relu tel quel par le script.
+const status = (['confirmed', 'declared', 'far'] as const).find((s) => s === flash);
+const [tFrom, tTo] = (Astro.url.searchParams.get('ticket') ?? '').split('-').map(Number);
+const ticket = user && status && tTo >= tFrom && tTo - tFrom <= TICKET_WINDOW_MS ? await visitTicket(db, user.id, cafeId, new Date(tFrom), new Date(tTo), 'fr') : null;
+// « Et maintenant ? » : dès que le café est au passeport, l'objectif suivant reste sous la rangée (dans le ticket tant qu'il est là).
+const goal = ticket ? ticket.next : user && state && state.visits > 0 ? await nextGoal(db, 'fr', await evaluateBadges(db, user.id, new Date(), { award: false })) : null;
 const passages = (n: number) => `${n} passage${n > 1 ? 's' : ''}`;
 const visitCount = passages(state?.visits || 1);
 ---
@@ -96,15 +109,23 @@ const visitCount = passages(state?.visits || 1);
     )}
     {user ? (
       <>
-        <button type="button" class="trio-btn visit-btn go" popovertarget={sheetId} data-when="new again"><Icon name="nav-checkin" size={22} /><span>{goLabel}</span></button>
+        <button type="button" class="trio-btn visit-btn go" popovertarget={sheetId} data-when="new again"><Icon name="nav-checkin" size={22} /><span>{rowLabel}</span></button>
         <p class="trio-btn visit-btn stamped" data-when="done"><span class="tick" aria-hidden="true"><Icon name="check-circle" size={22} /></span>Tamponné</p>
         <button type="submit" form={confirmId} class="trio-btn visit-btn" data-submit data-when="declared"><Icon name="visit-onsite" size={22} /><span>Confirmer sur place</span></button>
       </>
     ) : (
-      <a class="trio-btn visit-btn go" href={login}><Icon name="nav-checkin" size={22} /><span>{goLabel}</span></a>
+      <a class="trio-btn visit-btn go" href={login}><Icon name="nav-checkin" size={22} /><span>{rowLabel}</span></a>
     )}
   </div>
 
+  <!-- Ticket de tampon, puis « Et maintenant ? » une fois le ticket rangé : juste sous la rangée. -->
+  {user && <div class="tk-slot" data-ticket-slot aria-live="polite">{ticket && status && <VisitTicket ticket={ticket} status={status} close={next} />}</div>}
+  {user && (
+    <p class="p-next" data-next data-when="again declared done" data-fresh={ticket ? '' : undefined} hidden={!goal}>
+      <Icon name="medal" size={18} />
+      <span>{goal?.text}. <a href={goal?.href}>{goal?.cta}</a></span>
+    </p>
+  )}
   <!-- Ligne d'état compacte : chaque [data-when] n'apparaît que dans l'état courant. -->
   <div class="status-line">
     {user ? (
@@ -144,14 +165,6 @@ const visitCount = passages(state?.visits || 1);
 
   <TabBar lang="fr" label="Actions du café">
     <div slot="above" class="msgs" data-bar-msgs>
-      {(flash === 'confirmed' || flash === 'declared') && (
-        <p class:list={['flash', flash]} role="status">
-          {earned > 0 && <span class="gain" aria-label={`plus ${earned} woffees`}><Icon name="bean" size={16} />+{earned}<small> woffees</small></span>}
-          <span class="msg">{flash === 'confirmed'
-            ? <><strong>Tamponné !</strong> Présence confirmée, elle compte au classement.</>
-            : <><strong>Ajoutée au carnet.</strong> Repasse sur place pour qu’elle compte au classement.</>}</span>
-        </p>
-      )}
       {souvenir && (
         <p class="flash souvenir" role="status">
           {souvenir.woffees > 0 && <span class="gain" aria-label={`plus ${souvenir.woffees} woffees`}><Icon name="bean" size={16} />+{souvenir.woffees}<small> woffees</small></span>}
@@ -159,7 +172,7 @@ const visitCount = passages(state?.visits || 1);
         </p>
       )}
       {scan && !user && (
-        <p class="flash scan" role="status"><span class="msg"><strong>Tu es au comptoir ?</strong> <a href={login}>Connecte-toi</a> pour tamponner ton passeport, tu reviendras ici.</span></p>
+        <p class="flash scan" role="status"><span class="msg"><strong>Tu es au comptoir ?</strong> <a href={login}>Connecte-toi</a> pour tamponner ton passeport, tu reviendras ici. Ton premier tampon confirmé sur place rapporte {firstGain} woffees et tes premiers stickers.</span></p>
       )}
     </div>
     <!-- Retour (vraie provenance) | CTA de visite (seulement quand la rangée est hors écran) | Passeport. -->
@@ -272,13 +285,40 @@ const visitCount = passages(state?.visits || 1);
   const pulse = (el: Element | null) => { el?.classList.remove('pulse'); void (el as HTMLElement | null)?.offsetWidth; el?.classList.add('pulse'); };
 
   type VisitResult = { visit: { visitedOn: string }; newBadges: string[]; woffees: number; confirmed: boolean; secrets?: number;
-    recap?: { cafeNo: number; newCafe: boolean; visitsHere: number; newCity: string | null } };
-  /** Met l'état à jour après une visite, sans recharger : bloc et barre, carnet de la ville, gain de woffees, solde, ville complétée. */
-  function applyVisit(r: VisitResult, today: string, askedOnsite: boolean) {
+    ticket: { status: string; from: number; to: number } };
+
+  /** Le total du ticket se compte quand sa ligne arrive (sous mouvement réduit, le chiffre final est déjà là). */
+  function countTotal() {
+    const el = actions?.querySelector<HTMLElement>('[data-ticket-total]');
+    if (!el || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const total = Number(el.textContent), t0 = performance.now() + Number(el.dataset.wait);
+    const tick = (t: number) => {
+      const k = Math.min(1, Math.max(0, (t - t0) / 600));
+      el.textContent = String(Math.round(total * k));
+      if (k < 1) requestAnimationFrame(tick);
+    };
+    requestAnimationFrame(tick);
+  }
+  countTotal(); // ticket rendu par le serveur (retour du formulaire classique)
+
+  // « Ranger le ticket » : le papier est repris par le haut, puis l'objectif suivant retrouve sa place sous la rangée.
+  actions?.addEventListener('click', (e) => {
+    const ticket = (e.target as HTMLElement).closest('[data-ticket-close]')?.closest<HTMLElement>('[data-ticket]');
+    if (!ticket) return;
+    e.preventDefault();
+    if (new URLSearchParams(location.search).has('ticket')) history.replaceState(history.state, '', location.pathname); // il ne revient pas au rechargement
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) return ticket.remove();
+    ticket.addEventListener('animationend', () => ticket.remove(), { once: true });
+    ticket.classList.add('is-leaving');
+  });
+
+  /** Met l'état à jour après une visite, sans recharger : bloc et barre, carnet de la ville, solde, ville complétée, puis le ticket. */
+  function applyVisit(r: VisitResult, today: string) {
     const cta = actions?.querySelector<HTMLElement>('[data-bar]');
-    const count = actions?.querySelector('[data-visit-count]');
-    if (count && r.recap) count.textContent = `${r.recap.visitsHere} passage${r.recap.visitsHere > 1 ? 's' : ''}`;
     if (!actions || !cta) return;
+    // Le ticket est rendu par le serveur, le même qu'après la redirection sans JS : on le demande tout de suite, il se pose après le tampon et les stickers.
+    const url = `${location.pathname}?visite=${r.ticket.status}&ticket=${r.ticket.from}-${r.ticket.to}`;
+    const page = fetch(url).then((res) => (res.ok ? res.text() : null), () => null);
     const was = cta.dataset.bar;
     if (r.visit.visitedOn === today) cta.dataset.bar = r.confirmed ? 'done' : 'declared';
     else if (was === 'new') cta.dataset.bar = 'again';
@@ -293,41 +333,26 @@ const visitCount = passages(state?.visits || 1);
       const hint = city.querySelector('.pg-hint');
       if (hint) hint.textContent = left > 0 ? `${left} café${left > 1 ? 's' : ''} à explorer` : 'Carnet de la ville complet';
     }
-    actions.querySelector('.flash')?.remove();
-    const flash = document.createElement('p');
-    flash.className = `flash ${r.confirmed ? 'confirmed' : 'declared'}`;
-    flash.setAttribute('role', 'status');
-    const msg = r.confirmed ? '<strong>Tamponné !</strong> Présence confirmée, elle compte au classement.'
-      : askedOnsite ? '<strong>Pas confirmée.</strong> Ta position semble trop loin ou trop imprécise : la visite est gardée comme déclarée. Réessaie au comptoir.'
-      : '<strong>Ajoutée au carnet.</strong> Repasse sur place pour qu’elle compte au classement.';
-    flash.innerHTML = (r.woffees > 0 ? `<span class="gain"><svg class="icon" width="16" height="16" aria-hidden="true" focusable="false"><use href="/brand/icons/sprite.svg#wc-bean" /></svg>+${r.woffees}<small> woffees</small></span>` : '')
-      + `<span class="msg">${msg}</span>`;
-    // Récap (chiffres du serveur) : café n° N ou nouveau passage, puis nouveau timbre de ville s'il vient d'être gagné.
-    if (r.recap) {
-      const line = document.createElement('span');
-      line.className = 'recap';
-      line.dataset.recap = '';
-      line.textContent = r.recap.newCafe ? `Nouveau café · café n° ${r.recap.cafeNo} de ton carnet.` : `Nouveau passage · ${r.recap.visitsHere} passages ici.`;
-      if (r.recap.newCity) {
-        const a = Object.assign(document.createElement('a'), { href: '/fr/passport/#visas', textContent: `Nouveau timbre : ${r.recap.newCity}` });
-        line.appendChild(document.createTextNode(' '));
-        line.appendChild(a);
-      }
-      const m = flash.querySelector('.msg')!;
-      m.appendChild(document.createElement('br'));
-      m.appendChild(line);
-    }
-    const msgs = actions.querySelector<HTMLElement>('[data-bar-msgs]')!; // messages posés en bas de l'écran
-    msgs.insertBefore(flash, msgs.firstChild);
-    setTimeout(() => flash.remove(), 8000);
+    actions.querySelector('[data-ticket]')?.remove(); // un nouveau tampon remplace le ticket précédent
     const bal = document.querySelector<HTMLElement>('[data-woffee-balance]');
     if (bal && r.woffees) {
       bal.textContent = String(Number(bal.textContent) + r.woffees);
       pulse(bal.closest('a'));
     }
     if (r.confirmed) { showMoment(); document.dispatchEvent(new CustomEvent('wc:haptic', { detail: 'checkin' })); } // l'app y répond (native.ts)
-    // D'abord « Tamponné ! », puis les stickers obtenus.
-    if (r.newBadges.length) setTimeout(() => revealBadges(r.newBadges), r.confirmed ? MOMENT_MS : 0);
+    // D'abord « Tamponné ! », puis les stickers obtenus, puis le ticket (avec l'objectif suivant et le nombre de passages à jour).
+    setTimeout(async () => {
+      if (r.newBadges.length) await revealBadges(r.newBadges);
+      const html = await page;
+      if (!html) return location.replace(`${url}#ticket`); // repli : la page entière, rendue par le serveur
+      const doc = new DOMParser().parseFromString(html, 'text/html');
+      for (const sel of ['[data-ticket-slot]', '[data-next]', '[data-visit-count]']) {
+        const fresh = doc.querySelector(sel), old = actions.querySelector(sel);
+        if (fresh && old) old.replaceWith(document.adoptNode(fresh));
+      }
+      countTotal();
+      actions.querySelector('[data-ticket]')?.scrollIntoView({ block: 'nearest' });
+    }, r.confirmed ? MOMENT_MS : 0);
     // Sticker secret : sa carte attend la fin de la révélation classique.
     if (r.secrets) setTimeout(() => document.dispatchEvent(new Event('wc:secrets')), (r.confirmed ? MOMENT_MS : 0) + 100);
     const done = document.querySelector<HTMLElement>('[data-city-complete]');
@@ -378,7 +403,7 @@ const visitCount = passages(state?.visits || 1);
       if (!res) { if (status) status.textContent = 'Connexion perdue : ta visite n’est pas encore enregistrée. Réessaie.'; return; }
       if (!res.ok) return form.submit(); // repli : formulaire classique, redirection avec le même retour
       const day = form.elements.namedItem('visitedOn') as HTMLInputElement;
-      applyVisit((await res.json()) as VisitResult, day.max || day.value, onsite);
+      applyVisit((await res.json()) as VisitResult, day.max || day.value);
       form.closest<HTMLElement>('[popover]')?.hidePopover();
       if (status) status.textContent = '';
     });
@@ -441,8 +466,13 @@ const visitCount = passages(state?.visits || 1);
   .status-line { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; column-gap: var(--s-3); min-height: var(--tap); border-bottom: 1px solid color-mix(in oklab, var(--ink) 23%, transparent); }
   .p-status { display: flex; align-items: center; gap: 6px; margin: 0; font: 600 var(--fs-sm)/1.35 var(--font-ui); }
   .p-status :global(.icon) { flex: none; }
-  .p-counts { display: flex; align-items: center; gap: var(--s-2); margin: 0; padding: var(--s-2) var(--s-3); background: color-mix(in oklab, var(--miel) 35%, var(--paper)); font-size: var(--fs-sm); }
-  .p-counts :global(.icon) { flex: none; }
+  .p-counts, .p-next { display: flex; align-items: center; gap: var(--s-2); margin: 0; padding: var(--s-2) var(--s-3); background: color-mix(in oklab, var(--miel) 35%, var(--paper)); font-size: var(--fs-sm); }
+  .p-counts :global(.icon), .p-next :global(.icon) { flex: none; }
+  .p-next[hidden], .tk-slot:empty, .cafe-actions:has([data-ticket]) .p-next { display: none; }
+  /* Lien dans la phrase : le rembourrage vertical fait une cible de 44 px sans écarter les lignes. */
+  .p-next a { display: inline-block; padding-block: 12px; margin-block: -12px; font-weight: 700; }
+  /* L'aplat monte (même masque que les révélations du site), jamais un fondu. */
+  .p-next[data-fresh] { animation: unveil-up .45s var(--ease-out) both; }
   .p-city { display: grid; gap: var(--s-2); }
   .p-link { display: inline-flex; align-items: center; gap: 4px; min-height: var(--tap); font-size: var(--fs-sm); font-weight: 700; text-decoration: none; }
   .p-link:hover { text-decoration: underline; }
@@ -460,10 +490,11 @@ const visitCount = passages(state?.visits || 1);
   .visit-btn:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
   .visit-btn:disabled { cursor: progress; opacity: .7; }
   .stamped { cursor: default; }
+  .trio .stamped { padding-inline: 2px; } /* « Tamponné » tient sur une ligne à 320 px */
   .state .stamped { display: flex; margin: 0; align-items: center; justify-content: center; gap: var(--s-2); background: var(--miel); color: var(--ink); font: 800 var(--fs-md)/1 var(--font-ui); }
   .tick { display: grid; place-items: center; rotate: -8deg; }
   /* Tampon du jour : il s'abat une fois, juste après la confirmation. */
-  .cafe-actions:has(.flash.confirmed) .stamped .tick { animation: stamp-in .45s var(--ease-out) both; }
+  .cafe-actions:has([data-ticket='confirmed']) .stamped .tick { animation: stamp-in .45s var(--ease-out) both; }
   @keyframes stamp-in { 0% { scale: 2; rotate: -30deg; opacity: 0; } 60% { scale: .9; opacity: 1; } }
   .declared { display: grid; gap: var(--s-2); margin: 0; }
   .declared small { font-size: var(--fs-xs); line-height: 1.4; }
@@ -489,7 +520,7 @@ const visitCount = passages(state?.visits || 1);
   .cafe-actions :global(.dock .tabbar) { view-transition-name: none; }
   @media (min-width: 64rem) { .cafe-actions :global(.dock .tabbar) { display: none; } }
 
-  /* Messages en bas de l'écran (le flash est aussi reconstruit en JS, d'où :global). */
+  /* Messages en bas de l'écran (souvenir ajouté, invité qui scanne). Le récap d'un tampon est le ticket, sous la rangée. */
   .msgs { display: grid; gap: var(--s-2); width: min(100%, 26rem); }
   .msgs:empty { display: none; }
   .msgs :global(.flash) {
@@ -505,7 +536,9 @@ const visitCount = passages(state?.visits || 1);
   }
   .msgs :global(.gain .icon) { align-self: center; }
   .msgs :global(.gain small) { font: 700 var(--fs-xs)/1 var(--font-ui); }
-  .msgs :global(.msg) { font-size: var(--fs-sm); line-height: 1.35; }
+  /* Écran étroit : le texte passe sous la pastille de gain au lieu de s'empiler dans une colonne de quelques mots. */
+  .msgs :global(.flash) { flex-wrap: wrap; }
+  .msgs :global(.msg) { flex: 1 1 14rem; font-size: var(--fs-sm); line-height: 1.35; }
   @keyframes gain { 0% { opacity: 0; scale: 1.8; rotate: 8deg; } 55% { opacity: 1; scale: .92; } 100% { scale: 1; } }
 
   .sheet {

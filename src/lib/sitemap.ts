@@ -4,12 +4,12 @@ import { loadGraph } from './linking';
 /** Pages statiques indexables (FR seule publiée). */
 export const STATIC_PATHS = ['/fr/', '/fr/explore/', '/fr/carte/', '/fr/methode/', '/fr/mentions-legales/', '/fr/confidentialite/', '/fr/conditions/'];
 
-/** Depuis le graphe de maillage : villes et cafés publiés seulement (jamais de brouillon, de fiche fermée ni de pause temporaire). */
+/** Depuis le graphe de maillage : villes, pages thématiques et quartier qui existent (au moins 3 cafés), cafés publiés (jamais de brouillon, de fiche fermée ni de pause temporaire). */
 export async function sitemapUrls(db: Db): Promise<{ path: string; lastmod?: Date }[]> {
   const g = await loadGraph(db);
   return [
     ...STATIC_PATHS.map((path) => ({ path })),
-    ...g.cities.map((c) => ({ path: c.path, lastmod: c.lastmod })),
+    ...g.cities.flatMap((c) => [c, ...c.pages].map((p) => ({ path: p.path, lastmod: c.lastmod }))),
     ...g.cafes.filter((c) => c.status === 'published').map((c) => ({ path: c.path, lastmod: c.updatedAt })),
   ];
 }
@@ -21,7 +21,7 @@ export function sitemapXml(site: URL | string, urls: { path: string; lastmod?: D
   return `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${body}\n</urlset>\n`;
 }
 
-export const ROBOTS_DISALLOW = ['/admin/', '/api/', '/dev/', '/fr/passport/', '/fr/favorites/', '/fr/claim/', '/fr/owner/', '/fr/connexion/', '/fr/profil/'];
+export const ROBOTS_DISALLOW = ['/admin/', '/api/', '/dev/', '/fr/passport/', '/fr/favorites/', '/fr/proprietaire/', '/fr/connexion/', '/fr/profil/'];
 /** Robots des moteurs IA, autorisés explicitement (mêmes zones privées que pour tous). */
 export const AI_BOTS = ['GPTBot', 'OAI-SearchBot', 'ChatGPT-User', 'ClaudeBot', 'Claude-SearchBot', 'Claude-User', 'PerplexityBot', 'Perplexity-User', 'Google-Extended', 'Applebot-Extended'];
 

@@ -2,6 +2,9 @@
 // Scanner de tampon (Check-in V2, § 2) : un seul <dialog> par page, ouvert par un [data-scan-open] (raccourci QR de l'en-tête, CTA du passeport).
 // Caméra arrière sur appui explicite, décodage local (BarcodeDetector, sinon jsQR chargé à la demande), import photo en repli.
 // Un QR valide mène à la fiche du café avec ?scan=1 : la feuille existante consigne le passage (POST /api/visits).
+// Second chemin, « Je suis sur place » : la position est lue une fois, après ce geste seulement, et envoyée dans le corps
+// de POST /api/nearby (ni stockée ni journalisée) ; le café proposé mène à la même fiche ?scan=1, qui garde seule la confirmation.
+import Icon from './Icon.astro';
 ---
 <dialog class="qs" data-scanner aria-labelledby="qs-t" aria-describedby="qs-status">
   <div class="qs-in">
@@ -13,7 +16,10 @@
       <span class="qs-line" aria-hidden="true"></span>
     </div>
     <p id="qs-status" class="qs-status" role="status" aria-live="polite" data-qs-status></p>
+    <div class="qs-found" data-qs-found role="group" aria-labelledby="qs-status"></div>
     <button type="button" class="btn btn-cta" data-qs-retry hidden>Réessayer</button>
+    <button type="button" class="btn btn-ink" data-qs-here><Icon name="visit-onsite" size={22} />Je suis sur place</button>
+    <p class="qs-note">Sans viser le QR : ta position est lue une fois, à ce toucher, puis oubliée.</p>
     <label class="btn qs-import">
       <input type="file" accept="image/*" class="visually-hidden" data-qs-file />
       Importer une photo
@@ -45,7 +51,11 @@
     const status = dlg.querySelector<HTMLElement>('[data-qs-status]')!;
     const retry = dlg.querySelector<HTMLButtonElement>('[data-qs-retry]')!;
     const file = dlg.querySelector<HTMLInputElement>('[data-qs-file]')!;
-    const COPY: Record<ScanStatus | 'desktop' | 'paused', string> = {
+    const here = dlg.querySelector<HTMLButtonElement>('[data-qs-here]')!;
+    const found = dlg.querySelector<HTMLElement>('[data-qs-found]')!;
+    // Les états « geo-* » sont ceux du chemin « Je suis sur place » ; here et far reçoivent leur texte et leurs liens du serveur.
+    type State = ScanStatus | 'desktop' | 'paused' | 'geo-locating' | 'geo-denied' | 'geo-error' | 'geo-vague' | 'geo-offline' | 'geo-here' | 'geo-far';
+    const COPY: Partial<Record<State, string>> = {
       'requesting-permission': 'Autorise la caméra pour scanner.',
       scanning: 'Recherche du QR…',
       'permission-denied': 'Caméra refusée. Importe une photo du QR, ou autorise la caméra dans les réglages.',
@@ -58,14 +68,23 @@
       detected: 'Café reconnu !',
       desktop: 'Sur ordinateur, importe une photo du QR.',
       paused: 'Caméra en pause.',
+      'geo-locating': 'On cherche où tu es…',
+      'geo-denied': 'Position refusée. Scanne le QR du comptoir, ou autorise la position dans les réglages.',
+      'geo-error': 'Position introuvable pour l’instant. Réessaie, ou scanne le QR du comptoir.',
+      'geo-vague': 'Ta position est trop imprécise ici. Scanne le QR du comptoir.',
+      'geo-offline': 'Connexion perdue. Réessaie, ou scanne le QR du comptoir.',
     };
-    const RETRY: Partial<Record<keyof typeof COPY, string>> = {
+    const RETRY: Partial<Record<State, string>> = {
       'permission-denied': 'Réessayer', 'camera-error': 'Réessayer', 'decoder-error': 'Réessayer',
       'no-code': 'Utiliser la caméra', desktop: 'Utiliser la caméra', paused: 'Reprendre',
+      'geo-denied': 'Scanner le QR', 'geo-error': 'Scanner le QR', 'geo-vague': 'Scanner le QR', 'geo-offline': 'Scanner le QR', 'geo-here': 'Scanner le QR', 'geo-far': 'Scanner le QR',
     };
-    const show = (s: keyof typeof COPY) => {
+    const show = (s: State, text = COPY[s], links: HTMLElement[] = []) => {
+      if (dlg.dataset.state === s) return; // le décodeur répète son état à chaque image : le message ne remonte qu'à un vrai changement
       dlg.dataset.state = s;
-      status.textContent = COPY[s];
+      // Nœuds neufs à chaque état : c'est leur arrivée qui rejoue l'animation (aplat qui monte).
+      status.replaceChildren(Object.assign(document.createElement('span'), { textContent: text }));
+      found.replaceChildren(...links);
       retry.hidden = !RETRY[s];
       if (RETRY[s]) retry.textContent = RETRY[s]!;
     };
@@ -81,8 +100,40 @@
 
     const desktop = () => !matchMedia('(pointer: coarse)').matches;
     retry.addEventListener('click', () => scanner.start());
+
+    type Near = { name: string; path: string; meters: number };
+    const link = (href: string, text: string) => Object.assign(document.createElement('a'), { href, textContent: text, className: 'btn btn-cta' });
+    here.addEventListener('click', async () => {
+      if (dlg.dataset.state === 'geo-locating') return;
+      scanner.stop();
+      show('geo-locating');
+      // Une réponse tardive (feuille fermée, retour à la caméra) est ignorée. Café proposé : le bouton s'efface, le focus passe à la réponse ;
+      // sinon il reste sur le bouton, pour que le message soit annoncé sans être coupé.
+      const end = (...a: Parameters<typeof show>) => {
+        if (dlg.dataset.state !== 'geo-locating') return;
+        show(...a);
+        if (a[0] === 'geo-here') found.querySelector('a')!.focus();
+      };
+      // Une seule lecture, jamais de suivi : mêmes réglages que « Confirmer sur place » (CafeActions).
+      const coords = await new Promise<GeolocationCoordinates>((ok, ko) =>
+        navigator.geolocation.getCurrentPosition((p) => ok(p.coords), ko, { enableHighAccuracy: true, timeout: 10_000, maximumAge: 0 }),
+      ).catch((e: Partial<GeolocationPositionError>) => (e?.code === 1 ? 'geo-denied' : 'geo-error') as 'geo-denied' | 'geo-error');
+      if (typeof coords === 'string') return end(coords);
+      const r = await fetch('/api/nearby/', {
+        method: 'POST', headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ lat: coords.latitude, lon: coords.longitude, accuracy: coords.accuracy }),
+      }).then((res) => (res.ok ? res.json() : null)).catch(() => null) as { here: Near[]; nearest: Near | null; vague: boolean } | null;
+      if (!r) return end('geo-offline');
+      if (r.vague) return end('geo-vague');
+      if (r.here.length === 1) return end('geo-here', `Tu es chez ${r.here[0].name}\u202F?`, [link(`${r.here[0].path}?scan=1`, 'Oui, tamponner')]);
+      if (r.here.length) return end('geo-here', 'Tu es dans quel café\u202F?', r.here.map((c) => link(`${c.path}?scan=1`, c.name)));
+      const n = r.nearest;
+      if (!n) return end('geo-far', 'Aucun café à portée.');
+      const d = n.meters < 1000 ? `${Math.round(n.meters / 10) * 10}\u00A0m` : `${(n.meters / 1000).toFixed(1).replace('.', ',')}\u00A0km`;
+      end('geo-far', `Aucun café à portée. Le plus proche\u202F: ${n.name}, à ${d}.`, [link(n.path, `Voir ${n.name} et y aller`)]);
+    });
     dlg.querySelector('[data-qs-close]')!.addEventListener('click', () => dlg.close());
-    dlg.addEventListener('close', () => { scanner.stop(); delete dlg.dataset.state; status.textContent = ''; });
+    dlg.addEventListener('close', () => { scanner.stop(); delete dlg.dataset.state; status.textContent = ''; found.replaceChildren(); });
     addEventListener('pagehide', () => scanner.stop());
     document.addEventListener('astro:before-swap', () => scanner.stop());
     document.addEventListener('visibilitychange', () => {
@@ -145,6 +196,25 @@
   @keyframes qs-sweep { from { top: 14%; } to { top: 86%; } }
   @media (prefers-reduced-motion: reduce) { .qs[data-state='scanning'] .qs-line { animation: none; top: 50%; } }
   .qs-status { margin: 0; min-height: 2.6em; text-align: center; font: 700 var(--fs-sm)/1.3 var(--font-ui); }
+  /* Chaque état arrive comme une feuille (mêmes durée et courbe que [popover].sheet) : le message monte derrière un bord net,
+     jamais un fondu. Nœuds créés par le script, d'où :global. Sous mouvement réduit, la règle de tokens.css coupe l'animation. */
+  .qs-view, .qs-status :global(span), .qs-found :global(a) { animation: unveil-up .38s cubic-bezier(0.2, 0, 0, 1) backwards; }
+  .qs-status :global(span) { display: block; }
+  /* « Je suis sur place » : la visée laisse la place à la question, en grand, puis aux cafés proposés. */
+  .qs[data-state^='geo-'] .qs-view, .qs[data-state^='geo-'] .qs-sub { display: none; }
+  .qs[data-state^='geo-'] .qs-status { padding-block: var(--s-4); text-align: start; font-size: var(--fs-md); }
+  .qs[data-state='geo-here'] .qs-status { font: var(--display-weight) var(--fs-sub)/1.05 var(--font-display); text-transform: uppercase; text-wrap: balance; overflow-wrap: break-word; }
+  .qs-found { display: grid; gap: var(--s-2); }
+  .qs-found:empty { display: none; }
+  .qs-found :global(a) { white-space: normal; padding-block: var(--s-3); line-height: 1.2; text-align: center; }
+  .qs-found :global(a:nth-child(2)) { animation-delay: 60ms; }
+  .qs-found :global(a:nth-child(3)) { animation-delay: 120ms; }
+  .qs-found :global(a:nth-child(4)) { animation-delay: 180ms; }
+  .qs-found :global(a:nth-child(5)) { animation-delay: 240ms; }
+  /* Des cafés proposés : eux seuls sont en Miel, le retour à la caméra passe au second plan. */
+  .qs-found:not(:empty) ~ [data-qs-retry] { background: var(--paper); }
+  .qs[data-state='geo-here'] [data-qs-here], .qs[data-state='geo-here'] [data-qs-here] + .qs-note { display: none; }
+  .qs[data-state='geo-locating'] [data-qs-here] { cursor: progress; opacity: .7; }
   .qs .btn { width: 100%; min-height: 48px; }
   .qs [hidden] { display: none !important; }
   .qs-import { cursor: pointer; }

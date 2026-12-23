@@ -16,7 +16,7 @@ const { lang } = Astro.params;
 if (!isPublishedLang(lang)) return new Response(null, { status: 404 });
 const user = requireUser(Astro);
 const db = getDb(env);
-const { info } = await evaluateBadges(db, user.id);
+const { info } = await evaluateBadges(db, user.id, new Date(), { award: false }); // libellés seulement
 const [history, entries, redemptions] = await Promise.all([listVisits(db, user.id), ledger(db, user.id), myRedemptions(db, user.id)]);
 
 const visitName = new Map(history.map((v) => [v.id, v.cafeName]));
@@ -26,6 +26,8 @@ const refLabel = (reason: string, ref: string) => {
   if (reason === 'badge') return `Timbre ${info[ref]?.family === 'ville' ? `${info[ref].name} (${info[ref].city})` : info[ref]?.name ?? 'obtenu'}`;
   if (reason === 'redemption') return `Échange : ${offerName.get(ref) ?? 'offre'}`;
   if (reason.startsWith('review')) return reason === 'review' ? 'Avis publié' : 'Avis retiré';
+  if (reason === 'streak') return `Série de ${ref.slice('streak:'.length)} semaines`;
+  if (reason === 'quest') return 'Quête de la semaine';
   const cafe = visitName.get(ref);
   if (reason === 'visit_reversal') return 'Visite supprimée';
   if (reason === 'retro') return `Souvenir${cafeById.get(ref.slice('retro:'.length)) ? ` de ${cafeById.get(ref.slice('retro:'.length))}` : ''}`;

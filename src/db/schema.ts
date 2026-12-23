@@ -193,6 +193,9 @@ export const user = sqliteTable('user', {
   profilePublic: bool('profile_public').notNull().default(false),
   /** Participation au classement avec le pseudo, indépendante du profil public (opt-in). */
   rankingOptIn: bool('ranking_opt_in').notNull().default(false),
+  /** Récap du mois par e-mail : consentement explicite (coupé par défaut) et dernier envoi (garde anti double envoi). */
+  emailRecap: bool('email_recap').notNull().default(false),
+  emailRecapSentAt: ts('email_recap_sent_at'),
 }, (t) => [check('user_role', inList('role', USER_ROLE))]);
 
 export const session = sqliteTable('session', {

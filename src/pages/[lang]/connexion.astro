@@ -3,6 +3,7 @@ import Icon from '../../components/Icon.astro';
 import { env } from 'cloudflare:workers';
 import Base from '../../layouts/Base.astro';
 import { callAuth, googleEnabled, OTP_TTL_S, safeNext } from '../../auth/auth';
+import { FIRST_STAMP_WOFFEES } from '../../domain/badges';
 import { appPlatform } from '../../lib/app';
 import { isPublishedLang } from '../../lib/i18n';
 import '../../styles/account.css';
@@ -11,6 +12,8 @@ const { lang } = Astro.params;
 if (!isPublishedLang(lang)) return new Response(null, { status: 404 });
 
 const next = safeNext(Astro.url.searchParams.get('next'), `/${lang}/passport/`);
+// Un gérant qui arrive de l'espace propriétaire doit lire qu'il est au bon endroit, pas l'invitation au passeport.
+const owner = next.startsWith(`/${lang}/proprietaire/`);
 if (Astro.locals.user) return Astro.redirect(next, 303);
 
 const errors: Record<string, string> = {
@@ -109,9 +112,19 @@ Astro.response.headers.set('cache-control', 'private, no-store');
       </div>
     ) : (
       <>
-        <img class="mascot" src="/brand/mascots/12-welcome.svg" alt="" width="256" height="256" />
-        <h1 id="t">Chaque café,<br />une page de plus.</h1>
-        <p class="lede">Connecte-toi pour garder tes adresses à visiter, consigner tes visites et remplir le carnet de chaque ville. Pas de mot de passe à retenir.</p>
+        {owner ? (
+          <>
+            <img class="mascot" src="/brand/mascots/14-owner.svg" alt="" width="256" height="256" />
+            <h1 id="t">Espace propriétaire</h1>
+            <p class="lede">Connecte-toi pour tenir ta fiche à jour&nbsp;: horaires, fermetures, photos. C’est gratuit, et il n’y a pas de mot de passe à retenir.</p>
+          </>
+        ) : (
+          <>
+            <span class="welcome"><img src="/brand/mascots/12-welcome.svg" alt="" width="256" height="256" /><span>Bienvenue&nbsp;!</span></span>
+            <h1 id="t">Chaque café,<br />une page de plus.</h1>
+            <p class="lede">Crée ton passeport&nbsp;: tamponne tes visites au comptoir, gagne des stickers et des woffees, les points de la maison. Ton premier tampon confirmé sur place en rapporte {FIRST_STAMP_WOFFEES}. Pas de mot de passe à retenir.</p>
+          </>
+        )}
 
         {error && <p class="error" role="alert"><Icon name="error" size={20} />{error}</p>}
 

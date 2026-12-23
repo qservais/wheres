@@ -1,9 +1,10 @@
-import { eq } from 'drizzle-orm';
+import { eq, ne } from 'drizzle-orm';
 import { beforeEach, describe, expect, it } from 'vitest';
 import type { Db } from '../../src/db/client';
 import * as s from '../../src/db/schema';
 import { BADGE_RULES, badgeFamily, evaluateBadges } from '../../src/domain/badges';
 import { addVisit, deleteVisit } from '../../src/domain/collection';
+import { loadPassport } from '../../src/domain/passport';
 import { balance, WOFFEE_RULES } from '../../src/domain/woffees';
 import { LIEGE, NOW, seedUser, seedWorld } from '../helpers/fixtures';
 
@@ -92,6 +93,29 @@ describe('badges v3', () => {
     a = await awarded('u1');
     expect(a).toContain('three-cities');
     expect(a).not.toContain('coffee-traveller');
+  });
+
+  it('objectifs hors d’atteinte : marqués tant que le guide publie moins de villes ou de cafés que la cible, ou sans collection', async () => {
+    await db.batch([db.delete(s.cafes).where(ne(s.cafes.cityId, 'lg')), db.delete(s.cities).where(ne(s.cities.id, 'lg'))]); // villes laissées par les autres tests
+    await declared('u1', 1, day(2));
+    const far = async () => { const { info } = await evaluateBadges(db, 'u1', NOW, { award: false }); return Object.keys(info).filter((id) => info[id].out).sort(); };
+    // 12 cafés publiés dans une seule ville, pas de collection « Pépites ».
+    expect(await far()).toEqual(['coffee-traveller', 'espresso-explorer', 'explorer-100', 'hidden-gems', 'new-city', 'three-cities']);
+    // Une deuxième ville publiée avec un café : « Nouvelle ville » redevient possible, pas « 3 villes ».
+    await db.insert(s.cities).values({ id: 'c9', countryId: 'be', slug: 'ville-9', nameFr: 'Ville 9', lat: 0, lon: 0, status: 'published', updatedAt: NOW });
+    await db.insert(s.cafes).values({ id: 'x9', cityId: 'c9', slug: 'x9', name: 'X', address: 'A', lat: 0, lon: 0, status: 'published', createdAt: NOW, updatedAt: NOW });
+    expect(await far()).toEqual(['coffee-traveller', 'espresso-explorer', 'explorer-100', 'hidden-gems', 'three-cities']);
+    // Un café en brouillon ou une ville non publiée n'ouvrent rien.
+    await db.update(s.cafes).set({ status: 'draft' }).where(eq(s.cafes.id, 'x9'));
+    expect(await far()).toContain('new-city');
+    await db.batch([db.delete(s.cafes).where(eq(s.cafes.id, 'x9')), db.delete(s.cities).where(eq(s.cities.id, 'c9'))]);
+  });
+
+  it('passeport : seul le tableau de bord attribue ce qui est mérité, et le remonte pour le révéler', async () => {
+    expect((await loadPassport(db, 'u1')).newly).toEqual([]); // planche, Moi, document : lecture seule
+    expect(await db.select().from(s.userBadges)).toHaveLength(0);
+    expect((await loadPassport(db, 'u1', { award: true })).newly).toEqual(['bonjour-cafe']);
+    expect((await loadPassport(db, 'u1', { award: true })).newly).toEqual([]); // révélé une seule fois
   });
 
   it('explorer-100 : 100 cafés différents, pas 99', async () => {

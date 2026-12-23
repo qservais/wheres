@@ -1,5 +1,5 @@
 // Moteur de progression du passeport. Règles versionnées ; un badge acquis n'est jamais retiré.
-import { and, eq, inArray, type SQL } from 'drizzle-orm';
+import { and, count, countDistinct, eq, inArray, type SQL } from 'drizzle-orm';
 import type { Db } from '../db/client';
 import { cafes, cities, collectionItems, collections, reviews, userBadges, visits } from '../db/schema';
 import { fold } from './cafes';
@@ -60,6 +60,11 @@ export const BADGE_RULES = {
   noWoffees: ['bonjour-cafe'] as readonly string[],
 } as const;
 
+/** Ce que rapporte à coup sûr un tout premier tampon confirmé sur place : la visite, plus les stickers qu'elle débloque (cible 1). */
+export const FIRST_STAMP_BADGES = ['first-sip', 'premier-tampon'] as const;
+export const FIRST_STAMP_WOFFEES = WOFFEE_RULES.firstConfirmedVisit
+  + FIRST_STAMP_BADGES.filter((id) => !BADGE_RULES.noWoffees.includes(id)).length * WOFFEE_RULES.badge;
+
 export type BadgeKind = keyof typeof BADGE_RULES.badges;
 /** `boutique` : stickers échangés contre des woffees (src/domain/shop.ts), jamais des badges. */
 export type BadgeFamily = 'ville' | 'quartier' | 'theme' | 'voyage' | 'bienvenue' | 'habitudes' | 'avis' | 'boutique';
@@ -78,8 +83,12 @@ export const badgeFamily = (badgeId: string): BadgeFamily => FAMILY[badgeKind(ba
 export const CITY_TIERS = ['bronze', 'argent', 'or', 'local-legend'] as const;
 
 export interface Progress { current: number; target: number }
-/** Libellé d'un timbre : `name` (« Outremeuse », « Bronze »…), ville éventuelle. */
-export interface BadgeInfo { name: string; description: string; family: BadgeFamily; city?: string; citySlug?: string }
+/**
+ * Libellé d'un timbre : `name` (« Outremeuse », « Bronze »…), ville éventuelle.
+ * `out` : hors d'atteinte aujourd'hui (le guide publie moins de villes ou de cafés que la cible, ou la collection n'existe pas) ;
+ * un tel objectif n'est plus proposé, un sticker déjà obtenu reste affiché.
+ */
+export interface BadgeInfo { name: string; description: string; family: BadgeFamily; city?: string; citySlug?: string; out?: true }
 export interface BadgeEvaluation { awarded: string[]; newly: string[]; progress: Record<string, Progress>; info: Record<string, BadgeInfo>; woffees: number }
 
 /** Paliers d'une ville de `n` cafés : cibles strictement croissantes et inférieures à n (Local Legend = n). */
@@ -114,13 +123,15 @@ export async function evaluateBadges(db: Db, userId: string, now = new Date(), {
     ...ref,
     rows: ref.citySlug && ref.cafeIds.length ? await db.select({ id: cafes.id, quartier: cafes.quartier, tags: cafes.tags }).from(cafes).where(inArray(cafes.id, ref.cafeIds)) : [],
   }))));
-  const [visited, reviewed, beforeRows, refs, [gems]] = await Promise.all([
+  const [visited, reviewed, beforeRows, refs, [gems], guide] = await Promise.all([
     db.select({ cafeId: visits.cafeId, cityId: cafes.cityId, citySlug: cities.slug, confirmation: visits.confirmation, visitedOn: visits.visitedOn, quartier: cafes.quartier, tags: cafes.tags })
       .from(visits).innerJoin(cafes, eq(cafes.id, visits.cafeId)).innerJoin(cities, eq(cities.id, cafes.cityId)).where(eq(visits.userId, userId)),
     db.selectDistinct({ cafeId: reviews.cafeId }).from(reviews).where(and(eq(reviews.userId, userId), eq(reviews.status, 'published'))),
     db.select({ id: userBadges.badgeId }).from(userBadges).where(eq(userBadges.userId, userId)),
     refsP,
     currentItems(db, and(eq(collections.kind, 'editorial'), eq(collections.slug, HIDDEN_GEMS_SLUG))),
+    db.select({ cities: countDistinct(cafes.cityId), cafes: count() }).from(cafes).innerJoin(cities, eq(cities.id, cafes.cityId))
+      .where(and(inArray(cafes.status, ['published', 'temp_closed']), eq(cities.status, 'published'))).get(),
   ]);
   const before = new Set(beforeRows.map((r) => r.id));
   const cafeSet = new Set(visited.map((v) => v.cafeId));
@@ -139,6 +150,11 @@ export async function evaluateBadges(db: Db, userId: string, now = new Date(), {
   const progress: Record<string, Progress> = {};
   const info: Record<string, BadgeInfo> = {};
   const add = (id: string, p: Progress, i: Omit<BadgeInfo, 'family'>) => { progress[id] = p; info[id] = { ...i, family: badgeFamily(id) }; };
+  // Ce que le guide permet aujourd'hui : au-delà, l'objectif est marqué hors d'atteinte.
+  const cap: Partial<Record<keyof typeof B, number>> = {
+    'new-city': guide?.cities, 'three-cities': guide?.cities, 'coffee-traveller': guide?.cities, 'espresso-explorer': guide?.cafes, 'explorer-100': guide?.cafes,
+  };
+  const out = (impossible: boolean) => (impossible ? { out: true as const } : {});
   const counters: [keyof typeof B, number, object?][] = [
     ['bonjour-cafe', 1], // compte créé : premier sticker de toute collection
     ['first-sip', cafeSet.size],
@@ -159,7 +175,7 @@ export async function evaluateBadges(db: Db, userId: string, now = new Date(), {
   ];
   for (const [k, current, extra] of counters) {
     const { target } = B[k] as { target: number };
-    add(k, { current: Math.min(current, target), target }, { ...B[k], ...extra });
+    add(k, { current: Math.min(current, target), target }, { ...B[k], ...extra, ...out(target > (cap[k] ?? Infinity)) });
   }
 
   for (const ref of refs) {
@@ -198,7 +214,7 @@ export async function evaluateBadges(db: Db, userId: string, now = new Date(), {
       });
     }
   }
-  add('hidden-gems', { current: gems ? inSet(gems.cafeIds) : 0, target: B['hidden-gems'].target }, B['hidden-gems']);
+  add('hidden-gems', { current: gems ? inSet(gems.cafeIds) : 0, target: B['hidden-gems'].target }, { ...B['hidden-gems'], ...out((gems?.cafeIds.length ?? 0) < B['hidden-gems'].target) });
 
   const eligible = Object.entries(progress).filter(([, p]) => p.target > 0 && p.current >= p.target).map(([id]) => id);
   const newly = eligible.filter((id) => !before.has(id));

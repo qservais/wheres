@@ -41,6 +41,12 @@ describe('À portée de main', () => {
     expect(withinReach({}, {}, new Set(), published)).toBeUndefined();
   });
 
+  it('jamais un objectif hors d’atteinte dans le guide d’aujourd’hui (une seule ville publiée, pas assez de cafés)', () => {
+    const far = { 'new-city': { ...I('voyage', 'Nouvelle ville'), out: true as const }, 'one-more': info['one-more'] };
+    expect(withinReach({ 'new-city': P(1, 2), 'one-more': P(9, 10) }, far, new Set(), published)?.id).toBe('one-more'); // voyage passerait avant avis
+    expect(withinReach({ 'new-city': P(1, 2) }, far, new Set(), published)).toBeUndefined();
+  });
+
   it('lien ciblé : quartier et thème filtrent la ville, sinon Explorer', () => {
     const c = new Map([['liege', 'belgique']]);
     expect(reachHref('quartier:liege:outremeuse', info['quartier:liege:outremeuse'], 'fr', c).href).toBe('/fr/belgique/liege/?q=Outremeuse&nonvisites=1#toutes');
