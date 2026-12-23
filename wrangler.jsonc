@@ -7,8 +7,11 @@
   "compatibility_date": "2026-12-01",
   "compatibility_flags": ["nodejs_compat"],
   "assets": { "binding": "ASSETS", "directory": "./dist" },
-  "observability": { "enabled": true },
-  // Le Worker tourne près de la base D1 (WEUR) : une page connectée fait 10 à 30 requêtes D1, chacune payait un aller-retour depuis le point d'entrée.
+  // Les URL journalisées perdent leur chaîne de requête : elle porte des jetons (désinscription du récap, lien magique).
+  "observability": { "enabled": true, "redact_query_string": true },
+  // Vise à faire tourner le fetch près de la base D1 (WEUR) : une page connectée fait 10 à 30 requêtes D1. Effet non établi : le placement
+  // demande un trafic régulier depuis plusieurs régions (sinon INSUFFICIENT_INVOCATIONS, exécution locale) et ne s'applique pas à scheduled().
+  // Statut réel : tableau de bord, Worker, Settings.
   "placement": { "mode": "smart" },
   "d1_databases": [
     {
