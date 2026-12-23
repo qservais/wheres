@@ -7,6 +7,7 @@ import { stickerSrc } from '../../lib/stickers';
 import { balance, WOFFEE_RULES } from '../../domain/woffees';
 import { STREAK_TIERS } from '../../domain/streak';
 import { isPublishedLang } from '../../lib/i18n';
+import { OG_ALT, ogImage } from '../../lib/og';
 import Icon from '../../components/Icon.astro';
 import SectionLabel from '../../components/SectionLabel.astro';
 
@@ -38,7 +39,7 @@ const rules = [
 ];
 const until = (d: Date) => d.toLocaleDateString('fr-BE', { day: 'numeric', month: 'long', timeZone: 'Europe/Brussels' });
 ---
-<Base lang={lang} title="Boutique" description="Échange tes woffees, les points de la maison, contre des stickers pour ton passeport et les offres des cafés partenaires." canonical={new URL(self, Astro.site).href}>
+<Base lang={lang} title="Boutique" description="Échange tes woffees, les points de la maison, contre des stickers pour ton passeport et les offres des cafés partenaires." canonical={new URL(self, Astro.site).href} ogImage={ogImage('boutique', OG_ALT.boutique)}>
   <div class="shop">
     <header class="wrap head">
       <div class="title-row">

@@ -12,6 +12,7 @@ import { getDb } from '../db/client';
 import { fold, frTypo, photoUrl, type CafeSummary } from '../domain/cafes';
 import type { Lang } from '../lib/i18n';
 import { factLine, loadSources, type loadCityPages } from '../lib/linking';
+import { OG_ALT, ogImage } from '../lib/og';
 import { jsonLdBreadcrumb, jsonLdItemList } from '../lib/seo';
 import { badgeArtSrc } from '../lib/stickers';
 import { counts, jsonLdFaq, type ThemePage } from '../lib/themes';
@@ -38,7 +39,7 @@ const others = pages.filter((p) => p !== page);
   title={page.title}
   description={page.intro}
   canonical={new URL(path, Astro.site).href}
-  ogImage={cover ? { src: photoUrl(cover), alt: cover.alt } : undefined}
+  ogImage={ogImage(`${city.slug}-${page.kind}-${page.slug}`, OG_ALT.page(page.h1)) ?? (cover ? { src: photoUrl(cover), alt: cover.alt } : undefined)}
   jsonLd={[
     jsonLdBreadcrumb([{ name: 'Accueil', path: `/${lang}/` }, { name: cityTitle, path: cityPath }, { name: page.h1, path }]),
     jsonLdItemList(page.h1, path, cafes.map((c) => ({ name: c.name, path: `${cityPath}${c.slug}/` }))),
