@@ -280,6 +280,9 @@ p, dd, figcaption, blockquote {
 [popover].sheet::backdrop { background: rgb(27 23 20 / 0); transition: background-color .3s ease, overlay .3s allow-discrete, display .3s allow-discrete; }
 [popover].sheet:popover-open::backdrop { background: rgb(27 23 20 / 0.42); }
 @starting-style { [popover].sheet:popover-open::backdrop { background: rgb(27 23 20 / 0); } }
+/* Sortie dans WebKit (src/scripts/sheet-exit.ts) : une copie de la feuille redescend, le fond s'éclaircit avec elle. */
+.sheet.leaving { position: fixed; margin: 0; z-index: 100; animation: sheet-out .2s cubic-bezier(0.2, 0, 0, 1) both; }
+@keyframes sheet-out { from { box-shadow: 0 0 0 100vmax rgb(27 23 20 / 0.42); } to { translate: 0 100%; box-shadow: 0 0 0 100vmax rgb(27 23 20 / 0); } }
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { transition: none !important; animation: none !important; scroll-behavior: auto !important; }

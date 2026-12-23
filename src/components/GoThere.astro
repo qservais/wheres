@@ -22,7 +22,7 @@ const { lat, lon, name, id = `go-${crypto.randomUUID().slice(0, 8)}` } = Astro.p
 
 <style is:global>
   .go-there-btn { display: inline-flex; align-items: center; gap: .4em; min-height: var(--tap); padding: 0 var(--s-4); border: var(--rule); background: transparent; color: var(--ink); font: 700 var(--fs-sm)/1 var(--font-ui); white-space: nowrap; cursor: pointer; }
-  /* Feuille du bas, mêmes mesures que la feuille de visite (CafeActions) ; la montée, la sortie et le fond estompé viennent de [popover].sheet (tokens.css). */
+  /* Feuille du bas, mêmes mesures que la feuille de visite (CafeActions) ; la montée, la sortie (WebKit compris : src/scripts/sheet-exit.ts) et le fond estompé viennent de [popover].sheet (tokens.css). */
   .go-there-menu {
     position: fixed; inset: auto 0 0 0; margin: 0 auto; width: min(100%, 34rem); border: var(--rule); border-bottom: 0;
     padding: var(--s-4) var(--gutter) calc(var(--s-5) + env(safe-area-inset-bottom)); background: var(--paper); color: var(--ink); gap: var(--s-3);
@@ -32,12 +32,6 @@ const { lat, lon, name, id = `go-${crypto.randomUUID().slice(0, 8)}` } = Astro.p
   .go-there-menu ul { display: grid; gap: var(--s-2); margin: 0; padding: 0; list-style: none; }
   .go-there-menu a { display: flex; align-items: center; min-height: 48px; padding: 0 var(--s-4); border: var(--rule); color: var(--ink); font-weight: 700; text-decoration: none; }
   .go-there-menu .btn { justify-self: start; }
-  /* Sortie dans WebKit (voir le script) : une copie de la feuille redescend, le fond s'éclaircit avec elle. */
-  .go-there-menu.leaving { display: grid; z-index: 100; animation: go-there-out .2s cubic-bezier(0.2, 0, 0, 1) both; }
-  @keyframes go-there-out {
-    from { box-shadow: 0 0 0 100vmax color-mix(in srgb, var(--espresso) 42%, transparent); }
-    to { translate: 0 100%; box-shadow: 0 0 0 100vmax transparent; }
-  }
 </style>
 
 <script>
@@ -52,23 +46,12 @@ const { lat, lon, name, id = `go-${crypto.randomUUID().slice(0, 8)}` } = Astro.p
       const push = () => history.pushState({ goThere: true }, '');
       if (selfBack) afterBack = () => { if (menu.matches(':popover-open')) push(); }; else push();
     } else {
-      leave(menu);
       if (history.state?.goThere && !selfBack) {
         selfBack = true;
         history.back();
       }
     }
   }, true);
-  // Sans la propriété `overlay` (WebKit), un popover quitte l'écran d'un coup : la sortie de [popover].sheet ne se joue pas.
-  // Une copie inerte de la feuille prend sa place à l'instant de la fermeture et redescend (.leaving).
-  function leave(menu: HTMLElement) {
-    if (CSS.supports('overlay: auto') || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-    const ghost = menu.cloneNode(true) as HTMLElement;
-    ghost.removeAttribute('popover'); ghost.removeAttribute('id');
-    ghost.inert = true; ghost.classList.add('leaving');
-    ghost.addEventListener('animationend', () => ghost.remove());
-    document.body.appendChild(ghost);
-  }
   addEventListener('popstate', () => {
     if (selfBack) { selfBack = false; afterBack?.(); afterBack = null; return; }
     document.querySelectorAll<HTMLElement>('.go-there-menu:popover-open').forEach((m) => m.hidePopover());

@@ -44,7 +44,9 @@ const og = new URL(ogImage ?? '/brand/og-default.png', Astro.site).href; // repl
     <script is:inline set:html={`(function(m,d){if(m)d.documentElement.dataset.app=m[1];var s=d.createElement('style');s.dataset.vt=m?'auto':'none';s.textContent='@view-transition{navigation:'+s.dataset.vt+'}';d.head.appendChild(s)})(navigator.userAgent.match(${APP_UA}),document)`} />
     <script>
       import { initNative } from '../scripts/native';
+      import { mountSheetExit } from '../scripts/sheet-exit';
       initNative();
+      mountSheetExit();
     </script>
     {/* Apparition des photos (styles/img-load.css) : avant toute image. data-ld = x échec, 0 déjà en cache (pas de fondu), 1 fondu. */}
     <script is:inline>(function(d){d.documentElement.classList.add('img-fx');function m(e){var t=e.target,r;if(t.tagName!=='IMG')return;r=performance.getEntriesByName(t.currentSrc).pop();t.dataset.ld=e.type==='error'?'x':r&&r.duration<40?'0':'1'}d.addEventListener('load',m,true);d.addEventListener('error',m,true)})(document)</script>
