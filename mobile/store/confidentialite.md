@@ -41,12 +41,13 @@ Chiffrement en transit : oui. L'app ne charge que `https://wheres.coffee` (`mobi
 
 ## Apple : App Privacy
 
-**« Collectez-vous des données depuis cette app ? »** Oui.
+**« Collectez-vous des données depuis cette app ? »** Oui. Saisi dans App Store Connect le 23/12/2026, pas encore publié.
 
 | Type de données (libellé Apple) | Collecté | Finalité | Lié à l'utilisateur | Suivi |
 |---|---|---|---|---|
 | Coordonnées, Adresse e-mail | Oui | Fonctionnalité de l'app | Oui | Non |
 | Coordonnées, Nom | Oui (nom public facultatif) | Fonctionnalité de l'app | Oui | Non |
+| Contacts | Oui (liste d'amis : Apple y range le « graphe social » ; le carnet d'adresses du téléphone n'est jamais lu) | Fonctionnalité de l'app | Oui | Non |
 | Contenu utilisateur, Photos ou vidéos | Oui (photo de visite facultative, justificatif de revendication) | Fonctionnalité de l'app | Oui | Non |
 | Contenu utilisateur, Autre contenu utilisateur | Oui (visites, notes privées, avis, favoris) | Fonctionnalité de l'app | Oui | Non |
 | Identifiants, Identifiant utilisateur | Oui (identifiant de compte, pseudo) | Fonctionnalité de l'app | Oui | Non |
@@ -54,7 +55,7 @@ Chiffrement en transit : oui. L'app ne charge que `https://wheres.coffee` (`mobi
 | Diagnostic, Autres données de diagnostic | Oui (adresse IP et User-Agent de la session, pour la sécurité) | Fonctionnalité de l'app | Oui | Non |
 | Position, Position exacte | Non | | | |
 | Position, Position approximative | Non | | | |
-| Tout le reste (santé, finances, contacts, historique de navigation, historique de recherche, achats, identifiant de l'appareil, données publicitaires, données sensibles) | Non | | | |
+| Tout le reste (santé, finances, historique de navigation, historique de recherche, achats, identifiant de l'appareil, données publicitaires, données sensibles) | Non | | | |
 
 **« Utilisez-vous ces données à des fins de suivi ? »** Non. Aucune donnée n'est croisée avec celles d'un tiers pour de la publicité, ni transmise à un courtier en données. Pas de demande App Tracking Transparency à prévoir.
 
