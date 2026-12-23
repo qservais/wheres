@@ -74,11 +74,12 @@ const visited = user && page.tour !== undefined ? await visitedCafeIds(getDb(env
       </div>
     )}
     <ol class="list" role="list">
-      {page.cafes.map(({ cafe, note }, i) => (
+      {page.cafes.map(({ cafe, note, hours }, i) => (
         <li>
           <CafeCard cafe={cafe} href={`${cityPath}${cafe.slug}/`} index={i + 1} variant="grid" priority={i < 2} />
           <div class="fact">
             {note && <p class="note">{frTypo(note)}</p>}
+            {hours && <dl class="when">{hours.map((d) => <div><dt>{d.day}</dt><dd>{d.slots.length ? d.slots.map((s) => <span class="slot">{s}</span>) : 'Fermé'}</dd></div>)}</dl>}
             {visited?.has(cafe.id) && <p class="seen"><Icon name="check" size={16} />Dans ton passeport</p>}
             <p>{frTypo(factLine({ ...cafe, editorialFr: facts.get(cafe.id)?.editorialFr ?? null }))}</p>
           </div>
@@ -131,6 +132,11 @@ const visited = user && page.tour !== undefined ? await visitedCafeIds(getDb(env
   .tour :global(.progress) { width: 100%; }
   .fact .seen { display: inline-flex; align-items: center; gap: var(--s-1); font-weight: 700; }
   .fact .note { padding: 3px 8px; background: var(--miel); font-weight: 700; hyphens: manual; }
+  /* Un jour par bloc : côte à côte s'il y a la place, sinon l'un sous l'autre. Jour puis créneaux, jamais coupés au milieu d'une heure. */
+  .when { display: flex; flex-wrap: wrap; gap: var(--s-1); margin: 0; justify-self: stretch; }
+  .when > div { flex: 1 1 8.5rem; min-width: 0; padding: 4px 8px; background: var(--miel); }
+  .when dt { font: 700 var(--fs-xs)/1.3 var(--font-ui); }
+  .when dd { display: flex; flex-wrap: wrap; column-gap: var(--s-2); margin: 0; font: 700 var(--fs-sm)/1.35 var(--font-ui); font-variant-numeric: tabular-nums; }
   @media (min-width: 48rem) {
     .list { margin-inline: 0; background: none; border: 0; gap: var(--s-4); grid-template-columns: repeat(2, minmax(0, 1fr)); }
     .list li { border: var(--rule); grid-template-rows: auto 1fr; }

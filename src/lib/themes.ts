@@ -1,6 +1,7 @@
 // Pages « une URL par intention » d'une ville : thèmes (`cafes/<slug>/`) et quartiers (`quartier/<slug>/`).
 // Résolveur pur : tout sort des données passées (tags, quartiers, coordonnées, horaires, cartes relevées), rien n'est inventé.
 // Règle unique : une page n'existe qu'à partir de MIN_ENVIE cafés. En dessous elle est absente d'ici : 404, hors sitemap, aucun lien.
+import { slot } from './hours';
 import type { CafeMenu } from '../db/schema';
 import { ENVIES, MIN_ENVIE, fold, tagLabel } from '../domain/cafes';
 import { haversineMeters, walkOrder } from './geo';
@@ -9,6 +10,7 @@ export interface ThemeCafe { id: string; slug: string; name: string; quartier: s
 export interface HourRow { cafeId: string; weekday: number; opens: string; closes: string; verifiedAt: Date }
 /** Réponse en texte, suivie au besoin d'une liste de liens (chemins relatifs à la ville). */
 export interface Faq { q: string; a: string; links?: { name: string; path: string }[] }
+export interface DayHours { day: string; slots: string[] }
 export interface ThemePage<T extends ThemeCafe = ThemeCafe> {
   kind: 'cafes' | 'quartier'; slug: string;
   /** Chemin relatif à la ville : `cafes/brunch/`, `quartier/centre-carre/`. */
@@ -18,8 +20,8 @@ export interface ThemePage<T extends ThemeCafe = ThemeCafe> {
   label: string; title: string; h1: string;
   /** La question à laquelle la page répond et sa réponse en une phrase (FAQ de la page ville) ; intro = cette phrase, le fait du thème, la date. */
   q: string; lead: string; intro: string;
-  /** note : le fait propre au thème (horaires du dimanche, distance, prix relevé). */
-  cafes: { cafe: T; note?: string }[];
+  /** note : le fait propre au thème (distance, prix relevé) ; hours : les horaires des jours du thème, sans créneau = fermé. */
+  cafes: { cafe: T; note?: string; hours?: DayHours[] }[];
   /** Quartier : longueur du tour en mètres, à vol d'oiseau ; `cafes` est alors dans l'ordre de marche. */
   tour?: number;
   faq: Faq[];
@@ -30,7 +32,6 @@ const SATURDAY = 5, SUNDAY = 6; // opening_hours.weekday : 0 = lundi
 export const slugify = (s: string) => fold(s).replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
 export const meters = (m: number) => (m < 1000 ? `${Math.round(m / 10) * 10}\u00A0m` : `${(m / 1000).toFixed(1).replace('.', ',')}\u00A0km`);
 export const eur = (n: number) => new Intl.NumberFormat('fr-BE', { style: 'currency', currency: 'EUR' }).format(n);
-const hhmm = (t: string) => t.replace(':', '\u00A0h\u00A0'); // insécable : « 10 h 00 » ne se coupe pas
 const monthYear = (d: Date) => d.toLocaleDateString('fr-BE', { month: 'long', year: 'numeric', timeZone: 'Europe/Brussels' });
 
 /** « en décembre 2026 », ou « entre décembre 2026 et février 2027 » si les dates s'étalent : jamais un mois écrit en dur. */
@@ -97,10 +98,9 @@ export function cityPages<T extends ThemeCafe>(city: CityCtx, cafes: T[], hours:
   const when = verifiedLabel(city.verified);
   const cov = hoursCoverage(cafes, hours);
   const slots = (id: string, weekday: number) => hours.filter((h) => h.cafeId === id && h.weekday === weekday).sort((a, b) => a.opens.localeCompare(b.opens));
-  const day = (id: string, weekday: number) => slots(id, weekday).map((h) => `${hhmm(h.opens)}\u00A0– ${hhmm(h.closes)}`).join(', ');
+  const day = (id: string, weekday: number): DayHours => ({ day: weekday === SUNDAY ? 'Dimanche' : 'Samedi', slots: slots(id, weekday).map((h) => slot(h)) });
   const sunday = cafes.filter((c) => cov.known.has(c.id) && slots(c.id, SUNDAY).length > 0);
   const notes: Record<string, (c: T) => string | undefined> = {
-    brunch: (c) => (cov.known.has(c.id) ? `Samedi : ${day(c.id, SATURDAY) || 'fermé'} · Dimanche : ${day(c.id, SUNDAY) || 'fermé'}` : undefined),
     matcha: (c) => {
       const menu = menus.get(c.id), price = menu && menuPrices(menu)[DRINKS.indexOf('Matcha latte')];
       return menu && price ? `Matcha latte : ${eur(price)} (prix relevé le ${frDate(menu.retrieved_at)})` : undefined;
@@ -112,7 +112,7 @@ export function cityPages<T extends ThemeCafe>(city: CityCtx, cafes: T[], hours:
   };
   const tagThemes = TAG_THEMES.map((t) => ({
     kind: 'cafes' as const, label: tagLabel(t.tag), extra: ENVIES.find((e) => e.tag === t.tag)?.blurb, ...t,
-    cafes: cafes.filter((c) => (t.slug === 'travailler' ? worksHere(c) : c.tags.includes(t.tag))).map((cafe) => ({ cafe, note: notes[t.slug]?.(cafe) })),
+    cafes: cafes.filter((c) => (t.slug === 'travailler' ? worksHere(c) : c.tags.includes(t.tag))).map((cafe) => ({ cafe, note: notes[t.slug]?.(cafe), hours: t.slug === 'brunch' && cov.known.has(cafe.id) ? [day(cafe.id, SATURDAY), day(cafe.id, SUNDAY)] : undefined })),
   }));
   const landmarks = (LANDMARKS[city.slug] ?? []).map((l) => ({
     ...l, kind: 'cafes' as const, extra: 'Distances à vol d’oiseau, calculées depuis OpenStreetMap.',
@@ -135,7 +135,7 @@ export function cityPages<T extends ThemeCafe>(city: CityCtx, cafes: T[], hours:
     ...tagThemes,
     {
       ...SUNDAY_THEME, kind: 'cafes' as const, lead: `${SUNDAY_THEME.lead} ${cov.label}`, extra: 'Un café absent de cette liste n’est pas forcément fermé le dimanche.',
-      cafes: sunday.map((cafe) => ({ cafe, note: `Dimanche : ${day(cafe.id, SUNDAY)}` })).sort((a, b) => slots(a.cafe.id, SUNDAY)[0].opens.localeCompare(slots(b.cafe.id, SUNDAY)[0].opens)),
+      cafes: sunday.map((cafe) => ({ cafe, hours: [day(cafe.id, SUNDAY)] })).sort((a, b) => slots(a.cafe.id, SUNDAY)[0].opens.localeCompare(slots(b.cafe.id, SUNDAY)[0].opens)),
     },
     ...landmarks,
     ...quartiers,

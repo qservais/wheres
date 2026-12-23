@@ -47,3 +47,6 @@ html[data-app] body:has(> .app-footer) { padding-bottom: calc(var(--tabbar-h) + 
 html[data-pulling], html[data-pulling] body { overflow-x: clip; }
 html[data-pulling] body > main { position: relative; z-index: 1; min-height: 100vh; background: var(--paper); box-shadow: -1.5px 0 0 var(--cobalt); }
 .wc-under { position: fixed; inset: 0; z-index: 0; overflow: hidden; background: var(--paper); }
+
+/* Un créneau horaire (lib/hours.ts) ne se coupe jamais ; la ligne passe entre deux créneaux. */
+.slot { white-space: nowrap; }

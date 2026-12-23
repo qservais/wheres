@@ -47,7 +47,7 @@ const parent = sub ? { path: `/${lang}/${sub[1]}/`, name: sub[1] === 'passport' 
 <div class="dock" data-tabbar data-variant={actions ? 'actions' : 'nav'} data-sub={parent ? '' : undefined}>
   <slot name="above" />
   <Tag class="tabbar" role={actions ? 'group' : undefined} aria-label={label ?? 'Navigation principale'}>
-    <button type="button" class="bean" data-tabbar-open aria-label={actions ? 'Ouvrir les actions' : 'Ouvrir la navigation'} tabindex="-1">
+    <button type="button" class="bean" data-tabbar-open aria-label={actions ? 'Ouvrir les actions' : 'Ouvrir la navigation'} aria-expanded="true" inert>
       <Icon name="bean" size={26} />
     </button>
     <div class="items">
@@ -75,36 +75,44 @@ const parent = sub ? { path: `/${lang}/${sub[1]}/`, name: sub[1] === 'passport' 
   // Une barre pour tous les écrans ; la fiche café apporte la sienne, avec ses actions. `gone` : elle est partie avec sa fiche.
   mount('[data-tabbar]', (dock, gone) => {
     const open = dock.querySelector<HTMLButtonElement>('[data-tabbar-open]')!;
-    let lastY = scrollY;
-    let ticking = false;
-    const items = () => dock.querySelectorAll<HTMLElement>('.items :is(a, button)');
+    const items = dock.querySelector<HTMLElement>('.items')!;
+    const action = open.getAttribute('aria-label')!;
+    const doc = document.documentElement, reach = () => doc.scrollHeight - doc.clientHeight;
+    let turn = scrollY, lastY = turn, height = reach(), ticking = false, pressed = false; // turn : où le défilement a changé de sens
     const setCollapsed = (on: boolean) => {
       if (dock.classList.contains('is-collapsed') === on) return;
       dock.classList.toggle('is-collapsed', on);
-      open.tabIndex = on ? 0 : -1;
-      items().forEach((el) => (el.tabIndex = on ? -1 : 0));
+      open.inert = !on; items.inert = on; // la moitié cachée sort du clavier et des lecteurs d'écran
+      open.setAttribute('aria-expanded', String(!on));
+      const here = dock.querySelector('.items [aria-current="page"]')?.textContent?.trim();
+      open.setAttribute('aria-label', here ? `${here}. ${action}` : action);
     };
+    // Rien ne se replie sous un doigt posé, un foyer clavier, une feuille ouverte ou une saisie en cours.
+    const occupied = () => pressed || dock.querySelector(':focus-visible') || document.querySelector('dialog[open], :popover-open') || document.activeElement?.matches('input, textarea, select');
     addEventListener('scroll', () => {
       if (ticking) return;
       ticking = true;
       requestAnimationFrame(() => {
-        const y = scrollY;
-        const dy = y - lastY;
-        // Seuil de 8 px pour ignorer les micro-mouvements du doigt ; toujours ouverte en haut de page.
-        if (y < 80) setCollapsed(false);
-        else if (dy > 8) setCollapsed(true);
-        else if (dy < -8) setCollapsed(false);
-        if (Math.abs(dy) > 8) lastY = y;
         ticking = false;
+        const end = reach(), y = Math.min(Math.max(0, scrollY), end); // le rebond de Safari ne compte pas
+        // Contenu ajouté ou retiré : la page a bougé, pas le doigt.
+        if (end !== height) { height = end; turn += y - lastY; lastY = y; }
+        if ((y - lastY) * (lastY - turn) < 0) turn = lastY;
+        lastY = y;
+        // Toujours ouverte en haut de page ; ailleurs il faut descendre franchement pour replier, remonter un peu suffit à rouvrir.
+        if (y < 80 || y - turn < -12) setCollapsed(false);
+        else if (y - turn > 40 && !occupied()) setCollapsed(true);
       });
     }, { passive: true, signal: gone });
     // Nouvel écran : la barre est ouverte, d'où qu'on vienne.
-    document.addEventListener('astro:after-swap', () => { lastY = scrollY; setCollapsed(false); }, { signal: gone });
+    document.addEventListener('astro:after-swap', () => { turn = lastY = scrollY; height = reach(); setCollapsed(false); }, { signal: gone });
     open.addEventListener('click', () => {
       setCollapsed(false);
       dock.querySelector<HTMLElement>('.items [aria-current="page"], .items :is(a, button)')?.focus();
     });
     dock.addEventListener('focusin', (e) => { if (e.target !== open) setCollapsed(false); });
+    dock.addEventListener('pointerdown', () => { pressed = true; });
+    for (const ev of ['pointerup', 'pointercancel']) addEventListener(ev, () => { pressed = false; }, { signal: gone });
     // Pastille sous le doigt, comme une barre d'onglets native : au toucher elle file sous le doigt, grossit, s'étire avec sa vitesse et suit
     // le glissé d'un onglet à l'autre ; au relâcher, l'écran s'ouvre et elle finit son trajet.
     const list = dock.querySelector<HTMLElement>('nav ul');
@@ -217,9 +225,9 @@ const parent = sub ? { path: `/${lang}/${sub[1]}/`, name: sub[1] === 'passport' 
     box-shadow: 0 6px 24px color-mix(in oklab, var(--ink) 18%, transparent);
     color: var(--ink);
     overflow: hidden;
-    transition: width .42s var(--bubble), background-color .3s ease;
+    transition: width .24s var(--bubble), background-color .2s ease;
   }
-  .items { height: 100%; transition: opacity .2s ease, scale .3s var(--bubble); }
+  .items { height: 100%; transition: opacity .16s ease, scale .24s var(--bubble); }
   ul {
     list-style: none; margin: 0; padding: 0; height: 100%;
     display: flex; justify-content: space-between; gap: 4px;
@@ -248,6 +256,7 @@ const parent = sub ? { path: `/${lang}/${sub[1]}/`, name: sub[1] === 'passport' 
   .tabbar :global(.tab-main) { display: flex; gap: var(--s-2); width: 100%; padding-inline: var(--s-3); background: var(--miel); color: var(--ink); font-size: var(--fs-md); }
   .tabbar :global(.tab-main:active) { background: color-mix(in oklab, var(--miel) 82%, var(--ink)); }
   .tabbar :global(:is(a, button):focus-visible), .bean:focus-visible { outline: 2px solid var(--focus); outline-offset: -4px; box-shadow: none; }
+  .bean:focus-visible { outline-color: var(--paper); border-radius: 999px; }
   .tabbar :global(.tab-main:focus-visible) { outline-color: var(--ink); }
   .tabbar :global(.tab.is-active:focus-visible) { outline-color: var(--paper); }
 
@@ -255,13 +264,13 @@ const parent = sub ? { path: `/${lang}/${sub[1]}/`, name: sub[1] === 'passport' 
     position: absolute; inset: 0; display: grid; place-items: center;
     border: 0; padding: 0; background: none; color: var(--paper); cursor: pointer;
     opacity: 0; scale: .6; pointer-events: none;
-    transition: opacity .2s ease, scale .35s var(--bubble);
+    transition: opacity .16s ease, scale .24s var(--bubble);
   }
 
   /* Replié : la pilule se resserre en grain Cobalt ; le toucher rouvre la barre (le grain couvre tout, aucun onglet n'est atteint). */
   .is-collapsed .tabbar { width: var(--bar-h); background: var(--ink); }
   .is-collapsed .items { opacity: 0; scale: .85; pointer-events: none; }
-  .is-collapsed .bean { opacity: 1; scale: 1; pointer-events: auto; transition-delay: .12s; }
+  .is-collapsed .bean { opacity: 1; scale: 1; pointer-events: auto; transition-delay: .06s; }
   .dock > :global(:not(.tabbar)) { transition: opacity .2s ease, translate .3s var(--bubble); }
   .is-collapsed > :global(:not(.tabbar)) { opacity: 0; translate: 0 8px; pointer-events: none; }
 
@@ -301,12 +310,13 @@ const parent = sub ? { path: `/${lang}/${sub[1]}/`, name: sub[1] === 'passport' 
   /* Sous-page : retour (icône, libellé pour les lecteurs d'écran) puis les quatre onglets. */
   [data-sub] .items { display: flex; gap: 4px; }
   [data-sub] .items > ul { flex: 1; min-width: 0; }
-  [data-sub] .tabbar :global(.back-tab) { flex: none; min-width: var(--tap); padding: 0 10px; }
+  [data-sub] .tabbar :global(.back-tab) { position: relative; flex: none; width: var(--tap); min-width: var(--tap); padding: 0; margin-right: 5px; }
+  [data-sub] .tabbar :global(.back-tab)::after { content: ''; position: absolute; inset: 8px -5px 8px auto; border-right: 1.5px solid color-mix(in oklab, var(--ink) 30%, transparent); } /* son compartiment */
   [data-sub] .tabbar :global(.back-tab > span) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-  /* 320 px : onglets en icônes seules (nom accessible conservé), pour que rien ne soit rogné. */
-  @media (max-width: 22.49rem) {
-    [data-sub] .tabbar :global(.tab > span:last-child:not(:first-child)) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
-  }
+  /* Écran étroit : les libellés gardent leur place, l'air autour se resserre. Loupe à 200 % : icônes seules, nom accessible conservé. */
+  @media (max-width: 24.99rem) { [data-sub] .tabbar :global(.tab) { padding-inline: 1px; } [data-sub] ul { --gap: 0px; } }
+  @media (max-width: 22.49rem) { [data-sub] .tabbar :global(.tab) { font-size: .625rem; letter-spacing: -.02em; } }
+  @media (max-width: 17.5rem) { [data-variant='nav'] .tabbar :global(.tab > span:last-child:not(:first-child)) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); } }
 
   /* En-tête desktop : onglets avec libellés, l'actif en pastille Cobalt / Crème. Pas de nom de transition (pas d'animation de la nav). */
   .main-nav { display: none; }

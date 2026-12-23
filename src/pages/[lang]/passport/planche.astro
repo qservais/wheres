@@ -5,6 +5,7 @@
 // jamais de nom, condition, explication ni progression avant obtention. Obtenus : nom, explication et date, dans « Obtenus ».
 import { env } from 'cloudflare:workers';
 import Base from '../../../layouts/Base.astro';
+import PassportNav from '../../../components/PassportNav.astro';
 import Icon from '../../../components/Icon.astro';
 import StickerPick from '../../../components/StickerPick.astro';
 import { requireUser } from '../../../auth/guards';
@@ -47,7 +48,7 @@ const segs = [['tout', 'Tout', ''], ['obtenus', 'Obtenus', '?filtre=obtenus'], [
 ---
 <Base lang={lang} title="Ma planche" description="Tes stickers obtenus et ceux qui restent à gagner." canonical={new URL(`/${lang}/passport/planche/`, Astro.site).href} noindex>
   <div class="pl" id="planche">
-    <a class="back" href={u('passport/')}><Icon name="arrow-left" size={20} />Passeport</a>
+    <PassportNav lang={lang} current="planche" />
     <h1 class="h h-page" id="stickers">Ma planche</h1>
     <nav class="seg" aria-label="Filtrer la planche">
       {segs.map(([k, label, q]) => <a href={u(`passport/planche/${q}`)} aria-current={filtre === k ? 'page' : undefined}>{label}</a>)}
@@ -154,8 +155,8 @@ const segs = [['tout', 'Tout', ''], ['obtenus', 'Obtenus', '?filtre=obtenus'], [
   .pl { width: min(100% - 2 * var(--s-4), 60rem); margin: 0 auto; padding: var(--s-4) 0 var(--s-7); display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s-4); }
   .h { margin: 0; font: var(--display-weight) clamp(1.625rem, 1.3rem + 1.2vw, 2rem)/1.05 var(--font-display); letter-spacing: var(--display-tracking); text-transform: uppercase; color: var(--ink); }
   .sub-h { margin: 0; padding-bottom: var(--s-2); border-bottom: 2px solid var(--ink); font: var(--display-weight) var(--fs-md)/1.1 var(--font-display); text-transform: uppercase; color: var(--ink); }
-  .back, .go, .next { justify-self: start; display: inline-flex; align-items: center; gap: var(--s-2); min-height: var(--tap); font-weight: 700; color: var(--ink); text-decoration: none; }
-  .back:hover, .go:hover, .next:hover { text-decoration: underline; }
+  .go, .next { justify-self: start; display: inline-flex; align-items: center; gap: var(--s-2); min-height: var(--tap); font-weight: 700; color: var(--ink); text-decoration: none; }
+  .go:hover, .next:hover { text-decoration: underline; }
   .seg { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); border: 1px solid var(--ink); background: var(--paper-hi); }
   .seg a { display: grid; place-items: center; min-height: var(--tap); padding: 0 var(--s-1); font: 700 var(--fs-sm)/1.15 var(--font-ui); color: var(--ink); text-decoration: none; text-align: center; }
   .seg a + a { border-left: 1px solid var(--ink); }
@@ -190,5 +191,4 @@ const segs = [['tout', 'Tout', ''], ['obtenus', 'Obtenus', '?filtre=obtenus'], [
   .empty img { width: 112px; height: auto; }
   .empty .btn { min-height: 48px; gap: var(--s-2); }
   /* Sous 64rem, le retour est dans la barre du bas. */
-  @media (max-width: 63.99rem) { .back { display: none; } }
 </style>

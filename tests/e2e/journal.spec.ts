@@ -27,11 +27,74 @@ test('« Voir plus » prolonge la liste sans doublon, l’URL et le retour arri�
   await page.goBack();
   await expect.poll(() => ids(page)).toEqual(all);
 
+  await page.locator('[data-jopen]').click();
   await page.locator('select[name=statut]').selectOption('confirmed');
   await expect(page).toHaveURL(/\?statut=confirmed$/);
   const kept = Number.parseInt((await page.locator('[data-jcount]').textContent())!, 10);
   expect((await ids(page)).length).toBe(Math.min(30, kept));
+  await expect(page.locator('[data-jactive]')).toHaveText('1');
+  await page.locator('[data-jsubmit]').click(); // le panneau se ferme, la liste est déjà filtrée
+  await expect(page.locator('#jr-filtres')).toBeHidden();
   await page.locator('[data-jclear]').click();
   await expect(page).toHaveURL(/journal\/$/);
   await expect.poll(() => ids(page)).toEqual(first);
+});
+
+const login = async (context: import('@playwright/test').BrowserContext, baseURL: string) =>
+  context.addCookies([{ name: '__Secure-better-auth.session_token', value: cookie!, domain: new URL(baseURL).hostname, path: '/', secure: true, httpOnly: true, sameSite: 'Lax' }]);
+
+test('journal dense : au moins trois passages à l’écran, une seule feuille d’édition, rien ne déborde à 320 px', async ({ page, context, baseURL }) => {
+  await login(context, baseURL!);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/fr/passport/journal/');
+  const rows = page.locator('.visits > li');
+  test.skip((await rows.count()) < 5, 'compte local de moins de 5 passages');
+  const dock = (await page.locator('[data-tabbar] .tabbar').boundingBox())!.y;
+  const whole = await rows.evaluateAll((xs, y) => xs.filter((x) => x.getBoundingClientRect().bottom <= y).length, dock);
+  expect(whole).toBeGreaterThanOrEqual(3);
+  const height = await rows.nth(1).evaluate((x) => x.getBoundingClientRect().height);
+  await rows.nth(1).locator('.v-more').click();
+  const sheet = page.locator('#edition');
+  await expect(sheet).toBeVisible();
+  await expect(sheet.locator('[data-e-name]')).toHaveText((await rows.nth(1).locator('.v-name').textContent())!);
+  await expect(sheet.locator('form[data-drink]')).toHaveAttribute('action', `/api/visits/${(await rows.nth(1).getAttribute('data-visit'))!}/drink/`);
+  expect(await rows.nth(1).evaluate((x) => x.getBoundingClientRect().height)).toBe(height); // la liste ne bouge pas
+  await page.keyboard.press('Escape');
+  await expect(sheet).toBeHidden();
+  await page.setViewportSize({ width: 320, height: 640 });
+  for (const path of ['', '?vue=cafes']) {
+    await page.goto(`/fr/passport/journal/${path}`);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
+  }
+  const label = page.locator('.dock .tab.is-active span');
+  expect(await label.evaluate((el) => el.scrollWidth <= el.clientWidth + 1)).toBe(true); // « Passeport » entier, avec le retour à côté
+});
+
+test('« Mes cafés » : une carte par adresse, récents puis plus visités, « Voir les passages » filtre sur l’adresse', async ({ page, context, baseURL }) => {
+  await login(context, baseURL!);
+  await page.goto('/fr/passport/journal/?vue=cafes');
+  const cards = page.locator('.album > li');
+  const days = await cards.locator('time').evaluateAll((xs) => xs.map((x) => x.getAttribute('datetime')!));
+  expect(days).toEqual([...days].sort().reverse());
+  await page.getByRole('link', { name: 'Trier : les plus visités' }).click();
+  await expect(page).toHaveURL(/tri=visites$/);
+  const n = await cards.locator('.go').evaluateAll((xs) => xs.map((x) => Number(/\d+/.exec(x.textContent!)?.[0] ?? 1)));
+  expect(n).toEqual([...n].sort((a, b) => b - a));
+  const name = await cards.first().locator('.v-name').textContent();
+  await cards.first().locator('.go').click();
+  await expect(page).toHaveURL(/\?cafe=/);
+  await expect(page.locator('[data-jcount]')).toContainText(name!);
+  expect(new Set(await page.locator('.visits .v-name').allTextContents())).toEqual(new Set([name]));
+});
+
+test('sans JS : la feuille d’édition s’ouvre dans la page, avec la boisson et la date du bon passage', async ({ browser, baseURL }) => {
+  const ctx = await browser.newContext({ javaScriptEnabled: false, baseURL });
+  await login(ctx, baseURL!);
+  const page = await ctx.newPage();
+  await page.goto('/fr/passport/journal/');
+  const row = page.locator('.visits > li').first(), id = await row.getAttribute('data-visit');
+  await row.locator('.v-more').click();
+  await expect(page.locator('#edition')).toBeVisible();
+  await expect(page.locator('#edition .e-date')).toHaveAttribute('action', `/api/visits/${id}/date/`);
+  await ctx.close();
 });

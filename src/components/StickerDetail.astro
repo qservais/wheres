@@ -7,40 +7,6 @@
   const icon = (id: string, s = 16) => `<svg class="icon" width="${s}" height="${s}" aria-hidden="true" focusable="false"><use href="${SPRITE}#wc-${id}"/></svg>`;
   let dlg: HTMLDialogElement | undefined;
 
-  // Relief d'un sticker obtenu : il suit l'inclinaison du téléphone, sinon le doigt ou la souris, et un reflet glisse dessus.
-  const MAX = 24;
-  let stopRelief = () => {};
-  const relief = (box: HTMLElement) => {
-    if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-    const clamp = (v: number) => Math.max(-MAX, Math.min(MAX, v));
-    const set = (x: number, y: number) => {
-      box.style.setProperty('--rx', `${clamp(x)}deg`);
-      box.style.setProperty('--ry', `${clamp(y)}deg`);
-      box.style.setProperty('--shine', `${50 + (clamp(y) - clamp(x)) / MAX * 28}%`);
-    };
-    // Repos = la façon dont on tient le téléphone à l'ouverture ; il rattrape doucement la nouvelle position.
-    let rest: [number, number] | undefined;
-    const turn = (v: number) => ((v + 540) % 360) - 180;
-    const tilt = (e: DeviceOrientationEvent) => {
-      if (e.beta === null || e.gamma === null) return;
-      rest ??= [e.beta, e.gamma];
-      const dx = turn(e.beta - rest[0]), dy = turn(e.gamma - rest[1]);
-      rest = [rest[0] + dx * .02, rest[1] + dy * .02];
-      set(-dx, dy);
-    };
-    const move = (e: PointerEvent) => {
-      const r = box.getBoundingClientRect();
-      set((.5 - (e.clientY - r.top) / r.height) * 2 * MAX, ((e.clientX - r.left) / r.width - .5) * 2 * MAX);
-    };
-    const leave = () => set(0, 0);
-    set(0, 0);
-    box.addEventListener('pointermove', move);
-    box.addEventListener('pointerleave', leave);
-    addEventListener('deviceorientation', tilt);
-    stopRelief = () => { box.removeEventListener('pointermove', move); box.removeEventListener('pointerleave', leave); removeEventListener('deviceorientation', tilt); };
-    // iOS exige une demande : l'app l'accorde sans fenêtre (Capacitor), Safari en afficherait une, on s'y contente du doigt.
-    if (document.documentElement.dataset.app) (DeviceOrientationEvent as any).requestPermission?.().catch(() => {});
-  };
   const sheet = () => {
     if (dlg) return dlg;
     dlg = document.createElement('dialog');
@@ -55,7 +21,6 @@
       <p class="sd-prog"><span class="sd-bar" aria-hidden="true"><span></span></span><span class="sd-ratio"></span></p>`;
     // Toucher le voile ferme la feuille.
     dlg.addEventListener('click', (e) => { if (e.target === dlg) dlg!.close(); });
-    dlg.addEventListener('close', () => stopRelief());
     document.body.appendChild(dlg);
     return dlg;
   };
@@ -73,17 +38,7 @@
       art.removeAttribute('data-sticker-new');
       art.setAttribute('width', '220'); art.setAttribute('height', '220');
       if (art instanceof HTMLImageElement) art.loading = 'eager';
-      const card = document.createElement('div');
-      card.className = 'sd-3d';
-      card.appendChild(art);
-      if (held && art instanceof HTMLImageElement) {
-        const shine = document.createElement('span');
-        shine.className = 'sd-shine';
-        shine.style.cssText = art.style.cssText; // même angle que le sticker
-        shine.style.setProperty('--art', `url("${art.getAttribute('src')}")`);
-        card.appendChild(shine);
-      }
-      box.appendChild(card);
+      box.appendChild(art);
     }
     d.querySelector('.sd-t')!.textContent = name;
     d.querySelector('.sd-ic')!.innerHTML = icon(held ? 'check-circle' : 'lock');
@@ -98,10 +53,7 @@
     }
     d.classList.toggle('held', held);
     d.showModal();
-    if (held && art) {
-      relief(box);
-      document.dispatchEvent(new CustomEvent('wc:haptic', { detail: 'tab' })); // l'app y répond (native.ts)
-    }
+    if (held) document.dispatchEvent(new CustomEvent('wc:haptic', { detail: 'tab' })); // l'app y répond (native.ts)
   });
 </script>
 
@@ -114,18 +66,9 @@
   .sd-close { position: absolute; top: 4px; right: 4px; margin: 0; }
   .sd-close button { display: grid; place-items: center; width: var(--tap); height: var(--tap); border: 0; background: none; color: var(--ink); cursor: pointer; }
   .sd-art { display: grid; place-items: center; min-height: 220px; margin-bottom: var(--s-3); }
-  .sd-3d { position: relative; width: 220px; max-width: 100%; }
-  .sd-3d > :not(.sd-shine) { display: block; width: 100%; height: auto; }
-  .sd:not(.held) .sd-3d > img { opacity: .55; }
-  .sd.held .sd-art { perspective: 640px; touch-action: none; }
-  .sd.held .sd-3d { transform: rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg)); transition: transform .12s linear; filter: drop-shadow(0 6px 6px rgb(27 23 20 / .28)); }
-  /* Reflet découpé à la forme du sticker. */
-  .sd-shine {
-    position: absolute; inset: 0; rotate: var(--tilt); pointer-events: none;
-    background: linear-gradient(115deg, transparent 38%, color-mix(in oklab, var(--sticker-lilac) 50%, transparent) 45%, rgb(255 255 255 / .75) 50%, color-mix(in oklab, var(--sticker-yellow) 50%, transparent) 55%, transparent 62%) var(--shine, 50%) 0 / 300% 100% no-repeat;
-    -webkit-mask: var(--art) center / contain no-repeat; mask: var(--art) center / contain no-repeat;
-    transition: background-position .12s linear;
-  }
+  /* Le dessin tel qu'il est imprimé : mat, immobile. */
+  .sd-art > * { display: block; width: 220px; max-width: 100%; height: auto; }
+  .sd:not(.held) .sd-art > img { opacity: .55; }
   .sd-t { margin: 0; font: var(--display-weight) var(--fs-lg)/1.05 var(--font-display); letter-spacing: var(--display-tracking); text-transform: uppercase; }
   .sd-state { display: inline-flex; align-items: center; gap: 6px; margin: var(--s-2) 0 0; font-size: var(--fs-sm); font-weight: 700; color: var(--muted); }
   .sd.held .sd-state { justify-self: start; padding: 2px 6px; background: var(--miel); color: var(--ink); }
@@ -136,7 +79,6 @@
   .sd-bar { flex: 1; height: 8px; background: color-mix(in oklab, var(--ink) 12%, transparent); }
   .sd-bar > span { display: block; height: 100%; background: var(--miel); }
   .sd-ratio { font: 800 var(--fs-sm)/1 var(--font-ui); font-variant-numeric: tabular-nums; white-space: nowrap; }
-  @media (prefers-reduced-motion: reduce) { .sd-shine { display: none; } }
   @media (prefers-reduced-motion: no-preference) {
     .sd[open] { animation: sd-in .22s var(--ease-out); }
     @keyframes sd-in { from { opacity: 0; translate: 0 12px; } }
