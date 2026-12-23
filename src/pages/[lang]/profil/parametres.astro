@@ -159,7 +159,7 @@ const day = (d: Date) => d.toLocaleDateString('fr-BE', { day: 'numeric', month: 
       <label class="switch" id="amis">
         <input type="checkbox" name="friendsHideVisits" value="on" role="switch" checked={pub?.friendsHideVisits} />
         <span class="track" aria-hidden="true"></span>
-        <span><strong>Cacher mes passages à mes amis</strong> <span class="state" aria-hidden="true"><span class="on">· activé</span><span class="off">· désactivé</span></span><br />Tes amis ne voient plus les cafés où tu as un tampon, ni ta place au classement du mois entre amis. L’amitié reste, et tu peux changer d’avis quand tu veux.</span>
+        <span><strong>Cacher mes passages à mes amis</strong> <span class="state" aria-hidden="true"><span class="on">· activé</span><span class="off">· désactivé</span></span><br />Tes amis ne voient plus les cafés où tu as un tampon, ni ta place au classement du mois entre amis. C’est réciproque : tu ne vois plus les leurs. L’amitié reste, et tu peux changer d’avis quand tu veux.</span>
       </label>
       {pub?.profilePublic && pub.handle && <a class="btn btn-ghost see" href={u(`membres/${pub.handle}/`)}>Voir ma page publique<Icon name="arrow-up-right" size={20} /></a>}
       <button type="submit" class="btn btn-ink">Enregistrer la confidentialité</button>

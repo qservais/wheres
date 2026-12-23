@@ -139,6 +139,10 @@ test.describe('à deux comptes', () => {
     await hide.check({ force: true }); // la case est sous sa piste dessinée
     await mine.getByRole('button', { name: 'Enregistrer la confidentialité' }).click();
     await expect(mine.getByRole('switch', { name: /Cacher mes passages à mes amis/ })).toBeChecked();
+    await mine.goto('/fr/profil/amis/'); // réciproque : son ami reste, sans tampon ni classement
+    await expect(mine.locator('[data-friends] [data-row]').first()).toBeVisible();
+    await expect(mine.locator('[data-board]')).toHaveCount(0);
+    await expect(mine.getByText('Tes passages sont cachés')).toBeVisible();
     const page = await as(browser, A!, baseURL!);
     await page.goto(fiche());
     await expect(page.locator('[data-friends-here]')).toHaveCount(0);
