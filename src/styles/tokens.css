@@ -167,7 +167,7 @@ h1, h2, h3, .display {
   font-weight: var(--display-weight);
   text-transform: uppercase;
   color: var(--ink);
-  line-height: 1.02; /* Bowlby One : capitales hautes, accents (É, À) à ne pas rogner */
+  line-height: 1.12; /* Bowlby One : les accents des capitales (É, À) dépassent de la ligne ; à 1.02, celui d'une deuxième ligne touchait la première (« cédille » sous CONSTANTIN) */
   letter-spacing: var(--display-tracking);
   margin: 0;
 }
