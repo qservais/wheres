@@ -47,11 +47,20 @@ test('désinscription du récap (lien d’un mail ouvert dans l’app) : chrome 
   await expectAppChrome(page);
 });
 
-test('passeport anonyme : envoi vers la connexion, toujours en mode app', async ({ page }) => {
+test('passeport anonyme : présentation sur place (plus de mur de connexion), onglet allumé, toujours en mode app', async ({ page }) => {
   await page.goto('/fr/passport/');
+  await expect(page).toHaveURL(/\/fr\/passport\/$/);
+  await expect(page.locator('html')).toHaveAttribute('data-app', 'ios');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Ton passeport café');
+  const tabs = page.getByRole('navigation', { name: 'Navigation principale' }).getByRole('link');
+  await expect(tabs).toHaveText([/Explorer/, /Carte/, /Passeport/, /Moi/]);
+  await expect(tabs.and(page.locator('[aria-current="page"]'))).toHaveText(/Passeport/);
+  await expect(page.locator('.app-footer.compact')).toBeVisible(); // pied compact du passeport, comme pour un membre
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
+  // « Créer mon passeport » mène à la connexion, retour au passeport.
+  await page.getByRole('link', { name: 'Créer mon passeport' }).click();
   await expect(page).toHaveURL(/\/fr\/connexion\/\?next=%2Ffr%2Fpassport%2F/);
   await expectAppChrome(page);
-  await expect(page.getByRole('navigation', { name: 'Navigation principale' }).getByRole('link')).toHaveText([/Explorer/, /Carte/, /Passeport/, /Moi/]);
 });
 
 // Écrans connectés : session locale du compte de test dans PASSPORT_COOKIE (comme passport-entries.spec.ts).

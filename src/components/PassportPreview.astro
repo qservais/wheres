@@ -1,0 +1,62 @@
+---
+// Le passeport montré à un invité (onglet Passeport sans compte) : une page d'exemple faite des visuels du kit
+// (timbre de ville, stickers de quartier et de récompense), les trois étapes, puis la création du passeport.
+// Aucun chiffre d'exemple : rien qui ressemble à une vraie progression.
+import HowItWorks from './HowItWorks.astro';
+import Icon from './Icon.astro';
+import { stampFor } from '../lib/city-stamps';
+import { DISTRICT_ART, stickerById, stickerSrc, type StickerId } from '../lib/stickers';
+
+interface Props { lang: string }
+const { lang } = Astro.props;
+const stamp = stampFor('liege');
+const kit = (ids: StickerId[]) => ids.map((id) => stickerSrc(stickerById(id)));
+const quartiers = [...kit(['outremeuse', 'hors-chateau', 'centre-liege']), DISTRICT_ART['quartier:liege:guillemins']];
+const stickers = kit(['first-sip', 'premier-tampon', 'specialite', 'tour-liege']);
+---
+<div class="ppv wrap">
+  <header>
+    <h1>Ton passeport café</h1>
+    <p class="lede">Un tampon par café visité, des stickers à collectionner quartier par quartier. Voici à quoi il ressemble.</p>
+  </header>
+  <figure class="sample" data-passport-sample>
+    <figcaption>Passeport d’exemple</figcaption>
+    <div class="s-city">
+      <img src={stamp.file} alt="" width={stamp.width} height={stamp.height} />
+      <p><span class="s-k">Ma ville</span><span class="display">Liège</span></p>
+    </div>
+    <p class="s-k">Mes quartiers</p>
+    <ul>{quartiers.map((src) => <li><img src={src} alt="" width="512" height="512" /></li>)}</ul>
+    <p class="s-k">Mes stickers</p>
+    <ul>{stickers.map((src) => <li><img src={src} alt="" width="512" height="512" loading="lazy" /></li>)}</ul>
+  </figure>
+</div>
+<HowItWorks>
+  <div class="ppv-go">
+    <a class="btn btn-cta" href={`/${lang}/connexion/?next=${encodeURIComponent(`/${lang}/passport/`)}`}><Icon name="passport" size={20} />Créer mon passeport</a>
+    <p>Gratuit, sans mot de passe à retenir.</p>
+  </div>
+</HowItWorks>
+
+<style>
+  .ppv { display: grid; gap: var(--s-5); padding-top: var(--s-5); }
+  .ppv h1 { font-size: var(--fs-xl); }
+  .lede { margin: var(--s-3) 0 0; max-width: 38ch; }
+  /* Une page du passeport : papier clair posé de travers, révélé par le masque (bord net, jamais un fondu). */
+  .sample { position: relative; display: grid; gap: var(--s-3); margin: 0; padding: var(--s-5) var(--s-4) var(--s-4); border: var(--rule); background: var(--paper-hi); rotate: -1deg; animation: unveil .7s var(--ease-out) both; }
+  .sample figcaption { position: absolute; top: 0; right: var(--s-4); translate: 0 -50%; padding: var(--s-1) var(--s-3); background: var(--ink); color: var(--paper); font: 800 var(--fs-xs)/1.2 var(--font-ui); letter-spacing: .08em; text-transform: uppercase; }
+  .s-city { display: grid; grid-template-columns: minmax(0, 9rem) minmax(0, 1fr); gap: var(--s-4); align-items: center; padding-bottom: var(--s-3); border-bottom: var(--rule); }
+  .s-city img { width: 100%; height: auto; rotate: -3deg; }
+  .s-city p { display: grid; gap: var(--s-1); margin: 0; }
+  .s-city .display { font-size: var(--fs-xl); }
+  .s-k { margin: 0; font: 800 var(--fs-xs)/1.2 var(--font-ui); letter-spacing: .08em; text-transform: uppercase; }
+  .sample ul { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--s-3); }
+  .sample li img { width: 100%; height: auto; rotate: -4deg; }
+  .sample li:nth-child(even) img { rotate: 5deg; translate: 0 4px; }
+  .ppv-go { display: grid; gap: var(--s-2); justify-items: start; }
+  .ppv-go .btn { width: min(100%, 24rem); }
+  .ppv-go p { margin: 0; font-size: var(--fs-sm); }
+  @media (min-width: 64rem) {
+    .ppv { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--s-7); align-items: center; padding-top: var(--s-7); }
+  }
+</style>

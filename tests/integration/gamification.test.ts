@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { and, eq, gte } from 'drizzle-orm';
 import type { Db } from '../../src/db/client';
 import * as s from '../../src/db/schema';
-import { evaluateBadges } from '../../src/domain/badges';
+import { evaluateBadges, FIRST_STAMP_BADGES, FIRST_STAMP_WOFFEES } from '../../src/domain/badges';
 import { addPastVisits, addVisit, deleteVisit } from '../../src/domain/collection';
 import { leaderboard, monthStart, ProfileError, publicProfile, rankOf, updateProfile, validateHandle } from '../../src/domain/leaderboard';
 import { anonVoter, toggleLike } from '../../src/domain/likes';
@@ -51,6 +51,12 @@ describe('woffees des visites', () => {
     expect((await addVisit(db, 'u1', { cafeId: 'k1', visitedOn: '2026-12-02', position: at(1) })).woffees).toBe(R.repeatConfirmedVisit);
     expect((await addVisit(db, 'u1', { cafeId: 'k2', visitedOn: '2026-12-02' })).woffees).toBe(R.declaredVisit);
     expect(await balance(db, 'u1')).toBe(45);
+  });
+
+  it('premier tampon confirmé : la visite et ses deux stickers font le chiffre annoncé sur l’accueil', async () => {
+    await addVisit(db, 'u1', { cafeId: 'k1', visitedOn: '2026-12-01', position: at(1) });
+    expect((await evaluateBadges(db, 'u1')).newly).toEqual(expect.arrayContaining([...FIRST_STAMP_BADGES]));
+    expect(await balance(db, 'u1')).toBe(FIRST_STAMP_WOFFEES);
   });
 
   it('pas de double gain le même jour ; une déclarée confirmée ensuite reçoit la différence', async () => {

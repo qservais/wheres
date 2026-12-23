@@ -1,0 +1,59 @@
+---
+// « Comment ça marche » : le jeu en trois étapes, illustrées par de vrais stickers du kit, puis ce que rapporte le premier tampon.
+// Rien ici ne dépend du visiteur : l'accueil d'un invité reste en cache public. Le slot reçoit l'action de la page.
+import { env } from 'cloudflare:workers';
+import Icon from './Icon.astro';
+import SectionLabel from './SectionLabel.astro';
+import { getDb } from '../db/client';
+import { FIRST_STAMP_WOFFEES } from '../domain/badges';
+import { activeOffers } from '../domain/shop';
+import { stickerById, stickerSrc, type StickerId } from '../lib/stickers';
+
+// Offre la moins chère (activeOffers trie par coût), seulement si le premier tampon suffit à l'échanger.
+const [cheapest] = await activeOffers(getDb(env)).limit(1);
+const offer = cheapest && cheapest.cost <= FIRST_STAMP_WOFFEES ? cheapest : null;
+const steps: { sticker: StickerId; title: string; text: string }[] = [
+  { sticker: 'pepites', title: 'Trouve un café', text: 'Dans le guide, sur la carte ou autour de toi.' },
+  { sticker: 'tamponne', title: 'Passe au comptoir', text: 'Sur place, scanne le QR du café et confirme ta visite : ton passeport est tamponné.' },
+  { sticker: 'first-sip', title: 'Gagne des stickers', text: 'Chaque tampon rapporte des stickers et des woffees, les points de la maison, à échanger à la boutique.' },
+];
+---
+<section class="how wrap" aria-labelledby="how-title">
+  <SectionLabel id="how-title" class="unveil" text="Comment ça marche" />
+  <ol class="steps">
+    {steps.map((s) => (
+      <li>
+        <img class="reveal-img" src={stickerSrc(stickerById(s.sticker))} alt="" width="512" height="512" loading="lazy" decoding="async" />
+        <div>
+          <h3>{s.title}</h3>
+          <p>{s.text}</p>
+        </div>
+      </li>
+    ))}
+  </ol>
+  <p class="gain" data-first-stamp={FIRST_STAMP_WOFFEES}>
+    <span class="chip-woffee"><Icon name="bean" size={16} />{FIRST_STAMP_WOFFEES}</span>
+    <span>Ton premier tampon confirmé sur place rapporte {FIRST_STAMP_WOFFEES}&nbsp;woffees.{offer && <> De quoi échanger en ce moment&nbsp;: <strong>{offer.title}</strong>, chez {offer.cafeName}.</>}</span>
+  </p>
+  <slot />
+</section>
+
+<style>
+  .how { display: grid; gap: var(--s-5); margin-top: var(--s-7); }
+  .how :global(h2) { font-size: var(--fs-xl); }
+  .steps { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--s-4); counter-reset: step; }
+  .steps li { display: grid; grid-template-columns: 5.5rem minmax(0, 1fr); gap: var(--s-4); align-items: center; counter-increment: step; }
+  .steps img { width: 100%; height: auto; rotate: -5deg; }
+  .steps li:nth-child(even) img { rotate: 4deg; }
+  .steps h3 { font-size: var(--fs-ml); }
+  .steps h3::before { content: counter(step) '. '; }
+  .steps p { margin: var(--s-1) 0 0; font-size: var(--fs-sm); }
+  .gain { display: flex; align-items: flex-start; gap: var(--s-3); margin: 0; padding: var(--s-3) var(--s-4); border: var(--rule); background: var(--paper-hi); font-size: var(--fs-sm); }
+  .gain .chip-woffee { flex: none; }
+  @media (min-width: 48rem) {
+    .steps { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--s-5); }
+    .steps li { grid-template-columns: minmax(0, 1fr); align-items: start; align-content: start; }
+    .steps img { width: 9rem; }
+    .gain { align-items: center; justify-self: start; }
+  }
+</style>

@@ -10,6 +10,7 @@ import PassportStats from '../../components/PassportStats.astro';
 import StatusChip from '../../components/StatusChip.astro';
 import { loginUrl } from '../../auth/guards';
 import { getDb } from '../../db/client';
+import { FIRST_STAMP_WOFFEES } from '../../domain/badges';
 import { businessManagers, user as users } from '../../db/schema';
 import { listFavorites } from '../../domain/collection';
 import { loadPassport, plural } from '../../domain/passport';
@@ -39,9 +40,9 @@ const dayLabel = (d: string, month: boolean) => new Date(`${d}T12:00:00Z`).toLoc
 {!me || !pp ? (
   <Base lang={lang} title="Moi" description="Ton espace Where's Coffee?." canonical={canonical} noindex>
     <div class="acct wrap guest">
-      <img src="/brand/mascots/12-welcome.svg" alt="" width="200" height="200" />
-      <h1>Ton carnet t’attend</h1>
-      <p class="lede">Connecte-toi pour garder tes adresses à visiter, consigner tes visites, coller tes stickers et gagner des woffees. Pas de mot de passe à retenir.</p>
+      <span class="welcome"><img src="/brand/mascots/12-welcome.svg" alt="" width="256" height="256" /><span>Bienvenue&nbsp;!</span></span>
+      <h1>Ton passeport t’attend</h1>
+      <p class="lede">Connecte-toi pour garder tes adresses à visiter, tamponner tes visites au comptoir, gagner des stickers et des woffees, les points de la maison. Ton premier tampon confirmé sur place en rapporte {FIRST_STAMP_WOFFEES}. Pas de mot de passe à retenir.</p>
       <a class="btn btn-ink" href={loginUrl(Astro.url)}>Se connecter</a>
       <div>
         <ActionRow icon="explore" title="Explorer les cafés" desc="Le guide reste ouvert sans compte" href={u('explore/')} />
@@ -126,7 +127,6 @@ const dayLabel = (d: string, month: boolean) => new Date(`${d}T12:00:00Z`).toLoc
 
 <style>
   .guest { justify-items: start; }
-  .guest img { width: 160px; height: auto; }
   .guest h1 { margin: 0; }
   .guest .btn { width: auto; padding-inline: var(--s-6); }
   .guest > div { width: 100%; }

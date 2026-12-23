@@ -1,0 +1,44 @@
+---
+// Bandeau de reprise sur l'accueil d'un membre : où il en est dans la ville, l'objectif à portée de main, le scanner.
+// Lecture seule et légère : pas de loadPassport (une dizaine de requêtes), aucune attribution ({ award: false }).
+// shortcut: la ville affichée est celle de l'accueil (une seule ville publiée) ; avec plusieurs villes, prendre la dernière explorée comme loadPassport.
+import { env } from 'cloudflare:workers';
+import Icon from './Icon.astro';
+import Progress from './Progress.astro';
+import { getDb } from '../db/client';
+import { evaluateBadges, FIRST_STAMP_WOFFEES } from '../domain/badges';
+import { cityProgress } from '../domain/collection';
+import { reachHref, stickerName, withinReach } from '../lib/sticker-collection';
+
+interface City { slug: string; nameFr: string; countrySlug: string }
+interface Props { lang: string; userId: string; city: City; cities: City[] }
+const { lang, userId, city, cities } = Astro.props;
+const db = getDb(env);
+const [{ awarded, progress, info }, done] = await Promise.all([
+  evaluateBadges(db, userId, new Date(), { award: false }),
+  cityProgress(db, userId, city.slug),
+]);
+const reach = withinReach(progress, info, new Set(awarded), new Set(cities.map((c) => c.slug)));
+const link = reach && reachHref(reach.id, info[reach.id], lang, new Map(cities.map((c) => [c.slug, c.countrySlug])));
+---
+<div class="resume" data-resume>
+  {done && <Progress label={city.nameFr} value={done.visited} max={done.total} />}
+  {reach && link ? (
+    <a class="rs-reach" href={link.href} data-reach-id={reach.id}>
+      <span><span class="rs-k">À portée de main</span>{stickerName(info[reach.id])} · {reach.p.current}/{reach.p.target}</span>
+      <Icon name="arrow-right" size={20} />
+    </a>
+  ) : !done?.visited && (
+    <p class="rs-first">Ton premier tampon confirmé sur place rapporte {FIRST_STAMP_WOFFEES}&nbsp;woffees.</p>
+  )}
+  <button type="button" class="btn" data-scan-open><Icon name="qr" size={20} />Scanner un tampon</button>
+</div>
+
+<style>
+  .resume { display: grid; gap: var(--s-2); margin-block: var(--s-3); padding: var(--s-3); border: var(--rule); background: var(--paper-hi); }
+  .rs-reach { display: flex; align-items: center; justify-content: space-between; gap: var(--s-3); min-height: var(--tap); font-size: var(--fs-sm); font-weight: 700; text-decoration: none; }
+  .rs-reach:hover { text-decoration: underline; }
+  .rs-k { display: block; font: 800 var(--fs-xs)/1.3 var(--font-ui); letter-spacing: .08em; text-transform: uppercase; }
+  .rs-first { margin: 0; font-size: var(--fs-sm); }
+  .btn { min-height: 48px; font-size: var(--fs-sm); }
+</style>
