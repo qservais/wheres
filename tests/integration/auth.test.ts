@@ -4,6 +4,7 @@ import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { callAuth, getAuth, safeNext } from '../../src/auth/auth';
 import { HttpError, requireCafeManager, requireRole, requireUser } from '../../src/auth/guards';
 import { getDb } from '../../src/db/client';
+import { onRequest } from '../../src/middleware';
 import * as s from '../../src/db/schema';
 import { NOW, seedUser, seedWorld } from '../helpers/fixtures';
 
@@ -26,8 +27,10 @@ async function requestLink(email: string, ip: string, extra: object = {}) {
   return callAuth(env, req, '/sign-in/magic-link', { email, callbackURL: '/fr/passport/', errorCallbackURL: '/fr/connexion/?erreur=lien', ...extra });
 }
 const lastToken = async (email: string) => new URL(sent.get(email)!).searchParams.get('token')!;
-const verify = (token: string) => getAuth(env, ORIGIN).handler(new Request(
+// Sans IP, toutes les vérifications partagent un seul compteur (5/min) : les tests de session passent la leur.
+const verify = (token: string, ip?: string) => getAuth(env, ORIGIN).handler(new Request(
   `${ORIGIN}/api/auth/magic-link/verify?token=${token}&callbackURL=%2Ffr%2Fpassport%2F&errorCallbackURL=%2Ffr%2Fconnexion%2F%3Ferreur%3Dlien`,
+  { headers: ip ? { 'cf-connecting-ip': ip } : {} },
 ));
 
 describe('gardes', () => {
@@ -98,5 +101,78 @@ describe('lien magique', () => {
     await verify(await lastToken('x@example.com'));
     const u = await getDb(env).query.user.findFirst({ where: (t, { eq }) => eq(t.email, 'x@example.com') });
     expect(u?.role).toBe('user');
+  });
+});
+
+describe('session (middleware)', () => {
+  const DAY = 86_400_000;
+  const COOKIE = '__Secure-better-auth.session_token';
+  const PUBLIC = 'public, s-maxage=300';
+  // Une page publique rendue derrière le middleware, comme en prod.
+  const page = (cookie?: string, locals = {} as App.Locals) => onRequest({
+    url: new URL(`${ORIGIN}/fr/`), request: new Request(`${ORIGIN}/fr/`, { headers: cookie ? { cookie } : {} }), locals, cookies: { get: () => undefined, set: () => {} },
+  } as never, async () => new Response('ok', { headers: { 'cache-control': PUBLIC } })) as Promise<Response>;
+  async function signIn(email: string, ip: string) {
+    await requestLink(email, ip);
+    const set = (await verify(await lastToken(email), ip)).headers.getSetCookie().find((c) => c.startsWith(`${COOKIE}=`))!;
+    return set.split(';')[0];
+  }
+  const age = (email: string, created: number, expires: number) => env.DB.prepare('UPDATE session SET created_at = ?1, updated_at = ?1, expires_at = ?2 WHERE user_id = (SELECT id FROM user WHERE email = ?3)')
+    .bind(created, expires, email).run();
+  const expiry = async (email: string) => (await env.DB.prepare('SELECT expires_at e FROM session WHERE user_id = (SELECT id FROM user WHERE email = ?)').bind(email).first<{ e: number }>())!.e;
+
+  it('invité sans cookie : aucune lecture de session, la page reste en cache public', async () => {
+    const res = await page();
+    expect(res.headers.get('cache-control')).toBe(PUBLIC);
+    expect(res.headers.getSetCookie()).toEqual([]);
+  });
+
+  it('session du jour : pas de nouveau cookie, réponse privée', async () => {
+    const res = await page(await signIn('frais@example.com', '10.0.1.1'));
+    expect(res.headers.getSetCookie()).toEqual([]);
+    expect(res.headers.get('cache-control')).toBe('private, no-store');
+  });
+
+  it('session vieillie de deux jours : le cookie est renvoyé pour 30 jours, jamais dans une réponse publique', async () => {
+    const cookie = await signIn('habitue@example.com', '10.0.1.2');
+    await age('habitue@example.com', Date.now() - 2 * DAY, Date.now() + 28 * DAY);
+    const res = await page(cookie);
+    const set = res.headers.getSetCookie();
+    expect(set).toHaveLength(1);
+    expect(set[0].split(';')[0]).toBe(cookie); // même nom, même jeton : seule l'échéance bouge
+    expect(set[0]).toMatch(/Max-Age=2592000/);
+    for (const attr of [/Path=\//, /HttpOnly/i, /Secure/i, /SameSite=Lax/i]) expect(set[0]).toMatch(attr);
+    expect(res.headers.get('cache-control')).toBe('private, no-store');
+    expect(Math.abs(await expiry('habitue@example.com') - Date.now() - 30 * DAY)).toBeLessThan(60_000);
+  });
+
+  it('session ouverte avant le passage à 30 jours (échéance à 7 jours) : toujours valable, prolongée à la visite suivante', async () => {
+    const cookie = await signIn('ancien@example.com', '10.0.1.3');
+    await age('ancien@example.com', Date.now() - 3 * DAY, Date.now() + 4 * DAY);
+    const locals = {} as App.Locals;
+    const res = await page(cookie, locals);
+    expect(locals.user?.email).toBe('ancien@example.com');
+    expect(res.headers.getSetCookie()[0].split(';')[0]).toBe(cookie);
+    expect(await expiry('ancien@example.com')).toBeGreaterThan(Date.now() + 29 * DAY);
+  });
+
+  it('cookie périmé : effacé, réponse privée, membre traité comme invité', async () => {
+    const cookie = await signIn('parti@example.com', '10.0.1.4');
+    await env.DB.prepare("DELETE FROM session WHERE user_id = (SELECT id FROM user WHERE email = 'parti@example.com')").run();
+    const res = await page(cookie);
+    expect(res.headers.getSetCookie().some((c) => c.startsWith(`${COOKIE}=;`) && /Max-Age=0/i.test(c))).toBe(true);
+    expect(res.headers.get('cache-control')).toBe('private, no-store');
+  });
+
+  it('panne de lecture de session : journalisée sans le cookie, la page est servie en invité', async () => {
+    const cookie = await signIn('panne@example.com', '10.0.1.5');
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const broken = vi.spyOn(getAuth(env, ORIGIN).api, 'getSession').mockRejectedValueOnce(new Error('D1 indisponible'));
+    const res = await page(cookie);
+    broken.mockRestore();
+    expect(res.status).toBe(200);
+    expect(log.mock.calls.some((c) => String(c[0]).includes('lecture de session impossible'))).toBe(true);
+    expect(JSON.stringify(log.mock.calls)).not.toContain(cookie.split('=')[1]);
+    log.mockRestore();
   });
 });

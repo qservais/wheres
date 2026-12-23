@@ -53,6 +53,8 @@ function build(env: AuthEnv, baseURL: string) {
       },
     },
     socialProviders: google,
+    // 30 jours sans visite avant de redemander une connexion ; chaque jour d'usage repousse l'échéance (src/middleware.ts relaie le cookie).
+    session: { expiresIn: 30 * 24 * 60 * 60 },
     plugins: [
       magicLink({
         expiresIn: MAGIC_LINK_TTL_S,
