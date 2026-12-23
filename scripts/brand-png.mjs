@@ -2,7 +2,7 @@
 // Les images de partage (og-default.png, og/*.png) viennent de scripts/og-images.ts.
 // Usage : node scripts/brand-png.mjs
 import sharp from 'sharp';
-import { readFileSync } from 'node:fs';
+import { mkdirSync, readdirSync, readFileSync } from 'node:fs';
 
 const dir = new URL('../public/brand/', import.meta.url);
 const svg = (f) => readFileSync(new URL(`logos/${f}`, dir));
@@ -28,5 +28,23 @@ await sharp(readFileSync(new URL('maps/liege-landscape.svg', dir)), { density: 1
 
 // E-mails : logo horizontal en PNG (les clients mail ne lisent pas le SVG), 2× pour un affichage à 240 × 40.
 await sharp(svg('logo-horizontal.svg'), { density: 216 }).resize({ width: 480 }).png().toFile(out('logo-email.png'));
+
+// Stickers pour l'iPhone (widget et iMessage, src/lib/stickers.ts stickerPng) : 408 × 408, moins de 500 Ko (limite d'Apple).
+for (const sub of ['', 'quartiers/', 'partenaires/']) {
+  mkdirSync(new URL(`stickers/png/${sub}`, dir), { recursive: true });
+  for (const f of readdirSync(new URL(`stickers/${sub}`, dir)).filter((x) => x.endsWith('.svg'))) {
+    await sharp(readFileSync(new URL(`stickers/${sub}${f}`, dir)), { density: 144 }).resize(408, 408, { fit: 'contain', background: '#0000' }).png({ palette: true }).toFile(out(`stickers/png/${sub}${f.replace('.svg', '.png')}`));
+  }
+}
+
+// Icônes de l'extension iMessage, à partir de l'icône de l'app : carrées, et 4:3 sur le même aplat.
+const ios = new URL('../mobile/ios/App/', import.meta.url);
+const set = new URL('Stickers/Assets.xcassets/iMessage%20App%20Icon.stickersiconset/', ios);
+const appIcon = readFileSync(new URL('App/Assets.xcassets/AppIcon.appiconset/AppIcon-512@2x.png', ios));
+const [r, g, b] = await sharp(appIcon).extract({ left: 0, top: 0, width: 1, height: 1 }).removeAlpha().raw().toBuffer();
+for (const { filename, size, scale } of JSON.parse(readFileSync(new URL('Contents.json', set))).images) {
+  const [w, h] = size.split('x').map((n) => Math.round(parseFloat(n) * parseInt(scale)));
+  await sharp(appIcon).resize(w, h, { fit: 'contain', background: { r, g, b } }).flatten({ background: { r, g, b } }).png().toFile(new URL(filename, set).pathname.replaceAll('%20', ' '));
+}
 
 console.log('PNG de marque régénérés dans public/brand/');

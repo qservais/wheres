@@ -14,7 +14,7 @@ SIGN-IN
 Browsing the guide and the map needs no account. An account is only needed for the passport.
 Sign-in is passwordless: Sign in with Apple, Google, or a 6-digit code sent by email (valid 10 minutes).
 Demo account: DEMO_EMAIL, code DEMO_CODE. Open the "Moi" tab, tap "Se connecter", enter the address, then the code. This account already has visits, stickers and woffees.
-You can also use any address of your own: the account is created on first sign-in.
+Any other address creates a new account.
 
 ACCOUNT DELETION
 "Moi" tab > gear icon "Paramètres" > "Données & compte" > "Supprimer mon compte" > tick the box > "Supprimer définitivement". The account and all its data are deleted immediately. If the last sign-in is over 24 hours old, a new code is asked first.
@@ -25,6 +25,7 @@ NATIVE FEATURES
 - Optional weekly local notification (weekend reminder), off by default, switched on in Moi > Paramètres. No push notifications.
 - "Arrête-toi pour un café" (same screen, off by default): local notification within 150 m of a listed café. iOS monitors the regions (UNLocationNotificationTrigger, "While Using"); no background location mode.
 - Widget (home and lock screen): nearest café open right now, computed on the device; a tap opens it.
+- "Mes stickers" widget and iMessage stickers: only the stickers the member earned.
 - Offline screen with retry, share sheet, universal links.
 
 PERMISSIONS

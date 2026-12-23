@@ -14,6 +14,7 @@ final class AppViewController: CAPBridgeViewController {
     override func capacitorDidLoad() {
         bridge?.registerPluginInstance(NearbyPlugin())
         bridge?.registerPluginInstance(SignInPlugin())
+        bridge?.registerPluginInstance(StickersPlugin())
         webView?.allowsBackForwardNavigationGestures = true
     }
 }

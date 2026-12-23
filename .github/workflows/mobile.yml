@@ -161,7 +161,7 @@ jobs:
             -destination 'generic/platform=iOS Simulator' \
             -derivedDataPath "$RUNNER_TEMP/dd" \
             CODE_SIGNING_ALLOWED=NO build
-          test -d "$RUNNER_TEMP/dd/Build/Products/Debug-iphonesimulator/App.app/PlugIns/CafeWidget.appex"
+          for x in CafeWidget CafeStickers; do test -d "$RUNNER_TEMP/dd/Build/Products/Debug-iphonesimulator/App.app/PlugIns/$x.appex"; done
           ditto -c -k --keepParent "$RUNNER_TEMP/dd/Build/Products/Debug-iphonesimulator/App.app" "$RUNNER_TEMP/wheres-coffee-simulateur.zip"
       - uses: actions/upload-artifact@v7
         with:
@@ -212,8 +212,10 @@ jobs:
             -derivedDataPath "$RUNNER_TEMP/dd" -archivePath "$RUNNER_TEMP/App.xcarchive" \
             CODE_SIGNING_ALLOWED=NO CURRENT_PROJECT_VERSION="$GITHUB_RUN_NUMBER" archive
           APP="$RUNNER_TEMP/App.xcarchive/Products/Applications/App.app"
-          codesign --force --sign - "$APP/PlugIns/CafeWidget.appex"
-          codesign --force --sign - --entitlements App/App.entitlements "$APP"
+          # Hors d'Xcode, personne ne remplace le préfixe d'équipe dans les droits.
+          for f in App/App Shared/Extension; do sed "s/\$(AppIdentifierPrefix)/$APPLE_TEAM_ID./" "$f.entitlements" > "$RUNNER_TEMP/$(basename "$f").entitlements"; done
+          for x in CafeWidget CafeStickers; do codesign --force --sign - --entitlements "$RUNNER_TEMP/Extension.entitlements" "$APP/PlugIns/$x.appex"; done
+          codesign --force --sign - --entitlements "$RUNNER_TEMP/App.entitlements" "$APP"
           plutil -replace teamID -string "$APPLE_TEAM_ID" ExportOptions.plist
           xcodebuild -exportArchive -archivePath "$RUNNER_TEMP/App.xcarchive" \
             -exportOptionsPlist ExportOptions.plist -exportPath "$RUNNER_TEMP/export" \

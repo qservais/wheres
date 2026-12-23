@@ -359,3 +359,33 @@ describe('position par la coque iPhone', () => {
     expect('geolocation' in navigator).toBe(false);
   });
 });
+
+describe('collection donnée à l’iPhone', () => {
+  const visit = async (pathname: string, stored: Record<string, string> = {}) => {
+    const saved: unknown[] = [];
+    fakeCapacitor();
+    (globalThis as any).Capacitor.Plugins.Stickers = { save: (a: unknown) => { saved.push(a); return Promise.resolve(); } };
+    fakePage('ios');
+    fakeStorage();
+    const session = new Map(Object.entries(stored));
+    vi.stubGlobal('sessionStorage', { getItem: (k: string) => session.get(k) ?? null, setItem: (k: string, v: string) => session.set(k, v), removeItem: (k: string) => session.delete(k) });
+    vi.stubGlobal('location', { ...globalThis.location, pathname, href: `https://wheres.coffee${pathname}`, origin: 'https://wheres.coffee' });
+    vi.stubGlobal('fetch', async () => new Response('{"total":1}'));
+    initNative();
+    await new Promise((r) => setTimeout(r));
+    return { saved, session };
+  };
+  const done = { 'wc:stickers-synced': '1' };
+  it('à l’ouverture puis sur le passeport, pas à chaque page', async () => {
+    expect((await visit('/fr/')).saved).toEqual([{ json: '{"total":1}' }]);
+    expect((await visit('/fr/explore/', done)).saved).toEqual([]);
+    expect((await visit('/fr/passport/', done)).saved).toHaveLength(1);
+  });
+  it('connexion et déconnexion : la page suivante resynchronise', async () => {
+    for (const p of ['/fr/connexion/', '/fr/profil/parametres/']) {
+      const { saved, session } = await visit(p, done);
+      expect(saved).toEqual([]);
+      expect(session.size).toBe(0);
+    }
+  });
+});
