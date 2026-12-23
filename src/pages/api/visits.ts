@@ -9,8 +9,10 @@ import { evaluateSecrets } from '../../domain/secret-stickers';
 import { loadQuest } from '../../domain/quests';
 import { loadStreak } from '../../domain/streak';
 import { type TicketStatus, visitTicket } from '../../domain/ticket';
-import { addVisit, NOTE_MAX, NotFoundError, type Position, sniffPhoto, storeVisitPhoto } from '../../domain/collection';
+import { rateLimiter, tooMany } from '../../lib/voter';
+import { addVisit, isPosition, NOTE_MAX, NotFoundError, type Position, sniffPhoto, storeVisitPhoto } from '../../domain/collection';
 
+const limited = rateLimiter(20);
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
 const num = (v: FormDataEntryValue | null) => (v === null || v === '' ? NaN : Number(v));
 
@@ -21,6 +23,7 @@ const num = (v: FormDataEntryValue | null) => (v === null || v === '' ? NaN : Nu
  */
 export const POST: APIRoute = async (ctx) => {
   const user = requireUser(ctx);
+  if (limited(user.id)) return tooMany();
   const form = await ctx.request.formData().catch(() => null);
   if (!form) return new Response('Formulaire invalide', { status: 400 });
 
@@ -44,7 +47,9 @@ export const POST: APIRoute = async (ctx) => {
   }
 
   const lat = num(form.get('lat')), lon = num(form.get('lon')), accuracy = num(form.get('accuracy'));
-  const position: Position | null = [lat, lon, accuracy].every(Number.isFinite) ? { lat, lon, accuracy } : null;
+  const read: Position | null = isPosition({ lat, lon, accuracy }) ? { lat, lon, accuracy } : null;
+  // Un tampon constate un passage du jour : la position d'aujourd'hui ne prouve rien pour une autre date.
+  const position = visitedOn === today ? read : null;
 
   const from = new Date();
   let visit;
@@ -55,6 +60,7 @@ export const POST: APIRoute = async (ctx) => {
     if (e instanceof NotFoundError) return new Response('Café introuvable', { status: 404 });
     throw e;
   }
+  if (visit.replacedPhoto) await env.MEDIA.delete(visit.replacedPhoto).catch(() => {}); // au pire un fichier privé orphelin, jamais une visite refusée
   const badges = await evaluateBadges(db, user.id);
   const crown = visit.confirmation === 'confirmed' ? await awardCrown(db, cafeId) : null;
   // Secrets : seules les visites confirmées comptent ; le Jackpot est déjà évalué par evaluateBadges. Nombre seul, jamais les noms.
@@ -66,7 +72,7 @@ export const POST: APIRoute = async (ctx) => {
   // woffees = gagnés par cette requête (visite + badges + couronne du comptoir + primes de série et de quête) ; confirmed = compte au classement.
   const woffees = visit.woffees + badges.woffees + (crown?.userId === user.id ? crown.woffees : 0) + streak.woffees + (quest?.woffees ?? 0);
   // Ticket de tampon : relu dans le journal des woffees, borné par le début et la fin de cette requête.
-  const status: TicketStatus = confirmed ? 'confirmed' : position ? 'far' : 'declared';
+  const status: TicketStatus = confirmed ? 'confirmed' : read && (!position || visit.cafeStatus === 'closed') ? 'past' : position ? 'far' : 'declared';
   const to = new Date();
   if (ctx.request.headers.get('accept')?.includes('application/json')) {
     return Response.json({

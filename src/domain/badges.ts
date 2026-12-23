@@ -3,7 +3,7 @@ import { and, count, countDistinct, eq, inArray, type SQL } from 'drizzle-orm';
 import { chunks, type Db } from '../db/client';
 import { cafes, cities, collectionItems, collections, reviews, userBadges, visits } from '../db/schema';
 import { fold } from './cafes';
-import { credit, WOFFEE_RULES } from './woffees';
+import { creditMany, WOFFEE_RULES } from './woffees';
 import { evaluateSecrets } from './secret-stickers';
 
 /**
@@ -101,15 +101,14 @@ export function cityTiers(n: number): { kind: (typeof CITY_TIERS)[number]; targe
   return out;
 }
 
+/** Cafés de la version courante des sélections demandées, regroupés par sélection : une seule lecture. */
 async function currentItems(db: Db, where: SQL | undefined) {
-  const cols = await db.select({ id: collections.id, version: collections.version, citySlug: cities.slug, cityName: cities.nameFr })
-    .from(collections).leftJoin(cities, eq(cities.id, collections.cityId)).where(where);
-  return Promise.all(cols.map(async (c) => ({
-    citySlug: c.citySlug,
-    cityName: c.cityName,
-    cafeIds: (await db.select({ cafeId: collectionItems.cafeId }).from(collectionItems)
-      .where(and(eq(collectionItems.collectionId, c.id), eq(collectionItems.version, c.version)))).map((r) => r.cafeId),
-  })));
+  const rows = await db.select({ col: collections.id, citySlug: cities.slug, cityName: cities.nameFr, id: cafes.id, quartier: cafes.quartier, tags: cafes.tags })
+    .from(collections)
+    .innerJoin(collectionItems, and(eq(collectionItems.collectionId, collections.id), eq(collectionItems.version, collections.version)))
+    .innerJoin(cafes, eq(cafes.id, collectionItems.cafeId))
+    .leftJoin(cities, eq(cities.id, collections.cityId)).where(where);
+  return Object.values(Object.groupBy(rows, (r) => r.col)).map((g) => ({ citySlug: g![0].citySlug, cityName: g![0].cityName, cafeIds: g!.map((r) => r.id), rows: g! }));
 }
 
 const isWeekend = (day: string) => [0, 6].includes(new Date(`${day}T12:00:00Z`).getUTCDay()); // visited_on : jour civil de Bruxelles
@@ -117,10 +116,7 @@ const distinct = <T>(xs: T[]) => new Set(xs).size;
 
 /** Lectures du guide communes à tous les membres : sélections de référence avec leurs cafés, pépites, compteurs. */
 export const loadGuide = (db: Db) => Promise.all([
-  currentItems(db, eq(collections.kind, 'city_reference')).then((refs) => Promise.all(refs.map(async (ref) => ({
-    ...ref,
-    rows: ref.citySlug ? (await Promise.all(chunks(ref.cafeIds).map((part) => db.select({ id: cafes.id, quartier: cafes.quartier, tags: cafes.tags }).from(cafes).where(inArray(cafes.id, part))))).flat() : [],
-  })))),
+  currentItems(db, eq(collections.kind, 'city_reference')),
   currentItems(db, and(eq(collections.kind, 'editorial'), eq(collections.slug, HIDDEN_GEMS_SLUG))),
   db.select({ cities: countDistinct(cafes.cityId), cafes: count() }).from(cafes).innerJoin(cities, eq(cities.id, cafes.cityId))
     .where(and(inArray(cafes.status, ['published', 'temp_closed']), eq(cities.status, 'published'))).get(),
@@ -220,19 +216,21 @@ export async function evaluateBadges(db: Db, userId: string, now = new Date(), {
   add('hidden-gems', { current: gems ? inSet(gems.cafeIds) : 0, target: B['hidden-gems'].target }, { ...B['hidden-gems'], ...out((gems?.cafeIds.length ?? 0) < B['hidden-gems'].target) });
 
   const eligible = Object.entries(progress).filter(([, p]) => p.target > 0 && p.current >= p.target).map(([id]) => id);
-  const newly = eligible.filter((id) => !before.has(id));
-  let woffees = 0;
-  if (!award) return { awarded: [...before], newly: [], progress, info, woffees };
-  if (newly.length) {
-    for (const part of chunks(newly, 25)) { // 4 paramètres par ligne
-      await db.insert(userBadges)
-        .values(part.map((badgeId) => ({ userId, badgeId, ruleVersion: BADGE_RULES.version, awardedAt: now })))
-        .onConflictDoNothing();
-    }
-    for (const id of newly) if (!BADGE_RULES.noWoffees.includes(id)) woffees += await credit(db, userId, WOFFEE_RULES.badge, 'badge', id);
-    if (newly.length >= 2) await evaluateSecrets(db, userId, now); // Jackpot ! : plusieurs classiques d'un même événement
-  }
-  return { awarded: [...before, ...newly], newly, progress, info, woffees };
+  const due = eligible.filter((id) => !before.has(id));
+  if (!award || !due.length) return { awarded: [...before], newly: [], progress, info, woffees: 0 };
+  // Un seul batch D1, donc une transaction : un sticker n'est jamais écrit sans ses woffees. Seules les lignes réellement insérées
+  // reviennent : deux évaluations simultanées n'annoncent ni ne paient deux fois.
+  const paid = due.filter((id) => !BADGE_RULES.noWoffees.includes(id));
+  const [first, ...rest] = [
+    ...chunks(due, 25).map((part) => db.insert(userBadges) // 4 paramètres par ligne
+      .values(part.map((badgeId) => ({ userId, badgeId, ruleVersion: BADGE_RULES.version, awardedAt: now }))).onConflictDoNothing().returning({ id: userBadges.badgeId })),
+    ...chunks(paid, 16).map((part) => creditMany(db, userId, WOFFEE_RULES.badge, 'badge', part)), // 6 paramètres par ligne
+  ];
+  const rows: ({ id: string } | { amount: number })[] = (await db.batch([first, ...rest])).flat();
+  const newly = rows.flatMap((r) => ('id' in r ? r.id : []));
+  const woffees = rows.reduce((n, r) => n + ('amount' in r ? r.amount : 0), 0);
+  if (newly.length >= 2) await evaluateSecrets(db, userId, now); // Jackpot ! : plusieurs classiques d'un même événement
+  return { awarded: [...before, ...due], newly, progress, info, woffees };
 }
 
 /** Badges détenus avec leur date (affichage). */

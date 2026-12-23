@@ -50,7 +50,7 @@ const canonical = new URL(`/${lang}/carte/`, Astro.site).href;
 
       <ol class="ribbon" role="list" data-ribbon aria-label="Cafés">
         {all.map((c) => (
-          <li data-slug={c.slug} data-lat={c.lat} data-lon={c.lon} data-tags={c.tags.join(' ')} data-text={fold(`${c.name} ${c.address} ${c.quartier ?? ''}`)}
+          <li data-id={c.id} data-lat={c.lat} data-lon={c.lon} data-tags={c.tags.join(' ')} data-text={fold(`${c.name} ${c.address} ${c.quartier ?? ''}`)}
               data-visited={visited.has(c.id) ? '1' : '0'} hidden={!isShown(c)}>
             <article class="cc" data-card>
               {c.photo
@@ -224,17 +224,17 @@ const canonical = new URL(`/${lang}/carte/`, Astro.site).href;
   const features = () => ({
     type: 'FeatureCollection' as const,
     features: shown().map((li) => ({
-      type: 'Feature' as const, properties: { slug: li.dataset.slug!, visited: li.dataset.visited === '1' },
+      type: 'Feature' as const, properties: { id: li.dataset.id!, visited: li.dataset.visited === '1' },
       geometry: { type: 'Point' as const, coordinates: [pt(li).lon, pt(li).lat] },
     })),
   });
 
   // Ruban → carte : le café centré dans le ruban devient le café sélectionné.
-  function select(slug: string | null, fly = true) {
-    if (slug === current) return;
-    current = slug;
-    items.forEach((li) => li.querySelector('[data-card]')!.setAttribute('aria-current', String(li.dataset.slug === slug)));
-    const li = items.find((x) => x.dataset.slug === slug);
+  function select(id: string | null, fly = true) {
+    if (id === current) return;
+    current = id;
+    items.forEach((li) => li.querySelector('[data-card]')!.setAttribute('aria-current', String(li.dataset.id === id)));
+    const li = items.find((x) => x.dataset.id === id);
     const sel = map?.getSource('sel') as GeoJSONSource | undefined;
     sel?.setData({ type: 'FeatureCollection', features: li ? [{ type: 'Feature', properties: { visited: li.dataset.visited === '1' }, geometry: { type: 'Point', coordinates: [pt(li).lon, pt(li).lat] } }] : [] });
     if (li && fly && map) map.flyTo({ center: [pt(li).lon, pt(li).lat], zoom: Math.max(map.getZoom(), 15), duration: reduced ? 0 : 800, essential: true });
@@ -251,16 +251,16 @@ const canonical = new URL(`/${lang}/carte/`, Astro.site).href;
   ribbon.addEventListener('scroll', () => {
     if (desktop.matches) return; // liste verticale : défiler ne choisit pas un café
     clearTimeout(st);
-    st = window.setTimeout(() => { if (performance.now() > quietUntil) select(centered()?.dataset.slug ?? null); }, 120);
+    st = window.setTimeout(() => { if (performance.now() > quietUntil) select(centered()?.dataset.id ?? null); }, 120);
   }, { passive: true });
   // Carte → ruban : un marqueur touché fait défiler le ruban jusqu'à sa carte.
-  function reveal(slug: string) {
-    select(slug);
-    items.find((x) => x.dataset.slug === slug)?.scrollIntoView({ inline: 'center', block: desktop.matches ? 'center' : 'nearest', behavior: reduced ? 'auto' : 'smooth' });
+  function reveal(id: string) {
+    select(id);
+    items.find((x) => x.dataset.id === id)?.scrollIntoView({ inline: 'center', block: desktop.matches ? 'center' : 'nearest', behavior: reduced ? 'auto' : 'smooth' });
   }
   ribbon.addEventListener('click', (e) => {
-    const li = (e.target as HTMLElement).closest<HTMLLIElement>('li[data-slug]');
-    if (li && !(e.target as HTMLElement).closest('a, button, [popover]')) reveal(li.dataset.slug!);
+    const li = (e.target as HTMLElement).closest<HTMLLIElement>('li[data-id]');
+    if (li && !(e.target as HTMLElement).closest('a, button, [popover]')) reveal(li.dataset.id!);
   });
 
   // Cadre le cœur des cafés. Sur téléphone, les filtres et la fiche couvrent la carte (les marges de pad()) : un café écarté du cadre mais
@@ -293,11 +293,11 @@ const canonical = new URL(`/${lang}/carte/`, Astro.site).href;
 
   // Filtrer ne touche jamais au cadrage : seuls les marqueurs et la liste changent.
   initCafeFilter(root, items, () => {
-    if (current && items.find((x) => x.dataset.slug === current)?.hidden) select(null, false);
+    if (current && items.find((x) => x.dataset.id === current)?.hidden) select(null, false);
     (map?.getSource('cafes') as GeoJSONSource | undefined)?.setData(features());
     outOfView();
     quietUntil = performance.now() + 600;
-    const sel = current ? items.find((x) => x.dataset.slug === current) : null;
+    const sel = current ? items.find((x) => x.dataset.id === current) : null;
     if (sel) sel.scrollIntoView({ inline: 'center', block: 'nearest' }); else ribbon.scrollTo({ left: 0, top: 0 });
   });
 
@@ -352,16 +352,16 @@ const canonical = new URL(`/${lang}/carte/`, Astro.site).href;
           if (f.properties.cluster) {
             const zoom = await (m.getSource('cafes') as GeoJSONSource).getClusterExpansionZoom(f.properties.cluster_id);
             m.easeTo({ center: [lon, lat], zoom: zoom + 0.5, duration: reduced ? 0 : 500 });
-          } else reveal(f.properties.slug);
+          } else reveal(f.properties.id);
         });
         for (const l of ['clusters', 'points']) {
           m.on('mouseenter', l, () => { m.getCanvas().style.cursor = 'pointer'; });
           m.on('mouseleave', l, () => { m.getCanvas().style.cursor = ''; });
         }
-        if (saved?.s && items.some((x) => x.dataset.slug === saved.s && !x.hidden)) {
+        if (saved?.s && items.some((x) => x.dataset.id === saved.s && !x.hidden)) {
           quietUntil = performance.now() + 800;
           select(saved.s, false);
-          items.find((x) => x.dataset.slug === saved.s)?.scrollIntoView({ inline: 'center', block: 'nearest' });
+          items.find((x) => x.dataset.id === saved.s)?.scrollIntoView({ inline: 'center', block: 'nearest' });
         }
         status.remove();
         outOfView();
@@ -409,7 +409,7 @@ const canonical = new URL(`/${lang}/carte/`, Astro.site).href;
       await showMe(pos);
       if (near) {
         quietUntil = performance.now() + 1500; // le ruban défile jusqu'au café : ce défilement ne recentre pas la carte sur lui
-        select(near.li.dataset.slug!, false);
+        select(near.li.dataset.id!, false);
         near.li.scrollIntoView({ inline: 'center', block: desktop.matches ? 'center' : 'nearest', behavior: reduced ? 'auto' : 'smooth' });
         const c = pt(near.li);
         // En haut, l'étiquette « Toi » et la rangée « Voir tous les résultats » demandent plus de place.

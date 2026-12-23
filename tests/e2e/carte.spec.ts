@@ -19,7 +19,7 @@ const screenPoint = (page: Page, layer: 'points' | 'clusters') => page.evaluate(
   if (!f) return null;
   const p = m.project((f.geometry as { coordinates: [number, number] }).coordinates);
   const box = m.getContainer().getBoundingClientRect();
-  return { x: box.left + p.x, y: box.top + p.y, slug: f.properties.slug as string | undefined };
+  return { x: box.left + p.x, y: box.top + p.y, id: f.properties.id as string | undefined };
 }, layer);
 
 test('toucher un marqueur fait défiler le ruban jusqu’à sa carte', async ({ page }) => {
@@ -30,7 +30,7 @@ test('toucher un marqueur fait défiler le ruban jusqu’à sa carte', async ({ 
   const pt = await screenPoint(page, 'points');
   expect(pt).not.toBeNull();
   await page.touchscreen.tap(pt!.x, pt!.y);
-  const card = page.locator(`[data-ribbon] li[data-slug="${pt!.slug}"]`);
+  const card = page.locator(`[data-ribbon] li[data-id="${pt!.id}"]`);
   await expect(card.locator('[data-card]')).toHaveAttribute('aria-current', 'true');
   await expect(card).toBeInViewport({ ratio: 0.9 });
 });
@@ -117,7 +117,7 @@ test('retour depuis une fiche : même zoom, même centre, même café choisi', a
   await page.locator('[data-ribbon]').evaluate((el) => el.scrollBy({ left: el.clientWidth }));
   const sel = page.locator('[data-ribbon] li:has([data-card][aria-current="true"])');
   await expect(sel).toHaveCount(1);
-  const slug = await sel.getAttribute('data-slug');
+  const id = await sel.getAttribute('data-id');
   await page.waitForTimeout(1200); // fin du vol vers le café
   const before = await page.evaluate(() => { const m = (window as unknown as { __carte: import('maplibre-gl').Map }).__carte; return { z: m.getZoom(), c: m.getCenter() }; });
   await sel.locator('.nm a').click();
@@ -127,7 +127,7 @@ test('retour depuis une fiche : même zoom, même centre, même café choisi', a
   const after = await page.evaluate(() => { const m = (window as unknown as { __carte: import('maplibre-gl').Map }).__carte; return { z: m.getZoom(), c: m.getCenter() }; });
   expect(Math.abs(after.z - before.z)).toBeLessThan(0.05);
   expect(Math.abs(after.c.lng - before.c.lng) + Math.abs(after.c.lat - before.c.lat)).toBeLessThan(0.0005);
-  await expect(page.locator(`[data-ribbon] li[data-slug="${slug}"] [data-card]`)).toHaveAttribute('aria-current', 'true');
+  await expect(page.locator(`[data-ribbon] li[data-id="${id}"] [data-card]`)).toHaveAttribute('aria-current', 'true');
   expect(page.url()).not.toMatch(/50\.6|5\.5/); // jamais de coordonnées dans l'URL
 });
 

@@ -32,10 +32,14 @@ async function creditedFor(db: Db, userId: string, ref: string): Promise<number>
 
 /** Inscrit une ligne ; idempotent sur (user, reason, ref). Renvoie le montant réellement crédité. */
 export async function credit(db: Db, userId: string, amount: number, reason: string, ref: string): Promise<number> {
-  const rows = await db.insert(woffeeLedger).values({ id: ulid(), userId, amount, reason, ref, createdAt: new Date() })
-    .onConflictDoNothing().returning({ amount: woffeeLedger.amount });
+  const rows = await creditMany(db, userId, amount, reason, [ref]);
   return rows[0]?.amount ?? 0;
 }
+
+/** La même écriture pour plusieurs refs, sans l'exécuter seule : à joindre au batch de ce qu'elle paie. 16 refs au plus (100 paramètres par requête D1). */
+export const creditMany = (db: Db, userId: string, amount: number, reason: string, refs: string[]) =>
+  db.insert(woffeeLedger).values(refs.map((ref) => ({ id: ulid(), userId, amount, reason, ref, createdAt: new Date() })))
+    .onConflictDoNothing().returning({ amount: woffeeLedger.amount });
 
 /**
  * Crédite une visite qui vient d'être enregistrée ou fusionnée. Une visite déclarée devenue confirmée

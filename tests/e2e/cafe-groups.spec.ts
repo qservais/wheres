@@ -51,5 +51,5 @@ test('carte : 37 marqueurs, le filtre Matcha ne garde que les adresses qui en se
   await page.goto('/fr/carte/?tag=matcha');
   const shown = page.locator('[data-ribbon] > li:not([hidden])');
   for (const t of await shown.evaluateAll((els) => els.map((e) => (e as HTMLElement).dataset.tags ?? ''))) expect(t.split(' ')).toContain('matcha');
-  await expect(page.locator('[data-ribbon] > li[data-slug="les-cafes-meers"]')).toBeHidden();
+  await expect(page.locator('[data-ribbon] > li:has(a[href$="/les-cafes-meers/"])')).toBeHidden();
 });

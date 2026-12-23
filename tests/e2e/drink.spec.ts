@@ -7,6 +7,7 @@ test.skip(!cookie, 'PASSPORT_COOKIE absent : pas de session locale');
 test.describe.configure({ mode: 'serial' });
 
 const FICHE = '/fr/belgique/liege/8grams-store/';
+const JOURNAL = '/fr/passport/journal/?n=600'; // le passage de 2001 est le plus ancien : toutes les tranches
 const session = (baseURL: string) => ({ name: '__Secure-better-auth.session_token', value: cookie!, domain: new URL(baseURL).hostname, path: '/', secure: true, httpOnly: true, sameSite: 'Lax' as const });
 let visitId = '', ticket = '';
 
@@ -63,7 +64,7 @@ test('sans JS : chaque pastille est un bouton d’envoi, le serveur ramène au t
 
 test('journal : la boisson du passage se lit, se modifie et s’efface', async ({ page }) => {
   test.skip(!visitId, 'visite de test absente');
-  await page.goto('/fr/passport/journal/');
+  await page.goto(JOURNAL);
   const row = page.locator(`#v-${visitId} .v-drink`).first();
   const summary = row.locator('summary');
   await expect(summary).toContainText('Chai');
@@ -80,7 +81,7 @@ test('journal : la boisson du passage se lit, se modifie et s’efface', async (
 
 test('journal : corriger la date d’un passage noté, date future refusée sans rien changer, puis le supprimer', async ({ page }) => {
   test.skip(!visitId, 'visite de test absente');
-  await page.goto('/fr/passport/journal/');
+  await page.goto(JOURNAL);
   const row = page.locator(`#v-${visitId}`);
   const edit = async (day: string) => {
     await row.getByText('Modifier', { exact: true }).click();
@@ -97,7 +98,7 @@ test('journal : corriger la date d’un passage noté, date future refusée sans
   await row.getByText('Modifier', { exact: true }).click();
   await row.getByText('Supprimer ce passage').click();
   await row.getByRole('button', { name: 'Supprimer', exact: true }).click();
-  await expect(page).toHaveURL(/\/fr\/passport\/journal\/$/);
+  await expect(page).toHaveURL(JOURNAL);
   await expect(row).toHaveCount(0);
 });
 

@@ -1,0 +1,1 @@
+CREATE UNIQUE INDEX `cities_slug` ON `cities` (`slug`);

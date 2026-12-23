@@ -36,7 +36,7 @@ const [pp, pub, favs, manages, asks = 0] = me ? await Promise.all([
 const visitedIds = new Set(pp?.history.map((v) => v.cafeId));
 const toVisit = (favs ?? []).filter((f) => !visitedIds.has(f.cafeId)).length;
 const recent = (pp?.history ?? []).filter((v) => v.retro !== 'unknown').slice(0, 3);
-const displayName = pub?.handle ? `@${pub.handle}` : me?.publicName ?? me?.name ?? me?.email.split('@')[0] ?? '';
+const displayName = pub?.handle ? `@${pub.handle}` : me?.publicName || me?.name || me?.email.split('@')[0] || ''; // lien magique : le nom est une chaîne vide, pas null
 const initial = displayName.replace(/^@/, '').trim().charAt(0).toLocaleUpperCase('fr');
 const dayLabel = (d: string, month: boolean) => new Date(`${d}T12:00:00Z`).toLocaleDateString('fr-BE', { ...(month ? {} : { day: 'numeric' }), month: 'short', year: 'numeric', timeZone: 'UTC' });
 ---
@@ -151,7 +151,7 @@ const dayLabel = (d: string, month: boolean) => new Date(`${d}T12:00:00Z`).toLoc
   .pp-card img { width: clamp(64px, 20vw, 96px); height: auto; }
   .pp-card h2 { margin: 0; font-size: var(--fs-lg); line-height: 1.1; }
   .pp-card p { margin: var(--s-1) 0 var(--s-3); }
-  .pp-card .btn { gap: var(--s-2); min-height: 48px; width: 100%; }
+  .pp-card .btn { gap: var(--s-2); min-height: 48px; width: 100%; padding-inline: var(--s-2); }
   .cols { display: grid; gap: var(--s-5); }
   .block { display: grid; gap: var(--s-3); align-content: start; min-width: 0; }
   .block h2 { margin: 0; }

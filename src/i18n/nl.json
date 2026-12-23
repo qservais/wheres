@@ -80,6 +80,8 @@
   "bon.mine": "Mijn bonnen",
   "bon.ready": "Je bon is klaar",
   "bon.active": "Te gebruiken",
+  "bon.counter": "Toon aan de toog",
+  "bon.counter_how": "Het café voert deze code in aan de kassa.",
   "bon.used": "Gebruikt op {date}",
   "bon.expired": "Verlopen op {date}",
   "bon.code": "Je code",

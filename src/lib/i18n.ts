@@ -1,4 +1,5 @@
-export const LANGS = ['fr', 'en', 'nl', 'de'] as const;
+/** Langues dont les textes d'interface existent : le choix proposé aux membres et les traductions suivent la même liste. */
+export const LANGS = ['fr', 'nl', 'en', 'es'] as const;
 export type Lang = (typeof LANGS)[number];
 /** Seules les langues traduites sont publiées (pas de hreflang vers des pages inexistantes). */
 export const PUBLISHED_LANGS: readonly Lang[] = ['fr'];
@@ -10,8 +11,8 @@ import nl from '../i18n/nl.json';
 import en from '../i18n/en.json';
 import es from '../i18n/es.json';
 
-export const UI_LANGS = ['fr', 'nl', 'en', 'es'] as const;
-export type UiLang = (typeof UI_LANGS)[number];
+export const UI_LANGS = LANGS;
+export type UiLang = Lang;
 export type MessageKey = keyof typeof fr;
 export const MESSAGES: Record<UiLang, Record<MessageKey, string>> = { fr, nl, en, es };
 

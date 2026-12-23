@@ -17,7 +17,7 @@ interface Props {
 const { lang, bon: r, fresh = false, newSticker = false } = Astro.props;
 const state = bonState(r);
 const label = state === 'used' ? t(lang, 'bon.used', { date: bonDay(r.usedAt!, lang) })
-  : state === 'expired' ? t(lang, 'bon.expired', { date: lastDay(r.endsAt!, lang) }) : t(lang, 'bon.active');
+  : state === 'expired' ? t(lang, 'bon.expired', { date: lastDay(r.endsAt!, lang) }) : t(lang, r.counter ? 'bon.counter' : 'bon.active');
 ---
 <PartnerCard lang={lang} offer={r} tone={fresh ? 'ink' : 'paper'} fresh={fresh && newSticker}>
   {!fresh && <p class:list={['state', state]} data-bon-state={state}>{label}</p>}
@@ -25,7 +25,7 @@ const label = state === 'used' ? t(lang, 'bon.used', { date: bonDay(r.usedAt!, l
   {state === 'active' && (
     <>
       {r.description && <p>{offerText(r.description)}</p>}
-      <p class="small">{t(lang, 'offer.single_use')} {r.cafeAddress}.{r.endsAt && ` ${t(lang, 'offer.until', { date: lastDay(r.endsAt, lang) })}.`}</p>
+      <p class="small">{t(lang, 'offer.single_use')} {r.counter && `${t(lang, 'bon.counter_how')} `}{r.cafeAddress}.{r.endsAt && ` ${t(lang, 'offer.until', { date: lastDay(r.endsAt, lang) })}.`}</p>
     </>
   )}
   {state === 'active' && (

@@ -145,9 +145,9 @@ describe('série de semaines', () => {
     const first = await post('k1', today, 1);
     expect(first).toMatchObject({ confirmed: true, ticket: { week: ['Série de 4 semaines\u00a0: semaine validée.'] } });
     expect(first.ticket.lines).toContainEqual(prime);
-    // Sur place avec des dates anciennes : confirmées aujourd'hui, elles comptent pour cette semaine seulement.
+    // Sur place avec des dates anciennes : de simples visites notées, sans effet sur la série.
     for (const i of [4, 5, 6, 7]) expect((await post('k4', addDays(today, -7 * i), 4)).ticket.lines).not.toContainEqual(prime);
-    expect(await loadStreak(db, 'u1')).toMatchObject({ current: 4, thisWeek: 5 });
+    expect(await loadStreak(db, 'u1')).toMatchObject({ current: 4, thisWeek: 1 });
     expect(await streakRows()).toEqual([['u1', 'streak:4', R.streak]]);
   });
 });
@@ -215,10 +215,11 @@ describe('ticket de tampon', () => {
 
     // La même visite renvoyée : rien de neuf au journal, donc aucune ligne et un total nul.
     expect((await post('k1', today, 1)).ticket).toMatchObject({ lines: [], total: 0, context: ['Ton 2e café à Liège.'] });
-    // Retour un autre jour, déclaré puis position trop loin : l'état le dit, les lignes restent celles du journal.
+    // Retour un autre jour, déclaré puis avec une position (qui ne vaut que pour aujourd'hui) : l'état le dit, les lignes restent celles du journal.
     const back = await post('k1', addDays(today, -1), NaN);
     expect(back.ticket).toMatchObject({ status: 'declared', lines: [{ label: 'Visite notée', amount: R.declaredVisit }], total: R.declaredVisit, context: ['Ton 2e passage ici.'] });
-    expect((await post('k1', addDays(today, -2), 5)).ticket).toMatchObject({ status: 'far', context: ['Ton 3e passage ici.'] });
+    expect((await post('k1', addDays(today, -2), 5)).ticket).toMatchObject({ status: 'past', context: ['Ton 3e passage ici.'] });
+    expect((await post('k2', today, 5)).ticket.status).toBe('far');
     // Un avis déjà donné : plus d'invitation.
     await db.insert(s.reviews).values({ id: 'r1', cafeId: 'k1', userId: 'u1', body: 'Bon.', createdAt: NOW, updatedAt: NOW });
     expect((await post('k1', today, 1)).ticket.review).toBeNull();

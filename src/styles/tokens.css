@@ -216,9 +216,11 @@ a[href^='mailto:'] { hyphens: manual; } /* un trait d'union ajouté dans une adr
   text-decoration: none; cursor: pointer;
   transition: background-color 140ms ease, color 140ms ease, border-color 140ms ease, box-shadow 120ms ease, transform 120ms ease;
 }
+@media (max-width: 350px) { .btn { white-space: normal; line-height: 1.15; } } /* un long libellé passe à la ligne au lieu d'élargir la page */
 /* Micro-interactions (kit V8, src/motion.css) : survol seulement avec une vraie souris (pas de survol collé au toucher),
    appui de 1 px sans changer la mise en page, focus et état occupé immédiats (pas de transition sur l'outline). */
 @media (hover: hover) and (pointer: fine) { .btn:hover { background: var(--ink); color: var(--paper); } }
+.btn > .icon { flex: none; } /* sinon l'icône s'écrase à zéro dès que le libellé manque de place */
 .btn:active { transform: translateY(1px); }
 .btn[aria-busy="true"] { cursor: progress; }
 @media (prefers-reduced-motion: reduce) { .btn { transition: none; } .btn:active { transform: none; } }

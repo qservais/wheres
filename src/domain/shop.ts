@@ -1,5 +1,5 @@
 // Boutique : offres des cafés et stickers contre des woffees. Échange atomique (un seul batch D1), code à usage unique validé par le gérant.
-import { and, desc, eq, gt, isNull, lte, or, sql } from 'drizzle-orm';
+import { and, desc, eq, gt, isNotNull, isNull, lte, or, sql } from 'drizzle-orm';
 import type { Db } from '../db/client';
 import { businessManagers, cafes, cities, offers, redemptions, stickerPurchases, woffeeLedger } from '../db/schema';
 import { bonState } from '../lib/offers';
@@ -85,9 +85,12 @@ export async function stickerOfBon(db: Db, userId: string, bon: { cafeId: string
   return got && +got.createdAt === +bon.createdAt ? got.stickerId : null;
 }
 
-/** Bons du membre, du plus récent au plus ancien, avec leur code privé. */
+/**
+ * Bons du membre, du plus récent au plus ancien, avec leur code. Deux modes, choisis par le café : code unique validé ici par le gérant,
+ * ou code comptoir (`counter`) qu'il encode à sa propre caisse : le même pour tous, il ne prouve aucun usage et `usedAt` reste vide.
+ */
 export function myRedemptions(db: Db, userId: string) {
-  return db.select({ id: redemptions.id, code: sql<string>`COALESCE(${offers.counterCode}, ${redemptions.code})`, createdAt: redemptions.createdAt, usedAt: redemptions.usedAt, offerId: offers.id, title: offers.title, description: offers.description, cost: offers.cost, endsAt: offers.endsAt,
+  return db.select({ id: redemptions.id, code: sql<string>`COALESCE(${offers.counterCode}, ${redemptions.code})`, counter: sql<boolean>`${offers.counterCode} IS NOT NULL`.mapWith(Boolean), createdAt: redemptions.createdAt, usedAt: redemptions.usedAt, offerId: offers.id, title: offers.title, description: offers.description, cost: offers.cost, endsAt: offers.endsAt,
     cafeId: offers.cafeId, cafeName: cafes.name, cafeSlug: cafes.slug, cafeAddress: cafes.address, citySlug: cities.slug })
     .from(redemptions).innerJoin(offers, eq(offers.id, redemptions.offerId)).innerJoin(cafes, eq(cafes.id, offers.cafeId)).innerJoin(cities, eq(cities.id, cafes.cityId))
     .where(eq(redemptions.userId, userId)).orderBy(desc(redemptions.createdAt));
@@ -98,7 +101,13 @@ export async function validateCode(db: Db, managerUserId: string, rawCode: strin
   const r = await db.select({ id: redemptions.id, usedAt: redemptions.usedAt, endsAt: offers.endsAt, cafeId: offers.cafeId, title: offers.title })
     .from(redemptions).innerJoin(offers, eq(offers.id, redemptions.offerId))
     .where(eq(redemptions.code, normalizeCode(rawCode))).get();
-  if (!r) throw new ShopError(404, 'Code inconnu.');
+  if (!r) {
+    const own = await db.select({ code: offers.counterCode }).from(offers)
+      .innerJoin(businessManagers, and(eq(businessManagers.cafeId, offers.cafeId), eq(businessManagers.userId, managerUserId), isNull(businessManagers.revokedAt)))
+      .where(isNotNull(offers.counterCode));
+    if (own.some((o) => normalizeCode(o.code!) === normalizeCode(rawCode))) throw new ShopError(422, 'C’est ton code comptoir : encode-le à ta caisse, il n’y a rien à valider ici.');
+    throw new ShopError(404, 'Code inconnu.');
+  }
   const manager = await db.select({ c: businessManagers.cafeId }).from(businessManagers)
     .where(and(eq(businessManagers.cafeId, r.cafeId), eq(businessManagers.userId, managerUserId), isNull(businessManagers.revokedAt))).get();
   if (!manager) throw new ShopError(403, 'Ce code concerne un autre café.');

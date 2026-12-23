@@ -81,7 +81,7 @@ if (user && state && state.visits === 0 && place) {
   }
 }
 // Ticket de tampon (?visite=<état>&ticket=<début>-<fin>-<visite>, posé par /api/visits) : rendu ici après la redirection sans JS, et relu tel quel par le script.
-const status = (['confirmed', 'declared', 'far'] as const).find((s) => s === flash);
+const status = (['confirmed', 'declared', 'far', 'past'] as const).find((s) => s === flash);
 const [tFrom, tTo, tVisit] = (Astro.url.searchParams.get('ticket') ?? '').split('-').map((x, i) => (i < 2 ? Number(x) : x)) as [number, number, string?];
 const ticket = user && status && tTo >= tFrom && tTo - tFrom <= TICKET_WINDOW_MS ? await visitTicket(db, user.id, cafeId, new Date(tFrom), new Date(tTo), 'fr', tVisit) : null;
 // « Et maintenant ? » : dès que le café est au passeport, l'objectif suivant reste sous la rangée (dans le ticket tant qu'il est là).
@@ -406,6 +406,10 @@ const visitCount = passages(state?.visits || 1);
       if (status) status.textContent = '';
       for (const k of ['lat', 'lon', 'accuracy']) (form.elements.namedItem(k) as HTMLInputElement).value = '';
       if (onsite) {
+        // Page restée ouverte après minuit : la date proposée par défaut suit le jour réel. Une date choisie ne bouge pas.
+        const day = form.elements.namedItem('visitedOn') as HTMLInputElement;
+        const now = new Date().toLocaleDateString('en-CA', { timeZone: 'Europe/Brussels' });
+        if (day.value === day.defaultValue && day.value < now) { day.max = now; day.value = day.defaultValue = now; }
         if (status) status.textContent = 'On cherche où tu es…';
         const coords = await readPosition();
         if (!coords) {

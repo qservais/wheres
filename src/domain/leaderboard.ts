@@ -163,9 +163,15 @@ export async function awardCrown(db: Db, cafeId: string): Promise<{ userId: stri
 
 /** Cafés dont le membre détient la couronne. */
 export async function crownsOf(db: Db, userId: string) {
-  const mine = await db.selectDistinct({ id: cafes.id, name: cafes.name, slug: cafes.slug, citySlug: cities.slug })
-    .from(visits).innerJoin(cafes, eq(cafes.id, visits.cafeId)).innerJoin(cities, eq(cities.id, cafes.cityId))
-    .where(and(eq(visits.userId, userId), eq(visits.confirmation, 'confirmed')));
-  const held = await Promise.all(mine.map(async (c) => ((await cafeRegulars(db, c.id, { limit: 1 })).crown?.userId === userId ? c : null)));
-  return held.filter((c) => c !== null);
+  // Même classement que cafeRegulars, en une lecture pour tous les cafés où le membre a un tampon.
+  return db.all<{ id: string; name: string; slug: string; citySlug: string }>(sql`
+    WITH mine AS (SELECT DISTINCT cafe_id FROM visits WHERE user_id = ${userId} AND confirmation = 'confirmed'),
+    ranked AS (
+      SELECT v.cafe_id, v.user_id, ROW_NUMBER() OVER (PARTITION BY v.cafe_id
+        ORDER BY COUNT(DISTINCT v.visited_on) DESC, MAX(v.visited_on) ASC, MAX(v.created_at) ASC, v.user_id) AS n
+      FROM visits v JOIN "user" u ON u.id = v.user_id
+      WHERE v.cafe_id IN (SELECT cafe_id FROM mine) AND v.confirmation = 'confirmed' AND COALESCE(u.handle, '') <> '' AND (u.profile_public OR u.ranking_opt_in)
+      GROUP BY v.cafe_id, v.user_id)
+    SELECT c.id, c.name, c.slug, ci.slug AS citySlug FROM ranked r JOIN cafes c ON c.id = r.cafe_id JOIN cities ci ON ci.id = c.city_id
+    WHERE r.n = 1 AND r.user_id = ${userId} ORDER BY c.name`);
 }

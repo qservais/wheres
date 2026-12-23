@@ -120,6 +120,20 @@
       "when": 1797996560020,
       "tag": "0016_durcissement_auth",
       "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "6",
+      "when": 1798036485157,
+      "tag": "0017_visits_cafe",
+      "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "6",
+      "when": 1798036939335,
+      "tag": "0018_cities_slug",
+      "breakpoints": true
     }
   ]
 }

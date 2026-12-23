@@ -80,6 +80,8 @@
   "bon.mine": "Mes bons",
   "bon.ready": "Ton bon est prêt",
   "bon.active": "À utiliser",
+  "bon.counter": "À présenter au comptoir",
+  "bon.counter_how": "Le café encode ce code à sa caisse.",
   "bon.used": "Utilisé le {date}",
   "bon.expired": "Expiré le {date}",
   "bon.code": "Ton code",

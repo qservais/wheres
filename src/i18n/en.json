@@ -80,6 +80,8 @@
   "bon.mine": "My vouchers",
   "bon.ready": "Your voucher is ready",
   "bon.active": "Ready to use",
+  "bon.counter": "Show at the counter",
+  "bon.counter_how": "The café enters this code at its till.",
   "bon.used": "Used on {date}",
   "bon.expired": "Expired on {date}",
   "bon.code": "Your code",
