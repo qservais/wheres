@@ -206,11 +206,13 @@ jobs:
           AUTH=(-allowProvisioningUpdates -authenticationKeyPath "$KEY" -authenticationKeyID "$ASC_KEY_ID" -authenticationKeyIssuerID "$ASC_ISSUER_ID")
           # Archive sans profil : la signature automatique y exige un profil de développement, donc un iPhone enregistré chez Apple.
           # La signature locale (« - ») ne sert qu'à transporter les droits de l'app ; l'export signe pour l'App Store.
-          # TestFlight refuse deux builds avec le même numéro : on prend le numéro du run.
+          # TestFlight refuse deux builds avec le même numéro : le dernier reçu par Apple, plus un.
+          BUILD=$(node "$GITHUB_WORKSPACE/mobile/scripts/numero-build.mjs" "$KEY")
+          echo "::notice::Build iPhone $BUILD"
           xcodebuild -project App.xcodeproj -scheme App -configuration Release \
             -destination 'generic/platform=iOS' \
             -derivedDataPath "$RUNNER_TEMP/dd" -archivePath "$RUNNER_TEMP/App.xcarchive" \
-            CODE_SIGNING_ALLOWED=NO CURRENT_PROJECT_VERSION="$GITHUB_RUN_NUMBER" archive
+            CODE_SIGNING_ALLOWED=NO CURRENT_PROJECT_VERSION="$BUILD" archive
           APP="$RUNNER_TEMP/App.xcarchive/Products/Applications/App.app"
           # Hors d'Xcode, personne ne remplace le préfixe d'équipe dans les droits.
           for f in App/App Shared/Extension; do sed "s/\$(AppIdentifierPrefix)/$APPLE_TEAM_ID./" "$f.entitlements" > "$RUNNER_TEMP/$(basename "$f").entitlements"; done
