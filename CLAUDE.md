@@ -18,6 +18,13 @@ Astro 7 en SSR sur Cloudflare Workers (`src/worker.ts`), D1 + Drizzle (`migratio
   Jamais « enseigne » ni « famille » dans un texte public. Les noms de variables et de tables ne changent pas ; `tests/e2e/vocabulaire.spec.ts` échoue si un ancien mot revient.
 - Les pages publiques envoient `Cache-Control: public, s-maxage=300` à un invité (`private, no-store` à un membre), mais rien ne les met en cache aujourd'hui : le Worker rend chaque requête. Pour un invité, aucun rendu serveur d'une page publique ne dépend de l'utilisateur, d'un cookie ou de l'User-Agent : c'est ce qui rend le cache activable plus tard (`docs/activer-le-cache-des-pages.md`).
 
+## Tests et mise en prod
+
+- Mouvement : chaque ouverture, fermeture, apparition de photo et changement d'état est animé dans le langage de l'intro (aplat qui monte, bord net, papier qui se pose), sortie comprise, jamais un simple fondu. La preuve se fait image par image dans Playwright WebKit en plus de Chromium : Safari fige la page quittée dès qu'une navigation part, et un popover y disparaît d'un coup sans `src/scripts/sheet-exit.ts`.
+- Tests connectés : sans `PASSPORT_COOKIE` et `REVEAL_COOKIE` (deux comptes différents), une quarantaine de tests e2e sont ignorés en silence. Créer deux comptes `…@example.test` par le lien magique (`POST /api/auth/sign-in/magic-link`, le lien sort dans `.astro/dev.log`), lire la valeur du cookie `__Secure-better-auth.session_token`, et poser une visite notée sur le premier.
+- Plusieurs worktrees : chacun a son `node_modules` en dossier de liens (un lien unique partage le cache Vite et fait planter les serveurs), son `.wrangler/state/v3/{d1,r2,kv}` copié, son port. Une seule branche à la fois ajoute une migration.
+- Mise en prod, dans cet ordre et depuis un worktree propre calé sur `origin/main` : `npm run db:migrate:prod` s'il y a une migration (le code lit les nouvelles colonnes), `npx wrangler d1 execute DB --remote --env production --file migrations/seed/liege.sql` si les données de `data/liege/` ont changé (rejouable, protège les fiches tenues par un gérant), puis `npm run deploy`. Vérifier ensuite : URL du sitemap en 200, erreurs JS dans WebKit, mode app (User-Agent `WheresCoffeeApp/1.0 (ios)`).
+
 ## App mobile (iOS + Android)
 
 Design : `docs/superpowers/specs/2026-12-22-app-mobile-design.md`. Mode d'emploi : `mobile/README.md`.
