@@ -136,9 +136,7 @@ test.describe('Barre de navigation', () => {
     await page.waitForTimeout(600); // fin de la pose
     expect(page.url()).toMatch(/\/fr\/explore\/$/);
     await expect(nav.locator('.tab.is-active')).toHaveText(/Explorer/);
-    const back = await mid(pill);
-    expect(Math.abs(back.x - rest.x)).toBeLessThan(1);
-    expect(Math.abs(back.w - rest.w)).toBeLessThan(1);
+    await expect.poll(async () => { const back = await mid(pill); return Math.max(Math.abs(back.x - rest.x), Math.abs(back.w - rest.w)); }).toBeLessThan(1);
   });
 
   test('mouvement réduit : pas de suivi, la pastille est posée d’un coup sous l’onglet touché', async ({ page }) => {

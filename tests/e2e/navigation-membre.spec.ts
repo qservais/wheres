@@ -4,7 +4,9 @@ import { expect, test, type Page } from '@playwright/test';
 // Écritures simulées, ou défaites par le test lui-même.
 const COOKIE = process.env.PASSPORT_COOKIE;
 test.skip(!COOKIE, 'PASSPORT_COOKIE absent');
-test.beforeEach(async ({ context }) => {
+test.beforeEach(async ({ context, page }) => {
+  // Compte neuf (GitHub) : la première ouverture du passeport fête un sticker par-dessus la barre.
+  await page.addLocatorHandler(page.locator('dialog[data-sticker-reveal][open]'), () => page.evaluate(() => document.querySelector<HTMLDialogElement>('dialog[data-sticker-reveal]')?.close()));
   await context.addCookies([{ name: '__Secure-better-auth.session_token', value: COOKIE!, domain: 'localhost', path: '/', secure: true, httpOnly: true, sameSite: 'Lax' }]);
 });
 
