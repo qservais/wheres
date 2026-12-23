@@ -46,12 +46,12 @@ export function hoursCoverage(cafes: ThemeCafe[], hours: HourRow[]) {
   return { known, label: known.size ? `Horaires vérifiés pour ${known.size} des ${cafes.length} cafés du guide, ${verifiedLabel(rows.map((h) => h.verifiedAt))}.` : '' };
 }
 
-/** Boissons du tableau « Prix relevés » : le premier article de la carte qui porte exactement ce nom (« Espresso — Blend » compte, « Espresso double » non). */
+/** Boissons du tableau « Prix relevés » : le premier article de la carte qui porte exactement ce nom (« Espresso · Blend » compte, « Espresso double » non). */
 export const DRINKS = ['Espresso', 'Cappuccino', 'Flat white', 'Matcha latte'] as const;
 const DRINK_RE = [/^e[sx]presso$/, /^cappuccino$/, /^flat white$/, /^matcha latte$/];
 export function menuPrices(menu: CafeMenu): (number | null)[] {
   const items = menu.sections.flatMap((s) => s.items).filter((it) => it.price != null);
-  return DRINK_RE.map((re) => items.find((it) => re.test(fold(it.name.split(' — ')[0])))?.price ?? null);
+  return DRINK_RE.map((re) => items.find((it) => re.test(fold(it.name.split(/ [·—] /)[0])))?.price ?? null);
 }
 export const frDate = (iso: string) => iso.split('-').reverse().join('/');
 

@@ -3,7 +3,7 @@
 import { and, asc, eq, inArray } from 'drizzle-orm';
 import type { Db } from '../db/client';
 import { cafes, cities, countries, fieldSources, openingHours } from '../db/schema';
-import { ENVIES, LISTED_STATUS, cityFacts, enviesFor, getCity, listPublishedCafes } from '../domain/cafes';
+import { ENVIES, LISTED_STATUS, cityFacts, enviesFor, getCity, listPublishedCafes, served } from '../domain/cafes';
 import { haversineMeters } from './geo';
 import { cityPages, type HourRow } from './themes';
 
@@ -140,7 +140,7 @@ export async function loadSources(db: Db, ids: string[]): Promise<Map<string, { 
 export function factLine(c: Pick<LinkRow, 'editorialFr' | 'address' | 'specialties'>): string {
   const first = c.editorialFr?.trim().match(/^.+?[.!?](?=\s|$)/s)?.[0] ?? c.editorialFr?.trim();
   if (first) return first.replace(/\s+/g, ' ');
-  return [c.address, c.specialties.slice(0, 3).join(', ')].filter(Boolean).join(' · ');
+  return [c.address, served(c.specialties).slice(0, 3).join(', ')].filter(Boolean).join(' · ');
 }
 
 const day = (d: Date) => d.toISOString().slice(0, 10);

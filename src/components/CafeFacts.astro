@@ -1,5 +1,5 @@
 ---
-import type { CafeDetail } from '../domain/cafes';
+import { formatPhone, type CafeDetail } from '../domain/cafes';
 import ActionRow from './ActionRow.astro';
 
 // goId : menu « Y aller » (GoThere) de la fiche, ouvert aussi par la ligne Itinéraire.
@@ -17,7 +17,7 @@ const byDay = DAYS.map((label, i) => ({ label, slots: cafe.hours.filter((h) => h
   {cafe.website && <ActionRow icon="website" title="Site" desc={host(cafe.website)} href={cafe.website} external />}
   {cafe.instagram && <ActionRow icon="camera" title="Instagram" desc={handle(cafe.instagram)} href={cafe.instagram} external />}
   {cafe.facebook && <ActionRow icon="share" title="Facebook" desc="Page officielle" href={cafe.facebook} external />}
-  {cafe.phone && <ActionRow icon="phone" title="Téléphone" desc={cafe.phone} href={`tel:${cafe.phone.replace(/\s/g, '')}`} />}
+  {cafe.phone && <ActionRow icon="phone" title="Téléphone" desc={formatPhone(cafe.phone)} href={`tel:${cafe.phone.replace(/\s/g, '')}`} />}
 </div>
 {(cafe.hours.length > 0 || cafe.priceNote) && <dl class="facts">
   {cafe.hours.length > 0 && (
