@@ -251,12 +251,24 @@ const canonical = new URL(`/${lang}/carte/`, Astro.site).href;
   ribbon.addEventListener('scroll', () => {
     if (desktop.matches) return; // liste verticale : défiler ne choisit pas un café
     clearTimeout(st);
-    st = window.setTimeout(() => { if (performance.now() > quietUntil) select(centered()?.dataset.id ?? null); }, 120);
+    st = window.setTimeout(() => {
+      const id = centered()?.dataset.id ?? null;
+      if (heading) { if (id === heading) heading = null; return; }
+      if (performance.now() > quietUntil) select(id);
+    }, 120);
   }, { passive: true });
+  // Le ruban défile seul jusqu'à un café : ceux qu'il traverse ne sont pas choisis, même s'il avance par à-coups sur un appareil lent. La main reprend le ruban.
+  let heading: string | null = null;
+  for (const e of ['pointerdown', 'wheel', 'keydown']) ribbon.addEventListener(e, () => { heading = null; }, { passive: true });
+  function scrollTo(li: HTMLLIElement | undefined) {
+    if (!li) return;
+    heading = li.dataset.id!;
+    li.scrollIntoView({ inline: 'center', block: desktop.matches ? 'center' : 'nearest', behavior: reduced ? 'auto' : 'smooth' });
+  }
   // Carte → ruban : un marqueur touché fait défiler le ruban jusqu'à sa carte.
   function reveal(id: string) {
     select(id);
-    items.find((x) => x.dataset.id === id)?.scrollIntoView({ inline: 'center', block: desktop.matches ? 'center' : 'nearest', behavior: reduced ? 'auto' : 'smooth' });
+    scrollTo(items.find((x) => x.dataset.id === id));
   }
   ribbon.addEventListener('click', (e) => {
     const li = (e.target as HTMLElement).closest<HTMLLIElement>('li[data-id]');
@@ -408,9 +420,8 @@ const canonical = new URL(`/${lang}/carte/`, Astro.site).href;
       const near = shown().map((li) => ({ li, d: haversineMeters(pos, pt(li)) })).sort((a, b) => a.d - b.d)[0];
       await showMe(pos);
       if (near) {
-        quietUntil = performance.now() + 1500; // le ruban défile jusqu'au café : ce défilement ne recentre pas la carte sur lui
         select(near.li.dataset.id!, false);
-        near.li.scrollIntoView({ inline: 'center', block: desktop.matches ? 'center' : 'nearest', behavior: reduced ? 'auto' : 'smooth' });
+        scrollTo(near.li);
         const c = pt(near.li);
         // En haut, l'étiquette « Toi » et la rangée « Voir tous les résultats » demandent plus de place.
         map?.fitBounds([[Math.min(pos.lon, c.lon), Math.min(pos.lat, c.lat)], [Math.max(pos.lon, c.lon), Math.max(pos.lat, c.lat)]],
