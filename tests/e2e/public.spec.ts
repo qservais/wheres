@@ -88,6 +88,18 @@ test.describe('pages publiques', () => {
     expect(ld).not.toContain('aggregateRating');
   });
 
+  test('fiche : attributs et quartier mènent à leur page quand elle existe, pied de page vers le guide de Liège', async ({ page }) => {
+    await page.goto('/fr/belgique/liege/utamu-coffee-n-pastries/');
+    const tags = page.getByRole('list', { name: 'Attributs' });
+    await expect(tags.getByRole('link', { name: 'Brunch' })).toHaveAttribute('href', '/fr/belgique/liege/cafes/brunch/');
+    await expect(tags.getByText('Filtre')).toBeVisible();
+    await expect(tags.getByRole('link', { name: 'Filtre' })).toHaveCount(0); // pas de page « filtre » : simple attribut
+    for (const href of await tags.getByRole('link').evaluateAll((as) => as.map((a) => a.getAttribute('href')!))) expect((await page.request.get(href)).status(), href).toBe(200);
+    await expect(page.locator('.head .addr a')).toHaveAttribute('href', '/fr/belgique/liege/quartier/hors-chateau-marche/');
+    expect((await page.locator('script[type="application/ld+json"]').allTextContents()).join()).toContain('https://wheres.coffee/fr/belgique/liege/quartier/hors-chateau-marche/');
+    await expect(page.locator('.app-footer').getByRole('link', { name: 'Cafés à Liège' })).toHaveAttribute('href', '/fr/belgique/liege/');
+  });
+
   test('fiche sans photo : titre, adresse et actions restent présents', async ({ page }) => {
     await page.goto('/fr/belgique/liege/mockamore/');
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('Mockamore');

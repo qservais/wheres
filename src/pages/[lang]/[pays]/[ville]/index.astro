@@ -311,7 +311,7 @@ const plural = (n: number, w: string) => `${n} ${w}${n > 1 ? 's' : ''}`;
   .prices table { width: 100%; max-width: 56rem; margin-top: var(--s-4); border-collapse: collapse; font-size: var(--fs-sm); font-variant-numeric: tabular-nums; }
   .prices :is(th, td) { padding: var(--s-1) var(--s-3) var(--s-1) 0; text-align: left; border-bottom: var(--rule); }
   .prices thead th { font-size: var(--fs-xs); text-transform: uppercase; letter-spacing: .04em; border-bottom-width: 2px; padding-block: var(--s-2); }
-  .prices table a { display: inline-flex; align-items: center; min-height: var(--tap); font-weight: 700; }
+  .prices table a { display: inline-flex; align-items: center; min-width: var(--tap); min-height: var(--tap); font-weight: 700; }
   .prices .none { color: var(--muted); }
   .prices small { display: block; font-size: var(--fs-xs); }
   @media (max-width: 40rem) {

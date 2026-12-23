@@ -269,6 +269,7 @@ const cited = edito ? cafe.specialties.find((s) => { const k = s.toLocaleLowerCa
   /* Attributs : petite ligne pictogramme + texte sous l'adresse (plus de pastilles encadrées). */
   .tags { grid-column: 1 / -1; list-style: none; padding: 0; margin: var(--s-2) 0 0; display: flex; flex-wrap: wrap; align-items: center; column-gap: var(--s-3); row-gap: 2px; }
   .tags :global(.attr-chip) { border: 0; padding: 0; font-size: var(--fs-sm); }
+  .tags li { display: flex; } /* attributs liés (44 px) et non liés centrés sur la même ligne */
 
   .banner { display: flex; gap: var(--s-2); align-items: flex-start; margin-top: var(--s-4); margin-bottom: 0; padding: var(--s-4); font-size: var(--fs-sm); background: var(--ink); color: var(--paper); }
 
