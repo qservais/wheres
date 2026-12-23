@@ -191,6 +191,7 @@ test.describe('ma position', () => {
     await page.getByRole('button', { name: 'Autour de moi' }).click();
     await expect(page.locator('[data-hint]')).toContainText('Le plus proche');
     await page.waitForTimeout(1800); // fin du cadrage et du défilement du ruban
+    await page.waitForFunction(() => !(window as unknown as { __carte: import('maplibre-gl').Map }).__carte.isMoving()); // machine lente : le cadrage peut durer plus
     const zone = await page.evaluate(() => ({ top: document.querySelector('.near')!.getBoundingClientRect().bottom, bottom: document.querySelector('[data-ribbon]')!.getBoundingClientRect().top }));
     const dot = (await me.boundingBox())!;
     const cafe = await page.evaluate(() => {
