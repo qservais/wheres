@@ -40,6 +40,19 @@ test.describe('pages publiques', () => {
     for (const sel of ['.btn-cta', '.hero-art img']) await expect(hero.locator(sel).first()).toBeInViewport({ ratio: 1 });
   });
 
+  test('accueil : « Comment ça marche », trois étapes aux stickers du kit et le gain du premier tampon', async ({ page }) => {
+    await page.goto('/fr/');
+    const how = page.locator('.how');
+    await expect(how.getByRole('heading', { level: 3 })).toHaveText(['Trouve un café', 'Passe au comptoir', 'Gagne des stickers']);
+    await expect(how.locator('.steps img[src^="/brand/stickers/"]')).toHaveCount(3);
+    await expect(how).toContainText('woffees, les points de la maison');
+    // Le chiffre vient des règles (FIRST_STAMP_WOFFEES, éprouvé dans tests/integration/gamification.test.ts), pas du texte.
+    const gain = await how.locator('[data-first-stamp]').getAttribute('data-first-stamp');
+    expect(Number(gain)).toBeGreaterThan(0);
+    await expect(how.locator('.gain')).toContainText(`Ton premier tampon confirmé sur place rapporte ${gain}\u00a0woffees.`);
+    await expect(how.getByRole('link', { name: 'Découvrir le passeport' })).toHaveAttribute('href', '/fr/passport/');
+  });
+
   test('accueil : stockage bloqué, « Autour de moi » mène quand même à Explorer', async ({ page, context }) => {
     await context.grantPermissions(['geolocation']);
     await context.setGeolocation({ latitude: 50.6455, longitude: 5.5734 });

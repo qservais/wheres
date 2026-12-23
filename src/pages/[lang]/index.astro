@@ -5,6 +5,7 @@ import { env } from 'cloudflare:workers';
 import Base from '../../layouts/Base.astro';
 import CafeCard from '../../components/CafeCard.astro';
 import Scribble from '../../components/Scribble.astro';
+import HowItWorks from '../../components/HowItWorks.astro';
 import Intro from '../../components/Intro.astro';
 import Mascot from '../../components/Mascot.astro';
 import SearchBox from '../../components/SearchBox.astro';
@@ -93,6 +94,10 @@ const shownCities = cities.filter((c) => count(c.slug) > 0);
     </div>
   )}
 
+  <HowItWorks>
+    <a class="btn how-go" href={`/${lang}/passport/`}><Icon name="passport" size={20} />{user ? 'Ouvrir mon passeport' : 'Découvrir le passeport'}</a>
+  </HowItWorks>
+
   {shownCities.length > 0 && (
     <section class="city-sec wrap" aria-labelledby="cities-title">
       <SectionLabel id="cities-title" class="unveil" text="Les villes du guide" />
@@ -143,14 +148,6 @@ const shownCities = cities.filter((c) => count(c.slug) > 0);
     </section>
   )}
 
-  <section class="passport" aria-labelledby="passport-title">
-    <div class="wrap pp">
-      <img class="pp-stamp" src="/brand/logos/passport-stamp.svg" alt="" width="256" height="256" loading="lazy" />
-      <SectionLabel id="passport-title" text="Ton passeport café" />
-      <p>Chaque visite devient un tampon. Tu boucles une ville, ton carnet se remplit.</p>
-      <a class="btn pp-btn" href={user ? `/${lang}/passport/` : `/${lang}/connexion/?next=${encodeURIComponent(`/${lang}/passport/`)}`}>{user ? 'Ouvrir mon passeport' : 'Créer mon passeport'}</a>
-    </div>
-  </section>
 </Base>
 
 <script>
@@ -277,7 +274,7 @@ const shownCities = cities.filter((c) => count(c.slug) > 0);
 
   .picks { margin-top: var(--s-7); padding-block: var(--s-6) var(--s-7); border-block: var(--rule); }
   .head { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: var(--s-3); margin-bottom: var(--s-4); }
-  .head h2, .passport h2 { font-size: var(--fs-xl); }
+  .head h2 { font-size: var(--fs-xl); }
   .see-all { flex: none; min-height: var(--tap); padding-inline: var(--s-4); font-size: var(--fs-sm); }
   .grid {
     list-style: none; width: min(100% - 2 * var(--gutter), var(--page-max)); margin: var(--s-5) auto 0; padding: 0; /* aligné sur le titre (.wrap) */
@@ -300,15 +297,7 @@ const shownCities = cities.filter((c) => count(c.slug) > 0);
   .envies a:hover { background: var(--tomate); color: var(--paper); padding-left: calc(var(--gutter) + var(--s-3)); }
   .envies .n { font: 700 var(--fs-sm)/1 var(--font-ui); min-width: 2.5rem; padding: 6px 8px; text-align: center; border: 1px solid currentColor; }
 
-  .passport { background: var(--miel); color: var(--ink); }
-  .pp { position: relative; display: grid; gap: var(--s-3); padding-block: var(--s-7); }
-  .passport h2 { color: var(--ink); padding-right: clamp(4rem, 30vw - 2rem, 7.5rem); }
-  .passport p { margin: 0; max-width: min(30ch, 100%); }
-  /* Tampon du kit sur une pastille Crema, posée sur l'aplat Miel. */
-  .pp-stamp { position: absolute; right: 0; top: var(--s-6); width: clamp(4.5rem, 22vw, 7rem); height: auto; rotate: -12deg; background: var(--paper); border-radius: 50%; }
-  /* Cobalt sur Miel : Crema sur le bouton ≈ 7:1. */
-  .pp-btn { justify-self: start; margin-top: var(--s-3); background: var(--ink); border-color: var(--ink); color: var(--paper); }
-  @media (hover: hover) { .pp-btn:hover { background: var(--paper); border-color: var(--ink); color: var(--ink); } }
+  .how-go { justify-self: start; }
 
   @media (min-width: 64rem) { .grid { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
   @media (min-width: 48rem) {
