@@ -42,7 +42,7 @@ Astro.response.headers.set('Cache-Control', 'public, s-maxage=300');
 // Les lectures des composants de la fiche (actions, habitués, avis) et de l'en-tête partent maintenant, en même temps que celles de la page.
 const pre = cafeData(Astro.locals, cafe.id);
 pre.state(); pre.visits(); pre.regulars(); pre.reviews(); pre.claimed(); pre.friends();
-// Image de partage : la variante paysage en JPEG si elle est dans R2 (scripts/ops/media-variants.ts), sinon la photo telle quelle, comme avant.
+// Image de partage : la carte de la fiche (nom, quartier, photo) si elle est dans R2 (scripts/ops/media-variants.ts), sinon la photo telle quelle, comme avant.
 const ogImage = cafe.photo && { alt: cafe.photo.alt, ...((await env.MEDIA.head(ogKey(cafe.photo.key))) ? { src: photoUrl(cafe.photo, 'og'), ...OG_SIZE } : { src: photoUrl(cafe.photo) }) };
 const others = listed.filter((c) => c.id !== cafe.id);
 // Enseigne multi-adresses : chaque adresse garde sa fiche (URL canonique, QR, check-in) ; on liste ses sœurs.

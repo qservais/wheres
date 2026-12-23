@@ -81,7 +81,7 @@ async function photosFor(db: Db, ids: string[]): Promise<Map<string, Photo[]>> {
 /** Largeurs des variantes générées dans R2 par scripts/ops/media-variants.ts (`<clé>.w320.webp`…). */
 export const PHOTO_WIDTHS = [320, 480, 640, 1080] as const;
 export const variantKey = (key: string, w: number) => key.replace(/\.webp$/, `.w${w}.webp`);
-/** Variante de partage (aperçu d'un lien) : paysage 1200 × 630 cadré sur le centre, en JPEG parce que tous les aperçus ne lisent pas le WebP. */
+/** Variante de partage (aperçu d'un lien) : carte 1200 × 630 composée par scripts/ops/media-variants.ts, en JPEG parce que tous les aperçus ne lisent pas le WebP. */
 export const OG_SIZE = { width: 1200, height: 630 };
 export const ogKey = (key: string) => key.replace(/\.webp$/, '.og.jpg');
 /** `w` : variante redimensionnée, ou `'og'` pour celle de partage (sinon l'original). `?v=` (date du relevé) versionne l'URL : cache immuable. */
