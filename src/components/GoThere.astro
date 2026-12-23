@@ -67,7 +67,7 @@ const { lat, lon, name, id = `go-${crypto.randomUUID().slice(0, 8)}` } = Astro.p
     ghost.removeAttribute('popover'); ghost.removeAttribute('id');
     ghost.inert = true; ghost.classList.add('leaving');
     ghost.addEventListener('animationend', () => ghost.remove());
-    document.body.append(ghost);
+    document.body.appendChild(ghost);
   }
   addEventListener('popstate', () => {
     if (selfBack) { selfBack = false; afterBack?.(); afterBack = null; return; }
