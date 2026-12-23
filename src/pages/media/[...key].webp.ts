@@ -13,8 +13,8 @@ const VARIANT = new RegExp(`\\.w(${PHOTO_WIDTHS.join('|')})\\.webp$`);
 export const GET: APIRoute = async ({ params, request, locals }) => {
   const key = `${params.key ?? ''}.webp`;
   if (!key.startsWith('cafes/') || key.includes('..')) return new Response(null, { status: 404 });
-  const cache = (caches as unknown as { default: Cache }).default; // le type CacheStorage du DOM (scripts de page) masque celui de Workers
-  const hit = await cache.match(request);
+  const cache = request ? (caches as unknown as { default: Cache }).default : null;
+  const hit = await cache?.match(request);
   if (hit) return new Response(hit.body, hit); // copie : les en-têtes d'une réponse du cache ne sont pas modifiables
   const base = key.replace(VARIANT, '.webp');
   const row = await getDb(env).select({ id: cafeMedia.id }).from(cafeMedia)
@@ -28,12 +28,12 @@ export const GET: APIRoute = async ({ params, request, locals }) => {
     headers: {
       'content-type': obj.httpMetadata?.contentType ?? 'image/webp',
       // Immuable : l'URL porte une version (?v=, voir photoUrl). Sans ?v ou en repli : cache court.
-      'cache-control': fallback || !new URL(request.url).searchParams.has('v')
+      'cache-control': fallback || !new URL(request?.url ?? 'http://x').searchParams.has('v')
         ? 'public, max-age=300'
         : 'public, max-age=31536000, s-maxage=86400, immutable',
       etag: obj.httpEtag,
     },
   });
-  if (request.method === 'GET') locals.cfContext.waitUntil(cache.put(request, res.clone())); // cache.put refuse un HEAD
+  if (cache && request.method === 'GET') locals.cfContext.waitUntil(cache.put(request, res.clone())); // cache.put refuse un HEAD
   return res;
 };
