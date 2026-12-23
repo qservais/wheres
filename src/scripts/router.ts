@@ -175,16 +175,19 @@ async function refresh(s: Screen) {
 const scrolled = new Map<Element, [number, number]>(); // rubans et galeries : un élément sorti du document perd son défilement
 document.addEventListener('scroll', (e) => { const el = e.target as Element; if (el instanceof HTMLElement) scrolled.set(el, [el.scrollLeft, el.scrollTop]); }, { capture: true, passive: true });
 
+const dress = (keys: string[]) => { for (const [key, el] of sheets) { const m = el.sheet?.media, on = keys.includes(key); if (m && (m.mediaText !== 'not all') !== on) m.mediaText = on ? 'all' : 'not all'; } };
+
 let dock: Element | null = shown.dock; // la barre du bas : une seule pour tous les écrans ; la fiche café apporte la sienne dans son <main>
 function swap(next: Screen) {
   const prev = shown;
+  letGo();
   document.querySelectorAll('.astro-route-announcer').forEach((n) => n.remove());
   if (next === prev) return;
   prev.y = scrollY;
   document.querySelectorAll<HTMLDialogElement>('dialog[open]').forEach((d) => d.close());
   document.querySelectorAll<HTMLElement>(':popover-open').forEach((p) => p.hidePopover());
 
-  for (const [key, el] of sheets) { const m = el.sheet?.media, on = next.sheets.includes(key); if (m && (m.mediaText !== 'not all') !== on) m.mediaText = on ? 'all' : 'not all'; }
+  dress(next.sheets);
   document.title = next.title;
   prev.head.forEach((n) => n.remove());
   next.head = next.head.map((n) => document.head.appendChild(document.adoptNode(n)));
@@ -253,9 +256,10 @@ history.replaceState = function (...args: Parameters<typeof replaceState>) {
 const root = document.documentElement;
 let chosen: { next: Screen; behind: Screen | null; tab: boolean; back: boolean; silent: boolean } | null = null;
 let swiped = false, slow = 0, count = 0, day = new Date().toDateString();
-addEventListener('popstate', (e) => { swiped = (e as PopStateEvent & { hasUAVisualTransition?: boolean }).hasUAVisualTransition === true; }, true); // Safari a déjà animé son geste
+addEventListener('popstate', (e) => { swiped = pull !== null || (e as PopStateEvent & { hasUAVisualTransition?: boolean }).hasUAVisualTransition === true; }, true); // Safari a déjà animé son geste
 const rest = () => {
   clearTimeout(slow);
+  letGo();
   delete root.dataset.loading;
   document.querySelectorAll<HTMLElement>('[data-going]').forEach((el) => delete el.dataset.going); // lien resté « appuyé » (native.ts)
   busy = false;
@@ -358,6 +362,71 @@ document.addEventListener('astro:after-swap', () => {
   if (behind || today !== day) { day = today; refresh(shown); } // app restée ouverte la nuit : la page vue du jour compte
   if (timer) later();
 });
+
+// ── Retour au doigt ── iPhone : la coque suit le doigt depuis le bord gauche (CapacitorView.swift). L'écran glisse et découvre le précédent ;
+// l'en-tête et la barre ne bougent pas. `left`, pas `translate` : il emporterait la barre fixe de la fiche café.
+let pull: { main: HTMLElement; under: HTMLElement | null; behind: HTMLElement | null; go: () => void } | null = null;
+function grab() {
+  const link = document.querySelector<HTMLAnchorElement>('[data-context-back]'), cameFrom: string | undefined = history.state?.from;
+  const onTab = [...document.querySelectorAll<HTMLAnchorElement>(TABS)].some((a) => a.pathname === location.pathname);
+  if (pull || busy || !(link || (cameFrom && !onTab)) || document.querySelector('dialog[open], :popover-open')) return;
+  const { main } = shown, go = () => (link ? link.click() : history.back());
+  pull = { main, under: null, behind: null, go };
+  if (still()) return;
+  const to = link && !link.onclick ? link.href : cameFrom, prev = to ? screens.get(keyOf(to)) : undefined;
+  const held = pull, under = (held.under = document.createElement('div'));
+  under.className = 'wc-under';
+  under.inert = true;
+  // shortcut: la carte et une autre fiche ne se voient pas dessous (contenu fixe, WebGL), seulement le papier ; à revoir si ça se remarque.
+  if (prev && prev !== shown && !prev.main.querySelector(FIXED)) {
+    const copy = (held.behind = prev.main.cloneNode(true) as HTMLElement), real = [...prev.main.querySelectorAll('*')], twins = [...copy.querySelectorAll('*')];
+    copy.querySelectorAll<HTMLElement>('[data-going]').forEach((el) => delete el.dataset.going);
+    copy.style.marginTop = `${main.getBoundingClientRect().top + scrollY - prev.y}px`;
+    under.appendChild(copy);
+    dress([...shown.sheets, ...prev.sheets]);
+    document.body.appendChild(under);
+    for (const [el, [x, y]] of scrolled) { const twin = twins[real.indexOf(el)]; if (twin) { twin.scrollLeft = x; twin.scrollTop = y; } }
+  } else document.body.appendChild(under);
+  root.dataset.pulling = '';
+}
+function drag(x: number) {
+  if (!pull?.under) return;
+  pull.main.style.left = `${Math.max(0, x)}px`;
+  if (pull.behind) pull.behind.style.translate = `${(Math.min(1, x / innerWidth) - 1) * 25}% 0`;
+}
+/** Tout remettre en place : écran suivant posé, geste abandonné, ou retour impossible. */
+function letGo() {
+  if (!pull) return;
+  const { main, under } = pull;
+  pull = null;
+  main.getAnimations().forEach((a) => a.cancel());
+  main.style.left = '';
+  if (!under) return;
+  under.remove();
+  delete root.dataset.pulling;
+  dress(shown.sheets);
+}
+async function release(leave: boolean) {
+  const held = pull;
+  if (!held) return;
+  if (held.under) {
+    const motion = { duration: 200, easing: 'cubic-bezier(.22, 1, .36, 1)', fill: 'forwards' as const };
+    held.behind?.animate({ translate: leave ? '0 0' : '-25% 0' }, motion);
+    await held.main.animate({ left: leave ? `${innerWidth}px` : '0px' }, motion).finished.catch(() => {});
+  }
+  if (pull !== held) return;
+  if (!leave) return letGo();
+  swiped = true; // le geste a déjà montré l'arrivée
+  held.go();
+  setTimeout(() => { if (pull === held && !busy) letGo(); }, 1000); // rien ne vient : on ne reste pas sur un écran vide
+}
+document.addEventListener('wc:swipe', (e) => {
+  const { phase, x, speed } = (e as CustomEvent<{ phase: 'start' | 'move' | 'end' | 'cancel'; x: number; speed: number }>).detail;
+  if (phase === 'start') grab();
+  if (phase === 'start' || phase === 'move') drag(x);
+  else release(phase === 'end' && speed > -100 && (x > innerWidth * .35 || speed > 500));
+});
+addEventListener('pagehide', letGo);
 
 // ── Lecture d'avance ── Le doigt se pose : la page part 50 à 100 ms avant le clic. Au calme, les onglets sont lus une fois.
 let since = 0, timer = 0;

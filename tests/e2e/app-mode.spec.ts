@@ -311,7 +311,7 @@ test('scanner, « Je suis sur place » : même parcours dans l’app, rien ne d�
 const fakeCapacitor = () => {
   const rec = (plugin: string, methods: string[]) => Object.fromEntries(methods.map((m) => [m, (a?: unknown) => { (window as any).__native(`${plugin}.${m} ${JSON.stringify(a ?? null)}`); return Promise.resolve({}); }]));
   (window as any).Capacitor = { Plugins: {
-    StatusBar: rec('StatusBar', ['setStyle', 'setBackgroundColor']), SplashScreen: rec('SplashScreen', ['hide']),
+    StatusBar: rec('StatusBar', ['setStyle', 'setBackgroundColor']), SplashScreen: rec('SplashScreen', ['hide']), Intro: rec('Intro', ['ready']),
     Haptics: rec('Haptics', ['impact', 'notification']), App: rec('App', ['addListener', 'exitApp']), Share: rec('Share', ['share']),
   } };
   delete (Navigator.prototype as any).share; // comme la WebView Android
@@ -323,6 +323,7 @@ test('pont natif : barre d’état, splash, écouteurs, partage de repli, haptiq
   await page.addInitScript(fakeCapacitor);
   await page.goto('/fr/explore/');
   await expect.poll(() => calls).toContain('SplashScreen.hide null');
+  expect(calls).toContain('Intro.ready null');
   expect(calls).toContain('StatusBar.setStyle {"style":"LIGHT"}');
   expect(calls).toContain('StatusBar.setBackgroundColor {"color":"#F5EDDA"}');
   expect(calls).toContain('App.addListener "backButton"');
@@ -338,6 +339,41 @@ test('pont natif : barre d’état, splash, écouteurs, partage de repli, haptiq
   await page.getByRole('navigation', { name: 'Navigation principale' }).getByRole('link', { name: 'Carte' }).click();
   await expect.poll(() => calls).toContain('Haptics.impact {"style":"LIGHT"}');
   await expect(page).toHaveURL(/\/fr\/carte\/$/);
+});
+
+const swipe = (page: Page, phase: string, x: number, speed = 0) => page.evaluate((detail) => { document.dispatchEvent(new CustomEvent('wc:swipe', { detail })); }, { phase, x, speed });
+const lefts = (page: Page) => page.evaluate(() => ['main', '.site-header', '[data-tabbar] .tabbar'].map((s) => Math.round(document.querySelector(s)!.getBoundingClientRect().left)));
+
+test('retour au doigt : l’écran glisse sur le précédent, l’en-tête et la barre ne bougent pas', async ({ page }) => {
+  await page.goto('/fr/explore/');
+  await page.evaluate(() => scrollTo(0, 120));
+  await swipe(page, 'start', 0);
+  await swipe(page, 'move', 200);
+  expect((await lefts(page))[0]).toBe(0); // un onglet est une racine : rien derrière
+  await swipe(page, 'cancel', 200);
+
+  await page.locator('main .card a.hit').first().click();
+  await expect(page).not.toHaveURL(/explore/);
+  const [, header, bar] = await lefts(page);
+  const pull = async () => {
+    await swipe(page, 'start', 0);
+    await swipe(page, 'move', 200);
+    expect(await lefts(page)).toEqual([200, header, bar]);
+    await expect(page.locator('.wc-under .card').first()).toBeAttached();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
+  };
+  await pull();
+  await swipe(page, 'end', 60); // relâché trop tôt : on reste
+  await expect(page.locator('.wc-under')).toHaveCount(0);
+  expect((await lefts(page))[0]).toBe(0);
+  await expect(page).not.toHaveURL(/explore/);
+
+  await pull();
+  await swipe(page, 'end', 200);
+  await expect(page).toHaveURL(/\/fr\/explore\/$/);
+  await expect(page.locator('.wc-under')).toHaveCount(0);
+  expect((await lefts(page))[0]).toBe(0);
+  expect(await page.evaluate(() => scrollY)).toBe(120);
 });
 
 test('hors de l’app : native.ts ne touche à rien, même si Capacitor existe', async ({ browser, baseURL, storageState }) => {

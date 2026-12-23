@@ -21,6 +21,7 @@ Elle est faite avec Capacitor 9. Rien ne se compile sur ce Mac (ni Xcode ni Andr
 **Oui**, seulement quand quelque chose change dans ce dossier `mobile/` :
 
 - l'icône ou le splash (`assets/`, puis `npm run assets`) ;
+- l'intro de l'iPhone (`ios/App/App/LaunchIntro.swift`, dessins : `node scripts/app-intro-png.mjs`), qui reprend celle du site : les deux changent ensemble ;
 - la page hors ligne (`www/`) ;
 - une permission (caméra, position, notifications) ou un raccourci d'icône ;
 - un nouveau plugin natif, ou une montée de version de Capacitor ;

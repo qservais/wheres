@@ -11,6 +11,7 @@
 		C0FFEE0000000000000000A3 /* StickerBook.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0FFEE0000000000000000B2 /* StickerBook.swift */; };
 		C0FFEE0000000000000000A4 /* StickerBook.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0FFEE0000000000000000B2 /* StickerBook.swift */; };
 		C0FFEE0000000000000000A5 /* StickersPlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0FFEE0000000000000000B3 /* StickersPlugin.swift */; };
+		C0FFEE0000000000000000E1 /* LaunchIntro.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0FFEE0000000000000000E2 /* LaunchIntro.swift */; };
 		C0FFEE0000000000000000A6 /* StickersView.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0FFEE0000000000000000B4 /* StickersView.swift */; };
 		C0FFEE0000000000000000A7 /* StickersWidget.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0FFEE0000000000000000B5 /* StickersWidget.swift */; };
 		C0FFEE0000000000000000A8 /* StickersViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0FFEE0000000000000000B6 /* StickersViewController.swift */; };
@@ -72,6 +73,7 @@
 /* Begin PBXFileReference section */
 		C0FFEE0000000000000000B2 /* StickerBook.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "StickerBook.swift"; sourceTree = "<group>"; };
 		C0FFEE0000000000000000B3 /* StickersPlugin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "StickersPlugin.swift"; sourceTree = "<group>"; };
+		C0FFEE0000000000000000E2 /* LaunchIntro.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "LaunchIntro.swift"; sourceTree = "<group>"; };
 		C0FFEE0000000000000000B4 /* StickersView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "StickersView.swift"; sourceTree = "<group>"; };
 		C0FFEE0000000000000000B5 /* StickersWidget.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "StickersWidget.swift"; sourceTree = "<group>"; };
 		C0FFEE0000000000000000B6 /* StickersViewController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "StickersViewController.swift"; sourceTree = "<group>"; };
@@ -169,6 +171,7 @@
 				C0FFEE000000000000000011 /* NearbyPlugin.swift */,
 				C0FFEE0000000000000000B1 /* SignInPlugin.swift */,
 				C0FFEE0000000000000000B3 /* StickersPlugin.swift */,
+				C0FFEE0000000000000000E2 /* LaunchIntro.swift */,
 				504EC30E1FED79650016851F /* Assets.xcassets */,
 				504EC3101FED79650016851F /* LaunchScreen.storyboard */,
 				504EC3131FED79650016851F /* Info.plist */,
@@ -357,6 +360,7 @@
 				C0FFEE000000000000000002 /* Cafes.swift in Sources */,
 				C0FFEE0000000000000000A2 /* StickerBook.swift in Sources */,
 				C0FFEE0000000000000000A5 /* StickersPlugin.swift in Sources */,
+				C0FFEE0000000000000000E1 /* LaunchIntro.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

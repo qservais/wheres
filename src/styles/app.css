@@ -42,3 +42,8 @@ html[data-app] .skip:focus { top: calc(var(--s-4) + env(safe-area-inset-top)); }
 html[data-app] .app-footer { display: none; }
 /* Base rend la réserve du bas au pied de page quand il existe : masqué, on la redonne au contenu pour qu'il passe au-dessus de la barre. */
 html[data-app] body:has(> .app-footer) { padding-bottom: calc(var(--tabbar-h) + 24px + env(safe-area-inset-bottom)); }
+
+/* Retour au doigt (router.ts) : l'écran glisse sur le précédent, sous l'en-tête et la barre. */
+html[data-pulling], html[data-pulling] body { overflow-x: clip; }
+html[data-pulling] body > main { position: relative; z-index: 1; min-height: 100vh; background: var(--paper); box-shadow: -1.5px 0 0 var(--cobalt); }
+.wc-under { position: fixed; inset: 0; z-index: 0; overflow: hidden; background: var(--paper); }
