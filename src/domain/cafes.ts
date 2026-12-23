@@ -85,6 +85,10 @@ export const variantKey = (key: string, w: number) => key.replace(/\.webp$/, `.w
 export const photoUrl = (p: Photo, w?: (typeof PHOTO_WIDTHS)[number]) => `/media/${w ? variantKey(p.key, w) : p.key}?v=${(p.retrievedAt.getTime() / 1000).toString(36)}`;
 export const photoSrcset = (p: Photo) => PHOTO_WIDTHS.map((w) => `${photoUrl(p, w)} ${w}w`).join(', ');
 
+/** Filtres de liste, en mémoire : tous les tags demandés, et la recherche dans le nom, l'adresse ou le quartier. */
+export const matchesFilters = (c: { name: string; address: string; quartier: string | null; tags: string[] }, tags: string[], q: string) =>
+  tags.filter(Boolean).every((t) => c.tags.includes(t)) && (!q || fold(`${c.name} ${c.address} ${c.quartier ?? ''}`).includes(fold(q)));
+
 export async function listPublishedCafes(db: Db, opts: { citySlug?: string; tags?: string[]; q?: string } = {}): Promise<CafeSummary[]> {
   const rows = await db.select(summaryCols).from(cafes)
     .innerJoin(cities, eq(cities.id, cafes.cityId))
@@ -96,10 +100,7 @@ export async function listPublishedCafes(db: Db, opts: { citySlug?: string; tags
     ))
     .orderBy(asc(cafes.name));
   // shortcut: filtres tags/q en mémoire (quelques dizaines de cafés par ville) ; passer en SQL (json_each, colonne normalisée) au-delà de ~500.
-  const tags = opts.tags?.filter(Boolean) ?? [];
-  const q = opts.q ? fold(opts.q) : '';
-  const kept = rows.filter((r) =>
-    tags.every((t) => r.tags.includes(t)) && (!q || fold(`${r.name} ${r.address} ${r.quartier ?? ''}`).includes(q)));
+  const kept = rows.filter((r) => matchesFilters(r, opts.tags ?? [], opts.q ?? ''));
   const now = new Date();
   const [photos, popular] = await Promise.all([photosFor(db, kept.map((r) => r.id)), popularCafeIds(db, now)]);
   return kept.map(({ verifiedAt, guidePublishedAt, institutionAt, ...r }) => ({

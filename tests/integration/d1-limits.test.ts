@@ -33,7 +33,7 @@ describe(`${N} cafés publiés dans une ville`, () => {
     const list = await listPublishedCafes(db);
     expect(list).toHaveLength(N);
     expect(list.find((c) => c.id === `k${N}`)!.photo?.key).toBe(`cafes/k${N}/1.webp`);
-    expect((await groupsOf(db, ids)).get(`k${N}`)?.name).toBe('G');
+    expect((await groupsOf(db)).get(`k${N}`)?.name).toBe('G');
     expect((await loadSources(db, ids)).get(`k${N}`)).toEqual([{ url: 'https://x.test/h', type: 'site officiel' }]);
   });
 
