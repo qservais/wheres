@@ -7,7 +7,7 @@ const addrsOf = (els: Element[]) => els.map((e) => { const d = (e as HTMLElement
 test('un filtre met à jour la liste et le lien vers la carte', async ({ page }) => {
   await page.goto('/fr/explore/');
   await expect(page.locator('[data-cafe-map]')).toHaveCount(0); // liste seule : la carte vit sur /fr/carte/
-  await expect(visible(page)).toHaveCount(34);
+  await expect(visible(page)).toHaveCount(35);
   await page.getByRole('button', { name: 'Matcha', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Matcha', exact: true })).toHaveAttribute('aria-pressed', 'true');
   const n = await visible(page).count();
@@ -21,7 +21,7 @@ test('un filtre met à jour la liste et le lien vers la carte', async ({ page })
 
 test('la liste filtre sans carte', async ({ page }) => {
   await page.goto('/fr/explore/');
-  await expect(visible(page)).toHaveCount(34);
+  await expect(visible(page)).toHaveCount(35);
   await page.getByRole('button', { name: 'Brunch', exact: true }).click();
   expect(await visible(page).count()).toBeLessThan(35);
 });
@@ -53,14 +53,14 @@ test('recherche nom + adresse, 0 résultat, « Effacer les filtres »', async ({
   const search = page.getByRole('combobox', { name: 'Chercher un café, une rue ou un quartier' });
   await expect(search).toHaveAttribute('placeholder', 'Un café, une rue, un quartier…');
   await search.fill('hors-chateau');
-  await expect.poll(() => visible(page).count()).toBeLessThan(34);
+  await expect.poll(() => visible(page).count()).toBeLessThan(35);
   for (const a of await visible(page).evaluateAll(addrsOf)) expect(a.some((x) => x.text.includes('hors-chateau'))).toBe(true);
   expect(page.url()).toContain('q=hors-chateau');
   await search.fill('zzzz-introuvable');
   await expect(visible(page)).toHaveCount(0);
   await expect(page.locator('[data-count]')).toHaveText('0 café');
   await page.locator('[data-empty]').getByRole('link', { name: 'Effacer les filtres' }).click();
-  await expect(visible(page)).toHaveCount(34);
+  await expect(visible(page)).toHaveCount(35);
   await expect(search).toHaveValue('');
   expect(page.url()).not.toContain('q=');
 });
@@ -80,7 +80,7 @@ test('les filtres reviennent avec le retour arrière depuis une fiche', async ({
 
 test('téléphone : un filtre replie les lignes sorties (et déplie « 1 filtre actif ») au lieu de tout changer d’un coup ; net en mouvement réduit', async ({ page }) => {
   await page.goto('/fr/explore/');
-  await expect(visible(page)).toHaveCount(34);
+  await expect(visible(page)).toHaveCount(35);
   // Synchrone, donc insensible à la charge : état d'une ligne sans brunch et de la ligne des filtres actifs juste après le clic.
   const toggle = () => page.evaluate(() => {
     const brunch = (li: HTMLElement) => (li.dataset.addrs ? JSON.parse(li.dataset.addrs).some((a: { tags: string[] }) => a.tags.includes('brunch')) : (li.dataset.tags ?? '').split(' ').includes('brunch'));
@@ -102,7 +102,7 @@ test('téléphone : un filtre replie les lignes sorties (et déplie « 1 filtre 
 test('plusieurs colonnes (768 px) : la carte sortie se replie sur place, celles qui restent glissent vers leur case ; net en mouvement réduit', async ({ page }) => {
   await page.setViewportSize({ width: 768, height: 1024 });
   await page.goto('/fr/explore/');
-  await expect(visible(page)).toHaveCount(34);
+  await expect(visible(page)).toHaveCount(35);
   // Synchrone : une carte sans brunch, et la première carte avec brunch placée après elle (elle change de case), juste après le clic.
   const toggle = () => page.evaluate(() => {
     const brunch = (li: HTMLElement) => (li.dataset.addrs ? JSON.parse(li.dataset.addrs).some((a: { tags: string[] }) => a.tags.includes('brunch')) : (li.dataset.tags ?? '').split(' ').includes('brunch'));
@@ -127,9 +127,9 @@ test('stockage bloqué (Safari « Bloquer tous les cookies ») : aucune erreur J
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
   await page.goto('/fr/explore/');
-  await expect(visible(page)).toHaveCount(34);
+  await expect(visible(page)).toHaveCount(35);
   await page.getByRole('button', { name: 'Brunch', exact: true }).click();
-  expect(await visible(page).count()).toBeLessThan(34);
+  expect(await visible(page).count()).toBeLessThan(35);
   expect(errors).toEqual([]);
 });
 
