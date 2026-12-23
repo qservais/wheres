@@ -42,6 +42,36 @@ describe('seuil de 3 cafés', () => {
   });
 });
 
+describe('travailler : la page ne prête à un lieu que ce qu’il annonce', () => {
+  const work = { specialties: ['espresso bar', 'télétravail'] };
+  const cafes = [cafe('a', ['teletravail'], work), cafe('b', ['teletravail']), cafe('c', ['terrasse'], work), cafe('d', ['terrasse'])];
+
+  it('un lieu qui se présente comme un endroit où travailler compte pour le seuil, sans le tag', () => {
+    const page = find(cityPages(city, cafes), 'cafes/travailler/')!;
+    expect(page.cafes.map((x) => x.cafe.id)).toEqual(['a', 'b', 'c']);
+    expect(find(cityPages(city, cafes.slice(0, 2)), 'cafes/travailler/')).toBeUndefined();
+  });
+
+  it('note par café : le Wi-Fi seulement s’il est annoncé, jamais les prises', () => {
+    const page = find(cityPages(city, cafes), 'cafes/travailler/')!;
+    expect(page.cafes.map((x) => x.note)).toEqual([
+      'Se présente comme un lieu où travailler et annonce le Wi-Fi',
+      'Annonce le Wi-Fi',
+      'Se présente comme un lieu où travailler',
+    ]);
+  });
+
+  it('titre et accroche sans « Wi-Fi et prises »', () => {
+    const page = find(cityPages(city, cafes), 'cafes/travailler/')!;
+    expect(page.title).toBe('Cafés où travailler à Liège : 3 adresses');
+    expect(page.h1).toBe('Où travailler dans un café à Liège');
+    expect(page.lead).toBe('3 cafés du guide annoncent le Wi-Fi ou se présentent comme un lieu où travailler à Liège.');
+    expect(page.intro).toBe('3 cafés du guide annoncent le Wi-Fi ou se présentent comme un lieu où travailler à Liège. Sous chaque café, ce que le lieu annonce lui-même, rien de plus. Fiches vérifiées en décembre 2026.');
+    expect(JSON.stringify(page)).not.toMatch(/prises/i);
+    expect(page.tag).toBe('teletravail'); // la pastille « Télétravail » d'une fiche mène toujours ici
+  });
+});
+
 describe('tri', () => {
   it('thème à tag : ordre reçu (alphabétique en base), titre et libellé du thème', () => {
     const page = find(cityPages(city, [cafe('a', ['torrefaction']), cafe('b'), cafe('c', ['torrefaction']), cafe('d', ['torrefaction'])]), 'cafes/torrefacteurs/')!;

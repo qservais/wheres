@@ -1,5 +1,5 @@
 {
- "_note": "Horaires structurés à la main depuis candidats.json (horaires_officiels.texte), 20/12/2026, complétés le 22/12/2026 par un relevé sur les sources officielles (13 cafés). Jours : 0 = lundi … 6 = dimanche. Seuls les textes complets et non ambigus sont repris ; tatily-cafe (dimanche mensuel) reste « Non renseigné ». cafe-wuasikamas : Instagram et TikTok se contredisent sur l'ouverture en semaine (8h ou 10h), seuls les créneaux communs sont repris. joie-social-club : heure de fermeture tirée des données structurées du site. Sans source officielle lisible le 22/12/2026 : constantin-cafe-cathedrale, les-cafes-meers-adalbert, posi-liege, 8grams-store, chez-moi-cafe-bar, cafe-persona.",
+ "_note": "Horaires structurés à la main depuis candidats.json (horaires_officiels.texte), 20/12/2026, complétés le 22/12/2026 (13 cafés) puis le 23/12/2026 (4 cafés) par un relevé sur les sources officielles. Jours : 0 = lundi … 6 = dimanche. Seuls les textes complets et non ambigus sont repris. tatily-cafe : mercredi à samedi seulement, le « 1er dimanche de chaque mois 10h-14h » ne tient pas dans ce format et reste vide. chez-moi-cafe-bar : publication épinglée de janvier 2026, confirmée par la fiche de l'office du tourisme. cafe-wuasikamas : Instagram et TikTok se contredisent sur l'ouverture en semaine (8h ou 10h), seuls les créneaux communs sont repris. joie-social-club : heure de fermeture tirée des données structurées du site. Sans source officielle lisible le 23/12/2026 : constantin-cafe-cathedrale et balio-cafe-hors-chateau (les horaires de la bio Instagram ne disent pas à quelle adresse ils s'appliquent), les-cafes-meers-adalbert (le site ne donne que la place Cockerill), 8grams-store, cafe-persona, mockamore.",
  "le-mog-coffee": [
   [
    [
@@ -564,6 +564,75 @@
     5
    ],
    "10:00",
+   "18:00"
+  ]
+ ],
+ "tatily-cafe": [
+  [
+   [
+    2,
+    3,
+    4,
+    5
+   ],
+   "09:00",
+   "17:00"
+  ]
+ ],
+ "posi-liege": [
+  [
+   [
+    1,
+    2,
+    3
+   ],
+   "10:00",
+   "18:00"
+  ],
+  [
+   [
+    4,
+    5
+   ],
+   "11:00",
+   "20:00"
+  ]
+ ],
+ "chez-moi-cafe-bar": [
+  [
+   [
+    0,
+    1,
+    2
+   ],
+   "14:00",
+   "00:00"
+  ],
+  [
+   [
+    3,
+    4,
+    5
+   ],
+   "14:00",
+   "02:00"
+  ]
+ ],
+ "bash-o-matcha-studio": [
+  [
+   [
+    2
+   ],
+   "13:30",
+   "18:00"
+  ],
+  [
+   [
+    3,
+    4,
+    5
+   ],
+   "12:30",
    "18:00"
   ]
  ]

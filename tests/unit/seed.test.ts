@@ -39,7 +39,25 @@ describe('seed Liège', () => {
   it('chaque source produit une ligne field_sources', async () => {
     const c = candidats.find((x) => x.slug === 'utamu-coffee-n-pastries')!;
     const n = await one<{ n: number }>("SELECT count(*) n FROM field_sources f JOIN cafes c ON c.id=f.cafe_id WHERE c.slug='utamu-coffee-n-pastries'");
-    expect(n!.n).toBe(c.sources.length);
+    expect(n!.n).toBe(c.sources.length + 1); // + la source de l'annonce « travailler »
+  });
+
+  it('travailler : le tag demande le Wi-Fi annoncé, « un lieu où travailler » ne pose que la spécialité, chaque annonce a sa source', async () => {
+    const row = (slug: string) => one<{ tags: string; specialties: string; url: string | null }>(
+      `SELECT c.tags, c.specialties, f.source_url url FROM cafes c LEFT JOIN field_sources f ON f.cafe_id = c.id AND f.field = 'teletravail' WHERE c.slug = '${slug}'`);
+    const utamu = (await row('utamu-coffee-n-pastries'))!, grand = (await row('grand-maison'))!, mog = (await row('le-mog-coffee'))!;
+    expect(JSON.parse(utamu.tags)).toContain('teletravail');
+    expect(JSON.parse(utamu.specialties)).toContain('télétravail');
+    expect(utamu.url).toBe('https://utamu.eu/#faq');
+    expect(JSON.parse(grand.tags)).not.toContain('teletravail');
+    expect(JSON.parse(grand.specialties)).toContain('télétravail');
+    expect(grand.url).toBe('https://grandmaison.be/');
+    expect([JSON.parse(mog.tags).includes('teletravail'), JSON.parse(mog.specialties).includes('télétravail'), mog.url]).toEqual([false, false, null]);
+    // Toute annonce relevée porte sa citation, son URL et sa date.
+    for (const c of candidats) {
+      const w = (c.indices_teletravail_terrasse_accessibilite_chiens as { teletravail?: Record<string, unknown> | null } | null)?.teletravail;
+      if (w) expect([c.slug, typeof w.citation, typeof w.source, typeof w.date, Array.isArray(w.annonce)]).toEqual([c.slug, 'string', 'string', 'string', true]);
+    }
   });
 
   it('la collection liege-reference v1 contient exactement la sélection', async () => {

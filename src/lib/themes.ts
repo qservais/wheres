@@ -5,7 +5,7 @@ import type { CafeMenu } from '../db/schema';
 import { ENVIES, MIN_ENVIE, fold, tagLabel } from '../domain/cafes';
 import { haversineMeters } from './geo';
 
-export interface ThemeCafe { id: string; slug: string; name: string; quartier: string | null; lat: number; lon: number; tags: string[]; status: string }
+export interface ThemeCafe { id: string; slug: string; name: string; quartier: string | null; lat: number; lon: number; tags: string[]; specialties?: string[]; status: string }
 export interface HourRow { cafeId: string; weekday: number; opens: string; closes: string; verifiedAt: Date }
 /** Réponse en texte, suivie au besoin d'une liste de liens (chemins relatifs à la ville). */
 export interface Faq { q: string; a: string; links?: { name: string; path: string }[] }
@@ -63,8 +63,12 @@ const TAG_THEMES = [
   { slug: 'matcha', tag: 'matcha', title: 'Matcha à {v} : {n} cafés qui en servent', h1: 'Où boire un matcha à {v}', q: 'Où boire un matcha à {v} ?', lead: '{n} cafés du guide servent du matcha à {v}.' },
   { slug: 'torrefacteurs', tag: 'torrefaction', title: 'Torréfacteurs à {v} : {n} cafés qui torréfient sur place', h1: 'Les torréfacteurs de {v}', q: 'Quels cafés torréfient sur place à {v} ?', lead: '{n} cafés du guide torréfient leurs grains sur place à {v}.' },
   { slug: 'chiens-admis', tag: 'chiens', title: 'Cafés où les chiens sont admis à {v}', h1: 'Les cafés où ton chien est le bienvenu à {v}', q: 'Dans quels cafés les chiens sont-ils admis à {v} ?', lead: '{n} cafés du guide annoncent accepter les chiens à {v}.' },
-  { slug: 'travailler', tag: 'teletravail', title: 'Cafés pour travailler à {v} : Wi-Fi et prises', h1: 'Où travailler dans un café à {v}', q: 'Dans quels cafés travailler à {v} ?', lead: '{n} cafés du guide annoncent du Wi-Fi et des prises à {v}.' },
+  // La page dit seulement ce que chaque lieu annonce : le Wi-Fi (tag teletravail) ou « un lieu où travailler » (spécialité WORK_PLACE, sans le tag). La note de chaque café précise lequel.
+  { slug: 'travailler', tag: 'teletravail', title: 'Cafés où travailler à {v} : {n} adresses', h1: 'Où travailler dans un café à {v}', q: 'Dans quels cafés travailler à {v} ?', lead: '{n} cafés du guide annoncent le Wi-Fi ou se présentent comme un lieu où travailler à {v}.', extra: 'Sous chaque café, ce que le lieu annonce lui-même, rien de plus.' },
 ];
+/** Spécialité posée par le seed quand un lieu se présente lui-même comme un endroit où travailler (source officielle citée dans data/). */
+const WORK_PLACE = 'télétravail';
+const worksHere = (c: ThemeCafe) => c.tags.includes('teletravail') || Boolean(c.specialties?.includes(WORK_PLACE));
 const SUNDAY_THEME = { slug: 'ouvert-dimanche', label: 'Ouverts le dimanche', title: 'Cafés ouverts le dimanche à {v} : {n} adresses et leurs horaires', h1: 'Les cafés ouverts le dimanche à {v}', q: 'Quels cafés sont ouverts le dimanche à {v} ?', lead: '{n} cafés du guide ouvrent le dimanche à {v}.' };
 /** Repères par ville : les cafés les plus proches, triés par distance. Coordonnées : OpenStreetMap (ODbL), nœud 5307127700 pour la gare. */
 const LANDMARKS: Record<string, { slug: string; label: string; title: string; h1: string; q: string; lead: string; from: string; lat: number; lon: number }[]> = {
@@ -99,10 +103,14 @@ export function cityPages<T extends ThemeCafe>(city: CityCtx, cafes: T[], hours:
       const menu = menus.get(c.id), price = menu && menuPrices(menu)[DRINKS.indexOf('Matcha latte')];
       return menu && price ? `Matcha latte : ${eur(price)} (prix relevé le ${frDate(menu.retrieved_at)})` : undefined;
     },
+    travailler: (c) => {
+      const said = [c.specialties?.includes(WORK_PLACE) && 'se présente comme un lieu où travailler', c.tags.includes('teletravail') && 'annonce le Wi-Fi'].filter(Boolean).join(' et ');
+      return said.charAt(0).toUpperCase() + said.slice(1);
+    },
   };
   const tagThemes = TAG_THEMES.map((t) => ({
-    ...t, kind: 'cafes' as const, label: tagLabel(t.tag), extra: ENVIES.find((e) => e.tag === t.tag)?.blurb,
-    cafes: cafes.filter((c) => c.tags.includes(t.tag)).map((cafe) => ({ cafe, note: notes[t.slug]?.(cafe) })),
+    kind: 'cafes' as const, label: tagLabel(t.tag), extra: ENVIES.find((e) => e.tag === t.tag)?.blurb, ...t,
+    cafes: cafes.filter((c) => (t.slug === 'travailler' ? worksHere(c) : c.tags.includes(t.tag))).map((cafe) => ({ cafe, note: notes[t.slug]?.(cafe) })),
   }));
   const landmarks = (LANDMARKS[city.slug] ?? []).map((l) => ({
     ...l, kind: 'cafes' as const, extra: 'Distances à vol d’oiseau, calculées depuis OpenStreetMap.',

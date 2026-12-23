@@ -44,6 +44,11 @@ const WORDS = {
 };
 export const prettySpecialty = (s) => s.split(' ').map((w) => WORDS[w] ?? w).join(' ');
 
+/** Ce que le lieu annonce lui-même pour y travailler (relevé sourcé) : 'travail' (se présente comme un lieu où travailler), 'wifi', 'prises'. */
+const workOf = (c) => c.indices_teletravail_terrasse_accessibilite_chiens?.teletravail?.annonce ?? [];
+/** Spécialités en base : celles du relevé, plus « télétravail » quand le lieu se présente comme un endroit où travailler (jamais affiché dans « On y trouve », lu par la page « travailler »). */
+export const specialtiesOf = (c) => [...new Set([...c.specialites, ...(workOf(c).includes('travail') ? ['teletravail'] : [])])].map(prettySpecialty);
+
 /** Tags de filtre (slugs stables) dérivés des spécialités et indices sourcés. */
 export function tagsOf(c) {
   const sp = new Set(c.specialites);
@@ -55,7 +60,8 @@ export function tagsOf(c) {
   if (sp.has('matcha') || sp.has('hojicha')) tags.push('matcha');
   if (sp.has('brunch')) tags.push('brunch');
   if ([...sp].some((s) => s.startsWith('patisserie'))) tags.push('patisserie');
-  if (sp.has('teletravail') || ind.teletravail) tags.push('teletravail');
+  // Le tag (pastille, filtre, rubrique « Wi-Fi et prises annoncés par le lieu ») demande le Wi-Fi annoncé : un lieu qui dit seulement qu'on peut y travailler ne le reçoit pas.
+  if (workOf(c).includes('wifi')) tags.push('teletravail');
   if (sp.has('terrasse') || ind.terrasse) tags.push('terrasse');
   if (ind.chiens) tags.push('chiens');
   return tags;
@@ -102,7 +108,7 @@ export function buildSeedStatements(candidats, selection, { media = {}, hours = 
       id, city_id: cityId, slug: c.slug, name: c.nom, address: c.adresse, postal_code: c.code_postal ?? null, quartier: c.quartier ?? null,
       lat: c.lat, lon: c.lon, coords_source: c.source_coords ?? null,
       website: c.site ?? null, instagram: c.instagram ?? null, facebook: c.facebook ?? null, phone: c.telephone ?? null,
-      specialties: JSON.stringify(c.specialites.map(prettySpecialty)), tags: JSON.stringify(tagsOf(c)),
+      specialties: JSON.stringify(specialtiesOf(c)), tags: JSON.stringify(tagsOf(c)),
       price_note: null, menu: menus[c.slug] ? JSON.stringify(menus[c.slug]) : null, editorial_fr: c.resume_factuel ?? null, editorial_author: c.resume_factuel ? EDITORIAL_AUTHOR : null,
       status: isPub ? 'published' : 'draft',
       // verified_at NULL = « Informations à confirmer » (fiches a_confirmer de la sélection).
@@ -125,6 +131,8 @@ export function buildSeedStatements(candidats, selection, { media = {}, hours = 
       seen.add(field + s.url);
       out.push(insertUnless('field_sources', { cafe_id: id, field, source_url: s.url, source_type: s.type, verified_at: ms(s.consulte_le) }, touched(id)));
     }
+    const w = c.indices_teletravail_terrasse_accessibilite_chiens?.teletravail;
+    if (w) out.push(insertUnless('field_sources', { cafe_id: id, field: 'teletravail', source_url: w.source, source_type: w.type, verified_at: ms(w.date) }, touched(id)));
     const h = c.horaires_officiels;
     if (h && hours[c.slug]) {
       out.push(insertUnless('field_sources', { cafe_id: id, field: 'horaires', source_url: h.source, source_type: 'horaires officiels', verified_at: ms(h.date) }, touched(id)));
