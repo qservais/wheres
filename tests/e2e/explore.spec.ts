@@ -169,3 +169,10 @@ test('pas de débordement horizontal à 320 px', async ({ page }) => {
     expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), path).toBeLessThanOrEqual(0);
   }
 });
+
+test('les photos « lazy » à l’écran se chargent malgré leur masque d’apparition', async ({ page }) => {
+  await page.goto('/fr/explore/');
+  const photo = page.locator('[data-results] img[loading="lazy"][src^="/media/"]').first();
+  await photo.scrollIntoViewIfNeeded();
+  await expect(photo).toHaveAttribute('data-ld', /./); // posé au chargement ou à l'échec : l'image a bien été demandée
+});
