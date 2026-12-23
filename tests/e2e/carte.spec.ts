@@ -78,6 +78,18 @@ test('/fr/explore/?vue=carte renvoie 301 vers /fr/carte/ avec les filtres', asyn
   expect(r.headers().location).toMatch(/\/fr\/carte\/\?tag=matcha$/);
 });
 
+test('ruban : un filtre replie sur place la fiche sortie et fait glisser la suivante, sans laisser de style en ligne', async ({ page }) => {
+  await ready(page);
+  const moving = await page.evaluate(() => {
+    const lis = [...document.querySelectorAll<HTMLElement>('[data-ribbon] > li')];
+    const out = lis.find((x) => !x.dataset.tags!.split(' ').includes('matcha'))!, stay = lis.find((x, i) => x.dataset.tags!.split(' ').includes('matcha') && i > lis.indexOf(out))!;
+    document.querySelector<HTMLElement>('[data-filter="matcha"]')!.click();
+    return { hidden: out.hidden, shown: out.offsetWidth > 0, folding: out.getAnimations().length, gliding: stay.getAnimations().length };
+  });
+  expect(moving).toEqual({ hidden: true, shown: true, folding: 1, gliding: 1 });
+  await expect.poll(() => page.locator('[data-ribbon][style]:not([style=""]), [data-ribbon] > li[style]:not([style=""])').count()).toBe(0);
+});
+
 test('la carte reste utilisable si MapLibre échoue : le ruban garde les cafés', async ({ page }) => {
   await page.route(/maplibre/, (r) => r.abort());
   await page.goto('/fr/carte/');
