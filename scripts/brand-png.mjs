@@ -51,18 +51,21 @@ for (const { filename, size, scale } of JSON.parse(readFileSync(new URL('Content
 {
   const { data, info: { width, height } } = await sharp(readFileSync(new URL('mascots/18-latte.svg', dir)), { density: 600 })
     .trim().resize(600, 600, { fit: 'contain', background: '#0000' }).extend({ top: 4, bottom: 4, left: 4, right: 4, background: '#0000' }).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
-  // Remplissage depuis le coin : tout ce qu'il atteint est hors du personnage.
-  const outside = new Uint8Array(width * height), stack = [0];
-  while (stack.length) {
-    const p = stack.pop();
-    if (p < 0 || p >= outside.length || outside[p] || data[p * 4 + 3] >= 250) continue;
-    outside[p] = 1;
-    stack.push(p - width, p + width, ...(p % width ? [p - 1] : []), ...((p + 1) % width ? [p + 1] : []));
+  // Zones claires fermées par les traits : on garde les grandes du personnage. Dehors le fond, le tabouret et les jambes (le vide entre les pieds passerait pour du plein), la mousse et la sangle, illisibles à 46 pt.
+  const clear = (p) => data[p * 4 + 3] < 250, seen = new Uint8Array(width * height), white = Buffer.alloc(data.length, 255);
+  for (let p = 3; p < white.length; p += 4) white[p] = 0;
+  for (let i = 0; i < seen.length; i++) {
+    if (seen[i] || !clear(i)) continue;
+    const zone = [i]; let sum = 0; seen[i] = 1;
+    for (let k = 0; k < zone.length; k++) {
+      const p = zone[k], x = p % width; sum += Math.floor(p / width);
+      for (const q of [x ? p - 1 : -1, x < width - 1 ? p + 1 : -1, p - width, p + width]) if (q >= 0 && q < seen.length && !seen[q] && clear(q)) { seen[q] = 1; zone.push(q); }
+    }
+    if (i && zone.length > 2000 && sum / zone.length < 480) for (const p of zone) white[p * 4 + 3] = 255 - data[p * 4 + 3];
   }
-  const white = Buffer.alloc(data.length, 255);
-  outside.forEach((o, p) => { white[p * 4 + 3] = o ? 0 : 255 - data[p * 4 + 3]; });
   const full = await sharp(white, { raw: { width, height, channels: 4 } }).png().toBuffer();
-  await sharp(full).resize(138, 138).png().toFile(new URL('Widget/Assets.xcassets/Silhouette.imageset/silhouette.png', ios).pathname);
+  const body = await sharp(full).trim().extend({ top: 6, bottom: 6, left: 6, right: 6, background: '#0000' }).toBuffer();
+  await sharp(body).resize(138, 138, { fit: 'contain', background: '#0000' }).png().toFile(new URL('Widget/Assets.xcassets/Silhouette.imageset/silhouette.png', ios).pathname);
 }
 
 console.log('PNG de marque régénérés dans public/brand/');
