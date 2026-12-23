@@ -95,11 +95,9 @@ export function buildSeedStatements(candidats, selection, { media = {}, hours = 
     status: 'published', intro_fr: CITY.introFr, method_fr: CITY.methodFr, updated_at: NOW,
   }, 'id'));
 
-  const published = [];
   for (const c of candidats) {
     const id = stableId(`cafe:liege/${c.slug}`);
     const isPub = sel.has(c.slug);
-    if (isPub) published.push(id);
     const cafeRow = {
       id, city_id: cityId, slug: c.slug, name: c.nom, address: c.adresse, postal_code: c.code_postal ?? null, quartier: c.quartier ?? null,
       lat: c.lat, lon: c.lon, coords_source: c.source_coords ?? null,
@@ -144,8 +142,10 @@ export function buildSeedStatements(candidats, selection, { media = {}, hours = 
 
   const collId = stableId('collection:liege-reference');
   out.push(insert('collections', { id: collId, slug: 'liege-reference', kind: 'city_reference', city_id: cityId, version: 1, title_fr: 'Liège : sélection de référence' }, 'id'));
+  // La sélection de référence compte les cafés listés tels qu'ils sont en base après ce seed, pas les slugs du fichier : un café fermé
+  // par set-status ou publié par publish-cafe y est à sa place, et le passeport (« 3 / 37 ») compte les mêmes cafés que le guide.
   out.push(`DELETE FROM collection_items WHERE collection_id = ${q(collId)} AND version = 1`);
-  for (const id of published) out.push(insert('collection_items', { collection_id: collId, version: 1, cafe_id: id }));
+  out.push(`INSERT INTO collection_items (collection_id, version, cafe_id) SELECT ${q(collId)}, 1, id FROM cafes WHERE city_id = ${q(cityId)} AND status IN ('published', 'temp_closed')`);
   return out;
 }
 
