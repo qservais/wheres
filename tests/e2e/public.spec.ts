@@ -298,3 +298,8 @@ test('boutique : une offre a un seul visuel, une remise sans espace et une seule
   await expect(card.locator('.btn')).toHaveCount(1);
   await expect(card.getByRole('link', { name: 'Me connecter' })).toBeVisible();
 });
+
+test('web : la page reste zoomable (seule l’app coupe le zoom)', async ({ page }) => {
+  await page.goto('/fr/carte/');
+  await expect(page.locator('meta[name="viewport"]')).not.toHaveAttribute('content', /scalable|maximum-scale/);
+});

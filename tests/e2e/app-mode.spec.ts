@@ -19,6 +19,7 @@ const APP_SUFFIX = ' WheresCoffeeApp/1.0';
 /** Le chrome de l'app : data-app posé, pied de page éditorial masqué, en-tête allégé, barre flottante en bas, rien qui déborde. */
 async function expectAppChrome(page: Page, { footer = true } = {}) {
   await expect(page.locator('html')).toHaveAttribute('data-app', 'ios');
+  await expect(page.locator('meta[name="viewport"]')).toHaveAttribute('content', /viewport-fit=cover,maximum-scale=1,user-scalable=no$/); // la page ne se zoome pas, seule la carte
   // Le pied de page est bien dans le HTML (le même que sur le web) ; c'est le CSS de l'app qui le retire.
   await expect(page.locator('.app-footer')).toHaveCount(footer ? 1 : 0);
   await expect(page.locator('.app-footer')).toBeHidden();

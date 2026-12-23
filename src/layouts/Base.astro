@@ -42,8 +42,8 @@ const og = ogImage ?? { src: '/brand/og-default.png', alt: OG_ALT.default, width
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-    {/* Mode app : décidé dans le navigateur, avant le premier rendu. Hors de l'app, aucune transition entre pages (elles buguaient dans Safari iPhone) : le changement est net. Le HTML est le même pour tous (pages en cache périphérique). */}
-    <script is:inline set:html={`(function(m,d){if(m)d.documentElement.dataset.app=m[1];var s=d.createElement('style');s.dataset.vt=m?'auto':'none';s.textContent='@view-transition{navigation:'+s.dataset.vt+'}';d.head.appendChild(s)})(navigator.userAgent.match(${APP_UA}),document)`} />
+    {/* Mode app : décidé dans le navigateur, avant le premier rendu. Hors de l'app, aucune transition entre pages (elles buguaient dans Safari iPhone) : le changement est net. Le HTML est le même pour tous (pages en cache périphérique). Dans l'app seulement, pas de zoom de page : Capacitor ne le coupe qu'une fois commencé, l'en-tête et la carte restaient agrandis. Sur le web, le zoom reste libre (accessibilité). */}
+    <script is:inline set:html={`(function(m,d){if(m){d.documentElement.dataset.app=m[1];d.querySelector('meta[name=viewport]').content+=',maximum-scale=1,user-scalable=no'}var s=d.createElement('style');s.dataset.vt=m?'auto':'none';s.textContent='@view-transition{navigation:'+s.dataset.vt+'}';d.head.appendChild(s)})(navigator.userAgent.match(${APP_UA}),document)`} />
     <script>
       import { initNative } from '../scripts/native';
       import { mountSheetExit } from '../scripts/sheet-exit';
