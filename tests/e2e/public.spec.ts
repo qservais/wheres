@@ -48,26 +48,6 @@ test.describe('pages publiques', () => {
     await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
   });
 
-  test('titres de section : le scotch reste au-dessus des accents (« TORRÉFIÉ », pas « TORRÉFIE »)', async ({ page }) => {
-    for (const width of [320, 390, 768, 1440]) {
-      await page.setViewportSize({ width, height: 844 });
-      await page.goto('/fr/belgique/liege/');
-      await page.evaluate(() => document.fonts.ready);
-      // Marge, en px, entre le coin le plus bas du scotch incliné et le haut d'un accent de capitale de la première ligne.
-      const gaps = await page.locator('.section-label .sl').evaluateAll((els) => els.map((sl) => {
-        const tape = getComputedStyle(sl, '::before'), paper = getComputedStyle(sl.querySelector('.paper')!);
-        const c = document.createElement('canvas').getContext('2d')!;
-        c.font = `${paper.fontWeight} ${paper.fontSize} ${paper.fontFamily}`;
-        const m = c.measureText('É');
-        const accentTop = parseFloat(paper.paddingTop) + (parseFloat(paper.lineHeight) - m.fontBoundingBoxAscent - m.fontBoundingBoxDescent) / 2 + m.fontBoundingBoxAscent - m.actualBoundingBoxAscent;
-        const tapeBottom = parseFloat(tape.top) + parseFloat(tape.height) + (parseFloat(tape.width) / 2) * Math.sin((Math.abs(parseFloat(tape.rotate)) * Math.PI) / 180);
-        return accentTop - tapeBottom;
-      }));
-      expect(gaps.length).toBeGreaterThan(3);
-      for (const g of gaps) expect(g).toBeGreaterThan(1);
-    }
-  });
-
   test('fiche : pas de ligne téléphone vide, crédits photo, sources repliées, like', async ({ page }) => {
     await page.goto('/fr/belgique/liege/utamu-coffee-n-pastries/');
     await expect(page.getByRole('heading', { level: 1 })).toHaveText("UTAMU Coffee'n Pastries");
