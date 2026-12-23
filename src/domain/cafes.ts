@@ -1,6 +1,6 @@
 // Requêtes publiques : villes et cafés visibles. Aucune donnée Google ici.
 import { and, asc, eq, inArray } from 'drizzle-orm';
-import type { Db } from '../db/client';
+import { chunks, type Db } from '../db/client';
 import { cafeBadges, popularCafeIds, type CafeBadge } from './cafe-badges';
 import { type CafeMenu, cafeMedia, cafes, cities, countries, fieldSources, openingExceptions, openingHours, placeLinks, visits } from '../db/schema';
 
@@ -65,9 +65,10 @@ const summaryCols = {
 async function photosFor(db: Db, ids: string[]): Promise<Map<string, Photo[]>> {
   const map = new Map<string, Photo[]>();
   if (!ids.length) return map;
-  const rows = await db.select().from(cafeMedia)
-    .where(and(inArray(cafeMedia.cafeId, ids), eq(cafeMedia.status, 'active')))
-    .orderBy(asc(cafeMedia.position));
+  // Toutes les photos d'un café sont dans le même paquet : l'ordre par position reste juste.
+  const rows = (await Promise.all(chunks(ids).map((part) => db.select().from(cafeMedia)
+    .where(and(inArray(cafeMedia.cafeId, part), eq(cafeMedia.status, 'active')))
+    .orderBy(asc(cafeMedia.position))))).flat();
   for (const m of rows) {
     const list = map.get(m.cafeId) ?? [];
     list.push({ key: m.r2Key, alt: m.altFr ?? '', author: m.author, platform: m.platform, sourceUrl: m.sourceUrl, retrievedAt: m.retrievedAt });

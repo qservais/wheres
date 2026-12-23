@@ -1,7 +1,7 @@
 // Maillage interne : source unique du graphe pays → ville → pages thématiques et quartier → cafés, + voisins et « même esprit ».
 // Alimente la fiche café, le JSON-LD, le sitemap, /llms.txt, /llms-full.txt et /maillage.json. Aucune donnée Google ici.
 import { and, asc, eq, inArray } from 'drizzle-orm';
-import type { Db } from '../db/client';
+import { chunks, type Db } from '../db/client';
 import { cafes, cities, countries, fieldSources, openingHours } from '../db/schema';
 import { ENVIES, LISTED_STATUS, cityFacts, enviesFor, getCity, listPublishedCafes, served } from '../domain/cafes';
 import { haversineMeters } from './geo';
@@ -125,8 +125,7 @@ export async function loadCityPages(db: Db, pays: string, ville: string) {
 /** Sources citées par café (sans aucune source Google). */
 export async function loadSources(db: Db, ids: string[]): Promise<Map<string, { url: string; type: string }[]>> {
   const map = new Map<string, { url: string; type: string }[]>();
-  if (!ids.length) return map;
-  const rows = await db.select().from(fieldSources).where(inArray(fieldSources.cafeId, ids));
+  const rows = (await Promise.all(chunks(ids).map((part) => db.select().from(fieldSources).where(inArray(fieldSources.cafeId, part))))).flat();
   for (const s of rows) {
     if (/google\./i.test(s.sourceUrl)) continue;
     const list = map.get(s.cafeId) ?? [];

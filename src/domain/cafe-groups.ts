@@ -1,17 +1,17 @@
 // Enseignes multi-adresses : regroupement d'AFFICHAGE seulement (Explorer, fiche café).
 // Chaque adresse reste un café distinct pour visites, scores, badges, stickers, progression : ne jamais compter par groupe.
 import { eq, inArray } from 'drizzle-orm';
-import type { Db } from '../db/client';
+import { chunks, type Db } from '../db/client';
 import { cafeGroupMembers, cafeGroups } from '../db/schema';
 
 export type CafeGroup = { id: string; slug: string; name: string; cityId: string };
 
 /** Groupe de chaque café groupé (cafés sans groupe absents de la map). */
 export async function groupsOf(db: Db, cafeIds?: string[]): Promise<Map<string, CafeGroup>> {
-  if (cafeIds && !cafeIds.length) return new Map();
-  const rows = await db.select({ cafeId: cafeGroupMembers.cafeId, id: cafeGroups.id, slug: cafeGroups.slug, name: cafeGroups.name, cityId: cafeGroups.cityId })
-    .from(cafeGroupMembers).innerJoin(cafeGroups, eq(cafeGroups.id, cafeGroupMembers.groupId))
-    .where(cafeIds ? inArray(cafeGroupMembers.cafeId, cafeIds) : undefined);
+  const rows = (await Promise.all((cafeIds ? chunks(cafeIds) : [undefined]).map((part) =>
+    db.select({ cafeId: cafeGroupMembers.cafeId, id: cafeGroups.id, slug: cafeGroups.slug, name: cafeGroups.name, cityId: cafeGroups.cityId })
+      .from(cafeGroupMembers).innerJoin(cafeGroups, eq(cafeGroups.id, cafeGroupMembers.groupId))
+      .where(part && inArray(cafeGroupMembers.cafeId, part))))).flat();
   return new Map(rows.map(({ cafeId, ...g }) => [cafeId, g]));
 }
 
