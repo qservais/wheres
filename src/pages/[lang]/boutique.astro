@@ -30,26 +30,26 @@ const R = WOFFEE_RULES;
 const rules = [
   [`+${R.firstConfirmedVisit}`, 'Première visite confirmée sur place d’un café'],
   [`+${R.repeatConfirmedVisit}`, 'Nouvelle visite confirmée du même café, un autre jour'],
-  [`+${R.declaredVisit}`, 'Visite consignée sans confirmation'],
+  [`+${R.declaredVisit}`, 'Visite notée, sans confirmation'],
   [`+${R.firstReview}`, 'Premier avis sur un café'],
-  [`+${R.badge}`, 'Chaque timbre obtenu'],
+  [`+${R.badge}`, 'Chaque sticker gagné'],
   [`+${R.streak}`, `Série de ${new Intl.ListFormat('fr').format(STREAK_TIERS.map(String))} semaines avec un café confirmé, une fois par palier`],
   [`+${R.quest}`, 'Quête de la semaine réussie, une fois par semaine'],
 ];
 const until = (d: Date) => d.toLocaleDateString('fr-BE', { day: 'numeric', month: 'long', timeZone: 'Europe/Brussels' });
 ---
-<Base lang={lang} title="Boutique" description="Échange tes woffees contre les offres des cafés partenaires et des stickers pour ton passeport." canonical={new URL(self, Astro.site).href}>
+<Base lang={lang} title="Boutique" description="Échange tes woffees, les points de la maison, contre des stickers pour ton passeport et les offres des cafés partenaires." canonical={new URL(self, Astro.site).href}>
   <div class="shop">
     <header class="wrap head">
       <div class="title-row">
         <h1>Boutique</h1>
         <img class="mascot" src="/brand/mascots/22-celebrate.svg" alt="" width="256" height="256" style="--mascot-size:96px" />
       </div>
-      <p class="lede">Tes visites rapportent des woffees, la monnaie maison. Les cafés partenaires les échangent contre un café, une viennoiserie ou un sachet de grains.</p>
+      <p class="lede">Tes visites rapportent des woffees, les points de la maison. Échange-les contre des stickers pour ton passeport et contre les offres des cafés partenaires.</p>
       {user ? (
         <p class="purse"><Icon name="bean" size={24} /><span><b>{solde}</b> woffees</span><a href={`/${lang}/passport/portefeuille/#releve`}>Relevé</a></p>
       ) : (
-        <p class="purse anon"><a href={login}>Connecte-toi</a> pour voir ton solde.</p>
+        <p class="purse anon"><a href={login}>Connecte-toi</a> pour échanger.</p>
       )}
     </header>
 
@@ -83,13 +83,13 @@ const until = (d: Date) => d.toLocaleDateString('fr-BE', { day: 'numeric', month
                 </div>
                 <div class="t-stub">
                   <span class="cost">{o.cost}<small>woffees</small></span>
-                  {user ? (
+                  {user && (
                     <form method="post" action="/api/shop/redeem/">
                       <input type="hidden" name="offerId" value={o.id} />
                       <input type="hidden" name="next" value={self} />
                       <button class="btn btn-cta" type="submit" disabled={short}>{short ? `Encore ${o.cost - (solde ?? 0)}` : 'Échanger'}</button>
                     </form>
-                  ) : <a class="btn btn-cta" href={login}>Échanger</a>}
+                  )}
                 </div>
               </li>
             );
@@ -99,7 +99,7 @@ const until = (d: Date) => d.toLocaleDateString('fr-BE', { day: 'numeric', month
     ) : (
       <section class="wrap block soon" aria-labelledby="soon">
         <h2 id="soon">Aucune offre en cours</h2>
-        <p>Rien au comptoir pour l’instant. Tes woffees t’attendent sur ton compte : une visite consignée en rapporte {R.declaredVisit}, {R.firstConfirmedVisit} si ta présence est confirmée sur place.</p>
+        <p>Rien au comptoir pour l’instant. Tes woffees t’attendent sur ton compte : une visite notée en rapporte {R.declaredVisit}, {R.firstConfirmedVisit} si ta présence est confirmée sur place.</p>
         <a class="btn btn-ink" href={`/${lang}/belgique/liege/`}><Icon name="explore" size={20} />Gagner des woffees à Liège</a>
       </section>
     )}
@@ -107,8 +107,7 @@ const until = (d: Date) => d.toLocaleDateString('fr-BE', { day: 'numeric', month
 
     <section class="wrap block" aria-labelledby="stickers">
       <SectionLabel id="stickers" text="Stickers" />
-      <p class="intro">Des stickers pour ton passeport, contre tes woffees. Ils rejoignent ta collection, famille Boutique, et se voient sur ton profil public. Pour le classement, ils ne comptent pas : on ne s’achète pas une place.</p>
-      {!user && <p class="intro"><a href={login}>Connecte-toi</a> pour échanger tes woffees contre des stickers.</p>}
+      <p class="intro">Des stickers pour ton passeport, contre tes woffees. Ils rejoignent ta collection et se voient sur ton profil public. Pour le classement, ils ne comptent pas : on ne s’achète pas une place.</p>
       <ul class="stickers">
         {stickers.map((x) => {
           const has = ownedIds.has(x.id);
@@ -123,9 +122,7 @@ const until = (d: Date) => d.toLocaleDateString('fr-BE', { day: 'numeric', month
               ) : (
                 <>
                   <p class="st-cost"><Icon name="bean" size={18} /><b>{x.price}</b> woffees</p>
-                  {!user ? (
-                    <a class="btn btn-cta" href={login}>Connexion</a>
-                  ) : missing > 0 ? (
+                  {!user ? null : missing > 0 ? (
                     <>
                       <button class="btn btn-cta" type="button" disabled aria-describedby={`${sheet}-why`}>Échanger</button>
                       <p class="st-why" id={`${sheet}-why`}>Il te manque {missing} woffees.</p>
@@ -168,7 +165,7 @@ const until = (d: Date) => d.toLocaleDateString('fr-BE', { day: 'numeric', month
     <section class="wrap block" aria-labelledby="gagner">
       <div class="gain-head">
         <SectionLabel id="gagner" text="Gagner des woffees" />
-        <p class="gain-note" aria-hidden="true"><span class="hand">première visite confirmée : {R.firstConfirmedVisit / R.declaredVisit}× plus qu’une consignée</span></p>
+        <p class="gain-note" aria-hidden="true"><span class="hand">Première visite confirmée : {R.firstConfirmedVisit / R.declaredVisit}× plus qu’une visite notée.</span></p>
       </div>
       <table class="rules">
         <tbody>{rules.map(([n, what]) => <tr><td>{n}</td><th scope="row">{what}</th></tr>)}</tbody>

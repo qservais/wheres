@@ -100,7 +100,7 @@ const dayLabel = (d: string, month: boolean) => new Date(`${d}T12:00:00Z`).toLoc
               </li>
             ))}
           </ol>
-        ) : <p class="quiet">Aucun passage pour l’instant. <a href={u('explore/')}>Trouve un café</a> et consigne ta visite.</p>}
+        ) : <p class="quiet">Aucun passage pour l’instant. <a href={u('explore/')}>Trouve un café</a> et tamponne ton passeport.</p>}
       </section>
 
       <div class="block">
@@ -108,7 +108,7 @@ const dayLabel = (d: string, month: boolean) => new Date(`${d}T12:00:00Z`).toLoc
           <h2 id="addr-t">Mes adresses</h2>
           <div class="rows">
             <ActionRow icon="bookmark" title="À visiter" desc={toVisit ? plural(toVisit, 'adresse gardée', 'adresses gardées') : 'Aucune adresse gardée'} href={u('favorites/')} />
-            <ActionRow icon="coffee" title="Mes cafés visités" desc={pp.cafeCount ? plural(pp.cafeCount, 'café', 'cafés') : 'Aucun café consigné'} href={u('passport/journal/?vue=cafes')} />
+            <ActionRow icon="coffee" title="Mes cafés visités" desc={pp.cafeCount ? plural(pp.cafeCount, 'café', 'cafés') : 'Aucun pour l’instant'} href={u('passport/journal/?vue=cafes')} />
           </div>
         </section>
         <section aria-labelledby="club-t" class="block">

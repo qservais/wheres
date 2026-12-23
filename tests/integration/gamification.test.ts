@@ -217,7 +217,7 @@ describe('ticket de tampon', () => {
     expect((await post('k1', today, 1)).ticket).toMatchObject({ lines: [], total: 0, context: ['Ton 2e café à Liège.'] });
     // Retour un autre jour, déclaré puis position trop loin : l'état le dit, les lignes restent celles du journal.
     const back = await post('k1', addDays(today, -1), NaN);
-    expect(back.ticket).toMatchObject({ status: 'declared', lines: [{ label: 'Visite ajoutée au carnet', amount: R.declaredVisit }], total: R.declaredVisit, context: ['Ton 2e passage ici.'] });
+    expect(back.ticket).toMatchObject({ status: 'declared', lines: [{ label: 'Visite notée', amount: R.declaredVisit }], total: R.declaredVisit, context: ['Ton 2e passage ici.'] });
     expect((await post('k1', addDays(today, -2), 5)).ticket).toMatchObject({ status: 'far', context: ['Ton 3e passage ici.'] });
     // Un avis déjà donné : plus d'invitation.
     await db.insert(s.reviews).values({ id: 'r1', cafeId: 'k1', userId: 'u1', body: 'Bon.', createdAt: NOW, updatedAt: NOW });

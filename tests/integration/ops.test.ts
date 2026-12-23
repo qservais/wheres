@@ -56,6 +56,17 @@ describe('scripts ops', () => {
     expect(last.payload).toEqual({ from: 'published', to: 'temp_closed' });
   });
 
+  it('la sélection de référence de la ville suit le statut : listé dedans, fermé ou dépublié dehors', async () => {
+    await db.insert(schema.collections).values({ id: 'ref', slug: 'liege-reference', kind: 'city_reference', cityId: 'ci1', titleFr: 'Liège' });
+    const inRef = async () => (await db.select().from(schema.collectionItems).where(eq(schema.collectionItems.collectionId, 'ref'))).map((i) => i.cafeId).sort();
+    await setCafeStatus(db, 'autre', 'published');
+    await setCafeStatus(db, 'utamu', 'temp_closed');
+    expect(await inRef()).toEqual(['autre', 'utamu']);
+    await setCafeStatus(db, 'utamu', 'closed');
+    await setCafeStatus(db, 'autre', 'published'); // rejouer ne duplique rien
+    expect(await inRef()).toEqual(['autre']);
+  });
+
   it('remove-media passe le média à removed et supprime l’objet R2', async () => {
     await env.MEDIA.put('cafes/utamu/1.webp', 'img');
     await env.MEDIA.put('cafes/utamu/1.w320.webp', 'img');

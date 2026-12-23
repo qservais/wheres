@@ -34,7 +34,7 @@ const firstOn = y.first && new Date(`${y.first.on}T12:00:00Z`).toLocaleDateStrin
 interface Screen { id: string; title: string; mascot: string; n?: number; name?: string; unit: string; note?: string; recap?: string }
 const candidates: (Screen | false | null)[] = [
   y.visits > 0 && { id: 'cafes', title: 'Tes cafés', mascot: '20-cups', n: y.cafes, unit: y.cafes > 1 ? 'cafés différents' : 'café', recap: y.cafes > 1 ? 'cafés différents' : 'café',
-    note: y.visits > 1 ? `${y.visits} passages dans ton passeport cette année, tampons, visites déclarées et souvenirs datés confondus.` : '1 passage dans ton passeport cette année.' },
+    note: y.visits > 1 ? `${y.visits} passages dans ton passeport cette année, tampons, visites notées et souvenirs datés confondus.` : '1 passage dans ton passeport cette année.' },
   y.stamps > 0 && { id: 'tampons', title: 'Tes tampons', mascot: '07-check-in', n: y.stamps, unit: y.stamps > 1 ? 'tampons confirmés sur place' : 'tampon confirmé sur place',
     recap: y.stamps > 1 ? 'tampons sur place' : 'tampon sur place', note: 'Ta présence au comptoir, vérifiée à chaque fois.' },
   y.quartiers.length > 0 && { id: 'quartiers', title: 'Tes quartiers', mascot: '03-orient', n: y.quartiers.length, unit: y.quartiers.length > 1 ? 'quartiers explorés' : 'quartier exploré',

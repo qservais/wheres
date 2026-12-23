@@ -13,7 +13,7 @@ import { monday } from './streak';
 export const PENDING_MAX = 20;
 
 /** Dite avant d'envoyer ou d'accepter une demande. */
-export const FRIEND_SEES = 'Une fois amis, chacun voit les cafés où l’autre a un tampon, la semaine de ses derniers tampons et sa place au classement du mois entre amis\u00a0: jamais ses visites déclarées, ses notes, ses photos ni l’heure.';
+export const FRIEND_SEES = 'Une fois amis, chacun voit les cafés où l’autre a un tampon, la semaine de ses derniers tampons et sa place au classement du mois entre amis\u00a0: jamais ses visites notées, ses notes, ses photos ni l’heure.';
 
 /** Codes renvoyés à l'écran (?ami=…) : jamais de texte libre ni de pseudo dans l'URL. */
 export const FRIEND_ERRORS = {

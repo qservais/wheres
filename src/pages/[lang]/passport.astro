@@ -84,7 +84,7 @@ const yearStarted = pp.history.some((v) => v.retro !== 'unknown' && v.visitedOn.
             <div class="cc-top">
               {activeStamp && <img class="cc-stamp" src={activeStamp.file} alt="" width={activeStamp.width} height={activeStamp.height} />}
               <div class="cc-id">
-                <p class="cc-kicker">Mon carnet de ville</p>
+                <p class="cc-kicker">Ma ville en cours</p>
                 <h2 id="cover-t" class="cc-city">{active.name}</h2>
                 <p class="cc-sub">{active.cafes.size ? plural(active.cafes.size, 'café exploré', 'cafés explorés') : 'Aucun café exploré pour l’instant'}</p>
               </div>
@@ -164,7 +164,7 @@ const yearStarted = pp.history.some((v) => v.retro !== 'unknown' && v.visitedOn.
           ) : (
             <div class="empty">
               <img class="mascot" src="/brand/mascots/08-collection.svg" alt="" width="112" height="112" loading="lazy" />
-              <p>Ta planche est vierge. Consigne une visite dans un café pour coller ton premier sticker.</p>
+              <p>Ta planche est vierge. Tamponne ton passeport dans un café pour coller ton premier sticker.</p>
               <div class="empty-cta">
                 <a class="btn btn-cta" href={u('explore/')}><Icon name="explore" size={20} />Explorer</a>
                 <button type="button" class="btn" data-scan-open><Icon name="qr" size={20} />Scanner un tampon</button>
@@ -180,7 +180,7 @@ const yearStarted = pp.history.some((v) => v.retro !== 'unknown' && v.visitedOn.
               const s = stampFor(c.slug);
               return (
                 <li class:list={['ville', { locked: !c.discovered }]}>
-                  {c.discovered ? <a class="v-zoom" href={s.file} aria-label={`Voir le timbre de ${c.name} en grand`}><img class="v-stamp" src={s.file} alt="" width={s.width} height={s.height} loading="lazy" /></a>
+                  {c.discovered ? <a class="v-zoom" href={s.file} aria-label={`Voir le visa de ${c.name} en grand`}><img class="v-stamp" src={s.file} alt="" width={s.width} height={s.height} loading="lazy" /></a>
                     : <img class="v-stamp" src={s.file} alt="" width={s.width} height={s.height} loading="lazy" />}
                   <div class="v-id">
                     <h3 class="v-city">{c.name}</h3>
@@ -214,7 +214,7 @@ const yearStarted = pp.history.some((v) => v.retro !== 'unknown' && v.visitedOn.
         </section>
 
         <nav class="rows" aria-label="Mon passeport">
-          <ActionRow icon="coffee" title="Mes cafés" desc={cafeCount ? plural(cafeCount, 'café dans mon carnet', 'cafés dans mon carnet') : 'Aucun café consigné'} href={u('passport/journal/?vue=cafes')} />
+          <ActionRow icon="coffee" title="Mes cafés" desc={cafeCount ? plural(cafeCount, 'café dans mon passeport', 'cafés dans mon passeport') : 'Aucun café pour l’instant'} href={u('passport/journal/?vue=cafes')} />
           <ActionRow icon="history" title="Mon journal" desc="Tous mes passages, notes et photos" href={u('passport/journal/')} />
           <ActionRow icon="bean" title="Mon portefeuille" desc="Woffees, relevé et boutique" href={u('passport/portefeuille/')} />
           <ActionRow icon="passport" title="Mon document" desc="Couverture et feuillet d’identité" href={u('passport/document/')} />

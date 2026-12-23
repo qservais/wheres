@@ -17,6 +17,6 @@ export function cafeStatuses(visits: { cafeId: string; confirmation: string; ret
 }
 
 /** Libellés des étiquettes sur une carte de café (StatusChip parle de la visite seule, ici on nomme le café). */
-export const STATUS_LABEL: Record<CafeStatus, string> = { confirmed: 'Visité · sur place', declared: 'Visite déclarée', souvenir: 'Souvenir', saved: 'À visiter' };
+export const STATUS_LABEL: Record<CafeStatus, string> = { confirmed: 'Visité · sur place', declared: 'Visite notée', souvenir: 'Souvenir', saved: 'À visiter' };
 
 export const isVisited = (s: CafeStatus | undefined) => s === 'confirmed' || s === 'declared' || s === 'souvenir';

@@ -1,6 +1,7 @@
 ---
 // Écran plein « ville complétée » : le sticker de la ville arrive en grand et se colle sur l'écran, puis on partage.
 import BadgeStamp from './BadgeStamp.astro';
+import { WOFFEE_RULES } from '../domain/woffees';
 import Sticker from './Sticker.astro';
 import { CITY_COMPLETE_STICKERS, stickerById, stickerSrc } from '../lib/stickers';
 
@@ -22,7 +23,7 @@ const year = new Date().toLocaleDateString('fr-BE', { year: 'numeric', timeZone:
     </div>
     <h2 id="done-t">{city} complétée</h2>
     {legend
-      ? <p>Tous les cafés de la sélection, visités et confirmés sur place. Te voilà <strong>Local Legend</strong>, et 50 woffees tombent sur ton relevé.</p>
+      ? <p>Tous les cafés de la sélection, visités et confirmés sur place. Te voilà <strong>Local Legend</strong>, et {WOFFEE_RULES.badge} woffees tombent sur ton relevé.</p>
       : <p>Tous les cafés de la sélection sont dans ton passeport. Repasse sur place, confirmé cette fois, pour devenir <strong>Local Legend</strong>.</p>}
     <div class="row">
       <button type="button" class="btn btn-cta" data-share hidden>Partager</button>

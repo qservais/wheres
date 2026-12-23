@@ -72,7 +72,7 @@ const cafeHref = (v: (typeof history)[number]) => u(`${v.countrySlug}/${v.citySl
     {history.length === 0 ? (
       <div class="empty">
         <Mascot name="coffee" class="empty-mascot" />
-        <p><strong>Ton carnet attend son premier tampon.</strong> Consigne une visite depuis la fiche d’un café avec « J’y suis allé », ou ajoute ceux que tu as déjà faits.</p>
+        <p><strong>Ton passeport attend son premier tampon.</strong> Note une visite depuis la fiche d’un café avec « J’y suis allé », ou ajoute ceux que tu as déjà faits.</p>
         <a class="go" href={u('explore/')}>Explorer les cafés<Icon name="arrow-right" size={20} /></a>
       </div>
     ) : vue === 'cafes' ? (
@@ -94,7 +94,7 @@ const cafeHref = (v: (typeof history)[number]) => u(`${v.countrySlug}/${v.citySl
             <label class:list={['f', { on: f.statut }]}><span>Statut</span><select name="statut">
               <option value="">Tous</option>
               <option value="confirmed" selected={f.statut === 'confirmed'}>Confirmée sur place</option>
-              <option value="declared" selected={f.statut === 'declared'}>Déclarée</option>
+              <option value="declared" selected={f.statut === 'declared'}>Notée</option>
               <option value="souvenir" selected={f.statut === 'souvenir'}>Souvenir</option>
             </select></label>
             <label class:list={['f', { on: f.annee }]}><span>Année</span><select name="annee"><option value="">Toutes</option>{annees.map((a) => <option selected={f.annee === a}>{a}</option>)}</select></label>

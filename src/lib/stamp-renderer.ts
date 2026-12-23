@@ -15,7 +15,7 @@ export interface StampTemplate {
 const LOCALES = { fr: 'fr-BE', nl: 'nl-BE', en: 'en-GB', es: 'es-ES' } as const;
 type Lang = keyof typeof LOCALES;
 const CAPTIONS: Record<Lang, Record<string, string>> = {
-  fr: { carnet: 'CARNET DE CAFÉS', passage: 'MON PASSAGE', explore: 'CAFÉ EXPLORÉ', voyage: 'CARNET DE VOYAGE', escale: 'ESCALE CAFÉ', club: 'COFFEE CLUB', journal: 'JOURNAL CAFÉ', coffee: 'COFFEE TRIP' },
+  fr: { carnet: 'PASSEPORT CAFÉ', passage: 'MON PASSAGE', explore: 'CAFÉ EXPLORÉ', voyage: 'JOURNAL DE VOYAGE', escale: 'ESCALE CAFÉ', club: 'COFFEE CLUB', journal: 'JOURNAL CAFÉ', coffee: 'COFFEE TRIP' },
   nl: { carnet: 'KOFFIEDAGBOEK', passage: 'MIJN BEZOEK', explore: 'KOFFIE ONTDEKT', voyage: 'REISDAGBOEK', escale: 'KOFFIESTOP', club: 'COFFEE CLUB', journal: 'KOFFIEJOURNAAL', coffee: 'COFFEE TRIP' },
   en: { carnet: 'COFFEE PASSPORT', passage: 'MY VISIT', explore: 'COFFEE EXPLORED', voyage: 'TRAVEL JOURNAL', escale: 'COFFEE STOP', club: 'COFFEE CLUB', journal: 'COFFEE JOURNAL', coffee: 'COFFEE TRIP' },
   es: { carnet: 'PASAPORTE CAFÉ', passage: 'MI VISITA', explore: 'CAFÉ EXPLORADO', voyage: 'DIARIO DE VIAJE', escale: 'PARADA CAFÉ', club: 'COFFEE CLUB', journal: 'DIARIO CAFÉ', coffee: 'COFFEE TRIP' },

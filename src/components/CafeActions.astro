@@ -57,7 +57,7 @@ const confirmId = `confirmer-${cafeSlug}`;
 const todayVisit = mine.find((v) => v.on === today && !v.retro); // un souvenir n'est pas la visite du jour
 // Statut affiché = celui de la donnée : une visite confirmée l'emporte, puis déclarée, sinon souvenir.
 const pastStatus: VisitStatus = mine.some((v) => v.c === 'confirmed') ? 'confirmed' : mine.some((v) => !v.retro) ? 'declared' : mine.length ? 'souvenir' : 'declared';
-const pastLabel = { confirmed: 'Déjà confirmé sur place', declared: 'Visite déclarée', souvenir: 'Souvenir' }[pastStatus as 'confirmed' | 'declared' | 'souvenir'];
+const pastLabel = { confirmed: 'Déjà confirmé sur place', declared: 'Visite notée', souvenir: 'Souvenir' }[pastStatus as 'confirmed' | 'declared' | 'souvenir'];
 const pastId = `souvenir-${cafeSlug}`;
 const thisMonth = today.slice(0, 7);
 const souvenir = Astro.url.searchParams.has('souvenirs') ? { added: Number(Astro.url.searchParams.get('souvenirs')) || 0, woffees: earned } : null;
@@ -132,11 +132,11 @@ const visitCount = passages(state?.visits || 1);
       <>
         <p class="p-status" data-when="new">Pas encore visité</p>
         <p class="p-status" data-when="again"><Icon name={pastStatus === 'confirmed' ? 'visit-onsite' : pastStatus === 'souvenir' ? 'visit-memory' : 'visit-declared'} size={18} /><span><span data-visit-count>{visitCount}</span> · {pastLabel}</span></p>
-        <p class="p-status" data-when="declared"><Icon name="visit-declared" size={18} />Déclarée aujourd’hui</p>
+        <p class="p-status" data-when="declared"><Icon name="visit-declared" size={18} />Notée aujourd’hui</p>
         <p class="p-status" data-when="done"><Icon name="visit-onsite" size={18} />Sur place aujourd’hui, compte au classement</p>
         <a class="p-link" href="/fr/passport/journal/" data-when="again declared done">Voir mon journal<Icon name="arrow-right" size={16} /></a>
       </>
-    ) : <p class="p-status">Garde la trace de tes cafés dans un carnet, c’est gratuit.</p>}
+    ) : <p class="p-status">Garde la trace de tes cafés dans un passeport, c’est gratuit.</p>}
   </div>
   {user && (
     <form method="post" action="/api/visits/" enctype="multipart/form-data" class="declared" id={confirmId} data-visit data-when="declared">
@@ -158,8 +158,8 @@ const visitCount = passages(state?.visits || 1);
   )}
   {progress && (
     <div class="p-city" data-city-progress data-total={progress.total}>
-      <Progress label={`Carnet de ${city.name}`} value={progress.visited} max={progress.total}
-        hint={left > 0 ? `${left} café${left > 1 ? 's' : ''} à explorer` : 'Carnet de la ville complet'} />
+      <Progress label={`Passeport de ${city.name}`} value={progress.visited} max={progress.total}
+        hint={left > 0 ? `${left} café${left > 1 ? 's' : ''} à explorer` : 'Ville complète'} />
     </div>
   )}
 
@@ -168,7 +168,7 @@ const visitCount = passages(state?.visits || 1);
       {souvenir && (
         <p class="flash souvenir" role="status">
           {souvenir.woffees > 0 && <span class="gain" aria-label={`plus ${souvenir.woffees} woffees`}><Icon name="bean" size={16} />+{souvenir.woffees}<small> woffees</small></span>}
-          <span class="msg">{souvenir.added > 0 ? <><strong>Souvenir ajouté.</strong> Il remplit ton passeport et tes timbres.</> : <><strong>Déjà noté</strong> à cette date dans ton passeport.</>}</span>
+          <span class="msg">{souvenir.added > 0 ? <><strong>Souvenir ajouté.</strong> Il remplit ton passeport et compte pour tes stickers.</> : <><strong>Déjà noté</strong> à cette date dans ton passeport.</>}</span>
         </p>
       )}
       {scan && !user && (
@@ -198,7 +198,7 @@ const visitCount = passages(state?.visits || 1);
       <form method="post" action="/api/visits/past/">
         <div class="grab" aria-hidden="true"></div>
         <h2 id={`${pastId}-t`}>Ajouter une visite passée</h2>
-        <p class="past-note">Ajoute ce café à ton carnet comme souvenir. Il compte pour tes timbres, pas pour le classement.</p>
+        <p class="past-note">Ajoute ce café à ton passeport comme souvenir. Il compte pour tes stickers, pas pour le classement.</p>
         <input type="hidden" name="cafeId" value={cafeId} />
         <input type="hidden" name="next" value={next} />
         <label class="field">
@@ -208,7 +208,7 @@ const visitCount = passages(state?.visits || 1);
         <label class="check dunno"><input type="checkbox" checked data-past-dunno /><span>Je ne sais plus</span></label>
         <div class="row">
           <button type="button" class="btn btn-ghost" popovertarget={pastId} popovertargetaction="hide">Annuler</button>
-          <button type="submit" class="btn btn-cta">Ajouter à mon carnet</button>
+          <button type="submit" class="btn btn-cta">Ajouter à mon passeport</button>
         </div>
       </form>
     </div>
@@ -242,7 +242,7 @@ const visitCount = passages(state?.visits || 1);
             <Icon name="visit-onsite" size={22} /><span><strong>Confirmer sur place</strong><small>Ta position est lue une fois, au clic, pour vérifier que tu es au comptoir, puis oubliée. Compte au classement.</small></span>
           </button>
           <button type="submit" name="mode" value="declared" class="path btn btn-ghost" data-submit data-declare>
-            <Icon name="visit-declared" size={22} /><span><strong>Ajouter au carnet</strong><small>Visite déclarée, sans position. Elle remplit ton carnet, pas le classement.</small></span>
+            <Icon name="visit-declared" size={22} /><span><strong>Noter ma visite</strong><small>Visite notée, sans position. Elle remplit ton passeport, pas le classement.</small></span>
           </button>
         </div>
         <div class="sheet-foot">
@@ -332,7 +332,7 @@ const visitCount = passages(state?.visits || 1);
       const total = Number(city.dataset.total), left = total - bar.value;
       city.querySelector('.pg-label span:last-child')!.textContent = `${bar.value} / ${total}`;
       const hint = city.querySelector('.pg-hint');
-      if (hint) hint.textContent = left > 0 ? `${left} café${left > 1 ? 's' : ''} à explorer` : 'Carnet de la ville complet';
+      if (hint) hint.textContent = left > 0 ? `${left} café${left > 1 ? 's' : ''} à explorer` : 'Ville complète';
     }
     actions.querySelector('[data-ticket]')?.remove(); // un nouveau tampon remplace le ticket précédent
     const bal = document.querySelector<HTMLElement>('[data-woffee-balance]');
@@ -385,8 +385,8 @@ const visitCount = passages(state?.visits || 1);
           // Refus ou position introuvable : rien n'est envoyé, on propose de garder la visite déclarée.
           buttons.forEach((b) => (b.disabled = false));
           if (status) status.textContent = hiddenMode
-            ? 'Position refusée ou introuvable : ta visite reste déclarée. Tu peux réessayer au comptoir.'
-            : 'Position refusée ou introuvable. Tu peux l’ajouter au carnet comme visite déclarée.';
+            ? 'Position refusée ou introuvable : ta visite reste notée. Tu peux réessayer au comptoir.'
+            : 'Position refusée ou introuvable. Tu peux la noter sans confirmation.';
           form.querySelector<HTMLButtonElement>('[data-declare]')?.focus();
           return;
         }

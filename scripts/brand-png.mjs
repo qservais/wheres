@@ -27,6 +27,9 @@ const logo = await sharp(svg('logo-primary.svg'), { density: 200 }).resize({ hei
 await sharp({ create: { width: 1200, height: 630, channels: 4, background: CREMA } })
   .composite([{ input: logo, gravity: 'center' }]).png().toFile(out('og-default.png'));
 
+// Partage de la page ville : la carte illustrée du kit, entière, sur papier Crema (les aperçus de lien ne lisent pas le SVG).
+await sharp(readFileSync(new URL('maps/liege-landscape.svg', dir)), { density: 144 }).resize(1200, 630, { fit: 'contain', background: CREMA }).png({ palette: true }).toFile(out('maps/liege-og.png'));
+
 // E-mails : logo horizontal en PNG (les clients mail ne lisent pas le SVG), 2× pour un affichage à 240 × 40.
 await sharp(svg('logo-horizontal.svg'), { density: 216 }).resize({ width: 480 }).png().toFile(out('logo-email.png'));
 
