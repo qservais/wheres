@@ -24,9 +24,18 @@ Astro 7 en SSR sur Cloudflare Workers (`src/worker.ts`), D1 + Drizzle (`migratio
 
 - Mouvement : chaque ouverture, fermeture, apparition de photo et changement d'état est animé dans le langage de l'intro (aplat qui monte, bord net, papier qui se pose), sortie comprise, jamais un simple fondu. La preuve se fait image par image dans Playwright WebKit en plus de Chromium : Safari fige la page quittée dès qu'une navigation part, et un popover y disparaît d'un coup sans `src/scripts/sheet-exit.ts`.
 - Tests connectés : sans `PASSPORT_COOKIE` et `REVEAL_COOKIE` (deux comptes différents), une quarantaine de tests e2e sont ignorés en silence. Dans une copie neuve du dépôt (sans `.dev.vars`), `npx tsx scripts/e2e-prepare.ts` fabrique base, photos et comptes, et écrit les deux valeurs dans `.wrangler/e2e.env`. À chaque PR, `.github/workflows/web.yml` fait la même chose et refuse de tourner sans elles.
-- Plusieurs worktrees : chacun a son `node_modules` en dossier de liens (un lien unique partage le cache Vite et fait planter les serveurs), son `.wrangler/state/v3/{d1,r2,kv}` copié, son port. Une seule branche à la fois ajoute une migration.
+- Plusieurs worktrees : chacun a son `node_modules` copié (`cp -cR`, instantané et sans place sur Mac ; à travers des liens, `ClientRouter` ne compile pas en dev), son `.wrangler/state/v3/{d1,r2,kv}` copié, son port. Une seule branche à la fois ajoute une migration.
 - `npm run build` avant de fusionner : le serveur de dev, les tests et `astro check` laissent passer du CSS que le build de prod refuse.
 - Mise en prod, dans cet ordre et depuis un worktree propre calé sur `origin/main` : `npm run db:migrate:prod` s'il y a une migration (le code lit les nouvelles colonnes), `npx wrangler d1 execute DB --remote --env production --file migrations/seed/liege.sql` si les données de `data/liege/` ont changé (rejouable, protège les fiches tenues par un gérant), puis `npm run deploy`. Vérifier ensuite : URL du sitemap en 200, erreurs JS dans WebKit, mode app (User-Agent `WheresCoffeeApp/1.0 (ios)`).
+
+## Navigation
+
+`docs/v2.1-navigation.md`. Un seul document pour toute la visite : `src/scripts/router.ts` échange `<main>` et garde les écrans quittés en vie.
+
+- Un script de page ou de composant se branche avec `mount(sélecteur, (el, gone) => …)` (`src/scripts/screen.ts`) : du code au premier niveau ne tournerait qu'une fois. Tout écouteur posé hors de `el`, minuteur ou caméra s'arrête avec `gone`.
+- Un écouteur `click` ou `submit` sur `document` qui prend la main se pose en capture, sinon le routeur passe avant.
+- Un formulaire qui change le compte (connexion, déconnexion, suppression) porte `data-astro-reload`. Une route qui écrit répond par une redirection ou du JSON.
+- Une page qui attribue quelque chose à l'ouverture pose `Astro.locals.live`.
 
 ## App mobile (iOS + Android)
 

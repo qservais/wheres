@@ -312,8 +312,8 @@ document.addEventListener('astro:before-preparation', (e) => {
       }
       if (!next) try {
         const early = reading.get(key);
-        next = (early?.asked === epoch && await early.page) || undefined;
-        // Lu d'avance puis refusé (quelque chose à annoncer une fois) : on l'ouvre pour de vrai.
+        next = (early?.asked === epoch && await early.page.catch(() => null)) || undefined;
+        // Lu d'avance puis raté, ou refusé (quelque chose à annoncer une fois) : on l'ouvre pour de vrai.
         next ??= await readOnce(e.to.href) ?? undefined;
       } catch (err) {
         if (e.signal.aborted) return;
