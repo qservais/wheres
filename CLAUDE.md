@@ -11,9 +11,11 @@ Astro 7 en SSR sur Cloudflare Workers (`src/worker.ts`), D1 + Drizzle (`migratio
 - Pas d'interface d'administration : publication, modération et données passent par des scripts (`scripts/`).
 - Chaque adresse d'une enseigne est un café distinct ; le regroupement est seulement visuel.
 - Charte : `src/styles/tokens.css` (riso : Crema, Cobalt, Tomate, Miel ; Bowlby One + Inter). Aucune couleur ni police hors tokens. Les illustrations viennent des kits validés (`public/brand/`), on n'en invente pas.
+- Café partenaire : un seul SVG signature, tiré d'un élément réel du lieu, pour l'offre, le bon et la planche. Le déposer tel quel dans `public/brand/stickers/partenaires/` et ajouter une ligne à `PARTNER_STICKERS` (`src/lib/stickers.ts`) ; sans ligne, l'offre ne promet pas de sticker. Le sticker s'acquiert au premier échange et ne se perd jamais. Pourcentages affichés via `offerText` : « −5% », sans espace.
 - Les règles des stickers secrets (`src/secret/scc`) ne sont jamais révélées dans un texte public.
 - Textes : français, tutoiement, pas de tiret cadratin.
 - Vocabulaire des textes affichés, un mot par chose : « passeport » (jamais « carnet »), « tampon » (visite confirmée sur place), « visite notée » (visite déclarée, jamais « consignée »), « sticker » (récompense, jamais « timbre » ni « badge »).
+  « Offres » à la boutique, « Mes bons » dans le portefeuille (jamais « bon comptoir »), « Partenaires » pour les stickers des cafés partenaires.
   « Les prix » pour la liste de prix d'un café (« la carte » est le plan), « Café filtre » pour la pastille, « woffees » expliqués à leur première apparition sur une page (« les points de la maison »).
   Jamais « enseigne » ni « famille » dans un texte public. Les noms de variables et de tables ne changent pas ; `tests/e2e/vocabulaire.spec.ts` échoue si un ancien mot revient.
 - Les pages publiques envoient `Cache-Control: public, s-maxage=300` à un invité (`private, no-store` à un membre), mais rien ne les met en cache aujourd'hui : le Worker rend chaque requête. Pour un invité, aucun rendu serveur d'une page publique ne dépend de l'utilisateur, d'un cookie ou de l'User-Agent : c'est ce qui rend le cache activable plus tard (`docs/activer-le-cache-des-pages.md`).

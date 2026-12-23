@@ -60,7 +60,29 @@ export type StickerEntry = (typeof STICKERS)[number];
 
 const BY_ID = new Map<string, StickerEntry>(STICKERS.map((s) => [s.id, s]));
 export const stickerById = (id: StickerId): StickerEntry => BY_ID.get(id)!;
-export const stickerSrc = (s: StickerEntry) => `/brand/${s.file}`;
+export const stickerSrc = (s: { file: string }) => `/brand/${s.file}`;
+
+/**
+ * Stickers « Partenaires » : un seul SVG par établissement (clé : `cafes.id`), le même sur l'offre, le bon et la planche.
+ * Nouveau partenaire : déposer son SVG dans public/brand/stickers/partenaires/ et ajouter une ligne ici. Sans ligne, une offre ne promet aucun sticker.
+ * Un sticker acquis est écrit dans `sticker_purchases` sous son `id`, qui ne change donc jamais. Le nom propre ne se traduit pas.
+ */
+export const PARTNER_STICKERS = [
+  { id: 'partenaire-yosh-club', cafeId: '01MA9N5CG03G2W672KD7WAGJPV', name: 'Yosh Club', file: 'stickers/partenaires/sticker-yoshclub.svg' },
+] as const;
+export type PartnerSticker = { id: string; cafeId: string; name: string; file: string };
+export const partnerStickerOf = (cafeId: string): PartnerSticker | undefined => PARTNER_STICKERS.find((s) => s.cafeId === cafeId);
+export const isPartnerSticker = (id: string) => PARTNER_STICKERS.some((s) => s.id === id);
+
+/** Sticker acquis hors badges (`sticker_purchases`), prêt pour StickerPick : boutique ou partenaire. undefined si l'id n'existe plus. */
+export function ownedSticker(id: string) {
+  const partner: PartnerSticker | undefined = PARTNER_STICKERS.find((s) => s.id === id);
+  const art = partner ?? BY_ID.get(id);
+  if (!art) return undefined;
+  const description = partner ? 'Sticker exclusif de ce café partenaire. Il reste dans ta collection.' : 'Échangé contre des woffees à la boutique.';
+  // Le dessin d'un partenaire est déjà posé de travers : pas de rotation de plus.
+  return { id: `boutique:${id}`, info: { name: art.name, description, family: 'boutique' as const }, art, tilt: partner ? 0 : undefined };
+}
 
 /**
  * Badge réel → sticker. Les visuels de Liège ne servent qu'aux badges de Liège (ids exacts, vérifiés en D1 locale) ;

@@ -1,0 +1,85 @@
+---
+// Une offre de la boutique : café, réduction, conditions, sticker inclus, disponibilité, puis le prix et une seule action.
+// Le montant, le stock et le prix viennent de la base ; l'échange se confirme dans une feuille.
+import Icon from './Icon.astro';
+import PartnerCard from './PartnerCard.astro';
+import type { activeOffers } from '../domain/shop';
+import { t } from '../lib/i18n';
+import { ulid } from '../lib/id';
+import { lastDay, offerCafe, offerText } from '../lib/offers';
+import { partnerStickerOf, stickerSrc } from '../lib/stickers';
+
+interface Props {
+  lang: string;
+  offer: Awaited<ReturnType<typeof activeOffers>>[number];
+  /** Solde du membre, null pour un invité. */
+  solde: number | null;
+  /** Le membre a déjà le sticker de ce café. */
+  owned: boolean;
+  login: string;
+  next: string;
+}
+const { lang, offer: o, solde, owned, login, next } = Astro.props;
+const sticker = partnerStickerOf(o.cafeId);
+const missing = solde === null ? 0 : Math.max(0, o.cost - solde);
+const soldOut = o.stock <= 0;
+const sheet = `offre-${o.id}`;
+const why = soldOut ? t(lang, 'offer.sold_out') : missing ? t(lang, 'offer.missing', { count: missing }) : null;
+const included = sticker && (owned ? t(lang, 'offer.sticker_owned') : t(lang, 'offer.sticker_included', { name: sticker.name }));
+---
+<PartnerCard lang={lang} offer={o}>
+  {o.description && <p>{offerText(o.description)}</p>}
+  {included && <p class="stk" data-offer-sticker={owned ? 'owned' : 'included'}><Icon name={owned ? 'check-circle' : 'plus'} size={20} />{included}</p>}
+  <p class="stock">{soldOut ? t(lang, 'offer.sold_out') : t(lang, 'offer.stock', { count: o.stock })}{o.endsAt && <><br />{t(lang, 'offer.until', { date: lastDay(o.endsAt, lang) })}</>}</p>
+  <details>
+    <summary>{t(lang, 'offer.conditions')}<Icon name="chevron-down" size={18} /></summary>
+    <p>{t(lang, 'offer.single_use')} {t(lang, 'offer.where', { cafe: offerCafe(o.cafeName), address: o.cafeAddress })}</p>
+  </details>
+  <Fragment slot="foot">
+    <p class="cost"><Icon name="bean" size={24} /><b>{o.cost}</b> {t(lang, 'offer.woffees', { count: o.cost })}</p>
+    {soldOut || missing > 0 ? (
+      <button class="btn btn-cta" type="button" disabled aria-describedby={`${sheet}-why`}>{t(lang, 'offer.redeem')}</button>
+    ) : solde === null ? (
+      <a class="btn btn-cta" href={login}>{t(lang, 'offer.login')}</a>
+    ) : (
+      <button class="btn btn-cta" type="button" popovertarget={sheet}>{t(lang, 'offer.redeem')}</button>
+    )}
+    {why && <p class:list={['why', { 'visually-hidden': soldOut }]} id={`${sheet}-why`}>{why}</p>}
+  </Fragment>
+</PartnerCard>
+{solde !== null && !why && (
+  <div id={sheet} popover class="sheet shop-sheet" role="dialog" aria-labelledby={`${sheet}-t`}>
+    <form method="post" action="/api/shop/redeem/">
+      {sticker && <img src={stickerSrc(sticker)} alt="" width="512" height="512" loading="lazy" />}
+      <h2 id={`${sheet}-t`}>{offerText(o.title)}</h2>
+      <p><strong>{offerCafe(o.cafeName)}</strong></p>
+      <p>{t(lang, 'offer.confirm', { cost: o.cost, count: solde - o.cost })}</p>
+      {included && <p class="inc">{included}</p>}
+      <input type="hidden" name="offerId" value={o.id} />
+      <input type="hidden" name="key" value={ulid()} />
+      <input type="hidden" name="next" value={next} />
+      <div class="row">
+        <button type="button" class="btn btn-ghost" popovertarget={sheet} popovertargetaction="hide">{t(lang, 'offer.cancel')}</button>
+        <button type="submit" class="btn btn-cta">{t(lang, 'offer.redeem')}</button>
+      </div>
+    </form>
+  </div>
+)}
+
+<style>
+  .stk { display: flex; align-items: flex-start; gap: 6px; font-weight: 700; line-height: 1.35; }
+  .stock { font-size: var(--fs-xs); font-weight: 600; }
+  details { font-size: var(--fs-xs); }
+  summary { display: inline-flex; align-items: center; gap: 4px; min-height: var(--tap); font-weight: 700; cursor: pointer; list-style: none; text-decoration: underline; text-underline-offset: .2em; }
+  summary::-webkit-details-marker { display: none; }
+  summary:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+  summary :global(.icon) { transition: rotate .2s var(--ease-out); }
+  details[open] summary :global(.icon) { rotate: 180deg; }
+  details p { margin: 0; }
+  .cost { display: flex; align-items: center; gap: 6px; margin: 0; font-weight: 700; font-size: var(--fs-sm); white-space: nowrap; }
+  .cost b { font: var(--display-weight) 2rem/1 var(--font-display); font-variant-numeric: tabular-nums; }
+  .btn { flex: 1 1 9rem; padding-inline: var(--s-3); } /* à côté du prix, ou pleine largeur dessous si c'est trop étroit */
+  .btn:disabled { background: transparent; color: var(--muted); border-color: var(--muted); cursor: not-allowed; }
+  .why { flex-basis: 100%; margin: 0; font-size: var(--fs-xs); font-weight: 600; }
+  .inc { font-weight: 700; }
+</style>

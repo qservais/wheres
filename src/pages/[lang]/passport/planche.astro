@@ -12,7 +12,7 @@ import { getDb } from '../../../db/client';
 import { loadPassport, plural } from '../../../domain/passport';
 import { mySecrets } from '../../../domain/secret-stickers';
 import { SCC } from '../../../secret/scc/catalog';
-import { stickerById, type StickerId } from '../../../lib/stickers';
+import { isPartnerSticker, ownedSticker } from '../../../lib/stickers';
 import { REACH_FAMILY_ORDER, reachHref } from '../../../lib/sticker-collection';
 import type { BadgeFamily } from '../../../domain/badges';
 import { WOFFEE_RULES } from '../../../domain/woffees';
@@ -37,6 +37,8 @@ const toWin = Object.keys(info).filter((id) => !heldIds.has(id) && live(id) && (
 const groups = REACH_FAMILY_ORDER.map((f) => ({ f, ids: toWin.filter((id) => info[id].family === f) })).filter((g) => g.ids.length);
 const owned = pp.mine; // badges obtenus, du plus récent au plus ancien
 const awardedLabel = (d: Date) => d.toLocaleDateString('fr-BE', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Europe/Brussels' });
+const partners = pp.shopMine.filter((b) => isPartnerSticker(b.stickerId));
+const bought = pp.shopMine.filter((b) => !isPartnerSticker(b.stickerId));
 const ownedTotal = owned.length + secrets.length + pp.shopMine.length;
 const mine = new Set<string>(secrets.map((s) => s.id));
 const lockedSecrets = Object.values(SCC).filter((id) => !mine.has(id)).sort();
@@ -118,14 +120,27 @@ const segs = [['tout', 'Tout', ''], ['obtenus', 'Obtenus', '?filtre=obtenus'], [
     )}
 
     {show.owned && (
+      <section class="block" id="partenaires" aria-labelledby="part-t">
+        <h2 id="part-t" class="sub-h">Partenaires</h2>
+        {partners.length > 0 ? (
+          <ul class="stuck-grid" role="list">
+            {partners.map((b) => <li><StickerPick {...ownedSticker(b.stickerId)!} held awardedAt={b.createdAt} seenKey={`boutique:${b.stickerId}`} /></li>)}
+          </ul>
+        ) : (
+          <>
+            <p class="quiet">Le sticker d’un café partenaire arrive avec son offre, et il reste à toi.</p>
+            <a class="go" href={u('boutique/#offres')}><Icon name="store" size={20} />Voir les offres</a>
+          </>
+        )}
+      </section>
+    )}
+
+    {show.owned && (
       <section class="block" aria-labelledby="shop-t">
         <h2 id="shop-t" class="sub-h">Boutique</h2>
-        {pp.shopMine.length > 0 ? (
+        {bought.length > 0 ? (
           <ul class="stuck-grid" role="list">
-            {pp.shopMine.map((b) => {
-              const st = stickerById(b.stickerId as StickerId);
-              return <li><StickerPick id={`boutique:${b.stickerId}`} info={{ name: st.name, description: 'Échangé contre des woffees à la boutique.', family: 'boutique' }} held art={st} awardedAt={b.createdAt} seenKey={`boutique:${b.stickerId}`} /></li>;
-            })}
+            {bought.map((b) => <li><StickerPick {...ownedSticker(b.stickerId)!} held awardedAt={b.createdAt} seenKey={`boutique:${b.stickerId}`} /></li>)}
           </ul>
         ) : <p class="quiet">Des stickers à échanger contre tes woffees, à part des défis.</p>}
         <a class="go" href={u('boutique/#stickers')}><Icon name="shopping-bag" size={20} />Voir la boutique</a>

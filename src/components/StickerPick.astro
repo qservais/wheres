@@ -6,7 +6,6 @@ import Icon from './Icon.astro';
 import StickerDetail from './StickerDetail.astro';
 import type { BadgeInfo, Progress } from '../domain/badges';
 import { stampText, stickerName } from '../lib/sticker-collection';
-import type { StickerEntry } from '../lib/stickers';
 
 interface Props {
   id: string;
@@ -20,11 +19,13 @@ interface Props {
   seenKey?: string;
   layout?: 'stuck' | 'row';
   /** Visuel imposé (stickers de la boutique). */
-  art?: StickerEntry;
+  art?: { file: string };
+  /** Angle imposé (stickers partenaires, déjà posés de travers). */
+  tilt?: number;
   /** Ligne compacte (quartiers) : nom et x/y seulement ; la condition reste dans la feuille de détail. */
   compact?: boolean;
 }
-const { id, info, held, p, short, awardedAt, seenKey, layout = held ? 'stuck' : 'row', art, compact } = Astro.props;
+const { id, info, held, p, short, awardedAt, seenKey, layout = held ? 'stuck' : 'row', art, tilt, compact } = Astro.props;
 const { title, sub } = stampText(info);
 const name = stickerName(info);
 const date = awardedAt ? new Date(awardedAt).toLocaleDateString('fr-BE', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Europe/Brussels' }) : undefined;
@@ -40,7 +41,7 @@ for (const ch of id) h = Math.imul(h ^ ch.charCodeAt(0), 16777619) >>> 0;
   data-sticker-detail data-name={name} data-cond={info.description} data-state={state} data-date={date}
   data-cur={p?.current} data-target={p?.target}
 >
-  <span class="art"><BadgeStamp id={id} title={title} sub={sub} family={info.family} held={held} size={layout === 'stuck' ? 120 : 64} seenKey={seenKey} art={art} /></span>
+  <span class="art"><BadgeStamp id={id} title={title} sub={sub} family={info.family} held={held} size={layout === 'stuck' ? 120 : 64} seenKey={seenKey} art={art} tilt={tilt} /></span>
   {layout === 'stuck' ? (
     <span class="name">{short ?? name}<span class="visually-hidden">, {state}</span></span>
   ) : (

@@ -7,6 +7,7 @@ import SectionLabel from './SectionLabel.astro';
 import { getDb } from '../db/client';
 import { FIRST_STAMP_WOFFEES } from '../domain/badges';
 import { activeOffers } from '../domain/shop';
+import { offerText } from '../lib/offers';
 import { stickerById, stickerSrc, type StickerId } from '../lib/stickers';
 
 // Offre la moins chère (activeOffers trie par coût), seulement si le premier tampon suffit à l'échanger.
@@ -33,7 +34,7 @@ const steps: { sticker: StickerId; title: string; text: string }[] = [
   </ol>
   <p class="gain" data-first-stamp={FIRST_STAMP_WOFFEES}>
     <span class="chip-woffee"><Icon name="bean" size={16} />{FIRST_STAMP_WOFFEES}</span>
-    <span>Ton premier tampon confirmé sur place rapporte {FIRST_STAMP_WOFFEES}&nbsp;woffees.{offer && <> De quoi échanger en ce moment&nbsp;: <strong>{offer.title}</strong>, chez {offer.cafeName}.</>}</span>
+    <span>Ton premier tampon confirmé sur place rapporte {FIRST_STAMP_WOFFEES}&nbsp;woffees.{offer && <> De quoi échanger en ce moment&nbsp;: <strong>{offerText(offer.title)}</strong>, chez {offer.cafeName}.</>}</span>
   </p>
   <slot />
 </section>

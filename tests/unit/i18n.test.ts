@@ -8,7 +8,7 @@ import { SECRET_I18N } from '../../src/secret/scc/i18n';
 describe('i18n V7', () => {
   it('chaque clé existe, non vide, dans les 4 langues', () => {
     const keys = Object.keys(MESSAGES.fr);
-    expect(keys).toHaveLength(64);
+    expect(keys).toHaveLength(86);
     for (const l of UI_LANGS) {
       expect(Object.keys(MESSAGES[l]).sort()).toEqual([...keys].sort());
       for (const k of keys) expect(MESSAGES[l][k as keyof typeof MESSAGES.fr].trim(), `${l} ${k}`).not.toBe('');

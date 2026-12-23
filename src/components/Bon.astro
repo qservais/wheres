@@ -1,0 +1,50 @@
+---
+// Un bon du membre : à utiliser (code lisible), utilisé ou expiré (plus de code). `fresh` : il vient d'être échangé, à la boutique.
+import Icon from './Icon.astro';
+import PartnerCard from './PartnerCard.astro';
+import type { myRedemptions } from '../domain/shop';
+import { t } from '../lib/i18n';
+import { bonDay, bonState, lastDay, offerText } from '../lib/offers';
+import { partnerStickerOf } from '../lib/stickers';
+
+interface Props {
+  lang: string;
+  bon: Awaited<ReturnType<typeof myRedemptions>>[number];
+  fresh?: boolean;
+  /** Ce bon a débloqué le sticker du café (premier échange). */
+  newSticker?: boolean;
+}
+const { lang, bon: r, fresh = false, newSticker = false } = Astro.props;
+const state = bonState(r);
+const label = state === 'used' ? t(lang, 'bon.used', { date: bonDay(r.usedAt!, lang) })
+  : state === 'expired' ? t(lang, 'bon.expired', { date: lastDay(r.endsAt!, lang) }) : t(lang, 'bon.active');
+---
+<PartnerCard lang={lang} offer={r} tone={fresh ? 'ink' : 'paper'} fresh={fresh && newSticker}>
+  {!fresh && <p class:list={['state', state]} data-bon-state={state}>{label}</p>}
+  {newSticker && fresh && <p data-new-sticker><b>{t(lang, 'bon.new_sticker', { name: partnerStickerOf(r.cafeId)!.name })}</b></p>}
+  {state === 'active' && (
+    <>
+      {r.description && <p>{offerText(r.description)}</p>}
+      <p class="small">{t(lang, 'offer.single_use')} {r.cafeAddress}.{r.endsAt && ` ${t(lang, 'offer.until', { date: lastDay(r.endsAt, lang) })}.`}</p>
+    </>
+  )}
+  {state === 'active' && (
+    <p slot="foot" class="code"><span>{t(lang, 'bon.code')}</span><b data-bon-code aria-label={r.code.split('').join(' ')}>{r.code}</b></p>
+  )}
+  {newSticker && fresh && (
+    <Fragment slot="after">
+      <p>{t(lang, 'bon.keeps')}</p>
+      <a class="go" href={`/${lang}/passport/planche/#partenaires`}>Voir ma planche<Icon name="arrow-right" size={18} /></a>
+    </Fragment>
+  )}
+</PartnerCard>
+
+<style>
+  .state { justify-self: start; padding: 4px 8px; font-size: var(--fs-xs); font-weight: 700; border: 1px solid currentColor; }
+  .state.active { background: var(--miel); color: var(--ink); border-color: var(--ink); }
+  .state:not(.active) { color: var(--muted); }
+  .small { font-size: var(--fs-xs); }
+  .go { justify-self: start; display: inline-flex; align-items: center; gap: 6px; min-height: var(--tap); font-weight: 700; color: inherit; }
+  .code { flex: 1; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--s-2) var(--s-4); margin: 0; font-size: var(--fs-sm); font-weight: 700; }
+  .code b { padding: var(--s-2) var(--s-3); background: var(--miel); color: var(--ink); font: var(--display-weight) 2rem/1 var(--font-display); letter-spacing: .05em; white-space: nowrap; }
+</style>

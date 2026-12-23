@@ -2,13 +2,15 @@
 import { env } from 'cloudflare:workers';
 import Base from '../../layouts/Base.astro';
 import { getDb } from '../../db/client';
-import { activeOffers, myRedemptions, myStickers, shopStickers } from '../../domain/shop';
-import { stickerSrc } from '../../lib/stickers';
+import { activeOffers, myRedemptions, myStickers, shopStickers, stickerOfBon } from '../../domain/shop';
+import { partnerStickerOf, stickerSrc } from '../../lib/stickers';
 import { balance, WOFFEE_RULES } from '../../domain/woffees';
 import { STREAK_TIERS } from '../../domain/streak';
-import { isPublishedLang } from '../../lib/i18n';
+import { isPublishedLang, t } from '../../lib/i18n';
 import { OG_ALT, ogImage } from '../../lib/og';
+import Bon from '../../components/Bon.astro';
 import Icon from '../../components/Icon.astro';
+import OfferCard from '../../components/OfferCard.astro';
 import SectionLabel from '../../components/SectionLabel.astro';
 
 const { lang } = Astro.params;
@@ -16,7 +18,7 @@ if (!isPublishedLang(lang)) return new Response(null, { status: 404 });
 Astro.response.headers.set('cache-control', 'private, no-store');
 const db = getDb(env);
 const user = Astro.locals.user;
-const [offers, solde, mine, owned] = await Promise.all([activeOffers(db), user ? balance(db, user.id) : null, user ? myRedemptions(db, user.id) : [], user ? myStickers(db, user.id) : []]);
+const [offers, solde, mine, owned] = await Promise.all([activeOffers(db, new Date(), { soldOut: true }), user ? balance(db, user.id) : null, user ? myRedemptions(db, user.id) : [], user ? myStickers(db, user.id) : []]);
 const stickers = shopStickers();
 const ownedIds = new Set(owned.map((o) => o.stickerId));
 const bought = stickers.find((x) => x.id === Astro.url.searchParams.get('sticker') && ownedIds.has(x.id));
@@ -24,9 +26,8 @@ const bought = stickers.find((x) => x.id === Astro.url.searchParams.get('sticker
 const self = `/${lang}/boutique/`;
 const login = `/${lang}/connexion/?next=${encodeURIComponent(self)}`;
 const ticket = mine.find((r) => r.id === Astro.url.searchParams.get('echange'));
+const ticketSticker = user && ticket ? await stickerOfBon(db, user.id, ticket) : null;
 const error = Astro.url.searchParams.get('erreur');
-const open = mine.filter((r) => !r.usedAt && r.id !== ticket?.id);
-const cafeOf = new Map(offers.map((o) => [o.cafeId, o.cafeName]));
 const R = WOFFEE_RULES;
 const rules = [
   [`+${R.firstConfirmedVisit}`, 'Première visite confirmée sur place d’un café'],
@@ -37,7 +38,6 @@ const rules = [
   [`+${R.streak}`, `Série de ${new Intl.ListFormat('fr').format(STREAK_TIERS.map(String))} semaines avec un café confirmé, une fois par palier`],
   [`+${R.quest}`, 'Quête de la semaine réussie, une fois par semaine'],
 ];
-const until = (d: Date) => d.toLocaleDateString('fr-BE', { day: 'numeric', month: 'long', timeZone: 'Europe/Brussels' });
 ---
 <Base lang={lang} title="Boutique" description="Échange tes woffees, les points de la maison, contre des stickers pour ton passeport et les offres des cafés partenaires." canonical={new URL(self, Astro.site).href} ogImage={ogImage('boutique', OG_ALT.boutique)}>
   <div class="shop">
@@ -48,7 +48,7 @@ const until = (d: Date) => d.toLocaleDateString('fr-BE', { day: 'numeric', month
       </div>
       <p class="lede">Tes visites rapportent des woffees, les points de la maison. Échange-les contre des stickers pour ton passeport et contre les offres des cafés partenaires.</p>
       {user ? (
-        <p class="purse"><Icon name="bean" size={24} /><span><b>{solde}</b> woffees</span><a href={`/${lang}/passport/portefeuille/#releve`}>Relevé</a></p>
+        <p class="purse"><Icon name="bean" size={24} /><span><b>{solde}</b> woffees</span><span class="links">{mine.length > 0 && <a href={`/${lang}/passport/portefeuille/#bons`}>{t(lang, 'bon.mine')}</a>}<a href={`/${lang}/passport/portefeuille/#releve`}>Relevé</a></span></p>
       ) : (
         <p class="purse anon"><a href={login}>Connecte-toi</a> pour échanger.</p>
       )}
@@ -58,49 +58,23 @@ const until = (d: Date) => d.toLocaleDateString('fr-BE', { day: 'numeric', month
     {bought && <p class="wrap msg ok" role="status" data-bought={bought.id}><Icon name="check-circle" size={20} />{bought.name} a rejoint ta collection.</p>}
 
     {ticket && (
-      <section class="wrap" aria-labelledby="ticket-t">
-        <div class="ticket big" role="status">
-          <p class="t-k" id="ticket-t">À montrer au comptoir</p>
-          <p class="t-title">{ticket.title}</p>
-          <p class="code" aria-label={`Code ${ticket.code.split('').join(' ')}`}>{ticket.code}</p>
-          <p class="t-k">Valable une fois. Le café le valide devant toi.</p>
-        </div>
+      <section class="wrap got" aria-labelledby="bon-t" role="status">
+        <h2 id="bon-t">{t(lang, 'bon.ready')}</h2>
+        <Bon lang={lang} bon={ticket} fresh newSticker={!!ticketSticker} />
       </section>
     )}
 
     {offers.length > 0 ? (
       <section class="wrap block" aria-labelledby="offres">
         <SectionLabel id="offres" text="Offres" />
-        <ul class="offers">
-          {offers.map((o) => {
-            const short = solde !== null && solde < o.cost;
-            return (
-              <li class="ticket">
-                <div class="t-main">
-                  <a class="t-cafe" href={`/${lang}/belgique/${o.citySlug}/${o.cafeSlug}/`}>{o.cafeName}</a>
-                  <p class="t-title">{o.title}</p>
-                  {o.description && <p class="t-desc">{o.description}</p>}
-                  <p class="t-k">{o.stock} restant{o.stock > 1 ? 's' : ''}{o.endsAt && `, jusqu’au ${until(o.endsAt)}`}</p>
-                </div>
-                <div class="t-stub">
-                  <span class="cost">{o.cost}<small>woffees</small></span>
-                  {user && (
-                    <form method="post" action="/api/shop/redeem/">
-                      <input type="hidden" name="offerId" value={o.id} />
-                      <input type="hidden" name="next" value={self} />
-                      <button class="btn btn-cta" type="submit" disabled={short}>{short ? `Encore ${o.cost - (solde ?? 0)}` : 'Échanger'}</button>
-                    </form>
-                  )}
-                </div>
-              </li>
-            );
-          })}
+        <ul class="offers" role="list">
+          {offers.map((o) => <li><OfferCard lang={lang} offer={o} solde={solde} owned={ownedIds.has(partnerStickerOf(o.cafeId)?.id ?? '')} login={login} next={self} /></li>)}
         </ul>
       </section>
     ) : (
       <section class="wrap block soon" aria-labelledby="soon">
         <h2 id="soon">Aucune offre en cours</h2>
-        <p>Rien au comptoir pour l’instant. Tes woffees t’attendent sur ton compte : une visite notée en rapporte {R.declaredVisit}, {R.firstConfirmedVisit} si ta présence est confirmée sur place.</p>
+        <p>Tes woffees t’attendent sur ton compte : une visite notée en rapporte {R.declaredVisit}, {R.firstConfirmedVisit} si ta présence est confirmée sur place.</p>
         <a class="btn btn-ink" href={`/${lang}/belgique/liege/`}><Icon name="explore" size={20} />Gagner des woffees à Liège</a>
       </section>
     )}
@@ -131,7 +105,7 @@ const until = (d: Date) => d.toLocaleDateString('fr-BE', { day: 'numeric', month
                   ) : (
                     <>
                       <button class="btn btn-cta" type="button" popovertarget={sheet}>Échanger</button>
-                      <div id={sheet} popover class="sheet" role="dialog" aria-labelledby={`${sheet}-t`}>
+                      <div id={sheet} popover class="sheet shop-sheet" role="dialog" aria-labelledby={`${sheet}-t`}>
                         <form method="post" action="/api/shop/sticker/">
                           <img src={stickerSrc(x)} alt="" width="512" height="512" loading="lazy" />
                           <h2 id={`${sheet}-t`}>{x.name}</h2>
@@ -153,15 +127,6 @@ const until = (d: Date) => d.toLocaleDateString('fr-BE', { day: 'numeric', month
         })}
       </ul>
     </section>
-
-    {open.length > 0 && (
-      <section class="wrap block" aria-labelledby="codes">
-        <SectionLabel id="codes" text="Mes codes" />
-        <ul class="codes">
-          {open.map((r) => <li><span>{r.title}{cafeOf.get(r.cafeId) && ` chez ${cafeOf.get(r.cafeId)}`}</span><b>{r.code}</b></li>)}
-        </ul>
-      </section>
-    )}
 
     <section class="wrap block" aria-labelledby="gagner">
       <div class="gain-head">
@@ -186,6 +151,13 @@ const until = (d: Date) => d.toLocaleDateString('fr-BE', { day: 'numeric', month
     history.replaceState(history.state, '', url.pathname + url.search + url.hash);
     revealBadges([`shop:${bought}`]);
   }
+  // Réseau lent ou double clic : un seul envoi par formulaire (le serveur, lui, reconnaît la même clé).
+  for (const f of document.querySelectorAll<HTMLFormElement>('form[action^="/api/shop/"]')) f.addEventListener('submit', (e) => {
+    const b = f.querySelector('[type="submit"]')!;
+    if (b.ariaBusy === 'true') return e.preventDefault();
+    b.ariaBusy = 'true';
+  });
+  addEventListener('pageshow', () => document.querySelectorAll('.shop-sheet [aria-busy]').forEach((b) => b.removeAttribute('aria-busy')));
 </script>
 
 <style>
@@ -201,7 +173,9 @@ const until = (d: Date) => d.toLocaleDateString('fr-BE', { day: 'numeric', month
   .lede { margin: 0; max-width: 34rem; font-size: var(--fs-ml); }
   .purse { margin: 0; display: flex; align-items: center; gap: var(--s-3); padding: var(--s-3) var(--s-4); background: var(--miel); color: var(--ink); }
   .purse b { font: var(--display-weight) 2.5rem/1 var(--font-display); font-variant-numeric: tabular-nums; margin-right: 6px; }
-  .purse a { margin-left: auto; color: var(--ink); font-weight: 700; font-size: var(--fs-sm); }
+  .links { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 0 var(--s-4); margin-left: auto; }
+  .links a { display: inline-flex; align-items: center; min-height: var(--tap); }
+  .purse a { color: var(--ink); font-weight: 700; font-size: var(--fs-sm); }
   /* Une phrase, pas une rangée : en flex, le lien et la suite formaient deux colonnes et « Connecte-toi » se coupait au trait d'union. */
   .purse.anon { display: block; background: transparent; color: var(--ink); border: var(--rule); }
   .purse.anon a { margin: 0; color: var(--ink); font-size: inherit; }
@@ -210,39 +184,16 @@ const until = (d: Date) => d.toLocaleDateString('fr-BE', { day: 'numeric', month
   .block { margin-top: var(--s-7); }
   h2 { font-size: var(--fs-lg); margin-bottom: var(--s-4); }
 
-  /* Tickets : talon détachable, encoches rondes sur la ligne pointillée. */
-  .ticket {
-    --notch: radial-gradient(circle at 0 0, #0000 10px, #000 10.5px) top left, radial-gradient(circle at 0 100%, #0000 10px, #000 10.5px) bottom left;
-    position: relative; background: color-mix(in oklab, var(--paper) 55%, white); border: var(--rule);
-  }
   .offers { list-style: none; padding: 0; margin: 0; display: grid; gap: var(--s-4); }
-  .offers .ticket { display: grid; grid-template-columns: minmax(0, 1fr) 7.5rem; }
-  .t-main { display: grid; gap: 6px; padding: var(--s-4); align-content: start; }
-  .t-stub { display: grid; gap: var(--s-3); align-content: space-between; justify-items: stretch; padding: var(--s-4) var(--s-3); border-left: 2px dashed var(--ink); background: var(--miel); }
-  .t-stub .btn { width: 100%; padding: 0 var(--s-2); min-height: 44px; font-size: var(--fs-sm); background: var(--ink); color: var(--paper); border-color: var(--ink); }
-  .t-stub .btn:hover { background: var(--paper); color: var(--ink); }
-  .t-stub .btn:disabled { background: transparent; color: var(--ink); cursor: not-allowed; font-size: var(--fs-xs); }
-  .cost { display: grid; font: var(--display-weight) 3rem/.9 var(--font-display); font-variant-numeric: tabular-nums; text-align: center; }
-  .cost small { font: 700 var(--fs-xs)/1.2 var(--font-ui); }
-  .t-cafe { position: relative; justify-self: start; font-size: var(--fs-sm); font-weight: 700; }
-  .t-cafe::after { content: ''; position: absolute; inset: 50% 0 auto; height: var(--tap); translate: 0 -50%; } /* cible de 44 px sans grandir le ticket */
-  /* Plafonné à 7.5vw : à 320 px, il reste 134 px à côté du talon, « COMMANDE » y tient à 24 px (la page débordait de 10 px). */
-  .t-title { margin: 0; font: var(--display-weight) min(var(--fs-sub), 7.5vw)/1 var(--font-display); text-transform: uppercase; overflow-wrap: break-word; }
-  .t-desc { margin: 0; font-size: var(--fs-sm); }
-  .t-k { margin: 0; font-size: var(--fs-xs); font-weight: 600; }
-
-  .ticket.big { display: grid; gap: var(--s-3); justify-items: center; text-align: center; margin-top: var(--s-4); padding: var(--s-5) var(--s-4); background: var(--ink); color: var(--paper); border-color: var(--ink); animation: issue .5s var(--ease-out) both; }
-  .ticket.big .t-title { color: var(--paper); }
-  .code { margin: 0; padding: var(--s-3) var(--s-4); background: var(--miel); color: var(--ink); font: var(--display-weight) clamp(3rem, 1.5rem + 8vw, 4.5rem)/1 var(--font-display); letter-spacing: .06em; font-variant-numeric: tabular-nums; }
-  @keyframes issue { from { clip-path: inset(0 0 100% 0); } }
+  /* Bon obtenu : l'aplat Cobalt monte, puis le sticker se colle dessus (BadgeStamp). */
+  .got { margin-top: var(--s-4); }
+  .got h2 { margin-bottom: var(--s-3); }
+  .got > :global(.pc) { animation: issue .5s var(--ease-out) both; }
+  @keyframes issue { from { clip-path: inset(100% 0 0 0); } }
 
   .soon { display: grid; gap: var(--s-3); justify-items: start; padding: var(--s-5) var(--s-4); border: var(--rule); }
   .soon h2 { margin-bottom: 0; }
   .soon p { margin: 0; max-width: 32rem; }
-
-  .codes { list-style: none; padding: 0; margin: 0; border-top: var(--rule); }
-  .codes li { display: flex; justify-content: space-between; align-items: center; gap: var(--s-3); min-height: 56px; border-bottom: var(--rule); font-size: var(--fs-sm); }
-  .codes b { font: var(--display-weight) var(--fs-lg)/1 var(--font-display); letter-spacing: .05em; }
 
   .rules { width: 100%; border-collapse: collapse; border-top: var(--rule); }
   .rules td, .rules th { padding: var(--s-3) 0; border-bottom: var(--rule); text-align: left; vertical-align: baseline; }
@@ -262,14 +213,19 @@ const until = (d: Date) => d.toLocaleDateString('fr-BE', { day: 'numeric', month
   .st .btn { width: 100%; min-height: 44px; }
   .st .btn:disabled { background: transparent; color: var(--muted); border-color: var(--muted); cursor: not-allowed; }
   .st-why { margin: 0; font-size: var(--fs-xs); color: var(--muted); }
-  .sheet {
+</style>
+
+<!-- Feuilles de confirmation (stickers et OfferCard) : globales, car sheet-exit.ts en recopie une dans <body>. -->
+<style is:global>
+  .shop-sheet {
     position: fixed; inset: auto 0 0 0; margin: 0 auto; width: min(100%, 34rem); max-height: 92dvh; overflow: auto;
     border: var(--rule); border-bottom: 0; padding: var(--s-4) var(--gutter) calc(var(--s-5) + env(safe-area-inset-bottom));
     background: var(--paper); color: var(--ink);
   }
-  .sheet form { display: grid; gap: var(--s-3); justify-items: center; text-align: center; }
-  .sheet img { width: 200px; height: auto; }
-  .sheet h2 { margin: 0; }
-  .sheet p { margin: 0; max-width: 28rem; }
-  .sheet .row { display: grid; grid-template-columns: auto 1fr; gap: var(--s-3); width: 100%; }
+  .shop-sheet form { display: grid; gap: var(--s-3); justify-items: center; text-align: center; }
+  .shop-sheet img { width: 200px; height: auto; }
+  .shop-sheet h2 { margin: 0; }
+  .shop-sheet p { margin: 0; max-width: 28rem; }
+  .shop-sheet .row { display: grid; grid-template-columns: auto 1fr; gap: var(--s-3); width: 100%; }
+  .shop-sheet .btn[aria-busy='true'] { opacity: .7; }
 </style>

@@ -6,7 +6,7 @@ import { cities, collections, countries } from '../db/schema';
 import { evaluateBadges, listUserBadges, type BadgeEvaluation } from './badges';
 import { cityReferenceCafeIds, listVisits } from './collection';
 import { myStickers } from './shop';
-import { stickerById, type StickerId } from '../lib/stickers';
+import { ownedSticker } from '../lib/stickers';
 import { reachHref, stickerName, withinReach } from '../lib/sticker-collection';
 
 export type PassportVisit = Awaited<ReturnType<typeof listVisits>>[number];
@@ -60,7 +60,7 @@ export async function loadPassport(db: Db, userId: string, { award = false } = {
 
   const heldIds = new Set(held.map((b) => b.badgeId));
   const mine = held.filter((b) => info[b.badgeId]).sort((a, b) => +new Date(b.awardedAt) - +new Date(a.awardedAt));
-  const shopMine = shopBought.filter((b) => stickerById(b.stickerId as StickerId)).reverse();
+  const shopMine = shopBought.filter((b) => ownedSticker(b.stickerId)).reverse();
   return {
     progress, info, newly, history, held, heldIds, mine, shopMine, shopBought, carnet, active,
     publishedCities: new Set(refCities.map((c) => c.slug)),

@@ -164,6 +164,16 @@ export async function createOffer(db: Db, input: OfferInput) {
   return offer;
 }
 
+/** Corrige le texte d'une offre ; ni prix, ni stock, ni dates : ils engagent les bons déjà échangés. */
+export async function updateOfferText(db: Db, id: string, text: { title?: string; description?: string }) {
+  const [from] = await db.select({ title: offers.title, description: offers.description }).from(offers).where(eq(offers.id, id));
+  if (!from) throw new OpsError(`Offre introuvable : ${id}`);
+  const to = { title: text.title?.trim() || from.title, description: text.description?.trim() || from.description };
+  await db.update(offers).set(to).where(eq(offers.id, id));
+  await logAudit(db, OPS_ACTOR, 'offer.update_text', 'offer', id, { from, to });
+  return { id, ...to };
+}
+
 /** Toutes les offres (ou d'un statut), avec le nombre d'échanges et de codes utilisés. */
 export function listOffers(db: Db, status?: string) {
   return db.select({

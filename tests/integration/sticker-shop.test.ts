@@ -7,9 +7,12 @@ import { deleteAccount, exportAccount } from '../../src/domain/account';
 import { evaluateBadges } from '../../src/domain/badges';
 import { addVisit } from '../../src/domain/collection';
 import { leaderboard, publicProfile, updateProfile } from '../../src/domain/leaderboard';
-import { buySticker, myStickers, shopStickers, ShopError, STICKER_PRICES } from '../../src/domain/shop';
+import { createOffer, updateOfferText } from '../../scripts/ops/ops';
+import { activeOffers, buySticker, myRedemptions, myStickers, redeem, shopStickers, ShopError, STICKER_PRICES, validateCode } from '../../src/domain/shop';
 import { balance, credit } from '../../src/domain/woffees';
-import { STICKERS } from '../../src/lib/stickers';
+import { ulid } from '../../src/lib/id';
+import { PARTNER_STICKERS, STICKERS } from '../../src/lib/stickers';
+import { POST as postRedeem } from '../../src/pages/api/shop/redeem';
 import { POST as postSticker } from '../../src/pages/api/shop/sticker';
 import { apiCtx, LIEGE, NOW, seedUser, seedWorld } from '../helpers/fixtures';
 
@@ -110,5 +113,106 @@ describe('stickers de la boutique', () => {
     const html = await req();
     expect(html.status).toBe(303);
     expect(html.headers.get('location')).toMatch(/^\/fr\/boutique\/\?erreur=/);
+  });
+});
+
+describe('offre d’un café partenaire', () => {
+  const [yosh] = PARTNER_STICKERS;
+  let offerId: string;
+  const count = async () => ({
+    bons: (await db.select().from(s.redemptions)).length,
+    stock: (await db.select().from(s.offers).where(eq(s.offers.id, offerId)))[0].stock,
+    solde: await balance(db, 'u1'),
+    stickers: (await myStickers(db, 'u1')).map((x) => x.stickerId),
+  });
+  beforeEach(async () => {
+    const [k1] = await db.select().from(s.cafes).where(eq(s.cafes.id, 'k1'));
+    await db.insert(s.cafes).values({ ...k1, id: yosh.cafeId, slug: 'yosh', name: 'The Coffee Liège (Yosh Club)' }).onConflictDoNothing();
+    await db.delete(s.offers);
+    offerId = (await createOffer(db, { cafe: yosh.cafeId, title: '-5 % sur ta commande', cost: '120', stock: '30' })).id;
+  });
+
+  it('premier échange : bon, débit, stock et sticker ensemble ; le second donne un bon sans second sticker', async () => {
+    await give('u1', 300);
+    expect(await redeem(db, 'u1', offerId, NOW)).toMatchObject({ balance: 180, sticker: yosh.id });
+    expect(await redeem(db, 'u1', offerId, new Date(+NOW + 1000))).toMatchObject({ balance: 60, sticker: null });
+    expect(await count()).toEqual({ bons: 2, stock: 28, solde: 60, stickers: [yosh.id] });
+  });
+
+  it('échange refusé (solde, stock, dates) : aucun sticker', async () => {
+    await give('u1', 119);
+    await fails(redeem(db, 'u1', offerId, NOW), 422);
+    await give('u1', 500, 'encore');
+    await db.update(s.offers).set({ stock: 0 });
+    await fails(redeem(db, 'u1', offerId, NOW), 409);
+    expect(await activeOffers(db, NOW)).toHaveLength(0);
+    expect(await activeOffers(db, NOW, { soldOut: true })).toHaveLength(1);
+    await db.update(s.offers).set({ stock: 5, endsAt: NOW });
+    await fails(redeem(db, 'u1', offerId, NOW), 404);
+    expect(await count()).toEqual({ bons: 0, stock: 5, solde: 619, stickers: [] });
+  });
+
+  it('même clé, même en simultané : un seul bon, un seul débit, le sticker annoncé à chaque réponse', async () => {
+    await give('u1', 500);
+    const key = ulid();
+    const all = await Promise.all([1, 2, 3].map(() => redeem(db, 'u1', offerId, new Date(), key)));
+    for (const r of all) expect(r).toEqual({ ...all[0], id: key, sticker: yosh.id });
+    expect(await count()).toEqual({ bons: 1, stock: 29, solde: 380, stickers: [yosh.id] });
+    await give('u2', 500);
+    await expect(redeem(db, 'u2', offerId, NOW, key)).rejects.toBeInstanceOf(ShopError); // la clé d'un autre ne donne ni bon ni débit
+    expect(await balance(db, 'u2')).toBe(500);
+  });
+
+  it('dernier bon, deux membres en même temps : un seul l’obtient', async () => {
+    await db.update(s.offers).set({ stock: 1 });
+    await give('u1', 200); await give('u2', 200);
+    const r = await Promise.allSettled([redeem(db, 'u1', offerId), redeem(db, 'u2', offerId)]);
+    expect(r.filter((x) => x.status === 'fulfilled')).toHaveLength(1);
+    expect((await balance(db, 'u1')) + (await balance(db, 'u2'))).toBe(280);
+    expect(await db.select().from(s.stickerPurchases)).toHaveLength(1);
+  });
+
+  it('bon utilisé ou expiré : le sticker reste ; un bon expiré est refusé au café', async () => {
+    await give('u1', 300);
+    await db.insert(s.businessManagers).values({ cafeId: yosh.cafeId, userId: 'u2', grantedAt: NOW });
+    const a = await redeem(db, 'u1', offerId, NOW), b = await redeem(db, 'u1', offerId, NOW);
+    await validateCode(db, 'u2', a.code, NOW);
+    await db.update(s.offers).set({ endsAt: NOW });
+    await fails(validateCode(db, 'u2', b.code, NOW), 409);
+    expect((await myRedemptions(db, 'u1')).find((x) => x.id === b.id)?.usedAt).toBeNull();
+    expect((await myStickers(db, 'u1')).map((x) => x.stickerId)).toEqual([yosh.id]);
+  });
+
+  it('profil public : le sticker, jamais le bon ni son code ; aucun effet sur les stickers gagnés ni les cafés comptés', async () => {
+    await updateProfile(db, 'u1', { handle: 'marie', profilePublic: true, rankingOptIn: true });
+    await give('u1', 200);
+    const { code, id } = await redeem(db, 'u1', offerId, NOW);
+    const p = await publicProfile(db, 'marie');
+    expect(p?.shopStickers).toEqual([yosh.id]);
+    expect(p).toMatchObject({ badges: [], confirmedCafes: 0 });
+    for (const secret of [code, id, 'WHERE5']) expect(JSON.stringify(p)).not.toContain(secret);
+    expect(await db.select().from(s.visits).where(eq(s.visits.userId, 'u1'))).toEqual([]);
+    expect(await leaderboard(db)).toEqual([]);
+  });
+
+  it('café sans sticker signature : le bon seul', async () => {
+    const o = await createOffer(db, { cafe: 'k1', title: 'Un cookie', cost: '10', stock: '1' });
+    await give('u1', 10);
+    expect((await redeem(db, 'u1', o.id)).sticker).toBeNull();
+    expect(await myStickers(db, 'u1')).toEqual([]);
+  });
+
+  it('API : la clé du formulaire est reprise, la redirection ne porte pas le code', async () => {
+    const user = await seedUser(db, 'u2');
+    await give('u2', 500);
+    const key = ulid();
+    const send = () => { const fd = new FormData(); fd.set('offerId', offerId); fd.set('key', key); return postRedeem(apiCtx(new Request('https://wheres.coffee/api/shop/redeem/', { method: 'POST', body: fd }), user)); };
+    for (const r of [await send(), await send()]) expect([r.status, r.headers.get('location')]).toEqual([303, `/fr/boutique/?echange=${key}`]);
+    expect(await balance(db, 'u2')).toBe(380);
+  });
+
+  it('ops : corriger le texte ne touche ni au prix ni au stock', async () => {
+    await updateOfferText(db, offerId, { description: 'Présente ton code au moment de payer.' });
+    expect((await db.select().from(s.offers))[0]).toMatchObject({ title: '-5 % sur ta commande', description: 'Présente ton code au moment de payer.', cost: 120, stock: 30 });
   });
 });

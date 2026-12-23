@@ -18,7 +18,7 @@ import { loadQuest } from '../../domain/quests';
 import { todayInBrussels } from '../../domain/secret-stickers';
 import { loadStreak } from '../../domain/streak';
 import { WOFFEE_RULES } from '../../domain/woffees';
-import { CITY_COMPLETE_STICKERS, stickerById, stickerSrc, type StickerId } from '../../lib/stickers';
+import { CITY_COMPLETE_STICKERS, ownedSticker, stickerById, stickerSrc } from '../../lib/stickers';
 import { stampFor } from '../../lib/city-stamps';
 import { reachHref, stampText, stickerName, withinReach } from '../../lib/sticker-collection';
 import { isPublishedLang } from '../../lib/i18n';
@@ -159,7 +159,7 @@ const yearStarted = pp.history.some((v) => v.retro !== 'unknown' && v.visitedOn.
             <ul class="stuck-grid" role="list">
               {latest.map((x) => x.badge
                 ? <li><StickerPick id={x.badge.badgeId} info={info[x.badge.badgeId]} held p={progress[x.badge.badgeId]} awardedAt={x.badge.awardedAt} /></li>
-                : (() => { const st = stickerById(x.shop!.stickerId as StickerId); return <li><StickerPick id={x.key} info={{ name: st.name, description: 'Échangé contre des woffees à la boutique.', family: 'boutique' }} held art={st} awardedAt={x.shop!.createdAt} /></li>; })())}
+                : <li><StickerPick {...ownedSticker(x.shop!.stickerId)!} held awardedAt={x.shop!.createdAt} /></li>)}
             </ul>
           ) : (
             <div class="empty">
@@ -216,7 +216,7 @@ const yearStarted = pp.history.some((v) => v.retro !== 'unknown' && v.visitedOn.
         <nav class="rows" aria-label="Mon passeport">
           <ActionRow icon="coffee" title="Mes cafés" desc={cafeCount ? plural(cafeCount, 'café dans mon passeport', 'cafés dans mon passeport') : 'Aucun café pour l’instant'} href={u('passport/journal/?vue=cafes')} />
           <ActionRow icon="history" title="Mon journal" desc="Tous mes passages, notes et photos" href={u('passport/journal/')} />
-          <ActionRow icon="bean" title="Mon portefeuille" desc="Woffees, relevé et boutique" href={u('passport/portefeuille/')} />
+          <ActionRow icon="bean" title="Mon portefeuille" desc="Woffees, bons et relevé" href={u('passport/portefeuille/')} />
           <ActionRow icon="passport" title="Mon document" desc="Couverture et feuillet d’identité" href={u('passport/document/')} />
           {cafeCount < 5 && <ActionRow icon="plus" title="Ajouter des visites passées" desc="Les cafés que tu as déjà faits" href={u('passport/remplir/')} />}
         </nav>
