@@ -56,6 +56,8 @@ struct NearbyView: View {
     @Environment(\.widgetFamily) private var family
     let entry: NearbyEntry
     var mascotte = Image("Mascotte")
+    /// Écran verrouillé : iOS n'y garde que l'opacité, donc une silhouette blanche aux traits évidés.
+    var silhouette = Image("Silhouette")
 
     var body: some View {
         switch family {
@@ -69,12 +71,15 @@ struct NearbyView: View {
     }
 
     var lockScreen: some View {
-        VStack(alignment: .leading, spacing: 1) {
-            Text(entry.headline).font(.caption2.weight(.semibold)).lineLimit(1)
-            Text(entry.title).font(.headline).lineLimit(1).minimumScaleFactor(0.8)
-            if let spot = entry.spot { Text("à \(spot.distance)").font(.caption) }
+        HStack(spacing: 6) {
+            silhouette.resizable().scaledToFit().frame(width: 46).accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 1) {
+                Text(entry.headline).font(.caption2.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.75)
+                Text(entry.title).font(.headline).lineLimit(1).minimumScaleFactor(0.65)
+                if let spot = entry.spot { Text("à \(spot.distance)").font(.caption) }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     var small: some View {

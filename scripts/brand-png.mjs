@@ -47,4 +47,22 @@ for (const { filename, size, scale } of JSON.parse(readFileSync(new URL('Content
   await sharp(appIcon).resize(w, h, { fit: 'contain', background: { r, g, b } }).flatten({ background: { r, g, b } }).png().toFile(new URL(filename, set).pathname.replaceAll('%20', ' '));
 }
 
+// Widget de l'écran verrouillé : le grain au latte en silhouette blanche, traits évidés (iOS n'y lit que l'opacité). 46 pt en 3×.
+{
+  const { data, info: { width, height } } = await sharp(readFileSync(new URL('mascots/18-latte.svg', dir)), { density: 600 })
+    .trim().resize(600, 600, { fit: 'contain', background: '#0000' }).extend({ top: 4, bottom: 4, left: 4, right: 4, background: '#0000' }).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
+  // Remplissage depuis le coin : tout ce qu'il atteint est hors du personnage.
+  const outside = new Uint8Array(width * height), stack = [0];
+  while (stack.length) {
+    const p = stack.pop();
+    if (p < 0 || p >= outside.length || outside[p] || data[p * 4 + 3] >= 250) continue;
+    outside[p] = 1;
+    stack.push(p - width, p + width, ...(p % width ? [p - 1] : []), ...((p + 1) % width ? [p + 1] : []));
+  }
+  const white = Buffer.alloc(data.length, 255);
+  outside.forEach((o, p) => { white[p * 4 + 3] = o ? 0 : 255 - data[p * 4 + 3]; });
+  const full = await sharp(white, { raw: { width, height, channels: 4 } }).png().toBuffer();
+  await sharp(full).resize(138, 138).png().toFile(new URL('Widget/Assets.xcassets/Silhouette.imageset/silhouette.png', ios).pathname);
+}
+
 console.log('PNG de marque régénérés dans public/brand/');
