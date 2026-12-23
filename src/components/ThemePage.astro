@@ -1,21 +1,24 @@
 ---
 // Gabarit commun des pages thématiques (/cafes/<thème>/) et quartier (/quartier/<quartier>/) d'une ville.
-// Même tenue que la page ville. Rien ici ne dépend du visiteur : la page est mise en cache telle quelle (s-maxage=300).
+// Même tenue que la page ville. Pour un invité, rien ne dépend du visiteur (s-maxage=300) ; un membre voit en plus sa progression du tour
+// (réponse privée, posée par src/middleware.ts).
+// Quartier = Coffee Tour : les adresses dans l'ordre de marche. Aucune récompense de plus que le sticker du quartier.
 import { env } from 'cloudflare:workers';
 import Base from '../layouts/Base.astro';
 import CafeCard from './CafeCard.astro';
 import FaqList from './FaqList.astro';
 import Icon from './Icon.astro';
+import Progress from './Progress.astro';
 import SectionLabel from './SectionLabel.astro';
 import ThemeLinks from './ThemeLinks.astro';
 import { getDb } from '../db/client';
-import { fold, frTypo, photoUrl, type CafeSummary } from '../domain/cafes';
+import { fold, frTypo, photoUrl, visitedCafeIds, type CafeSummary } from '../domain/cafes';
 import type { Lang } from '../lib/i18n';
 import { factLine, loadSources, type loadCityPages } from '../lib/linking';
 import { OG_ALT, ogImage } from '../lib/og';
 import { jsonLdBreadcrumb, jsonLdItemList } from '../lib/seo';
 import { badgeArtSrc } from '../lib/stickers';
-import { counts, jsonLdFaq, type ThemePage } from '../lib/themes';
+import { counts, jsonLdFaq, meters, type ThemePage } from '../lib/themes';
 
 interface Props { lang: Lang; data: NonNullable<Awaited<ReturnType<typeof loadCityPages>>>; page: ThemePage<CafeSummary> }
 const { lang, data, page } = Astro.props;
@@ -33,6 +36,8 @@ const KINDS: Record<string, string> = {
 };
 const sources = [...(await loadSources(getDb(env), cafes.map((c) => c.id))).values()].flat();
 const others = pages.filter((p) => p !== page);
+const user = Astro.locals.user;
+const visited = user && page.tour !== undefined ? await visitedCafeIds(getDb(env), user.id) : null;
 ---
 <Base
   lang={lang}
@@ -60,13 +65,21 @@ const others = pages.filter((p) => p !== page);
   </header>
 
   <section class="all wrap" aria-labelledby="list-title">
-    <SectionLabel id="list-title" text={`Les ${cafes.length} adresses`} />
+    <SectionLabel id="list-title" text={page.tour === undefined ? `Les ${cafes.length} adresses` : `Le tour des ${cafes.length} adresses`} />
+    {page.tour !== undefined && (
+      <div class="tour">
+        <p>{frTypo(`Dans l’ordre de marche, environ ${meters(page.tour)} à vol d’oiseau. À ton rythme, en une ou plusieurs fois.`)}</p>
+        {visited && <Progress label="Ton tour du quartier" value={cafes.filter((c) => visited.has(c.id)).length} max={cafes.length} />}
+        <a class="btn" href={`/${lang}/carte/?${new URLSearchParams({ q: page.label })}`}><Icon name="map" size={20} />Voir sur la carte</a>
+      </div>
+    )}
     <ol class="list" role="list">
       {page.cafes.map(({ cafe, note }, i) => (
         <li>
           <CafeCard cafe={cafe} href={`${cityPath}${cafe.slug}/`} index={i + 1} variant="grid" priority={i < 2} />
           <div class="fact">
             {note && <p class="note">{frTypo(note)}</p>}
+            {visited?.has(cafe.id) && <p class="seen"><Icon name="check" size={16} />Dans ton passeport</p>}
             <p>{frTypo(factLine({ ...cafe, editorialFr: facts.get(cafe.id)?.editorialFr ?? null }))}</p>
           </div>
         </li>
@@ -113,6 +126,10 @@ const others = pages.filter((p) => p !== page);
   .list li { display: grid; grid-template-rows: auto 1fr; min-width: 0; background: var(--paper); }
   .fact { display: grid; align-content: start; justify-items: start; gap: var(--s-2); padding: var(--s-3) var(--gutter) var(--s-4); border-top: 1px dashed color-mix(in oklab, var(--ink) 35%, transparent); }
   .fact p { margin: 0; font-size: var(--fs-sm); }
+  .tour { display: grid; gap: var(--s-4); justify-items: start; max-width: 38rem; }
+  .tour p { margin: 0; }
+  .tour :global(.progress) { width: 100%; }
+  .fact .seen { display: inline-flex; align-items: center; gap: var(--s-1); font-weight: 700; }
   .fact .note { padding: 3px 8px; background: var(--miel); font-weight: 700; hyphens: manual; }
   @media (min-width: 48rem) {
     .list { margin-inline: 0; background: none; border: 0; gap: var(--s-4); grid-template-columns: repeat(2, minmax(0, 1fr)); }

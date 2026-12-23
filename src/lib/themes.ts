@@ -3,7 +3,7 @@
 // Règle unique : une page n'existe qu'à partir de MIN_ENVIE cafés. En dessous elle est absente d'ici : 404, hors sitemap, aucun lien.
 import type { CafeMenu } from '../db/schema';
 import { ENVIES, MIN_ENVIE, fold, tagLabel } from '../domain/cafes';
-import { haversineMeters } from './geo';
+import { haversineMeters, walkOrder } from './geo';
 
 export interface ThemeCafe { id: string; slug: string; name: string; quartier: string | null; lat: number; lon: number; tags: string[]; specialties?: string[]; status: string }
 export interface HourRow { cafeId: string; weekday: number; opens: string; closes: string; verifiedAt: Date }
@@ -20,6 +20,8 @@ export interface ThemePage<T extends ThemeCafe = ThemeCafe> {
   q: string; lead: string; intro: string;
   /** note : le fait propre au thème (horaires du dimanche, distance, prix relevé). */
   cafes: { cafe: T; note?: string }[];
+  /** Quartier : longueur du tour en mètres, à vol d'oiseau ; `cafes` est alors dans l'ordre de marche. */
+  tour?: number;
   faq: Faq[];
 }
 export interface CityCtx { slug: string; name: string; /** Dates de vérification des fiches (au moins une). */ verified: Date[] }
@@ -121,10 +123,11 @@ export function cityPages<T extends ThemeCafe>(city: CityCtx, cafes: T[], hours:
   const quartiers = [...byQuartier].sort((a, b) => b[1].length - a[1].length).map(([name, list]) => {
     const slug = slugify(name), copy = QUARTIER_COPY[`${city.slug}/${slug}`];
     const spread = Math.max(...list.flatMap((a) => list.map((b) => haversineMeters(a, b))));
+    const walk = walkOrder(list);
     return {
-      kind: 'quartier' as const, slug, label: name, title: `${copy?.title ?? `Cafés du quartier ${name} à {v}`} : {n} adresses`, h1: copy?.h1 ?? `Les cafés du quartier ${name}`,
+      kind: 'quartier' as const, tour: walk.reduce((s, x) => s + x.m, 0), slug, label: name, title: `${copy?.title ?? `Cafés du quartier ${name} à {v}`} : {n} adresses`, h1: copy?.h1 ?? `Les cafés du quartier ${name}`,
       q: `Quels cafés trouver dans le quartier ${name} à {v} ?`, lead: `{n} cafés du guide sont dans le quartier ${name}, à {v}.`,
-      extra: `Ils sont à moins de ${meters(Math.ceil(spread / (spread < 1000 ? 10 : 100)) * (spread < 1000 ? 10 : 100))} les uns des autres, à vol d’oiseau.`, cafes: list.map((cafe) => ({ cafe })),
+      extra: `Ils sont à moins de ${meters(Math.ceil(spread / (spread < 1000 ? 10 : 100)) * (spread < 1000 ? 10 : 100))} les uns des autres, à vol d’oiseau.`, cafes: walk.map(({ point, m }, i) => ({ cafe: point, note: i ? `À ${meters(Math.max(m, 10))} de l’adresse ${i}` : 'Départ du tour' })),
     };
   });
   const link = (c: T) => ({ name: c.name, path: `${c.slug}/` });
@@ -160,7 +163,7 @@ export function cityPages<T extends ThemeCafe>(city: CityCtx, cafes: T[], hours:
     }
     return {
       kind: d.kind, slug: d.slug, path: `${d.kind}/${d.slug}/`, tag: 'tag' in d ? d.tag : undefined, label: d.label, title: fill(d.title), h1: fill(d.h1),
-      q: fill(d.q), lead: fill(d.lead), intro: [fill(d.lead), d.extra, `Fiches vérifiées ${when}.`].filter(Boolean).join(' '), cafes: d.cafes, faq,
+      q: fill(d.q), lead: fill(d.lead), intro: [fill(d.lead), d.extra, `Fiches vérifiées ${when}.`].filter(Boolean).join(' '), cafes: d.cafes, tour: 'tour' in d ? d.tour : undefined, faq,
     };
   });
 }
