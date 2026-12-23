@@ -13,6 +13,7 @@ import { getDb } from '../../db/client';
 import { FIRST_STAMP_WOFFEES } from '../../domain/badges';
 import { businessManagers, user as users } from '../../db/schema';
 import { listFavorites } from '../../domain/collection';
+import { pendingRequests } from '../../domain/friends';
 import { loadPassport, plural } from '../../domain/passport';
 import { isPublishedLang } from '../../lib/i18n';
 import '../../styles/account.css';
@@ -24,11 +25,12 @@ const canonical = new URL(`/${lang}/profil/`, Astro.site).href;
 const u = (p: string) => `/${lang}/${p}`;
 const db = getDb(env);
 
-const [pp, pub, favs, manages] = me ? await Promise.all([
+const [pp, pub, favs, manages, asks = 0] = me ? await Promise.all([
   loadPassport(db, me.id),
   db.select({ handle: users.handle, profilePublic: users.profilePublic, rankingOptIn: users.rankingOptIn }).from(users).where(eq(users.id, me.id)).get(),
   listFavorites(db, me.id),
   db.select({ c: businessManagers.cafeId }).from(businessManagers).where(and(eq(businessManagers.userId, me.id), isNull(businessManagers.revokedAt))).limit(1).get(),
+  pendingRequests(db, me.id),
 ]) : [];
 const visitedIds = new Set(pp?.history.map((v) => v.cafeId));
 const toVisit = (favs ?? []).filter((f) => !visitedIds.has(f.cafeId)).length;
@@ -114,6 +116,7 @@ const dayLabel = (d: string, month: boolean) => new Date(`${d}T12:00:00Z`).toLoc
           <div class="rows">
             <ActionRow icon="bean" title="Mes woffees" desc="Solde et relevé" href={u('passport/portefeuille/')} />
             <ActionRow icon="shopping-bag" title="Boutique" desc="Échanger mes woffees" href={u('boutique/')} />
+            <ActionRow icon="heart" title="Mes amis" desc={asks ? plural(asks, 'demande en attente', 'demandes en attente') : 'Leurs tampons, le classement du mois entre amis'} href={u('profil/amis/')} data-friends-link />
             <ActionRow icon="trophy" title="Classement" desc={pub?.rankingOptIn ? 'Ta place parmi les membres' : 'Tu ne participes pas : tu n’y apparais pas'} href={u('classement/')} />
             {pub?.profilePublic && pub.handle && <ActionRow icon="profile" title="Ma page publique" href={u(`membres/${pub.handle}/`)} />}
             {manages && <ActionRow icon="store" title="Espace gérant" desc="Tes cafés" href={u('proprietaire/')} />}

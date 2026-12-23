@@ -3,9 +3,10 @@ import { eq } from 'drizzle-orm';
 import type { Db } from '../../src/db/client';
 import * as s from '../../src/db/schema';
 import { addVisit } from '../../src/domain/collection';
-import { acceptFriend, blockRequester, dropFriend, friendBoard, friendsAt, friendsHereLine, friendState, listFriends, PENDING_MAX, pendingRequests, requestFriend, weekLabel } from '../../src/domain/friends';
+import { acceptFriend, blockRequester, dropFriend, firstAmongFriends, friendBoard, friendsAt, friendsHereLine, friendState, listFriends, PENDING_MAX, pendingRequests, requestFriend, weekLabel } from '../../src/domain/friends';
 import { leaderboard, monthStart } from '../../src/domain/leaderboard';
 import { blockAuthor, unblockMember, upsertReview } from '../../src/domain/reviews';
+import { visitTicket } from '../../src/domain/ticket';
 import { POST as friendsRoute } from '../../src/pages/api/friends';
 import { apiCtx, LIEGE, seedUser, seedWorld } from '../helpers/fixtures';
 
@@ -235,6 +236,23 @@ describe('ce que voient deux amis', () => {
     expect(weekLabel(+new Date('2026-12-20T22:00:00Z'), now)).toBe('la semaine dernière'); // dimanche 23 h à Bruxelles
     expect(weekLabel(+new Date('2026-12-02T10:00:00Z'), now)).toBe('semaine du 30 novembre');
     expect(weekLabel(+new Date('2025-06-04T10:00:00Z'), now)).toBe('semaine du 2 juin 2025');
+  });
+
+  it('ticket : « premier de tes amis à tamponner ici », seulement quand c’est vrai', async () => {
+    const LINE = 'Tu es le premier de tes amis à tamponner ici.';
+    const ticket = async (userId: string, i: number, confirmed = true) => {
+      const from = new Date();
+      await addVisit(db, userId, { cafeId: `k${i}`, visitedOn: today, position: confirmed ? at(i) : null });
+      return (await visitTicket(db, userId, `k${i}`, from, new Date(), 'fr')).context;
+    };
+    expect(await ticket('lea', 1)).not.toContain(LINE); // sans ami : la phrase ne voudrait rien dire
+    await befriend('marc');
+    expect(await ticket('lea', 2)).toContain(LINE);
+    expect(await ticket('lea', 3, false)).not.toContain(LINE); // visite déclarée : pas un tampon
+    expect(await ticket('marc', 2)).not.toContain(LINE); // Léa y a déjà son tampon
+    expect(await firstAmongFriends(db, 'lea', 'k2', new Date(0), new Date(1))).toBe(false); // un ancien tampon ne la fait pas revenir
+    await db.update(s.user).set({ friendsHideVisits: true }).where(eq(s.user.id, 'marc'));
+    expect(await ticket('lea', 4)).not.toContain(LINE); // son seul ami cache ses passages : rien à comparer
   });
 });
 

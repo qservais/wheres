@@ -12,6 +12,7 @@ import CafeGallery from '../../../../components/CafeGallery.astro';
 import CafeFacts from '../../../../components/CafeFacts.astro';
 import ClaimLink from '../../../../components/ClaimLink.astro';
 import ContextBack from '../../../../components/ContextBack.astro';
+import FriendsHere from '../../../../components/FriendsHere.astro';
 import GooglePlaceBlock from '../../../../components/GooglePlaceBlock.astro';
 import PhotoCredit from '../../../../components/PhotoCredit.astro';
 import Regulars from '../../../../components/Regulars.astro';
@@ -40,7 +41,7 @@ Astro.response.headers.set('Cache-Control', 'public, s-maxage=300');
 
 // Les lectures des composants de la fiche (actions, habitués, avis) et de l'en-tête partent maintenant, en même temps que celles de la page.
 const pre = cafeData(Astro.locals, cafe.id);
-pre.state(); pre.visits(); pre.regulars(); pre.reviews(); pre.claimed();
+pre.state(); pre.visits(); pre.regulars(); pre.reviews(); pre.claimed(); pre.friends();
 const others = listed.filter((c) => c.id !== cafe.id);
 // Enseigne multi-adresses : chaque adresse garde sa fiche (URL canonique, QR, check-in) ; on liste ses sœurs.
 const groups = await groupsOf(db, [cafe.id, ...others.map((o) => o.id)]);
@@ -139,6 +140,7 @@ const cited = edito ? cafe.specialties.find((s) => { const k = s.toLocaleLowerCa
 
       <aside class="side" aria-label="Ma visite et infos pratiques" data-side>
         <CafeActions back={{ path: cityPath, name: city.nameFr }} cafeId={cafe.id} cafeSlug={cafe.slug} next={path} city={{ slug: city.slug, name: city.nameFr, country: city.countryName }} progress={progress} go={{ id: goId, lat: cafe.lat, lon: cafe.lon, name: cafe.name }} place={{ quartier: cafe.quartier, tags: cafe.tags }} />
+        <FriendsHere cafeId={cafe.id} />
         <section class="infos" aria-labelledby="infos">
           <SectionLabel id="infos" text="Infos pratiques" />
           <CafeFacts cafe={cafe} goId={goId} />

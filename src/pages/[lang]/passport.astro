@@ -12,6 +12,7 @@ import BadgeStamp from '../../components/BadgeStamp.astro';
 import Icon from '../../components/Icon.astro';
 import { requireUser } from '../../auth/guards';
 import { getDb } from '../../db/client';
+import { pendingRequests } from '../../domain/friends';
 import { loadPassport, plural, cityHint } from '../../domain/passport';
 import { loadQuest } from '../../domain/quests';
 import { todayInBrussels } from '../../domain/secret-stickers';
@@ -28,7 +29,7 @@ if (!isPublishedLang(lang)) return new Response(null, { status: 404 });
 if (!Astro.locals.user) return Astro.rewrite(`/${lang}/passport/apercu/invite/`);
 const user = requireUser(Astro);
 const db = getDb(env);
-const [pp, streak, quest] = await Promise.all([loadPassport(db, user.id, { award: true }), loadStreak(db, user.id), loadQuest(db, user.id)]);
+const [pp, streak, quest, asks] = await Promise.all([loadPassport(db, user.id, { award: true }), loadStreak(db, user.id), loadQuest(db, user.id), pendingRequests(db, user.id)]);
 const { progress, info, heldIds, carnet, active, cafeCount, cityCount, ownedCount } = pp;
 const u = (p: string) => `/${lang}/${p}`;
 
@@ -97,6 +98,7 @@ const yearStarted = pp.history.some((v) => v.retro !== 'unknown' && v.visitedOn.
         )}
 
         <PassportStats cafes={cafeCount} cities={cityCount} stickers={ownedCount} />
+        {asks > 0 && <ActionRow icon="heart" title="Mes amis" desc={plural(asks, 'demande en attente', 'demandes en attente')} href={u('profil/amis/')} data-friends-link />}
         {yearStarted && <ActionRow icon="calendar" title="Ton année en cafés" desc={`${year} racontée avec tes vrais chiffres`} href={u('passport/annee/')} data-year-link />}
 
         <section class="block" aria-labelledby="week-t" data-week>
