@@ -4,7 +4,7 @@ Annuaire de cafés de spécialité, ville par ville, avec un passeport à rempli
 
 ## Stack
 
-Astro 7 en SSR sur Cloudflare Workers (`src/worker.ts`), D1 + Drizzle (`migrations/`), R2 pour les médias, Better Auth (lien magique, Google, code e-mail dans l'app). Tests : `npm test` (vitest + plugin Cloudflare), `npm run test:e2e` (Playwright, mobile d'abord). Déploiement : `npm run deploy`.
+Astro 7 en SSR sur Cloudflare Workers (`src/worker.ts`), D1 + Drizzle (`migrations/`), R2 pour les médias, Better Auth (lien magique, Google, code e-mail dans l'app, Apple et Google natifs sur iPhone). Tests : `npm test` (vitest + plugin Cloudflare), `npm run test:e2e` (Playwright, mobile d'abord). Déploiement : `npm run deploy`.
 
 ## Règles
 
