@@ -3,7 +3,7 @@ import { env } from 'cloudflare:workers';
 import { requireUser } from '../../auth/guards';
 import { getDb } from '../../db/client';
 import { listPublishedCafes } from '../../domain/cafes';
-import { confirmationFor, MAX_ACCURACY_M } from '../../domain/collection';
+import { confirmationFor, isPosition, MAX_ACCURACY_M } from '../../domain/collection';
 import { haversineMeters } from '../../lib/geo';
 
 /**
@@ -16,7 +16,7 @@ export const POST: APIRoute = async (ctx) => {
   requireUser(ctx);
   const b = (await ctx.request.json().catch(() => null)) as Record<string, unknown> | null;
   const pos = { lat: Number(b?.lat ?? NaN), lon: Number(b?.lon ?? NaN), accuracy: Number(b?.accuracy ?? NaN) };
-  if (!Object.values(pos).every(Number.isFinite) || Math.abs(pos.lat) > 90 || Math.abs(pos.lon) > 180 || pos.accuracy < 0) {
+  if (!isPosition(pos)) {
     return new Response('Position invalide', { status: 400 });
   }
   const vague = pos.accuracy > MAX_ACCURACY_M;

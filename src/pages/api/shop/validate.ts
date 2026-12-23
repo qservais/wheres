@@ -3,11 +3,15 @@ import { env } from 'cloudflare:workers';
 import { safeNext } from '../../../auth/auth';
 import { requireUser } from '../../../auth/guards';
 import { getDb } from '../../../db/client';
+import { rateLimiter, tooMany } from '../../../lib/voter';
 import { ShopError, validateCode } from '../../../domain/shop';
+
+const limited = rateLimiter(30);
 
 /** POST formulaire code (+ next?), réservé au gérant du café de l'offre → JSON { id, title, cafeId, usedAt } ou { error } (403/404/409) ; sinon 303 vers `next?valide=…|erreur=…`. */
 export const POST: APIRoute = async (ctx) => {
   const user = requireUser(ctx);
+  if (limited(user.id)) return tooMany();
   const form = await ctx.request.formData().catch(() => null);
   const code = String(form?.get('code') ?? '');
   if (!code) return new Response('code requis', { status: 400 });

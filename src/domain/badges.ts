@@ -3,7 +3,7 @@ import { and, count, countDistinct, eq, inArray, type SQL } from 'drizzle-orm';
 import { chunks, type Db } from '../db/client';
 import { cafes, cities, collectionItems, collections, reviews, userBadges, visits } from '../db/schema';
 import { fold } from './cafes';
-import { credit, WOFFEE_RULES } from './woffees';
+import { creditMany, WOFFEE_RULES } from './woffees';
 import { evaluateSecrets } from './secret-stickers';
 
 /**
@@ -220,19 +220,21 @@ export async function evaluateBadges(db: Db, userId: string, now = new Date(), {
   add('hidden-gems', { current: gems ? inSet(gems.cafeIds) : 0, target: B['hidden-gems'].target }, { ...B['hidden-gems'], ...out((gems?.cafeIds.length ?? 0) < B['hidden-gems'].target) });
 
   const eligible = Object.entries(progress).filter(([, p]) => p.target > 0 && p.current >= p.target).map(([id]) => id);
-  const newly = eligible.filter((id) => !before.has(id));
-  let woffees = 0;
-  if (!award) return { awarded: [...before], newly: [], progress, info, woffees };
-  if (newly.length) {
-    for (const part of chunks(newly, 25)) { // 4 paramètres par ligne
-      await db.insert(userBadges)
-        .values(part.map((badgeId) => ({ userId, badgeId, ruleVersion: BADGE_RULES.version, awardedAt: now })))
-        .onConflictDoNothing();
-    }
-    for (const id of newly) if (!BADGE_RULES.noWoffees.includes(id)) woffees += await credit(db, userId, WOFFEE_RULES.badge, 'badge', id);
-    if (newly.length >= 2) await evaluateSecrets(db, userId, now); // Jackpot ! : plusieurs classiques d'un même événement
-  }
-  return { awarded: [...before, ...newly], newly, progress, info, woffees };
+  const due = eligible.filter((id) => !before.has(id));
+  if (!award || !due.length) return { awarded: [...before], newly: [], progress, info, woffees: 0 };
+  // Un seul batch D1, donc une transaction : un sticker n'est jamais écrit sans ses woffees. Seules les lignes réellement insérées
+  // reviennent : deux évaluations simultanées n'annoncent ni ne paient deux fois.
+  const paid = due.filter((id) => !BADGE_RULES.noWoffees.includes(id));
+  const [first, ...rest] = [
+    ...chunks(due, 25).map((part) => db.insert(userBadges) // 4 paramètres par ligne
+      .values(part.map((badgeId) => ({ userId, badgeId, ruleVersion: BADGE_RULES.version, awardedAt: now }))).onConflictDoNothing().returning({ id: userBadges.badgeId })),
+    ...chunks(paid, 16).map((part) => creditMany(db, userId, WOFFEE_RULES.badge, 'badge', part)), // 6 paramètres par ligne
+  ];
+  const rows: ({ id: string } | { amount: number })[] = (await db.batch([first, ...rest])).flat();
+  const newly = rows.flatMap((r) => ('id' in r ? r.id : []));
+  const woffees = rows.reduce((n, r) => n + ('amount' in r ? r.amount : 0), 0);
+  if (newly.length >= 2) await evaluateSecrets(db, userId, now); // Jackpot ! : plusieurs classiques d'un même événement
+  return { awarded: [...before, ...due], newly, progress, info, woffees };
 }
 
 /** Badges détenus avec leur date (affichage). */

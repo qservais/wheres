@@ -80,6 +80,8 @@
   "bon.mine": "Mis vales",
   "bon.ready": "Tu vale está listo",
   "bon.active": "Por usar",
+  "bon.counter": "Para mostrar en la barra",
+  "bon.counter_how": "El café introduce este código en su caja.",
   "bon.used": "Usado el {date}",
   "bon.expired": "Caducó el {date}",
   "bon.code": "Tu código",

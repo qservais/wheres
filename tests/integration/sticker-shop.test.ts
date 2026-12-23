@@ -216,3 +216,35 @@ describe('offre d’un café partenaire', () => {
     expect((await db.select().from(s.offers))[0]).toMatchObject({ title: '-5 % sur ta commande', description: 'Présente ton code au moment de payer.', cost: 120, stock: 30 });
   });
 });
+
+describe('deux modes de code, choisis par le café', () => {
+  const offer = async (cafe: string) => createOffer(db, { cafe, title: 'Un cookie', cost: '10', stock: '5', status: 'active' });
+
+  it('code unique : validé une fois par le gérant, l’usage est constaté', async () => {
+    const o = await offer('k1');
+    await db.insert(s.businessManagers).values({ cafeId: 'k1', userId: 'u2', grantedAt: NOW });
+    await give('u1', 50);
+    const { code } = await redeem(db, 'u1', o.id);
+    expect((await myRedemptions(db, 'u1'))[0]).toMatchObject({ code, counter: false, usedAt: null });
+    await validateCode(db, 'u2', code);
+    expect((await myRedemptions(db, 'u1'))[0].usedAt).not.toBeNull();
+  });
+
+  it('code comptoir : le même pour tous, jamais marqué utilisé, et le gérant sait qu’il va dans sa caisse', async () => {
+    const o = await offer('k2');
+    await db.update(s.offers).set({ counterCode: 'CAFE5' }).where(eq(s.offers.id, o.id));
+    await db.insert(s.businessManagers).values({ cafeId: 'k2', userId: 'u2', grantedAt: NOW });
+    for (const u of ['u1', 'u2']) { await give(u, 50); expect((await redeem(db, u, o.id)).code).toBe('CAFE5'); }
+    await fails(validateCode(db, 'u2', 'cafe5'), 422);
+    await fails(validateCode(db, 'u1', 'cafe5'), 404); // un autre membre n'apprend rien
+    expect((await myRedemptions(db, 'u1'))[0]).toMatchObject({ counter: true, usedAt: null });
+  });
+
+  it('dernier exemplaire, deux membres en même temps : un seul bon, un seul débit', async () => {
+    const o = await createOffer(db, { cafe: 'k3', title: 'Un filtre', cost: '10', stock: '1', status: 'active' });
+    for (const u of ['u1', 'u2']) await give(u, 50);
+    const rs = await Promise.allSettled(['u1', 'u2'].map((u) => redeem(db, u, o.id)));
+    expect(rs.filter((r) => r.status === 'fulfilled')).toHaveLength(1);
+    expect(await balance(db, 'u1') + await balance(db, 'u2')).toBe(90);
+  });
+});

@@ -13,8 +13,9 @@ import { loadStreak } from './streak';
 import { WOFFEE_RULES } from './woffees';
 import { stickerName } from '../lib/sticker-collection';
 
-/** confirmed : présence confirmée ; declared : ajoutée au carnet ; far : position lue mais trop loin ou trop imprécise. */
-export type TicketStatus = 'confirmed' | 'declared' | 'far';
+/** confirmed : présence confirmée ; declared : ajoutée au carnet ; far : position lue mais trop loin ou trop imprécise ;
+ * past : position lue pour un autre jour, ou dans un café fermé pour de bon, donc sans tampon possible. */
+export type TicketStatus = 'confirmed' | 'declared' | 'far' | 'past';
 /** Fenêtre la plus longue acceptée dans l'URL du ticket (une requête de visite dure quelques secondes). */
 export const TICKET_WINDOW_MS = 60_000;
 

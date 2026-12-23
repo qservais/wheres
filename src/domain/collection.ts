@@ -28,15 +28,18 @@ export const DRINKS: Record<Drink, string> = {
 export const isDrink = (v: string): v is Drink => Object.hasOwn(DRINKS, v);
 
 export async function visibleCafe(db: Db, cafeId: string) {
-  const c = await db.select({ id: cafes.id, lat: cafes.lat, lon: cafes.lon }).from(cafes)
+  const c = await db.select({ id: cafes.id, lat: cafes.lat, lon: cafes.lon, status: cafes.status }).from(cafes)
     .where(and(eq(cafes.id, cafeId), inArray(cafes.status, [...VISIBLE_CAFE_STATUS]))).get();
   if (!c) throw new NotFoundError('café introuvable');
   return c;
 }
 
+/** Lecture de position plausible : trois nombres, sur le globe, précision positive. */
+export const isPosition = (p: Position) => [p.lat, p.lon, p.accuracy].every(Number.isFinite) && Math.abs(p.lat) <= 90 && Math.abs(p.lon) <= 180 && p.accuracy >= 0;
+
 /** confirmed si position précise (accuracy ≤ 150 m) à ≤ 150 m de NOS coordonnées. */
 export function confirmationFor(cafe: { lat: number; lon: number }, position?: Position | null): Visit['confirmation'] {
-  if (!position || ![position.lat, position.lon, position.accuracy].every(Number.isFinite)) return 'declared';
+  if (!position || !isPosition(position)) return 'declared';
   if (position.accuracy > MAX_ACCURACY_M) return 'declared';
   return haversineMeters(cafe, position) <= VISIT_RADIUS_M ? 'confirmed' : 'declared';
 }
@@ -64,11 +67,13 @@ export interface VisitInput {
 
 /**
  * Consigne une visite. `position` sert uniquement au calcul de `confirmation`, puis est jetée.
+ * Une position ne vaut que pour aujourd'hui : c'est à l'appelant de ne pas la joindre à une autre date (POST /api/visits).
  * Une seule visite par café et par jour : un doublon est fusionné (confirmation conservée, note/photo complétées).
+ * `replacedPhoto` : clé R2 de la photo que celle-ci remplace, à effacer.
  */
-export async function addVisit(db: Db, userId: string, input: VisitInput): Promise<Visit & { woffees: number }> {
+export async function addVisit(db: Db, userId: string, input: VisitInput): Promise<Visit & { woffees: number; replacedPhoto: string | null; cafeStatus: string }> {
   const cafe = await visibleCafe(db, input.cafeId);
-  const confirmation = confirmationFor(cafe, input.position);
+  const confirmation = cafe.status === 'closed' ? 'declared' : confirmationFor(cafe, input.position);
   const note = input.notePrivate?.trim().slice(0, NOTE_MAX) || null;
   const sameDay = () => db.select().from(visits)
     .where(and(eq(visits.userId, userId), eq(visits.cafeId, input.cafeId), eq(visits.visitedOn, input.visitedOn))).get();
@@ -93,7 +98,8 @@ export async function addVisit(db: Db, userId: string, input: VisitInput): Promi
       photoR2Key: input.photoR2Key ?? same.photoR2Key,
     }).where(eq(visits.id, same.id)).returning();
   }
-  return { ...v!, woffees: await awardVisit(db, userId, v!) };
+  const replacedPhoto = input.photoR2Key && same?.photoR2Key ? same.photoR2Key : null;
+  return { ...v!, woffees: await awardVisit(db, userId, v!), replacedPhoto, cafeStatus: cafe.status };
 }
 
 /** Supprime une visite du membre et annule ses woffees (écriture inverse). Renvoie la clé R2 de la photo à effacer. */
