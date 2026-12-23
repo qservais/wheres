@@ -128,9 +128,13 @@ test.describe('connecté', () => {
     const go = page.locator('.trio .visit-btn.go');
     test.skip(!(await go.isVisible()), 'visite du jour déjà consignée');
     await go.click();
+    const live = page.locator('.cafe-actions [data-ticket-slot][aria-live="polite"]');
+    await live.evaluate((el) => { (el as HTMLElement & { kept?: true }).kept = true; });
     await page.locator('.sheet:popover-open').getByRole('button', { name: /Noter ma visite/ }).click();
     const ticket = page.locator('.cafe-actions [data-ticket]');
     await expect(ticket.getByRole('heading', { name: 'Visite notée' })).toBeVisible({ timeout: 60_000 });
+    // Annoncé aux lecteurs d'écran : le ticket entre dans la région vivante déjà présente, elle n'est pas remplacée.
+    expect(await live.evaluate((el) => (el as HTMLElement & { kept?: true }).kept && el.querySelector('[data-ticket]') !== null)).toBe(true);
     await expect(page.locator('[data-next]')).toBeHidden(); // un seul objet : l'objectif suivant est dans le ticket, pas en double
     await page.waitForTimeout(10_500); // plus de minuterie
     await expect(ticket).toBeVisible();
@@ -147,6 +151,36 @@ test.describe('connecté', () => {
       await expect(next).toBeVisible();
       expect((await next.getByRole('link').boundingBox())!.height).toBeGreaterThanOrEqual(44);
     }
+  });
+
+  test('photo de visite : réduite à 1 600 px en JPEG avant l’envoi, jamais l’originale', async ({ page }) => {
+    let sent: Buffer | null = null;
+    await page.route('**/api/visits/', (r) => {
+      sent = r.request().postDataBuffer();
+      return r.fulfill({ json: { visit: { visitedOn: '2000-01-01' }, newBadges: [], woffees: 0, confirmed: false, ticket: { status: 'declared', from: 1, to: 2 } } });
+    });
+    await page.goto(FICHE);
+    const go = page.locator('.trio .visit-btn.go');
+    test.skip(!(await go.isVisible()), 'visite du jour déjà consignée');
+    // Une « photo de téléphone » fabriquée dans la page : 4 000 × 3 000, bruitée pour peser lourd.
+    const original = Buffer.from(await page.evaluate(() => {
+      const c = Object.assign(document.createElement('canvas'), { width: 4000, height: 3000 });
+      const g = c.getContext('2d')!;
+      for (let i = 0; i < 4000; i++) { g.fillStyle = `hsl(${(i * 37) % 360} 60% ${30 + (i % 40)}%)`; g.fillRect((i * 131) % 4000, (i * 71) % 3000, 300, 200); }
+      return c.toDataURL('image/jpeg', 0.95).split(',')[1];
+    }), 'base64');
+    await go.click();
+    const sheet = page.locator('.sheet:popover-open');
+    await sheet.locator('input[name=photo]').setInputFiles({ name: 'IMG_0001.jpg', mimeType: 'image/jpeg', buffer: original });
+    await sheet.getByRole('button', { name: /Noter ma visite/ }).click();
+    await expect.poll(() => sent).not.toBeNull();
+    const body = sent!;
+    expect(body.includes('filename="photo.jpg"')).toBe(true);
+    expect(body.length).toBeLessThan(original.length / 2);
+    // Dimensions lues dans l'en-tête JPEG (segment SOF) de la photo envoyée.
+    let i = body.indexOf(Buffer.from([0xff, 0xd8])) + 2;
+    while (![0xc0, 0xc1, 0xc2].includes(body[i + 1])) i += 2 + body.readUInt16BE(i + 2);
+    expect([body.readUInt16BE(i + 7), body.readUInt16BE(i + 5)]).toEqual([1600, 1200]);
   });
 
   test.describe('sans JS', () => {
