@@ -1,7 +1,7 @@
 // Environnement neuf pour les tests de navigateur (CI, ou copie locale jetable) : secrets tirés au hasard, base locale migrée et remplie par
-// le guide, photos de remplacement, deux membres fictifs déjà connectés. N'écrit que dans .dev.vars et .wrangler/ de CE dossier ; aucune
+// le guide, photos de remplacement, une offre, trois membres fictifs déjà connectés. N'écrit que dans .dev.vars et .wrangler/ de CE dossier ; aucune
 // donnée de production, aucun e-mail. Refuse de tourner si .dev.vars existe : ce serait un vrai poste de travail.
-//   npx tsx scripts/e2e-prepare.ts      # PASSPORT_COOKIE=… et REVEAL_COOKIE=… vont dans $GITHUB_ENV, sinon dans .wrangler/e2e.env
+//   npx tsx scripts/e2e-prepare.ts      # PASSPORT_COOKIE, REVEAL_COOKIE et YEAR_EMPTY_COOKIE vont dans $GITHUB_ENV, sinon dans .wrangler/e2e.env
 import { execFileSync } from 'node:child_process';
 import { createHmac, randomBytes } from 'node:crypto';
 import { appendFileSync, existsSync, writeFileSync } from 'node:fs';
@@ -11,7 +11,8 @@ import { getPlatformProxy } from 'wrangler';
 import { getDb } from '../src/db/client';
 import { cafeMedia, cafes, session, user, visits } from '../src/db/schema';
 import { ogKey, PHOTO_WIDTHS, variantKey } from '../src/domain/cafes';
-import { publishCafe, setCafeGroup, setCafeStatus } from './ops/ops';
+import { evaluateSecrets, markSecretsSeen } from '../src/domain/secret-stickers';
+import { createOffer, publishCafe, setCafeGroup, setCafeStatus } from './ops/ops';
 
 if (existsSync('.dev.vars')) throw new Error('.dev.vars existe déjà : lancer ce script dans une copie neuve du dépôt.');
 const secret = randomBytes(32).toString('hex');
@@ -32,6 +33,8 @@ await setCafeGroup(db, ['constantin-cafe-mineurs', 'constantin-cafe-cathedrale']
 await setCafeGroup(db, ['get-your-mug-carmes', 'get-your-mug-guillemins'], { slug: 'get-your-mug', name: 'Get Your Mug' });
 await setCafeGroup(db, ['les-cafes-meers', 'les-cafes-meers-adalbert'], { slug: 'les-cafes-meers', name: 'Les cafés Meers' });
 
+await createOffer(db, { cafe: 'the-coffee-liege-yosh-club', title: '-5 % sur ta commande', description: 'Offre de test.', cost: '120', stock: '30' });
+
 // Photos : un aplat aux bonnes dimensions sous chaque clé, pour que les pages aient de vraies images à charger.
 const flat = (width: number, height: number) => sharp({ create: { width, height, channels: 3, background: '#d9c7a8' } });
 type Fake = [name: (k: string) => string, body: Buffer, contentType: string];
@@ -44,13 +47,16 @@ for (const { key } of await db.select({ key: cafeMedia.r2Key }).from(cafeMedia))
   for (const [name, body, contentType] of files) await env.MEDIA.put(name(key), body, { httpMetadata: { contentType } });
 }
 
-// Deux membres : le premier a plus de 30 passages (journal en plusieurs tranches), le second un seul.
+// Trois membres : plus de 30 passages (journal en plusieurs tranches), un seul, aucun.
 const open = await db.select({ id: cafes.id }).from(cafes).where(eq(cafes.status, 'published')).orderBy(cafes.slug);
-for (const [id, name, count] of [['e2e-un', 'PASSPORT_COOKIE', 36], ['e2e-deux', 'REVEAL_COOKIE', 1]] as const) {
+for (const [id, name, count] of [['e2e-un', 'PASSPORT_COOKIE', 36], ['e2e-deux', 'REVEAL_COOKIE', 1], ['e2e-trois', 'YEAR_EMPTY_COOKIE', 0]] as const) {
   await db.insert(user).values({ id, name: '', email: `${id}@example.test`, emailVerified: true, createdAt: now, updatedAt: now });
   for (let i = 0; i < count; i++) await db.insert(visits).values({ id: `${id}-${i}`, userId: id, cafeId: open[i % 12].id, visitedOn: day(i * 2 + 1), confirmation: 'declared', createdAt: now });
   const token = randomBytes(24).toString('hex');
   await db.insert(session).values({ id: `${id}-s`, token, userId: id, expiresAt: new Date(+now + 864e5), createdAt: now, updatedAt: now });
   appendFileSync(process.env.GITHUB_ENV ?? '.wrangler/e2e.env', `${name}=${encodeURIComponent(`${token}.${createHmac('sha256', secret).update(token).digest('base64')}`)}\n`);
 }
+// Le premier membre a déjà vu ses découvertes : leur annonce ne couvre pas l'écran d'un test pris au hasard.
+await evaluateSecrets(db, 'e2e-un');
+await markSecretsSeen(db, 'e2e-un');
 await dispose();
