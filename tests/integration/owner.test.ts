@@ -10,6 +10,8 @@ import { addVisit, toggleFavorite } from '../../src/domain/collection';
 import { POST as postOwner } from '../../src/pages/api/owner/[cafe]';
 import { GET as getVisitPhoto } from '../../src/pages/api/visits/[id]/photo';
 import { GET as getMedia } from '../../src/pages/media/[...key].webp';
+import { GET as getOg } from '../../src/pages/media/[...key].jpg';
+import { ogKey } from '../../src/domain/cafes';
 import { apiCtx, seedUser, seedWorld } from '../helpers/fixtures';
 
 const JPEG = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 0, 0x10, 0x4a, 0x46, 0x49, 0x46, 0, 1, 1, 0, 0, 1]);
@@ -100,6 +102,12 @@ describe('espace propriétaire', () => {
     // Variante pas encore générée : repli sur l'original. Largeur hors liste : 404.
     expect((await getMedia({ params: { key: m.r2Key.replace('.webp', '.w320') } } as never)).status).toBe(200);
     expect((await getMedia({ params: { key: m.r2Key.replace('.webp', '.w999') } } as never)).status).toBe(404);
+    // Variante de partage (.og.jpg) : repli sur l'original tant qu'elle n'est pas générée, puis servie telle quelle. Un autre .jpg : 404.
+    const og = { params: { key: ogKey(m.r2Key).slice(0, -'.jpg'.length) } } as never;
+    expect((await (await getOg(og)).arrayBuffer()).byteLength).toBe(JPEG.byteLength);
+    await env.MEDIA.put(ogKey(m.r2Key), new Uint8Array(3), { httpMetadata: { contentType: 'image/jpeg' } });
+    expect((await (await getOg(og)).arrayBuffer()).byteLength).toBe(3);
+    expect((await getOg({ params: { key: m.r2Key.slice(0, -'.webp'.length) } } as never)).status).toBe(404);
   });
 
   it('photo HEIC refusée (non affichable une fois publiée)', async () => {

@@ -81,8 +81,11 @@ async function photosFor(db: Db, ids: string[]): Promise<Map<string, Photo[]>> {
 /** Largeurs des variantes générées dans R2 par scripts/ops/media-variants.ts (`<clé>.w320.webp`…). */
 export const PHOTO_WIDTHS = [320, 480, 640, 1080] as const;
 export const variantKey = (key: string, w: number) => key.replace(/\.webp$/, `.w${w}.webp`);
-/** `w` : variante redimensionnée (sinon l'original). `?v=` (date du relevé) versionne l'URL : cache immuable. */
-export const photoUrl = (p: Photo, w?: (typeof PHOTO_WIDTHS)[number]) => `/media/${w ? variantKey(p.key, w) : p.key}?v=${(p.retrievedAt.getTime() / 1000).toString(36)}`;
+/** Variante de partage (aperçu d'un lien) : paysage 1200 × 630 cadré sur le centre, en JPEG parce que tous les aperçus ne lisent pas le WebP. */
+export const OG_SIZE = { width: 1200, height: 630 };
+export const ogKey = (key: string) => key.replace(/\.webp$/, '.og.jpg');
+/** `w` : variante redimensionnée, ou `'og'` pour celle de partage (sinon l'original). `?v=` (date du relevé) versionne l'URL : cache immuable. */
+export const photoUrl = (p: Photo, w?: (typeof PHOTO_WIDTHS)[number] | 'og') => `/media/${w === 'og' ? ogKey(p.key) : w ? variantKey(p.key, w) : p.key}?v=${(p.retrievedAt.getTime() / 1000).toString(36)}`;
 export const photoSrcset = (p: Photo) => PHOTO_WIDTHS.map((w) => `${photoUrl(p, w)} ${w}w`).join(', ');
 
 /** Filtres de liste, en mémoire : tous les tags demandés, et la recherche dans le nom, l'adresse ou le quartier. */
