@@ -83,6 +83,20 @@ const canonical = new URL(`/${lang}/carte/`, Astro.site).href;
       <button type="button" class="near" data-near aria-label="Autour de moi"><Icon name="locate" size={22} /></button>
       <p class="hint" data-hint role="status"></p>
     </div>
+    {/* Avant le premier affichage : la hauteur de l'en-tête (encoche comprise), puis la dernière image de la carte, si la vue est la même, en attendant que la vraie soit dessinée. */}
+    <script is:inline data-ahead>
+      (function () {
+        var root = document.querySelector('[data-carte]'), map = root.querySelector('[data-map]'), header = document.querySelector('.site-header');
+        root.style.setProperty('--hdr', (header ? Math.round(header.getBoundingClientRect().bottom) : 0) + 'px');
+        try {
+          var s = JSON.parse(sessionStorage.getItem('wc:carte-image') || 'null');
+          var same = location.pathname.indexOf('/carte/') < 0 || !(location.search || (history.state && history.state.carte));
+          if (!s || !same || s.view !== sessionStorage.getItem('wc:carte') || s.w !== map.clientWidth || s.h !== map.clientHeight) return;
+          map.style.background = 'url(' + s.img + ') 0 0 / 100% 100%';
+          map.dataset.image = '';
+        } catch (e) { /* stockage refusé : la carte se dessine sur le papier, comme avant */ }
+      })();
+    </script>
   </div>
 </Base>
 
@@ -91,7 +105,10 @@ const canonical = new URL(`/${lang}/carte/`, Astro.site).href;
   :global(html:has([data-carte])), :global(html:has([data-carte]) body) { overflow: hidden; overscroll-behavior: none; }
   .carte { position: fixed; inset: var(--hdr, 52px) 0 0 0; z-index: 1; }
   .stage { position: absolute; inset: 0; }
-  .map { position: absolute; inset: 0; background: color-mix(in oklab, var(--paper) 85%, var(--ink)); }
+  .map { position: absolute; inset: 0; background: var(--paper); } /* le papier de la carte (map-style.ts) : elle se dessine sans saut de couleur */
+  /* Dernière image affichée : la vraie carte ne la remplace qu'une fois dessinée, et le message d'attente n'a rien à dire. */
+  .map[data-image] :global(.maplibregl-canvas) { opacity: 0; }
+  .map[data-image] .status:not(:has(button)) { display: none; }
   .status { position: absolute; inset: 0; display: grid; place-items: center; margin: 0; padding: var(--s-4); text-align: center; font-size: var(--fs-sm); color: var(--ink); }
 
   /* Mobile : le panneau se dissout ; filtres en haut sur la carte, ruban en bas au-dessus de la barre. */
@@ -214,8 +231,6 @@ const canonical = new URL(`/${lang}/carte/`, Astro.site).href;
     history.replaceState({ ...(history.state ?? {}), carte: v }, '', location.href);
     try { sessionStorage.setItem('wc:carte', JSON.stringify(v)); } catch { /* navigation privée pleine : l'historique suffit */ }
   };
-  const header = document.querySelector('.site-header');
-  root.style.setProperty('--hdr', `${header ? Math.round(header.getBoundingClientRect().bottom) : 0}px`);
 
   const COBALT = '#2044B8', TOMATE = '#EC4C2F', PAPIER = '#FFFDF7';
   let map: MlMap | null = null;
@@ -313,6 +328,24 @@ const canonical = new URL(`/${lang}/carte/`, Astro.site).href;
     if (sel) sel.scrollIntoView({ inline: 'center', block: 'nearest' }); else ribbon.scrollTo({ left: 0, top: 0 });
   });
 
+  // Dernière image de la carte, pour la prochaine ouverture (session seulement). « Toi » n'y est pas : c'est un élément posé par-dessus.
+  let shot = 0, shooting = false;
+  function shoot() {
+    const w = mapEl.clientWidth, h = mapEl.clientHeight;
+    if (!map || !w || !h || map.isMoving()) return;
+    const c = document.createElement('canvas');
+    c.width = w * 1.5; c.height = h * 1.5;
+    shooting = true;
+    try {
+      map.redraw(); // l'image WebGL ne se lit que juste après son dessin
+      c.getContext('2d')!.drawImage(map.getCanvas(), 0, 0, c.width, c.height);
+      save();
+      sessionStorage.setItem('wc:carte-image', JSON.stringify({ w, h, view: sessionStorage.getItem('wc:carte'), img: c.toDataURL('image/jpeg', 0.7) }));
+    } catch { /* stockage plein ou refusé */ }
+    shooting = false;
+  }
+  const drawn = () => { delete mapEl.dataset.image; mapEl.style.background = ''; };
+
   async function init() {
     const status = mapEl.querySelector<HTMLElement>('[data-status]')!;
     status.textContent = 'Chargement de la carte…';
@@ -334,6 +367,7 @@ const canonical = new URL(`/${lang}/carte/`, Astro.site).href;
       // Retour depuis une fiche : même cadrage et même café choisi qu'au départ.
       if (saved) map.jumpTo({ center: saved.c, zoom: saved.z }); else frame();
       map.on('moveend', () => { save(); outOfView(); });
+      map.once('movestart', (e) => { if (e.originalEvent) drawn(); }); // le doigt n'attend pas
       map.on('error', (e) => console.warn('carte', e.error?.message));
       map.once('load', () => {
         const m = map!;
@@ -377,12 +411,14 @@ const canonical = new URL(`/${lang}/carte/`, Astro.site).href;
         }
         status.remove();
         outOfView();
+        m.once('idle', drawn);
+        m.on('idle', () => { clearTimeout(shot); if (!shooting) shot = window.setTimeout(shoot, 500); });
         Object.assign(window, { __carte: m }); // lu par les tests e2e
         root.dataset.ready = 'true';
         showMeIfAllowed();
       });
     } catch (err) {
-      map?.remove(); map = null;
+      map?.remove(); map = null; drawn();
       status.textContent = 'Carte indisponible pour le moment. Les cafés restent dans la liste.';
       const retry = document.createElement('button');
       retry.type = 'button'; retry.textContent = 'Réessayer';
