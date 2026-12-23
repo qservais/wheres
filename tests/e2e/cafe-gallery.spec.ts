@@ -34,6 +34,63 @@ test('galerie : le premier média réserve sa place, pas de scroll horizontal de
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
 });
 
+test('visionneuse : l’aplat monte à l’ouverture et redescend avant la fermeture ; net en mouvement réduit', async ({ page }) => {
+  await page.goto(MANY);
+  const lb = page.locator('[data-lightbox]');
+  // Synchrone, donc insensible à la charge : état de la boîte de dialogue juste après le geste.
+  const after = (act: 'open' | 'close') => page.evaluate((act) => {
+    const d = document.querySelector<HTMLDialogElement>('dialog[data-lightbox]')!;
+    (act === 'open' ? document.querySelector<HTMLElement>('[data-open="0"]')! : d.querySelector<HTMLElement>('[data-lb-close]')!).click();
+    return { open: d.open, anims: d.getAnimations().map((a) => (a as CSSAnimation).animationName ?? 'sortie') };
+  }, act);
+  expect(await after('open')).toEqual({ open: true, anims: ['unveil-up'] });
+  await expect(lb).toHaveCSS('clip-path', 'none'); // arrivée : plus aucun masque
+  expect(await after('close')).toEqual({ open: true, anims: ['sortie'] }); // encore ouverte : elle redescend d'abord
+  await expect(lb).toBeHidden();
+  await expect(page.locator('[data-open="0"]')).toBeFocused();
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  expect(await after('open')).toEqual({ open: true, anims: [] });
+  expect(await after('close')).toEqual({ open: false, anims: [] });
+});
+
+test('photo : elle monte par un masque net, jamais en fondu, sans rien décaler ; venue du cache, aucun mouvement', async ({ page }) => {
+  // Relevé à chaque image, dès le début du document : masque, opacité et boîte de la première photo.
+  await page.addInitScript(() => {
+    const rows: string[][] = ((window as any).__ph = []);
+    const tick = () => {
+      const el = document.querySelector<HTMLImageElement>('[data-photo] img');
+      if (el) { const s = getComputedStyle(el), r = el.getBoundingClientRect(); rows.push([el.dataset.ld ?? '', s.clipPath, s.opacity, [r.x, r.y, r.width, r.height].map(Math.round).join()]); }
+      requestAnimationFrame(tick);
+    };
+    requestAnimationFrame(tick);
+  });
+  const rows = () => page.evaluate(() => (window as any).__ph as string[][]);
+  const first = page.locator('[data-photo] img').first();
+  // Réseau lent (l'interception coupe aussi le cache HTTP) : la photo arrive après le premier rendu.
+  await page.route('**/media/**', async (route) => { await new Promise((r) => setTimeout(r, 300)); await route.continue(); });
+  await page.goto(MANY);
+  await expect(first).toHaveAttribute('data-ld', '1');
+  await expect(first).toHaveCSS('clip-path', 'inset(0px)');
+  expect(await first.evaluate((i) => getComputedStyle(i).transitionProperty)).toContain('clip-path');
+  const slow = await rows();
+  expect(slow[0].slice(0, 2)).toEqual(['', 'inset(100% 0px 0px)']); // cachée par le masque avant d'arriver
+  expect(new Set(slow.map((r) => r[2]))).toEqual(new Set(['1'])); // jamais de fondu
+  expect(new Set(slow.map((r) => r[3])).size).toBe(1); // la boîte ne bouge pas
+  // Deuxième passage, photo en cache : aucun masque, aucun mouvement.
+  await page.unroute('**/media/**');
+  // Sous charge, une lecture du cache peut dépasser le seuil de 40 ms du script d'en-tête : on repasse jusqu'à la voir classée « en cache ».
+  await expect(async () => { await page.goto(MANY); await expect(first).toHaveAttribute('data-ld', '0', { timeout: 5000 }); }).toPass();
+  expect(new Set((await rows()).filter((r) => r[0]).map((r) => r[1]))).toEqual(new Set(['none']));
+});
+
+test('écran « ville complète » : l’aplat monte (aucun fondu) et redescend à la fermeture', async ({ page }) => {
+  await page.goto('/fr/dev/stickers/');
+  const done = page.locator('[data-city-complete]');
+  expect(await done.evaluate((el: HTMLElement) => { el.hidden = false; const s = getComputedStyle(el); return [s.animationName, s.opacity]; })).toEqual(['unveil-up', '1']);
+  expect(await done.evaluate((el) => { el.querySelector<HTMLElement>('[data-close]')!.click(); return [el.isConnected, el.getAnimations().length]; })).toEqual([true, 2]); // encore là : arrivée en cours + sortie
+  await expect(done).toHaveCount(0);
+});
+
 test('adresses : « Adresse sélectionnée », cartes de même hauteur', async ({ page }) => {
   await page.goto(MANY);
   await expect(page.getByText('Tu es ici')).toHaveCount(0);

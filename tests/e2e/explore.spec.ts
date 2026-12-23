@@ -78,6 +78,40 @@ test('les filtres reviennent avec le retour arrière depuis une fiche', async ({
   await expect(visible(page)).toHaveCount(n);
 });
 
+test('téléphone : un filtre replie les lignes sorties (et déplie « 1 filtre actif ») au lieu de tout changer d’un coup ; net en mouvement réduit', async ({ page }) => {
+  await page.goto('/fr/explore/');
+  await expect(visible(page)).toHaveCount(34);
+  // Synchrone, donc insensible à la charge : état d'une ligne sans brunch et de la ligne des filtres actifs juste après le clic.
+  const toggle = () => page.evaluate(() => {
+    const brunch = (li: HTMLElement) => (li.dataset.addrs ? JSON.parse(li.dataset.addrs).some((a: { tags: string[] }) => a.tags.includes('brunch')) : (li.dataset.tags ?? '').split(' ').includes('brunch'));
+    const li = [...document.querySelectorAll<HTMLElement>('[data-results] > li')].find((x) => !brunch(x))!;
+    const active = document.querySelector<HTMLElement>('[data-active]')!;
+    document.querySelector<HTMLElement>('[data-filter="brunch"]')!.click();
+    return { hidden: li.hidden, shown: li.offsetHeight > 0, moving: li.getAnimations().length, activeHidden: active.hidden, activeMoving: active.getAnimations().length };
+  });
+  expect(await toggle()).toEqual({ hidden: true, shown: true, moving: 1, activeHidden: false, activeMoving: 1 }); // cachée pour les lecteurs d'écran et les compteurs, encore à l'écran le temps de se replier
+  const leftovers = () => page.locator('[data-results] > li[style]:not([style=""]), [data-active][style]:not([style=""])').count();
+  await expect.poll(leftovers).toBe(0); // repli fini : plus aucun style en ligne
+  expect(await page.locator('[data-results] > li[hidden]').evaluateAll((els) => els.every((e) => (e as HTMLElement).offsetHeight === 0))).toBe(true);
+  expect(await toggle()).toEqual({ hidden: false, shown: false, moving: 1, activeHidden: true, activeMoving: 1 }); // elle revient en partant de 0
+  await expect.poll(leftovers).toBe(0);
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  expect(await toggle()).toEqual({ hidden: true, shown: false, moving: 0, activeHidden: false, activeMoving: 0 });
+});
+
+test('stockage bloqué (Safari « Bloquer tous les cookies ») : aucune erreur JS, les filtres marchent', async ({ page }) => {
+  await page.addInitScript(() => {
+    for (const k of ['sessionStorage', 'localStorage']) Object.defineProperty(window, k, { get() { throw new DOMException('The operation is insecure.', 'SecurityError'); } });
+  });
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  await page.goto('/fr/explore/');
+  await expect(visible(page)).toHaveCount(34);
+  await page.getByRole('button', { name: 'Brunch', exact: true }).click();
+  expect(await visible(page).count()).toBeLessThan(34);
+  expect(errors).toEqual([]);
+});
+
 test('sans JS, un filtre bascule par redirection', async ({ request }) => {
   const r = await request.get('/fr/explore/?tag=brunch&toggle=tag:matcha', { maxRedirects: 0 });
   expect(r.status()).toBe(303);

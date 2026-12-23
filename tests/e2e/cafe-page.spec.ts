@@ -67,3 +67,20 @@ test('320 px : aucun débordement horizontal', async ({ page }) => {
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
   }
 });
+
+test('carte des prix à 320 px : aucun débordement, compteur sur une ligne, chevron entier ; interligne des titres qui laisse passer les accents', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 700 });
+  await page.goto('/fr/belgique/liege/get-your-mug-carmes/');
+  await page.evaluate(() => document.fonts.ready);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+  const rows = await page.locator('.menu summary').evaluateAll((els) => els.map((s) => {
+    const box = s.getBoundingClientRect(), n = s.querySelector('.s-n')!.getBoundingClientRect(), chev = s.querySelector('svg')!.getBoundingClientRect();
+    return { count: Math.round(n.height), chevron: Math.round(chev.width), inside: n.right <= box.right && chev.right <= box.right };
+  }));
+  expect(rows.length).toBeGreaterThan(3);
+  for (const r of rows) { expect(r.count).toBeLessThan(24); expect(r.chevron).toBe(20); expect(r.inside).toBe(true); }
+  // Bowlby One : sous 1.1, l'accent d'une deuxième ligne touche la première.
+  for (const sel of ['h1', '.menu .s-name']) {
+    expect(await page.locator(sel).first().evaluate((el) => parseFloat(getComputedStyle(el).lineHeight) / parseFloat(getComputedStyle(el).fontSize))).toBeGreaterThanOrEqual(1.1);
+  }
+});

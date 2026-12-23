@@ -40,15 +40,20 @@ const items = (n: number) => `${n} article${n > 1 ? 's' : ''}`;
   /* Toute la ligne se touche : nom, nombre d'articles, chevron qui tourne. */
   .sec summary {
     display: grid; grid-template-columns: 1fr auto auto; align-items: center; gap: var(--s-3);
-    min-height: 56px; margin-inline: calc(-1 * var(--s-4)); padding-inline: var(--s-4);
+    min-height: 56px; margin-inline: calc(-1 * var(--s-4)); padding: var(--s-2) var(--s-4); /* un nom sur deux lignes ne touche pas les filets */
     cursor: pointer; list-style: none; -webkit-tap-highlight-color: transparent;
     transition: background-color .12s ease;
   }
   .sec summary::-webkit-details-marker { display: none; }
   @media (hover: hover) { .sec summary:hover { background: color-mix(in oklab, var(--ink) 6%, var(--paper)); } }
   .sec summary:active { background: color-mix(in oklab, var(--orange) 35%, var(--paper)); }
-  .s-name { font-family: var(--font-display); font-weight: var(--display-weight); text-transform: uppercase; font-size: var(--fs-lg); line-height: 1; text-wrap: balance; }
-  .s-n { font-size: var(--fs-xs); font-weight: 600; color: var(--muted); font-variant-numeric: tabular-nums; }
+  /* Un nom de rubrique plus long que la ligne (« RAFRAÎCHISSEMENTS » sur téléphone) poussait le compteur hors du cadre : il se coupe
+     avec un trait d'union, seulement dans les mots de 11 lettres et plus ; overflow-wrap reste le dernier recours. */
+  .s-name {
+    font-family: var(--font-display); font-weight: var(--display-weight); text-transform: uppercase; font-size: var(--fs-lg); line-height: 1.12; text-wrap: balance;
+    overflow-wrap: anywhere; hyphens: auto; -webkit-hyphenate-limit-before: 6; -webkit-hyphenate-limit-after: 5; hyphenate-limit-chars: 11 6 5;
+  }
+  .s-n { font-size: var(--fs-xs); font-weight: 600; color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
   .sec :global(.chev) { transition: rotate .3s var(--ease-out); }
   .sec[open] :global(.chev) { rotate: 180deg; }
   /* Dépliage : hauteur interpolée là où ::details-content existe ; ailleurs, ouverture nette. */

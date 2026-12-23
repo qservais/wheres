@@ -207,9 +207,12 @@ const mapHref = (() => { const u = new URLSearchParams(); for (const t of tags) 
     }).finally(() => nearBtn.removeAttribute('aria-busy'));
   });
   // Position transmise par l'accueil (clic « Autour de moi »), consommée une fois.
-  const handoff = sessionStorage.getItem('wc:near');
-  if (handoff) {
-    sessionStorage.removeItem('wc:near');
-    try { sortByDistance(JSON.parse(handoff)); } catch {}
-  }
+  // Stockage refusé (Safari réglé sur « Bloquer tous les cookies ») : la lecture lève une SecurityError, il n'y a rien à reprendre.
+  try {
+    const handoff = sessionStorage.getItem('wc:near');
+    if (handoff) {
+      sessionStorage.removeItem('wc:near');
+      sortByDistance(JSON.parse(handoff));
+    }
+  } catch {}
 </script>
