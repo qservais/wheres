@@ -1,7 +1,7 @@
 // Ticket de tampon : ce qu'une visite vient de rapporter, relu dans le journal des woffees (jamais recalculé), puis la suite :
 // contexte tiré des visites du membre, série, quête, objectif suivant, invitation à donner son avis. Lecture seule.
 // Rien ici ne nomme ni ne suggère un sticker secret : ils ne rapportent pas de woffees, donc n'ont pas de ligne.
-import { and, count, countDistinct, eq, gte, lte, ne } from 'drizzle-orm';
+import { and, count, countDistinct, eq, gte, lte } from 'drizzle-orm';
 import type { Db } from '../db/client';
 import { cafes, cities, visits, woffeeLedger } from '../db/schema';
 import { evaluateBadges } from './badges';
@@ -22,13 +22,12 @@ const ordinal = (n: number) => (n === 1 ? '1er' : `${n}e`);
 /**
  * Ticket de la visite enregistrée entre `from` et `to` (début et fin de la requête qui l'a créditée).
  * lines : une par écriture du journal dans cette fenêtre, libellé et montant ; total : leur somme.
- * La Couronne du comptoir n'y figure pas (elle a son propre affichage sur la fiche).
  */
 export async function visitTicket(db: Db, userId: string, cafeId: string, from: Date, to: Date, lang: string) {
   const at = await db.select({ cityId: cafes.cityId }).from(cafes).where(eq(cafes.id, cafeId)).get();
   const [rows, ev, here, city, streak, quest, review] = await Promise.all([
     db.select({ amount: woffeeLedger.amount, reason: woffeeLedger.reason, ref: woffeeLedger.ref }).from(woffeeLedger)
-      .where(and(eq(woffeeLedger.userId, userId), gte(woffeeLedger.createdAt, from), lte(woffeeLedger.createdAt, to), ne(woffeeLedger.reason, 'crown')))
+      .where(and(eq(woffeeLedger.userId, userId), gte(woffeeLedger.createdAt, from), lte(woffeeLedger.createdAt, to)))
       .orderBy(woffeeLedger.createdAt),
     evaluateBadges(db, userId, new Date(), { award: false }),
     db.select({ n: count() }).from(visits).where(and(eq(visits.userId, userId), eq(visits.cafeId, cafeId))).get(),
@@ -43,6 +42,7 @@ export async function visitTicket(db: Db, userId: string, cafeId: string, from: 
     r.reason === 'badge' ? `Sticker ${ev.info[r.ref] ? stickerName(ev.info[r.ref]) : 'obtenu'}`
     : r.reason === 'streak' ? `Série de ${r.ref.slice('streak:'.length)} semaines`
     : r.reason === 'quest' ? 'Quête de la semaine'
+    : r.reason === 'crown' ? 'Couronne du comptoir'
     : r.reason === 'visit_upgrade' ? 'Présence confirmée sur place'
     : r.amount === R.firstConfirmedVisit ? 'Nouveau café confirmé sur place'
     : r.amount === R.repeatConfirmedVisit ? 'Retour confirmé sur place' : 'Visite ajoutée au carnet';
