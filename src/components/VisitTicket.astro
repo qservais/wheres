@@ -1,0 +1,85 @@
+---
+// Ticket de tampon : un seul papier, lu de haut en bas, qui reste jusqu'à ce que le membre le range.
+// Gains (une ligne par écriture du journal des woffees, puis le total), contexte, série et quête, objectif suivant, invitation à donner son avis.
+// Rendu par le serveur seulement : après la redirection sans JS, et relu tel quel par le script de CafeActions après un tampon.
+// « Ranger le ticket » est un lien vers la fiche sans paramètre (sans JS : la page revient sans ticket) ; le script l'intercepte.
+import Icon from './Icon.astro';
+import type { Ticket, TicketStatus } from '../domain/ticket';
+
+interface Props { ticket: Ticket; status: TicketStatus; close: string }
+const { ticket: t, status, close } = Astro.props;
+const head = {
+  confirmed: ['Tamponné !', 'Présence confirmée, elle compte au classement.'],
+  declared: ['Ajoutée au carnet', 'Repasse sur place pour qu’elle compte au classement.'],
+  far: ['Pas confirmée', 'Ta position semble trop loin ou trop imprécise : la visite est gardée comme déclarée. Réessaie au comptoir.'],
+}[status];
+const notes = [...t.context, ...t.week];
+// Ordre d'arrivée des lignes (--i) : gains, total, contexte, puis la suite.
+const iTotal = t.lines.length, iNotes = iTotal + 1, iNext = iNotes + notes.length;
+const STEP = 90, START = 450; // ms, repris par l'animation CSS et par le décompte du total
+---
+<section class="ticket" id="ticket" data-ticket={status} aria-labelledby="ticket-t">
+  <header class="tk-head">
+    <h2 id="ticket-t">{head[0]}</h2>
+    <p>{head[1]}</p>
+  </header>
+  {t.lines.length > 0 && (
+    <dl class="tk-lines">
+      {t.lines.map((l, i) => <div style={`--i:${i}`}><dt>{l.label}</dt><dd>+{l.amount}</dd></div>)}
+      <div class="tk-total" style={`--i:${iTotal}`}>
+        <dt>Total</dt>
+        <dd><Icon name="bean" size={18} /><b>+<span data-ticket-total data-wait={START + iTotal * STEP}>{t.total}</span></b><small> woffees</small></dd>
+      </div>
+    </dl>
+  )}
+  {notes.length > 0 && <ul class="tk-notes" role="list">{notes.map((n, i) => <li style={`--i:${iNotes + i}`}>{n}</li>)}</ul>}
+  {(t.next || t.quest || t.review) && (
+    <div class="tk-next">
+      <h3 style={`--i:${iNext}`}>Et maintenant ?</h3>
+      {t.next && <p style={`--i:${iNext + 1}`}>{t.next.text}. <a href={t.next.href}>{t.next.cta}</a></p>}
+      {t.quest && <p style={`--i:${iNext + 2}`}>Quête de la semaine : {t.quest.label} <a href={t.quest.href}>{t.quest.cta}</a></p>}
+      {t.review && <button type="button" class="btn tk-review" style={`--i:${iNext + 3}`} popovertarget="avis-feuille"><Icon name="review" size={20} />Donner mon avis<span class="tk-gain">+{t.review}</span></button>}
+    </div>
+  )}
+  <a class="btn btn-ink tk-close" href={close} data-ticket-close>Ranger le ticket</a>
+</section>
+
+<style>
+  /* Le papier se pose (léger travers qui se redresse), l'aplat Miel de l'en-tête monte, puis les lignes arrivent l'une après l'autre.
+     Jamais un simple fondu ; la règle globale coupe tout sous mouvement réduit (le ticket est alors posé d'emblée). */
+  .ticket {
+    display: grid; gap: var(--s-3); padding: 0 var(--s-4) var(--s-4); border: var(--rule); background: var(--paper-hi); color: var(--ink);
+    box-shadow: 0 6px 24px color-mix(in oklab, var(--ink) 18%, transparent);
+    transform-origin: 50% 0; animation: tk-land .55s var(--ease-out) both;
+  }
+  @keyframes tk-land {
+    0% { opacity: 0; translate: 0 -16px; rotate: -2.5deg; }
+    25% { opacity: 1; }
+    60% { translate: 0 0; rotate: .7deg; }
+    100% { translate: 0 0; rotate: 0deg; }
+  }
+  .ticket.is-leaving { animation: tk-leave .24s ease-in both; }
+  @keyframes tk-leave { to { clip-path: inset(0 0 100% 0); translate: 0 -10px; } }
+  .tk-head { display: grid; gap: 2px; margin: 0 calc(-1 * var(--s-4)); padding: var(--s-3) var(--s-4); background: var(--miel); animation: unveil-up .4s .2s var(--ease-out) both; }
+  .tk-head h2 { margin: 0; font: var(--display-weight) var(--fs-lg)/1.05 var(--font-display); letter-spacing: var(--display-tracking); text-transform: uppercase; }
+  .tk-head p, .tk-next p { margin: 0; font-size: var(--fs-sm); line-height: 1.35; }
+  .tk-lines > div, .tk-notes li, .tk-next > * { animation: unveil-up .32s calc(450ms + var(--i) * 90ms) var(--ease-out) both; }
+  .tk-lines { display: grid; margin: 0; }
+  .tk-lines > div { display: flex; align-items: baseline; justify-content: space-between; gap: var(--s-3); padding-block: 6px; border-bottom: 1px dashed color-mix(in oklab, var(--ink) 35%, transparent); font-size: var(--fs-sm); }
+  .tk-lines dt { min-width: 0; overflow-wrap: anywhere; }
+  .tk-lines dd { margin: 0; flex: none; font-weight: 800; font-variant-numeric: tabular-nums; }
+  .tk-lines .tk-total { border-bottom: 0; padding-top: var(--s-2); font-weight: 800; }
+  .tk-total dd { display: inline-flex; align-items: baseline; gap: 4px; font: var(--display-weight) var(--fs-lg)/1 var(--font-display); }
+  .tk-total b { font-weight: inherit; }
+  .tk-total dd :global(.icon) { align-self: center; }
+  .tk-total small { font: 700 var(--fs-xs)/1 var(--font-ui); }
+  .tk-notes { display: grid; gap: 2px; margin: 0; padding: 0; list-style: none; font-size: var(--fs-sm); font-weight: 700; }
+  .tk-next { display: grid; gap: var(--s-2); padding-top: var(--s-3); border-top: 1px solid color-mix(in oklab, var(--ink) 23%, transparent); }
+  .tk-next h3 { margin: 0; font: 800 var(--fs-xs)/1.2 var(--font-ui); letter-spacing: .1em; text-transform: uppercase; }
+  /* Liens dans la phrase : le rembourrage vertical fait une cible de 44 px sans écarter les lignes. */
+  .tk-next a { display: inline-block; padding-block: 12px; margin-block: -12px; color: var(--ink); font-weight: 700; }
+  .tk-review { width: 100%; min-height: 48px; gap: var(--s-2); }
+  .tk-review :global(.icon) { flex: none; }
+  .tk-gain { padding: 4px 8px; background: var(--miel); color: var(--ink); font-weight: 800; rotate: -3deg; }
+  .tk-close { width: 100%; min-height: 48px; }
+</style>

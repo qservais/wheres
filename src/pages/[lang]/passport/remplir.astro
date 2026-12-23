@@ -28,7 +28,7 @@ if (!city) return new Response(null, { status: 404 });
 
 const [mine, { info }] = await Promise.all([
   db.selectDistinct({ cafeId: visits.cafeId }).from(visits).where(eq(visits.userId, user.id)),
-  evaluateBadges(db, user.id),
+  evaluateBadges(db, user.id, new Date(), { award: false }), // libellés seulement
 ]);
 const inPassport = new Set(mine.map((r) => r.cafeId));
 const thisMonth = new Date().toLocaleDateString('en-CA', { timeZone: 'Europe/Brussels' }).slice(0, 7);
