@@ -51,8 +51,8 @@ html[data-app] .site-header { padding-top: env(safe-area-inset-top); }
 html[data-app] .site-header .top-nav { display: none; }
 html[data-app] .skip:focus { top: calc(var(--s-4) + env(safe-area-inset-top)); }
 
-/* Pied de page éditorial : c'est celui d'un site, la barre flottante est la navigation. Il ne reste que la ligne légale compacte
-   du carnet (Moi, Passeport) : la politique de confidentialité doit rester accessible dans l'app (exigence des stores). */
-html[data-app] .app-footer:not(.compact) { display: none; }
+/* Pied de page : c'est celui d'un site, l'app n'en a pas. Ses liens légaux sont dans Paramètres et, sans compte, dans Moi (LegalRows) :
+   la politique de confidentialité doit rester accessible dans l'app (exigence des stores). */
+html[data-app] .app-footer { display: none; }
 /* Base rend la réserve du bas au pied de page quand il existe : masqué, on la redonne au contenu pour qu'il passe au-dessus de la barre. */
-html[data-app] body:has(> .app-footer:not(.compact)) { padding-bottom: calc(var(--tabbar-h) + 24px + env(safe-area-inset-bottom)); }
+html[data-app] body:has(> .app-footer) { padding-bottom: calc(var(--tabbar-h) + 24px + env(safe-area-inset-bottom)); }

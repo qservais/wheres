@@ -1,4 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
+import { pick } from '../helpers/filters';
 
 // Kit V7 §3 : filtrer ne déplace jamais la carte. WebGL tourne dans Chromium headless tel quel (pas besoin de swiftshader).
 type V = { lng: number; lat: number; z: number };
@@ -16,7 +17,6 @@ const ready = async (page: Page, url = '/fr/carte/') => {
   await expect(page.locator('[data-carte][data-ready="true"]')).toBeAttached({ timeout: 20_000 });
 };
 const B = { center: [5.6, 50.62] as [number, number], zoom: 14 };
-const chip = (page: Page, name: string) => page.locator('[data-filters]').getByRole('button', { name, exact: true });
 
 test('filtres, remise à zéro et recherche vide ne recadrent pas la carte', async ({ page }) => {
   await ready(page);
@@ -24,15 +24,17 @@ test('filtres, remise à zéro et recherche vide ne recadrent pas la carte', asy
   const b = await view(page);
   expect(Math.abs(b.lng - B.center[0])).toBeLessThan(0.0001);
 
-  await chip(page, 'Matcha').click();
+  await pick(page, 'matcha');
   await expect(page).toHaveURL(/tag=matcha/);
   await expect(page.locator('[data-ribbon] > li:not([hidden])')).toHaveCount(14);
   same(await view(page), b);
 
-  await chip(page, 'Brunch').click();
+  await pick(page, 'brunch');
   same(await view(page), b);
 
-  await page.locator('[data-filters] [data-clear]').click();
+  await page.locator('[data-pick-open]').click();
+  await page.getByRole('button', { name: 'Tout effacer' }).click();
+  await page.locator('[data-pick-ok]').click();
   await expect(page.locator('[data-ribbon] > li:not([hidden])')).toHaveCount(38);
   same(await view(page), b);
 
@@ -45,7 +47,7 @@ test('filtres, remise à zéro et recherche vide ne recadrent pas la carte', asy
 test('« Voir tous les résultats » est la seule action qui recadre sur le filtre', async ({ page }) => {
   await ready(page);
   await page.evaluate(() => (window as unknown as { __carte: import('maplibre-gl').Map }).__carte.jumpTo({ center: [5.3, 50.9], zoom: 15 }));
-  await chip(page, 'Matcha').click();
+  await pick(page, 'matcha');
   const fit = page.getByRole('button', { name: 'Voir tous les résultats' });
   await expect(fit).toBeVisible();
   const before = await view(page);
@@ -59,7 +61,7 @@ const underUi = async (page: Page) => {
   await page.evaluate(() => new Promise<void>((res) => { const m = (window as unknown as { __carte: import('maplibre-gl').Map }).__carte; const ok = () => (m.loaded() && !m.isMoving() ? res() : m.once('idle', ok)); ok(); }));
   return page.evaluate(() => {
     const m = (window as unknown as { __carte: import('maplibre-gl').Map }).__carte, o = document.querySelector('[data-map]')!.getBoundingClientRect();
-    const ui = [...document.querySelectorAll('.carte .filters .bar, .carte .filters .chips-wrap, [data-near], [data-fit], [data-ribbon] > li:not([hidden]), .tabbar')]
+    const ui = [...document.querySelectorAll('.carte .filters .bar, [data-near], [data-fit], [data-ribbon] > li:not([hidden]), .tabbar')]
       .map((el) => [el.className || el.tagName, el.getBoundingClientRect()] as const).filter(([, r]) => r.width > 0);
     const marks = m.queryRenderedFeatures({ layers: ['clusters', 'points'] }).map((f) => {
       const p = m.project((f.geometry as { coordinates: [number, number] }).coordinates), n = f.properties.point_count ?? 1;
@@ -86,14 +88,14 @@ for (const size of [{ width: 320, height: 568 }, { width: 390, height: 844 }]) {
 test('retour arrière avec ?tag= : même cadrage B et même filtre', async ({ page }) => {
   await ready(page);
   await page.evaluate((b) => (window as unknown as { __carte: import('maplibre-gl').Map }).__carte.jumpTo(b), B);
-  await chip(page, 'Matcha').click();
+  await pick(page, 'matcha');
   await page.waitForTimeout(200);
   const b = await view(page);
   await page.goto('/fr/');
   await page.goBack();
   await expect(page.locator('[data-carte][data-ready="true"]')).toBeAttached({ timeout: 20_000 });
   expect(page.url()).toContain('tag=matcha');
-  await expect(chip(page, 'Matcha')).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('[data-filter="matcha"]')).toHaveAttribute('aria-pressed', 'true');
   await expect(page.locator('[data-ribbon] > li:not([hidden])')).toHaveCount(14);
   same(await view(page), b);
 });
@@ -115,7 +117,7 @@ test('MapLibre en échec : bouton Réessayer, la liste reste utilisable', async 
   await page.goto('/fr/carte/');
   const retry = page.getByRole('button', { name: 'Réessayer' });
   await expect(retry).toBeVisible({ timeout: 20_000 });
-  await chip(page, 'Matcha').click();
+  await pick(page, 'matcha');
   await expect(page.locator('[data-ribbon] > li:not([hidden])')).toHaveCount(14);
   fail = false;
   await retry.click();

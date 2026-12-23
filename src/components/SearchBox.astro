@@ -17,7 +17,7 @@ interface Props {
   data?: SuggestData;
   class?: string;
 }
-const { id, value = '', placeholder = 'Un café, une rue, un quartier…', label = 'Chercher un café, une rue ou un quartier', data, class: cls } = Astro.props;
+const { id, value = '', placeholder = 'Café, rue, quartier…', label = 'Chercher un café, une rue ou un quartier', data, class: cls } = Astro.props;
 const list = `${id}-list`;
 // « </script> » impossible dans le JSON embarqué.
 const json = data ? JSON.stringify(data).replace(/</g, '\\u003c') : null;

@@ -6,6 +6,7 @@ import { and, eq, isNull } from 'drizzle-orm';
 import Base from '../../layouts/Base.astro';
 import ActionRow from '../../components/ActionRow.astro';
 import Icon from '../../components/Icon.astro';
+import LegalRows from '../../components/LegalRows.astro';
 import PassportStats from '../../components/PassportStats.astro';
 import StatusChip from '../../components/StatusChip.astro';
 import { loginUrl } from '../../auth/guards';
@@ -49,6 +50,7 @@ const dayLabel = (d: string, month: boolean) => new Date(`${d}T12:00:00Z`).toLoc
       <div>
         <ActionRow icon="explore" title="Explorer les cafés" desc="Le guide reste ouvert sans compte" href={u('explore/')} />
         <ActionRow icon="trophy" title="Classement" desc="Les membres qui ont le plus de cafés confirmés" href={u('classement/')} />
+        <LegalRows lang={lang} />
       </div>
     </div>
   </Base>

@@ -8,6 +8,7 @@ import Mascot from '../../components/Mascot.astro';
 import { getDb } from '../../db/client';
 import { fold, listCities, listPublishedCafes, matchesFilters } from '../../domain/cafes';
 import { listFavorites, listVisits } from '../../domain/collection';
+import { cafeTallies } from '../../domain/likes';
 import { groupByBrand, groupsOf, visitedCount } from '../../domain/cafe-groups';
 import { countLabel } from '../../scripts/cafe-filter';
 import { cafeStatuses, isVisited, type CafeStatus } from '../../lib/cafe-status';
@@ -32,10 +33,11 @@ if (sp.get('vue') === 'carte') {
 
 const user = Astro.locals.user;
 // Une seule lecture de la liste, lancée avec les villes, les groupes et les statuts du membre.
-const [cities, all, groups, statuses] = await Promise.all([
+const [cities, all, groups, tallies, statuses] = await Promise.all([
   listCities(db),
   listPublishedCafes(db),
   groupsOf(db),
+  cafeTallies(db),
   user
     ? Promise.all([listVisits(db, user.id), listFavorites(db, user.id)]).then(([v, f]) => cafeStatuses(v, f.map((x) => x.cafeId)))
     : Promise.resolve(new Map<string, CafeStatus>()),
@@ -50,7 +52,13 @@ const visited = new Set([...statuses].filter(([, s]) => isVisited(s)).map(([id])
 const matched = new Set(all.filter((c) => matchesFilters(c, tags, q)).map((c) => c.id));
 const isShown = (id: string) => matched.has(id) && (!unvisited || !visited.has(id));
 // Une ligne par enseigne ; filtres et visites restent évalués adresse par adresse.
-const brands = groupByBrand(all, groups);
+const t = sp.get('tri');
+const tri = t === 'likes' || t === 'visites' ? t : '';
+const brands = groupByBrand(all, groups).map((b, i) => {
+  const sum = (k: keyof typeof tallies) => b.members.reduce((n, c) => n + (tallies[k].get(c.id) ?? 0), 0);
+  return { ...b, i, likes: sum('likes'), visites: sum('visites') };
+});
+if (tri) brands.sort((a, b) => b[tri] - a[tri] || a.i - b.i);
 const shown = all.filter((c) => isShown(c.id)).length;
 const shownBrands = brands.filter((b) => b.members.some((c) => isShown(c.id))).length;
 const available = new Set(all.flatMap((c) => c.tags));
@@ -83,20 +91,26 @@ const mapHref = (() => { const u = new URLSearchParams(); for (const t of tags) 
     <div class="toolbar">
       <h2 class="count" data-count aria-live="polite">{countLabel(shown, shownBrands)}</h2>
       <p class="sort">
-        <Icon name="sort" size={18} /><span data-sort-label>Trié par nom, de A à Z</span>
-        <button type="button" class="sort-reset" data-sort-reset hidden>Revenir à A → Z</button>
+        <label for="ex-tri"><Icon name="sort" size={18} /><span>Trier par</span></label>
+        <select id="ex-tri" name="tri" form="ex-form" autocomplete="off" data-sort>
+          <option value="" selected={!tri}>Nom, de A à Z</option>
+          <option value="likes" selected={tri === 'likes'}>Les plus aimés</option>
+          <option value="visites" selected={tri === 'visites'}>Les plus visités</option>
+          <option value="near">Les plus proches</option>
+        </select>
+        <noscript><button type="submit" form="ex-form">Trier</button></noscript>
       </p>
     </div>
 
     <ol class="results" role="list" data-results>
-      {brands.map(({ group, members }, i) => { const c = members[0]; return group && members.length > 1 ? (
-        <li data-slug={c.slug} data-group={group.slug} data-lat={c.lat} data-lon={c.lon} hidden={!members.some((m) => isShown(m.id))}
+      {brands.map(({ group, members, i: az, likes, visites }, i) => { const c = members[0]; return group && members.length > 1 ? (
+        <li data-slug={c.slug} data-az={az} data-likes={likes} data-visites={visites} data-group={group.slug} data-lat={c.lat} data-lon={c.lon} hidden={!members.some((m) => isShown(m.id))}
             data-addrs={JSON.stringify(members.map((m) => ({ tags: m.tags, text: fold(`${group.name} ${m.name} ${m.address} ${m.quartier ?? ''}`), visited: visited.has(m.id), lat: m.lat, lon: m.lon })))}>
           <CafeCard cafe={{ ...c, name: group.name, tags: [...new Set(members.flatMap((m) => m.tags))] }} href={`/${lang}/${c.countrySlug}/${c.citySlug}/${c.slug}/`} variant="grid" priority={i < 3}
             group={{ count: members.length, visited: user ? visitedCount(members, visited) : null, matching: members.filter((m) => isShown(m.id)).length }} />
         </li>
       ) : (
-        <li data-slug={c.slug} data-tags={c.tags.join(' ')} data-visited={visited.has(c.id) ? '1' : '0'}
+        <li data-slug={c.slug} data-az={az} data-likes={likes} data-visites={visites} data-tags={c.tags.join(' ')} data-visited={visited.has(c.id) ? '1' : '0'}
             data-text={fold(`${c.name} ${c.address} ${c.quartier ?? ''}`)} data-lat={c.lat} data-lon={c.lon} hidden={!isShown(c.id)}>
           <CafeCard cafe={c} href={`/${lang}/${c.countrySlug}/${c.citySlug}/${c.slug}/`} status={statuses.get(c.id)} variant="grid" priority={i < 3} />
         </li>
@@ -127,11 +141,18 @@ const mapHref = (() => { const u = new URLSearchParams(); for (const t of tags) 
   .near-hint p { margin: 0; }
   .near-hint .cities { margin-top: var(--s-2); font-weight: 700; }
 
-  .toolbar { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: var(--s-1) var(--s-3); margin-top: var(--s-5); }
+  .toolbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--s-1) var(--s-3); margin-top: var(--s-5); }
   .count { margin: 0; font: var(--display-weight) var(--fs-lg)/1 var(--font-display); text-transform: uppercase; }
   .sort { display: flex; align-items: center; gap: var(--s-2); margin: 0; font-size: var(--fs-sm); font-weight: 600; }
-  .sort-reset { min-height: var(--tap); padding: 0 var(--s-2); border: 0; background: none; color: var(--ink); font: 700 var(--fs-sm) var(--font-ui); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
-  .sort-reset[hidden] { display: none; }
+  .sort label { display: inline-flex; align-items: center; gap: 6px; }
+  /* Téléphone : le picto suffit à l'œil, le nombre de cafés et le tri tiennent sur une ligne. */
+  @media (max-width: 47.99rem) { .sort label span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); } }
+  /* Même habillage que les filtres du journal ; 1rem au moins, sinon Safari zoome à l'ouverture. */
+  .sort select {
+    -webkit-appearance: none; appearance: none; min-height: var(--tap); padding: 0 32px 0 var(--s-2); border: var(--rule); border-radius: 0; color: var(--ink); font: 700 1rem/1.2 var(--font-ui); cursor: pointer;
+    background: var(--paper-hi) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M3.5 6l4.5 4.5L12.5 6' fill='none' stroke='%232044B8' stroke-width='2' stroke-linecap='square'/%3E%3C/svg%3E") no-repeat right 10px center / 14px;
+  }
+  .sort select:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
 
   /* Mobile : liste, les cartes partagent un filet (gap 1 px sur fond d'encre) : jamais deux bords empilés. */
   .results { list-style: none; padding: 0; margin: var(--s-3) calc(-1 * var(--gutter)) 0; display: grid; gap: 1px; background: var(--ink); border-block: var(--rule); }
@@ -163,7 +184,6 @@ const mapHref = (() => { const u = new URLSearchParams(); for (const t of tags) 
   const root = document.querySelector<HTMLElement>('[data-explore]')!;
   const list = root.querySelector<HTMLOListElement>('[data-results]')!;
   const items = [...list.querySelectorAll<HTMLLIElement>(':scope > li')];
-  const original = [...items];
   initCafeFilter(root, items);
 
   const rad = (d: number) => (d * Math.PI) / 180;
@@ -177,8 +197,8 @@ const mapHref = (() => { const u = new URLSearchParams(); for (const t of tags) 
   const nearLabel = root.querySelector<HTMLElement>('[data-near-label]')!;
   const hint = root.querySelector<HTMLElement>('[data-near-hint]')!;
   const hintMsg = root.querySelector<HTMLElement>('[data-near-msg]')!;
-  const sortLabel = root.querySelector<HTMLElement>('[data-sort-label]')!;
-  const sortReset = root.querySelector<HTMLButtonElement>('[data-sort-reset]')!;
+  const sort = root.querySelector<HTMLElement>('[data-sort]') as HTMLElement & { value: string }; // HTMLSelectElement est en conflit avec les types Workers
+  let sorted = sort.value;
   function sortByDistance(pos: { lat: number; lon: number }) {
     hint.hidden = true;
     // Enseigne : distance de l'adresse la plus proche.
@@ -190,24 +210,35 @@ const mapHref = (() => { const u = new URLSearchParams(); for (const t of tags) 
       list.appendChild(li);
     });
     nearLabel.textContent = 'Trié par distance';
-    sortLabel.textContent = 'Trié du plus proche au plus loin';
-    sortReset.hidden = false;
+    sort.value = sorted = 'near';
+    keepSort('');
   }
-  sortReset.addEventListener('click', () => {
-    for (const li of original) { list.appendChild(li); li.querySelector<HTMLElement>('[data-distance]')?.setAttribute('hidden', ''); }
+  /** Le tri vit dans l'URL comme les filtres, pour le retour depuis une fiche ; « Les plus proches » n'y va pas : il redemanderait la position. */
+  function keepSort(tri: string) {
+    const u = new URL(location.href);
+    if (tri) u.searchParams.set('tri', tri); else u.searchParams.delete('tri');
+    history.replaceState(history.state, '', u.pathname + u.search + u.hash);
+  }
+  sort.addEventListener('change', () => {
+    if (sort.value === 'near') return near();
+    const tri = sorted = sort.value;
+    list.append(...[...items].sort((a, b) => (tri ? Number(b.dataset[tri]) - Number(a.dataset[tri]) : 0) || Number(a.dataset.az) - Number(b.dataset.az)));
+    items.forEach((li) => li.querySelector('[data-distance]')?.setAttribute('hidden', ''));
     nearLabel.textContent = 'Autour de moi';
-    sortLabel.textContent = 'Trié par nom, de A à Z';
-    sortReset.hidden = true;
+    hint.hidden = true;
+    keepSort(tri);
   });
-  nearBtn.addEventListener('click', () => {
+  nearBtn.addEventListener('click', near);
+  function near() {
     nearLabel.textContent = 'Localisation…';
     nearBtn.setAttribute('aria-busy', 'true');
     locate().then(sortByDistance, (e) => {
-      nearLabel.textContent = 'Autour de moi';
+      nearLabel.textContent = sorted === 'near' ? 'Trié par distance' : 'Autour de moi';
+      sort.value = sorted; // rien n'a bougé : le tri affiché reste le vrai
       hintMsg.textContent = locateMessage(e?.code);
       hint.hidden = false;
     }).finally(() => nearBtn.removeAttribute('aria-busy'));
-  });
+  }
   // Position transmise par l'accueil (clic « Autour de moi »), consommée une fois.
   // Stockage refusé (Safari réglé sur « Bloquer tous les cookies ») : la lecture lève une SecurityError, il n'y a rien à reprendre.
   try {

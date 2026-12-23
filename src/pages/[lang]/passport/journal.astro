@@ -10,7 +10,7 @@ import StatusChip from '../../../components/StatusChip.astro';
 import DrinkPick from '../../../components/DrinkPick.astro';
 import { requireUser } from '../../../auth/guards';
 import { getDb } from '../../../db/client';
-import { DRINKS, listVisits } from '../../../domain/collection';
+import { brusselsDay, DRINKS, listVisits } from '../../../domain/collection';
 import { plural } from '../../../domain/passport';
 import { getStamp } from '../../../lib/visit-stamps';
 import { isPublishedLang } from '../../../lib/i18n';
@@ -38,6 +38,10 @@ const cafesList = [...perCafe.values()].map((c) => c.v).sort((a, b) => a.cafeNam
 const shown = history.filter((v) => (!f.ville || v.citySlug === f.ville) && (!f.statut || status(v) === f.statut)
   && (!f.annee || (v.retro !== 'unknown' && v.visitedOn.startsWith(f.annee))) && (!f.cafe || v.cafeId === f.cafe));
 const filtered = Object.values(f).some(Boolean);
+// Retour des formulaires d'un passage : mêmes filtres, sans le message d'erreur précédent.
+const here = `${Astro.url.pathname}${filtered ? `?${new URLSearchParams(Object.entries(f).filter(([, v]) => v))}` : ''}`;
+const today = brusselsDay(new Date());
+const dateRefused = sp.get('erreur') === 'date';
 
 const monthLabel = (d: string) => new Date(`${d}T12:00:00Z`).toLocaleDateString('fr-BE', { month: 'long', year: 'numeric', timeZone: 'UTC' });
 const dayLabel = (d: string) => new Date(`${d}T12:00:00Z`).toLocaleDateString('fr-BE', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
@@ -69,6 +73,7 @@ const cafeHref = (v: (typeof history)[number]) => u(`${v.countrySlug}/${v.citySl
       <a class="btn" href={fillHref}><Icon name="plus" size={20} /><span>Ajouter une visite passée</span></a>
     </div>
 
+    {dateRefused && <p class="refused" role="alert"><Icon name="error" size={20} />Date pas changée : elle est dans le futur, ou tu as déjà un passage ce jour-là dans ce café.</p>}
     {history.length === 0 ? (
       <div class="empty">
         <Mascot name="coffee" class="empty-mascot" />
@@ -127,7 +132,30 @@ const cafeHref = (v: (typeof history)[number]) => u(`${v.countrySlug}/${v.citySl
                       {pc.n > 1 && <span class="count">{plural(pc.n, 'passage ici', 'passages ici')}{pc.last && <> · dernier le <time datetime={pc.last}>{dayLabel(pc.last)}</time></>}</span>}
                       <details class="v-drink">
                         <summary><Icon name="mug" size={18} /><span data-drink-label="Qu’as-tu pris ?">{v.drink ? DRINKS[v.drink] : 'Qu’as-tu pris ?'}</span><span class="visually-hidden">, modifier</span></summary>
-                        <DrinkPick visitId={v.id} drink={v.drink} next={`${Astro.url.pathname}${Astro.url.search}#v-${v.id}`} legend={false} />
+                        <DrinkPick visitId={v.id} drink={v.drink} next={`${here}#v-${v.id}`} legend={false} />
+                      </details>
+                      <details class="v-drink">
+                        <summary><Icon name="edit" size={18} /><span>Modifier</span><span class="visually-hidden"> le passage chez {v.cafeName}</span></summary>
+                        <div class="v-edit">
+                          {v.confirmation === 'confirmed' ? <p class="hint">Passage confirmé sur place : sa date ne change pas.</p> : (
+                            <form method="post" action={`/api/visits/${v.id}/date/`}>
+                              <input type="hidden" name="next" value={`${here}#v-${v.id}`} />
+                              <label for={`d-${v.id}`}>Date du passage</label>
+                              <div class="v-date">
+                                <input id={`d-${v.id}`} type="date" name="visitedOn" value={v.retro === 'unknown' || v.retro === 'month' ? undefined : v.visitedOn} min="2000-01-01" max={today} required />
+                                <button type="submit" class="btn btn-ink">Enregistrer</button>
+                              </div>
+                            </form>
+                          )}
+                          <details class="v-del">
+                            <summary><Icon name="trash" size={18} />Supprimer ce passage</summary>
+                            <form method="post" action={`/api/visits/${v.id}/delete/`}>
+                              <input type="hidden" name="next" value={here} />
+                              <p class="hint">Son tampon, sa note, sa photo et ses woffees partent avec. Pas de retour en arrière.</p>
+                              <button type="submit" class="btn btn-danger">Supprimer</button>
+                            </form>
+                          </details>
+                        </div>
                       </details>
                       {v.notePrivate && <p class="note"><span class="visually-hidden">Ta note privée : </span>{v.notePrivate}</p>}
                       {v.photoR2Key && <a class="photo" href={`/api/visits/${v.id}/photo/`}><img src={`/api/visits/${v.id}/photo/`} alt={`Ta photo chez ${v.cafeName}`} loading="lazy" width="96" height="96" /></a>}
@@ -235,7 +263,18 @@ const cafeHref = (v: (typeof history)[number]) => u(`${v.countrySlug}/${v.citySl
   .v-drink { justify-self: stretch; }
   .v-drink summary { display: inline-flex; align-items: center; gap: 6px; min-height: var(--tap); font: 700 var(--fs-sm)/1.2 var(--font-ui); text-decoration: underline; text-underline-offset: .2em; cursor: pointer; list-style: none; }
   .v-drink summary::-webkit-details-marker { display: none; }
-  .v-drink[open] summary { text-decoration: none; }
+  .v-drink[open] > summary { text-decoration: none; }
+  .v-edit { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s-2); padding-bottom: var(--s-2); }
+  .v-edit form { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s-2); margin: 0; }
+  .v-edit label { font: 700 var(--fs-xs)/1.2 var(--font-ui); }
+  .v-date { display: flex; flex-wrap: wrap; gap: var(--s-2); }
+  .v-date input { -webkit-appearance: none; appearance: none; flex: 1 1 9rem; min-width: 0; max-width: 100%; min-height: 48px; padding: 0 var(--s-2); border: var(--rule); border-radius: 0; background: var(--paper-hi); color: var(--ink); font: 400 1rem/1.2 var(--font-ui); }
+  .v-date input:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+  .v-edit .hint { margin: 0; font-size: var(--fs-xs); }
+  .v-edit .btn { padding-inline: var(--s-3); }
+  .v-drink .v-del summary { color: var(--tomate-text); }
+  .btn-danger { justify-self: start; background: var(--tomate-text); border-color: var(--tomate-text); color: var(--paper-hi); }
+  .refused { display: flex; gap: var(--s-2); margin: 0; padding: var(--s-3); border: 1px solid var(--tomate-text); color: var(--tomate-text); font-size: var(--fs-sm); font-weight: 600; }
   .note { margin: 0; font-size: var(--fs-sm); font-style: italic; }
   .photo img { width: 96px; height: 96px; object-fit: cover; border: 6px solid var(--paper-hi); outline: 1px solid var(--ink); rotate: 2deg; }
   @media (max-width: 359px) { .visits li { grid-template-columns: minmax(0, 1fr); gap: var(--s-2); } }

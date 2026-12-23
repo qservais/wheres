@@ -1,4 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
+import { pick } from '../helpers/filters';
 
 test.use({ viewport: { width: 375, height: 812 } });
 
@@ -65,7 +66,7 @@ test('la page ne défile pas : la molette reste sur la carte', async ({ page }) 
 test('un filtre retire les cafés du ruban et garde l’URL partageable', async ({ page }) => {
   await ready(page);
   const all = await page.locator('[data-ribbon] > li:not([hidden])').count();
-  await page.locator('[data-filters]').getByRole('button', { name: 'Matcha', exact: true }).click();
+  await pick(page, 'matcha');
   const n = await page.locator('[data-ribbon] > li:not([hidden])').count();
   expect(n).toBeGreaterThan(0);
   expect(n).toBeLessThan(all);
@@ -178,4 +179,35 @@ test('un café passé sous la fiche compte comme hors de la vue : « Voir tous l
   await fit.click();
   await expect(fit).toBeHidden();
   expect((await covered()).n).toBe(0);
+});
+
+test.describe('ma position', () => {
+  const ME = { latitude: 50.6475, longitude: 5.5605 }; // Sainte-Marguerite, à quelques rues du café le plus proche
+  test.use({ geolocation: ME, permissions: ['geolocation'] });
+  test('localisation déjà permise : « Toi » est sur la carte dès l’ouverture, sans la bouger ; « Autour de moi » cadre toi et le café', async ({ page }) => {
+    await ready(page);
+    const me = page.getByRole('img', { name: 'Ta position' });
+    await expect(me).toHaveCount(1);
+    await page.getByRole('button', { name: 'Autour de moi' }).click();
+    await expect(page.locator('[data-hint]')).toContainText('Le plus proche');
+    await page.waitForTimeout(1800); // fin du cadrage et du défilement du ruban
+    const zone = await page.evaluate(() => ({ top: document.querySelector('.near')!.getBoundingClientRect().bottom, bottom: document.querySelector('[data-ribbon]')!.getBoundingClientRect().top }));
+    const dot = (await me.boundingBox())!;
+    const cafe = await page.evaluate(() => {
+      const m = (window as unknown as { __carte: import('maplibre-gl').Map }).__carte, li = document.querySelector<HTMLElement>('[data-ribbon] li:has([aria-current="true"])')!;
+      return { x: m.project([Number(li.dataset.lon), Number(li.dataset.lat)]).x, y: m.project([Number(li.dataset.lon), Number(li.dataset.lat)]).y + m.getContainer().getBoundingClientRect().top };
+    });
+    for (const p of [{ x: dot.x, y: dot.y }, cafe]) {
+      expect(p.x).toBeGreaterThan(0); expect(p.x).toBeLessThan(375);
+      expect(p.y).toBeGreaterThan(zone.top); expect(p.y).toBeLessThan(zone.bottom);
+    }
+    expect(page.url()).not.toMatch(/50\.6|5\.5/);
+  });
+});
+
+test('sans permission, la carte ne demande pas la position à l’ouverture', async ({ page }) => {
+  await page.addInitScript(() => { (window as any).__geo = 0; navigator.geolocation.getCurrentPosition = () => { (window as any).__geo++; }; });
+  await ready(page);
+  expect(await page.evaluate(() => (window as any).__geo)).toBe(0);
+  await expect(page.getByRole('img', { name: 'Ta position' })).toHaveCount(0);
 });

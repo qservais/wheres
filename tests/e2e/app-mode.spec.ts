@@ -55,7 +55,7 @@ test('passeport anonyme : présentation sur place (plus de mur de connexion), on
   const tabs = page.getByRole('navigation', { name: 'Navigation principale' }).getByRole('link');
   await expect(tabs).toHaveText([/Explorer/, /Carte/, /Passeport/, /Moi/]);
   await expect(tabs.and(page.locator('[aria-current="page"]'))).toHaveText(/Passeport/);
-  await expect(page.locator('.app-footer.compact')).toBeVisible(); // pied compact du passeport, comme pour un membre
+  await expect(page.locator('.app-footer')).toBeHidden();
   expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
   // « Créer mon passeport » mène à la connexion, retour au passeport.
   await page.getByRole('link', { name: 'Créer mon passeport' }).click();
@@ -113,10 +113,15 @@ test.describe('connecté', () => {
   });
 });
 
-test('Moi : la ligne légale compacte reste (confidentialité accessible dans l’app)', async ({ page }) => {
+test('Moi : aucun pied de page, les liens légaux sont des lignes de la page (confidentialité accessible dans l’app) ; rien de tel sur le web', async ({ page, browser, baseURL }) => {
   await page.goto('/fr/profil/');
-  await expect(page.locator('html')).toHaveAttribute('data-app', 'ios');
-  await expect(page.locator('.app-footer.compact').getByRole('link', { name: 'Confidentialité' })).toBeVisible();
+  await expect(page.locator('.app-footer')).toBeHidden();
+  for (const name of ['Confidentialité', 'Conditions d’utilisation', 'Mentions légales']) await expect(page.locator('main').getByRole('link', { name })).toBeVisible();
+  const web = await (await browser.newContext({ userAgent: WEB_UA, baseURL })).newPage();
+  await web.goto('/fr/profil/');
+  await expect(web.locator('.app-footer.compact')).toBeVisible();
+  await expect(web.locator('main').getByRole('link', { name: 'Confidentialité' })).toBeHidden();
+  await web.context().close();
 });
 
 test('cache : le serveur rend le même HTML avec ou sans l’User-Agent de l’app', async ({ request }) => {

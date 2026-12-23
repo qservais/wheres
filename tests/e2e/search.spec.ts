@@ -107,7 +107,7 @@ test('géolocalisation refusée : message, aucun tri, aucun recadrage', async ({
   await page.locator('[data-near]').click();
   await expect(page.locator('[data-near-hint]')).toBeVisible();
   await expect(page.locator('[data-near-msg]')).not.toBeEmpty();
-  await expect(page.locator('[data-sort-label]')).toHaveText('Trié par nom, de A à Z');
+  await expect(page.locator('[data-sort]')).toHaveValue('');
 
   await page.goto('/fr/carte/');
   await expect(page.locator('[data-carte][data-ready="true"]')).toBeAttached({ timeout: 20_000 });
