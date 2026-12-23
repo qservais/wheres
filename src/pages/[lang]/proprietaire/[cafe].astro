@@ -7,6 +7,7 @@ import { HttpError, loginUrl, requireCafeManager } from '../../../auth/guards';
 import { getDb } from '../../../db/client';
 import { cafes, cities, countries, editRequests, openingExceptions, openingHours } from '../../../db/schema';
 import { listReviews } from '../../../domain/reviews';
+import { todayInBrussels } from '../../../domain/secret-stickers';
 import { offerText } from '../../../lib/offers';
 import { isPublishedLang } from '../../../lib/i18n';
 import '../../../styles/account.css';
@@ -18,11 +19,11 @@ try { await requireCafeManager(Astro, cafeId); } catch (e) { if (e instanceof Ht
 Astro.response.headers.set('cache-control', 'private, no-store');
 
 const db = getDb(env);
-const today = new Date().toISOString().slice(0, 10);
+const today = todayInBrussels();
 const [cafe, hours, exceptions, pending] = await Promise.all([
   db.select({ id: cafes.id, slug: cafes.slug, name: cafes.name, address: cafes.address, website: cafes.website, phone: cafes.phone, instagram: cafes.instagram, facebook: cafes.facebook, ville: cities.slug, pays: countries.slug })
     .from(cafes).innerJoin(cities, eq(cities.id, cafes.cityId)).innerJoin(countries, eq(countries.id, cities.countryId)).where(eq(cafes.id, cafeId)).get(),
-  db.select().from(openingHours).where(eq(openingHours.cafeId, cafeId)),
+  db.select().from(openingHours).where(eq(openingHours.cafeId, cafeId)).orderBy(asc(openingHours.opens)),
   db.select().from(openingExceptions).where(and(eq(openingExceptions.cafeId, cafeId), gte(openingExceptions.date, today))).orderBy(asc(openingExceptions.date)),
   db.select({ field: editRequests.field, newValue: editRequests.newValue }).from(editRequests).where(and(eq(editRequests.cafeId, cafeId), eq(editRequests.status, 'pending'))),
 ]);
@@ -32,7 +33,7 @@ const valid = Astro.url.searchParams.get('valide');
 const replied = Astro.url.searchParams.get('reponse') === 'ok';
 const self = `/${lang}/proprietaire/${cafe.id}/`;
 const DAYS = ['Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi', 'Dimanche'];
-const hour = (d: number) => hours.find((h) => h.weekday === d);
+const hour = (d: number, n = 0) => hours.filter((h) => h.weekday === d)[n];
 const pendingOf = (f: string) => pending.find((p) => p.field === f)?.newValue;
 const photosPending = pending.filter((p) => p.field === 'photo').length;
 const ok = Astro.url.searchParams.get('ok');
@@ -99,7 +100,7 @@ const fmtDay = (d: string) => new Date(`${d}T12:00:00Z`).toLocaleDateString('fr-
 
     <form class="card" id="hours" method="post" action={action}>
       <input type="hidden" name="section" value="hours" />
-      <div><h2>Horaires habituels</h2><p class="hint">Un créneau par jour. Coche « Fermé » les jours de repos.</p></div>
+      <div><h2>Horaires habituels</h2><p class="hint">Tu fermes le midi ? Ajoute un second créneau. Coche «&nbsp;Fermé&nbsp;» les jours de repos.</p></div>
       {DAYS.map((name, d) => (
         <fieldset class="day">
           <legend>{name}</legend>
@@ -109,6 +110,16 @@ const fmtDay = (d: string) => new Date(`${d}T12:00:00Z`).toLocaleDateString('fr-
           <label class="visually-hidden" for={`closes-${d}`}>{name}, fermeture</label>
           <input id={`closes-${d}`} name={`closes-${d}`} type="time" value={hour(d)?.closes ?? ''} />
           <label class="check closed"><input type="checkbox" name={`closed-${d}`} checked={hours.length > 0 && !hour(d)} />Fermé</label>
+          <details class="slot2" open={!!hour(d, 1)}>
+            <summary>Second créneau</summary>
+            <div class="slot">
+              <label class="visually-hidden" for={`opens-${d}-2`}>{name}, seconde ouverture</label>
+              <input id={`opens-${d}-2`} name={`opens-${d}-2`} type="time" value={hour(d, 1)?.opens ?? ''} />
+              <span aria-hidden="true">–</span>
+              <label class="visually-hidden" for={`closes-${d}-2`}>{name}, seconde fermeture</label>
+              <input id={`closes-${d}-2`} name={`closes-${d}-2`} type="time" value={hour(d, 1)?.closes ?? ''} />
+            </div>
+          </details>
         </fieldset>
       ))}
       <button class="btn btn-ink" type="submit">Enregistrer les horaires</button>
@@ -131,9 +142,9 @@ const fmtDay = (d: string) => new Date(`${d}T12:00:00Z`).toLocaleDateString('fr-
 
     <form class="card" id="photo" method="post" action={action} enctype="multipart/form-data">
       <input type="hidden" name="section" value="photo" />
-      <div><h2>Tes photos</h2><p class="hint">Publiées après un rapide contrôle. JPEG, PNG, WebP ou HEIC, 8&nbsp;Mo max.</p></div>
+      <div><h2>Tes photos</h2><p class="hint">Publiées après un rapide contrôle. JPEG, PNG ou WebP, 8&nbsp;Mo max.</p></div>
       {photosPending > 0 && <p class="hint pend">{photosPending} photo{photosPending > 1 ? 's' : ''} en attente de publication.</p>}
-      <div class="field"><label for="ph">Photo</label><input id="ph" name="photo" type="file" accept="image/jpeg,image/png,image/webp,image/heic" required /></div>
+      <div class="field"><label for="ph">Photo</label><input id="ph" name="photo" type="file" accept="image/jpeg,image/png,image/webp" required /></div>
       <div class="field"><label for="credit">Crédit affiché</label><input id="credit" name="credit" maxlength="120" placeholder={cafe.name} /></div>
       <label class="check"><input type="checkbox" name="rights" required />Je détiens les droits sur cette photo et j'autorise Where's Coffee? à la publier sur la fiche.</label>
       <button class="btn btn-ink" type="submit">Envoyer la photo</button>
@@ -151,6 +162,10 @@ const fmtDay = (d: string) => new Date(`${d}T12:00:00Z`).toLocaleDateString('fr-
   .day .closed { position: absolute; top: var(--s-2); right: 0; min-height: var(--tap); align-items: center; font-size: var(--fs-sm); }
   .day .closed input { margin-top: 0; }
   .day:has(.closed input:checked) input[type='time'] { opacity: .35; }
+  .slot2 { grid-column: 1 / -1; }
+  .slot2 summary { display: flex; align-items: center; min-height: var(--tap); font-size: var(--fs-sm); font-weight: 600; text-decoration: underline; cursor: pointer; }
+  .slot { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: var(--s-2); }
+  .day:has(.closed input:checked) .slot2 { display: none; }
   .day input[type='time'] { min-width: 0; min-height: 46px !important; padding: 0 var(--s-3) !important; }
   .pair { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s-3); }
   form:has(input[name='closed']:checked) .pair { display: none; }

@@ -75,6 +75,22 @@ describe('espace propriétaire', () => {
     expect(pub?.exceptions).toEqual([{ date: '2026-12-24', closed: true, opens: null, closes: null, note: 'Réveillon' }]);
   });
 
+  it('une exception corrigée remplace celle du même jour', async () => {
+    await post('k1', { section: 'exception', date: '2027-01-01', closed: 'on' });
+    await post('k1', { section: 'exception', date: '2027-01-02', closed: 'on' });
+    await post('k1', { section: 'exception', date: '2027-01-01', opens: '10:00', closes: '16:00' });
+    expect((await getCafe(db, 'liege', 'cafe-1'))?.exceptions.map((e) => [e.date, e.closed, e.opens])).toEqual([['2027-01-01', false, '10:00'], ['2027-01-02', true, null]]);
+  });
+
+  it('horaires : deux créneaux par jour gardés, chevauchement refusé', async () => {
+    const two = [{ weekday: 0, opens: '10:00', closes: '15:00' }, { weekday: 0, opens: '17:00', closes: '19:00' }];
+    const send = (opens2: string) => post('k1', { section: 'hours', 'opens-0': '10:00', 'closes-0': '15:00', 'opens-0-2': opens2, 'closes-0-2': '19:00' });
+    await send('17:00');
+    expect((await getCafe(db, 'liege', 'cafe-1'))?.hours).toEqual(two);
+    expect((await send('14:00')).headers.get('location')).toContain('erreur=');
+    expect((await getCafe(db, 'liege', 'cafe-1'))?.hours).toEqual(two);
+  });
+
   it('horaires : remplacés, source owner ; horaires invalides refusés sans écriture', async () => {
     await post('k1', { section: 'hours', 'opens-0': '08:00', 'closes-0': '17:30', 'opens-1': '09:00', 'closes-1': '18:00', 'closed-6': 'on', 'opens-6': '10:00' });
     expect((await getCafe(db, 'liege', 'cafe-1'))?.hours).toEqual([{ weekday: 0, opens: '08:00', closes: '17:30' }, { weekday: 1, opens: '09:00', closes: '18:00' }]);

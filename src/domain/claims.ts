@@ -5,6 +5,7 @@ import { and, eq, isNotNull, isNull, lt, max } from 'drizzle-orm';
 import type { Db } from '../db/client';
 import { businessClaims, businessManagers, cafeMedia, cafes, editRequests, fieldSources, openingExceptions, openingHours, PROOF_TYPE, user } from '../db/schema';
 import { ulid } from '../lib/id';
+import { stripGps } from '../lib/strip-gps';
 import { logAudit } from './audit';
 
 export type Claim = typeof businessClaims.$inferSelect;
@@ -134,7 +135,7 @@ const DAY = /^\d{4}-\d{2}-\d{2}$/;
 export interface OwnerPatch {
   name?: string; address?: string;
   website?: string; phone?: string; instagram?: string; facebook?: string;
-  /** Remplace la semaine (un créneau par jour ; jour absent = fermé). */
+  /** Remplace la semaine (deux créneaux au plus par jour, sans chevauchement ; jour absent = fermé). */
   hours?: { weekday: number; opens: string; closes: string }[];
   exception?: { date: string; closed: boolean; opens?: string | null; closes?: string | null; note?: string | null };
   photo?: { r2Key: string; credit: string };
@@ -184,12 +185,15 @@ export async function submitOwnerEdit(db: Db, userId: string, cafeId: string, pa
   }
 
   if (patch.hours) {
-    const days = new Set<number>();
     for (const h of patch.hours) {
-      if (!Number.isInteger(h.weekday) || h.weekday < 0 || h.weekday > 6 || days.has(h.weekday) || !TIME.test(h.opens) || !TIME.test(h.closes) || h.opens === h.closes) {
-        throw new ClaimError(422, 'Horaires invalides : une heure d’ouverture et de fermeture (HH:MM) par jour.');
+      if (!Number.isInteger(h.weekday) || h.weekday < 0 || h.weekday > 6 || !TIME.test(h.opens) || !TIME.test(h.closes) || h.opens === h.closes) {
+        throw new ClaimError(422, 'Horaires invalides : une heure d’ouverture et de fermeture (HH:MM) par créneau.');
       }
-      days.add(h.weekday);
+    }
+    for (const day of Map.groupBy(patch.hours, (h) => h.weekday).values()) {
+      const [a, b, extra] = day.sort((x, y) => x.opens.localeCompare(y.opens));
+      // Seul le dernier créneau peut passer minuit (« 18:00 à 02:00 »).
+      if (extra || (b && (a.closes < a.opens || a.closes > b.opens))) throw new ClaimError(422, 'Deux créneaux par jour au plus, sans chevauchement.');
     }
     const before = await db.select({ weekday: openingHours.weekday, opens: openingHours.opens, closes: openingHours.closes }).from(openingHours).where(eq(openingHours.cafeId, cafeId));
     await db.batch([
@@ -205,7 +209,11 @@ export async function submitOwnerEdit(db: Db, userId: string, cafeId: string, pa
     if (!DAY.test(e.date) || Number.isNaN(Date.parse(e.date))) throw new ClaimError(422, 'Date invalide.');
     if (!e.closed && !(e.opens && e.closes && TIME.test(e.opens) && TIME.test(e.closes))) throw new ClaimError(422, 'Mets des horaires (HH:MM) ou coche « Fermé ».');
     const row = { id: ulid(), cafeId, date: e.date, closed: e.closed, opens: e.closed ? null : e.opens!, closes: e.closed ? null : e.closes!, note: e.note?.trim().slice(0, 140) || null, source: 'owner', createdBy: userId, status: 'approved' as const };
-    await db.insert(openingExceptions).values(row);
+    // La dernière annonce remplace celle du même jour : sinon « fermé » saisi par erreur l'emporterait toujours.
+    await db.batch([
+      db.delete(openingExceptions).where(and(eq(openingExceptions.cafeId, cafeId), eq(openingExceptions.date, e.date))),
+      db.insert(openingExceptions).values(row),
+    ]);
     await request('exception', null, JSON.stringify(row), false);
   }
 
@@ -219,7 +227,7 @@ export async function submitOwnerEdit(db: Db, userId: string, cafeId: string, pa
 /** Stocke une photo propriétaire (non publiée) sous owner/{cafeId}/{ulid}. */
 export async function storeOwnerPhoto(bucket: R2Bucket, cafeId: string, file: File, contentType: string): Promise<string> {
   const key = `owner/${cafeId}/${ulid()}`;
-  await bucket.put(key, await file.arrayBuffer(), { httpMetadata: { contentType } });
+  await bucket.put(key, stripGps(await file.arrayBuffer()), { httpMetadata: { contentType } });
   return key;
 }
 

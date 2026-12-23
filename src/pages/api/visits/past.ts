@@ -19,9 +19,6 @@ export const POST: APIRoute = async (ctx) => {
   const user = requireUser(ctx);
   if (limited(user.id)) return tooMany();
   const isJson = ctx.request.headers.get('content-type')?.includes('application/json');
-  // checkOrigin d'Astro ne couvre que les formulaires : même contrôle pour le JSON.
-  const origin = ctx.request.headers.get('origin');
-  if (isJson && origin && origin !== ctx.url.origin) return new Response('Origine refusée', { status: 403 });
 
   let items: PastVisitInput[];
   let next = '';

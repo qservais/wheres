@@ -35,12 +35,20 @@ describe('un tampon constate un passage du jour', () => {
   });
 
   it('une autre date, même avec la position du comptoir : visite notée, jamais un tampon', async () => {
-    for (const n of [-1, -2, 1]) {
+    for (const n of [-1, -2]) {
       const day = addDays(today, n);
       const r = await post({ cafeId: 'k1', visitedOn: day, ...at(1) });
       expect(r, day).toMatchObject({ confirmed: false, visit: { visitedOn: day }, ticket: { status: 'past' } });
     }
-    expect(await balance(db, 'u1')).toBe(3 * WOFFEE_RULES.declaredVisit + WOFFEE_RULES.badge); // aucun gain de tampon
+    expect(await balance(db, 'u1')).toBe(WOFFEE_RULES.declaredVisit + WOFFEE_RULES.badge); // aucun gain de tampon, et la visite notée une fois par café
+  });
+
+  it('demain : refusé, rien n’est écrit', async () => {
+    const fd = new FormData();
+    fd.set('cafeId', 'k1'); fd.set('visitedOn', addDays(today, 1));
+    const res = await postVisit(apiCtx(new Request('https://wheres.coffee/api/visits/', { method: 'POST', body: fd }), await seedUser(db, 'u1')));
+    expect(res.status).toBe(422);
+    expect(await db.select().from(s.visits)).toHaveLength(0);
   });
 
   it('café définitivement fermé : visite notée', async () => {
@@ -92,4 +100,13 @@ describe('photo remplacée', () => {
     await post({ cafeId: 'k1', visitedOn: today, note: 'sans photo' }); // la photo reste
     expect(await env.MEDIA.head(await key())).not.toBeNull();
   });
+});
+
+it('photo de visite : la position qu’elle porte n’arrive pas dans le stockage', async () => {
+  const photo = new File([JPEG, '<x exif:GPSLatitude="50,38.4N"/>'], 'p.jpg');
+  await post({ cafeId: 'k1', visitedOn: today, photo });
+  const { photoR2Key } = (await db.select({ photoR2Key: s.visits.photoR2Key }).from(s.visits).get())!;
+  const stored = await (await env.MEDIA.get(photoR2Key!))!.text();
+  expect(stored).toContain('exif:GPSLatitude');
+  expect(stored).not.toContain('50,38');
 });

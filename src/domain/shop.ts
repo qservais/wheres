@@ -25,7 +25,9 @@ export const normalizeCode = (raw: string) => {
   return c.length === 8 ? `${c.slice(0, 4)}-${c.slice(4)}` : c;
 };
 
+/** Suppose `cafes` joint : un café fermé, même pour un temps, ne vend plus de bon. */
 const isActive = (now: Date) => and(
+  eq(cafes.status, 'published'),
   eq(offers.status, 'active'),
   or(isNull(offers.startsAt), lte(offers.startsAt, now)),
   or(isNull(offers.endsAt), gt(offers.endsAt, now)),
@@ -58,7 +60,7 @@ export async function redeem(db: Db, userId: string, offerId: string, now = new 
   const done = (codeParam: number) => `EXISTS (SELECT 1 FROM redemptions WHERE id = ?1 AND code = ?${codeParam})`; // le code est propre à cet appel : faux sur un renvoi
   await d1.batch([
     d1.prepare(`INSERT INTO redemptions (id, offer_id, user_id, code, created_at)
-      SELECT ?1, o.id, ?2, ?3, ?4 FROM offers o
+      SELECT ?1, o.id, ?2, ?3, ?4 FROM offers o JOIN cafes c ON c.id = o.cafe_id AND c.status = 'published'
       WHERE o.id = ?5 AND o.status = 'active' AND o.stock > 0
         AND (o.starts_at IS NULL OR o.starts_at <= ?4) AND (o.ends_at IS NULL OR o.ends_at > ?4)
         AND (SELECT COALESCE(SUM(amount), 0) FROM woffee_ledger WHERE user_id = ?2) >= o.cost
@@ -72,7 +74,7 @@ export async function redeem(db: Db, userId: string, offerId: string, now = new 
   const bon = (await myRedemptions(db, userId)).find((r) => r.id === id && r.offerId === offerId);
   if (bon) return { id, code: bon.code, balance: await balance(db, userId), sticker: await stickerOfBon(db, userId, bon) };
   // Rien n'a été écrit : on explique pourquoi.
-  const o = await db.select({ id: offers.id, stock: offers.stock }).from(offers).where(and(eq(offers.id, offerId), isActive(now))).get();
+  const o = await db.select({ id: offers.id, stock: offers.stock }).from(offers).innerJoin(cafes, eq(cafes.id, offers.cafeId)).where(and(eq(offers.id, offerId), isActive(now))).get();
   if (!o) throw new ShopError(404, 'Offre indisponible.');
   if (o.stock <= 0) throw new ShopError(409, 'Stock épuisé.');
   throw new ShopError(422, 'Solde de woffees insuffisant.');

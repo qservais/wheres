@@ -2,6 +2,7 @@
 import { and, asc, eq, gte, inArray } from 'drizzle-orm';
 import { chunks, type Db } from '../db/client';
 import { cafeBadges, popularCafeIds, type CafeBadge } from './cafe-badges';
+import { todayInBrussels } from './secret-stickers';
 import { type CafeMenu, cafeMedia, cafes, cities, countries, fieldSources, openingExceptions, openingHours, placeLinks, visits } from '../db/schema';
 
 /** Statuts listés (guide, explore, API). Une fiche `closed` reste consultable par URL mais sort des listes. */
@@ -168,8 +169,8 @@ export async function getCafe(db: Db, citySlug: string, cafeSlug: string): Promi
     .get();
   if (!r) return null;
 
-  const today = new Date().toISOString().slice(0, 10);
   const now = new Date();
+  const today = todayInBrussels(now);
   const [photos, hours, sources, exceptions, link, popular] = await Promise.all([
     photosFor(db, [r.id]),
     db.select().from(openingHours).where(eq(openingHours.cafeId, r.id)).orderBy(asc(openingHours.weekday), asc(openingHours.opens)),

@@ -164,13 +164,15 @@ export async function createOffer(db: Db, input: OfferInput) {
   return offer;
 }
 
-/** Corrige le texte d'une offre ; ni prix, ni stock, ni dates : ils engagent les bons déjà échangés. */
-export async function updateOfferText(db: Db, id: string, text: { title?: string; description?: string }) {
-  const [from] = await db.select({ title: offers.title, description: offers.description }).from(offers).where(eq(offers.id, id));
+/** Corrige le texte d'une offre, ou l'arrête (`archived` : les bons déjà échangés restent valables) ; ni prix, ni stock, ni dates : ils engagent ces bons. */
+export async function updateOffer(db: Db, id: string, change: { title?: string; description?: string; status?: string }) {
+  const status = change.status as (typeof OFFER_STATUS)[number] | undefined;
+  if (status && !OFFER_STATUS.includes(status)) throw new OpsError(`Statut invalide : ${status} (${OFFER_STATUS.join(', ')})`);
+  const [from] = await db.select({ title: offers.title, description: offers.description, status: offers.status }).from(offers).where(eq(offers.id, id));
   if (!from) throw new OpsError(`Offre introuvable : ${id}`);
-  const to = { title: text.title?.trim() || from.title, description: text.description?.trim() || from.description };
+  const to = { title: change.title?.trim() || from.title, description: change.description?.trim() || from.description, status: status ?? from.status };
   await db.update(offers).set(to).where(eq(offers.id, id));
-  await logAudit(db, OPS_ACTOR, 'offer.update_text', 'offer', id, { from, to });
+  await logAudit(db, OPS_ACTOR, 'offer.update', 'offer', id, { from, to });
   return { id, ...to };
 }
 

@@ -20,6 +20,7 @@ import CityComplete from './CityComplete.astro';
 import VisitTicket from './VisitTicket.astro';
 import { eq } from 'drizzle-orm';
 import { cityReferenceCafeIds } from '../domain/collection';
+import { todayInBrussels } from '../domain/secret-stickers';
 import { cafeData } from '../lib/once';
 import { evaluateBadges, listUserBadges, type Progress as BadgeProgress } from '../domain/badges';
 import { cities } from '../db/schema';
@@ -48,7 +49,7 @@ const [state, mine] = await Promise.all([pre.state(), pre.visits()]);
 // Scan du QR en magasin (?scan=1) : la feuille s'ouvre d'elle-même ; sans compte, on revient ici après connexion.
 const scan = Astro.url.searchParams.get('scan') === '1';
 const login = `/fr/connexion/?next=${encodeURIComponent(scan ? `${next}?scan=1` : next)}`;
-const today = new Date().toLocaleDateString('en-CA', { timeZone: 'Europe/Brussels' });
+const today = todayInBrussels();
 const flash = Astro.url.searchParams.get('visite');
 const earned = Number(Astro.url.searchParams.get('woffees')) || 0;
 const cityDone = (Astro.url.searchParams.get('timbres') ?? '').split(',').includes(`local-legend:${city.slug}`);
@@ -365,7 +366,7 @@ const visitCount = passages(state?.visits || 1);
 
   /**
    * Photo réduite avant l'envoi (1 600 px de grand côté, JPEG) : le journal l'affiche en vignette, l'originale de plusieurs Mo
-   * n'a pas à quitter le téléphone. null : format illisible ici (HEIC hors Safari) ou aucun gain, le fichier part tel quel.
+   * n'a pas à quitter le téléphone, ni la position GPS inscrite dedans. null : format illisible ici (HEIC hors Safari), le fichier part tel quel.
    */
   async function shrinkPhoto(file: File): Promise<Blob | null> {
     const img = new Image();
@@ -379,7 +380,7 @@ const visitCount = passages(state?.visits || 1);
       ctx.fillRect(0, 0, canvas.width, canvas.height);
       ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
       const blob = await new Promise<Blob | null>((done) => canvas.toBlob(done, 'image/jpeg', 0.8));
-      return blob && blob.size < file.size ? blob : null;
+      return blob;
     } catch {
       return null;
     } finally {

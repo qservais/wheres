@@ -4,7 +4,7 @@
 import { and, count, countDistinct, eq, gte, lte } from 'drizzle-orm';
 import type { Db } from '../db/client';
 import { cafes, cities, visits, woffeeLedger } from '../db/schema';
-import { evaluateBadges } from './badges';
+import { type BadgeEvaluation, evaluateBadges } from './badges';
 import { firstAmongFriends } from './friends';
 import { nextGoal, plural } from './passport';
 import { loadQuest } from './quests';
@@ -24,20 +24,22 @@ const ordinal = (n: number) => (n === 1 ? '1er' : `${n}e`);
 /**
  * Ticket de la visite enregistrée entre `from` et `to` (début et fin de la requête qui l'a créditée).
  * lines : une par écriture du journal dans cette fenêtre, libellé et montant ; total : leur somme.
+ * known : ce que l'appelant vient de calculer pour cette visite, repris au lieu d'être recalculé.
  * visitId : la visite que le ticket accompagne (« Qu'as-tu pris ? ») ; ignorée si elle n'est pas celle du membre dans ce café.
  */
-export async function visitTicket(db: Db, userId: string, cafeId: string, from: Date, to: Date, lang: string, visitId?: string) {
+export async function visitTicket(db: Db, userId: string, cafeId: string, from: Date, to: Date, lang: string, visitId?: string,
+  known?: { ev: BadgeEvaluation; streak: Awaited<ReturnType<typeof loadStreak>>; quest: Awaited<ReturnType<typeof loadQuest>> }) {
   const at = await db.select({ cityId: cafes.cityId }).from(cafes).where(eq(cafes.id, cafeId)).get();
   const [rows, ev, here, city, streak, quest, review, visit, firstOfFriends] = await Promise.all([
     db.select({ amount: woffeeLedger.amount, reason: woffeeLedger.reason, ref: woffeeLedger.ref }).from(woffeeLedger)
       .where(and(eq(woffeeLedger.userId, userId), gte(woffeeLedger.createdAt, from), lte(woffeeLedger.createdAt, to)))
       .orderBy(woffeeLedger.createdAt),
-    evaluateBadges(db, userId, new Date(), { award: false }),
+    known?.ev ?? evaluateBadges(db, userId, new Date(), { award: false }),
     db.select({ n: count() }).from(visits).where(and(eq(visits.userId, userId), eq(visits.cafeId, cafeId))).get(),
     db.select({ n: countDistinct(visits.cafeId), name: cities.nameFr }).from(visits).innerJoin(cafes, eq(cafes.id, visits.cafeId)).innerJoin(cities, eq(cities.id, cafes.cityId))
       .where(and(eq(visits.userId, userId), eq(cafes.cityId, at?.cityId ?? ''))).groupBy(cities.id).get(),
-    loadStreak(db, userId),
-    loadQuest(db, userId),
+    known?.streak ?? loadStreak(db, userId),
+    known ? known.quest : loadQuest(db, userId),
     myReview(db, userId, cafeId),
     visitId ? db.select({ id: visits.id, drink: visits.drink }).from(visits).where(and(eq(visits.id, visitId), eq(visits.userId, userId), eq(visits.cafeId, cafeId))).get() : undefined,
     firstAmongFriends(db, userId, cafeId, from, to),

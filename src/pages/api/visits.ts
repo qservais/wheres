@@ -5,7 +5,7 @@ import { requireUser } from '../../auth/guards';
 import { getDb } from '../../db/client';
 import { evaluateBadges } from '../../domain/badges';
 import { awardCrown } from '../../domain/leaderboard';
-import { evaluateSecrets } from '../../domain/secret-stickers';
+import { evaluateSecrets, todayInBrussels } from '../../domain/secret-stickers';
 import { loadQuest } from '../../domain/quests';
 import { loadStreak } from '../../domain/streak';
 import { type TicketStatus, visitTicket } from '../../domain/ticket';
@@ -28,10 +28,9 @@ export const POST: APIRoute = async (ctx) => {
   if (!form) return new Response('Formulaire invalide', { status: 400 });
 
   const cafeId = String(form.get('cafeId') ?? '');
-  const today = new Date().toLocaleDateString('en-CA', { timeZone: 'Europe/Brussels' }); // visited_on : jour civil de Bruxelles
-  const maxDay = new Date(Date.now() + 86_400_000).toISOString().slice(0, 10); // fuseaux en avance sur UTC
+  const today = todayInBrussels();
   const visitedOn = String(form.get('visitedOn') || today);
-  if (!cafeId || !DAY.test(visitedOn) || visitedOn > maxDay || visitedOn < '2000-01-01' || Number.isNaN(Date.parse(visitedOn))) {
+  if (!cafeId || !DAY.test(visitedOn) || visitedOn > today || visitedOn < '2000-01-01' || Number.isNaN(Date.parse(visitedOn))) {
     return new Response('Date ou café invalide', { status: 422 });
   }
   const note = String(form.get('note') ?? '');
@@ -77,7 +76,7 @@ export const POST: APIRoute = async (ctx) => {
   if (ctx.request.headers.get('accept')?.includes('application/json')) {
     return Response.json({
       visit: { id: visit.id, cafeId: visit.cafeId, visitedOn: visit.visitedOn, confirmation: visit.confirmation }, newBadges: badges.newly, woffees, confirmed, secrets,
-      ticket: { status, ...(await visitTicket(db, user.id, cafeId, from, to, 'fr', visit.id)) },
+      ticket: { status, ...(await visitTicket(db, user.id, cafeId, from, to, 'fr', visit.id, { ev: badges, streak, quest })) },
     });
   }
   const next = new URL(safeNext(String(form.get('next') ?? ''), '/fr/passport/'), ctx.url);

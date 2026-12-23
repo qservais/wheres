@@ -66,7 +66,7 @@ const u = (p: string) => `/${lang}/${p}`;
     <section id="releve" aria-labelledby="releve-t" class="block">
       <h2 id="releve-t" class="sub-h">Relevé de woffees</h2>
       {releve.length === 0 ? (
-        <p class="quiet">Aucune opération. Une visite notée rapporte {WOFFEE_RULES.declaredVisit} woffees, {WOFFEE_RULES.firstConfirmedVisit} si ta présence est confirmée sur place.</p>
+        <p class="quiet">Aucune opération. Une visite notée rapporte {WOFFEE_RULES.declaredVisit} woffees (une fois par café), {WOFFEE_RULES.firstConfirmedVisit} si ta présence est confirmée sur place.</p>
       ) : (
         <table class="ledger">
           <caption class="visually-hidden">Opérations, de la plus récente à la plus ancienne</caption>

@@ -17,7 +17,7 @@ import { GET as getLikes, POST as postLike } from '../../src/pages/api/likes';
 import { POST as postProfile } from '../../src/pages/api/profile';
 import { POST as postVisit } from '../../src/pages/api/visits';
 import { POST as deleteVisitRoute } from '../../src/pages/api/visits/[id]/delete';
-import { createOffer, OpsError } from '../../scripts/ops/ops';
+import { createOffer, OpsError, updateOffer } from '../../scripts/ops/ops';
 import { apiCtx, LIEGE, NOW, seedUser, seedWorld } from '../helpers/fixtures';
 
 const at = (i: number) => ({ lat: LIEGE.lat + i * 0.001, lon: LIEGE.lon, accuracy: 10 }); // sur place au café k{i}
@@ -72,6 +72,20 @@ describe('woffees des visites', () => {
     await Promise.all([1, 2, 3].map(() => addVisit(db, 'u1', { cafeId: 'k1', visitedOn: '2026-12-01' })));
     expect(await db.select().from(s.visits)).toHaveLength(1);
     expect(await balance(db, 'u1')).toBe(R.declaredVisit);
+  });
+
+  it('une visite notée ne rapporte qu’une fois par café, même à d’autres dates ou envoyée en rafale', async () => {
+    const days = Array.from({ length: 10 }, (_, i) => `2010-01-${10 + i}`);
+    const all = await Promise.all(days.map((visitedOn) => addVisit(db, 'u1', { cafeId: 'k1', visitedOn })));
+    expect(await db.select().from(s.visits)).toHaveLength(10); // toutes au passeport
+    expect(await balance(db, 'u1')).toBe(R.declaredVisit);
+    // La visite payée supprimée : ses woffees partent, la suivante peut de nouveau rapporter, jamais deux.
+    await deleteVisit(db, 'u1', all.find((v) => v.woffees)!.id);
+    expect(await balance(db, 'u1')).toBe(0);
+    for (const visitedOn of ['2011-01-01', '2011-01-02']) await addVisit(db, 'u1', { cafeId: 'k1', visitedOn });
+    expect(await balance(db, 'u1')).toBe(R.declaredVisit);
+    // Un vrai passage garde son plein tarif.
+    expect((await addVisit(db, 'u1', { cafeId: 'k1', visitedOn: '2026-12-01', position: at(1) })).woffees).toBe(R.firstConfirmedVisit);
   });
 
   it('la suppression d’une visite annule ses woffees par une écriture inverse', async () => {
@@ -217,7 +231,7 @@ describe('ticket de tampon', () => {
     expect((await post('k1', today, 1)).ticket).toMatchObject({ lines: [], total: 0, context: ['Ton 2e café à Liège.'] });
     // Retour un autre jour, déclaré puis avec une position (qui ne vaut que pour aujourd'hui) : l'état le dit, les lignes restent celles du journal.
     const back = await post('k1', addDays(today, -1), NaN);
-    expect(back.ticket).toMatchObject({ status: 'declared', lines: [{ label: 'Visite notée', amount: R.declaredVisit }], total: R.declaredVisit, context: ['Ton 2e passage ici.'] });
+    expect(back.ticket).toMatchObject({ status: 'declared', lines: [], total: 0, context: ['Ton 2e passage ici.'] });
     expect((await post('k1', addDays(today, -2), 5)).ticket).toMatchObject({ status: 'past', context: ['Ton 3e passage ici.'] });
     expect((await post('k2', today, 5)).ticket.status).toBe('far');
     // Un avis déjà donné : plus d'invitation.
@@ -420,6 +434,22 @@ describe('profil public et classement', () => {
 describe('boutique', () => {
   const give = (userId: string, amount: number) => db.insert(s.woffeeLedger).values({ id: crypto.randomUUID(), userId, amount, reason: 'test', ref: crypto.randomUUID(), createdAt: NOW });
   const offer = (stock = 5, cost = '40') => createOffer(db, { cafe: 'k1', title: 'Un cookie', cost, stock: String(stock) });
+
+  it('café fermé ou offre arrêtée : plus rien en vente ni d’échange, le solde ne bouge pas', async () => {
+    const o = await offer();
+    await db.insert(s.woffeeLedger).values({ id: 'ferme', userId: 'u1', amount: 100, reason: 'visit', ref: 'ferme', createdAt: NOW });
+    const refused = async () => {
+      expect(await activeOffers(db)).toHaveLength(0);
+      await expect(redeem(db, 'u1', o.id)).rejects.toMatchObject({ status: 404 });
+      expect(await balance(db, 'u1')).toBe(100);
+    };
+    for (const status of ['closed', 'temp_closed'] as const) { await db.update(s.cafes).set({ status }).where(eq(s.cafes.id, 'k1')); await refused(); }
+    await db.update(s.cafes).set({ status: 'published' }).where(eq(s.cafes.id, 'k1'));
+    await updateOffer(db, o.id, { status: 'archived' });
+    await refused();
+    await updateOffer(db, o.id, { status: 'active' });
+    expect((await redeem(db, 'u1', o.id)).balance).toBe(60);
+  });
 
   it('échange : code lisible, stock − 1, écriture négative', async () => {
     const o = await offer();
