@@ -15,7 +15,7 @@ import { publishCafe, setCafeGroup, setCafeStatus } from './ops/ops';
 
 if (existsSync('.dev.vars')) throw new Error('.dev.vars existe déjà : lancer ce script dans une copie neuve du dépôt.');
 const secret = randomBytes(32).toString('hex');
-writeFileSync('.dev.vars', `BETTER_AUTH_SECRET=${secret}\nLIKE_SALT=${randomBytes(16).toString('hex')}\n`);
+writeFileSync('.dev.vars', `BETTER_AUTH_SECRET=${secret}\nLIKE_SALT=${randomBytes(16).toString('hex')}\nPUBLIC_GOOGLE_MAPS_BROWSER_KEY=fausse-cle\n`);
 
 const wrangler = (...args: string[]) => execFileSync('npx', ['wrangler', 'd1', ...args], { stdio: ['ignore', 'ignore', 'inherit'], env: { ...process.env, CI: '1', WRANGLER_HIDE_BANNER: 'true' } });
 wrangler('migrations', 'apply', 'DB', '--local');

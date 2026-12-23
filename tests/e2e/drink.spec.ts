@@ -98,7 +98,7 @@ test('journal : corriger la date d’un passage noté, date future refusée sans
   await row.getByText('Modifier', { exact: true }).click();
   await row.getByText('Supprimer ce passage').click();
   await row.getByRole('button', { name: 'Supprimer', exact: true }).click();
-  await expect(page).toHaveURL(/\/fr\/passport\/journal\/$/);
+  await expect(page).toHaveURL(JOURNAL);
   await expect(row).toHaveCount(0);
 });
 
