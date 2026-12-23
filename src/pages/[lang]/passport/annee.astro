@@ -188,6 +188,8 @@ const shareText = `Mon année ${y.year} en cafés : ${figures.slice(0, 3).map((r
 </script>
 
 <style>
+  /* L'année couvre tout l'écran : ce qu'elle recouvre sort de la tabulation et de la lecture d'écran. */
+  :global(body:has([data-year]) > :is(.skip, .site-header, .app-footer)) { display: none; }
   /* Par-dessus l'en-tête du site : chaque écran est une affiche pleine. Un aplat par écran, le papier du chiffre posé dessus. */
   .yr { position: fixed; inset: 0; z-index: 60; overflow: hidden auto; overscroll-behavior: contain; scroll-snap-type: y mandatory; background: var(--paper); }
   .scr {
