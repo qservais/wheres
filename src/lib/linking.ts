@@ -8,7 +8,6 @@ import { haversineMeters } from './geo';
 import { cityPages, type HourRow } from './themes';
 
 export interface LinkCafe { id: string; slug: string; lat: number; lon: number; tags: string[] }
-export type Envie = (typeof ENVIES)[number];
 
 /** Les `n` cafés les plus proches à vol d'oiseau (hors le café lui-même). */
 export function nearbyOf<T extends LinkCafe>(cafe: LinkCafe, all: T[], n = 3) {

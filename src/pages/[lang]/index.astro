@@ -141,7 +141,7 @@ const shownCities = cities.filter((c) => count(c.slug) > 0);
         <a href={cityHref} class="btn see-all">Tout voir<Icon name="chevron-right" size={20} /></a>
       </div>
       <ul class="grid" role="list">
-        {grid.map((c, i) => <li><CafeCard cafe={c} href={`/${lang}/${c.countrySlug}/${c.citySlug}/${c.slug}/`} variant="rail" eager={i < 2} /></li>)}
+        {grid.map((c, i) => <li><CafeCard cafe={c} href={`/${lang}/${c.countrySlug}/${c.citySlug}/${c.slug}/`} variant="rail" /></li>)}
       </ul>
     </section>
   )}
