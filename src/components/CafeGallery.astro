@@ -99,8 +99,18 @@ const many = photos.length > 1;
       lb.showModal();
     }));
     lb.addEventListener('close', () => { if (n > 1) goStrip(at); (n > 1 ? g.querySelector<HTMLElement>(`[data-open="${at}"]`) : opener)?.focus({ preventScroll: true }); });
-    lb.querySelector('[data-lb-close]')!.addEventListener('click', () => lb.close());
-    lb.addEventListener('click', (e) => { if (e.target === lb) lb.close(); }); // clic sur le fond
+    // Fermeture : l'aplat encre redescend (l'inverse de l'ouverture, .lb[open]) avant close(). Bouton, fond et Échap passent tous par ici.
+    let leaving = false;
+    const shut = () => {
+      if (still.matches) return lb.close();
+      if (leaving) return;
+      leaving = true;
+      const out = lb.animate({ clipPath: ['inset(0)', 'inset(100% 0 0 0)'] }, { duration: 200, easing: getComputedStyle(lb).getPropertyValue('--ease-out') || 'ease-out', fill: 'forwards' });
+      out.finished.then(() => { lb.close(); out.cancel(); leaving = false; });
+    };
+    lb.querySelector('[data-lb-close]')!.addEventListener('click', shut);
+    lb.addEventListener('click', (e) => { if (e.target === lb) shut(); }); // clic sur le fond
+    lb.addEventListener('cancel', (e) => { e.preventDefault(); shut(); }); // Échap
     lb.querySelectorAll<HTMLButtonElement>('[data-lb-step]').forEach((b) => b.addEventListener('click', () => show(at + Number(b.dataset.lbStep), Number(b.dataset.lbStep))));
     thumbs.forEach((t) => t.addEventListener('click', () => show(Number(t.dataset.lbGo), Math.sign(Number(t.dataset.lbGo) - at))));
     lb.addEventListener('keydown', (e) => {
@@ -154,8 +164,9 @@ const many = photos.length > 1;
   .count { min-width: 3ch; text-align: center; font: 700 var(--fs-xs)/1 var(--font-ui); font-variant-numeric: tabular-nums; color: var(--ink); }
 
   .lb { width: 100vw; height: 100dvh; max-width: none; max-height: none; margin: 0; padding: 0; border: 0; background: var(--ink); color: var(--paper); overflow: hidden; }
-  .lb[open] { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; }
-  .lb::backdrop { background: var(--ink); }
+  /* Ouverture dans le langage de l'intro : l'aplat encre monte du bas, bord net, la page reste visible au-dessus tant qu'il n'est pas arrivé. */
+  .lb[open] { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; animation: unveil-up .28s var(--ease-out); }
+  .lb::backdrop { background: none; }
   .lb-top { display: flex; justify-content: space-between; align-items: center; padding: calc(var(--s-2) + env(safe-area-inset-top)) var(--s-3) var(--s-2); }
   .lb-count { font: 700 var(--fs-sm)/1 var(--font-ui); font-variant-numeric: tabular-nums; }
   .lb-close { margin-left: auto; }

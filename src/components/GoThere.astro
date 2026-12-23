@@ -1,6 +1,6 @@
 ---
-// « Y aller » : un menu (popover natif) vers l'app d'itinéraire de son choix. Que des liens, aucune clé, rien de stocké.
-// Le popover se ferme seul avec Échap ou un toucher à l'extérieur ; le script ajoute le retour arrière.
+// « Y aller » : une feuille du bas (popover natif) vers l'app d'itinéraire de son choix. Que des liens, aucune clé, rien de stocké.
+// Elle se ferme avec « Fermer », Échap ou un toucher à l'extérieur ; le script ajoute le retour arrière.
 import { directionsLinks } from '../lib/directions';
 import Icon from './Icon.astro';
 // id facultatif : une autre commande (ligne « Itinéraire » de la fiche) peut ouvrir le même menu.
@@ -9,28 +9,35 @@ const { lat, lon, name, id = `go-${crypto.randomUUID().slice(0, 8)}` } = Astro.p
 ---
 <div class="go-there">
   <button type="button" class="go-there-btn" popovertarget={id}><Icon name="route" size={20} />Y aller</button>
-  <div class="go-there-menu" id={id} popover role="dialog" aria-label={`Itinéraire vers ${name}`}>
+  <div class="go-there-menu sheet" id={id} popover role="dialog" aria-label={`Itinéraire vers ${name}`}>
     <p class="go-there-title">Y aller avec…</p>
     <ul role="list">
       {directionsLinks(lat, lon, name).map((l) => (
         <li><a href={l.href} target="_blank" rel="noopener" data-app={l.app}>{l.label}</a></li>
       ))}
     </ul>
+    <button type="button" class="btn btn-ghost" popovertarget={id} popovertargetaction="hide">Fermer</button>
   </div>
 </div>
 
 <style is:global>
-  .go-there-btn { display: inline-flex; align-items: center; gap: .4em; min-height: 44px; padding: 0 var(--s-4, 1rem); border: 2px solid var(--cobalt); border-radius: 999px; background: transparent; color: var(--cobalt); font: 700 var(--fs-sm, .875rem)/1 var(--font-ui, sans-serif); cursor: pointer; }
-  .go-there-btn:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
-  /* Feuille en bas d'écran : à portée de pouce sur mobile. */
-  .go-there-menu { position: fixed; inset: auto 0 0 0; width: min(100%, 480px); margin: 0 auto; padding: var(--s-4, 1rem) var(--s-4, 1rem) calc(var(--s-4, 1rem) + env(safe-area-inset-bottom)); border: 2px solid var(--cobalt); border-bottom: 0; border-radius: 16px 16px 0 0; background: var(--paper-hi); color: var(--cobalt); opacity: 1; transition: opacity .15s, display .15s allow-discrete, overlay .15s allow-discrete; }
-  @starting-style { .go-there-menu:popover-open { opacity: 0; } }
-  .go-there-menu:not(:popover-open) { opacity: 0; }
-  .go-there-menu::backdrop { background: color-mix(in oklab, var(--cobalt) 25%, transparent); }
-  .go-there-title { margin: 0 0 var(--s-2, .5rem); font: 700 var(--fs-sm, .875rem)/1.2 var(--font-ui, sans-serif); }
-  .go-there-menu ul { display: grid; gap: var(--s-2, .5rem); margin: 0; padding: 0; list-style: none; }
-  .go-there-menu a { display: flex; align-items: center; min-height: 48px; padding: 0 var(--s-4, 1rem); border: 1.5px solid var(--cobalt); border-radius: 12px; color: var(--cobalt); font-weight: 700; text-decoration: none; }
-  .go-there-menu a:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+  .go-there-btn { display: inline-flex; align-items: center; gap: .4em; min-height: var(--tap); padding: 0 var(--s-4); border: var(--rule); background: transparent; color: var(--ink); font: 700 var(--fs-sm)/1 var(--font-ui); white-space: nowrap; cursor: pointer; }
+  /* Feuille du bas, mêmes mesures que la feuille de visite (CafeActions) ; la montée, la sortie et le fond estompé viennent de [popover].sheet (tokens.css). */
+  .go-there-menu {
+    position: fixed; inset: auto 0 0 0; margin: 0 auto; width: min(100%, 34rem); border: var(--rule); border-bottom: 0;
+    padding: var(--s-4) var(--gutter) calc(var(--s-5) + env(safe-area-inset-bottom)); background: var(--paper); color: var(--ink); gap: var(--s-3);
+  }
+  .go-there-menu:popover-open { display: grid; }
+  .go-there-title { margin: 0; font: 700 var(--fs-sm)/1.2 var(--font-ui); }
+  .go-there-menu ul { display: grid; gap: var(--s-2); margin: 0; padding: 0; list-style: none; }
+  .go-there-menu a { display: flex; align-items: center; min-height: 48px; padding: 0 var(--s-4); border: var(--rule); color: var(--ink); font-weight: 700; text-decoration: none; }
+  .go-there-menu .btn { justify-self: start; }
+  /* Sortie dans WebKit (voir le script) : une copie de la feuille redescend, le fond s'éclaircit avec elle. */
+  .go-there-menu.leaving { display: grid; z-index: 100; animation: go-there-out .2s cubic-bezier(0.2, 0, 0, 1) both; }
+  @keyframes go-there-out {
+    from { box-shadow: 0 0 0 100vmax color-mix(in srgb, var(--espresso) 42%, transparent); }
+    to { translate: 0 100%; box-shadow: 0 0 0 100vmax transparent; }
+  }
 </style>
 
 <script>
@@ -44,11 +51,24 @@ const { lat, lon, name, id = `go-${crypto.randomUUID().slice(0, 8)}` } = Astro.p
     if ((e as ToggleEvent).newState === 'open') {
       const push = () => history.pushState({ goThere: true }, '');
       if (selfBack) afterBack = () => { if (menu.matches(':popover-open')) push(); }; else push();
-    } else if (history.state?.goThere && !selfBack) {
-      selfBack = true;
-      history.back();
+    } else {
+      leave(menu);
+      if (history.state?.goThere && !selfBack) {
+        selfBack = true;
+        history.back();
+      }
     }
   }, true);
+  // Sans la propriété `overlay` (WebKit), un popover quitte l'écran d'un coup : la sortie de [popover].sheet ne se joue pas.
+  // Une copie inerte de la feuille prend sa place à l'instant de la fermeture et redescend (.leaving).
+  function leave(menu: HTMLElement) {
+    if (CSS.supports('overlay: auto') || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const ghost = menu.cloneNode(true) as HTMLElement;
+    ghost.removeAttribute('popover'); ghost.removeAttribute('id');
+    ghost.inert = true; ghost.classList.add('leaving');
+    ghost.addEventListener('animationend', () => ghost.remove());
+    document.body.appendChild(ghost);
+  }
   addEventListener('popstate', () => {
     if (selfBack) { selfBack = false; afterBack?.(); afterBack = null; return; }
     document.querySelectorAll<HTMLElement>('.go-there-menu:popover-open').forEach((m) => m.hidePopover());
