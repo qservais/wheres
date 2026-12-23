@@ -52,6 +52,12 @@ Faisable, pas fait. 100 zones au lieu de 20, et notre code tourne au moment du p
 | Passage réel près d'un café, app fermée | | **À faire** |
 | Batterie sur 3 jours | | **À faire** |
 
+Essai dans le simulateur (iPhone 18 Pro, iOS 27.3, 24/12/2026), avec le code natif de l'app et une page de banc à la place du site :
+
+- Autorisations demandées dans l'ordre, 10 zones gardées par iOS, 0 refusée, le café qui complète un quartier en tête.
+- Notification de test reçue écran verrouillé et app fermée ; « Ouvrir » démarre l'app et lui transmet le lien.
+- **Passage devant un café : non prouvé.** Aucune notification en simulant le trajet. Une app témoin de quarante lignes, sans notre code, reçoit `kCLErrorDomain 5` (surveillance de zone impossible) au même endroit : ce simulateur ne sait pas tester ce point. Seul un vrai iPhone le peut.
+
 Essai réel :
 1. Moi, Paramètres : activer « Arrête-toi pour un café ». Le diagnostic doit lister des cafés.
 2. « Tester mes notifications », verrouiller, attendre 10 secondes, toucher : la fiche du café s'ouvre.
