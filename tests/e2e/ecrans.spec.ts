@@ -4,11 +4,11 @@ import { expect, test } from '@playwright/test';
 // ils s'affichent, ne débordent pas en largeur, ne sautent pas et ne lèvent aucune erreur. Le détail de chaque écran a son propre fichier.
 const PAGES = ['', 'explore/', 'carte/', 'belgique/liege/', 'belgique/liege/8grams-store/', 'boutique/', 'classement/', 'passport/', 'profil/', 'methode/'];
 
-// Connecté quand la session locale existe. Posée requête par requête, vers notre serveur seulement : WebKit n'envoie pas un cookie « Secure » en http.
+// Connecté quand la session locale existe. En en-tête et non en cookie : WebKit n'envoie pas un cookie « Secure » en http.
+// Cet en-tête partirait aussi vers les autres sites (tuiles de la carte) : ici, ils sont coupés.
 const cookie = process.env.PASSPORT_COOKIE;
-test.beforeEach(async ({ page, baseURL }) => {
-  if (cookie) await page.route(`${baseURL}/**`, (r) => r.continue({ headers: { ...r.request().headers(), cookie: `__Secure-better-auth.session_token=${cookie}` } }));
-});
+if (cookie) test.use({ extraHTTPHeaders: { cookie: `__Secure-better-auth.session_token=${cookie}` } });
+test.beforeEach(({ page, baseURL }) => page.route((u) => u.protocol.startsWith('http') && u.origin !== new URL(baseURL!).origin, (r) => r.abort()));
 
 for (const p of PAGES) {
   test(`/fr/${p}`, async ({ page }) => {
