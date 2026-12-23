@@ -35,7 +35,7 @@ test('combobox : focus ouvre villes et quartiers, flèches, Entrée, Échap', as
   await expect(page.locator('#ex-q-list')).toBeHidden();
   const n = await visible(page).count();
   expect(n).toBeGreaterThan(0);
-  expect(n).toBeLessThan(35);
+  expect(n).toBeLessThan(34);
 });
 
 test('accents ignorés, choisir un café ouvre sa fiche', async ({ page }) => {
@@ -66,7 +66,7 @@ test('aucun résultat puis effacement par la croix', async ({ page }) => {
   await clear.click();
   await expect(q).toHaveValue('');
   await expect(clear).toBeHidden();
-  await expect(visible(page)).toHaveCount(35);
+  await expect(visible(page)).toHaveCount(34);
   await expect(page).not.toHaveURL(/q=/);
 });
 
@@ -75,7 +75,7 @@ test('« Effacer les filtres » de l’état vide vide aussi la recherche', asyn
   await expect(page.locator('[data-empty]')).toBeVisible();
   await page.locator('[data-empty] [data-clear-all]').click();
   await expect(box(page)).toHaveValue('');
-  await expect(visible(page)).toHaveCount(35);
+  await expect(visible(page)).toHaveCount(34);
 });
 
 test('carte : la recherche ne recadre pas et ferme le clavier', async ({ page }) => {
@@ -91,7 +91,7 @@ test('carte : la recherche ne recadre pas et ferme le clavier', async ({ page })
   await q.press('Enter');
   await expect(q).not.toBeFocused();
   await expect(page).toHaveURL(/q=cathedrale/);
-  await expect(page.locator('[data-ribbon] > li:not([hidden])')).not.toHaveCount(38);
+  await expect(page.locator('[data-ribbon] > li:not([hidden])')).not.toHaveCount(37);
   const b = await view();
   expect(Math.abs(a.z - b.z)).toBeLessThan(0.01);
   expect(Math.abs(a.lng - b.lng) + Math.abs(a.lat - b.lat)).toBeLessThan(0.0001);

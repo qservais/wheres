@@ -1,4 +1,5 @@
 ---
+import { SPRITE } from '../lib/sprite';
 // Icônes fonctionnelles du kit de marque : sprite /brand/icons/sprite.svg (ids wc-*), grille 24, trait 1,8, currentColor.
 // `name` accepte un id du kit (sans le préfixe wc-) ou un ancien nom maison, ramené à son équivalent ci-dessous.
 export const KIT_ICONS = [
@@ -46,4 +47,4 @@ interface Props {
 const { name, size = 24, label, class: cls } = Astro.props;
 const id = (LEGACY_ICONS as Record<string, KitIcon>)[name] ?? name;
 ---
-<svg class:list={['icon', cls]} width={size} height={size} focusable="false" role={label ? 'img' : undefined} aria-label={label} aria-hidden={label ? undefined : 'true'}><use href={`/brand/icons/sprite.svg#wc-${id}`} /></svg>
+<svg class:list={['icon', cls]} width={size} height={size} focusable="false" role={label ? 'img' : undefined} aria-label={label} aria-hidden={label ? undefined : 'true'}><use href={`${SPRITE}#wc-${id}`} /></svg>

@@ -6,5 +6,7 @@ declare namespace App {
     sessionStart?: Date;
     /** Lectures déjà lancées pour cette requête (src/lib/once.ts). */
     once?: Map<string, Promise<unknown>>;
+    /** La page a quelque chose à annoncer une seule fois : jamais préparée d'avance (src/scripts/tab-ahead.ts). */
+    live?: boolean;
   }
 }

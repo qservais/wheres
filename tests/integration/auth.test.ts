@@ -198,6 +198,22 @@ describe('session (middleware)', () => {
     expect(await expiry('ancien@example.com')).toBeGreaterThan(Date.now() + 29 * DAY);
   });
 
+  it('onglet préparé d’avance : gardé cinq minutes pour ce cookie, sauf page à annonce unique ; une action change wc_rev', async () => {
+    const cookie = await signIn('avance@example.com', '10.0.1.9');
+    const call = (path: string, init: RequestInit = {}, live = false) => onRequest({
+      url: new URL(ORIGIN + path), request: new Request(ORIGIN + path, { ...init, headers: { cookie, ...init.headers } }), locals: { live } as App.Locals, cookies: { get: () => undefined, set: () => {} },
+    } as never, async () => new Response('ok', { headers: { 'cache-control': PUBLIC } })) as Promise<Response>;
+    const ahead = { headers: { 'x-wc-ahead': '1' } };
+    const tab = await call('/fr/explore/', ahead);
+    expect([tab.headers.get('cache-control'), tab.headers.get('vary')]).toEqual(['private, max-age=300', 'Cookie']);
+    expect((await call('/fr/passport/', ahead, true)).headers.get('cache-control')).toBe('private, no-store');
+    expect((await call('/fr/passport/journal/', ahead)).headers.get('cache-control')).toBe('private, no-store');
+    expect((await call('/fr/explore/')).headers.get('cache-control')).toBe('private, no-store');
+    const post = await call('/api/likes/', { method: 'POST' });
+    expect(post.headers.getSetCookie().some((c) => c.startsWith('wc_rev=') && c.includes('Max-Age=300'))).toBe(true);
+    expect(post.headers.get('cache-control')).toBe('private, no-store');
+  });
+
   it('cookie périmé : effacé, réponse privée, membre traité comme invité', async () => {
     const cookie = await signIn('parti@example.com', '10.0.1.4');
     await env.DB.prepare("DELETE FROM session WHERE user_id = (SELECT id FROM user WHERE email = 'parti@example.com')").run();

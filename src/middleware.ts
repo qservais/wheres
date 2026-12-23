@@ -4,6 +4,7 @@ import { getAuth } from './auth/auth';
 import { HttpError, requireRole } from './auth/guards';
 import { getDb } from './db/client';
 import { headerData } from './lib/once';
+import { AHEAD } from './scripts/tab-ahead';
 import { evaluateSecrets, recordActivityDay, todayInBrussels } from './domain/secret-stickers';
 
 export const onRequest: MiddlewareHandler = async (ctx, next) => {
@@ -58,6 +59,13 @@ export const onRequest: MiddlewareHandler = async (ctx, next) => {
     // Une réponse qui pose un cookie ne va jamais dans un cache partagé.
     // Une réponse déjà « private » garde sa consigne (photo du journal : private, no-cache).
     if ((ctx.locals.user || res.headers.has('set-cookie')) && !res.headers.get('cache-control')?.startsWith('private')) res.headers.set('cache-control', 'private, no-store');
+    // Une action réussie périme les onglets préparés d'avance (src/scripts/tab-ahead.ts) : ils ne valent que pour le cookie qui les a demandés. Il vit autant qu'eux, même si l'app est fermée entre-temps.
+    if (!['GET', 'HEAD', 'OPTIONS'].includes(ctx.request.method) && res.status < 400) res.headers.append('set-cookie', `wc_rev=${Date.now().toString(36)}; Path=/; Max-Age=300; HttpOnly; SameSite=Lax${ctx.url.protocol === 'https:' ? '; Secure' : ''}`);
+    // Onglet demandé d'avance : gardé cinq minutes par ce navigateur seulement. Le passeport qui a un sticker à attribuer s'y refuse (locals.live).
+    else if (ctx.request.headers.has(AHEAD) && /^\/[a-z]{2}\/(explore|carte|passport|profil)\/$/.test(path) && res.status === 200 && !res.headers.has('set-cookie') && !ctx.locals.live) {
+      res.headers.set('cache-control', 'private, max-age=300');
+      res.headers.append('vary', 'Cookie');
+    }
     return res;
   } catch (e) {
     if (e instanceof HttpError) return relay(e.response);
