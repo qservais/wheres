@@ -35,6 +35,9 @@ export const onRequest = defineMiddleware(async (ctx, next) => {
     // En-tête d'un membre (solde, secrets non vus) : lu pendant que la page prépare le reste, plus après.
     if (ctx.locals.user && ctx.request.method === 'GET' && !path.startsWith('/api/') && req.get('accept')?.includes('text/html')) headerData(ctx.locals);
     const res = await next();
+    // public/_headers ne couvre que les fichiers statiques : les réponses du Worker portent ici les mêmes en-têtes de sécurité.
+    res.headers.set('x-content-type-options', 'nosniff');
+    res.headers.set('referrer-policy', 'strict-origin-when-cross-origin');
     // Les photos (/media/) sont publiques et identiques pour tous : elles gardent leur cache long, même connecté.
     if (ctx.locals.user) res.headers.set('cache-control', 'private, no-store');
     return res;

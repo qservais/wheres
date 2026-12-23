@@ -78,7 +78,7 @@ const cited = edito ? specs.find((s) => { const k = s.toLocaleLowerCase('fr'); r
   title={cafeTitle(cafe.name, cafe.tags, city.nameFr)}
   description={description}
   canonical={canonical}
-  ogImage={cafe.photo ? photoUrl(cafe.photo) : undefined}
+  ogImage={cafe.photo ? { src: photoUrl(cafe.photo), alt: cafe.photo.alt } : undefined}
   tabbar={false}
   jsonLd={[
     jsonLdCafe({ ...cafe, path, image: cafe.photo ? photoUrl(cafe.photo) : null, guide: { title: `Les meilleurs cafés de ${city.nameFr}`, path: cityPath } }),

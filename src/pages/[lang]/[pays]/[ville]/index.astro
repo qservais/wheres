@@ -77,9 +77,10 @@ const remaining = progress ? progress.total - progress.visited : 0;
 const RUBRIQUES = { cards: RubriqueCards, list: RubriqueList, carousel: RubriqueCarousel, stickers: RubriqueStickers };
 const seen = (list: { id: string }[]) => list.filter((c) => visited.has(c.id)).length;
 // Cartes illustrées originales (kit) : une ville sans la sienne garde le visuel neutre, jamais celle d'une autre ville.
-const CITY_MAPS: Record<string, { src: string; alt: string }> = {
+const CITY_MAPS: Record<string, { src: string; og?: string; alt: string }> = {
   liege: {
     src: '/brand/maps/liege-landscape.svg',
+    og: '/brand/maps/liege-og.png', // la même carte en PNG 1200 × 630 (scripts/brand-png.mjs), pour l'aperçu d'un lien partagé
     alt: 'Carte illustrée de Liège : la Meuse, la Dérivation et l’Ourthe, le Centre et le Perron, Hors-Château, Outremeuse, les Guillemins, la Boverie et le Longdoz. Plan non à l’échelle, repères stylisés, sans les cafés.',
   },
 };
@@ -100,7 +101,7 @@ const plural = (n: number, w: string) => `${n} ${w}${n > 1 ? 's' : ''}`;
   title={`Cafés et coffee shops à ${city.nameFr} : les ${cafes.length} meilleures adresses (${year})`}
   description={description}
   canonical={canonical}
-  ogImage={cover?.photo ? photoUrl(cover.photo) : undefined}
+  ogImage={cityMap?.og ? { src: cityMap.og, alt: cityMap.alt, width: 1200, height: 630 } : cover?.photo ? { src: photoUrl(cover.photo), alt: cover.photo.alt } : undefined}
   jsonLd={[
     jsonLdArticle({ title, description, path: cityPath, author, published: new Date(PUBLISHED[city.slug] ?? city.updatedAt), modified, image: cover?.photo ? photoUrl(cover.photo) : null }),
     jsonLdBreadcrumb([{ name: 'Accueil', path: `/${lang}/` }, { name: title, path: cityPath }]),
