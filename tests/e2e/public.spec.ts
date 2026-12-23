@@ -260,6 +260,12 @@ test.describe('pages publiques', () => {
     expect((await request.get('/nl/belgique/liege/cafes/brunch/')).status()).toBe(404);
   });
 
+  test('fichier /_astro/ d’une ancienne version : 404 nu, pas le rendu de la page 404', async ({ request }) => {
+    const res = await request.get('/_astro/ancien.B4sh3d.js');
+    expect(res.status()).toBe(404);
+    expect(await res.text()).toBe('');
+  });
+
   test('404 pour une fiche inconnue', async ({ page }) => {
     const res = await page.goto('/fr/belgique/liege/nexiste-pas/');
     expect(res?.status()).toBe(404);

@@ -41,7 +41,6 @@ test.describe('Barre de navigation', () => {
     const isExcluded = (href: string) => page.evaluate((h) => {
       const [rule] = JSON.parse(document.querySelector('script[type=speculationrules]')!.textContent!).prerender;
       const patterns: string[] = rule.where.and.flatMap((c: { not?: { href_matches?: string } }) => c.not?.href_matches ?? []);
-      // @ts-expect-error URLPattern : présent dans Chromium, pas encore dans les types du DOM
       return patterns.some((p) => new URLPattern(p, location.href).test(new URL(h, location.href)));
     }, href);
     expect(await isExcluded('/fr/passport/')).toBe(true);
