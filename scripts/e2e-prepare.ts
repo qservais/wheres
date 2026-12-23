@@ -1,0 +1,47 @@
+// Environnement neuf pour les tests de navigateur (CI, ou copie locale jetable) : secrets tirés au hasard, base locale migrée et remplie par
+// le guide, photos de remplacement, deux membres fictifs déjà connectés. N'écrit que dans .dev.vars et .wrangler/ de CE dossier ; aucune
+// donnée de production, aucun e-mail. Refuse de tourner si .dev.vars existe : ce serait un vrai poste de travail.
+//   npx tsx scripts/e2e-prepare.ts      # PASSPORT_COOKIE=… et REVEAL_COOKIE=… vont dans $GITHUB_ENV, sinon dans .wrangler/e2e.env
+import { execFileSync } from 'node:child_process';
+import { createHmac, randomBytes } from 'node:crypto';
+import { appendFileSync, existsSync, writeFileSync } from 'node:fs';
+import sharp from 'sharp';
+import { getPlatformProxy } from 'wrangler';
+import { getDb } from '../src/db/client';
+import { cafeMedia, cafes, session, user, visits } from '../src/db/schema';
+import { ogKey, PHOTO_WIDTHS, variantKey } from '../src/domain/cafes';
+
+if (existsSync('.dev.vars')) throw new Error('.dev.vars existe déjà : lancer ce script dans une copie neuve du dépôt.');
+const secret = randomBytes(32).toString('hex');
+writeFileSync('.dev.vars', `BETTER_AUTH_SECRET=${secret}\nLIKE_SALT=${randomBytes(16).toString('hex')}\n`);
+
+const wrangler = (...args: string[]) => execFileSync('npx', ['wrangler', 'd1', ...args], { stdio: ['ignore', 'ignore', 'inherit'], env: { ...process.env, CI: '1', WRANGLER_HIDE_BANNER: 'true' } });
+wrangler('migrations', 'apply', 'DB', '--local');
+wrangler('execute', 'DB', '--local', '--file', 'migrations/seed/liege.sql');
+
+const { env, dispose } = await getPlatformProxy<Env>();
+const db = getDb(env);
+const now = new Date(), day = (n: number) => new Date(+now - n * 86_400_000).toISOString().slice(0, 10);
+
+// Photos : un aplat aux bonnes dimensions sous chaque clé, pour que les pages aient de vraies images à charger.
+const flat = (width: number, height: number) => sharp({ create: { width, height, channels: 3, background: '#d9c7a8' } });
+type Fake = [name: (k: string) => string, body: Buffer, contentType: string];
+const files: Fake[] = [
+  [(k) => k, await flat(1080, 1350).webp().toBuffer(), 'image/webp'],
+  ...await Promise.all(PHOTO_WIDTHS.map(async (w): Promise<Fake> => [(k) => variantKey(k, w), await flat(w, Math.round(w * 1.25)).webp().toBuffer(), 'image/webp'])),
+  [ogKey, await flat(1200, 630).jpeg().toBuffer(), 'image/jpeg'],
+];
+for (const { key } of await db.select({ key: cafeMedia.r2Key }).from(cafeMedia)) {
+  for (const [name, body, contentType] of files) await env.MEDIA.put(name(key), body, { httpMetadata: { contentType } });
+}
+
+// Deux membres : le premier a plus de 30 passages (journal en plusieurs tranches), le second un seul.
+const open = await db.select({ id: cafes.id }).from(cafes).orderBy(cafes.slug);
+for (const [id, name, count] of [['e2e-un', 'PASSPORT_COOKIE', 36], ['e2e-deux', 'REVEAL_COOKIE', 1]] as const) {
+  await db.insert(user).values({ id, name: '', email: `${id}@example.test`, emailVerified: true, createdAt: now, updatedAt: now });
+  for (let i = 0; i < count; i++) await db.insert(visits).values({ id: `${id}-${i}`, userId: id, cafeId: open[i % 12].id, visitedOn: day(i * 2 + 1), confirmation: 'declared', createdAt: now });
+  const token = randomBytes(24).toString('hex');
+  await db.insert(session).values({ id: `${id}-s`, token, userId: id, expiresAt: new Date(+now + 864e5), createdAt: now, updatedAt: now });
+  appendFileSync(process.env.GITHUB_ENV ?? '.wrangler/e2e.env', `${name}=${encodeURIComponent(`${token}.${createHmac('sha256', secret).update(token).digest('base64')}`)}\n`);
+}
+await dispose();

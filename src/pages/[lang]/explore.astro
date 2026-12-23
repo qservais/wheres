@@ -222,7 +222,7 @@ const mapHref = (() => { const u = new URLSearchParams(); for (const t of tags) 
   sort.addEventListener('change', () => {
     if (sort.value === 'near') return near();
     const tri = sorted = sort.value;
-    list.append(...[...items].sort((a, b) => (tri ? Number(b.dataset[tri]) - Number(a.dataset[tri]) : 0) || Number(a.dataset.az) - Number(b.dataset.az)));
+    (list as unknown as { append(...li: Element[]): void }).append(...[...items].sort((a, b) => (tri ? Number(b.dataset[tri]) - Number(a.dataset[tri]) : 0) || Number(a.dataset.az) - Number(b.dataset.az)));
     items.forEach((li) => li.querySelector('[data-distance]')?.setAttribute('hidden', ''));
     nearLabel.textContent = 'Autour de moi';
     hint.hidden = true;

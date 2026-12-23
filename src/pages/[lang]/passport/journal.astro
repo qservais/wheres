@@ -182,13 +182,15 @@ const cafeHref = (v: { countrySlug: string; citySlug: string; cafeSlug: string }
     // HTMLSelectElement entre en conflit avec les types Workers du projet : on ne lit que value.
     const sel = (k: string) => form.querySelector<HTMLElement>(`select[name=${k}]`) as HTMLElement & { value: string };
     const root = document.querySelector<HTMLElement>('#journal')!;
-    const at = <T extends HTMLElement>(doc: ParentNode, k: string) => doc.querySelector<T>(`[data-${k}]`);
+    /** Mêmes méthodes, au type du navigateur (les types Workers du projet leur en donnent un autre). */
+    const dom = (e: HTMLElement) => e as unknown as Record<'after' | 'append' | 'replaceChildren', (...nodes: Node[]) => void>;
+    const at = <T extends HTMLElement>(doc: Document | HTMLElement, k: string) => doc.querySelector<T>(`[data-${k}]`);
     form.querySelector<HTMLElement>('[data-jsubmit]')!.hidden = true;
     const read = async (url: URL) => {
       const res = await fetch(url, { headers: { accept: 'text/html' } }).catch(() => null);
       return res?.ok && !res.redirected ? new DOMParser().parseFromString(await res.text(), 'text/html') : null;
     };
-    const setMore = (doc: ParentNode) => { at(root, 'jmore')?.remove(); const m = at(doc, 'jmore'); if (m) at(root, 'jlist')!.after(document.adoptNode(m)); };
+    const setMore = (doc: Document) => { at(root, 'jmore')?.remove(); const m = at(doc, 'jmore'); if (m) dom(at(root, 'jlist')!).after(document.adoptNode(m)); };
     let turn = 0;
     /** Nouveaux filtres : la liste, le compte et « Voir plus » viennent de la page filtrée. */
     const apply = async () => {
@@ -200,7 +202,7 @@ const cafeHref = (v: { countrySlug: string; citySlug: string; cafeSlug: string }
       if (mine !== turn) return; // un autre filtre est parti depuis
       root.removeAttribute('aria-busy');
       if (!doc || !at(doc, 'jlist')) return location.assign(url);
-      at(root, 'jlist')!.replaceChildren(...document.adoptNode(at(doc, 'jlist')!).childNodes);
+      dom(at(root, 'jlist')!).replaceChildren(...document.adoptNode(at(doc, 'jlist')!).childNodes);
       setMore(doc);
       at(root, 'jcount')!.textContent = at(doc, 'jcount')!.textContent;
       for (const k of ['jempty', 'jclear']) at(root, k)!.hidden = at(doc, k)!.hidden;
@@ -225,10 +227,10 @@ const cafeHref = (v: { countrySlug: string; citySlug: string; cafeSlug: string }
       const open = list.querySelector<HTMLElement>('.month:last-child'), head = fresh.querySelector<HTMLElement>('.month');
       // Un mois coupé en deux se recolle : ses passages rejoignent la section déjà là.
       if (open && head && open.getAttribute('aria-labelledby') === head.getAttribute('aria-labelledby')) {
-        open.querySelector('.visits')!.append(...document.adoptNode(head.querySelector('.visits')!).childNodes);
+        dom(open.querySelector<HTMLElement>('.visits')!).append(...document.adoptNode(head.querySelector('.visits')!).childNodes);
         head.remove();
       }
-      list.append(...document.adoptNode(fresh).childNodes);
+      dom(list).append(...document.adoptNode(fresh).childNodes);
       setMore(doc);
       long.hash = '';
       history.replaceState(history.state, '', long);
