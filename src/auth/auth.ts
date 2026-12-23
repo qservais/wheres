@@ -97,7 +97,7 @@ function build(env: AuthEnv, baseURL: string) {
         storeToken: 'hashed', // une fuite de la base ne donne pas de lien valide
         sendMagicLink: async ({ email, url }) => sendMail({ to: email, ...magicLinkMail(url, MAGIC_LINK_TTL_S / 60) }),
       }),
-      // Connexion dans l'app (webview : ni Google ni lien magique). Compte créé à la première connexion, comme le lien magique.
+      // Connexion dans l'app (webview : ni Google ni lien magique) et repli sur le web quand le lien ne marche pas. Compte créé à la première connexion, comme le lien magique.
       emailOTP({
         expiresIn: OTP_TTL_S,
         allowedAttempts: 3,

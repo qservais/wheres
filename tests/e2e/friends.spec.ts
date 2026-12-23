@@ -12,9 +12,11 @@ const UNKNOWN = 'e2e-ami-inconnu';
 test('sans session : « Mes amis » renvoie à la connexion, la route aussi', async ({ page, request }) => {
   await page.goto('/fr/profil/amis/');
   await expect(page).toHaveURL(/\/fr\/connexion\/\?next=%2Ffr%2Fprofil%2Famis%2F/);
-  const res = await request.post('/api/friends/', { form: { action: 'request', handle: 'lea' }, maxRedirects: 0, headers: { origin: new URL(page.url()).origin } });
-  expect(res.status()).toBe(303);
-  expect(res.headers().location).toContain('/fr/connexion/');
+  // La route : 401 pour un appel de script ; un formulaire HTML est renvoyé à la connexion, avec retour sur la page d'où il vient.
+  const origin = new URL(page.url()).origin, form = { action: 'request', handle: 'lea' };
+  expect((await request.post('/api/friends/', { form, maxRedirects: 0, headers: { origin } })).status()).toBe(401);
+  const res = await request.post('/api/friends/', { form, maxRedirects: 0, headers: { origin, accept: 'text/html', referer: `${origin}/fr/profil/amis/` } });
+  expect([res.status(), res.headers().location]).toEqual([303, '/fr/connexion/?next=%2Ffr%2Fprofil%2Famis%2F']);
 });
 
 test.describe('à deux comptes', () => {

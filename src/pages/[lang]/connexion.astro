@@ -17,7 +17,7 @@ const owner = next.startsWith(`/${lang}/proprietaire/`);
 if (Astro.locals.user) return Astro.redirect(next, 303);
 
 const errors: Record<string, string> = {
-  lien: 'Ce lien a refroidi ou a déjà servi. Demandes-en un nouveau, il arrive en quelques secondes.',
+  lien: 'Ce lien a refroidi ou a déjà servi. Demandes-en un nouveau, ou reçois un code à taper à la place.',
   google: "La connexion avec Google n'a pas abouti. Réessaie, ou reçois un lien par e-mail.",
 };
 // Réponses du plugin emailOTP à la validation du code.
@@ -28,6 +28,8 @@ const codeErrors: Record<string, string> = {
 };
 // Dans l'app (webview), Google refuse OAuth et le lien magique s'ouvrirait dans le navigateur : on se connecte par code.
 const inApp = Boolean(appPlatform(Astro.request.headers.get('user-agent')));
+// Sur le web, le code est le repli quand le lien ne marche pas : un antivirus de messagerie qui l'ouvre avant le membre le consomme.
+const codeToo = !inApp && Astro.url.searchParams.get('erreur') === 'lien';
 let error = errors[Astro.url.searchParams.get('erreur') ?? ''] ?? '';
 let sentTo = '';
 let codeFor = '';
@@ -49,7 +51,7 @@ if (Astro.request.method === 'POST') {
     const data = res.ok ? ((await res.json()) as { url?: string }) : null;
     if (data?.url) return relay(res, data.url);
     error = res.status === 429 ? 'Trop de tentatives. Souffle une minute, puis réessaie.' : errors.google;
-  } else if (how === 'email' || (inApp && (how === 'code' || how === 'verify'))) {
+  } else if (how === 'email' || how === 'code' || how === 'verify') {
     email = String(form.get('email') ?? '').trim().slice(0, 254);
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
       error = 'Cette adresse e-mail a l’air bancale. Vérifie-la ?';
@@ -109,6 +111,12 @@ Astro.response.headers.set('cache-control', 'private, no-store');
         <h1 id="t">Va voir ta boîte mail</h1>
         <p>Un lien de connexion part vers <strong>{sentTo}</strong>. Il est valable 15&nbsp;minutes et ne sert qu'une fois.</p>
         <p class="small">Rien reçu&nbsp;? Jette un œil aux indésirables, ou <a href={selfUrl}>essaie une autre adresse</a>.</p>
+        <p class="small">Le lien fait des siennes&nbsp;? Un code à 6&nbsp;chiffres fait le même travail.</p>
+        <form method="post" action={selfUrl} class="more">
+          <input type="hidden" name="how" value="code" />
+          <input type="hidden" name="email" value={sentTo} />
+          <button type="submit" class="textlink">Recevoir un code à la place</button>
+        </form>
       </div>
     ) : (
       <>
@@ -142,10 +150,11 @@ Astro.response.headers.set('cache-control', 'private, no-store');
         )}
 
         <form method="post" action={selfUrl} class="mail">
-          <input type="hidden" name="how" value={inApp ? 'code' : 'email'} />
           <label for="email">Adresse e-mail</label>
           <input id="email" name="email" type="email" inputmode="email" autocomplete="email" autocapitalize="none" spellcheck="false" required value={email} placeholder="toi@exemple.be" />
-          <button type="submit" class="btn btn-cta"><Icon name="email" size={20} />{inApp ? 'Recevoir un code' : 'Recevoir un lien de connexion'}</button>
+          {/* Le choix voyage avec le bouton : Entrée dans le champ prend le premier. */}
+          <button type="submit" name="how" value={inApp ? 'code' : 'email'} class="btn btn-cta"><Icon name="email" size={20} />{inApp ? 'Recevoir un code' : 'Recevoir un lien de connexion'}</button>
+          {codeToo && <button type="submit" name="how" value="code" class="btn">Recevoir un code à la place</button>}
         </form>
 
         <p class="small legal">En continuant, tu acceptes les <a href={`/${lang}/conditions/`}>conditions d'utilisation</a> et la <a href={`/${lang}/confidentialite/`}>politique de confidentialité</a>.</p>
@@ -172,7 +181,8 @@ Astro.response.headers.set('cache-control', 'private, no-store');
   .sent { display: grid; gap: var(--s-3); justify-items: start; padding-top: var(--s-5); }
   .mascot { --mascot-size: 128px; margin-bottom: calc(-1 * var(--s-2)); }
   .sent p { margin: 0; }
-  /* Écran du code (app) : chiffres gros et espacés, actions secondaires en liens à hauteur de doigt. */
+  .sent .more { margin-top: calc(-1 * var(--s-3)); }
+  /* Écran du code : chiffres gros et espacés, actions secondaires en liens à hauteur de doigt. */
   .sent form { width: 100%; }
   .sent input.code { min-height: 72px; text-align: center; font-size: var(--fs-lg); font-weight: 700; font-variant-numeric: tabular-nums; letter-spacing: .3em; }
   .resent { display: flex; gap: var(--s-2); align-items: center; font-size: var(--fs-sm); font-weight: 600; }

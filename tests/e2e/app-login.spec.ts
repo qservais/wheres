@@ -1,10 +1,11 @@
+import { existsSync, readFileSync } from 'node:fs';
 import { devices, expect, test } from '@playwright/test';
 
 // Connexion dans l'app (webview Capacitor) : ni Google ni lien magique, un code à 6 chiffres reçu par e-mail.
 test.describe('dans l’app', () => {
   test.use({
     userAgent: `${devices['iPhone 13'].userAgent} WheresCoffeeApp/1.0 (ios)`,
-    // Le limiteur compte par IP (3 codes/min) : une IP par lancement, sinon relancer le test dans la minute échoue. En prod, Cloudflare écrase cet en-tête.
+    // Le limiteur compte par IP (15 codes/min) : une IP par lancement, sinon relancer le test dans la minute échoue. En prod, Cloudflare écrase cet en-tête.
     extraHTTPHeaders: { 'cf-connecting-ip': `10.9.${Math.floor(Math.random() * 256)}.${Math.floor(Math.random() * 256)}` },
   });
 
@@ -41,4 +42,48 @@ test('hors de l’app : lien de connexion, pas de code', async ({ page }) => {
   await page.goto('/fr/connexion/');
   await expect(page.getByRole('button', { name: 'Recevoir un lien de connexion' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Recevoir un code' })).toHaveCount(0);
+});
+
+// Sur le web, le code à 6 chiffres est le repli quand le lien ne marche pas (antivirus de messagerie qui l'ouvre avant le membre).
+test.describe('sur le web, repli par code', () => {
+  // Une IP et une adresse par lancement : le limiteur compte par IP, le plafond d'envois par adresse.
+  test.use({ extraHTTPHeaders: { 'cf-connecting-ip': `10.7.${Math.floor(Math.random() * 256)}.${Math.floor(Math.random() * 256)}` } });
+  const email = `e2e-repli-${Date.now()}@example.test`;
+  // En dev, les mails sortent dans le journal du serveur au lieu de partir.
+  const LOG = '.astro/dev.log';
+
+  test('« Va voir ta boîte mail » propose un code ; le bon code connecte et ramène à la page demandée', async ({ page }) => {
+    await page.goto('/fr/connexion/?next=%2Ffr%2Ffavorites%2F');
+    await page.getByLabel('Adresse e-mail').fill(email);
+    await page.getByRole('button', { name: 'Recevoir un lien de connexion' }).click();
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Va voir ta boîte mail');
+    const instead = page.getByRole('button', { name: 'Recevoir un code à la place' });
+    expect((await instead.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+    await instead.click();
+
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Tape ton code');
+    await expect(page.getByText(email)).toBeVisible();
+    const code = page.getByLabel('Code à 6 chiffres');
+    await code.fill('000000');
+    await page.getByRole('button', { name: 'Valider' }).click();
+    await expect(page.locator('p[role="alert"]')).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Tape ton code');
+
+    test.skip(!existsSync(LOG), 'pas de journal du serveur de dev ici : le code reçu ne peut pas être lu');
+    const sent = [...readFileSync(LOG, 'utf8').matchAll(new RegExp(`à ${email.replace(/[.+]/g, '\\$&')} — Ton code Where's Coffee\\? : (\\d{6})`, 'g'))].at(-1)?.[1];
+    expect(sent).toMatch(/^\d{6}$/);
+    await page.getByLabel('Code à 6 chiffres').fill(sent!);
+    await page.getByRole('button', { name: 'Valider' }).click();
+    await expect(page).toHaveURL(/\/fr\/favorites\/$/);
+  });
+
+  test('lien refroidi ou déjà servi : le code est proposé à côté d’un nouveau lien', async ({ page }) => {
+    await page.goto('/fr/connexion/?erreur=lien');
+    await expect(page.locator('p[role="alert"]')).toContainText('reçois un code à taper à la place');
+    await expect(page.getByRole('button', { name: 'Recevoir un lien de connexion' })).toBeVisible();
+    await page.getByLabel('Adresse e-mail').fill(`autre-${email}`);
+    await page.getByRole('button', { name: 'Recevoir un code à la place' }).click();
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Tape ton code');
+    await expect(page.getByLabel('Code à 6 chiffres')).toBeFocused();
+  });
 });
