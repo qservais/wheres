@@ -2,6 +2,8 @@
 // Intro animée de l'accueil (kit motion) : clin d'œil de marque, jamais un obstacle.
 // Aucun HTML rendu côté serveur : la page, son SEO et son LCP sont intacts. Tout se décide dans le navigateur,
 // avec des marqueurs locaux versionnés (aucun cookie, aucune donnée envoyée). Au moindre doute : pas d'intro.
+// Première visite : l'accueil attend sous un voile Crema que l'intro soit prête (2 s au plus), pour qu'elle joue même si ses images
+// arrivent lentement, sans jamais surgir par-dessus une page déjà affichée. Quelqu'un qui l'a déjà vue n'attend jamais : pas de voile, 120 ms de budget.
 import type { Lang } from '../lib/i18n';
 import type { IntroAssets, IntroLabels } from '../scripts/intro';
 
@@ -77,7 +79,17 @@ const required = {
           evs.forEach(function (e) { addEventListener(e, touch, { capture: true, passive: true }); });
           g.off = function () { evs.forEach(function (e) { removeEventListener(e, touch, { capture: true }); }); };
           var list = mode === 'return' ? required.return : required.first;
-          list.forEach(function (u) { var l = document.createElement('link'); l.rel = 'preload'; l.as = 'image'; l.href = u; l.setAttribute('fetchpriority', 'low'); document.head.appendChild(l); });
+          list.forEach(function (u) { var l = document.createElement('link'); l.rel = 'preload'; l.as = 'image'; l.href = u; l.setAttribute('fetchpriority', mode === 'first' ? 'high' : 'low'); document.head.appendChild(l); });
+          if (mode === 'first' && !forced) {
+            // Voile : un simple aplat Crema sous l'intro (z-index 100). Il tombe de lui-même à l'échéance, même si le script de l'intro n'arrive jamais.
+            var veil = document.createElement('div');
+            veil.setAttribute('data-intro-veil', '');
+            veil.style.cssText = 'position:fixed;inset:0;z-index:99;background:var(--paper)';
+            g.deadline = performance.now() + 2000;
+            g.uncover = function () { veil.remove(); };
+            setTimeout(function () { g.late = true; veil.remove(); }, 2000);
+            document.body.appendChild(veil);
+          }
           window.__wcIntro = g;
         } catch (e) { /* stockage refusé ou API absente : pas d'intro */ }
       })();
@@ -86,19 +98,19 @@ const required = {
       import { assetsFor, mount, type IntroAssets, type IntroLabels, type IntroMode } from '../scripts/intro';
       import css from '../styles/intro.css?inline';
 
-      type Guard = { mode: IntroMode; labels: IntroLabels; assets: IntroAssets; preview: boolean; touched: boolean; off?: () => void };
+      type Guard = { mode: IntroMode; labels: IntroLabels; assets: IntroAssets; preview: boolean; touched: boolean; off?: () => void; deadline?: number; late?: boolean; uncover?: () => void };
       const g = (window as unknown as { __wcIntro?: Guard }).__wcIntro;
-      const BUDGET_MS = 120; // ressources décodées dans ce délai, sinon pas d'intro (pas d'apparition tardive)
+      const BUDGET_MS = 120; // sans voile (retour, rejeu) : ressources décodées dans ce délai, sinon pas d'intro (pas d'apparition tardive)
 
       async function start(g: Guard) {
-        if (!g.preview && performance.now() > 4000) return; // rendu déjà en retard
+        if (g.late || (!g.preview && performance.now() > 4000)) return; // voile déjà tombé, ou rendu déjà en retard
         const decoded = Promise.all(assetsFor(g.mode, g.assets).map((u) => { const i = new Image(); i.src = u; return i.decode(); }));
         const ok = await Promise.race([
           decoded.then(() => true, () => false), // un SVG manquant ou illisible : on abandonne
-          new Promise<boolean>((r) => setTimeout(() => r(false), g.preview ? 5000 : BUDGET_MS)),
+          new Promise<boolean>((r) => setTimeout(() => r(false), g.preview ? 5000 : g.deadline ? g.deadline - performance.now() : BUDGET_MS)),
         ]);
         g.off?.();
-        if (!ok) return;
+        if (!ok || g.late) return;
         if (!g.preview && (g.touched || document.hidden || document.querySelector('dialog[open]'))) return;
         if (!g.preview) {
           // Marqué seulement quand l'intro s'affiche vraiment (même si elle est passée).
@@ -118,10 +130,12 @@ const required = {
           document.body.appendChild(host);
           const ctrl = mount(host, { mode: g.mode, assets: g.assets, labels: g.labels, onFinish: cleanup });
           if (!ctrl) cleanup();
+          g.uncover?.(); // l'intro couvre l'écran : le voile n'a plus de raison d'être
         } catch { cleanup(); }
       }
 
-      if (g) start(g).catch(() => document.querySelectorAll('.wc-intro-host').forEach((h) => h.remove()));
+      // Toute sortie sans intro (images absentes, échéance, geste du visiteur, erreur) lève le voile : l'accueil apparaît d'un coup.
+      if (g) start(g).catch(() => document.querySelectorAll('.wc-intro-host').forEach((h) => h.remove())).finally(() => { if (!document.querySelector('.wc-intro-host')) g.uncover?.(); });
     </script>
   </>
 )}
