@@ -7,9 +7,10 @@ import Base from '../../../layouts/Base.astro';
 import Icon from '../../../components/Icon.astro';
 import Mascot from '../../../components/Mascot.astro';
 import StatusChip from '../../../components/StatusChip.astro';
+import DrinkPick from '../../../components/DrinkPick.astro';
 import { requireUser } from '../../../auth/guards';
 import { getDb } from '../../../db/client';
-import { listVisits } from '../../../domain/collection';
+import { DRINKS, listVisits } from '../../../domain/collection';
 import { plural } from '../../../domain/passport';
 import { getStamp } from '../../../lib/visit-stamps';
 import { isPublishedLang } from '../../../lib/i18n';
@@ -114,7 +115,7 @@ const cafeHref = (v: (typeof history)[number]) => u(`${v.countrySlug}/${v.citySl
                 const st = getStamp({ cafeId: v.cafeId, visitId: v.id, localDate: v.retro === 'unknown' ? null : v.visitedOn, precision: v.retro === 'month' ? 'month' : 'day' });
                 const pc = perCafe.get(v.cafeId)!;
                 return (
-                  <li data-v={[v.citySlug, status(v), annee(v), v.cafeId].join('|')} hidden={!keep.has(v.id)}>
+                  <li id={`v-${v.id}`} data-v={[v.citySlug, status(v), annee(v), v.cafeId].join('|')} hidden={!keep.has(v.id)}>
                     <div class="vstamp" style={`--tilt:${st.tilt}deg`}>
                       <img src={st.src} alt="" width="360" height="212" loading="lazy" decoding="async" />
                       {st.dateTime ? <time class="visually-hidden" datetime={st.dateTime}>{st.label}</time> : <span class="visually-hidden">{st.label}</span>}
@@ -124,6 +125,10 @@ const cafeHref = (v: (typeof history)[number]) => u(`${v.countrySlug}/${v.citySl
                       <span class="v-meta">{v.cityName}</span>
                       <span><StatusChip status={v.retro ? 'souvenir' : v.confirmation} /></span>
                       {pc.n > 1 && <span class="count">{plural(pc.n, 'passage ici', 'passages ici')}{pc.last && <> · dernier le <time datetime={pc.last}>{dayLabel(pc.last)}</time></>}</span>}
+                      <details class="v-drink">
+                        <summary><Icon name="mug" size={18} /><span data-drink-label="Qu’as-tu pris ?">{v.drink ? DRINKS[v.drink] : 'Qu’as-tu pris ?'}</span><span class="visually-hidden">, modifier</span></summary>
+                        <DrinkPick visitId={v.id} drink={v.drink} next={`${Astro.url.pathname}${Astro.url.search}#v-${v.id}`} legend={false} />
+                      </details>
                       {v.notePrivate && <p class="note"><span class="visually-hidden">Ta note privée : </span>{v.notePrivate}</p>}
                       {v.photoR2Key && <a class="photo" href={`/api/visits/${v.id}/photo/`}><img src={`/api/visits/${v.id}/photo/`} alt={`Ta photo chez ${v.cafeName}`} loading="lazy" width="96" height="96" /></a>}
                     </div>
@@ -139,6 +144,7 @@ const cafeHref = (v: (typeof history)[number]) => u(`${v.countrySlug}/${v.citySl
 </Base>
 
 <script>
+  import '../../../scripts/drink'; // pastilles « Qu'as-tu pris ? » de chaque passage
   // Filtres sur place : chaque passage porte « ville|statut|année|café » ; l'URL suit (replaceState) pour le retour arrière.
   const form = document.querySelector<HTMLFormElement>('[data-jfilters]');
   if (form) {
@@ -225,6 +231,11 @@ const cafeHref = (v: (typeof history)[number]) => u(`${v.countrySlug}/${v.citySl
   .v-name { font: var(--display-weight) var(--fs-ml)/1.05 var(--font-display); text-transform: uppercase; text-decoration: none; color: var(--ink); min-height: 24px; overflow-wrap: anywhere; }
   .v-name:hover { text-decoration: underline; text-decoration-thickness: 2px; }
   .v-meta { font-size: var(--fs-sm); }
+  /* Boisson du passage : repliée sous le statut, les pastilles s'ouvrent au toucher (modifier ou effacer). */
+  .v-drink { justify-self: stretch; }
+  .v-drink summary { display: inline-flex; align-items: center; gap: 6px; min-height: var(--tap); font: 700 var(--fs-sm)/1.2 var(--font-ui); text-decoration: underline; text-underline-offset: .2em; cursor: pointer; list-style: none; }
+  .v-drink summary::-webkit-details-marker { display: none; }
+  .v-drink[open] summary { text-decoration: none; }
   .note { margin: 0; font-size: var(--fs-sm); font-style: italic; }
   .photo img { width: 96px; height: 96px; object-fit: cover; border: 6px solid var(--paper-hi); outline: 1px solid var(--ink); rotate: 2deg; }
   @media (max-width: 359px) { .visits li { grid-template-columns: minmax(0, 1fr); gap: var(--s-2); } }

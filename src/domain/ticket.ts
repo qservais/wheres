@@ -22,10 +22,11 @@ const ordinal = (n: number) => (n === 1 ? '1er' : `${n}e`);
 /**
  * Ticket de la visite enregistrée entre `from` et `to` (début et fin de la requête qui l'a créditée).
  * lines : une par écriture du journal dans cette fenêtre, libellé et montant ; total : leur somme.
+ * visitId : la visite que le ticket accompagne (« Qu'as-tu pris ? ») ; ignorée si elle n'est pas celle du membre dans ce café.
  */
-export async function visitTicket(db: Db, userId: string, cafeId: string, from: Date, to: Date, lang: string) {
+export async function visitTicket(db: Db, userId: string, cafeId: string, from: Date, to: Date, lang: string, visitId?: string) {
   const at = await db.select({ cityId: cafes.cityId }).from(cafes).where(eq(cafes.id, cafeId)).get();
-  const [rows, ev, here, city, streak, quest, review] = await Promise.all([
+  const [rows, ev, here, city, streak, quest, review, visit] = await Promise.all([
     db.select({ amount: woffeeLedger.amount, reason: woffeeLedger.reason, ref: woffeeLedger.ref }).from(woffeeLedger)
       .where(and(eq(woffeeLedger.userId, userId), gte(woffeeLedger.createdAt, from), lte(woffeeLedger.createdAt, to)))
       .orderBy(woffeeLedger.createdAt),
@@ -36,6 +37,7 @@ export async function visitTicket(db: Db, userId: string, cafeId: string, from: 
     loadStreak(db, userId),
     loadQuest(db, userId),
     myReview(db, userId, cafeId),
+    visitId ? db.select({ id: visits.id, drink: visits.drink }).from(visits).where(and(eq(visits.id, visitId), eq(visits.userId, userId), eq(visits.cafeId, cafeId))).get() : undefined,
   ]);
   const R = WOFFEE_RULES;
   const label = (r: (typeof rows)[number]) =>
@@ -62,6 +64,7 @@ export async function visitTicket(db: Db, userId: string, cafeId: string, from: 
     /** Gain du premier avis, tant que le membre n'en a pas donné sur ce café. */
     review: review ? null : R.firstReview,
     visitsHere: n,
+    visit: visit ?? null,
   };
 }
 export type Ticket = Awaited<ReturnType<typeof visitTicket>>;

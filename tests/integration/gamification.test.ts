@@ -230,7 +230,7 @@ describe('ticket de tampon', () => {
     const mark = new Date();
     const res = await postVisit(apiCtx(new Request('https://wheres.coffee/api/visits/', { method: 'POST', body: fd }), await seedUser(db, 'u1')));
     expect(res.status).toBe(303);
-    const [, from, to] = /^\/fr\/belgique\/liege\/cafe-1\/\?visite=confirmed&ticket=(\d+)-(\d+)&timbres=[^#]+#ticket$/.exec(res.headers.get('location')!)!;
+    const [, from, to] = /^\/fr\/belgique\/liege\/cafe-1\/\?visite=confirmed&ticket=(\d+)-(\d+)-\w+&timbres=[^#]+#ticket$/.exec(res.headers.get('location')!)!;
     expect(+to - +from).toBeLessThanOrEqual(TICKET_WINDOW_MS);
     const ticket = await visitTicket(db, 'u1', 'k1', new Date(+from), new Date(+to), 'fr');
     const rows = await written('u1', mark);
