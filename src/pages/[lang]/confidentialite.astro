@@ -23,6 +23,7 @@ if (!isPublishedLang(lang)) return new Response(null, { status: 404 });
       <tr><td>Cookie <code>wc_like</code> : identifiant aléatoire, posé seulement quand vous aimez un café sans être connecté, gardé un an. Nous n'en conservons qu'une empreinte chiffrée (hachage)</td><td>Compter un seul « j'aime » par personne et vous permettre de le retirer</td><td>Intérêt légitime (6.1.f) ; cookie strictement nécessaire à la fonction que vous utilisez</td></tr>
       <tr><td>Pseudo, choix du profil public, choix de participer au classement, woffees, avis et leurs signalements, liste des membres que vous avez bloqués</td><td>Profil public, classement, boutique d'offres, avis sur les cafés</td><td>Exécution du service demandé (6.1.b)</td></tr>
       <tr><td>Historique de la liste « À visiter » (café et date du premier ajout, gardés même après un retrait), heure de confirmation d'une visite sur place, jours où vous avez ouvert une page connecté (la date seule : ni page consultée, ni adresse IP, ni appareil), stickers secrets obtenus</td><td>Attribuer les stickers secrets de votre passeport. Ces données ne sont visibles que par vous</td><td>Exécution du service demandé (6.1.b)</td></tr>
+      <tr><td>Votre adresse e-mail, votre choix de recevoir le récap du mois, la date du dernier envoi</td><td>Vous envoyer, le 1er du mois, un e-mail qui résume vos cafés du mois, vos stickers gagnés et votre prochain objectif. Désactivé par défaut ; sans visite, vous recevez un seul rappel, puis plus rien avant votre prochaine visite</td><td>Consentement (6.1.a), donné dans Moi, Paramètres, et retirable à tout moment : au même endroit, ou en un clic par le lien de désinscription présent dans chaque e-mail</td></tr>
       <tr><td>Cookie de session, adresse IP et navigateur liés à la session, journal des modifications de fiches</td><td>Sécurité, prévention des abus, traçabilité des modifications</td><td>Intérêt légitime (6.1.f)</td></tr>
     </tbody>
   </table>
@@ -40,6 +41,7 @@ if (!isPublishedLang(lang)) return new Response(null, { status: 404 });
   <h2>Durées de conservation</h2>
   <ul>
     <li>Compte, favoris, visites, notes, photos de visite, badges, woffees et avis : jusqu'à la suppression de votre compte.</li>
+    <li>Choix du récap du mois par e-mail et date du dernier envoi : jusqu'à la suppression de votre compte. Si vous retirez votre consentement, plus aucun récap ne part.</li>
     <li>Cookie <code>wc_like</code> : un an ; il disparaît si vous effacez vos cookies (vos « j'aime » anonymes restent comptés, sans lien avec vous).</li>
     <li>Stockage local du navigateur <code>wc:intro:v1:*</code> (pas un cookie, jamais envoyé) : la date de la dernière animation d'accueil affichée, pour ne pas la rejouer. Il reste dans votre navigateur jusqu'à ce que vous l'effaciez.</li>
     <li>Cookie <code>wc_day</code> (connecté seulement) : la date du jour, gardée deux jours, pour ne noter votre passage qu'une fois par jour.</li>

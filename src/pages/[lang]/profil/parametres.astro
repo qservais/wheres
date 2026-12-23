@@ -61,7 +61,7 @@ if (Astro.request.method === 'POST') {
     if (!LANGS.includes(l as Lang)) msg.prefs = { err: 'Langue inconnue.' };
     else {
       prefLang = l as Lang;
-      await db.update(users).set({ lang: prefLang, updatedAt: new Date() }).where(eq(users.id, me.id));
+      await db.update(users).set({ lang: prefLang, emailRecap: checked('emailRecap'), updatedAt: new Date() }).where(eq(users.id, me.id));
       msg.prefs = { ok: 'Préférences enregistrées.' };
     }
   } else if (section === 'public') {
@@ -80,7 +80,7 @@ if (Astro.request.method === 'POST') {
 // Retours de /api/profile (anciens liens « next ») : ?ok=1 / ?erreur=…
 if (Astro.url.searchParams.get('ok') === '1') msg.public ??= { ok: 'Profil enregistré.' };
 if (Astro.url.searchParams.get('erreur')) msg.public ??= { err: Astro.url.searchParams.get('erreur')! };
-const pub = await db.select({ handle: users.handle, profilePublic: users.profilePublic, rankingOptIn: users.rankingOptIn }).from(users).where(eq(users.id, me.id)).get();
+const pub = await db.select({ handle: users.handle, profilePublic: users.profilePublic, rankingOptIn: users.rankingOptIn, emailRecap: users.emailRecap }).from(users).where(eq(users.id, me.id)).get();
 const blocked = await listBlocked(db, me.id);
 const day = (d: Date) => d.toLocaleDateString('fr-BE', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Europe/Brussels' });
 ---
@@ -128,6 +128,12 @@ const day = (d: Date) => d.toLocaleDateString('fr-BE', { day: 'numeric', month: 
         </select>
         <p class="hint" id="lang-hint">Le guide est publié en français.</p>
       </div>
+      <input type="hidden" name="emailRecap" value="off" />
+      <label class="switch" id="recap">
+        <input type="checkbox" name="emailRecap" value="on" role="switch" checked={pub?.emailRecap} />
+        <span class="track" aria-hidden="true"></span>
+        <span><strong>Recevoir mon récap du mois par <span class="nowrap">e-mail</span></strong> <span class="state" aria-hidden="true"><span class="on">· activé</span><span class="off">· désactivé</span></span><br />Le 1er du mois, un mail court à {me.email} : tes cafés du mois, tes stickers gagnés, ton prochain objectif. Un lien dans chaque mail l’arrête en un clic.</span>
+      </label>
       <button type="submit" class="btn btn-ink">Enregistrer les préférences</button>
     </form>
 
