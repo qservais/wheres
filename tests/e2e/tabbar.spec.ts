@@ -185,7 +185,7 @@ test.describe('Barre de navigation', () => {
 
   test('profil invité : proposition de connexion, sans chiffres', async ({ page }) => {
     await page.goto('/fr/profil/');
-    await expect(page.getByRole('heading', { level: 1 })).toHaveText(/Ton carnet/);
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText(/Ton passeport/);
     await expect(page.getByRole('link', { name: 'Se connecter' })).toHaveAttribute('href', /\/fr\/connexion\/\?next=/);
     await expect(page.locator('.figures')).toHaveCount(0);
   });

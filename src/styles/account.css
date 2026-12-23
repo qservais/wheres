@@ -53,6 +53,11 @@
 .acct .btn-danger { background: var(--tomate-text); border-color: var(--tomate-text); color: var(--paper-hi); }
 @media (hover: hover) { .acct .btn-danger:hover { background: var(--ink); border-color: var(--ink); } }
 
+/* Grain qui salue derrière son panneau (12-welcome) : le message est du texte posé dans le panneau, comme « À bientôt ! » du pied de page. */
+.acct .welcome { position: relative; display: block; width: 128px; aspect-ratio: 1; }
+.acct .welcome img { width: 100%; height: auto; }
+.acct .welcome span { position: absolute; left: 12%; top: 54%; width: 76%; height: 26%; display: grid; place-items: center; font: var(--display-weight) var(--fs-2xs)/1 var(--font-display); text-transform: uppercase; white-space: nowrap; }
+
 /* État vide : une mascotte, une phrase, un CTA. */
 .acct .empty { display: grid; gap: var(--s-3); justify-items: start; padding: var(--s-5) var(--s-4); border: var(--rule); }
 .acct .empty p { margin: 0; max-width: 34ch; }

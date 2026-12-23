@@ -96,6 +96,17 @@ test.describe('pages publiques', () => {
     await expect(page).toHaveURL(/\/fr\/connexion\/\?next=%2Ffr%2Fpassport%2Fjournal%2F/);
   });
 
+  test('connexion : panneau « Bienvenue ! » et gain du passeport ; depuis l’espace propriétaire, le texte du gérant', async ({ page }) => {
+    await page.goto('/fr/connexion/');
+    await expect(page.locator('.welcome')).toHaveText('Bienvenue\u00a0!');
+    await expect(page.locator('.lede')).toContainText(/woffees, les points de la maison\. Ton premier tampon confirmé sur place en rapporte \d+\./);
+    await page.goto('/fr/proprietaire/');
+    await expect(page).toHaveURL(/\/fr\/connexion\/\?next=%2Ffr%2Fproprietaire%2F/);
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Espace propriétaire');
+    await expect(page.locator('.lede')).toContainText('tenir ta fiche à jour');
+    await expect(page.locator('.welcome')).toHaveCount(0); // pose du gérant, sans panneau
+  });
+
   test('guide Liège : envies, liste complète, auteur en JSON-LD, un café au hasard', async ({ page }) => {
     const res = await page.goto('/fr/belgique/liege/');
     expect(res?.headers()['cache-control']).toContain('s-maxage=300');
