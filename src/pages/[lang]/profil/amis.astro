@@ -115,7 +115,7 @@ const who = (r: { handle: string | null; linked: boolean }) => r.handle ?? 'Memb
       </section>
     )}
 
-    {friends.length > 0 && (
+    {friends.length > 0 && !mine?.hides && (
       <section class="block" aria-labelledby="mois-t" data-board>
         <SectionLabel id="mois-t" text="Ce mois-ci entre amis" />
         {board.length ? (
@@ -158,8 +158,8 @@ const who = (r: { handle: string | null; linked: boolean }) => r.handle ?? 'Memb
     </section>
 
     <p class="small">{mine?.hides
-      ? 'Tes passages sont cachés à tes amis\u00a0: ils ne voient ni tes cafés, ni ta place au classement du mois.'
-      : 'Tes amis voient les cafés où tu as un tampon. Tu peux cacher tes passages à tout moment, sans retirer personne.'} <a href={u('profil/parametres/#amis')}>Paramètres</a></p>
+      ? 'Tes passages sont cachés, et ceux de tes amis aussi pour toi\u00a0: ni cafés, ni classement du mois, d’un côté comme de l’autre. Ça se rallume quand tu veux.'
+      : 'Tes amis voient les cafés où tu as un tampon. Tu peux cacher tes passages à tout moment, sans retirer personne\u00a0: tu ne verras alors plus les leurs.'} <a href={u('profil/parametres/#amis')}>Paramètres</a></p>
   </div>
 </Base>
 

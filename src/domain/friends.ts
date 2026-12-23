@@ -33,8 +33,10 @@ const between = (a: string, b: string) => or(and(eq(f.fromId, a), eq(f.toId, b))
 const blockedBy = (db: Db, userId: string) => db.select({ id: userBlocks.blockedId }).from(userBlocks).where(eq(userBlocks.blockerId, userId));
 /** Identifiants des amis acceptés de `me`. */
 const FRIENDS = (me: string) => sql`SELECT CASE WHEN from_id = ${me} THEN to_id ELSE from_id END FROM friendships WHERE accepted_at IS NOT NULL AND (from_id = ${me} OR to_id = ${me})`;
-/** Ceux dont `me` voit les tampons : amis acceptés qui ne les cachent pas. */
-const VISIBLE = (me: string) => sql`SELECT id FROM "user" WHERE friends_hide_visits = 0 AND id IN (${FRIENDS(me)})`;
+/** `me` cache ses passages : réciproque, il ne voit plus ceux de ses amis non plus. */
+const HIDDEN = (me: string) => sql`(SELECT friends_hide_visits FROM "user" WHERE id = ${me})`;
+/** Ceux dont `me` voit les tampons : amis acceptés, quand ni eux ni lui ne cachent leurs passages. */
+const VISIBLE = (me: string) => sql`SELECT id FROM "user" WHERE friends_hide_visits = 0 AND ${HIDDEN(me)} = 0 AND id IN (${FRIENDS(me)})`;
 
 /**
  * Demande par pseudo exact. Même résultat que le pseudo existe ou non, et que son titulaire ait bloqué le demandeur ou non :
@@ -122,14 +124,14 @@ export function weekLabel(at: number, now = new Date()): string {
 
 /**
  * La page « Mes amis ». incoming : demandes reçues ; outgoing : envoyées, sous le pseudo saisi (rien de plus, que le pseudo existe ou non) ;
- * friends : amis acceptés avec, sauf s'ils cachent leurs passages, leur nombre de cafés tamponnés et leurs trois derniers tampons (café et semaine).
+ * friends : amis acceptés avec, sauf si l'un des deux cache ses passages (hides), leur nombre de cafés tamponnés et leurs trois derniers tampons (café et semaine).
  * `linked` : profil public, seule condition pour un lien vers /membres/.
  */
 export async function listFriends(db: Db, userId: string, now = new Date()) {
   const [rows, stamps] = await Promise.all([
     db.all<{ id: string; mine: number; toHandle: string; accepted: number; uid: string | null; handle: string | null; linked: number; hides: number }>(sql`
       SELECT f.id, f.from_id = ${userId} AS mine, f.to_handle AS toHandle, f.accepted_at IS NOT NULL AS accepted,
-        u.id AS uid, u.handle, u.profile_public AS linked, u.friends_hide_visits AS hides
+        u.id AS uid, u.handle, u.profile_public AS linked, (u.friends_hide_visits OR ${HIDDEN(userId)}) AS hides
       FROM friendships f LEFT JOIN "user" u ON u.id = CASE WHEN f.from_id = ${userId} THEN f.to_id ELSE f.from_id END
       WHERE (f.from_id = ${userId} OR f.to_id = ${userId})
         AND NOT (f.to_id = ${userId} AND f.accepted_at IS NULL AND (f.declined_at IS NOT NULL OR f.from_id IN (SELECT blocked_id FROM user_blocks WHERE blocker_id = ${userId})))

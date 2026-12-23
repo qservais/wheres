@@ -244,7 +244,7 @@ describe('ce que voient deux amis', () => {
     await nothing(); // amitié retirée
   });
 
-  it('« cacher mes passages » : plus rien pour ses amis, l’amitié reste, et lui voit toujours les leurs', async () => {
+  it('« cacher mes passages » : plus rien pour ses amis ni pour lui (réciproque), l’amitié reste', async () => {
     await befriend('marc');
     await stamp(db, 'marc', 1);
     await stamp(db, 'lea', 2);
@@ -253,8 +253,12 @@ describe('ce que voient deux amis', () => {
     expect(f).toMatchObject({ handle: 'marc', hides: true, cafes: 0, last: [] });
     expect(await friendsAt(db, 'lea', 'k1')).toEqual([]);
     expect((await friendBoard(db, 'lea')).map((r) => r.handle)).toEqual(['lea']);
-    expect(await friendsAt(db, 'marc', 'k2')).toEqual(['lea']); // le réglage ne cache que les siens
-    expect((await friendBoard(db, 'marc')).map((r) => r.handle).sort()).toEqual(['lea', 'marc']);
+    // Réciproque : celui qui cache ne voit plus rien de ses amis non plus, et tout revient quand il rallume.
+    expect((await listFriends(db, 'marc')).friends[0]).toMatchObject({ handle: 'lea', hides: true, cafes: 0, last: [] });
+    expect(await friendsAt(db, 'marc', 'k2')).toEqual([]);
+    expect((await friendBoard(db, 'marc')).map((r) => r.handle)).toEqual(['marc']);
+    await db.update(s.user).set({ friendsHideVisits: false }).where(eq(s.user.id, 'marc'));
+    expect(await friendsAt(db, 'marc', 'k2')).toEqual(['lea']);
   });
 
   it('classement du mois entre amis : le calcul de « Ce mois-ci », entre amis seulement, même sans participer au classement public', async () => {
