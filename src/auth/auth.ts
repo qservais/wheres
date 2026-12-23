@@ -6,6 +6,7 @@ import { emailOTP } from 'better-auth/plugins/email-otp';
 import { magicLink } from 'better-auth/plugins/magic-link';
 import { getDb, type Db } from '../db/client';
 import { account, mailSends, rateLimit, session, user, verification } from '../db/schema';
+import { GOOGLE_IOS_CLIENT_ID, IOS_BUNDLE_ID } from '../lib/app';
 import { magicLinkMail, otpMail, sendMail } from '../lib/email';
 
 export interface AuthEnv {
@@ -59,7 +60,7 @@ export const googleEnabled = (env: AuthEnv) => Boolean(env.GOOGLE_CLIENT_ID && e
 function build(env: AuthEnv, baseURL: string) {
   if (!env.BETTER_AUTH_SECRET) throw new Error('BETTER_AUTH_SECRET manquant');
   const google = googleEnabled(env)
-    ? { google: { clientId: env.GOOGLE_CLIENT_ID!, clientSecret: env.GOOGLE_CLIENT_SECRET!, prompt: 'select_account' as const } }
+    ? { google: { clientId: [env.GOOGLE_CLIENT_ID!, GOOGLE_IOS_CLIENT_ID], clientSecret: env.GOOGLE_CLIENT_SECRET!, prompt: 'select_account' as const } }
     : {};
   const db = getDb(env);
   const isDemo = (email: string) => Boolean(env.DEMO_EMAIL && /^\d{6}$/.test(env.DEMO_CODE ?? '') && email.toLowerCase() === env.DEMO_EMAIL.toLowerCase());
@@ -87,7 +88,8 @@ function build(env: AuthEnv, baseURL: string) {
         lang: { type: 'string', input: false, defaultValue: 'fr' },
       },
     },
-    socialProviders: google,
+    // Apple : jeton d'identité de l'app iPhone seulement (audience = identifiant de l'app). Pas de parcours web, donc pas de secret.
+    socialProviders: { ...google, apple: { clientId: IOS_BUNDLE_ID } },
     // 30 jours sans visite avant de redemander une connexion ; chaque jour d'usage repousse l'échéance (src/middleware.ts relaie le cookie).
     session: { expiresIn: 30 * 24 * 60 * 60 },
     plugins: [
@@ -97,7 +99,7 @@ function build(env: AuthEnv, baseURL: string) {
         storeToken: 'hashed', // une fuite de la base ne donne pas de lien valide
         sendMagicLink: async ({ email, url }) => sendMail({ to: email, ...magicLinkMail(url, MAGIC_LINK_TTL_S / 60) }),
       }),
-      // Connexion dans l'app (webview : ni Google ni lien magique) et repli sur le web quand le lien ne marche pas. Compte créé à la première connexion, comme le lien magique.
+      // Connexion par code dans l'app (le lien magique s'ouvrirait dans le navigateur) et repli sur le web quand le lien ne marche pas. Compte créé à la première connexion, comme le lien magique.
       emailOTP({
         expiresIn: OTP_TTL_S,
         allowedAttempts: 3,

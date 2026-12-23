@@ -24,7 +24,7 @@ const isGreen = (hex: string) => { const { hue, s } = hsl(hex); return hue >= 75
 
 // Exception légitime : le « G » officiel de Google (#34A853) sur le bouton « Continuer avec Google »,
 // imposé par les règles de marque de Google ; ce n'est pas une couleur de la DA.
-const GOOGLE_LOGO = { file: '/src/pages/[lang]/connexion.astro', hex: '#34A853' };
+const GOOGLE_LOGO = { file: '/src/components/GoogleG.astro', hex: '#34A853' };
 
 // Exception décidée par Quentin : le vert Cardamome reste l'encre des timbres de ville, et nulle part ailleurs (journal V8 : sans vert).
 const STAMP_INK = '#1E4A37';

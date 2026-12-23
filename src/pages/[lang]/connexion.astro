@@ -1,10 +1,11 @@
 ---
+import GoogleG from '../../components/GoogleG.astro';
 import Icon from '../../components/Icon.astro';
 import { env } from 'cloudflare:workers';
 import Base from '../../layouts/Base.astro';
 import { callAuth, googleEnabled, OTP_TTL_S, safeNext } from '../../auth/auth';
 import { FIRST_STAMP_WOFFEES } from '../../domain/badges';
-import { appPlatform } from '../../lib/app';
+import { appPlatform, GOOGLE_IOS_CLIENT_ID } from '../../lib/app';
 import { isPublishedLang } from '../../lib/i18n';
 import '../../styles/account.css';
 
@@ -29,8 +30,14 @@ const codeErrors: Record<string, string> = {
   OTP_EXPIRED: 'Ce code a refroidi. Demandes-en un nouveau, il arrive en quelques secondes.',
   TOO_MANY_ATTEMPTS: "Trop d'essais avec ce code. Demandes-en un nouveau.",
 };
-// Dans l'app (webview), Google refuse OAuth et le lien magique s'ouvrirait dans le navigateur : on se connecte par code.
-const inApp = Boolean(appPlatform(Astro.request.headers.get('user-agent')));
+// Dans l'app (webview), le lien magique s'ouvrirait dans le navigateur : on se connecte par code. Google y refuse OAuth : sur iPhone, Apple et Google
+// passent par les fenêtres du système (SignInPlugin.swift), et src/scripts/native.ts révèle ces boutons si la coque sait les ouvrir.
+const platform = appPlatform(Astro.request.headers.get('user-agent'));
+const inApp = Boolean(platform);
+const nativeSignIns = platform === 'ios' ? [
+  { how: 'apple', label: 'Continuer avec Apple', client: undefined },
+  ...(googleEnabled(env) ? [{ how: 'google', label: 'Continuer avec Google', client: GOOGLE_IOS_CLIENT_ID }] : []),
+] : [];
 // Sur le web, le code est le repli quand le lien ne marche pas : un antivirus de messagerie qui l'ouvre avant le membre le consomme.
 const codeToo = !inApp && Astro.url.searchParams.get('erreur') === 'lien';
 let error = errors[Astro.url.searchParams.get('erreur') ?? ''] ?? '';
@@ -55,6 +62,15 @@ if (Astro.request.method === 'POST') {
     const data = res.ok ? ((await res.json()) as { url?: string }) : null;
     if (data?.url) return relay(res, data.url);
     error = res.status === 429 ? 'Trop de tentatives. Souffle une minute, puis réessaie.' : errors.google;
+  } else if (how === 'native') {
+    const text = (name: string, max: number) => String(form.get(name) ?? '').slice(0, max);
+    const provider = form.get('provider') === 'apple' ? 'apple' : 'google';
+    // Apple ne met pas le nom dans son jeton et ne le donne qu'à la première connexion : il ne sert qu'à créer le compte.
+    const res = await callAuth(env, Astro.request, '/sign-in/social', {
+      provider, idToken: { token: text('token', 8192), nonce: text('nonce', 128), user: { name: { firstName: text('firstName', 60), lastName: text('lastName', 60) } } },
+    });
+    if (res.ok) return relay(res, next);
+    error = res.status === 429 ? 'Trop de tentatives. Souffle une minute, puis réessaie.' : `La connexion avec ${provider === 'apple' ? 'Apple' : 'Google'} n'a pas abouti. Réessaie, ou reçois un code par e-mail.`;
   } else if (how === 'email' || how === 'code' || how === 'verify') {
     email = String(form.get('email') ?? '').trim().slice(0, 254);
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
@@ -140,12 +156,32 @@ Astro.response.headers.set('cache-control', 'private, no-store');
 
         {error && <p class="error" role="alert"><Icon name="error" size={20} />{error}</p>}
 
+        {nativeSignIns.length > 0 && (
+          <div class="natives" data-native-signins hidden>
+            {nativeSignIns.map((s) => (
+              <form method="post" action={selfUrl} data-native-signin={s.how} data-client={s.client}>
+                <input type="hidden" name="how" value="native" />
+                <input type="hidden" name="provider" value={s.how} />
+                {['token', 'nonce', 'firstName', 'lastName'].map((name) => <input type="hidden" name={name} />)}
+                <button type="submit" class:list={['btn', s.how]}>
+                  {s.how === 'apple'
+                    ? <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="currentColor" d="M16.4 12.7c0-2.4 2-3.6 2.1-3.7a4.5 4.5 0 0 0-3.6-1.9c-1.5-.2-3 .9-3.7.9-.8 0-2-.9-3.2-.9A4.8 4.8 0 0 0 3.900 9.600c-1.700 3-.4 7.500 1.300 9.900.8 1.200 1.800 2.500 3.100 2.500 1.200-.1 1.700-.8 3.200-.8s1.900.8 3.200.8c1.300 0 2.200-1.200 3-2.400a10 10 0 0 0 1.400-2.800 4.300 4.300 0 0 1-2.700-4.100zM14 5.500a4.300 4.300 0 0 0 1-3.200 4.500 4.500 0 0 0-2.900 1.500 4.100 4.100 0 0 0-1 3.100A3.700 3.700 0 0 0 14 5.500z"/></svg>
+                    : <GoogleG />}
+                  {s.label}
+                </button>
+              </form>
+            ))}
+            <p class="error" role="alert" data-native-error hidden><Icon name="error" size={20} />La connexion n’a pas abouti. Réessaie, ou reçois un code par e-mail.</p>
+            <p class="or"><span>ou par e-mail</span></p>
+          </div>
+        )}
+
         {!inApp && googleEnabled(env) && (
           <>
             <form method="post" action={selfUrl}>
               <input type="hidden" name="how" value="google" />
               <button type="submit" class="btn google">
-                <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="#4285F4" d="M23.5 12.3c0-.8-.1-1.6-.2-2.3H12v4.4h6.5a5.6 5.6 0 0 1-2.4 3.6v3h3.9c2.2-2.1 3.5-5.2 3.5-8.7z"/><path fill="#34A853" d="M12 24c3.2 0 6-1.1 7.9-2.9l-3.9-3c-1 .7-2.4 1.2-4 1.2-3.1 0-5.7-2.1-6.7-4.9h-4v3.1A12 12 0 0 0 12 24z"/><path fill="#FBBC05" d="M5.3 14.3a7.2 7.2 0 0 1 0-4.6V6.6h-4a12 12 0 0 0 0 10.8z"/><path fill="#EA4335" d="M12 4.8c1.8 0 3.3.6 4.6 1.8l3.4-3.4A12 12 0 0 0 1.3 6.6l4 3.1C6.3 6.9 8.9 4.8 12 4.8z"/></svg>
+                <GoogleG />
                 Continuer avec Google
               </button>
             </form>
@@ -173,6 +209,11 @@ Astro.response.headers.set('cache-control', 'private, no-store');
   .lede { color: var(--ink); }
   .error { display: flex; gap: var(--s-2); align-items: center; margin: 0; padding: var(--s-3) var(--s-4); border: var(--rule); background: var(--ink); color: var(--paper); font-weight: 600; font-size: var(--fs-sm); }
   .btn { min-height: 56px; }
+  .natives { display: grid; gap: var(--s-3); }
+  .natives[hidden], .error[hidden] { display: none; }
+  .natives .btn { width: 100%; }
+  /* Noir et blanc imposés par Apple pour son bouton, comme les couleurs du « G » par Google. */
+  .apple, .apple:hover { border-color: #000; background: #000; color: #fff; }
   .google:hover { background: var(--paper-hi); color: var(--ink); }
   .or { display: flex; align-items: center; gap: var(--s-3); margin: 0; font-size: var(--fs-sm); font-weight: 600; }
   .or::before, .or::after { content: ''; flex: 1; height: 1px; background: var(--ink); }

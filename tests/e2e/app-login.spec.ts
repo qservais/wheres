@@ -1,7 +1,7 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { devices, expect, test } from '@playwright/test';
 
-// Connexion dans l'app (webview Capacitor) : ni Google ni lien magique, un code à 6 chiffres reçu par e-mail.
+// Connexion dans l'app (webview Capacitor) : code à 6 chiffres reçu par e-mail ; sur iPhone, Apple et Google par les fenêtres du système.
 test.describe('dans l’app', () => {
   test.use({
     userAgent: `${devices['iPhone 13'].userAgent} WheresCoffeeApp/1.0 (ios)`,
@@ -35,6 +35,38 @@ test.describe('dans l’app', () => {
     await expect(page.locator('p[role="alert"]')).toBeVisible();
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('Tape ton code');
     await expect(page.getByLabel('Code à 6 chiffres')).toBeVisible();
+  });
+});
+
+test.describe('dans l’app iPhone, fenêtres natives', () => {
+  test.use({
+    userAgent: `${devices['iPhone 13'].userAgent} WheresCoffeeApp/1.0 (ios)`,
+    extraHTTPHeaders: { 'cf-connecting-ip': `10.8.${Math.floor(Math.random() * 256)}.${Math.floor(Math.random() * 256)}` },
+  });
+  /** `apple` : ce que rend la fenêtre du système. */
+  const withSignIn = (page: import('@playwright/test').Page, apple: object) => page.addInitScript((r: any) => {
+    (window as any).Capacitor = { Plugins: { SignIn: { apple: () => (r.reject ? Promise.reject(r.reject) : Promise.resolve(r)) } } };
+  }, apple);
+
+  test('boutons visibles ; fenêtre refermée = silence, panne = message', async ({ page }) => {
+    await withSignIn(page, { reject: { code: 'CANCELED' } });
+    await page.goto('/fr/connexion/');
+    const apple = page.getByRole('button', { name: 'Continuer avec Apple' });
+    expect((await apple.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+    await apple.click();
+    await expect(page.locator('[data-native-error]')).toBeHidden();
+    await page.evaluate(() => { (window as any).Capacitor.Plugins.SignIn.apple = () => Promise.reject({ code: 'FAILED' }); });
+    await apple.click();
+    await expect(page.locator('[data-native-error]')).toBeVisible();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
+  });
+
+  test('jeton invalide : refusé par le serveur, on reste sur la page avec une explication', async ({ page }) => {
+    await withSignIn(page, { token: 'faux', nonce: 'n' });
+    await page.goto('/fr/connexion/?next=%2Ffr%2Ffavorites%2F');
+    await page.getByRole('button', { name: 'Continuer avec Apple' }).click();
+    await expect(page.getByText('La connexion avec Apple n\'a pas abouti')).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Recevoir un code' })).toBeVisible();
   });
 });
 

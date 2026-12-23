@@ -13,6 +13,7 @@ public struct CapacitorView: UIViewControllerRepresentable {
 final class AppViewController: CAPBridgeViewController {
     override func capacitorDidLoad() {
         bridge?.registerPluginInstance(NearbyPlugin())
+        bridge?.registerPluginInstance(SignInPlugin())
         webView?.allowsBackForwardNavigationGestures = true
     }
 }

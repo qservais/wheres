@@ -3,7 +3,7 @@ import { applyD1Migrations } from 'cloudflare:test';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { getDb } from '../../src/db/client';
 import * as schema from '../../src/db/schema';
-import { enviesFor, getCafe, getCity, listPublishedCafes, pickRandomUnvisited } from '../../src/domain/cafes';
+import { enviesFor, getCafe, getCity, listPublishedCafes, openingTimes, pickRandomUnvisited } from '../../src/domain/cafes';
 import { jsonLdCafe } from '../../src/lib/seo';
 
 const db = getDb(env);
@@ -27,6 +27,22 @@ beforeAll(async () => {
     { id: 'm1', cafeId: 'a', r2Key: 'cafes/a/1.webp', sourceUrl: 'https://x.test', author: 'X', platform: 'site officiel', retrievedAt: now, status: 'removed', position: 1 },
     { id: 'm2', cafeId: 'a', r2Key: 'cafes/a/2.webp', sourceUrl: 'https://x.test', author: 'X', platform: 'site officiel', retrievedAt: now, position: 2 },
   ]);
+});
+
+describe('openingTimes', () => {
+  it('horaires par café ; exceptions approuvées seulement, dès la veille', async () => {
+    const ex = { cafeId: 'b', closed: true, source: 'https://x.test' };
+    await db.insert(schema.openingExceptions).values([
+      { ...ex, id: 'x1', date: '2026-12-25', status: 'approved' },
+      { ...ex, id: 'x2', date: '2026-12-26', status: 'pending' },
+      { ...ex, id: 'x3', date: '2026-12-19', status: 'approved' },
+      { ...ex, id: 'x4', date: '2026-12-01', status: 'approved' },
+    ]);
+    const times = await openingTimes(db, now);
+    expect(times('a')).toEqual({ hours: [{ weekday: 0, opens: '08:00', closes: '18:00' }], exceptions: [] });
+    expect(times('b').exceptions.map((e) => e.date).sort()).toEqual(['2026-12-19', '2026-12-25']);
+    await db.delete(schema.openingExceptions);
+  });
 });
 
 describe('listPublishedCafes', () => {

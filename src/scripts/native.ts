@@ -71,6 +71,43 @@ export async function setNearby(on: boolean, ask = true): Promise<boolean> {
   }
 }
 
+/**
+ * La webview redemande la position à chaque ouverture, en plus de l'accord donné à l'app : la coque répond à sa place (NearbyPlugin.swift),
+ * et l'app comme le widget vivent sur une seule autorisation.
+ */
+function useNativeLocation() {
+  const nearby = plugin('Nearby');
+  if (!nearby?.position) return; // Android, ou coque d'avant
+  const getCurrentPosition: Geolocation['getCurrentPosition'] = (ok, ko, options) => {
+    nearby.position({ precise: options?.enableHighAccuracy === true }).then(
+      ({ lat, lon, accuracy }: { lat: number; lon: number; accuracy: number }) => ok({ coords: { latitude: lat, longitude: lon, accuracy }, timestamp: Date.now() } as GeolocationPosition),
+      (e: { code?: string; message?: string }) => ko?.({ code: Number(e?.code) || 2, message: e?.message ?? '' } as GeolocationPositionError),
+    );
+  };
+  Object.defineProperty(navigator, 'geolocation', { value: { getCurrentPosition }, configurable: true });
+  call('Nearby', 'askLocation'); // iOS n'affiche sa question qu'une fois
+}
+
+/** Connexion Apple et Google (SignInPlugin.swift) : la fenêtre du système rend un jeton, le formulaire le porte au serveur, qui le vérifie. */
+function bindSignIn() {
+  const signIn = plugin('SignIn');
+  const box = document.querySelector<HTMLElement>('[data-native-signins]');
+  if (!signIn || !box) return;
+  box.hidden = false;
+  const error = box.querySelector<HTMLElement>('[data-native-error]')!;
+  box.querySelectorAll<HTMLFormElement>('[data-native-signin]').forEach((form) => form.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    error.hidden = true;
+    try {
+      const got = await signIn[form.dataset.nativeSignin!]({ clientId: form.dataset.client });
+      for (const name of ['token', 'nonce', 'firstName', 'lastName']) form.querySelector<HTMLInputElement>(`[name="${name}"]`)!.value = got[name] ?? '';
+      form.submit();
+    } catch (err) {
+      error.hidden = (err as { code?: string })?.code === 'CANCELED'; // fenêtre refermée : rien à signaler
+    }
+  }));
+}
+
 /** Interrupteur de Paramètres réglé sur l'appareil : reflète l'état réel, et explique si le système refuse. */
 function bindSwitch(name: string, isOn: () => boolean, set: (on: boolean) => Promise<boolean>, refused: string) {
   const sw = document.querySelector<HTMLInputElement>(`[data-${name}]`);
@@ -105,6 +142,9 @@ export function initNative() {
   // WebView Android : pas de Web Share. Posé depuis le <head>, donc avant les composants qui testent « 'share' in navigator ».
   const share = plugin('Share');
   if (share && !('share' in navigator)) Object.defineProperty(navigator, 'share', { value: (data: ShareData) => share.share(data), configurable: true });
+
+  useNativeLocation(); // comme le partage : avant les composants qui lisent navigator.geolocation
+  bindSignIn();
 
   // Transition de page : un retour dans l'historique reçoit le type « back » (app.css inverse alors le glissement). Le type doit être posé
   // avant la première image de la page : acquis quand elle sort de la mémoire ou du cache ; si ce module arrive trop tard, le fondu reste.

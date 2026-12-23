@@ -326,3 +326,36 @@ describe('initNative', () => {
     expect(msg.textContent).toMatch(/réglages de ton téléphone/);
   });
 });
+
+describe('position par la coque iPhone', () => {
+  const withPosition = (position: (a: any) => Promise<unknown>) => {
+    const calls = fakeCapacitor();
+    (globalThis as any).Capacitor.Plugins.Nearby = { position, askLocation: () => { calls.push(['Nearby.askLocation']); return Promise.resolve({ on: true }); } };
+    fakePage('ios');
+    fakeStorage();
+    initNative();
+    return calls;
+  };
+  const read = (options?: PositionOptions) => new Promise<any>((ok) => navigator.geolocation.getCurrentPosition((p) => ok(p.coords), ok, options));
+
+  it('demandée dès l’ouverture, puis lue sans seconde autorisation', async () => {
+    const asked: unknown[] = [];
+    const calls = withPosition((a) => { asked.push(a); return Promise.resolve({ lat: 50.64, lon: 5.57, accuracy: 12 }); });
+    expect(names(calls)).toContain('Nearby.askLocation');
+    expect(await read()).toEqual({ latitude: 50.64, longitude: 5.57, accuracy: 12 });
+    await read({ enableHighAccuracy: true });
+    expect(asked).toEqual([{ precise: false }, { precise: true }]);
+  });
+  it('mêmes codes d’erreur que le navigateur : 1 refusée, 2 sinon', async () => {
+    withPosition(() => Promise.reject({ code: '1', message: 'Position refusée' }));
+    expect((await read()).code).toBe(1);
+    withPosition(() => Promise.reject(new Error('panne')));
+    expect((await read()).code).toBe(2);
+  });
+  it('coque sans cette méthode : la géolocalisation du navigateur reste', () => {
+    fakeCapacitor();
+    fakePage('ios');
+    initNative();
+    expect('geolocation' in navigator).toBe(false);
+  });
+});

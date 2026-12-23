@@ -18,6 +18,7 @@
 		9575E847302683C1004C1ED7 /* CapacitorView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9575E846302683BC004C1ED7 /* CapacitorView.swift */; };
 		9575E849302683D7004C1ED7 /* SceneDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9575E848302683D5004C1ED7 /* SceneDelegate.swift */; };
 		C0FFEE000000000000000001 /* NearbyPlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0FFEE000000000000000011 /* NearbyPlugin.swift */; };
+		C0FFEE0000000000000000A1 /* SignInPlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0FFEE0000000000000000B1 /* SignInPlugin.swift */; };
 		C0FFEE000000000000000002 /* Cafes.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0FFEE000000000000000012 /* Cafes.swift */; };
 		C0FFEE000000000000000003 /* Cafes.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0FFEE000000000000000012 /* Cafes.swift */; };
 		C0FFEE000000000000000004 /* NearbyView.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0FFEE000000000000000013 /* NearbyView.swift */; };
@@ -64,6 +65,7 @@
 		9575E846302683BC004C1ED7 /* CapacitorView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CapacitorView.swift; sourceTree = "<group>"; };
 		9575E848302683D5004C1ED7 /* SceneDelegate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SceneDelegate.swift; sourceTree = "<group>"; };
 		C0FFEE000000000000000011 /* NearbyPlugin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "NearbyPlugin.swift"; sourceTree = "<group>"; };
+		C0FFEE0000000000000000B1 /* SignInPlugin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "SignInPlugin.swift"; sourceTree = "<group>"; };
 		C0FFEE000000000000000012 /* Cafes.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Cafes.swift"; sourceTree = "<group>"; };
 		C0FFEE000000000000000013 /* NearbyView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "NearbyView.swift"; sourceTree = "<group>"; };
 		C0FFEE000000000000000014 /* NearbyWidget.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "NearbyWidget.swift"; sourceTree = "<group>"; };
@@ -120,6 +122,7 @@
 				504EC3071FED79650016851F /* AppDelegate.swift */,
 				9575E848302683D5004C1ED7 /* SceneDelegate.swift */,
 				C0FFEE000000000000000011 /* NearbyPlugin.swift */,
+				C0FFEE0000000000000000B1 /* SignInPlugin.swift */,
 				504EC30E1FED79650016851F /* Assets.xcassets */,
 				504EC3101FED79650016851F /* LaunchScreen.storyboard */,
 				504EC3131FED79650016851F /* Info.plist */,
@@ -264,6 +267,7 @@
 				9575E847302683C1004C1ED7 /* CapacitorView.swift in Sources */,
 				9575E849302683D7004C1ED7 /* SceneDelegate.swift in Sources */,
 				C0FFEE000000000000000001 /* NearbyPlugin.swift in Sources */,
+				C0FFEE0000000000000000A1 /* SignInPlugin.swift in Sources */,
 				C0FFEE000000000000000002 /* Cafes.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
