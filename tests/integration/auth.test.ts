@@ -40,6 +40,19 @@ describe('gardes', () => {
     expect(res.headers.get('location')).toBe('/fr/connexion/?next=%2Ffr%2Fpassport%2F');
   });
 
+  it('API gardée : 401 pour un appel de script, un formulaire HTML est renvoyé vers la page d’où il vient', () => {
+    const api = (headers: Record<string, string>) => thrown(() => requireUser({ ...ctx('/api/favorites/', null), request: new Request(`${ORIGIN}/api/favorites/`, { method: 'POST', headers }) }));
+    const script = api({ accept: 'application/json' });
+    expect([script.status, script.headers.get('location'), script.headers.get('cache-control')]).toEqual([401, null, 'private, no-store']);
+    expect(api({}).status).toBe(401);
+    const form = api({ accept: 'text/html,application/xhtml+xml', referer: `${ORIGIN}/fr/belgique/liege/cafe-1/?vue=carte` });
+    expect([form.status, form.headers.get('location')]).toEqual([303, '/fr/connexion/?next=%2Ffr%2Fbelgique%2Fliege%2Fcafe-1%2F%3Fvue%3Dcarte']);
+    // Jamais l'URL de l'API (404 en GET après connexion), jamais un autre site.
+    for (const referer of ['https://evil.example/piege/', 'pas une url', '']) {
+      expect(api({ accept: 'text/html', ...(referer && { referer }) }).headers.get('location')).toBe('/fr/connexion/?next=%2Ffr%2Fpassport%2F');
+    }
+  });
+
   it('un user sur /admin/ reçoit 403 ; editor/admin hiérarchisés', () => {
     expect(thrown(() => requireRole(ctx('/admin/', { id: 'u', role: 'user' }), 'admin')).status).toBe(403);
     expect(thrown(() => requireRole(ctx('/admin/', { id: 'e', role: 'editor' }), 'admin')).status).toBe(403);

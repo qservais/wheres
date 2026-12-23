@@ -11,7 +11,7 @@ export class HttpError extends Error {
   }
 }
 
-interface GuardCtx { url: URL; locals: App.Locals }
+interface GuardCtx { url: URL; locals: App.Locals; request?: Request }
 
 const forbidden = () => new HttpError(new Response('Accès refusé', { status: 403, headers: { 'cache-control': 'private, no-store' } }));
 
@@ -19,11 +19,21 @@ export function loginUrl(url: URL): string {
   return `/fr/connexion/?next=${encodeURIComponent(url.pathname + url.search)}`;
 }
 
-/** Utilisateur connecté, sinon redirection vers la connexion (303, retour via `next`). */
+/**
+ * Utilisateur connecté, sinon redirection vers la connexion (303, retour via `next`).
+ * Sur /api/ : 401 pour un appel de script (un `fetch` suivrait le 303 et lirait la page de connexion comme un succès) ;
+ * un formulaire HTML revient, après connexion, sur la page d'où il a été posté (l'URL de l'API ne répond pas en GET).
+ */
 export function requireUser(ctx: GuardCtx): SessionUser {
   const u = ctx.locals.user;
-  if (!u) throw new HttpError(new Response(null, { status: 303, headers: { location: loginUrl(ctx.url), 'cache-control': 'no-store' } }));
-  return u;
+  if (u) return u;
+  let from = ctx.url;
+  if (from.pathname.startsWith('/api/')) {
+    if (!ctx.request?.headers.get('accept')?.includes('text/html')) throw new HttpError(new Response('Connexion requise', { status: 401, headers: { 'cache-control': 'private, no-store' } }));
+    const ref = ctx.request.headers.get('referer') ?? '';
+    from = URL.canParse(ref) && new URL(ref).origin === from.origin ? new URL(ref) : new URL('/fr/passport/', from);
+  }
+  throw new HttpError(new Response(null, { status: 303, headers: { location: loginUrl(from), 'cache-control': 'no-store' } }));
 }
 
 /** `admin` inclut `editor`. 403 sinon. */

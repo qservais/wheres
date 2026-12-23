@@ -100,3 +100,21 @@ test('sur place, position refusée : message clair, rien n’est envoyé, le sca
   await expect.poll(() => page.evaluate(() => (window as any).__gum)).toBe(2);
   await expect(dlg.locator('.qs-view')).toBeVisible();
 });
+
+test('sur place, session expirée entre-temps : « Reconnecte-toi » et un lien qui ramène ici, plus « Connexion perdue »', async ({ page, context }) => {
+  await context.grantPermissions(['geolocation']);
+  await context.setGeolocation({ latitude: 0, longitude: 0, accuracy: 10 });
+  await page.goto('/fr/passport/');
+  await page.locator('header [data-scan-open]').click();
+  const dlg = page.locator('dialog[data-scanner]');
+  await expect(dlg.getByRole('status')).toContainText('Caméra refusée');
+  await context.clearCookies(); // la session expire pendant que la page est ouverte
+  await dlg.getByRole('button', { name: 'Je suis sur place' }).click();
+  await expect(dlg.getByRole('status')).toHaveText('Ta session s’est refermée. Reconnecte-toi pour tamponner.');
+  await expect(dlg.getByRole('button', { name: 'Scanner le QR' })).toBeVisible();
+  const login = dlg.getByRole('link', { name: 'Me reconnecter' });
+  await expect(login).toHaveAttribute('href', '/fr/connexion/?next=%2Ffr%2Fpassport%2F');
+  await login.click();
+  await expect(page).toHaveURL(/\/fr\/connexion\/\?next=%2Ffr%2Fpassport%2F$/);
+  await expect(page.getByLabel('Adresse e-mail')).toBeVisible();
+});

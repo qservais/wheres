@@ -186,7 +186,7 @@ describe('blocage d’un membre', () => {
       const req = new Request(`https://wheres.coffee/api/reviews/${onK2}/block/`, { method: 'POST', body: fd, headers: accept ? { accept } : {} });
       return blockRoute(apiCtx(req, user, { id: onK2 }));
     };
-    await expect(block(null)).rejects.toMatchObject({ response: expect.objectContaining({ status: 303 }) }); // vers la connexion
+    await expect(block(null)).rejects.toMatchObject({ response: expect.objectContaining({ status: 401 }) });
     expect(await db.select().from(s.userBlocks)).toEqual([]);
     expect(await (await block({ id: 'u2' })).text()).toContain('toi-même');
     const res = await block({ id: 'u1' }, 'application/json');

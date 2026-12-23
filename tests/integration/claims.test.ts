@@ -84,8 +84,8 @@ describe('revendication', () => {
     expect(await isManager('u1', 'k2')).toBe(false);
   });
 
-  it('anonyme → redirection vers la connexion, rien n’est écrit', async () => {
-    await expect(postClaim(apiCtx(form({ cafeId: 'k1', role: 'x', proEmail: 'a@b.be', proofType: 'phone_callback', proofRef: '1234567' }), null))).rejects.toMatchObject({ response: { status: 303 } });
+  it('anonyme → 401, rien n’est écrit', async () => {
+    await expect(postClaim(apiCtx(form({ cafeId: 'k1', role: 'x', proEmail: 'a@b.be', proofType: 'phone_callback', proofRef: '1234567' }), null))).rejects.toMatchObject({ response: { status: 401 } });
     expect(await db.select().from(s.businessClaims)).toHaveLength(0);
   });
 

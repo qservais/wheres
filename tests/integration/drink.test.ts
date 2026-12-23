@@ -50,7 +50,7 @@ describe('boisson d’une visite', () => {
     const was = await stored(); // la base est partagée par les tests du fichier
     expect((await postDrink(apiCtx(drinkReq({ drink: 'latte' }), u2, { id: visitId }))).status).toBe(404);
     expect((await postDrink(apiCtx(drinkReq({ drink: 'champagne' }), u1, { id: visitId }))).status).toBe(422);
-    await expect(postDrink(apiCtx(drinkReq({ drink: 'latte' }), null, { id: visitId }))).rejects.toMatchObject({ response: { status: 303 } });
+    await expect(postDrink(apiCtx(drinkReq({ drink: 'latte' }), null, { id: visitId }))).rejects.toMatchObject({ response: { status: 401 } });
     expect(await stored()).toBe(was);
   });
 

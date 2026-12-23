@@ -44,8 +44,8 @@ describe('POST /api/nearby', () => {
     }
   });
 
-  it('invité : renvoyé à la connexion, sans réponse', async () => {
-    await expect(post(at(0.001), null)).rejects.toMatchObject({ response: { status: 303 } });
+  it('invité ou session expirée : 401, pas la page de connexion (le scanner propose de se reconnecter)', async () => {
+    await expect(post(at(0.001), null)).rejects.toMatchObject({ response: { status: 401 } });
   });
 
   it('n’écrit rien en base', async () => {

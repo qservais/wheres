@@ -261,7 +261,7 @@ describe('ce que voient deux amis', () => {
 
 describe('routes', () => {
   it('session exigée ; chaque action vérifie que la ligne est bien celle du membre', async () => {
-    await expect(post({ action: 'request', handle: 'marc' }, null)).rejects.toMatchObject({ response: { status: 303 } });
+    await expect(post({ action: 'request', handle: 'marc' }, null)).rejects.toMatchObject({ response: { status: 401 } });
     const { id } = await (await post({ action: 'request', handle: 'marc' }, lea)).json() as { id: string };
     const sam = await seedUser(db, 'sam');
     for (const action of ['accept', 'drop', 'block']) expect((await post({ action, id }, sam)).status).toBe(404);
