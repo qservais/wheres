@@ -102,6 +102,15 @@ test.describe('connecté', () => {
     await close.click();
     await expect(page).toHaveURL(/\/fr\/passport\/$/);
   });
+  test('Mes amis : chrome de l’app, onglet Moi allumé, rien ne déborde', async ({ page }) => {
+    const res = await page.goto('/fr/profil/amis/');
+    expect(res!.headers()['cache-control']).toBe('private, no-store');
+    await expect(page.locator('html')).toHaveAttribute('data-app', 'ios');
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Mes amis');
+    await expect(page.locator('[data-tabbar] .tabbar')).toBeVisible();
+    await expect(page.locator('[data-tabbar] [aria-current="page"]')).toHaveText(/Moi/);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
+  });
 });
 
 test('Moi : la ligne légale compacte reste (confidentialité accessible dans l’app)', async ({ page }) => {

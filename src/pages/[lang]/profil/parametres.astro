@@ -183,7 +183,7 @@ const day = (d: Date) => d.toLocaleDateString('fr-BE', { day: 'numeric', month: 
       <SectionLabel id="data-t" text="Données & compte" />
       <p>Tes visites, notes et photos sont privées. Tu peux les télécharger quand tu veux.</p>
       <div>
-        <ActionRow icon="package" title="Exporter mes données" desc="Un fichier JSON avec tes visites, avis, favoris et woffees" href="/api/account/export" download />
+        <ActionRow icon="package" title="Exporter mes données" desc="Un fichier JSON avec tes visites, avis, favoris et woffees" href="/api/account/export/" download />
         <ActionRow icon="logout" title="Se déconnecter" desc={`Connecté avec ${me.email}`} form="logout" type="submit" />
       </div>
       <form method="post" id="logout" hidden><input type="hidden" name="action" value="logout" /></form>
@@ -191,7 +191,7 @@ const day = (d: Date) => d.toLocaleDateString('fr-BE', { day: 'numeric', month: 
         <p>Supprimer ton compte efface ton passeport, tes visites, tes photos et tes woffees. Pas de retour en arrière.</p>
         <details>
           <summary><Icon name="trash" size={20} />Supprimer mon compte</summary>
-          <form method="post" action="/api/account/delete">
+          <form method="post" action="/api/account/delete/">
             <label class="check"><input type="checkbox" required /> Je comprends que mon passeport, mes visites et mes photos seront effacés définitivement.</label>
             <button type="submit" class="btn btn-danger">Supprimer définitivement</button>
           </form>

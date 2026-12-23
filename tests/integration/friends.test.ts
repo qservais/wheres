@@ -1,7 +1,9 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { eq } from 'drizzle-orm';
+import { env } from 'cloudflare:workers';
 import type { Db } from '../../src/db/client';
 import * as s from '../../src/db/schema';
+import { deleteAccount, exportAccount } from '../../src/domain/account';
 import { addVisit } from '../../src/domain/collection';
 import { acceptFriend, blockRequester, dropFriend, firstAmongFriends, friendBoard, friendsAt, friendsHereLine, friendState, listFriends, PENDING_MAX, pendingRequests, requestFriend, weekLabel } from '../../src/domain/friends';
 import { leaderboard, monthStart } from '../../src/domain/leaderboard';
@@ -138,6 +140,7 @@ describe('blocage', () => {
     expect(await pendingRequests(db, 'lea')).toBe(0);
     await expect(acceptFriend(db, 'lea', (again as { id: string }).id)).rejects.toMatchObject({ code: 'introuvable' });
     expect(await friendState(db, 'lea', 'marc')).toEqual({ kind: 'blocked' });
+    expect((await exportAccount(db, 'lea'))!.friendRequestsReceived).toEqual([]);
   });
 
   it('dans l’autre sens : demander à quelqu’un que l’on a bloqué ne lui arrive pas', async () => {
@@ -269,5 +272,30 @@ describe('routes', () => {
     const res = await post({ action: 'drop', id, next: 'https://ailleurs.example/' }, marc, false);
     expect([res.status, res.headers.get('location')]).toEqual([303, '/fr/profil/amis/?ami=retire']); // chemin interne seulement
     expect(await db.select().from(s.friendships)).toEqual([]);
+  });
+});
+
+describe('compte', () => {
+  it('export : amis, demandes envoyées et reçues, réglage ; rien de l’autre membre que son pseudo', async () => {
+    await befriend('marc');
+    await requestFriend(db, 'lea', 'personne');
+    await requestFriend(db, 'sam', 'lea');
+    const data = (await exportAccount(db, 'lea'))!;
+    expect(data.profile).toMatchObject({ friendsHideVisits: false });
+    expect(data.friends).toEqual([{ handle: 'marc', since: expect.any(String) }]);
+    expect(data.friendRequestsSent).toEqual([{ handle: 'personne', createdAt: expect.any(String) }]);
+    expect(data.friendRequestsReceived).toEqual([{ handle: 'sam', createdAt: expect.any(String) }]);
+    expect(JSON.stringify([data.friends, data.friendRequestsSent, data.friendRequestsReceived])).not.toMatch(/example\.com|"(id|toId|fromId)"/);
+  });
+
+  it('suppression du compte : ses amitiés et ses demandes partent avec lui, des deux côtés', async () => {
+    await befriend('marc');
+    await requestFriend(db, 'lea', 'sam');
+    await requestFriend(db, 'nina', 'lea');
+    await befriend('sam', 'marc'); // une amitié entre deux autres membres ne bouge pas
+    await deleteAccount(db, env.MEDIA, 'lea');
+    expect(await db.select({ from: s.friendships.fromId, to: s.friendships.toId }).from(s.friendships)).toEqual([{ from: 'marc', to: 'sam' }]);
+    expect(await lists('marc')).toEqual({ in: [], out: [], friends: ['sam'] });
+    expect(await lists('nina')).toEqual({ in: [], out: [], friends: [] });
   });
 });
