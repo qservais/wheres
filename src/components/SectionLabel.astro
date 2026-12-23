@@ -10,17 +10,18 @@ const { text, tilt = -2, as: Tag = 'h2', class: cls, ...rest } = Astro.props;
 
 <style>
   /* Place pour le scotch au-dessus de l'étiquette : le masque .unveil (inset 0) ne le rogne pas. */
-  .section-label { padding-top: .32em; }
+  .section-label { padding-top: .5em; }
   .sl { position: relative; display: inline-block; max-width: 100%; rotate: var(--tilt); }
   /* Bords gauche et droit déchirés ; papier plus clair que la page, encre Cobalt quel que soit l'aplat dessous. */
   .paper {
-    display: block; padding: .28em .55em .2em; background: var(--paper-hi); color: var(--ink);
+    display: block; padding: .46em .55em .2em; background: var(--paper-hi); color: var(--ink);
     clip-path: polygon(5px 0, calc(100% - 4px) 0, 100% 16%, calc(100% - 5px) 33%, calc(100% - 1px) 50%, calc(100% - 6px) 68%, 100% 84%, calc(100% - 3px) 100%,
       4px 100%, 0 86%, 5px 70%, 1px 52%, 6px 35%, 0 18%);
   }
-  /* Bande de scotch semi-transparente, à cheval sur le haut. */
+  /* Bande de scotch semi-transparente, à cheval sur le haut. Elle ne mord que sur la marge haute du papier (.46em) :
+     les accents des capitales (É, À) dépassent de .14em au-dessus de la ligne et restaient dessous, on lisait « CAFE ». */
   .sl::before {
-    content: ''; position: absolute; z-index: 1; top: -.3em; left: 50%; width: min(3.4em, 60%); height: .62em;
+    content: ''; position: absolute; z-index: 1; top: -.46em; left: 50%; width: min(3.4em, 60%); height: .56em;
     translate: -50% 0; rotate: calc(var(--tilt) * -1.5 + 1deg);
     background: color-mix(in oklab, color-mix(in oklab, var(--miel) 55%, var(--paper-hi)) 78%, transparent);
     border-inline: 1px dashed color-mix(in oklab, var(--ink) 25%, transparent);
