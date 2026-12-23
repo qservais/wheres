@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { formatPhone, frTypo, served } from '../../src/domain/cafes';
 import { splitCafeName } from '../../src/lib/names';
 
 describe('splitCafeName', () => {
@@ -10,5 +11,20 @@ describe('splitCafeName', () => {
   });
   it("ignore une parenthèse qui n'est pas en fin de nom", () => {
     expect(splitCafeName('Le (petit) Café')).toEqual({ main: 'Le (petit) Café', branch: null });
+  });
+});
+
+describe('textes de la fiche', () => {
+  it('« On y trouve » : ce qui se boit ou se mange, en français, sans doublon', () => {
+    expect(served(['specialty coffee', 'coffee shop', 'breakfast', 'petit-déjeuner', 'terrasse', 'Wi-Fi', 'matcha'])).toEqual(['café de spécialité', 'petit-déjeuner', 'matcha']);
+  });
+  it('téléphone belge espacé à l’affichage, autre forme inchangée', () => {
+    expect(formatPhone('+32496714498')).toBe('+32 496 71 44 98');
+    expect(formatPhone('+32 4 223 02 32')).toBe('+32 4 223 02 32');
+    expect(formatPhone('+3242230232')).toBe('+32 4 223 02 32');
+    expect(formatPhone('+33 1 42 00 00 00')).toBe('+33 1 42 00 00 00');
+  });
+  it('apostrophe typographique pour l’élision, pas pour un nom anglais', () => {
+    expect(frTypo("l'assiette, aujourd'hui, jusqu'à Sam's et Where's Coffee")).toBe('l’assiette, aujourd’hui, jusqu’à Sam\'s et Where\'s Coffee');
   });
 });

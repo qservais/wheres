@@ -31,7 +31,7 @@ const domain = officialDomain(cafe.website);
   <section class="ow wrap" aria-labelledby="t">
     <a class="back" href={cafePath}><Icon name="arrow-left" size={16} />Retour à la fiche {cafe.name}</a>
     <div>
-      <h1 id="t">Tu gères {cafe.name}&nbsp;?</h1>
+      <h1 id="t">Tu tiens {cafe.name}&nbsp;?</h1>
       <p class="free">L’espace propriétaire est gratuit.</p>
     </div>
 
@@ -62,18 +62,18 @@ const domain = officialDomain(cafe.website);
     ) : !user ? (
       <div class="card">
         <img class="mascot" src="/brand/mascots/14-owner.svg" alt="" width="256" height="256" style="--mascot-size:112px" />
-        <p>Revendique la fiche pour tenir tes horaires, tes fermetures et tes photos à jour. C'est gratuit, sans abonnement.</p>
+        <p>Revendique la fiche pour tenir tes horaires, tes fermetures et tes photos à jour.</p>
         <ol class="how">
           <li>Connecte-toi.</li>
           <li>Donne ton rôle et une preuve de ton lien avec le café.</li>
           <li>On vérifie, puis la fiche est à toi.</li>
         </ol>
         <a class="btn btn-ink" href={loginUrl(Astro.url)}>Se connecter pour continuer</a>
-        <p class="small">Se connecter, avec Google ou par e-mail, ne prouve pas que tu gères le café&nbsp;: une vérification suit toujours.</p>
+        <p class="small">Se connecter, avec Google ou par e-mail, ne prouve pas que tu tiens le café&nbsp;: une vérification suit toujours.</p>
       </div>
     ) : (
       <>
-        <p class="lede">Gratuit. Une fois ta demande vérifiée, tu pourras mettre à jour horaires, fermetures, coordonnées et photos. Te connecter ne suffit pas comme preuve&nbsp;: choisis-en une ci-dessous.</p>
+        <p class="lede">Une fois ta demande vérifiée, tu pourras mettre à jour horaires, fermetures, coordonnées et photos. Te connecter ne suffit pas comme preuve&nbsp;: choisis-en une ci-dessous.</p>
         {error && <p class="msg err" role="alert"><Icon name="error" size={20} />{error}</p>}
         <form class="card" method="post" action="/api/claims/" enctype="multipart/form-data">
           <input type="hidden" name="cafeId" value={cafe.id} />
@@ -86,7 +86,7 @@ const domain = officialDomain(cafe.website);
           <div class="field">
             <label for="proEmail">E-mail professionnel</label>
             <input id="proEmail" name="proEmail" type="email" inputmode="email" autocomplete="email" autocapitalize="none" spellcheck="false" required value={user.email} />
-            <p class="hint">Idéalement à l'adresse du café{domain && <> (…@{domain})</>}.</p>
+            <p class="hint">Idéalement à l’adresse du café{domain && <> (…@{domain})</>}.</p>
           </div>
           <fieldset>
             <legend>Ta preuve</legend>
@@ -104,7 +104,7 @@ const domain = officialDomain(cafe.website);
             </div>
             <label class="opt">
               <input type="radio" name="proofType" value="document" />
-              <span><strong>Justificatif</strong><span class="hint">Extrait BCE, facture d'énergie ou bail au nom du café. Examiné à la main, supprimé 90&nbsp;jours après la décision.</span></span>
+              <span><strong>Justificatif</strong><span class="hint">Extrait BCE, facture d’énergie ou bail au nom du café. Examiné à la main, supprimé 90&nbsp;jours après la décision.</span></span>
             </label>
             <div class="more" data-for="document">
               <label for="document">Document (PDF ou photo, 8&nbsp;Mo max.)</label>

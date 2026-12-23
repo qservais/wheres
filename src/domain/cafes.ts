@@ -42,7 +42,15 @@ export interface City {
 }
 
 /** Typographie française : espace fine insécable avant ; : ! ? (évite « ; » en début de ligne). */
-export const frTypo = (s: string) => s.replace(/ ([;:!?»])/g, '\u202F$1').replace(/« /g, '«\u202F').replace(/(\d) (?=\p{L}|%|€)/gu, '$1\u00A0'); // et « 38 adresses », « 3 km » insécables
+export const frTypo = (s: string) => s.replace(/ ([;:!?»])/g, '\u202F$1').replace(/« /g, '«\u202F').replace(/(\d) (?=\p{L}|%|€)/gu, '$1\u00A0') // et « 38 adresses », « 3 km » insécables
+  .replace(/([cdjlmnst]|qu)'(?=[aeiouyhàâéèêîôûœ])/giu, '$1’'); // apostrophe de l'élision, comme dans l'interface ; « Sam's » et « Where's » gardent la leur
+
+/** Téléphone belge lisible : « +32 496 71 44 98 » (mobile), « +32 4 223 02 32 » (Liège). Une autre forme reste telle quelle. */
+export function formatPhone(p: string): string {
+  const d = p.replace(/[\s./-]/g, '');
+  const m = /^\+32(4[5-9]\d)(\d{2})(\d{2})(\d{2})$/.exec(d) ?? /^\+32(4)(\d{3})(\d{2})(\d{2})$/.exec(d);
+  return m ? `+32 ${m.slice(1).join(' ')}` : p;
+}
 
 /** Minuscules sans accents, pour la recherche. */
 export const fold = (s: string) => s.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase().trim();
@@ -182,10 +190,17 @@ export const FILTER_TAGS: { tag: string; label: string }[] = [
   { tag: 'patisserie', label: 'Pâtisserie' },
   { tag: 'terrasse', label: 'Terrasse' },
   { tag: 'teletravail', label: 'Télétravail' },
-  { tag: 'filtre', label: 'Filtre' },
+  { tag: 'filtre', label: 'Café filtre' },
   { tag: 'chiens', label: 'Chiens bienvenus' },
 ];
 export const tagLabel = (t: string) => FILTER_TAGS.find((f) => f.tag === t)?.label ?? t;
+
+// « On y trouve » : ce qui se boit ou se mange. Le genre du lieu et les services sont déjà dits par les pastilles et les infos pratiques.
+const NOT_SERVED = new Set(['café', 'coffee shop', 'espresso bar', 'bar', 'bar à matcha', 'restaurant', 'torrefacteur', 'café littéraire', 'franchise The Coffee',
+  'terrasse', 'télétravail', 'Wi-Fi', 'à emporter', 'vélo', 'musée', 'lego', 'boutique', 'boutique de mode', "livres d'occasion", 'commerce équitable']);
+const SERVED_FR: Record<string, string> = { 'specialty coffee': 'café de spécialité', 'single origin': 'café d’origine unique', breakfast: 'petit-déjeuner' };
+/** Spécialités affichées : sans les services ni le genre du lieu, l'anglais des relevés traduit, sans doublon. */
+export const served = (specialties: string[]) => [...new Set(specialties.filter((s) => !NOT_SERVED.has(s)).map((s) => SERVED_FR[s] ?? s))];
 
 export const ENVIES: { slug: string; tag: string; title: string; blurb: string }[] = [
   { slug: 'torrefie-sur-place', tag: 'torrefaction', title: 'Torréfié sur place', blurb: 'Des comptoirs qui torréfient eux-mêmes leurs grains.' },

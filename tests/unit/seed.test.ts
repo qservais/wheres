@@ -49,6 +49,17 @@ describe('seed Liège', () => {
     expect(r.results.map((x) => x.slug).sort()).toEqual([...selection.slugs].sort());
   });
 
+  it('rejoué après une fermeture : la sélection de référence ne compte plus le café fermé', async () => {
+    const closed = selection.slugs[0];
+    await env.DB.prepare("UPDATE cafes SET status='closed' WHERE slug=?").bind(closed).run();
+    // Les deux dernières instructions du seed reconstruisent la sélection depuis les statuts en base.
+    await env.DB.batch(buildSeedStatements(all, selection).slice(-2).map((s: string) => env.DB.prepare(s)));
+    const r = await env.DB.prepare("SELECT c.slug FROM collection_items i JOIN cafes c ON c.id=i.cafe_id").all<{ slug: string }>();
+    expect(r.results.map((x) => x.slug).sort()).toEqual(selection.slugs.filter((s) => s !== closed).sort());
+    await env.DB.prepare("UPDATE cafes SET status='published' WHERE slug=?").bind(closed).run();
+    await env.DB.batch(buildSeedStatements(all, selection).slice(-2).map((s: string) => env.DB.prepare(s)));
+  });
+
   it("l'éditorial est signé et les fiches à confirmer n'ont pas de date de vérification", async () => {
     const authors = await env.DB.prepare('SELECT DISTINCT editorial_author a FROM cafes WHERE editorial_fr IS NOT NULL').all<{ a: string }>();
     expect(authors.results.map((r) => r.a)).toEqual([EDITORIAL_AUTHOR]);

@@ -13,6 +13,9 @@ Astro 7 en SSR sur Cloudflare Workers (`src/worker.ts`), D1 + Drizzle (`migratio
 - Charte : `src/styles/tokens.css` (riso : Crema, Cobalt, Tomate, Miel ; Bowlby One + Inter). Aucune couleur ni police hors tokens. Les illustrations viennent des kits validés (`public/brand/`), on n'en invente pas.
 - Les règles des stickers secrets (`src/secret/scc`) ne sont jamais révélées dans un texte public.
 - Textes : français, tutoiement, pas de tiret cadratin.
+- Vocabulaire des textes affichés, un mot par chose : « passeport » (jamais « carnet »), « tampon » (visite confirmée sur place), « visite notée » (visite déclarée, jamais « consignée »), « sticker » (récompense, jamais « timbre » ni « badge »).
+  « Les prix » pour la liste de prix d'un café (« la carte » est le plan), « Café filtre » pour la pastille, « woffees » expliqués à leur première apparition sur une page (« les points de la maison »).
+  Jamais « enseigne » ni « famille » dans un texte public. Les noms de variables et de tables ne changent pas ; `tests/e2e/vocabulaire.spec.ts` échoue si un ancien mot revient.
 - Les pages publiques sont en cache périphérique (`s-maxage=300`) : aucun rendu serveur ne dépend de l'utilisateur ou de l'User-Agent sur ces pages.
 
 ## App mobile (iOS + Android)

@@ -98,7 +98,7 @@ Ce n'est pas toi qui l'as demandé ? Ignore cet e-mail, il ne se passera rien.
 /** Récap du mois : uniquement des chiffres réels, calculés par src/domain/recap.ts. Un sticker secret n'y est jamais nommé. */
 export interface Recap {
   month: string; // « novembre »
-  cafes: number; // cafés différents visités sur le mois (0 : mail « ton carnet t'attend »)
+  cafes: number; // cafés différents visités sur le mois (0 : mail « ton passeport t'attend »)
   confirmed: number; // dont tamponnés sur place
   stickers: string[]; // stickers publics gagnés sur le mois
   secrets: number; // stickers secrets gagnés sur le mois : un nombre, pas de nom
@@ -112,7 +112,7 @@ const n = (count: number, one: string, many: string) => `${count} ${count > 1 ? 
 
 export function recapMail(r: Recap): Omit<Mail, 'to'> {
   const idle = r.cafes === 0;
-  const title = idle ? "Ton carnet t'attend" : `${r.month[0].toUpperCase()}${r.month.slice(1)} en cafés`;
+  const title = idle ? "Ton passeport t'attend" : `${r.month[0].toUpperCase()}${r.month.slice(1)} en cafés`;
   const won = r.stickers.length + r.secrets;
   const lines = idle ? [`Aucun café dans ton passeport en ${r.month}. Ta prochaine page est prête.`] : [
     `${n(r.cafes, 'café visité', 'cafés visités')}${r.confirmed ? `, dont ${n(r.confirmed, 'tamponné', 'tamponnés')} sur place` : ''}.`,

@@ -38,7 +38,7 @@ const others = pages.filter((p) => p !== page);
   title={page.title}
   description={page.intro}
   canonical={new URL(path, Astro.site).href}
-  ogImage={cover ? photoUrl(cover) : undefined}
+  ogImage={cover ? { src: photoUrl(cover), alt: cover.alt } : undefined}
   jsonLd={[
     jsonLdBreadcrumb([{ name: 'Accueil', path: `/${lang}/` }, { name: cityTitle, path: cityPath }, { name: page.h1, path }]),
     jsonLdItemList(page.h1, path, cafes.map((c) => ({ name: c.name, path: `${cityPath}${c.slug}/` }))),

@@ -1,6 +1,6 @@
 ---
 // Pied de page commun (kit d'harmonisation, 05-composants). Uniquement des routes qui existent dans src/pages.
-// « compact » : passeport et profil, une ligne de liens utiles sans polluer le carnet.
+// « compact » : passeport et profil, une ligne de liens utiles sans polluer le passeport.
 // Pas de lien « Proposer un café », « Contact », « À propos » ni « Préférences cookies » : ces pages n'existent pas.
 import type { Lang } from '../lib/i18n';
 import Mascot from './Mascot.astro';
@@ -10,7 +10,7 @@ const u = (p: string) => `/${lang}/${p}`;
 // shortcut: une seule ville publiée, son guide est lié en dur ; à l'ouverture d'une deuxième ville, lister les villes publiées.
 const cols = [
   { title: 'Explorer', links: [['Cafés à Liège', u('belgique/liege/')], ['Les cafés', u('explore/')], ['La carte', u('carte/')], ['Le classement', u('classement/')]] },
-  { title: 'Mon carnet', links: [['Mon passeport', u('passport/')], ['Mes stickers', u('passport/planche/')], ['Boutique', u('boutique/')]] },
+  { title: 'Mon passeport', links: [['Mes tampons', u('passport/')], ['Mes stickers', u('passport/planche/')], ['Boutique', u('boutique/')]] },
   { title: "Where's Coffee?", links: [['Notre méthode', u('methode/')]] },
 ];
 // Rangée légale : libellés courts pour tenir sur une ligne dès 320 px, langue comprise ; le nom complet reste le nom accessible.

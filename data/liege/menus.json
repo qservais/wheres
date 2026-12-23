@@ -5,7 +5,7 @@
   "retrieved_at": "2026-12-20",
   "sections": [
    {
-    "name": "Our Signature",
+    "name": "Signatures",
     "items": [
      {
       "name": "Utamu Discovery",
@@ -30,15 +30,15 @@
     ]
    },
    {
-    "name": "Coffee",
+    "name": "Cafés",
     "items": [
      {
-      "name": "Espresso — Blend",
+      "name": "Espresso · Blend",
       "price": 3.3,
       "note": null
      },
      {
-      "name": "Espresso — Single Origin",
+      "name": "Espresso · Single Origin",
       "price": 3.7,
       "note": null
      },
@@ -80,7 +80,7 @@
     ]
    },
    {
-    "name": "Iced Coffee",
+    "name": "Cafés glacés",
     "items": [
      {
       "name": "Espresso Over Ice",
@@ -100,7 +100,7 @@
     ]
    },
    {
-    "name": "Hot Drinks",
+    "name": "Boissons chaudes",
     "items": [
      {
       "name": "Chai Latte",
@@ -125,7 +125,7 @@
     ]
    },
    {
-    "name": "Cold Drinks",
+    "name": "Boissons froides",
     "items": [
      {
       "name": "Agashya Juice",
@@ -170,7 +170,7 @@
     ]
    },
    {
-    "name": "To Eat · All Homemade",
+    "name": "À manger · fait maison",
     "items": [
      {
       "name": "Amandazi",
@@ -190,12 +190,12 @@
      {
       "name": "Ikijumba Plates",
       "price": 13.5,
-      "note": "Savoury plates — separate card"
+      "note": "Savoury plates · separate card"
      }
     ]
    },
    {
-    "name": "Lunch (page Liège)",
+    "name": "Lunch",
     "items": [
      {
       "name": "Ikijumba Végé",
@@ -225,7 +225,7 @@
     ]
    },
    {
-    "name": "Petit-déjeuner Asubuhi (page Liège)",
+    "name": "Petit-déjeuner Asubuhi",
     "items": [
      {
       "name": "Asubuhi",
@@ -449,7 +449,7 @@
   "retrieved_at": "2026-12-20",
   "sections": [
    {
-    "name": "Espresso favourites",
+    "name": "Espressos",
     "items": [
      {
       "name": "Espresso",
@@ -489,7 +489,7 @@
     ]
    },
    {
-    "name": "Iced coffee",
+    "name": "Cafés glacés",
     "items": [
      {
       "name": "Café Frappé",
@@ -514,7 +514,7 @@
     ]
    },
    {
-    "name": "Hot drinks & thés",
+    "name": "Boissons chaudes & thés",
     "items": [
      {
       "name": "Hot Chocolate",
@@ -559,7 +559,7 @@
     ]
    },
    {
-    "name": "Homemade & boissons froides",
+    "name": "Fait maison & boissons froides",
     "items": [
      {
       "name": "Iced Tea",
@@ -614,7 +614,7 @@
     ]
    },
    {
-    "name": "Breakfast",
+    "name": "Petit-déjeuner",
     "items": [
      {
       "name": "Le Petit",
@@ -1190,7 +1190,7 @@
   "retrieved_at": "2026-12-20",
   "sections": [
    {
-    "name": "Hot",
+    "name": "Chaud",
     "items": [
      {
       "name": "Espresso",
@@ -1250,7 +1250,7 @@
     ]
    },
    {
-    "name": "Cold",
+    "name": "Froid",
     "items": [
      {
       "name": "Iced Latte",
@@ -1280,7 +1280,7 @@
     ]
    },
    {
-    "name": "Sandwiches",
+    "name": "Sandwichs",
     "items": [
      {
       "name": "Classico",
@@ -1320,7 +1320,7 @@
     ]
    },
    {
-    "name": "Sweet",
+    "name": "Sucré",
     "items": [
      {
       "name": "Muffin nature",

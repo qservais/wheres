@@ -46,12 +46,12 @@ export function hoursCoverage(cafes: ThemeCafe[], hours: HourRow[]) {
   return { known, label: known.size ? `Horaires vérifiés pour ${known.size} des ${cafes.length} cafés du guide, ${verifiedLabel(rows.map((h) => h.verifiedAt))}.` : '' };
 }
 
-/** Boissons du tableau « Prix relevés » : le premier article de la carte qui porte exactement ce nom (« Espresso — Blend » compte, « Espresso double » non). */
+/** Boissons du tableau « Prix relevés » : le premier article de la carte qui porte exactement ce nom (« Espresso · Blend » compte, « Espresso double » non). */
 export const DRINKS = ['Espresso', 'Cappuccino', 'Flat white', 'Matcha latte'] as const;
 const DRINK_RE = [/^e[sx]presso$/, /^cappuccino$/, /^flat white$/, /^matcha latte$/];
 export function menuPrices(menu: CafeMenu): (number | null)[] {
   const items = menu.sections.flatMap((s) => s.items).filter((it) => it.price != null);
-  return DRINK_RE.map((re) => items.find((it) => re.test(fold(it.name.split(' — ')[0])))?.price ?? null);
+  return DRINK_RE.map((re) => items.find((it) => re.test(fold(it.name.split(/ [·—] /)[0])))?.price ?? null);
 }
 export const frDate = (iso: string) => iso.split('-').reverse().join('/');
 
@@ -97,7 +97,7 @@ export function cityPages<T extends ThemeCafe>(city: CityCtx, cafes: T[], hours:
     brunch: (c) => (cov.known.has(c.id) ? `Samedi : ${day(c.id, SATURDAY) || 'fermé'} · Dimanche : ${day(c.id, SUNDAY) || 'fermé'}` : undefined),
     matcha: (c) => {
       const menu = menus.get(c.id), price = menu && menuPrices(menu)[DRINKS.indexOf('Matcha latte')];
-      return menu && price ? `Matcha latte : ${eur(price)} (carte relevée le ${frDate(menu.retrieved_at)})` : undefined;
+      return menu && price ? `Matcha latte : ${eur(price)} (prix relevé le ${frDate(menu.retrieved_at)})` : undefined;
     },
   };
   const tagThemes = TAG_THEMES.map((t) => ({

@@ -20,7 +20,8 @@ export interface Props {
   /** URL absolue canonique. */
   canonical: string;
   noindex?: boolean;
-  ogImage?: string;
+  /** Image de partage : sa description, et ses dimensions quand elles sont connues (les photos de café n'en ont pas en base). */
+  ogImage?: { src: string; alt: string; width?: number; height?: number };
   jsonLd?: object[];
   lang: Lang;
   /** false : la page fournit sa propre variante de TabBar (fiche café → CafeActions). */
@@ -33,7 +34,7 @@ const [woffees, secretsUnseen] = user ? await headerData(Astro.locals) : [null, 
 // Pied de page : complet sur les pages publiques, compact dans le carnet (passeport, profil), absent sur la carte plein écran.
 const path = Astro.url.pathname;
 const footer = path.startsWith(`/${lang}/carte/`) ? null : /^\/[a-z]{2}\/(passport|profil)\//.test(path) ? 'compact' : 'full';
-const og = new URL(ogImage ?? '/brand/og-default.png', Astro.site).href; // repli : image OG du kit
+const og = ogImage ?? { src: '/brand/og-default.png', alt: "Logo Where's Coffee? : un grain de café en casquette passe la tête au-dessus du nom.", width: 1200, height: 630 }; // repli : image OG du kit
 ---
 <!doctype html>
 <html lang={lang}>
@@ -69,8 +70,11 @@ const og = new URL(ogImage ?? '/brand/og-default.png', Astro.site).href; // repl
     <meta property="og:title" content={fullTitle} />
     <meta property="og:description" content={description} />
     <meta property="og:url" content={canonical} />
-    {og && <meta property="og:image" content={og} />}
-    <meta name="twitter:card" content={og ? 'summary_large_image' : 'summary'} />
+    <meta property="og:image" content={new URL(og.src, Astro.site).href} />
+    {og.width && <meta property="og:image:width" content={String(og.width)} />}
+    {og.height && <meta property="og:image:height" content={String(og.height)} />}
+    <meta property="og:image:alt" content={og.alt} />
+    <meta name="twitter:card" content="summary_large_image" />
     <script type="speculationrules" set:html={JSON.stringify({
       prerender: [{
         where: { and: [

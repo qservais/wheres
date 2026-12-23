@@ -104,7 +104,7 @@ describe('dates et prix', () => {
 
   const menu = (items: [string, number | null][]): CafeMenu => ({ source_url: 'https://exemple.be/carte', source_type: 'site', retrieved_at: '2026-12-20', sections: [{ name: 'Cafés', items: items.map(([name, price]) => ({ name, price, note: null })) }] });
   const menus = new Map([
-    ['a', menu([['Espresso Double', 3.5], ['Espresso — Blend', 3.3], ['Espresso — Single Origin', 3.7], ['Salty cappuccino', 4.6], ['Flat White', 4.7], ['Matcha Latte', 5.5]])],
+    ['a', menu([['Espresso Double', 3.5], ['Espresso · Blend', 3.3], ['Espresso — Single Origin', 3.7], ['Salty cappuccino', 4.6], ['Flat White', 4.7], ['Matcha Latte', 5.5]])],
     ['b', menu([['Expresso', 2.5], ['Cappuccino', 4], ['MOG Matcha', null], ['Matcha latte vanille', 6.5]])],
   ]);
 
@@ -115,7 +115,7 @@ describe('dates et prix', () => {
 
   it('matcha : le prix relevé accompagne le café, avec la date de la carte', () => {
     const page = find(cityPages(city, ['a', 'b', 'c'].map((id) => cafe(id, ['matcha'])), [], menus), 'cafes/matcha/')!;
-    expect(page.cafes.map((x) => x.note)).toEqual(['Matcha latte : 5,50\u00A0€ (carte relevée le 20/12/2026)', undefined, undefined]);
+    expect(page.cafes.map((x) => x.note)).toEqual(['Matcha latte : 5,50\u00A0€ (prix relevé le 20/12/2026)', undefined, undefined]);
   });
 
   it('FAQ de la ville : compte, pages existantes seulement, quartiers, fourchette de l’espresso', () => {

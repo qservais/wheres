@@ -9,7 +9,7 @@ import { getDb } from '../../../db/client';
 import { evaluateBadges } from '../../../domain/badges';
 import { listVisits } from '../../../domain/collection';
 import { myRedemptions } from '../../../domain/shop';
-import { ledger } from '../../../domain/woffees';
+import { ledger, WOFFEE_RULES } from '../../../domain/woffees';
 import { isPublishedLang } from '../../../lib/i18n';
 
 const { lang } = Astro.params;
@@ -23,7 +23,7 @@ const visitName = new Map(history.map((v) => [v.id, v.cafeName]));
 const cafeById = new Map(history.map((v) => [v.cafeId, v.cafeName]));
 const offerName = new Map(redemptions.map((r) => [r.id, r.title]));
 const refLabel = (reason: string, ref: string) => {
-  if (reason === 'badge') return `Timbre ${info[ref]?.family === 'ville' ? `${info[ref].name} (${info[ref].city})` : info[ref]?.name ?? 'obtenu'}`;
+  if (reason === 'badge') return `Sticker ${info[ref]?.family === 'ville' ? `${info[ref].name} (${info[ref].city})` : info[ref]?.name ?? 'obtenu'}`;
   if (reason === 'redemption') return `Échange : ${offerName.get(ref) ?? 'offre'}`;
   if (reason.startsWith('review')) return reason === 'review' ? 'Avis publié' : 'Avis retiré';
   if (reason === 'streak') return `Série de ${ref.slice('streak:'.length)} semaines`;
@@ -53,7 +53,7 @@ const u = (p: string) => `/${lang}/${p}`;
     <section id="releve" aria-labelledby="releve-t" class="block">
       <h2 id="releve-t" class="sub-h">Relevé de woffees</h2>
       {releve.length === 0 ? (
-        <p class="quiet">Aucune opération. Une visite consignée rapporte 5 woffees, 30 si ta présence est confirmée sur place.</p>
+        <p class="quiet">Aucune opération. Une visite notée rapporte {WOFFEE_RULES.declaredVisit} woffees, {WOFFEE_RULES.firstConfirmedVisit} si ta présence est confirmée sur place.</p>
       ) : (
         <table class="ledger">
           <caption class="visually-hidden">Opérations, de la plus récente à la plus ancienne</caption>

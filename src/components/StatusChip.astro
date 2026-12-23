@@ -6,7 +6,7 @@ import Icon, { type IconName } from './Icon.astro';
 
 export type VisitStatus = 'declared' | 'confirmed' | 'souvenir' | 'saved' | 'not-visited' | 'private';
 const LABELS: Record<VisitStatus, string> = {
-  declared: 'Déclarée', confirmed: 'Sur place', souvenir: 'Souvenir', saved: 'À visiter', 'not-visited': 'Pas encore visité', private: 'Privé',
+  declared: 'Notée', confirmed: 'Sur place', souvenir: 'Souvenir', saved: 'À visiter', 'not-visited': 'Pas encore visité', private: 'Privé',
 };
 const ICONS: Partial<Record<VisitStatus, IconName>> = {
   declared: 'visit-declared', confirmed: 'visit-onsite', souvenir: 'visit-memory', saved: 'bookmark', private: 'lock',

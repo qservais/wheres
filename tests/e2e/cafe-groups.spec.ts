@@ -27,7 +27,9 @@ test('la ville compte toujours 37 cafés', async ({ page }) => {
 
 test('fiche : en-tête d’enseigne et l’autre adresse, URL propre à chaque adresse', async ({ page }) => {
   await page.goto('/fr/belgique/liege/constantin-cafe-cathedrale/');
-  await expect(page.locator('.group-line')).toHaveText(/Liège · 2 adresses/);
+  // L'en-tête ne répète plus la rue ni « 2 adresses » : nom, adresse complète, puis le bloc « Choisir une adresse ».
+  await expect(page.locator('.head .branch, .head .group-line')).toHaveCount(0);
+  await expect(page.locator('.head .addr')).toContainText(/\d/);
   const list = page.locator('[data-addresses]');
   await expect(list.getByRole('heading', { name: 'Choisir une adresse' })).toBeVisible();
   await expect(list.locator('a[aria-current="page"]')).toHaveAttribute('href', '/fr/belgique/liege/constantin-cafe-cathedrale/');
