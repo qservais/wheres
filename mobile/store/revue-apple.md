@@ -8,7 +8,7 @@
 Where's Coffee? is an independent guide to specialty coffee shops, city by city (first city: Liège, Belgium), with a "coffee passport": users log their visits, collect stamps and stickers, and can join a leaderboard. The interface is in French.
 
 HOW IT IS BUILT
-A Capacitor shell that loads our own site, https://wheres.coffee. All content is ours. The web view only navigates within wheres.coffee; external links (directions, a café's website) open outside the app.
+A Capacitor shell that loads our own site, https://wheres.coffee. All content is ours. The web view stays within wheres.coffee; external links (directions, a café's website) open outside the app.
 
 SIGN-IN
 Browsing the guide and the map needs no account. An account is only needed for the passport.
@@ -17,25 +17,25 @@ Demo account: DEMO_EMAIL, code DEMO_CODE. Open the "Moi" tab, tap "Se connecter"
 Any other address creates a new account.
 
 ACCOUNT DELETION
-"Moi" tab > gear icon "Paramètres" > "Données & compte" > "Supprimer mon compte" > tick the box > "Supprimer définitivement". The account and all its data are deleted immediately. If the last sign-in is over 24 hours old, a new code is asked first.
+"Moi" tab > gear icon "Paramètres" > "Données & compte" > "Supprimer mon compte" > tick the box > "Supprimer définitivement". The account and its data are deleted immediately. If the last sign-in is over 24 hours old, a new code is asked.
 
 NATIVE FEATURES
-- Haptic feedback on stamps, stickers, likes and tab changes.
+- Haptics on stamps, stickers, likes and tabs; stickers tilt with the phone.
 - Home screen quick actions: Scanner, Passeport, Carte.
-- Optional weekly local notification (weekend reminder), off by default, switched on in Moi > Paramètres. No push notifications.
+- Optional weekly local notification (weekend reminder), off by default, switched on in Moi > Paramètres. No push.
 - "Arrête-toi pour un café" (same screen, off by default): local notification within 150 m of a listed café. iOS monitors the regions (UNLocationNotificationTrigger, "While Using"); no background location mode.
 - Widget (home and lock screen): nearest café open right now, computed on the device; a tap opens it.
 - "Mes stickers" widget and iMessage stickers: only the stickers the member earned.
 - Offline screen with retry, share sheet, universal links.
 
 PERMISSIONS
-- Camera: to scan the QR code at a café's counter (decoded on the device) and to attach an optional photo to a visit; the photo library is the other way to pick it.
+- Camera: to scan the QR code at a café's counter (decoded on the device) and to attach an optional photo to a visit (or pick one from the library).
 - Location (when in use): asked once at first launch, for the cafés around you and the widget. The app works without it. "Autour de moi", "Me recentrer", "Arrête-toi pour un café" and the widget work on the device. "Je suis sur place" and visit confirmation send the position once to our server, which compares it with the cafés (150 m) and discards it. Only "confirmed" or "declared" is stored.
 - Notifications: only the two optional ones above.
 To test without being in Liège: open any café page and tap "J'y suis allé". The visit is saved as "notée" (unconfirmed) and appears in the passport.
 
 WOFFEES (POINTS) AND THE "BOUTIQUE" SCREEN
-Woffees are loyalty points with no monetary value. They cannot be bought, sold, transferred or cashed out: the product has no payment of any kind. They are earned only through activity (visits, badges, first reviews). In "Boutique" they are exchanged for cosmetic passport stickers, or for partner café offers redeemed in person at the counter with a one-time code. Nothing is sold, so there is no in-app purchase.
+Woffees are loyalty points with no monetary value. They cannot be bought, sold, transferred or cashed out: there is no payment of any kind. They are earned only through activity (visits, badges, first reviews). In "Boutique" they are exchanged for cosmetic passport stickers, or for partner café offers redeemed in person at the counter with a one-time code. Nothing is sold, so there is no in-app purchase.
 
 USER-GENERATED CONTENT
 Members can post short text reviews (280 characters, no photos), only after a visit confirmed on site. Every review has a "Signaler" (report) button; a review reported by a signed-in member is hidden immediately until we examine it, within 24 hours. Every review also has "Bloquer ce membre" (block): the member's reviews disappear for the user at once and we are notified. Abusive accounts are removed; our terms state zero tolerance for objectionable content. Contact: contact@wheres.coffee.
