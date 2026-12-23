@@ -10,15 +10,19 @@ LA CARTE
 Tous les cafés sur un plan de la ville. Ouvre une fiche, touche « Y aller » et ton appli de navigation prend le relais.
 
 LE PASSEPORT
-Scanne le QR code du café s'il en a un au comptoir, ou note ta visite depuis sa fiche. Le café rejoint ton passeport.
+Scanne le QR code du café s'il en a un au comptoir, touche « Je suis sur place », ou note ta visite depuis sa fiche. Le café rejoint ton passeport, avec ce que tu as pris si tu veux t'en souvenir.
 Si tu acceptes une vérification de position au moment de tamponner, la visite est confirmée : tu es à moins de 150 m du café. Ta position sert à ce contrôle, une fois, et n'est pas gardée.
 Au fil des visites, tu remplis le passeport de ta ville, quartier par quartier, et tu décroches des stickers : le premier tampon, le café où tu retournes sans arrêt, les cafés du week-end, et Local Legend si tu fais toute la sélection. Quelques stickers mystère se révèlent en chemin. On ne dira pas comment.
+
+CHAQUE SEMAINE
+Une quête à réussir et une série à tenir, avec un joker pour les semaines sans café. En fin d'année, « Ton année en cafés » raconte tes visites avec tes vrais chiffres.
 
 LES WOFFEES
 Tes visites rapportent des woffees, la monnaie maison. Ils se gagnent en allant boire des cafés et ne s'achètent pas. Dans la boutique, tu les échanges contre des stickers pour ton passeport, et contre les offres des cafés partenaires quand il y en a : tu montres ton code au comptoir, le café le valide devant toi.
 
-LE CLASSEMENT ET LES AVIS
-Le classement compte les cafés différents confirmés sur place. Tu n'y apparais que si tu le décides, avec ton pseudo.
+LE CLASSEMENT, LES AMIS ET LES AVIS
+Le classement compte les cafés différents confirmés sur place, depuis le début ou ce mois-ci. Tu n'y apparais que si tu le décides, avec ton pseudo.
+Ajoute tes amis par leur pseudo : s'ils acceptent, vous voyez vos tampons et votre classement du mois. Jamais le jour, l'heure ni la position.
 Pour laisser un avis, il faut une visite confirmée. 280 caractères, pas de note, pas de moyenne.
 
 TES DONNÉES

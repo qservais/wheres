@@ -79,7 +79,7 @@ Les offres des cafés sont des biens consommés sur place : elles ne relèvent p
 
 ## Classification d'âge
 
-**Apple : 4+.** Réponses au questionnaire : « Aucun » partout (violence, contenu sexuel, grossièretés, alcool, tabac et drogues, jeux d'argent, horreur, thèmes médicaux). Accès web sans restriction : Non, la webview ne sort pas de `wheres.coffee` (`mobile/capacitor.config.ts`). Jeux d'argent et concours : Non. Contenu généré par les utilisateurs : Oui (avis en texte, signalables, masqués dès le premier signalement). Messagerie : Non. Publicité : Non. Je n'ai pas vérifié si la réponse « contenu généré par les utilisateurs » fait monter la tranche dans le questionnaire actuel : le résultat s'affiche avant validation, regarde-le.
+**Apple : 4+**, rempli par l'API le 23/12/2026 et confirmé par Apple. Réponses au questionnaire : « Aucun » partout (violence, contenu sexuel, grossièretés, alcool, tabac et drogues, jeux d'argent, horreur, thèmes médicaux). Accès web sans restriction : Non, la webview ne sort pas de `wheres.coffee` (`mobile/capacitor.config.ts`). Jeux d'argent : Non. Concours : peu fréquents (le classement entre membres). Contenu généré par les utilisateurs : Oui (avis en texte, signalables, masqués dès le premier signalement). Messagerie : Non. Publicité : Non. Réseau social et partage de position : Non (pas de fil, un ami ne voit que la semaine d'un tampon).
 
 **Google Play (IARC) : PEGI 3 attendu.** Catégorie du questionnaire la plus proche : « Référence, actualités ou éducatif ». Les utilisateurs peuvent interagir ou échanger du contenu : Oui (avis publics, pseudos). Partage de la position avec d'autres utilisateurs : Non. Achats numériques : Non. Public cible à déclarer : 13 ans et plus. Ne coche aucune tranche sous 13 ans, sinon les règles « Familles » s'appliquent.
 
@@ -111,4 +111,4 @@ Le contenu se limite à Liège et l'interface est en français (`src/lib/i18n.ts
 9. **Statut de commerçant (DSA, Union européenne).** Les deux stores demandent si tu es commerçant. Le site se dit « personnel et non commercial » (mentions légales), mais la boutique relaie des offres de cafés. À toi de trancher : en commerçant, ton adresse et ton téléphone s'affichent sur la fiche.
 10. **1.2, conditions d'utilisation.** Corrigé : `src/pages/[lang]/conditions.astro` cite le code à 6 chiffres, la tolérance zéro et le délai de 24 heures.
 11. **Revue sur iPad.** L'app est réservée à l'iPhone (`TARGETED_DEVICE_FAMILY = 1`), mais Apple la teste souvent sur un iPad, en mode iPhone agrandi. À essayer une fois sur TestFlight : connexion, scanner, carte.
-12. **Captures sans le Passeport.** `captures/` n'a pas l'écran Passeport (il faut `PASSPORT_COOKIE`, voir `README.md`). C'est l'écran qui distingue l'app d'un site : à refaire avec lui avant de soumettre.
+12. **Captures.** Corrigé : `captures/` a l'écran Passeport, placé en deuxième sur la fiche.

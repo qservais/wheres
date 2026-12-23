@@ -1,1 +1,1 @@
-coffee shop,liège,espresso,barista,brunch,carte,guide,tampon,sticker,latte,torréfacteur,spécialité
+liège,espresso,barista,brunch,carte,tampon,latte,torréfacteur,spécialité,matcha,terrasse,shop

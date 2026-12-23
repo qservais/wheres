@@ -12,16 +12,23 @@ THE MAP
 Every café on a map of the city. Open one, tap "Y aller" and your maps app takes over.
 
 THE PASSPORT
-Scan the QR code at the counter if the café has one, or log your visit from its page. The café goes into your passport.
+Scan the QR code at the counter if the café has one, tap "Je suis sur place" (I'm here), or log your visit from its page. The café goes into your passport, along with what you ordered if you want to remember it.
 If you allow a one-time location check when you stamp, the visit counts as confirmed: you're within 150 m of the café. Your location is used for that check and isn't kept.
-Visits fill your city booklet, neighbourhood by neighbourhood, and earn you stickers: your first stamp, the café you keep going back to, weekend coffees, and Local Legend if you get through the whole selection. A few mystery stickers turn up along the way. We won't say how.
+Visits fill your city passport, neighbourhood by neighbourhood, and earn you stickers: your first stamp, the café you keep going back to, weekend coffees, and Local Legend if you get through the whole selection. A few mystery stickers turn up along the way. We won't say how.
+
+EVERY WEEK
+One quest to complete and a streak to keep, with a joker for weeks without coffee. At the end of the year, "Ton année en cafés" tells the story of your visits with your real numbers.
 
 WOFFEES
 Visits earn woffees, the house currency. You get them by going out for coffee, and they can't be bought. In the shop you trade them for passport stickers, and for offers from partner cafés when there are some: show your code at the counter and the café validates it in front of you.
 
-LEADERBOARD AND REVIEWS
-The leaderboard counts different cafés confirmed on site. You only appear on it if you choose to, under your nickname.
+LEADERBOARD, FRIENDS AND REVIEWS
+The leaderboard counts different cafés confirmed on site, all time or this month. You only appear on it if you choose to, under your nickname.
+Add friends by nickname: once they accept, you see each other's stamps and a monthly ranking. Never the day, the time or the location.
 To post a review you need a confirmed visit. 280 characters, no star rating, no average.
+
+ON YOUR IPHONE
+A widget shows the nearest café, on the home screen or the lock screen. Turn on "Arrête-toi pour un café" and a notification lets you know when you walk past a café from the guide. Your location stays on your iPhone.
 
 YOUR DATA
 You can browse without an account. To keep a passport, an email address is enough: we send you a 6-digit code, so there's no password to remember.
