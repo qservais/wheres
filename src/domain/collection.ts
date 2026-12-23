@@ -2,7 +2,7 @@
 // Règles : position jamais stockée ni loggée ; une visite par café et par jour (fusion) ; notes privées.
 import { and, count, countDistinct, desc, eq, inArray, isNotNull, ne, sum } from 'drizzle-orm';
 import type { Db } from '../db/client';
-import { cafes, cities, collectionItems, collections, countries, favoriteAdds, favorites, visits, woffeeLedger } from '../db/schema';
+import { cafes, cities, collectionItems, collections, countries, favoriteAdds, favorites, VISIT_DRINK, visits, woffeeLedger } from '../db/schema';
 import { haversineMeters } from '../lib/geo';
 import { ulid } from '../lib/id';
 import { evaluateBadges } from './badges';
@@ -19,6 +19,13 @@ export const NOTE_MAX = 2000;
 
 export class NotFoundError extends Error {}
 export class InvalidVisitError extends Error {}
+
+export type Drink = (typeof VISIT_DRINK)[number];
+/** « Qu'as-tu pris ? » : libellés des pastilles, dans l'ordre d'affichage. */
+export const DRINKS: Record<Drink, string> = {
+  espresso: 'Espresso', filtre: 'Café filtre', cappuccino: 'Cappuccino', 'flat-white': 'Flat white', latte: 'Latte', matcha: 'Matcha', chai: 'Chai', the: 'Thé', autre: 'Autre',
+};
+export const isDrink = (v: string): v is Drink => Object.hasOwn(DRINKS, v);
 
 export async function visibleCafe(db: Db, cafeId: string) {
   const c = await db.select({ id: cafes.id, lat: cafes.lat, lon: cafes.lon }).from(cafes)
@@ -105,6 +112,12 @@ export async function deleteVisit(db: Db, userId: string, visitId: string): Prom
   return { photoR2Key: v.photoR2Key };
 }
 
+/** Note ce que le membre a bu lors d'une de ses visites, ou l'efface (null). Aucun woffee : on ne paie pas une déclaration invérifiable. */
+export async function setVisitDrink(db: Db, userId: string, visitId: string, drink: Drink | null): Promise<void> {
+  const [v] = await db.update(visits).set({ drink }).where(and(eq(visits.id, visitId), eq(visits.userId, userId))).returning({ id: visits.id });
+  if (!v) throw new NotFoundError('visite introuvable');
+}
+
 // ── Visites passées (« souvenirs ») ─────────────────────────────────────────
 
 export const PAST_VISITS_MAX = 60;
@@ -178,7 +191,7 @@ const placeCols = {
 export function listVisits(db: Db, userId: string) {
   return db.select({
     id: visits.id, visitedOn: visits.visitedOn, confirmation: visits.confirmation, retro: visits.retro,
-    notePrivate: visits.notePrivate, photoR2Key: visits.photoR2Key, ...placeCols,
+    notePrivate: visits.notePrivate, photoR2Key: visits.photoR2Key, drink: visits.drink, ...placeCols,
   }).from(visits)
     .innerJoin(cafes, eq(cafes.id, visits.cafeId))
     .innerJoin(cities, eq(cities.id, cafes.cityId))

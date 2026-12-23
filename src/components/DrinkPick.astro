@@ -1,0 +1,37 @@
+---
+// « Qu'as-tu pris ? » : une rangée de pastilles à une touche, facultative, pour noter ce qu'on a bu lors d'une visite.
+// Chaque pastille est un bouton d'envoi (sans JS : aller-retour par le serveur) ; la pastille choisie envoie une valeur vide,
+// donc la retoucher efface. src/scripts/drink.ts, importé par la page hôte, envoie sur place. Aucun woffee à la clé.
+import { DRINKS, type Drink } from '../domain/collection';
+
+interface Props { visitId: string; drink: Drink | null; /** Retour sans JS. */ next: string; /** Titre masqué quand l'hôte le porte déjà (journal). */ legend?: boolean }
+const { visitId, drink, next, legend = true } = Astro.props;
+---
+<form class="drink" method="post" action={`/api/visits/${visitId}/drink/`} data-drink>
+  <input type="hidden" name="next" value={next} />
+  <fieldset>
+    <legend class:list={{ 'visually-hidden': !legend }}>Qu’as-tu pris ? <em>facultatif</em></legend>
+    <div class="pills">
+      {Object.entries(DRINKS).map(([id, label]) => (
+        <button type="submit" name="drink" value={id === drink ? '' : id} data-id={id} aria-pressed={id === drink ? 'true' : 'false'}>{label}</button>
+      ))}
+    </div>
+  </fieldset>
+  <p class="hint" role="status" data-drink-status>{drink ? 'Touche à nouveau pour effacer.' : ''}</p>
+</form>
+
+<style>
+  .drink { display: grid; gap: var(--s-2); margin: 0; }
+  fieldset { min-width: 0; margin: 0; padding: 0; border: 0; }
+  legend { padding: 0; margin-bottom: var(--s-2); font: 800 var(--fs-xs)/1.2 var(--font-ui); letter-spacing: .1em; text-transform: uppercase; color: var(--ink); }
+  legend em { font-style: normal; font-weight: 400; letter-spacing: 0; text-transform: none; color: var(--muted); }
+  .pills { display: flex; flex-wrap: wrap; gap: var(--s-2); }
+  button {
+    min-height: var(--tap); padding: 0 var(--s-3); border: var(--rule); border-radius: var(--radius-pill); background: var(--paper); color: var(--ink);
+    font: 700 var(--fs-sm)/1 var(--font-ui); white-space: nowrap; cursor: pointer; transition: background-color .14s ease, color .14s ease;
+  }
+  button:active { translate: 0 1px; }
+  button[aria-pressed='true'] { background: var(--ink); color: var(--paper); }
+  .hint { margin: 0; font-size: var(--fs-xs); color: var(--muted); }
+  .hint:empty { display: none; }
+</style>

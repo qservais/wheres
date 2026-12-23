@@ -13,7 +13,7 @@ export async function exportAccount(db: Db, userId: string) {
   if (!profile) return null;
   const [favs, vis, badges, claims, woffees, likes, redeemed, myReviews, reports, replies, stickers, secrets, firstAdds, days, blocks] = await Promise.all([
     db.select({ cafeId: favorites.cafeId, createdAt: favorites.createdAt }).from(favorites).where(eq(favorites.userId, userId)),
-    db.select({ id: visits.id, cafeId: visits.cafeId, visitedOn: visits.visitedOn, confirmation: visits.confirmation, retro: visits.retro, notePrivate: visits.notePrivate, hasPhoto: isNotNull(visits.photoR2Key), confirmedAt: visits.confirmedAt, createdAt: visits.createdAt }).from(visits).where(eq(visits.userId, userId)),
+    db.select({ id: visits.id, cafeId: visits.cafeId, visitedOn: visits.visitedOn, confirmation: visits.confirmation, retro: visits.retro, notePrivate: visits.notePrivate, drink: visits.drink, hasPhoto: isNotNull(visits.photoR2Key), confirmedAt: visits.confirmedAt, createdAt: visits.createdAt }).from(visits).where(eq(visits.userId, userId)),
     db.select({ badgeId: userBadges.badgeId, ruleVersion: userBadges.ruleVersion, awardedAt: userBadges.awardedAt }).from(userBadges).where(eq(userBadges.userId, userId)),
     db.select({ id: businessClaims.id, cafeId: businessClaims.cafeId, role: businessClaims.role, proEmail: businessClaims.proEmail, status: businessClaims.status, createdAt: businessClaims.createdAt }).from(businessClaims).where(eq(businessClaims.userId, userId)),
     ledger(db, userId),

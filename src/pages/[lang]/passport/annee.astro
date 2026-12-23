@@ -1,0 +1,294 @@
+---
+// « Ton année en cafés » : l'année civile en cours du membre, un chiffre par écran plein, puis un récapitulatif à capturer et à partager.
+// Chaque écran vient d'une donnée réelle (src/domain/year.ts) : une donnée absente, pas d'écran. Privée : jamais de page publique, jamais indexée.
+// Sans JS : les écrans se suivent au défilement et par les liens « Suite » ; le script ajoute le toucher, le décompte des chiffres et l'annonce.
+import { env } from 'cloudflare:workers';
+import Base from '../../../layouts/Base.astro';
+import BadgeStamp from '../../../components/BadgeStamp.astro';
+import Icon from '../../../components/Icon.astro';
+import StatusChip from '../../../components/StatusChip.astro';
+import { requireUser } from '../../../auth/guards';
+import { getDb } from '../../../db/client';
+import { evaluateBadges } from '../../../domain/badges';
+import { DRINKS } from '../../../domain/collection';
+import { plural } from '../../../domain/passport';
+import { loadYear } from '../../../domain/year';
+import { stampText } from '../../../lib/sticker-collection';
+import { isPublishedLang } from '../../../lib/i18n';
+
+const { lang } = Astro.params;
+if (!isPublishedLang(lang)) return new Response(null, { status: 404 });
+const user = requireUser(Astro);
+Astro.response.headers.set('cache-control', 'private, no-store');
+const db = getDb(env);
+const y = await loadYear(db, user.id);
+// Noms et familles des stickers publics obtenus cette année, pour les dessiner. Les secrets n'ont ici qu'un nombre.
+const info = y.stickers.length ? (await evaluateBadges(db, user.id, new Date(), { award: false })).info : {};
+const stickers = y.stickers.filter((id) => info[id]);
+const stickerCount = stickers.length + y.secrets;
+const u = (p: string) => `/${lang}/${p}`;
+const month = (m: number) => new Date(Date.UTC(y.year, m - 1, 1)).toLocaleDateString('fr-BE', { month: 'long', timeZone: 'UTC' });
+const firstOn = y.first && new Date(`${y.first.on}T12:00:00Z`).toLocaleDateString('fr-BE', { ...(y.first.monthOnly ? {} : { day: 'numeric' }), month: 'long', timeZone: 'UTC' });
+
+// Un écran par donnée présente. n : chiffre qui se compte ; name : un nom (café, mois, boisson) ; recap : son libellé dans le récapitulatif.
+interface Screen { id: string; title: string; mascot: string; n?: number; name?: string; unit: string; note?: string; recap?: string }
+const candidates: (Screen | false | null)[] = [
+  y.visits > 0 && { id: 'cafes', title: 'Tes cafés', mascot: '20-cups', n: y.cafes, unit: y.cafes > 1 ? 'cafés différents' : 'café', recap: y.cafes > 1 ? 'cafés différents' : 'café',
+    note: y.visits > 1 ? `${y.visits} passages dans ton passeport cette année, tampons, visites déclarées et souvenirs datés confondus.` : '1 passage dans ton passeport cette année.' },
+  y.stamps > 0 && { id: 'tampons', title: 'Tes tampons', mascot: '07-check-in', n: y.stamps, unit: y.stamps > 1 ? 'tampons confirmés sur place' : 'tampon confirmé sur place',
+    recap: y.stamps > 1 ? 'tampons sur place' : 'tampon sur place', note: 'Ta présence au comptoir, vérifiée à chaque fois.' },
+  y.quartiers.length > 0 && { id: 'quartiers', title: 'Tes quartiers', mascot: '03-orient', n: y.quartiers.length, unit: y.quartiers.length > 1 ? 'quartiers explorés' : 'quartier exploré',
+    recap: y.quartiers.length > 1 ? 'quartiers' : 'quartier' },
+  stickerCount > 0 && { id: 'stickers', title: 'Tes stickers', mascot: '08-collection', n: stickerCount, unit: stickerCount > 1 ? 'stickers gagnés' : 'sticker gagné',
+    recap: stickerCount > 1 ? 'stickers' : 'sticker', note: y.secrets ? `Dont ${plural(y.secrets, 'sticker secret', 'stickers secrets')}.` : undefined },
+  y.top && { id: 'comptoir', title: 'Ton café le plus fréquenté', mascot: '06-favorite', name: y.top.cafe, unit: `${y.top.n} passages cette année`, recap: 'le plus fréquenté' },
+  y.month && { id: 'mois', title: 'Ton mois le plus actif', mascot: '09-milestone', name: month(y.month.month), unit: `${y.month.n} passages`, recap: 'mois le plus actif' },
+  y.streak > 0 && { id: 'serie', title: 'Ta plus longue série', mascot: '21-cycling', n: y.streak, unit: 'semaines de série', recap: 'semaines de série',
+    note: 'Chaque semaine validée par un tampon confirmé sur place.' },
+  y.drink && { id: 'boisson', title: 'Ta boisson la plus prise', mascot: '18-latte', name: DRINKS[y.drink.id], unit: `notée ${y.drink.n} fois cette année`, recap: 'boisson la plus prise' },
+  y.first && { id: 'premier', title: 'Ton premier café de l’année', mascot: '01-discover', name: y.first.cafe, unit: `${y.first.monthOnly ? 'en' : 'le'} ${firstOn}` },
+];
+const screens = candidates.filter((s): s is Screen => !!s);
+const total = screens.length + 2; // ouverture et récapitulatif
+const FLATS = ['cobalt', 'miel', 'tomate', 'crema']; // jamais deux écrans voisins du même aplat
+const figures = screens.flatMap((s) => (s.recap && s.n !== undefined ? [[String(s.n), s.recap]] : []));
+const names = screens.flatMap((s) => (s.recap && s.name ? [[s.name, s.recap]] : []));
+// Partage : un texte et l'adresse du site, jamais une page personnelle.
+const shareText = `Mon année ${y.year} en cafés : ${figures.slice(0, 3).map((r) => r.join(' ')).join(', ')}.`;
+---
+<Base lang={lang} title="Ton année en cafés" description={`Ton année ${y.year} en cafés, avec tes vrais chiffres.`} canonical={new URL(`/${lang}/passport/annee/`, Astro.site).href} noindex tabbar={false}>
+  <div class="yr" data-year>
+    <a class="chip close" href={u('passport/')}><Icon name="close" size={18} />Fermer</a>
+    {y.visits === 0 ? (
+      <section class="scr" data-flat="crema" aria-labelledby="yr-t">
+        <div class="mid">
+          <h1 id="yr-t" class="t">Ton année en cafés</h1>
+          <div class="stage">
+            <span class="disc"><img src="/brand/mascots/10-empty.svg" alt="" width="256" height="256" /></span>
+            <div class="paper" data-empty>
+              <p class="name">{y.year} attend son premier café.</p>
+              <p class="note">Aucune visite datée de cette année dans ton passeport pour l’instant. Elle se racontera ici dès la première.</p>
+            </div>
+          </div>
+        </div>
+        <div class="foot">
+          <a class="btn btn-cta" href={u('explore/')}><Icon name="explore" size={20} />Explorer les cafés</a>
+        </div>
+      </section>
+    ) : (
+      <>
+        <p class="chip count" aria-hidden="true" data-year-count>1 / {total}</p>
+        <p class="visually-hidden" role="status" data-year-status></p>
+        <section class="scr" id="e-1" data-flat="cobalt" aria-labelledby="yr-t">
+          <div class="mid">
+            <h1 id="yr-t" class="t">Ton année en cafés</h1>
+            <div class="stage">
+              <span class="disc"><img src="/brand/mascots/02-explore.svg" alt="" width="256" height="256" /></span>
+              <div class="paper">
+                <p class="n">{y.year}</p>
+                <p class="note">Du 1<sup>er</sup> janvier à aujourd’hui, avec tes vrais chiffres. Rien d’autre.</p>
+              </div>
+            </div>
+          </div>
+          <div class="foot"><a class="btn next" href="#e-2" data-next>Commencer<Icon name="chevron-down" size={20} /></a></div>
+        </section>
+        {screens.map((s, i) => (
+          <section class="scr" id={`e-${i + 2}`} data-flat={FLATS[(i + 1) % FLATS.length]} data-screen={s.id} aria-labelledby={`yr-${s.id}`}>
+            <div class="mid">
+              <h2 id={`yr-${s.id}`} class="t">{s.title}</h2>
+              <div class="stage">
+                <span class="disc"><img src={`/brand/mascots/${s.mascot}.svg`} alt="" width="256" height="256" loading="lazy" /></span>
+                <div class="paper">
+                  {s.n !== undefined ? <p class="n" data-count>{s.n}</p> : <p class="name">{s.name}</p>}
+                  <p class="unit">{s.unit}</p>
+                  {s.id === 'premier' && <p class="kind"><StatusChip status={y.first!.kind} /></p>}
+                  {s.note && <p class="note">{s.note}</p>}
+                  {s.id === 'quartiers' && <ul class="tags" role="list">{y.quartiers.map((q, k) => <li style={`--i:${k}`}>{q}</li>)}</ul>}
+                </div>
+              </div>
+              {s.id === 'stickers' && stickers.length > 0 && (
+                <ul class="won" role="list" aria-label="Tes derniers stickers de l’année">
+                  {stickers.slice(0, 8).map((id, k) => <li style={`--i:${k}`}><BadgeStamp id={id} {...stampText(info[id])} family={info[id].family} held size={64} label={info[id].name} /></li>)}
+                </ul>
+              )}
+            </div>
+            <div class="foot"><a class="btn next" href={`#e-${i + 3}`} data-next>Suite<Icon name="chevron-down" size={20} /></a></div>
+          </section>
+        ))}
+        <section class="scr last" id={`e-${total}`} data-flat={FLATS[(screens.length + 1) % FLATS.length]} aria-labelledby="yr-recap">
+          <div class="mid">
+            <div class="card">
+              <header>
+                <h2 id="yr-recap">Mon année en cafés</h2>
+                <p class="card-y">{y.year}</p>
+              </header>
+              <dl class="figs">{figures.map(([v, l]) => <div><dt>{l}</dt><dd>{v}</dd></div>)}</dl>
+              {names.length > 0 && <dl class="lines">{names.map(([v, l]) => <div><dt>{l}</dt><dd>{v}</dd></div>)}</dl>}
+              {stickers.length > 0 && <ul class="card-won" role="list" aria-hidden="true">{stickers.slice(0, 4).map((id) => <li><BadgeStamp id={id} {...stampText(info[id])} family={info[id].family} held size={56} /></li>)}</ul>}
+              <footer><img src="/brand/logos/logo-horizontal.svg" alt="Where’s Coffee?" width="150" height="24" /><span>wheres.coffee</span></footer>
+            </div>
+          </div>
+          <div class="foot">
+            <button type="button" class="btn btn-cta" data-share data-text={shareText} hidden><Icon name="share" size={20} />Partager</button>
+          </div>
+        </section>
+      </>
+    )}
+  </div>
+</Base>
+
+<script>
+  const root = document.querySelector<HTMLElement>('[data-year]');
+  const screens = [...(root?.querySelectorAll<HTMLElement>('.scr') ?? [])];
+  if (root && screens.length > 1) {
+    const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const counter = root.querySelector<HTMLElement>('[data-year-count]')!, status = root.querySelector<HTMLElement>('[data-year-status]')!;
+    if (!reduce) root.dataset.live = ''; // les contenus attendent leur écran pour arriver ; sans mouvement, tout est déjà posé
+
+    /** Le chiffre se compte quand son papier se pose. */
+    const count = (el: HTMLElement) => {
+      const to = Number(el.textContent), t0 = performance.now() + 350;
+      const tick = (t: number) => {
+        const k = Math.min(1, Math.max(0, (t - t0) / 700));
+        el.textContent = String(Math.round(to * (1 - (1 - k) ** 3)));
+        if (k < 1) requestAnimationFrame(tick);
+      };
+      requestAnimationFrame(tick);
+    };
+    let current = 0;
+    const io = new IntersectionObserver((entries) => {
+      for (const e of entries) {
+        if (!e.isIntersecting) continue;
+        const s = e.target as HTMLElement;
+        current = screens.indexOf(s);
+        counter.textContent = `${current + 1} / ${screens.length}`;
+        status.textContent = `Écran ${current + 1} sur ${screens.length} : ${s.querySelector('h1, h2')!.textContent}`;
+        if (s.classList.contains('is-in')) continue;
+        s.classList.add('is-in');
+        if (!reduce) s.querySelectorAll<HTMLElement>('[data-count]').forEach(count);
+      }
+    }, { root, threshold: 0.5 });
+    screens.forEach((s) => io.observe(s));
+
+    // Toucher l'écran avance d'un écran, comme son lien « Suite » ; un lien ou un bouton garde son rôle.
+    root.addEventListener('click', (e) => {
+      const hit = (e.target as HTMLElement).closest('a, button');
+      if (hit && !hit.matches('[data-next]')) return;
+      e.preventDefault();
+      screens[current + 1]?.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth' });
+    });
+
+    // Partage : même geste que « ville complétée » (navigator.share, relayé par l'app). Un texte et l'adresse du site, rien de personnel.
+    const share = root.querySelector<HTMLButtonElement>('[data-share]');
+    if (share && 'share' in navigator) {
+      share.hidden = false;
+      share.addEventListener('click', () => navigator.share({ title: 'Mon année en cafés', text: share.dataset.text, url: `${location.origin}/fr/` }).catch(() => {}));
+    }
+  }
+</script>
+
+<style>
+  /* Par-dessus l'en-tête du site : chaque écran est une affiche pleine. Un aplat par écran, le papier du chiffre posé dessus. */
+  .yr { position: fixed; inset: 0; z-index: 60; overflow: hidden auto; overscroll-behavior: contain; scroll-snap-type: y mandatory; background: var(--paper); }
+  .scr {
+    position: relative; min-height: 100%; scroll-snap-align: start; scroll-snap-stop: always; overflow: hidden;
+    display: grid; grid-template-rows: 1fr auto; gap: var(--s-4);
+    padding: calc(env(safe-area-inset-top) + var(--tap) + var(--s-5)) var(--gutter) calc(env(safe-area-inset-bottom) + var(--s-4));
+    background: var(--flat); color: var(--on);
+  }
+  /* Tomate : Crema dessus ≈ 3,2:1, donc seulement le titre (gros) ; tout le reste est sur le papier. */
+  [data-flat='cobalt'] { --flat: var(--cobalt); --on: var(--crema); --disc: var(--miel); }
+  [data-flat='miel'] { --flat: var(--miel); --on: var(--cobalt); --disc: var(--crema); }
+  [data-flat='tomate'] { --flat: var(--tomate); --on: var(--crema); --disc: var(--crema); }
+  [data-flat='crema'] { --flat: var(--crema); --on: var(--cobalt); --disc: var(--miel); }
+
+  .chip {
+    position: fixed; z-index: 2; top: calc(env(safe-area-inset-top) + var(--s-3)); display: inline-flex; align-items: center; gap: 6px; min-height: var(--tap);
+    margin: 0; padding: 0 var(--s-3); border: var(--rule); background: var(--paper-hi); color: var(--ink); font: 700 var(--fs-sm)/1 var(--font-ui); text-decoration: none; font-variant-numeric: tabular-nums;
+  }
+  .close { right: var(--gutter); }
+  .count { left: var(--gutter); }
+
+  .mid { display: grid; align-content: center; gap: var(--s-5); width: min(100%, 26rem); margin-inline: auto; min-width: 0; }
+  /* Marge intérieure en haut : le masque d'apparition (clip-path) s'arrête au bord de la boîte et rognait les accents des capitales. */
+  .t { color: var(--on); font-size: clamp(2rem, 1.1rem + 4.6vw, 3rem); padding-top: .25em; margin-top: -.25em; }
+  .stage { position: relative; padding-top: 80px; }
+  /* Mascotte du kit sur son disque (comme l'explorateur de l'intro) : à cheval sur le coin du papier. */
+  .disc { position: absolute; z-index: 1; top: 0; right: var(--s-2); width: 112px; aspect-ratio: 1; display: grid; place-items: center; border-radius: 50%; background: var(--disc); rotate: 6deg; }
+  .disc img { width: 88%; height: auto; }
+  .paper { display: grid; gap: var(--s-2); padding: var(--s-6) var(--s-4) var(--s-4); border: var(--rule); background: var(--paper-hi); color: var(--ink); rotate: -1.5deg; transform-origin: 50% 0; }
+  .paper p { margin: 0; }
+  .n { font: var(--display-weight) clamp(5rem, 2rem + 22vw, 8.5rem)/.86 var(--font-display); }
+  .name { font: var(--display-weight) clamp(2.25rem, 1rem + 7vw, 3.5rem)/1.02 var(--font-display); text-transform: uppercase; text-wrap: balance; overflow-wrap: anywhere; }
+  .paper[data-empty] .name { font-size: var(--fs-sub); }
+  .unit { font: 800 var(--fs-ml)/1.2 var(--font-ui); }
+  .note { font-size: var(--fs-sm); line-height: 1.4; }
+  .note sup { font-size: .7em; line-height: 0; }
+  .tags { display: flex; flex-wrap: wrap; gap: 6px; margin: var(--s-1) 0 0; padding: 0; list-style: none; }
+  .tags li { padding: 4px 8px; background: var(--miel); font: 700 var(--fs-xs)/1.2 var(--font-ui); }
+  .won { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--s-2); margin: 0; padding: 0; list-style: none; }
+  .won li:nth-child(odd) { translate: 0 6px; }
+
+  .foot { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--s-3); }
+  .next { gap: var(--s-1); }
+
+  /* Récapitulatif : une carte portrait, faite pour la capture d'écran. */
+  .last { padding-top: calc(env(safe-area-inset-top) + var(--tap) + var(--s-4)); }
+  .card { display: grid; gap: var(--s-3); padding: 0 var(--s-4) var(--s-4); border: var(--rule); background: var(--paper-hi); color: var(--ink); }
+  .card header { display: flex; align-items: baseline; justify-content: space-between; gap: var(--s-3); margin: 0 calc(-1 * var(--s-4)); padding: var(--s-3) var(--s-4); background: var(--miel); }
+  .card h2 { font-size: var(--fs-lg); }
+  .card-y { margin: 0; font: var(--display-weight) var(--fs-lg)/1 var(--font-display); }
+  .figs, .lines { display: grid; margin: 0; }
+  .figs { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--s-3); }
+  .figs div, .lines div { display: flex; flex-direction: column-reverse; min-width: 0; }
+  .figs dd { margin: 0; font: var(--display-weight) 2.5rem/.9 var(--font-display); font-variant-numeric: tabular-nums; }
+  .card dt { font: 700 var(--fs-xs)/1.25 var(--font-ui); }
+  .lines { gap: var(--s-2); padding-top: var(--s-3); border-top: 1px dashed color-mix(in oklab, var(--ink) 35%, transparent); }
+  .lines dd { margin: 0; font: var(--display-weight) var(--fs-ml)/1.05 var(--font-display); text-transform: uppercase; overflow-wrap: anywhere; }
+  .card-won { display: flex; gap: var(--s-2); margin: 0; padding: 0; list-style: none; }
+  .card footer { display: flex; align-items: center; justify-content: space-between; gap: var(--s-3); padding-top: var(--s-3); border-top: var(--rule); font: 700 var(--fs-xs)/1 var(--font-ui); }
+  .card footer img { width: 132px; height: auto; }
+  [data-share][hidden] { display: none; }
+
+  /* Mouvement, dans le langage de l'intro : l'aplat monte d'un bloc (bord net), le titre se dévoile par le bas, le papier se pose,
+     la mascotte se colle. Jamais un fondu. Posé seulement quand le script tourne et que le mouvement est permis ([data-live]). */
+  .yr[data-live] { scroll-behavior: smooth; }
+  /* L'aplat d'ouverture monte dans son écran (un calque, pas l'écran lui-même : un écran déplacé décalerait les points d'accroche du défilement). */
+  .yr[data-live] .scr:first-of-type { background: var(--paper); }
+  .yr[data-live] .scr:first-of-type::before { content: ''; position: absolute; inset: 0; background: var(--flat); animation: yr-rise .5s cubic-bezier(.76, 0, .24, 1) both; }
+  .scr > * { position: relative; }
+  /* En réserve : invisible mais toujours lu (titres et chiffres restent dans l'arbre d'accessibilité). */
+  .yr[data-live] .scr:not(.is-in) :is(.t, .paper, .disc, .won li, .card, .foot) { opacity: 0; }
+  .yr[data-live] .is-in .t { animation: unveil-up .45s .15s var(--ease-out) both; }
+  .yr[data-live] .is-in :is(.paper, .card) { animation: yr-land .55s .3s var(--ease-out) both; }
+  .yr[data-live] .is-in .disc { animation: yr-slap .5s .6s var(--ease-out) both; }
+  .yr[data-live] .is-in .tags li { animation: unveil-up .3s calc(.9s + var(--i) * 60ms) var(--ease-out) both; }
+  .yr[data-live] .is-in .won li { animation: yr-slap .45s calc(.8s + var(--i) * 90ms) var(--ease-out) both; }
+  .yr[data-live] .is-in .foot { animation: unveil-up .35s 1s var(--ease-out) both; }
+  @keyframes yr-rise { from { transform: translateY(105%); } }
+  @keyframes yr-land { 0% { opacity: 0; translate: 0 -18px; rotate: -5deg; } 25% { opacity: 1; } 60% { translate: 0 0; rotate: -.6deg; } }
+  @keyframes yr-slap { 0% { opacity: 0; scale: 1.7; rotate: 20deg; } 60% { opacity: 1; scale: .94; } }
+
+  @media (max-height: 620px) {
+    .mid { gap: var(--s-3); }
+    .t { font-size: 1.75rem; }
+    .disc { width: 88px; }
+    .stage { padding-top: 56px; }
+    .n { font-size: 4.5rem; }
+    .figs dd { font-size: 2rem; }
+    .card-won { display: none; }
+    .card { gap: var(--s-2); }
+    .scr { padding-top: calc(env(safe-area-inset-top) + var(--tap) + var(--s-4)); }
+  }
+  /* Écran haut (app, écran d'accueil) : la carte du récapitulatif prend de l'ampleur, deux chiffres par rangée. */
+  @media (min-height: 740px) {
+    .card { gap: var(--s-4); }
+    .figs { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s-4); }
+    .figs dd { font-size: 3.25rem; }
+    .lines dd { font-size: var(--fs-lg); }
+  }
+  /* Écran court (Safari avec ses barres) : une seule rangée de stickers. */
+  @media (max-height: 700px) {
+    .won li:nth-child(n + 5) { display: none; }
+  }
+</style>

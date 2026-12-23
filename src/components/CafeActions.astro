@@ -80,10 +80,10 @@ if (user && state && state.visits === 0 && place) {
     if (id) counts = { name: stickerName(info[id]), p: bp[id] };
   }
 }
-// Ticket de tampon (?visite=<état>&ticket=<début>-<fin>, posé par /api/visits) : rendu ici après la redirection sans JS, et relu tel quel par le script.
+// Ticket de tampon (?visite=<état>&ticket=<début>-<fin>-<visite>, posé par /api/visits) : rendu ici après la redirection sans JS, et relu tel quel par le script.
 const status = (['confirmed', 'declared', 'far'] as const).find((s) => s === flash);
-const [tFrom, tTo] = (Astro.url.searchParams.get('ticket') ?? '').split('-').map(Number);
-const ticket = user && status && tTo >= tFrom && tTo - tFrom <= TICKET_WINDOW_MS ? await visitTicket(db, user.id, cafeId, new Date(tFrom), new Date(tTo), 'fr') : null;
+const [tFrom, tTo, tVisit] = (Astro.url.searchParams.get('ticket') ?? '').split('-').map((x, i) => (i < 2 ? Number(x) : x)) as [number, number, string?];
+const ticket = user && status && tTo >= tFrom && tTo - tFrom <= TICKET_WINDOW_MS ? await visitTicket(db, user.id, cafeId, new Date(tFrom), new Date(tTo), 'fr', tVisit) : null;
 // « Et maintenant ? » : dès que le café est au passeport, l'objectif suivant reste sous la rangée (dans le ticket tant qu'il est là).
 const goal = ticket ? ticket.next : user && state && state.visits > 0 ? await nextGoal(db, 'fr', await evaluateBadges(db, user.id, new Date(), { award: false })) : null;
 const passages = (n: number) => `${n} passage${n > 1 ? 's' : ''}`;
@@ -258,6 +258,7 @@ const visitCount = passages(state?.visits || 1);
 
 <script>
   import { revealBadges } from '../scripts/sticker-reveal';
+  import '../scripts/drink'; // pastilles « Qu'as-tu pris ? » du ticket
   const actions = document.querySelector<HTMLElement>('[data-cafe-actions]');
   document.querySelector<HTMLElement>('[popover][data-open]')?.showPopover();
 
@@ -284,7 +285,7 @@ const visitCount = passages(state?.visits || 1);
   /** Pulsation de confirmation (la règle globale la coupe sous mouvement réduit). */
   const pulse = (el: Element | null) => { el?.classList.remove('pulse'); void (el as HTMLElement | null)?.offsetWidth; el?.classList.add('pulse'); };
 
-  type VisitResult = { visit: { visitedOn: string }; newBadges: string[]; woffees: number; confirmed: boolean; secrets?: number;
+  type VisitResult = { visit: { id: string; visitedOn: string }; newBadges: string[]; woffees: number; confirmed: boolean; secrets?: number;
     ticket: { status: string; from: number; to: number } };
 
   /** Le total du ticket se compte quand sa ligne arrive (sous mouvement réduit, le chiffre final est déjà là). */
@@ -317,7 +318,7 @@ const visitCount = passages(state?.visits || 1);
     const cta = actions?.querySelector<HTMLElement>('[data-bar]');
     if (!actions || !cta) return;
     // Le ticket est rendu par le serveur, le même qu'après la redirection sans JS : on le demande tout de suite, il se pose après le tampon et les stickers.
-    const url = `${location.pathname}?visite=${r.ticket.status}&ticket=${r.ticket.from}-${r.ticket.to}`;
+    const url = `${location.pathname}?visite=${r.ticket.status}&ticket=${r.ticket.from}-${r.ticket.to}-${r.visit.id}`;
     const page = fetch(url).then((res) => (res.ok ? res.text() : null), () => null);
     const was = cta.dataset.bar;
     if (r.visit.visitedOn === today) cta.dataset.bar = r.confirmed ? 'done' : 'declared';

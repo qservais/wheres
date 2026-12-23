@@ -17,7 +17,7 @@ const num = (v: FormDataEntryValue | null) => (v === null || v === '' ? NaN : Nu
 /**
  * POST multipart : cafeId, visitedOn, note?, photo?, lat/lon/accuracy? (lecture ponctuelle, jamais stockée ni loggée), next?.
  * Réponse JSON (Accept: application/json) sans note privée : { visit, newBadges, woffees, confirmed, secrets, ticket }, sinon 303 vers
- * `next?visite=<état>&ticket=<début>-<fin>&timbres=…#ticket` (ticket : fenêtre des écritures du journal à montrer ; timbres : nouveaux badges, séparés par des virgules).
+ * `next?visite=<état>&ticket=<début>-<fin>-<visite>&timbres=…#ticket` (ticket : fenêtre des écritures du journal à montrer, puis la visite ; timbres : nouveaux badges, séparés par des virgules).
  */
 export const POST: APIRoute = async (ctx) => {
   const user = requireUser(ctx);
@@ -71,12 +71,12 @@ export const POST: APIRoute = async (ctx) => {
   if (ctx.request.headers.get('accept')?.includes('application/json')) {
     return Response.json({
       visit: { id: visit.id, cafeId: visit.cafeId, visitedOn: visit.visitedOn, confirmation: visit.confirmation }, newBadges: badges.newly, woffees, confirmed, secrets,
-      ticket: { status, ...(await visitTicket(db, user.id, cafeId, from, to, 'fr')) },
+      ticket: { status, ...(await visitTicket(db, user.id, cafeId, from, to, 'fr', visit.id)) },
     });
   }
   const next = new URL(safeNext(String(form.get('next') ?? ''), '/fr/passport/'), ctx.url);
   next.searchParams.set('visite', status);
-  next.searchParams.set('ticket', `${+from}-${+to}`);
+  next.searchParams.set('ticket', `${+from}-${+to}-${visit.id}`);
   if (badges.newly.length) next.searchParams.set('timbres', badges.newly.join(','));
   return ctx.redirect(`${next.pathname}${next.search}#ticket`, 303);
 };
