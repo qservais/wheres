@@ -3,7 +3,8 @@
 // Le contenu vient des attributs du bouton (textContent seulement). Sans JS, rien ne manque : tout est écrit sur la planche.
 ---
 <script>
-  const icon = (id: string, s = 16) => `<svg class="icon" width="${s}" height="${s}" aria-hidden="true" focusable="false"><use href="/brand/icons/sprite.svg#wc-${id}"/></svg>`;
+  import { SPRITE } from '../lib/sprite';
+  const icon = (id: string, s = 16) => `<svg class="icon" width="${s}" height="${s}" aria-hidden="true" focusable="false"><use href="${SPRITE}#wc-${id}"/></svg>`;
   let dlg: HTMLDialogElement | undefined;
 
   // Relief d'un sticker obtenu : il suit l'inclinaison du téléphone, sinon le doigt ou la souris, et un reflet glisse dessus.

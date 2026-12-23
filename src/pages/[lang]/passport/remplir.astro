@@ -115,6 +115,7 @@ const self = `/${lang}/passport/remplir/${citySlug === 'liege' ? '' : `?ville=${
 
 <script>
   import { revealBadges } from '../../../scripts/sticker-reveal';
+  import { SPRITE } from '../../../lib/sprite';
   const form = document.querySelector<HTMLFormElement>('form[data-fill]')!;
   const MAX = Number(form.dataset.max);
   const items = [...form.querySelectorAll<HTMLLIElement>('.item')];
@@ -164,7 +165,7 @@ const self = `/${lang}/passport/remplir/${citySlug === 'liege' ? '' : `?ville=${
     count();
     search.dispatchEvent(new Event('input')); // les cartes envoyées ne restent plus affichées hors recherche
     const timbres = r.newBadges.map((b) => labels[b] ?? b);
-    result.innerHTML = (r.woffees > 0 ? `<span class="gain"><svg class="icon" width="16" height="16" aria-hidden="true" focusable="false"><use href="/brand/icons/sprite.svg#wc-bean" /></svg>+${r.woffees}<small> woffees</small></span>` : '')
+    result.innerHTML = (r.woffees > 0 ? `<span class="gain"><svg class="icon" width="16" height="16" aria-hidden="true" focusable="false"><use href="${SPRITE}#wc-bean" /></svg>+${r.woffees}<small> woffees</small></span>` : '')
       + `<p><strong>${r.added} ${r.added > 1 ? 'cafés ajoutés' : 'café ajouté'}</strong> à ton passeport.${timbres.length ? ` Nouveaux stickers : ${timbres.join(', ')}.` : ''} <a href="/fr/passport/journal/">Voir mon passeport</a></p>`;
     result.hidden = false;
     result.scrollIntoView({ block: 'center', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });

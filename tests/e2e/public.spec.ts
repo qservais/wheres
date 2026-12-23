@@ -32,8 +32,8 @@ test.describe('pages publiques', () => {
     await expect(page).toHaveTitle("Where's Coffee? Les meilleurs cafés et coffee shops, ville par ville");
     const hero = page.locator('.hero');
     await expect(hero.locator('.eyebrow')).toHaveText('Le guide indépendant des cafés de spécialité');
-    await expect(hero.locator('.lede')).toContainText('À Liège pour commencer : 38 cafés');
-    await expect(hero.locator('.art-count')).toHaveText('38 cafés');
+    await expect(hero.locator('.lede')).toContainText('À Liège pour commencer : 37 cafés');
+    await expect(hero.locator('.art-count')).toHaveText('37 cafés');
     await expect(hero.getByRole('link', { name: 'Aucun établissement ne paie pour figurer dans le guide.' })).toHaveAttribute('href', '/fr/methode/');
     await expect(page.locator('main .btn-cta')).toHaveText(['Explorer Liège']);
     await expect(page.locator('[data-resume]')).toHaveCount(0); // bandeau de reprise : membres seulement
@@ -127,7 +127,7 @@ test.describe('pages publiques', () => {
     expect(res?.headers()['cache-control']).toContain('s-maxage=300');
     await expect(page.getByRole('heading', { name: 'Torréfié sur place' })).toBeVisible();
     await expect(page.getByRole('heading', { name: 'Toutes les adresses' })).toBeVisible();
-    await expect(page.locator('ol.list > li')).toHaveCount(38);
+    await expect(page.locator('ol.list > li')).toHaveCount(37);
     // La liste complète est la même qu'Explorer : une grille sans puces, jamais une liste numérotée brute (ses styles ont déjà été perdus une fois).
     expect(await page.locator('ol.list').evaluate((el) => { const c = getComputedStyle(el); return [c.display, c.listStyleType, c.paddingLeft]; })).toEqual(['grid', 'none', '0px']);
     // Texte alternatif des photos : une fois par café, dans la liste complète ; les rubriques au-dessus restent décoratives.
@@ -143,8 +143,8 @@ test.describe('pages publiques', () => {
 
   test('guide Liège : title et sous-titre datés par la base, liens vers chaque page, prix relevés, FAQ, méthode au tutoiement', async ({ page }) => {
     await page.goto('/fr/belgique/liege/');
-    await expect(page).toHaveTitle(/^Cafés et coffee shops à Liège : les 38 meilleures adresses \(\d{4}\)/);
-    await expect(page.locator('.byline')).toHaveText(/^38 coffee shops et cafés de spécialité, vérifiés (en|entre) \S+ \d{4}/);
+    await expect(page).toHaveTitle(/^Cafés et coffee shops à Liège : les 37 meilleures adresses \(\d{4}\)/);
+    await expect(page.locator('.byline')).toHaveText(/^37 coffee shops et cafés de spécialité, vérifiés (en|entre) \S+ \d{4}/);
     // Chaque rubrique mène à sa page (plus seulement à une ancre), et le bloc « Selon l'envie » liste toutes les pages thématiques.
     await expect(page.locator('#brunch .band-more')).toHaveAttribute('href', '/fr/belgique/liege/cafes/brunch/');
     const themes = await page.locator('.themes a').evaluateAll((as) => as.map((a) => a.getAttribute('href')!));
@@ -157,7 +157,7 @@ test.describe('pages publiques', () => {
     await expect(rows.first().locator('td').last().locator('a')).toHaveText(/^\d\d\/\d\d\/\d{4}$/);
     await expect(rows.first().locator('td').last().locator('a')).toHaveAttribute('href', /^https:\/\//);
     await expect(page.getByRole('heading', { name: 'Combien coûte un espresso à Liège ?' })).toBeVisible();
-    await expect(page.locator('.faq')).toContainText(/Horaires vérifiés pour \d+\sdes 38\scafés du guide/);
+    await expect(page.locator('.faq')).toContainText(/Horaires vérifiés pour \d+\sdes 37\scafés du guide/);
     await expect(page.getByRole('heading', { name: 'Comment on a choisi' })).toBeVisible();
     await expect(page.locator('.method')).toContainText('vérifie avant de te déplacer');
     const ld = (await page.locator('script[type="application/ld+json"]').allTextContents()).join();

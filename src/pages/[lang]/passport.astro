@@ -22,6 +22,7 @@ import { CITY_COMPLETE_STICKERS, ownedSticker, stickerById, stickerSrc } from '.
 import { stampFor } from '../../lib/city-stamps';
 import { reachHref, stampText, stickerName, withinReach } from '../../lib/sticker-collection';
 import { isPublishedLang } from '../../lib/i18n';
+import { AHEAD } from '../../scripts/tab-ahead';
 
 const { lang } = Astro.params;
 if (!isPublishedLang(lang)) return new Response(null, { status: 404 });
@@ -29,8 +30,11 @@ if (!isPublishedLang(lang)) return new Response(null, { status: 404 });
 if (!Astro.locals.user) return Astro.rewrite(`/${lang}/passport/apercu/invite/`);
 const user = requireUser(Astro);
 const db = getDb(env);
-const [pp, streak, quest, asks] = await Promise.all([loadPassport(db, user.id, { award: true }), loadStreak(db, user.id), loadQuest(db, user.id), pendingRequests(db, user.id)]);
+// Préparé d'avance (tab-ahead.ts), le passeport n'attribue rien : l'annonce d'un sticker, unique, se perdrait dans une page jamais ouverte.
+const ahead = Astro.request.headers.has(AHEAD);
+const [pp, streak, quest, asks] = await Promise.all([loadPassport(db, user.id, { award: !ahead }), loadStreak(db, user.id), loadQuest(db, user.id), pendingRequests(db, user.id)]);
 const { progress, info, heldIds, carnet, active, cafeCount, cityCount, ownedCount } = pp;
+if (ahead) Astro.locals.live = Object.entries(progress).some(([id, p]) => p.target > 0 && p.current >= p.target && !heldIds.has(id));
 const u = (p: string) => `/${lang}/${p}`;
 
 // À portée de main (règles réelles de BADGE_RULES, voir withinReach).

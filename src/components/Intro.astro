@@ -2,6 +2,7 @@
 // Intro animée de l'accueil (kit motion) : clin d'œil de marque, jamais un obstacle.
 // Aucun HTML rendu côté serveur : la page, son SEO et son LCP sont intacts. Tout se décide dans le navigateur,
 // avec des marqueurs locaux versionnés (aucun cookie, aucune donnée envoyée). Au moindre doute : pas d'intro.
+// Une seule animation, courte, pour tous : le grain tamponne le carnet (« return »). La longue (« first ») ne se rejoue que par l'adresse.
 // Première visite : l'accueil attend sous un voile Crema que l'intro soit prête (2 s au plus), pour qu'elle joue même si ses images
 // arrivent lentement, sans jamais surgir par-dessus une page déjà affichée. Quelqu'un qui l'a déjà vue n'attend jamais : pas de voile, 120 ms de budget.
 import type { Lang } from '../lib/i18n';
@@ -52,7 +53,7 @@ const required = {
       (function () {
         try {
           var forced = preview === 'first' || preview === 'return' || preview === 'special' ? preview : null;
-          var mode = null;
+          var mode = null, fresh = false; // fresh : première visite de ce navigateur
           if (forced) mode = forced;
           else {
             if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
@@ -69,9 +70,10 @@ const required = {
             var auth = Number(ls.getItem('wc:intro:v1:auth')) || 0;
             if (Date.now() - auth < 15 * 60 * 1000) return; // retour d'un lien de connexion
             var last = Number(ls.getItem('wc:intro:v1:last-shown')) || 0;
-            if (!ls.getItem('wc:intro:v1:seen')) mode = 'first';
-            else if (Date.now() - last >= 24 * 3600 * 1000) mode = 'return';
-            else return;
+            fresh = !ls.getItem('wc:intro:v1:seen');
+            if (!fresh && Date.now() - last < 24 * 3600 * 1000) return;
+            mode = 'return';
+            if (fresh) labels.back = labels.tagline; // « On repart » ne se dit qu'à quelqu'un qui revient
           }
           var g = { mode: mode, labels: labels, assets: assets, preview: !!forced, touched: false };
           var touch = function () { g.touched = true; };
@@ -79,8 +81,8 @@ const required = {
           evs.forEach(function (e) { addEventListener(e, touch, { capture: true, passive: true }); });
           g.off = function () { evs.forEach(function (e) { removeEventListener(e, touch, { capture: true }); }); };
           var list = mode === 'return' ? required.return : required.first;
-          list.forEach(function (u) { var l = document.createElement('link'); l.rel = 'preload'; l.as = 'image'; l.href = u; l.setAttribute('fetchpriority', mode === 'first' ? 'high' : 'low'); document.head.appendChild(l); });
-          if (mode === 'first' && !forced) {
+          list.forEach(function (u) { var l = document.createElement('link'); l.rel = 'preload'; l.as = 'image'; l.href = u; l.setAttribute('fetchpriority', fresh ? 'high' : 'low'); document.head.appendChild(l); });
+          if (fresh) {
             // Voile : un simple aplat Crema sous l'intro (z-index 100). Il tombe de lui-même à l'échéance, même si le script de l'intro n'arrive jamais.
             var veil = document.createElement('div');
             veil.setAttribute('data-intro-veil', '');

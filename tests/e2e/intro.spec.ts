@@ -14,21 +14,21 @@ const seed = (p: Page, lastShown: number) => p.addInitScript((t) => {
 /** Les SVG en cache, comme pour un visiteur dont le navigateur les a déjà : le budget de 120 ms se joue sur le décodage. */
 const warm = async (p: Page) => { await p.goto('/fr/explore/'); await p.evaluate(() => Promise.all(['/brand/motion/walk-sprite.svg', '/brand/motion/stamp-sprite.svg', '/brand/logos/logo-primary-inverse.svg', '/brand/stickers/31-tour-liege.svg', '/brand/stickers/01-first-sip.svg', '/brand/stickers/10-coffee-traveller.svg', '/brand/stickers/14-cafe-dabord.svg', '/brand/stickers/22-pepites.svg', '/brand/logos/mark-w-question.svg', '/brand/logos/mark-w-question-crema.svg', '/brand/stickers/12-tamponne.svg'].map((u) => fetch(u)))); };
 // L'accueil ouvert « directement » : sans référent du site (la page explore préchauffe le cache mais ne doit pas compter).
-// Sans attendre la fin du chargement : sur une machine chargée, l'intro (2,7 s) pouvait être finie avant que le test regarde.
+// Sans attendre la fin du chargement : sur une machine chargée, l'intro (1,1 s) pouvait être finie avant que le test regarde.
 const openHome = (p: Page) => p.goto('/fr/', { referer: '', waitUntil: 'domcontentloaded' });
 
-test('nouveau navigateur : intro longue, « Passer » visible tout de suite, puis plus rien', async ({ page }) => {
+test('nouveau navigateur : le grain tamponne le carnet, « Passer » visible tout de suite, puis plus rien', async ({ page }) => {
   await warm(page);
   await page.evaluate(() => sessionStorage.clear());
   await openHome(page);
-  await expect(host(page)).toBeVisible();
-  await expect(page.locator('.wc-intro[data-mode="first"]')).toBeVisible();
+  await expect(page.locator('.wc-intro[data-mode="return"]')).toBeVisible();
+  await expect(page.locator('.wc-intro__return-text')).toHaveText('Le prochain café t’attend.');
   const skip = page.getByRole('button', { name: 'Passer' });
   await expect(skip).toBeVisible();
   const box = (await skip.boundingBox())!;
   expect(box.width).toBeGreaterThanOrEqual(44);
   expect(box.height).toBeGreaterThanOrEqual(44);
-  await expect(host(page)).toHaveCount(0, { timeout: 4000 }); // ≤ 2,7 s puis nettoyée
+  await expect(host(page)).toHaveCount(0, { timeout: 2000 }); // ≤ 1,1 s puis nettoyée
   expect(await page.evaluate(() => document.querySelectorAll('style').length)).toBeGreaterThan(0);
   expect(await page.evaluate(() => [...document.querySelectorAll('style')].some((s) => s.textContent?.includes('wc-intro')))).toBe(false);
   // Le site est navigable aussitôt.
@@ -66,6 +66,7 @@ test('retour < 24 h : rien ; retour > 24 h : intro courte, une seule fois par se
   await seed(later, Date.now() - 2 * DAY);
   await openHome(later);
   await expect(later.locator('.wc-intro[data-mode="return"]')).toBeVisible();
+  await expect(later.locator('.wc-intro__return-text')).toHaveText('On repart en exploration ?');
   await expect(host(later)).toHaveCount(0, { timeout: 2000 }); // ≤ 1,1 s
   await later.addInitScript(() => localStorage.setItem('wc:intro:v1:last-shown', '0'));
   await openHome(later); // même onglet, même session : jamais deux fois
@@ -96,7 +97,7 @@ test('réduction des animations, SVG manquant, stockage bloqué : jamais, et rie
   await rm.close();
 
   const missing = await browser.newPage();
-  await missing.route('**/brand/stickers/22-pepites.svg', (r) => r.fulfill({ status: 404, body: '' }));
+  await missing.route('**/brand/stickers/12-tamponne.svg', (r) => r.fulfill({ status: 404, body: '' }));
   await openHome(missing);
   await settle(missing);
   await expect(host(missing)).toHaveCount(0);
@@ -117,15 +118,15 @@ const veiled = (p: Page) => p.evaluate(() => !!document.querySelector('[data-int
 const slow = (p: Page, file: string, ms: number) => p.route(`**/brand/${file}`, async (r) => { await new Promise((ok) => setTimeout(ok, ms)); await r.continue(); });
 
 test('première visite, image lente : l’accueil attend sous le voile, puis l’intro joue', async ({ page }) => {
-  await slow(page, 'stickers/22-pepites.svg', 500); // bien au-delà des 120 ms laissés à un retour
+  await slow(page, 'stickers/12-tamponne.svg', 500); // bien au-delà des 120 ms laissés à un retour
   await page.goto('/fr/', { referer: '', waitUntil: 'commit' });
   await expect.poll(() => veiled(page)).toBe(true);
-  await expect(page.locator('.wc-intro[data-mode="first"]')).toBeVisible();
+  await expect(page.locator('.wc-intro[data-mode="return"]')).toBeVisible();
   expect(await veiled(page)).toBe(false);
 });
 
 test('première visite, image qui n’arrive pas : le voile tombe à l’échéance, l’intro ne surgit pas ensuite', async ({ page }) => {
-  await slow(page, 'stickers/22-pepites.svg', 4000);
+  await slow(page, 'stickers/12-tamponne.svg', 4000);
   await page.goto('/fr/', { referer: '', waitUntil: 'commit' });
   await expect.poll(() => veiled(page)).toBe(true);
   await expect.poll(() => veiled(page), { timeout: 4000 }).toBe(false);
@@ -153,7 +154,7 @@ test('pas de débordement horizontal de 320 à 430 px ni sur ordinateur', async 
     await page.evaluate(() => { localStorage.clear(); sessionStorage.clear(); });
     await openHome(page);
     await expect(host(page)).toBeVisible();
-    await page.waitForTimeout(1300); // stickers posés
+    await page.waitForTimeout(350); // carnet et grain en place
     const over = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
     expect(over, `${w}px`).toBeLessThanOrEqual(0);
     const skip = (await page.getByRole('button', { name: 'Passer' }).boundingBox())!;

@@ -43,7 +43,8 @@ Astro.response.headers.set('Cache-Control', 'public, s-maxage=300');
 const pre = cafeData(Astro.locals, cafe.id);
 pre.state(); pre.visits(); pre.regulars(); pre.reviews(); pre.claimed(); pre.friends();
 // Image de partage : la carte de la fiche (nom, quartier, photo) si elle est dans R2 (scripts/ops/media-variants.ts), sinon la photo telle quelle, comme avant.
-const ogImage = cafe.photo && { alt: cafe.photo.alt, ...((await env.MEDIA.head(ogKey(cafe.photo.key))) ? { src: photoUrl(cafe.photo, 'og'), ...OG_SIZE } : { src: photoUrl(cafe.photo) }) };
+// Un membre ne partage pas depuis ce HTML (les robots passent en invité) : pas d'aller-retour R2 pour lui.
+const ogImage = cafe.photo && { alt: cafe.photo.alt, ...((!user && await env.MEDIA.head(ogKey(cafe.photo.key))) ? { src: photoUrl(cafe.photo, 'og'), ...OG_SIZE } : { src: photoUrl(cafe.photo) }) };
 const others = listed.filter((c) => c.id !== cafe.id);
 // Enseigne multi-adresses : chaque adresse garde sa fiche (URL canonique, QR, check-in) ; on liste ses sœurs.
 const group = groups.get(cafe.id) ?? null;

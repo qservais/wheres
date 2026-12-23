@@ -95,7 +95,7 @@ test('la carte reste utilisable si MapLibre échoue : le ruban garde les cafés'
   await page.route(/maplibre/, (r) => r.abort());
   await page.goto('/fr/carte/');
   await expect(page.getByText('Carte indisponible pour le moment.', { exact: false })).toBeVisible({ timeout: 20_000 });
-  await expect(page.locator('[data-ribbon] > li:not([hidden])')).toHaveCount(38);
+  await expect(page.locator('[data-ribbon] > li:not([hidden])')).toHaveCount(37);
 });
 
 test('page ville : carte illustrée, « Voir la carte » mène à /fr/carte/, sans MapLibre', async ({ page }) => {
@@ -140,7 +140,7 @@ test('desktop : panneau liste à gauche (380–420 px), carte à droite', async 
   expect(panel!.width).toBeLessThanOrEqual(421);
   expect(map!.x).toBeGreaterThanOrEqual(panel!.x + panel!.width - 1);
   await page.getByRole('combobox', { name: 'Chercher un café, une rue ou un quartier' }).fill('matcha');
-  await expect.poll(() => page.locator('[data-ribbon] > li:not([hidden])').count()).toBeLessThan(38);
+  await expect.poll(() => page.locator('[data-ribbon] > li:not([hidden])').count()).toBeLessThan(37);
 });
 
 test('fiche flottante : pas de pastille d’état pour un invité, « Y aller » sur une ligne, aucun arrondi, filets de 1 px, crédits en cible de 44 px', async ({ page }) => {

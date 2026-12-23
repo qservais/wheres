@@ -51,6 +51,7 @@ if (!isPublishedLang(lang)) return new Response(null, { status: 404 });
     <li>Cookie <code>wc_like</code> : un an ; il disparaît si tu effaces tes cookies (tes « j'aime » anonymes restent comptés, sans lien avec toi).</li>
     <li>Stockage local du navigateur <code>wc:intro:v1:*</code> (pas un cookie, jamais envoyé) : la date de la dernière animation d'accueil affichée, pour ne pas la rejouer. Il reste dans ton navigateur jusqu'à ce que tu l'effaces.</li>
     <li>Cookie <code>wc_day</code> (connecté seulement) : la date du jour, gardée deux jours, pour ne noter ton passage qu'une fois par jour.</li>
+    <li>Cookie <code>wc_rev</code> : l'heure de ta dernière action (un « j'aime », une visite), gardée cinq minutes, pour ne jamais te montrer une page périmée. Strictement nécessaire à l'affichage, il n'est pas conservé chez nous.</li>
     <li>Jours d'ouverture d'une page connecté : 31 jours, puis effacés automatiquement. Historique « À visiter » et stickers secrets : jusqu'à la suppression de ton compte.</li>
     <li>Justificatifs de revendication : supprimés 90 jours après la décision.</li>
     <li>Sessions : jusqu'à leur expiration ou ta déconnexion. Liens de connexion par e-mail : 15 minutes. Codes de connexion de l'application : 10 minutes.</li>
