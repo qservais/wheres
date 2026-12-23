@@ -66,7 +66,7 @@ test.describe('Barre de navigation', () => {
     await expect(bean).toHaveAttribute('aria-expanded', 'false');
     await expect(bean).toHaveAccessibleName('Explorer. Ouvrir la navigation');
     expect(await dock.locator('.items').evaluate((el: HTMLElement) => el.inert)).toBe(true);
-    await by(-30);
+    for (const d of [-10, -10, -10]) await by(d); // une image qui arrive au même instant n'en avale qu'un
     await expect(dock).not.toHaveClass(/is-collapsed/);
     await expect(bean).toHaveAttribute('aria-expanded', 'true');
     for (const d of [20, -8, 20, -8]) await by(d); // va-et-vient du pouce
