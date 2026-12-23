@@ -1,9 +1,11 @@
 import { betterAuth } from 'better-auth';
+import { createAuthMiddleware } from 'better-auth/api';
+import { lt, sql } from 'drizzle-orm';
 import { drizzleAdapter } from 'better-auth/adapters/drizzle';
 import { emailOTP } from 'better-auth/plugins/email-otp';
 import { magicLink } from 'better-auth/plugins/magic-link';
-import { getDb } from '../db/client';
-import { account, session, user, verification } from '../db/schema';
+import { getDb, type Db } from '../db/client';
+import { account, mailSends, rateLimit, session, user, verification } from '../db/schema';
 import { magicLinkMail, otpMail, sendMail } from '../lib/email';
 
 export interface AuthEnv {
@@ -27,6 +29,31 @@ export function authBaseURL(env: AuthEnv, requestUrl: string): string {
   return local ? u.origin : env.PUBLIC_SITE_URL;
 }
 
+/** Par IP, par chemin et par minute : une tablée de dix sur le Wi-Fi d'un café (une seule IP publique) crée ses passeports dans la même minute, avec de la marge pour une faute de frappe. */
+const PER_IP = { window: 60, max: 15 };
+/** Liens et codes de connexion par adresse et par heure. */
+export const MAIL_MAX = 5;
+const MAIL_WINDOW_MS = 60 * 60 * 1000;
+/** Réponses normales des deux endpoints d'envoi : rendues telles quelles quand le plafond est atteint. */
+const MAIL_REPLIES: Record<string, object> = { '/sign-in/magic-link': { status: true }, '/email-otp/send-verification-otp': { success: true } };
+
+/**
+ * Compte une demande de lien ou de code pour cette adresse ; false au-delà de MAIL_MAX par heure. Le limiteur par IP ne borne pas ce qu'une
+ * adresse reçoit depuis mille IP, ni le nombre de codes (3 essais chacun) qu'on peut tirer pour un même compte.
+ * shortcut: seul le « +suffixe » est replié ; les points de Gmail font des adresses distinctes. À normaliser par fournisseur si l'abus se voit.
+ */
+async function mailAllowed(db: Db, email: string): Promise<boolean> {
+  const address = email.trim().toLowerCase().replace(/\+[^@]*(?=@)/, '');
+  const key = [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(address)))].map((b) => b.toString(16).padStart(2, '0')).join('');
+  const now = Date.now();
+  const [, [row]] = await db.batch([
+    db.delete(mailSends).where(lt(mailSends.since, new Date(now - MAIL_WINDOW_MS))),
+    db.insert(mailSends).values({ key, count: 1, since: new Date(now) })
+      .onConflictDoUpdate({ target: mailSends.key, set: { count: sql`${mailSends.count} + 1` } }).returning({ count: mailSends.count }),
+  ]);
+  return row.count <= MAIL_MAX;
+}
+
 export const googleEnabled = (env: AuthEnv) => Boolean(env.GOOGLE_CLIENT_ID && env.GOOGLE_CLIENT_SECRET);
 
 function build(env: AuthEnv, baseURL: string) {
@@ -34,6 +61,7 @@ function build(env: AuthEnv, baseURL: string) {
   const google = googleEnabled(env)
     ? { google: { clientId: env.GOOGLE_CLIENT_ID!, clientSecret: env.GOOGLE_CLIENT_SECRET!, prompt: 'select_account' as const } }
     : {};
+  const db = getDb(env);
   const isDemo = (email: string) => Boolean(env.DEMO_EMAIL && /^\d{6}$/.test(env.DEMO_CODE ?? '') && email.toLowerCase() === env.DEMO_EMAIL.toLowerCase());
   return betterAuth({
     baseURL,
@@ -43,7 +71,14 @@ function build(env: AuthEnv, baseURL: string) {
     secret: env.BETTER_AUTH_SECRET,
     trustedOrigins: [baseURL],
     onAPIError: { errorURL: '/fr/connexion/?erreur=google' },
-    database: drizzleAdapter(getDb(env), { provider: 'sqlite', schema: { user, session, account, verification } }),
+    database: drizzleAdapter(db, { provider: 'sqlite', schema: { user, session, account, verification, rateLimit } }),
+    hooks: {
+      // Avant qu'un jeton ou un code soit créé : au-delà du plafond, rien n'est créé ni envoyé, et la réponse est celle d'un envoi réussi.
+      before: createAuthMiddleware(async (ctx) => {
+        const reply = MAIL_REPLIES[ctx.path], email = (ctx.body as { email?: unknown } | undefined)?.email;
+        if (reply && typeof email === 'string' && !(await mailAllowed(db, email))) return ctx.json(reply);
+      }),
+    },
     user: {
       additionalFields: {
         // input:false : ni le rôle ni le profil ne se fixent via l'API d'inscription.
@@ -58,6 +93,7 @@ function build(env: AuthEnv, baseURL: string) {
     plugins: [
       magicLink({
         expiresIn: MAGIC_LINK_TTL_S,
+        rateLimit: PER_IP,
         storeToken: 'hashed', // une fuite de la base ne donne pas de lien valide
         sendMagicLink: async ({ email, url }) => sendMail({ to: email, ...magicLinkMail(url, MAGIC_LINK_TTL_S / 60) }),
       }),
@@ -65,6 +101,7 @@ function build(env: AuthEnv, baseURL: string) {
       emailOTP({
         expiresIn: OTP_TTL_S,
         allowedAttempts: 3,
+        rateLimit: PER_IP,
         // Chiffré avec BETTER_AUTH_SECRET : un simple hachage de 6 chiffres se retrouve par force brute depuis une copie de la base.
         storeOTP: 'encrypted',
         // Le plugin expose aussi vérification d'adresse et mot de passe oublié : seul le code de connexion part.
@@ -72,12 +109,13 @@ function build(env: AuthEnv, baseURL: string) {
           if (type === 'sign-in' && !isDemo(email)) await sendMail({ to: email, ...otpMail(otp, OTP_TTL_S / 60) });
         },
         // Les relecteurs Apple / Google ne lisent pas notre boîte mail : code fixe pour la seule adresse de démonstration.
-        // shortcut: ce code ne change pas d'une demande à l'autre, seul le limiteur par IP freine une recherche exhaustive ; adresse dédiée sans rôle, secrets posés seulement pendant une revue.
+        // shortcut: ce code ne change pas d'une demande à l'autre ; le plafond par adresse (3 essais par demande, MAIL_MAX demandes par heure) freine une recherche exhaustive. Adresse dédiée sans rôle, secrets posés seulement pendant une revue.
         generateOTP: ({ email, type }) => (type === 'sign-in' && isDemo(email) ? env.DEMO_CODE : undefined),
       }),
     ],
-    // shortcut: compteur en mémoire par isolat Worker (pas de table rate_limit, schéma figé) ; passer à `storage: 'database'` via migration si abus constaté.
-    rateLimit: { enabled: true, window: 60, max: 5, customRules: { '/get-session': false } },
+    // Compteurs en base (table rate_limit) : en mémoire, chaque isolat Worker avait le sien et repartait de zéro.
+    // La règle par défaut de /sign-in/social (3 par 10 s) bloquerait la tablée qui choisit Google.
+    rateLimit: { enabled: true, storage: 'database', ...PER_IP, customRules: { '/get-session': false, '/sign-in/social': PER_IP } },
     advanced: {
       useSecureCookies: true,
       ipAddress: { ipAddressHeaders: ['cf-connecting-ip'] },
@@ -88,7 +126,7 @@ function build(env: AuthEnv, baseURL: string) {
 export type Auth = ReturnType<typeof build>;
 export type SessionUser = Auth['$Infer']['Session']['user'];
 
-// Une instance par origine et par isolat : le limiteur en mémoire doit survivre entre requêtes.
+// Une instance par origine et par isolat : inutile de reconstruire Better Auth à chaque requête.
 const cache = new Map<string, { db: D1Database; auth: Auth }>();
 
 export function getAuth(env: AuthEnv, requestUrl: string): Auth {

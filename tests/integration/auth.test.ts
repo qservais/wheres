@@ -1,7 +1,7 @@
 import { env } from 'cloudflare:workers';
 import { applyD1Migrations } from 'cloudflare:test';
 import { beforeAll, describe, expect, it, vi } from 'vitest';
-import { callAuth, getAuth, safeNext } from '../../src/auth/auth';
+import { callAuth, getAuth, MAIL_MAX, safeNext } from '../../src/auth/auth';
 import { HttpError, requireCafeManager, requireRole, requireUser } from '../../src/auth/guards';
 import { getDb } from '../../src/db/client';
 import { onRequest } from '../../src/middleware';
@@ -18,7 +18,7 @@ const thrown = (fn: () => unknown): Response => {
 beforeAll(async () => { await applyD1Migrations(env.DB, env.TEST_MIGRATIONS); });
 
 const sent = new Map<string, string>(); // e-mail → URL du lien (sendMail écrit en console en dev)
-vi.spyOn(console, 'info').mockImplementation((msg: string) => {
+const mailLog = vi.spyOn(console, 'info').mockImplementation((msg: string) => {
   const m = /\[mail:dev\] à (\S+)[\s\S]*?(http\S+magic-link\/verify\S+)/.exec(String(msg));
   if (m) sent.set(m[1], m[2]);
 });
@@ -109,11 +109,30 @@ describe('lien magique', () => {
     expect(res.headers.getSetCookie().some((c) => /session_token=[^;]+/.test(c) && !/Max-Age=0/i.test(c))).toBe(false);
   });
 
-  it('limite à 5 requêtes/min/IP', async () => {
+  it('par IP : une tablée de dix reçoit ses liens dans la même minute, le compteur est en base, la 16e demande attend', async () => {
     const statuses = [];
-    for (let i = 0; i < 6; i++) statuses.push((await requestLink(`rl${i}@example.com`, '10.0.0.9')).status);
-    expect(statuses.slice(0, 5).every((st) => st === 200)).toBe(true);
-    expect(statuses[5]).toBe(429);
+    for (let i = 0; i < 16; i++) statuses.push((await requestLink(`rl${i}@example.com`, '10.0.0.9')).status);
+    expect(statuses.slice(0, 15).every((st) => st === 200)).toBe(true);
+    expect(statuses[15]).toBe(429);
+    expect(await env.DB.prepare("SELECT count c FROM rate_limit WHERE key LIKE '10.0.0.9%'").first()).toEqual({ c: 15 });
+    expect((await requestLink('ailleurs@example.com', '10.0.0.10')).status).toBe(200); // une autre IP n'est pas touchée
+  });
+
+  it('par adresse : 5 liens par heure d’où qu’ils soient demandés, la 6e demande répond pareil et n’envoie rien', async () => {
+    const mails = mailLog.mock.calls;
+    const before = mails.length;
+    const replies = [];
+    for (let i = 0; i < 6; i++) {
+      const res = await requestLink(i % 2 ? 'Cible+promo@Example.com' : 'cible@example.com', `10.0.2.${i}`);
+      replies.push(`${res.status} ${res.headers.get('content-type')} ${await res.text()}`);
+    }
+    expect(new Set(replies)).toEqual(new Set(['200 application/json {"status":true}']));
+    expect(mails.length - before).toBe(MAIL_MAX);
+    // L'adresse n'est pas gardée en clair ; passé l'heure, le compteur repart.
+    expect(await env.DB.prepare("SELECT COUNT(*) n FROM mail_sends WHERE key LIKE '%cible%'").first()).toEqual({ n: 0 });
+    await env.DB.prepare('UPDATE mail_sends SET since = ? WHERE count > ?').bind(Date.now() - 61 * 60 * 1000, MAIL_MAX).run();
+    await requestLink('cible@example.com', '10.0.2.9');
+    expect(mails.length - before).toBe(MAIL_MAX + 1);
   });
 
   it('le rôle ne peut pas être fixé à l’inscription', async () => {
@@ -209,7 +228,7 @@ describe('contrôle d’origine (middleware)', () => {
   };
 
   it('une écriture venue d’un autre site est refusée avant la route, quel que soit le type de contenu', async () => {
-    for (const headers of [
+    for (const headers of <Record<string, string>[]>[
       { 'sec-fetch-site': 'cross-site', 'content-type': 'application/json' },
       { 'sec-fetch-site': 'same-site' },
       { origin: 'https://evil.example', 'content-type': 'application/json' },
@@ -219,7 +238,7 @@ describe('contrôle d’origine (middleware)', () => {
   });
 
   it('le site lui-même, un outil sans en-tête d’origine et les lectures passent', async () => {
-    for (const headers of [{ 'sec-fetch-site': 'same-origin', origin: ORIGIN }, { origin: ORIGIN, 'content-type': 'application/json' }, { 'sec-fetch-site': 'none' }, {}]) {
+    for (const headers of <Record<string, string>[]>[{ 'sec-fetch-site': 'same-origin', origin: ORIGIN }, { origin: ORIGIN, 'content-type': 'application/json' }, { 'sec-fetch-site': 'none' }, {}]) {
       expect(await send('POST', headers), JSON.stringify(headers)).toEqual([200, true]);
     }
     for (const method of ['GET', 'HEAD', 'OPTIONS']) expect(await send(method, { 'sec-fetch-site': 'cross-site', origin: 'https://evil.example' })).toEqual([200, true]);
