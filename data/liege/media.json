@@ -182,7 +182,7 @@
  ],
  "madame-boverie": [
   {
-   "n": 1,
+   "n": 2,
    "r2_key": "cafes/01MA9N5CG0X9RAM87P3ZDVJS7B/1.webp",
    "source_url": "https://www.madameboverie.be/",
    "image_url": "http://www.madameboverie.be/wp-content/uploads/2023/10/social-og-madame-boverie.jpg",
@@ -191,7 +191,7 @@
    "retrieved_at": "2026-12-20"
   },
   {
-   "n": 2,
+   "n": 1,
    "r2_key": "cafes/01MA9N5CG0X9RAM87P3ZDVJS7B/2.webp",
    "source_url": "https://www.facebook.com/photo.php?fbid=1245333201037820",
    "author": "Madame Boverie",
@@ -882,7 +882,7 @@
  ],
  "constantin-cafe-cathedrale": [
   {
-   "n": 1,
+   "n": 2,
    "r2_key": "cafes/01MA9N5CG0MJ0GNR7TARBT38V4/1.webp",
    "source_url": "https://www.instagram.com/p/DdUSXE3Mbpg/",
    "author": "@constantin.cafe",
@@ -890,7 +890,7 @@
    "retrieved_at": "2026-12-20"
   },
   {
-   "n": 2,
+   "n": 1,
    "r2_key": "cafes/01MA9N5CG0MJ0GNR7TARBT38V4/2.webp",
    "source_url": "https://www.instagram.com/p/DTdjOfYjBuE/",
    "author": "@constantin.cafe",
