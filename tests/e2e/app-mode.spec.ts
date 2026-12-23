@@ -217,6 +217,24 @@ for (const app of [true, false]) test(`pointeur fin, ${app ? 'app' : 'web'} : sc
   await ctx.close();
 });
 
+// « Je suis sur place » (feuille du scanner) : dans l'app, la position passe par navigator.geolocation comme sur le web.
+// Le scanner demande un compte : session locale dans PASSPORT_COOKIE, comme qr-scanner.spec.ts.
+test('scanner, « Je suis sur place » : même parcours dans l’app, rien ne déborde', async ({ page, context, baseURL }) => {
+  const cookie = process.env.PASSPORT_COOKIE;
+  test.skip(!cookie, 'PASSPORT_COOKIE absent : pas de session locale pour le scanner');
+  await context.addCookies([{ name: '__Secure-better-auth.session_token', value: cookie!, domain: new URL(baseURL!).hostname, path: '/', secure: true, httpOnly: true, sameSite: 'Lax' }]);
+  await context.grantPermissions(['geolocation']);
+  await context.setGeolocation({ latitude: 0, longitude: 0, accuracy: 10 });
+  await page.goto('/fr/passport/');
+  await expect(page.locator('html')).toHaveAttribute('data-app', 'ios');
+  await page.locator('header [data-scan-open]').click();
+  const dlg = page.locator('dialog[data-scanner]');
+  await dlg.getByRole('button', { name: 'Je suis sur place' }).click();
+  await expect(dlg.getByRole('status')).toContainText('Aucun café à portée');
+  await expect(dlg.locator('[data-qs-found] a')).toBeVisible();
+  expect(await dlg.evaluate((d) => [document.documentElement.scrollWidth - innerWidth, d.scrollWidth - d.clientWidth])).toEqual([0, 0]);
+});
+
 // Pont natif : un faux window.Capacitor note les appels ; exposeFunction survit aux changements de page.
 const fakeCapacitor = () => {
   const rec = (plugin: string, methods: string[]) => Object.fromEntries(methods.map((m) => [m, (a?: unknown) => { (window as any).__native(`${plugin}.${m} ${JSON.stringify(a ?? null)}`); return Promise.resolve({}); }]));
