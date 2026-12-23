@@ -87,6 +87,24 @@ export function closestOf(ids: string[], progress: Record<string, Progress>, inf
 }
 
 /**
+ * Notifications de proximité (Shared/Cafes.swift, Hint) : par café, déjà visité ou sticker presque complété qu'il ferait avancer.
+ * Quartiers et thèmes seulement (leur unité est le café), entamés, à trois cafés de la fin au plus. Les stickers secrets n'y sont jamais.
+ */
+export function nearbyHints(
+  cafes: { id: string; citySlug: string; quartier: string | null; tags: string[] }[],
+  pp: Pick<Passport, 'progress' | 'info' | 'heldIds'> & { history: { cafeId: string }[] }, reference: Set<string>,
+) {
+  const seen = new Set(pp.history.map((v) => v.cafeId));
+  return Object.fromEntries(cafes.map((c) => {
+    if (seen.has(c.id)) return [c.id, { seen: true }];
+    const ids = cafeObjectiveIds({ ...c, inReference: reference.has(c.id) }).filter((id) => /^(quartier|theme):/.test(id) && pp.progress[id]?.current > 0);
+    const id = closestOf(ids, pp.progress, pp.info, pp.heldIds);
+    const left = id ? pp.progress[id].target - pp.progress[id].current : 0;
+    return [c.id, id && left <= 3 ? { goal: stickerName(pp.info[id]), left } : {}];
+  }));
+}
+
+/**
  * La collection telle que l'iPhone la garde (Shared/StickerBook.swift) : du plus récent au plus ancien, avec les images PNG.
  * Les stickers secrets comptent dans le total sans être nommés ; un badge au dessin de repli (autre ville) n'a pas d'image, il compte aussi.
  */

@@ -52,7 +52,32 @@ export async function setWeekendReminder(on: boolean): Promise<boolean> {
   }
 }
 
+/** « Tester mes notifications » : une vraie notification locale dans 10 secondes, le temps de verrouiller. Prouve l'accord, l'affichage et le lien ; pas le passage près d'un café. */
+export async function testNotification(url = 'https://wheres.coffee/fr/explore/'): Promise<boolean> {
+  const ln = plugin('LocalNotifications');
+  try {
+    if (!ln || (await ln.requestPermissions()).display !== 'granted') return false;
+    await ln.schedule({ notifications: [{
+      id: 1002, title: 'Ça marche', body: 'Tes notifications arrivent bien. Touche celle-ci : elle doit ouvrir une page de Where’s Coffee?.',
+      schedule: { at: new Date(Date.now() + 1e4), allowWhileIdle: true }, extra: { url },
+    }] });
+    return true;
+  } catch { return false; }
+}
+
 const NEARBY_KEY = 'wc:app:nearby'; // absent = coupé ; sinon, date (ms) du dernier armement
+const NEARBY_ME = 'wc:app:nearby-me'; // compte pour lequel les messages ont été écrits
+const NEARBY_FRESH = 36e5;
+const whoami = () => document.querySelector<HTMLMetaElement>('meta[name="wc-me"]')?.content ?? '';
+export interface NearbyStatus { notifications: boolean; lockScreen: boolean; location: boolean; precise: boolean; armedAt: number; failed: number; quiet: number; cafes: { name: string; url: string }[] }
+/** Ce qui empêche la surveillance, dit au membre avec le geste à faire ; vide si tout va bien. */
+export const nearbyProblem = (s: NearbyStatus) =>
+  !s.notifications ? 'Les notifications sont coupées : autorise-les dans Réglages, Where’s Coffee?.'
+  : !s.location ? 'La position est coupée : autorise-la « Lorsque l’app est active » dans Réglages, Where’s Coffee?.'
+  : !s.precise ? 'La position est approximative : active « Position exacte » dans Réglages, Where’s Coffee?.'
+  : !s.lockScreen ? 'Les notifications n’apparaissent pas sur l’écran verrouillé : change-le dans Réglages, Where’s Coffee?.'
+  : s.failed ? `Ton iPhone a refusé ${s.failed} café${s.failed > 1 ? 's' : ''} sur ${s.failed + s.cafes.length}. Touche Actualiser.`
+  : !s.cafes.length ? 'Aucun café à surveiller autour de toi pour l’instant.' : '';
 export const nearbyOn = () => localStorage.getItem(NEARBY_KEY) !== null;
 /** « Arrête-toi pour un café » (iPhone, NearbyPlugin.swift) : arme les abords des cafés proches ou les oublie ; renvoie l'état réel. */
 export async function setNearby(on: boolean, ask = true): Promise<boolean> {
@@ -60,10 +85,13 @@ export async function setNearby(on: boolean, ask = true): Promise<boolean> {
   try {
     if (!nearby) return false;
     if (on) {
-      const armed = (await nearby.arm({ ask })).on; // faux = autorisation refusée ou retirée depuis ; une panne passe par le catch
-      if (armed) localStorage.setItem(NEARBY_KEY, String(Date.now()));
-      else localStorage.removeItem(NEARBY_KEY);
-      return armed;
+      const who = whoami();
+      const me = await fetch('/api/proximite.json').then((r) => (r.ok ? r.text() : undefined)).catch(() => undefined); // sans réponse : messages neutres
+      const armed = (await nearby.arm({ ask, me })).on; // faux = autorisation refusée ou retirée depuis ; une panne passe par le catch
+      if (armed) { localStorage.setItem(NEARBY_KEY, String(Date.now())); localStorage.setItem(NEARBY_ME, who); }
+      // En silence, le choix du membre reste : la surveillance reprend seule quand l'autorisation revient, et Paramètres dit ce qui bloque.
+      else if (ask) localStorage.removeItem(NEARBY_KEY);
+      return armed || nearbyOn();
     }
     await nearby.disarm();
     localStorage.removeItem(NEARBY_KEY);
@@ -71,6 +99,64 @@ export async function setNearby(on: boolean, ask = true): Promise<boolean> {
   } catch {
     return nearbyOn();
   }
+}
+
+/** Les cafés surveillés suivent le membre : à l'ouverture et au retour dans l'app (une fois par heure au plus), après un passage, au changement de compte. */
+function keepNearby() {
+  let busy = false;
+  const refresh = async (force = false) => {
+    if (busy || !nearbyOn() || document.visibilityState === 'hidden') return;
+    const moved = whoami() !== (localStorage.getItem(NEARBY_ME) ?? '');
+    if (!force && !moved && Date.now() - Number(localStorage.getItem(NEARBY_KEY)) < NEARBY_FRESH) return;
+    busy = true;
+    if (moved) await call('Nearby', 'disarm'); // les messages citent les stickers du compte précédent
+    await setNearby(true, false);
+    busy = false;
+  };
+  mount('main', () => { refresh(); });
+  document.addEventListener('visibilitychange', () => { refresh(); });
+  document.addEventListener('wc:haptic', (e) => { if ((e as CustomEvent<HapticKind>).detail === 'checkin') refresh(true); });
+}
+
+/** Paramètres : l'essai, et ce que l'iPhone surveille vraiment. */
+function bindNotificationTools() {
+  mount<HTMLButtonElement>('[data-notif-test]', (btn) => btn.addEventListener('click', async () => {
+    const msg = document.querySelector('[data-notif-test-msg]')!;
+    btn.disabled = true;
+    const s: NearbyStatus | undefined = await call('Nearby', 'status');
+    msg.textContent = (await testNotification(s?.cafes[0]?.url))
+      ? 'Elle arrive dans 10 secondes : verrouille ton téléphone, puis touche-la.'
+      : 'Impossible : autorise les notifications de Where’s Coffee? dans les réglages de ton téléphone, puis réessaie.';
+    btn.disabled = false;
+  }));
+  mount('[data-nearby-diag]', (box) => {
+    const part = <T extends HTMLElement>(s: string) => box.querySelector<T>(s)!;
+    const show = async () => {
+      const s: NearbyStatus | undefined = await call('Nearby', 'status'); // coque d'avant : pas de diagnostic
+      box.hidden = !s || !nearbyOn();
+      if (!s) return;
+      part('[data-diag-state]').textContent = nearbyProblem(s) || `${s.cafes.length} café${s.cafes.length > 1 ? 's' : ''} sous surveillance.`;
+      part('[data-diag-when]').textContent = s.armedAt ? `Dernière actualisation : ${new Date(s.armedAt).toLocaleString('fr-BE', { dateStyle: 'long', timeStyle: 'short' })}.` : 'Pas encore actualisé.';
+      part('[data-diag-quiet]').textContent = s.quiet ? `${s.quiet} café${s.quiet > 1 ? 's' : ''} déjà signalé${s.quiet > 1 ? 's' : ''} cette semaine : silence autour.` : '';
+      part('details').hidden = !s.cafes.length;
+      part('ul').replaceChildren(...s.cafes.flatMap((c) => {
+        const path = deepLinkPath(c.url);
+        if (!path) return [];
+        const li = document.createElement('li'), a = document.createElement('a');
+        a.href = path; a.textContent = c.name; li.appendChild(a);
+        return [li];
+      }));
+    };
+    show();
+    part<HTMLButtonElement>('[data-diag-refresh]').addEventListener('click', async (e) => {
+      const btn = e.currentTarget as HTMLButtonElement;
+      btn.disabled = true;
+      await setNearby(true, false);
+      await show();
+      btn.disabled = false;
+    });
+    document.querySelector('[data-nearby]')?.addEventListener('wc:set', show);
+  });
 }
 
 /**
@@ -138,6 +224,7 @@ function bindSwitch(name: string, isOn: () => boolean, set: (on: boolean) => Pro
     sw.addEventListener('change', async () => {
       const want = sw.checked;
       sw.checked = await set(want);
+      sw.dispatchEvent(new Event('wc:set'));
       const msg = document.querySelector(`[data-${name}-msg]`);
       if (msg) msg.textContent = want && !sw.checked ? refused : '';
     });
@@ -204,10 +291,10 @@ export function initNative() {
 
   // Moi → Paramètres : états locaux à l'appareil, coupés par défaut.
   bindSwitch('weekend-reminder', weekendReminderOn, setWeekendReminder, 'Impossible d’activer le rappel. Autorise les notifications de Where’s Coffee? dans les réglages de ton téléphone, puis réessaie.');
+  bindNotificationTools();
   if (plugin('Nearby')) {
     mount('[data-nearby-row]', (row) => { row.hidden = false; });
     bindSwitch('nearby', nearbyOn, setNearby, 'Impossible de l’activer. Dans Réglages, autorise les notifications et la position exacte de Where’s Coffee?, puis réessaie.');
-    // Les 20 cafés surveillés suivent le membre : on réarme autour de lui, une fois par jour au plus, sans rien lui demander.
-    if (nearbyOn() && Date.now() - Number(localStorage.getItem(NEARBY_KEY)) > 864e5) setNearby(true, false);
+    keepNearby();
   }
 }

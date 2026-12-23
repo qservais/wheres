@@ -1,6 +1,6 @@
 import Capacitor
 import CoreLocation
-import UserNotifications
+@preconcurrency import UserNotifications
 import WidgetKit
 
 // « Arrête-toi pour un café » : iOS surveille lui-même les abords des cafés et affiche la notification, app fermée, sans position en arrière-plan
@@ -11,6 +11,7 @@ final class NearbyPlugin: CAPPlugin, CAPBridgedPlugin {
     let jsName = "Nearby"
     let pluginMethods: [CAPPluginMethod] = [
         CAPPluginMethod(name: "arm", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "status", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "disarm", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "askLocation", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "position", returnType: CAPPluginReturnPromise)
@@ -21,12 +22,42 @@ final class NearbyPlugin: CAPPlugin, CAPBridgedPlugin {
     @MainActor private static var generation = 0
     private struct Failed: Error {}
 
-    /// { ask } → { on } : `ask` autorise les demandes du système (geste du membre), sinon on réarme en silence.
-    /// on = false : autorisation refusée. Rejet : pas de position ou de réseau, l'état précédent reste valable.
+    // Mémoire de l'appareil, jamais envoyée : zones posées, cafés qui ont sonné (et quand), dernier armement, refus du système.
+    private static let store = UserDefaults.standard
+    private static var armed: [String] { get { store.stringArray(forKey: "nearby.armed") ?? [] } set { store.set(newValue, forKey: "nearby.armed") } }
+    private static var rang: [String: Double] { get { store.dictionary(forKey: "nearby.rang") as? [String: Double] ?? [:] } set { store.set(newValue, forKey: "nearby.rang") } }
+    /// Un café qui a sonné se tait une semaine, son voisinage aussi (Cafes.hush).
+    private static let quiet = 7 * 86400.0
+
+    /// { ask, me } → { on } : `ask` autorise les demandes du système (geste du membre), sinon on réarme en silence.
+    /// `me` : réponse de /api/proximite.json, facultative. on = false : autorisation refusée. Rejet : pas de position ou de réseau, l'état précédent reste valable.
     @objc func arm(_ call: CAPPluginCall) {
         let ask = call.getBool("ask") ?? false
+        let hints = call.getString("me").flatMap { try? JSONDecoder().decode(Me.self, from: Data($0.utf8)).cafes } ?? [:]
         Task { @MainActor in
-            do { call.resolve(["on": try await Self.schedule(ask: ask)]) } catch { call.reject("Cafés à proximité indisponibles") }
+            do { call.resolve(["on": try await Self.schedule(ask: ask, hints: hints)]) } catch { call.reject("Cafés à proximité indisponibles") }
+        }
+    }
+    private struct Me: Decodable { let cafes: [String: Hint] }
+
+    /// Le diagnostic de Paramètres : ce qu'iOS a vraiment gardé, pas ce qu'on lui a demandé.
+    @objc func status(_ call: CAPPluginCall) {
+        Task { @MainActor in
+            let center = UNUserNotificationCenter.current()
+            let settings = await center.notificationSettings()
+            let location = OneShotLocation()
+            let allowed = await location.allowed(ask: false)
+            let cafes = await Self.pending().map { ["name": $0.content.userInfo["name"] as? String ?? "", "url": ($0.content.userInfo["cap_extra"] as? [String: String])?["url"] ?? ""] }
+            call.resolve([
+                "notifications": settings.authorizationStatus == .authorized,
+                "lockScreen": settings.lockScreenSetting != .disabled,
+                "location": allowed,
+                "precise": location.isPrecise,
+                "armedAt": Self.store.double(forKey: "nearby.at") * 1000,
+                "failed": Self.store.integer(forKey: "nearby.failed"),
+                "quiet": Self.rang.values.filter { $0 > Date().timeIntervalSince1970 - Self.quiet }.count,
+                "cafes": cafes
+            ])
         }
     }
 
@@ -60,13 +91,22 @@ final class NearbyPlugin: CAPPlugin, CAPBridgedPlugin {
         }
     }
 
-    private static func clear() async {
-        let center = UNUserNotificationCenter.current()
-        let ids = await center.pendingNotificationRequests().map(\.identifier).filter { $0.hasPrefix(prefix) }
-        center.removePendingNotificationRequests(withIdentifiers: ids)
+    private static func pending() async -> [UNNotificationRequest] {
+        await UNUserNotificationCenter.current().pendingNotificationRequests().filter { $0.identifier.hasPrefix(prefix) }
     }
 
-    @MainActor private static func schedule(ask: Bool) async throws -> Bool {
+    /// Une zone posée qui n'attend plus a sonné : on le note avant de tout retirer.
+    @MainActor private static func clear() async {
+        let ids = await pending().map(\.identifier)
+        let now = Date().timeIntervalSince1970
+        var heard = rang.filter { $0.value > now - quiet }
+        for id in armed where !ids.contains(prefix + id) { heard[id] = now }
+        rang = heard
+        armed = []
+        UNUserNotificationCenter.current().removePendingNotificationRequests(withIdentifiers: ids)
+    }
+
+    @MainActor private static func schedule(ask: Bool, hints: [String: Hint]) async throws -> Bool {
         generation += 1
         let mine = generation
         let center = UNUserNotificationCenter.current()
@@ -79,28 +119,49 @@ final class NearbyPlugin: CAPPlugin, CAPBridgedPlugin {
         }
         guard let here = await location.current() else { throw Failed() }
         let cafes = try await Cafes.load()
+        guard mine == generation else { throw Failed() }
         await clear()
         guard mine == generation else { throw Failed() }
-        // iOS surveille 20 zones au plus par app.
-        Cafes.spread(cafes, around: here, gap: 500, max: 20).forEach(watch)
+        let list = Cafes.watchList(cafes, around: here, hints: hints, rang: Set(rang.keys), now: Date())
+        armed = list.map(\.id)
+        let refused = await add(list.map { request($0, hints[$0.id]) })
+        guard mine == generation else { throw Failed() }
+        armed.removeAll { refused.contains(prefix + $0) } // refusée par iOS : elle n'a pas sonné
+        store.set(refused.count, forKey: "nearby.failed")
+        store.set(Date().timeIntervalSince1970, forKey: "nearby.at")
         return true
     }
 
-    /// Sans attente : rien ne s'intercale entre la vérification ci-dessus et l'ajout des zones.
-    private static func watch(_ cafe: Cafe) {
+    /// Toutes les demandes partent d'un trait : rien ne s'intercale entre la vérification ci-dessus et l'ajout des zones. Rend celles qu'iOS refuse.
+    @MainActor private static func add(_ requests: [UNNotificationRequest]) async -> Set<String> {
+        await withCheckedContinuation { done in
+            let group = DispatchGroup()
+            var refused = Set<String>()
+            for request in requests {
+                group.enter()
+                UNUserNotificationCenter.current().add(request) { error in
+                    DispatchQueue.main.async {
+                        if error != nil { refused.insert(request.identifier) }
+                        group.leave()
+                    }
+                }
+            }
+            group.notify(queue: .main) { done.resume(returning: refused) }
+        }
+    }
+
+    private static func request(_ cafe: Cafe, _ hint: Hint?) -> UNNotificationRequest {
         let content = UNMutableNotificationContent()
-        content.title = "Arrête-toi pour un café"
-        content.body = "\(cafe.shortName) est tout près : \(cafe.address). Touche pour voir ses horaires." // iOS déclenche sans nous demander l'heure
-        content.sound = .default
+        (content.title, content.body) = cafe.notice(hint)
+        if hint?.goal != nil { content.sound = .default } // les autres s'affichent sans bruit
         content.threadIdentifier = "nearby"
         // Forme lue par le plugin LocalNotifications, qui transmet le toucher au web avec notification.extra.url.
-        content.userInfo = ["cap_extra": ["url": cafe.url.absoluteString]]
+        content.userInfo = ["cap_extra": ["url": cafe.url.absoluteString], "name": cafe.shortName]
 
-        let region = CLCircularRegion(center: cafe.coordinate, radius: 150, identifier: prefix + cafe.slug)
+        let region = CLCircularRegion(center: cafe.coordinate, radius: Cafes.zoneRadius, identifier: prefix + cafe.id)
         region.notifyOnEntry = true
         region.notifyOnExit = false
-        // repeats: false : une fois par café, jusqu'au prochain armement (au plus un par jour, côté web).
-        let trigger = UNLocationNotificationTrigger(region: region, repeats: false)
-        UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: region.identifier, content: content, trigger: trigger), withCompletionHandler: nil)
+        // repeats: false : une fois par café, jusqu'au prochain armement.
+        return UNNotificationRequest(identifier: region.identifier, content: content, trigger: UNLocationNotificationTrigger(region: region, repeats: false))
     }
 }

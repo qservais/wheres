@@ -154,6 +154,9 @@ jobs:
       # Avant xcodebuild : Capacitor 9 se compile depuis node_modules (SPM), sync écrit Package.swift.
       - run: npx cap sync ios
 
+      - name: Choix des cafés surveillés
+        run: swiftc -parse-as-library ios/App/Shared/Cafes.swift scripts/proximite-test.swift -o "$RUNNER_TEMP/proximite" && "$RUNNER_TEMP/proximite"
+
       - name: Build simulateur (sans signature)
         working-directory: mobile/ios/App
         run: |

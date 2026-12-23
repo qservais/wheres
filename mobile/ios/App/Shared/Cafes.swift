@@ -3,6 +3,7 @@ import Foundation
 
 // Partagé par l'app (NearbyPlugin) et le widget. La position ne quitte jamais l'appareil : on télécharge la liste publique, on compare ici.
 struct Cafe: Decodable {
+    let id: String
     let status: String
     let slug: String
     let name: String
@@ -36,6 +37,9 @@ struct Cafe: Decodable {
             || slots(on: eve).contains { $0.closes <= $0.opens && now < $0.closes }
     }
 
+    /// Ouvre-t-il dans les 24 heures ? iOS ne nous redonne pas la main au moment de sonner : on écarte au moins les cafés fermés tout le jour.
+    func opensSoon(after date: Date) -> Bool { (0..<48).contains { isOpen(at: date.addingTimeInterval(Double($0) * 1800)) } }
+
     private func slots(on date: Date) -> [(opens: String, closes: String)] {
         let c = Self.calendar.dateComponents([.year, .month, .day, .weekday], from: date)
         let day = String(format: "%04d-%02d-%02d", c.year!, c.month!, c.day!)
@@ -48,7 +52,43 @@ struct Cafe: Decodable {
     }
 }
 
+/// Ce que le passeport du membre dit d'un café (/api/proximite.json). Sans compte : rien, et le message reste neutre.
+struct Hint: Decodable {
+    var seen: Bool?
+    /// Sticker presque complété que ce café ferait avancer, et cafés restants.
+    var goal: String?
+    var left: Int?
+}
+
+extension Cafe {
+    func notice(_ hint: Hint?) -> (title: String, body: String) {
+        let where_ = "\(shortName) est tout près : \(address). Touche pour voir ses horaires." // l'heure du passage nous est inconnue
+        if let goal = hint?.goal, let left = hint?.left {
+            return (left == 1 ? "Plus qu’un café pour « \(goal) »" : "Encore \(left) cafés pour « \(goal) »", where_)
+        }
+        return (hint == nil ? "Arrête-toi pour un café" : "Un café à découvrir", where_)
+    }
+}
+
 enum Cafes {
+    /// iOS surveille 20 zones au plus par app et prévient en quelques minutes : 200 m laissent le temps au piéton. À 400 m d'écart, deux zones
+    /// ne se chevauchent pas : jamais deux notifications au même endroit. `hush` : après l'une d'elles, tout le voisinage se tait.
+    static let zoneRadius = 200.0, zoneGap = 400.0, zoneMax = 20, hush = 1000.0
+
+    /// Les cafés à surveiller : jamais visités, ouverts dans la journée, loin de ceux qui ont sonné ; d'abord ceux qui complètent un sticker, puis les plus proches.
+    static func watchList(_ cafes: [Cafe], around here: CLLocation, hints: [String: Hint], rang: Set<String>, now: Date) -> [Cafe] {
+        let quiet = cafes.filter { rang.contains($0.id) }.map { CLLocation(latitude: $0.lat, longitude: $0.lon) }
+        let near = cafes.filter { cafe in hints[cafe.id]?.seen != true && cafe.opensSoon(after: now) && quiet.allSatisfy { cafe.meters(from: $0) >= hush } }
+            .sorted { $0.meters(from: here) < $1.meters(from: here) }.prefix(zoneMax * 2)
+        let hasGoal = { (c: Cafe) in hints[c.id]?.goal != nil }
+        var kept: [Cafe] = []
+        for cafe in near.filter(hasGoal) + near.filter({ !hasGoal($0) }) where kept.count < zoneMax {
+            let spot = CLLocation(latitude: cafe.lat, longitude: cafe.lon)
+            if kept.allSatisfy({ $0.meters(from: spot) >= zoneGap }) { kept.append(cafe) }
+        }
+        return kept
+    }
+
     private struct Page: Decodable { let cafes: [Cafe] }
 
     /// En activité seulement : la liste publique garde les fermetures temporaires. L'heure se vérifie avec isOpen(at:).
@@ -62,16 +102,6 @@ enum Cafes {
             request.cachePolicy = .returnCacheDataDontLoad // sans réseau : la dernière liste reçue
             return try JSONDecoder().decode(Page.self, from: await URLSession.shared.data(for: request).0).cafes
         }
-    }
-
-    /// Du plus proche au plus loin, sans deux cafés à moins de `gap` mètres l'un de l'autre : traverser le centre ne fait pas sonner dix fois.
-    static func spread(_ cafes: [Cafe], around here: CLLocation, gap: Double, max: Int) -> [Cafe] {
-        var kept: [Cafe] = []
-        for cafe in cafes.sorted(by: { $0.meters(from: here) < $1.meters(from: here) }) where kept.count < max {
-            let spot = CLLocation(latitude: cafe.lat, longitude: cafe.lon)
-            if kept.allSatisfy({ $0.meters(from: spot) >= gap }) { kept.append(cafe) }
-        }
-        return kept
     }
 
     /// « 120 m », « 1,2 km ».

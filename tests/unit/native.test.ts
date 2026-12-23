@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { WEEKEND_REMINDER, deepLinkPath, haptic, hapticFor, initNative, nearbyOn, setNearby, setWeekendReminder, weekendReminderOn } from '../../src/scripts/native';
+import { WEEKEND_REMINDER, deepLinkPath, haptic, hapticFor, initNative, nearbyOn, nearbyProblem, setNearby, testNotification, setWeekendReminder, weekendReminderOn } from '../../src/scripts/native';
 
 // Faux Capacitor : chaque appel de plugin est noté « Plugin.méthode », avec son premier argument.
 type Call = [string, unknown?];
@@ -36,7 +36,7 @@ function fakePage(app?: 'ios' | 'android', sw?: { checked: boolean; addEventList
     createElement: () => ({ href: '', click() { location.href = this.href; }, remove: () => {} }),
     addEventListener: listen,
     querySelector: (s: string) => (s === '[data-weekend-reminder-msg]' ? msg : null),
-    querySelectorAll: (s: string) => (s === '[data-going]' ? going : s === 'main' ? [screen.main] : s === '[data-weekend-reminder]' && sw ? [Object.assign(sw, { closest: () => null })] : []),
+    querySelectorAll: (s: string) => (s === '[data-going]' ? going : s === 'main' ? [screen.main] : s === '[data-weekend-reminder]' && sw ? [Object.assign(sw, { closest: () => null, dispatchEvent: () => true })] : []),
   });
   vi.stubGlobal('addEventListener', listen); // écouteurs de fenêtre : pageshow
   vi.stubGlobal('history', { back: vi.fn() });
@@ -129,6 +129,7 @@ describe('rappel du week-end', () => {
 describe('arrête-toi pour un café', () => {
   /** Coque iPhone : le plugin Nearby en plus, `on` = ce que répond arm(). */
   const withNearby = (on: boolean) => {
+    fakePage('ios');
     const calls = fakeCapacitor();
     (globalThis as any).Capacitor.Plugins.Nearby = {
       arm: (a: unknown) => { calls.push(['Nearby.arm', a]); return Promise.resolve({ on }); },
@@ -156,27 +157,60 @@ describe('arrête-toi pour un café', () => {
     expect(await setNearby(true)).toBe(false);
     expect(nearbyOn()).toBe(false);
   });
-  it('réarmement : autorisation retirée depuis = éteint ; panne de réseau = état conservé', async () => {
+  it('réarmement silencieux : panne ou autorisation retirée = choix conservé ; refus sur un geste = éteint', async () => {
     fakeStorage();
     localStorage.setItem('wc:app:nearby', '1');
     withNearby(false);
     (globalThis as any).Capacitor.Plugins.Nearby.arm = () => Promise.reject(new Error('réseau'));
     expect(await setNearby(true, false)).toBe(true);
-    withNearby(false);
-    expect(await setNearby(true, false)).toBe(false);
+    withNearby(false); // autorisation retirée, réarmement silencieux : le choix reste, pour reprendre seul ; un geste du membre, lui, coupe
+    expect(await setNearby(true, false)).toBe(true);
+    expect(await setNearby(true)).toBe(false);
     expect(nearbyOn()).toBe(false);
   });
-  it('réarmé en silence une fois par jour, jamais s’il est coupé', async () => {
+  it('réarmé en silence une fois par heure au plus, jamais s’il est coupé ; aussitôt après une visite confirmée', async () => {
     fakeStorage();
     const calls = withNearby(true);
     fakePage('ios');
     initNative();
     expect(armed(calls)).toEqual([]);
-    localStorage.setItem('wc:app:nearby', String(Date.now() - 2 * 864e5));
+    localStorage.setItem('wc:app:nearby', String(Date.now() - 2 * 36e5));
+    const { on } = fakePage('ios');
     initNative();
-    await Promise.resolve();
+    await vi.waitFor(() => expect(armed(calls)).toEqual([['Nearby.arm', { ask: false }]]));
+    await new Promise((r) => setTimeout(r));
+    on.visibilitychange({}); // de retour dans l'app moins d'une heure après
+    await new Promise((r) => setTimeout(r));
+    expect(armed(calls)).toHaveLength(1);
+    on['wc:haptic']({ detail: 'checkin', preventDefault: () => {} });
+    await vi.waitFor(() => expect(armed(calls)).toHaveLength(2));
+  });
+  it('autre compte : les messages du précédent sont retirés avant de réarmer', async () => {
+    fakeStorage();
+    const calls = withNearby(true);
+    localStorage.setItem('wc:app:nearby', String(Date.now()));
+    localStorage.setItem('wc:app:nearby-me', 'ancien');
+    fakePage('ios');
     initNative();
-    expect(armed(calls)).toEqual([['Nearby.arm', { ask: false }]]);
+    await vi.waitFor(() => expect(names(armed(calls))).toEqual(['Nearby.disarm', 'Nearby.arm']));
+  });
+  it('essai : une vraie notification dans 10 secondes, avec un lien ; faux si le système refuse', async () => {
+    const calls = fakeCapacitor({ LocalNotifications: { requestPermissions: () => Promise.resolve({ display: 'granted' }) } });
+    expect(await testNotification('https://wheres.coffee/fr/belgique/liege/mapa/')).toBe(true);
+    const sent = (calls.find(([n]) => n === 'LocalNotifications.schedule')![1] as any).notifications[0];
+    expect(sent.extra.url).toBe('https://wheres.coffee/fr/belgique/liege/mapa/');
+    expect(+sent.schedule.at - Date.now()).toBeGreaterThan(8000);
+    fakeCapacitor({ LocalNotifications: { requestPermissions: () => Promise.resolve({ display: 'denied' }) } });
+    expect(await testNotification()).toBe(false);
+  });
+  it('diagnostic : dit d’abord ce qui bloque vraiment, rien si tout va bien', () => {
+    const ok = { notifications: true, lockScreen: true, location: true, precise: true, armedAt: 1, failed: 0, quiet: 0, cafes: [{ name: 'Mapa', url: '' }] };
+    expect(nearbyProblem(ok)).toBe('');
+    expect(nearbyProblem({ ...ok, notifications: false, location: false })).toContain('notifications sont coupées');
+    expect(nearbyProblem({ ...ok, precise: false })).toContain('Position exacte');
+    expect(nearbyProblem({ ...ok, lockScreen: false })).toContain('écran verrouillé');
+    expect(nearbyProblem({ ...ok, failed: 2 })).toContain('2 cafés sur 3');
+    expect(nearbyProblem({ ...ok, cafes: [] })).toContain('Aucun café');
   });
   it('notification touchée : ouvre la fiche du café, ignore toute autre adresse', () => {
     let tap: (e: any) => void = () => {};

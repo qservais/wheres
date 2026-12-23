@@ -23,7 +23,7 @@ NATIVE FEATURES
 - Haptics on stamps, stickers, likes and tabs; stickers tilt with the phone.
 - Home screen quick actions: Scanner, Passeport, Carte.
 - Optional weekly local notification (weekend reminder), off by default, switched on in Moi > Paramètres. No push.
-- "Arrête-toi pour un café" (same screen, off by default): local notification within 150 m of a listed café. iOS monitors the regions (UNLocationNotificationTrigger, "While Using"); no background location mode.
+- "Arrête-toi pour un café" (same screen, off by default): local notification within 200 m of a listed café the member has not visited yet; the same café never notifies twice in a week. iOS monitors the regions (UNLocationNotificationTrigger, "While Using"); no background location mode.
 - Widget (home and lock screen): nearest café open right now, computed on the device; a tap opens it.
 - "Mes stickers" widget and iMessage stickers: only the stickers the member earned.
 - Offline screen with retry, share sheet, universal links.
