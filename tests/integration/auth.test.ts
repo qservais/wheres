@@ -224,3 +224,19 @@ describe('contrôle d’origine (middleware)', () => {
     for (const method of ['GET', 'HEAD', 'OPTIONS']) expect(await send(method, { 'sec-fetch-site': 'cross-site', origin: 'https://evil.example' })).toEqual([200, true]);
   });
 });
+
+describe('envoi des e-mails', () => {
+  it('hors dev, un binding EMAIL manquant est une erreur : ni lien ni code dans les journaux', async () => {
+    const { sendMail } = await import('../../src/lib/email');
+    const logs = (['log', 'warn', 'error'] as const).map((m) => vi.spyOn(console, m).mockImplementation(() => {}));
+    vi.stubEnv('DEV', false);
+    try {
+      await expect(sendMail({ to: 'muet@example.com', subject: 'Ton lien', html: `${ORIGIN}/api/auth/magic-link/verify?token=SECRET`, text: 'code 123456' })).rejects.toThrow('binding EMAIL manquant');
+      expect(logs.flatMap((l) => l.mock.calls)).toEqual([]);
+      expect(sent.has('muet@example.com')).toBe(false); // console.info (espion du haut du fichier) n'a rien reçu non plus
+    } finally {
+      vi.unstubAllEnvs();
+      logs.forEach((l) => l.mockRestore());
+    }
+  });
+});

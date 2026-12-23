@@ -6,14 +6,16 @@ export interface Mail { to: string; subject: string; html: string; text?: string
 
 /**
  * Envoi via le binding Cloudflare Email Sending (`send_email` → `EMAIL`).
- * En dev (ou sans binding), le contenu est écrit en console au lieu d'être envoyé.
+ * En dev, le contenu est écrit en console au lieu d'être envoyé. Hors dev, un binding manquant est une erreur :
+ * un lien ou un code de connexion ne doit jamais finir dans les journaux du Worker.
  */
 export async function sendMail({ to, subject, html, text, headers }: Mail): Promise<void> {
-  const binding = (env as { EMAIL?: SendEmail }).EMAIL;
-  if (import.meta.env.DEV || !binding) {
+  if (import.meta.env.DEV) {
     console.info(`[mail:dev] à ${to} — ${subject}\n${text ?? html}`);
     return;
   }
+  const binding = (env as { EMAIL?: SendEmail }).EMAIL;
+  if (!binding) throw new Error('binding EMAIL manquant');
   await binding.send({ from: MAIL_FROM, to, subject, html, text, ...(headers && { headers }) });
 }
 
