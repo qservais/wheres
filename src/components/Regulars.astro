@@ -40,6 +40,7 @@ const ord = (n: number) => (n === 1 ? '1er' : `${n}e`);
       {me.rank
         ? <><strong>Toi : {days(me.days)}, {ord(me.rank)}{total > 1 || !me.listed ? ` sur ${total + (me.listed ? 0 : 1)}` : ''}</strong></>
         : <strong>Toi : aucune visite confirmée ici.</strong>}
+      {me.toCrown > 0 && <>{me.lostCrown && <>Tu as porté la Couronne ici, <span class="who">{crown!.handle}</span> la porte maintenant. </>}Encore {days(me.toCrown)} pour la {me.lostCrown ? 'reprendre' : 'Couronne'}.</>}
       {me.rank && !me.listed && <> Tu n'apparais pas ici. <a href="/fr/profil/parametres/#public">Coche « Apparaître au classement avec mon pseudo »</a> pour y entrer, même avec un profil privé.</>}
     </p>
   )}
@@ -64,5 +65,6 @@ const ord = (n: number) => (n === 1 ? '1er' : `${n}e`);
   /* Encadré, pas d'aplat : la Couronne Miel reste le seul aplat de l'écran. */
   .me { margin: 0; padding: var(--s-3) var(--s-4); border: 2px solid var(--ink); color: var(--ink); font-size: var(--fs-sm); }
   .me strong { display: block; }
+  .me .who { white-space: nowrap; } /* un pseudo ne se coupe pas à son tiret */
   .rule { margin: 0; font-size: var(--fs-xs); color: var(--muted); }
 </style>

@@ -5,7 +5,7 @@ import type { Db } from '../../src/db/client';
 import * as s from '../../src/db/schema';
 import { evaluateBadges } from '../../src/domain/badges';
 import { addVisit, deleteVisit } from '../../src/domain/collection';
-import { leaderboard, ProfileError, publicProfile, rankOf, updateProfile, validateHandle } from '../../src/domain/leaderboard';
+import { leaderboard, monthStart, ProfileError, publicProfile, rankOf, updateProfile, validateHandle } from '../../src/domain/leaderboard';
 import { anonVoter, toggleLike } from '../../src/domain/likes';
 import { activeOffers, redeem, ShopError, validateCode } from '../../src/domain/shop';
 import { balance, WOFFEE_RULES } from '../../src/domain/woffees';
@@ -179,8 +179,8 @@ describe('profil public et classement', () => {
     for (const r of rows) expect(Object.keys(r).sort()).toEqual(['cafes', 'handle', 'linked', 'rank', 'woffees']); // allowlist publique
     expect(await publicProfile(db, 'deux')).toBeNull(); // participer n'ouvre pas la page membre
     expect(await publicProfile(db, 'trois')).not.toBeNull();
-    expect(await rankOf(db, 'u3')).toEqual({ rank: 1, cafes: 3, woffees: 90, profilePublic: true, rankingOptIn: false });
-    expect(await rankOf(db, 'u4')).toEqual({ rank: 1, cafes: 3, woffees: 90, profilePublic: false, rankingOptIn: false });
+    expect(await rankOf(db, 'u3')).toEqual({ rank: 1, cafes: 3, woffees: 90, profilePublic: true, rankingOptIn: false, next: null });
+    expect(await rankOf(db, 'u4')).toEqual({ rank: 1, cafes: 3, woffees: 90, profilePublic: false, rankingOptIn: false, next: null });
     expect((await leaderboard(db, { cityId: 'lg' })).map((r) => r.handle)).toEqual(['une', 'deux']);
     expect(await leaderboard(db, { cityId: 'ailleurs' })).toEqual([]);
 
@@ -188,6 +188,60 @@ describe('profil public et classement', () => {
     expect(await updateProfile(db, 'u1', { rankingOptIn: false })).toEqual({ handle: 'une', profilePublic: true, rankingOptIn: false });
     expect((await leaderboard(db)).map((r) => r.handle)).toEqual(['deux']);
     expect((await rankOf(db, 'u2'))?.rank).toBe(1);
+  });
+
+  it('écart avec le participant juste devant : seuls les participants sont nommés ; passer devant ou rejoindre selon l’égalité', async () => {
+    await seedUser(db, 'u4');
+    // une : 3 cafés. deux : 1 café + 5 déclarées (55 W). trois : 3 cafés, hors classement. u4 (quatre) : 1 café (30 W).
+    for (const i of [1, 2, 3]) await addVisit(db, 'u1', { cafeId: `k${i}`, visitedOn: '2026-12-01', position: at(i) });
+    await addVisit(db, 'u2', { cafeId: 'k1', visitedOn: '2026-12-01', position: at(1) });
+    for (const i of [2, 3, 4, 5, 6]) await addVisit(db, 'u2', { cafeId: `k${i}`, visitedOn: '2026-12-01' });
+    for (const i of [1, 2, 3]) await addVisit(db, 'u3', { cafeId: `k${i}`, visitedOn: '2026-12-01', position: at(i) });
+    await addVisit(db, 'u4', { cafeId: 'k1', visitedOn: '2026-12-01', position: at(1) });
+    await updateProfile(db, 'u1', { handle: 'une', rankingOptIn: true });
+    await updateProfile(db, 'u2', { handle: 'deux', rankingOptIn: true });
+    await updateProfile(db, 'u3', { handle: 'trois', profilePublic: true }); // public mais hors classement : jamais nommé
+    await updateProfile(db, 'u4', { handle: 'quatre', rankingOptIn: true });
+
+    expect((await rankOf(db, 'u1'))?.next).toBeNull(); // personne devant ; trois (3 cafés, autant de woffees) ne participe pas
+    // Autant de cafés, deux mène aux woffees : un café de plus suffit pour passer devant.
+    expect(await rankOf(db, 'u4')).toMatchObject({ rank: 3, next: { handle: 'deux', cafes: 1, passes: true } });
+    // Deux cafés d'écart et moins de woffees (55 contre 90) : deux cafés de plus la rejoignent, sans garantie de passer devant.
+    expect(await rankOf(db, 'u2')).toMatchObject({ rank: 2, woffees: 55, next: { handle: 'une', cafes: 2, passes: false } });
+    await db.insert(s.woffeeLedger).values({ id: 'bonus', userId: 'u2', amount: 35, reason: 'badge', ref: 'x', createdAt: NOW });
+    expect((await rankOf(db, 'u2'))?.next).toEqual({ handle: 'une', cafes: 2, passes: true }); // 90 contre 90 : les cafés à venir feront la différence
+    // Sans café confirmé : pas de rang, mais l'écart avec le dernier classé.
+    await seedUser(db, 'u5');
+    expect(await rankOf(db, 'u5')).toMatchObject({ rank: null, next: { handle: 'quatre', cafes: 1, passes: false } });
+  });
+
+  it('classement du mois : cafés confirmés et woffees gagnés depuis le 1er, heure de Bruxelles ; vide en début de mois', async () => {
+    expect(monthStart(new Date('2026-12-22T10:00:00Z')).toISOString()).toBe('2026-11-30T23:00:00.000Z'); // hiver, UTC+1
+    expect(monthStart(new Date('2026-06-30T22:30:00Z')).toISOString()).toBe('2026-06-30T22:00:00.000Z'); // déjà le 1er juillet à Bruxelles, UTC+2
+    const since = monthStart(new Date('2026-12-22T10:00:00Z'));
+    const visit = (id: string, userId: string, cafeId: string, visitedOn: string, confirmedAt: Date | null) =>
+      db.insert(s.visits).values({ id, userId, cafeId, visitedOn, confirmation: 'confirmed', createdAt: NOW, confirmedAt });
+    const gain = (id: string, userId: string, amount: number, reason: string, createdAt: Date) =>
+      db.insert(s.woffeeLedger).values({ id, userId, amount, reason, ref: id, createdAt });
+    const nov = new Date('2026-11-30T22:59:00Z'), dec = new Date('2026-11-30T23:00:00Z'); // 23 h 59 le 30 novembre, minuit le 1er décembre
+    await updateProfile(db, 'u1', { handle: 'une', rankingOptIn: true });
+    await updateProfile(db, 'u2', { handle: 'deux', rankingOptIn: true });
+    // une : 3 cafés en novembre (dont un sans heure de confirmation), rien en décembre.
+    await visit('a1', 'u1', 'k1', '2026-11-30', nov); await visit('a2', 'u1', 'k2', '2026-11-30', null); await visit('a3', 'u1', 'k3', '2026-11-12', null);
+    await gain('g1', 'u1', 90, 'visit', nov);
+    expect(await leaderboard(db, { since })).toEqual([]); // début de mois : état vide, pas de report du mois passé
+    expect(await rankOf(db, 'u1', { since })).toMatchObject({ rank: null, cafes: 0, woffees: 0, next: null });
+    // deux : 1 café en décembre dès minuit ; une revient dans un café déjà visité (il compte ce mois-ci) et en confirme un le 1er sans heure.
+    await visit('b1', 'u2', 'k1', '2026-12-01', dec); await gain('g2', 'u2', 30, 'visit', dec);
+    await visit('a4', 'u1', 'k1', '2026-12-05', new Date('2026-12-05T09:00:00Z')); await visit('a5', 'u1', 'k4', '2026-12-01', null);
+    await gain('g3', 'u1', 40, 'visit', new Date('2026-12-05T09:00:00Z'));
+    await gain('g4', 'u1', -200, 'sticker', new Date('2026-12-06T09:00:00Z')); // un achat en boutique ne retire rien au mois
+    expect(await leaderboard(db, { since })).toEqual([
+      { rank: 1, handle: 'une', cafes: 2, woffees: 40, linked: false },
+      { rank: 2, handle: 'deux', cafes: 1, woffees: 30, linked: false },
+    ]);
+    expect(await rankOf(db, 'u2', { since })).toMatchObject({ rank: 2, cafes: 1, woffees: 30, next: { handle: 'une', cafes: 1, passes: false } });
+    expect((await leaderboard(db))[0]).toMatchObject({ handle: 'une', cafes: 4, woffees: -70 }); // le classement global, lui, ne change pas de règle
   });
 
   it('classement : participer exige un pseudo, effacer le pseudo d’un participant est refusé', async () => {
