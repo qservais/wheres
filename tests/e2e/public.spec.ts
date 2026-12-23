@@ -26,6 +26,29 @@ test.describe('pages publiques', () => {
     await expect(page.getByText('Trié par distance')).toBeVisible();
   });
 
+  test('accueil invité : guide de spécialité, Liège et son vrai nombre de cafés, une seule action Miel, cache public', async ({ page }) => {
+    const res = await page.goto('/fr/');
+    expect(res?.headers()['cache-control']).toBe('public, s-maxage=300');
+    await expect(page).toHaveTitle("Where's Coffee? Les meilleurs cafés et coffee shops, ville par ville");
+    const hero = page.locator('.hero');
+    await expect(hero.locator('.eyebrow')).toHaveText('Le guide indépendant des cafés de spécialité');
+    await expect(hero.locator('.lede')).toContainText('À Liège pour commencer : 37 cafés');
+    await expect(hero.locator('.art-count')).toHaveText('37 cafés');
+    await expect(hero.getByRole('link', { name: 'Aucun établissement ne paie pour figurer dans le guide.' })).toHaveAttribute('href', '/fr/methode/');
+    await expect(page.locator('main .btn-cta')).toHaveText(['Explorer Liège']);
+    // Premier écran (390 × 844) : l'action et l'image du kit sont là sans défiler.
+    for (const sel of ['.btn-cta', '.hero-art img']) await expect(hero.locator(sel).first()).toBeInViewport({ ratio: 1 });
+  });
+
+  test('accueil : stockage bloqué, « Autour de moi » mène quand même à Explorer', async ({ page, context }) => {
+    await context.grantPermissions(['geolocation']);
+    await context.setGeolocation({ latitude: 50.6455, longitude: 5.5734 });
+    await page.addInitScript(() => Object.defineProperty(window, 'sessionStorage', { get() { throw new DOMException('The operation is insecure.', 'SecurityError'); } }));
+    await page.goto('/fr/');
+    await page.getByRole('link', { name: 'Autour de moi' }).click();
+    await page.waitForURL('**/fr/explore/');
+  });
+
   test('accueil : chercher « Liège » mène au guide', async ({ page }) => {
     await page.goto('/fr/');
     await page.getByRole('combobox', { name: /Chercher un café/ }).fill('liege');
