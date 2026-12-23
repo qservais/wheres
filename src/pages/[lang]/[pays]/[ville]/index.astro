@@ -304,6 +304,22 @@ const plural = (n: number, w: string) => `${n} ${w}${n > 1 ? 's' : ''}`;
   .band-more, .more { display: inline-flex; align-items: center; gap: var(--s-1); min-height: var(--tap); font-weight: 700; }
   .band-more { margin-top: var(--s-1); color: var(--band-ink); font-size: var(--fs-sm); }
   .themes { margin-top: var(--s-7); }
+  .all h2 { font-size: var(--fs-xl); }
+  .all-head { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: var(--s-1) var(--s-3); }
+  .all-note { margin: 0 0 var(--s-2); }
+  .all { margin-top: var(--s-7); display: grid; gap: var(--s-3); scroll-margin-top: var(--s-4); }
+  .all-count { margin: var(--s-2) 0 0; font: var(--display-weight) var(--fs-ml)/1 var(--font-display); text-transform: uppercase; }
+  /* Même liste qu'Explorer : filets partagés sur mobile, grille de cartes au-delà. */
+  .list { list-style: none; padding: 0; margin: 0 calc(-1 * var(--gutter)); display: grid; gap: 1px; background: var(--ink); border-block: var(--rule); }
+  .list li { display: grid; min-width: 0; scroll-margin-top: var(--s-4); }
+  .list li[hidden], .empty[hidden] { display: none; }
+  .empty { display: grid; justify-items: start; gap: var(--s-3); }
+  .empty p { margin: 0; }
+  @media (min-width: 48rem) {
+    .list { margin-inline: 0; background: none; border: 0; gap: var(--s-4); grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .list li > :global(.card) { border: var(--rule); }
+  }
+  @media (min-width: 64rem) { .list { gap: var(--s-5); grid-template-columns: repeat(auto-fill, minmax(max(280px, calc((100% - 2 * var(--s-5)) / 3)), 1fr)); } }
 
   /* Prix relevés : tableau dès 640 px ; en dessous chaque café devient un bloc et chaque prix reprend son intitulé (rien ne déborde à 320 px). */
   .prices, .method { margin-top: var(--s-7); }
