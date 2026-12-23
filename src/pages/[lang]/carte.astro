@@ -40,7 +40,7 @@ const canonical = new URL(`/${lang}/carte/`, Astro.site).href;
   noindex={Astro.url.search.length > 0}
   jsonLd={[jsonLdBreadcrumb([{ name: 'Accueil', path: `/${lang}/` }, { name: 'Carte', path: `/${lang}/carte/` }])]}
 >
-  <div class="carte" data-carte>
+  <div class="carte" data-carte data-keep>
     <div class="panel">
       <div class="panel-head">
         <h1>La carte des cafés</h1>
@@ -84,17 +84,10 @@ const canonical = new URL(`/${lang}/carte/`, Astro.site).href;
       <p class="hint" data-hint role="status"></p>
     </div>
     {/* Avant le premier affichage : la hauteur de l'en-tête (encoche comprise), puis la dernière image de la carte, si la vue est la même, en attendant que la vraie soit dessinée. */}
-    <script is:inline data-ahead>
+    <script is:inline data-astro-rerun>
       (function () {
-        var root = document.querySelector('[data-carte]'), map = root.querySelector('[data-map]'), header = document.querySelector('.site-header');
+        var root = document.querySelector('[data-carte]'), header = document.querySelector('.site-header');
         root.style.setProperty('--hdr', (header ? Math.round(header.getBoundingClientRect().bottom) : 0) + 'px');
-        try {
-          var s = JSON.parse(sessionStorage.getItem('wc:carte-image') || 'null');
-          var same = location.pathname.indexOf('/carte/') < 0 || !(location.search || (history.state && history.state.carte));
-          if (!s || !same || s.view !== sessionStorage.getItem('wc:carte') || s.w !== map.clientWidth || s.h !== map.clientHeight) return;
-          map.style.background = 'url(' + s.img + ') 0 0 / 100% 100%';
-          map.dataset.image = '';
-        } catch (e) { /* stockage refusé : la carte se dessine sur le papier, comme avant */ }
       })();
     </script>
   </div>
@@ -106,9 +99,6 @@ const canonical = new URL(`/${lang}/carte/`, Astro.site).href;
   .carte { position: fixed; inset: var(--hdr, 52px) 0 0 0; z-index: 1; }
   .stage { position: absolute; inset: 0; }
   .map { position: absolute; inset: 0; background: var(--paper); } /* le papier de la carte (map-style.ts) : elle se dessine sans saut de couleur */
-  /* Dernière image affichée : la vraie carte ne la remplace qu'une fois dessinée, et le message d'attente n'a rien à dire. */
-  .map[data-image] :global(.maplibregl-canvas) { opacity: 0; }
-  .map[data-image] .status:not(:has(button)) { display: none; }
   .status { position: absolute; inset: 0; display: grid; place-items: center; margin: 0; padding: var(--s-4); text-align: center; font-size: var(--fs-sm); color: var(--ink); }
 
   /* Mobile : le panneau se dissout ; filtres en haut sur la carte, ruban en bas au-dessus de la barre. */
@@ -207,8 +197,11 @@ const canonical = new URL(`/${lang}/carte/`, Astro.site).href;
   import { corePoints, haversineMeters } from '../../lib/geo';
   import { locate, locateMessage, type Pos } from '../../lib/locate';
   import { initCafeFilter } from '../../scripts/cafe-filter';
+  import { mount } from '../../scripts/screen';
 
-  const root = document.querySelector<HTMLElement>('[data-carte]')!;
+  // La carte survit aux changements d'écran : construite une fois, elle revient telle quelle. `gone` : elle ne reviendra pas.
+  mount('[data-carte]', (root, gone) => {
+
   const mapEl = root.querySelector<HTMLElement>('[data-map]')!;
   const ribbon = root.querySelector<HTMLOListElement>('[data-ribbon]')!;
   const hint = root.querySelector<HTMLElement>('[data-hint]')!;
@@ -225,7 +218,7 @@ const canonical = new URL(`/${lang}/carte/`, Astro.site).href;
   const fromSession = (): View | null => { try { return JSON.parse(sessionStorage.getItem('wc:carte') ?? 'null'); } catch { return null; } };
   const saved = (history.state as { carte?: View } | null)?.carte ?? fromSession();
   const save = () => {
-    if (!map) return;
+    if (!map || !root.isConnected) return; // rangée en mémoire : l'adresse est celle d'un autre écran
     const c = map.getCenter();
     const v: View = { c: [c.lng, c.lat], z: map.getZoom(), s: current };
     history.replaceState({ ...(history.state ?? {}), carte: v }, '', location.href);
@@ -234,6 +227,8 @@ const canonical = new URL(`/${lang}/carte/`, Astro.site).href;
 
   const COBALT = '#2044B8', TOMATE = '#EC4C2F', PAPIER = '#FFFDF7';
   let map: MlMap | null = null;
+  let me: { remove(): void } | null = null;
+  let relayout: (() => void) | null = null;
   let current: string | null = null;
 
   const features = () => ({
@@ -328,24 +323,6 @@ const canonical = new URL(`/${lang}/carte/`, Astro.site).href;
     if (sel) sel.scrollIntoView({ inline: 'center', block: 'nearest' }); else ribbon.scrollTo({ left: 0, top: 0 });
   });
 
-  // Dernière image de la carte, pour la prochaine ouverture (session seulement). « Toi » n'y est pas : c'est un élément posé par-dessus.
-  let shot = 0, shooting = false;
-  function shoot() {
-    const w = mapEl.clientWidth, h = mapEl.clientHeight;
-    if (!map || !w || !h || map.isMoving()) return;
-    const c = document.createElement('canvas');
-    c.width = w * 1.5; c.height = h * 1.5;
-    shooting = true;
-    try {
-      map.redraw(); // l'image WebGL ne se lit que juste après son dessin
-      c.getContext('2d')!.drawImage(map.getCanvas(), 0, 0, c.width, c.height);
-      save();
-      sessionStorage.setItem('wc:carte-image', JSON.stringify({ w, h, view: sessionStorage.getItem('wc:carte'), img: c.toDataURL('image/jpeg', 0.7) }));
-    } catch { /* stockage plein ou refusé */ }
-    shooting = false;
-  }
-  const drawn = () => { delete mapEl.dataset.image; mapEl.style.background = ''; };
-
   async function init() {
     const status = mapEl.querySelector<HTMLElement>('[data-status]')!;
     status.textContent = 'Chargement de la carte…';
@@ -354,7 +331,7 @@ const canonical = new URL(`/${lang}/carte/`, Astro.site).href;
       const [{ default: maplibregl }] = await Promise.all([import('maplibre-gl'), import('maplibre-gl/dist/maplibre-gl.css')]);
       map = new maplibregl.Map({
         container: mapEl, style: paperStyle(), center: [5.5797, 50.6326], zoom: 13,
-        attributionControl: false, dragRotate: false, pitchWithRotate: false, touchPitch: false,
+        attributionControl: false, dragRotate: false, trackResize: false, pitchWithRotate: false, touchPitch: false,
       });
       map.touchZoomRotate.disableRotation();
       map.addControl(new maplibregl.AttributionControl({ compact: true }), 'top-left');
@@ -363,12 +340,13 @@ const canonical = new URL(`/${lang}/carte/`, Astro.site).href;
       // Mobile : la recherche (56 px) puis la rangée crédits / « Autour de moi » (56 px) couvrent le haut, le ruban et la barre le bas ; le « centre » utile de la carte est entre les deux.
       const pad = () => map!.setPadding(desktop.matches ? { top: 0, bottom: 0, left: 0, right: 0 } : { top: 56 + 56, bottom: Math.max(0, mapEl.getBoundingClientRect().bottom - ribbon.getBoundingClientRect().top), left: 0, right: 0 });
       pad();
-      desktop.addEventListener('change', pad);
+      desktop.addEventListener('change', () => { if (root.isConnected) pad(); }, { signal: gone });
+      relayout = () => { map!.resize(); pad(); outOfView(); };
       // Retour depuis une fiche : même cadrage et même café choisi qu'au départ.
       if (saved) map.jumpTo({ center: saved.c, zoom: saved.z }); else frame();
       map.on('moveend', () => { save(); outOfView(); });
-      map.once('movestart', (e) => { if (e.originalEvent) drawn(); }); // le doigt n'attend pas
-      map.on('error', (e) => console.warn('carte', e.error?.message));
+      map.on('error', (e) => { console.warn('carte', e.error?.message); if ('sourceId' in e) tilesFailed(); });
+      map.on('data', (e) => { if ('tile' in e && e.tile) tilesOk(); });
       map.once('load', () => {
         const m = map!;
         m.addSource('cafes', { type: 'geojson', data: features(), cluster: true, clusterRadius: 44, clusterMaxZoom: 15 });
@@ -411,14 +389,12 @@ const canonical = new URL(`/${lang}/carte/`, Astro.site).href;
         }
         status.remove();
         outOfView();
-        m.once('idle', drawn);
-        m.on('idle', () => { clearTimeout(shot); if (!shooting) shot = window.setTimeout(shoot, 500); });
         Object.assign(window, { __carte: m }); // lu par les tests e2e
         root.dataset.ready = 'true';
         showMeIfAllowed();
       });
     } catch (err) {
-      map?.remove(); map = null; drawn();
+      map?.remove(); map = null; relayout = null;
       status.textContent = 'Carte indisponible pour le moment. Les cafés restent dans la liste.';
       const retry = document.createElement('button');
       retry.type = 'button'; retry.textContent = 'Réessayer';
@@ -429,9 +405,26 @@ const canonical = new URL(`/${lang}/carte/`, Astro.site).href;
     }
   }
   init();
+  gone.addEventListener('abort', () => { map?.remove(); map = null; me = null; relayout = null; });
+
+  // Fond de carte en panne ou hors ligne : les cafés restent posés sur le papier, on le dit, et la connexion revenue relance les tuiles.
+  function tilesFailed() { if (map?.isStyleLoaded() !== false || !navigator.onLine) hint.textContent = 'Le fond de carte ne répond pas. Les cafés, eux, sont bien là.'; }
+  function tilesOk() { if (hint.textContent.startsWith('Le fond de carte')) hint.textContent = ''; }
+  addEventListener('online', () => { if (root.dataset.ready === 'error') mapEl.querySelector<HTMLButtonElement>('[data-status] button')?.click(); else if (map) { map.setStyle(map.getStyle(), { diff: false }); map.triggerRepaint(); } }, { signal: gone });
+
+  // Une carte rangée n'a plus de taille : on ne la recalcule que revenue à l'écran, et seulement si l'écran a changé entre-temps.
+  let size = '';
+  new ResizeObserver(() => {
+    const now = `${mapEl.clientWidth}x${mapEl.clientHeight}`;
+    if (!root.isConnected || !mapEl.clientWidth || now === size) return;
+    if (size) relayout?.();
+    size = now;
+  }).observe(mapEl);
+  document.addEventListener('astro:after-swap', () => { if (root.isConnected) map?.triggerRepaint(); }, { signal: gone });
+  // Une visite vient de changer un marqueur : lui seul est redessiné, le cadrage ne bouge pas (router.ts).
+  root.addEventListener('wc:sync', () => { (map?.getSource('cafes') as GeoJSONSource | undefined)?.setData(features()); });
 
   // « Toi » sur la carte. La position reste dans la page : jamais envoyée au serveur, ni gardée.
-  let me: { remove(): void } | null = null;
   async function showMe(pos: Pos) {
     if (!map) return;
     const { default: maplibregl } = await import('maplibre-gl');
@@ -470,4 +463,7 @@ const canonical = new URL(`/${lang}/carte/`, Astro.site).href;
       nearBtn.removeAttribute('aria-busy');
     }
   });
+  });
+  // Lu d'avance par le routeur, sans carte à l'écran : la bibliothèque arrive au calme, avant qu'on ouvre l'onglet.
+  if (!document.querySelector('[data-carte]')) (window.requestIdleCallback ?? setTimeout)(() => { import('maplibre-gl'); import('maplibre-gl/dist/maplibre-gl.css'); });
 </script>

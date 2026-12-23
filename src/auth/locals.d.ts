@@ -10,3 +10,6 @@ declare namespace App {
     live?: boolean;
   }
 }
+
+/** Version du site, posée à la compilation (astro.config.mjs) : le routeur recharge quand elle change. */
+declare const __WC_BUILD__: string;

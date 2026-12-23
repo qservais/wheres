@@ -20,6 +20,7 @@ const available = Boolean(placeId && key);
 )}
 
 <script>
+  import { mount } from '../scripts/screen';
   const UNAVAILABLE = 'Horaires Google indisponibles';
   type Block = HTMLElement & { dataset: { placeId: string; key: string } };
 
@@ -68,7 +69,7 @@ const available = Boolean(placeId && key);
     }
   }
 
-  document.querySelectorAll<Block>('[data-gplace]').forEach((block) => {
+  mount<Block>('[data-gplace]', (block) => {
     const button = block.querySelector<HTMLButtonElement>('[data-gplace-open]');
     button?.addEventListener('click', () => open(block, button), { once: true });
   });

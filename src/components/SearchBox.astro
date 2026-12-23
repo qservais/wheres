@@ -67,9 +67,10 @@ const json = data ? JSON.stringify(data).replace(/</g, '\\u003c') : null;
 </style>
 
 <script>
+  import { go, mount } from '../scripts/screen';
   import { suggest, type SuggestData, type Suggestion } from '../lib/search-suggest';
 
-  for (const box of document.querySelectorAll<HTMLElement>('[data-searchbox]')) {
+  mount('[data-searchbox]', (box, gone) => {
     const input = box.querySelector<HTMLInputElement>('input[name="q"]')!;
     const clear = box.querySelector<HTMLButtonElement>('[data-sbox-clear]')!;
     const syncClear = () => { clear.hidden = !input.value; };
@@ -84,7 +85,7 @@ const json = data ? JSON.stringify(data).replace(/</g, '\\u003c') : null;
     input.form?.addEventListener('submit', () => input.blur());
 
     const raw = box.querySelector('[data-sbox-data]')?.textContent;
-    if (!raw) continue; // champ simple, sans suggestions
+    if (!raw) return; // champ simple, sans suggestions
     const list = box.querySelector<HTMLUListElement>('[role="listbox"]')!;
     const data = JSON.parse(raw) as SuggestData;
     const status = box.querySelector<HTMLElement>('[data-sbox-status]')!;
@@ -123,7 +124,7 @@ const json = data ? JSON.stringify(data).replace(/</g, '\\u003c') : null;
     function choose(s: Suggestion) {
       close();
       input.blur();
-      if (s.href) { location.assign(s.href); return; }
+      if (s.href) { go(s.href); return; }
       input.value = s.q ?? s.label;
       syncClear();
       input.dispatchEvent(new Event('input', { bubbles: true }));
@@ -156,7 +157,7 @@ const json = data ? JSON.stringify(data).replace(/</g, '\\u003c') : null;
       const li = (e.target as HTMLElement).closest('li');
       if (li) choose(items[[...list.children].indexOf(li)]);
     });
-    document.addEventListener('pointerdown', (e) => { if (!box.contains(e.target as Node)) close(); });
+    document.addEventListener('pointerdown', (e) => { if (!box.contains(e.target as Node)) close(); }, { signal: gone });
     input.addEventListener('blur', () => setTimeout(() => { if (!box.contains(document.activeElement)) close(); }, 0));
-  }
+  });
 </script>

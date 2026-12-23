@@ -57,6 +57,7 @@ const required = {
           var mode = null, fresh = false, app = !!document.documentElement.dataset.app; // fresh : première visite de ce navigateur
           if (forced) mode = forced;
           else {
+            if (window.__wcInside) return; // accueil rouvert depuis un autre écran (router.ts) : le site est déjà ouvert
             if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
             if (document.prerendering || (document.hidden && !app)) return; // page préchargée = navigation interne
             var nav = performance.getEntriesByType('navigation')[0];

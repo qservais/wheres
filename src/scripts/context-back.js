@@ -37,19 +37,22 @@ export function backLabel(referrer, here, city) {
   return hit ? hit[1] : null;
 }
 
-/** Branche le lien [data-context-back] : libellé réel et history.back() si l'onglet peut revenir en arrière. */
+/** Provenance : `from`, posé par le routeur (src/scripts/router.ts), ou le référent à l'ouverture du site. Branche le lien [data-context-back] : libellé réel et history.back() si l'onglet peut revenir en arrière. */
 export function initContextBack(/** @type {HTMLAnchorElement | null} */ a) {
   if (!a) return;
-  const label = backLabel(document.referrer, location.href, { path: a.dataset.cityPath || '', name: a.dataset.cityName || '' });
+  const label = backLabel(history.state?.from ?? document.referrer, location.href, { path: a.dataset.cityPath || '', name: a.dataset.cityName || '' });
   const nav = /** @type {any} */ (window).navigation;
   const canGoBack = typeof nav?.canGoBack === 'boolean' ? nav.canGoBack : history.length > 1; // onglet neuf (clic molette) : non
-  if (!label || !canGoBack) return;
-  a.querySelector('[data-label]').textContent = label;
-  a.setAttribute('aria-label', `Retour : ${label}`);
-  // Retour natif : le navigateur restaure filtres, défilement et carte (bfcache) ; le lien canonique reste pour le clic molette.
-  a.addEventListener('click', (e) => {
+  // La fiche gardée en mémoire repasse ici à chaque ouverture : tout est réécrit, et `onclick` plutôt qu'un écouteur de plus.
+  const back = label && canGoBack ? label : null;
+  a.querySelector('[data-label]').textContent = back ?? a.dataset.cityName;
+  a.setAttribute('aria-label', `Retour : ${back ?? a.dataset.cityName}`);
+  a.onclick = null;
+  if (!back) return;
+  // Retour natif : l'écran quitté revient tel quel, filtres, défilement et carte (router.ts) ; le lien canonique reste pour le clic molette.
+  a.onclick = (e) => {
     if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
     e.preventDefault();
     history.back();
-  });
+  };
 }

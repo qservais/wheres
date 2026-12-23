@@ -53,7 +53,8 @@ const many = photos.length > 1;
 </section>
 
 <script>
-  for (const g of document.querySelectorAll<HTMLElement>('[data-gallery]')) {
+  import { mount } from '../scripts/screen';
+  mount('[data-gallery]', (g) => {
     const track = g.querySelector<HTMLElement>('[data-slides]')!;
     const slides = [...track.children] as HTMLElement[];
     const imgs = slides.map((li) => li.querySelector('img')!);
@@ -133,7 +134,7 @@ const many = photos.length > 1;
       big.style.translate = '';
       if (from) big.animate({ translate: [from, '0px'] }, { duration: 200, easing: 'ease-out' });
     }, { passive: true });
-  }
+  });
 </script>
 
 <style>

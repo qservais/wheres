@@ -161,8 +161,9 @@ const shownCities = cities.filter((c) => count(c.slug) > 0);
 
 <script>
   import { locate, locateMessage } from '../../lib/locate';
+  import { go, mount } from '../../scripts/screen';
   // « Autour de moi » : position demandée au clic seulement, transmise à Explorer via sessionStorage (jamais dans l'URL ni au serveur).
-  document.querySelectorAll<HTMLAnchorElement>('[data-nearby]').forEach((a) => {
+  mount<HTMLAnchorElement>('a[data-nearby]', (a) => {
     a.addEventListener('click', (ev) => {
       if (!('geolocation' in navigator)) return;
       ev.preventDefault();
@@ -171,7 +172,7 @@ const shownCities = cities.filter((c) => count(c.slug) > 0);
       label.textContent = 'Localisation…';
       locate().then(
         // Stockage refusé (Safari « Bloquer tous les cookies ») : on part quand même, Explorer s'ouvre sans tri par distance.
-        (pos) => { try { sessionStorage.setItem('wc:near', JSON.stringify(pos)); } catch {} location.href = a.href; },
+        (pos) => { try { sessionStorage.setItem('wc:near', JSON.stringify(pos)); } catch {} if (a.isConnected) go(a.href); },
         (e) => { label.textContent = 'Autour de moi'; if (hint) hint.textContent = locateMessage(e?.code); },
       );
     });

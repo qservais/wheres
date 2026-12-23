@@ -244,9 +244,9 @@ const plural = (n: number, w: string) => `${n} ${w}${n > 1 ? 's' : ''}`;
 </Base>
 
 <script>
+  import { mount } from '../../../../scripts/screen';
   import { initCafeFilter } from '../../../../scripts/cafe-filter';
-  const root = document.querySelector<HTMLElement>('[data-city-list]');
-  if (root) initCafeFilter(root, [...root.querySelectorAll<HTMLElement>('[data-results] > li')]);
+  mount('[data-city-list]', (root) => { initCafeFilter(root, [...root.querySelectorAll<HTMLElement>('[data-results] > li')]); });
 </script>
 
 <style>

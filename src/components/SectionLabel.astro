@@ -66,8 +66,9 @@ const { text, tilt = -2, as: Tag = 'h2', class: cls, ...rest } = Astro.props;
 </style>
 
 <script>
+  import { mount } from '../scripts/screen';
   // Une fois par étiquette : déjà à l'écran au premier passage → elle oscille ; plus bas → mise en attente, puis posée à son entrée.
-  if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
+  if (!matchMedia('(prefers-reduced-motion: reduce)').matches) mount('main', (main) => {
     let first = true;
     const io = new IntersectionObserver((entries) => {
       for (const { target, isIntersecting } of entries) {
@@ -76,6 +77,6 @@ const { text, tilt = -2, as: Tag = 'h2', class: cls, ...rest } = Astro.props;
       }
       first = false;
     }, { rootMargin: '0px 0px -8% 0px', threshold: 0.5 });
-    document.querySelectorAll('.section-label').forEach((el) => io.observe(el));
-  }
+    main.querySelectorAll('.section-label').forEach((el) => io.observe(el));
+  });
 </script>

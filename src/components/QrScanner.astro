@@ -31,8 +31,9 @@ import Icon from './Icon.astro';
 
 <script>
   import type { ScanStatus } from '../scripts/qr-scanner';
+  import { go, mount } from '../scripts/screen';
 
-  // Monté dans l'en-tête de chaque page connectée : le module de scan n'est chargé qu'au premier appui.
+  // Un seul scanner pour tous les écrans d'un membre : le module de scan n'est chargé qu'au premier appui.
   const dlg = document.querySelector<HTMLDialogElement>('[data-scanner]');
   let ready: Promise<() => void> | undefined;
   const open = async (dlg: HTMLDialogElement) => {
@@ -44,7 +45,7 @@ import Icon from './Icon.astro';
   });
   // Raccourci « Scanner » de l'icône de l'app (mobile/) : il ouvre le passeport avec ?scan=1. Dans l'app seulement :
   // sur le web, un simple lien ne doit jamais demander la caméra. Sur une fiche café, ?scan=1 garde son sens (feuille de visite).
-  if (dlg && document.documentElement.dataset.app && /\/passport\/$/.test(location.pathname) && new URLSearchParams(location.search).get('scan') === '1') open(dlg);
+  if (dlg && document.documentElement.dataset.app) mount('main', () => { if (/\/passport\/$/.test(location.pathname) && new URLSearchParams(location.search).get('scan') === '1') { history.replaceState(history.state, '', location.pathname); open(dlg); } }); // une fois : l'onglet garde l'adresse
 
   function setup(dlg: HTMLDialogElement, { createJsQRDecoder, createQRScanner, parseCheckInURL }: typeof import('../scripts/qr-scanner')) {
     const video = dlg.querySelector<HTMLVideoElement>('[data-qs-video]')!;
@@ -96,7 +97,7 @@ import Icon from './Icon.astro';
       fallback: () => (fb ??= import('jsqr').then((m: any) => createJsQRDecoder(m.default?.default ?? m.default))),
       parse: (raw) => parseCheckInURL(raw, location.origin),
       onStatus: show,
-      onDetected: (path) => location.assign(path),
+      onDetected: go,
     });
 
     const desktop = () => !matchMedia('(pointer: coarse)').matches;

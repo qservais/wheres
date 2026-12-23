@@ -1,6 +1,8 @@
 // Enrichissement natif dans la coque Capacitor (mobile/) : n'appelle que window.Capacitor.Plugins.*, ne fait rien hors de l'app.
 // Règle de parité : docs/superpowers/specs/2026-12-22-app-mobile-design.md. Aucune dépendance npm Capacitor dans le build web.
 
+import { go, mount } from './screen';
+
 type Plugin = Record<string, (...args: any[]) => any>;
 const plugin = (name: string): Plugin | undefined => (globalThis as any).Capacitor?.Plugins?.[name];
 /** Un plugin absent ou qui échoue ne casse jamais la page. */
@@ -91,8 +93,7 @@ function useNativeLocation() {
 /** Connexion Apple et Google (SignInPlugin.swift) : la fenêtre du système rend un jeton, le formulaire le porte au serveur, qui le vérifie. */
 function bindSignIn() {
   const signIn = plugin('SignIn');
-  const box = document.querySelector<HTMLElement>('[data-native-signins]');
-  if (!signIn || !box) return;
+  if (signIn) mount('[data-native-signins]', (box) => {
   box.hidden = false;
   const error = box.querySelector<HTMLElement>('[data-native-error]')!;
   box.querySelectorAll<HTMLFormElement>('[data-native-signin]').forEach((form) => form.addEventListener('submit', async (e) => {
@@ -106,6 +107,7 @@ function bindSignIn() {
       error.hidden = (err as { code?: string })?.code === 'CANCELED'; // fenêtre refermée : rien à signaler
     }
   }));
+  });
 }
 
 const SYNCED = 'wc:stickers-synced';
@@ -122,21 +124,23 @@ function bindStickers() {
     } catch { /* hors ligne : la dernière collection reste */ }
   };
   // À l'ouverture de l'app, sur le passeport, après une visite confirmée. On se connecte et se déconnecte sur ces deux pages : la suivante resynchronise.
-  if (/\/(connexion|profil\/parametres)\//.test(location.pathname)) sessionStorage.removeItem(SYNCED);
-  else if (location.pathname.includes('/passport/') || !sessionStorage.getItem(SYNCED)) sync();
+  mount('main', () => {
+    if (/\/(connexion|profil\/parametres)\//.test(location.pathname)) sessionStorage.removeItem(SYNCED);
+    else if (location.pathname.includes('/passport/') || !sessionStorage.getItem(SYNCED)) sync();
+  });
   document.addEventListener('wc:haptic', (e) => { if ((e as CustomEvent<HapticKind>).detail === 'checkin') sync(); });
 }
 
 /** Interrupteur de Paramètres réglé sur l'appareil : reflète l'état réel, et explique si le système refuse. */
 function bindSwitch(name: string, isOn: () => boolean, set: (on: boolean) => Promise<boolean>, refused: string) {
-  const sw = document.querySelector<HTMLInputElement>(`[data-${name}]`);
-  if (!sw) return;
-  sw.checked = isOn();
-  sw.addEventListener('change', async () => {
-    const want = sw.checked;
-    sw.checked = await set(want);
-    const msg = document.querySelector(`[data-${name}-msg]`);
-    if (msg) msg.textContent = want && !sw.checked ? refused : '';
+  mount<HTMLInputElement>(`[data-${name}]`, (sw) => {
+    sw.checked = isOn();
+    sw.addEventListener('change', async () => {
+      const want = sw.checked;
+      sw.checked = await set(want);
+      const msg = document.querySelector(`[data-${name}-msg]`);
+      if (msg) msg.textContent = want && !sw.checked ? refused : '';
+    });
   });
 }
 
@@ -151,11 +155,11 @@ export function initNative() {
   const app = plugin('App');
   // Écouter « backButton » coupe le comportement par défaut d'Android : on le refait, puis on quitte en bout d'historique.
   app?.addListener?.('backButton', ({ canGoBack }: { canGoBack: boolean }) => (canGoBack ? history.back() : app.exitApp()));
-  app?.addListener?.('appUrlOpen', ({ url }: { url: string }) => { const path = deepLinkPath(url); if (path) location.href = path; });
+  app?.addListener?.('appUrlOpen', ({ url }: { url: string }) => { const path = deepLinkPath(url); if (path) go(path); });
   // Notification touchée : celle d'un café ouvre sa fiche.
   plugin('LocalNotifications')?.addListener?.('localNotificationActionPerformed', ({ notification }: any) => {
     const path = deepLinkPath(notification?.extra?.url);
-    if (path) location.href = path;
+    if (path) go(path);
   });
 
   // WebView Android : pas de Web Share. Posé depuis le <head>, donc avant les composants qui testent « 'share' in navigator ».
@@ -165,16 +169,6 @@ export function initNative() {
   useNativeLocation(); // comme le partage : avant les composants qui lisent navigator.geolocation
   bindSignIn();
 
-  // Transition de page : un retour dans l'historique reçoit le type « back » (app.css inverse alors le glissement). Le type doit être posé
-  // avant la première image de la page : acquis quand elle sort de la mémoire ou du cache ; si ce module arrive trop tard, le fondu reste.
-  let revealed = false;
-  addEventListener('pagereveal', (e: any) => {
-    const nav = (globalThis as any).navigation;
-    // Sans Navigation API (WKWebView avant iOS 26.2) : une page révélée une seconde fois sort du cache d'historique, c'est un retour.
-    const back = nav?.activation ? nav.activation.navigationType === 'traverse' && nav.activation.from?.index > nav.currentEntry.index : revealed;
-    revealed = true;
-    if (back) e.viewTransition?.types.add('back');
-  });
   // Retour sur une page gardée en mémoire : le lien qui y était resté « appuyé » se relâche.
   addEventListener('pageshow', () => document.querySelectorAll<HTMLElement>('[data-going]').forEach((el) => delete el.dataset.going));
   // WebKit sur iOS peut ignorer :active au toucher tant que la page n'écoute pas touchstart : sans cet écouteur vide, pas d'état pressé garanti.
@@ -182,6 +176,7 @@ export function initNative() {
 
   // Les composants annoncent leurs moments (« wc:haptic ») ; preventDefault leur dit que l'app a répondu (pas de vibration web en double).
   document.addEventListener('wc:haptic', (e) => { e.preventDefault(); haptic((e as CustomEvent<HapticKind>).detail); });
+  // En capture : avant le routeur, qui rouvrirait l'onglet.
   document.addEventListener('click', (e) => {
     const t = e.target as Element;
     const tab = t.closest<HTMLAnchorElement>('[data-tabbar] .tab');
@@ -189,24 +184,27 @@ export function initNative() {
     else if (tab) {
       haptic('tab');
       // Onglet déjà affiché : on remonte en haut de page, comme une barre d'onglets native, au lieu de recharger.
-      if (tab.href === location.href && !('ahead' in document.documentElement.dataset)) {
+      if (tab.href === location.href) {
         e.preventDefault();
         scrollTo({ top: 0, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
       }
     }
-    // Pas de barre de chargement dans une app : le lien touché reste « appuyé » (app.css) jusqu'à la page suivante.
-    const a = t.closest<HTMLAnchorElement>('a[href]');
+  }, true);
+  // Le lien touché reste « appuyé » (app.css) jusqu'à l'écran suivant : celui que le routeur ouvre, et celui qu'il laisse au navigateur.
+  document.addEventListener('astro:before-preparation', ({ sourceElement: a }) => { if (a instanceof HTMLAnchorElement && a.pathname !== location.pathname) a.dataset.going = ''; });
+  document.addEventListener('click', (e) => {
+    const a = (e.target as Element).closest<HTMLAnchorElement>('a[href]');
     if (a && !e.defaultPrevented && !a.target && a.origin === location.origin && a.pathname !== location.pathname) a.dataset.going = '';
   });
-  // Check-in confirmé arrivé par rechargement (formulaire sans fetch) : le sticker « Tamponné ! » est déjà dans la page.
-  if (document.querySelector('[data-moment]')) haptic('checkin');
+  // Check-in confirmé arrivé avec la page (formulaire sans fetch) : le sticker « Tamponné ! » y est déjà.
+  mount('[data-moment]', () => { haptic('checkin'); });
 
   bindStickers();
 
   // Moi → Paramètres : états locaux à l'appareil, coupés par défaut.
   bindSwitch('weekend-reminder', weekendReminderOn, setWeekendReminder, 'Impossible d’activer le rappel. Autorise les notifications de Where’s Coffee? dans les réglages de ton téléphone, puis réessaie.');
   if (plugin('Nearby')) {
-    document.querySelector('[data-nearby-row]')?.removeAttribute('hidden');
+    mount('[data-nearby-row]', (row) => { row.hidden = false; });
     bindSwitch('nearby', nearbyOn, setNearby, 'Impossible de l’activer. Dans Réglages, autorise les notifications et la position exacte de Where’s Coffee?, puis réessaie.');
     // Les 20 cafés surveillés suivent le membre : on réarme autour de lui, une fois par jour au plus, sans rien lui demander.
     if (nearbyOn() && Date.now() - Number(localStorage.getItem(NEARBY_KEY)) > 864e5) setNearby(true, false);

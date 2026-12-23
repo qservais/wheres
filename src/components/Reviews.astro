@@ -138,8 +138,9 @@ const month = (d: Date) => d.toLocaleDateString('fr-BE', { month: 'long', year: 
 </section>
 
 <script>
-  document.querySelector<HTMLElement>('[data-avis-open]')?.showPopover(); // erreur au retour sans JS : la feuille se rouvre sur le message
-  for (const form of document.querySelectorAll<HTMLFormElement>('form[data-review]')) {
+  import { mount } from '../scripts/screen';
+  mount('[data-avis-open]', (el) => el.showPopover()); // erreur au retour sans JS : la feuille se rouvre sur le message
+  mount<HTMLFormElement>('form[data-review]', (form) => {
     const ta = form.querySelector<HTMLTextAreaElement>('[data-count]')!;
     const left = form.querySelector<HTMLElement>('[data-left]')!;
     ta.addEventListener('input', () => { left.textContent = String(ta.maxLength - ta.value.length); });
@@ -158,7 +159,7 @@ const month = (d: Date) => d.toLocaleDateString('fr-BE', { month: 'long', year: 
         done.setAttribute('role', 'status');
         done.innerHTML = woffees > 0 ? `<span class="gain">+${woffees} woffees</span> Avis publié. Merci !` : 'Avis mis à jour.';
         form.replaceWith(done);
-        setTimeout(() => { history.replaceState(null, '', `${location.pathname}#avis`); location.reload(); }, 1600);
+        setTimeout(() => { if (done.isConnected) { history.replaceState(history.state, '', `${location.pathname}#avis`); location.reload(); } }, 1600);
         return;
       }
       err.hidden = false;
@@ -166,16 +167,16 @@ const month = (d: Date) => d.toLocaleDateString('fr-BE', { month: 'long', year: 
         ? 'Confirme une visite sur place pour donner ton avis.'
         : ((await res.json().catch(() => null)) as { error?: string } | null)?.error ?? 'L’avis n’est pas passé. Réessaie.';
     });
-  }
-  for (const form of document.querySelectorAll<HTMLFormElement>('form[data-report]')) {
+  });
+  mount<HTMLFormElement>('form[data-report]', (form) => {
     form.addEventListener('submit', async (e) => {
       e.preventDefault();
       const res = await fetch(form.action, { method: 'POST', body: new FormData(form), headers: { accept: 'application/json' } }).catch(() => null);
       if (!res?.ok) return form.submit();
       form.closest('li')!.replaceChildren(Object.assign(document.createElement('p'), { className: 'note', textContent: form.dataset.done }));
     });
-  }
-  for (const form of document.querySelectorAll<HTMLFormElement>('form[data-block]')) {
+  });
+  mount<HTMLFormElement>('form[data-block]', (form) => {
     form.addEventListener('submit', async (e) => {
       e.preventDefault();
       const res = await fetch(form.action, { method: 'POST', body: new FormData(form), headers: { accept: 'application/json' } }).catch(() => null);
@@ -186,7 +187,7 @@ const month = (d: Date) => d.toLocaleDateString('fr-BE', { month: 'long', year: 
       done.textContent = form.dataset.done!;
       form.closest('li')!.replaceChildren(done);
     });
-  }
+  });
 </script>
 
 <style>

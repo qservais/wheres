@@ -115,7 +115,6 @@ export function initCafeFilter(root: HTMLElement, items: HTMLElement[], onChange
   const activeN = form.querySelector<HTMLElement>('[data-active-n]')!;
   const badge = form.querySelector<HTMLElement>('[data-pick-n]')!;
   const ok = form.querySelector<HTMLElement>('[data-pick-ok]')!;
-  const all = items.flatMap(addrsOf);
   // Les champs cachés servent au parcours sans JS ; ici l'état vient des boutons.
   form.querySelectorAll('input[type="hidden"]').forEach((el) => el.remove());
 
@@ -127,6 +126,7 @@ export function initCafeFilter(root: HTMLElement, items: HTMLElement[], onChange
 
   /** Le sélecteur suit la liste : à côté de chaque choix, ce qu'il laisserait en plus des filtres et de la recherche en cours. Un choix sans café ne se coche pas. */
   function facets(s: FilterState) {
+    const all = items.flatMap(addrsOf); // relu : une visite a pu changer une adresse entre-temps (wc:sync)
     const left = (f: FilterState) => all.filter((a) => addrMatches(a, f)).length;
     for (const c of chips) {
       const f = c.dataset.filter!, n = left(f === 'nonvisites' ? { ...s, unvisited: true } : { ...s, tags: [...s.tags, f] });
@@ -146,7 +146,7 @@ export function initCafeFilter(root: HTMLElement, items: HTMLElement[], onChange
     // Une ligne occupe toute la largeur (grille à une colonne : Explorer et page ville sur téléphone) : elle se replie, foldRow().
     // Plusieurs colonnes, ruban ou liste de la carte : glide(). Mouvement réduit : changement net.
     const list = items[0]?.parentElement;
-    const motion = Boolean(list) && !matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const motion = root.isConnected && Boolean(list) && !matchMedia('(prefers-reduced-motion: reduce)').matches;
     const rows = motion && /^[\d.]+px$/.test(getComputedStyle(list!).gridTemplateColumns);
     const n = s.tags.length + (s.unvisited ? 1 : 0);
     // La ligne « n filtres actifs » se déplie avec le même geste, sinon elle pousse la liste d'un coup pendant que les cartes bougent.
@@ -171,7 +171,7 @@ export function initCafeFilter(root: HTMLElement, items: HTMLElement[], onChange
     if (s.unvisited) params.set('nonvisites', '1');
     if (tri) params.set('tri', tri);
     const qs = params.toString();
-    history.replaceState(history.state, '', `${location.pathname}${qs ? `?${qs}` : ''}${location.hash}`);
+    if (root.isConnected) history.replaceState(history.state, '', `${location.pathname}${qs ? `?${qs}` : ''}${location.hash}`);
     // « Voir sur la carte » garde les filtres (la carte ne cherche pas par texte).
     params.delete('q'); params.delete('tri');
     root.querySelectorAll<HTMLAnchorElement>('[data-to-map]').forEach((a) => {
@@ -204,5 +204,7 @@ export function initCafeFilter(root: HTMLElement, items: HTMLElement[], onChange
   form.addEventListener('submit', (e) => { e.preventDefault(); clearTimeout(t); apply(); });
 
   facets(state());
+  // Le routeur vient de reporter mes visites sur la liste : seul le filtre « non visités » en dépend.
+  root.addEventListener('wc:sync', () => { if (state().unvisited) apply(); else facets(state()); });
   return { apply, state };
 }

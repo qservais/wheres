@@ -91,7 +91,7 @@ const day = (d: Date) => d.toLocaleDateString('fr-BE', { day: 'numeric', month: 
     <a class="back" href={u('profil/')}><Icon name="arrow-left" size={20} />Moi</a>
     <h1>Paramètres</h1>
 
-    <form method="post" action="#identite" class="card" id="identite">
+    <form method="post" data-astro-reload action="#identite" class="card" id="identite">
       <input type="hidden" name="section" value="identite" />
       <SectionLabel text="Identité" />
       {msg.identite?.ok && <p class="msg ok" role="status"><Icon name="check-circle" size={20} />{msg.identite.ok}</p>}
@@ -109,7 +109,7 @@ const day = (d: Date) => d.toLocaleDateString('fr-BE', { day: 'numeric', month: 
       <button type="submit" class="btn btn-ink">Enregistrer l’identité</button>
     </form>
 
-    <form method="post" action="#prefs" class="card" id="prefs">
+    <form method="post" data-astro-reload action="#prefs" class="card" id="prefs">
       <input type="hidden" name="section" value="prefs" />
       <SectionLabel text="Préférences" />
       {msg.prefs?.ok && <p class="msg ok" role="status"><Icon name="check-circle" size={20} />{msg.prefs.ok}</p>}
@@ -148,7 +148,7 @@ const day = (d: Date) => d.toLocaleDateString('fr-BE', { day: 'numeric', month: 
       <button type="submit" class="btn btn-ink">Enregistrer les préférences</button>
     </form>
 
-    <form method="post" action="#public" class="card" id="public">
+    <form method="post" data-astro-reload action="#public" class="card" id="public">
       <input type="hidden" name="section" value="public" />
       <SectionLabel text="Confidentialité" />
       {msg.public?.ok && <p class="msg ok" role="status"><Icon name="check-circle" size={20} />{msg.public.ok}</p>}
@@ -187,7 +187,7 @@ const day = (d: Date) => d.toLocaleDateString('fr-BE', { day: 'numeric', month: 
         </div>
       )}
     </form>
-    <form method="post" action="#public" id="unblock" hidden><input type="hidden" name="section" value="blocages" /></form>
+    <form method="post" data-astro-reload action="#public" id="unblock" hidden><input type="hidden" name="section" value="blocages" /></form>
 
     <section class="card" id="donnees" aria-labelledby="data-t">
       <SectionLabel id="data-t" text="Données & compte" />
@@ -197,12 +197,12 @@ const day = (d: Date) => d.toLocaleDateString('fr-BE', { day: 'numeric', month: 
         <ActionRow icon="logout" title="Se déconnecter" desc={`Connecté avec ${me.email}`} form="logout" type="submit" />
         <LegalRows lang={lang} />
       </div>
-      <form method="post" id="logout" hidden><input type="hidden" name="action" value="logout" /></form>
+      <form method="post" data-astro-reload id="logout" hidden><input type="hidden" name="action" value="logout" /></form>
       <div class="danger">
         <p>Supprimer ton compte efface ton passeport, tes visites, tes photos et tes woffees. Pas de retour en arrière.</p>
         <details>
           <summary><Icon name="trash" size={20} />Supprimer mon compte</summary>
-          <form method="post" action="/api/account/delete/">
+          <form method="post" data-astro-reload action="/api/account/delete/">
             <label class="check"><input type="checkbox" required /> Je comprends que mon passeport, mes visites et mes photos seront effacés définitivement.</label>
             <button type="submit" class="btn btn-danger">Supprimer définitivement</button>
           </form>

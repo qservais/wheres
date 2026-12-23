@@ -138,9 +138,10 @@ const shareText = `Mon année ${y.year} en cafés : ${figures.slice(0, 3).map((r
 </Base>
 
 <script>
-  const root = document.querySelector<HTMLElement>('[data-year]');
-  const screens = [...(root?.querySelectorAll<HTMLElement>('.scr') ?? [])];
-  if (root && screens.length > 1) {
+  import { mount } from '../../../scripts/screen';
+  mount('[data-year]', (root) => {
+    const screens = [...root.querySelectorAll<HTMLElement>('.scr')];
+    if (screens.length < 2) return;
     const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
     const counter = root.querySelector<HTMLElement>('[data-year-count]')!, status = root.querySelector<HTMLElement>('[data-year-status]')!;
     if (!reduce) root.dataset.live = ''; // les contenus attendent leur écran pour arriver ; sans mouvement, tout est déjà posé
@@ -184,7 +185,7 @@ const shareText = `Mon année ${y.year} en cafés : ${figures.slice(0, 3).map((r
       share.hidden = false;
       share.addEventListener('click', () => navigator.share({ title: 'Mon année en cafés', text: share.dataset.text, url: `${location.origin}/fr/` }).catch(() => {}));
     }
-  }
+  });
 </script>
 
 <style>
@@ -192,9 +193,7 @@ const shareText = `Mon année ${y.year} en cafés : ${figures.slice(0, 3).map((r
   :global(body:has([data-year]) > :is(.skip, .site-header, .app-footer)) { display: none; }
   /* Dans l'app, la transition garde une image de l'en-tête quitté par-dessus tout : il sort par le haut pendant que l'aplat monte. */
   @media (prefers-reduced-motion: no-preference) {
-    :global(::view-transition-old(site-header)) { animation: yr-hdr .16s var(--ease-out) both; }
   }
-  @keyframes yr-hdr { to { translate: 0 -100%; } }
   /* Par-dessus l'en-tête du site : chaque écran est une affiche pleine. Un aplat par écran, le papier du chiffre posé dessus. */
   .yr { position: fixed; inset: 0; z-index: 60; overflow: hidden auto; overscroll-behavior: contain; scroll-snap-type: y mandatory; background: var(--paper); }
   .scr {

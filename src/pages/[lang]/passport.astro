@@ -22,7 +22,7 @@ import { CITY_COMPLETE_STICKERS, ownedSticker, stickerById, stickerSrc } from '.
 import { stampFor } from '../../lib/city-stamps';
 import { reachHref, stampText, stickerName, withinReach } from '../../lib/sticker-collection';
 import { isPublishedLang } from '../../lib/i18n';
-import { AHEAD } from '../../scripts/tab-ahead';
+import { AHEAD } from '../../lib/nav';
 
 const { lang } = Astro.params;
 if (!isPublishedLang(lang)) return new Response(null, { status: 404 });
@@ -30,7 +30,7 @@ if (!isPublishedLang(lang)) return new Response(null, { status: 404 });
 if (!Astro.locals.user) return Astro.rewrite(`/${lang}/passport/apercu/invite/`);
 const user = requireUser(Astro);
 const db = getDb(env);
-// Préparé d'avance (tab-ahead.ts), le passeport n'attribue rien : l'annonce d'un sticker, unique, se perdrait dans une page jamais ouverte.
+// Préparé d'avance (router.ts), le passeport n'attribue rien : l'annonce d'un sticker, unique, se perdrait dans une page jamais ouverte.
 const ahead = Astro.request.headers.has(AHEAD);
 const [pp, streak, quest, asks] = await Promise.all([loadPassport(db, user.id, { award: !ahead }), loadStreak(db, user.id), loadQuest(db, user.id), pendingRequests(db, user.id)]);
 const { progress, info, heldIds, carnet, active, cafeCount, cityCount, ownedCount } = pp;
@@ -67,7 +67,7 @@ const yearStarted = pp.history.some((v) => v.retro !== 'unknown' && v.visitedOn.
 ---
 <Base lang={lang} title="Mon passeport" description="Ton passeport café : villes, tampons et visites." canonical={new URL(`/${lang}/passport/`, Astro.site).href} noindex>
   <!-- Anciennes ancres (passeport V3) : chacune rouvre son écran, avant le premier rendu utile. -->
-  <script is:inline>
+  <script is:inline data-astro-rerun>
     (() => {
       const h = location.hash.slice(1);
       const to = { journal: 'journal/', historique: 'journal/', collection: 'planche/', stickers: 'planche/', planche: 'planche/#planche', secrets: 'planche/#secrets',
@@ -231,9 +231,9 @@ const yearStarted = pp.history.some((v) => v.retro !== 'unknown' && v.visitedOn.
 
 <script>
   // Stickers attribués à l'ouverture du passeport (bienvenue, premier avis publié…) : révélés comme après un tampon, plus en silence.
+  import { mount } from '../../scripts/screen';
   import { revealBadges } from '../../scripts/sticker-reveal';
-  const newly = document.querySelector<HTMLElement>('[data-newly]')?.dataset.newly;
-  if (newly) revealBadges(newly.split(','));
+  mount('[data-newly]', ({ dataset: { newly } }) => { if (newly) revealBadges(newly.split(',')); });
 </script>
 
 <style>

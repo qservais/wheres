@@ -100,7 +100,7 @@ Astro.response.headers.set('cache-control', 'private, no-store');
 ---
 <Base lang={lang} title="Connexion" description="Connecte-toi pour tenir ton passeport café." canonical={new URL(`/${lang}/connexion/`, Astro.site).href} noindex>
   {/* Le lien de connexion peut ramener sur l'accueil : pas d'intro animée pendant 15 minutes (durée du lien). */}
-  <script is:inline>try { localStorage.setItem('wc:intro:v1:auth', String(Date.now())); } catch (e) {}</script>
+  <script is:inline data-astro-rerun>try { localStorage.setItem('wc:intro:v1:auth', String(Date.now())); } catch (e) {}</script>
   <section class="acct login wrap" aria-labelledby="t">
     {codeFor ? (
       <div class="sent">
@@ -109,7 +109,7 @@ Astro.response.headers.set('cache-control', 'private, no-store');
         <p>Un code à 6&nbsp;chiffres part vers <strong>{codeFor}</strong>. Il est valable {OTP_TTL_S / 60}&nbsp;minutes et ne sert qu'une fois.</p>
         {error && <p class="error" role="alert"><Icon name="error" size={20} />{error}</p>}
         {resent && <p class="resent" role="status"><Icon name="check" size={20} />Un nouveau code est parti. L'ancien ne marche plus.</p>}
-        <form method="post" action={selfUrl} class="mail">
+        <form method="post" data-astro-reload action={selfUrl} class="mail">
           <input type="hidden" name="how" value="verify" />
           <input type="hidden" name="email" value={codeFor} />
           <label for="code">Code à 6 chiffres</label>
@@ -117,7 +117,7 @@ Astro.response.headers.set('cache-control', 'private, no-store');
           <button type="submit" class="btn btn-cta"><Icon name="check" size={20} />Valider</button>
         </form>
         <p class="small">Rien reçu&nbsp;? Jette un œil aux indésirables.</p>
-        <form method="post" action={selfUrl} class="more">
+        <form method="post" data-astro-reload action={selfUrl} class="more">
           <input type="hidden" name="how" value="code" />
           <input type="hidden" name="email" value={codeFor} />
           <input type="hidden" name="again" value="1" />
@@ -132,7 +132,7 @@ Astro.response.headers.set('cache-control', 'private, no-store');
         <p>Un lien de connexion part vers <strong>{sentTo}</strong>. Il est valable 15&nbsp;minutes et ne sert qu'une fois.</p>
         <p class="small">Rien reçu&nbsp;? Jette un œil aux indésirables, ou <a href={selfUrl}>essaie une autre adresse</a>.</p>
         <p class="small">Le lien fait des siennes&nbsp;? Un code à 6&nbsp;chiffres fait le même travail.</p>
-        <form method="post" action={selfUrl} class="more">
+        <form method="post" data-astro-reload action={selfUrl} class="more">
           <input type="hidden" name="how" value="code" />
           <input type="hidden" name="email" value={sentTo} />
           <button type="submit" class="textlink">Recevoir un code à la place</button>
@@ -159,7 +159,7 @@ Astro.response.headers.set('cache-control', 'private, no-store');
         {nativeSignIns.length > 0 && (
           <div class="natives" data-native-signins hidden>
             {nativeSignIns.map((s) => (
-              <form method="post" action={selfUrl} data-native-signin={s.how} data-client={s.client}>
+              <form method="post" data-astro-reload action={selfUrl} data-native-signin={s.how} data-client={s.client}>
                 <input type="hidden" name="how" value="native" />
                 <input type="hidden" name="provider" value={s.how} />
                 {['token', 'nonce', 'firstName', 'lastName'].map((name) => <input type="hidden" name={name} />)}
@@ -178,7 +178,7 @@ Astro.response.headers.set('cache-control', 'private, no-store');
 
         {!inApp && googleEnabled(env) && (
           <>
-            <form method="post" action={selfUrl}>
+            <form method="post" data-astro-reload action={selfUrl}>
               <input type="hidden" name="how" value="google" />
               <button type="submit" class="btn google">
                 <GoogleG />
@@ -189,7 +189,7 @@ Astro.response.headers.set('cache-control', 'private, no-store');
           </>
         )}
 
-        <form method="post" action={selfUrl} class="mail">
+        <form method="post" data-astro-reload action={selfUrl} class="mail">
           <label for="email">Adresse e-mail</label>
           <input id="email" name="email" type="email" inputmode="email" autocomplete="email" autocapitalize="none" spellcheck="false" required value={email} placeholder="toi@exemple.be" />
           {/* Le choix voyage avec le bouton : Entrée dans le champ prend le premier. */}

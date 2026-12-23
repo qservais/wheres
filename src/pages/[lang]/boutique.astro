@@ -143,21 +143,24 @@ const rules = [
 
 <script>
   // Achat réussi (retour `?sticker=<id>`) : le sticker se colle à l'écran, puis le paramètre quitte l'URL.
+  import { mount } from '../../scripts/screen';
   import { revealBadges } from '../../scripts/sticker-reveal';
-  const bought = document.querySelector<HTMLElement>('[data-bought]')?.dataset.bought;
-  if (bought) {
+  mount('[data-bought]', ({ dataset: { bought } }) => {
+    if (!bought) return;
     const url = new URL(location.href);
     url.searchParams.delete('sticker');
     history.replaceState(history.state, '', url.pathname + url.search + url.hash);
     revealBadges([`shop:${bought}`]);
-  }
+  });
   // Réseau lent ou double clic : un seul envoi par formulaire (le serveur, lui, reconnaît la même clé).
-  for (const f of document.querySelectorAll<HTMLFormElement>('form[action^="/api/shop/"]')) f.addEventListener('submit', (e) => {
+  mount<HTMLFormElement>('form[action^="/api/shop/"]', (f) => f.addEventListener('submit', (e) => {
     const b = f.querySelector('[type="submit"]')!;
     if (b.ariaBusy === 'true') return e.preventDefault();
     b.ariaBusy = 'true';
-  });
-  addEventListener('pageshow', () => document.querySelectorAll('.shop-sheet [aria-busy]').forEach((b) => b.removeAttribute('aria-busy')));
+  }));
+  const free = () => document.querySelectorAll('.shop-sheet [aria-busy]').forEach((b) => b.removeAttribute('aria-busy'));
+  addEventListener('pageshow', free);
+  for (const e of ['astro:after-swap', 'wc:stay']) document.addEventListener(e, free);
 </script>
 
 <style>

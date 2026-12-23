@@ -34,7 +34,8 @@ const year = new Date().toLocaleDateString('fr-BE', { year: 'numeric', timeZone:
 </div>
 
 <script>
-  for (const el of document.querySelectorAll<HTMLElement>('[data-city-complete]')) {
+  import { mount } from '../scripts/screen';
+  mount('[data-city-complete]', (el) => {
     const share = el.querySelector<HTMLButtonElement>('[data-share]')!;
     const title = el.querySelector('h2')!.textContent ?? '';
     if ('share' in navigator) {
@@ -43,7 +44,7 @@ const year = new Date().toLocaleDateString('fr-BE', { year: 'numeric', timeZone:
     }
     el.querySelector<HTMLAnchorElement>('[data-close]')!.addEventListener('click', (e) => {
       e.preventDefault();
-      history.replaceState(null, '', location.pathname);
+      history.replaceState(history.state, '', location.pathname);
       // Sortie : l'aplat redescend, l'inverse de son arrivée.
       if (matchMedia('(prefers-reduced-motion: reduce)').matches) return el.remove();
       el.animate({ clipPath: ['inset(0)', 'inset(100% 0 0 0)'] }, { duration: 200, easing: getComputedStyle(el).getPropertyValue('--ease-out') || 'ease-out', fill: 'forwards' }).finished.then(() => el.remove());
@@ -52,7 +53,7 @@ const year = new Date().toLocaleDateString('fr-BE', { year: 'numeric', timeZone:
     const focus = () => el.querySelector<HTMLElement>('[data-close]')!.focus();
     if (!el.hidden) focus();
     else new MutationObserver((_, o) => { if (!el.hidden) { focus(); o.disconnect(); } }).observe(el, { attributes: true, attributeFilter: ['hidden'] });
-  }
+  });
 </script>
 
 <style>

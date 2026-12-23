@@ -50,7 +50,7 @@ if (!isPublishedLang(lang)) return new Response(null, { status: 404 });
     <li>Choix du récap du mois par e-mail et date du dernier envoi : jusqu'à la suppression de ton compte. Si tu retires ton consentement, plus aucun récap ne part.</li>
     <li>Cookie <code>wc_like</code> : un an ; il disparaît si tu effaces tes cookies (tes « j'aime » anonymes restent comptés, sans lien avec toi).</li>
     <li>Stockage local du navigateur <code>wc:intro:v1:*</code> (pas un cookie, jamais envoyé) : la date de la dernière animation d'accueil affichée, pour ne pas la rejouer à chaque visite du site (dans l'app, elle joue à chaque ouverture). Il reste dans ton navigateur jusqu'à ce que tu l'effaces.</li>
-    <li>Stockage de session <code>wc:carte</code> et <code>wc:carte-image</code> (pas des cookies, jamais envoyés) : le dernier cadrage de la carte et son image, sans ta position, pour la retrouver tout de suite. Ils s'effacent quand tu fermes l'onglet ou l'app.</li>
+    <li>Stockage de session <code>wc:carte</code> (pas un cookie, jamais envoyé) : le dernier cadrage de la carte, sans ta position, pour la retrouver tout de suite. Il s'efface quand tu fermes l'onglet ou l'app.</li>
     <li>Cookie <code>wc_day</code> (connecté seulement) : la date du jour, gardée deux jours, pour ne noter ton passage qu'une fois par jour.</li>
     <li>Cookie <code>wc_rev</code> : l'heure de ta dernière action (un « j'aime », une visite), gardée cinq minutes, pour ne jamais te montrer une page périmée. Strictement nécessaire à l'affichage, il n'est pas conservé chez nous.</li>
     <li>Jours d'ouverture d'une page connecté : 31 jours, puis effacés automatiquement. Historique « À visiter » et stickers secrets : jusqu'à la suppression de ton compte.</li>
