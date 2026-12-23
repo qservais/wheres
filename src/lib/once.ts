@@ -7,7 +7,7 @@ import { getDb } from '../db/client';
 import { visits } from '../db/schema';
 import { isClaimed } from '../domain/claims';
 import { friendsAt } from '../domain/friends';
-import { cafeRegulars } from '../domain/leaderboard';
+import { cafeRegulars, hasRanked } from '../domain/leaderboard';
 import { listReviews, myReview, tagCounts } from '../domain/reviews';
 import { mySecrets } from '../domain/secret-stickers';
 import { cafeUserState } from '../domain/collection';
@@ -29,6 +29,16 @@ export const headerData = (locals: App.Locals) => once(locals, 'header', () => {
   const db = getDb(env), id = locals.user!.id;
   return Promise.all([balance(db, id), mySecrets(db, id).then((s) => s.filter((x) => !x.seen))]);
 });
+
+/**
+ * Trophée de l'en-tête : le même pour tout le monde, donc gardé 5 min dans l'isolat (la durée des pages publiques) au lieu d'une lecture par page.
+ * Une lecture en panne ne fait pas tomber la page : pas de trophée, c'est tout.
+ */
+let ranked = { at: 0, on: false };
+export async function showRanking(): Promise<boolean> {
+  if (Date.now() - ranked.at > 300_000) ranked = { at: Date.now(), on: await hasRanked(getDb(env)).catch(() => false) };
+  return ranked.on;
+}
 
 /** Fiche café : ce que lisent CafeActions, Regulars et Reviews. */
 export const cafeData = (locals: App.Locals, cafeId: string) => {

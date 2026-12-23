@@ -243,9 +243,13 @@ test.describe('Barre de navigation', () => {
     await expect(page.getByRole('navigation', { name: 'Navigation principale' }).getByRole('link', { name: 'Carte' })).toHaveAttribute('href', '/fr/carte/');
   });
 
-  test('en-tête : Classement est une icône trophée avec un nom accessible', async ({ page }) => {
+  test('en-tête : le trophée du classement attend trois participants, puis porte un nom accessible', async ({ page }) => {
+    await page.goto('/fr/classement/');
+    const ranked = await page.locator('ol.podium li, ol.rows li').count();
     await page.goto('/fr/');
     const link = page.getByRole('navigation', { name: 'Rubriques' }).getByRole('link', { name: 'Classement' });
+    await expect(page.getByRole('contentinfo').getByRole('link', { name: /classement/i })).toBeVisible(); // toujours au pied de page
+    if (ranked < 3) return expect(link).toHaveCount(0);
     await expect(link).toHaveAttribute('href', '/fr/classement/');
     await expect(link).toHaveAttribute('title', 'Classement');
     await expect(link.locator('use')).toHaveAttribute('href', /#wc-nav-trophy$/);

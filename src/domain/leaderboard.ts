@@ -78,6 +78,13 @@ const RANKED = sql`opt = 1 AND handle IS NOT NULL AND cafes > 0`;
 /** Participants classés strictement devant `me`. */
 const AHEAD = sql`${RANKED} AND o.id <> me.id AND (o.cafes > me.cafes OR (o.cafes = me.cafes AND o.woffees > me.woffees))`;
 
+/** Vrai dès que `n` membres sont classés (mêmes règles que RANKED, sans calculer les scores) : en dessous, le classement ne vaut pas une place dans l'en-tête. */
+export async function hasRanked(db: Db, n = 3): Promise<boolean> {
+  const rows = await db.all(sql`SELECT 1 FROM "user" u WHERE u.ranking_opt_in = 1 AND u.handle IS NOT NULL
+    AND EXISTS (SELECT 1 FROM visits v WHERE v.user_id = u.id AND v.confirmation = 'confirmed') LIMIT ${n}`);
+  return rows.length >= n;
+}
+
 /** 1er du mois civil en cours, minuit à Bruxelles (UTC+2 l'été, UTC+1 l'hiver : on garde celui qui tombe bien le 1er). */
 export function monthStart(now = new Date()): Date {
   const first = `${todayInBrussels(now).slice(0, 7)}-01`;
