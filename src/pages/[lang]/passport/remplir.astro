@@ -51,7 +51,7 @@ const self = `/${lang}/passport/remplir/${citySlug === 'liege' ? '' : `?ville=${
       <h1>Remplir mon passeport</h1>
       <p class="lede">Touche les cafés de {city.nameFr} que tu as déjà faits. Une date ? Si tu l’as, sinon tant pis.</p>
       <p class="margin" aria-hidden="true"><Scribble kind="arrow-down" class="m-arrow" delay={0.4} /><span class="hand">tes archives photo font foi</span></p>
-      <p class="honest">Les visites passées remplissent ton passeport et tes timbres. Le classement et la Couronne du comptoir ne comptent que les visites confirmées sur place.</p>
+      <p class="honest">Les visites passées remplissent ton passeport et comptent pour tes stickers. Le classement et la Couronne du comptoir ne comptent que les visites confirmées sur place.</p>
     </header>
 
     <div class="result" role="status" aria-live="polite" data-result hidden={!done}>
@@ -59,7 +59,7 @@ const self = `/${lang}/passport/remplir/${citySlug === 'liege' ? '' : `?ville=${
         <>
           {done.woffees > 0 && <span class="gain"><Icon name="bean" size={16} />+{done.woffees}<small> woffees</small></span>}
           <p><strong>{done.added} {done.added > 1 ? 'cafés ajoutés' : 'café ajouté'}</strong> à ton passeport.
-            {done.timbres.length > 0 && <> Nouveaux timbres : {done.timbres.map(badgeLabel).join(', ')}.</>}
+            {done.timbres.length > 0 && <> Nouveaux stickers : {done.timbres.map(badgeLabel).join(', ')}.</>}
             {' '}<a href={`/${lang}/passport/journal/`}>Voir mon passeport</a></p>
         </>
       )}
@@ -165,7 +165,7 @@ const self = `/${lang}/passport/remplir/${citySlug === 'liege' ? '' : `?ville=${
     search.dispatchEvent(new Event('input')); // les cartes envoyées ne restent plus affichées hors recherche
     const timbres = r.newBadges.map((b) => labels[b] ?? b);
     result.innerHTML = (r.woffees > 0 ? `<span class="gain"><svg class="icon" width="16" height="16" aria-hidden="true" focusable="false"><use href="/brand/icons/sprite.svg#wc-bean" /></svg>+${r.woffees}<small> woffees</small></span>` : '')
-      + `<p><strong>${r.added} ${r.added > 1 ? 'cafés ajoutés' : 'café ajouté'}</strong> à ton passeport.${timbres.length ? ` Nouveaux timbres : ${timbres.join(', ')}.` : ''} <a href="/fr/passport/journal/">Voir mon passeport</a></p>`;
+      + `<p><strong>${r.added} ${r.added > 1 ? 'cafés ajoutés' : 'café ajouté'}</strong> à ton passeport.${timbres.length ? ` Nouveaux stickers : ${timbres.join(', ')}.` : ''} <a href="/fr/passport/journal/">Voir mon passeport</a></p>`;
     result.hidden = false;
     result.scrollIntoView({ block: 'center', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
     const bal = document.querySelector('[data-woffee-balance]');

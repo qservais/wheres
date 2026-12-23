@@ -1,3 +1,8 @@
+# En-têtes de sécurité des fichiers statiques (les pages rendues par le Worker reçoivent les mêmes dans src/middleware.ts).
+/*
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: strict-origin-when-cross-origin
+
 # Cache navigateur des fichiers statiques. /_astro/* (noms hachés) : la règle « immutable » est ajoutée par l'adaptateur Cloudflare au build.
 # Polices : un an. Un fichier modifié doit changer de nom.
 /fonts/*

@@ -1,11 +1,11 @@
 // Logique des scripts ops (testée en intégration). Chaque mutation écrit audit_log avec actor_id = 'claude-ops'.
 import { and, eq, inArray, ne, or, sql } from 'drizzle-orm';
 import type { Db } from '../../src/db/client';
-import { cafeGroupMembers, cafeGroups, cafeMedia, cafes, CAFE_STATUS, cities, OFFER_STATUS, offers, placeLinks, reviews, user, USER_ROLE } from '../../src/db/schema';
+import { cafeGroupMembers, cafeGroups, cafeMedia, cafes, CAFE_STATUS, cities, collectionItems, collections, OFFER_STATUS, offers, placeLinks, reviews, user, USER_ROLE } from '../../src/db/schema';
 import { ulid } from '../../src/lib/id';
 import { deleteAccount } from '../../src/domain/account';
 import { logAudit, OPS_ACTOR } from '../../src/domain/audit';
-import { PHOTO_WIDTHS, variantKey } from '../../src/domain/cafes';
+import { LISTED_STATUS, PHOTO_WIDTHS, variantKey } from '../../src/domain/cafes';
 import type { PlaceCandidate, PlaceProvider } from '../../src/providers/place-provider';
 
 type CafeStatus = (typeof CAFE_STATUS)[number];
@@ -43,6 +43,10 @@ export async function setCafeStatus(db: Db, ref: string, status: CafeStatus): Pr
   // Première publication réelle (badge « Nouveau ! ») : posée une fois, jamais réécrite par une republication.
   const guidePublishedAt = cafe.guidePublishedAt ?? (status === 'published' ? now : null);
   await db.update(cafes).set({ status, guidePublishedAt, updatedAt: now }).where(eq(cafes.id, cafe.id));
+  // La sélection de référence de la ville suit le statut : le passeport compte les mêmes cafés que le guide (sinon « 3 / 38 » pour 37 cafés listés).
+  const [sel] = await db.select({ id: collections.id, version: collections.version }).from(collections).where(and(eq(collections.kind, 'city_reference'), eq(collections.cityId, cafe.cityId)));
+  if (sel && (LISTED_STATUS as readonly string[]).includes(status)) await db.insert(collectionItems).values({ collectionId: sel.id, version: sel.version, cafeId: cafe.id }).onConflictDoNothing();
+  else if (sel) await db.delete(collectionItems).where(and(eq(collectionItems.collectionId, sel.id), eq(collectionItems.version, sel.version), eq(collectionItems.cafeId, cafe.id)));
   await logAudit(db, OPS_ACTOR, 'cafe.set_status', 'cafe', cafe.id, { from: cafe.status, to: status });
   return { ...cafe, status, guidePublishedAt };
 }

@@ -17,7 +17,7 @@ import PhotoCredit from '../../../../components/PhotoCredit.astro';
 import Regulars from '../../../../components/Regulars.astro';
 import Reviews from '../../../../components/Reviews.astro';
 import { getDb } from '../../../../db/client';
-import { frTypo, getCafe, getCity, listPublishedCafes, photoUrl, tagLabel } from '../../../../domain/cafes';
+import { frTypo, getCafe, getCity, listPublishedCafes, photoUrl, served, tagLabel } from '../../../../domain/cafes';
 import { cityProgress } from '../../../../domain/collection';
 import { groupsOf } from '../../../../domain/cafe-groups';
 import { visitedCafeIds } from '../../../../domain/cafes';
@@ -66,18 +66,19 @@ const sources = [...new Map(cafe.sources.map((s) => [s.url, s])).values()];
 const fallback = [...cafe.slug].reduce((n, ch) => n + ch.charCodeAt(0), 0) % 2 ? 'cafe-praline' : 'cafe-crema';
 const display = splitCafeName(cafe.name); // titre sans l'antenne entre parenthèses
 const sourceLabel = (t: string) => t.replace(/\s*\(.*\)$/, '').replace('openstreetmap', 'OpenStreetMap');
-// Annotation feutre (au plus une, module « Au comptoir ») : une spécialité que la rédaction cite dans son texte
+// Annotation feutre (au plus une, module « On y trouve ») : une spécialité que la rédaction cite dans son texte
 // et qui n'est pas déjà un attribut affiché. Sinon, aucune annotation.
 const chipLabels = new Set(cafe.tags.map((t) => tagLabel(t).toLocaleLowerCase('fr')));
 const edito = cafe.editorialFr?.toLocaleLowerCase('fr') ?? '';
-const cited = edito ? cafe.specialties.find((s) => { const k = s.toLocaleLowerCase('fr'); return !chipLabels.has(k) && edito.includes(k); }) : undefined;
+const specs = served(cafe.specialties);
+const cited = edito ? specs.find((s) => { const k = s.toLocaleLowerCase('fr'); return !chipLabels.has(k) && edito.includes(k); }) : undefined;
 ---
 <Base
   lang={lang}
   title={cafeTitle(cafe.name, cafe.tags, city.nameFr)}
   description={description}
   canonical={canonical}
-  ogImage={cafe.photo ? photoUrl(cafe.photo) : undefined}
+  ogImage={cafe.photo ? { src: photoUrl(cafe.photo), alt: cafe.photo.alt } : undefined}
   tabbar={false}
   jsonLd={[
     jsonLdCafe({ ...cafe, path, image: cafe.photo ? photoUrl(cafe.photo) : null, guide: { title: `Les meilleurs cafés de ${city.nameFr}`, path: cityPath } }),
@@ -107,9 +108,8 @@ const cited = edito ? cafe.specialties.find((s) => { const k = s.toLocaleLowerCa
         <header class="head">
           <h1>{keepHyphens(display.main)}{display.branch && <span class="visually-hidden"> ({display.branch})</span>}</h1>
           <span class="like" data-like-slot data-cafe-id={cafe.id} data-cafe-name={cafe.name}></span>
-          {display.branch && <p class="branch" aria-hidden="true">{display.branch}</p>}
+          {display.branch && !addresses.length && <p class="branch" aria-hidden="true">{display.branch}</p>}
           <p class="addr">{cafe.address}{cafe.quartier && <> · {quartierHref ? <a href={quartierHref}>{cafe.quartier}</a> : cafe.quartier}</>}</p>
-          {addresses.length > 0 && <p class="group-line"><strong>{group!.name}</strong> · {city.nameFr} · {addresses.length} adresses</p>}
           {cafe.badges?.length ? <ul class="badges" aria-label="Distinctions du guide">{cafe.badges.map((b) => <li><CafeBadge kind={b} /></li>)}</ul> : null}
           {cafe.tags.length > 0 && <ul class="tags" aria-label="Attributs">{cafe.tags.map((t) => <li><AttrChip tag={t} href={pageHref((p) => p.tag === t)} /></li>)}</ul>}
         </header>
@@ -148,10 +148,10 @@ const cited = edito ? cafe.specialties.find((s) => { const k = s.toLocaleLowerCa
       <div class="content">
         <GooglePlaceBlock placeId={cafe.placeId} />
 
-        {cafe.specialties.length > 0 && (
+        {specs.length > 0 && (
           <section class="block" aria-labelledby="spec">
-            <SectionLabel id="spec" text="Au comptoir" />
-            <ul class="specs">{cafe.specialties.map((s) => <li><span>{s}</span>{s === cited && <Annotation text="cité par la rédaction" />}</li>)}</ul>
+            <SectionLabel id="spec" text="On y trouve" />
+            <ul class="specs">{specs.map((s) => <li><span>{frTypo(s)}</span>{s === cited && <Annotation text="cité par la rédaction" />}</li>)}</ul>
           </section>
         )}
 
@@ -251,7 +251,6 @@ const cited = edito ? cafe.specialties.find((s) => { const k = s.toLocaleLowerCa
   .branch { grid-column: 1 / -1; margin: var(--s-1) 0 0; font: 600 var(--fs-md)/1.3 var(--font-ui); }
   .addr { grid-column: 1 / -1; margin: var(--s-2) 0 0; font-weight: 500; }
   .addr a { display: inline-flex; align-items: center; min-height: var(--tap); }
-  .group-line { grid-column: 1 / -1; margin: var(--s-2) 0 0; font-size: var(--fs-sm); }
   .addresses { margin-top: var(--s-5); }
   .addresses ul { list-style: none; margin: var(--s-2) 0 0; padding: 0; display: grid; gap: var(--s-2); grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr)); }
   .addresses li { display: flex; }
@@ -277,7 +276,7 @@ const cited = edito ? cafe.specialties.find((s) => { const k = s.toLocaleLowerCa
   .infos :global(h2) { margin-bottom: var(--s-3); }
 
   .content { padding-bottom: var(--s-7); }
-  .editorial { margin-top: var(--s-7); padding: var(--s-6) max(var(--gutter), calc((100% - 46rem) / 2)); background: var(--praline); color: var(--ink); }
+  .editorial { margin-top: var(--s-7); padding: var(--s-6) max(var(--gutter), calc((100% - 46rem) / 2)); background: color-mix(in oklab, var(--praline) 80%, var(--paper)); color: var(--ink); } /* Praline éclaircie : Cobalt dessus à 4,7:1 (4,2 sur la Praline pure) */
   .editorial :global(h2) { margin: 0 0 var(--s-4); }
   @media (min-width: 64rem) { .editorial :global(h2) { margin-bottom: var(--s-5); } }
   .editorial p { margin: 0; font-size: var(--fs-ml); line-height: 1.5; max-width: 38rem; }
@@ -305,8 +304,8 @@ const cited = edito ? cafe.specialties.find((s) => { const k = s.toLocaleLowerCa
   .sources { margin-top: var(--s-7); border-top: var(--rule); }
   .sources summary { cursor: pointer; font-size: var(--fs-sm); font-weight: 600; min-height: 48px; display: flex; align-items: center; }
   .sources ul { list-style: none; padding: 0; margin: var(--s-2) 0 var(--s-3); display: grid; gap: var(--s-1); font-size: var(--fs-sm); }
-  .sources li { padding-block: 5px; line-height: 1.45; }
-  .sources li a { display: inline-block; padding-block: 8px; margin-block: -8px; }
+  .sources li { line-height: 1.45; }
+  .sources li a { display: inline-flex; align-items: center; min-height: var(--tap); }
   .sources li span { color: var(--muted); font-size: var(--fs-xs); }
   .small { font-size: var(--fs-xs); color: var(--muted); margin: var(--s-3) 0 0; }
   .sources :global(.notice) { margin-top: var(--s-3); }

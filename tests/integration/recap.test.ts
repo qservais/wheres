@@ -77,20 +77,20 @@ describe('récap du mois par e-mail', { timeout: 30_000 }, () => {
     expect(sentTo('bob')).toEqual([]);
   });
 
-  it('inscrit sans visite : un seul « ton carnet t’attend », puis plus rien avant une nouvelle visite', async () => {
+  it('inscrit sans visite : un seul « ton passeport t’attend », puis plus rien avant une nouvelle visite', async () => {
     await member('cleo');
     await visit('cleo', 'k4', '2026-12-10', { retro: 'unknown' }); // un souvenir ajouté au passeport n'est pas une visite du mois
     await run('2027-01');
     await run('2027-02');
     await run('2027-03');
-    expect(sentTo('cleo').map((m) => m.subject)).toEqual(["Ton carnet t'attend · Where's Coffee?"]);
+    expect(sentTo('cleo').map((m) => m.subject)).toEqual(["Ton passeport t'attend · Where's Coffee?"]);
     expect(sentTo('cleo')[0].text).toContain('Aucun café dans ton passeport en décembre.');
 
     await visit('cleo', 'k5', '2027-03-20');
     await run('2027-04'); // mars : une visite, donc un récap
     await run('2027-05'); // avril : plus rien, un seul rappel
     await run('2027-06');
-    expect(sentTo('cleo').map((m) => m.subject)).toEqual(["Ton carnet t'attend · Where's Coffee?", "Mars en cafés · Where's Coffee?", "Ton carnet t'attend · Where's Coffee?"]);
+    expect(sentTo('cleo').map((m) => m.subject)).toEqual(["Ton passeport t'attend · Where's Coffee?", "Mars en cafés · Where's Coffee?", "Ton passeport t'attend · Where's Coffee?"]);
   });
 
   it('désinscription par jeton : valide, elle coupe le récap ; falsifié, rien ne change', async () => {

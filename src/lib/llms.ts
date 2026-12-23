@@ -1,5 +1,5 @@
 // /llms.txt et /llms-full.txt (format llmstxt.org), générés depuis le graphe de maillage. Jamais d'horaires ni de donnée Google.
-import { tagLabel } from '../domain/cafes';
+import { served, tagLabel } from '../domain/cafes';
 import { factLine, type Graph, type GraphCafe } from './linking';
 
 const plural = (n: number, one: string, many: string) => `${n} ${n > 1 ? many : one}`;
@@ -73,7 +73,7 @@ export function llmsFullTxt(g: Graph, site: URL | string, sources: Map<string, {
     `- Adresse : ${x.address}${x.postalCode ? `, ${x.postalCode}` : ''} ${x.cityName}`,
     x.quartier && `- Quartier : ${x.quartier}`,
     x.status === 'temp_closed' && '- Statut : temporairement fermé',
-    x.specialties.length > 0 && `- Spécialités : ${x.specialties.join(', ')}`,
+    served(x.specialties).length > 0 && `- Spécialités : ${served(x.specialties).join(', ')}`,
     x.tags.length > 0 && `- Repères : ${x.tags.map(tagLabel).join(', ')}`,
     x.nearby.length > 0 && `- Autour : ${x.nearby.map(u).join(', ')}`,
     '',
