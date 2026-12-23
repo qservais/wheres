@@ -27,7 +27,7 @@
 	<key>NSCameraUsageDescription</key>
 	<string>Pour scanner le QR du comptoir et ajouter une photo à ta visite.</string>
 	<key>NSLocationWhenInUseUsageDescription</key>
-	<string>Pour te montrer les cafés autour de toi et confirmer ta visite quand tu es sur place.</string>
+	<string>Pour te montrer les cafés autour de toi, dans l’app et le widget, te prévenir quand tu passes près de l’un d’eux si tu l’actives, et confirmer ta visite sur place.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
 	<string>Pour choisir une photo de ta visite.</string>
 	<key>UIApplicationSceneManifest</key>

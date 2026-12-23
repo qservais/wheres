@@ -120,7 +120,16 @@ const day = (d: Date) => d.toLocaleDateString('fr-BE', { day: 'numeric', month: 
           <span class="track" aria-hidden="true"></span>
           <span><strong>Rappel du week-end</strong> <span class="state" aria-hidden="true"><span class="on">· activé</span><span class="off">· désactivé</span></span><br />Une notification le samedi à 10&nbsp;h, pour te donner envie d’un nouveau café. Rien d’autre.</span>
         </label>
-        <p class="hint" id="weekend-msg" data-weekend-msg role="status"></p>
+        <p class="hint" id="weekend-msg" data-weekend-reminder-msg role="status"></p>
+      </div>
+      {/* iPhone seulement : native.ts la montre quand la coque a le plugin Nearby. */}
+      <div data-app-only data-nearby-row hidden>
+        <label class="switch">
+          <input type="checkbox" role="switch" data-nearby aria-describedby="nearby-msg" />
+          <span class="track" aria-hidden="true"></span>
+          <span><strong>Arrête-toi pour un café</strong> <span class="state" aria-hidden="true"><span class="on">· activé</span><span class="off">· désactivé</span></span><br />Une notification quand tu passes près de certains cafés du guide, choisis autour de toi. Ouvre l’app de temps en temps pour que la sélection te suive. Ta position ne nous est pas envoyée.</span>
+        </label>
+        <p class="hint" id="nearby-msg" data-nearby-msg role="status"></p>
       </div>
       <div class="field">
         <label for="lang">Langue</label>
@@ -206,7 +215,7 @@ const day = (d: Date) => d.toLocaleDateString('fr-BE', { day: 'numeric', month: 
   .settings h1 { margin: 0; }
   .back { justify-self: start; display: inline-flex; align-items: center; gap: var(--s-2); min-height: var(--tap); font-weight: 700; color: var(--ink); text-decoration: none; }
   .card p { margin: 0; }
-  .card [data-weekend-msg]:not(:empty) { margin-top: var(--s-2); }
+  .card :is([data-weekend-reminder-msg], [data-nearby-msg]):not(:empty) { margin-top: var(--s-2); }
   .see { display: inline-flex; gap: var(--s-2); justify-content: center; align-items: center; }
   .blocked { display: grid; gap: var(--s-3); padding-top: var(--s-4); border-top: var(--rule); font-size: var(--fs-sm); }
   .blocked ul { list-style: none; padding: 0; margin: 0; display: grid; gap: var(--s-2); }

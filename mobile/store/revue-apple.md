@@ -17,27 +17,27 @@ Demo account: DEMO_EMAIL, code DEMO_CODE. Open the "Moi" tab, tap "Se connecter"
 You can also use any address of your own: the account is created on first sign-in.
 
 ACCOUNT DELETION
-"Moi" tab > gear icon "Paramètres" > "Données & compte" > "Supprimer mon compte" > tick the box > "Supprimer définitivement". The account and its data (visits, photos, notes, reviews, points) are deleted immediately. If the last sign-in is over 24 hours old, a new code is asked first. "Exporter mes données" on the same screen downloads a JSON copy.
+"Moi" tab > gear icon "Paramètres" > "Données & compte" > "Supprimer mon compte" > tick the box > "Supprimer définitivement". The account and all its data are deleted immediately. If the last sign-in is over 24 hours old, a new code is asked first.
 
 NATIVE FEATURES
-- Haptic feedback when a visit is stamped, a sticker is revealed, a café is liked, and on tab changes.
+- Haptic feedback on stamps, stickers, likes and tab changes.
 - Home screen quick actions: Scanner, Passeport, Carte.
 - Optional weekly local notification (weekend reminder), off by default, switched on in Moi > Paramètres. No push notifications.
-- Offline screen with a retry button.
-- Share sheet, universal links, status bar and splash screen in the brand colours.
+- "Arrête-toi pour un café" (same screen, off by default): local notification within 150 m of a listed café. iOS monitors the regions (UNLocationNotificationTrigger, "While Using"); no background location mode.
+- Widget (home and lock screen): nearest café, computed on the device; a tap opens it.
+- Offline screen with retry, share sheet, universal links.
 
 PERMISSIONS
-- Camera: to scan the QR code displayed at a café's counter ("Scanner un café") and to attach an optional photo to a visit. Frames are decoded on the device.
-- Location (when in use): asked only when the user taps "Autour de moi" or "Me recentrer" (sorting and centring happen on the device), taps "Je suis sur place" in the scanner, or agrees to confirm a visit. In the last two cases the position is sent once to our server, compared with the cafés' coordinates (150 m radius) and discarded. Only "confirmed" or "declared" is stored.
-- Photo library: to pick the optional visit photo.
-- Notifications: only for the optional weekend reminder.
+- Camera: to scan the QR code at a café's counter (decoded on the device) and to attach an optional photo to a visit; the photo library is the other way to pick it.
+- Location (when in use): asked only on a user action. "Autour de moi", "Me recentrer", "Arrête-toi pour un café" and the widget work on the device. "Je suis sur place" and visit confirmation send the position once to our server, which compares it with the cafés (150 m) and discards it. Only "confirmed" or "declared" is stored.
+- Notifications: only the two optional ones above.
 To test without being in Liège: open any café page and tap "J'y suis allé". The visit is saved as "notée" (unconfirmed) and appears in the passport.
 
 WOFFEES (POINTS) AND THE "BOUTIQUE" SCREEN
 Woffees are loyalty points with no monetary value. They cannot be bought, sold, transferred or cashed out: the product has no payment of any kind. They are earned only through activity (visits, badges, first reviews). In "Boutique" they are exchanged for cosmetic passport stickers, or for partner café offers redeemed in person at the counter with a one-time code. Nothing is sold, so there is no in-app purchase.
 
 USER-GENERATED CONTENT
-Members can post short text reviews (280 characters, no photos), only after a visit confirmed on site. Every review has a "Signaler" (report) button; a review reported by a signed-in member is hidden immediately until we examine it, within 24 hours. Every review also has "Bloquer ce membre" (block): the member's reviews disappear for the user at once and we are notified. Blocked members can be unblocked in "Moi" > "Paramètres". Abusive accounts are removed; our terms state zero tolerance for objectionable content. Contact: contact@wheres.coffee.
+Members can post short text reviews (280 characters, no photos), only after a visit confirmed on site. Every review has a "Signaler" (report) button; a review reported by a signed-in member is hidden immediately until we examine it, within 24 hours. Every review also has "Bloquer ce membre" (block): the member's reviews disappear for the user at once and we are notified. Abusive accounts are removed; our terms state zero tolerance for objectionable content. Contact: contact@wheres.coffee.
 
 FRIENDS
 Optional and mutual: a request goes to an exact username or from a public profile, and must be accepted. No member search, no messaging. Friends see the cafés where the other has a confirmed stamp (week only, never day, time or live position) and a monthly ranking. It can be hidden in settings.
@@ -79,7 +79,7 @@ Les offres des cafés sont des biens consommés sur place : elles ne relèvent p
 
 ## Classification d'âge
 
-**Apple : 4+.** Réponses au questionnaire : « Aucun » partout (violence, contenu sexuel, grossièretés, alcool, tabac et drogues, jeux d'argent, horreur, thèmes médicaux). Accès web sans restriction : Non, la webview ne sort pas de `wheres.coffee` (`mobile/capacitor.config.ts`). Jeux d'argent et concours : Non. Contenu généré par les utilisateurs : Oui (avis en texte, signalables, masqués dès le premier signalement). Messagerie : Non. Publicité : Non. Je n'ai pas vérifié si la réponse « contenu généré par les utilisateurs » fait monter la tranche dans le questionnaire actuel : le résultat s'affiche avant validation, regarde-le.
+**Apple : 4+**, rempli par l'API le 23/12/2026 et confirmé par Apple. Réponses au questionnaire : « Aucun » partout (violence, contenu sexuel, grossièretés, alcool, tabac et drogues, jeux d'argent, horreur, thèmes médicaux). Accès web sans restriction : Non, la webview ne sort pas de `wheres.coffee` (`mobile/capacitor.config.ts`). Jeux d'argent : Non. Concours : peu fréquents (le classement entre membres). Contenu généré par les utilisateurs : Oui (avis en texte, signalables, masqués dès le premier signalement). Messagerie : Non. Publicité : Non. Réseau social et partage de position : Non (pas de fil, un ami ne voit que la semaine d'un tampon).
 
 **Google Play (IARC) : PEGI 3 attendu.** Catégorie du questionnaire la plus proche : « Référence, actualités ou éducatif ». Les utilisateurs peuvent interagir ou échanger du contenu : Oui (avis publics, pseudos). Partage de la position avec d'autres utilisateurs : Non. Achats numériques : Non. Public cible à déclarer : 13 ans et plus. Ne coche aucune tranche sous 13 ans, sinon les règles « Familles » s'appliquent.
 
@@ -111,4 +111,4 @@ Le contenu se limite à Liège et l'interface est en français (`src/lib/i18n.ts
 9. **Statut de commerçant (DSA, Union européenne).** Les deux stores demandent si tu es commerçant. Le site se dit « personnel et non commercial » (mentions légales), mais la boutique relaie des offres de cafés. À toi de trancher : en commerçant, ton adresse et ton téléphone s'affichent sur la fiche.
 10. **1.2, conditions d'utilisation.** Corrigé : `src/pages/[lang]/conditions.astro` cite le code à 6 chiffres, la tolérance zéro et le délai de 24 heures.
 11. **Revue sur iPad.** L'app est réservée à l'iPhone (`TARGETED_DEVICE_FAMILY = 1`), mais Apple la teste souvent sur un iPad, en mode iPhone agrandi. À essayer une fois sur TestFlight : connexion, scanner, carte.
-12. **Captures sans le Passeport.** `captures/` n'a pas l'écran Passeport (il faut `PASSPORT_COOKIE`, voir `README.md`). C'est l'écran qui distingue l'app d'un site : à refaire avec lui avant de soumettre.
+12. **Captures.** Corrigé : `captures/` a l'écran Passeport, placé en deuxième sur la fiche.

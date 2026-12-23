@@ -11,6 +11,11 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate {
         if let item = connectionOptions.shortcutItem {
             open(item)
         }
+        // Lancement à froid depuis une notification de café (NearbyPlugin.swift) : le pont Capacitor naît trop tard pour la recevoir à coup sûr.
+        if let extra = connectionOptions.notificationResponse?.notification.request.content.userInfo["cap_extra"] as? [String: Any],
+           let url = (extra["url"] as? String).flatMap(URL.init(string:)) {
+            SceneDelegateProxy.shared.handle(openURL: url)
+        }
     }
 
     // App déjà ouverte.

@@ -12,6 +12,7 @@ public struct CapacitorView: UIViewControllerRepresentable {
 // Glisser depuis le bord gauche pour revenir en arrière, comme dans Safari : le site est fait de vraies pages.
 final class AppViewController: CAPBridgeViewController {
     override func capacitorDidLoad() {
+        bridge?.registerPluginInstance(NearbyPlugin())
         webView?.allowsBackForwardNavigationGestures = true
     }
 }

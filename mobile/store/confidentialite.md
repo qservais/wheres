@@ -22,6 +22,7 @@ L'app charge le site dans une webview. Apple demande de déclarer ce qui est col
 | Adresse IP et User-Agent de la session | Serveur, table `session` | Oui | `src/db/schema.ts` (`ip_address`, `user_agent`), `src/auth/auth.ts` (`cf-connecting-ip`) |
 | Revendication d'un café par son gérant : rôle, e-mail professionnel, justificatif | Serveur et R2 (`claims/`) | Oui | `src/domain/claims.ts`, `src/domain/account.ts` |
 | Position pour « Autour de moi » et « Me recentrer » | Reste sur l'appareil. Le tri par distance et le centrage se font dans la page | Non | `src/lib/locate.ts` (première ligne), `src/pages/[lang]/explore.astro`, `src/pages/[lang]/carte.astro` |
+| Position pour « Arrête-toi pour un café » et le widget (iPhone) | Reste sur l'appareil : l'iPhone télécharge la liste publique (`GET /api/cafes.json`, sans position) et compare lui-même | Non | `mobile/ios/App/Shared/Cafes.swift`, `mobile/ios/App/App/NearbyPlugin.swift`, `mobile/ios/App/Widget/NearbyWidget.swift` |
 | Position pour « Je suis sur place » (scanner) | Envoyée une fois au serveur (`POST /api/nearby`), comparée aux coordonnées des cafés, puis jetée | Non (rien n'est gardé) | `src/pages/api/nearby.ts` |
 | Position pour confirmer une visite | Envoyée une fois au serveur (`lat`, `lon`, `accuracy` dans le `POST /api/visits`), comparée aux coordonnées du café (150 m), puis jetée. Seul le statut est enregistré | Non (rien n'est gardé) | `src/components/CafeActions.astro` (`getCurrentPosition`), `src/pages/api/visits.ts`, `src/domain/collection.ts` (`confirmationFor`) |
 | Image de la caméra pendant le scan du QR code | Reste sur l'appareil, décodée par jsQR | Non | `src/scripts/qr-scanner.ts` |
@@ -40,12 +41,13 @@ Chiffrement en transit : oui. L'app ne charge que `https://wheres.coffee` (`mobi
 
 ## Apple : App Privacy
 
-**« Collectez-vous des données depuis cette app ? »** Oui.
+**« Collectez-vous des données depuis cette app ? »** Oui. Saisi dans App Store Connect le 23/12/2026, pas encore publié.
 
 | Type de données (libellé Apple) | Collecté | Finalité | Lié à l'utilisateur | Suivi |
 |---|---|---|---|---|
 | Coordonnées, Adresse e-mail | Oui | Fonctionnalité de l'app | Oui | Non |
 | Coordonnées, Nom | Oui (nom public facultatif) | Fonctionnalité de l'app | Oui | Non |
+| Contacts | Oui (liste d'amis : Apple y range le « graphe social » ; le carnet d'adresses du téléphone n'est jamais lu) | Fonctionnalité de l'app | Oui | Non |
 | Contenu utilisateur, Photos ou vidéos | Oui (photo de visite facultative, justificatif de revendication) | Fonctionnalité de l'app | Oui | Non |
 | Contenu utilisateur, Autre contenu utilisateur | Oui (visites, notes privées, avis, favoris) | Fonctionnalité de l'app | Oui | Non |
 | Identifiants, Identifiant utilisateur | Oui (identifiant de compte, pseudo) | Fonctionnalité de l'app | Oui | Non |
@@ -53,7 +55,7 @@ Chiffrement en transit : oui. L'app ne charge que `https://wheres.coffee` (`mobi
 | Diagnostic, Autres données de diagnostic | Oui (adresse IP et User-Agent de la session, pour la sécurité) | Fonctionnalité de l'app | Oui | Non |
 | Position, Position exacte | Non | | | |
 | Position, Position approximative | Non | | | |
-| Tout le reste (santé, finances, contacts, historique de navigation, historique de recherche, achats, identifiant de l'appareil, données publicitaires, données sensibles) | Non | | | |
+| Tout le reste (santé, finances, historique de navigation, historique de recherche, achats, identifiant de l'appareil, données publicitaires, données sensibles) | Non | | | |
 
 **« Utilisez-vous ces données à des fins de suivi ? »** Non. Aucune donnée n'est croisée avec celles d'un tiers pour de la publicité, ni transmise à un courtier en données. Pas de demande App Tracking Transparency à prévoir.
 
@@ -103,10 +105,10 @@ URL web à donner à Google Play (« URL de suppression de compte ») : `https:/
 1. **Adresse IP de la session.** Apple n'a pas de case « adresse IP » et demande de la ranger selon l'usage. Ici elle sert à la sécurité des sessions : « Autres données de diagnostic » est mon choix le plus proche, pas une certitude. Google n'a pas de case non plus : je ne la déclare pas.
 2. **Tuiles OpenFreeMap.** Après « Me recentrer », la carte demande à `tiles.openfreemap.org` les tuiles autour de la position. Ce tiers voit donc une adresse IP et une zone approximative. Je ne l'ai pas déclaré comme collecte de position (aucun identifiant, pas de coordonnées envoyées), mais c'est une lecture, pas un fait établi. La politique de confidentialité le cite parmi les destinataires (`src/pages/[lang]/confidentialite.astro`).
 3. **URL de suppression pour Google Play.** Google veut une page qui met en avant les étapes de suppression. La politique de confidentialité les contient, dans « Vos droits », en bas de page. Si Google la refuse, il faudra une page publique dédiée (par exemple `/fr/supprimer-mon-compte/`). Elle n'existe pas aujourd'hui.
-4. **Politique de confidentialité.** Réglé : elle a une section « Application mobile » (code à 6 chiffres, appareil photo, rappel du week-end). Apple compare le texte et l'app : à relire si l'app gagne une permission.
+4. **Politique de confidentialité.** Réglé : elle a une section « Application mobile » (code à 6 chiffres, appareil photo, rappel du week-end, cafés à proximité). Apple compare le texte et l'app : à relire si l'app gagne une permission.
 5. **Politique en français seulement.** `/en/confidentialite/` renvoie 404 (`src/lib/i18n.ts` : seul `fr` est publié). La fiche anglaise pointe donc vers la page française.
 6. **Journaux de l'hébergeur.** La politique annonce des journaux techniques « conservés quelques jours » par Cloudflare. Je n'ai pas pu vérifier leur contenu ni leur durée depuis le code. Une recherche (`/fr/explore/?q=…`) passe par l'URL et pourrait y figurer. Non déclaré.
 7. **Cookie `wc_like`.** Identifiant aléatoire haché, sans lien avec un compte. Non déclaré comme identifiant d'appareil. Lecture défendable, non vérifiée auprès des stores.
 8. **« Facultative » chez Google.** J'ai marqué toutes les données facultatives parce que l'app s'utilise sans compte. Si tu considères le passeport comme la fonction principale, l'adresse e-mail devient « obligatoire ».
-9. **Libellé de permission de la position.** Réglé : `mobile/ios/App/App/Info.plist` cite les deux usages, les cafés autour de toi et la confirmation de visite (c'est là que la position part au serveur). Côté Android, `AndroidManifest.xml` déclare caméra, position et notifications, ce qui colle avec les réponses ci-dessus.
-10. **Manifeste de confidentialité iOS.** Il n'y a pas de `PrivacyInfo.xcprivacy` au niveau de l'app, et il n'en faut pas aujourd'hui (vérifié dans le code le 22/12/2026). Apple l'exige quand le code natif appelle une API « à motif obligatoire » (UserDefaults, dates de fichier, temps depuis le démarrage, espace disque, claviers actifs) ou fait du suivi. Ni les quatre fichiers Swift de l'app, ni Capacitor, ni les six plugins n'en appellent, et Capacitor embarque son propre manifeste (`mobile/node_modules/@capacitor/ios/Sources/Capacitor/PrivacyInfo.xcprivacy`). Il faudra en ajouter un le jour où arrive un plugin qui utilise ces API (`@capacitor/preferences`, `@capacitor/filesystem`…), ou si App Store Connect envoie un avis ITMS-91053 après un envoi.
+9. **Libellé de permission de la position.** Réglé : `mobile/ios/App/App/Info.plist` cite les usages : les cafés autour de toi (app et widget), la notification de proximité et la confirmation de visite (c'est là que la position part au serveur). Côté Android, `AndroidManifest.xml` déclare caméra, position et notifications, ce qui colle avec les réponses ci-dessus.
+10. **Manifeste de confidentialité iOS.** Il n'y a pas de `PrivacyInfo.xcprivacy` au niveau de l'app, et il n'en faut pas aujourd'hui (vérifié dans le code le 22/12/2026). Apple l'exige quand le code natif appelle une API « à motif obligatoire » (UserDefaults, dates de fichier, temps depuis le démarrage, espace disque, claviers actifs) ou fait du suivi. Ni les fichiers Swift de l'app et du widget (revus le 23/12/2026), ni Capacitor, ni les six plugins n'en appellent, et Capacitor embarque son propre manifeste (`mobile/node_modules/@capacitor/ios/Sources/Capacitor/PrivacyInfo.xcprivacy`). Il faudra en ajouter un le jour où arrive un plugin qui utilise ces API (`@capacitor/preferences`, `@capacitor/filesystem`…), ou si App Store Connect envoie un avis ITMS-91053 après un envoi.

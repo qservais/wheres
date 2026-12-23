@@ -50,6 +50,40 @@ export async function setWeekendReminder(on: boolean): Promise<boolean> {
   }
 }
 
+const NEARBY_KEY = 'wc:app:nearby'; // absent = coupé ; sinon, date (ms) du dernier armement
+export const nearbyOn = () => localStorage.getItem(NEARBY_KEY) !== null;
+/** « Arrête-toi pour un café » (iPhone, NearbyPlugin.swift) : arme les abords des cafés proches ou les oublie ; renvoie l'état réel. */
+export async function setNearby(on: boolean, ask = true): Promise<boolean> {
+  const nearby = plugin('Nearby');
+  try {
+    if (!nearby) return false;
+    if (on) {
+      const armed = (await nearby.arm({ ask })).on; // faux = autorisation refusée ou retirée depuis ; une panne passe par le catch
+      if (armed) localStorage.setItem(NEARBY_KEY, String(Date.now()));
+      else localStorage.removeItem(NEARBY_KEY);
+      return armed;
+    }
+    await nearby.disarm();
+    localStorage.removeItem(NEARBY_KEY);
+    return false;
+  } catch {
+    return nearbyOn();
+  }
+}
+
+/** Interrupteur de Paramètres réglé sur l'appareil : reflète l'état réel, et explique si le système refuse. */
+function bindSwitch(name: string, isOn: () => boolean, set: (on: boolean) => Promise<boolean>, refused: string) {
+  const sw = document.querySelector<HTMLInputElement>(`[data-${name}]`);
+  if (!sw) return;
+  sw.checked = isOn();
+  sw.addEventListener('change', async () => {
+    const want = sw.checked;
+    sw.checked = await set(want);
+    const msg = document.querySelector(`[data-${name}-msg]`);
+    if (msg) msg.textContent = want && !sw.checked ? refused : '';
+  });
+}
+
 export function initNative() {
   if (!document.documentElement.dataset.app) return;
 
@@ -62,6 +96,11 @@ export function initNative() {
   // Écouter « backButton » coupe le comportement par défaut d'Android : on le refait, puis on quitte en bout d'historique.
   app?.addListener?.('backButton', ({ canGoBack }: { canGoBack: boolean }) => (canGoBack ? history.back() : app.exitApp()));
   app?.addListener?.('appUrlOpen', ({ url }: { url: string }) => { const path = deepLinkPath(url); if (path) location.href = path; });
+  // Notification touchée : celle d'un café ouvre sa fiche.
+  plugin('LocalNotifications')?.addListener?.('localNotificationActionPerformed', ({ notification }: any) => {
+    const path = deepLinkPath(notification?.extra?.url);
+    if (path) location.href = path;
+  });
 
   // WebView Android : pas de Web Share. Posé depuis le <head>, donc avant les composants qui testent « 'share' in navigator ».
   const share = plugin('Share');
@@ -103,15 +142,12 @@ export function initNative() {
   // Check-in confirmé arrivé par rechargement (formulaire sans fetch) : le sticker « Tamponné ! » est déjà dans la page.
   if (document.querySelector('[data-moment]')) haptic('checkin');
 
-  // Rappel du week-end (Moi → Paramètres) : état local à l'appareil, coupé par défaut.
-  const sw = document.querySelector<HTMLInputElement>('[data-weekend-reminder]');
-  if (sw) {
-    sw.checked = weekendReminderOn();
-    sw.addEventListener('change', async () => {
-      const want = sw.checked;
-      sw.checked = await setWeekendReminder(want);
-      const msg = document.querySelector('[data-weekend-msg]');
-      if (msg) msg.textContent = want && !sw.checked ? 'Impossible d’activer le rappel. Autorise les notifications de Where’s Coffee? dans les réglages de ton téléphone, puis réessaie.' : '';
-    });
+  // Moi → Paramètres : états locaux à l'appareil, coupés par défaut.
+  bindSwitch('weekend-reminder', weekendReminderOn, setWeekendReminder, 'Impossible d’activer le rappel. Autorise les notifications de Where’s Coffee? dans les réglages de ton téléphone, puis réessaie.');
+  if (plugin('Nearby')) {
+    document.querySelector('[data-nearby-row]')?.removeAttribute('hidden');
+    bindSwitch('nearby', nearbyOn, setNearby, 'Impossible de l’activer. Dans Réglages, autorise les notifications et la position exacte de Where’s Coffee?, puis réessaie.');
+    // Les 20 cafés surveillés suivent le membre : on réarme autour de lui, une fois par jour au plus, sans rien lui demander.
+    if (nearbyOn() && Date.now() - Number(localStorage.getItem(NEARBY_KEY)) > 864e5) setNearby(true, false);
   }
 }
