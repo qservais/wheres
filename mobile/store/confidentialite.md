@@ -11,6 +11,9 @@ L'app charge le site dans une webview. Apple demande de déclarer ce qui est col
 | Adresse e-mail | Serveur, table `user`. Sert à la connexion par code | Oui | `src/auth/auth.ts` (plugin `emailOTP`), `src/db/schema.ts` |
 | Nom, nom public (facultatif), pseudo | Serveur, table `user`. Le pseudo est public si le profil ou le classement est activé | Oui | `src/pages/[lang]/profil/parametres.astro`, `src/domain/account.ts` |
 | Visites (café, jour, statut confirmée ou déclarée), favoris, liste « À visiter », « j'aime » | Serveur | Oui | `src/pages/api/visits.ts`, `src/domain/collection.ts`, `src/domain/account.ts` |
+| Boisson prise lors d'une visite (facultative, liste fixe) | Serveur | Oui | `src/db/schema.ts` (`VISIT_DRINK`) |
+| Amis : demandes (pseudo saisi, date), amitiés, choix de cacher ses passages | Serveur. Un ami accepté voit les cafés tamponnés et la semaine, jamais le jour ni l'heure | Oui | `src/domain/friends.ts`, `src/db/schema.ts` (`friendships`) |
+| Choix de recevoir le récap du mois, date du dernier envoi | Serveur | Oui | `src/db/schema.ts` (`email_recap`) |
 | Note privée d'une visite | Serveur, jamais publique | Oui | `src/pages/api/visits.ts` (`notePrivate`) |
 | Photo d'une visite (facultative, 8 Mo max) | Stockage R2 sous `visits/<id du membre>/`, jamais publique | Oui | `src/pages/api/visits.ts` (`storeVisitPhoto`), `src/domain/account.ts` |
 | Avis (280 caractères, étiquettes), signalements d'avis | Serveur. Les avis sont publics, avec le pseudo | Oui | `src/domain/reviews.ts`, `src/pages/api/reviews/index.ts` |
@@ -19,6 +22,7 @@ L'app charge le site dans une webview. Apple demande de déclarer ce qui est col
 | Adresse IP et User-Agent de la session | Serveur, table `session` | Oui | `src/db/schema.ts` (`ip_address`, `user_agent`), `src/auth/auth.ts` (`cf-connecting-ip`) |
 | Revendication d'un café par son gérant : rôle, e-mail professionnel, justificatif | Serveur et R2 (`claims/`) | Oui | `src/domain/claims.ts`, `src/domain/account.ts` |
 | Position pour « Autour de moi » et « Me recentrer » | Reste sur l'appareil. Le tri par distance et le centrage se font dans la page | Non | `src/lib/locate.ts` (première ligne), `src/pages/[lang]/explore.astro`, `src/pages/[lang]/carte.astro` |
+| Position pour « Je suis sur place » (scanner) | Envoyée une fois au serveur (`POST /api/nearby`), comparée aux coordonnées des cafés, puis jetée | Non (rien n'est gardé) | `src/pages/api/nearby.ts` |
 | Position pour confirmer une visite | Envoyée une fois au serveur (`lat`, `lon`, `accuracy` dans le `POST /api/visits`), comparée aux coordonnées du café (150 m), puis jetée. Seul le statut est enregistré | Non (rien n'est gardé) | `src/components/CafeActions.astro` (`getCurrentPosition`), `src/pages/api/visits.ts`, `src/domain/collection.ts` (`confirmationFor`) |
 | Image de la caméra pendant le scan du QR code | Reste sur l'appareil, décodée par jsQR | Non | `src/scripts/qr-scanner.ts` |
 | Réglage du rappel du week-end | Reste sur l'appareil (`localStorage`) | Non | `src/scripts/native.ts` (`wc:app:weekend-reminder`) |
