@@ -1,9 +1,9 @@
 {
-  "name": "Where’s Coffee?",
-  "short_name": "Where’s Coffee?",
-  "description": "Trouvez votre prochain café préféré, ville par ville.",
+  "name": "Where's Coffee?",
+  "short_name": "Where's Coffee?",
+  "description": "Trouve ton prochain café préféré, ville par ville.",
   "lang": "fr",
-  "start_url": "/",
+  "start_url": "/fr/",
   "scope": "/",
   "display": "standalone",
   "theme_color": "#F5EDDA",
