@@ -113,6 +113,8 @@ test.describe('pages publiques', () => {
     await expect(page.getByRole('heading', { name: 'Torréfié sur place' })).toBeVisible();
     await expect(page.getByRole('heading', { name: 'Toutes les adresses' })).toBeVisible();
     await expect(page.locator('ol.list > li')).toHaveCount(37);
+    // La liste complète est la même qu'Explorer : une grille sans puces, jamais une liste numérotée brute (ses styles ont déjà été perdus une fois).
+    expect(await page.locator('ol.list').evaluate((el) => { const c = getComputedStyle(el); return [c.display, c.listStyleType, c.paddingLeft]; })).toEqual(['grid', 'none', '0px']);
     // Texte alternatif des photos : une fois par café, dans la liste complète ; les rubriques au-dessus restent décoratives.
     expect(await page.locator('ol.list .media img:not(.fallback)').evaluateAll((l) => l.filter((i) => !(i as HTMLImageElement).alt).length)).toBe(0);
     expect(await page.locator('.card.rail .media img').evaluateAll((l) => l.filter((i) => (i as HTMLImageElement).alt).length)).toBe(0);
