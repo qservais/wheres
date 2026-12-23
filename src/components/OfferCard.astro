@@ -28,12 +28,11 @@ const why = soldOut ? t(lang, 'offer.sold_out') : missing ? t(lang, 'offer.missi
 const included = sticker && (owned ? t(lang, 'offer.sticker_owned') : t(lang, 'offer.sticker_included', { name: sticker.name }));
 ---
 <PartnerCard lang={lang} offer={o}>
-  {o.description && <p>{offerText(o.description)}</p>}
+  <p slot="meta" class="stock">{soldOut ? t(lang, 'offer.sold_out') : t(lang, 'offer.stock', { count: o.stock })}{o.endsAt && <><br />{t(lang, 'offer.until', { date: lastDay(o.endsAt, lang) })}</>}</p>
   {included && <p class="stk" data-offer-sticker={owned ? 'owned' : 'included'}><Icon name={owned ? 'check-circle' : 'plus'} size={20} />{included}</p>}
-  <p class="stock">{soldOut ? t(lang, 'offer.sold_out') : t(lang, 'offer.stock', { count: o.stock })}{o.endsAt && <><br />{t(lang, 'offer.until', { date: lastDay(o.endsAt, lang) })}</>}</p>
   <details>
     <summary>{t(lang, 'offer.conditions')}<Icon name="chevron-down" size={18} /></summary>
-    <p>{t(lang, 'offer.single_use')} {t(lang, 'offer.where', { cafe: offerCafe(o.cafeName), address: o.cafeAddress })}</p>
+    <p>{o.description && `${offerText(o.description)} `}{t(lang, 'offer.single_use')} {t(lang, 'offer.where', { cafe: offerCafe(o.cafeName), address: o.cafeAddress })}</p>
   </details>
   <Fragment slot="foot">
     <p class="cost"><Icon name="bean" size={24} /><b>{o.cost}</b> {t(lang, 'offer.woffees', { count: o.cost })}</p>
@@ -68,7 +67,7 @@ const included = sticker && (owned ? t(lang, 'offer.sticker_owned') : t(lang, 'o
 
 <style>
   .stk { display: flex; align-items: flex-start; gap: 6px; font-weight: 700; line-height: 1.35; }
-  .stock { font-size: var(--fs-xs); font-weight: 600; }
+  .stock { margin: 0; font-size: var(--fs-xs); }
   details { font-size: var(--fs-xs); }
   summary { display: inline-flex; align-items: center; gap: 4px; min-height: var(--tap); font-weight: 700; cursor: pointer; list-style: none; text-decoration: underline; text-underline-offset: .2em; }
   summary::-webkit-details-marker { display: none; }

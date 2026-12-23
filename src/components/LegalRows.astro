@@ -1,0 +1,11 @@
+---
+// App seulement : les liens légaux du pied de page, que l'app n'affiche pas (app.css). Paramètres, et Moi sans compte.
+import ActionRow from './ActionRow.astro';
+interface Props { lang: string }
+const { lang } = Astro.props;
+---
+<div data-app-only>
+  <ActionRow icon="lock" title="Confidentialité" href={`/${lang}/confidentialite/`} />
+  <ActionRow icon="list" title="Conditions d’utilisation" href={`/${lang}/conditions/`} />
+  <ActionRow icon="info" title="Mentions légales" href={`/${lang}/mentions-legales/`} />
+</div>

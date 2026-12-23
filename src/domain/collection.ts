@@ -118,6 +118,22 @@ export async function setVisitDrink(db: Db, userId: string, visitId: string, dri
   if (!v) throw new NotFoundError('visite introuvable');
 }
 
+/**
+ * Corrige le jour d'un passage noté ou d'un souvenir (AAAA-MM-JJ, jamais dans le futur). Un souvenir au mois ou sans date devient daté au jour.
+ * Un passage confirmé garde sa date : c'est le serveur qui l'a constatée sur place. Les woffees suivent l'id du passage, ils ne bougent pas.
+ */
+export async function setVisitDate(db: Db, userId: string, visitId: string, day: string, now = new Date()): Promise<void> {
+  const v = await db.select().from(visits).where(and(eq(visits.id, visitId), eq(visits.userId, userId))).get();
+  if (!v) throw new NotFoundError('visite introuvable');
+  if (v.confirmation === 'confirmed') throw new InvalidVisitError('passage confirmé sur place');
+  if (!PAST_DAY.test(day)) throw new InvalidVisitError(`date invalide : ${day}`);
+  const { visitedOn } = pastVisitDate(day, now);
+  const twin = await db.select({ id: visits.id }).from(visits)
+    .where(and(eq(visits.userId, userId), eq(visits.cafeId, v.cafeId), eq(visits.visitedOn, visitedOn), ne(visits.id, visitId))).get();
+  if (twin) throw new InvalidVisitError('déjà un passage ce jour-là dans ce café');
+  await db.update(visits).set({ visitedOn, retro: v.retro && 'day' }).where(eq(visits.id, visitId));
+}
+
 // ── Visites passées (« souvenirs ») ─────────────────────────────────────────
 
 export const PAST_VISITS_MAX = 60;
@@ -126,7 +142,7 @@ const PAST_MONTH = /^\d{4}-(0[1-9]|1[0-2])$/;
 export interface PastVisitInput { cafeId: string; visitedOn?: string | null } // 'AAAA-MM-JJ', 'AAAA-MM' ou rien (date inconnue)
 export interface PastVisitsResult { added: Visit[]; woffees: number; newBadges: string[]; completedCities: string[] }
 
-const brusselsDay = (now: Date) => now.toLocaleDateString('en-CA', { timeZone: 'Europe/Brussels' });
+export const brusselsDay = (now: Date) => now.toLocaleDateString('en-CA', { timeZone: 'Europe/Brussels' });
 
 /** Date stockée et précision d'un souvenir. Jamais dans le futur, pas avant 2000. */
 export function pastVisitDate(raw: string | null | undefined, now = new Date()): { visitedOn: string; retro: NonNullable<Visit['retro']> } {

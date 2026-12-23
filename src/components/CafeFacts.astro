@@ -2,9 +2,8 @@
 import { formatPhone, type CafeDetail } from '../domain/cafes';
 import ActionRow from './ActionRow.astro';
 
-// goId : menu « Y aller » (GoThere) de la fiche, ouvert aussi par la ligne Itinéraire.
-interface Props { cafe: CafeDetail; goId: string }
-const { cafe, goId } = Astro.props;
+interface Props { cafe: CafeDetail }
+const { cafe } = Astro.props;
 const DAYS = ['Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi', 'Dimanche'];
 const hhmm = (t: string) => t.replace(':', ' h ');
 const host = (u: string) => u.replace(/^https?:\/\/(www\.)?/, '').replace(/\/$/, '');
@@ -13,13 +12,14 @@ const byDay = DAYS.map((label, i) => ({ label, slots: cafe.hours.filter((h) => h
 ---
 <!-- Lignes cliquables seulement quand la donnée existe ; liens externes : même destination, nouvel onglet, noopener. -->
 <div class="links">
-  <ActionRow icon="route" title="Itinéraire" desc={`${cafe.address}${cafe.postalCode ? `, ${cafe.postalCode}` : ''} ${cafe.cityName}`} popovertarget={goId} />
   {cafe.website && <ActionRow icon="website" title="Site" desc={host(cafe.website)} href={cafe.website} external />}
-  {cafe.instagram && <ActionRow icon="camera" title="Instagram" desc={handle(cafe.instagram)} href={cafe.instagram} external />}
-  {cafe.facebook && <ActionRow icon="share" title="Facebook" desc="Page officielle" href={cafe.facebook} external />}
+  {cafe.instagram && <ActionRow icon="instagram" title="Instagram" desc={handle(cafe.instagram)} href={cafe.instagram} external />}
+  {cafe.facebook && <ActionRow icon="facebook" title="Facebook" desc="Page officielle" href={cafe.facebook} external />}
   {cafe.phone && <ActionRow icon="phone" title="Téléphone" desc={formatPhone(cafe.phone)} href={`tel:${cafe.phone.replace(/\s/g, '')}`} />}
 </div>
-{(cafe.hours.length > 0 || cafe.priceNote) && <dl class="facts">
+<dl class="facts">
+  {/* Simple information : « Y aller », en haut de la fiche, ouvre l'itinéraire. */}
+  <div class="row"><dt>Adresse</dt><dd>{cafe.address}{cafe.postalCode && `, ${cafe.postalCode}`} {cafe.cityName}</dd></div>
   {cafe.hours.length > 0 && (
     <div class="row hours">
       <dt>Horaires</dt>
@@ -49,7 +49,7 @@ const byDay = DAYS.map((label, i) => ({ label, slots: cafe.hours.filter((h) => h
   {cafe.priceNote && (
     <div class="row"><dt>Prix</dt><dd>{cafe.priceNote}</dd></div>
   )}
-</dl>}
+</dl>
 
 <style>
   .links { display: grid; border-top: var(--rule); }

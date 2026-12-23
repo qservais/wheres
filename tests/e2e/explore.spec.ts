@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test';
+import { pick } from '../helpers/filters';
 
 const visible = (page: import('@playwright/test').Page) => page.locator('[data-results] > li:not([hidden])');
 // Adresses d'une ligne : enseigne (data-addrs) ou café seul. Chaque adresse est évaluée à part.
@@ -8,8 +9,8 @@ test('un filtre met à jour la liste et le lien vers la carte', async ({ page })
   await page.goto('/fr/explore/');
   await expect(page.locator('[data-cafe-map]')).toHaveCount(0); // liste seule : la carte vit sur /fr/carte/
   await expect(visible(page)).toHaveCount(35);
-  await page.getByRole('button', { name: 'Matcha', exact: true }).click();
-  await expect(page.getByRole('button', { name: 'Matcha', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  await pick(page, 'matcha');
+  await expect(page.locator('[data-filter="matcha"]')).toHaveAttribute('aria-pressed', 'true');
   const n = await visible(page).count();
   expect(n).toBeGreaterThan(0);
   expect(n).toBeLessThan(35);
@@ -22,7 +23,7 @@ test('un filtre met à jour la liste et le lien vers la carte', async ({ page })
 test('la liste filtre sans carte', async ({ page }) => {
   await page.goto('/fr/explore/');
   await expect(visible(page)).toHaveCount(35);
-  await page.getByRole('button', { name: 'Brunch', exact: true }).click();
+  await pick(page, 'brunch');
   expect(await visible(page).count()).toBeLessThan(35);
 });
 
@@ -51,7 +52,7 @@ test('API : /api/cafes.json filtre et trie par distance', async ({ request }) =>
 test('recherche nom + adresse, 0 résultat, « Effacer les filtres »', async ({ page }) => {
   await page.goto('/fr/explore/');
   const search = page.getByRole('combobox', { name: 'Chercher un café, une rue ou un quartier' });
-  await expect(search).toHaveAttribute('placeholder', 'Un café, une rue, un quartier…');
+  await expect(search).toHaveAttribute('placeholder', 'Café, rue, quartier…');
   await search.fill('hors-chateau');
   await expect.poll(() => visible(page).count()).toBeLessThan(35);
   for (const a of await visible(page).evaluateAll(addrsOf)) expect(a.some((x) => x.text.includes('hors-chateau'))).toBe(true);
@@ -67,18 +68,18 @@ test('recherche nom + adresse, 0 résultat, « Effacer les filtres »', async ({
 
 test('les filtres reviennent avec le retour arrière depuis une fiche', async ({ page }) => {
   await page.goto('/fr/explore/');
-  await page.getByRole('button', { name: 'Brunch', exact: true }).click();
+  await pick(page, 'brunch');
   const n = await visible(page).count();
   const first = visible(page).first().locator('h3 a');
   await first.click();
   await page.waitForURL(/\/fr\/belgique\/liege\/[^/]+\/$/);
   await page.goBack();
   await expect(page).toHaveURL(/tag=brunch/);
-  await expect(page.getByRole('button', { name: 'Brunch', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('[data-filter="brunch"]')).toHaveAttribute('aria-pressed', 'true');
   await expect(visible(page)).toHaveCount(n);
 });
 
-test('téléphone : un filtre replie les lignes sorties (et déplie « 1 filtre actif ») au lieu de tout changer d’un coup ; net en mouvement réduit', async ({ page }) => {
+test('téléphone : un filtre replie les lignes sorties (et déplie la ligne des filtres actifs) au lieu de tout changer d’un coup ; net en mouvement réduit', async ({ page }) => {
   await page.goto('/fr/explore/');
   await expect(visible(page)).toHaveCount(35);
   // Synchrone, donc insensible à la charge : état d'une ligne sans brunch et de la ligne des filtres actifs juste après le clic.
@@ -128,7 +129,7 @@ test('stockage bloqué (Safari « Bloquer tous les cookies ») : aucune erreur J
   page.on('pageerror', (e) => errors.push(e.message));
   await page.goto('/fr/explore/');
   await expect(visible(page)).toHaveCount(35);
-  await page.getByRole('button', { name: 'Brunch', exact: true }).click();
+  await pick(page, 'brunch');
   expect(await visible(page).count()).toBeLessThan(35);
   expect(errors).toEqual([]);
 });
@@ -175,4 +176,48 @@ test('les photos « lazy » à l’écran se chargent malgré leur masque d’ap
   const photo = page.locator('[data-results] img[loading="lazy"][src^="/media/"]').first();
   await photo.scrollIntoViewIfNeeded();
   await expect(photo).toHaveAttribute('data-ld', /./); // posé au chargement ou à l'échec : l'image a bien été demandée
+});
+
+test('sélecteur : plusieurs choix à la suite, chacun annonce ce qu’il laisserait, le bouton compte les filtres', async ({ page }) => {
+  await page.goto('/fr/explore/');
+  await page.locator('[data-pick-open]').click();
+  const opt = (f: string) => page.locator(`[data-filter="${f}"]`);
+  const n = async (f: string) => Number(await opt(f).locator('[data-opt-n]').textContent());
+  await expect(opt('matcha')).toBeVisible();
+  const brunch = await n('brunch'), matcha = await n('matcha');
+  await opt('matcha').click();
+  await expect(page.locator('[data-pick-ok]')).toHaveText(`Voir ${matcha} cafés`);
+  expect(await n('brunch')).toBeLessThan(brunch); // le nombre suit les choix déjà faits
+  const both = await n('brunch');
+  await opt('brunch').click(); // la feuille est restée ouverte
+  await expect(page.locator('[data-count]')).toHaveText(new RegExp(`^${both} cafés?$`));
+  await page.locator('[data-pick-ok]').click();
+  await expect(opt('matcha')).toBeHidden();
+  await expect(page.locator('[data-pick-n]')).toHaveText('2');
+  await expect(page.locator('[data-active-n]')).toHaveText('Matcha, Brunch');
+  await page.locator('[data-clear]').click();
+  await expect(visible(page)).toHaveCount(35);
+  await expect(page.locator('[data-pick-n]')).toBeHidden();
+});
+
+test('tri : aimés, visités, A à Z ; il reste avec un filtre et après un aller-retour, le serveur rend le même ordre', async ({ page }) => {
+  await page.goto('/fr/explore/');
+  const order = () => page.locator('[data-results] > li').evaluateAll((els) => els.map((e) => (e as HTMLElement).dataset.slug));
+  const values = (k: string) => page.locator('[data-results] > li').evaluateAll((els, k) => els.map((e) => Number((e as HTMLElement).dataset[k])), k);
+  const az = await order();
+  for (const k of ['likes', 'visites']) {
+    await page.locator('[data-sort]').selectOption(k);
+    await expect(page).toHaveURL(new RegExp(`tri=${k}`));
+    const v = await values(k);
+    expect(v).toEqual([...v].sort((a, b) => b - a));
+  }
+  const byVisits = await order();
+  await pick(page, 'brunch');
+  await expect(page).toHaveURL(/tag=brunch&tri=visites/);
+  await expect(page.locator('[data-to-map]')).toHaveAttribute('href', '/fr/carte/?tag=brunch');
+  await page.goto('/fr/explore/?tri=visites');
+  expect(await order()).toEqual(byVisits);
+  await page.locator('[data-sort]').selectOption('');
+  expect(await order()).toEqual(az);
+  expect(page.url()).not.toContain('tri=');
 });

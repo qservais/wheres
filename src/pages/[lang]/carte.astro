@@ -54,7 +54,7 @@ const canonical = new URL(`/${lang}/carte/`, Astro.site).href;
               data-visited={visited.has(c.id) ? '1' : '0'} hidden={!isShown(c)}>
             <article class="cc" data-card>
               {c.photo
-                ? <img class="ph" src={photoUrl(c.photo, 320)} alt="" width="96" height="96" loading="lazy" decoding="async" />
+                ? <span class="ph"><img src={photoUrl(c.photo, 320)} alt="" width="96" height="96" loading="lazy" decoding="async" /></span> /* img-load.css raye le parent direct de la photo : pas toute la fiche */
                 : <span class="ph none" aria-hidden="true">{c.name.slice(0, 1)}</span>}
               <div class="bd">
                 <h2 class="nm"><a href={`/${lang}/${c.countrySlug}/${c.citySlug}/${c.slug}/`}>{c.name}</a></h2>
@@ -98,12 +98,11 @@ const canonical = new URL(`/${lang}/carte/`, Astro.site).href;
   .panel { display: contents; }
   .panel-head { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
   .panel :global(.filters) { position: absolute; z-index: 2; top: var(--s-2); left: 0; right: 0; gap: var(--s-1); --gutter: var(--s-3); }
-  /* Recherche puis filtres ; --ui-h = hauteur de ce bloc, sous lequel se posent les boutons de la carte. */
-  .carte { --ui-h: 112px; }
+  /* Recherche et bouton Filtres sur une ligne ; --ui-h = hauteur de ce bloc, sous lequel se posent les boutons de la carte (56 px dans pad()). */
+  .carte { --ui-h: 56px; }
   .panel :global(.filters .bar) { margin-inline: var(--s-3); }
-  .panel :global(.filters .chips-wrap) { margin-inline: 0; }
-  .panel :global(.filters .chips-wrap[data-more]::after) { background: linear-gradient(to right, transparent, var(--paper-hi) 70%); }
-  .panel :global(.filters .active) { justify-self: start; margin-left: var(--s-3); padding-left: var(--s-3); border: var(--rule); background: var(--paper-hi); }
+  /* Pas de place pour la ligne des filtres actifs : le bouton en porte le nombre, la feuille les efface. */
+  @media (max-width: 63.99rem) { .panel :global(.filters .active) { display: none; } }
 
   .near {
     position: absolute; z-index: 2; top: calc(var(--s-2) + var(--ui-h)); right: var(--s-3); display: grid; place-items: center;
@@ -130,7 +129,8 @@ const canonical = new URL(`/${lang}/carte/`, Astro.site).href;
   .ribbon li[hidden] { display: none; }
   .cc { display: grid; grid-template-columns: 96px 1fr; gap: var(--s-3); padding: var(--s-2); border: var(--rule); background: var(--paper-hi); color: var(--cobalt); }
   .cc[aria-current='true'] { border-color: var(--tomate); box-shadow: 0 0 0 2px var(--tomate); }
-  .ph { width: 96px; height: 96px; object-fit: cover; }
+  .ph { width: 96px; height: 96px; }
+  .ph img { display: block; width: 100%; height: 100%; object-fit: cover; }
   .ph.none { display: grid; place-items: center; background: var(--praline); font: var(--display-weight) 2.5rem/1 var(--font-display); }
   .bd { display: grid; align-content: space-between; min-width: 0; }
   .nm { margin: 0; font: var(--display-weight) 1rem/1.1 var(--font-display); text-transform: uppercase; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
@@ -154,7 +154,11 @@ const canonical = new URL(`/${lang}/carte/`, Astro.site).href;
   .map :global(.maplibregl-ctrl-attrib.maplibregl-compact) { min-height: 40px; margin: var(--s-2) var(--s-3); padding-right: 44px; border-radius: 0; }
   .map :global(.maplibregl-ctrl-attrib.maplibregl-compact-show) { padding: 2px var(--s-2) 2px 48px; border-radius: 0; }
   .map :global(.maplibregl-ctrl-attrib-button) { width: var(--tap); height: var(--tap); border-radius: 0; background-position: center; background-repeat: no-repeat; }
-  .map :global(.wc-me) { width: 18px; height: 18px; border-radius: 50%; background: var(--cobalt); box-shadow: 0 0 0 4px var(--paper-hi), 0 0 0 10px color-mix(in oklab, var(--cobalt) 20%, transparent); }
+  /* Toi : étiquette Miel et point plein, pour ne ressembler à aucun café (cercles Cobalt ou Tomate). Le halo bat, le doigt passe au travers. */
+  .map :global(.wc-me) { width: 22px; height: 22px; border-radius: 50%; background: var(--miel); border: 3px solid var(--ink); box-shadow: 0 0 0 3px var(--paper-hi); pointer-events: none; z-index: 1; }
+  .map :global(.wc-me::before) { content: ''; position: absolute; inset: -3px; border-radius: 50%; background: var(--miel); z-index: -1; animation: me 2.4s var(--ease-out) infinite; }
+  .map :global(.wc-me b) { position: absolute; left: 50%; bottom: calc(100% + 8px); translate: -50% 0; padding: 4px 8px; border: var(--rule); background: var(--miel); color: var(--ink); font: 800 var(--fs-xs)/1 var(--font-ui); }
+  @keyframes me { from { scale: 1; opacity: .8; } to { scale: 3; opacity: 0; } }
 
   /* Desktop : panneau liste/recherche 380–420 px, carte sur le reste. Pas de barre du bas. */
   @media (min-width: 64rem) {
@@ -166,8 +170,6 @@ const canonical = new URL(`/${lang}/carte/`, Astro.site).href;
     .count { margin: 0; font-weight: 700; font-size: var(--fs-sm); white-space: nowrap; }
     .panel :global(.filters) { position: relative; z-index: 3; padding: var(--s-3) var(--s-4); gap: var(--s-3); border-bottom: var(--rule); }
     .panel :global(.filters .bar) { display: flex; margin-inline: 0; }
-    .panel :global(.filters .chip) { min-height: var(--tap); padding-inline: var(--s-2); font-size: var(--fs-xs); }
-    .panel :global(.filters .active) { margin-left: 0; padding-left: 0; border: 0; background: none; }
     .ribbon { position: static; flex: 1; min-height: 0; flex-direction: column; gap: 0; padding: 0; overflow-x: hidden; overflow-y: auto; scroll-snap-type: none; overscroll-behavior: contain; scrollbar-width: thin; }
     .ribbon li { flex: none; border-bottom: var(--rule); }
     .cc { grid-template-columns: 72px 1fr; padding: var(--s-3) var(--s-4); border: 0; background: var(--paper); cursor: pointer; }
@@ -186,7 +188,7 @@ const canonical = new URL(`/${lang}/carte/`, Astro.site).href;
   import type { GeoJSONSource, Map as MlMap } from 'maplibre-gl';
   import { paperStyle } from '../../lib/map-style';
   import { corePoints, haversineMeters } from '../../lib/geo';
-  import { locate, locateMessage } from '../../lib/locate';
+  import { locate, locateMessage, type Pos } from '../../lib/locate';
   import { initCafeFilter } from '../../scripts/cafe-filter';
 
   const root = document.querySelector<HTMLElement>('[data-carte]')!;
@@ -313,8 +315,8 @@ const canonical = new URL(`/${lang}/carte/`, Astro.site).href;
       map.addControl(new maplibregl.AttributionControl({ compact: true }), 'top-left');
       // Crédits repliés dès le départ (le ⓘ les rouvre) : déplié, le bandeau masque la carte sous les pastilles.
       map.once('idle', () => mapEl.querySelector('.maplibregl-ctrl-attrib')?.classList.remove('maplibregl-compact-show'));
-      // Mobile : les filtres (112 px) puis la rangée crédits / « Autour de moi » (56 px) couvrent le haut, le ruban et la barre le bas ; le « centre » utile de la carte est entre les deux.
-      const pad = () => map!.setPadding(desktop.matches ? { top: 0, bottom: 0, left: 0, right: 0 } : { top: 112 + 56, bottom: Math.max(0, mapEl.getBoundingClientRect().bottom - ribbon.getBoundingClientRect().top), left: 0, right: 0 });
+      // Mobile : la recherche (56 px) puis la rangée crédits / « Autour de moi » (56 px) couvrent le haut, le ruban et la barre le bas ; le « centre » utile de la carte est entre les deux.
+      const pad = () => map!.setPadding(desktop.matches ? { top: 0, bottom: 0, left: 0, right: 0 } : { top: 56 + 56, bottom: Math.max(0, mapEl.getBoundingClientRect().bottom - ribbon.getBoundingClientRect().top), left: 0, right: 0 });
       pad();
       desktop.addEventListener('change', pad);
       // Retour depuis une fiche : même cadrage et même café choisi qu'au départ.
@@ -365,6 +367,7 @@ const canonical = new URL(`/${lang}/carte/`, Astro.site).href;
         outOfView();
         Object.assign(window, { __carte: m }); // lu par les tests e2e
         root.dataset.ready = 'true';
+        showMeIfAllowed();
       });
     } catch (err) {
       map?.remove(); map = null;
@@ -379,22 +382,39 @@ const canonical = new URL(`/${lang}/carte/`, Astro.site).href;
   }
   init();
 
-  // « Autour de moi » : une seule lecture, au toucher, jamais envoyée au serveur.
+  // « Toi » sur la carte. La position reste dans la page : jamais envoyée au serveur, ni gardée.
   let me: { remove(): void } | null = null;
+  async function showMe(pos: Pos) {
+    if (!map) return;
+    const { default: maplibregl } = await import('maplibre-gl');
+    const dot = document.createElement('span');
+    dot.className = 'wc-me'; dot.setAttribute('role', 'img'); dot.setAttribute('aria-label', 'Ta position');
+    dot.innerHTML = '<b>Toi</b>';
+    me?.remove();
+    me = new maplibregl.Marker({ element: dot }).setLngLat([pos.lon, pos.lat]).addTo(map);
+  }
+  // Localisation déjà permise : le point est là dès l'ouverture, sans question et sans bouger la carte. L'app iPhone pose la question à son lancement.
+  async function showMeIfAllowed() {
+    const web = async () => (await navigator.permissions?.query({ name: 'geolocation' }).catch(() => null))?.state === 'granted';
+    if (document.documentElement.dataset.app === 'ios' || await web()) await locate().then((pos) => (me ? undefined : showMe(pos)), () => {});
+  }
+
+  // « Autour de moi » : te cadre avec le café le plus proche.
   nearBtn.addEventListener('click', async () => {
     nearBtn.setAttribute('aria-busy', 'true');
     hint.textContent = '';
     try {
       const pos = await locate();
       const near = shown().map((li) => ({ li, d: haversineMeters(pos, pt(li)) })).sort((a, b) => a.d - b.d)[0];
-      if (map) {
-        const { default: maplibregl } = await import('maplibre-gl');
-        const dot = document.createElement('span'); dot.className = 'wc-me'; dot.setAttribute('aria-label', 'Ta position');
-        me?.remove();
-        me = new maplibregl.Marker({ element: dot }).setLngLat([pos.lon, pos.lat]).addTo(map);
-      }
+      await showMe(pos);
       if (near) {
-        reveal(near.li.dataset.slug!);
+        quietUntil = performance.now() + 1500; // le ruban défile jusqu'au café : ce défilement ne recentre pas la carte sur lui
+        select(near.li.dataset.slug!, false);
+        near.li.scrollIntoView({ inline: 'center', block: desktop.matches ? 'center' : 'nearest', behavior: reduced ? 'auto' : 'smooth' });
+        const c = pt(near.li);
+        // En haut, l'étiquette « Toi » et la rangée « Voir tous les résultats » demandent plus de place.
+        map?.fitBounds([[Math.min(pos.lon, c.lon), Math.min(pos.lat, c.lat)], [Math.max(pos.lon, c.lon), Math.max(pos.lat, c.lat)]],
+          { padding: { top: 100, bottom: 40, left: 48, right: 48 }, maxZoom: 16, duration: reduced ? 0 : 800 });
         hint.textContent = `Le plus proche : ${near.li.querySelector('.nm')!.textContent}, à ${near.d < 1000 ? `${Math.round(near.d / 10) * 10} m` : `${(near.d / 1000).toFixed(1).replace('.', ',')} km`}.`;
       }
     } catch (e) {

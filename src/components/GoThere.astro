@@ -3,7 +3,6 @@
 // Elle se ferme avec « Fermer », Échap ou un toucher à l'extérieur ; le script ajoute le retour arrière.
 import { directionsLinks } from '../lib/directions';
 import Icon from './Icon.astro';
-// id facultatif : une autre commande (ligne « Itinéraire » de la fiche) peut ouvrir le même menu.
 interface Props { lat: number; lon: number; name: string; id?: string }
 const { lat, lon, name, id = `go-${crypto.randomUUID().slice(0, 8)}` } = Astro.props;
 ---

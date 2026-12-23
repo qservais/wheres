@@ -80,9 +80,11 @@ test('desktop : rangée dans l’aside, pas de barre fixe', async ({ page }) => 
   expect(side!.x).toBeGreaterThan(main!.x + main!.width / 2);
 });
 
-test('« Y aller » ouvre le menu ; la ligne Itinéraire ouvre le même', async ({ page }) => {
+test('un seul chemin vers l’itinéraire : « Y aller » ; l’adresse complète reste lisible dans les infos', async ({ page }) => {
   await page.goto(FICHE);
-  await page.getByRole('button', { name: /Itinéraire/ }).click();
+  await expect(page.getByRole('button', { name: /Itinéraire/ })).toHaveCount(0);
+  await expect(page.locator('.facts')).toContainText(/Adresse.+4\d{3} Liège/);
+  await page.getByRole('button', { name: /Y aller/ }).first().click();
   await expect(page.locator('.go-there-menu')).toBeVisible();
 });
 

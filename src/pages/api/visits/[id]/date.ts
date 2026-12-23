@@ -1,0 +1,21 @@
+import type { APIRoute } from 'astro';
+import { env } from 'cloudflare:workers';
+import { safeNext } from '../../../../auth/auth';
+import { requireUser } from '../../../../auth/guards';
+import { getDb } from '../../../../db/client';
+import { InvalidVisitError, NotFoundError, setVisitDate } from '../../../../domain/collection';
+
+/** POST (formulaire : visitedOn AAAA-MM-JJ, next?) : corrige le jour d'un passage non confirmé. 303 vers `next`, avec `erreur=date` si la date est refusée. */
+export const POST: APIRoute = async (ctx) => {
+  const user = requireUser(ctx);
+  const form = await ctx.request.formData().catch(() => null);
+  const next = new URL(safeNext(String(form?.get('next') ?? ''), '/fr/passport/journal/'), ctx.url);
+  try {
+    await setVisitDate(getDb(env), user.id, ctx.params.id ?? '', String(form?.get('visitedOn') ?? ''));
+  } catch (e) {
+    if (e instanceof NotFoundError) return new Response('Visite introuvable', { status: 404 });
+    if (!(e instanceof InvalidVisitError)) throw e;
+    next.searchParams.set('erreur', 'date');
+  }
+  return ctx.redirect(next.pathname + next.search + next.hash, 303);
+};

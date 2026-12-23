@@ -113,6 +113,9 @@ export function initCafeFilter(root: HTMLElement, items: HTMLElement[], onChange
   const empty = root.querySelector<HTMLElement>('[data-empty]');
   const active = form.querySelector<HTMLElement>('[data-active]')!;
   const activeN = form.querySelector<HTMLElement>('[data-active-n]')!;
+  const badge = form.querySelector<HTMLElement>('[data-pick-n]')!;
+  const ok = form.querySelector<HTMLElement>('[data-pick-ok]')!;
+  const all = items.flatMap(addrsOf);
   // Les champs cachés servent au parcours sans JS ; ici l'état vient des boutons.
   form.querySelectorAll('input[type="hidden"]').forEach((el) => el.remove());
 
@@ -122,8 +125,24 @@ export function initCafeFilter(root: HTMLElement, items: HTMLElement[], onChange
     unvisited: chips.some((c) => c.dataset.filter === 'nonvisites' && c.getAttribute('aria-pressed') === 'true'),
   });
 
+  /** Le sélecteur suit la liste : à côté de chaque choix, ce qu'il laisserait en plus des filtres et de la recherche en cours. Un choix sans café ne se coche pas. */
+  function facets(s: FilterState) {
+    const left = (f: FilterState) => all.filter((a) => addrMatches(a, f)).length;
+    for (const c of chips) {
+      const f = c.dataset.filter!, n = left(f === 'nonvisites' ? { ...s, unvisited: true } : { ...s, tags: [...s.tags, f] });
+      c.querySelector('[data-opt-n]')!.textContent = String(n);
+      c.disabled = n === 0 && c.getAttribute('aria-pressed') !== 'true';
+    }
+    const n = left(s), on = s.tags.length + (s.unvisited ? 1 : 0);
+    ok.textContent = n ? `Voir ${countLabel(n)}` : 'Aucun café';
+    badge.textContent = String(on || '');
+    badge.hidden = on === 0;
+    badge.parentElement!.classList.toggle('on', on > 0);
+  }
+
   function apply() {
     const s = state();
+    facets(s);
     // Une ligne occupe toute la largeur (grille à une colonne : Explorer et page ville sur téléphone) : elle se replie, foldRow().
     // Plusieurs colonnes, ruban ou liste de la carte : glide(). Mouvement réduit : changement net.
     const list = items[0]?.parentElement;
@@ -144,15 +163,17 @@ export function initCafeFilter(root: HTMLElement, items: HTMLElement[], onChange
     if (rows && moved.size) settle(list!, moved);
     if (empty && empty.hidden !== shown.length > 0) motion ? wipe(empty, shown.length > 0) : (empty.hidden = shown.length > 0);
     if (count) count.textContent = countLabel(shown.reduce((n, li) => n + addrsOf(li).filter((a) => addrMatches(a, s)).length, 0), shown.length) + (count.dataset.suffix ?? '');
-    activeN.textContent = n ? `${n} filtre${n > 1 ? 's' : ''} actif${n > 1 ? 's' : ''}` : 'Recherche en cours';
+    activeN.textContent = chips.filter((c) => c.getAttribute('aria-pressed') === 'true').map((c) => c.dataset.label).join(', ') || 'Recherche en cours';
     const params = new URLSearchParams();
+    const tri = new URLSearchParams(location.search).get('tri'); // le tri d'Explorer n'est pas un filtre : il reste
     if (input?.value.trim()) params.set('q', input.value.trim());
     for (const t of s.tags) params.append('tag', t);
     if (s.unvisited) params.set('nonvisites', '1');
+    if (tri) params.set('tri', tri);
     const qs = params.toString();
     history.replaceState(history.state, '', `${location.pathname}${qs ? `?${qs}` : ''}${location.hash}`);
     // « Voir sur la carte » garde les filtres (la carte ne cherche pas par texte).
-    params.delete('q');
+    params.delete('q'); params.delete('tri');
     root.querySelectorAll<HTMLAnchorElement>('[data-to-map]').forEach((a) => {
       const u = new URL(a.href); u.search = params.toString(); a.href = `${u.pathname}${u.search}`;
     });
@@ -168,7 +189,7 @@ export function initCafeFilter(root: HTMLElement, items: HTMLElement[], onChange
       chips.forEach((c) => c.setAttribute('aria-pressed', 'false'));
       if (input) { input.value = ''; input.dispatchEvent(new Event('input', { bubbles: true })); } // la croix du champ se cache
       apply();
-      (input ?? chips[0])?.focus();
+      if (!b.closest('[data-pick]')) input?.focus(); // dans la feuille, elle reste ouverte et garde le focus
       return;
     }
     b.setAttribute('aria-pressed', String(b.getAttribute('aria-pressed') !== 'true'));
@@ -182,14 +203,6 @@ export function initCafeFilter(root: HTMLElement, items: HTMLElement[], onChange
   input?.addEventListener('input', () => { clearTimeout(t); t = window.setTimeout(apply, 150); });
   form.addEventListener('submit', (e) => { e.preventDefault(); clearTimeout(t); apply(); });
 
-  // Affordance de défilement : un fondu tant qu'il reste des filtres à droite.
-  const wrap = form.querySelector<HTMLElement>('[data-chips-wrap]');
-  const row = form.querySelector<HTMLElement>('[data-chips]');
-  if (wrap && row) {
-    const more = () => wrap.toggleAttribute('data-more', row.scrollLeft + row.clientWidth < row.scrollWidth - 4);
-    row.addEventListener('scroll', more, { passive: true });
-    new ResizeObserver(more).observe(row);
-    more();
-  }
+  facets(state());
   return { apply, state };
 }

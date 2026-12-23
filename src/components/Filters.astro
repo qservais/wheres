@@ -1,7 +1,7 @@
 ---
-// Recherche + filtres d'une liste de cafés (Explorer, page ville, carte). Filtres = vrais boutons (aria-pressed), ≥ 44 px.
+// Recherche + filtres d'une liste de cafés (Explorer, page ville, carte). Filtres = vrais boutons (aria-pressed), ≥ 44 px, dans une feuille.
 // Sans JS : chaque bouton envoie `toggle=…` et la page renvoie l'état basculé (lib/explore-filters) ; avec JS : src/scripts/cafe-filter.ts.
-import Icon from './Icon.astro';
+import Icon, { type IconName } from './Icon.astro';
 import SearchBox from './SearchBox.astro';
 import type { SuggestData } from '../lib/search-suggest';
 import { FILTER_TAGS } from '../domain/cafes';
@@ -16,71 +16,86 @@ interface Props {
 }
 const {
   action, q, tags, unvisited, showUnvisited, available, suggest,
-  placeholder = 'Un café, une rue, un quartier…', searchLabel = 'Chercher un café, une rue ou un quartier', idPrefix = 'ex',
+  placeholder = 'Café, rue, quartier…', searchLabel = 'Chercher un café, une rue ou un quartier', idPrefix = 'ex',
 } = Astro.props;
 const active = tags.length + (unvisited ? 1 : 0);
-const chips = FILTER_TAGS.filter((f) => available.has(f.tag));
+const sheet = `${idPrefix}-filtres`;
+const options: { id: string; value: string; label: string; icon: IconName; on: boolean }[] = [
+  ...(showUnvisited ? [{ id: 'nonvisites', value: 'nonvisites', label: 'Pas encore visités', icon: 'calendar' as const, on: unvisited }] : []),
+  ...FILTER_TAGS.filter((f) => available.has(f.tag)).map((f) => ({ id: f.tag, value: `tag:${f.tag}`, label: attrLabel(f.tag), icon: TAG_ICONS[f.tag], on: tags.includes(f.tag) })),
+];
 ---
-<form class="filters" action={action} method="get" role="search" aria-label={searchLabel} data-filters>
+<form class="filters" id={`${idPrefix}-form`} action={action} method="get" role="search" aria-label={searchLabel} data-filters>
   <div class="bar">
     <slot name="lead" />
     <SearchBox id={`${idPrefix}-q`} value={q} placeholder={placeholder} label={searchLabel} data={suggest} class="search" />
+    <button type="button" class:list={['chip', { on: active > 0 }]} popovertarget={sheet} data-pick-open>
+      <Icon name="sliders" size={20} />Filtres<span class="badge" data-pick-n hidden={active === 0}>{active || ''}</span>
+    </button>
     <slot name="actions" />
   </div>
   {tags.map((t) => <input type="hidden" name="tag" value={t} />)}
   {unvisited && <input type="hidden" name="nonvisites" value="1" />}
-  <div class="chips-wrap" data-chips-wrap>
-    <div class="chips" role="group" aria-label="Filtres" data-chips>
-      {showUnvisited && (
-        <button type="submit" class="chip" name="toggle" value="nonvisites" aria-pressed={unvisited ? 'true' : 'false'} data-filter="nonvisites">
-          <Icon name="calendar" size={18} />Pas encore visités
-        </button>
-      )}
-      {chips.map((f) => (
-        <button type="submit" class="chip" name="toggle" value={`tag:${f.tag}`} aria-pressed={tags.includes(f.tag) ? 'true' : 'false'} data-filter={f.tag}>
-          {TAG_ICONS[f.tag] && <Icon name={TAG_ICONS[f.tag]} size={18} />}{attrLabel(f.tag)}
+  {/* Sélecteur à choix multiple : un seul bouton, la feuille porte tous les choix. Le nombre dit ce qu'un choix laisserait dans la liste (cafe-filter.ts). */}
+  <div class="pick sheet" id={sheet} popover role="dialog" aria-labelledby={`${sheet}-t`} data-pick>
+    <p class="pick-t" id={`${sheet}-t`}>Filtrer les cafés</p>
+    <div class="opts" role="group" aria-label="Filtres">
+      {options.map((o) => (
+        <button type="submit" class="opt" name="toggle" value={o.value} aria-pressed={o.on ? 'true' : 'false'} data-filter={o.id} data-label={o.label}>
+          <Icon name={o.icon} size={20} /><span class="l">{o.label}</span><span class="n" data-opt-n></span><span class="box" aria-hidden="true"><Icon name="check" size={16} /></span>
         </button>
       ))}
     </div>
+    <div class="pick-foot">
+      <button type="submit" class="btn btn-ghost" name="toggle" value="tout">Tout effacer</button>
+      <button type="button" class="btn btn-ink" popovertarget={sheet} popovertargetaction="hide" data-pick-ok>Voir les cafés</button>
+    </div>
   </div>
   <p class="active" data-active hidden={active === 0}>
-    <span data-active-n>{active} filtre{active > 1 ? 's' : ''} actif{active > 1 ? 's' : ''}</span>
+    <span data-active-n>{options.filter((o) => o.on).map((o) => o.label).join(', ')}</span>
     <button type="submit" class="clear" name="toggle" value="tout" data-clear>Effacer les filtres</button>
   </p>
 </form>
 
 <style>
   .filters { display: grid; gap: var(--s-3); min-width: 0; }
-  .bar { display: flex; flex-wrap: wrap; gap: var(--s-2) var(--s-3); align-items: stretch; }
-  .bar > :global(.search) { flex: 1 1 18rem; }
+  .bar { display: flex; flex-wrap: wrap; gap: var(--s-2); align-items: stretch; }
+  .bar > :global(.search) { flex: 1 1 9rem; }
 
-  /* Mobile : une seule ligne qui défile, fondu au bord tant qu'il reste des filtres à droite. */
-  .chips-wrap { position: relative; min-width: 0; margin-inline: calc(-1 * var(--gutter)); }
-  .chips { display: flex; gap: var(--s-2); overflow-x: auto; scrollbar-width: none; padding: 4px var(--gutter); scroll-padding-inline: var(--gutter); }
-  .chips::-webkit-scrollbar { display: none; }
-  .chips-wrap[data-more]::after {
-    content: '›'; position: absolute; top: 4px; bottom: 4px; right: 0; width: 3rem; display: grid; place-items: center end; padding-right: 6px;
-    background: linear-gradient(to right, transparent, var(--paper) 60%); color: var(--ink); font: 700 var(--fs-lg)/1 var(--font-ui); pointer-events: none;
-  }
   .chip {
-    flex: none; display: inline-flex; align-items: center; gap: 6px; min-height: var(--tap); padding: 0 var(--s-3);
-    border: var(--rule); background: var(--paper-hi); color: var(--ink); cursor: pointer;
-    font: 600 var(--fs-sm)/1 var(--font-ui); white-space: nowrap; transition: background-color .12s ease, color .12s ease;
+    flex: none; display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: max(48px, var(--tap)); padding: 0 var(--s-3);
+    border: var(--rule); background: var(--paper-hi); color: var(--ink); cursor: pointer; font: 700 var(--fs-sm)/1 var(--font-ui); white-space: nowrap;
   }
   @media (hover: hover) { .chip:hover { background: color-mix(in oklab, var(--ink) 10%, var(--paper-hi)); } }
-  .chip[aria-pressed='true'] { background: var(--ink); color: var(--paper-hi); }
-  .chip[aria-pressed='true']::after { content: '✓' / ''; font-weight: 700; } /* l'état est dit par aria-pressed, pas par le nom */
-  .chip:disabled { opacity: .45; cursor: not-allowed; }
-  .chip:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+  .chip.on { box-shadow: inset 0 0 0 1px var(--ink); }
+  .badge { display: grid; place-items: center; min-width: 22px; height: 22px; padding: 0 6px; background: var(--ink); color: var(--paper-hi); font-size: var(--fs-xs); font-variant-numeric: tabular-nums; }
+  .badge[hidden] { display: none; }
+  :is(.chip, .opt):focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+
+  /* Feuille du bas, mêmes mesures que « Y aller » (GoThere). Les choix défilent, le pied reste sous le pouce. */
+  .pick {
+    position: fixed; inset: auto 0 0 0; margin: 0 auto; width: min(100%, 34rem); max-height: 88dvh; border: var(--rule); border-bottom: 0;
+    padding: var(--s-4) var(--gutter) calc(var(--s-4) + env(safe-area-inset-bottom)); background: var(--paper); color: var(--ink); gap: var(--s-3); --gutter: var(--s-4);
+  }
+  .pick:popover-open { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; }
+  .pick-t { margin: 0; font: var(--display-weight) var(--fs-lg)/1.05 var(--font-display); text-transform: uppercase; }
+  .opts { overflow-y: auto; overscroll-behavior: contain; margin-inline: -4px; padding-inline: 4px; }
+  .opt {
+    display: flex; align-items: center; gap: var(--s-3); width: 100%; min-height: 48px; padding: 0; border: 0; border-bottom: 1px solid color-mix(in oklab, var(--ink) 23%, transparent);
+    background: none; color: var(--ink); font: 600 var(--fs-md, 1rem)/1.2 var(--font-ui); text-align: start; cursor: pointer;
+  }
+  .opt .l { flex: 1; }
+  .opt .n { font-size: var(--fs-sm); font-variant-numeric: tabular-nums; }
+  .box { flex: none; display: grid; place-items: center; width: 24px; height: 24px; border: var(--rule); background: var(--paper-hi); }
+  .box > :global(.icon) { visibility: hidden; }
+  .opt[aria-pressed='true'] { font-weight: 800; }
+  .opt[aria-pressed='true'] .box { background: var(--ink); color: var(--paper-hi); }
+  .opt[aria-pressed='true'] .box > :global(.icon) { visibility: visible; }
+  .opt:disabled { color: var(--muted); cursor: not-allowed; }
+  .opt:disabled .box { opacity: .4; }
+  .pick-foot { display: grid; grid-template-columns: auto 1fr; gap: var(--s-3); }
 
   .active { display: flex; align-items: center; gap: var(--s-3); margin: 0; font-size: var(--fs-sm); font-weight: 700; }
   .active[hidden] { display: none; }
   .clear { min-height: var(--tap); padding: 0 var(--s-2); border: 0; background: none; color: var(--ink); font: 700 var(--fs-sm) var(--font-ui); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
-
-  /* Desktop : tous les filtres visibles, sur plusieurs lignes. */
-  @media (min-width: 64rem) {
-    .chips-wrap { margin-inline: 0; }
-    .chips { flex-wrap: wrap; overflow: visible; padding: 0; }
-    .chips-wrap[data-more]::after { display: none; }
-  }
 </style>

@@ -30,8 +30,9 @@ const pick = fresh && sticker ? ownedSticker(sticker.id) : undefined;
       </div>
     )}
     <div class="head">
-      <a class="cafe" href={`/${lang}/belgique/${o.citySlug}/${o.cafeSlug}/`}>{offerCafe(o.cafeName)}</a>
       <h3>{offerText(o.title)}</h3>
+      <a class="cafe" href={`/${lang}/belgique/${o.citySlug}/${o.cafeSlug}/`}>{offerCafe(o.cafeName)}</a>
+      <slot name="meta" />
     </div>
     <div class="body"><slot /></div>
     {foot && <div class="foot" set:html={foot} />}
@@ -51,16 +52,19 @@ const pick = fresh && sticker ? ownedSticker(sticker.id) : undefined;
   h3 { margin: 0; font: var(--display-weight) 1.5rem/1.05 var(--font-display); letter-spacing: var(--display-tracking); text-transform: uppercase; color: inherit; text-wrap: balance; hyphens: manual; }
   .body { display: grid; gap: var(--s-2); align-content: start; font-size: var(--fs-sm); }
   .body > :global(p) { margin: 0; }
-  .foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--s-2) var(--s-4); padding-top: var(--s-3); border-top: var(--rule); }
+  /* Le talon du bon : une ligne à découper et deux encoches, entre ce qu'on gagne et ce qu'on paie. */
+  .foot { position: relative; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--s-2) var(--s-4); margin-inline: calc(-1 * var(--s-4)); padding: var(--s-4) var(--s-4) 0; border-top: 2px dashed var(--ink); }
+  .foot::before, .foot::after { content: ''; position: absolute; top: -9px; width: 8px; height: 16px; border: var(--rule); background: var(--paper); }
+  .foot::before { left: -1px; border-left-color: var(--paper); border-radius: 0 8px 8px 0; }
+  .foot::after { right: -1px; border-right-color: var(--paper); border-radius: 8px 0 0 8px; }
   .pc.ink .foot { border-color: currentColor; }
 
   /* Téléphone : le sticker à gauche du titre, le reste dessous sur toute la largeur. */
   @container (min-width: 19rem) {
-    .pc:not(.bare) .in { grid-template-columns: 7rem minmax(0, 1fr); }
+    .pc:not(.bare) .in { grid-template-columns: 6.5rem minmax(0, 1fr); }
     .pc:not(.bare) .art { width: 100%; }
     .pc:not(.bare) :is(.body, .foot) { grid-column: 1 / -1; }
   }
-  @container (min-width: 23rem) { .pc:not(.bare) .in { grid-template-columns: 8.5rem minmax(0, 1fr); } }
   /* Écran large : le sticker occupe toute la hauteur à gauche. */
   @container (min-width: 34rem) {
     .in { padding: var(--s-5); gap: var(--s-3) var(--s-5); }

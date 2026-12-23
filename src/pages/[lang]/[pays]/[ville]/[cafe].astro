@@ -62,7 +62,7 @@ const canonical = new URL(path, Astro.site).href;
 const host = (u: string) => u.replace(/^https?:\/\/(www\.)?/, '').split('/')[0];
 const meters = (m: number) => (m < 1000 ? `${Math.round(m / 10) * 10}\u00A0m` : `${(m / 1000).toFixed(1).replace('.', ',')}\u00A0km`);
 const description = cafeDescription(cafe, city.nameFr);
-const goId = `go-${cafe.slug}`; // menu « Y aller », ouvert aussi par la ligne Itinéraire
+const goId = `go-${cafe.slug}`;
 const sources = [...new Map(cafe.sources.map((s) => [s.url, s])).values()];
 // Repli sans photo : même illustration pour un café donné (crème ou praline), jamais une fausse photo.
 const fallback = [...cafe.slug].reduce((n, ch) => n + ch.charCodeAt(0), 0) % 2 ? 'cafe-praline' : 'cafe-crema';
@@ -144,7 +144,7 @@ const cited = edito ? specs.find((s) => { const k = s.toLocaleLowerCase('fr'); r
         <FriendsHere cafeId={cafe.id} />
         <section class="infos" aria-labelledby="infos">
           <SectionLabel id="infos" text="Infos pratiques" />
-          <CafeFacts cafe={cafe} goId={goId} />
+          <CafeFacts cafe={cafe} />
         </section>
       </aside>
 
