@@ -108,7 +108,7 @@ const until = (d: Date) => d.toLocaleDateString('fr-BE', { day: 'numeric', month
 
     <section class="wrap block" aria-labelledby="stickers">
       <SectionLabel id="stickers" text="Stickers" />
-      <p class="intro">Des stickers pour ton passeport, contre tes woffees. Ils rejoignent ta collection et se voient sur ton profil public. Pour le classement, ils ne comptent pas : on ne s’achète pas une place.</p>
+      <p class="intro">Des stickers pour ton passeport, contre tes woffees. Ils rejoignent ta collection et se voient sur ton profil public. Pour le classement, ils ne comptent pas : on ne s’achète pas une place.</p>
       <ul class="stickers">
         {stickers.map((x) => {
           const has = ownedIds.has(x.id);
@@ -166,12 +166,12 @@ const until = (d: Date) => d.toLocaleDateString('fr-BE', { day: 'numeric', month
     <section class="wrap block" aria-labelledby="gagner">
       <div class="gain-head">
         <SectionLabel id="gagner" text="Gagner des woffees" />
-        <p class="gain-note" aria-hidden="true"><span class="hand">Première visite confirmée : {R.firstConfirmedVisit / R.declaredVisit}× plus qu’une visite notée.</span></p>
+        <p class="gain-note" aria-hidden="true"><span class="hand">Première visite confirmée : {R.firstConfirmedVisit / R.declaredVisit}× plus qu’une visite notée.</span></p>
       </div>
       <table class="rules">
         <tbody>{rules.map(([n, what]) => <tr><td>{n}</td><th scope="row">{what}</th></tr>)}</tbody>
       </table>
-      <p class="small">Un café rapporte au plus une fois par jour. Un « j’aime » ne rapporte rien. Supprimer une visite ou un avis annule ses woffees.</p>
+      <p class="small">Un café rapporte au plus une fois par jour. Un « j’aime » ne rapporte rien. Supprimer une visite ou un avis annule ses woffees.</p>
     </section>
   </div>
 </Base>

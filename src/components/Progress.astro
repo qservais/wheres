@@ -13,6 +13,7 @@ const id = `pg-${Math.random().toString(36).slice(2, 8)}`;
 <style>
   .progress { display: grid; gap: 8px; }
   .pg-label { display: flex; gap: 10px; justify-content: space-between; font: 700 var(--fs-sm)/1.3 var(--font-ui); color: var(--ink); }
+  .pg-label > :last-child { white-space: nowrap; }
   progress { width: 100%; height: 12px; appearance: none; border: var(--rule); border-radius: 0; background: var(--paper-hi, var(--paper)); color: var(--ink); }
   progress::-webkit-progress-bar { background: var(--paper-hi, var(--paper)); }
   progress::-webkit-progress-value { background: var(--ink); }

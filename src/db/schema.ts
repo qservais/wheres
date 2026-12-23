@@ -82,7 +82,7 @@ export const cafes = sqliteTable('cafes', {
   editorialAuthor: text('editorial_author'),
   status: text('status', { enum: CAFE_STATUS }).notNull().default('draft'),
   verifiedAt: ts('verified_at'),
-  /** Première publication réelle dans le guide (badge « Nouveau ! »). Posée une seule fois par l'ops ; null pour l'import initial. */
+  /** Première publication réelle dans le guide (badge « Nouveau ! »). Posée une seule fois par l'ops ; null pour l'import initial. */
   guidePublishedAt: ts('guide_published_at'),
   /** Badge « Institution » : décision éditoriale manuelle (scripts/ops/set-institution.ts). Null = pas une institution. Raison interne, jamais affichée. */
   institutionAt: ts('institution_at'),

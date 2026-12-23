@@ -111,7 +111,7 @@ const cited = edito ? specs.find((s) => { const k = s.toLocaleLowerCase('fr'); r
           <h1>{keepHyphens(display.main)}{display.branch && <span class="visually-hidden"> ({display.branch})</span>}</h1>
           <span class="like" data-like-slot data-cafe-id={cafe.id} data-cafe-name={cafe.name}></span>
           {display.branch && !addresses.length && <p class="branch" aria-hidden="true">{display.branch}</p>}
-          <p class="addr">{cafe.address}{cafe.quartier && <> · {quartierHref ? <a href={quartierHref}>{cafe.quartier}</a> : cafe.quartier}</>}</p>
+          <p class="addr">{cafe.address}{cafe.quartier && <>{'\u00A0· '}{quartierHref ? <a href={quartierHref}>{cafe.quartier}</a> : cafe.quartier}</>}</p>
           {cafe.badges?.length ? <ul class="badges" aria-label="Distinctions du guide">{cafe.badges.map((b) => <li><CafeBadge kind={b} /></li>)}</ul> : null}
           {cafe.tags.length > 0 && <ul class="tags" aria-label="Attributs">{cafe.tags.map((t) => <li><AttrChip tag={t} href={pageHref((p) => p.tag === t)} /></li>)}</ul>}
         </header>
@@ -191,7 +191,7 @@ const cited = edito ? specs.find((s) => { const k = s.toLocaleLowerCase('fr'); r
             <SectionLabel id="spirit" text="Dans le même esprit" />
             <ul>
               {links.spirit.map(({ cafe: c, envies }) => (
-                <li><span class="away">En commun : {tagLabel(envies[0].tag)}</span><CafeCard cafe={c} href={`${cityPath}${c.slug}/`} /></li>
+                <li><span class="away">En commun : {tagLabel(envies[0].tag)}</span><CafeCard cafe={c} href={`${cityPath}${c.slug}/`} /></li>
               ))}
             </ul>
             <a class="more" href={cityPath}>Tous les cafés de {city.nameFr}</a>
@@ -205,8 +205,8 @@ const cited = edito ? specs.find((s) => { const k = s.toLocaleLowerCase('fr'); r
               <li><a href={s.url} rel="nofollow noopener" target="_blank">{host(s.url)}</a> <span>({sourceLabel(s.type)})</span></li>
             ))}
           </ul>
-          <p class="small">Emplacement : © les contributeurs d'<a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> (ODbL). <a href="/fr/methode/">Notre méthode</a>.</p>
-          <p class="small">Une erreur sur cette fiche ? <a href={`mailto:contact@wheres.coffee?subject=${encodeURIComponent(`Fiche ${cafe.name}`)}`}>contact@wheres.coffee</a></p>
+          <p class="small">Emplacement : © les contributeurs d'<a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> (ODbL). <a href="/fr/methode/">Notre méthode</a>.</p>
+          <p class="small">Une erreur sur cette fiche ? <a href={`mailto:contact@wheres.coffee?subject=${encodeURIComponent(`Fiche ${cafe.name}`)}`}>contact@wheres.coffee</a></p>
           <PhotoCredit photos={cafe.photos} />
         </details>
       </div>
@@ -311,7 +311,7 @@ const cited = edito ? specs.find((s) => { const k = s.toLocaleLowerCase('fr'); r
   .sources li a { display: inline-flex; align-items: center; min-height: var(--tap); }
   .sources li span { color: var(--muted); font-size: var(--fs-xs); }
   .small { font-size: var(--fs-xs); color: var(--muted); margin: var(--s-3) 0 0; }
-  .sources :global(.notice) { margin-top: var(--s-3); }
+  .sources :global(.notice) { margin-top: var(--s-3); }
 
   /* ── Desktop ≥ 1024 : conteneur de la page (aligné sur l'en-tête et le pied), contenu 2/3 + aside 1/3, galerie cadrée à hauteur limitée. ── */
   @media (min-width: 64rem) {

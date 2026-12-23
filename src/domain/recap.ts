@@ -25,7 +25,7 @@ const enc = new TextEncoder();
 const hmacKey = (secret: string) => crypto.subtle.importKey('raw', enc.encode(secret), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign', 'verify']);
 const signed = (userId: string) => enc.encode(`recap-unsubscribe:${userId}`);
 
-/** Jeton de désinscription : identifiant du membre + signature HMAC en hexadécimal. Sans échéance : le lien d'un vieux mail doit encore marcher. */
+/** Jeton de désinscription : identifiant du membre + signature HMAC en hexadécimal. Sans échéance : le lien d'un vieux mail doit encore marcher. */
 export async function unsubscribeToken(secret: string, userId: string): Promise<string> {
   const sig = new Uint8Array(await crypto.subtle.sign('HMAC', await hmacKey(secret), signed(userId)));
   return `${userId}.${[...sig].map((b) => b.toString(16).padStart(2, '0')).join('')}`;
@@ -66,7 +66,7 @@ export async function sendMonthlyRecaps(db: Db, secret: string, site: string, no
       AND v.visited_on >= date(${user.emailRecapSentAt} / 1000, 'unixepoch', 'start of month', '-1 month')))`)).limit(RECAP_BATCH);
   if (!members.length) return 0;
 
-  // Communs à tous les mails du passage : villes publiées (liens des objectifs) et cafés « Nouveau ! ».
+  // Communs à tous les mails du passage : villes publiées (liens des objectifs) et cafés « Nouveau ! ».
   const [refCities, fresh] = await Promise.all([
     db.select({ slug: cities.slug, countrySlug: countries.slug }).from(collections).innerJoin(cities, eq(cities.id, collections.cityId))
       .innerJoin(countries, eq(countries.id, cities.countryId)).where(and(eq(collections.kind, 'city_reference'), eq(cities.status, 'published'))),

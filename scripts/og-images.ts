@@ -22,6 +22,7 @@ const THEME_ART: Record<string, Kit> = {
   torrefacteurs: kit('stickers/23-torrefie.svg', 'miel'),
   'chiens-admis': kit('mascots/06-favorite.svg', 'praline'),
   'ouvert-dimanche': kit('stickers/28-weekend-cafe.svg', 'cobalt'),
+  travailler: kit('mascots/18-latte.svg', 'cobalt'),
   'gare-guillemins': kit('stickers/quartiers/guillemins.svg', 'miel'),
 };
 

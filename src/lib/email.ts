@@ -105,7 +105,7 @@ export interface Recap {
   stickers: string[]; // stickers publics gagnés sur le mois
   secrets: number; // stickers secrets gagnés sur le mois : un nombre, pas de nom
   reach?: { name: string; left: number; href: string };
-  fresh: { name: string; city: string; href: string }[]; // cafés « Nouveau ! » du guide
+  fresh: { name: string; city: string; href: string }[]; // cafés « Nouveau ! » du guide
   passportUrl: string;
   unsubscribeUrl: string;
 }

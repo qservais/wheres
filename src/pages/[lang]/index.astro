@@ -55,7 +55,7 @@ const shownCities = cities.filter((c) => count(c.slug) > 0);
       {/* Membre : sa partie à la place de la présentation. La page d'un membre n'est jamais en cache public (middleware). */}
       {user && liege
         ? <ResumeStrip lang={lang} userId={user.id} city={liege} cities={cities} />
-        : <p class="lede">{liege ? `À ${liege.nameFr} pour commencer : ${count(liege.slug)} cafés choisis. Et` : 'Des cafés choisis, et'} un passeport à tamponner au comptoir, visite après visite.</p>}
+        : <p class="lede">{liege ? `À ${liege.nameFr} pour commencer : ${count(liege.slug)} cafés choisis. Et` : 'Des cafés choisis, et'} un passeport à tamponner au comptoir, visite après visite.</p>}
       <div class="main-go">
         {/* La seule action en Miel de l'écran. */}
         <a class="btn btn-cta" href={cityHref}><Icon name="explore" size={20} />{liege ? `Explorer ${liege.nameFr}` : 'Explorer les cafés'}</a>
@@ -307,7 +307,6 @@ const shownCities = cities.filter((c) => count(c.slug) > 0);
   }
   /* Même règle : sur deux lignes (« POUR LE CAFÉ / DE SPÉCIALITÉ »), les accents touchaient la ligne du dessus à 1. */
   .envies a > span:first-child { line-height: 1.12; margin-block: -.06em; }
-  .envies a:hover { background: var(--tomate); color: var(--paper); padding-left: calc(var(--gutter) + var(--s-3)); }
   .envies .n { font: 700 var(--fs-sm)/1 var(--font-ui); min-width: 2.5rem; padding: 6px 8px; text-align: center; border: 1px solid currentColor; }
 
   .how-go { justify-self: start; }
@@ -315,6 +314,10 @@ const shownCities = cities.filter((c) => count(c.slug) > 0);
   @media (min-width: 64rem) { .grid { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
   @media (min-width: 48rem) {
     .envies ul { display: grid; grid-template-columns: 1fr 1fr; }
+    /* Aligné sur le conteneur de la page : le texte des lignes tombe sous le titre, pas au bord de l'écran. */
+    .envies ul { margin-inline: calc(max(var(--gutter), (100% - var(--page-max)) / 2) - var(--s-3)); }
+    .envies a { padding-inline: var(--s-3); }
     .envies li:nth-child(odd) { border-right: 1px solid color-mix(in oklab, var(--paper) 40%, transparent); }
   }
+  .envies a:hover { background: var(--tomate); color: var(--paper); padding-left: var(--s-5); }
 </style>

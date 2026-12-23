@@ -45,7 +45,7 @@ export function questFor(week: string, open: QuestCafe[], known: Set<string>): Q
   const tag = pick(week, Object.keys(BADGE_RULES.themes).filter((t) => fresh.some((c) => c.tags.includes(t))), (t) => t);
   if (tag) options.push(quest('envie', `Tamponne une adresse « ${BADGE_RULES.themes[tag]} » où tu n’es jamais allé.`, fresh.filter((c) => c.tags.includes(tag)), { tag }));
   const news = fresh.filter((c) => c.isNew);
-  if (news.length) options.push(quest('nouveau', 'Tamponne un des cafés « Nouveau ! » du guide.', news));
+  if (news.length) options.push(quest('nouveau', 'Tamponne un des cafés « Nouveau ! » du guide.', news));
   return pick(week, options, (o) => o.kind)!;
 }
 

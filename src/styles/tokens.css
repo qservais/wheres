@@ -195,6 +195,7 @@ p, dd, figcaption, blockquote {
   -webkit-hyphenate-limit-before: 4; -webkit-hyphenate-limit-after: 3;
   hyphenate-limit-chars: 7 4 3;
 }
+a[href^='mailto:'] { hyphens: manual; } /* un trait d'union ajouté dans une adresse la rendrait fausse */
 /* Un paragraphe stylé en Bowlby (titres de règle, notes) reste un titre ; une note au feutre ne se coupe pas. */
 :is(p, li, dd, span, a).display, .hand { hyphens: manual; text-wrap: balance; }
 .nowrap, .btn, .pill, .tags li, .price { white-space: nowrap; }

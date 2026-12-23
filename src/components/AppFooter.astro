@@ -24,7 +24,7 @@ const legal: [string, string, string?][] = [
     {!compact && (
       <>
         <div class="lead">
-          <span class="lead-wave"><Mascot name="wave" class="lead-mascot" /><span class="wave-msg">À bientôt !</span></span>
+          <span class="lead-wave"><Mascot name="wave" class="lead-mascot" /><span class="wave-msg">À bientôt !</span></span>
           <p><strong>Le prochain café est peut-être tout près.</strong> Explore les adresses, collectionne tes passages.</p>
         </div>
         <nav class="cols" aria-label="Pied de page">
@@ -41,7 +41,7 @@ const legal: [string, string, string?][] = [
       <ul role="list" aria-label="Informations légales">
         {legal.map(([label, href, full]) => <li><a href={href} aria-label={full}>{label}</a></li>)}
       </ul>
-      <p class="lang"><span class="visually-hidden">Langue : </span><abbr title="Français" lang="fr">FR</abbr></p>
+      <p class="lang"><span class="visually-hidden">Langue : </span><abbr title="Français" lang="fr">FR</abbr></p>
     </div>
   </div>
 </footer>

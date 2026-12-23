@@ -61,7 +61,7 @@ const year = new Date(Math.max(...ctx.verified.map((d) => d.getTime()))).getFull
 // Première publication du guide de chaque ville (constante : la colonne n'existe pas) ; la date de modification, elle, vient des fiches.
 const PUBLISHED: Record<string, string> = { liege: '2026-12-20' };
 const modified = new Date(Math.max(city.updatedAt.getTime(), ...[...facts.values()].map((f) => f.updatedAt.getTime())));
-const fresh = cafes.filter((c) => c.badges?.includes('new')); // même règle que le badge « Nouveau ! » (60 jours)
+const fresh = cafes.filter((c) => c.badges?.includes('new')); // même règle que le badge « Nouveau ! » (60 jours)
 const faq = cityFaq(ctx, cafes, pages, menus);
 // Prix relevés : les cafés dont la carte en base porte au moins une des boissons, avec la date et la source du relevé.
 const prices = cafes.flatMap((c) => { const menu = menus.get(c.id); const row = menu ? menuPrices(menu) : []; return menu && row.some((p) => p !== null) ? [{ cafe: c, menu, row }] : []; });
@@ -144,11 +144,11 @@ const plural = (n: number, w: string) => `${n} ${w}${n > 1 ? 's' : ''}`;
           <li>
             {q.page
               ? <a href={`${cityPath}${q.page.path}`}><img src={q.src} alt="" width="112" height="112" loading="lazy" /><span>{q.name}</span><span class="n">{plural(q.page.cafes.length, 'café')}</span></a>
-              : <img src={q.src} alt={`Sticker ${q.name}`} width="112" height="112" loading="lazy" />}
+              : <div class="q"><img src={q.src} alt="" width="112" height="112" loading="lazy" /><span>{q.name}</span><span class="n">{plural(cafes.filter((c) => c.quartier === q.name).length, 'café')}</span></div>}
           </li>
         ))}
       </ul>
-      <p>Des stickers à gagner sur place : visite tous les cafés d’un quartier pour décrocher le sien.</p>
+      <p>Des stickers à gagner sur place : visite tous les cafés d’un quartier pour décrocher le sien.</p>
     </section>
   )}
 
@@ -216,7 +216,7 @@ const plural = (n: number, w: string) => `${n} ${w}${n > 1 ? 's' : ''}`;
   {prices.length > 0 && (
     <section class="prices wrap" aria-labelledby="prices-title">
       <SectionLabel id="prices-title" text="Prix relevés" />
-      <p>Les prix que publient les lieux, relevés {verifiedLabel(prices.map((x) => new Date(x.menu.retrieved_at)))}. Un prix change : chaque date mène à sa source.</p>
+      <p>Les prix que publient les lieux, relevés {verifiedLabel(prices.map((x) => new Date(x.menu.retrieved_at)))}. Un prix change : chaque date mène à sa source.</p>
       <table>
         <thead><tr><th scope="col">Café</th>{DRINKS.map((d) => <th scope="col">{d}</th>)}<th scope="col">Relevé le</th></tr></thead>
         <tbody>
@@ -282,9 +282,9 @@ const plural = (n: number, w: string) => `${n} ${w}${n > 1 ? 's' : ''}`;
   .quartiers ul { list-style: none; margin: var(--s-3) 0 0; padding: 0; display: flex; flex-wrap: wrap; align-items: start; gap: var(--s-4); }
   .quartiers img { display: block; width: 6.5rem; height: auto; }
   /* Quartier à page : le sticker devient un lien, son nom et son compte dessous ; au survol il se redresse (même geste que les pastilles des rubriques). */
-  .quartiers a { display: grid; justify-items: center; gap: 2px; width: 6.5rem; color: var(--ink); text-decoration: none; text-align: center; font-size: var(--fs-xs); font-weight: 700; line-height: 1.2; }
-  .quartiers a img { margin-bottom: var(--s-1); rotate: -3deg; transition: rotate .2s var(--ease-out), scale .2s var(--ease-out); }
-  .quartiers li:nth-child(even) a img { rotate: 3deg; }
+  .quartiers :is(a, .q) { display: grid; justify-items: center; gap: 2px; width: 6.5rem; color: var(--ink); text-decoration: none; text-align: center; font-size: var(--fs-xs); font-weight: 700; line-height: 1.2; }
+  .quartiers :is(a, .q) img { margin-bottom: var(--s-1); rotate: -3deg; transition: rotate .2s var(--ease-out), scale .2s var(--ease-out); }
+  .quartiers li:nth-child(even) img { rotate: 3deg; }
   .quartiers .n { font-weight: 500; }
   @media (hover: hover) { .quartiers a:hover img { rotate: 0deg; scale: 1.04; } .quartiers a:hover span:first-of-type { text-decoration: underline; } }
   @media (prefers-reduced-motion: reduce) { .quartiers a img { transition: none; } }
@@ -299,7 +299,7 @@ const plural = (n: number, w: string) => `${n} ${w}${n > 1 ? 's' : ''}`;
   .envie:first-of-type { margin-top: var(--s-7); }
   .band { background: var(--band); color: var(--band-ink); padding-block: var(--s-5) var(--s-4); border-block: var(--rule); }
   .band :global(.section-title) { font-size: var(--fs-xl); }
-  .band p { margin: var(--s-2) 0 0; font-size: var(--fs-sm); font-weight: 500; max-width: 38rem; }
+  .band p { margin: var(--s-4) 0 0; font-size: var(--fs-sm); font-weight: 500; max-width: 38rem; }
   .count { white-space: nowrap; font-weight: 700; padding: 2px 6px; background: var(--paper); color: var(--ink); }
   .band-more, .more { display: inline-flex; align-items: center; gap: var(--s-1); min-height: var(--tap); font-weight: 700; }
   .band-more { margin-top: var(--s-1); color: var(--band-ink); font-size: var(--fs-sm); }
