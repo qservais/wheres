@@ -5,11 +5,13 @@
 import { execFileSync } from 'node:child_process';
 import { createHmac, randomBytes } from 'node:crypto';
 import { appendFileSync, existsSync, writeFileSync } from 'node:fs';
+import { eq } from 'drizzle-orm';
 import sharp from 'sharp';
 import { getPlatformProxy } from 'wrangler';
 import { getDb } from '../src/db/client';
 import { cafeMedia, cafes, session, user, visits } from '../src/db/schema';
 import { ogKey, PHOTO_WIDTHS, variantKey } from '../src/domain/cafes';
+import { publishCafe, setCafeGroup, setCafeStatus } from './ops/ops';
 
 if (existsSync('.dev.vars')) throw new Error('.dev.vars existe déjà : lancer ce script dans une copie neuve du dépôt.');
 const secret = randomBytes(32).toString('hex');
@@ -17,11 +19,18 @@ writeFileSync('.dev.vars', `BETTER_AUTH_SECRET=${secret}\nLIKE_SALT=${randomByte
 
 const wrangler = (...args: string[]) => execFileSync('npx', ['wrangler', 'd1', ...args], { stdio: ['ignore', 'ignore', 'inherit'], env: { ...process.env, CI: '1', WRANGLER_HIDE_BANNER: 'true' } });
 wrangler('migrations', 'apply', 'DB', '--local');
-wrangler('execute', 'DB', '--local', '--file', 'migrations/seed/liege.sql');
+for (const f of ['liege', 'liege-osm-import', 'liege-osm-drafts', 'liege-tripadvisor-extras']) wrangler('execute', 'DB', '--local', '--file', `migrations/seed/${f}.sql`);
 
 const { env, dispose } = await getPlatformProxy<Env>();
 const db = getDb(env);
 const now = new Date(), day = (n: number) => new Date(+now - n * 86_400_000).toISOString().slice(0, 10);
+
+// Décisions prises en base depuis l'import, rejouées par les commandes d'exploitation : le guide de test ressemble au guide en ligne.
+for (const c of ['slow-now', 'le-peristyle', 'mapa']) await publishCafe(db, c);
+for (const c of ['le-mog-coffee', 'eggs-belle-ile', 'mockamore', 'balio-cafe-hors-chateau', 'bash-o-matcha-studio', 'brunch-de-ginette']) await setCafeStatus(db, c, 'closed');
+await setCafeGroup(db, ['constantin-cafe-mineurs', 'constantin-cafe-cathedrale'], { slug: 'constantin-cafe', name: 'Constantin Café' });
+await setCafeGroup(db, ['get-your-mug-carmes', 'get-your-mug-guillemins'], { slug: 'get-your-mug', name: 'Get Your Mug' });
+await setCafeGroup(db, ['les-cafes-meers', 'les-cafes-meers-adalbert'], { slug: 'les-cafes-meers', name: 'Les cafés Meers' });
 
 // Photos : un aplat aux bonnes dimensions sous chaque clé, pour que les pages aient de vraies images à charger.
 const flat = (width: number, height: number) => sharp({ create: { width, height, channels: 3, background: '#d9c7a8' } });
@@ -36,7 +45,7 @@ for (const { key } of await db.select({ key: cafeMedia.r2Key }).from(cafeMedia))
 }
 
 // Deux membres : le premier a plus de 30 passages (journal en plusieurs tranches), le second un seul.
-const open = await db.select({ id: cafes.id }).from(cafes).orderBy(cafes.slug);
+const open = await db.select({ id: cafes.id }).from(cafes).where(eq(cafes.status, 'published')).orderBy(cafes.slug);
 for (const [id, name, count] of [['e2e-un', 'PASSPORT_COOKIE', 36], ['e2e-deux', 'REVEAL_COOKIE', 1]] as const) {
   await db.insert(user).values({ id, name: '', email: `${id}@example.test`, emailVerified: true, createdAt: now, updatedAt: now });
   for (let i = 0; i < count; i++) await db.insert(visits).values({ id: `${id}-${i}`, userId: id, cafeId: open[i % 12].id, visitedOn: day(i * 2 + 1), confirmation: 'declared', createdAt: now });
