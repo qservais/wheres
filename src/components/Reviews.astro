@@ -14,9 +14,9 @@ const user = Astro.locals.user;
 const [list, tags, mine] = await cafeData(Astro.locals, cafeId).reviews();
 
 const TAG_LABELS: Record<(typeof REVIEW_TAGS)[number], string> = {
-  espresso: 'Bon espresso', filtre: 'Bon filtre', 'calme-pour-travailler': 'Bon pour travailler', brunch: 'Brunch', terrasse: 'Terrasse',
-  accueil: 'Accueil sympa', wifi: 'Wi-Fi', patisseries: 'Pâtisseries', vegetal: 'Options végétales', matcha: 'Bon matcha',
-  lunch: 'Lunch', ambiance: 'Belle ambiance', chiens: 'Chiens bienvenus', 'a-emporter': 'À emporter', prix: 'Bon rapport qualité-prix',
+  espresso: 'Bon espresso', filtre: 'Bon filtre', 'calme-pour-travailler': 'Bon pour travailler', brunch: 'Bon brunch', terrasse: 'Terrasse agréable',
+  accueil: 'Accueil sympa', wifi: 'Wi-Fi fiable', patisseries: 'Bonnes pâtisseries', vegetal: 'Du choix en végétal', matcha: 'Bon matcha',
+  lunch: 'Bon lunch', ambiance: 'Belle ambiance', chiens: 'Chiens bienvenus', 'a-emporter': 'Pratique à emporter', prix: 'Bon rapport qualité-prix',
 };
 // Formulaire : les étiquettes rangées par sujet, pour qu'on comprenne d'un coup d'œil ce qu'on coche.
 const TAG_GROUPS: [string, (typeof REVIEW_TAGS)[number][]][] = [
@@ -39,8 +39,9 @@ const month = (d: Date) => d.toLocaleDateString('fr-BE', { month: 'long', year: 
   {flash && <p class="note ok" role="status">{flash}</p>}
 
   {tags.length > 0 && (
-    <ul class="counts" aria-label="Ce que les membres retiennent">
-      {tags.slice(0, 6).map((t) => <li><span>{label(t.tag)}</span><b>{t.count}</b></li>)}
+    <p class="counts-t" id="avis-aime">Ce que les membres ont aimé</p>
+    <ul class="counts" aria-labelledby="avis-aime">
+      {tags.slice(0, 6).map((t) => <li><span>{label(t.tag)}</span><b>{t.count}</b><small class="visually-hidden"> {t.count > 1 ? 'membres' : 'membre'}</small></li>)}
     </ul>
   )}
 
@@ -104,8 +105,8 @@ const month = (d: Date) => d.toLocaleDateString('fr-BE', { month: 'long', year: 
           <small><span data-left>{REVIEW_MAX - (mine?.body.length ?? 0)}</span> caractères restants. Sans lien, e-mail ni numéro.</small>
         </label>
         <fieldset>
-          <legend>Ce que tu recommandes ici <small>(facultatif)</small></legend>
-          <p class="hint">Coche ce qui t’a vraiment plu. Les réponses de tous s’additionnent en haut des avis.</p>
+          <legend>Ce que tu as aimé ici <small>(facultatif)</small></legend>
+          <p class="hint">Coche tout ce qui t’a plu. Le total de chaque case s’affiche au-dessus des avis.</p>
           {TAG_GROUPS.map(([name, ids]) => (
             <div class="grp" role="group" aria-label={name}>
               <p class="grp-t" aria-hidden="true">{name}</p>
@@ -191,6 +192,7 @@ const month = (d: Date) => d.toLocaleDateString('fr-BE', { month: 'long', year: 
   .why { margin: 0; font-size: var(--fs-sm); }
   .none { display: flex; align-items: center; gap: var(--s-3); }
   .none p { margin: 0; }
+  .counts-t { margin: 0 0 calc(-1 * var(--s-2)); font-size: var(--fs-sm); font-weight: 700; }
   .counts { list-style: none; padding: 0; margin: 0; display: flex; flex-wrap: wrap; gap: var(--s-2); }
   .counts li { display: inline-flex; align-items: stretch; border: var(--rule); font-size: var(--fs-sm); font-weight: 600; }
   .counts span { padding: 6px 10px; }
