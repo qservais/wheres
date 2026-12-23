@@ -54,6 +54,35 @@ test('« Voir tous les résultats » est la seule action qui recadre sur le filt
   await expect(fit).toBeHidden();
 });
 
+// Rectangle de chaque marqueur ou groupe rendu (centre ± rayon, trait compris) contre ceux de l'interface posée sur la carte.
+const underUi = async (page: Page) => {
+  await page.evaluate(() => new Promise<void>((res) => { const m = (window as unknown as { __carte: import('maplibre-gl').Map }).__carte; const ok = () => (m.loaded() && !m.isMoving() ? res() : m.once('idle', ok)); ok(); }));
+  return page.evaluate(() => {
+    const m = (window as unknown as { __carte: import('maplibre-gl').Map }).__carte, o = document.querySelector('[data-map]')!.getBoundingClientRect();
+    const ui = [...document.querySelectorAll('.carte .filters .bar, .carte .filters .chips-wrap, [data-near], [data-fit], [data-ribbon] > li:not([hidden]), .tabbar')]
+      .map((el) => [el.className || el.tagName, el.getBoundingClientRect()] as const).filter(([, r]) => r.width > 0);
+    const marks = m.queryRenderedFeatures({ layers: ['clusters', 'points'] }).map((f) => {
+      const p = m.project((f.geometry as { coordinates: [number, number] }).coordinates), n = f.properties.point_count ?? 1;
+      return { id: f.properties.slug ?? `groupe de ${n}`, x: o.left + p.x, y: o.top + p.y, r: f.properties.cluster ? (n >= 15 ? 25 : n >= 5 ? 21 : 17) + 3 : 13.5 };
+    });
+    return { marks: marks.length, under: marks.flatMap((k) => ui.filter(([, r]) => k.x + k.r > r.left && k.x - k.r < r.right && k.y + k.r > r.top && k.y - k.r < r.bottom).map(([n]) => `${k.id} sous ${n}`)) };
+  });
+};
+for (const size of [{ width: 320, height: 568 }, { width: 390, height: 844 }]) {
+  test(`${size.width} px : aucun marqueur ni groupe sous l’interface au chargement, ni après « Voir tous les résultats »`, async ({ page }) => {
+    await page.setViewportSize(size);
+    await ready(page);
+    const first = await underUi(page);
+    expect(first.marks).toBeGreaterThan(0);
+    expect(first.under).toEqual([]);
+    await page.evaluate(() => (window as unknown as { __carte: import('maplibre-gl').Map }).__carte.jumpTo({ center: [5.3, 50.9], zoom: 15 }));
+    await page.getByRole('button', { name: 'Voir tous les résultats' }).click();
+    const all = await underUi(page);
+    expect(all.marks).toBeGreaterThan(0);
+    expect(all.under).toEqual([]);
+  });
+}
+
 test('retour arrière avec ?tag= : même cadrage B et même filtre', async ({ page }) => {
   await ready(page);
   await page.evaluate((b) => (window as unknown as { __carte: import('maplibre-gl').Map }).__carte.jumpTo(b), B);

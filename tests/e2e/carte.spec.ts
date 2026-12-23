@@ -23,8 +23,8 @@ const screenPoint = (page: Page, layer: 'points' | 'clusters') => page.evaluate(
 
 test('toucher un marqueur fait défiler le ruban jusqu’à sa carte', async ({ page }) => {
   await ready(page);
-  // Zoom fort : plus de regroupement, les marqueurs sont seuls.
-  await page.evaluate(() => (window as unknown as { __carte: import('maplibre-gl').Map }).__carte.jumpTo({ zoom: 16.5 }));
+  // Zoom fort sur un café : plus de regroupement, les marqueurs sont seuls. (Le centre du cadrage initial, lui, peut tomber entre deux cafés.)
+  await page.evaluate(() => { const li = document.querySelector<HTMLElement>('[data-ribbon] > li')!; (window as unknown as { __carte: import('maplibre-gl').Map }).__carte.jumpTo({ center: [Number(li.dataset.lon), Number(li.dataset.lat)], zoom: 16.5 }); });
   await page.waitForTimeout(600);
   const pt = await screenPoint(page, 'points');
   expect(pt).not.toBeNull();
