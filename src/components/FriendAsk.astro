@@ -1,0 +1,41 @@
+---
+// Page membre : demander en ami, ou l'état de la demande. Invité : un lien fixe vers la connexion, le même pour tous (page en cache).
+// Membre connecté : la réponse est private, no-store (middleware). Être bloqué par l'autre ne change rien à ce que l'on voit ici.
+import { env } from 'cloudflare:workers';
+import { getDb } from '../db/client';
+import { FRIEND_SEES, friendState } from '../domain/friends';
+
+interface Props { lang: string; handle: string; userId: string }
+const { lang, handle, userId } = Astro.props;
+const viewer = Astro.locals.user;
+const state = viewer ? await friendState(getDb(env), viewer.id, userId) : null;
+const amis = `/${lang}/profil/amis/`;
+---
+{state?.kind !== 'self' && (
+  <div class="ask" data-friend-ask={state?.kind ?? 'guest'}>
+    {!state ? (
+      <a class="btn btn-cta" href={`/${lang}/connexion/?next=${encodeURIComponent(`/${lang}/membres/${handle}/`)}`}>Demander en ami</a>
+    ) : state.kind === 'blocked' ? (
+      <p>Tu as bloqué ce membre.</p>
+    ) : state.kind === 'friends' ? (
+      <p><strong>{handle} est dans tes amis.</strong> <a href={amis}>Mes amis</a></p>
+    ) : state.kind === 'out' ? (
+      <p><strong>Demande envoyée</strong>, en attente de sa réponse. <a href={amis}>Mes amis</a></p>
+    ) : (
+      <form method="post" action="/api/friends/">
+        <input type="hidden" name="next" value={amis} />
+        {state.kind === 'in'
+          ? <><input type="hidden" name="id" value={state.id} /><button type="submit" name="action" value="accept" class="btn btn-cta">Accepter sa demande</button></>
+          : <><input type="hidden" name="handle" value={handle} /><button type="submit" name="action" value="request" class="btn btn-cta">Demander en ami</button></>}
+        <p>{FRIEND_SEES}</p>
+      </form>
+    )}
+  </div>
+)}
+
+<style>
+  .ask { margin-top: var(--s-4); font-size: var(--fs-sm); }
+  .ask form { display: grid; gap: var(--s-3); justify-items: start; }
+  .ask p { margin: 0; max-width: 34rem; }
+  .ask a:not(.btn) { display: inline-flex; align-items: center; min-height: var(--tap); color: inherit; font-weight: 700; }
+</style>

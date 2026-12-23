@@ -5,7 +5,7 @@ import { isPublishedLang } from '../../lib/i18n';
 const { lang } = Astro.params;
 if (!isPublishedLang(lang)) return new Response(null, { status: 404 });
 ---
-<Legal lang={lang} title="Politique de confidentialité" description="Quelles données Where's Coffee? traite, pourquoi, combien de temps, et comment exercer tes droits (RGPD)." updated="22 décembre 2026">
+<Legal lang={lang} title="Politique de confidentialité" description="Quelles données Where's Coffee? traite, pourquoi, combien de temps, et comment exercer tes droits (RGPD)." updated="23 décembre 2026">
   <h2>Responsable du traitement</h2>
   <p>Quentin Servais, éditeur de Where's Coffee?. Contact : <a href="mailto:contact@wheres.coffee">contact@wheres.coffee</a>.</p>
 
@@ -22,12 +22,14 @@ if (!isPublishedLang(lang)) return new Response(null, { status: 404 });
       <tr><td>Revendication : rôle, e-mail professionnel, preuve ou justificatif</td><td>Vérifier que tu gères l'établissement</td><td>Exécution du service demandé (6.1.b) et intérêt légitime à éviter les usurpations (6.1.f)</td></tr>
       <tr><td>Cookie <code>wc_like</code> : identifiant aléatoire, posé seulement quand tu aimes un café sans être connecté, gardé un an. Nous n'en conservons qu'une empreinte chiffrée (hachage)</td><td>Compter un seul « j'aime » par personne et te permettre de le retirer</td><td>Intérêt légitime (6.1.f) ; cookie strictement nécessaire à la fonction que tu utilises</td></tr>
       <tr><td>Pseudo, choix du profil public, choix de participer au classement, woffees (les points de la maison), avis et leurs signalements, liste des membres que tu as bloqués</td><td>Profil public, classement, boutique d'offres, avis sur les cafés</td><td>Exécution du service demandé (6.1.b)</td></tr>
+      <tr><td>Amis : demandes envoyées (le pseudo saisi et la date) et reçues, amitiés acceptées, choix de cacher tes passages à tes amis</td><td>Jouer à plusieurs : savoir dans quels cafés tes amis ont un tampon et te mesurer à eux sur le mois</td><td>Exécution du service demandé (6.1.b)</td></tr>
       <tr><td>Historique de la liste « À visiter » (café et date du premier ajout, gardés même après un retrait), heure de confirmation d'une visite sur place, jours où tu as ouvert une page connecté (la date seule : ni page consultée, ni adresse IP, ni appareil), stickers secrets obtenus</td><td>Attribuer les stickers secrets de ton passeport. Ces données ne sont visibles que par toi</td><td>Exécution du service demandé (6.1.b)</td></tr>
       <tr><td>Ton adresse e-mail, ton choix de recevoir le récap du mois, la date du dernier envoi</td><td>T'envoyer, le 1er du mois, un e-mail qui résume tes cafés du mois, tes stickers gagnés et ton prochain objectif. Désactivé par défaut ; sans visite, tu reçois un seul rappel, puis plus rien avant ta prochaine visite</td><td>Consentement (6.1.a), donné dans Moi, Paramètres, et retirable à tout moment : au même endroit, ou en un clic par le lien de désinscription présent dans chaque e-mail</td></tr>
       <tr><td>Cookie de session, adresse IP et navigateur liés à la session, journal des modifications de fiches</td><td>Sécurité, prévention des abus, traçabilité des modifications</td><td>Intérêt légitime (6.1.f)</td></tr>
     </tbody>
   </table>
   <p>La participation au classement est un choix distinct du profil public : elle est désactivée par défaut et fonctionne aussi avec un profil privé. Si tu l'actives, le classement public affiche ton pseudo, ton rang, ton nombre de cafés confirmés sur place et ton solde de woffees, et la section « Les habitués » d'un café affiche ton pseudo et ton nombre de visites confirmées dans ce café, rien d'autre ; ta page membre reste fermée si ton profil est privé. Les comptes dont le profil était déjà public au moment de cette séparation y restent inscrits. Tu peux te retirer à tout moment en décochant « Apparaître au classement avec mon pseudo » dans Profil, Paramètres : ton pseudo disparaît du classement et des habitués dès l'enregistrement.</p>
+  <p id="amis">Une amitié n'existe que si un membre la demande et que l'autre l'accepte. On la demande depuis la page publique d'un membre ou en saisissant son pseudo exact : il n'y a ni recherche de membres, ni liste à parcourir, et aucune adresse e-mail n'est utilisée. Deux amis voient l'un de l'autre, et eux seuls, les cafés où l'autre a une visite confirmée sur place (un tampon), la semaine de ses derniers tampons (jamais le jour ni l'heure) et sa place au classement du mois entre amis, établi au nombre de cafés confirmés dans le mois puis aux woffees gagnés dans le mois, sans que ces woffees soient affichés. Ils ne voient jamais tes visites notées, tes notes, tes photos ni tes stickers secrets. Pour le couper : dans Moi, Paramètres, « Cacher mes passages à mes amis » leur retire tout cela sans mettre fin à l'amitié ; dans Moi, Mes amis, « Retirer » met fin à une amitié. Bloquer un membre met fin à l'amitié et empêche toute nouvelle demande entre toi et lui, sans qu'il en soit informé. Une demande d'ami ne déclenche ni notification ni e-mail.</p>
   <p>Notes et photos de visite sont privées. Un propriétaire d'établissement n'a jamais accès à tes visites, favoris ou notes.</p>
 
   <h2>Application mobile</h2>
@@ -41,6 +43,7 @@ if (!isPublishedLang(lang)) return new Response(null, { status: 404 });
   <h2>Durées de conservation</h2>
   <ul>
     <li>Compte, favoris, visites, notes, photos de visite, stickers, woffees et avis : jusqu'à la suppression de ton compte.</li>
+    <li>Amitiés et demandes d'amis : jusqu'à ce que tu les retires, les refuses ou les annules, et au plus tard jusqu'à la suppression de ton compte ou de celui de l'autre membre. Elles figurent dans l'export de tes données.</li>
     <li>Choix du récap du mois par e-mail et date du dernier envoi : jusqu'à la suppression de ton compte. Si tu retires ton consentement, plus aucun récap ne part.</li>
     <li>Cookie <code>wc_like</code> : un an ; il disparaît si tu effaces tes cookies (tes « j'aime » anonymes restent comptés, sans lien avec toi).</li>
     <li>Stockage local du navigateur <code>wc:intro:v1:*</code> (pas un cookie, jamais envoyé) : la date de la dernière animation d'accueil affichée, pour ne pas la rejouer. Il reste dans ton navigateur jusqu'à ce que tu l'effaces.</li>

@@ -1,0 +1,246 @@
+---
+// Mes amis : demandes reçues et envoyées, ajout par pseudo exact, classement du mois entre amis, amis et leurs derniers tampons.
+// Tout passe par /api/friends en formulaire classique ; le retour (?ami=<code>&id=…) pose le message et la ligne qui vient de changer.
+// Jamais de liste de membres à parcourir, jamais d'adresse e-mail, aucun compteur d'amis.
+import { env } from 'cloudflare:workers';
+import { eq } from 'drizzle-orm';
+import Base from '../../../layouts/Base.astro';
+import Icon from '../../../components/Icon.astro';
+import SectionLabel from '../../../components/SectionLabel.astro';
+import { requireUser } from '../../../auth/guards';
+import { getDb } from '../../../db/client';
+import { user as users } from '../../../db/schema';
+import { FRIEND_ERRORS, FRIEND_SEES, friendBoard, listFriends } from '../../../domain/friends';
+import { plural } from '../../../domain/passport';
+import { isPublishedLang } from '../../../lib/i18n';
+import '../../../styles/account.css';
+
+const { lang } = Astro.params;
+if (!isPublishedLang(lang)) return new Response(null, { status: 404 });
+const me = requireUser(Astro);
+Astro.response.headers.set('cache-control', 'private, no-store');
+const db = getDb(env);
+const u = (p: string) => `/${lang}/${p}`;
+const [mine, { incoming, outgoing, friends }, board] = await Promise.all([
+  db.select({ handle: users.handle, profilePublic: users.profilePublic, hides: users.friendsHideVisits }).from(users).where(eq(users.id, me.id)).get(),
+  listFriends(db, me.id),
+  friendBoard(db, me.id),
+]);
+const handle = mine?.handle ?? null;
+
+// Retour d'une action : un code, et la ligne concernée quand elle existe encore.
+const code = Astro.url.searchParams.get('ami') ?? '';
+const fresh = Astro.url.searchParams.get('id') ?? '';
+const name = [...outgoing, ...friends].find((r) => r.id === fresh)?.handle;
+const ok = ({
+  envoyee: name && `Demande envoyée à ${name}. Si ce pseudo existe, sa réponse arrive ici.`,
+  amis: name ? `${name} et toi êtes amis.` : 'Demande acceptée.',
+  annulee: 'Demande annulée.',
+  refusee: 'Demande refusée. Rien n’est dit à son auteur.',
+  retire: 'Retiré de tes amis. Rien ne lui est dit.',
+  bloque: 'Membre bloqué\u00a0: ses demandes ne t’arrivent plus, et rien ne lui est dit. Tu peux le débloquer dans Paramètres.',
+} as Record<string, string | undefined>)[code];
+const err = (FRIEND_ERRORS as Record<string, string | undefined>)[code];
+const monthName = new Date().toLocaleDateString('fr-BE', { month: 'long', timeZone: 'Europe/Brussels' });
+const cafes = (n: number) => plural(n, 'café', 'cafés');
+const who = (r: { handle: string | null; linked: boolean }) => r.handle ?? 'Membre sans pseudo';
+---
+<Base lang={lang} title="Mes amis" description="Tes amis sur Where's Coffee?." canonical={new URL(u('profil/amis/'), Astro.site).href} noindex>
+  <div class="acct wrap amis">
+    <a class="back" href={u('profil/')}><Icon name="arrow-left" size={20} />Moi</a>
+    <h1>Mes amis</h1>
+    {ok && <p class="msg ok" role="status" data-friend-msg><Icon name="check-circle" size={20} />{ok}</p>}
+    {err && <p class="msg err" role="alert" data-friend-msg><Icon name="error" size={20} /><span>{err}{code === 'sans-pseudo' && <> <a href={u('profil/parametres/#identite')}>Choisir mon pseudo</a></>}</span></p>}
+
+    {incoming.length > 0 && (
+      <section class="block" aria-labelledby="recues-t" data-incoming>
+        <SectionLabel id="recues-t" text="Demandes reçues" />
+        <p class="sees">{FRIEND_SEES}</p>
+        <ul class="rows" role="list">
+          {incoming.map((r) => (
+            <li data-row>
+              {r.linked ? <a class="h" href={u(`membres/${r.handle}/`)}>{r.handle}</a> : <span class="h">{who(r)}</span>}
+              <form method="post" action="/api/friends/" class="acts">
+                <input type="hidden" name="id" value={r.id} />
+                <button type="submit" name="action" value="accept" class="btn btn-cta">Accepter<span class="visually-hidden"> {who(r)}</span></button>
+                <button type="submit" name="action" value="drop" class="btn">Refuser<span class="visually-hidden"> {who(r)}</span></button>
+                <button type="submit" name="action" value="block" class="link">Bloquer<span class="visually-hidden"> {who(r)}</span></button>
+              </form>
+            </li>
+          ))}
+        </ul>
+      </section>
+    )}
+
+    <section class="block" aria-labelledby="ajout-t">
+      <SectionLabel id="ajout-t" text="Ajouter un ami" />
+      {handle ? (
+        <form method="post" action="/api/friends/" class="add">
+          <input type="hidden" name="action" value="request" />
+          <div class="field">
+            <label for="ami">Son pseudo exact</label>
+            <input id="ami" name="handle" required minlength="3" maxlength="24" pattern="@?[A-Za-z0-9\-]{3,24}" autocapitalize="none" autocomplete="off" spellcheck="false" placeholder="ex. lea-cafe" aria-describedby="ami-hint" />
+            <p class="hint" id="ami-hint">{FRIEND_SEES}</p>
+          </div>
+          <button type="submit" class="btn btn-ink">Envoyer la demande</button>
+        </form>
+      ) : (
+        <p class="note">Pour avoir des amis ici, il te faut un pseudo&nbsp;: c’est lui qu’ils verront. <a href={u('profil/parametres/#identite')}>Choisir mon pseudo</a></p>
+      )}
+      {handle && (mine?.profilePublic ? (
+        <div class="share">
+          <p><strong>Ajoute-moi.</strong> Ce lien mène à ta page publique, où l’on peut te demander en ami.</p>
+          <a class="url" href={u(`membres/${handle}/`)} data-share-url>wheres.coffee{u(`membres/${handle}/`)}</a>
+          <button type="button" class="btn" data-share hidden><Icon name="share" size={20} />Partager mon lien</button>
+        </div>
+      ) : (
+        <p class="note">Ton profil est privé&nbsp;: pour t’ajouter, un ami saisit ton pseudo exact, <strong class="nowrap">{handle}</strong>. Avec un profil public, tu as aussi un lien à partager. <a href={u('profil/parametres/#public')}>Paramètres</a></p>
+      ))}
+    </section>
+
+    {outgoing.length > 0 && (
+      <section class="block" aria-labelledby="envoyees-t" data-outgoing>
+        <SectionLabel id="envoyees-t" text="Demandes envoyées" />
+        <ul class="rows" role="list">
+          {outgoing.map((r) => (
+            <li data-row data-fresh={r.id === fresh ? '' : undefined}>
+              <span class="h">{r.handle}<small>En attente</small></span>
+              <form method="post" action="/api/friends/" class="acts">
+                <input type="hidden" name="id" value={r.id} />
+                <button type="submit" name="action" value="drop" class="btn">Annuler<span class="visually-hidden"> la demande à {r.handle}</span></button>
+              </form>
+            </li>
+          ))}
+        </ul>
+      </section>
+    )}
+
+    {friends.length > 0 && (
+      <section class="block" aria-labelledby="mois-t" data-board>
+        <SectionLabel id="mois-t" text="Ce mois-ci entre amis" />
+        {board.length ? (
+          <ol class="board" role="list">
+            {board.map((r) => (
+              <li class:list={{ me: r.handle === handle }}>
+                <span class="n"><span class="visually-hidden">Rang </span>{r.rank}</span>
+                <span class="h">{r.handle === handle ? 'Toi' : r.handle}</span>
+                <span class="c">{cafes(r.cafes)}</span>
+              </li>
+            ))}
+          </ol>
+        ) : <p class="note">Aucun tampon depuis le 1er {monthName}, ni pour toi ni pour tes amis.</p>}
+        <p class="rule">Cafés différents tamponnés depuis le 1er {monthName}, puis woffees gagnés ce mois-ci&nbsp;: les règles du classement «&nbsp;Ce mois-ci&nbsp;».</p>
+      </section>
+    )}
+
+    <section class="block" aria-labelledby="amis-t" data-friends>
+      <SectionLabel id="amis-t" text="Amis" />
+      {friends.length ? (
+        <ul class="rows friends" role="list">
+          {friends.map((r) => (
+            <li data-row data-fresh={r.id === fresh ? '' : undefined}>
+              <span class="h">{r.linked ? <a href={u(`membres/${r.handle}/`)}>{r.handle}</a> : who(r)}{!r.hides && <small>{r.cafes ? cafes(r.cafes) : 'Aucun tampon pour l’instant'}</small>}</span>
+              <form method="post" action="/api/friends/" class="acts">
+                <input type="hidden" name="id" value={r.id} />
+                <button type="submit" name="action" value="drop" class="btn">Retirer<span class="visually-hidden"> {who(r)} de mes amis</span></button>
+              </form>
+              {r.last.length > 0 && (
+                <ul class="last" role="list" aria-label={`Derniers tampons de ${who(r)}`}>
+                  {r.last.map((s) => <li><a href={`/${lang}${s.href}`}><b>{s.name}</b><span>{s.week}</span></a></li>)}
+                </ul>
+              )}
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p class="note">Personne pour l’instant. Savoir qu’un ami est passé dans un café donne envie d’y aller&nbsp;: envoie une demande avec son pseudo exact.</p>
+      )}
+    </section>
+
+    <p class="small">{mine?.hides
+      ? 'Tes passages sont cachés à tes amis\u00a0: ils ne voient ni tes cafés, ni ta place au classement du mois.'
+      : 'Tes amis voient les cafés où tu as un tampon. Tu peux cacher tes passages à tout moment, sans retirer personne.'} <a href={u('profil/parametres/#amis')}>Paramètres</a></p>
+  </div>
+</Base>
+
+<script>
+  // Le message ne revient pas au rechargement.
+  if (new URLSearchParams(location.search).has('ami')) history.replaceState(history.state, '', location.pathname);
+
+  // « Ajoute-moi » : partage natif quand il existe (même geste que « ville complétée ») ; sinon le lien reste là, à copier.
+  const share = document.querySelector<HTMLButtonElement>('[data-share]');
+  const url = document.querySelector<HTMLAnchorElement>('[data-share-url]');
+  if (share && url && 'share' in navigator) {
+    share.hidden = false;
+    share.addEventListener('click', () => navigator.share({ title: "Ajoute-moi sur Where's Coffee?", text: "Ajoute-moi sur Where's Coffee?", url: url.href }).catch(() => {}));
+  }
+
+  // Sortie d'une ligne (acceptée, refusée, annulée, ami retiré) : le papier est repris par le haut, l'inverse de son arrivée, puis le formulaire part.
+  document.addEventListener('submit', (e) => {
+    const form = e.target as HTMLFormElement;
+    const row = form.closest<HTMLElement>('[data-row]');
+    const by = e.submitter as HTMLButtonElement | null;
+    if (!row || !by || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    e.preventDefault();
+    // form.submit() n'envoie pas le bouton cliqué : son action part dans un champ caché.
+    form.appendChild(Object.assign(document.createElement('input'), { type: 'hidden', name: by.name, value: by.value }));
+    const go = () => form.submit();
+    row.animate({ clipPath: ['inset(0)', 'inset(0 0 100% 0)'], translate: ['0 0', '0 -10px'] }, { duration: 220, easing: 'ease-in', fill: 'forwards' }).finished.then(go, go);
+  });
+</script>
+
+<style>
+  .amis { max-width: 40rem; }
+  .amis h1 { margin: 0; }
+  .back { justify-self: start; text-decoration: none; }
+  @media (max-width: 63.99rem) { .back { display: none; } } /* sous 64rem, le retour est dans la barre du bas */
+  .block { display: grid; gap: var(--s-3); min-width: 0; }
+  .block p { margin: 0; }
+  .sees, .note, .rule { font-size: var(--fs-sm); }
+  .rule { color: var(--muted); font-size: var(--fs-xs); }
+  /* Liens dans la phrase : le rembourrage vertical fait une cible de 44 px sans écarter les lignes. */
+  .note a, .small a, .msg a { display: inline-block; padding-block: 12px; margin-block: -12px; font-weight: 700; }
+
+  /* Le message arrive comme un aplat qui monte, bord net ; jamais un fondu. */
+  [data-friend-msg] { animation: unveil-up .3s var(--ease-out) both; }
+  /* La ligne qui vient de changer (demande envoyée, ami accepté) : un papier qui se pose, léger travers qui se redresse. */
+  [data-fresh] { transform-origin: 50% 0; animation: row-land .5s .18s var(--ease-out) both; }
+  @keyframes row-land {
+    0% { clip-path: inset(0 0 100% 0); translate: 0 -12px; rotate: -1.5deg; }
+    60% { clip-path: inset(0); translate: 0 0; rotate: .5deg; }
+    100% { clip-path: inset(0); translate: 0 0; rotate: 0deg; }
+  }
+
+  .rows { list-style: none; margin: 0; padding: 0; border-top: var(--rule); }
+  .rows > li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--s-2) var(--s-3); align-items: center; padding-block: var(--s-3); border-bottom: var(--rule); background: var(--paper); }
+  .h { display: grid; gap: 2px; min-width: 0; font-weight: 800; overflow-wrap: anywhere; }
+  .h a { color: var(--ink); text-decoration: none; }
+  .h a:hover { text-decoration: underline; }
+  a.h, .h a { display: flex; align-items: center; min-height: var(--tap); }
+  a.h { text-decoration: none; }
+  .h small { font-size: var(--fs-sm); font-weight: 400; }
+  .acts { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: var(--s-2); }
+  .acts .btn { width: auto; min-height: var(--tap); padding: 0 var(--s-4); font-size: var(--fs-sm); }
+  /* Bloquer : une action rare, en lien souligné, mais avec une vraie cible de 44 px. */
+  .link { min-height: var(--tap); padding: 0 var(--s-2); border: 0; background: none; color: var(--ink); font: 600 var(--fs-sm)/1 var(--font-ui); text-decoration: underline; text-underline-offset: .2em; cursor: pointer; }
+  /* Écran étroit : pseudo au-dessus, actions en dessous, alignées à gauche. */
+  [data-incoming] .rows > li { grid-template-columns: minmax(0, 1fr); }
+  [data-incoming] .acts { justify-content: flex-start; }
+
+  .last { grid-column: 1 / -1; list-style: none; margin: 0; padding: 0; font-size: var(--fs-sm); }
+  .last li { border-top: 1px dashed color-mix(in oklab, var(--ink) 35%, transparent); }
+  .last a { display: grid; align-content: center; min-height: var(--tap); padding-block: var(--s-2); color: var(--ink); text-decoration: none; overflow-wrap: anywhere; }
+  .last a:hover b { text-decoration: underline; }
+  .last span { color: var(--muted); }
+
+  .add { gap: var(--s-3); }
+  .share { display: grid; gap: var(--s-2); justify-items: start; padding: var(--s-4); border: 1px dashed var(--ink); font-size: var(--fs-sm); }
+  .url { display: inline-flex; align-items: center; min-height: var(--tap); font-weight: 700; overflow-wrap: anywhere; }
+  .share .btn { width: auto; }
+
+  .board { list-style: none; margin: 0; padding: 0; border-top: var(--rule); }
+  .board li { display: grid; grid-template-columns: 2.5rem minmax(0, 1fr) auto; gap: var(--s-3); align-items: center; min-height: 52px; border-bottom: var(--rule); font-variant-numeric: tabular-nums; }
+  .board .n { font: var(--display-weight) var(--fs-lg)/1 var(--font-display); }
+  .board .c { font-size: var(--fs-sm); font-weight: 700; }
+  .board .me { outline: 3px solid var(--tomate); outline-offset: -3px; padding-inline: var(--s-2); }
+</style>

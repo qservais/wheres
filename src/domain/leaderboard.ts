@@ -1,6 +1,6 @@
 // Profil public et classement, deux choix séparés. Au classement : les membres qui y participent (ranking_opt_in) avec un pseudo,
 // même à profil privé ; seules les visites confirmées comptent. Données publiées : pseudo, rang, cafés confirmés, woffees.
-import { and, eq, ne, sql } from 'drizzle-orm';
+import { and, eq, ne, sql, type SQL } from 'drizzle-orm';
 import type { Db } from '../db/client';
 import { cafes, cities, stickerPurchases, user, userBadges, visits, woffeeLedger } from '../db/schema';
 import { todayInBrussels } from './secret-stickers';
@@ -87,11 +87,14 @@ export function monthStart(now = new Date()): Date {
 /** Allowlist publique. `linked` : profil public, seule condition pour un lien vers /membres/. */
 export interface LeaderRow { rank: number; handle: string; cafes: number; woffees: number; linked: boolean }
 
-/** Rang par cafés distincts confirmés (dans la ville si cityId, depuis `since` s'il est donné), puis par woffees (solde global, ou gains depuis `since`). */
-export function leaderboard(db: Db, { limit = 50, ...scope }: Scope & { limit?: number } = {}): Promise<LeaderRow[]> {
+/**
+ * Rang par cafés distincts confirmés (dans la ville si cityId, depuis `since` s'il est donné), puis par woffees (solde global, ou gains depuis `since`).
+ * `among` (requête d'identifiants) : classement privé entre ces membres seulement, qu'ils participent ou non au classement public.
+ */
+export function leaderboard(db: Db, { limit = 50, among, ...scope }: Scope & { limit?: number; among?: SQL } = {}): Promise<LeaderRow[]> {
   return db.all<LeaderRow>(sql`WITH s AS (${scores(scope)})
     SELECT RANK() OVER (ORDER BY cafes DESC, woffees DESC) AS rank, handle, cafes, woffees, pub AS linked
-    FROM s WHERE ${RANKED} ORDER BY rank, handle LIMIT ${Math.min(Math.max(limit, 1), 200)}`)
+    FROM s WHERE ${among ? sql`id IN (${among}) AND handle IS NOT NULL AND cafes > 0` : RANKED} ORDER BY rank, handle LIMIT ${Math.min(Math.max(limit, 1), 200)}`)
     .then((rows) => rows.map((r) => ({ ...r, linked: !!r.linked })));
 }
 

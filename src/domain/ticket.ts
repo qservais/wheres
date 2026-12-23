@@ -5,6 +5,7 @@ import { and, count, countDistinct, eq, gte, lte } from 'drizzle-orm';
 import type { Db } from '../db/client';
 import { cafes, cities, visits, woffeeLedger } from '../db/schema';
 import { evaluateBadges } from './badges';
+import { firstAmongFriends } from './friends';
 import { nextGoal, plural } from './passport';
 import { loadQuest } from './quests';
 import { myReview } from './reviews';
@@ -26,7 +27,7 @@ const ordinal = (n: number) => (n === 1 ? '1er' : `${n}e`);
  */
 export async function visitTicket(db: Db, userId: string, cafeId: string, from: Date, to: Date, lang: string, visitId?: string) {
   const at = await db.select({ cityId: cafes.cityId }).from(cafes).where(eq(cafes.id, cafeId)).get();
-  const [rows, ev, here, city, streak, quest, review, visit] = await Promise.all([
+  const [rows, ev, here, city, streak, quest, review, visit, firstOfFriends] = await Promise.all([
     db.select({ amount: woffeeLedger.amount, reason: woffeeLedger.reason, ref: woffeeLedger.ref }).from(woffeeLedger)
       .where(and(eq(woffeeLedger.userId, userId), gte(woffeeLedger.createdAt, from), lte(woffeeLedger.createdAt, to)))
       .orderBy(woffeeLedger.createdAt),
@@ -38,6 +39,7 @@ export async function visitTicket(db: Db, userId: string, cafeId: string, from: 
     loadQuest(db, userId),
     myReview(db, userId, cafeId),
     visitId ? db.select({ id: visits.id, drink: visits.drink }).from(visits).where(and(eq(visits.id, visitId), eq(visits.userId, userId), eq(visits.cafeId, cafeId))).get() : undefined,
+    firstAmongFriends(db, userId, cafeId, from, to),
   ]);
   const R = WOFFEE_RULES;
   const label = (r: (typeof rows)[number]) =>
@@ -56,8 +58,11 @@ export async function visitTicket(db: Db, userId: string, cafeId: string, from: 
   if (quest?.done) week.push('Quête de la semaine réussie.');
   return {
     from: +from, to: +to, lines, total: lines.reduce((s, l) => s + l.amount, 0),
-    // Une ligne de contexte, sans points : un café de plus dans la ville, ou un passage de plus ici.
-    context: n === 1 && city ? [`Ton ${ordinal(city.n)} café à ${city.name}${city.n === 1 ? ', nouvelle ville au passeport' : ''}.`] : n > 1 ? [`Ton ${ordinal(n)} passage ici.`] : [],
+    // Lignes de contexte, sans points : un café de plus dans la ville ou un passage de plus ici, puis le premier tampon parmi ses amis.
+    context: [
+      ...(n === 1 && city ? [`Ton ${ordinal(city.n)} café à ${city.name}${city.n === 1 ? ', nouvelle ville au passeport' : ''}.`] : n > 1 ? [`Ton ${ordinal(n)} passage ici.`] : []),
+      ...(firstOfFriends ? ['Tu es le premier de tes amis à tamponner ici.'] : []),
+    ],
     week,
     quest: quest && !quest.done ? { label: quest.label, href: quest.href, cta: quest.cta } : null,
     next: await nextGoal(db, lang, ev),

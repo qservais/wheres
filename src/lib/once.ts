@@ -6,6 +6,7 @@ import { and, eq } from 'drizzle-orm';
 import { getDb } from '../db/client';
 import { visits } from '../db/schema';
 import { isClaimed } from '../domain/claims';
+import { friendsAt } from '../domain/friends';
 import { cafeRegulars } from '../domain/leaderboard';
 import { listReviews, myReview, tagCounts } from '../domain/reviews';
 import { mySecrets } from '../domain/secret-stickers';
@@ -38,6 +39,7 @@ export const cafeData = (locals: App.Locals, cafeId: string) => {
       ? db.select({ c: visits.confirmation, retro: visits.retro, on: visits.visitedOn }).from(visits).where(and(eq(visits.userId, uid), eq(visits.cafeId, cafeId))).all()
       : [])),
     claimed: () => once(locals, `claimed:${cafeId}`, () => isClaimed(db, cafeId)),
+    friends: () => once(locals, `friends:${cafeId}`, async () => (uid ? friendsAt(db, uid, cafeId) : [])),
     regulars: () => once(locals, `regulars:${cafeId}`, () => cafeRegulars(db, cafeId, { userId: uid, limit: 5 })),
     reviews: () => once(locals, `reviews:${cafeId}`, () => Promise.all([listReviews(db, cafeId, 20, uid), tagCounts(db, cafeId), uid ? myReview(db, uid, cafeId) : null])),
   };

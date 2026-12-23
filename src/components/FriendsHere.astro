@@ -1,0 +1,15 @@
+---
+// Fiche café, membre connecté : « Léa et 2 amis ont un tampon ici », sans date. Rien pour un invité, ni balise ni style :
+// la fiche publique en cache ne change pas d'un octet (d'où le style en attribut, pas de <style> porté par la page).
+import Icon from './Icon.astro';
+import { friendsHereLine } from '../domain/friends';
+import { cafeData } from '../lib/once';
+
+interface Props { cafeId: string }
+const line = friendsHereLine(await cafeData(Astro.locals, Astro.props.cafeId).friends());
+---
+{line && (
+  <p data-friends-here style="display:flex;align-items:center;gap:var(--s-2);margin:0;padding:var(--s-3) var(--s-4);border:var(--rule);background:var(--paper-hi);font-size:var(--fs-sm);font-weight:700">
+    <Icon name="stamp" size={20} /><span>{line} <a href="/fr/profil/amis/" style="display:inline-block;padding-block:12px;margin-block:-12px">Mes amis</a></span>
+  </p>
+)}

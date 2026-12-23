@@ -2,16 +2,17 @@
 import { and, eq, isNotNull } from 'drizzle-orm';
 import type { Db } from '../db/client';
 import { activityDays, auditLog, businessClaims, cafeLikes, favoriteAdds, favorites, reviewReplies, reviewReports, reviews, user, userBadges, userBlocks, visits } from '../db/schema';
+import { friendsExport } from './friends';
 import { mySecrets } from './secret-stickers';
 import { myRedemptions, myStickers } from './shop';
 import { ledger } from './woffees';
 
 export async function exportAccount(db: Db, userId: string) {
   const [profile] = await db.select({
-    id: user.id, name: user.name, email: user.email, publicName: user.publicName, handle: user.handle, profilePublic: user.profilePublic, rankingOptIn: user.rankingOptIn, emailRecap: user.emailRecap, emailRecapSentAt: user.emailRecapSentAt, lang: user.lang, role: user.role, createdAt: user.createdAt,
+    id: user.id, name: user.name, email: user.email, publicName: user.publicName, handle: user.handle, profilePublic: user.profilePublic, rankingOptIn: user.rankingOptIn, friendsHideVisits: user.friendsHideVisits, emailRecap: user.emailRecap, emailRecapSentAt: user.emailRecapSentAt, lang: user.lang, role: user.role, createdAt: user.createdAt,
   }).from(user).where(eq(user.id, userId));
   if (!profile) return null;
-  const [favs, vis, badges, claims, woffees, likes, redeemed, myReviews, reports, replies, stickers, secrets, firstAdds, days, blocks] = await Promise.all([
+  const [favs, vis, badges, claims, woffees, likes, redeemed, myReviews, reports, replies, stickers, secrets, firstAdds, days, blocks, friends] = await Promise.all([
     db.select({ cafeId: favorites.cafeId, createdAt: favorites.createdAt }).from(favorites).where(eq(favorites.userId, userId)),
     db.select({ id: visits.id, cafeId: visits.cafeId, visitedOn: visits.visitedOn, confirmation: visits.confirmation, retro: visits.retro, notePrivate: visits.notePrivate, drink: visits.drink, hasPhoto: isNotNull(visits.photoR2Key), confirmedAt: visits.confirmedAt, createdAt: visits.createdAt }).from(visits).where(eq(visits.userId, userId)),
     db.select({ badgeId: userBadges.badgeId, ruleVersion: userBadges.ruleVersion, awardedAt: userBadges.awardedAt }).from(userBadges).where(eq(userBadges.userId, userId)),
@@ -28,10 +29,11 @@ export async function exportAccount(db: Db, userId: string) {
     db.select({ day: activityDays.day }).from(activityDays).where(eq(activityDays.userId, userId)),
     // Seulement les blocages faits par le membre : qui l'a bloqué, lui, ne lui est jamais révélé.
     db.select({ memberId: userBlocks.blockedId, createdAt: userBlocks.createdAt }).from(userBlocks).where(eq(userBlocks.blockerId, userId)),
+    friendsExport(db, userId),
   ]);
   // Les likes anonymes (cookie) ne sont rattachés à aucun compte : ils ne peuvent pas figurer ici.
   return { exportedAt: new Date().toISOString(), profile, favorites: favs, visits: vis, badges, claims, woffees, likes, redemptions: redeemed, reviews: myReviews, reviewReports: reports, reviewReplies: replies, stickerPurchases: stickers,
-    secretStickers: secrets, favoriteFirstAdds: firstAdds, activityDays: days.map((d) => d.day), blockedMembers: blocks };
+    secretStickers: secrets, favoriteFirstAdds: firstAdds, activityDays: days.map((d) => d.day), blockedMembers: blocks, ...friends };
 }
 
 /** Supprime le compte et ses données (cascade SQL), ses fichiers R2, et anonymise le journal. */
@@ -48,7 +50,7 @@ export async function deleteAccount(db: Db, bucket: R2Bucket, userId: string): P
     cursor = page.truncated ? page.cursor : undefined;
   } while (cursor);
   if (keys.length) await bucket.delete([...new Set(keys)]);
-  // Sessions, comptes OAuth, favoris, visites, badges, revendications, journal de woffees, échanges, stickers achetés, avis (et leurs réponses), blocages (faits et reçus) : ON DELETE CASCADE.
+  // Sessions, comptes OAuth, favoris, visites, badges, revendications, journal de woffees, échanges, stickers achetés, avis (et leurs réponses), blocages (faits et reçus), amitiés et demandes d'amis (envoyées et reçues) : ON DELETE CASCADE.
   // Likes et signalements n'ont pas de clé étrangère vers le membre (`u:<id>`) : suppression explicite.
   await db.batch([
     db.delete(cafeLikes).where(eq(cafeLikes.voter, `u:${userId}`)),
