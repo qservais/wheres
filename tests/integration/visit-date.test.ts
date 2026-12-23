@@ -3,7 +3,7 @@ import { eq } from 'drizzle-orm';
 import type { Db } from '../../src/db/client';
 import * as s from '../../src/db/schema';
 import { addPastVisits, addVisit, InvalidVisitError, NotFoundError, setVisitDate } from '../../src/domain/collection';
-import { cafeTallies } from '../../src/domain/likes';
+import { cafeTallies, likeCounts, toggleLike } from '../../src/domain/likes';
 import { balance } from '../../src/domain/woffees';
 import { POST as postDate } from '../../src/pages/api/visits/[id]/date';
 import { apiCtx, LIEGE, NOW, seedUser, seedWorld } from '../helpers/fixtures';
@@ -59,4 +59,11 @@ describe('corriger la date d’un passage', () => {
 it('tri d’Explorer : un membre compte une fois par café, même après plusieurs passages', async () => {
   for (const [u, cafeId, visitedOn] of [['u1', 'k1', '2026-12-01'], ['u1', 'k1', '2026-12-02'], ['u1', 'k2', '2026-12-02'], ['u2', 'k2', '2026-12-02']]) await addVisit(db, u, { cafeId, visitedOn });
   expect([...(await cafeTallies(db)).visites].sort()).toEqual([['k1', 1], ['k2', 2]]);
+});
+
+it('tri d’Explorer : les « j’aime » sans compte s’affichent mais ne classent pas', async () => {
+  await db.delete(s.cafeLikes);
+  for (const voter of ['a:1', 'a:2', 'a:3', 'u:u1']) await toggleLike(db, voter === 'u:u1' ? 'k2' : 'k1', voter);
+  expect([...(await cafeTallies(db)).likes]).toEqual([['k2', 1]]);
+  expect((await likeCounts(db, ['k1'], null)).counts).toEqual({ k1: 3 });
 });

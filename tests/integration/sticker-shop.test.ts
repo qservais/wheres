@@ -7,7 +7,7 @@ import { deleteAccount, exportAccount } from '../../src/domain/account';
 import { evaluateBadges } from '../../src/domain/badges';
 import { addVisit } from '../../src/domain/collection';
 import { leaderboard, publicProfile, updateProfile } from '../../src/domain/leaderboard';
-import { createOffer, updateOfferText } from '../../scripts/ops/ops';
+import { createOffer, updateOffer } from '../../scripts/ops/ops';
 import { activeOffers, buySticker, myRedemptions, myStickers, redeem, shopStickers, ShopError, STICKER_PRICES, validateCode } from '../../src/domain/shop';
 import { balance, credit } from '../../src/domain/woffees';
 import { ulid } from '../../src/lib/id';
@@ -212,7 +212,7 @@ describe('offre d’un café partenaire', () => {
   });
 
   it('ops : corriger le texte ne touche ni au prix ni au stock', async () => {
-    await updateOfferText(db, offerId, { description: 'Présente ton code au moment de payer.' });
+    await updateOffer(db, offerId, { description: 'Présente ton code au moment de payer.' });
     expect((await db.select().from(s.offers))[0]).toMatchObject({ title: '-5 % sur ta commande', description: 'Présente ton code au moment de payer.', cost: 120, stock: 30 });
   });
 });

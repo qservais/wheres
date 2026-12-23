@@ -32,7 +32,7 @@ const R = WOFFEE_RULES;
 const rules = [
   [`+${R.firstConfirmedVisit}`, 'Première visite confirmée sur place d’un café'],
   [`+${R.repeatConfirmedVisit}`, 'Nouvelle visite confirmée du même café, un autre jour'],
-  [`+${R.declaredVisit}`, 'Visite notée, sans confirmation'],
+  [`+${R.declaredVisit}`, 'Visite notée, sans confirmation, une fois par café'],
   [`+${R.firstReview}`, 'Premier avis sur un café'],
   [`+${R.badge}`, 'Chaque sticker gagné'],
   [`+${R.streak}`, `Série de ${new Intl.ListFormat('fr').format(STREAK_TIERS.map(String))} semaines avec un café confirmé, une fois par palier`],
@@ -74,7 +74,7 @@ const rules = [
     ) : (
       <section class="wrap block soon" aria-labelledby="soon">
         <h2 id="soon">Aucune offre en cours</h2>
-        <p>Tes woffees t’attendent sur ton compte : une visite notée en rapporte {R.declaredVisit}, {R.firstConfirmedVisit} si ta présence est confirmée sur place.</p>
+        <p>Tes woffees t’attendent sur ton compte : une visite notée en rapporte {R.declaredVisit} (une fois par café), {R.firstConfirmedVisit} si ta présence est confirmée sur place.</p>
         <a class="btn btn-ink" href={`/${lang}/belgique/liege/`}><Icon name="explore" size={20} />Gagner des woffees à Liège</a>
       </section>
     )}

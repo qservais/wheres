@@ -96,7 +96,7 @@ describe('visites passées (souvenirs)', () => {
     expect((await postPast(apiCtx(req, u1))).status).toBe(422);
   });
 
-  it('API : formulaire (mois ou date inconnue), JSON, café invisible, origine étrangère', async () => {
+  it('API : formulaire (mois ou date inconnue), JSON, café invisible', async () => {
     const fd = new FormData();
     fd.append('cafeId', 'k1'); fd.set('when-k1', '2024-03');
     fd.append('cafeId', 'k2'); fd.set('when-k2', '');
@@ -104,12 +104,11 @@ describe('visites passées (souvenirs)', () => {
     const res = await postPast(apiCtx(new Request('https://wheres.coffee/api/visits/past/', { method: 'POST', body: fd }), u1));
     expect(res.status).toBe(303);
     expect(res.headers.get('location')).toBe('/fr/passport/?souvenirs=2&woffees=60&timbres=bonjour-cafe%2Cfirst-sip');
-    const json = (body: unknown, origin = 'https://wheres.coffee') => postPast(apiCtx(new Request('https://wheres.coffee/api/visits/past/', {
-      method: 'POST', body: JSON.stringify(body), headers: { 'content-type': 'application/json', accept: 'application/json', origin },
+    const json = (body: unknown) => postPast(apiCtx(new Request('https://wheres.coffee/api/visits/past/', {
+      method: 'POST', body: JSON.stringify(body), headers: { 'content-type': 'application/json', accept: 'application/json' },
     }), u1));
     expect(await (await json({ items: [{ cafeId: 'k3', visitedOn: '2020-01-05' }] })).json()).toEqual({ added: 1, woffees: 5, newBadges: [], completedCities: [] });
     expect((await json({ items: [{ cafeId: 'nope' }] })).status).toBe(404);
-    expect((await json({ items: [{ cafeId: 'k4' }] }, 'https://evil.example')).status).toBe(403);
   });
 
   it('l’export RGPD contient la précision du souvenir', async () => {

@@ -1,6 +1,6 @@
 // Likes sans compte. voter = `u:<userId>` pour un membre, sinon `a:` + SHA-256(sel + identifiant du cookie).
 // Un like ne rapporte aucun woffee (anti-triche).
-import { and, count, countDistinct, eq, inArray } from 'drizzle-orm';
+import { and, count, countDistinct, eq, inArray, like } from 'drizzle-orm';
 import type { Db } from '../db/client';
 import { cafeLikes, visits } from '../db/schema';
 import { visibleCafe } from './collection';
@@ -37,10 +37,13 @@ export async function likeCounts(db: Db, cafeIds: string[], voter: string | null
   return { counts, liked };
 }
 
-/** Tri d'Explorer : « j'aime » et membres passés, par café. Chaque membre compte une fois, passage confirmé ou noté. */
+/**
+ * Tri d'Explorer : « j'aime » des membres et membres passés, par café. Chaque membre compte une fois, passage confirmé ou noté.
+ * Les « j'aime » sans compte s'affichent mais ne classent pas : sans cookie, chaque requête est un nouveau votant.
+ */
 export async function cafeTallies(db: Db) {
   const [likes, visited] = await Promise.all([
-    db.select({ id: cafeLikes.cafeId, n: count() }).from(cafeLikes).groupBy(cafeLikes.cafeId),
+    db.select({ id: cafeLikes.cafeId, n: count() }).from(cafeLikes).where(like(cafeLikes.voter, 'u:%')).groupBy(cafeLikes.cafeId),
     db.select({ id: visits.cafeId, n: countDistinct(visits.userId) }).from(visits).groupBy(visits.cafeId),
   ]);
   const map = (rows: { id: string; n: number }[]) => new Map(rows.map((r) => [r.id, r.n]));

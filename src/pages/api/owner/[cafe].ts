@@ -24,7 +24,7 @@ export const POST: APIRoute = async (ctx) => {
     if (section === 'infos') {
       Object.assign(patch, { name: str('name'), address: str('address'), website: str('website'), phone: str('phone'), instagram: str('instagram'), facebook: str('facebook') });
     } else if (section === 'hours') {
-      patch.hours = WEEK.filter((d) => !form.get(`closed-${d}`) && str(`opens-${d}`)).map((d) => ({ weekday: d, opens: str(`opens-${d}`)!, closes: str(`closes-${d}`) ?? '' }));
+      patch.hours = WEEK.filter((d) => !form.get(`closed-${d}`)).flatMap((d) => [`${d}`, `${d}-2`].filter((k) => str(`opens-${k}`)).map((k) => ({ weekday: d, opens: str(`opens-${k}`)!, closes: str(`closes-${k}`) ?? '' })));
     } else if (section === 'exception') {
       patch.exception = { date: str('date') ?? '', closed: form.get('closed') === 'on', opens: str('opens') || null, closes: str('closes') || null, note: str('note') };
     } else if (section === 'photo') {

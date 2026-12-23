@@ -1,12 +1,14 @@
 // Collection personnelle : favoris, visites, progression par ville.
 // Règles : position jamais stockée ni loggée ; une visite par café et par jour (fusion) ; notes privées.
-import { and, count, countDistinct, desc, eq, inArray, isNotNull, isNull, ne, or, sql, sum } from 'drizzle-orm';
+import { and, count, countDistinct, desc, eq, inArray, isNotNull, isNull, ne, or, sql } from 'drizzle-orm';
 import { type Db } from '../db/client';
 import { cafes, cities, collectionItems, collections, countries, favoriteAdds, favorites, VISIT_DRINK, visits, woffeeLedger } from '../db/schema';
 import { haversineMeters } from '../lib/geo';
 import { ulid } from '../lib/id';
 import { evaluateBadges } from './badges';
-import { awardVisit, credit, reversalFor, WOFFEE_RULES } from './woffees';
+import { todayInBrussels } from './secret-stickers';
+import { stripGps } from '../lib/strip-gps';
+import { awardVisit, creditDeclared, reversalFor } from './woffees';
 
 export type Visit = typeof visits.$inferSelect;
 export interface Position { lat: number; lon: number; accuracy: number }
@@ -148,11 +150,9 @@ const PAST_MONTH = /^\d{4}-(0[1-9]|1[0-2])$/;
 export interface PastVisitInput { cafeId: string; visitedOn?: string | null } // 'AAAA-MM-JJ', 'AAAA-MM' ou rien (date inconnue)
 export interface PastVisitsResult { added: Visit[]; woffees: number; newBadges: string[]; completedCities: string[] }
 
-export const brusselsDay = (now: Date) => now.toLocaleDateString('en-CA', { timeZone: 'Europe/Brussels' });
-
 /** Date stockée et précision d'un souvenir. Jamais dans le futur, pas avant 2000. */
 export function pastVisitDate(raw: string | null | undefined, now = new Date()): { visitedOn: string; retro: NonNullable<Visit['retro']> } {
-  const today = brusselsDay(now);
+  const today = todayInBrussels(now);
   if (!raw) return { visitedOn: today, retro: 'unknown' };
   if (PAST_MONTH.test(raw) && raw >= '2000-01' && raw <= today.slice(0, 7)) return { visitedOn: `${raw}-01`, retro: 'month' };
   if (PAST_DAY.test(raw) && raw >= '2000-01-01' && raw <= today && new Date(`${raw}T00:00:00Z`).toISOString().startsWith(raw)) return { visitedOn: raw, retro: 'day' };
@@ -186,11 +186,7 @@ export async function addPastVisits(db: Db, userId: string, items: PastVisitInpu
 
   let woffees = 0;
   for (const cafeId of new Set(added.map((v) => v.cafeId))) {
-    const mine = (await db.select({ id: visits.id }).from(visits).where(and(eq(visits.userId, userId), eq(visits.cafeId, cafeId)))).map((r) => r.id);
-    const earned = await db.select({ n: sum(woffeeLedger.amount) }).from(woffeeLedger)
-      .where(and(eq(woffeeLedger.userId, userId), inArray(woffeeLedger.ref, [...mine, `retro:${cafeId}`]))).get();
-    if (Number(earned?.n ?? 0) > 0) continue;
-    woffees += await credit(db, userId, WOFFEE_RULES.declaredVisit, 'retro', `retro:${cafeId}`);
+    woffees += await creditDeclared(db, userId, cafeId, 'retro', `retro:${cafeId}`);
   }
   const badges = await evaluateBadges(db, userId, now);
 
@@ -330,9 +326,9 @@ export async function sniffPhoto(file: File): Promise<string | null> {
   return SIGNATURES.find(([, ok]) => ok(head))?.[0] ?? null;
 }
 
-/** Stocke la photo (privée) sous visits/{userId}/{ulid}. */
+/** Stocke la photo (privée) sous visits/{userId}/{ulid}, sans la position qu'elle porterait. */
 export async function storeVisitPhoto(bucket: R2Bucket, userId: string, file: File, contentType: string): Promise<string> {
   const key = `visits/${userId}/${ulid()}`;
-  await bucket.put(key, await file.arrayBuffer(), { httpMetadata: { contentType } });
+  await bucket.put(key, stripGps(await file.arrayBuffer()), { httpMetadata: { contentType } });
   return key;
 }

@@ -9,7 +9,7 @@ import { ulid } from '../lib/id';
 export const WOFFEE_RULES = {
   firstConfirmedVisit: 30, // première visite confirmée d'un café
   repeatConfirmedVisit: 10, // nouvelle visite confirmée du même café, un autre jour
-  declaredVisit: 5, // visite déclarée (non confirmée)
+  declaredVisit: 5, // visite déclarée ou souvenir, une fois par café (creditDeclared)
   badge: 50,
   firstReview: 15, // premier avis d'un membre sur un café
   crown: 20, // première Couronne du comptoir d'un café (clé crown:<cafeId>), jamais reprise
@@ -42,17 +42,29 @@ export const creditMany = (db: Db, userId: string, amount: number, reason: strin
     .onConflictDoNothing().returning({ amount: woffeeLedger.amount });
 
 /**
+ * Crédite une déclaration (visite notée ou souvenir), seulement si ce café n'a encore rien rapporté au membre : sinon il suffirait
+ * de noter le même café à d'autres dates. Une seule instruction SQL : des envois simultanés ne paient qu'une fois.
+ */
+export async function creditDeclared(db: Db, userId: string, cafeId: string, reason: 'visit' | 'retro', ref: string): Promise<number> {
+  const row = await db.$client.prepare(`INSERT INTO woffee_ledger (id, user_id, amount, reason, ref, created_at)
+    SELECT ?1, ?2, ?3, ?4, ?5, ?6
+    WHERE (SELECT COALESCE(SUM(amount), 0) FROM woffee_ledger WHERE user_id = ?2
+      AND (ref = 'retro:' || ?7 OR ref IN (SELECT id FROM visits WHERE user_id = ?2 AND cafe_id = ?7))) <= 0
+    ON CONFLICT DO NOTHING RETURNING amount`)
+    .bind(ulid(), userId, WOFFEE_RULES.declaredVisit, reason, ref, Date.now(), cafeId).first<{ amount: number }>();
+  return row?.amount ?? 0;
+}
+
+/**
  * Crédite une visite qui vient d'être enregistrée ou fusionnée. Une visite déclarée devenue confirmée
  * le même jour reçoit la différence (ligne `visit_upgrade`). Renvoie les woffees gagnés par cet appel.
  */
 export async function awardVisit(db: Db, userId: string, visit: Visit): Promise<number> {
-  let target: number = WOFFEE_RULES.declaredVisit;
-  if (visit.confirmation === 'confirmed') {
-    const earlier = await db.select({ id: visits.id }).from(visits).where(and(
-      eq(visits.userId, userId), eq(visits.cafeId, visit.cafeId), eq(visits.confirmation, 'confirmed'), ne(visits.id, visit.id),
-    )).get();
-    target = earlier ? WOFFEE_RULES.repeatConfirmedVisit : WOFFEE_RULES.firstConfirmedVisit;
-  }
+  if (visit.confirmation !== 'confirmed') return creditDeclared(db, userId, visit.cafeId, 'visit', visit.id);
+  const earlier = await db.select({ id: visits.id }).from(visits).where(and(
+    eq(visits.userId, userId), eq(visits.cafeId, visit.cafeId), eq(visits.confirmation, 'confirmed'), ne(visits.id, visit.id),
+  )).get();
+  const target = earlier ? WOFFEE_RULES.repeatConfirmedVisit : WOFFEE_RULES.firstConfirmedVisit;
   const already = await creditedFor(db, userId, visit.id);
   if (target <= already) return 0;
   return credit(db, userId, target - already, already ? 'visit_upgrade' : 'visit', visit.id);

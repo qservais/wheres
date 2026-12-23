@@ -11,7 +11,8 @@ import StatusChip from '../../../components/StatusChip.astro';
 import DrinkPick from '../../../components/DrinkPick.astro';
 import { requireUser } from '../../../auth/guards';
 import { getDb } from '../../../db/client';
-import { brusselsDay, DRINKS, JOURNAL_PAGE, journalCafes, journalCount, journalPage } from '../../../domain/collection';
+import { DRINKS, JOURNAL_PAGE, journalCafes, journalCount, journalPage } from '../../../domain/collection';
+import { todayInBrussels } from '../../../domain/secret-stickers';
 import { plural } from '../../../domain/passport';
 import { getStamp } from '../../../lib/visit-stamps';
 import { isPublishedLang } from '../../../lib/i18n';
@@ -40,7 +41,7 @@ const filtered = Object.values(f).some(Boolean);
 const url = (n: number) => { const q = new URLSearchParams(Object.entries(f).filter(([, v]) => v)); if (n > JOURNAL_PAGE) q.set('n', String(n)); return `${Astro.url.pathname}${q.size ? `?${q}` : ''}`; };
 // Retour des formulaires d'un passage : mêmes filtres, autant de passages affichés, sans le message d'erreur précédent.
 const here = url(size);
-const today = brusselsDay(new Date());
+const today = todayInBrussels();
 const dateRefused = sp.get('erreur') === 'date';
 
 const monthLabel = (d: string) => new Date(`${d}T12:00:00Z`).toLocaleDateString('fr-BE', { month: 'long', year: 'numeric', timeZone: 'UTC' });
