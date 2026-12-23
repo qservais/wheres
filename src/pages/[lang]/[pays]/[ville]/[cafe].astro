@@ -34,8 +34,8 @@ const { lang, pays, ville, cafe: slug } = Astro.params;
 if (!isPublishedLang(lang) || !pays || !ville || !slug) return new Response(null, { status: 404 });
 const db = getDb(env);
 const user = Astro.locals.user;
-// Progression et liste de la ville ne dépendent que de l'URL : elles partent avec la fiche, pas après.
-const [city, cafe, progress, listed] = await Promise.all([getCity(db, pays, ville), getCafe(db, ville, slug), user ? cityProgress(db, user.id, ville) : null, listPublishedCafes(db, { citySlug: ville })]);
+// Progression, liste de la ville et enseignes ne dépendent que de l'URL : elles partent avec la fiche, pas après.
+const [city, cafe, progress, listed, groups] = await Promise.all([getCity(db, pays, ville), getCafe(db, ville, slug), user ? cityProgress(db, user.id, ville) : null, listPublishedCafes(db, { citySlug: ville }), groupsOf(db)]);
 if (!city || !cafe || cafe.countrySlug !== pays) return new Response(null, { status: 404 });
 Astro.response.headers.set('Cache-Control', 'public, s-maxage=300');
 
@@ -44,7 +44,6 @@ const pre = cafeData(Astro.locals, cafe.id);
 pre.state(); pre.visits(); pre.regulars(); pre.reviews(); pre.claimed(); pre.friends();
 const others = listed.filter((c) => c.id !== cafe.id);
 // Enseigne multi-adresses : chaque adresse garde sa fiche (URL canonique, QR, check-in) ; on liste ses sœurs.
-const groups = await groupsOf(db, [cafe.id, ...others.map((o) => o.id)]);
 const group = groups.get(cafe.id) ?? null;
 const siblings = group ? others.filter((o) => groups.get(o.id)?.id === group.id) : [];
 const addresses = siblings.length ? [cafe, ...siblings].sort((a, b) => a.name.localeCompare(b.name, 'fr')) : [];

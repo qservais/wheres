@@ -36,6 +36,19 @@ test.describe('Barre de navigation', () => {
     expect(await active.locator('span').evaluate((el) => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
   });
 
+  test('prérendu spéculatif : jamais le passeport, qui attribue des stickers à l’ouverture ; ses sous-pages et le reste oui', async ({ page }) => {
+    await page.goto('/fr/explore/');
+    const isExcluded = (href: string) => page.evaluate((h) => {
+      const [rule] = JSON.parse(document.querySelector('script[type=speculationrules]')!.textContent!).prerender;
+      const patterns: string[] = rule.where.and.flatMap((c: { not?: { href_matches?: string } }) => c.not?.href_matches ?? []);
+      return patterns.some((p) => new URLPattern(p, location.href).test(new URL(h, location.href)));
+    }, href);
+    expect(await isExcluded('/fr/passport/')).toBe(true);
+    expect(await isExcluded('/fr/passport/?timbres=first-sip')).toBe(true);
+    expect(await isExcluded('/fr/passport/journal/')).toBe(false);
+    expect(await isExcluded('/fr/carte/')).toBe(false);
+  });
+
   test('toucher la barre repliée en grain l’ouvre d’abord, sans naviguer', async ({ page }) => {
     await page.goto('/fr/explore/');
     const dock = page.locator('[data-tabbar]');

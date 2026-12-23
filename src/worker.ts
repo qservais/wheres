@@ -12,6 +12,9 @@ export default {
   // on les lui passe avant le routage Astro (trailingSlash: 'always').
   fetch: (request, env, ctx) => {
     const url = new URL(request.url);
+    // Fichier haché d'une ancienne version (onglet resté ouvert après un déploiement) : un 404 nu, pas le rendu de la page 404.
+    // Un fichier présent est servi avant le Worker et n'arrive jamais ici.
+    if (url.pathname.startsWith('/_astro/')) return new Response(null, { status: 404 });
     // www → domaine nu (une seule URL canonique).
     if (url.hostname === 'www.wheres.coffee') { url.hostname = 'wheres.coffee'; return Response.redirect(url.toString(), 301); }
     // Liens universels : chemins sans barre finale, eux aussi servis avant Astro. Variables optionnelles, absentes du type généré.

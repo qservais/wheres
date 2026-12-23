@@ -6,7 +6,7 @@ import CafeCard from '../../components/CafeCard.astro';
 import Filters from '../../components/Filters.astro';
 import Mascot from '../../components/Mascot.astro';
 import { getDb } from '../../db/client';
-import { fold, listCities, listPublishedCafes } from '../../domain/cafes';
+import { fold, listCities, listPublishedCafes, matchesFilters } from '../../domain/cafes';
 import { listFavorites, listVisits } from '../../domain/collection';
 import { groupByBrand, groupsOf, visitedCount } from '../../domain/cafe-groups';
 import { countLabel } from '../../scripts/cafe-filter';
@@ -30,25 +30,27 @@ if (sp.get('vue') === 'carte') {
   return Astro.redirect(`/${lang}/carte/${rest.size ? `?${rest}` : ''}`, 301);
 }
 
-// Une recherche qui nomme une ville mène à son guide.
-const cities = await listCities(db);
-const cityHit = q && cities.find((c) => fold(c.nameFr) === fold(q) || c.slug === fold(q));
-if (cityHit) return Astro.redirect(`/${lang}/${cityHit.countrySlug}/${cityHit.slug}/`, 302);
-Astro.response.headers.set('Cache-Control', 'public, s-maxage=300');
-
 const user = Astro.locals.user;
-const [all, statuses] = await Promise.all([
+// Une seule lecture de la liste, lancée avec les villes, les groupes et les statuts du membre.
+const [cities, all, groups, statuses] = await Promise.all([
+  listCities(db),
   listPublishedCafes(db),
+  groupsOf(db),
   user
     ? Promise.all([listVisits(db, user.id), listFavorites(db, user.id)]).then(([v, f]) => cafeStatuses(v, f.map((x) => x.cafeId)))
     : Promise.resolve(new Map<string, CafeStatus>()),
 ]);
+// Une recherche qui nomme une ville mène à son guide.
+const cityHit = q && cities.find((c) => fold(c.nameFr) === fold(q) || c.slug === fold(q));
+if (cityHit) return Astro.redirect(`/${lang}/${cityHit.countrySlug}/${cityHit.slug}/`, 302);
+Astro.response.headers.set('Cache-Control', 'public, s-maxage=300');
+
 const visited = new Set([...statuses].filter(([, s]) => isVisited(s)).map(([id]) => id));
 // Tous les cafés sont rendus (les filtres JS en ont besoin) ; ceux hors filtre sont masqués côté serveur pour le parcours sans JS.
-const matched = new Set((await listPublishedCafes(db, { tags, q })).map((c) => c.id));
+const matched = new Set(all.filter((c) => matchesFilters(c, tags, q)).map((c) => c.id));
 const isShown = (id: string) => matched.has(id) && (!unvisited || !visited.has(id));
 // Une ligne par enseigne ; filtres et visites restent évalués adresse par adresse.
-const brands = groupByBrand(all, await groupsOf(db, all.map((c) => c.id)));
+const brands = groupByBrand(all, groups);
 const shown = all.filter((c) => isShown(c.id)).length;
 const shownBrands = brands.filter((b) => b.members.some((c) => isShown(c.id))).length;
 const available = new Set(all.flatMap((c) => c.tags));

@@ -1,6 +1,6 @@
 // Moteur de progression du passeport. Règles versionnées ; un badge acquis n'est jamais retiré.
 import { and, count, countDistinct, eq, inArray, type SQL } from 'drizzle-orm';
-import type { Db } from '../db/client';
+import { chunks, type Db } from '../db/client';
 import { cafes, cities, collectionItems, collections, reviews, userBadges, visits } from '../db/schema';
 import { fold } from './cafes';
 import { credit, WOFFEE_RULES } from './woffees';
@@ -115,23 +115,26 @@ async function currentItems(db: Db, where: SQL | undefined) {
 const isWeekend = (day: string) => [0, 6].includes(new Date(`${day}T12:00:00Z`).getUTCDay()); // visited_on : jour civil de Bruxelles
 const distinct = <T>(xs: T[]) => new Set(xs).size;
 
-/** Calcule la progression et attribue (sans jamais retirer) les badges éligibles. */
-/** `award: false` = lecture seule (progression sans attribution ni woffees), pour l'affichage. */
-export async function evaluateBadges(db: Db, userId: string, now = new Date(), { award = true } = {}): Promise<BadgeEvaluation> {
-  // Sélections de référence (avec leurs cafés) et pépites : lues en même temps que les visites, plus à la file dans la boucle.
-  const refsP = currentItems(db, eq(collections.kind, 'city_reference')).then((refs) => Promise.all(refs.map(async (ref) => ({
+/** Lectures du guide communes à tous les membres : sélections de référence avec leurs cafés, pépites, compteurs. */
+export const loadGuide = (db: Db) => Promise.all([
+  currentItems(db, eq(collections.kind, 'city_reference')).then((refs) => Promise.all(refs.map(async (ref) => ({
     ...ref,
-    rows: ref.citySlug && ref.cafeIds.length ? await db.select({ id: cafes.id, quartier: cafes.quartier, tags: cafes.tags }).from(cafes).where(inArray(cafes.id, ref.cafeIds)) : [],
-  }))));
-  const [visited, reviewed, beforeRows, refs, [gems], guide] = await Promise.all([
+    rows: ref.citySlug ? (await Promise.all(chunks(ref.cafeIds).map((part) => db.select({ id: cafes.id, quartier: cafes.quartier, tags: cafes.tags }).from(cafes).where(inArray(cafes.id, part))))).flat() : [],
+  })))),
+  currentItems(db, and(eq(collections.kind, 'editorial'), eq(collections.slug, HIDDEN_GEMS_SLUG))),
+  db.select({ cities: countDistinct(cafes.cityId), cafes: count() }).from(cafes).innerJoin(cities, eq(cities.id, cafes.cityId))
+    .where(and(inArray(cafes.status, ['published', 'temp_closed']), eq(cities.status, 'published'))).get(),
+]);
+
+/** Calcule la progression et attribue (sans jamais retirer) les badges éligibles. */
+/** `award: false` = lecture seule (progression sans attribution ni woffees), pour l'affichage. `guide` : lectures déjà faites, pour un lot de membres. */
+export async function evaluateBadges(db: Db, userId: string, now = new Date(), { award = true, guide: guideP = loadGuide(db) } = {}): Promise<BadgeEvaluation> {
+  const [visited, reviewed, beforeRows, [refs, [gems], guide]] = await Promise.all([
     db.select({ cafeId: visits.cafeId, cityId: cafes.cityId, citySlug: cities.slug, confirmation: visits.confirmation, visitedOn: visits.visitedOn, quartier: cafes.quartier, tags: cafes.tags })
       .from(visits).innerJoin(cafes, eq(cafes.id, visits.cafeId)).innerJoin(cities, eq(cities.id, cafes.cityId)).where(eq(visits.userId, userId)),
     db.selectDistinct({ cafeId: reviews.cafeId }).from(reviews).where(and(eq(reviews.userId, userId), eq(reviews.status, 'published'))),
     db.select({ id: userBadges.badgeId }).from(userBadges).where(eq(userBadges.userId, userId)),
-    refsP,
-    currentItems(db, and(eq(collections.kind, 'editorial'), eq(collections.slug, HIDDEN_GEMS_SLUG))),
-    db.select({ cities: countDistinct(cafes.cityId), cafes: count() }).from(cafes).innerJoin(cities, eq(cities.id, cafes.cityId))
-      .where(and(inArray(cafes.status, ['published', 'temp_closed']), eq(cities.status, 'published'))).get(),
+    guideP,
   ]);
   const before = new Set(beforeRows.map((r) => r.id));
   const cafeSet = new Set(visited.map((v) => v.cafeId));
@@ -221,9 +224,11 @@ export async function evaluateBadges(db: Db, userId: string, now = new Date(), {
   let woffees = 0;
   if (!award) return { awarded: [...before], newly: [], progress, info, woffees };
   if (newly.length) {
-    await db.insert(userBadges)
-      .values(newly.map((badgeId) => ({ userId, badgeId, ruleVersion: BADGE_RULES.version, awardedAt: now })))
-      .onConflictDoNothing();
+    for (const part of chunks(newly, 25)) { // 4 paramètres par ligne
+      await db.insert(userBadges)
+        .values(part.map((badgeId) => ({ userId, badgeId, ruleVersion: BADGE_RULES.version, awardedAt: now })))
+        .onConflictDoNothing();
+    }
     for (const id of newly) if (!BADGE_RULES.noWoffees.includes(id)) woffees += await credit(db, userId, WOFFEE_RULES.badge, 'badge', id);
     if (newly.length >= 2) await evaluateSecrets(db, userId, now); // Jackpot ! : plusieurs classiques d'un même événement
   }

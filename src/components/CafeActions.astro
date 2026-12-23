@@ -349,7 +349,10 @@ const visitCount = passages(state?.visits || 1);
       const doc = new DOMParser().parseFromString(html, 'text/html');
       for (const sel of ['[data-ticket-slot]', '[data-next]', '[data-visit-count]']) {
         const fresh = doc.querySelector(sel), old = actions.querySelector(sel);
-        if (fresh && old) old.replaceWith(document.adoptNode(fresh));
+        if (!fresh || !old) continue;
+        // La région aria-live du ticket reste en place et reçoit son contenu : remplacée toute remplie, elle ne serait pas annoncée.
+        if (sel === '[data-ticket-slot]') old.replaceChildren(...document.adoptNode(fresh).childNodes);
+        else old.replaceWith(document.adoptNode(fresh));
       }
       countTotal();
       actions.querySelector('[data-ticket]')?.scrollIntoView({ block: 'nearest' });
@@ -358,6 +361,30 @@ const visitCount = passages(state?.visits || 1);
     if (r.secrets) setTimeout(() => document.dispatchEvent(new Event('wc:secrets')), (r.confirmed ? MOMENT_MS : 0) + 100);
     const done = document.querySelector<HTMLElement>('[data-city-complete]');
     if (done && r.newBadges.some((b) => b === `local-legend:${done.dataset.citySlug}`)) done.hidden = false;
+  }
+
+  /**
+   * Photo réduite avant l'envoi (1 600 px de grand côté, JPEG) : le journal l'affiche en vignette, l'originale de plusieurs Mo
+   * n'a pas à quitter le téléphone. null : format illisible ici (HEIC hors Safari) ou aucun gain, le fichier part tel quel.
+   */
+  async function shrinkPhoto(file: File): Promise<Blob | null> {
+    const img = new Image();
+    img.src = URL.createObjectURL(file);
+    try {
+      await img.decode(); // un <img> respecte l'orientation EXIF, que le canevas reprend
+      const k = Math.min(1, 1600 / Math.max(img.naturalWidth, img.naturalHeight));
+      const canvas = Object.assign(document.createElement('canvas'), { width: Math.round(img.naturalWidth * k), height: Math.round(img.naturalHeight * k) });
+      const ctx = canvas.getContext('2d')!;
+      ctx.fillStyle = '#fff'; // un PNG transparent ne devient pas noir en JPEG
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+      const blob = await new Promise<Blob | null>((done) => canvas.toBlob(done, 'image/jpeg', 0.8));
+      return blob && blob.size < file.size ? blob : null;
+    } catch {
+      return null;
+    } finally {
+      URL.revokeObjectURL(img.src);
+    }
   }
 
   /** Une seule lecture de position, jamais de suivi ; null si refusée ou introuvable. */
@@ -395,6 +422,9 @@ const visitCount = passages(state?.visits || 1);
         }
       }
       const body = new FormData(form, submitter?.form === form ? submitter : null);
+      const photo = body.get('photo');
+      const small = photo instanceof File && photo.size ? await shrinkPhoto(photo) : null;
+      if (small) body.set('photo', small, 'photo.jpg');
       if (status) status.textContent = 'Enregistrement de ta visite…';
       form.setAttribute('aria-busy', 'true');
       const res = await fetch(form.action, { method: 'POST', body, headers: { accept: 'application/json' } }).catch(() => null);

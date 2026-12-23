@@ -1,9 +1,0 @@
----
-// Donnée absente : jamais de valeur inventée.
-interface Props { label?: string }
-const { label = 'Non renseigné' } = Astro.props;
----
-<span class="nf">{label}</span>
-<style>
-  .nf { color: var(--muted); font-style: italic; }
-</style>

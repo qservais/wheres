@@ -5,7 +5,7 @@ import { NotFoundError } from '../../domain/collection';
 import { likeCounts, toggleLike } from '../../domain/likes';
 import { clientIp, currentVoter, rateLimiter, tooMany, voterFor } from '../../lib/voter';
 
-const MAX_IDS = 100;
+const MAX_IDS = 99; // avec le votant : 100 paramètres liés, le plafond de D1
 const limited = rateLimiter(30);
 
 /** POST formulaire `cafeId` : interrupteur. → { liked, count }. Le cookie anonyme n'est posé qu'ici, au premier clic. */

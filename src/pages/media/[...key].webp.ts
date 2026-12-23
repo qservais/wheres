@@ -34,6 +34,6 @@ export const GET: APIRoute = async ({ params, request, locals }) => {
       etag: obj.httpEtag,
     },
   });
-  if (cache) locals.cfContext.waitUntil(cache.put(request, res.clone()));
+  if (cache && request.method === 'GET') locals.cfContext.waitUntil(cache.put(request, res.clone())); // cache.put refuse un HEAD
   return res;
 };

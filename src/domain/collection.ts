@@ -1,7 +1,7 @@
 // Collection personnelle : favoris, visites, progression par ville.
 // Règles : position jamais stockée ni loggée ; une visite par café et par jour (fusion) ; notes privées.
 import { and, count, countDistinct, desc, eq, inArray, isNotNull, ne, sum } from 'drizzle-orm';
-import type { Db } from '../db/client';
+import { chunks, type Db } from '../db/client';
 import { cafes, cities, collectionItems, collections, countries, favoriteAdds, favorites, VISIT_DRINK, visits, woffeeLedger } from '../db/schema';
 import { haversineMeters } from '../lib/geo';
 import { ulid } from '../lib/id';
@@ -237,9 +237,10 @@ export async function cityProgress(db: Db, userId: string, citySlug: string): Pr
   if (!city) return null;
   const ids = await cityReferenceCafeIds(db, city.id);
   if (!ids.length) return null;
-  const r = await db.select({ n: countDistinct(visits.cafeId) }).from(visits)
-    .where(and(eq(visits.userId, userId), inArray(visits.cafeId, ids))).get();
-  return { visited: r?.n ?? 0, total: ids.length };
+  // Paquets disjoints : les cafés distincts de chacun s'additionnent.
+  const counts = await Promise.all(chunks(ids).map((part) => db.select({ n: countDistinct(visits.cafeId) }).from(visits)
+    .where(and(eq(visits.userId, userId), inArray(visits.cafeId, part))).get()));
+  return { visited: counts.reduce((n, r) => n + (r?.n ?? 0), 0), total: ids.length };
 }
 
 // ── Photo de visite ──────────────────────────────────────────────────────────

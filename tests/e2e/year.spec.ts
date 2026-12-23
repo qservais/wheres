@@ -51,6 +51,12 @@ test.describe('année racontée', () => {
     // Le site reste dessous : ni barre du bas ni en-tête par-dessus l'affiche.
     await expect(page.locator('[data-tabbar]')).toHaveCount(0);
     expect(await page.evaluate(() => document.elementFromPoint(innerWidth / 2, 4)?.closest('[data-year]') !== null)).toBe(true);
+    // Ce que l'affiche recouvre n'est plus atteignable, ni au lecteur d'écran ni au clavier : « Fermer » vient en premier.
+    await expect(page.getByRole('banner')).toHaveCount(0);
+    await expect(page.getByRole('contentinfo')).toHaveCount(0);
+    await expect(page.locator('.skip')).toBeHidden();
+    await page.keyboard.press('Tab');
+    await expect(page.getByRole('link', { name: 'Fermer' })).toBeFocused();
   });
 
   test('on avance au toucher, par « Suite », au clavier et au défilement ; l’avancée est annoncée ; le chiffre se compte', async ({ page }) => {
