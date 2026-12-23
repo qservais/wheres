@@ -115,10 +115,11 @@ const self = `/${lang}/passport/remplir/${citySlug === 'liege' ? '' : `?ville=${
 </Base>
 
 <script>
+  import { mount } from '../../../scripts/screen';
   import { revealBadges } from '../../../scripts/sticker-reveal';
   import { SPRITE } from '../../../lib/sprite';
-  const form = document.querySelector<HTMLFormElement>('form[data-fill]')!;
-  const MAX = Number(form.dataset.max);
+  mount('form[data-fill]', (form: HTMLFormElement) => {
+    const MAX = Number(form.dataset.max);
   const items = [...form.querySelectorAll<HTMLLIElement>('.item')];
   const search = document.querySelector<HTMLInputElement>('[data-search]')!;
   const btn = form.querySelector<HTMLButtonElement>('[data-submit]')!;
@@ -177,6 +178,7 @@ const self = `/${lang}/passport/remplir/${citySlug === 'liege' ? '' : `?ville=${
     revealBadges(r.newBadges);
   });
   count();
+  });
 </script>
 
 <style>

@@ -57,7 +57,7 @@ const dayLabel = (d: string, month: boolean) => new Date(`${d}T12:00:00Z`).toLoc
 ) : (
 <Base lang={lang} title="Moi" description="Ton espace Where's Coffee?." canonical={canonical} noindex>
   <!-- Anciens onglets « Paramètres » (#parametres, #public, #prefs, #classement) : la page dédiée, ancre conservée. -->
-  <script is:inline>
+  <script is:inline data-astro-rerun>
     (() => {
       const h = location.hash.slice(1);
       if (['parametres', 'public', 'prefs', 'classement', 'donnees'].includes(h)) location.replace(location.pathname.replace(/\/?$/, '/') + 'parametres/' + (h === 'parametres' ? '' : location.hash));

@@ -42,7 +42,7 @@ const { lat, lon, name, id = `go-${crypto.randomUUID().slice(0, 8)}` } = Astro.p
     const menu = e.target as HTMLElement;
     if (!menu.classList?.contains('go-there-menu')) return;
     if ((e as ToggleEvent).newState === 'open') {
-      const push = () => history.pushState({ goThere: true }, '');
+      const push = () => history.pushState({ ...history.state, goThere: true }, '');
       if (selfBack) afterBack = () => { if (menu.matches(':popover-open')) push(); }; else push();
     } else {
       if (history.state?.goThere && !selfBack) {

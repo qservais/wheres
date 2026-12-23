@@ -51,9 +51,10 @@ for (const s of shopStickers()) meta[`shop:${s.id}`] = { name: s.name, img: stic
 </dialog>
 
 <script>
+  import { mount } from '../scripts/screen';
   import { revealFromUrl } from '../scripts/sticker-reveal';
   // Sur la fiche café, le moment « Tamponné ! » (2,4 s) passe d'abord.
-  revealFromUrl(document.querySelector('[data-moment]') ? 2400 : 0);
+  mount('main', (main) => revealFromUrl(main.querySelector('[data-moment]') ? 2400 : 0));
 </script>
 
 <style>

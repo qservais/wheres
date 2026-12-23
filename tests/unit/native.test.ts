@@ -23,22 +23,26 @@ function fakeStorage() {
   const m = new Map<string, string>();
   vi.stubGlobal('localStorage', { getItem: (k: string) => m.get(k) ?? null, setItem: (k: string, v: string) => void m.set(k, v), removeItem: (k: string) => void m.delete(k) });
 }
-/** Page minimale : écouteurs du document, bouton retour, adresse. `sw` = l'interrupteur du rappel s'il est dans la page. */
+/** Page minimale : écouteurs du document, bouton retour, adresse (go() touche un lien : ici, il écrit l'adresse). `sw` = l'interrupteur du rappel s'il est dans la page. */
 function fakePage(app?: 'ios' | 'android', sw?: { checked: boolean; addEventListener: (t: string, f: () => void) => void }) {
   const on: Record<string, (e: any) => void> = {};
   const msg = { textContent: '' };
   const going: { dataset: Record<string, string> }[] = []; // éléments que la page retrouve par [data-going]
+  const listen = (t: string, f: (e: any) => void) => { const had = on[t]; on[t] = had ? (e) => { had(e); f(e); } : f; };
+  const screen = { main: { closest: () => screen.main } }; // remplacé par un neuf : un autre écran
   vi.stubGlobal('document', {
     documentElement: { dataset: app ? { app } : {} },
-    addEventListener: (t: string, f: (e: any) => void) => { on[t] = f; },
-    querySelector: (s: string) => (s === '[data-weekend-reminder]' ? sw ?? null : s === '[data-weekend-reminder-msg]' ? msg : null),
-    querySelectorAll: (s: string) => (s === '[data-going]' ? going : []),
+    body: { appendChild: () => {} },
+    createElement: () => ({ href: '', click() { location.href = this.href; }, remove: () => {} }),
+    addEventListener: listen,
+    querySelector: (s: string) => (s === '[data-weekend-reminder-msg]' ? msg : null),
+    querySelectorAll: (s: string) => (s === '[data-going]' ? going : s === 'main' ? [screen.main] : s === '[data-weekend-reminder]' && sw ? [Object.assign(sw, { closest: () => null })] : []),
   });
-  vi.stubGlobal('addEventListener', (t: string, f: (e: any) => void) => { on[t] = f; }); // écouteurs de fenêtre : pagereveal, pageshow
+  vi.stubGlobal('addEventListener', listen); // écouteurs de fenêtre : pageshow
   vi.stubGlobal('history', { back: vi.fn() });
   vi.stubGlobal('location', { href: '' });
   vi.stubGlobal('navigator', {});
-  return { on, msg, going };
+  return { on, msg, going, screen };
 }
 const names = (calls: Call[]) => calls.map(([n]) => n);
 afterEach(() => vi.unstubAllGlobals());
@@ -251,30 +255,6 @@ describe('initNative', () => {
     on.click(target('.ailleurs'));
     expect(calls.filter(([n]) => n.startsWith('Haptics.'))).toEqual([['Haptics.impact', { style: 'HEAVY' }], ['Haptics.impact', { style: 'LIGHT' }], ['Haptics.impact', { style: 'LIGHT' }]]);
   });
-  it('transition de page : seul un retour dans l’historique reçoit le type « back »', () => {
-    fakeCapacitor();
-    const { on } = fakePage('android');
-    initNative();
-    const reveal = (activation: object) => {
-      vi.stubGlobal('navigation', { activation, currentEntry: { index: 2 } });
-      const types = new Set<string>();
-      on.pagereveal({ viewTransition: { types } });
-      return [...types];
-    };
-    expect(reveal({ navigationType: 'traverse', from: { index: 3 } })).toEqual(['back']);
-    expect(reveal({ navigationType: 'traverse', from: { index: 1 } })).toEqual([]); // « suivant » : on avance
-    expect(reveal({ navigationType: 'push', from: { index: 1 } })).toEqual([]);
-    expect(reveal({ navigationType: 'traverse', from: null })).toEqual([]);
-    expect(() => on.pagereveal({ viewTransition: null })).not.toThrow(); // geste de retour du système : pas de transition à typer
-  });
-  it('transition de page sans Navigation API : une page révélée une seconde fois (cache d’historique) est un retour', () => {
-    fakeCapacitor();
-    const { on } = fakePage('ios');
-    initNative();
-    const reveal = () => { const types = new Set<string>(); on.pagereveal({ viewTransition: { types } }); return [...types]; };
-    expect(reveal()).toEqual([]);
-    expect(reveal()).toEqual(['back']);
-  });
   it('onglet déjà affiché : remonte en haut sans recharger ; un autre onglet navigue', () => {
     fakeCapacitor();
     const { on } = fakePage('ios');
@@ -365,7 +345,7 @@ describe('collection donnée à l’iPhone', () => {
     const saved: unknown[] = [];
     fakeCapacitor();
     (globalThis as any).Capacitor.Plugins.Stickers = { save: (a: unknown) => { saved.push(a); return Promise.resolve(); } };
-    fakePage('ios');
+    const { on, screen } = fakePage('ios');
     fakeStorage();
     const session = new Map(Object.entries(stored));
     vi.stubGlobal('sessionStorage', { getItem: (k: string) => session.get(k) ?? null, setItem: (k: string, v: string) => session.set(k, v), removeItem: (k: string) => session.delete(k) });
@@ -373,7 +353,9 @@ describe('collection donnée à l’iPhone', () => {
     vi.stubGlobal('fetch', async () => new Response('{"total":1}'));
     initNative();
     await new Promise((r) => setTimeout(r));
-    return { saved, session };
+    /** L'écran suivant, dans le même document. */
+    const next = async (path: string) => { location.pathname = path; screen.main = { closest: () => screen.main }; on['astro:after-swap']({}); await new Promise((r) => setTimeout(r)); };
+    return { saved, session, next };
   };
   const done = { 'wc:stickers-synced': '1' };
   it('à l’ouverture puis sur le passeport, pas à chaque page', async () => {
@@ -387,5 +369,12 @@ describe('collection donnée à l’iPhone', () => {
       expect(saved).toEqual([]);
       expect(session.size).toBe(0);
     }
+  });
+  it('sans rechargement non plus : le passeport ouvert ensuite redonne la collection, Explorer pas', async () => {
+    const { saved, next } = await visit('/fr/', done);
+    await next('/fr/explore/');
+    expect(saved).toHaveLength(0);
+    await next('/fr/passport/');
+    expect(saved).toHaveLength(1);
   });
 });

@@ -11,7 +11,7 @@ const inline = `(()=>{${code.replace(/^export /gm, '')}\ninitContextBack(documen
 ---
 <a class:list={[dock ? 'tab back-tab' : 'context-back']} href={cityPath} data-context-back data-city-path={cityPath} data-city-name={cityName} aria-label={`Retour : ${cityName}`}>
   <Icon name="arrow-left" size={dock ? 22 : 18} /><span data-label>{cityName}</span>
-</a><script is:inline set:html={inline}></script>
+</a><script is:inline data-astro-rerun set:html={inline}></script>
 
 <style>
   .context-back {

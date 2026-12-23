@@ -31,7 +31,7 @@ const copy = {
       <h1 id="t">{copy[0]}</h1>
       <p>{copy[1]}</p>
       {state === 'ask'
-        ? <form method="post"><button class="btn btn-ink" type="submit">Me désinscrire</button></form>
+        ? <form method="post" data-astro-reload><button class="btn btn-ink" type="submit">Me désinscrire</button></form>
         : <a class="btn btn-ink" href={`/${lang}/profil/parametres/#recap`}>{state === 'done' ? 'Le réactiver' : 'Ouvrir mes paramètres'}</a>}
     </div>
   </section>

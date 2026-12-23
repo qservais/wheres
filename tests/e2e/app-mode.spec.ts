@@ -178,40 +178,40 @@ test('Android : data-app="android"', async ({ browser, baseURL, storageState }) 
   await ctx.close();
 });
 
-/** Nom de l'animation d'entrée du contenu pendant une transition de vue lancée sur place (mêmes règles CSS qu'entre deux pages). */
-const entryAnimation = (page: Page, types: string[] = []) => page.evaluate(async (types) => {
-  const vt = (document as any).startViewTransition({ update: () => {}, types });
-  await vt.ready;
-  const out = [getComputedStyle(document.documentElement, '::view-transition-new(root)').animationName, getComputedStyle(document.documentElement).getPropertyValue('--nav-dir')];
-  vt.skipTransition();
-  await vt.finished;
-  return out;
-}, types);
-
-test('transitions : fondu entre onglets, glissement vers une sous-page, sens inverse au retour', async ({ page }) => {
-  await page.goto('/fr/explore/');
-  expect(await entryAnimation(page)).toEqual(['vt-fade', '']); // onglet : fondu sur place, plus de montée de 8 px
-  expect(await entryAnimation(page, ['back'])).toEqual(['app-nav-in', '-1']);
-  // Sous-page (journal, paramètres… : derrière la connexion) : la barre y porte data-sub, c'est lui que la règle lit.
-  await page.locator('.dock').evaluate((el) => el.setAttribute('data-sub', ''));
-  expect(await entryAnimation(page)).toEqual(['app-nav-in', '']);
+/** Entrées d'écran jouées par le routeur : décalage de départ de <main>, et sa durée. */
+const recordEntries = (page: Page) => page.addInitScript(() => {
+  const animate = Element.prototype.animate;
+  (window as any).__entries = [];
+  Element.prototype.animate = function (this: Element, frames: any, options: any) {
+    if (this.tagName === 'MAIN') (window as any).__entries.push([frames[0].translate, options.duration]);
+    return animate.call(this, frames, options);
+  };
 });
+const entries = (page: Page) => page.evaluate(() => (window as any).__entries);
 
-test('transitions, mouvement réduit : rien ne glisse, le fondu reste', async ({ page }) => {
-  await page.emulateMedia({ reducedMotion: 'reduce' });
+test('changement d’écran : l’onglet monte, la sous-page arrive de côté, le retour vient de l’autre ; jamais plus de 160 ms', async ({ page }) => {
+  await recordEntries(page);
   await page.goto('/fr/explore/');
-  expect((await entryAnimation(page, ['back']))[0]).toBe('vt-fade');
-});
-
-test('retour dans l’historique : la transition d’arrivée porte le type « back »', async ({ page }) => {
-  // Posé avant les scripts de la page : note les types de la transition d'arrivée, une fois celle-ci prête.
-  await page.addInitScript(() => addEventListener('pagereveal', (e: any) => { const vt = e.viewTransition; vt?.ready.then(() => { (window as any).__types = [...vt.types]; }); }));
-  await page.goto('/fr/profil/');
+  await page.locator('[data-tabbar] .tab', { hasText: 'Moi' }).click();
+  await expect(page).toHaveURL(/\/fr\/profil\/$/);
   await page.locator('main a.action-row', { hasText: 'Classement' }).click();
   await expect(page).toHaveURL(/\/fr\/classement\/$/);
   await page.goBack();
   await expect(page).toHaveURL(/\/fr\/profil\/$/);
-  await expect.poll(() => page.evaluate(() => (window as any).__types)).toEqual(['back']);
+  const seen = await entries(page);
+  expect(seen).toHaveLength(3);
+  expect(seen[0]).toEqual(['0 10px', 160]);
+  expect(seen[1][0]).toMatch(/^(24px 0|0 10px)$/); // de côté si la page porte un retour
+  expect(seen[2]).toEqual(['-24px 0', 160]);
+});
+
+test('changement d’écran, mouvement réduit : rien ne bouge', async ({ page }) => {
+  await recordEntries(page);
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto('/fr/explore/');
+  await page.locator('[data-tabbar] .tab', { hasText: 'Moi' }).click();
+  await expect(page).toHaveURL(/\/fr\/profil\/$/);
+  expect(await entries(page)).toEqual([]);
 });
 
 test('appui : une commande se resserre, une carte fonce son papier, un lien s’estompe', async ({ page }) => {
@@ -235,16 +235,20 @@ test('appui : une commande se resserre, une carte fonce son papier, un lien s’
 
 test('lien touché : il reste « appuyé » jusqu’à la page suivante, relâché au retour', async ({ page }) => {
   await page.goto('/fr/profil/');
-  // La navigation est retenue par un écouteur placé après celui de l'app : on observe l'attente, sans dépendre du réseau ni du prérendu.
-  await page.evaluate(() => addEventListener('click', (e) => e.preventDefault()));
+  // La page suivante se fait attendre : on observe l'attente.
+  let free = () => {};
+  const wait = new Promise<void>((ok) => { free = ok; });
+  await page.route('**/fr/classement/', async (r) => { await wait; await r.continue(); });
   const link = page.locator('main a.action-row', { hasText: 'Classement' });
   const rest = await link.evaluate((el) => getComputedStyle(el).backgroundColor);
   await link.click();
   await expect(link).toHaveAttribute('data-going', '');
   await page.mouse.move(2, 2);
   expect(await link.evaluate((el) => getComputedStyle(el).backgroundColor)).not.toBe(rest);
-  // Retour sur la page gardée en mémoire (pageshow) : plus rien n'est appuyé.
-  await page.evaluate(() => dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true })));
+  free();
+  await expect(page).toHaveURL(/\/fr\/classement\/$/);
+  await page.goBack();
+  await expect(page).toHaveURL(/\/fr\/profil\/$/);
   await expect(page.locator('[data-going]')).toHaveCount(0);
   expect(await link.evaluate((el) => getComputedStyle(el).backgroundColor)).toBe(rest);
 });
@@ -345,8 +349,7 @@ test('hors de l’app : native.ts ne touche à rien, même si Capacitor existe',
   await page.goto('/fr/explore/');
   await expect(page.locator('html')).not.toHaveAttribute('data-app', /.*/);
   await expect(page.locator('.app-footer')).toBeVisible();
-  // Les règles de l'app ne débordent pas : transitions du site entre deux pages (feuille qui monte, qui se retire au retour, qui arrive de côté entre onglets), cible de 44 px, barre en place pendant la saisie, liens sélectionnables.
-  expect(await page.evaluate(() => document.querySelector('style[data-vt]')?.textContent)).toBe('@view-transition{navigation:none}'); // site : changement de page net, sans transition
+  // Les règles de l'app ne débordent pas : cible de 44 px, barre en place pendant la saisie, liens sélectionnables.
   expect(await page.evaluate(() => [getComputedStyle(document.documentElement).getPropertyValue('--tap'), getComputedStyle(document.querySelector('main a:not(.btn)')!).userSelect])).toEqual(['44px', 'auto']);
   await page.locator('main input[type="search"]').focus();
   expect((await page.locator('[data-tabbar] .tabbar').boundingBox())!.y).toBeLessThan(844 - 60);

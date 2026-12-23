@@ -216,19 +216,22 @@ const cited = edito ? specs.find((s) => { const k = s.toLocaleLowerCase('fr'); r
 </Base>
 
 <script>
+  import { mount } from '../../../../scripts/screen';
+  mount('main', (main, gone) => {
   // Photo en erreur de chargement (≠ café sans photo) : on garde la place, l'illustration et un mot « pour le moment ».
-  for (const img of document.querySelectorAll<HTMLImageElement>('[data-photo] img')) {
+  for (const img of main.querySelectorAll<HTMLImageElement>('[data-photo] img')) {
     const broken = () => img.closest('[data-photo]')!.classList.add('is-broken');
     if (img.complete && img.naturalWidth === 0) broken();
     else img.addEventListener('error', broken, { once: true });
   }
   // Desktop : l'aside ne colle en haut que s'il tient entier dans la fenêtre (sinon il cacherait sa fin).
-  const side = document.querySelector<HTMLElement>('[data-side]');
+  const side = main.querySelector<HTMLElement>('[data-side]');
   if (side) {
     const fit = () => side.classList.toggle('is-sticky', side.offsetHeight + 150 < innerHeight);
     new ResizeObserver(fit).observe(side);
-    addEventListener('resize', fit, { passive: true });
+    addEventListener('resize', fit, { passive: true, signal: gone });
   }
+  });
 </script>
 
 

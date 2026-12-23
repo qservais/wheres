@@ -258,10 +258,12 @@ const visitCount = passages(state?.visits || 1);
 {user && <CityComplete city={city.name} citySlug={city.slug} country={city.country} closeHref={next} passportHref="/fr/passport/" hidden={!cityDone} />}
 
 <script>
+  import { mount } from '../scripts/screen';
   import { revealBadges } from '../scripts/sticker-reveal';
   import '../scripts/drink'; // pastilles « Qu'as-tu pris ? » du ticket
-  const actions = document.querySelector<HTMLElement>('[data-cafe-actions]');
-  document.querySelector<HTMLElement>('[popover][data-open]')?.showPopover();
+  mount('main', (main) => {
+  const actions = main.querySelector<HTMLElement>('[data-cafe-actions]');
+  actions && main.querySelector<HTMLElement>('[popover][data-open]')?.showPopover();
 
   // Un seul CTA visible : la barre fixe ne montre le sien que si celui du bloc est entièrement hors écran
   // (dès qu'un pixel du bloc entre, la barre s'efface : jamais l'un sous l'autre).
@@ -273,7 +275,7 @@ const visitCount = passages(state?.visits || 1);
   /** Sticker « Tamponné ! » après une visite confirmée par le serveur : il s'abat, reste un instant, puis s'efface. */
   const MOMENT_MS = 2400;
   const dropMoment = (el: Element) => setTimeout(() => el.remove(), MOMENT_MS);
-  document.querySelectorAll('[data-moment]').forEach(dropMoment);
+  main.querySelectorAll('[data-moment]').forEach(dropMoment);
   function showMoment() {
     if (!actions?.dataset.momentSrc) return;
     actions.querySelector('[data-moment]')?.remove();
@@ -346,6 +348,7 @@ const visitCount = passages(state?.visits || 1);
     setTimeout(async () => {
       if (r.newBadges.length) await revealBadges(r.newBadges);
       const html = await page;
+      if (!actions.isConnected) return; // déjà sur un autre écran : celui-ci sera relu en revenant
       if (!html) return location.replace(`${url}#ticket`); // repli : la page entière, rendue par le serveur
       const doc = new DOMParser().parseFromString(html, 'text/html');
       for (const sel of ['[data-ticket-slot]', '[data-next]', '[data-visit-count]']) {
@@ -360,7 +363,7 @@ const visitCount = passages(state?.visits || 1);
     }, r.confirmed ? MOMENT_MS : 0);
     // Sticker secret : sa carte attend la fin de la révélation classique.
     if (r.secrets) setTimeout(() => document.dispatchEvent(new Event('wc:secrets')), (r.confirmed ? MOMENT_MS : 0) + 100);
-    const done = document.querySelector<HTMLElement>('[data-city-complete]');
+    const done = main.querySelector<HTMLElement>('[data-city-complete]');
     if (done && r.newBadges.some((b) => b === `local-legend:${done.dataset.citySlug}`)) done.hidden = false;
   }
 
@@ -394,7 +397,7 @@ const visitCount = passages(state?.visits || 1);
     navigator.geolocation.getCurrentPosition(({ coords }) => done(coords), () => done(null), { enableHighAccuracy: true, timeout: 10_000, maximumAge: 0 });
   });
 
-  for (const form of document.querySelectorAll<HTMLFormElement>('form[data-visit]')) {
+  for (const form of main.querySelectorAll<HTMLFormElement>('form[data-visit]')) {
     form.addEventListener('submit', async (e) => {
       e.preventDefault();
       const submitter = (e as SubmitEvent).submitter as HTMLButtonElement | null;
@@ -446,12 +449,12 @@ const visitCount = passages(state?.visits || 1);
   }
 
   // « Ajouter une visite passée » : le mois et « je ne sais plus » s'excluent (sans JS, un mois vide vaut date inconnue).
-  const pastMonth = document.querySelector<HTMLInputElement>('[data-past-month]');
-  const pastDunno = document.querySelector<HTMLInputElement>('[data-past-dunno]');
+  const pastMonth = main.querySelector<HTMLInputElement>('[data-past-month]');
+  const pastDunno = main.querySelector<HTMLInputElement>('[data-past-dunno]');
   pastMonth?.addEventListener('change', () => { pastDunno!.checked = !pastMonth.value; });
   pastDunno?.addEventListener('change', () => { if (pastDunno.checked) pastMonth!.value = ''; });
 
-  for (const form of document.querySelectorAll<HTMLFormElement>('form[data-fav]')) {
+  for (const form of main.querySelectorAll<HTMLFormElement>('form[data-fav]')) {
     form.addEventListener('submit', async (e) => {
       e.preventDefault();
       const btn = form.querySelector('button')!;
@@ -465,6 +468,7 @@ const visitCount = passages(state?.visits || 1);
       btn.setAttribute('aria-pressed', String(favorite));
     });
   }
+  });
 </script>
 
 <style>
@@ -553,7 +557,6 @@ const visitCount = passages(state?.visits || 1);
   .cafe-actions[data-inline-cta='in'] .state { display: none; }
   .cafe-actions[data-inline-cta='in'] .bar :global(.back-tab) { grid-template-columns: auto 1fr; column-gap: 8px; justify-content: start; padding-inline: 14px 18px; }
   .cafe-actions[data-inline-cta='in'] .bar :global(.back-tab > span) { max-width: none; opacity: 1; }
-  .cafe-actions :global(.dock .tabbar) { view-transition-name: none; }
   @media (min-width: 64rem) { .cafe-actions :global(.dock .tabbar) { display: none; } }
 
   /* Messages en bas de l'écran (souvenir ajouté, invité qui scanne). Le récap d'un tampon est le ticket, sous la rangée. */

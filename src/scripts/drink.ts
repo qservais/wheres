@@ -1,5 +1,5 @@
 // Pastilles « Qu'as-tu pris ? » (DrinkPick.astro) : envoi sur place, sans recharger. Écoute au niveau du document :
-// le ticket de tampon arrive dans la page après coup. Sans ce script, chaque pastille reste un bouton d'envoi classique.
+// le ticket de tampon arrive dans la page après coup. En capture : avant le routeur, qui enverrait le formulaire lui-même. Sans ce script, chaque pastille reste un bouton d'envoi classique.
 document.addEventListener('submit', async (e) => {
   const form = (e.target as HTMLElement).closest<HTMLFormElement>('form[data-drink]');
   const btn = (e as SubmitEvent).submitter;
@@ -21,4 +21,4 @@ document.addEventListener('submit', async (e) => {
   // Journal : le résumé replié au-dessus des pastilles suit.
   const summary = form.closest('details')?.querySelector<HTMLElement>('[data-drink-label]');
   if (summary) summary.textContent = label || summary.dataset.drinkLabel!;
-});
+}, true);

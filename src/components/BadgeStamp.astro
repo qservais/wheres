@@ -87,13 +87,13 @@ const art = forced ? stickerSrc(forced) : badgeArtSrc(id);
 )}
 
 <script>
+  import { mount } from '../scripts/screen';
   // Premier collage : chaque sticker obtenu joue l'animation une seule fois par appareil (SVG du kit ou rendu de repli).
   const KEY = 'wc:stickers-colles';
-  // Page préchargée (Speculation Rules) : on attend qu'elle soit vraiment affichée pour coller et noter « vu ».
-  const stick = () => { try {
+  mount('main', (main) => { try {
     const seen = new Set<string>(JSON.parse(localStorage.getItem(KEY) ?? '[]'));
     let i = 0;
-    for (const el of document.querySelectorAll<HTMLElement | SVGElement>('[data-sticker-new]')) {
+    for (const el of main.querySelectorAll<HTMLElement | SVGElement>('[data-sticker-new]')) {
       const k = el.dataset.stickerNew!;
       if (seen.has(k)) continue;
       el.style.setProperty('--i', String(i++));
@@ -101,8 +101,7 @@ const art = forced ? stickerSrc(forced) : badgeArtSrc(id);
       seen.add(k);
     }
     if (i) localStorage.setItem(KEY, JSON.stringify([...seen]));
-  } catch { /* stockage indisponible : pas d'animation, rien de cassé */ } };
-  if ('prerendering' in document && document.prerendering) addEventListener('prerenderingchange', stick, { once: true }); else stick();
+  } catch { /* stockage indisponible : pas d'animation, rien de cassé */ } });
 </script>
 
 <style>

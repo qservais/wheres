@@ -73,7 +73,7 @@ const mapHref = (() => { const u = new URLSearchParams(); for (const t of tags) 
   noindex={Astro.url.search.length > 0}
   jsonLd={[jsonLdBreadcrumb([{ name: 'Accueil', path: `/${lang}/` }, { name: 'Explorer', path: `/${lang}/explore/` }])]}
 >
-  <div class="explore wrap" data-explore data-lang={lang}>
+  <div class="explore wrap" data-explore data-keep data-lang={lang}>
     <header class="ex-head">
       <Filters action={`/${lang}/explore/`} q={q} tags={tags} unvisited={unvisited} showUnvisited={Boolean(user)} available={available} suggest={toSuggestData(all, cities, lang)}>
         <h1 slot="lead">Explorer</h1>
@@ -179,10 +179,11 @@ const mapHref = (() => { const u = new URLSearchParams(); for (const t of tags) 
 </style>
 
 <script>
+  import { mount } from '../../scripts/screen';
   import { locate, locateMessage } from '../../lib/locate';
   import { initCafeFilter } from '../../scripts/cafe-filter';
-  const root = document.querySelector<HTMLElement>('[data-explore]')!;
-  const list = root.querySelector<HTMLOListElement>('[data-results]')!;
+  mount('[data-explore]', (root, gone) => {
+    const list = root.querySelector<HTMLOListElement>('[data-results]')!;
   const items = [...list.querySelectorAll<HTMLLIElement>(':scope > li')];
   initCafeFilter(root, items);
 
@@ -215,6 +216,7 @@ const mapHref = (() => { const u = new URLSearchParams(); for (const t of tags) 
   }
   /** Le tri vit dans l'URL comme les filtres, pour le retour depuis une fiche ; « Les plus proches » n'y va pas : il redemanderait la position. */
   function keepSort(tri: string) {
+    if (!root.isConnected) return;
     const u = new URL(location.href);
     if (tri) u.searchParams.set('tri', tri); else u.searchParams.delete('tri');
     history.replaceState(history.state, '', u.pathname + u.search + u.hash);
@@ -241,11 +243,14 @@ const mapHref = (() => { const u = new URLSearchParams(); for (const t of tags) 
   }
   // Position transmise par l'accueil (clic « Autour de moi »), consommée une fois.
   // Stockage refusé (Safari réglé sur « Bloquer tous les cookies ») : la lecture lève une SecurityError, il n'y a rien à reprendre.
-  try {
+  const receive = () => { if (root.isConnected) try {
     const handoff = sessionStorage.getItem('wc:near');
     if (handoff) {
       sessionStorage.removeItem('wc:near');
       sortByDistance(JSON.parse(handoff));
     }
-  } catch {}
+  } catch {} };
+  receive();
+  document.addEventListener('astro:after-swap', receive, { signal: gone }); // Explorer gardé en mémoire la reçoit aussi
+  });
 </script>

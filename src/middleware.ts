@@ -4,7 +4,7 @@ import { getAuth } from './auth/auth';
 import { HttpError, requireRole } from './auth/guards';
 import { getDb } from './db/client';
 import { headerData } from './lib/once';
-import { AHEAD } from './scripts/tab-ahead';
+import { AHEAD, LIVE, NAV } from './lib/nav';
 import { evaluateSecrets, recordActivityDay, todayInBrussels } from './domain/secret-stickers';
 
 export const onRequest: MiddlewareHandler = async (ctx, next) => {
@@ -40,7 +40,7 @@ export const onRequest: MiddlewareHandler = async (ctx, next) => {
     // Le cookie wc_day (date seule) évite une écriture D1 à chaque page.
     const today = ctx.locals.user ? todayInBrussels() : '';
     const req = ctx.request.headers;
-    const realView = ctx.locals.user && ctx.request.method === 'GET' && !path.startsWith('/api/') && req.get('sec-fetch-dest') === 'document'
+    const realView = ctx.locals.user && ctx.request.method === 'GET' && !path.startsWith('/api/') && (req.get('sec-fetch-dest') === 'document' || req.has(NAV))
       && !/prefetch|prerender/.test(`${req.get('sec-purpose') ?? ''}${req.get('purpose') ?? ''}`) && ctx.cookies.get('wc_day')?.value !== today;
     if (realView) {
       const db = getDb(env);
@@ -59,13 +59,10 @@ export const onRequest: MiddlewareHandler = async (ctx, next) => {
     // Une réponse qui pose un cookie ne va jamais dans un cache partagé.
     // Une réponse déjà « private » garde sa consigne (photo du journal : private, no-cache).
     if ((ctx.locals.user || res.headers.has('set-cookie')) && !res.headers.get('cache-control')?.startsWith('private')) res.headers.set('cache-control', 'private, no-store');
-    // Une action réussie périme les onglets préparés d'avance (src/scripts/tab-ahead.ts) : ils ne valent que pour le cookie qui les a demandés. Il vit autant qu'eux, même si l'app est fermée entre-temps. Une simple heure, lisible par la page, qui sait ainsi que ses copies sont périmées.
+    // Une action réussie périme les écrans que la page garde en mémoire (src/scripts/router.ts). Une simple heure, lisible par la page ; il vit autant qu'eux.
     if (!['GET', 'HEAD', 'OPTIONS'].includes(ctx.request.method) && res.status < 400) res.headers.append('set-cookie', `wc_rev=${Date.now().toString(36)}; Path=/; Max-Age=300; SameSite=Lax${ctx.url.protocol === 'https:' ? '; Secure' : ''}`);
-    // Onglet demandé d'avance : gardé cinq minutes par ce navigateur seulement. Le passeport qui a un sticker à attribuer s'y refuse (locals.live).
-    else if (ctx.request.headers.has(AHEAD) && /^\/[a-z]{2}\/(explore|carte|passport|profil)\/$/.test(path) && res.status === 200 && !res.headers.has('set-cookie') && !ctx.locals.live) {
-      res.headers.set('cache-control', 'private, max-age=300');
-      res.headers.append('vary', 'Cookie');
-    }
+    // Lu d'avance alors qu'il a un sticker à attribuer (passeport) : la page est prévenue et l'ouvrira pour de vrai.
+    else if (req.has(AHEAD) && ctx.locals.live) res.headers.set(LIVE, '1');
     return res;
   } catch (e) {
     if (e instanceof HttpError) return relay(e.response);

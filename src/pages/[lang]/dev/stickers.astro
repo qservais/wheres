@@ -105,9 +105,8 @@ const held = new Set(rows.filter(([, , , c, t]) => c >= t).map(([id]) => id));
 </Base>
 
 <script>
-  document.querySelector('[data-show-done]')?.addEventListener('click', () => {
-    document.querySelector<HTMLElement>('[data-city-complete]')!.hidden = false;
-  });
+  import { mount } from '../../../scripts/screen';
+  mount('[data-show-done]', (b) => b.addEventListener('click', () => { document.querySelector<HTMLElement>('[data-city-complete]')!.hidden = false; }));
 </script>
 
 <style>

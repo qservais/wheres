@@ -36,17 +36,11 @@ test.describe('Barre de navigation', () => {
     expect(await active.locator('span').evaluate((el) => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
   });
 
-  test('prérendu spéculatif : jamais le passeport, qui attribue des stickers à l’ouverture ; ses sous-pages et le reste oui', async ({ page }) => {
+  test('lecture d’avance : le passeport, qui attribue des stickers à l’ouverture, dit qu’il ne peut pas être montré ainsi', async ({ page }) => {
     await page.goto('/fr/explore/');
-    const isExcluded = (href: string) => page.evaluate((h) => {
-      const [rule] = JSON.parse(document.querySelector('script[type=speculationrules]')!.textContent!).prerender;
-      const patterns: string[] = rule.where.and.flatMap((c: { not?: { href_matches?: string } }) => c.not?.href_matches ?? []);
-      return patterns.some((p) => new URLPattern(p, location.href).test(new URL(h, location.href)));
-    }, href);
-    expect(await isExcluded('/fr/passport/')).toBe(true);
-    expect(await isExcluded('/fr/passport/?timbres=first-sip')).toBe(true);
-    expect(await isExcluded('/fr/passport/journal/')).toBe(false);
-    expect(await isExcluded('/fr/carte/')).toBe(false);
+    const ahead = (path: string) => page.evaluate(async (p) => (await fetch(p, { headers: { 'x-wc-ahead': '1' } })).headers.get('x-wc-live'), path);
+    expect(await ahead('/fr/carte/')).toBeNull();
+    expect(await ahead('/fr/passport/')).toBeNull(); // invité : rien à attribuer
   });
 
   test('toucher la barre repliée en grain l’ouvre d’abord, sans naviguer', async ({ page }) => {
@@ -95,29 +89,18 @@ test.describe('Barre de navigation', () => {
     await expect(page).toHaveURL(/\/fr\/profil\/$/);
   });
 
-  test('changer d’onglet : la page quittée transmet la position de la pastille, la page d’arrivée la pose depuis là', async ({ page }) => {
-    await page.addInitScript(() => { (window as any).__from = sessionStorage.getItem('wc:tab-from'); });
+  test('changer d’onglet : la même pastille finit son trajet, s’étire puis se cale sous le nouvel onglet', async ({ page }) => {
     await page.goto('/fr/explore/');
     const nav = page.getByRole('navigation', { name: 'Navigation principale' });
-    await nav.getByRole('link', { name: 'Carte' }).click();
-    await expect(page).toHaveURL(/\/fr\/carte\/$/);
-    const from = Number(await page.evaluate(() => (window as any).__from));
-    expect(from).toBeGreaterThanOrEqual(-0.01);
-    expect(from).toBeLessThanOrEqual(1.01);
-    expect(await page.evaluate(() => sessionStorage.getItem('wc:tab-from'))).toBeNull(); // consommée à l'arrivée
-    await expect(nav.locator('.tab.is-active')).toHaveText(/Carte/);
-    // La pose : trajet depuis la position reçue (même entre deux onglets), étirement puis calage à l'échelle 1.
-    const frames = await page.evaluate(() => {
-      const ul = document.querySelector('.dock nav ul') as HTMLElement & { glide: (from: number, to: number) => void };
-      ul.glide(2.5, 1);
-      return ul.querySelector('.pill')!.getAnimations().map((a) => (a.effect as KeyframeEffect).getKeyframes().map((k) => String(k.translate ?? k.scale)));
-    });
-    expect(frames).toHaveLength(2);
-    expect(frames[0][0]).toMatch(/^calc\(2\.5 \*|^calc\(250%/);
-    expect(frames[0][1]).toMatch(/^calc\(1 \*|^calc\(100%/);
-    expect(frames[1].at(-1)).toMatch(/^1( 1)?$/); // calée à l'échelle 1
-    // Valeur illisible (ancienne page en cache) : la pastille est en place, rien ne joue.
-    expect(await page.evaluate(() => { const ul = document.querySelector('.dock nav ul') as any; ul.glide(NaN, 1); return ul.querySelector('.pill').getAnimations().length; })).toBe(0);
+    await page.evaluate(() => { (window as any).__pill = document.querySelector('.dock .pill'); });
+    await nav.getByRole('link', { name: 'Moi' }).click();
+    await expect(page).toHaveURL(/\/fr\/profil\/$/);
+    expect(await page.evaluate(() => (window as any).__pill === document.querySelector('.dock .pill'))).toBe(true);
+    await expect(nav.locator('.tab.is-active')).toHaveText(/Moi/);
+    await page.waitForTimeout(600);
+    const pill = await mid(nav.locator('.pill')), moi = await mid(nav.getByRole('link', { name: 'Moi' }));
+    expect(Math.abs(pill.x - moi.x)).toBeLessThan(2);
+    expect(await nav.locator('.pill').evaluate((el) => [el.getAnimations().length, el.style.scale])).toEqual([0, '']); // calée, échelle 1
   });
 
   test('glisser sur la barre : la pastille suit le doigt, relâcher ouvre l’onglet survolé', async ({ page }) => {

@@ -175,10 +175,10 @@ const cafeHref = (v: { countrySlug: string; citySlug: string; cafeSlug: string }
 </Base>
 
 <script>
+  import { go, mount } from '../../../scripts/screen';
   import '../../../scripts/drink'; // pastilles « Qu'as-tu pris ? » de chaque passage
   // Le serveur filtre et découpe ; ici on remplace ou on prolonge la liste, et l'URL suit (replaceState) pour le retour arrière.
-  const form = document.querySelector<HTMLFormElement>('[data-jfilters]');
-  if (form) {
+  mount<HTMLFormElement>('[data-jfilters]', (form) => {
     const KEYS = ['ville', 'statut', 'annee', 'cafe'] as const;
     // HTMLSelectElement entre en conflit avec les types Workers du projet : on ne lit que value.
     const sel = (k: string) => form.querySelector<HTMLElement>(`select[name=${k}]`) as HTMLElement & { value: string };
@@ -200,9 +200,9 @@ const cafeHref = (v: { countrySlug: string; citySlug: string; cafeSlug: string }
       for (const k of KEYS) { if (sel(k).value) url.searchParams.set(k, sel(k).value); sel(k).parentElement!.classList.toggle('on', !!sel(k).value); }
       root.setAttribute('aria-busy', 'true');
       const doc = await read(url);
-      if (mine !== turn) return; // un autre filtre est parti depuis
+      if (mine !== turn || !form.isConnected) return; // un autre filtre est parti depuis
       root.removeAttribute('aria-busy');
-      if (!doc || !at(doc, 'jlist')) return location.assign(url);
+      if (!doc || !at(doc, 'jlist')) return go(url.href);
       dom(at(root, 'jlist')!).replaceChildren(...document.adoptNode(at(doc, 'jlist')!).childNodes);
       setMore(doc);
       at(root, 'jcount')!.textContent = at(doc, 'jcount')!.textContent;
@@ -221,9 +221,9 @@ const cafeHref = (v: { countrySlug: string; citySlug: string; cafeSlug: string }
       url.hash = '';
       url.searchParams.set('apres', more.dataset.jmore!);
       const doc = await read(url);
-      if (mine !== turn) return;
+      if (mine !== turn || !form.isConnected) return;
       const fresh = doc && at(doc, 'jlist');
-      if (!fresh) return location.assign(long);
+      if (!fresh) return go(long.href);
       const list = at(root, 'jlist')!, first = fresh.querySelector<HTMLElement>('.v-name'), n = fresh.querySelectorAll('.visits > li').length;
       const open = list.querySelector<HTMLElement>('.month:last-child'), head = fresh.querySelector<HTMLElement>('.month');
       // Un mois coupé en deux se recolle : ses passages rejoignent la section déjà là.
@@ -238,9 +238,7 @@ const cafeHref = (v: { countrySlug: string; citySlug: string; cafeSlug: string }
       at(root, 'jstatus')!.textContent = `${n} ${n > 1 ? 'passages ajoutés' : 'passage ajouté'}`;
       first?.focus({ preventScroll: true });
     });
-    // Retour arrière depuis le cache : le navigateur peut restaurer les selects, on resynchronise la liste seulement s'ils ne disent plus la même chose que l'URL.
-    addEventListener('pageshow', (e) => { if (e.persisted && KEYS.some((k) => sel(k).value !== (new URLSearchParams(location.search).get(k) ?? ''))) apply(); });
-  }
+  });
 </script>
 
 <style>

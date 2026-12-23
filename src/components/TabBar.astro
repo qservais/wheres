@@ -64,26 +64,6 @@ const parent = sub ? { path: `/${lang}/${sub[1]}/`, name: sub[1] === 'passport' 
             </li>
           ))}
         </ul>
-        <script is:inline>
-          // Pose de la pastille : elle finit son trajet depuis l'endroit où la page quittée l'a laissée (sous le doigt, parfois entre deux
-          // onglets), s'étire en route, s'écrase un peu puis se cale. Trajet vif : 80 % fait en 100 ms sur 380.
-          (() => {
-            const ul = document.currentScript.previousElementSibling, pill = ul.querySelector('.pill');
-            ul.glide = (from, to) => {
-              const held = getComputedStyle(pill).scale;
-              pill.getAnimations().forEach((a) => a.cancel());
-              if (!(Math.abs(to - from) < 4) || !pill.animate || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-              const gap = getComputedStyle(ul).getPropertyValue('--gap').trim() || '4px';
-              const at = (i) => `calc(${i} * (100% + ${gap})) 0`, k = Math.min(.3, .12 * Math.abs(to - from));
-              pill.animate({ translate: [at(from), at(to)] }, { duration: 380, easing: 'cubic-bezier(.22, 1, .36, 1)' });
-              pill.animate({ scale: [!held || held === 'none' ? '1.08 1.1' : held, `${1 + k} ${1 - k / 3}`, '.97 1.02', '1 1'], offset: [0, .15, .6, 1], easing: 'ease-out' }, 380);
-            };
-            let p = null;
-            try { p = sessionStorage.getItem('wc:tab-from'); sessionStorage.removeItem('wc:tab-from'); } catch {}
-            const to = [...ul.querySelectorAll('.tab')].findIndex((t) => t.classList.contains('is-active'));
-            if (p !== null && to > -1) ul.glide(+p, to);
-          })();
-        </script>
       </>)}
     </div>
   </Tag>
@@ -91,9 +71,10 @@ const parent = sub ? { path: `/${lang}/${sub[1]}/`, name: sub[1] === 'passport' 
 )}
 
 <script>
-  const dock = document.querySelector<HTMLElement>('[data-tabbar]');
-  const open = dock?.querySelector<HTMLButtonElement>('[data-tabbar-open]');
-  if (dock && open) {
+  import { mount } from '../scripts/screen';
+  // Une barre pour tous les écrans ; la fiche café apporte la sienne, avec ses actions. `gone` : elle est partie avec sa fiche.
+  mount('[data-tabbar]', (dock, gone) => {
+    const open = dock.querySelector<HTMLButtonElement>('[data-tabbar-open]')!;
     let lastY = scrollY;
     let ticking = false;
     const items = () => dock.querySelectorAll<HTMLElement>('.items :is(a, button)');
@@ -116,18 +97,31 @@ const parent = sub ? { path: `/${lang}/${sub[1]}/`, name: sub[1] === 'passport' 
         if (Math.abs(dy) > 8) lastY = y;
         ticking = false;
       });
-    }, { passive: true });
+    }, { passive: true, signal: gone });
+    // Nouvel écran : la barre est ouverte, d'où qu'on vienne.
+    document.addEventListener('astro:after-swap', () => { lastY = scrollY; setCollapsed(false); }, { signal: gone });
     open.addEventListener('click', () => {
       setCollapsed(false);
       dock.querySelector<HTMLElement>('.items [aria-current="page"], .items :is(a, button)')?.focus();
     });
     dock.addEventListener('focusin', (e) => { if (e.target !== open) setCollapsed(false); });
     // Pastille sous le doigt, comme une barre d'onglets native : au toucher elle file sous le doigt, grossit, s'étire avec sa vitesse et suit
-    // le glissé d'un onglet à l'autre ; au relâcher, la page s'ouvre. Tout se joue avant le clic : Safari fige la page quittée dès que la
-    // navigation part. La page d'arrivée reprend la pastille là où elle a été figée (pagehide) et la pose (script en ligne).
-    const list = dock.querySelector<HTMLElement & { glide?: (from: number, to: number) => void }>('nav ul');
+    // le glissé d'un onglet à l'autre ; au relâcher, l'écran s'ouvre et elle finit son trajet.
+    const list = dock.querySelector<HTMLElement>('nav ul');
     const pill = list?.querySelector<HTMLElement>('.pill');
     const navTabs = [...(list?.querySelectorAll<HTMLAnchorElement>('.tab') ?? [])];
+    // Pose de la pastille : elle finit son trajet depuis l'endroit où elle est (sous le doigt, parfois entre deux onglets), s'étire en
+    // route, s'écrase un peu puis se cale. Trajet vif : 80 % fait en 100 ms sur 380.
+    const glide = (from: number, to: number) => {
+      if (!list || !pill) return;
+      const held = getComputedStyle(pill).scale;
+      pill.getAnimations().forEach((a) => a.cancel());
+      if (!(Math.abs(to - from) < 4) || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+      const gap = getComputedStyle(list).getPropertyValue('--gap').trim() || '4px';
+      const at = (i: number) => `calc(${i} * (100% + ${gap})) 0`, k = Math.min(.3, .12 * Math.abs(to - from));
+      pill.animate({ translate: [at(from), at(to)] }, { duration: 380, easing: 'cubic-bezier(.22, 1, .36, 1)' });
+      pill.animate({ scale: [!held || held === 'none' ? '1.08 1.1' : held, `${1 + k} ${1 - k / 3}`, '.97 1.02', '1 1'], offset: [0, .15, .6, 1], easing: 'ease-out' }, 380);
+    };
     if (list && pill && navTabs.length > 1) {
       const still = matchMedia('(prefers-reduced-motion: reduce)');
       const mid = (el: Element) => { const r = el.getBoundingClientRect(); return r.left + r.width / 2; };
@@ -139,7 +133,7 @@ const parent = sub ? { path: `/${lang}/${sub[1]}/`, name: sub[1] === 'passport' 
       // reste toujours sur le Cobalt (un libellé à cheval sur le bord serait illisible).
       const under = (x: number) => { const p = Math.min(navTabs.length - 1, Math.max(0, (x - mid(navTabs[0])) / step())), r = Math.round(p); return r + (p - r) * .2; };
       const light = (i: number) => navTabs.forEach((t, j) => t.classList.toggle('is-active', j === i));
-      let cur = 0, target = 0, grow = 0, pull = 0, last = 0, raf = 0, held = false, going = false, swallow = false, idle = 0;
+      let cur = 0, target = 0, grow = 0, pull = 0, last = 0, raf = 0, held = false, swallow = false, idle = 0;
       let drag: { x: number; moved: boolean } | null = null;
       // Suivi image par image : la pastille rattrape sa cible (constante de temps 35 ms, indépendante du taux de rafraîchissement),
       // d'autant plus étirée qu'elle en est loin.
@@ -153,21 +147,21 @@ const parent = sub ? { path: `/${lang}/${sub[1]}/`, name: sub[1] === 'passport' 
       };
       const aim = (p: number) => {
         if (!raf) {
-          cur = shown() ? where() : p; list.style.setProperty('--i', cur.toFixed(4)); // écrit tout de suite : c'est --i que lit pagehide
+          cur = shown() ? where() : p; list.style.setProperty('--i', cur.toFixed(4)); 
           pill.getAnimations().forEach((a) => a.cancel()); last = performance.now(); raf = requestAnimationFrame(follow);
         }
         target = p; list.classList.add('has-pill'); light(Math.round(p));
       };
-      // Sans changement de page (même onglet, geste annulé, retour par l'historique) : la pastille revient se poser sous l'onglet de la page.
+      // Écran arrivé, ou resté le même (même onglet, geste annulé, pas de réseau) : la pastille se pose sous son onglet.
       const settle = () => {
         const to = home(), from = where();
-        cancelAnimationFrame(raf); clearTimeout(idle); raf = 0; grow = pull = 0; held = going = false; drag = null;
-        if (to > -1 && shown()) list.glide?.(from, to); else pill.getAnimations().forEach((a) => a.cancel());
+        cancelAnimationFrame(raf); clearTimeout(idle); raf = 0; grow = pull = 0; held = false; drag = null;
+        if (to > -1 && shown()) glide(from, to); else pill.getAnimations().forEach((a) => a.cancel());
         pill.style.scale = ''; list.style.setProperty('--i', String(Math.max(0, to))); list.classList.toggle('has-pill', to > -1); light(to);
       };
       list.addEventListener('pointerdown', (e) => {
         if (!e.isPrimary || e.button !== 0 || still.matches) return;
-        clearTimeout(idle); held = true; going = false; drag = { x: e.clientX, moved: false };
+        clearTimeout(idle); held = true; drag = { x: e.clientX, moved: false };
         aim(under(e.clientX));
       });
       addEventListener('pointermove', (e) => {
@@ -176,7 +170,7 @@ const parent = sub ? { path: `/${lang}/${sub[1]}/`, name: sub[1] === 'passport' 
         const was = Math.round(target);
         aim(under(e.clientX));
         if (Math.round(target) !== was) document.dispatchEvent(new CustomEvent('wc:haptic', { detail: 'tab' })); // un cran par onglet survolé (app)
-      }, { passive: true });
+      }, { passive: true, signal: gone });
       const release = (e: PointerEvent) => {
         if (!drag || !e.isPrimary) return;
         const { moved } = drag, to = Math.round(target);
@@ -186,24 +180,20 @@ const parent = sub ? { path: `/${lang}/${sub[1]}/`, name: sub[1] === 'passport' 
         swallow = true; setTimeout(() => (swallow = false)); // glissé : c'est l'onglet d'arrivée qui s'ouvre, pas celui du départ
         navTabs[to].click();
       };
-      addEventListener('pointerup', release);
-      addEventListener('pointercancel', release);
+      addEventListener('pointerup', release, { signal: gone });
+      addEventListener('pointercancel', release, { signal: gone });
       list.addEventListener('click', (e) => { if (swallow && e.isTrusted) { e.preventDefault(); e.stopPropagation(); } }, true);
       list.addEventListener('click', (e) => {
         const to = navTabs.indexOf((e.target as Element).closest<HTMLAnchorElement>('.tab')!);
         if (to < 0) return;
         clearTimeout(idle);
         if (to === home() || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return settle();
-        going = true;
         if (still.matches) { list.style.setProperty('--i', String(to)); list.classList.add('has-pill'); light(to); } else aim(to);
       });
-      addEventListener('pagehide', () => {
-        if (going) try { sessionStorage.setItem('wc:tab-from', list.style.getPropertyValue('--i')); } catch { /* stockage indisponible : la page d'arrivée affiche la pastille en place */ }
-      });
-      // Retour par l'historique sur une page gardée en mémoire : la pastille revient sous son onglet.
-      addEventListener('pageshow', (e) => { if (e.persisted) settle(); });
+      // Le doigt déjà reposé sur la barre garde la main : l'écran précédent arrive sans lui reprendre la pastille.
+      for (const ev of ['astro:after-swap', 'wc:stay']) document.addEventListener(ev, () => { if (!held) settle(); }, { signal: gone });
     }
-  }
+  });
 </script>
 
 <style>
@@ -227,7 +217,6 @@ const parent = sub ? { path: `/${lang}/${sub[1]}/`, name: sub[1] === 'passport' 
     box-shadow: 0 6px 24px color-mix(in oklab, var(--ink) 18%, transparent);
     color: var(--ink);
     overflow: hidden;
-    view-transition-name: tabbar;
     transition: width .42s var(--bubble), background-color .3s ease;
   }
   .items { height: 100%; transition: opacity .2s ease, scale .3s var(--bubble); }

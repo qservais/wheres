@@ -1,6 +1,6 @@
 /* Intro animée Where's Coffee? : adaptée du kit motion (intro.css), isolée sous .wc-intro.
    Hôte fixé au viewport, hors du flux : rien du site n'est déplacé, masqué ni bloqué. */
-.wc-intro-host{position:fixed;inset:0;height:100dvh;z-index:100;view-transition-name:none;contain:strict;overflow:clip}
+.wc-intro-host{position:fixed;inset:0;height:100dvh;z-index:100;contain:strict;overflow:clip}
 /* Where's Coffee? — motion system, scoped to wc-intro.
    The host supplies the viewport; no hiding/locking the real document. */
 .wc-intro{--crema:var(--paper,#F5EDDA);position:absolute;inset:0;isolation:isolate;overflow:hidden;container-type:size;z-index:20;display:block;background:transparent;overflow:clip;touch-action:manipulation}

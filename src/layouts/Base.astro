@@ -4,6 +4,7 @@ import '../styles/tokens.css';
 import '../styles/motion.css';
 import '../styles/app.css';
 import '../styles/img-load.css';
+import { ClientRouter } from 'astro:transitions';
 import { env } from 'cloudflare:workers';
 import TabBar from '../components/TabBar.astro';
 import AppFooter from '../components/AppFooter.astro';
@@ -42,15 +43,19 @@ const og = ogImage ?? { src: '/brand/og-default.png', alt: OG_ALT.default, width
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-    {/* Mode app : décidé dans le navigateur, avant le premier rendu. Hors de l'app, aucune transition entre pages (elles buguaient dans Safari iPhone) : le changement est net. Le HTML est le même pour tous (pages en cache périphérique). Dans l'app seulement, pas de zoom de page : Capacitor ne le coupe qu'une fois commencé, l'en-tête et la carte restaient agrandis. Sur le web, le zoom reste libre (accessibilité). */}
-    <script is:inline set:html={`(function(m,d){if(m){d.documentElement.dataset.app=m[1];d.querySelector('meta[name=viewport]').content+=',maximum-scale=1,user-scalable=no'}var s=d.createElement('style');s.dataset.vt=m?'auto':'none';s.textContent='@view-transition{navigation:'+s.dataset.vt+'}';d.head.appendChild(s)})(navigator.userAgent.match(${APP_UA}),document)`} />
+    {/* Mode app : décidé dans le navigateur, avant le premier rendu. Le HTML est le même pour tous (pages en cache périphérique). Dans l'app seulement, pas de zoom de page : Capacitor ne le coupe qu'une fois commencé, l'en-tête et la carte restaient agrandis. Sur le web, le zoom reste libre (accessibilité). */}
+    {/* Pas de View Transitions natives : elles figent la page le temps d'une photo de l'écran, et buguaient dans Safari iPhone. Le routeur anime lui-même l'écran qui arrive, sans rien bloquer. */}
+    <script is:inline set:html={`(function(m,d){d.startViewTransition=undefined;if(m){d.documentElement.dataset.app=m[1];d.querySelector('meta[name=viewport]').content+=',maximum-scale=1,user-scalable=no'}})(navigator.userAgent.match(${APP_UA}),document)`} />
+    {/* Le routeur garde les écrans en mémoire pour ce compte et cette version du site ; l'un ou l'autre change, et la page se recharge entière. */}
+    <meta name="wc-me" content={user?.id.slice(0, 8) ?? ''} />
+    <meta name="wc-build" content={__WC_BUILD__} />
+    <ClientRouter fallback="swap" />
     <script>
+      import '../scripts/router';
       import { initNative } from '../scripts/native';
       import { mountSheetExit } from '../scripts/sheet-exit';
-      import { prepareTabs } from '../scripts/tab-ahead';
       initNative();
       mountSheetExit();
-      prepareTabs();
     </script>
     {/* Apparition des photos (styles/img-load.css) : avant toute image. data-ld = x échec, 0 déjà en cache (pas de fondu), 1 fondu. */}
     <script is:inline>(function(d){d.documentElement.classList.add('img-fx');function m(e){var t=e.target,r;if(t.tagName!=='IMG')return;r=performance.getEntriesByName(t.currentSrc).pop();t.dataset.ld=e.type==='error'?'x':r&&r.duration<40?'0':'1'}d.addEventListener('load',m,true);d.addEventListener('error',m,true)})(document)</script>
@@ -78,19 +83,6 @@ const og = ogImage ?? { src: '/brand/og-default.png', alt: OG_ALT.default, width
     {og.height && <meta property="og:image:height" content={String(og.height)} />}
     <meta property="og:image:alt" content={og.alt} />
     <meta name="twitter:card" content="summary_large_image" />
-    <script type="speculationrules" set:html={JSON.stringify({
-      prerender: [{
-        where: { and: [
-          { href_matches: '/*' },
-          { not: { href_matches: '/api/*' } },
-          { not: { href_matches: '/media/*' } },
-          // Ouvrir le passeport attribue les stickers mérités et les annonce une seule fois : jamais dans une page prérendue puis jetée.
-          { not: { href_matches: '/*/passport/' } },
-          { not: { selector_matches: '[download], [rel~=nofollow], [data-no-prerender]' } },
-        ] },
-        eagerness: 'moderate',
-      }],
-    })} />
     {jsonLd.map((d) => <script type="application/ld+json" set:html={JSON.stringify(d).replace(/</g, '\\u003c')} />)}
   </head>
   <body>
@@ -119,6 +111,7 @@ const og = ogImage ?? { src: '/brand/og-default.png', alt: OG_ALT.default, width
       )}
       </div>
     </header>
+    <p class="net" data-net role="status"></p>
     <main id="contenu">
       <slot />
     </main>
@@ -128,56 +121,64 @@ const og = ogImage ?? { src: '/brand/og-default.png', alt: OG_ALT.default, width
     {user && <StickerReveal lang={lang} />}
     {user && <SecretReveal lang={lang} unseen={secretsUnseen} />}
     <script>
-      // Mascottes animées (kit motion) : un contrôleur par page, détruit au départ, remonté au retour depuis le bfcache.
+      // Mascottes animées (kit motion) : un seul contrôleur, qui découvre celles du nouvel écran et oublie les autres. Détruit au départ, remonté au retour depuis le bfcache.
       import { mountPageMotion } from '../scripts/page-motion';
       let motion = mountPageMotion();
+      document.addEventListener('astro:after-swap', () => motion.refresh());
       addEventListener('pagehide', () => motion.destroy());
       addEventListener('pageshow', (e) => { if (e.persisted) motion = mountPageMotion(); });
     </script>
     <template id="heart-tpl"><span class="swap"><Icon name="heart" size={20} class="off" /><Icon name="heart-filled" size={20} class="on" /></span></template>
     <script>
-      // Likes sans compte : un seul GET pour tous les compteurs de la page, puis interrupteur optimiste.
-      const slots = [...document.querySelectorAll<HTMLElement>('[data-like-slot][data-cafe-id]')];
+      // Likes sans compte : un seul GET pour les cafés d'un écran qu'on ne connaît pas encore, puis interrupteur optimiste.
+      // Un compteur vaut pour tous les écrans : aimé sur la fiche, le café l'est aussi dans la liste qu'on retrouve.
+      import { mount } from '../scripts/screen';
       const heart = document.querySelector<HTMLTemplateElement>('#heart-tpl')!.innerHTML;
-      const render = (slot: HTMLElement, liked: boolean, n: number) => {
+      type Like = { liked: boolean; n: number; at: number };
+      const likes = new Map<string, Like>();
+      const slotsOf = (id?: string) => [...document.querySelectorAll<HTMLElement>('[data-like-slot][data-cafe-id]')].filter((s) => !id || s.dataset.cafeId === id);
+      const render = (slot: HTMLElement) => {
+        const like = likes.get(slot.dataset.cafeId!);
+        if (!like) return;
+        const { liked, n } = like;
+        if (!slot.firstElementChild) slot.innerHTML = `<button type="button" class="like-btn">${heart}<span data-n></span><span class="burst" aria-hidden="true">${'<i></i>'.repeat(6)}</span></button>`;
         const b = slot.querySelector('button')!;
         b.setAttribute('aria-pressed', String(liked));
         b.querySelector('[data-n]')!.textContent = String(n);
         b.setAttribute('aria-label', liked ? `Retirer mon like de ${slot.dataset.cafeName ?? 'ce café'} (${n} j'aime)` : `Aimer ${slot.dataset.cafeName ?? 'ce café'} (${n} j'aime)`);
       };
-      if (slots.length) {
-        const ids = [...new Set(slots.map((s) => s.dataset.cafeId!))];
-        fetch(`/api/likes/?ids=${ids.map(encodeURIComponent).join(',')}`, { headers: { accept: 'application/json' } })
-          .then((r) => (r.ok ? (r.json() as Promise<{ counts: Record<string, number>; liked: string[] }>) : null))
-          .then((data) => {
-            if (!data) return;
-            for (const slot of slots) {
-              const id = slot.dataset.cafeId!;
-              slot.innerHTML = `<button type="button" class="like-btn">${heart}<span data-n></span><span class="burst" aria-hidden="true">${'<i></i>'.repeat(6)}</span></button>`;
-              render(slot, data.liked.includes(id), data.counts[id] ?? 0);
-              slot.querySelector('button')!.addEventListener('click', async (e) => {
-                e.preventDefault();
-                const b = e.currentTarget as HTMLButtonElement;
-                const was = b.getAttribute('aria-pressed') === 'true';
-                const n = Number(b.querySelector('[data-n]')!.textContent);
-                const same = slots.filter((s) => s.dataset.cafeId === id); // un café peut apparaître deux fois
-                for (const s of same) render(s, !was, n + (was ? -1 : 1));
-                if (!was) { b.classList.remove('pop'); void b.offsetWidth; b.classList.add('pop'); }
-                // Réponse optimiste : l'état est déjà affiché, le serveur ne fait que confirmer ou corriger.
-                const body = new FormData();
-                body.set('cafeId', id);
-                const res = await fetch('/api/likes/', { method: 'POST', body, headers: { accept: 'application/json' } }).catch(() => null);
-                const r = res?.ok ? ((await res.json()) as { liked: boolean; count: number }) : { liked: was, count: n };
-                for (const s of same) render(s, r.liked, r.count);
-              });
-            }
-          })
-          .catch(() => {});
-      }
+      const loadLikes = async () => {
+        const slots = slotsOf();
+        slots.forEach(render);
+        const ids = [...new Set(slots.map((s) => s.dataset.cafeId!))].filter((id) => !(Date.now() - (likes.get(id)?.at ?? 0) < 300_000));
+        if (!ids.length) return;
+        const r = await fetch(`/api/likes/?ids=${ids.map(encodeURIComponent).join(',')}`, { headers: { accept: 'application/json' } }).catch(() => null);
+        if (!r?.ok) return;
+        const data = (await r.json()) as { counts: Record<string, number>; liked: string[] };
+        for (const id of ids) likes.set(id, { liked: data.liked.includes(id), n: data.counts[id] ?? 0, at: Date.now() });
+        slotsOf().forEach(render);
+      };
+      loadLikes();
+      document.addEventListener('astro:after-swap', loadLikes);
+      document.addEventListener('click', async (e) => {
+        const b = (e.target as Element).closest<HTMLButtonElement>('[data-like-slot] .like-btn');
+        if (!b) return;
+        e.preventDefault();
+        const id = b.closest<HTMLElement>('[data-like-slot]')!.dataset.cafeId!, was = likes.get(id)!;
+        const set = (like: Like) => { likes.set(id, like); slotsOf(id).forEach(render); }; // un café peut apparaître deux fois
+        set({ liked: !was.liked, n: was.n + (was.liked ? -1 : 1), at: Date.now() });
+        if (!was.liked) { b.classList.remove('pop'); void b.offsetWidth; b.classList.add('pop'); }
+        // Réponse optimiste : l'état est déjà affiché, le serveur ne fait que confirmer ou corriger.
+        const body = new FormData();
+        body.set('cafeId', id);
+        const res = await fetch('/api/likes/', { method: 'POST', body, headers: { accept: 'application/json' } }).catch(() => null);
+        const r = res?.ok ? ((await res.json()) as { liked: boolean; count: number }) : { liked: was.liked, count: was.n };
+        set({ liked: r.liked, n: r.count, at: Date.now() });
+      }, true); // avant le routeur
 
       // Bout de carrousel : on tire, la bande résiste puis revient en place (élastique amorti).
       const still = matchMedia('(prefers-reduced-motion: reduce)');
-      for (const el of document.querySelectorAll<HTMLElement>('[data-elastic]')) {
+      mount('[data-elastic]', (el) => {
         let x0 = 0, y0 = 0, pull = 0, axis: 'x' | 'y' | null = null;
         el.addEventListener('touchstart', (e) => { x0 = e.touches[0].clientX; y0 = e.touches[0].clientY; pull = 0; axis = null; }, { passive: true });
         el.addEventListener('touchmove', (e) => {
@@ -196,7 +197,7 @@ const og = ogImage ?? { src: '/brand/og-default.png', alt: OG_ALT.default, width
           el.animate([{ translate: `${pull}px 0` }, { translate: '0 0' }], { duration: 450, easing: 'cubic-bezier(0.2, 0, 0, 1)' });
           pull = 0;
         });
-      }
+      });
     </script>
   </body>
 </html>
@@ -211,10 +212,10 @@ const og = ogImage ?? { src: '/brand/og-default.png', alt: OG_ALT.default, width
     background: var(--ink); color: var(--paper); padding: var(--s-3) var(--s-4); font-weight: 600;
   }
   .skip:focus { top: var(--s-4); }
-  .site-header { border-bottom: var(--rule); view-transition-name: site-header; }
+  .site-header { border-bottom: var(--rule); }
   /* Contenu de l'en-tête aligné sur le conteneur des pages (mêmes gouttières, même largeur max). */
   .hdr { display: flex; align-items: center; gap: var(--s-3); width: min(100% - 2 * var(--gutter), var(--page-max)); margin-inline: auto; }
-  /* En-tête collant à toutes les tailles (sticky, pas fixed : les View Transitions restent intactes).
+  /* En-tête collant à toutes les tailles (sticky, pas fixed).
      Il remonte de 12 px puis s'accroche : 52 px au repos, 40 px au défilement, sans rien décaler dessous.
      Le contenu redescend de 6 px pour rester centré et le logo rétrécit, au rythme du défilement. */
   .site-header { position: sticky; top: 0; z-index: 45; background: var(--paper); }
@@ -226,6 +227,11 @@ const og = ogImage ?? { src: '/brand/og-default.png', alt: OG_ALT.default, width
     }
   }
   @media (prefers-reduced-motion: reduce) { .site-header { top: 0; } }
+  /* Écran qui se fait attendre (réseau lent) : un trait Tomate avance sous l'en-tête, posé par le routeur après 350 ms. */
+  :global(html[data-loading]) .site-header::after { content: ''; position: absolute; inset: auto 0 -2px 0; height: 3px; background: var(--tomate); transform-origin: 0 50%; animation: load-line 8s cubic-bezier(.1, .7, .2, 1) both; }
+  @keyframes load-line { from { transform: scaleX(.08); } to { transform: scaleX(.94); } }
+  .net { position: fixed; z-index: 60; left: 12px; right: 12px; bottom: calc(var(--tabbar-h) + 28px + env(safe-area-inset-bottom)); margin: 0 auto; width: fit-content; max-width: 26rem; padding: var(--s-3) var(--s-4); border: var(--rule); background: var(--miel); color: var(--ink); font: 700 var(--fs-sm)/1.3 var(--font-ui); }
+  .net:empty { padding: 0; border: 0; }
   @keyframes hdr-shift { to { translate: 0 6px; } }
   @keyframes hdr-logo { to { scale: .8; } }
   .home { display: inline-flex; align-items: center; min-width: var(--tap); min-height: 52px; margin-right: auto; }

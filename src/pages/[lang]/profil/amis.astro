@@ -164,29 +164,32 @@ const who = (r: { handle: string | null; linked: boolean }) => r.handle ?? 'Memb
 </Base>
 
 <script>
+  import { mount } from '../../../scripts/screen';
   // Le message ne revient pas au rechargement.
+  mount('main', (main) => {
   if (new URLSearchParams(location.search).has('ami')) history.replaceState(history.state, '', location.pathname);
 
   // « Ajoute-moi » : partage natif quand il existe (même geste que « ville complétée ») ; sinon le lien reste là, à copier.
-  const share = document.querySelector<HTMLButtonElement>('[data-share]');
-  const url = document.querySelector<HTMLAnchorElement>('[data-share-url]');
+  const share = main.querySelector<HTMLButtonElement>('[data-share]');
+  const url = main.querySelector<HTMLAnchorElement>('[data-share-url]');
   if (share && url && 'share' in navigator) {
     share.hidden = false;
     share.addEventListener('click', () => navigator.share({ title: "Ajoute-moi sur Where's Coffee?", text: "Ajoute-moi sur Where's Coffee?", url: url.href }).catch(() => {}));
   }
+  });
 
   // Sortie d'une ligne (acceptée, refusée, annulée, ami retiré) : le papier est repris par le haut, l'inverse de son arrivée, puis le formulaire part.
   document.addEventListener('submit', (e) => {
     const form = e.target as HTMLFormElement;
     const row = form.closest<HTMLElement>('[data-row]');
     const by = e.submitter as HTMLButtonElement | null;
-    if (!row || !by || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    if (!row || !by || 'out' in row.dataset || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
     e.preventDefault();
-    // form.submit() n'envoie pas le bouton cliqué : son action part dans un champ caché.
-    form.appendChild(Object.assign(document.createElement('input'), { type: 'hidden', name: by.name, value: by.value }));
-    const go = () => form.submit();
+    e.stopPropagation(); // le routeur attend le second envoi
+    row.dataset.out = '';
+    const go = () => form.requestSubmit(by);
     row.animate({ clipPath: ['inset(0)', 'inset(0 0 100% 0)'], translate: ['0 0', '0 -10px'] }, { duration: 220, easing: 'ease-in', fill: 'forwards' }).finished.then(go, go);
-  });
+  }, true);
 </script>
 
 <style>
