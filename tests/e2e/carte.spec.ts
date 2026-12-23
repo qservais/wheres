@@ -129,3 +129,41 @@ test('desktop : panneau liste à gauche (380–420 px), carte à droite', async 
   await page.getByRole('combobox', { name: 'Chercher un café, une rue ou un quartier' }).fill('matcha');
   await expect.poll(() => page.locator('[data-ribbon] > li:not([hidden])').count()).toBeLessThan(37);
 });
+
+test('fiche flottante : pas de pastille d’état pour un invité, « Y aller » sur une ligne, aucun arrondi, filets de 1 px, crédits en cible de 44 px', async ({ page }) => {
+  for (const width of [320, 390]) {
+    await page.setViewportSize({ width, height: 700 });
+    await ready(page);
+    await expect(page.locator('.cc .st')).toHaveCount(0);
+    const card = page.locator('[data-ribbon] > li:not([hidden]) .cc').first();
+    expect((await card.locator('.go-there-btn').boundingBox())!.height).toBe(44); // une seule ligne
+    for (const sel of ['.cc', '.cc .ph', '.cc .go-there-btn', '.near', '.maplibregl-ctrl-attrib-button']) await expect(page.locator(sel).first()).toHaveCSS('border-radius', '0px');
+    for (const sel of ['.cc', '.cc .go-there-btn', '.near']) await expect(page.locator(sel).first()).toHaveCSS('border-top-width', '1px');
+    const credits = (await page.locator('.maplibregl-ctrl-attrib-button').boundingBox())!;
+    expect(Math.min(credits.width, credits.height)).toBeGreaterThanOrEqual(44);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+  }
+});
+
+test('un café passé sous la fiche compte comme hors de la vue : « Voir tous les résultats » les remet tous entre les boutons et la fiche', async ({ page }) => {
+  await ready(page);
+  const fit = page.getByRole('button', { name: 'Voir tous les résultats' });
+  // Position écran de chaque café, et bornes de la zone libre (sous la rangée des boutons, au-dessus du ruban).
+  const covered = () => page.evaluate(() => {
+    const m = (window as unknown as { __carte: import('maplibre-gl').Map }).__carte;
+    const map = m.getContainer().getBoundingClientRect(), bottom = document.querySelector('[data-ribbon]')!.getBoundingClientRect().top - map.top, top = document.querySelector('.near')!.getBoundingClientRect().bottom - map.top;
+    const ys = [...document.querySelectorAll<HTMLElement>('[data-ribbon] > li:not([hidden])')].map((li) => m.project([Number(li.dataset.lon), Number(li.dataset.lat)]).y);
+    return { n: ys.filter((y) => y < top || y > bottom).length, lowest: Math.max(...ys), bottom };
+  });
+  if (await fit.isVisible()) await fit.click();
+  await expect(fit).toBeHidden();
+  const all = await covered();
+  expect(all.n).toBe(0);
+  // La carte glisse vers le bas : le café le plus au sud passe sous la fiche, tous restent sur l'écran.
+  await page.evaluate((d) => (window as unknown as { __carte: import('maplibre-gl').Map }).__carte.panBy([0, -d], { duration: 0 }), all.bottom - all.lowest + 30);
+  await expect(fit).toBeVisible();
+  expect((await covered()).n).toBeGreaterThan(0);
+  await fit.click();
+  await expect(fit).toBeHidden();
+  expect((await covered()).n).toBe(0);
+});
