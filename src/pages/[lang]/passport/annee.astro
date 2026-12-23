@@ -210,7 +210,8 @@ const shareText = `Mon année ${y.year} en cafés : ${figures.slice(0, 3).map((r
   .count { left: var(--gutter); }
 
   .mid { display: grid; align-content: center; gap: var(--s-5); width: min(100%, 26rem); margin-inline: auto; min-width: 0; }
-  .t { color: var(--on); font-size: clamp(2rem, 1.1rem + 4.6vw, 3rem); }
+  /* Marge intérieure en haut : le masque d'apparition (clip-path) s'arrête au bord de la boîte et rognait les accents des capitales. */
+  .t { color: var(--on); font-size: clamp(2rem, 1.1rem + 4.6vw, 3rem); padding-top: .25em; margin-top: -.25em; }
   .stage { position: relative; padding-top: 80px; }
   /* Mascotte du kit sur son disque (comme l'explorateur de l'intro) : à cheval sur le coin du papier. */
   .disc { position: absolute; z-index: 1; top: 0; right: var(--s-2); width: 112px; aspect-ratio: 1; display: grid; place-items: center; border-radius: 50%; background: var(--disc); rotate: 6deg; }
