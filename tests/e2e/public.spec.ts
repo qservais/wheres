@@ -41,6 +41,21 @@ test.describe('pages publiques', () => {
     for (const sel of ['.btn-cta', '.hero-art img']) await expect(hero.locator(sel).first()).toBeInViewport({ ratio: 1 });
   });
 
+  test('accueil : titre, envies et noms de café gardent l’interligne commun (1.12), l’accent d’une deuxième ligne ne touche plus la première', async ({ page }) => {
+    await page.goto('/fr/');
+    for (const sel of ['.hero h1', '.envies a > span:first-child', '.card .name']) {
+      expect(await page.locator(sel).first().evaluate((el) => { const c = getComputedStyle(el); return parseFloat(c.lineHeight) / parseFloat(c.fontSize); }), sel).toBeCloseTo(1.12, 2);
+    }
+    // « CAFÉ PRÉFÉRÉ. » sous « PROCHAIN » : le haut de l'accent (mesuré au canevas) reste à plus de 5 px du pied de la ligne du dessus.
+    const gap = await page.locator('.hero h1').evaluate(async (h) => {
+      await document.fonts.ready;
+      const c = getComputedStyle(h), cv = document.createElement('canvas').getContext('2d')!;
+      cv.font = `${c.fontWeight} ${c.fontSize} ${c.fontFamily}`;
+      return parseFloat(c.lineHeight) - cv.measureText('CAFÉ PRÉFÉRÉ.').actualBoundingBoxAscent;
+    });
+    expect(gap).toBeGreaterThan(5);
+  });
+
   test('accueil : « Comment ça marche », trois étapes aux stickers du kit et le gain du premier tampon', async ({ page }) => {
     await page.goto('/fr/');
     const how = page.locator('.how');

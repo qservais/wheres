@@ -188,7 +188,9 @@ const shownCities = cities.filter((c) => count(c.slug) > 0);
   .h1-mark { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--s-3); margin-top: var(--s-1); }
   .hero-trail { display: none; width: 88px; margin-top: -.75rem; }
   @media (min-width: 64rem) { .hero-trail { display: block; } }
-  .hero h1 { font-size: var(--fs-hero); line-height: 1.02; padding-top: .1em; animation: slam .7s var(--ease-out) both; }
+  /* Interligne de la règle commune (tokens.css) : à 1.02, les accents de « CAFÉ PRÉFÉRÉ. » touchaient « PROCHAIN ». La marge reprend le
+     demi-interligne ajouté au-dessus et au-dessous : seules les lignes s'écartent entre elles. */
+  .hero h1 { font-size: var(--fs-hero); line-height: 1.12; margin-block: -.05em; padding-top: .1em; animation: slam .7s var(--ease-out) both; }
   @keyframes slam { from { clip-path: inset(0 0 100% 0); translate: 0 .4em; } to { clip-path: inset(0 0 -10% 0); } }
   @media (prefers-reduced-motion: reduce) { .hero h1 { animation: none; } }
   .h1-mark :global(.scribble) { width: min(70%, 22rem); height: auto; }
@@ -303,6 +305,8 @@ const shownCities = cities.filter((c) => count(c.slug) > 0);
     font: var(--display-weight) var(--fs-sub)/1 var(--font-display); text-transform: uppercase; color: var(--paper); text-wrap: balance;
     transition: background-color .12s ease, color .12s ease, padding .2s var(--ease-out);
   }
+  /* Même règle : sur deux lignes (« POUR LE CAFÉ / DE SPÉCIALITÉ »), les accents touchaient la ligne du dessus à 1. */
+  .envies a > span:first-child { line-height: 1.12; margin-block: -.06em; }
   .envies a:hover { background: var(--tomate); color: var(--paper); padding-left: calc(var(--gutter) + var(--s-3)); }
   .envies .n { font: 700 var(--fs-sm)/1 var(--font-ui); min-width: 2.5rem; padding: 6px 8px; text-align: center; border: 1px solid currentColor; }
 

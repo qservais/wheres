@@ -77,9 +77,11 @@ const fallback = [...cafe.slug].reduce((n, ch) => n + ch.charCodeAt(0), 0) % 2 ?
 
   .body { display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px; padding: var(--s-3); align-content: start; min-width: 0; }
   .head { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: start; gap: var(--s-2); }
+  /* Interligne de la règle commune (tokens.css) : à 1.05, l'accent d'une deuxième ligne (CONSTANTIN / CAFÉ) touchait la première.
+     La marge reprend le demi-interligne ajouté de chaque côté : un nom sur une ligne ne bouge pas. */
   .name {
-    margin: 0; font-family: var(--font-display); font-weight: var(--display-weight); letter-spacing: var(--display-tracking); text-transform: uppercase;
-    font-size: var(--fs-ml); line-height: 1.05; overflow-wrap: break-word; text-wrap: balance; padding-top: 2px;
+    margin: -.035em 0; font-family: var(--font-display); font-weight: var(--display-weight); letter-spacing: var(--display-tracking); text-transform: uppercase;
+    font-size: var(--fs-ml); line-height: 1.12; overflow-wrap: break-word; text-wrap: balance; padding-top: 2px;
   }
   /* Lien étiré : toute la carte mène à la fiche ; le cœur, frère du lien, reste un bouton indépendant. */
   .hit { color: inherit; text-decoration: none; outline: none; }
