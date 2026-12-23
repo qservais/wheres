@@ -65,39 +65,39 @@ test('sans JS : chaque pastille est un bouton d’envoi, le serveur ramène au t
 test('journal : la boisson du passage se lit, se modifie et s’efface', async ({ page }) => {
   test.skip(!visitId, 'visite de test absente');
   await page.goto(JOURNAL);
-  const row = page.locator(`#v-${visitId} .v-drink`).first();
-  const summary = row.locator('summary');
+  const summary = page.locator(`#v-${visitId} .v-drink`), row = page.locator('#edition');
   await expect(summary).toContainText('Chai');
   expect((await summary.boundingBox())!.height).toBeGreaterThanOrEqual(44);
   await summary.click();
+  await expect(row.locator('[aria-pressed="true"]')).toHaveText('Chai');
   await row.getByRole('button', { name: 'Matcha' }).click();
   await expect(summary).toContainText('Matcha');
   await row.getByRole('button', { name: 'Matcha' }).click();
-  await expect(summary).toContainText('Qu’as-tu pris ?');
+  await expect(summary).toContainText('Ajouter une boisson');
   await page.reload();
-  await expect(summary).toContainText('Qu’as-tu pris ?');
+  await expect(summary).toContainText('Ajouter une boisson');
   expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
 });
 
 test('journal : corriger la date d’un passage noté, date future refusée sans rien changer, puis le supprimer', async ({ page }) => {
   test.skip(!visitId, 'visite de test absente');
   await page.goto(JOURNAL);
-  const row = page.locator(`#v-${visitId}`);
+  const row = page.locator(`#v-${visitId}`), sheet = page.locator('#edition');
   const edit = async (day: string) => {
-    await row.getByText('Modifier', { exact: true }).click();
-    const input = row.getByLabel('Date du passage');
+    await row.getByRole('link', { name: /^Modifier ou supprimer/ }).click();
+    const input = sheet.getByLabel('Date du passage');
     await input.evaluate((el: HTMLInputElement, d) => { el.removeAttribute('max'); el.value = d; }, day);
-    expect(await row.evaluate((li) => li.scrollWidth - li.clientWidth)).toBeLessThanOrEqual(0);
-    await row.getByRole('button', { name: 'Enregistrer' }).click();
+    expect(await sheet.evaluate((li) => li.scrollWidth - li.clientWidth)).toBeLessThanOrEqual(0);
+    await sheet.getByRole('button', { name: 'Enregistrer' }).click();
   };
   await edit('2001-01-03');
   await expect(row.locator('time').first()).toHaveAttribute('datetime', '2001-01-03');
   await edit('2999-01-01');
   await expect(page.getByRole('alert')).toContainText('Date pas changée');
   await expect(row.locator('time').first()).toHaveAttribute('datetime', '2001-01-03');
-  await row.getByText('Modifier', { exact: true }).click();
-  await row.getByText('Supprimer ce passage').click();
-  await row.getByRole('button', { name: 'Supprimer', exact: true }).click();
+  await row.getByRole('link', { name: /^Modifier ou supprimer/ }).click();
+  await sheet.getByText('Supprimer ce passage').click();
+  await sheet.getByRole('button', { name: 'Supprimer', exact: true }).click();
   await expect(page).toHaveURL(JOURNAL);
   await expect(row).toHaveCount(0);
 });

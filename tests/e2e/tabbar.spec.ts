@@ -57,6 +57,27 @@ test.describe('Barre de navigation', () => {
     expect(page.url()).toBe(url);
   });
 
+  test('pilule ↔ grain : un petit geste ne replie rien, remonter rouvre ; la moitié cachée sort du clavier', async ({ page }) => {
+    await page.goto('/fr/explore/');
+    const dock = page.locator('[data-tabbar]'), bean = dock.locator('[data-tabbar-open]');
+    const by = async (dy: number) => { await page.evaluate((d) => scrollBy({ top: d, behavior: 'instant' }), dy); await page.waitForTimeout(120); };
+    await by(300);
+    await expect(dock).toHaveClass(/is-collapsed/);
+    await expect(bean).toHaveAttribute('aria-expanded', 'false');
+    await expect(bean).toHaveAccessibleName('Explorer. Ouvrir la navigation');
+    expect(await dock.locator('.items').evaluate((el: HTMLElement) => el.inert)).toBe(true);
+    for (const d of [-10, -10, -10]) await by(d); // une image qui arrive au même instant n'en avale qu'un
+    await expect(dock).not.toHaveClass(/is-collapsed/);
+    await expect(bean).toHaveAttribute('aria-expanded', 'true');
+    for (const d of [20, -8, 20, -8]) await by(d); // va-et-vient du pouce
+    await expect(dock).not.toHaveClass(/is-collapsed/);
+    // Foyer clavier dans la barre : elle reste ouverte.
+    await page.keyboard.press('Tab');
+    await dock.getByRole('link', { name: 'Carte' }).focus();
+    await by(400);
+    await expect(dock).not.toHaveClass(/is-collapsed/);
+  });
+
   test('Accueil → Explorer : la pastille est sous le nouvel onglet', async ({ page }) => {
     await page.goto('/fr/');
     const nav = page.getByRole('navigation', { name: 'Navigation principale' });

@@ -2,16 +2,19 @@
 // Mon journal : les passages, du plus récent au plus ancien, avec notes et photos privées (titulaire seul), 30 à la fois.
 // Filtres ville / statut / année / café et « Voir plus » : la base filtre et découpe, l'URL porte tout (`n` = passages affichés), donc
 // le retour arrière retrouve la même liste. Le script remplace la liste sans recharger ; sans JS, liens et formulaire GET font pareil.
-// `apres` (curseur) : la tranche suivante seule, lue par le script. ?vue=cafes : « Mes cafés ».
+// `apres` (curseur) : la tranche suivante seule, lue par le script. ?vue=cafes : « Mes cafés », l'album des adresses (&tri=visites).
+// Une seule feuille d'édition pour toute la liste : le script la remplit avec les attributs de la ligne ; sans JS, ?passage=<id> la rend dans la page.
 import { env } from 'cloudflare:workers';
 import Base from '../../../layouts/Base.astro';
 import Icon from '../../../components/Icon.astro';
 import Mascot from '../../../components/Mascot.astro';
 import StatusChip from '../../../components/StatusChip.astro';
+import PassportNav from '../../../components/PassportNav.astro';
 import DrinkPick from '../../../components/DrinkPick.astro';
 import { requireUser } from '../../../auth/guards';
 import { getDb } from '../../../db/client';
 import { DRINKS, JOURNAL_PAGE, journalCafes, journalCount, journalPage } from '../../../domain/collection';
+import { photosFor, photoSrcset, photoUrl } from '../../../domain/cafes';
 import { todayInBrussels } from '../../../domain/secret-stickers';
 import { plural } from '../../../domain/passport';
 import { getStamp } from '../../../lib/visit-stamps';
@@ -33,15 +36,23 @@ const [mine, { visits, next }, total] = await Promise.all([
 ]);
 type Visit = (typeof visits)[number];
 
-const perCafe = new Map(mine.map((c) => [c.cafeId, c]));
 const villes = [...new Map(mine.map((c) => [c.cityId, c.cityName])).entries()].sort((a, b) => a[1].localeCompare(b[1], 'fr'));
 const annees = [...new Set(mine.flatMap((c) => c.years?.split(',') ?? []))].sort().reverse();
+const photos = vue === 'cafes' ? await photosFor(db, mine.map((c) => c.cafeId)) : new Map();
+const tri = sp.get('tri') === 'visites' ? 'visites' : 'recent';
+// Récents d'abord ; un souvenir sans date passe après les dates connues.
+const album = mine.toSorted((a, b) => (tri === 'visites' ? b.n - a.n : 0) || (b.last ?? '').localeCompare(a.last ?? '') || a.cafeName.localeCompare(b.cafeName, 'fr'));
+const edited = visits.find((v) => v.id === sp.get('passage'));
 const cafesList = [...mine].sort((a, b) => a.cafeName.localeCompare(b.cafeName, 'fr'));
-const filtered = Object.values(f).some(Boolean);
+const active = Object.values(f).filter(Boolean).length, filtered = active > 0;
+const STATUTS: Record<string, string> = { confirmed: 'Confirmée sur place', declared: 'Notée', souvenir: 'Souvenir' };
+/** Ce qui est filtré, en clair, sans ouvrir le panneau. */
+const summary = [villes.find(([id]) => id === f.ville || mine.some((c) => c.cityId === id && c.citySlug === f.ville))?.[1], STATUTS[f.statut], f.annee, mine.find((c) => c.cafeId === f.cafe)?.cafeName].filter(Boolean).join(' · ');
 const url = (n: number) => { const q = new URLSearchParams(Object.entries(f).filter(([, v]) => v)); if (n > JOURNAL_PAGE) q.set('n', String(n)); return `${Astro.url.pathname}${q.size ? `?${q}` : ''}`; };
 // Retour des formulaires d'un passage : mêmes filtres, autant de passages affichés, sans le message d'erreur précédent.
 const here = url(size);
 const today = todayInBrussels();
+const dayOf = (v: Visit) => (v.retro === 'unknown' || v.retro === 'month' ? '' : v.visitedOn);
 const dateRefused = sp.get('erreur') === 'date';
 
 const monthLabel = (d: string) => new Date(`${d}T12:00:00Z`).toLocaleDateString('fr-BE', { month: 'long', year: 'numeric', timeZone: 'UTC' });
@@ -59,16 +70,19 @@ const cafeHref = (v: { countrySlug: string; citySlug: string; cafeSlug: string }
 ---
 <Base lang={lang} title={vue === 'cafes' ? 'Mes cafés' : 'Mon journal'} description="Tes passages au café, du plus récent au plus ancien." canonical={new URL(`/${lang}/passport/journal/`, Astro.site).href} noindex>
   <div class="jr" id="journal">
-    <a class="back" href={u('passport/')}><Icon name="arrow-left" size={20} />Passeport</a>
+    <PassportNav lang={lang} current="journal" />
     <h1 class="h h-page" id="historique">{vue === 'cafes' ? 'Mes cafés' : 'Mon journal'}</h1>
     <nav class="seg" aria-label="Vue du journal">
       <a href={u('passport/journal/')} aria-current={vue === 'journal' ? 'page' : undefined}>Passages</a>
       <a href={u('passport/journal/?vue=cafes')} aria-current={vue === 'cafes' ? 'page' : undefined}>Mes cafés</a>
     </nav>
 
-    <div class="acts">
-      <button type="button" class="btn btn-cta" data-scan-open><Icon name="qr" size={20} /><span>Scanner un tampon</span></button>
-      <a class="btn" href={fillHref}><Icon name="plus" size={20} /><span>Ajouter une visite passée</span></a>
+    <div class="tools">
+      {vue === 'journal' && mine.length > 0 && <button type="button" class:list={['tool', { on: filtered }]} popovertarget="jr-filtres" data-jopen><Icon name="sliders" size={18} />Filtres<span class="badge" data-jactive hidden={!filtered}>{active}</span></button>}
+      {vue === 'cafes' && mine.length > 1 && (
+        <a class="tool" href={u(`passport/journal/?vue=cafes${tri === 'recent' ? '&tri=visites' : ''}`)} aria-label={`Trier : ${tri === 'recent' ? 'les plus visités' : 'les plus récents'}`}><Icon name="sort" size={18} />{tri === 'recent' ? 'Récents' : 'Plus visités'}</a>
+      )}
+      <a class="tool" href={fillHref} aria-label="Ajouter une visite passée"><Icon name="plus" size={18} />Ajouter</a>
     </div>
 
     {dateRefused && <p class="refused" role="alert"><Icon name="error" size={20} />Date pas changée : elle est dans le futur, ou tu as déjà un passage ce jour-là dans ce café.</p>}
@@ -79,19 +93,32 @@ const cafeHref = (v: { countrySlug: string; citySlug: string; cafeSlug: string }
         <a class="go" href={u('explore/')}>Explorer les cafés<Icon name="arrow-right" size={20} /></a>
       </div>
     ) : vue === 'cafes' ? (
-      <ul class="cafes" role="list">
-        {cafesList.toSorted((a, b) => b.n - a.n).map((c) => (
-          <li>
-            <a class="v-name" href={cafeHref(c)}>{c.cafeName}</a>
-            <span class="v-meta">{c.cityName}</span>
-            <span class="count">{plural(c.n, 'passage ici', 'passages ici')}{c.last && <> · dernier le <time datetime={c.last}>{dayLabel(c.last)}</time></>}</span>
-            <a class="go small" href={u(`passport/journal/?cafe=${encodeURIComponent(c.cafeId)}`)}>Voir les passages<Icon name="arrow-right" size={18} /></a>
-          </li>
-        ))}
+      <p class="count-line">{plural(mine.length, 'café découvert', 'cafés découverts')} · {plural(mine.reduce((n, c) => n + c.n, 0), 'passage', 'passages')}</p>
+      <ul class="album" role="list">
+        {album.map((c) => {
+          const photo = photos.get(c.cafeId)?.[0];
+          return (
+            <li>
+              <span class="a-photo">
+                {photo ? <img src={photoUrl(photo, 320)} srcset={photoSrcset(photo)} sizes="112px" alt="" width="112" height="140" loading="lazy" decoding="async" />
+                  : <img class="none" src="/brand/fallback/cafe-crema.svg" alt="" width="112" height="140" loading="lazy" decoding="async" />}
+              </span>
+              <div class="a-body">
+                <a class="v-name hit" href={cafeHref(c)}>{c.cafeName}</a>
+                <span class="v-meta">{c.quartier ? `${c.quartier}, ${c.cityName}` : c.cityName}</span>
+                <StatusChip status={c.onSite ? 'confirmed' : c.noted ? 'declared' : 'souvenir'} />
+                {c.last && <span class="v-meta">Dernier passage le <time datetime={c.last}>{dayLabel(c.last)}</time></span>}
+                {c.cafeStatus === 'closed' && <span class="v-meta">Café fermé</span>}
+                <a class="go small" href={u(`passport/journal/?cafe=${encodeURIComponent(c.cafeId)}`)}>{c.n > 1 ? `Voir les ${c.n} passages` : 'Voir le passage'}<span class="visually-hidden"> chez {c.cafeName}</span><Icon name="arrow-right" size={18} /></a>
+              </div>
+            </li>
+          );
+        })}
       </ul>
     ) : (
       <>
-        <form class="filters" method="get" aria-label="Filtrer le journal" data-jfilters>
+        <form class="filters" id="jr-filtres" popover method="get" role="dialog" aria-label="Filtrer le journal" data-jfilters>
+          <p class="sheet-t">Filtres</p>
           <div class="f-grid">
             <label class:list={['f', { on: f.ville }]}><span>Ville</span><select name="ville"><option value="">Toutes</option>{villes.map(([s, n]) => <option value={s} selected={f.ville === s || mine.some((c) => c.cityId === s && c.citySlug === f.ville)}>{n}</option>)}</select></label>
             <label class:list={['f', { on: f.statut }]}><span>Statut</span><select name="statut">
@@ -104,11 +131,13 @@ const cafeHref = (v: { countrySlug: string; citySlug: string; cafeSlug: string }
             <label class:list={['f', { on: f.cafe }]}><span>Café</span><select name="cafe"><option value="">Tous</option>{cafesList.map((v) => <option value={v.cafeId} selected={f.cafe === v.cafeId}>{v.cafeName}</option>)}</select></label>
           </div>
           <div class="f-acts">
-            <p class="count-line" role="status" data-jcount>{plural(total, 'passage', 'passages')}{filtered ? ' avec ces filtres' : ''}</p>
-            <button type="submit" class="btn btn-ink" data-jsubmit>Filtrer</button>
-            <a class="clear" href={u('passport/journal/')} data-jclear hidden={!filtered}>Tout effacer</a>
+            <button type="submit" class="btn btn-ink" data-jsubmit>Voir les passages</button>
           </div>
         </form>
+        <div class="found">
+          <p class="count-line" role="status" data-jcount>{plural(total, 'passage', 'passages')}{summary && ` · ${summary}`}</p>
+          <a class="clear" href={u('passport/journal/')} data-jclear hidden={!filtered}>Tout effacer</a>
+        </div>
         <p class="quiet" data-jempty hidden={total > 0}>Aucun passage avec ces filtres.</p>
         <div class="months" data-jlist>
         {journal.map((g) => (
@@ -117,48 +146,21 @@ const cafeHref = (v: { countrySlug: string; citySlug: string; cafeSlug: string }
             <ol class="visits">
               {g.visits.map((v) => {
                 const st = getStamp({ cafeId: v.cafeId, visitId: v.id, localDate: v.retro === 'unknown' ? null : v.visitedOn, precision: v.retro === 'month' ? 'month' : 'day' });
-                const pc = perCafe.get(v.cafeId)!;
+                const editHref = `${here}${here.includes('?') ? '&' : '?'}passage=${v.id}#edition`;
                 return (
-                  <li id={`v-${v.id}`}>
+                  <li id={`v-${v.id}`} data-visit={v.id} data-name={v.cafeName} data-when={v.retro === 'unknown' ? 'Souvenir sans date' : v.retro === 'month' ? monthLabel(v.visitedOn) : dayLabel(v.visitedOn)} data-day={dayOf(v)} data-drink={v.drink ?? ''} data-locked={v.confirmation === 'confirmed' ? '' : undefined}>
                     <div class="vstamp" style={`--tilt:${st.tilt}deg`}>
                       <img src={st.src} alt="" width="360" height="212" loading="lazy" decoding="async" />
                       {st.dateTime ? <time class="visually-hidden" datetime={st.dateTime}>{st.label}</time> : <span class="visually-hidden">{st.label}</span>}
                     </div>
                     <div class="v-body">
                       <a class="v-name" href={cafeHref(v)}>{v.cafeName}</a>
-                      <span class="v-meta">{v.cityName}</span>
-                      <span><StatusChip status={v.retro ? 'souvenir' : v.confirmation} /></span>
-                      {pc.n > 1 && <span class="count">{plural(pc.n, 'passage ici', 'passages ici')}{pc.last && <> · dernier le <time datetime={pc.last}>{dayLabel(pc.last)}</time></>}</span>}
-                      <details class="v-drink">
-                        <summary><Icon name="mug" size={18} /><span data-drink-label="Qu’as-tu pris ?">{v.drink ? DRINKS[v.drink] : 'Qu’as-tu pris ?'}</span><span class="visually-hidden">, modifier</span></summary>
-                        <DrinkPick visitId={v.id} drink={v.drink} next={`${here}#v-${v.id}`} legend={false} />
-                      </details>
-                      <details class="v-drink">
-                        <summary><Icon name="edit" size={18} /><span>Modifier</span><span class="visually-hidden"> le passage chez {v.cafeName}</span></summary>
-                        <div class="v-edit">
-                          {v.confirmation === 'confirmed' ? <p class="hint">Passage confirmé sur place : sa date ne change pas.</p> : (
-                            <form method="post" action={`/api/visits/${v.id}/date/`}>
-                              <input type="hidden" name="next" value={`${here}#v-${v.id}`} />
-                              <label for={`d-${v.id}`}>Date du passage</label>
-                              <div class="v-date">
-                                <input id={`d-${v.id}`} type="date" name="visitedOn" value={v.retro === 'unknown' || v.retro === 'month' ? undefined : v.visitedOn} min="2000-01-01" max={today} required />
-                                <button type="submit" class="btn btn-ink">Enregistrer</button>
-                              </div>
-                            </form>
-                          )}
-                          <details class="v-del">
-                            <summary><Icon name="trash" size={18} />Supprimer ce passage</summary>
-                            <form method="post" action={`/api/visits/${v.id}/delete/`}>
-                              <input type="hidden" name="next" value={here} />
-                              <p class="hint">Son tampon, sa note, sa photo et ses woffees partent avec. Pas de retour en arrière.</p>
-                              <button type="submit" class="btn btn-danger">Supprimer</button>
-                            </form>
-                          </details>
-                        </div>
-                      </details>
+                      <span class="v-line"><span class="v-meta">{v.cityName}</span><StatusChip status={v.retro ? 'souvenir' : v.confirmation} /></span>
+                      <a class="v-drink" href={editHref} rel="nofollow" data-edit><Icon name="mug" size={18} /><span data-drink-label>{v.drink ? DRINKS[v.drink] : 'Ajouter une boisson'}</span></a>
                       {v.notePrivate && <p class="note"><span class="visually-hidden">Ta note privée : </span>{v.notePrivate}</p>}
-                      {v.photoR2Key && <a class="photo" href={`/api/visits/${v.id}/photo/`}><img src={`/api/visits/${v.id}/photo/`} alt={`Ta photo chez ${v.cafeName}`} loading="lazy" width="96" height="96" /></a>}
+                      {v.photoR2Key && <a class="photo" href={`/api/visits/${v.id}/photo/`}><img src={`/api/visits/${v.id}/photo/`} alt={`Ta photo chez ${v.cafeName}`} loading="lazy" width="72" height="72" /></a>}
                     </div>
+                    <a class="v-more" href={editHref} rel="nofollow" data-edit aria-label={`Modifier ou supprimer le passage chez ${v.cafeName}`}><span aria-hidden="true"></span></a>
                   </li>
                 );
               })}
@@ -169,6 +171,29 @@ const cafeHref = (v: { countrySlug: string; citySlug: string; cafeSlug: string }
         {/* Sans JS : la même page, plus longue, à partir du premier passage ajouté. */}
         {next && <a class="btn more" href={`${url(size + JOURNAL_PAGE)}#v-${visits.at(-1)!.id}`} data-jmore={next}>Voir plus</a>}
         <p class="visually-hidden" role="status" data-jstatus></p>
+        <dialog class="edit" id="edition" aria-labelledby="edit-t" data-jedit open={!!edited}>
+          <form method="dialog" class="edit-x"><button aria-label="Fermer"><Icon name="close" size={24} /></button></form>
+          <p class="sheet-t" id="edit-t" data-e-name>{edited?.cafeName}</p>
+          <p class="hint" data-e-when>{edited && (edited.retro === 'unknown' ? 'Souvenir sans date' : dayLabel(edited.visitedOn))}</p>
+          <DrinkPick visitId={edited?.id ?? '_'} drink={edited?.drink ?? null} next={`${here}#v-${edited?.id}`} />
+          <p class="hint" data-e-locked hidden={edited?.confirmation !== 'confirmed'}>Passage confirmé sur place : sa date ne change pas.</p>
+          <form class="e-date" method="post" action={`/api/visits/${edited?.id ?? '_'}/date/`} hidden={edited?.confirmation === 'confirmed'}>
+            <input type="hidden" name="next" value={`${here}#v-${edited?.id}`} />
+            <label for="e-day">Date du passage</label>
+            <div class="v-date">
+              <input id="e-day" type="date" name="visitedOn" value={edited && dayOf(edited)} min="2000-01-01" max={today} required />
+              <button type="submit" class="btn btn-ink">Enregistrer</button>
+            </div>
+          </form>
+          <details class="v-del">
+            <summary><Icon name="trash" size={18} />Supprimer ce passage</summary>
+            <form method="post" action={`/api/visits/${edited?.id ?? '_'}/delete/`}>
+              <input type="hidden" name="next" value={here} />
+              <p class="hint">Son tampon, sa note, sa photo et ses woffees partent avec. Pas de retour en arrière.</p>
+              <button type="submit" class="btn btn-danger">Supprimer</button>
+            </form>
+          </details>
+        </dialog>
       </>
     )}
   </div>
@@ -186,7 +211,6 @@ const cafeHref = (v: { countrySlug: string; citySlug: string; cafeSlug: string }
     /** Mêmes méthodes, au type du navigateur (les types Workers du projet leur en donnent un autre). */
     const dom = (e: HTMLElement) => e as unknown as Record<'after' | 'append' | 'replaceChildren', (...nodes: Node[]) => void>;
     const at = <T extends HTMLElement>(doc: Document | HTMLElement, k: string) => doc.querySelector<T>(`[data-${k}]`);
-    form.querySelector<HTMLElement>('[data-jsubmit]')!.hidden = true;
     const read = async (url: URL) => {
       const res = await fetch(url, { headers: { accept: 'text/html' } }).catch(() => null);
       return res?.ok && !res.redirected ? new DOMParser().parseFromString(await res.text(), 'text/html') : null;
@@ -206,12 +230,40 @@ const cafeHref = (v: { countrySlug: string; citySlug: string; cafeSlug: string }
       dom(at(root, 'jlist')!).replaceChildren(...document.adoptNode(at(doc, 'jlist')!).childNodes);
       setMore(doc);
       at(root, 'jcount')!.textContent = at(doc, 'jcount')!.textContent;
-      for (const k of ['jempty', 'jclear']) at(root, k)!.hidden = at(doc, k)!.hidden;
+      for (const k of ['jempty', 'jclear', 'jactive']) at(root, k)!.hidden = at(doc, k)!.hidden;
+      at(root, 'jactive')!.textContent = at(doc, 'jactive')!.textContent;
+      at(root, 'jopen')!.classList.toggle('on', !at(doc, 'jactive')!.hidden);
       history.replaceState(history.state, '', url);
     };
     form.addEventListener('change', apply);
-    form.addEventListener('submit', (e) => { e.preventDefault(); apply(); });
-    at(form, 'jclear')!.addEventListener('click', (e) => { e.preventDefault(); KEYS.forEach((k) => (sel(k).value = '')); apply(); sel('ville').focus(); });
+    form.addEventListener('submit', (e) => { e.preventDefault(); form.hidePopover(); }); // chaque choix a déjà filtré la liste
+    at(root, 'jclear')!.addEventListener('click', (e) => { e.preventDefault(); KEYS.forEach((k) => (sel(k).value = '')); apply(); at(root, 'jopen')!.focus(); });
+    // La feuille d'édition prend l'identité du passage touché ; les réponses du serveur, elles, reviennent à la ligne (drink.ts, ou la page relue).
+    const edit = document.querySelector('[data-jedit]') as unknown as HTMLElement & { open: boolean; showModal(): void; close(): void };
+    root.addEventListener('click', (e) => {
+      const row = (e.target as HTMLElement).closest('[data-edit]')?.closest<HTMLElement>('[data-visit]');
+      if (!row) return;
+      e.preventDefault();
+      const { visit, name, when, day, drink, locked } = row.dataset, u = new URL(location.href);
+      for (const k of ['erreur', 'passage']) u.searchParams.delete(k); // le message d'avant ne revient pas
+      const here = u.pathname + u.search;
+      const q = <T extends HTMLElement>(s: string) => edit.querySelector<T>(s)!;
+      q('[data-e-name]').textContent = name!;
+      q('[data-e-when]').textContent = when!;
+      for (const f of edit.querySelectorAll<HTMLElement>('form[action]')) {
+        f.setAttribute('action', f.getAttribute('action')!.replace(/visits\/[^/]+/, `visits/${visit}`));
+        f.querySelector('[name=next]')!.setAttribute('value', here + (f.closest('.v-del') ? '' : `#v-${visit}`));
+      }
+      for (const b of edit.querySelectorAll<HTMLElement>('button[name=drink]')) { const on = b.dataset.id === drink; b.setAttribute('aria-pressed', String(on)); b.setAttribute('value', on ? '' : b.dataset.id!); }
+      q('[data-drink-status]').textContent = drink ? 'Touche à nouveau pour effacer.' : '';
+      q('[data-e-locked]').hidden = locked === undefined;
+      q('.e-date').hidden = locked !== undefined;
+      (q('#e-day') as HTMLElement & { value: string }).value = day!;
+      q('.v-del').removeAttribute('open');
+      if (edit.open) edit.close(); // rendue ouverte par le serveur (?passage=)
+      edit.showModal();
+    });
+    edit.addEventListener('click', (e) => { if (e.target === edit) edit.close(); });
     root.addEventListener('click', async (e) => {
       const more = (e.target as HTMLElement).closest<HTMLAnchorElement>('[data-jmore]');
       if (!more || more.getAttribute('aria-disabled')) return;
@@ -244,21 +296,40 @@ const cafeHref = (v: { countrySlug: string; citySlug: string; cafeSlug: string }
 <style>
   .jr { width: min(100% - 2 * var(--s-4), 44rem); margin: 0 auto; padding: var(--s-4) 0 var(--s-7); display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s-4); }
   .h { margin: 0; font: var(--display-weight) clamp(1.625rem, 1.3rem + 1.2vw, 2rem)/1.05 var(--font-display); letter-spacing: var(--display-tracking); text-transform: uppercase; color: var(--ink); }
-  .back, .go { justify-self: start; display: inline-flex; align-items: center; gap: var(--s-2); min-height: var(--tap); font-weight: 700; color: var(--ink); text-decoration: none; }
-  .back:hover, .go:hover { text-decoration: underline; }
+  .go { justify-self: start; display: inline-flex; align-items: center; gap: var(--s-2); min-height: var(--tap); font-weight: 700; color: var(--ink); text-decoration: none; }
+  .go:hover { text-decoration: underline; }
   .go.small { font-size: var(--fs-sm); }
   .seg { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); border: 1px solid var(--ink); background: var(--paper-hi); }
   .seg a { display: grid; place-items: center; min-height: var(--tap); font: 700 var(--fs-sm)/1.15 var(--font-ui); color: var(--ink); text-decoration: none; }
   .seg a + a { border-left: 1px solid var(--ink); }
   .seg a[aria-current] { background: var(--cobalt); color: var(--paper); text-decoration: underline; text-underline-offset: 4px; }
   .seg a:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; position: relative; }
-  .acts { display: grid; gap: var(--s-2); }
-  .acts .btn { min-height: 48px; justify-content: flex-start; gap: var(--s-2); }
-  @media (min-width: 40rem) { .acts { grid-template-columns: 1fr 1fr; } }
-  /* Filtres : selects natifs habillés comme les filtres du site (papier, filet cobalt, chevron dédié), 2 colonnes mobile, 4 desktop. */
-  .filters { display: grid; gap: var(--s-3); }
+  .tools { display: flex; flex-wrap: wrap; gap: var(--s-2); }
+  .tool {
+    display: inline-flex; align-items: center; gap: 6px; min-height: var(--tap); padding: 0 var(--s-3); border: var(--rule); border-radius: 999px; background: var(--paper-hi);
+    color: var(--ink); font: 700 var(--fs-sm)/1 var(--font-ui); text-decoration: none; cursor: pointer; transition: scale .15s var(--ease-out);
+  }
+  .tool:active { scale: .96; }
+  .tool.on { box-shadow: inset 0 0 0 1px var(--ink); }
+  .badge { display: grid; place-items: center; min-width: 20px; height: 20px; border-radius: 999px; background: var(--ink); color: var(--paper-hi); font-size: var(--fs-xs); font-variant-numeric: tabular-nums; }
+  .badge[hidden] { display: none; }
+  /* Feuille du bas sur téléphone, mêmes mesures que les autres ; sous son bouton sur ordinateur. Selects natifs habillés comme les filtres du site. */
+  .filters, .edit {
+    position: fixed; inset: auto 0 0 0; margin: 0 auto; width: min(100%, 34rem); max-width: none; max-height: 88dvh; box-sizing: border-box; overflow-y: auto; overscroll-behavior: contain;
+    padding: var(--s-4) var(--s-4) calc(var(--s-4) + env(safe-area-inset-bottom)); border: var(--rule); border-bottom: 0; background: var(--paper); color: var(--ink);
+  }
+  .filters:popover-open, .edit[open] { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s-3); }
+  .filters::backdrop, .edit::backdrop { background: rgb(27 23 20 / .45); }
+  .sheet-t { margin: 0; padding-right: var(--tap); font: var(--display-weight) var(--fs-lg)/1.05 var(--font-display); text-transform: uppercase; overflow-wrap: anywhere; }
+  @media (min-width: 64rem) {
+    .filters, .edit { inset: 0; margin: auto; height: fit-content; border-bottom: var(--rule); }
+    @supports (position-area: bottom) { .filters { inset: auto; margin: var(--s-2) 0; position-area: bottom span-right; } .filters::backdrop { background: none; } }
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .filters:popover-open, .edit[open] { animation: sheet-in .2s var(--ease-out); }
+    @keyframes sheet-in { from { opacity: 0; translate: 0 16px; } }
+  }
   .f-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s-2) var(--s-3); }
-  @media (min-width: 48rem) { .f-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
   .f { display: grid; gap: 4px; min-width: 0; font: 700 var(--fs-xs)/1.2 var(--font-ui); color: var(--ink); }
   .f select {
     -webkit-appearance: none; appearance: none; width: 100%; min-width: 0; min-height: var(--tap); padding: 0 34px 0 var(--s-2);
@@ -268,10 +339,10 @@ const cafeHref = (v: { countrySlug: string; citySlug: string; cafeSlug: string }
   .f select:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
   /* Actif : filet doublé et fond teinté, l'intitulé dit déjà la valeur. */
   .f.on select { box-shadow: inset 0 0 0 1px var(--cobalt); background-color: color-mix(in oklab, var(--cobalt) 9%, var(--paper-hi)); font-weight: 700; }
-  .f-acts { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-2) var(--s-3); }
-  .f-acts .btn { min-height: var(--tap); }
+  .f-acts .btn { width: 100%; min-height: 48px; justify-content: center; }
+  .found { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 var(--s-3); }
   .clear { display: inline-flex; align-items: center; min-height: var(--tap); padding: 0 var(--s-1); color: var(--ink); font: 700 var(--fs-sm) var(--font-ui); text-decoration: underline; text-underline-offset: 3px; }
-  .clear[hidden], [data-jsubmit][hidden] { display: none; }
+  .clear[hidden] { display: none; }
   .quiet { margin: 0; font-size: var(--fs-sm); }
   .months { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s-4); }
   .jr[aria-busy] .months { opacity: .55; }
@@ -281,38 +352,43 @@ const cafeHref = (v: { countrySlug: string; citySlug: string; cafeSlug: string }
   .empty { display: grid; gap: var(--s-3); justify-items: start; }
   .empty p { margin: 0; }
   .empty-mascot { --wc-size: 112px; }
-  .cafes { list-style: none; margin: 0; padding: 0; }
-  .cafes li { display: grid; gap: 2px; padding-block: var(--s-3); border-top: 1px dashed color-mix(in oklab, var(--cobalt) 50%, transparent); }
-  .count { font-size: var(--fs-sm); font-weight: 700; }
+  /* Album : une adresse par carte ; toute la carte ouvre la fiche, « Voir les passages » passe devant. */
+  .album { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s-3); }
+  @media (min-width: 48rem) { .jr:has(.album) { width: min(100% - 2 * var(--s-4), 60rem); } .album { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  .album li { position: relative; display: grid; grid-template-columns: 7rem minmax(0, 1fr); border: var(--rule); background: var(--paper-hi); }
+  .a-photo { position: relative; border-right: var(--rule); }
+  .a-photo img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+  .a-body { display: grid; align-content: start; justify-items: start; gap: 2px; padding: var(--s-3) var(--s-3) 0; }
+  .hit::after { content: ''; position: absolute; inset: 0; }
+  .album .go { position: relative; z-index: 1; }
   .month { display: grid; }
   .month-t { margin: 0; padding-bottom: var(--s-1); font: 800 var(--fs-xs)/1.2 var(--font-ui); letter-spacing: .12em; text-transform: uppercase; color: var(--ink); }
   .visits { list-style: none; margin: 0; padding: 0; }
-  .visits li { display: grid; content-visibility: auto; contain-intrinsic-size: auto 16rem; grid-template-columns: 8.5rem minmax(0, 1fr); gap: var(--s-3); align-items: center; padding-block: var(--s-4); border-top: 1px dashed color-mix(in oklab, var(--cobalt) 50%, transparent); }
-  .vstamp { position: relative; width: 8.5rem; aspect-ratio: 360 / 212; rotate: var(--tilt); mix-blend-mode: multiply; }
+  .visits li { display: grid; content-visibility: auto; contain-intrinsic-size: auto 8rem; grid-template-columns: clamp(5.75rem, 26vw, 7rem) minmax(0, 1fr) var(--tap); gap: 0 var(--s-3); align-items: start; padding-block: var(--s-3) var(--s-1); border-top: 1px dashed color-mix(in oklab, var(--cobalt) 50%, transparent); }
+  .vstamp { position: relative; aspect-ratio: 360 / 212; rotate: var(--tilt); mix-blend-mode: multiply; }
   .vstamp img { display: block; width: 100%; height: auto; }
-  .v-body { display: grid; gap: var(--s-1); justify-items: start; min-width: 0; }
+  .v-body { display: grid; gap: 2px; justify-items: start; min-width: 0; }
   .v-name { font: var(--display-weight) var(--fs-ml)/1.05 var(--font-display); text-transform: uppercase; text-decoration: none; color: var(--ink); min-height: 24px; overflow-wrap: anywhere; }
   .v-name:hover { text-decoration: underline; text-decoration-thickness: 2px; }
   .v-meta { font-size: var(--fs-sm); }
-  /* Boisson du passage : repliée sous le statut, les pastilles s'ouvrent au toucher (modifier ou effacer). */
-  .v-drink { justify-self: stretch; }
-  .v-drink summary { display: inline-flex; align-items: center; gap: 6px; min-height: var(--tap); font: 700 var(--fs-sm)/1.2 var(--font-ui); text-decoration: underline; text-underline-offset: .2em; cursor: pointer; list-style: none; }
-  .v-drink summary::-webkit-details-marker { display: none; }
-  .v-drink[open] > summary { text-decoration: none; }
-  .v-edit { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s-2); padding-bottom: var(--s-2); }
-  .v-edit form { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s-2); margin: 0; }
-  .v-edit label { font: 700 var(--fs-xs)/1.2 var(--font-ui); }
+  .v-line { display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--s-2); }
+  .v-drink { display: inline-flex; align-items: center; gap: 6px; min-height: var(--tap); color: var(--ink); font: 600 var(--fs-sm)/1.2 var(--font-ui); text-decoration: none; }
+  li[data-drink=''] .v-drink { font-weight: 500; text-decoration: underline; text-underline-offset: .2em; }
+  .v-more { display: grid; place-items: center; width: var(--tap); height: var(--tap); margin-top: -10px; }
+  .v-more > span { width: 4px; height: 4px; border-radius: 50%; background: var(--ink); box-shadow: -7px 0 var(--ink), 7px 0 var(--ink); }
+  .edit-x { position: absolute; top: 4px; right: 4px; margin: 0; }
+  .edit-x button { display: grid; place-items: center; width: var(--tap); height: var(--tap); padding: 0; border: 0; background: none; color: var(--ink); cursor: pointer; }
+  .hint { margin: 0; font-size: var(--fs-sm); }
+  .hint[hidden], .e-date[hidden] { display: none; }
+  .e-date, .v-del form { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s-2); margin: 0; }
+  .e-date label { font: 700 var(--fs-xs)/1.2 var(--font-ui); }
+  .v-del summary { display: inline-flex; align-items: center; gap: 6px; min-height: var(--tap); color: var(--tomate-text); font: 700 var(--fs-sm)/1.2 var(--font-ui); cursor: pointer; list-style: none; }
+  .v-del summary::-webkit-details-marker { display: none; }
   .v-date { display: flex; flex-wrap: wrap; gap: var(--s-2); }
   .v-date input { -webkit-appearance: none; appearance: none; flex: 1 1 9rem; min-width: 0; max-width: 100%; min-height: 48px; padding: 0 var(--s-2); border: var(--rule); border-radius: 0; background: var(--paper-hi); color: var(--ink); font: 400 1rem/1.2 var(--font-ui); }
   .v-date input:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
-  .v-edit .hint { margin: 0; font-size: var(--fs-xs); }
-  .v-edit .btn { padding-inline: var(--s-3); }
-  .v-drink .v-del summary { color: var(--tomate-text); }
   .btn-danger { justify-self: start; background: var(--tomate-text); border-color: var(--tomate-text); color: var(--paper-hi); }
   .refused { display: flex; gap: var(--s-2); margin: 0; padding: var(--s-3); border: 1px solid var(--tomate-text); color: var(--tomate-text); font-size: var(--fs-sm); font-weight: 600; }
   .note { margin: 0; font-size: var(--fs-sm); font-style: italic; }
-  .photo img { width: 96px; height: 96px; object-fit: cover; border: 6px solid var(--paper-hi); outline: 1px solid var(--ink); rotate: 2deg; }
-  @media (max-width: 359px) { .visits li { grid-template-columns: minmax(0, 1fr); gap: var(--s-2); } }
-  /* Sous 64rem, le retour est dans la barre du bas. */
-  @media (max-width: 63.99rem) { .back { display: none; } }
+  .photo img { width: 72px; height: 72px; object-fit: cover; border: 4px solid var(--paper-hi); outline: 1px solid var(--ink); rotate: 2deg; }
 </style>

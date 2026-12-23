@@ -9,6 +9,7 @@ import ActionRow from '../../components/ActionRow.astro';
 import Progress from '../../components/Progress.astro';
 import StickerPick from '../../components/StickerPick.astro';
 import BadgeStamp from '../../components/BadgeStamp.astro';
+import PassportNav from '../../components/PassportNav.astro';
 import Icon from '../../components/Icon.astro';
 import { requireUser } from '../../auth/guards';
 import { getDb } from '../../db/client';
@@ -77,8 +78,8 @@ const yearStarted = pp.history.some((v) => v.retro !== 'unknown' && v.visitedOn.
   </script>
   <div class="pp wrap-pp" id="carnet" data-newly={pp.newly.join(',') || undefined}>
     <header class="pp-head">
+      <PassportNav lang={lang} current="apercu" />
       <h1 class="h h-page">Mon passeport</h1>
-      <a class="head-link" href={u('passport/journal/')}><Icon name="history" size={20} />Mon journal</a>
     </header>
 
     <div class="cols">
@@ -238,9 +239,9 @@ const yearStarted = pp.history.some((v) => v.retro !== 'unknown' && v.visitedOn.
 
 <style>
   .pp { width: min(100% - 2 * var(--s-4), 40rem); margin: 0 auto; padding: var(--s-4) 0 var(--s-7); display: grid; gap: var(--s-5); }
-  .pp-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--s-2) var(--s-4); }
-  .head-link, .bh a, .go, .cc-all { display: inline-flex; align-items: center; gap: var(--s-2); min-height: var(--tap); font-weight: 700; color: var(--ink); text-decoration: none; }
-  .head-link:hover, .bh a:hover, .go:hover, .cc-all:hover { text-decoration: underline; text-underline-offset: .2em; }
+  .pp-head { display: grid; gap: var(--s-4); }
+  .bh a, .go, .cc-all { display: inline-flex; align-items: center; gap: var(--s-2); min-height: var(--tap); font-weight: 700; color: var(--ink); text-decoration: none; }
+  .bh a:hover, .go:hover, .cc-all:hover { text-decoration: underline; text-underline-offset: .2em; }
   .cols, .col { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s-6); align-content: start; min-width: 0; }
   .col { gap: var(--s-5); }
   .h { margin: 0; font: var(--display-weight) var(--fs-lg)/1.05 var(--font-display); letter-spacing: var(--display-tracking); text-transform: uppercase; color: var(--ink); }

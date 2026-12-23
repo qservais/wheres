@@ -1,11 +1,11 @@
 ---
 import { formatPhone, type CafeDetail } from '../domain/cafes';
+import { slot } from '../lib/hours';
 import ActionRow from './ActionRow.astro';
 
 interface Props { cafe: CafeDetail }
 const { cafe } = Astro.props;
 const DAYS = ['Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi', 'Dimanche'];
-const hhmm = (t: string) => t.replace(':', ' h ');
 const host = (u: string) => u.replace(/^https?:\/\/(www\.)?/, '').replace(/\/$/, '');
 const handle = (u: string) => '@' + u.replace(/\/$/, '').split('/').pop();
 const byDay = DAYS.map((label, i) => ({ label, slots: cafe.hours.filter((h) => h.weekday === i) }));
@@ -30,7 +30,7 @@ const byDay = DAYS.map((label, i) => ({ label, slots: cafe.hours.filter((h) => h
             {byDay.map((d) => (
               <tr>
                 <th scope="row">{d.label}</th>
-                <td>{d.slots.length ? d.slots.map((s) => `${hhmm(s.opens)} – ${hhmm(s.closes)}`).join(', ') : <span class="closed">Fermé</span>}</td>
+                <td>{d.slots.length ? d.slots.map((s) => <span class="slot">{slot(s)}</span>) : <span class="closed">Fermé</span>}</td>
               </tr>
             ))}
           </tbody>
@@ -38,7 +38,7 @@ const byDay = DAYS.map((label, i) => ({ label, slots: cafe.hours.filter((h) => h
         {cafe.exceptions.length > 0 && (
           <ul class="exceptions">
             {cafe.exceptions.map((e) => (
-              <li><strong>{new Date(`${e.date}T12:00:00Z`).toLocaleDateString('fr-BE', { weekday: 'long', day: 'numeric', month: 'long' })}</strong> : {e.closed ? 'fermé' : `${e.opens} – ${e.closes}`}{e.note && ` (${e.note})`}</li>
+              <li><strong>{new Date(`${e.date}T12:00:00Z`).toLocaleDateString('fr-BE', { weekday: 'long', day: 'numeric', month: 'long' })}</strong> : {e.closed || !e.opens || !e.closes ? 'fermé' : <span class="slot">{slot({ opens: e.opens, closes: e.closes })}</span>}{e.note && ` (${e.note})`}</li>
             ))}
           </ul>
         )}
@@ -60,6 +60,7 @@ const byDay = DAYS.map((label, i) => ({ label, slots: cafe.hours.filter((h) => h
   table { border-collapse: collapse; width: 100%; font-variant-numeric: tabular-nums; }
   th, td { text-align: left; padding: 3px 0; font-size: var(--fs-sm); vertical-align: top; }
   th { font-weight: 500; width: 6.5rem; }
+  td { display: flex; flex-wrap: wrap; column-gap: var(--s-3); }
   .closed { color: var(--muted); }
   .exceptions { margin: var(--s-2) 0 0; padding-left: 1.1rem; font-size: var(--fs-sm); }
 </style>

@@ -56,7 +56,7 @@
   --action: var(--cobalt);  /* CTA secondaire : Crema dessus (≈ 7:1) */
   --cta: var(--miel);        /* CTA principal : Cobalt dessus ≈ 4,9:1 */
   --link: var(--cobalt);
-  --focus: var(--tomate);    /* distinct de l'encre ; anneau doublé de Crema pour rester visible sur les aplats Cobalt */
+  --focus: var(--cobalt);    /* anneau doublé de Crema : visible aussi autour des aplats Cobalt */
   --success: var(--miel);   /* état positif : aplat Miel, texte Cobalt (.state-ok) */
   --warning: var(--miel);
   --error: var(--tomate);
@@ -144,7 +144,7 @@ body {
 img, svg { display: block; max-width: 100%; }
 a { color: var(--ink); text-underline-offset: 0.2em; text-decoration-thickness: 1px; }
 a:hover { text-decoration-thickness: 2px; }
-:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; box-shadow: 0 0 0 2px var(--paper); } /* Tomate cerné de Crema */
+:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; box-shadow: 0 0 0 2px var(--paper); } /* Cobalt cerné de Crema */
 h1, h2, h3, .display {
   font-family: var(--font-display);
   font-weight: var(--display-weight);

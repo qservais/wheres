@@ -38,9 +38,9 @@ test('caméra refusée : import photo, réessayer, fermer', async ({ page }) => 
   expect(page.url()).toMatch(/\/fr\/passport\/$/);
 });
 
-test('le CTA est aussi dans le journal', async ({ page }) => {
+test('depuis le journal aussi, par l’en-tête', async ({ page }) => {
   await page.goto('/fr/passport/journal/');
-  await page.locator('#journal').getByRole('button', { name: 'Scanner un tampon' }).click();
+  await page.locator('header [data-scan-open]').click();
   await expect(page.locator('dialog[data-scanner]')).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(page.locator('dialog[data-scanner]')).toBeHidden();

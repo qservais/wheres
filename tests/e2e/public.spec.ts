@@ -226,8 +226,9 @@ test.describe('pages publiques', () => {
     // Jamais sous 3 cafés ; chaque café porte ses horaires du dimanche, et la page dit sa couverture et sa date.
     const items = page.locator('ol.list > li');
     expect(await items.count()).toBeGreaterThanOrEqual(3);
-    await expect(items.locator('.note')).toHaveCount(await items.count());
-    await expect(items.locator('.note').first()).toHaveText(/^Dimanche\s: \d\d\sh\s\d\d/);
+    await expect(items.locator('.when')).toHaveCount(await items.count());
+    await expect(items.locator('.when dt').first()).toHaveText('Dimanche');
+    await expect(items.locator('.when .slot').first()).toHaveText(/^\d\d\sh\s\d\d–\d\d\sh\s\d\d$/);
     await expect(page.locator('.lede')).toHaveText(/Horaires vérifiés pour \d+\sdes \d+\scafés du guide, en \S+ \d{4}\./);
     await expect(page.getByRole('heading', { name: 'Questions fréquentes' })).toBeVisible();
     await expect(page.getByRole('link', { name: 'Les meilleurs cafés de Liège' })).toHaveAttribute('href', '/fr/belgique/liege/');

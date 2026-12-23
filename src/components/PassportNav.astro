@@ -1,0 +1,23 @@
+---
+// Les quatre vues du passeport, en tête de contenu. Villes est une section de l'aperçu, pas une page de plus.
+import type { Lang } from '../lib/i18n';
+interface Props { lang: Lang; current: 'apercu' | 'journal' | 'planche' }
+const { lang, current } = Astro.props;
+const views = [['apercu', 'Aperçu', ''], ['journal', 'Journal', 'journal/'], ['planche', 'Planche', 'planche/'], ['villes', 'Villes', '#visas']] as const;
+---
+<nav class="pnav" aria-label="Passeport">
+  {views.map(([k, label, path]) => <a href={`/${lang}/passport/${path}`} aria-current={k === current ? 'page' : undefined}>{label}</a>)}
+</nav>
+
+<style>
+  .pnav { display: flex; gap: clamp(4px, 1.5vw, 6px); }
+  .pnav a {
+    display: grid; place-items: center; min-height: var(--tap); padding: 0 clamp(8px, 2.6vw, var(--s-4)); border: var(--rule); border-radius: 999px;
+    background: var(--paper-hi); color: var(--ink); font: 700 var(--fs-sm)/1 var(--font-ui); text-decoration: none; white-space: nowrap; transition: scale .15s var(--ease-out);
+  }
+  .pnav a:active { scale: .96; }
+  .pnav a[aria-current] { background: var(--ink); color: var(--paper); }
+  @media (hover: hover) { .pnav a:not([aria-current]):hover { background: color-mix(in oklab, var(--ink) 8%, var(--paper-hi)); } }
+  /* Loupe à 200 % : deux par ligne plutôt que rogné. */
+  @media (max-width: 17.5rem) { .pnav { flex-wrap: wrap; } }
+</style>

@@ -253,7 +253,8 @@ export async function journalPage(db: Db, userId: string, f: JournalFilters, { l
 /** Cafés du passeport avec leur nombre de passages et la dernière date connue : filtres et totaux du journal, « Mes cafés ». */
 export function journalCafes(db: Db, userId: string) {
   return db.select({
-    ...placeCols, cityId: cities.id, n: count(),
+    ...placeCols, cityId: cities.id, quartier: cafes.quartier, n: count(),
+    onSite: sql<number>`MAX(${visits.confirmation} = 'confirmed')`, noted: sql<number>`MAX(${visits.retro} IS NULL)`,
     last: sql<string | null>`MAX(CASE WHEN ${undated} THEN NULL ELSE ${visits.visitedOn} END)`,
     years: sql<string | null>`GROUP_CONCAT(DISTINCT CASE WHEN ${undated} THEN NULL ELSE substr(${visits.visitedOn}, 1, 4) END)`,
   }).from(visits)

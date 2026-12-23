@@ -1,4 +1,5 @@
 ---
+import { slot } from '../../../lib/hours';
 import Icon from '../../../components/Icon.astro';
 import { env } from 'cloudflare:workers';
 import { and, asc, eq, gte } from 'drizzle-orm';
@@ -86,7 +87,7 @@ const fmtDay = (d: string) => new Date(`${d}T12:00:00Z`).toLocaleDateString('fr-
       <input type="hidden" name="section" value="exception" />
       <div><h2>Jour férié, congés, fermeture</h2><p class="hint">Affiché sur la fiche jusqu'à la date passée.</p></div>
       {exceptions.length > 0 && (
-        <ul class="exc">{exceptions.map((e) => <li><strong>{fmtDay(e.date)}</strong> : {e.closed ? 'fermé' : `${e.opens}–${e.closes}`}{e.note && ` (${e.note})`}</li>)}</ul>
+        <ul class="exc">{exceptions.map((e) => <li><strong>{fmtDay(e.date)}</strong> : {e.closed ? 'fermé' : slot({ opens: e.opens!, closes: e.closes! })}{e.note && ` (${e.note})`}</li>)}</ul>
       )}
       <div class="field"><label for="date">Date</label><input id="date" name="date" type="date" min={today} required /></div>
       <label class="check"><input type="checkbox" name="closed" checked />Fermé toute la journée</label>

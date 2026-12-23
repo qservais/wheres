@@ -63,7 +63,7 @@ const summaryCols = {
   citySlug: cities.slug, cityName: cities.nameFr, countrySlug: countries.slug,
 };
 
-async function photosFor(db: Db, ids: string[]): Promise<Map<string, Photo[]>> {
+export async function photosFor(db: Db, ids: string[]): Promise<Map<string, Photo[]>> {
   const map = new Map<string, Photo[]>();
   if (!ids.length) return map;
   // Toutes les photos d'un café sont dans le même paquet : l'ordre par position reste juste.
