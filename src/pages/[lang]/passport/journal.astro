@@ -266,7 +266,6 @@ const cafeHref = (v: { countrySlug: string; citySlug: string; cafeSlug: string }
     border: 1px solid var(--cobalt); border-radius: 0; background: var(--paper-hi) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M3.5 6l4.5 4.5L12.5 6' fill='none' stroke='%232044B8' stroke-width='2' stroke-linecap='square'/%3E%3C/svg%3E") no-repeat right 10px center / 14px;
     color: var(--ink); font: 400 1rem/1.2 var(--font-ui); text-overflow: ellipsis; cursor: pointer; transition: background-color .12s ease, box-shadow .12s ease;
   }
-  @media (min-width: 48rem) { .f select { font-size: var(--fs-sm); } }
   .f select:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
   /* Actif : filet doublé et fond teinté, l'intitulé dit déjà la valeur. */
   .f.on select { box-shadow: inset 0 0 0 1px var(--cobalt); background-color: color-mix(in oklab, var(--cobalt) 9%, var(--paper-hi)); font-weight: 700; }
