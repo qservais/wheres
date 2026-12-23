@@ -4,6 +4,7 @@ import Icon from '../../../components/Icon.astro';
 import { env } from 'cloudflare:workers';
 import Base from '../../../layouts/Base.astro';
 import BadgeBoard from '../../../components/BadgeBoard.astro';
+import FriendAsk from '../../../components/FriendAsk.astro';
 import { getDb } from '../../../db/client';
 import { evaluateBadges } from '../../../domain/badges';
 import { listCities } from '../../../domain/cafes';
@@ -41,6 +42,7 @@ const month = (d: Date) => d.toLocaleDateString('fr-BE', { month: 'long', year: 
           <div><dt>Cafés confirmés</dt><dd>{p.confirmedCafes}</dd></div>
           <div><dt>Timbres</dt><dd>{p.badges.length}</dd></div>
         </dl>
+        <FriendAsk lang={lang} handle={p.handle} userId={p.userId} />
       </div>
     </header>
 

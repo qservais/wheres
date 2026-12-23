@@ -5,6 +5,7 @@ import { businessManagers, cafes, cities, reviewReplies, reviewReports, reviews,
 import { ulid } from '../lib/id';
 import { logAudit } from './audit';
 import { NotFoundError, visibleCafe } from './collection';
+import { unfriend } from './friends';
 import { credit, reversalFor, WOFFEE_RULES } from './woffees';
 
 export const REVIEW_TAGS = ['espresso', 'filtre', 'calme-pour-travailler', 'brunch', 'terrasse', 'accueil', 'wifi', 'patisseries', 'vegetal', 'matcha', 'lunch', 'ambiance', 'chiens', 'a-emporter', 'prix'] as const;
@@ -129,6 +130,7 @@ export async function blockAuthor(db: Db, userId: string, reviewId: string) {
   if (r.author === userId) throw new ReviewError(422, 'Tu ne peux pas te bloquer toi-même.');
   await reportReview(db, reviewId, `u:${userId}`, 'Membre bloqué');
   await db.insert(userBlocks).values({ blockerId: userId, blockedId: r.author, createdAt: new Date() }).onConflictDoNothing();
+  await unfriend(db, userId, r.author);
   return { blocked: true };
 }
 

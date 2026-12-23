@@ -198,6 +198,8 @@ export const user = sqliteTable('user', {
   /** Récap du mois par e-mail : consentement explicite (coupé par défaut) et dernier envoi (garde anti double envoi). */
   emailRecap: bool('email_recap').notNull().default(false),
   emailRecapSentAt: ts('email_recap_sent_at'),
+  /** Amis : cache ses tampons à ses amis (cafés, semaine, classement entre amis), sans rompre l'amitié. */
+  friendsHideVisits: bool('friends_hide_visits').notNull().default(false),
 }, (t) => [check('user_role', inList('role', USER_ROLE))]);
 
 export const session = sqliteTable('session', {
@@ -456,6 +458,20 @@ export const userBlocks = sqliteTable('user_blocks', {
   blockedId: text('blocked_id').notNull().references(() => user.id, { onDelete: 'cascade' }),
   createdAt: ts('created_at').notNull(),
 }, (t) => [primaryKey({ columns: [t.blockerId, t.blockedId] }), check('user_blocks_not_self', sql`blocker_id <> blocked_id`)]);
+
+/**
+ * Amitié réciproque sur demande : une ligne par demande, amitié quand accepted_at est posé.
+ * to_handle : le pseudo saisi. to_id reste vide s'il n'existe pas : la demande est gardée quand même, pour que la réponse
+ * et la liste « envoyées » soient les mêmes qu'un pseudo existe ou non. Une demande à quelqu'un qui a bloqué son auteur reste là aussi, jamais montrée.
+ */
+export const friendships = sqliteTable('friendships', {
+  id: text('id').primaryKey(),
+  fromId: text('from_id').notNull().references(() => user.id, { onDelete: 'cascade' }),
+  toHandle: text('to_handle').notNull(),
+  toId: text('to_id').references(() => user.id, { onDelete: 'cascade' }),
+  createdAt: ts('created_at').notNull(),
+  acceptedAt: ts('accepted_at'),
+}, (t) => [uniqueIndex('friendships_pair').on(t.fromId, t.toId), index('friendships_to').on(t.toId), check('friendships_not_self', sql`from_id <> to_id`)]);
 
 // ── Journal et compteurs ─────────────────────────────────────────────────────
 
