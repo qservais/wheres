@@ -8,6 +8,7 @@ import Scribble from '../../components/Scribble.astro';
 import HowItWorks from '../../components/HowItWorks.astro';
 import Intro from '../../components/Intro.astro';
 import Mascot from '../../components/Mascot.astro';
+import ResumeStrip from '../../components/ResumeStrip.astro';
 import SearchBox from '../../components/SearchBox.astro';
 import { toSuggestData } from '../../lib/search-suggest';
 import { getDb } from '../../db/client';
@@ -48,11 +49,14 @@ const shownCities = cities.filter((c) => count(c.slug) > 0);
       <p class="eyebrow">Le guide indépendant des cafés de spécialité</p>
       <h1 id="hero-title">Trouve ton prochain café préféré.</h1>
       <div class="h1-mark"><Scribble kind="underline" delay={0.6} /><img class="wc-ornament hero-trail" src="/brand/ornaments/trail.svg" alt="" width="128" height="80" data-wc-motion="accent" aria-hidden="true" /></div>
-      <p class="lede">{liege ? `À ${liege.nameFr} pour commencer : ${count(liege.slug)} cafés choisis. Et` : 'Des cafés choisis, et'} un passeport à tamponner au comptoir, visite après visite.</p>
+      {/* Membre : sa partie à la place de la présentation. La page d'un membre n'est jamais en cache public (middleware). */}
+      {user && liege
+        ? <ResumeStrip lang={lang} userId={user.id} city={liege} cities={cities} />
+        : <p class="lede">{liege ? `À ${liege.nameFr} pour commencer : ${count(liege.slug)} cafés choisis. Et` : 'Des cafés choisis, et'} un passeport à tamponner au comptoir, visite après visite.</p>}
       <div class="main-go">
         {/* La seule action en Miel de l'écran. */}
         <a class="btn btn-cta" href={cityHref}><Icon name="explore" size={20} />{liege ? `Explorer ${liege.nameFr}` : 'Explorer les cafés'}</a>
-        <a class="trust" href={`/${lang}/methode/`}><Icon name="check" size={20} /><span>Aucun établissement ne paie pour figurer dans le guide.</span></a>
+        {!user && <a class="trust" href={`/${lang}/methode/`}><Icon name="check" size={20} /><span>Aucun établissement ne paie pour figurer dans le guide.</span></a>}
       </div>
     </div>
 
@@ -94,9 +98,11 @@ const shownCities = cities.filter((c) => count(c.slug) > 0);
     </div>
   )}
 
+  {!user && (
   <HowItWorks>
-    <a class="btn how-go" href={`/${lang}/passport/`}><Icon name="passport" size={20} />{user ? 'Ouvrir mon passeport' : 'Découvrir le passeport'}</a>
+    <a class="btn how-go" href={`/${lang}/passport/`}><Icon name="passport" size={20} />Découvrir le passeport</a>
   </HowItWorks>
+  )}
 
   {shownCities.length > 0 && (
     <section class="city-sec wrap" aria-labelledby="cities-title">
