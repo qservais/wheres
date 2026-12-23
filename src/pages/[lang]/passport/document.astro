@@ -43,7 +43,7 @@ const memberSinceMonth = created.toLocaleDateString('fr-BE', { month: 'long', ye
     <h1 class="h">Mon document</h1>
     <section class="cover" id="couverture" aria-label="Couverture du passeport">
       <p class="cv-kicker">Passeport café</p>
-      <p class="cv-title">Mon carnet</p>
+      <p class="cv-title">Mon passeport</p>
       {pub?.handle && <p class="cv-handle">@{pub.handle}</p>}
       <p class="cv-since">Membre depuis <time datetime={created.toISOString().slice(0, 7)}>{memberSinceMonth}</time></p>
       <span class="cv-mark" aria-hidden="true"></span>
@@ -74,9 +74,9 @@ const memberSinceMonth = created.toLocaleDateString('fr-BE', { month: 'long', ye
         <div class="seal-zone">
           <span class="id-seal" set:html={memberSealSvg} />
           <div>
-            <p class="seal-t">Membre du carnet</p>
+            <p class="seal-t">Titulaire du passeport</p>
             <p>Depuis le <time datetime={created.toISOString().slice(0, 10)}>{memberSince}</time>.</p>
-            <p class="seal-n">Cachet du carnet, sans valeur de pièce d’identité.</p>
+            <p class="seal-n">Cachet du passeport, sans valeur de pièce d’identité.</p>
           </div>
         </div>
         <div class="sign">

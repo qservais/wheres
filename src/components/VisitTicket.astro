@@ -10,8 +10,8 @@ interface Props { ticket: Ticket; status: TicketStatus; close: string }
 const { ticket: t, status, close } = Astro.props;
 const head = {
   confirmed: ['Tamponné !', 'Présence confirmée, elle compte au classement.'],
-  declared: ['Ajoutée au carnet', 'Repasse sur place pour qu’elle compte au classement.'],
-  far: ['Pas confirmée', 'Ta position semble trop loin ou trop imprécise : la visite est gardée comme déclarée. Réessaie au comptoir.'],
+  declared: ['Visite notée', 'Repasse sur place pour qu’elle compte au classement.'],
+  far: ['Pas confirmée', 'Ta position semble trop loin ou trop imprécise : la visite reste notée, sans confirmation. Réessaie au comptoir.'],
 }[status];
 const notes = [...t.context, ...t.week];
 // Ordre d'arrivée des lignes (--i) : gains, total, contexte, puis la suite.

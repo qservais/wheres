@@ -21,7 +21,7 @@ import { evaluateSecrets } from './secret-stickers';
 export const BADGE_RULES = {
   version: 3,
   badges: {
-    'first-sip': { name: 'First Sip', description: 'Ton premier café consigné. Le début des ennuis.', target: 1 },
+    'first-sip': { name: 'First Sip', description: 'Ton premier café au passeport. Le début des ennuis.', target: 1 },
     'coffee-traveller': { name: 'Coffee Traveller', description: 'Des cafés visités dans 5 villes.', target: 5 },
     'hidden-gems': { name: 'Hidden Gems', description: '5 adresses de la collection « Pépites ».', target: 5 },
     'espresso-explorer': { name: 'Espresso Explorer', description: '50 cafés différents.', target: 50 },
@@ -46,7 +46,7 @@ export const BADGE_RULES = {
     'local-legend': { name: 'Local Legend', description: 'Toute la sélection, visites confirmées sur place. Les baristas te connaissent.', target: null },
     quartier: { name: 'Quartier', description: 'Tous les cafés d’un quartier.', target: null },
     theme: { name: 'Thème', description: 'Tous les cafés d’un thème.', target: null },
-    'carnet-complet': { name: 'Carnet complet', description: 'Tous les timbres de quartier d’une ville.', target: null },
+    'carnet-complet': { name: 'Carnet complet', description: 'Tous les stickers de quartier d’une ville.', target: null },
   },
   /** Timbres thématiques : tag des cafés → nom du timbre. */
   themes: { torrefaction: 'Torréfacteurs', brunch: 'Brunch', matcha: 'Matcha', filtre: 'Filtre' } as Record<string, string>,
@@ -210,7 +210,7 @@ export async function evaluateBadges(db: Db, userId: string, now = new Date(), {
     const held = (id: string) => before.has(id) || progress[id].current >= progress[id].target;
     if (quartiers.length) {
       add(`carnet-complet:${ref.citySlug}`, { current: quartiers.filter(held).length, target: quartiers.length }, {
-        name: B['carnet-complet'].name, description: `Tous les timbres de quartier de ${city.city}.`, ...city,
+        name: B['carnet-complet'].name, description: `Tous les stickers de quartier de ${city.city}.`, ...city,
       });
     }
   }

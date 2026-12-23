@@ -215,15 +215,15 @@ const plural = (n: number, w: string) => `${n} ${w}${n > 1 ? 's' : ''}`;
   {prices.length > 0 && (
     <section class="prices wrap" aria-labelledby="prices-title">
       <SectionLabel id="prices-title" text="Prix relevés" />
-      <p>Les prix affichés sur les cartes que publient les lieux, relevées {verifiedLabel(prices.map((x) => new Date(x.menu.retrieved_at)))}. Une carte change : chaque date mène à sa source.</p>
+      <p>Les prix que publient les lieux, relevés {verifiedLabel(prices.map((x) => new Date(x.menu.retrieved_at)))}. Un prix change : chaque date mène à sa source.</p>
       <table>
-        <thead><tr><th scope="col">Café</th>{DRINKS.map((d) => <th scope="col">{d}</th>)}<th scope="col">Carte relevée le</th></tr></thead>
+        <thead><tr><th scope="col">Café</th>{DRINKS.map((d) => <th scope="col">{d}</th>)}<th scope="col">Relevé le</th></tr></thead>
         <tbody>
           {prices.map(({ cafe, menu, row }) => (
             <tr>
               <th scope="row"><a href={`${cityPath}${cafe.slug}/`}>{cafe.name}</a></th>
-              {row.map((p, i) => <td data-label={DRINKS[i]} class:list={{ none: p === null }}>{p === null ? <span aria-label="pas sur la carte relevée">–</span> : eur(p)}</td>)}
-              <td><a href={menu.source_url} rel="nofollow noopener" target="_blank" aria-label={`Carte de ${cafe.name}, relevée le ${frDate(menu.retrieved_at)}`}>{frDate(menu.retrieved_at)}</a>{menu.source_type === 'livraison' && <small>prix en livraison</small>}</td>
+              {row.map((p, i) => <td data-label={DRINKS[i]} class:list={{ none: p === null }}>{p === null ? <span aria-label="pas dans les prix relevés">–</span> : eur(p)}</td>)}
+              <td><a href={menu.source_url} rel="nofollow noopener" target="_blank" aria-label={`Prix de ${cafe.name}, relevés le ${frDate(menu.retrieved_at)}`}>{frDate(menu.retrieved_at)}</a>{menu.source_type === 'livraison' && <small>prix en livraison</small>}</td>
             </tr>
           ))}
         </tbody>

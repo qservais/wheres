@@ -97,7 +97,7 @@ export function cityPages<T extends ThemeCafe>(city: CityCtx, cafes: T[], hours:
     brunch: (c) => (cov.known.has(c.id) ? `Samedi : ${day(c.id, SATURDAY) || 'fermé'} · Dimanche : ${day(c.id, SUNDAY) || 'fermé'}` : undefined),
     matcha: (c) => {
       const menu = menus.get(c.id), price = menu && menuPrices(menu)[DRINKS.indexOf('Matcha latte')];
-      return menu && price ? `Matcha latte : ${eur(price)} (carte relevée le ${frDate(menu.retrieved_at)})` : undefined;
+      return menu && price ? `Matcha latte : ${eur(price)} (prix relevé le ${frDate(menu.retrieved_at)})` : undefined;
     },
   };
   const tagThemes = TAG_THEMES.map((t) => ({

@@ -27,7 +27,7 @@ export const SECRET_STICKERS: Record<SecretId, { name: string; message: string }
   [SCC.avantLaVille]: { name: 'Avant la ville', message: 'Tu as trouvé ton café avant que la ville ne se réveille.' },
   [SCC.dernierRayon]: { name: 'Dernier rayon', message: 'Une dernière escale avant la fin de la journée.' },
   [SCC.zigzag]: { name: 'Zigzag', message: 'Tu n’aimes pas les chemins tout tracés.' },
-  [SCC.horsDeMaBulle]: { name: 'Hors de ma bulle', message: 'Ton carnet ne connaît pas les frontières de ta ville.' },
+  [SCC.horsDeMaBulle]: { name: 'Hors de ma bulle', message: 'Ton passeport ne connaît pas les frontières de ta ville.' },
   [SCC.coche]: { name: 'Coché !', message: 'De ta liste au comptoir, il n’y avait qu’un pas.' },
   [SCC.routine]: { name: 'Routine ? Jamais.', message: 'Toujours une nouvelle adresse !' },
   [SCC.motJuste]: { name: 'Le mot juste', message: 'Merci de partager tes découvertes.' },

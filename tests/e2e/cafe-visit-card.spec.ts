@@ -130,7 +130,7 @@ test.describe('connecté', () => {
     await go.click();
     await page.locator('.sheet:popover-open').getByRole('button', { name: /Ajouter au carnet/ }).click();
     const ticket = page.locator('.cafe-actions [data-ticket]');
-    await expect(ticket.getByRole('heading', { name: 'Ajoutée au carnet' })).toBeVisible({ timeout: 60_000 });
+    await expect(ticket.getByRole('heading', { name: 'Visite notée' })).toBeVisible({ timeout: 60_000 });
     await expect(page.locator('[data-next]')).toBeHidden(); // un seul objet : l'objectif suivant est dans le ticket, pas en double
     await page.waitForTimeout(10_500); // plus de minuterie
     await expect(ticket).toBeVisible();
@@ -160,7 +160,7 @@ test.describe('connecté', () => {
       const cafe = (await page.locator('main a[href^="/fr/belgique/"]').first().getAttribute('href'))!;
       await page.goto(`${cafe}?${TICKET}#ticket`);
       const ticket = page.locator('[data-ticket="declared"]');
-      await expect(ticket.getByRole('heading', { name: 'Ajoutée au carnet' })).toBeVisible();
+      await expect(ticket.getByRole('heading', { name: 'Visite notée' })).toBeVisible();
       await expect(ticket.locator('.tk-notes')).toContainText(/Ton \d+e passage ici\.|Ton \d+(er|e) café à /);
       if (href) await expect(ticket.locator('.tk-next a').first()).toHaveAttribute('href', href);
       await ticket.getByRole('link', { name: 'Ranger le ticket' }).click();

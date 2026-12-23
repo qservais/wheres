@@ -182,7 +182,7 @@ export const FILTER_TAGS: { tag: string; label: string }[] = [
   { tag: 'patisserie', label: 'Pâtisserie' },
   { tag: 'terrasse', label: 'Terrasse' },
   { tag: 'teletravail', label: 'Télétravail' },
-  { tag: 'filtre', label: 'Filtre' },
+  { tag: 'filtre', label: 'Café filtre' },
   { tag: 'chiens', label: 'Chiens bienvenus' },
 ];
 export const tagLabel = (t: string) => FILTER_TAGS.find((f) => f.tag === t)?.label ?? t;

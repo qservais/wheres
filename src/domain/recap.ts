@@ -46,7 +46,7 @@ export async function unsubscribe(db: Db, secret: string, token: string | null):
 /**
  * Envoie les récaps du mois écoulé (cron du 1er). Renvoie le nombre de mails partis.
  * Sélection : inscrit, pas encore servi ce mois-ci, et soit jamais servi, soit une visite depuis le début du mois couvert par
- * son dernier mail. Un membre sans visite reçoit donc un seul « ton carnet t'attend », puis plus rien avant sa prochaine visite.
+ * son dernier mail. Un membre sans visite reçoit donc un seul « ton passeport t'attend », puis plus rien avant sa prochaine visite.
  * Chaque membre est marqué avant l'envoi (UPDATE conditionnel) : relancer le job n'envoie rien, et un envoi raté n'est pas retenté.
  */
 export async function sendMonthlyRecaps(db: Db, secret: string, site: string, now = new Date()): Promise<number> {

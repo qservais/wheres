@@ -115,7 +115,7 @@ describe('dates et prix', () => {
 
   it('matcha : le prix relevé accompagne le café, avec la date de la carte', () => {
     const page = find(cityPages(city, ['a', 'b', 'c'].map((id) => cafe(id, ['matcha'])), [], menus), 'cafes/matcha/')!;
-    expect(page.cafes.map((x) => x.note)).toEqual(['Matcha latte : 5,50\u00A0€ (carte relevée le 20/12/2026)', undefined, undefined]);
+    expect(page.cafes.map((x) => x.note)).toEqual(['Matcha latte : 5,50\u00A0€ (prix relevé le 20/12/2026)', undefined, undefined]);
   });
 
   it('FAQ de la ville : compte, pages existantes seulement, quartiers, fourchette de l’espresso', () => {
