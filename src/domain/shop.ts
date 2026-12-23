@@ -2,7 +2,8 @@
 import { and, desc, eq, gt, isNull, lte, or, sql } from 'drizzle-orm';
 import type { Db } from '../db/client';
 import { businessManagers, cafes, cities, offers, redemptions, stickerPurchases, woffeeLedger } from '../db/schema';
-import { STICKERS, type StickerId } from '../lib/stickers';
+import { bonState } from '../lib/offers';
+import { partnerStickerOf, STICKERS, type StickerId } from '../lib/stickers';
 import { ulid } from '../lib/id';
 import { logAudit } from './audit';
 import { balance } from './woffees';
@@ -30,37 +31,46 @@ const isActive = (now: Date) => and(
   or(isNull(offers.endsAt), gt(offers.endsAt, now)),
 );
 
-/** Offres actives, en stock et dans leurs dates. */
-export function activeOffers(db: Db, now = new Date()) {
+/** Offres actives et dans leurs dates ; en stock seulement, sauf `soldOut` (la boutique affiche « Stock épuisé »). */
+export function activeOffers(db: Db, now = new Date(), { soldOut = false } = {}) {
   return db.select({
     id: offers.id, title: offers.title, description: offers.description, cost: offers.cost, stock: offers.stock, endsAt: offers.endsAt,
-    cafeId: cafes.id, cafeName: cafes.name, cafeSlug: cafes.slug, citySlug: cities.slug,
+    cafeId: cafes.id, cafeName: cafes.name, cafeSlug: cafes.slug, cafeAddress: cafes.address, citySlug: cities.slug,
   }).from(offers).innerJoin(cafes, eq(cafes.id, offers.cafeId)).innerJoin(cities, eq(cities.id, cafes.cityId))
-    .where(and(isActive(now), gt(offers.stock, 0))).orderBy(offers.cost);
+    .where(and(isActive(now), soldOut ? undefined : gt(offers.stock, 0))).orderBy(offers.cost);
 }
 
-/** Échange : redemption + stock − 1 + écriture négative, tout ou rien. Chaque étape ne s'applique que si la première a inséré. */
-export async function redeem(db: Db, userId: string, offerId: string, now = new Date()) {
-  const id = ulid();
+const ULID = /^[0-7][0-9A-HJKMNP-TV-Z]{25}$/;
+
+/**
+ * Échange : bon + stock − 1 + écriture négative + sticker du café partenaire (une fois par membre), tout ou rien.
+ * Chaque étape ne s'applique que si la première a inséré.
+ * `key` (tirée à l'affichage du formulaire) devient l'id du bon : un double clic ou un renvoi rend le même bon, sans second débit.
+ */
+export async function redeem(db: Db, userId: string, offerId: string, now = new Date(), key = '') {
+  const id = ULID.test(key) ? key : ulid();
   const code = newCode();
+  const target = await db.select({ cafeId: offers.cafeId }).from(offers).where(eq(offers.id, offerId)).get();
+  const sticker = target && partnerStickerOf(target.cafeId);
   const t = now.getTime();
   // D1 batch = une transaction. Requêtes préparées directes : drizzle 0.45 ne sait pas mettre db.run(sql) dans db.batch.
   const d1 = db.$client;
-  const done = 'EXISTS (SELECT 1 FROM redemptions WHERE id = ?1)';
+  const done = (codeParam: number) => `EXISTS (SELECT 1 FROM redemptions WHERE id = ?1 AND code = ?${codeParam})`; // le code est propre à cet appel : faux sur un renvoi
   await d1.batch([
     d1.prepare(`INSERT INTO redemptions (id, offer_id, user_id, code, created_at)
       SELECT ?1, o.id, ?2, ?3, ?4 FROM offers o
       WHERE o.id = ?5 AND o.status = 'active' AND o.stock > 0
         AND (o.starts_at IS NULL OR o.starts_at <= ?4) AND (o.ends_at IS NULL OR o.ends_at > ?4)
-        AND (SELECT COALESCE(SUM(amount), 0) FROM woffee_ledger WHERE user_id = ?2) >= o.cost`).bind(id, userId, code, t, offerId),
-    d1.prepare(`UPDATE offers SET stock = stock - 1 WHERE id = ?2 AND ${done}`).bind(id, offerId),
+        AND (SELECT COALESCE(SUM(amount), 0) FROM woffee_ledger WHERE user_id = ?2) >= o.cost
+      ON CONFLICT (id) DO NOTHING`).bind(id, userId, code, t, offerId),
+    d1.prepare(`UPDATE offers SET stock = stock - 1 WHERE id = ?2 AND ${done(3)}`).bind(id, offerId, code),
     d1.prepare(`INSERT INTO woffee_ledger (id, user_id, amount, reason, ref, created_at)
-      SELECT ?2, ?3, -o.cost, 'redemption', ?1, ?4 FROM offers o WHERE o.id = ?5 AND ${done}`).bind(id, ulid(), userId, t, offerId),
+      SELECT ?2, ?3, -o.cost, 'redemption', ?1, ?4 FROM offers o WHERE o.id = ?5 AND ${done(6)}`).bind(id, ulid(), userId, t, offerId, code),
+    ...(sticker ? [d1.prepare(`INSERT INTO sticker_purchases (user_id, sticker_id, created_at)
+      SELECT ?2, ?3, ?4 WHERE ${done(5)} ON CONFLICT DO NOTHING`).bind(id, userId, sticker.id, t, code)] : []),
   ]);
-  if (await db.select({ id: redemptions.id }).from(redemptions).where(eq(redemptions.id, id)).get()) {
-    const o = await db.select({ counterCode: offers.counterCode }).from(offers).where(eq(offers.id, offerId)).get();
-    return { id, code: o?.counterCode ?? code, balance: await balance(db, userId) };
-  }
+  const bon = (await myRedemptions(db, userId)).find((r) => r.id === id && r.offerId === offerId);
+  if (bon) return { id, code: bon.code, balance: await balance(db, userId), sticker: await stickerOfBon(db, userId, bon) };
   // Rien n'a été écrit : on explique pourquoi.
   const o = await db.select({ id: offers.id, stock: offers.stock }).from(offers).where(and(eq(offers.id, offerId), isActive(now))).get();
   if (!o) throw new ShopError(404, 'Offre indisponible.');
@@ -68,22 +78,31 @@ export async function redeem(db: Db, userId: string, offerId: string, now = new 
   throw new ShopError(422, 'Solde de woffees insuffisant.');
 }
 
-/** Échanges du membre (codes à montrer au comptoir). */
+/** Sticker partenaire débloqué par ce bon précis, ou null (offre sans sticker, ou sticker déjà acquis avant) : écrits ensemble, ils ont le même instant. */
+export async function stickerOfBon(db: Db, userId: string, bon: { cafeId: string; createdAt: Date }): Promise<string | null> {
+  const id = partnerStickerOf(bon.cafeId)?.id;
+  const got = id && (await myStickers(db, userId)).find((s) => s.stickerId === id);
+  return got && +got.createdAt === +bon.createdAt ? got.stickerId : null;
+}
+
+/** Bons du membre, du plus récent au plus ancien, avec leur code privé. */
 export function myRedemptions(db: Db, userId: string) {
-  return db.select({ id: redemptions.id, code: sql<string>`COALESCE(${offers.counterCode}, ${redemptions.code})`, createdAt: redemptions.createdAt, usedAt: redemptions.usedAt, offerId: offers.id, title: offers.title, cost: offers.cost, cafeId: offers.cafeId })
-    .from(redemptions).innerJoin(offers, eq(offers.id, redemptions.offerId))
+  return db.select({ id: redemptions.id, code: sql<string>`COALESCE(${offers.counterCode}, ${redemptions.code})`, createdAt: redemptions.createdAt, usedAt: redemptions.usedAt, offerId: offers.id, title: offers.title, description: offers.description, cost: offers.cost, endsAt: offers.endsAt,
+    cafeId: offers.cafeId, cafeName: cafes.name, cafeSlug: cafes.slug, cafeAddress: cafes.address, citySlug: cities.slug })
+    .from(redemptions).innerJoin(offers, eq(offers.id, redemptions.offerId)).innerJoin(cafes, eq(cafes.id, offers.cafeId)).innerJoin(cities, eq(cities.id, cafes.cityId))
     .where(eq(redemptions.userId, userId)).orderBy(desc(redemptions.createdAt));
 }
 
 /** Le gérant actif du café de l'offre marque le code utilisé. Un code ne sert qu'une fois. */
 export async function validateCode(db: Db, managerUserId: string, rawCode: string, now = new Date()) {
-  const r = await db.select({ id: redemptions.id, usedAt: redemptions.usedAt, cafeId: offers.cafeId, title: offers.title })
+  const r = await db.select({ id: redemptions.id, usedAt: redemptions.usedAt, endsAt: offers.endsAt, cafeId: offers.cafeId, title: offers.title })
     .from(redemptions).innerJoin(offers, eq(offers.id, redemptions.offerId))
     .where(eq(redemptions.code, normalizeCode(rawCode))).get();
   if (!r) throw new ShopError(404, 'Code inconnu.');
   const manager = await db.select({ c: businessManagers.cafeId }).from(businessManagers)
     .where(and(eq(businessManagers.cafeId, r.cafeId), eq(businessManagers.userId, managerUserId), isNull(businessManagers.revokedAt))).get();
   if (!manager) throw new ShopError(403, 'Ce code concerne un autre café.');
+  if (bonState(r, now) === 'expired') throw new ShopError(409, 'Bon expiré.');
   const used = await db.update(redemptions).set({ usedAt: now })
     .where(and(eq(redemptions.id, r.id), isNull(redemptions.usedAt))).returning({ id: redemptions.id });
   if (!used.length) throw new ShopError(409, 'Code déjà utilisé.');
@@ -133,7 +152,7 @@ export async function buySticker(db: Db, userId: string, stickerId: string, now 
   throw new ShopError(422, 'Solde de woffees insuffisant.');
 }
 
-/** Stickers achetés par le membre (collection, profil public, export). */
+/** Stickers acquis hors badges : achetés à la boutique ou reçus avec l'offre d'un partenaire (collection, profil public, export). */
 export function myStickers(db: Db, userId: string) {
   return db.select({ stickerId: stickerPurchases.stickerId, createdAt: stickerPurchases.createdAt }).from(stickerPurchases)
     .where(eq(stickerPurchases.userId, userId)).orderBy(stickerPurchases.createdAt);

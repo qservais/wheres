@@ -5,7 +5,7 @@
 // Quartiers : arche, pilule ou ovale selon le nom. Thèmes : l'objet (moka, tasse, bol, V60). Voyageur : triangle ou carré.
 import Sticker, { type StickerPicto, type StickerShape } from './Sticker.astro';
 import { badgeCity, badgeKind, type BadgeFamily } from '../domain/badges';
-import { badgeArtSrc, stickerSrc, type StickerEntry } from '../lib/stickers';
+import { badgeArtSrc, stickerSrc } from '../lib/stickers';
 
 interface Props {
   id: string;
@@ -23,7 +23,7 @@ interface Props {
   seenKey?: string;
   tilt?: number;
   /** Visuel imposé (stickers de la boutique, qui ne sont pas des badges). */
-  art?: StickerEntry;
+  art?: { file: string };
 }
 const { id, title, sub = '', family, held, size = 112, label, seenKey, tilt, art: forced } = Astro.props;
 // Millésime imprimé sur les paliers : l'édition de la sélection de référence.

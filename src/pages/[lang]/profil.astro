@@ -114,7 +114,7 @@ const dayLabel = (d: string, month: boolean) => new Date(`${d}T12:00:00Z`).toLoc
         <section aria-labelledby="club-t" class="block">
           <h2 id="club-t">Mon club</h2>
           <div class="rows">
-            <ActionRow icon="bean" title="Mes woffees" desc="Solde et relevé" href={u('passport/portefeuille/')} />
+            <ActionRow icon="bean" title="Mes woffees" desc="Solde, bons et relevé" href={u('passport/portefeuille/')} />
             <ActionRow icon="shopping-bag" title="Boutique" desc="Échanger mes woffees" href={u('boutique/')} />
             <ActionRow icon="heart" title="Mes amis" desc={asks ? plural(asks, 'demande en attente', 'demandes en attente') : 'Leurs tampons, le classement du mois entre amis'} href={u('profil/amis/')} data-friends-link />
             <ActionRow icon="trophy" title="Classement" desc={pub?.rankingOptIn ? 'Ta place parmi les membres' : 'Tu ne participes pas : tu n’y apparais pas'} href={u('classement/')} />

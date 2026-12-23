@@ -1,0 +1,72 @@
+---
+// Gabarit commun à une offre (OfferCard) et à un bon (Bon) : le SVG du café partenaire, son nom, la réduction, puis le contenu.
+// Un seul visuel, jamais recadré ni recoloré. Café sans sticker signature : la carte se passe d'illustration.
+import BadgeStamp from './BadgeStamp.astro';
+import { offerCafe, offerText } from '../lib/offers';
+import { ownedSticker, partnerStickerOf, stickerSrc } from '../lib/stickers';
+
+interface Props {
+  lang: string;
+  offer: { cafeId: string; cafeName: string; cafeSlug: string; citySlug: string; title: string };
+  /** Sticker débloqué à l'instant : il se colle (animation de BadgeStamp, une seule fois par appareil). */
+  fresh?: boolean;
+  /** Panneau Cobalt : le moment de l'échange. */
+  tone?: 'paper' | 'ink';
+}
+const { lang, offer: o, fresh = false, tone = 'paper' } = Astro.props;
+const sticker = partnerStickerOf(o.cafeId);
+// Un emplacement conditionnel existe même vide : on regarde son contenu pour ne pas laisser un filet sans rien dessous.
+const foot = (await Astro.slots.render('foot'))?.trim();
+const after = (await Astro.slots.render('after'))?.trim();
+const pick = fresh && sticker ? ownedSticker(sticker.id) : undefined;
+---
+<div class:list={['pc', tone, { bare: !sticker }]}>
+  <div class="in">
+    {sticker && (
+      <div class="art">
+        {pick
+          ? <BadgeStamp id={pick.id} title={pick.info.name} family={pick.info.family} held art={pick.art} tilt={0} size={512} seenKey={pick.id} />
+          : <img src={stickerSrc(sticker)} alt="" width="512" height="512" decoding="async" />}
+      </div>
+    )}
+    <div class="head">
+      <a class="cafe" href={`/${lang}/belgique/${o.citySlug}/${o.cafeSlug}/`}>{offerCafe(o.cafeName)}</a>
+      <h3>{offerText(o.title)}</h3>
+    </div>
+    <div class="body"><slot /></div>
+    {foot && <div class="foot" set:html={foot} />}
+    {after && <div class="body" set:html={after} />}
+  </div>
+</div>
+
+<style>
+  .pc { container-type: inline-size; border: var(--rule); background: var(--paper-hi); color: var(--ink); }
+  .pc.ink { background: var(--ink); color: var(--paper); border-color: var(--ink); }
+  .in { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s-3) var(--s-4); padding: var(--s-4); }
+  .art { width: 9rem; justify-self: center; }
+  .art :is(img, :global(.badge-stamp)) { display: block; width: 100%; height: auto; aspect-ratio: 1; object-fit: contain; }
+  .head { display: grid; gap: var(--s-1); align-content: center; min-width: 0; }
+  .cafe { position: relative; justify-self: start; font-size: var(--fs-sm); font-weight: 700; line-height: 1.3; color: inherit; overflow-wrap: anywhere; }
+  .cafe::after { content: ''; position: absolute; inset: 50% 0 auto; height: var(--tap); translate: 0 -50%; } /* cible de 44 px sans grandir la carte */
+  h3 { margin: 0; font: var(--display-weight) 1.5rem/1.05 var(--font-display); letter-spacing: var(--display-tracking); text-transform: uppercase; color: inherit; text-wrap: balance; hyphens: manual; }
+  .body { display: grid; gap: var(--s-2); align-content: start; font-size: var(--fs-sm); }
+  .body > :global(p) { margin: 0; }
+  .foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--s-2) var(--s-4); padding-top: var(--s-3); border-top: var(--rule); }
+  .pc.ink .foot { border-color: currentColor; }
+
+  /* Téléphone : le sticker à gauche du titre, le reste dessous sur toute la largeur. */
+  @container (min-width: 19rem) {
+    .pc:not(.bare) .in { grid-template-columns: 7rem minmax(0, 1fr); }
+    .pc:not(.bare) .art { width: 100%; }
+    .pc:not(.bare) :is(.body, .foot) { grid-column: 1 / -1; }
+  }
+  @container (min-width: 23rem) { .pc:not(.bare) .in { grid-template-columns: 8.5rem minmax(0, 1fr); } }
+  /* Écran large : le sticker occupe toute la hauteur à gauche. */
+  @container (min-width: 34rem) {
+    .in { padding: var(--s-5); gap: var(--s-3) var(--s-5); }
+    .pc:not(.bare) .in { grid-template-columns: 13rem minmax(0, 1fr); grid-template-rows: auto 1fr auto auto; }
+    .pc:not(.bare) .art { grid-row: 1 / -1; align-self: center; }
+    .pc:not(.bare) :is(.head, .body, .foot) { grid-column: 2; }
+    h3 { font-size: 2rem; }
+  }
+</style>

@@ -3,6 +3,7 @@
 import { env } from 'cloudflare:workers';
 import Base from '../../../layouts/Base.astro';
 import ActionRow from '../../../components/ActionRow.astro';
+import Bon from '../../../components/Bon.astro';
 import Icon from '../../../components/Icon.astro';
 import { requireUser } from '../../../auth/guards';
 import { getDb } from '../../../db/client';
@@ -10,7 +11,9 @@ import { evaluateBadges } from '../../../domain/badges';
 import { listVisits } from '../../../domain/collection';
 import { myRedemptions } from '../../../domain/shop';
 import { ledger, WOFFEE_RULES } from '../../../domain/woffees';
-import { isPublishedLang } from '../../../lib/i18n';
+import { isPublishedLang, t } from '../../../lib/i18n';
+import { bonState, offerText } from '../../../lib/offers';
+import { ownedSticker } from '../../../lib/stickers';
 
 const { lang } = Astro.params;
 if (!isPublishedLang(lang)) return new Response(null, { status: 404 });
@@ -21,10 +24,13 @@ const [history, entries, redemptions] = await Promise.all([listVisits(db, user.i
 
 const visitName = new Map(history.map((v) => [v.id, v.cafeName]));
 const cafeById = new Map(history.map((v) => [v.cafeId, v.cafeName]));
-const offerName = new Map(redemptions.map((r) => [r.id, r.title]));
+const offerName = new Map(redemptions.map((r) => [r.id, offerText(r.title)]));
+// À utiliser d'abord, puis utilisés et expirés ; du plus récent au plus ancien dans chaque groupe.
+const bons = [...redemptions].sort((a, b) => Number(bonState(a) !== 'active') - Number(bonState(b) !== 'active'));
 const refLabel = (reason: string, ref: string) => {
   if (reason === 'badge') return `Sticker ${info[ref]?.family === 'ville' ? `${info[ref].name} (${info[ref].city})` : info[ref]?.name ?? 'obtenu'}`;
   if (reason === 'redemption') return `Échange : ${offerName.get(ref) ?? 'offre'}`;
+  if (reason === 'sticker') return `Sticker ${ownedSticker(ref.slice('sticker:'.length))?.info.name ?? 'de la boutique'}`;
   if (reason.startsWith('review')) return reason === 'review' ? 'Avis publié' : 'Avis retiré';
   if (reason === 'streak') return `Série de ${ref.slice('streak:'.length)} semaines`;
   if (reason === 'quest') return 'Quête de la semaine';
@@ -40,7 +46,7 @@ const solde = run;
 const shortDate = (d: Date) => d.toLocaleDateString('fr-BE', { day: '2-digit', month: '2-digit', year: '2-digit', timeZone: 'Europe/Brussels' });
 const u = (p: string) => `/${lang}/${p}`;
 ---
-<Base lang={lang} title="Mon portefeuille" description="Tes woffees, ton relevé et la boutique." canonical={new URL(`/${lang}/passport/portefeuille/`, Astro.site).href} noindex>
+<Base lang={lang} title="Mon portefeuille" description="Tes woffees, tes bons et ton relevé." canonical={new URL(`/${lang}/passport/portefeuille/`, Astro.site).href} noindex>
   <div class="wl">
     <a class="back" href={u('passport/')}><Icon name="arrow-left" size={20} />Passeport</a>
     <h1 class="h">Mon portefeuille</h1>
@@ -48,6 +54,13 @@ const u = (p: string) => `/${lang}/${p}`;
       <h2 id="solde-t" class="visually-hidden">Mon solde</h2>
       <p class="solde-n"><Icon name="bean" size={28} /><strong>{solde}</strong> {solde > 1 ? 'woffees' : 'woffee'}</p>
       <a href={u('boutique/')}>Échanger à la boutique<Icon name="arrow-right" size={20} /></a>
+    </section>
+
+    <section id="bons" aria-labelledby="bons-t" class="block">
+      <h2 id="bons-t" class="sub-h">{t(lang, 'bon.mine')}</h2>
+      {bons.length === 0
+        ? <p class="quiet">Aucun bon pour l’instant. Les offres des cafés partenaires s’échangent à la boutique.</p>
+        : <ul class="bons" role="list">{bons.map((r) => <li><Bon lang={lang} bon={r} /></li>)}</ul>}
     </section>
 
     <section id="releve" aria-labelledby="releve-t" class="block">
@@ -90,6 +103,7 @@ const u = (p: string) => `/${lang}/${p}`;
   .solde-n { display: flex; align-items: center; gap: var(--s-2); margin: 0; font-weight: 700; }
   .solde-n strong { font: var(--display-weight) 2.25rem/1 var(--font-display); font-variant-numeric: tabular-nums; }
   .solde a { display: inline-flex; align-items: center; gap: var(--s-2); min-height: var(--tap); font-weight: 700; color: var(--ink); }
+  .bons { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--s-3); }
   .ledger { width: 100%; border-collapse: collapse; font-size: var(--fs-sm); font-variant-numeric: tabular-nums; }
   .ledger th { text-align: left; font-size: 0.6875rem; font-weight: 700; color: var(--cobalt); padding: 0 0 var(--s-2); border-bottom: 2px solid var(--cobalt); }
   .ledger th:nth-child(n+3), .ledger td:nth-child(n+3) { text-align: right; }

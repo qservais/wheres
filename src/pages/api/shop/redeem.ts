@@ -5,7 +5,7 @@ import { requireUser } from '../../../auth/guards';
 import { getDb } from '../../../db/client';
 import { redeem, ShopError } from '../../../domain/shop';
 
-/** POST formulaire offerId (+ next?) → JSON { id, code, balance } ou { error } (404/409/422) ; sinon 303 vers `next?echange=<id>|erreur=…`. */
+/** POST formulaire offerId (+ key?, next?) → JSON { id, code, balance, sticker } ou { error } (404/409/422) ; sinon 303 vers `next?echange=<id>|erreur=…`. */
 export const POST: APIRoute = async (ctx) => {
   const user = requireUser(ctx);
   const form = await ctx.request.formData().catch(() => null);
@@ -14,7 +14,7 @@ export const POST: APIRoute = async (ctx) => {
   const json = ctx.request.headers.get('accept')?.includes('application/json');
   const back = new URL(safeNext(String(form?.get('next') ?? ''), '/fr/boutique/'), ctx.url);
   try {
-    const r = await redeem(getDb(env), user.id, offerId);
+    const r = await redeem(getDb(env), user.id, offerId, new Date(), String(form?.get('key') ?? ''));
     if (json) return Response.json(r);
     back.searchParams.set('echange', r.id); // pas le code dans l'URL (historique, journaux)
   } catch (e) {

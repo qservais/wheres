@@ -59,7 +59,7 @@ export async function publicProfile(db: Db, handle: string) {
     confirmedCafes: stamps.filter((s) => s.confirmed).length,
     citiesCompleted: badges.filter((b) => b.badgeId.startsWith('local-legend:')).map((b) => b.badgeId.slice('local-legend:'.length)),
     badges: badges.map((b) => b.badgeId),
-    shopStickers: bought.map((b) => b.stickerId), // famille « Boutique » : hors badges, hors classement
+    shopStickers: bought.map((b) => b.stickerId), // familles « Boutique » et « Partenaires » : hors badges, hors classement, jamais le bon ni son code
     stamps: stamps.map(({ name, slug, citySlug, confirmed }) => ({ name, slug, citySlug, confirmed: !!confirmed })),
   };
 }

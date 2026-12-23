@@ -5,7 +5,7 @@ import Icon from './Icon.astro';
 import NextSticker from './NextSticker.astro';
 import StickerPick from './StickerPick.astro';
 import { badgeKind, CITY_TIERS, type BadgeFamily, type BadgeInfo, type Progress } from '../domain/badges';
-import { stickerById, type StickerId } from '../lib/stickers';
+import { isPartnerSticker, ownedSticker } from '../lib/stickers';
 
 interface Props {
   progress: Record<string, Progress>;
@@ -23,7 +23,9 @@ interface Props {
   shopHref?: string;
 }
 const { progress, info, held, heldOnly = false, awarded = {}, fillHref, shop = [], shopHref } = Astro.props;
-const shopItems = shop.map((b) => ({ ...b, st: stickerById(b.stickerId as StickerId) })).filter((b) => b.st);
+const extra = shop.flatMap((b) => { const st = ownedSticker(b.stickerId); return st ? [{ ...b, st }] : []; });
+const partnerItems = extra.filter((b) => isPartnerSticker(b.stickerId));
+const shopItems = extra.filter((b) => !isPartnerSticker(b.stickerId));
 
 interface Item { id: string; info: BadgeInfo; p: Progress; held: boolean }
 const items: Item[] = Object.keys(info)
@@ -102,13 +104,21 @@ const heldCount = items.filter((it) => it.held).length;
       </section>
     );
   })}
+  {partnerItems.length > 0 && (
+    <section>
+      <h3>Partenaires <span class="tally">{partnerItems.length}</span></h3>
+      <ul class="stuck-list" role="list">
+        {partnerItems.map((b) => <li><StickerPick {...b.st} held awardedAt={b.createdAt} seenKey={heldOnly ? undefined : `boutique:${b.stickerId}`} /></li>)}
+      </ul>
+    </section>
+  )}
   {(shopItems.length > 0 || (!heldOnly && shopHref)) && (
     <section>
       <h3>Boutique {shopItems.length > 0 && <span class="tally">{shopItems.length}</span>}</h3>
       {shopItems.length > 0 ? (
         <ul class="stuck-list" role="list">
           {shopItems.map((b) => (
-            <li><StickerPick id={`boutique:${b.stickerId}`} info={{ name: b.st.name, description: 'Échangé contre des woffees à la boutique.', family: 'boutique' }} held art={b.st} awardedAt={b.createdAt} seenKey={heldOnly ? undefined : `boutique:${b.stickerId}`} /></li>
+            <li><StickerPick {...b.st} held awardedAt={b.createdAt} seenKey={heldOnly ? undefined : `boutique:${b.stickerId}`} /></li>
           ))}
         </ul>
       ) : (
