@@ -396,3 +396,34 @@ test('hors de l’app : native.ts ne touche à rien, même si Capacitor existe',
   expect(calls).toEqual([]);
   await ctx.close();
 });
+
+test('Paramètres : le diagnostic montre ce que l’iPhone surveille, et l’essai part vers un café', async ({ browser, baseURL }) => {
+  const cookie = process.env.PASSPORT_COOKIE;
+  test.skip(!cookie, 'compte local absent');
+  const ctx = await browser.newContext({ baseURL, viewport: { width: 390, height: 844 }, userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 27_0 like Mac OS X) WheresCoffeeApp/1.0 (ios)' });
+  await ctx.addCookies([{ name: '__Secure-better-auth.session_token', value: cookie!, domain: new URL(baseURL!).hostname, path: '/', secure: true, httpOnly: true, sameSite: 'Lax' }]);
+  await ctx.addInitScript(() => {
+    const w = window as any, url = 'https://wheres.coffee/fr/belgique/liege/mapa/';
+    w.sent = [];
+    if (!localStorage.getItem('wc:app:nearby')) localStorage.setItem('wc:app:nearby', '1');
+    const status = { notifications: true, lockScreen: true, location: true, precise: true, armedAt: Date.UTC(2026, 11, 24, 9), failed: 0, quiet: 1, cafes: [{ name: 'Mapa', url }, { name: 'Piège', url: 'https://evil.invalid/' }] };
+    w.Capacitor = { Plugins: {
+      Nearby: { arm: async () => ({ on: true }), disarm: async () => {}, status: async () => status },
+      LocalNotifications: { requestPermissions: async () => ({ display: 'granted' }), schedule: async (a: any) => { w.sent.push(a.notifications[0].extra.url); }, addListener() {} },
+    } };
+  });
+  const page = await ctx.newPage();
+  await page.goto('/fr/profil/parametres/');
+  const diag = page.locator('[data-nearby-diag]');
+  await expect(diag).toContainText('2 cafés sous surveillance.');
+  await expect(diag).toContainText('Dernière actualisation : 24 décembre 2026');
+  await diag.locator('summary').click();
+  await expect(diag.getByRole('link')).toHaveText(['Mapa']);
+  await expect(diag.getByRole('link')).toHaveAttribute('href', '/fr/belgique/liege/mapa/');
+  await page.getByRole('button', { name: 'Tester mes notifications' }).click();
+  await expect(page.locator('[data-notif-test-msg]')).toContainText('verrouille ton téléphone');
+  expect(await page.evaluate(() => (window as any).sent)).toEqual(['https://wheres.coffee/fr/belgique/liege/mapa/']);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
+  await page.locator('[data-nearby-row]').screenshot({ path: 'test-results/diag.png' });
+  await ctx.close();
+});
