@@ -61,6 +61,18 @@ test.describe('connecté', () => {
     await expect(page.locator('[data-week]').getByRole('heading', { name: 'Cette semaine' })).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
   });
+  test('ticket de tampon : posé sous la rangée, bouton « Ranger » atteignable au-dessus de la barre', async ({ page }) => {
+    await page.goto('/fr/belgique/liege/8grams-store/?visite=declared&ticket=1-2');
+    await expect(page.locator('html')).toHaveAttribute('data-app', 'ios');
+    const close = page.locator('[data-ticket]').getByRole('link', { name: 'Ranger le ticket' });
+    await close.scrollIntoViewIfNeeded();
+    const [btn, bar] = [(await close.boundingBox())!, (await page.locator('[data-tabbar] .tabbar').boundingBox())!];
+    expect(btn.height).toBeGreaterThanOrEqual(44);
+    expect(btn.y + btn.height <= bar.y || btn.x + btn.width <= bar.x || btn.x >= bar.x + bar.width, 'le bouton n’est pas sous la barre').toBe(true);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
+    await close.click();
+    await expect(page.locator('[data-ticket]')).toHaveCount(0);
+  });
 });
 
 test('Moi : la ligne légale compacte reste (confidentialité accessible dans l’app)', async ({ page }) => {

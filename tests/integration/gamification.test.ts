@@ -1,6 +1,6 @@
 import { env } from 'cloudflare:workers';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { eq } from 'drizzle-orm';
+import { and, eq, gte } from 'drizzle-orm';
 import type { Db } from '../../src/db/client';
 import * as s from '../../src/db/schema';
 import { evaluateBadges } from '../../src/domain/badges';
@@ -11,6 +11,7 @@ import { activeOffers, redeem, ShopError, validateCode } from '../../src/domain/
 import { loadQuest } from '../../src/domain/quests';
 import { addDays, isoWeek, todayInBrussels } from '../../src/domain/secret-stickers';
 import { loadStreak } from '../../src/domain/streak';
+import { type Ticket, TICKET_WINDOW_MS, visitTicket } from '../../src/domain/ticket';
 import { balance, WOFFEE_RULES } from '../../src/domain/woffees';
 import { GET as getLikes, POST as postLike } from '../../src/pages/api/likes';
 import { POST as postProfile } from '../../src/pages/api/profile';
@@ -35,8 +36,14 @@ const post = async (cafeId: string, visitedOn: string, i: number, userId = 'u1')
   const fd = new FormData();
   for (const [k, v] of Object.entries({ cafeId, visitedOn, ...at(i) })) fd.set(k, String(v));
   const res = await postVisit(apiCtx(new Request('https://wheres.coffee/api/visits/', { method: 'POST', body: fd, headers: { accept: 'application/json' } }), await seedUser(db, userId)));
-  return await res.json() as { woffees: number; confirmed: boolean; week: string[] };
+  return await res.json() as { woffees: number; confirmed: boolean; ticket: Ticket & { status: string } };
 };
+const confirmedOn = (userId: string, cafeId: string, visitedOn: string, confirmation: 'confirmed' | 'declared' = 'confirmed') =>
+  db.insert(s.visits).values({ id: `${userId}-${cafeId}-${visitedOn}`, userId, cafeId, visitedOn, confirmation, createdAt: NOW });
+/** Écritures du journal du membre depuis `since`, hors Couronne du comptoir (elle n'est pas sur le ticket). */
+const written = async (userId: string, since: Date) =>
+  (await db.select().from(s.woffeeLedger).where(and(eq(s.woffeeLedger.userId, userId), gte(s.woffeeLedger.createdAt, since)))).filter((r) => r.reason !== 'crown');
+const amounts = (xs: { amount: number }[]) => xs.map((x) => x.amount).sort((a, b) => a - b);
 
 describe('woffees des visites', () => {
   it('première visite confirmée +30, autre jour +10, déclarée +5', async () => {
@@ -85,7 +92,7 @@ describe('woffees des visites', () => {
     const body = await res.json() as { woffees: number; confirmed: boolean; visit: { id: string } };
     expect(body).toMatchObject({ woffees: R.declaredVisit + R.badge, confirmed: false });
     // « Et maintenant ? » : l'objectif le plus proche, calculé après la visite (1/5 du palier Bronze), avec les cafés qui comptent.
-    expect(body).toMatchObject({ next: { text: 'Encore 4 pour Liège · Bronze', href: '/fr/belgique/liege/?nonvisites=1#toutes', cta: 'Voir les cafés qui comptent' } });
+    expect(body).toMatchObject({ ticket: { status: 'declared', next: { text: 'Encore 4 pour Liège · Bronze', href: '/fr/belgique/liege/?nonvisites=1#toutes', cta: 'Voir les cafés qui comptent' } } });
 
     const del = (u: unknown) => deleteVisitRoute(apiCtx(new Request(`https://wheres.coffee/api/visits/${body.visit.id}/delete/`, { method: 'POST', headers: { accept: 'application/json' } }), u, { id: body.visit.id }));
     expect((await del(await seedUser(db, 'u2'))).status).toBe(404); // pas la sienne
@@ -94,8 +101,6 @@ describe('woffees des visites', () => {
 });
 
 describe('série de semaines', () => {
-  const confirmedOn = (userId: string, cafeId: string, visitedOn: string, confirmation: 'confirmed' | 'declared' = 'confirmed') =>
-    db.insert(s.visits).values({ id: `${userId}-${cafeId}-${visitedOn}`, userId, cafeId, visitedOn, confirmation, createdAt: NOW });
   const streakRows = async () => (await db.select().from(s.woffeeLedger).where(eq(s.woffeeLedger.reason, 'streak'))).map((r) => [r.userId, r.ref, r.amount]);
 
   it('prime de palier : rien à la lecture, versée une seule fois, même si la série est perdue puis refaite', async () => {
@@ -127,11 +132,15 @@ describe('série de semaines', () => {
     const today = todayInBrussels();
     for (const i of [1, 2, 3]) await confirmedOn('u1', 'k2', addDays(today, -7 * i));
     // Visite déclarée (sans position) : ni ligne ni prime.
-    expect(await post('k3', today, NaN)).toMatchObject({ confirmed: false, week: [] });
+    const prime = { label: 'Série de 4 semaines', amount: R.streak };
+    const declared = await post('k3', today, NaN);
+    expect(declared).toMatchObject({ confirmed: false, ticket: { week: [] } });
+    expect(declared.ticket.lines).not.toContainEqual(prime);
     const first = await post('k1', today, 1);
-    expect(first).toMatchObject({ confirmed: true, week: ['Semaine validée, série de 4 semaines.', `Prime de série\u00a0: +${R.streak} woffees.`] });
+    expect(first).toMatchObject({ confirmed: true, ticket: { week: ['Série de 4 semaines\u00a0: semaine validée.'] } });
+    expect(first.ticket.lines).toContainEqual(prime);
     // Sur place avec des dates anciennes : confirmées aujourd'hui, elles comptent pour cette semaine seulement.
-    for (const i of [4, 5, 6, 7]) expect(await post('k4', addDays(today, -7 * i), 4)).toMatchObject({ confirmed: true, week: [] });
+    for (const i of [4, 5, 6, 7]) expect((await post('k4', addDays(today, -7 * i), 4)).ticket.lines).not.toContainEqual(prime);
     expect(await loadStreak(db, 'u1')).toMatchObject({ current: 4, thisWeek: 5 });
     expect(await streakRows()).toEqual([['u1', 'streak:4', R.streak]]);
   });
@@ -139,21 +148,22 @@ describe('série de semaines', () => {
 
 describe('quête de la semaine', () => {
   const questRows = async () => (await db.select().from(s.woffeeLedger).where(eq(s.woffeeLedger.reason, 'quest'))).map((r) => [r.userId, r.ref, r.amount]);
-  const line = `Quête de la semaine réussie\u00a0: +${R.quest} woffees.`;
+  const line = { label: 'Quête de la semaine', amount: R.quest };
 
   it('passeport vide : un café jamais visité ; prime versée une seule fois par semaine, sur une visite confirmée', async () => {
     const today = todayInBrussels(), ref = `quest:${isoWeek(today)}`;
     expect(await loadQuest(db, 'u1')).toMatchObject({ label: 'Tamponne un café où tu n’es jamais allé.', done: false, woffees: 0 });
     // Déclarée : la quête attend. Lecture seule (passeport) : rien ne se verse.
-    expect((await post('k1', today, NaN)).week).toEqual([]);
+    expect((await post('k1', today, NaN)).ticket).toMatchObject({ week: [], quest: { label: 'Tamponne un café où tu n’es jamais allé.' } });
     expect(await loadQuest(db, 'u1')).toMatchObject({ done: false, woffees: 0 });
     // La même visite confirmée sur place : quête réussie, prime comptée dans les woffees de la réponse.
     const before = await balance(db, 'u1');
     const ok = await post('k1', today, 1);
-    expect(ok.week).toContain(line);
+    expect(ok.ticket.lines).toContainEqual(line);
+    expect(ok.ticket).toMatchObject({ quest: null, week: expect.arrayContaining(['Quête de la semaine réussie.']) });
     expect(await balance(db, 'u1') - before).toBe(ok.woffees);
     // Un second café confirmé la même semaine : plus de prime, la quête reste la même et reste réussie.
-    expect((await post('k2', today, 2)).week).not.toContain(line);
+    expect((await post('k2', today, 2)).ticket.lines).not.toContainEqual(line);
     expect(await loadQuest(db, 'u1', new Date(), { award: true })).toMatchObject({ label: 'Tamponne un café où tu n’es jamais allé.', done: true, woffees: 0 });
     expect(await questRows()).toEqual([['u1', ref, R.quest]]);
     // Supprimer la visite ne reprend pas la prime et ne la reverse pas une seconde fois.
@@ -177,6 +187,52 @@ describe('quête de la semaine', () => {
     expect((await loadQuest(db, 'u1', next, { award: true }))!.woffees).toBe(R.quest);
     expect((await loadQuest(db, 'u1', next, { award: true }))!.woffees).toBe(0);
     expect((await questRows()).sort()).toEqual([['u1', 'quest:2026-W52', R.quest], ['u1', 'quest:2026-W53', R.quest], ['u2', 'quest:2026-W52', R.quest]]);
+  });
+});
+
+describe('ticket de tampon', () => {
+  it('une ligne par écriture du journal de cette visite, total égal à leur somme ; contexte, suite et avis', async () => {
+    const today = todayInBrussels();
+    for (const i of [1, 2, 3]) await confirmedOn('u1', 'k2', addDays(today, -7 * i)); // de quoi faire tomber un palier de série
+    const mark = new Date();
+    const r = await post('k1', today, 1);
+    const rows = await written('u1', mark);
+    expect(amounts(r.ticket.lines)).toEqual(amounts(rows));
+    // La quête de la semaine dépend du tirage (retour ou nouveau café) : sa ligne n'est là que si elle vient d'être réussie.
+    expect(new Set(r.ticket.lines.map((l) => l.label).filter((l) => l !== 'Quête de la semaine')))
+      .toEqual(new Set(['Nouveau café confirmé sur place', 'Série de 4 semaines', 'Sticker First Sip', 'Sticker Premier tampon']));
+    expect(r.ticket.total).toBe(rows.reduce((n, x) => n + x.amount, 0));
+    // Le solde bouge d'autant, Couronne du comptoir comprise (elle n'a pas de ligne ici).
+    const crown = (await db.select().from(s.woffeeLedger).where(and(eq(s.woffeeLedger.userId, 'u1'), eq(s.woffeeLedger.reason, 'crown')))).reduce((n, x) => n + x.amount, 0);
+    expect(r.woffees).toBe(r.ticket.total + crown);
+    expect(r.ticket).toMatchObject({ status: 'confirmed', context: ['Ton 2e café à Liège.'], review: R.firstReview, next: { cta: 'Voir les cafés qui comptent' } });
+
+    // La même visite renvoyée : rien de neuf au journal, donc aucune ligne et un total nul.
+    expect((await post('k1', today, 1)).ticket).toMatchObject({ lines: [], total: 0, context: ['Ton 2e café à Liège.'] });
+    // Retour un autre jour, déclaré puis position trop loin : l'état le dit, les lignes restent celles du journal.
+    const back = await post('k1', addDays(today, -1), NaN);
+    expect(back.ticket).toMatchObject({ status: 'declared', lines: [{ label: 'Visite ajoutée au carnet', amount: R.declaredVisit }], total: R.declaredVisit, context: ['Ton 2e passage ici.'] });
+    expect((await post('k1', addDays(today, -2), 5)).ticket).toMatchObject({ status: 'far', context: ['Ton 3e passage ici.'] });
+    // Un avis déjà donné : plus d'invitation.
+    await db.insert(s.reviews).values({ id: 'r1', cafeId: 'k1', userId: 'u1', body: 'Bon.', createdAt: NOW, updatedAt: NOW });
+    expect((await post('k1', today, 1)).ticket.review).toBeNull();
+  });
+
+  it('sans JS : la redirection porte la fenêtre du ticket, et la relecture donne les mêmes lignes que le journal', async () => {
+    const fd = new FormData();
+    for (const [k, v] of Object.entries({ cafeId: 'k1', visitedOn: todayInBrussels(), next: '/fr/belgique/liege/cafe-1/', ...at(1) })) fd.set(k, String(v));
+    const mark = new Date();
+    const res = await postVisit(apiCtx(new Request('https://wheres.coffee/api/visits/', { method: 'POST', body: fd }), await seedUser(db, 'u1')));
+    expect(res.status).toBe(303);
+    const [, from, to] = /^\/fr\/belgique\/liege\/cafe-1\/\?visite=confirmed&ticket=(\d+)-(\d+)&timbres=[^#]+#ticket$/.exec(res.headers.get('location')!)!;
+    expect(+to - +from).toBeLessThanOrEqual(TICKET_WINDOW_MS);
+    const ticket = await visitTicket(db, 'u1', 'k1', new Date(+from), new Date(+to), 'fr');
+    const rows = await written('u1', mark);
+    expect(rows.length).toBeGreaterThan(2);
+    expect(amounts(ticket.lines)).toEqual(amounts(rows));
+    expect(ticket.total).toBe(rows.reduce((n, x) => n + x.amount, 0));
+    // Hors fenêtre : rien n'est repris d'une autre visite.
+    expect((await visitTicket(db, 'u1', 'k1', new Date(+to + 1), new Date(+to + 1000), 'fr')).lines).toEqual([]);
   });
 });
 

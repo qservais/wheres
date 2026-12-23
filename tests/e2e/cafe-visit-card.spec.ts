@@ -118,35 +118,55 @@ test.describe('connecté', () => {
     await expect(page.locator('.sheet:popover-open').getByRole('heading', { name: 'Ajouter une visite passée' })).toBeVisible();
   });
 
-  // « Et maintenant ? » : la réponse du serveur est simulée (rien n'est écrit), l'objectif reste sous la rangée.
-  test('après un tampon : l’objectif suivant se pose sous la rangée, avec le lien vers les cafés qui comptent', async ({ page }) => {
-    const next = { text: 'Plus qu’un pas pour Outremeuse', href: '/fr/belgique/liege/?q=Outremeuse&nonvisites=1#toutes', cta: 'Voir les cafés qui comptent' };
-    await page.route('**/api/visits/', (r) => r.fulfill({ json: { visit: { visitedOn: '2000-01-01' }, newBadges: [], woffees: 5, confirmed: false, next } }));
+  // Ticket de tampon : la réponse de l'API est simulée (rien n'est écrit), le ticket lui-même est rendu par le serveur.
+  // Fenêtre 1-2 : aucune écriture du journal n'y tombe, donc pas de ligne de gain ; les lignes sont couvertes par tests/integration/gamification.test.ts.
+  const TICKET = 'visite=declared&ticket=1-2';
+  test('après un tampon : le ticket se pose sous la rangée, reste plus de 10 s, se range au bouton ; l’objectif suivant reprend sa place', async ({ page }) => {
+    test.setTimeout(180_000);
+    await page.route('**/api/visits/', (r) => r.fulfill({ json: { visit: { visitedOn: '2000-01-01' }, newBadges: [], woffees: 0, confirmed: false, ticket: { status: 'declared', from: 1, to: 2 } } }));
     await page.goto(FICHE);
     const go = page.locator('.trio .visit-btn.go');
     test.skip(!(await go.isVisible()), 'visite du jour déjà consignée');
     await go.click();
     await page.locator('.sheet:popover-open').getByRole('button', { name: /Ajouter au carnet/ }).click();
-    const line = page.locator('.cafe-actions > [data-next]'); // hors du message qui s'efface
-    await expect(line).toBeVisible();
-    await expect(line).toContainText(next.text);
-    const link = line.getByRole('link', { name: next.cta });
-    await expect(link).toHaveAttribute('href', next.href);
-    expect((await link.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+    const ticket = page.locator('.cafe-actions [data-ticket]');
+    await expect(ticket.getByRole('heading', { name: 'Ajoutée au carnet' })).toBeVisible({ timeout: 60_000 });
+    await expect(page.locator('[data-next]')).toBeHidden(); // un seul objet : l'objectif suivant est dans le ticket, pas en double
+    await page.waitForTimeout(10_500); // plus de minuterie
+    await expect(ticket).toBeVisible();
+    const close = ticket.getByRole('link', { name: 'Ranger le ticket' });
+    await close.scrollIntoViewIfNeeded();
+    expect((await close.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+    for (const el of await ticket.locator('.tk-next a, .tk-next button').all()) expect((await el.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
+    await close.click();
+    await expect(ticket).toHaveCount(0);
+    // Rangé : s'il y a un défi entamé, il reste sous la rangée avec son lien.
+    const next = page.locator('.cafe-actions > [data-next]');
+    if (await next.getAttribute('hidden') === null) {
+      await expect(next).toBeVisible();
+      expect((await next.getByRole('link').boundingBox())!.height).toBeGreaterThanOrEqual(44);
+    }
   });
 
   test.describe('sans JS', () => {
     test.use({ javaScriptEnabled: false });
-    test('un café déjà au passeport montre le même objectif que « À portée de main »', async ({ page }) => {
+    test('retour du formulaire classique : le même ticket, rendu par le serveur, avec l’objectif de « À portée de main » ; « Ranger » revient à la fiche', async ({ page }) => {
+      test.setTimeout(180_000);
       expect((await page.goto('/fr/passport/'))!.status()).toBe(200);
       const reach = page.locator('a[data-reach-id]');
-      test.skip(!(await reach.count()), 'aucun défi entamé pour ce compte');
-      const href = await reach.getAttribute('href');
+      const href = (await reach.count()) ? await reach.getAttribute('href') : null;
       await page.goto('/fr/passport/journal/?vue=cafes');
-      const cafe = await page.locator('main a[href^="/fr/belgique/"]').first().getAttribute('href');
-      await page.goto(`${cafe}?visite=declared&woffees=5`); // retour du formulaire classique
-      await expect(page.locator('[data-next]').getByRole('link')).toHaveAttribute('href', href!);
-      await expect(page.locator('[data-next]')).toBeVisible();
+      const cafe = (await page.locator('main a[href^="/fr/belgique/"]').first().getAttribute('href'))!;
+      await page.goto(`${cafe}?${TICKET}#ticket`);
+      const ticket = page.locator('[data-ticket="declared"]');
+      await expect(ticket.getByRole('heading', { name: 'Ajoutée au carnet' })).toBeVisible();
+      await expect(ticket.locator('.tk-notes')).toContainText(/Ton \d+e passage ici\.|Ton \d+(er|e) café à /);
+      if (href) await expect(ticket.locator('.tk-next a').first()).toHaveAttribute('href', href);
+      await ticket.getByRole('link', { name: 'Ranger le ticket' }).click();
+      await expect(page).toHaveURL(new RegExp(`${cafe}$`));
+      await expect(page.locator('[data-ticket]')).toHaveCount(0);
+      if (href) await expect(page.locator('[data-next]').getByRole('link')).toHaveAttribute('href', href);
     });
   });
 });
