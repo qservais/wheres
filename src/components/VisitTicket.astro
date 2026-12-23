@@ -1,8 +1,10 @@
 ---
 // Ticket de tampon : un seul papier, lu de haut en bas, qui reste jusqu'à ce que le membre le range.
-// Gains (une ligne par écriture du journal des woffees, puis le total), contexte, série et quête, objectif suivant, invitation à donner son avis.
+// Gains (une ligne par écriture du journal des woffees, puis le total), contexte, série et quête, « Qu'as-tu pris ? » (facultatif, sans gain),
+// objectif suivant, invitation à donner son avis.
 // Rendu par le serveur seulement : après la redirection sans JS, et relu tel quel par le script de CafeActions après un tampon.
 // « Ranger le ticket » est un lien vers la fiche sans paramètre (sans JS : la page revient sans ticket) ; le script l'intercepte.
+import DrinkPick from './DrinkPick.astro';
 import Icon from './Icon.astro';
 import type { Ticket, TicketStatus } from '../domain/ticket';
 
@@ -14,8 +16,8 @@ const head = {
   far: ['Pas confirmée', 'Ta position semble trop loin ou trop imprécise : la visite est gardée comme déclarée. Réessaie au comptoir.'],
 }[status];
 const notes = [...t.context, ...t.week];
-// Ordre d'arrivée des lignes (--i) : gains, total, contexte, puis la suite.
-const iTotal = t.lines.length, iNotes = iTotal + 1, iNext = iNotes + notes.length;
+// Ordre d'arrivée des lignes (--i) : gains, total, contexte, boisson, puis la suite.
+const iTotal = t.lines.length, iNotes = iTotal + 1, iDrink = iNotes + notes.length, iNext = iDrink + 1;
 const STEP = 90, START = 450; // ms, repris par l'animation CSS et par le décompte du total
 ---
 <section class="ticket" id="ticket" data-ticket={status} aria-labelledby="ticket-t">
@@ -33,6 +35,11 @@ const STEP = 90, START = 450; // ms, repris par l'animation CSS et par le décom
     </dl>
   )}
   {notes.length > 0 && <ul class="tk-notes" role="list">{notes.map((n, i) => <li style={`--i:${iNotes + i}`}>{n}</li>)}</ul>}
+  {t.visit && (
+    <div class="tk-drink" style={`--i:${iDrink}`}>
+      <DrinkPick visitId={t.visit.id} drink={t.visit.drink} next={`${close}?visite=${status}&ticket=${t.from}-${t.to}-${t.visit.id}#ticket`} />
+    </div>
+  )}
   {(t.next || t.quest || t.review) && (
     <div class="tk-next">
       <h3 style={`--i:${iNext}`}>Et maintenant ?</h3>
@@ -63,7 +70,7 @@ const STEP = 90, START = 450; // ms, repris par l'animation CSS et par le décom
   .tk-head { display: grid; gap: 2px; margin: 0 calc(-1 * var(--s-4)); padding: var(--s-3) var(--s-4); background: var(--miel); animation: unveil-up .4s .2s var(--ease-out) both; }
   .tk-head h2 { margin: 0; font: var(--display-weight) var(--fs-lg)/1.05 var(--font-display); letter-spacing: var(--display-tracking); text-transform: uppercase; }
   .tk-head p, .tk-next p { margin: 0; font-size: var(--fs-sm); line-height: 1.35; }
-  .tk-lines > div, .tk-notes li, .tk-next > * { animation: unveil-up .32s calc(450ms + var(--i) * 90ms) var(--ease-out) both; }
+  .tk-lines > div, .tk-notes li, .tk-drink, .tk-next > * { animation: unveil-up .32s calc(450ms + var(--i) * 90ms) var(--ease-out) both; }
   .tk-lines { display: grid; margin: 0; }
   .tk-lines > div { display: flex; align-items: baseline; justify-content: space-between; gap: var(--s-3); padding-block: 6px; border-bottom: 1px dashed color-mix(in oklab, var(--ink) 35%, transparent); font-size: var(--fs-sm); }
   .tk-lines dt { min-width: 0; overflow-wrap: anywhere; }
@@ -74,6 +81,7 @@ const STEP = 90, START = 450; // ms, repris par l'animation CSS et par le décom
   .tk-total dd :global(.icon) { align-self: center; }
   .tk-total small { font: 700 var(--fs-xs)/1 var(--font-ui); }
   .tk-notes { display: grid; gap: 2px; margin: 0; padding: 0; list-style: none; font-size: var(--fs-sm); font-weight: 700; }
+  .tk-drink { padding-top: var(--s-3); border-top: 1px solid color-mix(in oklab, var(--ink) 23%, transparent); }
   .tk-next { display: grid; gap: var(--s-2); padding-top: var(--s-3); border-top: 1px solid color-mix(in oklab, var(--ink) 23%, transparent); }
   .tk-next h3 { margin: 0; font: 800 var(--fs-xs)/1.2 var(--font-ui); letter-spacing: .1em; text-transform: uppercase; }
   /* Liens dans la phrase : le rembourrage vertical fait une cible de 44 px sans écarter les lignes. */

@@ -14,6 +14,7 @@ import { requireUser } from '../../auth/guards';
 import { getDb } from '../../db/client';
 import { loadPassport, plural, cityHint } from '../../domain/passport';
 import { loadQuest } from '../../domain/quests';
+import { todayInBrussels } from '../../domain/secret-stickers';
 import { loadStreak } from '../../domain/streak';
 import { WOFFEE_RULES } from '../../domain/woffees';
 import { CITY_COMPLETE_STICKERS, stickerById, stickerSrc, type StickerId } from '../../lib/stickers';
@@ -55,6 +56,9 @@ const civil = (v: { visitedOn: string; retro: string | null }) => ({
   text: new Date(`${v.visitedOn}T12:00:00Z`).toLocaleDateString('fr-BE', { ...(v.retro === 'month' ? {} : { day: 'numeric' }), month: 'long', year: 'numeric', timeZone: 'UTC' }),
 });
 const activeStamp = active ? stampFor(active.slug) : undefined;
+// « Ton année en cafés » : le lien n'existe que si l'année en cours compte une visite datée (même règle que src/domain/year.ts).
+const year = todayInBrussels().slice(0, 4);
+const yearStarted = pp.history.some((v) => v.retro !== 'unknown' && v.visitedOn.startsWith(`${year}-`));
 ---
 <Base lang={lang} title="Mon passeport" description="Ton passeport café : villes, tampons et visites." canonical={new URL(`/${lang}/passport/`, Astro.site).href} noindex>
   <!-- Anciennes ancres (passeport V3) : chacune rouvre son écran, avant le premier rendu utile. -->
@@ -93,6 +97,7 @@ const activeStamp = active ? stampFor(active.slug) : undefined;
         )}
 
         <PassportStats cafes={cafeCount} cities={cityCount} stickers={ownedCount} />
+        {yearStarted && <ActionRow icon="calendar" title="Ton année en cafés" desc={`${year} racontée avec tes vrais chiffres`} href={u('passport/annee/')} data-year-link />}
 
         <section class="block" aria-labelledby="week-t" data-week>
           <h2 id="week-t" class="h">Cette semaine</h2>

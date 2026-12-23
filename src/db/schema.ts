@@ -17,6 +17,8 @@ export const USER_ROLE = ['user', 'editor', 'admin'] as const;
 export const VISIT_CONFIRMATION = ['declared', 'confirmed'] as const;
 /** Visite passée (« souvenir ») : précision de la date saisie. NULL = visite du jour, consignée normalement. */
 export const VISIT_RETRO = ['day', 'month', 'unknown'] as const;
+/** « Qu'as-tu pris ? » : liste courte et fixe, une valeur par visite (libellés : DRINKS dans src/domain/collection.ts). */
+export const VISIT_DRINK = ['espresso', 'filtre', 'cappuccino', 'flat-white', 'latte', 'matcha', 'chai', 'the', 'autre'] as const;
 export const COLLECTION_KIND = ['city_reference', 'editorial'] as const;
 export const PROOF_TYPE = ['domain_challenge', 'phone_callback', 'document'] as const;
 export const CLAIM_STATUS = ['pending', 'verified', 'refused', 'disputed', 'revoked'] as const;
@@ -275,6 +277,8 @@ export const visits = sqliteTable('visits', {
   // Souvenir : day = visited_on exact ; month = 1er du mois ; unknown = jour de saisie (affiché « date inconnue »).
   // Sans CHECK : l'ajouter forcerait drizzle-kit à reconstruire la table ; les valeurs sont posées par addPastVisits seul.
   retro: text('retro', { enum: VISIT_RETRO }),
+  /** Ce que le membre dit avoir bu : déclaration libre, jamais récompensée. Sans CHECK (même raison que retro) : posée par setVisitDrink seul. */
+  drink: text('drink', { enum: VISIT_DRINK }),
   createdAt: ts('created_at').notNull(),
   /** Moment où la visite est passée « confirmée » (null avant 2026-12-21 : heure exacte inconnue, jamais reconstituée). */
   confirmedAt: ts('confirmed_at'),

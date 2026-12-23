@@ -90,6 +90,18 @@ test.describe('connecté', () => {
     await close.click();
     await expect(page.locator('[data-ticket]')).toHaveCount(0);
   });
+  test('ton année en cafés : une affiche plein écran dans l’app aussi, « Fermer » atteignable, rien ne déborde', async ({ page }) => {
+    await page.goto('/fr/passport/annee/');
+    await expect(page.locator('html')).toHaveAttribute('data-app', 'ios');
+    const { width, height } = page.viewportSize()!;
+    expect(await page.locator('[data-year]').boundingBox()).toEqual({ x: 0, y: 0, width, height }); // par-dessus l'en-tête, sans barre du bas
+    await expect(page.locator('[data-tabbar]')).toHaveCount(0);
+    const close = page.getByRole('link', { name: 'Fermer' });
+    expect((await close.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+    expect(await page.evaluate(() => { const r = document.querySelector('[data-year]')!; return r.scrollWidth - r.clientWidth; })).toBeLessThanOrEqual(0);
+    await close.click();
+    await expect(page).toHaveURL(/\/fr\/passport\/$/);
+  });
 });
 
 test('Moi : la ligne légale compacte reste (confidentialité accessible dans l’app)', async ({ page }) => {
