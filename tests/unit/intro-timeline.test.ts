@@ -23,7 +23,7 @@ class FakeEl {
 const g = globalThis as Record<string, unknown>;
 const saved: Record<string, unknown> = {};
 const stubs: Record<string, unknown> = {
-  document: { createElement: (t: string) => new FakeEl(t), hidden: false, addEventListener: (k: string) => listeners.add(`d:${k}`), removeEventListener: (k: string) => listeners.delete(`d:${k}`) },
+  document: { documentElement: { dataset: {} }, createElement: (t: string) => new FakeEl(t), hidden: false, addEventListener: (k: string) => listeners.add(`d:${k}`), removeEventListener: (k: string) => listeners.delete(`d:${k}`) },
   Element: FakeEl, matchMedia: () => ({ matches: false }),
   requestAnimationFrame: () => 1, cancelAnimationFrame: () => {},
   addEventListener: (k: string) => listeners.add(`w:${k}`), removeEventListener: (k: string) => listeners.delete(`w:${k}`),

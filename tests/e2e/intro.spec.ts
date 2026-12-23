@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { devices, expect, test, type Page } from '@playwright/test';
 
 // Règles de déclenchement de l'intro animée (Intro.astro) : nouveau navigateur, retours, garde-fous.
 test.use({ storageState: { cookies: [], origins: [] } });
@@ -171,4 +171,27 @@ test('rejeu par l’adresse : ?intro=first même déjà vue, sans toucher aux ma
   expect(await page.evaluate(() => sessionStorage.getItem('wc:intro:v1:session'))).toBeNull();
   await page.goto('/fr/?intro=return');
   await expect(page.locator('.wc-intro[data-mode="return"]')).toBeVisible();
+});
+
+test('app : à chaque ouverture, même vue il y a une minute ; jamais au retour sur l’accueil', async ({ browser, baseURL }) => {
+  const ctx = await browser.newContext({ baseURL, userAgent: `${devices['iPhone 13'].userAgent} WheresCoffeeApp/1.0 (ios)`, viewport: { width: 390, height: 844 } });
+  for (let launch = 0; launch < 2; launch++) { // un onglet neuf = une app relancée : le stockage local reste, la session repart de zéro
+    const page = await ctx.newPage();
+    await seed(page, Date.now() - 60_000);
+    await slow(page, 'motion/stamp-sprite.svg', 400); // réseau de téléphone : l'accueil attend sous le voile
+    await page.goto('/fr/', { waitUntil: 'commit' });
+    await expect.poll(() => veiled(page)).toBe(true);
+    await expect(page.locator('.wc-intro[data-mode="return"]')).toBeVisible();
+    await page.evaluate(() => dispatchEvent(new Event('scroll'))); // la webview qui se cale ne coupe pas l'intro
+    await page.waitForTimeout(100);
+    await expect(host(page)).toHaveCount(1);
+    await expect(host(page)).toHaveCount(0, { timeout: 2000 });
+    expect(await veiled(page)).toBe(false);
+    await page.goto('/fr/explore/');
+    await page.goto('/fr/', { waitUntil: 'domcontentloaded' });
+    await settle(page);
+    await expect(host(page)).toHaveCount(0);
+    await page.close();
+  }
+  await ctx.close();
 });
