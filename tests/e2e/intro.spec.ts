@@ -6,7 +6,7 @@ test.use({ storageState: { cookies: [], origins: [] } });
 const host = (p: Page) => p.locator('.wc-intro-host');
 const DAY = 24 * 3600 * 1000;
 /** Attend que l'intro se soit décidée (apparue ou non) : ~120 ms de budget après le chargement. */
-const settle = (p: Page) => p.waitForTimeout(600);
+const settle = async (p: Page) => { await p.waitForLoadState('load'); await p.waitForTimeout(600); };
 const seed = (p: Page, lastShown: number) => p.addInitScript((t) => {
   localStorage.setItem('wc:intro:v1:seen', '1');
   localStorage.setItem('wc:intro:v1:last-shown', String(t));
@@ -14,7 +14,8 @@ const seed = (p: Page, lastShown: number) => p.addInitScript((t) => {
 /** Les SVG en cache, comme pour un visiteur dont le navigateur les a déjà : le budget de 120 ms se joue sur le décodage. */
 const warm = async (p: Page) => { await p.goto('/fr/explore/'); await p.evaluate(() => Promise.all(['/brand/motion/walk-sprite.svg', '/brand/motion/stamp-sprite.svg', '/brand/logos/logo-primary-inverse.svg', '/brand/stickers/31-tour-liege.svg', '/brand/stickers/01-first-sip.svg', '/brand/stickers/10-coffee-traveller.svg', '/brand/stickers/14-cafe-dabord.svg', '/brand/stickers/22-pepites.svg', '/brand/logos/mark-w-question.svg', '/brand/logos/mark-w-question-crema.svg', '/brand/stickers/12-tamponne.svg'].map((u) => fetch(u)))); };
 // L'accueil ouvert « directement » : sans référent du site (la page explore préchauffe le cache mais ne doit pas compter).
-const openHome = (p: Page) => p.goto('/fr/', { referer: '' });
+// Sans attendre la fin du chargement : sur une machine chargée, l'intro (2,7 s) pouvait être finie avant que le test regarde.
+const openHome = (p: Page) => p.goto('/fr/', { referer: '', waitUntil: 'domcontentloaded' });
 
 test('nouveau navigateur : intro longue, « Passer » visible tout de suite, puis plus rien', async ({ page }) => {
   await warm(page);
@@ -109,6 +110,40 @@ test('réduction des animations, SVG manquant, stockage bloqué : jamais, et rie
   await settle(blocked);
   await expect(host(blocked)).toHaveCount(0);
   await blocked.close();
+});
+
+// Voile d'attente (première visite seulement) : un aplat Crema couvre l'accueil tant que l'intro n'est pas prête, 2 s au plus.
+const veiled = (p: Page) => p.evaluate(() => !!document.querySelector('[data-intro-veil]'));
+const slow = (p: Page, file: string, ms: number) => p.route(`**/brand/${file}`, async (r) => { await new Promise((ok) => setTimeout(ok, ms)); await r.continue(); });
+
+test('première visite, image lente : l’accueil attend sous le voile, puis l’intro joue', async ({ page }) => {
+  await slow(page, 'stickers/22-pepites.svg', 500); // bien au-delà des 120 ms laissés à un retour
+  await page.goto('/fr/', { referer: '', waitUntil: 'commit' });
+  await expect.poll(() => veiled(page)).toBe(true);
+  await expect(page.locator('.wc-intro[data-mode="first"]')).toBeVisible();
+  expect(await veiled(page)).toBe(false);
+});
+
+test('première visite, image qui n’arrive pas : le voile tombe à l’échéance, l’intro ne surgit pas ensuite', async ({ page }) => {
+  await slow(page, 'stickers/22-pepites.svg', 4000);
+  await page.goto('/fr/', { referer: '', waitUntil: 'commit' });
+  await expect.poll(() => veiled(page)).toBe(true);
+  await expect.poll(() => veiled(page), { timeout: 4000 }).toBe(false);
+  await expect(host(page)).toHaveCount(0);
+  await page.waitForTimeout(2500); // l'image est arrivée entre-temps
+  await expect(host(page)).toHaveCount(0);
+  expect(await page.evaluate(() => localStorage.getItem('wc:intro:v1:seen'))).toBeNull(); // pas vue : elle jouera à la prochaine visite
+});
+
+test('déjà vue, image lente : jamais de voile, l’accueil s’affiche tout de suite et sans intro', async ({ page }) => {
+  await seed(page, Date.now() - 2 * DAY);
+  await slow(page, 'motion/stamp-sprite.svg', 500);
+  await page.goto('/fr/', { referer: '', waitUntil: 'domcontentloaded' });
+  expect(await veiled(page)).toBe(false);
+  await expect(page.locator('h1')).toBeVisible();
+  await page.waitForTimeout(1200);
+  await expect(host(page)).toHaveCount(0);
+  expect(await veiled(page)).toBe(false);
 });
 
 test('pas de débordement horizontal de 320 à 430 px ni sur ordinateur', async ({ page }) => {

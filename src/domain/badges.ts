@@ -60,6 +60,11 @@ export const BADGE_RULES = {
   noWoffees: ['bonjour-cafe'] as readonly string[],
 } as const;
 
+/** Ce que rapporte à coup sûr un tout premier tampon confirmé sur place : la visite, plus les stickers qu'elle débloque (cible 1). */
+export const FIRST_STAMP_BADGES = ['first-sip', 'premier-tampon'] as const;
+export const FIRST_STAMP_WOFFEES = WOFFEE_RULES.firstConfirmedVisit
+  + FIRST_STAMP_BADGES.filter((id) => !BADGE_RULES.noWoffees.includes(id)).length * WOFFEE_RULES.badge;
+
 export type BadgeKind = keyof typeof BADGE_RULES.badges;
 /** `boutique` : stickers échangés contre des woffees (src/domain/shop.ts), jamais des badges. */
 export type BadgeFamily = 'ville' | 'quartier' | 'theme' | 'voyage' | 'bienvenue' | 'habitudes' | 'avis' | 'boutique';
