@@ -96,6 +96,19 @@ test('téléphone : un filtre replie les lignes sorties (et déplie « 1 filtre 
   expect(await toggle()).toEqual({ hidden: true, shown: false, moving: 0, activeHidden: false, activeMoving: 0 });
 });
 
+test('stockage bloqué (Safari « Bloquer tous les cookies ») : aucune erreur JS, les filtres marchent', async ({ page }) => {
+  await page.addInitScript(() => {
+    for (const k of ['sessionStorage', 'localStorage']) Object.defineProperty(window, k, { get() { throw new DOMException('The operation is insecure.', 'SecurityError'); } });
+  });
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  await page.goto('/fr/explore/');
+  await expect(visible(page)).toHaveCount(34);
+  await page.getByRole('button', { name: 'Brunch', exact: true }).click();
+  expect(await visible(page).count()).toBeLessThan(34);
+  expect(errors).toEqual([]);
+});
+
 test('sans JS, un filtre bascule par redirection', async ({ request }) => {
   const r = await request.get('/fr/explore/?tag=brunch&toggle=tag:matcha', { maxRedirects: 0 });
   expect(r.status()).toBe(303);
