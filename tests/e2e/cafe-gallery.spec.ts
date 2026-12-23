@@ -34,6 +34,25 @@ test('galerie : le premier média réserve sa place, pas de scroll horizontal de
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
 });
 
+test('visionneuse : l’aplat monte à l’ouverture et redescend avant la fermeture ; net en mouvement réduit', async ({ page }) => {
+  await page.goto(MANY);
+  const lb = page.locator('[data-lightbox]');
+  // Synchrone, donc insensible à la charge : état de la boîte de dialogue juste après le geste.
+  const after = (act: 'open' | 'close') => page.evaluate((act) => {
+    const d = document.querySelector<HTMLDialogElement>('dialog[data-lightbox]')!;
+    (act === 'open' ? document.querySelector<HTMLElement>('[data-open="0"]')! : d.querySelector<HTMLElement>('[data-lb-close]')!).click();
+    return { open: d.open, anims: d.getAnimations().map((a) => (a as CSSAnimation).animationName ?? 'sortie') };
+  }, act);
+  expect(await after('open')).toEqual({ open: true, anims: ['unveil-up'] });
+  await expect(lb).toHaveCSS('clip-path', 'none'); // arrivée : plus aucun masque
+  expect(await after('close')).toEqual({ open: true, anims: ['sortie'] }); // encore ouverte : elle redescend d'abord
+  await expect(lb).toBeHidden();
+  await expect(page.locator('[data-open="0"]')).toBeFocused();
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  expect(await after('open')).toEqual({ open: true, anims: [] });
+  expect(await after('close')).toEqual({ open: false, anims: [] });
+});
+
 test('photo : elle monte par un masque net, jamais en fondu, sans rien décaler ; venue du cache, aucun mouvement', async ({ page }) => {
   // Relevé à chaque image, dès le début du document : masque, opacité et boîte de la première photo.
   await page.addInitScript(() => {
@@ -62,6 +81,14 @@ test('photo : elle monte par un masque net, jamais en fondu, sans rien décaler 
   // Sous charge, une lecture du cache peut dépasser le seuil de 40 ms du script d'en-tête : on repasse jusqu'à la voir classée « en cache ».
   await expect(async () => { await page.goto(MANY); await expect(first).toHaveAttribute('data-ld', '0', { timeout: 5000 }); }).toPass();
   expect(new Set((await rows()).filter((r) => r[0]).map((r) => r[1]))).toEqual(new Set(['none']));
+});
+
+test('écran « ville complète » : l’aplat monte (aucun fondu) et redescend à la fermeture', async ({ page }) => {
+  await page.goto('/fr/dev/stickers/');
+  const done = page.locator('[data-city-complete]');
+  expect(await done.evaluate((el: HTMLElement) => { el.hidden = false; const s = getComputedStyle(el); return [s.animationName, s.opacity]; })).toEqual(['unveil-up', '1']);
+  expect(await done.evaluate((el) => { el.querySelector<HTMLElement>('[data-close]')!.click(); return [el.isConnected, el.getAnimations().length]; })).toEqual([true, 2]); // encore là : arrivée en cours + sortie
+  await expect(done).toHaveCount(0);
 });
 
 test('adresses : « Adresse sélectionnée », cartes de même hauteur', async ({ page }) => {

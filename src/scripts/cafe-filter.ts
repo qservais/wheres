@@ -29,6 +29,37 @@ export function matches(li: HTMLElement, s: FilterState) {
   return n > 0;
 }
 
+const FOLD = { duration: 300, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' }; // --ease-out
+
+/** Une ligne filtrée se replie (hauteur vers 0, bord net) et celle qui revient se déplie, comme les rubriques de la carte des prix.
+ *  `hidden` reste la vérité, posé tout de suite ; le `display` en ligne ne fait que garder la ligne à l'écran le temps de se replier. */
+function foldRow(el: HTMLElement, hide: boolean) {
+  const from = el.offsetHeight; // pleine, nulle (ligne cachée) ou en cours de mouvement
+  el.getAnimations().forEach((a) => a.cancel());
+  if (hide) el.style.display = getComputedStyle(el).display;
+  el.hidden = hide;
+  el.style.overflow = 'clip';
+  const to = hide ? 0 : el.offsetHeight;
+  el.animate({ height: [`${from}px`, `${to}px`] }, FOLD)
+    .finished.then(() => { el.style.display = el.style.overflow = ''; }, () => {}); // annulée : le repli suivant a repris la main
+}
+
+/** Même repliée à 0, une ligne garde son filet (le `gap` de la liste) tant qu'elle est affichée : les lignes du dessous sauteraient
+ *  d'autant de pixels à la fin. La première ligne en place après elles rattrape ce décalage en marge, au même rythme ;
+ *  après la dernière, c'est la liste elle-même. */
+function settle(list: HTMLElement, moved: Map<Element, boolean>) {
+  const gap = parseFloat(getComputedStyle(list).rowGap) || 0;
+  let out = 0, back = 0;
+  for (const li of list.children) {
+    if (moved.has(li)) moved.get(li) ? out++ : back++;
+    else if (!(li as HTMLElement).hidden) {
+      if (out || back) li.animate({ marginTop: [`${-back * gap}px`, `${-out * gap}px`] }, FOLD);
+      out = back = 0;
+    }
+  }
+  if (out || back) list.animate({ marginBottom: [`${-back * gap}px`, `${-out * gap}px`] }, FOLD);
+}
+
 export function initCafeFilter(root: HTMLElement, items: HTMLElement[], onChange?: (s: FilterState, shown: HTMLElement[]) => void) {
   const form = root.querySelector<HTMLFormElement>('[data-filters]')!;
   const input = form.querySelector<HTMLInputElement>('input[name="q"]');
@@ -48,11 +79,23 @@ export function initCafeFilter(root: HTMLElement, items: HTMLElement[], onChange
 
   function apply() {
     const s = state();
-    const shown = items.filter((li) => (li.hidden = !matches(li, s), !li.hidden));
+    // Repli seulement là où une ligne occupe toute la largeur (grille à une colonne : Explorer et page ville sur téléphone).
+    // En plusieurs colonnes ou dans le ruban de la carte, replier une hauteur ne fait monter personne : changement net.
+    const list = items[0]?.parentElement;
+    const rows = list && !matchMedia('(prefers-reduced-motion: reduce)').matches && /^[\d.]+px$/.test(getComputedStyle(list).gridTemplateColumns);
+    const moved = new Map<Element, boolean>();
+    const shown = items.filter((li) => {
+      const hide = !matches(li, s);
+      if (hide !== li.hidden) { moved.set(li, hide); rows ? foldRow(li, hide) : (li.hidden = hide); }
+      return !hide;
+    });
+    if (rows && moved.size) settle(list, moved);
     if (count) count.textContent = countLabel(shown.reduce((n, li) => n + addrsOf(li).filter((a) => addrMatches(a, s)).length, 0), shown.length) + (count.dataset.suffix ?? '');
     if (empty) empty.hidden = shown.length > 0;
     const n = s.tags.length + (s.unvisited ? 1 : 0);
-    active.hidden = n === 0 && !s.q;
+    // La ligne « n filtres actifs » se déplie avec le même geste, sinon elle pousse la liste d'un coup pendant que les lignes se replient.
+    const idle = n === 0 && !s.q;
+    if (idle !== active.hidden) { if (rows) { foldRow(active, idle); settle(form, new Map([[active, idle]])); } else active.hidden = idle; }
     activeN.textContent = n ? `${n} filtre${n > 1 ? 's' : ''} actif${n > 1 ? 's' : ''}` : 'Recherche en cours';
     const params = new URLSearchParams();
     if (input?.value.trim()) params.set('q', input.value.trim());

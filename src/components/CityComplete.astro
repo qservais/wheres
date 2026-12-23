@@ -42,8 +42,10 @@ const year = new Date().toLocaleDateString('fr-BE', { year: 'numeric', timeZone:
     }
     el.querySelector<HTMLAnchorElement>('[data-close]')!.addEventListener('click', (e) => {
       e.preventDefault();
-      el.remove();
       history.replaceState(null, '', location.pathname);
+      // Sortie : l'aplat redescend, l'inverse de son arrivée.
+      if (matchMedia('(prefers-reduced-motion: reduce)').matches) return el.remove();
+      el.animate({ clipPath: ['inset(0)', 'inset(100% 0 0 0)'] }, { duration: 200, easing: getComputedStyle(el).getPropertyValue('--ease-out') || 'ease-out', fill: 'forwards' }).finished.then(() => el.remove());
     });
     // Montré d'emblée (retour de formulaire) ou plus tard par la fiche : on place le focus dès qu'il est visible.
     const focus = () => el.querySelector<HTMLElement>('[data-close]')!.focus();
@@ -57,7 +59,7 @@ const year = new Date().toLocaleDateString('fr-BE', { year: 'numeric', timeZone:
   .done {
     position: fixed; inset: 0; z-index: 90; display: grid; place-items: center; overflow: auto;
     padding: var(--s-5) var(--gutter); background: var(--ink); color: var(--paper);
-    animation: fade .3s ease both;
+    animation: unveil-up .3s var(--ease-out); /* l'aplat monte du bas, bord net (tokens.css) : jamais un fondu */
   }
   .in { display: grid; justify-items: center; gap: var(--s-4); text-align: center; max-width: 26rem; }
   /* Arrive en grand, se pose, un coin se soulève, se plaque, pulse. */
@@ -69,7 +71,6 @@ const year = new Date().toLocaleDateString('fr-BE', { year: 'numeric', timeZone:
   .row .btn:not(.btn-cta) { background: transparent; color: var(--paper); border-color: var(--paper); }
   .row .btn:not(.btn-cta):hover { background: var(--paper); color: var(--ink); }
   .close { color: var(--paper); font-weight: 600; min-height: var(--tap); display: inline-flex; align-items: center; }
-  @keyframes fade { from { opacity: 0; } }
   @keyframes slap {
     0% { opacity: 0; transform: translateY(-8vh) scale(1.9) rotate(9deg); }
     32% { opacity: 1; transform: scale(.97); }
