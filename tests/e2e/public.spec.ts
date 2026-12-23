@@ -40,6 +40,9 @@ test.describe('pages publiques', () => {
     await expect(page.getByRole('heading', { name: 'Torréfié sur place' })).toBeVisible();
     await expect(page.getByRole('heading', { name: 'Toutes les adresses' })).toBeVisible();
     await expect(page.locator('ol.list > li')).toHaveCount(37);
+    // Texte alternatif des photos : une fois par café, dans la liste complète ; les rubriques au-dessus restent décoratives.
+    expect(await page.locator('ol.list .media img:not(.fallback)').evaluateAll((l) => l.filter((i) => !(i as HTMLImageElement).alt).length)).toBe(0);
+    expect(await page.locator('.card.rail .media img').evaluateAll((l) => l.filter((i) => (i as HTMLImageElement).alt).length)).toBe(0);
     const ld = await page.locator('script[type="application/ld+json"]').allTextContents();
     expect(ld.join()).toContain('"Article"');
     expect(ld.join()).toContain("La rédaction Where's Coffee?");
@@ -59,7 +62,13 @@ test.describe('pages publiques', () => {
     await expect(page.getByRole('button', { name: /Aimer UTAMU/ }).first()).toHaveAttribute('aria-pressed', 'false');
     const ld = (await page.locator('script[type="application/ld+json"]').allTextContents()).join();
     expect(ld).toContain('CafeOrCoffeeShop');
-    expect(ld).not.toContain('aggregateRating');
+    expect(ld).not.toMatch(/aggregateRating|servesCuisine/);
+    // Chaque équipement balisé est un attribut affiché sur la fiche, avec le même libellé.
+    const cafe = (await page.locator('script[type="application/ld+json"]').allTextContents()).map((t) => JSON.parse(t)).find((o) => o['@type'] === 'CafeOrCoffeeShop');
+    expect(cafe.amenityFeature.length).toBeGreaterThan(0);
+    for (const a of cafe.amenityFeature) await expect(page.locator('.head .tags').getByText(a.name, { exact: true })).toBeVisible();
+    await expect(page).toHaveTitle("UTAMU Coffee'n Pastries : coffee shop à Liège · Where's Coffee?");
+    await expect(page.locator('meta[name="description"]')).toHaveAttribute('content', /^UTAMU Coffee'n Pastries : café de spécialité dans le quartier Hors-Château \/ Marché, Rue du Palais 2\. .{1,60}$/);
   });
 
   test('fiche sans photo : titre, adresse et actions restent présents', async ({ page }) => {
