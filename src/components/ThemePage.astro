@@ -12,6 +12,7 @@ import { getDb } from '../db/client';
 import { fold, frTypo, photoUrl, type CafeSummary } from '../domain/cafes';
 import type { Lang } from '../lib/i18n';
 import { factLine, loadSources, type loadCityPages } from '../lib/linking';
+import { OG_ALT, ogImage } from '../lib/og';
 import { jsonLdBreadcrumb, jsonLdItemList } from '../lib/seo';
 import { badgeArtSrc } from '../lib/stickers';
 import { counts, jsonLdFaq, type ThemePage } from '../lib/themes';
@@ -38,7 +39,7 @@ const others = pages.filter((p) => p !== page);
   title={page.title}
   description={page.intro}
   canonical={new URL(path, Astro.site).href}
-  ogImage={cover ? { src: photoUrl(cover), alt: cover.alt } : undefined}
+  ogImage={ogImage(`${city.slug}-${page.kind}-${page.slug}`, OG_ALT.page(page.h1)) ?? (cover ? { src: photoUrl(cover), alt: cover.alt } : undefined)}
   jsonLd={[
     jsonLdBreadcrumb([{ name: 'Accueil', path: `/${lang}/` }, { name: cityTitle, path: cityPath }, { name: page.h1, path }]),
     jsonLdItemList(page.h1, path, cafes.map((c) => ({ name: c.name, path: `${cityPath}${c.slug}/` }))),
@@ -77,7 +78,7 @@ const others = pages.filter((p) => p !== page);
 
   <section class="sources wrap" aria-labelledby="sources-title">
     <SectionLabel id="sources-title" text="D’où viennent ces infos" />
-    <p>Les fiches de cette page citent {sources.length} sources : {counts(sources.map((s) => KINDS[fold(s.type).split(' ')[0]] ?? 'autres sources'))} Chaque fiche liste les siennes. Rien n’est repris de Google ni de Tripadvisor, et les textes ne reposent pas sur une dégustation.</p>
+    <p>Les fiches de cette page citent {sources.length} sources : {counts(sources.map((s) => KINDS[fold(s.type).split(' ')[0]] ?? 'autres sources'))} Chaque fiche liste les siennes. Rien n’est repris de Google ni de Tripadvisor, et les textes ne reposent pas sur une dégustation.</p>
     <a class="more" href={`/${lang}/methode/`}>Notre méthode<Icon name="chevron-right" size={16} /></a>
   </section>
 
@@ -106,7 +107,7 @@ const others = pages.filter((p) => p !== page);
   }
 
   .all { margin-top: var(--s-6); display: grid; gap: var(--s-4); }
-  .all :global(h2), .sources :global(h2) { font-size: var(--fs-xl); }
+  .all :global(h2), .sources :global(h2) { font-size: var(--fs-xl); }
   /* Même liste que la page ville : filets partagés sur mobile, grille de cartes au-delà. Sous chaque carte, le fait du thème puis la phrase de la rédaction. */
   .list { list-style: none; padding: 0; margin: 0 calc(-1 * var(--gutter)); display: grid; gap: 1px; background: var(--ink); border-block: var(--rule); }
   .list li { display: grid; grid-template-rows: auto 1fr; min-width: 0; background: var(--paper); }

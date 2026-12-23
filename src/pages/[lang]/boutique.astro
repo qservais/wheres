@@ -7,6 +7,7 @@ import { stickerSrc } from '../../lib/stickers';
 import { balance, WOFFEE_RULES } from '../../domain/woffees';
 import { STREAK_TIERS } from '../../domain/streak';
 import { isPublishedLang } from '../../lib/i18n';
+import { OG_ALT, ogImage } from '../../lib/og';
 import Icon from '../../components/Icon.astro';
 import SectionLabel from '../../components/SectionLabel.astro';
 
@@ -38,7 +39,7 @@ const rules = [
 ];
 const until = (d: Date) => d.toLocaleDateString('fr-BE', { day: 'numeric', month: 'long', timeZone: 'Europe/Brussels' });
 ---
-<Base lang={lang} title="Boutique" description="Échange tes woffees, les points de la maison, contre des stickers pour ton passeport et les offres des cafés partenaires." canonical={new URL(self, Astro.site).href}>
+<Base lang={lang} title="Boutique" description="Échange tes woffees, les points de la maison, contre des stickers pour ton passeport et les offres des cafés partenaires." canonical={new URL(self, Astro.site).href} ogImage={ogImage('boutique', OG_ALT.boutique)}>
   <div class="shop">
     <header class="wrap head">
       <div class="title-row">
@@ -107,7 +108,7 @@ const until = (d: Date) => d.toLocaleDateString('fr-BE', { day: 'numeric', month
 
     <section class="wrap block" aria-labelledby="stickers">
       <SectionLabel id="stickers" text="Stickers" />
-      <p class="intro">Des stickers pour ton passeport, contre tes woffees. Ils rejoignent ta collection et se voient sur ton profil public. Pour le classement, ils ne comptent pas : on ne s’achète pas une place.</p>
+      <p class="intro">Des stickers pour ton passeport, contre tes woffees. Ils rejoignent ta collection et se voient sur ton profil public. Pour le classement, ils ne comptent pas : on ne s’achète pas une place.</p>
       <ul class="stickers">
         {stickers.map((x) => {
           const has = ownedIds.has(x.id);
@@ -165,12 +166,12 @@ const until = (d: Date) => d.toLocaleDateString('fr-BE', { day: 'numeric', month
     <section class="wrap block" aria-labelledby="gagner">
       <div class="gain-head">
         <SectionLabel id="gagner" text="Gagner des woffees" />
-        <p class="gain-note" aria-hidden="true"><span class="hand">Première visite confirmée : {R.firstConfirmedVisit / R.declaredVisit}× plus qu’une visite notée.</span></p>
+        <p class="gain-note" aria-hidden="true"><span class="hand">Première visite confirmée : {R.firstConfirmedVisit / R.declaredVisit}× plus qu’une visite notée.</span></p>
       </div>
       <table class="rules">
         <tbody>{rules.map(([n, what]) => <tr><td>{n}</td><th scope="row">{what}</th></tr>)}</tbody>
       </table>
-      <p class="small">Un café rapporte au plus une fois par jour. Un « j’aime » ne rapporte rien. Supprimer une visite ou un avis annule ses woffees.</p>
+      <p class="small">Un café rapporte au plus une fois par jour. Un « j’aime » ne rapporte rien. Supprimer une visite ou un avis annule ses woffees.</p>
     </section>
   </div>
 </Base>

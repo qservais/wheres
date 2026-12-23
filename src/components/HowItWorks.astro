@@ -14,7 +14,7 @@ const [cheapest] = await activeOffers(getDb(env)).limit(1);
 const offer = cheapest && cheapest.cost <= FIRST_STAMP_WOFFEES ? cheapest : null;
 const steps: { sticker: StickerId; title: string; text: string }[] = [
   { sticker: 'pepites', title: 'Trouve un café', text: 'Dans le guide, sur la carte ou autour de toi.' },
-  { sticker: 'tamponne', title: 'Passe au comptoir', text: 'Sur place, scanne le QR du café et confirme ta visite : ton passeport est tamponné.' },
+  { sticker: 'tamponne', title: 'Passe au comptoir', text: 'Sur place, scanne le QR du café et confirme ta visite : ton passeport est tamponné.' },
   { sticker: 'first-sip', title: 'Gagne des stickers', text: 'Chaque tampon rapporte des stickers et des woffees, les points de la maison, à échanger à la boutique.' },
 ];
 ---

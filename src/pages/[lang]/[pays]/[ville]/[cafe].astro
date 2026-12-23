@@ -18,7 +18,7 @@ import PhotoCredit from '../../../../components/PhotoCredit.astro';
 import Regulars from '../../../../components/Regulars.astro';
 import Reviews from '../../../../components/Reviews.astro';
 import { getDb } from '../../../../db/client';
-import { frTypo, getCafe, getCity, listPublishedCafes, photoUrl, served, tagLabel } from '../../../../domain/cafes';
+import { OG_SIZE, frTypo, getCafe, getCity, listPublishedCafes, ogKey, photoUrl, served, tagLabel } from '../../../../domain/cafes';
 import { cityProgress } from '../../../../domain/collection';
 import { groupsOf } from '../../../../domain/cafe-groups';
 import { visitedCafeIds } from '../../../../domain/cafes';
@@ -42,6 +42,8 @@ Astro.response.headers.set('Cache-Control', 'public, s-maxage=300');
 // Les lectures des composants de la fiche (actions, habitués, avis) et de l'en-tête partent maintenant, en même temps que celles de la page.
 const pre = cafeData(Astro.locals, cafe.id);
 pre.state(); pre.visits(); pre.regulars(); pre.reviews(); pre.claimed(); pre.friends();
+// Image de partage : la carte de la fiche (nom, quartier, photo) si elle est dans R2 (scripts/ops/media-variants.ts), sinon la photo telle quelle, comme avant.
+const ogImage = cafe.photo && { alt: cafe.photo.alt, ...((await env.MEDIA.head(ogKey(cafe.photo.key))) ? { src: photoUrl(cafe.photo, 'og'), ...OG_SIZE } : { src: photoUrl(cafe.photo) }) };
 const others = listed.filter((c) => c.id !== cafe.id);
 // Enseigne multi-adresses : chaque adresse garde sa fiche (URL canonique, QR, check-in) ; on liste ses sœurs.
 const group = groups.get(cafe.id) ?? null;
@@ -78,7 +80,7 @@ const cited = edito ? specs.find((s) => { const k = s.toLocaleLowerCase('fr'); r
   title={cafeTitle(cafe.name, cafe.tags, city.nameFr)}
   description={description}
   canonical={canonical}
-  ogImage={cafe.photo ? { src: photoUrl(cafe.photo), alt: cafe.photo.alt } : undefined}
+  ogImage={ogImage ?? undefined}
   tabbar={false}
   jsonLd={[
     jsonLdCafe({ ...cafe, path, image: cafe.photo ? photoUrl(cafe.photo) : null, guide: { title: `Les meilleurs cafés de ${city.nameFr}`, path: cityPath } }),
@@ -109,7 +111,7 @@ const cited = edito ? specs.find((s) => { const k = s.toLocaleLowerCase('fr'); r
           <h1>{keepHyphens(display.main)}{display.branch && <span class="visually-hidden"> ({display.branch})</span>}</h1>
           <span class="like" data-like-slot data-cafe-id={cafe.id} data-cafe-name={cafe.name}></span>
           {display.branch && !addresses.length && <p class="branch" aria-hidden="true">{display.branch}</p>}
-          <p class="addr">{cafe.address}{cafe.quartier && <> · {quartierHref ? <a href={quartierHref}>{cafe.quartier}</a> : cafe.quartier}</>}</p>
+          <p class="addr">{cafe.address}{cafe.quartier && <>{'\u00A0· '}{quartierHref ? <a href={quartierHref}>{cafe.quartier}</a> : cafe.quartier}</>}</p>
           {cafe.badges?.length ? <ul class="badges" aria-label="Distinctions du guide">{cafe.badges.map((b) => <li><CafeBadge kind={b} /></li>)}</ul> : null}
           {cafe.tags.length > 0 && <ul class="tags" aria-label="Attributs">{cafe.tags.map((t) => <li><AttrChip tag={t} href={pageHref((p) => p.tag === t)} /></li>)}</ul>}
         </header>
@@ -189,7 +191,7 @@ const cited = edito ? specs.find((s) => { const k = s.toLocaleLowerCase('fr'); r
             <SectionLabel id="spirit" text="Dans le même esprit" />
             <ul>
               {links.spirit.map(({ cafe: c, envies }) => (
-                <li><span class="away">En commun : {tagLabel(envies[0].tag)}</span><CafeCard cafe={c} href={`${cityPath}${c.slug}/`} /></li>
+                <li><span class="away">En commun : {tagLabel(envies[0].tag)}</span><CafeCard cafe={c} href={`${cityPath}${c.slug}/`} /></li>
               ))}
             </ul>
             <a class="more" href={cityPath}>Tous les cafés de {city.nameFr}</a>
@@ -203,8 +205,8 @@ const cited = edito ? specs.find((s) => { const k = s.toLocaleLowerCase('fr'); r
               <li><a href={s.url} rel="nofollow noopener" target="_blank">{host(s.url)}</a> <span>({sourceLabel(s.type)})</span></li>
             ))}
           </ul>
-          <p class="small">Emplacement : © les contributeurs d'<a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> (ODbL). <a href="/fr/methode/">Notre méthode</a>.</p>
-          <p class="small">Une erreur sur cette fiche ? <a href={`mailto:contact@wheres.coffee?subject=${encodeURIComponent(`Fiche ${cafe.name}`)}`}>contact@wheres.coffee</a></p>
+          <p class="small">Emplacement : © les contributeurs d'<a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> (ODbL). <a href="/fr/methode/">Notre méthode</a>.</p>
+          <p class="small">Une erreur sur cette fiche ? <a href={`mailto:contact@wheres.coffee?subject=${encodeURIComponent(`Fiche ${cafe.name}`)}`}>contact@wheres.coffee</a></p>
           <PhotoCredit photos={cafe.photos} />
         </details>
       </div>
@@ -309,7 +311,7 @@ const cited = edito ? specs.find((s) => { const k = s.toLocaleLowerCase('fr'); r
   .sources li a { display: inline-flex; align-items: center; min-height: var(--tap); }
   .sources li span { color: var(--muted); font-size: var(--fs-xs); }
   .small { font-size: var(--fs-xs); color: var(--muted); margin: var(--s-3) 0 0; }
-  .sources :global(.notice) { margin-top: var(--s-3); }
+  .sources :global(.notice) { margin-top: var(--s-3); }
 
   /* ── Desktop ≥ 1024 : conteneur de la page (aligné sur l'en-tête et le pied), contenu 2/3 + aside 1/3, galerie cadrée à hauteur limitée. ── */
   @media (min-width: 64rem) {

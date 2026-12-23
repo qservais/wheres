@@ -24,12 +24,15 @@ const { id, title, links } = Astro.props;
     font: var(--display-weight) var(--fs-lg)/1.05 var(--font-display); text-transform: uppercase; color: var(--paper); text-wrap: balance;
     transition: background-color .12s ease, padding .2s var(--ease-out);
   }
-  @media (hover: hover) { a:hover { background: var(--tomate); padding-left: calc(var(--gutter) + var(--s-3)); } }
   a:focus-visible { outline-color: var(--miel); outline-offset: -3px; }
   .n { flex: none; font: 700 var(--fs-sm)/1 var(--font-ui); min-width: 2.5rem; padding: 6px 8px; text-align: center; border: 1px solid currentColor; }
   @media (min-width: 48rem) {
     ul { display: grid; grid-template-columns: 1fr 1fr; }
+    /* Aligné sur le conteneur de la page : le texte des lignes tombe sous le titre, pas au bord de l'écran. */
+    ul { margin-inline: calc(max(var(--gutter), (100% - var(--page-max)) / 2) - var(--s-3)); }
+    a { padding-inline: var(--s-3); }
     li:nth-child(odd) { border-right: 1px solid color-mix(in oklab, var(--paper) 40%, transparent); }
   }
+  @media (hover: hover) { a:hover { background: var(--tomate); padding-left: var(--s-5); } }
   @media (prefers-reduced-motion: reduce) { a { transition: none; } }
 </style>

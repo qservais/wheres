@@ -99,6 +99,27 @@ test('téléphone : un filtre replie les lignes sorties (et déplie « 1 filtre 
   expect(await toggle()).toEqual({ hidden: true, shown: false, moving: 0, activeHidden: false, activeMoving: 0 });
 });
 
+test('plusieurs colonnes (768 px) : la carte sortie se replie sur place, celles qui restent glissent vers leur case ; net en mouvement réduit', async ({ page }) => {
+  await page.setViewportSize({ width: 768, height: 1024 });
+  await page.goto('/fr/explore/');
+  await expect(visible(page)).toHaveCount(34);
+  // Synchrone : une carte sans brunch, et la première carte avec brunch placée après elle (elle change de case), juste après le clic.
+  const toggle = () => page.evaluate(() => {
+    const brunch = (li: HTMLElement) => (li.dataset.addrs ? JSON.parse(li.dataset.addrs).some((a: { tags: string[] }) => a.tags.includes('brunch')) : (li.dataset.tags ?? '').split(' ').includes('brunch'));
+    const lis = [...document.querySelectorAll<HTMLElement>('[data-results] > li')];
+    const out = lis.find((x) => !brunch(x))!, stay = lis.find((x, i) => brunch(x) && i > lis.indexOf(out))!;
+    document.querySelector<HTMLElement>('[data-filter="brunch"]')!.click();
+    return { hidden: out.hidden, shown: out.offsetHeight > 0, folding: out.getAnimations().length, gliding: stay.getAnimations().length };
+  });
+  expect(await toggle()).toEqual({ hidden: true, shown: true, folding: 1, gliding: 1 }); // cachée pour les compteurs, encore à l'écran le temps de se replier
+  const leftovers = () => page.locator('[data-results][style]:not([style=""]), [data-results] > li[style]:not([style=""])').count();
+  await expect.poll(leftovers).toBe(0);
+  expect(await toggle()).toEqual({ hidden: false, shown: true, folding: 1, gliding: 1 }); // elle se déplie, les autres retournent à leur case
+  await expect.poll(leftovers).toBe(0);
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  expect(await toggle()).toEqual({ hidden: true, shown: false, folding: 0, gliding: 0 });
+});
+
 test('stockage bloqué (Safari « Bloquer tous les cookies ») : aucune erreur JS, les filtres marchent', async ({ page }) => {
   await page.addInitScript(() => {
     for (const k of ['sessionStorage', 'localStorage']) Object.defineProperty(window, k, { get() { throw new DOMException('The operation is insecure.', 'SecurityError'); } });

@@ -56,7 +56,8 @@ export const onRequest: MiddlewareHandler = async (ctx, next) => {
     if (!res.headers.has('content-security-policy')) res.headers.set('content-security-policy', "frame-ancestors 'none'");
     // Les photos (/media/) sont publiques et identiques pour tous : elles gardent leur cache long, même connecté.
     // Une réponse qui pose un cookie ne va jamais dans un cache partagé.
-    if (ctx.locals.user || res.headers.has('set-cookie')) res.headers.set('cache-control', 'private, no-store');
+    // Une réponse déjà « private » garde sa consigne (photo du journal : private, no-cache).
+    if ((ctx.locals.user || res.headers.has('set-cookie')) && !res.headers.get('cache-control')?.startsWith('private')) res.headers.set('cache-control', 'private, no-store');
     return res;
   } catch (e) {
     if (e instanceof HttpError) return relay(e.response);

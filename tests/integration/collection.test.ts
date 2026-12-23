@@ -90,7 +90,11 @@ describe('photo de visite', () => {
     expect(await env.MEDIA.head(row!.k)).not.toBeNull();
     const own = await getPhoto(apiCtx(new Request('https://wheres.coffee/api/visits/x/photo/'), u1, { id: visit.id }));
     expect(own.status).toBe(200);
-    expect(own.headers.get('cache-control')).toBe('private, no-store');
+    expect(own.headers.get('cache-control')).toBe('private, no-cache'); // gardée par son navigateur, revalidée à chaque fois
+    const again = (user: any) => getPhoto(apiCtx(new Request('https://wheres.coffee/api/visits/x/photo/', { headers: { 'if-none-match': own.headers.get('etag')! } }), user, { id: visit.id }));
+    const same = await again(u1);
+    expect([same.status, await same.text()]).toEqual([304, '']);
+    expect((await again({ id: 'u2' })).status).toBe(404); // connaître l'empreinte ne suffit pas
     const other = await getPhoto(apiCtx(new Request('https://wheres.coffee/api/visits/x/photo/'), { id: 'u2' }, { id: visit.id }));
     expect(other.status).toBe(404);
   });

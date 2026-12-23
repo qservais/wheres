@@ -59,6 +59,52 @@ function settle(list: HTMLElement, moved: Map<Element, boolean>) {
   if (out || back) list.animate({ marginBottom: [`${-back * gap}px`, `${-out * gap}px`] }, FOLD);
 }
 
+const OPEN = 'inset(0)', SHUT = 'inset(0 0 100% 0)';
+type Was = { r: DOMRect; clip: string; display: string };
+const snapshot = (el: HTMLElement): Was => { const c = getComputedStyle(el); return { r: el.getBoundingClientRect(), clip: c.clipPath, display: c.display }; };
+
+/** Plusieurs colonnes, ruban et liste de la carte : replier une hauteur n'y fait monter personne. Même geste, autrement : la carte qui sort
+ *  se replie sur place (son bord du bas monte, net), sortie du flux ; celles qui restent glissent jusqu'à leur nouvelle case ; celle qui
+ *  revient se déplie. La liste suit en hauteur. `was` : l'état d'avant, mouvement en cours compris. */
+function glide(list: HTMLElement, items: HTMLElement[], was: Map<HTMLElement, Was>, h0: number) {
+  // Seules les cartes qui passent par l'écran bougent : trente cartes à photo animées ensemble, c'est 150 ms de gel dans Safari (mesuré).
+  const seen = (r: DOMRect) => r.bottom > 0 && r.top < innerHeight && r.right > 0 && r.left < innerWidth;
+  const live = items.filter((li) => !li.hidden || seen(was.get(li)!.r));
+  for (const li of live) {
+    const w = was.get(li)!;
+    li.getAnimations().forEach((a) => a.cancel());
+    // Hors du flux, la carte qui sort ne retient plus le défilement aimanté du ruban.
+    li.style.cssText = li.hidden ? `display:${w.display};position:absolute;inset:0 auto auto 0;width:${w.r.width}px;height:${w.r.height}px;margin:0;scroll-snap-align:none` : '';
+  }
+  list.getAnimations().forEach((a) => a.cancel());
+  // La carte sortie du flux reste accrochée à la liste : elle descend avec elle quand « 1 filtre actif » se déplie au-dessus.
+  // Ruban aimanté : le navigateur suivrait les cartes en mouvement et ferait défiler le ruban sous elles ; l'aimant revient à la fin.
+  // Elle coupe net ce qui dépasse pendant que sa hauteur change (sauf si elle défile déjà : ruban, liste de la carte).
+  const ls = getComputedStyle(list);
+  list.style.cssText = `scroll-snap-type:none${ls.position === 'static' ? ';position:relative;inset:auto' : ''}${ls.overflow === 'visible' ? ';overflow:clip' : ''}`;
+  const now = live.map((li) => li.getBoundingClientRect()), h1 = list.offsetHeight;
+  live.forEach((li, i) => {
+    if (!li.hidden && !seen(was.get(li)!.r) && !seen(now[i])) return;
+    const w = was.get(li)!, dx = w.r.left - now[i].left, dy = w.r.top - now[i].top, from = `${dx}px ${dy}px`;
+    const clip = w.clip !== 'none' ? w.clip : w.r.width ? OPEN : SHUT;
+    const frames: PropertyIndexedKeyframes = li.hidden
+      ? { translate: [from, from], clipPath: [clip, SHUT] }
+      : { ...(w.r.width && (dx || dy) ? { translate: [from, '0 0'] } : {}), ...(clip !== OPEN ? { clipPath: [clip, OPEN] } : {}) };
+    // WebKit : un glissement fini sans `fill` laisse la carte une image à sa position du début (mesuré) ; on le tient jusqu'au bout, puis on l'annule.
+    if (Object.keys(frames).length) li.animate(frames, { ...FOLD, fill: 'forwards' }).finished.then((a) => { a.cancel(); li.style.cssText = ''; }, () => {});
+  });
+  // Hauteur inchangée (ruban, liste de la carte) : une animation vide, pour rendre la liste à ses styles au même moment.
+  list.animate(h1 !== h0 ? { height: [`${h0}px`, `${h1}px`] } : {}, FOLD).finished.then(() => { list.style.cssText = ''; }, () => {});
+}
+
+/** Bloc « aucun café » : il se découvre et se recouvre par le même bord net, au lieu de surgir sur les cartes qui se replient. */
+function wipe(el: HTMLElement, hide: boolean) {
+  el.getAnimations().forEach((a) => a.cancel());
+  if (hide) el.style.display = getComputedStyle(el).display;
+  el.hidden = hide;
+  el.animate({ clipPath: hide ? [OPEN, SHUT] : [SHUT, OPEN] }, FOLD).finished.then(() => { el.style.display = ''; }, () => {});
+}
+
 export function initCafeFilter(root: HTMLElement, items: HTMLElement[], onChange?: (s: FilterState, shown: HTMLElement[]) => void) {
   const form = root.querySelector<HTMLFormElement>('[data-filters]')!;
   const input = form.querySelector<HTMLInputElement>('input[name="q"]');
@@ -78,23 +124,26 @@ export function initCafeFilter(root: HTMLElement, items: HTMLElement[], onChange
 
   function apply() {
     const s = state();
-    // Repli seulement là où une ligne occupe toute la largeur (grille à une colonne : Explorer et page ville sur téléphone).
-    // En plusieurs colonnes ou dans le ruban de la carte, replier une hauteur ne fait monter personne : changement net.
+    // Une ligne occupe toute la largeur (grille à une colonne : Explorer et page ville sur téléphone) : elle se replie, foldRow().
+    // Plusieurs colonnes, ruban ou liste de la carte : glide(). Mouvement réduit : changement net.
     const list = items[0]?.parentElement;
-    const rows = list && !matchMedia('(prefers-reduced-motion: reduce)').matches && /^[\d.]+px$/.test(getComputedStyle(list).gridTemplateColumns);
+    const motion = Boolean(list) && !matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const rows = motion && /^[\d.]+px$/.test(getComputedStyle(list!).gridTemplateColumns);
+    const n = s.tags.length + (s.unvisited ? 1 : 0);
+    // La ligne « n filtres actifs » se déplie avec le même geste, sinon elle pousse la liste d'un coup pendant que les cartes bougent.
+    // Avant de toucher à la liste : mesurer cette ligne ne coûte alors presque rien, et à sa première image elle n'a encore poussé personne.
+    const idle = n === 0 && !s.q;
+    if (idle !== active.hidden) { if (motion) { foldRow(active, idle); settle(form, new Map([[active, idle]])); } else active.hidden = idle; }
+    const was = motion && !rows ? new Map(items.map((li) => [li, snapshot(li)])) : null, h0 = list?.offsetHeight ?? 0;
     const moved = new Map<Element, boolean>();
     const shown = items.filter((li) => {
       const hide = !matches(li, s);
       if (hide !== li.hidden) { moved.set(li, hide); rows ? foldRow(li, hide) : (li.hidden = hide); }
       return !hide;
     });
-    if (rows && moved.size) settle(list, moved);
+    if (rows && moved.size) settle(list!, moved);
+    if (empty && empty.hidden !== shown.length > 0) motion ? wipe(empty, shown.length > 0) : (empty.hidden = shown.length > 0);
     if (count) count.textContent = countLabel(shown.reduce((n, li) => n + addrsOf(li).filter((a) => addrMatches(a, s)).length, 0), shown.length) + (count.dataset.suffix ?? '');
-    if (empty) empty.hidden = shown.length > 0;
-    const n = s.tags.length + (s.unvisited ? 1 : 0);
-    // La ligne « n filtres actifs » se déplie avec le même geste, sinon elle pousse la liste d'un coup pendant que les lignes se replient.
-    const idle = n === 0 && !s.q;
-    if (idle !== active.hidden) { if (rows) { foldRow(active, idle); settle(form, new Map([[active, idle]])); } else active.hidden = idle; }
     activeN.textContent = n ? `${n} filtre${n > 1 ? 's' : ''} actif${n > 1 ? 's' : ''}` : 'Recherche en cours';
     const params = new URLSearchParams();
     if (input?.value.trim()) params.set('q', input.value.trim());
@@ -108,6 +157,7 @@ export function initCafeFilter(root: HTMLElement, items: HTMLElement[], onChange
       const u = new URL(a.href); u.search = params.toString(); a.href = `${u.pathname}${u.search}`;
     });
     onChange?.(s, shown);
+    if (was) glide(list!, items, was, h0); // après onChange : la carte y recale le défilement du ruban
   }
 
   form.addEventListener('click', (e) => {

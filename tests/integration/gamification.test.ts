@@ -5,7 +5,7 @@ import type { Db } from '../../src/db/client';
 import * as s from '../../src/db/schema';
 import { evaluateBadges, FIRST_STAMP_BADGES, FIRST_STAMP_WOFFEES } from '../../src/domain/badges';
 import { addPastVisits, addVisit, deleteVisit } from '../../src/domain/collection';
-import { leaderboard, monthStart, ProfileError, publicProfile, rankOf, updateProfile, validateHandle } from '../../src/domain/leaderboard';
+import { hasRanked, leaderboard, monthStart, ProfileError, publicProfile, rankOf, updateProfile, validateHandle } from '../../src/domain/leaderboard';
 import { anonVoter, toggleLike } from '../../src/domain/likes';
 import { activeOffers, redeem, ShopError, validateCode } from '../../src/domain/shop';
 import { loadQuest } from '../../src/domain/quests';
@@ -334,6 +334,8 @@ describe('profil public et classement', () => {
     await updateProfile(db, 'u4', { handle: 'quatre' });
 
     const rows = await leaderboard(db, { limit: 10 });
+    // Trophée de l'en-tête : le même compte de participants que le classement.
+    expect([await hasRanked(db, rows.length), await hasRanked(db, rows.length + 1)]).toEqual([true, false]);
     expect(rows).toEqual([
       { rank: 1, handle: 'une', cafes: 2, woffees: 60, linked: true },
       { rank: 2, handle: 'deux', cafes: 1, woffees: 55, linked: false }, // profil privé : pas de lien

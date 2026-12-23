@@ -4,6 +4,7 @@
 import Base from '../../../../layouts/Base.astro';
 import PassportPreview from '../../../../components/PassportPreview.astro';
 import { isPublishedLang } from '../../../../lib/i18n';
+import { OG_ALT, ogImage } from '../../../../lib/og';
 
 const { lang } = Astro.params;
 if (!isPublishedLang(lang)) return new Response(null, { status: 404 });
@@ -11,6 +12,6 @@ if (Astro.locals.user) return Astro.redirect(`/${lang}/passport/`, 303);
 // Même adresse que le passeport d'un membre : jamais dans un cache partagé.
 Astro.response.headers.set('cache-control', 'private, no-store');
 ---
-<Base lang={lang} title="Ton passeport café" description="Un tampon par café visité, des stickers à collectionner : le passeport Where's Coffee?." canonical={new URL(`/${lang}/passport/`, Astro.site).href} noindex>
+<Base lang={lang} title="Ton passeport café" description="Un tampon par café visité, des stickers à collectionner : le passeport Where's Coffee?." canonical={new URL(`/${lang}/passport/`, Astro.site).href} ogImage={ogImage('passeport', OG_ALT.passeport)} noindex>
   <PassportPreview lang={lang} />
 </Base>

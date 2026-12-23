@@ -5,6 +5,7 @@ import { getDb } from '../../db/client';
 import { listCities } from '../../domain/cafes';
 import { leaderboard, monthStart, rankOf } from '../../domain/leaderboard';
 import { isPublishedLang } from '../../lib/i18n';
+import { OG_ALT, ogImage } from '../../lib/og';
 import { eq } from 'drizzle-orm';
 import { cities as citiesT, user as users } from '../../db/schema';
 
@@ -31,7 +32,7 @@ const monthName = new Date().toLocaleDateString('fr-BE', { month: 'long', timeZo
 // L'écart ne se dit qu'à un participant : hors classement, « passer devant » ne voudrait rien dire.
 const next = me?.rankingOptIn ? me.next : null;
 ---
-<Base lang={lang} title={ville ? `Classement de ${ville.nameFr}` : mois ? `Classement de ${monthName}` : 'Classement'} description="Les membres qui ont visité le plus de cafés, visites confirmées sur place." canonical={new URL(base, Astro.site).href} noindex={!!ville || mois}>
+<Base lang={lang} title={ville ? `Classement de ${ville.nameFr}` : mois ? `Classement de ${monthName}` : 'Classement'} description="Les membres qui ont visité le plus de cafés, visites confirmées sur place." canonical={new URL(base, Astro.site).href} ogImage={ogImage('classement', OG_ALT.classement)} noindex={!!ville || mois}>
   <div class="lb">
     <header class="wrap head">
       <h1>Classement</h1>

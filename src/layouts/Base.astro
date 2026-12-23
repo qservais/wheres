@@ -10,8 +10,9 @@ import AppFooter from '../components/AppFooter.astro';
 import StickerReveal from '../components/StickerReveal.astro';
 import SecretReveal from '../components/SecretReveal.astro';
 import QrScanner from '../components/QrScanner.astro';
-import { headerData } from '../lib/once';
+import { headerData, showRanking } from '../lib/once';
 import { APP_UA } from '../lib/app';
+import { OG_ALT } from '../lib/og';
 import type { Lang } from '../lib/i18n';
 
 export interface Props {
@@ -30,11 +31,11 @@ export interface Props {
 const { title, description, canonical, noindex = false, ogImage, jsonLd = [], lang, tabbar = true } = Astro.props;
 const fullTitle = title.includes("Where's Coffee?") ? title : `${title} · Where's Coffee?`;
 const user = Astro.locals.user;
-const [woffees, secretsUnseen] = user ? await headerData(Astro.locals) : [null, []];
+const [[woffees, secretsUnseen], ranking] = await Promise.all([user ? headerData(Astro.locals) : ([null, []] as [null, never[]]), showRanking()]);
 // Pied de page : complet sur les pages publiques, compact dans le carnet (passeport, profil), absent sur la carte plein écran.
 const path = Astro.url.pathname;
 const footer = path.startsWith(`/${lang}/carte/`) ? null : /^\/[a-z]{2}\/(passport|profil)\//.test(path) ? 'compact' : 'full';
-const og = ogImage ?? { src: '/brand/og-default.png', alt: "Logo Where's Coffee? : un grain de café en casquette passe la tête au-dessus du nom.", width: 1200, height: 630 }; // repli : image OG du kit
+const og = ogImage ?? { src: '/brand/og-default.png', alt: OG_ALT.default, width: 1200, height: 630 }; // repli : scripts/og-images.ts
 ---
 <!doctype html>
 <html lang={lang}>
@@ -100,7 +101,8 @@ const og = ogImage ?? { src: '/brand/og-default.png', alt: "Logo Where's Coffee?
       </a>
       <TabBar lang={lang} placement="header" />
       <nav class="top-nav" aria-label="Rubriques">
-        <a class="icon-link" href={`/${lang}/classement/`} aria-label="Classement" title="Classement" aria-current={path.startsWith(`/${lang}/classement/`) ? 'page' : undefined}><Icon name="nav-trophy" size={24} /></a>
+        {/* Le trophée attend trois participants : avant, il menait à un classement vide (le lien reste au pied de page et dans Moi). */}
+        {ranking && <a class="icon-link" href={`/${lang}/classement/`} aria-label="Classement" title="Classement" aria-current={path.startsWith(`/${lang}/classement/`) ? 'page' : undefined}><Icon name="nav-trophy" size={24} /></a>}
         {!user && <a class="shop" href={`/${lang}/boutique/`} aria-current={path.startsWith(`/${lang}/boutique/`) ? 'page' : undefined}>Boutique</a>}
       </nav>
       {user && (

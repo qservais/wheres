@@ -55,7 +55,7 @@ const shownCities = cities.filter((c) => count(c.slug) > 0);
       {/* Membre : sa partie à la place de la présentation. La page d'un membre n'est jamais en cache public (middleware). */}
       {user && liege
         ? <ResumeStrip lang={lang} userId={user.id} city={liege} cities={cities} />
-        : <p class="lede">{liege ? `À ${liege.nameFr} pour commencer : ${count(liege.slug)} cafés choisis. Et` : 'Des cafés choisis, et'} un passeport à tamponner au comptoir, visite après visite.</p>}
+        : <p class="lede">{liege ? `À ${liege.nameFr} pour commencer : ${count(liege.slug)} cafés choisis. Et` : 'Des cafés choisis, et'} un passeport à tamponner au comptoir, visite après visite.</p>}
       <div class="main-go">
         {/* La seule action en Miel de l'écran. */}
         <a class="btn btn-cta" href={cityHref}><Icon name="explore" size={20} />{liege ? `Explorer ${liege.nameFr}` : 'Explorer les cafés'}</a>
@@ -188,7 +188,9 @@ const shownCities = cities.filter((c) => count(c.slug) > 0);
   .h1-mark { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--s-3); margin-top: var(--s-1); }
   .hero-trail { display: none; width: 88px; margin-top: -.75rem; }
   @media (min-width: 64rem) { .hero-trail { display: block; } }
-  .hero h1 { font-size: var(--fs-hero); line-height: 1.02; padding-top: .1em; animation: slam .7s var(--ease-out) both; }
+  /* Interligne de la règle commune (tokens.css) : à 1.02, les accents de « CAFÉ PRÉFÉRÉ. » touchaient « PROCHAIN ». La marge reprend le
+     demi-interligne ajouté au-dessus et au-dessous : seules les lignes s'écartent entre elles. */
+  .hero h1 { font-size: var(--fs-hero); line-height: 1.12; margin-block: -.05em; padding-top: .1em; animation: slam .7s var(--ease-out) both; }
   @keyframes slam { from { clip-path: inset(0 0 100% 0); translate: 0 .4em; } to { clip-path: inset(0 0 -10% 0); } }
   @media (prefers-reduced-motion: reduce) { .hero h1 { animation: none; } }
   .h1-mark :global(.scribble) { width: min(70%, 22rem); height: auto; }
@@ -303,7 +305,8 @@ const shownCities = cities.filter((c) => count(c.slug) > 0);
     font: var(--display-weight) var(--fs-sub)/1 var(--font-display); text-transform: uppercase; color: var(--paper); text-wrap: balance;
     transition: background-color .12s ease, color .12s ease, padding .2s var(--ease-out);
   }
-  .envies a:hover { background: var(--tomate); color: var(--paper); padding-left: calc(var(--gutter) + var(--s-3)); }
+  /* Même règle : sur deux lignes (« POUR LE CAFÉ / DE SPÉCIALITÉ »), les accents touchaient la ligne du dessus à 1. */
+  .envies a > span:first-child { line-height: 1.12; margin-block: -.06em; }
   .envies .n { font: 700 var(--fs-sm)/1 var(--font-ui); min-width: 2.5rem; padding: 6px 8px; text-align: center; border: 1px solid currentColor; }
 
   .how-go { justify-self: start; }
@@ -311,6 +314,10 @@ const shownCities = cities.filter((c) => count(c.slug) > 0);
   @media (min-width: 64rem) { .grid { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
   @media (min-width: 48rem) {
     .envies ul { display: grid; grid-template-columns: 1fr 1fr; }
+    /* Aligné sur le conteneur de la page : le texte des lignes tombe sous le titre, pas au bord de l'écran. */
+    .envies ul { margin-inline: calc(max(var(--gutter), (100% - var(--page-max)) / 2) - var(--s-3)); }
+    .envies a { padding-inline: var(--s-3); }
     .envies li:nth-child(odd) { border-right: 1px solid color-mix(in oklab, var(--paper) 40%, transparent); }
   }
+  .envies a:hover { background: var(--tomate); color: var(--paper); padding-left: var(--s-5); }
 </style>

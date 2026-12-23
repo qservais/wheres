@@ -261,11 +261,23 @@ const canonical = new URL(`/${lang}/carte/`, Astro.site).href;
     if (li && !(e.target as HTMLElement).closest('a, button, [popover]')) reveal(li.dataset.slug!);
   });
 
+  // Cadre le cœur des cafés. Sur téléphone, les filtres et la fiche couvrent la carte (les marges de pad()) : un café écarté du cadre mais
+  // encore à l'écran y entre, et on recadre jusqu'à ce qu'il n'en reste plus. Un marqueur est alors dans la vue utile ou hors de l'écran.
   function frame(list = shown(), every = false) {
     if (!map || !list.length) return;
-    const core = every ? list.map(pt) : corePoints(list.map(pt));
-    const lons = core.map((p) => p.lon), lats = core.map((p) => p.lat);
-    map.fitBounds([[Math.min(...lons), Math.min(...lats)], [Math.max(...lons), Math.max(...lats)]], { padding: 40, maxZoom: 15, duration: 0 });
+    const m = map, all = list.map(pt), w = mapEl.clientWidth, h = mapEl.clientHeight, R = 28; // rayon d'un groupe, trait compris
+    let core = every ? all : corePoints(all);
+    for (let n = 0; n < core.length;) {
+      n = core.length;
+      const lons = core.map((p) => p.lon), lats = core.map((p) => p.lat);
+      // Des cafés restent hors de l'écran : « Voir tous les résultats » va s'afficher, sa rangée sous « Autour de moi » reste libre de marqueurs.
+      const row = n < all.length && !desktop.matches ? 52 : 0;
+      m.fitBounds([[Math.min(...lons), Math.min(...lats)], [Math.max(...lons), Math.max(...lats)]], { padding: { top: 40 + row, bottom: 40, left: 40, right: 40 }, maxZoom: 15, duration: 0 });
+      if (!desktop.matches) core = all.filter((p) => {
+        const { x, y } = m.project([p.lon, p.lat]);
+        return core.includes(p) || (x > -R && x < w + R && y > -R && y < h + R);
+      });
+    }
   }
 
   // « Voir tous les résultats » n'apparaît que si des cafés filtrés sont hors de la vue utile : hors de l'écran,

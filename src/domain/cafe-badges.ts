@@ -1,4 +1,4 @@
-// Badges éditoriaux des cafés (« Nouveau ! », « Institution », « Chouchou du coin »). Données publiques seulement :
+// Badges éditoriaux des cafés (« Nouveau ! », « Institution », « Chouchou du coin »). Données publiques seulement :
 // aucun compteur, aucun membre ni raison interne ne sort d'ici, juste la liste des badges vrais.
 import { and, eq, inArray, sql } from 'drizzle-orm';
 import type { Db } from '../db/client';
@@ -7,13 +7,13 @@ import { cafes, cities } from '../db/schema';
 export type CafeBadge = 'new' | 'institution' | 'popular';
 /** Ordre d'affichage et priorité : une carte de liste ne montre que le premier. */
 export const BADGE_ORDER: CafeBadge[] = ['new', 'institution', 'popular'];
-export const BADGE_LABEL: Record<CafeBadge, string> = { new: 'Nouveau !', institution: 'Institution', popular: 'Chouchou du coin' };
+export const BADGE_LABEL: Record<CafeBadge, string> = { new: 'Nouveau !', institution: 'Institution', popular: 'Chouchou du coin' };
 
 const DAY = 86_400_000;
 export const NEW_DAYS = 60;
 export const POPULAR = { windowDays: 90, minUsers: 5, minCityCafes: 20, topShare: 0.1 } as const;
 
-/** « Nouveau ! » : publié dans le guide depuis moins de 60 jours. Date inconnue → pas de badge. */
+/** « Nouveau ! » : publié dans le guide depuis moins de 60 jours. Date inconnue → pas de badge. */
 export const isNew = (guidePublishedAt: Date | null, now: Date) =>
   guidePublishedAt !== null && guidePublishedAt.getTime() <= now.getTime() && now.getTime() - guidePublishedAt.getTime() < NEW_DAYS * DAY;
 
@@ -46,7 +46,7 @@ export function popularCafeIdsFrom(signals: { cafeId: string; userId: string }[]
 /**
  * Cafés « Chouchou du coin » à `now`, calculés à la demande (pages servies avec s-maxage=300).
  * Signaux : visites confirmées sur place (confirmed_at, ou le jour de visite pour les confirmations d'avant son ajout)
- * et « j'aime » de membres connectés (voter `u:<id>` d'un compte existant). Ni visites déclarées, ni « j'aime » anonymes,
+ * et « j'aime » de membres connectés (voter `u:<id>` d'un compte existant). Ni visites déclarées, ni « j'aime » anonymes,
  * ni « À visiter » (une intention, pas une appréciation).
  * shortcut: recalcul à chaque requête, sans stabilisation sur 7 jours ; passer à une table recalculée par le cron quotidien si le volume grandit.
  */

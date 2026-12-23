@@ -76,7 +76,7 @@ const mapHref = (() => { const u = new URLSearchParams(); for (const t of tags) 
       </Filters>
       <div class="near-hint" data-near-hint role="status" hidden>
         <p data-near-msg></p>
-        <p class="cities">Ou choisis une ville : {cities.map((c, i) => <>{i > 0 && ', '}<a href={`/${lang}/${c.countrySlug}/${c.slug}/`}>{c.nameFr}</a></>)}</p>
+        <p class="cities">Ou choisis une ville : {cities.map((c, i) => <>{i > 0 && ', '}<a href={`/${lang}/${c.countrySlug}/${c.slug}/`}>{c.nameFr}</a></>)}</p>
       </div>
     </header>
 
@@ -104,7 +104,7 @@ const mapHref = (() => { const u = new URLSearchParams(); for (const t of tags) 
     </ol>
     <div class="empty" data-empty hidden={shown > 0}>
       <Mascot name="lookout" class="empty-mascot" />
-      <p><strong>Aucun café ne correspond.</strong> Enlève un filtre, ou cherche autrement : le nom d’une rue, d’un quartier ou une partie du nom suffit.</p>
+      <p><strong>Aucun café ne correspond.</strong> Enlève un filtre, ou cherche autrement : le nom d’une rue, d’un quartier ou une partie du nom suffit.</p>
       <a class="btn" href={`/${lang}/explore/`} data-clear-all>Effacer les filtres</a>
     </div>
   </div>

@@ -10,7 +10,7 @@ const canonical = new URL(Astro.url.pathname, Astro.site).href;
 <Base lang={lang} title={title} description={description} canonical={canonical}>
   <article class="prose wrap">
     <h1>{title}</h1>
-    <p class="updated">Mise à jour : {updated}</p>
+    <p class="updated">Mise à jour : {updated}</p>
     <slot />
   </article>
 </Base>

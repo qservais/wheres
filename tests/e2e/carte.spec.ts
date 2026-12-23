@@ -23,8 +23,8 @@ const screenPoint = (page: Page, layer: 'points' | 'clusters') => page.evaluate(
 
 test('toucher un marqueur fait défiler le ruban jusqu’à sa carte', async ({ page }) => {
   await ready(page);
-  // Zoom fort : plus de regroupement, les marqueurs sont seuls.
-  await page.evaluate(() => (window as unknown as { __carte: import('maplibre-gl').Map }).__carte.jumpTo({ zoom: 16.5 }));
+  // Zoom fort sur un café : plus de regroupement, les marqueurs sont seuls. (Le centre du cadrage initial, lui, peut tomber entre deux cafés.)
+  await page.evaluate(() => { const li = document.querySelector<HTMLElement>('[data-ribbon] > li')!; (window as unknown as { __carte: import('maplibre-gl').Map }).__carte.jumpTo({ center: [Number(li.dataset.lon), Number(li.dataset.lat)], zoom: 16.5 }); });
   await page.waitForTimeout(600);
   const pt = await screenPoint(page, 'points');
   expect(pt).not.toBeNull();
@@ -76,6 +76,18 @@ test('/fr/explore/?vue=carte renvoie 301 vers /fr/carte/ avec les filtres', asyn
   const r = await request.get('/fr/explore/?vue=carte&tag=matcha', { maxRedirects: 0 });
   expect(r.status()).toBe(301);
   expect(r.headers().location).toMatch(/\/fr\/carte\/\?tag=matcha$/);
+});
+
+test('ruban : un filtre replie sur place la fiche sortie et fait glisser la suivante, sans laisser de style en ligne', async ({ page }) => {
+  await ready(page);
+  const moving = await page.evaluate(() => {
+    const lis = [...document.querySelectorAll<HTMLElement>('[data-ribbon] > li')];
+    const out = lis.find((x) => !x.dataset.tags!.split(' ').includes('matcha'))!, stay = lis.find((x, i) => x.dataset.tags!.split(' ').includes('matcha') && i > lis.indexOf(out))!;
+    document.querySelector<HTMLElement>('[data-filter="matcha"]')!.click();
+    return { hidden: out.hidden, shown: out.offsetWidth > 0, folding: out.getAnimations().length, gliding: stay.getAnimations().length };
+  });
+  expect(moving).toEqual({ hidden: true, shown: true, folding: 1, gliding: 1 });
+  await expect.poll(() => page.locator('[data-ribbon][style]:not([style=""]), [data-ribbon] > li[style]:not([style=""])').count()).toBe(0);
 });
 
 test('la carte reste utilisable si MapLibre échoue : le ruban garde les cafés', async ({ page }) => {
