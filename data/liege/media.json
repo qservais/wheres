@@ -552,7 +552,7 @@
  ],
  "balio-cafe": [
   {
-   "n": 1,
+   "n": 2,
    "r2_key": "cafes/01MA9N5CG06NRZFZ3GWZXPXQKF/1.webp",
    "source_url": "https://www.instagram.com/p/DPlYvJvDA1b/",
    "author": "@balio.cafe",
@@ -560,7 +560,7 @@
    "retrieved_at": "2026-12-20"
   },
   {
-   "n": 2,
+   "n": 1,
    "r2_key": "cafes/01MA9N5CG06NRZFZ3GWZXPXQKF/2.webp",
    "source_url": "https://www.instagram.com/p/DfkoZzIAFiP/",
    "author": "@balio.cafe",
@@ -1123,7 +1123,7 @@
  ],
  "punch-liege": [
   {
-   "n": 1,
+   "n": 4,
    "r2_key": "cafes/01MA9N5CG0MF64QPTSJBBK526E/1.webp",
    "source_url": "https://www.instagram.com/p/DfMmcLikZLc/",
    "author": "@punchliege",
@@ -1147,7 +1147,7 @@
    "retrieved_at": "2026-12-20"
   },
   {
-   "n": 4,
+   "n": 1,
    "r2_key": "cafes/01MA9N5CG0MF64QPTSJBBK526E/4.webp",
    "source_url": "https://www.instagram.com/p/DgzpNiahvYY/",
    "author": "@punchliege",
