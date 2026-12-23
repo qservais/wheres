@@ -204,12 +204,17 @@ jobs:
           openssl pkey -in "$KEY" -noout || { echo "::error::Le secret ASC_KEY_P8 n'est pas une clé .p8 complète : recolle tout le fichier."; exit 1; }
           # Signature automatique : la clé App Store Connect crée certificat et profil, rien à stocker ici.
           AUTH=(-allowProvisioningUpdates -authenticationKeyPath "$KEY" -authenticationKeyID "$ASC_KEY_ID" -authenticationKeyIssuerID "$ASC_ISSUER_ID")
+          # Archive sans profil : la signature automatique y exige un profil de développement, donc un iPhone enregistré chez Apple.
+          # La signature locale (« - ») ne sert qu'à transporter les droits de l'app ; l'export signe pour l'App Store.
           # TestFlight refuse deux builds avec le même numéro : on prend le numéro du run.
           xcodebuild -project App.xcodeproj -scheme App -configuration Release \
             -destination 'generic/platform=iOS' \
             -derivedDataPath "$RUNNER_TEMP/dd" -archivePath "$RUNNER_TEMP/App.xcarchive" \
-            DEVELOPMENT_TEAM="$APPLE_TEAM_ID" CURRENT_PROJECT_VERSION="$GITHUB_RUN_NUMBER" \
-            "${AUTH[@]}" archive
+            CODE_SIGNING_ALLOWED=NO CURRENT_PROJECT_VERSION="$GITHUB_RUN_NUMBER" archive
+          APP="$RUNNER_TEMP/App.xcarchive/Products/Applications/App.app"
+          codesign --force --sign - "$APP/PlugIns/CafeWidget.appex"
+          codesign --force --sign - --entitlements App/App.entitlements "$APP"
+          plutil -replace teamID -string "$APPLE_TEAM_ID" ExportOptions.plist
           xcodebuild -exportArchive -archivePath "$RUNNER_TEMP/App.xcarchive" \
             -exportOptionsPlist ExportOptions.plist -exportPath "$RUNNER_TEMP/export" \
             "${AUTH[@]}"

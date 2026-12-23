@@ -11,7 +11,8 @@
 
 /* Une transition et non une animation : elle ne rejoue pas quand une carte est déplacée (tri par distance) ou réaffichée (filtres).
    Le masque ne reste que sur les images qui l'ont joué ; venue du cache, une photo n'en porte aucun. */
-html.img-fx img[src^='/media/']:not([data-ld], [data-lb-img], [data-lb-ghost]) { clip-path: inset(100% 0 0 0); }
+/* 1px reste découvert : Chrome ne charge jamais une image « lazy » entièrement masquée (son observateur la croit hors de vue). */
+html.img-fx img[src^='/media/']:not([data-ld], [data-lb-img], [data-lb-ghost]) { clip-path: inset(calc(100% - 1px) 0 0 0); }
 /* scale : conserve le zoom au survol des cartes (CafeCard), que cette règle plus spécifique écraserait. */
 html.img-fx img[src^='/media/'][data-ld='1'] { clip-path: inset(0); transition: clip-path .32s var(--ease-out), scale .4s var(--ease-out); }
 

@@ -58,13 +58,14 @@ export async function setNearby(on: boolean, ask = true): Promise<boolean> {
   try {
     if (!nearby) return false;
     if (on) {
-      if (!(await nearby.arm({ ask })).on) return false;
-      localStorage.setItem(NEARBY_KEY, String(Date.now()));
-    } else {
-      await nearby.disarm();
-      localStorage.removeItem(NEARBY_KEY);
+      const armed = (await nearby.arm({ ask })).on; // faux = autorisation refusée ou retirée depuis ; une panne passe par le catch
+      if (armed) localStorage.setItem(NEARBY_KEY, String(Date.now()));
+      else localStorage.removeItem(NEARBY_KEY);
+      return armed;
     }
-    return on;
+    await nearby.disarm();
+    localStorage.removeItem(NEARBY_KEY);
+    return false;
   } catch {
     return nearbyOn();
   }

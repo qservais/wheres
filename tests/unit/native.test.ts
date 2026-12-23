@@ -152,6 +152,16 @@ describe('arrête-toi pour un café', () => {
     expect(await setNearby(true)).toBe(false);
     expect(nearbyOn()).toBe(false);
   });
+  it('réarmement : autorisation retirée depuis = éteint ; panne de réseau = état conservé', async () => {
+    fakeStorage();
+    localStorage.setItem('wc:app:nearby', '1');
+    withNearby(false);
+    (globalThis as any).Capacitor.Plugins.Nearby.arm = () => Promise.reject(new Error('réseau'));
+    expect(await setNearby(true, false)).toBe(true);
+    withNearby(false);
+    expect(await setNearby(true, false)).toBe(false);
+    expect(nearbyOn()).toBe(false);
+  });
   it('réarmé en silence une fois par jour, jamais s’il est coupé', async () => {
     fakeStorage();
     const calls = withNearby(true);

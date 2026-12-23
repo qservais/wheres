@@ -3,6 +3,7 @@ import Foundation
 
 // Partagé par l'app (NearbyPlugin) et le widget. La position ne quitte jamais l'appareil : on télécharge la liste publique, on compare ici.
 struct Cafe: Decodable {
+    let status: String
     let slug: String
     let name: String
     let address: String
@@ -21,7 +22,10 @@ struct Cafe: Decodable {
 enum Cafes {
     private struct Page: Decodable { let cafes: [Cafe] }
 
-    static func load() async throws -> [Cafe] {
+    /// Ouverts seulement : la liste publique garde les fermetures temporaires, on n'envoie personne devant une porte close.
+    static func load() async throws -> [Cafe] { try await fetch().filter { $0.status == "published" } }
+
+    private static func fetch() async throws -> [Cafe] {
         var request = URLRequest(url: URL(string: "https://wheres.coffee/api/cafes.json")!, timeoutInterval: 10)
         do {
             return try JSONDecoder().decode(Page.self, from: await URLSession.shared.data(for: request).0).cafes
@@ -82,7 +86,7 @@ final class OneShotLocation: NSObject, CLLocationManagerDelegate {
     }
 
     func locationManager(_ manager: CLLocationManager, didUpdateLocations locations: [CLLocation]) { finish(locations.last) }
-    func locationManager(_ manager: CLLocationManager, didFailWithError error: Error) { finish(nil) }
+    func locationManager(_ manager: CLLocationManager, didFailWithError error: Error) { finish(manager.location) } // à défaut, la dernière connue
     private func finish(_ location: CLLocation?) {
         reading?.resume(returning: location)
         reading = nil
