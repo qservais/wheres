@@ -18,7 +18,7 @@ export const CITY = {
   methodFr: [
     "Les fiches s'appuient sur des sources ouvertes et officielles : OpenStreetMap (données ODbL) pour l'emplacement, les sites et réseaux sociaux officiels des établissements pour l'offre et les horaires, la presse et les guides locaux (ELLE Belgique, European Coffee Trip, office du tourisme) pour recouper. Aucune donnée n'est copiée depuis Google.",
     "Nous retenons les lieux où le café est au centre de l'offre : coffee shops, bars de spécialité, torréfacteurs avec comptoir, et quelques cafés de quartier cités par la presse. Les textes décrivent ce que chaque adresse annonce et ce que les sources rapportent ; ils ne reposent pas sur une dégustation de notre part.",
-    "Une fiche marquée « Informations à confirmer » s'appuie sur trop peu de sources récentes : elle reste visible, mais vérifiez avant de vous déplacer. Une erreur, une fermeture ? Écrivez à contact@wheres.coffee.",
+    "Une fiche marquée « Informations à confirmer » s'appuie sur trop peu de sources récentes : elle reste visible, mais vérifie avant de te déplacer. Une erreur, une fermeture ? Écris à contact@wheres.coffee.",
   ].join('\n\n'),
 };
 
@@ -143,7 +143,7 @@ export function buildSeedStatements(candidats, selection, { media = {}, hours = 
   }
 
   const collId = stableId('collection:liege-reference');
-  out.push(insert('collections', { id: collId, slug: 'liege-reference', kind: 'city_reference', city_id: cityId, version: 1, title_fr: 'Liège — sélection de référence' }, 'id'));
+  out.push(insert('collections', { id: collId, slug: 'liege-reference', kind: 'city_reference', city_id: cityId, version: 1, title_fr: 'Liège : sélection de référence' }, 'id'));
   out.push(`DELETE FROM collection_items WHERE collection_id = ${q(collId)} AND version = 1`);
   for (const id of published) out.push(insert('collection_items', { collection_id: collId, version: 1, cafe_id: id }));
   return out;
