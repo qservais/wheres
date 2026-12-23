@@ -1,7 +1,8 @@
 // Amis : amitié réciproque sur demande. Deux amis acceptés voient l'un de l'autre les cafés où l'autre a un tampon (visite confirmée),
 // la semaine de ses derniers tampons et sa place au classement du mois entre amis ; rien d'autre, et `friends_hide_visits` coupe même ça.
-// Aucune réponse ne dit si un pseudo existe, ni si l'on a été bloqué : la demande est gardée dans tous les cas et reste « en attente ».
-import { and, count, eq, isNull, notInArray, or, sql } from 'drizzle-orm';
+// Aucune réponse ne dit si un pseudo existe, ni si l'on a été refusé ou bloqué : la demande est gardée dans tous les cas et reste « en attente »
+// pour son auteur (`declined_at` la cache seulement à son destinataire), jusqu'à ce qu'il l'annule lui-même.
+import { and, count, eq, isNotNull, isNull, notInArray, or, sql } from 'drizzle-orm';
 import type { Db } from '../db/client';
 import { friendships, user, userBlocks } from '../db/schema';
 import { ulid } from '../lib/id';
@@ -51,7 +52,7 @@ export async function requestFriend(db: Db, userId: string, raw: string): Promis
   const target = await db.select({ id: user.id }).from(user).where(and(eq(user.handle, handle), notInArray(user.id, blockedBy(db, userId)))).get();
   const toId = target?.id ?? null;
   const old = await db.select().from(f).where(or(and(eq(f.fromId, userId), eq(f.toHandle, handle), isNull(f.acceptedAt)), toId ? between(userId, toId) : undefined)).get();
-  if (old?.toId === userId && !old.acceptedAt) await db.update(f).set({ acceptedAt: new Date() }).where(eq(f.id, old.id));
+  if (old?.toId === userId && !old.acceptedAt) await db.update(f).set({ acceptedAt: new Date(), declinedAt: null }).where(eq(f.id, old.id));
   if (old) return { id: old.id, friends: !!old.acceptedAt || old.toId === userId };
   const pending = await db.select({ n: count() }).from(f).where(and(eq(f.fromId, userId), isNull(f.acceptedAt))).get();
   if ((pending?.n ?? 0) >= PENDING_MAX) throw new FriendError('limite');
@@ -60,28 +61,37 @@ export async function requestFriend(db: Db, userId: string, raw: string): Promis
   return { id, friends: false };
 }
 
-/** Accepte une demande reçue (jamais celle d'un membre que l'on a bloqué : elle n'est pas montrée). */
+/** Accepte une demande reçue (jamais une demande refusée ni celle d'un membre que l'on a bloqué : elles ne sont pas montrées). */
 export async function acceptFriend(db: Db, userId: string, id: string): Promise<void> {
   const done = await db.update(f).set({ acceptedAt: new Date() })
-    .where(and(eq(f.id, id), eq(f.toId, userId), isNull(f.acceptedAt), notInArray(f.fromId, blockedBy(db, userId)))).returning({ id: f.id });
+    .where(and(eq(f.id, id), eq(f.toId, userId), isNull(f.acceptedAt), isNull(f.declinedAt), notInArray(f.fromId, blockedBy(db, userId)))).returning({ id: f.id });
   if (!done.length) throw new FriendError('introuvable');
 }
 
-/** Annule sa demande, refuse celle d'un autre ou retire un ami : la ligne disparaît, l'autre n'est prévenu de rien. */
+/**
+ * Annule sa demande, refuse celle d'un autre ou retire un ami ; l'autre n'est prévenu de rien. Une demande refusée n'est pas effacée :
+ * elle disparaîtrait de la liste de son auteur, qui saurait alors que le pseudo existe et qu'on lui a dit non.
+ */
 export async function dropFriend(db: Db, userId: string, id: string): Promise<'annulee' | 'refusee' | 'retire'> {
-  const [r] = await db.delete(f).where(and(eq(f.id, id), or(eq(f.fromId, userId), eq(f.toId, userId)))).returning();
+  const refused = await db.update(f).set({ declinedAt: new Date() })
+    .where(and(eq(f.id, id), eq(f.toId, userId), isNull(f.acceptedAt), isNull(f.declinedAt))).returning({ id: f.id });
+  if (refused.length) return 'refusee';
+  const [r] = await db.delete(f).where(and(eq(f.id, id), or(eq(f.fromId, userId), and(eq(f.toId, userId), isNotNull(f.acceptedAt))))).returning();
   if (!r) throw new FriendError('introuvable');
-  return r.acceptedAt ? 'retire' : r.fromId === userId ? 'annulee' : 'refusee';
+  return r.acceptedAt ? 'retire' : 'annulee';
 }
 
-/** Un blocage, dans un sens ou l'autre, défait l'amitié et efface les demandes en cours entre les deux membres. */
-export async function unfriend(db: Db, a: string, b: string): Promise<void> {
-  await db.delete(f).where(between(a, b));
+/** Un blocage défait l'amitié et efface les demandes du bloqueur ; celles du membre bloqué restent chez lui, refusées sans qu'il le sache. */
+export async function unfriend(db: Db, blocker: string, blocked: string): Promise<void> {
+  await db.batch([
+    db.update(f).set({ declinedAt: new Date() }).where(and(eq(f.fromId, blocked), eq(f.toId, blocker), isNull(f.acceptedAt), isNull(f.declinedAt))),
+    db.delete(f).where(and(between(blocker, blocked), or(isNotNull(f.acceptedAt), eq(f.fromId, blocker)))),
+  ]);
 }
 
 /** Bloque l'auteur d'une demande reçue : plus aucune demande de sa part n'arrive, et il ne l'apprend pas. */
 export async function blockRequester(db: Db, userId: string, id: string): Promise<void> {
-  const r = await db.select({ fromId: f.fromId }).from(f).where(and(eq(f.id, id), eq(f.toId, userId), isNull(f.acceptedAt))).get();
+  const r = await db.select({ fromId: f.fromId }).from(f).where(and(eq(f.id, id), eq(f.toId, userId), isNull(f.acceptedAt), isNull(f.declinedAt))).get();
   if (!r) throw new FriendError('introuvable');
   await db.insert(userBlocks).values({ blockerId: userId, blockedId: r.fromId, createdAt: new Date() }).onConflictDoNothing();
   await unfriend(db, userId, r.fromId);
@@ -89,16 +99,17 @@ export async function blockRequester(db: Db, userId: string, id: string): Promis
 
 /** Demandes reçues en attente (signal discret de Moi et du passeport). */
 export async function pendingRequests(db: Db, userId: string): Promise<number> {
-  const r = await db.select({ n: count() }).from(f).where(and(eq(f.toId, userId), isNull(f.acceptedAt), notInArray(f.fromId, blockedBy(db, userId)))).get();
+  const r = await db.select({ n: count() }).from(f).where(and(eq(f.toId, userId), isNull(f.acceptedAt), isNull(f.declinedAt), notInArray(f.fromId, blockedBy(db, userId)))).get();
   return r?.n ?? 0;
 }
 
-/** Où en sont deux membres, vu par `userId` (page membre). Être bloqué par l'autre ne change rien à ce que l'on voit. */
+/** Où en sont deux membres, vu par `userId` (page membre). Être refusé ou bloqué par l'autre ne change rien à ce que l'on voit. */
 export async function friendState(db: Db, userId: string, otherId: string) {
   if (userId === otherId) return { kind: 'self' as const };
   if (await db.select({ id: userBlocks.blockedId }).from(userBlocks).where(and(eq(userBlocks.blockerId, userId), eq(userBlocks.blockedId, otherId))).get()) return { kind: 'blocked' as const };
   const r = await db.select().from(f).where(between(userId, otherId)).get();
-  return !r ? { kind: 'none' as const } : { kind: r.acceptedAt ? 'friends' as const : r.fromId === userId ? 'out' as const : 'in' as const, id: r.id };
+  if (!r || (r.toId === userId && !r.acceptedAt && r.declinedAt)) return { kind: 'none' as const };
+  return { kind: r.acceptedAt ? 'friends' as const : r.fromId === userId ? 'out' as const : 'in' as const, id: r.id };
 }
 
 /** La semaine d'un tampon, jamais le jour ni l'heure. */
@@ -121,7 +132,7 @@ export async function listFriends(db: Db, userId: string, now = new Date()) {
         u.id AS uid, u.handle, u.profile_public AS linked, u.friends_hide_visits AS hides
       FROM friendships f LEFT JOIN "user" u ON u.id = CASE WHEN f.from_id = ${userId} THEN f.to_id ELSE f.from_id END
       WHERE (f.from_id = ${userId} OR f.to_id = ${userId})
-        AND NOT (f.to_id = ${userId} AND f.accepted_at IS NULL AND f.from_id IN (SELECT blocked_id FROM user_blocks WHERE blocker_id = ${userId}))
+        AND NOT (f.to_id = ${userId} AND f.accepted_at IS NULL AND (f.declined_at IS NOT NULL OR f.from_id IN (SELECT blocked_id FROM user_blocks WHERE blocker_id = ${userId})))
       ORDER BY COALESCE(f.accepted_at, f.created_at) DESC`),
     db.all<{ uid: string; name: string; slug: string; citySlug: string; countrySlug: string; at: number }>(sql`
       SELECT v.user_id AS uid, c.name, c.slug, ci.slug AS citySlug, co.slug AS countrySlug,
@@ -177,14 +188,14 @@ export async function firstAmongFriends(db: Db, userId: string, cafeId: string, 
 
 /**
  * Export RGPD : amis, demandes envoyées (le pseudo saisi, rien sur ce qu'il est devenu) et demandes reçues,
- * sans celles d'un membre bloqué, comme à l'écran. Pseudos seulement, jamais d'identifiant interne ni d'adresse.
+ * sans celles que le membre a refusées ni celles d'un membre bloqué, comme à l'écran. Pseudos seulement, jamais d'identifiant interne ni d'adresse.
  */
 export async function friendsExport(db: Db, userId: string) {
   const rows = await db.all<{ mine: number; toHandle: string; handle: string | null; createdAt: number; acceptedAt: number | null }>(sql`
     SELECT f.from_id = ${userId} AS mine, f.to_handle AS toHandle, u.handle, f.created_at AS createdAt, f.accepted_at AS acceptedAt
     FROM friendships f LEFT JOIN "user" u ON u.id = CASE WHEN f.from_id = ${userId} THEN f.to_id ELSE f.from_id END
     WHERE (f.from_id = ${userId} OR f.to_id = ${userId})
-      AND NOT (f.to_id = ${userId} AND f.accepted_at IS NULL AND f.from_id IN (SELECT blocked_id FROM user_blocks WHERE blocker_id = ${userId}))
+      AND NOT (f.to_id = ${userId} AND f.accepted_at IS NULL AND (f.declined_at IS NOT NULL OR f.from_id IN (SELECT blocked_id FROM user_blocks WHERE blocker_id = ${userId})))
     ORDER BY f.created_at`);
   const at = (ms: number) => new Date(ms).toISOString();
   return {

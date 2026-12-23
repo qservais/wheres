@@ -43,7 +43,7 @@ if (!isPublishedLang(lang)) return new Response(null, { status: 404 });
   <h2>Durées de conservation</h2>
   <ul>
     <li>Compte, favoris, visites, notes, photos de visite, stickers, woffees et avis : jusqu'à la suppression de ton compte.</li>
-    <li>Amitiés et demandes d'amis : jusqu'à ce que tu les retires, les refuses ou les annules, et au plus tard jusqu'à la suppression de ton compte ou de celui de l'autre membre. Elles figurent dans l'export de tes données.</li>
+    <li>Amitiés et demandes d'amis : jusqu'à ce que tu les retires ou les annules, et au plus tard jusqu'à la suppression de ton compte ou de celui de l'autre membre. Une demande que tu refuses disparaît pour toi ; son auteur n'est pas prévenu, elle reste enregistrée de son côté jusqu'à ce qu'il l'annule. Elles figurent dans l'export de tes données.</li>
     <li>Choix du récap du mois par e-mail et date du dernier envoi : jusqu'à la suppression de ton compte. Si tu retires ton consentement, plus aucun récap ne part.</li>
     <li>Cookie <code>wc_like</code> : un an ; il disparaît si tu effaces tes cookies (tes « j'aime » anonymes restent comptés, sans lien avec toi).</li>
     <li>Stockage local du navigateur <code>wc:intro:v1:*</code> (pas un cookie, jamais envoyé) : la date de la dernière animation d'accueil affichée, pour ne pas la rejouer. Il reste dans ton navigateur jusqu'à ce que tu l'effaces.</li>
