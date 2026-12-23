@@ -1,0 +1,1 @@
+CREATE INDEX `visits_cafe` ON `visits` (`cafe_id`,`confirmation`);

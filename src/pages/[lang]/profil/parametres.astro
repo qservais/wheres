@@ -22,7 +22,7 @@ const { lang } = Astro.params;
 if (!isPublishedLang(lang)) return new Response(null, { status: 404 });
 const me = requireUser(Astro);
 const db = getDb(env);
-const LANG_LABELS: Record<Lang, string> = { fr: 'Français', en: 'English', nl: 'Nederlands', de: 'Deutsch' };
+const LANG_LABELS: Record<Lang, string> = { fr: 'Français', nl: 'Nederlands', en: 'English', es: 'Español' };
 const u = (p: string) => `/${lang}/${p}`;
 
 type Section = 'identite' | 'prefs' | 'public';

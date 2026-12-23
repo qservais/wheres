@@ -1,7 +1,7 @@
 // Collection personnelle : favoris, visites, progression par ville.
 // Règles : position jamais stockée ni loggée ; une visite par café et par jour (fusion) ; notes privées.
-import { and, count, countDistinct, desc, eq, inArray, isNotNull, ne, sum } from 'drizzle-orm';
-import { chunks, type Db } from '../db/client';
+import { and, count, countDistinct, desc, eq, inArray, isNotNull, isNull, ne, or, sql, sum } from 'drizzle-orm';
+import { type Db } from '../db/client';
 import { cafes, cities, collectionItems, collections, countries, favoriteAdds, favorites, VISIT_DRINK, visits, woffeeLedger } from '../db/schema';
 import { haversineMeters } from '../lib/geo';
 import { ulid } from '../lib/id';
@@ -222,6 +222,58 @@ export function listVisits(db: Db, userId: string) {
     .orderBy(desc(visits.visitedOn), desc(visits.createdAt));
 }
 
+/** Filtres du journal, tels qu'ils sont dans l'URL (vide = tous). */
+export interface JournalFilters { ville: string; statut: string; annee: string; cafe: string }
+export const JOURNAL_PAGE = 30;
+const undated = sql<number>`(${visits.retro} IS 'unknown')`;
+const createdMs = sql<number>`${visits.createdAt}`;
+/** Ville : l'identifiant, ou le slug des anciens liens. */
+const journalWhere = (userId: string, f: JournalFilters) => and(eq(visits.userId, userId),
+  f.statut === 'souvenir' ? isNotNull(visits.retro) : f.statut ? and(isNull(visits.retro), eq(visits.confirmation, f.statut as Visit['confirmation'])) : undefined,
+  f.ville ? or(eq(cities.id, f.ville), eq(cities.slug, f.ville)) : undefined,
+  f.cafe ? eq(visits.cafeId, f.cafe) : undefined,
+  f.annee ? and(sql`NOT ${undated}`, sql`substr(${visits.visitedOn}, 1, 4) = ${f.annee}`) : undefined);
+
+/**
+ * Une tranche du journal, du plus récent au plus ancien, souvenirs sans date en dernier. `after` : curseur rendu par la tranche précédente
+ * (clé de tri complète, donc stable même si un passage est ajouté ou supprimé entre-temps). `next` : null à la fin.
+ */
+export async function journalPage(db: Db, userId: string, f: JournalFilters, { limit = JOURNAL_PAGE, after = '' } = {}) {
+  const c = /^([01])\.(\d{4}-\d{2}-\d{2})\.(\d+)\.([\w-]+)$/.exec(after);
+  const rows = await db.select({
+    id: visits.id, visitedOn: visits.visitedOn, confirmation: visits.confirmation, retro: visits.retro,
+    notePrivate: visits.notePrivate, photoR2Key: visits.photoR2Key, drink: visits.drink, undated, createdMs, ...placeCols,
+  }).from(visits)
+    .innerJoin(cafes, eq(cafes.id, visits.cafeId))
+    .innerJoin(cities, eq(cities.id, cafes.cityId))
+    .innerJoin(countries, eq(countries.id, cities.countryId))
+    .where(and(journalWhere(userId, f),
+      c ? sql`(-${undated}, ${visits.visitedOn}, ${visits.createdAt}, ${visits.id}) < (${-Number(c[1])}, ${c[2]}, ${Number(c[3])}, ${c[4]})` : undefined))
+    .orderBy(undated, desc(visits.visitedOn), desc(visits.createdAt), desc(visits.id)).limit(limit + 1);
+  const last = rows.length > limit ? rows[limit - 1] : null;
+  return { visits: rows.slice(0, limit), next: last && [last.undated, last.visitedOn, last.createdMs, last.id].join('.') };
+}
+
+/** Cafés du passeport avec leur nombre de passages et la dernière date connue : filtres et totaux du journal, « Mes cafés ». */
+export function journalCafes(db: Db, userId: string) {
+  return db.select({
+    ...placeCols, cityId: cities.id, n: count(),
+    last: sql<string | null>`MAX(CASE WHEN ${undated} THEN NULL ELSE ${visits.visitedOn} END)`,
+    years: sql<string | null>`GROUP_CONCAT(DISTINCT CASE WHEN ${undated} THEN NULL ELSE substr(${visits.visitedOn}, 1, 4) END)`,
+  }).from(visits)
+    .innerJoin(cafes, eq(cafes.id, visits.cafeId))
+    .innerJoin(cities, eq(cities.id, cafes.cityId))
+    .innerJoin(countries, eq(countries.id, cities.countryId))
+    .where(eq(visits.userId, userId)).groupBy(cafes.id);
+}
+
+/** Nombre de passages pour ces filtres. */
+export async function journalCount(db: Db, userId: string, f: JournalFilters) {
+  const r = await db.select({ n: count() }).from(visits).innerJoin(cafes, eq(cafes.id, visits.cafeId)).innerJoin(cities, eq(cities.id, cafes.cityId))
+    .where(journalWhere(userId, f)).get();
+  return r?.n ?? 0;
+}
+
 export function listFavorites(db: Db, userId: string) {
   return db.select({ createdAt: favorites.createdAt, ...placeCols }).from(favorites)
     .innerJoin(cafes, eq(cafes.id, favorites.cafeId))
@@ -242,11 +294,9 @@ export async function cafeUserState(db: Db, userId: string, cafeId: string) {
 
 /** Cafés de la liste de référence courante d'une ville (vide si aucune). */
 export async function cityReferenceCafeIds(db: Db, cityId: string): Promise<string[]> {
-  const col = await db.select({ id: collections.id, version: collections.version }).from(collections)
-    .where(and(eq(collections.kind, 'city_reference'), eq(collections.cityId, cityId))).get();
-  if (!col) return [];
-  const rows = await db.select({ cafeId: collectionItems.cafeId }).from(collectionItems)
-    .where(and(eq(collectionItems.collectionId, col.id), eq(collectionItems.version, col.version)));
+  const rows = await db.select({ cafeId: collectionItems.cafeId }).from(collections)
+    .innerJoin(collectionItems, and(eq(collectionItems.collectionId, collections.id), eq(collectionItems.version, collections.version)))
+    .where(and(eq(collections.kind, 'city_reference'), eq(collections.cityId, cityId)));
   return rows.map((r) => r.cafeId);
 }
 
@@ -255,14 +305,12 @@ export async function cityReferenceCafeIds(db: Db, cityId: string): Promise<stri
  * null si la ville n'existe pas ou n'a pas de liste de référence.
  */
 export async function cityProgress(db: Db, userId: string, citySlug: string): Promise<{ visited: number; total: number } | null> {
-  const city = await db.select({ id: cities.id }).from(cities).where(eq(cities.slug, citySlug)).get();
-  if (!city) return null;
-  const ids = await cityReferenceCafeIds(db, city.id);
-  if (!ids.length) return null;
-  // Paquets disjoints : les cafés distincts de chacun s'additionnent.
-  const counts = await Promise.all(chunks(ids).map((part) => db.select({ n: countDistinct(visits.cafeId) }).from(visits)
-    .where(and(eq(visits.userId, userId), inArray(visits.cafeId, part))).get()));
-  return { visited: counts.reduce((n, r) => n + (r?.n ?? 0), 0), total: ids.length };
+  const r = await db.select({ total: countDistinct(collectionItems.cafeId), visited: countDistinct(visits.cafeId) }).from(cities)
+    .innerJoin(collections, and(eq(collections.cityId, cities.id), eq(collections.kind, 'city_reference')))
+    .innerJoin(collectionItems, and(eq(collectionItems.collectionId, collections.id), eq(collectionItems.version, collections.version)))
+    .leftJoin(visits, and(eq(visits.cafeId, collectionItems.cafeId), eq(visits.userId, userId)))
+    .where(eq(cities.slug, citySlug)).get();
+  return r?.total ? r : null;
 }
 
 // ── Photo de visite ──────────────────────────────────────────────────────────

@@ -101,15 +101,14 @@ export function cityTiers(n: number): { kind: (typeof CITY_TIERS)[number]; targe
   return out;
 }
 
+/** Cafés de la version courante des sélections demandées, regroupés par sélection : une seule lecture. */
 async function currentItems(db: Db, where: SQL | undefined) {
-  const cols = await db.select({ id: collections.id, version: collections.version, citySlug: cities.slug, cityName: cities.nameFr })
-    .from(collections).leftJoin(cities, eq(cities.id, collections.cityId)).where(where);
-  return Promise.all(cols.map(async (c) => ({
-    citySlug: c.citySlug,
-    cityName: c.cityName,
-    cafeIds: (await db.select({ cafeId: collectionItems.cafeId }).from(collectionItems)
-      .where(and(eq(collectionItems.collectionId, c.id), eq(collectionItems.version, c.version)))).map((r) => r.cafeId),
-  })));
+  const rows = await db.select({ col: collections.id, citySlug: cities.slug, cityName: cities.nameFr, id: cafes.id, quartier: cafes.quartier, tags: cafes.tags })
+    .from(collections)
+    .innerJoin(collectionItems, and(eq(collectionItems.collectionId, collections.id), eq(collectionItems.version, collections.version)))
+    .innerJoin(cafes, eq(cafes.id, collectionItems.cafeId))
+    .leftJoin(cities, eq(cities.id, collections.cityId)).where(where);
+  return Object.values(Object.groupBy(rows, (r) => r.col)).map((g) => ({ citySlug: g![0].citySlug, cityName: g![0].cityName, cafeIds: g!.map((r) => r.id), rows: g! }));
 }
 
 const isWeekend = (day: string) => [0, 6].includes(new Date(`${day}T12:00:00Z`).getUTCDay()); // visited_on : jour civil de Bruxelles
@@ -117,10 +116,7 @@ const distinct = <T>(xs: T[]) => new Set(xs).size;
 
 /** Lectures du guide communes à tous les membres : sélections de référence avec leurs cafés, pépites, compteurs. */
 export const loadGuide = (db: Db) => Promise.all([
-  currentItems(db, eq(collections.kind, 'city_reference')).then((refs) => Promise.all(refs.map(async (ref) => ({
-    ...ref,
-    rows: ref.citySlug ? (await Promise.all(chunks(ref.cafeIds).map((part) => db.select({ id: cafes.id, quartier: cafes.quartier, tags: cafes.tags }).from(cafes).where(inArray(cafes.id, part))))).flat() : [],
-  })))),
+  currentItems(db, eq(collections.kind, 'city_reference')),
   currentItems(db, and(eq(collections.kind, 'editorial'), eq(collections.slug, HIDDEN_GEMS_SLUG))),
   db.select({ cities: countDistinct(cafes.cityId), cafes: count() }).from(cafes).innerJoin(cities, eq(cities.id, cafes.cityId))
     .where(and(inArray(cafes.status, ['published', 'temp_closed']), eq(cities.status, 'published'))).get(),

@@ -1,7 +1,8 @@
 ---
-// Mon journal : tous les passages, du plus récent au plus ancien, avec notes et photos privées (titulaire seul).
-// Filtres ville / statut / année / café : appliqués sur place (script, sans rechargement), reflétés dans l'URL (replaceState),
-// donc rétablis au retour ; sans JS, le formulaire GET fait la même chose. ?vue=cafes : « Mes cafés ».
+// Mon journal : les passages, du plus récent au plus ancien, avec notes et photos privées (titulaire seul), 30 à la fois.
+// Filtres ville / statut / année / café et « Voir plus » : la base filtre et découpe, l'URL porte tout (`n` = passages affichés), donc
+// le retour arrière retrouve la même liste. Le script remplace la liste sans recharger ; sans JS, liens et formulaire GET font pareil.
+// `apres` (curseur) : la tranche suivante seule, lue par le script. ?vue=cafes : « Mes cafés ».
 import { env } from 'cloudflare:workers';
 import Base from '../../../layouts/Base.astro';
 import Icon from '../../../components/Icon.astro';
@@ -10,7 +11,7 @@ import StatusChip from '../../../components/StatusChip.astro';
 import DrinkPick from '../../../components/DrinkPick.astro';
 import { requireUser } from '../../../auth/guards';
 import { getDb } from '../../../db/client';
-import { brusselsDay, DRINKS, listVisits } from '../../../domain/collection';
+import { brusselsDay, DRINKS, JOURNAL_PAGE, journalCafes, journalCount, journalPage } from '../../../domain/collection';
 import { plural } from '../../../domain/passport';
 import { getStamp } from '../../../lib/visit-stamps';
 import { isPublishedLang } from '../../../lib/i18n';
@@ -18,38 +19,34 @@ import { isPublishedLang } from '../../../lib/i18n';
 const { lang } = Astro.params;
 if (!isPublishedLang(lang)) return new Response(null, { status: 404 });
 const user = requireUser(Astro);
-const history = await listVisits(getDb(env), user.id);
+const db = getDb(env);
 const sp = Astro.url.searchParams;
 const vue = sp.get('vue') === 'cafes' ? 'cafes' : 'journal';
 const f = { ville: sp.get('ville') ?? '', statut: sp.get('statut') ?? '', annee: sp.get('annee') ?? '', cafe: sp.get('cafe') ?? '' };
-const status = (v: (typeof history)[number]) => (v.retro ? 'souvenir' : v.confirmation);
+const after = sp.get('apres') ?? '';
+const size = Math.min(1000, Math.max(JOURNAL_PAGE, Math.trunc(Number(sp.get('n'))) || 0));
+const [mine, { visits, next }, total] = await Promise.all([
+  journalCafes(db, user.id),
+  vue === 'journal' ? journalPage(db, user.id, f, { limit: after ? JOURNAL_PAGE : size, after }) : { visits: [], next: null },
+  vue === 'journal' ? journalCount(db, user.id, f) : 0,
+]);
+type Visit = (typeof visits)[number];
 
-// Passages par café (nombre réel, dernière date connue) : « X passages ici ».
-const perCafe = new Map<string, { n: number; last?: string; v: (typeof history)[number] }>();
-for (const v of history) {
-  const c = perCafe.get(v.cafeId) ?? { n: 0, v };
-  c.n += 1;
-  if (v.retro !== 'unknown' && (!c.last || v.visitedOn > c.last)) c.last = v.visitedOn;
-  perCafe.set(v.cafeId, c);
-}
-const villes = [...new Map(history.map((v) => [v.citySlug, v.cityName])).entries()].sort((a, b) => a[1].localeCompare(b[1], 'fr'));
-const annees = [...new Set(history.filter((v) => v.retro !== 'unknown').map((v) => v.visitedOn.slice(0, 4)))].sort().reverse();
-const cafesList = [...perCafe.values()].map((c) => c.v).sort((a, b) => a.cafeName.localeCompare(b.cafeName, 'fr'));
-const shown = history.filter((v) => (!f.ville || v.citySlug === f.ville) && (!f.statut || status(v) === f.statut)
-  && (!f.annee || (v.retro !== 'unknown' && v.visitedOn.startsWith(f.annee))) && (!f.cafe || v.cafeId === f.cafe));
+const perCafe = new Map(mine.map((c) => [c.cafeId, c]));
+const villes = [...new Map(mine.map((c) => [c.cityId, c.cityName])).entries()].sort((a, b) => a[1].localeCompare(b[1], 'fr'));
+const annees = [...new Set(mine.flatMap((c) => c.years?.split(',') ?? []))].sort().reverse();
+const cafesList = [...mine].sort((a, b) => a.cafeName.localeCompare(b.cafeName, 'fr'));
 const filtered = Object.values(f).some(Boolean);
-// Retour des formulaires d'un passage : mêmes filtres, sans le message d'erreur précédent.
-const here = `${Astro.url.pathname}${filtered ? `?${new URLSearchParams(Object.entries(f).filter(([, v]) => v))}` : ''}`;
+const url = (n: number) => { const q = new URLSearchParams(Object.entries(f).filter(([, v]) => v)); if (n > JOURNAL_PAGE) q.set('n', String(n)); return `${Astro.url.pathname}${q.size ? `?${q}` : ''}`; };
+// Retour des formulaires d'un passage : mêmes filtres, autant de passages affichés, sans le message d'erreur précédent.
+const here = url(size);
 const today = brusselsDay(new Date());
 const dateRefused = sp.get('erreur') === 'date';
 
 const monthLabel = (d: string) => new Date(`${d}T12:00:00Z`).toLocaleDateString('fr-BE', { month: 'long', year: 'numeric', timeZone: 'UTC' });
 const dayLabel = (d: string) => new Date(`${d}T12:00:00Z`).toLocaleDateString('fr-BE', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
-const keep = new Set(shown.map((v) => v.id));
-const annee = (v: (typeof history)[number]) => (v.retro === 'unknown' ? '' : v.visitedOn.slice(0, 4));
-// Toutes les visites sont rendues (les autres masquées) : le filtre côté client n'a rien à recharger.
-const journal: { label: string; key: string; visits: typeof history }[] = [];
-for (const v of [...history].sort((a, b) => Number(a.retro === 'unknown') - Number(b.retro === 'unknown'))) {
+const journal: { label: string; key: string; visits: Visit[] }[] = [];
+for (const v of visits) {
   const key = v.retro === 'unknown' ? 'sans-date' : v.visitedOn.slice(0, 7);
   const g = journal.at(-1);
   if (g?.key === key) g.visits.push(v);
@@ -57,7 +54,7 @@ for (const v of [...history].sort((a, b) => Number(a.retro === 'unknown') - Numb
 }
 const u = (p: string) => `/${lang}/${p}`;
 const fillHref = u('passport/remplir/');
-const cafeHref = (v: (typeof history)[number]) => u(`${v.countrySlug}/${v.citySlug}/${v.cafeSlug}/`);
+const cafeHref = (v: { countrySlug: string; citySlug: string; cafeSlug: string }) => u(`${v.countrySlug}/${v.citySlug}/${v.cafeSlug}/`);
 ---
 <Base lang={lang} title={vue === 'cafes' ? 'Mes cafés' : 'Mon journal'} description="Tes passages au café, du plus récent au plus ancien." canonical={new URL(`/${lang}/passport/journal/`, Astro.site).href} noindex>
   <div class="jr" id="journal">
@@ -74,7 +71,7 @@ const cafeHref = (v: (typeof history)[number]) => u(`${v.countrySlug}/${v.citySl
     </div>
 
     {dateRefused && <p class="refused" role="alert"><Icon name="error" size={20} />Date pas changée : elle est dans le futur, ou tu as déjà un passage ce jour-là dans ce café.</p>}
-    {history.length === 0 ? (
+    {mine.length === 0 ? (
       <div class="empty">
         <Mascot name="coffee" class="empty-mascot" />
         <p><strong>Ton passeport attend son premier tampon.</strong> Note une visite depuis la fiche d’un café avec « J’y suis allé », ou ajoute ceux que tu as déjà faits.</p>
@@ -82,12 +79,12 @@ const cafeHref = (v: (typeof history)[number]) => u(`${v.countrySlug}/${v.citySl
       </div>
     ) : vue === 'cafes' ? (
       <ul class="cafes" role="list">
-        {[...perCafe.values()].sort((a, b) => b.n - a.n || a.v.cafeName.localeCompare(b.v.cafeName, 'fr')).map((c) => (
+        {cafesList.toSorted((a, b) => b.n - a.n).map((c) => (
           <li>
-            <a class="v-name" href={cafeHref(c.v)}>{c.v.cafeName}</a>
-            <span class="v-meta">{c.v.cityName}</span>
+            <a class="v-name" href={cafeHref(c)}>{c.cafeName}</a>
+            <span class="v-meta">{c.cityName}</span>
             <span class="count">{plural(c.n, 'passage ici', 'passages ici')}{c.last && <> · dernier le <time datetime={c.last}>{dayLabel(c.last)}</time></>}</span>
-            <a class="go small" href={u(`passport/journal/?cafe=${encodeURIComponent(c.v.cafeId)}`)}>Voir les passages<Icon name="arrow-right" size={18} /></a>
+            <a class="go small" href={u(`passport/journal/?cafe=${encodeURIComponent(c.cafeId)}`)}>Voir les passages<Icon name="arrow-right" size={18} /></a>
           </li>
         ))}
       </ul>
@@ -95,7 +92,7 @@ const cafeHref = (v: (typeof history)[number]) => u(`${v.countrySlug}/${v.citySl
       <>
         <form class="filters" method="get" aria-label="Filtrer le journal" data-jfilters>
           <div class="f-grid">
-            <label class:list={['f', { on: f.ville }]}><span>Ville</span><select name="ville"><option value="">Toutes</option>{villes.map(([s, n]) => <option value={s} selected={f.ville === s}>{n}</option>)}</select></label>
+            <label class:list={['f', { on: f.ville }]}><span>Ville</span><select name="ville"><option value="">Toutes</option>{villes.map(([s, n]) => <option value={s} selected={f.ville === s || mine.some((c) => c.cityId === s && c.citySlug === f.ville)}>{n}</option>)}</select></label>
             <label class:list={['f', { on: f.statut }]}><span>Statut</span><select name="statut">
               <option value="">Tous</option>
               <option value="confirmed" selected={f.statut === 'confirmed'}>Confirmée sur place</option>
@@ -106,21 +103,22 @@ const cafeHref = (v: (typeof history)[number]) => u(`${v.countrySlug}/${v.citySl
             <label class:list={['f', { on: f.cafe }]}><span>Café</span><select name="cafe"><option value="">Tous</option>{cafesList.map((v) => <option value={v.cafeId} selected={f.cafe === v.cafeId}>{v.cafeName}</option>)}</select></label>
           </div>
           <div class="f-acts">
-            <p class="count-line" role="status" data-jcount>{plural(shown.length, 'passage', 'passages')}{filtered ? ' avec ces filtres' : ''}</p>
+            <p class="count-line" role="status" data-jcount>{plural(total, 'passage', 'passages')}{filtered ? ' avec ces filtres' : ''}</p>
             <button type="submit" class="btn btn-ink" data-jsubmit>Filtrer</button>
             <a class="clear" href={u('passport/journal/')} data-jclear hidden={!filtered}>Tout effacer</a>
           </div>
         </form>
-        <p class="quiet" data-jempty hidden={shown.length > 0}>Aucun passage avec ces filtres.</p>
+        <p class="quiet" data-jempty hidden={total > 0}>Aucun passage avec ces filtres.</p>
+        <div class="months" data-jlist>
         {journal.map((g) => (
-          <section class="month" aria-labelledby={`m-${g.key}`} hidden={!g.visits.some((v) => keep.has(v.id))}>
+          <section class="month" aria-labelledby={`m-${g.key}`}>
             <h2 id={`m-${g.key}`} class="month-t">{g.label}</h2>
             <ol class="visits">
               {g.visits.map((v) => {
                 const st = getStamp({ cafeId: v.cafeId, visitId: v.id, localDate: v.retro === 'unknown' ? null : v.visitedOn, precision: v.retro === 'month' ? 'month' : 'day' });
                 const pc = perCafe.get(v.cafeId)!;
                 return (
-                  <li id={`v-${v.id}`} data-v={[v.citySlug, status(v), annee(v), v.cafeId].join('|')} hidden={!keep.has(v.id)}>
+                  <li id={`v-${v.id}`}>
                     <div class="vstamp" style={`--tilt:${st.tilt}deg`}>
                       <img src={st.src} alt="" width="360" height="212" loading="lazy" decoding="async" />
                       {st.dateTime ? <time class="visually-hidden" datetime={st.dateTime}>{st.label}</time> : <span class="visually-hidden">{st.label}</span>}
@@ -166,6 +164,10 @@ const cafeHref = (v: (typeof history)[number]) => u(`${v.countrySlug}/${v.citySl
             </ol>
           </section>
         ))}
+        </div>
+        {/* Sans JS : la même page, plus longue, à partir du premier passage ajouté. */}
+        {next && <a class="btn more" href={`${url(size + JOURNAL_PAGE)}#v-${visits.at(-1)!.id}`} data-jmore={next}>Voir plus</a>}
+        <p class="visually-hidden" role="status" data-jstatus></p>
       </>
     )}
   </div>
@@ -173,38 +175,68 @@ const cafeHref = (v: (typeof history)[number]) => u(`${v.countrySlug}/${v.citySl
 
 <script>
   import '../../../scripts/drink'; // pastilles « Qu'as-tu pris ? » de chaque passage
-  // Filtres sur place : chaque passage porte « ville|statut|année|café » ; l'URL suit (replaceState) pour le retour arrière.
+  // Le serveur filtre et découpe ; ici on remplace ou on prolonge la liste, et l'URL suit (replaceState) pour le retour arrière.
   const form = document.querySelector<HTMLFormElement>('[data-jfilters]');
   if (form) {
     const KEYS = ['ville', 'statut', 'annee', 'cafe'] as const;
     // HTMLSelectElement entre en conflit avec les types Workers du projet : on ne lit que value.
     const sel = (k: string) => form.querySelector<HTMLElement>(`select[name=${k}]`) as HTMLElement & { value: string };
-    const count = form.querySelector<HTMLElement>('[data-jcount]')!;
-    const clear = form.querySelector<HTMLElement>('[data-jclear]')!;
-    const empty = document.querySelector<HTMLElement>('[data-jempty]');
+    const root = document.querySelector<HTMLElement>('#journal')!;
+    const at = <T extends HTMLElement>(doc: ParentNode, k: string) => doc.querySelector<T>(`[data-${k}]`);
     form.querySelector<HTMLElement>('[data-jsubmit]')!.hidden = true;
-    const apply = () => {
-      const want = KEYS.map((k) => sel(k).value);
-      let n = 0;
-      for (const li of document.querySelectorAll<HTMLElement>('.visits li[data-v]')) {
-        const v = li.dataset.v!.split('|');
-        li.hidden = !want.every((w, i) => !w || v[i] === w);
-        if (!li.hidden) n++;
-      }
-      for (const m of document.querySelectorAll<HTMLElement>('.month')) m.hidden = !m.querySelector('li[data-v]:not([hidden])');
-      const on = want.some(Boolean);
-      KEYS.forEach((k, i) => sel(k).parentElement!.classList.toggle('on', !!want[i]));
-      count.textContent = `${n} ${n > 1 ? 'passages' : 'passage'}${on ? ' avec ces filtres' : ''}`;
-      clear.hidden = !on;
-      if (empty) empty.hidden = n > 0;
-      const q = new URLSearchParams(KEYS.flatMap((k, i) => (want[i] ? [[k, want[i]]] : [])));
-      history.replaceState(history.state, '', `${location.pathname}${q.size ? `?${q}` : ''}`);
+    const read = async (url: URL) => {
+      const res = await fetch(url, { headers: { accept: 'text/html' } }).catch(() => null);
+      return res?.ok && !res.redirected ? new DOMParser().parseFromString(await res.text(), 'text/html') : null;
+    };
+    const setMore = (doc: ParentNode) => { at(root, 'jmore')?.remove(); const m = at(doc, 'jmore'); if (m) at(root, 'jlist')!.after(document.adoptNode(m)); };
+    let turn = 0;
+    /** Nouveaux filtres : la liste, le compte et « Voir plus » viennent de la page filtrée. */
+    const apply = async () => {
+      const mine = ++turn;
+      const url = new URL(location.pathname, location.origin);
+      for (const k of KEYS) { if (sel(k).value) url.searchParams.set(k, sel(k).value); sel(k).parentElement!.classList.toggle('on', !!sel(k).value); }
+      root.setAttribute('aria-busy', 'true');
+      const doc = await read(url);
+      if (mine !== turn) return; // un autre filtre est parti depuis
+      root.removeAttribute('aria-busy');
+      if (!doc || !at(doc, 'jlist')) return location.assign(url);
+      at(root, 'jlist')!.replaceChildren(...document.adoptNode(at(doc, 'jlist')!).childNodes);
+      setMore(doc);
+      at(root, 'jcount')!.textContent = at(doc, 'jcount')!.textContent;
+      for (const k of ['jempty', 'jclear']) at(root, k)!.hidden = at(doc, k)!.hidden;
+      history.replaceState(history.state, '', url);
     };
     form.addEventListener('change', apply);
     form.addEventListener('submit', (e) => { e.preventDefault(); apply(); });
-    clear.addEventListener('click', (e) => { e.preventDefault(); KEYS.forEach((k) => (sel(k).value = '')); apply(); sel('ville').focus(); });
-    // Retour arrière depuis le cache : le navigateur peut restaurer les selects, on resynchronise la liste.
-    addEventListener('pageshow', (e) => { if (e.persisted) apply(); });
+    at(form, 'jclear')!.addEventListener('click', (e) => { e.preventDefault(); KEYS.forEach((k) => (sel(k).value = '')); apply(); sel('ville').focus(); });
+    root.addEventListener('click', async (e) => {
+      const more = (e.target as HTMLElement).closest<HTMLAnchorElement>('[data-jmore]');
+      if (!more || more.getAttribute('aria-disabled')) return;
+      e.preventDefault();
+      more.setAttribute('aria-disabled', 'true');
+      const mine = ++turn, long = new URL(more.href), url = new URL(long);
+      url.hash = '';
+      url.searchParams.set('apres', more.dataset.jmore!);
+      const doc = await read(url);
+      if (mine !== turn) return;
+      const fresh = doc && at(doc, 'jlist');
+      if (!fresh) return location.assign(long);
+      const list = at(root, 'jlist')!, first = fresh.querySelector<HTMLElement>('.v-name'), n = fresh.querySelectorAll('.visits > li').length;
+      const open = list.querySelector<HTMLElement>('.month:last-child'), head = fresh.querySelector<HTMLElement>('.month');
+      // Un mois coupé en deux se recolle : ses passages rejoignent la section déjà là.
+      if (open && head && open.getAttribute('aria-labelledby') === head.getAttribute('aria-labelledby')) {
+        open.querySelector('.visits')!.append(...document.adoptNode(head.querySelector('.visits')!).childNodes);
+        head.remove();
+      }
+      list.append(...document.adoptNode(fresh).childNodes);
+      setMore(doc);
+      long.hash = '';
+      history.replaceState(history.state, '', long);
+      at(root, 'jstatus')!.textContent = `${n} ${n > 1 ? 'passages ajoutés' : 'passage ajouté'}`;
+      first?.focus({ preventScroll: true });
+    });
+    // Retour arrière depuis le cache : le navigateur peut restaurer les selects, on resynchronise la liste seulement s'ils ne disent plus la même chose que l'URL.
+    addEventListener('pageshow', (e) => { if (e.persisted && KEYS.some((k) => sel(k).value !== (new URLSearchParams(location.search).get(k) ?? ''))) apply(); });
   }
 </script>
 
@@ -241,7 +273,10 @@ const cafeHref = (v: (typeof history)[number]) => u(`${v.countrySlug}/${v.citySl
   .clear { display: inline-flex; align-items: center; min-height: var(--tap); padding: 0 var(--s-1); color: var(--ink); font: 700 var(--fs-sm) var(--font-ui); text-decoration: underline; text-underline-offset: 3px; }
   .clear[hidden], [data-jsubmit][hidden] { display: none; }
   .quiet { margin: 0; font-size: var(--fs-sm); }
-  .month[hidden], .visits li[hidden] { display: none; }
+  .months { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s-4); }
+  .jr[aria-busy] .months { opacity: .55; }
+  .more { justify-self: stretch; justify-content: center; min-height: 48px; }
+  .more[aria-disabled] { opacity: .55; }
   .count-line { margin: 0; font-weight: 700; font-size: var(--fs-sm); }
   .empty { display: grid; gap: var(--s-3); justify-items: start; }
   .empty p { margin: 0; }
@@ -252,7 +287,7 @@ const cafeHref = (v: (typeof history)[number]) => u(`${v.countrySlug}/${v.citySl
   .month { display: grid; }
   .month-t { margin: 0; padding-bottom: var(--s-1); font: 800 var(--fs-xs)/1.2 var(--font-ui); letter-spacing: .12em; text-transform: uppercase; color: var(--ink); }
   .visits { list-style: none; margin: 0; padding: 0; }
-  .visits li { display: grid; content-visibility: auto; contain-intrinsic-size: auto 9rem; grid-template-columns: 8.5rem minmax(0, 1fr); gap: var(--s-3); align-items: center; padding-block: var(--s-4); border-top: 1px dashed color-mix(in oklab, var(--cobalt) 50%, transparent); }
+  .visits li { display: grid; content-visibility: auto; contain-intrinsic-size: auto 16rem; grid-template-columns: 8.5rem minmax(0, 1fr); gap: var(--s-3); align-items: center; padding-block: var(--s-4); border-top: 1px dashed color-mix(in oklab, var(--cobalt) 50%, transparent); }
   .vstamp { position: relative; width: 8.5rem; aspect-ratio: 360 / 212; rotate: var(--tilt); mix-blend-mode: multiply; }
   .vstamp img { display: block; width: 100%; height: auto; }
   .v-body { display: grid; gap: var(--s-1); justify-items: start; min-width: 0; }

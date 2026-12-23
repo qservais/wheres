@@ -3,8 +3,8 @@
 import { and, eq } from 'drizzle-orm';
 import type { Db } from '../db/client';
 import { cities, collections, countries } from '../db/schema';
-import { evaluateBadges, listUserBadges, type BadgeEvaluation } from './badges';
-import { cityReferenceCafeIds, listVisits } from './collection';
+import { evaluateBadges, listUserBadges, loadGuide, type BadgeEvaluation } from './badges';
+import { listVisits } from './collection';
 import { myStickers } from './shop';
 import { ownedSticker } from '../lib/stickers';
 import { reachHref, stickerName, withinReach } from '../lib/sticker-collection';
@@ -27,13 +27,12 @@ export async function nextGoal(db: Db, lang: string, ev: Pick<BadgeEvaluation, '
 }
 
 export async function loadPassport(db: Db, userId: string, { award = false } = {}) {
-  // L'évaluation peut attribuer un badge : les badges détenus se lisent après elle. Le reste n'en dépend pas et part en même temps.
-  const refCitiesP = publishedRefCities(db);
-  const refIdsP = refCitiesP.then((rc) => Promise.all(rc.map(async (c) => [c.slug, new Set(await cityReferenceCafeIds(db, c.id))] as const)));
-  const [{ progress, info, newly }, history, refCities, shopBought, refPairs] = await Promise.all([
-    evaluateBadges(db, userId, new Date(), { award }), listVisits(db, userId), refCitiesP, myStickers(db, userId), refIdsP,
+  const guide = loadGuide(db);
+  // L'évaluation peut attribuer un badge (`award`) : les badges détenus se lisent alors après elle. Tout le reste part en même temps.
+  const evaluation = evaluateBadges(db, userId, new Date(), { award, guide });
+  const [{ progress, info, newly }, held, history, refCities, shopBought, [refs]] = await Promise.all([
+    evaluation, award ? evaluation.then(() => listUserBadges(db, userId)) : listUserBadges(db, userId), listVisits(db, userId), publishedRefCities(db), myStickers(db, userId), guide,
   ]);
-  const held = await listUserBadges(db, userId);
 
   // Villes : villes publiées de la sélection + villes visitées hors sélection (souvenirs compris).
   type CityRow = { slug: string; name: string; countrySlug: string; country: string; cafes: Set<string>; dated: PassportVisit[]; unknown: boolean };
@@ -45,7 +44,7 @@ export async function loadPassport(db: Db, userId: string, { award = false } = {
     if (v.retro === 'unknown') c.unknown = true; else c.dated.push(v);
     byCity.set(v.citySlug, c);
   }
-  const refIds = new Map(refPairs);
+  const refIds = new Map(refs.map((r) => [r.citySlug, new Set(r.cafeIds)]));
   // Ville complétée : même règle que addPastVisits (tous les cafés de la sélection au passeport, souvenirs compris).
   const carnet = [...byCity.values()].map((c) => {
     const ref = refIds.get(c.slug);

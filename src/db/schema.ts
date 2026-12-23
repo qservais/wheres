@@ -49,6 +49,7 @@ export const cities = sqliteTable('cities', {
   updatedAt: ts('updated_at').notNull(),
 }, (t) => [
   uniqueIndex('cities_country_slug').on(t.countryId, t.slug),
+  uniqueIndex('cities_slug').on(t.slug), // le slug d'une ville est dans l'id des stickers : unique dans le monde, une homonyme prend un autre slug
   check('cities_status', inList('status', PUBLICATION_STATUS)),
 ]);
 
@@ -304,6 +305,7 @@ export const visits = sqliteTable('visits', {
   confirmedAt: ts('confirmed_at'),
 }, (t) => [
   index('visits_user').on(t.userId, t.visitedOn),
+  index('visits_cafe').on(t.cafeId, t.confirmation), // habitués d'un café, lus à chaque fiche
   uniqueIndex('visits_user_cafe_day').on(t.userId, t.cafeId, t.visitedOn),
   check('visits_confirmation', inList('confirmation', VISIT_CONFIRMATION)),
 ]);

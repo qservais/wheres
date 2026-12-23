@@ -167,8 +167,8 @@ describe('récap du mois par e-mail', { timeout: 30_000 }, () => {
     await trio('lot-', '2027-10', '2027-09-05');
     const prepare = vi.spyOn(env.DB, 'prepare');
     expect(await run('2027-10')).toBe(3);
-    // 8 pour le passage (membres, villes, nouveautés, 5 lectures du guide) + 7 par membre : RECAP_BATCH doit rester sous 1 000 au total.
-    expect(prepare.mock.calls.length).toBe(8 + 3 * 7);
+    // 6 pour le passage (membres, villes, nouveautés, 3 lectures du guide) + 7 par membre : RECAP_BATCH doit rester sous 1 000 au total.
+    expect(prepare.mock.calls.length).toBe(6 + 3 * 7);
     prepare.mockRestore();
   });
 
