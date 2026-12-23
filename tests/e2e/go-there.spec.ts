@@ -36,3 +36,41 @@ test('fiche : Échap, toucher extérieur et retour arrière ferment le menu', as
   expect(page.url()).toContain(FICHE); // le retour ferme le menu sans quitter la fiche
 });
 
+
+test('fiche : une feuille du site (posée en bas, sans arrondi, filets de 1 px), « Fermer » la referme et rend le focus', async ({ page }) => {
+  await page.goto(FICHE);
+  await open(page);
+  const m = menu(page);
+  await expect(m).toHaveClass(/\bsheet\b/);
+  expect(await m.evaluate((el) => getComputedStyle(el).transitionProperty)).toContain('translate'); // montée et sortie de [popover].sheet
+  await expect.poll(() => m.evaluate((el) => Math.round(innerHeight - el.getBoundingClientRect().bottom))).toBe(0);
+  for (const el of [m, m.getByRole('link').first(), m.getByRole('button', { name: 'Fermer' })]) {
+    await expect(el).toHaveCSS('border-radius', '0px');
+    await expect(el).toHaveCSS('border-top-width', '1px');
+  }
+  await m.getByRole('button', { name: 'Fermer' }).click();
+  await expect(m).toBeHidden();
+  await expect(page.getByRole('button', { name: /Y aller/ }).first()).toBeFocused();
+});
+
+test('sans la propriété overlay (WebKit) : une copie de la feuille redescend puis s’en va ; rien en mouvement réduit', async ({ page }) => {
+  await page.addInitScript(() => {
+    const supports = CSS.supports.bind(CSS);
+    CSS.supports = ((...a: [string]) => a[0] !== 'overlay: auto' && supports(...a)) as typeof CSS.supports;
+    const seen: string[] = ((window as any).__ghosts = []);
+    new MutationObserver((ms) => ms.forEach((m) => {
+      m.addedNodes.forEach((n) => (n as Element).classList?.contains('leaving') && seen.push('posée'));
+      m.removedNodes.forEach((n) => (n as Element).classList?.contains('leaving') && seen.push('retirée'));
+    })).observe(document, { childList: true, subtree: true });
+  });
+  const ghosts = () => page.evaluate(() => (window as any).__ghosts as string[]);
+  await page.goto(FICHE);
+  await open(page);
+  await page.keyboard.press('Escape');
+  await expect.poll(ghosts).toEqual(['posée', 'retirée']);
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await open(page);
+  await page.keyboard.press('Escape');
+  await expect(menu(page)).toBeHidden();
+  expect(await ghosts()).toEqual(['posée', 'retirée']);
+});
