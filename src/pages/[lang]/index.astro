@@ -178,7 +178,7 @@ const shownCities = cities.filter((c) => count(c.slug) > 0);
 <style>
   /* Accueil : promesse, action Miel et preuve ; puis la carte de Liège ; puis les outils (recherche, autour de moi, hasard).
      Dès 1024 px : texte et outils à gauche, carte à droite sur toute la hauteur. */
-  .hero { display: grid; gap: var(--s-4); padding-top: var(--s-4); }
+  .hero { display: grid; gap: var(--s-4); padding-block: var(--s-4) var(--s-5); }
   .hero-txt, .hero-tools { min-width: 0; }
   .eyebrow { margin-bottom: var(--s-2); }
   /* Piste pointillée (kit) au bout du soulignement, desktop seulement. */
