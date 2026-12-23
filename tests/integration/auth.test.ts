@@ -197,3 +197,30 @@ describe('session (middleware)', () => {
     log.mockRestore();
   });
 });
+
+describe('contrôle d’origine (middleware)', () => {
+  const send = async (method: string, headers: Record<string, string>) => {
+    let reached = false;
+    const url = `${ORIGIN}/api/account/delete/`;
+    const res = await onRequest({ url: new URL(url), request: new Request(url, { method, headers }), locals: {} as App.Locals, cookies: { get: () => undefined, set: () => {} } } as never,
+      async () => { reached = true; return new Response('ok'); }) as Response;
+    return [res.status, reached];
+  };
+
+  it('une écriture venue d’un autre site est refusée avant la route, quel que soit le type de contenu', async () => {
+    for (const headers of [
+      { 'sec-fetch-site': 'cross-site', 'content-type': 'application/json' },
+      { 'sec-fetch-site': 'same-site' },
+      { origin: 'https://evil.example', 'content-type': 'application/json' },
+      { origin: 'https://evil.example' }, // sans corps
+      { origin: 'null', 'content-type': 'text/plain' },
+    ]) for (const method of ['POST', 'PUT', 'DELETE']) expect(await send(method, headers), JSON.stringify(headers)).toEqual([403, false]);
+  });
+
+  it('le site lui-même, un outil sans en-tête d’origine et les lectures passent', async () => {
+    for (const headers of [{ 'sec-fetch-site': 'same-origin', origin: ORIGIN }, { origin: ORIGIN, 'content-type': 'application/json' }, { 'sec-fetch-site': 'none' }, {}]) {
+      expect(await send('POST', headers), JSON.stringify(headers)).toEqual([200, true]);
+    }
+    for (const method of ['GET', 'HEAD', 'OPTIONS']) expect(await send(method, { 'sec-fetch-site': 'cross-site', origin: 'https://evil.example' })).toEqual([200, true]);
+  });
+});

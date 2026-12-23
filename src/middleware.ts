@@ -9,6 +9,12 @@ import { evaluateSecrets, recordActivityDay, todayInBrussels } from './domain/se
 export const onRequest: MiddlewareHandler = async (ctx, next) => {
   ctx.locals.user = null;
   const path = ctx.url.pathname;
+  // Le contrôle d'origine d'Astro (checkOrigin) ne regarde que les corps de formulaire : ici, la même règle pour toute requête qui écrit,
+  // JSON ou sans corps compris. La désinscription en un clic et /api/auth/* sont servies avant Astro (src/worker.ts) et ne passent pas ici.
+  if (!['GET', 'HEAD', 'OPTIONS'].includes(ctx.request.method)) {
+    const site = ctx.request.headers.get('sec-fetch-site'), origin = ctx.request.headers.get('origin');
+    if (site ? site !== 'same-origin' && site !== 'none' : origin && origin !== ctx.url.origin) return new Response('Origine refusée', { status: 403 });
+  }
   // Better Auth prolonge la session (ou efface un cookie périmé) par des Set-Cookie sur sa propre réponse : sans ce relais,
   // le navigateur gardait l'échéance posée à la connexion et le membre était déconnecté d'un coup.
   let authCookies: string[] = [];
