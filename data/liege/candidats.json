@@ -19,13 +19,22 @@
       "brunch",
       "patisserie maison",
       "matcha",
-      "teletravail",
       "terrasse"
     ],
     "indices_teletravail_terrasse_accessibilite_chiens": {
-      "teletravail": "Wi-Fi gratuit et prises à la plupart des tables, ordinateur bienvenu (FAQ du site officiel)",
       "terrasse": "terrasse mentionnée sur le site officiel",
-      "chiens": null
+      "chiens": null,
+      "teletravail": {
+        "annonce": [
+          "travail",
+          "wifi",
+          "prises"
+        ],
+        "citation": "Can I work from UTAMU with a laptop? Yes, in both houses. Wi-Fi is free and there are power sockets at most tables.",
+        "source": "https://utamu.eu/#faq",
+        "type": "site officiel (FAQ)",
+        "date": "2026-12-23"
+      }
     },
     "horaires_officiels": {
       "texte": "Mardi à vendredi 8h-16h ; samedi et dimanche 9h-17h ; lundi fermé (site officiel)",
@@ -508,9 +517,17 @@
       "terrasse"
     ],
     "indices_teletravail_terrasse_accessibilite_chiens": {
-      "teletravail": null,
       "terrasse": "terrasse par beau temps (FAQ du site officiel)",
-      "chiens": null
+      "chiens": null,
+      "teletravail": {
+        "annonce": [
+          "travail"
+        ],
+        "citation": "D'abord un café, ensuite un lieu pour petit-déjeuner, grignoter, lire, papoter, travailler.",
+        "source": "https://grandmaison.be/",
+        "type": "site officiel",
+        "date": "2026-12-23"
+      }
     },
     "horaires_officiels": {
       "texte": "Lundi 07:30-15:00 ; mardi et mercredi fermé ; jeudi et vendredi 07:30-15:00 ; samedi et dimanche 10:00-15:00. Pas de réservation, pas de carte bancaire (Payconiq accepté)",
@@ -622,7 +639,19 @@
       "specialty coffee",
       "cuisine maison"
     ],
-    "indices_teletravail_terrasse_accessibilite_chiens": null,
+    "indices_teletravail_terrasse_accessibilite_chiens": {
+      "terrasse": null,
+      "chiens": null,
+      "teletravail": {
+        "annonce": [
+          "travail"
+        ],
+        "citation": "Sam’s Coffee House est un espace de détente et de travail, de rencontres et d’échanges",
+        "source": "https://www.samscoffeehouse.be/",
+        "type": "site officiel",
+        "date": "2026-12-23"
+      }
+    },
     "horaires_officiels": {
       "texte": "Du lundi au vendredi 8h30-18h00 ; samedi et dimanche 10h00-16h00. Fermetures annoncées : 24, 25 et 30 décembre, 1er janvier",
       "source": "https://www.samscoffeehouse.be/",
@@ -1068,7 +1097,11 @@
       "gaufres"
     ],
     "indices_teletravail_terrasse_accessibilite_chiens": null,
-    "horaires_officiels": null,
+    "horaires_officiels": {
+      "texte": "Mardi, mercredi, jeudi 10h-18h ; vendredi et samedi 11h-20h (publication Instagram officielle du 21/11/2026, adresse rue Sœurs-de-Hasque 16)",
+      "source": "https://www.instagram.com/p/DgAceCFiP14/",
+      "date": "2026-12-23"
+    },
     "resume_factuel": "Posi est une glacerie, ouverte fin 2026 rue Sœurs-de-Hasque : glaces à l'italienne, gaufres, matcha et ube. Le café n'est pas au programme, on y passe pour le matcha.",
     "photos_candidates": [
       {
@@ -1468,7 +1501,11 @@
       "cocktails"
     ],
     "indices_teletravail_terrasse_accessibilite_chiens": null,
-    "horaires_officiels": null,
+    "horaires_officiels": {
+      "texte": "Du lundi au mercredi 14h-00h ; du jeudi au samedi 14h-2h (publication Instagram officielle du 09/01/2026, toujours épinglée en tête du compte le 23/12/2026 ; mêmes horaires sur la fiche en anglais de l'office du tourisme, https://www.visitezliege.be/en/offre/chez-moi-cafe-bar-0)",
+      "source": "https://www.instagram.com/p/DTSZj7akQWN/",
+      "date": "2026-12-23"
+    },
     "resume_factuel": "Chez Moi ouvre le matin pour un café ou un thé dans un décor vintage, puis passe aux cocktails et au vin le soir, sur fond de jazz. La carte change chaque mois, et le café vient désormais d'illy, la maison de Trieste.",
     "photos_candidates": [
       {
@@ -1627,9 +1664,9 @@
     ],
     "indices_teletravail_terrasse_accessibilite_chiens": null,
     "horaires_officiels": {
-      "texte": "Mercredi-samedi 9h-17h ; 1er dimanche du mois 10h-14h (bio Instagram officielle)",
+      "texte": "Du mercredi au samedi 9h-17h ; 1er dimanche de chaque mois 10h-14h (bio Instagram officielle). Le dimanche mensuel ne tient pas dans le format hebdomadaire : seuls mercredi à samedi sont repris",
       "source": "https://www.instagram.com/cafetatily/",
-      "date": "2026-12-22"
+      "date": "2026-12-23"
     },
     "resume_factuel": "Tatily est un café littéraire ouvert en novembre 2024 rue Hocheporte : livres d'occasion, ateliers, plats et pâtisseries maison qui changent chaque semaine. On y feuillette un livre du mercredi au samedi.",
     "photos_candidates": [],
@@ -1878,9 +1915,18 @@
       "patisserie maison"
     ],
     "indices_teletravail_terrasse_accessibilite_chiens": {
-      "teletravail": "Wi-Fi gratuit annoncé (page de l'Îlot Saint-Michel)",
       "terrasse": null,
-      "chiens": null
+      "chiens": null,
+      "teletravail": {
+        "annonce": [
+          "travail",
+          "wifi"
+        ],
+        "citation": "Nous avons créé un espace accueillant où vous pouvez vous détendre, travailler ou passer du temps avec des amis. […] Nous disposons également d’une connexion Wi-Fi gratuite",
+        "source": "https://ilot-shopping.com/coffee-beanz/",
+        "type": "site du centre commercial Îlot Saint-Michel (fiche officielle)",
+        "date": "2026-12-23"
+      }
     },
     "horaires_officiels": {
       "texte": "Lundi à vendredi 8h-18h ; samedi 10h-18h (bio Instagram officielle). La page de l'Îlot Saint-Michel indique lundi-samedi 7h30-18h : les horaires du compte du café sont retenus",
@@ -2018,7 +2064,11 @@
       "bar a matcha"
     ],
     "indices_teletravail_terrasse_accessibilite_chiens": null,
-    "horaires_officiels": null,
+    "horaires_officiels": {
+      "texte": "Mercredi 13h30-18h ; jeudi, vendredi, samedi 12h30-18h (page « Où nous trouver ? » du site officiel, rue de la Casquette 16)",
+      "source": "https://bash-o.com/pages/ou-nous-trouver",
+      "date": "2026-12-23"
+    },
     "resume_factuel": "Bash-o est une marque liégeoise de matcha cérémonial produit à Uji, la région du thé près de Kyoto. Rue de la Casquette, son Matcha Studio sert matcha et hojicha et vend les ustensiles pour le fouetter chez soi. Pas de café ici : c'est l'adresse du thé vert en poudre.",
     "photos_candidates": [],
     "sources": [
