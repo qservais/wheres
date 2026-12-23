@@ -11,7 +11,8 @@ import { GET as exportGET } from '../../src/pages/api/account/export';
 const db = getDb(env);
 const now = new Date('2026-12-20T12:00:00Z');
 // Astro.locals.user mocké : le middleware Better Auth (Task 6) le posera en vrai.
-const ctx = (user: { id: string } | null) => ({ locals: { user }, redirect: (to: string, status: number) => new Response(null, { status, headers: { Location: to } }) }) as never;
+const HOUR = 3_600_000;
+const ctx = (user: { id: string } | null, sessionAgeMs = HOUR) => ({ locals: { user, sessionStart: new Date(Date.now() - sessionAgeMs) }, redirect: (to: string, status: number) => new Response(null, { status, headers: { Location: to } }) }) as never;
 
 beforeAll(async () => {
   await applyD1Migrations(env.DB, env.TEST_MIGRATIONS);
@@ -75,9 +76,18 @@ describe('compte', () => {
     expect(text).not.toMatch(/jeton-|google-sub-1|198\.51\.100\.9/);
   });
 
+  it('suppression avec une session de plus de 24 h : rien n’est effacé, « reconnecte-toi pour confirmer »', async () => {
+    for (const age of [25 * HOUR, NaN]) { // NaN : date de connexion inconnue
+      const res = await deletePOST(ctx({ id: 'u1' }, age));
+      expect([res.status, res.headers.get('location')]).toEqual([303, '/fr/connexion/?next=%2Ffr%2Fprofil%2Fparametres%2F&erreur=confirmer']);
+    }
+    expect((await db.select().from(schema.user)).map((x) => x.id)).toEqual(['u1', 'u2']);
+    expect(await env.MEDIA.get('visits/u1/a.webp')).not.toBeNull();
+  });
+
   it('la suppression efface utilisateur, visites, photos R2, sessions et anonymise le journal', async () => {
-    const res = await deletePOST(ctx({ id: 'u1' }));
-    expect(res.status).toBe(303);
+    const res = await deletePOST(ctx({ id: 'u1' }, 23 * HOUR));
+    expect([res.status, res.headers.get('location')]).toEqual([303, '/fr/?compte=supprime']);
     expect(await db.select().from(schema.user)).toEqual([expect.objectContaining({ id: 'u2' })]);
     expect((await db.select().from(schema.visits)).map((v) => v.id)).toEqual(['v2']);
     expect((await db.select().from(schema.session)).map((x) => x.id)).toEqual(['s2']); // les siennes seulement

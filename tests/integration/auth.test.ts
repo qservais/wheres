@@ -193,6 +193,7 @@ describe('session (middleware)', () => {
     const locals = {} as App.Locals;
     const res = await page(cookie, locals);
     expect(locals.user?.email).toBe('ancien@example.com');
+    expect(Math.abs(+locals.sessionStart! - (Date.now() - 3 * DAY))).toBeLessThan(60_000); // la date de connexion ne bouge pas quand la session est prolongée
     expect(res.headers.getSetCookie()[0].split(';')[0]).toBe(cookie);
     expect(await expiry('ancien@example.com')).toBeGreaterThan(Date.now() + 29 * DAY);
   });

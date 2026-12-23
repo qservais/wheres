@@ -14,11 +14,14 @@ if (!isPublishedLang(lang)) return new Response(null, { status: 404 });
 const next = safeNext(Astro.url.searchParams.get('next'), `/${lang}/passport/`);
 // Un gérant qui arrive de l'espace propriétaire doit lire qu'il est au bon endroit, pas l'invitation au passeport.
 const owner = next.startsWith(`/${lang}/proprietaire/`);
-if (Astro.locals.user) return Astro.redirect(next, 303);
+// Suppression du compte avec une session de plus de 24 h (src/pages/api/account/delete.ts) : la connexion est redemandée à un membre déjà connecté.
+const reauth = Astro.url.searchParams.get('erreur') === 'confirmer';
+if (Astro.locals.user && !reauth) return Astro.redirect(next, 303);
 
 const errors: Record<string, string> = {
   lien: 'Ce lien a refroidi ou a déjà servi. Demandes-en un nouveau, ou reçois un code à taper à la place.',
   google: "La connexion avec Google n'a pas abouti. Réessaie, ou reçois un lien par e-mail.",
+  confirmer: 'Reconnecte-toi pour confirmer la suppression de ton compte. Ta connexion date de plus d’un jour.',
 };
 // Réponses du plugin emailOTP à la validation du code.
 const codeErrors: Record<string, string> = {
@@ -35,7 +38,7 @@ let sentTo = '';
 let codeFor = '';
 let resent = false;
 let email = '';
-const selfUrl = `/${lang}/connexion/?next=${encodeURIComponent(next)}`;
+const selfUrl = `/${lang}/connexion/?next=${encodeURIComponent(next)}${reauth ? '&erreur=confirmer' : ''}`;
 // Better Auth pose ses cookies (état OAuth, session) sur sa réponse : on les relaie avec la redirection.
 const relay = (res: Response, location: string) => {
   const headers = new Headers({ location, 'cache-control': 'no-store' });
@@ -44,6 +47,7 @@ const relay = (res: Response, location: string) => {
 };
 
 if (Astro.request.method === 'POST') {
+  error = '';
   const form = await Astro.request.formData();
   const how = form.get('how');
   if (how === 'google' && googleEnabled(env)) {

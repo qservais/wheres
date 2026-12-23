@@ -27,6 +27,7 @@ export const onRequest: MiddlewareHandler = async (ctx, next) => {
     const s = await getAuth(env, ctx.request.url).api.getSession({ headers: ctx.request.headers, returnHeaders: true })
       .catch((e) => { console.error('[auth] lecture de session impossible :', e instanceof Error ? e.message : e); return null; });
     ctx.locals.user = s?.response?.user ?? null;
+    ctx.locals.sessionStart = s?.response?.session.createdAt;
     authCookies = s?.headers.getSetCookie() ?? [];
   }
 
