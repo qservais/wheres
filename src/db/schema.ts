@@ -238,6 +238,24 @@ export const verification = sqliteTable('verification', {
   updatedAt: ts('updated_at'),
 }, (t) => [index('verification_identifier').on(t.identifier)]);
 
+/** Limiteur de débit de Better Auth (`rateLimit.storage: 'database'`) : une ligne par IP et par chemin, purgée par Better Auth. */
+export const rateLimit = sqliteTable('rate_limit', {
+  id: text('id').primaryKey(),
+  key: text('key').notNull().unique(),
+  count: integer('count').notNull(),
+  lastRequest: integer('last_request').notNull(),
+});
+
+/**
+ * Liens et codes de connexion demandés pour une adresse sur l'heure en cours (plafond : src/auth/auth.ts).
+ * `key` = SHA-256 de l'adresse : aucune adresse en clair, qu'elle ait un compte ou non. Lignes effacées passé l'heure.
+ */
+export const mailSends = sqliteTable('mail_sends', {
+  key: text('key').primaryKey(),
+  count: integer('count').notNull(),
+  since: ts('since').notNull(),
+});
+
 // ── Collection personnelle ───────────────────────────────────────────────────
 
 export const favorites = sqliteTable('favorites', {
@@ -471,6 +489,8 @@ export const friendships = sqliteTable('friendships', {
   toId: text('to_id').references(() => user.id, { onDelete: 'cascade' }),
   createdAt: ts('created_at').notNull(),
   acceptedAt: ts('accepted_at'),
+  /** Refusée ou bloquée par le destinataire : il ne la voit plus, son auteur la voit toujours « en attente » (rien ne dit que le pseudo existe). */
+  declinedAt: ts('declined_at'),
 }, (t) => [uniqueIndex('friendships_pair').on(t.fromId, t.toId), index('friendships_to').on(t.toId), check('friendships_not_self', sql`from_id <> to_id`)]);
 
 // ── Journal et compteurs ─────────────────────────────────────────────────────

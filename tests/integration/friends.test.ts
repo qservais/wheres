@@ -62,12 +62,38 @@ describe('amitié sur demande', () => {
     expect(await db.select().from(s.friendships)).toHaveLength(1);
   });
 
-  it('refus, annulation, retrait : la ligne disparaît, un tiers ne peut rien', async () => {
+  it('refus : la demande disparaît chez celui qui refuse, reste « en attente » chez son auteur, exactement comme vers un pseudo inconnu', async () => {
     const a = (await requestFriend(db, 'lea', 'marc')).id;
-    await expect(dropFriend(db, 'sam', a)).rejects.toMatchObject({ code: 'introuvable' });
+    const ghost = (await requestFriend(db, 'lea', 'personne')).id;
+    const seenByLea = async () => [await lists('lea'), await friendState(db, 'lea', 'marc'), (await exportAccount(db, 'lea'))!.friendRequestsSent.map((r) => r.handle), await (await post({ action: 'request', handle: 'marc' }, lea)).json()];
+    const before = await seenByLea();
     expect(await dropFriend(db, 'marc', a)).toBe('refusee');
-    expect(await lists('lea')).toEqual({ in: [], out: [], friends: [] });
-    const b = (await requestFriend(db, 'lea', 'marc')).id; // une nouvelle demande reste possible
+    expect(await seenByLea()).toEqual(before); // liste, page membre, export, nouvelle demande : rien n'a bougé pour Léa
+    expect(new Set((await lists('lea')).out)).toEqual(new Set(['marc', 'personne']));
+    // Pour Marc, elle n'existe plus : ni liste, ni signal, ni export, ni acceptation tardive, ni second refus.
+    expect(await lists('marc')).toEqual({ in: [], out: [], friends: [] });
+    expect(await pendingRequests(db, 'marc')).toBe(0);
+    expect(await friendState(db, 'marc', 'lea')).toEqual({ kind: 'none' });
+    expect((await exportAccount(db, 'marc'))!.friendRequestsReceived).toEqual([]);
+    await expect(acceptFriend(db, 'marc', a)).rejects.toMatchObject({ code: 'introuvable' });
+    await expect(dropFriend(db, 'marc', a)).rejects.toMatchObject({ code: 'introuvable' });
+    // Léa annule l'une comme l'autre de la même façon ; une demande refaite ensuite arrive de nouveau.
+    expect([await dropFriend(db, 'lea', a), await dropFriend(db, 'lea', ghost)]).toEqual(['annulee', 'annulee']);
+    await requestFriend(db, 'lea', 'marc');
+    expect(await lists('marc')).toEqual({ in: ['lea'], out: [], friends: [] });
+  });
+
+  it('refusée, puis celui qui a refusé demande à son tour : les deux deviennent amis', async () => {
+    const a = (await requestFriend(db, 'lea', 'marc')).id;
+    await dropFriend(db, 'marc', a);
+    expect(await requestFriend(db, 'marc', 'lea')).toEqual({ id: a, friends: true });
+    expect(await lists('lea')).toEqual({ in: [], out: [], friends: ['marc'] });
+    expect(await lists('marc')).toEqual({ in: [], out: [], friends: ['lea'] });
+  });
+
+  it('annulation, retrait : la ligne disparaît, un tiers ne peut rien', async () => {
+    const b = (await requestFriend(db, 'lea', 'marc')).id;
+    await expect(dropFriend(db, 'sam', b)).rejects.toMatchObject({ code: 'introuvable' });
     expect(await dropFriend(db, 'lea', b)).toBe('annulee');
     expect(await pendingRequests(db, 'marc')).toBe(0);
     const c = await befriend('marc');
@@ -156,18 +182,36 @@ describe('blocage', () => {
     expect((await listFriends(db, 'marc')).friends).toEqual([]);
   });
 
-  it('bloquer l’auteur d’une demande reçue : elle disparaît chez les deux, les suivantes n’arrivent plus', async () => {
+  it('bloquer l’auteur d’une demande reçue : elle disparaît chez qui bloque, reste « en attente » chez son auteur, les suivantes n’arrivent plus', async () => {
     const id = (await requestFriend(db, 'marc', 'lea')).id;
     await expect(blockRequester(db, 'sam', id)).rejects.toMatchObject({ code: 'introuvable' }); // seulement son destinataire
     await expect(blockRequester(db, 'marc', id)).rejects.toMatchObject({ code: 'introuvable' });
     await blockRequester(db, 'lea', id);
     expect(await db.select().from(s.userBlocks)).toEqual([expect.objectContaining({ blockerId: 'lea', blockedId: 'marc' })]);
-    expect(await db.select().from(s.friendships)).toEqual([]);
-    await requestFriend(db, 'marc', 'lea');
+    expect(await lists('lea')).toEqual({ in: [], out: [], friends: [] });
+    expect(await lists('marc')).toEqual({ in: [], out: ['lea'], friends: [] });
+    expect(await friendState(db, 'marc', 'lea')).toEqual({ kind: 'out', id });
+    expect(await requestFriend(db, 'marc', 'lea')).toEqual({ id, friends: false }); // redemander ne change rien, pour lui comme pour elle
     expect(await pendingRequests(db, 'lea')).toBe(0);
-    // Débloqué, il redevient un membre comme un autre : sa demande en attente arrive.
+    await expect(blockRequester(db, 'lea', id)).rejects.toMatchObject({ code: 'introuvable' });
+    // Débloqué, la demande qu'elle a écartée ne revient pas ; annulée puis refaite, elle arrive comme celle d'un autre membre.
     await unblockMember(db, 'lea', 'marc');
+    expect(await lists('lea')).toEqual({ in: [], out: [], friends: [] });
+    await dropFriend(db, 'marc', id);
+    await requestFriend(db, 'marc', 'lea');
     expect(await lists('lea')).toEqual({ in: ['marc'], out: [], friends: [] });
+  });
+
+  it('bloquer l’auteur d’un avis qui avait une demande en cours : sa demande reste « en attente » chez lui', async () => {
+    await stamp(db, 'marc', 1);
+    const review = (await upsertReview(db, 'marc', { cafeId: 'k1', body: 'Très bon filtre.' })).review.id;
+    const id = (await requestFriend(db, 'marc', 'lea')).id;
+    const mine = (await requestFriend(db, 'lea', 'sam')).id; // sans rapport : ne bouge pas
+    await blockAuthor(db, 'lea', review);
+    expect(await lists('marc')).toEqual({ in: [], out: ['lea'], friends: [] });
+    expect(await friendState(db, 'marc', 'lea')).toEqual({ kind: 'out', id });
+    expect(await lists('lea')).toEqual({ in: [], out: ['sam'], friends: [] });
+    expect((await db.select().from(s.friendships)).map((r) => r.id).sort()).toEqual([id, mine].sort());
   });
 });
 
@@ -261,7 +305,7 @@ describe('ce que voient deux amis', () => {
 
 describe('routes', () => {
   it('session exigée ; chaque action vérifie que la ligne est bien celle du membre', async () => {
-    await expect(post({ action: 'request', handle: 'marc' }, null)).rejects.toMatchObject({ response: { status: 303 } });
+    await expect(post({ action: 'request', handle: 'marc' }, null)).rejects.toMatchObject({ response: { status: 401 } });
     const { id } = await (await post({ action: 'request', handle: 'marc' }, lea)).json() as { id: string };
     const sam = await seedUser(db, 'sam');
     for (const action of ['accept', 'drop', 'block']) expect((await post({ action, id }, sam)).status).toBe(404);

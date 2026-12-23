@@ -1,5 +1,5 @@
-// Avis des membres : réservés à une visite confirmée, publiés tout de suite, masqués dès un signalement (file ops).
-import { and, desc, eq, isNull, notInArray, sql } from 'drizzle-orm';
+// Avis des membres : réservés à une visite confirmée, publiés tout de suite, masqués dès le signalement d'un membre (file ops).
+import { and, desc, eq, isNull, notInArray, or, sql } from 'drizzle-orm';
 import type { Db } from '../db/client';
 import { businessManagers, cafes, cities, reviewReplies, reviewReports, reviews, user, userBlocks, visits, woffeeLedger } from '../db/schema';
 import { ulid } from '../lib/id';
@@ -108,15 +108,17 @@ export function myReview(db: Db, userId: string, cafeId: string) {
 }
 
 /**
- * Signalement (reporter `u:`/`a:` comme les likes). Le premier signalement d'une personne masque l'avis ;
+ * Signalement (reporter `u:`/`a:` comme les likes). Le premier signalement d'un membre masque l'avis ;
  * le même signalement répété ne compte pas, et ne re-masque pas un avis rétabli par ops.
+ * Sans compte, le signalement est gardé pour la file ops mais ne masque rien : un visiteur sans cookie est un nouveau votant
+ * à chaque requête, il viderait les avis du site d'un script.
  */
 export async function reportReview(db: Db, reviewId: string, reporter: string, reason?: string) {
   const r = await db.select({ status: reviews.status }).from(reviews).where(eq(reviews.id, reviewId)).get();
   if (!r || r.status === 'removed') throw new ReviewError(404, 'Avis introuvable.');
   const added = await db.insert(reviewReports).values({ reviewId, reporter, reason: reason?.trim().slice(0, 500) || null, createdAt: new Date() })
     .onConflictDoNothing().returning({ reviewId: reviewReports.reviewId });
-  if (added.length) await db.update(reviews).set({ status: 'hidden' }).where(and(eq(reviews.id, reviewId), eq(reviews.status, 'published')));
+  if (added.length && reporter.startsWith('u:')) await db.update(reviews).set({ status: 'hidden' }).where(and(eq(reviews.id, reviewId), eq(reviews.status, 'published')));
   return { reported: true };
 }
 
@@ -163,10 +165,12 @@ export async function replyAsManager(db: Db, managerUserId: string, reviewId: st
   return reply;
 }
 
-/** File ops : avis masqués avec leurs signalements. */
+/** File ops : avis masqués, et avis encore publiés qui ont un signalement plus récent que leur dernier rétablissement (signalés sans compte), avec leurs signalements. */
 export async function listReports(db: Db) {
-  const rows = await db.select({ id: reviews.id, cafeId: reviews.cafeId, userId: reviews.userId, body: reviews.body, tags: reviews.tags, updatedAt: reviews.updatedAt })
-    .from(reviews).where(eq(reviews.status, 'hidden')).orderBy(reviews.updatedAt);
+  const rows = await db.select({ id: reviews.id, cafeId: reviews.cafeId, userId: reviews.userId, body: reviews.body, tags: reviews.tags, status: reviews.status, updatedAt: reviews.updatedAt })
+    .from(reviews).where(or(eq(reviews.status, 'hidden'), and(eq(reviews.status, 'published'), sql`EXISTS (SELECT 1 FROM review_reports rr WHERE rr.review_id = ${reviews.id}
+      AND NOT EXISTS (SELECT 1 FROM audit_log a WHERE a.entity = 'review' AND a.entity_id = rr.review_id AND a.action = 'review.restore' AND a.created_at >= rr.created_at))`)))
+    .orderBy(reviews.updatedAt);
   return Promise.all(rows.map(async (r) => ({
     ...r, reports: await db.select({ reporter: reviewReports.reporter, reason: reviewReports.reason, createdAt: reviewReports.createdAt })
       .from(reviewReports).where(eq(reviewReports.reviewId, r.id)),

@@ -7,7 +7,7 @@ import { clientIp, rateLimiter, tooMany, voterFor } from '../../../../lib/voter'
 
 const limited = rateLimiter(10);
 
-/** POST (formulaire reason?, next?), ouvert à tous, 10/min par IP : masque l'avis. JSON { reported: true } ou 303 vers `next?signale=1` ; 404, 429. */
+/** POST (formulaire reason?, next?), ouvert à tous, 10/min par IP : le signalement d'un membre masque l'avis, celui d'un visiteur sans compte part seulement en file ops. JSON { reported: true } ou 303 vers `next?signale=1` ; 404, 429. */
 export const POST: APIRoute = async (ctx) => {
   if (limited(clientIp(ctx.request))) return tooMany();
   const form = await ctx.request.formData().catch(() => null);

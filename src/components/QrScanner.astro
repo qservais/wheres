@@ -54,7 +54,7 @@ import Icon from './Icon.astro';
     const here = dlg.querySelector<HTMLButtonElement>('[data-qs-here]')!;
     const found = dlg.querySelector<HTMLElement>('[data-qs-found]')!;
     // Les états « geo-* » sont ceux du chemin « Je suis sur place » ; here et far reçoivent leur texte et leurs liens du serveur.
-    type State = ScanStatus | 'desktop' | 'paused' | 'geo-locating' | 'geo-denied' | 'geo-error' | 'geo-vague' | 'geo-offline' | 'geo-here' | 'geo-far';
+    type State = ScanStatus | 'desktop' | 'paused' | 'geo-locating' | 'geo-denied' | 'geo-error' | 'geo-vague' | 'geo-offline' | 'geo-login' | 'geo-here' | 'geo-far';
     const COPY: Partial<Record<State, string>> = {
       'requesting-permission': 'Autorise la caméra pour scanner.',
       scanning: 'Recherche du QR…',
@@ -73,11 +73,12 @@ import Icon from './Icon.astro';
       'geo-error': 'Position introuvable pour l’instant. Réessaie, ou scanne le QR du comptoir.',
       'geo-vague': 'Ta position est trop imprécise ici. Scanne le QR du comptoir.',
       'geo-offline': 'Connexion perdue. Réessaie, ou scanne le QR du comptoir.',
+      'geo-login': 'Ta session s’est refermée. Reconnecte-toi pour tamponner.',
     };
     const RETRY: Partial<Record<State, string>> = {
       'permission-denied': 'Réessayer', 'camera-error': 'Réessayer', 'decoder-error': 'Réessayer',
       'no-code': 'Utiliser la caméra', desktop: 'Utiliser la caméra', paused: 'Reprendre',
-      'geo-denied': 'Scanner le QR', 'geo-error': 'Scanner le QR', 'geo-vague': 'Scanner le QR', 'geo-offline': 'Scanner le QR', 'geo-here': 'Scanner le QR', 'geo-far': 'Scanner le QR',
+      'geo-denied': 'Scanner le QR', 'geo-error': 'Scanner le QR', 'geo-vague': 'Scanner le QR', 'geo-offline': 'Scanner le QR', 'geo-login': 'Scanner le QR', 'geo-here': 'Scanner le QR', 'geo-far': 'Scanner le QR',
     };
     const show = (s: State, text = COPY[s], links: HTMLElement[] = []) => {
       if (dlg.dataset.state === s) return; // le décodeur répète son état à chaque image : le message ne remonte qu'à un vrai changement
@@ -122,7 +123,9 @@ import Icon from './Icon.astro';
       const r = await fetch('/api/nearby/', {
         method: 'POST', headers: { 'content-type': 'application/json' },
         body: JSON.stringify({ lat: coords.latitude, lon: coords.longitude, accuracy: coords.accuracy }),
-      }).then((res) => (res.ok ? res.json() : null)).catch(() => null) as { here: Near[]; nearest: Near | null; vague: boolean } | null;
+      }).then((res) => (res.status === 401 ? 'login' : res.ok ? res.json() : null)).catch(() => null) as { here: Near[]; nearest: Near | null; vague: boolean } | 'login' | null;
+      // Session expirée pendant que la page était ouverte : on revient ici après la connexion.
+      if (r === 'login') return end('geo-login', undefined, [link(`/fr/connexion/?next=${encodeURIComponent(location.pathname + location.search)}`, 'Me reconnecter')]);
       if (!r) return end('geo-offline');
       if (r.vague) return end('geo-vague');
       if (r.here.length === 1) return end('geo-here', `Tu es chez ${r.here[0].name}\u202F?`, [link(`${r.here[0].path}?scan=1`, 'Oui, tamponner')]);

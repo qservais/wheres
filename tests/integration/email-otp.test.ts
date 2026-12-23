@@ -14,7 +14,7 @@ vi.spyOn(console, 'info').mockImplementation((msg: string) => {
   if (m) sent.set(m[1], m[2]);
 });
 
-// Une IP par appel par défaut : le limiteur (3/min/IP sur ces chemins) a son propre test.
+// Une IP par appel par défaut : le limiteur (15/min/IP sur ces chemins) a son propre test.
 let n = 0;
 const call = (path: string, body: object, ip = `10.1.0.${++n}`) =>
   callAuth(env, new Request(`${ORIGIN}/fr/connexion/`, { headers: { 'cf-connecting-ip': ip } }), path, body);
@@ -112,10 +112,31 @@ describe('code e-mail (connexion dans l’app)', () => {
     expect(sent.has('new@example.com')).toBe(false);
   });
 
-  it('limite à 3 demandes/min/IP', async () => {
-    const statuses = [];
-    for (let i = 0; i < 4; i++) statuses.push((await requestCode(`rl${i}@example.com`, '10.1.9.9')).status);
-    expect(statuses).toEqual([200, 200, 200, 429]);
+  it('par IP : une tablée de dix reçoit ses codes et les valide dans la même minute ; au-delà de 15, on attend', async () => {
+    const ip = '10.1.9.9', codes: number[] = [], entered: number[] = [];
+    for (let i = 0; i < 10; i++) {
+      codes.push((await requestCode(`table${i}@example.com`, ip)).status);
+      entered.push((await call('/sign-in/email-otp', { email: `table${i}@example.com`, otp: sent.get(`table${i}@example.com`)! }, ip)).status);
+    }
+    expect([...codes, ...entered].every((st) => st === 200)).toBe(true);
+    const more = [];
+    for (let i = 0; i < 6; i++) more.push((await requestCode(`rl${i}@example.com`, ip)).status);
+    expect(more).toEqual([200, 200, 200, 200, 200, 429]);
+  });
+
+  it('par adresse : 5 codes par heure ; la 6e demande répond pareil, n’envoie rien et ne rend pas 3 essais de plus', async () => {
+    const replies = [];
+    for (let i = 0; i < 5; i++) replies.push(await (await requestCode('vise@example.com')).text());
+    const fifth = sent.get('vise@example.com')!;
+    sent.delete('vise@example.com');
+    const row = () => env.DB.prepare("SELECT id, value FROM verification WHERE identifier = 'sign-in-otp-vise@example.com'").first();
+    const stored = await row();
+    const sixth = await requestCode('vise@example.com');
+    expect([sixth.status, await sixth.text()]).toEqual([200, replies[0]]);
+    expect(new Set(replies).size).toBe(1);
+    expect(sent.has('vise@example.com')).toBe(false);
+    expect(await row()).toEqual(stored); // aucun nouveau code tiré : le dernier reçu marche encore
+    expect(hasSession(await signIn('vise@example.com', fifth))).toBe(true);
   });
 
   it('compte de démonstration (revue des stores) : code fixe sans e-mail, pour cette seule adresse', async () => {

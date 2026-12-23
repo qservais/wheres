@@ -1,9 +1,10 @@
 import { env } from 'cloudflare:workers';
 import { applyD1Migrations } from 'cloudflare:test';
 import { beforeAll, describe, expect, it, vi } from 'vitest';
-import { callAuth, getAuth, safeNext } from '../../src/auth/auth';
+import { callAuth, getAuth, MAIL_MAX, safeNext } from '../../src/auth/auth';
 import { HttpError, requireCafeManager, requireRole, requireUser } from '../../src/auth/guards';
 import { getDb } from '../../src/db/client';
+import { onRequest } from '../../src/middleware';
 import * as s from '../../src/db/schema';
 import { NOW, seedUser, seedWorld } from '../helpers/fixtures';
 
@@ -17,7 +18,7 @@ const thrown = (fn: () => unknown): Response => {
 beforeAll(async () => { await applyD1Migrations(env.DB, env.TEST_MIGRATIONS); });
 
 const sent = new Map<string, string>(); // e-mail → URL du lien (sendMail écrit en console en dev)
-vi.spyOn(console, 'info').mockImplementation((msg: string) => {
+const mailLog = vi.spyOn(console, 'info').mockImplementation((msg: string) => {
   const m = /\[mail:dev\] à (\S+)[\s\S]*?(http\S+magic-link\/verify\S+)/.exec(String(msg));
   if (m) sent.set(m[1], m[2]);
 });
@@ -26,8 +27,10 @@ async function requestLink(email: string, ip: string, extra: object = {}) {
   return callAuth(env, req, '/sign-in/magic-link', { email, callbackURL: '/fr/passport/', errorCallbackURL: '/fr/connexion/?erreur=lien', ...extra });
 }
 const lastToken = async (email: string) => new URL(sent.get(email)!).searchParams.get('token')!;
-const verify = (token: string) => getAuth(env, ORIGIN).handler(new Request(
+// Sans IP, toutes les vérifications partagent un seul compteur (5/min) : les tests de session passent la leur.
+const verify = (token: string, ip?: string) => getAuth(env, ORIGIN).handler(new Request(
   `${ORIGIN}/api/auth/magic-link/verify?token=${token}&callbackURL=%2Ffr%2Fpassport%2F&errorCallbackURL=%2Ffr%2Fconnexion%2F%3Ferreur%3Dlien`,
+  { headers: ip ? { 'cf-connecting-ip': ip } : {} },
 ));
 
 describe('gardes', () => {
@@ -35,6 +38,19 @@ describe('gardes', () => {
     const res = thrown(() => requireUser(ctx('/fr/passport/', null)));
     expect(res.status).toBe(303);
     expect(res.headers.get('location')).toBe('/fr/connexion/?next=%2Ffr%2Fpassport%2F');
+  });
+
+  it('API gardée : 401 pour un appel de script, un formulaire HTML est renvoyé vers la page d’où il vient', () => {
+    const api = (headers: Record<string, string>) => thrown(() => requireUser({ ...ctx('/api/favorites/', null), request: new Request(`${ORIGIN}/api/favorites/`, { method: 'POST', headers }) }));
+    const script = api({ accept: 'application/json' });
+    expect([script.status, script.headers.get('location'), script.headers.get('cache-control')]).toEqual([401, null, 'private, no-store']);
+    expect(api({}).status).toBe(401);
+    const form = api({ accept: 'text/html,application/xhtml+xml', referer: `${ORIGIN}/fr/belgique/liege/cafe-1/?vue=carte` });
+    expect([form.status, form.headers.get('location')]).toEqual([303, '/fr/connexion/?next=%2Ffr%2Fbelgique%2Fliege%2Fcafe-1%2F%3Fvue%3Dcarte']);
+    // Jamais l'URL de l'API (404 en GET après connexion), jamais un autre site.
+    for (const referer of ['https://evil.example/piege/', 'pas une url', '']) {
+      expect(api({ accept: 'text/html', ...(referer && { referer }) }).headers.get('location')).toBe('/fr/connexion/?next=%2Ffr%2Fpassport%2F');
+    }
   });
 
   it('un user sur /admin/ reçoit 403 ; editor/admin hiérarchisés', () => {
@@ -54,7 +70,15 @@ describe('gardes', () => {
 
   it('safeNext refuse les redirections externes', () => {
     expect(safeNext('/fr/favorites/')).toBe('/fr/favorites/');
+    expect(safeNext('/fr/passport/journal/?annee=2026&vue=a%20b#v-1')).toBe('/fr/passport/journal/?annee=2026&vue=a%20b#v-1');
+    expect(safeNext('/fr/../fr/./favorites/')).toBe('/fr/favorites/'); // rendu tel qu'une route le résoudra
     for (const bad of ['https://evil.example', '//evil.example', '/\\evil', '/\t/evil.example', '', null]) expect(safeNext(bad)).toBe('/fr/passport/');
+    // Un segment « . » ou « .. » avalé à la résolution laissait `//hôte` dans le Location de onze routes.
+    for (const bad of ['/.//evil.com', '/..//evil.com', '/%2e//evil.com', '/fr/..//evil.com', '/%2E%2e//evil.com/x?y=1']) {
+      expect(safeNext(bad), bad).toBe('/fr/passport/');
+      const back = new URL(safeNext(bad), 'https://wheres.coffee/api/friends/');
+      expect(back.pathname + back.search, bad).toBe('/fr/passport/');
+    }
   });
 });
 
@@ -85,11 +109,30 @@ describe('lien magique', () => {
     expect(res.headers.getSetCookie().some((c) => /session_token=[^;]+/.test(c) && !/Max-Age=0/i.test(c))).toBe(false);
   });
 
-  it('limite à 5 requêtes/min/IP', async () => {
+  it('par IP : une tablée de dix reçoit ses liens dans la même minute, le compteur est en base, la 16e demande attend', async () => {
     const statuses = [];
-    for (let i = 0; i < 6; i++) statuses.push((await requestLink(`rl${i}@example.com`, '10.0.0.9')).status);
-    expect(statuses.slice(0, 5).every((st) => st === 200)).toBe(true);
-    expect(statuses[5]).toBe(429);
+    for (let i = 0; i < 16; i++) statuses.push((await requestLink(`rl${i}@example.com`, '10.0.0.9')).status);
+    expect(statuses.slice(0, 15).every((st) => st === 200)).toBe(true);
+    expect(statuses[15]).toBe(429);
+    expect(await env.DB.prepare("SELECT count c FROM rate_limit WHERE key LIKE '10.0.0.9%'").first()).toEqual({ c: 15 });
+    expect((await requestLink('ailleurs@example.com', '10.0.0.10')).status).toBe(200); // une autre IP n'est pas touchée
+  });
+
+  it('par adresse : 5 liens par heure d’où qu’ils soient demandés, la 6e demande répond pareil et n’envoie rien', async () => {
+    const mails = mailLog.mock.calls;
+    const before = mails.length;
+    const replies = [];
+    for (let i = 0; i < 6; i++) {
+      const res = await requestLink(i % 2 ? 'Cible+promo@Example.com' : 'cible@example.com', `10.0.2.${i}`);
+      replies.push(`${res.status} ${res.headers.get('content-type')} ${await res.text()}`);
+    }
+    expect(new Set(replies)).toEqual(new Set(['200 application/json {"status":true}']));
+    expect(mails.length - before).toBe(MAIL_MAX);
+    // L'adresse n'est pas gardée en clair ; passé l'heure, le compteur repart.
+    expect(await env.DB.prepare("SELECT COUNT(*) n FROM mail_sends WHERE key LIKE '%cible%'").first()).toEqual({ n: 0 });
+    await env.DB.prepare('UPDATE mail_sends SET since = ? WHERE count > ?').bind(Date.now() - 61 * 60 * 1000, MAIL_MAX).run();
+    await requestLink('cible@example.com', '10.0.2.9');
+    expect(mails.length - before).toBe(MAIL_MAX + 1);
   });
 
   it('le rôle ne peut pas être fixé à l’inscription', async () => {
@@ -98,5 +141,123 @@ describe('lien magique', () => {
     await verify(await lastToken('x@example.com'));
     const u = await getDb(env).query.user.findFirst({ where: (t, { eq }) => eq(t.email, 'x@example.com') });
     expect(u?.role).toBe('user');
+  });
+});
+
+describe('session (middleware)', () => {
+  const DAY = 86_400_000;
+  const COOKIE = '__Secure-better-auth.session_token';
+  const PUBLIC = 'public, s-maxage=300';
+  // Une page publique rendue derrière le middleware, comme en prod.
+  const page = (cookie?: string, locals = {} as App.Locals) => onRequest({
+    url: new URL(`${ORIGIN}/fr/`), request: new Request(`${ORIGIN}/fr/`, { headers: cookie ? { cookie } : {} }), locals, cookies: { get: () => undefined, set: () => {} },
+  } as never, async () => new Response('ok', { headers: { 'cache-control': PUBLIC } })) as Promise<Response>;
+  async function signIn(email: string, ip: string) {
+    await requestLink(email, ip);
+    const set = (await verify(await lastToken(email), ip)).headers.getSetCookie().find((c) => c.startsWith(`${COOKIE}=`))!;
+    return set.split(';')[0];
+  }
+  const age = (email: string, created: number, expires: number) => env.DB.prepare('UPDATE session SET created_at = ?1, updated_at = ?1, expires_at = ?2 WHERE user_id = (SELECT id FROM user WHERE email = ?3)')
+    .bind(created, expires, email).run();
+  const expiry = async (email: string) => (await env.DB.prepare('SELECT expires_at e FROM session WHERE user_id = (SELECT id FROM user WHERE email = ?)').bind(email).first<{ e: number }>())!.e;
+
+  it('invité sans cookie : aucune lecture de session, la page reste en cache public, jamais encadrable', async () => {
+    const res = await page();
+    expect(res.headers.get('content-security-policy')).toBe("frame-ancestors 'none'");
+    expect(res.headers.get('cache-control')).toBe(PUBLIC);
+    expect(res.headers.getSetCookie()).toEqual([]);
+  });
+
+  it('session du jour : pas de nouveau cookie, réponse privée', async () => {
+    const res = await page(await signIn('frais@example.com', '10.0.1.1'));
+    expect(res.headers.getSetCookie()).toEqual([]);
+    expect(res.headers.get('cache-control')).toBe('private, no-store');
+  });
+
+  it('session vieillie de deux jours : le cookie est renvoyé pour 30 jours, jamais dans une réponse publique', async () => {
+    const cookie = await signIn('habitue@example.com', '10.0.1.2');
+    await age('habitue@example.com', Date.now() - 2 * DAY, Date.now() + 28 * DAY);
+    const res = await page(cookie);
+    const set = res.headers.getSetCookie();
+    expect(set).toHaveLength(1);
+    expect(set[0].split(';')[0]).toBe(cookie); // même nom, même jeton : seule l'échéance bouge
+    expect(set[0]).toMatch(/Max-Age=2592000/);
+    for (const attr of [/Path=\//, /HttpOnly/i, /Secure/i, /SameSite=Lax/i]) expect(set[0]).toMatch(attr);
+    expect(res.headers.get('cache-control')).toBe('private, no-store');
+    expect(Math.abs(await expiry('habitue@example.com') - Date.now() - 30 * DAY)).toBeLessThan(60_000);
+  });
+
+  it('session ouverte avant le passage à 30 jours (échéance à 7 jours) : toujours valable, prolongée à la visite suivante', async () => {
+    const cookie = await signIn('ancien@example.com', '10.0.1.3');
+    await age('ancien@example.com', Date.now() - 3 * DAY, Date.now() + 4 * DAY);
+    const locals = {} as App.Locals;
+    const res = await page(cookie, locals);
+    expect(locals.user?.email).toBe('ancien@example.com');
+    expect(Math.abs(+locals.sessionStart! - (Date.now() - 3 * DAY))).toBeLessThan(60_000); // la date de connexion ne bouge pas quand la session est prolongée
+    expect(res.headers.getSetCookie()[0].split(';')[0]).toBe(cookie);
+    expect(await expiry('ancien@example.com')).toBeGreaterThan(Date.now() + 29 * DAY);
+  });
+
+  it('cookie périmé : effacé, réponse privée, membre traité comme invité', async () => {
+    const cookie = await signIn('parti@example.com', '10.0.1.4');
+    await env.DB.prepare("DELETE FROM session WHERE user_id = (SELECT id FROM user WHERE email = 'parti@example.com')").run();
+    const res = await page(cookie);
+    expect(res.headers.getSetCookie().some((c) => c.startsWith(`${COOKIE}=;`) && /Max-Age=0/i.test(c))).toBe(true);
+    expect(res.headers.get('cache-control')).toBe('private, no-store');
+  });
+
+  it('panne de lecture de session : journalisée sans le cookie, la page est servie en invité', async () => {
+    const cookie = await signIn('panne@example.com', '10.0.1.5');
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const broken = vi.spyOn(getAuth(env, ORIGIN).api, 'getSession').mockRejectedValueOnce(new Error('D1 indisponible'));
+    const res = await page(cookie);
+    broken.mockRestore();
+    expect(res.status).toBe(200);
+    expect(log.mock.calls.some((c) => String(c[0]).includes('lecture de session impossible'))).toBe(true);
+    expect(JSON.stringify(log.mock.calls)).not.toContain(cookie.split('=')[1]);
+    log.mockRestore();
+  });
+});
+
+describe('contrôle d’origine (middleware)', () => {
+  const send = async (method: string, headers: Record<string, string>) => {
+    let reached = false;
+    const url = `${ORIGIN}/api/account/delete/`;
+    const res = await onRequest({ url: new URL(url), request: new Request(url, { method, headers }), locals: {} as App.Locals, cookies: { get: () => undefined, set: () => {} } } as never,
+      async () => { reached = true; return new Response('ok'); }) as Response;
+    return [res.status, reached];
+  };
+
+  it('une écriture venue d’un autre site est refusée avant la route, quel que soit le type de contenu', async () => {
+    for (const headers of <Record<string, string>[]>[
+      { 'sec-fetch-site': 'cross-site', 'content-type': 'application/json' },
+      { 'sec-fetch-site': 'same-site' },
+      { origin: 'https://evil.example', 'content-type': 'application/json' },
+      { origin: 'https://evil.example' }, // sans corps
+      { origin: 'null', 'content-type': 'text/plain' },
+    ]) for (const method of ['POST', 'PUT', 'DELETE']) expect(await send(method, headers), JSON.stringify(headers)).toEqual([403, false]);
+  });
+
+  it('le site lui-même, un outil sans en-tête d’origine et les lectures passent', async () => {
+    for (const headers of <Record<string, string>[]>[{ 'sec-fetch-site': 'same-origin', origin: ORIGIN }, { origin: ORIGIN, 'content-type': 'application/json' }, { 'sec-fetch-site': 'none' }, {}]) {
+      expect(await send('POST', headers), JSON.stringify(headers)).toEqual([200, true]);
+    }
+    for (const method of ['GET', 'HEAD', 'OPTIONS']) expect(await send(method, { 'sec-fetch-site': 'cross-site', origin: 'https://evil.example' })).toEqual([200, true]);
+  });
+});
+
+describe('envoi des e-mails', () => {
+  it('hors dev, un binding EMAIL manquant est une erreur : ni lien ni code dans les journaux', async () => {
+    const { sendMail } = await import('../../src/lib/email');
+    const logs = (['log', 'warn', 'error'] as const).map((m) => vi.spyOn(console, m).mockImplementation(() => {}));
+    vi.stubEnv('DEV', false);
+    try {
+      await expect(sendMail({ to: 'muet@example.com', subject: 'Ton lien', html: `${ORIGIN}/api/auth/magic-link/verify?token=SECRET`, text: 'code 123456' })).rejects.toThrow('binding EMAIL manquant');
+      expect(logs.flatMap((l) => l.mock.calls)).toEqual([]);
+      expect(sent.has('muet@example.com')).toBe(false); // console.info (espion du haut du fichier) n'a rien reçu non plus
+    } finally {
+      vi.unstubAllEnvs();
+      logs.forEach((l) => l.mockRestore());
+    }
   });
 });

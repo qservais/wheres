@@ -1,4 +1,4 @@
-import { defineMiddleware } from 'astro:middleware';
+import type { MiddlewareHandler } from 'astro';
 import { env } from 'cloudflare:workers';
 import { getAuth } from './auth/auth';
 import { HttpError, requireRole } from './auth/guards';
@@ -6,15 +6,29 @@ import { getDb } from './db/client';
 import { headerData } from './lib/once';
 import { evaluateSecrets, recordActivityDay, todayInBrussels } from './domain/secret-stickers';
 
-export const onRequest = defineMiddleware(async (ctx, next) => {
+export const onRequest: MiddlewareHandler = async (ctx, next) => {
   ctx.locals.user = null;
   const path = ctx.url.pathname;
+  // Le contrôle d'origine d'Astro (checkOrigin) ne regarde que les corps de formulaire : ici, la même règle pour toute requête qui écrit,
+  // JSON ou sans corps compris. La désinscription en un clic et /api/auth/* sont servies avant Astro (src/worker.ts) et ne passent pas ici.
+  if (!['GET', 'HEAD', 'OPTIONS'].includes(ctx.request.method)) {
+    const site = ctx.request.headers.get('sec-fetch-site'), origin = ctx.request.headers.get('origin');
+    if (site ? site !== 'same-origin' && site !== 'none' : origin && origin !== ctx.url.origin) return new Response('Origine refusée', { status: 403 });
+  }
+  // Better Auth prolonge la session (ou efface un cookie périmé) par des Set-Cookie sur sa propre réponse : sans ce relais,
+  // le navigateur gardait l'échéance posée à la connexion et le membre était déconnecté d'un coup.
+  let authCookies: string[] = [];
+  const relay = (res: Response) => { for (const c of authCookies) res.headers.append('set-cookie', c); return res; };
 
   // Pas de lecture D1 pour les anonymes : seulement si un cookie de session est présent (ni pour les images publiques : photos /media/, tampons du journal).
   // Sans cette exclusion, chaque photo d'une page relisait la session en base : 32 photos sur Explorer = des dizaines de requêtes D1 en file devant la page suivante.
   if (!path.startsWith('/api/auth/') && !path.startsWith('/media/') && !path.startsWith('/api/stamp/') && !(path.startsWith('/api/scc/') && path.endsWith('.svg')) && ctx.request.headers.get('cookie')?.includes('session_token')) {
-    const s = await getAuth(env, ctx.request.url).api.getSession({ headers: ctx.request.headers }).catch(() => null);
-    ctx.locals.user = s?.user ?? null;
+    // Une panne de lecture laisse le membre invité le temps de la requête, mais elle se voit dans les journaux (message seul, jamais le cookie).
+    const s = await getAuth(env, ctx.request.url).api.getSession({ headers: ctx.request.headers, returnHeaders: true })
+      .catch((e) => { console.error('[auth] lecture de session impossible :', e instanceof Error ? e.message : e); return null; });
+    ctx.locals.user = s?.response?.user ?? null;
+    ctx.locals.sessionStart = s?.response?.session.createdAt;
+    authCookies = s?.headers.getSetCookie() ?? [];
   }
 
   try {
@@ -34,15 +48,18 @@ export const onRequest = defineMiddleware(async (ctx, next) => {
     }
     // En-tête d'un membre (solde, secrets non vus) : lu pendant que la page prépare le reste, plus après.
     if (ctx.locals.user && ctx.request.method === 'GET' && !path.startsWith('/api/') && req.get('accept')?.includes('text/html')) headerData(ctx.locals);
-    const res = await next();
+    const res = relay(await next());
     // public/_headers ne couvre que les fichiers statiques : les réponses du Worker portent ici les mêmes en-têtes de sécurité.
     res.headers.set('x-content-type-options', 'nosniff');
     res.headers.set('referrer-policy', 'strict-origin-when-cross-origin');
+    // Aucune page ne s'affiche dans le cadre d'un autre site (habillage de la connexion) ; les SVG servis gardent leur propre politique.
+    if (!res.headers.has('content-security-policy')) res.headers.set('content-security-policy', "frame-ancestors 'none'");
     // Les photos (/media/) sont publiques et identiques pour tous : elles gardent leur cache long, même connecté.
-    if (ctx.locals.user) res.headers.set('cache-control', 'private, no-store');
+    // Une réponse qui pose un cookie ne va jamais dans un cache partagé.
+    if (ctx.locals.user || res.headers.has('set-cookie')) res.headers.set('cache-control', 'private, no-store');
     return res;
   } catch (e) {
-    if (e instanceof HttpError) return e.response;
+    if (e instanceof HttpError) return relay(e.response);
     throw e;
   }
-});
+};

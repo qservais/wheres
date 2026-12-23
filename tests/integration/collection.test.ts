@@ -130,7 +130,7 @@ describe('historique et favoris', () => {
     expect(await cityProgress(db, 'u3', 'atlantide')).toBeNull();
   });
 
-  it('sans session, l’API redirige vers la connexion', async () => {
-    await expect(postVisit(apiCtx(visitRequest({ cafeId: 'k1' }), null))).rejects.toMatchObject({ response: { status: 303 } });
+  it('sans session, l’API répond 401 à un appel de script', async () => {
+    await expect(postVisit(apiCtx(visitRequest({ cafeId: 'k1' }), null))).rejects.toMatchObject({ response: { status: 401 } });
   });
 });
