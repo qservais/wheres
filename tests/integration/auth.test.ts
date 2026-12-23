@@ -70,7 +70,15 @@ describe('gardes', () => {
 
   it('safeNext refuse les redirections externes', () => {
     expect(safeNext('/fr/favorites/')).toBe('/fr/favorites/');
+    expect(safeNext('/fr/passport/journal/?annee=2026&vue=a%20b#v-1')).toBe('/fr/passport/journal/?annee=2026&vue=a%20b#v-1');
+    expect(safeNext('/fr/../fr/./favorites/')).toBe('/fr/favorites/'); // rendu tel qu'une route le résoudra
     for (const bad of ['https://evil.example', '//evil.example', '/\\evil', '/\t/evil.example', '', null]) expect(safeNext(bad)).toBe('/fr/passport/');
+    // Un segment « . » ou « .. » avalé à la résolution laissait `//hôte` dans le Location de onze routes.
+    for (const bad of ['/.//evil.com', '/..//evil.com', '/%2e//evil.com', '/fr/..//evil.com', '/%2E%2e//evil.com/x?y=1']) {
+      expect(safeNext(bad), bad).toBe('/fr/passport/');
+      const back = new URL(safeNext(bad), 'https://wheres.coffee/api/friends/');
+      expect(back.pathname + back.search, bad).toBe('/fr/passport/');
+    }
   });
 });
 

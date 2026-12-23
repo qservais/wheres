@@ -116,8 +116,13 @@ export function callAuth(env: AuthEnv, request: Request, path: string, body?: un
   );
 }
 
-/** Chemin interne sûr pour `?next=` (pas d'URL absolue ni de `//hôte`). */
+/**
+ * Chemin interne sûr pour `?next=` (pas d'URL absolue ni de `//hôte`), rendu normalisé : `/.//hôte` est un chemin interne à la lecture,
+ * mais devient `//hôte` dès qu'une route le résout pour bâtir son `Location`.
+ */
 export function safeNext(next: string | null | undefined, fallback = '/fr/passport/'): string {
-  if (!next || !next.startsWith('/') || next.startsWith('//') || next.includes('\\') || /[\x00-\x1f]/.test(next)) return fallback;
-  return next;
+  if (!next || !next.startsWith('/') || next.includes('\\') || /[\x00-\x1f]/.test(next)) return fallback;
+  const u = new URL(next, 'https://x.invalid');
+  const out = u.pathname + u.search + u.hash;
+  return u.origin !== 'https://x.invalid' || out.startsWith('//') ? fallback : out;
 }
