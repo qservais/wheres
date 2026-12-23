@@ -36,7 +36,7 @@ const [pp, pub, favs, manages, asks = 0] = me ? await Promise.all([
 const visitedIds = new Set(pp?.history.map((v) => v.cafeId));
 const toVisit = (favs ?? []).filter((f) => !visitedIds.has(f.cafeId)).length;
 const recent = (pp?.history ?? []).filter((v) => v.retro !== 'unknown').slice(0, 3);
-const displayName = pub?.handle ? `@${pub.handle}` : me?.publicName ?? me?.name ?? me?.email.split('@')[0] ?? '';
+const displayName = pub?.handle ? `@${pub.handle}` : me?.publicName || me?.name || me?.email.split('@')[0] || ''; // lien magique : le nom est une chaîne vide, pas null
 const initial = displayName.replace(/^@/, '').trim().charAt(0).toLocaleUpperCase('fr');
 const dayLabel = (d: string, month: boolean) => new Date(`${d}T12:00:00Z`).toLocaleDateString('fr-BE', { ...(month ? {} : { day: 'numeric' }), month: 'short', year: 'numeric', timeZone: 'UTC' });
 ---
