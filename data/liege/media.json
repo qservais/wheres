@@ -1257,5 +1257,23 @@
    "platform": "Instagram",
    "retrieved_at": "2026-12-20"
   }
+ ],
+ "la-fabrique": [
+  {
+   "n": 1,
+   "r2_key": "cafes/01MA9N5CG0MYB77YTRJQRGD371/1.webp",
+   "source_url": "https://www.instagram.com/p/DhFmMXPt1ME/",
+   "author": "@lafabriquecookie",
+   "platform": "Instagram",
+   "retrieved_at": "2026-12-23"
+  },
+  {
+   "n": 2,
+   "r2_key": "cafes/01MA9N5CG0MYB77YTRJQRGD371/2.webp",
+   "source_url": "https://www.instagram.com/p/DerQN-pOPFG/",
+   "author": "@lafabriquecookie",
+   "platform": "Instagram",
+   "retrieved_at": "2026-12-23"
+  }
  ]
 }

@@ -2160,5 +2160,69 @@
     "statut": "ouvert_probable",
     "score_pertinence": 3,
     "motif_pertinence": "Lieu hybride (restaurant, bar, boutique) ouvert le 11/12/2026 ; café de spécialité GUST. annoncé par le compte officiel. Ouverture récente : peu de recul."
+  },
+  {
+    "slug": "la-fabrique",
+    "nom": "La Fabrique",
+    "adresse": "Rue de la Casquette 16",
+    "code_postal": "4000",
+    "commune": "Liège",
+    "quartier": "Saint-Jacques / Avroy",
+    "lat": 50.6424681,
+    "lon": 5.5686943,
+    "source_coords": "nominatim:way/170720665",
+    "site": null,
+    "instagram": "https://www.instagram.com/lafabriquecookie/",
+    "facebook": "https://www.facebook.com/61595130913175",
+    "specialites": [
+      "specialty coffee",
+      "matcha",
+      "cookies",
+      "patisserie maison",
+      "chocolat chaud"
+    ],
+    "indices_teletravail_terrasse_accessibilite_chiens": null,
+    "horaires_officiels": {
+      "texte": "Mercredi au samedi 12h-17h (bio Instagram officielle)",
+      "source": "https://www.instagram.com/lafabriquecookie/",
+      "date": "2026-12-23"
+    },
+    "resume_factuel": "Ouverte le 17 juillet 2026 par Justine Faniel, La Fabrique est d'abord une boutique à cookies, faits maison : chocolat, spéculoos, pistache, Bueno. Au comptoir, le café de spécialité et le matcha se boivent chauds ou glacés, et le chocolat chaud est préparé avec des galets de chocolat belge Callebaut.",
+    "photos_candidates": [],
+    "sources": [
+      {
+        "url": "https://nominatim.openstreetmap.org/ui/details.html?osmtype=W&osmid=170720665",
+        "type": "geocodage nominatim (OpenStreetMap, ODbL)",
+        "consulte_le": "2026-12-23"
+      },
+      {
+        "url": "https://www.instagram.com/lafabriquecookie/",
+        "type": "instagram officiel (bio : adresse, horaires, offre)",
+        "consulte_le": "2026-12-23"
+      },
+      {
+        "url": "https://www.facebook.com/61595130913175/posts/122114262591504363/",
+        "type": "facebook officiel (publication du 23/10/2026, café de spécialité et matcha)",
+        "consulte_le": "2026-12-23"
+      },
+      {
+        "url": "https://www.instagram.com/p/DerQN-pOPFG/",
+        "type": "instagram officiel (publication du 19/10/2026, chocolat chaud)",
+        "consulte_le": "2026-12-23"
+      },
+      {
+        "url": "https://www.instagram.com/p/DhFmMXPt1ME/",
+        "type": "instagram officiel (publication du 18/12/2026, café et matcha, chauds ou glacés)",
+        "consulte_le": "2026-12-23"
+      },
+      {
+        "url": "https://www.instagram.com/reel/DbqklI0D7zQ/",
+        "type": "presse (Sudinfo La Meuse Liège, 05/08/2026)",
+        "consulte_le": "2026-12-23"
+      }
+    ],
+    "statut": "ouvert_probable",
+    "score_pertinence": 3,
+    "motif_pertinence": "Boutique à cookies avec café de spécialité et matcha annoncés par ses comptes officiels. Ajoutée à la demande de Quentin le 23/12/2026."
   }
 ]

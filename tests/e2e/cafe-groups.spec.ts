@@ -4,10 +4,10 @@ import { test, expect } from '@playwright/test';
 const GROUPS = ['constantin-cafe', 'get-your-mug', 'les-cafes-meers'];
 const visible = (page: import('@playwright/test').Page) => page.locator('[data-results] > li:not([hidden])');
 
-test('Explorer : 34 fiches, 3 enseignes à 2 adresses, 37 cafés comptés', async ({ page }) => {
+test('Explorer : 35 fiches, 3 enseignes à 2 adresses, 38 cafés comptés', async ({ page }) => {
   await page.goto('/fr/explore/');
-  await expect(visible(page)).toHaveCount(34);
-  await expect(page.locator('[data-count]')).toHaveText('37 cafés');
+  await expect(visible(page)).toHaveCount(35);
+  await expect(page.locator('[data-count]')).toHaveText('38 cafés');
   for (const g of GROUPS) await expect(page.locator(`li[data-group="${g}"]`)).toContainText('2 adresses');
 });
 
@@ -20,9 +20,9 @@ test('Explorer : filtre par adresse', async ({ page }) => {
   await expect(page.locator('li[data-group="constantin-cafe"]')).toBeHidden();
 });
 
-test('la ville compte toujours 37 cafés', async ({ page }) => {
+test('la ville compte toujours 38 cafés', async ({ page }) => {
   await page.goto('/fr/belgique/liege/');
-  await expect(page.locator('ol.list > li')).toHaveCount(37);
+  await expect(page.locator('ol.list > li')).toHaveCount(38);
 });
 
 test('fiche : en-tête d’enseigne et l’autre adresse, URL propre à chaque adresse', async ({ page }) => {
@@ -38,16 +38,16 @@ test('fiche : en-tête d’enseigne et l’autre adresse, URL propre à chaque a
   await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', /\/constantin-cafe-mineurs\/$/);
 });
 
-test('carte : 37 marqueurs, le filtre Matcha ne garde que les adresses qui en servent', async ({ page }) => {
+test('carte : 38 marqueurs, le filtre Matcha ne garde que les adresses qui en servent', async ({ page }) => {
   await page.goto('/fr/carte/');
   await expect(page.locator('[data-carte][data-ready="true"]')).toBeAttached({ timeout: 20_000 });
-  // Un marqueur par adresse : la source GeoJSON porte 37 points (avant regroupement visuel).
+  // Un marqueur par adresse : la source GeoJSON porte 38 points (avant regroupement visuel).
   const n = await page.evaluate(async () => {
     const src = (window as unknown as { __carte: import('maplibre-gl').Map }).__carte.getSource('cafes') as import('maplibre-gl').GeoJSONSource;
     return ((await src.getData()) as { features: unknown[] }).features.length;
   });
-  expect(n).toBe(37);
-  await expect(page.locator('[data-ribbon] > li')).toHaveCount(37);
+  expect(n).toBe(38);
+  await expect(page.locator('[data-ribbon] > li')).toHaveCount(38);
   await page.goto('/fr/carte/?tag=matcha');
   const shown = page.locator('[data-ribbon] > li:not([hidden])');
   for (const t of await shown.evaluateAll((els) => els.map((e) => (e as HTMLElement).dataset.tags ?? ''))) expect(t.split(' ')).toContain('matcha');
