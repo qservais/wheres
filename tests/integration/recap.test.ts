@@ -118,7 +118,7 @@ describe('récap du mois par e-mail', { timeout: 30_000 }, () => {
     const mail = recapMail({ month: 'avril', cafes: 1, confirmed: 0, stickers: ['Liège · Bronze'], secrets: 0, fresh: [{ name: 'Chez <Léa> & Co', city: 'Liège', href: 'https://wheres.coffee/fr/belgique/liege/lea/' }], passportUrl: 'https://wheres.coffee/fr/passport/', unsubscribeUrl: url });
     expect(mail.headers).toEqual({ 'List-Unsubscribe': `<${url}>`, 'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click' });
     expect(mail.html).toContain(`<a href="${url}"`);
-    expect(mail.html).toContain('Me désinscrire en un clic');
+    expect(mail.html).toContain('Me désinscrire</a>');
     expect(mail.html).not.toContain("Ce n'est pas toi");
     expect(mail.html).not.toContain('<Léa>');
     expect(mail.text).toContain('\n1 café visité.\n');

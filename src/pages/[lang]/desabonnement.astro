@@ -1,26 +1,38 @@
 ---
 // Désinscription du récap du mois, sans connexion : le lien de chaque mail porte un jeton signé (src/domain/recap.ts).
-// Un clic suffit : la page coupe le récap dès qu'elle s'ouvre. Le POST des messageries (RFC 8058) est traité dans src/worker.ts.
+// Ouvrir la page ne coupe rien : les antivirus de messagerie ouvrent les liens des mails, ils désinscriraient les membres à leur insu.
+// C'est le bouton (POST, traité dans src/worker.ts comme celui des messageries, RFC 8058) qui coupe, puis ramène ici.
 import { env } from 'cloudflare:workers';
+import { eq } from 'drizzle-orm';
 import Base from '../../layouts/Base.astro';
 import { getDb } from '../../db/client';
-import { unsubscribe } from '../../domain/recap';
+import { user } from '../../db/schema';
+import { tokenUser } from '../../domain/recap';
 import { isPublishedLang } from '../../lib/i18n';
 import '../../styles/account.css';
 
 const { lang } = Astro.params;
 if (!isPublishedLang(lang)) return new Response(null, { status: 404 });
-const done = await unsubscribe(getDb(env), env.BETTER_AUTH_SECRET, Astro.url.searchParams.get('t'));
+const userId = await tokenUser(env.BETTER_AUTH_SECRET, Astro.url.searchParams.get('t'));
+const [member] = userId ? await getDb(env).select({ on: user.emailRecap }).from(user).where(eq(user.id, userId)) : [];
+const state = !member ? 'bad' : member.on ? 'ask' : 'done';
 Astro.response.headers.set('cache-control', 'private, no-store');
-if (!done) Astro.response.status = 400;
+if (state === 'bad') Astro.response.status = 400;
+const copy = {
+  ask: ['Couper le récap du mois ?', 'Un toucher et tu ne recevras plus ce mail. Ton passeport, lui, ne bouge pas.'],
+  done: ['C’est coupé.', 'Tu ne recevras plus le récap du mois. Ton passeport, lui, ne bouge pas. Changé d’avis ? Ça se rallume dans tes paramètres.'],
+  bad: ['Ce lien ne passe pas.', 'Il est incomplet ou abîmé, rien n’a changé. Tu peux couper le récap du mois dans tes paramètres.'],
+}[state];
 ---
 <Base lang={lang} title="Désinscription" description="Arrêter le récap du mois par e-mail." canonical={new URL(`/${lang}/desabonnement/`, Astro.site).href} noindex>
   <section class="acct wrap" aria-labelledby="t">
     <div class="empty" role="status">
       <img class="mascot" src="/brand/mascots/28-message.svg" alt="" width="256" height="256" />
-      <h1 id="t">{done ? 'C’est coupé.' : 'Ce lien ne passe pas.'}</h1>
-      <p>{done ? 'Tu ne recevras plus le récap du mois. Ton passeport, lui, ne bouge pas. Changé d’avis ? Ça se rallume dans tes paramètres.' : 'Il est incomplet ou abîmé, rien n’a changé. Tu peux couper le récap du mois dans tes paramètres.'}</p>
-      <a class="btn btn-ink" href={`/${lang}/profil/parametres/#recap`}>{done ? 'Le réactiver' : 'Ouvrir mes paramètres'}</a>
+      <h1 id="t">{copy[0]}</h1>
+      <p>{copy[1]}</p>
+      {state === 'ask'
+        ? <form method="post"><button class="btn btn-ink" type="submit">Me désinscrire</button></form>
+        : <a class="btn btn-ink" href={`/${lang}/profil/parametres/#recap`}>{state === 'done' ? 'Le réactiver' : 'Ouvrir mes paramètres'}</a>}
     </div>
   </section>
 </Base>

@@ -27,12 +27,18 @@ export async function unsubscribeToken(secret: string, userId: string): Promise<
   return `${userId}.${[...sig].map((b) => b.toString(16).padStart(2, '0')).join('')}`;
 }
 
-/** Coupe le récap du membre désigné par un jeton valide. false : jeton absent, mal formé ou falsifié (rien ne change). */
-export async function unsubscribe(db: Db, secret: string, token: string | null): Promise<boolean> {
+/** Membre désigné par un jeton valide ; null : jeton absent, mal formé ou falsifié. */
+export async function tokenUser(secret: string, token: string | null): Promise<string | null> {
   const [, userId, hex] = /^(.+)\.([0-9a-f]{64})$/.exec(token ?? '') ?? [];
-  if (!userId) return false;
+  if (!userId) return null;
   const sig = Uint8Array.from(hex.match(/../g)!, (h) => parseInt(h, 16));
-  if (!await crypto.subtle.verify('HMAC', await hmacKey(secret), sig, signed(userId))) return false; // comparaison à durée constante
+  return await crypto.subtle.verify('HMAC', await hmacKey(secret), sig, signed(userId)) ? userId : null; // comparaison à durée constante
+}
+
+/** Coupe le récap du membre désigné par un jeton valide. false : jeton invalide (rien ne change). */
+export async function unsubscribe(db: Db, secret: string, token: string | null): Promise<boolean> {
+  const userId = await tokenUser(secret, token);
+  if (!userId) return false;
   await db.update(user).set({ emailRecap: false }).where(eq(user.id, userId));
   return true;
 }

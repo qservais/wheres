@@ -134,7 +134,7 @@ ${[...lines, reach, outro].filter(Boolean).join('\n')}
 ${cta.label} : ${cta.href}
 ${r.fresh.length ? `\nNouveau dans le guide :\n${r.fresh.map((c) => `- ${c.name}, ${c.city} : ${c.href}`).join('\n')}\n` : ''}
 Tu reçois ce mail parce que tu as activé le récap du mois dans tes paramètres.
-Me désinscrire en un clic : ${r.unsubscribeUrl}
+Me désinscrire : ${r.unsubscribeUrl}
 `,
     html: layout(esc(title), esc(lines[0]), `${lines.map((l) => p(esc(l))).join('\n')}
 ${reach ? `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 16px"><tr>
@@ -146,6 +146,6 @@ ${reach ? `<table role="presentation" width="100%" cellpadding="0" cellspacing="
 </td></tr></table>
 ${r.fresh.length ? `<p style="margin:28px 0 8px;font-size:13px;font-weight:700;letter-spacing:1px;text-transform:uppercase;color:${COBALT}">Nouveau dans le guide</p>
 ${r.fresh.map((c) => `<p style="margin:0 0 8px;font-size:17px;line-height:1.4;color:${COBALT}"><a href="${esc(c.href)}" style="color:${COBALT};font-weight:700">${esc(c.name)}</a>, ${esc(c.city)}</p>`).join('\n')}` : ''}`,
-    `Tu reçois ce mail parce que tu as activé le récap du mois dans tes paramètres. <a href="${esc(r.unsubscribeUrl)}" style="color:${COBALT};font-weight:700">Me désinscrire en un clic</a>`),
+    `Tu reçois ce mail parce que tu as activé le récap du mois dans tes paramètres. <a href="${esc(r.unsubscribeUrl)}" style="color:${COBALT};font-weight:700">Me désinscrire</a>`),
   };
 }

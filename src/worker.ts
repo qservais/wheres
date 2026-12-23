@@ -18,9 +18,10 @@ export default {
     const wellKnown = appLinks(url.pathname, env as AppLinksEnv);
     if (wellKnown) return wellKnown;
     // Désinscription en un clic des messageries (RFC 8058, en-tête List-Unsubscribe-Post du récap) : un POST sans en-tête Origin,
-    // qu'Astro refuserait (checkOrigin). La page elle-même (GET, lien du mail) reste servie par Astro.
+    // qu'Astro refuserait (checkOrigin). Le bouton de la page poste ici aussi, puis revient sur la page (GET, servie par Astro).
     if (request.method === 'POST' && /^\/[a-z]{2}\/desabonnement\/?$/.test(url.pathname)) {
-      return unsubscribe(getDb(env), env.BETTER_AUTH_SECRET, url.searchParams.get('t')).then((ok) => new Response(null, { status: ok ? 200 : 400 }));
+      return unsubscribe(getDb(env), env.BETTER_AUTH_SECRET, url.searchParams.get('t')).then((ok) =>
+        ok && request.headers.get('accept')?.includes('text/html') ? Response.redirect(url.href, 303) : new Response(null, { status: ok ? 200 : 400 }));
     }
     return url.pathname.startsWith('/api/auth/') ? getAuth(env, request.url).handler(request) : handle(request, env, ctx);
   },
