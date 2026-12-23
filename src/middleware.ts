@@ -51,6 +51,8 @@ export const onRequest: MiddlewareHandler = async (ctx, next) => {
     // public/_headers ne couvre que les fichiers statiques : les réponses du Worker portent ici les mêmes en-têtes de sécurité.
     res.headers.set('x-content-type-options', 'nosniff');
     res.headers.set('referrer-policy', 'strict-origin-when-cross-origin');
+    // Aucune page ne s'affiche dans le cadre d'un autre site (habillage de la connexion) ; les SVG servis gardent leur propre politique.
+    if (!res.headers.has('content-security-policy')) res.headers.set('content-security-policy', "frame-ancestors 'none'");
     // Les photos (/media/) sont publiques et identiques pour tous : elles gardent leur cache long, même connecté.
     // Une réponse qui pose un cookie ne va jamais dans un cache partagé.
     if (ctx.locals.user || res.headers.has('set-cookie')) res.headers.set('cache-control', 'private, no-store');

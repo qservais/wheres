@@ -142,8 +142,9 @@ describe('session (middleware)', () => {
     .bind(created, expires, email).run();
   const expiry = async (email: string) => (await env.DB.prepare('SELECT expires_at e FROM session WHERE user_id = (SELECT id FROM user WHERE email = ?)').bind(email).first<{ e: number }>())!.e;
 
-  it('invité sans cookie : aucune lecture de session, la page reste en cache public', async () => {
+  it('invité sans cookie : aucune lecture de session, la page reste en cache public, jamais encadrable', async () => {
     const res = await page();
+    expect(res.headers.get('content-security-policy')).toBe("frame-ancestors 'none'");
     expect(res.headers.get('cache-control')).toBe(PUBLIC);
     expect(res.headers.getSetCookie()).toEqual([]);
   });
