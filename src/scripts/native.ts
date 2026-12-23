@@ -189,7 +189,7 @@ export function initNative() {
     else if (tab) {
       haptic('tab');
       // Onglet déjà affiché : on remonte en haut de page, comme une barre d'onglets native, au lieu de recharger.
-      if (tab.href === location.href) {
+      if (tab.href === location.href && !('ahead' in document.documentElement.dataset)) {
         e.preventDefault();
         scrollTo({ top: 0, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
       }
