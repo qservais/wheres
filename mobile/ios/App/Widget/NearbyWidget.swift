@@ -3,6 +3,13 @@ import SwiftUI
 import WidgetKit
 
 @main
+struct CafeWidgets: WidgetBundle {
+    var body: some Widget {
+        NearbyWidget()
+        StickersWidget()
+    }
+}
+
 struct NearbyWidget: Widget {
     var body: some WidgetConfiguration {
         StaticConfiguration(kind: "nearby", provider: NearbyProvider()) { entry in
@@ -17,7 +24,7 @@ struct NearbyWidget: Widget {
     }
 }
 
-private extension View {
+extension View {
     @ViewBuilder func paperBackground() -> some View {
         if #available(iOS 17.0, *) {
             containerBackground(Charte.crema, for: .widget)

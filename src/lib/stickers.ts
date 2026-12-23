@@ -61,6 +61,8 @@ export type StickerEntry = (typeof STICKERS)[number];
 const BY_ID = new Map<string, StickerEntry>(STICKERS.map((s) => [s.id, s]));
 export const stickerById = (id: StickerId): StickerEntry => BY_ID.get(id)!;
 export const stickerSrc = (s: { file: string }) => `/brand/${s.file}`;
+/** Le même dessin en PNG 408 × 408, pour l'iPhone (widget, iMessage), qui ne lit pas le SVG. Fichiers : scripts/brand-png.mjs. */
+export const stickerPng = (src: string) => src.replace('/stickers/', '/stickers/png/').replace(/\.svg$/, '.png');
 
 /**
  * Stickers « Partenaires » : un seul SVG par établissement (clé : `cafes.id`), le même sur l'offre, le bon et la planche.

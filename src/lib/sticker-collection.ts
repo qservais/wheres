@@ -2,6 +2,8 @@
 // Lecture seule des données déjà calculées par src/domain/badges.ts ; aucune règle de déblocage ici.
 import { BADGE_RULES, type BadgeInfo, type Progress } from '../domain/badges';
 import { fold } from '../domain/cafes';
+import type { Passport } from '../domain/passport';
+import { badgeArtSrc, ownedSticker, stickerPng, stickerSrc } from './stickers';
 
 /** Titre et petite ligne passés à BadgeStamp (nom de ville pour un palier, ville pour un quartier ou un thème). */
 export const stampText = (i: BadgeInfo) => {
@@ -82,4 +84,22 @@ export function cafeObjectiveIds(c: { citySlug: string; quartier: string | null;
 export function closestOf(ids: string[], progress: Record<string, Progress>, info: Record<string, BadgeInfo>, held: Set<string>) {
   return ids.filter((id) => info[id] && progress[id] && !held.has(id) && progress[id].current < progress[id].target)
     .sort((a, b) => progress[a].target - progress[a].current - (progress[b].target - progress[b].current) || a.localeCompare(b))[0];
+}
+
+/**
+ * La collection telle que l'iPhone la garde (Shared/StickerBook.swift) : du plus récent au plus ancien, avec les images PNG.
+ * Les stickers secrets comptent dans le total sans être nommés ; un badge au dessin de repli (autre ville) n'a pas d'image, il compte aussi.
+ */
+export function pocketCollection(pp: Pick<Passport, 'progress' | 'info' | 'heldIds' | 'publishedCities' | 'mine' | 'shopMine'>, secrets: number) {
+  const reach = withinReach(pp.progress, pp.info, pp.heldIds, pp.publishedCities);
+  const stickers = [
+    ...pp.mine.map((b) => ({ at: +new Date(b.awardedAt), name: stickerName(pp.info[b.badgeId]), src: badgeArtSrc(b.badgeId) })),
+    ...pp.shopMine.map((b) => { const art = ownedSticker(b.stickerId)!.art; return { at: +new Date(b.createdAt ?? 0), name: art.name, src: stickerSrc(art) }; }),
+  ].filter((x) => x.src).sort((a, b) => b.at - a.at).map((x) => ({ name: x.name, art: stickerPng(x.src!) }));
+  return {
+    total: pp.mine.length + pp.shopMine.length + secrets,
+    next: reach && { name: stickerName(pp.info[reach.id]), left: reach.p.target - reach.p.current },
+    // Un même dessin peut servir à deux badges : une seule fois dans iMessage.
+    stickers: stickers.filter((x, i) => stickers.findIndex((y) => y.art === x.art) === i),
+  };
 }

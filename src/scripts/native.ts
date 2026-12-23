@@ -108,6 +108,25 @@ function bindSignIn() {
   }));
 }
 
+const SYNCED = 'wc:stickers-synced';
+/** Donne ma collection au téléphone (StickersPlugin.swift) : le widget et iMessage la lisent sans ouvrir l'app. */
+function bindStickers() {
+  const st = plugin('Stickers');
+  if (!st) return;
+  const sync = async () => {
+    try {
+      const res = await fetch('/api/stickers.json');
+      if (!res.ok) return;
+      await st.save({ json: await res.text() });
+      sessionStorage.setItem(SYNCED, '1');
+    } catch { /* hors ligne : la dernière collection reste */ }
+  };
+  // À l'ouverture de l'app, sur le passeport, après une visite confirmée. On se connecte et se déconnecte sur ces deux pages : la suivante resynchronise.
+  if (/\/(connexion|profil\/parametres)\//.test(location.pathname)) sessionStorage.removeItem(SYNCED);
+  else if (location.pathname.includes('/passport/') || !sessionStorage.getItem(SYNCED)) sync();
+  document.addEventListener('wc:haptic', (e) => { if ((e as CustomEvent<HapticKind>).detail === 'checkin') sync(); });
+}
+
 /** Interrupteur de Paramètres réglé sur l'appareil : reflète l'état réel, et explique si le système refuse. */
 function bindSwitch(name: string, isOn: () => boolean, set: (on: boolean) => Promise<boolean>, refused: string) {
   const sw = document.querySelector<HTMLInputElement>(`[data-${name}]`);
@@ -181,6 +200,8 @@ export function initNative() {
   });
   // Check-in confirmé arrivé par rechargement (formulaire sans fetch) : le sticker « Tamponné ! » est déjà dans la page.
   if (document.querySelector('[data-moment]')) haptic('checkin');
+
+  bindStickers();
 
   // Moi → Paramètres : états locaux à l'appareil, coupés par défaut.
   bindSwitch('weekend-reminder', weekendReminderOn, setWeekendReminder, 'Impossible d’activer le rappel. Autorise les notifications de Where’s Coffee? dans les réglages de ton téléphone, puis réessaie.');
