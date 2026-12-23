@@ -40,7 +40,7 @@ Suppression de compte : déjà dans Moi → Paramètres (exigence Apple 5.1.1).
 
 - `capacitor.config.ts` : `server.url` = prod, `allowNavigation` limité à wheres.coffee, `appendUserAgent`, `server.errorPath` = page hors ligne locale (mascotte, bouton Réessayer).
 - Plugins : app, haptics, share, splash-screen, status-bar, local-notifications. Rien d'autre.
-- iOS (SPM, pas de CocoaPods) : libellés de permission caméra / position / photos en français, glisser pour revenir, raccourcis d'icône (Scanner, Passeport, Carte).
+- iOS (SPM, pas de CocoaPods) : libellés de permission caméra / position / photos en français, glisser pour revenir (l'écran seul, voir `docs/v2.1-navigation.md`), raccourcis d'icône (Scanner, Passeport, Carte).
 - Android : permissions caméra / position, raccourcis d'icône identiques, bouton retour.
 - Icônes et splash générés depuis le kit (`public/brand/logos/app-icon.svg`, fond Crema `#F5EDDA`).
 - Liens universels : `/.well-known/apple-app-site-association` et `assetlinks.json` servis par `src/worker.ts`, seulement si `APPLE_TEAM_ID` / `ANDROID_CERT_SHA256` sont définis.

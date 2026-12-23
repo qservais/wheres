@@ -5,7 +5,7 @@
 // Une seule animation, courte, pour tous : le grain tamponne le carnet (« return »). La longue (« first ») ne se rejoue que par l'adresse.
 // Première visite : l'accueil attend sous un voile Crema que l'intro soit prête (2 s au plus), pour qu'elle joue même si ses images
 // arrivent lentement, sans jamais surgir par-dessus une page déjà affichée. Quelqu'un qui l'a déjà vue n'attend jamais : pas de voile, 120 ms de budget.
-// App : c'est l'écran d'ouverture. Elle joue à chaque lancement (sessionStorage y dure autant que l'app), sous le même voile que la première visite.
+// App : c'est l'écran d'ouverture (Android, et iPhone d'avant LaunchIntro.swift). Elle joue à chaque lancement (sessionStorage y dure autant que l'app), sous le même voile que la première visite.
 import type { Lang } from '../lib/i18n';
 import type { IntroAssets, IntroLabels } from '../scripts/intro';
 
@@ -57,6 +57,7 @@ const required = {
           var mode = null, fresh = false, app = !!document.documentElement.dataset.app; // fresh : première visite de ce navigateur
           if (forced) mode = forced;
           else {
+            if (((window.Capacitor || {}).Plugins || {}).Intro) return; // iPhone : l'app l'a déjà jouée, dès sa première image (mobile/ios/App/App/LaunchIntro.swift)
             if (window.__wcInside) return; // accueil rouvert depuis un autre écran (router.ts) : le site est déjà ouvert
             if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
             if (document.prerendering || (document.hidden && !app)) return; // page préchargée = navigation interne

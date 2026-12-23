@@ -18,7 +18,8 @@
 
     <style name="AppTheme.NoActionBarLaunch" parent="Theme.SplashScreen">
         <item name="android:background">@drawable/splash</item>
-        <!-- Android 12+ : le splash système est l'icône sur ce fond. Crema aussi en mode sombre (pas de variante sombre). -->
+        <!-- Un aplat Crema, sans icône : la première image est celle de l'intro du site. Crema aussi en mode sombre (pas de variante sombre). -->
         <item name="windowSplashScreenBackground">#F5EDDA</item>
+        <item name="windowSplashScreenAnimatedIcon">@android:color/transparent</item>
     </style>
 </resources>

@@ -195,3 +195,14 @@ test('app : à chaque ouverture, même vue il y a une minute ; jamais au retour 
   }
   await ctx.close();
 });
+
+test('app iPhone : le téléphone joue l’intro lui-même, le site ne la rejoue pas', async ({ browser, baseURL }) => {
+  const ctx = await browser.newContext({ baseURL, userAgent: `${devices['iPhone 13'].userAgent} WheresCoffeeApp/1.0 (ios)`, viewport: { width: 390, height: 844 } });
+  const page = await ctx.newPage();
+  await page.addInitScript(() => { (window as any).Capacitor = { Plugins: { Intro: { ready: () => Promise.resolve() } } }; });
+  await page.goto('/fr/', { waitUntil: 'domcontentloaded' });
+  expect(await veiled(page)).toBe(false);
+  await settle(page);
+  await expect(host(page)).toHaveCount(0);
+  await ctx.close();
+});

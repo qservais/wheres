@@ -151,6 +151,7 @@ export function initNative() {
   call('StatusBar', 'setStyle', { style: 'LIGHT' });
   call('StatusBar', 'setBackgroundColor', { color: '#F5EDDA' });
   call('SplashScreen', 'hide'); // ce module s'exécute une fois la page analysée et stylée
+  call('Intro', 'ready'); // iPhone : l'intro du téléphone peut se lever
 
   const app = plugin('App');
   // Écouter « backButton » coupe le comportement par défaut d'Android : on le refait, puis on quitte en bout d'historique.

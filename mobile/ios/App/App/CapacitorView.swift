@@ -9,12 +9,36 @@ public struct CapacitorView: UIViewControllerRepresentable {
     public func updateUIViewController(_ vc: CAPBridgeViewController, context: Context) {}
 }
 
-// Glisser depuis le bord gauche pour revenir en arrière, comme dans Safari : le site est fait de vraies pages.
 final class AppViewController: CAPBridgeViewController {
+    private var loading: NSKeyValueObservation?
+
     override func capacitorDidLoad() {
         bridge?.registerPluginInstance(NearbyPlugin())
         bridge?.registerPluginInstance(SignInPlugin())
         bridge?.registerPluginInstance(StickersPlugin())
-        webView?.allowsBackForwardNavigationGestures = true
+        bridge?.registerPluginInstance(IntroPlugin())
+        guard let webView else { return }
+        // Page chargée, ou échouée (hors ligne) : dans les deux cas l'intro n'a plus rien à attendre.
+        loading = webView.observe(\.isLoading) { webView, _ in
+            if !webView.isLoading { DispatchQueue.main.async { LaunchIntro.shared.ready() } }
+        }
+        // Glisser depuis le bord gauche pour revenir. Le geste de Safari emporte toute la page, menu compris : on ne donne au site
+        // que la course du doigt, et lui ne déplace que l'écran (src/scripts/router.ts).
+        let edge = UIScreenEdgePanGestureRecognizer(target: self, action: #selector(swipeBack))
+        edge.edges = .left
+        webView.addGestureRecognizer(edge)
+        webView.scrollView.panGestureRecognizer.require(toFail: edge)
+    }
+
+    @objc private func swipeBack(_ gesture: UIScreenEdgePanGestureRecognizer) {
+        let phase: String
+        switch gesture.state {
+        case .began: phase = "start"
+        case .changed: phase = "move"
+        case .ended: phase = "end"
+        default: phase = "cancel"
+        }
+        let x = Int(gesture.translation(in: view).x), speed = Int(gesture.velocity(in: view).x)
+        webView?.evaluateJavaScript("document.dispatchEvent(new CustomEvent('wc:swipe', { detail: { phase: '\(phase)', x: \(x), speed: \(speed) } }))")
     }
 }
