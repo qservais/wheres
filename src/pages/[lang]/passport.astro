@@ -20,6 +20,8 @@ import { isPublishedLang } from '../../lib/i18n';
 
 const { lang } = Astro.params;
 if (!isPublishedLang(lang)) return new Response(null, { status: 404 });
+// Invité : la présentation du passeport à cette même adresse, plus un mur de connexion.
+if (!Astro.locals.user) return Astro.rewrite(`/${lang}/passport/apercu/invite/`);
 const user = requireUser(Astro);
 const pp = await loadPassport(getDb(env), user.id);
 const { progress, info, heldIds, carnet, active, cafeCount, cityCount, ownedCount } = pp;

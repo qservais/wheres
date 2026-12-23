@@ -71,6 +71,31 @@ test.describe('pages publiques', () => {
     await expect(page.getByRole('heading', { level: 1 })).toContainText('Liège');
   });
 
+  test('passeport invité : une présentation, pas un mur de connexion', async ({ page }) => {
+    const res = await page.goto('/fr/passport/');
+    expect(res?.status()).toBe(200);
+    expect(res?.headers()['cache-control']).toBe('private, no-store'); // même adresse que le passeport d'un membre
+    await expect(page).toHaveURL(/\/fr\/passport\/$/);
+    await expect(page).toHaveTitle("Ton passeport café · Where's Coffee?");
+    await expect(page.locator('meta[name="robots"]')).toHaveAttribute('content', /noindex/);
+    await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', /\/fr\/passport\/$/);
+    // Passeport d'exemple : timbre de ville, stickers de quartier et de récompense du kit, aucun chiffre de progression.
+    const sample = page.locator('[data-passport-sample]');
+    await expect(sample.locator('img[src^="/brand/city-stamps/"]')).toHaveCount(1);
+    await expect(sample.locator('img[src^="/brand/stickers/"]')).toHaveCount(8);
+    await expect(sample).not.toContainText(/\d/);
+    await expect(page.locator('.how').getByRole('heading', { level: 3 })).toHaveCount(3);
+    await expect(page.locator('main .btn-cta')).toHaveText(['Créer mon passeport']);
+    await expect(page.getByRole('link', { name: 'Créer mon passeport' })).toHaveAttribute('href', '/fr/connexion/?next=%2Ffr%2Fpassport%2F');
+    // L'onglet Passeport reste allumé, sans bouton de retour de sous-page ; pied compact.
+    await expect(page.locator('[data-tabbar] a[aria-current="page"]')).toHaveText(/Passeport/);
+    await expect(page.locator('[data-tabbar][data-sub]')).toHaveCount(0);
+    await expect(page.locator('.app-footer.compact')).toHaveCount(1);
+    // Les écrans du passeport, eux, demandent toujours un compte.
+    await page.goto('/fr/passport/journal/');
+    await expect(page).toHaveURL(/\/fr\/connexion\/\?next=%2Ffr%2Fpassport%2Fjournal%2F/);
+  });
+
   test('guide Liège : envies, liste complète, auteur en JSON-LD, un café au hasard', async ({ page }) => {
     const res = await page.goto('/fr/belgique/liege/');
     expect(res?.headers()['cache-control']).toContain('s-maxage=300');
