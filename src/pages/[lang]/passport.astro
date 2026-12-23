@@ -1,5 +1,5 @@
 ---
-// Passeport = tableau de bord de collecte (kit V7 § 1) : ville active, 3 chiffres, « À portée de main », derniers stickers,
+// Passeport = tableau de bord de collecte (kit V7 § 1) : ville active, 3 chiffres, « Cette semaine », « À portée de main », derniers stickers,
 // mes villes, puis les écrans secondaires (planche, journal, portefeuille, document). Rien n'a disparu : chaque ancienne
 // ancre (#journal, #planche, #releve, #identite…) mène à son nouvel écran (script en tête de page).
 import { env } from 'cloudflare:workers';
@@ -13,6 +13,9 @@ import Icon from '../../components/Icon.astro';
 import { requireUser } from '../../auth/guards';
 import { getDb } from '../../db/client';
 import { loadPassport, plural, cityHint } from '../../domain/passport';
+import { loadQuest } from '../../domain/quests';
+import { loadStreak } from '../../domain/streak';
+import { WOFFEE_RULES } from '../../domain/woffees';
 import { CITY_COMPLETE_STICKERS, stickerById, stickerSrc, type StickerId } from '../../lib/stickers';
 import { stampFor } from '../../lib/city-stamps';
 import { reachHref, stampText, stickerName, withinReach } from '../../lib/sticker-collection';
@@ -21,7 +24,8 @@ import { isPublishedLang } from '../../lib/i18n';
 const { lang } = Astro.params;
 if (!isPublishedLang(lang)) return new Response(null, { status: 404 });
 const user = requireUser(Astro);
-const pp = await loadPassport(getDb(env), user.id);
+const db = getDb(env);
+const [pp, streak, quest] = await Promise.all([loadPassport(db, user.id, { award: true }), loadStreak(db, user.id), loadQuest(db, user.id)]);
 const { progress, info, heldIds, carnet, active, cafeCount, cityCount, ownedCount } = pp;
 const u = (p: string) => `/${lang}/${p}`;
 
@@ -29,7 +33,7 @@ const u = (p: string) => `/${lang}/${p}`;
 const reach = withinReach(progress, info, heldIds, pp.publishedCities);
 const reachLink = reach ? reachHref(reach.id, info[reach.id], lang, pp.countryOf) : undefined;
 const reachLeft = reach ? reach.p.target - reach.p.current : 0;
-const allPublicDone = !reach && Object.keys(info).every((id) => heldIds.has(id) || info[id].family === 'boutique' || (info[id].citySlug && !pp.publishedCities.has(info[id].citySlug!)));
+const allPublicDone = !reach && Object.keys(info).every((id) => heldIds.has(id) || info[id].family === 'boutique' || info[id].out || (info[id].citySlug && !pp.publishedCities.has(info[id].citySlug!)));
 
 // Mes stickers : les 3 dernières acquisitions, badges et boutique confondus.
 const latest = [
@@ -60,7 +64,7 @@ const activeStamp = active ? stampFor(active.slug) : undefined;
       if (to) location.replace(location.pathname.replace(/\/?$/, '/') + to);
     })();
   </script>
-  <div class="pp wrap-pp" id="carnet">
+  <div class="pp wrap-pp" id="carnet" data-newly={pp.newly.join(',') || undefined}>
     <header class="pp-head">
       <h1 class="h h-page">Mon passeport</h1>
       <a class="head-link" href={u('passport/journal/')}><Icon name="history" size={20} />Mon journal</a>
@@ -87,6 +91,35 @@ const activeStamp = active ? stampFor(active.slug) : undefined;
         )}
 
         <PassportStats cafes={cafeCount} cities={cityCount} stickers={ownedCount} />
+
+        <section class="block" aria-labelledby="week-t" data-week>
+          <h2 id="week-t" class="h">Cette semaine</h2>
+          <div class="week">
+            <div class="wk-row">
+              <p class="wk-k">Série</p>
+              {streak.thisWeek > 0 && <p class="wk-ok"><span class="tick" aria-hidden="true"><Icon name="check-circle" size={18} /></span>Semaine validée</p>}
+            </div>
+            <p class="wk-n" data-streak={streak.current}>{streak.current > 0 ? plural(streak.current, 'semaine', 'semaines') : 'Pas de série en cours'}</p>
+            {streak.thisWeek === 0 && <p>{streak.current > 0 ? 'Un café confirmé sur place avant dimanche la prolonge.' : 'Un café confirmé sur place cette semaine en lance une.'}</p>}
+            {streak.joker && <p>Joker utilisé : la semaine sautée est pardonnée.</p>}
+            {streak.best > streak.current && <p class="wk-r">Record : {plural(streak.best, 'semaine', 'semaines')}</p>}
+            {quest && (
+              <div class="quest" data-quest={quest.done ? 'done' : 'open'}>
+                <div class="wk-row">
+                  <p class="wk-k">Quête de la semaine</p>
+                  {quest.done && <p class="wk-ok"><span class="tick" aria-hidden="true"><Icon name="check-circle" size={18} /></span>Réussie</p>}
+                </div>
+                <p class="q-label">{quest.label}</p>
+                {quest.done
+                  ? <p>Prime de {WOFFEE_RULES.quest} woffees versée. Prochaine quête lundi.</p>
+                  : <>
+                    <p>Une visite confirmée sur place avant dimanche soir, et c’est {WOFFEE_RULES.quest} woffees.</p>
+                    <a class="go" href={quest.href}>{quest.cta}<Icon name="arrow-right" size={20} /></a>
+                  </>}
+              </div>
+            )}
+          </div>
+        </section>
 
         <section class="block" aria-labelledby="reach-t" data-reach>
           <div class="bh"><h2 id="reach-t" class="h">À portée de main</h2><a href={u('passport/planche/?filtre=a-gagner')}>Défis<Icon name="arrow-right" size={18} /></a></div>
@@ -183,6 +216,13 @@ const activeStamp = active ? stampFor(active.slug) : undefined;
   </div>
 </Base>
 
+<script>
+  // Stickers attribués à l'ouverture du passeport (bienvenue, premier avis publié…) : révélés comme après un tampon, plus en silence.
+  import { revealBadges } from '../../scripts/sticker-reveal';
+  const newly = document.querySelector<HTMLElement>('[data-newly]')?.dataset.newly;
+  if (newly) revealBadges(newly.split(','));
+</script>
+
 <style>
   .pp { width: min(100% - 2 * var(--s-4), 40rem); margin: 0 auto; padding: var(--s-4) 0 var(--s-7); display: grid; gap: var(--s-5); }
   .pp-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--s-2) var(--s-4); }
@@ -212,6 +252,19 @@ const activeStamp = active ? stampFor(active.slug) : undefined;
   .cc-go { width: 100%; min-height: 48px; justify-content: center; gap: var(--s-2); background: var(--paper); color: var(--ink); border-color: var(--paper); }
   .cc-go:focus-visible, .cc-all:focus-visible { outline: 3px solid var(--miel); outline-offset: 2px; }
   .cc-all { color: var(--paper); justify-self: start; font-size: var(--fs-sm); }
+
+  /* Cette semaine : la série, en chiffres réels ; « Semaine validée » en aplat Miel, comme le tampon du jour de la fiche. */
+  .week { display: grid; gap: var(--s-2); padding: var(--s-4); border: 1px solid var(--ink); background: var(--paper-hi); }
+  .week p { margin: 0; font-size: var(--fs-sm); line-height: 1.35; }
+  .wk-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--s-2); min-height: 32px; }
+  .week .wk-k { font: 800 var(--fs-xs)/1.2 var(--font-ui); letter-spacing: .1em; text-transform: uppercase; }
+  .week .wk-n { font: var(--display-weight) var(--fs-lg)/1.05 var(--font-display); letter-spacing: var(--display-tracking); text-transform: uppercase; }
+  .week .wk-ok { display: inline-flex; align-items: center; gap: 6px; padding: 6px 10px; background: var(--miel); font-weight: 800; animation: unveil-up .45s .2s var(--ease-out) both; }
+  .wk-ok .tick { display: grid; rotate: -8deg; }
+  .week .wk-r { font-weight: 700; }
+  .quest { display: grid; gap: var(--s-2); margin-top: var(--s-2); padding-top: var(--s-3); border-top: 1px solid color-mix(in oklab, var(--ink) 23%, transparent); }
+  .week .q-label { font: 800 var(--fs-md)/1.25 var(--font-ui); }
+  .quest .go { justify-self: start; }
 
   /* À portée de main : silhouette désaturée (≤ 60 %), objectif, X/Y, CTA ciblé. */
   .reach { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: var(--s-4); align-items: center; padding: var(--s-4); border: 1px solid var(--ink); background: var(--paper-hi); color: var(--ink); text-decoration: none; }

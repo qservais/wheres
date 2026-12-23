@@ -2,12 +2,13 @@ import type { APIRoute } from 'astro';
 import { env } from 'cloudflare:workers';
 import { safeNext } from '../../auth/auth';
 import { requireUser } from '../../auth/guards';
-import { and, count, countDistinct, eq } from 'drizzle-orm';
 import { getDb } from '../../db/client';
-import { cafes, cities, visits } from '../../db/schema';
 import { evaluateBadges } from '../../domain/badges';
 import { awardCrown } from '../../domain/leaderboard';
 import { evaluateSecrets } from '../../domain/secret-stickers';
+import { loadQuest } from '../../domain/quests';
+import { loadStreak } from '../../domain/streak';
+import { type TicketStatus, visitTicket } from '../../domain/ticket';
 import { addVisit, NOTE_MAX, NotFoundError, type Position, sniffPhoto, storeVisitPhoto } from '../../domain/collection';
 
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
@@ -15,7 +16,8 @@ const num = (v: FormDataEntryValue | null) => (v === null || v === '' ? NaN : Nu
 
 /**
  * POST multipart : cafeId, visitedOn, note?, photo?, lat/lon/accuracy? (lecture ponctuelle, jamais stockée ni loggée), next?.
- * Réponse JSON (Accept: application/json) sans note privée : { visit, newBadges, woffees, confirmed }, sinon 303 vers `next?visite=…&woffees=…&timbres=…` (timbres : nouveaux badges, séparés par des virgules).
+ * Réponse JSON (Accept: application/json) sans note privée : { visit, newBadges, woffees, confirmed, secrets, ticket }, sinon 303 vers
+ * `next?visite=<état>&ticket=<début>-<fin>&timbres=…#ticket` (ticket : fenêtre des écritures du journal à montrer ; timbres : nouveaux badges, séparés par des virgules).
  */
 export const POST: APIRoute = async (ctx) => {
   const user = requireUser(ctx);
@@ -44,6 +46,7 @@ export const POST: APIRoute = async (ctx) => {
   const lat = num(form.get('lat')), lon = num(form.get('lon')), accuracy = num(form.get('accuracy'));
   const position: Position | null = [lat, lon, accuracy].every(Number.isFinite) ? { lat, lon, accuracy } : null;
 
+  const from = new Date();
   let visit;
   try {
     visit = await addVisit(db, user.id, { cafeId, visitedOn, notePrivate: note, photoR2Key, position });
@@ -57,27 +60,23 @@ export const POST: APIRoute = async (ctx) => {
   // Secrets : seules les visites confirmées comptent ; le Jackpot est déjà évalué par evaluateBadges. Nombre seul, jamais les noms.
   const secrets = visit.confirmation === 'confirmed' ? (await evaluateSecrets(db, user.id)).length : 0;
 
-  // woffees = gagnés par cette requête (visite + badges + couronne du comptoir) ; confirmed = compte au classement.
-  const woffees = visit.woffees + badges.woffees + (crown?.userId === user.id ? crown.woffees : 0);
   const confirmed = visit.confirmation === 'confirmed';
+  // Série et quête de la semaine : seule une visite confirmée les fait avancer et verse leurs primes.
+  const [streak, quest] = await Promise.all([loadStreak(db, user.id, new Date(), { award: confirmed }), loadQuest(db, user.id, new Date(), { award: confirmed })]);
+  // woffees = gagnés par cette requête (visite + badges + couronne du comptoir + primes de série et de quête) ; confirmed = compte au classement.
+  const woffees = visit.woffees + badges.woffees + (crown?.userId === user.id ? crown.woffees : 0) + streak.woffees + (quest?.woffees ?? 0);
+  // Ticket de tampon : relu dans le journal des woffees, borné par le début et la fin de cette requête.
+  const status: TicketStatus = confirmed ? 'confirmed' : position ? 'far' : 'declared';
+  const to = new Date();
   if (ctx.request.headers.get('accept')?.includes('application/json')) {
-    // Récap après confirmation serveur : « café n° N », nouveau café ou nouveau passage, nouveau timbre de ville (premier café de la ville).
-    const at = await db.select({ cityId: cafes.cityId }).from(cafes).where(eq(cafes.id, cafeId)).get();
-    const [all, here, city] = await Promise.all([
-      db.select({ n: countDistinct(visits.cafeId) }).from(visits).where(eq(visits.userId, user.id)).get(),
-      db.select({ n: count() }).from(visits).where(and(eq(visits.userId, user.id), eq(visits.cafeId, cafeId))).get(),
-      db.select({ n: countDistinct(visits.cafeId), name: cities.nameFr }).from(visits).innerJoin(cafes, eq(cafes.id, visits.cafeId)).innerJoin(cities, eq(cities.id, cafes.cityId))
-        .where(and(eq(visits.userId, user.id), eq(cafes.cityId, at?.cityId ?? ''))).groupBy(cities.id).get(),
-    ]);
-    const newCafe = (here?.n ?? 0) === 1;
     return Response.json({
       visit: { id: visit.id, cafeId: visit.cafeId, visitedOn: visit.visitedOn, confirmation: visit.confirmation }, newBadges: badges.newly, woffees, confirmed, secrets,
-      recap: { cafeNo: all?.n ?? 0, newCafe, visitsHere: here?.n ?? 0, newCity: newCafe && city?.n === 1 ? city.name : null },
+      ticket: { status, ...(await visitTicket(db, user.id, cafeId, from, to, 'fr')) },
     });
   }
   const next = new URL(safeNext(String(form.get('next') ?? ''), '/fr/passport/'), ctx.url);
-  next.searchParams.set('visite', visit.confirmation);
-  next.searchParams.set('woffees', String(woffees));
+  next.searchParams.set('visite', status);
+  next.searchParams.set('ticket', `${+from}-${+to}`);
   if (badges.newly.length) next.searchParams.set('timbres', badges.newly.join(','));
-  return ctx.redirect(next.pathname + next.search, 303);
+  return ctx.redirect(`${next.pathname}${next.search}#ticket`, 303);
 };

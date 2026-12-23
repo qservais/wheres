@@ -3,7 +3,7 @@ import { env } from 'cloudflare:workers';
 import Base from '../../layouts/Base.astro';
 import { getDb } from '../../db/client';
 import { listCities } from '../../domain/cafes';
-import { leaderboard, rankOf } from '../../domain/leaderboard';
+import { leaderboard, monthStart, rankOf } from '../../domain/leaderboard';
 import { isPublishedLang } from '../../lib/i18n';
 import { eq } from 'drizzle-orm';
 import { cities as citiesT, user as users } from '../../db/schema';
@@ -15,26 +15,33 @@ const db = getDb(env);
 const user = Astro.locals.user;
 
 const cities = await listCities(db);
+// Un onglet à la fois : « Ce mois-ci » (mois civil de Bruxelles) ou une ville, jamais les deux.
+const mois = Astro.url.searchParams.get('periode') === 'mois';
 const villeSlug = Astro.url.searchParams.get('ville');
-const ville = cities.find((c) => c.slug === villeSlug);
+const ville = mois ? undefined : cities.find((c) => c.slug === villeSlug);
 const cityId = ville ? (await db.select({ id: citiesT.id }).from(citiesT).where(eq(citiesT.slug, ville.slug)).get())?.id : undefined;
-const [rows, me] = await Promise.all([leaderboard(db, { cityId }), user ? rankOf(db, user.id, { cityId }) : null]);
+const scope = { cityId, since: mois ? monthStart() : undefined };
+const [rows, me] = await Promise.all([leaderboard(db, scope), user ? rankOf(db, user.id, scope) : null]);
 const myHandle = user ? (await db.select({ h: users.handle }).from(users).where(eq(users.id, user.id)).get())?.h ?? null : null;
 const podium = rows.filter((r) => r.rank <= 3);
 const rest = rows.filter((r) => r.rank > 3);
 const base = `/${lang}/classement/`;
 const cafesLabel = (n: number) => `${n} café${n > 1 ? 's' : ''}`;
+const monthName = new Date().toLocaleDateString('fr-BE', { month: 'long', timeZone: 'Europe/Brussels' });
+// L'écart ne se dit qu'à un participant : hors classement, « passer devant » ne voudrait rien dire.
+const next = me?.rankingOptIn ? me.next : null;
 ---
-<Base lang={lang} title={ville ? `Classement de ${ville.nameFr}` : 'Classement'} description="Les membres qui ont visité le plus de cafés, visites confirmées sur place." canonical={new URL(base, Astro.site).href} noindex={!!ville}>
+<Base lang={lang} title={ville ? `Classement de ${ville.nameFr}` : mois ? `Classement de ${monthName}` : 'Classement'} description="Les membres qui ont visité le plus de cafés, visites confirmées sur place." canonical={new URL(base, Astro.site).href} noindex={!!ville || mois}>
   <div class="lb">
     <header class="wrap head">
       <h1>Classement</h1>
       <p class="rule">Seuls les cafés confirmés sur place comptent.</p>
-      <p class="how">Le classement affiche les pseudos des membres qui y participent. On classe au nombre de cafés différents, puis aux woffees.</p>
+      <p class="how">Le classement affiche les pseudos des membres qui y participent. On classe au nombre de cafés différents, puis aux woffees.{mois && ` Ce mois-ci : seuls comptent les cafés confirmés et les woffees gagnés depuis le 1er ${monthName}.`}</p>
     </header>
 
     <nav class="tabs wrap" aria-label="Classements">
-      <a href={base} aria-current={!ville ? 'page' : undefined}>Global</a>
+      <a href={base} aria-current={!ville && !mois ? 'page' : undefined}>Global</a>
+      <a href={`${base}?periode=mois`} aria-current={mois ? 'page' : undefined}>Ce mois-ci</a>
       {cities.map((c) => <a href={`${base}?ville=${c.slug}`} aria-current={ville?.slug === c.slug ? 'page' : undefined}>{c.nameFr}</a>)}
     </nav>
 
@@ -50,8 +57,8 @@ const cafesLabel = (n: number) => `${n} café${n > 1 ? 's' : ''}`;
     ) : (
       <>
         <ol class="podium wrap" aria-label="Podium">
-          {podium.map((r) => (
-            <li class:list={[`r${r.rank}`, { me: r.handle === myHandle }]}>
+          {podium.map((r, i) => (
+            <li class:list={[`r${r.rank}`, { me: r.handle === myHandle }]} style={`--i:${i}`}>
               <span class="n" aria-label={`Rang ${r.rank}`}>{r.rank}</span>
               {r.linked ? <a class="h" href={`/${lang}/membres/${r.handle}/`}>{r.handle}</a> : <span class="h">{r.handle}</span>}
               <span class="s"><b>{cafesLabel(r.cafes)}</b>, {r.woffees} woffees</span>
@@ -60,8 +67,8 @@ const cafesLabel = (n: number) => `${n} café${n > 1 ? 's' : ''}`;
         </ol>
         {rest.length > 0 && (
           <ol class="rows wrap" aria-label="Suite du classement">
-            {rest.map((r) => (
-              <li class:list={{ me: r.handle === myHandle }}>
+            {rest.map((r, i) => (
+              <li class:list={{ me: r.handle === myHandle }} style={`--i:${podium.length + i}`}>
                 <span class="n">{r.rank}</span>
                 {r.linked ? <a class="h" href={`/${lang}/membres/${r.handle}/`}>{r.handle}</a> : <span class="h">{r.handle}</span>}
                 <span class="c">{r.cafes}<span class="visually-hidden"> cafés</span></span>
@@ -79,13 +86,14 @@ const cafesLabel = (n: number) => `${n} café${n > 1 ? 's' : ''}`;
           <span class="n">{me?.rank ?? '–'}</span>
           <span class="you-t">
             <strong>Toi</strong>
-            <span>{me && me.cafes > 0 ? `${cafesLabel(me.cafes)} confirmé${me.cafes > 1 ? 's' : ''}, ${me.woffees} woffees` : 'Aucune visite confirmée, pour l’instant'}</span>
+            <span>{me && me.cafes > 0 ? `${cafesLabel(me.cafes)} confirmé${me.cafes > 1 ? 's' : ''}, ${me.woffees} woffees` : mois ? 'Aucune visite confirmée ce mois-ci' : 'Aucune visite confirmée, pour l’instant'}</span>
           </span>
           {me && !me.rankingOptIn
             ? <a class="cta" href={`/${lang}/profil/parametres/#classement`}>Apparaître au classement</a>
             : me?.profilePublic && myHandle && <a class="cta ghost" href={`/${lang}/membres/${myHandle}/`}>Mon profil</a>}
         </div>
         {me && !me.rankingOptIn && me.cafes > 0 && <p class="you-note wrap">Tu ne participes pas au classement : ce rang est bien le tien, mais les autres ne le voient pas.</p>}
+        {next && <p class="you-note wrap">Plus que {cafesLabel(next.cafes)} pour {next.passes ? 'passer devant' : 'rejoindre'} <strong>{next.handle}</strong>.</p>}
       </aside>
     ) : (
       <p class="join wrap"><a href={`/${lang}/connexion/?next=${encodeURIComponent(base)}`}>Connecte-toi</a> pour voir ton rang.</p>
@@ -104,6 +112,9 @@ const cafesLabel = (n: number) => `${n} café${n > 1 ? 's' : ''}`;
   .tabs a { flex: 1 0 auto; display: grid; place-items: center; min-height: 48px; padding: 0 var(--s-4); font-weight: 700; text-decoration: none; }
   .tabs a + a { border-left: var(--rule); }
   .tabs a[aria-current='page'] { background: var(--ink); color: var(--paper); }
+  /* Arrivée sur un onglet : son aplat monte, bord net ; podium et lignes montent ensuite l'un après l'autre (masque, jamais de fondu). */
+  .tabs a[aria-current='page'] { animation: unveil-up .3s var(--ease-out) backwards; }
+  :is(.podium, .rows) li { animation: unveil-up .4s var(--ease-out) backwards; animation-delay: calc(.12s + min(var(--i), 8) * 45ms); }
   .tabs a:not([aria-current]):hover { background: color-mix(in oklab, var(--ink) 8%, var(--paper)); }
 
   .podium { list-style: none; padding: 0; margin-top: var(--s-5); display: grid; border-top: var(--rule); }
@@ -143,6 +154,7 @@ const cafesLabel = (n: number) => `${n} café${n > 1 ? 's' : ''}`;
   .cta { border: 1px solid var(--ink); }
   .cta.ghost { background: transparent; color: var(--ink); }
   .you-note { margin: 0 auto; padding-bottom: var(--s-3); font-size: var(--fs-xs); }
+  .you-note strong { white-space: nowrap; } /* un pseudo ne se coupe pas à son tiret */
   .join { margin-top: var(--s-5); }
   /* Desktop : podium en trois colonnes, état vide sur une ligne (mascotte réduite), pas de grand vide avant le pied de page. */
   @media (min-width: 64rem) {

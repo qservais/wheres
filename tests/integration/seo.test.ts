@@ -39,7 +39,8 @@ describe('sitemap et robots', () => {
 
   it('robots.txt interdit les zones privées et pointe le sitemap', async () => {
     const txt = await (await robotsGET({ site } as never)).text();
-    for (const p of ['/admin/', '/api/', '/fr/passport/', '/fr/favorites/', '/fr/claim/', '/fr/owner/']) expect(txt).toContain(`Disallow: ${p}\n`);
+    for (const p of ['/admin/', '/api/', '/fr/passport/', '/fr/favorites/', '/fr/proprietaire/']) expect(txt).toContain(`Disallow: ${p}\n`);
+    for (const gone of ['/fr/claim/', '/fr/owner/', '/fr/membres/']) expect(txt).not.toContain(gone); // chemins périmés ; un Disallow sur /membres/ cacherait son noindex
     expect(txt).toContain('Sitemap: https://wheres.coffee/sitemap.xml');
     for (const bot of ['GPTBot', 'ClaudeBot', 'PerplexityBot', 'Google-Extended']) expect(txt).toContain(`User-agent: ${bot}\n`);
   });

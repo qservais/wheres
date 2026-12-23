@@ -30,7 +30,10 @@ test('les URL à facettes portent noindex, pas la page nue', async ({ page }) =>
   await page.goto('/fr/explore/');
   await expect(page.locator('meta[name="robots"]')).toHaveCount(0);
   await page.goto('/fr/explore/?tag=matcha');
-  await expect(page.locator('meta[name="robots"]')).toHaveAttribute('content', /noindex/);
+  await expect(page.locator('meta[name="robots"]')).toHaveAttribute('content', 'noindex, follow'); // les liens vers les fiches restent suivis
+  // Carte filtrée : même règle. Page privée : nofollow.
+  expect(await (await page.request.get('/fr/carte/?tag=matcha')).text()).toContain('<meta name="robots" content="noindex, follow">');
+  expect(await (await page.request.get('/fr/connexion/')).text()).toContain('<meta name="robots" content="noindex, nofollow">');
   // Sans JS aussi, le filtre serveur s'applique.
   expect(await visible(page).count()).toBeLessThan(35);
 });

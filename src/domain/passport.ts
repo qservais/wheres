@@ -1,23 +1,37 @@
 // Données du passeport, partagées par ses écrans (tableau de bord, planche, journal, portefeuille, document) et par Moi.
-// Lecture seule après evaluateBadges (qui attribue d'abord ce qui est déjà mérité) ; aucune règle de déblocage ici.
+// Lecture seule : seul le tableau de bord (`award`) attribue ce qui est déjà mérité, pour pouvoir le révéler (`newly`). Aucune règle de déblocage ici.
 import { and, eq } from 'drizzle-orm';
 import type { Db } from '../db/client';
 import { cities, collections, countries } from '../db/schema';
-import { evaluateBadges, listUserBadges } from './badges';
+import { evaluateBadges, listUserBadges, type BadgeEvaluation } from './badges';
 import { cityReferenceCafeIds, listVisits } from './collection';
 import { myStickers } from './shop';
 import { stickerById, type StickerId } from '../lib/stickers';
+import { reachHref, stickerName, withinReach } from '../lib/sticker-collection';
 
 export type PassportVisit = Awaited<ReturnType<typeof listVisits>>[number];
 
-export async function loadPassport(db: Db, userId: string) {
+/** Villes publiées qui ont une sélection de référence, avec leur pays. */
+const publishedRefCities = (db: Db) => db.select({ id: cities.id, slug: cities.slug, name: cities.nameFr, countrySlug: countries.slug, country: countries.nameFr })
+  .from(collections).innerJoin(cities, eq(cities.id, collections.cityId)).innerJoin(countries, eq(countries.id, cities.countryId))
+  .where(and(eq(collections.kind, 'city_reference'), eq(cities.status, 'published'))).all();
+
+/** « Et maintenant ? » : l'objectif public le plus proche (withinReach) et le lien vers les cafés qui le font avancer. */
+export async function nextGoal(db: Db, lang: string, ev: Pick<BadgeEvaluation, 'progress' | 'info' | 'awarded'>) {
+  const rc = await publishedRefCities(db);
+  const reach = withinReach(ev.progress, ev.info, new Set(ev.awarded), new Set(rc.map((c) => c.slug)));
+  if (!reach) return null;
+  const i = ev.info[reach.id], left = reach.p.target - reach.p.current;
+  const { href, filtered } = reachHref(reach.id, i, lang, new Map(rc.map((c) => [c.slug, c.countrySlug])));
+  return { text: left === 1 ? `Plus qu’un pas pour ${stickerName(i)}` : `Encore ${left} pour ${stickerName(i)}`, href, cta: filtered ? 'Voir les cafés qui comptent' : 'Explorer' };
+}
+
+export async function loadPassport(db: Db, userId: string, { award = false } = {}) {
   // L'évaluation peut attribuer un badge : les badges détenus se lisent après elle. Le reste n'en dépend pas et part en même temps.
-  const refCitiesP = db.select({ id: cities.id, slug: cities.slug, name: cities.nameFr, countrySlug: countries.slug, country: countries.nameFr })
-      .from(collections).innerJoin(cities, eq(cities.id, collections.cityId)).innerJoin(countries, eq(countries.id, cities.countryId))
-      .where(and(eq(collections.kind, 'city_reference'), eq(cities.status, 'published'))).all();
+  const refCitiesP = publishedRefCities(db);
   const refIdsP = refCitiesP.then((rc) => Promise.all(rc.map(async (c) => [c.slug, new Set(await cityReferenceCafeIds(db, c.id))] as const)));
-  const [{ progress, info }, history, refCities, shopBought, refPairs] = await Promise.all([
-    evaluateBadges(db, userId), listVisits(db, userId), refCitiesP, myStickers(db, userId), refIdsP,
+  const [{ progress, info, newly }, history, refCities, shopBought, refPairs] = await Promise.all([
+    evaluateBadges(db, userId, new Date(), { award }), listVisits(db, userId), refCitiesP, myStickers(db, userId), refIdsP,
   ]);
   const held = await listUserBadges(db, userId);
 
@@ -48,7 +62,7 @@ export async function loadPassport(db: Db, userId: string) {
   const mine = held.filter((b) => info[b.badgeId]).sort((a, b) => +new Date(b.awardedAt) - +new Date(a.awardedAt));
   const shopMine = shopBought.filter((b) => stickerById(b.stickerId as StickerId)).reverse();
   return {
-    progress, info, history, held, heldIds, mine, shopMine, shopBought, carnet, active,
+    progress, info, newly, history, held, heldIds, mine, shopMine, shopBought, carnet, active,
     publishedCities: new Set(refCities.map((c) => c.slug)),
     countryOf: new Map(carnet.map((c) => [c.slug, c.countrySlug])),
     cafeCount: new Set(history.map((v) => v.cafeId)).size,

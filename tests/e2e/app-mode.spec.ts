@@ -7,6 +7,9 @@ const PAGES = [
   ['explore', '/fr/explore/'],
   ['carte', '/fr/carte/'],
   ['fiche café', '/fr/belgique/liege/8grams-store/'],
+  ['page thématique', '/fr/belgique/liege/cafes/brunch/'],
+  ['page quartier', '/fr/belgique/liege/quartier/centre-carre/'],
+  ['fiche café scannée', '/fr/belgique/liege/8grams-store/?scan=1'],
   ['classement', '/fr/classement/'],
   ['boutique', '/fr/boutique/'],
 ] as const;
@@ -38,11 +41,46 @@ for (const [name, path] of PAGES) test(`${name} : chrome de l'app`, async ({ pag
   await expectAppChrome(page, { footer: name !== 'carte' }); // la carte plein écran n'a jamais de pied de page
 });
 
+test('désinscription du récap (lien d’un mail ouvert dans l’app) : chrome de l’app', async ({ page }) => {
+  await page.goto('/fr/desabonnement/'); // sans jeton : la page d'erreur, même gabarit que la confirmation
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Ce lien ne passe pas.');
+  await expectAppChrome(page);
+});
+
 test('passeport anonyme : envoi vers la connexion, toujours en mode app', async ({ page }) => {
   await page.goto('/fr/passport/');
   await expect(page).toHaveURL(/\/fr\/connexion\/\?next=%2Ffr%2Fpassport%2F/);
   await expectAppChrome(page);
   await expect(page.getByRole('navigation', { name: 'Navigation principale' }).getByRole('link')).toHaveText([/Explorer/, /Carte/, /Passeport/, /Moi/]);
+});
+
+// Écrans connectés : session locale du compte de test dans PASSPORT_COOKIE (comme passport-entries.spec.ts).
+test.describe('connecté', () => {
+  const cookie = process.env.PASSPORT_COOKIE;
+  test.skip(!cookie, 'PASSPORT_COOKIE absent : pas de session locale');
+  test.beforeEach(async ({ context, baseURL }) => {
+    await context.addCookies([{ name: '__Secure-better-auth.session_token', value: cookie!, domain: new URL(baseURL!).hostname, path: '/', secure: true, httpOnly: true, sameSite: 'Lax' }]);
+  });
+  test('passeport : chrome de l’app, bloc « Cette semaine »', async ({ page }) => {
+    await page.goto('/fr/passport/');
+    // Page connectée : pied de page compact (ligne légale), donc pas expectAppChrome ; le reste du chrome est le même.
+    await expect(page.locator('html')).toHaveAttribute('data-app', 'ios');
+    await expect(page.locator('[data-tabbar] .tabbar')).toBeVisible();
+    await expect(page.locator('[data-week]').getByRole('heading', { name: 'Cette semaine' })).toBeVisible();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
+  });
+  test('ticket de tampon : posé sous la rangée, bouton « Ranger » atteignable au-dessus de la barre', async ({ page }) => {
+    await page.goto('/fr/belgique/liege/8grams-store/?visite=declared&ticket=1-2');
+    await expect(page.locator('html')).toHaveAttribute('data-app', 'ios');
+    const close = page.locator('[data-ticket]').getByRole('link', { name: 'Ranger le ticket' });
+    await close.scrollIntoViewIfNeeded();
+    const [btn, bar] = [(await close.boundingBox())!, (await page.locator('[data-tabbar] .tabbar').boundingBox())!];
+    expect(btn.height).toBeGreaterThanOrEqual(44);
+    expect(btn.y + btn.height <= bar.y || btn.x + btn.width <= bar.x || btn.x >= bar.x + bar.width, 'le bouton n’est pas sous la barre').toBe(true);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
+    await close.click();
+    await expect(page.locator('[data-ticket]')).toHaveCount(0);
+  });
 });
 
 test('Moi : la ligne légale compacte reste (confidentialité accessible dans l’app)', async ({ page }) => {
@@ -209,6 +247,24 @@ for (const app of [true, false]) test(`pointeur fin, ${app ? 'app' : 'web'} : sc
   expect(scan === 'none').toBe(!app);
   expect(only === 'none').toBe(!app);
   await ctx.close();
+});
+
+// « Je suis sur place » (feuille du scanner) : dans l'app, la position passe par navigator.geolocation comme sur le web.
+// Le scanner demande un compte : session locale dans PASSPORT_COOKIE, comme qr-scanner.spec.ts.
+test('scanner, « Je suis sur place » : même parcours dans l’app, rien ne déborde', async ({ page, context, baseURL }) => {
+  const cookie = process.env.PASSPORT_COOKIE;
+  test.skip(!cookie, 'PASSPORT_COOKIE absent : pas de session locale pour le scanner');
+  await context.addCookies([{ name: '__Secure-better-auth.session_token', value: cookie!, domain: new URL(baseURL!).hostname, path: '/', secure: true, httpOnly: true, sameSite: 'Lax' }]);
+  await context.grantPermissions(['geolocation']);
+  await context.setGeolocation({ latitude: 0, longitude: 0, accuracy: 10 });
+  await page.goto('/fr/passport/');
+  await expect(page.locator('html')).toHaveAttribute('data-app', 'ios');
+  await page.locator('header [data-scan-open]').click();
+  const dlg = page.locator('dialog[data-scanner]');
+  await dlg.getByRole('button', { name: 'Je suis sur place' }).click();
+  await expect(dlg.getByRole('status')).toContainText('Aucun café à portée');
+  await expect(dlg.locator('[data-qs-found] a')).toBeVisible();
+  expect(await dlg.evaluate((d) => [document.documentElement.scrollWidth - innerWidth, d.scrollWidth - d.clientWidth])).toEqual([0, 0]);
 });
 
 // Pont natif : un faux window.Capacitor note les appels ; exposeFunction survit aux changements de page.

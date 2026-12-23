@@ -1,4 +1,8 @@
 // JSON-LD construit uniquement à partir de NOS données visibles. Jamais d'aggregateRating, de review ni de donnée Google.
+import { attrLabel } from './explore-filters';
+import { factLine } from './linking';
+import { splitCafeName } from './names';
+
 const SITE = 'https://wheres.coffee';
 const abs = (path: string) => new URL(path, SITE).href;
 const PUBLISHER = { '@type': 'Organization', name: "Where's Coffee?", url: SITE, logo: abs('/brand/icon-512.png') };
@@ -34,7 +38,7 @@ export function jsonLdArticle(guide: { title: string; description: string; path:
 export interface CafeLd {
   name: string; path: string; address: string; postalCode: string | null; cityName: string;
   lat: number; lon: number; website: string | null; phone: string | null; instagram: string | null; facebook: string | null;
-  specialties: string[]; priceNote: string | null; editorialFr: string | null; status: string;
+  tags: string[]; menu?: { source_url: string } | null; priceNote: string | null; editorialFr: string | null; status: string;
   hours: { weekday: number; opens: string; closes: string }[];
   image?: string | null;
   /** Maillage : quartier (facultatif) puis ville, et le guide de la ville dont la fiche fait partie. */
@@ -50,10 +54,12 @@ export function jsonLdItemList(name: string, path: string, items: { name: string
   };
 }
 
+const AMENITIES = ['terrasse', 'teletravail', 'chiens'];
+
 export function jsonLdCafe(c: CafeLd) {
   const city = c.guide ? { '@type': 'City', name: c.cityName, url: abs(c.guide.path) } : { '@type': 'City', name: c.cityName };
   return clean({
-    '@context': 'https://schema.org', '@type': 'CafeOrCoffeeShop',
+    '@context': 'https://schema.org', '@type': 'CafeOrCoffeeShop', '@id': `${abs(c.path)}#cafe`,
     name: c.name, url: abs(c.path), description: c.editorialFr,
     containedInPlace: c.quartier ? { '@type': 'Place', name: `${c.quartier}, ${c.cityName}`, containedInPlace: city } : city,
     // isPartOf vit sur la page (CreativeWork), pas sur le lieu : la fiche fait partie du guide de la ville.
@@ -62,10 +68,29 @@ export function jsonLdCafe(c: CafeLd) {
     geo: { '@type': 'GeoCoordinates', latitude: c.lat, longitude: c.lon },
     telephone: c.phone, priceRange: c.priceNote,
     sameAs: [c.website, c.instagram, c.facebook].filter(Boolean),
-    servesCuisine: c.specialties,
+    // Équipements : les attributs affichés sur la fiche, avec le même libellé. La carte : le lien « Voir la carte complète ».
+    amenityFeature: c.tags.filter((t) => AMENITIES.includes(t)).map((t) => ({ '@type': 'LocationFeatureSpecification', name: attrLabel(t), value: true })),
+    hasMenu: c.menu?.source_url,
     image: c.image ? abs(c.image) : null,
     openingHoursSpecification: c.hours.map((h) => ({ '@type': 'OpeningHoursSpecification', dayOfWeek: `https://schema.org/${DAYS[h.weekday]}`, opens: h.opens, closes: h.closes })),
     // Fermeture : on ne publie pas d'horaires trompeurs.
     ...(c.status === 'closed' ? { openingHoursSpecification: undefined } : {}),
   });
+}
+
+/** <title> d'une fiche, sous 60 caractères hors « · Where's Coffee? » : l'antenne sans parenthèses, et « café » quand le libellé long dépasse. */
+export function cafeTitle(name: string, tags: string[], cityName: string): string {
+  const { main, branch } = splitCafeName(name);
+  const kind = tags.includes('specialty') ? 'coffee shop' : tags.includes('torrefaction') ? 'torréfacteur' : 'café';
+  const title = (k: string) => `${main}${branch ? `, ${branch}` : ''} : ${k} à ${cityName}`;
+  return title(kind).length < 60 ? title(kind) : title('café');
+}
+
+/** Meta description d'une fiche : nom, premier attribut, quartier (sinon ville), adresse, première phrase de la rédaction. Coupée au dernier espace avant 155 caractères. */
+export function cafeDescription(c: { name: string; tags: string[]; quartier: string | null; address: string; editorialFr: string | null; specialties: string[] }, cityName: string): string {
+  const where = c.quartier ? `dans le quartier ${c.quartier}` : `à ${cityName}`;
+  const text = `${c.name} : ${c.tags[0] ? attrLabel(c.tags[0]).toLocaleLowerCase('fr') : 'café'} ${where}, ${c.address}. ${c.editorialFr ? factLine(c) : ''}`.trim();
+  if (text.length <= 155) return text;
+  const cut = text.slice(0, text.lastIndexOf(' ', 154)).replace(/[\s,;:]+$/, '');
+  return /[.!?]$/.test(cut) ? cut : `${cut}…`;
 }

@@ -22,7 +22,7 @@ Astro.response.headers.set('cache-control', 'public, s-maxage=60');
 // Un membre bloqué par le visiteur : ses avis restent cachés ici aussi (réponse private, no-store pour un connecté).
 const viewer = Astro.locals.user;
 const blocked = viewer ? (await listBlocked(db, viewer.id)).some((b) => b.id === p.userId) : false;
-const [rank, evaluation, reviews, cities, crowns] = await Promise.all([rankOf(db, p.userId), evaluateBadges(db, p.userId), blocked ? [] : memberReviews(db, p.userId, 20), listCities(db), crownsOf(db, p.userId)]);
+const [rank, evaluation, reviews, cities, crowns] = await Promise.all([rankOf(db, p.userId), evaluateBadges(db, p.userId, new Date(), { award: false }), blocked ? [] : memberReviews(db, p.userId, 20), listCities(db), crownsOf(db, p.userId)]);
 const held = new Set(p.badges);
 const confirmed = p.stamps.filter((s) => s.confirmed);
 const visas = cities

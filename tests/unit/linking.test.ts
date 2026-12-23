@@ -55,8 +55,13 @@ describe('graphe', () => {
     expect(g.countries[0].cities[0].path).toBe('/fr/belgique/liege/');
     const city = g.cities[0];
     expect(city.cafes).toHaveLength(4);
-    expect(city.envies.map((e) => [e.slug, e.path, e.cafes.length])).toEqual([['brunch', '/fr/belgique/liege/#brunch', 3]]);
-    expect(city.quartiers.map((q) => [q.name, q.cafes.length])).toEqual([['Centre', 3], ['Outremeuse', 1]]);
+    expect(city.envies.map((e) => [e.slug, e.path, e.cafes.length])).toEqual([['brunch', '/fr/belgique/liege/cafes/brunch/', 3]]);
+    expect(city.quartiers.map((q) => [q.name, q.path, q.cafes.length])).toEqual([['Centre', '/fr/belgique/liege/quartier/centre/', 3], ['Outremeuse', undefined, 1]]);
+    // Pages thématiques et quartier : seulement celles qui atteignent 3 cafés (la gare liste les plus proches).
+    expect(city.pages.map((p) => [p.path, p.cafes.length])).toEqual([
+      ['/fr/belgique/liege/cafes/brunch/', 3], ['/fr/belgique/liege/cafes/gare-guillemins/', 4], ['/fr/belgique/liege/quartier/centre/', 3],
+    ]);
+    expect(ids).toContain('"url":"https://wheres.coffee/fr/belgique/liege/quartier/centre/"');
     expect(g.cafes.find((c) => c.id === 'a')!.path).toBe('/fr/belgique/liege/cafe-a/');
   });
 
