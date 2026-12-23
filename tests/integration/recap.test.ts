@@ -1,6 +1,6 @@
 import { env } from 'cloudflare:workers';
 import { beforeAll, describe, expect, it, vi } from 'vitest';
-import { eq } from 'drizzle-orm';
+import { and, eq, inArray, isNotNull } from 'drizzle-orm';
 import type { Db } from '../../src/db/client';
 import * as s from '../../src/db/schema';
 import { exportAccount } from '../../src/domain/account';
@@ -19,9 +19,16 @@ const run = (month: string) => sendMonthlyRecaps(db, SECRET, SITE, first(month))
 
 // En test comme en dev, sendMail écrit le mail (version texte) en console au lieu de l'envoyer.
 const mails: { to: string; subject: string; text: string }[] = [];
+// Pannes d'envoi simulées : une entrée par mail tenté, dans l'ordre (null = le mail part).
+const sendErrors: (Error | null)[] = [];
+let attempts = 0;
 vi.spyOn(console, 'info').mockImplementation((msg: string) => {
   const m = /^\[mail:dev\] à (\S+) — (.*)\n([\s\S]*)$/.exec(String(msg));
-  if (m) mails.push({ to: m[1], subject: m[2], text: m[3] });
+  if (!m) return;
+  attempts++;
+  const err = sendErrors.shift();
+  if (err) throw err;
+  mails.push({ to: m[1], subject: m[2], text: m[3] });
 });
 const sentTo = (id: string) => mails.filter((m) => m.to === `${id}@example.com`);
 
@@ -39,7 +46,7 @@ beforeAll(async () => {
   await db.update(s.cafes).set({ guidePublishedAt: new Date('2026-12-15T09:00:00Z') }).where(eq(s.cafes.id, 'k12')); // « Nouveau ! »
 });
 
-// Chaque test rejoue le job plusieurs fois (une quinzaine de requêtes D1 par membre) : délai large pour une machine chargée.
+// Chaque test rejoue le job plusieurs fois (7 requêtes D1 par membre) : délai large pour une machine chargée.
 describe('récap du mois par e-mail', { timeout: 30_000 }, () => {
   it('inscrit avec visites : un mail aux chiffres réels du mois, et rien si on relance le job', async () => {
     await member('ana');
@@ -111,6 +118,58 @@ describe('récap du mois par e-mail', { timeout: 30_000 }, () => {
     await visit('dan', 'k2', '2027-01-10');
     await run('2027-02');
     expect(sentTo('dan')).toHaveLength(1); // plus aucun mail après la désinscription
+  });
+
+  // Trois inscrits avec une visite le mois d'avant, une fois servis les membres des tests précédents.
+  const trio = async (prefix: string, month: string, visitedOn: string) => {
+    await run(month);
+    const ids = ['a', 'b', 'c'].map((x) => prefix + x);
+    for (const id of ids) { await member(id); await visit(id, 'k1', visitedOn); }
+    attempts = 0;
+    return ids;
+  };
+  const served = async (ids: string[]) => (await db.select({ id: s.user.id }).from(s.user).where(and(inArray(s.user.id, ids), isNotNull(s.user.emailRecapSentAt)))).length;
+
+  it('quota atteint au 2e membre : le passage rend la main, les membres restants sont servis au passage suivant', async () => {
+    const ids = await trio('quota-', '2027-08', '2027-07-05');
+    const errors = vi.spyOn(console, 'error').mockImplementation(() => {});
+    sendErrors.push(null, Object.assign(new Error('Daily limit exceeded'), { code: 'E_DAILY_LIMIT_EXCEEDED' }));
+
+    expect(await run('2027-08')).toBe(1);
+    expect(attempts).toBe(2); // aucun envoi tenté après le refus : le quota des mails de connexion n'est pas entamé davantage
+    expect(await served(ids)).toBe(1); // le membre refusé et le suivant restent à servir
+    expect(errors.mock.calls.map(([line]) => JSON.parse(line))).toMatchObject([{ message: 'recap: envoi raté', code: 'E_DAILY_LIMIT_EXCEEDED' }]);
+    errors.mockRestore();
+
+    expect(await run('2027-08')).toBe(2); // relance : les deux restants, pas de doublon pour le premier
+    expect(await run('2027-08')).toBe(0);
+    expect(ids.map((id) => sentTo(id).length)).toEqual([1, 1, 1]);
+  });
+
+  it('erreur D1 sur un membre : le lot continue et ce membre est repris ; envoi à l’issue inconnue : pas de second essai', async () => {
+    const ids = await trio('panne-', '2027-09', '2027-08-05');
+    const errors = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const update = vi.spyOn(db, 'update').mockImplementationOnce(() => { throw new Error('D1_ERROR: boom'); }); // 1er membre : son marquage échoue
+    sendErrors.push(new Error('fetch failed')); // 2e membre : erreur sans code, le mail est peut-être parti
+
+    expect(await run('2027-09')).toBe(1); // le 3e reçoit son mail malgré les deux pannes
+    expect(await served(ids)).toBe(2);
+    expect(errors.mock.calls.map(([line]) => JSON.parse(line).message)).toEqual(['recap: membre ignoré', 'recap: envoi raté']);
+    errors.mockRestore();
+    update.mockRestore();
+
+    expect(await run('2027-09')).toBe(1); // relance : seul le membre en erreur D1 est repris
+    expect(await run('2027-09')).toBe(0);
+    expect(ids.map((id) => sentTo(id).length).sort()).toEqual([0, 1, 1]);
+  });
+
+  it('budget D1 d’un passage : le guide est lu une fois pour le lot, 7 requêtes par membre', async () => {
+    await trio('lot-', '2027-10', '2027-09-05');
+    const prepare = vi.spyOn(env.DB, 'prepare');
+    expect(await run('2027-10')).toBe(3);
+    // 8 pour le passage (membres, villes, nouveautés, 5 lectures du guide) + 7 par membre : RECAP_BATCH doit rester sous 1 000 au total.
+    expect(prepare.mock.calls.length).toBe(8 + 3 * 7);
+    prepare.mockRestore();
   });
 
   it('gabarit : désinscription dans le pied et dans les en-têtes, texte échappé', () => {
