@@ -2,7 +2,7 @@
 
 ## Ce que c'est
 
-Une « coque » : une app presque vide qui ouvre https://wheres.coffee/fr/ en plein écran. **Le site est l'app.** La coque n'apporte que ce qu'un site ne peut pas faire seul : l'icône sur l'écran d'accueil, les raccourcis d'icône (Scanner, Passeport, Carte), les vibrations, le partage natif, le rappel du week-end, et une page « Pas de réseau » quand il n'y a pas de connexion.
+Une « coque » : une app presque vide qui ouvre https://wheres.coffee/fr/ en plein écran. **Le site est l'app.** La coque n'apporte que ce qu'un site ne peut pas faire seul : l'icône sur l'écran d'accueil, les raccourcis d'icône (Scanner, Passeport, Carte), les vibrations, le partage natif, le rappel du week-end, sur iPhone la notification « Arrête-toi pour un café » et le widget du café le plus proche (`ios/App/Widget/`), et une page « Pas de réseau » quand il n'y a pas de connexion.
 
 Elle est faite avec Capacitor 9. Rien ne se compile sur ce Mac (ni Xcode ni Android Studio) : c'est GitHub qui fabrique les apps (`.github/workflows/mobile.yml`).
 

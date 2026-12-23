@@ -161,6 +161,7 @@ jobs:
             -destination 'generic/platform=iOS Simulator' \
             -derivedDataPath "$RUNNER_TEMP/dd" \
             CODE_SIGNING_ALLOWED=NO build
+          test -d "$RUNNER_TEMP/dd/Build/Products/Debug-iphonesimulator/App.app/PlugIns/CafeWidget.appex"
           ditto -c -k --keepParent "$RUNNER_TEMP/dd/Build/Products/Debug-iphonesimulator/App.app" "$RUNNER_TEMP/wheres-coffee-simulateur.zip"
       - uses: actions/upload-artifact@v7
         with:
@@ -196,7 +197,11 @@ jobs:
           APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
         run: |
           KEY="$RUNNER_TEMP/AuthKey_$ASC_KEY_ID.p8"
-          printf '%s\n' "$ASC_KEY_P8" > "$KEY"
+          # La clé collée dans GitHub perd parfois ses retours à la ligne ou en prend de Windows : on la remet en forme.
+          { echo '-----BEGIN PRIVATE KEY-----'
+            printf '%s' "$ASC_KEY_P8" | sed 's/-----[A-Z ]*-----//g' | tr -cd 'A-Za-z0-9+/=' | fold -w 64; echo
+            echo '-----END PRIVATE KEY-----'; } > "$KEY"
+          openssl pkey -in "$KEY" -noout || { echo "::error::Le secret ASC_KEY_P8 n'est pas une clé .p8 complète : recolle tout le fichier."; exit 1; }
           # Signature automatique : la clé App Store Connect crée certificat et profil, rien à stocker ici.
           AUTH=(-allowProvisioningUpdates -authenticationKeyPath "$KEY" -authenticationKeyID "$ASC_KEY_ID" -authenticationKeyIssuerID "$ASC_ISSUER_ID")
           # TestFlight refuse deux builds avec le même numéro : on prend le numéro du run.

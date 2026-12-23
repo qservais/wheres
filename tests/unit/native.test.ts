@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { WEEKEND_REMINDER, deepLinkPath, haptic, hapticFor, initNative, setWeekendReminder, weekendReminderOn } from '../../src/scripts/native';
+import { WEEKEND_REMINDER, deepLinkPath, haptic, hapticFor, initNative, nearbyOn, setNearby, setWeekendReminder, weekendReminderOn } from '../../src/scripts/native';
 
 // Faux Capacitor : chaque appel de plugin est noté « Plugin.méthode », avec son premier argument.
 type Call = [string, unknown?];
@@ -15,7 +15,7 @@ function fakeCapacitor(overrides: Record<string, Record<string, (a?: any, b?: an
     SplashScreen: rec('SplashScreen', ['hide']),
     App: rec('App', ['addListener', 'exitApp']),
     Share: rec('Share', ['share']),
-    LocalNotifications: rec('LocalNotifications', ['requestPermissions', 'schedule', 'cancel']),
+    LocalNotifications: rec('LocalNotifications', ['requestPermissions', 'schedule', 'cancel', 'addListener']),
   } });
   return calls;
 }
@@ -31,7 +31,7 @@ function fakePage(app?: 'ios' | 'android', sw?: { checked: boolean; addEventList
   vi.stubGlobal('document', {
     documentElement: { dataset: app ? { app } : {} },
     addEventListener: (t: string, f: (e: any) => void) => { on[t] = f; },
-    querySelector: (s: string) => (s === '[data-weekend-reminder]' ? sw ?? null : s === '[data-weekend-msg]' ? msg : null),
+    querySelector: (s: string) => (s === '[data-weekend-reminder]' ? sw ?? null : s === '[data-weekend-reminder-msg]' ? msg : null),
     querySelectorAll: (s: string) => (s === '[data-going]' ? going : []),
   });
   vi.stubGlobal('addEventListener', (t: string, f: (e: any) => void) => { on[t] = f; }); // écouteurs de fenêtre : pagereveal, pageshow
@@ -119,6 +119,61 @@ describe('rappel du week-end', () => {
     fakeCapacitor({ LocalNotifications: { requestPermissions: () => Promise.resolve({ display: 'granted' }), schedule: () => Promise.reject(new Error('x')) } });
     expect(await setWeekendReminder(true)).toBe(false);
     expect(weekendReminderOn()).toBe(false);
+  });
+});
+
+describe('arrête-toi pour un café', () => {
+  /** Coque iPhone : le plugin Nearby en plus, `on` = ce que répond arm(). */
+  const withNearby = (on: boolean) => {
+    const calls = fakeCapacitor();
+    (globalThis as any).Capacitor.Plugins.Nearby = {
+      arm: (a: unknown) => { calls.push(['Nearby.arm', a]); return Promise.resolve({ on }); },
+      disarm: () => { calls.push(['Nearby.disarm']); return Promise.resolve(); },
+    };
+    return calls;
+  };
+  const armed = (calls: Call[]) => calls.filter(([n]) => n.startsWith('Nearby.'));
+
+  it('activé puis coupé : armé avec demande au système, retenu, puis oublié', async () => {
+    fakeStorage();
+    const calls = withNearby(true);
+    expect(nearbyOn()).toBe(false);
+    expect(await setNearby(true)).toBe(true);
+    expect(nearbyOn()).toBe(true);
+    expect(await setNearby(false)).toBe(false);
+    expect(nearbyOn()).toBe(false);
+    expect(calls).toEqual([['Nearby.arm', { ask: true }], ['Nearby.disarm']]);
+  });
+  it('refus du système, ou coque sans le plugin (Android) : reste coupé', async () => {
+    fakeStorage();
+    withNearby(false);
+    expect(await setNearby(true)).toBe(false);
+    fakeCapacitor();
+    expect(await setNearby(true)).toBe(false);
+    expect(nearbyOn()).toBe(false);
+  });
+  it('réarmé en silence une fois par jour, jamais s’il est coupé', async () => {
+    fakeStorage();
+    const calls = withNearby(true);
+    fakePage('ios');
+    initNative();
+    expect(armed(calls)).toEqual([]);
+    localStorage.setItem('wc:app:nearby', String(Date.now() - 2 * 864e5));
+    initNative();
+    await Promise.resolve();
+    initNative();
+    expect(armed(calls)).toEqual([['Nearby.arm', { ask: false }]]);
+  });
+  it('notification touchée : ouvre la fiche du café, ignore toute autre adresse', () => {
+    let tap: (e: any) => void = () => {};
+    fakeCapacitor({ LocalNotifications: { addListener: (_, f) => { tap = f; } } });
+    fakePage('ios');
+    initNative();
+    tap({ notification: { id: 1001 } }); // le rappel du week-end n'a pas d'adresse
+    tap({ notification: { extra: { url: 'https://evil.invalid/' } } });
+    expect(location.href).toBe('');
+    tap({ notification: { extra: { url: 'https://wheres.coffee/fr/belgique/liege/mapa/' } } });
+    expect(location.href).toBe('/fr/belgique/liege/mapa/');
   });
 });
 

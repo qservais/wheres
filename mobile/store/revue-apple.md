@@ -17,27 +17,27 @@ Demo account: DEMO_EMAIL, code DEMO_CODE. Open the "Moi" tab, tap "Se connecter"
 You can also use any address of your own: the account is created on first sign-in.
 
 ACCOUNT DELETION
-"Moi" tab > gear icon "Paramètres" > "Données & compte" > "Supprimer mon compte" > tick the box > "Supprimer définitivement". The account and its data (visits, photos, notes, reviews, points) are deleted immediately. If the last sign-in is over 24 hours old, a new code is asked first. "Exporter mes données" on the same screen downloads a JSON copy.
+"Moi" tab > gear icon "Paramètres" > "Données & compte" > "Supprimer mon compte" > tick the box > "Supprimer définitivement". The account and all its data are deleted immediately. If the last sign-in is over 24 hours old, a new code is asked first.
 
 NATIVE FEATURES
-- Haptic feedback when a visit is stamped, a sticker is revealed, a café is liked, and on tab changes.
+- Haptic feedback on stamps, stickers, likes and tab changes.
 - Home screen quick actions: Scanner, Passeport, Carte.
 - Optional weekly local notification (weekend reminder), off by default, switched on in Moi > Paramètres. No push notifications.
-- Offline screen with a retry button.
-- Share sheet, universal links, status bar and splash screen in the brand colours.
+- "Arrête-toi pour un café" (same screen, off by default): local notification within 150 m of a listed café. iOS monitors the regions (UNLocationNotificationTrigger, "While Using"); no background location mode.
+- Widget (home and lock screen): nearest café, computed on the device; a tap opens it.
+- Offline screen with retry, share sheet, universal links.
 
 PERMISSIONS
-- Camera: to scan the QR code displayed at a café's counter ("Scanner un café") and to attach an optional photo to a visit. Frames are decoded on the device.
-- Location (when in use): asked only when the user taps "Autour de moi" or "Me recentrer" (sorting and centring happen on the device), taps "Je suis sur place" in the scanner, or agrees to confirm a visit. In the last two cases the position is sent once to our server, compared with the cafés' coordinates (150 m radius) and discarded. Only "confirmed" or "declared" is stored.
-- Photo library: to pick the optional visit photo.
-- Notifications: only for the optional weekend reminder.
+- Camera: to scan the QR code at a café's counter (decoded on the device) and to attach an optional photo to a visit; the photo library is the other way to pick it.
+- Location (when in use): asked only on a user action. "Autour de moi", "Me recentrer", "Arrête-toi pour un café" and the widget work on the device. "Je suis sur place" and visit confirmation send the position once to our server, which compares it with the cafés (150 m) and discards it. Only "confirmed" or "declared" is stored.
+- Notifications: only the two optional ones above.
 To test without being in Liège: open any café page and tap "J'y suis allé". The visit is saved as "notée" (unconfirmed) and appears in the passport.
 
 WOFFEES (POINTS) AND THE "BOUTIQUE" SCREEN
 Woffees are loyalty points with no monetary value. They cannot be bought, sold, transferred or cashed out: the product has no payment of any kind. They are earned only through activity (visits, badges, first reviews). In "Boutique" they are exchanged for cosmetic passport stickers, or for partner café offers redeemed in person at the counter with a one-time code. Nothing is sold, so there is no in-app purchase.
 
 USER-GENERATED CONTENT
-Members can post short text reviews (280 characters, no photos), only after a visit confirmed on site. Every review has a "Signaler" (report) button; a review reported by a signed-in member is hidden immediately until we examine it, within 24 hours. Every review also has "Bloquer ce membre" (block): the member's reviews disappear for the user at once and we are notified. Blocked members can be unblocked in "Moi" > "Paramètres". Abusive accounts are removed; our terms state zero tolerance for objectionable content. Contact: contact@wheres.coffee.
+Members can post short text reviews (280 characters, no photos), only after a visit confirmed on site. Every review has a "Signaler" (report) button; a review reported by a signed-in member is hidden immediately until we examine it, within 24 hours. Every review also has "Bloquer ce membre" (block): the member's reviews disappear for the user at once and we are notified. Abusive accounts are removed; our terms state zero tolerance for objectionable content. Contact: contact@wheres.coffee.
 
 FRIENDS
 Optional and mutual: a request goes to an exact username or from a public profile, and must be accepted. No member search, no messaging. Friends see the cafés where the other has a confirmed stamp (week only, never day, time or live position) and a monthly ranking. It can be hidden in settings.
