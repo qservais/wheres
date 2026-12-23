@@ -225,7 +225,8 @@ export function mount(host: Element, opts: { mode: IntroMode; assets: IntroAsset
   document.addEventListener('keydown', onKey);
   document.addEventListener('visibilitychange', onHidden);
   addEventListener('pagehide', onLeave);
-  addEventListener('scroll', onScroll, { passive: true });
+  // App : la webview peut défiler seule en se calant au lancement ; le doigt, lui, passe par touchmove.
+  if (!document.documentElement.dataset.app) addEventListener('scroll', onScroll, { passive: true });
   apply(0);
   if (opts.autoplay !== false) {
     raf = requestAnimationFrame(tick);

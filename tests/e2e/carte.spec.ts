@@ -191,7 +191,6 @@ test.describe('ma position', () => {
     await page.getByRole('button', { name: 'Autour de moi' }).click();
     await expect(page.locator('[data-hint]')).toContainText('Le plus proche');
     await page.waitForTimeout(1800); // fin du cadrage et du défilement du ruban
-    await page.waitForFunction(() => !(window as unknown as { __carte: import('maplibre-gl').Map }).__carte.isMoving()); // machine lente : le cadrage peut durer plus
     const zone = await page.evaluate(() => ({ top: document.querySelector('.near')!.getBoundingClientRect().bottom, bottom: document.querySelector('[data-ribbon]')!.getBoundingClientRect().top }));
     const dot = (await me.boundingBox())!;
     const cafe = await page.evaluate(() => {
@@ -203,6 +202,26 @@ test.describe('ma position', () => {
       expect(p.y).toBeGreaterThan(zone.top); expect(p.y).toBeLessThan(zone.bottom);
     }
     expect(page.url()).not.toMatch(/50\.6|5\.5/);
+  });
+  test('ruban qui avance par à-coups (appareil lent) : « Toi » reste cadré, puis un glissement du doigt choisit de nouveau un café', async ({ page }) => {
+    await page.addInitScript(() => {
+      Element.prototype.scrollIntoView = function (this: HTMLElement) {
+        const r = this.closest<HTMLElement>('[data-ribbon]')!, from = r.scrollLeft, to = this.offsetLeft - (r.clientWidth - this.offsetWidth) / 2, t0 = performance.now();
+        r.style.scrollSnapType = 'none';
+        const step = () => { const k = Math.min(1, (performance.now() - t0) / 2400); r.scrollLeft = from + (to - from) * k; if (k < 1) setTimeout(step, 200); };
+        step();
+      };
+    });
+    await ready(page);
+    await page.getByRole('button', { name: 'Autour de moi' }).click();
+    await expect(page.locator('[data-hint]')).toContainText('Le plus proche');
+    const picked = page.locator('[data-ribbon] li:has([aria-current="true"])');
+    const near = await picked.getAttribute('data-id');
+    await page.waitForTimeout(3800);
+    expect(await picked.getAttribute('data-id')).toBe(near);
+    expect((await page.getByRole('img', { name: 'Ta position' }).boundingBox())!.x).toBeGreaterThan(0);
+    await page.locator('[data-ribbon]').evaluate((r) => { r.dispatchEvent(new PointerEvent('pointerdown')); r.scrollLeft += r.scrollLeft > 600 ? -600 : 600; });
+    await expect.poll(() => picked.getAttribute('data-id')).not.toBe(near);
   });
 });
 

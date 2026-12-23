@@ -5,6 +5,7 @@
 // Une seule animation, courte, pour tous : le grain tamponne le carnet (« return »). La longue (« first ») ne se rejoue que par l'adresse.
 // Première visite : l'accueil attend sous un voile Crema que l'intro soit prête (2 s au plus), pour qu'elle joue même si ses images
 // arrivent lentement, sans jamais surgir par-dessus une page déjà affichée. Quelqu'un qui l'a déjà vue n'attend jamais : pas de voile, 120 ms de budget.
+// App : c'est l'écran d'ouverture. Elle joue à chaque lancement (sessionStorage y dure autant que l'app), sous le même voile que la première visite.
 import type { Lang } from '../lib/i18n';
 import type { IntroAssets, IntroLabels } from '../scripts/intro';
 
@@ -53,11 +54,11 @@ const required = {
       (function () {
         try {
           var forced = preview === 'first' || preview === 'return' || preview === 'special' ? preview : null;
-          var mode = null, fresh = false; // fresh : première visite de ce navigateur
+          var mode = null, fresh = false, app = !!document.documentElement.dataset.app; // fresh : première visite de ce navigateur
           if (forced) mode = forced;
           else {
             if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-            if (document.prerendering || document.hidden) return; // page préchargée = navigation interne
+            if (document.prerendering || (document.hidden && !app)) return; // page préchargée = navigation interne
             var nav = performance.getEntriesByType('navigation')[0];
             if (!nav || nav.type !== 'navigate' || nav.activationStart > 0) return; // refresh, précédent/suivant
             if (location.hash) return;
@@ -68,21 +69,21 @@ const required = {
             ss.setItem('wc:intro:v1:probe', '1'); ss.removeItem('wc:intro:v1:probe'); // stockage bloqué : on saute
             if (ss.getItem('wc:intro:v1:session')) return; // jamais deux fois dans la même session
             var auth = Number(ls.getItem('wc:intro:v1:auth')) || 0;
-            if (Date.now() - auth < 15 * 60 * 1000) return; // retour d'un lien de connexion
+            if (!app && Date.now() - auth < 15 * 60 * 1000) return; // retour d'un lien de connexion
             var last = Number(ls.getItem('wc:intro:v1:last-shown')) || 0;
             fresh = !ls.getItem('wc:intro:v1:seen');
-            if (!fresh && Date.now() - last < 24 * 3600 * 1000) return;
+            if (!app && !fresh && Date.now() - last < 24 * 3600 * 1000) return;
             mode = 'return';
             if (fresh) labels.back = labels.tagline; // « On repart » ne se dit qu'à quelqu'un qui revient
           }
-          var g = { mode: mode, labels: labels, assets: assets, preview: !!forced, touched: false };
+          var g = { mode: mode, labels: labels, assets: assets, preview: !!forced, app: app, touched: false };
           var touch = function () { g.touched = true; };
-          var evs = ['pointerdown', 'keydown', 'wheel', 'touchstart', 'scroll'];
+          var evs = app ? ['pointerdown'] : ['pointerdown', 'keydown', 'wheel', 'touchstart', 'scroll']; // la webview peut défiler toute seule en se calant au lancement
           evs.forEach(function (e) { addEventListener(e, touch, { capture: true, passive: true }); });
           g.off = function () { evs.forEach(function (e) { removeEventListener(e, touch, { capture: true }); }); };
           var list = mode === 'return' ? required.return : required.first;
-          list.forEach(function (u) { var l = document.createElement('link'); l.rel = 'preload'; l.as = 'image'; l.href = u; l.setAttribute('fetchpriority', fresh ? 'high' : 'low'); document.head.appendChild(l); });
-          if (fresh) {
+          list.forEach(function (u) { var l = document.createElement('link'); l.rel = 'preload'; l.as = 'image'; l.href = u; l.setAttribute('fetchpriority', fresh || app ? 'high' : 'low'); document.head.appendChild(l); });
+          if ((fresh || app) && !forced) {
             // Voile : un simple aplat Crema sous l'intro (z-index 100). Il tombe de lui-même à l'échéance, même si le script de l'intro n'arrive jamais.
             var veil = document.createElement('div');
             veil.setAttribute('data-intro-veil', '');
@@ -100,7 +101,7 @@ const required = {
       import { assetsFor, mount, type IntroAssets, type IntroLabels, type IntroMode } from '../scripts/intro';
       import css from '../styles/intro.css?inline';
 
-      type Guard = { mode: IntroMode; labels: IntroLabels; assets: IntroAssets; preview: boolean; touched: boolean; off?: () => void; deadline?: number; late?: boolean; uncover?: () => void };
+      type Guard = { mode: IntroMode; labels: IntroLabels; assets: IntroAssets; preview: boolean; app: boolean; touched: boolean; off?: () => void; deadline?: number; late?: boolean; uncover?: () => void };
       const g = (window as unknown as { __wcIntro?: Guard }).__wcIntro;
       const BUDGET_MS = 120; // sans voile (retour, rejeu) : ressources décodées dans ce délai, sinon pas d'intro (pas d'apparition tardive)
 
@@ -113,7 +114,7 @@ const required = {
         ]);
         g.off?.();
         if (!ok || g.late) return;
-        if (!g.preview && (g.touched || document.hidden || document.querySelector('dialog[open]'))) return;
+        if (!g.preview && (g.touched || (document.hidden && !g.app) || document.querySelector('dialog[open]'))) return;
         if (!g.preview) {
           // Marqué seulement quand l'intro s'affiche vraiment (même si elle est passée).
           try {
