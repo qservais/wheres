@@ -20,3 +20,19 @@ export function corePoints<T extends LatLon>(points: T[], q = 0.8): T[] {
   return points.filter((_, i) => d[i] <= max);
 }
 
+/** Ordre de visite court : depuis chaque point, toujours le plus proche ensuite ; on garde le départ qui donne le trajet le plus court. */
+// shortcut: plus proche voisin, à vol d'oiseau ; un vrai itinéraire piéton demanderait un service externe.
+export function walkOrder<T extends LatLon>(points: T[]): { point: T; m: number }[] {
+  const from = (start: T) => {
+    const left = new Set(points), out = [{ point: start, m: 0 }];
+    for (left.delete(start); left.size;) {
+      const here = out.at(-1)!.point;
+      const next = [...left].map((point) => ({ point, m: haversineMeters(here, point) })).reduce((a, b) => (b.m < a.m ? b : a));
+      left.delete(next.point);
+      out.push(next);
+    }
+    return out;
+  };
+  const length = (t: { m: number }[]) => t.reduce((s, x) => s + x.m, 0);
+  return points.map(from).sort((a, b) => length(a) - length(b))[0] ?? [];
+}

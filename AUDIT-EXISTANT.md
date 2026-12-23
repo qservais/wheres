@@ -31,6 +31,12 @@ Explorer, carte, fiches, galeries, scanner, passeport, journal, planche, portefe
 | 12 | Deux villes de pays différents pouvaient partager le même nom d'URL et mélanger les progressions | Lu | unicité en base, migration `0018_cities_slug.sql` |
 | 13 | La configuration annonçait l'allemand et oubliait l'espagnol | Lu | `src/lib/i18n.ts` : fr, nl, en, es ; seul le français est publié |
 | 14 | Aucune vérification automatique du site avant une fusion | Lu | `.github/workflows/web.yml` |
+| 15 | Dix cafés, dont trois publiés, n'existaient que dans la base en ligne : le dépôt ne pouvait pas reconstruire le guide | Reproduit | `migrations/seed/liege-osm-import.sql` |
+| 16 | L'icône d'un bouton s'écrasait à zéro quand la place manquait | Reproduit | `src/styles/tokens.css`, règle `.btn > .icon` |
+| 17 | À 320 px, un long bouton élargissait la boutique ou sortait de son cadre dans « Moi » | Reproduit | le libellé passe à la ligne sous 350 px |
+| 18 | Dates des passages trop claires dans « Moi » (contraste) | Mesuré avec axe | Tomate foncée, prévue pour le texte |
+| 19 | Champs du journal à 15 px sur tablette : l'iPad zoome à la saisie | Mesuré | 16 px partout |
+| 20 | Un membre sans nom ni pseudo voyait un profil sans titre | Reproduit | `src/pages/[lang]/profil.astro:39` |
 
 Rien n'a changé dans le barème, les règles d'attribution, les conditions des partenaires ni les données déjà acquises.
 
@@ -75,12 +81,28 @@ La carte est la seule au-dessus de 2,5 s : elle charge 290 Ko de MapLibre.
 
 Le journal fait deux requêtes de plus, mais lit 30 visites au lieu de toutes. Avec 412 visites fictives : 97 ms et 1 960 Ko avant, 27 ms et 253 Ko après.
 
+### Tenue à l'échelle
+
+Base jetable : 5 villes fictives de 200 cafés, un membre à 36 passages, serveur de développement local. Poids avant compression.
+
+| Page | 37 cafés | 1 000 cafés |
+|---|---|---|
+| Accueil | 33 ms, 144 Ko | 37 ms, 258 Ko |
+| Explorer | 22 ms, 170 Ko | 81 ms, 1 439 Ko |
+| Carte | 21 ms, 175 Ko | 58 ms, 1 897 Ko |
+| Ville | 27 ms, 303 Ko | 37 ms, 694 Ko |
+| Fiche café | 26 ms, 183 Ko | 39 ms, 183 Ko |
+| `api/cafes.json` | 15 ms, 29 Ko | 41 ms, 351 Ko |
+
+Aucune page n'échoue et la base suit. La limite est le poids d'Explorer et de la carte, qui envoient tous les cafés. Seuil proposé : passer à un chargement par ville vers 300 cafés, soit environ 500 Ko.
+
 **Pas mesuré :** un membre connecté sur le site en ligne, un vrai iPhone, l'INP et les lignes lues par requête.
 
 ## 5. Tests
 
 - Unitaires et intégration : 563, tous verts.
-- Navigateur : parcours détaillés en mode mobile et app (Chromium), dix écrans principaux dans le moteur de Safari, sur ordinateur, sur tablette et à 320 px.
+- Navigateur : parcours détaillés en mode mobile et app (Chromium), dix écrans principaux, connecté, dans le moteur de Safari, sur ordinateur, sur tablette et à 320 px.
+- Accessibilité : 14 écrans passés à axe (WCAG 2.2 AA) à 390 et 1 280 px ; un seul défaut trouvé, corrigé (n° 18).
 - Les comptes de test sont fabriqués sur place par `scripts/e2e-prepare.ts`. Sur GitHub, l'absence de ces comptes fait échouer la vérification au lieu de sauter les tests.
 - Absents : vraie WebView iOS et Android, affichage du cache public, restauration d'une sauvegarde.
 
@@ -100,7 +122,7 @@ Le journal fait deux requêtes de plus, mais lit 30 visites au lieu de toutes. A
 - Les limites par minute sont propres à chaque machine de Cloudflare : elles freinent un abus, elles ne le bloquent pas.
 - `npm audit` signale 10 alertes, dont 2 élevées, dans des outils tirés par Astro et drizzle-kit (`svgo`, `esbuild`). La correction automatique imposerait de revenir à d'anciennes versions : à reprendre avec leurs prochaines mises à jour.
 - La fiche café vérifie la présence de l'image de partage à chaque visite d'invité (`src/pages/[lang]/[pays]/[ville]/[cafe].astro:47`).
-- Explorer et la recherche trient en mémoire. C'est adapté à une ville ; à remesurer avant d'en ouvrir plusieurs.
+- Explorer et la carte envoient tous les cafés : voir le seuil proposé plus haut.
 
 ## 7. Mise en ligne de cette série
 
