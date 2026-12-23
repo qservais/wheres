@@ -11,6 +11,7 @@ final class LaunchIntro {
 
     private var window: UIWindow?
     private var leftAt: Date?
+    private var started = false
     private var rested = false
     private var pageReady = false
 
@@ -21,6 +22,10 @@ final class LaunchIntro {
             guard let self, let scene = note.object as? UIWindowScene else { return }
             if let leftAt, Date().timeIntervalSince(leftAt) < Self.pause { return }
             show(in: scene)
+        }
+        // L'app est à l'écran : jouée plus tôt, l'animation passerait pendant l'ouverture, sans être vue.
+        center.addObserver(forName: UIScene.didActivateNotification, object: nil, queue: .main) { [weak self] _ in
+            self?.play()
         }
         center.addObserver(forName: UIScene.didEnterBackgroundNotification, object: nil, queue: .main) { [weak self] _ in
             self?.leftAt = Date()
@@ -46,9 +51,16 @@ final class LaunchIntro {
         window.addGestureRecognizer(UITapGestureRecognizer(target: self, action: #selector(skip)))
         window.isHidden = false
         self.window = window
+        started = false
         rested = false
-        after(IntroLayer.rest, window) { $0.rested = true; if $0.pageReady { $0.leave() } }
         after(Self.patience, window) { $0.leave() }
+    }
+
+    private func play() {
+        guard let window, !started else { return }
+        started = true
+        (window.rootViewController as? IntroViewController)?.intro.play()
+        after(IntroLayer.rest, window) { $0.rested = true; if $0.pageReady { $0.leave() } }
     }
 
     @objc private func skip() {
@@ -105,22 +117,28 @@ final class IntroLayer: CALayer {
     private static let out = CAMediaTimingFunction(controlPoints: 0.2, 0.8, 0.2, 1)
 
     private let book = CALayer(), bean = CALayer(), seal = CALayer(), text = CALayer()
+    private let poses: [CGImage?]
 
     init(first: Bool, image: (String) -> CGImage?) {
+        poses = (0..<4).map { image("IntroBean\($0)") }
         super.init()
         backgroundColor = CGColor(srgbRed: 245 / 255, green: 237 / 255, blue: 218 / 255, alpha: 1) // Crema
         book.contents = image("IntroBook")
         seal.contents = image("IntroSeal")
         text.contents = image(first ? "IntroFirst" : "IntroBack")
-        let poses = (0..<4).map { image("IntroBean\($0)") }
         bean.contents = poses[2]
-        for part in [book, bean, seal, text] { addSublayer(part) }
+        for part in [book, bean, seal, text] {
+            part.opacity = 0 // papier nu, comme l'écran de lancement, jusqu'à play()
+            addSublayer(part)
+        }
+    }
 
-        play(book, 0, 0.31, ["transform.translation.x": [-39, 0], "transform.rotation.z": [-12, -5].map(Self.rad), "transform.scale": [0.8, 1], "opacity": [0, 1]])
-        play(bean, 0, 0.1, ["opacity": [0, 1]])
+    func play() {
+        move(book, 0, 0.31, ["transform.translation.x": [-39, 0], "transform.rotation.z": [-12, -5].map(Self.rad), "transform.scale": [0.8, 1], "opacity": [0, 1]])
+        move(bean, 0, 0.1, ["opacity": [0, 1]])
         // « Tamponné ! » apparaît au contact du tampon, pas avant.
-        play(seal, 0.315, 0.175, ["transform.scale": [1.9, 0.94, 1], "transform.rotation.z": [-18, -13, -13].map(Self.rad), "opacity": [0, 1, 1]], [0, 0.72, 1])
-        play(text, 0.25, 0.23, ["transform.translation.y": [12, 0], "opacity": [0, 1]])
+        move(seal, 0.315, 0.175, ["transform.scale": [1.9, 0.94, 1], "transform.rotation.z": [-18, -13, -13].map(Self.rad), "opacity": [0, 1, 1]], [0, 0.72, 1])
+        move(text, 0.25, 0.23, ["transform.translation.y": [12, 0], "opacity": [0, 1]])
         // Monte, descend, contact, petit rebond : une pose après l'autre, sans fondu.
         let stamp = CAKeyframeAnimation(keyPath: "contents")
         stamp.values = [0, 1, 2, 3, 2].map { poses[$0] as Any }
@@ -130,22 +148,26 @@ final class IntroLayer: CALayer {
         bean.add(stamp, forKey: "stamp")
     }
 
-    override init(layer: Any) { super.init(layer: layer) }
+    override init(layer: Any) {
+        poses = []
+        super.init(layer: layer)
+    }
+
     @available(*, unavailable) required init?(coder: NSCoder) { fatalError() }
 
     private static func rad(_ degrees: Double) -> Double { degrees * .pi / 180 }
 
-    private func play(_ layer: CALayer, _ start: TimeInterval, _ duration: TimeInterval, _ moves: [String: [Double]], _ times: [NSNumber]? = nil) {
+    private func move(_ layer: CALayer, _ start: TimeInterval, _ duration: TimeInterval, _ moves: [String: [Double]], _ times: [NSNumber]? = nil) {
         for (path, values) in moves {
-            let move = CAKeyframeAnimation(keyPath: path)
-            move.values = values
-            move.keyTimes = times
-            move.timingFunction = Self.out
-            move.beginTime = CACurrentMediaTime() + start
-            move.duration = duration
-            move.fillMode = .both
-            move.isRemovedOnCompletion = false
-            layer.add(move, forKey: path)
+            let change = CAKeyframeAnimation(keyPath: path)
+            change.values = values
+            change.keyTimes = times
+            change.timingFunction = Self.out
+            change.beginTime = CACurrentMediaTime() + start
+            change.duration = duration
+            change.fillMode = .both
+            change.isRemovedOnCompletion = false
+            layer.add(change, forKey: path)
         }
     }
 
