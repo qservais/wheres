@@ -73,7 +73,7 @@ test('photo : elle monte par un masque net, jamais en fondu, sans rien décaler 
   await expect(first).toHaveCSS('clip-path', 'inset(0px)');
   expect(await first.evaluate((i) => getComputedStyle(i).transitionProperty)).toContain('clip-path');
   const slow = await rows();
-  expect(slow[0].slice(0, 2)).toEqual(['', 'inset(100% 0px 0px)']); // cachée par le masque avant d'arriver
+  expect(slow[0].slice(0, 2)).toEqual(['', 'inset(calc(100% - 1px) 0px 0px)']); // cachée par le masque avant d'arriver, à 1px près (sinon Chrome ne la charge jamais)
   expect(new Set(slow.map((r) => r[2]))).toEqual(new Set(['1'])); // jamais de fondu
   expect(new Set(slow.map((r) => r[3])).size).toBe(1); // la boîte ne bouge pas
   // Deuxième passage, photo en cache : aucun masque, aucun mouvement.
