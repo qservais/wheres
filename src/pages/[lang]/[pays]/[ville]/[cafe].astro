@@ -18,7 +18,7 @@ import PhotoCredit from '../../../../components/PhotoCredit.astro';
 import Regulars from '../../../../components/Regulars.astro';
 import Reviews from '../../../../components/Reviews.astro';
 import { getDb } from '../../../../db/client';
-import { frTypo, getCafe, getCity, listPublishedCafes, photoUrl, served, tagLabel } from '../../../../domain/cafes';
+import { OG_SIZE, frTypo, getCafe, getCity, listPublishedCafes, ogKey, photoUrl, served, tagLabel } from '../../../../domain/cafes';
 import { cityProgress } from '../../../../domain/collection';
 import { groupsOf } from '../../../../domain/cafe-groups';
 import { visitedCafeIds } from '../../../../domain/cafes';
@@ -42,6 +42,8 @@ Astro.response.headers.set('Cache-Control', 'public, s-maxage=300');
 // Les lectures des composants de la fiche (actions, habitués, avis) et de l'en-tête partent maintenant, en même temps que celles de la page.
 const pre = cafeData(Astro.locals, cafe.id);
 pre.state(); pre.visits(); pre.regulars(); pre.reviews(); pre.claimed(); pre.friends();
+// Image de partage : la carte de la fiche (nom, quartier, photo) si elle est dans R2 (scripts/ops/media-variants.ts), sinon la photo telle quelle, comme avant.
+const ogImage = cafe.photo && { alt: cafe.photo.alt, ...((await env.MEDIA.head(ogKey(cafe.photo.key))) ? { src: photoUrl(cafe.photo, 'og'), ...OG_SIZE } : { src: photoUrl(cafe.photo) }) };
 const others = listed.filter((c) => c.id !== cafe.id);
 // Enseigne multi-adresses : chaque adresse garde sa fiche (URL canonique, QR, check-in) ; on liste ses sœurs.
 const group = groups.get(cafe.id) ?? null;
@@ -78,7 +80,7 @@ const cited = edito ? specs.find((s) => { const k = s.toLocaleLowerCase('fr'); r
   title={cafeTitle(cafe.name, cafe.tags, city.nameFr)}
   description={description}
   canonical={canonical}
-  ogImage={cafe.photo ? { src: photoUrl(cafe.photo), alt: cafe.photo.alt } : undefined}
+  ogImage={ogImage ?? undefined}
   tabbar={false}
   jsonLd={[
     jsonLdCafe({ ...cafe, path, image: cafe.photo ? photoUrl(cafe.photo) : null, guide: { title: `Les meilleurs cafés de ${city.nameFr}`, path: cityPath } }),

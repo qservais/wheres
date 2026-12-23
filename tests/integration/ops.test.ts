@@ -70,10 +70,12 @@ describe('scripts ops', () => {
   it('remove-media passe le média à removed et supprime l’objet R2', async () => {
     await env.MEDIA.put('cafes/utamu/1.webp', 'img');
     await env.MEDIA.put('cafes/utamu/1.w320.webp', 'img');
+    await env.MEDIA.put('cafes/utamu/1.og.jpg', 'img');
     await db.insert(schema.cafeMedia).values({ id: 'm1', cafeId: 'utamu', r2Key: 'cafes/utamu/1.webp', sourceUrl: 'https://example.com/p', author: '@utamu', platform: 'instagram', retrievedAt: now });
     await removeMedia(db, env.MEDIA, 'm1');
     expect(await env.MEDIA.get('cafes/utamu/1.webp')).toBeNull();
     expect(await env.MEDIA.get('cafes/utamu/1.w320.webp')).toBeNull();
+    expect(await env.MEDIA.get('cafes/utamu/1.og.jpg')).toBeNull();
     const [m] = await db.select().from(schema.cafeMedia);
     expect(m.status).toBe('removed');
     expect(await audits('media.remove')).toHaveLength(1);
