@@ -209,3 +209,17 @@ test('une ancre touchée pendant qu’un écran se charge : le chargement s’ar
   await tab(page, 'Moi').click();
   await expect(page).toHaveURL(/profil/);
 });
+
+test('toucher le voile d’une feuille la ferme, sans ouvrir le lien caché dessous', async ({ page }) => {
+  await page.goto('/fr/explore/'); // pas « Y aller » : son retour arrière annule le départ et cacherait la panne
+  const url = page.url(), sheet = page.locator('[data-pick]').first(), logo = (await page.locator('.site-header a').first().boundingBox())!;
+  const tapLogo = () => page.touchscreen.tap(logo.x + 10, logo.y + logo.height / 2);
+  await page.locator(`[popovertarget="${await sheet.getAttribute('id')}"]:visible`).first().tap();
+  await expect(sheet).toBeVisible();
+  await tapLogo();
+  await expect(sheet).toBeHidden();
+  await page.waitForTimeout(1000); // le temps qu'un départ se voie
+  expect(page.url()).toBe(url);
+  await tapLogo(); // feuille fermée : le logo répond de nouveau
+  await expect(page).toHaveURL(/\/fr\/$/);
+});
