@@ -360,6 +360,7 @@ const visitCount = passages(state?.visits || 1);
         else old.replaceWith(document.adoptNode(fresh));
       }
       countTotal();
+      document.dispatchEvent(new Event('wc:ticket')); // l'app peut y proposer les alertes de proximité (native.ts)
       actions.querySelector('[data-ticket]')?.scrollIntoView({ block: 'nearest' });
     }, r.confirmed ? MOMENT_MS : 0);
     // Sticker secret : sa carte attend la fin de la révélation classique.

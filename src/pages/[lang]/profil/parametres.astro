@@ -226,6 +226,16 @@ const day = (d: Date) => d.toLocaleDateString('fr-BE', { day: 'numeric', month: 
   </div>
 </Base>
 
+<script>
+  import { mount } from '../../../scripts/screen';
+  // Un réglage à enregistrer vient de changer : si son bouton est à l'écran mais sous le grain flottant, la page remonte juste assez pour le dégager.
+  mount('.acct', (root) => root.addEventListener('change', (e) => {
+    const field = e.target as HTMLInputElement, save = field.name ? field.closest('form')?.querySelector<HTMLElement>('button[type=submit]') : null;
+    const dock = document.querySelector('[data-tabbar] .tabbar')?.getBoundingClientRect(), r = save?.getBoundingClientRect();
+    if (dock && r && r.top < innerHeight && r.bottom > dock.top) save!.scrollIntoView({ block: 'nearest', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+  }));
+</script>
+
 <style>
   .settings { max-width: 40rem; }
   .settings h1 { margin: 0; }
