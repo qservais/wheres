@@ -168,6 +168,7 @@ function phoneForGuide(): Phone {
   return {
     located: async () => (near ? Boolean((await status())?.location) : locationAllowed()),
     askLocation: near?.askLocation && (async () => Boolean((await call('Nearby', 'askLocation'))?.on)),
+    notified: async () => Boolean((await status())?.notifications),
     alertsOn: async () => { const s = nearbyOn() ? await status() : undefined; return Boolean(s && !nearbyProblem(s)); },
     // La réponse vient de ce que le téléphone a vraiment programmé, pas de notre préférence.
     enableAlerts: near?.arm && near.status && (async () => {

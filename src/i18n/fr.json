@@ -101,8 +101,6 @@
   "guide.explore.tag": "Explorer",
   "guide.explore.title": "Un café dans le coin ?",
   "guide.explore.body": "Ta position permet de te montrer les cafés autour de toi. Tu peux aussi explorer la ville à la main.",
-  "guide.explore.go": "Utiliser ma position",
-  "guide.explore.later": "Explorer sans localisation",
   "guide.explore.on": "Ta position est déjà activée.",
   "guide.explore.off": "Tu peux explorer les cafés par ville.",
   "guide.passport.tag": "Passeport",

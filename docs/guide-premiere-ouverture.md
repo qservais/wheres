@@ -13,8 +13,13 @@ Six écrans à la première ouverture ordinaire de l'app. Écran : `src/componen
 ## Web ou build natif
 Tout est côté site : un déploiement suffit pour les apps déjà installées. Aucun fichier natif ne change. « Ouvrir les réglages » n'est pas proposé : aucun plugin installé ne le fait, le texte dit où aller. L'ajouter demanderait un nouveau build.
 
-## Point à trancher : la règle d'Apple
-Apple demande qu'un écran maison placé avant une demande d'autorisation mène toujours à cette demande, sans bouton pour l'éviter ([Human Interface Guidelines, Privacy](https://developer.apple.com/design/human-interface-guidelines/privacy)). « Explorer sans localisation », « Plus tard » et « Passer » s'en écartent. Risque de remarque à la revue, pas certain. Repli : un seul bouton « Continuer » sur ces deux écrans.
+## Règle d'Apple
+Un écran maison placé avant une demande d'autorisation y mène toujours ([Human Interface Guidelines, Privacy](https://developer.apple.com/design/human-interface-guidelines/privacy)). Décision de Quentin, 24/12/2026 :
+- Position et alertes : un seul bouton, « Continuer », qui ouvre la demande. Ni « Passer », ni « Plus tard ». « Retour » reste : il ne permet pas de contourner la demande.
+- Refus : le guide avance, sans message ni seconde demande.
+- « Passer » reste sur les autres écrans. « Plus tard » ne reste que si aucune demande ne suit : notifications déjà permises, rappel du week-end sur Android.
+- Position « pendant l'utilisation » seulement : l'app ne demande jamais la position permanente.
+- Sans réponse du téléphone en 30 secondes, le guide avance quand même.
 
 ## Recette, 24/12/2026
 Simulé = plugins natifs simulés dans Playwright (`tests/e2e/guide.spec.ts`), Chromium, plus captures WebKit. Aucun appareil physique, aucun simulateur iOS ou Android n'a servi.
@@ -23,12 +28,14 @@ Simulé = plugins natifs simulés dans Playwright (`tests/e2e/guide.spec.ts`), C
 |---|---|
 | iPhone neuf, invité, deux accords : une demande par étape, Explorer sans compte | Simulé, réussi |
 | iPhone réel : entrée dans une zone, puis toucher vers la bonne fiche | **Non testé** |
-| Refus de la position, « Explorer sans localisation », « Plus tard » : ni blocage, ni activation | Simulé, réussi |
-| Notifications refusées, position approximative | Simulé, réussi |
+| Refus de la position : la suite s'enchaîne, rien n'est redemandé | Simulé, réussi |
+| Refus des notifications : on arrive au bout, rien n'est programmé | Simulé, réussi |
+| Un seul bouton sur les deux écrans de demande | Simulé, réussi |
+| Téléphone qui ne répond jamais, position approximative | Simulé, réussi |
 | Services de localisation coupés pour tout l'iPhone | **Non testé** (traité comme un refus) |
 | Autorisations changées dans Réglages puis retour, réseau coupé, aucun café | Simulé, réussi |
 | Android sans Nearby : rappel, bouton retour | Simulé, réussi |
-| Android : refus du rappel | Codé, **sans test dédié** |
+| Android : refus du rappel | Simulé, réussi |
 | Android avec Nearby | Sans objet : ce plugin n'existe pas sur Android |
 | Passer, redémarrer, reprendre, rejouer, double appui, compte existant, lien profond | Simulé, réussi |
 | Changement de compte | **Non testé** (le guide n'est jamais présenté à un membre) |

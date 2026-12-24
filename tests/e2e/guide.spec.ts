@@ -3,16 +3,16 @@ import { devices, expect, test, type Page } from '@playwright/test';
 // Guide de première ouverture (app). Le téléphone est simulé : `asked` note chaque appel natif. Aucune visite, aucun gain n'est écrit.
 const ua = (os: string) => `${devices['iPhone 13'].userAgent} WheresCoffeeApp/1.0 (${os})`;
 test.use({ storageState: { cookies: [], origins: [] }, userAgent: ua('ios') });
-interface Fake { os?: 'ios' | 'android'; location?: boolean; notifications?: boolean; precise?: boolean; cafes?: number; offline?: boolean; launch?: string; granted?: boolean; bare?: boolean }
+interface Fake { os?: 'ios' | 'android'; location?: boolean; notifications?: boolean; precise?: boolean; cafes?: number; offline?: boolean; launch?: string; granted?: boolean; notified?: boolean; mute?: boolean; bare?: boolean }
 
 async function phone(page: Page, f: Fake = {}) {
   await page.addInitScript((f) => {
     const w = window as any, log = (x: string) => sessionStorage.setItem('t:asked', JSON.stringify([...JSON.parse(sessionStorage.getItem('t:asked') ?? '[]'), x]));
-    const st = (w.__st = { location: !!f.granted, notifications: false, armedAt: 0, cafes: [] as unknown[], f });
+    const st = (w.__st = { location: !!f.granted, notifications: !!f.notified, armedAt: 0, cafes: [] as unknown[], f });
     localStorage.setItem('wc:mesure', '{"ok":false,"at":9999999999999}');
     const on: Record<string, any> = (w.__on = {});
     const Nearby = {
-      askLocation: async () => { log('position'); st.location = f.location !== false; return { on: st.location }; },
+      askLocation: async () => { log('position'); if (f.mute) return new Promise(() => {}); st.location = f.location !== false; return { on: st.location }; },
       arm: async () => { log('alertes'); st.notifications = st.f.notifications !== false; if (st.f.offline) throw new Error('réseau'); if (!st.notifications || st.f.precise === false) return { on: false };
         st.armedAt = Date.now(); st.cafes = Array.from({ length: st.f.cafes ?? 3 }, () => ({ name: 'Mapa', url: '' })); return { on: true }; },
       disarm: async () => {}, position: async () => ({ lat: 50.64, lon: 5.57, accuracy: 10 }),
@@ -26,9 +26,15 @@ async function phone(page: Page, f: Fake = {}) {
   }, f);
 }
 const guide = (page: Page) => page.locator('dialog[data-guide]');
-const press = (page: Page, name: string) => guide(page).getByRole('button', { name, exact: true }).click();
+/** Un quart de seconde après un changement d'écran, l'appui compte comme un double appui et il est ignoré. */
+const press = async (page: Page, name: string) => { const b = guide(page).getByRole('button', { name, exact: true }); await expect(b).toBeVisible(); await page.waitForTimeout(260); await b.click(); };
 const title = (page: Page, name: string) => expect(guide(page).getByRole('heading', { name })).toBeVisible();
 const asked = (page: Page) => page.evaluate(() => JSON.parse(sessionStorage.getItem('t:asked') ?? '[]'));
+/** Écran qui prépare une demande du téléphone : un seul bouton « Continuer », aucune sortie. */
+const onlyContinue = async (page: Page) => {
+  await expect(guide(page).locator('footer .btn:visible')).toHaveText(['Continuer']);
+  await expect(guide(page).getByRole('button', { name: /Passer|Plus tard|sans localisation/ })).toHaveCount(0);
+};
 const relaunch = async (page: Page) => { await page.evaluate(() => sessionStorage.removeItem('wc:app:guide:vu')); await page.goto('/fr/'); };
 
 test('iPhone neuf, deux accords : une demande par étape, alertes vérifiées, Explorer sans compte', async ({ page }) => {
@@ -40,7 +46,9 @@ test('iPhone neuf, deux accords : une demande par étape, alertes vérifiées, E
   await expect(guide(page).getByRole('link', { name: 'Déjà membre ? Se connecter' })).toHaveAttribute('href', '/fr/connexion/?next=%2Ffr%2F');
   await press(page, 'C’est parti');
   expect(await asked(page)).toEqual([]); // rien avant le geste
-  await guide(page).getByRole('button', { name: 'Utiliser ma position' }).dblclick();
+  await onlyContinue(page);
+  await page.waitForTimeout(260);
+  await guide(page).getByRole('button', { name: 'Continuer' }).dblclick(); // double appui : une seule demande, une seule étape
   await title(page, 'Ton premier tampon');
   await expect(guide(page)).toContainText('touche « J’y suis »');
   await expect(guide(page)).toContainText('Connecte-toi pour garder tes passages.');
@@ -48,7 +56,8 @@ test('iPhone neuf, deux accords : une demande par étape, alertes vérifiées, E
   await press(page, 'Continuer');
   await title(page, 'On te fait signe ?');
   await expect(guide(page)).toContainText('Étape 5 sur 6');
-  await press(page, 'Activer les alertes');
+  await onlyContinue(page);
+  await press(page, 'Continuer');
   await expect(guide(page).getByRole('status')).toHaveText('Alertes activées.');
   expect(await asked(page)).toEqual(['position', 'alertes']);
   await press(page, 'Continuer');
@@ -65,25 +74,51 @@ test('iPhone neuf, deux accords : une demande par étape, alertes vérifiées, E
   expect(await asked(page)).toEqual(['position', 'alertes']);
 });
 
-test('position refusée : on continue, sans écran d’alertes ; sans localisation : rien n’est demandé', async ({ page }) => {
+test('position refusée : la suite s’enchaîne, sans message ni écran d’alertes, et rien n’est redemandé', async ({ page }) => {
   await phone(page, { location: false });
   await page.goto('/fr/');
   await press(page, 'C’est parti');
-  await press(page, 'Utiliser ma position');
-  await expect(guide(page).getByRole('status')).toHaveText('Tu peux explorer les cafés par ville.');
+  await onlyContinue(page);
   await press(page, 'Continuer');
+  await title(page, 'Ton premier tampon');
   await expect(guide(page)).toContainText('touche « J’y suis allé »');
-  await press(page, 'Retour');
-  await press(page, 'Explorer sans localisation');
+  await press(page, 'Retour'); // la réponse est donnée : ce n'est plus un écran de demande
+  await expect(guide(page).getByRole('status')).toHaveText('Tu peux explorer les cafés par ville.');
+  await expect(guide(page).getByRole('button', { name: 'Passer' })).toBeVisible();
+  await press(page, 'Continuer');
   await press(page, 'Voir la collection');
   await press(page, 'Continuer');
   await title(page, 'On commence où ?');
   await expect(guide(page)).toContainText('Étape 5 sur 5');
+  await press(page, 'Trouver mon premier café');
+  await expect(page).toHaveURL(/\/fr\/explore\/$/);
   expect(await asked(page)).toEqual(['position']);
 });
 
+test('notifications refusées : on arrive au bout sans insister, rien n’est programmé', async ({ page }) => {
+  await phone(page, { notifications: false });
+  await page.goto('/fr/');
+  await press(page, 'C’est parti'); await press(page, 'Continuer'); await press(page, 'Voir la collection'); await press(page, 'Continuer');
+  await title(page, 'On te fait signe ?');
+  await press(page, 'Continuer');
+  await title(page, 'On commence où ?');
+  expect(await asked(page)).toEqual(['position', 'alertes']);
+  expect(await page.evaluate(() => localStorage.getItem('wc:app:nearby'))).toBeNull();
+});
+
+test('le téléphone ne répond jamais : on n’est pas bloqué', async ({ page }) => {
+  await page.clock.install();
+  await phone(page, { mute: true });
+  await page.goto('/fr/');
+  await page.clock.runFor(2000);
+  await press(page, 'C’est parti');
+  await press(page, 'Continuer');
+  await title(page, 'Un café dans le coin ?');
+  await page.clock.runFor(31_000);
+  await title(page, 'Ton premier tampon');
+});
+
 for (const [name, fake, message, retry] of [
-  ['notifications refusées', { notifications: false }, 'Alertes désactivées. Tu peux les autoriser dans les réglages du téléphone.', false],
   ['réseau coupé', { offline: true }, 'Impossible de vérifier les cafés pour le moment.', true],
   ['aucun café', { cafes: 0 }, 'Aucun café à proximité pour le moment.', false],
   ['position approximative', { precise: false }, 'Active « Position exacte »', true],
@@ -93,16 +128,12 @@ for (const [name, fake, message, retry] of [
   await press(page, 'C’est parti');
   await expect(guide(page).getByRole('status')).toHaveText('Ta position est déjà activée.');
   await press(page, 'Continuer'); await press(page, 'Voir la collection'); await press(page, 'Continuer');
-  await press(page, 'Activer les alertes');
+  await onlyContinue(page);
+  await press(page, 'Continuer');
   await expect(guide(page).getByRole('status')).toContainText(message);
   if (retry) { // corrigé dans les réglages, ou réseau revenu
     await page.evaluate(() => { Object.assign((window as any).__st.f, { offline: false, precise: true }); });
     await press(page, 'Réessayer');
-    await expect(guide(page).getByRole('status')).toHaveText('Alertes activées.');
-  }
-  if (name === 'notifications refusées') { // accordées dans les réglages : le bouton revient au retour dans l'app
-    await page.evaluate(() => { (window as any).__st.f.notifications = true; document.dispatchEvent(new Event('visibilitychange')); });
-    await press(page, 'Activer les alertes');
     await expect(guide(page).getByRole('status')).toHaveText('Alertes activées.');
   }
   await press(page, 'Continuer');
@@ -110,16 +141,22 @@ for (const [name, fake, message, retry] of [
   expect(await asked(page)).not.toContain('position');
 });
 
-test('Plus tard : rien de programmé. Passer : Explorer, puis plus jamais. Interrompu : on reprend où l’on était', async ({ page }) => {
+test('notifications déjà permises : aucune demande ne suit, donc un vrai choix ; « Plus tard » ne programme rien', async ({ page }) => {
+  await phone(page, { granted: true, notified: true });
+  await page.goto('/fr/');
+  await press(page, 'C’est parti'); await press(page, 'Continuer'); await press(page, 'Voir la collection'); await press(page, 'Continuer');
+  await expect(guide(page).getByRole('button', { name: 'Activer les alertes' })).toBeVisible();
+  await press(page, 'Plus tard');
+  await title(page, 'On commence où ?');
+  expect(await asked(page)).toEqual([]);
+});
+
+test('Passer sur un écran classique : Explorer, puis plus jamais. Interrompu : on reprend où l’on était', async ({ page }) => {
   await phone(page, { granted: true });
   await page.goto('/fr/');
   await press(page, 'C’est parti'); await press(page, 'Continuer'); await press(page, 'Voir la collection');
   await relaunch(page);
   await title(page, 'À toi le quartier !');
-  await press(page, 'Continuer');
-  await press(page, 'Plus tard');
-  await title(page, 'On commence où ?');
-  await press(page, 'Retour');
   await press(page, 'Passer');
   await expect(page).toHaveURL(/\/fr\/explore\/$/);
   await relaunch(page);
@@ -172,7 +209,7 @@ test.describe('Android', () => {
     await page.goto('/fr/');
     await expect(guide(page)).toBeVisible({ timeout: 10_000 }); // l'intro du site passe d'abord
     await press(page, 'C’est parti');
-    await expect(guide(page).getByRole('button', { name: 'Utiliser ma position' })).toHaveCount(0);
+    await expect(guide(page).getByRole('button', { name: 'Passer' })).toBeVisible(); // aucune demande ici : écran classique
     await press(page, 'Continuer');
     await page.evaluate(() => (window as any).__on.backButton({ canGoBack: true }));
     await title(page, 'Un café dans le coin ?');
@@ -181,6 +218,18 @@ test.describe('Android', () => {
     await press(page, 'Activer le rappel');
     await expect(guide(page).getByRole('status')).toHaveText('Rappel activé.');
     expect(await asked(page)).toEqual(['notifications', 'rappel']);
+    await press(page, 'Continuer');
+    await title(page, 'On commence où ?');
+  });
+  test('rappel refusé, ou remis à plus tard : la suite, sans faux succès', async ({ page }) => {
+    await phone(page, { os: 'android', notifications: false });
+    await page.goto('/fr/');
+    await expect(guide(page)).toBeVisible({ timeout: 10_000 });
+    await press(page, 'C’est parti'); await press(page, 'Continuer'); await press(page, 'Voir la collection'); await press(page, 'Continuer');
+    await expect(guide(page).getByRole('button', { name: 'Plus tard' })).toBeVisible();
+    await press(page, 'Activer le rappel');
+    await expect(guide(page).getByRole('status')).toContainText('Alertes désactivées.');
+    expect(await asked(page)).toEqual(['notifications']);
     await press(page, 'Continuer');
     await title(page, 'On commence où ?');
   });
@@ -198,7 +247,7 @@ test('navigateur : ni guide, ni demande', async ({ browser, baseURL }) => {
 
 test('320 et 390 px, grand texte, mouvement réduit : tout s’atteint, rien ne déborde', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
-  await phone(page, { granted: true });
+  await phone(page);
   await page.setViewportSize({ width: 320, height: 568 });
   await page.goto('/fr/');
   await title(page, 'Tu prends un café ?');
@@ -213,6 +262,9 @@ test('320 et 390 px, grand texte, mouvement réduit : tout s’atteint, rien ne 
       expect(o.room, `texte lisible, étape ${i} @${width} ${size}`).toBeGreaterThan(150);
       expect(o.focus).toBe('H2');
     }
-    if (i < 5) await page.locator(i === 4 ? '[data-guide-other]' : '[data-guide-go]').click();
+    if (i === 5) break;
+    await page.waitForTimeout(260);
+    await page.locator('[data-guide-go]').click();
+    if (i === 4) { await expect(guide(page).getByRole('status')).toHaveText('Alertes activées.'); await page.locator('[data-guide-go]').click(); }
   }
 });

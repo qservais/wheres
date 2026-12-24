@@ -12,6 +12,8 @@ export interface Phone {
   located: () => Promise<boolean>;
   /** Pose la question d'iOS, si elle ne l'a jamais été. */
   askLocation?: () => Promise<boolean>;
+  /** Notifications déjà permises ? Ne pose jamais la question. */
+  notified: () => Promise<boolean>;
   alertsOn: () => Promise<boolean>;
   /** Programme les alertes et dit ce que le téléphone a vraiment gardé. */
   enableAlerts?: () => Promise<Alerts>;
@@ -36,6 +38,10 @@ export function isDue(o: { path: string; member: boolean; keys: string[]; saved:
   if (!/^\/[a-z]{2}\/$/.test(o.path) || o.member || o.shown || o.saved?.end) return false;
   return o.saved !== null || !o.keys.some((k) => (k.startsWith('wc:app:') && k !== KEY) || k === 'wc:intro:v1:seen');
 }
+
+/** Le téléphone peut ne jamais répondre (localisation coupée pour tout l'appareil) : avec un seul bouton, il ne faut pas rester là. */
+const PATIENCE = 30_000;
+const within = <T,>(job: Promise<T>, otherwise: T) => Promise.race([job.catch(() => otherwise), new Promise<T>((r) => setTimeout(() => r(otherwise), PATIENCE))]);
 
 const root = () => document.documentElement;
 let open: { back: () => boolean } | null = null;
@@ -79,44 +85,52 @@ async function start(dlg: HTMLDialogElement, phone: Phone, replay: boolean) {
   const member = Boolean(document.querySelector<HTMLMetaElement>('meta[name="wc-me"]')?.content);
   const life = new AbortController(), signal = life.signal;
   const saved = replay ? null : read();
-  let step: Step = saved?.step ?? 'start', busy = false, turn = 0, located: boolean | null = null, alertsOn = false, near = false, alerts: Alerts | null = null, visited = false;
+  let step: Step = saved?.step ?? 'start', busy = false, turn = 0, located: boolean | null = null, alertsOn = false, near = false, visited = false, asked = false, notified = false, since = 0;
+  /** Ce que fait le bouton principal. `locate` et `notify` ouvrent la demande du téléphone : ces écrans n'ont qu'un bouton, sans « Passer » (consigne d'Apple). */
+  let action: 'next' | 'locate' | 'notify' | 'enable' | 'remind' | 'finish' = 'next';
   open = { back: () => false }; // pris tout de suite : un double appui n'en monte pas deux
 
   const save = (end?: Saved['end']) => { if (!replay) try { localStorage.setItem(KEY, JSON.stringify({ v: 1, step, end })); } catch { /* stockage refusé */ } };
   const steps = () => stepsFor({ alerts: Boolean(phone.enableAlerts), alertsOn: alertsOn && step !== 'alerts', located, reminder: Boolean(phone.enableReminder), reminderOn: phone.reminderOn() && step !== 'reminder' });
-  const buttons = (a: string, b?: string) => { main.textContent = say(a); other.hidden = !b; if (b) other.textContent = say(b); };
+  const buttons = (does: typeof action, a: string, b?: string) => {
+    action = does;
+    main.textContent = say(a);
+    other.hidden = !b;
+    if (b) other.textContent = say(b);
+    skip.hidden = does === 'locate' || does === 'notify' || (step === 'finish' && !replay);
+  };
 
-  /** Réponse de l'étape des alertes : le texte et la suite disent l'état réel. */
-  const answer = (a: Alerts | null) => {
-    alerts = a;
-    note.textContent = a ? say(`alerts.${a === 'on' ? 'done' : a}`) : '';
-    if (a === 'offline' || a === 'precise') buttons('retry', 'next'); else if (a) buttons('next'); else buttons('alerts.go', 'later');
+  /** Alertes : si la demande du téléphone suit, « Continuer » seul. Déjà permises, rien ne suit : c'est un vrai choix, avec « Plus tard ». */
+  const offer = () => { note.textContent = ''; if (notified) buttons('enable', 'alerts.go', 'later'); else buttons('notify', 'next'); };
+  /** L'état réel, une fois la demande passée. Un refus n'a pas d'écran : on avance. */
+  const answer = (a: Exclude<Alerts, 'refused'>) => {
+    buttons('next', 'next', a === 'offline' || a === 'precise' ? 'retry' : undefined);
+    note.textContent = say(`alerts.${a === 'on' ? 'done' : a}`);
   };
   const show = (dir: 1 | -1 | 0) => {
     turn++;
+    since = performance.now();
     if (located === null && step !== 'start' && step !== 'explore') located = false; // étape passée ou reprise plus loin : sans accord, pas d'alertes
     if (!steps().includes(step)) step = 'finish';
     const list = steps();
     for (const s of dlg.querySelectorAll<HTMLElement>('[data-guide-step]')) s.hidden = s.dataset.guideStep !== step;
     meter.textContent = say('progress', { n: list.indexOf(step) + 1, total: list.length });
     backBtn.hidden = step === 'start';
-    skip.hidden = step === 'finish' && !replay;
     note.textContent = '';
-    if (step === 'start') buttons('start.go');
+    if (step === 'start') buttons('next', 'start.go');
     else if (step === 'explore') {
-      if (located) { buttons('next'); note.textContent = say('explore.on'); }
-      else if (!phone.askLocation) { buttons('next'); note.textContent = say('explore.off'); }
-      else buttons('explore.go', 'explore.later');
+      buttons(!located && phone.askLocation && !asked ? 'locate' : 'next', 'next');
+      if (located) note.textContent = say('explore.on'); else if (action === 'next') note.textContent = say('explore.off');
     } else if (step === 'passport') {
       const button = located ? 'J’y suis' : 'J’y suis allé'; // ce que dira vraiment la fiche (CafeActions)
       q('[data-guide-passport]').textContent = say('passport.body', { button });
       q('[data-guide-gesture]').textContent = button;
-      buttons('passport.go');
+      buttons('next', 'passport.go');
       phone.tap();
-    } else if (step === 'alerts') answer(null);
-    else if (step === 'reminder') buttons('reminder.go', 'later');
-    else if (step === 'finish') buttons(visited ? 'finish.go_member' : 'finish.go');
-    else buttons('next');
+    } else if (step === 'alerts') offer();
+    else if (step === 'reminder') buttons('remind', 'reminder.go', 'later');
+    else if (step === 'finish') buttons('finish', visited ? 'finish.go_member' : 'finish.go');
+    else buttons('next', 'next');
     save();
     const view = q(`[data-guide-step="${step}"]`);
     q('[data-guide-body]').scrollTop = 0;
@@ -134,37 +148,37 @@ async function start(dlg: HTMLDialogElement, phone: Phone, replay: boolean) {
     main.setAttribute('aria-busy', 'true');
     const at = turn;
     let then: (() => void) | void = undefined;
-    try { then = await job(); } catch { /* la coque ne répond pas : l'étape reste là, avec sa sortie */ }
+    try { then = await job(); } catch { then = () => { move(1); }; } // la coque a échoué : on ne bloque personne
     busy = false;
     main.removeAttribute('aria-busy');
     if (at === turn && dlg.open) then?.();
   };
 
+  const enable = () => once(async () => {
+    const a = await within<Alerts>(phone.enableAlerts!(), 'offline');
+    notified = await phone.notified();
+    return () => { if (a === 'refused') move(1); else answer(a); };
+  });
   main.addEventListener('click', () => {
-    if (busy) return;
-    if (step === 'explore' && !located && phone.askLocation && other.hidden === false) return void once(async () => {
-      located = near = await phone.askLocation!();
-      return () => { if (located) move(1); else { buttons('next'); note.textContent = say('explore.off'); } };
+    if (busy || performance.now() - since < 250) return; // le bouton garde sa place d'un écran à l'autre : un double appui n'en saute pas un
+    if (action === 'locate') void once(async () => {
+      located = near = await within(phone.askLocation!(), false);
+      asked = true;
+      return () => { move(1); }; // accordée ou refusée : la suite, sans insister
     });
-    if (step === 'alerts' && (alerts === null || alerts === 'offline' || alerts === 'precise')) return void once(async () => {
-      const a = await phone.enableAlerts!();
-      return () => answer(a);
-    });
-    if (step === 'reminder' && other.hidden === false) return void once(async () => {
+    else if (action === 'notify' || action === 'enable') void enable();
+    else if (action === 'remind') void once(async () => {
       const ok = await phone.enableReminder!();
-      return () => { note.textContent = say(ok ? 'reminder.done' : 'alerts.refused'); buttons('next'); };
+      return () => { note.textContent = say(ok ? 'reminder.done' : 'alerts.refused'); buttons('next', 'next'); };
     });
-    if (step === 'finish') {
+    else if (action === 'finish') {
       // Position accordée pendant le guide : Explorer s'ouvre trié par distance. Elle reste sur l'appareil.
       if (near) void import('../lib/locate').then(({ locate }) => locate()).then((pos) => { sessionStorage.setItem('wc:near', JSON.stringify(pos)); document.dispatchEvent(new Event('wc:near')); }).catch(() => {});
-      return end('fini', explorer);
-    }
-    move(1);
+      end('fini', explorer);
+    } else move(1);
   }, { signal });
-  other.addEventListener('click', () => { // « Plus tard », « Explorer sans localisation » : rien n'est demandé ni programmé
-    if (step === 'explore' && located === null) located = false;
-    move(1);
-  }, { signal });
+  // « Plus tard » : rien n'est demandé ni programmé. « Réessayer » : la demande du téléphone est déjà passée.
+  other.addEventListener('click', () => { if (step === 'alerts' && action === 'next') void enable(); else move(1); }, { signal });
   backBtn.addEventListener('click', () => { move(-1); }, { signal });
   skip.addEventListener('click', () => (replay ? dlg.close() : end('passe', explorer)), { signal });
   dlg.addEventListener('cancel', (e) => { e.preventDefault(); move(-1); }, { signal });
@@ -172,19 +186,20 @@ async function start(dlg: HTMLDialogElement, phone: Phone, replay: boolean) {
   // De retour des réglages du téléphone : on relit, sans rien redemander.
   document.addEventListener('visibilitychange', async () => {
     if (document.visibilityState === 'hidden' || busy) return;
-    const at = turn, was = located, now = await phone.located(), on = await phone.alertsOn();
+    const at = turn, was = located, now = await phone.located(), on = await phone.alertsOn(), ok = await phone.notified();
     if (at !== turn || !dlg.open) return;
     alertsOn = on;
+    notified = ok;
     if (now) located = true; else if (was) located = false;
     if (step === 'explore' && located !== was) show(0);
-    if (step === 'alerts') { if (on) answer('on'); else if (alerts === 'refused' || alerts === 'on') answer(null); }
+    if (step === 'alerts') { if (on) answer('on'); else offer(); }
   }, { signal });
   dlg.addEventListener('close', () => { life.abort(); open = null; }, { once: true });
 
   dlg.querySelectorAll<HTMLElement>('[data-guide-guest], [data-guide-login]').forEach((el) => { el.hidden = member; });
   skip.textContent = say(replay ? 'close' : 'skip');
   // La coque répond en quelques millisecondes ; si elle se tait, le guide s'ouvre quand même.
-  const state = Promise.all([phone.located(), phone.alertsOn()]).then(([l, a]) => { if (l) located = true; alertsOn = a; }).catch(() => {});
+  const state = Promise.all([phone.located(), phone.alertsOn(), phone.notified()]).then(([l, a, n]) => { if (l) located = true; alertsOn = a; notified = n; }).catch(() => {});
   await Promise.race([state, new Promise((r) => setTimeout(r, 400))]);
   dlg.showModal();
   open = { back: () => move(-1) };
@@ -200,7 +215,7 @@ async function start(dlg: HTMLDialogElement, phone: Phone, replay: boolean) {
       else { const a = document.createElement('a'); a.href = c.path; a.textContent = label; a.addEventListener('click', () => save('fini')); li.appendChild(a); }
       return li;
     }));
-    if (step === 'finish') buttons(visited ? 'finish.go_member' : 'finish.go');
+    if (step === 'finish') buttons('finish', visited ? 'finish.go_member' : 'finish.go');
   }).catch(() => { /* hors ligne : l'écran final se passe des chiffres */ });
 }
 
