@@ -2,12 +2,13 @@
 // et `<clé>.og.jpg`, l'image de partage de la fiche (carte 1200 × 630 en JPEG : nom du café, quartier et ville, photo en portrait).
 // N'écrit QUE ces clés dans R2 ; ne touche ni aux originaux ni à D1 (lecture seule). Idempotent : une variante déjà présente est sautée.
 import sharp from 'sharp';
-import { eq } from 'drizzle-orm';
+import { and, eq, inArray } from 'drizzle-orm';
 import { cafeMedia, cafes, cities } from '../../src/db/schema';
 import { PHOTO_WIDTHS, ogKey, variantKey } from '../../src/domain/cafes';
 import { keepHyphens, splitCafeName } from '../../src/lib/names';
 import { openCards } from '../og-card';
 import { run } from './_cli';
+import { OpsError } from './ops';
 
 type Row = { key: string; name: string; quartier: string | null; city: string };
 let cards: Awaited<ReturnType<typeof openCards>>;
@@ -26,12 +27,14 @@ const VARIANTS: { key: (k: string) => string; type: string; make: (photo: Buffer
 ];
 
 await run(
-  'npx tsx scripts/ops/media-variants.ts --env dev|prod [--force] [--delete]\n  --force : régénère les variantes existantes · --delete : supprime les variantes (retour arrière : /media/ ressert les originaux)',
-  { force: { type: 'boolean' }, delete: { type: 'boolean' } },
+  'npx tsx scripts/ops/media-variants.ts --env dev|prod [--force] [--og <slug>,<slug>] [--delete]\n  --force : régénère les variantes existantes · --og : refait seulement l’image de partage de ces cafés (nom ou quartier changé) · --delete : supprime les variantes (retour arrière : /media/ ressert les originaux)',
+  { force: { type: 'boolean' }, og: { type: 'string' }, delete: { type: 'boolean' } },
   async ({ db, env, args }) => {
+    const og = typeof args.og === 'string' ? args.og.split(',').map((s) => s.trim()).filter(Boolean) : null;
+    if (og && (!og.length || args.delete)) throw new OpsError('--og attend des slugs, sans --delete');
     const rows: Row[] = (await db.select({ key: cafeMedia.r2Key, name: cafes.name, quartier: cafes.quartier, city: cities.nameFr }).from(cafeMedia)
       .innerJoin(cafes, eq(cafes.id, cafeMedia.cafeId)).innerJoin(cities, eq(cities.id, cafes.cityId))
-      .where(eq(cafeMedia.status, 'active'))).filter((r) => r.key.endsWith('.webp'));
+      .where(and(eq(cafeMedia.status, 'active'), og ? inArray(cafes.slug, og) : undefined))).filter((r) => r.key.endsWith('.webp'));
     const keys = rows.map((r) => r.key);
     if (args.delete) {
       for (const k of keys) await env.MEDIA.delete(VARIANTS.map((v) => v.key(k)));
@@ -41,7 +44,7 @@ await run(
     let written = 0, skipped = 0, missing = 0, before = 0, after = 0, ogMax = 0;
     const one = async (r: Row) => {
       const k = r.key;
-      const todo = args.force ? VARIANTS : (await Promise.all(VARIANTS.map(async (v) => (await env.MEDIA.head(v.key(k))) ? null : v))).filter((v) => v !== null);
+      const todo = og ? VARIANTS.filter((v) => v.key === ogKey) : args.force ? VARIANTS : (await Promise.all(VARIANTS.map(async (v) => (await env.MEDIA.head(v.key(k))) ? null : v))).filter((v) => v !== null);
       skipped += VARIANTS.length - todo.length;
       if (!todo.length) return;
       const obj = await env.MEDIA.get(k);
