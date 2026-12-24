@@ -1,7 +1,7 @@
 // Avis des membres : réservés à une visite confirmée, publiés tout de suite, masqués dès le signalement d'un membre (file ops).
 import { and, desc, eq, isNull, notInArray, or, sql } from 'drizzle-orm';
 import type { Db } from '../db/client';
-import { businessManagers, cafes, cities, reviewReplies, reviewReports, reviews, user, userBlocks, visits, woffeeLedger } from '../db/schema';
+import { businessManagers, type CafeMenu, cafes, cities, reviewReplies, reviewReports, reviews, user, userBlocks, visits, woffeeLedger } from '../db/schema';
 import { ulid } from '../lib/id';
 import { logAudit } from './audit';
 import { NotFoundError, visibleCafe } from './collection';
@@ -9,6 +9,22 @@ import { unfriend } from './friends';
 import { credit, reversalFor, WOFFEE_RULES } from './woffees';
 
 export const REVIEW_TAGS = ['espresso', 'filtre', 'calme-pour-travailler', 'brunch', 'terrasse', 'accueil', 'wifi', 'patisseries', 'vegetal', 'matcha', 'lunch', 'ambiance', 'chiens', 'a-emporter', 'prix'] as const;
+/** Boire et manger : la preuve à trouver dans le menu, et l'attribut sourcé du café qui la vaut. */
+const SERVED: Partial<Record<(typeof REVIEW_TAGS)[number], { menu: RegExp; attr?: string }>> = {
+  espresso: { menu: /\be[sx]presso\b/ },
+  filtre: { menu: /\b(filtre|v60|batch brew|hand brew|chemex|aeropress)\b/, attr: 'filtre' },
+  matcha: { menu: /\bmatchas?\b/, attr: 'matcha' },
+  brunch: { menu: /\bbrunch\b/, attr: 'brunch' },
+  lunch: { menu: /\b(lunch|sandwichs?|bagels?|panini|salades?|soupe|potage|quiche|croque|sando|pistolets?)\b/ },
+  patisseries: { menu: /\b(patisseries?|cookies?|brownie|cakes?|cheesecake|muffins?|gateau|tartes?|croissant|cinnamon roll)\b/, attr: 'patisserie' },
+  vegetal: { menu: /\b(vegetal|vegetarien(ne)?|vege|vegan)\b/ },
+};
+/** Étiquettes à proposer pour ce café : à boire et à manger, seulement ce que son menu ou ses attributs prouvent ; le reste, toujours. */
+export function tagsFor(cafe: { menu: CafeMenu | null; tags: string[] }): (typeof REVIEW_TAGS)[number][] {
+  const text = (cafe.menu?.sections ?? []).flatMap((s) => [s.name, ...s.items.flatMap((i) => [i.name, i.note ?? ''])]).join(' | ')
+    .normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().replace(/laits? vegeta(l|ux)/g, ''); // un lait végétal n'est pas un plat
+  return REVIEW_TAGS.filter((t) => { const s = SERVED[t]; return !s || s.menu.test(text) || (!!s.attr && cafe.tags.includes(s.attr)); });
+}
 export const REVIEW_MAX = 280;
 export const REPLY_MAX = 500;
 
