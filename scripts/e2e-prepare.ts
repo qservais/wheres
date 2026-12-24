@@ -9,7 +9,7 @@ import { eq } from 'drizzle-orm';
 import sharp from 'sharp';
 import { getPlatformProxy } from 'wrangler';
 import { getDb } from '../src/db/client';
-import { cafeMedia, cafes, session, user, visits, woffeeLedger } from '../src/db/schema';
+import { cafeMedia, cafes, session, stickerPurchases, user, visits, woffeeLedger } from '../src/db/schema';
 import { ogKey, PHOTO_WIDTHS, variantKey } from '../src/domain/cafes';
 import { evaluateSecrets, markSecretsSeen } from '../src/domain/secret-stickers';
 import { createOffer, publishCafe, setCafeGroup, setCafeStatus } from './ops/ops';
@@ -60,6 +60,8 @@ for (const [id, name, count] of [['e2e-un', 'PASSPORT_COOKIE', 36], ['e2e-deux',
 for (const [reason, ref, amount] of [['visit', 'e2e-ticket', 30], ['badge', 'first-stamp', 50], ['crown', 'e2e-ticket', 20], ['quest', 'e2e-ticket', 20]] as const) {
   await db.insert(woffeeLedger).values({ id: `e2e-${reason}`, userId: 'e2e-un', amount, reason, ref, createdAt: new Date(5000) });
 }
+// Un sticker de la boutique et un de partenaire pour le premier membre (planche).
+await db.insert(stickerPurchases).values(['moka', 'partenaire-yosh-club'].map((stickerId) => ({ userId: 'e2e-un', stickerId, createdAt: now })));
 // Le premier membre a déjà vu ses découvertes : leur annonce ne couvre pas l'écran d'un test pris au hasard.
 await evaluateSecrets(db, 'e2e-un');
 await markSecretsSeen(db, 'e2e-un');
