@@ -3,6 +3,7 @@ import Icon from '../../components/Icon.astro';
 import { env } from 'cloudflare:workers';
 import Base from '../../layouts/Base.astro';
 import CafeCard from '../../components/CafeCard.astro';
+import ContribEntry from '../../components/ContribEntry.astro';
 import Filters from '../../components/Filters.astro';
 import Mascot from '../../components/Mascot.astro';
 import { getDb } from '../../db/client';
@@ -13,7 +14,8 @@ import { groupByBrand, groupsOf, visitedCount } from '../../domain/cafe-groups';
 import { countLabel } from '../../scripts/cafe-filter';
 import { cafeStatuses, isVisited, type CafeStatus } from '../../lib/cafe-status';
 import { readFilters, toggledUrl } from '../../lib/explore-filters';
-import { isPublishedLang } from '../../lib/i18n';
+import { ECLAIREURS } from '../../lib/features';
+import { isPublishedLang, t as tr } from '../../lib/i18n';
 import { jsonLdBreadcrumb } from '../../lib/seo';
 import { toSuggestData } from '../../lib/search-suggest';
 import { badgeArtSrc } from '../../lib/stickers';
@@ -145,6 +147,7 @@ const mapHref = (() => { const u = new URLSearchParams(); for (const t of tags) 
       <p><strong>Aucun café ne correspond.</strong> Enlève un filtre, ou cherche autrement : le nom d’une rue, d’un quartier ou une partie du nom suffit.</p>
       <a class="btn" href={`/${lang}/explore/`} data-clear-all>Effacer les filtres</a>
     </div>
+    {ECLAIREURS && <ContribEntry lang={lang} href={`/${lang}/contribuer/?${new URLSearchParams({ type: 'new_place', ...(q ? { q } : {}), ...(home ? { ville: home.nameFr } : {}) })}`} ask={tr(lang, 'contrib.missed')} label={tr(lang, 'contrib.propose')} pose="17-lookout" />}
   </div>
 </Base>
 

@@ -5,6 +5,7 @@ import { and, count, countDistinct, eq, gte, lte } from 'drizzle-orm';
 import type { Db } from '../db/client';
 import { cafes, cities, visits, woffeeLedger } from '../db/schema';
 import { type BadgeEvaluation, evaluateBadges } from './badges';
+import { questionFor } from './contributions';
 import { firstAmongFriends } from './friends';
 import { nextGoal, plural } from './passport';
 import { loadQuest } from './quests';
@@ -30,7 +31,7 @@ const ordinal = (n: number) => (n === 1 ? '1er' : `${n}e`);
 export async function visitTicket(db: Db, userId: string, cafeId: string, from: Date, to: Date, lang: string, visitId?: string,
   known?: { ev: BadgeEvaluation; streak: Awaited<ReturnType<typeof loadStreak>>; quest: Awaited<ReturnType<typeof loadQuest>> }) {
   const at = await db.select({ cityId: cafes.cityId }).from(cafes).where(eq(cafes.id, cafeId)).get();
-  const [rows, ev, here, city, streak, quest, review, visit, firstOfFriends] = await Promise.all([
+  const [rows, ev, here, city, streak, quest, review, visit, firstOfFriends, question] = await Promise.all([
     db.select({ amount: woffeeLedger.amount, reason: woffeeLedger.reason, ref: woffeeLedger.ref }).from(woffeeLedger)
       .where(and(eq(woffeeLedger.userId, userId), gte(woffeeLedger.createdAt, from), lte(woffeeLedger.createdAt, to)))
       .orderBy(woffeeLedger.createdAt),
@@ -43,13 +44,15 @@ export async function visitTicket(db: Db, userId: string, cafeId: string, from: 
     myReview(db, userId, cafeId),
     visitId ? db.select({ id: visits.id, drink: visits.drink }).from(visits).where(and(eq(visits.id, visitId), eq(visits.userId, userId), eq(visits.cafeId, cafeId))).get() : undefined,
     firstAmongFriends(db, userId, cafeId, from, to),
+    // Module à part : une panne ici ne retient jamais un ticket.
+    visitId ? questionFor(db, userId, visitId).catch(() => null) : null,
   ]);
   const R = WOFFEE_RULES;
   const label = (r: (typeof rows)[number]) =>
     r.reason === 'badge' ? `Sticker ${ev.info[r.ref] ? stickerName(ev.info[r.ref]) : 'obtenu'}`
     : r.reason === 'streak' ? `Série de ${r.ref.slice('streak:'.length)} semaines`
     : r.reason === 'quest' ? 'Quête de la semaine'
-    : r.reason === 'crown' ? 'Couronne du comptoir'
+    : r.reason === 'crown' ? 'Couronne des habitués'
     : r.reason === 'visit_upgrade' ? 'Présence confirmée sur place'
     : r.amount === R.firstConfirmedVisit ? 'Nouveau café confirmé sur place'
     : r.amount === R.repeatConfirmedVisit ? 'Retour confirmé sur place' : 'Visite notée';
@@ -73,6 +76,7 @@ export async function visitTicket(db: Db, userId: string, cafeId: string, from: 
     review: review ? null : R.firstReview,
     visitsHere: n,
     visit: visit ?? null,
+    question,
   };
 }
 export type Ticket = Awaited<ReturnType<typeof visitTicket>>;

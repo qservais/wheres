@@ -52,7 +52,7 @@ export const STICKER_LABELS: Record<StickerId, Record<'fr' | 'nl' | 'en' | 'es',
   "bonjour-cafe": {"fr": "Bonjour café", "nl": "Goedemorgen koffie", "en": "Hello Coffee", "es": "Hola café"},
 };
 
-/** « Les couronnes du comptoir » : titres et descriptions de l'interface. Le dessin, lui, n'est jamais traduit. */
+/** « Les couronnes » de King du comptoir : titres et descriptions de l'interface. Le dessin, lui, n'est jamais traduit. */
 type Text = { name: string; description: string };
 export const CROWN_LABELS: Record<CrownId, Record<'fr' | 'nl' | 'en' | 'es', Text>> = {
   'king-du-comptoir': {

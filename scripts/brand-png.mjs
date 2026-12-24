@@ -27,7 +27,7 @@ await sharp(readFileSync(new URL('maps/liege-landscape.svg', dir)), { density: 1
 await sharp(svg('logo-horizontal.svg'), { density: 216 }).resize({ width: 480 }).png().toFile(out('logo-email.png'));
 
 // Stickers pour l'iPhone (widget et iMessage, src/lib/stickers.ts stickerPng) : 408 × 408, moins de 500 Ko (limite d'Apple).
-for (const sub of ['', 'quartiers/', 'partenaires/', 'couronnes/']) {
+for (const sub of ['', 'quartiers/', 'partenaires/', 'eclaireurs/', 'couronnes/']) {
   mkdirSync(new URL(`stickers/png/${sub}`, dir), { recursive: true });
   for (const f of readdirSync(new URL(`stickers/${sub}`, dir)).filter((x) => x.endsWith('.svg'))) {
     await sharp(readFileSync(new URL(`stickers/${sub}${f}`, dir)), { density: 144 }).resize(408, 408, { fit: 'contain', background: '#0000' }).png({ palette: true }).toFile(out(`stickers/png/${sub}${f.replace('.svg', '.png')}`));

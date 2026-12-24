@@ -52,7 +52,7 @@ const month = (d: Date) => d.toLocaleDateString('fr-BE', { month: 'long', year: 
 
     {crowns.length > 0 && (
       <section class="wrap block" aria-labelledby="couronnes">
-        <h2 id="couronnes">Couronnes du comptoir</h2>
+        <h2 id="couronnes">Ses couronnes</h2>
         <ul class="crowns">
           {crowns.map((c) => (
             <li><a href={`/${lang}/${pays(c.citySlug)}/${c.citySlug}/${c.slug}/`}>

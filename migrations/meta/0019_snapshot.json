@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "721ed8f3-33fc-4161-b49d-8bcd754f589e",
+  "id": "64db0851-7d2b-4ff8-9ce8-cc7805846202",
   "prevId": "7e688e11-202b-4ebb-9aa5-8e9749b262e3",
   "tables": {
     "account": {
@@ -1308,20 +1308,13 @@
         }
       }
     },
-    "counter_crowns": {
-      "name": "counter_crowns",
+    "contribution_prompts": {
+      "name": "contribution_prompts",
       "columns": {
-        "cafe_id": {
-          "name": "cafe_id",
+        "visit_id": {
+          "name": "visit_id",
           "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "week": {
-          "name": "week",
-          "type": "text",
-          "primaryKey": false,
+          "primaryKey": true,
           "notNull": true,
           "autoincrement": false
         },
@@ -1332,8 +1325,29 @@
           "notNull": true,
           "autoincrement": false
         },
-        "points": {
-          "name": "points",
+        "cafe_id": {
+          "name": "cafe_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "field": {
+          "name": "field",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "answer": {
+          "name": "answer",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "asked_at": {
+          "name": "asked_at",
           "type": "integer",
           "primaryKey": false,
           "notNull": true,
@@ -1341,21 +1355,22 @@
         }
       },
       "indexes": {
-        "counter_crowns_user": {
-          "name": "counter_crowns_user",
+        "contribution_prompts_user": {
+          "name": "contribution_prompts_user",
           "columns": [
-            "user_id"
+            "user_id",
+            "asked_at"
           ],
           "isUnique": false
         }
       },
       "foreignKeys": {
-        "counter_crowns_cafe_id_cafes_id_fk": {
-          "name": "counter_crowns_cafe_id_cafes_id_fk",
-          "tableFrom": "counter_crowns",
-          "tableTo": "cafes",
+        "contribution_prompts_visit_id_visits_id_fk": {
+          "name": "contribution_prompts_visit_id_visits_id_fk",
+          "tableFrom": "contribution_prompts",
+          "tableTo": "visits",
           "columnsFrom": [
-            "cafe_id"
+            "visit_id"
           ],
           "columnsTo": [
             "id"
@@ -1363,9 +1378,9 @@
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
-        "counter_crowns_user_id_user_id_fk": {
-          "name": "counter_crowns_user_id_user_id_fk",
-          "tableFrom": "counter_crowns",
+        "contribution_prompts_user_id_user_id_fk": {
+          "name": "contribution_prompts_user_id_user_id_fk",
+          "tableFrom": "contribution_prompts",
           "tableTo": "user",
           "columnsFrom": [
             "user_id"
@@ -1375,19 +1390,223 @@
           ],
           "onDelete": "cascade",
           "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {
-        "counter_crowns_cafe_id_week_pk": {
-          "columns": [
-            "cafe_id",
-            "week"
+        },
+        "contribution_prompts_cafe_id_cafes_id_fk": {
+          "name": "contribution_prompts_cafe_id_cafes_id_fk",
+          "tableFrom": "contribution_prompts",
+          "tableTo": "cafes",
+          "columnsFrom": [
+            "cafe_id"
           ],
-          "name": "counter_crowns_cafe_id_week_pk"
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         }
       },
+      "compositePrimaryKeys": {},
       "uniqueConstraints": {},
       "checkConstraints": {}
+    },
+    "contributions": {
+      "name": "contributions",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "client_key": {
+          "name": "client_key",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "user_id": {
+          "name": "user_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "cafe_id": {
+          "name": "cafe_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "kind": {
+          "name": "kind",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "payload": {
+          "name": "payload",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "before": {
+          "name": "before",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "after": {
+          "name": "after",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "photo_key": {
+          "name": "photo_key",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "status": {
+          "name": "status",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "'pending'"
+        },
+        "member_reason": {
+          "name": "member_reason",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "duplicate_of": {
+          "name": "duplicate_of",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "source": {
+          "name": "source",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "media_id": {
+          "name": "media_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "decided_by": {
+          "name": "decided_by",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "decided_at": {
+          "name": "decided_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "contributions_client_key": {
+          "name": "contributions_client_key",
+          "columns": [
+            "user_id",
+            "client_key"
+          ],
+          "isUnique": true
+        },
+        "contributions_user": {
+          "name": "contributions_user",
+          "columns": [
+            "user_id",
+            "created_at"
+          ],
+          "isUnique": false
+        },
+        "contributions_cafe": {
+          "name": "contributions_cafe",
+          "columns": [
+            "cafe_id",
+            "status"
+          ],
+          "isUnique": false
+        },
+        "contributions_status": {
+          "name": "contributions_status",
+          "columns": [
+            "status",
+            "created_at"
+          ],
+          "isUnique": false
+        }
+      },
+      "foreignKeys": {
+        "contributions_user_id_user_id_fk": {
+          "name": "contributions_user_id_user_id_fk",
+          "tableFrom": "contributions",
+          "tableTo": "user",
+          "columnsFrom": [
+            "user_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        },
+        "contributions_cafe_id_cafes_id_fk": {
+          "name": "contributions_cafe_id_cafes_id_fk",
+          "tableFrom": "contributions",
+          "tableTo": "cafes",
+          "columnsFrom": [
+            "cafe_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "contributions_kind": {
+          "name": "contributions_kind",
+          "value": "kind IN ('hours', 'exception', 'closure', 'address', 'attribute', 'photo', 'other', 'new_place')"
+        },
+        "contributions_status": {
+          "name": "contributions_status",
+          "value": "status IN ('pending', 'review', 'accepted', 'refused', 'duplicate', 'withdrawn', 'cancelled')"
+        }
+      }
     },
     "countries": {
       "name": "countries",
@@ -1447,30 +1666,6 @@
           "value": "status IN ('draft', 'published')"
         }
       }
-    },
-    "crown_weeks": {
-      "name": "crown_weeks",
-      "columns": {
-        "week": {
-          "name": "week",
-          "type": "text",
-          "primaryKey": true,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "closed_at": {
-          "name": "closed_at",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {},
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "checkConstraints": {}
     },
     "edit_requests": {
       "name": "edit_requests",
@@ -3050,6 +3245,14 @@
         },
         "friends_hide_visits": {
           "name": "friends_hide_visits",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": false
+        },
+        "hide_questions": {
+          "name": "hide_questions",
           "type": "integer",
           "primaryKey": false,
           "notNull": true,

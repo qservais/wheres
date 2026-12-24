@@ -40,7 +40,7 @@ const post = async (cafeId: string, visitedOn: string, i: number, userId = 'u1')
 };
 const confirmedOn = (userId: string, cafeId: string, visitedOn: string, confirmation: 'confirmed' | 'declared' = 'confirmed') =>
   db.insert(s.visits).values({ id: `${userId}-${cafeId}-${visitedOn}`, userId, cafeId, visitedOn, confirmation, createdAt: NOW });
-/** Écritures du journal du membre depuis `since`, hors Couronne du comptoir (elle n'est pas sur le ticket). */
+/** Écritures du journal du membre depuis `since`, hors Couronne des habitués (elle n'est pas sur le ticket). */
 const written = async (userId: string, since: Date) =>
   (await db.select().from(s.woffeeLedger).where(and(eq(s.woffeeLedger.userId, userId), gte(s.woffeeLedger.createdAt, since)))).filter((r) => r.reason !== 'crown');
 const amounts = (xs: { amount: number }[]) => xs.map((x) => x.amount).sort((a, b) => a - b);
@@ -222,7 +222,7 @@ describe('ticket de tampon', () => {
     expect(new Set(r.ticket.lines.map((l) => l.label).filter((l) => l !== 'Quête de la semaine')))
       .toEqual(new Set(['Nouveau café confirmé sur place', 'Série de 4 semaines', 'Sticker First Sip', 'Sticker Premier tampon']));
     expect(r.ticket.total).toBe(rows.reduce((n, x) => n + x.amount, 0));
-    // Le solde bouge d'autant, Couronne du comptoir comprise (elle n'a pas de ligne ici).
+    // Le solde bouge d'autant, Couronne des habitués comprise (elle n'a pas de ligne ici).
     const crown = (await db.select().from(s.woffeeLedger).where(and(eq(s.woffeeLedger.userId, 'u1'), eq(s.woffeeLedger.reason, 'crown')))).reduce((n, x) => n + x.amount, 0);
     expect(r.woffees).toBe(r.ticket.total + crown);
     expect(r.ticket).toMatchObject({ status: 'confirmed', context: ['Ton 2e café à Liège.'], review: R.firstReview, next: { cta: 'Voir les cafés qui comptent' } });

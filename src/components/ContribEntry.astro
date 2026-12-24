@@ -1,0 +1,21 @@
+---
+// Les Éclaireurs du café : l'entrée discrète d'une proposition (fiche, Explorer). Un lien vers /contribuer/, que le script ouvre en feuille sur place.
+import ContribSheet from './ContribSheet.astro';
+interface Props { lang: string; href: string; ask: string; label: string; pose: '15-review' | '17-lookout' }
+const { lang, href, ask, label, pose } = Astro.props;
+---
+<div class="ce">
+  <div>
+    <p>{ask}</p>
+    <a href={href} data-contrib-open>{label}</a>
+  </div>
+  <img src={`/brand/mascots/${pose}.svg`} alt="" width="72" height="72" loading="lazy" decoding="async" />
+</div>
+<ContribSheet lang={lang} />
+
+<style>
+  .ce { display: flex; align-items: center; justify-content: space-between; gap: var(--s-3); padding-block: var(--s-3); }
+  p { margin: 0; font-size: var(--fs-sm); color: var(--muted); }
+  a { display: inline-flex; align-items: center; min-height: var(--tap); color: var(--ink); font-weight: 700; text-underline-offset: .2em; }
+  img { flex: none; width: 72px; height: 72px; }
+</style>

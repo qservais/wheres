@@ -53,7 +53,7 @@ const sections = [{ title: 'Bienvenue', list: loose.bienvenue ?? [] }]
     { title: `Quartiers de ${c.name}`, list: c.quartiers },
     { title: `Envies à ${c.name}`, list: c.themes },
   ]))
-  .concat([{ title: 'Habitudes', list: loose.habitudes ?? [] }, { title: 'Voyage', list: loose.voyage ?? [] }, { title: 'Avis', list: loose.avis ?? [] }, { title: 'Les couronnes du comptoir', list: loose.couronne ?? [] }])
+  .concat([{ title: 'Habitudes', list: loose.habitudes ?? [] }, { title: 'Voyage', list: loose.voyage ?? [] }, { title: 'Avis', list: loose.avis ?? [] }, { title: 'Les couronnes', list: loose.couronne ?? [] }])
   .filter((s) => s.list.length);
 const heldCount = items.filter((it) => it.held).length;
 ---

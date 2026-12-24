@@ -1,6 +1,6 @@
 // « King du comptoir » : une compétition par adresse et par semaine (lundi 00 h au lundi suivant exclu, Europe/Brussels).
 // Un point par membre et par jour civil avec une visite confirmée sur place, daté par l'horloge du serveur (confirmed_at).
-// À part de la « Couronne du comptoir » permanente (leaderboard.ts) : aucun woffee, aucun bon, aucun effet sur le classement général.
+// À part de la « Couronne des habitués » permanente (leaderboard.ts) : aucun woffee, aucun bon, aucun effet sur le classement général.
 import { desc, eq, inArray, max, sql, type SQL } from 'drizzle-orm';
 import { chunks, type Db } from '../db/client';
 import { cafes, cities, counterCrowns, countries, crownWeeks, userBadges } from '../db/schema';

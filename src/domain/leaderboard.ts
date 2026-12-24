@@ -132,7 +132,7 @@ export interface RegularRow { rank: number; handle: string; days: number; public
  * Habitués d'un café : jours distincts de visite confirmée, à égalité le premier arrivé à ce nombre
  * (dernier jour le plus ancien, puis saisie la plus ancienne). Sont classés les membres avec pseudo qui ont
  * un profil public OU qui participent au classement (profil privé accepté) ; seul un profil public est lié.
- * `me` donne le rang qu'aurait le membre parmi eux, même non listé. Le n°1 porte la Couronne du comptoir.
+ * `me` donne le rang qu'aurait le membre parmi eux, même non listé. Le n°1 porte la Couronne des habitués.
  * `me.toCrown` : visites qu'il manque à un membre listé pour la prendre (une de plus que le détenteur, qui garde sa place à égalité) ; 0 sinon.
  * `me.lostCrown` : il l'a déjà portée ici (crédit `crown:<café>` au journal) et un autre la porte.
  * shortcut: une couronne reçue sans visite ce jour-là (retrait du détenteur) n'est pas au journal, donc pas signalée perdue ; passer à un historique dédié si le besoin apparaît.
@@ -156,7 +156,7 @@ export async function cafeRegulars(db: Db, cafeId: string, { userId, limit = 10 
   return { rows, total: ranked.length, crown: ranked[0] ? { userId: ranked[0].id, handle: ranked[0].handle!, days: ranked[0].days, public: !!ranked[0].pub } : null, me };
 }
 
-/** Crédite la Couronne du comptoir à son détenteur actuel (+20 une seule fois par café et par membre). Renvoie le gain. */
+/** Crédite la Couronne des habitués à son détenteur actuel (+20 une seule fois par café et par membre). Renvoie le gain. */
 export async function awardCrown(db: Db, cafeId: string): Promise<{ userId: string; woffees: number } | null> {
   const { crown } = await cafeRegulars(db, cafeId, { limit: 1 });
   return crown ? { userId: crown.userId, woffees: await credit(db, crown.userId, WOFFEE_RULES.crown, 'crown', `crown:${cafeId}`) } : null;

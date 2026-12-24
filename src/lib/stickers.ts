@@ -151,13 +151,16 @@ export const DISTRICT_ART: Record<string, string> = {
   'quartier:liege:belle-ile': '/brand/stickers/quartiers/belle-ile.svg',
   'quartier:liege:longdoz-mediacite': '/brand/stickers/quartiers/longdoz-mediacite.svg',
 };
-/** Collection « Les couronnes du comptoir » (règles : src/domain/king.ts). Dessins du kit, montrés tels quels : ni filtre, ni contour, ni inclinaison. */
+/** Collection « Les couronnes » de King du comptoir (règles : src/domain/king.ts). Dessins du kit, montrés tels quels : ni filtre, ni contour, ni inclinaison. */
 export const CROWN_IDS = ['king-du-comptoir', 'encore-moi', 'comme-a-la-maison', 'tournee-royale', 'intouchable', 'legende-locale'] as const;
 export type CrownId = (typeof CROWN_IDS)[number];
+/** Les Éclaireurs du café : huit dessins du kit, montrés tels quels (ids : ECLAIREUR_STICKERS, src/domain/contributions.ts). */
+const ECLAIREUR_ART = new Set(['coup-de-pouce', 'oeil-de-lynx', 'a-la-bonne-heure', 'denicheur-de-pepites', 'paparazzi', 'guide-du-coin', 'eclaireur', 'la-redaction']);
 /** Visuel d'un badge : sticker de la Library, sinon dessin de quartier ; undefined = rendu de repli (Sticker.astro). */
 export const badgeArtSrc = (badgeId: string): string | undefined => {
   const s = stickerForBadge(badgeId);
-  return s ? stickerSrc(s) : DISTRICT_ART[badgeId] ?? ((CROWN_IDS as readonly string[]).includes(badgeId) ? `/brand/stickers/couronnes/${badgeId}.svg` : undefined);
+  return s ? stickerSrc(s) : DISTRICT_ART[badgeId] ?? (ECLAIREUR_ART.has(badgeId) ? `/brand/stickers/eclaireurs/${badgeId}.svg`
+    : (CROWN_IDS as readonly string[]).includes(badgeId) ? `/brand/stickers/couronnes/${badgeId}.svg` : undefined);
 };
 
 /**

@@ -17,7 +17,7 @@ import { isPartnerSticker, ownedSticker } from '../../../lib/stickers';
 import { REACH_FAMILY_ORDER, reachHref } from '../../../lib/sticker-collection';
 import type { BadgeFamily } from '../../../domain/badges';
 import { WOFFEE_RULES } from '../../../domain/woffees';
-import { isPublishedLang } from '../../../lib/i18n';
+import { isPublishedLang, t } from '../../../lib/i18n';
 
 const { lang } = Astro.params;
 if (!isPublishedLang(lang)) return new Response(null, { status: 404 });
@@ -30,12 +30,12 @@ const filtre = ({ obtenus: 'obtenus', 'a-gagner': 'a-gagner' } as const)[Astro.u
 const u = (p: string) => `/${lang}/${p}`;
 
 const FAMILY_LABEL: Record<BadgeFamily, string> = {
-  ville: 'Paliers de ville', quartier: 'Quartiers', theme: 'Envies', voyage: 'Voyage', habitudes: 'Habitudes', avis: 'Avis', bienvenue: 'Bienvenue', boutique: 'Boutique', couronne: 'Les couronnes du comptoir',
+  ville: 'Paliers de ville', quartier: 'Quartiers', theme: 'Envies', voyage: 'Voyage', habitudes: 'Habitudes', avis: 'Avis', bienvenue: 'Bienvenue', boutique: 'Boutique', eclaireurs: 'Les Éclaireurs', couronne: 'Les couronnes',
 };
 const live = (id: string) => info[id].family !== 'boutique' && !info[id].out && (!info[id].citySlug || pp.publishedCities.has(info[id].citySlug!));
 const toWin = Object.keys(info).filter((id) => !heldIds.has(id) && live(id) && (progress[id]?.target ?? 0) > 0)
   .sort((a, b) => progress[b].current / progress[b].target - progress[a].current / progress[a].target || a.localeCompare(b));
-const groups = REACH_FAMILY_ORDER.map((f) => ({ f, ids: toWin.filter((id) => info[id].family === f) })).filter((g) => g.ids.length);
+const groups = [...REACH_FAMILY_ORDER, 'eclaireurs' as const].map((f) => ({ f, ids: toWin.filter((id) => info[id].family === f) })).filter((g) => g.ids.length);
 const owned = pp.mine; // badges obtenus, du plus récent au plus ancien
 const awardedLabel = (d: Date) => d.toLocaleDateString('fr-BE', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Europe/Brussels' });
 const partners = pp.shopMine.filter((b) => isPartnerSticker(b.stickerId));
@@ -95,13 +95,14 @@ const segs = [['tout', 'Tout', ''], ['obtenus', 'Obtenus', '?filtre=obtenus'], [
                 return (
                   <li class:list={{ q: g.f === 'quartier' }}>
                     <StickerPick id={id} info={info[id]} held={false} p={progress[id]} compact={g.f === 'quartier'} />
-                    {g.f === 'quartier'
+                    {g.f === 'eclaireurs' ? null : g.f === 'quartier'
                       ? <a class="next" href={next.href}>Voir les cafés<span class="visually-hidden"> de {info[id].name}</span><Icon name="arrow-right" size={18} /></a>
                       : <a class="next" href={next.href}>{progress[id].current === 0 ? 'À découvrir · ' : ''}{next.filtered ? 'Voir les cafés qui comptent' : 'Explorer'}<Icon name="arrow-right" size={18} /></a>}
                   </li>
                 );
               })}
             </ul>
+            {g.f === 'eclaireurs' && <a class="go" href={u('profil/contributions/')}><Icon name="edit" size={20} />{t(lang, 'contrib.mine')}</a>}
           </section>
         ))}
         {lockedSecrets.length > 0 && (
@@ -147,7 +148,7 @@ const segs = [['tout', 'Tout', ''], ['obtenus', 'Obtenus', '?filtre=obtenus'], [
         <a class="go" href={u('boutique/#stickers')}><Icon name="shopping-bag" size={20} />Voir la boutique</a>
       </section>
     )}
-    <p class="rule">Chaque café compte une fois. Le sticker Local Legend demande des visites confirmées sur place. Chaque sticker gagné rapporte {WOFFEE_RULES.badge} woffees{pp.king && ', sauf les couronnes du comptoir'}.</p>
+    <p class="rule">Chaque café compte une fois. Le sticker Local Legend demande des visites confirmées sur place. Chaque sticker gagné rapporte {WOFFEE_RULES.badge} woffees{pp.king && ', sauf les couronnes de la semaine'}.</p>
   </div>
 </Base>
 

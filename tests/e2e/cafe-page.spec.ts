@@ -92,3 +92,12 @@ test('menu relevé sans aucun prix : « Au menu », jamais « Les prix »', asyn
   await page.goto('/fr/belgique/liege/get-your-mug-carmes/');
   await expect(page.locator('.menu h2')).toHaveText('Les prix');
 });
+
+test('carte des prix : les rubriques restent sous le titre de section, leurs heures passent en petit et ne se coupent pas', async ({ page }) => {
+  await page.goto('/fr/belgique/liege/the-cap-liege/');
+  const size = (sel: string) => page.locator(sel).first().evaluate((e) => parseFloat(getComputedStyle(e).fontSize));
+  const [title, name, detail] = [await size('.menu h2'), await size('.menu .s-name'), await size('.menu .s-name small')];
+  expect(title).toBeGreaterThan(name);
+  expect(name).toBeGreaterThan(detail);
+  await expect(page.locator('.menu .s-name').first()).toHaveText('Le matin8\u00a0h\u00a030 à 11\u00a0h\u00a030');
+});

@@ -23,6 +23,9 @@ export const COLLECTION_KIND = ['city_reference', 'editorial'] as const;
 export const PROOF_TYPE = ['domain_challenge', 'phone_callback', 'document'] as const;
 export const CLAIM_STATUS = ['pending', 'verified', 'refused', 'disputed', 'revoked'] as const;
 export const EDIT_STATUS = ['pending', 'approved', 'refused'] as const;
+/** Les Éclaireurs du café : ce qu'un membre peut proposer, et où en est sa proposition (src/domain/contributions.ts). */
+export const CONTRIBUTION_KIND = ['hours', 'exception', 'closure', 'address', 'attribute', 'photo', 'other', 'new_place'] as const;
+export const CONTRIBUTION_STATUS = ['pending', 'review', 'accepted', 'refused', 'duplicate', 'withdrawn', 'cancelled'] as const;
 export const OFFER_STATUS = ['draft', 'active', 'archived'] as const;
 export const REVIEW_STATUS = ['published', 'hidden', 'removed'] as const;
 
@@ -201,6 +204,8 @@ export const user = sqliteTable('user', {
   emailRecapSentAt: ts('email_recap_sent_at'),
   /** Amis : cache ses tampons à ses amis (cafés, semaine, classement entre amis), sans rompre l'amitié. */
   friendsHideVisits: bool('friends_hide_visits').notNull().default(false),
+  /** Éclaireurs : plus de question facultative sur le ticket. */
+  hideQuestions: bool('hide_questions').notNull().default(false),
 }, (t) => [check('user_role', inList('role', USER_ROLE))]);
 
 export const session = sqliteTable('session', {
@@ -512,6 +517,53 @@ export const friendships = sqliteTable('friendships', {
 // ── Journal et compteurs ─────────────────────────────────────────────────────
 
 /** actor_id sans clé étrangère : anonymisé (NULL) à la suppression d'un compte, ou 'claude-ops'. */
+// ── Les Éclaireurs du café ───────────────────────────────────────────────────
+
+/**
+ * Proposition d'un membre. File à part d'`edit_requests`, qui donne à un gérant le droit de publier : ici rien ne se publie sans décision
+ * de la rédaction (scripts/ops/contributions.ts).
+ */
+export const contributions = sqliteTable('contributions', {
+  id: text('id').primaryKey(),
+  /** Posée par le formulaire : un double envoi retrouve la même proposition. */
+  clientKey: text('client_key').notNull(),
+  userId: text('user_id').references(() => user.id, { onDelete: 'set null' }),
+  cafeId: text('cafe_id').references(() => cafes.id, { onDelete: 'set null' }),
+  kind: text('kind', { enum: CONTRIBUTION_KIND }).notNull(),
+  payload: text('payload', { mode: 'json' }).$type<Record<string, unknown>>().notNull(),
+  /** Valeur de la fiche à l'envoi, puis juste après l'acceptation : la même lecture SQL, comparée avant toute écriture. */
+  before: text('before'),
+  after: text('after'),
+  photoKey: text('photo_key'),
+  status: text('status', { enum: CONTRIBUTION_STATUS }).notNull().default('pending'),
+  /** Mot montré au membre avec la décision. */
+  memberReason: text('member_reason'),
+  duplicateOf: text('duplicate_of'),
+  /** Source de la vérification et photo publiée, jamais montrées au membre. */
+  source: text('source'),
+  mediaId: text('media_id'),
+  decidedBy: text('decided_by'),
+  createdAt: ts('created_at').notNull(),
+  decidedAt: ts('decided_at'),
+}, (t) => [
+  check('contributions_kind', inList('kind', CONTRIBUTION_KIND)),
+  check('contributions_status', inList('status', CONTRIBUTION_STATUS)),
+  uniqueIndex('contributions_client_key').on(t.userId, t.clientKey),
+  index('contributions_user').on(t.userId, t.createdAt),
+  index('contributions_cafe').on(t.cafeId, t.status),
+  index('contributions_status').on(t.status, t.createdAt),
+]);
+
+/** Question facultative d'un ticket : une ligne par visite qui en a reçu une. `answer` : yes, no, unknown ou skip. */
+export const contributionPrompts = sqliteTable('contribution_prompts', {
+  visitId: text('visit_id').primaryKey().references(() => visits.id, { onDelete: 'cascade' }),
+  userId: text('user_id').notNull().references(() => user.id, { onDelete: 'cascade' }),
+  cafeId: text('cafe_id').notNull().references(() => cafes.id, { onDelete: 'cascade' }),
+  field: text('field').notNull(),
+  answer: text('answer'),
+  askedAt: ts('asked_at').notNull(),
+}, (t) => [index('contribution_prompts_user').on(t.userId, t.askedAt)]);
+
 export const auditLog = sqliteTable('audit_log', {
   id: text('id').primaryKey(),
   actorId: text('actor_id'),
