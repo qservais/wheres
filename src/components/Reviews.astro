@@ -154,6 +154,7 @@ const month = (d: Date) => d.toLocaleDateString('fr-BE', { month: 'long', year: 
 
 <script>
   import { mount } from '../scripts/screen';
+  import { track } from '../scripts/analytics';
   mount('[data-avis-open]', (el) => el.showPopover()); // erreur au retour sans JS : la feuille se rouvre sur le message
   mount<HTMLFormElement>('form[data-review]', (form) => {
     const ta = form.querySelector<HTMLTextAreaElement>('[data-count]')!;
@@ -210,6 +211,7 @@ const month = (d: Date) => d.toLocaleDateString('fr-BE', { month: 'long', year: 
       if (!res) return form.submit();
       if (res.ok) {
         const { woffees } = (await res.json()) as { woffees: number };
+        if (woffees > 0) track('review');
         const done = document.createElement('p');
         done.className = 'note ok';
         done.setAttribute('role', 'status');

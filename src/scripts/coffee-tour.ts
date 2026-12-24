@@ -1,6 +1,7 @@
 // Coffee Tour lancé sur l'iPhone (TourPlugin.swift) : une activité en direct, de « Commencer » à la fin du tour.
 // La session vit sur l'appareil, liée au compte. La progression vient toujours du serveur ; le prochain café se choisit côté iPhone, avec les horaires.
 import type { Plugin } from './native';
+import { track } from './analytics';
 import { mount } from './screen';
 
 const KEY = 'wc:app:tour';
@@ -59,7 +60,7 @@ export function bindTour(tour: Plugin, whoami: () => string) {
       else try {
         const t: Tour = { me: whoami(), path, ids: ids.split(' '), at: Date.now() };
         const { on } = await tour.start({ label, path, ids: t.ids, seen: await seenOf(t.ids), until: t.at + LIFE });
-        if (on) store(t);
+        if (on) { store(t); track('tour_start', { item: label }); }
         msg.textContent = on ? 'C’est parti : ton tour s’affiche sur l’écran verrouillé.'
           : 'Impossible de l’afficher : autorise les activités en direct dans Réglages, Where’s Coffee?, puis réessaie.';
       } catch { msg.textContent = 'Le tour n’a pas pu commencer. Vérifie ta connexion, puis réessaie.'; }

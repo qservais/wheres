@@ -9,7 +9,7 @@ export default defineConfig({
   use: {
     baseURL, trace: 'retain-on-failure',
     // L'intro animée de l'accueil est marquée « déjà vue » partout, sauf dans intro.spec.ts qui teste ses règles.
-    storageState: { cookies: [], origins: [{ origin: baseURL, localStorage: [{ name: 'wc:intro:v1:seen', value: '1' }, { name: 'wc:intro:v1:last-shown', value: '9999999999999' }] }] },
+    storageState: { cookies: [], origins: [{ origin: baseURL, localStorage: [{ name: 'wc:intro:v1:seen', value: '1' }, { name: 'wc:intro:v1:last-shown', value: '9999999999999' }, { name: 'wc:mesure', value: '{"ok":false,"at":9999999999999}' }] }] },
   },
   projects: [
     // Mobile d'abord : 390 × 844.

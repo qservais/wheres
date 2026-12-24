@@ -1,7 +1,7 @@
 ---
 // Pied de page commun (kit d'harmonisation, 05-composants). Uniquement des routes qui existent dans src/pages.
 // « compact » : passeport et profil, une ligne de liens utiles sans polluer le passeport.
-// Pas de lien « Proposer un café », « Contact », « À propos » ni « Préférences cookies » : ces pages n'existent pas.
+// Pas de lien « Proposer un café », « Contact », « À propos » : ces pages n'existent pas.
 import type { Lang } from '../lib/i18n';
 import Mascot from './Mascot.astro';
 interface Props { lang: Lang; compact?: boolean }
@@ -16,7 +16,7 @@ const cols = [
 // Rangée légale : libellés courts pour tenir sur une ligne dès 320 px, langue comprise ; le nom complet reste le nom accessible.
 const legal: [string, string, string?][] = [
   ...(compact ? [['Méthode', u('methode/'), 'Notre méthode'] as [string, string, string]] : []),
-  ['Confidentialité', u('confidentialite/')], ['Mentions', u('mentions-legales/'), 'Mentions légales'], ['Conditions', u('conditions/')],
+  ['Confidentialité', u('confidentialite/')], ['Cookies', u('confidentialite/#mesure'), 'Cookies et mesure d’audience'], ['Mentions', u('mentions-legales/'), 'Mentions légales'], ['Conditions', u('conditions/')],
 ];
 ---
 <footer class:list={['app-footer', { compact }]}>

@@ -1,0 +1,29 @@
+---
+// Mesure d'audience : la question, posée une fois. « Refuser » et « Accepter » ont le même poids ; sans réponse, rien n'est mesuré (src/scripts/analytics.ts).
+interface Props { lang: string }
+const { lang } = Astro.props;
+---
+<section class="cc" data-consent hidden aria-labelledby="cc-t">
+  <h2 id="cc-t">On compte les visites&nbsp;?</h2>
+  <p>Avec ton accord, Google Analytics nous montre quelles pages servent et quoi améliorer. Pas de publicité. <a href={`/${lang}/confidentialite/#mesure`}>En savoir plus</a></p>
+  <div>
+    <button type="button" class="btn" data-consent-set="non">Refuser</button>
+    <button type="button" class="btn" data-consent-set="oui">Accepter</button>
+  </div>
+</section>
+
+<style>
+  .cc {
+    position: fixed; z-index: 55; left: 12px; right: 12px; bottom: calc(var(--tabbar-h) + 28px + env(safe-area-inset-bottom)); box-sizing: border-box; max-width: 26rem; margin: 0 auto;
+    display: grid; gap: var(--s-3); padding: var(--s-4); border: var(--rule); background: var(--paper-hi); color: var(--ink);
+    transition: translate .38s cubic-bezier(0.2, 0, 0, 1), display .38s allow-discrete;
+  }
+  .cc[hidden] { display: none; translate: 0 calc(100% + var(--tabbar-h) + 60px); }
+  @starting-style { .cc { translate: 0 calc(100% + var(--tabbar-h) + 60px); } }
+  h2 { margin: 0; font-size: var(--fs-md); }
+  p { margin: 0; font-size: var(--fs-sm); line-height: 1.4; }
+  a { font-weight: 700; }
+  div { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s-2); }
+  .btn { min-height: 48px; padding-inline: var(--s-2); }
+  @media (min-width: 64rem) { .cc { left: auto; right: var(--s-5); bottom: var(--s-5); margin: 0; } }
+</style>

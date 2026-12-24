@@ -21,7 +21,7 @@ L'app charge le site dans une webview. Apple demande de déclarer ce qui est col
 | Jours où le membre a ouvert une page en étant connecté (la date seule, 31 jours) | Serveur, table `activity_days` | Oui | `src/middleware.ts`, `src/domain/account.ts` |
 | Adresse IP et User-Agent de la session | Serveur, table `session` | Oui | `src/db/schema.ts` (`ip_address`, `user_agent`), `src/auth/auth.ts` (`cf-connecting-ip`) |
 | Revendication d'un café par son gérant : rôle, e-mail professionnel, justificatif | Serveur et R2 (`claims/`) | Oui | `src/domain/claims.ts`, `src/domain/account.ts` |
-| Position pour « Autour de moi » et « Me recentrer » | Reste sur l'appareil. Le tri par distance et le centrage se font dans la page | Non | `src/lib/locate.ts` (première ligne), `src/pages/[lang]/explore.astro`, `src/pages/[lang]/carte.astro` |
+| Position pour « Autour de moi », « Me recentrer » et le bouton « J'y suis » (si déjà permise) | Reste sur l'appareil. Le tri par distance et le centrage se font dans la page | Non | `src/lib/locate.ts` (première ligne), `src/pages/[lang]/explore.astro`, `src/pages/[lang]/carte.astro` |
 | Position pour « Arrête-toi pour un café » et le widget (iPhone) | Reste sur l'appareil : l'iPhone télécharge la liste publique (`GET /api/cafes.json`, sans position) et compare lui-même | Non | `mobile/ios/App/Shared/Cafes.swift`, `mobile/ios/App/App/NearbyPlugin.swift`, `mobile/ios/App/Widget/NearbyWidget.swift` |
 | Position pour « Je suis sur place » (scanner) | Envoyée une fois au serveur (`POST /api/nearby`), comparée aux coordonnées des cafés, puis jetée | Non (rien n'est gardé) | `src/pages/api/nearby.ts` |
 | Position pour confirmer une visite | Envoyée une fois au serveur (`lat`, `lon`, `accuracy` dans le `POST /api/visits`), comparée aux coordonnées du café (150 m), puis jetée. Seul le statut est enregistré | Non (rien n'est gardé) | `src/components/CafeActions.astro` (`getCurrentPosition`), `src/pages/api/visits.ts`, `src/domain/collection.ts` (`confirmationFor`) |
@@ -29,7 +29,7 @@ L'app charge le site dans une webview. Apple demande de déclarer ce qui est col
 | Réglages du rappel du week-end et de la pause café du jour | Restent sur l'appareil (`localStorage`) | Non | `src/scripts/native.ts` (`wc:app:weekend-reminder`, `wc:app:daily`) |
 | Cookie `wc_like` (« j'aime » sans compte) | Identifiant aléatoire, le serveur n'en garde qu'un hachage | Non | `src/lib/voter.ts` |
 
-Traceurs tiers : aucun. Pas d'outil de mesure d'audience, pas de pixel, pas de SDK publicitaire (recherche dans `src/` et `package.json`). Les polices sont servies par le site (`/fonts/`, `src/layouts/Base.astro`). Les plugins Capacitor installés (`mobile/package.json` : app, haptics, share, splash-screen, status-bar, local-notifications) n'envoient rien à un tiers.
+Traceurs tiers : Google Analytics 4 par Tag Manager, seulement après « Accepter » (`src/scripts/analytics.ts`, `docs/mesure-audience.md`). **À déclarer chez Apple et Google avant la prochaine soumission** : interactions avec le produit et identifiant (cookie `_ga`), pour l'analyse, non liés à l'identité, sans suivi. Pas de pixel, pas de SDK publicitaire. Les polices sont servies par le site (`/fonts/`, `src/layouts/Base.astro`). Les plugins Capacitor installés (`mobile/package.json` : app, haptics, share, splash-screen, status-bar, local-notifications) n'envoient rien à un tiers.
 
 Deux hôtes tiers sont contactés depuis la webview :
 - `tiles.openfreemap.org`, pour les tuiles de la carte (`src/lib/map-style.ts`). Il reçoit l'adresse IP et la zone affichée.

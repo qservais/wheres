@@ -6,12 +6,12 @@ import { isPublishedLang } from '../../lib/i18n';
 const { lang } = Astro.params;
 if (!isPublishedLang(lang)) return new Response(null, { status: 404 });
 ---
-<Legal lang={lang} title="Politique de confidentialité" description="Quelles données Where's Coffee? traite, pourquoi, combien de temps, et comment exercer tes droits (RGPD)." updated="23 décembre 2026">
+<Legal lang={lang} title="Politique de confidentialité" description="Quelles données Where's Coffee? traite, pourquoi, combien de temps, et comment exercer tes droits (RGPD)." updated="24 décembre 2026">
   <h2>Responsable du traitement</h2>
   <p>Quentin Servais, éditeur de Where's Coffee?. Contact : <a href="mailto:contact@wheres.coffee">contact@wheres.coffee</a>.</p>
 
   <h2>Sans compte</h2>
-  <p>Tu peux explorer le guide sans compte. Nous ne posons aucun cookie publicitaire ni de mesure d'audience. La fonction « Autour de moi » demande ta position au clic, pour trier les résultats. Si tu as déjà autorisé la localisation, la carte t'y situe aussi à l'ouverture, et la fiche d'un café regarde si tu y es, pour afficher « J'y suis ». Ta position reste sur ton appareil : elle ne nous est pas envoyée.</p>
+  <p>Tu peux explorer le guide sans compte. Nous ne posons aucun cookie publicitaire, et aucun cookie de mesure d'audience sans ton accord. La fonction « Autour de moi » demande ta position au clic, pour trier les résultats. Si tu as déjà autorisé la localisation, la carte t'y situe aussi à l'ouverture, et la fiche d'un café regarde si tu y es, pour afficher « J'y suis ». Ta position reste sur ton appareil : elle ne nous est pas envoyée.</p>
 
   <h2>Données traitées et bases légales</h2>
   <table class="rgpd">
@@ -34,16 +34,27 @@ if (!isPublishedLang(lang)) return new Response(null, { status: 404 });
   <p>Notes et photos de visite sont privées. Un propriétaire d'établissement n'a jamais accès à tes visites, favoris ou notes.</p>
 
   <h2>Application mobile</h2>
-  <p>L'application iOS et Android affiche ce même site : elle traite les mêmes données, de la même façon, et ne contient ni publicité ni outil de mesure d'audience. Six précisions :</p>
+  <p>L'application iOS et Android affiche ce même site : elle traite les mêmes données, de la même façon, et ne contient pas de publicité. La mesure d'audience n'y tourne que si tu l'acceptes, comme sur le site. Quelques précisions :</p>
   <ul>
     <li>Connexion : tu reçois un code à 6 chiffres par e-mail, valable 10 minutes et utilisable une fois. Sur iPhone, tu peux aussi passer par Apple ou Google : nous recevons ton nom et ton adresse e-mail, ou l'adresse de relais si tu choisis « Masquer mon adresse e-mail » chez Apple.</li>
-    <li>Position (iPhone) : l'application te demande l'accès dès la première ouverture, pour te montrer les cafés autour de toi et remplir le widget. Tu peux refuser, et changer d'avis dans les réglages de ton téléphone. Elle ne nous est envoyée que si tu confirmes une visite ou touches « Je suis sur place », le temps de vérifier que tu y es.</li>
+    <li>Position (iPhone) : l'application te demande l'accès à la première ouverture, après t'avoir dit pourquoi, pour te montrer les cafés autour de toi et remplir le widget. Tu peux refuser, et changer d'avis dans les réglages de ton téléphone. Elle ne nous est envoyée que si tu confirmes une visite ou touches « Je suis sur place », le temps de vérifier que tu y es.</li>
     <li>Appareil photo : il sert à {SCANNER && 'scanner le QR du comptoir et à '}ajouter une photo à une visite. {SCANNER && 'Le QR est lu sur ton appareil. '}Seule une photo que tu choisis d'ajouter nous est envoyée.</li>
     <li>Rappel du week-end et pause café du jour : si tu les actives dans Moi, Paramètres, les notifications sont programmées sur ton appareil. Rien ne nous est envoyé et tu peux les couper au même endroit.</li>
     <li>Cafés à proximité (iPhone) : si tu actives « Arrête-toi pour un café » ou ajoutes le widget, ton iPhone télécharge la liste publique des cafés et la compare à ta position. La comparaison se fait sur l'appareil : ta position ne nous est pas envoyée. Si tu as un compte, ton iPhone reçoit aussi, pour tous les cafés du guide, ceux que tu as déjà visités et ceux qui complètent un sticker, pour choisir quoi te signaler. Il garde la liste des cafés surveillés et déjà signalés, sans nous la transmettre. Tu coupes la notification dans Moi, Paramètres, et le widget en le retirant de ton écran.</li>
     <li>Stickers (iPhone) : la liste de tes stickers obtenus et le prochain à gagner sont copiés sur ton iPhone pour les widgets et iMessage. Ils sont effacés quand tu te déconnectes. Un sticker collé dans une conversation passe par Apple : nous n'en savons rien.</li>
     <li>Coffee Tour (iPhone) : quand tu commences un tour, sa progression et le prochain café s'affichent sur ton écran verrouillé et dans la Dynamic Island. Le tour en cours reste sur ton appareil, sans ta position. Il s'efface quand tu le termines, l'arrêtes ou te déconnectes, et au plus tard après 8 heures, à l'ouverture suivante de l'application.</li>
   </ul>
+
+  <h2 id="mesure">Cookies et mesure d'audience</h2>
+  <p>Si tu l'acceptes, et seulement dans ce cas, Google Analytics nous aide à savoir quelles pages servent et quoi améliorer, sur le site et dans l'application. Base légale : ton consentement (6.1.a).</p>
+  <ul>
+    <li>Ce qui part chez Google : les pages vues, quelques actions (visite d'un café, « j'aime », avis publié, sans son texte, itinéraire, partage, sticker gagné), le type d'appareil, une zone approximative déduite de ton adresse IP, et si tu es connecté ou non.</li>
+    <li>Ce qui n'y part jamais : ton nom, ton e-mail, ton pseudo, ce que tu cherches, tes notes, tes photos et ta position précise.</li>
+    <li>Cookies <code>_ga</code> et <code>_ga_*</code> : un numéro aléatoire qui reconnaît ton navigateur, gardé six mois. Google conserve les données liées à ce numéro quatorze mois au plus. Aucun usage publicitaire.</li>
+    <li>Ton choix est gardé six mois sur ton appareil (<code>wc:mesure</code>, pas un cookie), puis on te repose la question.</li>
+  </ul>
+  <p><strong data-consent-state>Sans JavaScript, rien n'est mesuré.</strong> Tu peux changer d'avis quand tu veux. Refuser après coup efface les cookies de mesure.</p>
+  <p class="mesure"><button type="button" class="btn" data-consent-set="non">Refuser</button> <button type="button" class="btn" data-consent-set="oui">Accepter</button></p>
 
   <h2>Durées de conservation</h2>
   <ul>
@@ -66,7 +77,7 @@ if (!isPublishedLang(lang)) return new Response(null, { status: 404 });
   <ul>
     <li>Cloudflare (hébergement, base de données, stockage des photos, envoi des e-mails).</li>
     <li>Apple, seulement si tu choisis « Continuer avec Apple » dans l'application iPhone, selon sa <a href="https://www.apple.com/legal/privacy/fr-ww/">politique de confidentialité</a>.</li>
-    <li>Google, seulement si tu choisis « Continuer avec Google » ou si tu ouvres le bloc « Horaires selon Google ». Google reçoit alors les données techniques de ton navigateur, selon sa <a href="https://policies.google.com/privacy?hl=fr">politique de confidentialité</a>.</li>
+    <li>Google, seulement si tu acceptes la mesure d'audience, si tu choisis « Continuer avec Google » ou si tu ouvres le bloc « Horaires selon Google ». Google reçoit alors les données techniques de ton navigateur, selon sa <a href="https://policies.google.com/privacy?hl=fr">politique de confidentialité</a>.</li>
   </ul>
   <p>La carte est dessinée avec les fonds de carte d'<a href="https://openfreemap.org/">OpenFreeMap</a> : pour te les envoyer, ce service reçoit ton adresse IP et la zone de carte affichée, sans lien avec ton compte.</p>
   <p>Ces prestataires peuvent traiter des données hors de l'Union européenne, avec les garanties prévues par le RGPD (Data Privacy Framework entre l'UE et les États-Unis ou clauses contractuelles types). Aucune donnée n'est vendue.</p>

@@ -11,6 +11,7 @@ import AppFooter from '../components/AppFooter.astro';
 import StickerReveal from '../components/StickerReveal.astro';
 import SecretReveal from '../components/SecretReveal.astro';
 import AppWelcome from '../components/AppWelcome.astro';
+import Consent from '../components/Consent.astro';
 import QrScanner from '../components/QrScanner.astro';
 import { headerData, showRanking } from '../lib/once';
 import { APP_UA } from '../lib/app';
@@ -56,9 +57,11 @@ const og = ogImage ?? { src: '/brand/og-default.png', alt: OG_ALT.default, width
     <ClientRouter fallback="swap" />
     <script>
       import '../scripts/router';
+      import { initAnalytics } from '../scripts/analytics';
       import { initNative } from '../scripts/native';
       import { mountSheetExit } from '../scripts/sheet-exit';
       initNative();
+      initAnalytics();
       mountSheetExit();
     </script>
     {/* Doigt, souris ou clavier ? L'anneau de focus ne sert qu'au clavier (tokens.css). */}
@@ -125,6 +128,7 @@ const og = ogImage ?? { src: '/brand/og-default.png', alt: OG_ALT.default, width
     {footer && <AppFooter lang={lang} compact={footer === 'compact'} />}
     {tabbar && <TabBar lang={lang} />}
     <AppWelcome />
+    <Consent lang={lang} />
     {user && <QrScanner />}
     {user && <StickerReveal lang={lang} />}
     {user && <SecretReveal lang={lang} unseen={secretsUnseen} />}
@@ -141,6 +145,7 @@ const og = ogImage ?? { src: '/brand/og-default.png', alt: OG_ALT.default, width
       // Likes sans compte : un seul GET pour les cafés d'un écran qu'on ne connaît pas encore, puis interrupteur optimiste.
       // Un compteur vaut pour tous les écrans : aimé sur la fiche, le café l'est aussi dans la liste qu'on retrouve.
       import { mount } from '../scripts/screen';
+      import { track } from '../scripts/analytics';
       const heart = document.querySelector<HTMLTemplateElement>('#heart-tpl')!.innerHTML;
       type Like = { liked: boolean; n: number; at: number };
       const likes = new Map<string, Like>();
@@ -182,6 +187,7 @@ const og = ogImage ?? { src: '/brand/og-default.png', alt: OG_ALT.default, width
         const res = await fetch('/api/likes/', { method: 'POST', body, headers: { accept: 'application/json' } }).catch(() => null);
         const r = res?.ok ? ((await res.json()) as { liked: boolean; count: number }) : { liked: was.liked, count: was.n };
         set({ liked: r.liked, n: r.count, at: Date.now() });
+        if (res?.ok && r.liked) track('like', { item: b.closest<HTMLElement>('[data-like-slot]')?.dataset.cafeName });
       }, true); // avant le routeur
 
       // Bout de carrousel : on tire, la bande résiste puis revient en place (élastique amorti).
