@@ -92,7 +92,7 @@ const memberSinceMonth = created.toLocaleDateString('fr-BE', { month: 'long', ye
 
 <style>
   .doc { --font-type: var(--font-ui); width: min(100% - 2 * var(--s-4), 40rem); margin: 0 auto; padding: var(--s-4) 0 var(--s-7); display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s-4); }
-  .h { margin: 0; font: var(--display-weight) clamp(1.625rem, 1.3rem + 1.2vw, 2rem)/1.05 var(--font-display); letter-spacing: var(--display-tracking); text-transform: uppercase; color: var(--ink); }
+  .h { margin: 0; font: var(--display-weight) var(--fs-screen)/1.05 var(--font-display); letter-spacing: var(--display-tracking); text-transform: uppercase; color: var(--ink); }
   .sub-h { margin: 0; font: var(--display-weight) var(--fs-md)/1.1 var(--font-display); text-transform: uppercase; color: var(--ink); }
   .block { display: grid; gap: var(--s-3); }
   .back { justify-self: start; display: inline-flex; align-items: center; gap: var(--s-2); min-height: var(--tap); font-weight: 700; color: var(--ink); text-decoration: none; }
@@ -105,14 +105,14 @@ const memberSinceMonth = created.toLocaleDateString('fr-BE', { month: 'long', ye
   .cover::before { content: ''; position: absolute; top: 10px; bottom: 10px; left: 7px; border-left: 1.5px dashed color-mix(in oklab, var(--paper) 55%, transparent); }
   .cover p { margin: 0; min-width: 0; padding-right: 4.5rem; }
   .cv-kicker { font: 700 var(--fs-xs)/1.2 var(--font-ui); letter-spacing: .14em; text-transform: uppercase; }
-  .cv-title { font: var(--display-weight) clamp(1.625rem, 1.4rem + 1vw, 1.875rem)/1 var(--font-display); letter-spacing: var(--display-tracking); text-transform: uppercase; margin-block: 2px !important; }
+  .cv-title { font: var(--display-weight) var(--fs-lg)/1 var(--font-display); letter-spacing: var(--display-tracking); text-transform: uppercase; margin-block: 2px !important; }
   .cv-handle { font: 700 var(--fs-md)/1.25 var(--font-ui); overflow-wrap: anywhere; }
   .cv-since { font-size: var(--fs-sm); }
   .cv-mark { position: absolute; top: 50%; right: var(--s-4); translate: 0 -50%; width: 3.75rem; aspect-ratio: 160 / 120; background: currentColor; mask: url('/brand/logos/mark-w-question.svg') center / contain no-repeat; }
   .idp { display: grid; gap: var(--s-4); padding: var(--s-4); background: var(--paper-hi); border: 1px solid var(--ink); }
   .mid { display: grid; grid-template-columns: 7.5rem minmax(0, 1fr); gap: var(--s-4); align-items: start; }
   .fields { margin: 0; display: grid; gap: var(--s-3); }
-  .fields dt, .id-rows dt { font: 700 0.6875rem/1.2 var(--font-ui); letter-spacing: .1em; text-transform: uppercase; color: var(--espresso); }
+  .fields dt, .id-rows dt { font: 700 var(--fs-2xs)/1.2 var(--font-ui); letter-spacing: .1em; text-transform: uppercase; color: var(--espresso); }
   .fields dd { margin: 2px 0 0; font: 700 var(--fs-md)/1.2 var(--font-type); color: var(--ink); overflow-wrap: anywhere; }
   .id-rows { margin: 0; display: grid; }
   .id-rows div { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 2px var(--s-3); padding: var(--s-2) 0; border-bottom: 1px dotted color-mix(in oklab, var(--ink) 50%, transparent); }
@@ -131,7 +131,7 @@ const memberSinceMonth = created.toLocaleDateString('fr-BE', { month: 'long', ye
   .id-seal { display: block; width: 5.5rem; rotate: -6deg; }
   .id-seal :global(svg) { display: block; width: 100%; height: auto; }
   .sig { margin: 0; min-height: 2.4rem; font: 400 clamp(1.125rem, .95rem + .8vw, 1.5rem)/1.2 var(--font-hand); color: var(--cobalt); border-bottom: 1.5px dotted currentColor; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; rotate: -2deg; }
-  .sig-l { margin: var(--s-1) 0 0; font-size: 0.6875rem; letter-spacing: .1em; text-transform: uppercase; }
+  .sig-l { margin: var(--s-1) 0 0; font-size: var(--fs-2xs); letter-spacing: .1em; text-transform: uppercase; }
   .mrz { margin: 0; padding-top: var(--s-2); border-top: 1px solid var(--ink); font: 600 0.625rem/1.6 var(--font-type); letter-spacing: .08em; color: color-mix(in oklab, var(--ink) 75%, transparent); overflow: hidden; white-space: nowrap; }
   .rows { display: grid; }
   @media (max-width: 359px) {

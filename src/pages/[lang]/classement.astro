@@ -148,7 +148,7 @@ const next = me?.rankingOptIn ? me.next : null;
   /* Ligne « Toi », épinglée au-dessus de la barre d'onglets. */
   .you { position: sticky; bottom: calc(var(--tabbar-h) + 20px + env(safe-area-inset-bottom)); z-index: 30; margin-top: var(--s-5); background: var(--paper-hi); color: var(--ink); border-block: 2px solid var(--ink); }
   .you-in { display: grid; grid-template-columns: auto 1fr auto; gap: var(--s-3); align-items: center; padding-block: var(--s-3); }
-  .you .n { font: var(--display-weight) 2.5rem/1 var(--font-display); color: var(--tomate-text); min-width: 2.5rem; }
+  .you .n { font: var(--display-weight) var(--fs-num)/1 var(--font-display); color: var(--tomate-text); min-width: 2.5rem; }
   .you-t { display: grid; font-size: var(--fs-xs); }
   .you-t strong { font: var(--display-weight) var(--fs-ml)/1 var(--font-display); text-transform: uppercase; }
   .cta { display: inline-flex; align-items: center; text-wrap: balance; text-align: center; min-height: var(--tap); padding: 0 var(--s-3); background: var(--miel); color: var(--ink); font-size: var(--fs-xs); font-weight: 800; text-decoration: none; max-width: 9rem; line-height: 1.2; }
