@@ -91,6 +91,13 @@ describe('seed Liège', () => {
     expect(m).toEqual({ author: 'UTAMU', platform: 'site officiel' });
   });
 
+  it('photo décrite à la main : son texte passe avant la formule automatique', () => {
+    const photo = { n: 1, r2_key: 'cafes/x/2.webp', source_url: 'https://wheres.coffee', author: "Where's Coffee?", platform: "Where's Coffee?", retrieved_at: '2026-12-24' };
+    const sql = (m: object) => buildSeedStatements([candidats[0]], selection, { media: { [candidats[0].slug]: [m] } }).find((s: string) => s.startsWith('INSERT INTO cafe_media'));
+    expect(sql(photo)).toContain('Devanture de ');
+    expect(sql({ ...photo, alt: 'Un fauteuil' })).toContain("'Un fauteuil'");
+  });
+
   it('rejouer le seed ne touche ni une fiche gérée, ni un statut posé par set-status', async () => {
     const id = (await one<{ id: string }>("SELECT id FROM cafes WHERE slug='le-mog-coffee'"))!.id;
     await env.DB.batch([

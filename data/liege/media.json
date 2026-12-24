@@ -857,27 +857,93 @@
   },
   {
    "n": 2,
-   "r2_key": "cafes/01MA9N5CG03G2W672KD7WAGJPV/1.webp",
-   "source_url": "https://www.instagram.com/p/Dgncu24xWwQ/",
-   "author": "@yoshclub",
-   "platform": "Instagram",
-   "retrieved_at": "2026-12-20"
+   "r2_key": "cafes/01MA9N5CG03G2W672KD7WAGJPV/5.webp",
+   "source_url": "https://wheres.coffee",
+   "author": "Where's Coffee?",
+   "platform": "Where's Coffee?",
+   "retrieved_at": "2026-12-24",
+   "alt": "Enseigne lumineuse « the coffee. » en façade"
   },
   {
    "n": 3,
-   "r2_key": "cafes/01MA9N5CG03G2W672KD7WAGJPV/2.webp",
-   "source_url": "https://www.instagram.com/p/Dg63hQZRx1T/",
-   "author": "@yoshclub",
-   "platform": "Instagram",
-   "retrieved_at": "2026-12-20"
+   "r2_key": "cafes/01MA9N5CG03G2W672KD7WAGJPV/6.webp",
+   "source_url": "https://wheres.coffee",
+   "author": "Where's Coffee?",
+   "platform": "Where's Coffee?",
+   "retrieved_at": "2026-12-24",
+   "alt": "Fauteuil, lampadaire et table basse dans un coin du café"
   },
   {
    "n": 4,
-   "r2_key": "cafes/01MA9N5CG03G2W672KD7WAGJPV/3.webp",
-   "source_url": "https://www.instagram.com/p/DhFmuyClic2/",
-   "author": "@yoshclub",
-   "platform": "Instagram",
-   "retrieved_at": "2026-12-20"
+   "r2_key": "cafes/01MA9N5CG03G2W672KD7WAGJPV/7.webp",
+   "source_url": "https://wheres.coffee",
+   "author": "Where's Coffee?",
+   "platform": "Where's Coffee?",
+   "retrieved_at": "2026-12-24",
+   "alt": "Machine à espresso La Marzocco blanche, porte-filtre en bois"
+  },
+  {
+   "n": 5,
+   "r2_key": "cafes/01MA9N5CG03G2W672KD7WAGJPV/8.webp",
+   "source_url": "https://wheres.coffee",
+   "author": "Where's Coffee?",
+   "platform": "Where's Coffee?",
+   "retrieved_at": "2026-12-24",
+   "alt": "Espresso qui coule dans un gobelet « the coffee. »"
+  },
+  {
+   "n": 6,
+   "r2_key": "cafes/01MA9N5CG03G2W672KD7WAGJPV/9.webp",
+   "source_url": "https://wheres.coffee",
+   "author": "Where's Coffee?",
+   "platform": "Where's Coffee?",
+   "retrieved_at": "2026-12-24",
+   "alt": "Matcha latte servi en tasse, avec un motif en mousse de lait"
+  },
+  {
+   "n": 7,
+   "r2_key": "cafes/01MA9N5CG03G2W672KD7WAGJPV/10.webp",
+   "source_url": "https://wheres.coffee",
+   "author": "Where's Coffee?",
+   "platform": "Where's Coffee?",
+   "retrieved_at": "2026-12-24",
+   "alt": "Matcha versé sur du lait dans un verre, à côté de viennoiseries"
+  },
+  {
+   "n": 8,
+   "r2_key": "cafes/01MA9N5CG03G2W672KD7WAGJPV/11.webp",
+   "source_url": "https://wheres.coffee",
+   "author": "Where's Coffee?",
+   "platform": "Where's Coffee?",
+   "retrieved_at": "2026-12-24",
+   "alt": "Matcha latte glacé à emporter et fouet en bambou"
+  },
+  {
+   "n": 9,
+   "r2_key": "cafes/01MA9N5CG03G2W672KD7WAGJPV/12.webp",
+   "source_url": "https://wheres.coffee",
+   "author": "Where's Coffee?",
+   "platform": "Where's Coffee?",
+   "retrieved_at": "2026-12-24",
+   "alt": "Bol de yaourt, granola, fraises, myrtilles et prunes"
+  },
+  {
+   "n": 10,
+   "r2_key": "cafes/01MA9N5CG03G2W672KD7WAGJPV/13.webp",
+   "source_url": "https://wheres.coffee",
+   "author": "Where's Coffee?",
+   "platform": "Where's Coffee?",
+   "retrieved_at": "2026-12-24",
+   "alt": "Cookies sur une grille, tranches de cake derrière"
+  },
+  {
+   "n": 11,
+   "r2_key": "cafes/01MA9N5CG03G2W672KD7WAGJPV/14.webp",
+   "source_url": "https://wheres.coffee",
+   "author": "Where's Coffee?",
+   "platform": "Where's Coffee?",
+   "retrieved_at": "2026-12-24",
+   "alt": "Paquets de café « the coffee. » dans une niche du mur"
   }
  ],
  "constantin-cafe-cathedrale": [
