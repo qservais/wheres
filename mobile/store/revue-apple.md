@@ -5,10 +5,10 @@
 À coller dans App Store Connect, section de vérification de l'app (App Review Information), champ Notes (4000 caractères maximum). Remplace d'abord `DEMO_EMAIL` et `DEMO_CODE` : voir « Compte de démonstration » plus bas.
 
 ```text
-Where's Coffee? is an independent guide to specialty coffee shops, city by city (first city: Liège, Belgium), with a "coffee passport": users log their visits, collect stamps and stickers, and can join a leaderboard. The interface is in French.
+Where's Coffee? is an independent guide to specialty coffee shops, city by city (first city: Liège, Belgium), with a "coffee passport": users log their visits, collect stamps and stickers, and can join a leaderboard. Interface in French.
 
 HOW IT IS BUILT
-A Capacitor shell that loads our own site, https://wheres.coffee. All content is ours. The web view stays within wheres.coffee; external links (directions, a café's website) open outside the app.
+A Capacitor shell that loads our own site, https://wheres.coffee. The web view stays within wheres.coffee; external links open outside the app.
 
 SIGN-IN
 Browsing the guide and the map needs no account. An account is only needed for the passport.
@@ -20,13 +20,14 @@ ACCOUNT DELETION
 "Moi" tab > gear icon "Paramètres" > "Données & compte" > "Supprimer mon compte" > tick the box > "Supprimer définitivement". The account and its data are deleted immediately. If the last sign-in is over 24 hours old, a new code is asked.
 
 NATIVE FEATURES
-- Haptics on stamps, stickers, likes and tabs; stickers tilt with the phone.
+- Haptics on stamps, stickers, likes and tabs.
 - Home screen quick actions: Je suis sur place, Passeport, Carte.
 - Optional weekly local notification (weekend reminder), off by default, switched on in Moi > Paramètres. No push.
 - "Arrête-toi pour un café" (same screen, off by default): local notification within 200 m of a listed café the member has not visited yet; the same café never notifies twice in a week. iOS monitors the regions (UNLocationNotificationTrigger, "While Using"); no background location mode.
+- Live Activity: progress of a neighbourhood "Coffee Tour", only after the member taps "Commencer ce tour" on a neighbourhood page; no push.
 - Widget (home and lock screen): nearest café open right now, computed on the device; a tap opens it.
 - "Mes stickers" widget and iMessage stickers: only the stickers the member earned.
-- Offline screen with retry, share sheet, universal links.
+- Offline screen with retry, share sheet.
 
 PERMISSIONS
 - Camera: to attach an optional photo to a visit (or pick one from the library).
@@ -35,13 +36,13 @@ PERMISSIONS
 To test without being in Liège: open any café page and tap "J'y suis allé". The visit is saved as "notée" (unconfirmed) and appears in the passport.
 
 WOFFEES (POINTS) AND THE "BOUTIQUE" SCREEN
-Woffees are loyalty points with no monetary value. They cannot be bought, sold, transferred or cashed out: there is no payment of any kind. They are earned only through activity (visits, badges, first reviews). In "Boutique" they are exchanged for cosmetic passport stickers, or for partner café offers redeemed in person at the counter with a one-time code. Nothing is sold, so there is no in-app purchase.
+Woffees are loyalty points with no monetary value. They cannot be bought, sold, transferred or cashed out: there is no payment of any kind. They are earned only through activity. In "Boutique" they are exchanged for cosmetic passport stickers, or for partner café offers redeemed in person at the counter with a one-time code. Nothing is sold, so there is no in-app purchase.
 
 USER-GENERATED CONTENT
 Members can post short text reviews (280 characters, no photos), only after a visit confirmed on site. Every review has a "Signaler" (report) button; a review reported by a signed-in member is hidden immediately until we examine it, within 24 hours. Every review also has "Bloquer ce membre" (block): the member's reviews disappear for the user at once and we are notified. Abusive accounts are removed; our terms state zero tolerance for objectionable content. Contact: contact@wheres.coffee.
 
 FRIENDS
-Optional and mutual: a request goes to an exact username or from a public profile, and must be accepted. No member search, no messaging. Friends see the cafés where the other has a confirmed stamp (week only, never day, time or live position) and a monthly ranking. It can be hidden in settings.
+Optional and mutual: a request goes to an exact username or from a public profile, and must be accepted. No member search, no messaging. Friends see the cafés where the other has a confirmed stamp (week only, never day, time or live position) and a monthly ranking.
 
 No ads, analytics or tracking. No non-exempt encryption.
 ```
