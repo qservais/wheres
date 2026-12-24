@@ -2,6 +2,7 @@
 // Règle de parité : docs/superpowers/specs/2026-12-22-app-mobile-design.md. Aucune dépendance npm Capacitor dans le build web.
 
 import { COFFEE_LINES } from '../lib/coffee-lines';
+import { track } from './analytics';
 import { bindTour } from './coffee-tour';
 import { go, mount } from './screen';
 
@@ -137,6 +138,7 @@ export async function setNearby(on: boolean, ask = true): Promise<boolean> {
       const who = whoami();
       const me = await fetch('/api/proximite.json').then((r) => (r.ok ? r.text() : undefined)).catch(() => undefined); // sans réponse : messages neutres
       const armed = (await nearby.arm({ ask, me })).on; // faux = autorisation refusée ou retirée depuis ; une panne passe par le catch
+      if (armed && ask) track('alerts_on');
       if (armed) { localStorage.setItem(NEARBY_KEY, String(Date.now())); localStorage.setItem(NEARBY_ME, who); }
       // En silence, le choix du membre reste : la surveillance reprend seule quand l'autorisation revient, et Paramètres dit ce qui bloque.
       else if (ask) localStorage.removeItem(NEARBY_KEY);

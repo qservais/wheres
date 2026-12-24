@@ -259,6 +259,7 @@ const visitCount = passages(state?.visits || 1);
 
 <script>
   import { mount } from '../scripts/screen';
+  import { track } from '../scripts/analytics';
   import { haversineMeters, MAX_ACCURACY_M, VISIT_RADIUS_M } from '../lib/geo';
   import { locationAllowed } from '../lib/locate';
   import { revealBadges } from '../scripts/sticker-reveal';
@@ -345,7 +346,8 @@ const visitCount = passages(state?.visits || 1);
       bal.textContent = String(Number(bal.textContent) + r.woffees);
       pulse(bal.closest('a'));
     }
-    document.dispatchEvent(new Event('wc:visit')); // un Coffee Tour en cours avance (coffee-tour.ts)
+    document.dispatchEvent(new CustomEvent('wc:visit', { detail: { confirmed: r.confirmed } })); // un Coffee Tour en cours avance (coffee-tour.ts), la mesure le compte (analytics.ts)
+    r.newBadges.forEach((item) => track('sticker_earned', { item }));
     if (r.confirmed) { showMoment(); document.dispatchEvent(new CustomEvent('wc:haptic', { detail: 'checkin' })); } // l'app y répond (native.ts)
     // D'abord « Tamponné ! », puis les stickers obtenus, puis le ticket (avec l'objectif suivant et le nombre de passages à jour).
     setTimeout(async () => {
@@ -489,6 +491,7 @@ const visitCount = passages(state?.visits || 1);
       if (!res?.ok) { btn.setAttribute('aria-pressed', String(was)); return form.submit(); }
       const { favorite } = (await res.json()) as { favorite: boolean };
       btn.setAttribute('aria-pressed', String(favorite));
+      if (favorite) track('favorite_add');
     });
   }
   });
