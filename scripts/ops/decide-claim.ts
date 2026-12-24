@@ -1,6 +1,6 @@
 import { eq } from 'drizzle-orm';
 import { run, required } from './_cli';
-import { OpsError } from './ops';
+import { claimState, OpsError } from './ops';
 import { businessClaims, cafes } from '../../src/db/schema';
 import { OPS_ACTOR } from '../../src/domain/audit';
 import { checkDomainChallenge, ClaimError, decideClaim } from '../../src/domain/claims';
@@ -8,7 +8,7 @@ import { checkDomainChallenge, ClaimError, decideClaim } from '../../src/domain/
 const usage = 'decide-claim --env dev|prod --claim <id> --status verified|refused|disputed|revoked [--reason "…"] [--force]\n'
   + '  verified sur une preuve domain_challenge vérifie d\'abord le jeton (DNS TXT ou fichier .well-known) ; --force pour passer outre.';
 
-run(usage, { claim: { type: 'string' }, status: { type: 'string' }, reason: { type: 'string' }, force: { type: 'boolean' } }, async ({ db, args }) => {
+run(usage, { claim: { type: 'string' }, status: { type: 'string' }, reason: { type: 'string' }, force: { type: 'boolean' } }, 'confirmer', async ({ db, args }) => {
   const id = required(args.claim, 'claim');
   const status = required(args.status, 'status') as 'verified';
   const claim = await db.select().from(businessClaims).where(eq(businessClaims.id, id)).get();
@@ -23,4 +23,5 @@ run(usage, { claim: { type: 'string' }, status: { type: 'string' }, reason: { ty
   } catch (e) {
     throw e instanceof ClaimError ? new OpsError(e.message) : e;
   }
-});
+},
+  ({ db, args }) => claimState(db, required(args.claim, 'claim')));

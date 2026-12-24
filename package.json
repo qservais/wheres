@@ -10,8 +10,8 @@
     "test:e2e": "playwright test",
     "db:generate": "drizzle-kit generate",
     "db:migrate:local": "wrangler d1 migrations apply DB --local",
-    "db:migrate:prod": "wrangler d1 migrations apply DB --remote --env production",
-    "deploy": "CLOUDFLARE_ENV=production astro build && wrangler deploy"
+    "db:migrate:prod": "npx tsx scripts/ops/_released.ts && wrangler d1 migrations apply DB --remote --env production",
+    "deploy": "npx tsx scripts/ops/_released.ts && CLOUDFLARE_ENV=production astro build && wrangler deploy"
   },
   "dependencies": {
     "@astrojs/cloudflare": "^14.4.11",

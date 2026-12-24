@@ -1,7 +1,7 @@
 // Revendication des fiches et espace propriétaire.
 // Règles : seule une décision humaine (decideClaim → verified) crée un droit ; une connexion (Google ou lien magique) n'en crée aucun.
 // Nom et adresse passent par une edit_request modérée ; le reste s'applique directement, avec source 'owner'. Tout est journalisé.
-import { and, eq, isNotNull, isNull, lt, max } from 'drizzle-orm';
+import { and, eq, isNotNull, isNull, lt, max, sql } from 'drizzle-orm';
 import type { Db } from '../db/client';
 import { businessClaims, businessManagers, cafeMedia, cafes, editRequests, fieldSources, openingExceptions, openingHours, PROOF_TYPE, user } from '../db/schema';
 import { ulid } from '../lib/id';
@@ -101,6 +101,9 @@ export async function isClaimed(db: Db, cafeId: string): Promise<boolean> {
   return Boolean(await db.select({ c: businessManagers.userId }).from(businessManagers)
     .where(and(eq(businessManagers.cafeId, cafeId), isNull(businessManagers.revokedAt))).get());
 }
+
+/** La même question, posée dans la transaction d'écriture : vrai si la fiche est toujours tenue, ou toujours libre, comme à la préparation. */
+export const heldStill = (cafeId: string, held: boolean) => sql`EXISTS (SELECT 1 FROM business_managers WHERE cafe_id = ${cafeId} AND revoked_at IS NULL) = ${held ? 1 : 0}`;
 
 /** Justificatifs (R2 `claims/`) décidés depuis plus de 90 jours : objet supprimé, référence effacée. */
 export async function purgeClaimProofs(db: Db, bucket: R2Bucket, now = new Date()): Promise<number> {

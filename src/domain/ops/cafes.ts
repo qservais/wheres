@@ -10,15 +10,15 @@ import { annuler, type Operation, type Patch, type Plan } from './engine';
 const need = (v: string | undefined, name: string) => { if (!v?.trim()) throw new OpsError(`--${name} est requis`); return v.trim(); };
 
 /** Page de la fiche, et, si elle est tenue par son gérant, ce qu'il a écrit : l'opération devient sensible. */
-async function context(db: Db, cafe: typeof cafes.$inferSelect): Promise<Pick<Plan, 'sensitive' | 'pages'> & { warnings: string[] }> {
+async function context(db: Db, cafe: typeof cafes.$inferSelect): Promise<Pick<Plan, 'sensitive' | 'pages' | 'held'> & { warnings: string[] }> {
   const [place, claimed] = await Promise.all([
     db.select({ city: cities.slug, country: countries.slug }).from(cities).innerJoin(countries, eq(countries.id, cities.countryId)).where(eq(cities.id, cafe.cityId)).get(),
     isClaimed(db, cafe.id),
   ]);
   const pages = place ? [`/fr/${place.country}/${place.city}/${cafe.slug}/`] : [];
-  if (!claimed) return { pages, warnings: [] };
+  if (!claimed) return { pages, held: false, warnings: [] };
   const own = await db.select({ field: editRequests.field, value: editRequests.newValue }).from(editRequests).where(and(eq(editRequests.cafeId, cafe.id), eq(editRequests.status, 'approved'))).orderBy(desc(editRequests.createdAt)).limit(5);
-  return { pages, sensitive: true, warnings: [`Fiche tenue par son gérant : préviens-le.${own.length ? ` Il a écrit : ${own.map((o) => `${o.field} = ${(o.value ?? 'vide').slice(0, 80)}`).join(' ; ')}.` : ''}`] };
+  return { pages, held: true, sensitive: true, warnings: [`Fiche tenue par son gérant : préviens-le.${own.length ? ` Il a écrit : ${own.map((o) => `${o.field} = ${(o.value ?? 'vide').slice(0, 80)}`).join(' ; ')}.` : ''}`] };
 }
 
 const URL_OK = (v: string) => URL.canParse(v) && v.startsWith('https://') && !/\s/.test(v);

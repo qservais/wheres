@@ -8,7 +8,7 @@ import { auditLog, cafeMedia, cafes, cities, contributionPrompts, contributions,
 import { ulid } from '../lib/id';
 import { BADGE_RULES } from './badges';
 import { logAudit, OPS_ACTOR } from './audit';
-import { isClaimed } from './claims';
+import { heldStill, isClaimed } from './claims';
 import { todayInBrussels } from './secret-stickers';
 import { ATTRIBUTES, awardEclaireurs, contributionMetrics, type Contribution, type ContributionStatus, ECLAIREUR_STICKERS, OPEN_STATUS, type Payload, payloadOf, probe, readPayload, readProbe, similarCafes } from './contributions';
 import { OpsError, resolveCafe, statusWrites } from './cafe-ops';
@@ -131,7 +131,7 @@ export async function showContribution(db: Db, id: string) {
 
 /** Ligne de journal qui sert de verrou : si `ok` est faux au moment d'écrire, `action` vaut NULL, la colonne le refuse et toute la transaction s'annule. */
 const lock = (db: Db, actor: string, ok: SQL, action: string, id: string, payload: unknown, now: Date, before: unknown = null, undoes: string | null = null) => db.insert(auditLog).select(sql`SELECT ${crypto.randomUUID()}, ${actor}, CASE WHEN ${ok} THEN ${action} END, 'contribution', ${id}, ${JSON.stringify(payload)}, ${+now}, NULL, ${actor === OPS_ACTOR ? 'mac' : 'gestion'}, ${before ? JSON.stringify(before) : null}, NULL, ${undoes}`);
-/** Une date particulière porte l'identifiant de son auteur : cet état reste dans la proposition, pas dans l'historique. */
+/** Une date particulière porte la note du gérant et l'identifiant de son auteur : cet état reste dans la proposition, pas dans l'historique. */
 const logged = (p: Payload, state: string | null) => (p.kind === 'exception' ? null : state);
 /** Ce que l'historique garde d'une proposition : jamais le mot libre du membre ni le nom de son crédit. Ils restent dans la proposition, qui part avec son compte. */
 const impersonal = ({ text: _, credit: __, ...p }: Record<string, unknown>) => p;
@@ -209,7 +209,7 @@ export async function acceptContribution(db: Db, bucket: R2Bucket, id: string, o
     if (taken) throw new OpsError(`Ce café est déjà attribué à la proposition ${taken.id} : utilise « duplicate ».`);
   }
   const alerts: string[] = [];
-  const claimed = c.kind !== 'new_place' && c.kind !== 'photo' && await isClaimed(db, cafe.id);
+  const held = await isClaimed(db, cafe.id), claimed = held && c.kind !== 'new_place' && c.kind !== 'photo';
   if (claimed && !o.managerOk) throw new OpsError(`« ${cafe.name} » est tenu par son gérant : vois avec lui, puis relance avec --gerant-prevenu.`, `« ${cafe.name} » est tenu par son gérant : vois avec lui, puis coche la case.`);
 
   // La correction peut viser d'autres jours que la demande : la comparaison porte alors sur ce que l'on publie.
@@ -281,7 +281,7 @@ export async function acceptContribution(db: Db, bucket: R2Bucket, id: string, o
     case 'other': alerts.push('Rien n’est écrit sur la fiche : fais la correction à la main d’abord.'); break;
     case 'new_place': break;
   }
-  const out = { id: c.id, type: c.kind, cafe: cafe.slug, avant: readable(p, current), apres: proposed(p), source, alertes: alerts, applique: apply };
+  const out = { id: c.id, type: c.kind, cafe: cafe.slug, avant: readable(p, current), apres: proposed(p), source, tenuParSonGerant: held, alertes: alerts, applique: apply };
   if (!apply) return out;
 
   if (photo) await bucket.put(photo.key, photo.body, { httpMetadata: { contentType: 'image/webp' } });
@@ -290,7 +290,7 @@ export async function acceptContribution(db: Db, bucket: R2Bucket, id: string, o
   const text = asked.text ? { text: asked.text } : {};
   try {
     await commit(db, [
-      lock(db, actor, sql`${statusIs(c.id, OPEN_STATUS)}${q ? sql` AND ${q} IS ${current}` : sql``}`, 'contribution.accepted', c.id, { cafeId: cafe.id, from: c.status, before: logged(asked, current), asked: impersonal(c.payload), published: impersonal(payload), source }, now, restore),
+      lock(db, actor, sql`${statusIs(c.id, OPEN_STATUS)} AND ${heldStill(cafe.id, held)}${q ? sql` AND ${q} IS ${current}` : sql``}`, 'contribution.accepted', c.id, { cafeId: cafe.id, from: c.status, before: logged(asked, current), asked: impersonal(c.payload), published: impersonal(payload), source }, now, restore),
       ...writes,
       db.update(contributions).set({ status: 'accepted', cafeId: cafe.id, payload: { ...payload, ...text }, before: current, after: q ? sql`${q}` : null, source, mediaId: photo?.id ?? back, memberReason: o.reason?.trim() || null, decidedBy: actor, decidedAt: now }).where(eq(contributions.id, c.id)),
     ]);
@@ -329,7 +329,7 @@ export async function reviewContribution(db: Db, id: string, apply: boolean, now
   const current = await readProbe(db, p, c.cafeId);
   const out = { id: c.id, statut: 'review', aLEnvoi: readable(p, c.before), maintenant: readable(p, current), propose: proposed(p), applique: apply };
   if (apply) await commit(db, [
-    lock(db, actor, statusIs(c.id, OPEN_STATUS), 'contribution.review', c.id, { from: c.status, before: c.before, now: current }, now),
+    lock(db, actor, statusIs(c.id, OPEN_STATUS), 'contribution.review', c.id, { from: c.status, before: logged(p, c.before), now: logged(p, current) }, now),
     db.update(contributions).set({ status: 'review', before: current }).where(eq(contributions.id, c.id)),
   ]);
   return out;
@@ -347,7 +347,7 @@ export async function reopenContribution(db: Db, id: string, now = new Date(), a
 }
 
 /** Annule une acceptation : la fiche reprend sa valeur d'avant, sauf si quelqu'un l'a changée depuis. Les stickers acquis restent ; ceux qui ne tiennent plus sont signalés. */
-export async function undoContribution(db: Db, bucket: R2Bucket, id: string, o: { reason?: string }, apply: boolean, now = new Date(), actor = OPS_ACTOR) {
+export async function undoContribution(db: Db, bucket: R2Bucket, id: string, o: { reason?: string; managerOk?: boolean }, apply: boolean, now = new Date(), actor = OPS_ACTOR) {
   const c = await find(db, id), p = payloadOf(c);
   if (c.status !== 'accepted') throw new OpsError(`Seule une proposition validée s’annule (${c.status}).`);
   const current = await readProbe(db, p, c.cafeId);
@@ -383,11 +383,14 @@ export async function undoContribution(db: Db, bucket: R2Bucket, id: string, o: 
   if (p.kind === 'new_place') alerts.push('La fiche du café reste publiée : change son statut avec set-status si elle doit partir.');
   if (p.kind === 'other') alerts.push('Rien n’avait été écrit par cette commande : défais la correction à la main.');
   if (c.mediaId) { alerts.push('La photo quitte la fiche. Elle peut revenir pendant 90 jours : reprends la proposition, puis valide-la.'); writes.push(db.update(cafeMedia).set({ status: 'removed' }).where(eq(cafeMedia.id, c.mediaId))); }
-  const out = { id: c.id, avant: readable(p, current), apres: readable(p, c.before), alertes: alerts, applique: apply };
+  // Même règle qu'à la validation : la fiche a pu être reprise par un gérant entre les deux.
+  const held = await isClaimed(db, cafeId);
+  if (held && writes.length && p.kind !== 'photo' && !o.managerOk) throw new OpsError('La fiche est tenue par son gérant : vois avec lui, puis relance avec --gerant-prevenu.', 'La fiche est tenue par son gérant : vois avec lui, puis coche la case.');
+  const out = { id: c.id, avant: readable(p, current), apres: readable(p, c.before), tenuParSonGerant: held, alertes: alerts, applique: apply };
   if (!apply) return out;
   const q = probe(p, cafeId);
   await commit(db, [
-    lock(db, actor, sql`${statusIs(c.id, ['accepted'])} AND (SELECT count(*) FROM contributions WHERE ${newer}) = ${others.length}${q ? sql` AND ${q} IS ${c.after}` : sql``}`, 'contribution.cancelled', c.id, { cafeId, before: logged(p, c.after), after: logged(p, c.before), reason: o.reason?.trim() || null }, now, null, said?.id ?? null),
+    lock(db, actor, sql`${statusIs(c.id, ['accepted'])} AND ${heldStill(cafeId, held)} AND (SELECT count(*) FROM contributions WHERE ${newer}) = ${others.length}${q ? sql` AND ${q} IS ${c.after}` : sql``}`, 'contribution.cancelled', c.id, { cafeId, before: logged(p, c.after), after: logged(p, c.before), reason: o.reason?.trim() || null }, now, null, said?.id ?? null),
     ...writes,
     db.update(contributions).set({ status: 'cancelled', memberReason: o.reason?.trim() || null, decidedBy: actor, decidedAt: now }).where(eq(contributions.id, c.id)),
   ]);

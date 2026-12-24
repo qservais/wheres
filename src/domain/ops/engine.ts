@@ -7,7 +7,7 @@ import type { Db } from '../../db/client';
 import { auditLog, contributions } from '../../db/schema';
 import { OPS_ACTOR } from '../audit';
 import { OpsError, resolveCafe } from '../cafe-ops';
-import { isClaimed } from '../claims';
+import { heldStill, isClaimed } from '../claims';
 import { wholeNumber } from './limits';
 
 type Value = string | number | null;
@@ -27,6 +27,8 @@ export interface Plan {
   sensitive?: boolean;
   effects?: string[]; warnings?: string[]; pages?: string[];
   undoes?: string;
+  /** Tenue par un gérant au moment de préparer. Obligatoire pour une fiche : l'écriture s'arrête si cela a changé. */
+  held?: boolean;
 }
 export interface Operation { name: string; usage: string; options: readonly string[]; sensitive: boolean; plan(db: Db, args: Args, now: Date): Promise<Plan> }
 
@@ -39,7 +41,7 @@ const stable = (v: unknown): string => JSON.stringify(v, (_, x) => (x && typeof 
 
 const holds = (p: Patch) => (p.before ? sql`EXISTS (SELECT 1 FROM ${table(p)} WHERE ${all({ ...p.key, ...p.before })})` : sql`NOT EXISTS (SELECT 1 FROM ${table(p)} WHERE ${all(p.key)})`);
 /** Arrête toute la transaction si la ligne n'est plus celle qui a été lue : `json()` refuse un texte qui n'en est pas. */
-const guard = (p: Patch) => sql`SELECT CASE WHEN ${holds(p)} THEN 1 ELSE json('perime') END`;
+const must = (ok: SQL) => sql`SELECT CASE WHEN ${ok} THEN 1 ELSE json('perime') END`;
 function write(p: Patch, now: Date): SQL {
   if (!p.after) return sql`DELETE FROM ${table(p)} WHERE ${all(p.key)}`;
   if (!p.before) {
@@ -63,8 +65,20 @@ function changed(patches: Patch[]): Patch[] {
 /** Tout ce que Quentin a vu : la demande, la base visée, les lignes, la sensibilité et les avertissements. Un gérant arrivé depuis rend donc le code caduc. */
 async function digest(nonce: string, name: string, args: Args, patches: Patch[], seen: { target?: string; sensible: boolean; warnings?: string[] }) {
   const given = Object.fromEntries(Object.entries(args).filter(([, v]) => v !== undefined));
-  const hash = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(stable([nonce, name, given, patches, seen.target ?? 'dev', seen.sensible, seen.warnings ?? []])));
+  return codeFor(nonce, [name, given, patches, seen.target ?? 'dev', seen.sensible, seen.warnings ?? []]);
+}
+async function codeFor(nonce: string, seen: unknown) {
+  const hash = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(stable([nonce, ...(seen as unknown[])])));
   return `${nonce}-${[...new Uint8Array(hash)].slice(0, 4).map((b) => b.toString(16).padStart(2, '0')).join('')}`;
+}
+const nonce = () => crypto.randomUUID().slice(0, 4);
+
+/** La même confirmation, pour les commandes qui n'ont pas encore rejoint le moteur : sans code, montre et n'écrit rien ; avec le code, relit, compare, puis exécute. */
+export async function confirmed(asked: unknown, code: string | undefined, show: () => Promise<unknown>, act: () => Promise<unknown>) {
+  const seen = await show();
+  if (!code) return { montre: seen, sensible: true, applique: false, code: await codeFor(nonce(), [asked, seen]) };
+  if (await codeFor(code.split('-')[0], [asked, seen]) !== code) throw new OpsError('Ce code ne correspond pas : quelque chose a changé, ou la demande n’est plus la même. Rien n’a été écrit : refais la simulation.');
+  return act();
 }
 
 type Side = { table: string; key: Row; row: Row | null }[];
@@ -88,7 +102,7 @@ const outcome = (op: Operation, plan: Plan, patches: Patch[], sensible: boolean)
 export async function simulate(db: Db, op: Operation, args: Args, target?: string, now = new Date()): Promise<Outcome> {
   const plan = await op.plan(db, args, now), patches = changed(plan.patches), sensible = op.sensitive || !!plan.sensitive;
   const out = outcome(op, plan, patches, sensible);
-  return sensible && patches.length ? { ...out, code: await digest(crypto.randomUUID().slice(0, 4), op.name, args, patches, { target, sensible, warnings: plan.warnings }) } : out;
+  return sensible && patches.length ? { ...out, code: await digest(nonce(), op.name, args, patches, { target, sensible, warnings: plan.warnings }) } : out;
 }
 
 export interface ExecuteOptions { actor?: string; channel: Channel; /** Base visée, la même qu'à la simulation. */ target?: string; code?: string; /** L'appelant a sa propre confirmation. */ confirmed?: boolean }
@@ -102,11 +116,13 @@ export async function execute(db: Db, op: Operation, args: Args, o: ExecuteOptio
     if (!o.code) throw new OpsError('Opération sensible : lance d’abord la simulation, montre-la, puis confirme avec son code.');
     if (await digest(o.code.split('-')[0], op.name, args, patches, { target: o.target, sensible, warnings: plan.warnings }) !== o.code) throw new OpsError('Ce code ne correspond pas : la fiche a changé, ou la demande n’est plus la même. Refais la simulation.');
   }
+  if (plan.entity === 'cafe' && plan.held === undefined) throw new Error(`« ${op.name} » ne dit pas si la fiche est tenue par un gérant.`);
   const key = crypto.randomUUID();
   // Directement par D1 : le `batch` de Drizzle ne sait pas lier les paramètres d'une requête `sql` brute.
   const dialect = new SQLiteAsyncDialect(), bind = (q: { sql: string; params: unknown[] }) => db.$client.prepare(q.sql).bind(...q.params), run = (q: SQL) => bind(dialect.sqlToQuery(q));
   const writes = [
-    ...patches.map((p) => run(guard(p))),
+    ...(plan.held === undefined ? [] : [run(must(heldStill(plan.entityId, plan.held)))]),
+    ...patches.map((p) => run(must(holds(p)))),
     bind(db.insert(auditLog).values({
       id: key, actorId: o.actor ?? OPS_ACTOR, action: plan.action, entity: plan.entity, entityId: plan.entityId, payload: { ...(plan.payload as object), ...(sensible ? { sensible: true } : {}) }, createdAt: now,
       opKey: o.code ?? key, channel: o.channel, before: side(patches, 'before'), after: side(patches, 'after'), undoes: plan.undoes ?? null,
@@ -154,7 +170,8 @@ export const annuler: Operation = {
     const touched = cells(became), later = h.entityId ? await changedSince(db, h.entity, h.entityId, h.createdAt, touched, h.id) : undefined;
     if (later) throw new OpsError(`Une opération plus récente a touché la même donnée (${later.action}, ${later.id}). Annule d’abord celle-là, ou corrige la valeur voulue.`);
     if (h.entity === 'cafe' && touched.some(([row, col]) => row.startsWith('cafes ') && col === 'status') && await db.$count(contributions, and(eq(contributions.cafeId, h.entityId!), eq(contributions.kind, 'closure'), inArray(contributions.status, ['accepted', 'cancelled']), gte(contributions.decidedAt, h.createdAt)))) throw new OpsError('Une proposition de membre a changé ce statut depuis. Choisis le statut voulu plutôt que d’annuler.');
-    return { action: 'operation.annuler', entity: h.entity, entityId: h.entityId ?? h.id, title: `Annuler « ${h.action} » du ${h.createdAt.toISOString().slice(0, 16).replace('T', ' ')} UTC`, patches, payload: { de: h.action }, sensitive: !!(h.payload as { sensible?: boolean } | null)?.sensible || (h.entity === 'cafe' && await isClaimed(db, h.entityId!)), undoes: h.id };
+    const held = h.entity === 'cafe' ? await isClaimed(db, h.entityId!) : undefined;
+    return { held, action: 'operation.annuler', entity: h.entity, entityId: h.entityId ?? h.id, title: `Annuler « ${h.action} » du ${h.createdAt.toISOString().slice(0, 16).replace('T', ' ')} UTC`, patches, payload: { de: h.action }, sensitive: !!(h.payload as { sensible?: boolean } | null)?.sensible || !!held, undoes: h.id };
   },
 };
 

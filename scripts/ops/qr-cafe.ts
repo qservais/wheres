@@ -149,7 +149,7 @@ if (values.help || (!values.all && positionals.length === 0)) { console.log(USAG
 
 // Lecture seule. La base en ligne par défaut : un QR s'imprime pour un vrai café, avec son nom du moment.
 if (values.env !== 'dev' && values.env !== 'prod') { console.error('✗ --env dev|prod'); process.exit(2); }
-const base = await connect(values.env);
+const base = await connect(values.env, { lecture: true });
 const cafes: { slug: string; nom: string }[] = await getDb(base.env).select({ slug: fiches.slug, nom: fiches.name }).from(fiches).where(inArray(fiches.status, [...LISTED_STATUS])).orderBy(fiches.slug);
 await base.dispose();
 const inconnus = positionals.filter((s) => !cafes.some((c) => c.slug === s));

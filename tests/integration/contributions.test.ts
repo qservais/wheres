@@ -297,6 +297,43 @@ describe('photos et vie privée', () => {
     expect(await get('v2')).toEqual({ asked: { text: 'gardé' } });
   });
 
+  it('la note d’un gérant sur une date n’entre jamais dans l’historique, et le nettoyage retire les copies plus anciennes', async () => {
+    const day = new Date(Date.now() + 5 * 86_400_000).toISOString().slice(0, 10), note = 'Note du gérant';
+    const put = () => db.insert(s.openingExceptions).values({ id: 'ex1', cafeId: 'k1', date: day, closed: true, note, source: 'gérant', createdBy: 'own', status: 'approved' });
+    await put();
+    const { id } = await submitContribution(db, 'u1', { cafeId: 'k1', clientKey: 'exception-02', payload: readPayload('exception', form({ date: day, etat: 'open', 'ex-o1': '10:00', 'ex-c1': '12:00' })) }, io);
+    await reviewContribution(db, id, true);
+    await accept(id);
+    await undoContribution(db, env.MEDIA, id, {}, true);
+    expect((await db.select().from(s.openingExceptions).get())!.note).toBe(note); // la fiche, elle, la retrouve
+    const rows = await db.select().from(s.auditLog);
+    expect(rows.map((r) => r.action).sort()).toEqual(['contribution.accepted', 'contribution.cancelled', 'contribution.review']);
+    expect(JSON.stringify(rows)).not.toContain(note);
+
+    const raw = JSON.stringify([['ex1', 1, null, null, note, 'gérant', 'own', 'approved']]), kept = await send('attribute', { attribut: 'brunch', valeur: 'yes' });
+    const row = (rid: string, action: string, entityId: string, payload: unknown) => ({ id: rid, actorId: 'x', action, entity: 'contribution', entityId, payload, createdAt: NOW });
+    await db.insert(s.auditLog).values([row('r', 'contribution.review', id, { from: 'pending', before: raw, now: raw }), row('a', 'contribution.accepted', id, { cafeId: 'k1', before: raw }), row('c', 'contribution.cancelled', 'partie', { before: raw, after: raw, reason: null }), row('g', 'contribution.review', kept.id, { from: 'pending', before: 'no', now: 'yes' })]);
+    for (const q of env.TEST_MIGRATIONS.find((m) => m.name.startsWith('0020'))!.queries.filter((x) => x.includes('json_remove'))) await env.DB.prepare(q).run();
+    const after = await db.select().from(s.auditLog), of = (rid: string) => after.find((r) => r.id === rid)!.payload;
+    expect([of('r'), of('a'), of('c'), of('g')]).toEqual([{ from: 'pending' }, { cafeId: 'k1' }, { reason: null }, { from: 'pending', before: 'no', now: 'yes' }]);
+  });
+
+  it('un gérant arrivé depuis : l’annulation demande qu’il soit prévenu ; arrivé pendant la décision : rien n’est écrit', async () => {
+    const arrive = () => db.insert(s.businessManagers).values({ cafeId: 'k1', userId: 'own', grantedAt: new Date() });
+    // Le gérant arrive juste après la lecture, avant la transaction.
+    const during = new Proxy(db, { get: (t, k) => (k === 'batch' ? async (w: never) => { await arrive(); return t.batch(w); } : Reflect.get(t, k)) }) as Db;
+    const { id } = await send('attribute', { attribut: 'brunch', valeur: 'yes' });
+    await expect(acceptContribution(during, env.MEDIA, id, SRC, true)).rejects.toThrow(/pendant la décision/);
+    expect([(await cafe('k1')).tags, await db.select().from(s.auditLog)]).toEqual([[], []]);
+    await db.delete(s.businessManagers);
+    await accept(id);
+    await expect(undoContribution(during, env.MEDIA, id, {}, true)).rejects.toThrow(/pendant la décision/);
+    await expect(undoContribution(db, env.MEDIA, id, {}, true)).rejects.toThrow(/gérant/);
+    expect((await cafe('k1')).tags).toEqual(['brunch']);
+    await undoContribution(db, env.MEDIA, id, { managerOk: true }, true);
+    expect((await cafe('k1')).tags).toEqual([]);
+  });
+
   it('annuler une validation ne défait ni une confirmation plus récente, ni un choix fait depuis', async () => {
     const yes = { attribut: 'brunch', valeur: 'yes' }, at = (n: number) => new Date(Date.now() + n * 1000);
     const a = await send('attribute', yes), b = await send('attribute', yes, { user: 'u2' });

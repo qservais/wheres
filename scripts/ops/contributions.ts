@@ -5,7 +5,7 @@ import { run } from './_cli';
 import { OpsError } from './ops';
 import { acceptContribution, closeContribution, listContributions, questionAnswers, reconcileStickers, reviewContribution, showContribution, toReopen, undoContribution } from '../../src/domain/contribution-review';
 
-const USAGE = `contributions <commande> [id] --env dev|prod   (sans --apply, rien n'est écrit)
+const USAGE = `contributions <commande> [id] --env dev|prod   (rien n'est écrit : une décision donne sa ligne « confirmer », à lancer après le oui)
   list [--status pending|review|accepted|refused|duplicate|withdrawn|cancelled|all] [--type hours|…] [--cafe <slug>]
   show <id>                     avant / proposé / maintenant, semblables, photo privée copiée en local
   export                        la file ouverte dans une page HTML locale
@@ -13,7 +13,7 @@ const USAGE = `contributions <commande> [id] --env dev|prod   (sans --apply, rie
   accept <id> --source "…" [--valeur '<json>'] [--cafe <slug>] [--lat … --lon …] [--gerant-prevenu] [--raison "…"]
   refuse <id> --raison "…" [--note "…"]        la raison est lue par le membre, la note reste interne
   duplicate <id> --de <id gardé>
-  undo <id> [--raison "…"]
+  undo <id> [--gerant-prevenu] [--raison "…"]
   answers                       réponses aux questions des tickets, par café
   reconcile                     rejoue l'attribution des stickers`;
 
@@ -30,11 +30,13 @@ async function savePhoto(bucket: R2Bucket, id: string, key: string | null) {
 }
 const esc = (v: unknown) => String(v ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 
-run(USAGE, {
-  apply: { type: 'boolean' }, status: { type: 'string' }, type: { type: 'string' }, cafe: { type: 'string' }, source: { type: 'string' }, valeur: { type: 'string' }, raison: { type: 'string' },
+const LECTURES = ['list', 'show', 'export', 'answers'];
+const options = {
+  status: { type: 'string' }, type: { type: 'string' }, cafe: { type: 'string' }, source: { type: 'string' }, valeur: { type: 'string' }, raison: { type: 'string' },
   note: { type: 'string' }, de: { type: 'string' }, lat: { type: 'string' }, lon: { type: 'string' }, 'gerant-prevenu': { type: 'boolean' },
-}, async ({ db, env, args, positionals: [cmd = 'list', ref] }) => {
-  const apply = args.apply === true;
+} as const;
+type Ctx = Parameters<Parameters<typeof run>[3]>[0];
+const decide = (apply: boolean) => async ({ db, env, args, positionals: [cmd = 'list', ref] }: Ctx) => {
   const id = () => ref ?? (() => { throw new OpsError(`Il manque l'identifiant.\n${USAGE}`); })();
   switch (cmd) {
     case 'list': {
@@ -54,9 +56,10 @@ run(USAGE, {
     case 'accept': return acceptContribution(db, env.MEDIA, id(), { value: s(args.valeur), source: s(args.source), cafe: s(args.cafe), lat: s(args.lat), lon: s(args.lon), managerOk: args['gerant-prevenu'] === true, reason: s(args.raison) }, apply);
     case 'refuse': return closeContribution(db, id(), 'refused', { reason: s(args.raison), note: s(args.note) }, apply);
     case 'duplicate': return closeContribution(db, id(), 'duplicate', { reason: s(args.raison), note: s(args.note), of: s(args.de) }, apply);
-    case 'undo': return undoContribution(db, env.MEDIA, id(), { reason: s(args.raison) }, apply);
+    case 'undo': return undoContribution(db, env.MEDIA, id(), { reason: s(args.raison), managerOk: args['gerant-prevenu'] === true }, apply);
     case 'answers': return questionAnswers(db);
     case 'reconcile': return reconcileStickers(db, apply);
     default: throw new OpsError(`Commande inconnue : ${cmd}\n${USAGE}`);
   }
-}, (args) => !args.apply);
+};
+run(USAGE, options, (_, [cmd = 'list']) => (LECTURES.includes(cmd) ? 'lecture' : 'confirmer'), decide(true), decide(false));

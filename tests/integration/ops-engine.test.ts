@@ -5,7 +5,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import type { Db } from '../../src/db/client';
 import * as s from '../../src/db/schema';
 import { cafeChamp, cafeStatut } from '../../src/domain/ops/cafes';
-import { annuler, execute, history, simulate, type Args, type Operation, type Patch } from '../../src/domain/ops/engine';
+import { annuler, confirmed, execute, history, simulate, type Args, type Operation, type Patch } from '../../src/domain/ops/engine';
 import { seedUser, seedWorld } from '../helpers/fixtures';
 import { SEED_GUARD } from '../../scripts/seed-liege.mjs';
 
@@ -21,7 +21,7 @@ const SITE: Args = { cafe: 'cafe-1', champ: 'site', valeur: 'https://cafe.exampl
 const CLOSE: Args = { cafe: 'cafe-1', statut: 'closed' };
 const mac = { channel: 'mac' as const };
 const undo = async (id: string) => { const a = { id }, sim = await simulate(db, annuler, a); return execute(db, annuler, a, { ...mac, code: sim.code }); };
-const op = (patches: Patch[], before?: () => Promise<unknown>): Operation => ({ name: 'essai', usage: '', options: [], sensitive: false, plan: async () => { await before?.(); return { action: 'essai', entity: 'cafe', entityId: 'k1', title: '', patches }; } });
+const op = (patches: Patch[], before?: () => Promise<unknown>): Operation => ({ name: 'essai', usage: '', options: [], sensitive: false, plan: async () => { await before?.(); return { action: 'essai', entity: 'cafe', held: false, entityId: 'k1', title: '', patches }; } });
 
 describe('moteur d’opérations', () => {
   it('simuler n’écrit rien ; appliquer change et journalise ; rejouer ne change rien', async () => {
@@ -125,6 +125,37 @@ describe('moteur d’opérations', () => {
     expect(await db.select().from(s.openingHours)).toHaveLength(300);
     await undo(historique!);
     expect(await db.select().from(s.openingHours)).toHaveLength(0);
+  });
+
+  it('un gérant arrivé, ou parti, entre la préparation et l’écriture fait tout refuser, sans trace', async () => {
+    await seedUser(db, 'own');
+    const arrive = () => db.insert(s.businessManagers).values({ cafeId: 'k1', userId: 'own', grantedAt: new Date() });
+    const between = (o: Operation, then: () => Promise<unknown>): Operation => ({ ...o, plan: async (...a) => { const p = await o.plan(...a); await then(); return p; } });
+    const before = await snapshot();
+    await expect(execute(db, between(cafeChamp, arrive), SITE, mac)).rejects.toThrow(/entre-temps/);
+    expect(await snapshot()).toBe(before);
+    const left = () => db.update(s.businessManagers).set({ revokedAt: new Date() });
+    await expect(execute(db, between(cafeStatut, left), CLOSE, { ...mac, confirmed: true })).rejects.toThrow(/entre-temps/);
+    expect(await snapshot()).toBe(before);
+    const { historique } = await execute(db, cafeChamp, SITE, mac);
+    await db.delete(s.businessManagers);
+    await expect(execute(db, between(annuler, arrive), { id: historique }, mac)).rejects.toThrow(/entre-temps/);
+    expect((await cafe())!.website).toBe('https://cafe.example/');
+    await db.delete(s.businessManagers);
+    await expect(execute(db, { ...cafeChamp, plan: async (...a) => ({ ...await cafeChamp.plan(...a), held: undefined }) }, { ...SITE, valeur: '' }, mac)).rejects.toThrow(/tenue par un gérant/);
+  });
+
+  it('commande hors moteur : rien sans code, rien si l’état ou la demande a changé', async () => {
+    let state = { role: 'user' }, done = 0;
+    const go = (code?: string, asked: unknown = ['set-role', { role: 'admin', env: 'prod' }]) => confirmed(asked, code, async () => state, async () => { done += 1; return 'fait'; });
+    const seen = await go() as { code: string };
+    expect([seen, done]).toEqual([{ montre: state, sensible: true, applique: false, code: expect.stringMatching(/^[0-9a-f]{4}-[0-9a-f]{8}$/) }, 0]);
+    await expect(go('0000-00000000')).rejects.toThrow(/ne correspond pas/);
+    await expect(go(seen.code, ['set-role', { role: 'admin', env: 'dev' }])).rejects.toThrow(/ne correspond pas/);
+    state = { role: 'editor' };
+    await expect(go(seen.code)).rejects.toThrow(/ne correspond pas/);
+    state = { role: 'user' };
+    expect([done, await go(seen.code), done]).toEqual([0, 'fait', 1]);
   });
 
   it('café tenu par son gérant : même un champ demande une confirmation', async () => {

@@ -8,14 +8,14 @@ Moi → Gestion (`/fr/profil/gestion/`), pour un compte au rôle `admin` seuleme
 
 - Valider, corriger, refuser, regrouper, annuler une validation, reprendre un refus. Un signalement coché « Régler aussi » devient un doublon de la proposition validée, ou est refusé avec la même raison.
 - Restent à faire par Claude : créer la fiche d'un nouveau café, replacer un café qui déménage, rouvrir un café après une fermeture temporaire, fabriquer les tailles d'une photo publiée (`media-variants.ts`).
-- Donner ou retirer l'accès : `npx tsx scripts/ops/set-role.ts --env prod --email <email> --role admin` (ou `user`).
+- Donner ou retirer l'accès : `npx tsx scripts/ops/set-role.ts --env prod --email <email> --role admin` (ou `user`), puis la ligne `confirmer` qu'il donne.
 - Ajouter un module : une ligne dans `src/domain/gestion.ts`, ses pages sous `src/pages/[lang]/profil/gestion/<module>/`, ses actions sous `src/pages/api/gestion/`. Chacune appelle `requireAdmin` : `tests/unit/gestion.test.ts` échoue sinon.
 
 ## Les commandes
 
-Rien n'est publié sans `accept --apply`. Sans `--apply`, chaque commande montre ce qu'elle ferait et n'écrit rien.
+Rien n'est publié sans le oui de Quentin. Chaque décision montre d'abord ce qu'elle ferait, n'écrit rien, et donne la ligne `confirmer` à lancer après ce oui (`docs/gestion.md`).
 
-Toutes les commandes commencent par `npx tsx scripts/ops/contributions.ts` et finissent par `--env prod` (sans cela, elles lisent la base locale).
+Toutes les simulations commencent par `npx tsx scripts/ops/contributions.ts` et finissent par `--env prod` (sans cela, elles lisent la base locale).
 
 ## E-mails à la rédaction
 
@@ -40,17 +40,17 @@ npx tsx scripts/ops/contributions.ts export --env prod
 
 ```bash
 npx tsx scripts/ops/contributions.ts accept <id> --source "https://…" --env prod
-npx tsx scripts/ops/contributions.ts accept <id> --source "https://…" --apply --env prod
-npx tsx scripts/ops/contributions.ts refuse <id> --raison "Le café nous a confirmé l'ancien horaire." --apply --env prod
-npx tsx scripts/ops/contributions.ts duplicate <id> --de <id gardé> --apply --env prod
-npx tsx scripts/ops/contributions.ts review <id> --apply --env prod
-npx tsx scripts/ops/contributions.ts undo <id> --apply --env prod
+npx tsx scripts/wc.ts confirmer <code> contributions accept <id> --source "https://…" --env prod
+npx tsx scripts/ops/contributions.ts refuse <id> --raison "Le café nous a confirmé l'ancien horaire." --env prod
+npx tsx scripts/ops/contributions.ts duplicate <id> --de <id gardé> --env prod
+npx tsx scripts/ops/contributions.ts review <id> --env prod
+npx tsx scripts/ops/contributions.ts undo <id> --env prod
 ```
 
 - `--source` est obligatoire : une adresse web, ou quelques mots (« appelé le 3 janvier »).
 - `--raison` est lue par le membre. `--note` reste dans le journal.
 - `review` affiche « À vérifier » au membre et repart de la valeur actuelle. À lancer quand `accept` dit que la fiche a changé.
-- `undo` remet l'ancienne valeur, sauf si quelqu'un a modifié la fiche depuis. Les stickers acquis restent ; ceux qui ne tiennent plus sont listés dans `stickersARevoir`.
+- `undo` demande `--gerant-prevenu` si la fiche est tenue par un gérant. Il remet l'ancienne valeur, sauf si quelqu'un a modifié la fiche depuis. Les stickers acquis restent ; ceux qui ne tiennent plus sont listés dans `stickersARevoir`.
 
 ## Corriger avant d'accepter
 

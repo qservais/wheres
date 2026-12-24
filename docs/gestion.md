@@ -8,6 +8,8 @@ Mode d'emploi de `wc`, la commande unique de gestion. La base de production est 
 2. **Montrer** le résultat à Quentin, en français simple.
 3. **Appliquer.** Opération simple : `--apply`. Opération sensible : `confirmer <code>`, seulement après son oui, avec le code de la simulation et la même commande au complet.
 
+Une seule porte pour toute opération sensible : `npx tsx scripts/wc.ts confirmer`. C'est elle que Claude Code fait valider par Quentin. La simulation donne la ligne exacte à lancer (`confirmer`). La page Gestion a sa propre confirmation : Quentin y décide lui-même, connecté.
+
 Le code ne vaut que pour cette opération, ces valeurs et l'état lu. Il dépend aussi de la base visée et des avertissements affichés. Si la fiche a changé, ou si un gérant l'a reprise, il faut refaire la simulation. Il ne prouve pas que Quentin a dit oui : ne jamais le recopier sans ce oui.
 
 Sans `--env prod`, tout se passe dans la base locale. En production, une commande d'écriture ne part que d'un dossier identique à `main` sur GitHub : ni retard, ni commit non fusionné, ni fichier modifié.
@@ -29,15 +31,24 @@ npx tsx scripts/wc.ts confirmer <code> cafe statut --cafe <slug> --statut temp_c
 | `annuler` | `--id` (donné par `historique`) | comme l'opération annulée |
 | `historique` | `--cafe`, `--limite` (1 à 90, 20 par défaut) | lecture |
 
-Une fiche tenue par son gérant rend toute modification sensible. Le gérant doit être prévenu.
+Une fiche tenue par son gérant rend toute modification sensible. Le gérant doit être prévenu. Si un gérant arrive ou part entre la préparation et l'écriture, la transaction s'arrête et rien n'est écrit. Même règle pour valider ou annuler une contribution.
 
-Les autres gestes passent encore par `scripts/ops/`, en attendant leur lot : ils écrivent leur ligne d'historique juste après la modification, pas dans la même transaction, et ne s'annulent pas ici. `set-status` et `publish-cafe` y restent en secours, avec la même simulation et le même code (`--code`).
+Les autres gestes passent encore par `scripts/ops/`, en attendant leur lot : ils écrivent leur ligne d'historique juste après la modification, pas dans la même transaction, et ne s'annulent pas ici. Lancés seuls, ils montrent l'état actuel et n'écrivent rien. Ils s'exécutent par la même porte :
+
+```bash
+npx tsx scripts/wc.ts confirmer <code> set-quartier --cafes <slug> --quartier "<nom>" --env prod
+```
+
+- **À confirmer** : `confirm-place`, `contributions` (toute décision), `create-offer`, `decide-claim`, `decide-edit`, `decide-report`, `exclude-member`, `remove-media`, `scc-backfill`, `set-cafe-group`, `set-institution`, `set-quartier`, `set-role`, `suppress-popular`, `update-offer`.
+- **Simulation seule** : `set-status` et `publish-cafe`, raccourcis de `cafe statut`.
+- **Sans confirmation** : `media-variants` (copies des photos, refaites à volonté) et `match-place` (cherche, ne compte que ses appels).
+- **Hors du socle** : `qr-cafe` lit seulement. `db:migrate:prod` et `deploy` exigent aussi un dossier identique à `main`, et gardent leur propre accord. Aucune commande n'ajoute encore une photo : cela passe par `wrangler`, sans ligne d'historique, jusqu'au lot 1.
 
 ## Mise en ligne d'une migration
 
 1. Sauvegarde privée hors du dépôt : `npx wrangler d1 export DB --remote --env production --output ~/.wheres-coffee/sauvegardes/<nom>.sql`. Elle contient des données de membres : la supprimer après 30 jours, en prévenant Quentin avant.
 2. Essai sur une copie locale, puis `node scripts/ops/empreinte.mjs <base> <référence>` avant et après.
-3. Migration, déploiement, puis, pour la 0020, rejouer sa dernière requête : l'ancien code a pu copier un texte de membre entre les deux. Même chose après un retour à une version précédente.
+3. Migration, déploiement, puis, pour la 0020, rejouer ses deux dernières requêtes : l'ancien code a pu copier un texte de membre ou de gérant entre les deux. Même chose après un retour à une version précédente.
 
 ## Annuler
 
@@ -53,7 +64,7 @@ npx tsx scripts/wc.ts historique --cafe <slug> --env prod
 
 ## Ce que l'historique ne contient jamais
 
-Le mot libre d'un membre, le nom de son crédit photo, son e-mail. Ils restent dans sa proposition, qui part avec son compte.
+Le mot libre d'un membre, le nom de son crédit photo, son e-mail. Ils restent dans sa proposition, qui part avec son compte. Les contributions n'y copient pas non plus la note d'un gérant sur une date particulière.
 
 ## Ajouter une opération
 

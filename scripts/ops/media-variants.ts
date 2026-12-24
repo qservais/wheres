@@ -29,6 +29,7 @@ const VARIANTS: { key: (k: string) => string; type: string; make: (photo: Buffer
 await run(
   'npx tsx scripts/ops/media-variants.ts --env dev|prod [--force] [--og <slug>,<slug>] [--delete]\n  --force : régénère les variantes existantes · --og : refait seulement l’image de partage de ces cafés (nom ou quartier changé) · --delete : supprime les variantes (retour arrière : /media/ ressert les originaux)',
   { force: { type: 'boolean' }, og: { type: 'string' }, delete: { type: 'boolean' } },
+  'courante', // des copies refaites à volonté : rien d'éditorial
   async ({ db, env, args }) => {
     const og = typeof args.og === 'string' ? args.og.split(',').map((s) => s.trim()).filter(Boolean) : null;
     if (og && (!og.length || args.delete)) throw new OpsError('--og attend des slugs, sans --delete');

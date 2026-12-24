@@ -9,7 +9,7 @@ export function assertReleased(root = path.resolve(import.meta.dirname, '../..')
   try { git('fetch', '-q', 'origin', 'main'); } catch { throw new OpsError('GitHub ne répond pas : impossible de vérifier que ce dossier est à jour. Rien n’a été écrit.'); }
   const [ahead, behind] = git('rev-list', '--left-right', '--count', 'HEAD...FETCH_HEAD').split('\t').map(Number);
   // Un fichier nouveau compte aussi, là où le code est chargé : il pourrait remplacer un module.
-  const listed = [...git('status', '--porcelain', '--untracked-files=no').split('\n'), ...git('status', '--porcelain', '--untracked-files=all', '--', 'src', 'scripts').split('\n')];
+  const listed = [...git('status', '--porcelain', '--untracked-files=no').split('\n'), ...git('status', '--porcelain', '--untracked-files=all', '--', 'src', 'scripts', 'migrations', 'public').split('\n')];
   const modified = [...new Set(listed.filter(Boolean).map((l) => l.slice(3)))], why = notReleased({ ahead, behind, modified });
   if (!why) return;
   if (!modified.length && !ahead && git('branch', '--show-current') === 'main') {
@@ -18,3 +18,6 @@ export function assertReleased(root = path.resolve(import.meta.dirname, '../..')
   }
   throw new OpsError(`${why} Rien n’a été écrit.`);
 }
+
+// Lancé seul, avant une migration ou un déploiement (package.json).
+if (process.argv[1] === import.meta.filename) try { assertReleased(); } catch (e) { if (!(e instanceof OpsError)) throw e; console.error(`✗ ${e.message}`); process.exit(1); }

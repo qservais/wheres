@@ -140,6 +140,7 @@ const say = (text: string) => says(c.kind, text);
                 <input type="hidden" name="id" value={c.id} />
                 <p class="hint">{p.kind === 'photo' && c.mediaId ? 'La photo quitte la fiche. Tu peux la remettre pendant 90 jours.' : p.kind === 'new_place' || p.kind === 'other' ? 'La fiche du café ne bouge pas.' : 'La fiche reprend sa valeur d’avant.'} Les stickers du membre restent.</p>
                 <label class="field">Un mot pour le membre, facultatif<textarea name="raison" rows="2" maxlength="500"></textarea></label>
+                {s.claimed && p.kind !== 'photo' && <label class="check"><input type="checkbox" name="gerant" value="oui" required /><span>Le gérant de cette fiche est prévenu.</span></label>}
                 <button class="btn btn-danger" name="action" value="undo">Annuler la validation</button>
               </form>
             </details>
