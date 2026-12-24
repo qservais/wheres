@@ -74,8 +74,9 @@ describe('clôture', () => {
     expect(await crowns()).toEqual([]);
   });
   it('deux adresses d’une même enseigne : deux compétitions', async () => {
-    await db.update(s.cafes).set({ groupSlug: 'enseigne', groupName: 'Enseigne' }).where(eq(s.cafes.id, 'k1'));
-    await db.update(s.cafes).set({ groupSlug: 'enseigne', groupName: 'Enseigne' }).where(eq(s.cafes.id, 'k2'));
+    const [{ cityId }] = await db.select({ cityId: s.cafes.cityId }).from(s.cafes).where(eq(s.cafes.id, 'k1'));
+    await db.insert(s.cafeGroups).values({ id: 'g', cityId, slug: 'maison', name: 'Maison', createdAt: new Date() });
+    await db.insert(s.cafeGroupMembers).values([{ cafeId: 'k1', groupId: 'g' }, { cafeId: 'k2', groupId: 'g' }]);
     await play('ana', 'k1', W, 2); await play('bob', 'k2', W, 3);
     await closeWeek(db, W, after(W));
     expect((await crowns()).map((c) => [c.cafeId, c.userId, c.points])).toEqual([['k1', 'ana', 2], ['k2', 'bob', 3]]);

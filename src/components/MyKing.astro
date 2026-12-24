@@ -20,7 +20,7 @@ const days = (n: number) => `${n} jour${n > 1 ? 's' : ''}`;
       <ul role="list">{king.races.map((r) => <li><a href={`/${lang}/${r.path}`}>{r.name}</a><span>{days(r.points)} · {r.late ? 'trop juste cette semaine' : r.need === 0 ? 'tu mènes' : `encore ${days(r.need)}`}</span></li>)}</ul>
     </>
   )}
-  <a class="go" href={`/${lang}/passport/planche/?filtre=a-gagner#couronnes`}>Voir les six couronnes<Icon name="arrow-right" size={20} /></a>
+  <a class="go" href={`/${lang}/passport/planche/?filtre=a-gagner#couronnes`}>Voir les couronnes à gagner<Icon name="arrow-right" size={20} /></a>
 </div>
 
 <style>
@@ -28,7 +28,7 @@ const days = (n: number) => `${n} jour${n > 1 ? 's' : ''}`;
   .top { display: grid; grid-template-columns: 72px minmax(0, 1fr); align-items: center; gap: var(--s-3); }
   .top img { width: 72px; height: 72px; }
   p { margin: 0; font-size: var(--fs-sm); }
-  strong { display: block; font-size: var(--fs-base); }
+  strong { display: block; font-size: var(--fs-md); }
   h3 { display: flex; align-items: center; gap: var(--s-2); margin: 0; font: 700 var(--fs-sm)/1.2 var(--font-ui); }
   h3 span { padding: 3px 10px; border: 1px dashed var(--ink); border-radius: 999px; font-size: var(--fs-xs); }
   ul { list-style: none; margin: 0; padding: 0; border-top: var(--rule); }

@@ -65,7 +65,7 @@ export const CROWN_LABELS: Record<CrownId, Record<'fr' | 'nl' | 'en' | 'es', Tex
     fr: { name: 'Encore moi', description: 'Gagne deux semaines de suite à la même adresse.' },
     nl: { name: 'Ik weer', description: 'Win twee weken na elkaar op hetzelfde adres.' },
     en: { name: 'Me Again', description: 'Win two weeks in a row at the same address.' },
-    es: { name: 'Otra vez yo', description: 'Gana dos semanas seguidas en la misma dirección.' },
+    es: { name: 'Yo de nuevo', description: 'Gana dos semanas seguidas en la misma dirección.' },
   },
   'comme-a-la-maison': {
     fr: { name: 'Comme à la maison', description: 'Gagne quatre fois à la même adresse, même hors série.' },
@@ -89,6 +89,6 @@ export const CROWN_LABELS: Record<CrownId, Record<'fr' | 'nl' | 'en' | 'es', Tex
     fr: { name: 'Légende locale', description: 'Cumule dix victoires, toutes adresses confondues.' },
     nl: { name: 'Legende van de toog', description: 'Verzamel tien overwinningen, over alle adressen heen.' },
     en: { name: 'Counter Legend', description: 'Collect ten wins across all addresses.' },
-    es: { name: 'Leyenda de la barra', description: 'Suma diez victorias entre todas las direcciones.' },
+    es: { name: 'Leyenda de la barra', description: 'Suma 10 victorias entre todas las direcciones.' },
   },
 };
