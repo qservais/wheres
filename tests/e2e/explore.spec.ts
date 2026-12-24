@@ -247,3 +247,11 @@ test('cartes : quatre cases au plus sur une ligne, la dernière est « + », et 
   expect(rows.filter((r) => r.more).every((r) => r.n === 4)).toBe(true);
   expect(new Set(rows.map((r) => r.foot)).size).toBe(1);
 });
+
+for (const width of [375, 440]) test(`cartes sur deux colonnes : photo en portrait à ${width} px`, async ({ page }) => {
+  await page.setViewportSize({ width, height: 900 });
+  await page.goto('/fr/belgique/liege/');
+  const shapes = await page.locator('.rail .media').evaluateAll((els) => els.map((e) => e.getBoundingClientRect()).filter((r) => r.width > 0 && r.width < innerWidth * .55).map((r) => +(r.width / r.height).toFixed(1)));
+  expect(shapes.length).toBeGreaterThan(3);
+  expect(new Set(shapes)).toEqual(new Set([0.8]));
+});
