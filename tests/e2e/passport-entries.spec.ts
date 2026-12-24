@@ -44,6 +44,11 @@ test('« Cette semaine » : la série en semaines réelles et la quête, sans co
   }
 });
 
+test('relevé de woffees : la Couronne du comptoir est nommée, pas affichée comme une visite', async ({ page }) => {
+  await page.goto('/fr/passport/portefeuille/#releve');
+  await expect(page.locator('#releve').getByText(/^Couronne du comptoir/)).toBeVisible();
+});
+
 const legacy: [string, RegExp, string][] = [
   ['carnet', /\/fr\/passport\/#carnet$/, '#carnet'],
   ['visas', /\/fr\/passport\/#visas$/, '#visas'],
