@@ -147,7 +147,7 @@ test('zones sûres : l’en-tête passe sous l’encoche, la barre reste au-dess
   expect(bar.y + bar.height).toBeLessThanOrEqual(page.viewportSize()!.height - 34);
   // Défilement : l'en-tête se resserre, mais jamais sous la barre d'état.
   await page.mouse.wheel(0, 600);
-  await expect.poll(async () => (await page.getByRole('link', { name: "Accueil Where's Coffee?" }).locator('img:visible').boundingBox())!.y).toBeGreaterThanOrEqual(47);
+  await expect.poll(async () => (await page.getByRole('link', { name: "Accueil Where's Coffee?" }).locator('.logo-mark').boundingBox())!.y).toBeGreaterThanOrEqual(47);
 });
 
 test('chrome sans sélection ni voile au toucher, contenu texte sélectionnable', async ({ page }) => {

@@ -234,11 +234,20 @@ const og = ogImage ?? { src: '/brand/og-default.png', alt: OG_ALT.default, width
   .net:empty { padding: 0; border: 0; }
   @keyframes hdr-shift { to { translate: 0 6px; } }
   @keyframes hdr-logo { to { scale: .8; } }
-  .home { display: inline-flex; align-items: center; min-width: var(--tap); min-height: 52px; margin-right: auto; }
+  .home { position: relative; display: inline-flex; align-items: center; min-width: var(--tap); min-height: 52px; margin-right: auto; }
   .home img { width: auto; height: 22px; }
-  .home .logo-mark { display: none; height: 30px; }
+  /* Les deux logos officiels se relaient au rythme du dock (data-compact, posé par TabBar) : le complet se range vers la gauche, le W? prend
+     sa place. Celui-ci est posé par-dessus : la largeur du lien ne bouge pas. */
+  .home .logo-mark { position: absolute; left: 0; height: 30px; opacity: 0; translate: -8px 0; }
+  .home img { transition: opacity 200ms var(--ease-out), translate 200ms var(--ease-out), clip-path 200ms var(--ease-out); }
+  .home .logo-full { clip-path: inset(0); }
+  @media (max-width: 63.99rem) {
+    :global(html[data-compact]) .home .logo-full { opacity: 0; clip-path: inset(0 75% 0 0); }
+    :global(html[data-compact]) .home .logo-mark { opacity: 1; translate: 0; }
+  }
+  @media (prefers-reduced-motion: reduce) { .home img { transition: none; } }
   /* Très petit écran (< 360 px) : le monogramme W? remplace le logo horizontal (le lien garde son nom accessible). */
-  @media (max-width: 22.49rem) { .home .logo-full { display: none; } .home .logo-mark { display: block; } }
+  @media (max-width: 22.49rem) { .home .logo-full { display: none; } .home .logo-mark { position: static; opacity: 1; translate: 0; } }
   .top-nav { display: flex; }
   .top-nav a {
     display: inline-flex; align-items: center; min-height: 52px; padding: 0 var(--s-2);
