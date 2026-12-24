@@ -8,13 +8,15 @@ import { BADGE_RULES, evaluateBadges } from '../../src/domain/badges';
 import { createClaim, decideClaim } from '../../src/domain/claims';
 import { OPS_ACTOR } from '../../src/domain/audit';
 import { answerQuestion, awardEclaireurs, type ContributionKind, DAILY_MAX, ECLAIREUR_STICKERS, myContributions, offerQuestion, purgeContributionPhotos, questionFor, readPayload, similarCafes, submitContribution, withdrawContribution } from '../../src/domain/contributions';
-import { acceptContribution, closeContribution, listContributions, questionAnswers, reconcileStickers, reviewContribution, showContribution, toReopen, undoContribution } from '../../scripts/ops/review';
+import { acceptContribution, closeContribution, closeTwins, compare, contributionScreen, decisions, listContributions, pendingContributions, reopenContribution, questionAnswers, reconcileStickers, reviewContribution, showContribution, toReopen, undoContribution } from '../../src/domain/contribution-review';
 import { behaviours } from '../../scripts/ops/behaviours';
 import { alertClosure, sendContributionDigest } from '../../src/domain/contribution-mails';
 import type { Mail } from '../../src/lib/email';
 import { POST as postQuestion } from '../../src/pages/api/contributions/question';
 import { POST as postContribution } from '../../src/pages/api/contributions/index';
 import { timeText, toTime } from '../../src/lib/saisie';
+import { GET as getPhoto } from '../../src/pages/api/gestion/photo/[id]';
+import { POST as postDecision } from '../../src/pages/api/gestion/contributions';
 import { apiCtx, NOW, seedUser, seedWorld } from '../helpers/fixtures';
 
 const JPEG = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 0, 0x10, 0x4a, 0x46, 0x49, 0x46, 0, 1, 1, 0, 0, 1]);
@@ -410,5 +412,78 @@ describe('rapport des habitudes', () => {
     expect(await see(0)).toBe('0 (0 %)');
     for (const k of [1, 4, 7, 10]) expect(await see(k)).toMatch('masqué');
     expect([await see(5), await see(6), await see(11)]).toEqual(['5 (45 %)', '6 (55 %)', '11 (100 %)']);
+  });
+});
+
+describe('espace de gestion', () => {
+  const as = (user: unknown, body?: Record<string, string | string[]>, params = {}, sessionStart = new Date()) => {
+    const ctx = apiCtx(new Request('https://wheres.coffee/api/gestion/contributions/', { method: body ? 'POST' : 'GET', body: body && form(body), headers: { accept: 'application/json' } }), user, params), jar: any[] = [];
+    ctx.locals.sessionStart = sessionStart; ctx.cookies = { set: (_: string, v: unknown) => jar.push(v) };
+    return Object.assign(ctx, { jar });
+  };
+  const decide = async (user: unknown, body: Record<string, string | string[]>, start?: Date) => { const ctx = as(user, body, {}, start); const res = await postDecision(ctx) as Response; return { res, flash: ctx.jar[0] }; };
+  const status = async (id: string) => (await db.select().from(s.contributions).where(eq(s.contributions.id, id)).get())!;
+
+  it('ni la photo ni une décision sans le rôle administrateur', async () => {
+    const { id } = await send('photo', { usage: 'proof' }, { photo: photo() });
+    const boss = await seedUser(db, 'boss', 'admin'), member = { ...boss, id: 'u1', role: 'user' };
+    for (const [user, code] of [[null, 401], [member, 404], [{ ...member, role: 'editor' }, 404]] as const) {
+      await expect(Promise.resolve().then(() => getPhoto(as(user, undefined, { id })))).rejects.toMatchObject({ response: { status: code } });
+      await expect(Promise.resolve().then(() => postDecision(as(user, { id, action: 'refuse', raison: 'non' })))).rejects.toMatchObject({ response: { status: code } });
+    }
+    expect((await status(id)).status).toBe('pending');
+    const res = await getPhoto(as(boss, undefined, { id })) as Response;
+    expect([res.status, res.headers.get('cache-control'), res.headers.get('content-type')]).toEqual([200, 'private, no-store', 'image/webp']);
+    await res.arrayBuffer();
+    // Session de plus de 24 h : rien n'est décidé avant une nouvelle connexion.
+    const old = await decide(boss, { id, action: 'refuse', raison: 'non' }, new Date(Date.now() - 25 * 3_600_000));
+    expect(old.res.headers.get('location')).toContain('erreur=confirmer');
+    expect((await status(id)).status).toBe('pending');
+  });
+
+  it('valide une correction, regroupe les semblables, signe le journal, puis annule', async () => {
+    await seedHours();
+    const boss = await seedUser(db, 'boss', 'admin');
+    const a = await send('hours', TUESDAY), b = await send('hours', TUESDAY, { user: 'u2' }), other = await send('hours', TUESDAY, { user: 'u2', cafe: 'k2' });
+    expect((await contributionScreen(db, env.MEDIA, a.id)).twins).toMatchObject([{ id: b.id, same: true, open: true }]);
+    const missing = await decide(boss, { id: a.id, action: 'accept' });
+    expect(missing.flash).toMatchObject({ ok: false });
+    expect(missing.flash.text).not.toMatch(/--/);
+    // Le signalement d'un autre café glissé dans l'envoi ne suit pas.
+    const { flash } = await decide(boss, { id: a.id, action: 'correct', source: 'appelé', jour: '1', j1: 'open', 'j1-o1': '7h30', 'j1-c1': '16', avec: [b.id, other.id] });
+    expect(flash).toMatchObject({ ok: true });
+    expect(flash.text).toContain('1 signalement');
+    expect(await hours('k1', 1)).toEqual([{ d: 1, o: '07:30', c: '16:00' }]);
+    expect(await status(b.id)).toMatchObject({ status: 'duplicate', duplicateOf: a.id, decidedBy: 'boss' });
+    expect((await status(other.id)).status).toBe('pending');
+    expect((await decisions(db, { id: a.id })).map((d) => [d.action, d.actor])).toEqual([['contribution.accepted', 'boss']]);
+    expect(await pendingContributions(db)).toBe(1);
+    expect((await decide(boss, { id: a.id, action: 'undo' })).flash.ok).toBe(true);
+    expect(await hours('k1', 1)).toEqual([{ d: 1, o: '09:00', c: '17:00' }]);
+  });
+
+  it('un refus se reprend, avec la valeur actuelle de la fiche', async () => {
+    const { id } = await send('attribute', { attribut: 'terrasse', valeur: 'yes' });
+    await closeContribution(db, id, 'refused', { reason: 'Pas vu' }, true);
+    await reopenContribution(db, id);
+    expect(await status(id)).toMatchObject({ status: 'review', before: 'no', memberReason: null, decidedAt: null });
+    await accept(id);
+    await expect(reopenContribution(db, id)).rejects.toThrow(/refus ou un doublon/);
+  });
+
+  it('corrige une date particulière, et compare jour par jour', async () => {
+    const day = new Date(Date.now() + 5 * 86_400_000).toISOString().slice(0, 10);
+    const { id } = await submitContribution(db, 'u1', { cafeId: 'k1', clientKey: 'exception-01', payload: readPayload('exception', form({ date: day, etat: 'closed' })) }, io);
+    await acceptContribution(db, env.MEDIA, id, { ...SRC, value: '{"closed":false,"opens":"10:00","closes":"12:00"}' }, true);
+    expect((await db.select().from(s.openingExceptions).get())).toMatchObject({ date: day, closed: false, opens: '10:00' });
+    expect(compare({ kind: 'hours', days: { 1: [{ opens: '08:00', closes: '12:00' }], 6: [] } }, '[[1,"09:00","17:00"]]')).toEqual([{ label: 'mardi', before: '09:00-17:00', after: '08:00-12:00' }, { label: 'dimanche', before: 'fermé', after: 'fermé' }]);
+  });
+
+  it('filtre par ville, y compris pour un nouveau café', async () => {
+    await send('other', { texte: 'La porte est bleue' });
+    await send('new_place', { nom: 'Neuf', ville: 'Namur', adresse: 'Rue Haute 1' }, { cafe: null });
+    expect((await listContributions(db, { city: 'Liège' })).map((r) => r.type)).toEqual(['other']);
+    expect((await listContributions(db, { city: 'namur' })).map((r) => r.type)).toEqual(['new_place']);
+    expect(await closeTwins(db, 'absent', [], 'refused', 'x', 'boss')).toBe(0);
   });
 });

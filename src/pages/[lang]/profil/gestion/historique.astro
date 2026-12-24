@@ -1,0 +1,31 @@
+---
+// Historique des décisions, tel que le journal l'a gardé. Aucun membre nommé.
+import { env } from 'cloudflare:workers';
+import Gestion from '../../../../layouts/Gestion.astro';
+import { requireAdmin } from '../../../../auth/guards';
+import { getDb } from '../../../../db/client';
+import { OPS_ACTOR } from '../../../../domain/audit';
+import { decisions } from '../../../../domain/contribution-review';
+import { CONTRIBUTIONS_PATH, GESTION, when } from '../../../../lib/gestion';
+import { ACTION } from '../../../../lib/gestion-contributions';
+import { t } from '../../../../lib/i18n';
+
+if (Astro.params.lang !== 'fr') return new Response(null, { status: 404 });
+const me = requireAdmin(Astro), PAGE = 50;
+const before = Number(Astro.url.searchParams.get('avant')) || undefined;
+const rows = await decisions(getDb(env), { before: before ? new Date(before) : undefined, limit: PAGE });
+---
+<Gestion title="Historique" current="historique">
+  <h1>Historique</h1>
+  {rows.length ? (
+    <ol class="gst-log" role="list">
+      {rows.map((r) => (
+        <li><a href={`${CONTRIBUTIONS_PATH}${r.id}/`}>
+          <span><strong>{ACTION[r.action] ?? r.action}</strong> {r.cafe ?? String(r.payload.name ?? 'Nouveau café')}</span>
+          <small>{t('fr', `contrib.kind.${r.kind}`)} · {r.actor === me.id ? 'toi' : r.actor === OPS_ACTOR ? 'Claude' : 'la rédaction'} · <time datetime={r.at.toISOString()}>{when(r.at)}</time></small>
+        </a></li>
+      ))}
+    </ol>
+  ) : <p class="lede">Aucune décision pour l’instant.</p>}
+  {rows.length === PAGE && <a class="btn" href={`${GESTION}historique/?avant=${+rows[PAGE - 1].at}`}>Plus anciennes</a>}
+</Gestion>

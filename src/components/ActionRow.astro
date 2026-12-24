@@ -10,15 +10,18 @@ interface Props {
   /** Avec href : lien. Sans href : bouton (type button), le reste des attributs passe dessus (data-*, form…). */
   href?: string;
   external?: boolean;
+  /** Pastille : ce qui attend. Zéro ne s'affiche pas. */
+  count?: number;
   [key: string]: unknown;
 }
-const { icon, title, desc, href, external = false, class: cls, ...rest } = Astro.props;
+const { icon, title, desc, href, external = false, count, class: cls, ...rest } = Astro.props;
 const Tag = href ? 'a' : 'button';
 const ext = href && external ? { target: '_blank', rel: 'noopener' } : {};
 ---
 <Tag class:list={['action-row', cls]} href={href} type={href ? undefined : 'button'} {...ext} {...rest}>
   <span class="ar-icon"><Icon name={icon} size={20} /></span>
   <span class="ar-copy"><strong>{title}</strong>{desc && <small>{desc}</small>}</span>
+  {!!count && <span class="ar-count">{count}<span class="visually-hidden"> en attente</span></span>}
   <Icon name={external ? 'arrow-up-right' : 'chevron-right'} size={20} />
 </Tag>
 
@@ -33,6 +36,7 @@ const ext = href && external ? { target: '_blank', rel: 'noopener' } : {};
   .ar-copy strong, .ar-copy small { display: block; overflow-wrap: anywhere; }
   .ar-copy strong { font: 700 var(--fs-md, 1rem)/1.28 var(--font-ui); }
   .ar-copy small { margin-top: 3px; font: 400 var(--fs-sm)/1.4 var(--font-ui); color: var(--espresso, #1B1714); }
+  .ar-count { flex: none; min-width: 28px; padding: 4px 9px; border-radius: 999px; background: var(--tomate-text); color: var(--paper-hi); font: 800 var(--fs-xs)/20px var(--font-ui); text-align: center; font-variant-numeric: tabular-nums; }
   .action-row:hover strong { text-decoration: underline; text-underline-offset: .2em; }
   .action-row:active { scale: .99; }
   @media (max-width: 350px) { .action-row { gap: 8px; } }

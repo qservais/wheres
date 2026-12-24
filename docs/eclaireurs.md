@@ -1,12 +1,25 @@
 # Les Éclaireurs du café : mode d'emploi
 
-Un membre propose, la rédaction tranche. Rien n'est publié sans une commande `accept --apply`. Sans `--apply`, chaque commande montre ce qu'elle ferait et n'écrit rien.
+Un membre propose, la rédaction tranche : dans l'espace de gestion, ou par les commandes plus bas, gardées en secours. Même moteur (`src/domain/contribution-review.ts`), mêmes contrôles, même journal.
+
+## L'espace de gestion
+
+Moi → Gestion (`/fr/profil/gestion/`), pour un compte au rôle `admin` seulement. Le rôle est relu en base à chaque page, photo et action ; un autre membre voit une page introuvable. Décider demande une connexion de moins de 24 h.
+
+- Valider, corriger, refuser, regrouper, annuler une validation, reprendre un refus. Un signalement coché « Régler aussi » devient un doublon de la proposition validée, ou est refusé avec la même raison.
+- Restent à faire par Claude : créer la fiche d'un nouveau café, replacer un café qui déménage, rouvrir un café après une fermeture temporaire, fabriquer les tailles d'une photo publiée (`media-variants.ts`).
+- Donner ou retirer l'accès : `npx tsx scripts/ops/set-role.ts --env prod --email <email> --role admin` (ou `user`).
+- Ajouter un module : une ligne dans `src/domain/gestion.ts`, ses pages sous `src/pages/[lang]/profil/gestion/<module>/`, ses actions sous `src/pages/api/gestion/`. Chacune appelle `requireAdmin` : `tests/unit/gestion.test.ts` échoue sinon.
+
+## Les commandes
+
+Rien n'est publié sans `accept --apply`. Sans `--apply`, chaque commande montre ce qu'elle ferait et n'écrit rien.
 
 Toutes les commandes commencent par `npx tsx scripts/ops/contributions.ts` et finissent par `--env prod` (sans cela, elles lisent la base locale).
 
 ## E-mails à la rédaction
 
-Envoyés à contact@wheres.coffee (`src/domain/contribution-mails.ts`). Jamais de photo, de mot libre ni de nom de membre dedans.
+Envoyés à contact@wheres.coffee (`src/domain/contribution-mails.ts`). Jamais de photo, de mot libre ni de nom de membre dedans. Chaque proposition a son lien vers l'espace de gestion.
 
 - Fermeture signalée : tout de suite.
 - Chaque matin, 7 h l'hiver et 8 h l'été : la file en attente, seulement si une proposition est arrivée ou vient de passer 72 h.

@@ -1,0 +1,155 @@
+---
+// Une proposition : ce que dit la fiche, ce que dit le membre, et la décision. Les actions vont à /api/gestion/contributions/.
+import { env } from 'cloudflare:workers';
+import { asc, eq } from 'drizzle-orm';
+import Gestion from '../../../../../layouts/Gestion.astro';
+import ContribFields from '../../../../../components/ContribFields.astro';
+import Icon from '../../../../../components/Icon.astro';
+import Photo from '../../../../../components/gestion/Photo.astro';
+import Twins from '../../../../../components/gestion/Twins.astro';
+import { confirmUrl, recentLogin, requireAdmin } from '../../../../../auth/guards';
+import { getDb } from '../../../../../db/client';
+import { openingHours } from '../../../../../db/schema';
+import { OPS_ACTOR } from '../../../../../domain/audit';
+import { OpsError } from '../../../../../domain/cafe-ops';
+import { contributionScreen, nextContribution } from '../../../../../domain/contribution-review';
+import { CONTRIBUTIONS_PATH, FLASH, type Flash, frDates, when } from '../../../../../lib/gestion';
+import { ACTION, says, WARNING } from '../../../../../lib/gestion-contributions';
+import { t } from '../../../../../lib/i18n';
+import '../../../../../styles/contrib.css';
+
+if (Astro.params.lang !== 'fr') return new Response(null, { status: 404 });
+const me = requireAdmin(Astro), db = getDb(env);
+const s = await contributionScreen(db, env.MEDIA, Astro.params.id ?? '').catch((e) => { if (e instanceof OpsError) return null; throw e; });
+if (!s) return new Response(null, { status: 404 });
+const { c, p, open } = s, cafe = s.cafe?.cafe, fresh = recentLogin(Astro.locals);
+const [hours, next] = await Promise.all([
+  open && cafe ? db.select({ weekday: openingHours.weekday, opens: openingHours.opens, closes: openingHours.closes }).from(openingHours).where(eq(openingHours.cafeId, cafe.id)).orderBy(asc(openingHours.weekday), asc(openingHours.opens)) : [],
+  open ? undefined : nextContribution(db),
+]);
+const flash = Astro.cookies.has(FLASH) ? (Astro.cookies.get(FLASH)!.json() as Flash) : null;
+if (flash) Astro.cookies.delete(FLASH, { path: CONTRIBUTIONS_PATH });
+const name = cafe?.name ?? (p.kind === 'new_place' ? p.name : 'Café retiré du guide');
+const warning = WARNING[p.kind === 'closure' ? `closure.${p.state}` : p.kind === 'address' ? 'address.same' : p.kind === 'photo' ? `photo.${p.use}` : p.kind];
+const correctable = cafe && (['hours', 'exception', 'closure', 'address', 'attribute'].includes(p.kind) || (p.kind === 'photo' && p.use === 'gallery'));
+const action = '/api/gestion/contributions/';
+const say = (text: string) => says(c.kind, text);
+---
+<Gestion title={name} current="contributions" flash={flash} back={{ href: CONTRIBUTIONS_PATH, label: 'Propositions' }}>
+  <header class="gst-head">
+    <p>{t('fr', `contrib.kind.${c.kind}`)} · <span class="tag">{t('fr', `contrib.status.${c.status}`)}</span></p>
+    <h1>{name}</h1>
+    <p>{cafe ? <><a href={`/fr/${s.cafe!.path}`}>Voir la fiche</a> · {cafe.address}, {s.cafe!.city}</> : p.kind === 'new_place' && [p.address, p.city].filter(Boolean).join(', ')}</p>
+    <p class="who">Reçue le {when(c.createdAt)} · {c.userId ? `Éclaireur, ${s.accepted} validée${s.accepted > 1 ? 's' : ''}` : 'compte supprimé'}</p>
+  </header>
+
+  <div class="gst-cols">
+    <div class="gst-see">
+      <section aria-labelledby="cmp">
+        <h2 id="cmp" class="visually-hidden">Avant et après</h2>
+        {s.stale && (
+          <form method="post" action={action} class="msg"><input type="hidden" name="id" value={c.id} /><span>La fiche a changé depuis l’envoi.</span><button class="btn" name="action" value="review">Repartir de la fiche actuelle</button></form>
+        )}
+        {p.kind === 'other' || p.kind === 'photo' || p.kind === 'new_place' ? <p class="gst-say">{say(s.rows[0].after)}{p.kind === 'new_place' && p.link && <> <a href={p.link} target="_blank" rel="noopener noreferrer nofollow">Ouvrir le lien</a></>}</p> : (
+          <table class="gst-cmp">
+            <thead><tr><th scope="col"><span class="visually-hidden">Sujet</span></th><th scope="col">{open ? 'Fiche' : 'Avant'}</th><th scope="col">{open ? 'Proposé' : c.status === 'accepted' ? 'Publié' : 'Proposé'}</th></tr></thead>
+            <tbody>{s.rows.map((r) => <tr class:list={{ diff: r.before !== r.after }}><th scope="row">{r.label ?? t('fr', p.kind === 'attribute' ? `contrib.attr.${p.attribute}` : `contrib.kind.${c.kind}`)}</th><td>{frDates(r.before)}</td><td>{p.kind === 'attribute' ? r.after.split(' : ')[1] : frDates(r.after)}</td></tr>)}</tbody>
+          </table>
+        )}
+        {p.text && <blockquote>{p.text}</blockquote>}
+      </section>
+      {c.photoKey && <Photo id={c.id} label={`Photo envoyée pour ${name}`} />}
+      {s.near.length > 0 && <section><h2>Déjà au guide ?</h2><ul class="gst-plain">{s.near.map((m) => <li><a href={m.href}>{m.name}</a>, {m.address}</li>)}</ul></section>}
+      {s.twins.length > 0 && (
+        <section>
+          <h2>Sur le même sujet</h2>
+          <ul class="gst-plain" role="list">{s.twins.map((o) => <li><a href={`${CONTRIBUTIONS_PATH}${o.id}/`}>{o.same ? 'Dit la même chose' : say(o.says || o.text || 'Autre signalement')}</a> <small>{when(o.at)}{!o.open && ', déjà validée'}</small>{o.photo && <Photo id={o.id} label="Photo d’un autre signalement" />}</li>)}</ul>
+        </section>
+      )}
+      {s.history.length > 0 && (
+        <section>
+          <h2>Décisions</h2>
+          <ol class="gst-plain" role="list">{s.history.map((h) => <li>{ACTION[h.action] ?? h.action} <small>{when(h.at)}, {h.actor === me.id ? 'par toi' : h.actor === OPS_ACTOR ? 'par Claude' : 'par la rédaction'}</small></li>)}</ol>
+          {c.source && <p class="gst-src">Vérifié : {c.source}</p>}
+          {c.memberReason && <p class="gst-src">Dit au membre : {c.memberReason}</p>}
+        </section>
+      )}
+    </div>
+
+    <section class="gst-do" aria-labelledby="do">
+      <h2 id="do">{open ? 'Ta décision' : 'Et maintenant'}</h2>
+      {!fresh ? (
+        <div class="gst-lock"><p>Ta connexion date de plus de 24 h. Confirme que c’est toi avant de décider.</p><a class="btn btn-ink" href={confirmUrl(Astro.url.pathname)}>Me reconnecter</a></div>
+      ) : open ? (
+        <>
+          {s.blocked && <p class="msg"><Icon name="lock" size={20} />{s.blocked}</p>}
+          {!s.blocked && (
+            <details name="decision">
+              <summary><Icon name="check" size={20} />Valider</summary>
+              <form method="post" action={action}>
+                <input type="hidden" name="id" value={c.id} />
+                {warning && <p class="hint">{warning}</p>}
+                <label class="field">Comment as-tu vérifié ?<input name="source" required maxlength="500" autocomplete="off" placeholder="Adresse web, ou « appelé ce matin »" /></label>
+                {s.claimed && <label class="check"><input type="checkbox" name="gerant" value="oui" required /><span>Le gérant de cette fiche est prévenu.</span></label>}
+                <Twins twins={s.twins} verb="Régler aussi" />
+                <button class="btn btn-cta" name="action" value="accept">Valider</button>
+              </form>
+            </details>
+          )}
+          {correctable && (
+            <details name="decision">
+              <summary><Icon name="edit" size={20} />Corriger, puis valider</summary>
+              <form method="post" action={action} class="ctr">
+                <input type="hidden" name="id" value={c.id} />
+                {p.kind === 'photo' ? <label class="field">Crédit<input name="credit" value={p.credit} required maxlength="60" autocomplete="off" /></label> : <div class="ctr-fields"><ContribFields lang="fr" type={c.kind} cafe={{ ...cafe, hours }} value={p} /></div>}
+                {warning && <p class="hint">{warning}</p>}
+                <label class="field">Comment as-tu vérifié ?<input name="source" required maxlength="500" autocomplete="off" placeholder="Adresse web, ou « appelé ce matin »" /></label>
+                {s.claimed && <label class="check"><input type="checkbox" name="gerant" value="oui" required /><span>Le gérant de cette fiche est prévenu.</span></label>}
+                <Twins twins={s.twins} verb="Régler aussi" />
+                <button class="btn btn-cta" name="action" value="correct">Valider la correction</button>
+              </form>
+            </details>
+          )}
+          <details name="decision">
+            <summary><Icon name="close" size={20} />Refuser</summary>
+            <form method="post" action={action}>
+              <input type="hidden" name="id" value={c.id} />
+              <label class="field">Pourquoi ? Le membre le lira.<textarea name="raison" rows="3" required maxlength="500"></textarea></label>
+              <Twins twins={s.twins} verb="Refuser aussi, avec la même raison" />
+              <button class="btn btn-ink" name="action" value="refuse">Refuser</button>
+            </form>
+          </details>
+          {s.twins.length > 0 && (
+            <details name="decision">
+              <summary><Icon name="copy" size={20} />Regrouper</summary>
+              <form method="post" action={action}>
+                <input type="hidden" name="id" value={c.id} />
+                <fieldset><legend>Garder plutôt</legend>{s.twins.map((o) => <label class="check"><input type="radio" name="de" value={o.id} required /><span>{say(o.says || o.text || 'Autre signalement')} <small>{when(o.at)}{!o.open && ', déjà validée'}</small></span></label>)}</fieldset>
+                <button class="btn btn-ink" name="action" value="duplicate">Regrouper celle-ci</button>
+              </form>
+            </details>
+          )}
+        </>
+      ) : (
+        <>
+          {next ? <a class="btn btn-ink" href={`${CONTRIBUTIONS_PATH}${next.id}/`}>Proposition suivante<Icon name="arrow-right" size={20} /></a> : <p>La file est vide.</p>}
+          {c.status === 'accepted' && (
+            <details>
+              <summary><Icon name="refresh" size={20} />Annuler la validation</summary>
+              <form method="post" action={action}>
+                <input type="hidden" name="id" value={c.id} />
+                <p class="hint">{p.kind === 'photo' && c.mediaId ? 'La photo quitte la fiche et ne pourra pas revenir.' : p.kind === 'new_place' || p.kind === 'other' ? 'La fiche du café ne bouge pas.' : 'La fiche reprend sa valeur d’avant.'} Les stickers du membre restent.</p>
+                <label class="field">Un mot pour le membre, facultatif<textarea name="raison" rows="2" maxlength="500"></textarea></label>
+                <button class="btn btn-danger" name="action" value="undo">Annuler la validation</button>
+              </form>
+            </details>
+          )}
+          {(c.status === 'refused' || c.status === 'duplicate') && <form method="post" action={action}><input type="hidden" name="id" value={c.id} /><button class="btn" name="action" value="reopen">Remettre dans la file</button></form>}
+        </>
+      )}
+    </section>
+  </div>
+</Gestion>
+<script>
+  import '../../../../../scripts/time-field';
+</script>

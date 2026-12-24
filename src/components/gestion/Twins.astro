@@ -1,0 +1,12 @@
+---
+// Signalements ouverts du même café et du même type, à régler d'un coup avec la décision. Rien de coché d'avance.
+import { frDates } from '../../lib/gestion';
+interface Props { twins: { id: string; open: boolean; same: boolean; says: string; text: string | null }[]; verb: string }
+const open = Astro.props.twins.filter((o) => o.open);
+---
+{open.length > 0 && (
+  <fieldset class="gst-twins">
+    <legend>{Astro.props.verb}</legend>
+    {open.map((o) => <label class="check"><input type="checkbox" name="avec" value={o.id} /><span><strong>{o.same ? 'Dit la même chose' : 'Dit autre chose'}</strong> {frDates(o.says || o.text || '')}</span></label>)}
+  </fieldset>
+)}

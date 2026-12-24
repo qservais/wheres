@@ -33,7 +33,7 @@ export const onRequest: MiddlewareHandler = async (ctx, next) => {
   }
 
   try {
-    // Pas d'interface /admin/ en V1 (ops via scripts) : tout /admin/ reste réservé aux admins.
+    // L'espace de gestion est sous /fr/profil/gestion/ (requireAdmin dans chaque page) ; /admin/ reste fermé.
     if (path.startsWith('/admin')) requireRole(ctx, 'admin');
     // Jour d'activité (sticker secret « Toujours là ») : vraie ouverture de page par un membre connecté, une fois par jour.
     // Préchargements (Speculation Rules), API et requêtes non-document exclus ; ni URL, ni IP, ni appareil enregistrés.

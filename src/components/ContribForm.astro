@@ -2,10 +2,8 @@
 // Une proposition d'Éclaireur : le choix du sujet, puis un seul formulaire, relu avant l'envoi. Rendu par /contribuer/, repris tel quel dans la
 // feuille d'une fiche, d'Explorer ou d'un ticket (src/scripts/contrib.ts). Tout marche sans JS : les panneaux s'ouvrent en CSS.
 import Icon, { type IconName } from './Icon.astro';
-import DateSelect from './DateSelect.astro';
-import TimeField from './TimeField.astro';
-import { ATTRIBUTES, type ContributionKind, type Match, type Slot } from '../domain/contributions';
-import { slot } from '../lib/hours';
+import ContribFields from './ContribFields.astro';
+import type { ContributionKind, Match, Slot } from '../domain/contributions';
 import { t, type MessageKey } from '../lib/i18n';
 
 interface Props {
@@ -17,12 +15,6 @@ const { lang, signedIn, type, cafe, prefill = {}, error, matches = [], sent, sel
 const T = (k: MessageKey) => t(lang, k);
 const KINDS: [ContributionKind, IconName][] = [['hours', 'clock'], ['exception', 'calendar'], ['closure', 'door'], ['address', 'pin'], ['attribute', 'coffee'], ['photo', 'camera'], ['other', 'edit']];
 const step = (k: ContributionKind) => `/${lang}/contribuer/?${new URLSearchParams({ ...(cafe ? { cafe: cafe.id } : {}), type: k })}`;
-const days = [...Array(7).keys()].map((d) => ({
-  d, name: new Date(Date.UTC(2024, 0, 1 + d, 12)).toLocaleDateString(lang === 'fr' ? 'fr-BE' : lang, { weekday: 'long', timeZone: 'UTC' }),
-  slots: cafe?.hours.filter((h) => h.weekday === d) ?? [],
-}));
-const year = Number(new Date().toLocaleDateString('en-CA', { timeZone: 'Europe/Brussels' }).slice(0, 4));
-const has = (a: keyof typeof ATTRIBUTES) => !!cafe && (cafe[ATTRIBUTES[a].column] as string[]).includes(ATTRIBUTES[a].value);
 const title = type ? T(`contrib.kind.${type}`) : cafe ? T('contrib.what') : T('contrib.propose');
 ---
 <div class="ctr" data-contrib data-title={title}>
@@ -55,65 +47,7 @@ const title = type ? T(`contrib.kind.${type}`) : cafe ? T('contrib.what') : T('c
       <p class="ctr-err" role="alert" data-error hidden={!error}>{error && T(error)}</p>
 
       <div class="ctr-fields" data-fields>
-        {type === 'hours' && (
-          <fieldset>
-            <legend>{T('contrib.days')}</legend>
-            <p class="ctr-hint">{T('contrib.days.hint')}</p>
-            {days.map(({ d, name, slots }) => (
-              <div class="ctr-day" data-recap={name}>
-                <label class="ctr-pick"><input type="checkbox" name="jour" value={d} checked={prefill.day === d} data-day /><span>{name}</span><small>{slots.length ? slots.map((s) => <span class="slot">{slot(s, lang)}</span>) : cafe?.hours.length ? T('contrib.day.closed') : T('contrib.day.none')}</small></label>
-                <div class="ctr-panel">
-                  <div class="ctr-pills" role="radiogroup" aria-label={name}>
-                    <label><input type="radio" name={`j${d}`} value="open" checked={prefill.day === d} data-need /><span>{T('contrib.day.open')}</span></label>
-                    <label><input type="radio" name={`j${d}`} value="closed" data-need /><span>{T('contrib.day.closed')}</span></label>
-                    <label><input type="radio" name={`j${d}`} value="unknown" data-need /><span>{T('contrib.day.unknown')}</span></label>
-                  </div>
-                  <div class="ctr-open">
-                    <div class="ctr-slot"><label>{T('contrib.from')}<TimeField lang={lang} name={`j${d}-o1`} value={slots[0]?.opens} data-need /></label><label>{T('contrib.to')}<TimeField lang={lang} name={`j${d}-c1`} value={slots[0]?.closes} data-need /></label></div>
-                    <div class="ctr-slot ctr-slot2" role="group" aria-label={T('contrib.slot.2')}><label>{T('contrib.from')}<TimeField lang={lang} name={`j${d}-o2`} value={slots[1]?.opens} data-need /></label><label>{T('contrib.to')}<TimeField lang={lang} name={`j${d}-c2`} value={slots[1]?.closes} data-need /></label></div>
-                    <label class="ctr-more"><input type="checkbox" name={`j${d}-deux`} value="oui" checked={slots.length > 1} data-silent /><span class="add"><Icon name="plus" size={18} />{T('contrib.slot.add')}</span><span class="del"><Icon name="minus" size={18} />{T('contrib.slot.remove')}</span></label>
-                  </div>
-                </div>
-              </div>
-            ))}
-          </fieldset>
-        )}
-        {type === 'exception' && (
-          <>
-            <div class="ctr-field" data-recap={T('contrib.date')}><span>{T('contrib.date')}</span><DateSelect name="date" lang={lang} years={[year, year + 1]} year={year} label={T('contrib.date')} required /></div>
-            <div class="ctr-group" data-recap={T('contrib.kind.hours')}>
-              <div class="ctr-pills" role="radiogroup" aria-label={T('contrib.kind.hours')}>
-                <label><input type="radio" name="etat" value="closed" required /><span>{T('contrib.day.closed')}</span></label>
-                <label><input type="radio" name="etat" value="open" required /><span>{T('contrib.day.open')}</span></label>
-              </div>
-              <div class="ctr-open"><div class="ctr-slot"><label>{T('contrib.from')}<TimeField lang={lang} name="ex-o1" data-need /></label><label>{T('contrib.to')}<TimeField lang={lang} name="ex-c1" data-need /></label></div></div>
-            </div>
-          </>
-        )}
-        {type === 'closure' && (
-          <div class="ctr-group">
-            <div class="ctr-pills" role="radiogroup" aria-label={T('contrib.kind.closure')} data-recap={T('contrib.kind.closure')}>
-              <label><input type="radio" name="etat" value="temporary" required /><span>{T('contrib.closure.temporary')}</span></label>
-              <label><input type="radio" name="etat" value="permanent" required /><span>{T('contrib.closure.permanent')}</span></label>
-              {cafe?.status !== 'published' && <label><input type="radio" name="etat" value="reopened" required /><span>{T('contrib.closure.reopened')}</span></label>}
-            </div>
-            <div class="ctr-temp"><div class="ctr-field" data-recap={T('contrib.closure.since')}><span>{T('contrib.closure.since')} <em>{T('contrib.optional')}</em></span><DateSelect name="du" lang={lang} years={[year - 1, year, year + 1]} year={year} label={T('contrib.closure.since')} /></div><div class="ctr-field" data-recap={T('contrib.closure.until')}><span>{T('contrib.closure.until')} <em>{T('contrib.optional')}</em></span><DateSelect name="au" lang={lang} years={[year, year + 1, year + 2]} year={year} label={T('contrib.closure.until')} /></div></div>
-          </div>
-        )}
-        {type === 'address' && (
-          <>
-            <p class="ctr-now"><small>{T('contrib.now')}</small> {cafe?.address}{cafe?.postalCode && `, ${cafe.postalCode}`}</p>
-            <label class="ctr-field" data-recap={T('contrib.address.new')}><span>{T('contrib.address.new')}</span><input name="adresse" maxlength="200" minlength="4" autocomplete="off" required /></label>
-            <label class="ctr-field" data-recap={T('contrib.address.cp')}><span>{T('contrib.address.cp')} <em>{T('contrib.optional')}</em></span><input name="cp" maxlength="12" autocomplete="off" /></label>
-            <fieldset data-recap={T('contrib.address.moved')}><legend>{T('contrib.address.moved')}</legend><div class="ctr-pills"><label><input type="radio" name="demenage" value="oui" required /><span>{T('contrib.yes')}</span></label><label><input type="radio" name="demenage" value="non" required /><span>{T('contrib.no')}</span></label></div></fieldset>
-          </>
-        )}
-        {type === 'attribute' && (
-          <>
-            <fieldset data-recap={T('contrib.kind.attribute')}><legend>{T('contrib.attribute.which')}</legend><div class="ctr-pills">{(Object.keys(ATTRIBUTES) as (keyof typeof ATTRIBUTES)[]).map((a) => <label><input type="radio" name="attribut" value={a} required /><span>{T(`contrib.attr.${a}`)}{has(a) && <Icon name="check" size={14} label={T('contrib.now')} />}</span></label>)}</div><p class="ctr-hint"><Icon name="check" size={14} /> {T('contrib.now')}</p></fieldset>
-            <fieldset data-recap={T('contrib.attribute.has')}><legend>{T('contrib.attribute.has')}</legend><div class="ctr-pills"><label><input type="radio" name="valeur" value="yes" required /><span>{T('contrib.yes')}</span></label><label><input type="radio" name="valeur" value="no" required /><span>{T('contrib.no')}</span></label><label><input type="radio" name="valeur" value="unknown" required /><span>{T('contrib.unknown')}</span></label></div></fieldset>
-          </>
-        )}
+        {cafe && type && <ContribFields lang={lang} type={type} cafe={cafe} day={prefill.day} />}
         {type === 'new_place' && (
           <>
             <label class="ctr-field" data-recap={T('contrib.place.name')}><span>{T('contrib.place.name')}</span><input name="nom" maxlength="120" minlength="2" value={prefill.name} autocomplete="off" required /></label>

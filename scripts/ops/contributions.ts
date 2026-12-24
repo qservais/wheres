@@ -3,7 +3,7 @@ import path from 'node:path';
 import { todayInBrussels } from '../../src/domain/secret-stickers';
 import { run } from './_cli';
 import { OpsError } from './ops';
-import { acceptContribution, closeContribution, listContributions, questionAnswers, reconcileStickers, reviewContribution, showContribution, toReopen, undoContribution } from './review';
+import { acceptContribution, closeContribution, listContributions, questionAnswers, reconcileStickers, reviewContribution, showContribution, toReopen, undoContribution } from '../../src/domain/contribution-review';
 
 const USAGE = `contributions <commande> [id] --env dev|prod   (sans --apply, rien n'est écrit)
   list [--status pending|review|accepted|refused|duplicate|withdrawn|cancelled|all] [--type hours|…] [--cafe <slug>]
