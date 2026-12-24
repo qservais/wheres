@@ -769,6 +769,25 @@
  "chez-moi-cafe-bar": [
   {
    "n": 1,
+   "r2_key": "cafes/01MA9N5CG0KM3FMR8K1S2GTN3M/4.webp",
+   "source_url": "https://wheres.coffee",
+   "author": "Where's Coffee?",
+   "platform": "Where's Coffee?",
+   "retrieved_at": "2026-12-24",
+   "cover": true,
+   "alt": "Terrasse de Chez Moi Café-Bar : tables hautes en bois sous le store noir, devant la façade en pierre"
+  },
+  {
+   "n": 2,
+   "r2_key": "cafes/01MA9N5CG0KM3FMR8K1S2GTN3M/5.webp",
+   "source_url": "https://wheres.coffee",
+   "author": "Where's Coffee?",
+   "platform": "Where's Coffee?",
+   "retrieved_at": "2026-12-24",
+   "alt": "Intérieur de Chez Moi Café-Bar : comptoir bleu nuit, bouteilles sur étagères éclairées et fauteuils en velours"
+  },
+  {
+   "n": 3,
    "r2_key": "cafes/01MA9N5CG0KM3FMR8K1S2GTN3M/1.webp",
    "source_url": "https://www.instagram.com/p/DgaYXvGjXGv/",
    "author": "@chezmoi_liege",
@@ -776,7 +795,7 @@
    "retrieved_at": "2026-12-20"
   },
   {
-   "n": 2,
+   "n": 4,
    "r2_key": "cafes/01MA9N5CG0KM3FMR8K1S2GTN3M/2.webp",
    "source_url": "https://www.instagram.com/p/DgiFHLWDTZP/",
    "author": "@chezmoi_liege",
@@ -784,7 +803,7 @@
    "retrieved_at": "2026-12-20"
   },
   {
-   "n": 3,
+   "n": 5,
    "r2_key": "cafes/01MA9N5CG0KM3FMR8K1S2GTN3M/3.webp",
    "source_url": "https://www.instagram.com/p/DgsiiDZJWZc/",
    "author": "@chezmoi_liege",
