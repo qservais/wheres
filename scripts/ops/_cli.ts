@@ -6,16 +6,21 @@ import { parseArgs } from 'node:util';
 import { getPlatformProxy, unstable_readConfig } from 'wrangler';
 import { getDb, type Db } from '../../src/db/client';
 import { OpsError } from './ops';
+import { assertReleased } from './_released';
 
 /** Base et photos : `dev` = locales, `prod` = distantes (connexion wrangler du Mac). À fermer avec `dispose()`. */
 export const connect = (target: 'dev' | 'prod') => getPlatformProxy<Env>(target === 'prod' ? { configPath: remoteConfig(), remoteBindings: true } : {});
 
 type Ctx = { db: Db; env: Env; args: Record<string, string | boolean | undefined>; positionals: string[] };
 
-export async function run(usage: string, options: Record<string, { type: 'string' | 'boolean' }>, fn: (ctx: Ctx) => Promise<unknown>) {
+/** `reads` : ce lancement ne fait que lire ou simuler. Sans lui, en production, le dossier doit être identique à `main`. */
+export async function run(usage: string, options: Record<string, { type: 'string' | 'boolean' }>, fn: (ctx: Ctx) => Promise<unknown>, reads: (args: Ctx['args'], positionals: string[]) => boolean = () => false) {
   const { values, positionals } = parseArgs({ options: { env: { type: 'string', default: 'dev' }, help: { type: 'boolean' }, ...options }, allowPositionals: true });
   if (values.help) { console.log(usage); return; }
   if (values.env !== 'dev' && values.env !== 'prod') { console.error(`--env dev|prod\n${usage}`); process.exit(2); }
+  if (values.env === 'prod' && !reads(values, positionals)) {
+    try { assertReleased(); } catch (e) { if (!(e instanceof OpsError)) throw e; console.error(`✗ ${e.message}`); process.exit(1); }
+  }
   const proxy = await connect(values.env);
   try {
     const out = await fn({ db: getDb(proxy.env), env: proxy.env, args: values, positionals });

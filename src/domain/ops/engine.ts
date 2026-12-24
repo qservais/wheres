@@ -8,6 +8,7 @@ import { auditLog, contributions } from '../../db/schema';
 import { OPS_ACTOR } from '../audit';
 import { OpsError, resolveCafe } from '../cafe-ops';
 import { isClaimed } from '../claims';
+import { wholeNumber } from './limits';
 
 type Value = string | number | null;
 export type Row = Record<string, Value>;
@@ -159,8 +160,9 @@ export const annuler: Operation = {
 
 /** Les dernières modifications, les plus récentes d'abord. `annulable` : l'état d'avant est gardé et rien ne l'a déjà annulée. */
 export async function history(db: Db, f: { cafe?: string; limit: number }) {
+  const limit = wholeNumber(f.limit, 90, 'limite');
   const cafe = f.cafe ? await resolveCafe(db, f.cafe) : null;
-  const rows = await db.select().from(auditLog).where(cafe ? and(eq(auditLog.entity, 'cafe'), eq(auditLog.entityId, cafe.id)) : undefined).orderBy(desc(auditLog.createdAt)).limit(Math.min(f.limit, 90));
+  const rows = await db.select().from(auditLog).where(cafe ? and(eq(auditLog.entity, 'cafe'), eq(auditLog.entityId, cafe.id)) : undefined).orderBy(desc(auditLog.createdAt)).limit(limit);
   const undone = rows.length ? new Set((await db.select({ of: auditLog.undoes }).from(auditLog).where(inArray(auditLog.undoes, rows.map((r) => r.id)))).map((r) => r.of)) : new Set();
   return rows.map((r) => ({
     id: r.id, quand: r.createdAt.toISOString(), par: r.actorId, porte: r.channel, action: r.action, sur: `${r.entity} ${r.entityId ?? ''}`.trim(),

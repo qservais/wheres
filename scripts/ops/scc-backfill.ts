@@ -18,4 +18,4 @@ run('scc-backfill --env dev|prod [--apply]', { apply: { type: 'boolean' } }, asy
     for (const s of fresh) perSticker[SECRET_STICKERS[s as SecretId].name] = (perSticker[SECRET_STICKERS[s as SecretId].name] ?? 0) + 1;
   }
   return { mode: args.apply ? 'attribué (sans notification)' : 'essai à blanc', membresExamines: users.length, membresConcernes: members, stickers: perSticker, total: Object.values(perSticker).reduce((a, b) => a + b, 0) };
-});
+}, (args) => !args.apply);

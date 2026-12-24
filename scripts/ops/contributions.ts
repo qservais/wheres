@@ -59,4 +59,4 @@ run(USAGE, {
     case 'reconcile': return reconcileStickers(db, apply);
     default: throw new OpsError(`Commande inconnue : ${cmd}\n${USAGE}`);
   }
-});
+}, (args) => !args.apply);

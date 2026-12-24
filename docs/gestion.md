@@ -10,7 +10,7 @@ Mode d'emploi de `wc`, la commande unique de gestion. La base de production est 
 
 Le code ne vaut que pour cette opération, ces valeurs et l'état lu. Il dépend aussi de la base visée et des avertissements affichés. Si la fiche a changé, ou si un gérant l'a reprise, il faut refaire la simulation. Il ne prouve pas que Quentin a dit oui : ne jamais le recopier sans ce oui.
 
-Sans `--env prod`, tout se passe dans la base locale. En production, une commande d'écriture refuse de partir d'un dossier en retard sur `main`.
+Sans `--env prod`, tout se passe dans la base locale. En production, une commande d'écriture ne part que d'un dossier identique à `main` sur GitHub : ni retard, ni commit non fusionné, ni fichier modifié.
 
 ```bash
 npx tsx scripts/wc.ts cafe champ --cafe <slug> --champ telephone --valeur "+32 4 000 00 00" --env prod
@@ -27,7 +27,7 @@ npx tsx scripts/wc.ts confirmer <code> cafe statut --cafe <slug> --statut temp_c
 | `cafe champ` | `--cafe`, `--champ` (site, instagram, facebook, telephone, texte), `--valeur` | non |
 | `cafe statut` | `--cafe`, `--statut` (draft, to_verify, published, temp_closed, closed) | oui |
 | `annuler` | `--id` (donné par `historique`) | comme l'opération annulée |
-| `historique` | `--cafe`, `--limite` | lecture |
+| `historique` | `--cafe`, `--limite` (1 à 90, 20 par défaut) | lecture |
 
 Une fiche tenue par son gérant rend toute modification sensible. Le gérant doit être prévenu.
 
