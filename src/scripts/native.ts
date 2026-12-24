@@ -67,6 +67,8 @@ export async function testNotification(url = 'https://wheres.coffee/fr/explore/'
 }
 
 const NEARBY_KEY = 'wc:app:nearby'; // absent = coupé ; sinon, date (ms) du dernier armement
+const NEARBY_ASKED = 'wc:app:nearby-asked'; // déjà proposé sur ce téléphone, quelle que soit la réponse
+const NEARBY_REFUSED = 'Impossible de l’activer. Dans Réglages, autorise les notifications et la position exacte de Where’s Coffee?, puis réessaie.';
 const NEARBY_ME = 'wc:app:nearby-me'; // compte pour lequel les messages ont été écrits
 const NEARBY_FRESH = 36e5;
 const whoami = () => document.querySelector<HTMLMetaElement>('meta[name="wc-me"]')?.content ?? '';
@@ -100,6 +102,23 @@ export async function setNearby(on: boolean, ask = true): Promise<boolean> {
   } catch {
     return nearbyOn();
   }
+}
+
+/** Une seule fois, sous le premier ticket de visite : la question d'iOS ne part que si le membre touche « Activer ». */
+function offerNearby() {
+  const box = document.querySelector<HTMLElement>('[data-near-ask]');
+  if (!box || nearbyOn() || localStorage.getItem(NEARBY_ASKED)) return;
+  localStorage.setItem(NEARBY_ASKED, '1');
+  box.hidden = false;
+  const acts = box.querySelector<HTMLElement>('.tk-near-acts')!, yes = box.querySelector<HTMLButtonElement>('[data-near-yes]')!;
+  box.querySelector('[data-near-no]')!.addEventListener('click', () => { box.hidden = true; });
+  yes.addEventListener('click', async () => {
+    yes.disabled = true;
+    const on = await setNearby(true);
+    yes.disabled = false;
+    acts.hidden = on;
+    box.querySelector('[data-near-status]')!.textContent = on ? 'C’est activé. Tu peux le couper dans Moi, Paramètres.' : NEARBY_REFUSED;
+  });
 }
 
 /** Les cafés surveillés suivent le membre : à l'ouverture et au retour dans l'app (une fois par heure au plus), après un passage, au changement de compte. */
@@ -297,7 +316,9 @@ export function initNative() {
   bindNotificationTools();
   if (plugin('Nearby')) {
     mount('[data-nearby-row]', (row) => { row.hidden = false; });
-    bindSwitch('nearby', nearbyOn, setNearby, 'Impossible de l’activer. Dans Réglages, autorise les notifications et la position exacte de Where’s Coffee?, puis réessaie.');
+    bindSwitch('nearby', nearbyOn, setNearby, NEARBY_REFUSED);
+    mount('[data-ticket]', offerNearby);
+    document.addEventListener('wc:ticket', offerNearby);
     keepNearby();
   }
 }

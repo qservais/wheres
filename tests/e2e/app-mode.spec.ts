@@ -472,3 +472,42 @@ test('Coffee Tour (iPhone) : commencé d’un geste, repris après rechargement,
   await expect(page.getByRole('button', { name: 'Commencer ce tour' })).toBeVisible();
   expect(calls.at(-1)![0]).toBe('end');
 });
+
+test('ticket (iPhone) : « Arrête-toi pour un café » se propose une seule fois, et ne demande rien avant « Activer »', async ({ page, context, baseURL }) => {
+  const cookie = process.env.PASSPORT_COOKIE;
+  test.skip(!cookie, 'compte local absent');
+  await context.addCookies([{ name: '__Secure-better-auth.session_token', value: cookie!, domain: new URL(baseURL!).hostname, path: '/', secure: true, httpOnly: true, sameSite: 'Lax' }]);
+  await page.addInitScript(() => {
+    const w = window as any; w.armed = [];
+    w.Capacitor = { Plugins: { Nearby: { arm: async (a: any) => { w.armed.push(a.ask); return { on: w.grant !== false }; }, disarm: async () => {}, status: async () => undefined } } };
+  });
+  const url = '/fr/belgique/liege/8grams-store/?visite=declared&ticket=1-2', ask = page.locator('[data-near-ask]');
+  await page.goto(url);
+  await expect(ask).toBeVisible();
+  expect(await page.evaluate(() => (window as any).armed)).toEqual([]);
+  await page.evaluate(() => { (window as any).grant = false; });
+  await ask.getByRole('button', { name: 'Activer' }).click();
+  await expect(ask.getByRole('status')).toContainText('Impossible de l’activer');
+  await page.evaluate(() => { (window as any).grant = true; });
+  await ask.getByRole('button', { name: 'Activer' }).click();
+  await expect(ask.getByRole('status')).toContainText('C’est activé');
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
+  await page.evaluate(() => localStorage.removeItem('wc:app:nearby')); // coupé ensuite : on ne repose pas la question
+  await page.goto(url);
+  await expect(page.locator('[data-ticket]')).toBeVisible();
+  await expect(ask).toBeHidden();
+});
+
+test('Paramètres : le bouton d’enregistrement sort de sous la barre flottante quand un réglage change', async ({ page, context, baseURL }) => {
+  const cookie = process.env.PASSPORT_COOKIE;
+  test.skip(!cookie, 'compte local absent');
+  await context.addCookies([{ name: '__Secure-better-auth.session_token', value: cookie!, domain: new URL(baseURL!).hostname, path: '/', secure: true, httpOnly: true, sameSite: 'Lax' }]);
+  await page.setViewportSize({ width: 393, height: 852 });
+  await page.goto('/fr/profil/parametres/');
+  const save = page.getByRole('button', { name: 'Enregistrer les préférences' }), dock = page.locator('[data-tabbar] .tabbar');
+  await save.evaluate((b) => scrollBy({ top: b.getBoundingClientRect().bottom - innerHeight + 20, behavior: 'instant' }));
+  const clear = async () => { const [b, d] = [(await save.boundingBox())!, (await dock.boundingBox())!]; return b.y + b.height <= d.y; };
+  expect(await clear()).toBe(false);
+  await page.locator('input[type=checkbox][name=emailRecap]').evaluate((i) => (i as HTMLElement).click()); // rien n'est envoyé : le formulaire n'est pas soumis
+  await expect.poll(clear).toBe(true);
+});
