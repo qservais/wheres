@@ -36,6 +36,11 @@
 		C0FFEE000000000000000006 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = C0FFEE000000000000000015 /* Assets.xcassets */; };
 		C0FFEE000000000000000007 /* BowlbyOne-Regular.ttf in Resources */ = {isa = PBXBuildFile; fileRef = C0FFEE000000000000000016 /* BowlbyOne-Regular.ttf */; };
 		C0FFEE000000000000000008 /* CafeWidget.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = C0FFEE000000000000000018 /* CafeWidget.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		C0FFEE0000000000000000F4 /* CoffeeTour.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0FFEE0000000000000000F1 /* CoffeeTour.swift */; };
+		C0FFEE0000000000000000F5 /* CoffeeTour.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0FFEE0000000000000000F1 /* CoffeeTour.swift */; };
+		C0FFEE0000000000000000F6 /* TourPlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0FFEE0000000000000000F2 /* TourPlugin.swift */; };
+		C0FFEE0000000000000000F7 /* TourActivity.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0FFEE0000000000000000F3 /* TourActivity.swift */; };
+		C0FFEE0000000000000000D2 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = C0FFEE0000000000000000D1 /* PrivacyInfo.xcprivacy */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -101,6 +106,10 @@
 		C0FFEE000000000000000016 /* BowlbyOne-Regular.ttf */ = {isa = PBXFileReference; lastKnownFileType = file; path = "BowlbyOne-Regular.ttf"; sourceTree = "<group>"; };
 		C0FFEE000000000000000017 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = "Info.plist"; sourceTree = "<group>"; };
 		C0FFEE000000000000000018 /* CafeWidget.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = CafeWidget.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+		C0FFEE0000000000000000F1 /* CoffeeTour.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "CoffeeTour.swift"; sourceTree = "<group>"; };
+		C0FFEE0000000000000000F2 /* TourPlugin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "TourPlugin.swift"; sourceTree = "<group>"; };
+		C0FFEE0000000000000000F3 /* TourActivity.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "TourActivity.swift"; sourceTree = "<group>"; };
+		C0FFEE0000000000000000D1 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; lastKnownFileType = text.xml; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -171,8 +180,10 @@
 				C0FFEE000000000000000011 /* NearbyPlugin.swift */,
 				C0FFEE0000000000000000B1 /* SignInPlugin.swift */,
 				C0FFEE0000000000000000B3 /* StickersPlugin.swift */,
+				C0FFEE0000000000000000F2 /* TourPlugin.swift */,
 				C0FFEE0000000000000000E2 /* LaunchIntro.swift */,
 				504EC30E1FED79650016851F /* Assets.xcassets */,
+				C0FFEE0000000000000000D1 /* PrivacyInfo.xcprivacy */,
 				504EC3101FED79650016851F /* LaunchScreen.storyboard */,
 				504EC3131FED79650016851F /* Info.plist */,
 				2FAD9762203C412B000D30F8 /* config.xml */,
@@ -185,6 +196,7 @@
 			isa = PBXGroup;
 			children = (
 				C0FFEE000000000000000012 /* Cafes.swift */,
+				C0FFEE0000000000000000F1 /* CoffeeTour.swift */,
 				C0FFEE0000000000000000B2 /* StickerBook.swift */,
 				C0FFEE0000000000000000BA /* Extension.entitlements */,
 			);
@@ -198,6 +210,7 @@
 				C0FFEE000000000000000014 /* NearbyWidget.swift */,
 				C0FFEE0000000000000000B4 /* StickersView.swift */,
 				C0FFEE0000000000000000B5 /* StickersWidget.swift */,
+				C0FFEE0000000000000000F3 /* TourActivity.swift */,
 				C0FFEE000000000000000015 /* Assets.xcassets */,
 				C0FFEE000000000000000016 /* BowlbyOne-Regular.ttf */,
 				C0FFEE000000000000000017 /* Info.plist */,
@@ -321,6 +334,7 @@
 				504EC3121FED79650016851F /* LaunchScreen.storyboard in Resources */,
 				50B271D11FEDC1A000F3C39B /* public in Resources */,
 				504EC30F1FED79650016851F /* Assets.xcassets in Resources */,
+				C0FFEE0000000000000000D2 /* PrivacyInfo.xcprivacy in Resources */,
 				50379B232058CBB4000EE86E /* capacitor.config.json in Resources */,
 				2FAD9763203C412B000D30F8 /* config.xml in Resources */,
 			);
@@ -360,6 +374,8 @@
 				C0FFEE000000000000000002 /* Cafes.swift in Sources */,
 				C0FFEE0000000000000000A2 /* StickerBook.swift in Sources */,
 				C0FFEE0000000000000000A5 /* StickersPlugin.swift in Sources */,
+				C0FFEE0000000000000000F4 /* CoffeeTour.swift in Sources */,
+				C0FFEE0000000000000000F6 /* TourPlugin.swift in Sources */,
 				C0FFEE0000000000000000E1 /* LaunchIntro.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -372,6 +388,8 @@
 				C0FFEE0000000000000000A3 /* StickerBook.swift in Sources */,
 				C0FFEE0000000000000000A6 /* StickersView.swift in Sources */,
 				C0FFEE0000000000000000A7 /* StickersWidget.swift in Sources */,
+				C0FFEE0000000000000000F5 /* CoffeeTour.swift in Sources */,
+				C0FFEE0000000000000000F7 /* TourActivity.swift in Sources */,
 				C0FFEE000000000000000004 /* NearbyView.swift in Sources */,
 				C0FFEE000000000000000005 /* NearbyWidget.swift in Sources */,
 			);

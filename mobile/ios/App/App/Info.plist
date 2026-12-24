@@ -31,6 +31,9 @@
 	<string>Pour te montrer les cafés autour de toi, dans l’app et le widget, te prévenir quand tu passes près de l’un d’eux si tu l’actives, et confirmer ta visite sur place.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
 	<string>Pour choisir une photo de ta visite.</string>
+	<!-- Coffee Tour en cours (TourPlugin.swift), sans notification push. -->
+	<key>NSSupportsLiveActivities</key>
+	<true/>
 	<key>UIApplicationSceneManifest</key>
 	<dict>
 		<key>UIApplicationSupportsMultipleScenes</key>
@@ -81,6 +84,9 @@
 		<string>UIInterfaceOrientationLandscapeLeft</string>
 		<string>UIInterfaceOrientationLandscapeRight</string>
 	</array>
+	<!-- Le site n'a qu'un thème clair : clavier et alertes système restent clairs aussi. Les widgets suivent l'iPhone. -->
+	<key>UIUserInterfaceStyle</key>
+	<string>Light</string>
 	<key>UIViewControllerBasedStatusBarAppearance</key>
 	<true/>
 </dict>

@@ -159,6 +159,9 @@ jobs:
       - name: Messages des widgets
         run: swiftc -parse-as-library ios/App/Shared/{Cafes,StickerBook}.swift ios/App/Widget/NearbyView.swift scripts/widgets-test.swift -o "$RUNNER_TEMP/widgets" && "$RUNNER_TEMP/widgets"
 
+      - name: Coffee Tour, prochain café et progression
+        run: swiftc -parse-as-library ios/App/Shared/Cafes.swift ios/App/Shared/CoffeeTour.swift scripts/tour-test.swift -o "$RUNNER_TEMP/tour" && "$RUNNER_TEMP/tour"
+
       - name: Build simulateur (sans signature)
         working-directory: mobile/ios/App
         run: |
