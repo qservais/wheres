@@ -30,6 +30,7 @@ const TAG_GROUPS: [string, (typeof REVIEW_TAGS)[number][]][] = [
 // Un choix déjà fait reste proposé, même si le menu a changé depuis : le modifier ne doit pas l'effacer.
 const offered = new Set<string>([...tagsFor({ menu, tags: attrs }), ...(mine?.tags ?? [])]);
 const groups = TAG_GROUPS.map(([name, ids]) => [name, ids.filter((t) => offered.has(t))] as const).filter(([, ids]) => ids.length);
+const steps = groups.length > 0; // rien à proposer : une seule étape, le texte
 const label = (t: string) => TAG_LABELS[t as keyof typeof TAG_LABELS] ?? t;
 const q = Astro.url.searchParams;
 const BLOCKED = 'Membre bloqué. Tu ne verras plus ses avis. Pour le débloquer : Paramètres, Confidentialité.';
@@ -110,8 +111,8 @@ const month = (d: Date) => d.toLocaleDateString('fr-BE', { month: 'long', year: 
       <form method="post" action="/api/reviews/" data-review>
         <input type="hidden" name="cafeId" value={cafeId} />
         <input type="hidden" name="next" value={back} />
-        <div class="s1">
-          {mine && mine.status !== 'published' && <p class="note">Ton avis est masqué le temps qu’on le relise.</p>}
+        {mine && mine.status !== 'published' && <p class="note">Ton avis est masqué le temps qu’on le relise.</p>}
+        {steps && <div class="s1">
           <fieldset>
             <legend>Touche ce qui t’a plu <small>(facultatif)</small></legend>
             {groups.map(([name, ids]) => (
@@ -125,7 +126,7 @@ const month = (d: Date) => d.toLocaleDateString('fr-BE', { month: 'long', year: 
           </fieldset>
           {/* Premier bouton d'envoi du formulaire : « Entrée » sur une pastille passe à la suite au lieu de publier. */}
           <button type="submit" class="btn btn-cta" formnovalidate data-review-next hidden disabled>Continuer</button>
-        </div>
+        </div>}
         <div class="s2">
           <ul class="picked" aria-label="Ce qui t’a plu" data-picked hidden></ul>
           <label class="field">
@@ -135,11 +136,11 @@ const month = (d: Date) => d.toLocaleDateString('fr-BE', { month: 'long', year: 
           </label>
           <p class="note err" role="alert" data-err hidden={!error}>{error}</p>
           <button type="submit" class="btn btn-cta" data-send>{mine ? 'Mettre à jour' : 'Publier mon avis'}</button>
-          <button type="button" class="link" data-review-prev hidden>Retour</button>
+          {steps && <button type="button" class="link" data-review-prev hidden>Retour</button>}
         </div>
       </form>
       {mine && (
-        <form method="post" action={`/api/reviews/${mine.id}/delete/`} class="del s1">
+        <form method="post" action={`/api/reviews/${mine.id}/delete/`} class:list={['del', { s1: steps }]}>
           <input type="hidden" name="next" value={back} />
           <button type="submit">Supprimer mon avis</button>
         </form>
@@ -160,16 +161,18 @@ const month = (d: Date) => d.toLocaleDateString('fr-BE', { month: 'long', year: 
     ta.addEventListener('input', () => { left.textContent = String(ta.maxLength - ta.value.length); });
 
     const sheet = form.closest<HTMLElement>('.give')!, err = form.querySelector<HTMLElement>('[data-err]')!;
-    const next = form.querySelector<HTMLButtonElement>('[data-review-next]')!, prev = form.querySelector<HTMLButtonElement>('[data-review-prev]')!;
+    const next = form.querySelector<HTMLButtonElement>('[data-review-next]'), prev = form.querySelector<HTMLButtonElement>('[data-review-prev]');
     const picked = form.querySelector<HTMLElement>('[data-picked]')!;
-    next.hidden = next.disabled = prev.hidden = false;
     const show = (step: '1' | '2') => {
       sheet.dataset.step = step;
       picked.replaceChildren(...[...form.querySelectorAll('.chips input:checked + span')].map((s) => Object.assign(document.createElement('li'), { textContent: s.textContent })));
       picked.hidden = !picked.childElementCount;
       sheet.scrollTop = 0;
     };
-    show(err.hidden ? '1' : '2');
+    if (next && prev) { // sinon le café n'a rien à proposer : la feuille n'a que le texte
+      next.hidden = next.disabled = prev.hidden = false;
+      show(err.hidden ? '1' : '2');
+    }
     let moving = false;
     /** L'étape est reprise par le côté, la suivante arrive de l'autre, bord net ; la feuille se met à sa taille. */
     const go = async (step: '1' | '2') => {
@@ -188,7 +191,7 @@ const month = (d: Date) => d.toLocaleDateString('fr-BE', { month: 'long', year: 
         sheet.querySelector<HTMLElement>('h2')!.focus({ preventScroll: true }); // le bouton touché a disparu : la lecture reprend au titre
       } finally { moving = false; }
     };
-    prev.addEventListener('click', () => { go('1'); });
+    prev?.addEventListener('click', () => { go('1'); });
 
     form.addEventListener('submit', async (e) => {
       e.preventDefault();

@@ -2492,5 +2492,464 @@
     ]
    }
   ]
+ },
+ "le-peristyle": {
+  "source_url": "https://www.botaniqueliege.be/fr/le-peristyle",
+  "source_type": "site",
+  "retrieved_at": "2026-12-24",
+  "sections": [
+   {
+    "name": "Boissons chaudes",
+    "items": [
+     {
+      "name": "Café",
+      "price": 2.5,
+      "note": "Chiapas, biologique"
+     },
+     {
+      "name": "Cappuccino à la belge",
+      "price": 3.5,
+      "note": "crème fraîche, sans lait"
+     },
+     {
+      "name": "GIMBER",
+      "price": 4,
+      "note": "gingembre, citron, herbes et épices"
+     },
+     {
+      "name": "Chocolat chaud",
+      "price": 3.5,
+      "note": "au lait équitable ou au soja"
+     },
+     {
+      "name": "Théière",
+      "price": 5,
+      "note": "tisane « La pensée sauvage » ou thé au choix"
+     },
+     {
+      "name": "Thé à la tasse",
+      "price": 2.7,
+      "note": null
+     }
+    ]
+   },
+   {
+    "name": "Boissons froides",
+    "items": [
+     {
+      "name": "Soft",
+      "price": 3.5,
+      "note": null
+     },
+     {
+      "name": "Jus de pomme Délices de Marie",
+      "price": null,
+      "note": "pomme, cerise, fraise, rhubarbe, fleurs de sureau"
+     },
+     {
+      "name": "Limonade citron/menthe",
+      "price": null,
+      "note": "Sôwa"
+     },
+     {
+      "name": "Thé glacé pêche/sureau",
+      "price": null,
+      "note": "Sôwa"
+     },
+     {
+      "name": "Ginger Beer",
+      "price": null,
+      "note": "Sôwa"
+     },
+     {
+      "name": "Water Kéfir",
+      "price": null,
+      "note": null
+     },
+     {
+      "name": "Paola",
+      "price": null,
+      "note": null
+     },
+     {
+      "name": "Ritchie",
+      "price": null,
+      "note": "orange, pamplemousse, citron & framboise"
+     },
+     {
+      "name": "Eau Bru 1/4 l",
+      "price": 2.5,
+      "note": null
+     },
+     {
+      "name": "Eau Bru 1/2 l",
+      "price": 4,
+      "note": null
+     }
+    ]
+   },
+   {
+    "name": "Bières et vins",
+    "items": [
+     {
+      "name": "Grisette Blonde 25 cl",
+      "price": 3.5,
+      "note": null
+     },
+     {
+      "name": "Smash au fût 25 cl",
+      "price": 4.5,
+      "note": null
+     },
+     {
+      "name": "Badjawe Blonde au fût 25 cl",
+      "price": 4.5,
+      "note": null
+     },
+     {
+      "name": "Bouteille 33 cl",
+      "price": 5,
+      "note": "Badjawe, Curtius, Paix Notre Dame…"
+     },
+     {
+      "name": "Vin, le verre",
+      "price": 5,
+      "note": null
+     },
+     {
+      "name": "Vin, la bouteille",
+      "price": 27,
+      "note": null
+     }
+    ]
+   },
+   {
+    "name": "À manger",
+    "items": [
+     {
+      "name": "Pâtisseries artisanales",
+      "price": null,
+      "note": "de 4,60 € à 6 €"
+     },
+     {
+      "name": "Lunch",
+      "price": null,
+      "note": "salades, pâtes froides ou chaudes, de 14,50 € à 16 €, voir l’ardoise"
+     }
+    ]
+   }
+  ]
+ },
+ "grand-maison": {
+  "source_url": "https://grandmaison.be/day-to-day/",
+  "source_type": "site",
+  "retrieved_at": "2026-12-24",
+  "sections": [
+   {
+    "name": "Pour boire",
+    "items": [
+     {
+      "name": "Slow coffee",
+      "price": null,
+      "note": null
+     },
+     {
+      "name": "Cappuccino",
+      "price": null,
+      "note": null
+     },
+     {
+      "name": "Latte macchiato",
+      "price": null,
+      "note": null
+     },
+     {
+      "name": "Espresso",
+      "price": null,
+      "note": null
+     },
+     {
+      "name": "Thés",
+      "price": null,
+      "note": null
+     },
+     {
+      "name": "Jus",
+      "price": null,
+      "note": null
+     },
+     {
+      "name": "Bière",
+      "price": null,
+      "note": null
+     },
+     {
+      "name": "Boissons maison de saison",
+      "price": null,
+      "note": null
+     }
+    ]
+   },
+   {
+    "name": "Pour manger",
+    "items": [
+     {
+      "name": "Petit-déjeuner",
+      "price": null,
+      "note": "salé ou sucré, en semaine"
+     },
+     {
+      "name": "Lunch",
+      "price": null,
+      "note": "deux choix de casse-croûtes, la carte change chaque semaine"
+     },
+     {
+      "name": "Douceurs",
+      "price": null,
+      "note": null
+     }
+    ]
+   }
+  ]
+ },
+ "mur-coffee-and-cycling-liege": {
+  "source_url": "https://www.murcoffee.be/en/cafe",
+  "source_type": "site",
+  "retrieved_at": "2026-12-24",
+  "sections": [
+   {
+    "name": "À boire",
+    "items": [
+     {
+      "name": "Café de spécialité",
+      "price": null,
+      "note": "torréfié par OR Coffee"
+     },
+     {
+      "name": "Softs maison",
+      "price": null,
+      "note": null
+     },
+     {
+      "name": "Bières belges",
+      "price": null,
+      "note": null
+     },
+     {
+      "name": "Cocktails",
+      "price": null,
+      "note": null
+     }
+    ]
+   },
+   {
+    "name": "À manger",
+    "items": [
+     {
+      "name": "Petit-déjeuner",
+      "price": null,
+      "note": null
+     },
+     {
+      "name": "Cakes et snacks",
+      "price": null,
+      "note": null
+     },
+     {
+      "name": "Bagels",
+      "price": null,
+      "note": null
+     },
+     {
+      "name": "Salades",
+      "price": null,
+      "note": null
+     }
+    ]
+   }
+  ]
+ },
+ "corta-coffee": {
+  "source_url": "https://ilot-shopping.com/coffee-beanz/",
+  "source_type": "site",
+  "retrieved_at": "2026-12-24",
+  "sections": [
+   {
+    "name": "À boire",
+    "items": [
+     {
+      "name": "Espresso",
+      "price": null,
+      "note": null
+     },
+     {
+      "name": "Cappuccino",
+      "price": null,
+      "note": null
+     },
+     {
+      "name": "Latte",
+      "price": null,
+      "note": null
+     },
+     {
+      "name": "Thés",
+      "price": null,
+      "note": null
+     },
+     {
+      "name": "Jus & smoothies",
+      "price": null,
+      "note": null
+     }
+    ]
+   },
+   {
+    "name": "À manger",
+    "items": [
+     {
+      "name": "Sandwichs",
+      "price": null,
+      "note": null
+     },
+     {
+      "name": "Salade",
+      "price": null,
+      "note": null
+     },
+     {
+      "name": "Gâteaux maison",
+      "price": null,
+      "note": null
+     },
+     {
+      "name": "Croissant",
+      "price": null,
+      "note": null
+     },
+     {
+      "name": "Muffin",
+      "price": null,
+      "note": null
+     }
+    ]
+   }
+  ]
+ },
+ "slow-now": {
+  "source_url": "https://www.slownow.be/un-cafe-ou-se-poser/",
+  "source_type": "site",
+  "retrieved_at": "2026-12-24",
+  "sections": [
+   {
+    "name": "À boire",
+    "items": [
+     {
+      "name": "Café",
+      "price": null,
+      "note": null
+     },
+     {
+      "name": "Thé",
+      "price": null,
+      "note": null
+     },
+     {
+      "name": "Jus",
+      "price": null,
+      "note": null
+     },
+     {
+      "name": "Chocolat chaud",
+      "price": null,
+      "note": null
+     }
+    ]
+   },
+   {
+    "name": "À manger",
+    "items": [
+     {
+      "name": "Cookie",
+      "price": null,
+      "note": null
+     },
+     {
+      "name": "Part de gâteau ou cake",
+      "price": null,
+      "note": null
+     },
+     {
+      "name": "Potage du jour",
+      "price": null,
+      "note": null
+     },
+     {
+      "name": "Quiche",
+      "price": null,
+      "note": "avec une salade"
+     }
+    ]
+   }
+  ]
+ },
+ "grain-liege": {
+  "source_url": "https://www.instagram.com/grain.liege/",
+  "source_type": "instagram",
+  "retrieved_at": "2026-12-24",
+  "sections": [
+   {
+    "name": "À manger",
+    "items": [
+     {
+      "name": "Lunch",
+      "price": null,
+      "note": "de 12 h à 14 h, sans réservation"
+     },
+     {
+      "name": "Pâtisseries maison",
+      "price": null,
+      "note": null
+     }
+    ]
+   }
+  ]
+ },
+ "posi-liege": {
+  "source_url": "https://www.instagram.com/posi.liege/",
+  "source_type": "instagram",
+  "retrieved_at": "2026-12-24",
+  "sections": [
+   {
+    "name": "La carte",
+    "items": [
+     {
+      "name": "Glaces à l’italienne",
+      "price": null,
+      "note": null
+     },
+     {
+      "name": "Matcha",
+      "price": null,
+      "note": null
+     },
+     {
+      "name": "Ube",
+      "price": null,
+      "note": null
+     },
+     {
+      "name": "Gaufres",
+      "price": null,
+      "note": null
+     },
+     {
+      "name": "Crêpes",
+      "price": null,
+      "note": null
+     }
+    ]
+   }
+  ]
  }
 }

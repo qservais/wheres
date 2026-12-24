@@ -84,3 +84,11 @@ test('carte des prix à 320 px : aucun débordement, compteur sur une ligne, che
     expect(await page.locator(sel).first().evaluate((el) => parseFloat(getComputedStyle(el).lineHeight) / parseFloat(getComputedStyle(el).fontSize))).toBeGreaterThanOrEqual(1.1);
   }
 });
+
+test('menu relevé sans aucun prix : « Au menu », jamais « Les prix »', async ({ page }) => {
+  await page.goto('/fr/belgique/liege/grand-maison/');
+  await expect(page.locator('.menu h2')).toHaveText('Au menu');
+  await expect(page.locator('.menu .price')).toHaveCount(0);
+  await page.goto('/fr/belgique/liege/get-your-mug-carmes/');
+  await expect(page.locator('.menu h2')).toHaveText('Les prix');
+});

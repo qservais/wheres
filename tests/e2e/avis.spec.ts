@@ -61,8 +61,18 @@ test('sans JavaScript : les deux étapes se suivent, un seul bouton pour publier
   await page.context().close();
 });
 
-test('à boire et à manger : seulement ce que le café sert', async ({ page }) => {
-  const sheet = await open(page, '/fr/belgique/liege/8grams-store/'); // ni menu relevé, ni attribut de ce genre
-  await expect(sheet.getByRole('checkbox', { name: 'Accueil sympa' })).toBeAttached();
-  await expect(sheet.locator('.grp-t')).toHaveText(['Le lieu', 'Pratique']);
+test('à boire et à manger : seulement ce que le café sert ; rien de connu : directement le texte', async ({ page }) => {
+  let sheet = await open(page, '/fr/belgique/liege/get-your-mug-carmes/');
+  await expect(sheet.getByRole('checkbox', { name: 'Bon matcha' })).toBeAttached();
+  await expect(sheet.getByRole('checkbox', { name: 'Bon filtre' })).toHaveCount(0);
+
+  let sent = '';
+  await page.route('**/api/reviews/', (r) => { sent = r.request().postData() ?? ''; return r.fulfill({ json: { woffees: 15 } }); });
+  sheet = await open(page, '/fr/belgique/liege/8grams-store/'); // ni menu relevé, ni attribut de ce genre
+  await expect(sheet.locator('input[type=checkbox]')).toHaveCount(0);
+  await expect(sheet.getByRole('button', { name: /Continuer|Retour/ })).toHaveCount(0);
+  await sheet.getByLabel('Un mot pour les suivants').fill('Un vrai espresso italien.');
+  await sheet.getByRole('button', { name: 'Publier mon avis' }).click();
+  await expect(sheet).toContainText('Avis publié. Merci !');
+  expect(sent).toContain('espresso italien');
 });
