@@ -1,10 +1,12 @@
 import { test, expect } from '@playwright/test';
+import { SCANNER } from '../../src/lib/features';
 import { haversineMeters } from '../../src/lib/geo';
 
 // Scanner de tampon du passeport : caméra refusée (getUserMedia simulé) → import photo proposé, fermeture propre.
 // Session locale dans PASSPORT_COOKIE, comme passport-entries.spec.ts.
 const cookie = process.env.PASSPORT_COOKIE;
 test.skip(!cookie, 'PASSPORT_COOKIE absent : pas de session locale pour le passeport');
+test.skip(!SCANNER, 'scanner mis de côté (lib/features)'); // l'autre état : scanner-masque.spec.ts
 
 test.beforeEach(async ({ context, baseURL }) => {
   await context.addCookies([{ name: '__Secure-better-auth.session_token', value: cookie!, domain: new URL(baseURL!).hostname, path: '/', secure: true, httpOnly: true, sameSite: 'Lax' }]);

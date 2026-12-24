@@ -2,6 +2,7 @@
 // Bandeau de reprise sur l'accueil d'un membre : où il en est dans la ville, l'objectif à portée de main, le scanner.
 // Lecture seule et légère : pas de loadPassport (une dizaine de requêtes), aucune attribution ({ award: false }).
 // shortcut: la ville affichée est celle de l'accueil (une seule ville publiée) ; avec plusieurs villes, prendre la dernière explorée comme loadPassport.
+import { SCANNER } from '../lib/features';
 import { env } from 'cloudflare:workers';
 import Icon from './Icon.astro';
 import Progress from './Progress.astro';
@@ -31,7 +32,7 @@ const link = reach && reachHref(reach.id, info[reach.id], lang, new Map(cities.m
   ) : !done?.visited && (
     <p class="rs-first">Ton premier tampon confirmé sur place rapporte {FIRST_STAMP_WOFFEES}&nbsp;woffees.</p>
   )}
-  <button type="button" class="btn" data-scan-open><Icon name="qr" size={20} />Scanner un tampon</button>
+  <button type="button" class="btn" data-scan-open><Icon name={SCANNER ? 'qr' : 'visit-onsite'} size={20} />{SCANNER ? 'Scanner un tampon' : 'Je suis sur place'}</button>
 </div>
 
 <style>

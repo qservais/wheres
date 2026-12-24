@@ -1,3 +1,4 @@
+import { SCANNER } from '../../src/lib/features';
 import { test, expect } from '@playwright/test';
 
 // Accueil d'un membre : bandeau de reprise sous le titre, jamais en cache public. Session locale dans PASSPORT_COOKIE.
@@ -15,7 +16,7 @@ test('bandeau de reprise : progression de la ville, scanner, à la place de la p
   await expect(strip.locator('.pg-label')).toHaveText(/^Liège\d+ \/ \d+$/);
   // Un objectif entamé pointe vers les cafés qui le font avancer ; sans visite, le gain du premier tampon.
   await expect(strip.locator('.rs-reach[href^="/fr/"], .rs-first')).toHaveCount(1);
-  const scan = strip.getByRole('button', { name: 'Scanner un tampon' });
+  const scan = strip.getByRole('button', { name: SCANNER ? 'Scanner un tampon' : 'Je suis sur place' });
   expect((await scan.boundingBox())!.height).toBeGreaterThanOrEqual(44);
   await scan.click();
   await expect(page.locator('dialog[open]')).toBeVisible();

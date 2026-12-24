@@ -127,7 +127,7 @@ test('envoi refusé, réseau coupé, nouvelle version en ligne, session finie : 
   await expect(page).toHaveURL(/\/fr\/connexion\//);
 });
 
-test('scanner : le raccourci de l’app ouvre la caméra une fois, l’onglet Passeport ne la rouvre pas', async ({ browser, baseURL }) => {
+test('raccourci de l’app : la feuille s’ouvre une fois, l’onglet Passeport ne la rouvre pas', async ({ browser, baseURL }) => {
   const ctx = await browser.newContext({ baseURL, viewport: { width: 390, height: 844 }, userAgent: 'Mozilla/5.0 (Linux; Android 14) Chrome/130 Mobile WheresCoffeeApp/1.0 (android)' });
   await ctx.addCookies([{ name: '__Secure-better-auth.session_token', value: COOKIE!, domain: 'localhost', path: '/', secure: true, httpOnly: true, sameSite: 'Lax' }]);
   const page = await ctx.newPage(), dlg = page.locator('[data-scanner]');

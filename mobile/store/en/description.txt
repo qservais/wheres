@@ -12,7 +12,7 @@ THE MAP
 Every café on a map of the city. Open one, tap "Y aller" and your maps app takes over.
 
 THE PASSPORT
-Scan the QR code at the counter if the café has one, tap "Je suis sur place" (I'm here), or log your visit from its page. The café goes into your passport, along with what you ordered if you want to remember it.
+Tap "Je suis sur place" (I'm here) at the counter, or log your visit from its page. The café goes into your passport, along with what you ordered if you want to remember it.
 If you allow a one-time location check when you stamp, the visit counts as confirmed: you're within 150 m of the café. Your location is used for that check and isn't kept.
 Visits fill your city passport, neighbourhood by neighbourhood, and earn you stickers: your first stamp, the café you keep going back to, weekend coffees, and Local Legend if you get through the whole selection. A few mystery stickers turn up along the way. We won't say how.
 

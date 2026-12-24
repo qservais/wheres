@@ -2,6 +2,7 @@
 // Passeport = tableau de bord de collecte (kit V7 § 1) : ville active, 3 chiffres, « Cette semaine », « À portée de main », derniers stickers,
 // mes villes, puis les écrans secondaires (planche, journal, portefeuille, document). Rien n'a disparu : chaque ancienne
 // ancre (#journal, #planche, #releve, #identite…) mène à son nouvel écran (script en tête de page).
+import { SCANNER } from '../../lib/features';
 import { env } from 'cloudflare:workers';
 import Base from '../../layouts/Base.astro';
 import PassportStats from '../../components/PassportStats.astro';
@@ -172,7 +173,7 @@ const yearStarted = pp.history.some((v) => v.retro !== 'unknown' && v.visitedOn.
               <p>Ta planche est vierge. Tamponne ton passeport dans un café pour coller ton premier sticker.</p>
               <div class="empty-cta">
                 <a class="btn btn-cta" href={u('explore/')}><Icon name="explore" size={20} />Explorer</a>
-                <button type="button" class="btn" data-scan-open><Icon name="qr" size={20} />Scanner un tampon</button>
+                <button type="button" class="btn" data-scan-open><Icon name={SCANNER ? 'qr' : 'visit-onsite'} size={20} />{SCANNER ? 'Scanner un tampon' : 'Je suis sur place'}</button>
               </div>
             </div>
           )}

@@ -4,13 +4,15 @@
 // Un QR valide mène à la fiche du café avec ?scan=1 : la feuille existante consigne le passage (POST /api/visits).
 // Second chemin, « Je suis sur place » : la position est lue une fois, après ce geste seulement, et envoyée dans le corps
 // de POST /api/nearby (ni stockée ni journalisée) ; le café proposé mène à la même fiche ?scan=1, qui garde seule la confirmation.
+// Scanner mis de côté (lib/features) : la feuille ne garde que « Je suis sur place », lancé dès l'ouverture.
+import { SCANNER } from '../lib/features';
 import Icon from './Icon.astro';
 ---
 <dialog class="qs" data-scanner aria-labelledby="qs-t" aria-describedby="qs-status">
   <div class="qs-in">
-    <h2 id="qs-t" class="qs-t">Scanner un tampon</h2>
-    <p class="qs-sub">Place le QR du café dans le cadre.</p>
-    <div class="qs-view">
+    <h2 id="qs-t" class="qs-t">{SCANNER ? 'Scanner un tampon' : 'Je suis sur place'}</h2>
+    <p class="qs-sub" hidden={!SCANNER}>Place le QR du café dans le cadre.</p>
+    <div class="qs-view" hidden={!SCANNER}>
       <video data-qs-video autoplay muted playsinline aria-hidden="true"></video>
       <span class="qs-frame" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
       <span class="qs-line" aria-hidden="true"></span>
@@ -18,20 +20,21 @@ import Icon from './Icon.astro';
     <p id="qs-status" class="qs-status" role="status" aria-live="polite" data-qs-status></p>
     <div class="qs-found" data-qs-found role="group" aria-labelledby="qs-status"></div>
     <button type="button" class="btn btn-cta" data-qs-retry hidden>Réessayer</button>
-    <button type="button" class="btn btn-ink" data-qs-here><Icon name="visit-onsite" size={22} />Je suis sur place</button>
-    <p class="qs-note">Sans viser le QR : ta position est lue une fois, à ce toucher, puis oubliée.</p>
-    <label class="btn qs-import">
+    <button type="button" class="btn btn-ink" data-qs-here><Icon name="visit-onsite" size={22} />{SCANNER ? 'Je suis sur place' : 'Chercher à nouveau'}</button>
+    <p class="qs-note">{SCANNER ? 'Sans viser le QR : ta' : 'Ta'} position est lue une fois, à ce toucher, puis oubliée.</p>
+    <label class="btn qs-import" hidden={!SCANNER}>
       <input type="file" accept="image/*" class="visually-hidden" data-qs-file />
       Importer une photo
     </label>
-    <button type="button" class="btn" data-qs-close>Fermer le scanner</button>
-    <p class="qs-note">Ou ouvre le QR avec l’appareil photo de ton téléphone.</p>
+    <button type="button" class="btn" data-qs-close>{SCANNER ? 'Fermer le scanner' : 'Fermer'}</button>
+    <p class="qs-note" hidden={!SCANNER}>Ou ouvre le QR avec l’appareil photo de ton téléphone.</p>
   </div>
 </dialog>
 
 <script>
   import type { ScanStatus } from '../scripts/qr-scanner';
   import { go, mount } from '../scripts/screen';
+  import { SCANNER } from '../lib/features';
 
   // Un seul scanner pour tous les écrans d'un membre : le module de scan n'est chargé qu'au premier appui.
   const dlg = document.querySelector<HTMLDialogElement>('[data-scanner]');
@@ -56,6 +59,7 @@ import Icon from './Icon.astro';
     const found = dlg.querySelector<HTMLElement>('[data-qs-found]')!;
     // Les états « geo-* » sont ceux du chemin « Je suis sur place » ; here et far reçoivent leur texte et leurs liens du serveur.
     type State = ScanStatus | 'desktop' | 'paused' | 'geo-locating' | 'geo-denied' | 'geo-error' | 'geo-vague' | 'geo-offline' | 'geo-login' | 'geo-here' | 'geo-far';
+    const other = SCANNER ? 'scanne le QR du comptoir' : 'note ta visite depuis la fiche du café';
     const COPY: Partial<Record<State, string>> = {
       'requesting-permission': 'Autorise la caméra pour scanner.',
       scanning: 'Recherche du QR…',
@@ -70,10 +74,10 @@ import Icon from './Icon.astro';
       desktop: 'Sur ordinateur, importe une photo du QR.',
       paused: 'Caméra en pause.',
       'geo-locating': 'On cherche où tu es…',
-      'geo-denied': 'Position refusée. Scanne le QR du comptoir, ou autorise la position dans les réglages.',
-      'geo-error': 'Position introuvable pour l’instant. Réessaie, ou scanne le QR du comptoir.',
-      'geo-vague': 'Ta position est trop imprécise ici. Scanne le QR du comptoir.',
-      'geo-offline': 'Connexion perdue. Réessaie, ou scanne le QR du comptoir.',
+      'geo-denied': `Position refusée. Autorise-la dans les réglages, ou ${other}.`,
+      'geo-error': `Position introuvable pour l’instant. Réessaie, ou ${other}.`,
+      'geo-vague': `Ta position est trop imprécise ici. Réessaie, ou ${other}.`,
+      'geo-offline': `Connexion perdue. Réessaie, ou ${other}.`,
       'geo-login': 'Ta session s’est refermée. Reconnecte-toi pour tamponner.',
     };
     const RETRY: Partial<Record<State, string>> = {
@@ -87,7 +91,7 @@ import Icon from './Icon.astro';
       // Nœuds neufs à chaque état : c'est leur arrivée qui rejoue l'animation (aplat qui monte).
       status.replaceChildren(Object.assign(document.createElement('span'), { textContent: text }));
       found.replaceChildren(...links);
-      retry.hidden = !RETRY[s];
+      retry.hidden = !SCANNER || !RETRY[s];
       if (RETRY[s]) retry.textContent = RETRY[s]!;
     };
     let fb: Promise<(src: CanvasImageSource) => Promise<string[]>> | undefined;
@@ -165,7 +169,7 @@ import Icon from './Icon.astro';
       } catch { show('no-code'); }
       finally { URL.revokeObjectURL(url); }
     });
-    return () => { if (!dlg.open) return; if (desktop()) show('desktop'); else scanner.start(); };
+    return () => { if (!dlg.open) return; if (!SCANNER) here.click(); else if (desktop()) show('desktop'); else scanner.start(); };
   }
 </script>
 

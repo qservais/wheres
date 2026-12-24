@@ -10,7 +10,7 @@ LA CARTE
 Tous les cafés sur un plan de la ville. Ouvre une fiche, touche « Y aller » et ton appli de navigation prend le relais.
 
 LE PASSEPORT
-Scanne le QR code du café s'il en a un au comptoir, touche « Je suis sur place », ou note ta visite depuis sa fiche. Le café rejoint ton passeport, avec ce que tu as pris si tu veux t'en souvenir.
+Touche « Je suis sur place » au comptoir, ou note ta visite depuis sa fiche. Le café rejoint ton passeport, avec ce que tu as pris si tu veux t'en souvenir.
 Si tu acceptes une vérification de position au moment de tamponner, la visite est confirmée : tu es à moins de 150 m du café. Ta position sert à ce contrôle, une fois, et n'est pas gardée.
 Au fil des visites, tu remplis le passeport de ta ville, quartier par quartier, et tu décroches des stickers : le premier tampon, le café où tu retournes sans arrêt, les cafés du week-end, et Local Legend si tu fais toute la sélection. Quelques stickers mystère se révèlent en chemin. On ne dira pas comment.
 
