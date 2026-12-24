@@ -141,11 +141,12 @@ describe('badges v3', () => {
     expect(await awarded('u1')).toContain('tour-liege');
   });
 
-  it('hors-sentiers : 5 cafés de Liège hors « Centre / Carré » ; le Centre ne compte pas', async () => {
+  it('hors-sentiers : 5 cafés de Liège hors du Centre et du Carré, qui ne comptent pas', async () => {
     for (const i of [1, 2, 3, 4]) await setCafe(i, { quartier: 'Outremeuse' });
-    await setCafe(5, { quartier: 'Centre / Carré' });
+    await setCafe(5, { quartier: 'Centre' });
+    await setCafe(7, { quartier: 'Le Carré' });
     await setCafe(6, { quartier: 'Guillemins' });
-    for (const i of [1, 2, 3, 4, 5]) await declared('u1', i, day(2));
+    for (const i of [1, 2, 3, 4, 5, 7]) await declared('u1', i, day(2));
     expect(await awarded('u1')).not.toContain('hors-sentiers');
     await declared('u1', 6, day(2));
     expect(await awarded('u1')).toContain('hors-sentiers');

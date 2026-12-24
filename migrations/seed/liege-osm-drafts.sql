@@ -62,7 +62,7 @@ INSERT INTO opening_hours (cafe_id, weekday, opens, closes, source, verified_at)
   ('01OSMMXXNA9UB7', 4, '08:00', '17:00', 'https://chezmapa.be/', 1797854400000);
 
 -- le-cafe-des-arts : ouvert, mais horaires contradictoires (Instagram Lu-Sa 10-19, site 11-23, JSON-LD du site Ma-Sa 10-18:30) → to_verify.
-UPDATE cafes SET name = 'Le Café des Arts', address = 'Place du Vingt-Août 18', postal_code = '4000', quartier = 'Centre / Carré',
+UPDATE cafes SET name = 'Le Café des Arts', address = 'Place du Vingt-Août 18', postal_code = '4000', quartier = 'Centre',
   website = 'https://www.le-cafe-des-arts.be/', instagram = 'https://www.instagram.com/le.cafedesarts/', updated_at = 1797854400000
 WHERE id = '01OSMMXXNA9UB0';
 INSERT INTO field_sources (cafe_id, field, source_url, source_type, verified_at) VALUES
@@ -71,7 +71,7 @@ INSERT INTO field_sources (cafe_id, field, source_url, source_type, verified_at)
   ('01OSMMXXNA9UB0', 'fiche', 'https://www.instagram.com/le.cafedesarts/', 'instagram officiel', 1797854400000);
 
 -- merlix-cats-cafe : ouvert (posts décembre 2026), site merlix.cafe hors ligne, horaires de fin d'année modifiés et non publiés en texte → to_verify.
-UPDATE cafes SET address = 'Rue des Clarisses 50', postal_code = '4000', quartier = 'Centre / Carré', website = NULL,
+UPDATE cafes SET address = 'Rue des Clarisses 50', postal_code = '4000', quartier = 'Saint-Paul / Cathédrale', website = NULL,
   instagram = 'https://www.instagram.com/merlixcatscafe/', facebook = 'https://www.facebook.com/MerlixCatsCafe/', updated_at = 1797854400000
 WHERE id = '01OSMMXXNA9UB2';
 INSERT INTO field_sources (cafe_id, field, source_url, source_type, verified_at) VALUES

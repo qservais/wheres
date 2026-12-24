@@ -259,14 +259,14 @@ test.describe('pages publiques', () => {
 
   test('page quartier : sticker du quartier, cafés du quartier seulement, lien depuis la page ville', async ({ page }) => {
     await page.goto('/fr/belgique/liege/');
-    const link = page.locator('.quartiers a', { hasText: 'Centre / Carré' });
+    const link = page.locator('.quartiers a', { hasText: 'Le Carré' });
     await expect(link).toHaveAttribute('href', '/fr/belgique/liege/quartier/centre-carre/');
     // Un sticker sans page (quartier sous 3 cafés) reste un décor : jamais de lien vers une 404.
     for (const href of await page.locator('.quartiers a').evaluateAll((as) => as.map((a) => a.getAttribute('href')!))) expect((await page.request.get(href)).status()).toBe(200);
     const res = await page.goto('/fr/belgique/liege/quartier/centre-carre/');
     expect(res?.headers()['cache-control']).toBe('public, s-maxage=300');
-    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Les cafés du centre de Liège et du Carré');
-    await expect(page.getByRole('img', { name: 'Sticker Centre / Carré' })).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Les cafés du Carré');
+    await expect(page.getByRole('img', { name: 'Sticker Le Carré' })).toBeVisible();
     expect(await page.locator('ol.list > li').count()).toBeGreaterThanOrEqual(3);
     await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', 'https://wheres.coffee/fr/belgique/liege/quartier/centre-carre/');
   });

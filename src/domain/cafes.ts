@@ -55,6 +55,8 @@ export function formatPhone(p: string): string {
 
 /** Minuscules sans accents, pour la recherche. */
 export const fold = (s: string) => s.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase().trim();
+/** Adresse et badge d'un quartier. « Le Carré » garde ceux de l'ancien « Centre / Carré » (`centre-carre`) : ni le lien ni l'identifiant du sticker ne changent. */
+export const quartierSlug = (name: string) => { const s = fold(name).replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, ''); return s === 'le-carre' ? 'centre-carre' : s; };
 
 const summaryCols = {
   id: cafes.id, slug: cafes.slug, name: cafes.name, address: cafes.address, postalCode: cafes.postalCode,

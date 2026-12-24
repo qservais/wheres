@@ -8,7 +8,7 @@ import Progress from '../../../../components/Progress.astro';
 import { getDb } from '../../../../db/client';
 import Filters from '../../../../components/Filters.astro';
 import { readFilters, toggledUrl } from '../../../../lib/explore-filters';
-import { enviesFor, fold, frTypo, photoUrl, pickRandomUnvisited } from '../../../../domain/cafes';
+import { enviesFor, fold, frTypo, photoUrl, pickRandomUnvisited, quartierSlug } from '../../../../domain/cafes';
 import { cityProgress, listFavorites, listVisits } from '../../../../domain/collection';
 import { cafeStatuses, isVisited, type CafeStatus } from '../../../../lib/cafe-status';
 import { badgeArtSrc } from '../../../../lib/stickers';
@@ -20,7 +20,7 @@ import RubriqueCarousel from '../../../../components/rubriques/RubriqueCarousel.
 import RubriqueStickers from '../../../../components/rubriques/RubriqueStickers.astro';
 import { jsonLdArticle, jsonLdBreadcrumb, jsonLdItemList } from '../../../../lib/seo';
 import { loadCityPages } from '../../../../lib/linking';
-import { DRINKS, cityFaq, eur, frDate, jsonLdFaq, menuPrices, slugify, verifiedLabel } from '../../../../lib/themes';
+import { DRINKS, cityFaq, eur, frDate, jsonLdFaq, menuPrices, verifiedLabel } from '../../../../lib/themes';
 import FaqList from '../../../../components/FaqList.astro';
 import ThemeLinks from '../../../../components/ThemeLinks.astro';
 
@@ -81,14 +81,14 @@ const CITY_MAPS: Record<string, { src: string; og?: string; alt: string }> = {
   liege: {
     src: '/brand/maps/liege-landscape.svg',
     og: '/brand/maps/liege-og.png', // la même carte en PNG 1200 × 630 (scripts/brand-png.mjs), pour l'aperçu d'un lien partagé
-    alt: 'Carte illustrée de Liège : la Meuse, la Dérivation et l’Ourthe, le Centre et le Perron, Hors-Château, Outremeuse, les Guillemins, la Boverie et le Longdoz. Plan non à l’échelle, repères stylisés, sans les cafés.',
+    alt: 'Carte illustrée de Liège : la Meuse, la Dérivation et l’Ourthe, le Centre, Hors-Château et le Perron, Outremeuse, les Guillemins, la Boverie et le Longdoz. Plan non à l’échelle, repères stylisés, sans les cafés.',
   },
 };
 const cityMap = CITY_MAPS[city.slug];
 // Stickers de quartier (src/lib/stickers.ts) des quartiers qui ont des cafés publiés : lien vers la page du quartier quand elle existe
 // (au moins 3 cafés), sinon simple décor. Les quartiers à page d'abord.
 const quartiers = [...new Set(cafes.flatMap((c) => c.quartier ?? []))]
-  .map((name) => ({ name, src: badgeArtSrc(`quartier:${city.slug}:${slugify(name)}`), page: pages.find((p) => p.kind === 'quartier' && p.label === name) }))
+  .map((name) => ({ name, src: badgeArtSrc(`quartier:${city.slug}:${quartierSlug(name)}`), page: pages.find((p) => p.kind === 'quartier' && p.label === name) }))
   .filter((q) => q.src).sort((a, b) => (b.page?.cafes.length ?? 0) - (a.page?.cafes.length ?? 0));
 const matched = new Set(cafes.filter((c) => filters.tags.every((t) => c.tags.includes(t)) && (!filters.q || fold(`${c.name} ${c.address} ${c.quartier ?? ''}`).includes(fold(filters.q)))).map((c) => c.id));
 const isShown = (id: string) => matched.has(id) && (!filters.unvisited || !visited.has(id));

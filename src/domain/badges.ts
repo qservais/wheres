@@ -2,7 +2,7 @@
 import { and, count, countDistinct, eq, inArray, type SQL } from 'drizzle-orm';
 import { chunks, type Db } from '../db/client';
 import { cafes, cities, collectionItems, collections, reviews, userBadges, visits } from '../db/schema';
-import { fold } from './cafes';
+import { quartierSlug } from './cafes';
 import { creditMany, WOFFEE_RULES } from './woffees';
 import { evaluateSecrets } from './secret-stickers';
 
@@ -34,7 +34,7 @@ export const BADGE_RULES = {
     'three-cities': { name: '3 villes', description: 'Des cafés visités dans 3 villes.', target: 3 },
     'explorer-100': { name: '100 cafés', description: '100 cafés différents.', target: 100 },
     'tour-liege': { name: 'Tour de Liège', description: 'Des cafés dans 5 quartiers de Liège.', target: 5 },
-    'hors-sentiers': { name: 'Hors des sentiers', description: '5 cafés de Liège hors du Centre.', target: 5 },
+    'hors-sentiers': { name: 'Hors des sentiers', description: '5 cafés de Liège hors du Centre et du Carré.', target: 5 },
     'weekend-cafe': { name: 'Weekend café', description: '5 cafés confirmés sur place un samedi ou un dimanche.', target: 5 },
     specialite: { name: 'Café de spécialité', description: '10 cafés de spécialité différents.', target: 10 },
     'grand-bonheur': { name: 'Petit café grand bonheur', description: 'Ton premier avis publié.', target: 1 },
@@ -55,7 +55,7 @@ export const BADGE_RULES = {
   /** Tag des cafés de spécialité (FILTER_TAGS). */
   specialtyTag: 'specialty',
   /** Tour de Liège et Hors des sentiers : ville et quartier central exclu. */
-  liege: { slug: 'liege', centre: 'Centre / Carré' },
+  liege: { slug: 'liege', centre: ['Centre', 'Le Carré', 'Centre / Carré'] as readonly string[] }, // le dernier : nom d'avant le 24/12/2026
   /** Badges acquis sans gain de woffees. */
   noWoffees: ['bonjour-cafe'] as readonly string[],
 } as const;
@@ -166,7 +166,7 @@ export async function evaluateBadges(db: Db, userId: string, now = new Date(), {
     ['espresso-explorer', cafeSet.size],
     ['explorer-100', cafeSet.size],
     ['tour-liege', distinct(liege.map((v) => v.quartier)), liegeCity],
-    ['hors-sentiers', distinct(liege.filter((v) => v.quartier !== centre).map((v) => v.cafeId)), liegeCity],
+    ['hors-sentiers', distinct(liege.filter((v) => !centre.includes(v.quartier!)).map((v) => v.cafeId)), liegeCity],
     ['weekend-cafe', distinct(confirmed.filter((v) => isWeekend(v.visitedOn)).map((v) => v.cafeId))],
     ['specialite', distinct(visited.filter((v) => v.tags.includes(BADGE_RULES.specialtyTag)).map((v) => v.cafeId))],
     ['grand-bonheur', reviewed.length],
@@ -195,7 +195,7 @@ export async function evaluateBadges(db: Db, userId: string, now = new Date(), {
       groups.set(id, g);
     };
     for (const r of rows) {
-      if (r.quartier) push(`quartier:${ref.citySlug}:${fold(r.quartier).replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')}`, r.quartier, `Tous les cafés du quartier ${r.quartier}.`, r.id);
+      if (r.quartier) push(`quartier:${ref.citySlug}:${quartierSlug(r.quartier)}`, r.quartier, `Tous les cafés du quartier ${r.quartier}.`, r.id);
       for (const tag of r.tags) {
         const name = BADGE_RULES.themes[tag];
         if (name) push(`theme:${ref.citySlug}:${tag}`, name, `Toutes les adresses « ${name} » de ${city.city}.`, r.id);

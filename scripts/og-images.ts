@@ -37,7 +37,7 @@ await run(
       { name: 'og/boutique', title: 'Boutique', sub: 'Échange tes woffees contre des stickers pour ton passeport et les offres des cafés partenaires.', art: kit('mascots/22-celebrate.svg', 'praline') },
       ...(await loadGraph(db)).cities.flatMap((city) => city.pages.map((p) => ({
         name: `og/${city.slug}-${p.kind}-${p.slug}`, title: p.h1,
-        art: p.kind === 'quartier' ? kit(badgeArtSrc(`quartier:${city.slug}:${p.slug}`)?.replace('/brand/', '').replace(/\?.*$/, '') ?? 'mascots/04-nearby.svg', p.slug === 'saint-jacques-avroy' ? 'cobalt' : 'miel') : THEME_ART[p.slug] ?? kit('mascots/01-discover.svg', 'miel'),
+        art: p.kind === 'quartier' ? kit(badgeArtSrc(`quartier:${city.slug}:${p.slug}`)?.replace('/brand/', '').replace(/\?.*$/, '') ?? 'mascots/04-nearby.svg', ['saint-jacques-avroy', 'centre'].includes(p.slug) ? 'cobalt' : 'miel') : THEME_ART[p.slug] ?? kit('mascots/01-discover.svg', 'miel'),
       }))),
     ];
     const browser = await openCards();

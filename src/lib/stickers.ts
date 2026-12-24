@@ -14,7 +14,7 @@ export const STICKERS = [
   { id: "city-complete-liege", name: "Liège 100 %", file: "stickers/06-city-complete-liege.svg", series: "A — Passeport & Liège", category: "milestone", integrationStatus: "city_complete_candidate" },
   { id: "outremeuse", name: "Outremeuse", file: "stickers/07-outremeuse.svg?v=2", series: "A — Passeport & Liège", category: "district", integrationStatus: "district_candidate" },
   { id: "hors-chateau", name: "Hors-Château", file: "stickers/08-hors-chateau.svg?v=2", series: "A — Passeport & Liège", category: "district", integrationStatus: "district_candidate" },
-  { id: "centre-liege", name: "Centre · Liège", file: "stickers/09-centre-liege.svg?v=2", series: "A — Passeport & Liège", category: "district", integrationStatus: "district_candidate" },
+  { id: "centre-liege", name: "Le Carré", file: "stickers/09-centre-liege.svg?v=2", series: "A — Passeport & Liège", category: "district", integrationStatus: "district_candidate" },
   { id: "coffee-traveller", name: "Coffee Traveller", file: "stickers/10-coffee-traveller.svg", series: "A — Passeport & Liège", category: "travel", integrationStatus: "candidate" },
   { id: "explorer-50", name: "50 Cafés · Explorer", file: "stickers/11-explorer-50.svg", series: "A — Passeport & Liège", category: "milestone", integrationStatus: "threshold_candidate_50" },
   { id: "tamponne", name: "Tamponné !", file: "stickers/12-tamponne.svg", series: "A — Passeport & Liège", category: "milestone", integrationStatus: "confirmed_visit_candidate" },
@@ -146,6 +146,7 @@ export const stickerForBadge = (badgeId: string): StickerEntry | undefined => {
 export const DISTRICT_ART: Record<string, string> = {
   'quartier:liege:saint-jacques-avroy': '/brand/stickers/quartiers/saint-jacques-avroy.svg?v=4',
   'quartier:liege:saint-paul-cathedrale': '/brand/stickers/quartiers/saint-paul-cathedrale.svg?v=4',
+  'quartier:liege:centre': '/brand/stickers/quartiers/centre.svg',
   'quartier:liege:guillemins': '/brand/stickers/quartiers/guillemins.svg?v=2',
   'quartier:liege:belle-ile': '/brand/stickers/quartiers/belle-ile.svg',
   'quartier:liege:longdoz-mediacite': '/brand/stickers/quartiers/longdoz-mediacite.svg',
