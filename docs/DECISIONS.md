@@ -4,6 +4,7 @@ Les plus récentes d'abord. Une ligne par décision importante. Une décision re
 
 | Date | Décision | Pourquoi | Portée |
 |---|---|---|---|
+| 24/12/2026 | **`main` protégée** : PR et tests obligatoires, sans deuxième personne. TestFlight par GitHub après son accord. Secrets Apple gardés jusqu'à un essai réussi | sécurité sans dépendre du Mac ; détail dans `docs/protections.md` | GitHub |
 | 24/12/2026 | **Autonomie maximale** de Claude et ChatGPT pour le courant, le réversible et le gratuit. Liste des sujets qui demandent son accord : `AGENTS.md` | ne plus servir d'intermédiaire | tout le projet |
 | 24/12/2026 | **GitHub est la source commune** de coordination. ChatGPT propose, audite et dessine ; Claude développe et publie | éviter doublons et contradictions | tout le projet |
 | 24/12/2026 | **Gestion en discutant** plutôt qu'un back-office. La base de production est la seule source de vérité. Architecture prête pour MCP, non développé | gérer depuis l'iPhone, sans redéployer | données |
