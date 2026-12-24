@@ -5,11 +5,15 @@
 import Icon from './Icon.astro';
 import { TAG_ICONS, attrLabel } from '../lib/explore-filters';
 
-interface Props { tag: string; href?: string }
-const { tag, href } = Astro.props;
+/** `compact` : picto seul (cartes du catalogue), libellé lu par VoiceOver et au survol. Un tag sans picto garde son texte. */
+interface Props { tag: string; href?: string; compact?: boolean }
+const { tag, href, compact = false } = Astro.props;
+const icon = TAG_ICONS[tag];
+const label = attrLabel(tag);
+const bare = compact && !!icon;
 const Tag = href ? 'a' : 'span';
 ---
-<Tag class="attr-chip" href={href}>{TAG_ICONS[tag] && <Icon name={TAG_ICONS[tag]} size={16} />}{attrLabel(tag)}</Tag>
+<Tag class:list={['attr-chip', { bare }]} href={href} title={bare ? label : undefined}>{icon && <Icon name={icon} size={bare ? 20 : 16} />}{bare ? <span class="visually-hidden">{label}</span> : label}</Tag>
 
 <style>
   .attr-chip {
@@ -17,5 +21,6 @@ const Tag = href ? 'a' : 'span';
     border: 1px solid color-mix(in oklab, var(--ink) 45%, transparent); background: transparent;
     font: 600 var(--fs-xs, .8125rem)/1.3 var(--font-ui); color: var(--ink); white-space: nowrap; cursor: default;
   }
+  .bare { position: relative; padding: 4px; }
   a.attr-chip { min-height: var(--tap); cursor: pointer; text-decoration: underline; text-underline-offset: .2em; }
 </style>
