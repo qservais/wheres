@@ -127,6 +127,8 @@ const og = ogImage ?? { src: '/brand/og-default.png', alt: OG_ALT.default, width
     </main>
     {footer && <AppFooter lang={lang} compact={footer === 'compact'} />}
     {tabbar && <TabBar lang={lang} />}
+    {/* Coffee Tour lancé dans l'app iPhone (coffee-tour.ts) : rien sans tour en cours. */}
+    <a class="tour-live" data-tour-live data-app-only><Icon name="route" size={20} /><span></span></a>
     {GUIDE && <AppGuide lang={lang} />}
     <Consent lang={lang} />
     {user && <QrScanner />}

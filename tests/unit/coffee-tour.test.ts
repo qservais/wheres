@@ -7,7 +7,7 @@ const HOUR = 36e5;
 const flush = () => new Promise((r) => setTimeout(r));
 
 /** L'app sur la page du tour : trois cafés a, b, c. `server` = mon passeport vu du serveur ; `phone` = ce qu'a reçu l'iPhone. */
-function open({ me = 'moi', saved, on = true, seen = [] as string[], online = true }: { me?: string; saved?: object; on?: boolean; seen?: string[]; online?: boolean } = {}) {
+function open({ me = 'moi', at = PATH, saved, on = true, seen = [] as string[], online = true }: { me?: string; at?: string; saved?: object; on?: boolean; seen?: string[]; online?: boolean } = {}) {
   const server = { seen, online, signedIn: true, gate: Promise.resolve() };
   const phone: [string, any?][] = [];
   const store = new Map<string, string>(saved ? [['wc:app:tour', JSON.stringify(saved)]] : []);
@@ -22,7 +22,9 @@ function open({ me = 'moi', saved, on = true, seen = [] as string[], online = tr
   const btn = { textContent: '', disabled: false, addEventListener: (_: string, f: () => Promise<void>) => { click = f; } }, msg = { textContent: '' };
   const main = { closest: () => main };
   const box = { hidden: true, dataset: { path: PATH, label: 'Centre / Carré', ids: 'a b c' }, closest: () => main, querySelector: (s: string) => (s === 'button' ? btn : msg) };
-  const doc = Object.assign(new EventTarget(), { visibilityState: 'visible', querySelectorAll: (s: string) => (s === 'main' ? [main] : [box]) });
+  const label = { textContent: '' }, pill = { href: '', on: false, closest: () => main, querySelector: () => label, toggleAttribute: (_: string, on: boolean) => { pill.on = on; } };
+  vi.stubGlobal('location', { pathname: at });
+  const doc = Object.assign(new EventTarget(), { visibilityState: 'visible', querySelectorAll: (s: string) => (s === 'main' ? [main] : s === '[data-tour-live]' ? [pill] : [box]) });
   vi.stubGlobal('document', doc);
   bindTour({
     start: async (a) => { phone.push(['start', a]); return { on }; },
@@ -31,7 +33,7 @@ function open({ me = 'moi', saved, on = true, seen = [] as string[], online = tr
   }, () => me);
   const session = () => JSON.parse(store.get('wc:app:tour') ?? 'null');
   const visit = async (...ids: string[]) => { server.seen = [...server.seen, ...ids]; doc.dispatchEvent(new Event('wc:visit')); await flush(); };
-  return { server, phone, box, btn, msg, session, visit, doc, tap: () => click() };
+  return { server, phone, box, btn, msg, pill, label, session, visit, doc, tap: () => click() };
 }
 const running = (over = {}) => ({ me: 'moi', path: PATH, ids: ['a', 'b', 'c'], at: Date.now() - HOUR, ...over });
 afterEach(() => vi.unstubAllGlobals());
@@ -73,6 +75,22 @@ describe('Coffee Tour', () => {
     await t.visit('c');
     expect(t.phone.at(-1)![1].seen).toEqual(['a', 'b', 'c']);
     expect([t.session(), t.btn.textContent]).toEqual([null, 'Commencer']);
+  });
+  it('pastille « Tour en cours » : sur les autres écrans, à jour, ramène au tour, et disparaît avec lui', async () => {
+    const t = open({ at: '/fr/explore/', saved: running(), seen: ['a'] });
+    await flush();
+    expect([t.pill.on, t.label.textContent, t.pill.href]).toEqual([true, 'Tour en cours · 1/3', `${PATH}#list-title`]);
+    await t.visit('b');
+    expect(t.label.textContent).toBe('Tour en cours · 2/3');
+    await t.visit('c');
+    expect(t.pill.on).toBe(false);
+  });
+  it('pastille : absente sur la page du tour, sans tour, et pour un autre compte', async () => {
+    for (const over of [{ saved: running() }, { at: '/fr/explore/' }, { at: '/fr/explore/', me: 'autre', saved: running() }]) {
+      const t = open(over);
+      await flush();
+      expect(t.pill.on).toBe(false);
+    }
   });
   it('app tuée puis rouverte : le tour reprend, sans second départ', async () => {
     const t = open({ saved: running(), seen: ['a'] });

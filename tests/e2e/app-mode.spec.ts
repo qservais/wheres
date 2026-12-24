@@ -92,6 +92,34 @@ test.describe('connecté', () => {
     await close.click();
     await expect(page.locator('[data-ticket]')).toHaveCount(0);
   });
+  test('ticket à plusieurs gains : tient entre l’en-tête et la barre, le détail se déplie', async ({ page }) => {
+    await page.setViewportSize({ width: 430, height: 932 });
+    await page.goto('/fr/belgique/liege/8grams-store/?visite=confirmed&ticket=5000-5000-e2eun0#ticket'); // gains fabriqués par scripts/e2e-prepare.ts
+    const ticket = page.locator('[data-ticket]'), row = ticket.locator('.tk-lines > div');
+    await expect(ticket.locator('[data-ticket-total]')).toHaveText('120');
+    await expect(row.first()).toBeHidden();
+    await expect(ticket.locator('[data-drink]')).toBeVisible();
+    const [t, head, bar] = await Promise.all([ticket, page.locator('.site-header'), page.locator('.dock .tabbar').last()].map(async (l) => (await l.boundingBox())!));
+    expect(t.height).toBeLessThanOrEqual(bar.y - head.height);
+    await page.screenshot({ path: 'test-results/ticket.png' });
+    await ticket.locator('summary').click();
+    await expect(row).toHaveCount(4);
+    await expect(row.last()).toBeVisible();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
+    await page.waitForTimeout(400);
+    await page.screenshot({ path: 'test-results/ticket-ouvert.png' });
+  });
+  test('« Tamponné ! » : grand, sur un aplat Miel, puis retiré', async ({ page }) => {
+    await page.goto('/fr/belgique/liege/8grams-store/?visite=confirmed&ticket=5000-5000', { waitUntil: 'commit' });
+    const moment = page.locator('[data-moment]'), img = moment.locator('img');
+    await img.waitFor();
+    await page.waitForTimeout(900);
+    await page.screenshot({ path: 'test-results/tamponne.png' });
+    expect((await img.boundingBox())!.width).toBeGreaterThan(page.viewportSize()!.width * .6);
+    expect(await moment.evaluate((el) => getComputedStyle(el, '::before').backgroundColor)).toBe('rgb(245, 194, 50)');
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
+    await expect(moment).toHaveCount(0);
+  });
   test('ton année en cafés : une affiche plein écran dans l’app aussi, « Fermer » atteignable, rien ne déborde', async ({ page }) => {
     await page.goto('/fr/passport/annee/');
     await expect(page.locator('html')).toHaveAttribute('data-app', 'ios');
@@ -474,6 +502,27 @@ test('Coffee Tour (iPhone) : commencé d’un geste, repris après rechargement,
   expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
   await page.reload();
   await expect.poll(() => calls.at(-1)![0]).toBe('update');
+  // Ailleurs dans l'app : une pastille dit qu'un tour est en cours, au-dessus de la barre, et ramène au bouton « Arrêter ».
+  const pill = page.locator('[data-tour-live]'), dock = page.locator('.dock .tabbar').last();
+  await expect(pill).toBeHidden();
+  for (const path of ['/fr/', '/fr/explore/', '/fr/carte/', '/fr/belgique/liege/8grams-store/', '/fr/profil/']) {
+    await page.goto(path);
+    await expect(pill, path).toBeVisible();
+    await expect(pill).toHaveText(`Tour en cours · 0/${n}`);
+    await page.waitForTimeout(400); // fin de l'entrée
+    const [p, d] = [(await pill.boundingBox())!, (await dock.boundingBox())!];
+    expect(p.height).toBeGreaterThanOrEqual(44);
+    expect(p.y + p.height, path).toBeLessThanOrEqual(d.y);
+    if (path.endsWith('carte/')) { // les fiches de la carte passent au-dessus, « Y aller » reste libre
+      const r = (await page.locator('[data-ribbon], .ribbon').first().boundingBox())!;
+      expect(r.y + r.height).toBeLessThanOrEqual(p.y);
+    }
+    await page.screenshot({ path: `test-results/pastille${path.replaceAll('/', '-')}.png` });
+  }
+  await pill.click();
+  await expect(page).toHaveURL(/centre-carre\/#list-title$/, { timeout: 15_000 });
+  await expect(pill).toBeHidden();
+  await expect(page.getByRole('button', { name: 'Arrêter' })).toBeInViewport();
   await page.getByRole('button', { name: 'Arrêter' }).click();
   await expect(page.getByRole('button', { name: 'Commencer' })).toBeVisible();
   expect(calls.at(-1)![0]).toBe('end');
