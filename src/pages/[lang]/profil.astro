@@ -80,7 +80,7 @@ const dayLabel = (d: string, month: boolean) => new Date(`${d}T12:00:00Z`).toLoc
       <div class="id">
         <p class="eyebrow">Ton profil</p>
         <h1>{displayName}</h1>
-        <p class="vis"><Icon name={pub?.profilePublic ? 'eye' : 'lock'} size={16} />{pub?.profilePublic ? 'Profil public' : 'Profil privé'}</p>
+        <a class="vis" href={u(pub?.profilePublic && pub.handle ? `membres/${pub.handle}/` : 'profil/parametres/#public')}><Icon name={pub?.profilePublic ? 'eye' : 'lock'} size={16} />{pub?.profilePublic ? 'Profil public' : 'Profil privé'}<Icon name="arrow-right" size={16} /></a>
       </div>
       <a class="gear" href={u('profil/parametres/')} aria-label="Paramètres" title="Paramètres"><Icon name="settings" size={24} /></a>
     </header>
@@ -153,7 +153,9 @@ const dayLabel = (d: string, month: boolean) => new Date(`${d}T12:00:00Z`).toLoc
   .id { min-width: 0; }
   .eyebrow { margin: 0; font: 800 var(--fs-xs)/1.2 var(--font-ui); letter-spacing: .08em; text-transform: uppercase; }
   .id h1 { margin: 2px 0 0; font-size: var(--fs-xl); line-height: 1; overflow-wrap: anywhere; }
-  .vis { display: flex; align-items: center; gap: 6px; margin: var(--s-1) 0 0; font-size: var(--fs-sm); }
+  .vis { display: inline-flex; align-items: center; gap: 6px; min-height: var(--tap); font-size: var(--fs-sm); color: var(--ink); text-decoration: none; }
+  .vis:hover { text-decoration: underline; }
+  .vis:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
   .gear { display: grid; place-items: center; width: 48px; height: 48px; border: var(--rule); border-radius: 50%; color: var(--ink); }
   .gear:hover { background: color-mix(in oklab, var(--ink) 8%, transparent); }
   .gear:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
