@@ -19,11 +19,12 @@ const SERVED: Partial<Record<(typeof REVIEW_TAGS)[number], { menu: RegExp; attr?
   patisseries: { menu: /\b(patisseries?|cookies?|brownie|cakes?|cheesecake|muffins?|gateau|tartes?|croissant|cinnamon roll)\b/, attr: 'patisserie' },
   vegetal: { menu: /\b(vegetal|vegetarien(ne)?|vege|vegan)\b/ },
 };
-/** Étiquettes à proposer pour ce café : à boire et à manger, seulement ce que son menu ou ses attributs prouvent ; le reste, toujours. */
+/** Étiquettes à proposer pour ce café : à boire et à manger, seulement ce que son menu ou ses attributs prouvent, plus le lieu et le pratique. Rien de prouvé : aucune étiquette, on écrit directement. */
 export function tagsFor(cafe: { menu: CafeMenu | null; tags: string[] }): (typeof REVIEW_TAGS)[number][] {
   const text = (cafe.menu?.sections ?? []).flatMap((s) => [s.name, ...s.items.flatMap((i) => [i.name, i.note ?? ''])]).join(' | ')
     .normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().replace(/laits? vegeta(l|ux)/g, ''); // un lait végétal n'est pas un plat
-  return REVIEW_TAGS.filter((t) => { const s = SERVED[t]; return !s || s.menu.test(text) || (!!s.attr && cafe.tags.includes(s.attr)); });
+  const served = REVIEW_TAGS.filter((t) => { const s = SERVED[t]; return s && (s.menu.test(text) || (!!s.attr && cafe.tags.includes(s.attr))); });
+  return served.length ? REVIEW_TAGS.filter((t) => !SERVED[t] || served.includes(t)) : [];
 }
 export const REVIEW_MAX = 280;
 export const REPLY_MAX = 500;

@@ -7,9 +7,9 @@ const served = (items: string[], tags: string[] = []) => tagsFor({
 }).filter((t) => FOOD.includes(t));
 
 describe('pastilles d’avis : seulement ce que le café sert', () => {
-  it('sans menu ni attribut : rien à boire ni à manger, le lieu et le pratique restent', () => {
-    expect(served([])).toEqual([]);
-    expect(tagsFor({ menu: null, tags: [] })).toEqual(REVIEW_TAGS.filter((t) => !FOOD.includes(t)));
+  it('rien de connu : aucune pastille ; sinon le lieu et le pratique suivent', () => {
+    expect(tagsFor({ menu: null, tags: ['specialty', 'terrasse'] })).toEqual([]);
+    expect(tagsFor({ menu: null, tags: ['matcha'] })).toEqual(REVIEW_TAGS.filter((t) => t === 'matcha' || !FOOD.includes(t)));
   });
   it('le menu fait foi, accents et variantes compris', () => {
     expect(served(['Expresso', 'Hot Drip V60', 'Matcha Latte', 'Gâteau du jour', 'Quiche végé']).sort()).toEqual(['espresso', 'filtre', 'lunch', 'matcha', 'patisseries', 'vegetal']);
