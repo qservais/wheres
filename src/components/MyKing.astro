@@ -1,0 +1,38 @@
+---
+// « King du comptoir » au passeport : mes titres de la semaine, mes courses en cours et mes victoires. Rien n'est affiché qui n'ait eu lieu.
+import Icon from './Icon.astro';
+import type { myKing } from '../domain/king';
+import { badgeArtSrc } from '../lib/stickers';
+
+interface Props { king: Awaited<ReturnType<typeof myKing>>; lang: string }
+const { king, lang } = Astro.props;
+const days = (n: number) => `${n} jour${n > 1 ? 's' : ''}`;
+---
+<div class="mk" data-my-king>
+  <div class="top">
+    <img src={badgeArtSrc('king-du-comptoir')} alt="" width="72" height="72" loading="lazy" decoding="async" />
+    <p>{king.wins === 0 ? 'Aucune couronne pour l’instant. Reviens au moins deux jours au même café cette semaine pour en jouer une.' : <><strong>{king.wins} couronne{king.wins > 1 ? 's' : ''} gagnée{king.wins > 1 ? 's' : ''}</strong>{king.titles.length === 0 && ' Aucune en cours cette semaine.'}</>}</p>
+  </div>
+  {king.titles.length > 0 && <><h3>En titre cette semaine</h3><ul role="list">{king.titles.map((c) => <li><a href={`/${lang}/${c.path}`}>{c.name}</a><span>{days(c.points)}</span></li>)}</ul></>}
+  {king.races.length > 0 && (
+    <>
+      <h3>En course <span>Provisoire</span></h3>
+      <ul role="list">{king.races.map((r) => <li><a href={`/${lang}/${r.path}`}>{r.name}</a><span>{days(r.points)} · {r.late ? 'trop juste cette semaine' : r.need === 0 ? 'tu mènes' : `encore ${days(r.need)}`}</span></li>)}</ul>
+    </>
+  )}
+  <a class="go" href={`/${lang}/passport/planche/?filtre=a-gagner#couronnes`}>Voir les six couronnes<Icon name="arrow-right" size={20} /></a>
+</div>
+
+<style>
+  .mk { display: grid; gap: var(--s-3); }
+  .top { display: grid; grid-template-columns: 72px minmax(0, 1fr); align-items: center; gap: var(--s-3); }
+  .top img { width: 72px; height: 72px; }
+  p { margin: 0; font-size: var(--fs-sm); }
+  strong { display: block; font-size: var(--fs-base); }
+  h3 { display: flex; align-items: center; gap: var(--s-2); margin: 0; font: 700 var(--fs-sm)/1.2 var(--font-ui); }
+  h3 span { padding: 3px 10px; border: 1px dashed var(--ink); border-radius: 999px; font-size: var(--fs-xs); }
+  ul { list-style: none; margin: 0; padding: 0; border-top: var(--rule); }
+  li { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; column-gap: var(--s-3); min-height: 48px; border-bottom: var(--rule); font-size: var(--fs-sm); font-variant-numeric: tabular-nums; }
+  li a { display: inline-flex; align-items: center; min-height: var(--tap); font-weight: 700; color: var(--ink); }
+  .go { justify-self: start; display: inline-flex; align-items: center; gap: var(--s-2); min-height: var(--tap); font-weight: 700; font-size: var(--fs-sm); color: var(--ink); text-decoration: none; }
+</style>

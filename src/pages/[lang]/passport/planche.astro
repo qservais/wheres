@@ -30,7 +30,7 @@ const filtre = ({ obtenus: 'obtenus', 'a-gagner': 'a-gagner' } as const)[Astro.u
 const u = (p: string) => `/${lang}/${p}`;
 
 const FAMILY_LABEL: Record<BadgeFamily, string> = {
-  ville: 'Paliers de ville', quartier: 'Quartiers', theme: 'Envies', voyage: 'Voyage', habitudes: 'Habitudes', avis: 'Avis', bienvenue: 'Bienvenue', boutique: 'Boutique',
+  ville: 'Paliers de ville', quartier: 'Quartiers', theme: 'Envies', voyage: 'Voyage', habitudes: 'Habitudes', avis: 'Avis', bienvenue: 'Bienvenue', boutique: 'Boutique', couronne: 'Les couronnes du comptoir',
 };
 const live = (id: string) => info[id].family !== 'boutique' && !info[id].out && (!info[id].citySlug || pp.publishedCities.has(info[id].citySlug!));
 const toWin = Object.keys(info).filter((id) => !heldIds.has(id) && live(id) && (progress[id]?.target ?? 0) > 0)
@@ -87,7 +87,7 @@ const segs = [['tout', 'Tout', ''], ['obtenus', 'Obtenus', '?filtre=obtenus'], [
         <h2 id="win-t" class="sub-h">À gagner</h2>
         {groups.length === 0 && <p class="quiet">Tous les objectifs publics sont à toi.</p>}
         {groups.map((g) => (
-          <section class="fam" aria-label={FAMILY_LABEL[g.f]}>
+          <section class="fam" id={g.f === 'couronne' ? 'couronnes' : undefined} aria-label={FAMILY_LABEL[g.f]}>
             <h3 class="fam-t">{FAMILY_LABEL[g.f]} <span>{g.ids.length}</span></h3>
             <ul class="todo" role="list">
               {g.ids.map((id) => {
@@ -147,7 +147,7 @@ const segs = [['tout', 'Tout', ''], ['obtenus', 'Obtenus', '?filtre=obtenus'], [
         <a class="go" href={u('boutique/#stickers')}><Icon name="shopping-bag" size={20} />Voir la boutique</a>
       </section>
     )}
-    <p class="rule">Chaque café compte une fois. Le sticker Local Legend demande des visites confirmées sur place. Chaque sticker gagné rapporte {WOFFEE_RULES.badge} woffees.</p>
+    <p class="rule">Chaque café compte une fois. Le sticker Local Legend demande des visites confirmées sur place. Chaque sticker gagné rapporte {WOFFEE_RULES.badge} woffees{pp.king && ', sauf les couronnes du comptoir'}.</p>
   </div>
 </Base>
 

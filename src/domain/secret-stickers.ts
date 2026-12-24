@@ -4,6 +4,7 @@
 import { and, eq, gte, isNull, lt, sql } from 'drizzle-orm';
 import type { Db } from '../db/client';
 import { activityDays, cafes, favoriteAdds, reviews, secretStickers, userBadges, visits } from '../db/schema';
+import { CROWN_IDS } from '../lib/stickers';
 import { SCC, SECRET_STICKERS, type SecretId } from '../secret/scc/catalog';
 import { secretExplanation, secretLabel } from '../secret/scc/i18n';
 
@@ -100,7 +101,7 @@ export function secretEligibility(f: SecretFacts): Set<SecretId> {
   // Double escale : 2 cafés différents le même jour.
   if ([...groupBy(v, (x) => x.visitedOn).values()].some((g) => new Set(g.map((x) => x.cafeId)).size >= 2)) out.add(SCC.doubleEscale);
   // Jackpot ! : 2 stickers classiques attribués par le même événement (même instant d'attribution), hors stickers de départ.
-  const batches = groupBy(f.classicAwards.filter((a) => !JACKPOT_EXCLUDED.includes(a.badgeId.split(':')[0])), (a) => +a.awardedAt);
+  const batches = groupBy(f.classicAwards.filter((a) => ![...JACKPOT_EXCLUDED, ...CROWN_IDS].includes(a.badgeId.split(':')[0])), (a) => +a.awardedAt);
   if ([...batches.values()].some((g) => g.length >= 2)) out.add(SCC.jackpot);
   return out;
 }

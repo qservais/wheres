@@ -151,10 +151,13 @@ export const DISTRICT_ART: Record<string, string> = {
   'quartier:liege:belle-ile': '/brand/stickers/quartiers/belle-ile.svg',
   'quartier:liege:longdoz-mediacite': '/brand/stickers/quartiers/longdoz-mediacite.svg',
 };
+/** Collection « Les couronnes du comptoir » (règles : src/domain/king.ts). Dessins du kit, montrés tels quels : ni filtre, ni contour, ni inclinaison. */
+export const CROWN_IDS = ['king-du-comptoir', 'encore-moi', 'comme-a-la-maison', 'tournee-royale', 'intouchable', 'legende-locale'] as const;
+export type CrownId = (typeof CROWN_IDS)[number];
 /** Visuel d'un badge : sticker de la Library, sinon dessin de quartier ; undefined = rendu de repli (Sticker.astro). */
 export const badgeArtSrc = (badgeId: string): string | undefined => {
   const s = stickerForBadge(badgeId);
-  return s ? stickerSrc(s) : DISTRICT_ART[badgeId];
+  return s ? stickerSrc(s) : DISTRICT_ART[badgeId] ?? ((CROWN_IDS as readonly string[]).includes(badgeId) ? `/brand/stickers/couronnes/${badgeId}.svg` : undefined);
 };
 
 /**

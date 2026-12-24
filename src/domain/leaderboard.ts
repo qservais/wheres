@@ -85,11 +85,12 @@ export async function hasRanked(db: Db, n = 3): Promise<boolean> {
   return rows.length >= n;
 }
 
-/** 1er du mois civil en cours, minuit à Bruxelles (UTC+2 l'été, UTC+1 l'hiver : on garde celui qui tombe bien le 1er). */
+/** 1er du mois civil en cours, minuit à Bruxelles (UTC+2 l'été, UTC+1 l'hiver : on garde celui qui tombe bien ce jour-là). */
 export function monthStart(now = new Date()): Date {
-  const first = `${todayInBrussels(now).slice(0, 7)}-01`;
-  return [2, 1].map((h) => new Date(`${first}T00:00:00+0${h}:00`)).find((d) => todayInBrussels(d) === first)!;
+  return brusselsMidnight(`${todayInBrussels(now).slice(0, 7)}-01`);
 }
+/** Minuit à Bruxelles d'un jour civil. */
+export const brusselsMidnight = (day: string) => [2, 1].map((h) => new Date(`${day}T00:00:00+0${h}:00`)).find((d) => todayInBrussels(d) === day)!;
 
 /** Allowlist publique. `linked` : profil public, seule condition pour un lien vers /membres/. */
 export interface LeaderRow { rank: number; handle: string; cafes: number; woffees: number; linked: boolean }

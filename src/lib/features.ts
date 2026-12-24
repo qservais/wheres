@@ -2,3 +2,9 @@
 export const SCANNER: boolean = false;
 /** Guide de première ouverture de l'app. `false` l'éteint partout ; l'étape, les autorisations et les alertes de chacun restent comme elles sont. */
 export const GUIDE: boolean = true;
+/**
+ * « King du comptoir » (src/domain/king.ts) : lundi de la première semaine de compétition (AAAA-MM-JJ). Vide = éteint partout, rien n'est calculé ni affiché.
+ * Pour l'activer : remplacer '' par un lundi à venir, après `npm run db:migrate:prod`. Essai local : PUBLIC_KING_FROM=2026-12-21 npm run dev.
+ */
+export const KING_FROM: string = import.meta.env?.PUBLIC_KING_FROM ?? '';
+export const kingOn = (today: string): boolean => KING_FROM !== '' && today >= KING_FROM;

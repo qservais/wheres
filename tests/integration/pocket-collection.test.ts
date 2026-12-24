@@ -4,7 +4,7 @@ import { addVisit } from '../../src/domain/collection';
 import { evaluateBadges } from '../../src/domain/badges';
 import { GET } from '../../src/pages/api/stickers.json';
 import { pocketCollection } from '../../src/lib/sticker-collection';
-import { badgeArtSrc, BADGE_STICKERS, DISTRICT_ART, PARTNER_STICKERS, stickerPng, STICKERS, stickerSrc } from '../../src/lib/stickers';
+import { badgeArtSrc, BADGE_STICKERS, CROWN_IDS, DISTRICT_ART, PARTNER_STICKERS, stickerPng, STICKERS, stickerSrc } from '../../src/lib/stickers';
 import { apiCtx, seedUser, seedWorld } from '../helpers/fixtures';
 
 const PNG = Object.keys(import.meta.glob('/public/brand/stickers/png/**/*.png')).map((p) => p.replace('/public', ''));
@@ -37,7 +37,7 @@ describe('collection pour l’iPhone', () => {
     for (const [id, f] of [['carnet-complet:liege', 'ville'], ['coffee-traveller', 'voyage'], ['tour-liege', 'voyage'], ['one-more', 'avis']]) expect(next(id, f)?.cafe).toBe(false);
   });
   it('chaque dessin du registre a son PNG (node scripts/brand-png.mjs)', () => {
-    const all = [...STICKERS.map(stickerSrc), ...PARTNER_STICKERS.map(stickerSrc), ...Object.values(DISTRICT_ART), ...Object.keys(BADGE_STICKERS).map((id) => badgeArtSrc(id)!)];
+    const all = [...STICKERS.map(stickerSrc), ...PARTNER_STICKERS.map(stickerSrc), ...Object.values(DISTRICT_ART), ...[...Object.keys(BADGE_STICKERS), ...CROWN_IDS].map((id) => badgeArtSrc(id)!)];
     expect(all.map(stickerPng).filter((p) => !PNG.includes(p))).toEqual([]);
   });
 });

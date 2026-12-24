@@ -1,5 +1,5 @@
 // Labels traduits des 48 stickers publics (kit V7, public/catalogue.json). FR = nom d'origine du kit ; l'affichage FR existant garde STICKERS[].name.
-import type { StickerId } from './stickers';
+import type { CrownId, StickerId } from './stickers';
 
 export const STICKER_LABELS: Record<StickerId, Record<'fr' | 'nl' | 'en' | 'es', string>> = {
   "first-sip": {"fr": "Première gorgée", "nl": "Eerste slok", "en": "First Sip", "es": "Primer sorbo"},
@@ -50,4 +50,45 @@ export const STICKER_LABELS: Record<StickerId, Record<'fr' | 'nl' | 'en' | 'es',
   "specialite": {"fr": "Café de spécialité", "nl": "Specialty coffee", "en": "Specialty Coffee", "es": "Café de especialidad"},
   "pour-over": {"fr": "Pour Over", "nl": "Pour Over", "en": "Pour Over", "es": "Café de filtro manual"},
   "bonjour-cafe": {"fr": "Bonjour café", "nl": "Goedemorgen koffie", "en": "Hello Coffee", "es": "Hola café"},
+};
+
+/** « Les couronnes du comptoir » : titres et descriptions de l'interface. Le dessin, lui, n'est jamais traduit. */
+type Text = { name: string; description: string };
+export const CROWN_LABELS: Record<CrownId, Record<'fr' | 'nl' | 'en' | 'es', Text>> = {
+  'king-du-comptoir': {
+    fr: { name: 'King du comptoir', description: 'Gagne ta première couronne.' },
+    nl: { name: 'Koning van de toog', description: 'Win je eerste kroon.' },
+    en: { name: 'King of the Counter', description: 'Win your first crown.' },
+    es: { name: 'Rey de la barra', description: 'Gana tu primera corona.' },
+  },
+  'encore-moi': {
+    fr: { name: 'Encore moi', description: 'Gagne deux semaines de suite à la même adresse.' },
+    nl: { name: 'Ik weer', description: 'Win twee weken na elkaar op hetzelfde adres.' },
+    en: { name: 'Me Again', description: 'Win two weeks in a row at the same address.' },
+    es: { name: 'Otra vez yo', description: 'Gana dos semanas seguidas en la misma dirección.' },
+  },
+  'comme-a-la-maison': {
+    fr: { name: 'Comme à la maison', description: 'Gagne quatre fois à la même adresse, même hors série.' },
+    nl: { name: 'Net als thuis', description: 'Win vier keer op hetzelfde adres, ook niet na elkaar.' },
+    en: { name: 'Right at Home', description: 'Win four times at the same address, in a row or not.' },
+    es: { name: 'Como en casa', description: 'Gana cuatro veces en la misma dirección, seguidas o no.' },
+  },
+  'tournee-royale': {
+    fr: { name: 'Tournée royale', description: 'Remporte la couronne à trois adresses différentes.' },
+    nl: { name: 'Koninklijk rondje', description: 'Win de kroon op drie verschillende adressen.' },
+    en: { name: 'Royal Round', description: 'Win the crown at three different addresses.' },
+    es: { name: 'Ronda real', description: 'Gana la corona en tres direcciones distintas.' },
+  },
+  intouchable: {
+    fr: { name: 'Intouchable', description: 'Gagne cinq semaines de suite à la même adresse.' },
+    nl: { name: 'Onaantastbaar', description: 'Win vijf weken na elkaar op hetzelfde adres.' },
+    en: { name: 'Untouchable', description: 'Win five weeks in a row at the same address.' },
+    es: { name: 'Intocable', description: 'Gana cinco semanas seguidas en la misma dirección.' },
+  },
+  'legende-locale': {
+    fr: { name: 'Légende locale', description: 'Cumule dix victoires, toutes adresses confondues.' },
+    nl: { name: 'Legende van de toog', description: 'Verzamel tien overwinningen, over alle adressen heen.' },
+    en: { name: 'Counter Legend', description: 'Collect ten wins across all addresses.' },
+    es: { name: 'Leyenda de la barra', description: 'Suma diez victorias entre todas las direcciones.' },
+  },
 };

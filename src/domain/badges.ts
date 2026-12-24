@@ -66,8 +66,8 @@ export const FIRST_STAMP_WOFFEES = WOFFEE_RULES.firstConfirmedVisit
   + FIRST_STAMP_BADGES.filter((id) => !BADGE_RULES.noWoffees.includes(id)).length * WOFFEE_RULES.badge;
 
 export type BadgeKind = keyof typeof BADGE_RULES.badges;
-/** `boutique` : stickers échangés contre des woffees (src/domain/shop.ts), jamais des badges. */
-export type BadgeFamily = 'ville' | 'quartier' | 'theme' | 'voyage' | 'bienvenue' | 'habitudes' | 'avis' | 'boutique';
+/** `boutique` : stickers échangés contre des woffees (src/domain/shop.ts), jamais des badges. `couronne` : King du comptoir (src/domain/king.ts), attribués à la clôture d'une semaine. */
+export type BadgeFamily = 'ville' | 'quartier' | 'theme' | 'voyage' | 'bienvenue' | 'habitudes' | 'avis' | 'boutique' | 'couronne';
 export const HIDDEN_GEMS_SLUG = 'hidden-gems';
 const FAMILY: Record<string, BadgeFamily> = {
   quartier: 'quartier', theme: 'theme',

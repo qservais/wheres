@@ -32,7 +32,7 @@ export function nextSticker(progress: Record<string, Progress>, info: Record<str
 }
 
 /** Ordre éditorial des familles pour « À portée de main » : la ville d'abord, puis le local, puis le reste. */
-export const REACH_FAMILY_ORDER: readonly BadgeInfo['family'][] = ['ville', 'quartier', 'theme', 'voyage', 'habitudes', 'avis', 'bienvenue'];
+export const REACH_FAMILY_ORDER: readonly BadgeInfo['family'][] = ['ville', 'quartier', 'theme', 'voyage', 'habitudes', 'avis', 'bienvenue', 'couronne'];
 
 /**
  * « À portée de main » : l'objectif public le plus proche, choix déterministe.
