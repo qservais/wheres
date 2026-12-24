@@ -369,6 +369,8 @@ const cafeHref = (v: { countrySlug: string; citySlug: string; cafeSlug: string }
   .vstamp img { display: block; width: 100%; height: auto; }
   .v-body { display: grid; gap: 2px; justify-items: start; min-width: 0; }
   .v-name { font: var(--display-weight) var(--fs-ml)/1.05 var(--font-display); text-transform: uppercase; text-decoration: none; color: var(--ink); min-height: 24px; overflow-wrap: anywhere; }
+  .v-name:not(.hit) { position: relative; }
+  .v-name:not(.hit)::after { content: ''; position: absolute; inset: -10px 0; } /* 44 px au doigt, sans espacer les lignes */
   .v-name:hover { text-decoration: underline; text-decoration-thickness: 2px; }
   .v-meta { font-size: var(--fs-sm); }
   .v-line { display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--s-2); }
