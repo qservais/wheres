@@ -12,7 +12,7 @@ export const STICKERS = [
   { id: "half-city", name: "La moitié de Liège", file: "stickers/04-half-city.svg", series: "A — Passeport & Liège", category: "milestone", integrationStatus: "city_half_candidate" },
   { id: "local-legend", name: "Local Legend", file: "stickers/05-local-legend.svg", series: "A — Passeport & Liège", category: "district", integrationStatus: "candidate" },
   { id: "city-complete-liege", name: "Liège 100 %", file: "stickers/06-city-complete-liege.svg", series: "A — Passeport & Liège", category: "milestone", integrationStatus: "city_complete_candidate" },
-  { id: "outremeuse", name: "Outremeuse", file: "stickers/07-outremeuse.svg", series: "A — Passeport & Liège", category: "district", integrationStatus: "district_candidate" },
+  { id: "outremeuse", name: "Outremeuse", file: "stickers/07-outremeuse.svg?v=2", series: "A — Passeport & Liège", category: "district", integrationStatus: "district_candidate" },
   { id: "hors-chateau", name: "Hors-Château", file: "stickers/08-hors-chateau.svg?v=2", series: "A — Passeport & Liège", category: "district", integrationStatus: "district_candidate" },
   { id: "centre-liege", name: "Centre · Liège", file: "stickers/09-centre-liege.svg?v=2", series: "A — Passeport & Liège", category: "district", integrationStatus: "district_candidate" },
   { id: "coffee-traveller", name: "Coffee Traveller", file: "stickers/10-coffee-traveller.svg", series: "A — Passeport & Liège", category: "travel", integrationStatus: "candidate" },
