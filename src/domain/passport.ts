@@ -5,7 +5,10 @@ import type { Db } from '../db/client';
 import { cities, collections, countries } from '../db/schema';
 import { evaluateBadges, listUserBadges, loadGuide, type BadgeEvaluation } from './badges';
 import { listVisits } from './collection';
+import { crownBadges, myKing } from './king';
+import { todayInBrussels } from './secret-stickers';
 import { myStickers } from './shop';
+import { kingOn } from '../lib/features';
 import { ownedSticker } from '../lib/stickers';
 import { reachHref, stickerName, withinReach } from '../lib/sticker-collection';
 
@@ -30,9 +33,11 @@ export async function loadPassport(db: Db, userId: string, { award = false } = {
   const guide = loadGuide(db);
   // L'évaluation peut attribuer un badge (`award`) : les badges détenus se lisent alors après elle. Tout le reste part en même temps.
   const evaluation = evaluateBadges(db, userId, new Date(), { award, guide });
-  const [{ progress, info, newly }, held, history, refCities, shopBought, [refs]] = await Promise.all([
+  const [{ progress, info, newly }, held, history, refCities, shopBought, [refs], king] = await Promise.all([
     evaluation, award ? evaluation.then(() => listUserBadges(db, userId)) : listUserBadges(db, userId), listVisits(db, userId), publishedRefCities(db), myStickers(db, userId), guide,
+    kingOn(todayInBrussels()) ? myKing(db, userId) : null,
   ]);
+  if (king) { const c = crownBadges(king.counts); Object.assign(progress, c.progress); Object.assign(info, c.info); }
 
   // Villes : villes publiées de la sélection + villes visitées hors sélection (souvenirs compris).
   type CityRow = { slug: string; name: string; countrySlug: string; country: string; cafes: Set<string>; dated: PassportVisit[]; unknown: boolean };
@@ -61,7 +66,7 @@ export async function loadPassport(db: Db, userId: string, { award = false } = {
   const mine = held.filter((b) => info[b.badgeId]).sort((a, b) => +new Date(b.awardedAt) - +new Date(a.awardedAt));
   const shopMine = shopBought.filter((b) => ownedSticker(b.stickerId)).reverse();
   return {
-    progress, info, newly, history, held, heldIds, mine, shopMine, shopBought, carnet, active,
+    king, progress, info, newly, history, held, heldIds, mine, shopMine, shopBought, carnet, active,
     publishedCities: new Set(refCities.map((c) => c.slug)),
     countryOf: new Map(carnet.map((c) => [c.slug, c.countrySlug])),
     cafeCount: new Set(history.map((v) => v.cafeId)).size,

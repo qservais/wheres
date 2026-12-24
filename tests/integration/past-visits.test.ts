@@ -60,7 +60,7 @@ describe('visites passées (souvenirs)', () => {
     expect(all.completedCities).toEqual(['liege']); // visa complet, sans Local Legend
   });
 
-  it('absents du classement et de la Couronne du comptoir', async () => {
+  it('absents du classement et de la Couronne des habitués', async () => {
     await updateProfile(db, 'u1', { handle: 'souvenirs', profilePublic: true, rankingOptIn: true });
     await addPastVisits(db, 'u1', [{ cafeId: 'k1', visitedOn: '2024-03' }, { cafeId: 'k2' }], NOW);
     expect(await leaderboard(db)).toEqual([]);

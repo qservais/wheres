@@ -74,12 +74,13 @@ const spec: Spec =
           ? { ...(VOYAGE[kind] ?? { shape: 'square', bg: 'var(--sticker-yellow)', fg: INK, picto: 'cup' }), title }
           : { ...OTHER[family], title };
 // Obtenu : légèrement de travers (± 6°), toujours le même angle pour le même badge.
-const angle = tilt ?? (held ? (seed % 13) - 6 : 0);
+const plain = family === 'couronne'; // dessins montrés tels quels
+const angle = tilt ?? (held && !plain ? (seed % 13) - 6 : 0);
 const art = forced ? stickerSrc(forced) : badgeArtSrc(id);
 ---
 {art ? (
   <img
-    class:list={['badge-stamp', 'kit-sticker', { earned: held }]} src={art} width={size} height={size}
+    class:list={['badge-stamp', 'kit-sticker', { earned: held, plain }]} src={art} width={size} height={size}
     alt={label ?? ''} loading="lazy" decoding="async" style={`--tilt:${angle}deg`}
     data-state={held ? 'obtenu' : 'à venir'} data-sticker-new={held && seenKey ? seenKey : undefined}
   />
@@ -110,7 +111,7 @@ const art = forced ? stickerSrc(forced) : badgeArtSrc(id);
   .kit-sticker { display: block; aspect-ratio: 1; height: auto; object-fit: contain; rotate: var(--tilt); }
   /* À débloquer : désaturé et atténué ; le nom et le statut sont écrits à côté. */
   /* À gagner : silhouette lisible, désaturée à 60 % (kit V7 : 50–70 % max). */
-  .kit-sticker:not(.earned) { filter: grayscale(.6); opacity: .85; }
+  .kit-sticker:not(.earned, .plain) { filter: grayscale(.6); opacity: .85; }
   /* Collage : il se pose, un coin se décolle, il se plaque, une pulsation. Coupé par prefers-reduced-motion (tokens.css). */
   :global(.stick) { transform-origin: 70% 75%; animation: stick 1.25s calc(.15s + var(--i, 0) * .12s) var(--ease-out) both; }
   @keyframes stick {

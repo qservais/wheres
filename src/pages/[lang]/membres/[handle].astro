@@ -8,6 +8,9 @@ import FriendAsk from '../../../components/FriendAsk.astro';
 import { getDb } from '../../../db/client';
 import { evaluateBadges } from '../../../domain/badges';
 import { listCities } from '../../../domain/cafes';
+import { crownBadges, crownCounts } from '../../../domain/king';
+import { todayInBrussels } from '../../../domain/secret-stickers';
+import { kingOn } from '../../../lib/features';
 import { crownsOf, publicProfile, rankOf } from '../../../domain/leaderboard';
 import { listBlocked, memberReviews } from '../../../domain/reviews';
 import { isPublishedLang } from '../../../lib/i18n';
@@ -25,6 +28,7 @@ const viewer = Astro.locals.user;
 const blocked = viewer ? (await listBlocked(db, viewer.id)).some((b) => b.id === p.userId) : false;
 const [rank, evaluation, reviews, cities, crowns] = await Promise.all([rankOf(db, p.userId), evaluateBadges(db, p.userId, new Date(), { award: false }), blocked ? [] : memberReviews(db, p.userId, 20), listCities(db), crownsOf(db, p.userId)]);
 const held = new Set(p.badges);
+if (kingOn(todayInBrussels())) Object.assign(evaluation.info, crownBadges(crownCounts([])).info); // noms des couronnes obtenues
 const confirmed = p.stamps.filter((s) => s.confirmed);
 const visas = cities
   .map((c) => ({ ...c, n: confirmed.filter((s) => s.citySlug === c.slug).length, done: p.citiesCompleted.includes(c.slug) }))
@@ -48,7 +52,7 @@ const month = (d: Date) => d.toLocaleDateString('fr-BE', { month: 'long', year: 
 
     {crowns.length > 0 && (
       <section class="wrap block" aria-labelledby="couronnes">
-        <h2 id="couronnes">Couronnes du comptoir</h2>
+        <h2 id="couronnes">Ses couronnes</h2>
         <ul class="crowns">
           {crowns.map((c) => (
             <li><a href={`/${lang}/${pays(c.citySlug)}/${c.citySlug}/${c.slug}/`}>

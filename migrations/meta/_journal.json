@@ -141,6 +141,13 @@
       "when": 1798139488860,
       "tag": "0019_eclaireurs",
       "breakpoints": true
+    },
+    {
+      "idx": 20,
+      "version": "6",
+      "when": 1798143545553,
+      "tag": "0020_couronnes",
+      "breakpoints": true
     }
   ]
 }

@@ -10,6 +10,9 @@ import StatusChip from '../../../components/StatusChip.astro';
 import { requireUser } from '../../../auth/guards';
 import { getDb } from '../../../db/client';
 import { evaluateBadges } from '../../../domain/badges';
+import { crownBadges, crownCounts } from '../../../domain/king';
+import { todayInBrussels } from '../../../domain/secret-stickers';
+import { kingOn } from '../../../lib/features';
 import { DRINKS } from '../../../domain/collection';
 import { plural } from '../../../domain/passport';
 import { loadYear } from '../../../domain/year';
@@ -24,6 +27,7 @@ const db = getDb(env);
 const y = await loadYear(db, user.id);
 // Noms et familles des stickers publics obtenus cette année, pour les dessiner. Les secrets n'ont ici qu'un nombre.
 const info = y.stickers.length ? (await evaluateBadges(db, user.id, new Date(), { award: false })).info : {};
+if (kingOn(todayInBrussels())) Object.assign(info, crownBadges(crownCounts([])).info);
 const stickers = y.stickers.filter((id) => info[id]);
 const stickerCount = stickers.length + y.secrets;
 const u = (p: string) => `/${lang}/${p}`;

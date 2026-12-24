@@ -16,6 +16,9 @@ import ContextBack from '../../../../components/ContextBack.astro';
 import FriendsHere from '../../../../components/FriendsHere.astro';
 import GooglePlaceBlock from '../../../../components/GooglePlaceBlock.astro';
 import PhotoCredit from '../../../../components/PhotoCredit.astro';
+import KingBoard from '../../../../components/KingBoard.astro';
+import { todayInBrussels } from '../../../../domain/secret-stickers';
+import { kingOn } from '../../../../lib/features';
 import Regulars from '../../../../components/Regulars.astro';
 import Reviews from '../../../../components/Reviews.astro';
 import { getDb } from '../../../../db/client';
@@ -172,6 +175,7 @@ const cited = edito ? specs.find((s) => { const k = s.toLocaleLowerCase('fr'); r
           </section>
         )}
 
+        {kingOn(todayInBrussels()) && cafe.status !== 'closed' && <KingBoard cafeId={cafe.id} lang={lang} />}
         <Regulars cafeId={cafe.id} />
 
         <Reviews cafeId={cafe.id} cafeName={cafe.name} next={path} menu={cafe.menu} attrs={cafe.tags} />

@@ -52,7 +52,7 @@ export async function visitTicket(db: Db, userId: string, cafeId: string, from: 
     r.reason === 'badge' ? `Sticker ${ev.info[r.ref] ? stickerName(ev.info[r.ref]) : 'obtenu'}`
     : r.reason === 'streak' ? `Série de ${r.ref.slice('streak:'.length)} semaines`
     : r.reason === 'quest' ? 'Quête de la semaine'
-    : r.reason === 'crown' ? 'Couronne du comptoir'
+    : r.reason === 'crown' ? 'Couronne des habitués'
     : r.reason === 'visit_upgrade' ? 'Présence confirmée sur place'
     : r.amount === R.firstConfirmedVisit ? 'Nouveau café confirmé sur place'
     : r.amount === R.repeatConfirmedVisit ? 'Retour confirmé sur place' : 'Visite notée';

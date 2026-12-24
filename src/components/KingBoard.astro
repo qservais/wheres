@@ -1,0 +1,68 @@
+---
+// « King du comptoir » sur la fiche café : le titre de la semaine (gagné la semaine d'avant), puis la course en cours, toujours dite provisoire.
+// Règles et confidentialité : src/domain/king.ts. À part de « Les habitués », dont la Couronne n'a pas de fin.
+import { env } from 'cloudflare:workers';
+import SectionLabel from './SectionLabel.astro';
+import { getDb } from '../db/client';
+import { cafeKing, KING_MIN_DAYS } from '../domain/king';
+import { badgeArtSrc } from '../lib/stickers';
+import { KING_FROM } from '../lib/features';
+
+interface Props { cafeId: string; lang: string }
+const { cafeId, lang } = Astro.props;
+const { title, pending, rows, me } = await cafeKing(getDb(env), cafeId, { from: KING_FROM, userId: Astro.locals.user?.id });
+const days = (n: number) => `${n} jour${n > 1 ? 's' : ''}`;
+---
+<section class="king wrap" aria-labelledby="king-t" data-king>
+  <SectionLabel id="king-t" class="unveil" text="King du comptoir" />
+  <div class="title">
+    <img src={badgeArtSrc('king-du-comptoir')} alt="" width="96" height="96" loading="lazy" decoding="async" />
+    <p>
+      <small>En titre cette semaine</small>
+      {title
+        ? <><strong>{title.mine ? 'Toi' : title.public ? <a href={`/${lang}/membres/${title.handle}/`}>{title.handle}</a> : title.handle ?? 'Un membre discret'}</strong><span>{days(title.points)} de visite la semaine dernière</span></>
+        : pending ? <><strong>Résultat ce matin</strong><span>La semaine dernière se compte encore.</span></>
+        : <><strong>Personne</strong><span>La couronne est à prendre.</span></>}
+    </p>
+  </div>
+  <div class="race">
+    <h3>La course de la semaine <span>Provisoire</span></h3>
+    {rows.length > 0 && (
+      <ol>
+        {rows.map((r) => <li><span class="n">{r.rank}</span>{r.public ? <a href={`/${lang}/membres/${r.handle}/`}>{r.handle}</a> : <span class="h">{r.handle}</span>}<span>{days(r.points)}</span></li>)}
+      </ol>
+    )}
+    {rows.length === 0 && <p>Personne n’est encore passé cette semaine.</p>}
+    {me && (
+      <p class="me">
+        <strong>Toi : {days(me.points)}.</strong>
+        {!me.listed
+          ? <>Pour jouer la couronne, <a href={`/${lang}/profil/parametres/#public`}>choisis d’apparaître au classement avec ton pseudo</a>.</>
+          : me.late ? 'C’est trop juste pour cette semaine, tout repart lundi.'
+          : me.need === 0 ? 'Tu mènes. Rien n’est joué avant dimanche soir.'
+          : `Encore ${days(me.need)} pour mener la course.`}
+      </p>
+    )}
+    <p class="rule">Un jour avec une visite confirmée sur place vaut un point, du lundi au dimanche. Il en faut {KING_MIN_DAYS} pour gagner. À égalité, le premier arrivé l’emporte.</p>
+  </div>
+</section>
+
+<style>
+  .king { margin-top: var(--s-7); display: grid; gap: var(--s-3); }
+  .title { display: grid; grid-template-columns: 96px minmax(0, 1fr); align-items: center; gap: var(--s-4); }
+  .title img { width: 96px; height: 96px; }
+  .title p { display: grid; gap: 2px; margin: 0; }
+  .title small, .title span { font-size: var(--fs-sm); }
+  .title strong { font: var(--display-weight) clamp(1.5rem, 1rem + 3vw, 2.25rem)/1 var(--font-display); text-transform: uppercase; overflow-wrap: anywhere; }
+  .title a { color: inherit; }
+  .race { display: grid; gap: var(--s-3); }
+  h3 { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-2); margin: 0; font: 700 var(--fs-md)/1.2 var(--font-ui); }
+  h3 span { padding: 3px 10px; border: 1px dashed var(--ink); border-radius: 999px; font-size: var(--fs-xs); }
+  ol { list-style: none; margin: 0; padding: 0; border-top: var(--rule); }
+  li { display: grid; grid-template-columns: 2rem 1fr auto; gap: var(--s-3); align-items: center; min-height: 48px; border-bottom: var(--rule); font-size: var(--fs-sm); font-variant-numeric: tabular-nums; }
+  li .n { font: var(--display-weight) var(--fs-ml)/1 var(--font-display); }
+  li a, li .h { font-weight: 700; }
+  .race p { margin: 0; font-size: var(--fs-sm); }
+  .me strong { margin-right: .35em; }
+  .race .rule { font-size: var(--fs-xs); color: var(--muted); }
+</style>

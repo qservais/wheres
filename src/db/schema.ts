@@ -337,6 +337,20 @@ export const userBadges = sqliteTable('user_badges', {
   awardedAt: ts('awarded_at').notNull(),
 }, (t) => [primaryKey({ columns: [t.userId, t.badgeId] })]);
 
+/** « King du comptoir » (src/domain/king.ts) : le vainqueur d'une semaine à une adresse. Une semaine sans vainqueur n'a pas de ligne. */
+export const counterCrowns = sqliteTable('counter_crowns', {
+  cafeId: text('cafe_id').notNull().references(() => cafes.id, { onDelete: 'cascade' }),
+  week: text('week').notNull(), // lundi, AAAA-MM-JJ
+  userId: text('user_id').notNull().references(() => user.id, { onDelete: 'cascade' }),
+  points: integer('points').notNull(),
+}, (t) => [primaryKey({ columns: [t.cafeId, t.week] }), index('counter_crowns_user').on(t.userId)]);
+
+/** Semaines closes : jamais recalculées. */
+export const crownWeeks = sqliteTable('crown_weeks', {
+  week: text('week').primaryKey(),
+  closedAt: ts('closed_at').notNull(),
+});
+
 // ── Propriétaires ────────────────────────────────────────────────────────────
 
 export const businessClaims = sqliteTable('business_claims', {

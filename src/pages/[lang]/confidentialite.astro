@@ -1,5 +1,6 @@
 ---
-import { SCANNER } from '../../lib/features';
+import { todayInBrussels } from '../../domain/secret-stickers';
+import { kingOn, SCANNER } from '../../lib/features';
 import Legal from '../../layouts/Legal.astro';
 import { isPublishedLang } from '../../lib/i18n';
 
@@ -26,6 +27,7 @@ if (!isPublishedLang(lang)) return new Response(null, { status: 404 });
       <tr><td>Pseudo, choix du profil public, choix de participer au classement, woffees (les points de la maison), avis et leurs signalements, liste des membres que tu as bloqués</td><td>Profil public, classement, boutique d'offres, avis sur les cafés</td><td>Exécution du service demandé (6.1.b)</td></tr>
       <tr><td>Amis : demandes envoyées (le pseudo saisi et la date) et reçues, amitiés acceptées, choix de cacher tes passages à tes amis</td><td>Jouer à plusieurs : savoir dans quels cafés tes amis ont un tampon et te mesurer à eux sur le mois</td><td>Exécution du service demandé (6.1.b)</td></tr>
       <tr><td>Historique de la liste « À visiter » (café et date du premier ajout, gardés même après un retrait), heure de confirmation d'une visite sur place, jours où tu as ouvert une page connecté (la date seule : ni page consultée, ni adresse IP, ni appareil), stickers secrets obtenus</td><td>Attribuer les stickers secrets de ton passeport. Ces données ne sont visibles que par toi</td><td>Exécution du service demandé (6.1.b)</td></tr>
+      {kingOn(todayInBrussels()) && <tr><td>« King du comptoir » : tes jours de visite confirmée par café et par semaine, tes couronnes gagnées (café, semaine, nombre de jours)</td><td>Désigner le King de la semaine dans chaque café et attribuer les stickers de couronne. Ton pseudo et ton nombre de jours ne s'affichent que si ton profil est public ou si tu participes au classement ; jamais tes dates ni tes heures de passage</td><td>Exécution du service demandé (6.1.b)</td></tr>}
       <tr><td>Ton adresse e-mail, ton choix de recevoir le récap du mois, la date du dernier envoi</td><td>T'envoyer, le 1er du mois, un e-mail qui résume tes cafés du mois, tes stickers gagnés et ton prochain objectif. Désactivé par défaut ; sans visite, tu reçois un seul rappel, puis plus rien avant ta prochaine visite</td><td>Consentement (6.1.a), donné dans Moi, Paramètres, et retirable à tout moment : au même endroit, ou en un clic par le lien de désinscription présent dans chaque e-mail</td></tr>
       <tr><td>Cookie de session, adresse IP et navigateur liés à la session, journal des modifications de fiches</td><td>Sécurité, prévention des abus, traçabilité des modifications</td><td>Intérêt légitime (6.1.f)</td></tr>
     </tbody>

@@ -66,7 +66,7 @@
   .sd-art { display: grid; place-items: center; min-height: 220px; margin-bottom: var(--s-3); }
   /* Le dessin tel qu'il est imprimé : mat, immobile. */
   .sd-art > * { display: block; width: 220px; max-width: 100%; height: auto; }
-  .sd:not(.held) .sd-art > img { opacity: .55; }
+  .sd:not(.held) .sd-art > img:not(.plain) { opacity: .55; }
   .sd-t { margin: 0; font: var(--display-weight) var(--fs-lg)/1.05 var(--font-display); letter-spacing: var(--display-tracking); text-transform: uppercase; }
   .sd-state { display: inline-flex; align-items: center; gap: 6px; margin: var(--s-2) 0 0; font-size: var(--fs-sm); font-weight: 700; color: var(--muted); }
   .sd.held .sd-state { justify-self: start; padding: 2px 6px; background: var(--miel); color: var(--ink); }
