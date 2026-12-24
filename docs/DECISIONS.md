@@ -1,0 +1,41 @@
+# Décisions de Quentin
+
+Les plus récentes d'abord. Une ligne par décision importante. Une décision remplacée reste, avec le renvoi. En cas de conflit, la plus récente l'emporte.
+
+| Date | Décision | Pourquoi | Portée |
+|---|---|---|---|
+| 24/12/2026 | **Autonomie maximale** de Claude et ChatGPT pour le courant, le réversible et le gratuit. Liste des sujets qui demandent son accord : `AGENTS.md` | ne plus servir d'intermédiaire | tout le projet |
+| 24/12/2026 | **GitHub est la source commune** de coordination. ChatGPT propose, audite et dessine ; Claude développe et publie | éviter doublons et contradictions | tout le projet |
+| 24/12/2026 | **Gestion en discutant** plutôt qu'un back-office. La base de production est la seule source de vérité. Architecture prête pour MCP, non développé | gérer depuis l'iPhone, sans redéployer | données |
+| 24/12/2026 | Opérations simples directes ; opérations sensibles sur les données avec confirmation, historique et annulation | rapidité sans risque | données |
+| 24/12/2026 | Typographie harmonisée, sans nombre d'or appliqué partout ; captures avant publication | garder la personnalité | PR 89, non publiée |
+| 24/12/2026 | « King du comptoir » ; la récompense est une couronne, la rubrique s'appelle « Mes couronnes ». Acquis et identifiants inchangés. Pas de lancement sans validation de la mécanique complète | valider avant d'activer | PR 85, non publiée |
+| 24/12/2026 | Une proposition de membre n'est publiée que sur sa décision | maîtrise éditoriale | Éclaireurs |
+| 24/12/2026 | Fusionner sur `main` vaut mise en ligne du site | ne pas valider deux fois | site, pas les stores |
+| 24/12/2026 | Le Carré et Centre sont deux quartiers. Jamais de classement « au plus proche ». L'identifiant `centre-carre` reste au Carré | exactitude | Liège |
+| 24/12/2026 | Scanner éteint, conservé | pas utile pour l'instant | site et app |
+| 24/12/2026 | Pas d'AM/PM en français | respect de la langue | toutes les saisies |
+| 24/12/2026 | Icône de l'app : le grain cobalt sur fond miel | lisibilité | app |
+| 24/12/2026 | Images toujours compressées, qualité préservée | beau et rapide | photos |
+| 24/12/2026 | Pas de spam de notifications | respect du membre | app |
+| 24/12/2026 | Grain flottant et transformation de la barre : non négociables | identité | navigation |
+| 24/12/2026 | Pastilles rondes, rien de présélectionné, ouvertures animées | confort | interface |
+| 23/12/2026 | Aucune soumission à Apple sans son accord ; il teste lui-même avant | première publication | stores |
+| 23/12/2026 | Il déclare avoir les droits sur les photos des cafés et fera son propre shooting | droits | photos |
+| 23/12/2026 | Dépôt public | choix assumé | GitHub |
+| 23/12/2026 | Un widget ou une alerte ne montre jamais un café fermé | utilité | app |
+| 22/12/2026 | L'app est une coque qui charge le site | une nouveauté web arrive dans l'app sans republier | app |
+| 21/12/2026 | Chaque adresse d'une marque est un café distinct ; regroupement visuel seulement | ne pas faire baisser les compteurs | passeport, scores |
+| 20/12/2026 | Charte riso : Crema, Cobalt, Tomate, Miel ; Bowlby One et Inter | identité | tout |
+
+## Remplacées
+
+| Ancienne décision | Remplacée par |
+|---|---|
+| 20/12/2026 : aucune interface d'administration | page Gestion pour les propositions, puis gestion en discutant (24/12/2026) |
+| 20/12/2026 : première charte, vert forêt, crème, orange et Fraunces | charte riso (20/12/2026) |
+| Avant le 24/12/2026 : accord demandé à chaque mise en ligne | fusionner vaut mise en ligne, puis autonomie (24/12/2026) |
+| Avant le 24/12/2026 : les fichiers `data/liege` alimentent la production | base de production seule source de vérité |
+| 23/12/2026 : builds iPhone envoyés par GitHub à chaque fusion | envoi depuis le Mac, GitHub en secours (24/12/2026) |
+
+**Ajouter une décision** : seulement ce que Quentin a dit, avec sa date, dans la PR qui l'applique. Une interprétation d'agent n'est pas une décision.
