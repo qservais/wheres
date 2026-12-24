@@ -5,7 +5,14 @@ import Security
 /// (droit keychain-access-groups) : rien à déclarer chez Apple, contrairement à un « App Group ».
 struct StickerBook: Codable {
     struct Sticker: Codable, Equatable { let name: String; let art: String }
-    struct Next: Codable, Equatable { let name: String; let left: Int }
+    struct Next: Codable, Equatable {
+        let name: String
+        let left: Int
+        /// L'objectif se compte en cafés (pas en villes ni en avis). Absent d'une collection écrite avant cette version : on ne promet rien.
+        var cafe: Bool?
+        var oneCafeLeft: Bool { cafe == true && left == 1 }
+        var line: String { oneCafeLeft ? "Plus qu’un café pour « \(name) »" : "Encore \(left) pour « \(name) »" }
+    }
 
     var total = 0
     var next: Next?
@@ -19,7 +26,9 @@ struct StickerBook: Codable {
     static func load() -> StickerBook? {
         var found: CFTypeRef?
         guard SecItemCopyMatching(item.merging([kSecReturnData: true]) { $1 } as CFDictionary, &found) == errSecSuccess, let data = found as? Data else { return nil }
-        return try? JSONDecoder().decode(StickerBook.self, from: data)
+        let book = try? JSONDecoder().decode(StickerBook.self, from: data)
+        if book?.total == 0 { try? FileManager.default.removeItem(at: Sticker.folder()) } // déconnecté : les dessins du compte partent aussi
+        return book
     }
 
     /// Faux si le contenu est illisible ou si le trousseau refuse.
@@ -34,10 +43,14 @@ struct StickerBook: Codable {
 extension StickerBook.Sticker {
     var url: URL? { art.hasPrefix("/brand/") ? URL(string: "https://wheres.coffee" + art) : nil }
 
+    fileprivate static func folder() throws -> URL {
+        try FileManager.default.url(for: .cachesDirectory, in: .userDomainMask, appropriateFor: nil, create: true).appendingPathComponent("stickers")
+    }
+
     /// Le dessin, téléchargé une fois puis gardé : un nouveau sticker du site n'exige pas de mise à jour de l'app.
     func file() async throws -> URL {
         guard let url else { throw URLError(.badURL) }
-        let folder = try FileManager.default.url(for: .cachesDirectory, in: .userDomainMask, appropriateFor: nil, create: true).appendingPathComponent("stickers")
+        let folder = try Self.folder()
         let file = folder.appendingPathComponent(art.replacingOccurrences(of: "/", with: "_"))
         if FileManager.default.fileExists(atPath: file.path) { return file }
         let (data, response) = try await URLSession.shared.data(from: url)

@@ -25,7 +25,7 @@ struct Cafe: Decodable {
     func meters(from here: CLLocation) -> Double { here.distance(from: CLLocation(latitude: lat, longitude: lon)) }
 
     // shortcut: tous les cafés sont à l'heure de Bruxelles ; un fuseau par ville le jour où le guide sort de cette zone.
-    private static let calendar = { var c = Calendar(identifier: .gregorian); c.timeZone = TimeZone(identifier: "Europe/Brussels")!; return c }()
+    static let calendar = { var c = Calendar(identifier: .gregorian); c.timeZone = TimeZone(identifier: "Europe/Brussels")!; return c }()
 
     /// Ouvert à cet instant d'après nos horaires relevés. Horaires inconnus = faux : on n'envoie personne au hasard.
     func isOpen(at date: Date) -> Bool {
@@ -74,6 +74,8 @@ enum Cafes {
     /// iOS surveille 20 zones au plus par app et prévient en quelques minutes : 200 m laissent le temps au piéton. À 400 m d'écart, deux zones
     /// ne se chevauchent pas : jamais deux notifications au même endroit. `hush` : après l'une d'elles, tout le voisinage se tait.
     static let zoneRadius = 200.0, zoneGap = 400.0, zoneMax = 20, hush = 1000.0
+    /// Le widget se tait au-delà : hors des villes du guide, « pas loin » serait faux.
+    static let reach = 10_000.0
 
     /// Les cafés à surveiller : jamais visités, ouverts dans la journée, loin de ceux qui ont sonné ; d'abord ceux qui complètent un sticker, puis les plus proches.
     static func watchList(_ cafes: [Cafe], around here: CLLocation, hints: [String: Hint], rang: Set<String>, now: Date) -> [Cafe] {

@@ -1,6 +1,16 @@
 {
-  "images" : [
-    { "filename" : "mascotte.png", "idiom" : "universal" }
+  "images": [
+    {
+      "filename": "mascotte.png",
+      "idiom": "universal",
+      "scale": "3x"
+    }
   ],
-  "info" : { "author" : "xcode", "version" : 1 }
+  "info": {
+    "author": "xcode",
+    "version": 1
+  },
+  "properties": {
+    "template-rendering-intent": "template"
+  }
 }

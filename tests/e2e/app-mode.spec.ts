@@ -446,3 +446,29 @@ test('Paramètres : le diagnostic montre ce que l’iPhone surveille, et l’ess
   await page.locator('[data-nearby-row]').screenshot({ path: 'test-results/diag.png' });
   await ctx.close();
 });
+
+test('Coffee Tour (iPhone) : commencé d’un geste, repris après rechargement, arrêté d’un geste', async ({ page, context, baseURL }) => {
+  const cookie = process.env.YEAR_EMPTY_COOKIE; // aucun passage : le tour n'est pas déjà fini
+  test.skip(!cookie, 'compte local absent');
+  await context.addCookies([{ name: '__Secure-better-auth.session_token', value: cookie!, domain: new URL(baseURL!).hostname, path: '/', secure: true, httpOnly: true, sameSite: 'Lax' }]);
+  const calls: [string, any][] = [];
+  await page.exposeFunction('__tour', (name: string, arg: any) => { calls.push([name, arg]); });
+  await page.addInitScript(() => {
+    const rec = (name: string) => async (arg?: unknown) => { await (window as any).__tour(name, arg); return { on: true }; };
+    (window as any).Capacitor = { Plugins: { Tour: { start: rec('start'), update: rec('update'), end: rec('end') } } };
+  });
+  await page.goto('/fr/belgique/liege/quartier/centre-carre/');
+  const n = await page.locator('.list > li').count();
+  await page.getByRole('button', { name: 'Commencer ce tour' }).click();
+  await expect(page.getByRole('button', { name: 'Arrêter le tour' })).toBeVisible();
+  await expect(page.locator('[data-coffee-tour] p')).toContainText('écran verrouillé');
+  const start = calls.find(([name]) => name === 'start')![1];
+  expect(start).toMatchObject({ path: '/fr/belgique/liege/quartier/centre-carre/', seen: [] });
+  expect(start.ids).toHaveLength(n);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
+  await page.reload();
+  await expect.poll(() => calls.at(-1)![0]).toBe('update');
+  await page.getByRole('button', { name: 'Arrêter le tour' }).click();
+  await expect(page.getByRole('button', { name: 'Commencer ce tour' })).toBeVisible();
+  expect(calls.at(-1)![0]).toBe('end');
+});

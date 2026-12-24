@@ -1,0 +1,72 @@
+// Coffee Tour lancé sur l'iPhone (TourPlugin.swift) : une activité en direct, de « Commencer ce tour » à la fin du tour.
+// La session vit sur l'appareil, liée au compte. La progression vient toujours du serveur ; le prochain café se choisit côté iPhone, avec les horaires.
+import type { Plugin } from './native';
+import { mount } from './screen';
+
+const KEY = 'wc:app:tour';
+const LIFE = 8 * 36e5; // iOS arrête de lui-même une activité en direct au bout de 8 heures
+const PAUSE = 6e4; // d'un écran à l'autre, une relecture par minute suffit ; une visite acceptée passe toujours
+interface Tour { me: string; path: string; ids: string[]; at: number }
+
+export function bindTour(tour: Plugin, whoami: () => string) {
+  let busy = false, again = false, last = 0;
+  const current = (): Tour | null => JSON.parse(localStorage.getItem(KEY) ?? 'null');
+  const store = (t: Tour | null) => {
+    if (t) localStorage.setItem(KEY, JSON.stringify(t)); else localStorage.removeItem(KEY);
+    document.dispatchEvent(new Event('wc:tour'));
+  };
+  const stop = async () => { store(null); try { await tour.end(); } catch { /* déjà finie */ } };
+  /** Les cafés du tour déjà dans mon passeport. Échoue hors ligne, ou si le serveur ne me reconnaît plus : on ne montre pas « 0 café » à tort. */
+  const seenOf = async (ids: string[]): Promise<string[]> => {
+    const res = await fetch('/api/proximite.json');
+    const { cafes } = await res.json() as { cafes: Record<string, { seen?: boolean }> };
+    if (!ids.some((id) => id in cafes)) throw new Error('Passeport illisible');
+    return ids.filter((id) => cafes[id]?.seen);
+  };
+
+  const refresh = async (force = false) => {
+    const t = current();
+    if (!t) return;
+    if (t.me !== whoami() || Date.now() - t.at >= LIFE) return stop();
+    if (busy) { again ||= force; return; }
+    if (!force && Date.now() - last < PAUSE) return;
+    busy = true;
+    last = Date.now();
+    try {
+      const seen = await seenOf(t.ids);
+      if (current()?.at === t.at) { // sinon : arrêté ou remplacé pendant la lecture
+        if (seen.length === t.ids.length) store(null); // l'iPhone montre « Tour terminé », puis retire l'activité
+        await tour.update({ ids: t.ids, seen, until: t.at + LIFE });
+      }
+    } catch { last = 0; /* hors ligne : l'activité garde son dernier état, on réessaie à l'écran suivant */ }
+    busy = false;
+    if (again) { again = false; await refresh(true); }
+  };
+
+  if (!current()) tour.end().catch(() => {}); // une activité sans session (stockage effacé, app tuée au mauvais moment) ne reste pas
+  mount('main', () => { refresh(); });
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') refresh(); });
+  document.addEventListener('wc:visit', () => { refresh(true); });
+
+  mount('[data-coffee-tour]', (box, gone) => {
+    const btn = box.querySelector('button')!, msg = box.querySelector('p')!;
+    const { path = '', label = '', ids = '' } = box.dataset;
+    const show = () => { btn.textContent = current()?.path === path ? 'Arrêter le tour' : 'Commencer ce tour'; };
+    btn.addEventListener('click', async () => {
+      btn.disabled = true;
+      msg.textContent = '';
+      if (current()?.path === path) await stop();
+      else try {
+        const t: Tour = { me: whoami(), path, ids: ids.split(' '), at: Date.now() };
+        const { on } = await tour.start({ label, path, ids: t.ids, seen: await seenOf(t.ids), until: t.at + LIFE });
+        if (on) store(t);
+        msg.textContent = on ? 'C’est parti : ton tour s’affiche sur l’écran verrouillé.'
+          : 'Impossible de l’afficher : autorise les activités en direct dans Réglages, Where’s Coffee?, puis réessaie.';
+      } catch { msg.textContent = 'Le tour n’a pas pu commencer. Vérifie ta connexion, puis réessaie.'; }
+      btn.disabled = false;
+    });
+    document.addEventListener('wc:tour', show, { signal: gone }); // le tour se finit aussi depuis un autre écran
+    show();
+    box.hidden = false;
+  });
+}

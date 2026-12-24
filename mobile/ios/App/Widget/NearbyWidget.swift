@@ -7,6 +7,7 @@ struct CafeWidgets: WidgetBundle {
     var body: some Widget {
         NearbyWidget()
         StickersWidget()
+        if #available(iOS 16.2, *) { TourActivity() }
     }
 }
 
@@ -16,7 +17,7 @@ struct NearbyWidget: Widget {
             NearbyView(entry: entry)
                 .paperBackground()
                 // Même chemin qu'un lien universel : App.swift (onOpenURL), puis appUrlOpen côté web.
-                .widgetURL(entry.spot?.url ?? URL(string: "https://wheres.coffee/fr/carte/")!)
+                .widgetURL(entry.spot?.url ?? URL(string: "https://wheres.coffee/fr/explore/")!)
         }
         .configurationDisplayName("Un café près d’ici")
         .description("Le café ouvert le plus proche de toi, et l’envie de t’y arrêter.")
@@ -27,15 +28,20 @@ struct NearbyWidget: Widget {
 extension View {
     @ViewBuilder func paperBackground() -> some View {
         if #available(iOS 17.0, *) {
-            containerBackground(Charte.crema, for: .widget)
+            containerBackground(for: .widget) { Papier() }
         } else {
-            padding().frame(maxWidth: .infinity, maxHeight: .infinity).background(Charte.crema)
+            padding().frame(maxWidth: .infinity, maxHeight: .infinity).background { Papier() }
         }
     }
 }
 
+private struct Papier: View {
+    @Environment(\.colorScheme) private var scheme
+    var body: some View { Charte.papier(scheme) }
+}
+
 struct NearbyProvider: TimelineProvider {
-    static let exemple = NearbyEntry(spot: .init(name: "Le café du coin", address: "À deux rues d’ici", meters: 120, url: URL(string: "https://wheres.coffee/fr/carte/")!))
+    static let exemple = NearbyEntry(spot: .init(name: "Le café du coin", address: "À deux rues d’ici", meters: 120, url: URL(string: "https://wheres.coffee/fr/carte/")!), message: .pasLoin)
 
     func placeholder(in context: Context) -> NearbyEntry { Self.exemple }
 
@@ -52,8 +58,9 @@ struct NearbyProvider: TimelineProvider {
     /// Maintenant, puis chaque changement des 12 prochaines heures : si iOS tarde à rafraîchir, un café qui ferme disparaît quand même à l'heure.
     private static func read() async -> [NearbyEntry] {
         let location = await MainActor.run { OneShotLocation() }
-        guard await location.allowed(ask: false) else { return [NearbyEntry(empty: .location)] }
-        guard let here = await location.current(), let cafes = try? await Cafes.load() else { return [NearbyEntry(empty: .unknown)] }
-        return NearbyEntry.timeline(cafes, around: here, from: Date())
+        // Une position de plus d'une heure ne dit plus ce qui est proche.
+        guard await location.allowed(ask: false), let here = await location.current(), here.timestamp.timeIntervalSinceNow > -3600,
+              let cafes = try? await Cafes.load() else { return [NearbyEntry()] }
+        return NearbyEntry.timeline(cafes, around: here, next: StickerBook.load()?.next, from: Date())
     }
 }

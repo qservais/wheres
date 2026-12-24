@@ -10,7 +10,7 @@ struct StickersWidget: Widget {
         }
         .configurationDisplayName("Mes stickers")
         .description("Tes derniers stickers, ton total et le prochain à gagner.")
-        .supportedFamilies([.systemSmall, .systemMedium])
+        .supportedFamilies([.systemSmall, .systemMedium, .accessoryRectangular])
     }
 }
 
