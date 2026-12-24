@@ -24,7 +24,7 @@ NATIVE FEATURES
 - Home screen quick actions: Je suis sur place, Passeport, Carte.
 - Optional local reminders (weekend, daily coffee line), off by default, in Moi > Paramètres. No push.
 - "Arrête-toi pour un café" (same screen, off by default): local notification within 200 m of a listed café the member has not visited yet; the same café never notifies twice in a week. iOS monitors the regions (UNLocationNotificationTrigger, "While Using"); no background location mode.
-- Live Activity: progress of a neighbourhood "Coffee Tour", only after the member taps "Commencer ce tour" on a neighbourhood page; no push.
+- Live Activity: progress of a neighbourhood "Coffee Tour", only after the member taps "Commencer" on a neighbourhood page; no push.
 - Widget (home and lock screen): nearest café open right now, computed on the device; a tap opens it.
 - "Mes stickers" widget and iMessage stickers: only the stickers the member earned.
 - Offline screen with retry, share sheet.
@@ -44,7 +44,7 @@ Members can post short text reviews (280 characters, no photos), only after a vi
 FRIENDS
 Optional and mutual: a request goes to an exact username or from a public profile, and must be accepted. No member search, no messaging. Friends see the cafés where the other has a confirmed stamp (week only, never day, time or live position) and a monthly ranking.
 
-No ads and no cross-app tracking. Analytics (Google Analytics, in the web content) loads only after an explicit opt-in. No non-exempt encryption.
+No ads or tracking. Google Analytics only after opt-in. No non-exempt encryption.
 ```
 
 Coordonnées de contact demandées par le même écran : ton nom, ton téléphone, `contact@wheres.coffee`.

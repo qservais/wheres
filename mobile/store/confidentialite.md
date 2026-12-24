@@ -29,7 +29,7 @@ L'app charge le site dans une webview. Apple demande de déclarer ce qui est col
 | Réglages du rappel du week-end et de la pause café du jour | Restent sur l'appareil (`localStorage`) | Non | `src/scripts/native.ts` (`wc:app:weekend-reminder`, `wc:app:daily`) |
 | Cookie `wc_like` (« j'aime » sans compte) | Identifiant aléatoire, le serveur n'en garde qu'un hachage | Non | `src/lib/voter.ts` |
 
-Traceurs tiers : Google Analytics 4 par Tag Manager, seulement après « Accepter » (`src/scripts/analytics.ts`, `docs/mesure-audience.md`). **À déclarer chez Apple et Google avant la prochaine soumission** : interactions avec le produit et identifiant (cookie `_ga`), pour l'analyse, non liés à l'identité, sans suivi. Pas de pixel, pas de SDK publicitaire. Les polices sont servies par le site (`/fonts/`, `src/layouts/Base.astro`). Les plugins Capacitor installés (`mobile/package.json` : app, haptics, share, splash-screen, status-bar, local-notifications) n'envoient rien à un tiers.
+Traceurs tiers : Google Analytics 4 par Tag Manager, seulement après « Accepter » (`src/scripts/analytics.ts`, `docs/mesure-audience.md`). Déclaré chez Apple le 24/12/2026. **À déclarer chez Google Play avant la première publication.** Pas de pixel, pas de SDK publicitaire. Les polices sont servies par le site (`/fonts/`, `src/layouts/Base.astro`). Les plugins Capacitor installés (`mobile/package.json` : app, haptics, share, splash-screen, status-bar, local-notifications) n'envoient rien à un tiers.
 
 Deux hôtes tiers sont contactés depuis la webview :
 - `tiles.openfreemap.org`, pour les tuiles de la carte (`src/lib/map-style.ts`). Il reçoit l'adresse IP et la zone affichée.
@@ -41,7 +41,7 @@ Chiffrement en transit : oui. L'app ne charge que `https://wheres.coffee` (`mobi
 
 ## Apple : App Privacy
 
-**« Collectez-vous des données depuis cette app ? »** Oui. Saisi dans App Store Connect le 23/12/2026, pas encore publié.
+**« Collectez-vous des données depuis cette app ? »** Oui. Publié dans App Store Connect, à jour au 24/12/2026 avec la mesure d'audience.
 
 | Type de données (libellé Apple) | Collecté | Finalité | Lié à l'utilisateur | Suivi |
 |---|---|---|---|---|
@@ -51,11 +51,12 @@ Chiffrement en transit : oui. L'app ne charge que `https://wheres.coffee` (`mobi
 | Contenu utilisateur, Photos ou vidéos | Oui (photo de visite facultative, justificatif de revendication) | Fonctionnalité de l'app | Oui | Non |
 | Contenu utilisateur, Autre contenu utilisateur | Oui (visites, notes privées, avis, favoris) | Fonctionnalité de l'app | Oui | Non |
 | Identifiants, Identifiant utilisateur | Oui (identifiant de compte, pseudo) | Fonctionnalité de l'app | Oui | Non |
-| Données d'utilisation, Interactions avec le produit | Oui (jours d'activité, « j'aime ») | Fonctionnalité de l'app | Oui | Non |
+| Données d'utilisation, Interactions avec le produit | Oui (jours d'activité, « j'aime », et mesure d'audience si le membre l'accepte) | Fonctionnalité de l'app, Analyses | Oui | Non |
 | Diagnostic, Autres données de diagnostic | Oui (adresse IP et User-Agent de la session, pour la sécurité) | Fonctionnalité de l'app | Oui | Non |
 | Position, Position exacte | Non | | | |
-| Position, Position approximative | Non | | | |
-| Tout le reste (santé, finances, historique de navigation, historique de recherche, achats, identifiant de l'appareil, données publicitaires, données sensibles) | Non | | | |
+| Position, Position approximative | Oui (Google la déduit de l'adresse IP, seulement avec accord) | Analyses | Non | Non |
+| Identifiants, Identifiant de l'appareil | Oui (cookie `_ga`, seulement avec accord) | Analyses | Non | Non |
+| Tout le reste (santé, finances, historique de navigation, historique de recherche, achats, données publicitaires, données sensibles) | Non | | | |
 
 **« Utilisez-vous ces données à des fins de suivi ? »** Non. Aucune donnée n'est croisée avec celles d'un tiers pour de la publicité, ni transmise à un courtier en données. Pas de demande App Tracking Transparency à prévoir.
 
