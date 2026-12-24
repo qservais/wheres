@@ -234,3 +234,16 @@ test('quartiers : une rangée pour une ville, vers leur page ou vers la liste fi
   await expect(visible(page)).toHaveCount(n);
   await expect(page.getByRole('region', { name: 'Quartiers de Liège' })).toHaveCount(0);
 });
+
+test('cartes : quatre cases au plus sur une ligne, la dernière est « + », et les pictos s’alignent au pied', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.goto('/fr/explore/');
+  const rows = await page.locator('.card .tags').evaluateAll((els) => els.map((el) => {
+    const card = el.closest('.card')!;
+    return { n: el.children.length, more: !!el.querySelector('.more'), foot: Math.round(card.getBoundingClientRect().bottom - el.getBoundingClientRect().bottom) };
+  }));
+  expect(rows.length).toBeGreaterThan(0);
+  expect(Math.max(...rows.map((r) => r.n))).toBeLessThanOrEqual(4);
+  expect(rows.filter((r) => r.more).every((r) => r.n === 4)).toBe(true);
+  expect(new Set(rows.map((r) => r.foot)).size).toBe(1);
+});
