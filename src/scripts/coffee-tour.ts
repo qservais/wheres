@@ -7,7 +7,7 @@ import { mount } from './screen';
 const KEY = 'wc:app:tour';
 const LIFE = 8 * 36e5; // iOS arrête de lui-même une activité en direct au bout de 8 heures
 const PAUSE = 6e4; // d'un écran à l'autre, une relecture par minute suffit ; une visite acceptée passe toujours
-interface Tour { me: string; path: string; ids: string[]; at: number }
+interface Tour { me: string; path: string; ids: string[]; at: number; done?: number } // done : cafés déjà au passeport, à la dernière lecture
 
 export function bindTour(tour: Plugin, whoami: () => string) {
   let busy = false, again = false, last = 0;
@@ -36,7 +36,7 @@ export function bindTour(tour: Plugin, whoami: () => string) {
     try {
       const seen = await seenOf(t.ids);
       if (current()?.at === t.at) { // sinon : arrêté ou remplacé pendant la lecture
-        if (seen.length === t.ids.length) store(null); // l'iPhone montre « Tour terminé », puis retire l'activité
+        store(seen.length === t.ids.length ? null : { ...t, done: seen.length }); // l'iPhone montre « Tour terminé », puis retire l'activité
         await tour.update({ ids: t.ids, seen, until: t.at + LIFE });
       }
     } catch { last = 0; /* hors ligne : l'activité garde son dernier état, on réessaie à l'écran suivant */ }
@@ -49,6 +49,21 @@ export function bindTour(tour: Plugin, whoami: () => string) {
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') refresh(); });
   document.addEventListener('wc:visit', () => { refresh(true); });
 
+  // Pastille « Tour en cours » (Base.astro) : sur tous les écrans sauf la page du tour, qui a déjà son bouton « Arrêter ».
+  mount<HTMLAnchorElement>('[data-tour-live]', (pill) => {
+    const text = pill.querySelector('span')!;
+    const show = () => {
+      const t = current(), on = !!t && t.me === whoami() && t.path !== location.pathname;
+      if (on) { // éteinte, elle garde son texte le temps de sortir
+        pill.href = `${t.path}#list-title`;
+        text.textContent = `Tour en cours${t.done === undefined ? '' : ` · ${t.done}/${t.ids.length}`}`;
+      }
+      pill.toggleAttribute('data-on', on);
+    };
+    for (const e of ['wc:tour', 'astro:after-swap']) document.addEventListener(e, show);
+    show();
+  });
+
   mount('[data-coffee-tour]', (box, gone) => {
     const btn = box.querySelector('button')!, msg = box.querySelector('p')!;
     const { path = '', label = '', ids = '' } = box.dataset;
@@ -59,9 +74,10 @@ export function bindTour(tour: Plugin, whoami: () => string) {
       if (current()?.path === path) await stop();
       else try {
         const t: Tour = { me: whoami(), path, ids: ids.split(' '), at: Date.now() };
-        const { on } = await tour.start({ label, path, ids: t.ids, seen: await seenOf(t.ids), until: t.at + LIFE });
-        if (on) { store(t); track('tour_start', { item: label }); }
-        msg.textContent = on ? 'C’est parti : ton tour s’affiche sur l’écran verrouillé.'
+        const seen = await seenOf(t.ids);
+        const { on } = await tour.start({ label, path, ids: t.ids, seen, until: t.at + LIFE });
+        if (on) { store({ ...t, done: seen.length }); track('tour_start', { item: label }); }
+        msg.textContent = on ? 'C’est parti : ton tour s’affiche sur l’écran verrouillé. Dans l’app, la pastille « Tour en cours » te ramène ici pour l’arrêter.'
           : 'Impossible de l’afficher : autorise les activités en direct dans Réglages, Where’s Coffee?, puis réessaie.';
       } catch { msg.textContent = 'Le tour n’a pas pu commencer. Vérifie ta connexion, puis réessaie.'; }
       btn.disabled = false;

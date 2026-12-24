@@ -28,6 +28,25 @@ html[data-app] main a:not(.btn, .hit, .action-row):is(:active, [data-going]) { o
 html[data-app] .dock { transition: translate .2s var(--ease-out); }
 html[data-app]:has(:is(input:not([type='checkbox'], [type='radio'], [type='range'], [type='file'], [type='submit'], [type='button']), textarea):focus) .dock { translate: 0 calc(100% + 12px + env(safe-area-inset-bottom)); }
 
+/* ── Coffee Tour en cours ── Pastille au-dessus de la barre (coffee-tour.ts) : elle monte et redescend, bord net. Elle s'efface quand la barre
+   se replie, pendant une saisie, sous un message de la fiche café et sur un écran sans barre. */
+html[data-app] .tour-live {
+  position: fixed; z-index: 49; left: 50%; bottom: calc(20px + var(--tabbar-h) + env(safe-area-inset-bottom));
+  display: flex; align-items: center; gap: var(--s-2); min-height: var(--tap); padding: 0 var(--s-4);
+  border: 1.5px solid var(--ink); border-radius: 999px; background: var(--miel); color: var(--ink);
+  font: 700 15px/1 var(--font-ui); font-variant-numeric: tabular-nums; text-decoration: none; white-space: nowrap;
+  visibility: hidden; translate: -50% 16px; clip-path: inset(100% 0 0 round 999px);
+  transition: clip-path .28s var(--ease-out), translate .28s var(--ease-out), visibility 0s .28s;
+}
+html[data-app]:not([data-compact], :has(:is(input:not([type='checkbox'], [type='radio'], [type='range'], [type='file'], [type='submit'], [type='button']), textarea):focus)) body:has(.dock):not(:has(.msgs .flash)) .tour-live[data-on] {
+  visibility: visible; translate: -50% 0; clip-path: inset(0 round 999px); transition-delay: 0s;
+}
+
+html[data-app] .tour-live .icon { flex: none; }
+/* Ce qui est posé juste au-dessus de la barre (fiches de la carte, ma ligne du classement, bouton de « Remplir ») monte d'une pastille. */
+html[data-app]:has(.tour-live[data-on]) :is([data-carte], .you, .fill) { --tabbar-h: 112px; }
+html[data-app]:has(.tour-live[data-on]) body:has(> .app-footer) { padding-bottom: calc(var(--tabbar-h) + 76px + env(safe-area-inset-bottom)); }
+
 /* ── Android ── Cible tactile de 48 dp (Material), 44 pt sur iOS : tout ce qui se cale sur --tap suit. */
 html[data-app='android'] { --tap: 48px; }
 

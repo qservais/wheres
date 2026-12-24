@@ -91,7 +91,7 @@ const passages = (n: number) => `${n} passage${n > 1 ? 's' : ''}`;
 const visitCount = passages(state?.visits || 1);
 ---
 <div class="cafe-actions" data-cafe-actions data-moment-src={momentSrc} data-lat={go.lat} data-lon={go.lon} data-scan={scan ? '' : undefined}>
-  {flash === 'confirmed' && <img class="moment" data-moment src={momentSrc} alt="" width="240" height="240" />}
+  {flash === 'confirmed' && <div class="moment" data-moment><img src={momentSrc} alt="" width="240" height="240" /></div>}
 
   <!-- Rangée de 3 actions, même hauteur. La 3e suit l'état ([data-bar], mis à jour par le script). -->
   <div class="trio" data-bar={barState} data-inline-cta>
@@ -275,17 +275,18 @@ const visitCount = passages(state?.visits || 1);
     new IntersectionObserver(([e]) => { actions.dataset.inlineCta = e.isIntersecting ? 'in' : 'out'; }).observe(inline);
   }
 
-  /** Sticker « Tamponné ! » après une visite confirmée par le serveur : il s'abat, reste un instant, puis s'efface. */
+  /** Sticker « Tamponné ! » après une visite confirmée par le serveur : l'aplat Miel monte, il s'abat dessus, puis les deux repartent par le haut. */
   const MOMENT_MS = 2400;
   const dropMoment = (el: Element) => setTimeout(() => el.remove(), MOMENT_MS);
   main.querySelectorAll('[data-moment]').forEach(dropMoment);
   function showMoment() {
     if (!actions?.dataset.momentSrc) return;
     actions.querySelector('[data-moment]')?.remove();
-    const img = Object.assign(document.createElement('img'), { src: actions.dataset.momentSrc, alt: '', width: 240, height: 240, className: 'moment' });
-    img.dataset.moment = '';
-    actions.appendChild(img);
-    dropMoment(img);
+    const box = Object.assign(document.createElement('div'), { className: 'moment' });
+    box.dataset.moment = '';
+    box.appendChild(Object.assign(document.createElement('img'), { src: actions.dataset.momentSrc, alt: '', width: 240, height: 240 }));
+    actions.appendChild(box);
+    dropMoment(box);
   }
 
   /** Pulsation de confirmation (la règle globale la coupe sous mouvement réduit). */
@@ -499,16 +500,24 @@ const visitCount = passages(state?.visits || 1);
 
 <style>
   .cafe-actions { display: grid; gap: var(--s-3); container-type: inline-size; }
-  /* Moment « Tamponné ! » (créé aussi en JS, d'où :global) : petit cachet décoratif, le message d'état porte l'information. */
-  .cafe-actions :global(.moment) {
-    position: fixed; z-index: 60; inset: 0; margin: auto; width: clamp(120px, 36vw, 160px); height: auto;
-    pointer-events: none; animation: moment 2.4s var(--ease-out) both;
+  /* Moment « Tamponné ! » (créé aussi en JS, d'où :global) : grand cachet sur une bande Miel, lisible sur n'importe quelle photo.
+     Décoratif : le message d'état porte l'information. Sous mouvement réduit, posé d'emblée puis retiré par le script. */
+  .cafe-actions :global(.moment) { position: fixed; z-index: 60; inset: 0; display: grid; align-items: center; justify-items: center; pointer-events: none; }
+  .cafe-actions :global(.moment)::before {
+    content: ''; grid-area: 1 / 1; width: 100%; height: clamp(200px, 60vw, 280px); background: var(--miel); border-block: 1.5px solid var(--ink);
+    animation: moment-band 2.4s var(--ease-out) both;
+  }
+  .cafe-actions :global(.moment > img) { grid-area: 1 / 1; width: clamp(220px, 72vw, 340px); height: auto; rotate: -6deg; animation: moment 2.4s var(--ease-out) both; }
+  @keyframes moment-band {
+    0% { clip-path: inset(100% 0 0); }
+    12%, 86% { clip-path: inset(0); }
+    100% { clip-path: inset(0 0 100%); }
   }
   @keyframes moment {
-    0% { opacity: 0; scale: 1.6; rotate: -24deg; }
-    14% { opacity: 1; scale: .94; rotate: -6deg; }
-    20%, 80% { opacity: 1; scale: 1; rotate: -6deg; }
-    100% { opacity: 0; scale: 1; rotate: -6deg; }
+    0%, 8% { opacity: 0; scale: 1.6; rotate: -24deg; }
+    20% { opacity: 1; scale: .94; rotate: -6deg; }
+    26%, 84% { opacity: 1; scale: 1; rotate: -6deg; translate: 0; clip-path: inset(-10%); }
+    100% { opacity: 1; scale: 1; rotate: -6deg; translate: 0 -40px; clip-path: inset(-10% -10% 100%); }
   }
   /* Rangée « Y aller » | « À visiter » | visite : trois cases de même hauteur (≥ 44 px), icône au-dessus du libellé sur mobile. */
   .trio { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--s-2); align-items: stretch; }

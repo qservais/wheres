@@ -1,6 +1,6 @@
 ---
 // Ticket de tampon : un seul papier, lu de haut en bas, qui reste jusqu'à ce que le membre le range.
-// Gains (une ligne par écriture du journal des woffees, puis le total), contexte, série et quête, « Qu'as-tu pris ? » (facultatif, sans gain),
+// Total des gains (le détail, une ligne par écriture du journal des woffees, se déplie), contexte, série et quête, « Qu'as-tu pris ? » (facultatif, sans gain),
 // objectif suivant, invitation à donner son avis.
 // Rendu par le serveur seulement : après la redirection sans JS, et relu tel quel par le script de CafeActions après un tampon.
 // « Ranger le ticket » est un lien vers la fiche sans paramètre (sans JS : la page revient sans ticket) ; le script l'intercepte.
@@ -17,9 +17,11 @@ const head = {
   past: ['Visite notée', 'Un tampon se prend le jour même, dans un café ouvert. Ta visite est bien dans ton passeport.'],
 }[status];
 const notes = [...t.context, ...t.week];
-// Ordre d'arrivée des lignes (--i) : gains, total, contexte, boisson, puis la suite.
-const iTotal = t.lines.length, iNotes = iTotal + 1, iDrink = iNotes + notes.length, iNext = iDrink + 1;
-const STEP = 90, START = 450; // ms, repris par l'animation CSS et par le décompte du total
+// Ordre d'arrivée des lignes (--i) : total, contexte, boisson, puis la suite.
+const iNotes = 1, iDrink = 2, iNext = 3;
+const START = 450; // ms, repris par l'animation CSS et par le décompte du total
+// Un seul gain : rien à déplier, sa ligne suffit.
+const folds = t.lines.length > 1, Gains = folds ? 'details' : 'div', Row = folds ? 'summary' : 'div';
 ---
 <section class="ticket" id="ticket" data-ticket={status} aria-labelledby="ticket-t">
   <header class="tk-head">
@@ -27,15 +29,15 @@ const STEP = 90, START = 450; // ms, repris par l'animation CSS et par le décom
     <p>{head[1]}</p>
   </header>
   {t.lines.length > 0 && (
-    <dl class="tk-lines">
-      {t.lines.map((l, i) => <div style={`--i:${i}`}><dt>{l.label}</dt><dd>+{l.amount}</dd></div>)}
-      <div class="tk-total" style={`--i:${iTotal}`}>
-        <dt>Total</dt>
-        <dd><Icon name="bean" size={18} /><b>+<span data-ticket-total data-wait={START + iTotal * STEP}>{t.total}</span></b><small> woffees</small></dd>
-      </div>
-    </dl>
+    <Gains class="tk-gains" style="--i:0">
+      <Row class="tk-row">
+        <span class="tk-what">{folds ? 'Total' : t.lines[0].label}{folds && <Icon name="chevron-down" size={18} />}</span>
+        <span class="tk-total"><Icon name="bean" size={18} /><b>+<span data-ticket-total data-wait={START}>{t.total}</span></b><small> woffees</small></span>
+      </Row>
+      {folds && <dl class="tk-lines">{t.lines.map((l) => <div><dt>{l.label}</dt><dd>+{l.amount}</dd></div>)}</dl>}
+    </Gains>
   )}
-  {notes.length > 0 && <ul class="tk-notes" role="list">{notes.map((n, i) => <li style={`--i:${iNotes + i}`}>{n}</li>)}</ul>}
+  {notes.length > 0 && <ul class="tk-notes" role="list" style={`--i:${iNotes}`}>{notes.map((n) => <li>{n} </li>)}</ul>}
   {t.visit && (
     <div class="tk-drink" style={`--i:${iDrink}`}>
       <DrinkPick visitId={t.visit.id} drink={t.visit.drink} next={`${close}?visite=${status}&ticket=${t.from}-${t.to}-${t.visit.id}#ticket`} />
@@ -71,17 +73,24 @@ const STEP = 90, START = 450; // ms, repris par l'animation CSS et par le décom
   .tk-head { display: grid; gap: 2px; margin: 0 calc(-1 * var(--s-4)); padding: var(--s-3) var(--s-4); background: var(--miel); animation: unveil-up .4s .2s var(--ease-out) both; }
   .tk-head h2 { margin: 0; font: var(--display-weight) var(--fs-lg)/1.05 var(--font-display); letter-spacing: var(--display-tracking); text-transform: uppercase; }
   .tk-head p, .tk-next p { margin: 0; font-size: var(--fs-sm); line-height: 1.35; }
-  .tk-lines > div, .tk-notes li, .tk-drink, .tk-next > * { animation: unveil-up .32s calc(450ms + var(--i) * 90ms) var(--ease-out) both; }
+  .tk-gains, .tk-notes, .tk-drink, .tk-next > * { animation: unveil-up .32s calc(450ms + var(--i) * 90ms) var(--ease-out) both; }
+  .tk-row { display: flex; align-items: center; justify-content: space-between; gap: var(--s-3); min-height: var(--tap); list-style: none; }
+  summary.tk-row { cursor: pointer; }
+  summary.tk-row::-webkit-details-marker { display: none; }
+  .tk-what { display: inline-flex; align-items: center; gap: 4px; min-width: 0; font-size: var(--fs-sm); font-weight: 800; }
+  .tk-what :global(.icon) { flex: none; transition: rotate .2s var(--ease-out); }
+  .tk-gains[open] .tk-what :global(.icon) { rotate: 180deg; }
+  .tk-total { display: inline-flex; flex: none; align-items: baseline; gap: 4px; font: var(--display-weight) var(--fs-lg)/1 var(--font-display); }
+  .tk-total b { font-weight: inherit; }
+  .tk-total :global(.icon) { align-self: center; }
+  .tk-total small { font: 700 var(--fs-xs)/1 var(--font-ui); }
   .tk-lines { display: grid; margin: 0; }
-  .tk-lines > div { display: flex; align-items: baseline; justify-content: space-between; gap: var(--s-3); padding-block: 6px; border-bottom: 1px dashed color-mix(in oklab, var(--ink) 35%, transparent); font-size: var(--fs-sm); }
+  .tk-lines > div { display: flex; align-items: baseline; justify-content: space-between; gap: var(--s-3); padding-block: 6px; border-top: 1px dashed color-mix(in oklab, var(--ink) 35%, transparent); font-size: var(--fs-sm); }
   .tk-lines dt { min-width: 0; overflow-wrap: anywhere; }
   .tk-lines dd { margin: 0; flex: none; font-weight: 800; font-variant-numeric: tabular-nums; }
-  .tk-lines .tk-total { border-bottom: 0; padding-top: var(--s-2); font-weight: 800; }
-  .tk-total dd { display: inline-flex; align-items: baseline; gap: 4px; font: var(--display-weight) var(--fs-lg)/1 var(--font-display); }
-  .tk-total b { font-weight: inherit; }
-  .tk-total dd :global(.icon) { align-self: center; }
-  .tk-total small { font: 700 var(--fs-xs)/1 var(--font-ui); }
-  .tk-notes { display: grid; gap: 2px; margin: 0; padding: 0; list-style: none; font-size: var(--fs-sm); font-weight: 700; }
+  /* Phrases à la suite, comme un paragraphe : une ligne chacune allongeait le ticket au-delà de l'écran. */
+  .tk-notes { margin: 0; padding: 0; list-style: none; font-size: var(--fs-sm); font-weight: 600; line-height: 1.4; }
+  .tk-notes li { display: inline; }
   .tk-drink { padding-top: var(--s-3); border-top: 1px solid color-mix(in oklab, var(--ink) 23%, transparent); }
   .tk-next { display: grid; gap: var(--s-2); padding-top: var(--s-3); border-top: 1px solid color-mix(in oklab, var(--ink) 23%, transparent); }
   .tk-next h3 { margin: 0; font: 800 var(--fs-xs)/1.2 var(--font-ui); letter-spacing: .1em; text-transform: uppercase; }
