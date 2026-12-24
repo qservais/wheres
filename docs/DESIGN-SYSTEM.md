@@ -1,0 +1,79 @@
+# Direction artistique et assets
+
+Fait foi : `src/styles/tokens.css` pour les valeurs, `public/brand/` pour les dessins. `brand/BRAND.md` décrit une ancienne charte (vert forêt, Fraunces) et ne s'applique plus.
+
+## Le style
+
+Affiche imprimée en risographie : papier, encre, aplats, bords nets. Pas d'ombre, pas d'arrondi sur les cadres. Les choix sont des pastilles rondes et légères. Le ton est chaleureux et un peu drôle, jamais mignon à l'excès.
+
+| Couleur | Valeur | Rôle |
+|---|---|---|
+| Crema | `#F5EDDA` | papier |
+| Cobalt | `#2044B8` | encre, texte, traits, liens |
+| Miel | `#F5C232` | action principale, réussite |
+| Tomate | `#EC4C2F` | accent, gros texte seulement. Petit texte : `#B8381F` |
+| Praline | `#F3A5BC` | stickers, aplats |
+| Espresso | `#1B1714` | voile sur photo, stickers |
+
+| Police | Usage |
+|---|---|
+| Bowlby One | titres et chiffres d'affichage |
+| Inter | tout le reste. Texte courant 17 px, champs 16 px au moins, 12 px au plus petit |
+| Permanent Marker | signature et courtes notes manuscrites |
+| Anton, Righteous | dessins de secours des stickers et affiche QR, jamais ailleurs |
+
+Aucune couleur ni police hors de cette liste. Contraste : 4,5:1 pour le texte, 3:1 pour le gros texte et les éléments utiles.
+
+## Écrans
+
+- Mobile d'abord : 320 px sans débordement, puis 390, 768 et 1280. Zone tactile de 44 px.
+- Rien ne paraît présélectionné à l'ouverture d'une feuille. Une carte seule sur sa ligne est centrée. Les cartes voisines s'alignent.
+- Une liste par ville ou quartier est bornée et prévoit des milliers d'entrées.
+- **Barre du bas** : le grain flottant et sa transformation avec la pilule sont l'identité du produit. Ne jamais les retirer ni les remplacer par une barre fixe.
+- **Mouvement** : le langage de l'intro, aplat qui monte, bord net, papier qui se pose, à l'ouverture comme à la fermeture. Jamais un simple fondu. Le mode « mouvement réduit » est respecté. Preuve dans WebKit (`AGENTS.md`).
+
+## Mascotte
+
+Un grain de café bleu avec bras et jambes. On utilise les 30 poses du kit telles quelles. On ne change ni ses proportions, ni son trait, ni ses couleurs, et on n'invente pas de pose : une pose manquante se demande. Décorative, elle est ignorée des lecteurs d'écran et ne s'anime « en réussite » qu'après un vrai succès.
+
+## Un mot, un objet
+
+- **Sticker** : récompense gagnée ou échangée, à collectionner sur la planche.
+- **Tampon** : preuve d'une visite confirmée sur place.
+- **Timbre** : dessin d'une ville, façon poste. Le mot reste interne : le texte public dit « sticker » ou « tampon ».
+
+## Inventaire
+
+Tout est sous `public/brand/`, sauf mention contraire. La correspondance entre un dessin et sa fonction vit dans le code, pas ici.
+
+| Assets | Dossier | Correspondance |
+|---|---|---|
+| Logos, W?, repères de carte, icône d'app | `logos/` | `scripts/brand-png.mjs` pour les PNG |
+| Mascotte, 30 poses | `mascots/` | `src/components/Mascot.astro` |
+| Mascotte animée | `motion/`, `public/motion/` | `src/styles/motion.css` |
+| Stickers, 48 de base | `stickers/`, traductions dans `stickers/intl/` | `src/lib/stickers.ts` |
+| Stickers de quartier | `stickers/quartiers/` et `stickers/` | `src/lib/stickers.ts` |
+| Stickers des Éclaireurs, 8 | `stickers/eclaireurs/` | `src/lib/stickers.ts` |
+| Stickers partenaires | `stickers/partenaires/` | `PARTNER_STICKERS` |
+| Timbres de villes | `city-stamps/` | `src/lib/city-stamps.ts` |
+| Tampons et identité | `stamps/`, `status/` | `src/lib/stamp-renderer.ts` |
+| Carte illustrée de Liège | `maps/` | page de la ville |
+| Icônes | `icons/` | `src/components/Icon.astro` |
+| Ornements, annotations | `ornaments/`, `annotations/` | |
+| Affiches QR à imprimer | `print/checkin-v2/` | `scripts/ops/qr-cafe.ts` |
+
+- Café partenaire : un seul SVG signature, tiré d'un élément réel du lieu, pour l'offre, le bon et la planche. Le déposer tel quel dans `public/brand/stickers/partenaires/` et ajouter une ligne à `PARTNER_STICKERS` (`src/lib/stickers.ts`) ; sans ligne, l'offre ne promet pas de sticker. Le sticker s'acquiert au premier échange et ne se perd jamais. Pourcentages affichés via `offerText` : « −5% », sans espace.
+## Recevoir un asset de ChatGPT
+
+**Livrer** : une branche `assets/<nom>` avec une PR, ou le fichier donné à Quentin, qui le dépose dans une conversation avec Claude. Un lien de téléchargement ChatGPT expire : il ne compte pas comme livraison.
+
+**Format** : SVG autonome (ni script, ni image ou police externe), sticker sur 512 × 512, fond transparent, couleurs de la palette, texte vectorisé. PNG seulement si le SVG est impossible.
+
+1. **Contrôler** : l'archive ne contient que des images et du texte, dimensions, transparence réelle, couleurs, lisibilité à 48 px, accents.
+2. **Comparer** avec l'existant et vérifier l'identifiant. Un dessin remplacé garde son identifiant ; un nouveau n'en réutilise jamais un.
+3. **Montrer un aperçu** dans l'écran réel, avant et après, petit et grand.
+4. **Intégrer tel quel**. Si une adaptation est indispensable, l'original va dans `brand/originaux/<date>-<nom>/` et l'adaptation est décrite dans la PR.
+5. **Relier** l'identifiant dans le fichier de correspondance. Dessin remplacé : augmenter son `?v=`, sinon l'ancien reste 24 h.
+6. **Vérifier** la planche, le ticket, le partage et, si concernés, iMessage et les widgets. Ces deux derniers demandent un nouveau build de l'app.
+
+Un dessin déjà validé par Quentin s'intègre sans redemander. Un nouveau style, une nouvelle pose ou un changement du logo demande son accord. On ne redessine jamais sans demande.
