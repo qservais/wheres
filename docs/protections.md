@@ -14,7 +14,7 @@ Fusionner ne met rien en ligne : le site se déploie à part.
 
 ## TestFlight par GitHub (secours)
 
-L'envoi habituel part du Mac. Celui de GitHub passe par l'espace protégé `testflight` : `main` seulement, et après l'accord de Quentin (**Actions**, le lancement, **Review deployments**). Il peut approuver un envoi qu'il a lancé lui-même. Un envoi non approuvé ne part pas ; GitHub l'abandonne au bout de 30 jours.
+L'envoi habituel part du Mac. Celui de GitHub passe par l'espace protégé `testflight` : lancement à la main depuis `main` avec la case « testflight », et après l'accord de Quentin (**Actions**, le lancement, **Review deployments**). Il peut approuver un envoi qu'il a lancé lui-même. Un envoi non approuvé ne part pas ; GitHub l'abandonne au bout de 30 jours.
 
 Les clés sont à mettre dans l'espace protégé : `mobile/README.md`. Tant que les anciens secrets du dépôt existent, un workflow modifié sur une autre branche peut encore les lire.
 

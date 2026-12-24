@@ -34,7 +34,7 @@ Le workflow **App mobile** part tout seul à chaque push qui touche `mobile/` (s
 Il fait deux choses :
 
 - **Android** : un APK de test, toujours. Un fichier AAB signé pour Google Play si les secrets Android existent.
-- **iOS** : une compilation de vérification pour le simulateur, toujours. Un envoi vers TestFlight, seulement depuis `main`, et après l'accord de Quentin sur GitHub (**Actions**, le lancement, **Review deployments**).
+- **iOS** : une compilation de vérification pour le simulateur, toujours. Une fusion n'envoie rien : l'envoi vers TestFlight part d'un Mac (`scripts/testflight.sh`), GitHub ne trouvant pas toujours de Mac libre. En secours, un lancement à la main depuis `main` avec la case « testflight » fait la même chose, après l'accord de Quentin (**Actions**, le lancement, **Review deployments**).
 
 Le job iOS coûte dix fois plus de minutes que le job Android : inutile de le relancer sans raison.
 
@@ -46,7 +46,7 @@ En le lançant à la main, la case **fumee** fait tourner l'app dans un émulate
 2. Télécharge `wheres-coffee-debug-apk` et dézippe : tu obtiens `app-debug.apk`.
 3. Envoie ce fichier sur un téléphone Android et ouvre-le (Android demande d'autoriser l'installation depuis cette source).
 
-L'AAB signé (`wheres-coffee-release-aab`) se dépose dans la Play Console. Le build iOS, lui, arrive directement dans TestFlight.
+L'AAB signé (`wheres-coffee-release-aab`) se dépose dans la Play Console. Le build iOS, lui, arrive dans TestFlight par `scripts/testflight.sh`.
 
 ## Secrets GitHub à créer
 
