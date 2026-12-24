@@ -147,6 +147,7 @@ export const DISTRICT_ART: Record<string, string> = {
   'quartier:liege:saint-paul-cathedrale': '/brand/stickers/quartiers/saint-paul-cathedrale.svg?v=3',
   'quartier:liege:guillemins': '/brand/stickers/quartiers/guillemins.svg',
   'quartier:liege:belle-ile': '/brand/stickers/quartiers/belle-ile.svg',
+  'quartier:liege:longdoz-mediacite': '/brand/stickers/quartiers/longdoz-mediacite.svg',
 };
 /** Visuel d'un badge : sticker de la Library, sinon dessin de quartier ; undefined = rendu de repli (Sticker.astro). */
 export const badgeArtSrc = (badgeId: string): string | undefined => {
