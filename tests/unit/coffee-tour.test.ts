@@ -1,0 +1,119 @@
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { bindTour } from '../../src/scripts/coffee-tour';
+
+// Le choix du prochain café et l'affichage sont côté iPhone : mobile/scripts/tour-test.swift.
+const PATH = '/fr/belgique/liege/quartier/centre-carre/';
+const HOUR = 36e5;
+const flush = () => new Promise((r) => setTimeout(r));
+
+/** L'app sur la page du tour : trois cafés a, b, c. `server` = mon passeport vu du serveur ; `phone` = ce qu'a reçu l'iPhone. */
+function open({ me = 'moi', saved, on = true, seen = [] as string[], online = true }: { me?: string; saved?: object; on?: boolean; seen?: string[]; online?: boolean } = {}) {
+  const server = { seen, online, signedIn: true, gate: Promise.resolve() };
+  const phone: [string, any?][] = [];
+  const store = new Map<string, string>(saved ? [['wc:app:tour', JSON.stringify(saved)]] : []);
+  vi.stubGlobal('localStorage', { getItem: (k: string) => store.get(k) ?? null, setItem: (k: string, v: string) => void store.set(k, v), removeItem: (k: string) => void store.delete(k) });
+  vi.stubGlobal('fetch', async () => {
+    if (!server.online) throw new TypeError('hors ligne');
+    const body = server.signedIn ? Object.fromEntries(['a', 'b', 'c', 'd'].map((id) => [id, server.seen.includes(id) ? { seen: true } : {}])) : {};
+    await server.gate;
+    return Response.json({ cafes: body });
+  });
+  let click = async () => {};
+  const btn = { textContent: '', disabled: false, addEventListener: (_: string, f: () => Promise<void>) => { click = f; } }, msg = { textContent: '' };
+  const main = { closest: () => main };
+  const box = { hidden: true, dataset: { path: PATH, label: 'Centre / Carré', ids: 'a b c' }, closest: () => main, querySelector: (s: string) => (s === 'button' ? btn : msg) };
+  const doc = Object.assign(new EventTarget(), { visibilityState: 'visible', querySelectorAll: (s: string) => (s === 'main' ? [main] : [box]) });
+  vi.stubGlobal('document', doc);
+  bindTour({
+    start: async (a) => { phone.push(['start', a]); return { on }; },
+    update: async (a) => { phone.push(['update', a]); },
+    end: async () => { phone.push(['end']); },
+  }, () => me);
+  const session = () => JSON.parse(store.get('wc:app:tour') ?? 'null');
+  const visit = async (...ids: string[]) => { server.seen = [...server.seen, ...ids]; doc.dispatchEvent(new Event('wc:visit')); await flush(); };
+  return { server, phone, box, btn, msg, session, visit, doc, tap: () => click() };
+}
+const running = (over = {}) => ({ me: 'moi', path: PATH, ids: ['a', 'b', 'c'], at: Date.now() - HOUR, ...over });
+afterEach(() => vi.unstubAllGlobals());
+
+describe('Coffee Tour', () => {
+  it('rien ne commence tout seul ; le bouton apparaît dans l’app', async () => {
+    const t = open();
+    await flush();
+    expect(t.phone).toEqual([['end']]); // une activité orpheline serait retirée
+    expect([t.box.hidden, t.btn.textContent, t.session()]).toEqual([false, 'Commencer ce tour', null]);
+  });
+  it('début : ordre de marche, cafés déjà visités, compte retenu ; puis arrêt', async () => {
+    const t = open({ seen: ['b', 'd'] });
+    await t.tap();
+    const start = t.phone.at(-1)!;
+    expect(start).toEqual(['start', { label: 'Centre / Carré', path: PATH, ids: ['a', 'b', 'c'], seen: ['b'], until: t.session().at + 8 * HOUR }]);
+    expect(t.session()).toMatchObject({ me: 'moi', path: PATH });
+    expect(t.btn.textContent).toBe('Arrêter le tour');
+    await t.tap();
+    expect(t.phone.at(-1)).toEqual(['end']);
+    expect([t.session(), t.btn.textContent]).toEqual([null, 'Commencer ce tour']);
+  });
+  it('activités en direct coupées, ou hors ligne : pas de tour, et on dit pourquoi', async () => {
+    const off = open({ on: false });
+    await off.tap();
+    expect([off.session(), off.btn.disabled]).toEqual([null, false]);
+    expect(off.msg.textContent).toContain('activités en direct');
+    const lost = open({ online: false });
+    await lost.tap();
+    expect(lost.phone.map(([n]) => n)).not.toContain('start');
+    expect(lost.msg.textContent).toContain('connexion');
+  });
+  it('visite acceptée : la progression avance aussitôt ; dernier café : le tour finit', async () => {
+    const t = open({ saved: running(), seen: ['a'] });
+    await flush();
+    await t.visit('b');
+    expect(t.phone.map(([n, a]) => [n, a.seen])).toEqual([['update', ['a']], ['update', ['a', 'b']]]);
+    expect(t.session()).not.toBeNull();
+    await t.visit('c');
+    expect(t.phone.at(-1)![1].seen).toEqual(['a', 'b', 'c']);
+    expect([t.session(), t.btn.textContent]).toEqual([null, 'Commencer ce tour']);
+  });
+  it('app tuée puis rouverte : le tour reprend, sans second départ', async () => {
+    const t = open({ saved: running(), seen: ['a'] });
+    await flush();
+    expect(t.phone.map(([n]) => n)).toEqual(['update']);
+    expect(t.btn.textContent).toBe('Arrêter le tour');
+  });
+  it.each([['déconnexion', '', {}], ['autre compte', 'autre', {}], ['expiration', 'moi', { at: Date.now() - 8 * HOUR }]])('%s : le tour s’arrête', async (_, me, over) => {
+    const t = open({ me, saved: running(over) });
+    await flush();
+    expect([t.phone, t.session()]).toEqual([[['end']], null]);
+  });
+  it('hors ligne ou session refusée par le serveur : l’activité garde son dernier état', async () => {
+    const t = open({ saved: running(), online: false });
+    await flush();
+    Object.assign(t.server, { online: true, signedIn: false });
+    await t.visit('a');
+    expect(t.phone).toEqual([]);
+    expect(t.session()).not.toBeNull();
+  });
+  it('arrêté pendant une lecture : la réponse tardive ne touche plus l’iPhone', async () => {
+    const t = open({ saved: running() });
+    await flush();
+    let release = () => {};
+    t.server.gate = new Promise<void>((ok) => { release = ok; });
+    const late = t.visit('a');
+    await t.tap();
+    release();
+    await late;
+    await flush();
+    expect(t.phone.map(([n]) => n)).toEqual(['update', 'end']);
+  });
+  it('deux visites pendant une lecture : relu une fois de plus, l’iPhone finit à jour', async () => {
+    const t = open({ saved: running() });
+    await flush();
+    let release = () => {};
+    t.server.gate = new Promise<void>((ok) => { release = ok; });
+    const visits = [t.visit('a'), t.visit('b')];
+    release();
+    await Promise.all(visits);
+    await flush();
+    expect(t.phone.at(-1)![1].seen).toEqual(['a', 'b']);
+  });
+});

@@ -1,9 +1,10 @@
 // Enrichissement natif dans la coque Capacitor (mobile/) : n'appelle que window.Capacitor.Plugins.*, ne fait rien hors de l'app.
 // Règle de parité : docs/superpowers/specs/2026-12-22-app-mobile-design.md. Aucune dépendance npm Capacitor dans le build web.
 
+import { bindTour } from './coffee-tour';
 import { go, mount } from './screen';
 
-type Plugin = Record<string, (...args: any[]) => any>;
+export type Plugin = Record<string, (...args: any[]) => any>;
 const plugin = (name: string): Plugin | undefined => (globalThis as any).Capacitor?.Plugins?.[name];
 /** Un plugin absent ou qui échoue ne casse jamais la page. */
 const call = async (name: string, method: string, arg?: unknown) => { try { return await plugin(name)?.[method]?.(arg); } catch { /* enrichissement seulement */ } };
@@ -288,6 +289,8 @@ export function initNative() {
   mount('[data-moment]', () => { haptic('checkin'); });
 
   bindStickers();
+  const tour = plugin('Tour'); // iPhone, iOS 16.2 et plus
+  if (tour) bindTour(tour, whoami);
 
   // Moi → Paramètres : états locaux à l'appareil, coupés par défaut.
   bindSwitch('weekend-reminder', weekendReminderOn, setWeekendReminder, 'Impossible d’activer le rappel. Autorise les notifications de Where’s Coffee? dans les réglages de ton téléphone, puis réessaie.');

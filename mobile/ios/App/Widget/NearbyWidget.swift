@@ -7,6 +7,7 @@ struct CafeWidgets: WidgetBundle {
     var body: some Widget {
         NearbyWidget()
         StickersWidget()
+        if #available(iOS 16.2, *) { TourActivity() }
     }
 }
 

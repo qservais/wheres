@@ -71,6 +71,12 @@ const visited = user && page.tour !== undefined ? await visitedCafeIds(getDb(env
         <p>{frTypo(`Dans l’ordre de marche, environ ${meters(page.tour)} à vol d’oiseau. À ton rythme, en une ou plusieurs fois.`)}</p>
         {visited && <Progress label="Ton tour du quartier" value={cafes.filter((c) => visited.has(c.id)).length} max={cafes.length} />}
         <a class="btn" href={`/${lang}/carte/?${new URLSearchParams({ q: page.label })}`}><Icon name="map" size={20} />Voir sur la carte</a>
+        {visited && cafes.some((c) => !visited.has(c.id)) && (
+          <div class="live" data-coffee-tour data-path={path} data-label={page.label} data-ids={cafes.map((c) => c.id).join(' ')} hidden>
+            <button type="button" class="btn btn-ink">Commencer ce tour</button>
+            <p role="status"></p>
+          </div>
+        )}
       </div>
     )}
     <ol class="list" role="list">
@@ -130,6 +136,9 @@ const visited = user && page.tour !== undefined ? await visitedCafeIds(getDb(env
   .tour { display: grid; gap: var(--s-4); justify-items: start; max-width: 38rem; }
   .tour p { margin: 0; }
   .tour :global(.progress) { width: 100%; }
+  .live:not([hidden]) { display: grid; gap: var(--s-2); justify-items: start; } /* app iPhone seulement (coffee-tour.ts) */
+  .live p { font-size: var(--fs-sm); font-weight: 700; }
+  .live p:empty { display: none; }
   .fact .seen { display: inline-flex; align-items: center; gap: var(--s-1); font-weight: 700; }
   .fact .note { padding: 3px 8px; background: var(--miel); font-weight: 700; hyphens: manual; }
   /* Un jour par bloc : côte à côte s'il y a la place, sinon l'un sous l'autre. Jour puis créneaux, jamais coupés au milieu d'une heure. */

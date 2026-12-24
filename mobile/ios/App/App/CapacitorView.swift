@@ -17,6 +17,7 @@ final class AppViewController: CAPBridgeViewController {
         bridge?.registerPluginInstance(SignInPlugin())
         bridge?.registerPluginInstance(StickersPlugin())
         bridge?.registerPluginInstance(IntroPlugin())
+        if #available(iOS 16.2, *) { bridge?.registerPluginInstance(TourPlugin()) } // absent avant : le site ne propose pas le tour
         guard let webView else { return }
         // Page chargée, ou échouée (hors ligne) : dans les deux cas l'intro n'a plus rien à attendre.
         loading = webView.observe(\.isLoading) { webView, _ in

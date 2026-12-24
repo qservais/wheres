@@ -157,6 +157,9 @@ jobs:
       - name: Choix des cafés surveillés
         run: swiftc -parse-as-library ios/App/Shared/Cafes.swift scripts/proximite-test.swift -o "$RUNNER_TEMP/proximite" && "$RUNNER_TEMP/proximite"
 
+      - name: Coffee Tour, prochain café et progression
+        run: swiftc -parse-as-library ios/App/Shared/Cafes.swift ios/App/Shared/CoffeeTour.swift scripts/tour-test.swift -o "$RUNNER_TEMP/tour" && "$RUNNER_TEMP/tour"
+
       - name: Build simulateur (sans signature)
         working-directory: mobile/ios/App
         run: |
