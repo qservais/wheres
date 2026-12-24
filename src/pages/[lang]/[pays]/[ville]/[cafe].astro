@@ -171,7 +171,7 @@ const cited = edito ? specs.find((s) => { const k = s.toLocaleLowerCase('fr'); r
 
         <Regulars cafeId={cafe.id} />
 
-        <Reviews cafeId={cafe.id} cafeName={cafe.name} next={path} />
+        <Reviews cafeId={cafe.id} cafeName={cafe.name} next={path} menu={cafe.menu} attrs={cafe.tags} />
 
         <ClaimLink cafeId={cafe.id} href={`${path}revendiquer/`} />
 
