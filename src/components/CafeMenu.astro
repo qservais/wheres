@@ -7,6 +7,8 @@ const { menu } = Astro.props;
 const eur = new Intl.NumberFormat('fr-BE', { style: 'currency', currency: 'EUR' });
 // Certaines sources disent ce qui se sert, sans aucun prix : le titre ne promet alors rien de plus.
 const priced = menu.sections.some((s) => s.items.some((i) => i.price != null));
+// « Le matin (8 h 30 à 11 h 30) » : la précision passe en petit sous le nom, et une heure ne se coupe pas en bout de ligne.
+const split = (name: string) => { const m = /^(.+?)\s*\((.+)\)$/.exec(name); return m ? { name: m[1], detail: m[2].replace(/(\d) h(?: (\d))?/g, (_, a, b) => `${a}\u00a0h${b ? `\u00a0${b}` : ''}`) } : { name }; };
 const items = (n: number) => `${n} article${n > 1 ? 's' : ''}`;
 ---
 <section class="block wrap menu" aria-labelledby="carte">
@@ -15,7 +17,7 @@ const items = (n: number) => `${n} article${n > 1 ? 's' : ''}`;
   {menu.sections.map((s, i) => (
     <details class="sec" open={i === 0}>
       <summary>
-        <span class="s-name">{s.name}</span>
+        <span class="s-name">{split(s.name).name}{split(s.name).detail && <small>{split(s.name).detail}</small>}</span>
         <span class="s-n">{items(s.items.length)}</span>
         <Icon name="chevron-down" size={20} class="chev" />
         <span class="visually-hidden">, touche pour afficher ou masquer</span>
@@ -35,7 +37,7 @@ const items = (n: number) => `${n} article${n > 1 ? 's' : ''}`;
 
 <style>
   .menu { padding: var(--s-5) var(--s-4) var(--s-4); border: var(--rule); interpolate-size: allow-keywords; }
-  .menu h2 { font-size: var(--fs-xl); margin-bottom: var(--s-4); }
+  .menu h2 { margin-bottom: var(--s-4); }
   .menu .note { margin: calc(-1 * var(--s-2)) 0 var(--s-3); font-size: var(--fs-sm); color: var(--muted); }
   .sec { border-top: var(--rule); }
   .sec:last-of-type { border-bottom: var(--rule); }
@@ -49,12 +51,9 @@ const items = (n: number) => `${n} article${n > 1 ? 's' : ''}`;
   .sec summary::-webkit-details-marker { display: none; }
   @media (hover: hover) { .sec summary:hover { background: color-mix(in oklab, var(--ink) 6%, var(--paper)); } }
   .sec summary:active { background: color-mix(in oklab, var(--orange) 35%, var(--paper)); }
-  /* Un nom de rubrique plus long que la ligne (« RAFRAÎCHISSEMENTS » sur téléphone) poussait le compteur hors du cadre : il se coupe
-     avec un trait d'union, seulement dans les mots de 11 lettres et plus ; overflow-wrap reste le dernier recours. */
-  .s-name {
-    font-family: var(--font-display); font-weight: var(--display-weight); text-transform: uppercase; font-size: var(--fs-lg); line-height: 1.12; text-wrap: balance;
-    overflow-wrap: anywhere; hyphens: auto; -webkit-hyphenate-limit-before: 6; -webkit-hyphenate-limit-after: 5; hyphenate-limit-chars: 11 6 5;
-  }
+  /* Un cran sous le titre de section, dans la police de lecture : des lignes à parcourir, pas des titres. */
+  .s-name { font: 700 var(--fs-md)/1.3 var(--font-ui); overflow-wrap: anywhere; }
+  .s-name small { display: block; font-size: var(--fs-sm); font-weight: 400; color: var(--muted); }
   .s-n { font-size: var(--fs-xs); font-weight: 600; color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
   .sec :global(.chev) { transition: rotate .3s var(--ease-out); }
   .sec[open] :global(.chev) { rotate: 180deg; }
