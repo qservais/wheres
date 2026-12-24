@@ -41,7 +41,7 @@ describe('Coffee Tour', () => {
     const t = open();
     await flush();
     expect(t.phone).toEqual([['end']]); // une activité orpheline serait retirée
-    expect([t.box.hidden, t.btn.textContent, t.session()]).toEqual([false, 'Commencer ce tour', null]);
+    expect([t.box.hidden, t.btn.textContent, t.session()]).toEqual([false, 'Commencer', null]);
   });
   it('début : ordre de marche, cafés déjà visités, compte retenu ; puis arrêt', async () => {
     const t = open({ seen: ['b', 'd'] });
@@ -49,10 +49,10 @@ describe('Coffee Tour', () => {
     const start = t.phone.at(-1)!;
     expect(start).toEqual(['start', { label: 'Centre / Carré', path: PATH, ids: ['a', 'b', 'c'], seen: ['b'], until: t.session().at + 8 * HOUR }]);
     expect(t.session()).toMatchObject({ me: 'moi', path: PATH });
-    expect(t.btn.textContent).toBe('Arrêter le tour');
+    expect(t.btn.textContent).toBe('Arrêter');
     await t.tap();
     expect(t.phone.at(-1)).toEqual(['end']);
-    expect([t.session(), t.btn.textContent]).toEqual([null, 'Commencer ce tour']);
+    expect([t.session(), t.btn.textContent]).toEqual([null, 'Commencer']);
   });
   it('activités en direct coupées, ou hors ligne : pas de tour, et on dit pourquoi', async () => {
     const off = open({ on: false });
@@ -72,13 +72,13 @@ describe('Coffee Tour', () => {
     expect(t.session()).not.toBeNull();
     await t.visit('c');
     expect(t.phone.at(-1)![1].seen).toEqual(['a', 'b', 'c']);
-    expect([t.session(), t.btn.textContent]).toEqual([null, 'Commencer ce tour']);
+    expect([t.session(), t.btn.textContent]).toEqual([null, 'Commencer']);
   });
   it('app tuée puis rouverte : le tour reprend, sans second départ', async () => {
     const t = open({ saved: running(), seen: ['a'] });
     await flush();
     expect(t.phone.map(([n]) => n)).toEqual(['update']);
-    expect(t.btn.textContent).toBe('Arrêter le tour');
+    expect(t.btn.textContent).toBe('Arrêter');
   });
   it.each([['déconnexion', '', {}], ['autre compte', 'autre', {}], ['expiration', 'moi', { at: Date.now() - 8 * HOUR }]])('%s : le tour s’arrête', async (_, me, over) => {
     const t = open({ me, saved: running(over) });

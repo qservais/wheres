@@ -174,22 +174,29 @@ const month = (d: Date) => d.toLocaleDateString('fr-BE', { month: 'long', year: 
       show(err.hidden ? '1' : '2');
     }
     let moving = false;
-    /** L'étape est reprise par le côté, la suivante arrive de l'autre, bord net ; la feuille se met à sa taille. */
+    /** Les deux étapes glissent ensemble, bord à bord ; la feuille se met à sa taille. */
     const go = async (step: '1' | '2') => {
       if (moving) return;
-      const still = matchMedia('(prefers-reduced-motion: reduce)').matches, on = step === '2', easing = 'cubic-bezier(0.2, 0, 0, 1)';
-      const part = (n: string) => sheet.querySelector<HTMLElement>(`form > .s${n}`)!;
       moving = true;
-      try {
-        if (!still) await part(on ? '1' : '2').animate({ clipPath: ['inset(0)', on ? 'inset(0 100% 0 0)' : 'inset(0 0 0 100%)'] }, { duration: 140, easing: 'ease-in' }).finished.catch(() => {});
-        const from = sheet.offsetHeight;
-        show(step);
-        if (!still) {
-          sheet.animate({ height: [`${from}px`, `${sheet.offsetHeight}px`] }, { duration: 280, easing });
-          part(step).animate({ clipPath: [on ? 'inset(0 0 0 100%)' : 'inset(0 100% 0 0)', 'inset(0)'], translate: [on ? '24px 0' : '-24px 0', '0 0'] }, { duration: 280, easing });
-        }
-        sheet.querySelector<HTMLElement>('h2')!.focus({ preventScroll: true }); // le bouton touché a disparu : la lecture reprend au titre
-      } finally { moving = false; }
+      const out = [...sheet.querySelectorAll<HTMLElement>(`.s${sheet.dataset.step}`)], from = sheet.offsetHeight;
+      // Celle qui part reste à l'écran, hors du flux, exactement où elle était.
+      const held = out.map((el) => `display:${getComputedStyle(el).display};position:absolute;margin:0;top:${el.offsetTop - sheet.scrollTop}px;left:${el.offsetLeft}px;width:${el.offsetWidth}px`);
+      show(step);
+      sheet.querySelector<HTMLElement>('h2')!.focus({ preventScroll: true }); // le bouton touché s'en va : la lecture reprend au titre
+      if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
+        const x = sheet.clientWidth * (step === '2' ? 1 : -1), timing = { duration: 340, easing: 'cubic-bezier(0.2, 0, 0, 1)' };
+        const to = sheet.offsetHeight;
+        out.forEach((el, i) => { el.style.cssText = held[i]; el.inert = true; });
+        sheet.style.overflow = 'hidden';
+        await Promise.all([
+          sheet.animate({ height: [`${from}px`, `${to}px`] }, timing),
+          ...out.map((el) => el.animate({ translate: ['0 0', `${-x}px 0`] }, timing)),
+          ...[...sheet.querySelectorAll(`.s${step}`)].map((el) => el.animate({ translate: [`${x}px 0`, '0 0'] }, timing)),
+        ].map((a) => a.finished)).catch(() => {}); // feuille fermée en route
+        out.forEach((el) => { el.style.cssText = ''; el.inert = false; });
+        sheet.style.overflow = '';
+      }
+      moving = false;
     };
     prev?.addEventListener('click', () => { go('1'); });
 
@@ -291,7 +298,7 @@ const month = (d: Date) => d.toLocaleDateString('fr-BE', { month: 'long', year: 
     padding: var(--s-4) var(--gutter) calc(var(--s-5) + env(safe-area-inset-bottom));
     background: var(--paper); color: var(--ink);
   }
-  .sheet:popover-open { display: grid; gap: var(--s-4); }
+  .sheet:popover-open { display: grid; gap: var(--s-4); align-content: start; } /* start : le titre ne bouge pas quand la feuille change de taille */
   .grab { width: 48px; height: 4px; background: var(--ink); margin: 0 auto; }
   .give { overflow-x: clip; }
   .x { position: absolute; top: 0; right: 0; display: grid; place-items: center; width: 48px; height: 48px; padding: 0; border: 0; background: none; color: var(--ink); cursor: pointer; }

@@ -26,7 +26,7 @@ test('membre : sa progression, sur une réponse privée', async ({ page, context
   await expect(bar).toHaveAttribute('value', String(await page.locator('.seen').count()));
 });
 
-test('membre sur le web : pas de « Commencer ce tour », réservé à l’app iPhone', async ({ page, context, baseURL }) => {
+test('membre sur le web : pas de « Commencer », réservé à l’app iPhone', async ({ page, context, baseURL }) => {
   test.skip(!cookie, 'PASSPORT_COOKIE absent : pas de session locale');
   await context.addCookies([{ name: '__Secure-better-auth.session_token', value: cookie!, domain: new URL(baseURL!).hostname, path: '/', secure: true, httpOnly: true, sameSite: 'Lax' }]);
   await page.goto(QUARTIER);

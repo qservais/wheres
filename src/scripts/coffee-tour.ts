@@ -1,4 +1,4 @@
-// Coffee Tour lancé sur l'iPhone (TourPlugin.swift) : une activité en direct, de « Commencer ce tour » à la fin du tour.
+// Coffee Tour lancé sur l'iPhone (TourPlugin.swift) : une activité en direct, de « Commencer » à la fin du tour.
 // La session vit sur l'appareil, liée au compte. La progression vient toujours du serveur ; le prochain café se choisit côté iPhone, avec les horaires.
 import type { Plugin } from './native';
 import { mount } from './screen';
@@ -51,7 +51,7 @@ export function bindTour(tour: Plugin, whoami: () => string) {
   mount('[data-coffee-tour]', (box, gone) => {
     const btn = box.querySelector('button')!, msg = box.querySelector('p')!;
     const { path = '', label = '', ids = '' } = box.dataset;
-    const show = () => { btn.textContent = current()?.path === path ? 'Arrêter le tour' : 'Commencer ce tour'; };
+    const show = () => { btn.textContent = current()?.path === path ? 'Arrêter' : 'Commencer'; };
     btn.addEventListener('click', async () => {
       btn.disabled = true;
       msg.textContent = '';

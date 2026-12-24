@@ -76,3 +76,28 @@ test('à boire et à manger : seulement ce que le café sert ; rien de connu : d
   await expect(sheet).toContainText('Avis publié. Merci !');
   expect(sent).toContain('espresso italien');
 });
+
+test('« Continuer » : les deux étapes glissent bord à bord, la feuille n’est jamais vide, puis rien ne reste derrière', async ({ page }) => {
+  const sheet = await open(page);
+  for (const [button, sign] of [['[data-review-next]', 1], ['[data-review-prev]', -1]] as const) {
+    const mid = await sheet.evaluate((el, b) => {
+      const parts = () => [...el.querySelectorAll('form > :is(.s1, .s2)')].map((p) => p.getBoundingClientRect());
+      const title = () => el.querySelector('h2')!.getBoundingClientRect().top - el.getBoundingClientRect().top;
+      el.scrollTop = 0;
+      const before = title();
+      el.querySelector<HTMLElement>(b)!.click();
+      const all = el.getAnimations({ subtree: true }).filter((a) => !(a instanceof CSSTransition));
+      for (const a of all) { a.pause(); a.currentTime = 80; }
+      const [one, two] = parts(), jump = title() - before;
+      for (const a of all) a.play();
+      return { jump, gap: two.left - one.left, width: el.clientWidth, x: one.left, shown: one.height > 0 && two.height > 0 };
+    }, button);
+    expect(mid.shown).toBe(true);
+    expect(mid.jump).toBeCloseTo(0, 0); // le titre reste en place
+    expect(mid.x).toBeLessThan(0);
+    expect(mid.gap).toBeCloseTo(mid.width, 0);
+    await expect(sheet.locator(sign > 0 ? 'form > .s1' : 'form > .s2')).toBeHidden();
+    await expect(sheet.locator('[inert]')).toHaveCount(0);
+    expect(await sheet.evaluate((e) => e.scrollWidth - e.clientWidth)).toBeLessThanOrEqual(0);
+  }
+});
