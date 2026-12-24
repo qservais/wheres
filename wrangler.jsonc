@@ -22,6 +22,8 @@
     }
   ],
   "r2_buckets": [{ "binding": "MEDIA", "bucket_name": "wheres-coffee-media" }],
+  // Cloudflare Images : réencode les photos des propositions (src/domain/contributions.ts). 5 000 par mois gratuites ; au-delà, un refus, jamais une facture.
+  "images": { "binding": "IMAGES" },
   // Cloudflare Email Sending (lien magique). En dev, sendMail écrit en console.
   "send_email": [{ "name": "EMAIL", "allowed_sender_addresses": ["noreply@wheres.coffee"] }],
   "vars": {
@@ -42,6 +44,7 @@
         }
       ],
       "r2_buckets": [{ "binding": "MEDIA", "bucket_name": "wheres-coffee-media" }],
+      "images": { "binding": "IMAGES" },
       "send_email": [{ "name": "EMAIL", "allowed_sender_addresses": ["noreply@wheres.coffee"] }],
       "vars": {
         "PUBLIC_SITE_URL": "https://wheres.coffee"

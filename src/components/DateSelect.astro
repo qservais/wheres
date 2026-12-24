@@ -1,0 +1,17 @@
+---
+// Date en trois listes, dans la langue de la page : jour, mois en toutes lettres, année. Lue par readDay (src/lib/saisie.ts).
+interface Props { name: string; lang?: string; years: number[]; year: number; required?: boolean; label: string }
+const { name, lang = 'fr', years, year, required = false, label } = Astro.props;
+const names = new Intl.DisplayNames(lang, { type: 'dateTimeField' });
+const months = [...Array(12).keys()].map((m) => new Date(Date.UTC(2024, m, 1)).toLocaleDateString(lang === 'fr' ? 'fr-BE' : lang, { month: 'long', timeZone: 'UTC' }));
+---
+<span class="ds" role="group" aria-label={label}>
+  <select name={`${name}-j`} aria-label={names.of('day')} required={required}><option value="">{names.of('day')}</option>{[...Array(31).keys()].map((d) => <option value={d + 1}>{d + 1}</option>)}</select>
+  <select name={`${name}-m`} aria-label={names.of('month')} required={required}><option value="">{names.of('month')}</option>{months.map((m, i) => <option value={i + 1}>{m}</option>)}</select>
+  <select name={`${name}-a`} aria-label={names.of('year')}>{years.map((y) => <option value={y} selected={y === year}>{y}</option>)}</select>
+</span>
+<style>
+  .ds { display: grid; grid-template-columns: 4.6rem minmax(0, 1fr) 5.6rem; gap: var(--s-2); }
+  select { box-sizing: border-box; width: 100%; min-width: 0; min-height: 52px; padding: 0 var(--s-2); border: var(--rule); border-radius: 0; background: var(--paper-hi, var(--paper)); color: var(--ink); font: 400 var(--fs-md)/1.4 var(--font-ui); }
+  option { text-transform: none; }
+</style>

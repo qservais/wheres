@@ -151,10 +151,12 @@ export const DISTRICT_ART: Record<string, string> = {
   'quartier:liege:belle-ile': '/brand/stickers/quartiers/belle-ile.svg',
   'quartier:liege:longdoz-mediacite': '/brand/stickers/quartiers/longdoz-mediacite.svg',
 };
+/** Les Éclaireurs du café : huit dessins du kit, montrés tels quels (ids : ECLAIREUR_STICKERS, src/domain/contributions.ts). */
+const ECLAIREUR_ART = new Set(['coup-de-pouce', 'oeil-de-lynx', 'a-la-bonne-heure', 'denicheur-de-pepites', 'paparazzi', 'guide-du-coin', 'eclaireur', 'la-redaction']);
 /** Visuel d'un badge : sticker de la Library, sinon dessin de quartier ; undefined = rendu de repli (Sticker.astro). */
 export const badgeArtSrc = (badgeId: string): string | undefined => {
   const s = stickerForBadge(badgeId);
-  return s ? stickerSrc(s) : DISTRICT_ART[badgeId];
+  return s ? stickerSrc(s) : DISTRICT_ART[badgeId] ?? (ECLAIREUR_ART.has(badgeId) ? `/brand/stickers/eclaireurs/${badgeId}.svg` : undefined);
 };
 
 /**

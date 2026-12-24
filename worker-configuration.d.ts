@@ -3,6 +3,7 @@
 // Runtime types generated with workerd@1.20261216.1 2026-12-01 nodejs_compat
 interface __BaseEnv_Env {
 	MEDIA: R2Bucket;
+	IMAGES: ImagesBinding;
 	DB: D1Database;
 	EMAIL: SendEmail;
 	ASSETS: Fetcher;
@@ -20,6 +21,7 @@ declare namespace Cloudflare {
 	}
 	interface ProductionEnv {
 		MEDIA: R2Bucket;
+		IMAGES: ImagesBinding;
 		DB: D1Database;
 		EMAIL: SendEmail;
 		ASSETS: Fetcher;

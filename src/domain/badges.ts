@@ -4,6 +4,8 @@ import { chunks, type Db } from '../db/client';
 import { cafes, cities, collectionItems, collections, reviews, userBadges, visits } from '../db/schema';
 import { quartierSlug } from './cafes';
 import { creditMany, WOFFEE_RULES } from './woffees';
+import { contributionMetrics, ECLAIREUR_STICKERS } from './contributions';
+import { ECLAIREURS } from '../lib/features';
 import { evaluateSecrets } from './secret-stickers';
 
 /**
@@ -47,6 +49,15 @@ export const BADGE_RULES = {
     quartier: { name: 'Quartier', description: 'Tous les cafés d’un quartier.', target: null },
     theme: { name: 'Thème', description: 'Tous les cafés d’un thème.', target: null },
     'carnet-complet': { name: 'Carnet complet', description: 'Tous les stickers de quartier d’une ville.', target: null },
+    // Les Éclaireurs du café : propositions validées par la rédaction (cibles : ECLAIREUR_STICKERS). Sans woffees.
+    'coup-de-pouce': { name: 'Coup de pouce', description: 'Ta première proposition validée.', target: 1 },
+    'oeil-de-lynx': { name: 'Œil de lynx', description: '5 corrections publiées.', target: 5 },
+    'a-la-bonne-heure': { name: 'À la bonne heure', description: '5 corrections d’horaires publiées.', target: 5 },
+    'denicheur-de-pepites': { name: 'Dénicheur de pépites', description: 'Un café que tu as proposé rejoint le guide.', target: 1 },
+    paparazzi: { name: 'Paparazzi', description: '5 photos publiées.', target: 5 },
+    'guide-du-coin': { name: 'Guide du coin', description: '15 propositions validées.', target: 15 },
+    eclaireur: { name: 'Éclaireur', description: '30 propositions validées.', target: 30 },
+    'la-redaction': { name: 'La rédaction', description: '100 propositions validées. Un titre pour rire : il ne donne aucun droit.', target: 100 },
   },
   /** Timbres thématiques : tag des cafés → nom du timbre. */
   themes: { torrefaction: 'Torréfacteurs', brunch: 'Brunch', matcha: 'Matcha', filtre: 'Filtre' } as Record<string, string>,
@@ -57,7 +68,7 @@ export const BADGE_RULES = {
   /** Tour de Liège et Hors des sentiers : ville et quartier central exclu. */
   liege: { slug: 'liege', centre: ['Centre', 'Le Carré', 'Centre / Carré'] as readonly string[] }, // le dernier : nom d'avant le 24/12/2026
   /** Badges acquis sans gain de woffees. */
-  noWoffees: ['bonjour-cafe'] as readonly string[],
+  noWoffees: ['bonjour-cafe', 'coup-de-pouce', 'oeil-de-lynx', 'a-la-bonne-heure', 'denicheur-de-pepites', 'paparazzi', 'guide-du-coin', 'eclaireur', 'la-redaction'] as readonly string[],
 } as const;
 
 /** Ce que rapporte à coup sûr un tout premier tampon confirmé sur place : la visite, plus les stickers qu'elle débloque (cible 1). */
@@ -67,13 +78,15 @@ export const FIRST_STAMP_WOFFEES = WOFFEE_RULES.firstConfirmedVisit
 
 export type BadgeKind = keyof typeof BADGE_RULES.badges;
 /** `boutique` : stickers échangés contre des woffees (src/domain/shop.ts), jamais des badges. */
-export type BadgeFamily = 'ville' | 'quartier' | 'theme' | 'voyage' | 'bienvenue' | 'habitudes' | 'avis' | 'boutique';
+export type BadgeFamily = 'ville' | 'quartier' | 'theme' | 'voyage' | 'bienvenue' | 'habitudes' | 'avis' | 'boutique' | 'eclaireurs';
 export const HIDDEN_GEMS_SLUG = 'hidden-gems';
 const FAMILY: Record<string, BadgeFamily> = {
   quartier: 'quartier', theme: 'theme',
   'bonjour-cafe': 'bienvenue', 'premier-tampon': 'bienvenue',
   'jy-retourne': 'habitudes', 'cafe-prefere': 'habitudes', 'weekend-cafe': 'habitudes', specialite: 'habitudes',
   'grand-bonheur': 'avis', 'one-more': 'avis',
+  'coup-de-pouce': 'eclaireurs', 'oeil-de-lynx': 'eclaireurs', 'a-la-bonne-heure': 'eclaireurs', 'denicheur-de-pepites': 'eclaireurs',
+  paparazzi: 'eclaireurs', 'guide-du-coin': 'eclaireurs', eclaireur: 'eclaireurs', 'la-redaction': 'eclaireurs',
 };
 
 /** `local-legend:liege` → `local-legend`. */
@@ -125,11 +138,12 @@ export const loadGuide = (db: Db) => Promise.all([
 /** Calcule la progression et attribue (sans jamais retirer) les badges éligibles. */
 /** `award: false` = lecture seule (progression sans attribution ni woffees), pour l'affichage. `guide` : lectures déjà faites, pour un lot de membres. */
 export async function evaluateBadges(db: Db, userId: string, now = new Date(), { award = true, guide: guideP = loadGuide(db) } = {}): Promise<BadgeEvaluation> {
-  const [visited, reviewed, beforeRows, [refs, [gems], guide]] = await Promise.all([
+  const [visited, reviewed, beforeRows, validated, [refs, [gems], guide]] = await Promise.all([
     db.select({ cafeId: visits.cafeId, cityId: cafes.cityId, citySlug: cities.slug, confirmation: visits.confirmation, visitedOn: visits.visitedOn, quartier: cafes.quartier, tags: cafes.tags })
       .from(visits).innerJoin(cafes, eq(cafes.id, visits.cafeId)).innerJoin(cities, eq(cities.id, cafes.cityId)).where(eq(visits.userId, userId)),
     db.selectDistinct({ cafeId: reviews.cafeId }).from(reviews).where(and(eq(reviews.userId, userId), eq(reviews.status, 'published'))),
     db.select({ id: userBadges.badgeId }).from(userBadges).where(eq(userBadges.userId, userId)),
+    contributionMetrics(db, userId),
     guideP,
   ]);
   const before = new Set(beforeRows.map((r) => r.id));
@@ -172,6 +186,7 @@ export async function evaluateBadges(db: Db, userId: string, now = new Date(), {
     ['grand-bonheur', reviewed.length],
     ['one-more', reviewed.length],
   ];
+  counters.push(...(Object.keys(ECLAIREUR_STICKERS) as (keyof typeof ECLAIREUR_STICKERS)[]).map((k): [keyof typeof B, number, object?] => [k, validated[ECLAIREUR_STICKERS[k][0]], ECLAIREURS ? {} : { out: true }]));
   for (const [k, current, extra] of counters) {
     const { target } = B[k] as { target: number };
     add(k, { current: Math.min(current, target), target }, { ...B[k], ...extra, ...out(target > (cap[k] ?? Infinity)) });

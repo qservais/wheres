@@ -1,0 +1,60 @@
+# Les Éclaireurs du café : mode d'emploi
+
+Un membre propose, la rédaction tranche. Rien n'est publié sans une commande `accept --apply`. Sans `--apply`, chaque commande montre ce qu'elle ferait et n'écrit rien.
+
+Toutes les commandes commencent par `npx tsx scripts/ops/contributions.ts` et finissent par `--env prod` (sans cela, elles lisent la base locale).
+
+## Tous les jours
+
+```bash
+npx tsx scripts/ops/contributions.ts list --env prod
+npx tsx scripts/ops/contributions.ts show <id> --env prod
+npx tsx scripts/ops/contributions.ts export --env prod
+```
+
+- `list` : la file ouverte, la plus ancienne d'abord. `semblables` et `contradictoires` donnent les autres propositions sur le même sujet. `aRouvrir` rappelle les fermetures temporaires dont la date est passée. Filtres : `--status`, `--type`, `--cafe <slug>`.
+- `show` : valeur à l'envoi, valeur actuelle, valeur proposée, et la photo privée copiée dans `.wrangler/contributions/` (ignoré par git ; à effacer après la décision).
+- `export` : la même chose pour toute la file, dans une page à ouvrir sur le Mac.
+
+## Décider
+
+```bash
+npx tsx scripts/ops/contributions.ts accept <id> --source "https://…" --env prod
+npx tsx scripts/ops/contributions.ts accept <id> --source "https://…" --apply --env prod
+npx tsx scripts/ops/contributions.ts refuse <id> --raison "Le café nous a confirmé l'ancien horaire." --apply --env prod
+npx tsx scripts/ops/contributions.ts duplicate <id> --de <id gardé> --apply --env prod
+npx tsx scripts/ops/contributions.ts review <id> --apply --env prod
+npx tsx scripts/ops/contributions.ts undo <id> --apply --env prod
+```
+
+- `--source` est obligatoire : une adresse web, ou quelques mots (« appelé le 3 janvier »).
+- `--raison` est lue par le membre. `--note` reste dans le journal.
+- `review` affiche « À vérifier » au membre et repart de la valeur actuelle. À lancer quand `accept` dit que la fiche a changé.
+- `undo` remet l'ancienne valeur, sauf si quelqu'un a modifié la fiche depuis. Les stickers acquis restent ; ceux qui ne tiennent plus sont listés dans `stickersARevoir`.
+
+## Corriger avant d'accepter
+
+`--valeur` reçoit un JSON. Seuls les champs donnés changent, sauf `days` qui remplace la liste des jours (0 = lundi).
+
+```bash
+accept <id> --source "…" --valeur '{"days":{"1":[{"opens":"08:00","closes":"12:00"},{"opens":"13:30","closes":"18:00"}]}}'
+accept <id> --source "…" --valeur '{"value":"no"}'
+accept <id> --source "…" --valeur '{"address":"Rue Neuve 4","postalCode":"4000"}' --lat 50.64 --lon 5.57
+```
+
+Cas particuliers :
+
+- **Fiche tenue par son gérant** : `accept` s'arrête. Vois avec le gérant, puis ajoute `--gerant-prevenu`.
+- **Nouveau café** : crée et publie d'abord la fiche comme d'habitude, puis `accept <id> --cafe <slug> --source "…"`.
+- **Déménagement** : `--lat` et `--lon` sont obligatoires. Une autre adresse du même nom est un autre café : crée une fiche.
+- **Fermeture définitive** : preuve officielle, ou deux sources. Le nombre de signalements n'en est pas une. Les bons ne bougent pas.
+- **Photo pour la galerie** : regarde-la avant. Après `accept`, lance `scripts/ops/media-variants.ts` pour ses tailles.
+- **Autre précision** : `accept` n'écrit rien sur la fiche. Fais la correction d'abord.
+
+## Le reste
+
+- `answers` : réponses aux questions des tickets, comptées par café. Un signal, jamais une preuve.
+- `reconcile` : rejoue l'attribution des stickers (après une coupure). Rejouable sans risque.
+- Une fiche corrigée ainsi n'est plus écrasée par `data/liege` : mets aussi le fichier à jour, ou garde la base comme référence.
+- Les photos partent 90 jours après la décision. Elles passent par Cloudflare Images (`IMAGES`) : si le service refuse, la proposition part sans être perdue et le membre lit « réessaie ». Aucune photo n'est gardée non nettoyée.
+- Couper la fonction : `ECLAIREURS = false` dans `src/lib/features.ts`, puis déployer. Les données et les stickers acquis restent.

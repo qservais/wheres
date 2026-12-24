@@ -1,0 +1,169 @@
+---
+// Une proposition d'Éclaireur : le choix du sujet, puis un seul formulaire, relu avant l'envoi. Rendu par /contribuer/, repris tel quel dans la
+// feuille d'une fiche, d'Explorer ou d'un ticket (src/scripts/contrib.ts). Tout marche sans JS : les panneaux s'ouvrent en CSS.
+import Icon, { type IconName } from './Icon.astro';
+import DateSelect from './DateSelect.astro';
+import TimeField from './TimeField.astro';
+import { ATTRIBUTES, type ContributionKind, type Match, type Slot } from '../domain/contributions';
+import { slot } from '../lib/hours';
+import { t, type MessageKey } from '../lib/i18n';
+
+interface Props {
+  lang: string; signedIn: boolean; type: ContributionKind | null;
+  cafe: { id: string; name: string; address: string; status: string; postalCode: string | null; tags: string[]; specialties: string[]; hours: (Slot & { weekday: number })[] } | null;
+  prefill?: { name?: string; city?: string; day?: number }; error?: MessageKey; matches?: Match[]; sent?: boolean; self: string;
+}
+const { lang, signedIn, type, cafe, prefill = {}, error, matches = [], sent, self } = Astro.props;
+const T = (k: MessageKey) => t(lang, k);
+const KINDS: [ContributionKind, IconName][] = [['hours', 'clock'], ['exception', 'calendar'], ['closure', 'door'], ['address', 'pin'], ['attribute', 'coffee'], ['photo', 'camera'], ['other', 'edit']];
+const step = (k: ContributionKind) => `/${lang}/contribuer/?${new URLSearchParams({ ...(cafe ? { cafe: cafe.id } : {}), type: k })}`;
+const days = [...Array(7).keys()].map((d) => ({
+  d, name: new Date(Date.UTC(2024, 0, 1 + d, 12)).toLocaleDateString(lang === 'fr' ? 'fr-BE' : lang, { weekday: 'long', timeZone: 'UTC' }),
+  slots: cafe?.hours.filter((h) => h.weekday === d) ?? [],
+}));
+const year = Number(new Date().toLocaleDateString('en-CA', { timeZone: 'Europe/Brussels' }).slice(0, 4));
+const has = (a: keyof typeof ATTRIBUTES) => !!cafe && (cafe[ATTRIBUTES[a].column] as string[]).includes(ATTRIBUTES[a].value);
+const title = type ? T(`contrib.kind.${type}`) : cafe ? T('contrib.what') : T('contrib.propose');
+---
+<div class="ctr" data-contrib data-title={title}>
+  {sent ? (
+    <div class="ctr-done" data-sent>
+      <img src="/brand/mascots/16-approved.svg" alt="" width="128" height="128" />
+      <h2 tabindex="-1">{T('contrib.done')}</h2>
+      <a class="btn btn-ink" href={`/${lang}/profil/contributions/`}>{T('contrib.mine')}</a>
+    </div>
+  ) : (
+  <>
+  <header class="ctr-head">
+    {cafe && <p class="ctr-where"><strong>{cafe.name}</strong> {cafe.address}</p>}
+    <h2 tabindex="-1">{title}</h2>
+    {type && cafe && <a class="ctr-back" href={`/${lang}/contribuer/?cafe=${cafe.id}`} data-contrib-step><Icon name="arrow-left" size={18} />{T('contrib.back')}</a>}
+  </header>
+  {!type ? (
+    <ul class="ctr-kinds" role="list">
+      {KINDS.map(([k, icon]) => (
+        <li><a href={step(k)} data-contrib-step><Icon name={icon} size={24} /><span><strong>{T(`contrib.kind.${k}`)}</strong><small>{T(`contrib.kind.${k}.d` as MessageKey)}</small></span><Icon name="chevron-right" size={20} /></a></li>
+      ))}
+    </ul>
+  ) : (
+    <form method="post" action="/api/contributions/" enctype="multipart/form-data" novalidate data-contrib-form data-astro-reload data-key={`${cafe?.id ?? ''}:${type}`}
+      data-failed={T('contrib.failed')} data-sending={T('contrib.sending')} data-next-label={T('contrib.next')}>
+      <input type="hidden" name="type" value={type} />
+      <input type="hidden" name="lang" value={lang} />
+      <input type="hidden" name="cle" value={crypto.randomUUID()} />
+      {cafe && <input type="hidden" name="cafeId" value={cafe.id} />}
+      <p class="ctr-err" role="alert" data-error hidden={!error}>{error && T(error)}</p>
+
+      <div class="ctr-fields" data-fields>
+        {type === 'hours' && (
+          <fieldset>
+            <legend>{T('contrib.days')}</legend>
+            <p class="ctr-hint">{T('contrib.days.hint')}</p>
+            {days.map(({ d, name, slots }) => (
+              <div class="ctr-day" data-recap={name}>
+                <label class="ctr-pick"><input type="checkbox" name="jour" value={d} checked={prefill.day === d} data-day /><span>{name}</span><small>{slots.length ? slots.map((s) => <span class="slot">{slot(s, lang)}</span>) : cafe?.hours.length ? T('contrib.day.closed') : T('contrib.day.none')}</small></label>
+                <div class="ctr-panel">
+                  <div class="ctr-pills" role="radiogroup" aria-label={name}>
+                    <label><input type="radio" name={`j${d}`} value="open" checked={prefill.day === d} data-need /><span>{T('contrib.day.open')}</span></label>
+                    <label><input type="radio" name={`j${d}`} value="closed" data-need /><span>{T('contrib.day.closed')}</span></label>
+                    <label><input type="radio" name={`j${d}`} value="unknown" data-need /><span>{T('contrib.day.unknown')}</span></label>
+                  </div>
+                  <div class="ctr-open">
+                    <div class="ctr-slot"><label>{T('contrib.from')}<TimeField lang={lang} name={`j${d}-o1`} value={slots[0]?.opens} data-need /></label><label>{T('contrib.to')}<TimeField lang={lang} name={`j${d}-c1`} value={slots[0]?.closes} data-need /></label></div>
+                    <div class="ctr-slot ctr-slot2" role="group" aria-label={T('contrib.slot.2')}><label>{T('contrib.from')}<TimeField lang={lang} name={`j${d}-o2`} value={slots[1]?.opens} data-need /></label><label>{T('contrib.to')}<TimeField lang={lang} name={`j${d}-c2`} value={slots[1]?.closes} data-need /></label></div>
+                    <label class="ctr-more"><input type="checkbox" name={`j${d}-deux`} value="oui" checked={slots.length > 1} data-silent /><span class="add"><Icon name="plus" size={18} />{T('contrib.slot.add')}</span><span class="del"><Icon name="minus" size={18} />{T('contrib.slot.remove')}</span></label>
+                  </div>
+                </div>
+              </div>
+            ))}
+          </fieldset>
+        )}
+        {type === 'exception' && (
+          <>
+            <div class="ctr-field" data-recap={T('contrib.date')}><span>{T('contrib.date')}</span><DateSelect name="date" lang={lang} years={[year, year + 1]} year={year} label={T('contrib.date')} required /></div>
+            <div class="ctr-group" data-recap={T('contrib.kind.hours')}>
+              <div class="ctr-pills" role="radiogroup" aria-label={T('contrib.kind.hours')}>
+                <label><input type="radio" name="etat" value="closed" required /><span>{T('contrib.day.closed')}</span></label>
+                <label><input type="radio" name="etat" value="open" required /><span>{T('contrib.day.open')}</span></label>
+              </div>
+              <div class="ctr-open"><div class="ctr-slot"><label>{T('contrib.from')}<TimeField lang={lang} name="ex-o1" data-need /></label><label>{T('contrib.to')}<TimeField lang={lang} name="ex-c1" data-need /></label></div></div>
+            </div>
+          </>
+        )}
+        {type === 'closure' && (
+          <div class="ctr-group">
+            <div class="ctr-pills" role="radiogroup" aria-label={T('contrib.kind.closure')} data-recap={T('contrib.kind.closure')}>
+              <label><input type="radio" name="etat" value="temporary" required /><span>{T('contrib.closure.temporary')}</span></label>
+              <label><input type="radio" name="etat" value="permanent" required /><span>{T('contrib.closure.permanent')}</span></label>
+              {cafe?.status !== 'published' && <label><input type="radio" name="etat" value="reopened" required /><span>{T('contrib.closure.reopened')}</span></label>}
+            </div>
+            <div class="ctr-temp"><div class="ctr-field" data-recap={T('contrib.closure.since')}><span>{T('contrib.closure.since')} <em>{T('contrib.optional')}</em></span><DateSelect name="du" lang={lang} years={[year - 1, year, year + 1]} year={year} label={T('contrib.closure.since')} /></div><div class="ctr-field" data-recap={T('contrib.closure.until')}><span>{T('contrib.closure.until')} <em>{T('contrib.optional')}</em></span><DateSelect name="au" lang={lang} years={[year, year + 1, year + 2]} year={year} label={T('contrib.closure.until')} /></div></div>
+          </div>
+        )}
+        {type === 'address' && (
+          <>
+            <p class="ctr-now"><small>{T('contrib.now')}</small> {cafe?.address}{cafe?.postalCode && `, ${cafe.postalCode}`}</p>
+            <label class="ctr-field" data-recap={T('contrib.address.new')}><span>{T('contrib.address.new')}</span><input name="adresse" maxlength="200" minlength="4" autocomplete="off" required /></label>
+            <label class="ctr-field" data-recap={T('contrib.address.cp')}><span>{T('contrib.address.cp')} <em>{T('contrib.optional')}</em></span><input name="cp" maxlength="12" autocomplete="off" /></label>
+            <fieldset data-recap={T('contrib.address.moved')}><legend>{T('contrib.address.moved')}</legend><div class="ctr-pills"><label><input type="radio" name="demenage" value="oui" required /><span>{T('contrib.yes')}</span></label><label><input type="radio" name="demenage" value="non" required /><span>{T('contrib.no')}</span></label></div></fieldset>
+          </>
+        )}
+        {type === 'attribute' && (
+          <>
+            <fieldset data-recap={T('contrib.kind.attribute')}><legend>{T('contrib.attribute.which')}</legend><div class="ctr-pills">{(Object.keys(ATTRIBUTES) as (keyof typeof ATTRIBUTES)[]).map((a) => <label><input type="radio" name="attribut" value={a} required /><span>{T(`contrib.attr.${a}`)}{has(a) && <Icon name="check" size={14} label={T('contrib.now')} />}</span></label>)}</div><p class="ctr-hint"><Icon name="check" size={14} /> {T('contrib.now')}</p></fieldset>
+            <fieldset data-recap={T('contrib.attribute.has')}><legend>{T('contrib.attribute.has')}</legend><div class="ctr-pills"><label><input type="radio" name="valeur" value="yes" required /><span>{T('contrib.yes')}</span></label><label><input type="radio" name="valeur" value="no" required /><span>{T('contrib.no')}</span></label><label><input type="radio" name="valeur" value="unknown" required /><span>{T('contrib.unknown')}</span></label></div></fieldset>
+          </>
+        )}
+        {type === 'new_place' && (
+          <>
+            <label class="ctr-field" data-recap={T('contrib.place.name')}><span>{T('contrib.place.name')}</span><input name="nom" maxlength="120" minlength="2" value={prefill.name} autocomplete="off" required /></label>
+            <label class="ctr-field" data-recap={T('contrib.place.city')}><span>{T('contrib.place.city')}</span><input name="ville" maxlength="80" minlength="2" value={prefill.city} autocomplete="off" required /></label>
+            <label class="ctr-field" data-recap={T('contrib.place.address')}><span>{T('contrib.place.address')}</span><input name="adresse" maxlength="200" autocomplete="off" aria-describedby="ctr-where" /></label>
+            <label class="ctr-field" data-recap={T('contrib.place.link')}><span>{T('contrib.place.link')}</span><input type="url" name="lien" maxlength="500" inputmode="url" placeholder="https://" autocomplete="off" aria-describedby="ctr-where" /></label>
+            <p class="ctr-hint" id="ctr-where">{T('contrib.place.where')}</p>
+          </>
+        )}
+        {type === 'photo' && (
+          <div class="ctr-group">
+            <label class="ctr-field" data-recap={T('contrib.photo.file')}><span>{T('contrib.photo.file')}</span><span class="ctr-file"><input type="file" name="photo" accept="image/*" required aria-describedby="ctr-file" /><span class="ctr-pickfile"><Icon name="camera" size={18} />{T('contrib.photo.pick')}</span><output data-file></output></span></label>
+            <p class="ctr-hint" id="ctr-file">{T('contrib.photo.file.hint')}</p>
+            <fieldset data-recap={T('contrib.photo.use')}><legend>{T('contrib.photo.use')}</legend><div class="ctr-pills"><label><input type="radio" name="usage" value="proof" required /><span>{T('contrib.photo.proof')}</span></label><label><input type="radio" name="usage" value="gallery" required /><span>{T('contrib.photo.gallery')}</span></label></div></fieldset>
+            <div class="ctr-gallery">
+              {(['droits', 'publication', 'personnes'] as const).map((k, i) => <label class="ctr-check"><input type="checkbox" name={k} value="oui" data-need data-silent /><span>{T((['contrib.photo.rights', 'contrib.photo.publish', 'contrib.photo.people'] as const)[i])}</span></label>)}
+              <label class="ctr-field" data-recap={T('contrib.photo.credit')}><span>{T('contrib.photo.credit')}</span><input name="credit" maxlength="60" autocomplete="off" data-need /></label>
+            </div>
+          </div>
+        )}
+
+        <label class="ctr-field" data-recap={T(type === 'closure' ? 'contrib.closure.why' : type === 'new_place' ? 'contrib.place.why' : type === 'other' ? 'contrib.other.text' : 'contrib.detail')}>
+          <span>{T(type === 'closure' ? 'contrib.closure.why' : type === 'new_place' ? 'contrib.place.why' : type === 'other' ? 'contrib.other.text' : 'contrib.detail')}{type !== 'other' && <em class="ctr-opt"> {T('contrib.optional')}</em>}</span>
+          <textarea name="texte" rows="3" maxlength="500" required={type === 'other'} minlength={type === 'other' ? 5 : undefined}></textarea>
+          {type === 'closure' && <small class="ctr-hint">{T('contrib.closure.why.hint')}</small>}
+        </label>
+        {type !== 'photo' && (
+          <label class="ctr-field" data-recap={T('contrib.kind.photo')}><span>{T(type === 'new_place' ? 'contrib.place.photo' : type === 'hours' || type === 'exception' || type === 'closure' ? 'contrib.door' : 'contrib.kind.photo')} <em>{T('contrib.optional')}</em></span><span class="ctr-file"><input type="file" name="photo" accept="image/*" /><span class="ctr-pickfile"><Icon name="camera" size={18} />{T('contrib.photo.pick')}</span><output data-file></output></span><small class="ctr-hint">{T('contrib.private')}</small></label>
+        )}
+      </div>
+
+      <div class="ctr-recap" data-recap-pane hidden>
+        <h3 tabindex="-1">{T('contrib.recap')}</h3>
+        <dl></dl>
+        {!signedIn && <p class="ctr-hint">{T('contrib.login.why')}</p>}
+      </div>
+      <div class="ctr-match" data-match hidden={!matches.length}>
+        <h3 tabindex="-1">{T('contrib.match.title')}</h3>
+        <ul role="list">{matches.map((m) => <li><a href={m.href}><strong>{m.name}</strong> <span>{m.address}</span></a></li>)}</ul>
+        <p class="ctr-hint">{T('contrib.match.body')}</p>
+        <label class="ctr-check" data-nojs><input type="checkbox" name="autre" value="oui" data-silent /><span>{T('contrib.match.other')}</span></label>
+      </div>
+
+      <div class="ctr-foot">
+        <button type="button" class="btn btn-ghost" data-edit hidden>{T('contrib.edit')}</button>
+        <button type="submit" class="btn btn-ink" data-send data-label={signedIn ? T('contrib.send') : T('contrib.login')} data-other={T('contrib.match.other')}>{signedIn ? T('contrib.send') : T('contrib.login')}</button>
+      </div>
+      {!signedIn && <a hidden data-login href={`/${lang}/connexion/?next=${encodeURIComponent(self)}`}></a>}
+    </form>
+  )}
+  </>
+  )}
+</div>

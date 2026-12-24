@@ -19,6 +19,7 @@ if (!isPublishedLang(lang)) return new Response(null, { status: 404 });
     <tbody>
       <tr><td>Nom, e-mail, et photo de profil si tu te connectes avec Google</td><td>Créer et sécuriser ton compte</td><td>Exécution du service demandé (6.1.b)</td></tr>
       <tr><td>Favoris, visites, notes et photos de visite, stickers</td><td>Ton passeport et ta collection</td><td>Exécution du service demandé (6.1.b)</td></tr>
+      <tr><td>Propositions pour le guide (correction, nouveau café, photo), réponses aux questions après une visite</td><td>Garder les fiches justes et te dire ce que la rédaction a décidé</td><td>Exécution du service demandé (6.1.b)</td></tr>
       <tr><td>Position ponctuelle lors d'une visite (si tu l'acceptes)</td><td>Te proposer le café où tu te trouves (« Je suis sur place ») et confirmer une visite à moins de 150 m du café. Seul le résultat (« confirmée » ou « notée ») est gardé, jamais la position</td><td>Consentement (6.1.a), donné dans le navigateur ou dans l'application</td></tr>
       <tr><td>Revendication : rôle, e-mail professionnel, preuve ou justificatif</td><td>Vérifier que tu gères l'établissement</td><td>Exécution du service demandé (6.1.b) et intérêt légitime à éviter les usurpations (6.1.f)</td></tr>
       <tr><td>Cookie <code>wc_like</code> : identifiant aléatoire, posé seulement quand tu aimes un café sans être connecté, gardé un an. Nous n'en conservons qu'une empreinte chiffrée (hachage)</td><td>Compter un seul « j'aime » par personne et te permettre de le retirer</td><td>Intérêt légitime (6.1.f) ; cookie strictement nécessaire à la fonction que tu utilises</td></tr>
@@ -68,6 +69,8 @@ if (!isPublishedLang(lang)) return new Response(null, { status: 404 });
     <li>Cookie <code>wc_rev</code> : l'heure de ta dernière action (un « j'aime », une visite), gardée cinq minutes, pour ne jamais te montrer une page périmée. Strictement nécessaire à l'affichage, il n'est pas conservé chez nous.</li>
     <li>Jours d'ouverture d'une page connecté : 31 jours, puis effacés automatiquement. Historique « À visiter » et stickers secrets : jusqu'à la suppression de ton compte.</li>
     <li>Justificatifs de revendication : supprimés 90 jours après la décision.</li>
+    <li>Photos jointes à une proposition : privées, débarrassées de leurs métadonnées (lieu, appareil) avant d'être enregistrées, supprimées 90 jours après la décision, tout de suite si tu retires ta proposition. Seule une photo proposée pour la galerie, avec ton accord, peut devenir publique.</li>
+    <li>Propositions et réponses : jusqu'à la suppression de ton compte. Une correction déjà publiée reste alors sur la fiche, sans ton nom ni ton mot.</li>
     <li>Sessions : jusqu'à leur expiration ou ta déconnexion. Liens de connexion par e-mail : 15 minutes. Codes de connexion de l'application : 10 minutes.</li>
     <li>Journaux techniques : minimaux (sans position ni note), conservés quelques jours par l'hébergeur.</li>
     <li>Journal des modifications de fiches : conservé, mais ton identifiant y est effacé à la suppression du compte.</li>

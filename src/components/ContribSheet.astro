@@ -1,0 +1,12 @@
+---
+// Feuille des propositions : un seul <dialog>, créé au premier toucher d'un lien [data-contrib-open]. Le formulaire est celui de /contribuer/,
+// demandé à ce moment-là : la fiche n'en porte pas le poids. Sans JS, le lien ouvre la page.
+import { t } from '../lib/i18n';
+import '../styles/contrib.css';
+interface Props { lang: string }
+const { lang } = Astro.props;
+---
+<span hidden data-contrib-close-label={t(lang, 'contrib.close')}></span>
+<script>
+  import '../scripts/contrib';
+</script>

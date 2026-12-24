@@ -129,8 +129,22 @@ export function claimsOf(db: Db, userId: string) {
     .where(eq(businessClaims.userId, userId));
 }
 
-const TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
+export const TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
+
+/** Créneaux d'une semaine ou d'un jour : heures valides, deux par jour au plus, sans chevauchement. */
+export function checkSlots(hours: { weekday: number; opens: string; closes: string }[]): void {
+  for (const h of hours) {
+    if (!Number.isInteger(h.weekday) || h.weekday < 0 || h.weekday > 6 || !TIME.test(h.opens) || !TIME.test(h.closes) || h.opens === h.closes) {
+      throw new ClaimError(422, 'Horaires invalides : une heure d’ouverture et de fermeture (HH:MM) par créneau.');
+    }
+  }
+  for (const day of Map.groupBy(hours, (h) => h.weekday).values()) {
+    const [a, b, extra] = day.sort((x, y) => x.opens.localeCompare(y.opens));
+    // Seul le dernier créneau peut passer minuit (« 18:00 à 02:00 »).
+    if (extra || (b && (a.closes < a.opens || a.closes > b.opens))) throw new ClaimError(422, 'Deux créneaux par jour au plus, sans chevauchement.');
+  }
+}
 
 export interface OwnerPatch {
   name?: string; address?: string;
@@ -185,16 +199,7 @@ export async function submitOwnerEdit(db: Db, userId: string, cafeId: string, pa
   }
 
   if (patch.hours) {
-    for (const h of patch.hours) {
-      if (!Number.isInteger(h.weekday) || h.weekday < 0 || h.weekday > 6 || !TIME.test(h.opens) || !TIME.test(h.closes) || h.opens === h.closes) {
-        throw new ClaimError(422, 'Horaires invalides : une heure d’ouverture et de fermeture (HH:MM) par créneau.');
-      }
-    }
-    for (const day of Map.groupBy(patch.hours, (h) => h.weekday).values()) {
-      const [a, b, extra] = day.sort((x, y) => x.opens.localeCompare(y.opens));
-      // Seul le dernier créneau peut passer minuit (« 18:00 à 02:00 »).
-      if (extra || (b && (a.closes < a.opens || a.closes > b.opens))) throw new ClaimError(422, 'Deux créneaux par jour au plus, sans chevauchement.');
-    }
+    checkSlots(patch.hours);
     const before = await db.select({ weekday: openingHours.weekday, opens: openingHours.opens, closes: openingHours.closes }).from(openingHours).where(eq(openingHours.cafeId, cafeId));
     await db.batch([
       db.delete(openingHours).where(eq(openingHours.cafeId, cafeId)),

@@ -12,7 +12,7 @@ import { addDays, localParts, todayInBrussels } from './secret-stickers';
 
 const LANG = 'fr'; // le guide est publié en français
 /**
- * Membres servis par passage du cron : 7 requêtes D1 et un envoi chacun, plus une quinzaine pour le passage, sous les 1 000 requêtes
+ * Membres servis par passage du cron : 8 requêtes D1 et un envoi chacun, plus une quinzaine pour le passage, sous les 1 000 requêtes
  * qu'une invocation peut adresser à D1 (limite la plus stricte des deux pages de limites, formule payante).
  * shortcut: 4 passages le 1er (wrangler.jsonc) × 100 = 400 récaps par mois ; au-delà, élargir la plage horaire du cron.
  */

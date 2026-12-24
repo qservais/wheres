@@ -1,0 +1,41 @@
+---
+// Les Éclaireurs du café : la page d'une proposition. ?cafe=<id>&type=<sujet>&jour=<0-6> pour une fiche, ?type=new_place&q=&ville= pour un nouveau café.
+// Un invité la lit et la remplit ; le compte n'est demandé qu'à l'envoi.
+import { env } from 'cloudflare:workers';
+import { eq } from 'drizzle-orm';
+import Base from '../../layouts/Base.astro';
+import ContribForm from '../../components/ContribForm.astro';
+import Icon from '../../components/Icon.astro';
+import { getDb } from '../../db/client';
+import { openingHours } from '../../db/schema';
+import { isKind, listedCafe, similarCafes } from '../../domain/contributions';
+import { ECLAIREURS } from '../../lib/features';
+import { isPublishedLang, MESSAGES, t, type MessageKey } from '../../lib/i18n';
+import '../../styles/contrib.css';
+
+const { lang } = Astro.params;
+if (!ECLAIREURS || !isPublishedLang(lang)) return new Response(null, { status: 404 });
+Astro.response.headers.set('cache-control', 'private, no-store');
+const p = Astro.url.searchParams, db = getDb(env);
+const asked = p.get('type');
+const row = p.get('cafe') ? await listedCafe(db, p.get('cafe')!) : null;
+if (p.get('cafe') && !row) return new Response(null, { status: 404 });
+const cafe = row ? { ...row, hours: await db.select({ weekday: openingHours.weekday, opens: openingHours.opens, closes: openingHours.closes }).from(openingHours).where(eq(openingHours.cafeId, row.id)).orderBy(openingHours.weekday, openingHours.opens) } : null;
+// Sans café, une seule proposition possible : en ajouter un.
+const type = cafe ? (isKind(asked) && asked !== 'new_place' ? asked : null) : 'new_place';
+const err = p.get('erreur'), error = err?.startsWith('contrib.') && Object.hasOwn(MESSAGES.fr, err) ? (err as MessageKey) : undefined;
+const name = p.get('q')?.slice(0, 120), city = p.get('ville')?.slice(0, 80);
+const matches = error === 'contrib.match.title' && name && city ? await similarCafes(db, lang, { name, city, address: p.get('adresse') }) : [];
+const back = row ? `/${lang}/${row.country}/${row.citySlug}/${row.slug}/` : `/${lang}/explore/`;
+const day = p.has('jour') ? Number(p.get('jour')) : undefined;
+---
+<Base lang={lang} title={t(lang, row ? 'contrib.open' : 'contrib.propose')} description={t(lang, 'contrib.mine.desc')} canonical={new URL(`/${lang}/contribuer/`, Astro.site).href} noindex>
+  <div class="wrap ctr-page">
+    <a class="ctr-home" href={back}><Icon name="arrow-left" size={20} />{row?.name ?? t(lang, 'contrib.back')}</a>
+    <h1 class="h h-page">{t(lang, row ? 'contrib.open' : 'contrib.propose')}</h1>
+    <ContribForm lang={lang} signedIn={!!Astro.locals.user} type={type} cafe={cafe} prefill={{ name, city, day }} error={error} matches={matches} sent={p.has('envoi')} self={`${Astro.url.pathname}${Astro.url.search}`} />
+  </div>
+</Base>
+<script>
+  import '../../scripts/contrib';
+</script>

@@ -75,7 +75,9 @@ const insert = (table, row, conflict) => {
 };
 const ms = (d) => Date.parse(`${d}T12:00:00Z`);
 /** Fiche touchée par un gérant (droit accordé ou demande de modification) : le seed ne réécrit plus ses faits. */
-const touched = (id) => `(EXISTS (SELECT 1 FROM business_managers WHERE cafe_id = ${q(id)}) OR EXISTS (SELECT 1 FROM edit_requests WHERE cafe_id = ${q(id)}))`;
+const touched = (id) => `(EXISTS (SELECT 1 FROM business_managers WHERE cafe_id = ${q(id)}) OR EXISTS (SELECT 1 FROM edit_requests WHERE cafe_id = ${q(id)}) OR ${helped(id, ['hours', 'address', 'attribute', 'closure', 'other'])})`;
+/** Fiche corrigée grâce à un membre (proposition acceptée par la rédaction) : mêmes égards, pastilles et spécialités comprises. */
+const helped = (id, kinds) => `EXISTS (SELECT 1 FROM contributions WHERE cafe_id = ${q(id)} AND status = 'accepted' AND kind IN (${kinds.map(q).join(', ')}))`;
 /** INSERT … SELECT qui ne fait rien si `cond` est vraie ou si la ligne existe déjà. */
 const insertUnless = (table, row, cond) => {
   const cols = Object.keys(row);
@@ -120,7 +122,7 @@ export function buildSeedStatements(candidats, selection, { media = {}, hours = 
     const upd = Object.keys(cafeRow).filter((c) => c !== 'id' && c !== 'created_at')
       .map((c) => (c === 'status' ? "status = CASE WHEN cafes.status IN ('closed', 'temp_closed') THEN cafes.status ELSE excluded.status END" : `${c} = excluded.${c}`));
     out.push(`${insert('cafes', cafeRow)} ON CONFLICT(id) DO UPDATE SET ${upd.join(', ')} WHERE NOT ${touched(id)}`);
-    out.push(`UPDATE cafes SET editorial_fr = ${q(cafeRow.editorial_fr)}, editorial_author = ${q(cafeRow.editorial_author)}, specialties = ${q(cafeRow.specialties)}, tags = ${q(cafeRow.tags)}, quartier = ${q(cafeRow.quartier)} WHERE id = ${q(id)}`);
+    out.push(`UPDATE cafes SET editorial_fr = ${q(cafeRow.editorial_fr)}, editorial_author = ${q(cafeRow.editorial_author)}, ${['specialties', 'tags'].map((c) => `${c} = CASE WHEN ${helped(id, ['attribute'])} THEN ${c} ELSE ${q(cafeRow[c])} END`).join(', ')}, quartier = ${q(cafeRow.quartier)} WHERE id = ${q(id)}`);
 
     // Sources et horaires : rechargés seulement si la fiche n'est pas touchée. Médias : jamais effacés (un retrait ops reste retiré).
     for (const t of ['field_sources', 'opening_hours']) out.push(`DELETE FROM ${t} WHERE cafe_id = ${q(id)} AND NOT ${touched(id)}`);

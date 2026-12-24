@@ -11,6 +11,7 @@ import CafeCard from '../../../../components/CafeCard.astro';
 import CafeGallery from '../../../../components/CafeGallery.astro';
 import CafeFacts from '../../../../components/CafeFacts.astro';
 import ClaimLink from '../../../../components/ClaimLink.astro';
+import ContribEntry from '../../../../components/ContribEntry.astro';
 import ContextBack from '../../../../components/ContextBack.astro';
 import FriendsHere from '../../../../components/FriendsHere.astro';
 import GooglePlaceBlock from '../../../../components/GooglePlaceBlock.astro';
@@ -25,7 +26,8 @@ import { visitedCafeIds } from '../../../../domain/cafes';
 import { cafeLinks } from '../../../../lib/linking';
 import { cafeData } from '../../../../lib/once';
 import CafeMenu from '../../../../components/CafeMenu.astro';
-import { isPublishedLang } from '../../../../lib/i18n';
+import { ECLAIREURS } from '../../../../lib/features';
+import { isPublishedLang, t } from '../../../../lib/i18n';
 import { keepHyphens, splitCafeName } from '../../../../lib/names';
 import { cafeDescription, cafeTitle, jsonLdBreadcrumb, jsonLdCafe } from '../../../../lib/seo';
 import { cityPages } from '../../../../lib/themes';
@@ -146,6 +148,7 @@ const cited = edito ? specs.find((s) => { const k = s.toLocaleLowerCase('fr'); r
         <section class="infos" aria-labelledby="infos">
           <SectionLabel id="infos" text="Infos pratiques" />
           <CafeFacts cafe={cafe} />
+          {ECLAIREURS && <ContribEntry lang={lang} href={`/${lang}/contribuer/?cafe=${cafe.id}`} ask={t(lang, 'contrib.ask')} label={t(lang, 'contrib.open')} pose="15-review" />}
         </section>
       </aside>
 
@@ -207,7 +210,7 @@ const cited = edito ? specs.find((s) => { const k = s.toLocaleLowerCase('fr'); r
             ))}
           </ul>
           <p class="small">Emplacement : © les contributeurs d'<a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> (ODbL). <a href="/fr/methode/">Notre méthode</a>.</p>
-          <p class="small">Une erreur sur cette fiche ? <a href={`mailto:contact@wheres.coffee?subject=${encodeURIComponent(`Fiche ${cafe.name}`)}`}>contact@wheres.coffee</a></p>
+          <p class="small">{ECLAIREURS ? 'Un autre sujet ?' : 'Une erreur sur cette fiche ?'} <a href={`mailto:contact@wheres.coffee?subject=${encodeURIComponent(`Fiche ${cafe.name}`)}`}>contact@wheres.coffee</a></p>
           <PhotoCredit photos={cafe.photos} />
         </details>
       </div>
