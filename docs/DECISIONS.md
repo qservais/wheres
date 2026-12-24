@@ -9,6 +9,10 @@ Les plus récentes d'abord. Une ligne par décision importante. Une décision re
 | 24/12/2026 | **Gestion en discutant** plutôt qu'un back-office. La base de production est la seule source de vérité. Architecture prête pour MCP, non développé | gérer depuis l'iPhone, sans redéployer | données |
 | 24/12/2026 | Opérations simples directes ; opérations sensibles sur les données avec confirmation, historique et annulation | rapidité sans risque | données |
 | 24/12/2026 | Typographie harmonisée, sans nombre d'or appliqué partout ; captures avant publication | garder la personnalité | PR 89, non publiée |
+| 24/12/2026 | Gestion en discutant : conception validée, développée par lots. Confirmation obligatoire pour publier un café ou modifier une fiche tenue par son gérant | gérer sans back-office complet ni perte | `docs/gestion.md` |
+| 24/12/2026 | Horaires anciens après 90 jours, informations manquantes d'abord. Rapport le lundi à 9 h, heure belge | priorités de la semaine | lot 3 |
+| 24/12/2026 | L'historique ne garde plus les textes des membres | vie privée | lot 0 |
+| 24/12/2026 | Surveillance automatique des issues quatre fois par jour, une issue fiable et autorisée au plus par passage | collaboration autonome | `AGENTS.md` |
 | 24/12/2026 | « King du comptoir » ; la récompense est une couronne, la rubrique s'appelle « Mes couronnes ». Acquis et identifiants inchangés. Pas de lancement sans validation de la mécanique complète | valider avant d'activer | PR 85, non publiée |
 | 24/12/2026 | Une proposition de membre n'est publiée que sur sa décision | maîtrise éditoriale | Éclaireurs |
 | 24/12/2026 | Fusionner sur `main` vaut mise en ligne du site | ne pas valider deux fois | site, pas les stores |

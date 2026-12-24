@@ -558,7 +558,13 @@ export const auditLog = sqliteTable('audit_log', {
   entityId: text('entity_id'),
   payload: text('payload', { mode: 'json' }),
   createdAt: ts('created_at').notNull(),
-}, (t) => [index('audit_log_entity').on(t.entity, t.entityId)]);
+  // Posés par le moteur d'opérations (src/domain/ops/engine.ts) ; absents des lignes plus anciennes.
+  opKey: text('op_key'),
+  channel: text('channel'),
+  before: text('before', { mode: 'json' }),
+  after: text('after', { mode: 'json' }),
+  undoes: text('undoes'),
+}, (t) => [index('audit_log_entity').on(t.entity, t.entityId), uniqueIndex('audit_log_op_key').on(t.opKey), uniqueIndex('audit_log_undoes').on(t.undoes)]);
 
 export const apiUsage = sqliteTable('api_usage', {
   day: text('day').notNull(),

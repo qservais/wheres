@@ -6,9 +6,14 @@
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { parseArgs } from 'node:util';
+import { inArray } from 'drizzle-orm';
 import { encode } from 'uqr';
+import { getDb } from '../../src/db/client';
+import { cafes as fiches } from '../../src/db/schema';
+import { LISTED_STATUS } from '../../src/domain/cafes';
+import { connect } from './_cli';
 
-const USAGE = 'qr-cafe <slug> [<slug>…] [--all] [--out <dossier>] [--format a6|vitrine|comptoir --kit <dossier>]';
+const USAGE = 'qr-cafe <slug> [<slug>…] [--all] [--out <dossier>] [--format a6|vitrine|comptoir --kit <dossier>] [--env prod|dev]';
 const ROOT = path.resolve(import.meta.dirname, '../..');
 const PAPIER = '#F5EDDA', ENCRE = '#1B1714', ORANGE = '#B8381F'; // Crema, Espresso, Tomate texte (petit corps sur papier)
 const W = 105, H = 148, MARGE = 7, LARGEUR_UTILE = W - 2 * MARGE;
@@ -139,12 +144,16 @@ function verifier(svg: string, slug: string, g: Gabarit) {
   if (!svg.includes(`<g id="cut"><path d="${g.cutPath}" fill="none"`) || /<g id="cut"><rect/.test(svg)) ko('contour de découpe absent');
 }
 
-const { values, positionals } = parseArgs({ options: { all: { type: 'boolean' }, out: { type: 'string', default: 'dist-print/qr/' }, format: { type: 'string', default: 'a6' }, kit: { type: 'string', default: 'print/checkin-v2' }, help: { type: 'boolean' } }, allowPositionals: true });
+const { values, positionals } = parseArgs({ options: { all: { type: 'boolean' }, out: { type: 'string', default: 'dist-print/qr/' }, format: { type: 'string', default: 'a6' }, kit: { type: 'string', default: 'print/checkin-v2' }, env: { type: 'string', default: 'prod' }, help: { type: 'boolean' } }, allowPositionals: true });
 if (values.help || (!values.all && positionals.length === 0)) { console.log(USAGE); process.exit(values.help ? 0 : 2); }
 
-const cafes: { slug: string; nom: string }[] = JSON.parse(lire('data/liege/candidats.json').toString());
+// Lecture seule. La base en ligne par défaut : un QR s'imprime pour un vrai café, avec son nom du moment.
+if (values.env !== 'dev' && values.env !== 'prod') { console.error('✗ --env dev|prod'); process.exit(2); }
+const base = await connect(values.env);
+const cafes: { slug: string; nom: string }[] = await getDb(base.env).select({ slug: fiches.slug, nom: fiches.name }).from(fiches).where(inArray(fiches.status, [...LISTED_STATUS])).orderBy(fiches.slug);
+await base.dispose();
 const inconnus = positionals.filter((s) => !cafes.some((c) => c.slug === s));
-if (inconnus.length) { console.error(`✗ slug inconnu dans data/liege/candidats.json : ${inconnus.join(', ')}`); process.exit(1); }
+if (inconnus.length) { console.error(`✗ café absent du guide : ${inconnus.join(', ')}`); process.exit(1); }
 
 const choisis = values.all ? cafes : positionals.map((s) => cafes.find((c) => c.slug === s)!);
 mkdirSync(values.out!, { recursive: true });

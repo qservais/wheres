@@ -7,13 +7,16 @@ import { getPlatformProxy, unstable_readConfig } from 'wrangler';
 import { getDb, type Db } from '../../src/db/client';
 import { OpsError } from './ops';
 
+/** Base et photos : `dev` = locales, `prod` = distantes (connexion wrangler du Mac). À fermer avec `dispose()`. */
+export const connect = (target: 'dev' | 'prod') => getPlatformProxy<Env>(target === 'prod' ? { configPath: remoteConfig(), remoteBindings: true } : {});
+
 type Ctx = { db: Db; env: Env; args: Record<string, string | boolean | undefined>; positionals: string[] };
 
 export async function run(usage: string, options: Record<string, { type: 'string' | 'boolean' }>, fn: (ctx: Ctx) => Promise<unknown>) {
   const { values, positionals } = parseArgs({ options: { env: { type: 'string', default: 'dev' }, help: { type: 'boolean' }, ...options }, allowPositionals: true });
   if (values.help) { console.log(usage); return; }
   if (values.env !== 'dev' && values.env !== 'prod') { console.error(`--env dev|prod\n${usage}`); process.exit(2); }
-  const proxy = await getPlatformProxy<Env>(values.env === 'prod' ? { configPath: remoteConfig(), remoteBindings: true } : {});
+  const proxy = await connect(values.env);
   try {
     const out = await fn({ db: getDb(proxy.env), env: proxy.env, args: values, positionals });
     if (out !== undefined) console.log(JSON.stringify(out, null, 2));

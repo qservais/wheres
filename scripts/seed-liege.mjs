@@ -159,8 +159,10 @@ export function buildSeedStatements(candidats, selection, { media = {}, hours = 
   return out;
 }
 
+/** Arrête le chargement sur une base déjà gérée en direct (production depuis le 24/12/2026) : le rejouer effacerait des corrections. */
+export const SEED_GUARD = `-- Une base déjà gérée en direct ne se recharge pas depuis ce fichier : cette ligne arrête tout avant la première écriture.\nSELECT CASE WHEN EXISTS (SELECT 1 FROM audit_log WHERE entity = 'cafe') THEN json('base deja geree : ne pas rejouer le seed') END;\n`;
 export const buildSeedSql = (candidats, selection, opts) =>
-  `-- Généré par scripts/seed-liege.mjs, ne pas éditer à la main.\n${buildSeedStatements(candidats, selection, opts).join(';\n')};\n`;
+  `-- Généré par scripts/seed-liege.mjs, ne pas éditer à la main.\n${SEED_GUARD}${buildSeedStatements(candidats, selection, opts).join(';\n')};\n`;
 
 // ── CLI (Node uniquement)
 async function main() {

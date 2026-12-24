@@ -6,36 +6,21 @@ import { ulid } from '../../src/lib/id';
 import { deleteAccount } from '../../src/domain/account';
 import { logAudit, OPS_ACTOR } from '../../src/domain/audit';
 import { LISTED_STATUS, PHOTO_WIDTHS, ogKey, variantKey } from '../../src/domain/cafes';
-import { OpsError, removeMedia, resolveCafe, statusWrites } from '../../src/domain/cafe-ops';
+import { findDuplicates, normalizeName, OpsError, removeMedia, resolveCafe } from '../../src/domain/cafe-ops';
+import { execute } from '../../src/domain/ops/engine';
+import { cafeStatut } from '../../src/domain/ops/cafes';
 import type { PlaceCandidate, PlaceProvider } from '../../src/providers/place-provider';
 
-export { OpsError, removeMedia, resolveCafe };
+export { findDuplicates, normalizeName, OpsError, removeMedia, resolveCafe };
 
 type CafeStatus = (typeof CAFE_STATUS)[number];
 type Role = (typeof USER_ROLE)[number];
 type Cafe = typeof cafes.$inferSelect;
 
-export const normalizeName = (s: string) => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().replace(/[^a-z0-9]/g, '');
-
-function meters(a: { lat: number; lon: number }, b: { lat: number; lon: number }) {
-  const r = Math.PI / 180;
-  const h = Math.sin(((b.lat - a.lat) * r) / 2) ** 2 + Math.cos(a.lat * r) * Math.cos(b.lat * r) * Math.sin(((b.lon - a.lon) * r) / 2) ** 2;
-  return 2 * 6_371_000 * Math.asin(Math.sqrt(h));
-}
-
-/** Doublon probable : même nom normalisé, même ville, à moins de 50 m. */
-export async function findDuplicates(db: Db, cafe: Cafe): Promise<Cafe[]> {
-  const others = await db.select().from(cafes).where(and(eq(cafes.cityId, cafe.cityId), ne(cafes.id, cafe.id)));
-  return others.filter((o) => normalizeName(o.name) === normalizeName(cafe.name) && meters(o, cafe) < 50);
-}
-
+/** Accès de secours : même moteur et même historique que `wc cafe statut`, sans l'étape de confirmation. */
 export async function setCafeStatus(db: Db, ref: string, status: CafeStatus): Promise<Cafe> {
-  if (!CAFE_STATUS.includes(status)) throw new OpsError(`Statut invalide : ${status} (${CAFE_STATUS.join(', ')})`);
-  const cafe = await resolveCafe(db, ref);
-  const { guidePublishedAt, writes } = statusWrites(db, cafe, status);
-  await db.batch([...writes]);
-  await logAudit(db, OPS_ACTOR, 'cafe.set_status', 'cafe', cafe.id, { from: cafe.status, to: status });
-  return { ...cafe, status, guidePublishedAt };
+  await execute(db, cafeStatut, { cafe: ref, statut: status }, { channel: 'mac', confirmed: true });
+  return resolveCafe(db, ref);
 }
 
 /** Quartier d'un ou plusieurs cafés, tout ou rien. Rejouable : un café déjà au bon endroit n'est ni réécrit ni journalisé. Retour arrière : la même commande avec le `from` du journal. */

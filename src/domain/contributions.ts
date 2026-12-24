@@ -4,6 +4,7 @@ import { and, count, desc, eq, gte, inArray, isNotNull, lt, max, ne, sql, type S
 import type { Db } from '../db/client';
 import { cafes, cities, contributionPrompts, contributions, countries, cafeMedia, fieldSources, openingHours, user, userBadges, visits, CONTRIBUTION_KIND, type CONTRIBUTION_STATUS } from '../db/schema';
 import { ulid } from '../lib/id';
+import { mediaFiles } from './cafe-ops';
 import { ECLAIREURS } from '../lib/features';
 import { t, type MessageKey } from '../lib/i18n';
 import { readDay, toTime } from '../lib/saisie';
@@ -266,10 +267,11 @@ export async function submitContribution(db: Db, userId: string, s: Submission, 
 /** Retrait par le membre, tant que rien n'est décidé. La photo part tout de suite. */
 export async function withdrawContribution(db: Db, bucket: R2Bucket, userId: string, id: string, now = new Date()): Promise<boolean> {
   const mine = and(eq(contributions.id, id), eq(contributions.userId, userId));
-  const row = await db.select({ photoKey: contributions.photoKey }).from(contributions).where(mine).get();
+  const row = await db.select({ photoKey: contributions.photoKey, published: cafeMedia.r2Key }).from(contributions).leftJoin(cafeMedia, eq(cafeMedia.id, contributions.mediaId)).where(mine).get();
   const done = await db.update(contributions).set({ status: 'withdrawn', photoKey: null, decidedAt: now })
     .where(and(mine, inArray(contributions.status, [...OPEN_STATUS]))).returning({ id: contributions.id });
-  if (done.length && row?.photoKey) await bucket.delete(row.photoKey);
+  // Une photo publiée, puis retirée et remise dans la file, garde aussi ses fichiers de fiche : le retrait les efface.
+  if (done.length) await bucket.delete([...(row?.photoKey ? [row.photoKey] : []), ...(row?.published ? mediaFiles(row.published) : [])]);
   return done.length > 0;
 }
 
@@ -418,6 +420,13 @@ export async function purgeContributionPhotos(db: Db, bucket: R2Bucket, now = ne
     await bucket.delete(c.key!);
     await db.update(contributions).set({ photoKey: null }).where(eq(contributions.id, c.id));
   }
+  // Une photo publiée puis retirée de la fiche garde ses fichiers le temps de pouvoir revenir, pas plus.
+  const gone = await db.select({ id: contributions.id, key: cafeMedia.r2Key }).from(contributions).innerJoin(cafeMedia, eq(cafeMedia.id, contributions.mediaId))
+    .where(and(ne(contributions.status, 'accepted'), eq(cafeMedia.status, 'removed'), lt(contributions.decidedAt, new Date(+now - PROOF_RETENTION_MS))));
+  for (const g of gone) {
+    await bucket.delete(mediaFiles(g.key));
+    await db.update(contributions).set({ mediaId: null }).where(eq(contributions.id, g.id));
+  }
   const kept = new Set((await db.select({ key: contributions.photoKey }).from(contributions).where(isNotNull(contributions.photoKey))).map((r) => r.key));
   const orphans = (await listKeys(bucket, PHOTO_PREFIX)).filter((o) => !kept.has(o.key) && +now - +o.uploaded > 86_400_000).map((o) => o.key);
   for (let i = 0; i < orphans.length; i += 1000) await bucket.delete(orphans.slice(i, i + 1000));
@@ -429,6 +438,8 @@ export async function forgetContributor(db: Db, bucket: R2Bucket, userId: string
   const keys = (await listKeys(bucket, `${PHOTO_PREFIX}${userId}/`)).map((o) => o.key);
   if (keys.length) await bucket.delete(keys);
   const mine = eq(contributions.userId, userId);
+  const withdrawn = await db.select({ key: cafeMedia.r2Key }).from(contributions).innerJoin(cafeMedia, eq(cafeMedia.id, contributions.mediaId)).where(and(mine, ne(contributions.status, 'accepted'), eq(cafeMedia.status, 'removed')));
+  for (const w of withdrawn) await bucket.delete(mediaFiles(w.key));
   await db.batch([
     db.update(cafeMedia).set({ author: 'Un membre du guide' }).where(sql`${cafeMedia.id} IN (SELECT ${contributions.mediaId} FROM ${contributions} WHERE ${mine} AND ${contributions.mediaId} IS NOT NULL)`),
     db.delete(contributions).where(and(mine, ne(contributions.status, 'accepted'))),

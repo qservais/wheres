@@ -1,6 +1,6 @@
 # Gérer Where's Coffee? en discutant : conception
 
-24/12/2026. Option A validée par Quentin : des outils et des skills dans le dépôt, la base de production comme seule source de vérité, une architecture prête pour un serveur MCP. Rien n'est développé avant l'accord sur ce document.
+24/12/2026. Option A validée par Quentin : des outils et des skills dans le dépôt, la base de production comme seule source de vérité, une architecture prête pour un serveur MCP. **Conception validée et lot 0 lancé par Quentin le 24/12/2026 à 22:17.**
 
 ## 1. But
 
@@ -287,10 +287,10 @@ Ensuite, les opérations courantes ne demandent plus de déploiement.
 - Bascule : les comparaisons du § 10 font partie du compte rendu de la PR.
 - Essai réel depuis l'iPhone : une correction, une photo, une opération sensible, une annulation.
 
-## 14. Choix proposés, à corriger si besoin
+## 14. Choix validés par Quentin le 24/12/2026
 
-- Horaires considérés comme anciens après **90 jours**.
-- Rapport le **lundi à 9 h**, dans Claude, sans e-mail.
+- Horaires considérés comme anciens après **90 jours** ; les informations manquantes passent d'abord.
+- Rapport le **lundi à 9 h, heure belge**, dans Claude, sans e-mail.
 - Originaux des photos gardés tant que le café est au guide.
 - Plus de **5 fiches** à la fois : confirmation.
 - Publier un café est toujours une opération sensible.

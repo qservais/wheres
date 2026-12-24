@@ -242,7 +242,11 @@ describe('photos et vie privée', () => {
     const [m] = await db.select().from(s.cafeMedia);
     expect([m.author, m.cafeId, !!(await env.MEDIA.get(m.r2Key))]).toEqual(['Ana', 'k1', true]);
     await undoContribution(db, env.MEDIA, g.id, {}, true);
-    expect([(await db.select().from(s.cafeMedia))[0].status, await env.MEDIA.get(m.r2Key)]).toEqual(['removed', null]);
+    expect([(await db.select().from(s.cafeMedia))[0].status, !!(await env.MEDIA.head(m.r2Key))]).toEqual(['removed', true]);
+    // Reprise puis validée de nouveau : la même photo, à la même place.
+    await reopenContribution(db, g.id);
+    await accept(g.id);
+    expect(await db.select().from(s.cafeMedia)).toEqual([m]);
   });
 
   it('un membre ne voit ni ne retire la proposition d’un autre ; un retrait efface la photo', async () => {
@@ -252,6 +256,63 @@ describe('photos et vie privée', () => {
     expect(await withdrawContribution(db, env.MEDIA, 'u1', id)).toBe(true);
     expect((await env.MEDIA.list({ prefix: 'contrib/' })).objects).toHaveLength(0);
     await expect(accept(id)).rejects.toThrow(/déjà traitée/);
+  });
+
+  it('photo retirée de la fiche : effacée après 90 jours, au retrait par le membre ou avec son compte', async () => {
+    const hide = async () => {
+      const { id } = await send('photo', { usage: 'gallery', droits: 'oui', publication: 'oui', personnes: 'oui', credit: 'Ana' }, { photo: photo() });
+      await accept(id);
+      await undoContribution(db, env.MEDIA, id, {}, true);
+      return id;
+    };
+    const files = async () => (await env.MEDIA.list({ prefix: 'cafes/' })).objects.length;
+    await hide();
+    await purgeContributionPhotos(db, env.MEDIA, new Date(Date.now() + 80 * 86_400_000));
+    expect(await files()).toBe(1);
+    await purgeContributionPhotos(db, env.MEDIA, new Date(Date.now() + 91 * 86_400_000));
+    expect(await files()).toBe(0);
+    const again = await hide();
+    await reopenContribution(db, again);
+    expect(await withdrawContribution(db, env.MEDIA, 'u1', again)).toBe(true);
+    expect(await files()).toBe(0);
+    await hide();
+    await deleteAccount(db, env.MEDIA, 'u1');
+    expect(await files()).toBe(0);
+  });
+
+  it('l’historique ne garde ni le mot du membre ni son crédit ; le nettoyage retire les copies plus anciennes', async () => {
+    await accept((await send('attribute', { attribut: 'brunch', valeur: 'yes', texte: 'Signé Ana' })).id);
+    await accept((await send('photo', { usage: 'gallery', droits: 'oui', publication: 'oui', personnes: 'oui', credit: 'Ana' }, { photo: photo() })).id);
+    expect(JSON.stringify(await db.select().from(s.auditLog))).not.toContain('Ana');
+    expect(JSON.stringify(await db.select().from(s.contributions))).toContain('Signé Ana');
+    const old = { cafeId: 'k1', before: 'no', asked: { kind: 'attribute', value: 'yes', text: 'Signé Ana' }, published: { kind: 'photo', credit: 'Ana' } };
+    await db.insert(s.auditLog).values([{ id: 'v1', actorId: 'x', action: 'contribution.accepted', entity: 'contribution', payload: old, createdAt: NOW }, { id: 'v2', actorId: 'x', action: 'cafe.set_status', entity: 'cafe', payload: { asked: { text: 'gardé' } }, createdAt: NOW }]);
+    const clean = env.TEST_MIGRATIONS.find((m) => m.name.startsWith('0020'))!.queries.find((q) => q.includes('json_remove'))!;
+    await env.DB.prepare(clean).run();
+    const get = async (id: string) => (await db.select().from(s.auditLog).where(eq(s.auditLog.id, id)).get())!.payload;
+    expect(await get('v1')).toEqual({ cafeId: 'k1', before: 'no', asked: { kind: 'attribute', value: 'yes' }, published: { kind: 'photo' } });
+    expect(await get('v2')).toEqual({ asked: { text: 'gardé' } });
+  });
+
+  it('annuler rend l’origine de la position et les sources d’avant, puis la proposition se reprend', async () => {
+    const day = new Date('2026-01-05'), sources = () => db.select().from(s.fieldSources).orderBy(s.fieldSources.sourceUrl);
+    await db.insert(s.fieldSources).values([{ cafeId: 'k1', field: 'brunch', sourceUrl: SRC.source, sourceType: 'site', verifiedAt: day }, { cafeId: 'k1', field: 'brunch', sourceUrl: 'https://z.example/', sourceType: 'vérifié par la rédaction', verifiedAt: day }]);
+    const was = await sources();
+    const { id } = await send('attribute', { attribut: 'brunch', valeur: 'yes' });
+    await accept(id);
+    expect(await sources()).not.toEqual(was);
+    await undoContribution(db, env.MEDIA, id, {}, true);
+    expect(await sources()).toEqual(was);
+    await reopenContribution(db, id);
+    await accept(id);
+    expect((await cafe('k1')).tags).toContain('brunch');
+    await db.update(s.cafes).set({ coordsSource: 'osm' }).where(eq(s.cafes.id, 'k2'));
+    const before = await cafe('k2');
+    const move = await send('address', { adresse: 'Rue Neuve 9', cp: '4000', demenage: 'oui' }, { cafe: 'k2' });
+    await accept(move.id, { lat: '50.65', lon: '5.58' });
+    expect((await cafe('k2')).coordsSource).not.toBe('osm');
+    await undoContribution(db, env.MEDIA, move.id, {}, true);
+    expect({ ...await cafe('k2'), updatedAt: 0 }).toEqual({ ...before, updatedAt: 0 });
   });
 
   it('purge à 90 jours : la photo part, la décision reste', async () => {
