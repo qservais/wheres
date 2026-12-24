@@ -5,7 +5,7 @@ import { eq } from 'drizzle-orm';
 import { getDb } from '../../src/db/client';
 import * as schema from '../../src/db/schema';
 import { FakePlaceProvider } from '../../src/providers/place-provider';
-import { confirmPlace, excludeMember, matchPlace, OpsError, publishCafe, removeMedia, setCafeStatus, setRole } from '../../scripts/ops/ops';
+import { confirmPlace, excludeMember, matchPlace, OpsError, publishCafe, removeMedia, setCafeStatus, setQuartier, setRole } from '../../scripts/ops/ops';
 
 const db = getDb(env);
 const now = new Date('2026-12-20T12:00:00Z');
@@ -40,6 +40,16 @@ describe('scripts ops', () => {
     const [a] = await audits('place.confirm');
     expect(a).toMatchObject({ actorId: 'claude-ops', entityId: 'utamu', payload: { placeId: 'ChIJ_candidate_1' } });
     await expect(confirmPlace(db, 'utamu', 'pas un id;')).rejects.toBeInstanceOf(OpsError);
+  });
+
+  it('set-quartier : tout ou rien, rejouable, journalisé avec l’ancien nom ; un quartier inconnu demande --new', async () => {
+    await expect(setQuartier(db, ['autre'], 'Le Caré')).rejects.toBeInstanceOf(OpsError);
+    await expect(setQuartier(db, ['autre', 'absent'], 'Le Carré', { create: true })).rejects.toBeInstanceOf(OpsError);
+    expect(await audits('cafe.set_quartier')).toHaveLength(0);
+    expect(await setQuartier(db, ['autre'], 'Le Carré', { create: true })).toEqual([{ slug: 'autre', from: null, to: 'Le Carré' }]);
+    expect(await setQuartier(db, ['autre'], 'Le Carré')).toEqual([]);
+    const [a, ...more] = await audits('cafe.set_quartier');
+    expect([a.entityId, a.payload, more.length]).toEqual(['autre', { from: null, to: 'Le Carré' }, 0]);
   });
 
   it('publish-cafe signale un doublon (nom normalisé identique à < 50 m)', async () => {

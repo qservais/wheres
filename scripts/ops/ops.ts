@@ -51,6 +51,18 @@ export async function setCafeStatus(db: Db, ref: string, status: CafeStatus): Pr
   return { ...cafe, status, guidePublishedAt };
 }
 
+/** Quartier d'un ou plusieurs cafés, tout ou rien. Rejouable : un café déjà au bon endroit n'est ni réécrit ni journalisé. Retour arrière : la même commande avec le `from` du journal. */
+export async function setQuartier(db: Db, refs: string[], quartier: string, { create = false } = {}): Promise<{ slug: string; from: string | null; to: string }[]> {
+  if (!refs.length) throw new OpsError('--cafes est requis');
+  const list = await Promise.all(refs.map((r) => resolveCafe(db, r)));
+  // Le nom du quartier fait la page et le sticker : une faute de frappe en créerait un nouveau.
+  if (!create && !(await db.select({ id: cafes.id }).from(cafes).where(eq(cafes.quartier, quartier)).limit(1)).length) throw new OpsError(`Quartier inconnu : ${quartier} (--new pour le créer)`);
+  const moved = list.filter((c) => c.quartier !== quartier);
+  if (moved.length) await db.update(cafes).set({ quartier, updatedAt: new Date() }).where(inArray(cafes.id, moved.map((c) => c.id)));
+  for (const c of moved) await logAudit(db, OPS_ACTOR, 'cafe.set_quartier', 'cafe', c.id, { from: c.quartier, to: quartier });
+  return moved.map((c) => ({ slug: c.slug, from: c.quartier, to: quartier }));
+}
+
 // ── Badges éditoriaux ────────────────────────────────────────────────────────
 
 /** « Institution » : décision éditoriale manuelle, raison interne obligatoire (jamais affichée), journalisée. */

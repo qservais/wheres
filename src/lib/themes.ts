@@ -3,7 +3,7 @@
 // Règle unique : une page n'existe qu'à partir de MIN_ENVIE cafés. En dessous elle est absente d'ici : 404, hors sitemap, aucun lien.
 import { slot } from './hours';
 import type { CafeMenu } from '../db/schema';
-import { ENVIES, MIN_ENVIE, fold, tagLabel } from '../domain/cafes';
+import { ENVIES, MIN_ENVIE, fold, quartierSlug, tagLabel } from '../domain/cafes';
 import { haversineMeters, walkOrder } from './geo';
 
 export interface ThemeCafe { id: string; slug: string; name: string; quartier: string | null; lat: number; lon: number; tags: string[]; specialties?: string[]; status: string }
@@ -29,7 +29,6 @@ export interface ThemePage<T extends ThemeCafe = ThemeCafe> {
 export interface CityCtx { slug: string; name: string; /** Dates de vérification des fiches (au moins une). */ verified: Date[] }
 
 const SATURDAY = 5, SUNDAY = 6; // opening_hours.weekday : 0 = lundi
-export const slugify = (s: string) => fold(s).replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
 export const meters = (m: number) => (m < 1000 ? `${Math.round(m / 10) * 10}\u00A0m` : `${(m / 1000).toFixed(1).replace('.', ',')}\u00A0km`);
 export const eur = (n: number) => new Intl.NumberFormat('fr-BE', { style: 'currency', currency: 'EUR' }).format(n);
 const monthYear = (d: Date) => d.toLocaleDateString('fr-BE', { month: 'long', year: 'numeric', timeZone: 'Europe/Brussels' });
@@ -80,7 +79,8 @@ const LANDMARKS: Record<string, { slug: string; label: string; title: string; h1
 const LANDMARK_SIZE = 5;
 /** Titres soignés des quartiers connus ; tout autre quartier prend le gabarit générique dès qu'il atteint le seuil. */
 const QUARTIER_COPY: Record<string, { title: string; h1: string }> = {
-  'liege/centre-carre': { title: 'Cafés dans le centre de Liège et le Carré', h1: 'Les cafés du centre de Liège et du Carré' },
+  'liege/centre-carre': { title: 'Cafés dans le Carré à Liège', h1: 'Les cafés du Carré' },
+  'liege/centre': { title: 'Cafés dans le centre de Liège', h1: 'Les cafés du centre de Liège' },
   'liege/saint-jacques-avroy': { title: 'Cafés à Saint-Jacques et Avroy (Liège)', h1: 'Les cafés de Saint-Jacques et d’Avroy' },
   'liege/hors-chateau-marche': { title: 'Cafés de Hors-Château et du Marché (Liège)', h1: 'Les cafés de Hors-Château et du Marché' },
   'liege/saint-paul-cathedrale': { title: 'Cafés du quartier Saint-Paul et Cathédrale (Liège)', h1: 'Les cafés du quartier Saint-Paul' },
@@ -121,7 +121,7 @@ export function cityPages<T extends ThemeCafe>(city: CityCtx, cafes: T[], hours:
   }));
   const byQuartier = Map.groupBy(cafes.filter((c) => c.quartier), (c) => c.quartier!);
   const quartiers = [...byQuartier].sort((a, b) => b[1].length - a[1].length).map(([name, list]) => {
-    const slug = slugify(name), copy = QUARTIER_COPY[`${city.slug}/${slug}`];
+    const slug = quartierSlug(name), copy = QUARTIER_COPY[`${city.slug}/${slug}`];
     const spread = Math.max(...list.flatMap((a) => list.map((b) => haversineMeters(a, b))));
     const walk = walkOrder(list);
     return {

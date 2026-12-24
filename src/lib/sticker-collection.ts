@@ -1,7 +1,7 @@
 // Affichage de la collection (passeport, planche, profil public) : noms et « prochain sticker ».
 // Lecture seule des données déjà calculées par src/domain/badges.ts ; aucune règle de déblocage ici.
 import { BADGE_RULES, type BadgeInfo, type Progress } from '../domain/badges';
-import { fold } from '../domain/cafes';
+import { quartierSlug } from '../domain/cafes';
 import type { Passport } from '../domain/passport';
 import { badgeArtSrc, ownedSticker, stickerPng, stickerSrc } from './stickers';
 
@@ -73,9 +73,9 @@ export function reachHref(id: string, i: BadgeInfo, lang: string, countryOf: Map
 export function cafeObjectiveIds(c: { citySlug: string; quartier: string | null; tags: string[]; inReference: boolean }): string[] {
   const ids: string[] = [];
   const { slug: liege, centre } = BADGE_RULES.liege;
-  if (c.inReference && c.quartier) ids.push(`quartier:${c.citySlug}:${fold(c.quartier).replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')}`);
+  if (c.inReference && c.quartier) ids.push(`quartier:${c.citySlug}:${quartierSlug(c.quartier)}`);
   if (c.inReference) for (const t of c.tags) if (BADGE_RULES.themes[t]) ids.push(`theme:${c.citySlug}:${t}`);
-  if (c.citySlug === liege && c.quartier) { ids.push('tour-liege'); if (c.quartier !== centre) ids.push('hors-sentiers'); }
+  if (c.citySlug === liege && c.quartier) { ids.push('tour-liege'); if (!centre.includes(c.quartier)) ids.push('hors-sentiers'); }
   if (c.tags.includes(BADGE_RULES.specialtyTag)) ids.push('specialite');
   return ids;
 }

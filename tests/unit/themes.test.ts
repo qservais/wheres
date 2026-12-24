@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { CafeMenu } from '../../src/db/schema';
-import { cityFaq, cityPages, hoursCoverage, jsonLdFaq, menuPrices, slugify, verifiedLabel, type HourRow, type ThemeCafe } from '../../src/lib/themes';
+import { quartierSlug } from '../../src/domain/cafes';
+import { cityFaq, cityPages, hoursCoverage, jsonLdFaq, menuPrices, verifiedLabel, type HourRow, type ThemeCafe } from '../../src/lib/themes';
 
 const DEC = new Date('2026-12-20T12:00:00Z');
 const city = { slug: 'liege', name: 'Liège', verified: [DEC] };
@@ -24,8 +25,8 @@ describe('seuil de 3 cafés', () => {
     const cafes = [cafe('a'), cafe('b'), cafe('c'), cafe('d', [], { quartier: 'Outremeuse' }), cafe('e', [], { quartier: 'Outremeuse' }), cafe('f', [], { quartier: null })];
     const quartiers = cityPages(city, cafes).filter((p) => p.kind === 'quartier');
     expect(quartiers.map((p) => [p.path, p.cafes.length])).toEqual([['quartier/centre-carre/', 3]]);
-    expect(quartiers[0].h1).toBe('Les cafés du centre de Liège et du Carré');
-    expect(slugify('Hors-Château / Marché')).toBe('hors-chateau-marche');
+    expect(quartiers[0].h1).toBe('Les cafés du Carré');
+    expect(['Hors-Château / Marché', 'Centre', 'Le Carré', 'Centre / Carré'].map(quartierSlug)).toEqual(['hors-chateau-marche', 'centre', 'centre-carre', 'centre-carre']); // Le Carré garde l'adresse et le sticker d'avant
   });
 
   it('un quartier sans titre soigné prend le gabarit générique dès 3 cafés', () => {
