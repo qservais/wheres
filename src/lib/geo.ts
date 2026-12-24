@@ -1,5 +1,9 @@
 export interface LatLon { lat: number; lon: number }
 
+/** « Sur place » : à moins de 150 m du café, avec une position au moins aussi précise. */
+export const VISIT_RADIUS_M = 150;
+export const MAX_ACCURACY_M = 150;
+
 const R = 6_371_008.8; // rayon terrestre moyen (m)
 const rad = (d: number) => (d * Math.PI) / 180;
 

@@ -150,21 +150,24 @@ export async function setNearby(on: boolean, ask = true): Promise<boolean> {
   }
 }
 
-/** Une seule fois, sous le premier ticket de visite : la question d'iOS ne part que si le membre touche « Activer ». */
-function offerNearby() {
-  const box = document.querySelector<HTMLElement>('[data-near-ask]');
-  if (!box || nearbyOn() || localStorage.getItem(NEARBY_ASKED)) return;
-  localStorage.setItem(NEARBY_ASKED, '1');
-  box.hidden = false;
-  const acts = box.querySelector<HTMLElement>('.tk-near-acts')!, yes = box.querySelector<HTMLButtonElement>('[data-near-yes]')!;
-  box.querySelector('[data-near-no]')!.addEventListener('click', () => { box.hidden = true; });
-  yes.addEventListener('click', async () => {
-    yes.disabled = true;
-    const on = await setNearby(true);
-    yes.disabled = false;
-    acts.hidden = on;
-    box.querySelector('[data-near-status]')!.textContent = on ? 'C’est activé. Tu peux le couper dans Moi, Paramètres.' : NEARBY_REFUSED;
+/**
+ * Premier lancement sur iPhone : un écran dit à quoi servent la position et les notifications, puis iOS pose ses deux questions.
+ * Un seul bouton : Apple refuse qu'un écran maison permette d'éviter la demande du système.
+ */
+function welcome() {
+  const dlg = document.querySelector<HTMLDialogElement>('dialog[data-welcome]');
+  if (!dlg || nearbyOn() || localStorage.getItem(NEARBY_ASKED)) return;
+  dlg.addEventListener('cancel', (e) => e.preventDefault());
+  dlg.querySelector('button')!.addEventListener('click', async (e) => {
+    (e.currentTarget as HTMLButtonElement).disabled = true;
+    localStorage.setItem(NEARBY_ASKED, '1');
+    await call('Nearby', 'askLocation'); // d'abord : le widget se remplit dans la foulée
+    await setNearby(true);
+    dlg.classList.add('closing');
+    await Promise.allSettled(dlg.getAnimations().map((a) => a.finished));
+    dlg.close();
   });
+  dlg.showModal();
 }
 
 /** Les cafés surveillés suivent le membre : à l'ouverture et au retour dans l'app (une fois par heure au plus), après un passage, au changement de compte. */
@@ -239,7 +242,6 @@ function useNativeLocation() {
     );
   };
   Object.defineProperty(navigator, 'geolocation', { value: { getCurrentPosition }, configurable: true });
-  call('Nearby', 'askLocation'); // iOS n'affiche sa question qu'une fois
 }
 
 /** Connexion Apple et Google (SignInPlugin.swift) : la fenêtre du système rend un jeton, le formulaire le porte au serveur, qui le vérifie. */
@@ -370,8 +372,7 @@ export function initNative() {
   if (plugin('Nearby')) {
     mount('[data-nearby-row]', (row) => { row.hidden = false; });
     bindSwitch('nearby', nearbyOn, setNearby, NEARBY_REFUSED);
-    mount('[data-ticket]', offerNearby);
-    document.addEventListener('wc:ticket', offerNearby);
+    welcome();
     keepNearby();
   }
 }

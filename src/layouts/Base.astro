@@ -10,6 +10,7 @@ import TabBar from '../components/TabBar.astro';
 import AppFooter from '../components/AppFooter.astro';
 import StickerReveal from '../components/StickerReveal.astro';
 import SecretReveal from '../components/SecretReveal.astro';
+import AppWelcome from '../components/AppWelcome.astro';
 import QrScanner from '../components/QrScanner.astro';
 import { headerData, showRanking } from '../lib/once';
 import { APP_UA } from '../lib/app';
@@ -107,6 +108,7 @@ const og = ogImage ?? { src: '/brand/og-default.png', alt: OG_ALT.default, width
       {SCANNER && user && (
         <button type="button" class="scan-open" data-scan-open aria-label="Scanner un tampon" title="Scanner un tampon"><Icon name="qr" size={22} /></button>
       )}
+      {user && <a class="saved" href={`/${lang}/favorites/`} aria-label="À visiter" title="À visiter" aria-current={path.startsWith(`/${lang}/favorites/`) ? 'page' : undefined}><Icon name="bookmark" size={22} /></a>}
       {user && (
         <span class="woffees" data-woffee-slot>
           <a href={`/${lang}/boutique/`} aria-label={`${woffees} woffees, ouvrir la boutique`} aria-current={path.startsWith(`/${lang}/boutique/`) ? 'page' : undefined}>
@@ -122,6 +124,7 @@ const og = ogImage ?? { src: '/brand/og-default.png', alt: OG_ALT.default, width
     </main>
     {footer && <AppFooter lang={lang} compact={footer === 'compact'} />}
     {tabbar && <TabBar lang={lang} />}
+    <AppWelcome />
     {user && <QrScanner />}
     {user && <StickerReveal lang={lang} />}
     {user && <SecretReveal lang={lang} unseen={secretsUnseen} />}
@@ -261,13 +264,16 @@ const og = ogImage ?? { src: '/brand/og-default.png', alt: OG_ALT.default, width
   .top-nav a:hover { text-decoration: underline; text-decoration-thickness: 2px; }
   /* Classement : icône seule, cible de 44 px, même trait que la barre. */
   .top-nav a.icon-link { justify-content: center; min-width: var(--tap); padding: 0; color: var(--ink); transition: scale .15s var(--ease-out); }
-  .top-nav a.icon-link:active { scale: .96; }
+  .top-nav a.icon-link:active, .saved:active { scale: .96; }
+  /* À visiter : la liste gardée, à un toucher de partout. */
+  .saved { display: grid; place-items: center; min-width: var(--tap); min-height: var(--tap); margin-right: calc(-1 * var(--s-2)); color: var(--ink); transition: scale .15s var(--ease-out); }
   .top-nav a:last-child { padding-right: 0; }
   .top-nav a[aria-current='page'] { background: var(--ink); color: var(--paper); text-decoration: none; }
   /* Dernier lien actif : l'aplat déborde de 8 px dans la gouttière, le libellé ne colle plus à son bord droit. */
   .top-nav a[aria-current='page']:last-child:not(.icon-link) { padding-right: var(--s-2); margin-right: calc(-1 * var(--s-2)); }
   /* Actif : disque de 34 px dessiné au centre de la cible : 3 px d'air dans les 40 px de l'en-tête au défilement. */
-  .top-nav a.icon-link[aria-current='page'] { background: radial-gradient(circle 17px at center, var(--ink) 16.5px, transparent 17px); }
+  .saved[aria-current='page'] { color: var(--paper); }
+  :is(.top-nav a.icon-link, .saved)[aria-current='page'] { background: radial-gradient(circle 17px at center, var(--ink) 16.5px, transparent 17px); }
   /* Raccourci scanner : un seul pour tout le site, à côté du solde. */
   .scan-open {
     display: grid; place-items: center; min-width: var(--tap); min-height: var(--tap); padding: 0;

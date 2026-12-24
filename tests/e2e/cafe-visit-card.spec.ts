@@ -39,6 +39,27 @@ test('rangée de 3 actions : même hauteur, ≥ 44 px, alignées, jusqu’à 320
   }
 });
 
+test('« J’y suis » : seulement au café, et seulement si la position est déjà permise', async ({ page, context }) => {
+  const go = page.locator('.trio .visit-btn.go');
+  await page.addInitScript(() => { const real = navigator.geolocation.getCurrentPosition.bind(navigator.geolocation); (window as any).reads = 0; navigator.geolocation.getCurrentPosition = (...a) => { (window as any).reads++; real(...a); }; });
+  await page.goto(FICHE);
+  const [lat, lon] = await page.locator('[data-cafe-actions]').evaluate((el) => [Number((el as HTMLElement).dataset.lat), Number((el as HTMLElement).dataset.lon)]);
+  await page.waitForTimeout(400);
+  await expect(go).toHaveText("J'y suis allé"); // pas permise : ni question, ni lecture
+  expect(await page.evaluate(() => (window as any).reads)).toBe(0);
+  await context.grantPermissions(['geolocation']);
+  await context.setGeolocation({ latitude: lat + 0.0005, longitude: lon, accuracy: 20 }); // une cinquantaine de mètres
+  await page.reload();
+  await expect(go).toHaveText("J'y suis");
+  await context.setGeolocation({ latitude: lat + 0.01, longitude: lon, accuracy: 20 }); // parti, puis retour dans l'app
+  await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+  await expect(go).toHaveText("J'y suis allé");
+  await context.setGeolocation({ latitude: lat, longitude: lon, accuracy: 900 }); // trop imprécis pour l'affirmer
+  await page.reload();
+  await expect.poll(() => page.evaluate(() => (window as any).reads)).toBe(1);
+  await expect(go).toHaveText("J'y suis allé");
+});
+
 test('invité : CTA « J’y suis allé » vers la connexion avec retour, un seul visible ; plus de panneau « Mon passage ici »', async ({ page }) => {
   await page.goto(FICHE);
   await expect(page.getByRole('heading', { name: 'Mon passage ici' })).toHaveCount(0);

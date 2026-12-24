@@ -90,7 +90,7 @@ const goal = ticket ? ticket.next : user && state && state.visits > 0 ? await ne
 const passages = (n: number) => `${n} passage${n > 1 ? 's' : ''}`;
 const visitCount = passages(state?.visits || 1);
 ---
-<div class="cafe-actions" data-cafe-actions data-moment-src={momentSrc}>
+<div class="cafe-actions" data-cafe-actions data-moment-src={momentSrc} data-lat={go.lat} data-lon={go.lon} data-scan={scan ? '' : undefined}>
   {flash === 'confirmed' && <img class="moment" data-moment src={momentSrc} alt="" width="240" height="240" />}
 
   <!-- Rangée de 3 actions, même hauteur. La 3e suit l'état ([data-bar], mis à jour par le script). -->
@@ -259,9 +259,11 @@ const visitCount = passages(state?.visits || 1);
 
 <script>
   import { mount } from '../scripts/screen';
+  import { haversineMeters, MAX_ACCURACY_M, VISIT_RADIUS_M } from '../lib/geo';
+  import { locationAllowed } from '../lib/locate';
   import { revealBadges } from '../scripts/sticker-reveal';
   import '../scripts/drink'; // pastilles « Qu'as-tu pris ? » du ticket
-  mount('main', (main) => {
+  mount('main', (main, gone) => {
   const actions = main.querySelector<HTMLElement>('[data-cafe-actions]');
   actions && main.querySelector<HTMLElement>('[popover][data-open]')?.showPopover();
 
@@ -326,7 +328,7 @@ const visitCount = passages(state?.visits || 1);
     const was = cta.dataset.bar;
     if (r.visit.visitedOn === today) cta.dataset.bar = r.confirmed ? 'done' : 'declared';
     else if (was === 'new') cta.dataset.bar = 'again';
-    actions.querySelectorAll('.go > span').forEach((s) => (s.textContent = "J'y retourne"));
+    actions.querySelectorAll<HTMLElement>('.go > span').forEach((s) => { s.textContent = s.dataset.away = "J'y retourne"; });
     // Carnet de la ville : cafés distincts, une revisite ne compte pas deux fois.
     const city = actions.querySelector<HTMLElement>('[data-city-progress]');
     const bar = city?.querySelector('progress');
@@ -360,7 +362,6 @@ const visitCount = passages(state?.visits || 1);
         else old.replaceWith(document.adoptNode(fresh));
       }
       countTotal();
-      document.dispatchEvent(new Event('wc:ticket')); // l'app peut y proposer les alertes de proximité (native.ts)
       actions.querySelector('[data-ticket]')?.scrollIntoView({ block: 'nearest' });
     }, r.confirmed ? MOMENT_MS : 0);
     // Sticker secret : sa carte attend la fin de la révélation classique.
@@ -398,6 +399,26 @@ const visitCount = passages(state?.visits || 1);
     if (!('geolocation' in navigator)) return done(null);
     navigator.geolocation.getCurrentPosition(({ coords }) => done(coords), () => done(null), { enableHighAccuracy: true, timeout: 10_000, maximumAge: 0 });
   });
+
+  // Au café, le bouton dit « J'y suis ». Seulement si la localisation est déjà permise : aucune question, et la position reste dans la page.
+  const spot = actions && !('scan' in actions.dataset) ? { lat: Number(actions.dataset.lat), lon: Number(actions.dataset.lon) } : null;
+  let looking = false;
+  async function sayHere() {
+    if (!spot || looking || !actions!.isConnected || document.visibilityState === 'hidden') return;
+    looking = true;
+    const at = (await locationAllowed()) ? await readPosition() : null;
+    looking = false;
+    const here = !!at && at.accuracy <= MAX_ACCURACY_M && haversineMeters(spot, { lat: at.latitude, lon: at.longitude }) <= VISIT_RADIUS_M;
+    actions!.querySelectorAll<HTMLElement>('.go > span').forEach((s) => {
+      const away = (s.dataset.away ??= s.textContent!), text = here ? "J'y suis" : away;
+      if (s.textContent === text) return;
+      s.textContent = text;
+      if (!matchMedia('(prefers-reduced-motion: reduce)').matches) s.animate({ clipPath: ['inset(0 0 100%)', 'inset(0)'], translate: ['0 70%', '0 0'] }, { duration: 280, easing: 'cubic-bezier(0.2, 0, 0, 1)' });
+    });
+  }
+  sayHere();
+  document.addEventListener('visibilitychange', sayHere, { signal: gone }); // retour dans l'app, ou sur une fiche gardée en mémoire : on a pu bouger
+  document.addEventListener('astro:after-swap', sayHere, { signal: gone });
 
   for (const form of main.querySelectorAll<HTMLFormElement>('form[data-visit]')) {
     form.addEventListener('submit', async (e) => {

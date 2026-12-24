@@ -389,10 +389,10 @@ describe('position par la coque iPhone', () => {
   };
   const read = (options?: PositionOptions) => new Promise<any>((ok) => navigator.geolocation.getCurrentPosition((p) => ok(p.coords), ok, options));
 
-  it('demandée dès l’ouverture, puis lue sans seconde autorisation', async () => {
+  it('lue par la coque, sans rien demander à l’ouverture', async () => {
     const asked: unknown[] = [];
     const calls = withPosition((a) => { asked.push(a); return Promise.resolve({ lat: 50.64, lon: 5.57, accuracy: 12 }); });
-    expect(names(calls)).toContain('Nearby.askLocation');
+    expect(names(calls)).not.toContain('Nearby.askLocation');
     expect(await read()).toEqual({ latitude: 50.64, longitude: 5.57, accuracy: 12 });
     await read({ enableHighAccuracy: true });
     expect(asked).toEqual([{ precise: false }, { precise: true }]);

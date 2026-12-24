@@ -221,3 +221,16 @@ test('tri : aimés, visités, A à Z ; il reste avec un filtre et après un alle
   expect(await order()).toEqual(az);
   expect(page.url()).not.toContain('tri=');
 });
+
+test('quartiers : une rangée pour une ville, vers leur page ou vers la liste filtrée ; absente d’une recherche', async ({ page }) => {
+  await page.goto('/fr/explore/');
+  const row = page.getByRole('region', { name: 'Quartiers de Liège' }), links = row.locator('li a');
+  expect(await links.count()).toBeLessThanOrEqual(8);
+  for (const href of await links.evaluateAll((l) => l.map((a) => a.getAttribute('href')!))) expect((await page.request.get(href)).status(), href).toBe(200);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
+  const small = row.locator('li a[href*="?q="]').first(), n = Number((await small.locator('small').textContent())!.match(/\d+/)![0]);
+  await small.click();
+  await expect(page).toHaveURL(/\?q=/);
+  await expect(visible(page)).toHaveCount(n);
+  await expect(page.getByRole('region', { name: 'Quartiers de Liège' })).toHaveCount(0);
+});

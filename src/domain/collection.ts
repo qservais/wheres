@@ -3,7 +3,7 @@
 import { and, count, countDistinct, desc, eq, inArray, isNotNull, isNull, ne, or, sql } from 'drizzle-orm';
 import { type Db } from '../db/client';
 import { cafes, cities, collectionItems, collections, countries, favoriteAdds, favorites, VISIT_DRINK, visits, woffeeLedger } from '../db/schema';
-import { haversineMeters } from '../lib/geo';
+import { haversineMeters, MAX_ACCURACY_M, VISIT_RADIUS_M } from '../lib/geo';
 import { ulid } from '../lib/id';
 import { evaluateBadges } from './badges';
 import { todayInBrussels } from './secret-stickers';
@@ -13,8 +13,7 @@ import { awardVisit, creditDeclared, reversalFor } from './woffees';
 export type Visit = typeof visits.$inferSelect;
 export interface Position { lat: number; lon: number; accuracy: number }
 
-export const VISIT_RADIUS_M = 150;
-export const MAX_ACCURACY_M = 150;
+export { MAX_ACCURACY_M, VISIT_RADIUS_M };
 export const VISIBLE_CAFE_STATUS = ['published', 'temp_closed', 'closed'] as const;
 export const PHOTO_MAX_BYTES = 8 * 1024 * 1024;
 export const NOTE_MAX = 2000;
