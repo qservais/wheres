@@ -140,9 +140,6 @@ jobs:
     # Capacitor 9 exige Xcode 27 : image dédiée de GitHub (Xcode 27 par défaut).
     runs-on: xcode-27
     timeout-minutes: 45
-    env:
-      # TestFlight : case cochée d'un lancement à la main, et les quatre secrets doivent exister. Une fusion n'envoie rien.
-      TESTFLIGHT: ${{ secrets.ASC_KEY_ID != '' && secrets.ASC_ISSUER_ID != '' && secrets.ASC_KEY_P8 != '' && secrets.APPLE_TEAM_ID != '' && inputs.testflight }}
     defaults:
       run:
         working-directory: mobile
@@ -208,14 +205,40 @@ jobs:
           name: fumee-ios
           path: ${{ runner.temp }}/fumee-ios*
 
+  # Seul job qui voit les clés Apple. L'espace protégé « testflight » n'accepte que main et attend l'accord de Quentin : sans lui, rien ne part.
+  testflight:
+    name: Envoi TestFlight
+    needs: ios
+    # Case cochée d'un lancement à la main : une fusion n'envoie rien.
+    if: inputs.testflight && github.ref == 'refs/heads/main'
+    environment: testflight
+    runs-on: xcode-27
+    timeout-minutes: 45
+    defaults:
+      run:
+        working-directory: mobile
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: mobile/package-lock.json
+      - run: npm ci
+      - run: npx cap sync ios
+      # Les anciens secrets du dépôt servent encore de secours. À retirer d'ici et de GitHub après un envoi réussi avec ceux de l'espace protégé, avec l'accord de Quentin.
+      - name: Origine des clés
+        env:
+          ORIGINE: ${{ secrets.TESTFLIGHT_ASC_KEY_ID != '' && secrets.TESTFLIGHT_ASC_ISSUER_ID != '' && secrets.TESTFLIGHT_ASC_KEY_P8 != '' && secrets.TESTFLIGHT_APPLE_TEAM_ID != '' && 'les quatre viennent de l’espace protégé' || 'au moins une vient encore des anciens secrets du dépôt' }}
+        run: |
+          echo "::notice::Clés Apple : $ORIGINE"
       - name: Archive et envoi TestFlight
-        if: env.TESTFLIGHT == 'true'
         working-directory: mobile/ios/App
         env:
-          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
-          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
-          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
-          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          ASC_KEY_ID: ${{ secrets.TESTFLIGHT_ASC_KEY_ID || secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.TESTFLIGHT_ASC_ISSUER_ID || secrets.ASC_ISSUER_ID }}
+          ASC_KEY_P8: ${{ secrets.TESTFLIGHT_ASC_KEY_P8 || secrets.ASC_KEY_P8 }}
+          APPLE_TEAM_ID: ${{ secrets.TESTFLIGHT_APPLE_TEAM_ID || secrets.APPLE_TEAM_ID }}
         run: |
           KEY="$RUNNER_TEMP/AuthKey_$ASC_KEY_ID.p8"
           # La clé collée dans GitHub perd parfois ses retours à la ligne ou en prend de Windows : on la remet en forme.

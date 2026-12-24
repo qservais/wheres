@@ -14,9 +14,13 @@ import { getDb } from '../../db/client';
 import { FIRST_STAMP_WOFFEES } from '../../domain/badges';
 import { businessManagers, user as users } from '../../db/schema';
 import { listFavorites } from '../../domain/collection';
+import { decisionMessage, myContributions } from '../../domain/contributions';
 import { pendingRequests } from '../../domain/friends';
 import { loadPassport, plural } from '../../domain/passport';
-import { isPublishedLang } from '../../lib/i18n';
+import { ECLAIREURS } from '../../lib/features';
+import { waitingCount } from '../../domain/gestion';
+import { GESTION } from '../../lib/gestion';
+import { isPublishedLang, t } from '../../lib/i18n';
 import '../../styles/account.css';
 
 const { lang } = Astro.params;
@@ -26,13 +30,18 @@ const canonical = new URL(`/${lang}/profil/`, Astro.site).href;
 const u = (p: string) => `/${lang}/${p}`;
 const db = getDb(env);
 
-const [pp, pub, favs, manages, asks = 0] = me ? await Promise.all([
+const admin = me?.role === 'admin';
+const [pp, pub, favs, manages, asks = 0, proposals = [], waiting = 0] = me ? await Promise.all([
   loadPassport(db, me.id),
   db.select({ handle: users.handle, profilePublic: users.profilePublic, rankingOptIn: users.rankingOptIn }).from(users).where(eq(users.id, me.id)).get(),
   listFavorites(db, me.id),
   db.select({ c: businessManagers.cafeId }).from(businessManagers).where(and(eq(businessManagers.userId, me.id), isNull(businessManagers.revokedAt))).limit(1).get(),
   pendingRequests(db, me.id),
+  ECLAIREURS ? myContributions(db, me.id) : [],
+  admin ? waitingCount(db) : 0,
 ]) : [];
+// Dernière décision de la rédaction, pendant deux semaines : le mot se lit ici, sans notification.
+const news = proposals.filter((c) => c.decidedAt && Date.now() - +c.decidedAt < 14 * 86_400_000).sort((a, b) => +b.decidedAt! - +a.decidedAt!).map((c) => decisionMessage(c, lang)).find(Boolean);
 const visitedIds = new Set(pp?.history.map((v) => v.cafeId));
 const toVisit = (favs ?? []).filter((f) => !visitedIds.has(f.cafeId)).length;
 const recent = (pp?.history ?? []).filter((v) => v.retro !== 'unknown').slice(0, 3);
@@ -71,7 +80,7 @@ const dayLabel = (d: string, month: boolean) => new Date(`${d}T12:00:00Z`).toLoc
       <div class="id">
         <p class="eyebrow">Ton profil</p>
         <h1>{displayName}</h1>
-        <p class="vis"><Icon name={pub?.profilePublic ? 'eye' : 'lock'} size={16} />{pub?.profilePublic ? 'Profil public' : 'Profil privé'}</p>
+        <a class="vis" href={u(pub?.profilePublic && pub.handle ? `membres/${pub.handle}/` : 'profil/parametres/#public')}><Icon name={pub?.profilePublic ? 'eye' : 'lock'} size={16} />{pub?.profilePublic ? 'Profil public' : 'Profil privé'}<Icon name="arrow-right" size={16} /></a>
       </div>
       <a class="gear" href={u('profil/parametres/')} aria-label="Paramètres" title="Paramètres"><Icon name="settings" size={24} /></a>
     </header>
@@ -110,6 +119,7 @@ const dayLabel = (d: string, month: boolean) => new Date(`${d}T12:00:00Z`).toLoc
           <div class="rows">
             <ActionRow icon="bookmark" title="À visiter" desc={toVisit ? plural(toVisit, 'adresse gardée', 'adresses gardées') : 'Aucune adresse gardée'} href={u('favorites/')} />
             <ActionRow icon="coffee" title="Mes cafés visités" desc={pp.cafeCount ? plural(pp.cafeCount, 'café', 'cafés') : 'Aucun pour l’instant'} href={u('passport/journal/?vue=cafes')} />
+            {ECLAIREURS && <ActionRow icon="edit" title={t(lang, 'contrib.mine')} desc={news ? `${news.title} ${news.body}` : t(lang, 'contrib.mine.desc')} href={u('profil/contributions/')} />}
           </div>
         </section>
         <section aria-labelledby="club-t" class="block">
@@ -121,6 +131,7 @@ const dayLabel = (d: string, month: boolean) => new Date(`${d}T12:00:00Z`).toLoc
             <ActionRow icon="trophy" title="Classement" desc={pub?.rankingOptIn ? 'Ta place parmi les membres' : 'Tu ne participes pas : tu n’y apparais pas'} href={u('classement/')} />
             {pub?.profilePublic && pub.handle && <ActionRow icon="profile" title="Ma page publique" href={u(`membres/${pub.handle}/`)} />}
             {manages && <ActionRow icon="store" title="Espace gérant" desc="Tes cafés" href={u('proprietaire/')} />}
+            {admin && <ActionRow icon="sliders" title="Gestion" desc={waiting ? 'Des propositions attendent ta décision' : 'Rien en attente'} count={waiting} href={GESTION} />}
           </div>
         </section>
       </div>
@@ -142,7 +153,9 @@ const dayLabel = (d: string, month: boolean) => new Date(`${d}T12:00:00Z`).toLoc
   .id { min-width: 0; }
   .eyebrow { margin: 0; font: 800 var(--fs-xs)/1.2 var(--font-ui); letter-spacing: .08em; text-transform: uppercase; }
   .id h1 { margin: 2px 0 0; font-size: var(--fs-xl); line-height: 1; overflow-wrap: anywhere; }
-  .vis { display: flex; align-items: center; gap: 6px; margin: var(--s-1) 0 0; font-size: var(--fs-sm); }
+  .vis { display: inline-flex; align-items: center; gap: 6px; min-height: var(--tap); font-size: var(--fs-sm); color: var(--ink); text-decoration: none; }
+  .vis:hover { text-decoration: underline; }
+  .vis:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
   .gear { display: grid; place-items: center; width: 48px; height: 48px; border: var(--rule); border-radius: 50%; color: var(--ink); }
   .gear:hover { background: color-mix(in oklab, var(--ink) 8%, transparent); }
   .gear:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }

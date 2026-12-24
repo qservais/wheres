@@ -1,0 +1,73 @@
+---
+// Mes contributions : ce que le membre a proposé et ce que la rédaction a décidé. Privé ; ni source, ni note interne, ni autre membre.
+import { env } from 'cloudflare:workers';
+import Base from '../../../layouts/Base.astro';
+import ContribSheet from '../../../components/ContribSheet.astro';
+import Icon, { type IconName } from '../../../components/Icon.astro';
+import { requireUser } from '../../../auth/guards';
+import { getDb } from '../../../db/client';
+import { decisionMessage, myContributions, OPEN_STATUS, type ContributionStatus, payloadOf } from '../../../domain/contributions';
+import { ECLAIREURS } from '../../../lib/features';
+import { isPublishedLang, t } from '../../../lib/i18n';
+import '../../../styles/account.css';
+
+const { lang } = Astro.params;
+if (!ECLAIREURS || !isPublishedLang(lang)) return new Response(null, { status: 404 });
+const me = requireUser(Astro);
+Astro.response.headers.set('cache-control', 'private, no-store');
+const rows = await myContributions(getDb(env), me.id);
+const u = (p: string) => `/${lang}/${p}`;
+const day = (d: Date) => d.toLocaleDateString(lang === 'fr' ? 'fr-BE' : lang, { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Europe/Brussels' });
+const ICON: Record<ContributionStatus, IconName> = { pending: 'clock', review: 'search', accepted: 'check-circle', refused: 'minus', duplicate: 'copy', withdrawn: 'close', cancelled: 'refresh' };
+const isOpen = (s: ContributionStatus) => (OPEN_STATUS as readonly string[]).includes(s);
+const propose = u('contribuer/?type=new_place');
+---
+<Base lang={lang} title={t(lang, 'contrib.mine')} description={t(lang, 'contrib.mine.desc')} canonical={new URL(u('profil/contributions/'), Astro.site).href} noindex>
+  <div class="acct wrap mc">
+    <a class="back" href={u('profil/')}><Icon name="arrow-left" size={20} />{t(lang, 'nav.me')}</a>
+    <h1>{t(lang, 'contrib.mine')}</h1>
+    <p class="lede">{t(lang, 'contrib.mine.lede')}</p>
+    {Astro.url.searchParams.get('retrait') === 'ok' && <p class="msg ok" role="status"><Icon name="check-circle" size={20} />{t(lang, 'contrib.withdrawn')}</p>}
+    {rows.length ? (
+      <>
+        <ol class="mc-list" role="list">
+          {rows.map((c) => {
+            const p = payloadOf(c), said = decisionMessage(c, lang), name = c.cafe ?? (p.kind === 'new_place' ? p.name : '');
+            return (
+              <li>
+                <p class="mc-top"><time datetime={c.createdAt.toISOString().slice(0, 10)}>{day(c.createdAt)}</time><span class:list={['mc-state', c.status]}><Icon name={ICON[c.status]} size={16} />{t(lang, `contrib.status.${c.status}`)}</span></p>
+                <h2>{c.cafeSlug && c.cafeStatus !== 'draft' && c.cafeStatus !== 'to_verify' ? <a href={u(`${c.country}/${c.citySlug}/${c.cafeSlug}/`)}>{name}</a> : name}</h2>
+                <p class="mc-kind">{t(lang, `contrib.kind.${c.kind}`)}</p>
+                {said && <p class="mc-said"><strong>{said.title}</strong> {said.body}</p>}
+                {isOpen(c.status) && (
+                  <form method="post" action="/api/contributions/retirer/"><input type="hidden" name="id" value={c.id} /><button type="submit" aria-label={`${t(lang, 'contrib.withdraw')} : ${name}, ${t(lang, `contrib.kind.${c.kind}`)}`}>{t(lang, 'contrib.withdraw')}</button></form>
+                )}
+              </li>
+            );
+          })}
+        </ol>
+        <a class="btn" href={propose} data-contrib-open>{t(lang, 'contrib.propose')}</a>
+      </>
+    ) : (
+      <div class="empty">
+        <img src="/brand/mascots/17-lookout.svg" alt="" width="112" height="112" />
+        <p>{t(lang, 'contrib.idea')}</p>
+        <a class="btn btn-cta" href={propose} data-contrib-open>{t(lang, 'contrib.propose')}</a>
+      </div>
+    )}
+    <ContribSheet lang={lang} />
+  </div>
+</Base>
+
+<style>
+  .mc-list { margin: 0; padding: 0; list-style: none; border-top: var(--rule); }
+  .mc-list li { display: grid; gap: var(--s-1); padding-block: var(--s-4); border-bottom: var(--rule); }
+  .mc-list p { margin: 0; font-size: var(--fs-sm); line-height: 1.45; }
+  .mc-top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--s-2); }
+  .mc-top time, .mc-kind { color: var(--muted); }
+  .mc h2 { margin: 0; font-size: var(--fs-ml); overflow-wrap: anywhere; }
+  .mc h2 a { color: inherit; }
+  .mc-state { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 999px; background: color-mix(in oklab, var(--ink) 9%, transparent); font-weight: 700; }
+  .mc-state.accepted { background: var(--miel); }
+  .mc-list button { justify-self: start; min-height: var(--tap); padding: 0; border: 0; background: none; color: var(--ink); font: 600 var(--fs-sm)/1 var(--font-ui); text-decoration: underline; text-underline-offset: .2em; cursor: pointer; }
+</style>

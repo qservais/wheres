@@ -1,7 +1,7 @@
 // Environnement neuf pour les tests de navigateur (CI, ou copie locale jetable) : secrets tirés au hasard, base locale migrée et remplie par
-// le guide, photos de remplacement, une offre, trois membres fictifs déjà connectés. N'écrit que dans .dev.vars et .wrangler/ de CE dossier ; aucune
+// le guide, photos de remplacement, une offre, trois membres et une rédaction fictifs, déjà connectés. N'écrit que dans .dev.vars et .wrangler/ de CE dossier ; aucune
 // donnée de production, aucun e-mail. Refuse de tourner si .dev.vars existe : ce serait un vrai poste de travail.
-//   npx tsx scripts/e2e-prepare.ts      # PASSPORT_COOKIE, REVEAL_COOKIE et YEAR_EMPTY_COOKIE vont dans $GITHUB_ENV, sinon dans .wrangler/e2e.env
+//   npx tsx scripts/e2e-prepare.ts      # PASSPORT_COOKIE, REVEAL_COOKIE, YEAR_EMPTY_COOKIE et ADMIN_COOKIE vont dans $GITHUB_ENV, sinon dans .wrangler/e2e.env
 import { execFileSync } from 'node:child_process';
 import { createHmac, randomBytes } from 'node:crypto';
 import { appendFileSync, existsSync, writeFileSync } from 'node:fs';
@@ -9,7 +9,7 @@ import { eq } from 'drizzle-orm';
 import sharp from 'sharp';
 import { getPlatformProxy } from 'wrangler';
 import { getDb } from '../src/db/client';
-import { cafeMedia, cafes, session, user, visits, woffeeLedger } from '../src/db/schema';
+import { cafeMedia, cafes, session, stickerPurchases, user, visits, woffeeLedger } from '../src/db/schema';
 import { ogKey, PHOTO_WIDTHS, variantKey } from '../src/domain/cafes';
 import { evaluateSecrets, markSecretsSeen } from '../src/domain/secret-stickers';
 import { createOffer, publishCafe, setCafeGroup, setCafeStatus } from './ops/ops';
@@ -49,8 +49,8 @@ for (const { key } of await db.select({ key: cafeMedia.r2Key }).from(cafeMedia))
 
 // Trois membres : plus de 30 passages (journal en plusieurs tranches), un seul, aucun.
 const open = await db.select({ id: cafes.id }).from(cafes).where(eq(cafes.status, 'published')).orderBy(cafes.slug);
-for (const [id, name, count] of [['e2e-un', 'PASSPORT_COOKIE', 36], ['e2e-deux', 'REVEAL_COOKIE', 1], ['e2e-trois', 'YEAR_EMPTY_COOKIE', 0]] as const) {
-  await db.insert(user).values({ id, name: '', handle: `membre-${count}`, email: `${id}@example.test`, emailVerified: true, createdAt: now, updatedAt: now });
+for (const [id, name, count] of [['e2e-un', 'PASSPORT_COOKIE', 36], ['e2e-deux', 'REVEAL_COOKIE', 1], ['e2e-trois', 'YEAR_EMPTY_COOKIE', 0], ['e2e-chef', 'ADMIN_COOKIE', 0]] as const) {
+  await db.insert(user).values({ id, name: '', handle: id === 'e2e-chef' ? 'redaction' : `membre-${count}`, role: id === 'e2e-chef' ? 'admin' : 'user', email: `${id}@example.test`, emailVerified: true, createdAt: now, updatedAt: now });
   for (let i = 0; i < count; i++) await db.insert(visits).values({ id: `${id}${i}`.replaceAll('-', ''), userId: id, cafeId: open[i % 12].id, visitedOn: day(i * 2 + 1), confirmation: 'declared', createdAt: now });
   const token = randomBytes(24).toString('hex');
   await db.insert(session).values({ id: `${id}-s`, token, userId: id, expiresAt: new Date(+now + 864e5), createdAt: now, updatedAt: now });
@@ -60,6 +60,8 @@ for (const [id, name, count] of [['e2e-un', 'PASSPORT_COOKIE', 36], ['e2e-deux',
 for (const [reason, ref, amount] of [['visit', 'e2e-ticket', 30], ['badge', 'first-stamp', 50], ['crown', 'e2e-ticket', 20], ['quest', 'e2e-ticket', 20]] as const) {
   await db.insert(woffeeLedger).values({ id: `e2e-${reason}`, userId: 'e2e-un', amount, reason, ref, createdAt: new Date(5000) });
 }
+// Un sticker de la boutique et un de partenaire pour le premier membre (planche).
+await db.insert(stickerPurchases).values(['moka', 'partenaire-yosh-club'].map((stickerId) => ({ userId: 'e2e-un', stickerId, createdAt: now })));
 // Le premier membre a déjà vu ses découvertes : leur annonce ne couvre pas l'écran d'un test pris au hasard.
 await evaluateSecrets(db, 'e2e-un');
 await markSecretsSeen(db, 'e2e-un');

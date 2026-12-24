@@ -43,6 +43,17 @@ export function requireRole(ctx: GuardCtx, role: 'editor' | 'admin'): SessionUse
   throw forbidden();
 }
 
+/** Espace de gestion : à appeler dans chaque page et chaque route. Le rôle est relu en base à chaque requête ; un autre membre voit une page introuvable. */
+export function requireAdmin(ctx: GuardCtx): SessionUser {
+  const u = requireUser(ctx);
+  if (u.role === 'admin') return u;
+  throw new HttpError(new Response(null, { status: 404, headers: { 'cache-control': 'private, no-store' } }));
+}
+
+/** Geste sensible : une session ouverte il y a plus de 24 h (téléphone prêté, cookie volé) ne suffit pas, on repasse par la connexion. */
+export const recentLogin = (locals: App.Locals) => Date.now() - Number(locals.sessionStart) < 24 * 60 * 60 * 1000;
+export const confirmUrl = (next: string) => `/fr/connexion/?next=${encodeURIComponent(next)}&erreur=confirmer`;
+
 /** Gestionnaire actif (revoked_at IS NULL) du café, sinon 403. */
 export async function requireCafeManager(ctx: GuardCtx, cafeId: string): Promise<SessionUser> {
   const u = requireUser(ctx);

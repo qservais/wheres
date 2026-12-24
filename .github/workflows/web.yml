@@ -4,8 +4,8 @@
 name: Site web
 
 on:
+  # Sans filtre ici : « Validation » est obligatoire pour fusionner, elle doit donc répondre à chaque PR. Le tri se fait dans le premier job.
   pull_request:
-    paths-ignore: ['mobile/**', '**/*.md']
   push:
     branches: [main]
     paths-ignore: ['mobile/**', '**/*.md']
@@ -19,8 +19,31 @@ permissions:
   contents: read
 
 jobs:
+  tri:
+    name: Tri
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      site: ${{ steps.tri.outputs.site }}
+    steps:
+      - uses: actions/checkout@v7
+        with: { fetch-depth: 2 }
+      # Une PR qui ne touche que la documentation ou l'app native ne lance pas les tests du site. En cas de doute, ils tournent.
+      # docs/gestion.md est lu par un test.
+      - id: tri
+        run: |
+          site=true
+          if [ "$GITHUB_EVENT_NAME" = pull_request ]; then
+            files=$(git diff --name-only HEAD^1 HEAD)
+            echo "$files"
+            if [ -n "$files" ] && ! echo "$files" | grep -vE '^mobile/|\.md$' | grep -q . && ! echo "$files" | grep -qx docs/gestion.md; then site=false; fi
+          fi
+          echo "site=$site" | tee -a "$GITHUB_OUTPUT"
+
   code:
     name: Types, build, tests
+    needs: tri
+    if: needs.tri.outputs.site == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -35,6 +58,8 @@ jobs:
 
   navigateur:
     name: Navigateur (${{ matrix.part }}/3)
+    needs: tri
+    if: needs.tri.outputs.site == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     strategy:
@@ -49,7 +74,7 @@ jobs:
       - run: npx playwright install --with-deps chromium webkit
       - run: npx tsx scripts/e2e-prepare.ts
       # Sans ces comptes, une quarantaine de tests se sauteraient en silence : on refuse de continuer.
-      - run: test -n "$PASSPORT_COOKIE" && test -n "$REVEAL_COOKIE" && test -n "$YEAR_EMPTY_COOKIE"
+      - run: test -n "$PASSPORT_COOKIE" && test -n "$REVEAL_COOKIE" && test -n "$YEAR_EMPTY_COOKIE" && test -n "$ADMIN_COOKIE"
       - run: npx playwright test --shard=${{ matrix.part }}/3 --workers=2 --timeout=60000 --retries=1
       - uses: actions/upload-artifact@v7
         if: failure()
@@ -57,3 +82,22 @@ jobs:
           name: navigateur-${{ matrix.part }}
           path: test-results/
           retention-days: 5
+
+  # Le seul contrôle exigé par la règle de protection de main : vert si tout est passé, ou si le tri a tout sauté.
+  validation:
+    name: Validation
+    needs: [tri, code, navigateur]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      TRI: ${{ needs.tri.result }}
+      SITE: ${{ needs.tri.outputs.site }}
+      CODE: ${{ needs.code.result }}
+      NAVIGATEUR: ${{ needs.navigateur.result }}
+    steps:
+      - run: |
+          echo "tri $TRI (site : $SITE), code $CODE, navigateur $NAVIGATEUR"
+          test "$TRI" = success
+          if [ "$SITE" = false ]; then test "$CODE" = skipped && test "$NAVIGATEUR" = skipped
+          else test "$CODE" = success && test "$NAVIGATEUR" = success; fi

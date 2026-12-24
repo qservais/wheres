@@ -20,7 +20,7 @@ export function nextSticker(progress: Record<string, Progress>, info: Record<str
   const score = (p: Progress) => p.current / p.target;
   for (const id of Object.keys(info)) {
     const p = progress[id];
-    if (held.has(id) || !p || p.target <= 0 || info[id].family === 'boutique') continue;
+    if (held.has(id) || !p || p.target <= 0 || ['boutique', 'eclaireurs'].includes(info[id].family)) continue;
     if (
       !best ||
       score(p) > score(best.p) ||

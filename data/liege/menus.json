@@ -2951,5 +2951,437 @@
     ]
    }
   ]
+ },
+ "the-cap-liege": {
+  "source_url": "https://www.instagram.com/thecapliege/",
+  "source_type": "instagram",
+  "retrieved_at": "2026-12-24",
+  "sections": [
+   {
+    "name": "Le matin (8 h 30 à 11 h 30)",
+    "items": [
+     {
+      "name": "Croissant nature",
+      "price": 2.5,
+      "note": null
+     },
+     {
+      "name": "Croissant Buddy Buddy",
+      "price": 5,
+      "note": null
+     },
+     {
+      "name": "Croissant dulce de leche",
+      "price": 6,
+      "note": null
+     },
+     {
+      "name": "Croissant jambon à l’os et comté",
+      "price": 8,
+      "note": null
+     },
+     {
+      "name": "Le Bowl de Millie",
+      "price": 12.5,
+      "note": "skyr, granola maison, compote de pommes et de poires, sucre de palme, tamarin, bergamote · sans gluten"
+     },
+     {
+      "name": "Overnight coco et myrtilles",
+      "price": 12.5,
+      "note": "flocons d’avoine, yaourt coco, myrtilles, graines de chia · sans gluten"
+     },
+     {
+      "name": "Supplément beurre d’amande Buddy Buddy",
+      "price": 2,
+      "note": null
+     },
+     {
+      "name": "Cocotte comté",
+      "price": 12,
+      "note": "œufs en cocotte, comté, pain au levain, beurre fouetté, fleur de sel"
+     },
+     {
+      "name": "Cocotte bacon",
+      "price": 11.5,
+      "note": "œufs en cocotte, bacon, pain au levain, beurre fouetté, fleur de sel"
+     },
+     {
+      "name": "Toast avocat",
+      "price": 13.5,
+      "note": "avocat grillé, pain au levain, huile verte, kosho"
+     },
+     {
+      "name": "Pancakes façon Tatin",
+      "price": 12.5,
+      "note": "pommes caramélisées façon tarte Tatin, crème chantilly"
+     },
+     {
+      "name": "Pancakes essentiels",
+      "price": 11.5,
+      "note": "sirop d’érable, banane, myrtilles fraîches"
+     },
+     {
+      "name": "Supplément œuf ou comté",
+      "price": 2.5,
+      "note": null
+     },
+     {
+      "name": "Supplément bacon",
+      "price": 3,
+      "note": null
+     },
+     {
+      "name": "Supplément pain aux graines",
+      "price": 2,
+      "note": "sans gluten"
+     },
+     {
+      "name": "Supplément pâte de cacahuète",
+      "price": 1.5,
+      "note": null
+     },
+     {
+      "name": "Supplément pâte noisette praliné ou pâte d’amande",
+      "price": 2,
+      "note": null
+     }
+    ]
+   },
+   {
+    "name": "Le midi (11 h 30 à 14 h 30)",
+    "items": [
+     {
+      "name": "Le Cubano, ciabatta",
+      "price": 16.5,
+      "note": "effiloché de porc, gouda fondu, mayonnaise maison aux pickles de moutarde et cornichons, feuilles de moutarde"
+     },
+     {
+      "name": "Le César, ciabatta",
+      "price": 15.5,
+      "note": "poulet saumuré, sucrine, œuf, pickles de chou rouge, sauce César aux anchois, parmesan"
+     },
+     {
+      "name": "Le Végé, bun",
+      "price": 15,
+      "note": "houmous, céleri-rave rôti, œuf parfait, épinards, feta, radicchio, pickles de carottes, tahini, citron"
+     },
+     {
+      "name": "Le Banh Mi de Max, bun",
+      "price": 17.5,
+      "note": "roast-beef, carottes, concombre, chou rouge vinaigré, menthe, coriandre, sauce cacahuète et ail fermenté"
+     },
+     {
+      "name": "Le Véritable Croque-Monsieur",
+      "price": 14.5,
+      "note": "pain grillé, jambon à l’os, duo de fromages"
+     },
+     {
+      "name": "La Tartine Mimosa",
+      "price": 13.5,
+      "note": "œuf mimosa, tombée de poireaux, herbes, pickles de moutarde"
+     }
+    ]
+   },
+   {
+    "name": "Les bowls (11 h 30 à 14 h 30)",
+    "items": [
+     {
+      "name": "Tofu",
+      "price": 16.5,
+      "note": "riz rouge et blanc, butternut rôti, kale, carottes, pickles d’oignons rouges, avocat, coriandre, gomasio, tofu, sauce gochujang"
+     },
+     {
+      "name": "Truite",
+      "price": 19.5,
+      "note": "riz rouge et blanc, butternut rôti, kale, carottes, pickles d’oignons rouges, avocat, coriandre, gomasio, truite, mayonnaise relevée au kosho"
+     },
+     {
+      "name": "Poulet",
+      "price": 17.5,
+      "note": "quinoa et lentilles béluga, poireaux rôtis, betteraves, chou-fleur, citrons confits, amandes toastées, poulet saumuré, sauce façon yakitori"
+     },
+     {
+      "name": "Bœuf effiloché",
+      "price": 19.5,
+      "note": "quinoa et lentilles béluga, poireaux rôtis, betteraves, chou-fleur, citrons confits, amandes toastées, sauce cacahuète et ail fermenté"
+     },
+     {
+      "name": "Végétarien",
+      "price": 15,
+      "note": "quinoa et lentilles béluga, poireaux rôtis, betteraves, chou-fleur, citrons confits, amandes toastées, avocat, deux œufs mollets, sauce tahini-citron"
+     },
+     {
+      "name": "Supplément sauce salsa roja épicée",
+      "price": 3.5,
+      "note": null
+     },
+     {
+      "name": "Supplément pain au levain",
+      "price": 2.5,
+      "note": null
+     },
+     {
+      "name": "Supplément pain aux graines",
+      "price": 2.5,
+      "note": "sans gluten"
+     }
+    ]
+   },
+   {
+    "name": "Toute la journée (8 h 30 à 17 h)",
+    "items": [
+     {
+      "name": "Banana bread",
+      "price": 7.5,
+      "note": "beurre d’amande Buddy Buddy · sans gluten"
+     },
+     {
+      "name": "Carrot cake",
+      "price": 6.5,
+      "note": "carottes et épices"
+     },
+     {
+      "name": "Cheesecake spéculoos",
+      "price": 7.5,
+      "note": null
+     },
+     {
+      "name": "Le Noir & Blanc de Jeanine",
+      "price": 7.5,
+      "note": "gâteau aux chocolats noir et blanc, base biscuitée au cacao"
+     },
+     {
+      "name": "Reese’s, peanut butter cups",
+      "price": 3.8,
+      "note": "chocolat noir, cœur au beurre de cacahuète"
+     },
+     {
+      "name": "Muffin aux myrtilles",
+      "price": 5,
+      "note": null
+     },
+     {
+      "name": "Le potage du jour",
+      "price": 9,
+      "note": "potage de saison, pain au levain, beurre fouetté"
+     }
+    ]
+   },
+   {
+    "name": "Boissons sans alcool",
+    "items": [
+     {
+      "name": "The Cap Tea",
+      "price": 4.5,
+      "note": "infusion hibiscus, romarin et pomelo"
+     },
+     {
+      "name": "Limonade maison",
+      "price": 5.5,
+      "note": null
+     },
+     {
+      "name": "Kombucha Rish",
+      "price": 5.5,
+      "note": "gingembre, basil smash ou lavande"
+     },
+     {
+      "name": "Jus Paulette",
+      "price": 5,
+      "note": "Vitality, Beauty Green ou No Stress"
+     },
+     {
+      "name": "Giga",
+      "price": 5.9,
+      "note": "boisson belge au collagène"
+     },
+     {
+      "name": "Gili",
+      "price": 5,
+      "note": "ginger & lemon, curcuma & elderflower ou matcha & yuzu"
+     },
+     {
+      "name": "Gili Ginger Shot",
+      "price": 4,
+      "note": null
+     },
+     {
+      "name": "Trip Wild Strawberry",
+      "price": 5,
+      "note": null
+     },
+     {
+      "name": "Vita Coco",
+      "price": 4.8,
+      "note": "eau de coco"
+     },
+     {
+      "name": "Paola Cola",
+      "price": 4,
+      "note": "original ou zero"
+     },
+     {
+      "name": "Sowa, 25 cl",
+      "price": 4,
+      "note": "limonade ou ice tea"
+     },
+     {
+      "name": "Eau Bru plate ou pétillante, 25 cl",
+      "price": 3,
+      "note": null
+     },
+     {
+      "name": "Eau Bru plate ou pétillante, 50 cl",
+      "price": 5,
+      "note": null
+     }
+    ]
+   },
+   {
+    "name": "Bières & cocktails",
+    "items": [
+     {
+      "name": "Noob Pixel, 33 cl",
+      "price": 5,
+      "note": "hoppy lager, 5,5 %"
+     },
+     {
+      "name": "Noob Medusa, 33 cl",
+      "price": 6,
+      "note": "hipster sour, 4,6 %"
+     },
+     {
+      "name": "Noob Post Break Up Sex, 33 cl",
+      "price": 5.5,
+      "note": "hazy pale ale, 6,3 %"
+     },
+     {
+      "name": "The Cap. Selection",
+      "price": 10,
+      "note": "Cointreau et boisson signature The Cap"
+     },
+     {
+      "name": "Calm Girl",
+      "price": 11,
+      "note": "gin, fraise, citron jaune, blanc d’œuf"
+     },
+     {
+      "name": "Dark ’n’ Stormy",
+      "price": 12,
+      "note": "rhum brun The Kraken, citron, ginger beer Fever-Tree"
+     },
+     {
+      "name": "Golden Amore",
+      "price": 12.5,
+      "note": "rhum brun, amaretto Disaronno, citron jaune, cannelle"
+     },
+     {
+      "name": "Spicy One",
+      "price": 13,
+      "note": "vodka, St-Germain, citron vert, cranberry, hibiscus"
+     },
+     {
+      "name": "Coral Kiss, sans alcool",
+      "price": 8,
+      "note": "orange spritz, pamplemousse rose, Fever-Tree Pink Grapefruit"
+     }
+    ]
+   },
+   {
+    "name": "Bulles",
+    "items": [
+     {
+      "name": "Mas Codina, Finca Garriga",
+      "price": 9,
+      "note": "cava brut reserva 2024, bio · au verre, bouteille 40 €"
+     },
+     {
+      "name": "Les 3 Pisseuses, Domaine Simian",
+      "price": 40,
+      "note": "pétillant naturel 2025, bio · bouteille"
+     },
+     {
+      "name": "Mannoury, Tradition",
+      "price": 13,
+      "note": "champagne brut · au verre, bouteille 60 €"
+     },
+     {
+      "name": "Lelarge-Pugeot, Tradition",
+      "price": 83,
+      "note": "champagne brut nature 2019, biodynamie · bouteille"
+     },
+     {
+      "name": "Rish figue, sans alcool",
+      "price": 7,
+      "note": "kombucha pétillant belge, 75 cl · au verre, bouteille 32 €"
+     },
+     {
+      "name": "Rish rosé, sans alcool",
+      "price": 7,
+      "note": "kombucha pétillant belge, 75 cl · au verre, bouteille 32 €"
+     }
+    ]
+   },
+   {
+    "name": "Vins",
+    "items": [
+     {
+      "name": "Terre de Safres, Le Novi",
+      "price": 8,
+      "note": "blanc, Luberon 2025, bio · au verre, bouteille 38 €"
+     },
+     {
+      "name": "Souffle, Clau de Lise",
+      "price": 41,
+      "note": "blanc, Cévennes 2025, bio · bouteille"
+     },
+     {
+      "name": "Arpent, Sébastien Brunet",
+      "price": 42,
+      "note": "blanc, Vouvray 2025, bio · bouteille"
+     },
+     {
+      "name": "Molse, Domaine Boehler",
+      "price": 40,
+      "note": "blanc, Alsace 2023, bio · bouteille"
+     },
+     {
+      "name": "Clos Varambon, Château des Rontets",
+      "price": 65,
+      "note": "blanc, Pouilly-Fuissé 2022, bio · bouteille"
+     },
+     {
+      "name": "Le Gras c’est la Vie, De Boel France",
+      "price": 39,
+      "note": "rouge, Méditerranée 2025, bio · bouteille"
+     },
+     {
+      "name": "Bout d’Zan, Mas de Libian",
+      "price": 39,
+      "note": "rouge, Côtes-du-Rhône 2024, biodynamie · bouteille"
+     },
+     {
+      "name": "Élodie Balme",
+      "price": 8,
+      "note": "rouge, Côtes-du-Rhône 2023, bio · au verre, bouteille 39 €"
+     },
+     {
+      "name": "Trinch, Domaine Breton",
+      "price": 44,
+      "note": "rouge, Bourgueil 2023, bio · bouteille"
+     },
+     {
+      "name": "Envol, Domaine des Huards",
+      "price": 44,
+      "note": "rouge, Cheverny 2022, biodynamie · bouteille"
+     },
+     {
+      "name": "À Fleur, Domaine La Florane",
+      "price": 38,
+      "note": "rosé, Côtes-du-Rhône Villages Visan 2025, biodynamie · bouteille"
+     }
+    ]
+   }
+  ]
  }
 }

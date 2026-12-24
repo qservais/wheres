@@ -1,0 +1,91 @@
+/* Les Éclaireurs du café : formulaire d'une proposition, dans sa feuille ou sur sa page. Pastilles rondes, filets fins, rien de présélectionné. */
+.ctr-sheet { width: 100%; max-width: 36rem; max-height: min(92dvh, 52rem); box-sizing: border-box; margin: auto auto 0; padding: 0; border: var(--rule); border-bottom: 0; background: var(--paper); color: var(--ink); overflow: hidden auto; overscroll-behavior: contain; }
+.ctr-sheet.pop { margin: auto; border: var(--rule); }
+.ctr-sheet::backdrop { background: rgb(27 23 20 / .42); }
+.ctr-bar { position: sticky; top: 0; z-index: 2; display: flex; justify-content: flex-end; margin: 0; background: var(--paper); }
+.ctr-bar button { display: grid; place-items: center; width: 48px; height: 48px; margin: 4px 4px 0 0; border: 0; border-radius: 50%; background: var(--paper); color: var(--ink); cursor: pointer; }
+.ctr-sheet .ctr { padding: var(--s-2) var(--s-4) calc(var(--s-4) + env(safe-area-inset-bottom)); }
+.ctr-sheet[aria-busy='true'] .ctr-body { min-height: 16rem; }
+.ctr-page { max-width: 40rem; padding-block: var(--s-4) var(--s-7); }
+.ctr-page .ctr { margin-top: var(--s-4); }
+.ctr-home, .ctr-back { display: inline-flex; align-items: center; gap: var(--s-2); min-height: var(--tap); color: var(--ink); font: 600 var(--fs-sm)/1.2 var(--font-ui); }
+.ctr, .ctr form, .ctr-fields, .ctr-group, .ctr-head, .ctr-recap, .ctr-match, .ctr-gallery, .ctr-temp { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s-4); }
+.ctr :is([hidden]) { display: none; }
+.ctr-head { gap: var(--s-1); }
+.ctr h2 { margin: 0; font-size: var(--fs-lg); line-height: 1.1; outline: none; }
+.ctr h3 { margin: 0; font-size: var(--fs-ml); outline: none; }
+.ctr p { margin: 0; }
+.ctr-where { font-size: var(--fs-sm); color: var(--muted); }
+.ctr-where strong { color: var(--ink); }
+.ctr-kinds { margin: 0; padding: 0; list-style: none; border-top: var(--rule); }
+.ctr-kinds a { display: flex; align-items: center; gap: var(--s-3); min-height: 60px; padding-block: var(--s-2); border-bottom: 1px solid color-mix(in oklab, var(--ink) 23%, transparent); color: var(--ink); text-decoration: none; }
+.ctr-kinds span { flex: 1; min-width: 0; }
+.ctr-kinds :is(strong, small) { display: block; }
+.ctr-kinds small { font-size: var(--fs-sm); color: var(--muted); }
+.ctr-kinds a:hover strong { text-decoration: underline; text-underline-offset: .2em; }
+.ctr fieldset { display: grid; gap: var(--s-2); min-width: 0; margin: 0; padding: 0; border: 0; }
+.ctr legend, .ctr-field > span:first-child { padding: 0; font: 700 var(--fs-sm)/1.3 var(--font-ui); }
+.ctr legend { margin-bottom: var(--s-2); }
+.ctr-field { display: grid; gap: var(--s-2); }
+.ctr em { font-style: normal; font-weight: 400; color: var(--muted); }
+.ctr-hint { font-size: var(--fs-sm); line-height: 1.4; color: var(--muted); }
+.ctr-hint .icon, .ctr-pills .icon { vertical-align: -2px; margin-left: 4px; }
+.ctr-hint .icon { margin: 0; }
+.ctr :is(input:not([type='checkbox'], [type='radio'], [type='file']), textarea) { box-sizing: border-box; width: 100%; min-width: 0; min-height: 52px; padding: 0 var(--s-3); border: var(--rule); border-radius: 0; background: var(--paper-hi, var(--paper)); color: var(--ink); font: 400 var(--fs-md)/1.4 var(--font-ui); }
+.ctr textarea { padding-block: var(--s-3); resize: vertical; }
+.ctr-file { position: relative; display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-2) var(--s-3); min-height: var(--tap); font: 400 var(--fs-sm)/1.4 var(--font-ui); overflow-wrap: anywhere; }
+.ctr-pickfile { display: inline-flex; align-items: center; gap: var(--s-2); min-height: var(--tap); padding: 0 var(--s-4); border: var(--rule); border-radius: 999px; font-weight: 700; }
+.ctr :user-invalid { border-color: var(--tomate-text); }
+.ctr-now { padding: var(--s-2) var(--s-3); background: color-mix(in oklab, var(--ink) 7%, transparent); font-size: var(--fs-sm); }
+.ctr-now small { display: block; font-weight: 700; }
+/* Pastilles : 44 px au doigt, plus fines à l'œil. Le vrai bouton radio reste là, pour le clavier et les lecteurs d'écran. */
+.ctr-pills { display: flex; flex-wrap: wrap; gap: 0 6px; }
+.ctr-pills label { position: relative; display: flex; align-items: center; min-height: var(--tap); cursor: pointer; }
+.ctr :is(.ctr-pills, .ctr-pick, .ctr-more, .ctr-file) input { position: absolute; inset: 0; z-index: 1; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.ctr-pills span { min-height: 36px; padding: 8px 14px; box-sizing: border-box; border-radius: 18px; background: color-mix(in oklab, var(--ink) 9%, transparent); font: 600 var(--fs-sm)/20px var(--font-ui); transition: background-color .15s ease, color .15s ease, scale .15s var(--ease-out); }
+.ctr-pills label:active span { scale: .96; }
+.ctr-pills input:checked + span { background: var(--ink); color: var(--paper); }
+.ctr :is(.ctr-pills, .ctr-pick, .ctr-more, .ctr-file) input:focus-visible ~ span { outline: 3px solid var(--focus); outline-offset: 2px; }
+/* Un jour : la ligne se coche, son panneau s'ouvre dessous. */
+.ctr-day { border-top: 1px solid color-mix(in oklab, var(--ink) 23%, transparent); }
+.ctr-day:last-child { border-bottom: 1px solid color-mix(in oklab, var(--ink) 23%, transparent); }
+.ctr-pick { position: relative; display: flex; align-items: center; justify-content: space-between; gap: var(--s-3); min-height: 48px; cursor: pointer; }
+.ctr-pick > span { padding: 6px 12px; border-radius: 18px; font: 700 var(--fs-sm)/20px var(--font-ui); transition: background-color .15s ease, color .15s ease; }
+.ctr-pick > span::first-letter { text-transform: uppercase; }
+.ctr-pick input:checked ~ span { background: var(--miel); color: var(--ink); }
+.ctr-pick small { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 0 var(--s-2); font-size: var(--fs-sm); color: var(--muted); font-variant-numeric: tabular-nums; }
+.ctr-panel, .ctr-open, .ctr-slot2, .ctr-gallery, .ctr-temp { display: none; }
+.ctr-day:has([data-day]:checked) .ctr-panel { display: grid; gap: var(--s-2); padding-bottom: var(--s-4); }
+:is(.ctr-panel, .ctr-group):has(input[value='open']:checked) .ctr-open { display: grid; gap: var(--s-2); }
+.ctr-open:has(.ctr-more input:checked) .ctr-slot2 { display: grid; }
+.ctr-group:has(input[value='gallery']:checked) .ctr-gallery { display: grid; }
+.ctr-group:has(input[value='temporary']:checked) .ctr-temp { display: grid; }
+.ctr-slot { grid-template-columns: 1fr 1fr; gap: var(--s-3); }
+.ctr-slot:not(.ctr-slot2) { display: grid; }
+.ctr-slot label { display: grid; gap: 4px; font: 600 var(--fs-sm)/1.2 var(--font-ui); }
+.ctr-more { position: relative; display: inline-flex; justify-self: start; align-items: center; min-height: var(--tap); cursor: pointer; font: 600 var(--fs-sm)/1.2 var(--font-ui); }
+.ctr-more span { display: inline-flex; align-items: center; gap: 6px; }
+.ctr-more :is(input:checked ~ .add, input:not(:checked) ~ .del) { display: none; }
+.ctr-check { display: flex; align-items: flex-start; gap: var(--s-3); min-height: var(--tap); font: 500 var(--fs-sm)/1.45 var(--font-ui); cursor: pointer; }
+.ctr-check input { flex: none; width: 24px; height: 24px; margin: 0; accent-color: var(--ink); }
+.ctr form:has(input[value='permanent']:checked) .ctr-opt { display: none; }
+.ctr-err { padding: var(--s-3); border: 1px solid var(--tomate-text); color: var(--tomate-text); font: 600 var(--fs-sm)/1.4 var(--font-ui); }
+.ctr-recap dl { display: grid; gap: var(--s-2); margin: 0; }
+.ctr-recap dl > div { display: grid; grid-template-columns: minmax(6rem, 34%) 1fr; gap: var(--s-3); padding-bottom: var(--s-2); border-bottom: 1px dashed color-mix(in oklab, var(--ink) 35%, transparent); font-size: var(--fs-sm); }
+.ctr-recap dt { font-weight: 700; overflow-wrap: anywhere; }
+.ctr-recap dt::first-letter { text-transform: uppercase; }
+.ctr-recap dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
+.ctr-match { gap: var(--s-2); padding: var(--s-4); background: var(--miel); color: var(--ink); }
+.ctr-match ul { margin: 0; padding: 0; list-style: none; }
+.ctr-match a { display: block; padding-block: 10px; color: var(--ink); font-size: var(--fs-sm); }
+.ctr-match .ctr-hint { color: var(--ink); }
+.ctr-foot { display: flex; flex-wrap: wrap; gap: var(--s-2); }
+.ctr-foot .btn { flex: 1 1 9rem; min-height: 52px; }
+.ctr-done { display: grid; justify-items: center; gap: var(--s-4); padding-block: var(--s-4); text-align: center; }
+.ctr-done h2 { max-width: 20ch; }
+@media (prefers-reduced-motion: no-preference) {
+  :is(.ctr-panel, .ctr-open, .ctr-slot2, .ctr-gallery, .ctr-temp, .ctr-recap, .ctr-match:not([hidden])) { animation: unveil-up .28s var(--ease-out) both; }
+  .ctr-body > .ctr { animation: unveil-up .32s var(--ease-out) both; }
+  .ctr-done img { animation: ctr-land .5s var(--ease-out) both; }
+  @keyframes ctr-land { from { translate: 0 -40px; rotate: -10deg; clip-path: inset(100% 0 0); } 60% { rotate: 3deg; } }
+}

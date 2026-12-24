@@ -1,3 +1,5 @@
+> **Périmé.** Première charte (vert forêt, Fraunces), remplacée par la charte riso. À lire : `docs/DESIGN-SYSTEM.md`. Gardé pour l'historique du tracé du logo.
+
 # Where’s Coffee? — marque (concept 6C)
 
 Sources : `~/Downloads/wheres-coffee-brief.html` (section Identité, bloc ASSETS) et la spec V1.

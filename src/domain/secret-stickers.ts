@@ -9,7 +9,9 @@ import { secretExplanation, secretLabel } from '../secret/scc/i18n';
 
 export const TZ = 'Europe/Brussels'; // fuseau de référence du projet (visited_on est déjà un jour civil de Bruxelles)
 /** Stickers de départ, exclus du Jackpot (décision de Quentin du 21/12/2026) : sinon toute première visite confirmée le déclencherait. */
-export const JACKPOT_EXCLUDED = ['bonjour-cafe', 'first-sip', 'premier-tampon'];
+export const JACKPOT_EXCLUDED = ['bonjour-cafe', 'first-sip', 'premier-tampon',
+  // Les Éclaireurs : attribués par une décision de la rédaction, pas par un passage au café.
+  'coup-de-pouce', 'oeil-de-lynx', 'a-la-bonne-heure', 'denicheur-de-pepites', 'paparazzi', 'guide-du-coin', 'eclaireur', 'la-redaction'];
 
 export interface AdmissibleVisit {
   cafeId: string;

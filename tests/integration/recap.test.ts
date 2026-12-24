@@ -46,7 +46,7 @@ beforeAll(async () => {
   await db.update(s.cafes).set({ guidePublishedAt: new Date('2026-12-15T09:00:00Z') }).where(eq(s.cafes.id, 'k12')); // « Nouveau ! »
 });
 
-// Chaque test rejoue le job plusieurs fois (7 requêtes D1 par membre) : délai large pour une machine chargée.
+// Chaque test rejoue le job plusieurs fois (8 requêtes D1 par membre) : délai large pour une machine chargée.
 describe('récap du mois par e-mail', { timeout: 30_000 }, () => {
   it('inscrit avec visites : un mail aux chiffres réels du mois, et rien si on relance le job', async () => {
     await member('ana');
@@ -163,12 +163,12 @@ describe('récap du mois par e-mail', { timeout: 30_000 }, () => {
     expect(ids.map((id) => sentTo(id).length).sort()).toEqual([0, 1, 1]);
   });
 
-  it('budget D1 d’un passage : le guide est lu une fois pour le lot, 7 requêtes par membre', async () => {
+  it('budget D1 d’un passage : le guide est lu une fois pour le lot, 8 requêtes par membre', async () => {
     await trio('lot-', '2027-10', '2027-09-05');
     const prepare = vi.spyOn(env.DB, 'prepare');
     expect(await run('2027-10')).toBe(3);
-    // 6 pour le passage (membres, villes, nouveautés, 3 lectures du guide) + 7 par membre : RECAP_BATCH doit rester sous 1 000 au total.
-    expect(prepare.mock.calls.length).toBe(6 + 3 * 7);
+    // 6 pour le passage (membres, villes, nouveautés, 3 lectures du guide) + 8 par membre : RECAP_BATCH doit rester sous 1 000 au total.
+    expect(prepare.mock.calls.length).toBe(6 + 3 * 8);
     prepare.mockRestore();
   });
 

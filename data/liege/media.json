@@ -447,6 +447,34 @@
  "cafe-wuasikamas": [
   {
    "n": 1,
+   "r2_key": "cafes/01MA9N5CG0NDQRPES8797D8VPD/5.webp",
+   "source_url": "https://www.instagram.com/cafe_wuasikamas/",
+   "author": "@cafe_wuasikamas",
+   "platform": "Instagram",
+   "retrieved_at": "2026-12-24",
+   "cover": true,
+   "alt": "Façade en pierre et brique du Café Wuasikamas, au 35 rue Hors-Château, logo sur la vitrine"
+  },
+  {
+   "n": 2,
+   "r2_key": "cafes/01MA9N5CG0NDQRPES8797D8VPD/6.webp",
+   "source_url": "https://www.instagram.com/cafe_wuasikamas/",
+   "author": "@cafe_wuasikamas",
+   "platform": "Instagram",
+   "retrieved_at": "2026-12-24",
+   "alt": "Deux matchas glacés en verre, l’un sur un fond de fruits rouges, l’autre au lait"
+  },
+  {
+   "n": 3,
+   "r2_key": "cafes/01MA9N5CG0NDQRPES8797D8VPD/7.webp",
+   "source_url": "https://www.instagram.com/cafe_wuasikamas/",
+   "author": "@cafe_wuasikamas",
+   "platform": "Instagram",
+   "retrieved_at": "2026-12-24",
+   "alt": "Café glacé au lait dans un grand verre, sur une table en bois clair"
+  },
+  {
+   "n": 4,
    "r2_key": "cafes/01MA9N5CG0NDQRPES8797D8VPD/1.webp",
    "source_url": "https://www.instagram.com/p/Deyuje1M44L/",
    "author": "@cafe_wuasikamas",
@@ -454,7 +482,7 @@
    "retrieved_at": "2026-12-20"
   },
   {
-   "n": 2,
+   "n": 5,
    "r2_key": "cafes/01MA9N5CG0NDQRPES8797D8VPD/2.webp",
    "source_url": "https://www.instagram.com/p/Del3GJCjOpb/",
    "author": "@cafe_wuasikamas",
@@ -462,7 +490,7 @@
    "retrieved_at": "2026-12-20"
   },
   {
-   "n": 3,
+   "n": 6,
    "r2_key": "cafes/01MA9N5CG0NDQRPES8797D8VPD/3.webp",
    "source_url": "https://www.instagram.com/p/DfPGI7gDGsG/",
    "author": "@cafe_wuasikamas",
@@ -470,7 +498,7 @@
    "retrieved_at": "2026-12-20"
   },
   {
-   "n": 4,
+   "n": 7,
    "r2_key": "cafes/01MA9N5CG0NDQRPES8797D8VPD/4.webp",
    "source_url": "https://www.instagram.com/p/DhDj15gtO3c/",
    "author": "@cafe_wuasikamas",
@@ -769,6 +797,25 @@
  "chez-moi-cafe-bar": [
   {
    "n": 1,
+   "r2_key": "cafes/01MA9N5CG0KM3FMR8K1S2GTN3M/4.webp",
+   "source_url": "https://www.instagram.com/chezmoi_liege/",
+   "author": "@chezmoi_liege",
+   "platform": "Instagram",
+   "retrieved_at": "2026-12-24",
+   "cover": true,
+   "alt": "Terrasse de Chez Moi Café-Bar : tables hautes en bois sous le store noir, devant la façade en pierre"
+  },
+  {
+   "n": 2,
+   "r2_key": "cafes/01MA9N5CG0KM3FMR8K1S2GTN3M/5.webp",
+   "source_url": "https://www.instagram.com/chezmoi_liege/",
+   "author": "@chezmoi_liege",
+   "platform": "Instagram",
+   "retrieved_at": "2026-12-24",
+   "alt": "Intérieur de Chez Moi Café-Bar : comptoir bleu nuit, bouteilles sur étagères éclairées et fauteuils en velours"
+  },
+  {
+   "n": 3,
    "r2_key": "cafes/01MA9N5CG0KM3FMR8K1S2GTN3M/1.webp",
    "source_url": "https://www.instagram.com/p/DgaYXvGjXGv/",
    "author": "@chezmoi_liege",
@@ -776,7 +823,7 @@
    "retrieved_at": "2026-12-20"
   },
   {
-   "n": 2,
+   "n": 4,
    "r2_key": "cafes/01MA9N5CG0KM3FMR8K1S2GTN3M/2.webp",
    "source_url": "https://www.instagram.com/p/DgiFHLWDTZP/",
    "author": "@chezmoi_liege",
@@ -784,7 +831,7 @@
    "retrieved_at": "2026-12-20"
   },
   {
-   "n": 3,
+   "n": 5,
    "r2_key": "cafes/01MA9N5CG0KM3FMR8K1S2GTN3M/3.webp",
    "source_url": "https://www.instagram.com/p/DgsiiDZJWZc/",
    "author": "@chezmoi_liege",
@@ -857,27 +904,93 @@
   },
   {
    "n": 2,
-   "r2_key": "cafes/01MA9N5CG03G2W672KD7WAGJPV/1.webp",
-   "source_url": "https://www.instagram.com/p/Dgncu24xWwQ/",
-   "author": "@yoshclub",
-   "platform": "Instagram",
-   "retrieved_at": "2026-12-20"
+   "r2_key": "cafes/01MA9N5CG03G2W672KD7WAGJPV/5.webp",
+   "source_url": "https://wheres.coffee",
+   "author": "Where's Coffee?",
+   "platform": "Where's Coffee?",
+   "retrieved_at": "2026-12-24",
+   "alt": "Enseigne lumineuse « the coffee. » en façade"
   },
   {
    "n": 3,
-   "r2_key": "cafes/01MA9N5CG03G2W672KD7WAGJPV/2.webp",
-   "source_url": "https://www.instagram.com/p/Dg63hQZRx1T/",
-   "author": "@yoshclub",
-   "platform": "Instagram",
-   "retrieved_at": "2026-12-20"
+   "r2_key": "cafes/01MA9N5CG03G2W672KD7WAGJPV/6.webp",
+   "source_url": "https://wheres.coffee",
+   "author": "Where's Coffee?",
+   "platform": "Where's Coffee?",
+   "retrieved_at": "2026-12-24",
+   "alt": "Fauteuil, lampadaire et table basse dans un coin du café"
   },
   {
    "n": 4,
-   "r2_key": "cafes/01MA9N5CG03G2W672KD7WAGJPV/3.webp",
-   "source_url": "https://www.instagram.com/p/DhFmuyClic2/",
-   "author": "@yoshclub",
-   "platform": "Instagram",
-   "retrieved_at": "2026-12-20"
+   "r2_key": "cafes/01MA9N5CG03G2W672KD7WAGJPV/7.webp",
+   "source_url": "https://wheres.coffee",
+   "author": "Where's Coffee?",
+   "platform": "Where's Coffee?",
+   "retrieved_at": "2026-12-24",
+   "alt": "Machine à espresso La Marzocco blanche, porte-filtre en bois"
+  },
+  {
+   "n": 5,
+   "r2_key": "cafes/01MA9N5CG03G2W672KD7WAGJPV/8.webp",
+   "source_url": "https://wheres.coffee",
+   "author": "Where's Coffee?",
+   "platform": "Where's Coffee?",
+   "retrieved_at": "2026-12-24",
+   "alt": "Espresso qui coule dans un gobelet « the coffee. »"
+  },
+  {
+   "n": 6,
+   "r2_key": "cafes/01MA9N5CG03G2W672KD7WAGJPV/9.webp",
+   "source_url": "https://wheres.coffee",
+   "author": "Where's Coffee?",
+   "platform": "Where's Coffee?",
+   "retrieved_at": "2026-12-24",
+   "alt": "Matcha latte servi en tasse, avec un motif en mousse de lait"
+  },
+  {
+   "n": 7,
+   "r2_key": "cafes/01MA9N5CG03G2W672KD7WAGJPV/10.webp",
+   "source_url": "https://wheres.coffee",
+   "author": "Where's Coffee?",
+   "platform": "Where's Coffee?",
+   "retrieved_at": "2026-12-24",
+   "alt": "Matcha versé sur du lait dans un verre, à côté de viennoiseries"
+  },
+  {
+   "n": 8,
+   "r2_key": "cafes/01MA9N5CG03G2W672KD7WAGJPV/11.webp",
+   "source_url": "https://wheres.coffee",
+   "author": "Where's Coffee?",
+   "platform": "Where's Coffee?",
+   "retrieved_at": "2026-12-24",
+   "alt": "Matcha latte glacé à emporter et fouet en bambou"
+  },
+  {
+   "n": 9,
+   "r2_key": "cafes/01MA9N5CG03G2W672KD7WAGJPV/12.webp",
+   "source_url": "https://wheres.coffee",
+   "author": "Where's Coffee?",
+   "platform": "Where's Coffee?",
+   "retrieved_at": "2026-12-24",
+   "alt": "Bol de yaourt, granola, fraises, myrtilles et prunes"
+  },
+  {
+   "n": 10,
+   "r2_key": "cafes/01MA9N5CG03G2W672KD7WAGJPV/13.webp",
+   "source_url": "https://wheres.coffee",
+   "author": "Where's Coffee?",
+   "platform": "Where's Coffee?",
+   "retrieved_at": "2026-12-24",
+   "alt": "Cookies sur une grille, tranches de cake derrière"
+  },
+  {
+   "n": 11,
+   "r2_key": "cafes/01MA9N5CG03G2W672KD7WAGJPV/14.webp",
+   "source_url": "https://wheres.coffee",
+   "author": "Where's Coffee?",
+   "platform": "Where's Coffee?",
+   "retrieved_at": "2026-12-24",
+   "alt": "Paquets de café « the coffee. » dans une niche du mur"
   }
  ],
  "constantin-cafe-cathedrale": [
@@ -1218,15 +1331,25 @@
  "the-cap-liege": [
   {
    "n": 1,
-   "r2_key": "cafes/01MA9N5CG0YVS4NJT006KDF5BK/1.webp",
+   "r2_key": "cafes/01MA9N5CG0YVS4NJT006KDF5BK/6.webp",
    "source_url": "https://www.instagram.com/p/DgiPPO0O-T8/",
    "author": "@thecapliege (collab @label5.9)",
    "platform": "Instagram",
-   "retrieved_at": "2026-12-20",
-   "cover": true
+   "retrieved_at": "2026-12-24",
+   "cover": true,
+   "alt": "Comptoir en bois et tabourets léopard, salle et banquettes au fond"
   },
   {
    "n": 2,
+   "r2_key": "cafes/01MA9N5CG0YVS4NJT006KDF5BK/7.webp",
+   "source_url": "https://www.instagram.com/thecapliege/",
+   "author": "@thecapliege",
+   "platform": "Instagram",
+   "retrieved_at": "2026-12-24",
+   "alt": "Tables en métal, chaises et banquettes en velours rouge sous un plafond en bois"
+  },
+  {
+   "n": 3,
    "r2_key": "cafes/01MA9N5CG0YVS4NJT006KDF5BK/2.webp",
    "source_url": "https://www.instagram.com/p/Dg2R8kbtW_N/",
    "author": "@thecapliege",
@@ -1234,7 +1357,25 @@
    "retrieved_at": "2026-12-20"
   },
   {
-   "n": 3,
+   "n": 4,
+   "r2_key": "cafes/01MA9N5CG0YVS4NJT006KDF5BK/8.webp",
+   "source_url": "https://www.instagram.com/thecapliege/",
+   "author": "@thecapliege",
+   "platform": "Instagram",
+   "retrieved_at": "2026-12-24",
+   "alt": "Table dressée avec verres, bougie et serviette The Cap"
+  },
+  {
+   "n": 5,
+   "r2_key": "cafes/01MA9N5CG0YVS4NJT006KDF5BK/9.webp",
+   "source_url": "https://www.instagram.com/thecapliege/",
+   "author": "@thecapliege",
+   "platform": "Instagram",
+   "retrieved_at": "2026-12-24",
+   "alt": "Cappuccino et croissant sur une table en marbre"
+  },
+  {
+   "n": 6,
    "r2_key": "cafes/01MA9N5CG0YVS4NJT006KDF5BK/3.webp",
    "source_url": "https://www.instagram.com/p/Dgqc00QOQEn/",
    "author": "@thecapliege",
@@ -1242,7 +1383,7 @@
    "retrieved_at": "2026-12-20"
   },
   {
-   "n": 4,
+   "n": 7,
    "r2_key": "cafes/01MA9N5CG0YVS4NJT006KDF5BK/4.webp",
    "source_url": "https://www.instagram.com/p/Dg7n11MjbMz/",
    "author": "@thecapliege",
@@ -1250,12 +1391,13 @@
    "retrieved_at": "2026-12-20"
   },
   {
-   "n": 5,
-   "r2_key": "cafes/01MA9N5CG0YVS4NJT006KDF5BK/5.webp",
+   "n": 8,
+   "r2_key": "cafes/01MA9N5CG0YVS4NJT006KDF5BK/10.webp",
    "source_url": "https://www.instagram.com/p/DgqlfTeOsFD/",
    "author": "@thecapliege",
    "platform": "Instagram",
-   "retrieved_at": "2026-12-20"
+   "retrieved_at": "2026-12-24",
+   "alt": "Enseigne « The Cap. Drinks, food & more » éclairée sur un mur en bois"
   }
  ],
  "la-fabrique": [

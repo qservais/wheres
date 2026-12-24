@@ -6,21 +6,14 @@ import { ulid } from '../../src/lib/id';
 import { deleteAccount } from '../../src/domain/account';
 import { logAudit, OPS_ACTOR } from '../../src/domain/audit';
 import { LISTED_STATUS, PHOTO_WIDTHS, ogKey, variantKey } from '../../src/domain/cafes';
+import { OpsError, removeMedia, resolveCafe, statusWrites } from '../../src/domain/cafe-ops';
 import type { PlaceCandidate, PlaceProvider } from '../../src/providers/place-provider';
+
+export { OpsError, removeMedia, resolveCafe };
 
 type CafeStatus = (typeof CAFE_STATUS)[number];
 type Role = (typeof USER_ROLE)[number];
 type Cafe = typeof cafes.$inferSelect;
-
-export class OpsError extends Error {}
-
-/** Café par id ou par slug (unique tant qu'il n'y a qu'une ville). */
-export async function resolveCafe(db: Db, ref: string): Promise<Cafe> {
-  const rows = await db.select().from(cafes).where(or(eq(cafes.id, ref), eq(cafes.slug, ref)));
-  if (rows.length === 0) throw new OpsError(`Café introuvable : ${ref}`);
-  if (rows.length > 1) throw new OpsError(`Slug ambigu (${rows.length} cafés) : utilise l'id`);
-  return rows[0];
-}
 
 export const normalizeName = (s: string) => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().replace(/[^a-z0-9]/g, '');
 
@@ -39,14 +32,8 @@ export async function findDuplicates(db: Db, cafe: Cafe): Promise<Cafe[]> {
 export async function setCafeStatus(db: Db, ref: string, status: CafeStatus): Promise<Cafe> {
   if (!CAFE_STATUS.includes(status)) throw new OpsError(`Statut invalide : ${status} (${CAFE_STATUS.join(', ')})`);
   const cafe = await resolveCafe(db, ref);
-  const now = new Date();
-  // Première publication réelle (badge « Nouveau ! ») : posée une fois, jamais réécrite par une republication.
-  const guidePublishedAt = cafe.guidePublishedAt ?? (status === 'published' ? now : null);
-  await db.update(cafes).set({ status, guidePublishedAt, updatedAt: now }).where(eq(cafes.id, cafe.id));
-  // La sélection de référence de la ville suit le statut : le passeport compte les mêmes cafés que le guide (sinon « 3 / 38 » pour 37 cafés listés).
-  const [sel] = await db.select({ id: collections.id, version: collections.version }).from(collections).where(and(eq(collections.kind, 'city_reference'), eq(collections.cityId, cafe.cityId)));
-  if (sel && (LISTED_STATUS as readonly string[]).includes(status)) await db.insert(collectionItems).values({ collectionId: sel.id, version: sel.version, cafeId: cafe.id }).onConflictDoNothing();
-  else if (sel) await db.delete(collectionItems).where(and(eq(collectionItems.collectionId, sel.id), eq(collectionItems.version, sel.version), eq(collectionItems.cafeId, cafe.id)));
+  const { guidePublishedAt, writes } = statusWrites(db, cafe, status);
+  await db.batch([...writes]);
   await logAudit(db, OPS_ACTOR, 'cafe.set_status', 'cafe', cafe.id, { from: cafe.status, to: status });
   return { ...cafe, status, guidePublishedAt };
 }
@@ -92,15 +79,6 @@ export async function publishCafe(db: Db, ref: string, { force = false } = {}): 
   const dups = await findDuplicates(db, cafe);
   if (dups.length && !force) throw new OpsError(`Doublon probable : ${dups.map((d) => `${d.slug} (${d.id})`).join(', ')}. Relancer avec --force si c'est voulu.`);
   return setCafeStatus(db, cafe.id, 'published');
-}
-
-/** Retrait d'une photo : statut removed en base, objet supprimé de R2. */
-export async function removeMedia(db: Db, bucket: R2Bucket, mediaId: string): Promise<void> {
-  const [media] = await db.select().from(cafeMedia).where(eq(cafeMedia.id, mediaId));
-  if (!media) throw new OpsError(`Média introuvable : ${mediaId}`);
-  await bucket.delete([media.r2Key, ogKey(media.r2Key), ...PHOTO_WIDTHS.map((w) => variantKey(media.r2Key, w))]);
-  await db.update(cafeMedia).set({ status: 'removed' }).where(eq(cafeMedia.id, mediaId));
-  await logAudit(db, OPS_ACTOR, 'media.remove', 'cafe_media', mediaId, { cafeId: media.cafeId, r2Key: media.r2Key });
 }
 
 /** Candidats Google pour un café. N'écrit rien (hors compteur api_usage du provider). */

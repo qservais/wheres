@@ -3,7 +3,7 @@
   "name": "wheres-coffee",
   "main": "./src/worker.ts",
   // Le dernier : récap du mois par e-mail, le 1er, en quatre passages d'un lot (src/domain/recap.ts). Les environnements héritent de ces crons.
-  "triggers": { "crons": ["0 4 * * 1", "30 3 * * *", "0 7-10 1 * *"] },
+  "triggers": { "crons": ["0 4 * * 1", "30 3 * * *", "0 6 * * *", "0 7-10 1 * *"] },
   "compatibility_date": "2026-12-01",
   "compatibility_flags": ["nodejs_compat"],
   "assets": { "binding": "ASSETS", "directory": "./dist" },
@@ -22,6 +22,8 @@
     }
   ],
   "r2_buckets": [{ "binding": "MEDIA", "bucket_name": "wheres-coffee-media" }],
+  // Cloudflare Images : réencode les photos des propositions (src/domain/contributions.ts). 5 000 par mois gratuites ; au-delà, un refus, jamais une facture.
+  "images": { "binding": "IMAGES" },
   // Cloudflare Email Sending (lien magique). En dev, sendMail écrit en console.
   "send_email": [{ "name": "EMAIL", "allowed_sender_addresses": ["noreply@wheres.coffee"] }],
   "vars": {
@@ -42,6 +44,7 @@
         }
       ],
       "r2_buckets": [{ "binding": "MEDIA", "bucket_name": "wheres-coffee-media" }],
+      "images": { "binding": "IMAGES" },
       "send_email": [{ "name": "EMAIL", "allowed_sender_addresses": ["noreply@wheres.coffee"] }],
       "vars": {
         "PUBLIC_SITE_URL": "https://wheres.coffee"

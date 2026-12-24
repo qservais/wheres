@@ -4,6 +4,8 @@ import { getAuth } from './auth/auth';
 import { getDb } from './db/client';
 import { appLinks, type AppLinksEnv } from './lib/app-links';
 import { purgeClaimProofs } from './domain/claims';
+import { purgeContributionPhotos } from './domain/contributions';
+import { sendContributionDigest } from './domain/contribution-mails';
 import { sendMonthlyRecaps, unsubscribe } from './domain/recap';
 import { markStalePlaceLinks } from './providers/place-provider';
 
@@ -31,8 +33,10 @@ export default {
   async scheduled(controller, env, ctx) {
     // « 0 4 * * 1 » : lundi 04:00 UTC. Les autres crons (purge des justificatifs…) s'ajoutent ici par expression.
     if (controller.cron === '0 4 * * 1') ctx.waitUntil(markStalePlaceLinks(getDb(env)));
-    // « 30 3 * * * » : chaque nuit, justificatifs de revendication décidés depuis plus de 90 jours.
-    if (controller.cron === '30 3 * * *') ctx.waitUntil(purgeClaimProofs(getDb(env), env.MEDIA));
+    // « 30 3 * * * » : chaque nuit, justificatifs de revendication et photos des propositions, décidés depuis plus de 90 jours.
+    if (controller.cron === '30 3 * * *') { ctx.waitUntil(purgeClaimProofs(getDb(env), env.MEDIA)); ctx.waitUntil(purgeContributionPhotos(getDb(env), env.MEDIA)); }
+    // « 0 6 * * * » : chaque matin (7 h l'hiver, 8 h l'été), récapitulatif des Éclaireurs à la rédaction, s'il y a du neuf.
+    if (controller.cron === '0 6 * * *') await sendContributionDigest(getDb(env));
     // « 0 7-10 1 * * » : le 1er du mois, quatre passages entre 8 h et midi à Bruxelles. Chaque passage sert un lot de membres
     // pas encore servis ce mois-ci ; quand tout le monde l'est, les suivants n'envoient rien. Attendu (await) : le passage dure tant que le lot n'est pas fini.
     if (controller.cron === '0 7-10 1 * *') await sendMonthlyRecaps(getDb(env), env.BETTER_AUTH_SECRET, env.PUBLIC_SITE_URL);
