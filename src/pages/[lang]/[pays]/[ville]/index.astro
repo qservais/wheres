@@ -288,6 +288,12 @@ const plural = (n: number, w: string) => `${n} ${w}${n > 1 ? 's' : ''}`;
   .quartiers .n { font-weight: 500; }
   @media (hover: hover) { .quartiers a:hover img { rotate: 0deg; scale: 1.04; } .quartiers a:hover span:first-of-type { text-decoration: underline; } }
   @media (prefers-reduced-motion: reduce) { .quartiers a img { transition: none; } }
+  /* Téléphone : trois colonnes égales sur toute la largeur, la dernière rangée centrée. */
+  @media (max-width: 47.99rem) {
+    .quartiers ul { justify-content: center; gap: var(--s-4) var(--s-3); }
+    .quartiers li { flex: 0 1 calc((100% - 2 * var(--s-3)) / 3); display: grid; justify-items: center; min-width: 0; }
+    .quartiers :is(a, .q), .quartiers img { width: 100%; max-width: 7.5rem; }
+  }
   .quartiers p { margin: var(--s-3) 0 0; max-width: 38rem; }
 
   .intro { margin-top: var(--s-6); }
