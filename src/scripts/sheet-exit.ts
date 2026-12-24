@@ -21,6 +21,11 @@ export function mountSheetExit() {
     const r = d.getBoundingClientRect(); // le voile, pas la marge intérieure de la feuille
     if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) leave(d);
   });
+  // Le voile d'un popover laisse passer le toucher (règle du navigateur) : fermer la feuille en touchant à côté ouvrait aussi le lien
+  // caché dessous, le logo par exemple. Ce toucher-là ne fait que fermer. `detail` à 0 : clavier ou clic d'un script, jamais concernés.
+  let veiled = false;
+  addEventListener('pointerdown', (e) => { veiled = !!document.querySelector('[popover].sheet:popover-open') && !(e.target as Element).closest?.(':popover-open'); }, true);
+  addEventListener('click', (e) => { if (veiled && e.detail) { e.preventDefault(); e.stopImmediatePropagation(); } veiled = false; }, true);
   document.addEventListener('beforetoggle', (e) => { // synchrone : la feuille est encore ouverte, on peut la mesurer
     const sheet = e.target as HTMLElement;
     if ((e as ToggleEvent).newState !== 'closed' || !sheet.matches?.('[popover].sheet')) return;
