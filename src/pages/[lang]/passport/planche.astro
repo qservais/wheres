@@ -1,6 +1,7 @@
 ---
 // Ma planche (kit V7 § 1) : Tout / Obtenus / À gagner (?filtre=, lisible sans JS, rétabli au retour arrière).
 // « À gagner » = objectifs publics actifs (BADGE_RULES, villes publiées) et atteignables dans le guide d'aujourd'hui seulement. Boutique à part, jamais présentée comme un défi.
+// Tout ce qui est obtenu est en haut, partenaires et boutique compris ; sans achat, leurs invitations restent en bas.
 // Mystère (V8 § 6) : les 14 dessins visibles même verrouillés (cadenas + « Mystère »), servis par /api/scc/<id opaque>.svg ;
 // jamais de nom, condition, explication ni progression avant obtention. Obtenus : nom, explication et date, dans « Obtenus ».
 import { env } from 'cloudflare:workers';
@@ -58,7 +59,7 @@ const segs = [['tout', 'Tout', ''], ['obtenus', 'Obtenus', '?filtre=obtenus'], [
     {show.owned && (
       <section class="block" aria-labelledby="own-t">
         <h2 id="own-t" class="sub-h">Obtenus</h2>
-        {owned.length + secrets.length > 0 ? (
+        {owned.length + secrets.length > 0 && (
           <ul class="stuck-grid" role="list">
             {owned.map((b) => <li><StickerPick id={b.badgeId} info={info[b.badgeId]} held p={progress[b.badgeId]} awardedAt={b.awardedAt} seenKey={b.badgeId} /></li>)}
             {secrets.map((s) => (
@@ -72,7 +73,25 @@ const segs = [['tout', 'Tout', ''], ['obtenus', 'Obtenus', '?filtre=obtenus'], [
               </li>
             ))}
           </ul>
-        ) : (
+        )}
+        {partners.length > 0 && (
+          <section class="fam" id="partenaires" aria-labelledby="part-t">
+            <h3 id="part-t" class="fam-t">Partenaires <span>{partners.length}</span></h3>
+            <ul class="stuck-grid" role="list">
+              {partners.map((b) => <li><StickerPick {...ownedSticker(b.stickerId)!} held awardedAt={b.createdAt} seenKey={`boutique:${b.stickerId}`} /></li>)}
+            </ul>
+          </section>
+        )}
+        {bought.length > 0 && (
+          <section class="fam" aria-labelledby="shop-t">
+            <h3 id="shop-t" class="fam-t">Boutique <span>{bought.length}</span></h3>
+            <ul class="stuck-grid" role="list">
+              {bought.map((b) => <li><StickerPick {...ownedSticker(b.stickerId)!} held awardedAt={b.createdAt} seenKey={`boutique:${b.stickerId}`} /></li>)}
+            </ul>
+            <a class="go" href={u('boutique/#stickers')}><Icon name="shopping-bag" size={20} />Voir la boutique</a>
+          </section>
+        )}
+        {ownedTotal === 0 && (
           <div class="empty">
             <img src="/brand/mascots/08-collection.svg" alt="" width="112" height="112" loading="lazy" />
             <p>Aucun sticker collé pour l’instant. Le premier arrive avec ta première visite.</p>
@@ -121,30 +140,18 @@ const segs = [['tout', 'Tout', ''], ['obtenus', 'Obtenus', '?filtre=obtenus'], [
       </section>
     )}
 
-    {show.owned && (
+    {show.owned && partners.length === 0 && (
       <section class="block" id="partenaires" aria-labelledby="part-t">
         <h2 id="part-t" class="sub-h">Partenaires</h2>
-        {partners.length > 0 ? (
-          <ul class="stuck-grid" role="list">
-            {partners.map((b) => <li><StickerPick {...ownedSticker(b.stickerId)!} held awardedAt={b.createdAt} seenKey={`boutique:${b.stickerId}`} /></li>)}
-          </ul>
-        ) : (
-          <>
-            <p class="quiet">Le sticker d’un café partenaire arrive avec son offre, et il reste à toi.</p>
-            <a class="go" href={u('boutique/#offres')}><Icon name="store" size={20} />Voir les offres</a>
-          </>
-        )}
+        <p class="quiet">Le sticker d’un café partenaire arrive avec son offre, et il reste à toi.</p>
+        <a class="go" href={u('boutique/#offres')}><Icon name="store" size={20} />Voir les offres</a>
       </section>
     )}
 
-    {show.owned && (
+    {show.owned && bought.length === 0 && (
       <section class="block" aria-labelledby="shop-t">
         <h2 id="shop-t" class="sub-h">Boutique</h2>
-        {bought.length > 0 ? (
-          <ul class="stuck-grid" role="list">
-            {bought.map((b) => <li><StickerPick {...ownedSticker(b.stickerId)!} held awardedAt={b.createdAt} seenKey={`boutique:${b.stickerId}`} /></li>)}
-          </ul>
-        ) : <p class="quiet">Des stickers à échanger contre tes woffees, à part des défis.</p>}
+        <p class="quiet">Des stickers à échanger contre tes woffees, à part des défis.</p>
         <a class="go" href={u('boutique/#stickers')}><Icon name="shopping-bag" size={20} />Voir la boutique</a>
       </section>
     )}
@@ -175,6 +182,7 @@ const segs = [['tout', 'Tout', ''], ['obtenus', 'Obtenus', '?filtre=obtenus'], [
   .secret summary:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
   .secret details p { margin: 0 0 var(--s-1); font-size: var(--fs-xs); }
   .fam { display: grid; gap: var(--s-2); }
+  .fam .stuck-grid { padding-top: var(--s-2); }
   .fam-t { display: flex; justify-content: space-between; margin: var(--s-2) 0 0; font: 800 var(--fs-xs)/1.2 var(--font-ui); letter-spacing: .1em; text-transform: uppercase; }
   .todo { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 16rem), 1fr)); column-gap: var(--s-5); }
   .todo li { display: grid; padding-bottom: var(--s-2); border-bottom: 1px solid color-mix(in oklab, var(--ink) 12%, transparent); }
