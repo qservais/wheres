@@ -4,6 +4,13 @@ Un membre propose, la rédaction tranche. Rien n'est publié sans une commande `
 
 Toutes les commandes commencent par `npx tsx scripts/ops/contributions.ts` et finissent par `--env prod` (sans cela, elles lisent la base locale).
 
+## E-mails à la rédaction
+
+Envoyés à contact@wheres.coffee (`src/domain/contribution-mails.ts`). Jamais de photo, de mot libre ni de nom de membre dedans.
+
+- Fermeture signalée : tout de suite.
+- Chaque matin, 7 h l'hiver et 8 h l'été : la file en attente, seulement si une proposition est arrivée ou vient de passer 72 h.
+
 ## Tous les jours
 
 ```bash

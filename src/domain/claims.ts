@@ -290,9 +290,9 @@ export function listEdits(db: Db, status: EditRequest['status'] = 'pending') {
     .where(eq(editRequests.status, status));
 }
 
-/** Notification interne (à contact@) d'une nouvelle revendication ou modification. */
-export function opsMail(subject: string, lines: string[]) {
-  const text = `${lines.join('\n')}\n\nÀ traiter via les scripts ops (list-claims / list-edits).`;
+/** Notification interne (à contact@) : revendication, modification d'un gérant, proposition d'un Éclaireur. */
+export function opsMail(subject: string, lines: string[], how = 'À traiter via les scripts ops (list-claims / list-edits).') {
+  const text = `${lines.join('\n')}\n\n${how}`;
   const esc = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
   return { to: CONTACT_EMAIL, subject: `[Where's Coffee?] ${subject}`, text, html: `<pre style="font:14px/1.5 ui-monospace,monospace">${esc(text)}</pre>` };
 }
