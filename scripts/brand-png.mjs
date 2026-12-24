@@ -7,21 +7,18 @@ import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 const dir = new URL('../public/brand/', import.meta.url);
 const svg = (f) => readFileSync(new URL(`logos/${f}`, dir));
 const CREMA = '#F5EDDA';
-const CARDAMOME = '#1E4A37';
 const out = (f) => new URL(f, dir).pathname;
 
 const render = (f, size) => sharp(svg(f), { density: 72 * Math.ceil(size / 64) }).resize(size, size).png();
 
 await render('favicon.svg', 32).toFile(out('favicon-32.png'));
-// iOS remplit la transparence en noir : coins aplatis en Cardamome.
-await render('app-icon.svg', 180).flatten({ background: CARDAMOME }).toFile(out('favicon-180.png'));
+// Icône de l'app et de l'écran d'accueil : le grain qui guette, plein cadre et sans transparence (chaque téléphone arrondit lui-même).
+await render('app-icon.svg', 180).flatten().toFile(out('favicon-180.png'));
 await render('app-icon.svg', 192).toFile(out('icon-192.png'));
 await render('app-icon.svg', 512).toFile(out('icon-512.png'));
 
-// Maskable : aplat plein cadre, le W? dans la zone sûre (80 % central).
-const inner = await render('app-icon.svg', 410).toBuffer();
-await sharp({ create: { width: 512, height: 512, channels: 4, background: CARDAMOME } })
-  .composite([{ input: inner, gravity: 'center' }]).png().toFile(out('icon-maskable-512.png'));
+// Maskable : le même plein cadre, le visage tient dans la zone sûre (80 % central).
+await render('app-icon.svg', 512).toFile(out('icon-maskable-512.png'));
 
 // Partage de la page ville : la carte illustrée du kit, entière, sur papier Crema (les aperçus de lien ne lisent pas le SVG).
 await sharp(readFileSync(new URL('maps/liege-landscape.svg', dir)), { density: 144 }).resize(1200, 630, { fit: 'contain', background: CREMA }).png({ palette: true }).toFile(out('maps/liege-og.png'));
@@ -37,14 +34,17 @@ for (const sub of ['', 'quartiers/', 'partenaires/']) {
   }
 }
 
-// Icônes de l'extension iMessage, à partir de l'icône de l'app : carrées, et 4:3 sur le même aplat.
+// Icône de l'app iPhone et sources de `npm run assets` (mobile/). Android garde le personnage entier, que son masque et sa parallaxe ne coupent pas.
+const mobile = new URL('../mobile/', import.meta.url);
+for (const f of ['assets/icon-only.png', 'ios/App/App/Assets.xcassets/AppIcon.appiconset/AppIcon-512@2x.png']) await render('app-icon.svg', 1024).flatten().toFile(new URL(f, mobile).pathname);
+
+// Icônes de l'extension iMessage : carrées, et 4:3 avec le même dessin élargi sur les côtés (le carré y couperait le bras et le sac).
 const ios = new URL('../mobile/ios/App/', import.meta.url);
 const set = new URL('Stickers/Assets.xcassets/iMessage%20App%20Icon.stickersiconset/', ios);
-const appIcon = readFileSync(new URL('App/Assets.xcassets/AppIcon.appiconset/AppIcon-512@2x.png', ios));
-const [r, g, b] = await sharp(appIcon).extract({ left: 0, top: 0, width: 1, height: 1 }).removeAlpha().raw().toBuffer();
+const wide = Buffer.from(svg('app-icon.svg').toString().replace('viewBox="0 0 512 512"', 'viewBox="-86 0 684 513"').replace('<rect width="512" height="512"', '<rect x="-86" width="684" height="513"'));
 for (const { filename, size, scale } of JSON.parse(readFileSync(new URL('Contents.json', set))).images) {
   const [w, h] = size.split('x').map((n) => Math.round(parseFloat(n) * parseInt(scale)));
-  await sharp(appIcon).resize(w, h, { fit: 'contain', background: { r, g, b } }).flatten({ background: { r, g, b } }).png().toFile(new URL(filename, set).pathname.replaceAll('%20', ' '));
+  await sharp(w === h ? svg('app-icon.svg') : wide, { density: 72 * Math.ceil(w / 512) }).resize(w, h, { fit: 'cover' }).flatten().png().toFile(new URL(filename, set).pathname.replaceAll('%20', ' '));
 }
 
 // Poses des widgets (NearbyView.swift) : le trait seul, que l'iPhone teinte selon le jour, la nuit ou la couleur choisie. 104 pt en 3×.
