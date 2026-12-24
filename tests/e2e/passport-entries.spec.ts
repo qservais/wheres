@@ -1,3 +1,4 @@
+import { SCANNER } from '../../src/lib/features';
 import { test, expect } from '@playwright/test';
 
 // Passeport V7 : tableau de bord + écrans dédiés (planche, journal, portefeuille, document), Moi et Paramètres.
@@ -129,6 +130,7 @@ test('aucun débordement horizontal, de 320 à 1440 px', async ({ page }) => {
 });
 
 test('raccourci scanner de l’en-tête : ouvre le dialogue, focus rendu à la fermeture', async ({ page }) => {
+  test.skip(!SCANNER, 'scanner mis de côté (lib/features)');
   await page.goto('/fr/explore/');
   const open = page.locator('header [data-scan-open]');
   await expect(open).toHaveAccessibleName('Scanner un tampon');

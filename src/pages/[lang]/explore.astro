@@ -126,9 +126,9 @@ const mapHref = (() => { const u = new URLSearchParams(); for (const t of tags) 
 
 <style>
   .explore { padding-top: var(--s-4); padding-bottom: var(--s-6); }
-  .ex-head { display: grid; gap: var(--s-3); }
+  .ex-head { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s-3); }
   .ex-head h1 { flex: 1 0 100%; margin: 0; font-size: var(--fs-xl); line-height: 1; }
-  .actions { flex: 1 0 100%; display: grid; grid-template-columns: 1fr 1fr; gap: var(--s-2); }
+  .actions { flex: 1 0 100%; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s-2); }
   .act {
     display: inline-flex; align-items: center; justify-content: center; gap: var(--s-2); min-height: 48px; padding: 0 var(--s-3);
     border: var(--rule); background: var(--paper-hi); color: var(--ink); font: 700 var(--fs-sm)/1.1 var(--font-ui); text-decoration: none; cursor: pointer; text-align: center;

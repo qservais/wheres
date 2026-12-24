@@ -13,6 +13,7 @@ import SecretReveal from '../components/SecretReveal.astro';
 import QrScanner from '../components/QrScanner.astro';
 import { headerData, showRanking } from '../lib/once';
 import { APP_UA } from '../lib/app';
+import { SCANNER } from '../lib/features';
 import { OG_ALT } from '../lib/og';
 import type { Lang } from '../lib/i18n';
 
@@ -45,7 +46,9 @@ const og = ogImage ?? { src: '/brand/og-default.png', alt: OG_ALT.default, width
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     {/* Mode app : décidé dans le navigateur, avant le premier rendu. Le HTML est le même pour tous (pages en cache périphérique). Dans l'app seulement, pas de zoom de page : Capacitor ne le coupe qu'une fois commencé, l'en-tête et la carte restaient agrandis. Sur le web, le zoom reste libre (accessibilité). */}
     {/* Pas de View Transitions natives : elles figent la page le temps d'une photo de l'écran, et buguaient dans Safari iPhone. Le routeur anime lui-même l'écran qui arrive, sans rien bloquer. */}
-    <script is:inline set:html={`(function(m,d){d.startViewTransition=undefined;if(m){d.documentElement.dataset.app=m[1];d.querySelector('meta[name=viewport]').content+=',maximum-scale=1,user-scalable=no'}})(navigator.userAgent.match(${APP_UA}),document)`} />
+    {/* iPhone : le texte suit le réglage « Taille du texte » (17 pt par défaut), relu au retour dans l'app. shortcut: plafonné à 1,35, la plus grande taille hors
+        « Accessibilité » ; au-delà, des écrans débordent à 375 px. */}
+    <script is:inline set:html={`(function(m,d){d.startViewTransition=undefined;if(m){d.documentElement.dataset.app=m[1];d.querySelector('meta[name=viewport]').content+=',maximum-scale=1,user-scalable=no';if(m[1]==='ios'){var r=d.documentElement,z=function(){r.style.font='-apple-system-body';var k=parseFloat(getComputedStyle(r).fontSize)/17;r.style.font='';r.style.fontSize=Math.min(1.35,Math.max(1,k))*100+'%'};z();d.addEventListener('visibilitychange',z)}}})(navigator.userAgent.match(${APP_UA}),document)`} />
     {/* Le routeur garde les écrans en mémoire pour ce compte et cette version du site ; l'un ou l'autre change, et la page se recharge entière. */}
     <meta name="wc-me" content={user?.id.slice(0, 8) ?? ''} />
     <meta name="wc-build" content={__WC_BUILD__} />
@@ -99,7 +102,7 @@ const og = ogImage ?? { src: '/brand/og-default.png', alt: OG_ALT.default, width
         {ranking && <a class="icon-link" href={`/${lang}/classement/`} aria-label="Classement" title="Classement" aria-current={path.startsWith(`/${lang}/classement/`) ? 'page' : undefined}><Icon name="nav-trophy" size={24} /></a>}
         {!user && <a class="shop" href={`/${lang}/boutique/`} aria-current={path.startsWith(`/${lang}/boutique/`) ? 'page' : undefined}>Boutique</a>}
       </nav>
-      {user && (
+      {SCANNER && user && (
         <button type="button" class="scan-open" data-scan-open aria-label="Scanner un tampon" title="Scanner un tampon"><Icon name="qr" size={22} /></button>
       )}
       {user && (

@@ -37,6 +37,10 @@ html[data-app] .site-header { padding-top: env(safe-area-inset-top); }
 html[data-app] .site-header .top-nav { display: none; }
 html[data-app] .skip:focus { top: calc(var(--s-4) + env(safe-area-inset-top)); }
 
+/* Texte agrandi (réglage de l'iPhone, Base.astro) : comme une barre d'onglets iOS, le dock garde sa taille. */
+html[data-app='ios'] main { overflow-x: clip; } /* une étiquette inclinée dépasse de 2 px */
+html[data-app='ios'] .dock { --fs-2xs: 12px; --fs-md: 17px; --fs-ml: 18px; }
+
 /* Pied de page : c'est celui d'un site, l'app n'en a pas. Ses liens légaux sont dans Paramètres et, sans compte, dans Moi (LegalRows) :
    la politique de confidentialité doit rester accessible dans l'app (exigence des stores). */
 html[data-app] .app-footer { display: none; }

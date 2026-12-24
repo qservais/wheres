@@ -1,3 +1,4 @@
+import { SCANNER } from '../../src/lib/features';
 import { test, expect, devices, type Page } from '@playwright/test';
 
 // Mode app : les mêmes pages, vues avec l'User-Agent de la coque Capacitor (projet « app » de playwright.config.ts).
@@ -292,6 +293,7 @@ for (const app of [true, false]) test(`pointeur fin, ${app ? 'app' : 'web'} : sc
 // « Je suis sur place » (feuille du scanner) : dans l'app, la position passe par navigator.geolocation comme sur le web.
 // Le scanner demande un compte : session locale dans PASSPORT_COOKIE, comme qr-scanner.spec.ts.
 test('scanner, « Je suis sur place » : même parcours dans l’app, rien ne déborde', async ({ page, context, baseURL }) => {
+  test.skip(!SCANNER, 'scanner mis de côté (lib/features)');
   const cookie = process.env.PASSPORT_COOKIE;
   test.skip(!cookie, 'PASSPORT_COOKIE absent : pas de session locale pour le scanner');
   await context.addCookies([{ name: '__Secure-better-auth.session_token', value: cookie!, domain: new URL(baseURL!).hostname, path: '/', secure: true, httpOnly: true, sameSite: 'Lax' }]);
@@ -305,6 +307,23 @@ test('scanner, « Je suis sur place » : même parcours dans l’app, rien ne d�
   await expect(dlg.getByRole('status')).toContainText('Aucun café à portée');
   await expect(dlg.locator('[data-qs-found] a')).toBeVisible();
   expect(await dlg.evaluate((d) => [document.documentElement.scrollWidth - innerWidth, d.scrollWidth - d.clientWidth])).toEqual([0, 0]);
+});
+
+// Réglage « Taille du texte » de l'iPhone : -apple-system-body mesure 17 px par défaut ; on simule la plus grande taille, au-delà du plafond.
+test('texte agrandi par l’iPhone : la page suit jusqu’à 1,35, la barre garde sa taille, rien ne déborde', async ({ page, context, baseURL }) => {
+  if (process.env.PASSPORT_COOKIE) await context.addCookies([{ name: '__Secure-better-auth.session_token', value: process.env.PASSPORT_COOKIE, domain: new URL(baseURL!).hostname, path: '/', secure: true, httpOnly: true, sameSite: 'Lax' }]);
+  await page.setViewportSize({ width: 375, height: 812 });
+  await page.addInitScript(() => {
+    const real = window.getComputedStyle.bind(window);
+    window.getComputedStyle = ((el: Element, p?: string | null) => (el === document.documentElement && !document.body ? ({ fontSize: '40px' } as CSSStyleDeclaration) : real(el, p))) as typeof getComputedStyle;
+  });
+  for (const [name, path] of [...PAGES, ['passeport', '/fr/passport/'], ['journal', '/fr/passport/journal/'], ['connexion', '/fr/connexion/']] as const) {
+    await page.goto(path);
+    expect(await page.evaluate(() => document.documentElement.style.fontSize), name).toBe('135%');
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), name).toBeLessThanOrEqual(0);
+    const tab = page.locator('[data-variant="nav"] .tab').first();
+    if (await tab.count()) expect(await tab.evaluate((t) => getComputedStyle(t).fontSize), name).toBe('12px');
+  }
 });
 
 // Pont natif : un faux window.Capacitor note les appels ; exposeFunction survit aux changements de page.

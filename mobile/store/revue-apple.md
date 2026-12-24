@@ -21,7 +21,7 @@ ACCOUNT DELETION
 
 NATIVE FEATURES
 - Haptics on stamps, stickers, likes and tabs; stickers tilt with the phone.
-- Home screen quick actions: Scanner, Passeport, Carte.
+- Home screen quick actions: Je suis sur place, Passeport, Carte.
 - Optional weekly local notification (weekend reminder), off by default, switched on in Moi > Paramètres. No push.
 - "Arrête-toi pour un café" (same screen, off by default): local notification within 200 m of a listed café the member has not visited yet; the same café never notifies twice in a week. iOS monitors the regions (UNLocationNotificationTrigger, "While Using"); no background location mode.
 - Widget (home and lock screen): nearest café open right now, computed on the device; a tap opens it.
@@ -29,7 +29,7 @@ NATIVE FEATURES
 - Offline screen with retry, share sheet, universal links.
 
 PERMISSIONS
-- Camera: to scan the QR code at a café's counter (decoded on the device) and to attach an optional photo to a visit (or pick one from the library).
+- Camera: to attach an optional photo to a visit (or pick one from the library).
 - Location (when in use): asked once at first launch, for the cafés around you and the widget. The app works without it. "Autour de moi", "Me recentrer", "Arrête-toi pour un café" and the widget work on the device. "Je suis sur place" and visit confirmation send the position once to our server, which compares it with the cafés (150 m) and discards it. Only "confirmed" or "declared" is stored.
 - Notifications: only the two optional ones above.
 To test without being in Liège: open any café page and tap "J'y suis allé". The visit is saved as "notée" (unconfirmed) and appears in the passport.

@@ -1,3 +1,4 @@
+import { SCANNER } from '../../src/lib/features';
 import { test, expect } from '@playwright/test';
 
 // Kit V8 § 1 : galerie interactive + visionneuse accessible ; scanner absent sur ordinateur ; retour des sous-pages dans la barre.
@@ -113,7 +114,7 @@ test.describe('connecté', () => {
 
   test('scanner : visible sur mobile tactile, masqué sur ordinateur (souris)', async ({ page, browser }) => {
     await page.goto('/fr/passport/journal/');
-    await expect(page.locator('header [data-scan-open]')).toBeVisible();
+    await expect(page.locator('header [data-scan-open]')).toHaveCount(SCANNER ? 1 : 0);
     const ctx = await browser.newContext({ viewport: { width: 1280, height: 900 }, isMobile: false, hasTouch: false }); // pointeur fin, survol
     await ctx.addCookies(await page.context().cookies());
     const desk = await ctx.newPage();
