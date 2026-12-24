@@ -9,6 +9,9 @@ import { createClaim, decideClaim } from '../../src/domain/claims';
 import { OPS_ACTOR } from '../../src/domain/audit';
 import { answerQuestion, awardEclaireurs, type ContributionKind, DAILY_MAX, ECLAIREUR_STICKERS, myContributions, offerQuestion, purgeContributionPhotos, questionFor, readPayload, similarCafes, submitContribution, withdrawContribution } from '../../src/domain/contributions';
 import { acceptContribution, closeContribution, listContributions, questionAnswers, reconcileStickers, reviewContribution, showContribution, toReopen, undoContribution } from '../../scripts/ops/review';
+import { behaviours } from '../../scripts/ops/behaviours';
+import { alertClosure, sendContributionDigest } from '../../src/domain/contribution-mails';
+import type { Mail } from '../../src/lib/email';
 import { POST as postQuestion } from '../../src/pages/api/contributions/question';
 import { POST as postContribution } from '../../src/pages/api/contributions/index';
 import { timeText, toTime } from '../../src/lib/saisie';
@@ -353,3 +356,59 @@ async function reset() {
   const objs = await env.MEDIA.list();
   if (objs.objects.length) await env.MEDIA.delete(objs.objects.map((o) => o.key));
 }
+
+describe('e-mails à la rédaction', () => {
+  const H = 3_600_000, T0 = new Date('2026-12-25T06:00:00Z');
+  const box: Mail[] = [], post = async (m: Mail) => { box.push(m); };
+  const at = (id: string, ms: number) => db.update(s.contributions).set({ createdAt: new Date(+T0 + ms) }).where(eq(s.contributions.id, id));
+  beforeEach(() => { box.length = 0; });
+
+  it('fermeture : alerte immédiate, sans photo, mot libre ni membre ; une réouverture attend le matin', async () => {
+    const { id } = await send('closure', { etat: 'permanent', texte: 'Mon voisin Jules me l’a dit' }, { photo: photo() });
+    await alertClosure(db, id, post);
+    expect(box).toHaveLength(1);
+    expect(box[0]).toMatchObject({ to: 'contact@wheres.coffee', subject: expect.stringContaining('Fermeture signalée') });
+    const all = JSON.stringify(box[0]);
+    for (const secret of ['Jules', 'contrib/', 'u1@', 'attachments']) expect(all).not.toContain(secret);
+    await alertClosure(db, (await send('other', { texte: 'Une autre précision' })).id, post);
+    expect(box).toHaveLength(1);
+    await expect(alertClosure(db, id, async () => { throw new Error('panne'); })).resolves.toBeUndefined();
+  });
+
+  it('récapitulatif : rien sans nouveauté, un seul rappel après 72 h, rien une fois la file vidée', async () => {
+    const digest = (ms: number) => sendContributionDigest(db, new Date(+T0 + ms), post);
+    expect(await digest(0)).toBe(false);
+    const { id } = await send('attribute', { attribut: 'chiens', valeur: 'yes' });
+    await at(id, H);
+    expect([await digest(24 * H), await digest(24 * H + 1), await digest(48 * H), await digest(72 * H)]).toEqual([true, false, false, false]);
+    expect([await digest(96 * H), await digest(120 * H)]).toEqual([true, false]);
+    expect(box.map((m) => m.subject.includes('72 h'))).toEqual([false, true]);
+    const late = await send('attribute', { attribut: 'matcha', valeur: 'yes' });
+    await at(late.id, 130 * H);
+    await closeContribution(db, late.id, 'refused', { reason: 'Le café dit non.' }, true);
+    expect(await digest(144 * H)).toBe(false);
+  });
+
+  it('un envoi raté est repris le lendemain', async () => {
+    const { id } = await send('attribute', { attribut: 'chiens', valeur: 'yes' });
+    await at(id, -H);
+    await expect(sendContributionDigest(db, T0, async () => { throw new Error('panne'); })).rejects.toThrow('panne');
+    expect(await sendContributionDigest(db, new Date(+T0 + 24 * H), post)).toBe(true);
+  });
+});
+
+describe('rapport des habitudes', () => {
+  it('masque un groupe de moins de cinq membres et son complément', async () => {
+    for (let i = 0; i < 8; i++) await seedUser(db, `m${i}`);
+    const total = (await db.select().from(s.user).where(eq(s.user.role, 'user'))).length;
+    const see = async (k: number) => {
+      await db.delete(s.favoriteAdds);
+      for (const { id } of (await db.select().from(s.user).where(eq(s.user.role, 'user'))).slice(0, k)) await db.insert(s.favoriteAdds).values({ userId: id, cafeId: 'k1', firstAddedAt: NOW });
+      return (await behaviours(db)).report.exploration['garde des cafés à visiter'];
+    };
+    expect(total).toBe(11);
+    expect(await see(0)).toBe('0 (0 %)');
+    for (const k of [1, 4, 7, 10]) expect(await see(k)).toMatch('masqué');
+    expect([await see(5), await see(6), await see(11)]).toEqual(['5 (45 %)', '6 (55 %)', '11 (100 %)']);
+  });
+});

@@ -3,6 +3,7 @@ import { env } from 'cloudflare:workers';
 import { requireUser } from '../../../auth/guards';
 import { getDb } from '../../../db/client';
 import { ContributionError, isKind, readPayload, reencodeWith, submitContribution } from '../../../domain/contributions';
+import { alertClosure } from '../../../domain/contribution-mails';
 import { ECLAIREURS } from '../../../lib/features';
 import { t, uiLang } from '../../../lib/i18n';
 import { rateLimiter, tooMany } from '../../../lib/voter';
@@ -31,6 +32,7 @@ export const POST: APIRoute = async (ctx) => {
     const res = await submitContribution(getDb(env), user.id,
       { cafeId, clientKey: String(form.get('cle') ?? ''), payload: readPayload(type, form), photo: photo instanceof File && photo.size ? photo : null, distinct: form.get('autre') === 'oui' },
       { bucket: env.MEDIA, reencode: reencodeWith(env.IMAGES), lang });
+    if (res.created && type === 'closure') await alertClosure(getDb(env), res.id);
     return json ? Response.json({ id: res.id }, { status: res.created ? 201 : 200 }) : page({ envoi: 'ok' });
   } catch (e) {
     if (!(e instanceof ContributionError)) throw e;

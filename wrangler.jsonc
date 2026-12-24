@@ -3,7 +3,7 @@
   "name": "wheres-coffee",
   "main": "./src/worker.ts",
   // Le dernier : récap du mois par e-mail, le 1er, en quatre passages d'un lot (src/domain/recap.ts). Les environnements héritent de ces crons.
-  "triggers": { "crons": ["0 4 * * 1", "30 3 * * *", "0 7-10 1 * *"] },
+  "triggers": { "crons": ["0 4 * * 1", "30 3 * * *", "0 6 * * *", "0 7-10 1 * *"] },
   "compatibility_date": "2026-12-01",
   "compatibility_flags": ["nodejs_compat"],
   "assets": { "binding": "ASSETS", "directory": "./dist" },
