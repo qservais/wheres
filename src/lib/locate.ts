@@ -31,3 +31,9 @@ export async function locate(): Promise<Pos> {
     return once({ enableHighAccuracy: true, timeout: 20000, maximumAge: 0 });
   }
 }
+
+/** Localisation déjà permise ? Ne pose jamais la question. Dans l'app iPhone, c'est la coque qui le sait (NearbyPlugin.swift). */
+export async function locationAllowed(): Promise<boolean> {
+  if (document.documentElement.dataset.app === 'ios') return Boolean((await (globalThis as any).Capacitor?.Plugins?.Nearby?.status?.().catch(() => null))?.location);
+  return (await navigator.permissions?.query({ name: 'geolocation' }).catch(() => null))?.state === 'granted';
+}

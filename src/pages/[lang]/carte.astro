@@ -195,7 +195,7 @@ const canonical = new URL(`/${lang}/carte/`, Astro.site).href;
   import type { GeoJSONSource, Map as MlMap } from 'maplibre-gl';
   import { paperStyle } from '../../lib/map-style';
   import { corePoints, haversineMeters } from '../../lib/geo';
-  import { locate, locateMessage, type Pos } from '../../lib/locate';
+  import { locate, locateMessage, locationAllowed, type Pos } from '../../lib/locate';
   import { initCafeFilter } from '../../scripts/cafe-filter';
   import { mount } from '../../scripts/screen';
 
@@ -434,10 +434,9 @@ const canonical = new URL(`/${lang}/carte/`, Astro.site).href;
     me?.remove();
     me = new maplibregl.Marker({ element: dot }).setLngLat([pos.lon, pos.lat]).addTo(map);
   }
-  // Localisation déjà permise : le point est là dès l'ouverture, sans question et sans bouger la carte. L'app iPhone pose la question à son lancement.
+  // Localisation déjà permise : le point est là dès l'ouverture, sans question et sans bouger la carte.
   async function showMeIfAllowed() {
-    const web = async () => (await navigator.permissions?.query({ name: 'geolocation' }).catch(() => null))?.state === 'granted';
-    if (document.documentElement.dataset.app === 'ios' || await web()) await locate().then((pos) => (me ? undefined : showMe(pos)), () => {});
+    if (await locationAllowed()) await locate().then((pos) => (me ? undefined : showMe(pos)), () => {});
   }
 
   // « Autour de moi » : te cadre avec le café le plus proche.

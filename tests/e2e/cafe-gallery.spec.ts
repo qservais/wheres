@@ -126,6 +126,17 @@ test.describe('connecté', () => {
     await ctx.close();
   });
 
+  test('en-tête : « À visiter » à un toucher, cible de 44 px, rien ne déborde à 320 px', async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 640 });
+    await page.goto('/fr/explore/');
+    const saved = page.locator('header').getByRole('link', { name: 'À visiter' }), box = (await saved.boundingBox())!;
+    expect(Math.min(box.width, box.height)).toBeGreaterThanOrEqual(44);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
+    await saved.click();
+    await expect(page.getByRole('heading', { level: 1, name: 'À visiter' })).toBeVisible();
+    await expect(saved).toHaveAttribute('aria-current', 'page');
+  });
+
   test('en-tête : une seule entrée Boutique, le solde', async ({ page }) => {
     await page.goto('/fr/explore/');
     await expect(page.locator('header a[href="/fr/boutique/"]')).toHaveCount(1);

@@ -6,7 +6,7 @@ import CafeCard from '../../components/CafeCard.astro';
 import Filters from '../../components/Filters.astro';
 import Mascot from '../../components/Mascot.astro';
 import { getDb } from '../../db/client';
-import { fold, listCities, listPublishedCafes, matchesFilters } from '../../domain/cafes';
+import { fold, listCities, listPublishedCafes, matchesFilters, MIN_ENVIE, quartierSlug } from '../../domain/cafes';
 import { listFavorites, listVisits } from '../../domain/collection';
 import { cafeTallies } from '../../domain/likes';
 import { groupByBrand, groupsOf, visitedCount } from '../../domain/cafe-groups';
@@ -16,6 +16,7 @@ import { readFilters, toggledUrl } from '../../lib/explore-filters';
 import { isPublishedLang } from '../../lib/i18n';
 import { jsonLdBreadcrumb } from '../../lib/seo';
 import { toSuggestData } from '../../lib/search-suggest';
+import { badgeArtSrc } from '../../lib/stickers';
 
 const { lang } = Astro.params;
 if (!isPublishedLang(lang)) return new Response(null, { status: 404 });
@@ -61,6 +62,17 @@ const brands = groupByBrand(all, groups).map((b, i) => {
 if (tri) brands.sort((a, b) => b[tri] - a[tri] || a.i - b.i);
 const shown = all.filter((c) => isShown(c.id)).length;
 const shownBrands = brands.filter((b) => b.members.some((c) => isShown(c.id))).length;
+// Une seule ville à la fois : celle que le membre fréquente le plus, sinon la plus fournie. Ses 8 quartiers les plus fournis ; le reste vit sur la page de la ville.
+const tally = <T,>(list: T[]) => [...Map.groupBy(list, (x) => x)].map(([k, l]) => [k, l.length] as const).sort((a, b) => b[1] - a[1]);
+const homeSlug = (tally(all.filter((c) => visited.has(c.id)).map((c) => c.citySlug))[0] ?? tally(all.map((c) => c.citySlug))[0])?.[0];
+const home = cities.find((c) => c.slug === homeSlug);
+const homePath = home && `/${lang}/${home.countrySlug}/${home.slug}/`;
+const quartiers = tally(all.flatMap((c) => (c.citySlug === homeSlug && c.quartier) || [])).flatMap(([name, n]) => {
+  const src = badgeArtSrc(`quartier:${homeSlug}:${quartierSlug(name)}`);
+  // Pas encore de page (moins de 3 cafés) : la liste filtrée sur le quartier.
+  return src ? [{ name, n, src, href: n >= MIN_ENVIE ? `${homePath}quartier/${quartierSlug(name)}/` : `/${lang}/explore/?${new URLSearchParams({ q: name })}` }] : [];
+});
+const QUARTIERS_MAX = 8;
 const available = new Set(all.flatMap((c) => c.tags));
 const canonical = new URL(`/${lang}/explore/`, Astro.site).href;
 const mapHref = (() => { const u = new URLSearchParams(); for (const t of tags) u.append('tag', t); if (unvisited) u.set('nonvisites', '1'); return `/${lang}/carte/${u.size ? `?${u}` : ''}`; })();
@@ -87,6 +99,18 @@ const mapHref = (() => { const u = new URLSearchParams(); for (const t of tags) 
         <p class="cities">Ou choisis une ville : {cities.map((c, i) => <>{i > 0 && ', '}<a href={`/${lang}/${c.countrySlug}/${c.slug}/`}>{c.nameFr}</a></>)}</p>
       </div>
     </header>
+
+    {home && quartiers.length > 0 && !q && (
+      <section class="quartiers" aria-labelledby="ex-quartiers">
+        <h2 id="ex-quartiers">Quartiers de {home.nameFr}</h2>
+        {quartiers.length > QUARTIERS_MAX && <a class="q-all" href={`${homePath}#quartiers-title`}>Tous les quartiers<Icon name="chevron-right" size={16} /></a>}
+        <ul role="list" data-elastic>
+          {quartiers.slice(0, QUARTIERS_MAX).map((x) => (
+            <li><a href={x.href}><img src={x.src} alt="" width="84" height="84" /><span>{x.name}</span><small>{x.n} {x.n > 1 ? 'cafés' : 'café'}</small></a></li>
+          ))}
+        </ul>
+      </section>
+    )}
 
     <div class="toolbar">
       <h2 class="count" data-count aria-live="polite">{countLabel(shown, shownBrands)}</h2>
@@ -140,6 +164,19 @@ const mapHref = (() => { const u = new URLSearchParams(); for (const t of tags) 
   .near-hint[hidden] { display: none; }
   .near-hint p { margin: 0; }
   .near-hint .cities { margin-top: var(--s-2); font-weight: 700; }
+
+  /* Une rangée qui défile : la liste des cafés reste visible sous elle. */
+  .quartiers { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0 var(--s-3); margin-top: var(--s-5); }
+  .quartiers h2 { margin: 0; font: var(--display-weight) var(--fs-md)/1 var(--font-display); text-transform: uppercase; }
+  .q-all { display: inline-flex; align-items: center; gap: var(--s-1); min-height: var(--tap); font-size: var(--fs-sm); font-weight: 700; }
+  .quartiers ul { flex: 0 0 calc(100% + 2 * var(--gutter)); min-width: 0; list-style: none; margin: var(--s-2) calc(-1 * var(--gutter)) 0; padding: var(--s-1) var(--gutter); display: flex; gap: var(--s-3); overflow-x: auto; overscroll-behavior-x: contain; scroll-padding-inline: var(--gutter); scrollbar-width: none; }
+  .quartiers ul::-webkit-scrollbar { display: none; }
+  .quartiers li { flex: none; width: 5.5rem; }
+  .quartiers li a { display: grid; justify-items: center; gap: 2px; color: var(--ink); text-decoration: none; text-align: center; font-size: var(--fs-xs); font-weight: 700; line-height: 1.2; }
+  .quartiers li img { width: 5.25rem; height: auto; margin-bottom: var(--s-1); rotate: -3deg; transition: rotate .2s var(--ease-out); }
+  .quartiers li:nth-child(even) img { rotate: 3deg; }
+  .quartiers small { font-weight: 500; font-size: inherit; }
+  @media (hover: hover) { .quartiers li a:hover img { rotate: 0deg; } .quartiers li a:hover span { text-decoration: underline; } }
 
   .toolbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--s-1) var(--s-3); margin-top: var(--s-5); }
   .count { margin: 0; font: var(--display-weight) var(--fs-lg)/1 var(--font-display); text-transform: uppercase; }

@@ -49,16 +49,6 @@ const STEP = 90, START = 450; // ms, repris par l'animation CSS et par le décom
       {t.review && <button type="button" class="btn tk-review" style={`--i:${iNext + 3}`} popovertarget="avis-feuille"><Icon name="review" size={20} />Donner mon avis<span class="tk-gain">+{t.review}</span></button>}
     </div>
   )}
-  {/* iPhone seulement : native.ts la montre une fois par téléphone, si les alertes de proximité sont coupées. */}
-  <div class="tk-near" data-near-ask hidden>
-    <h3>Arrête-toi pour un café</h3>
-    <p>Envie d’être prévenu quand tu passes près d’un café du guide que tu n’as pas encore visité ? Ta position reste sur ton iPhone.</p>
-    <div class="tk-near-acts">
-      <button type="button" class="btn btn-cta" data-near-yes>Activer</button>
-      <button type="button" class="btn btn-ghost" data-near-no>Plus tard</button>
-    </div>
-    <p role="status" data-near-status></p>
-  </div>
   <a class="btn btn-ink tk-close" href={close} data-ticket-close>Ranger le ticket</a>
 </section>
 
@@ -94,12 +84,7 @@ const STEP = 90, START = 450; // ms, repris par l'animation CSS et par le décom
   .tk-notes { display: grid; gap: 2px; margin: 0; padding: 0; list-style: none; font-size: var(--fs-sm); font-weight: 700; }
   .tk-drink { padding-top: var(--s-3); border-top: 1px solid color-mix(in oklab, var(--ink) 23%, transparent); }
   .tk-next { display: grid; gap: var(--s-2); padding-top: var(--s-3); border-top: 1px solid color-mix(in oklab, var(--ink) 23%, transparent); }
-  .tk-near { display: grid; gap: var(--s-2); padding-top: var(--s-3); border-top: 1px solid color-mix(in oklab, var(--ink) 23%, transparent); }
-  .tk-near[hidden], .tk-near-acts[hidden], .tk-near [role='status']:empty { display: none; }
-  .tk-near p { margin: 0; font-size: var(--fs-sm); line-height: 1.35; }
-  .tk-near-acts { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s-2); }
-  .tk-near-acts .btn { min-height: 48px; padding-inline: var(--s-2); }
-  :is(.tk-next, .tk-near) h3 { margin: 0; font: 800 var(--fs-xs)/1.2 var(--font-ui); letter-spacing: .1em; text-transform: uppercase; }
+  .tk-next h3 { margin: 0; font: 800 var(--fs-xs)/1.2 var(--font-ui); letter-spacing: .1em; text-transform: uppercase; }
   /* Liens dans la phrase : le rembourrage vertical fait une cible de 44 px sans écarter les lignes. */
   .tk-next a { display: inline-block; padding-block: 12px; margin-block: -12px; color: var(--ink); font-weight: 700; }
   .tk-review { width: 100%; min-height: 48px; gap: var(--s-2); }

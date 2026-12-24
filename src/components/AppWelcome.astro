@@ -1,0 +1,35 @@
+---
+// Premier lancement de l'app iPhone : à quoi servent la position et les notifications, juste avant les deux questions d'iOS (welcome(), native.ts).
+// Même HTML pour tous (pages en cache) : la fenêtre reste fermée partout ailleurs.
+import Icon from './Icon.astro';
+---
+<dialog class="wl" data-welcome data-app-only aria-labelledby="wl-t">
+  <img src="/brand/mascots/12-welcome.svg" alt="" width="120" height="120" loading="lazy" />
+  <h2 id="wl-t">Deux choses avant ton café</h2>
+  <ul role="list">
+    <li><Icon name="pin" size={24} /><p><strong>Ta position</strong>Pour voir les cafés autour de toi et confirmer tes visites.</p></li>
+    <li><Icon name="bell" size={24} /><p><strong>Les notifications</strong>Pour te prévenir quand tu passes près d’un café à découvrir.</p></li>
+  </ul>
+  <p class="after">Ton iPhone te pose les deux questions juste après. Tu peux changer d’avis dans Réglages, et couper les notifications dans Moi, Paramètres.</p>
+  <button type="button" class="btn btn-cta">Continuer</button>
+</dialog>
+
+<style>
+  .wl {
+    position: fixed; inset: auto 0 0; width: min(100%, 34rem); max-width: none; max-height: 92dvh; margin: 0 auto; overflow: auto; box-sizing: border-box;
+    padding: var(--s-5) var(--gutter) calc(var(--s-5) + env(safe-area-inset-bottom)); border: var(--rule); border-bottom: 0; background: var(--paper); color: var(--ink);
+  }
+  /* Mêmes mouvements que dialog.sheet (tokens.css), sans sa fermeture au toucher du voile : la réponse passe par iOS. */
+  .wl[open] { display: grid; gap: var(--s-4); animation: dlg-up .38s cubic-bezier(0.2, 0, 0, 1); }
+  .wl::backdrop { background: rgb(27 23 20 / 0.42); }
+  .wl[open]::backdrop { animation: dlg-dim .3s ease both; }
+  .wl.closing { animation: dlg-down .2s cubic-bezier(0.2, 0, 0, 1) both; }
+  .wl.closing::backdrop { opacity: 0; transition: opacity .2s ease; }
+  img { justify-self: center; width: 120px; height: auto; }
+  h2 { margin: 0; font-size: var(--fs-xl); }
+  ul { display: grid; gap: var(--s-3); margin: 0; padding: 0; list-style: none; }
+  li { display: grid; grid-template-columns: auto 1fr; gap: var(--s-3); }
+  p { margin: 0; line-height: 1.4; }
+  strong { display: block; }
+  .after { font-size: var(--fs-sm); }
+</style>
