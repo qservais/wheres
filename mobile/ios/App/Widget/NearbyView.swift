@@ -110,7 +110,7 @@ struct NearbyView: View {
     private var title: String { entry.spot?.name ?? entry.message.text }
 
     private var detail: String? {
-        if case .plusQuUn(let goal) = entry.message { return "Pour ton sticker « \(goal) »" }
+        if case .plusQuUn(let goal) = entry.message { return "Il en manque un pour « \(goal) »" }
         return entry.spot?.address
     }
 
@@ -161,7 +161,7 @@ struct NearbyView: View {
                 badge
                 texts(size: 18)
                 if let detail {
-                    Text(detail).font(.footnote).foregroundStyle(Charte.encre(scheme)).lineLimit(1).minimumScaleFactor(0.8)
+                    Text(detail).font(.footnote).foregroundStyle(Charte.encre(scheme)).lineLimit(2).minimumScaleFactor(0.8)
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
