@@ -1,6 +1,8 @@
 ---
 import { formatPhone, type CafeDetail } from '../domain/cafes';
 import { slot } from '../lib/hours';
+import { ECLAIREURS } from '../lib/features';
+import { t } from '../lib/i18n';
 import ActionRow from './ActionRow.astro';
 
 interface Props { cafe: CafeDetail }
@@ -9,6 +11,7 @@ const DAYS = ['Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi', 'Dima
 const host = (u: string) => u.replace(/^https?:\/\/(www\.)?/, '').replace(/\/$/, '');
 const handle = (u: string) => '@' + u.replace(/\/$/, '').split('/').pop();
 const byDay = DAYS.map((label, i) => ({ label, slots: cafe.hours.filter((h) => h.weekday === i) }));
+const verified = ECLAIREURS ? cafe.hoursVerifiedAt : null;
 ---
 <!-- Lignes cliquables seulement quand la donnée existe ; liens externes : même destination, nouvel onglet, noopener. -->
 <div class="links">
@@ -35,6 +38,7 @@ const byDay = DAYS.map((label, i) => ({ label, slots: cafe.hours.filter((h) => h
             ))}
           </tbody>
         </table>
+        {verified && <p class="verified">{t('fr', 'contrib.verified', { date: verified.toLocaleDateString('fr-BE', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Europe/Brussels' }) })}</p>}
         {cafe.exceptions.length > 0 && (
           <ul class="exceptions">
             {cafe.exceptions.map((e) => (
@@ -62,5 +66,6 @@ const byDay = DAYS.map((label, i) => ({ label, slots: cafe.hours.filter((h) => h
   th { font-weight: 500; width: 6.5rem; }
   td { display: flex; flex-wrap: wrap; column-gap: var(--s-3); }
   .closed { color: var(--muted); }
+  .verified { margin: var(--s-2) 0 0; font-size: var(--fs-xs); color: var(--muted); }
   .exceptions { margin: var(--s-2) 0 0; padding-left: 1.1rem; font-size: var(--fs-sm); }
 </style>

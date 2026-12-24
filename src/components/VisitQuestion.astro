@@ -1,0 +1,43 @@
+---
+// Question facultative du ticket (une visite confirmée sur quatre, une par semaine : offerQuestion). Trois réponses, ou rien. Aucun gain.
+// « Non » sur les horaires ouvre la correction du jour, déjà remplie.
+import { slot } from '../lib/hours';
+import { t } from '../lib/i18n';
+import type { VisitQuestion } from '../domain/contributions';
+import Icon from './Icon.astro';
+import ContribSheet from './ContribSheet.astro';
+
+interface Props { q: VisitQuestion; next: string; lang?: string }
+const { q, next, lang = 'fr' } = Astro.props;
+const day = new Date(Date.UTC(2024, 0, 1 + q.weekday, 12)).toLocaleDateString(lang === 'fr' ? 'fr-BE' : lang, { weekday: 'long', timeZone: 'UTC' });
+const fix = `/${lang}/contribuer/?cafe=${q.cafeId}&type=hours&jour=${q.weekday}`;
+---
+<form class="vq" method="post" action="/api/contributions/question/" data-contrib-question data-fix={q.field === 'hours' ? fix : undefined} data-thanks={t(lang, 'contrib.q.thanks')} data-failed={t(lang, 'contrib.failed')} style="--i:3">
+  <input type="hidden" name="visite" value={q.visitId} />
+  <input type="hidden" name="next" value={next} />
+  <p id="vq-t">{t(lang, `contrib.q.${q.field}`)}</p>
+  {q.slots.length > 0 && <p class="vq-day"><b>{day}</b> {q.slots.map((s) => <span class="slot">{slot(s, lang)}</span>)}</p>}
+  <div class="vq-row" role="group" aria-labelledby="vq-t">
+    <button type="submit" name="reponse" value="yes"><span>{t(lang, 'contrib.yes')}</span></button>
+    <button type="submit" name="reponse" value="no"><span>{t(lang, 'contrib.no')}</span></button>
+    <button type="submit" name="reponse" value="unknown"><span>{t(lang, 'contrib.unknown')}</span></button>
+    <button type="submit" name="reponse" value="skip" class="vq-x" aria-label={t(lang, 'contrib.q.close')}><Icon name="close" size={20} /></button>
+  </div>
+  <p class="vq-said" role="status" data-said></p>
+</form>
+<ContribSheet lang={lang} />
+
+<style>
+  .vq { display: grid; gap: var(--s-2); margin: 0; padding-top: var(--s-3); border-top: 1px solid color-mix(in oklab, var(--ink) 23%, transparent); animation: unveil-up .32s calc(450ms + var(--i) * 90ms) var(--ease-out) both; }
+  p { margin: 0; font-size: var(--fs-sm); font-weight: 700; line-height: 1.35; }
+  .vq-day { display: flex; flex-wrap: wrap; gap: 0 var(--s-3); font-weight: 400; }
+  .vq-day b::first-letter { text-transform: uppercase; }
+  .vq-row { display: flex; flex-wrap: wrap; align-items: center; gap: 0 6px; }
+  button { min-height: var(--tap); padding: 0; border: 0; background: none; color: var(--ink); cursor: pointer; }
+  button span { display: flex; align-items: center; min-height: 34px; padding: 0 14px; border-radius: 999px; background: color-mix(in oklab, var(--ink) 9%, transparent); font: 600 var(--fs-sm)/1 var(--font-ui); transition: scale .15s var(--ease-out); }
+  button:active span { scale: .96; }
+  button:focus-visible { outline: none; box-shadow: none; }
+  button:focus-visible span, .vq-x:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+  .vq-x { display: grid; place-items: center; width: var(--tap); margin-left: auto; }
+  .vq-said:empty { display: none; }
+</style>

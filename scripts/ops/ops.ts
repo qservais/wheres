@@ -36,17 +36,22 @@ export async function findDuplicates(db: Db, cafe: Cafe): Promise<Cafe[]> {
   return others.filter((o) => normalizeName(o.name) === normalizeName(cafe.name) && meters(o, cafe) < 50);
 }
 
+/** Écritures d'un changement de statut, à passer dans un seul `db.batch` : la fiche, puis la sélection de référence de la ville, qui suit le statut (le passeport compte les mêmes cafés que le guide, sinon « 3 / 38 » pour 37 cafés listés). */
+export function statusWrites(db: Db, cafe: Pick<Cafe, 'id' | 'cityId' | 'guidePublishedAt'>, status: CafeStatus, now = new Date()) {
+  // Première publication réelle (badge « Nouveau ! ») : posée une fois, jamais réécrite par une republication.
+  const guidePublishedAt = cafe.guidePublishedAt ?? (status === 'published' ? now : null);
+  const sel = and(eq(collections.kind, 'city_reference'), eq(collections.cityId, cafe.cityId));
+  const selection = (LISTED_STATUS as readonly string[]).includes(status)
+    ? db.insert(collectionItems).select(db.select({ collectionId: collections.id, version: collections.version, cafeId: sql<string>`${cafe.id}`.as('cafe_id') }).from(collections).where(sel)).onConflictDoNothing()
+    : db.delete(collectionItems).where(and(eq(collectionItems.cafeId, cafe.id), sql`(${collectionItems.collectionId}, ${collectionItems.version}) IN (SELECT id, version FROM collections WHERE kind = 'city_reference' AND city_id = ${cafe.cityId})`));
+  return { guidePublishedAt, writes: [db.update(cafes).set({ status, guidePublishedAt, updatedAt: now }).where(eq(cafes.id, cafe.id)), selection] as const };
+}
+
 export async function setCafeStatus(db: Db, ref: string, status: CafeStatus): Promise<Cafe> {
   if (!CAFE_STATUS.includes(status)) throw new OpsError(`Statut invalide : ${status} (${CAFE_STATUS.join(', ')})`);
   const cafe = await resolveCafe(db, ref);
-  const now = new Date();
-  // Première publication réelle (badge « Nouveau ! ») : posée une fois, jamais réécrite par une republication.
-  const guidePublishedAt = cafe.guidePublishedAt ?? (status === 'published' ? now : null);
-  await db.update(cafes).set({ status, guidePublishedAt, updatedAt: now }).where(eq(cafes.id, cafe.id));
-  // La sélection de référence de la ville suit le statut : le passeport compte les mêmes cafés que le guide (sinon « 3 / 38 » pour 37 cafés listés).
-  const [sel] = await db.select({ id: collections.id, version: collections.version }).from(collections).where(and(eq(collections.kind, 'city_reference'), eq(collections.cityId, cafe.cityId)));
-  if (sel && (LISTED_STATUS as readonly string[]).includes(status)) await db.insert(collectionItems).values({ collectionId: sel.id, version: sel.version, cafeId: cafe.id }).onConflictDoNothing();
-  else if (sel) await db.delete(collectionItems).where(and(eq(collectionItems.collectionId, sel.id), eq(collectionItems.version, sel.version), eq(collectionItems.cafeId, cafe.id)));
+  const { guidePublishedAt, writes } = statusWrites(db, cafe, status);
+  await db.batch([...writes]);
   await logAudit(db, OPS_ACTOR, 'cafe.set_status', 'cafe', cafe.id, { from: cafe.status, to: status });
   return { ...cafe, status, guidePublishedAt };
 }

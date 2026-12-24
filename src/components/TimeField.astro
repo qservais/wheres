@@ -1,0 +1,11 @@
+---
+// Champ d'heure dans la langue de la page. On tape « 830 » ou « 8h30 », le champ écrit « 08:30 » (src/scripts/time-field.ts) ; sans JS, le serveur lit pareil.
+import type { HTMLAttributes } from 'astro/types';
+import { timeText } from '../lib/saisie';
+interface Props extends Omit<HTMLAttributes<'input'>, 'value' | 'type'> { value?: string | null; lang?: string }
+const { value, lang = 'fr', ...rest } = Astro.props;
+---
+<input type="text" inputmode={lang === 'en' ? 'text' : 'numeric'} maxlength="8" autocomplete="off" placeholder={timeText('08:00', lang)} value={value ? timeText(value, lang) : undefined} data-time={lang} {...rest} />
+<script>
+  import '../scripts/time-field';
+</script>

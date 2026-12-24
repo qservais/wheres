@@ -5,6 +5,7 @@ import { getDb } from '../../../db/client';
 import { ClaimError, opsMail, type OwnerPatch, storeOwnerPhoto, submitOwnerEdit } from '../../../domain/claims';
 import { sniffPhoto } from '../../../domain/collection';
 import { sendMail } from '../../../lib/email';
+import { readDay, toTime } from '../../../lib/saisie';
 
 const WEEK = [0, 1, 2, 3, 4, 5, 6];
 
@@ -24,9 +25,9 @@ export const POST: APIRoute = async (ctx) => {
     if (section === 'infos') {
       Object.assign(patch, { name: str('name'), address: str('address'), website: str('website'), phone: str('phone'), instagram: str('instagram'), facebook: str('facebook') });
     } else if (section === 'hours') {
-      patch.hours = WEEK.filter((d) => !form.get(`closed-${d}`)).flatMap((d) => [`${d}`, `${d}-2`].filter((k) => str(`opens-${k}`)).map((k) => ({ weekday: d, opens: str(`opens-${k}`)!, closes: str(`closes-${k}`) ?? '' })));
+      patch.hours = WEEK.filter((d) => !form.get(`closed-${d}`)).flatMap((d) => [`${d}`, `${d}-2`].filter((k) => str(`opens-${k}`)).map((k) => ({ weekday: d, opens: toTime(str(`opens-${k}`)!), closes: toTime(str(`closes-${k}`) ?? '') })));
     } else if (section === 'exception') {
-      patch.exception = { date: str('date') ?? '', closed: form.get('closed') === 'on', opens: str('opens') || null, closes: str('closes') || null, note: str('note') };
+      patch.exception = { date: readDay(form, 'date'), closed: form.get('closed') === 'on', opens: toTime(str('opens') ?? '') || null, closes: toTime(str('closes') ?? '') || null, note: str('note') };
     } else if (section === 'photo') {
       if (form.get('rights') !== 'on') throw new ClaimError(422, 'Confirme que tu as les droits sur cette photo.');
       const file = form.get('photo');

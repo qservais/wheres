@@ -1,6 +1,8 @@
 ---
 import { slot } from '../../../lib/hours';
+import DateSelect from '../../../components/DateSelect.astro';
 import Icon from '../../../components/Icon.astro';
+import TimeField from '../../../components/TimeField.astro';
 import { env } from 'cloudflare:workers';
 import { and, asc, eq, gte } from 'drizzle-orm';
 import Base from '../../../layouts/Base.astro';
@@ -89,11 +91,11 @@ const fmtDay = (d: string) => new Date(`${d}T12:00:00Z`).toLocaleDateString('fr-
       {exceptions.length > 0 && (
         <ul class="exc">{exceptions.map((e) => <li><strong>{fmtDay(e.date)}</strong> : {e.closed ? 'fermé' : slot({ opens: e.opens!, closes: e.closes! })}{e.note && ` (${e.note})`}</li>)}</ul>
       )}
-      <div class="field"><label for="date">Date</label><input id="date" name="date" type="date" min={today} required /></div>
+      <div class="field"><span>Date</span><DateSelect name="date" label="Date" years={[Number(today.slice(0, 4)), Number(today.slice(0, 4)) + 1]} year={Number(today.slice(0, 4))} required /></div>
       <label class="check"><input type="checkbox" name="closed" checked />Fermé toute la journée</label>
       <div class="pair">
-        <div class="field"><label for="ex-opens">Ouvre à</label><input id="ex-opens" name="opens" type="time" /></div>
-        <div class="field"><label for="ex-closes">Ferme à</label><input id="ex-closes" name="closes" type="time" /></div>
+        <div class="field"><label for="ex-opens">Ouvre à</label><TimeField id="ex-opens" name="opens"  /></div>
+        <div class="field"><label for="ex-closes">Ferme à</label><TimeField id="ex-closes" name="closes"  /></div>
       </div>
       <div class="field"><label for="note">Précision (facultatif)</label><input id="note" name="note" maxlength="140" placeholder="Congés de fin d'année" /></div>
       <button class="btn btn-ink" type="submit">Ajouter</button>
@@ -106,19 +108,19 @@ const fmtDay = (d: string) => new Date(`${d}T12:00:00Z`).toLocaleDateString('fr-
         <fieldset class="day">
           <legend>{name}</legend>
           <label class="visually-hidden" for={`opens-${d}`}>{name}, ouverture</label>
-          <input id={`opens-${d}`} name={`opens-${d}`} type="time" value={hour(d)?.opens ?? ''} />
+          <TimeField id={`opens-${d}`} name={`opens-${d}`}  value={hour(d)?.opens ?? ''} />
           <span aria-hidden="true">–</span>
           <label class="visually-hidden" for={`closes-${d}`}>{name}, fermeture</label>
-          <input id={`closes-${d}`} name={`closes-${d}`} type="time" value={hour(d)?.closes ?? ''} />
+          <TimeField id={`closes-${d}`} name={`closes-${d}`}  value={hour(d)?.closes ?? ''} />
           <label class="check closed"><input type="checkbox" name={`closed-${d}`} checked={hours.length > 0 && !hour(d)} />Fermé</label>
           <details class="slot2" open={!!hour(d, 1)}>
             <summary>Second créneau</summary>
             <div class="slot">
               <label class="visually-hidden" for={`opens-${d}-2`}>{name}, seconde ouverture</label>
-              <input id={`opens-${d}-2`} name={`opens-${d}-2`} type="time" value={hour(d, 1)?.opens ?? ''} />
+              <TimeField id={`opens-${d}-2`} name={`opens-${d}-2`}  value={hour(d, 1)?.opens ?? ''} />
               <span aria-hidden="true">–</span>
               <label class="visually-hidden" for={`closes-${d}-2`}>{name}, seconde fermeture</label>
-              <input id={`closes-${d}-2`} name={`closes-${d}-2`} type="time" value={hour(d, 1)?.closes ?? ''} />
+              <TimeField id={`closes-${d}-2`} name={`closes-${d}-2`}  value={hour(d, 1)?.closes ?? ''} />
             </div>
           </details>
         </fieldset>
@@ -162,12 +164,12 @@ const fmtDay = (d: string) => new Date(`${d}T12:00:00Z`).toLocaleDateString('fr-
   .day legend { float: left; grid-column: 1 / -1; min-height: var(--tap); display: flex; align-items: center; padding: 0; }
   .day .closed { position: absolute; top: var(--s-2); right: 0; min-height: var(--tap); align-items: center; font-size: var(--fs-sm); }
   .day .closed input { margin-top: 0; }
-  .day:has(.closed input:checked) input[type='time'] { opacity: .35; }
+  .day:has(.closed input:checked) :global(input[data-time]) { opacity: .35; }
   .slot2 { grid-column: 1 / -1; }
   .slot2 summary { display: flex; align-items: center; min-height: var(--tap); font-size: var(--fs-sm); font-weight: 600; text-decoration: underline; cursor: pointer; }
   .slot { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: var(--s-2); }
   .day:has(.closed input:checked) .slot2 { display: none; }
-  .day input[type='time'] { min-width: 0; min-height: 46px !important; padding: 0 var(--s-3) !important; }
+  .day :global(input[data-time]) { min-width: 0; min-height: 46px !important; padding: 0 var(--s-3) !important; }
   .pair { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s-3); }
   form:has(input[name='closed']:checked) .pair { display: none; }
   .exc { margin: 0; padding-left: 1.1rem; font-size: var(--fs-sm); display: grid; gap: var(--s-1); }

@@ -15,7 +15,8 @@ import { getDb } from '../../../db/client';
 import { user as users } from '../../../db/schema';
 import { ProfileError, updateProfile } from '../../../domain/leaderboard';
 import { listBlocked, unblockMember } from '../../../domain/reviews';
-import { isPublishedLang, LANGS, type Lang } from '../../../lib/i18n';
+import { ECLAIREURS } from '../../../lib/features';
+import { isPublishedLang, LANGS, t, type Lang } from '../../../lib/i18n';
 import '../../../styles/account.css';
 
 const { lang } = Astro.params;
@@ -62,7 +63,7 @@ if (Astro.request.method === 'POST') {
     if (!LANGS.includes(l as Lang)) msg.prefs = { err: 'Langue inconnue.' };
     else {
       prefLang = l as Lang;
-      await db.update(users).set({ lang: prefLang, emailRecap: checked('emailRecap'), updatedAt: new Date() }).where(eq(users.id, me.id));
+      await db.update(users).set({ lang: prefLang, emailRecap: checked('emailRecap'), ...(ECLAIREURS && form.has('visitQuestions') ? { hideQuestions: !checked('visitQuestions') } : {}), updatedAt: new Date() }).where(eq(users.id, me.id));
       msg.prefs = { ok: 'Préférences enregistrées.' };
     }
   } else if (section === 'public') {
@@ -82,7 +83,7 @@ if (Astro.request.method === 'POST') {
 // Retours de /api/profile (anciens liens « next ») : ?ok=1 / ?erreur=…
 if (Astro.url.searchParams.get('ok') === '1') msg.public ??= { ok: 'Profil enregistré.' };
 if (Astro.url.searchParams.get('erreur')) msg.public ??= { err: Astro.url.searchParams.get('erreur')! };
-const pub = await db.select({ handle: users.handle, profilePublic: users.profilePublic, rankingOptIn: users.rankingOptIn, emailRecap: users.emailRecap, friendsHideVisits: users.friendsHideVisits }).from(users).where(eq(users.id, me.id)).get();
+const pub = await db.select({ handle: users.handle, profilePublic: users.profilePublic, rankingOptIn: users.rankingOptIn, emailRecap: users.emailRecap, hideQuestions: users.hideQuestions, friendsHideVisits: users.friendsHideVisits }).from(users).where(eq(users.id, me.id)).get();
 const blocked = await listBlocked(db, me.id);
 const day = (d: Date) => d.toLocaleDateString('fr-BE', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Europe/Brussels' });
 ---
@@ -167,6 +168,16 @@ const day = (d: Date) => d.toLocaleDateString('fr-BE', { day: 'numeric', month: 
         <span class="track" aria-hidden="true"></span>
         <span><strong>Recevoir mon récap du mois par <span class="nowrap">e-mail</span></strong> <span class="state" aria-hidden="true"><span class="on">· activé</span><span class="off">· désactivé</span></span><br />Le 1er du mois, un mail court à {me.email} : tes cafés du mois, tes stickers gagnés, ton prochain objectif. Un lien dans chaque mail l’arrête en un clic.</span>
       </label>
+      {ECLAIREURS && (
+        <>
+          <input type="hidden" name="visitQuestions" value="off" />
+          <label class="switch" id="questions">
+            <input type="checkbox" name="visitQuestions" value="on" role="switch" checked={!pub?.hideQuestions} />
+            <span class="track" aria-hidden="true"></span>
+            <span><strong>{t(lang, 'contrib.q.setting')}</strong> <span class="state" aria-hidden="true"><span class="on">· activé</span><span class="off">· désactivé</span></span><br />{t(lang, 'contrib.q.setting.hint')}</span>
+          </label>
+        </>
+      )}
       <button type="submit" class="btn btn-ink">Enregistrer les préférences</button>
     </form>
 

@@ -4,6 +4,7 @@ import { safeNext } from '../../auth/auth';
 import { requireUser } from '../../auth/guards';
 import { getDb } from '../../db/client';
 import { evaluateBadges } from '../../domain/badges';
+import { offerQuestion } from '../../domain/contributions';
 import { awardCrown } from '../../domain/leaderboard';
 import { evaluateSecrets, todayInBrussels } from '../../domain/secret-stickers';
 import { loadQuest } from '../../domain/quests';
@@ -70,6 +71,8 @@ export const POST: APIRoute = async (ctx) => {
   const [streak, quest] = await Promise.all([loadStreak(db, user.id, new Date(), { award: confirmed }), loadQuest(db, user.id, new Date(), { award: confirmed })]);
   // woffees = gagnés par cette requête (visite + badges + couronne du comptoir + primes de série et de quête) ; confirmed = compte au classement.
   const woffees = visit.woffees + badges.woffees + (crown?.userId === user.id ? crown.woffees : 0) + streak.woffees + (quest?.woffees ?? 0);
+  // Question facultative, une fois de temps en temps. La visite est déjà enregistrée : une panne ici ne change rien pour le membre.
+  if (confirmed) await offerQuestion(db, user.id, { id: visit.id, cafeId, visitedOn: visit.visitedOn }).catch((e) => console.error('[eclaireurs] question :', e instanceof Error ? e.message : e));
   // Ticket de tampon : relu dans le journal des woffees, borné par le début et la fin de cette requête.
   const status: TicketStatus = confirmed ? 'confirmed' : read && (!position || visit.cafeStatus === 'closed') ? 'past' : position ? 'far' : 'declared';
   const to = new Date();
