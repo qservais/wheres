@@ -80,6 +80,7 @@ const parent = sub ? { path: `/${lang}/${sub[1]}/`, name: sub[1] === 'passport' 
     const doc = document.documentElement, reach = () => doc.scrollHeight - doc.clientHeight;
     let turn = scrollY, lastY = turn, height = reach(), ticking = false, pressed = false; // turn : où le défilement a changé de sens
     const setCollapsed = (on: boolean) => {
+      doc.toggleAttribute('data-compact', on); // l'en-tête suit : logo complet ou W?
       if (dock.classList.contains('is-collapsed') === on) return;
       dock.classList.toggle('is-collapsed', on);
       open.inert = !on; items.inert = on; // la moitié cachée sort du clavier et des lecteurs d'écran

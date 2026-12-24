@@ -36,6 +36,29 @@ test.describe('Barre de navigation', () => {
     expect(await active.locator('span').evaluate((el) => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
   });
 
+  test('le logo laisse la place au W? en descendant et revient en remontant, sans déplacer le lien', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 760 });
+    await page.goto('/fr/explore/');
+    const home = page.getByRole('link', { name: "Accueil Where's Coffee?" });
+    const full = home.locator('.logo-full'), mark = home.locator('.logo-mark');
+    await expect(mark).toHaveCSS('opacity', '0');
+    const width = (await home.boundingBox())!.width;
+    const scroll = async (by: number, times: number) => { for (let i = 0; i < times; i++) { await page.evaluate((y) => scrollBy(0, y), by); await page.waitForTimeout(40); } };
+    await scroll(60, 6);
+    await expect(mark).toHaveCSS('opacity', '1');
+    await expect(full).toHaveCSS('opacity', '0');
+    expect((await home.boundingBox())!.width).toBe(width);
+    await scroll(-4, 1); // un tremblement ne le fait pas revenir
+    await expect(mark).toHaveCSS('opacity', '1');
+    await scroll(-10, 3);
+    await expect(full).toHaveCSS('opacity', '1');
+    await scroll(60, 3);
+    await expect(mark).toHaveCSS('opacity', '1');
+    await page.getByRole('navigation', { name: 'Navigation principale' }).locator('a[href="/fr/carte/"]').evaluate((a: HTMLElement) => a.click());
+    await expect(page).toHaveURL(/\/carte\//);
+    await expect(full).toHaveCSS('opacity', '1'); // nouvel écran : logo complet
+  });
+
   test('lecture d’avance : le passeport, qui attribue des stickers à l’ouverture, dit qu’il ne peut pas être montré ainsi', async ({ page }) => {
     await page.goto('/fr/explore/');
     const ahead = (path: string) => page.evaluate(async (p) => (await fetch(p, { headers: { 'x-wc-ahead': '1' } })).headers.get('x-wc-live'), path);
