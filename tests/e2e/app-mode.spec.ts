@@ -479,28 +479,6 @@ test('Coffee Tour (iPhone) : commencé d’un geste, repris après rechargement,
   expect(calls.at(-1)![0]).toBe('end');
 });
 
-test('premier lancement (iPhone) : un écran, un seul bouton, puis les deux questions d’iOS ; jamais une seconde fois', async ({ page }) => {
-  await page.addInitScript(() => {
-    const w = window as any; w.asked = [];
-    w.Capacitor = { Plugins: { Nearby: { askLocation: async () => { w.asked.push('position'); return { on: true }; }, arm: async (a: any) => { w.asked.push(`arm:${a.ask}`); return { on: false }; }, status: async () => undefined, disarm: async () => {} } } };
-  });
-  await page.goto('/fr/explore/');
-  const dlg = page.getByRole('dialog', { name: 'Deux choses avant ton café' });
-  await expect(dlg).toBeVisible();
-  await expect(dlg.getByRole('button')).toHaveCount(1);
-  await page.mouse.click(195, 60); // à côté : elle attend la réponse
-  await page.keyboard.press('Escape');
-  await expect(dlg).toBeVisible();
-  expect(await page.evaluate(() => (window as any).asked)).toEqual([]);
-  expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
-  await dlg.getByRole('button', { name: 'Continuer' }).click();
-  await expect(dlg).toBeHidden();
-  expect(await page.evaluate(() => (window as any).asked)).toEqual(['position', 'arm:true']);
-  await page.reload(); // refusé : on ne repose pas la question
-  await expect(page.locator('h1')).toBeVisible();
-  await expect(dlg).toBeHidden();
-});
-
 test('Paramètres : le bouton d’enregistrement sort de sous la barre flottante quand un réglage change', async ({ page, context, baseURL }) => {
   const cookie = process.env.PASSPORT_COOKIE;
   test.skip(!cookie, 'compte local absent');

@@ -1,0 +1,116 @@
+---
+// Guide de première ouverture (app seulement) : six écrans, choix et sorties dans src/scripts/guide.ts. Même HTML pour tous, fermé ailleurs.
+// Dessins du kit et vraies icônes de la fiche ; rien n'est écrit, ni visite ni gain.
+import { t, type MessageKey } from '../lib/i18n';
+import { badgeArtSrc, stickerById, stickerSrc } from '../lib/stickers';
+import Icon from './Icon.astro';
+import Mascot from './Mascot.astro';
+interface Props { lang: string }
+const { lang } = Astro.props;
+const s = (k: string, v = {}) => t(lang, `guide.${k}` as MessageKey, v);
+const fan = [badgeArtSrc('quartier:liege:guillemins'), stickerSrc(stickerById('first-sip')), badgeArtSrc('quartier:liege:centre')];
+---
+<dialog class="gd" data-guide data-app-only aria-label={s('replay')}>
+  <header>
+    <img src="/brand/logos/logo-horizontal.svg" alt="Where's Coffee?" width="720" height="120" loading="lazy" />
+    <button type="button" class="txt" data-guide-skip>{s('skip')}</button>
+  </header>
+  <div class="body" data-guide-body>
+    <section data-guide-step="start" hidden>
+      <figure><Mascot name="hat-tip" /></figure>
+      <p class="tag">{s('start.tag')}</p><h2 tabindex="-1">{s('start.title')}</h2><p>{s('start.body')}</p>
+      <p><a href={`/${lang}/connexion/?next=${encodeURIComponent(`/${lang}/`)}`} data-guide-login>{s('start.login')}</a></p>
+    </section>
+    <section data-guide-step="explore" hidden>
+      <figure class="map">
+        <img src="/brand/maps/liege-landscape.svg" alt="" width="1000" height="810" loading="lazy" />
+        <img class="pin" src="/brand/logos/map-pin-unvisited.svg" alt="" width="36" height="43" loading="lazy" style="--x:36%;--y:38%;--d:.15s" />
+        <img class="pin" src="/brand/logos/map-pin-visited.svg" alt="" width="36" height="43" loading="lazy" style="--x:62%;--y:54%;--d:.3s" />
+        <Mascot name="orient" />
+      </figure>
+      <p class="tag">{s('explore.tag')}</p><h2 tabindex="-1">{s('explore.title')}</h2><p>{s('explore.body')}</p>
+    </section>
+    <section data-guide-step="passport" hidden>
+      <figure class="stampit" aria-hidden="true">
+        <span class="fake"><Icon name="nav-checkin" size={22} /><span data-guide-gesture>J’y suis allé</span></span>
+        <span class="fake cta"><Icon name="visit-onsite" size={22} />Confirmer sur place</span>
+        <img src={stickerSrc(stickerById('tamponne'))} alt="" width="150" height="150" loading="lazy" />
+      </figure>
+      <p class="tag">{s('passport.tag')}</p><h2 tabindex="-1">{s('passport.title')}</h2><p data-guide-passport></p>
+      <p data-guide-guest><strong>{s('passport.guest')}</strong></p>
+    </section>
+    <section data-guide-step="collection" hidden>
+      <figure class="fan">{fan.map((src) => <img src={src} alt="" width="150" height="150" loading="lazy" />)}</figure>
+      <p class="tag">{s('collection.tag')}</p><h2 tabindex="-1">{s('collection.title')}</h2><p>{s('collection.body')}</p>
+    </section>
+    <section data-guide-step="alerts" hidden>
+      <figure><Mascot name="lookout" /></figure>
+      <p class="tag">{s('alerts.tag')}</p><h2 tabindex="-1">{s('alerts.title')}</h2><p>{s('alerts.body')}</p>
+      <div class="sample"><small>{s('alerts.example')}</small><strong>{s('alerts.sample_title')}</strong><span>{s('alerts.sample_body')}</span></div>
+    </section>
+    <section data-guide-step="reminder" hidden>
+      <figure><Mascot name="sip" /></figure>
+      <p class="tag">{s('reminder.tag')}</p><h2 tabindex="-1">{s('reminder.title')}</h2><p>{s('reminder.body')}</p>
+    </section>
+    <section data-guide-step="finish" hidden>
+      <figure><Mascot name="celebrate" /></figure>
+      <p class="tag" data-guide-city>{s('explore.tag')}</p><h2 tabindex="-1">{s('finish.title')}</h2><p>{s('finish.body')}</p>
+      <ul role="list" data-guide-cities></ul>
+    </section>
+  </div>
+  <footer>
+    <p class="note" role="status" data-guide-note></p>
+    <button type="button" class="btn btn-cta" data-guide-go></button>
+    <button type="button" class="btn" data-guide-other hidden></button>
+    <div class="foot"><button type="button" class="txt" data-guide-back><Icon name="arrow-left" size={18} />{s('back')}</button><span data-guide-meter></span></div>
+  </footer>
+</dialog>
+
+<style>
+  .gd {
+    position: fixed; inset: 0; width: 100%; height: 100dvh; max-width: none; max-height: none; margin: 0; box-sizing: border-box; border: 0; background: var(--paper); color: var(--ink);
+    padding: calc(var(--s-3) + env(safe-area-inset-top)) var(--gutter) calc(var(--s-3) + env(safe-area-inset-bottom));
+  }
+  .gd[open] { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; gap: var(--s-3); }
+  .gd > * { width: 100%; max-width: 30rem; margin-inline: auto; }
+  header, .foot { display: flex; align-items: center; justify-content: space-between; min-height: var(--tap); }
+  header img { width: auto; height: 22px; }
+  .txt { display: inline-flex; align-items: center; gap: 6px; min-width: var(--tap); min-height: var(--tap); padding: 0; border: 0; background: none; color: var(--ink); font: 700 var(--fs-sm)/1 var(--font-ui); cursor: pointer; }
+  .txt[hidden] { display: none; }
+  header .txt { justify-content: flex-end; }
+  .foot span { margin-left: auto; font-size: var(--fs-xs); font-weight: 600; }
+  .body { overflow: hidden auto; overscroll-behavior: contain; }
+  section:not([hidden]) { display: grid; grid-template-columns: minmax(0, 1fr); align-content: center; gap: var(--s-3); min-height: 100%; }
+  section > * { margin: 0; }
+  section p { font-size: var(--fs-md); line-height: 1.45; }
+  h2 { font-size: clamp(1.75rem, 1.1rem + 3.4vw, 2.5rem); outline: none; }
+  section .tag { justify-self: start; padding: 4px 9px; background: var(--miel); font: 700 var(--fs-sm)/1.2 var(--font-ui); rotate: -2deg; }
+  figure { display: grid; place-items: center; min-height: 9rem; --wc-size: clamp(8rem, 26dvh, 14rem); }
+  .map { position: relative; justify-self: center; width: min(100%, calc(30dvh * 1.23)); --wc-size: 5.5rem; }
+  .map > img:first-child { display: block; width: 100%; height: auto; border: var(--rule); box-sizing: border-box; }
+  .map :global(.wc-mascot) { position: absolute; right: -4px; bottom: -14px; }
+  .pin { position: absolute; left: var(--x); top: var(--y); width: 30px; height: auto; animation: gd-pin .18s var(--d) var(--ease-out) both; }
+  @keyframes gd-pin { from { opacity: 0; translate: 0 -14px; } }
+  /* Le geste de la fiche, puis l'empreinte : aucune date, aucun bouton. */
+  .stampit { position: relative; justify-self: center; width: min(100%, 21rem); grid-template-columns: minmax(0, 1fr); align-content: center; gap: var(--s-2); }
+  .fake { display: inline-flex; align-items: center; justify-content: center; gap: var(--s-2); width: min(14rem, 74%); box-sizing: border-box; min-height: 48px; padding: 0 var(--s-2); justify-self: start; text-align: center; border: var(--rule); font: 700 var(--fs-sm)/1 var(--font-ui); }
+  .fake.cta { background: var(--miel); }
+  .stampit img { position: absolute; right: 10px; top: 50%; width: clamp(4.5rem, 25%, 7rem); height: auto; margin-top: -2.75rem; rotate: -8deg; animation: gd-stamp .2s .35s var(--ease-out) both; }
+  @keyframes gd-stamp { from { opacity: 0; scale: 1.7; } }
+  .fan { display: flex; justify-content: center; padding-inline: 12px; }
+  .fan img { min-width: 0; width: min(33%, 20dvh); height: auto; margin-inline: -8px; rotate: -9deg; }
+  .fan img:nth-child(2) { z-index: 1; translate: 0 -14px; rotate: 0deg; }
+  .fan img:nth-child(3) { rotate: 9deg; }
+  .sample { display: grid; gap: 2px; padding: var(--s-3); border: var(--rule); background: var(--paper-hi); font-size: var(--fs-sm); line-height: 1.35; }
+  .sample small { font-weight: 700; }
+  ul { display: flex; flex-wrap: wrap; gap: var(--s-1) var(--s-3); padding: 0; list-style: none; font-weight: 700; }
+  ul :global(a) { display: inline-flex; align-items: center; min-height: var(--tap); }
+  footer { display: grid; gap: var(--s-2); }
+  .note { margin: 0; padding: var(--s-2) var(--s-3); border: var(--rule); background: var(--paper-hi); font-size: var(--fs-sm); font-weight: 600; }
+  .note:empty { display: none; }
+  .btn { width: 100%; white-space: normal; line-height: 1.15; }
+  .btn[hidden] { display: none; }
+  .btn[aria-busy='true'] { opacity: .7; }
+  /* Petit écran ou grand texte : le dessin cède sa place au texte, la page défile. */
+  @media (max-height: 600px) { figure { min-height: 0; --wc-size: 6rem; } .map { width: min(50%, 8rem); --wc-size: 3rem; } .fan img { width: 26%; } }
+</style>
