@@ -1,14 +1,16 @@
 ---
 // Date en trois listes, dans la langue de la page : jour, mois en toutes lettres, année. Lue par readDay (src/lib/saisie.ts).
-interface Props { name: string; lang?: string; years: number[]; year: number; required?: boolean; label: string }
-const { name, lang = 'fr', years, year, required = false, label } = Astro.props;
+interface Props { name: string; lang?: string; years: number[]; year: number; value?: string | null; required?: boolean; label: string }
+const { name, lang = 'fr', year, value, required = false, label } = Astro.props;
+const [y, m, d] = value?.split('-').map(Number) ?? [year];
+const years = [...new Set([...Astro.props.years, y])].sort();
 const names = new Intl.DisplayNames(lang, { type: 'dateTimeField' });
 const months = [...Array(12).keys()].map((m) => new Date(Date.UTC(2024, m, 1)).toLocaleDateString(lang === 'fr' ? 'fr-BE' : lang, { month: 'long', timeZone: 'UTC' }));
 ---
 <span class="ds" role="group" aria-label={label}>
-  <select name={`${name}-j`} aria-label={names.of('day')} required={required}><option value="">{names.of('day')}</option>{[...Array(31).keys()].map((d) => <option value={d + 1}>{d + 1}</option>)}</select>
-  <select name={`${name}-m`} aria-label={names.of('month')} required={required}><option value="">{names.of('month')}</option>{months.map((m, i) => <option value={i + 1}>{m}</option>)}</select>
-  <select name={`${name}-a`} aria-label={names.of('year')}>{years.map((y) => <option value={y} selected={y === year}>{y}</option>)}</select>
+  <select name={`${name}-j`} aria-label={names.of('day')} required={required}><option value="">{names.of('day')}</option>{[...Array(31).keys()].map((i) => <option value={i + 1} selected={i + 1 === d}>{i + 1}</option>)}</select>
+  <select name={`${name}-m`} aria-label={names.of('month')} required={required}><option value="">{names.of('month')}</option>{months.map((name, i) => <option value={i + 1} selected={i + 1 === m}>{name}</option>)}</select>
+  <select name={`${name}-a`} aria-label={names.of('year')}>{years.map((n) => <option value={n} selected={n === y}>{n}</option>)}</select>
 </span>
 <style>
   .ds { display: grid; grid-template-columns: 4.6rem minmax(0, 1fr) 5.6rem; gap: var(--s-2); }

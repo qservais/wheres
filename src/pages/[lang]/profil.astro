@@ -18,6 +18,8 @@ import { decisionMessage, myContributions } from '../../domain/contributions';
 import { pendingRequests } from '../../domain/friends';
 import { loadPassport, plural } from '../../domain/passport';
 import { ECLAIREURS } from '../../lib/features';
+import { waitingCount } from '../../domain/gestion';
+import { GESTION } from '../../lib/gestion';
 import { isPublishedLang, t } from '../../lib/i18n';
 import '../../styles/account.css';
 
@@ -28,13 +30,15 @@ const canonical = new URL(`/${lang}/profil/`, Astro.site).href;
 const u = (p: string) => `/${lang}/${p}`;
 const db = getDb(env);
 
-const [pp, pub, favs, manages, asks = 0, proposals = []] = me ? await Promise.all([
+const admin = me?.role === 'admin';
+const [pp, pub, favs, manages, asks = 0, proposals = [], waiting = 0] = me ? await Promise.all([
   loadPassport(db, me.id),
   db.select({ handle: users.handle, profilePublic: users.profilePublic, rankingOptIn: users.rankingOptIn }).from(users).where(eq(users.id, me.id)).get(),
   listFavorites(db, me.id),
   db.select({ c: businessManagers.cafeId }).from(businessManagers).where(and(eq(businessManagers.userId, me.id), isNull(businessManagers.revokedAt))).limit(1).get(),
   pendingRequests(db, me.id),
   ECLAIREURS ? myContributions(db, me.id) : [],
+  admin ? waitingCount(db) : 0,
 ]) : [];
 // Dernière décision de la rédaction, pendant deux semaines : le mot se lit ici, sans notification.
 const news = proposals.filter((c) => c.decidedAt && Date.now() - +c.decidedAt < 14 * 86_400_000).sort((a, b) => +b.decidedAt! - +a.decidedAt!).map((c) => decisionMessage(c, lang)).find(Boolean);
@@ -127,6 +131,7 @@ const dayLabel = (d: string, month: boolean) => new Date(`${d}T12:00:00Z`).toLoc
             <ActionRow icon="trophy" title="Classement" desc={pub?.rankingOptIn ? 'Ta place parmi les membres' : 'Tu ne participes pas : tu n’y apparais pas'} href={u('classement/')} />
             {pub?.profilePublic && pub.handle && <ActionRow icon="profile" title="Ma page publique" href={u(`membres/${pub.handle}/`)} />}
             {manages && <ActionRow icon="store" title="Espace gérant" desc="Tes cafés" href={u('proprietaire/')} />}
+            {admin && <ActionRow icon="sliders" title="Gestion" desc={waiting ? 'Des propositions attendent ta décision' : 'Rien en attente'} count={waiting} href={GESTION} />}
           </div>
         </section>
       </div>

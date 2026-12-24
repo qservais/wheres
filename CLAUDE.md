@@ -8,7 +8,7 @@ Astro 7 en SSR sur Cloudflare Workers (`src/worker.ts`), D1 + Drizzle (`migratio
 
 ## Règles
 
-- Pas d'interface d'administration : publication, modération et données passent par des scripts (`scripts/`).
+- Espace de gestion (`/fr/profil/gestion/`, rôle `admin`) : les propositions des Éclaireurs seulement. Le reste (publication, données, avis) passe par des scripts (`scripts/`), qui restent aussi le secours. Toute page ou route de gestion appelle `requireAdmin`.
 - Chaque adresse d'une enseigne est un café distinct ; le regroupement est seulement visuel.
 - Charte : `src/styles/tokens.css` (riso : Crema, Cobalt, Tomate, Miel ; Bowlby One + Inter). Aucune couleur ni police hors tokens. Les illustrations viennent des kits validés (`public/brand/`), on n'en invente pas.
 - Café partenaire : un seul SVG signature, tiré d'un élément réel du lieu, pour l'offre, le bon et la planche. Le déposer tel quel dans `public/brand/stickers/partenaires/` et ajouter une ligne à `PARTNER_STICKERS` (`src/lib/stickers.ts`) ; sans ligne, l'offre ne promet pas de sticker. Le sticker s'acquiert au premier échange et ne se perd jamais. Pourcentages affichés via `offerText` : « −5% », sans espace.

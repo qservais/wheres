@@ -1,7 +1,7 @@
 // Environnement neuf pour les tests de navigateur (CI, ou copie locale jetable) : secrets tirés au hasard, base locale migrée et remplie par
-// le guide, photos de remplacement, une offre, trois membres fictifs déjà connectés. N'écrit que dans .dev.vars et .wrangler/ de CE dossier ; aucune
+// le guide, photos de remplacement, une offre, trois membres et une rédaction fictifs, déjà connectés. N'écrit que dans .dev.vars et .wrangler/ de CE dossier ; aucune
 // donnée de production, aucun e-mail. Refuse de tourner si .dev.vars existe : ce serait un vrai poste de travail.
-//   npx tsx scripts/e2e-prepare.ts      # PASSPORT_COOKIE, REVEAL_COOKIE et YEAR_EMPTY_COOKIE vont dans $GITHUB_ENV, sinon dans .wrangler/e2e.env
+//   npx tsx scripts/e2e-prepare.ts      # PASSPORT_COOKIE, REVEAL_COOKIE, YEAR_EMPTY_COOKIE et ADMIN_COOKIE vont dans $GITHUB_ENV, sinon dans .wrangler/e2e.env
 import { execFileSync } from 'node:child_process';
 import { createHmac, randomBytes } from 'node:crypto';
 import { appendFileSync, existsSync, writeFileSync } from 'node:fs';
@@ -49,8 +49,8 @@ for (const { key } of await db.select({ key: cafeMedia.r2Key }).from(cafeMedia))
 
 // Trois membres : plus de 30 passages (journal en plusieurs tranches), un seul, aucun.
 const open = await db.select({ id: cafes.id }).from(cafes).where(eq(cafes.status, 'published')).orderBy(cafes.slug);
-for (const [id, name, count] of [['e2e-un', 'PASSPORT_COOKIE', 36], ['e2e-deux', 'REVEAL_COOKIE', 1], ['e2e-trois', 'YEAR_EMPTY_COOKIE', 0]] as const) {
-  await db.insert(user).values({ id, name: '', handle: `membre-${count}`, email: `${id}@example.test`, emailVerified: true, createdAt: now, updatedAt: now });
+for (const [id, name, count] of [['e2e-un', 'PASSPORT_COOKIE', 36], ['e2e-deux', 'REVEAL_COOKIE', 1], ['e2e-trois', 'YEAR_EMPTY_COOKIE', 0], ['e2e-chef', 'ADMIN_COOKIE', 0]] as const) {
+  await db.insert(user).values({ id, name: '', handle: id === 'e2e-chef' ? 'redaction' : `membre-${count}`, role: id === 'e2e-chef' ? 'admin' : 'user', email: `${id}@example.test`, emailVerified: true, createdAt: now, updatedAt: now });
   for (let i = 0; i < count; i++) await db.insert(visits).values({ id: `${id}${i}`.replaceAll('-', ''), userId: id, cafeId: open[i % 12].id, visitedOn: day(i * 2 + 1), confirmation: 'declared', createdAt: now });
   const token = randomBytes(24).toString('hex');
   await db.insert(session).values({ id: `${id}-s`, token, userId: id, expiresAt: new Date(+now + 864e5), createdAt: now, updatedAt: now });

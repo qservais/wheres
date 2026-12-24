@@ -1,0 +1,29 @@
+---
+// Coque de l'espace de gestion : retour, titre, onglets des modules, message de la dernière action. Chaque page appelle requireAdmin elle-même.
+import { env } from 'cloudflare:workers';
+import Base from './Base.astro';
+import Icon from '../components/Icon.astro';
+import { getDb } from '../db/client';
+import { MODULES } from '../domain/gestion';
+import { GESTION, type Flash } from '../lib/gestion';
+import '../styles/account.css';
+import '../styles/gestion.css';
+
+interface Props { title: string; current: string; flash?: Flash | null; back?: { href: string; label: string } }
+const { title, current, flash, back } = Astro.props;
+Astro.response.headers.set('cache-control', 'private, no-store');
+const db = getDb(env);
+const tabs = [...await Promise.all(MODULES.map(async (m) => ({ ...m, href: `${GESTION}${m.id}/`, n: await m.waiting(db) }))), { id: 'historique', label: 'Historique', icon: 'clock' as const, href: `${GESTION}historique/`, n: 0 }];
+---
+<Base lang="fr" title={title} description="Espace de gestion." canonical={new URL(GESTION, Astro.site).href} noindex>
+  <div class="acct wrap gst">
+    <header class="gst-top">
+      <a class="back" href={back?.href ?? '/fr/profil/'}><Icon name="arrow-left" size={20} />{back?.label ?? 'Moi'}</a>
+      <nav aria-label="Gestion">
+        {tabs.map((m) => <a class="gst-tab" href={m.href} aria-current={m.id === current ? 'page' : undefined}><Icon name={m.icon} size={16} />{m.label}{m.n > 0 && <span class="n">{m.n}</span>}</a>)}
+      </nav>
+    </header>
+    {flash && <p class:list={['msg', flash.ok ? 'ok' : 'err']} role={flash.ok ? 'status' : 'alert'}><Icon name={flash.ok ? 'check-circle' : 'close'} size={20} />{flash.text}</p>}
+    <slot />
+  </div>
+</Base>

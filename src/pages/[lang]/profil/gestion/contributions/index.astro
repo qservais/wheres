@@ -1,0 +1,65 @@
+---
+// Propositions des Éclaireurs : la file, filtrable. Les signalements qui disent la même chose tiennent en une ligne.
+import { env } from 'cloudflare:workers';
+import Gestion from '../../../../../layouts/Gestion.astro';
+import Icon from '../../../../../components/Icon.astro';
+import { requireAdmin } from '../../../../../auth/guards';
+import { getDb } from '../../../../../db/client';
+import { CONTRIBUTION_KIND, CONTRIBUTION_STATUS } from '../../../../../db/schema';
+import { REMIND_AFTER_MS } from '../../../../../domain/contribution-mails';
+import { contributionPlaces, listContributions, toReopen } from '../../../../../domain/contribution-review';
+import { todayInBrussels } from '../../../../../domain/secret-stickers';
+import { CONTRIBUTIONS_PATH, frDates, when } from '../../../../../lib/gestion';
+import { KIND_ICON, says } from '../../../../../lib/gestion-contributions';
+import { t } from '../../../../../lib/i18n';
+
+if (Astro.params.lang !== 'fr') return new Response(null, { status: 404 });
+requireAdmin(Astro);
+const db = getDb(env), q = Astro.url.searchParams, MAX = 100;
+const pick = <T extends string>(k: string, from: readonly T[]) => from.find((v) => v === q.get(k));
+const places = await contributionPlaces(db);
+const cities = [...new Set(places.map((p) => p.city))].sort((a, b) => a.localeCompare(b, 'fr'));
+const f = { status: pick('statut', [...CONTRIBUTION_STATUS, 'all'] as const), kind: pick('type', CONTRIBUTION_KIND), city: pick('ville', cities), cafe: pick('cafe', places.map((p) => p.slug)) };
+const [rows, reopen] = await Promise.all([listContributions(db, { ...f, limit: f.status ? MAX : undefined }), toReopen(db, todayInBrussels())]);
+// Un groupe par signalement identique : le plus ancien le représente, les autres sont sur son écran.
+const inGroup = new Set<string>();
+const list = rows.filter((r) => { if (inGroup.has(r.id)) return false; r.semblables.forEach((id) => inGroup.add(id)); return true; });
+const filtered = Object.values(f).some(Boolean);
+const late = (iso: string) => Date.now() - +new Date(iso) >= REMIND_AFTER_MS;
+---
+<Gestion title="Propositions" current="contributions">
+  <h1>Propositions</h1>
+  {reopen.map((r) => <p class="msg"><Icon name="calendar" size={20} /><span>{r.cafe} : la fermeture devait finir le {frDates(r.fin)}. S’il a rouvert, demande à Claude de changer son statut.</span></p>)}
+  <form class="gst-filters" method="get" action={CONTRIBUTIONS_PATH} data-gst-filters>
+    <label>Statut<select name="statut"><option value="">À traiter</option><option value="all" selected={f.status === 'all'}>Tous</option>{CONTRIBUTION_STATUS.map((s) => <option value={s} selected={f.status === s}>{t('fr', `contrib.status.${s}`)}</option>)}</select></label>
+    <label>Type<select name="type"><option value="">Tous</option>{CONTRIBUTION_KIND.map((k) => <option value={k} selected={f.kind === k}>{t('fr', `contrib.kind.${k}`)}</option>)}</select></label>
+    <label>Ville<select name="ville"><option value="">Toutes</option>{cities.map((c) => <option value={c} selected={f.city === c}>{c}</option>)}</select></label>
+    <label>Café<select name="cafe"><option value="">Tous</option>{places.map((p) => <option value={p.slug} selected={f.cafe === p.slug}>{p.name}</option>)}</select></label>
+    <button class="btn" type="submit" data-gst-apply>Filtrer</button>
+  </form>
+  <p class="gst-count" role="status">{rows.length} proposition{rows.length > 1 ? 's' : ''}{rows.length === MAX && ', les plus récentes'}{filtered && <> · <a href={CONTRIBUTIONS_PATH}>Effacer les filtres</a></>}</p>
+  {list.length ? (
+    <ul class="gst-list" role="list">
+      {list.map((r) => (
+        <li><a href={`${CONTRIBUTIONS_PATH}${r.id}/`}>
+          <Icon name={KIND_ICON[r.type]} size={24} />
+          <span class="what"><strong>{r.nom ?? 'Nouveau café'}</strong><small>{t('fr', `contrib.kind.${r.type}`)}{r.ville && ` · ${r.ville}`}</small></span>
+          <span class="says">{says(r.type, r.propose || r.mot || '')}</span>
+          <span class="meta">
+            {r.semblables.length > 0 && <span class="tag on">{r.semblables.length + 1} signalements</span>}
+            {r.contradictoires.length > 0 && <span class="tag">Avis contraires</span>}
+            {(r.photo || rows.some((o) => o.photo && r.semblables.includes(o.id))) && <span class="tag"><Icon name="camera" size={16} />Photo</span>}
+            {f.status && <span class="tag">{t('fr', `contrib.status.${r.statut}`)}</span>}
+            <time datetime={r.recu} class:list={{ late: ['pending', 'review'].includes(r.statut) && late(r.recu) }}>{when(new Date(r.recu))}</time>
+          </span>
+        </a></li>
+      ))}
+    </ul>
+  ) : (
+    <div class="empty"><img src="/brand/mascots/16-approved.svg" alt="" width="112" height="112" /><p>{filtered ? 'Rien avec ces filtres.' : 'Rien en attente. Va boire un café.'}</p></div>
+  )}
+</Gestion>
+<script>
+  // Un choix suffit ; sans JavaScript, le bouton reste.
+  document.addEventListener('change', (e) => (e.target as Element).closest<HTMLFormElement>('[data-gst-filters]')?.requestSubmit());
+</script>

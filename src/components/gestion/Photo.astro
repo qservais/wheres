@@ -1,0 +1,12 @@
+---
+// Photo privée d'une proposition : vignette, puis plein écran (popover : Échap et le retour du focus sont natifs). Un appui dedans l'agrandit.
+import Icon from '../Icon.astro';
+interface Props { id: string; label: string }
+const { id, label } = Astro.props;
+const src = `/api/gestion/photo/${id}/`, box = `photo-${id}`;
+---
+<button type="button" class="gst-thumb" popovertarget={box} aria-label={`${label}, en plein écran`}><img src={src} alt="" loading="lazy" decoding="async" /></button>
+<div id={box} popover class="gst-full" role="dialog" aria-label={label}>
+  <button type="button" class="x" popovertarget={box} popovertargetaction="hide" aria-label="Fermer"><Icon name="close" size={24} /></button>
+  <label><input type="checkbox" class="visually-hidden" aria-label="Agrandir" /><img src={src} alt={label} loading="lazy" decoding="async" /></label>
+</div>

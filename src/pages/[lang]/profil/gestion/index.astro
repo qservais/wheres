@@ -1,0 +1,10 @@
+---
+// Entrée de l'espace de gestion. Un seul module aujourd'hui : on y va directement ; au deuxième, cette page devient l'accueil.
+import { requireAdmin } from '../../../../auth/guards';
+import { MODULES } from '../../../../domain/gestion';
+import { GESTION } from '../../../../lib/gestion';
+
+if (Astro.params.lang !== 'fr') return new Response(null, { status: 404 });
+requireAdmin(Astro);
+return Astro.redirect(`${GESTION}${MODULES[0].id}/`, 303);
+---

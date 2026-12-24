@@ -1,16 +1,17 @@
-// Revue des propositions des Éclaireurs (testée en intégration ; commande : contributions.ts ; mode d'emploi : docs/eclaireurs.md).
+// Revue des propositions des Éclaireurs (commande : scripts/ops/contributions.ts ; écran : /gestion/contributions/ ; mode d'emploi : docs/eclaireurs.md).
 // Une décision prépare d'abord son plan (avant, après, alertes), sans rien écrire. Appliquée, elle tient en une transaction : la fiche, le statut
 // et le journal ensemble, seulement si la fiche vaut toujours ce que le membre a vu.
-import { and, asc, count, desc, eq, inArray, max, ne, sql, type SQL } from 'drizzle-orm';
+import { and, asc, count, desc, eq, inArray, lt, max, ne, sql, type SQL } from 'drizzle-orm';
 import type { BatchItem } from 'drizzle-orm/batch';
-import type { Db } from '../../src/db/client';
-import { auditLog, cafeMedia, cafes, cities, contributionPrompts, contributions, fieldSources, openingExceptions, openingHours, user } from '../../src/db/schema';
-import { ulid } from '../../src/lib/id';
-import { BADGE_RULES } from '../../src/domain/badges';
-import { logAudit, OPS_ACTOR } from '../../src/domain/audit';
-import { isClaimed } from '../../src/domain/claims';
-import { ATTRIBUTES, awardEclaireurs, contributionMetrics, type Contribution, type ContributionStatus, ECLAIREUR_STICKERS, OPEN_STATUS, type Payload, payloadOf, probe, readPayload, readProbe, similarCafes } from '../../src/domain/contributions';
-import { OpsError, removeMedia, resolveCafe, statusWrites } from './ops';
+import type { Db } from '../db/client';
+import { auditLog, cafeMedia, cafes, cities, contributionPrompts, contributions, countries, fieldSources, openingExceptions, openingHours, user } from '../db/schema';
+import { ulid } from '../lib/id';
+import { BADGE_RULES } from './badges';
+import { logAudit, OPS_ACTOR } from './audit';
+import { isClaimed } from './claims';
+import { todayInBrussels } from './secret-stickers';
+import { ATTRIBUTES, awardEclaireurs, contributionMetrics, type Contribution, type ContributionStatus, ECLAIREUR_STICKERS, OPEN_STATUS, type Payload, payloadOf, probe, readPayload, readProbe, similarCafes } from './contributions';
+import { OpsError, removeMedia, resolveCafe, statusWrites } from './cafe-ops';
 
 type Write = BatchItem<'sqlite'>;
 /** Ajoute ou retire une seule valeur d'une liste de la fiche, sans relire ni réécrire les autres. */
@@ -76,16 +77,18 @@ export function proposed(p: Payload & { text?: string }): string {
 // ── Lecture ──────────────────────────────────────────────────────────────────
 
 /** File de revue, la plus ancienne d'abord, avec les propositions semblables ou contradictoires encore ouvertes. Aucun e-mail : `membre` est un identifiant. */
-export async function listContributions(db: Db, f: { status?: string; kind?: string; cafe?: string } = {}) {
+export async function listContributions(db: Db, f: { status?: string; kind?: string; cafe?: string; city?: string; limit?: number } = {}) {
   const cafe = f.cafe ? await resolveCafe(db, f.cafe) : null;
-  const rows = await db.select({ c: contributions, cafe: cafes.slug, cafeName: cafes.name }).from(contributions).leftJoin(cafes, eq(cafes.id, contributions.cafeId)).where(and(
+  const rows = await db.select({ c: contributions, cafe: cafes.slug, cafeName: cafes.name, city: cities.nameFr }).from(contributions).leftJoin(cafes, eq(cafes.id, contributions.cafeId)).leftJoin(cities, eq(cities.id, cafes.cityId)).where(and(
     f.status === 'all' ? undefined : f.status ? eq(contributions.status, f.status as ContributionStatus) : inArray(contributions.status, [...OPEN_STATUS]),
     f.kind ? eq(contributions.kind, f.kind as Contribution['kind']) : undefined, cafe ? eq(contributions.cafeId, cafe.id) : undefined,
-  )).orderBy(asc(contributions.createdAt));
+    // Un nouveau café n'a pas encore de fiche : sa ville est celle que le membre a écrite.
+    f.city ? sql`lower(coalesce(${cities.nameFr}, json_extract(${contributions.payload}, '$.city'))) = lower(${f.city})` : undefined,
+  )).orderBy(f.limit ? desc(contributions.createdAt) : asc(contributions.createdAt)).limit(f.limit ?? -1);
   const open = rows.filter((r) => isOpen(r.c.status)).map((r) => r.c);
   const others = (c: Contribution, rel: 'same' | 'conflict') => open.filter((o) => o.id !== c.id && relation(c, o) === rel).map((o) => o.id);
-  return rows.map(({ c, cafe, cafeName }) => ({
-    id: c.id, recu: c.createdAt.toISOString(), statut: c.status, type: c.kind, cafe, nom: cafeName, membre: c.userId, propose: proposed(payloadOf(c)), mot: payloadOf(c).text ?? null,
+  return rows.map(({ c, cafe, cafeName, city }) => ({
+    id: c.id, recu: c.createdAt.toISOString(), statut: c.status, type: c.kind, cafe, nom: cafeName, ville: city, membre: c.userId, propose: proposed(payloadOf(c)), mot: payloadOf(c).text ?? null,
     avant: readable(payloadOf(c), c.before), photo: !!c.photoKey, semblables: isOpen(c.status) ? others(c, 'same') : [], contradictoires: isOpen(c.status) ? others(c, 'conflict') : [],
   }));
 }
@@ -124,13 +127,13 @@ export async function showContribution(db: Db, id: string) {
 // ── Décisions ────────────────────────────────────────────────────────────────
 
 /** Ligne de journal qui sert de verrou : si `ok` est faux au moment d'écrire, `action` vaut NULL, la colonne le refuse et toute la transaction s'annule. */
-const lock = (db: Db, ok: SQL, action: string, id: string, payload: unknown, now: Date) => db.insert(auditLog).select(sql`SELECT ${crypto.randomUUID()}, ${OPS_ACTOR}, CASE WHEN ${ok} THEN ${action} END, 'contribution', ${id}, ${JSON.stringify(payload)}, ${+now}`);
+const lock = (db: Db, actor: string, ok: SQL, action: string, id: string, payload: unknown, now: Date) => db.insert(auditLog).select(sql`SELECT ${crypto.randomUUID()}, ${actor}, CASE WHEN ${ok} THEN ${action} END, 'contribution', ${id}, ${JSON.stringify(payload)}, ${+now}`);
 const statusIs = (id: string, list: readonly string[]) => sql`(SELECT status FROM contributions WHERE id = ${id}) IN (${sql.join(list.map((s) => sql`${s}`), sql`, `)})`;
 
 async function commit(db: Db, writes: Write[]) {
   try { await db.batch(writes as [Write, ...Write[]]); } catch (e) {
     const text = `${e instanceof Error ? `${e.message} ${(e.cause as Error | undefined)?.message ?? ''}` : e}`;
-    if (/NOT NULL constraint failed: audit_log\.action/.test(text)) throw new OpsError('La fiche ou la proposition a changé pendant la décision. Rien n’a été écrit : relance « show ».');
+    if (/NOT NULL constraint failed: audit_log\.action/.test(text)) throw new OpsError('La fiche ou la proposition a changé pendant la décision. Rien n’a été écrit : relance « show ».', 'La fiche ou la proposition a changé pendant la décision. Rien n’a été écrit : relis, puis décide.');
     throw e;
   }
 }
@@ -138,6 +141,8 @@ async function commit(db: Db, writes: Write[]) {
 export interface AcceptOptions {
   /** Valeur corrigée (JSON, même forme que `payload`) : c'est elle qui est publiée. */
   value?: string;
+  /** La même chose depuis l'espace de gestion : les champs du formulaire d'un membre. */
+  form?: FormData;
   /** Ce qui a permis de vérifier : une adresse web, ou quelques mots. Obligatoire. */
   source?: string;
   /** Nouveau café : la fiche déjà publiée. */
@@ -166,21 +171,29 @@ function corrected(c: Contribution, value: string): Payload {
   if (!merged.closed) { put('ex-o1', merged.opens); put('ex-c1', merged.closes); }
   put('du', merged.from); put('au', merged.to); put('adresse', merged.address); put('cp', merged.postalCode); put('demenage', merged.moved ? 'oui' : 'non');
   put('attribut', merged.attribute); put('valeur', merged.value); put('texte', merged.text ?? 'corrigé par la rédaction');
-  put('nom', merged.name); put('ville', merged.city); put('lien', merged.link); put('credit', merged.credit); put('usage', merged.use);
-  for (const k of ['droits', 'publication', 'personnes']) put(k, 'oui');
+  put('nom', merged.name); put('ville', merged.city); put('lien', merged.link); put('credit', merged.credit);
   if (c.kind === 'photo' && merged.use !== c.payload.use) throw new OpsError('L’usage d’une photo ne se change pas : le membre n’a pas donné ces accords.');
-  try { const { text: _, ...p } = readPayload(c.kind, f, '2000-01-01'); return p as Payload; } catch (e) { throw new OpsError(`--valeur refusée (${(e as Error).message})`); }
+  return readCorrection(c, f);
+}
+
+function readCorrection(c: Contribution, f: FormData): Payload {
+  // Le membre a donné son accord pour cet usage de sa photo, pas pour un autre : il ne se corrige pas.
+  if (c.kind === 'photo') for (const [k, v] of [['usage', String(c.payload.use)], ['droits', 'oui'], ['publication', 'oui'], ['personnes', 'oui']]) f.set(k, v);
+  if (!f.get('texte')) f.set('texte', 'corrigé par la rédaction');
+  // Une date passée depuis l'envoi reste corrigeable.
+  const today = todayInBrussels(), from = c.kind === 'exception' && String(c.payload.date) < today ? String(c.payload.date) : today;
+  try { const { text: _, ...p } = readPayload(c.kind, f, from); return p as Payload; } catch (e) { throw new OpsError(`--valeur refusée (${(e as Error).message})`, 'La correction est incomplète : vérifie les champs.'); }
 }
 
 /** Plan d'acceptation : ce qui changera, sans rien écrire. `apply` l'exécute. */
-export async function acceptContribution(db: Db, bucket: R2Bucket, id: string, o: AcceptOptions, apply: boolean, now = new Date()) {
+export async function acceptContribution(db: Db, bucket: R2Bucket, id: string, o: AcceptOptions, apply: boolean, now = new Date(), actor = OPS_ACTOR) {
   const c = await find(db, id);
   mustBeOpen(c);
-  const asked = payloadOf(c), p = o.value ? corrected(c, o.value) : asked;
+  const asked = payloadOf(c), p = o.form ? readCorrection(c, o.form) : o.value ? corrected(c, o.value) : asked;
   const source = o.source?.trim();
-  if (!source) throw new OpsError('--source est requis : une adresse web, ou comment tu as vérifié.');
+  if (!source) throw new OpsError('--source est requis : une adresse web, ou comment tu as vérifié.', 'Dis comment tu as vérifié : une adresse web, ou quelques mots.');
   if (c.kind !== 'new_place' && !c.cafeId) throw new OpsError('Le café n’existe plus dans la base.');
-  const cafe = c.kind === 'new_place' ? await resolveCafe(db, o.cafe ?? (() => { throw new OpsError('--cafe est requis : publie d’abord la fiche, puis donne son slug.'); })()) : await resolveCafe(db, c.cafeId!);
+  const cafe = c.kind === 'new_place' ? await resolveCafe(db, o.cafe ?? (() => { throw new OpsError('--cafe est requis : publie d’abord la fiche, puis donne son slug.', 'Nouveau café : la fiche se crée d’abord. Demande à Claude de l’ajouter au guide.'); })()) : await resolveCafe(db, c.cafeId!);
   if (c.kind === 'new_place' && cafe.status !== 'published') throw new OpsError(`« ${cafe.name} » n’est pas encore publié (${cafe.status}).`);
   if (c.kind === 'new_place') {
     const taken = await db.select({ id: contributions.id }).from(contributions).where(and(eq(contributions.kind, 'new_place'), eq(contributions.cafeId, cafe.id), eq(contributions.status, 'accepted'))).get();
@@ -188,11 +201,11 @@ export async function acceptContribution(db: Db, bucket: R2Bucket, id: string, o
   }
   const alerts: string[] = [];
   const claimed = c.kind !== 'new_place' && c.kind !== 'photo' && await isClaimed(db, cafe.id);
-  if (claimed && !o.managerOk) throw new OpsError(`« ${cafe.name} » est tenu par son gérant : vois avec lui, puis relance avec --gerant-prevenu.`);
+  if (claimed && !o.managerOk) throw new OpsError(`« ${cafe.name} » est tenu par son gérant : vois avec lui, puis relance avec --gerant-prevenu.`, `« ${cafe.name} » est tenu par son gérant : vois avec lui, puis coche la case.`);
 
   // La correction peut viser d'autres jours que la demande : la comparaison porte alors sur ce que l'on publie.
   const current = await readProbe(db, p, cafe.id);
-  if (await readProbe(db, asked, c.cafeId) !== c.before) throw new OpsError('La fiche a changé depuis l’envoi. Lance « review » pour repartir de la valeur actuelle, puis décide.');
+  if (await readProbe(db, asked, c.cafeId) !== c.before) throw new OpsError('La fiche a changé depuis l’envoi. Lance « review » pour repartir de la valeur actuelle, puis décide.', 'La fiche a changé depuis l’envoi. Repars de la valeur actuelle, puis décide.');
 
   const writes: Write[] = [];
   const url = URL.canParse(source) && source.startsWith('http') ? source : `https://wheres.coffee/fr/methode/`;
@@ -203,10 +216,10 @@ export async function acceptContribution(db: Db, bucket: R2Bucket, id: string, o
   switch (p.kind) {
     case 'hours': {
       const known = Object.entries(p.days).filter((e): e is [string, { opens: string; closes: string }[]] => e[1] !== null);
-      if (known.length !== Object.keys(p.days).length) throw new OpsError('Un jour est signalé faux sans la bonne valeur : donne-la avec --valeur.');
+      if (known.length !== Object.keys(p.days).length) throw new OpsError('Un jour est signalé faux sans la bonne valeur : donne-la avec --valeur.', 'Un jour est signalé faux sans la bonne valeur : corrige-le.');
       const others = await db.select({ d: openingHours.weekday }).from(openingHours).where(eq(openingHours.cafeId, cafe.id));
       // Sans aucun horaire, la fiche n'affiche rien ; avec un seul jour, elle dirait « Fermé » les six autres.
-      if (!others.length && known.length < 7) throw new OpsError('La fiche n’a aucun horaire : complète les sept jours avec --valeur, sinon les autres s’afficheraient « Fermé ».');
+      if (!others.length && known.length < 7) throw new OpsError('La fiche n’a aucun horaire : complète les sept jours avec --valeur, sinon les autres s’afficheraient « Fermé ».', 'La fiche n’a aucun horaire : complète les sept jours, sinon les autres s’afficheraient « Fermé ».');
       for (const [d, slots] of known) {
         writes.push(db.delete(openingHours).where(and(eq(openingHours.cafeId, cafe.id), eq(openingHours.weekday, +d))));
         for (const s of slots) writes.push(db.insert(openingHours).values({ cafeId: cafe.id, weekday: +d, ...s, source: url, verifiedAt: now }));
@@ -215,12 +228,12 @@ export async function acceptContribution(db: Db, bucket: R2Bucket, id: string, o
     }
     case 'exception':
       writes.push(db.delete(openingExceptions).where(and(eq(openingExceptions.cafeId, cafe.id), eq(openingExceptions.date, p.date))),
-        db.insert(openingExceptions).values({ id: c.id, cafeId: cafe.id, date: p.date, closed: p.closed, opens: p.opens, closes: p.closes, note: null, source: url, createdBy: OPS_ACTOR, status: 'approved' }));
+        db.insert(openingExceptions).values({ id: c.id, cafeId: cafe.id, date: p.date, closed: p.closed, opens: p.opens, closes: p.closes, note: null, source: url, createdBy: actor, status: 'approved' }));
       break;
     case 'closure': {
       const status = ({ temporary: 'temp_closed', permanent: 'closed', reopened: 'published' } as const)[p.state];
       if (p.from && p.from > now.toISOString().slice(0, 10)) throw new OpsError(`La fermeture commence le ${p.from} : accepte-la ce jour-là.`);
-      if (cafe.status === status) throw new OpsError(`La fiche est déjà « ${status} » : utilise « duplicate » ou « refuse ».`);
+      if (cafe.status === status) throw new OpsError(`La fiche est déjà « ${status} » : utilise « duplicate » ou « refuse ».`, 'La fiche porte déjà ce statut : refuse, ou regroupe avec la proposition gardée.');
       writes.push(...statusWrites(db, cafe, status, now).writes as unknown as Write[]);
       if (p.state === 'permanent') alerts.push('Fermeture définitive : il faut une preuve officielle ou deux sources. Les bons et les visites ne bougent pas : vois les bons en cours avec list-offers.');
       if (p.state === 'temporary') alerts.push(p.to ? `À rouvrir après le ${p.to} : « list » te le rappellera.` : 'Sans date de fin : pense à la réouverture (set-status).');
@@ -229,14 +242,14 @@ export async function acceptContribution(db: Db, bucket: R2Bucket, id: string, o
     case 'address': {
       const at = o.lat && o.lon ? { lat: Number(o.lat), lon: Number(o.lon) } : null;
       if (at && !(Math.abs(at.lat) <= 90 && Math.abs(at.lon) <= 180)) throw new OpsError('--lat et --lon : coordonnées invalides');
-      if (p.moved && !at) throw new OpsError('Déménagement : donne la nouvelle position avec --lat et --lon (les tampons se confirment sur place).');
+      if (p.moved && !at) throw new OpsError('Déménagement : donne la nouvelle position avec --lat et --lon (les tampons se confirment sur place).', 'Déménagement : il faut la nouvelle position sur la carte. Demande à Claude de replacer la fiche.');
       if (p.moved) alerts.push('Déménagement : vérifie que c’est bien le même café. Si c’est une autre adresse du même nom, crée une fiche.');
       else if (!at) alerts.push('Position inchangée sur la carte. Ajoute --lat et --lon si le point était faux lui aussi.');
       writes.push(db.update(cafes).set({ address: p.address, postalCode: p.postalCode ?? cafe.postalCode, ...(at ? { ...at, coordsSource: url } : {}), updatedAt: now }).where(eq(cafes.id, cafe.id)));
       break;
     }
     case 'attribute': {
-      if (p.value === 'unknown') throw new OpsError('Le membre ne sait pas : vérifie, puis donne la réponse avec --valeur \'{"value":"yes"}\' ou "no".');
+      if (p.value === 'unknown') throw new OpsError('Le membre ne sait pas : vérifie, puis donne la réponse avec --valeur \'{"value":"yes"}\' ou "no".', 'Le membre ne sait pas : vérifie, puis corrige la réponse.');
       if (current !== p.value) writes.push(toggle(db, cafe.id, p.attribute, p.value === 'yes', now));
       writes.push(sourced(ATTRIBUTES[p.attribute].value));
       break;
@@ -263,9 +276,9 @@ export async function acceptContribution(db: Db, bucket: R2Bucket, id: string, o
   const text = asked.text ? { text: asked.text } : {};
   try {
     await commit(db, [
-      lock(db, sql`${statusIs(c.id, OPEN_STATUS)}${q ? sql` AND ${q} IS ${current}` : sql``}`, 'contribution.accepted', c.id, { cafeId: cafe.id, from: c.status, before: current, asked: c.payload, published: payload, source }, now),
+      lock(db, actor, sql`${statusIs(c.id, OPEN_STATUS)}${q ? sql` AND ${q} IS ${current}` : sql``}`, 'contribution.accepted', c.id, { cafeId: cafe.id, from: c.status, before: current, asked: c.payload, published: payload, source }, now),
       ...writes,
-      db.update(contributions).set({ status: 'accepted', cafeId: cafe.id, payload: { ...payload, ...text }, before: current, after: q ? sql`${q}` : null, source, mediaId: photo?.id ?? null, memberReason: o.reason?.trim() || null, decidedBy: OPS_ACTOR, decidedAt: now }).where(eq(contributions.id, c.id)),
+      db.update(contributions).set({ status: 'accepted', cafeId: cafe.id, payload: { ...payload, ...text }, before: current, after: q ? sql`${q}` : null, source, mediaId: photo?.id ?? null, memberReason: o.reason?.trim() || null, decidedBy: actor, decidedAt: now }).where(eq(contributions.id, c.id)),
     ]);
   } catch (e) { if (photo) await bucket.delete(photo.key); throw e; }
   // Après la transaction : rejouable sans risque. Une coupure ici se rattrape avec « reconcile ».
@@ -274,10 +287,10 @@ export async function acceptContribution(db: Db, bucket: R2Bucket, id: string, o
 }
 
 /** Refus ou doublon : la fiche ne bouge pas, rien n'est compté. `reason` est montrée au membre, `note` reste au journal. */
-export async function closeContribution(db: Db, id: string, status: 'refused' | 'duplicate', o: { reason?: string; note?: string; of?: string }, apply: boolean, now = new Date()) {
+export async function closeContribution(db: Db, id: string, status: 'refused' | 'duplicate', o: { reason?: string; note?: string; of?: string }, apply: boolean, now = new Date(), actor = OPS_ACTOR) {
   const c = await find(db, id);
   mustBeOpen(c);
-  if (status === 'refused' && !o.reason?.trim()) throw new OpsError('--raison est requis : le membre la lira.');
+  if (status === 'refused' && !o.reason?.trim()) throw new OpsError('--raison est requis : le membre la lira.', 'Écris la raison : le membre la lira.');
   let of: string | null = null;
   if (status === 'duplicate') {
     if (!o.of) throw new OpsError('--de est requis : la proposition gardée.');
@@ -289,27 +302,37 @@ export async function closeContribution(db: Db, id: string, status: 'refused' | 
   const out = { id: c.id, statut: status, montreAuMembre: o.reason?.trim() ?? null, doublonDe: of, applique: apply };
   if (!apply) return out;
   await commit(db, [
-    lock(db, statusIs(c.id, OPEN_STATUS), `contribution.${status}`, c.id, { cafeId: c.cafeId, from: c.status, note: o.note?.trim() || null, of }, now),
-    db.update(contributions).set({ status, memberReason: o.reason?.trim() || null, duplicateOf: of, decidedBy: OPS_ACTOR, decidedAt: now }).where(eq(contributions.id, c.id)),
+    lock(db, actor, statusIs(c.id, OPEN_STATUS), `contribution.${status}`, c.id, { cafeId: c.cafeId, from: c.status, note: o.note?.trim() || null, of }, now),
+    db.update(contributions).set({ status, memberReason: o.reason?.trim() || null, duplicateOf: of, decidedBy: actor, decidedAt: now }).where(eq(contributions.id, c.id)),
   ]);
   return out;
 }
 
 /** « À vérifier » : le membre le voit, et la proposition repart de la valeur actuelle de la fiche. */
-export async function reviewContribution(db: Db, id: string, apply: boolean, now = new Date()) {
+export async function reviewContribution(db: Db, id: string, apply: boolean, now = new Date(), actor = OPS_ACTOR) {
   const c = await find(db, id), p = payloadOf(c);
   mustBeOpen(c);
   const current = await readProbe(db, p, c.cafeId);
   const out = { id: c.id, statut: 'review', aLEnvoi: readable(p, c.before), maintenant: readable(p, current), propose: proposed(p), applique: apply };
   if (apply) await commit(db, [
-    lock(db, statusIs(c.id, OPEN_STATUS), 'contribution.review', c.id, { from: c.status, before: c.before, now: current }, now),
+    lock(db, actor, statusIs(c.id, OPEN_STATUS), 'contribution.review', c.id, { from: c.status, before: c.before, now: current }, now),
     db.update(contributions).set({ status: 'review', before: current }).where(eq(contributions.id, c.id)),
   ]);
   return out;
 }
 
+/** Reprend un refus ou un doublon posé par erreur : la proposition revient dans la file, face à la valeur actuelle de la fiche. */
+export async function reopenContribution(db: Db, id: string, now = new Date(), actor = OPS_ACTOR) {
+  const c = await find(db, id), p = payloadOf(c);
+  if (c.status !== 'refused' && c.status !== 'duplicate') throw new OpsError(`Seul un refus ou un doublon se reprend (${c.status}).`);
+  await commit(db, [
+    lock(db, actor, statusIs(c.id, [c.status]), 'contribution.reopened', c.id, { from: c.status, reason: c.memberReason, of: c.duplicateOf }, now),
+    db.update(contributions).set({ status: 'review', before: await readProbe(db, p, c.cafeId), memberReason: null, duplicateOf: null, decidedBy: null, decidedAt: null }).where(eq(contributions.id, c.id)),
+  ]);
+}
+
 /** Annule une acceptation : la fiche reprend sa valeur d'avant, sauf si quelqu'un l'a changée depuis. Les stickers acquis restent ; ceux qui ne tiennent plus sont signalés. */
-export async function undoContribution(db: Db, bucket: R2Bucket, id: string, o: { reason?: string }, apply: boolean, now = new Date()) {
+export async function undoContribution(db: Db, bucket: R2Bucket, id: string, o: { reason?: string }, apply: boolean, now = new Date(), actor = OPS_ACTOR) {
   const c = await find(db, id), p = payloadOf(c);
   if (c.status !== 'accepted') throw new OpsError(`Seule une proposition validée s’annule (${c.status}).`);
   const current = await readProbe(db, p, c.cafeId);
@@ -336,11 +359,11 @@ export async function undoContribution(db: Db, bucket: R2Bucket, id: string, o: 
   if (!apply) return out;
   const q = probe(p, cafeId);
   await commit(db, [
-    lock(db, sql`${statusIs(c.id, ['accepted'])}${q ? sql` AND ${q} IS ${c.after}` : sql``}`, 'contribution.cancelled', c.id, { cafeId, before: c.after, after: c.before, reason: o.reason?.trim() || null }, now),
+    lock(db, actor, sql`${statusIs(c.id, ['accepted'])}${q ? sql` AND ${q} IS ${c.after}` : sql``}`, 'contribution.cancelled', c.id, { cafeId, before: c.after, after: c.before, reason: o.reason?.trim() || null }, now),
     ...writes,
-    db.update(contributions).set({ status: 'cancelled', memberReason: o.reason?.trim() || null, decidedBy: OPS_ACTOR, decidedAt: now }).where(eq(contributions.id, c.id)),
+    db.update(contributions).set({ status: 'cancelled', memberReason: o.reason?.trim() || null, decidedBy: actor, decidedAt: now }).where(eq(contributions.id, c.id)),
   ]);
-  if (c.mediaId) await removeMedia(db, bucket, c.mediaId);
+  if (c.mediaId) await removeMedia(db, bucket, c.mediaId, actor);
   return { ...out, stickersARevoir: c.userId ? await unearned(db, c.userId) : [] };
 }
 
@@ -361,4 +384,64 @@ export async function reconcileStickers(db: Db, apply: boolean) {
     if (ajoutes?.length || aRevoir.length) out.push({ membre: id, ajoutes, aRevoir });
   }
   return { membres: users.length, ecarts: out, applique: apply };
+}
+
+// ── Espace de gestion ────────────────────────────────────────────────────────
+
+export const pendingContributions = (db: Db) => db.$count(contributions, inArray(contributions.status, [...OPEN_STATUS]));
+
+/** Avant et après, ligne par ligne : un jour par ligne pour des horaires. */
+export function compare(p: Payload & { text?: string }, before: string | null): { label: string | null; before: string; after: string }[] {
+  if (p.kind !== 'hours') return [{ label: null, before: readable(p, before), after: proposed(p) }];
+  return Object.entries(p.days).map(([d, slots]) => {
+    const one: Payload = { kind: 'hours', days: { [d]: slots } }, bare = (s: string) => s.slice(s.indexOf(' : ') + 3);
+    return { label: DAYS[+d], before: before === null ? readable(p, before) : bare(readable(one, before)), after: bare(proposed(one)) };
+  });
+}
+
+/** Tout ce que l'écran d'une proposition montre. Rien sur le membre, sauf combien de ses propositions ont été validées. */
+export async function contributionScreen(db: Db, bucket: R2Bucket, id: string) {
+  const c = await find(db, id), p = payloadOf(c), open = isOpen(c.status);
+  const [now, cafe, author, twins, history, near] = await Promise.all([
+    open ? readProbe(db, p, c.cafeId) : c.before,
+    c.cafeId ? db.select({ cafe: cafes, city: cities.nameFr, path: sql<string>`${countries.slug} || '/' || ${cities.slug} || '/' || ${cafes.slug} || '/'` }).from(cafes).innerJoin(cities, eq(cities.id, cafes.cityId)).innerJoin(countries, eq(countries.id, cities.countryId)).where(eq(cafes.id, c.cafeId)).get() : undefined,
+    c.userId ? contributionMetrics(db, c.userId) : null,
+    db.select().from(contributions).where(and(ne(contributions.id, c.id), inArray(contributions.status, [...OPEN_STATUS, 'accepted']), eq(contributions.kind, c.kind), c.cafeId ? eq(contributions.cafeId, c.cafeId) : sql`${contributions.cafeId} IS NULL`)).orderBy(desc(contributions.createdAt)).limit(30),
+    decisions(db, { id: c.id }),
+    p.kind === 'new_place' ? similarCafes(db, 'fr', p) : [],
+  ]);
+  const claimed = c.cafeId ? await isClaimed(db, c.cafeId) : false;
+  // Le plan de la validation, sans rien écrire : ce qui l'empêche, s'il y a quelque chose.
+  const blocked = open ? await acceptContribution(db, bucket, id, { source: '-', managerOk: true }, false).then(() => null, (e) => { if (e instanceof OpsError) return e.web; throw e; }) : null;
+  return {
+    c, p, open, claimed, cafe, near, blocked, history, stale: open && c.before !== now, rows: compare(p, now), accepted: author?.accepted ?? 0,
+    // Le même café et le même type suffisent pour regrouper : `same` dit seulement si le contenu est identique.
+    twins: twins.filter((o) => c.cafeId || relation(c, o) === 'same').map((o) => ({ id: o.id, open: isOpen(o.status), photo: !!o.photoKey, at: o.createdAt, text: payloadOf(o).text ?? null, says: proposed(payloadOf(o)), same: relation(c, o) === 'same' })),
+  };
+}
+
+/** Règle d'un coup des signalements du même café et du même type : doublons de la proposition validée, ou refusés avec elle. Rend ceux qui n'ont pas suivi. */
+export async function closeTwins(db: Db, id: string, ids: string[], status: 'refused' | 'duplicate', reason: string | undefined, actor: string): Promise<number> {
+  if (!ids.length) return 0;
+  const c = await find(db, id);
+  const rows = await db.select().from(contributions).where(and(inArray(contributions.id, ids.slice(0, 30)), ne(contributions.id, id), eq(contributions.kind, c.kind), inArray(contributions.status, [...OPEN_STATUS])));
+  // Un nouveau café validé porte sa fiche, son jumeau pas encore : le contenu tranche.
+  const mine = rows.filter((o) => (o.cafeId ? o.cafeId === c.cafeId : relation({ ...c, cafeId: null }, o) === 'same'));
+  let done = 0;
+  for (const o of mine) try { await closeContribution(db, o.id, status, { reason, of: id }, true, new Date(), actor); done += 1; } catch (e) { if (!(e instanceof OpsError)) throw e; }
+  return ids.length - done;
+}
+
+/** Villes et cafés qui ont au moins une proposition : les choix des filtres. */
+export const contributionPlaces = (db: Db) => db.selectDistinct({ slug: cafes.slug, name: cafes.name, city: cities.nameFr }).from(contributions).innerJoin(cafes, eq(cafes.id, contributions.cafeId)).innerJoin(cities, eq(cities.id, cafes.cityId)).orderBy(cafes.name);
+
+/** La plus ancienne encore ouverte, pour enchaîner. */
+export const nextContribution = (db: Db) => db.select({ id: contributions.id }).from(contributions).where(inArray(contributions.status, [...OPEN_STATUS])).orderBy(asc(contributions.createdAt)).limit(1).get();
+
+/** Décisions, la plus récente d'abord ; `before` : la suite de la page précédente. */
+export function decisions(db: Db, f: { id?: string; before?: Date; limit?: number } = {}) {
+  return db.select({ at: auditLog.createdAt, action: auditLog.action, actor: auditLog.actorId, id: contributions.id, kind: contributions.kind, payload: contributions.payload, cafe: cafes.name })
+    .from(auditLog).innerJoin(contributions, eq(contributions.id, auditLog.entityId)).leftJoin(cafes, eq(cafes.id, contributions.cafeId))
+    .where(and(eq(auditLog.entity, 'contribution'), f.id ? eq(auditLog.entityId, f.id) : undefined, f.before ? lt(auditLog.createdAt, f.before) : undefined))
+    .orderBy(desc(auditLog.createdAt)).limit(f.limit ?? 50);
 }
