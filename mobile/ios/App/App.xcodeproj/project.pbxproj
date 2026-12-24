@@ -40,7 +40,7 @@
 		C0FFEE0000000000000000F5 /* CoffeeTour.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0FFEE0000000000000000F1 /* CoffeeTour.swift */; };
 		C0FFEE0000000000000000F6 /* TourPlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0FFEE0000000000000000F2 /* TourPlugin.swift */; };
 		C0FFEE0000000000000000F7 /* TourActivity.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0FFEE0000000000000000F3 /* TourActivity.swift */; };
-		C0FFEE0000000000000000D2 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = C0FFEE0000000000000000D1 /* PrivacyInfo.xcprivacy */; };
+		C0FFEE0000000000000000F9 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = C0FFEE0000000000000000F8 /* PrivacyInfo.xcprivacy */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -109,7 +109,7 @@
 		C0FFEE0000000000000000F1 /* CoffeeTour.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "CoffeeTour.swift"; sourceTree = "<group>"; };
 		C0FFEE0000000000000000F2 /* TourPlugin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "TourPlugin.swift"; sourceTree = "<group>"; };
 		C0FFEE0000000000000000F3 /* TourActivity.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "TourActivity.swift"; sourceTree = "<group>"; };
-		C0FFEE0000000000000000D1 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; lastKnownFileType = text.xml; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
+		C0FFEE0000000000000000F8 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; lastKnownFileType = text.xml; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -183,7 +183,7 @@
 				C0FFEE0000000000000000F2 /* TourPlugin.swift */,
 				C0FFEE0000000000000000E2 /* LaunchIntro.swift */,
 				504EC30E1FED79650016851F /* Assets.xcassets */,
-				C0FFEE0000000000000000D1 /* PrivacyInfo.xcprivacy */,
+				C0FFEE0000000000000000F8 /* PrivacyInfo.xcprivacy */,
 				504EC3101FED79650016851F /* LaunchScreen.storyboard */,
 				504EC3131FED79650016851F /* Info.plist */,
 				2FAD9762203C412B000D30F8 /* config.xml */,
@@ -334,7 +334,7 @@
 				504EC3121FED79650016851F /* LaunchScreen.storyboard in Resources */,
 				50B271D11FEDC1A000F3C39B /* public in Resources */,
 				504EC30F1FED79650016851F /* Assets.xcassets in Resources */,
-				C0FFEE0000000000000000D2 /* PrivacyInfo.xcprivacy in Resources */,
+				C0FFEE0000000000000000F9 /* PrivacyInfo.xcprivacy in Resources */,
 				50379B232058CBB4000EE86E /* capacitor.config.json in Resources */,
 				2FAD9763203C412B000D30F8 /* config.xml in Resources */,
 			);
