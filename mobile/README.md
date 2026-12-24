@@ -34,7 +34,7 @@ Le workflow **App mobile** part tout seul à chaque push qui touche `mobile/` (s
 Il fait deux choses :
 
 - **Android** : un APK de test, toujours. Un fichier AAB signé pour Google Play si les secrets Android existent.
-- **iOS** : une compilation de vérification pour le simulateur, toujours. Un envoi vers TestFlight si les secrets Apple existent, et seulement depuis un lancement à la main ou la branche principale.
+- **iOS** : une compilation de vérification pour le simulateur, toujours. Un envoi vers TestFlight, seulement depuis `main`, et après l'accord de Quentin sur GitHub (**Actions**, le lancement, **Review deployments**).
 
 Le job iOS coûte dix fois plus de minutes que le job Android : inutile de le relancer sans raison.
 
@@ -80,6 +80,8 @@ Garde `upload.keystore` et son mot de passe en lieu sûr, **hors du dépôt** : 
 | `ASC_KEY_ID` | App Store Connect, **Users and Access**, **Integrations**, **App Store Connect API** : crée une clé d'équipe avec le rôle **Admin**. « Key ID » de cette clé. |
 | `ASC_ISSUER_ID` | Même page, « Issuer ID » en haut |
 | `ASC_KEY_P8` | Le fichier `.p8` de cette clé (téléchargeable une seule fois) : colle tout son contenu, lignes `BEGIN` et `END` comprises |
+
+Ces quatre valeurs vont dans l'espace protégé, pas dans les secrets du dépôt : **Settings**, **Environments**, **testflight**, **Add environment secret**, sous les noms `TESTFLIGHT_APPLE_TEAM_ID`, `TESTFLIGHT_ASC_KEY_ID`, `TESTFLIGHT_ASC_ISSUER_ID` et `TESTFLIGHT_ASC_KEY_P8`. Un envoi ne les lit que depuis `main` et après l'accord de Quentin. Les anciens secrets du dépôt restent en secours jusqu'au premier envoi réussi avec ceux-ci ; l'étape « Origine des clés » dit lesquels ont servi.
 
 Avant le premier envoi, crée la fiche de l'app dans App Store Connect avec l'identifiant `coffee.wheres.app`.
 
