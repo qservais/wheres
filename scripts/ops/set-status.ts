@@ -1,5 +1,5 @@
 import { run, required } from './_cli';
-import { setCafeStatus } from './ops';
+import { statusByCode } from './ops';
 
-run('set-status --env dev|prod --cafe <id|slug> --status draft|to_verify|published|temp_closed|closed', { cafe: { type: 'string' }, status: { type: 'string' } },
-  async ({ db, args }) => { const c = await setCafeStatus(db, required(args.cafe, 'cafe'), required(args.status, 'status') as never); return { id: c.id, slug: c.slug, status: c.status }; });
+run('set-status --env dev|prod --cafe <id|slug> --status draft|to_verify|published|temp_closed|closed [--code <code>]  (sans --code : simule)', { cafe: { type: 'string' }, status: { type: 'string' }, code: { type: 'string' } },
+  ({ db, args }) => statusByCode(db, required(args.cafe, 'cafe'), required(args.status, 'status') as never, { code: args.code as string | undefined, target: args.env as string }));

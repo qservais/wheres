@@ -75,6 +75,6 @@ Cas particuliers :
 
 - `answers` : réponses aux questions des tickets, comptées par café. Un signal, jamais une preuve.
 - `reconcile` : rejoue l'attribution des stickers (après une coupure). Rejouable sans risque.
-- Une fiche corrigée ainsi n'est plus écrasée par `data/liege` : mets aussi le fichier à jour, ou garde la base comme référence.
+- La base de production est la seule référence : ne mets pas `data/liege` à jour, ces fichiers ne servent plus qu'aux tests.
 - Les photos partent 90 jours après la décision. Elles passent par Cloudflare Images (`IMAGES`) : si le service refuse, la proposition part sans être perdue et le membre lit « réessaie ». Aucune photo n'est gardée non nettoyée.
 - Couper la fonction : `ECLAIREURS = false` dans `src/lib/features.ts`, puis déployer. Les données et les stickers acquis restent.

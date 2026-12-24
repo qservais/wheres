@@ -8,7 +8,7 @@ Mode d'emploi de `wc`, la commande unique de gestion. La base de production est 
 2. **Montrer** le résultat à Quentin, en français simple.
 3. **Appliquer.** Opération simple : `--apply`. Opération sensible : `confirmer <code>`, seulement après son oui, avec le code de la simulation et la même commande au complet.
 
-Le code ne vaut que pour cette opération, ces valeurs et l'état lu. Si la fiche a changé, il faut refaire la simulation. Il ne prouve pas que Quentin a dit oui : ne jamais le recopier sans ce oui.
+Le code ne vaut que pour cette opération, ces valeurs et l'état lu. Il dépend aussi de la base visée et des avertissements affichés. Si la fiche a changé, ou si un gérant l'a reprise, il faut refaire la simulation. Il ne prouve pas que Quentin a dit oui : ne jamais le recopier sans ce oui.
 
 Sans `--env prod`, tout se passe dans la base locale. En production, une commande d'écriture refuse de partir d'un dossier en retard sur `main`.
 
@@ -31,7 +31,13 @@ npx tsx scripts/wc.ts confirmer <code> cafe statut --cafe <slug> --statut temp_c
 
 Une fiche tenue par son gérant rend toute modification sensible. Le gérant doit être prévenu.
 
-Les autres gestes passent encore par `scripts/ops/` et y restent possibles en secours.
+Les autres gestes passent encore par `scripts/ops/`, en attendant leur lot : ils écrivent leur ligne d'historique juste après la modification, pas dans la même transaction, et ne s'annulent pas ici. `set-status` et `publish-cafe` y restent en secours, avec la même simulation et le même code (`--code`).
+
+## Mise en ligne d'une migration
+
+1. Sauvegarde privée hors du dépôt : `npx wrangler d1 export DB --remote --env production --output ~/.wheres-coffee/sauvegardes/<nom>.sql`. Elle contient des données de membres : la supprimer après 30 jours, en prévenant Quentin avant.
+2. Essai sur une copie locale, puis `node scripts/ops/empreinte.mjs <base> <référence>` avant et après.
+3. Migration, déploiement, puis, pour la 0020, rejouer sa dernière requête : l'ancien code a pu copier un texte de membre entre les deux. Même chose après un retour à une version précédente.
 
 ## Annuler
 
@@ -39,7 +45,7 @@ Les autres gestes passent encore par `scripts/ops/` et y restent possibles en se
 npx tsx scripts/wc.ts historique --cafe <slug> --env prod
 ```
 
-`annuler` remet l'état d'avant pour les seules données touchées. Si la fiche a changé depuis, il refuse et montre les deux versions. L'annulation est elle-même annulable.
+`annuler` remet l'état d'avant pour les seules données touchées. Si la fiche a changé depuis, il refuse et montre les deux versions. Il refuse aussi si une opération plus récente a touché la même donnée, même quand la valeur est revenue à l'identique. L'annulation est elle-même annulable.
 
 - Une ligne plus ancienne que le moteur ne garde pas l'état d'avant : elle ne s'annule pas ici.
 - Une contribution validée s'annule depuis la page Gestion ou avec `scripts/ops/contributions.ts undo`. Sa photo quitte la fiche tout de suite et peut revenir pendant 90 jours.

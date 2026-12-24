@@ -1,5 +1,5 @@
 import { run, required } from './_cli';
-import { publishCafe } from './ops';
+import { publishable, statusByCode } from './ops';
 
-run('publish-cafe --env dev|prod --cafe <id|slug> [--force]  (refuse un doublon probable sans --force)', { cafe: { type: 'string' }, force: { type: 'boolean' } },
-  async ({ db, args }) => { const c = await publishCafe(db, required(args.cafe, 'cafe'), { force: Boolean(args.force) }); return { id: c.id, slug: c.slug, status: c.status }; });
+run('publish-cafe --env dev|prod --cafe <id|slug> [--force] [--code <code>]  (sans --code : simule ; refuse un doublon probable sans --force)', { cafe: { type: 'string' }, force: { type: 'boolean' }, code: { type: 'string' } },
+  async ({ db, args }) => statusByCode(db, (await publishable(db, required(args.cafe, 'cafe'), Boolean(args.force))).slug, 'published', { code: args.code as string | undefined, target: args.env as string }));

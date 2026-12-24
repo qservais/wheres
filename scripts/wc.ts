@@ -21,6 +21,8 @@ function upToDate() {
   throw new OpsError('Le dossier était en retard : il vient d’être mis à jour. Rien n’a été écrit, relance la commande.');
 }
 
+// La demande d'accord de Claude Code reconnaît le début de la commande : « confirmer » doit donc être le premier mot.
+if (process.argv.includes('confirmer') && process.argv[2] !== 'confirmer') { console.error('✗ « confirmer » se place juste après wc.ts.'); process.exit(2); }
 const names = new Set(['cafe', ...OPERATIONS.flatMap((o) => o.options)]);
 run(USAGE, { apply: { type: 'boolean' }, limite: { type: 'string' }, ...Object.fromEntries([...names].map((n) => [n, { type: 'string' as const }])) }, async ({ db, args, positionals }) => {
   if (positionals[0] === 'historique') return history(db, { cafe: args.cafe as string | undefined, limit: Number(args.limite ?? 20) || 20 });
@@ -31,7 +33,7 @@ run(USAGE, { apply: { type: 'boolean' }, limite: { type: 'string' }, ...Object.f
   const given = Object.fromEntries([...names].filter((n) => args[n] !== undefined).map((n) => [n, args[n]])) as Args;
   const extra = Object.keys(given).filter((n) => !op.options.includes(n));
   if (extra.length) throw new OpsError(`Option sans effet ici : --${extra.join(', --')}\n${op.usage}`);
-  if (!confirm && !args.apply) return simulate(db, op, given);
+  if (!confirm && !args.apply) return simulate(db, op, given, args.env as string);
   if (args.env === 'prod') upToDate();
-  return execute(db, op, given, { channel: 'mac', code });
+  return execute(db, op, given, { channel: 'mac', code, target: args.env as string });
 });

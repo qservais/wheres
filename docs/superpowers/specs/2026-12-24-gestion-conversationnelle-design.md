@@ -271,9 +271,9 @@ Une PR par lot, utilisable seule.
 | Lot | Contenu | Redéploiement |
 |---|---|---|
 | **0. Socle** | moteur, simulation, code, historique, annulation, sauvegarde, bascule | une fois |
-| **1. Cafés et photos** | § 5.1 et 5.3, skills `wc-gerer` et `wc-photos` | une fois, pour le cadrage |
+| **1. Cafés et photos** | copie des données publiques vers la base locale (§ 10), § 5.1 et 5.3, skills `wc-gerer` et `wc-photos` | une fois, pour le cadrage |
 | **2. Fiches, contributions, offres** | § 5.2, 5.4 et 5.5, limites des quartiers, skill `wc-fiche` | une fois |
-| **3. Qualité et rapport** | § 6 et 7, skill `wc-qualite` | non |
+| **3. Qualité et rapport** | copie hebdomadaire des tables éditoriales (§ 4.5), § 6 et 7, skill `wc-qualite` | non |
 | **4. Villes, quartiers, progression** | § 5.6 à 5.8, skill `wc-progression` | une fois |
 
 Ensuite, les opérations courantes ne demandent plus de déploiement.

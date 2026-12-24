@@ -421,11 +421,12 @@ export async function purgeContributionPhotos(db: Db, bucket: R2Bucket, now = ne
     await db.update(contributions).set({ photoKey: null }).where(eq(contributions.id, c.id));
   }
   // Une photo publiée puis retirée de la fiche garde ses fichiers le temps de pouvoir revenir, pas plus.
-  const gone = await db.select({ id: contributions.id, key: cafeMedia.r2Key }).from(contributions).innerJoin(cafeMedia, eq(cafeMedia.id, contributions.mediaId))
+  const gone = await db.select({ id: contributions.id, mediaId: cafeMedia.id, key: cafeMedia.r2Key }).from(contributions).innerJoin(cafeMedia, eq(cafeMedia.id, contributions.mediaId))
     .where(and(ne(contributions.status, 'accepted'), eq(cafeMedia.status, 'removed'), lt(contributions.decidedAt, new Date(+now - PROOF_RETENTION_MS))));
   for (const g of gone) {
     await bucket.delete(mediaFiles(g.key));
-    await db.update(contributions).set({ mediaId: null }).where(eq(contributions.id, g.id));
+    // Le lien disparaît : le nom part avec lui, sinon la suppression du compte ne le retrouverait plus.
+    await db.batch([db.update(cafeMedia).set({ author: 'Un membre du guide' }).where(eq(cafeMedia.id, g.mediaId)), db.update(contributions).set({ mediaId: null }).where(eq(contributions.id, g.id))]);
   }
   const kept = new Set((await db.select({ key: contributions.photoKey }).from(contributions).where(isNotNull(contributions.photoKey))).map((r) => r.key));
   const orphans = (await listKeys(bucket, PHOTO_PREFIX)).filter((o) => !kept.has(o.key) && +now - +o.uploaded > 86_400_000).map((o) => o.key);

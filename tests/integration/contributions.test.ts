@@ -17,6 +17,9 @@ import { POST as postContribution } from '../../src/pages/api/contributions/inde
 import { timeText, toTime } from '../../src/lib/saisie';
 import { GET as getPhoto } from '../../src/pages/api/gestion/photo/[id]';
 import { POST as postDecision } from '../../src/pages/api/gestion/contributions';
+import { GET as getMedia } from '../../src/pages/media/[...key].webp';
+import { execute } from '../../src/domain/ops/engine';
+import { cafeStatut } from '../../src/domain/ops/cafes';
 import { apiCtx, NOW, seedUser, seedWorld } from '../helpers/fixtures';
 
 const JPEG = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 0, 0x10, 0x4a, 0x46, 0x49, 0x46, 0, 1, 1, 0, 0, 1]);
@@ -292,6 +295,43 @@ describe('photos et vie privée', () => {
     const get = async (id: string) => (await db.select().from(s.auditLog).where(eq(s.auditLog.id, id)).get())!.payload;
     expect(await get('v1')).toEqual({ cafeId: 'k1', before: 'no', asked: { kind: 'attribute', value: 'yes' }, published: { kind: 'photo' } });
     expect(await get('v2')).toEqual({ asked: { text: 'gardé' } });
+  });
+
+  it('annuler une validation ne défait ni une confirmation plus récente, ni un choix fait depuis', async () => {
+    const yes = { attribut: 'brunch', valeur: 'yes' }, at = (n: number) => new Date(Date.now() + n * 1000);
+    const a = await send('attribute', yes), b = await send('attribute', yes, { user: 'u2' });
+    await acceptContribution(db, env.MEDIA, a.id, SRC, true, at(1));
+    await reviewContribution(db, b.id, true);
+    await acceptContribution(db, env.MEDIA, b.id, SRC, true, at(2));
+    await expect(undoContribution(db, env.MEDIA, a.id, {}, true, at(3))).rejects.toThrow(/plus tard/);
+    expect((await cafe('k1')).tags).toContain('brunch');
+    expect(await db.select().from(s.fieldSources)).toHaveLength(1);
+    const shut = await send('closure', { etat: 'permanent', texte: 'Vitrine vide' }, { cafe: 'k2' });
+    await acceptContribution(db, env.MEDIA, shut.id, SRC, true, at(4));
+    for (const [i, statut] of ['published', 'closed'].entries()) await execute(db, cafeStatut, { cafe: 'k2', statut }, { channel: 'mac', confirmed: true }, at(5 + i));
+    await expect(undoContribution(db, env.MEDIA, shut.id, {}, true, at(8))).rejects.toThrow(/plus récente/);
+    expect((await cafe('k2')).status).toBe('closed');
+  });
+
+  it('deux clics sur « Valider » : une photo, et son fichier est là', async () => {
+    const { id } = await send('photo', { usage: 'gallery', droits: 'oui', publication: 'oui', personnes: 'oui', credit: 'Ana' }, { photo: photo() });
+    await Promise.allSettled([accept(id), accept(id)]);
+    const media = await db.select().from(s.cafeMedia);
+    expect([media.length, !!(await env.MEDIA.head(media[0].r2Key)), (await env.MEDIA.list({ prefix: 'cafes/' })).objects.length]).toEqual([1, true, 1]);
+  });
+
+  it('le nom du crédit part avec le compte, photo en ligne ou déjà effacée ; une photo masquée n’est plus servie', async () => {
+    const gallery = { usage: 'gallery', droits: 'oui', publication: 'oui', personnes: 'oui', credit: 'Ana' };
+    await accept((await send('photo', gallery, { photo: photo() })).id);
+    const old = (await send('photo', gallery, { photo: photo() })).id;
+    await accept(old);
+    const key = (await db.select().from(s.cafeMedia)).at(-1)!.r2Key, served = async () => (await getMedia({ params: { key: key.replace(/\.webp$/, '') }, locals: {} } as never)).status;
+    expect(await served()).toBe(200);
+    await undoContribution(db, env.MEDIA, old, {}, true);
+    expect(await served()).toBe(404);
+    await purgeContributionPhotos(db, env.MEDIA, new Date(Date.now() + 91 * 86_400_000));
+    await deleteAccount(db, env.MEDIA, 'u1');
+    expect(JSON.stringify([await db.select().from(s.cafeMedia), await db.select().from(s.auditLog), await db.select().from(s.contributions)])).not.toContain('Ana');
   });
 
   it('annuler rend l’origine de la position et les sources d’avant, puis la proposition se reprend', async () => {

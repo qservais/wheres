@@ -7,7 +7,7 @@ import { deleteAccount } from '../../src/domain/account';
 import { logAudit, OPS_ACTOR } from '../../src/domain/audit';
 import { LISTED_STATUS, PHOTO_WIDTHS, ogKey, variantKey } from '../../src/domain/cafes';
 import { findDuplicates, normalizeName, OpsError, removeMedia, resolveCafe } from '../../src/domain/cafe-ops';
-import { execute } from '../../src/domain/ops/engine';
+import { execute, simulate } from '../../src/domain/ops/engine';
 import { cafeStatut } from '../../src/domain/ops/cafes';
 import type { PlaceCandidate, PlaceProvider } from '../../src/providers/place-provider';
 
@@ -17,7 +17,11 @@ type CafeStatus = (typeof CAFE_STATUS)[number];
 type Role = (typeof USER_ROLE)[number];
 type Cafe = typeof cafes.$inferSelect;
 
-/** Accès de secours : même moteur et même historique que `wc cafe statut`, sans l'étape de confirmation. */
+/** Accès de secours en ligne de commande : sans code, simule ; avec le code de la simulation, applique. Mêmes règles que `wc cafe statut`. */
+export const statusByCode = (db: Db, cafe: string, statut: CafeStatus, o: { code?: string; target: string }) =>
+  o.code ? execute(db, cafeStatut, { cafe, statut }, { channel: 'mac', code: o.code, target: o.target }) : simulate(db, cafeStatut, { cafe, statut }, o.target);
+
+/** Pour préparer une base d'essai : pas de confirmation. Les commandes passent par `statusByCode`. */
 export async function setCafeStatus(db: Db, ref: string, status: CafeStatus): Promise<Cafe> {
   await execute(db, cafeStatut, { cafe: ref, statut: status }, { channel: 'mac', confirmed: true });
   return resolveCafe(db, ref);
@@ -60,10 +64,13 @@ export async function suppressPopular(db: Db, ref: string, suppress: boolean, re
 }
 
 export async function publishCafe(db: Db, ref: string, { force = false } = {}): Promise<Cafe> {
+  return setCafeStatus(db, (await publishable(db, ref, force)).id, 'published');
+}
+export async function publishable(db: Db, ref: string, force: boolean): Promise<Cafe> {
   const cafe = await resolveCafe(db, ref);
   const dups = await findDuplicates(db, cafe);
   if (dups.length && !force) throw new OpsError(`Doublon probable : ${dups.map((d) => `${d.slug} (${d.id})`).join(', ')}. Relancer avec --force si c'est voulu.`);
-  return setCafeStatus(db, cafe.id, 'published');
+  return cafe;
 }
 
 /** Candidats Google pour un café. N'écrit rien (hors compteur api_usage du provider). */

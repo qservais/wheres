@@ -1,10 +1,10 @@
 // Moteur des opérations de gestion : simuler, exécuter, annuler. Il ne connaît ni le terminal ni le web (conception :
 // docs/superpowers/specs/2026-12-24-gestion-conversationnelle-design.md). Une opération rend des lignes « avant / après » ;
 // le contrôle de l'état lu, les écritures, l'historique et l'annulation s'en déduisent, dans une seule transaction.
-import { and, desc, eq, inArray, sql, type SQL } from 'drizzle-orm';
+import { and, desc, eq, gte, inArray, isNotNull, ne, sql, type SQL } from 'drizzle-orm';
 import { SQLiteAsyncDialect } from 'drizzle-orm/sqlite-core';
 import type { Db } from '../../db/client';
-import { auditLog } from '../../db/schema';
+import { auditLog, contributions } from '../../db/schema';
 import { OPS_ACTOR } from '../audit';
 import { OpsError, resolveCafe } from '../cafe-ops';
 import { isClaimed } from '../claims';
@@ -59,9 +59,10 @@ function changed(patches: Patch[]): Patch[] {
   });
 }
 
-async function digest(nonce: string, name: string, args: Args, patches: Patch[]) {
+/** Tout ce que Quentin a vu : la demande, la base visée, les lignes, la sensibilité et les avertissements. Un gérant arrivé depuis rend donc le code caduc. */
+async function digest(nonce: string, name: string, args: Args, patches: Patch[], seen: { target?: string; sensible: boolean; warnings?: string[] }) {
   const given = Object.fromEntries(Object.entries(args).filter(([, v]) => v !== undefined));
-  const hash = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(stable([nonce, name, given, patches])));
+  const hash = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(stable([nonce, name, given, patches, seen.target ?? 'dev', seen.sensible, seen.warnings ?? []])));
   return `${nonce}-${[...new Uint8Array(hash)].slice(0, 4).map((b) => b.toString(16).padStart(2, '0')).join('')}`;
 }
 
@@ -83,22 +84,22 @@ const outcome = (op: Operation, plan: Plan, patches: Patch[], sensible: boolean)
 });
 
 /** Montre ce qui changerait. N'écrit rien. */
-export async function simulate(db: Db, op: Operation, args: Args, now = new Date()): Promise<Outcome> {
+export async function simulate(db: Db, op: Operation, args: Args, target?: string, now = new Date()): Promise<Outcome> {
   const plan = await op.plan(db, args, now), patches = changed(plan.patches), sensible = op.sensitive || !!plan.sensitive;
   const out = outcome(op, plan, patches, sensible);
-  return sensible && patches.length ? { ...out, code: await digest(crypto.randomUUID().slice(0, 4), op.name, args, patches) } : out;
+  return sensible && patches.length ? { ...out, code: await digest(crypto.randomUUID().slice(0, 4), op.name, args, patches, { target, sensible, warnings: plan.warnings }) } : out;
 }
 
-export interface ExecuteOptions { actor?: string; channel: Channel; code?: string; /** L'appelant a sa propre confirmation. */ confirmed?: boolean }
+export interface ExecuteOptions { actor?: string; channel: Channel; /** Base visée, la même qu'à la simulation. */ target?: string; code?: string; /** L'appelant a sa propre confirmation. */ confirmed?: boolean }
 
 /** Exécute, avec sa ligne d'historique, ou n'écrit rien. Déjà en place : ne fait rien et n'ajoute rien à l'historique. */
 export async function execute(db: Db, op: Operation, args: Args, o: ExecuteOptions, now = new Date()): Promise<Outcome> {
   const plan = await op.plan(db, args, now), patches = changed(plan.patches), sensible = op.sensitive || !!plan.sensitive;
   const out = outcome(op, plan, patches, sensible);
   if (!patches.length) return out;
-  if (sensible && !o.confirmed) {
+  if (o.code || (sensible && !o.confirmed)) {
     if (!o.code) throw new OpsError('Opération sensible : lance d’abord la simulation, montre-la, puis confirme avec son code.');
-    if (await digest(o.code.split('-')[0], op.name, args, patches) !== o.code) throw new OpsError('Ce code ne correspond pas : la fiche a changé, ou la demande n’est plus la même. Refais la simulation.');
+    if (await digest(o.code.split('-')[0], op.name, args, patches, { target: o.target, sensible, warnings: plan.warnings }) !== o.code) throw new OpsError('Ce code ne correspond pas : la fiche a changé, ou la demande n’est plus la même. Refais la simulation.');
   }
   const key = crypto.randomUUID();
   // Directement par D1 : le `batch` de Drizzle ne sait pas lier les paramètres d'une requête `sql` brute.
@@ -122,6 +123,16 @@ export async function execute(db: Db, op: Operation, args: Args, o: ExecuteOptio
   return { ...out, applique: true, historique: key };
 }
 
+const cells = (rows: Side) => rows.flatMap((r) => (r.row && Object.keys(r.row).length ? Object.keys(r.row) : ['*']).map((c) => [`${r.table} ${stable(r.key)}`, c] as const));
+/** Une opération plus récente, encore en place, qui a touché une de ces cases. La valeur peut être revenue la même : l'annulation déferait quand même ce choix. */
+export async function changedSince(db: Db, entity: string, entityId: string, since: Date, touched: readonly (readonly [string, string])[], except?: string) {
+  const rows = await db.select().from(auditLog).where(and(eq(auditLog.entity, entity), eq(auditLog.entityId, entityId), gte(auditLog.createdAt, since), isNotNull(auditLog.before), except ? ne(auditLog.id, except) : undefined));
+  const by = new Map(rows.filter((r) => r.undoes).map((r) => [r.undoes!, r.id])), gone = (rowId: string): boolean => by.has(rowId) && !gone(by.get(rowId)!), ids = new Set(rows.map((r) => r.id));
+  return rows.find((r) => !gone(r.id) && !(r.undoes && ids.has(r.undoes)) && Array.isArray(r.after)
+    && cells(r.after as Side).some(([row, col]) => touched.some(([a, b]) => a === row && (b === col || b === '*' || col === '*'))));
+}
+export const cell = (table: string, key: Row, col: string) => [`${table} ${stable(key)}`, col] as const;
+
 /** Annule une seule opération. Refuse si la fiche a changé depuis : un changement plus récent n'est jamais écrasé. */
 export const annuler: Operation = {
   name: 'annuler', usage: 'annuler --id <historique>', options: ['id'], sensitive: false,
@@ -139,6 +150,9 @@ export const annuler: Operation = {
       const now = found && !cols.length ? {} : found;
       if (stable(now) !== stable(p.before)) throw new OpsError(`La fiche a changé depuis cette opération.\nAprès l’opération : ${stable(p.before)}\nMaintenant : ${stable(now)}\nAnnuler écraserait ce changement : corrige plutôt la valeur voulue.`);
     }
+    const touched = cells(became), later = h.entityId ? await changedSince(db, h.entity, h.entityId, h.createdAt, touched, h.id) : undefined;
+    if (later) throw new OpsError(`Une opération plus récente a touché la même donnée (${later.action}, ${later.id}). Annule d’abord celle-là, ou corrige la valeur voulue.`);
+    if (h.entity === 'cafe' && touched.some(([row, col]) => row.startsWith('cafes ') && col === 'status') && await db.$count(contributions, and(eq(contributions.cafeId, h.entityId!), eq(contributions.kind, 'closure'), inArray(contributions.status, ['accepted', 'cancelled']), gte(contributions.decidedAt, h.createdAt)))) throw new OpsError('Une proposition de membre a changé ce statut depuis. Choisis le statut voulu plutôt que d’annuler.');
     return { action: 'operation.annuler', entity: h.entity, entityId: h.entityId ?? h.id, title: `Annuler « ${h.action} » du ${h.createdAt.toISOString().slice(0, 16).replace('T', ' ')} UTC`, patches, payload: { de: h.action }, sensitive: !!(h.payload as { sensible?: boolean } | null)?.sensible || (h.entity === 'cafe' && await isClaimed(db, h.entityId!)), undoes: h.id };
   },
 };

@@ -146,6 +146,25 @@ describe('moteur d’opérations', () => {
     await expect(execute(db, annuler, { id: historique }, mac)).rejects.toThrow(/sensible/);
   });
 
+  it('le code ne vaut ni pour une autre base, ni après l’arrivée d’un gérant ; un code inventé est refusé même pour une opération simple', async () => {
+    const { code } = await simulate(db, cafeStatut, CLOSE, 'dev');
+    await expect(execute(db, cafeStatut, CLOSE, { ...mac, code, target: 'prod' })).rejects.toThrow(/ne correspond pas/);
+    await expect(execute(db, cafeChamp, SITE, { ...mac, code: '0000-00000000' })).rejects.toThrow(/ne correspond pas/);
+    await seedUser(db, 'own');
+    await db.insert(s.businessManagers).values({ cafeId: 'k1', userId: 'own', grantedAt: new Date() });
+    await expect(execute(db, cafeStatut, CLOSE, { ...mac, code, target: 'dev' })).rejects.toThrow(/ne correspond pas/);
+    expect(await logs()).toHaveLength(0);
+  });
+
+  it('annuler refuse quand une opération plus récente a remis la même valeur, sauf si elle est annulée', async () => {
+    const at = (n: number) => new Date(Date.now() + n * 1000), site = (v: string) => ({ ...SITE, valeur: `https://${v}.example/` });
+    const a = await execute(db, cafeChamp, site('a'), mac, at(1)), b = await execute(db, cafeChamp, site('b'), mac, at(2)), c = await execute(db, cafeChamp, site('a'), mac, at(3));
+    await execute(db, cafeChamp, { ...SITE, champ: 'telephone', valeur: '+32 4 000 00 00' }, mac, at(4)); // une autre donnée ne gêne pas
+    await expect(execute(db, annuler, { id: a.historique }, mac, at(5))).rejects.toThrow(/plus récente/);
+    for (const [i, x] of [c, b, a].entries()) await execute(db, annuler, { id: x.historique }, mac, at(6 + i));
+    expect((await cafe())!.website).toBeNull();
+  });
+
   it('valeurs refusées : champ inconnu, lien, texte vide, statut, café', async () => {
     for (const a of [{ champ: 'constructor' }, { champ: 'nom' }, { valeur: 'http://x.example' }, { valeur: undefined }, { champ: 'texte', valeur: '' }, { cafe: 'absent' }]) await expect(simulate(db, cafeChamp, { ...SITE, ...a })).rejects.toThrow();
     await expect(simulate(db, cafeStatut, { ...CLOSE, statut: 'open' })).rejects.toThrow(/invalide/);
