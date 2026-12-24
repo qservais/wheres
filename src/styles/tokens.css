@@ -145,6 +145,9 @@ img, svg { display: block; max-width: 100%; }
 a { color: var(--ink); text-underline-offset: 0.2em; text-decoration-thickness: 1px; }
 a:hover { text-decoration-thickness: 2px; }
 :focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; box-shadow: 0 0 0 2px var(--paper); } /* Cobalt cerné de Crema */
+/* Au doigt ou à la souris, Safari entoure quand même le bouton que l'ouverture d'une feuille vient de cibler (la croix semblait présélectionnée).
+   data-pointer (Base.astro) dit que la dernière action n'est pas venue du clavier ; les champs de saisie gardent leur anneau. */
+:root[data-pointer] :is(a, button, summary, dialog, [tabindex]):focus-visible { outline: none !important; box-shadow: none; }
 h1, h2, h3, .display {
   font-family: var(--font-display);
   font-weight: var(--display-weight);
@@ -269,6 +272,28 @@ a[href^='mailto:'] { hyphens: manual; } /* un trait d'union ajouté dans une adr
 /* Sortie dans WebKit (src/scripts/sheet-exit.ts) : une copie de la feuille redescend, le fond s'éclaircit avec elle. */
 .sheet.leaving { position: fixed; margin: 0; z-index: 100; animation: sheet-out .2s cubic-bezier(0.2, 0, 0, 1) both; }
 @keyframes sheet-out { from { box-shadow: 0 0 0 100vmax rgb(27 23 20 / 0.42); } to { translate: 0 100%; box-shadow: 0 0 0 100vmax rgb(27 23 20 / 0); } }
+
+/* Fenêtres <dialog class="sheet"> : la feuille du bas monte, la carte centrée (.pop) grandit à peine ; sortie plus courte (src/scripts/sheet-exit.ts). */
+dialog.sheet[open] { animation: dlg-up .38s cubic-bezier(0.2, 0, 0, 1); }
+dialog.sheet.pop[open] { animation: dlg-pop .3s cubic-bezier(0.2, 0, 0, 1); }
+dialog.sheet[open]::backdrop { animation: dlg-dim .3s ease both; }
+dialog.sheet.closing { animation: dlg-down .2s cubic-bezier(0.2, 0, 0, 1) both; }
+dialog.sheet.pop.closing { animation: dlg-out .15s ease-out both; }
+dialog.sheet.closing::backdrop { opacity: 0; transition: opacity .2s ease; }
+@keyframes dlg-up { from { translate: 0 100%; } }
+@keyframes dlg-pop { from { opacity: 0; scale: .98; translate: 0 12px; } }
+@keyframes dlg-down { to { translate: 0 100%; } }
+@keyframes dlg-out { to { opacity: 0; scale: .99; } }
+@keyframes dlg-dim { from { opacity: 0; } }
+
+/* Volets <details> : le contenu descend en fondu ; la hauteur suit là où le navigateur sait l'animer. */
+details::details-content { opacity: 0; translate: 0 -6px; transition: opacity .2s ease, translate .28s cubic-bezier(0.2, 0, 0, 1), height .28s cubic-bezier(0.2, 0, 0, 1), content-visibility .28s allow-discrete; }
+details[open]::details-content { opacity: 1; translate: none; }
+@supports (interpolate-size: allow-keywords) {
+  details { interpolate-size: allow-keywords; }
+  details::details-content { height: 0; overflow-y: clip; overflow-clip-margin: 8px; }
+  details[open]::details-content { height: auto; }
+}
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { transition: none !important; animation: none !important; scroll-behavior: auto !important; }

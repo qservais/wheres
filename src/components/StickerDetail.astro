@@ -10,7 +10,7 @@
   const sheet = () => {
     if (dlg) return dlg;
     dlg = document.createElement('dialog');
-    dlg.className = 'sd';
+    dlg.className = 'sd sheet pop';
     dlg.setAttribute('aria-labelledby', 'sd-t');
     dlg.innerHTML = `
       <form method="dialog" class="sd-close"><button type="submit" aria-label="Fermer">${icon('close', 24)}</button></form>
@@ -19,8 +19,6 @@
       <p class="sd-state"><span class="sd-ic"></span><span class="sd-st"></span></p>
       <p class="sd-cond"></p>
       <p class="sd-prog"><span class="sd-bar" aria-hidden="true"><span></span></span><span class="sd-ratio"></span></p>`;
-    // Toucher le voile ferme la feuille.
-    dlg.addEventListener('click', (e) => { if (e.target === dlg) dlg!.close(); });
     document.body.appendChild(dlg);
     return dlg;
   };

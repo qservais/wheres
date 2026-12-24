@@ -62,7 +62,7 @@ const BY_ID = new Map<string, StickerEntry>(STICKERS.map((s) => [s.id, s]));
 export const stickerById = (id: StickerId): StickerEntry => BY_ID.get(id)!;
 export const stickerSrc = (s: { file: string }) => `/brand/${s.file}`;
 /** Le même dessin en PNG 408 × 408, pour l'iPhone (widget, iMessage), qui ne lit pas le SVG. Fichiers : scripts/brand-png.mjs. */
-export const stickerPng = (src: string) => src.replace('/stickers/', '/stickers/png/').replace(/\.svg$/, '.png');
+export const stickerPng = (src: string) => src.replace('/stickers/', '/stickers/png/').replace(/\.svg(\?.*)?$/, '.png');
 
 /**
  * Stickers « Partenaires » : un seul SVG par établissement (clé : `cafes.id`), le même sur l'offre, le bon et la planche.
@@ -140,10 +140,11 @@ export const stickerForBadge = (badgeId: string): StickerEntry | undefined => {
 /**
  * Quartiers de Liège sans sticker de la Library (kit V8, même famille graphique ; ids exacts des badges, vérifiés en D1).
  * Visuel seul, hors des 48 stickers du registre. Un dessin par quartier, jamais partagé.
+ * `?v=` : à augmenter quand un dessin est remplacé, sinon les téléphones gardent l'ancien une journée (public/_headers).
  */
 export const DISTRICT_ART: Record<string, string> = {
-  'quartier:liege:saint-jacques-avroy': '/brand/stickers/quartiers/saint-jacques-avroy.svg',
-  'quartier:liege:saint-paul-cathedrale': '/brand/stickers/quartiers/saint-paul-cathedrale.svg',
+  'quartier:liege:saint-jacques-avroy': '/brand/stickers/quartiers/saint-jacques-avroy.svg?v=3',
+  'quartier:liege:saint-paul-cathedrale': '/brand/stickers/quartiers/saint-paul-cathedrale.svg?v=3',
   'quartier:liege:guillemins': '/brand/stickers/quartiers/guillemins.svg',
   'quartier:liege:belle-ile': '/brand/stickers/quartiers/belle-ile.svg',
 };

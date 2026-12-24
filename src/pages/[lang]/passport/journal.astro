@@ -117,7 +117,7 @@ const cafeHref = (v: { countrySlug: string; citySlug: string; cafeSlug: string }
       </ul>
     ) : (
       <>
-        <form class="filters" id="jr-filtres" popover method="get" role="dialog" aria-label="Filtrer le journal" data-jfilters>
+        <form class="filters sheet" id="jr-filtres" popover method="get" role="dialog" aria-label="Filtrer le journal" data-jfilters>
           <p class="sheet-t">Filtres</p>
           <div class="f-grid">
             <label class:list={['f', { on: f.ville }]}><span>Ville</span><select name="ville"><option value="">Toutes</option>{villes.map(([s, n]) => <option value={s} selected={f.ville === s || mine.some((c) => c.cityId === s && c.citySlug === f.ville)}>{n}</option>)}</select></label>
@@ -171,7 +171,7 @@ const cafeHref = (v: { countrySlug: string; citySlug: string; cafeSlug: string }
         {/* Sans JS : la même page, plus longue, à partir du premier passage ajouté. */}
         {next && <a class="btn more" href={`${url(size + JOURNAL_PAGE)}#v-${visits.at(-1)!.id}`} data-jmore={next}>Voir plus</a>}
         <p class="visually-hidden" role="status" data-jstatus></p>
-        <dialog class="edit" id="edition" aria-labelledby="edit-t" data-jedit open={!!edited}>
+        <dialog class="edit sheet" id="edition" aria-labelledby="edit-t" data-jedit open={!!edited}>
           <form method="dialog" class="edit-x"><button aria-label="Fermer"><Icon name="close" size={24} /></button></form>
           <p class="sheet-t" id="edit-t" data-e-name>{edited?.cafeName}</p>
           <p class="hint" data-e-when>{edited && (edited.retro === 'unknown' ? 'Souvenir sans date' : dayLabel(edited.visitedOn))}</p>
@@ -263,7 +263,6 @@ const cafeHref = (v: { countrySlug: string; citySlug: string; cafeSlug: string }
       if (edit.open) edit.close(); // rendue ouverte par le serveur (?passage=)
       edit.showModal();
     });
-    edit.addEventListener('click', (e) => { if (e.target === edit) edit.close(); });
     root.addEventListener('click', async (e) => {
       const more = (e.target as HTMLElement).closest<HTMLAnchorElement>('[data-jmore]');
       if (!more || more.getAttribute('aria-disabled')) return;
@@ -319,15 +318,17 @@ const cafeHref = (v: { countrySlug: string; citySlug: string; cafeSlug: string }
     padding: var(--s-4) var(--s-4) calc(var(--s-4) + env(safe-area-inset-bottom)); border: var(--rule); border-bottom: 0; background: var(--paper); color: var(--ink);
   }
   .filters:popover-open, .edit[open] { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s-3); }
-  .filters::backdrop, .edit::backdrop { background: rgb(27 23 20 / .45); }
+  .edit::backdrop { background: rgb(27 23 20 / .42); }
   .sheet-t { margin: 0; padding-right: var(--tap); font: var(--display-weight) var(--fs-lg)/1.05 var(--font-display); text-transform: uppercase; overflow-wrap: anywhere; }
   @media (min-width: 64rem) {
     .filters, .edit { inset: 0; margin: auto; height: fit-content; border-bottom: var(--rule); }
     @supports (position-area: bottom) { .filters { inset: auto; margin: var(--s-2) 0; position-area: bottom span-right; } .filters::backdrop { background: none; } }
   }
-  @media (prefers-reduced-motion: no-preference) {
-    .filters:popover-open, .edit[open] { animation: sheet-in .2s var(--ease-out); }
-    @keyframes sheet-in { from { opacity: 0; translate: 0 16px; } }
+  /* Sur ordinateur, ces deux feuilles s'ouvrent sur place : elles glissent de quelques pixels au lieu de monter du bas. */
+  @media (min-width: 64rem) {
+    .filters:not(:popover-open) { opacity: 0; translate: 0 -8px; }
+    .filters { transition: opacity .2s ease, translate .25s var(--ease-out), overlay .25s allow-discrete, display .25s allow-discrete; }
+    @starting-style { .filters:popover-open { opacity: 0; translate: 0 -8px; } }
   }
   .f-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s-2) var(--s-3); }
   .f { display: grid; gap: 4px; min-width: 0; font: 700 var(--fs-xs)/1.2 var(--font-ui); color: var(--ink); }

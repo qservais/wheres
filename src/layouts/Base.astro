@@ -60,6 +60,8 @@ const og = ogImage ?? { src: '/brand/og-default.png', alt: OG_ALT.default, width
       initNative();
       mountSheetExit();
     </script>
+    {/* Doigt, souris ou clavier ? L'anneau de focus ne sert qu'au clavier (tokens.css). */}
+    <script is:inline>(function(r){if(matchMedia('(pointer:coarse)').matches)r.dataset.pointer='';addEventListener('pointerdown',function(){r.dataset.pointer=''},true);addEventListener('keydown',function(e){if(/^(Tab|Arrow)/.test(e.key))delete r.dataset.pointer},true)})(document.documentElement)</script>
     {/* Apparition des photos (styles/img-load.css) : avant toute image. data-ld = x échec, 0 déjà en cache (pas de fondu), 1 fondu. */}
     <script is:inline>(function(d){d.documentElement.classList.add('img-fx');function m(e){var t=e.target,r;if(t.tagName!=='IMG')return;r=performance.getEntriesByName(t.currentSrc).pop();t.dataset.ld=e.type==='error'?'x':r&&r.duration<40?'0':'1'}d.addEventListener('load',m,true);d.addEventListener('error',m,true)})(document)</script>
     <title>{fullTitle}</title>

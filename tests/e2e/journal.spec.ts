@@ -98,3 +98,23 @@ test('sans JS : la feuille d’édition s’ouvre dans la page, avec la boisson 
   await expect(page.locator('#edition .e-date')).toHaveAttribute('action', `/api/visits/${id}/date/`);
   await ctx.close();
 });
+
+test('feuille d’édition : la croix n’a pas d’anneau au doigt, elle en a un au clavier ; la feuille se ferme après sa sortie', async ({ page, context, baseURL }) => {
+  await login(context, baseURL!);
+  await page.goto('/fr/passport/journal/');
+  const more = page.locator('.v-more').first(), sheet = page.locator('#edition'), cross = sheet.locator('.edit-x button');
+  test.skip(!(await more.count()), 'compte local sans passage');
+  await more.click();
+  await expect(sheet).toBeVisible();
+  await cross.evaluate((b) => (b as HTMLElement).focus());
+  await expect(cross).toHaveCSS('outline-style', 'none');
+  await page.keyboard.press('Tab');
+  await page.keyboard.press('Shift+Tab');
+  await expect(cross).toHaveCSS('outline-style', 'solid');
+  await cross.click();
+  await expect(sheet).toBeHidden();
+  await more.click(); // elle se rouvre après une sortie animée
+  await expect(sheet).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(sheet).toBeHidden();
+});

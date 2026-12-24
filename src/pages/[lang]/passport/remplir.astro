@@ -51,7 +51,7 @@ const self = `/${lang}/passport/remplir/${citySlug === 'liege' ? '' : `?ville=${
       <a class="back" href={`/${lang}/passport/`}><Icon name="arrow-left" size={16} />Retour à mon passeport</a>
       <h1>Remplir mon passeport</h1>
       <p class="lede">Touche les cafés de {city.nameFr} que tu as déjà faits. Une date ? Si tu l’as, sinon tant pis.</p>
-      <p class="margin" aria-hidden="true"><Scribble kind="arrow-down" class="m-arrow" delay={0.4} /><span class="hand">tes archives photo font foi</span></p>
+      <p class="margin" aria-hidden="true"><Scribble kind="arrow-down" class="m-arrow" delay={0.4} /><span class="hand">fouille dans tes photos</span></p>
       <p class="honest">Les visites passées remplissent ton passeport et comptent pour tes stickers. Le classement et la Couronne du comptoir ne comptent que les visites confirmées sur place.</p>
     </header>
 
@@ -90,11 +90,11 @@ const self = `/${lang}/passport/remplir/${citySlug === 'liege' ? '' : `?ville=${
               <span class="name">{c.name}</span>
               <span class="tag" data-have-tag>{inPassport.has(c.id) ? 'Au passeport' : ''}</span>
             </label>
-            <fieldset class="when">
-              <legend>Quand ?</legend>
+            <div class="when" role="group" aria-label={`Quand, ${c.name}`}>
+              <span class="when-t">Quand ?</span>
               <input type="month" name={`when-${c.id}`} min="2000-01" max={thisMonth} aria-label={`Mois de visite, ${c.name}`} data-month />
               <label class="dunno"><input type="checkbox" checked data-dunno /> Je ne sais plus</label>
-            </fieldset>
+            </div>
           </li>
         ))}
       </ul>
@@ -199,10 +199,11 @@ const self = `/${lang}/passport/remplir/${citySlug === 'liege' ? '' : `?ville=${
   .search input:focus { outline: none; }
   .search:focus-within { outline: 3px solid var(--orange); outline-offset: 2px; }
 
-  .grid { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(10rem, 100%), 1fr)); gap: var(--s-3); }
-  .item { display: grid; align-content: start; min-width: 0; border: var(--rule); background: var(--paper); }
+  .grid { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(10rem, 100%), 1fr)); gap: 0 var(--s-3); }
+  /* Photo, nom, mention et date : quatre rangées communes à toute la ligne, pour que deux cartes voisines restent alignées. */
+  .item { display: grid; grid-row: span 4; grid-template-rows: subgrid; row-gap: 0; margin-bottom: var(--s-3); min-width: 0; border: var(--rule); background: var(--paper); }
   .item[hidden] { display: none; }
-  .card { position: relative; display: grid; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+  .card { position: relative; display: grid; grid-row: span 3; grid-template-rows: subgrid; row-gap: 0; align-content: start; cursor: pointer; -webkit-tap-highlight-color: transparent; }
   .pick { position: absolute; inset: 0; opacity: 0; margin: 0; cursor: pointer; z-index: 1; }
   .card:has(.pick:focus-visible) { outline: 3px solid var(--orange); outline-offset: 2px; }
   .media { position: relative; display: block; aspect-ratio: 1; overflow: hidden; background: var(--ink); container-type: inline-size; border-bottom: var(--rule); }
@@ -228,9 +229,12 @@ const self = `/${lang}/passport/remplir/${citySlug === 'liege' ? '' : `?ville=${
   @keyframes ink { from { opacity: 0; scale: 1.9; rotate: -2deg; } 60% { opacity: 1; scale: .94; } to { scale: 1; } }
 
   .when { display: none; min-width: 0; margin: 0; padding: var(--s-2) var(--s-3) var(--s-3); border: 0; border-top: 1px dashed var(--ink); gap: var(--s-2); }
-  .item:has(.pick:checked) .when { display: grid; }
-  .when legend { float: left; padding: 0; font-size: var(--fs-xs); font-weight: 700; }
-  .when input[type='month'] { width: 100%; min-width: 0; min-height: var(--tap); padding: 0 var(--s-2); font: inherit; font-size: 1rem; color: var(--ink); background: var(--paper-hi); border: var(--rule); border-radius: 0; }
+  .item:has(.pick:checked) .when { display: grid; align-content: start; transition: opacity .2s ease, translate .28s var(--ease-out); }
+  @starting-style { .item:has(.pick:checked) .when { opacity: 0; translate: 0 -6px; } }
+  .when-t { font-size: var(--fs-xs); font-weight: 700; }
+  /* Sans appearance: none, l'iPhone garde sa propre largeur et le champ sort de la carte. */
+  .when input[type='month'] { -webkit-appearance: none; appearance: none; display: flex; align-items: center; width: 100%; max-width: 100%; min-width: 0; min-height: var(--tap); padding: 0 var(--s-2); font: inherit; font-size: 1rem; color: var(--ink); background: var(--paper-hi); border: var(--rule); border-radius: 0; }
+  .when input::-webkit-date-and-time-value { margin: 0; text-align: left; }
   .dunno { display: flex; align-items: center; gap: var(--s-2); min-height: var(--tap); font-size: var(--fs-sm); font-weight: 600; }
   .dunno input { width: 20px; height: 20px; accent-color: var(--ink); margin: 0; }
   .none:not([hidden]) { display: grid; gap: var(--s-3); justify-items: center; padding: var(--s-5) var(--s-4); border: var(--rule); text-align: center; }

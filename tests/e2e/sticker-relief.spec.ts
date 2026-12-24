@@ -7,7 +7,7 @@ for (const state of ['obtenu', 'à débloquer']) test(`sticker ${state} : ni ref
   const art = page.locator('dialog.sd .sd-art');
   await expect(art.locator('img')).toBeVisible();
   await expect(art.locator('> *')).toHaveCount(1);
-  await page.waitForTimeout(300); // fin de l'ouverture
+  await page.locator('dialog.sd').evaluate((d) => Promise.all(d.getAnimations().map((x) => x.finished))); // fin de l'ouverture
   const look = () => art.locator('img').evaluate((el) => { const c = getComputedStyle(el), r = el.getBoundingClientRect(); return [c.transform, c.filter, r.x, r.y, r.width, r.height].join(); });
   const rest = await look();
   await page.evaluate(() => { for (const gamma of [0, 20, 80]) dispatchEvent(new DeviceOrientationEvent('deviceorientation', { beta: 50, gamma })); });
