@@ -26,7 +26,8 @@ Ajoute tes amis par leur pseudo : s'ils acceptent, vous voyez vos tampons et vot
 Pour laisser un avis, il faut une visite confirmée. 280 caractères, pas de note, pas de moyenne.
 
 SUR TON IPHONE
-Un widget affiche le café ouvert le plus proche, sur l'écran d'accueil ou l'écran verrouillé. Un autre montre tes derniers stickers, et tu peux coller ceux que tu as gagnés dans tes conversations iMessage. Et si tu actives « Arrête-toi pour un café », une notification te prévient quand tu passes près d'un café du guide. Ta position reste sur ton iPhone.
+Un widget affiche le café ouvert le plus proche, sur l'écran d'accueil ou l'écran verrouillé. Un autre montre tes derniers stickers, et tu peux coller ceux que tu as gagnés dans tes conversations iMessage. Et si tu actives « Arrête-toi pour un café », une notification te prévient quand tu passes près d'un café du guide que tu n'as pas encore visité. Ta position reste sur ton iPhone.
+Envie d'une balade ? Le Coffee Tour d'un quartier met ses cafés dans l'ordre de marche. Lance-le : ta progression et le prochain café s'affichent sur l'écran verrouillé.
 
 TES DONNÉES
 Tu explores sans compte. Pour tenir un passeport, une adresse e-mail suffit : tu reçois un code à 6 chiffres, donc aucun mot de passe à retenir.

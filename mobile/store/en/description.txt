@@ -28,7 +28,8 @@ Add friends by nickname: once they accept, you see each other's stamps and a mon
 To post a review you need a confirmed visit. 280 characters, no star rating, no average.
 
 ON YOUR IPHONE
-A widget shows the nearest open café, on the home screen or the lock screen. Another one shows your latest stickers, and you can drop the ones you earned into your iMessage conversations. Turn on "Arrête-toi pour un café" and a notification lets you know when you walk past a café from the guide. Your location stays on your iPhone.
+A widget shows the nearest open café, on the home screen or the lock screen. Another one shows your latest stickers, and you can drop the ones you earned into your iMessage conversations. Turn on "Arrête-toi pour un café" and a notification lets you know when you walk past a café from the guide you haven't visited yet. Your location stays on your iPhone.
+Fancy a walk? A neighbourhood's Coffee Tour lists its cafés in walking order. Start it, and your progress and the next café show on the lock screen.
 
 YOUR DATA
 You can browse without an account. To keep a passport, an email address is enough: we send you a 6-digit code, so there's no password to remember.
