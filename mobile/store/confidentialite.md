@@ -26,7 +26,7 @@ L'app charge le site dans une webview. Apple demande de déclarer ce qui est col
 | Position pour « Je suis sur place » (scanner) | Envoyée une fois au serveur (`POST /api/nearby`), comparée aux coordonnées des cafés, puis jetée | Non (rien n'est gardé) | `src/pages/api/nearby.ts` |
 | Position pour confirmer une visite | Envoyée une fois au serveur (`lat`, `lon`, `accuracy` dans le `POST /api/visits`), comparée aux coordonnées du café (150 m), puis jetée. Seul le statut est enregistré | Non (rien n'est gardé) | `src/components/CafeActions.astro` (`getCurrentPosition`), `src/pages/api/visits.ts`, `src/domain/collection.ts` (`confirmationFor`) |
 | Image de la caméra pendant le scan du QR code | Reste sur l'appareil, décodée par jsQR | Non | `src/scripts/qr-scanner.ts` |
-| Réglage du rappel du week-end | Reste sur l'appareil (`localStorage`) | Non | `src/scripts/native.ts` (`wc:app:weekend-reminder`) |
+| Réglages du rappel du week-end et de la pause café du jour | Restent sur l'appareil (`localStorage`) | Non | `src/scripts/native.ts` (`wc:app:weekend-reminder`, `wc:app:daily`) |
 | Cookie `wc_like` (« j'aime » sans compte) | Identifiant aléatoire, le serveur n'en garde qu'un hachage | Non | `src/lib/voter.ts` |
 
 Traceurs tiers : aucun. Pas d'outil de mesure d'audience, pas de pixel, pas de SDK publicitaire (recherche dans `src/` et `package.json`). Les polices sont servies par le site (`/fonts/`, `src/layouts/Base.astro`). Les plugins Capacitor installés (`mobile/package.json` : app, haptics, share, splash-screen, status-bar, local-notifications) n'envoient rien à un tiers.

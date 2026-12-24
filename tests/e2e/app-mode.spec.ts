@@ -511,3 +511,23 @@ test('Paramètres : le bouton d’enregistrement sort de sous la barre flottante
   await page.locator('input[type=checkbox][name=emailRecap]').evaluate((i) => (i as HTMLElement).click()); // rien n'est envoyé : le formulaire n'est pas soumis
   await expect.poll(clear).toBe(true);
 });
+
+test('Paramètres : la pause café du jour se programme, et laisse le samedi au rappel du week-end', async ({ page, context, baseURL }) => {
+  const cookie = process.env.PASSPORT_COOKIE;
+  test.skip(!cookie, 'compte local absent');
+  await context.addCookies([{ name: '__Secure-better-auth.session_token', value: cookie!, domain: new URL(baseURL!).hostname, path: '/', secure: true, httpOnly: true, sameSite: 'Lax' }]);
+  await page.addInitScript(() => {
+    const w = window as any; w.last = [];
+    w.Capacitor = { Plugins: { LocalNotifications: { requestPermissions: async () => ({ display: 'granted' }), cancel: async () => {}, addListener() {}, schedule: async (a: any) => { if (a.notifications.length > 1) w.last = a.notifications.map((n: any) => n.schedule.at.getDay()); } } } };
+  });
+  await page.goto('/fr/profil/parametres/');
+  const daily = page.locator('[data-daily]'), weekend = page.locator('[data-weekend-reminder]');
+  await expect(daily).not.toBeChecked();
+  await daily.evaluate((i: HTMLElement) => i.click());
+  await expect.poll(() => page.evaluate(() => (window as any).last)).toContain(6);
+  await weekend.evaluate((i: HTMLElement) => i.click());
+  await expect.poll(() => page.evaluate(() => (window as any).last)).not.toContain(6);
+  await page.reload();
+  await expect(daily).toBeChecked();
+  await page.locator('#prefs').screenshot({ path: 'test-results/daily.png' });
+});

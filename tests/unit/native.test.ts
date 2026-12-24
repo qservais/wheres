@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { WEEKEND_REMINDER, deepLinkPath, haptic, hapticFor, initNative, nearbyOn, nearbyProblem, setNearby, testNotification, setWeekendReminder, weekendReminderOn } from '../../src/scripts/native';
+import { COFFEE_LINES } from '../../src/lib/coffee-lines';
+import { WEEKEND_REMINDER, dailyNotifications, dailyOn, setDaily, deepLinkPath, haptic, hapticFor, initNative, nearbyOn, nearbyProblem, setNearby, testNotification, setWeekendReminder, weekendReminderOn } from '../../src/scripts/native';
 
 // Faux Capacitor : chaque appel de plugin est noté « Plugin.méthode », avec son premier argument.
 type Call = [string, unknown?];
@@ -123,6 +124,42 @@ describe('rappel du week-end', () => {
     fakeCapacitor({ LocalNotifications: { requestPermissions: () => Promise.resolve({ display: 'granted' }), schedule: () => Promise.reject(new Error('x')) } });
     expect(await setWeekendReminder(true)).toBe(false);
     expect(weekendReminderOn()).toBe(false);
+  });
+});
+
+describe('la pause café du jour', () => {
+  const at = (l: ReturnType<typeof dailyNotifications>) => l.map((n) => n.schedule.at);
+  it('14 jours à 10:00, à venir seulement, une phrase différente chaque jour', () => {
+    const before = dailyNotifications(new Date(2026, 11, 24, 9, 59), false), after = dailyNotifications(new Date(2026, 11, 24, 10), false);
+    expect(at(before)[0]).toEqual(new Date(2026, 11, 24, 10));
+    expect(at(after)[0]).toEqual(new Date(2026, 11, 25, 10));
+    expect(before).toHaveLength(14);
+    expect(new Set(before.map((n) => n.body)).size).toBe(14);
+    expect(new Set(before.map((n) => n.id)).size).toBe(14);
+    expect(before[1].body).toBe(after[0].body); // reprogrammer ne change pas la phrase d'un jour
+  });
+  it('changement d’heure : toujours 10:00 ; samedi laissé au rappel du week-end', () => {
+    const list = dailyNotifications(new Date(2027, 2, 20, 12), true); // passage à l'heure d'été le 28 mars 2027
+    expect(list).toHaveLength(14);
+    expect(at(list).every((d) => d.getHours() === 10 && d.getDay() !== 6)).toBe(true);
+  });
+  it('phrases uniques, courtes, sans tiret cadratin', () => {
+    expect(new Set(COFFEE_LINES).size).toBe(COFFEE_LINES.length);
+    for (const l of COFFEE_LINES) { expect(l).not.toMatch(/[—–]/); expect(l.length).toBeLessThanOrEqual(110); }
+  });
+  it('coupée par défaut ; refus : rien ; accord : programmée ; coupée : les 14 annulées', async () => {
+    fakeStorage();
+    let display = 'denied';
+    const calls = fakeCapacitor({ LocalNotifications: { requestPermissions: () => Promise.resolve({ display }) } });
+    expect(dailyOn()).toBe(false);
+    expect(await setDaily(true)).toBe(false);
+    display = 'granted';
+    expect(await setDaily(true)).toBe(true);
+    expect(dailyOn()).toBe(true);
+    expect(await setDaily(false)).toBe(false);
+    expect(dailyOn()).toBe(false);
+    expect(names(calls)).toEqual(['LocalNotifications.requestPermissions', 'LocalNotifications.requestPermissions', 'LocalNotifications.schedule', 'LocalNotifications.cancel']);
+    expect((calls[3][1] as any).notifications).toHaveLength(14);
   });
 });
 
