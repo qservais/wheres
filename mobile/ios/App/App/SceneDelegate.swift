@@ -1,5 +1,6 @@
 import UIKit
 import Capacitor
+import WidgetKit
 
 // Raccourcis d'icône (UIApplicationShortcutItems dans Info.plist) : SwiftUI ne les expose pas, d'où ce délégué.
 // Le « type » d'un raccourci est son URL. Elle suit le même chemin qu'un lien universel : SceneDelegateProxy
@@ -17,6 +18,9 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate {
             SceneDelegateProxy.shared.handle(openURL: url)
         }
     }
+
+    // Lancement et retour dans l'app : iOS ne décompte pas les rechargements demandés app ouverte.
+    func sceneWillEnterForeground(_ scene: UIScene) { WidgetCenter.shared.reloadAllTimelines() }
 
     // App déjà ouverte.
     func windowScene(

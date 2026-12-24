@@ -156,6 +156,8 @@ jobs:
 
       - name: Choix des cafés surveillés
         run: swiftc -parse-as-library ios/App/Shared/Cafes.swift scripts/proximite-test.swift -o "$RUNNER_TEMP/proximite" && "$RUNNER_TEMP/proximite"
+      - name: Messages des widgets
+        run: swiftc -parse-as-library ios/App/Shared/{Cafes,StickerBook}.swift ios/App/Widget/NearbyView.swift scripts/widgets-test.swift -o "$RUNNER_TEMP/widgets" && "$RUNNER_TEMP/widgets"
 
       - name: Build simulateur (sans signature)
         working-directory: mobile/ios/App
