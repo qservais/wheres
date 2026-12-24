@@ -77,7 +77,7 @@ Essai réel :
 ### Trois consentements
 | Type | Défaut | Où il vit |
 |---|---|---|
-| Rappels (week-end) | coupé | téléphone, existe |
+| Rappels (week-end ; pause café du jour, 10 h, 14 jours programmés d'avance) | coupés | téléphone, existe |
 | Découverte (proximité) | coupé | téléphone, existe |
 | Offres partenaires | coupé, demandé à part, jamais groupé | compte : date, version du texte, retrait. Il faut pouvoir le prouver |
 

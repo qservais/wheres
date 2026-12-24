@@ -1,6 +1,7 @@
 // Enrichissement natif dans la coque Capacitor (mobile/) : n'appelle que window.Capacitor.Plugins.*, ne fait rien hors de l'app.
 // Règle de parité : docs/superpowers/specs/2026-12-22-app-mobile-design.md. Aucune dépendance npm Capacitor dans le build web.
 
+import { COFFEE_LINES } from '../lib/coffee-lines';
 import { bindTour } from './coffee-tour';
 import { go, mount } from './screen';
 
@@ -51,6 +52,51 @@ export async function setWeekendReminder(on: boolean): Promise<boolean> {
   } catch {
     return weekendReminderOn();
   }
+}
+
+const DAILY_KEY = 'wc:app:daily'; // absent = coupé ; sinon, jour de la dernière programmation
+const DAILY_DAYS = 14;
+export const dailyOn = () => localStorage.getItem(DAILY_KEY) !== null;
+/**
+ * « La pause café du jour » : les 14 prochaines, à 10:00 heure locale, une phrase différente chaque jour. Programmées à l'avance : aucun code à nous ne tourne à 10:00.
+ * Reprogrammées à l'ouverture de l'app ; sans ouverture pendant 14 jours, elles s'arrêtent. Samedi laissé au rappel du week-end s'il est actif : une seule notification à 10:00.
+ */
+export function dailyNotifications(now: Date, skipSaturday: boolean) {
+  const list = [];
+  for (let d = 0; list.length < DAILY_DAYS; d++) {
+    const at = new Date(now.getFullYear(), now.getMonth(), now.getDate() + d, 10);
+    if (at <= now || (skipSaturday && at.getDay() === 6)) continue;
+    const day = Math.floor(Date.UTC(at.getFullYear(), at.getMonth(), at.getDate()) / 864e5);
+    list.push({ id: 1100 + list.length, title: 'La pause café du jour', body: COFFEE_LINES[day % COFFEE_LINES.length], schedule: { at, allowWhileIdle: true }, extra: { url: 'https://wheres.coffee/fr/explore/' } });
+  }
+  return list;
+}
+/** Mêmes identifiants à chaque fois : la nouvelle série remplace l'ancienne. */
+async function armDaily() {
+  await plugin('LocalNotifications')!.schedule({ notifications: dailyNotifications(new Date(), weekendReminderOn()) });
+  localStorage.setItem(DAILY_KEY, new Date().toDateString());
+}
+export async function setDaily(on: boolean): Promise<boolean> {
+  const ln = plugin('LocalNotifications');
+  try {
+    if (!ln) return false;
+    if (on) {
+      if ((await ln.requestPermissions()).display !== 'granted') return false;
+      await armDaily();
+    } else {
+      await ln.cancel({ notifications: Array.from({ length: DAILY_DAYS }, (_, i) => ({ id: 1100 + i })) });
+      localStorage.removeItem(DAILY_KEY);
+    }
+    return on;
+  } catch {
+    return dailyOn();
+  }
+}
+/** Une fois par jour au plus : les 14 jours repartent d'aujourd'hui. */
+function keepDaily() {
+  const refresh = () => { if (dailyOn() && localStorage.getItem(DAILY_KEY) !== new Date().toDateString()) armDaily().catch(() => { /* réessayé à la prochaine ouverture */ }); };
+  mount('main', refresh);
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState !== 'hidden') refresh(); });
 }
 
 /** « Tester mes notifications » : une vraie notification locale dans 10 secondes, le temps de verrouiller. Prouve l'accord, l'affichage et le lien ; pas le passage près d'un café. */
@@ -312,7 +358,14 @@ export function initNative() {
   if (tour) bindTour(tour, whoami);
 
   // Moi → Paramètres : états locaux à l'appareil, coupés par défaut.
-  bindSwitch('weekend-reminder', weekendReminderOn, setWeekendReminder, 'Impossible d’activer le rappel. Autorise les notifications de Where’s Coffee? dans les réglages de ton téléphone, puis réessaie.');
+  const refused = 'Impossible d’activer le rappel. Autorise les notifications de Where’s Coffee? dans les réglages de ton téléphone, puis réessaie.';
+  bindSwitch('weekend-reminder', weekendReminderOn, async (on) => {
+    const now = await setWeekendReminder(on);
+    if (dailyOn()) await armDaily().catch(() => {}); // le samedi change de main
+    return now;
+  }, refused);
+  bindSwitch('daily', dailyOn, setDaily, refused);
+  keepDaily();
   bindNotificationTools();
   if (plugin('Nearby')) {
     mount('[data-nearby-row]', (row) => { row.hidden = false; });
