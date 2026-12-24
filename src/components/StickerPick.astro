@@ -67,7 +67,7 @@ for (const ch of id) h = Math.imul(h ^ ch.charCodeAt(0), 16777619) >>> 0;
   /* Obtenu : grand, de travers, il déborde un peu sur ses voisins comme une planche collée à la main. */
   .stuck { display: grid; justify-items: center; gap: 6px; width: 100%; text-align: center; }
   .stuck .art { width: clamp(100px, 28vw, 120px); margin-inline: -4px; translate: 0 var(--dy, 0); transition: scale .15s var(--ease-out); }
-  .stuck .art :global(.badge-stamp) { width: 100%; filter: drop-shadow(0 1px 0 rgb(27 23 20 / .18)); }
+  .stuck .art :global(.badge-stamp) { width: 100%; --edge: color-mix(in oklab, var(--espresso) 45%, var(--paper)); filter: drop-shadow(1px 0 0 var(--edge)) drop-shadow(-1px 0 0 var(--edge)) drop-shadow(0 1px 0 var(--edge)) drop-shadow(0 -1px 0 var(--edge)); } /* liseré : un sticker crème se détache du papier crème */
   .stuck:hover .art { scale: 1.04; }
   .stuck .name { font: 700 var(--fs-xs)/1.2 var(--font-ui); max-width: 9rem; }
   @media (min-width: 56.25rem) { .stuck .art { width: 132px; } }

@@ -459,8 +459,14 @@ test('Coffee Tour (iPhone) : commencé d’un geste, repris après rechargement,
   });
   await page.goto('/fr/belgique/liege/quartier/centre-carre/');
   const n = await page.locator('.list > li').count();
-  await page.getByRole('button', { name: 'Commencer ce tour' }).click();
-  await expect(page.getByRole('button', { name: 'Arrêter le tour' })).toBeVisible();
+  const map = page.locator('.tour a.btn'), begin = page.getByRole('button', { name: 'Commencer' });
+  await expect(begin).toBeVisible();
+  for (const width of [320, 390]) { // « Carte » et « Commencer » sur une seule ligne
+    await page.setViewportSize({ width, height: 844 });
+    expect((await begin.boundingBox())!.y, `@${width}`).toBe((await map.boundingBox())!.y);
+  }
+  await page.getByRole('button', { name: 'Commencer' }).click();
+  await expect(page.getByRole('button', { name: 'Arrêter' })).toBeVisible();
   await expect(page.locator('[data-coffee-tour] p')).toContainText('écran verrouillé');
   const start = calls.find(([name]) => name === 'start')![1];
   expect(start).toMatchObject({ path: '/fr/belgique/liege/quartier/centre-carre/', seen: [] });
@@ -468,8 +474,8 @@ test('Coffee Tour (iPhone) : commencé d’un geste, repris après rechargement,
   expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
   await page.reload();
   await expect.poll(() => calls.at(-1)![0]).toBe('update');
-  await page.getByRole('button', { name: 'Arrêter le tour' }).click();
-  await expect(page.getByRole('button', { name: 'Commencer ce tour' })).toBeVisible();
+  await page.getByRole('button', { name: 'Arrêter' }).click();
+  await expect(page.getByRole('button', { name: 'Commencer' })).toBeVisible();
   expect(calls.at(-1)![0]).toBe('end');
 });
 

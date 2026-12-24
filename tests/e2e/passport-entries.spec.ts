@@ -90,6 +90,13 @@ test('journal : filtres en URL, « Mes cafés » avec nombre de passages', async
   await expect(page.getByRole('heading', { name: 'Mes cafés', level: 1 })).toBeVisible();
 });
 
+test('planche : un sticker obtenu a un liseré, même crème sur papier crème', async ({ page }) => {
+  await page.goto('/fr/passport/planche/');
+  const art = page.locator('.stuck .badge-stamp').first();
+  await expect(art).toBeVisible();
+  expect((await art.evaluate((el) => getComputedStyle(el).filter)).match(/drop-shadow/g)).toHaveLength(4);
+});
+
 test('Moi : rouage 44 × 44 vers Paramètres, pas de seconde planche ni de gros solde', async ({ page }) => {
   await page.goto('/fr/profil/');
   const gear = page.getByRole('link', { name: 'Paramètres' });
