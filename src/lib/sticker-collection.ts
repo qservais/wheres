@@ -116,7 +116,8 @@ export function pocketCollection(pp: Pick<Passport, 'progress' | 'info' | 'heldI
   ].filter((x) => x.src).sort((a, b) => b.at - a.at).map((x) => ({ name: x.name, art: stickerPng(x.src!) }));
   return {
     total: pp.mine.length + pp.shopMine.length + secrets,
-    next: reach && { name: stickerName(pp.info[reach.id]), left: reach.p.target - reach.p.current },
+    // `cafe` : il manque des cafés, pas des villes, des quartiers ou des avis. Le widget n'écrit « Plus qu'un café ! » qu'à cette condition.
+    next: reach && { name: stickerName(pp.info[reach.id]), left: reach.p.target - reach.p.current, cafe: /^(bronze|argent|or|local-legend|quartier|theme):/.test(reach.id) },
     // Un même dessin peut servir à deux badges : une seule fois dans iMessage.
     stickers: stickers.filter((x, i) => stickers.findIndex((y) => y.art === x.art) === i),
   };

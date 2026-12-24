@@ -197,7 +197,7 @@ function bindSignIn() {
 }
 
 const SYNCED = 'wc:stickers-synced';
-/** Donne ma collection au téléphone (StickersPlugin.swift) : le widget et iMessage la lisent sans ouvrir l'app. */
+/** Donne ma collection au téléphone (StickersPlugin.swift) : les widgets et iMessage la lisent sans ouvrir l'app. */
 function bindStickers() {
   const st = plugin('Stickers');
   if (!st) return;
@@ -209,12 +209,12 @@ function bindStickers() {
       sessionStorage.setItem(SYNCED, '1');
     } catch { /* hors ligne : la dernière collection reste */ }
   };
-  // À l'ouverture de l'app, sur le passeport, après une visite confirmée. On se connecte et se déconnecte sur ces deux pages : la suivante resynchronise.
+  // À l'ouverture de l'app, sur le passeport, après une visite confirmée ou un sticker gagné. On se connecte et se déconnecte sur ces deux pages : la suivante resynchronise.
   mount('main', () => {
     if (/\/(connexion|profil\/parametres)\//.test(location.pathname)) sessionStorage.removeItem(SYNCED);
     else if (location.pathname.includes('/passport/') || !sessionStorage.getItem(SYNCED)) sync();
   });
-  document.addEventListener('wc:haptic', (e) => { if ((e as CustomEvent<HapticKind>).detail === 'checkin') sync(); });
+  document.addEventListener('wc:haptic', (e) => { if ((e as CustomEvent<HapticKind>).detail !== 'like' && (e as CustomEvent<HapticKind>).detail !== 'tab') sync(); });
 }
 
 /** Interrupteur de Paramètres réglé sur l'appareil : reflète l'état réel, et explique si le système refuse. */

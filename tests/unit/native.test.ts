@@ -389,13 +389,21 @@ describe('collection donnée à l’iPhone', () => {
     await new Promise((r) => setTimeout(r));
     /** L'écran suivant, dans le même document. */
     const next = async (path: string) => { location.pathname = path; screen.main = { closest: () => screen.main }; on['astro:after-swap']({}); await new Promise((r) => setTimeout(r)); };
-    return { saved, session, next };
+    return { saved, session, next, on };
   };
   const done = { 'wc:stickers-synced': '1' };
   it('à l’ouverture puis sur le passeport, pas à chaque page', async () => {
     expect((await visit('/fr/')).saved).toEqual([{ json: '{"total":1}' }]);
     expect((await visit('/fr/explore/', done)).saved).toEqual([]);
     expect((await visit('/fr/passport/', done)).saved).toHaveLength(1);
+  });
+  it('après un tampon, un sticker ou un secret gagné ; pas après un simple toucher', async () => {
+    for (const [detail, n] of [['checkin', 1], ['sticker', 1], ['secret', 1], ['like', 0], ['tab', 0]] as const) {
+      const { saved, on } = await visit('/fr/explore/', done);
+      on['wc:haptic']({ detail, preventDefault: () => {} });
+      await new Promise((r) => setTimeout(r));
+      expect(saved, detail).toHaveLength(n);
+    }
   });
   it('connexion et déconnexion : la page suivante resynchronise', async () => {
     for (const p of ['/fr/connexion/', '/fr/profil/parametres/']) {

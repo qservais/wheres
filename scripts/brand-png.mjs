@@ -2,7 +2,7 @@
 // Les images de partage (og-default.png, og/*.png) viennent de scripts/og-images.ts.
 // Usage : node scripts/brand-png.mjs
 import sharp from 'sharp';
-import { mkdirSync, readdirSync, readFileSync } from 'node:fs';
+import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 
 const dir = new URL('../public/brand/', import.meta.url);
 const svg = (f) => readFileSync(new URL(`logos/${f}`, dir));
@@ -45,6 +45,14 @@ const [r, g, b] = await sharp(appIcon).extract({ left: 0, top: 0, width: 1, heig
 for (const { filename, size, scale } of JSON.parse(readFileSync(new URL('Contents.json', set))).images) {
   const [w, h] = size.split('x').map((n) => Math.round(parseFloat(n) * parseInt(scale)));
   await sharp(appIcon).resize(w, h, { fit: 'contain', background: { r, g, b } }).flatten({ background: { r, g, b } }).png().toFile(new URL(filename, set).pathname.replaceAll('%20', ' '));
+}
+
+// Poses des widgets (NearbyView.swift) : le trait seul, que l'iPhone teinte selon le jour, la nuit ou la couleur choisie. 104 pt en 3×.
+for (const [name, pose] of [['Mascotte', '04-nearby'], ['Pause', '05-coffee-break'], ['Guet', '17-lookout'], ['Collection', '08-collection'], ['Ferme', '23-closed']]) {
+  const to = new URL(`Widget/Assets.xcassets/${name}.imageset/`, ios).pathname;
+  mkdirSync(to, { recursive: true });
+  await sharp(readFileSync(new URL(`mascots/${pose}.svg`, dir)), { density: 300 }).trim().resize(312, 312, { fit: 'contain', background: '#0000' }).png({ palette: true }).toFile(`${to}${name.toLowerCase()}.png`);
+  writeFileSync(`${to}Contents.json`, JSON.stringify({ images: [{ filename: `${name.toLowerCase()}.png`, idiom: 'universal', scale: '3x' }], info: { author: 'xcode', version: 1 }, properties: { 'template-rendering-intent': 'template' } }, null, 2) + '\n');
 }
 
 // Widget de l'écran verrouillé : le grain au latte en silhouette blanche, traits évidés (iOS n'y lit que l'opacité). 46 pt en 3×.
