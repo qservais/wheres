@@ -16,7 +16,7 @@ const cols = [
 // Rangée légale : libellés courts pour tenir sur une ligne dès 320 px, langue comprise ; le nom complet reste le nom accessible.
 const legal: [string, string, string?][] = [
   ...(compact ? [['Méthode', u('methode/'), 'Notre méthode'] as [string, string, string]] : []),
-  ['Confidentialité', u('confidentialite/')], ['Cookies', u('confidentialite/#mesure'), 'Cookies et mesure d’audience'], ['Mentions', u('mentions-legales/'), 'Mentions légales'], ['Conditions', u('conditions/')],
+  ['Confidentialité', u('confidentialite/')], ...(compact ? [] : [['Cookies', u('confidentialite/#mesure'), 'Cookies et mesure d’audience'] as [string, string, string]]), ['Mentions', u('mentions-legales/'), 'Mentions légales'], ['Conditions', u('conditions/')],
 ];
 ---
 <footer class:list={['app-footer', { compact }]}>

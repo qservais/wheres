@@ -51,17 +51,22 @@ function view() {
 }
 
 function start() {
-  if (on) return;
-  on = true;
+  if (w.dataLayer) return;
   const member = document.querySelector<HTMLMetaElement>('meta[name="wc-me"]')?.content ? 'oui' : 'non';
   w.dataLayer = [];
   gtag('consent', 'default', { ad_storage: 'denied', ad_user_data: 'denied', ad_personalization: 'denied', analytics_storage: 'granted' });
   w.dataLayer.push({ platform: document.documentElement.dataset.app ?? 'web', member, page_location: cleanUrl(location.href) });
   w.dataLayer.push({ 'gtm.start': Date.now(), event: 'gtm.js' });
-  if (location.hostname === 'wheres.coffee') document.head.appendChild(Object.assign(document.createElement('script'), { async: true, src: `https://www.googletagmanager.com/gtm.js?id=${GTM}` }));
-  view();
-  if (member === 'oui' && localStorage.getItem(MEMBER) !== 'oui') track('login');
-  localStorage.setItem(MEMBER, member);
+  // Rien avant que Tag Manager soit prêt : un événement en file passerait devant la balise Google, qui démarrerait sans ses réglages
+  // (page vue en double, adresse complète).
+  const ready = () => {
+    on = true;
+    view();
+    if (member === 'oui' && localStorage.getItem(MEMBER) !== 'oui') track('login');
+    localStorage.setItem(MEMBER, member);
+  };
+  if (location.hostname !== 'wheres.coffee') return ready();
+  document.head.appendChild(Object.assign(document.createElement('script'), { async: true, src: `https://www.googletagmanager.com/gtm.js?id=${GTM}`, onload: ready }));
 }
 
 /** Retirer son accord efface les cookies de mesure et recharge la page : Google n'y est plus. */
@@ -69,7 +74,7 @@ function choose(ok: boolean) {
   localStorage.setItem(KEY, JSON.stringify({ ok, at: Date.now() }));
   if (ok) return start();
   localStorage.removeItem(MEMBER);
-  if (!on) return;
+  if (!w.dataLayer) return;
   for (const c of document.cookie.split('; ')) if (c.startsWith('_ga')) document.cookie = `${c.split('=')[0]}=; Max-Age=0; path=/; domain=.${location.hostname}`;
   location.reload();
 }
