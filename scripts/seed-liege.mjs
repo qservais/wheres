@@ -143,7 +143,7 @@ export function buildSeedStatements(candidats, selection, { media = {}, hours = 
     for (const m of media[c.slug] ?? []) {
       out.push(insert('cafe_media', {
         id: stableId(`media:${m.r2_key}`), cafe_id: id, r2_key: m.r2_key, source_url: m.source_url, author: m.author,
-        platform: m.platform, retrieved_at: ms(m.retrieved_at), alt_fr: m.platform === m.author ? `Devanture de ${c.nom}` : `Photo publiée par ${m.author} (${m.platform})`, status: 'active', position: m.n,
+        platform: m.platform, retrieved_at: ms(m.retrieved_at), alt_fr: m.alt ?? (m.platform === m.author ? `Devanture de ${c.nom}` : `Photo publiée par ${m.author} (${m.platform})`), status: 'active', position: m.n,
       }) + ' ON CONFLICT(id) DO UPDATE SET position = excluded.position');
     }
   }
