@@ -130,7 +130,7 @@ const fallback = [...cafe.slug].reduce((n, ch) => n + ch.charCodeAt(0), 0) % 2 ?
   .rail .like { position: absolute; top: 4px; right: 4px; margin: 0; }
   .rail .like :global(.like-btn) { border: 5px solid transparent; border-radius: 999px; background: var(--paper) padding-box; }
   /* Vignette étroite (deux colonnes sur téléphone) : photo en hauteur, comme la plupart des photos de cafés ; le corps du nom suit la largeur. */
-  @container (max-width: 13rem) {
+  @container (max-width: 15rem) {
     .rail .media { aspect-ratio: 3 / 4; }
     .rail .body { padding: 10px; }
     .rail .name { font-size: clamp(1rem, 11.7cqi, var(--fs-ml)); }
