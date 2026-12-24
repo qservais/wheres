@@ -3,6 +3,7 @@ import { STICKER_LABELS } from "./sticker-labels";
 // Registre de la Sticker Library (48 SVG 512 × 512 dans public/brand/stickers/), généré depuis son manifest.json.
 // `id` est la clé graphique stable. `integrationStatus` est une intention éditoriale, jamais une règle de déblocage :
 // seules les correspondances de BADGE_STICKERS, vers des badges réels de src/domain/badges.ts, sont actives.
+// `?v=` dans `file` : à augmenter quand un dessin est remplacé (cache d'une journée, public/_headers).
 // Les stickers de la boutique (prix dans src/domain/shop.ts, STICKER_PRICES) s'échangent contre des woffees.
 export const STICKERS = [
   { id: "first-sip", name: "First Sip", file: "stickers/01-first-sip.svg", series: "A — Passeport & Liège", category: "milestone", integrationStatus: "once_first_confirmed" },
@@ -11,9 +12,9 @@ export const STICKERS = [
   { id: "half-city", name: "La moitié de Liège", file: "stickers/04-half-city.svg", series: "A — Passeport & Liège", category: "milestone", integrationStatus: "city_half_candidate" },
   { id: "local-legend", name: "Local Legend", file: "stickers/05-local-legend.svg", series: "A — Passeport & Liège", category: "district", integrationStatus: "candidate" },
   { id: "city-complete-liege", name: "Liège 100 %", file: "stickers/06-city-complete-liege.svg", series: "A — Passeport & Liège", category: "milestone", integrationStatus: "city_complete_candidate" },
-  { id: "outremeuse", name: "Outremeuse", file: "stickers/07-outremeuse.svg", series: "A — Passeport & Liège", category: "district", integrationStatus: "district_candidate" },
-  { id: "hors-chateau", name: "Hors-Château", file: "stickers/08-hors-chateau.svg", series: "A — Passeport & Liège", category: "district", integrationStatus: "district_candidate" },
-  { id: "centre-liege", name: "Centre · Liège", file: "stickers/09-centre-liege.svg", series: "A — Passeport & Liège", category: "district", integrationStatus: "district_candidate" },
+  { id: "outremeuse", name: "Outremeuse", file: "stickers/07-outremeuse.svg?v=2", series: "A — Passeport & Liège", category: "district", integrationStatus: "district_candidate" },
+  { id: "hors-chateau", name: "Hors-Château", file: "stickers/08-hors-chateau.svg?v=2", series: "A — Passeport & Liège", category: "district", integrationStatus: "district_candidate" },
+  { id: "centre-liege", name: "Centre · Liège", file: "stickers/09-centre-liege.svg?v=2", series: "A — Passeport & Liège", category: "district", integrationStatus: "district_candidate" },
   { id: "coffee-traveller", name: "Coffee Traveller", file: "stickers/10-coffee-traveller.svg", series: "A — Passeport & Liège", category: "travel", integrationStatus: "candidate" },
   { id: "explorer-50", name: "50 Cafés · Explorer", file: "stickers/11-explorer-50.svg", series: "A — Passeport & Liège", category: "milestone", integrationStatus: "threshold_candidate_50" },
   { id: "tamponne", name: "Tamponné !", file: "stickers/12-tamponne.svg", series: "A — Passeport & Liège", category: "milestone", integrationStatus: "confirmed_visit_candidate" },
@@ -145,7 +146,7 @@ export const stickerForBadge = (badgeId: string): StickerEntry | undefined => {
 export const DISTRICT_ART: Record<string, string> = {
   'quartier:liege:saint-jacques-avroy': '/brand/stickers/quartiers/saint-jacques-avroy.svg?v=4',
   'quartier:liege:saint-paul-cathedrale': '/brand/stickers/quartiers/saint-paul-cathedrale.svg?v=4',
-  'quartier:liege:guillemins': '/brand/stickers/quartiers/guillemins.svg',
+  'quartier:liege:guillemins': '/brand/stickers/quartiers/guillemins.svg?v=2',
   'quartier:liege:belle-ile': '/brand/stickers/quartiers/belle-ile.svg',
   'quartier:liege:longdoz-mediacite': '/brand/stickers/quartiers/longdoz-mediacite.svg',
 };
