@@ -2,8 +2,11 @@
 // Règle de parité : docs/superpowers/specs/2026-12-22-app-mobile-design.md. Aucune dépendance npm Capacitor dans le build web.
 
 import { COFFEE_LINES } from '../lib/coffee-lines';
+import { GUIDE } from '../lib/features';
+import { locationAllowed } from '../lib/locate';
 import { track } from './analytics';
 import { bindTour } from './coffee-tour';
+import type { Phone } from './guide';
 import { go, mount } from './screen';
 
 export type Plugin = Record<string, (...args: any[]) => any>;
@@ -53,6 +56,13 @@ export async function setWeekendReminder(on: boolean): Promise<boolean> {
   } catch {
     return weekendReminderOn();
   }
+}
+
+/** Le rappel du samedi, et la pause café du jour qui le lui laisse ou le reprend. */
+async function switchWeekend(on: boolean) {
+  const now = await setWeekendReminder(on);
+  if (dailyOn()) await armDaily().catch(() => {});
+  return now;
 }
 
 const DAILY_KEY = 'wc:app:daily'; // absent = coupé ; sinon, jour de la dernière programmation
@@ -114,7 +124,6 @@ export async function testNotification(url = 'https://wheres.coffee/fr/explore/'
 }
 
 const NEARBY_KEY = 'wc:app:nearby'; // absent = coupé ; sinon, date (ms) du dernier armement
-const NEARBY_ASKED = 'wc:app:nearby-asked'; // déjà proposé sur ce téléphone, quelle que soit la réponse
 const NEARBY_REFUSED = 'Impossible de l’activer. Dans Réglages, autorise les notifications et la position exacte de Where’s Coffee?, puis réessaie.';
 const NEARBY_ME = 'wc:app:nearby-me'; // compte pour lequel les messages ont été écrits
 const NEARBY_FRESH = 36e5;
@@ -152,24 +161,45 @@ export async function setNearby(on: boolean, ask = true): Promise<boolean> {
   }
 }
 
-/**
- * Premier lancement sur iPhone : un écran dit à quoi servent la position et les notifications, puis iOS pose ses deux questions.
- * Un seul bouton : Apple refuse qu'un écran maison permette d'éviter la demande du système.
- */
-function welcome() {
-  const dlg = document.querySelector<HTMLDialogElement>('dialog[data-welcome]');
-  if (!dlg || nearbyOn() || localStorage.getItem(NEARBY_ASKED)) return;
-  dlg.addEventListener('cancel', (e) => e.preventDefault());
-  dlg.querySelector('button')!.addEventListener('click', async (e) => {
-    (e.currentTarget as HTMLButtonElement).disabled = true;
-    localStorage.setItem(NEARBY_ASKED, '1');
-    await call('Nearby', 'askLocation'); // d'abord : le widget se remplit dans la foulée
-    await setNearby(true);
-    dlg.classList.add('closing');
-    await Promise.allSettled(dlg.getAnimations().map((a) => a.finished));
-    dlg.close();
-  });
-  dlg.showModal();
+/** Ce que le guide de première ouverture peut demander à ce téléphone (guide.ts). */
+function phoneForGuide(): Phone {
+  const near = plugin('Nearby'), ln = plugin('LocalNotifications');
+  const status = async (): Promise<NearbyStatus | undefined> => call('Nearby', 'status');
+  return {
+    located: async () => (near ? Boolean((await status())?.location) : locationAllowed()),
+    askLocation: near?.askLocation && (async () => Boolean((await call('Nearby', 'askLocation'))?.on)),
+    notified: async () => Boolean((await status())?.notifications),
+    alertsOn: async () => { const s = nearbyOn() ? await status() : undefined; return Boolean(s && !nearbyProblem(s)); },
+    // La réponse vient de ce que le téléphone a vraiment programmé, pas de notre préférence.
+    enableAlerts: near?.arm && near.status && (async () => {
+      const before = Date.now();
+      await setNearby(true);
+      const s = await status();
+      if (!s?.notifications || !s.location) return 'refused';
+      if (!s.precise) return 'precise';
+      if (s.armedAt < before - 1000 || (s.failed && !s.cafes.length)) return 'offline';
+      return s.cafes.length ? 'on' : 'none';
+    }),
+    reminderOn: weekendReminderOn,
+    enableReminder: ln && (async () => {
+      if (!await switchWeekend(true)) return false;
+      const pending: { notifications?: { id: number }[] } | undefined = await call('LocalNotifications', 'getPending');
+      return !pending?.notifications || pending.notifications.some((n) => n.id === WEEKEND_REMINDER.id);
+    }),
+    tap: () => { haptic('tab'); },
+  };
+}
+let guide: typeof import('./guide') | undefined;
+/** Chargé seulement dans l'app : le site ne porte pas ce poids. */
+function loadGuide() {
+  if (!GUIDE || !document.querySelector('dialog[data-guide]')) return;
+  document.documentElement.dataset.guide = '';
+  let keys: string[] = [];
+  try { keys = Object.keys(localStorage); } catch { /* stockage refusé */ }
+  // Adresse qui a ouvert l'app, si elle mène ailleurs qu'à l'accueil.
+  const launch = async () => { const url: string | undefined = (await call('App', 'getLaunchUrl'))?.url; return url && !/^\/([a-z]{2}\/)?$/.test(deepLinkPath(url) ?? '/') ? url : null; };
+  import('./guide').then((g) => { guide = g; g.initGuide(phoneForGuide(), launch, keys); })
+    .catch(() => { delete document.documentElement.dataset.guide; document.dispatchEvent(new Event('wc:guide-end')); });
 }
 
 /** Les cafés surveillés suivent le membre : à l'ouverture et au retour dans l'app (une fois par heure au plus), après un passage, au changement de compte. */
@@ -312,7 +342,7 @@ export function initNative() {
 
   const app = plugin('App');
   // Écouter « backButton » coupe le comportement par défaut d'Android : on le refait, puis on quitte en bout d'historique.
-  app?.addListener?.('backButton', ({ canGoBack }: { canGoBack: boolean }) => (canGoBack ? history.back() : app.exitApp()));
+  app?.addListener?.('backButton', ({ canGoBack }: { canGoBack: boolean }) => (guide?.guideBack() ? undefined : canGoBack ? history.back() : app.exitApp()));
   app?.addListener?.('appUrlOpen', ({ url }: { url: string }) => { const path = deepLinkPath(url); if (path) go(path); });
   // Notification touchée : celle d'un café ouvre sa fiche.
   plugin('LocalNotifications')?.addListener?.('localNotificationActionPerformed', ({ notification }: any) => {
@@ -363,18 +393,14 @@ export function initNative() {
 
   // Moi → Paramètres : états locaux à l'appareil, coupés par défaut.
   const refused = 'Impossible d’activer le rappel. Autorise les notifications de Where’s Coffee? dans les réglages de ton téléphone, puis réessaie.';
-  bindSwitch('weekend-reminder', weekendReminderOn, async (on) => {
-    const now = await setWeekendReminder(on);
-    if (dailyOn()) await armDaily().catch(() => {}); // le samedi change de main
-    return now;
-  }, refused);
+  bindSwitch('weekend-reminder', weekendReminderOn, switchWeekend, refused);
   bindSwitch('daily', dailyOn, setDaily, refused);
   keepDaily();
   bindNotificationTools();
+  loadGuide();
   if (plugin('Nearby')) {
     mount('[data-nearby-row]', (row) => { row.hidden = false; });
     bindSwitch('nearby', nearbyOn, setNearby, NEARBY_REFUSED);
-    welcome();
     keepNearby();
   }
 }

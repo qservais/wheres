@@ -288,6 +288,7 @@ const mapHref = (() => { const u = new URLSearchParams(); for (const t of tags) 
     }
   } catch {} };
   receive();
+  document.addEventListener('wc:near', receive, { signal: gone }); // position arrivée après l'écran (guide.ts)
   document.addEventListener('astro:after-swap', receive, { signal: gone }); // Explorer gardé en mémoire la reçoit aussi
   });
 </script>

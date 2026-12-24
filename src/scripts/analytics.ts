@@ -81,9 +81,9 @@ function choose(ok: boolean) {
 
 export function initAnalytics() {
   if (choice()) start();
-  const box = document.querySelector<HTMLElement>('[data-consent]')!, welcome = document.querySelector<HTMLDialogElement>('dialog[data-welcome]');
+  const box = document.querySelector<HTMLElement>('[data-consent]')!;
   const ask = () => { box.hidden = choice() !== null; };
-  if (welcome?.open) welcome.addEventListener('close', ask, { once: true }); else ask(); // premier lancement de l'app : une question à la fois
+  if (document.documentElement.dataset.guide !== undefined) document.addEventListener('wc:guide-end', ask, { once: true }); else ask(); // app : après le guide de première ouverture, une question à la fois
   document.addEventListener('click', (e) => {
     const t = e.target as Element, set = t.closest<HTMLElement>('[data-consent-set]');
     if (set) { choose(set.dataset.consentSet === 'oui'); ask(); states(); return; }

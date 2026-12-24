@@ -129,7 +129,7 @@ const required = {
         style.textContent = css;
         const host = document.createElement('div');
         host.className = 'wc-intro-host';
-        const cleanup = () => { host.remove(); style.remove(); };
+        const cleanup = () => { host.remove(); style.remove(); over(); };
         try {
           document.head.appendChild(style);
           document.body.appendChild(host);
@@ -139,8 +139,10 @@ const required = {
         } catch { cleanup(); }
       }
 
+      // Le guide de première ouverture (guide.ts) attend ce signal.
+      const over = () => { Object.assign(g!, { over: true }); document.dispatchEvent(new Event('wc:intro-end')); };
       // Toute sortie sans intro (images absentes, échéance, geste du visiteur, erreur) lève le voile : l'accueil apparaît d'un coup.
-      if (g) start(g).catch(() => document.querySelectorAll('.wc-intro-host').forEach((h) => h.remove())).finally(() => { if (!document.querySelector('.wc-intro-host')) g.uncover?.(); });
+      if (g) start(g).catch(() => document.querySelectorAll('.wc-intro-host').forEach((h) => h.remove())).finally(() => { if (!document.querySelector('.wc-intro-host')) { g.uncover?.(); over(); } });
     </script>
   </>
 )}

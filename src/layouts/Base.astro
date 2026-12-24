@@ -10,12 +10,12 @@ import TabBar from '../components/TabBar.astro';
 import AppFooter from '../components/AppFooter.astro';
 import StickerReveal from '../components/StickerReveal.astro';
 import SecretReveal from '../components/SecretReveal.astro';
-import AppWelcome from '../components/AppWelcome.astro';
+import AppGuide from '../components/AppGuide.astro';
 import Consent from '../components/Consent.astro';
 import QrScanner from '../components/QrScanner.astro';
 import { headerData, showRanking } from '../lib/once';
 import { APP_UA } from '../lib/app';
-import { SCANNER } from '../lib/features';
+import { GUIDE, SCANNER } from '../lib/features';
 import { OG_ALT } from '../lib/og';
 import type { Lang } from '../lib/i18n';
 
@@ -127,7 +127,7 @@ const og = ogImage ?? { src: '/brand/og-default.png', alt: OG_ALT.default, width
     </main>
     {footer && <AppFooter lang={lang} compact={footer === 'compact'} />}
     {tabbar && <TabBar lang={lang} />}
-    <AppWelcome />
+    {GUIDE && <AppGuide lang={lang} />}
     <Consent lang={lang} />
     {user && <QrScanner />}
     {user && <StickerReveal lang={lang} />}
