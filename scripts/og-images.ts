@@ -13,7 +13,7 @@ const root = path.resolve(import.meta.dirname, '..');
 type Kit = Extract<Card['art'], { kit: string }>;
 const kit = (file: string, panel: Kit['panel']): Kit => ({ kit: file, panel });
 
-// Visuel du kit par thème ; un thème absent d'ici prend la mascotte « Découvrir ». Un quartier prend son sticker (badgeArtSrc).
+// Visuel du kit par thème ; un thème absent d'ici prend la mascotte « Découvrir ». Un quartier prend son sticker (badgeArtSrc), sur Miel, sauf celui qui est déjà jaune.
 const THEME_ART: Record<string, Kit> = {
   specialite: kit('stickers/46-specialite.svg', 'miel'),
   brunch: kit('stickers/19-brunch.svg', 'cobalt'),
@@ -37,7 +37,7 @@ await run(
       { name: 'og/boutique', title: 'Boutique', sub: 'Échange tes woffees contre des stickers pour ton passeport et les offres des cafés partenaires.', art: kit('mascots/22-celebrate.svg', 'praline') },
       ...(await loadGraph(db)).cities.flatMap((city) => city.pages.map((p) => ({
         name: `og/${city.slug}-${p.kind}-${p.slug}`, title: p.h1,
-        art: p.kind === 'quartier' ? kit(badgeArtSrc(`quartier:${city.slug}:${p.slug}`)?.replace('/brand/', '') ?? 'mascots/04-nearby.svg', 'miel') : THEME_ART[p.slug] ?? kit('mascots/01-discover.svg', 'miel'),
+        art: p.kind === 'quartier' ? kit(badgeArtSrc(`quartier:${city.slug}:${p.slug}`)?.replace('/brand/', '').replace(/\?.*$/, '') ?? 'mascots/04-nearby.svg', p.slug === 'saint-jacques-avroy' ? 'cobalt' : 'miel') : THEME_ART[p.slug] ?? kit('mascots/01-discover.svg', 'miel'),
       }))),
     ];
     const browser = await openCards();
