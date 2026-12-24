@@ -4,7 +4,7 @@ LE GUIDE
 Une sélection de coffee shops et de cafés de spécialité, relue avant publication. Aucun café ne paie pour y figurer ni pour être mieux placé.
 Chaque fiche donne l'adresse, les infos pratiques, ce qu'on trouve au comptoir, des photos créditées et la date de la dernière vérification. Ce qu'on n'a pas pu vérifier s'affiche « Non renseigné ». On n'invente ni horaire, ni prix, ni note.
 Cherche par nom, par rue ou par quartier, ou choisis selon l'envie : torréfié sur place, brunch, matcha, terrasse, de quoi travailler.
-Pas d'idée ? « Autour de moi » classe les cafés par distance, et « Un café au hasard » choisit à ta place.
+Pas d'idée ? « Autour de moi » classe les cafés par distance, et « Un café au hasard » choisit à ta place. Un café te tente ? « À visiter » le garde dans ta liste.
 
 LA CARTE
 Tous les cafés sur un plan de la ville. Ouvre une fiche, touche « Y aller » et ton appli de navigation prend le relais.
@@ -28,6 +28,9 @@ Pour laisser un avis, il faut une visite confirmée. 280 caractères, pas de not
 SUR TON IPHONE
 Un widget affiche le café ouvert le plus proche, sur l'écran d'accueil ou l'écran verrouillé. Un autre montre tes derniers stickers, et tu peux coller ceux que tu as gagnés dans tes conversations iMessage. Et si tu actives « Arrête-toi pour un café », une notification te prévient quand tu passes près d'un café du guide que tu n'as pas encore visité. Ta position reste sur ton iPhone.
 Envie d'une balade ? Le Coffee Tour d'un quartier met ses cafés dans l'ordre de marche. Lance-le : ta progression et le prochain café s'affichent sur l'écran verrouillé.
+
+TU TIENS UN CAFÉ ?
+Revendique ta fiche, c'est gratuit. Une fois ta demande validée, tu tiens tes horaires, tes fermetures et tes photos à jour, et tu réponds aux avis.
 
 TES DONNÉES
 Tu explores sans compte. Pour tenir un passeport, une adresse e-mail suffit : tu reçois un code à 6 chiffres, donc aucun mot de passe à retenir.

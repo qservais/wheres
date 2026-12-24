@@ -7,6 +7,7 @@ A selection of coffee shops and specialty cafés, reviewed before anything is pu
 Each page gives the address, practical details, what's on the counter, credited photos and the date we last checked. Anything we couldn't verify is shown as "Non renseigné" (not provided). We don't make up opening hours, prices or scores.
 Search by name, street or neighbourhood, or browse by mood: roasted on site, brunch, matcha, a terrace, somewhere to work.
 Can't decide? "Autour de moi" sorts cafés by distance, and "Un café au hasard" picks one for you.
+Tempted by a café? "À visiter" keeps it in your list.
 
 THE MAP
 Every café on a map of the city. Open one, tap "Y aller" and your maps app takes over.
@@ -30,6 +31,9 @@ To post a review you need a confirmed visit. 280 characters, no star rating, no 
 ON YOUR IPHONE
 A widget shows the nearest open café, on the home screen or the lock screen. Another one shows your latest stickers, and you can drop the ones you earned into your iMessage conversations. Turn on "Arrête-toi pour un café" and a notification lets you know when you walk past a café from the guide you haven't visited yet. Your location stays on your iPhone.
 Fancy a walk? A neighbourhood's Coffee Tour lists its cafés in walking order. Start it, and your progress and the next café show on the lock screen.
+
+DO YOU RUN A CAFÉ?
+Claim your page, it's free. Once your request is approved, you keep your opening hours, closures and photos up to date, and you reply to reviews.
 
 YOUR DATA
 You can browse without an account. To keep a passport, an email address is enough: we send you a 6-digit code, so there's no password to remember.
