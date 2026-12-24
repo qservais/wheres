@@ -1284,15 +1284,25 @@
  "the-cap-liege": [
   {
    "n": 1,
-   "r2_key": "cafes/01MA9N5CG0YVS4NJT006KDF5BK/1.webp",
+   "r2_key": "cafes/01MA9N5CG0YVS4NJT006KDF5BK/6.webp",
    "source_url": "https://www.instagram.com/p/DgiPPO0O-T8/",
    "author": "@thecapliege (collab @label5.9)",
    "platform": "Instagram",
-   "retrieved_at": "2026-12-20",
-   "cover": true
+   "retrieved_at": "2026-12-24",
+   "cover": true,
+   "alt": "Comptoir en bois et tabourets léopard, salle et banquettes au fond"
   },
   {
    "n": 2,
+   "r2_key": "cafes/01MA9N5CG0YVS4NJT006KDF5BK/7.webp",
+   "source_url": "https://www.instagram.com/thecapliege/",
+   "author": "@thecapliege",
+   "platform": "Instagram",
+   "retrieved_at": "2026-12-24",
+   "alt": "Tables en métal, chaises et banquettes en velours rouge sous un plafond en bois"
+  },
+  {
+   "n": 3,
    "r2_key": "cafes/01MA9N5CG0YVS4NJT006KDF5BK/2.webp",
    "source_url": "https://www.instagram.com/p/Dg2R8kbtW_N/",
    "author": "@thecapliege",
@@ -1300,7 +1310,25 @@
    "retrieved_at": "2026-12-20"
   },
   {
-   "n": 3,
+   "n": 4,
+   "r2_key": "cafes/01MA9N5CG0YVS4NJT006KDF5BK/8.webp",
+   "source_url": "https://www.instagram.com/thecapliege/",
+   "author": "@thecapliege",
+   "platform": "Instagram",
+   "retrieved_at": "2026-12-24",
+   "alt": "Table dressée avec verres, bougie et serviette The Cap"
+  },
+  {
+   "n": 5,
+   "r2_key": "cafes/01MA9N5CG0YVS4NJT006KDF5BK/9.webp",
+   "source_url": "https://www.instagram.com/thecapliege/",
+   "author": "@thecapliege",
+   "platform": "Instagram",
+   "retrieved_at": "2026-12-24",
+   "alt": "Cappuccino et croissant sur une table en marbre"
+  },
+  {
+   "n": 6,
    "r2_key": "cafes/01MA9N5CG0YVS4NJT006KDF5BK/3.webp",
    "source_url": "https://www.instagram.com/p/Dgqc00QOQEn/",
    "author": "@thecapliege",
@@ -1308,7 +1336,7 @@
    "retrieved_at": "2026-12-20"
   },
   {
-   "n": 4,
+   "n": 7,
    "r2_key": "cafes/01MA9N5CG0YVS4NJT006KDF5BK/4.webp",
    "source_url": "https://www.instagram.com/p/Dg7n11MjbMz/",
    "author": "@thecapliege",
@@ -1316,12 +1344,13 @@
    "retrieved_at": "2026-12-20"
   },
   {
-   "n": 5,
-   "r2_key": "cafes/01MA9N5CG0YVS4NJT006KDF5BK/5.webp",
+   "n": 8,
+   "r2_key": "cafes/01MA9N5CG0YVS4NJT006KDF5BK/10.webp",
    "source_url": "https://www.instagram.com/p/DgqlfTeOsFD/",
    "author": "@thecapliege",
    "platform": "Instagram",
-   "retrieved_at": "2026-12-20"
+   "retrieved_at": "2026-12-24",
+   "alt": "Enseigne « The Cap. Drinks, food & more » éclairée sur un mur en bois"
   }
  ],
  "la-fabrique": [
