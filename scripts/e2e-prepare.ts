@@ -9,7 +9,7 @@ import { eq } from 'drizzle-orm';
 import sharp from 'sharp';
 import { getPlatformProxy } from 'wrangler';
 import { getDb } from '../src/db/client';
-import { cafeMedia, cafes, session, stickerPurchases, user, visits, woffeeLedger } from '../src/db/schema';
+import { cafeMedia, cafes, redemptions, session, stickerPurchases, user, visits, woffeeLedger } from '../src/db/schema';
 import { ogKey, PHOTO_WIDTHS, variantKey } from '../src/domain/cafes';
 import { evaluateSecrets, markSecretsSeen } from '../src/domain/secret-stickers';
 import { appliquer, createOffer, publishCafe, setCafeStatus } from './ops/ops';
@@ -33,7 +33,7 @@ for (const cafe of ['constantin-cafe-mineurs', 'constantin-cafe-cathedrale']) aw
 for (const cafe of ['get-your-mug-carmes', 'get-your-mug-guillemins']) await appliquer(db, 'cafe enseigne', { cafe, enseigne: 'get-your-mug', nom: 'Get Your Mug' });
 for (const cafe of ['les-cafes-meers', 'les-cafes-meers-adalbert']) await appliquer(db, 'cafe enseigne', { cafe, enseigne: 'les-cafes-meers', nom: 'Les cafés Meers' });
 
-await createOffer(db, { cafe: 'the-coffee-liege-yosh-club', titre: '-5 % sur ta commande', description: 'Offre de test.', prix: '120', stock: '30' });
+const offre = await createOffer(db, { cafe: 'the-coffee-liege-yosh-club', titre: '-5 % sur ta commande', description: 'Offre de test.', prix: '120', stock: '30' });
 
 // Photos : un aplat aux bonnes dimensions sous chaque clé, pour que les pages aient de vraies images à charger.
 const flat = (width: number, height: number) => sharp({ create: { width, height, channels: 3, background: '#d9c7a8' } });
@@ -49,8 +49,8 @@ for (const { key } of await db.select({ key: cafeMedia.r2Key }).from(cafeMedia))
 
 // Trois membres : plus de 30 passages (journal en plusieurs tranches), un seul, aucun.
 const open = await db.select({ id: cafes.id }).from(cafes).where(eq(cafes.status, 'published')).orderBy(cafes.slug);
-for (const [id, name, count] of [['e2e-un', 'PASSPORT_COOKIE', 36], ['e2e-deux', 'REVEAL_COOKIE', 1], ['e2e-trois', 'YEAR_EMPTY_COOKIE', 0], ['e2e-chef', 'ADMIN_COOKIE', 0]] as const) {
-  await db.insert(user).values({ id, name: '', handle: id === 'e2e-chef' ? 'redaction' : `membre-${count}`, role: id === 'e2e-chef' ? 'admin' : 'user', email: `${id}@example.test`, emailVerified: true, createdAt: now, updatedAt: now });
+for (const [id, name, count] of [['e2e-un', 'PASSPORT_COOKIE', 36], ['e2e-deux', 'REVEAL_COOKIE', 1], ['e2e-trois', 'YEAR_EMPTY_COOKIE', 0], ['e2e-chef', 'ADMIN_COOKIE', 0], ['e2e-bons', 'BONS_COOKIE', 0]] as const) {
+  await db.insert(user).values({ id, name: '', handle: id === 'e2e-chef' ? 'redaction' : id === 'e2e-bons' ? 'membre-bons' : `membre-${count}`, role: id === 'e2e-chef' ? 'admin' : 'user', email: `${id}@example.test`, emailVerified: true, createdAt: now, updatedAt: now });
   for (let i = 0; i < count; i++) await db.insert(visits).values({ id: `${id}${i}`.replaceAll('-', ''), userId: id, cafeId: open[i % 12].id, visitedOn: day(i * 2 + 1), confirmation: 'declared', createdAt: now });
   const token = randomBytes(24).toString('hex');
   await db.insert(session).values({ id: `${id}-s`, token, userId: id, expiresAt: new Date(+now + 864e5), createdAt: now, updatedAt: now });
@@ -62,6 +62,15 @@ for (const [reason, ref, amount] of [['visit', 'e2e-ticket', 30], ['badge', 'fir
 }
 // Un sticker de la boutique et un de partenaire pour le premier membre (planche).
 await db.insert(stickerPurchases).values(['moka', 'partenaire-yosh-club'].map((stickerId) => ({ userId: 'e2e-un', stickerId, createdAt: now })));
+// Des bons fictifs, écrits tels quels (ni débit, ni stock, ni sticker) : un à utiliser et un utilisé pour un membre qui a de quoi en reprendre un,
+// deux à utiliser pour la rédaction, qui n'a pas un woffee.
+await db.insert(woffeeLedger).values({ id: 'e2e-bons-solde', userId: 'e2e-bons', amount: 300, reason: 'quest', ref: 'e2e-bons', createdAt: now });
+await db.insert(redemptions).values([
+  { id: 'e2ebonactif', offerId: offre.id, userId: 'e2e-bons', code: 'AAAA-2222', createdAt: now },
+  { id: 'e2ebonutilise', offerId: offre.id, userId: 'e2e-bons', code: 'BBBB-3333', createdAt: new Date(+now - 5 * 864e5), usedAt: new Date(+now - 864e5) },
+  { id: 'e2ebonchef1', offerId: offre.id, userId: 'e2e-chef', code: 'CCCC-4444', createdAt: now },
+  { id: 'e2ebonchef2', offerId: offre.id, userId: 'e2e-chef', code: 'DDDD-5555', createdAt: new Date(+now - 864e5) },
+]);
 // Le premier membre a déjà vu ses découvertes : leur annonce ne couvre pas l'écran d'un test pris au hasard.
 await evaluateSecrets(db, 'e2e-un');
 await markSecretsSeen(db, 'e2e-un');

@@ -16,15 +16,20 @@ interface Props {
   solde: number | null;
   /** Le membre a déjà le sticker de ce café. */
   owned: boolean;
+  /** Ses bons encore à utiliser pour cette offre : les consulter passe avant tout nouvel échange. */
+  bons?: { id: string }[];
   login: string;
   next: string;
 }
-const { lang, offer: o, solde, owned, login, next } = Astro.props;
+const { lang, offer: o, solde, owned, bons = [], login, next } = Astro.props;
 const sticker = partnerStickerOf(o.cafeId);
 const missing = solde === null ? 0 : Math.max(0, o.cost - solde);
 const soldOut = o.stock <= 0;
 const sheet = `offre-${o.id}`;
 const why = soldOut ? t(lang, 'offer.sold_out') : missing ? t(lang, 'offer.missing', { count: missing }) : null;
+const wallet = `/${lang}/passport/portefeuille/`;
+// Un seul bon : on arrive dessus. Plusieurs : en tête de la liste, où ils sont tous.
+const seeBon = bons.length === 1 ? `${wallet}#bon-${bons[0].id}` : `${wallet}#bons`;
 const included = sticker && (owned ? t(lang, 'offer.sticker_owned') : t(lang, 'offer.sticker_included', { name: sticker.name }));
 ---
 <PartnerCard lang={lang} offer={o}>
@@ -36,14 +41,19 @@ const included = sticker && (owned ? t(lang, 'offer.sticker_owned') : t(lang, 'o
   </details>
   <Fragment slot="foot">
     <p class="cost"><Icon name="bean" size={24} /><b>{o.cost}</b> {t(lang, 'offer.woffees', { count: o.cost })}</p>
-    {soldOut || missing > 0 ? (
+    {bons.length > 0 ? (
+      <>
+        <a class="btn btn-cta" href={seeBon} data-see-bon>{t(lang, 'offer.see_bon', { count: bons.length })}</a>
+        {!why && <button class="btn btn-ghost again" type="button" popovertarget={sheet}>{t(lang, 'offer.another')}</button>}
+      </>
+    ) : soldOut || missing > 0 ? (
       <button class="btn btn-cta" type="button" disabled aria-describedby={`${sheet}-why`}>{t(lang, 'offer.redeem')}</button>
     ) : solde === null ? (
       <a class="btn btn-cta" href={login}>{t(lang, 'offer.login')}</a>
     ) : (
       <button class="btn btn-cta" type="button" popovertarget={sheet}>{t(lang, 'offer.redeem')}</button>
     )}
-    {why && <p class:list={['why', { 'visually-hidden': soldOut }]} id={`${sheet}-why`}>{why}</p>}
+    {why && <p class:list={['why', { 'visually-hidden': soldOut }]} id={bons.length === 0 ? `${sheet}-why` : undefined}>{why}</p>}
   </Fragment>
 </PartnerCard>
 {solde !== null && !why && (
@@ -52,6 +62,7 @@ const included = sticker && (owned ? t(lang, 'offer.sticker_owned') : t(lang, 'o
       {sticker && <img src={stickerSrc(sticker)} alt="" width="512" height="512" loading="lazy" />}
       <h2 id={`${sheet}-t`}>{offerText(o.title)}</h2>
       <p><strong>{offerCafe(o.cafeName)}</strong></p>
+      {bons.length > 0 && <p class="inc" data-already>{t(lang, 'offer.already', { count: bons.length })}</p>}
       <p>{t(lang, 'offer.confirm', { cost: o.cost, count: solde - o.cost })}</p>
       {included && <p class="inc">{included}</p>}
       <input type="hidden" name="offerId" value={o.id} />
@@ -59,7 +70,7 @@ const included = sticker && (owned ? t(lang, 'offer.sticker_owned') : t(lang, 'o
       <input type="hidden" name="next" value={next} />
       <div class="row">
         <button type="button" class="btn btn-ghost" popovertarget={sheet} popovertargetaction="hide">{t(lang, 'offer.cancel')}</button>
-        <button type="submit" class="btn btn-cta">{t(lang, 'offer.redeem')}</button>
+        <button type="submit" class="btn btn-cta">{t(lang, bons.length > 0 ? 'offer.another' : 'offer.redeem')}</button>
       </div>
     </form>
   </div>
@@ -79,6 +90,7 @@ const included = sticker && (owned ? t(lang, 'offer.sticker_owned') : t(lang, 'o
   .cost b { font: var(--display-weight) 2rem/1 var(--font-display); font-variant-numeric: tabular-nums; }
   .btn { flex: 1 1 9rem; padding-inline: var(--s-3); } /* à côté du prix, ou pleine largeur dessous si c'est trop étroit */
   .btn:disabled { background: transparent; color: var(--muted); border-color: var(--muted); cursor: not-allowed; }
+  .again { flex-basis: 100%; }
   .why { flex-basis: 100%; margin: 0; font-size: var(--fs-xs); font-weight: 600; }
   .inc { font-weight: 700; }
 </style>

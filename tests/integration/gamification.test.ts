@@ -7,7 +7,8 @@ import { evaluateBadges, FIRST_STAMP_BADGES, FIRST_STAMP_WOFFEES } from '../../s
 import { addPastVisits, addVisit, deleteVisit } from '../../src/domain/collection';
 import { hasRanked, leaderboard, monthStart, ProfileError, publicProfile, rankOf, updateProfile, validateHandle } from '../../src/domain/leaderboard';
 import { anonVoter, toggleLike } from '../../src/domain/likes';
-import { activeOffers, redeem, ShopError, validateCode } from '../../src/domain/shop';
+import { activeOffers, myRedemptions, redeem, ShopError, validateCode } from '../../src/domain/shop';
+import { activeBonsOf } from '../../src/lib/offers';
 import { loadQuest } from '../../src/domain/quests';
 import { addDays, isoWeek, todayInBrussels } from '../../src/domain/secret-stickers';
 import { loadStreak } from '../../src/domain/streak';
@@ -459,6 +460,21 @@ describe('boutique', () => {
     expect(r.balance).toBe(60);
     expect((await db.select().from(s.offers))[0].stock).toBe(4);
     expect((await activeOffers(db)).map((x) => x.id)).toEqual([o.id]);
+  });
+
+  it('bon acquis : on le retrouve à utiliser même stock épuisé puis offre retirée ; un code comptoir ne prouve aucun usage', async () => {
+    const o = await offer(1);
+    await give('u1', 100);
+    const r = await redeem(db, 'u1', o.id);
+    const mine = async () => activeBonsOf(await myRedemptions(db, 'u1'), o.id, NOW);
+    expect((await db.select().from(s.offers))[0].stock).toBe(0);
+    expect((await mine()).map((b) => b.id)).toEqual([r.id]);
+    await appliquer(db, 'offre statut', { offre: o.id, statut: 'archived' });
+    expect(await activeOffers(db, NOW, { soldOut: true })).toHaveLength(0);
+    expect((await mine()).map((b) => b.id)).toEqual([r.id]);
+    await db.update(s.offers).set({ counterCode: 'COMPTOIR' }).where(eq(s.offers.id, o.id));
+    expect(await mine()).toMatchObject([{ counter: true, code: 'COMPTOIR', usedAt: null }]);
+    expect(await balance(db, 'u1')).toBe(60); // consulter ne débite rien
   });
 
   it('solde insuffisant : rien n’est écrit', async () => {

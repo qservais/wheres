@@ -3,6 +3,7 @@ import { env } from 'cloudflare:workers';
 import Base from '../../layouts/Base.astro';
 import { getDb } from '../../db/client';
 import { activeOffers, myRedemptions, myStickers, shopStickers, stickerOfBon } from '../../domain/shop';
+import { activeBonsOf, bonState } from '../../lib/offers';
 import { partnerStickerOf, stickerSrc } from '../../lib/stickers';
 import { balance, WOFFEE_RULES } from '../../domain/woffees';
 import { STREAK_TIERS } from '../../domain/streak';
@@ -22,6 +23,9 @@ const [offers, solde, mine, owned] = await Promise.all([activeOffers(db, new Dat
 const stickers = shopStickers();
 const ownedIds = new Set(owned.map((o) => o.stickerId));
 const bought = stickers.find((x) => x.id === Astro.url.searchParams.get('sticker') && ownedIds.has(x.id));
+
+// « Mes bons » sous le solde : tous ses bons, même ceux d'une offre épuisée ou retirée de la liste.
+const toUse = mine.filter((r) => bonState(r) === 'active').length;
 
 const self = `/${lang}/boutique/`;
 const login = `/${lang}/connexion/?next=${encodeURIComponent(self)}`;
@@ -48,7 +52,10 @@ const rules = [
       </div>
       <p class="lede">Tes visites rapportent des woffees, les points de la maison. Échange-les contre des stickers pour ton passeport et contre les offres des cafés partenaires.</p>
       {user ? (
-        <p class="purse"><Icon name="bean" size={24} /><span><b>{solde}</b> woffees</span><span class="links">{mine.length > 0 && <a href={`/${lang}/passport/portefeuille/#bons`}>{t(lang, 'bon.mine')}</a>}<a href={`/${lang}/passport/portefeuille/#releve`}>Relevé</a></span></p>
+        <>
+        <p class="purse"><Icon name="bean" size={24} /><span><b>{solde}</b> woffees</span><span class="links"><a href={`/${lang}/passport/portefeuille/#releve`}>Relevé</a></span></p>
+        {mine.length > 0 && <a class="mine" href={`/${lang}/passport/portefeuille/#bons`} data-mes-bons><b>{t(lang, 'bon.mine')}</b><span>{t(lang, 'bon.to_use', { count: toUse })}</span><Icon name="arrow-right" size={20} /></a>}
+        </>
       ) : (
         <p class="purse anon"><a href={login}>Connecte-toi</a> pour échanger.</p>
       )}
@@ -68,7 +75,7 @@ const rules = [
       <section class="wrap block" aria-labelledby="offres">
         <SectionLabel id="offres" text="Offres" />
         <ul class="offers" role="list">
-          {offers.map((o) => <li><OfferCard lang={lang} offer={o} solde={solde} owned={ownedIds.has(partnerStickerOf(o.cafeId)?.id ?? '')} login={login} next={self} /></li>)}
+          {offers.map((o) => <li><OfferCard lang={lang} offer={o} solde={solde} owned={ownedIds.has(partnerStickerOf(o.cafeId)?.id ?? '')} bons={activeBonsOf(mine, o.id)} login={login} next={self} /></li>)}
         </ul>
       </section>
     ) : (
@@ -179,6 +186,10 @@ const rules = [
   .links { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 0 var(--s-4); margin-left: auto; }
   .links a { display: inline-flex; align-items: center; min-height: var(--tap); }
   .purse a { color: var(--ink); font-weight: 700; font-size: var(--fs-sm); }
+  .mine { display: flex; align-items: center; gap: var(--s-2) var(--s-3); flex-wrap: wrap; min-height: var(--tap); margin-top: calc(-1 * var(--s-4)); padding: var(--s-3) var(--s-4); border: var(--rule); border-top: 0; background: var(--paper-hi); color: var(--ink); text-decoration: none; }
+  .mine b { font: var(--display-weight) var(--fs-md)/1.1 var(--font-display); text-transform: uppercase; }
+  .mine span { font-size: var(--fs-sm); font-weight: 700; }
+  .mine :global(.icon) { margin-left: auto; }
   /* Une phrase, pas une rangée : en flex, le lien et la suite formaient deux colonnes et « Connecte-toi » se coupait au trait d'union. */
   .purse.anon { display: block; background: transparent; color: var(--ink); border: var(--rule); }
   .purse.anon a { margin: 0; color: var(--ink); font-size: inherit; }
