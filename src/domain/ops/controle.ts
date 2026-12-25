@@ -1,4 +1,5 @@
 // Contrôle qualité du guide : ce qui trompe un visiteur, bloque un membre ou manque à une fiche. Lecture seule, aucun membre nommé.
+import { feries } from '../../lib/jours-feries';
 import { and, eq, inArray, isNull, sql } from 'drizzle-orm';
 import type { Db } from '../../db/client';
 import { auditLog, businessClaims, cafeGroupMembers, cafeMedia, cafes, cities, collectionItems, collections, contributions, editRequests, fieldSources, offers, openingExceptions, openingHours, redemptions, userBadges } from '../../db/schema';
@@ -57,12 +58,6 @@ export const TYPES: Record<string, { quoi: string; faire: string; minutes: numbe
 };
 
 const DAY = 86_400_000, BROUILLON_JOURS = 14, FERIE_JOURS = 14;
-/** Jours fériés légaux belges. Pâques : calcul grégorien anonyme. */
-export function feries(year: number): [string, string][] {
-  const a = year % 19, b = Math.floor(year / 100), c = year % 100, h = (19 * a + b - Math.floor(b / 4) - Math.floor((b - Math.floor((b + 8) / 25) + 1) / 3) + 15) % 30, l = (32 + 2 * (b % 4) + 2 * Math.floor(c / 4) - h - (c % 4)) % 7, m = Math.floor((a + 11 * h + 22 * l) / 451), n = h + l - 7 * m + 114;
-  const paques = `${year}-${String(Math.floor(n / 31)).padStart(2, '0')}-${String((n % 31) + 1).padStart(2, '0')}`;
-  return [[`${year}-01-01`, 'Nouvel An'], [addDays(paques, 1), 'lundi de Pâques'], [`${year}-05-01`, 'fête du Travail'], [addDays(paques, 39), 'Ascension'], [addDays(paques, 50), 'lundi de Pentecôte'], [`${year}-07-21`, 'fête nationale'], [`${year}-08-15`, 'Assomption'], [`${year}-11-01`, 'Toussaint'], [`${year}-11-11`, 'Armistice'], [`${year}-12-25`, 'Noël']];
-}
 
 /** Toutes les anomalies lisibles dans la base, sans tenir compte de celles que Quentin a acceptées. */
 export async function anomalies(db: Db, now: Date): Promise<Anomalie[]> {
@@ -80,7 +75,7 @@ export async function anomalies(db: Db, now: Date): Promise<Anomalie[]> {
     const h = hoursOf.get(c.id) ?? [], p = photosOf.get(c.id) ?? [], city = towns.find((t) => t.id === c.cityId)!;
     if (!h.length) add('horaires-absents', 4, c.slug, 'aucun', c.slug);
     else {
-      try { checkSlots(h.map(({ weekday, opens, closes }) => ({ weekday, opens, closes }))); } catch (e) { add('horaires-impossibles', 1, c.slug, e instanceof Error ? e.message : 'illisibles', c.slug); }
+      try { checkSlots(h.map(({ weekday, opens, closes }) => ({ weekday, opens, closes }))); } catch (e) { add('horaires-impossibles', 1, c.slug, `${e instanceof Error ? e.message : 'illisibles'} (${h.map((x) => `${x.weekday} ${x.opens}-${x.closes}`).sort().join(', ')})`, c.slug); }
       // Le plus ancien relevé compte : un seul jour revérifié ne rajeunit pas la semaine.
       const oldest = Math.min(...h.map((x) => +x.verifiedAt));
       if ((+now - oldest) / DAY > HOURS_OLD_DAYS) add('horaires-anciens', 4, c.slug, `relevés le ${new Date(oldest).toISOString().slice(0, 10)}`, c.slug);
@@ -142,8 +137,16 @@ export async function liens(db: Db): Promise<Lien[]> {
 
 /** Clé → preuve acceptée par Quentin, sauf si l'acceptation a été annulée. */
 export async function ignorees(db: Db) {
-  const rows = await db.select({ id: auditLog.id, payload: auditLog.payload, undone: sql<number>`EXISTS (SELECT 1 FROM audit_log u WHERE u.undoes = audit_log.id)` }).from(auditLog).where(eq(auditLog.action, 'audit.ignore')).orderBy(auditLog.createdAt);
-  return new Map(rows.filter((r) => !r.undone).map((r) => { const p = r.payload as { cle: string; preuve: string }; return [p.cle, p.preuve]; }));
+  const rows = await db.select({ id: auditLog.id, action: auditLog.action, undoes: auditLog.undoes, payload: auditLog.payload }).from(auditLog).where(eq(auditLog.entity, 'audit')).orderBy(auditLog.createdAt);
+  // Une annulation peut elle-même être annulée : l'acceptation tient alors à nouveau.
+  const by = new Map(rows.filter((r) => r.undoes).map((r) => [r.undoes!, r.id])), gone = (id: string): boolean => by.has(id) && !gone(by.get(id)!);
+  return new Map(rows.filter((r) => r.action === 'audit.ignore' && !gone(r.id)).map((r) => { const p = r.payload as { cle: string; preuve: string }; return [p.cle, p.preuve]; }));
+}
+
+/** Ce qui a changé depuis le rapport précédent. N'est « réglé » que ce qui a vraiment disparu : ni accepté, ni férié passé, ni lien impossible à vérifier cette fois. */
+export function comparer(avant: string[], cles: string[], acceptees: string[], incertaines: string[], today: string) {
+  const suivies = [...new Set([...cles, ...incertaines.filter((c) => avant.includes(c))])], passe = (c: string) => c.startsWith('ferie:') && c.slice(6, 16) < today;
+  return { cles: suivies, nouvelles: cles.filter((c) => !avant.includes(c)), reglees: avant.filter((c) => !suivies.includes(c) && !acceptees.includes(c) && !passe(c)) };
 }
 
 /** Regroupe par type : une ligne se règle d'un coup. Rang d'abord, puis le plus rapide. */
@@ -156,12 +159,13 @@ export function actions(list: Anomalie[]) {
 
 export async function controler(db: Db, now: Date, plus: Anomalie[] = []) {
   const [found, skip] = await Promise.all([anomalies(db, now), ignorees(db)]), all = [...found, ...plus], left = all.filter((a) => skip.get(a.cle) !== a.preuve);
-  return { anomalies: left, ignorees: all.length - left.length };
+  return { anomalies: left, ignorees: all.length - left.length, acceptees: all.filter((a) => !left.includes(a)).map((a) => a.cle) };
 }
 
 /** Sans type : le compte par sujet. Avec un type : chaque anomalie et sa clé. */
 export async function auditVoir(db: Db, args: Args, now: Date) {
   if (args.type && !TYPES[args.type]) throw new OpsError(`--type attend : ${Object.keys(TYPES).join(', ')}`);
+  if (args.type === 'lien' || args.type === 'fichier') throw new OpsError('Les liens et les fichiers ne sont lus que par « scripts/ops/rapport.ts ».');
   const { anomalies: list, ignorees } = await controler(db, now);
   return args.type ? { quoi: TYPES[args.type].quoi, liste: list.filter((a) => a.type === args.type) } : { total: list.length, ignorees, sujets: actions(list) };
 }

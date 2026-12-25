@@ -3,7 +3,7 @@
 import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import path from 'node:path';
-import { actions, controler, liens, type Anomalie } from '../../src/domain/ops/controle';
+import { actions, comparer, controler, liens, type Anomalie } from '../../src/domain/ops/controle';
 import { todayInBrussels } from '../../src/domain/secret-stickers';
 import { photosEnLigne, VARIANTS } from '../photos/variantes';
 import { run } from './_cli';
@@ -21,18 +21,21 @@ await run('npx tsx scripts/ops/rapport.ts --env dev|prod [--dossier <dossier pri
   const now = new Date(), day = todayInBrussels(now), dir = typeof args.dossier === 'string' ? args.dossier : args.env === 'prod' ? path.join(homedir(), '.wheres-coffee/rapports') : null;
   const [web, rows] = [await liens(db).then((l) => verifierLiens(l)), await photosEnLigne(db)];
   const plus: Anomalie[] = [...web.casses.map((l) => ({ cle: l.cle, type: 'lien', rang: 4, preuve: l.url, cafe: l.cafe }) as Anomalie), ...await fichiers(env.MEDIA, rows)];
-  const { anomalies, ignorees } = await controler(db, now, plus), chiffres = await behaviours(db), cles = anomalies.map((a) => a.cle);
+  const { anomalies, ignorees, acceptees } = await controler(db, now, plus), chiffres = await behaviours(db);
   // Le dernier rapport d'un autre jour : relancer le lundi ne compare pas le rapport à lui-même.
   if (dir) mkdirSync(dir, { recursive: true, mode: 0o700 });
   const last = dir ? readdirSync(dir).filter((f) => /^\d{4}-\d\d-\d\d\.json$/.test(f) && f < `${day}.json`).sort().at(-1) : undefined;
   const avant = last ? JSON.parse(readFileSync(path.join(dir!, last), 'utf8')) as { cles: string[]; chiffres: unknown } : null;
+  const suite = comparer(avant?.cles ?? [], anomalies.map((a) => a.cle), acceptees, web.nonVerifiables.map((l) => l.cle), day);
   if (dir) {
     writeFileSync(path.join(dir, `copie-${day}.json`), JSON.stringify(await lire(env.DB)), { mode: 0o600 });
-    writeFileSync(path.join(dir, `${day}.json`), JSON.stringify({ cles, chiffres }), { mode: 0o600 });
+    writeFileSync(path.join(dir, `${day}.json`), JSON.stringify({ cles: suite.cles, chiffres }), { mode: 0o600 });
   }
   return {
-    jour: day, aFaire: actions(anomalies).slice(0, 5), sujets: actions(anomalies).map((a) => `${a.nombre} × ${a.quoi}`), ignorees, liensNonVerifiables: web.nonVerifiables,
-    depuis: avant ? { le: last!.slice(0, 10), nouvelles: anomalies.filter((a) => !avant.cles.includes(a.cle)).map((a) => a.cle), reglees: avant.cles.filter((c) => !cles.includes(c)) } : 'premier rapport',
+    jour: day, aFaire: actions(anomalies).slice(0, 5), sujets: actions(anomalies).map((a) => `${a.nombre} × ${a.quoi}`), ignorees, liensNonVerifiables: web.nonVerifiables.length,
+    // Seul ce rapport les lit : il les donne donc en entier.
+    aReparer: anomalies.filter((a) => a.type === 'lien' || a.type === 'fichier').map(({ cle, cafe, preuve }) => ({ cle, cafe, preuve })),
+    depuis: avant ? { le: last!.slice(0, 10), nouvelles: suite.nouvelles, reglees: suite.reglees } : 'premier rapport',
     chiffres, chiffresAvant: avant?.chiffres ?? null, copie: dir ? path.join(dir, `copie-${day}.json`) : null,
   };
 });

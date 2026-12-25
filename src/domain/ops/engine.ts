@@ -210,6 +210,6 @@ export async function history(db: Db, f: { cafe?: string; limit: number }) {
   const undone = rows.length ? new Set((await db.select({ of: auditLog.undoes }).from(auditLog).where(inArray(auditLog.undoes, rows.map((r) => r.id)))).map((r) => r.of)) : new Set();
   return rows.map((r) => ({
     id: r.id, quand: r.createdAt.toISOString(), par: r.actorId, porte: r.channel, action: r.action, sur: `${r.entity} ${r.entityId ?? ''}`.trim(),
-    ...(Array.isArray(r.before) ? { avant: r.before, apres: r.after } : { detail: r.payload }), annulable: Array.isArray(r.before) && !undone.has(r.id), ...(r.undoes ? { annule: r.undoes } : {}),
+    ...(Array.isArray(r.before) && r.before.length ? { avant: r.before, apres: r.after } : { detail: r.payload }), annulable: Array.isArray(r.before) && !undone.has(r.id), ...(r.undoes ? { annule: r.undoes } : {}),
   }));
 }

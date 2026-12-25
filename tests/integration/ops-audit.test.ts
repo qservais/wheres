@@ -3,8 +3,9 @@ import { eq } from 'drizzle-orm';
 import { beforeEach, describe, expect, it } from 'vitest';
 import type { Db } from '../../src/db/client';
 import * as s from '../../src/db/schema';
-import { actions, anomalies, controler, feries, ignorer } from '../../src/domain/ops/controle';
-import { annuler, execute } from '../../src/domain/ops/engine';
+import { actions, anomalies, controler, ignorer } from '../../src/domain/ops/controle';
+import { feries } from '../../src/lib/jours-feries';
+import { annuler, execute, history } from '../../src/domain/ops/engine';
 import { LIEGE, NOW, seedUser, seedWorld } from '../helpers/fixtures';
 
 const T = new Date('2026-12-20T10:00:00Z');
@@ -58,8 +59,12 @@ describe('contrôle qualité', () => {
     await db.update(s.cafes).set({ postalCode: 'B-40' }).where(eq(s.cafes.id, 'k1'));
     expect(await has()).toBe(true);
     await db.update(s.cafes).set({ postalCode: null }).where(eq(s.cafes.id, 'k1'));
-    expect(await execute(db, annuler, { id: done.historique! }, { channel: 'mac' }, T)).toMatchObject({ applique: true });
+    const undo = await execute(db, annuler, { id: done.historique! }, { channel: 'mac' }, T);
+    expect(undo).toMatchObject({ applique: true });
     expect(await has()).toBe(true);
+    await execute(db, annuler, { id: undo.historique! }, { channel: 'mac' }, T);
+    expect(await has()).toBe(false); // annuler l'annulation : acceptée à nouveau
+    expect((await history(db, { limit: 10 })).find((r) => r.id === done.historique)).toMatchObject({ detail: { raison: 'pas de code' } });
     await expect(execute(db, ignorer, { cle: 'lien:rien:site', raison: 'x' }, { channel: 'mac' }, T)).rejects.toThrow('Aucune anomalie');
   });
   it('les actions suivent le rang, puis l’effort', () => {

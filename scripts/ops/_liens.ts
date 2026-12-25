@@ -20,5 +20,5 @@ export async function verifierLiens(list: Lien[], get: typeof fetch = fetch, pau
   if (doubt.length) await new Promise((r) => setTimeout(r, pause));
   const second = await passe(doubt), offline = list.length > 1 && second.filter((e) => e === 'muet').length > list.length / 2;
   const casses = offline ? [] : doubt.filter((_, i) => second[i] === 'cassé' || second[i] === 'muet');
-  return { casses, nonVerifiables: offline ? list.length : first.filter((e) => e === 'non vérifiable').length + second.filter((e) => e === 'non vérifiable').length };
+  return { casses, nonVerifiables: offline ? list : [...list.filter((_, i) => first[i] === 'non vérifiable'), ...doubt.filter((_, i) => second[i] === 'non vérifiable')] };
 }

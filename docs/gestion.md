@@ -106,7 +106,7 @@ npx tsx scripts/wc.ts confirmer <code> set-role --email <adresse> --role editor 
 
 `npx tsx scripts/ops/rapport.ts --env prod` ajoute les liens, les fichiers des photos, des chiffres anonymes et la comparaison avec le rapport précédent. Il range tout dans `~/.wheres-coffee/rapports`, avec une copie des tables éditoriales, sans membre. Un groupe de moins de cinq membres reste masqué.
 
-- Un lien n'est dit cassé qu'après deux essais. Un site qui refuse les robots est « non vérifiable ».
+- Un lien n'est dit cassé qu'après deux essais. Un site qui refuse les robots est « non vérifiable ». Le rapport donne en entier les liens cassés et les fichiers manquants (`aReparer`) : `audit voir` ne les lit pas. Un fichier manquant se répare, il ne s'ignore pas.
 - `audit ignorer` accepte une anomalie, par exemple « ce café n'a pas de site ». Elle revient si la donnée change. `annuler` la fait revenir tout de suite.
 
 ## Mise en ligne d'une migration
