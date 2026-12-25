@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { COFFEE_LINES } from '../../src/lib/coffee-lines';
-import { WEEKEND_REMINDER, dailyNotifications, dailyOn, setDaily, deepLinkPath, haptic, hapticFor, initNative, nearbyOn, nearbyProblem, setNearby, testNotification, setWeekendReminder, weekendReminderOn } from '../../src/scripts/native';
+import { WEEKEND_REMINDER, bonNotifications, bonsOn, setBons, dailyNotifications, dailyOn, setDaily, deepLinkPath, haptic, hapticFor, initNative, nearbyOn, nearbyProblem, setNearby, testNotification, setWeekendReminder, weekendReminderOn } from '../../src/scripts/native';
 
 // Faux Capacitor : chaque appel de plugin est noté « Plugin.méthode », avec son premier argument.
 type Call = [string, unknown?];
@@ -160,6 +160,66 @@ describe('la pause café du jour', () => {
     expect(dailyOn()).toBe(false);
     expect(names(calls)).toEqual(['LocalNotifications.requestPermissions', 'LocalNotifications.requestPermissions', 'LocalNotifications.schedule', 'LocalNotifications.cancel']);
     expect((calls[3][1] as any).notifications).toHaveLength(14);
+  });
+});
+
+describe('fin de mes bons', () => {
+  const bon = (endsAt: string | null, extra = {}) => ({ title: '-5 % sur ta commande', cafeName: 'Grain', endsAt, usedAt: null, ...extra });
+  const FIN = '2027-01-24T23:00:00.000Z'; // dernier jour : 24 janvier
+  it('trois jours avant le dernier jour, à 11 h ; jamais reprogrammé une fois l’heure passée', () => {
+    const [n] = bonNotifications([bon(FIN)], new Date('2027-01-21T09:59:59Z'));
+    expect(n.schedule.at.toISOString()).toBe('2027-01-21T10:00:00.000Z');
+    expect(n.body).toBe('Pas encore utilisé ? « −5% sur ta commande » chez Grain, valable jusqu’au 24 janvier 2027.');
+    expect(deepLinkPath(n.extra.url)).toBe('/fr/passport/portefeuille/#bons');
+    expect(bonNotifications([bon(FIN)], new Date('2027-01-21T10:00:00Z'))).toEqual([]);
+  });
+  it('utilisé, expiré ou sans échéance : rien ; même dernier jour : une seule notification', () => {
+    const now = new Date('2027-01-01T00:00:00Z');
+    expect(bonNotifications([bon(FIN, { usedAt: FIN }), bon(null), bon('2026-12-31T23:00:00Z')], now)).toEqual([]);
+    const two = bonNotifications([bon(FIN), bon(FIN)], now);
+    expect(two).toHaveLength(1);
+    expect(two[0].body).toBe('Pas encore utilisés ? 2 bons sont valables jusqu’au 24 janvier 2027.');
+  });
+  it('coupé par défaut ; refus : rien ; accord : la série remplace l’ancienne ; serveur en panne : pas activé ; coupé : tout annulé', async () => {
+    fakeStorage(); fakePage('ios');
+    let display = 'denied', ok = true;
+    const calls = fakeCapacitor({ LocalNotifications: { requestPermissions: () => Promise.resolve({ display }) } });
+    vi.stubGlobal('fetch', async () => ({ ok, status: 500, json: async () => ({ redemptions: [bon('2099-01-24T23:00:00.000Z')] }) }));
+    expect(bonsOn()).toBe(false);
+    expect(await setBons(true)).toBe(false);
+    display = 'granted'; ok = false;
+    expect(await setBons(true)).toBe(false);
+    expect(names(calls)).not.toContain('LocalNotifications.schedule');
+    ok = true;
+    expect(await setBons(true)).toBe(true);
+    expect(names(calls).slice(-2)).toEqual(['LocalNotifications.cancel', 'LocalNotifications.schedule']);
+    expect(await setBons(false)).toBe(false);
+    expect(bonsOn()).toBe(false);
+    expect((calls.at(-1)![1] as any).notifications).toHaveLength(10);
+  });
+  it('coupé pendant une actualisation lente : reste coupé, tout est annulé en dernier', async () => {
+    fakeStorage(); fakePage('ios');
+    const calls = fakeCapacitor();
+    localStorage.setItem('wc:app:bons', '0 ');
+    let answer!: () => void;
+    const asked = vi.fn(() => new Promise((ok) => { answer = () => ok({ ok: true, json: async () => ({ redemptions: [bon('2099-01-24T23:00:00.000Z')] }) }); }));
+    vi.stubGlobal('fetch', asked);
+    initNative();
+    await vi.waitFor(() => expect(asked).toHaveBeenCalled());
+    const off = setBons(false);
+    answer();
+    expect(await off).toBe(false);
+    expect(bonsOn()).toBe(false);
+    expect(names(calls).filter((n) => /cancel|schedule/.test(n)).at(-1)).toBe('LocalNotifications.cancel');
+  });
+  it('autre compte : les rappels du précédent sont annulés, même hors ligne', async () => {
+    fakeStorage(); fakePage('ios');
+    const calls = fakeCapacitor();
+    localStorage.setItem('wc:app:bons', `${Date.now()} ancien`);
+    vi.stubGlobal('fetch', async () => { throw new Error('hors ligne'); });
+    initNative();
+    await vi.waitFor(() => expect(calls.some(([n, a]) => n === 'LocalNotifications.cancel' && (a as any).notifications[0].id === 1200)).toBe(true));
+    expect(names(calls)).not.toContain('LocalNotifications.schedule');
   });
 });
 

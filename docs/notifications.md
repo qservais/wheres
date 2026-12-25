@@ -78,6 +78,7 @@ Essai réel :
 | Type | Défaut | Où il vit |
 |---|---|---|
 | Rappels (week-end ; pause café du jour, 10 h, 14 jours programmés d'avance) | coupés | téléphone, existe |
+| Fin de mes bons (3 jours avant le dernier jour, 11 h, une fois par bon, regroupés s'ils finissent le même jour) | coupé | téléphone, existe. Un bon utilisé depuis la dernière ouverture de l'app, ou encodé à la caisse du café (code comptoir, usage jamais constaté), peut encore sonner : le texte demande « Pas encore utilisé ? » |
 | Découverte (proximité) | coupé | téléphone, existe |
 | Offres partenaires | coupé, demandé à part, jamais groupé | compte : date, version du texte, retrait. Il faut pouvoir le prouver |
 

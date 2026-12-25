@@ -6,7 +6,7 @@ Relevé le 25/12/2026. Ce fichier donne l'essentiel ; l'état à la minute vient
 
 | Canal | État |
 |---|---|
-| Web | en ligne sur wheres.coffee, à jour avec `main` (`node scripts/sync.mjs` dit ce qui reste à déployer). Migrations appliquées jusqu'à 0021 |
+| Web | en ligne sur wheres.coffee, à jour avec `main` (`node scripts/sync.mjs` dit ce qui reste à déployer). Migrations appliquées jusqu'à 0022 |
 | iPhone | 1.0.0, build 36 chez les testeurs (TestFlight). Fiche App Store en préparation, **pas soumise** |
 | Android | compile et passe les tests automatiques. Pas publié : pas encore de compte Google Play |
 
