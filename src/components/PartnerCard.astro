@@ -49,7 +49,7 @@ const pick = fresh && sticker ? ownedSticker(sticker.id) : undefined;
   .head { display: grid; gap: var(--s-1); align-content: center; min-width: 0; }
   .cafe { position: relative; justify-self: start; font-size: var(--fs-sm); font-weight: 700; line-height: 1.3; color: inherit; overflow-wrap: anywhere; }
   .cafe::after { content: ''; position: absolute; inset: 50% 0 auto; height: var(--tap); translate: 0 -50%; } /* cible de 44 px sans grandir la carte */
-  h3 { margin: 0; font: var(--display-weight) 1.5rem/1.05 var(--font-display); letter-spacing: var(--display-tracking); text-transform: uppercase; color: inherit; text-wrap: balance; hyphens: manual; }
+  h3 { margin: 0; font: var(--display-weight) var(--fs-lg)/1.05 var(--font-display); letter-spacing: var(--display-tracking); text-transform: uppercase; color: inherit; text-wrap: balance; hyphens: manual; }
   .body { display: grid; gap: var(--s-2); align-content: start; font-size: var(--fs-sm); }
   .body > :global(p) { margin: 0; }
   /* Le talon du bon : une ligne à découper et deux encoches, entre ce qu'on gagne et ce qu'on paie. */
@@ -71,6 +71,6 @@ const pick = fresh && sticker ? ownedSticker(sticker.id) : undefined;
     .pc:not(.bare) .in { grid-template-columns: 13rem minmax(0, 1fr); grid-template-rows: auto 1fr auto auto; }
     .pc:not(.bare) .art { grid-row: 1 / -1; align-self: center; }
     .pc:not(.bare) :is(.head, .body, .foot) { grid-column: 2; }
-    h3 { font-size: 2rem; }
+    h3 { font-size: var(--fs-sub); }
   }
 </style>

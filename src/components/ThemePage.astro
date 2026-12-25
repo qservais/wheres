@@ -115,7 +115,7 @@ const visited = user && page.tour !== undefined ? await visitedCafeIds(getDb(env
   .head { display: grid; gap: var(--s-3); padding-top: var(--s-4); }
   .where { justify-self: start; display: inline-flex; align-items: center; gap: var(--s-1); min-height: var(--tap); font-size: var(--fs-sm); font-weight: 700; text-transform: uppercase; letter-spacing: .04em; text-decoration: none; }
   @media (hover: hover) { .where:hover { text-decoration: underline; } }
-  h1 { font-size: clamp(2.25rem, 1.3rem + 4.6vw, 4.5rem); max-width: 18ch; }
+  h1 { font-size: var(--fs-title); max-width: 18ch; }
   .lede { margin: 0; max-width: 38rem; font-size: var(--fs-ml); line-height: 1.45; font-weight: 500; hyphens: manual; }
   /* Sticker du quartier (kit) : à gagner sur place, posé de travers à côté du titre dès qu'il y a la place. */
   .sticker { display: flex; align-items: center; gap: var(--s-4); margin: var(--s-2) 0 0; max-width: 38rem; }

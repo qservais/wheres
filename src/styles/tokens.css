@@ -104,8 +104,10 @@
   --fs-sm: 0.9375rem;  /* 15 : boutons, libellés, texte d'appoint court */
   --fs-md: 1.0625rem;  /* 17 : texte courant */
   --fs-ml: clamp(1.125rem, 1.04rem + .4vw, 1.25rem); /* 18 → 20 (dès 840 px) : chapô, nom d'un café en liste */
-  --fs-lg: 1.5rem;     /* 24 : titres de section */
-  --fs-sub: 1.75rem;   /* 28 : intitulés d'affichage (ville, envie, offre, chiffres) */
+  --fs-lg: clamp(1.5rem, 1.35rem + .6vw, 1.75rem); /* 24 → 28 : titres de section, partout les mêmes */
+  --fs-sub: 1.75rem;   /* 28 : intitulés d'affichage (ville, envie, offre) */
+  --fs-screen: clamp(1.75rem, 1.6rem + .6vw, 2.125rem); /* 28 → 34 : titre d'un écran du passeport, un cran au-dessus de ses sections */
+  --fs-num: 2.25rem;   /* 36 : le chiffre qu'on vient lire (solde, coût, total, code) */
   --fs-xl: clamp(2rem, 1.3rem + 3vw, 3.25rem); /* 32 → 52 : titres de page. Bowlby One ramenée à l'encombrement d'Inter 900 par size-adjust */
   --fs-hero: clamp(2.5rem, 1.2rem + 6vw, 5.5rem); /* 40 → 88 : accueil, classement */
   --fs-title: clamp(2.25rem, 1.2rem + 5vw, 4.5rem); /* 36 → 72 : nom d'un café en tête de fiche */

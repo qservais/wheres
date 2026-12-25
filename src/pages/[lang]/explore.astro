@@ -191,7 +191,7 @@ const mapHref = (() => { const u = new URLSearchParams(); for (const t of tags) 
   @media (max-width: 47.99rem) { .sort label span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); } }
   /* Même habillage que les filtres du journal ; 1rem au moins, sinon Safari zoome à l'ouverture. */
   .sort select {
-    -webkit-appearance: none; appearance: none; min-height: var(--tap); padding: 0 32px 0 var(--s-2); border: var(--rule); border-radius: 0; color: var(--ink); font: 700 1rem/1.2 var(--font-ui); cursor: pointer;
+    -webkit-appearance: none; appearance: none; min-height: var(--tap); padding: 0 32px 0 var(--s-2); border: var(--rule); border-radius: 0; color: var(--ink); font: 700 var(--fs-md)/1.2 var(--font-ui); cursor: pointer;
     background: var(--paper-hi) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M3.5 6l4.5 4.5L12.5 6' fill='none' stroke='%232044B8' stroke-width='2' stroke-linecap='square'/%3E%3C/svg%3E") no-repeat right 10px center / 14px;
   }
   .sort select:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
