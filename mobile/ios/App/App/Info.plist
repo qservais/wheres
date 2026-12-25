@@ -5,8 +5,8 @@
 	<key>CFBundleDevelopmentRegion</key>
 	<string>fr</string>
 	<key>CFBundleDisplayName</key>
-	<!-- Espace U+2005 : au-delà d'environ 12 signes, iOS retire les espaces ordinaires sous l'icône. -->
-	<string>Where's Coffee</string>
+	<!-- Nom sous l'icône, court exprès : iOS colle puis coupe « Where's Coffee ». Le nom du store reste « Where's Coffee? ». -->
+	<string>Where's?</string>
 	<key>CFBundleExecutable</key>
 	<string>$(EXECUTABLE_NAME)</string>
 	<key>CFBundleIdentifier</key>
