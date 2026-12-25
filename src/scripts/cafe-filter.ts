@@ -204,7 +204,7 @@ export function initCafeFilter(root: HTMLElement, items: HTMLElement[], onChange
   form.addEventListener('submit', (e) => { e.preventDefault(); clearTimeout(t); apply(); });
 
   facets(state());
-  // Le routeur vient de reporter mes visites sur la liste : seul le filtre « non visités » en dépend.
-  root.addEventListener('wc:sync', () => { if (state().unvisited) apply(); else facets(state()); });
+  // Le routeur vient de reporter mes visites et les cafés ouverts ce jour : seuls ces deux filtres en dépendent.
+  root.addEventListener('wc:sync', () => { if (state().unvisited || state().tags.includes('ouvert')) apply(); else facets(state()); });
   return { apply, state };
 }

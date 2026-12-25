@@ -4,23 +4,26 @@
 import Icon, { type IconName } from './Icon.astro';
 import SearchBox from './SearchBox.astro';
 import type { SuggestData } from '../lib/search-suggest';
-import { FILTER_TAGS } from '../domain/cafes';
+import { FILTER_TAGS, OPEN_TAG } from '../domain/cafes';
 import { TAG_ICONS, attrLabel } from '../lib/explore-filters';
 
 interface Props {
   action: string; q: string; tags: string[]; unvisited: boolean; showUnvisited: boolean; available: Set<string>;
+  /** Jour férié en cours : le filtre « Ouvert aujourd'hui » dit alors qu'il se fie aux horaires habituels. */
+  holiday?: string | null;
   /** Placeholder et nom accessible : ce que la recherche cherche vraiment (nom + adresse). */
   placeholder?: string; searchLabel?: string; idPrefix?: string;
   /** Cafés et villes pour les suggestions du champ (SearchBox). */
   suggest?: SuggestData;
 }
 const {
-  action, q, tags, unvisited, showUnvisited, available, suggest,
+  action, q, tags, unvisited, showUnvisited, available, suggest, holiday,
   placeholder = 'Café, rue, quartier…', searchLabel = 'Chercher un café, une rue ou un quartier', idPrefix = 'ex',
 } = Astro.props;
 const active = tags.length + (unvisited ? 1 : 0);
 const sheet = `${idPrefix}-filtres`;
 const options: { id: string; value: string; label: string; icon: IconName; on: boolean }[] = [
+  ...(available.has(OPEN_TAG) ? [{ id: OPEN_TAG, value: `tag:${OPEN_TAG}`, label: holiday ? `Ouvert aujourd’hui (${holiday} : horaires habituels, à vérifier)` : 'Ouvert aujourd’hui', icon: 'clock' as const, on: tags.includes(OPEN_TAG) }] : []),
   ...(showUnvisited ? [{ id: 'nonvisites', value: 'nonvisites', label: 'Pas encore visités', icon: 'calendar' as const, on: unvisited }] : []),
   ...FILTER_TAGS.filter((f) => available.has(f.tag)).map((f) => ({ id: f.tag, value: `tag:${f.tag}`, label: attrLabel(f.tag), icon: TAG_ICONS[f.tag], on: tags.includes(f.tag) })),
 ];

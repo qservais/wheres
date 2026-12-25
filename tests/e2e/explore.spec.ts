@@ -255,3 +255,16 @@ for (const width of [375, 440]) test(`cartes sur deux colonnes : photo en portra
   expect(shapes.length).toBeGreaterThan(3);
   expect(new Set(shapes)).toEqual(new Set([0.8]));
 });
+
+test('« Ouvert aujourd’hui » filtre la liste, vit dans l’URL et suit sur la carte', async ({ page }) => {
+  await page.goto('/fr/explore/');
+  const open = await page.locator('[data-results] > li').evaluateAll((l) => l.filter((li) => (li as HTMLElement).dataset.tags?.split(' ').includes('ouvert') || (li as HTMLElement).dataset.addrs?.includes('"ouvert"')).length);
+  test.skip(open === 0, 'aucun café ouvert ce jour dans la base de test');
+  await page.locator('[data-pick-open]').click();
+  await page.locator('[data-filter="ouvert"]').click();
+  await expect(page).toHaveURL(/tag=ouvert/);
+  await page.locator('[data-pick-ok]').click();
+  await expect(page.locator('[data-results] > li:not([hidden])')).toHaveCount(open);
+  await expect(page.locator('[data-active-n]')).toContainText('Ouvert aujourd’hui');
+  await expect(page.locator('[data-to-map]')).toHaveAttribute('href', /tag=ouvert/);
+});
