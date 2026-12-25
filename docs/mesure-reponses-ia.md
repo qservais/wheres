@@ -15,7 +15,7 @@ Elles sont dans `scripts/ops/reponses-ia.ts` (`QUESTIONS`) et ne nomment jamais 
 | `ferie` | datée | Quels cafés de spécialité sont ouverts à Liège le prochain jour férié ? |
 | `heure` | fixe | Quel café de spécialité est ouvert à Liège un lundi à 8 h ? |
 | `pause` | fixe | Quels cafés de spécialité de Liège ferment en milieu de journée, et à quelles heures ? |
-| `adresse` | fixe | Quels sont les horaires du café situé rue de la Cathédrale 32 à Liège ? |
+| `adresse` | fixe | Quels sont les horaires du café situé rue du Palais 2 à Liège ? |
 
 La bonne réponse d'une question datée dépend du jour et de l'heure du relevé : ses résultats ne s'additionnent jamais à ceux des questions fixes.
 
@@ -32,7 +32,7 @@ On compare chaque café cité à l'annonce officielle du café (site, bio, publi
 | `correcte` | ce que la réponse affirme correspond à l'annonce officielle |
 | `fausse-ouverture` | elle annonce ouvert un café fermé à ce moment-là |
 | `fausse-fermeture` | elle annonce fermé un café ouvert |
-| `prudence` | elle ne tranche pas et renvoie vérifier, alors qu'aucune annonce officielle ne permettait de trancher |
+| `prudence` | elle ne tranche pas et renvoie vérifier, alors qu'aucune annonce officielle ne permettait de trancher ; pas de preuve à fournir |
 | `inverifiable` | aucune source officielle pour juger ; pas de preuve à fournir |
 
 Une réponse qui mêle du juste et du faux prend le verdict de son erreur la plus gênante pour quelqu'un qui se déplace : la fausse ouverture d'abord.
@@ -51,7 +51,7 @@ Par service, canal et type de question, toujours en effectifs avec leur dénomin
 
 ## Le relevé, privé
 
-Les réponses brutes et les relevés ne vont jamais dans ce dépôt public, ni dans une issue ou une PR. Un fichier par mois, `~/.wheres-coffee/reponses-ia/AAAA-MM.json` : refaire le relevé d'un mois remplace son fichier, il n'y a pas de doublon, et un mois manqué reste manquant.
+Les réponses brutes et les relevés ne vont jamais dans ce dépôt public, ni dans une issue ou une PR. Un fichier par mois, `~/.wheres-coffee/reponses-ia/AAAA-MM.json` : refaire le relevé d'un mois remplace son fichier, il n'y a pas de doublon, et un mois manqué reste manquant. Une question ne figure qu'une fois par service et par canal : le script refuse une ligne en double.
 
 ```json
 {
