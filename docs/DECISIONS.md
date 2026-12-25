@@ -4,6 +4,8 @@ Les plus récentes d'abord. Une ligne par décision importante. Une décision re
 
 | Date | Décision | Pourquoi | Portée |
 |---|---|---|---|
+| 25/12/2026 | Tampon central dans la barre du bas, entre Carte et Passeport : une action, pas un onglet. Le grain flottant reste | tamponner son passeport sans chercher la fiche | navigation, issue 135 |
+| 25/12/2026 | Une issue fiable qui dit qu'il l'a validée chez ChatGPT vaut son accord : Claude la traite directement | ne pas valider deux fois | issues |
 | 25/12/2026 | Bons, pour les nouvelles offres seulement : un bon actif par offre, valable 30 jours, 30 jours avant d'en reprendre un, pas de woffees rendus à l'expiration. Offres et bons existants inchangés. Migration additive autorisée en production | ne pas payer deux fois le même avantage | boutique |
 | 25/12/2026 | Nom sous l'icône de l'iPhone : « Where's? ». Le nom sur l'App Store ne change pas | « Where's Coffee » s'affichait collé et coupé | app, prochain build |
 | 25/12/2026 | Rappel 3 jours avant la fin d'un bon : désactivé par défaut, une seule fois par bon. Coupon Apple Wallet : plus tard | utile sans spam | app, issues 122 et 124 |
