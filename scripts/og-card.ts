@@ -18,7 +18,7 @@ export interface Card {
   /** false : l'image par défaut, dont le visuel est déjà le logo. */
   logo?: boolean;
   /** Un visuel du kit (chemin sous public/brand/) sur un aplat, ou la photo d'un café dans un cadre portrait. */
-  art: { kit: string; panel: 'miel' | 'cobalt' | 'praline' } | { photo: Buffer };
+  art: { kit: string; panel: 'miel' | 'cobalt' | 'praline' } | { photo: Buffer; focal?: { x: number; y: number } };
 }
 
 const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;');
@@ -46,7 +46,7 @@ const html = (c: Card) => `<!doctype html><html lang="fr"><meta charset="utf-8">
   ${c.logo === false ? '' : '<img class="logo" src="/brand/logos/logo-horizontal.svg" alt="">'}
   <div class="mid"><h1>${esc(c.title)}${c.branch ? `<span>${esc(c.branch)}</span>` : ''}</h1>${c.sub ? `<p class="sub">${esc(c.sub)}</p>` : ''}</div>
 </div>
-${'photo' in c.art ? '<div class="panel photo"><img src="/photo" alt=""></div>' : `<div class="panel" style="background: var(--${c.art.panel})"><img src="/brand/${c.art.kit}" alt=""></div>`}
+${'photo' in c.art ? `<div class="panel photo"><img src="/photo" alt=""${c.art.focal ? ` style="object-position: ${c.art.focal.x * 100}% ${c.art.focal.y * 100}%"` : ''}></div>` : `<div class="panel" style="background: var(--${c.art.panel})"><img src="/brand/${c.art.kit}" alt=""></div>`}
 <div class="checker"></div>`;
 
 /** Ouvre un navigateur ; `shot` rend une carte en PNG (une à la fois : les appels simultanés font la queue). */

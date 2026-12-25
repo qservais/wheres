@@ -7,7 +7,7 @@ import * as s from '../../src/db/schema';
 import { OPS_ACTOR } from '../../src/domain/audit';
 import { createClaim, decideClaim, decideEdit, submitOwnerEdit } from '../../src/domain/claims';
 import { confirmed } from '../../src/domain/ops/engine';
-import { cafeStates, claimState, confirmPlace, createOffer, editState, groupStates, mediaState, memberState, offerState, setCafeGroup, updateOffer } from '../../scripts/ops/ops';
+import { cafeStates, claimState, confirmPlace, createOffer, editState, groupStates, memberState, offerState, setCafeGroup, updateOffer } from '../../scripts/ops/ops';
 import { NOW, seedUser, seedWorld } from '../helpers/fixtures';
 
 let db: Db;
@@ -36,7 +36,6 @@ describe('aperçus des commandes historiques : la valeur réellement remplacée'
       await decideEdit(db, env.MEDIA, OPS_ACTOR, id, 'refused', 'non');
     }
     const [{ id }] = await submitOwnerEdit(db, 'own', 'k1', { photo: { r2Key: 'owner/k1/x', credit: 'Ana' } });
-    await stale(() => editState(db, id), () => db.insert(s.cafeMedia).values({ id: 'm1', cafeId: 'k1', r2Key: 'cafes/k1/1.webp', sourceUrl: 'https://x.example/', author: 'Ana', platform: 'site', retrievedAt: NOW }));
     await stale(() => editState(db, id), leave);
   });
 
@@ -61,8 +60,6 @@ describe('aperçus des commandes historiques : la valeur réellement remplacée'
     expect(await group()).toMatchObject({ enseigneVisee: { nom: 'Chaîne', adresses: ['cafe-2'] } });
     await stale(group, () => setCafeGroup(db, ['k2'], { slug: 'chaine', name: 'Autre nom' }));
     await stale(group, () => setCafeGroup(db, ['k3'], { slug: 'chaine' }));
-    await db.insert(s.cafeMedia).values({ id: 'm1', cafeId: 'k1', r2Key: 'cafes/k1/1.webp', sourceUrl: 'https://x.example/', author: 'Ana', platform: 'site', retrievedAt: NOW });
-    await stale(() => mediaState(db, 'm1'), leave);
   });
 
   it('retirer une adresse n’efface que l’enseigne qu’elle quitte, et seulement si elle est vide', async () => {

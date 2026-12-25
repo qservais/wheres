@@ -1,5 +1,5 @@
 ---
-import { photoSrcset, photoUrl, type CafeSummary } from '../domain/cafes';
+import { focus, photoSrcset, photoUrl, type CafeSummary } from '../domain/cafes';
 import AttrChip from './AttrChip.astro';
 import CafeBadge from './CafeBadge.astro';
 import StatusChip from './StatusChip.astro';
@@ -34,7 +34,7 @@ const fallback = [...cafe.slug].reduce((n, ch) => n + ch.charCodeAt(0), 0) % 2 ?
 <article class:list={['card', variant]} data-slug={cafe.slug}>
   <span class="media">
     {cafe.photo
-      ? <img src={photoUrl(cafe.photo, 640)} srcset={photoSrcset(cafe.photo)} sizes={SIZES[variant]} alt={variant === 'grid' ? cafe.photo.alt : ''} loading={eager || priority ? 'eager' : 'lazy'} fetchpriority={priority ? 'high' : undefined} decoding="async" width="400" height="300" />
+      ? <img src={photoUrl(cafe.photo, 640)} style={focus(cafe.photo)} srcset={photoSrcset(cafe.photo)} sizes={SIZES[variant]} alt={variant === 'grid' ? cafe.photo.alt : ''} loading={eager || priority ? 'eager' : 'lazy'} fetchpriority={priority ? 'high' : undefined} decoding="async" width="400" height="300" />
       : <img class="fallback" src={`/brand/fallback/${fallback}.svg`} alt="" loading="lazy" decoding="async" width="480" height="184" />}
   </span>
   <div class="body">

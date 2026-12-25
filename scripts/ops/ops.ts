@@ -6,20 +6,20 @@ import { ulid } from '../../src/lib/id';
 import { deleteAccount } from '../../src/domain/account';
 import { logAudit, OPS_ACTOR } from '../../src/domain/audit';
 import { LISTED_STATUS, PHOTO_WIDTHS, ogKey, variantKey } from '../../src/domain/cafes';
-import { findDuplicates, normalizeName, OpsError, removeMedia, resolveCafe } from '../../src/domain/cafe-ops';
+import { findDuplicates, normalizeName, OpsError, resolveCafe } from '../../src/domain/cafe-ops';
 import { isActiveManager, isClaimed, managedCafes } from '../../src/domain/claims';
 import { execute, simulate } from '../../src/domain/ops/engine';
 import { cafeStatut } from '../../src/domain/ops/cafes';
 import type { PlaceCandidate, PlaceProvider } from '../../src/providers/place-provider';
 
-export { findDuplicates, normalizeName, OpsError, removeMedia, resolveCafe };
+export { findDuplicates, normalizeName, OpsError, resolveCafe };
 
 type CafeStatus = (typeof CAFE_STATUS)[number];
 type Role = (typeof USER_ROLE)[number];
 type Cafe = typeof cafes.$inferSelect;
 
 /** Commandes de scripts/ops qui n'écrivent qu'après `wc.ts confirmer` (tests/unit/ops-commands.test.ts vérifie la liste). */
-export const A_CONFIRMER = ['confirm-place', 'contributions', 'create-offer', 'decide-claim', 'decide-edit', 'decide-report', 'exclude-member', 'media-variants', 'remove-media', 'scc-backfill', 'set-cafe-group', 'set-institution', 'set-quartier', 'set-role', 'suppress-popular', 'update-offer'] as const;
+export const A_CONFIRMER = ['confirm-place', 'contributions', 'create-offer', 'decide-claim', 'decide-edit', 'decide-report', 'exclude-member', 'media-variants', 'scc-backfill', 'set-cafe-group', 'set-institution', 'set-quartier', 'set-role', 'suppress-popular', 'update-offer'] as const;
 
 /** Raccourci de simulation : la même chose que `wc cafe statut`, avec la ligne à lancer après le oui. */
 export async function statusPlan(db: Db, cafe: string, statut: CafeStatus, target: string) {
@@ -60,10 +60,6 @@ export async function offerState(db: Db, id: string) {
 export async function memberState(db: Db, ref: string) {
   const u = found(await db.select({ id: user.id, role: user.role }).from(user).where(or(eq(user.id, ref), eq(user.email, ref.trim().toLowerCase()))).get(), 'ce compte');
   return { membre: u.id, role: u.role, avis: await db.$count(reviews, eq(reviews.userId, u.id)), visites: await db.$count(visits, eq(visits.userId, u.id)), gere: (await managedCafes(db, u.id)).map((c) => c.slug).sort() };
-}
-export async function mediaState(db: Db, id: string) {
-  const { cafeId, ...m } = found(await db.select({ cafeId: cafeMedia.cafeId, cafe: cafes.slug, photo: cafeMedia.r2Key, description: cafeMedia.altFr, credit: cafeMedia.author, position: cafeMedia.position, statut: cafeMedia.status }).from(cafeMedia).innerJoin(cafes, eq(cafes.id, cafeMedia.cafeId)).where(eq(cafeMedia.id, id)).get(), `photo ${id}`);
-  return { ...m, tenuParSonGerant: await isClaimed(db, cafeId) };
 }
 export async function claimState(db: Db, id: string) {
   const { cafeId, ...c } = found(await db.select({ cafeId: businessClaims.cafeId, cafe: cafes.slug, site: cafes.website, membre: businessClaims.userId, role: businessClaims.role, preuve: businessClaims.proofType, statut: businessClaims.status, raison: businessClaims.reason, decideeLe: businessClaims.decidedAt }).from(businessClaims).innerJoin(cafes, eq(cafes.id, businessClaims.cafeId)).where(eq(businessClaims.id, id)).get(), `revendication ${id}`);

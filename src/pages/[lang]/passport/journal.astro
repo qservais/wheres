@@ -14,7 +14,7 @@ import DrinkPick from '../../../components/DrinkPick.astro';
 import { requireUser } from '../../../auth/guards';
 import { getDb } from '../../../db/client';
 import { DRINKS, JOURNAL_PAGE, journalCafes, journalCount, journalPage } from '../../../domain/collection';
-import { photosFor, photoSrcset, photoUrl } from '../../../domain/cafes';
+import { focus, photosFor, photoSrcset, photoUrl } from '../../../domain/cafes';
 import { todayInBrussels } from '../../../domain/secret-stickers';
 import { plural } from '../../../domain/passport';
 import { getStamp } from '../../../lib/visit-stamps';
@@ -100,7 +100,7 @@ const cafeHref = (v: { countrySlug: string; citySlug: string; cafeSlug: string }
           return (
             <li>
               <span class="a-photo">
-                {photo ? <img src={photoUrl(photo, 320)} srcset={photoSrcset(photo)} sizes="112px" alt="" width="112" height="140" loading="lazy" decoding="async" />
+                {photo ? <img src={photoUrl(photo, 320)} style={focus(photo)} srcset={photoSrcset(photo)} sizes="112px" alt="" width="112" height="140" loading="lazy" decoding="async" />
                   : <img class="none" src="/brand/fallback/cafe-crema.svg" alt="" width="112" height="140" loading="lazy" decoding="async" />}
               </span>
               <div class="a-body">

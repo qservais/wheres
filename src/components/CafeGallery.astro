@@ -3,7 +3,7 @@
 // visionneuse <dialog> au clic (fermer, Échap, flèches, vignettes, swipe, focus rendu). Une photo : pas de faux carrousel.
 // Zéro photo : la page affiche son illustration de repli (pas ce composant). Le premier média réserve sa place (ratio fixé).
 import Icon from './Icon.astro';
-import { photoSrcset, photoUrl } from '../domain/cafes';
+import { focus, photoSrcset, photoUrl } from '../domain/cafes';
 import type { Photo } from '../domain/cafes';
 interface Props { photos: Photo[]; name: string }
 const { photos, name } = Astro.props;
@@ -15,7 +15,7 @@ const many = photos.length > 1;
       <li>
         <figure data-photo>
           <button type="button" class="open" data-open={i} aria-label={`Agrandir la photo ${i + 1}${many ? ` sur ${photos.length}` : ''}${ph.alt ? ` : ${ph.alt}` : ''}`}>
-            <img src={photoUrl(ph)} srcset={photoSrcset(ph)} sizes="(min-width: 64rem) 600px, 88vw" alt={ph.alt} width="1200" height="1500" decoding="async"
+            <img src={photoUrl(ph)} style={focus(ph)} srcset={photoSrcset(ph)} sizes="(min-width: 64rem) 600px, 88vw" alt={ph.alt} width="1200" height="1500" decoding="async"
               loading={i === 0 ? 'eager' : 'lazy'} fetchpriority={i === 0 ? 'high' : undefined} />
           </button>
         </figure>
@@ -44,7 +44,7 @@ const many = photos.length > 1;
         <button type="button" class="lb-btn lb-next" data-lb-step="1" aria-label="Photo suivante"><Icon name="arrow-right" size={22} /></button>
         <ul class="lb-thumbs" role="list">
           {photos.map((ph, i) => (
-            <li><button type="button" data-lb-go={i} aria-label={`Photo ${i + 1}`}><img src={photoUrl(ph, 320)} alt="" width="64" height="64" loading="lazy" decoding="async" /></button></li>
+            <li><button type="button" data-lb-go={i} aria-label={`Photo ${i + 1}`}><img src={photoUrl(ph, 320)} style={focus(ph)} alt="" width="64" height="64" loading="lazy" decoding="async" /></button></li>
           ))}
         </ul>
       </>

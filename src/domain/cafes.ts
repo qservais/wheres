@@ -10,7 +10,7 @@ export const LISTED_STATUS = ['published', 'temp_closed'] as const;
 /** Statuts dont la fiche répond (404 sinon). */
 export const VISIBLE_STATUS = ['published', 'temp_closed', 'closed'] as const;
 
-export interface Photo { key: string; alt: string; author: string; platform: string; sourceUrl: string; retrievedAt: Date }
+export interface Photo { key: string; alt: string; author: string; platform: string; sourceUrl: string; retrievedAt: Date; focal?: { x: number; y: number } }
 
 export interface CafeSummary {
   id: string; slug: string; name: string; address: string; postalCode: string | null;
@@ -73,10 +73,10 @@ export async function photosFor(db: Db, ids: string[]): Promise<Map<string, Phot
   // Toutes les photos d'un café sont dans le même paquet : l'ordre par position reste juste.
   const rows = (await Promise.all(chunks(ids).map((part) => db.select().from(cafeMedia)
     .where(and(inArray(cafeMedia.cafeId, part), eq(cafeMedia.status, 'active')))
-    .orderBy(asc(cafeMedia.position))))).flat();
+    .orderBy(asc(cafeMedia.position), asc(cafeMedia.id))))).flat();
   for (const m of rows) {
     const list = map.get(m.cafeId) ?? [];
-    list.push({ key: m.r2Key, alt: m.altFr ?? '', author: m.author, platform: m.platform, sourceUrl: m.sourceUrl, retrievedAt: m.retrievedAt });
+    list.push({ key: m.r2Key, alt: m.altFr ?? '', author: m.author, platform: m.platform, sourceUrl: m.sourceUrl, retrievedAt: m.retrievedAt, ...(m.focalX === null || m.focalY === null ? {} : { focal: { x: m.focalX, y: m.focalY } }) });
     map.set(m.cafeId, list);
   }
   return map;
@@ -88,9 +88,12 @@ export const PHOTO_WIDTHS = [320, 480, 640, 1080] as const;
 export const variantKey = (key: string, w: number) => key.replace(/\.webp$/, `.w${w}.webp`);
 /** Variante de partage (aperçu d'un lien) : carte 1200 × 630 composée par scripts/ops/media-variants.ts, en JPEG parce que tous les aperçus ne lisent pas le WebP. */
 export const OG_SIZE = { width: 1200, height: 630 };
-export const ogKey = (key: string) => key.replace(/\.webp$/, '.og.jpg');
+export const ogKey = (key: string, focal?: Photo['focal']) => key.replace(/\.webp$/, `${focal ? `.f${pct(focal.x)}-${pct(focal.y)}` : ''}.og.jpg`);
+const pct = (v: number) => Math.round(v * 100);
+/** Style d'une photo recadrée par la page : garde son point important dans le cadre. */
+export const focus = (p: Photo) => (p.focal ? `object-position: ${pct(p.focal.x)}% ${pct(p.focal.y)}%` : undefined);
 /** `w` : variante redimensionnée, ou `'og'` pour celle de partage (sinon l'original). `?v=` (date du relevé) versionne l'URL : cache immuable. */
-export const photoUrl = (p: Photo, w?: (typeof PHOTO_WIDTHS)[number] | 'og') => `/media/${w === 'og' ? ogKey(p.key) : w ? variantKey(p.key, w) : p.key}?v=${(p.retrievedAt.getTime() / 1000).toString(36)}`;
+export const photoUrl = (p: Photo, w?: (typeof PHOTO_WIDTHS)[number] | 'og') => `/media/${w === 'og' ? ogKey(p.key, p.focal) : w ? variantKey(p.key, w) : p.key}?v=${(p.retrievedAt.getTime() / 1000).toString(36)}`;
 export const photoSrcset = (p: Photo) => PHOTO_WIDTHS.map((w) => `${photoUrl(p, w)} ${w}w`).join(', ');
 
 /** Filtres de liste, en mémoire : tous les tags demandés, et la recherche dans le nom, l'adresse ou le quartier. */

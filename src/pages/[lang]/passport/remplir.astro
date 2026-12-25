@@ -12,7 +12,7 @@ import { requireUser } from '../../../auth/guards';
 import { getDb } from '../../../db/client';
 import { visits } from '../../../db/schema';
 import { evaluateBadges } from '../../../domain/badges';
-import { getCity, listPublishedCafes, photoUrl } from '../../../domain/cafes';
+import { focus, getCity, listPublishedCafes, photoUrl } from '../../../domain/cafes';
 import { PAST_VISITS_MAX } from '../../../domain/collection';
 import { todayInBrussels } from '../../../domain/secret-stickers';
 import { isPublishedLang } from '../../../lib/i18n';
@@ -81,7 +81,7 @@ const self = `/${lang}/passport/remplir/${citySlug === 'liege' ? '' : `?ville=${
               <input type="checkbox" name="cafeId" value={c.id} class="pick" />
               <span class="media">
                 {c.photo ? (
-                  <img src={photoUrl(c.photo, 640)} alt="" loading={i < 4 ? 'eager' : 'lazy'} decoding="async" width="400" height="400" />
+                  <img src={photoUrl(c.photo, 640)} style={focus(c.photo)} alt="" loading={i < 4 ? 'eager' : 'lazy'} decoding="async" width="400" height="400" />
                 ) : (
                   <span class="fallback" aria-hidden="true"><span>{c.name}</span></span>
                 )}

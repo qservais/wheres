@@ -1,9 +1,8 @@
 // Gestes sur une fiche, communs aux scripts d'exploitation (scripts/ops/) et à l'espace de gestion.
 import { and, eq, ne, or, sql } from 'drizzle-orm';
 import type { Db } from '../db/client';
-import { cafeMedia, cafes, CAFE_STATUS, collectionItems, collections } from '../db/schema';
-import { logAudit, OPS_ACTOR } from './audit';
-import { LISTED_STATUS, ogKey, PHOTO_WIDTHS, variantKey } from './cafes';
+import { cafes, CAFE_STATUS, collectionItems, collections } from '../db/schema';
+import { LISTED_STATUS } from './cafes';
 import { haversineMeters } from '../lib/geo';
 
 type CafeStatus = (typeof CAFE_STATUS)[number];
@@ -41,14 +40,10 @@ export async function findDuplicates(db: Db, cafe: Cafe): Promise<Cafe[]> {
   return others.filter((o) => normalizeName(o.name) === normalizeName(cafe.name) && haversineMeters(o, cafe) < 50);
 }
 
-/** Tous les fichiers publics d'une photo : la photo, ses tailles et l'image de partage. */
-export const mediaFiles = (r2Key: string) => [r2Key, ogKey(r2Key), ...PHOTO_WIDTHS.map((w) => variantKey(r2Key, w))];
-
-/** Retrait d'une photo : statut removed en base, objet supprimé de R2. */
-export async function removeMedia(db: Db, bucket: R2Bucket, mediaId: string, actor = OPS_ACTOR): Promise<void> {
-  const [media] = await db.select().from(cafeMedia).where(eq(cafeMedia.id, mediaId));
-  if (!media) throw new OpsError(`Média introuvable : ${mediaId}`);
-  await bucket.delete(mediaFiles(media.r2Key));
-  await db.update(cafeMedia).set({ status: 'removed' }).where(eq(cafeMedia.id, mediaId));
-  await logAudit(db, actor, 'media.remove', 'cafe_media', mediaId, { cafeId: media.cafeId, r2Key: media.r2Key });
+/** Original d'une photo importée (`scripts/photos/`), jamais servi : le site ne lit que `cafes/`. */
+export const originalKey = (r2Key: string) => r2Key.replace(/^cafes\//, 'originals/').replace(/\.webp$/, '');
+/** Efface tout ce qui porte le nom d'une photo : elle, ses tailles, ses images de partage (une par cadrage) et son original. */
+export async function deletePhoto(bucket: R2Bucket, r2Key: string) {
+  const { objects } = await bucket.list({ prefix: `${r2Key.replace(/\.webp$/, '')}.` });
+  await bucket.delete([...objects.map((o) => o.key), r2Key, originalKey(r2Key)]);
 }

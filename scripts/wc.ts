@@ -1,9 +1,9 @@
 // Gérer le guide en discutant : une seule commande, mode d'emploi dans docs/gestion.md. Sans option, elle simule et n'écrit rien.
 import path from 'node:path';
 import { OpsError } from '../src/domain/cafe-ops';
-import { OPERATIONS } from '../src/domain/ops/cafes';
 import { execute, history, simulate, type Args } from '../src/domain/ops/engine';
 import { wholeNumber } from '../src/domain/ops/limits';
+import { OPERATIONS } from '../src/domain/ops/operations';
 import { confirmLine, confirmWith, run } from './ops/_cli';
 import { A_CONFIRMER } from './ops/ops';
 
@@ -25,7 +25,7 @@ if (script) {
 
 async function engine() {
   const names = new Set(['cafe', ...OPERATIONS.flatMap((o) => o.options)]);
-  await run(USAGE, { apply: { type: 'boolean' }, limite: { type: 'string' }, ...Object.fromEntries([...names].map((n) => [n, { type: 'string' as const }])) }, (args, [first]) => (first === 'confirmer' || (args.apply && first !== 'historique') ? 'courante' : 'lecture'), async ({ db, args, positionals }) => {
+  await run(USAGE, { apply: { type: 'boolean' }, limite: { type: 'string' }, ...Object.fromEntries([...names].map((n) => [n, { type: 'string' as const }])) }, (args, [first]) => (first === 'confirmer' || (args.apply && first !== 'historique') ? 'courante' : 'lecture'), async ({ db, env, args, positionals }) => {
     if (positionals[0] === 'historique') return history(db, { cafe: args.cafe as string | undefined, limit: wholeNumber((args.limite as string | undefined) ?? 20, 90, 'limite') });
     const confirm = positionals[0] === 'confirmer', code = confirm ? positionals[1] : undefined, name = positionals.slice(confirm ? 2 : 0).join(' ');
     const op = OPERATIONS.find((o) => o.name === name);
@@ -34,7 +34,17 @@ async function engine() {
     const given = Object.fromEntries([...names].filter((n) => args[n] !== undefined).map((n) => [n, args[n]])) as Args;
     const extra = Object.keys(given).filter((n) => !op.options.includes(n));
     if (extra.length) throw new OpsError(`Option sans effet ici : --${extra.join(', --')}\n${op.usage}`);
-    if (!confirm && !args.apply) { const out = await simulate(db, op, given, args.env as string); return out.code ? { ...out, confirmer: confirmLine(out.code, process.argv.slice(2)) } : out; }
-    return execute(db, op, given, { channel: 'mac', code, target: args.env as string });
+    // Chargé seulement pour une photo : le traitement d'image et le navigateur sont lourds.
+    const files = name.startsWith('photo ') ? await import('./photos/fichiers') : null, file = files ? await files.lire(name, given) : null, target = args.env as string;
+    const seen = await simulate(db, op, given, target), extraOut = file ? { fichier: file.note } : {};
+    if (!confirm && !args.apply) return { ...seen, ...extraOut, ...(seen.code ? { confirmer: confirmLine(seen.code, process.argv.slice(2)) } : {}) };
+    if (!confirm && seen.sensible && !seen.inchange) throw new OpsError('Opération sensible : lance d’abord la simulation, montre-la, puis confirme avec son code.');
+    let done;
+    try {
+      await files?.avant(db, env.MEDIA, name, given, seen, file);
+      done = await execute(db, op, given, { channel: 'mac', code, target });
+    } catch (e) { await files?.rate(db, env.MEDIA, name, seen); throw e; }
+    await files?.apres(db, env.MEDIA, name, given);
+    return { ...done, ...extraOut };
   });
 }
