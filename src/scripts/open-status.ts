@@ -1,27 +1,29 @@
 // Statuts d'ouverture d'une liste : recalculés à l'arrivée, à chaque minute, au retour dans l'app et au retour sur l'écran. Aucun appel réseau.
-import { groupStatus, isOpen, statusAt, TEMP_CLOSED, type OpenStatus, type Times } from '../lib/open-status';
+import { groupStatus, holidayNote, isOpen, local, opensOn, statusAt, TEMP_CLOSED, type OpenStatus, type Times } from '../lib/open-status';
 
-const NOW = 'maintenant';
-const retag = (tags: string[], on: boolean) => [...tags.filter((t) => t !== NOW), ...(on ? [NOW] : [])];
+const DAY = 'ouvert', NOW = 'maintenant'; // OPEN_TAG et NOW_TAG de domain/cafes
+const retag = (tags: string[], h: Times | null, day: string, s: OpenStatus) => [...tags.filter((t) => t !== DAY && t !== NOW), ...(h && opensOn(h, day) ? [DAY] : []), ...(isOpen(s) ? [NOW] : [])];
 
 export function keepOpenStatus(root: HTMLElement, items: HTMLElement[], gone: AbortSignal) {
   let timer = 0;
   const update = () => {
     if (!root.isConnected) return;
-    const now = new Date();
+    const now = new Date(), { day } = local(now);
+    const note = root.querySelector<HTMLElement>('[data-holiday]'), say = holidayNote(day);
+    if (note) { note.hidden = !say; note.querySelector('span')!.textContent = say; }
     let moved = false;
     for (const li of items) {
       let s: OpenStatus;
       if (li.dataset.addrs) {
         const addrs: { tags: string[]; hours: Times | null }[] = JSON.parse(li.dataset.addrs);
         const all = addrs.map((a) => (a.hours ? statusAt(a.hours, now) : TEMP_CLOSED));
-        const next = JSON.stringify(addrs.map((a, i) => ({ ...a, tags: retag(a.tags, isOpen(all[i])) })));
+        const next = JSON.stringify(addrs.map((a, i) => ({ ...a, tags: retag(a.tags, a.hours, day, all[i]) })));
         if (next !== li.dataset.addrs) { li.dataset.addrs = next; moved = true; }
         s = groupStatus(all);
       } else {
-        if (!li.dataset.hours) continue; // fermé pour un temps : rien à recalculer
-        s = statusAt(JSON.parse(li.dataset.hours), now);
-        const next = retag((li.dataset.tags ?? '').split(' ').filter(Boolean), isOpen(s)).join(' ');
+        const hours: Times | null = li.dataset.hours ? JSON.parse(li.dataset.hours) : null; // absent : fermé pour un temps
+        s = hours ? statusAt(hours, now) : TEMP_CLOSED;
+        const next = retag((li.dataset.tags ?? '').split(' ').filter(Boolean), hours, day, s).join(' ');
         if (next !== li.dataset.tags) { li.dataset.tags = next; moved = true; }
       }
       const el = li.querySelector<HTMLElement>('[data-open-status]');

@@ -66,11 +66,6 @@ describe('openings', () => {
     expect(await tags(new Date('2026-12-20T23:30:00Z'))).toEqual(['brunch', 'ouvert']);
     expect(await tags(at('2026-12-21'))).toEqual(['brunch', 'ouvert', 'maintenant']);
   });
-  it('nomme le jour férié', async () => {
-    expect((await openings(db, at('2026-12-25'))).holiday).toBe('Noël');
-    expect((await openings(db, at('2027-03-29'))).holiday).toBe('lundi de Pâques');
-    expect((await openings(db, at('2026-12-24'))).holiday).toBeNull();
-  });
   it('un café fermé temporairement ne passe jamais pour ouvert', async () => {
     const o = await openings(db, at('2026-12-21')), c = { id: 'a', status: 'temp_closed' as const, tags: ['brunch'] };
     expect(o.tags(c)).toEqual(['brunch']);

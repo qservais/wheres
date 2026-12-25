@@ -1,5 +1,5 @@
 // Requêtes publiques : villes et cafés visibles. Aucune donnée Google ici.
-import { holiday, isOpen, opensOn, statusAt, TEMP_CLOSED, type Times } from '../lib/open-status';
+import { isOpen, opensOn, statusAt, TEMP_CLOSED, type Times } from '../lib/open-status';
 import { and, asc, eq, gte, inArray } from 'drizzle-orm';
 import { chunks, type Db } from '../db/client';
 import { cafeBadges, popularCafeIds, type CafeBadge } from './cafe-badges';
@@ -142,7 +142,7 @@ export async function openings(db: Db, now = new Date()) {
   const times = (c: Pick<CafeSummary, 'id' | 'status'>) => (c.status === 'published' ? all(c.id) : null);
   const status = (c: Pick<CafeSummary, 'id' | 'status'>) => { const t = times(c); return t ? statusAt(t, now) : TEMP_CLOSED; };
   return {
-    holiday: holiday(day), times, status,
+    times, status,
     tags: (c: Pick<CafeSummary, 'id' | 'status' | 'tags'>) => { const t = times(c); return t ? [...c.tags, ...(opensOn(t, day) ? [OPEN_TAG] : []), ...(isOpen(statusAt(t, now)) ? [NOW_TAG] : [])] : c.tags; },
   };
 }

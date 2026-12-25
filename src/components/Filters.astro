@@ -6,11 +6,10 @@ import SearchBox from './SearchBox.astro';
 import type { SuggestData } from '../lib/search-suggest';
 import { FILTER_TAGS, NOW_TAG, OPEN_TAG } from '../domain/cafes';
 import { TAG_ICONS, attrLabel } from '../lib/explore-filters';
+import { holidayNote, local } from '../lib/open-status';
 
 interface Props {
   action: string; q: string; tags: string[]; unvisited: boolean; showUnvisited: boolean; available: Set<string>;
-  /** Jour férié en cours : une seule note dit que les horaires habituels ne sont pas sûrs. */
-  holiday?: string | null;
   /** « Ouvert maintenant » en un geste à côté de « Filtres » (Explorer) ; ailleurs, c'est un choix de la feuille. */
   quickOpen?: boolean;
   /** Placeholder et nom accessible : ce que la recherche cherche vraiment (nom + adresse). */
@@ -19,12 +18,12 @@ interface Props {
   suggest?: SuggestData;
 }
 const {
-  action, q, tags, unvisited, showUnvisited, available, suggest, holiday, quickOpen = false,
+  action, q, tags, unvisited, showUnvisited, available, suggest, quickOpen = false,
   placeholder = 'Café, rue, quartier…', searchLabel = 'Chercher un café, une rue ou un quartier', idPrefix = 'ex',
 } = Astro.props;
 const now = tags.includes(NOW_TAG);
 const active = tags.length + (unvisited ? 1 : 0), picked = active - (quickOpen && now ? 1 : 0);
-const note = holiday && `${holiday} : les horaires habituels sont à vérifier auprès du café.`;
+const note = holidayNote(local(new Date()).day); // tenue à jour par scripts/open-status
 const sheet = `${idPrefix}-filtres`;
 const options: { id: string; value: string; label: string; icon: IconName; on: boolean }[] = [
   ...(quickOpen ? [] : [{ id: NOW_TAG, value: `tag:${NOW_TAG}`, label: 'Ouvert maintenant', icon: 'clock' as const, on: now }]),
@@ -52,7 +51,7 @@ const options: { id: string; value: string; label: string; icon: IconName; on: b
   {/* Sélecteur à choix multiple : un seul bouton, la feuille porte tous les choix. Le nombre dit ce qu'un choix laisserait dans la liste (cafe-filter.ts). */}
   <div class="pick sheet" id={sheet} popover role="dialog" aria-labelledby={`${sheet}-t`} data-pick>
     <p class="pick-t" id={`${sheet}-t`}>Filtrer les cafés</p>
-    {!quickOpen && note && <p class="note">{note}</p>}
+    {!quickOpen && <p class="note" data-holiday hidden={!note}><span>{note}</span></p>}
     <div class="opts" role="group" aria-label="Filtres">
       {options.map((o) => (
         <button type="submit" class="opt" name="toggle" value={o.value} aria-pressed={o.on ? 'true' : 'false'} data-filter={o.id} data-label={o.label}>
@@ -65,7 +64,7 @@ const options: { id: string; value: string; label: string; icon: IconName; on: b
       <button type="button" class="btn btn-ink" popovertarget={sheet} popovertargetaction="hide" data-pick-ok>Voir les cafés</button>
     </div>
   </div>
-  {quickOpen && note && <p class="note"><Icon name="clock" size={16} />{note}</p>}
+  {quickOpen && <p class="note" data-holiday hidden={!note}><Icon name="clock" size={16} /><span>{note}</span></p>}
   <p class="active" data-active hidden={active === 0}>
     <span data-active-n>{[...(quickOpen && now ? ['Ouvert maintenant'] : []), ...options.filter((o) => o.on).map((o) => o.label)].join(', ')}</span>
     <button type="submit" class="clear" name="toggle" value="tout" data-clear>Effacer les filtres</button>
@@ -86,6 +85,7 @@ const options: { id: string; value: string; label: string; icon: IconName; on: b
   .now:disabled { color: var(--muted); cursor: not-allowed; }
   .now .n { font-size: var(--fs-sm); font-weight: 600; font-variant-numeric: tabular-nums; }
   .note { display: flex; align-items: center; gap: 6px; margin: 0; font-size: var(--fs-xs); color: var(--muted); }
+  .note[hidden] { display: none; }
   .chip.on { box-shadow: inset 0 0 0 1px var(--ink); }
   .badge { display: grid; place-items: center; min-width: 22px; height: 22px; padding: 0 6px; background: var(--ink); color: var(--paper-hi); font-size: var(--fs-xs); font-variant-numeric: tabular-nums; }
   .badge[hidden] { display: none; }
@@ -103,7 +103,7 @@ const options: { id: string; value: string; label: string; icon: IconName; on: b
     padding: var(--s-4) var(--gutter) calc(var(--s-4) + env(safe-area-inset-bottom)); background: var(--paper); color: var(--ink); gap: var(--s-3); --gutter: var(--s-4);
   }
   .pick:popover-open { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; }
-  .pick:has(> .note):popover-open { grid-template-rows: auto auto minmax(0, 1fr) auto; }
+  .pick:has(> .note:not([hidden])):popover-open { grid-template-rows: auto auto minmax(0, 1fr) auto; }
   .pick-t { margin: 0; font: var(--display-weight) var(--fs-lg)/1.05 var(--font-display); text-transform: uppercase; }
   .opts { overflow-y: auto; overscroll-behavior: contain; margin-inline: -4px; padding-inline: 4px; }
   .opt {

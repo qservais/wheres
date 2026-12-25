@@ -301,4 +301,12 @@ test('statut d’ouverture : sous chaque nom dès l’arrivée, tenu à jour, et
   await now.click();
   await expect(page).not.toHaveURL(/tag=/);
   await expect(row).toBeVisible();
+  // Fermé pour un temps entre-temps : la page relue n'a plus ses horaires, l'écran gardé ne le dit plus ouvert.
+  await page.evaluate((x) => { const li = document.querySelector(`[data-slug="${x}"]`)!.closest('li')!; delete li.dataset.hours; li.closest('[data-keep]')!.dispatchEvent(new Event('wc:sync')); }, slug);
+  await expect(status).toHaveText('Temporairement fermé');
+  // Écran laissé ouvert jusqu'à Noël : la note arrive avec le jour.
+  await expect(page.locator('[data-holiday]')).toBeHidden();
+  await page.clock.setFixedTime(new Date('2026-12-25T10:00:00Z'));
+  await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+  await expect(page.locator('[data-holiday]')).toHaveText(/^Noël : /);
 });

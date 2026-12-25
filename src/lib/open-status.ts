@@ -3,13 +3,13 @@ import { feries } from './jours-feries';
 
 /** h : [jour (0 = lundi), ouvre, ferme]. x : jours particuliers validés [date, ouvre, ferme] ; '' = fermé ce jour, null = horaires non précisés. */
 export type Times = { h: [number, string, string][]; x: [string, string | null, string | null][] };
-export type OpenStatus = { state: 'open' | 'soon' | 'closed' | 'unsure'; text: string };
+export type OpenStatus = { state: 'open' | 'soon' | 'closed' | 'unsure'; text: string; /** Fermé : minutes avant la réouverture, pour choisir entre plusieurs adresses. */ next?: number };
 export const SOON_MIN = 30;
 const UNSURE: OpenStatus = { state: 'unsure', text: 'Horaires à confirmer' };
 const JOURS = ['lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi', 'dimanche'];
 
 const parts = new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Brussels', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
-function local(now: Date) {
+export function local(now: Date) {
   const p = Object.fromEntries(parts.formatToParts(now).map((x) => [x.type, x.value]));
   return { day: `${p.year}-${p.month}-${p.day}`, min: +p.hour * 60 + +p.minute };
 }
@@ -17,6 +17,8 @@ const plus = (day: string, n: number) => new Date(Date.parse(`${day}T12:00:00Z`)
 const weekday = (day: string) => (new Date(`${day}T12:00:00Z`).getUTCDay() + 6) % 7;
 const mins = (t: string) => +t.slice(0, 2) * 60 + +t.slice(3);
 export const holiday = (day: string) => feries(Number(day.slice(0, 4))).find(([d]) => d === day)?.[1] ?? null;
+/** La seule réserve affichée un jour férié ; vide les autres jours. */
+export const holidayNote = (day: string) => { const h = holiday(day); return h ? `${h[0].toUpperCase()}${h.slice(1)} : les horaires habituels sont à vérifier auprès du café.` : ''; };
 
 /** « 18 h », « 18 h 30 » : la ligne d'une carte est courte. */
 const heure = (m: number) => { const h = Math.floor(m / 60) % 24, r = m % 60; return !h && !r ? 'minuit' : `${h}\u202Fh${r ? `\u202F${String(r).padStart(2, '0')}` : ''}`; };
@@ -47,21 +49,26 @@ export function statusAt(t: Times, now: Date): OpenStatus {
     return end - min <= SOON_MIN ? { state: 'soon', text: `Ferme dans ${end - min} min` } : { state: 'open', text: `Ouvert jusqu’à ${heure(end)}` };
   }
   if (!today) return UNSURE;
+  // Nuit d'un férié non confirmé : on ne sait pas si le créneau de la veille court encore.
+  const eve = plus(day, -1);
+  if (!slots(t, eve) && t.h.some(([w, o, c]) => w === weekday(eve) && mins(c) <= mins(o) && min < mins(c))) return UNSURE;
   const later = today.find(([a]) => a > min);
-  if (later) return { state: 'closed', text: `Fermé · Rouvre à ${heure(later[0])}` };
+  if (later) return { state: 'closed', text: `Fermé · Rouvre à ${heure(later[0])}`, next: later[0] - min };
   for (let n = 1; n <= 7; n++) {
     const d = plus(day, n), s = slots(t, d);
     if (!s) break; // jour incertain : on n'annonce rien au-delà
-    if (s.length) return { state: 'closed', text: n === 1 ? `Fermé · Rouvre demain à ${heure(s[0][0])}` : `Fermé · Rouvre ${JOURS[weekday(d)]}` };
+    if (s.length) return { state: 'closed', text: n === 1 ? `Fermé · Rouvre demain à ${heure(s[0][0])}` : `Fermé · Rouvre ${JOURS[weekday(d)]}`, next: n * 1440 + s[0][0] - min };
   }
   return { state: 'closed', text: 'Fermé' };
 }
 export const isOpen = (s: OpenStatus) => s.state === 'open' || s.state === 'soon';
 export const TEMP_CLOSED: OpenStatus = { state: 'closed', text: 'Temporairement fermé' };
 
-/** Plusieurs adresses sur une ligne : combien sont ouvertes. */
+/** Plusieurs adresses sur une ligne : combien sont ouvertes, sinon la première qui rouvre. */
 export function groupStatus(list: OpenStatus[]): OpenStatus {
-  const n = list.filter(isOpen).length;
+  if (list.every((s) => s.text === list[0].text)) return list[0];
+  const open = list.filter(isOpen), n = open.length;
+  if (n && open.every((s) => s.state === 'soon')) return { state: 'soon', text: 'Bientôt fermé' };
   if (n) return { state: 'open', text: n === list.length ? `${n} adresses ouvertes` : `${n} adresse${n > 1 ? 's' : ''} ouverte${n > 1 ? 's' : ''} sur ${list.length}` };
-  return list.some((s) => s.state === 'unsure') ? UNSURE : { state: 'closed', text: 'Fermé' };
+  return list.some((s) => s.state === 'unsure') ? UNSURE : list.reduce((a, b) => ((b.next ?? Infinity) < (a.next ?? Infinity) ? b : a));
 }

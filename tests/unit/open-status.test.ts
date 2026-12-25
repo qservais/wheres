@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { groupStatus, opensOn, statusAt, type Times } from '../../src/lib/open-status';
+import { groupStatus, holidayNote, opensOn, statusAt, type Times } from '../../src/lib/open-status';
 
 const at = (d: string, h: string) => new Date(`${d}T${h}:00+01:00`); // décembre : heure d'hiver
 const text = (t: Times, d: string, h: string) => { const s = statusAt(t, at(d, h)); return `${s.state} | ${s.text.replace(/\s/g, ' ')}`; };
@@ -42,11 +42,24 @@ describe('statut d’ouverture', () => {
     expect(opensOn(split, XMAS)).toBe(true);
     expect(opensOn({ ...split, x: [[XMAS, '', '']] }, XMAS)).toBe(false);
   });
+  it('nuit après un férié non confirmé : on ne sait pas', () => {
+    const bar: Times = { h: [[4, '18:00', '02:00'], [5, '18:00', '02:00']], x: [] };
+    expect(text(bar, '2026-12-26', '00:30')).toBe('unsure | Horaires à confirmer');
+    expect(text(bar, '2026-12-26', '03:00')).toBe('closed | Fermé · Rouvre à 18 h');
+  });
+  it('note du jour férié', () => {
+    expect(holidayNote(XMAS)).toMatch(/^Noël : /);
+    expect(holidayNote('2027-03-29')).toMatch(/^Lundi de Pâques : /);
+    expect(holidayNote('2026-12-24')).toBe('');
+  });
   it('plusieurs adresses', () => {
-    const o = { state: 'open', text: '' } as const, c = { state: 'closed', text: '' } as const, u = { state: 'unsure', text: '' } as const;
+    const o = { state: 'open', text: 'o' } as const, c = { state: 'closed', text: 'c' } as const, u = { state: 'unsure', text: 'u' } as const;
     expect(groupStatus([o, c]).text).toBe('1 adresse ouverte sur 2');
-    expect(groupStatus([o, o]).text).toBe('2 adresses ouvertes');
+    expect(groupStatus([o, { ...o, text: 'o2' }]).text).toBe('2 adresses ouvertes');
     expect(groupStatus([c, u]).state).toBe('unsure');
-    expect(groupStatus([c, c]).text).toBe('Fermé');
+    const soon = (n: number) => ({ state: 'soon', text: `Ferme dans ${n} min` }) as const;
+    expect(groupStatus([soon(10), soon(10)]).text).toBe('Ferme dans 10 min');
+    expect(groupStatus([soon(10), soon(20)])).toEqual({ state: 'soon', text: 'Bientôt fermé' });
+    expect(groupStatus([statusAt({ h: [[1, '18:00', '20:00']], x: [] }, at(TUE, '15:40')), statusAt(split, at(TUE, '15:40'))]).text).toMatch(/Rouvre à 16/);
   });
 });

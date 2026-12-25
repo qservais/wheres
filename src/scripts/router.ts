@@ -137,6 +137,7 @@ function sync(s: Screen, next: Screen) {
   for (const [k, li] of mine) {
     const from = theirs.get(k)!;
     for (const d of ['visited', 'tags', 'hours', 'addrs', 'likes', 'visites']) if (from.dataset[d] !== undefined) li.dataset[d] = from.dataset[d];
+    if (from.dataset.hours === undefined) delete li.dataset.hours; // fermé pour un temps depuis
     for (const sel of ['.seen:not(.part)', '.status', '.st']) {
       const had = li.querySelector(sel), has = from.querySelector(sel);
       if (had && has) had.parentNode!.replaceChild(document.adoptNode(has), had);

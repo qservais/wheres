@@ -91,7 +91,7 @@ const mapHref = (() => { const u = new URLSearchParams(); for (const t of tags) 
 >
   <div class="explore wrap" data-explore data-keep data-lang={lang}>
     <header class="ex-head">
-      <Filters action={`/${lang}/explore/`} q={q} tags={tags} unvisited={unvisited} showUnvisited={Boolean(user)} available={available} holiday={open.holiday} quickOpen suggest={toSuggestData(all, cities, lang)}>
+      <Filters action={`/${lang}/explore/`} q={q} tags={tags} unvisited={unvisited} showUnvisited={Boolean(user)} available={available} quickOpen suggest={toSuggestData(all, cities, lang)}>
         <h1 slot="lead">Explorer</h1>
         <div slot="actions" class="actions">
           <a class="act" href={mapHref} data-to-map><Icon name="map" size={20} />Voir sur la carte</a>

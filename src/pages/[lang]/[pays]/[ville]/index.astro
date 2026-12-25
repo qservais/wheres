@@ -199,7 +199,7 @@ const plural = (n: number, w: string) => `${n} ${w}${n > 1 ? 's' : ''}`;
       <SectionLabel id="all-title" class="unveil" text="Toutes les adresses" />
       <p class="all-note" aria-hidden="true"><span class="hand">les {cafes.length}, de A à Z</span></p>
     </div>
-    <Filters action={`${cityPath}#toutes`} q={filters.q} tags={filters.tags} unvisited={filters.unvisited} showUnvisited={Boolean(user)} available={available} holiday={open.holiday} idPrefix="ville" />
+    <Filters action={`${cityPath}#toutes`} q={filters.q} tags={filters.tags} unvisited={filters.unvisited} showUnvisited={Boolean(user)} available={available} idPrefix="ville" />
     <p class="all-count" data-count aria-live="polite">{plural(shownAll, 'café')}</p>
     <ol class="list" role="list" data-results>
       {cafes.map((c, i) => (

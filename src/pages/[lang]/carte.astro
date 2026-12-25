@@ -47,7 +47,7 @@ const canonical = new URL(`/${lang}/carte/`, Astro.site).href;
         <h1>La carte des cafés</h1>
         <p class="count" data-count aria-live="polite">{shownN} café{shownN > 1 ? 's' : ''}</p>
       </div>
-      <Filters action={`/${lang}/carte/`} q={q} tags={tags} unvisited={unvisited} showUnvisited={Boolean(user)} available={available} holiday={open.holiday} idPrefix="carte" suggest={toSuggestData(all, cities, lang)} />
+      <Filters action={`/${lang}/carte/`} q={q} tags={tags} unvisited={unvisited} showUnvisited={Boolean(user)} available={available} idPrefix="carte" suggest={toSuggestData(all, cities, lang)} />
 
       <ol class="ribbon" role="list" data-ribbon aria-label="Cafés">
         {all.map((c) => (
@@ -316,10 +316,11 @@ const canonical = new URL(`/${lang}/carte/`, Astro.site).href;
   fitBtn.addEventListener('click', () => frame(shown(), true)); // tous, y compris les cafés isolés
 
   // Filtrer ne touche jamais au cadrage : seuls les marqueurs et la liste changent.
-  initCafeFilter(root, items, () => {
+  initCafeFilter(root, items, (_s, _shown, synced) => {
     if (current && items.find((x) => x.dataset.id === current)?.hidden) select(null, false);
     (map?.getSource('cafes') as GeoJSONSource | undefined)?.setData(features());
     outOfView();
+    if (synced) return; // une heure passée ne déplace pas la liste sous le doigt
     quietUntil = performance.now() + 600;
     const sel = current ? items.find((x) => x.dataset.id === current) : null;
     if (sel) sel.scrollIntoView({ inline: 'center', block: 'nearest' }); else ribbon.scrollTo({ left: 0, top: 0 });
