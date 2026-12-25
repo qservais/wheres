@@ -268,3 +268,37 @@ test('« Ouvert aujourd’hui » filtre la liste, vit dans l’URL et suit sur l
   await expect(page.locator('[data-active-n]')).toContainText('Ouvert aujourd’hui');
   await expect(page.locator('[data-to-map]')).toHaveAttribute('href', /tag=ouvert/);
 });
+
+test('statut d’ouverture : sous chaque nom dès l’arrivée, tenu à jour, et « Ouvert maintenant » suit', async ({ page }) => {
+  await page.clock.install({ time: new Date('2026-12-22T14:40:00Z') }); // mardi, 15 h 40 à Bruxelles
+  await page.goto('/fr/explore/');
+  const rows = page.locator('[data-results] > li');
+  await expect(rows.locator('[data-open-status]')).toHaveCount(await rows.count());
+  // Un café aux horaires choisis : 10 h à 15 h puis 16 h à 19 h.
+  const slug = await page.evaluate(() => {
+    const li = document.querySelector<HTMLElement>('[data-results] > li[data-hours]')!;
+    li.dataset.hours = JSON.stringify({ h: [[1, '10:00', '15:00'], [1, '16:00', '19:00']], x: [] });
+    return li.querySelector<HTMLElement>('[data-slug]')!.dataset.slug!;
+  });
+  const row = page.locator(`[data-results] > li:has([data-slug="${slug}"])`), status = row.locator('[data-open-status]');
+  const now = page.locator('[data-filter="maintenant"]');
+  await page.clock.runFor(61_000);
+  await expect(status).toHaveText(/Fermé · Rouvre à 16\sh/);
+  await now.click();
+  await expect(page).toHaveURL(/tag=maintenant/);
+  await expect(row).toBeHidden();
+  await page.clock.runFor(19 * 60_000); // 16 h : il revient sans rien toucher
+  await expect(status).toHaveText(/Ouvert jusqu’à 19\sh/);
+  await expect(row).toBeVisible();
+  await page.clock.runFor(150 * 60_000);
+  await expect(status).toHaveAttribute('data-open-status', 'soon');
+  await expect(row).toBeVisible();
+  const shown = await rows.evaluateAll((l) => l.filter((li) => !(li as HTMLElement).hidden).map((li) => li.querySelector<HTMLElement>('[data-open-status]')!.dataset.openStatus));
+  expect(shown.every((s) => s === 'open' || s === 'soon')).toBe(true);
+  await page.clock.runFor(30 * 60_000);
+  await expect(status).toHaveAttribute('data-open-status', 'closed');
+  await expect(row).toBeHidden();
+  await now.click();
+  await expect(page).not.toHaveURL(/tag=/);
+  await expect(row).toBeVisible();
+});

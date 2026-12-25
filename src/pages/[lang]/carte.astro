@@ -7,7 +7,7 @@ import GoThere from '../../components/GoThere.astro';
 import Icon from '../../components/Icon.astro';
 import Filters from '../../components/Filters.astro';
 import { getDb } from '../../db/client';
-import { filterTags, focus, fold, listCities, listPublishedCafes, openToday, photoUrl, visitedCafeIds } from '../../domain/cafes';
+import { focus, fold, listCities, listPublishedCafes, openings, photoUrl, visitedCafeIds } from '../../domain/cafes';
 import { toSuggestData } from '../../lib/search-suggest';
 import { readFilters, toggledUrl } from '../../lib/explore-filters';
 import { isPublishedLang } from '../../lib/i18n';
@@ -25,11 +25,11 @@ const [all, visited, cities, open] = await Promise.all([
   listPublishedCafes(db),
   user ? visitedCafeIds(db, user.id) : Promise.resolve(new Set<string>()),
   listCities(db),
-  openToday(db),
+  openings(db),
 ]);
 Astro.response.headers.set('Cache-Control', user ? 'private, no-store' : 'public, s-maxage=300');
-const available = new Set(all.flatMap((c) => filterTags(c, open.ids)));
-const isShown = (c: (typeof all)[number]) => tags.every((t) => filterTags(c, open.ids).includes(t)) && (!unvisited || !visited.has(c.id)) && (!q || fold(`${c.name} ${c.address} ${c.quartier ?? ''}`).includes(fold(q)));
+const available = new Set(all.flatMap((c) => open.tags(c)));
+const isShown = (c: (typeof all)[number]) => tags.every((t) => open.tags(c).includes(t)) && (!unvisited || !visited.has(c.id)) && (!q || fold(`${c.name} ${c.address} ${c.quartier ?? ''}`).includes(fold(q)));
 const shownN = all.filter(isShown).length;
 const canonical = new URL(`/${lang}/carte/`, Astro.site).href;
 ---
@@ -51,7 +51,7 @@ const canonical = new URL(`/${lang}/carte/`, Astro.site).href;
 
       <ol class="ribbon" role="list" data-ribbon aria-label="Cafés">
         {all.map((c) => (
-          <li data-id={c.id} data-lat={c.lat} data-lon={c.lon} data-tags={filterTags(c, open.ids).join(' ')} data-text={fold(`${c.name} ${c.address} ${c.quartier ?? ''}`)}
+          <li data-id={c.id} data-lat={c.lat} data-lon={c.lon} data-tags={open.tags(c).join(' ')} data-hours={open.times(c) && JSON.stringify(open.times(c))} data-text={fold(`${c.name} ${c.address} ${c.quartier ?? ''}`)}
               data-visited={visited.has(c.id) ? '1' : '0'} hidden={!isShown(c)}>
             <article class="cc" data-card>
               {c.photo
@@ -198,6 +198,7 @@ const canonical = new URL(`/${lang}/carte/`, Astro.site).href;
   import { corePoints, haversineMeters } from '../../lib/geo';
   import { locate, locateMessage, locationAllowed, type Pos } from '../../lib/locate';
   import { initCafeFilter } from '../../scripts/cafe-filter';
+  import { keepOpenStatus } from '../../scripts/open-status';
   import { mount } from '../../scripts/screen';
 
   // La carte survit aux changements d'écran : construite une fois, elle revient telle quelle. `gone` : elle ne reviendra pas.
@@ -323,6 +324,7 @@ const canonical = new URL(`/${lang}/carte/`, Astro.site).href;
     const sel = current ? items.find((x) => x.dataset.id === current) : null;
     if (sel) sel.scrollIntoView({ inline: 'center', block: 'nearest' }); else ribbon.scrollTo({ left: 0, top: 0 });
   });
+  keepOpenStatus(root, items, gone);
 
   async function init() {
     const status = mapEl.querySelector<HTMLElement>('[data-status]')!;

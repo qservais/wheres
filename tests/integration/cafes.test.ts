@@ -3,7 +3,7 @@ import { applyD1Migrations } from 'cloudflare:test';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { getDb } from '../../src/db/client';
 import * as schema from '../../src/db/schema';
-import { enviesFor, getCafe, getCity, listPublishedCafes, openingTimes, openToday, filterTags, pickRandomUnvisited } from '../../src/domain/cafes';
+import { enviesFor, getCafe, getCity, listPublishedCafes, openingTimes, openings, pickRandomUnvisited } from '../../src/domain/cafes';
 import { jsonLdCafe } from '../../src/lib/seo';
 
 const db = getDb(env);
@@ -45,10 +45,11 @@ describe('openingTimes', () => {
   });
 });
 
-describe('openToday', () => {
+describe('openings', () => {
   const at = (d: string) => new Date(`${d}T09:00:00Z`);
   it('suit les horaires du jour de Bruxelles ; une exception approuvée l’emporte', async () => {
-    const ids = async (d: string) => [...(await openToday(db, at(d))).ids];
+    const tags = async (now: Date) => (await openings(db, now)).tags({ id: 'a', status: 'published', tags: ['brunch'] });
+    const ids = async (d: string) => ((await tags(at(d))).includes('ouvert') ? ['a'] : []);
     expect(await ids('2026-12-21')).toContain('a'); // lundi
     expect(await ids('2026-12-22')).not.toContain('a');
     const ex = { cafeId: 'a', source: 'https://x.test' };
@@ -62,16 +63,19 @@ describe('openToday', () => {
     expect(await ids('2026-12-28')).toContain('a');
     await db.delete(schema.openingExceptions);
     // 23 h 30 UTC le dimanche : déjà lundi à Bruxelles.
-    expect([...(await openToday(db, new Date('2026-12-20T23:30:00Z'))).ids]).toContain('a');
+    expect(await tags(new Date('2026-12-20T23:30:00Z'))).toEqual(['brunch', 'ouvert']);
+    expect(await tags(at('2026-12-21'))).toEqual(['brunch', 'ouvert', 'maintenant']);
   });
   it('nomme le jour férié', async () => {
-    expect((await openToday(db, at('2026-12-25'))).holiday).toBe('Noël');
-    expect((await openToday(db, at('2027-03-29'))).holiday).toBe('lundi de Pâques');
-    expect((await openToday(db, at('2026-12-24'))).holiday).toBeNull();
+    expect((await openings(db, at('2026-12-25'))).holiday).toBe('Noël');
+    expect((await openings(db, at('2027-03-29'))).holiday).toBe('lundi de Pâques');
+    expect((await openings(db, at('2026-12-24'))).holiday).toBeNull();
   });
-  it('un café fermé temporairement ne passe jamais pour ouvert', () => {
-    expect(filterTags({ id: 'a', status: 'published', tags: ['brunch'] }, new Set(['a']))).toEqual(['brunch', 'ouvert']);
-    expect(filterTags({ id: 'a', status: 'temp_closed', tags: ['brunch'] }, new Set(['a']))).toEqual(['brunch']);
+  it('un café fermé temporairement ne passe jamais pour ouvert', async () => {
+    const o = await openings(db, at('2026-12-21')), c = { id: 'a', status: 'temp_closed' as const, tags: ['brunch'] };
+    expect(o.tags(c)).toEqual(['brunch']);
+    expect(o.times(c)).toBeNull();
+    expect(o.status(c)).toEqual({ state: 'closed', text: 'Temporairement fermé' });
   });
 });
 

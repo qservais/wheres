@@ -5,6 +5,8 @@ import CafeBadge from './CafeBadge.astro';
 import StatusChip from './StatusChip.astro';
 import { STATUS_LABEL, type CafeStatus } from '../lib/cafe-status';
 import { keepHyphens, splitCafeName } from '../lib/names';
+import type { OpenStatus } from '../lib/open-status';
+import Icon from './Icon.astro';
 
 interface Props {
   cafe: CafeSummary;
@@ -13,6 +15,8 @@ interface Props {
   variant?: 'rail' | 'row' | 'grid';
   /** Statut du membre pour ce café (sur place, déclarée, souvenir, à visiter), tiré de la donnée : voir lib/cafe-status. */
   status?: CafeStatus;
+  /** Ligne d'ouverture sous le nom (Explorer), tenue à jour par scripts/open-status. */
+  open?: OpenStatus;
   index?: number;
   eager?: boolean;
   /** Photo visible dès l'arrivée (premières cartes d'une liste en haut de page) : chargée tout de suite et en priorité. */
@@ -20,7 +24,7 @@ interface Props {
   /** Enseigne multi-adresses (Explorer) : nombre d'adresses, visitées par le membre (null sans compte), qui matchent le filtre. */
   group?: { count: number; visited: number | null; matching: number };
 }
-const { cafe, href, variant = 'row', status, index, eager = false, priority = false, group } = Astro.props;
+const { cafe, href, variant = 'row', status, open, index, eager = false, priority = false, group } = Astro.props;
 // Une seule ligne de quatre cases au plus : au-delà, trois pictos et une case « + » (la liste complète est sur la fiche).
 const tags = cafe.tags.length > 4 ? cafe.tags.slice(0, 3) : cafe.tags;
 const more = cafe.tags.length - tags.length;
@@ -48,6 +52,7 @@ const fallback = [...cafe.slug].reduce((n, ch) => n + ch.charCodeAt(0), 0) % 2 ?
       {!group && <span class="like" data-like-slot data-cafe-id={cafe.id} data-cafe-name={cafe.name}></span>}
     </div>
     {display.branch && <span class="branch" aria-hidden="true">{display.branch}</span>}
+    {open && <span class="open" data-open-status={open.state}><span class="dot"></span><Icon name="clock" size={14} /><span data-open-text>{open.text}</span></span>}
     {group ? (
       <span class="addrs">
         <span>{group.count} adresses</span>
@@ -58,7 +63,7 @@ const fallback = [...cafe.slug].reduce((n, ch) => n + ch.charCodeAt(0), 0) % 2 ?
     {badge && <span class="badge"><CafeBadge kind={badge} /></span>}
     {status && <span class="status"><StatusChip status={status} label={STATUS_LABEL[status]} /></span>}
     <span class="meta">
-      {cafe.status === 'temp_closed' && <span class="warn">Temporairement fermé</span>}
+      {cafe.status === 'temp_closed' && !open && <span class="warn">Temporairement fermé</span>}
       {cafe.status === 'closed' && <span class="warn">Fermé</span>}
       {tags.length > 0 && (
         <span class="tags">
@@ -105,6 +110,13 @@ const fallback = [...cafe.slug].reduce((n, ch) => n + ch.charCodeAt(0), 0) % 2 ?
     .like :global(.like-btn:hover .swap .on) { color: var(--tomate); }
   }
 
+  .open { display: flex; align-items: center; align-self: start; gap: 6px; font-size: var(--fs-xs); font-weight: 700; line-height: 1.3; }
+  .dot { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--ink); }
+  .open > :global(.icon) { display: none; flex: none; }
+  .open:is([data-open-status='soon'], [data-open-status='unsure']) { & .dot { display: none; } & > :global(.icon) { display: block; } }
+  .open[data-open-status='soon'] { padding: 2px 6px; background: var(--miel); }
+  .open[data-open-status='closed'] .dot { background: var(--tomate); }
+  .open[data-open-status='unsure'] { color: var(--muted); font-weight: 600; }
   .branch { font-size: var(--fs-xs); font-weight: 700; }
   .addr { font-size: var(--fs-xs); color: var(--muted); overflow-wrap: anywhere; }
   .addrs { display: flex; flex-wrap: wrap; gap: 4px var(--s-2); font-size: var(--fs-xs); font-weight: 700; }

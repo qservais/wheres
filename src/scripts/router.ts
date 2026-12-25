@@ -136,7 +136,7 @@ function sync(s: Screen, next: Screen) {
   if (mine.size !== theirs.size || [...mine.keys()].some((k) => !theirs.has(k))) return false;
   for (const [k, li] of mine) {
     const from = theirs.get(k)!;
-    for (const d of ['visited', 'tags', 'addrs', 'likes', 'visites']) if (from.dataset[d] !== undefined) li.dataset[d] = from.dataset[d];
+    for (const d of ['visited', 'tags', 'hours', 'addrs', 'likes', 'visites']) if (from.dataset[d] !== undefined) li.dataset[d] = from.dataset[d];
     for (const sel of ['.seen:not(.part)', '.status', '.st']) {
       const had = li.querySelector(sel), has = from.querySelector(sel);
       if (had && has) had.parentNode!.replaceChild(document.adoptNode(has), had);

@@ -133,7 +133,7 @@ export function initCafeFilter(root: HTMLElement, items: HTMLElement[], onChange
       c.querySelector('[data-opt-n]')!.textContent = String(n);
       c.disabled = n === 0 && c.getAttribute('aria-pressed') !== 'true';
     }
-    const n = left(s), on = s.tags.length + (s.unvisited ? 1 : 0);
+    const n = left(s), on = chips.filter((c) => !('quick' in c.dataset) && c.getAttribute('aria-pressed') === 'true').length;
     ok.textContent = n ? `Voir ${countLabel(n)}` : 'Aucun café';
     badge.textContent = String(on || '');
     badge.hidden = on === 0;
@@ -205,6 +205,6 @@ export function initCafeFilter(root: HTMLElement, items: HTMLElement[], onChange
 
   facets(state());
   // Le routeur vient de reporter mes visites et les cafés ouverts ce jour : seuls ces deux filtres en dépendent.
-  root.addEventListener('wc:sync', () => { if (state().unvisited || state().tags.includes('ouvert')) apply(); else facets(state()); });
+  root.addEventListener('wc:sync', () => { if (state().unvisited || state().tags.some((t) => t === 'ouvert' || t === 'maintenant')) apply(); else facets(state()); });
   return { apply, state };
 }
