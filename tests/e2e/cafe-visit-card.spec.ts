@@ -120,10 +120,24 @@ test.describe('connecté', () => {
     await page.goto(FICHE);
     await expect(page.locator('.status-line .p-status:visible')).toHaveCount(1);
     const status = await page.locator('.status-line .p-status:visible').textContent();
-    if (/passage/.test(status!)) await expect(page.locator('.status-line').getByRole('link', { name: /Voir mon journal/ })).toHaveAttribute('href', '/fr/passport/journal/');
+    if (/passage/.test(status!)) {
+      await expect(page.locator('.status-line').getByRole('link', { name: /Voir mon journal/ })).toHaveAttribute('href', '/fr/passport/journal/');
+      expect(status).toMatch(/^\d+ passages?$/); // le statut de chaque passage reste au journal (issue 114)
+    }
     else expect(status).toMatch(/Pas encore visité|aujourd/);
     await expect(page.locator('progress:visible')).toHaveCount(1);
+    await expect(page.locator('[data-city-progress] .pg-hint')).toHaveText(/^(Encore (?![01] )\d+ cafés à découvrir|Plus qu’un café à découvrir|Ville complète)$/);
     await oneCta(page);
+  });
+  test('café déjà visité un autre jour : « Dernier passage le … » sous le résumé ; un invité ne reçoit rien', async ({ page, browser }) => {
+    const deja = '/fr/belgique/liege/balio-cafe/'; // visites datées du compte de test (scripts/e2e-prepare.ts), jamais tamponné par ces tests
+    await page.goto(deja);
+    await expect(page.locator('.status-line .p-status:visible')).toHaveText(/^\d+ passages$/);
+    await expect(page.locator('[data-last-visit]')).toHaveText(/^Dernier passage le (1er|\d{1,2}) \S+( \d{4})?$/);
+    const guest = await (await browser.newContext()).newPage();
+    await guest.goto(deja);
+    expect(await guest.content()).not.toMatch(/Dernier passage|data-last-visit/);
+    await guest.context().close();
   });
   test('feuille de visite : deux parcours + « Ajouter une visite passée » ; refus de position → rien envoyé', async ({ page }) => {
     await page.goto(FICHE);

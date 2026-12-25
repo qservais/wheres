@@ -48,7 +48,7 @@ const folds = t.lines.length > 1, Gains = folds ? 'details' : 'div', Row = folds
   {(t.next || t.quest || t.review) && (
     <div class="tk-next">
       <h3 style={`--i:${iNext}`}>Et maintenant ?</h3>
-      {t.next && <p style={`--i:${iNext + 1}`}>{t.next.text}. <a href={t.next.href}>{t.next.cta}</a></p>}
+      {t.next && <p style={`--i:${iNext + 1}`}>{t.next.text} <a href={t.next.href}>{t.next.cta}</a></p>}
       {t.quest && <p style={`--i:${iNext + 2}`}>Quête de la semaine : {t.quest.label} <a href={t.quest.href}>{t.quest.cta}</a></p>}
       {t.review && <button type="button" class="btn tk-review" style={`--i:${iNext + 3}`} popovertarget="avis-feuille"><Icon name="review" size={20} />Donner mon avis<span class="tk-gain">+{t.review}</span></button>}
     </div>
