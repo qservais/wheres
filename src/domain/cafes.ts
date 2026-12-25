@@ -186,7 +186,7 @@ export async function getCafe(db: Db, citySlug: string, cafeSlug: string): Promi
     db.select({ placeId: placeLinks.placeId }).from(placeLinks).where(and(eq(placeLinks.cafeId, r.id), eq(placeLinks.matchStatus, 'confirmed'))).get(),
     popularCafeIds(db, now),
   ]);
-  const hs = sources.find((s) => s.field === 'horaires') ?? (hours[0] ? { sourceUrl: hours[0].source, verifiedAt: hours[0].verifiedAt } : null);
+  const hs = sources.filter((s) => s.field === 'horaires').sort((a, b) => +b.verifiedAt - +a.verifiedAt)[0] ?? (hours[0] ? { sourceUrl: hours[0].source, verifiedAt: hours[0].verifiedAt } : null);
   const list = photos.get(r.id) ?? [];
   const { verifiedAt, guidePublishedAt, institutionAt, ...rest } = r;
   return {

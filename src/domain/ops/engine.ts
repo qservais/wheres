@@ -29,6 +29,8 @@ export interface Plan {
   undoes?: string;
   /** Tenue par un gérant au moment de préparer. Obligatoire pour une fiche : l'écriture s'arrête si cela a changé. */
   held?: boolean;
+  /** Ce qui doit rester vrai au-delà des lignes touchées, revérifié dans la transaction. */
+  guards?: SQL[];
 }
 export interface Operation { name: string; usage: string; options: readonly string[]; sensitive: boolean; plan(db: Db, args: Args, now: Date): Promise<Plan> }
 
@@ -123,6 +125,7 @@ export async function execute(db: Db, op: Operation, args: Args, o: ExecuteOptio
   const writes = [
     ...(plan.held === undefined ? [] : [run(must(heldStill(plan.entityId, plan.held)))]),
     ...patches.map((p) => run(must(holds(p)))),
+    ...(plan.guards ?? []).map((g) => run(must(g))),
     bind(db.insert(auditLog).values({
       id: key, actorId: o.actor ?? OPS_ACTOR, action: plan.action, entity: plan.entity, entityId: plan.entityId, payload: { ...(plan.payload as object), ...(sensible ? { sensible: true } : {}) }, createdAt: now,
       opKey: o.code ?? key, channel: o.channel, before: side(patches, 'before'), after: side(patches, 'after'), undoes: plan.undoes ?? null,
@@ -150,6 +153,12 @@ export async function changedSince(db: Db, entity: string, entityId: string, sin
 }
 export const cell = (table: string, key: Row, col: string) => [`${table} ${stable(key)}`, col] as const;
 
+/** Créneaux d'un jour, « 08:00-12:00,13:30-17:00 », ou null. L'annulation compare la journée entière : une ligne de plus la rendrait fausse. */
+export const dayIs = (cafeId: string, weekday: number, slots: string | null) => sql`(SELECT group_concat(x) FROM (SELECT opens || '-' || closes AS x FROM opening_hours WHERE cafe_id = ${cafeId} AND weekday = ${weekday} ORDER BY opens)) IS ${slots}`;
+export type Days = Record<string, string | null>;
+/** Une seule ligne par café et par date. */
+export const dateFree = (cafeId: unknown, date: unknown) => sql`NOT EXISTS (SELECT 1 FROM opening_exceptions WHERE cafe_id = ${cafeId} AND date = ${date})`;
+
 /** Une photo masquée peut-elle revenir ? Non si ses fichiers sont effacés, ni si la proposition du membre n'est plus validée : elle se reprend alors depuis la proposition. */
 export async function canReturn(db: Db, mediaId: string) {
   const m = await db.select({ erased: cafeMedia.erased, platform: cafeMedia.platform, state: contributions.status }).from(cafeMedia).leftJoin(contributions, eq(contributions.mediaId, cafeMedia.id)).where(eq(cafeMedia.id, mediaId)).get();
@@ -175,11 +184,17 @@ export const annuler: Operation = {
       if (stable(now) !== stable(p.before)) throw new OpsError(`La fiche a changé depuis cette opération.\nAprès l’opération : ${stable(p.before)}\nMaintenant : ${stable(now)}\nAnnuler écraserait ce changement : corrige plutôt la valeur voulue.`);
     }
     for (const p of patches) if (p.table === 'cafe_media' && (p.after?.status === 'active' || p.after?.erased === 0)) await canReturn(db, String(p.key.id));
+    const days = (h.payload as { jours?: { avant: Days; apres: Days } } | null)?.jours, checks: { ok: SQL; why: string }[] = [
+      ...Object.entries(days?.apres ?? {}).map(([d, s]) => ({ ok: dayIs(h.entityId!, +d, s), why: 'Les horaires de ce jour ont changé depuis : donne plutôt les bons avec « cafe horaires ».' })),
+      ...patches.filter((p) => p.table === 'opening_exceptions' && !p.before).map((p) => ({ ok: dateFree(p.after!.cafe_id, p.after!.date), why: 'Cette date a été remplie depuis : corrige-la avec « cafe date ».' })),
+      ...patches.filter((p) => p.table === 'cafe_groups' && !p.after).map((p) => ({ ok: sql`NOT EXISTS (SELECT 1 FROM cafe_group_members WHERE group_id = ${p.key.id} AND cafe_id <> ${h.entityId})`, why: 'D’autres adresses ont rejoint cette enseigne : retire seulement celle-ci avec « cafe enseigne --retirer oui ».' })),
+    ];
+    for (const c of checks) if (!(await db.get<{ ok: number }>(sql`SELECT ${c.ok} AS ok`))?.ok) throw new OpsError(c.why);
     const touched = cells(became), later = h.entityId ? await changedSince(db, h.entity, h.entityId, h.createdAt, touched, h.id) : undefined;
     if (later) throw new OpsError(`Une opération plus récente a touché la même donnée (${later.action}, ${later.id}). Annule d’abord celle-là, ou corrige la valeur voulue.`);
     if (h.entity === 'cafe' && touched.some(([row, col]) => row.startsWith('cafes ') && col === 'status') && await db.$count(contributions, and(eq(contributions.cafeId, h.entityId!), eq(contributions.kind, 'closure'), inArray(contributions.status, ['accepted', 'cancelled']), gte(contributions.decidedAt, h.createdAt)))) throw new OpsError('Une proposition de membre a changé ce statut depuis. Choisis le statut voulu plutôt que d’annuler.');
     const held = h.entity === 'cafe' ? await isClaimed(db, h.entityId!) : undefined;
-    return { held, action: 'operation.annuler', entity: h.entity, entityId: h.entityId ?? h.id, title: `Annuler « ${h.action} » du ${h.createdAt.toISOString().slice(0, 16).replace('T', ' ')} UTC`, patches, payload: { de: h.action }, sensitive: !!(h.payload as { sensible?: boolean } | null)?.sensible || !!held, ...(held ? { warnings: ['Fiche tenue par son gérant : préviens-le.'] } : {}), undoes: h.id };
+    return { held, action: 'operation.annuler', entity: h.entity, entityId: h.entityId ?? h.id, title: `Annuler « ${h.action} » du ${h.createdAt.toISOString().slice(0, 16).replace('T', ' ')} UTC`, patches, guards: checks.map((c) => c.ok), payload: { de: h.action, ...(days ? { jours: { avant: days.apres, apres: days.avant } } : {}) }, sensitive: !!(h.payload as { sensible?: boolean } | null)?.sensible || !!held, ...(held ? { warnings: ['Fiche tenue par son gérant : préviens-le.'] } : {}), undoes: h.id };
   },
 };
 

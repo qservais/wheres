@@ -33,7 +33,7 @@ npx tsx scripts/wc.ts confirmer <code> cafe statut --cafe <slug> --statut temp_c
 | `cafe horaires` | `--cafe`, `--jours`, `--source` | non |
 | `cafe date` | `--cafe`, `--date`, puis `--ferme oui`, `--heures` ou `--retirer oui`, `--source` | non |
 | `cafe pastille` | `--cafe`, `--pastille`, `--valeur` (oui, non), `--source` | non |
-| `cafe quartier` | `--cafe`, `--quartier`, `--nouveau oui` | seulement un nouveau quartier |
+| `cafe quartier` | `--cafe`, `--quartier`, `--nouveau oui` | nouveau quartier, ou page de quartier qui disparaît |
 | `cafe demenager` | `--cafe`, `--adresse`, `--cp`, `--lat`, `--lon`, `--source`, `--quartier` | oui |
 | `cafe enseigne` | `--cafe`, `--enseigne`, `--nom`, ou `--retirer oui` | oui |
 | `cafe institution` | `--cafe`, `--valeur`, `--raison` (interne, jamais affichée) | oui |

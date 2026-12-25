@@ -4,7 +4,7 @@ import { and, asc, eq } from 'drizzle-orm';
 import type { Db } from '../../db/client';
 import { cafeMedia, cafes } from '../../db/schema';
 import { OpsError, resolveCafe } from '../cafe-ops';
-import { context, need } from './cafes';
+import { context, need, today } from './cafes';
 import { canReturn, type Operation, type Patch, type Row } from './engine';
 
 /** Origine des droits, et ce que la fiche affiche à côté du crédit. */
@@ -51,7 +51,7 @@ const ajouter: Operation = {
       action: 'photo.add', entity: 'cafe', entityId: cafe.id, title: `${cafe.name} : ajouter une photo${first ? ' en couverture' : ''}`,
       // Au jour près : la simulation et l'exécution donnent la même ligne.
       patches: there ? [] : [{ table: 'cafe_media', key: { id }, before: null, after: {
-        cafe_id: cafe.id, r2_key: `cafes/${cafe.id}/${short}.webp`, source_url: source, author: credit, platform: RIGHTS[droits](source), retrieved_at: Math.floor(+now / 86_400_000) * 86_400_000, alt_fr: alt, status: 'active', position, rights: droits, erased: 0, focal_x: null, focal_y: null,
+        cafe_id: cafe.id, r2_key: `cafes/${cafe.id}/${short}.webp`, source_url: source, author: credit, platform: RIGHTS[droits](source), retrieved_at: today(now), alt_fr: alt, status: 'active', position, rights: droits, erased: 0, focal_x: null, focal_y: null,
       } }], ...await context(db, cafe),
     };
   },

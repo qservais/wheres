@@ -30,7 +30,7 @@ const manager = async () => { await seedUser(db, 'g'); await db.insert(s.busines
 describe('horaires', () => {
   it('lit les jours et refuse ce qui est ambigu', () => {
     expect(readWeek('mardi 7:30-16h')).toEqual(new Map([[1, [{ opens: '07:30', closes: '16:00' }]]]));
-    for (const bad of ['', 'lundredi 8-9; lun 8-10', 'ven-lun 08:00-18:00', 'lun 08:00', 'lun 25:00-26:00', 'lun 08:00-13:00,12:00-18:00', 'lun 1-2,3-4,5-6', 'lun ouvert']) expect(() => readWeek(bad), bad).toThrow();
+    for (const bad of ['', 'lundredi 8-9; lun 8-10', 'ven-lun 08:00-18:00', 'lun 08:00', 'lun 25:00-26:00', 'lun 08:00-13:00,12:00-18:00', 'lun 1-2,3-4,5-6', 'lun ouvert', 'lunven 8-18', 'lundredi 8-9', 'mars 8-9']) expect(() => readWeek(bad), bad).toThrow();
     expect(readWeek('ven 18:00-02:00').get(4)).toEqual([{ opens: '18:00', closes: '02:00' }]);
   });
   it('ne change que les jours cités ; une fiche sans horaire demande la semaine ; annuler rend les lignes exactes', async () => {
@@ -74,6 +74,43 @@ describe('dates particulières', () => {
   });
 });
 
+describe('annuler ne fabrique pas un état qui n’a jamais existé', () => {
+  it('horaires : un jour réécrit depuis, même sur un autre créneau, bloque l’annulation', async () => {
+    await go('cafe horaires', { cafe: 'cafe-1', jours: WEEK, source: SRC });
+    const { historique } = await go('cafe horaires', { cafe: 'cafe-1', jours: 'lun fermé', source: SRC });
+    await db.insert(s.openingHours).values({ cafeId: 'k1', weekday: 0, opens: '10:00', closes: '16:00', source: 'owner', verifiedAt: new Date() });
+    await expect(undo(historique!)).rejects.toThrow(/ont changé/);
+    expect((await hours())[0]).toBe('0 10:00-16:00');
+  });
+  it('horaires : un seul des deux créneaux corrigé s’annule, et l’annulation aussi', async () => {
+    await go('cafe horaires', { cafe: 'cafe-1', jours: WEEK, source: SRC });
+    const was = await hours(), { historique } = await go('cafe horaires', { cafe: 'cafe-1', jours: 'sam 09:00-12:00,14:00-17:00', source: SRC }), changed = await hours();
+    const back = await undo(historique!);
+    expect(await hours()).toEqual(was);
+    await undo(back.historique!);
+    expect(await hours()).toEqual(changed);
+  });
+  it('date : remplie depuis, elle n’est pas doublée ; celle du gérant ne se retire pas par un détour', async () => {
+    const day = soon(8), a = { cafe: 'cafe-1', date: day, source: SRC };
+    await db.insert(s.openingExceptions).values({ id: 'c', cafeId: 'k1', date: day, closed: true, source: SRC, createdBy: 'claude-ops', status: 'approved' });
+    const { historique } = await go('cafe date', { ...a, retirer: 'oui' }), back = await undo(historique!);
+    expect((await db.select().from(s.openingExceptions))[0].createdBy).toBe('claude-ops');
+    const again = await undo(back.historique!);
+    await go('cafe date', { ...a, heures: '10:00-16:00' });
+    await expect(undo(again.historique!)).rejects.toThrow(/remplie/);
+    expect(await db.select().from(s.openingExceptions)).toHaveLength(1);
+    await manager();
+    await db.update(s.openingExceptions).set({ createdBy: 'g' });
+    await no('cafe date', { ...a, retirer: 'oui' }, /gérant/);
+  });
+  it('enseigne : la défaire est refusé si d’autres adresses l’ont rejointe', async () => {
+    const { historique } = await go('cafe enseigne', { cafe: 'cafe-1', enseigne: 'chaine', nom: 'Chaîne' });
+    await go('cafe enseigne', { cafe: 'cafe-2', enseigne: 'chaine' });
+    await expect(undo(historique!)).rejects.toThrow(/rejoint/);
+    expect(await db.select().from(s.cafeGroupMembers)).toHaveLength(2);
+  });
+});
+
 describe('lieu, pastilles, enseigne', () => {
   it('déménager garde page, identifiant et visites ; hors ville et quartier inconnu refusés', async () => {
     await seedUser(db, 'u1');
@@ -96,6 +133,13 @@ describe('lieu, pastilles, enseigne', () => {
     await go('cafe quartier', a);
     expect(await sim('cafe quartier', { cafe: 'cafe-2', quartier: 'Le Carré' })).toMatchObject({ sensible: false });
     expect((await cafe()).quartier).toBe('Le Carré');
+    await no('cafe quartier', { cafe: 'cafe-3', quartier: 'Le carré', nouveau: 'oui' }, /Même page/);
+    await db.update(s.cafes).set({ quartier: 'Outremeuse' });
+    await db.update(s.cafes).set({ status: 'draft', quartier: 'Centre' }).where(eq(s.cafes.id, 'k3'));
+    expect(await sim('cafe quartier', { cafe: 'cafe-1', quartier: 'Centre' })).toMatchObject({ sensible: false });
+    await db.update(s.cafes).set({ status: 'published', quartier: 'Outremeuse' });
+    await db.insert(s.cafes).values({ ...(await cafe()), id: 'k9', slug: 'cafe-9', status: 'draft', quartier: 'Centre' });
+    expect(await sim('cafe quartier', { cafe: 'cafe-1', quartier: 'Centre' })).toMatchObject({ sensible: true, avertissements: [expect.stringMatching(/disparaît/)] });
   });
   it('pastille : ajoutée une fois, retirée, annulable, avec sa source', async () => {
     const a = { cafe: 'cafe-1', pastille: 'chiens', source: SRC };

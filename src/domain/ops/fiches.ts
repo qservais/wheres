@@ -1,33 +1,36 @@
 // Le reste d'une fiche : horaires, dates particulières, déménagement, quartier, pastilles, enseigne, sélection éditoriale, lien Google.
-import { and, eq, ne, sql } from 'drizzle-orm';
+import { and, eq, inArray, isNotNull, ne, sql } from 'drizzle-orm';
 import type { Db } from '../../db/client';
-import { cafeGroupMembers, cafeGroups, cafes, cities, fieldSources, openingExceptions, openingHours, placeLinks } from '../../db/schema';
+import { businessManagers, cafeGroupMembers, cafeGroups, cafes, cities, fieldSources, openingExceptions, openingHours, placeLinks } from '../../db/schema';
 import { haversineMeters } from '../../lib/geo';
 import { toTime } from '../../lib/saisie';
 import { OpsError, resolveCafe } from '../cafe-ops';
 import { checkSlots, ClaimError } from '../claims';
+import { LISTED_STATUS, MIN_ENVIE, quartierSlug } from '../cafes';
 import { ATTRIBUTES, isAttribute } from '../contributions';
 import { todayInBrussels } from '../secret-stickers';
-import { context, need } from './cafes';
-import type { Operation, Patch, Row } from './engine';
+import { context, need, today } from './cafes';
+import { dateFree, dayIs, type Days, type Operation, type Patch, type Row } from './engine';
 
 type Cafe = typeof cafes.$inferSelect;
 type Slot = { opens: string; closes: string };
+const FULL = ['lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi', 'dimanche'];
+const dayOf = (w: string) => { const v = w.toLowerCase().replace(/\.$/, ''); return Math.max(DAYS.indexOf(v), FULL.indexOf(v)); };
 const DAYS = ['lun', 'mar', 'mer', 'jeu', 'ven', 'sam', 'dim'];
 /** Source affichée quand la vérification n'a pas d'adresse web. */
 const METHOD_URL = 'https://wheres.coffee/fr/methode/';
 const SOURCE_TYPE = 'vérifié par la rédaction';
 
 const source = (v: string | undefined) => { const s = need(v, 'source'); return URL.canParse(s) && s.startsWith('https://') ? s : METHOD_URL; };
-/** Au jour près : la simulation et l'exécution écrivent la même ligne. */
-const today = (now: Date) => Math.floor(+now / 86_400_000) * 86_400_000;
+/** Une vérification ne recule jamais. */
+const checkedAt = (now: Date, old?: Date) => Math.max(today(now), old ? +old : 0);
 const yes = (v: string | undefined, name: string) => { if (v !== undefined && v !== 'oui') throw new OpsError(`--${name} attend « oui ».`); return v === 'oui'; };
 const onOff = (v: string | undefined) => { if (v !== 'oui' && v !== 'non') throw new OpsError('--valeur attend « oui » ou « non ».'); return v === 'oui'; };
 const own = (c: Cafe, before: Row, after: Row): Patch => ({ table: 'cafes', key: { id: c.id }, before, after });
 
 async function sourced(db: Db, cafeId: string, field: string, url: string, now: Date): Promise<Patch> {
   const old = await db.select().from(fieldSources).where(and(eq(fieldSources.cafeId, cafeId), eq(fieldSources.field, field), eq(fieldSources.sourceUrl, url))).get();
-  return { table: 'field_sources', key: { cafe_id: cafeId, field, source_url: url }, before: old ? { source_type: old.sourceType, verified_at: +old.verifiedAt } : null, after: { source_type: SOURCE_TYPE, verified_at: today(now) } };
+  return { table: 'field_sources', key: { cafe_id: cafeId, field, source_url: url }, before: old ? { source_type: old.sourceType, verified_at: +old.verifiedAt } : null, after: { source_type: SOURCE_TYPE, verified_at: checkedAt(now, old?.verifiedAt) } };
 }
 
 function slots(text: string): Slot[] {
@@ -44,7 +47,7 @@ function check(rows: ({ weekday: number } & Slot)[]) { try { checkSlots(rows); }
 export function readWeek(text: string): Map<number, Slot[]> {
   const week = new Map<number, Slot[]>();
   for (const part of text.split(';').map((p) => p.trim()).filter(Boolean)) {
-    const m = /^([a-z]{3})[a-z]*\.?(?:\s*-\s*([a-z]{3})[a-z]*\.?)?\s+(.+)$/i.exec(part), from = m ? DAYS.indexOf(m[1].toLowerCase()) : -1, to = m?.[2] ? DAYS.indexOf(m[2].toLowerCase()) : from;
+    const m = /^([a-z]+\.?)(?:\s*[-–]\s*([a-z]+\.?))?\s+(.+)$/i.exec(part), from = m ? dayOf(m[1]) : -1, to = m?.[2] ? dayOf(m[2]) : from;
     if (!m || from < 0 || to < from) throw new OpsError(`Jour illisible : « ${part} » (attendu « lun-ven 08:00-18:00 »)`);
     for (let d = from; d <= to; d++) {
       if (week.has(d)) throw new OpsError(`« ${DAYS[d]} » est donné deux fois.`);
@@ -68,10 +71,13 @@ const horaires: Operation = {
       const old = there.filter((h) => h.weekday === weekday), key = (opens: string) => ({ cafe_id: cafe.id, weekday, opens });
       return [
         ...old.filter((h) => !list.some((s) => s.opens === h.opens)).map((h): Patch => ({ table: 'opening_hours', key: key(h.opens), before: row({ ...h, verifiedAt: +h.verifiedAt }), after: null })),
-        ...list.map((s): Patch => { const h = old.find((x) => x.opens === s.opens); return { table: 'opening_hours', key: key(s.opens), before: h ? row({ ...h, verifiedAt: +h.verifiedAt }) : null, after: row({ closes: s.closes, source: url, verifiedAt: today(now) }) }; }),
+        ...list.map((s): Patch => { const h = old.find((x) => x.opens === s.opens); return { table: 'opening_hours', key: key(s.opens), before: h ? row({ ...h, verifiedAt: +h.verifiedAt }) : null, after: row({ closes: s.closes, source: url, verifiedAt: checkedAt(now, h?.verifiedAt) }) }; }),
       ];
     });
-    return { action: 'cafe.set_hours', entity: 'cafe', entityId: cafe.id, title: `${cafe.name} : horaires (${[...week.keys()].sort().map((d) => DAYS[d]).join(', ')})`, patches, ...await context(db, cafe) };
+    const text = (list: Slot[]) => list.map((s) => `${s.opens}-${s.closes}`).join(',') || null, avant: Days = {}, apres: Days = {};
+    for (const [d, list] of week) { avant[d] = text(there.filter((h) => h.weekday === d).sort((a, b) => a.opens.localeCompare(b.opens))); apres[d] = text(list); }
+    patches.push(await sourced(db, cafe.id, 'horaires', url, now));
+    return { payload: { jours: { avant, apres } }, guards: Object.entries(avant).map(([d, s]) => dayIs(cafe.id, +d, s)), action: 'cafe.set_hours', entity: 'cafe', entityId: cafe.id, title: `${cafe.name} : horaires (${[...week.keys()].sort().map((d) => DAYS[d]).join(', ')})`, patches, ...await context(db, cafe) };
   },
 };
 
@@ -89,8 +95,9 @@ const date: Operation = {
     if (away) {
       if (!old) return { ...base, patches: [] };
       // Supprimer sa ligne perdrait sa note, qui ne doit pas entrer dans l'historique.
-      if (old.source === 'owner' || old.note) throw new OpsError('Date posée par le gérant : c’est à lui de la retirer.');
-      return { ...base, patches: [{ table: 'opening_exceptions', key: { id: old.id }, before: { cafe_id: cafe.id, date: day, closed: old.closed ? 1 : 0, opens: old.opens, closes: old.closes, source: old.source, status: old.status }, after: null }] };
+      const manager = old.createdBy && await db.select({ id: businessManagers.userId }).from(businessManagers).where(and(eq(businessManagers.cafeId, cafe.id), eq(businessManagers.userId, old.createdBy))).get();
+      if (old.source === 'owner' || old.note || manager) throw new OpsError('Date posée par le gérant : c’est à lui de la retirer.');
+      return { ...base, patches: [{ table: 'opening_exceptions', key: { id: old.id }, before: { cafe_id: cafe.id, date: day, closed: old.closed ? 1 : 0, opens: old.opens, closes: old.closes, source: old.source, created_by: old.createdBy, status: old.status }, after: null }] };
     }
     const url = source(args.source), list = closed ? [] : slots(args.heures!);
     if (!closed && list.length !== 1) throw new OpsError('--heures attend un seul créneau pour une date.');
@@ -98,7 +105,7 @@ const date: Operation = {
     const after: Row = { closed: closed ? 1 : 0, opens: list[0]?.opens ?? null, closes: list[0]?.closes ?? null, source: url, status: 'approved' };
     const warnings = [...c.warnings, ...(old?.note ? ['Une note accompagne cette date et reste affichée : vérifie qu’elle convient encore.'] : [])];
     return {
-      ...base, warnings, patches: [old
+      ...base, warnings, guards: old ? [] : [dateFree(cafe.id, day)], patches: [old
         ? { table: 'opening_exceptions', key: { id: old.id }, before: { closed: old.closed ? 1 : 0, opens: old.opens, closes: old.closes, source: old.source, status: old.status }, after }
         : { table: 'opening_exceptions', key: { id: `${cafe.id}-${day}` }, before: null, after: { cafe_id: cafe.id, date: day, ...after } }],
     };
@@ -123,7 +130,7 @@ const demenager: Operation = {
       action: 'cafe.move', entity: 'cafe', entityId: cafe.id, title: `${cafe.name} : déménagement, ${moved} m plus loin`,
       patches: [own(cafe, Object.fromEntries(Object.keys(after).map((k) => [k, was[k]])), after), await sourced(db, cafe.id, 'adresse', url, now)],
       effects: ['La page, le QR code, les visites, les avis et les favoris ne changent pas.', `À vérifier avant l’accord : https://www.openstreetmap.org/?mlat=${lat}&mlon=${lon}#map=19/${lat}/${lon}`], ...c,
-      warnings: [...c.warnings, ...(args.quartier === undefined ? [`Quartier gardé : ${cafe.quartier ?? 'aucun'}. Vérifie-le.`] : []), ...(near.length ? [`À moins de 50 m : ${near.map((n) => n.slug).join(', ')}.`] : []), 'Horaires et lien Google à revérifier.'],
+      warnings: [...c.warnings, ...(args.quartier === undefined ? [] : await losesPage(db, cafe, args.quartier.trim())), ...(args.quartier === undefined ? [`Quartier gardé : ${cafe.quartier ?? 'aucun'}. Vérifie-le.`] : []), ...(near.length ? [`À moins de 50 m : ${near.map((n) => n.slug).join(', ')}.`] : []), 'Horaires et lien Google à revérifier.'],
     };
   },
 };
@@ -133,14 +140,23 @@ async function known(db: Db, cafe: Cafe, quartier: string) {
   const q = need(quartier, 'quartier');
   if (!await db.select({ id: cafes.id }).from(cafes).where(and(eq(cafes.cityId, cafe.cityId), eq(cafes.quartier, q))).limit(1).get()) throw new OpsError(`Quartier inconnu dans cette ville : ${q}`);
 }
+/** Une page de quartier demande trois cafés : en partir peut la faire disparaître. */
+async function losesPage(db: Db, cafe: Cafe, to: string) {
+  if (!cafe.quartier || cafe.quartier === to || !(LISTED_STATUS as readonly string[]).includes(cafe.status)) return [];
+  const n = await db.$count(cafes, and(eq(cafes.cityId, cafe.cityId), eq(cafes.quartier, cafe.quartier), inArray(cafes.status, [...LISTED_STATUS])));
+  return n === MIN_ENVIE ? [`La page du quartier ${cafe.quartier} disparaît : il n’y reste que ${MIN_ENVIE - 1} cafés.`] : [];
+}
 const quartier: Operation = {
   name: 'cafe quartier', usage: 'cafe quartier --cafe <slug> --quartier "<nom>" [--nouveau oui]', options: ['cafe', 'quartier', 'nouveau'], sensitive: false,
   async plan(db, args) {
     const cafe = await resolveCafe(db, need(args.cafe, 'cafe')), name = need(args.quartier, 'quartier'), create = yes(args.nouveau, 'nouveau'), c = await context(db, cafe);
     if (!create) await known(db, cafe, name).catch((e) => { throw e instanceof OpsError ? new OpsError(`${e.message} (--nouveau oui pour le créer)`) : e; });
+    const twin = create ? (await db.selectDistinct({ q: cafes.quartier }).from(cafes).where(and(eq(cafes.cityId, cafe.cityId), isNotNull(cafes.quartier)))).find((r) => r.q !== name && quartierSlug(r.q!) === quartierSlug(name)) : undefined;
+    if (twin || !quartierSlug(name)) throw new OpsError(twin ? `Même page que « ${twin.q} » : utilise ce nom.` : 'Nom de quartier invalide.');
+    const lost = await losesPage(db, cafe, name);
     return {
       action: 'cafe.set_quartier', entity: 'cafe', entityId: cafe.id, title: `${cafe.name} : ${cafe.quartier ?? 'aucun quartier'} → ${name}`, patches: [own(cafe, { quartier: cafe.quartier }, { quartier: name })],
-      effects: ['Un sticker de quartier déjà obtenu reste acquis.', ...(create ? ['Nouveau quartier : une page de plus, sans dessin de sticker.'] : [])], ...c, sensitive: !!c.sensitive || create,
+      effects: ['Un sticker de quartier déjà obtenu reste acquis.', ...(create ? ['Nouveau quartier : une page de plus, sans dessin de sticker.'] : [])], ...c, warnings: [...c.warnings, ...lost], sensitive: !!c.sensitive || create || lost.length > 0,
     };
   },
 };
