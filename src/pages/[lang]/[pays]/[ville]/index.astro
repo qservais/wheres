@@ -310,6 +310,7 @@ const plural = (n: number, w: string) => `${n} ${w}${n > 1 ? 's' : ''}`;
   .band :global(.section-title) { font-size: var(--fs-xl); }
   .band p { margin: var(--s-4) 0 0; font-size: var(--fs-sm); font-weight: 500; max-width: 38rem; }
   .count { white-space: nowrap; font-weight: 700; padding: 2px 6px; background: var(--paper); color: var(--ink); }
+  .method .more { display: flex; } /* deux liens : un par ligne */
   .band-more, .more { display: inline-flex; align-items: center; gap: var(--s-1); min-height: var(--tap); font-weight: 700; }
   .band-more { margin-top: var(--s-1); color: var(--band-ink); font-size: var(--fs-sm); }
   .themes { margin-top: var(--s-7); }
