@@ -62,10 +62,10 @@ function changed(patches: Patch[]): Patch[] {
   });
 }
 
-/** Tout ce que Quentin a vu : la demande, la base visée, les lignes, la sensibilité et les avertissements. Un gérant arrivé depuis rend donc le code caduc. */
-async function digest(nonce: string, name: string, args: Args, patches: Patch[], seen: { target?: string; sensible: boolean; warnings?: string[] }) {
+/** Tout ce que Quentin a vu : la demande, la base visée, les lignes, la sensibilité, la présence d'un gérant et les avertissements. Un gérant arrivé ou parti depuis rend donc le code caduc, même si l'opération était déjà sensible. */
+async function digest(nonce: string, name: string, args: Args, patches: Patch[], seen: { target?: string; sensible: boolean; held?: boolean; warnings?: string[] }) {
   const given = Object.fromEntries(Object.entries(args).filter(([, v]) => v !== undefined));
-  return codeFor(nonce, [name, given, patches, seen.target ?? 'dev', seen.sensible, seen.warnings ?? []]);
+  return codeFor(nonce, [name, given, patches, seen.target ?? 'dev', seen.sensible, seen.held ?? null, seen.warnings ?? []]);
 }
 async function codeFor(nonce: string, seen: unknown) {
   const hash = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(stable([nonce, ...(seen as unknown[])])));
@@ -102,7 +102,7 @@ const outcome = (op: Operation, plan: Plan, patches: Patch[], sensible: boolean)
 export async function simulate(db: Db, op: Operation, args: Args, target?: string, now = new Date()): Promise<Outcome> {
   const plan = await op.plan(db, args, now), patches = changed(plan.patches), sensible = op.sensitive || !!plan.sensitive;
   const out = outcome(op, plan, patches, sensible);
-  return sensible && patches.length ? { ...out, code: await digest(nonce(), op.name, args, patches, { target, sensible, warnings: plan.warnings }) } : out;
+  return sensible && patches.length ? { ...out, code: await digest(nonce(), op.name, args, patches, { target, sensible, held: plan.held, warnings: plan.warnings }) } : out;
 }
 
 export interface ExecuteOptions { actor?: string; channel: Channel; /** Base visée, la même qu'à la simulation. */ target?: string; code?: string; /** L'appelant a sa propre confirmation. */ confirmed?: boolean }
@@ -114,7 +114,7 @@ export async function execute(db: Db, op: Operation, args: Args, o: ExecuteOptio
   if (!patches.length) return out;
   if (o.code || (sensible && !o.confirmed)) {
     if (!o.code) throw new OpsError('Opération sensible : lance d’abord la simulation, montre-la, puis confirme avec son code.');
-    if (await digest(o.code.split('-')[0], op.name, args, patches, { target: o.target, sensible, warnings: plan.warnings }) !== o.code) throw new OpsError('Ce code ne correspond pas : la fiche a changé, ou la demande n’est plus la même. Refais la simulation.');
+    if (await digest(o.code.split('-')[0], op.name, args, patches, { target: o.target, sensible, held: plan.held, warnings: plan.warnings }) !== o.code) throw new OpsError('Ce code ne correspond pas : la fiche a changé, ou la demande n’est plus la même. Refais la simulation.');
   }
   if (plan.entity === 'cafe' && plan.held === undefined) throw new Error(`« ${op.name} » ne dit pas si la fiche est tenue par un gérant.`);
   const key = crypto.randomUUID();
@@ -171,7 +171,7 @@ export const annuler: Operation = {
     if (later) throw new OpsError(`Une opération plus récente a touché la même donnée (${later.action}, ${later.id}). Annule d’abord celle-là, ou corrige la valeur voulue.`);
     if (h.entity === 'cafe' && touched.some(([row, col]) => row.startsWith('cafes ') && col === 'status') && await db.$count(contributions, and(eq(contributions.cafeId, h.entityId!), eq(contributions.kind, 'closure'), inArray(contributions.status, ['accepted', 'cancelled']), gte(contributions.decidedAt, h.createdAt)))) throw new OpsError('Une proposition de membre a changé ce statut depuis. Choisis le statut voulu plutôt que d’annuler.');
     const held = h.entity === 'cafe' ? await isClaimed(db, h.entityId!) : undefined;
-    return { held, action: 'operation.annuler', entity: h.entity, entityId: h.entityId ?? h.id, title: `Annuler « ${h.action} » du ${h.createdAt.toISOString().slice(0, 16).replace('T', ' ')} UTC`, patches, payload: { de: h.action }, sensitive: !!(h.payload as { sensible?: boolean } | null)?.sensible || !!held, undoes: h.id };
+    return { held, action: 'operation.annuler', entity: h.entity, entityId: h.entityId ?? h.id, title: `Annuler « ${h.action} » du ${h.createdAt.toISOString().slice(0, 16).replace('T', ' ')} UTC`, patches, payload: { de: h.action }, sensitive: !!(h.payload as { sensible?: boolean } | null)?.sensible || !!held, ...(held ? { warnings: ['Fiche tenue par son gérant : préviens-le.'] } : {}), undoes: h.id };
   },
 };
 

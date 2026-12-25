@@ -3,6 +3,7 @@
 // N'écrit QUE ces clés dans R2 ; ne touche ni aux originaux ni à D1 (lecture seule). Idempotent : une variante déjà présente est sautée.
 import sharp from 'sharp';
 import { and, eq, inArray } from 'drizzle-orm';
+import type { Db } from '../../src/db/client';
 import { cafeMedia, cafes, cities } from '../../src/db/schema';
 import { PHOTO_WIDTHS, ogKey, variantKey } from '../../src/domain/cafes';
 import { keepHyphens, splitCafeName } from '../../src/lib/names';
@@ -26,17 +27,19 @@ const VARIANTS: { key: (k: string) => string; type: string; make: (photo: Buffer
   } },
 ];
 
+const photos = (db: Db, og: string[] | null = null): Promise<Row[]> => db.select({ key: cafeMedia.r2Key, name: cafes.name, quartier: cafes.quartier, city: cities.nameFr }).from(cafeMedia)
+  .innerJoin(cafes, eq(cafes.id, cafeMedia.cafeId)).innerJoin(cities, eq(cities.id, cafes.cityId))
+  .where(and(eq(cafeMedia.status, 'active'), og ? inArray(cafes.slug, og) : undefined)).orderBy(cafeMedia.r2Key).then((rows) => rows.filter((r) => r.key.endsWith('.webp')));
+
 await run(
-  'npx tsx scripts/ops/media-variants.ts --env dev|prod [--force] [--og <slug>,<slug>] [--delete]\n  --force : régénère les variantes existantes · --og : refait seulement l’image de partage de ces cafés (nom ou quartier changé) · --delete : supprime les variantes (retour arrière : /media/ ressert les originaux)',
+  'npx tsx scripts/ops/media-variants.ts --env dev|prod [--force] [--og <slug>,<slug>] [--delete]\n  --force : régénère les variantes existantes · --og : refait seulement l’image de partage de ces cafés (nom ou quartier changé) · --delete : supprime toutes les variantes, après `wc.ts confirmer` (retour arrière : /media/ ressert les originaux)',
   { force: { type: 'boolean' }, og: { type: 'string' }, delete: { type: 'boolean' } },
-  'courante', // des copies refaites à volonté : rien d'éditorial
+  // Des copies refaites à volonté, rien d'éditorial ; les supprimer toutes alourdit tout le site d'un coup.
+  (args) => (args.delete ? 'confirmer' : 'courante'),
   async ({ db, env, args }) => {
     const og = typeof args.og === 'string' ? args.og.split(',').map((s) => s.trim()).filter(Boolean) : null;
     if (og && (!og.length || args.delete)) throw new OpsError('--og attend des slugs, sans --delete');
-    const rows: Row[] = (await db.select({ key: cafeMedia.r2Key, name: cafes.name, quartier: cafes.quartier, city: cities.nameFr }).from(cafeMedia)
-      .innerJoin(cafes, eq(cafes.id, cafeMedia.cafeId)).innerJoin(cities, eq(cities.id, cafes.cityId))
-      .where(and(eq(cafeMedia.status, 'active'), og ? inArray(cafes.slug, og) : undefined))).filter((r) => r.key.endsWith('.webp'));
-    const keys = rows.map((r) => r.key);
+    const rows = await photos(db, og), keys = rows.map((r) => r.key);
     if (args.delete) {
       for (const k of keys) await env.MEDIA.delete(VARIANTS.map((v) => v.key(k)));
       return { deleted: keys.length * VARIANTS.length };
@@ -65,5 +68,10 @@ await run(
     // 6 photos de front : les allers-retours R2 distants dominent.
     try { for (let i = 0; i < rows.length; i += 6) await Promise.all(rows.slice(i, i + 6).map(one)); } finally { await cards.close(); }
     return { photos: keys.length, written, skipped, missing, originauxKo: Math.round(before / 1024), [`w${PHOTO_WIDTHS[0]}Ko`]: Math.round(after / 1024), ogMaxKo: Math.round(ogMax / 1024) };
+  },
+  async ({ db, args }) => {
+    if (args.og !== undefined || args.force) throw new OpsError('--delete se lance seul : il supprime toutes les variantes.');
+    const keys = (await photos(db)).map((r) => r.key);
+    return { supprime: 'toutes les variantes et images de partage des photos en ligne', photos: keys.length, fichiers: keys.length * VARIANTS.length, originaux: 'gardés', cles: keys };
   },
 );

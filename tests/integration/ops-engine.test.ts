@@ -145,6 +145,26 @@ describe('moteur d’opérations', () => {
     await expect(execute(db, { ...cafeChamp, plan: async (...a) => ({ ...await cafeChamp.plan(...a), held: undefined }) }, { ...SITE, valeur: '' }, mac)).rejects.toThrow(/tenue par un gérant/);
   });
 
+  it('annulation déjà sensible : un gérant arrivé ou parti après la simulation rend le code caduc', async () => {
+    await seedUser(db, 'own');
+    const { historique } = await execute(db, cafeStatut, CLOSE, { ...mac, confirmed: true }), a = { id: historique };
+    const free = await simulate(db, annuler, a);
+    expect(free).toMatchObject({ sensible: true, avertissements: [] });
+    await db.insert(s.businessManagers).values({ cafeId: 'k1', userId: 'own', grantedAt: new Date() });
+    const before = await snapshot();
+    await expect(execute(db, annuler, a, { ...mac, code: free.code })).rejects.toThrow(/ne correspond pas/);
+    const held = await simulate(db, annuler, a);
+    expect(held).toMatchObject({ sensible: true, avertissements: [expect.stringContaining('gérant')] });
+    await db.update(s.businessManagers).set({ revokedAt: new Date() });
+    await expect(execute(db, annuler, a, { ...mac, code: held.code })).rejects.toThrow(/ne correspond pas/);
+    expect(await snapshot()).toBe(before);
+    // Sans l'avertissement, la présence du gérant suffit à changer le code.
+    const mute = (h: boolean): Operation => ({ ...annuler, plan: async (...x) => ({ ...await annuler.plan(...x), held: h, warnings: [] }) });
+    const { code } = await simulate(db, mute(false), a);
+    await expect(execute(db, mute(true), a, { ...mac, code })).rejects.toThrow(/ne correspond pas/);
+    expect((await execute(db, annuler, a, { ...mac, code: free.code })).applique).toBe(true); // tout est revenu comme à la simulation
+  });
+
   it('commande hors moteur : rien sans code, rien si l’état ou la demande a changé', async () => {
     let state = { role: 'user' }, done = 0;
     const go = (code?: string, asked: unknown = ['set-role', { role: 'admin', env: 'prod' }]) => confirmed(asked, code, async () => state, async () => { done += 1; return 'fait'; });

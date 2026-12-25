@@ -278,6 +278,11 @@ Une PR par lot, utilisable seule.
 
 Ensuite, les opérations courantes ne demandent plus de déploiement.
 
+**Reporté du lot 0**, pour les commandes de `scripts/ops/` qui n'ont pas encore rejoint le moteur. Chaque lot le règle pour les commandes qu'il reprend :
+
+- **Code à usage unique.** Dans le moteur, un code ne sert qu'une fois (`op_key`). Dans une commande historique, il tombe seulement si l'état montré change : sans changement, il resterait valable. Le consommer avec la ligne d'historique, dans la même transaction que l'écriture.
+- **Tests de comportement.** Lancer chaque commande de bout en bout sur une base d'essai : seule, elle n'écrit rien ; avec un code faux, périmé ou déjà servi, elle refuse ; avec le bon code, elle écrit une fois. Aujourd'hui, les aperçus et la confirmation commune sont testés, et la liste des commandes est vérifiée par lecture du code.
+
 ## 13. Vérifications
 
 - Pour chaque opération : simuler n'écrit rien ; rejouer ne change rien ; annuler rend l'état exact ; un changement concurrent est refusé ; une panne ne laisse ni changement sans trace, ni trace sans changement.

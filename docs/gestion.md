@@ -33,15 +33,15 @@ npx tsx scripts/wc.ts confirmer <code> cafe statut --cafe <slug> --statut temp_c
 
 Une fiche tenue par son gérant rend toute modification sensible. Le gérant doit être prévenu. Si un gérant arrive ou part entre la préparation et l'écriture, la transaction s'arrête et rien n'est écrit. Même règle pour valider ou annuler une contribution.
 
-Les autres gestes passent encore par `scripts/ops/`, en attendant leur lot : ils écrivent leur ligne d'historique juste après la modification, pas dans la même transaction, et ne s'annulent pas ici. Lancés seuls, ils montrent l'état actuel et n'écrivent rien. Ils s'exécutent par la même porte :
+Les autres gestes passent encore par `scripts/ops/`, en attendant leur lot : ils écrivent leur ligne d'historique juste après la modification, pas dans la même transaction, et ne s'annulent pas ici. Lancés seuls, ils montrent les valeurs actuelles qui seraient remplacées, gérant compris, et n'écrivent rien. Leur code n'est pas encore à usage unique : il tombe quand ces valeurs changent. Ils s'exécutent par la même porte :
 
 ```bash
 npx tsx scripts/wc.ts confirmer <code> set-quartier --cafes <slug> --quartier "<nom>" --env prod
 ```
 
-- **À confirmer** : `confirm-place`, `contributions` (toute décision), `create-offer`, `decide-claim`, `decide-edit`, `decide-report`, `exclude-member`, `remove-media`, `scc-backfill`, `set-cafe-group`, `set-institution`, `set-quartier`, `set-role`, `suppress-popular`, `update-offer`.
+- **À confirmer** : `confirm-place`, `contributions` (toute décision), `create-offer`, `decide-claim`, `decide-edit`, `decide-report`, `exclude-member`, `media-variants --delete` (toutes les variantes d'un coup), `remove-media`, `scc-backfill`, `set-cafe-group`, `set-institution`, `set-quartier`, `set-role`, `suppress-popular`, `update-offer`.
 - **Simulation seule** : `set-status` et `publish-cafe`, raccourcis de `cafe statut`.
-- **Sans confirmation** : `media-variants` (copies des photos, refaites à volonté) et `match-place` (cherche, ne compte que ses appels).
+- **Sans confirmation** : `media-variants` sans `--delete` (copies des photos, refaites à volonté) et `match-place` (cherche, ne compte que ses appels).
 - **Hors du socle** : `qr-cafe` lit seulement. `db:migrate:prod` et `deploy` exigent aussi un dossier identique à `main`, et gardent leur propre accord. Aucune commande n'ajoute encore une photo : cela passe par `wrangler`, sans ligne d'historique, jusqu'au lot 1.
 
 ## Mise en ligne d'une migration

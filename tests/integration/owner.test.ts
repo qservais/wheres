@@ -69,17 +69,17 @@ describe('espace propriétaire', () => {
     expect((await getCafe(db, 'liege', 'cafe-1'))?.name).toBe('Café Nouveau Nom');
   });
 
-  it('une exception « fermé le 24/12 » s’affiche sur la fiche', async () => {
-    await post('k1', { section: 'exception', date: '2026-12-24', closed: 'on', note: 'Réveillon' });
+  it('une exception « fermé » s’affiche sur la fiche', async () => {
+    await post('k1', { section: 'exception', date: soon(0), closed: 'on', note: 'Réveillon' });
     const pub = await getCafe(db, 'liege', 'cafe-1');
-    expect(pub?.exceptions).toEqual([{ date: '2026-12-24', closed: true, opens: null, closes: null, note: 'Réveillon' }]);
+    expect(pub?.exceptions).toEqual([{ date: soon(0), closed: true, opens: null, closes: null, note: 'Réveillon' }]);
   });
 
   it('une exception corrigée remplace celle du même jour', async () => {
-    await post('k1', { section: 'exception', date: '2027-01-01', closed: 'on' });
-    await post('k1', { section: 'exception', date: '2027-01-02', closed: 'on' });
-    await post('k1', { section: 'exception', date: '2027-01-01', opens: '10:00', closes: '16:00' });
-    expect((await getCafe(db, 'liege', 'cafe-1'))?.exceptions.map((e) => [e.date, e.closed, e.opens])).toEqual([['2027-01-01', false, '10:00'], ['2027-01-02', true, null]]);
+    await post('k1', { section: 'exception', date: soon(7), closed: 'on' });
+    await post('k1', { section: 'exception', date: soon(8), closed: 'on' });
+    await post('k1', { section: 'exception', date: soon(7), opens: '10:00', closes: '16:00' });
+    expect((await getCafe(db, 'liege', 'cafe-1'))?.exceptions.map((e) => [e.date, e.closed, e.opens])).toEqual([[soon(7), false, '10:00'], [soon(8), true, null]]);
   });
 
   it('horaires : deux créneaux par jour gardés, chevauchement refusé', async () => {
@@ -149,6 +149,9 @@ describe('espace propriétaire', () => {
     expect(photo.status).toBe(404);
   });
 });
+
+/** Dates à venir : une date fixe finit par passer, et la fiche ne montre plus une exception passée. */
+const soon = (days: number) => new Date(Date.now() + (days + 1) * 86_400_000).toISOString().slice(0, 10);
 
 /** Le stockage persiste d'un test à l'autre dans un fichier : on repart de zéro. */
 async function reset() {

@@ -14,6 +14,9 @@ describe('commandes de production', () => {
     expect(having(/confirmed: true/)).toEqual(['ops/ops.ts']); // préparation d'une base d'essai
     expect(having(/\b(setCafeStatus|publishCafe)\(/)).toEqual(['e2e-prepare.ts', 'ops/ops.ts']);
   });
+  it('supprimer toutes les variantes demande une confirmation, les refaire non', () => {
+    expect(code['ops/media-variants.ts']).toContain("(args) => (args.delete ? 'confirmer' : 'courante')");
+  });
   it('ce qui écrit sans confirmation est connu et n’est pas éditorial', () => {
     expect(having(/'courante'/)).toEqual(['ops/_cli.ts', 'ops/match-place.ts', 'ops/media-variants.ts', 'wc.ts']);
   });
