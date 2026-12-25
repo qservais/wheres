@@ -1,3 +1,5 @@
+-- Une base déjà gérée en direct ne se recharge pas depuis ce fichier : cette ligne arrête tout avant la première écriture.
+SELECT CASE WHEN EXISTS (SELECT 1 FROM audit_log WHERE entity = 'cafe') THEN json('base deja geree : ne pas rejouer le seed') END;
 -- Les 10 cafés repérés sur OpenStreetMap (ODbL) le 21/12/2026, à l'état d'import : sans ces lignes, une base neuve ne retrouve ni Slow Now, ni Le Péristyle, ni Mapa.
 -- À passer avant liege-osm-drafts.sql, qui complète les fiches. Ne touche jamais une ligne existante et ne publie rien.
 INSERT INTO cafes (id, city_id, slug, name, address, lat, lon, coords_source, status, created_at, updated_at) VALUES

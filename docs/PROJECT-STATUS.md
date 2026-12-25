@@ -14,7 +14,7 @@ Relevé le 24/12/2026. Ce fichier donne l'essentiel ; l'état à la minute vient
 
 | Chantier | Référence | État |
 |---|---|---|
-| Gestion du guide en discutant | branche `docs/gestion-conversationnelle` | conception écrite, à valider avant de coder |
+| Gestion du guide en discutant | `docs/gestion.md` | conception validée. Lot 0 (socle) écrit, revue indépendante de ChatGPT avant fusion |
 | Collaboration ChatGPT, Claude, Quentin | ce document | mise en place |
 | King du comptoir | PR 85 | prêt, éteint, attend la validation des règles. En conflit avec `main` |
 | Une seule échelle de texte | PR 89 | prêt, attend l'avis sur les captures |
@@ -33,7 +33,6 @@ Relevé le 24/12/2026. Ce fichier donne l'essentiel ; l'état à la minute vient
 
 | Sujet | Recommandation |
 |---|---|
-| Conception des outils de gestion | valider, puis lot 0 |
 | King du comptoir : règles et nom « Couronne des habitués » | tester la mécanique avant d'allumer |
 | Typographie (PR 89) | publier |
 | Conditions d'un bon figées au moment de l'échange | oui, petite migration |

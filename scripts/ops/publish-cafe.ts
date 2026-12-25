@@ -1,5 +1,5 @@
 import { run, required } from './_cli';
-import { publishCafe } from './ops';
+import { publishable, statusPlan } from './ops';
 
-run('publish-cafe --env dev|prod --cafe <id|slug> [--force]  (refuse un doublon probable sans --force)', { cafe: { type: 'string' }, force: { type: 'boolean' } },
-  async ({ db, args }) => { const c = await publishCafe(db, required(args.cafe, 'cafe'), { force: Boolean(args.force) }); return { id: c.id, slug: c.slug, status: c.status }; });
+run('publish-cafe --env dev|prod --cafe <id|slug> [--force]   (simule ; refuse un doublon probable sans --force ; `confirmer` donne la commande à lancer après le oui)', { cafe: { type: 'string' }, force: { type: 'boolean' } }, 'lecture',
+  async ({ db, args }) => statusPlan(db, (await publishable(db, required(args.cafe, 'cafe'), Boolean(args.force))).slug, 'published', args.env as string));

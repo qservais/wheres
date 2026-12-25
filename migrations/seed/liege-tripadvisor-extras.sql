@@ -1,3 +1,5 @@
+-- Une base déjà gérée en direct ne se recharge pas depuis ce fichier : cette ligne arrête tout avant la première écriture.
+SELECT CASE WHEN EXISTS (SELECT 1 FROM audit_log WHERE entity = 'cafe') THEN json('base deja geree : ne pas rejouer le seed') END;
 -- Compléments issus de l'audit TripAdvisor du 21/12/2026 (fiches « verified » seulement).
 -- Uniquement des faits absents de nos fiches : téléphone, tags. Aucune note, aucun avis, aucun horaire repris.
 UPDATE cafes SET phone='+32 495 18 47 29' WHERE slug='8grams-store' AND phone IS NULL;

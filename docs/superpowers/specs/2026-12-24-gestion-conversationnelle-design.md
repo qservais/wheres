@@ -1,6 +1,6 @@
 # Gérer Where's Coffee? en discutant : conception
 
-24/12/2026. Option A validée par Quentin : des outils et des skills dans le dépôt, la base de production comme seule source de vérité, une architecture prête pour un serveur MCP. Rien n'est développé avant l'accord sur ce document.
+24/12/2026. Option A validée par Quentin : des outils et des skills dans le dépôt, la base de production comme seule source de vérité, une architecture prête pour un serveur MCP. **Conception validée et lot 0 lancé par Quentin le 24/12/2026 à 22:17.**
 
 ## 1. But
 
@@ -271,12 +271,17 @@ Une PR par lot, utilisable seule.
 | Lot | Contenu | Redéploiement |
 |---|---|---|
 | **0. Socle** | moteur, simulation, code, historique, annulation, sauvegarde, bascule | une fois |
-| **1. Cafés et photos** | § 5.1 et 5.3, skills `wc-gerer` et `wc-photos` | une fois, pour le cadrage |
+| **1. Cafés et photos** | copie des données publiques vers la base locale (§ 10), § 5.1 et 5.3, skills `wc-gerer` et `wc-photos` | une fois, pour le cadrage |
 | **2. Fiches, contributions, offres** | § 5.2, 5.4 et 5.5, limites des quartiers, skill `wc-fiche` | une fois |
-| **3. Qualité et rapport** | § 6 et 7, skill `wc-qualite` | non |
+| **3. Qualité et rapport** | copie hebdomadaire des tables éditoriales (§ 4.5), § 6 et 7, skill `wc-qualite` | non |
 | **4. Villes, quartiers, progression** | § 5.6 à 5.8, skill `wc-progression` | une fois |
 
 Ensuite, les opérations courantes ne demandent plus de déploiement.
+
+**Reporté du lot 0**, pour les commandes de `scripts/ops/` qui n'ont pas encore rejoint le moteur. Chaque lot le règle pour les commandes qu'il reprend :
+
+- **Code à usage unique.** Dans le moteur, un code ne sert qu'une fois (`op_key`). Dans une commande historique, il tombe seulement si l'état montré change : sans changement, il resterait valable. Le consommer avec la ligne d'historique, dans la même transaction que l'écriture.
+- **Tests de comportement.** Lancer chaque commande de bout en bout sur une base d'essai : seule, elle n'écrit rien ; avec un code faux, périmé ou déjà servi, elle refuse ; avec le bon code, elle écrit une fois. Aujourd'hui, les aperçus et la confirmation commune sont testés, et la liste des commandes est vérifiée par lecture du code.
 
 ## 13. Vérifications
 
@@ -287,10 +292,10 @@ Ensuite, les opérations courantes ne demandent plus de déploiement.
 - Bascule : les comparaisons du § 10 font partie du compte rendu de la PR.
 - Essai réel depuis l'iPhone : une correction, une photo, une opération sensible, une annulation.
 
-## 14. Choix proposés, à corriger si besoin
+## 14. Choix validés par Quentin le 24/12/2026
 
-- Horaires considérés comme anciens après **90 jours**.
-- Rapport le **lundi à 9 h**, dans Claude, sans e-mail.
+- Horaires considérés comme anciens après **90 jours** ; les informations manquantes passent d'abord.
+- Rapport le **lundi à 9 h, heure belge**, dans Claude, sans e-mail.
 - Originaux des photos gardés tant que le café est au guide.
 - Plus de **5 fiches** à la fois : confirmation.
 - Publier un café est toujours une opération sensible.

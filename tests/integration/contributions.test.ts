@@ -17,6 +17,9 @@ import { POST as postContribution } from '../../src/pages/api/contributions/inde
 import { timeText, toTime } from '../../src/lib/saisie';
 import { GET as getPhoto } from '../../src/pages/api/gestion/photo/[id]';
 import { POST as postDecision } from '../../src/pages/api/gestion/contributions';
+import { GET as getMedia } from '../../src/pages/media/[...key].webp';
+import { execute } from '../../src/domain/ops/engine';
+import { cafeStatut } from '../../src/domain/ops/cafes';
 import { apiCtx, NOW, seedUser, seedWorld } from '../helpers/fixtures';
 
 const JPEG = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 0, 0x10, 0x4a, 0x46, 0x49, 0x46, 0, 1, 1, 0, 0, 1]);
@@ -242,7 +245,11 @@ describe('photos et vie privée', () => {
     const [m] = await db.select().from(s.cafeMedia);
     expect([m.author, m.cafeId, !!(await env.MEDIA.get(m.r2Key))]).toEqual(['Ana', 'k1', true]);
     await undoContribution(db, env.MEDIA, g.id, {}, true);
-    expect([(await db.select().from(s.cafeMedia))[0].status, await env.MEDIA.get(m.r2Key)]).toEqual(['removed', null]);
+    expect([(await db.select().from(s.cafeMedia))[0].status, !!(await env.MEDIA.head(m.r2Key))]).toEqual(['removed', true]);
+    // Reprise puis validée de nouveau : la même photo, à la même place.
+    await reopenContribution(db, g.id);
+    await accept(g.id);
+    expect(await db.select().from(s.cafeMedia)).toEqual([m]);
   });
 
   it('un membre ne voit ni ne retire la proposition d’un autre ; un retrait efface la photo', async () => {
@@ -252,6 +259,137 @@ describe('photos et vie privée', () => {
     expect(await withdrawContribution(db, env.MEDIA, 'u1', id)).toBe(true);
     expect((await env.MEDIA.list({ prefix: 'contrib/' })).objects).toHaveLength(0);
     await expect(accept(id)).rejects.toThrow(/déjà traitée/);
+  });
+
+  it('photo retirée de la fiche : effacée après 90 jours, au retrait par le membre ou avec son compte', async () => {
+    const hide = async () => {
+      const { id } = await send('photo', { usage: 'gallery', droits: 'oui', publication: 'oui', personnes: 'oui', credit: 'Ana' }, { photo: photo() });
+      await accept(id);
+      await undoContribution(db, env.MEDIA, id, {}, true);
+      return id;
+    };
+    const files = async () => (await env.MEDIA.list({ prefix: 'cafes/' })).objects.length;
+    await hide();
+    await purgeContributionPhotos(db, env.MEDIA, new Date(Date.now() + 80 * 86_400_000));
+    expect(await files()).toBe(1);
+    await purgeContributionPhotos(db, env.MEDIA, new Date(Date.now() + 91 * 86_400_000));
+    expect(await files()).toBe(0);
+    const again = await hide();
+    await reopenContribution(db, again);
+    expect(await withdrawContribution(db, env.MEDIA, 'u1', again)).toBe(true);
+    expect(await files()).toBe(0);
+    await hide();
+    await deleteAccount(db, env.MEDIA, 'u1');
+    expect(await files()).toBe(0);
+  });
+
+  it('l’historique ne garde ni le mot du membre ni son crédit ; le nettoyage retire les copies plus anciennes', async () => {
+    await accept((await send('attribute', { attribut: 'brunch', valeur: 'yes', texte: 'Signé Ana' })).id);
+    await accept((await send('photo', { usage: 'gallery', droits: 'oui', publication: 'oui', personnes: 'oui', credit: 'Ana' }, { photo: photo() })).id);
+    expect(JSON.stringify(await db.select().from(s.auditLog))).not.toContain('Ana');
+    expect(JSON.stringify(await db.select().from(s.contributions))).toContain('Signé Ana');
+    const old = { cafeId: 'k1', before: 'no', asked: { kind: 'attribute', value: 'yes', text: 'Signé Ana' }, published: { kind: 'photo', credit: 'Ana' } };
+    await db.insert(s.auditLog).values([{ id: 'v1', actorId: 'x', action: 'contribution.accepted', entity: 'contribution', payload: old, createdAt: NOW }, { id: 'v2', actorId: 'x', action: 'cafe.set_status', entity: 'cafe', payload: { asked: { text: 'gardé' } }, createdAt: NOW }]);
+    const clean = env.TEST_MIGRATIONS.find((m) => m.name.startsWith('0020'))!.queries.find((q) => q.includes('json_remove'))!;
+    await env.DB.prepare(clean).run();
+    const get = async (id: string) => (await db.select().from(s.auditLog).where(eq(s.auditLog.id, id)).get())!.payload;
+    expect(await get('v1')).toEqual({ cafeId: 'k1', before: 'no', asked: { kind: 'attribute', value: 'yes' }, published: { kind: 'photo' } });
+    expect(await get('v2')).toEqual({ asked: { text: 'gardé' } });
+  });
+
+  it('la note d’un gérant sur une date n’entre jamais dans l’historique, et le nettoyage retire les copies plus anciennes', async () => {
+    const day = new Date(Date.now() + 5 * 86_400_000).toISOString().slice(0, 10), note = 'Note du gérant';
+    const put = () => db.insert(s.openingExceptions).values({ id: 'ex1', cafeId: 'k1', date: day, closed: true, note, source: 'gérant', createdBy: 'own', status: 'approved' });
+    await put();
+    const { id } = await submitContribution(db, 'u1', { cafeId: 'k1', clientKey: 'exception-02', payload: readPayload('exception', form({ date: day, etat: 'open', 'ex-o1': '10:00', 'ex-c1': '12:00' })) }, io);
+    await reviewContribution(db, id, true);
+    await accept(id);
+    await undoContribution(db, env.MEDIA, id, {}, true);
+    expect((await db.select().from(s.openingExceptions).get())!.note).toBe(note); // la fiche, elle, la retrouve
+    const rows = await db.select().from(s.auditLog);
+    expect(rows.map((r) => r.action).sort()).toEqual(['contribution.accepted', 'contribution.cancelled', 'contribution.review']);
+    expect(JSON.stringify(rows)).not.toContain(note);
+
+    const raw = JSON.stringify([['ex1', 1, null, null, note, 'gérant', 'own', 'approved']]), kept = await send('attribute', { attribut: 'brunch', valeur: 'yes' });
+    const row = (rid: string, action: string, entityId: string, payload: unknown) => ({ id: rid, actorId: 'x', action, entity: 'contribution', entityId, payload, createdAt: NOW });
+    await db.insert(s.auditLog).values([row('r', 'contribution.review', id, { from: 'pending', before: raw, now: raw }), row('a', 'contribution.accepted', id, { cafeId: 'k1', before: raw }), row('c', 'contribution.cancelled', 'partie', { before: raw, after: raw, reason: null }), row('g', 'contribution.review', kept.id, { from: 'pending', before: 'no', now: 'yes' })]);
+    for (const q of env.TEST_MIGRATIONS.find((m) => m.name.startsWith('0020'))!.queries.filter((x) => x.includes('json_remove'))) await env.DB.prepare(q).run();
+    const after = await db.select().from(s.auditLog), of = (rid: string) => after.find((r) => r.id === rid)!.payload;
+    expect([of('r'), of('a'), of('c'), of('g')]).toEqual([{ from: 'pending' }, { cafeId: 'k1' }, { reason: null }, { from: 'pending', before: 'no', now: 'yes' }]);
+  });
+
+  it('un gérant arrivé depuis : l’annulation demande qu’il soit prévenu ; arrivé pendant la décision : rien n’est écrit', async () => {
+    const arrive = () => db.insert(s.businessManagers).values({ cafeId: 'k1', userId: 'own', grantedAt: new Date() });
+    // Le gérant arrive juste après la lecture, avant la transaction.
+    const during = new Proxy(db, { get: (t, k) => (k === 'batch' ? async (w: never) => { await arrive(); return t.batch(w); } : Reflect.get(t, k)) }) as Db;
+    const { id } = await send('attribute', { attribut: 'brunch', valeur: 'yes' });
+    await expect(acceptContribution(during, env.MEDIA, id, SRC, true)).rejects.toThrow(/pendant la décision/);
+    expect([(await cafe('k1')).tags, await db.select().from(s.auditLog)]).toEqual([[], []]);
+    await db.delete(s.businessManagers);
+    await accept(id);
+    await expect(undoContribution(during, env.MEDIA, id, {}, true)).rejects.toThrow(/pendant la décision/);
+    await expect(undoContribution(db, env.MEDIA, id, {}, true)).rejects.toThrow(/gérant/);
+    expect((await cafe('k1')).tags).toEqual(['brunch']);
+    await undoContribution(db, env.MEDIA, id, { managerOk: true }, true);
+    expect((await cafe('k1')).tags).toEqual([]);
+  });
+
+  it('annuler une validation ne défait ni une confirmation plus récente, ni un choix fait depuis', async () => {
+    const yes = { attribut: 'brunch', valeur: 'yes' }, at = (n: number) => new Date(Date.now() + n * 1000);
+    const a = await send('attribute', yes), b = await send('attribute', yes, { user: 'u2' });
+    await acceptContribution(db, env.MEDIA, a.id, SRC, true, at(1));
+    await reviewContribution(db, b.id, true);
+    await acceptContribution(db, env.MEDIA, b.id, SRC, true, at(2));
+    await expect(undoContribution(db, env.MEDIA, a.id, {}, true, at(3))).rejects.toThrow(/plus tard/);
+    expect((await cafe('k1')).tags).toContain('brunch');
+    expect(await db.select().from(s.fieldSources)).toHaveLength(1);
+    const shut = await send('closure', { etat: 'permanent', texte: 'Vitrine vide' }, { cafe: 'k2' });
+    await acceptContribution(db, env.MEDIA, shut.id, SRC, true, at(4));
+    for (const [i, statut] of ['published', 'closed'].entries()) await execute(db, cafeStatut, { cafe: 'k2', statut }, { channel: 'mac', confirmed: true }, at(5 + i));
+    await expect(undoContribution(db, env.MEDIA, shut.id, {}, true, at(8))).rejects.toThrow(/plus récente/);
+    expect((await cafe('k2')).status).toBe('closed');
+  });
+
+  it('deux clics sur « Valider » : une photo, et son fichier est là', async () => {
+    const { id } = await send('photo', { usage: 'gallery', droits: 'oui', publication: 'oui', personnes: 'oui', credit: 'Ana' }, { photo: photo() });
+    await Promise.allSettled([accept(id), accept(id)]);
+    const media = await db.select().from(s.cafeMedia);
+    expect([media.length, !!(await env.MEDIA.head(media[0].r2Key)), (await env.MEDIA.list({ prefix: 'cafes/' })).objects.length]).toEqual([1, true, 1]);
+  });
+
+  it('le nom du crédit part avec le compte, photo en ligne ou déjà effacée ; une photo masquée n’est plus servie', async () => {
+    const gallery = { usage: 'gallery', droits: 'oui', publication: 'oui', personnes: 'oui', credit: 'Ana' };
+    await accept((await send('photo', gallery, { photo: photo() })).id);
+    const old = (await send('photo', gallery, { photo: photo() })).id;
+    await accept(old);
+    const key = (await db.select().from(s.cafeMedia)).at(-1)!.r2Key, served = async () => (await getMedia({ params: { key: key.replace(/\.webp$/, '') }, locals: {} } as never)).status;
+    expect(await served()).toBe(200);
+    await undoContribution(db, env.MEDIA, old, {}, true);
+    expect(await served()).toBe(404);
+    await purgeContributionPhotos(db, env.MEDIA, new Date(Date.now() + 91 * 86_400_000));
+    await deleteAccount(db, env.MEDIA, 'u1');
+    expect(JSON.stringify([await db.select().from(s.cafeMedia), await db.select().from(s.auditLog), await db.select().from(s.contributions)])).not.toContain('Ana');
+  });
+
+  it('annuler rend l’origine de la position et les sources d’avant, puis la proposition se reprend', async () => {
+    const day = new Date('2026-01-05'), sources = () => db.select().from(s.fieldSources).orderBy(s.fieldSources.sourceUrl);
+    await db.insert(s.fieldSources).values([{ cafeId: 'k1', field: 'brunch', sourceUrl: SRC.source, sourceType: 'site', verifiedAt: day }, { cafeId: 'k1', field: 'brunch', sourceUrl: 'https://z.example/', sourceType: 'vérifié par la rédaction', verifiedAt: day }]);
+    const was = await sources();
+    const { id } = await send('attribute', { attribut: 'brunch', valeur: 'yes' });
+    await accept(id);
+    expect(await sources()).not.toEqual(was);
+    await undoContribution(db, env.MEDIA, id, {}, true);
+    expect(await sources()).toEqual(was);
+    await reopenContribution(db, id);
+    await accept(id);
+    expect((await cafe('k1')).tags).toContain('brunch');
+    await db.update(s.cafes).set({ coordsSource: 'osm' }).where(eq(s.cafes.id, 'k2'));
+    const before = await cafe('k2');
+    const move = await send('address', { adresse: 'Rue Neuve 9', cp: '4000', demenage: 'oui' }, { cafe: 'k2' });
+    await accept(move.id, { lat: '50.65', lon: '5.58' });
+    expect((await cafe('k2')).coordsSource).not.toBe('osm');
+    await undoContribution(db, env.MEDIA, move.id, {}, true);
+    expect({ ...await cafe('k2'), updatedAt: 0 }).toEqual({ ...before, updatedAt: 0 });
   });
 
   it('purge à 90 jours : la photo part, la décision reste', async () => {

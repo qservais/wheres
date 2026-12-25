@@ -70,6 +70,7 @@ Astro 7 en SSR sur Cloudflare Workers (`src/worker.ts`), D1 + Drizzle (`migratio
 ## Conventions
 
 - Espace de gestion (`/fr/profil/gestion/`, rôle `admin`) : les propositions des Éclaireurs seulement. Le reste (publication, données, avis) passe par des scripts (`scripts/`), qui restent aussi le secours. Toute page ou route de gestion appelle `requireAdmin`.
+- Gérer le guide en discutant : `npx tsx scripts/wc.ts`, mode d'emploi dans `docs/gestion.md`. Toujours simuler et montrer d'abord ; une opération sensible attend le oui de Quentin.
 - Chaque adresse d'une enseigne est un café distinct ; le regroupement est seulement visuel.
 - Textes : français, tutoiement, pas de tiret cadratin, heures au format 24 h.
 - Vocabulaire des textes affichés, un mot par chose : « passeport » (jamais « carnet »), « tampon » (visite confirmée sur place), « visite notée » (visite déclarée, jamais « consignée »), « sticker » (récompense, jamais « timbre » ni « badge »).

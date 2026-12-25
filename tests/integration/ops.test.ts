@@ -63,7 +63,7 @@ describe('scripts ops', () => {
     await expect(setCafeStatus(db, 'autre', 'open' as never)).rejects.toBeInstanceOf(OpsError);
     await setCafeStatus(db, 'autre', 'temp_closed');
     const last = (await audits('cafe.set_status')).at(-1)!;
-    expect(last.payload).toEqual({ from: 'published', to: 'temp_closed' });
+    expect(last).toMatchObject({ channel: 'mac', payload: { from: 'published', to: 'temp_closed', sensible: true } });
   });
 
   it('la sélection de référence de la ville suit le statut : listé dedans, fermé ou dépublié dehors', async () => {

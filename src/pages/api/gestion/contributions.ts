@@ -30,7 +30,7 @@ export const POST: APIRoute = async (ctx) => {
       case 'duplicate': await closeContribution(db, id, 'duplicate', { of: get('de', 40) }, true, now, actor); return 'Regroupé avec la proposition gardée.';
       case 'review': await reviewContribution(db, id, true, now, actor); return 'La comparaison repart de la fiche actuelle.';
       case 'reopen': await reopenContribution(db, id, now, actor); return 'De retour dans la file.';
-      case 'undo': await undoContribution(db, env.MEDIA, id, { reason }, true, now, actor); return 'Annulé. La fiche a repris sa valeur d’avant.';
+      case 'undo': await undoContribution(db, env.MEDIA, id, { reason, managerOk: form.get('gerant') === 'oui' }, true, now, actor); return 'Annulé. La fiche a repris sa valeur d’avant.';
       default: throw new OpsError('Action inconnue.');
     }
   };

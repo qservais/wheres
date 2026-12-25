@@ -29,6 +29,7 @@ const THEME_ART: Record<string, Kit> = {
 await run(
   'npx tsx scripts/og-images.ts [--env dev|prod] [--out <dossier>]\n  --out : copie aussi chaque image dans ce dossier (planche de contrôle)',
   { out: { type: 'string' } },
+  'lecture',
   async ({ db, args }) => {
     const cards: (Card & { name: string })[] = [
       { name: 'og-default', title: 'Le guide indépendant des cafés de spécialité', logo: false, art: kit('logos/logo-primary-inverse.svg', 'cobalt') },

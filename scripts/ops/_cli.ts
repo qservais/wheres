@@ -6,21 +6,46 @@ import { parseArgs } from 'node:util';
 import { getPlatformProxy, unstable_readConfig } from 'wrangler';
 import { getDb, type Db } from '../../src/db/client';
 import { OpsError } from './ops';
+import { confirmed } from '../../src/domain/ops/engine';
+import { assertReleased } from './_released';
 
-type Ctx = { db: Db; env: Env; args: Record<string, string | boolean | undefined>; positionals: string[] };
+/** Base et photos : `dev` = locales, `prod` = distantes (connexion wrangler du Mac). Hors lecture, la production exige un dossier identique à `main`. À fermer avec `dispose()`. */
+export const connect = (target: 'dev' | 'prod', o: { lecture?: boolean } = {}) => {
+  if (target === 'prod' && !o.lecture) assertReleased();
+  return getPlatformProxy<Env>(target === 'prod' ? { configPath: remoteConfig(), remoteBindings: true } : {});
+};
 
-export async function run(usage: string, options: Record<string, { type: 'string' | 'boolean' }>, fn: (ctx: Ctx) => Promise<unknown>) {
+type Args = Record<string, string | boolean | undefined>;
+type Ctx = { db: Db; env: Env; args: Args; positionals: string[] };
+/** `lecture` : ne change rien. `courante` : écrit sans confirmation, rien d'éditorial. `confirmer` : montre d'abord, n'écrit qu'avec `wc.ts confirmer`. */
+export type Mode = 'lecture' | 'courante' | 'confirmer';
+
+let code: string | undefined;
+/** Réservé à `scripts/wc.ts confirmer` : la seule porte que la demande d'accord de Claude Code reconnaît. */
+export const confirmWith = (c: string) => { code = c; };
+const word = (w: string) => (/^[\w./:@,=+-]+$/.test(w) ? w : `'${w.replaceAll("'", "'\\''")}'`);
+export const confirmLine = (c: string, words: string[]) => `npx tsx scripts/wc.ts confirmer ${c} ${words.map(word).join(' ')}`;
+
+/** `montre` : pour une commande à confirmer, l'état actuel et ce qui va changer, sans rien écrire. */
+export async function run(usage: string, options: Record<string, { type: 'string' | 'boolean' }>, mode: Mode | ((args: Args, positionals: string[]) => Mode), fn: (ctx: Ctx) => Promise<unknown>, montre?: (ctx: Ctx) => Promise<unknown>) {
   const { values, positionals } = parseArgs({ options: { env: { type: 'string', default: 'dev' }, help: { type: 'boolean' }, ...options }, allowPositionals: true });
   if (values.help) { console.log(usage); return; }
-  if (values.env !== 'dev' && values.env !== 'prod') { console.error(`--env dev|prod\n${usage}`); process.exit(2); }
-  const proxy = await getPlatformProxy<Env>(values.env === 'prod' ? { configPath: remoteConfig(), remoteBindings: true } : {});
+  const target = values.env;
+  if (target !== 'dev' && target !== 'prod') { console.error(`--env dev|prod\n${usage}`); process.exit(2); }
+  let proxy: Awaited<ReturnType<typeof connect>> | undefined;
   try {
-    const out = await fn({ db: getDb(proxy.env), env: proxy.env, args: values, positionals });
-    if (out !== undefined) console.log(JSON.stringify(out, null, 2));
+    const how = typeof mode === 'function' ? mode(values, positionals) : mode, words = [path.basename(process.argv[1], '.ts'), ...process.argv.slice(2)];
+    if (code && how !== 'confirmer') throw new OpsError('Cette commande ne se confirme pas.');
+    if (how === 'confirmer' && !montre) throw new Error(`${words[0]} : rien à montrer avant de confirmer.`);
+    proxy = await connect(target, { lecture: how === 'lecture' || (how === 'confirmer' && !code) });
+    const ctx: Ctx = { db: getDb(proxy.env), env: proxy.env, args: values, positionals };
+    const out = how === 'confirmer' ? await confirmed([words[0], { ...values }, positionals], code, () => montre!(ctx), () => fn(ctx)) : await fn(ctx);
+    const next = how === 'confirmer' && !code ? { confirmer: confirmLine((out as { code: string }).code, words) } : {};
+    if (out !== undefined) console.log(JSON.stringify(Array.isArray(out) ? out : { ...(out as object), ...next }, null, 2));
   } catch (e) {
     if (e instanceof OpsError) { console.error(`✗ ${e.message}`); process.exitCode = 1; } else throw e;
   } finally {
-    await proxy.dispose();
+    await proxy?.dispose();
   }
 }
 

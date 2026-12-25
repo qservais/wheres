@@ -1,3 +1,5 @@
+-- Une base déjà gérée en direct ne se recharge pas depuis ce fichier : cette ligne arrête tout avant la première écriture.
+SELECT CASE WHEN EXISTS (SELECT 1 FROM audit_log WHERE entity = 'cafe') THEN json('base deja geree : ne pas rejouer le seed') END;
 -- Complément des 10 fiches importées d'OSM (ids 01OSMMXX…, statut to_verify), 21/12/2026.
 -- Écrit à la main : ces lignes ne viennent pas de seed-liege.mjs (ids non stableId), d'où ce fichier séparé.
 -- Rejouable : UPDATE + DELETE/INSERT des sources et horaires de ces seules fiches. Ne publie rien :

@@ -1,41 +1,87 @@
 // Logique des scripts ops (testée en intégration). Chaque mutation écrit audit_log avec actor_id = 'claude-ops'.
 import { and, eq, inArray, ne, or, sql } from 'drizzle-orm';
 import type { Db } from '../../src/db/client';
-import { cafeGroupMembers, cafeGroups, cafeMedia, cafes, CAFE_STATUS, cities, collectionItems, collections, OFFER_STATUS, offers, placeLinks, reviews, user, USER_ROLE } from '../../src/db/schema';
+import { businessClaims, cafeGroupMembers, cafeGroups, cafeMedia, cafes, CAFE_STATUS, cities, collectionItems, collections, editRequests, OFFER_STATUS, offers, placeLinks, reviews, user, USER_ROLE, visits } from '../../src/db/schema';
 import { ulid } from '../../src/lib/id';
 import { deleteAccount } from '../../src/domain/account';
 import { logAudit, OPS_ACTOR } from '../../src/domain/audit';
 import { LISTED_STATUS, PHOTO_WIDTHS, ogKey, variantKey } from '../../src/domain/cafes';
-import { OpsError, removeMedia, resolveCafe, statusWrites } from '../../src/domain/cafe-ops';
+import { findDuplicates, normalizeName, OpsError, removeMedia, resolveCafe } from '../../src/domain/cafe-ops';
+import { isActiveManager, isClaimed, managedCafes } from '../../src/domain/claims';
+import { execute, simulate } from '../../src/domain/ops/engine';
+import { cafeStatut } from '../../src/domain/ops/cafes';
 import type { PlaceCandidate, PlaceProvider } from '../../src/providers/place-provider';
 
-export { OpsError, removeMedia, resolveCafe };
+export { findDuplicates, normalizeName, OpsError, removeMedia, resolveCafe };
 
 type CafeStatus = (typeof CAFE_STATUS)[number];
 type Role = (typeof USER_ROLE)[number];
 type Cafe = typeof cafes.$inferSelect;
 
-export const normalizeName = (s: string) => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().replace(/[^a-z0-9]/g, '');
+/** Commandes de scripts/ops qui n'écrivent qu'après `wc.ts confirmer` (tests/unit/ops-commands.test.ts vérifie la liste). */
+export const A_CONFIRMER = ['confirm-place', 'contributions', 'create-offer', 'decide-claim', 'decide-edit', 'decide-report', 'exclude-member', 'media-variants', 'remove-media', 'scc-backfill', 'set-cafe-group', 'set-institution', 'set-quartier', 'set-role', 'suppress-popular', 'update-offer'] as const;
 
-function meters(a: { lat: number; lon: number }, b: { lat: number; lon: number }) {
-  const r = Math.PI / 180;
-  const h = Math.sin(((b.lat - a.lat) * r) / 2) ** 2 + Math.cos(a.lat * r) * Math.cos(b.lat * r) * Math.sin(((b.lon - a.lon) * r) / 2) ** 2;
-  return 2 * 6_371_000 * Math.asin(Math.sqrt(h));
+/** Raccourci de simulation : la même chose que `wc cafe statut`, avec la ligne à lancer après le oui. */
+export async function statusPlan(db: Db, cafe: string, statut: CafeStatus, target: string) {
+  const out = await simulate(db, cafeStatut, { cafe, statut }, target);
+  return out.code ? { ...out, confirmer: `npx tsx scripts/wc.ts confirmer ${out.code} cafe statut --cafe ${cafe} --statut ${statut} --env ${target}` } : out;
 }
 
-/** Doublon probable : même nom normalisé, même ville, à moins de 50 m. */
-export async function findDuplicates(db: Db, cafe: Cafe): Promise<Cafe[]> {
-  const others = await db.select().from(cafes).where(and(eq(cafes.cityId, cafe.cityId), ne(cafes.id, cafe.id)));
-  return others.filter((o) => normalizeName(o.name) === normalizeName(cafe.name) && meters(o, cafe) < 50);
-}
+// ── Ce que Quentin voit avant de confirmer : l'état actuel. S'il change, le code ne vaut plus. ──
 
+const found = <T>(row: T | undefined, what: string): T => { if (!row) throw new OpsError(`Introuvable : ${what}`); return row; };
+/** Une enseigne et toutes ses adresses : son nom vaut pour chacune. */
+async function groupState(db: Db, id: string) {
+  const g = await db.select({ nom: cafeGroups.name }).from(cafeGroups).where(eq(cafeGroups.id, id)).get();
+  const adresses = await db.select({ slug: cafes.slug }).from(cafeGroupMembers).innerJoin(cafes, eq(cafes.id, cafeGroupMembers.cafeId)).where(eq(cafeGroupMembers.groupId, id)).orderBy(cafes.slug);
+  return g ? { id, nom: g.nom, adresses: adresses.map((a) => a.slug) } : null;
+}
+export const cafeStates = (db: Db, refs: string[]) => Promise.all(refs.map(async (ref) => {
+  const c = await resolveCafe(db, ref);
+  const [tenu, groupe, lien, offres] = await Promise.all([
+    isClaimed(db, c.id), db.select({ id: cafeGroupMembers.groupId }).from(cafeGroupMembers).where(eq(cafeGroupMembers.cafeId, c.id)).get(),
+    db.select({ id: placeLinks.placeId, statut: placeLinks.matchStatus, verifieLe: placeLinks.checkedAt }).from(placeLinks).where(eq(placeLinks.cafeId, c.id)).get(), db.select({ id: offers.id, titre: offers.title, statut: offers.status }).from(offers).where(eq(offers.cafeId, c.id)).orderBy(offers.id),
+  ]);
+  return {
+    cafe: c.name, slug: c.slug, statut: c.status, quartier: c.quartier, tenuParSonGerant: tenu, institution: c.institutionReason, institutionLe: c.institutionAt, chouchouRetireLe: c.popularSuppressedAt,
+    enseigne: groupe ? await groupState(db, groupe.id) : null, lienGoogle: lien ?? null, offres,
+  };
+}));
+/** Les adresses visées, et l'enseigne d'arrivée telle qu'elle est : la commande peut la renommer pour toutes ses adresses. */
+export async function groupStates(db: Db, refs: string[], group?: string) {
+  const cafesVus = await cafeStates(db, refs);
+  return { cafes: cafesVus, enseigneVisee: group && refs.length ? await groupState(db, `${(await resolveCafe(db, refs[0])).cityId}:${group}`) : null };
+}
+export async function offerState(db: Db, id: string) {
+  const o = found((await listOffers(db)).find((x) => x.id === id), `offre ${id}`);
+  return { ...o, tenuParSonGerant: await isClaimed(db, o.cafeId) };
+}
+/** Ni nom ni e-mail : seulement de quoi reconnaître la portée du geste. `gere` : les fiches qui perdraient leur gérant avec ce compte. */
+export async function memberState(db: Db, ref: string) {
+  const u = found(await db.select({ id: user.id, role: user.role }).from(user).where(or(eq(user.id, ref), eq(user.email, ref.trim().toLowerCase()))).get(), 'ce compte');
+  return { membre: u.id, role: u.role, avis: await db.$count(reviews, eq(reviews.userId, u.id)), visites: await db.$count(visits, eq(visits.userId, u.id)), gere: (await managedCafes(db, u.id)).map((c) => c.slug).sort() };
+}
+export async function mediaState(db: Db, id: string) {
+  const { cafeId, ...m } = found(await db.select({ cafeId: cafeMedia.cafeId, cafe: cafes.slug, photo: cafeMedia.r2Key, description: cafeMedia.altFr, credit: cafeMedia.author, position: cafeMedia.position, statut: cafeMedia.status }).from(cafeMedia).innerJoin(cafes, eq(cafes.id, cafeMedia.cafeId)).where(eq(cafeMedia.id, id)).get(), `photo ${id}`);
+  return { ...m, tenuParSonGerant: await isClaimed(db, cafeId) };
+}
+export async function claimState(db: Db, id: string) {
+  const { cafeId, ...c } = found(await db.select({ cafeId: businessClaims.cafeId, cafe: cafes.slug, site: cafes.website, membre: businessClaims.userId, role: businessClaims.role, preuve: businessClaims.proofType, statut: businessClaims.status, raison: businessClaims.reason, decideeLe: businessClaims.decidedAt }).from(businessClaims).innerJoin(cafes, eq(cafes.id, businessClaims.cafeId)).where(eq(businessClaims.id, id)).get(), `revendication ${id}`);
+  return { ...c, tenuParSonGerant: await isClaimed(db, cafeId), accesDeCeMembre: await isActiveManager(db, c.membre, cafeId) };
+}
+/** `maintenant` est relu sur la fiche : `alaDemande` date du jour où le gérant a écrit, la fiche a pu changer depuis. */
+export async function editState(db: Db, id: string) {
+  const e = found(await db.select().from(editRequests).where(eq(editRequests.id, id)).get(), `demande ${id}`), c = await resolveCafe(db, e.cafeId);
+  const maintenant = e.field === 'name' || e.field === 'address' ? c[e.field]
+    : e.field === 'photo' ? await db.select({ photo: cafeMedia.r2Key, position: cafeMedia.position }).from(cafeMedia).where(and(eq(cafeMedia.cafeId, c.id), eq(cafeMedia.status, 'active'))).orderBy(cafeMedia.position, cafeMedia.id) : null;
+  return { cafe: c.slug, champ: e.field, maintenant, alaDemande: e.oldValue, propose: e.newValue, statut: e.status, tenuParSonGerant: await isClaimed(db, c.id) };
+}
+export const reviewState = async (db: Db, id: string) => found(await db.select({ cafe: cafes.slug, avis: reviews.body, statut: reviews.status }).from(reviews).innerJoin(cafes, eq(cafes.id, reviews.cafeId)).where(eq(reviews.id, id)).get(), `avis ${id}`);
+
+/** Pour préparer une base d'essai : pas de confirmation. Aucune commande ne s'en sert. */
 export async function setCafeStatus(db: Db, ref: string, status: CafeStatus): Promise<Cafe> {
-  if (!CAFE_STATUS.includes(status)) throw new OpsError(`Statut invalide : ${status} (${CAFE_STATUS.join(', ')})`);
-  const cafe = await resolveCafe(db, ref);
-  const { guidePublishedAt, writes } = statusWrites(db, cafe, status);
-  await db.batch([...writes]);
-  await logAudit(db, OPS_ACTOR, 'cafe.set_status', 'cafe', cafe.id, { from: cafe.status, to: status });
-  return { ...cafe, status, guidePublishedAt };
+  await execute(db, cafeStatut, { cafe: ref, statut: status }, { channel: 'mac', confirmed: true });
+  return resolveCafe(db, ref);
 }
 
 /** Quartier d'un ou plusieurs cafés, tout ou rien. Rejouable : un café déjà au bon endroit n'est ni réécrit ni journalisé. Retour arrière : la même commande avec le `from` du journal. */
@@ -75,10 +121,13 @@ export async function suppressPopular(db: Db, ref: string, suppress: boolean, re
 }
 
 export async function publishCafe(db: Db, ref: string, { force = false } = {}): Promise<Cafe> {
+  return setCafeStatus(db, (await publishable(db, ref, force)).id, 'published');
+}
+export async function publishable(db: Db, ref: string, force: boolean): Promise<Cafe> {
   const cafe = await resolveCafe(db, ref);
   const dups = await findDuplicates(db, cafe);
   if (dups.length && !force) throw new OpsError(`Doublon probable : ${dups.map((d) => `${d.slug} (${d.id})`).join(', ')}. Relancer avec --force si c'est voulu.`);
-  return setCafeStatus(db, cafe.id, 'published');
+  return cafe;
 }
 
 /** Candidats Google pour un café. N'écrit rien (hors compteur api_usage du provider). */
@@ -169,7 +218,7 @@ export async function updateOffer(db: Db, id: string, change: { title?: string; 
 /** Toutes les offres (ou d'un statut), avec le nombre d'échanges et de codes utilisés. */
 export function listOffers(db: Db, status?: string) {
   return db.select({
-    id: offers.id, cafeId: offers.cafeId, cafe: cafes.name, title: offers.title, cost: offers.cost, stock: offers.stock,
+    id: offers.id, cafeId: offers.cafeId, cafe: cafes.name, title: offers.title, description: offers.description, cost: offers.cost, stock: offers.stock,
     startsAt: offers.startsAt, endsAt: offers.endsAt, status: offers.status,
     redeemed: sql<number>`(SELECT COUNT(*) FROM redemptions r WHERE r.offer_id = ${offers.id})`,
     used: sql<number>`(SELECT COUNT(*) FROM redemptions r WHERE r.offer_id = ${offers.id} AND r.used_at IS NOT NULL)`,
@@ -186,8 +235,10 @@ export async function setCafeGroup(db: Db, refs: string[], group: { slug: string
   const list = await Promise.all(refs.map((r) => resolveCafe(db, r)));
   const ids = [...new Set(list.map((c) => c.id))];
   if (!group) {
+    const left = (await db.selectDistinct({ id: cafeGroupMembers.groupId }).from(cafeGroupMembers).where(inArray(cafeGroupMembers.cafeId, ids))).map((g) => g.id);
     await db.delete(cafeGroupMembers).where(inArray(cafeGroupMembers.cafeId, ids));
-    await db.delete(cafeGroups).where(sql`${cafeGroups.id} NOT IN (SELECT ${cafeGroupMembers.groupId} FROM ${cafeGroupMembers})`);
+    // Seulement les enseignes quittées ici : une autre, vide, n'a pas été montrée à Quentin.
+    await db.delete(cafeGroups).where(and(inArray(cafeGroups.id, left), sql`${cafeGroups.id} NOT IN (SELECT ${cafeGroupMembers.groupId} FROM ${cafeGroupMembers})`));
     for (const id of ids) await logAudit(db, OPS_ACTOR, 'cafe.group_clear', 'cafe', id, {});
     return { cleared: ids };
   }
