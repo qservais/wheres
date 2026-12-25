@@ -267,8 +267,9 @@ export async function acceptContribution(db: Db, bucket: R2Bucket, id: string, o
     case 'photo': {
       if (p.use !== 'gallery') { alerts.push('Justificatif privé : rien ne sera publié. Il compte comme une proposition validée, pas comme une photo publiée.'); break; }
       // Validation annulée puis reprise : la photo déjà publiée revient, à sa place, si son fichier est toujours là.
-      const old = c.mediaId ? await db.select().from(cafeMedia).where(and(eq(cafeMedia.id, c.mediaId), eq(cafeMedia.status, 'removed'))).get() : null;
-      if (old && await bucket.head(old.r2Key)) { back = old.id; writes.push(db.update(cafeMedia).set({ status: 'active', author: p.credit!, altFr: `${cafe.name}, photo d’un membre` }).where(eq(cafeMedia.id, old.id))); break; }
+      const old = c.mediaId ? await db.select().from(cafeMedia).where(eq(cafeMedia.id, c.mediaId)).get() : null;
+      if (old?.erased) throw new OpsError('Cette photo a été effacée pour de bon : elle ne peut plus être publiée.');
+      if (old?.status === 'removed' && await bucket.head(old.r2Key)) { back = old.id; writes.push(db.update(cafeMedia).set({ status: 'active', author: p.credit!, altFr: `${cafe.name}, photo d’un membre` }).where(eq(cafeMedia.id, old.id))); break; }
       const obj = c.photoKey ? await bucket.get(c.photoKey) : null;
       if (!obj) throw new OpsError('Photo absente du stockage.');
       // Une clé par essai : de deux clics simultanés, le perdant n'efface que son propre fichier.

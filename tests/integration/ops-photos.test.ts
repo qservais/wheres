@@ -4,6 +4,7 @@ import { eq } from 'drizzle-orm';
 import { beforeEach, describe, expect, it } from 'vitest';
 import type { Db } from '../../src/db/client';
 import * as s from '../../src/db/schema';
+import { acceptContribution } from '../../src/domain/contribution-review';
 import { deletePhoto, originalKey } from '../../src/domain/cafe-ops';
 import { focus, getCafe, ogKey, photoUrl } from '../../src/domain/cafes';
 import { annuler, execute, simulate, type Args } from '../../src/domain/ops/engine';
@@ -106,6 +107,30 @@ describe('photos d’une fiche', () => {
     expect(JSON.stringify(await logs())).not.toContain('Ana Secret');
     await expect(undo(historique!)).rejects.toThrow(/proposition/);
     await expect(go('photo retablir', { photo: 'm1' })).rejects.toThrow(/proposition/);
+  });
+
+  it('une photo de membre effacée ne repasse pas par sa proposition', async () => {
+    await seedUser(db, 'u1');
+    await db.insert(s.cafeMedia).values({ id: 'm1', cafeId: 'k1', r2Key: 'cafes/k1/e.webp', sourceUrl: 'https://wheres.coffee/', author: 'Ana', platform: 'membre', retrievedAt: new Date(0), status: 'removed', erased: true });
+    await db.insert(s.contributions).values({ id: 'c1', userId: 'u1', cafeId: 'k1', kind: 'photo', status: 'pending', payload: { kind: 'photo', use: 'gallery', credit: 'Ana' }, photoKey: 'contributions/u1/p', mediaId: 'm1', clientKey: 'x', createdAt: new Date() } as never);
+    await env.MEDIA.put('contributions/u1/p', 'img'); await env.MEDIA.put('cafes/k1/e.webp', 'img');
+    await expect(acceptContribution(db, env.MEDIA, 'c1', { source: 'vue sur place' }, true)).rejects.toThrow(/effacée pour de bon/);
+    expect(await shown()).toHaveLength(0);
+  });
+
+  it('le nom donné par un gérant n’entre pas dans l’historique', async () => {
+    await db.insert(s.cafeMedia).values({ id: 'm2', cafeId: 'k1', r2Key: 'cafes/k1/o.webp', sourceUrl: 'https://wheres.coffee/', author: 'Jo Gérant', platform: 'owner', retrievedAt: new Date(0) });
+    await expect(simulate(db, op('photo credit'), { photo: 'm2', credit: 'Le café' })).rejects.toThrow(/gérant/);
+  });
+
+  it('rétablir une ancienne couverture ne déloge pas la nouvelle ; annuler un ajout refuse d’effacer un cadrage', async () => {
+    const first = await go('photo ajouter', ADD), a = String(first.apres[0].key.id);
+    await go('photo masquer', { photo: a });
+    const c = await add('c', { couverture: 'oui' });
+    await go('photo retablir', { photo: a });
+    expect((await shown())[0].key).toBe((await row(c))!.r2Key);
+    await go('photo cadrer', { photo: a, x: '0.5', y: '0.1' });
+    await expect(undo(first.historique!)).rejects.toThrow(/a changé|plus récente/);
   });
 
   it('crédit : seulement ce qui est donné, annulable', async () => {

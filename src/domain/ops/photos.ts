@@ -44,13 +44,14 @@ const ajouter: Operation = {
     // Nommée d'après son contenu : relancer retrouve la même photo au lieu d'en ajouter une seconde.
     const short = args.empreinte!.slice(0, 24), id = `${cafe.id}-${short}`, there = await db.select().from(cafeMedia).where(eq(cafeMedia.id, id)).get();
     if (there && there.status !== 'active') throw new OpsError(there.erased ? 'Cette photo a été effacée pour de bon de cette fiche.' : `Cette photo est déjà là, masquée : photo retablir --photo ${id}`);
-    const live = await photosOf(db, cafe.id), first = args.couverture === 'oui';
-    const position = !live.length ? 0 : first ? live[0].position - 1 : live[live.length - 1].position + 1;
+    // Photos masquées comprises : rétablie, l'une d'elles ne doit pas prendre la place de celle-ci.
+    const places = (await db.select({ p: cafeMedia.position }).from(cafeMedia).where(eq(cafeMedia.cafeId, cafe.id))).map((m) => m.p), first = args.couverture === 'oui';
+    const position = !places.length ? 0 : first ? Math.min(...places) - 1 : Math.max(...places) + 1;
     return {
       action: 'photo.add', entity: 'cafe', entityId: cafe.id, title: `${cafe.name} : ajouter une photo${first ? ' en couverture' : ''}`,
       // Au jour près : la simulation et l'exécution donnent la même ligne.
       patches: there ? [] : [{ table: 'cafe_media', key: { id }, before: null, after: {
-        cafe_id: cafe.id, r2_key: `cafes/${cafe.id}/${short}.webp`, source_url: source, author: credit, platform: RIGHTS[droits](source), retrieved_at: Math.floor(+now / 86_400_000) * 86_400_000, alt_fr: alt, status: 'active', position, rights: droits, erased: 0,
+        cafe_id: cafe.id, r2_key: `cafes/${cafe.id}/${short}.webp`, source_url: source, author: credit, platform: RIGHTS[droits](source), retrieved_at: Math.floor(+now / 86_400_000) * 86_400_000, alt_fr: alt, status: 'active', position, rights: droits, erased: 0, focal_x: null, focal_y: null,
       } }], ...await context(db, cafe),
     };
   },
@@ -83,6 +84,7 @@ const credit: Operation = {
     const { m, cafe } = await photo(db, args.photo);
     // Son nom ne doit pas entrer dans l'historique, qui survit à son compte.
     if (m.platform === 'membre') throw new OpsError('Photo d’un membre : son crédit suit sa proposition.');
+    if (m.platform === 'owner' && args.credit !== undefined) throw new OpsError('Crédit écrit par le gérant : c’est à lui de le changer.');
     const source = args.source === undefined ? m.sourceUrl : url(args.source), droits = args.droits === undefined ? null : rights(args);
     const after: Row = {
       ...(args.credit === undefined ? {} : { author: words(args.credit, 'credit', 120) }), ...(args.source === undefined ? {} : { source_url: source }),
@@ -119,7 +121,7 @@ const effacer: Operation = {
     const { m, cafe } = await photo(db, args.photo), c = await context(db, cafe);
     return {
       action: 'photo.erase', entity: 'cafe', entityId: cafe.id, title: `${cafe.name} : effacer une photo pour de bon`, patches: [set(m, { status: m.status, erased: m.erased ? 1 : 0 }, { status: 'removed', erased: 1 })],
-      effects: ['Irréversible : l’original, la version publique, ses tailles et ses images de partage partent. Aucune annulation possible.'], ...c,
+      effects: ['Irréversible : l’original, la version publique, ses tailles et ses images de partage partent. Aucune annulation possible. Le cache peut encore la montrer jusqu’à 24 h.'], ...c,
     };
   },
 };

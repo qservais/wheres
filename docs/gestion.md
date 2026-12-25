@@ -53,9 +53,10 @@ npx tsx scripts/wc.ts confirmer <code> set-quartier --cafes <slug> --quartier "<
 ## Les photos
 
 - `--fichier` accepte JPEG, PNG, WebP et HEIC (iPhone). La position GPS est effacée. L'original est gardé dans le stockage, jamais servi ; le site reçoit une version WebP et ses tailles. `--empreinte` se calcule toute seule.
-- Le même fichier ajouté deux fois au même café ne crée pas de doublon. Une coupure se rattrape en relançant la commande.
+- Le même fichier ajouté deux fois au même café ne crée pas de doublon. Une coupure se rattrape en relançant la commande, qui renvoie aussi un fichier manquant.
 - Droits inconnus : pas de publication. `--source` est requis, sauf pour une photo de Quentin.
 - `photo masquer` se défait, `photo effacer` jamais : tous les fichiers partent. Après une coupure, relancer `photo effacer` finit le ménage.
+- `annuler` un ajout retire la photo mais laisse ses fichiers, jamais servis, pour pouvoir la remettre. Pour tout supprimer : `photo effacer`, sans annuler l'ajout avant.
 - La photo d'un membre garde son crédit et ne revient que par sa proposition.
 
 ## Mise en ligne d'une migration

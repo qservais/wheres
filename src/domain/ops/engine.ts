@@ -153,7 +153,7 @@ export const cell = (table: string, key: Row, col: string) => [`${table} ${stabl
 /** Une photo masquée peut-elle revenir ? Non si ses fichiers sont effacés, ni si la proposition du membre n'est plus validée : elle se reprend alors depuis la proposition. */
 export async function canReturn(db: Db, mediaId: string) {
   const m = await db.select({ erased: cafeMedia.erased, platform: cafeMedia.platform, state: contributions.status }).from(cafeMedia).leftJoin(contributions, eq(contributions.mediaId, cafeMedia.id)).where(eq(cafeMedia.id, mediaId)).get();
-  if (m?.erased) throw new OpsError('Cette photo est effacée pour de bon : importe-la de nouveau.');
+  if (m?.erased) throw new OpsError('Cette photo est effacée pour de bon : elle ne peut plus revenir.');
   if (m?.platform === 'membre' && m.state !== 'accepted') throw new OpsError('Photo d’un membre dont la proposition n’est plus validée : elle ne revient que par sa proposition.');
 }
 

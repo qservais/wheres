@@ -41,7 +41,7 @@ Avant un chantier : `node scripts/sync.mjs`, puis lire l'issue, `docs/DECISIONS.
 1. **Prendre l'issue** : `status:in-progress` et un commentaire d'une ligne avec la branche. Une issue déjà prise ne se reprend pas sans accord ou sans une semaine de silence.
 2. **Une branche et un worktree par chantier**, partis de `origin/main`. Une seule branche à la fois ajoute une migration.
 3. **PR liée** (`Closes #12`), avec tests, points non vérifiés et retour arrière.
-4. **Revue** : on applique les remarques justes et on répond à celles qu'on conteste, avec un test ou une mesure. Après deux allers-retours sans accord, la règle du projet la plus proche tranche. Quentin n'est sollicité que pour un vrai choix de produit.
+4. **Revue** : un agent indépendant de l'auteur relit chaque changement significatif avant la fusion ; ChatGPT relit s'il le souhaite, sans qu'on l'attende. Les points non bloquants deviennent des issues. On applique les remarques justes et on répond à celles qu'on conteste, avec un test ou une mesure. Après deux allers-retours sans accord, la règle du projet la plus proche tranche. Quentin n'est sollicité que pour un vrai choix de produit.
 5. **Après fusion** : déployer, vérifier en ligne, passer en `status:deployed`, dire ce qui est en ligne.
 
 Ne jamais écraser, forcer ou supprimer le travail d'une autre session. Si `main` a bougé, on se recale et on refait les tests. Une demande faite en direct par Quentin se traite normalement ; si le changement est significatif, sa PR ou une issue en garde la trace.
@@ -49,7 +49,7 @@ Ne jamais écraser, forcer ou supprimer le travail d'une autre session. Si `main
 **Statuts** : `proposal` (idée), `approved` (Quentin a dit oui, seulement quand son accord est requis), `in-progress`, `review` (PR ouverte), `blocked` (raison en commentaire), `deployed` (vérifié en ligne). Une issue fiable qui entre dans l'autonomie peut passer directement à `in-progress`.
 **Priorités** : `p0` site ou données en danger, `p1` gêne beaucoup de monde, `p2` utile, `p3` plus tard.
 
-Pas de boucle : un agent ne crée pas d'issue pour répondre à une issue, ne relance pas un sujet clos sans fait nouveau, et n'invente pas de travail.
+Pas de boucle : un agent ne crée pas d'issue pour répondre à une issue, ne relance pas un sujet clos sans fait nouveau, et n'invente pas de travail. Reporter dans une issue un point non bloquant trouvé en relisant n'est pas une boucle.
 
 ## Contrôle qualité
 
