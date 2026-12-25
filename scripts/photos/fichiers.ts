@@ -1,9 +1,9 @@
 // Les fichiers d'une opération photo, autour de l'écriture en base (src/domain/ops/photos.ts). Avant : un fichier sans ligne en base n'est jamais servi,
 // donc une coupure ne montre rien et relancer reprend. Après, pour un effacement : la ligne dit déjà que la photo ne peut plus revenir.
-import { eq } from 'drizzle-orm';
+import { and, eq, isNotNull } from 'drizzle-orm';
 import type { Db } from '../../src/db/client';
-import { cafeMedia, cafes, cities } from '../../src/db/schema';
-import { deletePhoto, OpsError, originalKey } from '../../src/domain/cafe-ops';
+import { cafeMedia, cafes, cities, contributions } from '../../src/db/schema';
+import { deletePhoto, OpsError, originalKey, resolveCafe } from '../../src/domain/cafe-ops';
 import type { Args, Outcome } from '../../src/domain/ops/engine';
 import { fabriquer } from './variantes';
 import { preparer } from './preparer';
@@ -22,26 +22,35 @@ export async function lire(name: string, args: Args) {
 }
 
 export async function avant(db: Db, bucket: Bucket, name: string, args: Args, out: Outcome, file: Awaited<ReturnType<typeof lire>>) {
-  if (out.inchange) return;
   if (name === 'photo ajouter') {
-    const row = out.apres[0].row!, key = String(row.r2_key), cafe = (await db.select({ name: cafes.name, quartier: cafes.quartier, city: cities.nameFr }).from(cafes).innerJoin(cities, eq(cities.id, cafes.cityId)).where(eq(cafes.id, String(row.cafe_id))).get())!;
-    await bucket.put(originalKey(key), file!.original, { httpMetadata: { contentType: file!.type } });
-    await bucket.put(key, file!.publique, { httpMetadata: { contentType: 'image/webp' } });
-    await complet(fabriquer(bucket, [{ key, ...cafe }]));
-  } else if (name === 'photo cadrer') {
+    const cafe = await resolveCafe(db, args.cafe!), key = `cafes/${cafe.id}/${args.empreinte!.slice(0, 24)}.webp`, city = (await db.select({ name: cities.nameFr }).from(cities).where(eq(cities.id, cafe.cityId)).get())!.name;
+    // Déjà en base : ne renvoie que ce qui manque.
+    if (!out.inchange || !await bucket.head(originalKey(key))) await bucket.put(originalKey(key), file!.original, { httpMetadata: { contentType: file!.type } });
+    if (!out.inchange || !await bucket.head(key)) await bucket.put(key, file!.publique, { httpMetadata: { contentType: 'image/webp' } });
+    const now = await db.select({ x: cafeMedia.focalX, y: cafeMedia.focalY }).from(cafeMedia).where(eq(cafeMedia.r2Key, key)).get();
+    await complet(fabriquer(bucket, [{ key, name: cafe.name, quartier: cafe.quartier, city, ...(now?.x == null || now.y == null ? {} : { focal: { x: now.x, y: now.y } }) }]));
+    return;
+  }
+  if (out.inchange) return;
+  // Rétablir ou annuler : une photo ne redevient visible que si son fichier est là.
+  for (const p of out.apres) if (p.table === 'cafe_media' && p.row?.status === 'active') {
+    const key = p.row.r2_key ?? (await cle(db, String(p.key.id)))?.key;
+    if (!key || !await bucket.head(String(key))) throw new OpsError('Ses fichiers ne sont plus dans le stockage : importe-la de nouveau.');
+  }
+  if (name === 'photo cadrer') {
     const m = (await cle(db, args.photo!))!, { focal_x: x, focal_y: y } = { ...out.avant[0].row, ...out.apres[0].row } as { focal_x?: number; focal_y?: number };
     const now = await db.select({ x: cafeMedia.focalX, y: cafeMedia.focalY }).from(cafeMedia).where(eq(cafeMedia.id, args.photo!)).get();
     await complet(fabriquer(bucket, [{ ...m, focal: { x: x ?? now!.x!, y: y ?? now!.y! } }], { partage: true }));
-  } else if (name === 'photo retablir' && !(await bucket.head((await cle(db, args.photo!))!.key))) throw new OpsError('Ses fichiers ne sont plus dans le stockage : importe-la de nouveau.');
+  }
 }
 async function complet(done: ReturnType<typeof fabriquer>) { if ((await done).missing) throw new OpsError('Fichier absent du stockage. Rien n’a été écrit.'); }
 
 export async function apres(db: Db, bucket: Bucket, name: string, args: Args) {
   if (name !== 'photo effacer') return;
   await deletePhoto(bucket, (await cle(db, args.photo!))!.key);
-}
-
-/** L'écriture a échoué après l'envoi : ne laisse pas d'original sans photo. */
-export async function rate(db: Db, bucket: Bucket, name: string, out: Outcome) {
-  if (name === 'photo ajouter' && !out.inchange && !(await cle(db, String(out.apres[0].key.id)))) await deletePhoto(bucket, String(out.apres[0].row!.r2_key));
+  // La photo d'un membre a aussi sa copie privée, jointe à sa proposition.
+  for (const c of await db.select({ id: contributions.id, key: contributions.photoKey }).from(contributions).where(and(eq(contributions.mediaId, args.photo!), isNotNull(contributions.photoKey)))) {
+    await bucket.delete(c.key!);
+    await db.update(contributions).set({ photoKey: null }).where(eq(contributions.id, c.id));
+  }
 }

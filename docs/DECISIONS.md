@@ -4,6 +4,8 @@ Les plus récentes d'abord. Une ligne par décision importante. Une décision re
 
 | Date | Décision | Pourquoi | Portée |
 |---|---|---|---|
+| 25/12/2026 | Autonomie maximale : pas de revue ChatGPT systématique, revues par des agents indépendants, lots enchaînés, points non bloquants en issues, validations regroupées | Quentin ne sert plus d'intermédiaire | tout |
+| 25/12/2026 | Aucun build TestFlight sans sa demande | ne pas envoyer pour tester | app |
 | 24/12/2026 | **`main` protégée** : PR et tests obligatoires, sans deuxième personne. TestFlight par GitHub après son accord. Secrets Apple gardés jusqu'à un essai réussi | sécurité sans dépendre du Mac ; détail dans `docs/protections.md` | GitHub |
 | 24/12/2026 | **Autonomie maximale** de Claude et ChatGPT pour le courant, le réversible et le gratuit. Liste des sujets qui demandent son accord : `AGENTS.md` | ne plus servir d'intermédiaire | tout le projet |
 | 24/12/2026 | **GitHub est la source commune** de coordination. ChatGPT propose, audite et dessine ; Claude développe et publie | éviter doublons et contradictions | tout le projet |

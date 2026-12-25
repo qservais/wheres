@@ -35,15 +35,13 @@ async function engine() {
     const extra = Object.keys(given).filter((n) => !op.options.includes(n));
     if (extra.length) throw new OpsError(`Option sans effet ici : --${extra.join(', --')}\n${op.usage}`);
     // Chargé seulement pour une photo : le traitement d'image et le navigateur sont lourds.
-    const files = name.startsWith('photo ') ? await import('./photos/fichiers') : null, file = files ? await files.lire(name, given) : null, target = args.env as string;
+    const files = name.startsWith('photo ') || name === 'annuler' ? await import('./photos/fichiers') : null, file = files ? await files.lire(name, given) : null, target = args.env as string;
     const seen = await simulate(db, op, given, target), extraOut = file ? { fichier: file.note } : {};
     if (!confirm && !args.apply) return { ...seen, ...extraOut, ...(seen.code ? { confirmer: confirmLine(seen.code, process.argv.slice(2)) } : {}) };
     if (!confirm && seen.sensible && !seen.inchange) throw new OpsError('Opération sensible : lance d’abord la simulation, montre-la, puis confirme avec son code.');
-    let done;
-    try {
-      await files?.avant(db, env.MEDIA, name, given, seen, file);
-      done = await execute(db, op, given, { channel: 'mac', code, target });
-    } catch (e) { await files?.rate(db, env.MEDIA, name, seen); throw e; }
+    // Un envoi suivi d'un échec laisse des fichiers sans ligne en base : jamais servis, et relancer les reprend.
+    await files?.avant(db, env.MEDIA, name, given, seen, file);
+    const done = await execute(db, op, given, { channel: 'mac', code, target });
     await files?.apres(db, env.MEDIA, name, given);
     return { ...done, ...extraOut };
   });
