@@ -6,7 +6,7 @@ Relevé le 25/12/2026. Ce fichier donne l'essentiel ; l'état à la minute vient
 
 | Canal | État |
 |---|---|
-| Web | en ligne sur wheres.coffee, déployé jusqu'à la PR 93. `main` contient les migrations 0020 et 0021 : ne pas déployer avant de les appliquer, avec l'accord de Quentin |
+| Web | en ligne sur wheres.coffee, à jour avec `main` (`node scripts/sync.mjs` dit ce qui reste à déployer). Migrations appliquées jusqu'à 0021 |
 | iPhone | 1.0.0, build 36 chez les testeurs (TestFlight). Fiche App Store en préparation, **pas soumise** |
 | Android | compile et passe les tests automatiques. Pas publié : pas encore de compte Google Play |
 
@@ -14,7 +14,7 @@ Relevé le 25/12/2026. Ce fichier donne l'essentiel ; l'état à la minute vient
 
 | Chantier | Référence | État |
 |---|---|---|
-| Gestion du guide en discutant | `docs/gestion.md` | lot 0 (socle) fusionné ; lot 1 : photos et fiches écrites. Mise en production en attente de l'accord sur les migrations |
+| Gestion du guide en discutant | `docs/gestion.md` | lots 0 à 4 en service : fiches, photos, nouveaux cafés, offres, contrôle qualité, stickers et notifications. Reste : les limites des quartiers, à montrer sur une carte |
 | Collaboration ChatGPT, Claude, Quentin | ce document | mise en place |
 | King du comptoir | PR 85 | prêt, éteint, attend la validation des règles. En conflit avec `main` |
 | Une seule échelle de texte | PR 89 | prêt, attend l'avis sur les captures |

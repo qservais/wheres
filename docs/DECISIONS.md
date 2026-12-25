@@ -15,6 +15,8 @@ Les plus récentes d'abord. Une ligne par décision importante. Une décision re
 | 24/12/2026 | Gestion en discutant : conception validée, développée par lots. Confirmation obligatoire pour publier un café ou modifier une fiche tenue par son gérant | gérer sans back-office complet ni perte | `docs/gestion.md` |
 | 24/12/2026 | Horaires anciens après 90 jours, informations manquantes d'abord. Rapport le lundi à 9 h, heure belge | priorités de la semaine | lot 3 |
 | 24/12/2026 | L'historique ne garde plus les textes des membres | vie privée | lot 0 |
+| 25/12/2026 | Jours fériés : vérification automatique à J-7 et J-1. Seuls les horaires annoncés officiellement par les cafés sont enregistrés, avec leur source ; les autres restent « à confirmer ». Une fiche tenue par son gérant attend l'accord de Quentin | ne tromper personne | `cafe date` |
+| 25/12/2026 | Lot 4 (stickers, quêtes, notifications) sans nouvelle table. Les limites des quartiers viendront à part, montrées sur une carte d'abord | pas de migration | `docs/gestion.md` |
 | 25/12/2026 | Surveillance automatique des issues toutes les 15 minutes (quatre fois par jour le 24/12) quand le Mac est disponible, une issue fiable et autorisée au plus par passage | collaboration autonome | `AGENTS.md` |
 | 24/12/2026 | « King du comptoir » ; la récompense est une couronne, la rubrique s'appelle « Mes couronnes ». Acquis et identifiants inchangés. Pas de lancement sans validation de la mécanique complète | valider avant d'activer | PR 85, non publiée |
 | 24/12/2026 | Une proposition de membre n'est publiée que sur sa décision | maîtrise éditoriale | Éclaireurs |

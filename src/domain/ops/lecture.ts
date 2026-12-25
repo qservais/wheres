@@ -11,6 +11,7 @@ import { auditPriorites, auditVoir } from './controle';
 import type { Args } from './engine';
 import { HOURS_OLD_DAYS } from './limits';
 import { offres } from './offres';
+import { notificationVoir, queteVoir, stickerVoir, villeVoir } from './progression';
 
 const DAYS = ['lun', 'mar', 'mer', 'jeu', 'ven', 'sam', 'dim'];
 
@@ -55,4 +56,8 @@ export const LECTURES = [
   { name: 'cafe voir', usage: 'cafe voir --cafe <slug>', options: ['cafe'], read: voir },
   { name: 'audit priorites', usage: 'audit priorites', options: [], read: auditPriorites },
   { name: 'audit voir', usage: 'audit voir [--type <type>]', options: ['type'], read: auditVoir },
+  { name: 'sticker voir', usage: 'sticker voir [--sticker <id>] [--membre <identifiant ou e-mail>]', options: ['sticker', 'membre'], read: stickerVoir },
+  { name: 'ville voir', usage: 'ville voir --ville <slug>', options: ['ville'], read: villeVoir },
+  { name: 'quete voir', usage: 'quete voir [--membre <identifiant ou e-mail>]', options: ['membre'], read: queteVoir },
+  { name: 'notification voir', usage: 'notification voir --cafe <slug>', options: ['cafe'], read: notificationVoir },
 ] as const;
