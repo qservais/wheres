@@ -84,7 +84,7 @@ describe('moteur d’opérations', () => {
     await setCafe('k2', { status: 'draft', guidePublishedAt: null });
     await db.delete(s.collectionItems).where(eq(s.collectionItems.cafeId, 'k2'));
     const p = { cafe: 'cafe-2', statut: 'published' };
-    expect((await simulate(db, cafeStatut, p)).avertissements).toEqual(['Aucune photo.', 'Aucun horaire.']);
+    expect((await simulate(db, cafeStatut, p)).avertissements).toEqual(['Aucune photo.', 'Aucun horaire.', 'Aucun texte.', 'Aucun quartier.']);
     const pub = await execute(db, cafeStatut, p, { ...mac, confirmed: true });
     await undo(pub.historique!);
     expect([(await cafe('k2'))!.status, typeof (await cafe('k2'))!.guide_published_at, await inside()]).toEqual(['draft', 'number', ['k1', 'k3']]);
@@ -217,7 +217,7 @@ describe('moteur d’opérations', () => {
   });
 
   it('valeurs refusées : champ inconnu, lien, texte vide, statut, café', async () => {
-    for (const a of [{ champ: 'constructor' }, { champ: 'nom' }, { valeur: 'http://x.example' }, { valeur: undefined }, { champ: 'texte', valeur: '' }, { cafe: 'absent' }]) await expect(simulate(db, cafeChamp, { ...SITE, ...a })).rejects.toThrow();
+    for (const a of [{ champ: 'constructor' }, { champ: 'couleur' }, { valeur: 'http://x.example' }, { valeur: undefined }, { champ: 'texte', valeur: '' }, { cafe: 'absent' }]) await expect(simulate(db, cafeChamp, { ...SITE, ...a })).rejects.toThrow();
     await expect(simulate(db, cafeStatut, { ...CLOSE, statut: 'open' })).rejects.toThrow(/invalide/);
   });
 

@@ -32,7 +32,9 @@ export function statusWrites(db: Db, cafe: Pick<Cafe, 'id' | 'cityId' | 'guidePu
   return { guidePublishedAt, writes: [db.update(cafes).set({ status, guidePublishedAt, updatedAt: now }).where(eq(cafes.id, cafe.id)), selection] as const };
 }
 
-export const normalizeName = (s: string) => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().replace(/[^a-z0-9]/g, '');
+/** « œ » et « æ » ne se décomposent pas tout seuls. */
+export const ligatures = (s: string) => s.replace(/œ/g, 'oe').replace(/Œ/g, 'OE').replace(/æ/g, 'ae').replace(/Æ/g, 'AE');
+export const normalizeName = (s: string) => ligatures(s).normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().replace(/[^a-z0-9]/g, '');
 
 /** Doublon probable : même nom normalisé, même ville, à moins de 50 m. */
 export async function findDuplicates(db: Db, cafe: Cafe): Promise<Cafe[]> {

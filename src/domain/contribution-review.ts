@@ -1,7 +1,7 @@
 // Revue des propositions des Éclaireurs (commande : scripts/ops/contributions.ts ; écran : /gestion/contributions/ ; mode d'emploi : docs/eclaireurs.md).
 // Une décision prépare d'abord son plan (avant, après, alertes), sans rien écrire. Appliquée, elle tient en une transaction : la fiche, le statut
 // et le journal ensemble, seulement si la fiche vaut toujours ce que le membre a vu.
-import { and, asc, count, desc, eq, gte, inArray, lt, max, ne, sql, type SQL } from 'drizzle-orm';
+import { and, asc, count, desc, eq, gte, inArray, isNotNull, lt, max, ne, sql, type SQL } from 'drizzle-orm';
 import type { BatchItem } from 'drizzle-orm/batch';
 import type { Db } from '../db/client';
 import { auditLog, cafeMedia, cafes, cities, contributionPrompts, contributions, countries, fieldSources, openingExceptions, openingHours, user } from '../db/schema';
@@ -13,6 +13,7 @@ import { todayInBrussels } from './secret-stickers';
 import { ATTRIBUTES, awardEclaireurs, contributionMetrics, type Contribution, type ContributionStatus, ECLAIREUR_STICKERS, OPEN_STATUS, type Payload, payloadOf, probe, readPayload, readProbe, similarCafes } from './contributions';
 import { OpsError, resolveCafe, statusWrites } from './cafe-ops';
 import { cell, changedSince } from './ops/engine';
+import { offres } from './ops/offres';
 
 type Write = BatchItem<'sqlite'>;
 /** Ajoute ou retire une seule valeur d'une liste de la fiche, sans relire ni réécrire les autres. */
@@ -130,6 +131,11 @@ export async function showContribution(db: Db, id: string) {
 
 // ── Décisions ────────────────────────────────────────────────────────────────
 
+/** Ce qu'une fermeture laisse en suspens : des nombres, jamais un membre. */
+async function openVouchers(db: Db, cafeId: string, now: Date) {
+  const live = (await offres(db, { cafe: cafeId }, now)).liste;
+  return { offres: live.filter((o) => o.statut === 'active' && (!o.fin || o.fin > now)).length, bons: live.reduce((n, o) => n + (o.bonsAUtiliser ?? 0), 0) };
+}
 /** Ligne de journal qui sert de verrou : si `ok` est faux au moment d'écrire, `action` vaut NULL, la colonne le refuse et toute la transaction s'annule. */
 const lock = (db: Db, actor: string, ok: SQL, action: string, id: string, payload: unknown, now: Date, before: unknown = null, undoes: string | null = null) => db.insert(auditLog).select(sql`SELECT ${crypto.randomUUID()}, ${actor}, CASE WHEN ${ok} THEN ${action} END, 'contribution', ${id}, ${JSON.stringify(payload)}, ${+now}, NULL, ${actor === OPS_ACTOR ? 'mac' : 'gestion'}, ${before ? JSON.stringify(before) : null}, NULL, ${undoes}`);
 /** Une date particulière porte la note du gérant et l'identifiant de son auteur : cet état reste dans la proposition, pas dans l'historique. */
@@ -238,6 +244,7 @@ export async function acceptContribution(db: Db, bucket: R2Bucket, id: string, o
       break;
     }
     case 'exception':
+      if (await db.select({ id: openingExceptions.id }).from(openingExceptions).where(and(eq(openingExceptions.cafeId, cafe.id), eq(openingExceptions.date, p.date), isNotNull(openingExceptions.note))).get()) alerts.push('Le gérant a laissé une note sur cette date : elle disparaît de la fiche.');
       writes.push(db.delete(openingExceptions).where(and(eq(openingExceptions.cafeId, cafe.id), eq(openingExceptions.date, p.date))),
         db.insert(openingExceptions).values({ id: c.id, cafeId: cafe.id, date: p.date, closed: p.closed, opens: p.opens, closes: p.closes, note: null, source: url, createdBy: actor, status: 'approved' }));
       break;
@@ -246,7 +253,8 @@ export async function acceptContribution(db: Db, bucket: R2Bucket, id: string, o
       if (p.from && p.from > now.toISOString().slice(0, 10)) throw new OpsError(`La fermeture commence le ${p.from} : accepte-la ce jour-là.`);
       if (cafe.status === status) throw new OpsError(`La fiche est déjà « ${status} » : utilise « duplicate » ou « refuse ».`, 'La fiche porte déjà ce statut : refuse, ou regroupe avec la proposition gardée.');
       writes.push(...statusWrites(db, cafe, status, now).writes as unknown as Write[]);
-      if (p.state === 'permanent') alerts.push('Fermeture définitive : il faut une preuve officielle ou deux sources. Les bons et les visites ne bougent pas : vois les bons en cours avec list-offers.');
+      if (p.state === 'permanent') alerts.push('Fermeture définitive : il faut une preuve officielle ou deux sources. Les bons et les visites ne bougent pas.');
+      if (status !== 'published') { const n = await openVouchers(db, cafe.id, now); if (n.offres || n.bons) alerts.push(`Offres en cours : ${n.offres}. Bons encore à utiliser : ${n.bons}. Vois avec le café.`); }
       if (p.state === 'temporary') alerts.push(p.to ? `À rouvrir après le ${p.to} : « list » te le rappellera.` : 'Sans date de fin : pense à la réouverture (set-status).');
       break;
     }

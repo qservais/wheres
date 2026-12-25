@@ -7,7 +7,7 @@ import { deleteAccount, exportAccount } from '../../src/domain/account';
 import { evaluateBadges } from '../../src/domain/badges';
 import { addVisit } from '../../src/domain/collection';
 import { leaderboard, publicProfile, updateProfile } from '../../src/domain/leaderboard';
-import { createOffer, updateOffer } from '../../scripts/ops/ops';
+import { appliquer, createOffer } from '../../scripts/ops/ops';
 import { activeOffers, buySticker, myRedemptions, myStickers, redeem, shopStickers, ShopError, STICKER_PRICES, validateCode } from '../../src/domain/shop';
 import { balance, credit } from '../../src/domain/woffees';
 import { ulid } from '../../src/lib/id';
@@ -129,7 +129,7 @@ describe('offre d’un café partenaire', () => {
     const [k1] = await db.select().from(s.cafes).where(eq(s.cafes.id, 'k1'));
     await db.insert(s.cafes).values({ ...k1, id: yosh.cafeId, slug: 'yosh', name: 'The Coffee Liège (Yosh Club)' }).onConflictDoNothing();
     await db.delete(s.offers);
-    offerId = (await createOffer(db, { cafe: yosh.cafeId, title: '-5 % sur ta commande', cost: '120', stock: '30' })).id;
+    offerId = (await createOffer(db, { cafe: yosh.cafeId, titre: '-5 % sur ta commande', prix: '120', stock: '30' })).id;
   });
 
   it('premier échange : bon, débit, stock et sticker ensemble ; le second donne un bon sans second sticker', async () => {
@@ -196,7 +196,7 @@ describe('offre d’un café partenaire', () => {
   });
 
   it('café sans sticker signature : le bon seul', async () => {
-    const o = await createOffer(db, { cafe: 'k1', title: 'Un cookie', cost: '10', stock: '1' });
+    const o = await createOffer(db, { cafe: 'k1', titre: 'Un cookie', prix: '10', stock: '1' });
     await give('u1', 10);
     expect((await redeem(db, 'u1', o.id)).sticker).toBeNull();
     expect(await myStickers(db, 'u1')).toEqual([]);
@@ -212,13 +212,13 @@ describe('offre d’un café partenaire', () => {
   });
 
   it('ops : corriger le texte ne touche ni au prix ni au stock', async () => {
-    await updateOffer(db, offerId, { description: 'Présente ton code au moment de payer.' });
+    await appliquer(db, 'offre corriger', { offre: offerId, description: 'Présente ton code au moment de payer.' });
     expect((await db.select().from(s.offers))[0]).toMatchObject({ title: '-5 % sur ta commande', description: 'Présente ton code au moment de payer.', cost: 120, stock: 30 });
   });
 });
 
 describe('deux modes de code, choisis par le café', () => {
-  const offer = async (cafe: string) => createOffer(db, { cafe, title: 'Un cookie', cost: '10', stock: '5', status: 'active' });
+  const offer = async (cafe: string) => createOffer(db, { cafe, titre: 'Un cookie', prix: '10', stock: '5', statut: 'active' });
 
   it('code unique : validé une fois par le gérant, l’usage est constaté', async () => {
     const o = await offer('k1');
@@ -241,7 +241,7 @@ describe('deux modes de code, choisis par le café', () => {
   });
 
   it('dernier exemplaire, deux membres en même temps : un seul bon, un seul débit', async () => {
-    const o = await createOffer(db, { cafe: 'k3', title: 'Un filtre', cost: '10', stock: '1', status: 'active' });
+    const o = await createOffer(db, { cafe: 'k3', titre: 'Un filtre', prix: '10', stock: '1', statut: 'active' });
     for (const u of ['u1', 'u2']) await give(u, 50);
     const rs = await Promise.allSettled(['u1', 'u2'].map((u) => redeem(db, u, o.id)));
     expect(rs.filter((r) => r.status === 'fulfilled')).toHaveLength(1);

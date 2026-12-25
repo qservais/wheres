@@ -28,7 +28,9 @@ npx tsx scripts/wc.ts confirmer <code> cafe statut --cafe <slug> --statut temp_c
 |---|---|---|
 | `cafe chercher` | `--q` (nom, rue ou quartier) | lecture |
 | `cafe voir` | `--cafe` : la fiche entière, l'âge des horaires et ce qui manque | lecture |
-| `cafe champ` | `--cafe`, `--champ` (site, instagram, facebook, telephone, texte), `--valeur` | non |
+| `offre voir` | `--cafe`, `--statut` : prix, stock, dates, bons échangés et encore à utiliser | lecture |
+| `cafe creer` | `--ville`, `--nom`, `--adresse`, `--cp`, `--lat`, `--lon`, `--source`, puis `--quartier`, `--site`, `--instagram`, `--facebook`, `--telephone`, `--texte`, `--slug`, `--distinct oui` | si un doublon est possible |
+| `cafe champ` | `--cafe`, `--champ` (nom, site, instagram, facebook, telephone, texte), `--valeur` | le nom d'une fiche affichée |
 | `cafe statut` | `--cafe`, `--statut` (draft, to_verify, published, temp_closed, closed) | oui |
 | `cafe horaires` | `--cafe`, `--jours`, `--source` | non |
 | `cafe date` | `--cafe`, `--date`, puis `--ferme oui`, `--heures` ou `--retirer oui`, `--source` | non |
@@ -45,6 +47,9 @@ npx tsx scripts/wc.ts confirmer <code> cafe statut --cafe <slug> --statut temp_c
 | `photo credit` | `--photo`, `--credit`, `--source`, `--droits`, `--description` | non |
 | `photo masquer`, `photo retablir` | `--photo` | non |
 | `photo effacer` | `--photo` | oui, irréversible |
+| `offre creer` | `--cafe`, `--titre`, `--prix`, `--stock`, `--description`, `--debut`, `--fin` (comprise), `--statut` | oui |
+| `offre corriger` | `--offre`, `--titre`, `--description` | oui |
+| `offre statut` | `--offre`, `--statut` (draft, active, archived) | oui |
 | `annuler` | `--id` (donné par `historique`) | comme l'opération annulée |
 | `historique` | `--cafe`, `--limite` (1 à 90, 20 par défaut) | lecture |
 
@@ -53,10 +58,10 @@ Une fiche tenue par son gérant rend toute modification sensible. Le gérant doi
 Les autres gestes passent encore par `scripts/ops/`, en attendant leur lot : ils écrivent leur ligne d'historique juste après la modification, pas dans la même transaction, et ne s'annulent pas ici. Lancés seuls, ils montrent les valeurs actuelles qui seraient remplacées, gérant compris, et n'écrivent rien. Leur code n'est pas encore à usage unique : il tombe quand ces valeurs changent. Ils s'exécutent par la même porte :
 
 ```bash
-npx tsx scripts/wc.ts confirmer <code> update-offer --id <offre> --status archived --env prod
+npx tsx scripts/wc.ts confirmer <code> set-role --email <adresse> --role editor --env prod
 ```
 
-- **À confirmer** : `contributions` (toute décision), `create-offer`, `decide-claim`, `decide-edit`, `decide-report`, `exclude-member`, `media-variants --delete` (toutes les variantes d'un coup), `scc-backfill`, `set-role`, `update-offer`.
+- **À confirmer** : `contributions` (toute décision), `decide-claim`, `decide-edit`, `decide-report`, `exclude-member`, `media-variants --delete` (toutes les variantes d'un coup), `scc-backfill`, `set-role`.
 - **Simulation seule** : `set-status` et `publish-cafe`, raccourcis de `cafe statut`.
 - **Sans confirmation** : `media-variants` sans `--delete` (copies des photos, refaites à volonté) et `match-place` (cherche, ne compte que ses appels).
 - **Hors du socle** : `qr-cafe` lit seulement. `db:migrate:prod` et `deploy` exigent aussi un dossier identique à `main`, et gardent leur propre accord.
@@ -69,6 +74,19 @@ npx tsx scripts/wc.ts confirmer <code> update-offer --id <offre> --status archiv
 - Un déménagement garde la page, le QR code, les visites et les avis. La simulation donne un lien vers la carte : vérifier la position avant l'accord.
 - Une opération vise un seul café. Au-delà de cinq fiches pour une même demande, montrer la liste à Quentin et attendre son oui.
 - `npx tsx scripts/ops/copie-locale.ts` recopie le guide de production dans la base locale, pour essayer sur les vraies fiches : aucun membre, gérant ni offre, et sans les fichiers des photos.
+
+## Un café qui n'est pas encore au guide
+
+- `cafe creer` prépare un brouillon : aucune page, aucune progression. Horaires, pastilles et photos s'ajoutent ensuite avec les commandes habituelles.
+- Un nom proche, la même adresse, le même téléphone, le même site ou compte arrêtent la préparation. `--distinct oui` seulement si Quentin confirme que c'est un autre café.
+- Le slug fait l'adresse de la page et ne change plus.
+- Un brouillon ne se supprime pas : il reste invisible. Ne pas le « fermer » : une fiche fermée a une page. Un nom mal écrit se corrige avec `cafe champ`, le slug reste.
+
+## Les offres
+
+- Prix, stock et dates engagent les bons échangés : ils ne changent pas. Arrêter l'offre (`archived`) et en créer une autre. Les bons déjà échangés restent valables.
+- `--fin` est comprise : l'offre s'arrête à minuit, heure belge, à la fin de ce jour.
+- Une offre créée ne s'annule pas, elle s'arrête.
 
 ## Les photos
 

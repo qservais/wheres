@@ -26,7 +26,8 @@ export async function context(db: Db, cafe: typeof cafes.$inferSelect): Promise<
 }
 
 const URL_OK = (v: string) => URL.canParse(v) && v.startsWith('https://') && !/\s/.test(v);
-const FIELDS: Record<string, { column: 'website' | 'instagram' | 'facebook' | 'phone' | 'editorialFr'; raw: string; ok: (v: string) => boolean; why: string }> = {
+export const FIELDS: Record<string, { column: 'name' | 'website' | 'instagram' | 'facebook' | 'phone' | 'editorialFr'; raw: string; ok: (v: string) => boolean; why: string }> = {
+  nom: { column: 'name', raw: 'name', ok: (v) => v.length <= 80 && !v.includes('—'), why: '80 caractères au plus' },
   site: { column: 'website', raw: 'website', ok: URL_OK, why: 'une adresse qui commence par https://' },
   instagram: { column: 'instagram', raw: 'instagram', ok: URL_OK, why: 'une adresse qui commence par https://' },
   facebook: { column: 'facebook', raw: 'facebook', ok: URL_OK, why: 'une adresse qui commence par https://' },
@@ -35,16 +36,17 @@ const FIELDS: Record<string, { column: 'website' | 'instagram' | 'facebook' | 'p
 };
 
 export const cafeChamp: Operation = {
-  name: 'cafe champ', usage: `cafe champ --cafe <slug> --champ ${Object.keys(FIELDS).join('|')} --valeur "…"   (--valeur "" vide le champ, sauf texte)`, options: ['cafe', 'champ', 'valeur'], sensitive: false,
+  name: 'cafe champ', usage: `cafe champ --cafe <slug> --champ ${Object.keys(FIELDS).join('|')} --valeur "…"   (--valeur "" vide le champ, sauf nom et texte)`, options: ['cafe', 'champ', 'valeur'], sensitive: false,
   async plan(db, args) {
     const cafe = await resolveCafe(db, need(args.cafe, 'cafe')), name = need(args.champ, 'champ'), f = Object.hasOwn(FIELDS, name) ? FIELDS[name] : null;
     if (!f) throw new OpsError(`Champ inconnu : ${name} (${Object.keys(FIELDS).join(', ')})`);
     if (args.valeur === undefined) throw new OpsError('--valeur est requis');
     const value = args.valeur.trim() || null;
-    if (value ? !f.ok(value) : name === 'texte') throw new OpsError(`« ${name} » attend ${f.why}.`);
+    if (value ? !f.ok(value) : name === 'texte' || name === 'nom') throw new OpsError(`« ${name} » attend ${f.why}.`);
+    const c = await context(db, cafe);
     return {
       action: 'cafe.set_field', entity: 'cafe', entityId: cafe.id, title: `${cafe.name} : ${name}`, payload: { champ: name },
-      patches: [{ table: 'cafes', key: { id: cafe.id }, before: { [f.raw]: cafe[f.column] }, after: { [f.raw]: value } }], ...await context(db, cafe),
+      patches: [{ table: 'cafes', key: { id: cafe.id }, before: { [f.raw]: cafe[f.column] }, after: { [f.raw]: value } }], ...c, sensitive: !!c.sensitive || (name === 'nom' && cafe.status !== 'draft'),
     };
   },
 };
@@ -69,6 +71,7 @@ export const cafeStatut: Operation = {
       return there === listed ? [] : [{ table: 'collection_items', key: { collection_id: r.id, version: r.version, cafe_id: cafe.id }, before: listed ? null : {}, after: listed ? {} : null }];
     });
     const warnings = [...c.warnings];
+    if (['draft', 'to_verify'].includes(cafe.status) && ['temp_closed', 'closed'].includes(status)) warnings.push('Ce café n’est pas affiché : ce statut mettrait sa page en ligne, comme fermé.');
     if (status === 'published' && cafe.status !== 'published') {
       const [photos, hours, twins] = await Promise.all([
         db.select({ n: count() }).from(cafeMedia).where(and(eq(cafeMedia.cafeId, cafe.id), eq(cafeMedia.status, 'active'))).get(),
@@ -77,6 +80,8 @@ export const cafeStatut: Operation = {
       ]);
       if (!photos?.n) warnings.push('Aucune photo.');
       if (!hours?.n) warnings.push('Aucun horaire.');
+      if (!cafe.editorialFr) warnings.push('Aucun texte.');
+      if (!cafe.quartier) warnings.push('Aucun quartier.');
       if (twins.length) warnings.push(`Doublon probable : ${twins.map((t) => t.slug).join(', ')}.`);
     }
     const effects = ['Visites, stickers, woffees, avis et favoris ne changent pas.'];

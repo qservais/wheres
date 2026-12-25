@@ -176,9 +176,9 @@ export async function readProbe(db: Db, p: Payload, cafeId: string | null): Prom
 // ── Cafés ressemblants ───────────────────────────────────────────────────────
 
 export type Match = { id: string; name: string; address: string; href: string };
-/** « 12, rue de l'Université » et « Rue de l’Universite 12 » : mêmes mots, sans ordre ni ponctuation. */
+/** « 12, rue de l'Université », « Rue de l'Université, 12 » et « Rue de l’Universite 12 » : mêmes mots, sans ordre ni ponctuation. */
 const words = (s: string) => fold(s).replace(/[^a-z0-9]+/g, ' ').trim();
-const streetKey = (s: string) => words(s.split(',').slice(0, /^\s*\d+\w?\s*,/.test(s) ? 2 : 1).join(' ')).split(' ').sort().join(' ');
+export const streetKey = (s: string) => words(s.split(',').slice(0, /^\s*\d+\w?\s*,|^[^,\d]+,\s*\d+\w?\s*(,|$)/.test(s) ? 2 : 1).join(' ')).split(' ').sort().join(' ');
 
 /** Fiches du guide qui ressemblent à une proposition (même nom ou même rue et numéro, dans la ville). Une suggestion : jamais une fusion. */
 export async function similarCafes(db: Db, lang: string, p: { name: string; city: string; address?: string | null }): Promise<Match[]> {

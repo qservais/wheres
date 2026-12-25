@@ -1,13 +1,14 @@
 // Chercher et voir une fiche. Lecture seule : ni nom, ni e-mail, ni mot d'un membre, seulement des nombres.
 import { and, asc, count, desc, eq, gte, inArray } from 'drizzle-orm';
 import type { Db } from '../../db/client';
-import { cafeGroupMembers, cafeGroups, cafeMedia, cafes, cities, contributions, fieldSources, openingExceptions, openingHours, placeLinks } from '../../db/schema';
+import { OFFER_STATUS, cafeGroupMembers, cafeGroups, cafeMedia, cafes, cities, contributions, fieldSources, openingExceptions, openingHours, placeLinks } from '../../db/schema';
 import { normalizeName, resolveCafe } from '../cafe-ops';
 import { isClaimed } from '../claims';
 import { OPEN_STATUS } from '../contributions';
 import { todayInBrussels } from '../secret-stickers';
 import { need } from './cafes';
 import type { Args } from './engine';
+import { offres } from './offres';
 
 /** Au-delà, des horaires sont à revérifier (décision du 24/12/2026). */
 export const HOURS_OLD_DAYS = 90;
@@ -50,5 +51,6 @@ async function voir(db: Db, args: Args, now: Date) {
 
 export const LECTURES = [
   { name: 'cafe chercher', usage: 'cafe chercher --q "<nom, rue ou quartier>"', options: ['q'], read: chercher },
+  { name: 'offre voir', usage: `offre voir [--cafe <slug>] [--statut ${OFFER_STATUS.join('|')}]`, options: ['cafe', 'statut'], read: offres },
   { name: 'cafe voir', usage: 'cafe voir --cafe <slug>', options: ['cafe'], read: voir },
 ] as const;

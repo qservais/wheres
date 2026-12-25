@@ -17,7 +17,7 @@ import { GET as getLikes, POST as postLike } from '../../src/pages/api/likes';
 import { POST as postProfile } from '../../src/pages/api/profile';
 import { POST as postVisit } from '../../src/pages/api/visits';
 import { POST as deleteVisitRoute } from '../../src/pages/api/visits/[id]/delete';
-import { createOffer, OpsError, updateOffer } from '../../scripts/ops/ops';
+import { appliquer, createOffer, OpsError } from '../../scripts/ops/ops';
 import { apiCtx, LIEGE, NOW, seedUser, seedWorld } from '../helpers/fixtures';
 
 const at = (i: number) => ({ lat: LIEGE.lat + i * 0.001, lon: LIEGE.lon, accuracy: 10 }); // sur place au café k{i}
@@ -433,7 +433,7 @@ describe('profil public et classement', () => {
 
 describe('boutique', () => {
   const give = (userId: string, amount: number) => db.insert(s.woffeeLedger).values({ id: crypto.randomUUID(), userId, amount, reason: 'test', ref: crypto.randomUUID(), createdAt: NOW });
-  const offer = (stock = 5, cost = '40') => createOffer(db, { cafe: 'k1', title: 'Un cookie', cost, stock: String(stock) });
+  const offer = (stock = 5, cost = '40') => createOffer(db, { cafe: 'k1', titre: 'Un cookie', prix: cost, stock: String(stock) });
 
   it('café fermé ou offre arrêtée : plus rien en vente ni d’échange, le solde ne bouge pas', async () => {
     const o = await offer();
@@ -445,9 +445,9 @@ describe('boutique', () => {
     };
     for (const status of ['closed', 'temp_closed'] as const) { await db.update(s.cafes).set({ status }).where(eq(s.cafes.id, 'k1')); await refused(); }
     await db.update(s.cafes).set({ status: 'published' }).where(eq(s.cafes.id, 'k1'));
-    await updateOffer(db, o.id, { status: 'archived' });
+    await appliquer(db, 'offre statut', { offre: o.id, statut: 'archived' });
     await refused();
-    await updateOffer(db, o.id, { status: 'active' });
+    await appliquer(db, 'offre statut', { offre: o.id, statut: 'active' });
     expect((await redeem(db, 'u1', o.id)).balance).toBe(60);
   });
 
@@ -477,9 +477,9 @@ describe('boutique', () => {
     await redeem(db, 'u1', o.id);
     await expect(redeem(db, 'u2', o.id)).rejects.toMatchObject({ status: 409 });
     expect(await balance(db, 'u2')).toBe(100);
-    const later = await createOffer(db, { cafe: 'k1', title: 'Plus tard', cost: '1', stock: '1', starts: '2099-01-01' });
+    const later = await createOffer(db, { cafe: 'k1', titre: 'Plus tard', prix: '1', stock: '1', debut: '2099-01-01' });
     await expect(redeem(db, 'u2', later.id)).rejects.toMatchObject({ status: 404 });
-    await expect(createOffer(db, { cafe: 'k1', title: 'x', cost: '0', stock: '1' })).rejects.toThrow(OpsError);
+    await expect(createOffer(db, { cafe: 'k1', titre: 'x', prix: '0', stock: '1' })).rejects.toThrow(OpsError);
   });
 
   it('validation par le gérant : code à usage unique, gérant d’un autre café refusé', async () => {
