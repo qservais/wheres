@@ -79,7 +79,7 @@
   "offer.cancel": "Annuleren",
   "offer.see_bon": "{count, plural, one {Mijn bon bekijken} other {Mijn bonnen bekijken}}",
   "offer.another": "Nog een bon nemen",
-  "offer.already": "{count, plural, one {Je hebt al een bon voor deze aanbieding.} other {Je hebt al # bonnen voor deze aanbieding.}}",
+  "offer.already": "{count, plural, one {Je hebt al een bon te gebruiken voor deze aanbieding.} other {Je hebt al # bonnen te gebruiken voor deze aanbieding.}}",
   "bon.mine": "Mijn bonnen",
   "bon.ready": "Je bon is klaar",
   "bon.active": "Te gebruiken",

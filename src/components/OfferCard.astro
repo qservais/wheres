@@ -53,7 +53,7 @@ const included = sticker && (owned ? t(lang, 'offer.sticker_owned') : t(lang, 'o
     ) : (
       <button class="btn btn-cta" type="button" popovertarget={sheet}>{t(lang, 'offer.redeem')}</button>
     )}
-    {why && bons.length === 0 && <p class:list={['why', { 'visually-hidden': soldOut }]} id={`${sheet}-why`}>{why}</p>}
+    {why && <p class:list={['why', { 'visually-hidden': soldOut }]} id={bons.length === 0 ? `${sheet}-why` : undefined}>{why}</p>}
   </Fragment>
 </PartnerCard>
 {solde !== null && !why && (

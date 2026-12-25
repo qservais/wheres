@@ -186,11 +186,11 @@ const rules = [
   .links { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 0 var(--s-4); margin-left: auto; }
   .links a { display: inline-flex; align-items: center; min-height: var(--tap); }
   .purse a { color: var(--ink); font-weight: 700; font-size: var(--fs-sm); }
-  /* Une phrase, pas une rangée : en flex, le lien et la suite formaient deux colonnes et « Connecte-toi » se coupait au trait d'union. */
   .mine { display: flex; align-items: center; gap: var(--s-2) var(--s-3); flex-wrap: wrap; min-height: var(--tap); margin-top: calc(-1 * var(--s-4)); padding: var(--s-3) var(--s-4); border: var(--rule); border-top: 0; background: var(--paper-hi); color: var(--ink); text-decoration: none; }
   .mine b { font: var(--display-weight) var(--fs-md)/1.1 var(--font-display); text-transform: uppercase; }
   .mine span { font-size: var(--fs-sm); font-weight: 700; }
   .mine :global(.icon) { margin-left: auto; }
+  /* Une phrase, pas une rangée : en flex, le lien et la suite formaient deux colonnes et « Connecte-toi » se coupait au trait d'union. */
   .purse.anon { display: block; background: transparent; color: var(--ink); border: var(--rule); }
   .purse.anon a { margin: 0; color: var(--ink); font-size: inherit; }
   .msg { display: flex; gap: var(--s-2); align-items: flex-start; padding: var(--s-3) var(--s-4); font-weight: 600; border: 1px solid var(--tomate-text); }

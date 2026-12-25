@@ -65,7 +65,7 @@ const u = (p: string) => `/${lang}/${p}`;
         : <ul class="bons" role="list">{bons.map((r) => <li id={`bon-${r.id}`}><Bon lang={lang} bon={r} /></li>)}</ul>}
       {past.length > 0 && (
         <>
-          <h3 id="bons-passes" class="past-h">{t(lang, 'bon.past')}</h3>
+          <p id="bons-passes" class="past-h">{t(lang, 'bon.past')}</p>
           <ul class="bons" role="list" aria-labelledby="bons-passes">{past.map((r) => <li><Bon lang={lang} bon={r} /></li>)}</ul>
         </>
       )}

@@ -44,8 +44,8 @@ test('un bon à utiliser : « Voir mon bon » mène à ce bon, sans rien débite
   await expect(bon.locator('[data-bon-code]')).toHaveText('AAAA-2222');
   await expect(bon.locator('[data-bon-got]')).toContainText('Obtenu le');
   // Rien sous la barre du bas.
-  const bar = await page.locator('[data-tabbar] .tabbar').boundingBox(), box = (await bon.boundingBox())!;
-  if (bar) expect(box.y).toBeLessThan(bar.y);
+  const bar = await page.locator('[data-tabbar] .tabbar').boundingBox(), box = (await bon.locator('[data-bon-code]').boundingBox())!;
+  if (bar) expect(box.y + box.height).toBeLessThanOrEqual(bar.y);
 
   // Utilisés et expirés : à part, sous leur propre titre, sans code ; le relevé vient après les bons.
   const passes = page.locator('ul[aria-labelledby="bons-passes"] > li');
@@ -81,9 +81,9 @@ for (const width of [320, 390, 1280]) {
     await page.goto('/fr/boutique/');
     await expect(offre(page).locator('[data-see-bon]')).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
-    await page.screenshot({ path: `test-results/bons-boutique-${width}.png`, fullPage: true });
+    await page.screenshot({ path: test.info().outputPath(`boutique-${width}.png`), fullPage: true });
     await page.goto('/fr/passport/portefeuille/#bon-e2ebonactif');
     expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
-    await page.screenshot({ path: `test-results/bons-portefeuille-${width}.png` });
+    await page.screenshot({ path: test.info().outputPath(`portefeuille-${width}.png`) });
   });
 }
