@@ -7,6 +7,8 @@ import { headerData } from './lib/once';
 import { AHEAD, LIVE, NAV } from './lib/nav';
 import { evaluateSecrets, recordActivityDay, todayInBrussels } from './domain/secret-stickers';
 
+const DOWN = '<!doctype html><html lang="fr"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><meta name="robots" content="noindex"><title>Petite panne</title><style>body{font:18px/1.5 system-ui;max-width:32rem;margin:15vh auto;padding:0 1.5rem;background:#f6efe2;color:#1d1d1b}a{color:inherit}</style><h1>La machine chauffe.</h1><p>Le site ne répond pas pour le moment. Réessaie dans quelques instants.</p><p><a href="">Réessayer</a></p></html>';
+
 export const onRequest: MiddlewareHandler = async (ctx, next) => {
   ctx.locals.user = null;
   const path = ctx.url.pathname;
@@ -66,6 +68,8 @@ export const onRequest: MiddlewareHandler = async (ctx, next) => {
     return res;
   } catch (e) {
     if (e instanceof HttpError) return relay(e.response);
-    throw e;
+    // Sans cette réponse, Astro sert « 404 » quand la base ne répond pas : un moteur de recherche retirerait la page. 503 veut dire « reviens ».
+    console.error('[panne]', path, e);
+    return relay(new Response(DOWN, { status: 503, headers: { 'content-type': 'text/html; charset=utf-8', 'retry-after': '30', 'cache-control': 'private, no-store', 'x-content-type-options': 'nosniff' } }));
   }
 };

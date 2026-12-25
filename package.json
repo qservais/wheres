@@ -11,7 +11,7 @@
     "db:generate": "drizzle-kit generate",
     "db:migrate:local": "wrangler d1 migrations apply DB --local",
     "db:migrate:prod": "npx tsx scripts/ops/_released.ts && wrangler d1 migrations apply DB --remote --env production",
-    "deploy": "npx tsx scripts/ops/_released.ts && CLOUDFLARE_ENV=production astro build && wrangler deploy"
+    "deploy": "npx tsx scripts/ops/_released.ts && (wrangler d1 migrations list DB --remote --env production | grep -q 'No migrations to apply' || (echo 'Une migration attend en production, ou la liste est illisible : rien n’a été déployé.' && exit 1)) && CLOUDFLARE_ENV=production astro build && wrangler deploy"
   },
   "dependencies": {
     "@astrojs/cloudflare": "^14.4.11",
