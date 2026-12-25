@@ -25,8 +25,9 @@ const [history, entries, redemptions] = await Promise.all([listVisits(db, user.i
 const visitName = new Map(history.map((v) => [v.id, v.cafeName]));
 const cafeById = new Map(history.map((v) => [v.cafeId, v.cafeName]));
 const offerName = new Map(redemptions.map((r) => [r.id, offerText(r.title)]));
-// À utiliser d'abord, puis utilisés et expirés ; du plus récent au plus ancien dans chaque groupe.
-const bons = [...redemptions].sort((a, b) => Number(bonState(a) !== 'active') - Number(bonState(b) !== 'active'));
+// À utiliser d'abord ; utilisés et expirés à part, pour qu'on ne cherche pas son bon parmi les anciens. Du plus récent au plus ancien.
+const bons = redemptions.filter((r) => bonState(r) === 'active');
+const past = redemptions.filter((r) => bonState(r) !== 'active');
 const refLabel = (reason: string, ref: string) => {
   if (reason === 'badge') return `Sticker ${info[ref]?.family === 'ville' ? `${info[ref].name} (${info[ref].city})` : info[ref]?.name ?? 'obtenu'}`;
   if (reason === 'redemption') return `Échange : ${offerName.get(ref) ?? 'offre'}`;
@@ -60,8 +61,14 @@ const u = (p: string) => `/${lang}/${p}`;
     <section id="bons" aria-labelledby="bons-t" class="block">
       <h2 id="bons-t" class="sub-h">{t(lang, 'bon.mine')}</h2>
       {bons.length === 0
-        ? <p class="quiet">Aucun bon pour l’instant. Les offres des cafés partenaires s’échangent à la boutique.</p>
-        : <ul class="bons" role="list">{bons.map((r) => <li><Bon lang={lang} bon={r} /></li>)}</ul>}
+        ? <p class="quiet">{past.length === 0 ? 'Aucun bon pour l’instant. Les offres des cafés partenaires s’échangent à la boutique.' : t(lang, 'bon.none_active')}</p>
+        : <ul class="bons" role="list">{bons.map((r) => <li id={`bon-${r.id}`}><Bon lang={lang} bon={r} /></li>)}</ul>}
+      {past.length > 0 && (
+        <>
+          <h3 id="bons-passes" class="past-h">{t(lang, 'bon.past')}</h3>
+          <ul class="bons" role="list" aria-labelledby="bons-passes">{past.map((r) => <li><Bon lang={lang} bon={r} /></li>)}</ul>
+        </>
+      )}
     </section>
 
     <section id="releve" aria-labelledby="releve-t" class="block">
@@ -105,6 +112,8 @@ const u = (p: string) => `/${lang}/${p}`;
   .solde-n strong { font: var(--display-weight) 2.25rem/1 var(--font-display); font-variant-numeric: tabular-nums; }
   .solde a { display: inline-flex; align-items: center; gap: var(--s-2); min-height: var(--tap); font-weight: 700; color: var(--ink); }
   .bons { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--s-3); }
+  .bons li, #bons { scroll-margin-top: var(--s-4); }
+  .past-h { margin: var(--s-3) 0 0; font-size: var(--fs-sm); font-weight: 700; color: var(--muted); }
   .ledger { width: 100%; border-collapse: collapse; font-size: var(--fs-sm); font-variant-numeric: tabular-nums; }
   .ledger th { text-align: left; font-size: 0.6875rem; font-weight: 700; color: var(--cobalt); padding: 0 0 var(--s-2); border-bottom: 2px solid var(--cobalt); }
   .ledger th:nth-child(n+3), .ledger td:nth-child(n+3) { text-align: right; }

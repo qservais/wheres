@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { bonState, lastDay, offerCafe, offerText } from '../../src/lib/offers';
+import { activeBonsOf, bonState, lastDay, offerCafe, offerText } from '../../src/lib/offers';
 import { ownedSticker, PARTNER_STICKERS, partnerStickerOf, STICKERS } from '../../src/lib/stickers';
 
 describe('texte des offres', () => {
@@ -18,6 +18,19 @@ describe('texte des offres', () => {
     expect(bonState({ usedAt: null, endsAt: now }, now)).toBe('expired');
     expect(bonState({ usedAt: now, endsAt: now }, now)).toBe('used');
     expect(lastDay(new Date('2027-01-31T23:00:00Z'), 'fr')).toBe('31 janvier 2027'); // minuit à Bruxelles, exclu
+  });
+  it('bons d’une offre : seuls ceux encore à utiliser comptent, jamais ceux d’une autre offre', () => {
+    const now = new Date('2027-01-10T12:00:00Z'), past = new Date('2027-01-01T00:00:00Z');
+    const mine = [
+      { id: 'a', offerId: 'o1', usedAt: null, endsAt: null },
+      { id: 'b', offerId: 'o1', usedAt: past, endsAt: null },
+      { id: 'c', offerId: 'o1', usedAt: null, endsAt: past },
+      { id: 'd', offerId: 'o2', usedAt: null, endsAt: null },
+      { id: 'e', offerId: 'o1', usedAt: null, endsAt: new Date('2027-02-01T00:00:00Z') },
+    ];
+    expect(activeBonsOf(mine, 'o1', now).map((r) => r.id)).toEqual(['a', 'e']);
+    expect(activeBonsOf(mine, 'o3', now)).toEqual([]);
+    expect(activeBonsOf([], 'o1', now)).toEqual([]);
   });
 });
 

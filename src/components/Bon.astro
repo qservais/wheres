@@ -28,6 +28,7 @@ const label = state === 'used' ? t(lang, 'bon.used', { date: bonDay(r.usedAt!, l
       <p class="small">{t(lang, 'offer.single_use')} {r.counter && `${t(lang, 'bon.counter_how')} `}{r.cafeAddress}.{r.endsAt && ` ${t(lang, 'offer.until', { date: lastDay(r.endsAt, lang) })}.`}</p>
     </>
   )}
+  {!fresh && <p class="small" data-bon-got>{t(lang, 'bon.got', { date: bonDay(r.createdAt, lang) })}{state === 'active' && r.counter && ` ${t(lang, 'bon.unverified')}`}</p>}
   {state === 'active' && (
     <p slot="foot" class="code"><span>{t(lang, 'bon.code')}</span><b data-bon-code aria-label={r.code.split('').join(' ')}>{r.code}</b></p>
   )}
