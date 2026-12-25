@@ -36,6 +36,5 @@ Relevé le 25/12/2026. Ce fichier donne l'essentiel ; l'état à la minute vient
 |---|---|
 | King du comptoir : règles et nom « Couronne des habitués » | tester la mécanique avant d'allumer |
 | Typographie (PR 89) | publier |
-| Conditions d'un bon figées au moment de l'échange | oui, petite migration |
 | Cache des pages publiques | attendre : payant à l'usage, vitesse déjà bonne |
 | Stockage de photos séparé pour le développement | oui |

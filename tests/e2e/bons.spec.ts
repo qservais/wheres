@@ -74,7 +74,27 @@ test('plusieurs bons, pas un woffee : « Voir mes bons » les montre tous, aucun
   await voir.click();
   await expect(page).toHaveURL(/\/passport\/portefeuille\/#bons$/);
   await expect(page.locator('#bons .bons').first().locator('> li')).toHaveCount(2);
-  await expect(page.locator('#bons-passes')).toHaveCount(0);
+  await expect(page.locator('ul[aria-labelledby="bons-passes"] > li')).toHaveCount(1);
+});
+
+test('offre avec règles : dates annoncées avant l’échange, puis la date du prochain bon', async ({ page }) => {
+  const reglee = page.locator('.offers > li').nth(1);
+  await as(page, UN!);
+  await page.goto('/fr/boutique/');
+  await reglee.getByText('Conditions').click();
+  await expect(reglee.locator('details')).toContainText('Le bon sert 30 jours après l’échange. Un bon à la fois');
+  await reglee.getByRole('button', { name: 'Échanger' }).click();
+  const feuille = page.getByRole('dialog');
+  await expect(feuille.locator('[data-expire]')).toContainText(/Valable jusqu’au \d+ \S+ \d{4}\. Passé cette date, les woffees ne sont pas rendus\./);
+  await expect(feuille.locator('[data-reprise]')).toContainText(/à partir du \d+ \S+ \d{4}\./);
+  await page.screenshot({ path: test.info().outputPath('feuille.png') });
+  await feuille.getByRole('button', { name: 'Annuler' }).click();
+
+  await as(page, DEUX!); // bon pris et utilisé aujourd'hui
+  await page.goto('/fr/boutique/');
+  await expect(reglee.getByRole('button', { name: 'Échanger' })).toBeDisabled();
+  await expect(reglee.locator('.why')).toHaveText(/^Disponible à nouveau le \d+ \S+ \d{4}$/);
+  await reglee.screenshot({ path: test.info().outputPath('bloquee.png') });
 });
 
 for (const width of [320, 390, 1280]) {

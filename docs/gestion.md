@@ -53,7 +53,7 @@ npx tsx scripts/wc.ts confirmer <code> cafe statut --cafe <slug> --statut temp_c
 | `photo credit` | `--photo`, `--credit`, `--source`, `--droits`, `--description` | non |
 | `photo masquer`, `photo retablir` | `--photo` | non |
 | `photo effacer` | `--photo` | oui, irréversible |
-| `offre creer` | `--cafe`, `--titre`, `--prix`, `--stock`, `--description`, `--debut`, `--fin` (comprise), `--statut` | oui |
+| `offre creer` | `--cafe`, `--titre`, `--prix`, `--stock`, `--description`, `--debut`, `--fin` (comprise), `--validite`, `--delai`, `--statut` | oui |
 | `offre corriger` | `--offre`, `--titre`, `--description` | oui |
 | `offre statut` | `--offre`, `--statut` (draft, active, archived) | oui |
 | `audit ignorer` | `--cle`, `--raison` | non |
@@ -92,7 +92,11 @@ npx tsx scripts/wc.ts confirmer <code> set-role --email <adresse> --role editor 
 ## Les offres
 
 - Prix, stock et dates engagent les bons échangés : ils ne changent pas. Arrêter l'offre (`archived`) et en créer une autre. Les bons déjà échangés restent valables.
-- `--fin` est comprise : l'offre s'arrête à minuit, heure belge, à la fin de ce jour.
+- Règles d'une nouvelle offre (décidées le 25/12/2026) : un bon à utiliser à la fois, valable `--validite` jours (30), puis `--delai` jours (30) avant d'en reprendre un, compté depuis l'échange, même si le bon a servi tout de suite. `--delai vie` : une seule fois par membre. Rien n'est rendu à l'expiration, le sticker reste acquis. À convenir avec le café avant de créer l'offre.
+- Les jours sont entiers, heure belge : pris le 25 décembre pour 30 jours, le bon sert jusqu'au 24 janvier compris et se reprend le 25.
+- `--delai` ne peut pas être plus court que `--validite`. Le texte et l'échéance d'un bon sont figés à l'échange : corriger l'offre ne change que les bons suivants. Le code du comptoir reste celui de l'offre, pour qu'il marche à la caisse.
+- Les offres créées avant ces règles gardent les leurs : le bon expire avec l'offre et se reprend sans limite.
+- `--fin` est comprise : la vente s'arrête à minuit, heure belge, à la fin de ce jour. Les bons déjà pris gardent leur échéance.
 - Une offre créée ne s'annule pas, elle s'arrête.
 
 ## Les photos

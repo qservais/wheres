@@ -1,6 +1,6 @@
 // Contrôle qualité du guide : ce qui trompe un visiteur, bloque un membre ou manque à une fiche. Lecture seule, aucun membre nommé.
 import { feries } from '../../lib/jours-feries';
-import { and, eq, inArray, isNull, sql } from 'drizzle-orm';
+import { and, eq, gt, inArray, isNull, or, sql } from 'drizzle-orm';
 import type { Db } from '../../db/client';
 import { auditLog, businessClaims, cafeGroupMembers, cafeMedia, cafes, cities, collectionItems, collections, contributions, editRequests, fieldSources, offers, openingExceptions, openingHours, redemptions, userBadges } from '../../db/schema';
 import { haversineMeters } from '../../lib/geo';
@@ -103,7 +103,7 @@ export async function anomalies(db: Db, now: Date): Promise<Anomalie[]> {
     for (const c of silent) add('ferie', 1, `${date}:${c.slug}`, `${name}, ${date}`, c.slug);
   }
 
-  const left = new Map((await db.select({ id: redemptions.offerId, n: sql<number>`count(*)` }).from(redemptions).where(isNull(redemptions.usedAt)).groupBy(redemptions.offerId)).map((r) => [r.id, r.n]));
+  const left = new Map((await db.select({ id: redemptions.offerId, n: sql<number>`count(*)` }).from(redemptions).where(and(isNull(redemptions.usedAt), or(isNull(redemptions.expiresAt), gt(redemptions.expiresAt, now)))).groupBy(redemptions.offerId)).map((r) => [r.id, r.n]));
   for (const o of deals) {
     const c = list.find((x) => x.id === o.cafeId)!;
     if (c.status !== 'published') add('offre-cafe-ferme', left.get(o.id) ? 1 : 5, o.id, c.status, c.slug);

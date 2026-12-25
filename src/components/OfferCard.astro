@@ -3,10 +3,10 @@
 // Le montant, le stock et le prix viennent de la base ; l'échange se confirme dans une feuille.
 import Icon from './Icon.astro';
 import PartnerCard from './PartnerCard.astro';
-import type { activeOffers } from '../domain/shop';
+import type { activeOffers, myRedemptions } from '../domain/shop';
 import { t } from '../lib/i18n';
 import { ulid } from '../lib/id';
-import { lastDay, offerCafe, offerText } from '../lib/offers';
+import { activeBonsOf, bonDates, bonDay, isLimited, lastDay, offerCafe, offerText, retakeAt } from '../lib/offers';
 import { partnerStickerOf, stickerSrc } from '../lib/stickers';
 
 interface Props {
@@ -16,47 +16,52 @@ interface Props {
   solde: number | null;
   /** Le membre a déjà le sticker de ce café. */
   owned: boolean;
-  /** Ses bons encore à utiliser pour cette offre : les consulter passe avant tout nouvel échange. */
-  bons?: { id: string }[];
+  /** Tous ses bons : ceux encore à utiliser passent avant un nouvel échange, les autres disent quand il redevient possible. */
+  mine?: Awaited<ReturnType<typeof myRedemptions>>;
   login: string;
   next: string;
 }
-const { lang, offer: o, solde, owned, bons = [], login, next } = Astro.props;
+const { lang, offer: o, solde, owned, mine = [], login, next } = Astro.props;
 const sticker = partnerStickerOf(o.cafeId);
 const missing = solde === null ? 0 : Math.max(0, o.cost - solde);
 const soldOut = o.stock <= 0;
 const sheet = `offre-${o.id}`;
-const why = soldOut ? t(lang, 'offer.sold_out') : missing ? t(lang, 'offer.missing', { count: missing }) : null;
+const bons = activeBonsOf(mine, o.id);
+const limited = isLimited(o);
+const again = retakeAt(o, mine.filter((r) => r.offerId === o.id));
+const dates = bonDates(o);
+const blocked = limited && bons.length > 0 ? null : again && (again === 'never' ? t(lang, 'offer.once_done') : t(lang, 'offer.again_on', { date: bonDay(again, lang) }));
+const why = blocked ? blocked : soldOut ? t(lang, 'offer.sold_out') : missing ? t(lang, 'offer.missing', { count: missing }) : null;
 const wallet = `/${lang}/passport/portefeuille/`;
 // Un seul bon : on arrive dessus. Plusieurs : en tête de la liste, où ils sont tous.
 const seeBon = bons.length === 1 ? `${wallet}#bon-${bons[0].id}` : `${wallet}#bons`;
 const included = sticker && (owned ? t(lang, 'offer.sticker_owned') : t(lang, 'offer.sticker_included', { name: sticker.name }));
 ---
 <PartnerCard lang={lang} offer={o}>
-  <p slot="meta" class="stock">{soldOut ? t(lang, 'offer.sold_out') : t(lang, 'offer.stock', { count: o.stock })}{o.endsAt && <><br />{t(lang, 'offer.until', { date: lastDay(o.endsAt, lang) })}</>}</p>
+  <p slot="meta" class="stock">{soldOut ? t(lang, 'offer.sold_out') : t(lang, 'offer.stock', { count: o.stock })}{o.endsAt && <><br />{t(lang, o.validityDays ? 'offer.sale_until' : 'offer.until', { date: lastDay(o.endsAt, lang) })}</>}</p>
   {included && <p class="stk" data-offer-sticker={owned ? 'owned' : 'included'}><Icon name={owned ? 'check-circle' : 'plus'} size={20} />{included}</p>}
   <details>
     <summary>{t(lang, 'offer.conditions')}<Icon name="chevron-down" size={18} /></summary>
-    <p>{o.description && `${offerText(o.description)} `}{t(lang, 'offer.single_use')} {t(lang, 'offer.where', { cafe: offerCafe(o.cafeName), address: o.cafeAddress })}</p>
+    <p>{o.description && `${offerText(o.description)} `}{t(lang, 'offer.single_use')} {t(lang, 'offer.where', { cafe: offerCafe(o.cafeName), address: o.cafeAddress })}{o.validityDays && ` ${t(lang, 'offer.validity', { count: o.validityDays })}`}{limited && ` ${o.once ? t(lang, 'offer.once') : t(lang, 'offer.cooldown', { count: o.cooldownDays! })}`}</p>
   </details>
   <Fragment slot="foot">
     <p class="cost"><Icon name="bean" size={24} /><b>{o.cost}</b> {t(lang, 'offer.woffees', { count: o.cost })}</p>
     {bons.length > 0 ? (
       <>
         <a class="btn btn-cta" href={seeBon} data-see-bon>{t(lang, 'offer.see_bon', { count: bons.length })}</a>
-        {!why && <button class="btn btn-ghost again" type="button" popovertarget={sheet}>{t(lang, 'offer.another')}</button>}
+        {!why && !limited && <button class="btn btn-ghost again" type="button" popovertarget={sheet}>{t(lang, 'offer.another')}</button>}
       </>
-    ) : soldOut || missing > 0 ? (
+    ) : why ? (
       <button class="btn btn-cta" type="button" disabled aria-describedby={`${sheet}-why`}>{t(lang, 'offer.redeem')}</button>
     ) : solde === null ? (
       <a class="btn btn-cta" href={login}>{t(lang, 'offer.login')}</a>
     ) : (
       <button class="btn btn-cta" type="button" popovertarget={sheet}>{t(lang, 'offer.redeem')}</button>
     )}
-    {why && <p class:list={['why', { 'visually-hidden': soldOut }]} id={bons.length === 0 ? `${sheet}-why` : undefined}>{why}</p>}
+    {why && !(limited && bons.length > 0) && <p class:list={['why', { 'visually-hidden': soldOut && !blocked }]} id={bons.length === 0 ? `${sheet}-why` : undefined}>{why}</p>}
   </Fragment>
 </PartnerCard>
-{solde !== null && !why && (
+{solde !== null && !why && !(limited && bons.length > 0) && (
   <div id={sheet} popover class="sheet shop-sheet" role="dialog" aria-labelledby={`${sheet}-t`}>
     <form method="post" action="/api/shop/redeem/">
       {sticker && <img src={stickerSrc(sticker)} alt="" width="512" height="512" loading="lazy" />}
@@ -64,6 +69,8 @@ const included = sticker && (owned ? t(lang, 'offer.sticker_owned') : t(lang, 'o
       <p><strong>{offerCafe(o.cafeName)}</strong></p>
       {bons.length > 0 && <p class="inc" data-already>{t(lang, 'offer.already', { count: bons.length })}</p>}
       <p>{t(lang, 'offer.confirm', { cost: o.cost, count: solde - o.cost })}</p>
+      {o.validityDays && dates.expiresAt && <p data-expire><strong>{t(lang, 'offer.until', { date: lastDay(dates.expiresAt, lang) })}.</strong> {t(lang, 'offer.no_refund')}</p>}
+      {o.once ? <p data-reprise>{t(lang, 'offer.once')}</p> : dates.againAt && (!o.endsAt || dates.againAt < o.endsAt) && <p data-reprise>{t(lang, 'offer.again_from', { date: bonDay(dates.againAt, lang) })}</p>}
       {included && <p class="inc">{included}</p>}
       <input type="hidden" name="offerId" value={o.id} />
       <input type="hidden" name="key" value={ulid()} />

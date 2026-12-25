@@ -103,6 +103,10 @@ describe('offres', () => {
     expect(seen).toMatchObject({ offres: 1, liste: [{ bons: 2, bonsAUtiliser: 1 }] });
     expect(JSON.stringify(seen)).not.toMatch(/"g"|AAAA/);
     expect(await offres(db, { cafe: 'cafe-1' }, new Date('2100-01-01'))).toMatchObject({ liste: [{ bons: 2, bonsAUtiliser: 0 }] });
+    await db.insert(s.redemptions).values({ id: 'r3', offerId: id, userId: 'g', code: 'CCCC-CCCC', createdAt: NOW, title: 'Un cookie', expiresAt: new Date('2027-02-01') });
+    expect((await offres(db, { cafe: 'cafe-1' }, new Date('2027-01-31'))).liste[0].bonsAUtiliser).toBe(2);
+    expect((await offres(db, { cafe: 'cafe-1' }, new Date('2027-02-01'))).liste[0].bonsAUtiliser).toBe(1);
+    await db.delete(s.redemptions).where(eq(s.redemptions.id, 'r3'));
     const out = await sim('offre statut', { offre: id, statut: 'archived' });
     expect(out.effets[0]).toContain('encore à utiliser : 1');
     expect(out.avertissements[0]).toContain('gérant');

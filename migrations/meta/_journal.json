@@ -155,6 +155,13 @@
       "when": 1798162853759,
       "tag": "0021_photos",
       "breakpoints": true
+    },
+    {
+      "idx": 22,
+      "version": "6",
+      "when": 1798200405778,
+      "tag": "0022_regles-des-bons",
+      "breakpoints": true
     }
   ]
 }
