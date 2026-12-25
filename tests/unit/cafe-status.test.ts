@@ -28,7 +28,7 @@ describe('fiche café : dernier passage et progression (issue 114)', () => {
     expect(lastVisitLine([{ on: '2026-03-12', retro: null }, { on: '2025-11-02', retro: 'day' }], today)).toBe('Dernier passage le 12 mars');
     expect(lastVisitLine([{ on: '2025-11-01', retro: 'day' }], today)).toBe('Dernier passage le 1er novembre 2025');
     expect(lastVisitLine([{ on: '2026-08-01', retro: 'month' }], today)).toBe('Dernier passage en août');
-    expect(lastVisitLine([{ on: '2026-08-01', retro: 'month' }, { on: '2026-08-01', retro: 'day' }], today)).toBe('Dernier passage le 1er août');
+    expect(lastVisitLine([{ on: '2025-08-01', retro: 'month' }], today)).toBe('Dernier passage en août 2025');
   });
   it('souvenirs sans date : « daté » s’ils se mêlent à des dates, rien du tout s’ils sont seuls ou sans passage', () => {
     expect(lastVisitLine([{ on: '2026-03-12', retro: null }, { on: '2026-12-20', retro: 'unknown' }], today)).toBe('Dernier passage daté le 12 mars');
@@ -40,10 +40,13 @@ describe('fiche café : dernier passage et progression (issue 114)', () => {
   });
   it('prochain palier de ville en cafés ; les autres objectifs gardent leur phrase', () => {
     const ville = { name: 'Argent', description: '', family: 'ville' as const, city: 'Liège', citySlug: 'liege' };
-    expect(goalText(ville, 2)).toBe('Plus que 2 cafés à Liège pour décrocher le sticker Argent\u00a0!');
-    expect(goalText(ville, 1)).toBe('Plus qu’un café à Liège pour décrocher le sticker Argent\u00a0!');
+    expect(goalText('argent:liege', ville, 2)).toBe('Plus que 2 cafés à Liège pour décrocher le sticker Argent\u00a0!');
+    expect(goalText('argent:liege', ville, 1)).toBe('Plus qu’un café à Liège pour décrocher le sticker Argent\u00a0!');
+    // Même famille « ville », autre unité : tampons sur place, quartiers. Jamais « cafés ».
+    expect(goalText('local-legend:liege', { ...ville, name: 'Local Legend' }, 5)).toBe('Encore 5 pour Liège · Local Legend.');
+    expect(goalText('carnet-complet:liege', { ...ville, name: 'Carnet complet' }, 1)).toBe('Plus qu’un pas pour Liège · Carnet complet.');
     const quartier = { name: 'Outremeuse', description: '', family: 'quartier' as const, city: 'Liège', citySlug: 'liege' };
-    expect(goalText(quartier, 3)).toBe('Encore 3 pour Outremeuse.');
-    expect(goalText(quartier, 1)).toBe('Plus qu’un pas pour Outremeuse.');
+    expect(goalText('quartier:liege:outremeuse', quartier, 3)).toBe('Encore 3 pour Outremeuse.');
+    expect(goalText('quartier:liege:outremeuse', quartier, 1)).toBe('Plus qu’un pas pour Outremeuse.');
   });
 });
