@@ -1,5 +1,6 @@
 import type { Db } from '../db/client';
 import { loadGraph } from './linking';
+import { OPEN_DAY } from './themes';
 
 /** Pages statiques indexables (FR seule publiée). */
 export const STATIC_PATHS = ['/fr/', '/fr/explore/', '/fr/carte/', '/fr/methode/', '/fr/mentions-legales/', '/fr/confidentialite/', '/fr/conditions/'];
@@ -10,6 +11,7 @@ export async function sitemapUrls(db: Db): Promise<{ path: string; lastmod?: Dat
   return [
     ...STATIC_PATHS.map((path) => ({ path })),
     ...g.cities.flatMap((c) => [c, ...c.pages].map((p) => ({ path: p.path, lastmod: c.lastmod }))),
+    ...g.cities.map((c) => ({ path: `${c.path}${OPEN_DAY.path}` })), // change chaque jour : pas de lastmod
     ...g.cafes.filter((c) => c.status === 'published').map((c) => ({ path: c.path, lastmod: c.updatedAt })),
   ];
 }

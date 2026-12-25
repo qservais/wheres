@@ -10,6 +10,7 @@ const PAGES = [
   ['fiche café', '/fr/belgique/liege/8grams-store/'],
   ['page thématique', '/fr/belgique/liege/cafes/brunch/'],
   ['page quartier', '/fr/belgique/liege/quartier/centre-carre/'],
+  ['ouverts aujourd’hui', '/fr/belgique/liege/cafes/ouverts-aujourdhui/'],
   ['fiche café scannée', '/fr/belgique/liege/8grams-store/?scan=1'],
   ['classement', '/fr/classement/'],
   ['boutique', '/fr/boutique/'],

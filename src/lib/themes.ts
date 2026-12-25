@@ -72,6 +72,8 @@ const TAG_THEMES = [
 const WORK_PLACE = 'télétravail';
 const worksHere = (c: ThemeCafe) => c.tags.includes('teletravail') || Boolean(c.specialties?.includes(WORK_PLACE));
 const SUNDAY_THEME = { slug: 'ouvert-dimanche', label: 'Ouverts le dimanche', title: 'Cafés ouverts le dimanche à {v} : {n} adresses et leurs horaires', h1: 'Les cafés ouverts le dimanche à {v}', q: 'Quels cafés sont ouverts le dimanche à {v} ?', lead: '{n} cafés du guide ouvrent le dimanche à {v}.' };
+/** La page « ouverts aujourd'hui » d'une ville (cafes/ouverts-aujourdhui.astro) : calculée à l'heure de la visite, donc hors du résolveur. */
+export const OPEN_DAY = { path: 'cafes/ouverts-aujourdhui/', label: 'Ouverts aujourd’hui' };
 /** Repères par ville : les cafés les plus proches, triés par distance. Coordonnées : OpenStreetMap (ODbL), nœud 5307127700 pour la gare. */
 const LANDMARKS: Record<string, { slug: string; label: string; title: string; h1: string; q: string; lead: string; from: string; lat: number; lon: number }[]> = {
   liege: [{ slug: 'gare-guillemins', label: 'Près de la gare des Guillemins', title: 'Cafés près de la gare de Liège-Guillemins', h1: 'Un café près de la gare des Guillemins', q: 'Où prendre un café près de la gare de Liège-Guillemins ?', lead: 'Les {n} cafés du guide les plus proches de la gare de Liège-Guillemins, du plus près au plus loin.', from: 'de la gare des Guillemins', lat: 50.624728, lon: 5.567065 }],

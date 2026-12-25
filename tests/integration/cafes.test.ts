@@ -3,7 +3,7 @@ import { applyD1Migrations } from 'cloudflare:test';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { getDb } from '../../src/db/client';
 import * as schema from '../../src/db/schema';
-import { enviesFor, getCafe, getCity, listPublishedCafes, openingTimes, openings, pickRandomUnvisited } from '../../src/domain/cafes';
+import { announcedOn, enviesFor, getCafe, getCity, listPublishedCafes, openingTimes, openings, pickRandomUnvisited } from '../../src/domain/cafes';
 import { jsonLdCafe } from '../../src/lib/seo';
 
 const db = getDb(env);
@@ -148,6 +148,9 @@ describe('envies, hasard et JSON-LD', () => {
     ]);
     const c = (await getCafe(db, 'liege', 'cafe-a'))!;
     expect(c.exceptions.map((e) => [e.date, e.source])).toEqual([['2099-12-25', ex.source], ['2099-12-26', null], ['2099-12-26', null], ['2099-12-27', ex.source], ['2099-12-29', null]]);
+    // La page « ouverts aujourd'hui » lit la même preuve, pour toute la ville en une requête : ni source privée, ni exception en attente.
+    expect([...(await announcedOn(db, '2099-12-25'))]).toEqual([['a', ex.source]]);
+    for (const d of ['2099-12-26', '2099-12-28', '2099-12-29']) expect((await announcedOn(db, d)).size, d).toBe(0);
     const ld = jsonLdCafe({ ...c, path: '/x/' }) as Record<string, unknown>;
     expect(ld.specialOpeningHoursSpecification).toEqual([
       { '@type': 'OpeningHoursSpecification', validFrom: '2099-12-25', validThrough: '2099-12-25', opens: '00:00', closes: '00:00' },

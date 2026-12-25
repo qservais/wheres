@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test';
 
 // Les écrans principaux, dans chaque navigateur et chaque gabarit (projets « webkit », « bureau », « tablette » et « petit » de playwright.config.ts) :
 // ils s'affichent, ne débordent pas en largeur, ne sautent pas et ne lèvent aucune erreur. Le détail de chaque écran a son propre fichier.
-const PAGES = ['', 'explore/', 'carte/', 'belgique/liege/', 'belgique/liege/8grams-store/', 'boutique/', 'classement/', 'passport/', 'profil/', 'methode/'];
+const PAGES = ['', 'explore/', 'carte/', 'belgique/liege/', 'belgique/liege/8grams-store/', 'belgique/liege/cafes/ouverts-aujourdhui/', 'boutique/', 'classement/', 'passport/', 'profil/', 'methode/'];
 
 // Connecté quand la session locale existe. WebKit n'envoie pas un cookie « Secure » en http : les pages et l'API sont donc demandées ici,
 // session comprise, vers notre serveur seulement. Les autres sites (tuiles de la carte) sont coupés.

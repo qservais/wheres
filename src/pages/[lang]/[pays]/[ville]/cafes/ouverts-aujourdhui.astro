@@ -1,0 +1,152 @@
+---
+// « Où boire un café maintenant, dimanche ou un jour férié ? » : une seule URL indexable par ville, calculée à l'heure de Bruxelles avec la règle
+// de la fiche et d'Explorer (src/lib/open-status.ts). Les autres jours (`?jour=`) sont des vues de la même page : canonical ici, noindex, hors sitemap.
+// Tout est dans le HTML. Rien ne dépend du visiteur. Deux requêtes pour toute la ville (horaires, annonces du jour), jamais une par café.
+import { env } from 'cloudflare:workers';
+import Base from '../../../../../layouts/Base.astro';
+import Icon from '../../../../../components/Icon.astro';
+import SectionLabel from '../../../../../components/SectionLabel.astro';
+import ThemeLinks from '../../../../../components/ThemeLinks.astro';
+import { getDb } from '../../../../../db/client';
+import { announcedOn, openings } from '../../../../../domain/cafes';
+import { slot } from '../../../../../lib/hours';
+import { isPublishedLang } from '../../../../../lib/i18n';
+import { loadCityPages } from '../../../../../lib/linking';
+import { dayChoices, dayLine, holidayNote, local, type DayGroup } from '../../../../../lib/open-status';
+import { jsonLdBreadcrumb, jsonLdItemList } from '../../../../../lib/seo';
+import { OPEN_DAY } from '../../../../../lib/themes';
+
+const { lang, pays, ville } = Astro.params;
+const db = getDb(env);
+const data = isPublishedLang(lang) && pays && ville ? await loadCityPages(db, pays, ville) : null;
+if (!isPublishedLang(lang) || !data || !data.cafes.length) return new Response(null, { status: 404 });
+const { city, cafes, pages } = data;
+const cityPath = `/${lang}/${city.countrySlug}/${city.slug}/`, path = `${cityPath}${OPEN_DAY.path}`;
+
+const now = new Date(), today = local(now).day, choices = dayChoices(today);
+const asked = Astro.url.searchParams.get('jour');
+// Un jour passé, inconnu ou aujourd'hui : la page du jour, jamais une annonce périmée.
+if (asked !== null && (asked === today || !choices.some((c) => c.day === asked))) return new Response(null, { status: 302, headers: { location: path, 'cache-control': 'no-store' } });
+const day = asked ?? today, isToday = day === today;
+Astro.response.headers.set('Cache-Control', 'public, s-maxage=300');
+
+const [open, announced] = await Promise.all([openings(db, now), announcedOn(db, day)]);
+const rows = cafes.map((cafe) => ({ cafe, ...dayLine(open.times(cafe), day, now) }));
+const first = (r: (typeof rows)[number]) => r.slots[0]?.opens ?? '';
+const of = (g: DayGroup) => rows.filter((r) => r.group === g).sort((a, b) => first(a).localeCompare(first(b)) || a.cafe.name.localeCompare(b.cafe.name, 'fr'));
+const groups = ([
+  ['now', 'Ouverts maintenant'], ['later', 'Ouvrent plus tard'], ['open', 'Ouverts ce jour-là'],
+  ['unsure', 'Horaires à confirmer'], ['closed', isToday ? 'Fermés aujourd’hui' : 'Fermés ce jour-là'],
+] as [DayGroup, string][]).map(([id, title]) => ({ id, title, rows: of(id) })).filter((g) => g.rows.length);
+const confirmed = rows.filter((r) => r.group === 'now' || r.group === 'later' || r.group === 'open');
+const unsure = rows.filter((r) => r.group === 'unsure').length;
+
+const fmt = (d: string, o: Intl.DateTimeFormatOptions) => new Date(`${d}T12:00:00Z`).toLocaleDateString('fr-BE', { timeZone: 'UTC', ...o });
+const full = fmt(day, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+const clock = now.toLocaleTimeString('fr-BE', { timeZone: 'Europe/Brussels', hour: '2-digit', minute: '2-digit' }).replace(':', '\u202Fh\u202F');
+const pill = (d: string, i: number) => (i === 0 ? 'Aujourd’hui' : i === 1 ? 'Demain' : fmt(d, { weekday: 'short', day: 'numeric', ...(i > 6 ? { month: 'short' } : {}) }));
+const cityTitle = `Les meilleurs cafés de ${city.nameFr}`;
+const h1 = isToday ? `Les cafés ouverts aujourd’hui à ${city.nameFr}` : `Les cafés ouverts le ${fmt(day, { weekday: 'long', day: 'numeric', month: 'long' })} à ${city.nameFr}`;
+const description = `Les cafés du guide ouverts à ${city.nameFr} maintenant, plus tard dans la journée, les jours suivants et les jours fériés. Heure de Bruxelles, horaires annoncés par les cafés.`;
+const note = holidayNote(day);
+const plural = (n: number, one: string, many: string) => `${n} ${n > 1 ? many : one}`;
+const sunday = pages.find((p) => p.kind === 'cafes' && p.slug === 'ouvert-dimanche');
+---
+<Base
+  lang={lang}
+  title={isToday ? `Cafés ouverts aujourd’hui à ${city.nameFr} : maintenant, ce week-end et les jours fériés` : h1}
+  description={description}
+  canonical={new URL(path, Astro.site).href}
+  noindex={!isToday}
+  jsonLd={[
+    jsonLdBreadcrumb([{ name: 'Accueil', path: `/${lang}/` }, { name: cityTitle, path: cityPath }, { name: h1, path }]),
+    ...(isToday && confirmed.length ? [jsonLdItemList(h1, path, confirmed.map((r) => ({ name: r.cafe.name, path: `${cityPath}${r.cafe.slug}/` })))] : []),
+  ]}
+>
+  <div class="checker" aria-hidden="true"></div>
+  <header class="head wrap">
+    <a class="where" href={cityPath}><Icon name="arrow-left" size={16} />{cityTitle}</a>
+    <h1>{h1}</h1>
+    <p class="lede">
+      <time datetime={day}>{full.charAt(0).toUpperCase() + full.slice(1)}</time>{isToday && `, à ${clock}`}, heure de Bruxelles.
+      {confirmed.length > 0 && (isToday
+        ? ` ${plural(confirmed.length, 'café du guide est ouvert ou ouvre encore', 'cafés du guide sont ouverts ou ouvrent encore')} aujourd’hui, sur ${cafes.length}.`
+        : ` ${plural(confirmed.length, 'café du guide ouvre', 'cafés du guide ouvrent')} ce jour-là, sur ${cafes.length}.`)}
+    </p>
+    {note && <p class="note">{note}</p>}
+    {confirmed.length === 0 && (
+      <p class="note">Aucune ouverture n’est confirmée pour ce jour.{unsure > 0 && ` Ça ne veut pas dire que tout est fermé : ${plural(unsure, 'café n’a pas encore annoncé ses horaires', 'cafés n’ont pas encore annoncé leurs horaires')}.`}</p>
+    )}
+    <nav class="days" aria-label="Choisir un jour">
+      <ul role="list">
+        {choices.map((c, i) => (
+          <li><a href={i === 0 ? path : `${path}?jour=${c.day}`} aria-current={c.day === day ? 'page' : undefined} rel={i === 0 ? undefined : 'nofollow'}>{pill(c.day, i)}{c.holiday && <span class="f">· {c.holiday}</span>}</a></li>
+        ))}
+      </ul>
+    </nav>
+  </header>
+
+  {groups.map((g) => (
+    <section class="group wrap" aria-labelledby={`g-${g.id}`}>
+      <SectionLabel id={`g-${g.id}`} text={g.title} />
+      <ul class="rows" role="list" data-group={g.id}>
+        {g.rows.map((r) => (
+          <li>
+            <a class="name" href={`${cityPath}${r.cafe.slug}/`}>{r.cafe.name}</a>
+            {r.cafe.quartier && <span class="q">{r.cafe.quartier}</span>}
+            <p class="when">
+              {r.text && <strong>{r.text}</strong>}
+              {r.slots.map((s) => <span class="slot">{slot(s)}</span>)}
+            </p>
+            {r.announced && (
+              <p class="proof">Annoncé par le café{announced.has(r.cafe.id) && <>{' · '}<a href={announced.get(r.cafe.id)} target="_blank" rel="noopener nofollow">source<span class="visually-hidden"> de l’annonce de {r.cafe.name}</span></a></>}</p>
+            )}
+          </li>
+        ))}
+      </ul>
+    </section>
+  ))}
+
+  <section class="about wrap" aria-labelledby="about-title">
+    <SectionLabel id="about-title" text="Comment lire cette page" />
+    <p>Même calcul que sur chaque fiche : les horaires habituels du café, remplacés par ce qu’il annonce lui-même pour un jour particulier. Un jour férié sans annonce reste « à confirmer », jamais « fermé ». Chaque nom mène à la fiche, avec ses sources.</p>
+    <a class="more" href={`/${lang}/methode/`}>Notre méthode<Icon name="chevron-right" size={16} /></a>
+  </section>
+
+  <div class="checker next" aria-hidden="true"></div>
+  <ThemeLinks id="next-title" title={`Continuer à ${city.nameFr}`} links={[
+    ...(sunday ? [{ label: sunday.label, href: `${cityPath}${sunday.path}`, n: sunday.cafes.length }] : []),
+    { label: `Tous les cafés de ${city.nameFr}`, href: cityPath, n: cafes.length },
+  ]} />
+</Base>
+
+<style>
+  .head { display: grid; gap: var(--s-3); padding-top: var(--s-4); }
+  .where { justify-self: start; display: inline-flex; align-items: center; gap: var(--s-1); min-height: var(--tap); font-size: var(--fs-sm); font-weight: 700; text-transform: uppercase; letter-spacing: .04em; text-decoration: none; }
+  @media (hover: hover) { .where:hover { text-decoration: underline; } }
+  h1 { font-size: clamp(2.25rem, 1.3rem + 4.6vw, 4.5rem); max-width: 18ch; }
+  .lede { margin: 0; max-width: 38rem; font-size: var(--fs-ml); line-height: 1.45; font-weight: 500; }
+  .note { margin: 0; max-width: 38rem; justify-self: start; padding: var(--s-2) var(--s-3); background: var(--miel); font-size: var(--fs-sm); font-weight: 700; }
+  /* Jours : pastilles rondes, sur plusieurs lignes plutôt qu'en défilement caché. */
+  .days ul { list-style: none; margin: var(--s-2) 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: var(--s-2); }
+  .days a { display: inline-flex; align-items: center; gap: .35em; min-height: var(--tap); padding: 0 var(--s-4); border: var(--rule); border-radius: 999px; background: var(--paper); color: var(--ink); font-size: var(--fs-sm); font-weight: 700; text-decoration: none; white-space: nowrap; }
+  .days a[aria-current] { background: var(--ink); color: var(--paper); }
+  .days .f { font-weight: 500; }
+  @media (hover: hover) { .days a:not([aria-current]):hover { background: var(--miel); } }
+
+  .group, .about { margin-top: var(--s-6); display: grid; gap: var(--s-4); }
+  .group :global(h2), .about :global(h2) { font-size: var(--fs-xl); }
+  .rows { list-style: none; margin: 0; padding: 0; border-top: var(--rule); }
+  .rows li { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: baseline; gap: 2px var(--s-3); padding: var(--s-3) 0; border-bottom: var(--rule); }
+  .name { display: inline-flex; align-items: center; min-height: var(--tap); font-weight: 700; font-size: var(--fs-md); overflow-wrap: anywhere; }
+  .q { font-size: var(--fs-xs); font-weight: 600; text-align: right; }
+  .when, .proof { grid-column: 1 / -1; margin: 0; font-size: var(--fs-sm); }
+  .when { display: flex; flex-wrap: wrap; gap: 2px var(--s-3); font-variant-numeric: tabular-nums; }
+  .when:empty { display: none; }
+  .proof { font-size: var(--fs-xs); }
+  .proof a { display: inline-block; padding-block: 10px; margin-block: -10px; }
+  @media (min-width: 48rem) { .rows { max-width: 44rem; } }
+  .about p { margin: 0; max-width: 38rem; }
+  .more { display: inline-flex; align-items: center; gap: var(--s-1); min-height: var(--tap); font-weight: 700; justify-self: start; }
+  .next { margin-top: var(--s-7); }
+</style>
