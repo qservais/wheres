@@ -1,6 +1,6 @@
 ---
 // Actions de la fiche café (kit V8 § 2) : une rangée de 3 actions « Y aller » | « À visiter » | « J'y suis allé / J'y retourne »,
-// puis une ligne d'état compacte (« 2 passages · Voir mon journal » ou « Pas encore visité »).
+// puis une ligne d'état compacte (« 2 passages · Voir mon journal » ou « Pas encore visité ») et, dessous, « Dernier passage le 12 mars ».
 // Règle : un seul CTA de visite visible à la fois. Sur mobile, la barre du bas (TabBar, variante actions) porte toujours
 // le retour et le Passeport ; elle ne montre le CTA de visite que si celui de la rangée est hors écran
 // (IntersectionObserver → data-inline-cta). Desktop : pas de barre.
@@ -13,7 +13,6 @@ import ContextBack from './ContextBack.astro';
 import TabBar from './TabBar.astro';
 import GoThere from './GoThere.astro';
 import Progress from './Progress.astro';
-import { type VisitStatus } from './StatusChip.astro';
 import { env } from 'cloudflare:workers';
 import { getDb } from '../db/client';
 import CityComplete from './CityComplete.astro';
@@ -22,6 +21,7 @@ import { eq } from 'drizzle-orm';
 import { cityReferenceCafeIds } from '../domain/collection';
 import { todayInBrussels } from '../domain/secret-stickers';
 import { cafeData } from '../lib/once';
+import { lastVisitLine, leftHint } from '../lib/cafe-status';
 import { evaluateBadges, listUserBadges, type Progress as BadgeProgress } from '../domain/badges';
 import { cities } from '../db/schema';
 import { nextGoal } from '../domain/passport';
@@ -56,9 +56,8 @@ const cityDone = (Astro.url.searchParams.get('timbres') ?? '').split(',').includ
 const sheetId = `visite-${cafeSlug}`;
 const confirmId = `confirmer-${cafeSlug}`;
 const todayVisit = mine.find((v) => v.on === today && !v.retro); // un souvenir n'est pas la visite du jour
-// Statut affiché = celui de la donnée : une visite confirmée l'emporte, puis déclarée, sinon souvenir.
-const pastStatus: VisitStatus = mine.some((v) => v.c === 'confirmed') ? 'confirmed' : mine.some((v) => !v.retro) ? 'declared' : mine.length ? 'souvenir' : 'declared';
-const pastLabel = { confirmed: 'Déjà confirmé sur place', declared: 'Visite notée', souvenir: 'Souvenir' }[pastStatus as 'confirmed' | 'declared' | 'souvenir'];
+// Le résumé ne dit plus le statut de chaque passage (« Visite notée » se lisait comme un avis sur le café) : il reste au journal.
+const lastVisit = lastVisitLine(mine, today);
 const pastId = `souvenir-${cafeSlug}`;
 const thisMonth = today.slice(0, 7);
 const souvenir = Astro.url.searchParams.has('souvenirs') ? { added: Number(Astro.url.searchParams.get('souvenirs')) || 0, woffees: earned } : null;
@@ -124,7 +123,7 @@ const visitCount = passages(state?.visits || 1);
   {user && (
     <p class="p-next" data-next data-when="again declared done" data-fresh={ticket ? '' : undefined} hidden={!goal}>
       <Icon name="medal" size={18} />
-      <span>{goal?.text}. <a href={goal?.href}>{goal?.cta}</a></span>
+      <span>{goal?.text} <a href={goal?.href}>{goal?.cta}</a></span>
     </p>
   )}
   <!-- Ligne d'état compacte : chaque [data-when] n'apparaît que dans l'état courant. -->
@@ -132,10 +131,12 @@ const visitCount = passages(state?.visits || 1);
     {user ? (
       <>
         <p class="p-status" data-when="new">Pas encore visité</p>
-        <p class="p-status" data-when="again"><Icon name={pastStatus === 'confirmed' ? 'visit-onsite' : pastStatus === 'souvenir' ? 'visit-memory' : 'visit-declared'} size={18} /><span><span data-visit-count>{visitCount}</span> · {pastLabel}</span></p>
+        <p class="p-status" data-when="again"><span data-visit-count>{visitCount}</span></p>
         <p class="p-status" data-when="declared"><Icon name="visit-declared" size={18} />Notée aujourd’hui</p>
         <p class="p-status" data-when="done"><Icon name="visit-onsite" size={18} />Sur place aujourd’hui, compte au classement</p>
         <a class="p-link" href="/fr/passport/journal/" data-when="again declared done">Voir mon journal<Icon name="arrow-right" size={16} /></a>
+        <!-- Toujours rendue pour un membre : le script la remplace après une visite ajoutée. -->
+        <p class="p-last" data-last-visit data-when="again" hidden={!lastVisit}>{lastVisit}</p>
       </>
     ) : <p class="p-status">Garde la trace de tes cafés dans un passeport, c’est gratuit.</p>}
   </div>
@@ -160,7 +161,7 @@ const visitCount = passages(state?.visits || 1);
   {progress && (
     <div class="p-city" data-city-progress data-total={progress.total}>
       <Progress label={`Passeport de ${city.name}`} value={progress.visited} max={progress.total}
-        hint={left > 0 ? `${left} café${left > 1 ? 's' : ''} à explorer` : 'Ville complète'} />
+        hint={leftHint(left)} />
     </div>
   )}
 
@@ -262,6 +263,7 @@ const visitCount = passages(state?.visits || 1);
   import { track } from '../scripts/analytics';
   import { haversineMeters, MAX_ACCURACY_M, VISIT_RADIUS_M } from '../lib/geo';
   import { locationAllowed } from '../lib/locate';
+  import { leftHint } from '../lib/cafe-status';
   import { shrinkPhoto } from '../scripts/photo';
   import { revealBadges } from '../scripts/sticker-reveal';
   import '../scripts/drink'; // pastilles « Qu'as-tu pris ? » du ticket
@@ -340,7 +342,7 @@ const visitCount = passages(state?.visits || 1);
       const total = Number(city.dataset.total), left = total - bar.value;
       city.querySelector('.pg-label span:last-child')!.textContent = `${bar.value} / ${total}`;
       const hint = city.querySelector('.pg-hint');
-      if (hint) hint.textContent = left > 0 ? `${left} café${left > 1 ? 's' : ''} à explorer` : 'Ville complète';
+      if (hint) hint.textContent = leftHint(left);
     }
     actions.querySelector('[data-ticket]')?.remove(); // un nouveau tampon remplace le ticket précédent
     const bal = document.querySelector<HTMLElement>('[data-woffee-balance]');
@@ -358,7 +360,7 @@ const visitCount = passages(state?.visits || 1);
       if (!actions.isConnected) return; // déjà sur un autre écran : celui-ci sera relu en revenant
       if (!html) return location.replace(`${url}#ticket`); // repli : la page entière, rendue par le serveur
       const doc = new DOMParser().parseFromString(html, 'text/html');
-      for (const sel of ['[data-ticket-slot]', '[data-next]', '[data-visit-count]']) {
+      for (const sel of ['[data-ticket-slot]', '[data-next]', '[data-visit-count]', '[data-last-visit]']) {
         const fresh = doc.querySelector(sel), old = actions.querySelector(sel);
         if (!fresh || !old) continue;
         // La région aria-live du ticket reste en place et reçoit son contenu : remplacée toute remplie, elle ne serait pas annoncée.
@@ -518,6 +520,8 @@ const visitCount = passages(state?.visits || 1);
   .status-line { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; column-gap: var(--s-3); min-height: var(--tap); border-bottom: 1px solid color-mix(in oklab, var(--ink) 23%, transparent); }
   .p-status { display: flex; align-items: center; gap: 6px; margin: 0; font: 600 var(--fs-sm)/1.35 var(--font-ui); }
   .p-status :global(.icon) { flex: none; }
+  .p-last { flex-basis: 100%; margin: 0; padding-bottom: var(--s-2); font: 400 var(--fs-sm)/1.4 var(--font-ui); }
+  .p-last[hidden] { display: none; }
   .p-counts, .p-next { display: flex; align-items: center; gap: var(--s-2); margin: 0; padding: var(--s-2) var(--s-3); background: color-mix(in oklab, var(--miel) 35%, var(--paper)); font-size: var(--fs-sm); }
   .p-counts :global(.icon), .p-next :global(.icon) { flex: none; }
   .p-next[hidden], .tk-slot:empty, .cafe-actions:has([data-ticket]) .p-next { display: none; }

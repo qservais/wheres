@@ -120,9 +120,15 @@ test.describe('connecté', () => {
     await page.goto(FICHE);
     await expect(page.locator('.status-line .p-status:visible')).toHaveCount(1);
     const status = await page.locator('.status-line .p-status:visible').textContent();
-    if (/passage/.test(status!)) await expect(page.locator('.status-line').getByRole('link', { name: /Voir mon journal/ })).toHaveAttribute('href', '/fr/passport/journal/');
+    if (/passage/.test(status!)) {
+      await expect(page.locator('.status-line').getByRole('link', { name: /Voir mon journal/ })).toHaveAttribute('href', '/fr/passport/journal/');
+      expect(status).toMatch(/^\d+ passages?$/); // le statut de chaque passage reste au journal (issue 114)
+      const last = page.locator('[data-last-visit]');
+      if (await last.isVisible()) await expect(last).toHaveText(/^Dernier passage (daté )?(le (1er|\d{1,2})|en) \S+( \d{4})?$/);
+    }
     else expect(status).toMatch(/Pas encore visité|aujourd/);
     await expect(page.locator('progress:visible')).toHaveCount(1);
+    await expect(page.locator('[data-city-progress] .pg-hint')).toHaveText(/^(Encore (?![01] )\d+ cafés à découvrir|Plus qu’un café à découvrir|Ville complète)$/);
     await oneCta(page);
   });
   test('feuille de visite : deux parcours + « Ajouter une visite passée » ; refus de position → rien envoyé', async ({ page }) => {

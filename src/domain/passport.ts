@@ -3,7 +3,7 @@
 import { and, eq } from 'drizzle-orm';
 import type { Db } from '../db/client';
 import { cities, collections, countries } from '../db/schema';
-import { evaluateBadges, listUserBadges, loadGuide, type BadgeEvaluation } from './badges';
+import { evaluateBadges, listUserBadges, loadGuide, type BadgeEvaluation, type BadgeInfo } from './badges';
 import { listVisits } from './collection';
 import { myStickers } from './shop';
 import { ownedSticker } from '../lib/stickers';
@@ -16,6 +16,11 @@ const publishedRefCities = (db: Db) => db.select({ id: cities.id, slug: cities.s
   .from(collections).innerJoin(cities, eq(cities.id, collections.cityId)).innerJoin(countries, eq(countries.id, cities.countryId))
   .where(and(eq(collections.kind, 'city_reference'), eq(cities.status, 'published'))).all();
 
+/** Palier de ville : il se compte en cafés, on le dit. Les autres familles (villes, quartiers, avis) gardent leur phrase. Ponctuation comprise. */
+export const goalText = (i: BadgeInfo, left: number) => (i.family === 'ville' && i.city
+  ? `Plus qu${left === 1 ? '’un café' : `e ${left} cafés`} à ${i.city} pour décrocher le sticker ${i.name}\u00a0!`
+  : `${left === 1 ? 'Plus qu’un pas' : `Encore ${left}`} pour ${stickerName(i)}.`);
+
 /** « Et maintenant ? » : l'objectif public le plus proche (withinReach) et le lien vers les cafés qui le font avancer. */
 export async function nextGoal(db: Db, lang: string, ev: Pick<BadgeEvaluation, 'progress' | 'info' | 'awarded'>) {
   const rc = await publishedRefCities(db);
@@ -23,7 +28,7 @@ export async function nextGoal(db: Db, lang: string, ev: Pick<BadgeEvaluation, '
   if (!reach) return null;
   const i = ev.info[reach.id], left = reach.p.target - reach.p.current;
   const { href, filtered } = reachHref(reach.id, i, lang, new Map(rc.map((c) => [c.slug, c.countrySlug])));
-  return { text: left === 1 ? `Plus qu’un pas pour ${stickerName(i)}` : `Encore ${left} pour ${stickerName(i)}`, href, cta: filtered ? 'Voir les cafés qui comptent' : 'Explorer' };
+  return { text: goalText(i, left), href, cta: filtered ? 'Voir les cafés qui comptent' : 'Explorer' };
 }
 
 export async function loadPassport(db: Db, userId: string, { award = false } = {}) {
