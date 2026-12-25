@@ -1,12 +1,12 @@
 # État du projet
 
-Relevé le 24/12/2026. Ce fichier donne l'essentiel ; l'état à la minute vient de `node scripts/sync.mjs`. On le modifie quand un chantier, un problème ou une version change, pas à chaque PR.
+Relevé le 25/12/2026. Ce fichier donne l'essentiel ; l'état à la minute vient de `node scripts/sync.mjs`. On le modifie quand un chantier, un problème ou une version change, pas à chaque PR.
 
 ## Versions
 
 | Canal | État |
 |---|---|
-| Web | en ligne sur wheres.coffee, déployé jusqu'à la PR 93. Les PR suivantes ne contiennent que des données ou de la documentation |
+| Web | en ligne sur wheres.coffee, déployé jusqu'à la PR 93. `main` contient les migrations 0020 et 0021 : ne pas déployer avant de les appliquer, avec l'accord de Quentin |
 | iPhone | 1.0.0, build 36 chez les testeurs (TestFlight). Fiche App Store en préparation, **pas soumise** |
 | Android | compile et passe les tests automatiques. Pas publié : pas encore de compte Google Play |
 
@@ -14,11 +14,11 @@ Relevé le 24/12/2026. Ce fichier donne l'essentiel ; l'état à la minute vient
 
 | Chantier | Référence | État |
 |---|---|---|
-| Gestion du guide en discutant | `docs/gestion.md` | conception validée. Lot 0 (socle) écrit, revue indépendante de ChatGPT avant fusion |
+| Gestion du guide en discutant | `docs/gestion.md` | lot 0 (socle) fusionné ; lot 1 : photos et fiches écrites. Mise en production en attente de l'accord sur les migrations |
 | Collaboration ChatGPT, Claude, Quentin | ce document | mise en place |
 | King du comptoir | PR 85 | prêt, éteint, attend la validation des règles. En conflit avec `main` |
 | Une seule échelle de texte | PR 89 | prêt, attend l'avis sur les captures |
-| Envoi iPhone depuis le Mac | PR 80 | prêt, fusion suspendue par Quentin |
+| Envoi iPhone depuis le Mac | PR 80 | fusionné. Aucun envoi TestFlight sans demande de Quentin |
 
 ## Problèmes connus
 
@@ -27,7 +27,7 @@ Relevé le 24/12/2026. Ce fichier donne l'essentiel ; l'état à la minute vient
 - **Stockage** : le développement et la production partagent le même espace de photos.
 - **Guide** : quelques cafés sans horaires ou sans photo ; des fiches restent à vérifier.
 - **Gestion** : la page existe, mais l'accès administrateur n'est pas encore ouvert en production.
-- **Documents datés** : `mobile/README.md` dit que rien ne se compile sur le Mac et que les builds partent de GitHub. C'est faux depuis le 24/12/2026 ; la PR 80 le corrige.
+- **Documents datés** : `mobile/README.md` dit que rien ne se compile sur le Mac et que les builds partent de GitHub. Corrigé par la PR 80.
 
 ## Décisions attendues
 

@@ -90,7 +90,7 @@ const date: Operation = {
       if (!old) return { ...base, patches: [] };
       // Supprimer sa ligne perdrait sa note, qui ne doit pas entrer dans l'historique.
       if (old.source === 'owner' || old.note) throw new OpsError('Date posée par le gérant : c’est à lui de la retirer.');
-      return { ...base, patches: [{ table: 'opening_exceptions', key: { id: old.id }, before: { cafe_id: cafe.id, date: day, closed: old.closed ? 1 : 0, opens: old.opens, closes: old.closes, source: old.source, created_by: old.createdBy, status: old.status }, after: null }] };
+      return { ...base, patches: [{ table: 'opening_exceptions', key: { id: old.id }, before: { cafe_id: cafe.id, date: day, closed: old.closed ? 1 : 0, opens: old.opens, closes: old.closes, source: old.source, status: old.status }, after: null }] };
     }
     const url = source(args.source), list = closed ? [] : slots(args.heures!);
     if (!closed && list.length !== 1) throw new OpsError('--heures attend un seul créneau pour une date.');
@@ -100,7 +100,7 @@ const date: Operation = {
     return {
       ...base, warnings, patches: [old
         ? { table: 'opening_exceptions', key: { id: old.id }, before: { closed: old.closed ? 1 : 0, opens: old.opens, closes: old.closes, source: old.source, status: old.status }, after }
-        : { table: 'opening_exceptions', key: { id: `${cafe.id}-${day}` }, before: null, after: { cafe_id: cafe.id, date: day, ...after, created_by: null } }],
+        : { table: 'opening_exceptions', key: { id: `${cafe.id}-${day}` }, before: null, after: { cafe_id: cafe.id, date: day, ...after } }],
     };
   },
 };

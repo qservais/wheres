@@ -4,7 +4,7 @@ import type { Db } from '../../src/db/client';
 import * as s from '../../src/db/schema';
 import { popularCafeIds } from '../../src/domain/cafe-badges';
 import { getCafe, listPublishedCafes } from '../../src/domain/cafes';
-import { OpsError, publishCafe, setCafeStatus, setInstitution, suppressPopular } from '../../scripts/ops/ops';
+import { appliquer, OpsError, publishCafe, setCafeStatus } from '../../scripts/ops/ops';
 import { seedUser, seedWorld } from '../helpers/fixtures';
 
 const now = new Date('2026-12-21T12:00:00Z');
@@ -46,13 +46,13 @@ describe('« Nouveau ! » : date de première publication', () => {
 
 describe('« Institution »', () => {
   it('décision manuelle avec raison, journalisée ; raison jamais exposée', async () => {
-    await expect(setInstitution(db, 'k3', true, '  ')).rejects.toBeInstanceOf(OpsError);
-    await setInstitution(db, 'k3', true, 'Torréfacteur liégeois depuis 1950');
+    await expect((async () => appliquer(db, 'cafe institution', { cafe: 'k3', valeur: 'oui', raison: '  ' }))()).rejects.toBeInstanceOf(OpsError);
+    await appliquer(db, 'cafe institution', { cafe: 'k3', valeur: 'oui', raison: 'Torréfacteur liégeois depuis 1950' });
     const card = (await listPublishedCafes(db)).find((c) => c.id === 'k3')!;
     expect(card.badges).toEqual(['institution']);
     expect(JSON.stringify(card)).not.toContain('1950');
     expect(await audits('cafe.institution_set')).toHaveLength(1);
-    await setInstitution(db, 'k3', false, 'erreur de saisie');
+    await appliquer(db, 'cafe institution', { cafe: 'k3', valeur: 'non', raison: 'erreur de saisie' });
     expect((await listPublishedCafes(db)).find((c) => c.id === 'k3')!.badges).toEqual([]);
     expect(await audits('cafe.institution_unset')).toHaveLength(1);
   });
@@ -75,9 +75,9 @@ describe('« Chouchou du coin » (requête)', () => {
 
   it('retrait admin journalisé, puis rétabli', async () => {
     for (const m of members) await visit(m, 'k4', 'confirmed', daysAgo(1));
-    await suppressPopular(db, 'k4', true, 'badge inadapté');
+    await appliquer(db, 'cafe chouchou', { cafe: 'k4', valeur: 'non', raison: 'badge inadapté' });
     expect((await popularCafeIds(db, now)).size).toBe(0);
-    await suppressPopular(db, 'k4', false, 'retour');
+    await appliquer(db, 'cafe chouchou', { cafe: 'k4', valeur: 'oui', raison: 'retour' });
     expect(await popularCafeIds(db, now)).toEqual(new Set(['k4']));
     expect(await audits('cafe.popular_suppress')).toHaveLength(1);
   });

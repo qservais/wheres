@@ -88,7 +88,7 @@ export const cafes = sqliteTable('cafes', {
   verifiedAt: ts('verified_at'),
   /** Première publication réelle dans le guide (badge « Nouveau ! »). Posée une seule fois par l'ops ; null pour l'import initial. */
   guidePublishedAt: ts('guide_published_at'),
-  /** Badge « Institution » : décision éditoriale manuelle (scripts/ops/set-institution.ts). Null = pas une institution. Raison interne, jamais affichée. */
+  /** Badge « Institution » : décision éditoriale manuelle (`cafe institution`). Null = pas une institution. Raison interne, jamais affichée. */
   institutionAt: ts('institution_at'),
   institutionReason: text('institution_reason'),
   /** Retrait éditorial du badge « Chouchou du coin » (calculé), sans toucher aux interactions. */
@@ -102,7 +102,7 @@ export const cafes = sqliteTable('cafes', {
 ]);
 
 /** Enseigne multi-adresses (affichage seulement) : chaque adresse reste un café distinct pour visites, scores, badges.
- * Groupement manuel (scripts/ops/set-cafe-group.ts), jamais heuristique, jamais entre deux villes. */
+ * Groupement manuel (`cafe enseigne`), jamais heuristique, jamais entre deux villes. */
 export const cafeGroups = sqliteTable('cafe_groups', {
   id: text('id').primaryKey(),
   cityId: text('city_id').notNull().references(() => cities.id),

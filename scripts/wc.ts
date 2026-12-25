@@ -3,6 +3,7 @@ import path from 'node:path';
 import { OpsError } from '../src/domain/cafe-ops';
 import { execute, history, simulate, type Args } from '../src/domain/ops/engine';
 import { wholeNumber } from '../src/domain/ops/limits';
+import { LECTURES } from '../src/domain/ops/lecture';
 import { OPERATIONS } from '../src/domain/ops/operations';
 import { confirmLine, confirmWith, run } from './ops/_cli';
 import { A_CONFIRMER } from './ops/ops';
@@ -10,7 +11,7 @@ import { A_CONFIRMER } from './ops/ops';
 const USAGE = [
   'npx tsx scripts/wc.ts <commande> [--env prod] : simule', '  … --apply : exécute une opération simple', '  confirmer <code> <même commande> : exécute une opération sensible, après le oui de Quentin',
   `  confirmer <code> <commande de scripts/ops> : ${A_CONFIRMER.join(', ')}`,
-  '  historique [--cafe <slug>] [--limite 20]', ...OPERATIONS.map((o) => `  ${o.usage}${o.sensitive ? '   [sensible]' : ''}`),
+  '  historique [--cafe <slug>] [--limite 20]', ...LECTURES.map((o) => `  ${o.usage}   [lecture]`), ...OPERATIONS.map((o) => `  ${o.usage}${o.sensitive ? '   [sensible]' : ''}`),
 ].join('\n');
 
 // La demande d'accord de Claude Code reconnaît le début de la commande : « confirmer » doit donc être le premier mot.
@@ -24,10 +25,12 @@ if (script) {
 } else await engine();
 
 async function engine() {
-  const names = new Set(['cafe', ...OPERATIONS.flatMap((o) => o.options)]);
-  await run(USAGE, { apply: { type: 'boolean' }, limite: { type: 'string' }, ...Object.fromEntries([...names].map((n) => [n, { type: 'string' as const }])) }, (args, [first]) => (first === 'confirmer' || (args.apply && first !== 'historique') ? 'courante' : 'lecture'), async ({ db, env, args, positionals }) => {
+  const names = new Set(['cafe', ...[...OPERATIONS, ...LECTURES].flatMap((o): readonly string[] => o.options)]);
+  await run(USAGE, { apply: { type: 'boolean' }, limite: { type: 'string' }, ...Object.fromEntries([...names].map((n) => [n, { type: 'string' as const }])) }, (args, [first, second]) => (LECTURES.some((l) => l.name === `${first} ${second}`) ? 'lecture' : first === 'confirmer' || (args.apply && first !== 'historique') ? 'courante' : 'lecture'), async ({ db, env, args, positionals }) => {
     if (positionals[0] === 'historique') return history(db, { cafe: args.cafe as string | undefined, limit: wholeNumber((args.limite as string | undefined) ?? 20, 90, 'limite') });
     const confirm = positionals[0] === 'confirmer', code = confirm ? positionals[1] : undefined, name = positionals.slice(confirm ? 2 : 0).join(' ');
+    const read = !confirm && LECTURES.find((l) => l.name === name);
+    if (read) return read.read(db, args as Args, new Date());
     const op = OPERATIONS.find((o) => o.name === name);
     if (!op) throw new OpsError(`Commande inconnue : ${name || '(vide)'}\n${USAGE}`);
     if (confirm && !/^[0-9a-f]{4}-[0-9a-f]{8}$/.test(code ?? '')) throw new OpsError('Le code de la simulation est requis : confirmer <code> <même commande>');

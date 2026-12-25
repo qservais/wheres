@@ -2,8 +2,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import type { Db } from '../../src/db/client';
 import * as s from '../../src/db/schema';
 import { evaluateBadges } from '../../src/domain/badges';
-import { groupsOf } from '../../src/domain/cafe-groups';
-import { OpsError, setCafeGroup } from '../../scripts/ops/ops';
+import { appliquer } from '../../scripts/ops/ops';
 import { seedUser, seedWorld } from '../helpers/fixtures';
 
 let db: Db;
@@ -13,27 +12,9 @@ beforeEach(async () => {
   await seedUser(db, 'u1');
 });
 
-describe('set-cafe-group (ops)', () => {
-  it('groupe deux adresses de la même ville, rejouable, puis --clear', async () => {
-    await setCafeGroup(db, ['k1', 'cafe-2'], { slug: 'balio', name: 'Baliô Café' });
-    const again = await setCafeGroup(db, ['k1', 'k2'], { slug: 'balio' });
-    expect(again).toMatchObject({ id: 'lg:balio', name: 'Baliô Café' });
-    expect([...(await groupsOf(db)).keys()].sort()).toEqual(['k1', 'k2']);
-    await setCafeGroup(db, ['k1', 'k2'], null);
-    expect((await groupsOf(db)).size).toBe(0);
-    expect(await db.select().from(s.cafeGroups)).toHaveLength(0);
-  });
-
-  it('refuse deux villes', async () => {
-    await db.insert(s.cities).values({ id: 'nm', countryId: 'be', slug: 'namur', nameFr: 'Namur', lat: 50.46, lon: 4.87, status: 'published', updatedAt: new Date() });
-    await db.insert(s.cafes).values({ id: 'n1', cityId: 'nm', slug: 'mug-namur', name: 'Mug', address: 'Rue 1', lat: 50.46, lon: 4.87, status: 'published', createdAt: new Date(), updatedAt: new Date() });
-    await expect(setCafeGroup(db, ['k1', 'n1'], { slug: 'mug', name: 'Mug' })).rejects.toBeInstanceOf(OpsError);
-  });
-});
-
 describe('chaque adresse reste un café distinct', () => {
   it('deux adresses d’une enseigne visitées = 2 cafés pour les badges ; lecture seule n’attribue rien', async () => {
-    await setCafeGroup(db, ['k1', 'k2'], { slug: 'balio', name: 'Baliô Café' });
+    for (const cafe of ['k1', 'k2']) await appliquer(db, 'cafe enseigne', { cafe, enseigne: 'balio', nom: 'Baliô Café' });
     for (const id of ['k1', 'k2']) {
       await db.insert(s.visits).values({ id: `v-${id}`, userId: 'u1', cafeId: id, visitedOn: '2026-12-20', confirmation: 'declared', createdAt: new Date() });
     }

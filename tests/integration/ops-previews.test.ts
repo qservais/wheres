@@ -7,7 +7,7 @@ import * as s from '../../src/db/schema';
 import { OPS_ACTOR } from '../../src/domain/audit';
 import { createClaim, decideClaim, decideEdit, submitOwnerEdit } from '../../src/domain/claims';
 import { confirmed } from '../../src/domain/ops/engine';
-import { cafeStates, claimState, confirmPlace, createOffer, editState, groupStates, memberState, offerState, setCafeGroup, updateOffer } from '../../scripts/ops/ops';
+import { appliquer, cafeStates, claimState, createOffer, editState, memberState, offerState, updateOffer } from '../../scripts/ops/ops';
 import { NOW, seedUser, seedWorld } from '../helpers/fixtures';
 
 let db: Db;
@@ -47,32 +47,12 @@ describe('aperçus des commandes historiques : la valeur réellement remplacée'
     await stale(show, leave);
   });
 
-  it('café, enseigne, photo : ce qui serait écrasé, et le gérant', async () => {
+  it('café : ce qui serait écrasé, et le gérant', async () => {
     const show = () => cafeStates(db, ['k1']);
     await stale(show, arrive);
-    await confirmPlace(db, 'k1', 'ChIJ_candidate_1');
+    await appliquer(db, 'cafe google', { cafe: 'k1', place: 'ChIJ_candidate_1' });
     expect(await show()).toMatchObject([{ tenuParSonGerant: true, lienGoogle: { id: 'ChIJ_candidate_1', statut: 'confirmed' } }]);
-    await stale(show, () => db.update(s.cafes).set({ institutionAt: NOW, institutionReason: 'Ouvert depuis 1950' }).where(eq(s.cafes.id, 'k1')));
-    await stale(show, () => db.update(s.cafes).set({ popularSuppressedAt: NOW }).where(eq(s.cafes.id, 'k1')));
-    // Renommer l'enseigne d'arrivée touche aussi une adresse qui n'est pas dans la demande.
-    await setCafeGroup(db, ['k2'], { slug: 'chaine', name: 'Chaîne' });
-    const group = () => groupStates(db, ['k1'], 'chaine');
-    expect(await group()).toMatchObject({ enseigneVisee: { nom: 'Chaîne', adresses: ['cafe-2'] } });
-    await stale(group, () => setCafeGroup(db, ['k2'], { slug: 'chaine', name: 'Autre nom' }));
-    await stale(group, () => setCafeGroup(db, ['k3'], { slug: 'chaine' }));
-  });
-
-  it('retirer une adresse n’efface que l’enseigne qu’elle quitte, et seulement si elle est vide', async () => {
-    const names = async () => (await db.select({ slug: s.cafeGroups.slug }).from(s.cafeGroups)).map((g) => g.slug).sort();
-    const { cityId } = (await db.select().from(s.cafes).where(eq(s.cafes.id, 'k1')).get())!;
-    await db.insert(s.cafeGroups).values({ id: `${cityId}:vide`, cityId, slug: 'vide', name: 'Vide', createdAt: NOW });
-    await setCafeGroup(db, ['k1', 'k2'], { slug: 'chaine', name: 'Chaîne' });
-    await setCafeGroup(db, ['k1'], null);
-    expect(await names()).toEqual(['chaine', 'vide']);
-    await setCafeGroup(db, ['k3'], null); // sans enseigne : rien à effacer
-    expect(await names()).toEqual(['chaine', 'vide']);
-    await setCafeGroup(db, ['k2'], null);
-    expect(await names()).toEqual(['vide']);
+    await stale(show, leave);
   });
 
   it('revendication et compte : l’accès en place, la raison remplacée, les fiches qui perdraient leur gérant ; jamais d’e-mail', async () => {

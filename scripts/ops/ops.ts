@@ -1,14 +1,14 @@
 // Logique des scripts ops (testée en intégration). Chaque mutation écrit audit_log avec actor_id = 'claude-ops'.
-import { and, eq, inArray, ne, or, sql } from 'drizzle-orm';
+import { and, eq, or, sql } from 'drizzle-orm';
 import type { Db } from '../../src/db/client';
-import { businessClaims, cafeGroupMembers, cafeGroups, cafeMedia, cafes, CAFE_STATUS, cities, collectionItems, collections, editRequests, OFFER_STATUS, offers, placeLinks, reviews, user, USER_ROLE, visits } from '../../src/db/schema';
+import { businessClaims, cafeGroupMembers, cafeGroups, cafeMedia, cafes, CAFE_STATUS, cities, editRequests, OFFER_STATUS, offers, placeLinks, reviews, user, USER_ROLE, visits } from '../../src/db/schema';
 import { ulid } from '../../src/lib/id';
 import { deleteAccount } from '../../src/domain/account';
 import { logAudit, OPS_ACTOR } from '../../src/domain/audit';
-import { LISTED_STATUS, PHOTO_WIDTHS, ogKey, variantKey } from '../../src/domain/cafes';
 import { findDuplicates, normalizeName, OpsError, resolveCafe } from '../../src/domain/cafe-ops';
 import { isActiveManager, isClaimed, managedCafes } from '../../src/domain/claims';
-import { execute, simulate } from '../../src/domain/ops/engine';
+import { execute, simulate, type Args } from '../../src/domain/ops/engine';
+import { OPERATIONS } from '../../src/domain/ops/operations';
 import { cafeStatut } from '../../src/domain/ops/cafes';
 import type { PlaceCandidate, PlaceProvider } from '../../src/providers/place-provider';
 
@@ -19,7 +19,7 @@ type Role = (typeof USER_ROLE)[number];
 type Cafe = typeof cafes.$inferSelect;
 
 /** Commandes de scripts/ops qui n'écrivent qu'après `wc.ts confirmer` (tests/unit/ops-commands.test.ts vérifie la liste). */
-export const A_CONFIRMER = ['confirm-place', 'contributions', 'create-offer', 'decide-claim', 'decide-edit', 'decide-report', 'exclude-member', 'media-variants', 'scc-backfill', 'set-cafe-group', 'set-institution', 'set-quartier', 'set-role', 'suppress-popular', 'update-offer'] as const;
+export const A_CONFIRMER = ['contributions', 'create-offer', 'decide-claim', 'decide-edit', 'decide-report', 'exclude-member', 'media-variants', 'scc-backfill', 'set-role', 'update-offer'] as const;
 
 /** Raccourci de simulation : la même chose que `wc cafe statut`, avec la ligne à lancer après le oui. */
 export async function statusPlan(db: Db, cafe: string, statut: CafeStatus, target: string) {
@@ -47,11 +47,6 @@ export const cafeStates = (db: Db, refs: string[]) => Promise.all(refs.map(async
     enseigne: groupe ? await groupState(db, groupe.id) : null, lienGoogle: lien ?? null, offres,
   };
 }));
-/** Les adresses visées, et l'enseigne d'arrivée telle qu'elle est : la commande peut la renommer pour toutes ses adresses. */
-export async function groupStates(db: Db, refs: string[], group?: string) {
-  const cafesVus = await cafeStates(db, refs);
-  return { cafes: cafesVus, enseigneVisee: group && refs.length ? await groupState(db, `${(await resolveCafe(db, refs[0])).cityId}:${group}`) : null };
-}
 export async function offerState(db: Db, id: string) {
   const o = found((await listOffers(db)).find((x) => x.id === id), `offre ${id}`);
   return { ...o, tenuParSonGerant: await isClaimed(db, o.cafeId) };
@@ -75,45 +70,14 @@ export async function editState(db: Db, id: string) {
 export const reviewState = async (db: Db, id: string) => found(await db.select({ cafe: cafes.slug, avis: reviews.body, statut: reviews.status }).from(reviews).innerJoin(cafes, eq(cafes.id, reviews.cafeId)).where(eq(reviews.id, id)).get(), `avis ${id}`);
 
 /** Pour préparer une base d'essai : pas de confirmation. Aucune commande ne s'en sert. */
+export function appliquer(db: Db, name: string, args: Args) {
+  const op = OPERATIONS.find((o) => o.name === name);
+  if (!op) throw new Error(`Opération inconnue : ${name}`);
+  return execute(db, op, args, { channel: 'mac', confirmed: true });
+}
 export async function setCafeStatus(db: Db, ref: string, status: CafeStatus): Promise<Cafe> {
-  await execute(db, cafeStatut, { cafe: ref, statut: status }, { channel: 'mac', confirmed: true });
+  await appliquer(db, 'cafe statut', { cafe: ref, statut: status });
   return resolveCafe(db, ref);
-}
-
-/** Quartier d'un ou plusieurs cafés, tout ou rien. Rejouable : un café déjà au bon endroit n'est ni réécrit ni journalisé. Retour arrière : la même commande avec le `from` du journal. */
-export async function setQuartier(db: Db, refs: string[], quartier: string, { create = false } = {}): Promise<{ slug: string; from: string | null; to: string }[]> {
-  if (!refs.length) throw new OpsError('--cafes est requis');
-  const list = await Promise.all(refs.map((r) => resolveCafe(db, r)));
-  // Le nom du quartier fait la page et le sticker : une faute de frappe en créerait un nouveau.
-  if (!create && !(await db.select({ id: cafes.id }).from(cafes).where(eq(cafes.quartier, quartier)).limit(1)).length) throw new OpsError(`Quartier inconnu : ${quartier} (--new pour le créer)`);
-  const moved = list.filter((c) => c.quartier !== quartier);
-  if (moved.length) await db.update(cafes).set({ quartier, updatedAt: new Date() }).where(inArray(cafes.id, moved.map((c) => c.id)));
-  for (const c of moved) await logAudit(db, OPS_ACTOR, 'cafe.set_quartier', 'cafe', c.id, { from: c.quartier, to: quartier });
-  return moved.map((c) => ({ slug: c.slug, from: c.quartier, to: quartier }));
-}
-
-// ── Badges éditoriaux ────────────────────────────────────────────────────────
-
-/** « Institution » : décision éditoriale manuelle, raison interne obligatoire (jamais affichée), journalisée. */
-export async function setInstitution(db: Db, ref: string, on: boolean, reason: string): Promise<Cafe> {
-  if (!reason.trim()) throw new OpsError('--reason est requis');
-  const cafe = await resolveCafe(db, ref);
-  const now = new Date();
-  const set = on ? { institutionAt: cafe.institutionAt ?? now, institutionReason: reason.trim() } : { institutionAt: null, institutionReason: null };
-  await db.update(cafes).set({ ...set, updatedAt: now }).where(eq(cafes.id, cafe.id));
-  await logAudit(db, OPS_ACTOR, on ? 'cafe.institution_set' : 'cafe.institution_unset', 'cafe', cafe.id, { reason: reason.trim() });
-  return { ...cafe, ...set };
-}
-
-/** Retire (ou rend) le badge calculé « Chouchou du coin » d'un café, sans toucher aux visites ni aux « j'aime ». */
-export async function suppressPopular(db: Db, ref: string, suppress: boolean, reason: string): Promise<Cafe> {
-  if (!reason.trim()) throw new OpsError('--reason est requis');
-  const cafe = await resolveCafe(db, ref);
-  const now = new Date();
-  const popularSuppressedAt = suppress ? cafe.popularSuppressedAt ?? now : null;
-  await db.update(cafes).set({ popularSuppressedAt, updatedAt: now }).where(eq(cafes.id, cafe.id));
-  await logAudit(db, OPS_ACTOR, suppress ? 'cafe.popular_suppress' : 'cafe.popular_restore', 'cafe', cafe.id, { reason: reason.trim() });
-  return { ...cafe, popularSuppressedAt };
 }
 
 export async function publishCafe(db: Db, ref: string, { force = false } = {}): Promise<Cafe> {
@@ -132,16 +96,6 @@ export async function matchPlace(db: Db, provider: PlaceProvider, ref: string): 
   const [city] = await db.select({ name: cities.nameFr }).from(cities).where(eq(cities.id, cafe.cityId));
   const candidates = await provider.searchCandidates({ name: cafe.name, address: cafe.address, city: city?.name ?? '' });
   return { cafe, candidates };
-}
-
-/** Validation humaine d'un rapprochement : seul le place_id est stocké, avec ses dates. */
-export async function confirmPlace(db: Db, ref: string, placeId: string): Promise<void> {
-  if (!/^[A-Za-z0-9_-]{10,}$/.test(placeId)) throw new OpsError(`Place ID invalide : ${placeId}`);
-  const cafe = await resolveCafe(db, ref);
-  const now = new Date();
-  await db.insert(placeLinks).values({ cafeId: cafe.id, placeId, matchStatus: 'confirmed', matchedAt: now, checkedAt: now })
-    .onConflictDoUpdate({ target: placeLinks.cafeId, set: { placeId, matchStatus: 'confirmed', matchedAt: now, checkedAt: now } });
-  await logAudit(db, OPS_ACTOR, 'place.confirm', 'place_link', cafe.id, { placeId });
 }
 
 export async function setRole(db: Db, email: string, role: Role): Promise<void> {
@@ -220,37 +174,4 @@ export function listOffers(db: Db, status?: string) {
     used: sql<number>`(SELECT COUNT(*) FROM redemptions r WHERE r.offer_id = ${offers.id} AND r.used_at IS NOT NULL)`,
   }).from(offers).innerJoin(cafes, eq(cafes.id, offers.cafeId))
     .where(status ? eq(offers.status, status as (typeof OFFER_STATUS)[number]) : undefined);
-}
-
-/**
- * Regroupe des adresses sous une même enseigne (affichage seulement), ou les en retire (`group` null).
- * Décision manuelle : jamais heuristique, jamais entre deux villes. Rejouable.
- */
-export async function setCafeGroup(db: Db, refs: string[], group: { slug: string; name?: string } | null) {
-  if (!refs.length) throw new OpsError('--cafes est requis');
-  const list = await Promise.all(refs.map((r) => resolveCafe(db, r)));
-  const ids = [...new Set(list.map((c) => c.id))];
-  if (!group) {
-    const left = (await db.selectDistinct({ id: cafeGroupMembers.groupId }).from(cafeGroupMembers).where(inArray(cafeGroupMembers.cafeId, ids))).map((g) => g.id);
-    await db.delete(cafeGroupMembers).where(inArray(cafeGroupMembers.cafeId, ids));
-    // Seulement les enseignes quittées ici : une autre, vide, n'a pas été montrée à Quentin.
-    await db.delete(cafeGroups).where(and(inArray(cafeGroups.id, left), sql`${cafeGroups.id} NOT IN (SELECT ${cafeGroupMembers.groupId} FROM ${cafeGroupMembers})`));
-    for (const id of ids) await logAudit(db, OPS_ACTOR, 'cafe.group_clear', 'cafe', id, {});
-    return { cleared: ids };
-  }
-  const cityIds = new Set(list.map((c) => c.cityId));
-  if (cityIds.size > 1) throw new OpsError('Cafés de villes différentes : une enseigne se groupe ville par ville');
-  if (!/^[a-z0-9]+(-[a-z0-9]+)*$/.test(group.slug)) throw new OpsError(`Slug invalide : ${group.slug}`);
-  const [cityId] = cityIds;
-  const id = `${cityId}:${group.slug}`;
-  const existing = await db.select().from(cafeGroups).where(eq(cafeGroups.id, id)).get();
-  const name = group.name?.trim() || existing?.name;
-  if (!name) throw new OpsError('--name est requis pour une nouvelle enseigne');
-  if (existing) await db.update(cafeGroups).set({ name }).where(eq(cafeGroups.id, id));
-  else await db.insert(cafeGroups).values({ id, cityId, slug: group.slug, name, createdAt: new Date() });
-  await db.insert(cafeGroupMembers).values(ids.map((cafeId) => ({ cafeId, groupId: id })))
-    .onConflictDoUpdate({ target: cafeGroupMembers.cafeId, set: { groupId: id } });
-  for (const cafeId of ids) await logAudit(db, OPS_ACTOR, 'cafe.group_set', 'cafe', cafeId, { group: id });
-  const members = await db.select({ cafeId: cafeGroupMembers.cafeId }).from(cafeGroupMembers).where(eq(cafeGroupMembers.groupId, id));
-  return { id, name, members: members.map((m) => m.cafeId) };
 }
