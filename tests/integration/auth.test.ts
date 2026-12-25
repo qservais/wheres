@@ -198,6 +198,13 @@ describe('session (middleware)', () => {
     expect(await expiry('ancien@example.com')).toBeGreaterThan(Date.now() + 29 * DAY);
   });
 
+  it('la base ne répond pas : 503 à réessayer, jamais 404 ni en cache', async () => {
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const res = await onRequest({ url: new URL(`${ORIGIN}/fr/belgique/liege/`), request: new Request(`${ORIGIN}/fr/belgique/liege/`), locals: {}, cookies: { get: () => undefined } } as never, async () => { throw new Error('D1'); }) as Response;
+    expect([res.status, res.headers.get('retry-after'), res.headers.get('cache-control')]).toEqual([503, '30', 'private, no-store']);
+    expect(log).toHaveBeenCalled();
+    log.mockRestore();
+  });
   it('écran lu par le routeur : jamais gardé par le navigateur ; lu d’avance, une page à annonce unique le dit ; une action change wc_rev', async () => {
     const cookie = await signIn('avance@example.com', '10.0.1.9');
     const call = (path: string, init: RequestInit = {}, live = false) => onRequest({

@@ -85,6 +85,8 @@ npx tsx scripts/wc.ts confirmer <code> update-offer --id <offre> --status archiv
 2. Essai sur une copie locale, puis `node scripts/ops/empreinte.mjs <base> <référence>` avant et après.
 3. Migration, déploiement, puis, pour la 0020, rejouer ses deux dernières requêtes : l'ancien code a pu copier un texte de membre ou de gérant entre les deux. Même chose après un retour à une version précédente.
 
+`npm run deploy` refuse de partir si une migration attend en production. Ne pas exporter la base pendant un contrôle des pages : elle ne répond plus pendant l'export, et le site renvoie une panne passagère (503).
+
 ## Annuler
 
 ```bash
