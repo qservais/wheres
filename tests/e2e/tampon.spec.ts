@@ -133,9 +133,13 @@ test('invité arrivé par le tampon : la fiche lui dit de se connecter, et il y 
 test.describe('membre', () => {
   const cookie = process.env.PASSPORT_COOKIE;
   test.skip(!cookie, 'PASSPORT_COOKIE absent : pas de session locale');
-  test.beforeEach(async ({ context, baseURL }) => {
-    await context.addCookies([{ name: '__Secure-better-auth.session_token', value: cookie!, domain: new URL(baseURL!).hostname, path: '/', secure: true, httpOnly: true, sameSite: 'Lax' }]);
+  // WebKit n'envoie pas un cookie « Secure » en http (ecrans.spec.ts) : la session y est posée sur chaque requête vers nos pages et notre API.
+  test.beforeEach(async ({ page, context, baseURL, browserName }) => {
+    if (browserName !== 'webkit') return context.addCookies([{ name: '__Secure-better-auth.session_token', value: cookie!, domain: new URL(baseURL!).hostname, path: '/', secure: true, httpOnly: true, sameSite: 'Lax' }]);
+    await page.route((u) => u.origin === new URL(baseURL!).origin && /^\/(fr|api)\//.test(u.pathname), async (r) =>
+      r.fulfill({ response: await r.fetch({ headers: { ...r.request().headers(), cookie: `__Secure-better-auth.session_token=${cookie}` } }) }));
   });
+  test.afterEach(({ page }) => page.unrouteAll({ behavior: 'ignoreErrors' }));
 
   test('dernières adresses, puis la feuille de visite de la fiche : rien n’est enregistré avant de confirmer', async ({ page }) => {
     const seen = await watch(page);
