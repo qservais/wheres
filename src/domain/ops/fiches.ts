@@ -113,7 +113,7 @@ const date: Operation = {
 };
 
 /** Au-delà, l'adresse n'est plus dans la ville : un café qui change de ville est un autre café du guide. */
-const CITY_RADIUS_M = 15_000;
+export const CITY_RADIUS_M = 15_000;
 /** Adresse et position données à la main, dans la ville. */
 export async function place(db: Db, cityId: string, args: Args) {
   const address = need(args.adresse, 'adresse'), postal = need(args.cp, 'cp');

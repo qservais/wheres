@@ -7,11 +7,11 @@ import { isClaimed } from '../claims';
 import { OPEN_STATUS } from '../contributions';
 import { todayInBrussels } from '../secret-stickers';
 import { need } from './cafes';
+import { auditPriorites, auditVoir } from './controle';
 import type { Args } from './engine';
+import { HOURS_OLD_DAYS } from './limits';
 import { offres } from './offres';
 
-/** Au-delà, des horaires sont à revérifier (décision du 24/12/2026). */
-export const HOURS_OLD_DAYS = 90;
 const DAYS = ['lun', 'mar', 'mer', 'jeu', 'ven', 'sam', 'dim'];
 
 async function chercher(db: Db, args: Args) {
@@ -53,4 +53,6 @@ export const LECTURES = [
   { name: 'cafe chercher', usage: 'cafe chercher --q "<nom, rue ou quartier>"', options: ['q'], read: chercher },
   { name: 'offre voir', usage: `offre voir [--cafe <slug>] [--statut ${OFFER_STATUS.join('|')}]`, options: ['cafe', 'statut'], read: offres },
   { name: 'cafe voir', usage: 'cafe voir --cafe <slug>', options: ['cafe'], read: voir },
+  { name: 'audit priorites', usage: 'audit priorites', options: [], read: auditPriorites },
+  { name: 'audit voir', usage: 'audit voir [--type <type>]', options: ['type'], read: auditVoir },
 ] as const;

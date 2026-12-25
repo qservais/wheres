@@ -29,6 +29,8 @@ npx tsx scripts/wc.ts confirmer <code> cafe statut --cafe <slug> --statut temp_c
 | `cafe chercher` | `--q` (nom, rue ou quartier) | lecture |
 | `cafe voir` | `--cafe` : la fiche entière, l'âge des horaires et ce qui manque | lecture |
 | `offre voir` | `--cafe`, `--statut` : prix, stock, dates, bons échangés et encore à utiliser | lecture |
+| `audit priorites` | aucune : les cinq actions de la semaine | lecture |
+| `audit voir` | `--type` : le compte par sujet, ou le détail d'un sujet | lecture |
 | `cafe creer` | `--ville`, `--nom`, `--adresse`, `--cp`, `--lat`, `--lon`, `--source`, puis `--quartier`, `--site`, `--instagram`, `--facebook`, `--telephone`, `--texte`, `--slug`, `--distinct oui` | si un doublon est possible |
 | `cafe champ` | `--cafe`, `--champ` (nom, site, instagram, facebook, telephone, texte), `--valeur` | le nom d'une fiche affichée |
 | `cafe statut` | `--cafe`, `--statut` (draft, to_verify, published, temp_closed, closed) | oui |
@@ -50,6 +52,7 @@ npx tsx scripts/wc.ts confirmer <code> cafe statut --cafe <slug> --statut temp_c
 | `offre creer` | `--cafe`, `--titre`, `--prix`, `--stock`, `--description`, `--debut`, `--fin` (comprise), `--statut` | oui |
 | `offre corriger` | `--offre`, `--titre`, `--description` | oui |
 | `offre statut` | `--offre`, `--statut` (draft, active, archived) | oui |
+| `audit ignorer` | `--cle`, `--raison` | non |
 | `annuler` | `--id` (donné par `historique`) | comme l'opération annulée |
 | `historique` | `--cafe`, `--limite` (1 à 90, 20 par défaut) | lecture |
 
@@ -96,6 +99,15 @@ npx tsx scripts/wc.ts confirmer <code> set-role --email <adresse> --role editor 
 - `photo masquer` se défait, `photo effacer` jamais : tous les fichiers partent. Après une coupure, relancer `photo effacer` finit le ménage.
 - `annuler` un ajout retire la photo mais laisse ses fichiers, jamais servis, pour pouvoir la remettre. Pour tout supprimer : `photo effacer`, sans annuler l'ajout avant.
 - La photo d'un membre garde son crédit et ne revient que par sa proposition.
+
+## Le contrôle qualité
+
+`audit voir` relit tout le guide, sans rien écrire. L'ordre est toujours le même : ce qui trompe un visiteur, ce que quelqu'un attend, ce qui bloque la progression, les fiches incomplètes, les améliorations. À rang égal, le plus rapide d'abord.
+
+`npx tsx scripts/ops/rapport.ts --env prod` ajoute les liens, les fichiers des photos, des chiffres anonymes et la comparaison avec le rapport précédent. Il range tout dans `~/.wheres-coffee/rapports`, avec une copie des tables éditoriales, sans membre. Un groupe de moins de cinq membres reste masqué.
+
+- Un lien n'est dit cassé qu'après deux essais. Un site qui refuse les robots est « non vérifiable ».
+- `audit ignorer` accepte une anomalie, par exemple « ce café n'a pas de site ». Elle revient si la donnée change. `annuler` la fait revenir tout de suite.
 
 ## Mise en ligne d'une migration
 

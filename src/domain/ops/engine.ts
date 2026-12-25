@@ -31,6 +31,8 @@ export interface Plan {
   held?: boolean;
   /** Ce qui doit rester vrai au-delà des lignes touchées, revérifié dans la transaction. */
   guards?: SQL[];
+  /** Rien à changer dans le guide, mais une décision à garder dans l'historique. */
+  journal?: boolean;
 }
 export interface Operation { name: string; usage: string; options: readonly string[]; sensitive: boolean; plan(db: Db, args: Args, now: Date): Promise<Plan> }
 
@@ -97,7 +99,7 @@ export interface Outcome {
 }
 const outcome = (op: Operation, plan: Plan, patches: Patch[], sensible: boolean): Outcome => ({
   operation: op.name, quoi: plan.title, avant: side(patches, 'before'), apres: side(patches, 'after'), effets: plan.effects ?? [], avertissements: plan.warnings ?? [],
-  pages: plan.pages ?? [], sensible, inchange: !patches.length, applique: false,
+  pages: plan.pages ?? [], sensible, inchange: !patches.length && !plan.journal, applique: false,
 });
 
 /** Montre ce qui changerait. N'écrit rien. */
@@ -113,7 +115,7 @@ export interface ExecuteOptions { actor?: string; channel: Channel; /** Base vis
 export async function execute(db: Db, op: Operation, args: Args, o: ExecuteOptions, now = new Date()): Promise<Outcome> {
   const plan = await op.plan(db, args, now), patches = changed(plan.patches), sensible = op.sensitive || !!plan.sensitive;
   const out = outcome(op, plan, patches, sensible);
-  if (!patches.length) return out;
+  if (out.inchange) return out;
   if (o.code || (sensible && !o.confirmed)) {
     if (!o.code) throw new OpsError('Opération sensible : lance d’abord la simulation, montre-la, puis confirme avec son code.');
     if (await digest(o.code.split('-')[0], op.name, args, patches, { target: o.target, sensible, held: plan.held, warnings: plan.warnings }) !== o.code) throw new OpsError('Ce code ne correspond pas : la fiche a changé, ou la demande n’est plus la même. Refais la simulation.');
@@ -196,7 +198,7 @@ export const annuler: Operation = {
     if (later) throw new OpsError(`Une opération plus récente a touché la même donnée (${later.action}, ${later.id}). Annule d’abord celle-là, ou corrige la valeur voulue.`);
     if (h.entity === 'cafe' && touched.some(([row, col]) => row.startsWith('cafes ') && col === 'status') && await db.$count(contributions, and(eq(contributions.cafeId, h.entityId!), eq(contributions.kind, 'closure'), inArray(contributions.status, ['accepted', 'cancelled']), gte(contributions.decidedAt, h.createdAt)))) throw new OpsError('Une proposition de membre a changé ce statut depuis. Choisis le statut voulu plutôt que d’annuler.');
     const held = h.entity === 'cafe' ? await isClaimed(db, h.entityId!) : undefined;
-    return { held, action: 'operation.annuler', entity: h.entity, entityId: h.entityId ?? h.id, title: `Annuler « ${h.action} » du ${h.createdAt.toISOString().slice(0, 16).replace('T', ' ')} UTC`, patches, guards: checks.map((c) => c.ok), payload: { de: h.action, ...(days ? { jours: { avant: days.apres, apres: days.avant } } : {}) }, sensitive: !!(h.payload as { sensible?: boolean } | null)?.sensible || !!held, ...(held ? { warnings: ['Fiche tenue par son gérant : préviens-le.'] } : {}), undoes: h.id };
+    return { held, journal: !became.length, action: 'operation.annuler', entity: h.entity, entityId: h.entityId ?? h.id, title: `Annuler « ${h.action} » du ${h.createdAt.toISOString().slice(0, 16).replace('T', ' ')} UTC`, patches, guards: checks.map((c) => c.ok), payload: { de: h.action, ...(days ? { jours: { avant: days.apres, apres: days.avant } } : {}) }, sensitive: !!(h.payload as { sensible?: boolean } | null)?.sensible || !!held, ...(held ? { warnings: ['Fiche tenue par son gérant : préviens-le.'] } : {}), undoes: h.id };
   },
 };
 
