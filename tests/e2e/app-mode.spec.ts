@@ -12,6 +12,7 @@ const PAGES = [
   ['page quartier', '/fr/belgique/liege/quartier/centre-carre/'],
   ['ouverts aujourd’hui', '/fr/belgique/liege/cafes/ouverts-aujourdhui/'],
   ['fiche café scannée', '/fr/belgique/liege/8grams-store/?scan=1'],
+  ['fiche café ouverte par le tampon', '/fr/belgique/liege/8grams-store/?tampon=1'],
   ['classement', '/fr/classement/'],
   ['boutique', '/fr/boutique/'],
   ['méthode des horaires', '/fr/methode/horaires/'],
@@ -296,7 +297,13 @@ test('clavier : la barre s’efface pendant la saisie et revient ensuite', async
 
 test('onglet déjà affiché : retour en haut de page, sans recharger', async ({ page }) => {
   await page.goto('/fr/explore/');
-  await page.evaluate(() => { (window as any).__same = true; scrollTo(0, 900); });
+  await page.evaluate(() => { (window as any).__same = true; });
+  // Le pouce descend par à-coups. Un seul saut pouvait tomber pendant que la page finissait de se mettre en place : la barre l'ignore alors,
+  // à raison (la page a bougé, pas le doigt), et le grain n'apparaissait jamais.
+  await expect(async () => {
+    await page.evaluate(() => scrollBy(0, 300));
+    await expect(page.locator('[data-tabbar]')).toHaveClass(/is-collapsed/, { timeout: 500 });
+  }).toPass();
   // En descendant, la barre s'est repliée en grain : on la rouvre comme le ferait le pouce, puis on touche l'onglet actif.
   await page.locator('[data-tabbar-open]').click();
   await page.getByRole('navigation', { name: 'Navigation principale' }).getByRole('link', { name: 'Explorer' }).click();

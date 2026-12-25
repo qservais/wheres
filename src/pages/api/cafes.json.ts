@@ -14,7 +14,7 @@ export const GET: APIRoute = async ({ url }) => {
   const m = /^(-?\d{1,2}(?:\.\d+)?),(-?\d{1,3}(?:\.\d+)?)$/.exec(sp.get('near') ?? '');
   const near = m && Math.abs(+m[1]) <= 90 && Math.abs(+m[2]) <= 180 ? { lat: +m[1], lon: +m[2] } : null;
   const cafes = list.map(({ photo, ...c }) => ({
-    ...c, ...times(c.id), photo: photo ? { url: photoUrl(photo), author: photo.author, platform: photo.platform } : null,
+    ...c, ...times(c.id), photo: photo ? { url: photoUrl(photo), thumb: photoUrl(photo, 320), author: photo.author, platform: photo.platform } : null,
     ...(near ? { distance_m: Math.round(haversineMeters(near, c)) } : {}),
   }));
   if (near) cafes.sort((a, b) => a.distance_m! - b.distance_m!);

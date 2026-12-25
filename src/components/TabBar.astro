@@ -9,6 +9,7 @@
 // principale (.tab-main) est la pastille, en Miel.
 import Icon, { type IconName } from './Icon.astro';
 import ContextBack from './ContextBack.astro';
+import StampSheet from './StampSheet.astro';
 import type { Lang } from '../lib/i18n';
 // - placement « header » : les mêmes onglets, avec libellés, dans l'en-tête desktop (≥ 1024 px, rendu par Base).
 //   Une seule navigation existe à chaque largeur : l'autre est en display:none, donc absente de l'arbre d'accessibilité.
@@ -24,6 +25,8 @@ const tabs: { key: string; icon: IconName; label: string; href: string; active: 
   { key: 'profile', icon: 'nav-profile', label: 'Moi', href: `/${lang}/profil/`, active: path.startsWith(`/${lang}/profil/`) },
 ];
 const Tag = actions ? 'div' : 'nav';
+// Tampon central : une action, pas un onglet. Il occupe la case du milieu (.gap) et ouvre la feuille « Où es-tu ? » (StampSheet).
+const mid = tabs.length / 2, on = tabs.findIndex((t) => t.active);
 // Sous-pages (journal, planche, portefeuille…, paramètres) : retour à gauche dans la même barre, navigation compacte à droite.
 // Retour = vraie provenance (history.back via initContextBack) ; arrivée directe : page parente.
 const sub = path.match(new RegExp(`^/${lang}/(passport|profil)/[a-z-]+/$`));
@@ -53,20 +56,25 @@ const parent = sub ? { path: `/${lang}/${sub[1]}/`, name: sub[1] === 'passport' 
     <div class="items">
       {actions ? <slot /> : (<>
         {parent && <ContextBack dock cityPath={parent.path} cityName={parent.name} />}
-        <ul style={`--i:${Math.max(0, tabs.findIndex((t) => t.active))}`} class:list={{ 'has-pill': tabs.some((t) => t.active) }}>
+        <ul style={`--i:${Math.max(0, on) + (!parent && on >= mid ? 1 : 0)}`} class:list={{ 'has-pill': on > -1 }}>
           <li class="pill" aria-hidden="true"></li>
-          {tabs.map((t) => (
+          {tabs.map((t, i) => (<>
+            {i === mid && <li class="gap" aria-hidden="true"></li>}
             <li>
               <a class:list={['tab', { 'is-active': t.active }]} href={t.href} aria-current={t.active ? 'page' : undefined} draggable="false">
                 <Icon name={t.icon} size={24} />
                 <span>{t.label}</span>
               </a>
             </li>
-          ))}
+          </>))}
         </ul>
       </>)}
     </div>
   </Tag>
+  {!actions && (<>
+    <button type="button" class="stamp" popovertarget="tampon" aria-label="Enregistrer un passage" data-stamp><Icon name="nav-checkin" size={28} /></button>
+    <StampSheet lang={lang} />
+  </>)}
 </div>
 )}
 
@@ -77,13 +85,14 @@ const parent = sub ? { path: `/${lang}/${sub[1]}/`, name: sub[1] === 'passport' 
     const open = dock.querySelector<HTMLButtonElement>('[data-tabbar-open]')!;
     const items = dock.querySelector<HTMLElement>('.items')!;
     const action = open.getAttribute('aria-label')!;
+    const stamp = dock.querySelector<HTMLButtonElement>('[data-stamp]');
     const doc = document.documentElement, reach = () => doc.scrollHeight - doc.clientHeight;
     let turn = scrollY, lastY = turn, height = reach(), ticking = false, pressed = false; // turn : où le défilement a changé de sens
     const setCollapsed = (on: boolean) => {
       doc.toggleAttribute('data-compact', on); // l'en-tête suit : logo complet ou W?
       if (dock.classList.contains('is-collapsed') === on) return;
       dock.classList.toggle('is-collapsed', on);
-      open.inert = !on; items.inert = on; // la moitié cachée sort du clavier et des lecteurs d'écran
+      open.inert = !on; items.inert = on; if (stamp) stamp.inert = on; // la moitié cachée sort du clavier et des lecteurs d'écran
       open.setAttribute('aria-expanded', String(!on));
       const here = dock.querySelector('.items [aria-current="page"]')?.textContent?.trim();
       open.setAttribute('aria-label', here ? `${here}. ${action}` : action);
@@ -135,13 +144,16 @@ const parent = sub ? { path: `/${lang}/${sub[1]}/`, name: sub[1] === 'passport' 
       const still = matchMedia('(prefers-reduced-motion: reduce)');
       const mid = (el: Element) => { const r = el.getBoundingClientRect(); return r.left + r.width / 2; };
       const step = () => mid(navTabs[1]) - mid(navTabs[0]);
-      const home = () => navTabs.findIndex((t) => t.getAttribute('aria-current') === 'page');
+      // Cases de la barre : le tampon tient celle du milieu, sauf sur une sous-page (data-sub, posé par le routeur) où il s'efface.
+      const slotOf = (i: number) => i + (i >= navTabs.length / 2 && !dock.hasAttribute('data-sub') && list.querySelector('.gap') ? 1 : 0);
+      const tabAt = (slot: number) => navTabs.find((_, i) => slotOf(i) === slot);
+      const home = () => { const i = navTabs.findIndex((t) => t.getAttribute('aria-current') === 'page'); return i < 0 ? i : slotOf(i); };
       const shown = () => list.classList.contains('has-pill');
       const where = () => (mid(pill) - mid(navTabs[0])) / step(); // position de la pastille, en onglets (1,5 = entre le 2e et le 3e)
       // Aimantée : la pastille se cale sur l'onglet le plus proche et ne penche que d'un cinquième vers le doigt, pour que le libellé clair
       // reste toujours sur le Cobalt (un libellé à cheval sur le bord serait illisible).
-      const under = (x: number) => { const p = Math.min(navTabs.length - 1, Math.max(0, (x - mid(navTabs[0])) / step())), r = Math.round(p); return r + (p - r) * .2; };
-      const light = (i: number) => navTabs.forEach((t, j) => t.classList.toggle('is-active', j === i));
+      const under = (x: number) => { const p = Math.min(slotOf(navTabs.length - 1), Math.max(0, (x - mid(navTabs[0])) / step())), r = Math.round(p); return r + (p - r) * .2; };
+      const light = (slot: number) => navTabs.forEach((t, j) => t.classList.toggle('is-active', slotOf(j) === slot));
       let cur = 0, target = 0, grow = 0, pull = 0, last = 0, raf = 0, held = false, swallow = false, idle = 0;
       let drag: { x: number; moved: boolean } | null = null;
       // Suivi image par image : la pastille rattrape sa cible (constante de temps 35 ms, indépendante du taux de rafraîchissement),
@@ -162,8 +174,11 @@ const parent = sub ? { path: `/${lang}/${sub[1]}/`, name: sub[1] === 'passport' 
         target = p; list.classList.add('has-pill'); light(Math.round(p));
       };
       // Écran arrivé, ou resté le même (même onglet, geste annulé, pas de réseau) : la pastille se pose sous son onglet.
+      let wasSub = dock.hasAttribute('data-sub');
       const settle = () => {
-        const to = home(), from = where();
+        // Onglet ↔ sous-page : le nombre de cases vient de changer, la pastille se pose sans trajet (l'ancienne position ne veut plus rien dire).
+        const sub = dock.hasAttribute('data-sub'), to = home(), from = sub === wasSub ? where() : to;
+        wasSub = sub;
         cancelAnimationFrame(raf); clearTimeout(idle); raf = 0; grow = pull = 0; held = false; drag = null;
         if (to > -1 && shown()) glide(from, to); else pill.getAnimations().forEach((a) => a.cancel());
         pill.style.scale = ''; list.style.setProperty('--i', String(Math.max(0, to))); list.classList.toggle('has-pill', to > -1); light(to);
@@ -187,14 +202,17 @@ const parent = sub ? { path: `/${lang}/${sub[1]}/`, name: sub[1] === 'passport' 
         if (e.type === 'pointercancel' || (moved && to === home())) return settle();
         if (!moved) { idle = window.setTimeout(settle, 600); return; } // toucher simple : le clic suit ; s'il ne vient pas, la pastille rentre
         swallow = true; setTimeout(() => (swallow = false)); // glissé : c'est l'onglet d'arrivée qui s'ouvre, pas celui du départ
-        navTabs[to].click();
+        const tab = tabAt(to);
+        if (!tab) return settle(); // lâché sur le tampon : rien ne s'ouvre, la pastille rentre
+        tab.click();
       };
       addEventListener('pointerup', release, { signal: gone });
       addEventListener('pointercancel', release, { signal: gone });
       list.addEventListener('click', (e) => { if (swallow && e.isTrusted) { e.preventDefault(); e.stopPropagation(); } }, true);
       list.addEventListener('click', (e) => {
-        const to = navTabs.indexOf((e.target as Element).closest<HTMLAnchorElement>('.tab')!);
-        if (to < 0) return;
+        const i = navTabs.indexOf((e.target as Element).closest<HTMLAnchorElement>('.tab')!);
+        if (i < 0) return;
+        const to = slotOf(i);
         clearTimeout(idle);
         if (to === home() || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return settle();
         if (still.matches) { list.style.setProperty('--i', String(to)); list.classList.add('has-pill'); light(to); } else aim(to);
@@ -272,8 +290,8 @@ const parent = sub ? { path: `/${lang}/${sub[1]}/`, name: sub[1] === 'passport' 
   .is-collapsed .tabbar { width: var(--bar-h); background: var(--ink); }
   .is-collapsed .items { opacity: 0; scale: .85; pointer-events: none; }
   .is-collapsed .bean { opacity: 1; scale: 1; pointer-events: auto; transition-delay: .06s; }
-  .dock > :global(:not(.tabbar)) { transition: opacity .2s ease, translate .3s var(--bubble); }
-  .is-collapsed > :global(:not(.tabbar)) { opacity: 0; translate: 0 8px; pointer-events: none; }
+  .dock > :global(:not(.tabbar, [popover], .stamp)) { transition: opacity .2s ease, translate .3s var(--bubble); } /* la feuille et le tampon ont leurs propres transitions */
+  .is-collapsed > :global(:not(.tabbar, [popover])) { opacity: 0; translate: 0 8px; pointer-events: none; }
 
   @media (prefers-reduced-motion: reduce) {
     .tabbar, .items, .bean, .tabbar :global(.tab), .tabbar :global(.tab > span) { transition-duration: .01ms; transition-delay: 0s; }
@@ -287,12 +305,12 @@ const parent = sub ? { path: `/${lang}/${sub[1]}/`, name: sub[1] === 'passport' 
   [data-variant='nav'] li { flex: 1; min-width: 0; }
   [data-variant='nav'] .tabbar :global(.tab > span:last-child:not(:first-child)) { opacity: 1; min-width: 0; }
   [data-variant='nav'] .tabbar :global(.tab.is-active) { grid-template-columns: auto; column-gap: 0; background: none; }
-  /* Une seule pastille sous les quatre onglets (largeurs égales). Elle suit le doigt (--i fractionnaire, script du module) ; la page d'arrivée la pose (script en ligne). */
-  [data-variant='nav'] ul { --gap: 4px; position: relative; gap: var(--gap); touch-action: none; } /* le glissé sur la barre déplace la pastille, pas la page */
+  /* Une seule pastille sous les onglets (--n cases de largeurs égales, celle du tampon comprise). Elle suit le doigt (--i fractionnaire) ; settle() la pose à l'arrivée. */
+  [data-variant='nav'] ul { --gap: 4px; --n: 5; position: relative; gap: var(--gap); touch-action: none; } /* le glissé sur la barre déplace la pastille, pas la page */
   [data-variant='nav'] .tab { position: relative; z-index: 1; -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
   [data-variant='nav'] .pill {
     position: absolute; top: 0; bottom: 0; z-index: 0; flex: none; pointer-events: none;
-    width: calc((100% - 3 * var(--gap)) / 4);
+    width: calc((100% - (var(--n) - 1) * var(--gap)) / var(--n));
     translate: calc(var(--i) * (100% + var(--gap))) 0;
     border-radius: 999px; background: var(--ink); opacity: 0;
     transition: opacity .2s ease;
@@ -307,6 +325,28 @@ const parent = sub ? { path: `/${lang}/${sub[1]}/`, name: sub[1] === 'passport' 
     .tabbar :global(.tab) { min-width: var(--tap); padding-inline: 9px; }
     .tabbar :global(.tab.is-active) { column-gap: 6px; }
   }
+
+  /* Tampon central : disque Miel posé sur la case du milieu, un peu plus haut que la barre. Il part avec elle quand elle se replie en grain. */
+  .stamp {
+    position: absolute; left: 50%; bottom: 8px; translate: -50% 0; z-index: 1;
+    display: grid; place-items: center; width: 56px; height: 56px; padding: 0;
+    border: 1.5px solid var(--ink); border-radius: 50%; background: var(--miel); color: var(--ink); cursor: pointer;
+    box-shadow: 0 3px 0 var(--ink);
+    transition: opacity .16s ease, translate .24s var(--ease-out), scale .15s var(--ease-out), box-shadow .15s var(--ease-out);
+  }
+  .stamp:active { scale: .94; box-shadow: 0 1px 0 var(--ink); }
+  .stamp:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+  .dock.is-collapsed > .stamp { opacity: 0; translate: -50% 8px; scale: .5; pointer-events: none; }
+  [data-sub] > .stamp, [data-sub] .gap { display: none; }
+  [data-sub] ul { --n: 4; }
+  /* 320 px : cinq cases de 56 px. Le disque rétrécit un peu et les libellés se serrent, comme sur une sous-page. */
+  @media (max-width: 22.49rem) {
+    .stamp { width: 48px; height: 48px; bottom: 10px; }
+    [data-variant='nav'] .tabbar :global(.tab) { padding-inline: 1px; font-size: .625rem; letter-spacing: -.02em; }
+    [data-variant='nav'] .pill { box-shadow: 3px 0 0 var(--ink), -3px 0 0 var(--ink); } /* « Passeport » respire : la pastille déborde de 3 px de chaque côté */
+    [data-sub] .pill { box-shadow: none; }
+  }
+  @media (prefers-reduced-motion: reduce) { .stamp { transition-duration: .01ms; } }
 
   /* Sous-page : retour (icône, libellé pour les lecteurs d'écran) puis les quatre onglets. */
   [data-sub] .items { display: flex; gap: 4px; }

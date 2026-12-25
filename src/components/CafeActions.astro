@@ -48,7 +48,9 @@ const pre = cafeData(Astro.locals, cafeId);
 const [state, mine] = await Promise.all([pre.state(), pre.visits()]);
 // Scan du QR en magasin (?scan=1) : la feuille s'ouvre d'elle-même ; sans compte, on revient ici après connexion.
 const scan = Astro.url.searchParams.get('scan') === '1';
-const login = `/fr/connexion/?next=${encodeURIComponent(scan ? `${next}?scan=1` : next)}`;
+// Arrivée depuis le tampon de la barre du bas (?tampon=1) : la même feuille s'ouvre, sans rien changer d'autre.
+const stamp = Astro.url.searchParams.get('tampon') === '1';
+const login = `/fr/connexion/?next=${encodeURIComponent(scan ? `${next}?scan=1` : stamp ? `${next}?tampon=1` : next)}`;
 const today = todayInBrussels();
 const flash = Astro.url.searchParams.get('visite');
 const earned = Number(Astro.url.searchParams.get('woffees')) || 0;
@@ -173,7 +175,7 @@ const visitCount = passages(state?.visits || 1);
           <span class="msg">{souvenir.added > 0 ? <><strong>Souvenir ajouté.</strong> Il remplit ton passeport et compte pour tes stickers.</> : <><strong>Déjà noté</strong> à cette date dans ton passeport.</>}</span>
         </p>
       )}
-      {scan && !user && (
+      {(scan || stamp) && !user && (
         <p class="flash scan" role="status"><span class="msg"><strong>Tu es au comptoir ?</strong> <a href={login}>Connecte-toi</a> pour tamponner ton passeport, tu reviendras ici. Ton premier tampon confirmé sur place rapporte {firstGain} woffees et tes premiers stickers.</span></p>
       )}
     </div>
@@ -217,7 +219,7 @@ const visitCount = passages(state?.visits || 1);
   )}
 
   {user && (
-    <div id={sheetId} popover class="sheet" role="dialog" aria-labelledby={`${sheetId}-t`} data-open={scan ? '' : undefined}>
+    <div id={sheetId} popover class="sheet" role="dialog" aria-labelledby={`${sheetId}-t`} data-open={scan || (stamp && (barState === 'new' || barState === 'again')) ? '' : undefined}>
       <form method="post" action="/api/visits/" enctype="multipart/form-data" data-visit>
         <div class="grab" aria-hidden="true"></div>
         <h2 id={`${sheetId}-t`}>{scan ? 'Tamponner mon passeport' : 'Ma visite'}</h2>

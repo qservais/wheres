@@ -1,0 +1,137 @@
+---
+// « Où es-tu ? » : la feuille du tampon central de la barre du bas (TabBar). Elle ne tamponne rien : elle mène à la fiche du café,
+// où la feuille de visite habituelle s'ouvre (?tampon=1, CafeActions). Présence, dates, doublons et woffees restent décidés là-bas.
+// Cafés : /api/cafes.json, lus à la première ouverture. Dernières adresses : GET /api/visits/, pour un membre seulement.
+// La position est demandée au toucher de « Autour de moi », lue une fois et gardée dans la page : le tri se fait ici.
+import Icon from './Icon.astro';
+import SearchBox from './SearchBox.astro';
+import type { Lang } from '../lib/i18n';
+interface Props { lang: Lang }
+const { lang } = Astro.props;
+---
+<div id="tampon" popover class="sheet stamp-sheet" role="dialog" aria-labelledby="tampon-t" data-stamp-sheet data-lang={lang}>
+  <div class="grab" aria-hidden="true"></div>
+  <div class="ss-head">
+    <h2 id="tampon-t" tabindex="-1" autofocus>Où es-tu ?</h2>
+    <button type="button" class="ss-close" popovertarget="tampon" popovertargetaction="hide" aria-label="Fermer"><Icon name="close" size={22} /></button>
+  </div>
+  <SearchBox id="tampon-q" placeholder="Un café, une rue…" label="Chercher un café ou une rue" />
+  <button type="button" class="btn btn-cta" data-stamp-near><Icon name="locate" size={20} />Autour de moi</button>
+  <p class="ss-status" role="status" data-status></p>
+  <h3 data-title hidden></h3>
+  <ul role="list" data-list></ul>
+  <a class="ss-past" href={`/${lang}/passport/remplir/`}><Icon name="history" size={18} />Ajouter une visite passée</a>
+  <template data-row><li><a><span class="ph"></span><span class="l"></span><span class="s"></span><Icon name="chevron-right" size={20} /></a></li></template>
+</div>
+
+<style is:global>
+  /* Mêmes mesures que la feuille de visite (CafeActions) ; montée, sortie et voile viennent de [popover].sheet (tokens.css). */
+  .stamp-sheet {
+    position: fixed; inset: auto 0 0 0; margin: 0 auto; width: min(100%, 34rem); max-height: 92dvh; overflow: auto; overscroll-behavior: contain;
+    border: var(--rule); border-bottom: 0; padding: var(--s-4) var(--gutter) calc(var(--s-5) + env(safe-area-inset-bottom));
+    background: var(--paper); color: var(--ink); gap: var(--s-3); grid-template-columns: minmax(0, 1fr);
+  }
+  .stamp-sheet:popover-open { display: grid; }
+  .stamp-sheet .grab { width: 48px; height: 4px; background: var(--ink); margin: 0 auto; }
+  .ss-head { display: flex; align-items: center; justify-content: space-between; gap: var(--s-3); }
+  .ss-head h2 { margin: 0; font-size: var(--fs-lg); outline: 0; } /* reçoit le focus à l'ouverture pour être annoncé, sans anneau */
+  .ss-close { flex: none; display: grid; place-items: center; width: var(--tap); height: var(--tap); margin-right: -10px; padding: 0; border: 0; background: none; color: var(--ink); cursor: pointer; }
+  .ss-close:focus-visible { outline: 2px solid var(--focus); outline-offset: -4px; }
+  .ss-status { margin: 0; font: 500 var(--fs-sm)/1.35 var(--font-ui); }
+  .ss-status:empty, .stamp-sheet ul:empty { display: none; }
+  .stamp-sheet h3 { margin: var(--s-1) 0 0; font: 700 var(--fs-sm)/1.2 var(--font-ui); }
+  .stamp-sheet ul { display: grid; margin: 0; padding: 0; list-style: none; border-top: var(--rule); }
+  .stamp-sheet li a {
+    display: grid; grid-template-columns: 48px minmax(0, 1fr) auto; grid-template-rows: auto auto; column-gap: var(--s-3); align-items: center;
+    min-height: 64px; padding: var(--s-2) 0; border-bottom: 1px solid color-mix(in oklab, var(--ink) 22%, transparent); color: var(--ink); text-decoration: none;
+  }
+  .stamp-sheet li a:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
+  .stamp-sheet li a:active { background: color-mix(in oklab, var(--ink) 8%, transparent); }
+  .stamp-sheet .ph { grid-row: 1 / 3; width: 48px; height: 48px; border: var(--rule); background: var(--miel) center / cover; }
+  .stamp-sheet .l { align-self: end; font: 700 var(--fs-md)/1.2 var(--font-ui); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .stamp-sheet .s { grid-column: 2; align-self: start; font: 500 var(--fs-sm)/1.25 var(--font-ui); color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .stamp-sheet li .icon { grid-column: 3; grid-row: 1 / 3; }
+  .ss-past { display: inline-flex; align-items: center; gap: var(--s-2); justify-self: start; min-height: var(--tap); color: var(--ink); font: 700 var(--fs-sm)/1.2 var(--font-ui); }
+</style>
+
+<script>
+  import { mount } from '../scripts/screen';
+  import { fold } from '../scripts/cafe-filter';
+  import { haversineMeters } from '../lib/geo';
+  import { locate } from '../lib/locate';
+  import { streetOf } from '../lib/search-suggest';
+
+  type Cafe = { id: string; name: string; address: string; quartier: string | null; lat: number; lon: number; slug: string; citySlug: string; cityName: string; countrySlug: string; photo: { thumb: string } | null };
+
+  mount('[data-stamp-sheet]', (sheet) => {
+    const input = sheet.querySelector<HTMLInputElement>('input[type=search]')!;
+    const near = sheet.querySelector<HTMLButtonElement>('[data-stamp-near]')!;
+    const status = sheet.querySelector<HTMLElement>('[data-status]')!;
+    const title = sheet.querySelector<HTMLElement>('[data-title]')!;
+    const list = sheet.querySelector<HTMLUListElement>('[data-list]')!;
+    const row = sheet.querySelector<HTMLTemplateElement>('[data-row]')!;
+    const clear = sheet.querySelector<HTMLElement>('[data-sbox-clear]')!;
+    const member = !!document.querySelector<HTMLMetaElement>('meta[name="wc-me"]')?.content;
+    const json = <T,>(url: string) => fetch(url, { headers: { accept: 'application/json' } }).then((r) => (r.ok ? (r.json() as Promise<T>) : Promise.reject(r.status)));
+
+    let cafes: Promise<Cafe[]> | null = null, recent: Promise<string[]> | null = null, turn = 0, read = 0;
+    // Une panne de réseau n'est pas gardée : la prochaine ouverture réessaie.
+    const all = () => (cafes ??= json<{ cafes: Cafe[] }>('/api/cafes.json').then((d) => d.cafes).catch(() => { cafes = null; return []; }));
+    const last = () => (recent ??= member ? json<{ cafes: string[] }>('/api/visits/').then((d) => d.cafes).catch(() => { recent = null; return []; }) : Promise.resolve([]));
+    const meters = (m: number) => (m < 1000 ? `${Math.round(m / 10) * 10} m` : `${(m / 1000).toFixed(1).replace('.', ',')} km`);
+
+    function show(heading: string, rows: { c: Cafe; m?: number }[], empty = '') {
+      title.textContent = heading; title.hidden = !rows.length;
+      status.textContent = rows.length ? '' : empty;
+      list.replaceChildren(...rows.map(({ c, m }) => {
+        const li = row.content.firstElementChild!.cloneNode(true) as HTMLElement, a = li.querySelector('a')!;
+        a.href = `/${sheet.dataset.lang}/${c.countrySlug}/${c.citySlug}/${c.slug}/?tampon=1`;
+        if (c.photo) li.querySelector<HTMLElement>('.ph')!.style.backgroundImage = `url("${c.photo.thumb}")`;
+        li.querySelector('.l')!.textContent = c.name;
+        li.querySelector('.s')!.textContent = [streetOf(c.address), m === undefined ? c.cityName : meters(m)].join(' · ');
+        return li;
+      }));
+    }
+    // Champ vide : les dernières adresses du membre. Pendant la frappe : nom, rue ou quartier, sans accents.
+    async function render() {
+      const mine = ++turn, q = fold(input.value);
+      const [cs, ids] = await Promise.all([all(), q ? [] : last()]);
+      if (mine !== turn) return; // une frappe ou un « Autour de moi » plus récent a pris la main
+      if (!q) return show('Dernières adresses', ids.flatMap((id) => cs.filter((c) => c.id === id)).map((c) => ({ c })));
+      show('Cafés', cs.filter((c) => fold(`${c.name} ${c.address} ${c.quartier ?? ''}`).includes(q)).slice(0, 6).map((c) => ({ c })), cs.length ? 'Aucun café à ce nom. Essaie une rue ou un quartier.' : 'Liste indisponible pour l’instant. Réessaie dans un instant.');
+    }
+    input.addEventListener('input', render);
+
+    near.addEventListener('click', async () => {
+      const mine = ++turn;
+      near.disabled = true; status.textContent = 'On cherche où tu es…';
+      const [at, cs] = await Promise.all([locate().catch((e: { code?: number }) => e.code ?? 2), all()]);
+      near.disabled = false;
+      if (mine !== turn) return;
+      if (typeof at === 'number') { status.textContent = `${at === 1 ? 'Localisation refusée.' : 'Impossible de te trouver pour l’instant.'} Cherche ton café par son nom.`; return; }
+      input.value = ''; clear.hidden = true;
+      show('Autour de toi', cs.map((c) => ({ c, m: haversineMeters(at, c) })).sort((a, b) => a.m - b.m).slice(0, 5), 'Liste indisponible pour l’instant. Réessaie dans un instant.');
+    });
+
+    // Chaque ouverture repart de zéro ; choisir une adresse referme la feuille avant d'ouvrir la fiche.
+    // Les dernières adresses sont relues à chaque ouverture (on vient peut-être de tamponner), le guide au bout de cinq minutes.
+    sheet.addEventListener('beforetoggle', (e) => {
+      if ((e as ToggleEvent).newState !== 'open') return;
+      recent = null;
+      if (Date.now() - read > 300_000) { cafes = null; read = Date.now(); }
+      input.value = ''; clear.hidden = true; near.disabled = false; status.textContent = '';
+      render();
+    });
+    input.addEventListener('keydown', (e) => { if (e.key === 'Enter') input.blur(); }); // « Rechercher » du clavier : il se range, les résultats sont déjà là
+    list.addEventListener('click', (e) => { if ((e.target as Element).closest('a')) sheet.hidePopover(); });
+    sheet.querySelector('.ss-past')!.addEventListener('click', () => sheet.hidePopover());
+
+    // Clavier de l'iPhone : la feuille se pose dessus au lieu de rester dessous, et les résultats restent visibles.
+    const vv = window.visualViewport;
+    const fit = () => {
+      const kb = vv && vv.scale <= 1 ? Math.max(0, Math.round(innerHeight - vv.height - vv.offsetTop)) : 0; // page zoomée au pincement : pas un clavier
+      sheet.style.bottom = kb ? `${kb}px` : ''; sheet.style.maxHeight = kb ? `${vv!.height - 12}px` : '';
+    };
+    vv?.addEventListener('resize', fit); vv?.addEventListener('scroll', fit);
+  });
+</script>
