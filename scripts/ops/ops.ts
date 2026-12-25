@@ -235,8 +235,10 @@ export async function setCafeGroup(db: Db, refs: string[], group: { slug: string
   const list = await Promise.all(refs.map((r) => resolveCafe(db, r)));
   const ids = [...new Set(list.map((c) => c.id))];
   if (!group) {
+    const left = (await db.selectDistinct({ id: cafeGroupMembers.groupId }).from(cafeGroupMembers).where(inArray(cafeGroupMembers.cafeId, ids))).map((g) => g.id);
     await db.delete(cafeGroupMembers).where(inArray(cafeGroupMembers.cafeId, ids));
-    await db.delete(cafeGroups).where(sql`${cafeGroups.id} NOT IN (SELECT ${cafeGroupMembers.groupId} FROM ${cafeGroupMembers})`);
+    // Seulement les enseignes quittées ici : une autre, vide, n'a pas été montrée à Quentin.
+    await db.delete(cafeGroups).where(and(inArray(cafeGroups.id, left), sql`${cafeGroups.id} NOT IN (SELECT ${cafeGroupMembers.groupId} FROM ${cafeGroupMembers})`));
     for (const id of ids) await logAudit(db, OPS_ACTOR, 'cafe.group_clear', 'cafe', id, {});
     return { cleared: ids };
   }

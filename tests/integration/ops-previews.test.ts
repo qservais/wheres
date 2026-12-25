@@ -65,6 +65,19 @@ describe('aperçus des commandes historiques : la valeur réellement remplacée'
     await stale(() => mediaState(db, 'm1'), leave);
   });
 
+  it('retirer une adresse n’efface que l’enseigne qu’elle quitte, et seulement si elle est vide', async () => {
+    const names = async () => (await db.select({ slug: s.cafeGroups.slug }).from(s.cafeGroups)).map((g) => g.slug).sort();
+    const { cityId } = (await db.select().from(s.cafes).where(eq(s.cafes.id, 'k1')).get())!;
+    await db.insert(s.cafeGroups).values({ id: `${cityId}:vide`, cityId, slug: 'vide', name: 'Vide', createdAt: NOW });
+    await setCafeGroup(db, ['k1', 'k2'], { slug: 'chaine', name: 'Chaîne' });
+    await setCafeGroup(db, ['k1'], null);
+    expect(await names()).toEqual(['chaine', 'vide']);
+    await setCafeGroup(db, ['k3'], null); // sans enseigne : rien à effacer
+    expect(await names()).toEqual(['chaine', 'vide']);
+    await setCafeGroup(db, ['k2'], null);
+    expect(await names()).toEqual(['vide']);
+  });
+
   it('revendication et compte : l’accès en place, la raison remplacée, les fiches qui perdraient leur gérant ; jamais d’e-mail', async () => {
     const { id } = await createClaim(db, 'own', 'k1', { role: 'Propriétaire', proEmail: 'pro@cafe.example', proofType: 'phone_callback', proofRef: '+3241234567' }), show = () => claimState(db, id);
     expect(await show()).toMatchObject({ statut: 'pending', tenuParSonGerant: false, accesDeCeMembre: false });
