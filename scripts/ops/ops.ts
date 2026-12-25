@@ -1,8 +1,7 @@
 // Logique des scripts ops (testée en intégration). Chaque mutation écrit audit_log avec actor_id = 'claude-ops'.
-import { and, eq, or, sql } from 'drizzle-orm';
+import { and, eq, or } from 'drizzle-orm';
 import type { Db } from '../../src/db/client';
-import { businessClaims, cafeGroupMembers, cafeGroups, cafeMedia, cafes, CAFE_STATUS, cities, editRequests, OFFER_STATUS, offers, placeLinks, reviews, user, USER_ROLE, visits } from '../../src/db/schema';
-import { ulid } from '../../src/lib/id';
+import { businessClaims, cafeMedia, cafes, CAFE_STATUS, cities, editRequests, offers, reviews, user, USER_ROLE, visits } from '../../src/db/schema';
 import { deleteAccount } from '../../src/domain/account';
 import { logAudit, OPS_ACTOR } from '../../src/domain/audit';
 import { findDuplicates, normalizeName, OpsError, resolveCafe } from '../../src/domain/cafe-ops';
@@ -19,7 +18,7 @@ type Role = (typeof USER_ROLE)[number];
 type Cafe = typeof cafes.$inferSelect;
 
 /** Commandes de scripts/ops qui n'écrivent qu'après `wc.ts confirmer` (tests/unit/ops-commands.test.ts vérifie la liste). */
-export const A_CONFIRMER = ['contributions', 'create-offer', 'decide-claim', 'decide-edit', 'decide-report', 'exclude-member', 'media-variants', 'scc-backfill', 'set-role', 'update-offer'] as const;
+export const A_CONFIRMER = ['contributions', 'decide-claim', 'decide-edit', 'decide-report', 'exclude-member', 'media-variants', 'scc-backfill', 'set-role'] as const;
 
 /** Raccourci de simulation : la même chose que `wc cafe statut`, avec la ligne à lancer après le oui. */
 export async function statusPlan(db: Db, cafe: string, statut: CafeStatus, target: string) {
@@ -30,27 +29,6 @@ export async function statusPlan(db: Db, cafe: string, statut: CafeStatus, targe
 // ── Ce que Quentin voit avant de confirmer : l'état actuel. S'il change, le code ne vaut plus. ──
 
 const found = <T>(row: T | undefined, what: string): T => { if (!row) throw new OpsError(`Introuvable : ${what}`); return row; };
-/** Une enseigne et toutes ses adresses : son nom vaut pour chacune. */
-async function groupState(db: Db, id: string) {
-  const g = await db.select({ nom: cafeGroups.name }).from(cafeGroups).where(eq(cafeGroups.id, id)).get();
-  const adresses = await db.select({ slug: cafes.slug }).from(cafeGroupMembers).innerJoin(cafes, eq(cafes.id, cafeGroupMembers.cafeId)).where(eq(cafeGroupMembers.groupId, id)).orderBy(cafes.slug);
-  return g ? { id, nom: g.nom, adresses: adresses.map((a) => a.slug) } : null;
-}
-export const cafeStates = (db: Db, refs: string[]) => Promise.all(refs.map(async (ref) => {
-  const c = await resolveCafe(db, ref);
-  const [tenu, groupe, lien, offres] = await Promise.all([
-    isClaimed(db, c.id), db.select({ id: cafeGroupMembers.groupId }).from(cafeGroupMembers).where(eq(cafeGroupMembers.cafeId, c.id)).get(),
-    db.select({ id: placeLinks.placeId, statut: placeLinks.matchStatus, verifieLe: placeLinks.checkedAt }).from(placeLinks).where(eq(placeLinks.cafeId, c.id)).get(), db.select({ id: offers.id, titre: offers.title, statut: offers.status }).from(offers).where(eq(offers.cafeId, c.id)).orderBy(offers.id),
-  ]);
-  return {
-    cafe: c.name, slug: c.slug, statut: c.status, quartier: c.quartier, tenuParSonGerant: tenu, institution: c.institutionReason, institutionLe: c.institutionAt, chouchouRetireLe: c.popularSuppressedAt,
-    enseigne: groupe ? await groupState(db, groupe.id) : null, lienGoogle: lien ?? null, offres,
-  };
-}));
-export async function offerState(db: Db, id: string) {
-  const o = found((await listOffers(db)).find((x) => x.id === id), `offre ${id}`);
-  return { ...o, tenuParSonGerant: await isClaimed(db, o.cafeId) };
-}
 /** Ni nom ni e-mail : seulement de quoi reconnaître la portée du geste. `gere` : les fiches qui perdraient leur gérant avec ce compte. */
 export async function memberState(db: Db, ref: string) {
   const u = found(await db.select({ id: user.id, role: user.role }).from(user).where(or(eq(user.id, ref), eq(user.email, ref.trim().toLowerCase()))).get(), 'ce compte');
@@ -124,54 +102,8 @@ export async function excludeMember(db: Db, bucket: R2Bucket, ref: string, reaso
 
 // ── Boutique ─────────────────────────────────────────────────────────────────
 
-export interface OfferInput { cafe: string; title: string; description?: string; cost: string; stock: string; starts?: string; ends?: string; status?: string }
-
-const intArg = (v: string, name: string, min: number) => {
-  const n = Number(v);
-  if (!Number.isInteger(n) || n < min) throw new OpsError(`--${name} doit être un entier ≥ ${min}`);
-  return n;
-};
-const dateArg = (v: string | undefined, name: string) => {
-  if (!v) return null;
-  const d = new Date(v);
-  if (Number.isNaN(d.getTime())) throw new OpsError(`--${name} : date invalide (ISO, ex. 2027-01-15)`);
-  return d;
-};
-
-export async function createOffer(db: Db, input: OfferInput) {
-  const cafe = await resolveCafe(db, input.cafe);
-  const status = (input.status ?? 'active') as (typeof OFFER_STATUS)[number];
-  if (!OFFER_STATUS.includes(status)) throw new OpsError(`Statut invalide : ${status} (${OFFER_STATUS.join(', ')})`);
-  if (!input.title.trim()) throw new OpsError('--title est requis');
-  const [startsAt, endsAt] = [dateArg(input.starts, 'starts'), dateArg(input.ends, 'ends')];
-  if (startsAt && endsAt && endsAt <= startsAt) throw new OpsError('--ends doit suivre --starts');
-  const [offer] = await db.insert(offers).values({
-    id: ulid(), cafeId: cafe.id, title: input.title.trim(), description: input.description?.trim() || null,
-    cost: intArg(input.cost, 'cost', 1), stock: intArg(input.stock, 'stock', 0), startsAt, endsAt, status,
-  }).returning();
-  await logAudit(db, OPS_ACTOR, 'offer.create', 'offer', offer.id, { cafeId: cafe.id, cost: offer.cost, stock: offer.stock });
-  return offer;
-}
-
-/** Corrige le texte d'une offre, ou l'arrête (`archived` : les bons déjà échangés restent valables) ; ni prix, ni stock, ni dates : ils engagent ces bons. */
-export async function updateOffer(db: Db, id: string, change: { title?: string; description?: string; status?: string }) {
-  const status = change.status as (typeof OFFER_STATUS)[number] | undefined;
-  if (status && !OFFER_STATUS.includes(status)) throw new OpsError(`Statut invalide : ${status} (${OFFER_STATUS.join(', ')})`);
-  const [from] = await db.select({ title: offers.title, description: offers.description, status: offers.status }).from(offers).where(eq(offers.id, id));
-  if (!from) throw new OpsError(`Offre introuvable : ${id}`);
-  const to = { title: change.title?.trim() || from.title, description: change.description?.trim() || from.description, status: status ?? from.status };
-  await db.update(offers).set(to).where(eq(offers.id, id));
-  await logAudit(db, OPS_ACTOR, 'offer.update', 'offer', id, { from, to });
-  return { id, ...to };
-}
-
-/** Toutes les offres (ou d'un statut), avec le nombre d'échanges et de codes utilisés. */
-export function listOffers(db: Db, status?: string) {
-  return db.select({
-    id: offers.id, cafeId: offers.cafeId, cafe: cafes.name, title: offers.title, description: offers.description, cost: offers.cost, stock: offers.stock,
-    startsAt: offers.startsAt, endsAt: offers.endsAt, status: offers.status,
-    redeemed: sql<number>`(SELECT COUNT(*) FROM redemptions r WHERE r.offer_id = ${offers.id})`,
-    used: sql<number>`(SELECT COUNT(*) FROM redemptions r WHERE r.offer_id = ${offers.id} AND r.used_at IS NOT NULL)`,
-  }).from(offers).innerJoin(cafes, eq(cafes.id, offers.cafeId))
-    .where(status ? eq(offers.status, status as (typeof OFFER_STATUS)[number]) : undefined);
+/** Pour une base d'essai : la commande est « offre creer ». Rend la ligne créée. */
+export async function createOffer(db: Db, args: { cafe: string; titre: string; prix: string; stock: string; description?: string; debut?: string; fin?: string; statut?: string }) {
+  const { apres } = await appliquer(db, 'offre creer', args);
+  return (await db.select().from(offers).where(eq(offers.id, String(apres[0].key.id))).get())!;
 }

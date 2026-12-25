@@ -33,7 +33,7 @@ for (const cafe of ['constantin-cafe-mineurs', 'constantin-cafe-cathedrale']) aw
 for (const cafe of ['get-your-mug-carmes', 'get-your-mug-guillemins']) await appliquer(db, 'cafe enseigne', { cafe, enseigne: 'get-your-mug', nom: 'Get Your Mug' });
 for (const cafe of ['les-cafes-meers', 'les-cafes-meers-adalbert']) await appliquer(db, 'cafe enseigne', { cafe, enseigne: 'les-cafes-meers', nom: 'Les cafés Meers' });
 
-await createOffer(db, { cafe: 'the-coffee-liege-yosh-club', title: '-5 % sur ta commande', description: 'Offre de test.', cost: '120', stock: '30' });
+await createOffer(db, { cafe: 'the-coffee-liege-yosh-club', titre: '-5 % sur ta commande', description: 'Offre de test.', prix: '120', stock: '30' });
 
 // Photos : un aplat aux bonnes dimensions sous chaque clé, pour que les pages aient de vraies images à charger.
 const flat = (width: number, height: number) => sharp({ create: { width, height, channels: 3, background: '#d9c7a8' } });

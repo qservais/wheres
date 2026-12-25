@@ -10,7 +10,7 @@ import { LISTED_STATUS, MIN_ENVIE, quartierSlug } from '../cafes';
 import { ATTRIBUTES, isAttribute } from '../contributions';
 import { todayInBrussels } from '../secret-stickers';
 import { context, need, today } from './cafes';
-import { dateFree, dayIs, type Days, type Operation, type Patch, type Row } from './engine';
+import { type Args, dateFree, dayIs, type Days, type Operation, type Patch, type Row } from './engine';
 
 type Cafe = typeof cafes.$inferSelect;
 type Slot = { opens: string; closes: string };
@@ -19,12 +19,12 @@ const dayOf = (w: string) => { const v = w.toLowerCase().replace(/\.$/, ''); ret
 const DAYS = ['lun', 'mar', 'mer', 'jeu', 'ven', 'sam', 'dim'];
 /** Source affichée quand la vérification n'a pas d'adresse web. */
 const METHOD_URL = 'https://wheres.coffee/fr/methode/';
-const SOURCE_TYPE = 'vérifié par la rédaction';
+export const SOURCE_TYPE = 'vérifié par la rédaction';
 
-const source = (v: string | undefined) => { const s = need(v, 'source'); return URL.canParse(s) && s.startsWith('https://') ? s : METHOD_URL; };
+export const source = (v: string | undefined) => { const s = need(v, 'source'); return URL.canParse(s) && s.startsWith('https://') ? s : METHOD_URL; };
 /** Une vérification ne recule jamais. */
 const checkedAt = (now: Date, old?: Date) => Math.max(today(now), old ? +old : 0);
-const yes = (v: string | undefined, name: string) => { if (v !== undefined && v !== 'oui') throw new OpsError(`--${name} attend « oui ».`); return v === 'oui'; };
+export const yes = (v: string | undefined, name: string) => { if (v !== undefined && v !== 'oui') throw new OpsError(`--${name} attend « oui ».`); return v === 'oui'; };
 const onOff = (v: string | undefined) => { if (v !== 'oui' && v !== 'non') throw new OpsError('--valeur attend « oui » ou « non ».'); return v === 'oui'; };
 const own = (c: Cafe, before: Row, after: Row): Patch => ({ table: 'cafes', key: { id: c.id }, before, after });
 
@@ -114,31 +114,37 @@ const date: Operation = {
 
 /** Au-delà, l'adresse n'est plus dans la ville : un café qui change de ville est un autre café du guide. */
 const CITY_RADIUS_M = 15_000;
+/** Adresse et position données à la main, dans la ville. */
+export async function place(db: Db, cityId: string, args: Args) {
+  const address = need(args.adresse, 'adresse'), postal = need(args.cp, 'cp');
+  if (address.length > 200 || !/^[0-9A-Z][0-9A-Z -]{2,9}$/i.test(postal)) throw new OpsError('Adresse ou code postal invalide.');
+  const [lat, lon] = (['lat', 'lon'] as const).map((k) => { const v = need(args[k], k), n = Number(v); if (!/^-?\d+(\.\d+)?$/.test(v) || !Number.isFinite(n)) throw new OpsError(`--${k} attend un nombre.`); return n; });
+  const city = (await db.select({ lat: cities.lat, lon: cities.lon, name: cities.nameFr }).from(cities).where(eq(cities.id, cityId)).get())!;
+  if (Math.abs(lat) > 90 || Math.abs(lon) > 180 || haversineMeters(city, { lat, lon }) > CITY_RADIUS_M) throw new OpsError(`Position hors de ${city.name}.`);
+  return { address, postal, lat, lon };
+}
+export const mapLink = (lat: number, lon: number) => `À vérifier avant l’accord : https://www.openstreetmap.org/?mlat=${lat}&mlon=${lon}#map=19/${lat}/${lon}`;
 const demenager: Operation = {
   name: 'cafe demenager', usage: 'cafe demenager --cafe <slug> --adresse "…" --cp <code> --lat <n> --lon <n> --source "…" [--quartier "…"]', options: ['cafe', 'adresse', 'cp', 'lat', 'lon', 'source', 'quartier'], sensitive: true,
   async plan(db, args, now) {
-    const cafe = await resolveCafe(db, need(args.cafe, 'cafe')), address = need(args.adresse, 'adresse'), postal = need(args.cp, 'cp'), url = source(args.source), c = await context(db, cafe);
-    if (address.length > 200 || !/^[0-9A-Z][0-9A-Z -]{2,9}$/i.test(postal)) throw new OpsError('Adresse ou code postal invalide.');
-    const [lat, lon] = (['lat', 'lon'] as const).map((k) => { const v = need(args[k], k), n = Number(v); if (!/^-?\d+(\.\d+)?$/.test(v) || !Number.isFinite(n)) throw new OpsError(`--${k} attend un nombre.`); return n; });
-    const city = (await db.select({ lat: cities.lat, lon: cities.lon, name: cities.nameFr }).from(cities).where(eq(cities.id, cafe.cityId)).get())!;
-    if (Math.abs(lat) > 90 || Math.abs(lon) > 180 || haversineMeters(city, { lat, lon }) > CITY_RADIUS_M) throw new OpsError(`Position hors de ${city.name}.`);
-    if (args.quartier !== undefined) await known(db, cafe, args.quartier);
+    const cafe = await resolveCafe(db, need(args.cafe, 'cafe')), url = source(args.source), { address, postal, lat, lon } = await place(db, cafe.cityId, args), c = await context(db, cafe);
+    if (args.quartier !== undefined) await known(db, cafe.cityId, args.quartier);
     const moved = Math.round(haversineMeters(cafe, { lat, lon })), near = (await db.select({ slug: cafes.slug, lat: cafes.lat, lon: cafes.lon }).from(cafes).where(and(eq(cafes.cityId, cafe.cityId), ne(cafes.id, cafe.id)))).filter((o) => haversineMeters(o, { lat, lon }) < 50);
     const after: Row = { address, postal_code: postal, lat, lon, coords_source: url, ...(args.quartier === undefined ? {} : { quartier: args.quartier.trim() }) };
     const was: Row = { address: cafe.address, postal_code: cafe.postalCode, lat: cafe.lat, lon: cafe.lon, coords_source: cafe.coordsSource, quartier: cafe.quartier };
     return {
       action: 'cafe.move', entity: 'cafe', entityId: cafe.id, title: `${cafe.name} : déménagement, ${moved} m plus loin`,
       patches: [own(cafe, Object.fromEntries(Object.keys(after).map((k) => [k, was[k]])), after), await sourced(db, cafe.id, 'adresse', url, now)],
-      effects: ['La page, le QR code, les visites, les avis et les favoris ne changent pas.', `À vérifier avant l’accord : https://www.openstreetmap.org/?mlat=${lat}&mlon=${lon}#map=19/${lat}/${lon}`], ...c,
+      effects: ['La page, le QR code, les visites, les avis et les favoris ne changent pas.', mapLink(lat, lon)], ...c,
       warnings: [...c.warnings, ...(args.quartier === undefined ? [] : await losesPage(db, cafe, args.quartier.trim())), ...(args.quartier === undefined ? [`Quartier gardé : ${cafe.quartier ?? 'aucun'}. Vérifie-le.`] : []), ...(near.length ? [`À moins de 50 m : ${near.map((n) => n.slug).join(', ')}.`] : []), 'Horaires et lien Google à revérifier.'],
     };
   },
 };
 
 /** Le nom du quartier fait la page et le sticker : une faute de frappe en créerait un nouveau. */
-async function known(db: Db, cafe: Cafe, quartier: string) {
+export async function known(db: Db, cityId: string, quartier: string) {
   const q = need(quartier, 'quartier');
-  if (!await db.select({ id: cafes.id }).from(cafes).where(and(eq(cafes.cityId, cafe.cityId), eq(cafes.quartier, q))).limit(1).get()) throw new OpsError(`Quartier inconnu dans cette ville : ${q}`);
+  if (!await db.select({ id: cafes.id }).from(cafes).where(and(eq(cafes.cityId, cityId), eq(cafes.quartier, q))).limit(1).get()) throw new OpsError(`Quartier inconnu dans cette ville : ${q}`);
 }
 /** Une page de quartier demande trois cafés : en partir peut la faire disparaître. */
 async function losesPage(db: Db, cafe: Cafe, to: string) {
@@ -150,7 +156,7 @@ const quartier: Operation = {
   name: 'cafe quartier', usage: 'cafe quartier --cafe <slug> --quartier "<nom>" [--nouveau oui]', options: ['cafe', 'quartier', 'nouveau'], sensitive: false,
   async plan(db, args) {
     const cafe = await resolveCafe(db, need(args.cafe, 'cafe')), name = need(args.quartier, 'quartier'), create = yes(args.nouveau, 'nouveau'), c = await context(db, cafe);
-    if (!create) await known(db, cafe, name).catch((e) => { throw e instanceof OpsError ? new OpsError(`${e.message} (--nouveau oui pour le créer)`) : e; });
+    if (!create) await known(db, cafe.cityId, name).catch((e) => { throw e instanceof OpsError ? new OpsError(`${e.message} (--nouveau oui pour le créer)`) : e; });
     const twin = create ? (await db.selectDistinct({ q: cafes.quartier }).from(cafes).where(and(eq(cafes.cityId, cafe.cityId), isNotNull(cafes.quartier)))).find((r) => r.q !== name && quartierSlug(r.q!) === quartierSlug(name)) : undefined;
     if (twin || !quartierSlug(name)) throw new OpsError(twin ? `Même page que « ${twin.q} » : utilise ce nom.` : 'Nom de quartier invalide.');
     const lost = await losesPage(db, cafe, name);

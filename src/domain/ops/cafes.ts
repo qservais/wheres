@@ -26,7 +26,7 @@ export async function context(db: Db, cafe: typeof cafes.$inferSelect): Promise<
 }
 
 const URL_OK = (v: string) => URL.canParse(v) && v.startsWith('https://') && !/\s/.test(v);
-const FIELDS: Record<string, { column: 'website' | 'instagram' | 'facebook' | 'phone' | 'editorialFr'; raw: string; ok: (v: string) => boolean; why: string }> = {
+export const FIELDS: Record<string, { column: 'website' | 'instagram' | 'facebook' | 'phone' | 'editorialFr'; raw: string; ok: (v: string) => boolean; why: string }> = {
   site: { column: 'website', raw: 'website', ok: URL_OK, why: 'une adresse qui commence par https://' },
   instagram: { column: 'instagram', raw: 'instagram', ok: URL_OK, why: 'une adresse qui commence par https://' },
   facebook: { column: 'facebook', raw: 'facebook', ok: URL_OK, why: 'une adresse qui commence par https://' },
@@ -77,6 +77,8 @@ export const cafeStatut: Operation = {
       ]);
       if (!photos?.n) warnings.push('Aucune photo.');
       if (!hours?.n) warnings.push('Aucun horaire.');
+      if (!cafe.editorialFr) warnings.push('Aucun texte.');
+      if (!cafe.quartier) warnings.push('Aucun quartier.');
       if (twins.length) warnings.push(`Doublon probable : ${twins.map((t) => t.slug).join(', ')}.`);
     }
     const effects = ['Visites, stickers, woffees, avis et favoris ne changent pas.'];

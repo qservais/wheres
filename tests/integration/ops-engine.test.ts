@@ -84,7 +84,7 @@ describe('moteur d’opérations', () => {
     await setCafe('k2', { status: 'draft', guidePublishedAt: null });
     await db.delete(s.collectionItems).where(eq(s.collectionItems.cafeId, 'k2'));
     const p = { cafe: 'cafe-2', statut: 'published' };
-    expect((await simulate(db, cafeStatut, p)).avertissements).toEqual(['Aucune photo.', 'Aucun horaire.']);
+    expect((await simulate(db, cafeStatut, p)).avertissements).toEqual(['Aucune photo.', 'Aucun horaire.', 'Aucun texte.', 'Aucun quartier.']);
     const pub = await execute(db, cafeStatut, p, { ...mac, confirmed: true });
     await undo(pub.historique!);
     expect([(await cafe('k2'))!.status, typeof (await cafe('k2'))!.guide_published_at, await inside()]).toEqual(['draft', 'number', ['k1', 'k3']]);

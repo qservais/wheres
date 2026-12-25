@@ -7,7 +7,7 @@ import * as s from '../../src/db/schema';
 import { OPS_ACTOR } from '../../src/domain/audit';
 import { createClaim, decideClaim, decideEdit, submitOwnerEdit } from '../../src/domain/claims';
 import { confirmed } from '../../src/domain/ops/engine';
-import { appliquer, cafeStates, claimState, createOffer, editState, memberState, offerState, updateOffer } from '../../scripts/ops/ops';
+import { claimState, editState, memberState } from '../../scripts/ops/ops';
 import { NOW, seedUser, seedWorld } from '../helpers/fixtures';
 
 let db: Db;
@@ -37,22 +37,6 @@ describe('aperçus des commandes historiques : la valeur réellement remplacée'
     }
     const [{ id }] = await submitOwnerEdit(db, 'own', 'k1', { photo: { r2Key: 'owner/k1/x', credit: 'Ana' } });
     await stale(() => editState(db, id), leave);
-  });
-
-  it('offre : sa description et le gérant', async () => {
-    const { id } = await createOffer(db, { cafe: 'k1', title: 'Café offert', description: 'Un expresso', cost: '10', stock: '5' }), show = () => offerState(db, id);
-    expect(await show()).toMatchObject({ title: 'Café offert', description: 'Un expresso', status: 'active', tenuParSonGerant: false });
-    await stale(show, () => updateOffer(db, id, { description: 'Un filtre' }));
-    await stale(show, arrive);
-    await stale(show, leave);
-  });
-
-  it('café : ce qui serait écrasé, et le gérant', async () => {
-    const show = () => cafeStates(db, ['k1']);
-    await stale(show, arrive);
-    await appliquer(db, 'cafe google', { cafe: 'k1', place: 'ChIJ_candidate_1' });
-    expect(await show()).toMatchObject([{ tenuParSonGerant: true, lienGoogle: { id: 'ChIJ_candidate_1', statut: 'confirmed' } }]);
-    await stale(show, leave);
   });
 
   it('revendication et compte : l’accès en place, la raison remplacée, les fiches qui perdraient leur gérant ; jamais d’e-mail', async () => {
