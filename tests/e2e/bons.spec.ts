@@ -5,7 +5,10 @@ import { expect, test, type Page } from '@playwright/test';
 const SEUL = process.env.PASSPORT_COOKIE, UN = process.env.BONS_COOKIE, DEUX = process.env.ADMIN_COOKIE;
 test.skip(!SEUL || !UN || !DEUX, 'PASSPORT_COOKIE, BONS_COOKIE ou ADMIN_COOKIE absent : pas de session locale');
 
-const as = (page: Page, value: string) => page.context().addCookies([{ name: '__Secure-better-auth.session_token', value, domain: new URL(test.info().project.use.baseURL!).hostname, path: '/', secure: true, httpOnly: true, sameSite: 'Lax' }]);
+// WebKit n'envoie pas un cookie « Secure » en http (ecrans.spec.ts) : la session est posée sur chaque requête vers nos pages et notre API.
+const as = (page: Page, value: string) => page.route((u) => /^\/(fr|api)\//.test(u.pathname), async (r) =>
+  r.fulfill({ response: await r.fetch({ headers: { ...r.request().headers(), cookie: `__Secure-better-auth.session_token=${value}` } }) }));
+test.afterEach(({ page }) => page.unrouteAll({ behavior: 'ignoreErrors' }));
 const offre = (page: Page) => page.locator('.offers > li').first();
 const solde = async (page: Page) => Number(await page.locator('.purse b').textContent());
 
