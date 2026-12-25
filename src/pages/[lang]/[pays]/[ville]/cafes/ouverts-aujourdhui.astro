@@ -1,7 +1,7 @@
 ---
 // « Où boire un café maintenant, dimanche ou un jour férié ? » : une seule URL indexable par ville, calculée à l'heure de Bruxelles avec la règle
-// de la fiche et d'Explorer (src/lib/open-status.ts). Les autres jours (`?jour=`) sont des vues de la même page : canonical ici, noindex, hors sitemap.
-// Tout est dans le HTML. Rien ne dépend du visiteur. Deux requêtes pour toute la ville (horaires, annonces du jour), jamais une par café.
+// de la fiche et d'Explorer (src/lib/open-status.ts). Les autres jours (`?jour=`) sont des vues de la même page : noindex, hors sitemap.
+// Tout est dans le HTML. Rien ne dépend du visiteur. Horaires et annonces du jour sont lus pour toute la ville, jamais une requête par café.
 import { env } from 'cloudflare:workers';
 import Base from '../../../../../layouts/Base.astro';
 import Icon from '../../../../../components/Icon.astro';
@@ -36,10 +36,12 @@ const first = (r: (typeof rows)[number]) => r.slots[0]?.opens ?? '';
 const of = (g: DayGroup) => rows.filter((r) => r.group === g).sort((a, b) => first(a).localeCompare(first(b)) || a.cafe.name.localeCompare(b.cafe.name, 'fr'));
 const groups = ([
   ['now', 'Ouverts maintenant'], ['later', 'Ouvrent plus tard'], ['open', 'Ouverts ce jour-là'],
-  ['unsure', 'Horaires à confirmer'], ['closed', isToday ? 'Fermés aujourd’hui' : 'Fermés ce jour-là'],
+  ['unsure', 'Horaires à confirmer'], ['closed', isToday ? 'Fermés pour aujourd’hui' : 'Fermés ce jour-là'],
 ] as [DayGroup, string][]).map(([id, title]) => ({ id, title, rows: of(id) })).filter((g) => g.rows.length);
 const confirmed = rows.filter((r) => r.group === 'now' || r.group === 'later' || r.group === 'open');
 const unsure = rows.filter((r) => r.group === 'unsure').length;
+// Le soir : les ouvertures étaient confirmées, elles sont passées. Ce n'est pas « rien de confirmé ».
+const over = isToday && rows.some((r) => r.group === 'closed' && r.slots.length > 0);
 
 const fmt = (d: string, o: Intl.DateTimeFormatOptions) => new Date(`${d}T12:00:00Z`).toLocaleDateString('fr-BE', { timeZone: 'UTC', ...o });
 const full = fmt(day, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
@@ -56,7 +58,7 @@ const sunday = pages.find((p) => p.kind === 'cafes' && p.slug === 'ouvert-dimanc
   lang={lang}
   title={isToday ? `Cafés ouverts aujourd’hui à ${city.nameFr} : maintenant, ce week-end et les jours fériés` : h1}
   description={description}
-  canonical={new URL(path, Astro.site).href}
+  canonical={new URL(isToday ? path : `${path}?jour=${day}`, Astro.site).href}
   noindex={!isToday}
   jsonLd={[
     jsonLdBreadcrumb([{ name: 'Accueil', path: `/${lang}/` }, { name: cityTitle, path: cityPath }, { name: h1, path }]),
@@ -74,7 +76,10 @@ const sunday = pages.find((p) => p.kind === 'cafes' && p.slug === 'ouvert-dimanc
         : ` ${plural(confirmed.length, 'café du guide ouvre', 'cafés du guide ouvrent')} ce jour-là, sur ${cafes.length}.`)}
     </p>
     {note && <p class="note">{note}</p>}
-    {confirmed.length === 0 && (
+    {confirmed.length === 0 && over && (
+      <p class="note">Les cafés dont on connaît les horaires ont fermé pour aujourd’hui. <a href={`${path}?jour=${choices[1].day}`} rel="nofollow">Voir demain</a></p>
+    )}
+    {confirmed.length === 0 && !over && (
       <p class="note">Aucune ouverture n’est confirmée pour ce jour.{unsure > 0 && ` Ça ne veut pas dire que tout est fermé : ${plural(unsure, 'café n’a pas encore annoncé ses horaires', 'cafés n’ont pas encore annoncé leurs horaires')}.`}</p>
     )}
     <nav class="days" aria-label="Choisir un jour">
@@ -98,8 +103,9 @@ const sunday = pages.find((p) => p.kind === 'cafes' && p.slug === 'ouvert-dimanc
               {r.text && <strong>{r.text}</strong>}
               {r.slots.map((s) => <span class="slot">{slot(s)}</span>)}
             </p>
-            {r.announced && (
-              <p class="proof">Annoncé par le café{announced.has(r.cafe.id) && <>{' · '}<a href={announced.get(r.cafe.id)} target="_blank" rel="noopener nofollow">source<span class="visually-hidden"> de l’annonce de {r.cafe.name}</span></a></>}</p>
+            {/* La preuve seulement quand l'annonce dit ce qu'on affiche : pas à côté d'un créneau de la veille ni d'un jour sans heures. */}
+            {r.announced && r.group !== 'unsure' && (r.group !== 'now' || r.slots.length > 0) && (
+              <p class="proof">Annoncé par le café{announced.has(r.cafe.id) && <>{' · '}<a href={announced.get(r.cafe.id)} target="_blank" rel="noopener nofollow">source<span class="visually-hidden"> de l’annonce de {r.cafe.name} (nouvel onglet)</span></a></>}</p>
             )}
           </li>
         ))}
@@ -144,7 +150,8 @@ const sunday = pages.find((p) => p.kind === 'cafes' && p.slug === 'ouvert-dimanc
   .when { display: flex; flex-wrap: wrap; gap: 2px var(--s-3); font-variant-numeric: tabular-nums; }
   .when:empty { display: none; }
   .proof { font-size: var(--fs-xs); }
-  .proof a { display: inline-block; padding-block: 10px; margin-block: -10px; }
+  .proof a { display: inline-block; padding-block: 14px; margin-block: -14px; }
+  .note a { display: inline-block; padding-block: 12px; margin-block: -12px; font-weight: 700; }
   @media (min-width: 48rem) { .rows { max-width: 44rem; } }
   .about p { margin: 0; max-width: 38rem; }
   .more { display: inline-flex; align-items: center; gap: var(--s-1); min-height: var(--tap); font-weight: 700; justify-self: start; }

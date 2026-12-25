@@ -22,6 +22,9 @@ describe('un jour entier', () => {
     const bar: Times = { h: [[0, '18:00', '02:00']], x: [] };
     expect(line(bar, TUE, '01:00')).toBe('now | Ouvert jusqu’à 2 h | '); // mardi 1 h : encore le lundi soir
     expect(line(bar, '2026-12-21')).toBe('open |  | 18:00-02:00');
+    // Nuit qui suit un férié non confirmé : le créneau de la veille est incertain, ceux du jour restent annoncés.
+    const tard: Times = { h: [0, 1, 2, 3, 4, 5, 6].flatMap((d) => [[d, '10:00', '15:00'], [d, '18:00', '02:00']] as Times['h']), x: [] };
+    expect(line(tard, '2026-12-26', '01:00')).toBe('later | Ouvre à 10 h | 10:00-15:00 18:00-02:00');
   });
   it('fête : à confirmer sans annonce, veille et lendemain aux horaires habituels', () => {
     expect(line(split, XMAS, '11:00')).toBe('unsure | Horaires à confirmer | ');

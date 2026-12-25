@@ -87,7 +87,8 @@ export function dayLine(t: Times | null, day: string, now?: Date): DayLine {
   if (now && local(now).day === day) {
     const st = statusAt(t, now), later = s?.find(([a]) => a > local(now).min);
     if (isOpen(st)) return line('now', st.text);
-    if (st.state === 'unsure') return line('unsure', st.text);
+    // Nuit qui suit un férié non confirmé : seul le créneau de la veille est incertain, ceux du jour sont connus.
+    if (st.state === 'unsure' && !later) return line('unsure', st.text);
     return later ? line('later', `Ouvre à ${heure(later[0])}`) : line('closed', s?.length ? 'Fermé pour aujourd’hui' : 'Fermé aujourd’hui');
   }
   return !s ? line('unsure', UNSURE.text) : line(s.length ? 'open' : 'closed', s.length ? '' : 'Fermé');

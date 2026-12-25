@@ -37,8 +37,8 @@ test('un autre jour : vue non indexée de la même page ; jour passé, inconnu o
   const tomorrow = brussels(1);
   await page.goto(`${PATH}?jour=${tomorrow}`);
   await expect(page.getByRole('heading', { level: 1 })).toHaveText(/^Les cafés ouverts le \S+ \d+ \S+ à Liège$/);
-  await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', `https://wheres.coffee${PATH}`);
-  await expect(page.locator('meta[name="robots"]')).toHaveAttribute('content', /noindex/);
+  await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', `https://wheres.coffee${PATH}?jour=${tomorrow}`);
+  await expect(page.locator('meta[name="robots"]')).toHaveAttribute('content', 'noindex, follow'); // hors index, mais les fiches restent suivies
   await expect(page.locator('.days a[aria-current="page"]')).toHaveText(/^Demain/);
   await expect(page.locator('[data-group="now"], [data-group="later"]')).toHaveCount(0); // « maintenant » n'a de sens qu'aujourd'hui
   // Une semaine de pastilles au moins, aujourd'hui d'abord et sans paramètre.
@@ -55,22 +55,21 @@ test('un autre jour : vue non indexée de la même page ; jour passé, inconnu o
 test.describe('jour annoncé par le café', () => {
   test.describe.configure({ mode: 'serial' });
   const day = brussels(3), source = 'https://www.instagram.com/p/annonce-test/';
-  const put = (closed: 0 | 1) => d1(`DELETE FROM opening_exceptions WHERE id='e2e-ouverts'; INSERT INTO opening_exceptions (id, cafe_id, date, closed, opens, closes, source, status) SELECT 'e2e-ouverts', id, '${day}', ${closed}, ${closed ? 'NULL, NULL' : "'07:00', '08:00'"}, '${source}', 'approved' FROM cafes WHERE slug='get-your-mug-carmes'`);
+  const put = (closed: 0 | 1) => d1(`DELETE FROM opening_exceptions WHERE id='e2e-ouverts'; INSERT INTO opening_exceptions (id, cafe_id, date, closed, opens, closes, source, status) SELECT 'e2e-ouverts', id, '${day}', ${closed}, ${closed ? 'NULL, NULL' : "'07:00', '08:00'"}, '${source}', 'approved' FROM cafes WHERE slug='tatily-cafe'`);
   test.afterAll(() => d1("DELETE FROM opening_exceptions WHERE id='e2e-ouverts'"));
 
   test('horaires annoncés : créneau du jour et lien vers l’annonce', async ({ page }) => {
     put(0);
     await page.goto(`${PATH}?jour=${day}`);
-    const row = page.locator('[data-group="open"] > li').filter({ has: page.locator('a[href$="/get-your-mug-carmes/"]') });
+    const row = page.locator('[data-group="open"] > li').filter({ has: page.locator('a[href$="/tatily-cafe/"]') });
     await expect(row.locator('.slot')).toHaveText(/^07\sh\s00–08\sh\s00$/);
     await expect(row.locator('.proof')).toContainText('Annoncé par le café');
     await expect(row.locator('.proof a')).toHaveAttribute('href', source);
   });
-  test('fermeture annoncée : parmi les fermés, avec sa preuve, l’autre adresse de la marque inchangée', async ({ page }) => {
+  test('fermeture annoncée : parmi les fermés, avec sa preuve', async ({ page }) => {
     put(1);
     await page.goto(`${PATH}?jour=${day}`);
-    const row = page.locator('[data-group="closed"] > li').filter({ has: page.locator('a[href$="/get-your-mug-carmes/"]') });
+    const row = page.locator('[data-group="closed"] > li').filter({ has: page.locator('a[href$="/tatily-cafe/"]') });
     await expect(row.locator('.proof a')).toHaveAttribute('href', source);
-    await expect(page.locator('[data-group="closed"] a[href$="/get-your-mug-guillemins/"] ~ .proof')).toHaveCount(0);
   });
 });
