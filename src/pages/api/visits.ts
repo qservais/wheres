@@ -1,6 +1,6 @@
 import type { APIRoute } from 'astro';
 import { env } from 'cloudflare:workers';
-import { desc, eq, max } from 'drizzle-orm';
+import { and, desc, eq, isNull, max } from 'drizzle-orm';
 import { safeNext } from '../../auth/auth';
 import { requireUser } from '../../auth/guards';
 import { getDb } from '../../db/client';
@@ -19,10 +19,10 @@ const limited = rateLimiter(20);
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
 const num = (v: FormDataEntryValue | null) => (v === null || v === '' ? NaN : Number(v));
 
-/** GET : les trois derniers cafés visités par le membre, du plus récent au plus ancien (feuille « Où es-tu ? »). Des identifiants seulement : ni date, ni note. */
+/** GET : les trois derniers cafés visités par le membre, du plus récent au plus ancien, souvenirs exclus (feuille « Où es-tu ? »). Des identifiants seulement : ni date, ni note. */
 export const GET: APIRoute = async (ctx) => {
   const user = requireUser(ctx);
-  const rows = await getDb(env).select({ id: visits.cafeId }).from(visits).where(eq(visits.userId, user.id))
+  const rows = await getDb(env).select({ id: visits.cafeId }).from(visits).where(and(eq(visits.userId, user.id), isNull(visits.retro))) // un souvenir sans date porte le jour de sa saisie : il ne dit pas où l'on va
     .groupBy(visits.cafeId).orderBy(desc(max(visits.visitedOn)), desc(max(visits.createdAt))).limit(3);
   return Response.json({ cafes: rows.map((r) => r.id) }, { headers: { 'cache-control': 'private, no-store' } });
 };

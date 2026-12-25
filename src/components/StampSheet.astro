@@ -12,7 +12,7 @@ const { lang } = Astro.props;
 <div id="tampon" popover class="sheet stamp-sheet" role="dialog" aria-labelledby="tampon-t" data-stamp-sheet data-lang={lang}>
   <div class="grab" aria-hidden="true"></div>
   <div class="ss-head">
-    <h2 id="tampon-t">Où es-tu ?</h2>
+    <h2 id="tampon-t" tabindex="-1" autofocus>Où es-tu ?</h2>
     <button type="button" class="ss-close" popovertarget="tampon" popovertargetaction="hide" aria-label="Fermer"><Icon name="close" size={22} /></button>
   </div>
   <SearchBox id="tampon-q" placeholder="Un café, une rue…" label="Chercher un café ou une rue" />
@@ -34,7 +34,7 @@ const { lang } = Astro.props;
   .stamp-sheet:popover-open { display: grid; }
   .stamp-sheet .grab { width: 48px; height: 4px; background: var(--ink); margin: 0 auto; }
   .ss-head { display: flex; align-items: center; justify-content: space-between; gap: var(--s-3); }
-  .ss-head h2 { margin: 0; font-size: var(--fs-lg); }
+  .ss-head h2 { margin: 0; font-size: var(--fs-lg); outline: 0; } /* reçoit le focus à l'ouverture pour être annoncé, sans anneau */
   .ss-close { flex: none; display: grid; place-items: center; width: var(--tap); height: var(--tap); margin-right: -10px; padding: 0; border: 0; background: none; color: var(--ink); cursor: pointer; }
   .ss-close:focus-visible { outline: 2px solid var(--focus); outline-offset: -4px; }
   .ss-status { margin: 0; font: 500 var(--fs-sm)/1.35 var(--font-ui); }
@@ -70,10 +70,11 @@ const { lang } = Astro.props;
     const title = sheet.querySelector<HTMLElement>('[data-title]')!;
     const list = sheet.querySelector<HTMLUListElement>('[data-list]')!;
     const row = sheet.querySelector<HTMLTemplateElement>('[data-row]')!;
+    const clear = sheet.querySelector<HTMLElement>('[data-sbox-clear]')!;
     const member = !!document.querySelector<HTMLMetaElement>('meta[name="wc-me"]')?.content;
     const json = <T,>(url: string) => fetch(url, { headers: { accept: 'application/json' } }).then((r) => (r.ok ? (r.json() as Promise<T>) : Promise.reject(r.status)));
 
-    let cafes: Promise<Cafe[]> | null = null, recent: Promise<string[]> | null = null, turn = 0;
+    let cafes: Promise<Cafe[]> | null = null, recent: Promise<string[]> | null = null, turn = 0, read = 0;
     // Une panne de réseau n'est pas gardée : la prochaine ouverture réessaie.
     const all = () => (cafes ??= json<{ cafes: Cafe[] }>('/api/cafes.json').then((d) => d.cafes).catch(() => { cafes = null; return []; }));
     const last = () => (recent ??= member ? json<{ cafes: string[] }>('/api/visits/').then((d) => d.cafes).catch(() => { recent = null; return []; }) : Promise.resolve([]));
@@ -108,19 +109,27 @@ const { lang } = Astro.props;
       near.disabled = false;
       if (mine !== turn) return;
       if (typeof at === 'number') { status.textContent = `${at === 1 ? 'Localisation refusée.' : 'Impossible de te trouver pour l’instant.'} Cherche ton café par son nom.`; return; }
-      input.value = ''; sheet.querySelector<HTMLElement>('[data-sbox-clear]')!.hidden = true;
+      input.value = ''; clear.hidden = true;
       show('Autour de toi', cs.map((c) => ({ c, m: haversineMeters(at, c) })).sort((a, b) => a.m - b.m).slice(0, 5), 'Liste indisponible pour l’instant. Réessaie dans un instant.');
     });
 
     // Chaque ouverture repart de zéro ; choisir une adresse referme la feuille avant d'ouvrir la fiche.
-    sheet.addEventListener('beforetoggle', (e) => { if ((e as ToggleEvent).newState === 'open') { input.value = ''; near.disabled = false; render(); } });
+    // Les dernières adresses sont relues à chaque ouverture (on vient peut-être de tamponner), le guide au bout de cinq minutes.
+    sheet.addEventListener('beforetoggle', (e) => {
+      if ((e as ToggleEvent).newState !== 'open') return;
+      recent = null;
+      if (Date.now() - read > 300_000) { cafes = null; read = Date.now(); }
+      input.value = ''; clear.hidden = true; near.disabled = false; status.textContent = '';
+      render();
+    });
+    input.addEventListener('keydown', (e) => { if (e.key === 'Enter') input.blur(); }); // « Rechercher » du clavier : il se range, les résultats sont déjà là
     list.addEventListener('click', (e) => { if ((e.target as Element).closest('a')) sheet.hidePopover(); });
     sheet.querySelector('.ss-past')!.addEventListener('click', () => sheet.hidePopover());
 
     // Clavier de l'iPhone : la feuille se pose dessus au lieu de rester dessous, et les résultats restent visibles.
     const vv = window.visualViewport;
     const fit = () => {
-      const kb = vv ? Math.max(0, Math.round(innerHeight - vv.height - vv.offsetTop)) : 0;
+      const kb = vv && vv.scale <= 1 ? Math.max(0, Math.round(innerHeight - vv.height - vv.offsetTop)) : 0; // page zoomée au pincement : pas un clavier
       sheet.style.bottom = kb ? `${kb}px` : ''; sheet.style.maxHeight = kb ? `${vv!.height - 12}px` : '';
     };
     vv?.addEventListener('resize', fit); vv?.addEventListener('scroll', fit);

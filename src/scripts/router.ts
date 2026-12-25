@@ -309,8 +309,8 @@ document.addEventListener('astro:before-preparation', (e) => {
       next.html = next.main.innerHTML;
     } else if (!next && (traverse || (instead && fresh(shown))) && key === keyOf(shown.url)) next = shown; // « Y aller » a sa propre entrée d'historique, ou l'on se ravise : même écran
     else if (!next) {
-      // Un QR scanné (?scan=1) ouvre sa feuille à chaque fois ; un lien vers la page où l'on est la relit.
-      const had = e.to.searchParams.has('scan') ? undefined : screens.get(key), here = had === shown;
+      // Un QR scanné (?scan=1) ou un café choisi par le tampon (?tampon=1) ouvre sa feuille à chaque fois, sauf au retour arrière ; un lien vers la page où l'on est la relit.
+      const had = e.to.searchParams.has('scan') || (!traverse && e.to.searchParams.has('tampon')) ? undefined : screens.get(key), here = had === shown;
       if (had && !here) {
         if (fresh(had, traverse)) next = had;
         else if (isList(had) || had.epoch === epoch) next = behind = had; // montré tout de suite, relu derrière

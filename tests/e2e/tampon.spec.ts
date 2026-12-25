@@ -19,7 +19,7 @@ async function watch(page: Page) {
   return { visits: () => seen.visits, geo: () => page.evaluate(() => (window as any).__geo as number) };
 }
 
-test('ouvrir, chercher, fermer : ni visite ni position, l’onglet reste le même et le focus revient au bouton', async ({ page }) => {
+test('ouvrir, chercher, fermer : ni visite ni position, l’onglet reste le même et le focus revient au bouton', async ({ page, browserName }) => {
   const seen = await watch(page);
   await page.goto('/fr/explore/');
   const nav = page.getByRole('navigation', { name: 'Navigation principale' });
@@ -34,11 +34,10 @@ test('ouvrir, chercher, fermer : ni visite ni position, l’onglet reste le mêm
   await sheet(page).getByRole('searchbox').fill('zzzz');
   await expect(sheet(page).getByRole('status')).toHaveText(/Aucun café à ce nom/);
 
-  await page.keyboard.press('Escape'); // le premier vide le champ, comme partout
-  await expect(sheet(page).getByRole('searchbox')).toHaveValue('');
-  await page.keyboard.press('Escape');
+  await page.keyboard.press('Escape'); // Chromium : le premier vide le champ, comme partout ; Safari ferme tout de suite
+  if (await sheet(page).isVisible()) await page.keyboard.press('Escape');
   await expect(sheet(page)).toBeHidden();
-  await expect(stamp(page)).toBeFocused();
+  if (browserName === 'chromium') await expect(stamp(page)).toBeFocused(); // Safari ne donne pas le focus à un bouton touché
   await expect(nav.locator('.tab.is-active')).toHaveText(/Explorer/);
   expect(await seen.geo()).toBe(0);
   expect(seen.visits()).toBe(0);
@@ -63,9 +62,10 @@ for (const [name, at, unit] of [['sur place', LIEGE, / m$/], ['hors rayon', { la
     await context.grantPermissions(['geolocation']);
     await context.setGeolocation(at);
     const sent: string[] = [];
-    page.on('request', (r) => { if (/5\.5797|4\.3525|50\.(63|84)\d\d/.test(r.url() + (r.postData() ?? ''))) sent.push(r.url()); });
     await page.goto('/fr/explore/');
-    await stamp(page).click();
+    await Promise.all([page.waitForResponse((r) => r.url().endsWith('/api/cafes.json')), stamp(page).click()]); // le guide est lu à l'ouverture, avant toute position
+    // Après le toucher, seuls des fichiers statiques peuvent partir (vignettes, icônes) : aucun appel ne peut porter la position, même arrondie.
+    page.on('request', (r) => { if (r.method() !== 'GET' || new URL(r.url()).pathname.startsWith('/api/')) sent.push(r.url()); });
     await sheet(page).getByRole('button', { name: 'Autour de moi' }).click();
     await expect(rows(page)).toHaveCount(5);
     const subs = await rows(page).locator('.s').allTextContents();
@@ -79,7 +79,7 @@ for (const [name, at, unit] of [['sur place', LIEGE, / m$/], ['hors rayon', { la
 test('barre repliée en grain : le tampon s’efface avec elle, la déplier n’ouvre rien', async ({ page }) => {
   const seen = await watch(page);
   await page.goto('/fr/explore/');
-  await page.mouse.wheel(0, 900);
+  await page.evaluate(() => scrollTo(0, 900)); // la molette n'existe pas dans WebKit mobile
   const dock = page.locator('[data-tabbar]');
   await expect(dock).toHaveClass(/is-collapsed/);
   await expect(page.locator('[data-stamp]')).toHaveJSProperty('inert', true); // sorti du clavier et des lecteurs d'écran
@@ -120,6 +120,16 @@ test('lâcher un glissé sur le tampon : rien ne s’ouvre, la pastille rentre',
   await expect(page.locator('[data-tabbar] .tab.is-active')).toHaveText(/Explorer/);
 });
 
+test('invité arrivé par le tampon : la fiche lui dit de se connecter, et il y reviendra', async ({ page }) => {
+  await page.goto('/fr/explore/');
+  await stamp(page).click();
+  await sheet(page).getByRole('searchbox').fill('8grams');
+  await rows(page).first().click();
+  await expect(page).toHaveURL(/\?tampon=1$/);
+  await expect(page.locator('.flash.scan a')).toHaveAttribute('href', /\/fr\/connexion\/\?next=.*tampon%3D1/);
+  await expect(page.locator('[popover]:popover-open')).toHaveCount(0);
+});
+
 test.describe('membre', () => {
   const cookie = process.env.PASSPORT_COOKIE;
   test.skip(!cookie, 'PASSPORT_COOKIE absent : pas de session locale');
@@ -141,6 +151,34 @@ test.describe('membre', () => {
     await expect(page.locator('[popover].sheet:popover-open').getByRole('button', { name: /Confirmer sur place|Noter ma visite/ }).first()).toBeVisible();
     expect(await seen.geo()).toBe(0);
     expect(seen.visits()).toBe(0);
+
+    // Le même café choisi une seconde fois : la feuille se rouvre, l'écran gardé en mémoire ne suffit pas. Au retour arrière, elle reste fermée.
+    await page.keyboard.press('Escape');
+    await expect(page.locator('[popover].sheet:popover-open')).toHaveCount(0);
+    await page.goBack();
+    await expect(page).toHaveURL(/\/fr\/explore\/$/);
+    await stamp(page).click();
+    await sheet(page).getByRole('searchbox').fill('8grams');
+    await rows(page).first().click();
+    await expect(page.locator('[popover].sheet:popover-open')).toHaveCount(1);
+    await page.keyboard.press('Escape');
+    await page.goBack();
+    await page.goForward();
+    await expect(page).toHaveURL(/\?tampon=1$/);
+    await expect(page.locator('[popover].sheet:popover-open')).toHaveCount(0);
+  });
+
+  test('onglet → sous-page par un lien, puis retour : la pastille se pose sous le bon onglet sans traverser la barre', async ({ page }) => {
+    await page.goto('/fr/passport/');
+    const centre = async (sel: string) => { const b = (await page.locator(sel).boundingBox())!; return b.x + b.width / 2; };
+    await page.locator('main a[href="/fr/passport/journal/"]').first().click();
+    await expect(page).toHaveURL(/\/journal\/$/);
+    await expect(page.locator('[data-stamp]')).toBeHidden();
+    // Mesurée tout de suite : un trajet depuis une autre case la montrerait ailleurs pendant 380 ms.
+    expect(Math.abs((await centre('[data-tabbar] .pill')) - (await centre('[data-tabbar] .tab.is-active')))).toBeLessThanOrEqual(2);
+    await page.goBack();
+    await expect(stamp(page)).toBeVisible();
+    expect(Math.abs((await centre('[data-tabbar] .pill')) - (await centre('[data-tabbar] .tab.is-active')))).toBeLessThanOrEqual(2);
   });
 
   test('« Ajouter une visite passée » mène au remplissage du passeport', async ({ page }) => {

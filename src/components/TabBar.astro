@@ -174,8 +174,11 @@ const parent = sub ? { path: `/${lang}/${sub[1]}/`, name: sub[1] === 'passport' 
         target = p; list.classList.add('has-pill'); light(Math.round(p));
       };
       // Écran arrivé, ou resté le même (même onglet, geste annulé, pas de réseau) : la pastille se pose sous son onglet.
+      let wasSub = dock.hasAttribute('data-sub');
       const settle = () => {
-        const to = home(), from = where();
+        // Onglet ↔ sous-page : le nombre de cases vient de changer, la pastille se pose sans trajet (l'ancienne position ne veut plus rien dire).
+        const sub = dock.hasAttribute('data-sub'), to = home(), from = sub === wasSub ? where() : to;
+        wasSub = sub;
         cancelAnimationFrame(raf); clearTimeout(idle); raf = 0; grow = pull = 0; held = false; drag = null;
         if (to > -1 && shown()) glide(from, to); else pill.getAnimations().forEach((a) => a.cancel());
         pill.style.scale = ''; list.style.setProperty('--i', String(Math.max(0, to))); list.classList.toggle('has-pill', to > -1); light(to);
@@ -287,7 +290,7 @@ const parent = sub ? { path: `/${lang}/${sub[1]}/`, name: sub[1] === 'passport' 
   .is-collapsed .tabbar { width: var(--bar-h); background: var(--ink); }
   .is-collapsed .items { opacity: 0; scale: .85; pointer-events: none; }
   .is-collapsed .bean { opacity: 1; scale: 1; pointer-events: auto; transition-delay: .06s; }
-  .dock > :global(:not(.tabbar)) { transition: opacity .2s ease, translate .3s var(--bubble); }
+  .dock > :global(:not(.tabbar, [popover], .stamp)) { transition: opacity .2s ease, translate .3s var(--bubble); } /* la feuille et le tampon ont leurs propres transitions */
   .is-collapsed > :global(:not(.tabbar, [popover])) { opacity: 0; translate: 0 8px; pointer-events: none; }
 
   @media (prefers-reduced-motion: reduce) {
@@ -302,7 +305,7 @@ const parent = sub ? { path: `/${lang}/${sub[1]}/`, name: sub[1] === 'passport' 
   [data-variant='nav'] li { flex: 1; min-width: 0; }
   [data-variant='nav'] .tabbar :global(.tab > span:last-child:not(:first-child)) { opacity: 1; min-width: 0; }
   [data-variant='nav'] .tabbar :global(.tab.is-active) { grid-template-columns: auto; column-gap: 0; background: none; }
-  /* Une seule pastille sous les quatre onglets (largeurs égales). Elle suit le doigt (--i fractionnaire, script du module) ; la page d'arrivée la pose (script en ligne). */
+  /* Une seule pastille sous les onglets (--n cases de largeurs égales, celle du tampon comprise). Elle suit le doigt (--i fractionnaire) ; settle() la pose à l'arrivée. */
   [data-variant='nav'] ul { --gap: 4px; --n: 5; position: relative; gap: var(--gap); touch-action: none; } /* le glissé sur la barre déplace la pastille, pas la page */
   [data-variant='nav'] .tab { position: relative; z-index: 1; -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
   [data-variant='nav'] .pill {

@@ -175,7 +175,7 @@ const visitCount = passages(state?.visits || 1);
           <span class="msg">{souvenir.added > 0 ? <><strong>Souvenir ajouté.</strong> Il remplit ton passeport et compte pour tes stickers.</> : <><strong>Déjà noté</strong> à cette date dans ton passeport.</>}</span>
         </p>
       )}
-      {scan && !user && (
+      {(scan || stamp) && !user && (
         <p class="flash scan" role="status"><span class="msg"><strong>Tu es au comptoir ?</strong> <a href={login}>Connecte-toi</a> pour tamponner ton passeport, tu reviendras ici. Ton premier tampon confirmé sur place rapporte {firstGain} woffees et tes premiers stickers.</span></p>
       )}
     </div>
