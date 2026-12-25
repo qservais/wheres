@@ -12,6 +12,11 @@ const host = (u: string) => u.replace(/^https?:\/\/(www\.)?/, '').replace(/\/$/,
 const handle = (u: string) => '@' + u.replace(/\/$/, '').split('/').pop();
 const byDay = DAYS.map((label, i) => ({ label, slots: cafe.hours.filter((h) => h.weekday === i) }));
 const verified = ECLAIREURS ? cafe.hoursVerifiedAt : null;
+// Une ligne par date : deux créneaux le même jour se lisent ensemble.
+const special = [...new Set(cafe.exceptions.map((e) => e.date))].map((date) => {
+  const list = cafe.exceptions.filter((e) => e.date === date);
+  return { date, list, closed: list.some((e) => e.closed), unsure: list.some((e) => !e.closed && (!e.opens || !e.closes)), note: list.find((e) => e.note)?.note, source: list.find((e) => e.source)?.source };
+});
 ---
 <!-- Lignes cliquables seulement quand la donnée existe ; liens externes : même destination, nouvel onglet, noopener. -->
 <div class="links">
@@ -23,11 +28,11 @@ const verified = ECLAIREURS ? cafe.hoursVerifiedAt : null;
 <dl class="facts">
   {/* Simple information : « Y aller », en haut de la fiche, ouvre l'itinéraire. */}
   <div class="row"><dt>Adresse</dt><dd>{cafe.address}{cafe.postalCode && `, ${cafe.postalCode}`} {cafe.cityName}</dd></div>
-  {cafe.hours.length > 0 && (
+  {(cafe.hours.length > 0 || special.length > 0) && (
     <div class="row hours">
       <dt>Horaires</dt>
       <dd>
-        <table>
+        {cafe.hours.length > 0 && <table>
           <caption class="visually-hidden">Horaires habituels</caption>
           <tbody>
             {byDay.map((d) => (
@@ -37,12 +42,14 @@ const verified = ECLAIREURS ? cafe.hoursVerifiedAt : null;
               </tr>
             ))}
           </tbody>
-        </table>
+        </table>}
         {verified && <p class="verified">{t('fr', 'contrib.verified', { date: verified.toLocaleDateString('fr-BE', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Europe/Brussels' }) })}</p>}
-        {cafe.exceptions.length > 0 && (
+        {special.length > 0 && (
           <ul class="exceptions">
-            {cafe.exceptions.map((e) => (
-              <li><strong>{new Date(`${e.date}T12:00:00Z`).toLocaleDateString('fr-BE', { weekday: 'long', day: 'numeric', month: 'long' })}</strong> : {e.closed || !e.opens || !e.closes ? 'fermé' : <span class="slot">{slot({ opens: e.opens, closes: e.closes })}</span>}{e.note && ` (${e.note})`}</li>
+            {special.map((d) => (
+              <li>
+                <strong><time datetime={d.date}>{new Date(`${d.date}T12:00:00Z`).toLocaleDateString('fr-BE', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' })}</time></strong> : {d.closed ? 'fermé' : d.unsure ? 'horaires à confirmer' : d.list.map((e) => <span class="slot">{slot({ opens: e.opens!, closes: e.closes! })}</span>)}{d.note && ` (${d.note})`}{d.source && <>{' · '}<a href={d.source} target="_blank" rel="noopener nofollow">source</a></>}
+              </li>
             ))}
           </ul>
         )}
@@ -68,4 +75,5 @@ const verified = ECLAIREURS ? cafe.hoursVerifiedAt : null;
   .closed { color: var(--muted); }
   .verified { margin: var(--s-2) 0 0; font-size: var(--fs-xs); color: var(--muted); }
   .exceptions { margin: var(--s-2) 0 0; padding-left: 1.1rem; font-size: var(--fs-sm); }
+  .exceptions .slot:not(:last-of-type) { margin-right: var(--s-3); }
 </style>

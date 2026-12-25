@@ -34,7 +34,8 @@ export interface CafeDetail extends CafeSummary {
   hoursSource: { url: string; verifiedAt: Date } | null;
   /** La vérification la plus ancienne de la semaine : un seul jour corrigé ne rajeunit pas les autres. */
   hoursVerifiedAt: Date | null;
-  exceptions: { date: string; closed: boolean; opens: string | null; closes: string | null; note: string | null }[];
+  /** `source` : l'annonce publique du café quand elle existe (jamais « owner » ni notre page méthode). */
+  exceptions: { date: string; closed: boolean; opens: string | null; closes: string | null; note: string | null; source: string | null }[];
   sources: { field: string; url: string; type: string; verifiedAt: Date }[];
   placeId: string | null;
 }
@@ -211,7 +212,7 @@ export async function getCafe(db: Db, citySlug: string, cafeSlug: string): Promi
     hours: hours.map(({ weekday, opens, closes }) => ({ weekday, opens, closes })),
     hoursVerifiedAt: hours.length ? new Date(Math.min(...hours.map((h) => +h.verifiedAt))) : null,
     hoursSource: hours.length && hs ? { url: hs.sourceUrl, verifiedAt: hs.verifiedAt } : null,
-    exceptions: exceptions.filter((e) => e.date >= today).map(({ date, closed, opens, closes, note }) => ({ date, closed, opens, closes, note })),
+    exceptions: exceptions.filter((e) => e.date >= today).map(({ date, closed, opens, closes, note, source }) => ({ date, closed, opens, closes, note, source: /^https:\/\/(?!wheres\.coffee\/)/.test(source) && URL.canParse(source) ? source : null })),
     sources: sources.map((s) => ({ field: s.field, url: s.sourceUrl, type: s.sourceType, verifiedAt: s.verifiedAt })),
     placeId: link?.placeId ?? null,
   };

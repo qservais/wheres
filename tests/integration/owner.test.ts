@@ -72,7 +72,7 @@ describe('espace propriétaire', () => {
   it('une exception « fermé » s’affiche sur la fiche', async () => {
     await post('k1', { section: 'exception', date: soon(0), closed: 'on', note: 'Réveillon' });
     const pub = await getCafe(db, 'liege', 'cafe-1');
-    expect(pub?.exceptions).toEqual([{ date: soon(0), closed: true, opens: null, closes: null, note: 'Réveillon' }]);
+    expect(pub?.exceptions).toEqual([{ date: soon(0), closed: true, opens: null, closes: null, note: 'Réveillon', source: null }]);
   });
 
   it('une exception corrigée remplace celle du même jour', async () => {
