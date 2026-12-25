@@ -31,6 +31,10 @@ npx tsx scripts/wc.ts confirmer <code> cafe statut --cafe <slug> --statut temp_c
 | `offre voir` | `--cafe`, `--statut` : prix, stock, dates, bons échangés et encore à utiliser | lecture |
 | `audit priorites` | aucune : les cinq actions de la semaine | lecture |
 | `audit voir` | `--type` : le compte par sujet, ou le détail d'un sujet | lecture |
+| `sticker voir` | `--sticker`, `--membre` : la règle, la cible, et l'avancement d'un membre | lecture |
+| `ville voir` | `--ville` : quartiers, cafés, stickers et dessins | lecture |
+| `quete voir` | `--membre` : la quête de la semaine | lecture |
+| `notification voir` | `--cafe` : ce que l'iPhone reçoit, et pourquoi il se tairait | lecture |
 | `cafe creer` | `--ville`, `--nom`, `--adresse`, `--cp`, `--lat`, `--lon`, `--source`, puis `--quartier`, `--site`, `--instagram`, `--facebook`, `--telephone`, `--texte`, `--slug`, `--distinct oui` | si un doublon est possible |
 | `cafe champ` | `--cafe`, `--champ` (nom, site, instagram, facebook, telephone, texte), `--valeur` | le nom d'une fiche affichée |
 | `cafe statut` | `--cafe`, `--statut` (draft, to_verify, published, temp_closed, closed) | oui |
@@ -64,7 +68,7 @@ Les autres gestes passent encore par `scripts/ops/`, en attendant leur lot : ils
 npx tsx scripts/wc.ts confirmer <code> set-role --email <adresse> --role editor --env prod
 ```
 
-- **À confirmer** : `contributions` (toute décision), `decide-claim`, `decide-edit`, `decide-report`, `exclude-member`, `media-variants --delete` (toutes les variantes d'un coup), `scc-backfill`, `set-role`.
+- **À confirmer** : `contributions` (toute décision), `decide-claim`, `decide-edit`, `decide-report`, `exclude-member`, `media-variants --delete` (toutes les variantes d'un coup), `scc-backfill`, `set-role`, `stickers-manquants`.
 - **Simulation seule** : `set-status` et `publish-cafe`, raccourcis de `cafe statut`.
 - **Sans confirmation** : `media-variants` sans `--delete` (copies des photos, refaites à volonté) et `match-place` (cherche, ne compte que ses appels).
 - **Hors du socle** : `qr-cafe` lit seulement. `db:migrate:prod` et `deploy` exigent aussi un dossier identique à `main`, et gardent leur propre accord.
@@ -75,7 +79,7 @@ npx tsx scripts/wc.ts confirmer <code> set-role --email <adresse> --role editor 
 - `--source` : l'adresse web vérifiée. Sans adresse web (appel, visite), quelques mots suffisent : la fiche renvoie alors vers la méthode.
 - Une date passée est refusée. La note d'un gérant reste sur la fiche et n'entre jamais dans l'historique ; lui seul retire une date qu'il a posée.
 - Un déménagement garde la page, le QR code, les visites et les avis. La simulation donne un lien vers la carte : vérifier la position avant l'accord.
-- Une opération vise un seul café. Au-delà de cinq fiches pour une même demande, montrer la liste à Quentin et attendre son oui.
+- Une opération vise un seul café. Au-delà de cinq fiches pour une même demande, montrer la liste à Quentin et attendre son oui. Exception validée le 25/12/2026 : les horaires d'un jour férié annoncés officiellement par les cafés, avec leur source ; une fiche tenue par son gérant garde sa confirmation.
 - `npx tsx scripts/ops/copie-locale.ts` recopie le guide de production dans la base locale, pour essayer sur les vraies fiches : aucun membre, gérant ni offre, et sans les fichiers des photos.
 
 ## Un café qui n'est pas encore au guide
@@ -99,6 +103,15 @@ npx tsx scripts/wc.ts confirmer <code> set-role --email <adresse> --role editor 
 - `photo masquer` se défait, `photo effacer` jamais : tous les fichiers partent. Après une coupure, relancer `photo effacer` finit le ménage.
 - `annuler` un ajout retire la photo mais laisse ses fichiers, jamais servis, pour pouvoir la remettre. Pour tout supprimer : `photo effacer`, sans annuler l'ajout avant.
 - La photo d'un membre garde son crédit et ne revient que par sa proposition.
+
+## Stickers, quêtes et notifications
+
+- Une règle se lit, elle ne se change pas ici : toute règle nouvelle ou modifiée est du code, avec tests et accord de Quentin.
+- Les stickers secrets ne s'expliquent pas. `sticker voir` ne les connaît pas.
+- `--membre` attend l'identifiant ou l'e-mail que Quentin donne lui-même. Ni nom ni e-mail ne ressort, et rien de tout ça ne va dans le dépôt, une issue ou une PR.
+- `aAttribuer` : la règle est remplie, mais le sticker n'est pas encore au passeport. Il arrive seul à la prochaine visite ajoutée ou à l'ouverture du passeport. Pour ne pas attendre : `stickers-manquants`, avec ou sans `--membre`, à confirmer. Ses woffees suivent, une seule fois. Rien n'est jamais retiré. Le membre perd l'animation d'ouverture : si rien ne presse, le laisser ouvrir son passeport. Un sticker secret déjà mérité peut arriver en même temps, sans être détaillé. La ligne à confirmer cache le membre : remettre le sien à la place de `<membre>`.
+- La quête de la semaine se calcule pour chaque passeport. Sans `--membre`, c'est celle d'un nouveau membre.
+- Les notifications de proximité sont créées par l'iPhone : `notification voir` dit ce qu'il reçoit, jamais s'il a sonné. La suite du diagnostic se fait sur le téléphone (`docs/notifications.md`).
 
 ## Le contrôle qualité
 

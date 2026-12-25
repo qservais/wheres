@@ -18,7 +18,7 @@ type Role = (typeof USER_ROLE)[number];
 type Cafe = typeof cafes.$inferSelect;
 
 /** Commandes de scripts/ops qui n'écrivent qu'après `wc.ts confirmer` (tests/unit/ops-commands.test.ts vérifie la liste). */
-export const A_CONFIRMER = ['contributions', 'decide-claim', 'decide-edit', 'decide-report', 'exclude-member', 'media-variants', 'scc-backfill', 'set-role'] as const;
+export const A_CONFIRMER = ['contributions', 'decide-claim', 'decide-edit', 'decide-report', 'exclude-member', 'media-variants', 'scc-backfill', 'set-role', 'stickers-manquants'] as const;
 
 /** Raccourci de simulation : la même chose que `wc cafe statut`, avec la ligne à lancer après le oui. */
 export async function statusPlan(db: Db, cafe: string, statut: CafeStatus, target: string) {

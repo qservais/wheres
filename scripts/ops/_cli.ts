@@ -40,7 +40,7 @@ export async function run(usage: string, options: Record<string, { type: 'string
     proxy = await connect(target, { lecture: how === 'lecture' || (how === 'confirmer' && !code) });
     const ctx: Ctx = { db: getDb(proxy.env), env: proxy.env, args: values, positionals };
     const out = how === 'confirmer' ? await confirmed([words[0], { ...values }, positionals], code, () => montre!(ctx), () => fn(ctx)) : await fn(ctx);
-    const next = how === 'confirmer' && !code ? { confirmer: confirmLine((out as { code: string }).code, words) } : {};
+    const next = how === 'confirmer' && !code ? { confirmer: confirmLine((out as { code: string }).code, words.map((w, i) => (words[i - 1] === '--membre' ? '<membre>' : w.replace(/^--membre=.*/s, '--membre=<membre>')))) } : {};
     if (out !== undefined) console.log(JSON.stringify(Array.isArray(out) ? out : { ...(out as object), ...next }, null, 2));
   } catch (e) {
     if (e instanceof OpsError) { console.error(`✗ ${e.message}`); process.exitCode = 1; } else throw e;
