@@ -563,3 +563,23 @@ test('Paramètres : la pause café du jour se programme, et laisse le samedi au 
   await expect(daily).toBeChecked();
   await page.locator('#prefs').screenshot({ path: 'test-results/daily.png' });
 });
+
+test('Paramètres : la fin de mes bons, coupée par défaut, garde son réglage', async ({ page, context, baseURL }) => {
+  const cookie = process.env.BONS_COOKIE;
+  test.skip(!cookie, 'compte local absent');
+  await context.addCookies([{ name: '__Secure-better-auth.session_token', value: cookie!, domain: new URL(baseURL!).hostname, path: '/', secure: true, httpOnly: true, sameSite: 'Lax' }]);
+  await page.addInitScript(() => {
+    const w = window as any; w.sent = [];
+    w.Capacitor = { Plugins: { LocalNotifications: { requestPermissions: async () => ({ display: 'granted' }), cancel: async () => {}, addListener() {}, schedule: async (a: any) => { w.sent.push(...a.notifications); } } } };
+  });
+  // Le vrai portefeuille du membre, avec une échéance lointaine sur son bon à utiliser.
+  await page.route('**/api/shop/', async (r) => { const res = await r.fetch(), d = await res.json(); d.redemptions.forEach((b: any) => { b.endsAt = '2099-01-24T23:00:00.000Z'; }); await r.fulfill({ response: res, json: d }); });
+  await page.goto('/fr/profil/parametres/');
+  const sw = page.locator('[data-bons]');
+  await expect(sw).not.toBeChecked();
+  await sw.evaluate((i: HTMLElement) => i.click());
+  await expect.poll(() => page.evaluate(() => (window as any).sent.map((n: any) => n.title))).toEqual(['Ton bon se termine bientôt']); // l'autre bon est déjà utilisé
+  await page.reload();
+  await expect(sw).toBeChecked();
+  await page.locator('#prefs').screenshot({ path: 'test-results/fin-des-bons.png' });
+});

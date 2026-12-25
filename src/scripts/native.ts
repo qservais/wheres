@@ -4,6 +4,7 @@
 import { COFFEE_LINES } from '../lib/coffee-lines';
 import { GUIDE } from '../lib/features';
 import { locationAllowed } from '../lib/locate';
+import { brusselsMidnight, lastDay, offerCafe, offerText } from '../lib/offers';
 import { track } from './analytics';
 import { bindTour } from './coffee-tour';
 import type { Phone } from './guide';
@@ -108,6 +109,73 @@ function keepDaily() {
   const refresh = () => { if (dailyOn() && localStorage.getItem(DAILY_KEY) !== new Date().toDateString()) armDaily().catch(() => { /* réessayé à la prochaine ouverture */ }); };
   mount('main', refresh);
   document.addEventListener('visibilitychange', () => { if (document.visibilityState !== 'hidden') refresh(); });
+}
+
+const BONS_KEY = 'wc:app:bons'; // absent = coupé ; sinon « date (ms) de la dernière mise à jour, espace, compte »
+const BONS_IDS = Array.from({ length: 10 }, (_, i) => ({ id: 1200 + i }));
+export const bonsOn = () => localStorage.getItem(BONS_KEY) !== null;
+export interface BonToRemind { title: string; cafeName: string; endsAt: string | null; usedAt: string | null }
+/**
+ * Trois jours avant le dernier jour d'un bon encore à utiliser, à 11:00 : une seule fois par bon, et une seule notification si plusieurs finissent le même jour.
+ * Une heure déjà passée n'est jamais reprogrammée. L'usage peut avoir eu lieu depuis la dernière ouverture (ou à la caisse du café) : le texte le demande.
+ */
+export function bonNotifications(bons: BonToRemind[], now = new Date()) {
+  const days = new Map<number, BonToRemind[]>();
+  for (const b of bons) {
+    if (b.usedAt || !b.endsAt) continue;
+    const last = new Date(+new Date(b.endsAt) - 1).toLocaleDateString('en-CA', { timeZone: 'Europe/Brussels' });
+    const at = brusselsMidnight(last, -3) + 11 * 36e5;
+    if (at > +now) days.set(at, [...(days.get(at) ?? []), b]);
+  }
+  return [...days].sort(([a], [b]) => a - b).slice(0, BONS_IDS.length).map(([at, [b, ...more]], i) => {
+    const until = lastDay(new Date(b.endsAt!), 'fr');
+    return {
+      ...BONS_IDS[i], title: more.length ? 'Tes bons se terminent bientôt' : 'Ton bon se termine bientôt',
+      body: more.length ? `Pas encore utilisés ? ${more.length + 1} bons sont valables jusqu’au ${until}.` : `Pas encore utilisé ? « ${offerText(b.title)} » chez ${offerCafe(b.cafeName)}, valable jusqu’au ${until}.`,
+      schedule: { at: new Date(at), allowWhileIdle: true }, extra: { url: 'https://wheres.coffee/fr/passport/portefeuille/#bons' },
+    };
+  });
+}
+/** Relit mes bons et remplace la série : un bon utilisé, ou un autre compte, n'y est plus. */
+async function armBons() {
+  const ln = plugin('LocalNotifications')!, who = whoami();
+  const res = await fetch('/api/shop/');
+  if (!res.ok) throw new Error(`bons ${res.status}`);
+  const list = bonNotifications(((await res.json()) as { redemptions: BonToRemind[] | null }).redemptions ?? []);
+  await ln.cancel({ notifications: BONS_IDS });
+  if (list.length) await ln.schedule({ notifications: list });
+  localStorage.setItem(BONS_KEY, `${Date.now()} ${who}`);
+}
+/** Un changement à la fois : couper pendant une actualisation attend qu'elle finisse, puis annule tout. */
+let bonsTurn: Promise<unknown> = Promise.resolve();
+const inTurn = <T>(fn: () => Promise<T>): Promise<T> => { const next = bonsTurn.then(fn); bonsTurn = next.catch(() => {}); return next; };
+export const setBons = (on: boolean): Promise<boolean> => inTurn(async () => {
+  const ln = plugin('LocalNotifications');
+  try {
+    if (!ln) return false;
+    if (on) {
+      if ((await ln.requestPermissions()).display !== 'granted') return false;
+      await armBons();
+    } else {
+      await ln.cancel({ notifications: BONS_IDS });
+      localStorage.removeItem(BONS_KEY);
+    }
+    return on;
+  } catch {
+    return bonsOn();
+  }
+});
+/** À l'ouverture et au retour dans l'app (une fois par heure au plus), au portefeuille, après un échange, au changement de compte. */
+function keepBons() {
+  const refresh = () => inTurn(async () => {
+    if (!bonsOn() || document.visibilityState === 'hidden') return;
+    const [at, who = ''] = localStorage.getItem(BONS_KEY)!.split(' '), moved = who !== whoami();
+    if (!moved && Date.now() - Number(at) < 36e5 && !/portefeuille|[?&]echange=/.test(location.href)) return;
+    if (moved) await call('LocalNotifications', 'cancel', { notifications: BONS_IDS }); // les bons du compte précédent
+    await armBons();
+  }).catch(() => { /* hors ligne : réessayé à la prochaine ouverture */ });
+  mount('main', () => { refresh(); });
+  document.addEventListener('visibilitychange', () => { refresh(); });
 }
 
 /** « Tester mes notifications » : une vraie notification locale dans 10 secondes, le temps de verrouiller. Prouve l'accord, l'affichage et le lien ; pas le passage près d'un café. */
@@ -396,6 +464,8 @@ export function initNative() {
   bindSwitch('weekend-reminder', weekendReminderOn, switchWeekend, refused);
   bindSwitch('daily', dailyOn, setDaily, refused);
   keepDaily();
+  bindSwitch('bons', bonsOn, setBons, 'Impossible d’activer le rappel. Vérifie ta connexion, et que les notifications de Where’s Coffee? sont autorisées dans les réglages de ton téléphone.');
+  keepBons();
   bindNotificationTools();
   loadGuide();
   if (plugin('Nearby')) {

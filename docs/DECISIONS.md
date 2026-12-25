@@ -5,6 +5,7 @@ Les plus récentes d'abord. Une ligne par décision importante. Une décision re
 | Date | Décision | Pourquoi | Portée |
 |---|---|---|---|
 | 25/12/2026 | Bons, pour les nouvelles offres seulement : un bon actif par offre, valable 30 jours, 30 jours avant d'en reprendre un, pas de woffees rendus à l'expiration. Offres et bons existants inchangés. Migration additive autorisée en production | ne pas payer deux fois le même avantage | boutique |
+| 25/12/2026 | Rappel 3 jours avant la fin d'un bon : désactivé par défaut, une seule fois par bon. Coupon Apple Wallet : plus tard | utile sans spam | app, issues 122 et 124 |
 | 25/12/2026 | Pas maintenant : bon affiché 5 minutes au comptoir. Relevé des réponses d'IA remis à plus tard. Jours fériés : J-7 et J-1 suffisent, pas de passage le matin même | priorités | issues 123, 120, 117 |
 | 25/12/2026 | Autonomie maximale : pas de revue ChatGPT systématique, revues par des agents indépendants, lots enchaînés, points non bloquants en issues, validations regroupées | Quentin ne sert plus d'intermédiaire | tout |
 | 25/12/2026 | Aucun build TestFlight sans sa demande | ne pas envoyer pour tester | app |
