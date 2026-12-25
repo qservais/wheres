@@ -8,7 +8,7 @@ import Progress from '../../../../components/Progress.astro';
 import { getDb } from '../../../../db/client';
 import Filters from '../../../../components/Filters.astro';
 import { readFilters, toggledUrl } from '../../../../lib/explore-filters';
-import { enviesFor, fold, frTypo, photoUrl, pickRandomUnvisited, quartierSlug, filterTags, openToday } from '../../../../domain/cafes';
+import { enviesFor, fold, frTypo, photoUrl, pickRandomUnvisited, quartierSlug, openings } from '../../../../domain/cafes';
 import { cityProgress, listFavorites, listVisits } from '../../../../domain/collection';
 import { cafeStatuses, isVisited, type CafeStatus } from '../../../../lib/cafe-status';
 import { badgeArtSrc } from '../../../../lib/stickers';
@@ -36,7 +36,7 @@ if (!cafes.length) return new Response(null, { status: 404 }); // jamais de page
 const toggled = toggledUrl(Astro.url);
 if (toggled) return Astro.redirect(`${toggled}#toutes`, 303);
 const filters = readFilters(Astro.url.searchParams);
-const open = await openToday(db);
+const open = await openings(db);
 
 const user = Astro.locals.user;
 const [statuses, progress] = user
@@ -91,10 +91,10 @@ const cityMap = CITY_MAPS[city.slug];
 const quartiers = [...new Set(cafes.flatMap((c) => c.quartier ?? []))]
   .map((name) => ({ name, src: badgeArtSrc(`quartier:${city.slug}:${quartierSlug(name)}`), page: pages.find((p) => p.kind === 'quartier' && p.label === name) }))
   .filter((q) => q.src).sort((a, b) => (b.page?.cafes.length ?? 0) - (a.page?.cafes.length ?? 0));
-const matched = new Set(cafes.filter((c) => filters.tags.every((t) => filterTags(c, open.ids).includes(t)) && (!filters.q || fold(`${c.name} ${c.address} ${c.quartier ?? ''}`).includes(fold(filters.q)))).map((c) => c.id));
+const matched = new Set(cafes.filter((c) => filters.tags.every((t) => open.tags(c).includes(t)) && (!filters.q || fold(`${c.name} ${c.address} ${c.quartier ?? ''}`).includes(fold(filters.q)))).map((c) => c.id));
 const isShown = (id: string) => matched.has(id) && (!filters.unvisited || !visited.has(id));
 const shownAll = cafes.filter((c) => isShown(c.id)).length;
-const available = new Set(cafes.flatMap((c) => filterTags(c, open.ids)));
+const available = new Set(cafes.flatMap((c) => open.tags(c)));
 const plural = (n: number, w: string) => `${n} ${w}${n > 1 ? 's' : ''}`;
 ---
 <Base
@@ -199,11 +199,11 @@ const plural = (n: number, w: string) => `${n} ${w}${n > 1 ? 's' : ''}`;
       <SectionLabel id="all-title" class="unveil" text="Toutes les adresses" />
       <p class="all-note" aria-hidden="true"><span class="hand">les {cafes.length}, de A à Z</span></p>
     </div>
-    <Filters action={`${cityPath}#toutes`} q={filters.q} tags={filters.tags} unvisited={filters.unvisited} showUnvisited={Boolean(user)} available={available} holiday={open.holiday} idPrefix="ville" />
+    <Filters action={`${cityPath}#toutes`} q={filters.q} tags={filters.tags} unvisited={filters.unvisited} showUnvisited={Boolean(user)} available={available} idPrefix="ville" />
     <p class="all-count" data-count aria-live="polite">{plural(shownAll, 'café')}</p>
     <ol class="list" role="list" data-results>
       {cafes.map((c, i) => (
-        <li id={c.slug} data-tags={filterTags(c, open.ids).join(' ')} data-visited={visited.has(c.id) ? '1' : '0'} data-text={fold(`${c.name} ${c.address} ${c.quartier ?? ''}`)} hidden={!isShown(c.id)}>
+        <li id={c.slug} data-tags={open.tags(c).join(' ')} data-hours={open.times(c) && JSON.stringify(open.times(c))} data-visited={visited.has(c.id) ? '1' : '0'} data-text={fold(`${c.name} ${c.address} ${c.quartier ?? ''}`)} hidden={!isShown(c.id)}>
           <CafeCard cafe={c} href={`${cityPath}${c.slug}/`} index={i + 1} status={statuses.get(c.id)} variant="grid" />
         </li>
       ))}
@@ -247,7 +247,8 @@ const plural = (n: number, w: string) => `${n} ${w}${n > 1 ? 's' : ''}`;
 <script>
   import { mount } from '../../../../scripts/screen';
   import { initCafeFilter } from '../../../../scripts/cafe-filter';
-  mount('[data-city-list]', (root) => { initCafeFilter(root, [...root.querySelectorAll<HTMLElement>('[data-results] > li')]); });
+  import { keepOpenStatus } from '../../../../scripts/open-status';
+  mount('[data-city-list]', (root, gone) => { const items = [...root.querySelectorAll<HTMLElement>('[data-results] > li')]; initCafeFilter(root, items); keepOpenStatus(root, items, gone); });
 </script>
 
 <style>

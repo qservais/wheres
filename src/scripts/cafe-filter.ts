@@ -105,7 +105,7 @@ function wipe(el: HTMLElement, hide: boolean) {
   el.animate({ clipPath: hide ? [OPEN, SHUT] : [SHUT, OPEN] }, FOLD).finished.then(() => { el.style.display = ''; }, () => {});
 }
 
-export function initCafeFilter(root: HTMLElement, items: HTMLElement[], onChange?: (s: FilterState, shown: HTMLElement[]) => void) {
+export function initCafeFilter(root: HTMLElement, items: HTMLElement[], onChange?: (s: FilterState, shown: HTMLElement[], synced: boolean) => void) {
   const form = root.querySelector<HTMLFormElement>('[data-filters]')!;
   const input = form.querySelector<HTMLInputElement>('input[name="q"]');
   const chips = [...form.querySelectorAll<HTMLButtonElement>('[data-filter]')];
@@ -133,14 +133,15 @@ export function initCafeFilter(root: HTMLElement, items: HTMLElement[], onChange
       c.querySelector('[data-opt-n]')!.textContent = String(n);
       c.disabled = n === 0 && c.getAttribute('aria-pressed') !== 'true';
     }
-    const n = left(s), on = s.tags.length + (s.unvisited ? 1 : 0);
+    const n = left(s), on = chips.filter((c) => !('quick' in c.dataset) && c.getAttribute('aria-pressed') === 'true').length;
     ok.textContent = n ? `Voir ${countLabel(n)}` : 'Aucun café';
     badge.textContent = String(on || '');
     badge.hidden = on === 0;
     badge.parentElement!.classList.toggle('on', on > 0);
   }
 
-  function apply() {
+  /** `synced` : la liste a changé toute seule (heure, visite), personne n'a touché au filtre. */
+  function apply(synced = false) {
     const s = state();
     facets(s);
     // Une ligne occupe toute la largeur (grille à une colonne : Explorer et page ville sur téléphone) : elle se replie, foldRow().
@@ -177,7 +178,7 @@ export function initCafeFilter(root: HTMLElement, items: HTMLElement[], onChange
     root.querySelectorAll<HTMLAnchorElement>('[data-to-map]').forEach((a) => {
       const u = new URL(a.href); u.search = params.toString(); a.href = `${u.pathname}${u.search}`;
     });
-    onChange?.(s, shown);
+    onChange?.(s, shown, synced);
     if (was) glide(list!, items, was, h0); // après onChange : la carte y recale le défilement du ruban
   }
 
@@ -200,11 +201,11 @@ export function initCafeFilter(root: HTMLElement, items: HTMLElement[], onChange
     e.preventDefault(); form.querySelector<HTMLButtonElement>('[data-clear]')!.click();
   }));
   let t: number | undefined;
-  input?.addEventListener('input', () => { clearTimeout(t); t = window.setTimeout(apply, 150); });
+  input?.addEventListener('input', () => { clearTimeout(t); t = window.setTimeout(() => apply(), 150); });
   form.addEventListener('submit', (e) => { e.preventDefault(); clearTimeout(t); apply(); });
 
   facets(state());
   // Le routeur vient de reporter mes visites et les cafés ouverts ce jour : seuls ces deux filtres en dépendent.
-  root.addEventListener('wc:sync', () => { if (state().unvisited || state().tags.includes('ouvert')) apply(); else facets(state()); });
+  root.addEventListener('wc:sync', () => { if (state().unvisited || state().tags.some((t) => t === 'ouvert' || t === 'maintenant')) apply(true); else facets(state()); });
   return { apply, state };
 }

@@ -1,5 +1,5 @@
 // Requêtes publiques : villes et cafés visibles. Aucune donnée Google ici.
-import { feries } from '../lib/jours-feries';
+import { isOpen, opensOn, statusAt, TEMP_CLOSED, type Times } from '../lib/open-status';
 import { and, asc, eq, gte, inArray } from 'drizzle-orm';
 import { chunks, type Db } from '../db/client';
 import { cafeBadges, popularCafeIds, type CafeBadge } from './cafe-badges';
@@ -134,22 +134,20 @@ export async function openingTimes(db: Db, now = new Date()) {
   return (id: string) => ({ hours: of(hours, id), exceptions: of(exceptions, id) });
 }
 
-/** Cafés qui ouvrent aujourd'hui (jour de Bruxelles) d'après nos horaires relevés : une exception du jour l'emporte, horaires inconnus = absent.
- *  `holiday` : nom du jour férié ; un café sans exception y compte avec ses horaires habituels, à dire au visiteur. */
-export async function openToday(db: Db, now = new Date()) {
-  const day = todayInBrussels(now), weekday = (new Date(`${day}T12:00:00Z`).getUTCDay() + 6) % 7;
-  const [hours, special] = await Promise.all([
-    db.selectDistinct({ id: openingHours.cafeId }).from(openingHours).where(eq(openingHours.weekday, weekday)),
-    db.select({ id: openingExceptions.cafeId, closed: openingExceptions.closed }).from(openingExceptions).where(and(eq(openingExceptions.status, 'approved'), eq(openingExceptions.date, day))),
-  ]);
-  const ids = new Set([...hours, ...special].map((r) => r.id));
-  for (const e of special) if (e.closed) ids.delete(e.id);
-  return { ids, holiday: feries(Number(day.slice(0, 4))).find(([d]) => d === day)?.[1] ?? null };
+/** Ouverture de tous les cafés, lue en une fois. `times` : ce que le téléphone reçoit pour recalculer seul ; null si le café est fermé pour un temps.
+ *  `tags` : les attributs du café, plus « ouvert » (il ouvre ce jour) et « maintenant ». Ces deux-là se filtrent mais ne s'affichent jamais parmi ses pictos. */
+export async function openings(db: Db, now = new Date()) {
+  const read = await openingTimes(db, now), day = todayInBrussels(now), memo = new Map<string, Times>();
+  const all = (id: string) => memo.get(id) ?? memo.set(id, pack(read(id))).get(id)!;
+  const times = (c: Pick<CafeSummary, 'id' | 'status'>) => (c.status === 'published' ? all(c.id) : null);
+  const status = (c: Pick<CafeSummary, 'id' | 'status'>) => { const t = times(c); return t ? statusAt(t, now) : TEMP_CLOSED; };
+  return {
+    times, status,
+    tags: (c: Pick<CafeSummary, 'id' | 'status' | 'tags'>) => { const t = times(c); return t ? [...c.tags, ...(opensOn(t, day) ? [OPEN_TAG] : []), ...(isOpen(statusAt(t, now)) ? [NOW_TAG] : [])] : c.tags; },
+  };
 }
-
-/** « Ouvert aujourd'hui » se filtre comme un attribut, sans en être un : il n'est jamais affiché parmi les pictos d'un café. */
-export const OPEN_TAG = 'ouvert';
-export const filterTags = (c: Pick<CafeSummary, 'id' | 'status' | 'tags'>, open: Set<string>) => (c.status === 'published' && open.has(c.id) ? [...c.tags, OPEN_TAG] : c.tags);
+const pack = (t: ReturnType<Awaited<ReturnType<typeof openingTimes>>>): Times => ({ h: t.hours.map((h) => [h.weekday, h.opens, h.closes]), x: t.exceptions.map((e) => (e.closed ? [e.date, '', ''] : [e.date, e.opens, e.closes])) });
+export const OPEN_TAG = 'ouvert', NOW_TAG = 'maintenant';
 
 export async function getCity(db: Db, countrySlug: string, citySlug: string): Promise<City | null> {
   const r = await db.select({

@@ -7,10 +7,11 @@ import ContribEntry from '../../components/ContribEntry.astro';
 import Filters from '../../components/Filters.astro';
 import Mascot from '../../components/Mascot.astro';
 import { getDb } from '../../db/client';
-import { filterTags, fold, listCities, listPublishedCafes, matchesFilters, MIN_ENVIE, openToday, quartierSlug } from '../../domain/cafes';
+import { fold, listCities, listPublishedCafes, matchesFilters, MIN_ENVIE, openings, quartierSlug } from '../../domain/cafes';
 import { listFavorites, listVisits } from '../../domain/collection';
 import { cafeTallies } from '../../domain/likes';
 import { groupByBrand, groupsOf, visitedCount } from '../../domain/cafe-groups';
+import { groupStatus } from '../../lib/open-status';
 import { countLabel } from '../../scripts/cafe-filter';
 import { cafeStatuses, isVisited, type CafeStatus } from '../../lib/cafe-status';
 import { readFilters, toggledUrl } from '../../lib/explore-filters';
@@ -41,7 +42,7 @@ const [cities, all, groups, tallies, open, statuses] = await Promise.all([
   listPublishedCafes(db),
   groupsOf(db),
   cafeTallies(db),
-  openToday(db),
+  openings(db),
   user
     ? Promise.all([listVisits(db, user.id), listFavorites(db, user.id)]).then(([v, f]) => cafeStatuses(v, f.map((x) => x.cafeId)))
     : Promise.resolve(new Map<string, CafeStatus>()),
@@ -53,7 +54,7 @@ Astro.response.headers.set('Cache-Control', 'public, s-maxage=300');
 
 const visited = new Set([...statuses].filter(([, s]) => isVisited(s)).map(([id]) => id));
 // Tous les cafés sont rendus (les filtres JS en ont besoin) ; ceux hors filtre sont masqués côté serveur pour le parcours sans JS.
-const matched = new Set(all.filter((c) => matchesFilters({ ...c, tags: filterTags(c, open.ids) }, tags, q)).map((c) => c.id));
+const matched = new Set(all.filter((c) => matchesFilters({ ...c, tags: open.tags(c) }, tags, q)).map((c) => c.id));
 const isShown = (id: string) => matched.has(id) && (!unvisited || !visited.has(id));
 // Une ligne par enseigne ; filtres et visites restent évalués adresse par adresse.
 const t = sp.get('tri');
@@ -76,7 +77,7 @@ const quartiers = tally(all.flatMap((c) => (c.citySlug === homeSlug && c.quartie
   return src ? [{ name, n, src, href: n >= MIN_ENVIE ? `${homePath}quartier/${quartierSlug(name)}/` : `/${lang}/explore/?${new URLSearchParams({ q: name })}` }] : [];
 });
 const QUARTIERS_MAX = 8;
-const available = new Set(all.flatMap((c) => filterTags(c, open.ids)));
+const available = new Set(all.flatMap((c) => open.tags(c)));
 const canonical = new URL(`/${lang}/explore/`, Astro.site).href;
 const mapHref = (() => { const u = new URLSearchParams(); for (const t of tags) u.append('tag', t); if (unvisited) u.set('nonvisites', '1'); return `/${lang}/carte/${u.size ? `?${u}` : ''}`; })();
 ---
@@ -90,7 +91,7 @@ const mapHref = (() => { const u = new URLSearchParams(); for (const t of tags) 
 >
   <div class="explore wrap" data-explore data-keep data-lang={lang}>
     <header class="ex-head">
-      <Filters action={`/${lang}/explore/`} q={q} tags={tags} unvisited={unvisited} showUnvisited={Boolean(user)} available={available} holiday={open.holiday} suggest={toSuggestData(all, cities, lang)}>
+      <Filters action={`/${lang}/explore/`} q={q} tags={tags} unvisited={unvisited} showUnvisited={Boolean(user)} available={available} quickOpen suggest={toSuggestData(all, cities, lang)}>
         <h1 slot="lead">Explorer</h1>
         <div slot="actions" class="actions">
           <a class="act" href={mapHref} data-to-map><Icon name="map" size={20} />Voir sur la carte</a>
@@ -132,14 +133,14 @@ const mapHref = (() => { const u = new URLSearchParams(); for (const t of tags) 
     <ol class="results" role="list" data-results>
       {brands.map(({ group, members, i: az, likes, visites }, i) => { const c = members[0]; return group && members.length > 1 ? (
         <li data-slug={c.slug} data-az={az} data-likes={likes} data-visites={visites} data-group={group.slug} data-lat={c.lat} data-lon={c.lon} hidden={!members.some((m) => isShown(m.id))}
-            data-addrs={JSON.stringify(members.map((m) => ({ tags: filterTags(m, open.ids), text: fold(`${group.name} ${m.name} ${m.address} ${m.quartier ?? ''}`), visited: visited.has(m.id), lat: m.lat, lon: m.lon })))}>
-          <CafeCard cafe={{ ...c, name: group.name, tags: [...new Set(members.flatMap((m) => m.tags))] }} href={`/${lang}/${c.countrySlug}/${c.citySlug}/${c.slug}/`} variant="grid" priority={i < 3}
+            data-addrs={JSON.stringify(members.map((m) => ({ tags: open.tags(m), text: fold(`${group.name} ${m.name} ${m.address} ${m.quartier ?? ''}`), visited: visited.has(m.id), hours: open.times(m), lat: m.lat, lon: m.lon })))}>
+          <CafeCard cafe={{ ...c, name: group.name, tags: [...new Set(members.flatMap((m) => m.tags))] }} href={`/${lang}/${c.countrySlug}/${c.citySlug}/${c.slug}/`} variant="grid" priority={i < 3} open={groupStatus(members.map(open.status))}
             group={{ count: members.length, visited: user ? visitedCount(members, visited) : null, matching: members.filter((m) => isShown(m.id)).length }} />
         </li>
       ) : (
-        <li data-slug={c.slug} data-az={az} data-likes={likes} data-visites={visites} data-tags={filterTags(c, open.ids).join(' ')} data-visited={visited.has(c.id) ? '1' : '0'}
-            data-text={fold(`${c.name} ${c.address} ${c.quartier ?? ''}`)} data-lat={c.lat} data-lon={c.lon} hidden={!isShown(c.id)}>
-          <CafeCard cafe={c} href={`/${lang}/${c.countrySlug}/${c.citySlug}/${c.slug}/`} status={statuses.get(c.id)} variant="grid" priority={i < 3} />
+        <li data-slug={c.slug} data-az={az} data-likes={likes} data-visites={visites} data-tags={open.tags(c).join(' ')} data-visited={visited.has(c.id) ? '1' : '0'}
+            data-hours={open.times(c) && JSON.stringify(open.times(c))} data-text={fold(`${c.name} ${c.address} ${c.quartier ?? ''}`)} data-lat={c.lat} data-lon={c.lon} hidden={!isShown(c.id)}>
+          <CafeCard cafe={c} href={`/${lang}/${c.countrySlug}/${c.citySlug}/${c.slug}/`} status={statuses.get(c.id)} variant="grid" priority={i < 3} open={open.status(c)} />
         </li>
       ); })}
     </ol>
@@ -223,10 +224,12 @@ const mapHref = (() => { const u = new URLSearchParams(); for (const t of tags) 
   import { mount } from '../../scripts/screen';
   import { locate, locateMessage } from '../../lib/locate';
   import { initCafeFilter } from '../../scripts/cafe-filter';
+  import { keepOpenStatus } from '../../scripts/open-status';
   mount('[data-explore]', (root, gone) => {
     const list = root.querySelector<HTMLOListElement>('[data-results]')!;
   const items = [...list.querySelectorAll<HTMLLIElement>(':scope > li')];
   initCafeFilter(root, items);
+  keepOpenStatus(root, items, gone);
 
   const rad = (d: number) => (d * Math.PI) / 180;
   const haversine = (a: { lat: number; lon: number }, b: { lat: number; lon: number }) => {
