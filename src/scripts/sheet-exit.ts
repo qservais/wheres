@@ -10,7 +10,7 @@ function leave(d: HTMLDialogElement) {
 }
 
 export function mountSheetExit() {
-  // Croix, voile et Échap : les trois façons de fermer une fenêtre passent ici.
+  // Croix, voile et Échap : ces trois façons de fermer une fenêtre passent ici (le glissé vers le bas est plus loin).
   const sheet = (e: Event) => { const d = (e.target as Element).closest?.('dialog.sheet[open]'); return d instanceof HTMLDialogElement ? d : null; };
   const quit = (e: Event) => { const d = sheet(e); if (d) { e.preventDefault(); leave(d); } };
   document.addEventListener('submit', (e) => { if ((e.target as HTMLFormElement).getAttribute('method') === 'dialog') quit(e); }, true);
@@ -34,8 +34,56 @@ export function mountSheetExit() {
     ghost.removeAttribute('popover'); ghost.removeAttribute('id');
     ghost.inert = true; ghost.classList.add('leaving');
     // Sans l'attribut popover, la copie perd la mise en page du navigateur : on fige celle de la feuille ouverte.
-    Object.assign(ghost.style, { display: getComputedStyle(sheet).display, left: `${r.left}px`, top: `${r.top}px`, width: `${r.width}px`, height: `${r.height}px` });
+    // `translate` vidé : une feuille lâchée en cours de glissé est déjà mesurée là où le doigt l'a laissée.
+    Object.assign(ghost.style, { display: getComputedStyle(sheet).display, left: `${r.left}px`, top: `${r.top}px`, width: `${r.width}px`, height: `${r.height}px`, translate: '' });
     ghost.addEventListener('animationend', () => ghost.remove());
     document.body.appendChild(ghost);
   }, true);
+
+  // Glisser vers le bas ferme une feuille du bas : elle suit le doigt, puis part (assez loin ou assez vite) ou revient se poser.
+  // Événements tactiles, pas pointeurs : le navigateur annule un pointeur dès qu'il croit à un défilement.
+  let drag: { el: HTMLElement; x: number; y: number; t: number; dy: number; on: boolean } | null = null;
+  addEventListener('touchstart', (e) => {
+    if (drag?.on) drag.el.style.translate = drag.el.style.transition = ''; // second doigt, ou fin du toucher jamais arrivée : rien ne reste décalé
+    drag = null;
+    const el = e.touches.length === 1 ? (e.target as Element).closest?.<HTMLElement>('[popover].sheet:popover-open, dialog.sheet[open]:not(.closing)') : null;
+    const r = el?.getBoundingClientRect();
+    if (!el || !r || r.bottom < innerHeight - 1 || e.touches[0].clientY < r.top) return; // ni une carte centrée, ni le voile d'une <dialog>
+    if ((e.target as Element).closest('textarea, select, input:not([type=checkbox], [type=radio])')) return; // un champ garde son curseur et sa sélection
+    for (let n = e.target as HTMLElement | null; n && n !== el.parentElement; n = n.parentElement) if (n.scrollTop > 0) return; // un contenu déroulé remonte d'abord
+    drag = { el, x: e.touches[0].clientX, y: e.touches[0].clientY, t: e.timeStamp, dy: 0, on: false };
+  }, { passive: true });
+  addEventListener('touchmove', (e) => {
+    if (!drag) return;
+    const dx = e.touches[0].clientX - drag.x, dy = e.touches[0].clientY - drag.y;
+    if (!drag.on) {
+      if (dy <= 0 || Math.abs(dx) > dy) { drag = null; return; } // vers le haut ou de côté : le défilement garde la main
+      drag.on = true;
+      drag.el.style.transition = 'none';
+    }
+    if (e.cancelable) e.preventDefault();
+    drag.dy = Math.max(0, dy);
+    drag.el.style.translate = `0 ${drag.dy}px`;
+  }, { passive: false });
+  const drop = (e: TouchEvent) => {
+    const d = drag;
+    drag = null;
+    if (!d?.on) return;
+    const { el, dy } = d;
+    if (!el.matches(':popover-open, [open]')) { el.style.translate = el.style.transition = ''; return; } // fermée par autre chose entre-temps
+    const far = e.type === 'touchend' && (dy > Math.min(140, el.offsetHeight * 0.3) || (dy > 40 && dy / (e.timeStamp - d.t) > 0.6));
+    el.style.transition = '';
+    if (!far) { // retour : la transition de [popover].sheet s'en charge ; une <dialog> n'en a pas
+      el.style.translate = '';
+      if (el instanceof HTMLDialogElement && !matchMedia('(prefers-reduced-motion: reduce)').matches) el.animate({ translate: [`0 ${dy}px`, '0 0'] }, { duration: 380, easing: 'cubic-bezier(0.2, 0, 0, 1)' });
+    } else if (el instanceof HTMLDialogElement) { // la sortie part d'où le doigt l'a lâchée
+      el.addEventListener('close', () => { el.style.translate = ''; }, { once: true });
+      leave(el);
+    } else {
+      el.hidePopover();
+      el.style.translate = '';
+    }
+  };
+  addEventListener('touchend', drop);
+  addEventListener('touchcancel', drop);
 }
