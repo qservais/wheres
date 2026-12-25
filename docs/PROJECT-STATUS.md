@@ -19,6 +19,7 @@ Relevé le 25/12/2026. Ce fichier donne l'essentiel ; l'état à la minute vient
 | King du comptoir | PR 85 | prêt, éteint, attend la validation des règles. En conflit avec `main` |
 | Une seule échelle de texte | PR 89 | prêt, attend l'avis sur les captures |
 | Envoi iPhone depuis le Mac | PR 80 | fusionné. Aucun envoi TestFlight sans demande de Quentin |
+| Coupon Apple Wallet par bon | `docs/research/2026-12-25-etude-apple-wallet.md` | étude rendue (issue 124). Rien de développé : attend les décisions de Quentin, après les échéances par bon (issue 122) |
 
 ## Problèmes connus
 
