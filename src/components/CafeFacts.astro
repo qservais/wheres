@@ -61,6 +61,8 @@ const special = [...new Set(cafe.exceptions.map((e) => e.date))].map((date) => {
     <div class="row"><dt>Prix</dt><dd>{cafe.priceNote}</dd></div>
   )}
 </dl>
+<!-- Hors de la ligne des horaires : une fiche sans horaires est celle qui en a le plus besoin. -->
+<p class="verified how"><a href="/fr/methode/horaires/">Comment vérifions-nous les horaires ?</a></p>
 
 <style>
   .links { display: grid; border-top: var(--rule); }
@@ -74,6 +76,7 @@ const special = [...new Set(cafe.exceptions.map((e) => e.date))].map((date) => {
   td { display: flex; flex-wrap: wrap; column-gap: var(--s-3); }
   .closed { color: var(--muted); }
   .verified { margin: var(--s-2) 0 0; font-size: var(--fs-xs); color: var(--muted); }
+  .how a { display: inline-flex; align-items: center; min-height: var(--tap); }
   .exceptions { margin: var(--s-2) 0 0; padding-left: 1.1rem; font-size: var(--fs-sm); }
   .exceptions .slot:not(:last-of-type) { margin-right: var(--s-3); }
 </style>

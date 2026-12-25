@@ -1,0 +1,73 @@
+---
+// Ce que veut dire chaque mention d'horaire, avec les mots exacts de la fiche (CafeFacts) et de la règle d'ouverture (lib/open-status).
+import Legal from '../../../layouts/Legal.astro';
+import { isPublishedLang, t } from '../../../lib/i18n';
+import { hour, slot } from '../../../lib/hours';
+import { statusAt } from '../../../lib/open-status';
+
+const { lang } = Astro.params;
+if (!isPublishedLang(lang)) return new Response(null, { status: 404 });
+
+const report = t(lang, 'contrib.open');
+// L'exemple passe par la vraie règle : s'il change de mots, la page change avec.
+const example = [{ opens: '08:00', closes: '12:00' }, { opens: '13:30', closes: '17:00' }];
+const tuesday = (hhmm: string) => statusAt({ h: example.map((s) => [1, s.opens, s.closes]), x: [] }, new Date(`2026-03-03T${hhmm}:00+01:00`)).text;
+---
+<Legal lang={lang} title="Comment vérifions-nous les horaires ?" description="Horaires habituels, jours particuliers annoncés par le café, jours fériés, « à confirmer » : ce que veut dire chaque mention sur Where's Coffee?, et comment signaler une erreur." updated="25 décembre 2026">
+  <p>Un horaire affiché ici est un relevé, pas une promesse. Nous ne suivons pas les cafés en temps réel et nous ne voyons pas toutes leurs annonces. Voici ce que veut dire chaque mention, et quoi faire quand elle est fausse.</p>
+
+  <h2>Les horaires habituels</h2>
+  <p>La grille de la semaine d'une fiche vient du café lui-même : son site, ses réseaux sociaux, la page officielle du lieu qui l'accueille, ou son gérant. Nous ne copions pas les horaires de Google. Un jour sans créneau s'affiche « Fermé ».</p>
+  <p>Un café dont nous n'avons trouvé aucun horaire n'a pas de grille. Dans les listes, il porte la mention « Horaires à confirmer ».</p>
+
+  <h2>« Horaires vérifiés le… »</h2>
+  <p>Sous la grille, cette date est le jour où nous avons relu les horaires habituels à leur source. Ce n'est ni un jour d'ouverture, ni la date d'un changement : elle dit seulement de quand date notre relevé.</p>
+  <p>Quand tous les jours n'ont pas été relus en même temps, c'est la date la plus ancienne qui s'affiche. Un relevé de plus de 90 jours ressort dans nos contrôles pour être relu.</p>
+
+  <h2>Les jours particuliers</h2>
+  <p>Fermeture exceptionnelle, congés, horaires de fête : quand un café annonce publiquement autre chose pour une date précise, la fiche l'ajoute sous la grille. Tu y lis la date, puis les heures, « fermé » ou « horaires à confirmer », et un lien « source » vers l'annonce quand elle est publique. Dans la liste des cafés ouverts un jour donné, ce café porte la mention « Annoncé par le café ».</p>
+  <p>Un jour particulier ne vaut que pour sa date. Le lendemain, les horaires habituels reprennent d'eux-mêmes, et une date passée quitte la fiche.</p>
+
+  <h2>Les jours fériés</h2>
+  <p>Un jour férié belge, nous n'affichons pas d'heures que le café n'a pas confirmées. S'il ouvre d'habitude ce jour de la semaine et n'a rien annoncé, il porte la mention « Horaires à confirmer », et les listes rappellent de vérifier auprès de lui.</p>
+  <p>Avant un jour férié, nous cherchons les annonces publiques des cafés, en principe une semaine avant puis la veille. Seul ce qu'un café a annoncé lui-même est enregistré, avec sa source.</p>
+
+  <h2>Annonce introuvable ou contradictoire</h2>
+  <p>Pas d'annonce, une annonce que nous n'avons pas pu lire, deux annonces qui se contredisent : nous n'enregistrons rien, et le jour reste « à confirmer ». Nous préférons un doute affiché à un horaire deviné.</p>
+  <p>Dans ce cas, le plus sûr est de regarder la page du café ou de l'appeler : ses liens sont en haut des infos pratiques de sa fiche.</p>
+
+  <h2>Un exemple</h2>
+  <p>Un café inventé, « Le Comptoir d'exemple », ouvre le mardi avec une pause à midi :</p>
+  <table>
+    <caption class="visually-hidden">Horaires habituels d'un café inventé</caption>
+    <tbody>
+      <tr><th scope="row">Mardi</th><td>{example.map((s) => <span class="slot">{slot(s)}</span>)}</td></tr>
+      <tr><th scope="row">Mercredi</th><td>Fermé</td></tr>
+    </tbody>
+  </table>
+  <ul>
+    <li>Un mardi ordinaire à {hour('12:30')}, il affiche « {tuesday('12:30')} ». À {hour('16:40')}, « {tuesday('16:40')} ».</li>
+    <li>Si ce mardi est un jour férié et que le café n'a rien annoncé : « Horaires à confirmer », toute la journée.</li>
+    <li>S'il annonce qu'il ouvre ce jour-là de {hour('10:00')} à {hour('14:00')}, ce jour particulier s'affiche sous la grille avec sa source. Le mardi suivant, la grille habituelle revient.</li>
+  </ul>
+
+  <h2>Le rôle du gérant</h2>
+  <p>Un gérant peut revendiquer sa fiche, preuve à l'appui. Une fois sa demande vérifiée, il met lui-même à jour ses horaires habituels et ses jours particuliers : ses changements sont publiés tout de suite, et la date de vérification devient celle de sa mise à jour.</p>
+  <p>Tu tiens un café du guide ? Le lien pour revendiquer est sur ta fiche.</p>
+
+  <h2>Signaler une erreur</h2>
+  <p>Sur la fiche du café concerné, sous les infos pratiques : « {report} ». Il faut un compte pour envoyer.</p>
+  <p>Chaque signalement est relu par la rédaction avant toute modification : rien n'est publié automatiquement. Nous corrigeons la fiche quand le changement est confirmé par le café ou par une de ses annonces.</p>
+  <p><a href={`/${lang}/explore/`}>Trouver la fiche d'un café</a>. Pour tout autre sujet : <a href="mailto:contact@wheres.coffee">contact@wheres.coffee</a>.</p>
+
+  <h2>Ce que nous ne promettons pas</h2>
+  <p>Ni suivi en temps réel, ni couverture complète : un café peut changer ses heures sans l'annoncer. « Ouvert » est calculé à l'heure de Bruxelles, à partir de ces relevés. Avant un long trajet, vérifie auprès du café.</p>
+  <p>Le reste de notre façon de travailler est dans <a href={`/${lang}/methode/`}>Notre méthode</a>.</p>
+
+  <p><em>La rédaction Where's Coffee?</em></p>
+</Legal>
+
+<style>
+  /* Comme sur la fiche : deux créneaux passent à la ligne entre eux, jamais au milieu. */
+  td { display: flex; flex-wrap: wrap; column-gap: var(--s-3); }
+</style>

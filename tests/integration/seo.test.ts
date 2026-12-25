@@ -33,6 +33,7 @@ describe('sitemap et robots', () => {
     expect(locs).toContain('https://wheres.coffee/fr/belgique/liege/cafe-published/');
     expect(locs).toContain('https://wheres.coffee/fr/mentions-legales/');
     expect(locs).toContain('https://wheres.coffee/fr/methode/');
+    expect(locs).toContain('https://wheres.coffee/fr/methode/horaires/');
     expect(locs.filter((l) => l.includes('/cafe-'))).toEqual(['https://wheres.coffee/fr/belgique/liege/cafe-published/']);
     expect(xml).not.toContain('bruxelles');
   });

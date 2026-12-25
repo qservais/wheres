@@ -3,7 +3,7 @@ import { loadGraph } from './linking';
 import { OPEN_DAY } from './themes';
 
 /** Pages statiques indexables (FR seule publiée). */
-export const STATIC_PATHS = ['/fr/', '/fr/explore/', '/fr/carte/', '/fr/methode/', '/fr/mentions-legales/', '/fr/confidentialite/', '/fr/conditions/'];
+export const STATIC_PATHS = ['/fr/', '/fr/explore/', '/fr/carte/', '/fr/methode/', '/fr/methode/horaires/', '/fr/mentions-legales/', '/fr/confidentialite/', '/fr/conditions/'];
 
 /** Depuis le graphe de maillage : villes, pages thématiques et quartier qui existent (au moins 3 cafés), cafés publiés (jamais de brouillon, de fiche fermée ni de pause temporaire). */
 export async function sitemapUrls(db: Db): Promise<{ path: string; lastmod?: Date }[]> {
