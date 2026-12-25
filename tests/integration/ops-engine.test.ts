@@ -217,7 +217,7 @@ describe('moteur d’opérations', () => {
   });
 
   it('valeurs refusées : champ inconnu, lien, texte vide, statut, café', async () => {
-    for (const a of [{ champ: 'constructor' }, { champ: 'nom' }, { valeur: 'http://x.example' }, { valeur: undefined }, { champ: 'texte', valeur: '' }, { cafe: 'absent' }]) await expect(simulate(db, cafeChamp, { ...SITE, ...a })).rejects.toThrow();
+    for (const a of [{ champ: 'constructor' }, { champ: 'couleur' }, { valeur: 'http://x.example' }, { valeur: undefined }, { champ: 'texte', valeur: '' }, { cafe: 'absent' }]) await expect(simulate(db, cafeChamp, { ...SITE, ...a })).rejects.toThrow();
     await expect(simulate(db, cafeStatut, { ...CLOSE, statut: 'open' })).rejects.toThrow(/invalide/);
   });
 

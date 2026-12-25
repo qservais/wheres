@@ -1,12 +1,13 @@
 // Revendication des fiches et espace propriétaire.
 // Règles : seule une décision humaine (decideClaim → verified) crée un droit ; une connexion (Google ou lien magique) n'en crée aucun.
 // Nom et adresse passent par une edit_request modérée ; le reste s'applique directement, avec source 'owner'. Tout est journalisé.
-import { and, eq, isNotNull, isNull, lt, max, sql } from 'drizzle-orm';
+import { and, eq, inArray, isNotNull, isNull, lt, max, sql } from 'drizzle-orm';
 import type { Db } from '../db/client';
 import { businessClaims, businessManagers, cafeMedia, cafes, editRequests, fieldSources, openingExceptions, openingHours, PROOF_TYPE, user } from '../db/schema';
 import { ulid } from '../lib/id';
 import { stripGps } from '../lib/strip-gps';
 import { logAudit } from './audit';
+import { VISIBLE_STATUS } from './cafes';
 
 export type Claim = typeof businessClaims.$inferSelect;
 export type EditRequest = typeof editRequests.$inferSelect;
@@ -33,7 +34,7 @@ export async function createClaim(db: Db, userId: string, cafeId: string, input:
   if (!role) throw new ClaimError(422, 'Dis-nous ton rôle dans l’établissement.');
   if (!EMAIL.test(proEmail)) throw new ClaimError(422, 'Cette adresse professionnelle ne semble pas valide.');
   if (!PROOF_TYPE.includes(input.proofType)) throw new ClaimError(422, 'Choisis une preuve.');
-  const cafe = await db.select({ id: cafes.id }).from(cafes).where(eq(cafes.id, cafeId)).get();
+  const cafe = await db.select({ id: cafes.id }).from(cafes).where(and(eq(cafes.id, cafeId), inArray(cafes.status, [...VISIBLE_STATUS]))).get();
   if (!cafe) throw new ClaimError(404, 'Café introuvable.');
   if (await isActiveManager(db, userId, cafeId)) throw new ClaimError(409, 'Tu gères déjà cette fiche.');
   const pending = await db.select({ id: businessClaims.id }).from(businessClaims)

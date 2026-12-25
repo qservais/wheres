@@ -177,7 +177,7 @@ export const annuler: Operation = {
     if (await db.select({ id: auditLog.id }).from(auditLog).where(eq(auditLog.undoes, h.id)).get()) throw new OpsError('Cette opération est déjà annulée.');
     const was = h.before as Side, became = h.after as Side;
     // Supprimer une fiche ou une offre emporterait les visites, les avis ou les bons des membres.
-    if (became.some((b, i) => !was[i].row && ['cafes', 'offers'].includes(b.table))) throw new OpsError(h.action === 'offer.create' ? 'Une offre ne se supprime pas : arrête-la avec « offre statut ».' : 'Une fiche ne se supprime pas : un brouillon est invisible, et « cafe statut » le ferme.');
+    if (became.some((b, i) => !was[i].row && ['cafes', 'offers'].includes(b.table))) throw new OpsError(h.action === 'offer.create' ? 'Une offre ne se supprime pas : arrête-la avec « offre statut ».' : 'Une fiche ne se supprime pas : laisse-la en brouillon, elle est invisible, ou corrige-la avec « cafe champ ».');
     const patches: Patch[] = became.map((b, i) => ({ table: b.table, key: b.key, before: b.row, after: was[i].row }));
     for (const p of patches) {
       const cols = Object.keys(p.before ?? p.after ?? {});

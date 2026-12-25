@@ -30,7 +30,7 @@ npx tsx scripts/wc.ts confirmer <code> cafe statut --cafe <slug> --statut temp_c
 | `cafe voir` | `--cafe` : la fiche entière, l'âge des horaires et ce qui manque | lecture |
 | `offre voir` | `--cafe`, `--statut` : prix, stock, dates, bons échangés et encore à utiliser | lecture |
 | `cafe creer` | `--ville`, `--nom`, `--adresse`, `--cp`, `--lat`, `--lon`, `--source`, puis `--quartier`, `--site`, `--instagram`, `--facebook`, `--telephone`, `--texte`, `--slug`, `--distinct oui` | si un doublon est possible |
-| `cafe champ` | `--cafe`, `--champ` (site, instagram, facebook, telephone, texte), `--valeur` | non |
+| `cafe champ` | `--cafe`, `--champ` (nom, site, instagram, facebook, telephone, texte), `--valeur` | le nom d'une fiche affichée |
 | `cafe statut` | `--cafe`, `--statut` (draft, to_verify, published, temp_closed, closed) | oui |
 | `cafe horaires` | `--cafe`, `--jours`, `--source` | non |
 | `cafe date` | `--cafe`, `--date`, puis `--ferme oui`, `--heures` ou `--retirer oui`, `--source` | non |
@@ -80,7 +80,7 @@ npx tsx scripts/wc.ts confirmer <code> set-role --email <adresse> --role editor 
 - `cafe creer` prépare un brouillon : aucune page, aucune progression. Horaires, pastilles et photos s'ajoutent ensuite avec les commandes habituelles.
 - Un nom proche, la même adresse, le même téléphone, le même site ou compte arrêtent la préparation. `--distinct oui` seulement si Quentin confirme que c'est un autre café.
 - Le slug fait l'adresse de la page et ne change plus.
-- Un brouillon ne se supprime pas : il reste invisible.
+- Un brouillon ne se supprime pas : il reste invisible. Ne pas le « fermer » : une fiche fermée a une page. Un nom mal écrit se corrige avec `cafe champ`, le slug reste.
 
 ## Les offres
 

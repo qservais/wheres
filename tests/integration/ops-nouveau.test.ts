@@ -3,6 +3,7 @@ import { eq } from 'drizzle-orm';
 import { beforeEach, describe, expect, it } from 'vitest';
 import type { Db } from '../../src/db/client';
 import * as s from '../../src/db/schema';
+import { createClaim } from '../../src/domain/claims';
 import { annuler, execute, simulate, type Args } from '../../src/domain/ops/engine';
 import { midnight, offres } from '../../src/domain/ops/offres';
 import { OPERATIONS } from '../../src/domain/ops/operations';
@@ -36,6 +37,23 @@ describe('nouveau café', () => {
     for (const same of [{ nom: 'Eclair Noir' }, { adresse: 'rue neuve, 9' }, { telephone: '04 222 33 44' }, { instagram: 'https://instagram.com/eclairnoir' }]) await no('cafe creer', { ...other, ...same }, /Doublon possible : l-eclair-noir/);
     expect((await sim('cafe creer', other)).avertissements[0]).toBe('À moins de 50 m : l-eclair-noir.');
     expect(await sim('cafe creer', { ...other, adresse: NEW.adresse, distinct: 'oui' })).toMatchObject({ sensible: true });
+  });
+  it('noms et comptes trop généraux ne se ressemblent pas ; œ se lit oe', async () => {
+    await go('cafe creer', { ...NEW, nom: 'Le Cœur', adresse: '9, rue Neuve', instagram: 'https://www.facebook.com/profile.php?id=1' });
+    expect(await db.$count(s.cafes, eq(s.cafes.slug, 'le-coeur'))).toBe(1);
+    const other = { ...NEW, nom: 'Café', slug: 'cafe', adresse: 'Quai 1', telephone: undefined, instagram: 'https://www.facebook.com/profile.php?id=2' };
+    await sim('cafe creer', other);
+    await no('cafe creer', { ...other, nom: 'Le Coeur', slug: 'autre' }, /nom proche/);
+    await no('cafe creer', { ...other, adresse: 'Rue Neuve 9' }, /même adresse/);
+    await no('cafe creer', { ...other, instagram: 'https://m.facebook.com/profile.php?id=1' }, /compte/);
+  });
+  it('un nom se corrige librement en brouillon, avec accord une fois affiché ; fermer un brouillon prévient', async () => {
+    await go('cafe creer', NEW);
+    expect(await sim('cafe champ', { cafe: 'l-eclair-noir', champ: 'nom', valeur: 'Éclair' })).toMatchObject({ sensible: false });
+    expect(await sim('cafe champ', { cafe: 'cafe-1', champ: 'nom', valeur: 'Éclair' })).toMatchObject({ sensible: true });
+    expect((await sim('cafe statut', { cafe: 'l-eclair-noir', statut: 'closed' })).avertissements).toContain('Ce café n’est pas affiché : ce statut mettrait sa page en ligne, comme fermé.');
+    await seedUser(db, 'm');
+    await expect(createClaim(db, 'm', 'lg-l-eclair-noir', { role: 'Gérant', proEmail: 'a@b.be', proofType: 'phone_callback', proofRef: '+3241234567' })).rejects.toThrow(/introuvable/);
   });
   it('refuse une position, un quartier ou un contact douteux', async () => {
     await no('cafe creer', { ...NEW, lat: NEW.lon, lon: NEW.lat }, /hors de Liège/);
@@ -84,6 +102,7 @@ describe('offres', () => {
     const seen = await offres(db, { cafe: 'cafe-1' });
     expect(seen).toMatchObject({ offres: 1, liste: [{ bons: 2, bonsAUtiliser: 1 }] });
     expect(JSON.stringify(seen)).not.toMatch(/"g"|AAAA/);
+    expect(await offres(db, { cafe: 'cafe-1' }, new Date('2100-01-01'))).toMatchObject({ liste: [{ bons: 2, bonsAUtiliser: 0 }] });
     const out = await sim('offre statut', { offre: id, statut: 'archived' });
     expect(out.effets[0]).toContain('encore à utiliser : 1');
     expect(out.avertissements[0]).toContain('gérant');

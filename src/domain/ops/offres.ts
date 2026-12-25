@@ -24,13 +24,15 @@ async function idFor(cafeId: string, parts: unknown[]) {
   const hash = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(JSON.stringify(parts)));
   return `${cafeId}-${[...new Uint8Array(hash)].slice(0, 8).map((b) => b.toString(16).padStart(2, '0')).join('')}`;
 }
-/** Bons échangés et bons encore à utiliser : des nombres, jamais un membre. */
-const count = (used: boolean) => sql<number>`(SELECT COUNT(*) FROM redemptions r WHERE r.offer_id = ${offers.id}${used ? sql.empty() : sql` AND r.used_at IS NULL`})`;
+/** Des nombres, jamais un membre. Un bon expire avec son offre. */
+const bons = sql<number>`(SELECT COUNT(*) FROM redemptions r WHERE r.offer_id = ${offers.id})`;
+const open = (now: Date) => sql<number | null>`CASE WHEN ${offers.counterCode} IS NOT NULL THEN NULL WHEN ${offers.endsAt} <= ${+now} THEN 0 ELSE (SELECT COUNT(*) FROM redemptions r WHERE r.offer_id = ${offers.id} AND r.used_at IS NULL) END`;
 
-export async function offres(db: Db, args: Args) {
+/** `bonsAUtiliser` vaut null avec un code fixe au comptoir : leur usage n'est pas suivi. */
+export async function offres(db: Db, args: Args, now = new Date()) {
   const cafe = args.cafe ? await resolveCafe(db, args.cafe) : null;
   const rows = await db.select({
-    id: offers.id, cafe: cafes.slug, titre: offers.title, description: offers.description, prix: offers.cost, stock: offers.stock, debut: offers.startsAt, fin: offers.endsAt, statut: offers.status, bons: count(true), bonsAUtiliser: count(false),
+    id: offers.id, cafe: cafes.slug, titre: offers.title, description: offers.description, prix: offers.cost, stock: offers.stock, debut: offers.startsAt, fin: offers.endsAt, statut: offers.status, bons, bonsAUtiliser: open(now),
   }).from(offers).innerJoin(cafes, eq(cafes.id, offers.cafeId)).where(and(cafe ? eq(offers.cafeId, cafe.id) : undefined, args.statut ? eq(offers.status, status(args.statut)) : undefined)).orderBy(cafes.slug, offers.id);
   return { offres: rows.length, liste: rows };
 }
@@ -43,7 +45,7 @@ const creer: Operation = {
     const cost = whole(args.prix, 'prix', 1), stock = whole(args.stock, 'stock', 0), starts = midnight(args.debut, 'debut'), ends = midnight(args.fin, 'fin', 1), state = status(args.statut ?? 'active'), c = await context(db, cafe);
     if (ends !== null && ends <= Math.max(starts ?? 0, +now)) throw new OpsError('--fin doit suivre le début et ne pas être passée.');
     const id = await idFor(cafe.id, [title, description, cost, stock, starts, ends]);
-    if (await db.select({ id: offers.id }).from(offers).where(eq(offers.id, id)).get()) throw new OpsError(`Cette offre existe déjà : ${id}. Pour la rouvrir : « offre statut ».`);
+    if (await db.select({ id: offers.id }).from(offers).where(eq(offers.id, id)).get()) throw new OpsError(`Cette offre existe déjà : ${id}. Arrêtée : rouvre-la avec « offre statut ». Épuisée : change le titre ou le stock, même d’un seul.`);
     return {
       action: 'offer.create', entity: 'cafe', entityId: cafe.id, title: `${cafe.name} : nouvelle offre « ${title} »`, payload: { offre: id },
       patches: [{ table: 'offers', key: { id }, before: null, after: { cafe_id: cafe.id, title, description, cost, stock, starts_at: starts, ends_at: ends, status: state } }],
@@ -71,11 +73,11 @@ const corriger: Operation = {
 };
 const statut: Operation = {
   name: 'offre statut', usage: `offre statut --offre <id> --statut ${OFFER_STATUS.join('|')}   (archived : arrêtée)`, options: ['offre', 'statut'], sensitive: true,
-  async plan(db, args) {
-    const { o, cafe, base } = await find(db, args.offre), to = status(need(args.statut, 'statut')), left = (await offres(db, { cafe: cafe.id })).liste.find((x) => x.id === o.id)!.bonsAUtiliser;
+  async plan(db, args, now) {
+    const { o, cafe, base } = await find(db, args.offre), to = status(need(args.statut, 'statut')), left = (await offres(db, { cafe: cafe.id }, now)).liste.find((x) => x.id === o.id)!.bonsAUtiliser;
     return {
       ...base, action: 'offer.set_status', title: `${cafe.name} : offre « ${o.title} », ${o.status} → ${to}`, patches: [{ table: 'offers', key: { id: o.id }, before: { status: o.status }, after: { status: to } }],
-      effects: [`Bons déjà échangés et encore à utiliser : ${left}. Ils restent valables.`],
+      effects: [left === null ? 'Code fixe au comptoir : l’usage des bons n’est pas suivi. Ceux déjà échangés restent valables.' : `Bons déjà échangés et encore à utiliser : ${left}. Ils restent valables${o.endsAt ? ' jusqu’à la fin de l’offre' : ''}.`],
     };
   },
 };
