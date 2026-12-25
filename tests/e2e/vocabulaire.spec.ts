@@ -3,7 +3,7 @@ import { test, expect } from '@playwright/test';
 // Un seul vocabulaire (CLAUDE.md, Règles) : passeport, tampon, visite notée, sticker. Les anciens mots ne reviennent pas dans un texte rendu.
 const OLD = /\bcarnets?\b|\btimbres?\b|\bbadges?\b|consign/i;
 const L = '/fr/belgique/liege/';
-const PAGES = ['/fr/', L, '/fr/explore/', '/fr/carte/', '/fr/boutique/', '/fr/classement/', '/fr/connexion/', '/fr/passport/', '/fr/methode/',
+const PAGES = ['/fr/', L, '/fr/explore/', '/fr/carte/', '/fr/boutique/', '/fr/classement/', '/fr/connexion/', '/fr/passport/', '/fr/methode/', '/fr/methode/horaires/',
   '/fr/conditions/', '/fr/confidentialite/', '/fr/mentions-legales/', `${L}get-your-mug-carmes/`, `${L}cafes/specialite/`, `${L}quartier/centre-carre/`];
 
 for (const path of PAGES) {

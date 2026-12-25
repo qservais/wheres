@@ -5,7 +5,7 @@ import { isPublishedLang } from '../../lib/i18n';
 const { lang } = Astro.params;
 if (!isPublishedLang(lang)) return new Response(null, { status: 404 });
 ---
-<Legal lang={lang} title="Notre méthode" description="Comment Where's Coffee? choisit les cafés, vérifie les informations et cite ses sources." updated="20 décembre 2026">
+<Legal lang={lang} title="Notre méthode" description="Comment Where's Coffee? choisit les cafés, vérifie les informations et cite ses sources." updated="25 décembre 2026">
   <h2>Ce que nous sélectionnons</h2>
   <p>Des coffee shops et cafés de spécialité, ouverts au public, où le café est au centre de la proposition. Chaque ville commence par un recensement large, puis une sélection relue avant publication.</p>
 
@@ -19,6 +19,7 @@ if (!isPublishedLang(lang)) return new Response(null, { status: 404 });
 
   <h2>Ce que nous affichons</h2>
   <p>Chaque fiche indique la date de sa dernière vérification. Une information que nous n'avons pas pu vérifier s'affiche « Non renseigné » : nous n'inventons ni horaire, ni prix, ni note. Les photos sont créditées à leurs auteurs.</p>
+  <p>Pour les horaires, le détail est ici : <a href={`/${lang}/methode/horaires/`}>Comment vérifions-nous les horaires ?</a></p>
 
   <h2>Nos textes</h2>
   <p>Ils décrivent ce que propose chaque lieu, d'après les sources citées. Ils ne prétendent pas à une dégustation que nous n'aurions pas faite. Aucun établissement ne paie pour figurer dans le guide.</p>

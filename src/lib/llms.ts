@@ -39,6 +39,7 @@ function about(u: (p: string) => string) {
     '## À propos',
     '',
     `- [Notre méthode](${u('/fr/methode/')}): ce que nous sélectionnons, nos sources, comment nous vérifions et corrigeons.`,
+    `- [Comment vérifions-nous les horaires ?](${u('/fr/methode/horaires/')}): horaires habituels, jours particuliers annoncés par le café, jours fériés, mention « à confirmer », signaler une erreur.`,
     `- [Mentions légales](${u('/fr/mentions-legales/')})`,
     `- [Graphe des liens internes](${u('/maillage.json')}): pays, villes, pages thématiques, quartiers, cafés, voisins (JSON).`,
     `- [Version complète pour les modèles de langue](${u('/llms-full.txt')})`,

@@ -240,6 +240,7 @@ const plural = (n: number, w: string) => `${n} ${w}${n > 1 ? 's' : ''}`;
       <SectionLabel id="method-title" text="Comment on a choisi" />
       {paras(city.methodFr).map((p) => <p>{frTypo(p)}</p>)}
       <a class="more" href={`/${lang}/methode/`}>Notre méthode<Icon name="chevron-right" size={16} /></a>
+      <a class="more" href={`/${lang}/methode/horaires/`}>Comment vérifions-nous les horaires ?<Icon name="chevron-right" size={16} /></a>
     </section>
   )}
 </Base>

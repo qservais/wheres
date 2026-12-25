@@ -14,6 +14,7 @@ const PAGES = [
   ['fiche café scannée', '/fr/belgique/liege/8grams-store/?scan=1'],
   ['classement', '/fr/classement/'],
   ['boutique', '/fr/boutique/'],
+  ['méthode des horaires', '/fr/methode/horaires/'],
 ] as const;
 const WEB_UA = devices['iPhone 13'].userAgent;
 const APP_SUFFIX = ' WheresCoffeeApp/1.0';
