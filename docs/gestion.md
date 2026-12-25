@@ -28,6 +28,12 @@ npx tsx scripts/wc.ts confirmer <code> cafe statut --cafe <slug> --statut temp_c
 |---|---|---|
 | `cafe champ` | `--cafe`, `--champ` (site, instagram, facebook, telephone, texte), `--valeur` | non |
 | `cafe statut` | `--cafe`, `--statut` (draft, to_verify, published, temp_closed, closed) | oui |
+| `photo ajouter` | `--cafe`, `--fichier`, `--credit`, `--droits` (quentin, cafe, publiee), `--source`, `--description`, `--couverture oui` | non |
+| `photo ordre` | `--cafe`, `--photos` (toutes, la couverture d'abord) | non |
+| `photo cadrer` | `--photo`, `--x`, `--y` (0 à 1, le point à garder dans le cadre) | non |
+| `photo credit` | `--photo`, `--credit`, `--source`, `--droits`, `--description` | non |
+| `photo masquer`, `photo retablir` | `--photo` | non |
+| `photo effacer` | `--photo` | oui, irréversible |
 | `annuler` | `--id` (donné par `historique`) | comme l'opération annulée |
 | `historique` | `--cafe`, `--limite` (1 à 90, 20 par défaut) | lecture |
 
@@ -39,10 +45,19 @@ Les autres gestes passent encore par `scripts/ops/`, en attendant leur lot : ils
 npx tsx scripts/wc.ts confirmer <code> set-quartier --cafes <slug> --quartier "<nom>" --env prod
 ```
 
-- **À confirmer** : `confirm-place`, `contributions` (toute décision), `create-offer`, `decide-claim`, `decide-edit`, `decide-report`, `exclude-member`, `media-variants --delete` (toutes les variantes d'un coup), `remove-media`, `scc-backfill`, `set-cafe-group`, `set-institution`, `set-quartier`, `set-role`, `suppress-popular`, `update-offer`.
+- **À confirmer** : `confirm-place`, `contributions` (toute décision), `create-offer`, `decide-claim`, `decide-edit`, `decide-report`, `exclude-member`, `media-variants --delete` (toutes les variantes d'un coup), `scc-backfill`, `set-cafe-group`, `set-institution`, `set-quartier`, `set-role`, `suppress-popular`, `update-offer`.
 - **Simulation seule** : `set-status` et `publish-cafe`, raccourcis de `cafe statut`.
 - **Sans confirmation** : `media-variants` sans `--delete` (copies des photos, refaites à volonté) et `match-place` (cherche, ne compte que ses appels).
-- **Hors du socle** : `qr-cafe` lit seulement. `db:migrate:prod` et `deploy` exigent aussi un dossier identique à `main`, et gardent leur propre accord. Aucune commande n'ajoute encore une photo : cela passe par `wrangler`, sans ligne d'historique, jusqu'au lot 1.
+- **Hors du socle** : `qr-cafe` lit seulement. `db:migrate:prod` et `deploy` exigent aussi un dossier identique à `main`, et gardent leur propre accord.
+
+## Les photos
+
+- `--fichier` accepte JPEG, PNG, WebP et HEIC (iPhone). La position GPS est effacée. L'original est gardé dans le stockage, jamais servi ; le site reçoit une version WebP et ses tailles. `--empreinte` se calcule toute seule.
+- Le même fichier ajouté deux fois au même café ne crée pas de doublon. Une coupure se rattrape en relançant la commande, qui renvoie aussi un fichier manquant.
+- Droits inconnus : pas de publication. `--source` est requis, sauf pour une photo de Quentin.
+- `photo masquer` se défait, `photo effacer` jamais : tous les fichiers partent. Après une coupure, relancer `photo effacer` finit le ménage.
+- `annuler` un ajout retire la photo mais laisse ses fichiers, jamais servis, pour pouvoir la remettre. Pour tout supprimer : `photo effacer`, sans annuler l'ajout avant.
+- La photo d'un membre garde son crédit et ne revient que par sa proposition.
 
 ## Mise en ligne d'une migration
 

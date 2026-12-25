@@ -5,12 +5,12 @@ import { cafeMedia, cafes, CAFE_STATUS, cities, collectionItems, collections, co
 import { findDuplicates, OpsError, resolveCafe } from '../cafe-ops';
 import { LISTED_STATUS } from '../cafes';
 import { isClaimed } from '../claims';
-import { annuler, type Operation, type Patch, type Plan } from './engine';
+import { type Operation, type Patch, type Plan } from './engine';
 
-const need = (v: string | undefined, name: string) => { if (!v?.trim()) throw new OpsError(`--${name} est requis`); return v.trim(); };
+export const need = (v: string | undefined, name: string) => { if (!v?.trim()) throw new OpsError(`--${name} est requis`); return v.trim(); };
 
 /** Page de la fiche, et, si elle est tenue par son gérant, ce qu'il a écrit : l'opération devient sensible. */
-async function context(db: Db, cafe: typeof cafes.$inferSelect): Promise<Pick<Plan, 'sensitive' | 'pages' | 'held'> & { warnings: string[] }> {
+export async function context(db: Db, cafe: typeof cafes.$inferSelect): Promise<Pick<Plan, 'sensitive' | 'pages' | 'held'> & { warnings: string[] }> {
   const [place, claimed] = await Promise.all([
     db.select({ city: cities.slug, country: countries.slug }).from(cities).innerJoin(countries, eq(countries.id, cities.countryId)).where(eq(cities.id, cafe.cityId)).get(),
     isClaimed(db, cafe.id),
@@ -85,5 +85,3 @@ export const cafeStatut: Operation = {
     };
   },
 };
-
-export const OPERATIONS: readonly Operation[] = [cafeChamp, cafeStatut, annuler];

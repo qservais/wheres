@@ -8,7 +8,7 @@ import { getDb } from '../../db/client';
 import { cafeMedia } from '../../db/schema';
 import { PHOTO_WIDTHS } from '../../domain/cafes';
 
-const VARIANT = new RegExp(`\\.(w(${PHOTO_WIDTHS.join('|')})\\.webp|og\\.jpg)$`);
+const VARIANT = new RegExp(`\\.(w(${PHOTO_WIDTHS.join('|')})\\.webp|(?:f\\d+-\\d+\\.)?og\\.jpg)$`);
 
 export const media = (ext: '.webp' | '.jpg'): APIRoute => async ({ params, request, locals }) => {
   const key = `${params.key ?? ''}${ext}`;

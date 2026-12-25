@@ -4,7 +4,7 @@
 import { and, desc, eq, gte, inArray, isNotNull, ne, sql, type SQL } from 'drizzle-orm';
 import { SQLiteAsyncDialect } from 'drizzle-orm/sqlite-core';
 import type { Db } from '../../db/client';
-import { auditLog, contributions } from '../../db/schema';
+import { auditLog, cafeMedia, contributions } from '../../db/schema';
 import { OPS_ACTOR } from '../audit';
 import { OpsError, resolveCafe } from '../cafe-ops';
 import { heldStill, isClaimed } from '../claims';
@@ -150,6 +150,13 @@ export async function changedSince(db: Db, entity: string, entityId: string, sin
 }
 export const cell = (table: string, key: Row, col: string) => [`${table} ${stable(key)}`, col] as const;
 
+/** Une photo masquée peut-elle revenir ? Non si ses fichiers sont effacés, ni si la proposition du membre n'est plus validée : elle se reprend alors depuis la proposition. */
+export async function canReturn(db: Db, mediaId: string) {
+  const m = await db.select({ erased: cafeMedia.erased, platform: cafeMedia.platform, state: contributions.status }).from(cafeMedia).leftJoin(contributions, eq(contributions.mediaId, cafeMedia.id)).where(eq(cafeMedia.id, mediaId)).get();
+  if (m?.erased) throw new OpsError('Cette photo est effacée pour de bon : elle ne peut plus revenir.');
+  if (m?.platform === 'membre' && m.state !== 'accepted') throw new OpsError('Photo d’un membre dont la proposition n’est plus validée : elle ne revient que par sa proposition.');
+}
+
 /** Annule une seule opération. Refuse si la fiche a changé depuis : un changement plus récent n'est jamais écrasé. */
 export const annuler: Operation = {
   name: 'annuler', usage: 'annuler --id <historique>', options: ['id'], sensitive: false,
@@ -167,6 +174,7 @@ export const annuler: Operation = {
       const now = found && !cols.length ? {} : found;
       if (stable(now) !== stable(p.before)) throw new OpsError(`La fiche a changé depuis cette opération.\nAprès l’opération : ${stable(p.before)}\nMaintenant : ${stable(now)}\nAnnuler écraserait ce changement : corrige plutôt la valeur voulue.`);
     }
+    for (const p of patches) if (p.table === 'cafe_media' && (p.after?.status === 'active' || p.after?.erased === 0)) await canReturn(db, String(p.key.id));
     const touched = cells(became), later = h.entityId ? await changedSince(db, h.entity, h.entityId, h.createdAt, touched, h.id) : undefined;
     if (later) throw new OpsError(`Une opération plus récente a touché la même donnée (${later.action}, ${later.id}). Annule d’abord celle-là, ou corrige la valeur voulue.`);
     if (h.entity === 'cafe' && touched.some(([row, col]) => row.startsWith('cafes ') && col === 'status') && await db.$count(contributions, and(eq(contributions.cafeId, h.entityId!), eq(contributions.kind, 'closure'), inArray(contributions.status, ['accepted', 'cancelled']), gte(contributions.decidedAt, h.createdAt)))) throw new OpsError('Une proposition de membre a changé ce statut depuis. Choisis le statut voulu plutôt que d’annuler.');

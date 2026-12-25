@@ -1,7 +1,7 @@
 ---
 // Grille de stickers : chaque café en pastille ronde découpée (photo ou initiale), un peu de travers.
 import StatusChip from '../StatusChip.astro';
-import { frTypo, photoUrl, type CafeSummary } from '../../domain/cafes';
+import { focus, frTypo, photoUrl, type CafeSummary } from '../../domain/cafes';
 import { STATUS_LABEL, type CafeStatus } from '../../lib/cafe-status';
 import { bandStyle, type RubriqueColor } from '../../lib/rubriques';
 
@@ -16,7 +16,7 @@ const tilts = [-4, 3, -2, 5];
       <li style={`--tilt: ${tilts[i % tilts.length]}deg`}>
         <a href={`${base}${c.slug}/`}>
           <span class="disc" aria-hidden="true">
-            {c.photo ? <img src={photoUrl(c.photo, 320)} alt="" loading="lazy" decoding="async" width="240" height="240" /> : <span class="ini">{c.name.charAt(0)}</span>}
+            {c.photo ? <img src={photoUrl(c.photo, 320)} style={focus(c.photo)} alt="" loading="lazy" decoding="async" width="240" height="240" /> : <span class="ini">{c.name.charAt(0)}</span>}
           </span>
           <span class="name">{frTypo(c.name)}</span>
           {s && <StatusChip status={s} label={STATUS_LABEL[s]} />}

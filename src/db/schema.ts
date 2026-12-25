@@ -136,6 +136,13 @@ export const cafeMedia = sqliteTable('cafe_media', {
   altFr: text('alt_fr'),
   status: text('status', { enum: MEDIA_STATUS }).notNull().default('active'),
   position: integer('position').notNull().default(0),
+  /** Point à garder dans le cadre, de 0 à 1 depuis le coin en haut à gauche. Vide : le centre. */
+  focalX: real('focal_x'),
+  focalY: real('focal_y'),
+  /** Origine des droits, donnée par Quentin. Vide sur les photos d'avant le lot 1. */
+  rights: text('rights'),
+  /** Fichiers effacés pour de bon : la photo ne peut plus revenir. */
+  erased: bool('erased').notNull().default(false),
 }, (t) => [
   index('cafe_media_cafe').on(t.cafeId, t.status, t.position),
   check('cafe_media_status', inList('status', MEDIA_STATUS)),

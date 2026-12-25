@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { OPERATIONS } from '../../src/domain/ops/cafes';
+import { OPERATIONS } from '../../src/domain/ops/operations';
 import doc from '../../docs/gestion.md?raw';
 import ops from '../../scripts/ops/ops.ts?raw';
 
