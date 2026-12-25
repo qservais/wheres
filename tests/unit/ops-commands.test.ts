@@ -22,8 +22,9 @@ describe('commandes de production', () => {
   });
   it('aucune connexion directe à la production hors du socle', () => {
     expect(having(/getPlatformProxy/)).toEqual(['e2e-prepare.ts', 'ops/_cli.ts']);
-    expect(having(/\bconnect\(/).filter((f) => f !== 'ops/_cli.ts')).toEqual(['ops/qr-cafe.ts']);
+    expect(having(/\bconnect\(/).filter((f) => f !== 'ops/_cli.ts')).toEqual(['ops/copie-locale.ts', 'ops/qr-cafe.ts']);
     expect(code['ops/qr-cafe.ts']).toContain('{ lecture: true }');
+    expect(code['ops/copie-locale.ts']).toContain("connect('prod', { lecture: true })");
     expect(having(/--remote|remoteBindings/)).toEqual(['ops/_cli.ts']);
     for (const s of [pkg.scripts['db:migrate:prod'], pkg.scripts.deploy]) expect(s).toMatch(/^npx tsx scripts\/ops\/_released\.ts && /);
   });

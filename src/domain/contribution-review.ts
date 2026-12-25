@@ -22,6 +22,7 @@ function toggle(db: Db, cafeId: string, attribute: keyof typeof ATTRIBUTES, on: 
 }
 /** Source affichée quand la vérification n'a pas d'adresse web. */
 const METHOD_URL = 'https://wheres.coffee/fr/methode/';
+const webSource = (s: string) => (URL.canParse(s) && s.startsWith('http') ? s : METHOD_URL);
 const DAYS = ['lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi', 'dimanche'];
 const isOpen = (s: ContributionStatus) => (OPEN_STATUS as readonly string[]).includes(s);
 
@@ -217,7 +218,7 @@ export async function acceptContribution(db: Db, bucket: R2Bucket, id: string, o
   if (await readProbe(db, asked, c.cafeId) !== c.before) throw new OpsError('La fiche a changé depuis l’envoi. Lance « review » pour repartir de la valeur actuelle, puis décide.', 'La fiche a changé depuis l’envoi. Repars de la valeur actuelle, puis décide.');
 
   const writes: Write[] = [];
-  const url = URL.canParse(source) && source.startsWith('http') ? source : METHOD_URL;
+  const url = webSource(source);
   const sourced = (field: string) => db.insert(fieldSources).values({ cafeId: cafe.id, field, sourceUrl: url, sourceType: 'vérifié par la rédaction', verifiedAt: now })
     .onConflictDoUpdate({ target: [fieldSources.cafeId, fieldSources.field, fieldSources.sourceUrl], set: { verifiedAt: now, sourceType: 'vérifié par la rédaction' } });
   let photo: { key: string; body: ArrayBuffer; id: string } | null = null, back: string | null = null;
@@ -361,7 +362,7 @@ export async function undoContribution(db: Db, bucket: R2Bucket, id: string, o: 
   const same = others.find((o) => relation(c, o));
   if (same) throw new OpsError(`Une proposition validée plus tard porte sur la même donnée (${same.id}). Annule d’abord celle-là, ou corrige la fiche.`, 'Une proposition validée plus tard porte sur la même donnée. Annule d’abord celle-là.');
   const columns = p.kind === 'closure' ? ['status'] : p.kind === 'address' ? ['address', 'postal_code', 'lat', 'lon'] : p.kind === 'attribute' ? [ATTRIBUTES[p.attribute].column] : [];
-  if (columns.length && await changedSince(db, 'cafe', cafeId, c.decidedAt!, columns.map((x) => cell('cafes', { id: cafeId }, x)))) throw new OpsError('Une opération plus récente a touché la même donnée. Corrige la fiche plutôt que d’annuler.');
+  if (columns.length && await changedSince(db, 'cafe', cafeId, c.decidedAt!, [...columns.map((x) => cell('cafes', { id: cafeId }, x)), ...(p.kind === 'attribute' ? [cell('field_sources', { cafe_id: cafeId, field: ATTRIBUTES[p.attribute].value, source_url: webSource(c.source ?? '') }, '*')] : [])])) throw new OpsError('Une opération plus récente a touché la même donnée. Corrige la fiche plutôt que d’annuler.');
   if (c.before !== null && c.after !== null && c.before !== c.after) switch (p.kind) {
     case 'hours':
       writes.push(db.delete(openingHours).where(and(eq(openingHours.cafeId, cafeId), inArray(openingHours.weekday, Object.keys(p.days).map(Number)))));

@@ -26,8 +26,19 @@ npx tsx scripts/wc.ts confirmer <code> cafe statut --cafe <slug> --statut temp_c
 
 | Commande | Options | Sensible |
 |---|---|---|
+| `cafe chercher` | `--q` (nom, rue ou quartier) | lecture |
+| `cafe voir` | `--cafe` : la fiche entière, l'âge des horaires et ce qui manque | lecture |
 | `cafe champ` | `--cafe`, `--champ` (site, instagram, facebook, telephone, texte), `--valeur` | non |
 | `cafe statut` | `--cafe`, `--statut` (draft, to_verify, published, temp_closed, closed) | oui |
+| `cafe horaires` | `--cafe`, `--jours`, `--source` | non |
+| `cafe date` | `--cafe`, `--date`, puis `--ferme oui`, `--heures` ou `--retirer oui`, `--source` | non |
+| `cafe pastille` | `--cafe`, `--pastille`, `--valeur` (oui, non), `--source` | non |
+| `cafe quartier` | `--cafe`, `--quartier`, `--nouveau oui` | nouveau quartier, ou page de quartier qui disparaît |
+| `cafe demenager` | `--cafe`, `--adresse`, `--cp`, `--lat`, `--lon`, `--source`, `--quartier` | oui |
+| `cafe enseigne` | `--cafe`, `--enseigne`, `--nom`, ou `--retirer oui` | oui |
+| `cafe institution` | `--cafe`, `--valeur`, `--raison` (interne, jamais affichée) | oui |
+| `cafe chouchou` | `--cafe`, `--valeur` (non retire le badge calculé), `--raison` | oui |
+| `cafe google` | `--cafe`, `--place` (trouvé par `match-place`) | oui |
 | `photo ajouter` | `--cafe`, `--fichier`, `--credit`, `--droits` (quentin, cafe, publiee), `--source`, `--description`, `--couverture oui` | non |
 | `photo ordre` | `--cafe`, `--photos` (toutes, la couverture d'abord) | non |
 | `photo cadrer` | `--photo`, `--x`, `--y` (0 à 1, le point à garder dans le cadre) | non |
@@ -42,13 +53,22 @@ Une fiche tenue par son gérant rend toute modification sensible. Le gérant doi
 Les autres gestes passent encore par `scripts/ops/`, en attendant leur lot : ils écrivent leur ligne d'historique juste après la modification, pas dans la même transaction, et ne s'annulent pas ici. Lancés seuls, ils montrent les valeurs actuelles qui seraient remplacées, gérant compris, et n'écrivent rien. Leur code n'est pas encore à usage unique : il tombe quand ces valeurs changent. Ils s'exécutent par la même porte :
 
 ```bash
-npx tsx scripts/wc.ts confirmer <code> set-quartier --cafes <slug> --quartier "<nom>" --env prod
+npx tsx scripts/wc.ts confirmer <code> update-offer --id <offre> --status archived --env prod
 ```
 
-- **À confirmer** : `confirm-place`, `contributions` (toute décision), `create-offer`, `decide-claim`, `decide-edit`, `decide-report`, `exclude-member`, `media-variants --delete` (toutes les variantes d'un coup), `scc-backfill`, `set-cafe-group`, `set-institution`, `set-quartier`, `set-role`, `suppress-popular`, `update-offer`.
+- **À confirmer** : `contributions` (toute décision), `create-offer`, `decide-claim`, `decide-edit`, `decide-report`, `exclude-member`, `media-variants --delete` (toutes les variantes d'un coup), `scc-backfill`, `set-role`, `update-offer`.
 - **Simulation seule** : `set-status` et `publish-cafe`, raccourcis de `cafe statut`.
 - **Sans confirmation** : `media-variants` sans `--delete` (copies des photos, refaites à volonté) et `match-place` (cherche, ne compte que ses appels).
 - **Hors du socle** : `qr-cafe` lit seulement. `db:migrate:prod` et `deploy` exigent aussi un dossier identique à `main`, et gardent leur propre accord.
+
+## Les fiches
+
+- `--jours` : `"lun-ven 08:00-18:00; sam 09:00-12:00,13:30-17:00; dim fermé"`. Un jour non cité ne change pas. Deux créneaux par jour au plus ; le dernier peut passer minuit.
+- `--source` : l'adresse web vérifiée. Sans adresse web (appel, visite), quelques mots suffisent : la fiche renvoie alors vers la méthode.
+- Une date passée est refusée. La note d'un gérant reste sur la fiche et n'entre jamais dans l'historique ; lui seul retire une date qu'il a posée.
+- Un déménagement garde la page, le QR code, les visites et les avis. La simulation donne un lien vers la carte : vérifier la position avant l'accord.
+- Une opération vise un seul café. Au-delà de cinq fiches pour une même demande, montrer la liste à Quentin et attendre son oui.
+- `npx tsx scripts/ops/copie-locale.ts` recopie le guide de production dans la base locale, pour essayer sur les vraies fiches : aucun membre, gérant ni offre, et sans les fichiers des photos.
 
 ## Les photos
 

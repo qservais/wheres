@@ -5,9 +5,13 @@ import { cafeMedia, cafes, CAFE_STATUS, cities, collectionItems, collections, co
 import { findDuplicates, OpsError, resolveCafe } from '../cafe-ops';
 import { LISTED_STATUS } from '../cafes';
 import { isClaimed } from '../claims';
+import { todayInBrussels } from '../secret-stickers';
 import { type Operation, type Patch, type Plan } from './engine';
 
 export const need = (v: string | undefined, name: string) => { if (!v?.trim()) throw new OpsError(`--${name} est requis`); return v.trim(); };
+
+/** Le jour en Belgique : la simulation et l'exécution d'un même jour écrivent la même ligne. */
+export const today = (now: Date) => Date.parse(todayInBrussels(now));
 
 /** Page de la fiche, et, si elle est tenue par son gérant, ce qu'il a écrit : l'opération devient sensible. */
 export async function context(db: Db, cafe: typeof cafes.$inferSelect): Promise<Pick<Plan, 'sensitive' | 'pages' | 'held'> & { warnings: string[] }> {

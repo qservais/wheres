@@ -12,7 +12,7 @@ import { getDb } from '../src/db/client';
 import { cafeMedia, cafes, session, stickerPurchases, user, visits, woffeeLedger } from '../src/db/schema';
 import { ogKey, PHOTO_WIDTHS, variantKey } from '../src/domain/cafes';
 import { evaluateSecrets, markSecretsSeen } from '../src/domain/secret-stickers';
-import { createOffer, publishCafe, setCafeGroup, setCafeStatus } from './ops/ops';
+import { appliquer, createOffer, publishCafe, setCafeStatus } from './ops/ops';
 
 if (existsSync('.dev.vars')) throw new Error('.dev.vars existe déjà : lancer ce script dans une copie neuve du dépôt.');
 const secret = randomBytes(32).toString('hex');
@@ -29,9 +29,9 @@ const now = new Date(), day = (n: number) => new Date(+now - n * 86_400_000).toI
 // Décisions prises en base depuis l'import, rejouées par les commandes d'exploitation : le guide de test ressemble au guide en ligne.
 for (const c of ['slow-now', 'le-peristyle', 'mapa']) await publishCafe(db, c);
 for (const c of ['le-mog-coffee', 'eggs-belle-ile', 'mockamore', 'balio-cafe-hors-chateau', 'bash-o-matcha-studio', 'brunch-de-ginette']) await setCafeStatus(db, c, 'closed');
-await setCafeGroup(db, ['constantin-cafe-mineurs', 'constantin-cafe-cathedrale'], { slug: 'constantin-cafe', name: 'Constantin Café' });
-await setCafeGroup(db, ['get-your-mug-carmes', 'get-your-mug-guillemins'], { slug: 'get-your-mug', name: 'Get Your Mug' });
-await setCafeGroup(db, ['les-cafes-meers', 'les-cafes-meers-adalbert'], { slug: 'les-cafes-meers', name: 'Les cafés Meers' });
+for (const cafe of ['constantin-cafe-mineurs', 'constantin-cafe-cathedrale']) await appliquer(db, 'cafe enseigne', { cafe, enseigne: 'constantin-cafe', nom: 'Constantin Café' });
+for (const cafe of ['get-your-mug-carmes', 'get-your-mug-guillemins']) await appliquer(db, 'cafe enseigne', { cafe, enseigne: 'get-your-mug', nom: 'Get Your Mug' });
+for (const cafe of ['les-cafes-meers', 'les-cafes-meers-adalbert']) await appliquer(db, 'cafe enseigne', { cafe, enseigne: 'les-cafes-meers', nom: 'Les cafés Meers' });
 
 await createOffer(db, { cafe: 'the-coffee-liege-yosh-club', title: '-5 % sur ta commande', description: 'Offre de test.', cost: '120', stock: '30' });
 
