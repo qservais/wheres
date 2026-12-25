@@ -3,7 +3,7 @@ import { env } from 'cloudflare:workers';
 import Base from '../../layouts/Base.astro';
 import { getDb } from '../../db/client';
 import { activeOffers, myRedemptions, myStickers, shopStickers, stickerOfBon } from '../../domain/shop';
-import { activeBonsOf, bonState } from '../../lib/offers';
+import { bonState } from '../../lib/offers';
 import { partnerStickerOf, stickerSrc } from '../../lib/stickers';
 import { balance, WOFFEE_RULES } from '../../domain/woffees';
 import { STREAK_TIERS } from '../../domain/streak';
@@ -75,7 +75,7 @@ const rules = [
       <section class="wrap block" aria-labelledby="offres">
         <SectionLabel id="offres" text="Offres" />
         <ul class="offers" role="list">
-          {offers.map((o) => <li><OfferCard lang={lang} offer={o} solde={solde} owned={ownedIds.has(partnerStickerOf(o.cafeId)?.id ?? '')} bons={activeBonsOf(mine, o.id)} login={login} next={self} /></li>)}
+          {offers.map((o) => <li><OfferCard lang={lang} offer={o} solde={solde} owned={ownedIds.has(partnerStickerOf(o.cafeId)?.id ?? '')} mine={mine} login={login} next={self} /></li>)}
         </ul>
       </section>
     ) : (

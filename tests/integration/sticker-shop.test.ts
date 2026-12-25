@@ -11,6 +11,7 @@ import { appliquer, createOffer } from '../../scripts/ops/ops';
 import { activeOffers, buySticker, myRedemptions, myStickers, redeem, shopStickers, ShopError, STICKER_PRICES, validateCode } from '../../src/domain/shop';
 import { balance, credit } from '../../src/domain/woffees';
 import { ulid } from '../../src/lib/id';
+import { bonDates } from '../../src/lib/offers';
 import { PARTNER_STICKERS, STICKERS } from '../../src/lib/stickers';
 import { POST as postRedeem } from '../../src/pages/api/shop/redeem';
 import { POST as postSticker } from '../../src/pages/api/shop/sticker';
@@ -132,7 +133,10 @@ describe('offre d’un café partenaire', () => {
     offerId = (await createOffer(db, { cafe: yosh.cafeId, titre: '-5 % sur ta commande', prix: '120', stock: '30' })).id;
   });
 
+  const ancienne = () => db.update(s.offers).set({ validityDays: null, cooldownDays: null, once: false }); // offre d'avant les règles
+
   it('premier échange : bon, débit, stock et sticker ensemble ; le second donne un bon sans second sticker', async () => {
+    await ancienne();
     await give('u1', 300);
     expect(await redeem(db, 'u1', offerId, NOW)).toMatchObject({ balance: 180, sticker: yosh.id });
     expect(await redeem(db, 'u1', offerId, new Date(+NOW + 1000))).toMatchObject({ balance: 60, sticker: null });
@@ -173,6 +177,7 @@ describe('offre d’un café partenaire', () => {
   });
 
   it('bon utilisé ou expiré : le sticker reste ; un bon expiré est refusé au café', async () => {
+    await ancienne();
     await give('u1', 300);
     await db.insert(s.businessManagers).values({ cafeId: yosh.cafeId, userId: 'u2', grantedAt: NOW });
     const a = await redeem(db, 'u1', offerId, NOW), b = await redeem(db, 'u1', offerId, NOW);
@@ -214,6 +219,92 @@ describe('offre d’un café partenaire', () => {
   it('ops : corriger le texte ne touche ni au prix ni au stock', async () => {
     await appliquer(db, 'offre corriger', { offre: offerId, description: 'Présente ton code au moment de payer.' });
     expect((await db.select().from(s.offers))[0]).toMatchObject({ title: '-5 % sur ta commande', description: 'Présente ton code au moment de payer.', cost: 120, stock: 30 });
+  });
+});
+
+describe('règles d’une nouvelle offre', () => {
+  const J = 864e5;
+  const make = (extra: Record<string, string> = {}, stock = '9') => createOffer(db, { cafe: 'k1', titre: 'Un cookie', description: 'Au choix.', prix: '10', stock, ...extra });
+  const etat = async (id: string) => ({ solde: await balance(db, 'u1'), stock: (await db.select().from(s.offers).where(eq(s.offers.id, id)))[0].stock, bons: (await myRedemptions(db, 'u1')).length });
+  const use = (code: string, at: Date) => db.update(s.redemptions).set({ usedAt: at }).where(eq(s.redemptions.code, code));
+  beforeEach(async () => { await db.delete(s.offers); await give('u1', 100); });
+
+  it('30 jours par défaut ; plusieurs demandes simultanées : un bon, un débit, un stock', async () => {
+    const o = await make();
+    expect(o).toMatchObject({ validityDays: 30, cooldownDays: 30, once: false });
+    const rs = await Promise.allSettled([1, 2, 3].map(() => redeem(db, 'u1', o.id, NOW)));
+    expect(rs.filter((r) => r.status === 'fulfilled')).toHaveLength(1);
+    expect(await etat(o.id)).toEqual({ solde: 90, stock: 8, bons: 1 });
+    await fails(redeem(db, 'u1', o.id, NOW), 409);
+    await give('u2', 10);
+    await redeem(db, 'u2', o.id, NOW); // la limite est par membre
+  });
+
+  it('rejeu de la même clé : le même bon, même quand la limite est atteinte', async () => {
+    const o = await make(), key = ulid(), a = await redeem(db, 'u1', o.id, NOW, key);
+    expect(await redeem(db, 'u1', o.id, NOW, key)).toMatchObject({ id: key, code: a.code, balance: 90 });
+    expect(await etat(o.id)).toEqual({ solde: 90, stock: 8, bons: 1 });
+  });
+
+  for (const jours of [7, 30]) it(`utilisé le premier jour : bloqué jusqu’à l’instant exact, ${jours} jours`, async () => {
+    const o = await make({ validite: String(jours), delai: String(jours) }), { againAt } = bonDates(o, NOW);
+    await use((await redeem(db, 'u1', o.id, NOW)).code, NOW);
+    await expect(redeem(db, 'u1', o.id, new Date(+againAt! - 1))).rejects.toMatchObject({ status: 409, message: expect.stringContaining('Disponible à nouveau le') });
+    expect(await etat(o.id)).toEqual({ solde: 90, stock: 8, bons: 1 });
+    await redeem(db, 'u1', o.id, againAt!);
+    expect(await etat(o.id)).toEqual({ solde: 80, stock: 7, bons: 2 });
+  });
+
+  it('un bon encore à utiliser bloque, même sans délai en cours ; un délai plus court que la validité est refusé à la création', async () => {
+    await expect(make({ delai: '7' })).rejects.toThrow(/plus court/);
+    const { id } = await make();
+    const [o] = await db.update(s.offers).set({ cooldownDays: 7 }).where(eq(s.offers.id, id)).returning(), { againAt, expiresAt } = bonDates(o, NOW);
+    await redeem(db, 'u1', o.id, NOW);
+    await expect(redeem(db, 'u1', o.id, againAt!)).rejects.toMatchObject({ message: 'Tu as déjà un bon à utiliser pour cette offre.' });
+    await redeem(db, 'u1', o.id, expiresAt!);
+  });
+
+  it('une seule fois à vie', async () => {
+    const o = await make({ delai: 'vie' });
+    expect(o).toMatchObject({ once: true, cooldownDays: null });
+    await use((await redeem(db, 'u1', o.id, NOW)).code, NOW);
+    await fails(redeem(db, 'u1', o.id, new Date(+NOW + 4000 * J)), 409);
+    expect(await etat(o.id)).toEqual({ solde: 90, stock: 8, bons: 1 });
+  });
+
+  it('fin de vente et échéance sont distinctes ; le gérant refuse un bon à l’instant de son échéance', async () => {
+    const o = await make({ fin: '2099-01-31' }), last = new Date(+o.endsAt! - 1);
+    await db.insert(s.businessManagers).values({ cafeId: 'k1', userId: 'u2', grantedAt: NOW });
+    const { code } = await redeem(db, 'u1', o.id, last), { expiresAt } = bonDates(o, last);
+    expect(+expiresAt!).toBeGreaterThan(+o.endsAt! + 29 * J);
+    await fails(redeem(db, 'u2', o.id, o.endsAt!), 404);
+    await fails(validateCode(db, 'u2', code, expiresAt!), 409);
+    await validateCode(db, 'u2', code, new Date(+expiresAt! - 1));
+  });
+
+  it('vente finie avant la fin du délai : aucune date promise', async () => {
+    const o = await make({ fin: '2099-01-31' }), last = new Date(+o.endsAt! - 2);
+    await use((await redeem(db, 'u1', o.id, last)).code, last);
+    await expect(redeem(db, 'u1', o.id, new Date(+last + 1))).rejects.toMatchObject({ status: 409, message: 'Tu as déjà pris cette offre.' });
+  });
+
+  it('modifier l’offre ne change ni le texte ni l’échéance d’un bon déjà pris', async () => {
+    const o = await make();
+    await redeem(db, 'u1', o.id, NOW);
+    const [avant] = await myRedemptions(db, 'u1');
+    expect(avant).toMatchObject({ title: 'Un cookie', description: 'Au choix.', endsAt: bonDates(o, NOW).expiresAt });
+    await db.update(s.offers).set({ title: 'Autre', description: null, endsAt: NOW, validityDays: 1, cooldownDays: 1 });
+    expect((await myRedemptions(db, 'u1'))[0]).toEqual(avant);
+  });
+
+  it('bon et offre d’avant : il suit son offre et se reprend sans limite', async () => {
+    const o = await make({ fin: '2099-01-31' });
+    await db.update(s.offers).set({ validityDays: null, cooldownDays: null });
+    await db.insert(s.redemptions).values({ id: 'vieux', offerId: o.id, userId: 'u1', code: 'AAAA-AAAA', createdAt: NOW });
+    expect((await myRedemptions(db, 'u1'))[0]).toMatchObject({ title: 'Un cookie', description: 'Au choix.', endsAt: o.endsAt, againAt: null });
+    await redeem(db, 'u1', o.id, NOW);
+    await redeem(db, 'u1', o.id, NOW);
+    expect((await myRedemptions(db, 'u1')).every((r) => +r.endsAt! === +o.endsAt!)).toBe(true);
   });
 });
 

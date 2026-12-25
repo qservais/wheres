@@ -9,7 +9,8 @@ import { eq } from 'drizzle-orm';
 import sharp from 'sharp';
 import { getPlatformProxy } from 'wrangler';
 import { getDb } from '../src/db/client';
-import { cafeMedia, cafes, redemptions, session, stickerPurchases, user, visits, woffeeLedger } from '../src/db/schema';
+import { cafeMedia, cafes, offers, redemptions, session, stickerPurchases, user, visits, woffeeLedger } from '../src/db/schema';
+import { bonDates } from '../src/lib/offers';
 import { ogKey, PHOTO_WIDTHS, variantKey } from '../src/domain/cafes';
 import { evaluateSecrets, markSecretsSeen } from '../src/domain/secret-stickers';
 import { appliquer, createOffer, publishCafe, setCafeStatus } from './ops/ops';
@@ -34,6 +35,8 @@ for (const cafe of ['get-your-mug-carmes', 'get-your-mug-guillemins']) await app
 for (const cafe of ['les-cafes-meers', 'les-cafes-meers-adalbert']) await appliquer(db, 'cafe enseigne', { cafe, enseigne: 'les-cafes-meers', nom: 'Les cafés Meers' });
 
 const offre = await createOffer(db, { cafe: 'the-coffee-liege-yosh-club', titre: '-5 % sur ta commande', description: 'Offre de test.', prix: '120', stock: '30' });
+await db.update(offers).set({ validityDays: null, cooldownDays: null }); // comme l'offre en ligne : créée avant les règles du 25/12/2026
+const reglee = await createOffer(db, { cafe: 'grain-liege', titre: 'Un filtre offert', description: 'Offre de test, règles par défaut.', prix: '130', stock: '30' });
 
 // Photos : un aplat aux bonnes dimensions sous chaque clé, pour que les pages aient de vraies images à charger.
 const flat = (width: number, height: number) => sharp({ create: { width, height, channels: 3, background: '#d9c7a8' } });
@@ -69,6 +72,7 @@ await db.insert(redemptions).values([
   { id: 'e2ebonactif', offerId: offre.id, userId: 'e2e-bons', code: 'AAAA-2222', createdAt: now },
   { id: 'e2ebonutilise', offerId: offre.id, userId: 'e2e-bons', code: 'BBBB-3333', createdAt: new Date(+now - 5 * 864e5), usedAt: new Date(+now - 864e5) },
   { id: 'e2ebonchef1', offerId: offre.id, userId: 'e2e-chef', code: 'CCCC-4444', createdAt: now },
+  { id: 'e2ebonregle', offerId: reglee.id, userId: 'e2e-chef', code: 'EEEE-6666', createdAt: now, usedAt: now, title: reglee.title, ...bonDates(reglee, now) },
   { id: 'e2ebonchef2', offerId: offre.id, userId: 'e2e-chef', code: 'DDDD-5555', createdAt: new Date(+now - 864e5) },
 ]);
 // Le premier membre a déjà vu ses découvertes : leur annonce ne couvre pas l'écran d'un test pris au hasard.

@@ -2,7 +2,7 @@
 import { and, desc, eq, gt, isNotNull, isNull, lte, or, sql } from 'drizzle-orm';
 import type { Db } from '../db/client';
 import { businessManagers, cafes, cities, offers, redemptions, stickerPurchases, woffeeLedger } from '../db/schema';
-import { bonState } from '../lib/offers';
+import { bonDates, bonDay, bonState, isLimited, retakeAt } from '../lib/offers';
 import { partnerStickerOf, STICKERS, type StickerId } from '../lib/stickers';
 import { ulid } from '../lib/id';
 import { logAudit } from './audit';
@@ -37,6 +37,7 @@ const isActive = (now: Date) => and(
 export function activeOffers(db: Db, now = new Date(), { soldOut = false } = {}) {
   return db.select({
     id: offers.id, title: offers.title, description: offers.description, cost: offers.cost, stock: offers.stock, endsAt: offers.endsAt,
+    validityDays: offers.validityDays, cooldownDays: offers.cooldownDays, once: offers.once,
     cafeId: cafes.id, cafeName: cafes.name, cafeSlug: cafes.slug, cafeAddress: cafes.address, citySlug: cities.slug,
   }).from(offers).innerJoin(cafes, eq(cafes.id, offers.cafeId)).innerJoin(cities, eq(cities.id, cafes.cityId))
     .where(and(isActive(now), soldOut ? undefined : gt(offers.stock, 0))).orderBy(offers.cost);
@@ -46,36 +47,46 @@ const ULID = /^[0-7][0-9A-HJKMNP-TV-Z]{25}$/;
 
 /**
  * Échange : bon + stock − 1 + écriture négative + sticker du café partenaire (une fois par membre), tout ou rien.
- * Chaque étape ne s'applique que si la première a inséré.
+ * Chaque étape ne s'applique que si la première a inséré. Elle fige les conditions (offre avec règles) et refuse, dans la même transaction,
+ * un second bon à utiliser, un délai qui court encore ou une offre à prendre une seule fois.
  * `key` (tirée à l'affichage du formulaire) devient l'id du bon : un double clic ou un renvoi rend le même bon, sans second débit.
  */
 export async function redeem(db: Db, userId: string, offerId: string, now = new Date(), key = '') {
   const id = ULID.test(key) ? key : ulid();
   const code = newCode();
-  const target = await db.select({ cafeId: offers.cafeId }).from(offers).where(eq(offers.id, offerId)).get();
+  const target = await db.select({ cafeId: offers.cafeId, endsAt: offers.endsAt, validityDays: offers.validityDays, cooldownDays: offers.cooldownDays, once: offers.once }).from(offers).where(eq(offers.id, offerId)).get();
   const sticker = target && partnerStickerOf(target.cafeId);
+  const dates = target && bonDates(target, now);
   const t = now.getTime();
   // D1 batch = une transaction. Requêtes préparées directes : drizzle 0.45 ne sait pas mettre db.run(sql) dans db.batch.
   const d1 = db.$client;
   const done = (codeParam: number) => `EXISTS (SELECT 1 FROM redemptions WHERE id = ?1 AND code = ?${codeParam})`; // le code est propre à cet appel : faux sur un renvoi
   await d1.batch([
-    d1.prepare(`INSERT INTO redemptions (id, offer_id, user_id, code, created_at)
-      SELECT ?1, o.id, ?2, ?3, ?4 FROM offers o JOIN cafes c ON c.id = o.cafe_id AND c.status = 'published'
+    d1.prepare(`INSERT INTO redemptions (id, offer_id, user_id, code, created_at, title, description, expires_at, again_at)
+      SELECT ?1, o.id, ?2, ?3, ?4, CASE WHEN o.validity_days IS NOT NULL THEN o.title END, CASE WHEN o.validity_days IS NOT NULL THEN o.description END, ?6, ?7 FROM offers o JOIN cafes c ON c.id = o.cafe_id AND c.status = 'published'
       WHERE o.id = ?5 AND o.status = 'active' AND o.stock > 0
         AND (o.starts_at IS NULL OR o.starts_at <= ?4) AND (o.ends_at IS NULL OR o.ends_at > ?4)
         AND (SELECT COALESCE(SUM(amount), 0) FROM woffee_ledger WHERE user_id = ?2) >= o.cost
-      ON CONFLICT (id) DO NOTHING`).bind(id, userId, code, t, offerId),
+        AND ((o.once = 0 AND o.cooldown_days IS NULL) OR NOT EXISTS (SELECT 1 FROM redemptions r WHERE r.offer_id = o.id AND r.user_id = ?2
+          AND (o.once = 1 OR r.again_at > ?4 OR (r.used_at IS NULL AND (r.expires_at IS NULL OR r.expires_at > ?4)))))
+      ON CONFLICT (id) DO NOTHING`).bind(id, userId, code, t, offerId, (target?.validityDays ? dates?.expiresAt?.getTime() : null) ?? null, dates?.againAt?.getTime() ?? null),
     d1.prepare(`UPDATE offers SET stock = stock - 1 WHERE id = ?2 AND ${done(3)}`).bind(id, offerId, code),
     d1.prepare(`INSERT INTO woffee_ledger (id, user_id, amount, reason, ref, created_at)
       SELECT ?2, ?3, -o.cost, 'redemption', ?1, ?4 FROM offers o WHERE o.id = ?5 AND ${done(6)}`).bind(id, ulid(), userId, t, offerId, code),
     ...(sticker ? [d1.prepare(`INSERT INTO sticker_purchases (user_id, sticker_id, created_at)
       SELECT ?2, ?3, ?4 WHERE ${done(5)} ON CONFLICT DO NOTHING`).bind(id, userId, sticker.id, t, code)] : []),
   ]);
-  const bon = (await myRedemptions(db, userId)).find((r) => r.id === id && r.offerId === offerId);
+  const mine = (await myRedemptions(db, userId)).filter((r) => r.offerId === offerId);
+  const bon = mine.find((r) => r.id === id);
   if (bon) return { id, code: bon.code, balance: await balance(db, userId), sticker: await stickerOfBon(db, userId, bon) };
   // Rien n'a été écrit : on explique pourquoi.
   const o = await db.select({ id: offers.id, stock: offers.stock }).from(offers).innerJoin(cafes, eq(cafes.id, offers.cafeId)).where(and(eq(offers.id, offerId), isActive(now))).get();
   if (!o) throw new ShopError(404, 'Offre indisponible.');
+  if (isLimited(target!)) {
+    if (mine.some((r) => bonState(r, now) === 'active')) throw new ShopError(409, 'Tu as déjà un bon à utiliser pour cette offre.');
+    const again = retakeAt(target!, mine, now);
+    if (again) throw new ShopError(409, again === 'never' ? 'Tu as déjà pris cette offre.' : `Disponible à nouveau le ${bonDay(again, 'fr')}.`);
+  }
   if (o.stock <= 0) throw new ShopError(409, 'Stock épuisé.');
   throw new ShopError(422, 'Solde de woffees insuffisant.');
 }
@@ -87,12 +98,19 @@ export async function stickerOfBon(db: Db, userId: string, bon: { cafeId: string
   return got && +got.createdAt === +bon.createdAt ? got.stickerId : null;
 }
 
+/** Conditions d'un bon : celles figées à l'échange, ou celles de l'offre pour un bon d'avant. `offers` doit être joint. */
+const bonTerms = {
+  title: sql<string>`COALESCE(${redemptions.title}, ${offers.title})`,
+  description: sql<string | null>`CASE WHEN ${redemptions.title} IS NULL THEN ${offers.description} ELSE ${redemptions.description} END`,
+  endsAt: sql<Date | null>`CASE WHEN ${redemptions.title} IS NULL THEN ${offers.endsAt} ELSE ${redemptions.expiresAt} END`.mapWith(redemptions.expiresAt),
+};
+
 /**
  * Bons du membre, du plus récent au plus ancien, avec leur code. Deux modes, choisis par le café : code unique validé ici par le gérant,
  * ou code comptoir (`counter`) qu'il encode à sa propre caisse : le même pour tous, il ne prouve aucun usage et `usedAt` reste vide.
  */
 export function myRedemptions(db: Db, userId: string) {
-  return db.select({ id: redemptions.id, code: sql<string>`COALESCE(${offers.counterCode}, ${redemptions.code})`, counter: sql<boolean>`${offers.counterCode} IS NOT NULL`.mapWith(Boolean), createdAt: redemptions.createdAt, usedAt: redemptions.usedAt, offerId: offers.id, title: offers.title, description: offers.description, cost: offers.cost, endsAt: offers.endsAt,
+  return db.select({ id: redemptions.id, code: sql<string>`COALESCE(${offers.counterCode}, ${redemptions.code})`, counter: sql<boolean>`${offers.counterCode} IS NOT NULL`.mapWith(Boolean), createdAt: redemptions.createdAt, usedAt: redemptions.usedAt, againAt: redemptions.againAt, offerId: offers.id, ...bonTerms, cost: offers.cost,
     cafeId: offers.cafeId, cafeName: cafes.name, cafeSlug: cafes.slug, cafeAddress: cafes.address, citySlug: cities.slug })
     .from(redemptions).innerJoin(offers, eq(offers.id, redemptions.offerId)).innerJoin(cafes, eq(cafes.id, offers.cafeId)).innerJoin(cities, eq(cities.id, cafes.cityId))
     .where(eq(redemptions.userId, userId)).orderBy(desc(redemptions.createdAt));
@@ -100,7 +118,7 @@ export function myRedemptions(db: Db, userId: string) {
 
 /** Le gérant actif du café de l'offre marque le code utilisé. Un code ne sert qu'une fois. */
 export async function validateCode(db: Db, managerUserId: string, rawCode: string, now = new Date()) {
-  const r = await db.select({ id: redemptions.id, usedAt: redemptions.usedAt, endsAt: offers.endsAt, cafeId: offers.cafeId, title: offers.title })
+  const r = await db.select({ id: redemptions.id, usedAt: redemptions.usedAt, endsAt: bonTerms.endsAt, title: bonTerms.title, cafeId: offers.cafeId })
     .from(redemptions).innerJoin(offers, eq(offers.id, redemptions.offerId))
     .where(eq(redemptions.code, normalizeCode(rawCode))).get();
   if (!r) {

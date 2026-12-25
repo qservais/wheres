@@ -425,6 +425,13 @@ export const offers = sqliteTable('offers', {
   status: text('status', { enum: OFFER_STATUS }).notNull().default('active'),
   /** Code fixe convenu avec le café, affiché à la place du code unique de l'échange (qui reste en base). */
   counterCode: text('counter_code'),
+  // Règles des offres créées depuis le 25/12/2026. Vides sur les offres d'avant : le bon expire avec l'offre et se reprend sans limite.
+  /** Jours de validité d'un bon après l'échange. `ends_at` n'arrête alors que la vente. */
+  validityDays: integer('validity_days'),
+  /** Jours avant de pouvoir reprendre un bon ; un seul bon à utiliser à la fois. */
+  cooldownDays: integer('cooldown_days'),
+  /** Une seule acquisition par membre, pour toujours. */
+  once: integer('once', { mode: 'boolean' }).notNull().default(false),
 }, (t) => [
   index('offers_status').on(t.status),
   check('offers_status', inList('status', OFFER_STATUS)),
@@ -439,6 +446,12 @@ export const redemptions = sqliteTable('redemptions', {
   code: text('code').notNull().unique(),
   createdAt: ts('created_at').notNull(),
   usedAt: ts('used_at'),
+  // Conditions figées à l'échange. `title` vide : bon d'une offre sans règles, il la suit.
+  title: text('title'),
+  description: text('description'),
+  expiresAt: ts('expires_at'),
+  /** Pas d'autre bon de cette offre avant cet instant. */
+  againAt: ts('again_at'),
 }, (t) => [index('redemptions_user').on(t.userId)]);
 
 /** Stickers de la boutique échangés contre des woffees : un seul achat par (membre, sticker), débit `sticker:<id>` au journal. */
