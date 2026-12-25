@@ -14,3 +14,6 @@ export function notReleased(git: { behind: number; ahead: number; modified: stri
   if (git.behind) return `Ce dossier a ${git.behind} commit(s) de retard sur main.`;
   return null;
 }
+
+/** Au-delà, des horaires sont à revérifier (décision du 24/12/2026). */
+export const HOURS_OLD_DAYS = 90;
