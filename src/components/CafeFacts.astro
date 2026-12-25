@@ -28,11 +28,11 @@ const special = [...new Set(cafe.exceptions.map((e) => e.date))].map((date) => {
 <dl class="facts">
   {/* Simple information : « Y aller », en haut de la fiche, ouvre l'itinéraire. */}
   <div class="row"><dt>Adresse</dt><dd>{cafe.address}{cafe.postalCode && `, ${cafe.postalCode}`} {cafe.cityName}</dd></div>
-  {cafe.hours.length > 0 && (
+  {(cafe.hours.length > 0 || special.length > 0) && (
     <div class="row hours">
       <dt>Horaires</dt>
       <dd>
-        <table>
+        {cafe.hours.length > 0 && <table>
           <caption class="visually-hidden">Horaires habituels</caption>
           <tbody>
             {byDay.map((d) => (
@@ -42,13 +42,13 @@ const special = [...new Set(cafe.exceptions.map((e) => e.date))].map((date) => {
               </tr>
             ))}
           </tbody>
-        </table>
+        </table>}
         {verified && <p class="verified">{t('fr', 'contrib.verified', { date: verified.toLocaleDateString('fr-BE', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Europe/Brussels' }) })}</p>}
         {special.length > 0 && (
           <ul class="exceptions">
             {special.map((d) => (
               <li>
-                <strong><time datetime={d.date}>{new Date(`${d.date}T12:00:00Z`).toLocaleDateString('fr-BE', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' })}</time></strong> : {d.closed ? 'fermé' : d.unsure ? 'horaires à confirmer' : d.list.map((e) => <span class="slot">{slot({ opens: e.opens!, closes: e.closes! })}</span>)}{d.note && ` (${d.note})`}{d.source && <>{' · '}<a href={d.source} target="_blank" rel="noopener nofollow">annonce du café</a></>}
+                <strong><time datetime={d.date}>{new Date(`${d.date}T12:00:00Z`).toLocaleDateString('fr-BE', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' })}</time></strong> : {d.closed ? 'fermé' : d.unsure ? 'horaires à confirmer' : d.list.map((e) => <span class="slot">{slot({ opens: e.opens!, closes: e.closes! })}</span>)}{d.note && ` (${d.note})`}{d.source && <>{' · '}<a href={d.source} target="_blank" rel="noopener nofollow">source</a></>}
               </li>
             ))}
           </ul>

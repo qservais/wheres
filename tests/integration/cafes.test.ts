@@ -136,25 +136,27 @@ describe('envies, hasard et JSON-LD', () => {
     expect(ld['@id']).toBe('https://wheres.coffee/fr/belgique/liege/cafe-a/#cafe');
     expect(s).not.toMatch(/servesCuisine|amenityFeature|hasMenu/);
   });
-  it('jours particuliers : la fiche et le JSON-LD partent de la même exception approuvée, sans source privée ni incertitude', async () => {
+  it('jours particuliers : getCafe et le JSON-LD partent de la même exception approuvée, sans source privée ni incertitude', async () => {
     const ex = { cafeId: 'a', status: 'approved' as const, source: 'https://www.instagram.com/p/annonce/' };
     await db.insert(schema.openingExceptions).values([
       { ...ex, id: 's1', date: '2099-12-25', closed: true },
       { ...ex, id: 's2', date: '2099-12-26', closed: false, opens: '09:00', closes: '12:00', source: 'https://wheres.coffee/fr/methode/' },
       { ...ex, id: 's3', date: '2099-12-26', closed: false, opens: '14:00', closes: '17:00', source: 'owner' },
+      { ...ex, id: 's6', date: '2099-12-29', closed: true, source: 'http://x.test/preuve' },
       { ...ex, id: 's4', date: '2099-12-27', closed: false }, // heures non précisées : ni ouvert, ni fermé
       { ...ex, id: 's5', date: '2099-12-28', closed: true, status: 'pending' },
     ]);
     const c = (await getCafe(db, 'liege', 'cafe-a'))!;
-    expect(c.exceptions.map((e) => [e.date, e.source])).toEqual([['2099-12-25', ex.source], ['2099-12-26', null], ['2099-12-26', null], ['2099-12-27', ex.source]]);
+    expect(c.exceptions.map((e) => [e.date, e.source])).toEqual([['2099-12-25', ex.source], ['2099-12-26', null], ['2099-12-26', null], ['2099-12-27', ex.source], ['2099-12-29', null]]);
     const ld = jsonLdCafe({ ...c, path: '/x/' }) as Record<string, unknown>;
     expect(ld.specialOpeningHoursSpecification).toEqual([
       { '@type': 'OpeningHoursSpecification', validFrom: '2099-12-25', validThrough: '2099-12-25', opens: '00:00', closes: '00:00' },
       { '@type': 'OpeningHoursSpecification', validFrom: '2099-12-26', validThrough: '2099-12-26', opens: '09:00', closes: '12:00' },
       { '@type': 'OpeningHoursSpecification', validFrom: '2099-12-26', validThrough: '2099-12-26', opens: '14:00', closes: '17:00' },
+      { '@type': 'OpeningHoursSpecification', validFrom: '2099-12-29', validThrough: '2099-12-29', opens: '00:00', closes: '00:00' },
     ]);
     expect((ld.openingHoursSpecification as unknown[]).length).toBe(c.hours.length); // la semaine habituelle reste
-    expect(JSON.stringify(ld)).not.toMatch(/instagram\.com\/p|owner|2099-12-2[78]/);
+    expect(JSON.stringify(ld)).not.toMatch(/instagram\.com\/p|owner|x\\.test|2099-12-2[78]/);
     expect(jsonLdCafe({ ...c, path: '/x/', status: 'closed' })).not.toHaveProperty('specialOpeningHoursSpecification');
     await db.delete(schema.openingExceptions);
     expect(jsonLdCafe({ ...(await getCafe(db, 'liege', 'cafe-a'))!, path: '/x/' })).not.toHaveProperty('specialOpeningHoursSpecification');
