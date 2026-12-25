@@ -40,6 +40,8 @@ export interface CafeLd {
   lat: number; lon: number; website: string | null; phone: string | null; instagram: string | null; facebook: string | null;
   tags: string[]; menu?: { source_url: string } | null; priceNote: string | null; editorialFr: string | null; status: string;
   hours: { weekday: number; opens: string; closes: string }[];
+  /** Jours particuliers approuvés, ceux que la fiche affiche. */
+  exceptions?: { date: string; closed: boolean; opens: string | null; closes: string | null }[];
   image?: string | null;
   /** Maillage : quartier (facultatif) puis ville, et le guide de la ville dont la fiche fait partie. */
   quartier?: string | null;
@@ -73,8 +75,11 @@ export function jsonLdCafe(c: CafeLd) {
     hasMenu: c.menu?.source_url,
     image: c.image ? abs(c.image) : null,
     openingHoursSpecification: c.hours.map((h) => ({ '@type': 'OpeningHoursSpecification', dayOfWeek: `https://schema.org/${DAYS[h.weekday]}`, opens: h.opens, closes: h.closes })),
+    // Un jour fermé : opens et closes à 00:00, la forme que lit Google. Un jour sans heures confirmées n'est pas publié : ni ouvert, ni fermé.
+    specialOpeningHoursSpecification: (c.exceptions ?? []).filter((e) => e.closed || (e.opens && e.closes))
+      .map((e) => ({ '@type': 'OpeningHoursSpecification', validFrom: e.date, validThrough: e.date, opens: e.closed ? '00:00' : e.opens, closes: e.closed ? '00:00' : e.closes })),
     // Fermeture : on ne publie pas d'horaires trompeurs.
-    ...(c.status === 'closed' ? { openingHoursSpecification: undefined } : {}),
+    ...(c.status === 'closed' ? { openingHoursSpecification: undefined, specialOpeningHoursSpecification: undefined } : {}),
   });
 }
 
