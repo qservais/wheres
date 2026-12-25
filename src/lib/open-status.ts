@@ -24,7 +24,7 @@ export const holidayNote = (day: string) => { const h = holiday(day); return h ?
 const heure = (m: number) => { const h = Math.floor(m / 60) % 24, r = m % 60; return !h && !r ? 'minuit' : `${h}\u202Fh${r ? `\u202F${String(r).padStart(2, '0')}` : ''}`; };
 
 /** Créneaux d'un jour en minutes (au-delà de 1440 : après minuit), ou null si on ne sait pas : horaires absents, ou férié non confirmé. */
-function slots(t: Times, day: string): [number, number][] | null {
+export function slots(t: Times, day: string): [number, number][] | null {
   const special = t.x.filter(([d]) => d === day);
   if (special.some(([, o]) => o === '')) return [];
   if (special.some(([, o, c]) => !o || !c)) return null;
@@ -71,4 +71,32 @@ export function groupStatus(list: OpenStatus[]): OpenStatus {
   if (n && open.every((s) => s.state === 'soon')) return { state: 'soon', text: 'Bientôt fermé' };
   if (n) return { state: 'open', text: n === list.length ? `${n} adresses ouvertes` : `${n} adresse${n > 1 ? 's' : ''} ouverte${n > 1 ? 's' : ''} sur ${list.length}` };
   return list.some((s) => s.state === 'unsure') ? UNSURE : list.reduce((a, b) => ((b.next ?? Infinity) < (a.next ?? Infinity) ? b : a));
+}
+
+export type DayGroup = 'now' | 'later' | 'open' | 'closed' | 'unsure';
+/** `slots` : créneaux du jour (vide si fermé ou inconnu). `announced` : le café a annoncé ce jour lui-même (jour particulier validé). */
+export interface DayLine { group: DayGroup; text: string; slots: { opens: string; closes: string }[]; announced: boolean }
+const hhmm = (m: number) => `${String(Math.floor(m / 60) % 24).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
+
+/** Un café, un jour entier, avec la même lecture que statusAt. Aujourd'hui (`now` tombe ce jour-là) : ouvert maintenant, ouvre plus tard ou fermé ;
+ *  un autre jour : ouvre ou fermé. Jamais « fermé » quand on ne sait pas. `t` null : fermé pour un temps. */
+export function dayLine(t: Times | null, day: string, now?: Date): DayLine {
+  if (!t) return { group: 'closed', text: TEMP_CLOSED.text, slots: [], announced: false };
+  const s = slots(t, day), announced = t.x.some(([d]) => d === day);
+  const line = (group: DayGroup, text: string): DayLine => ({ group, text, slots: (s ?? []).map(([a, b]) => ({ opens: hhmm(a), closes: hhmm(b) })), announced });
+  if (now && local(now).day === day) {
+    const st = statusAt(t, now), later = s?.find(([a]) => a > local(now).min);
+    if (isOpen(st)) return line('now', st.text);
+    // Nuit qui suit un férié non confirmé : seul le créneau de la veille est incertain, ceux du jour sont connus.
+    if (st.state === 'unsure' && !later) return line('unsure', st.text);
+    return later ? line('later', `Ouvre à ${heure(later[0])}`) : line('closed', s?.length ? 'Fermé pour aujourd’hui' : 'Fermé aujourd’hui');
+  }
+  return !s ? line('unsure', UNSURE.text) : line(s.length ? 'open' : 'closed', s.length ? '' : 'Fermé');
+}
+
+/** Les jours qu'on propose : aujourd'hui, les six suivants, puis les fériés des `ahead` jours à venir. Un jour passé n'y est plus. */
+export function dayChoices(today: string, ahead = 60): { day: string; holiday: string | null }[] {
+  const week = Array.from({ length: 7 }, (_, n) => plus(today, n)), y = Number(today.slice(0, 4));
+  const next = [...feries(y), ...feries(y + 1)].map(([d]) => d).filter((d) => d > week[6] && d <= plus(today, ahead));
+  return [...week, ...next].map((day) => ({ day, holiday: holiday(day) }));
 }

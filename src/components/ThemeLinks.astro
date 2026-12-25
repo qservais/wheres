@@ -3,13 +3,13 @@
 // (même dessin que « Selon l'envie » sur l'accueil). Les pages sous le seuil ne sont pas dans la liste reçue.
 import SectionLabel from './SectionLabel.astro';
 
-interface Props { id: string; title: string; links: { label: string; href: string; n: number }[] }
+interface Props { id: string; title: string; links: { label: string; href: string; /** Absent : une page sans compte fixe (ouverts aujourd'hui). */ n?: number }[] }
 const { id, title, links } = Astro.props;
 ---
 <nav class="theme-links" aria-labelledby={id}>
   <SectionLabel id={id} class="wrap" text={title} />
   <ul role="list">
-    {links.map((l) => <li><a href={l.href}><span>{l.label}</span><span class="n">{l.n}<span class="visually-hidden"> cafés</span></span></a></li>)}
+    {links.map((l) => <li><a href={l.href}><span>{l.label}</span>{l.n !== undefined && <span class="n">{l.n}<span class="visually-hidden"> cafés</span></span>}</a></li>)}
   </ul>
 </nav>
 

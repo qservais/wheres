@@ -1,0 +1,57 @@
+import { describe, expect, it } from 'vitest';
+import { dayChoices, dayLine, type Times } from '../../src/lib/open-status';
+
+// La page « ouverts aujourd'hui » : un café, un jour entier, avec la règle de la fiche et d'Explorer.
+const at = (d: string, h: string) => new Date(`${d}T${h}:00+01:00`); // décembre : heure d'hiver
+const split: Times = { h: [0, 1, 2, 3, 4, 5].flatMap((d) => [[d, '10:00', '15:00'], [d, '16:00', '19:00']] as Times['h']), x: [] };
+const TUE = '2026-12-22', XMAS = '2026-12-25', USUAL = '10:00-15:00 16:00-19:00';
+const line = (t: Times | null, d: string, h?: string) => {
+  const l = dayLine(t, d, h ? at(d, h) : undefined);
+  return `${l.group} | ${l.text.replace(/\s/g, ' ')} | ${l.slots.map((s) => `${s.opens}-${s.closes}`).join(' ')}`;
+};
+
+describe('un jour entier', () => {
+  it('aujourd’hui : avant l’ouverture, ouvert, pause, soir, jour de fermeture', () => {
+    expect(line(split, TUE, '09:00')).toBe(`later | Ouvre à 10 h | ${USUAL}`);
+    expect(line(split, TUE, '11:00')).toBe(`now | Ouvert jusqu’à 15 h | ${USUAL}`);
+    expect(line(split, TUE, '15:30')).toBe(`later | Ouvre à 16 h | ${USUAL}`);
+    expect(line(split, TUE, '19:30')).toBe(`closed | Fermé pour aujourd’hui | ${USUAL}`);
+    expect(line(split, '2026-12-20', '11:00')).toBe('closed | Fermé aujourd’hui | '); // dimanche
+  });
+  it('minuit : le créneau de la veille compte encore, celui du jour va au-delà de minuit', () => {
+    const bar: Times = { h: [[0, '18:00', '02:00']], x: [] };
+    expect(line(bar, TUE, '01:00')).toBe('now | Ouvert jusqu’à 2 h | '); // mardi 1 h : encore le lundi soir
+    expect(line(bar, '2026-12-21')).toBe('open |  | 18:00-02:00');
+    // Nuit qui suit un férié non confirmé : le créneau de la veille est incertain, ceux du jour restent annoncés.
+    const tard: Times = { h: [0, 1, 2, 3, 4, 5, 6].flatMap((d) => [[d, '10:00', '15:00'], [d, '18:00', '02:00']] as Times['h']), x: [] };
+    expect(line(tard, '2026-12-26', '01:00')).toBe('later | Ouvre à 10 h | 10:00-15:00 18:00-02:00');
+  });
+  it('fête : à confirmer sans annonce, veille et lendemain aux horaires habituels', () => {
+    expect(line(split, XMAS, '11:00')).toBe('unsure | Horaires à confirmer | ');
+    expect(line(split, XMAS)).toBe('unsure | Horaires à confirmer | ');
+    expect(line(split, '2026-12-24')).toBe(`open |  | ${USUAL}`);
+    expect(line(split, '2026-12-26')).toBe(`open |  | ${USUAL}`);
+    expect(dayLine({ ...split, x: [[XMAS, '09:00', '12:30']] }, XMAS)).toEqual({ group: 'open', text: '', slots: [{ opens: '09:00', closes: '12:30' }], announced: true });
+    expect(line({ ...split, x: [[XMAS, '', '']] }, XMAS)).toBe('closed | Fermé | ');
+    expect(line({ ...split, x: [[XMAS, null, null]] }, XMAS)).toBe('unsure | Horaires à confirmer | ');
+  });
+  it('aucun horaire : à confirmer, jamais fermé ; fermé pour un temps : dit tel quel', () => {
+    expect(line({ h: [], x: [] }, TUE, '11:00')).toBe('unsure | Horaires à confirmer | ');
+    expect(line(null, TUE, '11:00')).toBe('closed | Temporairement fermé | ');
+  });
+  it('deux adresses d’une même marque : chacune son statut', () => {
+    const autre: Times = { h: [[1, '08:00', '12:00']], x: [] };
+    expect([split, autre].map((t) => dayLine(t, TUE, at(TUE, '13:00')).group)).toEqual(['now', 'closed']);
+  });
+});
+
+describe('jours proposés', () => {
+  it('la semaine, puis les fériés à venir, jamais un jour passé', () => {
+    const c = dayChoices(XMAS);
+    expect(c.map((x) => x.day)).toEqual(['2026-12-25', '2026-12-26', '2026-12-27', '2026-12-28', '2026-12-29', '2026-12-30', '2026-12-31', '2027-01-01']);
+    expect(c[0].holiday).toBe('Noël');
+    expect(c.at(-1)!.holiday).toBe('Nouvel An');
+    expect(dayChoices('2026-12-26').map((x) => x.day)).not.toContain(XMAS);
+    expect(dayChoices('2027-03-01').map((x) => x.day).at(-1)).toBe('2027-03-29'); // lundi de Pâques, dans les 60 jours
+  });
+});

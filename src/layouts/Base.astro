@@ -72,7 +72,7 @@ const og = ogImage ?? { src: '/brand/og-default.png', alt: OG_ALT.default, width
     <meta name="description" content={description} />
     <link rel="canonical" href={canonical} />
     {/* Listes filtrées (Explorer, carte) : hors index, mais leurs liens vers les fiches restent suivis. nofollow : pages privées seulement. */}
-    {noindex && <meta name="robots" content={/^\/[a-z]{2}\/(explore|carte)\//.test(path) ? 'noindex, follow' : 'noindex, nofollow'} />}
+    {noindex && <meta name="robots" content={/^\/[a-z]{2}\/(explore|carte)\/|\/cafes\/ouverts-aujourdhui\/$/.test(path) ? 'noindex, follow' : 'noindex, nofollow'} />}
     <meta name="theme-color" content="#F5EDDA" />
     <link rel="icon" href="/brand/logos/favicon.svg" type="image/svg+xml" />
     <link rel="icon" href="/brand/favicon-32.png" sizes="32x32" type="image/png" />

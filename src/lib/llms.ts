@@ -1,6 +1,7 @@
 // /llms.txt et /llms-full.txt (format llmstxt.org), générés depuis le graphe de maillage. Jamais d'horaires ni de donnée Google.
 import { served, tagLabel } from '../domain/cafes';
 import { factLine, type Graph, type GraphCafe } from './linking';
+import { OPEN_DAY } from './themes';
 
 const plural = (n: number, one: string, many: string) => `${n} ${n > 1 ? many : one}`;
 
@@ -22,6 +23,7 @@ function head(g: Graph, u: (p: string) => string) {
     'Une page par intention, seulement quand elle liste au moins 3 cafés :',
     '',
     ...g.cities.flatMap((c) => c.pages.filter((p) => p.kind === 'cafes').map((p) => `- [${p.h1}](${u(p.path)}): ${plural(p.cafes.length, 'café', 'cafés')}`)),
+    ...g.cities.map((c) => `- [Les cafés ouverts aujourd’hui à ${c.name}](${u(`${c.path}${OPEN_DAY.path}`)}): ouverts maintenant, plus tard, jours suivants et jours fériés, à l’heure de Bruxelles`),
     '',
     '## Quartiers',
     '',

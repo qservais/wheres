@@ -135,6 +135,16 @@ export async function openingTimes(db: Db, now = new Date()) {
   return (id: string) => ({ hours: of(hours, id), exceptions: of(exceptions, id) });
 }
 
+/** L'annonce publique du café, ou null : jamais « owner » ni notre page méthode. */
+export const publicSource = (source: string) => (/^https:\/\/(?!wheres\.coffee\/)/.test(source) && URL.canParse(source) ? source : null);
+
+/** Annonces publiques des jours particuliers validés d'une date, par café : la preuve affichée à côté d'un horaire annoncé. Une seule requête. */
+export async function announcedOn(db: Db, day: string) {
+  const rows = await db.select({ cafeId: openingExceptions.cafeId, source: openingExceptions.source }).from(openingExceptions)
+    .where(and(eq(openingExceptions.status, 'approved'), eq(openingExceptions.date, day)));
+  return new Map(rows.flatMap((r) => { const url = publicSource(r.source); return url ? [[r.cafeId, url] as const] : []; }));
+}
+
 /** Ouverture de tous les cafés, lue en une fois. `times` : ce que le téléphone reçoit pour recalculer seul ; null si le café est fermé pour un temps.
  *  `tags` : les attributs du café, plus « ouvert » (il ouvre ce jour) et « maintenant ». Ces deux-là se filtrent mais ne s'affichent jamais parmi ses pictos. */
 export async function openings(db: Db, now = new Date()) {
@@ -212,7 +222,7 @@ export async function getCafe(db: Db, citySlug: string, cafeSlug: string): Promi
     hours: hours.map(({ weekday, opens, closes }) => ({ weekday, opens, closes })),
     hoursVerifiedAt: hours.length ? new Date(Math.min(...hours.map((h) => +h.verifiedAt))) : null,
     hoursSource: hours.length && hs ? { url: hs.sourceUrl, verifiedAt: hs.verifiedAt } : null,
-    exceptions: exceptions.filter((e) => e.date >= today).map(({ date, closed, opens, closes, note, source }) => ({ date, closed, opens, closes, note, source: /^https:\/\/(?!wheres\.coffee\/)/.test(source) && URL.canParse(source) ? source : null })),
+    exceptions: exceptions.filter((e) => e.date >= today).map(({ date, closed, opens, closes, note, source }) => ({ date, closed, opens, closes, note, source: publicSource(source) })),
     sources: sources.map((s) => ({ field: s.field, url: s.sourceUrl, type: s.sourceType, verifiedAt: s.verifiedAt })),
     placeId: link?.placeId ?? null,
   };
