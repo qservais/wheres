@@ -79,9 +79,12 @@ for (const [name, at, unit] of [['sur place', LIEGE, / m$/], ['hors rayon', { la
 test('barre repliée en grain : le tampon s’efface avec elle, la déplier n’ouvre rien', async ({ page }) => {
   const seen = await watch(page);
   await page.goto('/fr/explore/');
-  await page.evaluate(() => scrollTo(0, 900)); // la molette n'existe pas dans WebKit mobile
   const dock = page.locator('[data-tabbar]');
-  await expect(dock).toHaveClass(/is-collapsed/);
+  // Par à-coups, comme le pouce (la molette n'existe pas dans WebKit mobile) : un seul saut pendant que la page se met en place est ignoré.
+  await expect(async () => {
+    await page.evaluate(() => scrollBy(0, 300));
+    await expect(dock).toHaveClass(/is-collapsed/, { timeout: 500 });
+  }).toPass();
   await expect(page.locator('[data-stamp]')).toHaveJSProperty('inert', true); // sorti du clavier et des lecteurs d'écran
   await expect(page.locator('[data-stamp]')).toHaveCSS('opacity', '0');
   await page.locator('[data-tabbar-open]').click();
