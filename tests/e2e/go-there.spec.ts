@@ -74,3 +74,38 @@ test('sans la propriété overlay (WebKit) : une copie de la feuille redescend p
   await expect(menu(page)).toBeHidden();
   expect(await ghosts()).toEqual(['posée', 'retirée']);
 });
+
+// Glissé au doigt (src/scripts/sheet-exit.ts) : des événements tactiles fabriqués, Playwright n'a pas de glissé tactile.
+const drag = (page: Page, dy: number, end = true) => page.evaluate(async ({ dy, end }) => {
+  const el = document.querySelector('.go-there-menu:popover-open')!, r = el.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + 12;
+  const fire = (type: string, at: number) => { // un Event habillé : WebKit refuse `new Touch()`
+    const e = new Event(type, { bubbles: true, cancelable: true });
+    Object.defineProperty(e, 'touches', { value: type === 'touchend' ? [] : [{ clientX: x, clientY: at }] });
+    el.dispatchEvent(e);
+  };
+  fire('touchstart', y);
+  for (let i = 1; i <= 5; i++) { fire('touchmove', y + (dy * i) / 5); await new Promise((ok) => setTimeout(ok, 60)); }
+  const moved = Math.round(el.getBoundingClientRect().top - r.top);
+  if (end) fire('touchend', y + dy);
+  return moved;
+}, { dy, end });
+const gap = (page: Page) => menu(page).evaluate((el) => Math.round(innerHeight - el.getBoundingClientRect().bottom));
+
+test('fiche : glisser la feuille vers le bas la ferme ; un petit glissé la laisse revenir, vers le haut elle ne bouge pas', async ({ page }) => {
+  await page.goto(FICHE);
+  await open(page);
+  await expect.poll(() => gap(page)).toBe(0);
+
+  expect(await drag(page, -60)).toBe(0); // vers le haut : rien
+  expect(await drag(page, 30)).toBe(30); // elle suit le doigt
+  await expect(menu(page)).toBeVisible();
+  await expect.poll(() => gap(page)).toBe(0); // lâchée trop tôt : elle se repose
+
+  expect(await drag(page, 200)).toBe(200);
+  await expect(menu(page)).toBeHidden();
+  expect(page.url()).toContain(FICHE);
+
+  await open(page); // rouverte : posée en bas, rien ne reste du glissé
+  await expect.poll(() => gap(page)).toBe(0);
+  expect(await menu(page).getAttribute('style')).toBeFalsy();
+});
