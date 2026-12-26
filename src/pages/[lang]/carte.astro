@@ -64,6 +64,8 @@ const canonical = new URL(`/${lang}/carte/`, Astro.site).href;
               <div class="bd">
                 <h2 class="nm"><a href={`/${lang}/${c.countrySlug}/${c.citySlug}/${c.slug}/`}>{c.name}</a></h2>
                 <p class="qt">{c.quartier ?? c.address}</p>
+                {/* Sans fond de carte, le quartier ne situe plus rien : la rue et le numéro prennent sa place. */}
+                {c.quartier && <p class="ad">{c.address}</p>}
                 <OpenLine status={open.status(c)} />
                 <div class="row">
                   {/* Invité : tout est « non visité », la pastille n'apprend rien. */}
@@ -129,7 +131,9 @@ const canonical = new URL(`/${lang}/carte/`, Astro.site).href;
   .fit[hidden] { display: none; }
   /* Mobile : message en haut, au-dessus du ruban qui couvre le bas. */
   .status { align-content: start; padding-top: calc(var(--ui-h) + 72px); }
-  .status button { margin-top: var(--s-3); min-height: var(--tap); padding: 0 var(--s-4); border: var(--rule); background: var(--paper-hi); color: var(--cobalt); font-weight: 700; cursor: pointer; }
+  /* « Réessayer » est créé par le script : sans :global, le style à portée d'Astro ne l'atteint pas et le bouton reste nu, trop petit pour le doigt. */
+  :is(.status, .hint) :global(button) { display: block; margin-top: var(--s-2); min-height: var(--tap); padding: 0 var(--s-4); border: var(--rule); background: var(--paper-hi); color: var(--cobalt); font: 700 var(--fs-sm)/1 var(--font-ui); cursor: pointer; }
+  .status :global(button) { margin-inline: auto; }
 
   /* Ruban au-dessus de la barre flottante (60 px + 12 px de marge). */
   .ribbon {
@@ -149,7 +153,9 @@ const canonical = new URL(`/${lang}/carte/`, Astro.site).href;
   .nm { margin: 0; font: var(--display-weight) 1rem/1.1 var(--font-display); text-transform: uppercase; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
   .nm a { color: inherit; text-decoration: none; }
   .nm a::after { content: ' →'; }
-  .qt { margin: 2px 0 0; font-size: var(--fs-sm); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .qt, .ad { margin: 2px 0 0; font-size: var(--fs-sm); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .ad, .carte:is([data-ready='error'], [data-fond='absent']) .qt:has(+ .ad) { display: none; }
+  .carte:is([data-ready='error'], [data-fond='absent']) .ad { display: block; }
   /* Pastille et bouton tiennent chacun sur une ligne ; sur une carte trop étroite pour les deux (320 px, connecté), ils s'empilent. */
   .row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--s-1) var(--s-2); }
   .st { display: inline-flex; align-items: center; min-height: 24px; padding: 0 8px; border: var(--rule); font: 700 var(--fs-2xs)/1 var(--font-ui); white-space: nowrap; }
@@ -354,8 +360,8 @@ const canonical = new URL(`/${lang}/carte/`, Astro.site).href;
       // Retour depuis une fiche : même cadrage et même café choisi qu'au départ.
       if (saved) map.jumpTo({ center: saved.c, zoom: saved.z }); else frame();
       map.on('moveend', () => { save(); outOfView(); });
-      map.on('error', (e) => { console.warn('carte', e.error?.message); if ('sourceId' in e) tilesFailed(); });
-      map.on('data', (e) => { if ('tile' in e && e.tile) tilesOk(); });
+      map.on('error', (e) => { console.warn('carte', e.error?.message); if ('sourceId' in e && e.sourceId === 'omt') tilesFailed(!('tile' in e)); });
+      map.on('sourcedata', (e) => { if (e.tile && e.sourceId === 'omt') tilesOk(); });
       map.once('load', () => {
         const m = map!;
         m.addSource('cafes', { type: 'geojson', data: features(), cluster: true, clusterRadius: 44, clusterMaxZoom: 15 });
@@ -416,10 +422,22 @@ const canonical = new URL(`/${lang}/carte/`, Astro.site).href;
   init();
   gone.addEventListener('abort', () => { map?.remove(); map = null; me = null; relayout = null; });
 
-  // Fond de carte en panne ou hors ligne : les cafés restent posés sur le papier, on le dit, et la connexion revenue relance les tuiles.
-  function tilesFailed() { if (map?.isStyleLoaded() !== false || !navigator.onLine) hint.textContent = 'Le fond de carte ne répond pas. Les cafés, eux, sont bien là.'; }
-  function tilesOk() { if (hint.textContent.startsWith('Le fond de carte')) hint.textContent = ''; }
-  addEventListener('online', () => { if (root.dataset.ready === 'error') mapEl.querySelector<HTMLButtonElement>('[data-status] button')?.click(); else if (map) { map.setStyle(map.getStyle(), { diff: false }); map.triggerRepaint(); } }, { signal: gone });
+  // Fond de carte en panne ou hors ligne : les cafés restent posés sur le papier, on le dit, et la rue remplace le quartier sur les fiches (data-fond).
+  // Une tuile ratée ne suffit pas : il faut trois échecs de suite, la description des tuiles introuvable (`whole`) ou plus de réseau.
+  let misses = 0;
+  const reloadFond = () => { misses = 0; if (map) { map.setStyle(map.getStyle(), { diff: false }); map.triggerRepaint(); } };
+  function tilesFailed(whole: boolean) {
+    if ((!whole && ++misses < 3 && navigator.onLine) || root.dataset.fond) return;
+    root.dataset.fond = 'absent';
+    hint.textContent = 'Le fond de carte ne répond pas. Les cafés, eux, sont bien là.';
+    const retry = document.createElement('button');
+    retry.type = 'button'; retry.textContent = 'Réessayer';
+    retry.addEventListener('click', reloadFond);
+    hint.appendChild(retry);
+  }
+  function tilesOk() { misses = 0; delete root.dataset.fond; if (hint.textContent.startsWith('Le fond de carte')) hint.textContent = ''; }
+  // La connexion revenue relance la carte, ou seulement ses tuiles.
+  addEventListener('online', () => { if (root.dataset.ready === 'error') mapEl.querySelector<HTMLButtonElement>('[data-status] button')?.click(); else reloadFond(); }, { signal: gone });
 
   // Une carte rangée n'a plus de taille : on ne la recalcule que revenue à l'écran, et seulement si l'écran a changé entre-temps.
   let size = '';
