@@ -21,7 +21,7 @@ await run('npx tsx scripts/ops/rapport.ts --env dev|prod [--dossier <dossier pri
   const now = new Date(), day = todayInBrussels(now), dir = typeof args.dossier === 'string' ? args.dossier : args.env === 'prod' ? path.join(homedir(), '.wheres-coffee/rapports') : null;
   const [web, rows] = [await liens(db).then((l) => verifierLiens(l)), await photosEnLigne(db)];
   const plus: Anomalie[] = [...web.casses.map((l) => ({ cle: l.cle, type: 'lien', rang: 4, preuve: l.url, cafe: l.cafe }) as Anomalie), ...await fichiers(env.MEDIA, rows)];
-  const { anomalies, ignorees, acceptees } = await controler(db, now, plus), chiffres = await behaviours(db);
+  const { anomalies, ignorees, acceptees } = await controler(db, now, plus), chiffres = await behaviours(db, day);
   // Le dernier rapport d'un autre jour : relancer le lundi ne compare pas le rapport à lui-même.
   if (dir) mkdirSync(dir, { recursive: true, mode: 0o700 });
   const last = dir ? readdirSync(dir).filter((f) => /^\d{4}-\d\d-\d\d\.json$/.test(f) && f < `${day}.json`).sort().at(-1) : undefined;
