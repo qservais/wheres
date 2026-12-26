@@ -22,8 +22,8 @@ test('un rappel seulement pour le même compte à la même adresse', async ({ pa
   await expect(drink(page).getByRole('link')).toHaveText(['Un espresso', 'Autre boisson']);
   await expect(page.locator('main form')).toHaveCount(0);
   await page.goto(`${URL}?vue=actuel`);
-  await expect(page.locator('main form')).toHaveCount(1);
-  await expect(page.locator('main [inert] form')).toHaveCount(1);
+  await expect(page.locator('main form')).toHaveCount(2); // la boisson, puis la note et la photo
+  await expect(page.locator('main [inert] form')).toHaveCount(2);
 });
 
 test('reprise en un geste, double toucher, correction, retour arrière, rangement et réouverture : l’état ne vit que dans l’adresse', async ({ page }) => {

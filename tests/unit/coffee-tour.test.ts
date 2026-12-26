@@ -19,9 +19,9 @@ function open({ me = 'moi', at = PATH, saved, on = true, seen = [] as string[], 
     return Response.json({ cafes: body });
   });
   let click = async () => {};
-  const btn = { textContent: '', disabled: false, addEventListener: (_: string, f: () => Promise<void>) => { click = f; } }, msg = { textContent: '' };
+  const btn = { textContent: '', disabled: false, addEventListener: (_: string, f: () => Promise<void>) => { click = f; } }, msg = { textContent: '' }, pop = { shown: 0, isConnected: true, showModal() { if (!pop.isConnected) throw new Error('InvalidStateError'); pop.shown++; } };
   const main = { closest: () => main };
-  const box = { hidden: true, dataset: { path: PATH, label: 'Centre / Carré', ids: 'a b c' }, closest: () => main, querySelector: (s: string) => (s === 'button' ? btn : msg) };
+  const box = { hidden: true, dataset: { path: PATH, label: 'Centre / Carré', ids: 'a b c' }, closest: () => main, querySelector: (s: string) => (s === 'button' ? btn : s === 'dialog' ? pop : msg) };
   const label = { textContent: '' }, pill = { href: '', on: false, closest: () => main, querySelector: () => label, toggleAttribute: (_: string, on: boolean) => { pill.on = on; } };
   vi.stubGlobal('location', { pathname: at });
   const doc = Object.assign(new EventTarget(), { visibilityState: 'visible', querySelectorAll: (s: string) => (s === 'main' ? [main] : s === '[data-tour-live]' ? [pill] : [box]) });
@@ -33,7 +33,7 @@ function open({ me = 'moi', at = PATH, saved, on = true, seen = [] as string[], 
   }, () => me);
   const session = () => JSON.parse(store.get('wc:app:tour') ?? 'null');
   const visit = async (...ids: string[]) => { server.seen = [...server.seen, ...ids]; doc.dispatchEvent(new Event('wc:visit')); await flush(); };
-  return { server, phone, box, btn, msg, pill, label, session, visit, doc, tap: () => click() };
+  return { server, phone, box, btn, msg, pop, pill, label, session, visit, doc, tap: () => click() };
 }
 const running = (over = {}) => ({ me: 'moi', path: PATH, ids: ['a', 'b', 'c'], at: Date.now() - HOUR, ...over });
 afterEach(() => vi.unstubAllGlobals());
@@ -52,19 +52,29 @@ describe('Coffee Tour', () => {
     expect(start).toEqual(['start', { label: 'Centre / Carré', path: PATH, ids: ['a', 'b', 'c'], seen: ['b'], until: t.session().at + 8 * HOUR }]);
     expect(t.session()).toMatchObject({ me: 'moi', path: PATH });
     expect(t.btn.textContent).toBe('Arrêter');
+    expect([t.pop.shown, t.msg.textContent]).toEqual([1, '']); // le départ s'annonce dans une carte au centre de l'écran, pas sous le bouton
     await t.tap();
+    expect(t.pop.shown).toBe(1); // l'arrêt n'annonce rien
     expect(t.phone.at(-1)).toEqual(['end']);
     expect([t.session(), t.btn.textContent]).toEqual([null, 'Commencer']);
+  });
+  it('écran quitté pendant le départ : le tour est lancé, sans carte ni message d’échec', async () => {
+    const t = open();
+    t.pop.isConnected = false;
+    await t.tap();
+    expect([t.session() !== null, t.pop.shown, t.msg.textContent, t.btn.disabled]).toEqual([true, 0, '', false]);
   });
   it('activités en direct coupées, ou hors ligne : pas de tour, et on dit pourquoi', async () => {
     const off = open({ on: false });
     await off.tap();
     expect([off.session(), off.btn.disabled]).toEqual([null, false]);
     expect(off.msg.textContent).toContain('activités en direct');
+    expect(off.pop.shown).toBe(0);
     const lost = open({ online: false });
     await lost.tap();
     expect(lost.phone.map(([n]) => n)).not.toContain('start');
     expect(lost.msg.textContent).toContain('connexion');
+    expect(lost.pop.shown).toBe(0);
   });
   it('visite acceptée : la progression avance aussitôt ; dernier café : le tour finit', async () => {
     const t = open({ saved: running(), seen: ['a'] });

@@ -286,6 +286,19 @@ dialog.sheet.closing::backdrop { opacity: 0; transition: opacity .2s ease; }
 @keyframes dlg-out { to { opacity: 0; scale: .99; } }
 @keyframes dlg-dim { from { opacity: 0; } }
 
+/* Image agrandie au toucher (src/scripts/zoom.ts) : une carte de papier centrée, l'image aussi grande que l'écran le permet.
+   La croix a sa bande en haut de la carte : elle ne recouvre jamais un coin de l'image. */
+.zoom { --zoom-in: calc(100dvh - 2rem - var(--tap) - var(--s-3) - 4px); width: min(40rem, calc(100vw - 2rem)); max-height: calc(100dvh - 2rem); box-sizing: border-box; padding: var(--tap) var(--s-3) var(--s-3); border: 2px solid var(--ink); background: var(--paper); color: var(--ink); overflow: visible; }
+.zoom::backdrop { background: rgb(27 23 20 / .55); }
+.zoom-box { max-height: var(--zoom-in); overflow: auto; overscroll-behavior: contain; }
+.zoom-box > img { display: block; width: 100%; height: auto; max-height: var(--zoom-in); object-fit: contain; cursor: zoom-out; }
+/* Variante déplaçable : l'image garde une largeur lisible, la carte défile dans les deux sens. */
+.zoom.pan { width: min(64rem, calc(100vw - 2rem)); }
+.zoom.pan .zoom-box > img { width: max(100%, 52rem); max-width: none; max-height: none; }
+.zoom > form { position: absolute; top: 0; right: 0; margin: 0; }
+.zoom-close { display: grid; place-items: center; width: var(--tap); height: var(--tap); padding: 0; border: 0; background: none; color: var(--ink); cursor: pointer; }
+a[data-zoom] { cursor: zoom-in; }
+
 /* Volets <details> : le contenu descend en fondu ; la hauteur suit là où le navigateur sait l'animer. */
 details::details-content { opacity: 0; translate: 0 -6px; transition: opacity .2s ease, translate .28s cubic-bezier(0.2, 0, 0, 1), height .28s cubic-bezier(0.2, 0, 0, 1), content-visibility .28s allow-discrete; }
 details[open]::details-content { opacity: 1; translate: none; }

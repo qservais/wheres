@@ -59,6 +59,7 @@ const og = ogImage ?? { src: '/brand/og-default.png', alt: OG_ALT.default, width
     <ClientRouter fallback="swap" />
     <script>
       import '../scripts/router';
+      import '../scripts/zoom';
       import { initAnalytics } from '../scripts/analytics';
       import { initNative } from '../scripts/native';
       import { mountSheetExit } from '../scripts/sheet-exit';

@@ -158,7 +158,7 @@ const cafeHref = (v: { countrySlug: string; citySlug: string; cafeSlug: string }
                       <span class="v-line"><span class="v-meta">{v.cityName}</span><StatusChip status={v.retro ? 'souvenir' : v.confirmation} /></span>
                       <a class="v-drink" href={editHref} rel="nofollow" data-edit><Icon name="mug" size={18} /><span data-drink-label>{v.drink ? DRINKS[v.drink] : 'Ajouter une boisson'}</span></a>
                       {v.notePrivate && <p class="note"><span class="visually-hidden">Ta note privée : </span>{v.notePrivate}</p>}
-                      {v.photoR2Key && <a class="photo" href={`/api/visits/${v.id}/photo/`}><img src={`/api/visits/${v.id}/photo/`} alt={`Ta photo chez ${v.cafeName}`} loading="lazy" width="72" height="72" /></a>}
+                      {v.photoR2Key && <a class="photo" data-zoom href={`/api/visits/${v.id}/photo/`}><img src={`/api/visits/${v.id}/photo/`} alt={`Ta photo chez ${v.cafeName}`} loading="lazy" width="72" height="72" /></a>}
                     </div>
                     <a class="v-more" href={editHref} rel="nofollow" data-edit aria-label={`Modifier ou supprimer le passage chez ${v.cafeName}`}><span aria-hidden="true"></span></a>
                   </li>

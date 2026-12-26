@@ -109,21 +109,22 @@ test.describe('connecté', () => {
     const [t, head, bar] = await Promise.all([ticket, page.locator('.site-header'), page.locator('.dock .tabbar').last()].map(async (l) => (await l.boundingBox())!));
     expect(t.height).toBeLessThanOrEqual(bar.y - head.height);
     await page.screenshot({ path: 'test-results/ticket.png' });
-    await ticket.locator('summary').click();
+    await ticket.locator('.tk-gains summary').click();
     await expect(row).toHaveCount(4);
     await expect(row.last()).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
     await page.waitForTimeout(400);
     await page.screenshot({ path: 'test-results/ticket-ouvert.png' });
   });
-  test('« Tamponné ! » : grand, sur un aplat Miel, puis retiré', async ({ page }) => {
+  // Géométrie de la carte, à 320 et 390 px, dans Chromium et WebKit : cartes-centrees.spec.ts. Ici, le mode app : posée, puis retirée, sans débordement.
+  test('« Tamponné ! » : une carte centrée, puis retirée', async ({ page }) => {
     await page.goto('/fr/belgique/liege/8grams-store/?visite=confirmed&ticket=5000-5000', { waitUntil: 'commit' });
     const moment = page.locator('[data-moment]'), img = moment.locator('img');
     await img.waitFor();
     await page.waitForTimeout(900);
     await page.screenshot({ path: 'test-results/tamponne.png' });
-    expect((await img.boundingBox())!.width).toBeGreaterThan(page.viewportSize()!.width * .6);
-    expect(await moment.evaluate((el) => getComputedStyle(el, '::before').backgroundColor)).toBe('rgb(245, 194, 50)');
+    expect(await moment.evaluate((el) => getComputedStyle(el, '::before').backgroundColor)).not.toBe('rgb(245, 194, 50)'); // plus d'aplat Miel
+    expect((await img.boundingBox())!.width).toBeGreaterThanOrEqual(200);
     expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
     await expect(moment).toHaveCount(0);
   });
@@ -518,8 +519,20 @@ test('Coffee Tour (iPhone) : commencé d’un geste, repris après rechargement,
     expect((await begin.boundingBox())!.y, `@${width}`).toBe((await map.boundingBox())!.y);
   }
   await page.getByRole('button', { name: 'Commencer' }).click();
+  // Retour de test : la ligne sous le bouton passait inaperçue. Le départ s'annonce dans une carte au centre de l'écran, rangée d'un geste.
+  const started = page.getByRole('dialog', { name: 'C’est parti !' });
+  await expect(started).toBeVisible();
+  await expect(started).toContainText('écran verrouillé');
+  await expect(page.locator('[data-coffee-tour] > p')).toBeEmpty();
+  await page.waitForTimeout(400); // fin de l'entrée
+  const card = (await started.boundingBox())!;
+  expect(card.x).toBeGreaterThanOrEqual(0);
+  expect(card.x + card.width).toBeLessThanOrEqual(page.viewportSize()!.width);
+  expect(card.y + card.height).toBeLessThanOrEqual(page.viewportSize()!.height);
+  await page.screenshot({ path: 'test-results/depart-tour-app.png' });
+  await started.getByRole('button', { name: 'Compris' }).click();
+  await expect(started).toBeHidden();
   await expect(page.getByRole('button', { name: 'Arrêter' })).toBeVisible();
-  await expect(page.locator('[data-coffee-tour] p')).toContainText('écran verrouillé');
   const start = calls.find(([name]) => name === 'start')![1];
   expect(start).toMatchObject({ path: '/fr/belgique/liege/quartier/centre-carre/', seen: [] });
   expect(start.ids).toHaveLength(n);

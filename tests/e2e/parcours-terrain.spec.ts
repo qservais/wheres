@@ -95,6 +95,9 @@ test.describe('membre', () => {
     return visitSheet(page);
   }
   const state = (page: Page) => page.locator('[data-cafe-actions] [data-bar]').getAttribute('data-bar');
+  /** La seule saisie de la feuille : un autre jour, déplié à la demande (la note et la photo se proposent dans le ticket). */
+  const DAY = '2020-01-02';
+  const pickDay = async (sheet: ReturnType<typeof visitSheet>) => { await sheet.getByText('Un autre jour ?').click(); await sheet.locator('input[name=visitedOn]').fill(DAY); };
 
   test('double toucher sur un réseau lent : un seul envoi, boutons en attente, un seul ticket', async ({ page }) => {
     let answer!: () => void;
@@ -113,35 +116,35 @@ test.describe('membre', () => {
     expect(posts).toHaveLength(1);
   });
 
-  test('réseau coupé à l’envoi : pas de faux succès, la note reste, réessayer suffit', async ({ page }) => {
+  test('réseau coupé à l’envoi : pas de faux succès, la date choisie reste, réessayer suffit', async ({ page }) => {
     let cut = true;
     await page.route('**/api/visits/', (r) => (r.request().method() !== 'POST' ? r.fallback() : cut ? r.abort('internetdisconnected') : r.fulfill({ json: OK })));
     const sheet = await arrive(page);
     const before = await state(page);
-    await sheet.locator('textarea[name=note]').fill('Un filtre, au comptoir.');
+    await pickDay(sheet);
     await sheet.getByRole('button', { name: /Noter ma visite/ }).click();
     await expect(sheet.locator('[data-status]')).toHaveText('Connexion perdue : ta visite n’est pas encore enregistrée. Réessaie.');
     await expect(sheet).toBeVisible();
     await expect(page.locator('[data-ticket]')).toHaveCount(0);
     expect(await state(page)).toBe(before);
-    await expect(sheet.locator('textarea[name=note]')).toHaveValue('Un filtre, au comptoir.');
+    await expect(sheet.locator('input[name=visitedOn]')).toHaveValue(DAY);
     for (const b of await sheet.locator('[data-submit]').all()) await expect(b).toBeEnabled();
     cut = false;
     await sheet.getByRole('button', { name: /Noter ma visite/ }).click();
     await expect(page.locator('.cafe-actions [data-ticket]')).toHaveCount(1, { timeout: 60_000 });
     expect(posts).toHaveLength(2);
-    expect(posts[1]).toContain('Un filtre, au comptoir.');
+    expect(posts[1]).toMatch(new RegExp(`name="visitedOn"\\r\\n\\r\\n${DAY}`));
   });
 
   for (const code of [429, 503]) test(`serveur en panne (${code}) : un message sur place, on reste sur la fiche, la saisie n’est pas perdue`, async ({ page }) => {
     await page.route('**/api/visits/', (r) => (r.request().method() !== 'POST' ? r.fallback() : r.fulfill({ status: code, contentType: 'text/plain', body: 'Trop de demandes' })));
     const sheet = await arrive(page);
-    await sheet.locator('textarea[name=note]').fill('Un filtre.');
+    await pickDay(sheet);
     await sheet.getByRole('button', { name: /Noter ma visite/ }).click();
     await expect(sheet.locator('[data-status]')).toHaveText('Ça coince de notre côté : on n’a pas pu confirmer ta visite. Réessaie dans un instant, elle ne sera pas comptée deux fois.');
     await expect(sheet.locator('[data-status]')).toBeInViewport();
     await expect(page).toHaveURL(/\?tampon=1$/);
-    await expect(sheet.locator('textarea[name=note]')).toHaveValue('Un filtre.');
+    await expect(sheet.locator('input[name=visitedOn]')).toHaveValue(DAY);
     await expect(page.locator('[data-ticket]')).toHaveCount(0);
     expect(posts).toHaveLength(1); // pas de second envoi par le formulaire classique
   });
@@ -167,14 +170,14 @@ test.describe('membre', () => {
       (window as any).__vis = (v: DocumentVisibilityState) => { Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => v }); document.dispatchEvent(new Event('visibilitychange')); };
     });
     const sheet = await arrive(page);
-    await sheet.locator('textarea[name=note]').fill('Au comptoir.');
+    await pickDay(sheet);
     await sheet.getByRole('button', { name: /Confirmer sur place/ }).click();
     await expect(sheet.locator('[data-status]')).toHaveText('On cherche où tu es…');
     await page.evaluate(() => (window as any).__vis('hidden'));
     await page.evaluate(() => { (window as any).__vis('visible'); (window as any).__late(); });
     await expect(sheet.locator('[data-status]')).toHaveText('Position refusée ou introuvable. Tu peux la noter sans confirmation.');
     await expect(sheet).toBeVisible();
-    await expect(sheet.locator('textarea[name=note]')).toHaveValue('Au comptoir.');
+    await expect(sheet.locator('input[name=visitedOn]')).toHaveValue(DAY);
     await expect(sheet.getByRole('button', { name: /Noter ma visite/ })).toBeFocused();
     for (const b of await sheet.locator('[data-submit]').all()) await expect(b).toBeEnabled();
     expect(posts).toHaveLength(0);

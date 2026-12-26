@@ -88,7 +88,7 @@ const yearStarted = pp.history.some((v) => v.retro !== 'unknown' && v.visitedOn.
         {active ? (
           <section class="city-cover" aria-labelledby="cover-t">
             <div class="cc-top">
-              {activeStamp && <img class="cc-stamp" src={activeStamp.file} alt="" width={activeStamp.width} height={activeStamp.height} />}
+              {activeStamp && <a class="cc-zoom" data-zoom={`Visa de ${active.name}`} href={activeStamp.file} aria-label={`Voir le visa de ${active.name} en grand`}><img class="cc-stamp" src={activeStamp.file} alt="" width={activeStamp.width} height={activeStamp.height} /></a>}
               <div class="cc-id">
                 <p class="cc-kicker">Ma ville en cours</p>
                 <h2 id="cover-t" class="cc-city">{active.name}</h2>
@@ -186,7 +186,7 @@ const yearStarted = pp.history.some((v) => v.retro !== 'unknown' && v.visitedOn.
               const s = stampFor(c.slug);
               return (
                 <li class:list={['ville', { locked: !c.discovered }]}>
-                  {c.discovered ? <a class="v-zoom" href={s.file} aria-label={`Voir le visa de ${c.name} en grand`}><img class="v-stamp" src={s.file} alt="" width={s.width} height={s.height} loading="lazy" /></a>
+                  {c.discovered ? <a class="v-zoom" data-zoom={`Visa de ${c.name}`} href={s.file} aria-label={`Voir le visa de ${c.name} en grand`}><img class="v-stamp" src={s.file} alt="" width={s.width} height={s.height} loading="lazy" /></a>
                     : <img class="v-stamp" src={s.file} alt="" width={s.width} height={s.height} loading="lazy" />}
                   <div class="v-id">
                     <h3 class="v-city">{c.name}</h3>
@@ -308,8 +308,10 @@ const yearStarted = pp.history.some((v) => v.retro !== 'unknown' && v.visitedOn.
 
   .villes { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--s-3); }
   .ville { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: var(--s-3); align-items: start; padding: var(--s-3); border: 1px solid var(--ink); background: var(--paper-hi); }
-  .v-zoom { display: block; line-height: 0; }
+  .v-zoom, .cc-zoom { display: block; line-height: 0; }
   .v-zoom:focus-visible { outline: 2px solid var(--cobalt); outline-offset: 4px; }
+  .cc-zoom { flex: none; }
+  .cc-zoom:focus-visible { outline: 2px solid var(--paper); outline-offset: 4px; }
   .v-stamp { width: clamp(4.5rem, 22vw, 6.5rem); height: auto; max-height: 6.5rem; object-fit: contain; rotate: -2deg; }
   .locked .v-stamp { opacity: .5; filter: grayscale(.7); rotate: 0deg; }
   .v-id { display: grid; gap: var(--s-1); min-width: 0; }
