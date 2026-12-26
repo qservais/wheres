@@ -1,0 +1,193 @@
+---
+// Prototype privé (issue 152), servi en dev uniquement : « Mon Liège en 3 cafés ». Trois adresses à recommander, puis ce que voit l'ami qui reçoit le lien.
+// Vraies fiches du guide (nom, photo, rue), horaires de démonstration figés (src/lib/selection-demo.ts). Rien n'est envoyé, enregistré ni publié :
+// le choix vit dans l'adresse de la page. Un vrai lien serait un identifiant aléatoire gardé côté serveur, que l'auteur peut retirer.
+import { env } from 'cloudflare:workers';
+import Base from '../../../layouts/Base.astro';
+import SelectionCard from '../../../components/SelectionCard.astro';
+import { getDb } from '../../../db/client';
+import { listPublishedCafes } from '../../../domain/cafes';
+import { isPublishedLang } from '../../../lib/i18n';
+import { longDate, local, heure } from '../../../lib/open-status';
+import { DESSINS, MOTIFS, SLOTS, guestLines, readSelection } from '../../../lib/selection';
+import { APRES, DEMO_NOW, demoCafe, type Apres } from '../../../lib/selection-demo';
+
+const { lang } = Astro.params;
+if (!import.meta.env.DEV || !isPublishedLang(lang)) return new Response(null, { status: 404 });
+
+const sp = Astro.url.searchParams, here = `/${lang}/dev/mon-liege/`;
+const cafes = await listPublishedCafes(getDb(env), { citySlug: 'liege' });
+const bySlug = new Map(cafes.map((c) => [c.slug, c]));
+const read = readSelection(sp, (s) => bySlug.has(s));
+const selection = 'selection' in read ? read.selection : null;
+const problem = 'problem' in read && (read.problem !== 'incomplet' || SLOTS.some((s) => sp.has(s))) ? read.problem : null;
+const PROBLEM = { doublon: 'Choisis trois adresses différentes.', inconnu: 'Une adresse, un motif ou un dessin n’existe pas.', incomplet: 'Il manque un choix : trois adresses, un motif pour chacune et un dessin.' };
+
+const vue = sp.get('vue'), revoked = sp.has('revoque'), shared = sp.has('partage');
+const apres: Apres = Object.hasOwn(APRES, sp.get('apres') ?? '') ? (sp.get('apres') as Apres) : '';
+const changer = selection ? [...SLOTS, 'dessin' as const].find((s) => s === sp.get('changer')) : undefined;
+const editing = !selection || changer;
+const url = (change: Record<string, string | null>) => {
+  const q = new URLSearchParams(sp);
+  for (const [k, v] of Object.entries(change)) if (v === null) q.delete(k); else q.set(k, v);
+  return `${here}${q.size ? `?${q}` : ''}`;
+};
+const fiche = (slug: string) => { const c = bySlug.get(slug)!; return `/${lang}/${c.countrySlug}/${c.citySlug}/${c.slug}/`; };
+const author = selection?.picks.map((p) => ({ cafe: bySlug.get(p.slug), motif: p.motif })) ?? [];
+const guest = vue === 'invite' && selection
+  ? guestLines(selection, (slug) => demoCafe(slug, selection.picks.findIndex((p) => p.slug === slug), apres), DEMO_NOW, revoked)?.map((l) => ({ ...l, cafe: bySlug.get(l.slug), href: fiche(l.slug) }))
+  : null;
+const NTH = ['Première', 'Deuxième', 'Troisième'];
+const now = local(DEMO_NOW);
+---
+<Base lang={lang} title="Prototype : mon Liège en 3 cafés" description="Prototype privé, données de démonstration." canonical={new URL(here, Astro.site).href} noindex>
+  <section class="wrap proto" data-selection>
+    <p class="demo" data-demo>Prototype privé · horaires de démonstration figés, pas les vrais. Ici, nous sommes le {longDate(now.day)} à {heure(now.min)}. Rien n’est envoyé ni publié.</p>
+
+    {vue === 'invite' ? (
+      <Fragment>
+      <h1>{guest ? 'Trois cafés choisis pour toi' : 'Ce lien n’existe pas ou n’est plus partagé'}</h1>
+      {guest ? (
+        <Fragment>
+        <p class="lead">Touche une adresse pour ouvrir sa fiche : horaires, itinéraire, photos. Pas besoin de compte.</p>
+        <SelectionCard dessin={selection!.dessin} lines={guest} />
+        <p class="note">L’horaire est celui du guide à l’instant où tu ouvres ce lien, pas celui du jour où il a été créé.</p>
+        </Fragment>
+      ) : (
+        <div class="none" data-gone>
+          <p>La personne qui l’a créé peut l’avoir retiré. Le guide, lui, reste ouvert à tout le monde.</p>
+          <a class="btn btn-cta" href={`/${lang}/belgique/liege/`}>Voir les cafés de Liège</a>
+        </div>
+      )}
+      <aside class="sim" data-sim>
+        <h2>Simulation, côté destinataire</h2>
+        <p>Ce que le lien montrerait si le guide changeait après sa création.</p>
+        <ul>
+          <li><a href={url({ apres: null, revoque: null })} aria-current={!apres && !revoked ? 'true' : undefined}>Rien n’a changé</a></li>
+          {Object.entries(APRES).map(([k, label]) => <li><a href={url({ apres: k, revoque: null })} aria-current={apres === k && !revoked ? 'true' : undefined} data-apres={k}>{label}</a></li>)}
+          <li><a href={url({ revoque: '1' })} aria-current={revoked ? 'true' : undefined}>Le lien a été révoqué</a></li>
+          <li><a href={url({ vue: null, apres: null, partage: '1' })} data-back>Revenir côté auteur</a></li>
+        </ul>
+      </aside>
+      </Fragment>
+    ) : vue === 'carte' && selection ? (
+      <Fragment>
+      <h1>La carte postale seule</h1>
+      <SelectionCard dessin={selection.dessin} lines={author} />
+      <p class="note">Ce prototype ne fabrique pas encore de fichier image : la carte postale se lit ici telle qu’elle sortirait. Une image envoyée ne promet aucun horaire.</p>
+      <a href={url({ vue: null })} data-back>Revenir à ma sélection</a>
+      </Fragment>
+    ) : (
+      <Fragment>
+      <h1>Mon Liège en 3 cafés</h1>
+      {editing ? (
+        <form class="form" method="get" action={here} data-form>
+          {!changer && <p class="lead">« Tu m’emmènes où à Liège ? » Choisis trois adresses, dis pourquoi, et envoie-les à un ami. Il n’aura pas besoin de compte.</p>}
+          {problem && <p class="err" role="alert" data-error>{PROBLEM[problem]}</p>}
+          {SLOTS.map((s, i) => !changer || changer === s ? (
+            <fieldset data-slot={s}>
+              <legend>{NTH[i]} adresse</legend>
+              <label>Café
+                <select name={s} required data-cafe>
+                  <option value="">Choisir</option>
+                  {cafes.filter((c) => !changer || !selection!.picks.some((p, n) => n !== i && p.slug === c.slug)).map((c) => <option value={c.slug} selected={sp.get(s) === c.slug}>{c.name}</option>)}
+                </select>
+              </label>
+              <label>Pourquoi
+                <select name={`m${s}`} required>
+                  <option value="">Choisir</option>
+                  {Object.entries(MOTIFS).map(([k, label]) => <option value={k} selected={sp.get(`m${s}`) === k}>{label}</option>)}
+                </select>
+              </label>
+            </fieldset>
+          ) : (
+            <Fragment><input type="hidden" name={s} value={sp.get(s)} /><input type="hidden" name={`m${s}`} value={sp.get(`m${s}`)} /></Fragment>
+          ))}
+          {!changer || changer === 'dessin' ? (
+            <label>Dessin de la carte postale
+              <select name="dessin" required>
+                <option value="">Choisir</option>
+                {Object.entries(DESSINS).map(([k, d]) => <option value={k} selected={sp.get('dessin') === k}>{d.label}</option>)}
+              </select>
+            </label>
+          ) : <input type="hidden" name="dessin" value={sp.get('dessin')} />}
+          <button class="btn btn-cta" type="submit">Prévisualiser</button>
+          {changer && <a href={url({ changer: null })}>Annuler</a>}
+        </form>
+      ) : (
+        <Fragment>
+        <p class="lead">Voici exactement ce que ton ami recevra. Rien d’autre ne sort : ni ton nom, ni tes visites, ni une date.</p>
+        <SelectionCard dessin={selection!.dessin} lines={author} />
+        <ul class="edit" data-edit>
+          {author.map(({ cafe }, i) => <li><span>{cafe!.name}</span> <a href={url({ changer: SLOTS[i], partage: null, revoque: null })} data-replace={SLOTS[i]}>Remplacer</a></li>)}
+          <li><span>{DESSINS[selection!.dessin].label}</span> <a href={url({ changer: 'dessin', partage: null, revoque: null })} data-replace="dessin">Changer le dessin</a></li>
+        </ul>
+        {!shared ? <a class="btn btn-cta" href={url({ partage: '1', revoque: null })} data-share>Partager ma sélection</a> : (
+          <aside class="sim" data-shared>
+            <h2>{revoked ? 'Lien révoqué' : 'Lien prêt (simulé)'}</h2>
+            {revoked ? (
+              <Fragment>
+              <p>Ton ami ne voit plus la sélection. <strong>Une image déjà envoyée, elle, reste chez lui : on ne peut pas la reprendre.</strong></p>
+              <ul>
+                <li><a href={url({ vue: 'invite', partage: null })} data-as-guest>Voir ce que voit le destinataire</a></li>
+                <li><a href={url({ revoque: null })}>Créer un nouveau lien</a></li>
+              </ul>
+              </Fragment>
+            ) : (
+              <Fragment>
+              <p>Aperçu seulement : ce prototype n’envoie rien et ne crée aucun lien public.</p>
+              <p>Le lien ne serait pas référencé par les moteurs de recherche, mais <strong>toute personne qui l’a peut l’ouvrir</strong> tant que tu ne l’as pas révoqué. Une image déjà envoyée reste copiable, même après.</p>
+              <ul>
+                <li><a href={url({ vue: 'invite', partage: null })} data-as-guest>Ouvrir comme le destinataire</a></li>
+                <li><a href={url({ vue: 'carte' })} data-card-only>Voir la carte postale seule</a></li>
+                <li><a href={url({ revoque: '1' })} data-revoke>Révoquer le lien</a></li>
+              </ul>
+              </Fragment>
+            )}
+          </aside>
+        )}
+        </Fragment>
+      )}
+      </Fragment>
+    )}
+  </section>
+</Base>
+
+<script>
+  import { mount } from '../../../scripts/screen';
+  // Pas deux fois la même adresse : ce qui est pris ailleurs ne se choisit plus ici. Le serveur revérifie.
+  mount<HTMLFormElement>('[data-selection] [data-form]', (form) => {
+    const picks = [...form.querySelectorAll('[data-cafe]')] as unknown as HTMLSelectElement[];
+    const sync = () => { for (const s of picks) for (const o of s.options) o.disabled = !!o.value && !o.selected && picks.some((p) => p !== s && p.value === o.value); };
+    form.addEventListener('change', sync);
+    sync();
+  });
+</script>
+
+<style>
+  .proto { padding-block: var(--s-5) var(--s-7); display: grid; gap: var(--s-4); justify-items: start; }
+  .proto > * { margin: 0; }
+  h1 { font-size: var(--fs-xl); line-height: 1; overflow-wrap: anywhere; }
+  h2 { font: 700 var(--fs-md)/1.3 var(--font-ui); margin: 0; }
+  .demo { justify-self: stretch; padding: var(--s-2) var(--s-3); background: var(--miel); font: 600 var(--fs-xs)/1.4 var(--font-ui); }
+  .lead, .note { max-width: 34rem; }
+  .note { color: var(--muted); font-size: var(--fs-sm); }
+  .form { display: grid; gap: var(--s-4); width: min(100%, 30rem); justify-items: start; }
+  .form > :is(fieldset, label, p) { justify-self: stretch; margin: 0; }
+  .form label, legend { display: grid; gap: var(--s-1); font: 600 var(--fs-sm)/1.3 var(--font-ui); }
+  fieldset { border: 0; padding: 0; margin: 0; min-width: 0; display: grid; gap: var(--s-2); }
+  legend { padding: 0; font-weight: 800; }
+  select { box-sizing: border-box; width: 100%; min-width: 0; min-height: 52px; padding: 0 var(--s-2); border: var(--rule); border-radius: 0; background: var(--paper-hi); color: var(--ink); font: 400 var(--fs-md)/1.4 var(--font-ui); }
+  .err { padding: var(--s-3); border: 1px solid var(--tomate-text); color: var(--tomate-text); font: 600 var(--fs-sm)/1.4 var(--font-ui); }
+  .proto a:not(.btn) { color: var(--link); font-weight: 700; display: inline-flex; align-items: center; min-height: var(--tap); }
+  .edit, .sim ul { margin: 0; padding: 0; list-style: none; display: grid; }
+  .edit { justify-self: stretch; max-width: 24rem; border-block: var(--rule); }
+  .edit li { display: flex; flex-wrap: wrap; gap: 0 var(--s-3); justify-content: space-between; align-items: center; font-size: var(--fs-sm); }
+  .edit li + li { border-top: 1px solid color-mix(in oklab, var(--ink) 25%, transparent); }
+  .edit span { min-width: 0; overflow-wrap: anywhere; }
+  .sim { justify-self: stretch; max-width: 34rem; padding: var(--s-4); border: var(--rule); background: var(--paper-hi); display: grid; gap: var(--s-2); }
+  .sim > * { margin: 0; }
+  .sim [aria-current] { text-decoration: none; color: var(--ink); }
+  .none { display: grid; gap: var(--s-3); justify-items: start; max-width: 34rem; }
+  .none p { margin: 0; }
+</style>
