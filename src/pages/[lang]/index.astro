@@ -14,7 +14,7 @@ import { toSuggestData } from '../../lib/search-suggest';
 import { suggestEnvies } from '../../lib/explore-filters';
 import { getDb } from '../../db/client';
 import { cityPages } from '../../lib/themes';
-import { enviesFor, listCities, listPublishedCafes } from '../../domain/cafes';
+import { enviesFor, homePicks, listCities, listPublishedCafes } from '../../domain/cafes';
 import { isPublishedLang } from '../../lib/i18n';
 import { jsonLdWebSite } from '../../lib/seo';
 
@@ -25,8 +25,6 @@ Astro.response.headers.set('Cache-Control', 'public, s-maxage=300');
 const db = getDb(env);
 const [cities, cafes] = await Promise.all([listCities(db), listPublishedCafes(db)]);
 const count = (slug: string) => cafes.filter((c) => c.citySlug === slug).length;
-// Sélection d'accueil : d'abord les fiches avec une vraie photo, puis par ordre alphabétique.
-const picks = [...cafes.filter((c) => c.photo), ...cafes.filter((c) => !c.photo)].slice(0, 8);
 const liege = cities.find((c) => c.slug === 'liege');
 const envies = enviesFor(cafes.filter((c) => c.citySlug === 'liege'));
 // Chaque envie mène à sa page thématique quand elle existe (même seuil de 3 cafés), sinon à son ancre dans la page ville.
@@ -35,8 +33,8 @@ const canonical = new URL(`/${lang}/`, Astro.site).href;
 const user = Astro.locals.user;
 const liegeCafes = cafes.filter((c) => c.citySlug === 'liege');
 const cityHref = liege ? `/${lang}/${liege.countrySlug}/${liege.slug}/` : `/${lang}/explore/`;
-// Grille paire : un nombre impair laisserait une case vide.
-const grid = picks.slice(0, picks.length - (picks.length % 2));
+// Le titre annonce Liège : la sélection ne sort que de ses cafés.
+const grid = homePicks(liegeCafes);
 // Seulement les villes qui ont des cafés publiés : jamais de ville vide ni inventée.
 const shownCities = cities.filter((c) => count(c.slug) > 0);
 ---
@@ -138,7 +136,7 @@ const shownCities = cities.filter((c) => count(c.slug) > 0);
   {grid.length > 0 && (
     <section class="picks" aria-labelledby="picks-title">
       <div class="head wrap">
-        <SectionLabel id="picks-title" class="unveil" text="À Liège, en ce moment" />
+        <SectionLabel id="picks-title" class="unveil" text="À découvrir à Liège" />
         <a href={cityHref} class="btn see-all">Tout voir<Icon name="chevron-right" size={20} /></a>
       </div>
       <ul class="grid" role="list">
