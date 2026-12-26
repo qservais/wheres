@@ -72,9 +72,9 @@ const now = local(DEMO_NOW);
       </Fragment>
     ) : vue === 'carte' && selection ? (
       <Fragment>
-      <h1>La carte seule</h1>
+      <h1>La carte postale seule</h1>
       <SelectionCard dessin={selection.dessin} lines={author} />
-      <p class="note">Ce prototype ne fabrique pas encore de fichier image : la carte se lit ici telle qu’elle sortirait. Une image envoyée ne promet aucun horaire.</p>
+      <p class="note">Ce prototype ne fabrique pas encore de fichier image : la carte postale se lit ici telle qu’elle sortirait. Une image envoyée ne promet aucun horaire.</p>
       <a href={url({ vue: null })} data-back>Revenir à ma sélection</a>
       </Fragment>
     ) : (
@@ -104,7 +104,7 @@ const now = local(DEMO_NOW);
             <Fragment><input type="hidden" name={s} value={sp.get(s)} /><input type="hidden" name={`m${s}`} value={sp.get(`m${s}`)} /></Fragment>
           ))}
           {!changer || changer === 'dessin' ? (
-            <label>Dessin de la carte
+            <label>Dessin de la carte postale
               <select name="dessin" required>
                 <option value="">Choisir</option>
                 {Object.entries(DESSINS).map(([k, d]) => <option value={k} selected={sp.get('dessin') === k}>{d.label}</option>)}
@@ -122,7 +122,7 @@ const now = local(DEMO_NOW);
           {author.map(({ cafe }, i) => <li><span>{cafe!.name}</span> <a href={url({ changer: SLOTS[i], partage: null, revoque: null })} data-replace={SLOTS[i]}>Remplacer</a></li>)}
           <li><span>{DESSINS[selection!.dessin].label}</span> <a href={url({ changer: 'dessin', partage: null, revoque: null })} data-replace="dessin">Changer le dessin</a></li>
         </ul>
-        {!shared ? <a class="btn btn-cta" href={url({ partage: '1' })} data-share>Partager ma sélection</a> : (
+        {!shared ? <a class="btn btn-cta" href={url({ partage: '1', revoque: null })} data-share>Partager ma sélection</a> : (
           <aside class="sim" data-shared>
             <h2>{revoked ? 'Lien révoqué' : 'Lien prêt (simulé)'}</h2>
             {revoked ? (
@@ -139,7 +139,7 @@ const now = local(DEMO_NOW);
               <p>Le lien ne serait pas référencé par les moteurs de recherche, mais <strong>toute personne qui l’a peut l’ouvrir</strong> tant que tu ne l’as pas révoqué. Une image déjà envoyée reste copiable, même après.</p>
               <ul>
                 <li><a href={url({ vue: 'invite', partage: null })} data-as-guest>Ouvrir comme le destinataire</a></li>
-                <li><a href={url({ vue: 'carte', partage: null })} data-card-only>Voir la carte seule</a></li>
+                <li><a href={url({ vue: 'carte' })} data-card-only>Voir la carte postale seule</a></li>
                 <li><a href={url({ revoque: '1' })} data-revoke>Révoquer le lien</a></li>
               </ul>
               </Fragment>
@@ -158,7 +158,7 @@ const now = local(DEMO_NOW);
   // Pas deux fois la même adresse : ce qui est pris ailleurs ne se choisit plus ici. Le serveur revérifie.
   mount<HTMLFormElement>('[data-selection] [data-form]', (form) => {
     const picks = [...form.querySelectorAll('[data-cafe]')] as unknown as HTMLSelectElement[];
-    const sync = () => { for (const s of picks) for (const o of s.options) o.disabled = !!o.value && picks.some((p) => p !== s && p.value === o.value); };
+    const sync = () => { for (const s of picks) for (const o of s.options) o.disabled = !!o.value && !o.selected && picks.some((p) => p !== s && p.value === o.value); };
     form.addEventListener('change', sync);
     sync();
   });

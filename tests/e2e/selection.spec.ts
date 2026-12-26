@@ -73,6 +73,8 @@ test('partager, ouvrir sans compte, horaire qui change, fermeture, révocation, 
   await expect(card(page).locator('[data-open-text]')).toHaveText(Array(3).fill(/^Ouvert jusqu’à 18\sh$/));
   for (const slug of ['constantin-cafe-cathedrale', 'torrefactory-mediacite', 'utamu-coffee-n-pastries'])
     await expect(card(page).locator(`li[data-slug=${slug}] a`)).toHaveAttribute('href', `/fr/belgique/liege/${slug}/`);
+  // Le nom est la seule cible qui ouvre la fiche : 44 px au moins.
+  for (const a of await card(page).locator('h2 a').all()) expect((await a.boundingBox())!.height).toBeGreaterThanOrEqual(44);
   // Rien de privé : pas de nom d'auteur, pas de date de visite ; la page ne se référence pas et n'a pas d'image de partage à elle.
   await expect(page.locator('meta[name=robots]')).toHaveAttribute('content', 'noindex, nofollow');
   await expect(page.locator('meta[name=description]')).toHaveAttribute('content', 'Prototype privé, données de démonstration.');
@@ -96,7 +98,10 @@ test('partager, ouvrir sans compte, horaire qui change, fermeture, révocation, 
 
   // L'auteur révoque : il le lit, et le destinataire ne voit plus rien de la sélection.
   await page.goto(`${URL}?${LONG}&partage=1`);
-  await page.locator('[data-revoke]').click();
+  // Un détour par la carte postale seule ne fait pas perdre le lien ni sa révocation.
+  await page.locator('[data-card-only]').click();
+  await page.locator('[data-back]').last().click();
+  await page.locator('[data-revoke]').last().click();
   const revoked = page.locator('[data-shared]').last();
   await expect(revoked).toContainText('Lien révoqué');
   await expect(revoked).toContainText('Une image déjà envoyée, elle, reste chez lui');

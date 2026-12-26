@@ -35,7 +35,7 @@ Après les tâches, trois questions ouvertes : « Tu l'aurais envoyée telle que
 
 - **Aucun vrai lien** : la sélection est lisible dans l'adresse de la page. Un vrai lien serait un identifiant aléatoire gardé côté serveur (une table, donc une migration), que l'auteur peut retirer. La révocation est ici un état simulé.
 - **Non référencé ne veut pas dire protégé** : toute personne qui a le lien l'ouvre tant qu'il n'est pas révoqué. La page le dit à l'auteur.
-- **Pas de fichier image** : la carte se prévisualise à l'écran (« Voir la carte seule »). L'export en image et le partage natif restent à faire.
+- **Pas de fichier image** : la carte postale se prévisualise à l'écran (« Voir la carte postale seule »). L'export en image et le partage natif restent à faire.
 - **Motifs dans une liste fermée** : choix du prototype, pour qu'aucun texte privé ne sorte et que la carte garde sa mesure. Un texte libre demanderait une modération.
 - **Dessins** : le timbre de Liège et trois stickers de quartier du kit, fichiers et identifiants inchangés. La mise en page de la carte est une proposition, pas une direction artistique validée.
 - Les photos de la copie locale sont des aplats de remplacement ; les vraies photos du guide n'existent qu'en production.
