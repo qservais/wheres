@@ -2,6 +2,7 @@
 // Aucun identifiant ne sort. Un groupe de moins de cinq membres, ou son complément, n'a pas de chiffre : il désignerait quelqu'un.
 import { sql } from 'drizzle-orm';
 import type { Db } from '../../src/db/client';
+import { todayInBrussels } from '../../src/domain/secret-stickers';
 
 export const MIN_GROUP = 5;
 /** Une ligne par comportement : une requête qui rend les `user_id` concernés. */
@@ -35,7 +36,37 @@ const BEHAVIOURS: [theme: string, label: string, ids: string][] = [
   ['woffees', 'garde 200 woffees ou plus sans rien dépenser', 'SELECT user_id FROM woffee_ledger GROUP BY user_id HAVING sum(amount) >= 200 AND min(amount) >= 0'],
 ];
 
-export async function behaviours(db: Db) {
+/** Retour à 14 jours : parmi les membres dont le premier tampon a 14 jours complets de recul, la part qui a tamponné un autre jour entre J+1 et J+14.
+ *  Une visite notée ne compte pas, deux tampons le même jour non plus, et un membre compte une fois. `jours` borne la cohorte aux derniers premiers tampons mesurables. */
+async function compte(db: Db, today: string, jours?: number) {
+  return (await db.get<{ base: number; revenus: number; tampons: number; anciens: number }>(sql`
+    WITH t AS (SELECT DISTINCT user_id, visited_on d FROM visits WHERE confirmation = 'confirmed' AND user_id IN (SELECT id FROM user WHERE role = 'user')),
+      f AS (SELECT user_id, min(d) d0 FROM t GROUP BY user_id),
+      m AS (SELECT * FROM f WHERE d0 <= date(${today}, '-15 day')),
+      c AS (SELECT * FROM m WHERE ${jours ?? null} IS NULL OR d0 > date(${today}, '-15 day', '-' || ${jours ?? 0} || ' day'))
+    SELECT (SELECT count(*) FROM c) base, (SELECT count(*) FROM f) tampons, (SELECT count(*) FROM m) anciens,
+      (SELECT count(*) FROM c WHERE EXISTS (SELECT 1 FROM t WHERE t.user_id = c.user_id AND t.d > c.d0 AND t.d <= date(c.d0, '+14 day'))) revenus`))!;
+}
+const petit = (n: number) => n > 0 && n < MIN_GROUP;
+function lire({ base, revenus, tampons, anciens }: Awaited<ReturnType<typeof compte>>, today: string) {
+  if (!tampons) return 'non mesurable (aucun tampon)';
+  // Un premier tampon posé aujourd'hui a ses 14 jours complets dans 15 jours : la date ne dit rien d'un membre.
+  if (!anciens) return `non mesurable (aucun premier tampon avec 14 jours de recul, à réévaluer au plus tard le ${new Date(Date.parse(today) + 15 * 864e5).toISOString().slice(0, 10)})`;
+  if (!base) return 'non mesurable (aucun premier tampon dans la période)';
+  if (base < MIN_GROUP || petit(revenus) || petit(base - revenus)) return 'masqué (groupe trop petit)';
+  return `${revenus} sur ${base} (${Math.round((revenus / base) * 100)} %)`;
+}
+export const retour14 = async (db: Db, today: string, jours?: number) => lire(await compte(db, today, jours), today);
+
+/** Les deux lectures du rapport. La seconde est masquée si la soustraire de la première désignait un petit groupe. */
+export async function retour14Jours(db: Db, today: string) {
+  const [tout, recent] = [await compte(db, today), await compte(db, today, 28)], [a, b] = [lire(tout, today), lire(recent, today)];
+  const revenus = tout.revenus - recent.revenus, autres = tout.base - recent.base - revenus;
+  const fuite = /^\d/.test(a) && /^\d/.test(b) && (petit(revenus) || petit(autres));
+  return { 'depuis le début': a, 'premiers tampons des 28 derniers jours mesurables': fuite ? 'masqué (trop proche du total)' : b };
+}
+
+export async function behaviours(db: Db, today = todayInBrussels()) {
   const { total } = (await db.get<{ total: number }>(sql`SELECT count(*) total FROM user WHERE role = 'user'`))!;
   const report: Record<string, Record<string, string>> = {};
   for (const [theme, label, ids] of BEHAVIOURS) {
@@ -47,5 +78,5 @@ export async function behaviours(db: Db) {
   // Économie : une source n'est chiffrée que si cinq membres au moins y ont touché.
   const flows = await db.all<{ reason: string; members: number; n: number; amount: number }>(sql`SELECT reason, count(DISTINCT user_id) members, count(*) n, sum(amount) amount
     FROM woffee_ledger WHERE user_id IN (SELECT id FROM user WHERE role = 'user') GROUP BY reason ORDER BY reason`);
-  return { membres: total, report, economie: Object.fromEntries(flows.map((f) => [f.reason, f.members < MIN_GROUP ? 'masqué (groupe trop petit)' : `${f.amount} woffees en ${f.n} écritures`])) };
+  return { membres: total, report, retour14Jours: await retour14Jours(db, today), economie: Object.fromEntries(flows.map((f) => [f.reason, f.members < MIN_GROUP ? 'masqué (groupe trop petit)' : `${f.amount} woffees en ${f.n} écritures`])) };
 }

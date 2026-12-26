@@ -9,7 +9,7 @@ import { createClaim, decideClaim } from '../../src/domain/claims';
 import { OPS_ACTOR } from '../../src/domain/audit';
 import { answerQuestion, awardEclaireurs, type ContributionKind, DAILY_MAX, ECLAIREUR_STICKERS, myContributions, offerQuestion, purgeContributionPhotos, questionFor, readPayload, similarCafes, submitContribution, withdrawContribution } from '../../src/domain/contributions';
 import { acceptContribution, closeContribution, closeTwins, compare, contributionScreen, decisions, listContributions, pendingContributions, reopenContribution, questionAnswers, reconcileStickers, reviewContribution, showContribution, toReopen, undoContribution } from '../../src/domain/contribution-review';
-import { behaviours } from '../../scripts/ops/behaviours';
+import { behaviours, retour14 } from '../../scripts/ops/behaviours';
 import { alertClosure, sendContributionDigest } from '../../src/domain/contribution-mails';
 import type { Mail } from '../../src/lib/email';
 import { POST as postQuestion } from '../../src/pages/api/contributions/question';
@@ -550,6 +550,50 @@ describe('rapport des habitudes', () => {
     expect(await see(0)).toBe('0 (0 %)');
     for (const k of [1, 4, 7, 10]) expect(await see(k)).toMatch('masqué');
     expect([await see(5), await see(6), await see(11)]).toEqual(['5 (45 %)', '6 (55 %)', '11 (100 %)']);
+  });
+});
+
+describe('retour à 14 jours', () => {
+  let v = 0;
+  const visit = (userId: string, visitedOn: string, confirmation: 'confirmed' | 'declared' = 'confirmed', cafeId = 'k1') =>
+    db.insert(s.visits).values({ id: `r${++v}`, userId, cafeId, visitedOn, confirmation, createdAt: NOW });
+  const member = async (id: string, first: string, ...next: string[]) => { await seedUser(db, id); for (const d of [first, ...next]) await visit(id, d); };
+
+  it('compte une fois un membre revenu tamponner un autre jour, de J+1 à J+14', async () => {
+    await member('memeJour', '2026-12-01'); await visit('memeJour', '2026-12-01', 'confirmed', 'k2');
+    await member('notee', '2026-12-01'); await visit('notee', '2026-12-05', 'declared');
+    await member('j1', '2026-12-01', '2026-12-02');
+    await member('j14', '2026-12-01', '2026-12-15');
+    await member('j15', '2026-12-01', '2026-12-16');
+    await member('deuxRetours', '2026-12-01', '2026-12-03', '2026-12-04');
+    await member('limite', '2026-12-09', '2026-12-10'); // J+14 = hier : dernier premier tampon mesurable
+    for (const id of ['a', 'b']) await member(id, '2026-12-01', '2026-12-08');
+    for (const id of ['c', 'd']) await member(id, '2026-12-01');
+    // Trop récents : leurs 14 jours ne sont pas complets, ils n'entrent pas dans le calcul.
+    await member('recent', '2026-12-10', '2026-12-11');
+    await member('hier', '2026-12-23', '2026-12-24');
+    expect(await retour14(db, TODAY)).toBe('6 sur 11 (55 %)');
+    expect(await retour14(db, TODAY, 1)).toMatch('masqué'); // la cohorte d'un seul jour ne garde que « limite »
+    expect((await behaviours(db, TODAY)).retour14Jours).toEqual({ 'depuis le début': '6 sur 11 (55 %)', 'premiers tampons des 28 derniers jours mesurables': '6 sur 11 (55 %)' });
+  });
+
+  it('borne la cohorte de 28 jours et la masque quand la soustraire du total désignerait quelqu’un', async () => {
+    for (let i = 0; i < 10; i++) await member(`n${i}`, '2026-12-01', ...(i < 5 ? ['2026-12-02'] : []));
+    await member('ancien', '2026-11-11', '2026-11-12'); // la veille de la période : hors des 28 jours
+    expect((await behaviours(db, TODAY)).retour14Jours).toEqual({ 'depuis le début': '6 sur 11 (55 %)', 'premiers tampons des 28 derniers jours mesurables': 'masqué (trop proche du total)' });
+    expect(await retour14(db, TODAY, 28)).toBe('5 sur 10 (50 %)');
+    for (let i = 0; i < 9; i++) await member(`a${i}`, '2026-11-11', ...(i < 4 ? ['2026-11-25'] : []));
+    await member('premierJour', '2026-11-12');
+    expect((await behaviours(db, TODAY)).retour14Jours).toEqual({ 'depuis le début': '10 sur 21 (48 %)', 'premiers tampons des 28 derniers jours mesurables': '5 sur 11 (45 %)' });
+  });
+
+  it('dit « non mesurable » sans recul et masque un petit groupe', async () => {
+    expect(await retour14(db, TODAY)).toBe('non mesurable (aucun tampon)');
+    await member('recent', '2026-12-20', '2026-12-21');
+    expect(await retour14(db, TODAY)).toBe('non mesurable (aucun premier tampon avec 14 jours de recul, à réévaluer au plus tard le 2027-01-08)');
+    for (const id of ['a', 'b', 'c', 'd', 'e', 'f']) await member(id, '2026-12-01', ...(id === 'a' ? ['2026-12-02'] : []));
+    expect(await retour14(db, TODAY)).toMatch('masqué'); // un seul revenu sur six : il serait désigné
+    expect(await retour14(db, '2027-03-01', 28)).toBe('non mesurable (aucun premier tampon dans la période)');
   });
 });
 
