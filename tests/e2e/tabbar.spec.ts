@@ -84,7 +84,7 @@ test.describe('Barre de navigation', () => {
     await page.goto('/fr/explore/');
     const dock = page.locator('[data-tabbar]'), bean = dock.locator('[data-tabbar-open]');
     const by = async (dy: number) => { await page.evaluate((d) => scrollBy({ top: d, behavior: 'instant' }), dy); await page.waitForTimeout(120); };
-    await by(300);
+    for (const d of [100, 100, 100]) await by(d); // une image qui arrive au même instant n'avale qu'un geste
     await expect(dock).toHaveClass(/is-collapsed/);
     await expect(bean).toHaveAttribute('aria-expanded', 'false');
     await expect(bean).toHaveAccessibleName('Explorer. Ouvrir la navigation');
