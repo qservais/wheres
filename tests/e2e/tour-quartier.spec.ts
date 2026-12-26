@@ -48,10 +48,10 @@ for (const width of [320, 390]) test(`barre du tour à ${width} px : Retour, Car
   expect(at.map((a) => a.x)).toEqual(at.map((a) => a.x).sort((a, b) => a - b));
   for (const a of at) { expect(a.w).toBeGreaterThanOrEqual(44); expect(a.h).toBeGreaterThanOrEqual(44); }
   expect(await back(page).evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0);
-  // Un glissé lâché sur la case du retour n'ouvre pas Explorer, qui n'est plus là.
+  // Un glissé lâché sur la case du retour n'ouvre rien : ni Explorer, qui n'est plus là, ni Carte, sa voisine.
   await page.mouse.move(at[1].x, 700 - 45); await page.mouse.down(); await page.mouse.move(at[0].x, 700 - 45, { steps: 8 }); await page.mouse.up();
   await page.waitForTimeout(700);
-  expect(page.url()).not.toContain('/explore/');
+  await expect(page).toHaveURL(new RegExp(`${QUARTIER}$`));
   await page.goto(QUARTIER, { waitUntil: 'networkidle' });
   for (let i = 0; i < 3; i++) { await page.mouse.wheel(0, 200); await page.waitForTimeout(150); } // une image qui arrive au même instant n'en avale qu'un
   await expect(page.locator('.dock')).toHaveClass(/is-collapsed/);

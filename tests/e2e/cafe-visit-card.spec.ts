@@ -267,7 +267,10 @@ for (const width of [320, 390]) test(`barre à ${width} px : l’action reste ta
   expect(Math.min(a.height, b.height)).toBeGreaterThanOrEqual(44);
   for (const e of exits) await expect(e.locator('span').last()).toHaveCSS('opacity', '1');
   await expect(exits[1]).toContainText('Passeport');
-  // Sous l'en-tête aussi : l'action revient dès que la rangée est entamée.
+  // Sous l'en-tête aussi : rangée juste dégagée, deux sorties ; entamée, l'action revient.
+  await page.evaluate(() => { const r = document.querySelector('.trio')!.getBoundingClientRect(), h = document.querySelector('.site-header')!.getBoundingClientRect(); scrollBy({ top: r.top - h.bottom - 5, behavior: 'instant' }); });
+  await page.waitForTimeout(400);
+  await expect(root).toHaveAttribute('data-inline-cta', 'in');
   await page.evaluate(() => { const r = document.querySelector('.trio')!.getBoundingClientRect(), h = document.querySelector('.site-header')!.getBoundingClientRect(); scrollBy({ top: r.top - h.bottom + 15, behavior: 'instant' }); });
   await expect(root).toHaveAttribute('data-inline-cta', 'out');
   expect(await row.count()).toBe(1);

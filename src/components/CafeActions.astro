@@ -284,9 +284,9 @@ const visitCount = passages(state?.visits || 1);
       await Promise.allSettled(tab?.getAnimations({ subtree: true }).map((a) => a.finished) ?? []);
       if (label && actions.dataset.inlineCta === 'in' && !dock.classList.contains('is-collapsed') && label.scrollWidth > label.clientWidth) label.textContent = 'Retour';
     };
-    const watch = () => { // les deux marges suivent l'en-tête et la barre, message posé au-dessus compris
+    const watch = () => { // les deux marges suivent l'en-tête (top négatif : il se resserre) et la barre, message posé au-dessus compris
       seen?.disconnect();
-      const top = Math.ceil(header.getBoundingClientRect().height), bottom = Math.ceil(dock.getBoundingClientRect().height + parseFloat(getComputedStyle(dock).bottom || '0'));
+      const top = Math.ceil(header.getBoundingClientRect().height + (parseFloat(getComputedStyle(header).top) || 0)), bottom = Math.ceil(dock.getBoundingClientRect().height + parseFloat(getComputedStyle(dock).bottom || '0'));
       seen = new IntersectionObserver((all) => {
         const free = all[all.length - 1].intersectionRatio > .99;
         actions.dataset.inlineCta = free ? 'in' : 'out';
