@@ -1,0 +1,54 @@
+---
+// Fiche café : l'exception du jour (fermeture ou horaires annoncés par le café, férié resté sans confirmation), juste avant « Y aller ».
+// Rien un jour comme les autres. Le détail de toutes les dates reste dans les infos pratiques (CafeFacts).
+// Le rendu ne dépend que de la date ; le script refait le même calcul sur le téléphone, pour une fiche restée ouverte après minuit.
+import Icon from './Icon.astro';
+import { todayNotice, type Times } from '../lib/open-status';
+
+interface Props { times: Times; /** Annonce publique du café, par date. */ sources: Record<string, string> }
+const { times, sources } = Astro.props;
+const n = todayNotice(times, new Date());
+const source = n ? sources[n.day] : undefined;
+---
+<p class="today" data-today data-kind={n?.kind} data-times={JSON.stringify(times)} data-sources={JSON.stringify(sources)} hidden={!n}>
+  <Icon name="clock" size={20} />
+  <span>
+    <strong data-today-text>{n?.text}</strong>
+    <span class="more"><span data-today-detail>{n?.detail}</span><a data-today-source href={source} hidden={!source} target="_blank" rel="noopener nofollow">Voir l’annonce</a></span>
+  </span>
+</p>
+
+<script>
+  import { mount } from '../scripts/screen';
+  import { todayNotice, type Times } from '../lib/open-status';
+
+  mount('[data-today]', (el, gone) => {
+    const times: Times = JSON.parse(el.dataset.times!), sources: Record<string, string> = JSON.parse(el.dataset.sources!);
+    const link = el.querySelector<HTMLAnchorElement>('[data-today-source]')!;
+    const update = () => {
+      if (!el.isConnected) return;
+      const n = todayNotice(times, new Date());
+      el.hidden = !n;
+      if (!n) return;
+      el.dataset.kind = n.kind;
+      el.querySelector('[data-today-text]')!.textContent = n.text;
+      el.querySelector('[data-today-detail]')!.textContent = n.detail;
+      link.hidden = !sources[n.day];
+      if (sources[n.day]) link.href = sources[n.day];
+    };
+    update();
+    const timer = window.setInterval(update, 60_000);
+    document.addEventListener('visibilitychange', update, { signal: gone });
+    document.addEventListener('astro:after-swap', update, { signal: gone }); // retour sur une fiche gardée en mémoire
+    gone.addEventListener('abort', () => clearInterval(timer));
+  });
+</script>
+
+<style>
+  .today { display: flex; gap: var(--s-2); align-items: flex-start; margin: 0; padding: var(--s-3) var(--s-4); font-size: var(--fs-sm); background: var(--miel); color: var(--ink); }
+  .today[hidden] { display: none; }
+  .today > :global(.icon) { flex: none; margin-top: 1px; }
+  strong, .more { display: block; }
+  a { display: inline-flex; align-items: center; min-height: var(--tap); margin-left: var(--s-3); color: inherit; }
+  a[hidden] { display: none; }
+</style>

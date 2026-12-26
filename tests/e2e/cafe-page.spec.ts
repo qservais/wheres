@@ -1,3 +1,4 @@
+import { execFileSync } from 'node:child_process';
 import { test, expect } from '@playwright/test';
 
 // Fiche café : retour contextuel, galerie réservée, repli sans photo, ordre mobile, une seule H1.
@@ -100,4 +101,48 @@ test('carte des prix : les rubriques restent sous le titre de section, leurs heu
   expect(title).toBeGreaterThan(name);
   expect(name).toBeGreaterThan(detail);
   await expect(page.locator('.menu .s-name').first()).toHaveText('Le matin8\u00a0h\u00a030 à 11\u00a0h\u00a030');
+});
+
+// Exception du jour (issue 141) : dite avant « Y aller ». Le calcul est prouvé dans tests/unit/open-day.test.ts ; ici, ce que la fiche livre.
+const DARIUS = '/fr/belgique/liege/darius-cafe/'; // ouvert sept jours sur sept, absent des autres tests
+
+test('férié sans annonce : « Horaires à confirmer » avant « Y aller », rien un jour normal ni le lendemain', async ({ page }) => {
+  await page.clock.setFixedTime(new Date('2026-12-25T10:00:00Z'));
+  await page.goto(DARIUS);
+  const note = page.locator('[data-today]'), go = page.locator('[data-side] .go-there-btn').first();
+  await expect(note.locator('strong')).toHaveText('Horaires à confirmer aujourd’hui');
+  await expect(note.locator('[data-today-detail]')).toHaveText('vendredi 25 décembre');
+  await expect(note.locator('a')).toBeHidden(); // pas d'annonce, pas de lien
+  expect((await note.boundingBox())!.y).toBeLessThan((await go.boundingBox())!.y); // à l'écran
+  expect(await note.evaluate((n, g) => !!(n.compareDocumentPosition(g!) & Node.DOCUMENT_POSITION_FOLLOWING), await go.elementHandle())).toBe(true); // et à la lecture
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  // Minuit passe sur une fiche restée ouverte : le lendemain est un jour comme les autres.
+  await page.clock.setFixedTime(new Date('2026-12-26T10:00:00Z'));
+  await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+  await expect(note).toBeHidden();
+  await page.clock.setFixedTime(new Date('2026-12-22T10:00:00Z'));
+  await page.reload();
+  await expect(note).toBeHidden();
+});
+
+test.describe('jour annoncé par le café', () => {
+  // D'autres fichiers écrivent dans la même base locale en même temps : une base occupée se retente.
+  const d1 = (sql: string, left = 5): void => { try { execFileSync('npx', ['wrangler', 'd1', 'execute', 'DB', '--local', '--command', sql], { stdio: 'pipe' }); } catch (e) { if (!left) throw e; d1(sql, left - 1); } };
+  const day = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Brussels' }).format(new Date()), source = 'https://www.instagram.com/p/annonce-fiche/';
+  // Deux créneaux plutôt qu'une fermeture : le café reste « ouvert aujourd'hui » pour les tests qui tournent en même temps.
+  test.beforeAll(() => d1(`DELETE FROM opening_exceptions WHERE id LIKE 'e2e-fiche-%'; ${[['a', '07:00', '08:00'], ['b', '21:00', '22:00']].map(([k, o, c]) => `INSERT INTO opening_exceptions (id, cafe_id, date, closed, opens, closes, source, status) SELECT 'e2e-fiche-${k}', id, '${day}', 0, '${o}', '${c}', '${source}', 'approved' FROM cafes WHERE slug='joie-social-club'`).join('; ')}`));
+  test.afterAll(() => d1("DELETE FROM opening_exceptions WHERE id LIKE 'e2e-fiche-%'"));
+
+  test('sans JavaScript : les deux créneaux et l’annonce sont dans le HTML, une seule fois près des actions', async ({ request, page }) => {
+    const JOIE = '/fr/belgique/liege/joie-social-club/'; // un autre café que le test du férié, qui tourne en même temps
+    const html = await (await request.get(JOIE)).text();
+    expect(html.match(/data-today-text/g)).toHaveLength(1);
+    expect(html).toMatch(/Horaires particuliers aujourd’hui/);
+    await page.goto(JOIE);
+    const note = page.locator('[data-today]');
+    await expect(note.locator('[data-today-detail]')).toHaveText(/07\sh\s00–08\sh\s00, 21\sh\s00–22\sh\s00$/);
+    await expect(note.locator('a')).toHaveAttribute('href', source);
+    expect((await note.locator('a').boundingBox())!.height).toBeGreaterThanOrEqual(44);
+    await expect(page.locator('.banner')).toHaveCount(0); // pas de bandeau de fermeture à côté
+  });
 });

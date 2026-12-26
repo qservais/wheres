@@ -3,6 +3,7 @@ import { env } from 'cloudflare:workers';
 import Base from '../../../../layouts/Base.astro';
 import Icon from '../../../../components/Icon.astro';
 import SectionLabel from '../../../../components/SectionLabel.astro';
+import TodayNotice from '../../../../components/TodayNotice.astro';
 import Annotation from '../../../../components/Annotation.astro';
 import AttrChip from '../../../../components/AttrChip.astro';
 import CafeActions from '../../../../components/CafeActions.astro';
@@ -19,7 +20,7 @@ import PhotoCredit from '../../../../components/PhotoCredit.astro';
 import Regulars from '../../../../components/Regulars.astro';
 import Reviews from '../../../../components/Reviews.astro';
 import { getDb } from '../../../../db/client';
-import { OG_SIZE, frTypo, getCafe, getCity, listPublishedCafes, ogKey, photoUrl, served, tagLabel } from '../../../../domain/cafes';
+import { OG_SIZE, frTypo, getCafe, getCity, listPublishedCafes, ogKey, packTimes, photoUrl, served, tagLabel } from '../../../../domain/cafes';
 import { cityProgress } from '../../../../domain/collection';
 import { groupsOf } from '../../../../domain/cafe-groups';
 import { visitedCafeIds } from '../../../../domain/cafes';
@@ -143,6 +144,8 @@ const cited = edito ? specs.find((s) => { const k = s.toLocaleLowerCase('fr'); r
       </div>
 
       <aside class="side" aria-label="Ma visite et infos pratiques" data-side>
+        {/* Fermé pour un temps ou pour de bon : le bandeau du haut le dit déjà, pas de second message. */}
+        {cafe.status === 'published' && <TodayNotice times={packTimes(cafe)} sources={Object.fromEntries(cafe.exceptions.flatMap((e) => (e.source ? [[e.date, e.source]] : [])))} />}
         <CafeActions back={{ path: cityPath, name: city.nameFr }} cafeId={cafe.id} cafeSlug={cafe.slug} next={path} city={{ slug: city.slug, name: city.nameFr, country: city.countryName }} progress={progress} go={{ id: goId, lat: cafe.lat, lon: cafe.lon, name: cafe.name }} place={{ quartier: cafe.quartier, tags: cafe.tags }} />
         <FriendsHere cafeId={cafe.id} />
         <section class="infos" aria-labelledby="infos">

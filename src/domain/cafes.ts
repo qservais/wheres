@@ -149,7 +149,7 @@ export async function announcedOn(db: Db, day: string) {
  *  `tags` : les attributs du café, plus « ouvert » (il ouvre ce jour) et « maintenant ». Ces deux-là se filtrent mais ne s'affichent jamais parmi ses pictos. */
 export async function openings(db: Db, now = new Date()) {
   const read = await openingTimes(db, now), day = todayInBrussels(now), memo = new Map<string, Times>();
-  const all = (id: string) => memo.get(id) ?? memo.set(id, pack(read(id))).get(id)!;
+  const all = (id: string) => memo.get(id) ?? memo.set(id, packTimes(read(id))).get(id)!;
   const times = (c: Pick<CafeSummary, 'id' | 'status'>) => (c.status === 'published' ? all(c.id) : null);
   const status = (c: Pick<CafeSummary, 'id' | 'status'>) => { const t = times(c); return t ? statusAt(t, now) : TEMP_CLOSED; };
   return {
@@ -157,7 +157,8 @@ export async function openings(db: Db, now = new Date()) {
     tags: (c: Pick<CafeSummary, 'id' | 'status' | 'tags'>) => { const t = times(c); return t ? [...c.tags, ...(opensOn(t, day) ? [OPEN_TAG] : []), ...(isOpen(statusAt(t, now)) ? [NOW_TAG] : [])] : c.tags; },
   };
 }
-const pack = (t: ReturnType<Awaited<ReturnType<typeof openingTimes>>>): Times => ({ h: t.hours.map((h) => [h.weekday, h.opens, h.closes]), x: t.exceptions.map((e) => (e.closed ? [e.date, '', ''] : [e.date, e.opens, e.closes])) });
+/** Horaires d'un café dans la forme que lit lib/open-status, au rendu comme sur le téléphone. */
+export const packTimes = (t: { hours: { weekday: number; opens: string; closes: string }[]; exceptions: { date: string; closed: boolean; opens: string | null; closes: string | null }[] }): Times => ({ h: t.hours.map((h) => [h.weekday, h.opens, h.closes]), x: t.exceptions.map((e) => (e.closed ? [e.date, '', ''] : [e.date, e.opens, e.closes])) });
 export const OPEN_TAG = 'ouvert', NOW_TAG = 'maintenant';
 
 export async function getCity(db: Db, countrySlug: string, citySlug: string): Promise<City | null> {

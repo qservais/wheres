@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { dayChoices, dayLine, type Times } from '../../src/lib/open-status';
+import { dayChoices, dayLine, todayNotice, type Times } from '../../src/lib/open-status';
 
 // La page « ouverts aujourd'hui » : un café, un jour entier, avec la règle de la fiche et d'Explorer.
 const at = (d: string, h: string) => new Date(`${d}T${h}:00+01:00`); // décembre : heure d'hiver
@@ -53,5 +53,33 @@ describe('jours proposés', () => {
     expect(c.at(-1)!.holiday).toBe('Nouvel An');
     expect(dayChoices('2026-12-26').map((x) => x.day)).not.toContain(XMAS);
     expect(dayChoices('2027-03-01').map((x) => x.day).at(-1)).toBe('2027-03-29'); // lundi de Pâques, dans les 60 jours
+  });
+});
+
+// Fiche café : l'exception du jour, avant « Y aller ».
+describe('exception du jour sur la fiche', () => {
+  const say = (t: Times, d: string, h = '11:00') => { const n = todayNotice(t, at(d, h)); return n && `${n.kind} | ${n.text} | ${n.detail.replace(/\s/g, ' ')}`; };
+  it('jour normal et lendemain d’une fête : rien', () => {
+    expect(say(split, TUE)).toBeNull();
+    expect(say({ ...split, x: [[XMAS, '', '']] }, '2026-12-24')).toBeNull();
+    expect(say({ ...split, x: [[XMAS, '', '']] }, '2026-12-26')).toBeNull();
+    expect(say(split, '2026-12-20')).toBeNull(); // dimanche, fermé chaque semaine : pas une exception
+    expect(say({ h: [], x: [] }, TUE)).toBeNull(); // aucun horaire : rien d'inhabituel ce jour-là
+  });
+  it('fermeture de Noël : la reprise est donnée quand elle est connue', () => {
+    expect(say({ ...split, x: [[XMAS, '', '']] }, XMAS)).toBe('closed | Fermé aujourd’hui | vendredi 25 décembre · Rouvre demain à 10 h');
+    // Bar ouvert jusqu'à 2 h la veille : pas de « fermé » à 0 h 30, puis la ligne revient.
+    const bar: Times = { h: [0, 1, 2, 3, 4, 5, 6].map((d) => [d, '18:00', '02:00']), x: [[TUE, '', '']] };
+    expect(say(bar, TUE, '00:30')).toBeNull();
+    expect(say(bar, TUE, '03:00')).toBe('closed | Fermé aujourd’hui | mardi 22 décembre · Rouvre demain à 18 h');
+    // Le 1er janvier suit sans annonce : on ne devine pas au-delà d'un jour incertain.
+    expect(say({ ...split, x: [['2026-12-31', '', '']] }, '2026-12-31')).toBe('closed | Fermé aujourd’hui | jeudi 31 décembre');
+  });
+  it('ouverture exceptionnelle à deux créneaux, férié incertain, annonce sans heures', () => {
+    expect(say({ ...split, x: [[XMAS, '09:00', '12:30'], [XMAS, '14:00', '17:00']] }, XMAS)).toBe('special | Horaires particuliers aujourd’hui | vendredi 25 décembre · 09 h 00–12 h 30, 14 h 00–17 h 00');
+    expect(say(split, XMAS)).toBe('unsure | Horaires à confirmer aujourd’hui | vendredi 25 décembre');
+    expect(say({ ...split, x: [[TUE, null, null]] }, TUE)).toBe('unsure | Horaires à confirmer aujourd’hui | mardi 22 décembre');
+    // Férié un jour de fermeture hebdomadaire : rien d'inhabituel.
+    expect(say({ h: [[0, '10:00', '15:00']], x: [] }, XMAS)).toBeNull();
   });
 });
