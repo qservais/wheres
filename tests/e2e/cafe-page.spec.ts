@@ -126,6 +126,8 @@ test('férié sans annonce : « Horaires à confirmer » avant « Y aller », ri
 });
 
 test.describe('jour annoncé par le café', () => {
+  // Les deux tests partagent les lignes « e2e-fiche- » : sur deux workers, le ménage de l'un effacerait celles de l'autre.
+  test.describe.configure({ mode: 'default' });
   // D'autres fichiers écrivent dans la même base locale en même temps : une base occupée se retente.
   const d1 = (sql: string, left = 5): void => { try { execFileSync('npx', ['wrangler', 'd1', 'execute', 'DB', '--local', '--command', sql], { stdio: 'pipe' }); } catch (e) { if (!left) throw e; d1(sql, left - 1); } };
   const day = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Brussels' }).format(new Date()), source = 'https://www.instagram.com/p/annonce-fiche/';
