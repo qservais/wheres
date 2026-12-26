@@ -20,9 +20,13 @@ const result = (confirmedAt: number, newBadges: string[] = [], back = newBadges.
   visit: { id: 'e2e-x', visitedOn: today(), confirmedAt }, back, newBadges, woffees: newBadges.length * 50, confirmed: true, secrets: 0, ticket: { status: 'confirmed', from: 1, to: 2 },
 });
 
-test.beforeEach(async ({ context, baseURL }) => {
-  await context.addCookies([{ name: '__Secure-better-auth.session_token', value: cookie!, domain: new URL(baseURL!).hostname, path: '/', secure: true, httpOnly: true, sameSite: 'Lax' }]);
+// WebKit n'envoie pas un cookie « Secure » en http (ecrans.spec.ts) : la session y est posée sur chaque requête vers nos pages et notre API.
+test.beforeEach(async ({ page, context, baseURL, browserName }) => {
+  if (browserName !== 'webkit') return context.addCookies([{ name: '__Secure-better-auth.session_token', value: cookie!, domain: new URL(baseURL!).hostname, path: '/', secure: true, httpOnly: true, sameSite: 'Lax' }]);
+  await page.route((u) => u.origin === new URL(baseURL!).origin && /^\/(fr|api)\//.test(u.pathname), async (r) =>
+    r.fulfill({ response: await r.fetch({ headers: { ...r.request().headers(), cookie: `__Secure-better-auth.session_token=${cookie}` } }) }));
 });
+test.afterEach(({ page }) => page.unrouteAll({ behavior: 'ignoreErrors' }));
 
 /** Réponses simulées de l'API des visites, dans l'ordre des envois. Renvoie les corps reçus. */
 async function api(page: Page, ...answers: object[]) {
