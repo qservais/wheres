@@ -41,6 +41,18 @@ test.describe('pages publiques', () => {
     for (const sel of ['.btn-cta', '.hero-art img']) await expect(hero.locator(sel).first()).toBeInViewport({ ratio: 1 });
   });
 
+  test('accueil : « À découvrir à Liège » ne montre que des cafés de Liège, « Tout voir » mène à la ville', async ({ page }) => {
+    await page.goto('/fr/');
+    const picks = page.locator('section.picks');
+    await expect(picks.locator('#picks-title')).toHaveText('À découvrir à Liège');
+    await expect(picks.getByRole('link', { name: 'Tout voir' })).toHaveAttribute('href', '/fr/belgique/liege/');
+    const hrefs = await picks.locator('.grid a').evaluateAll((l) => l.map((a) => a.getAttribute('href') ?? ''));
+    expect(hrefs.length).toBeGreaterThan(0);
+    expect(hrefs.length % 2).toBe(0);
+    for (const h of hrefs) expect(h).toMatch(/^\/fr\/belgique\/liege\/[^/]+\/$/);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  });
+
   test('accueil : titre, envies et noms de café gardent l’interligne commun (1.12), l’accent d’une deuxième ligne ne touche plus la première', async ({ page }) => {
     await page.goto('/fr/');
     for (const sel of ['.hero h1', '.envies a > span:first-child', '.card .name']) {

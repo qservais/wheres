@@ -290,6 +290,12 @@ export function enviesFor<T extends EnvieCafe>(list: T[]) {
   return ENVIES.map((e) => ({ ...e, cafes: list.filter((c) => inEnvie(e.slug, e.tag, c)) })).filter((e) => e.cafes.length >= MIN_ENVIE);
 }
 
+/** Sélection d'accueil d'une ville : les fiches avec photo d'abord, l'ordre reçu ensuite, en nombre pair (un impair laisserait une case vide). */
+export function homePicks<T extends { photo?: unknown }>(list: T[], max = 8): T[] {
+  const picks = [...list.filter((c) => c.photo), ...list.filter((c) => !c.photo)].slice(0, max);
+  return picks.slice(0, picks.length - (picks.length % 2));
+}
+
 /** « Un café au hasard » : parmi les non visités s'il en reste, null si la ville est complète. */
 export function pickRandomUnvisited<T extends { id: string }>(list: T[], visited: Set<string> = new Set(), rnd = Math.random): T | null {
   const pool = list.filter((c) => !visited.has(c.id));
