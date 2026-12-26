@@ -3,6 +3,7 @@ import { isOpen, opensOn, statusAt, TEMP_CLOSED, type Times } from '../lib/open-
 import { and, asc, eq, gte, inArray } from 'drizzle-orm';
 import { chunks, type Db } from '../db/client';
 import { cafeBadges, popularCafeIds, type CafeBadge } from './cafe-badges';
+import { feries } from '../lib/jours-feries';
 import { todayInBrussels } from './secret-stickers';
 import { type CafeMenu, cafeMedia, cafes, cities, countries, fieldSources, openingExceptions, openingHours, placeLinks, visits } from '../db/schema';
 
@@ -133,6 +134,16 @@ export async function openingTimes(db: Db, now = new Date()) {
   ]);
   const of = <T extends { cafeId: string }>(rows: T[], id: string) => rows.filter((r) => r.cafeId === id).map(({ cafeId: _, ...r }) => r);
   return (id: string) => ({ hours: of(hours, id), exceptions: of(exceptions, id) });
+}
+
+/** Ce que l'app reçoit (/api/cafes.json). Un férié proche, sans annonce du café un jour où il ouvre d'habitude, y devient une date sans ouverture
+ *  établie : Cafes.swift retomberait sinon sur les horaires habituels, et un correctif natif attendrait un build. Le web, lui, lit `openings` et dit « à confirmer ». */
+export function appTimes<H extends { weekday: number }, X extends { date: string }>(t: { hours: H[]; exceptions: X[] }, now = new Date()) {
+  // Mêmes bornes basses qu'openingTimes (la nuit qui suit un férié en dépend) ; 30 jours devant, pour la liste gardée hors ligne.
+  const day = (n: number) => new Date(now.getTime() + n * 864e5).toISOString().slice(0, 10), since = day(-2), until = day(30), year = +since.slice(0, 4);
+  const unsure = [...feries(year), ...feries(year + 1)].map(([d]) => d).filter((d) => d >= since && d <= until
+    && !t.exceptions.some((e) => e.date === d) && t.hours.some((h) => h.weekday === (new Date(`${d}T12:00:00Z`).getUTCDay() + 6) % 7));
+  return { hours: t.hours, exceptions: [...t.exceptions, ...unsure.map((date) => ({ date, closed: true, opens: null, closes: null, unconfirmed: true }))] };
 }
 
 /** L'annonce publique du café, ou null : jamais « owner » ni notre page méthode. */
