@@ -14,7 +14,7 @@ import { groupByBrand, groupsOf, visitedCount } from '../../domain/cafe-groups';
 import { groupStatus } from '../../lib/open-status';
 import { countLabel } from '../../scripts/cafe-filter';
 import { cafeStatuses, isVisited, type CafeStatus } from '../../lib/cafe-status';
-import { readFilters, toggledUrl } from '../../lib/explore-filters';
+import { envieUrl, readFilters, suggestEnvies, toggledUrl } from '../../lib/explore-filters';
 import { ECLAIREURS } from '../../lib/features';
 import { isPublishedLang, t as tr } from '../../lib/i18n';
 import { jsonLdBreadcrumb } from '../../lib/seo';
@@ -50,6 +50,10 @@ const [cities, all, groups, tallies, open, statuses] = await Promise.all([
 // Une recherche qui nomme une ville mène à son guide.
 const cityHit = q && cities.find((c) => fold(c.nameFr) === fold(q) || c.slug === fold(q));
 if (cityHit) return Astro.redirect(`/${lang}/${cityHit.countrySlug}/${cityHit.slug}/`, 302);
+const available = new Set(all.flatMap((c) => open.tags(c)));
+// Une recherche qui nomme un filtre (« matcha ») mène à ce filtre : la même liste que la pastille.
+const envie = envieUrl(Astro.url, available);
+if (envie) return Astro.redirect(envie, 302);
 Astro.response.headers.set('Cache-Control', 'public, s-maxage=300');
 
 const visited = new Set([...statuses].filter(([, s]) => isVisited(s)).map(([id]) => id));
@@ -77,7 +81,6 @@ const quartiers = tally(all.flatMap((c) => (c.citySlug === homeSlug && c.quartie
   return src ? [{ name, n, src, href: n >= MIN_ENVIE ? `${homePath}quartier/${quartierSlug(name)}/` : `/${lang}/explore/?${new URLSearchParams({ q: name })}` }] : [];
 });
 const QUARTIERS_MAX = 8;
-const available = new Set(all.flatMap((c) => open.tags(c)));
 const canonical = new URL(`/${lang}/explore/`, Astro.site).href;
 const mapHref = (() => { const u = new URLSearchParams(); for (const t of tags) u.append('tag', t); if (unvisited) u.set('nonvisites', '1'); return `/${lang}/carte/${u.size ? `?${u}` : ''}`; })();
 ---
@@ -91,7 +94,7 @@ const mapHref = (() => { const u = new URLSearchParams(); for (const t of tags) 
 >
   <div class="explore wrap" data-explore data-keep data-lang={lang}>
     <header class="ex-head">
-      <Filters action={`/${lang}/explore/`} q={q} tags={tags} unvisited={unvisited} showUnvisited={Boolean(user)} available={available} quickOpen suggest={toSuggestData(all, cities, lang)}>
+      <Filters action={`/${lang}/explore/`} q={q} tags={tags} unvisited={unvisited} showUnvisited={Boolean(user)} available={available} quickOpen suggest={toSuggestData(all, cities, lang, suggestEnvies(all))}>
         <h1 slot="lead">Explorer</h1>
         <div slot="actions" class="actions">
           <a class="act" href={mapHref} data-to-map><Icon name="map" size={20} />Voir sur la carte</a>

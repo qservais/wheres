@@ -118,11 +118,18 @@ export function initCafeFilter(root: HTMLElement, items: HTMLElement[], onChange
   // Les champs cachés servent au parcours sans JS ; ici l'état vient des boutons.
   form.querySelectorAll('input[type="hidden"]').forEach((el) => el.remove());
 
-  const state = (): FilterState => ({
-    q: fold(input?.value ?? ''),
-    tags: chips.filter((c) => c.dataset.filter !== 'nonvisites' && c.getAttribute('aria-pressed') === 'true').map((c) => c.dataset.filter!),
-    unvisited: chips.some((c) => c.dataset.filter === 'nonvisites' && c.getAttribute('aria-pressed') === 'true'),
-  });
+  /** Le mot tapé nomme exactement un filtre (« matcha », `data-envie`) : on applique ce filtre, pas une recherche de texte qui ne trouverait rien. */
+  const named = () => { const q = fold(input?.value ?? '').replace(/\s+/g, ' '); return q ? chips.find((c) => c.dataset.envie?.split('|').includes(q)) : undefined; };
+  /** Le mot devient sa pastille : elle se coche, le champ se vide. Renvoie la pastille. */
+  const commit = () => { const c = named(); if (c) { c.setAttribute('aria-pressed', 'true'); input!.value = ''; input!.dispatchEvent(new Event('input', { bubbles: true })); } return c; };
+  const state = (): FilterState => {
+    const envie = named(), on = (c: HTMLElement) => c === envie || c.getAttribute('aria-pressed') === 'true';
+    return {
+      q: envie ? '' : fold(input?.value ?? ''),
+      tags: chips.filter((c) => c.dataset.filter !== 'nonvisites' && on(c)).map((c) => c.dataset.filter!),
+      unvisited: chips.some((c) => c.dataset.filter === 'nonvisites' && on(c)),
+    };
+  };
 
   /** Le sélecteur suit la liste : à côté de chaque choix, ce qu'il laisserait en plus des filtres et de la recherche en cours. Un choix sans café ne se coche pas. */
   function facets(s: FilterState) {
@@ -167,7 +174,7 @@ export function initCafeFilter(root: HTMLElement, items: HTMLElement[], onChange
     activeN.textContent = chips.filter((c) => c.getAttribute('aria-pressed') === 'true').map((c) => c.dataset.label).join(', ') || 'Recherche en cours';
     const params = new URLSearchParams();
     const tri = new URLSearchParams(location.search).get('tri'); // le tri d'Explorer n'est pas un filtre : il reste
-    if (input?.value.trim()) params.set('q', input.value.trim());
+    if (s.q) params.set('q', input!.value.trim()); // un mot qui nomme un filtre part en `tag`, comme la pastille
     for (const t of s.tags) params.append('tag', t);
     if (s.unvisited) params.set('nonvisites', '1');
     if (tri) params.set('tri', tri);
@@ -193,7 +200,8 @@ export function initCafeFilter(root: HTMLElement, items: HTMLElement[], onChange
       if (!b.closest('[data-pick]')) input?.focus(); // dans la feuille, elle reste ouverte et garde le focus
       return;
     }
-    b.setAttribute('aria-pressed', String(b.getAttribute('aria-pressed') !== 'true'));
+    // Un mot qui nomme un filtre attend encore dans le champ : il devient sa pastille avant qu'on y touche, sinon elle paraîtrait décochée et ne s'enlèverait plus.
+    if (commit() !== b) b.setAttribute('aria-pressed', String(b.getAttribute('aria-pressed') !== 'true'));
     apply();
   });
   // Bouton « Effacer les filtres » hors du formulaire (état 0 résultat).
@@ -202,7 +210,11 @@ export function initCafeFilter(root: HTMLElement, items: HTMLElement[], onChange
   }));
   let t: number | undefined;
   input?.addEventListener('input', () => { clearTimeout(t); t = window.setTimeout(() => apply(), 150); });
-  form.addEventListener('submit', (e) => { e.preventDefault(); clearTimeout(t); apply(); });
+  form.addEventListener('submit', (e) => {
+    e.preventDefault();
+    // Entrée (ou la suggestion) sur un mot qui nomme un filtre : la pastille se coche et le champ se vide, il ne reste aucun mot à retirer.
+    commit(); clearTimeout(t); apply();
+  });
 
   facets(state());
   // Le routeur vient de reporter mes visites et les cafés ouverts ce jour : seuls ces deux filtres en dépendent.
