@@ -60,7 +60,8 @@ const visited = user && page.tour !== undefined ? await visitedCafeIds(getDb(env
     <p class="lede">{frTypo(page.intro)}</p>
     {sticker && (
       <figure class="sticker">
-        <img src={sticker} alt={`Sticker ${page.label}`} width="112" height="112" />
+        <!-- Le sticker s'agrandit au toucher (src/scripts/zoom.ts) ; sans JS, le lien ouvre le dessin seul. -->
+        <a data-zoom={`Sticker ${page.label}`} href={sticker} aria-label={`Voir le sticker ${page.label} en grand`}><img src={sticker} alt={`Sticker ${page.label}`} width="112" height="112" /></a>
         <figcaption>Visite les {cafes.length} cafés du quartier pour décrocher son sticker dans ton passeport.</figcaption>
       </figure>
     )}
@@ -132,6 +133,8 @@ const visited = user && page.tour !== undefined ? await visitedCafeIds(getDb(env
   .lede { margin: 0; max-width: 38rem; font-size: var(--fs-ml); line-height: 1.45; font-weight: 500; hyphens: manual; }
   /* Sticker du quartier (kit) : à gagner sur place, posé de travers à côté du titre dès qu'il y a la place. */
   .sticker { display: flex; align-items: center; gap: var(--s-4); margin: var(--s-2) 0 0; max-width: 38rem; }
+  .sticker a { flex: none; display: block; line-height: 0; }
+  .sticker a:focus-visible { outline: 3px solid var(--focus); outline-offset: 4px; }
   .sticker img { flex: none; width: 6.5rem; height: auto; rotate: -4deg; }
   .sticker figcaption { font-size: var(--fs-sm); font-weight: 700; }
   @media (min-width: 64rem) {

@@ -4,6 +4,11 @@ import { test, expect, type Page } from '@playwright/test';
 // le départ d'un tour s'annonce dans une carte au centre de l'écran. Tout tient de 320 à 430 px, dans Chromium et dans le moteur de Safari.
 const overflow = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
 const zoomed = (page: Page) => page.locator('dialog.zoom[open]');
+/** Des stickers dus à ce compte (gagnés pendant d'autres tests) se révèlent à l'arrivée sur le passeport, par-dessus ce qu'on touche : on les passe, ils ont leurs propres tests. */
+const skipReveal = async (page: Page) => {
+  await page.waitForTimeout(300);
+  for (let i = 0; i < 15 && await page.locator('dialog[data-sticker-reveal][open]').isVisible(); i++) { await page.getByRole('button', { name: 'Continuer' }).click(); await page.waitForTimeout(200); }
+};
 /** La carte ouverte tient dans l'écran, sa croix aussi, et elle fait au moins 44 px. */
 async function fits(page: Page, card: ReturnType<Page['locator']>, label: string) {
   const vw = page.viewportSize()!, b = (await card.boundingBox())!;
@@ -41,6 +46,23 @@ test('carte illustrée de Liège : un toucher l’agrandit sans quitter la page,
   await expect(zoomed(page)).toHaveCount(0);
 });
 
+test('page de quartier : le sticker s’agrandit au toucher, la croix le range', async ({ page }) => {
+  await page.goto('/fr/belgique/liege/quartier/centre-carre/');
+  const link = page.locator('.sticker a[data-zoom]');
+  await expect(link).toHaveAttribute('href', /\/brand\/stickers\/.+\.svg/); // sans JS : le lien ouvre le dessin seul
+  const small = (await link.locator('img').boundingBox())!;
+  await link.click();
+  const dlg = zoomed(page), big = dlg.locator('img');
+  await expect(dlg).toBeVisible();
+  await expect(page).toHaveURL(/\/quartier\/centre-carre\/$/);
+  await expect(big).toHaveAttribute('alt', /^Sticker /);
+  await expect.poll(async () => (await big.boundingBox())!.width).toBeGreaterThan(small.width * 1.5);
+  await page.waitForTimeout(400); // entrée terminée
+  await fits(page, dlg, 'sticker agrandi');
+  await dlg.getByRole('button', { name: 'Fermer' }).click();
+  await expect(zoomed(page)).toHaveCount(0);
+});
+
 test.describe('membre', () => {
   const cookie = process.env.PASSPORT_COOKIE;
   test.skip(!cookie, 'PASSPORT_COOKIE absent : pas de session locale');
@@ -60,6 +82,7 @@ test.describe('membre', () => {
   for (const [width, height] of [[390, 844], [320, 568]] as const) test(`passeport à ${width} px : le visuel de la ville s’agrandit dans une carte, un toucher sur l’image la range`, async ({ page }) => {
     await page.setViewportSize({ width, height });
     await page.goto('/fr/passport/');
+    await skipReveal(page);
     const link = page.locator('a.cc-zoom[data-zoom]');
     await expect(link).toHaveAccessibleName(/^Voir le visa de .+ en grand$/);
     const small = (await link.locator('img').boundingBox())!;
