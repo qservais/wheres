@@ -16,6 +16,7 @@ const PAGES = [
   ['classement', '/fr/classement/'],
   ['boutique', '/fr/boutique/'],
   ['méthode des horaires', '/fr/methode/horaires/'],
+  ['prototype créneau (dev)', '/fr/dev/creneau/?jour=2026-12-31&debut=14:00&duree=60'],
 ] as const;
 const WEB_UA = devices['iPhone 13'].userAgent;
 const APP_SUFFIX = ' WheresCoffeeApp/1.0';
