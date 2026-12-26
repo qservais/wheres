@@ -38,6 +38,7 @@ export function ticketFictif(cas: Cas, statut: TicketStatus): Ticket {
     : deja ? [] : [{ label: 'Visite notée', amount: R.declaredVisit }];
   return {
     from: 0, to: 0, lines, total: lines.reduce((s, l) => s + l.amount, 0),
+    back: false,
     context: [deja ? `Ton ${deja + 1}e passage ici.` : 'Ton 4e café à Liège.'],
     week: ok ? ['Série de 2 semaines\u00a0: semaine validée.', 'Quête de la semaine réussie.'] : [],
     quest: ok ? null : { label: 'deux cafés d’un même quartier.', href: '#', cta: 'Voir la quête' },

@@ -46,7 +46,7 @@ export const cafeData = (locals: App.Locals, cafeId: string) => {
   return {
     state: () => once(locals, `state:${cafeId}`, async () => (uid ? cafeUserState(db, uid, cafeId) : null)),
     visits: () => once(locals, `visits:${cafeId}`, async () => (uid
-      ? db.select({ c: visits.confirmation, retro: visits.retro, on: visits.visitedOn }).from(visits).where(and(eq(visits.userId, uid), eq(visits.cafeId, cafeId))).all()
+      ? db.select({ c: visits.confirmation, retro: visits.retro, on: visits.visitedOn, at: visits.confirmedAt }).from(visits).where(and(eq(visits.userId, uid), eq(visits.cafeId, cafeId))).all()
       : [])),
     claimed: () => once(locals, `claimed:${cafeId}`, () => isClaimed(db, cafeId)),
     friends: () => once(locals, `friends:${cafeId}`, async () => (uid ? friendsAt(db, uid, cafeId) : [])),

@@ -4,6 +4,7 @@ Les plus récentes d'abord. Une ligne par décision importante. Une décision re
 
 | Date | Décision | Pourquoi | Portée |
 |---|---|---|---|
+| 26/12/2026 | Sticker « Rebonjour ! » (Habitudes, visible) : deux tampons confirmés sur place dans le même café le même jour, à 2 h d'écart au moins. 50 woffees une seule fois, et toujours une seule visite par café et par jour. « Tamponné » rouvre une feuille qui dit quand repasser. Proposition et dessin de ChatGPT | un retour le même jour ne donnait rien et ne disait pas pourquoi (retour de test) | stickers, fiche café, issue 177 |
 | 26/12/2026 | Retours du build 36, suite : « Tamponné ! » et le départ d'un tour s'annoncent en popup, sticker secret plus grand, les visuels qui le méritent s'agrandissent au toucher, la feuille « Ma visite » ne demande que ses deux boutons (note et photo après le tampon). Tampon hors ligne : mis de côté | retours de testeurs | app et site |
 | 26/12/2026 | « Moi » en trois vues : Aperçu, Adresses, Club. L'encart vers le passeport disparaît, tous les accès restent | voir ses stickers et ses passages dès l'ouverture | profil, issue 136 |
 | 26/12/2026 | Fiche café : la barre garde l'action de visite tant que la rangée de la page n'est pas entièrement dégagée, puis montre deux sorties nommées. Tour de quartier : Retour · Carte · tampon · Passeport · Moi | tamponner sans chercher le bouton | navigation, issue 170 |

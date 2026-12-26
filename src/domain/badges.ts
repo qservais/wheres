@@ -7,6 +7,7 @@ import { creditMany, WOFFEE_RULES } from './woffees';
 import { contributionMetrics, ECLAIREUR_STICKERS } from './contributions';
 import { ECLAIREURS } from '../lib/features';
 import { evaluateSecrets } from './secret-stickers';
+import { REBONJOUR } from '../lib/rebonjour';
 
 /**
  * Règles v3 (v1 : transversaux + Local Legend sur toutes visites ; v2 : paliers, quartiers, thèmes ; v3 : bienvenue,
@@ -14,6 +15,8 @@ import { evaluateSecrets } from './secret-stickers';
  * Invariant (anti-répétition) : tout compteur porte sur des cafés, des villes, des quartiers ou des avis DISTINCTS ;
  * ni une note ni une photo ne font progresser. Les visites confirmées sur place sont exigées par Local Legend,
  * Premier tampon, J'y retourne, Weekend café et Mon café préféré.
+ * `rebonjour` (confirmé lui aussi) ne se déduit pas des visites, une seule par café et par jour : il s'obtient au moment du second
+ * tampon confirmé du jour (`back`, calculé par addVisit), puis reste acquis.
  * Dérogation assumée : `cafe-prefere` compte les visites confirmées d'un même café. Elle reste bornée par l'index unique
  * (membre, café, jour) : au plus une visite par café et par jour, donc 5 visites = 5 jours différents.
  *
@@ -32,6 +35,7 @@ export const BADGE_RULES = {
     'premier-tampon': { name: 'Premier tampon', description: 'Ta première visite confirmée sur place.', target: 1 },
     'jy-retourne': { name: 'J’y retourne !', description: '3 cafés où tu es revenu, visites confirmées à des jours différents.', target: 3 },
     'cafe-prefere': { name: 'Mon café préféré', description: '5 visites confirmées du même café, 5 jours différents.', target: 5 },
+    rebonjour: { name: 'Rebonjour !', description: 'Tu repasses ? Deux tampons au même café le même jour, espacés d’au moins 2 h.', target: 1 },
     'new-city': { name: 'Nouvelle ville', description: 'Des cafés visités dans 2 villes.', target: 2 },
     'three-cities': { name: '3 villes', description: 'Des cafés visités dans 3 villes.', target: 3 },
     'explorer-100': { name: '100 cafés', description: '100 cafés différents.', target: 100 },
@@ -83,7 +87,7 @@ export const HIDDEN_GEMS_SLUG = 'hidden-gems';
 const FAMILY: Record<string, BadgeFamily> = {
   quartier: 'quartier', theme: 'theme',
   'bonjour-cafe': 'bienvenue', 'premier-tampon': 'bienvenue',
-  'jy-retourne': 'habitudes', 'cafe-prefere': 'habitudes', 'weekend-cafe': 'habitudes', specialite: 'habitudes',
+  'jy-retourne': 'habitudes', 'cafe-prefere': 'habitudes', rebonjour: 'habitudes', 'weekend-cafe': 'habitudes', specialite: 'habitudes',
   'grand-bonheur': 'avis', 'one-more': 'avis',
   'coup-de-pouce': 'eclaireurs', 'oeil-de-lynx': 'eclaireurs', 'a-la-bonne-heure': 'eclaireurs', 'denicheur-de-pepites': 'eclaireurs',
   paparazzi: 'eclaireurs', 'guide-du-coin': 'eclaireurs', eclaireur: 'eclaireurs', 'la-redaction': 'eclaireurs',
@@ -136,8 +140,8 @@ export const loadGuide = (db: Db) => Promise.all([
 ]);
 
 /** Calcule la progression et attribue (sans jamais retirer) les badges éligibles. */
-/** `award: false` = lecture seule (progression sans attribution ni woffees), pour l'affichage. `guide` : lectures déjà faites, pour un lot de membres. */
-export async function evaluateBadges(db: Db, userId: string, now = new Date(), { award = true, guide: guideP = loadGuide(db) } = {}): Promise<BadgeEvaluation> {
+/** `award: false` = lecture seule (progression sans attribution ni woffees), pour l'affichage. `guide` : lectures déjà faites, pour un lot de membres. `back` : la visite qu'on vient d'enregistrer est un retour (addVisit). */
+export async function evaluateBadges(db: Db, userId: string, now = new Date(), { award = true, guide: guideP = loadGuide(db), back = false } = {}): Promise<BadgeEvaluation> {
   const [visited, reviewed, beforeRows, validated, [refs, [gems], guide]] = await Promise.all([
     db.select({ cafeId: visits.cafeId, cityId: cafes.cityId, citySlug: cities.slug, confirmation: visits.confirmation, visitedOn: visits.visitedOn, quartier: cafes.quartier, tags: cafes.tags })
       .from(visits).innerJoin(cafes, eq(cafes.id, visits.cafeId)).innerJoin(cities, eq(cities.id, cafes.cityId)).where(eq(visits.userId, userId)),
@@ -174,6 +178,7 @@ export async function evaluateBadges(db: Db, userId: string, now = new Date(), {
     ['premier-tampon', confirmedSet.size],
     ['jy-retourne', [...confirmedDays.values()].filter((n) => n >= 2).length],
     ['cafe-prefere', Math.max(0, ...confirmedDays.values())],
+    ['rebonjour', back || before.has(REBONJOUR) ? 1 : 0],
     ['new-city', cityCount],
     ['three-cities', cityCount],
     ['coffee-traveller', cityCount],

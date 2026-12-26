@@ -1,0 +1,163 @@
+import { test, expect, type Page } from '@playwright/test';
+import { execFileSync } from 'node:child_process';
+import { backCopy, backState, REBONJOUR_FAIL } from '../../src/lib/rebonjour';
+
+// « Rebonjour ! » (issue 177) : sur un café déjà tamponné aujourd'hui, « Tamponné » rouvre une feuille qui dit quand repasser,
+// puis propose de tamponner à nouveau ; le retour confirmé révèle le sticker.
+// L'API des visites est simulée pour les gestes : rien n'est écrit. La règle du serveur (2 h, confirmé sur place, une seule fois)
+// est prouvée par tests/integration/badges-v3.test.ts. Seul le dernier test pose une visite dans la D1 locale, et l'enlève.
+const cookie = process.env.PASSPORT_COOKIE;
+test.skip(!cookie, 'PASSPORT_COOKIE absent : pas de session locale');
+
+const FICHE = '/fr/belgique/liege/8grams-store/';
+const MIN = 60_000;
+const today = () => new Date().toLocaleDateString('en-CA', { timeZone: 'Europe/Brussels' });
+const brusselsHour = () => Number(new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Brussels', hour: '2-digit', hourCycle: 'h23' }).format(new Date()));
+const sheet = (page: Page) => page.locator('[data-rb]:popover-open');
+const pill = (page: Page) => page.locator('.trio .stamped');
+const result = (confirmedAt: number, newBadges: string[] = []) => ({
+  visit: { id: 'e2e-x', visitedOn: today(), confirmedAt }, newBadges, woffees: newBadges.length * 50, confirmed: true, secrets: 0, ticket: { status: 'confirmed', from: 1, to: 2 },
+});
+
+test.beforeEach(async ({ context, baseURL }) => {
+  await context.addCookies([{ name: '__Secure-better-auth.session_token', value: cookie!, domain: new URL(baseURL!).hostname, path: '/', secure: true, httpOnly: true, sameSite: 'Lax' }]);
+});
+
+/** Réponses simulées de l'API des visites, dans l'ordre des envois. Renvoie les corps reçus. */
+async function api(page: Page, ...answers: object[]) {
+  const posts: string[] = [];
+  await page.route('**/api/visits/', (r) => {
+    if (r.request().method() !== 'POST') return r.fallback();
+    posts.push(r.request().postData() ?? '');
+    return r.fulfill({ json: answers[Math.min(posts.length, answers.length) - 1] });
+  });
+  return posts;
+}
+
+/** La position lue par la page : au comptoir, loin (delta en degrés), ou refusée. Simulée dans la page : les permissions de Playwright n'existent pas dans WebKit. */
+const position = (page: Page, delta: number | null = 0) => page.evaluate((d) => {
+  const el = document.querySelector<HTMLElement>('[data-cafe-actions]')!;
+  navigator.geolocation.getCurrentPosition = (ok, ko) => (d === null
+    ? ko?.({ code: 1, message: '', PERMISSION_DENIED: 1, POSITION_UNAVAILABLE: 2, TIMEOUT: 3 })
+    : ok({ coords: { latitude: Number(el.dataset.lat) + d, longitude: Number(el.dataset.lon), accuracy: 10 } } as GeolocationPosition));
+}, delta);
+
+/** Arrive sur la fiche et pose le premier tampon du jour, confirmé il y a `ago` minutes (réponse simulée). */
+async function stamped(page: Page, ago: number, ...next: object[]) {
+  const first = Date.now() - ago * MIN;
+  const posts = await api(page, result(first), ...next);
+  await page.goto(FICHE);
+  await position(page);
+  await page.locator('.trio .visit-btn.go').click();
+  await page.locator('[popover].sheet:popover-open').getByRole('button', { name: /Confirmer sur place/ }).click();
+  await expect(page.locator('.cafe-actions [data-ticket]')).toHaveCount(1, { timeout: 60_000 });
+  await expect(page.locator('[data-moment]')).toHaveCount(0);
+  await expect(pill(page)).toBeVisible();
+  return { first, posts };
+}
+
+for (const [width, height] of [[390, 844], [320, 568]] as const) {
+  test(`${width} px · trop tôt : « Tamponné » rouvre une feuille qui dit quand repasser, sans rien envoyer`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    const { first, posts } = await stamped(page, 10);
+    const copy = backCopy(backState(first, false), first); // « à partir de 11 h 10 », ou « demain » après 22 h
+    expect(copy.go).toBeUndefined();
+    // La pastille de la rangée et celle de la barre du bas ouvrent la même feuille.
+    expect(await page.locator('.bar .stamped').getAttribute('popovertarget')).toBe(await pill(page).getAttribute('popovertarget'));
+    await pill(page).click();
+    const dlg = page.getByRole('dialog', { name: copy.title });
+    await expect(dlg).toBeVisible();
+    await expect(dlg.locator('[data-rb-text]')).toHaveText(copy.text);
+    await expect(dlg.getByRole('button', { name: 'Tamponner à nouveau' })).toBeHidden();
+    await expect(dlg.getByRole('link', { name: 'Voir mon journal' })).toBeHidden();
+    await page.waitForTimeout(400); // feuille posée
+    const vw = page.viewportSize()!, box = (await dlg.boundingBox())!;
+    expect(box.y).toBeGreaterThanOrEqual(0);
+    expect(box.y + box.height).toBeLessThanOrEqual(vw.height + 1);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
+    const close = dlg.getByRole('button', { name: 'Fermer' });
+    expect((await close.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+    await close.click();
+    await expect(sheet(page)).toHaveCount(0);
+    expect(posts).toHaveLength(1); // le premier tampon seulement
+  });
+}
+
+test.describe('deux heures après le premier tampon', () => {
+  test.skip(() => brusselsHour() < 3, 'avant 3 h du matin, un tampon vieux de 3 h est de la veille');
+
+  test('« Tamponner à nouveau » lit la position, le sticker se révèle, puis la feuille dit qu’il est acquis', async ({ page }) => {
+    const first = Date.now() - 180 * MIN;
+    const { posts } = await stamped(page, 180, result(first, ['rebonjour']));
+    await pill(page).click();
+    const dlg = page.getByRole('dialog', { name: 'Tiens, te revoilà !' });
+    await expect(dlg).toBeVisible();
+    const go = dlg.getByRole('button', { name: 'Tamponner à nouveau' });
+    expect((await go.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+    await go.click();
+    const reveal = page.locator('dialog[data-sticker-reveal]');
+    await expect(reveal).toBeVisible({ timeout: 15_000 });
+    await expect(reveal.getByRole('heading')).toHaveText('Rebonjour !');
+    await expect(reveal.locator('[data-rv-art] img')).toHaveAttribute('src', /49-rebonjour\.svg/);
+    await page.getByRole('button', { name: 'Continuer' }).click();
+    await expect(reveal).toBeHidden();
+    expect(posts).toHaveLength(2);
+    expect(posts[1]).toMatch(/name="mode"\r\n\r\nonsite/);
+    expect(posts[1]).toMatch(/name="lat"\r\n\r\n\d/);
+    await expect(sheet(page)).toHaveCount(0);
+    // Sticker acquis : plus de bouton, plus de demande de position.
+    await pill(page).click();
+    const held = page.getByRole('dialog', { name: 'Rebonjour !' });
+    await expect(held.locator('[data-rb-text]')).toHaveText('Tu as déjà tamponné ici aujourd’hui. Ton passeport compte une visite par café et par jour.');
+    await expect(held.getByRole('link', { name: 'Voir mon journal' })).toBeVisible();
+    await expect(held.getByRole('button', { name: /Tamponner à nouveau|Réessayer/ })).toBeHidden();
+  });
+
+  test('retour pas confirmé par le serveur : le message le dit, « Réessayer », ni cachet ni ticket de plus', async ({ page }) => {
+    const first = Date.now() - 180 * MIN;
+    const { posts } = await stamped(page, 180, result(first));
+    await pill(page).click();
+    await position(page, 1); // à une centaine de kilomètres
+    await sheet(page).getByRole('button', { name: 'Tamponner à nouveau' }).click();
+    await expect(sheet(page).locator('[data-status]')).toHaveText(REBONJOUR_FAIL);
+    await expect(sheet(page).getByRole('button', { name: 'Réessayer' })).toBeEnabled();
+    expect(posts).toHaveLength(2);
+    await expect(page.locator('[data-moment]')).toHaveCount(0);
+    await expect(page.locator('.cafe-actions [data-ticket]')).toHaveCount(1); // celui du premier tampon
+    await expect(page.locator('dialog[data-sticker-reveal]')).toBeHidden();
+  });
+
+  test('position refusée : même message, rien n’est envoyé', async ({ page }) => {
+    const { posts } = await stamped(page, 180);
+    await pill(page).click();
+    await position(page, null);
+    await sheet(page).getByRole('button', { name: 'Tamponner à nouveau' }).click();
+    await expect(sheet(page).locator('[data-status]')).toHaveText(REBONJOUR_FAIL);
+    await expect(sheet(page).getByRole('button', { name: 'Réessayer' })).toBeEnabled();
+    expect(posts).toHaveLength(1);
+  });
+});
+
+test('tampon du menu sur un café déjà tamponné aujourd’hui : la feuille s’ouvre d’elle-même (rendu du serveur)', async ({ page }) => {
+  const sql = <T = Record<string, unknown>>(command: string) =>
+    JSON.parse(execFileSync('npx', ['wrangler', 'd1', 'execute', 'DB', '--local', '--json', '--command', command], { stdio: 'pipe' }).toString()).flatMap((r: { results: T[] }) => r.results) as T[];
+  const [me] = sql<{ id: string }>(`SELECT user_id AS id FROM session WHERE token = '${decodeURIComponent(cookie!).split('.')[0].replace(/[^\w-]/g, '')}'`);
+  // Un café que ce compte n'a jamais visité : aucun autre test ne lit son état.
+  const [cafe] = sql<{ id: string; path: string }>(`SELECT c.id, '/fr/' || k.slug || '/' || v.slug || '/' || c.slug || '/' AS path FROM cafes c JOIN cities v ON v.id = c.city_id JOIN countries k ON k.id = v.country_id
+    WHERE c.status = 'published' AND c.slug <> '8grams-store' AND c.id NOT IN (SELECT cafe_id FROM visits WHERE user_id = '${me.id}') ORDER BY c.slug DESC LIMIT 1`);
+  const at = Date.now();
+  const clean = () => sql(`DELETE FROM visits WHERE id = 'e2e-rebonjour'`);
+  clean();
+  sql(`INSERT INTO visits (id, user_id, cafe_id, visited_on, confirmation, created_at, confirmed_at) VALUES ('e2e-rebonjour', '${me.id}', '${cafe.id}', '${today()}', 'confirmed', ${at}, ${at})`);
+  try {
+    await page.goto(`${cafe.path}?tampon=1`);
+    const copy = backCopy(backState(at, false), at);
+    const dlg = page.getByRole('dialog', { name: copy.title });
+    await expect(dlg).toBeVisible();
+    await expect(dlg.locator('[data-rb-text]')).toHaveText(copy.text);
+    await expect(pill(page)).toBeVisible();
+    await expect(page.getByRole('dialog', { name: 'Ma visite' })).toBeHidden(); // pas la feuille du premier tampon
+  } finally {
+    clean();
+  }
+});
