@@ -9,7 +9,7 @@ import Filters from '../../components/Filters.astro';
 import { getDb } from '../../db/client';
 import { focus, fold, listCities, listPublishedCafes, openings, photoUrl, visitedCafeIds } from '../../domain/cafes';
 import { toSuggestData } from '../../lib/search-suggest';
-import { readFilters, toggledUrl } from '../../lib/explore-filters';
+import { envieUrl, readFilters, suggestEnvies, toggledUrl } from '../../lib/explore-filters';
 import { isPublishedLang } from '../../lib/i18n';
 import { jsonLdBreadcrumb } from '../../lib/seo';
 
@@ -27,8 +27,11 @@ const [all, visited, cities, open] = await Promise.all([
   listCities(db),
   openings(db),
 ]);
-Astro.response.headers.set('Cache-Control', user ? 'private, no-store' : 'public, s-maxage=300');
 const available = new Set(all.flatMap((c) => open.tags(c)));
+// Une recherche qui nomme un filtre (« matcha ») mène à ce filtre : la même liste que la pastille.
+const envie = envieUrl(Astro.url, available);
+if (envie) return Astro.redirect(envie, 302);
+Astro.response.headers.set('Cache-Control', user ? 'private, no-store' : 'public, s-maxage=300');
 const isShown = (c: (typeof all)[number]) => tags.every((t) => open.tags(c).includes(t)) && (!unvisited || !visited.has(c.id)) && (!q || fold(`${c.name} ${c.address} ${c.quartier ?? ''}`).includes(fold(q)));
 const shownN = all.filter(isShown).length;
 const canonical = new URL(`/${lang}/carte/`, Astro.site).href;
@@ -47,7 +50,7 @@ const canonical = new URL(`/${lang}/carte/`, Astro.site).href;
         <h1>La carte des cafés</h1>
         <p class="count" data-count aria-live="polite">{shownN} café{shownN > 1 ? 's' : ''}</p>
       </div>
-      <Filters action={`/${lang}/carte/`} q={q} tags={tags} unvisited={unvisited} showUnvisited={Boolean(user)} available={available} idPrefix="carte" suggest={toSuggestData(all, cities, lang)} />
+      <Filters action={`/${lang}/carte/`} q={q} tags={tags} unvisited={unvisited} showUnvisited={Boolean(user)} available={available} idPrefix="carte" suggest={toSuggestData(all, cities, lang, suggestEnvies(all))} />
 
       <ol class="ribbon" role="list" data-ribbon aria-label="Cafés">
         {all.map((c) => (

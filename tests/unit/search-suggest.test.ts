@@ -30,6 +30,16 @@ describe('suggest', () => {
     expect(r.find((s) => s.kind === 'rue')).toMatchObject({ label: 'Rue de la Cathédrale', q: 'Rue de la Cathédrale', sub: 'Rue · 2 cafés' });
     expect(r.find((s) => s.kind === 'quartier')).toMatchObject({ q: 'Saint-Paul / Cathédrale' });
   });
+  it('un filtre se propose par son nom, avant le reste, sans cacher les cafés au nom proche', () => {
+    const d: SuggestData = { ...data, cafes: [...data.cafes, { n: 'Matcha Bar', a: 'Rue Neuve 1', d: null, h: '/fr/belgique/liege/matcha-bar/' }], envies: [{ n: 'Matcha', k: ['matcha'], c: 7 }, { n: 'Chiens admis', k: ['chiens', 'chiens bienvenus', 'chiens admis'], c: 1 }] };
+    const r = suggest(d, 'MATC');
+    expect(r[0]).toEqual({ kind: 'filtre', label: 'Matcha', sub: 'Filtre · 7 cafés', q: 'Matcha' });
+    expect(r.map((s) => s.label)).toContain('Matcha Bar');
+    expect(suggest(d, 'bienvenus')[0]).toMatchObject({ kind: 'filtre', label: 'Chiens admis', sub: 'Filtre · 1 café' });
+    expect(suggest(d, '').some((s) => s.kind === 'filtre')).toBe(false); // champ vide : inchangé
+    expect(suggest(d, 'at').some((s) => s.kind === 'filtre')).toBe(false); // milieu d'un mot : pas un filtre
+    expect(suggest(data, 'matcha')).toEqual([]); // page sans filtres
+  });
   it('aucun résultat inventé', () => expect(suggest(data, 'zzz')).toEqual([]));
   it('streetOf retire le numéro', () => {
     expect(streetOf('Rue Charles Magnette 2/A')).toBe('Rue Charles Magnette');

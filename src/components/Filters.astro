@@ -5,7 +5,7 @@ import Icon, { type IconName } from './Icon.astro';
 import SearchBox from './SearchBox.astro';
 import type { SuggestData } from '../lib/search-suggest';
 import { FILTER_TAGS, NOW_TAG, OPEN_TAG } from '../domain/cafes';
-import { TAG_ICONS, attrLabel } from '../lib/explore-filters';
+import { TAG_ICONS, attrLabel, envieNames } from '../lib/explore-filters';
 import { holidayNote, local } from '../lib/open-status';
 
 interface Props {
@@ -25,12 +25,12 @@ const now = tags.includes(NOW_TAG);
 const active = tags.length + (unvisited ? 1 : 0), picked = active - (quickOpen && now ? 1 : 0);
 const note = holidayNote(local(new Date()).day); // tenue à jour par scripts/open-status
 const sheet = `${idPrefix}-filtres`;
-const options: { id: string; value: string; label: string; icon: IconName; on: boolean }[] = [
+const options: { id: string; value: string; label: string; icon: IconName; on: boolean; envie?: string }[] = [
   ...(quickOpen ? [] : [{ id: NOW_TAG, value: `tag:${NOW_TAG}`, label: 'Ouvert maintenant', icon: 'clock' as const, on: now }]),
   // Actif sans résultat (férié sans ouverture confirmée) : la pastille reste, pour le lire et l'enlever.
   ...(available.has(OPEN_TAG) || tags.includes(OPEN_TAG) ? [{ id: OPEN_TAG, value: `tag:${OPEN_TAG}`, label: 'Ouvert aujourd’hui', icon: 'clock' as const, on: tags.includes(OPEN_TAG) }] : []),
   ...(showUnvisited ? [{ id: 'nonvisites', value: 'nonvisites', label: 'Pas encore visités', icon: 'calendar' as const, on: unvisited }] : []),
-  ...FILTER_TAGS.filter((f) => available.has(f.tag)).map((f) => ({ id: f.tag, value: `tag:${f.tag}`, label: attrLabel(f.tag), icon: TAG_ICONS[f.tag], on: tags.includes(f.tag) })),
+  ...FILTER_TAGS.filter((f) => available.has(f.tag)).map((f) => ({ id: f.tag, value: `tag:${f.tag}`, label: attrLabel(f.tag), icon: TAG_ICONS[f.tag], on: tags.includes(f.tag), envie: envieNames(f.tag).join('|') })),
 ];
 ---
 <form class="filters" id={`${idPrefix}-form`} action={action} method="get" role="search" aria-label={searchLabel} data-filters>
@@ -55,7 +55,7 @@ const options: { id: string; value: string; label: string; icon: IconName; on: b
     {!quickOpen && <p class="note" data-holiday hidden={!note}><span>{note}</span></p>}
     <div class="opts" role="group" aria-label="Filtres">
       {options.map((o) => (
-        <button type="submit" class="opt" name="toggle" value={o.value} aria-pressed={o.on ? 'true' : 'false'} data-filter={o.id} data-label={o.label}>
+        <button type="submit" class="opt" name="toggle" value={o.value} aria-pressed={o.on ? 'true' : 'false'} data-filter={o.id} data-label={o.label} data-envie={o.envie}>
           <Icon name={o.icon} size={20} /><span class="l">{o.label}</span><span class="n" data-opt-n></span><span class="box" aria-hidden="true"><Icon name="check" size={16} /></span>
         </button>
       ))}

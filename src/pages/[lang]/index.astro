@@ -11,6 +11,7 @@ import Mascot from '../../components/Mascot.astro';
 import ResumeStrip from '../../components/ResumeStrip.astro';
 import SearchBox from '../../components/SearchBox.astro';
 import { toSuggestData } from '../../lib/search-suggest';
+import { suggestEnvies } from '../../lib/explore-filters';
 import { getDb } from '../../db/client';
 import { cityPages } from '../../lib/themes';
 import { enviesFor, listCities, listPublishedCafes } from '../../domain/cafes';
@@ -82,7 +83,7 @@ const shownCities = cities.filter((c) => count(c.slug) > 0);
 
     <div class="hero-tools">
       <form class="search" action={`/${lang}/explore/`} method="get" role="search" aria-label="Chercher un café">
-        <SearchBox id="q" placeholder="Café, rue, quartier…" data={toSuggestData(cafes, shownCities, lang)} class="hero-box" />
+        <SearchBox id="q" placeholder="Café, rue, quartier…" data={toSuggestData(cafes, shownCities, lang, suggestEnvies(cafes))} class="hero-box" />
         <button type="submit" class="search-go">Chercher</button>
       </form>
       <div class="go">

@@ -5,14 +5,17 @@ import { fold } from '../scripts/cafe-filter';
 /** Café tel qu'embarqué dans la page : n = nom, a = adresse, d = quartier, h = lien de la fiche. */
 export type SuggestCafe = { n: string; a: string; d: string | null; h: string };
 export type SuggestCity = { n: string; h: string };
-export type SuggestData = { cafes: SuggestCafe[]; cities: SuggestCity[] };
-/** kind café/ville : lien ; rue/quartier : texte de recherche à appliquer. */
-export type Suggestion = { kind: 'cafe' | 'rue' | 'quartier' | 'ville'; label: string; sub: string; href?: string; q?: string };
+/** Filtre proposé : n = libellé, k = noms reconnus (pliés), c = nombre de cafés. */
+export type SuggestEnvie = { n: string; k: string[]; c: number };
+export type SuggestData = { cafes: SuggestCafe[]; cities: SuggestCity[]; envies?: SuggestEnvie[] };
+/** kind café/ville : lien ; rue/quartier/filtre : texte de recherche à appliquer (un nom de filtre coche sa pastille, cafe-filter). */
+export type Suggestion = { kind: 'cafe' | 'rue' | 'quartier' | 'ville' | 'filtre'; label: string; sub: string; href?: string; q?: string };
 
 export const toSuggestData = (
   cafes: { name: string; address: string; quartier: string | null; slug: string; citySlug: string; countrySlug: string }[],
-  cities: { nameFr: string; slug: string; countrySlug: string }[], lang: string,
+  cities: { nameFr: string; slug: string; countrySlug: string }[], lang: string, envies?: SuggestEnvie[],
 ): SuggestData => ({
+  envies,
   cafes: cafes.map((c) => ({ n: c.name, a: c.address, d: c.quartier, h: `/${lang}/${c.countrySlug}/${c.citySlug}/${c.slug}/` })),
   cities: cities.map((c) => ({ n: c.nameFr, h: `/${lang}/${c.countrySlug}/${c.slug}/` })),
 });
@@ -47,6 +50,9 @@ export function suggest(data: SuggestData, raw: string, max = 8): Suggestion[] {
     .map(([s, n]): Suggestion => ({ kind: 'rue', label: s, sub: `Rue · ${plural(n)}`, q: s }));
   const qs = ranked(quartiers, ([d]) => d).map(quartier);
   const cs = ranked(data.cities, (c) => c.n).map(city);
-  // Villes et quartiers d'abord (peu nombreux, très parlants), puis les cafés, puis les rues.
-  return [...cs, ...qs.slice(0, 3), ...cafes.slice(0, 5), ...streets.slice(0, 3)].slice(0, max);
+  // Un filtre ne se propose que par un début de mot : « at » ne doit pas faire passer « Matcha » devant les cafés.
+  const es = (data.envies ?? []).filter((e) => e.k.some((k) => k.startsWith(q) || k.includes(` ${q}`)))
+    .map((e): Suggestion => ({ kind: 'filtre', label: e.n, sub: `Filtre · ${plural(e.c)}`, q: e.n }));
+  // Filtres, villes et quartiers d'abord (peu nombreux, très parlants), puis les cafés, puis les rues.
+  return [...es.slice(0, 2), ...cs, ...qs.slice(0, 3), ...cafes.slice(0, 5), ...streets.slice(0, 3)].slice(0, max);
 }

@@ -7,7 +7,7 @@ import SectionLabel from '../../../../components/SectionLabel.astro';
 import Progress from '../../../../components/Progress.astro';
 import { getDb } from '../../../../db/client';
 import Filters from '../../../../components/Filters.astro';
-import { readFilters, toggledUrl } from '../../../../lib/explore-filters';
+import { envieUrl, readFilters, toggledUrl } from '../../../../lib/explore-filters';
 import { enviesFor, fold, frTypo, photoUrl, pickRandomUnvisited, quartierSlug, openings } from '../../../../domain/cafes';
 import { cityProgress, listFavorites, listVisits } from '../../../../domain/collection';
 import { cafeStatuses, isVisited, type CafeStatus } from '../../../../lib/cafe-status';
@@ -37,6 +37,9 @@ const toggled = toggledUrl(Astro.url);
 if (toggled) return Astro.redirect(`${toggled}#toutes`, 303);
 const filters = readFilters(Astro.url.searchParams);
 const open = await openings(db);
+// Une recherche qui nomme un filtre (« matcha ») mène à ce filtre : la même liste que la pastille.
+const envie = envieUrl(Astro.url, new Set(cafes.flatMap((c) => open.tags(c))));
+if (envie) return Astro.redirect(`${envie}#toutes`, 302);
 
 const user = Astro.locals.user;
 const [statuses, progress] = user

@@ -15,7 +15,7 @@ export default defineConfig({
     // Mobile d'abord : 390 × 844.
     { name: 'mobile', testIgnore: /(app-mode|ecrans|onglets)\.spec\.ts$/, use: { ...devices['iPhone 13'], viewport: { width: 390, height: 844 }, browserName: 'chromium' } },
     // Les mêmes écrans ailleurs : moteur de Safari, bureau, tablette, petit téléphone.
-    { name: 'webkit', testMatch: /(ecrans|onglets|bons|tampon)\.spec\.ts$/, use: { ...devices['iPhone 13'] } },
+    { name: 'webkit', testMatch: /(ecrans|onglets|bons|tampon|recherche-envies)\.spec\.ts$/, use: { ...devices['iPhone 13'] } },
     { name: 'bureau', testMatch: /ecrans\.spec\.ts$/, use: { ...devices['Desktop Chrome'], viewport: { width: 1280, height: 800 } } },
     { name: 'tablette', testMatch: /ecrans\.spec\.ts$/, use: { ...devices['iPad Mini'], browserName: 'chromium' } },
     { name: 'petit', testMatch: /ecrans\.spec\.ts$/, use: { ...devices['iPhone SE'], viewport: { width: 320, height: 568 }, browserName: 'chromium' } },

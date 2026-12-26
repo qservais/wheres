@@ -1,6 +1,6 @@
 // Filtres de liste (Explorer, page ville, carte) : état lu dans l'URL, jamais de position dedans.
 import type { IconName } from '../components/Icon.astro';
-import { tagLabel } from '../domain/cafes';
+import { FILTER_TAGS, fold, tagLabel } from '../domain/cafes';
 
 /** Picto de chaque attribut réel d'un café (tag sourcé). */
 export const TAG_ICONS: Record<string, IconName> = {
@@ -43,3 +43,27 @@ export function toggledUrl(url: URL): string | null {
   for (const [k, v] of [...sp]) if (!v) sp.delete(k, v);
   return `${url.pathname}${sp.size ? `?${sp}` : ''}`;
 }
+
+/** Noms sous lesquels on tape un filtre dans la recherche, sans accents ni casse : identifiant, libellé long, libellé court. */
+export const envieNames = (tag: string) => [...new Set([tag, tagLabel(tag), attrLabel(tag)].map(fold))];
+
+/** Le filtre que la recherche nomme exactement (« Matcha », « café  filtre »), parmi ceux qui ont des cafés. « Matcha bar » reste du texte libre. */
+export function envieOf(q: string, available: Set<string>): string | null {
+  const f = fold(q).replace(/\s+/g, ' ');
+  return (f && FILTER_TAGS.find((x) => available.has(x.tag) && envieNames(x.tag).includes(f))?.tag) || null;
+}
+
+/** Lien direct ou parcours sans JS : `?q=matcha` renvoie vers `?tag=matcha`, la même liste que la pastille, sans mot résiduel. */
+export function envieUrl(url: URL, available: Set<string>): string | null {
+  const tag = envieOf(url.searchParams.get('q') ?? '', available);
+  if (!tag) return null;
+  const sp = new URLSearchParams(url.searchParams);
+  sp.delete('q');
+  if (!sp.getAll('tag').includes(tag)) sp.append('tag', tag);
+  return `${url.pathname}?${sp}`;
+}
+
+/** Filtres proposés par les suggestions du champ (lib/search-suggest) : libellé, noms reconnus, nombre de cafés. */
+export const suggestEnvies = (cafes: { tags: string[] }[]) => FILTER_TAGS
+  .map((f) => ({ n: attrLabel(f.tag), k: envieNames(f.tag), c: cafes.filter((x) => x.tags.includes(f.tag)).length }))
+  .filter((e) => e.c > 0);
