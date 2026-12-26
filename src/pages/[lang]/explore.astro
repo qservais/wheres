@@ -7,11 +7,11 @@ import ContribEntry from '../../components/ContribEntry.astro';
 import Filters from '../../components/Filters.astro';
 import Mascot from '../../components/Mascot.astro';
 import { getDb } from '../../db/client';
-import { fold, listCities, listPublishedCafes, matchesFilters, MIN_ENVIE, openings, quartierSlug } from '../../domain/cafes';
+import { fold, listCities, listPublishedCafes, matchesFilters, MIN_ENVIE, NOW_TAG, openings, quartierSlug } from '../../domain/cafes';
 import { listFavorites, listVisits } from '../../domain/collection';
 import { cafeTallies } from '../../domain/likes';
 import { groupByBrand, groupsOf, visitedCount } from '../../domain/cafe-groups';
-import { groupStatus } from '../../lib/open-status';
+import { groupStatus, lateText, nextOpening, tomorrowSearch } from '../../lib/open-status';
 import { countLabel } from '../../scripts/cafe-filter';
 import { cafeStatuses, isVisited, type CafeStatus } from '../../lib/cafe-status';
 import { envieUrl, readFilters, suggestEnvies, toggledUrl } from '../../lib/explore-filters';
@@ -35,14 +35,14 @@ if (sp.get('vue') === 'carte') {
   return Astro.redirect(`/${lang}/carte/${rest.size ? `?${rest}` : ''}`, 301);
 }
 
-const user = Astro.locals.user;
+const user = Astro.locals.user, now = new Date();
 // Une seule lecture de la liste, lancée avec les villes, les groupes et les statuts du membre.
 const [cities, all, groups, tallies, open, statuses] = await Promise.all([
   listCities(db),
   listPublishedCafes(db),
   groupsOf(db),
   cafeTallies(db),
-  openings(db),
+  openings(db, now),
   user
     ? Promise.all([listVisits(db, user.id), listFavorites(db, user.id)]).then(([v, f]) => cafeStatuses(v, f.map((x) => x.cafeId)))
     : Promise.resolve(new Map<string, CafeStatus>()),
@@ -70,6 +70,13 @@ const brands = groupByBrand(all, groups).map((b, i) => {
 if (tri) brands.sort((a, b) => b[tri] - a[tri] || a.i - b.i);
 const shown = all.filter((c) => isShown(c.id)).length;
 const shownBrands = brands.filter((b) => b.members.some((c) => isShown(c.id))).length;
+// Seule l'heure vide la liste : la sélection existe sans « Ouvert maintenant ». On dit sa prochaine ouverture établie et on propose demain, sans rien élargir d'office.
+const rowName = (b: (typeof brands)[number]) => (b.group && b.members.length > 1 ? b.group.name : b.members[0].name);
+const waiting = tags.includes(NOW_TAG) && shown === 0
+  ? brands.flatMap((b) => b.members).filter((c) => matchesFilters({ ...c, tags: open.tags(c) }, tags.filter((x) => x !== NOW_TAG), q) && (!unvisited || !visited.has(c.id))) : [];
+const late = waiting.length ? nextOpening(waiting.map((c) => ({ item: c, times: open.times(c) })), now) : null;
+const lateTxt = late && lateText(late);
+const lateRow = late?.first && brands.find((b) => b.members.includes(late.first!.item));
 // Une seule ville à la fois : celle que le membre fréquente le plus, sinon la plus fournie. Ses 8 quartiers les plus fournis ; le reste vit sur la page de la ville.
 const tally = <T,>(list: T[]) => [...Map.groupBy(list, (x) => x)].map(([k, l]) => [k, l.length] as const).sort((a, b) => b[1] - a[1]);
 const homeSlug = (tally(all.filter((c) => visited.has(c.id)).map((c) => c.citySlug))[0] ?? tally(all.map((c) => c.citySlug))[0])?.[0];
@@ -135,13 +142,13 @@ const mapHref = (() => { const u = new URLSearchParams(); for (const t of tags) 
 
     <ol class="results" role="list" data-results>
       {brands.map(({ group, members, i: az, likes, visites }, i) => { const c = members[0]; return group && members.length > 1 ? (
-        <li data-slug={c.slug} data-az={az} data-likes={likes} data-visites={visites} data-group={group.slug} data-lat={c.lat} data-lon={c.lon} hidden={!members.some((m) => isShown(m.id))}
+        <li data-slug={c.slug} data-name={group.name} data-az={az} data-likes={likes} data-visites={visites} data-group={group.slug} data-lat={c.lat} data-lon={c.lon} hidden={!members.some((m) => isShown(m.id))}
             data-addrs={JSON.stringify(members.map((m) => ({ tags: open.tags(m), text: fold(`${group.name} ${m.name} ${m.address} ${m.quartier ?? ''}`), visited: visited.has(m.id), hours: open.times(m), lat: m.lat, lon: m.lon })))}>
           <CafeCard cafe={{ ...c, name: group.name, tags: [...new Set(members.flatMap((m) => m.tags))] }} href={`/${lang}/${c.countrySlug}/${c.citySlug}/${c.slug}/`} variant="grid" priority={i < 3} open={groupStatus(members.map(open.status))}
             group={{ count: members.length, visited: user ? visitedCount(members, visited) : null, matching: members.filter((m) => isShown(m.id)).length }} />
         </li>
       ) : (
-        <li data-slug={c.slug} data-az={az} data-likes={likes} data-visites={visites} data-tags={open.tags(c).join(' ')} data-visited={visited.has(c.id) ? '1' : '0'}
+        <li data-slug={c.slug} data-name={c.name} data-az={az} data-likes={likes} data-visites={visites} data-tags={open.tags(c).join(' ')} data-visited={visited.has(c.id) ? '1' : '0'}
             data-hours={open.times(c) && JSON.stringify(open.times(c))} data-text={fold(`${c.name} ${c.address} ${c.quartier ?? ''}`)} data-lat={c.lat} data-lon={c.lon} hidden={!isShown(c.id)}>
           <CafeCard cafe={c} href={`/${lang}/${c.countrySlug}/${c.citySlug}/${c.slug}/`} status={statuses.get(c.id)} variant="grid" priority={i < 3} open={open.status(c)} />
         </li>
@@ -149,7 +156,11 @@ const mapHref = (() => { const u = new URLSearchParams(); for (const t of tags) 
     </ol>
     <div class="empty" data-empty hidden={shown > 0}>
       <Mascot name="lookout" class="empty-mascot" />
-      <p><strong>Aucun café ne correspond.</strong> Enlève un filtre, ou cherche autrement : le nom d’une rue, d’un quartier ou une partie du nom suffit.</p>
+      <p data-empty-none hidden={Boolean(late)}><strong>Aucun café ne correspond.</strong> Enlève un filtre, ou cherche autrement : le nom d’une rue, d’un quartier ou une partie du nom suffit.</p>
+      <p data-empty-late role="status" hidden={!late}>
+        <strong>Aucune ouverture confirmée en ce moment dans ta sélection.</strong>{' '}<span data-late-lead>{lateTxt?.lead}</span><a data-late-cafe href={lateRow ? `/${lang}/${lateRow.members[0].countrySlug}/${lateRow.members[0].citySlug}/${lateRow.members[0].slug}/` : undefined} hidden={!lateRow}>{lateRow && rowName(lateRow)}</a><span data-late-when>{lateTxt?.when}</span>
+      </p>
+      <a class="btn btn-ink" href={`/${lang}/explore/${tomorrowSearch(sp)}`} data-tomorrow hidden={!lateTxt?.tomorrow}>{lateTxt?.tomorrow}</a>
       <a class="btn" href={`/${lang}/explore/`} data-clear-all>Effacer les filtres</a>
     </div>
     {ECLAIREURS && <ContribEntry lang={lang} href={`/${lang}/contribuer/?${new URLSearchParams({ type: 'new_place', ...(q ? { q } : {}), ...(home ? { ville: home.nameFr } : {}) })}`} ask={tr(lang, 'contrib.missed')} label={tr(lang, 'contrib.propose')} pose="17-lookout" />}
@@ -204,8 +215,9 @@ const mapHref = (() => { const u = new URLSearchParams(); for (const t of tags) 
   .results li { display: grid; min-width: 0; scroll-margin-top: var(--s-4); scroll-margin-bottom: calc(var(--tabbar-h) + var(--s-4)); }
   .results li[hidden] { display: none; }
   .empty { display: grid; justify-items: start; gap: var(--s-3); margin-top: var(--s-5); }
-  .empty[hidden] { display: none; }
+  .empty[hidden], .empty > [hidden], .empty [data-late-cafe][hidden] { display: none; }
   .empty p { margin: 0; max-width: 46ch; }
+  .empty [data-tomorrow] { white-space: normal; text-align: center; }
   .empty-mascot { --wc-size: 112px; }
 
   /* Tablette et desktop : vraie grille de cartes, chacune possède son contour, l'écart sépare. */
@@ -226,12 +238,39 @@ const mapHref = (() => { const u = new URLSearchParams(); for (const t of tags) 
 <script>
   import { mount } from '../../scripts/screen';
   import { locate, locateMessage } from '../../lib/locate';
-  import { initCafeFilter } from '../../scripts/cafe-filter';
+  import { addrMatches, addrsOf, initCafeFilter } from '../../scripts/cafe-filter';
+  import { lateText, nextOpening, tomorrowSearch, type Times } from '../../lib/open-status';
   import { keepOpenStatus } from '../../scripts/open-status';
   mount('[data-explore]', (root, gone) => {
     const list = root.querySelector<HTMLOListElement>('[data-results]')!;
   const items = [...list.querySelectorAll<HTMLLIElement>(':scope > li')];
-  initCafeFilter(root, items);
+  // Liste vidée par « Ouvert maintenant » seul : la prochaine ouverture établie de la sélection et « Voir demain », tenus à l'heure.
+  const none = root.querySelector<HTMLElement>('[data-empty-none]')!, lateP = root.querySelector<HTMLElement>('[data-empty-late]')!;
+  const lead = lateP.querySelector<HTMLElement>('[data-late-lead]')!, cafe = lateP.querySelector<HTMLAnchorElement>('[data-late-cafe]')!, when = lateP.querySelector<HTMLElement>('[data-late-when]')!;
+  const tomorrow = root.querySelector<HTMLAnchorElement>('[data-tomorrow]')!;
+  const put = (el: HTMLElement, text: string) => { if (el.textContent !== text) el.textContent = text; };
+  function late() {
+    if (!root.isConnected || items.some((li) => !li.hidden)) return;
+    const s = filter.state(), rest = { ...s, tags: s.tags.filter((t) => t !== 'maintenant') };
+    // Un tag de l'adresse sans pastille (envie sans café) : le serveur n'a rien trouvé, l'heure n'y est pour rien.
+    const known = new URLSearchParams(location.search).getAll('tag').every((t) => s.tags.includes(t));
+    const list = rest.tags.length === s.tags.length || !known ? [] : items.flatMap((li) => {
+      const addrs: (ReturnType<typeof addrsOf>[number] & { hours?: Times | null })[] = li.dataset.addrs ? JSON.parse(li.dataset.addrs) : [{ ...addrsOf(li)[0], hours: li.dataset.hours ? JSON.parse(li.dataset.hours) : null }];
+      return addrs.filter((a) => addrMatches(a, rest)).map((a) => ({ item: li, times: a.hours ?? null }));
+    });
+    none.hidden = list.length > 0;
+    lateP.hidden = tomorrow.hidden = !list.length;
+    if (!list.length) return;
+    const r = nextOpening(list, new Date()), txt = lateText(r);
+    put(lead, txt.lead); put(when, txt.when);
+    cafe.hidden = !r.first;
+    if (r.first) { put(cafe, r.first.item.dataset.name!); cafe.setAttribute('href', r.first.item.querySelector('a.hit')!.getAttribute('href')!); }
+    tomorrow.hidden = !txt.tomorrow;
+    put(tomorrow, txt.tomorrow);
+    tomorrow.href = location.pathname + tomorrowSearch(location.search);
+  }
+  const filter = initCafeFilter(root, items, late);
+  root.addEventListener('wc:tick', late);
   keepOpenStatus(root, items, gone);
 
   const rad = (d: number) => (d * Math.PI) / 180;

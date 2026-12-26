@@ -14,7 +14,7 @@ export function local(now: Date) {
   const p = Object.fromEntries(parts.formatToParts(now).map((x) => [x.type, x.value]));
   return { day: `${p.year}-${p.month}-${p.day}`, min: +p.hour * 60 + +p.minute };
 }
-const plus = (day: string, n: number) => new Date(Date.parse(`${day}T12:00:00Z`) + n * 864e5).toISOString().slice(0, 10);
+export const plus = (day: string, n: number) => new Date(Date.parse(`${day}T12:00:00Z`) + n * 864e5).toISOString().slice(0, 10);
 const weekday = (day: string) => (new Date(`${day}T12:00:00Z`).getUTCDay() + 6) % 7;
 const mins = (t: string) => +t.slice(0, 2) * 60 + +t.slice(3);
 export const holiday = (day: string) => feries(Number(day.slice(0, 4))).find(([d]) => d === day)?.[1] ?? null;
@@ -59,13 +59,15 @@ export function statusAt(t: Times, now: Date): OpenStatus {
   }
   return { state: 'closed', text: 'Fermé' };
 }
+/** « dimanche 27 décembre » */
+export const longDate = (day: string) => new Date(`${day}T12:00:00Z`).toLocaleDateString('fr-BE', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' });
 /** Fiche café : ce que ce jour a d'inhabituel, à lire avant de partir. `detail` : la date, puis les créneaux annoncés ou la reprise quand elle est connue. */
 export interface TodayNotice { day: string; kind: 'closed' | 'unsure' | 'special'; text: string; detail: string }
 /** Null un jour comme les autres : ni annonce du café pour ce jour, ni férié resté sans confirmation. Une reprise inconnue n'est pas devinée. */
 export function todayNotice(t: Times, now: Date): TodayNotice | null {
   const { day } = local(now), s = slots(t, day);
   if (!t.x.some(([d]) => d === day) && !(s === null && t.h.length)) return null;
-  const date = new Date(`${day}T12:00:00Z`).toLocaleDateString('fr-BE', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' });
+  const date = longDate(day);
   const say = (kind: TodayNotice['kind'], text: string, more = ''): TodayNotice => ({ day, kind, text, detail: [date, more].filter(Boolean).join(' · ') });
   if (!s) return say('unsure', 'Horaires à confirmer aujourd’hui');
   if (s.length) return say('special', 'Horaires particuliers aujourd’hui', s.map(([a, b]) => slot({ opens: hhmm(a), closes: hhmm(b) })).join(', '));
@@ -85,6 +87,44 @@ export function groupStatus(list: OpenStatus[]): OpenStatus {
   if (n && open.every((s) => s.state === 'soon')) return { state: 'soon', text: 'Bientôt fermé' };
   if (n) return { state: 'open', text: n === list.length ? `${n} adresses ouvertes` : `${n} adresse${n > 1 ? 's' : ''} ouverte${n > 1 ? 's' : ''} sur ${list.length}` };
   return list.some((s) => s.state === 'unsure') ? UNSURE : list.reduce((a, b) => ((b.next ?? Infinity) < (a.next ?? Infinity) ? b : a));
+}
+
+/** Filtre « ouvre demain » : posé seulement par « Voir demain », jamais deviné. Se filtre comme « ouvert » et « maintenant », ne s'affiche pas parmi les pictos. */
+export const TOMORROW_TAG = 'demain';
+/** La pastille porte sa date : « demain » change à minuit, on doit le lire. */
+export const tomorrowLabel = (today: string) => `Ouvert demain (${longDate(plus(today, 1))})`;
+/** Les critères en cours, reportés à demain : « maintenant » et « ouvert aujourd'hui » n'y ont plus de sens, le reste (mot, envies, tri) est gardé. */
+export function tomorrowSearch(search: string | URLSearchParams) {
+  const sp = new URLSearchParams(search), tags = sp.getAll('tag').filter((t) => !['maintenant', 'ouvert', TOMORROW_TAG].includes(t));
+  sp.delete('tag');
+  for (const t of [...tags, TOMORROW_TAG]) sp.append('tag', t);
+  return `?${sp}`;
+}
+
+/** « Ouvert maintenant » ne garde personne alors que la sélection existe : la première réouverture établie parmi `list`, les adresses à confirmer,
+ *  et combien ouvrent demain pour sûr. Une adresse incertaine ne donne jamais d'heure : `first` peut manquer sans que tout soit fermé. */
+export function nextOpening<T>(list: { item: T; times: Times | null }[], now: Date) {
+  const { day } = local(now), tomorrow = plus(day, 1);
+  let first: { item: T; text: string; next: number } | undefined, unsure = 0, demain = 0;
+  for (const { item, times } of list) {
+    if (!times) continue; // fermé pour un temps
+    const s = statusAt(times, now);
+    if (s.state === 'unsure') unsure++;
+    else if (s.next !== undefined) { if (!first || s.next < first.next) first = { item, text: s.text.split(' · ')[1], next: s.next }; }
+    // Fermé sans reprise annoncée parce qu'un jour à venir est incertain (veille de férié) : à confirmer, pas fermé.
+    else if (s.state === 'closed' && [1, 2, 3, 4, 5, 6, 7].some((n) => slots(times, plus(day, n)) === null)) unsure++;
+    if (opensOn(times, tomorrow)) demain++;
+  }
+  return { first, unsure, tomorrow, demain };
+}
+/** Les phrases de cet état, les mêmes au rendu et sur le téléphone : `lead`, le nom du café (lien), puis `when`. `tomorrow` vide : personne n'ouvre demain pour sûr. */
+export function lateText(r: { first?: { text: string }; unsure: number; tomorrow: string; demain: number }) {
+  const more = (n: number) => `Horaires à confirmer pour ${n} ${r.first ? 'autre' : 'café'}${n > 1 ? 's' : ''}${r.first ? ` café${n > 1 ? 's' : ''}` : ''}.`;
+  return {
+    lead: r.first ? 'Prochaine ouverture connue : ' : `On ne connaît pas encore la prochaine ouverture.${r.unsure ? ` ${more(r.unsure)}` : ''}`,
+    when: r.first ? `, ${r.first.text[0].toLowerCase()}${r.first.text.slice(1)}.${r.unsure ? ` ${more(r.unsure)}` : ''}` : '',
+    tomorrow: r.demain ? `Voir demain, ${longDate(r.tomorrow)}` : '',
+  };
 }
 
 export type DayGroup = 'now' | 'later' | 'open' | 'closed' | 'unsure';

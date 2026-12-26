@@ -1,5 +1,5 @@
 // Requêtes publiques : villes et cafés visibles. Aucune donnée Google ici.
-import { isOpen, opensOn, statusAt, TEMP_CLOSED, type Times } from '../lib/open-status';
+import { isOpen, opensOn, plus, statusAt, TEMP_CLOSED, TOMORROW_TAG, type Times } from '../lib/open-status';
 import { and, asc, eq, gte, inArray } from 'drizzle-orm';
 import { chunks, type Db } from '../db/client';
 import { cafeBadges, popularCafeIds, type CafeBadge } from './cafe-badges';
@@ -157,7 +157,7 @@ export async function announcedOn(db: Db, day: string) {
 }
 
 /** Ouverture de tous les cafés, lue en une fois. `times` : ce que le téléphone reçoit pour recalculer seul ; null si le café est fermé pour un temps.
- *  `tags` : les attributs du café, plus « ouvert » (il ouvre ce jour) et « maintenant ». Ces deux-là se filtrent mais ne s'affichent jamais parmi ses pictos. */
+ *  `tags` : les attributs du café, plus « ouvert » (il ouvre ce jour), « maintenant » et « demain ». Ceux-là se filtrent mais ne s'affichent jamais parmi ses pictos. */
 export async function openings(db: Db, now = new Date()) {
   const read = await openingTimes(db, now), day = todayInBrussels(now), memo = new Map<string, Times>();
   const all = (id: string) => memo.get(id) ?? memo.set(id, packTimes(read(id))).get(id)!;
@@ -165,7 +165,7 @@ export async function openings(db: Db, now = new Date()) {
   const status = (c: Pick<CafeSummary, 'id' | 'status'>) => { const t = times(c); return t ? statusAt(t, now) : TEMP_CLOSED; };
   return {
     times, status,
-    tags: (c: Pick<CafeSummary, 'id' | 'status' | 'tags'>) => { const t = times(c); return t ? [...c.tags, ...(opensOn(t, day) ? [OPEN_TAG] : []), ...(isOpen(statusAt(t, now)) ? [NOW_TAG] : [])] : c.tags; },
+    tags: (c: Pick<CafeSummary, 'id' | 'status' | 'tags'>) => { const t = times(c); return t ? [...c.tags, ...(opensOn(t, day) ? [OPEN_TAG] : []), ...(isOpen(statusAt(t, now)) ? [NOW_TAG] : []), ...(opensOn(t, plus(day, 1)) ? [TOMORROW_TAG] : [])] : c.tags; },
   };
 }
 /** Horaires d'un café dans la forme que lit lib/open-status, au rendu comme sur le téléphone. */

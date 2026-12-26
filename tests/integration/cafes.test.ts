@@ -88,6 +88,7 @@ describe('openings', () => {
     // 23 h 30 UTC le dimanche : déjà lundi à Bruxelles.
     expect(await tags(new Date('2026-12-20T23:30:00Z'))).toEqual(['brunch', 'ouvert']);
     expect(await tags(at('2026-12-21'))).toEqual(['brunch', 'ouvert', 'maintenant']);
+    expect(await tags(at('2026-12-20'))).toEqual(['brunch', 'demain']); // dimanche : il ouvre demain, ce que « Voir demain » filtre
   });
   it('un café fermé temporairement ne passe jamais pour ouvert', async () => {
     const o = await openings(db, at('2026-12-21')), c = { id: 'a', status: 'temp_closed' as const, tags: ['brunch'] };

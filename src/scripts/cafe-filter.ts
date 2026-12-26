@@ -138,7 +138,8 @@ export function initCafeFilter(root: HTMLElement, items: HTMLElement[], onChange
     for (const c of chips) {
       const f = c.dataset.filter!, n = left(f === 'nonvisites' ? { ...s, unvisited: true } : { ...s, tags: [...s.tags, f] });
       c.querySelector('[data-opt-n]')!.textContent = String(n);
-      c.disabled = n === 0 && c.getAttribute('aria-pressed') !== 'true';
+      // « Ouvert maintenant » d'Explorer reste cochable à zéro tant que la sélection existe : la liste vide dit alors quand elle rouvre.
+      c.disabled = n === 0 && c.getAttribute('aria-pressed') !== 'true' && !('quick' in c.dataset && left(s) > 0);
     }
     const n = left(s), on = chips.filter((c) => !('quick' in c.dataset) && c.getAttribute('aria-pressed') === 'true').length;
     ok.textContent = n ? `Voir ${countLabel(n)}` : 'Aucun café';
@@ -217,7 +218,7 @@ export function initCafeFilter(root: HTMLElement, items: HTMLElement[], onChange
   });
 
   facets(state());
-  // Le routeur vient de reporter mes visites et les cafés ouverts ce jour : seuls ces deux filtres en dépendent.
-  root.addEventListener('wc:sync', () => { if (state().unvisited || state().tags.some((t) => t === 'ouvert' || t === 'maintenant')) apply(true); else facets(state()); });
+  // Le routeur vient de reporter mes visites et les cafés ouverts ce jour : seuls ces filtres en dépendent.
+  root.addEventListener('wc:sync', () => { if (state().unvisited || state().tags.some((t) => t === 'ouvert' || t === 'maintenant' || t === 'demain')) apply(true); else facets(state()); });
   return { apply, state };
 }
