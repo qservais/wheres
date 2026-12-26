@@ -1,5 +1,5 @@
 // Statuts d'ouverture d'une liste : recalculés à l'arrivée, à chaque minute, au retour dans l'app et au retour sur l'écran. Aucun appel réseau.
-import { groupStatus, holidayNote, isOpen, local, opensOn, plus, statusAt, TEMP_CLOSED, TOMORROW_TAG, type OpenStatus, type Times } from '../lib/open-status';
+import { groupStatus, holidayNote, isOpen, local, opensOn, plus, statusAt, TEMP_CLOSED, TOMORROW_TAG, tomorrowLabel, type OpenStatus, type Times } from '../lib/open-status';
 
 const DAY = 'ouvert', NOW = 'maintenant'; // OPEN_TAG et NOW_TAG de domain/cafes
 const retag = (tags: string[], h: Times | null, day: string, s: OpenStatus) => [...tags.filter((t) => t !== DAY && t !== NOW && t !== TOMORROW_TAG), ...(h && opensOn(h, day) ? [DAY] : []), ...(isOpen(s) ? [NOW] : []), ...(h && opensOn(h, plus(day, 1)) ? [TOMORROW_TAG] : [])];
@@ -12,6 +12,9 @@ export function keepOpenStatus(root: HTMLElement, items: HTMLElement[], gone: Ab
     const note = root.querySelector<HTMLElement>('[data-holiday]'), say = holidayNote(day);
     if (note) { note.hidden = !say; note.querySelector('span')!.textContent = say; }
     let moved = false;
+    // « Ouvert demain » dit son jour ; à minuit il change, et la ligne des filtres actifs avec lui.
+    const chip = root.querySelector<HTMLElement>(`[data-filter="${TOMORROW_TAG}"]`), label = tomorrowLabel(day);
+    if (chip && chip.dataset.label !== label) { chip.dataset.label = label; chip.querySelector('.l')!.textContent = label; moved = true; }
     for (const li of items) {
       let s: OpenStatus;
       if (li.dataset.addrs) {

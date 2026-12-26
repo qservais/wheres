@@ -35,14 +35,14 @@ if (sp.get('vue') === 'carte') {
   return Astro.redirect(`/${lang}/carte/${rest.size ? `?${rest}` : ''}`, 301);
 }
 
-const user = Astro.locals.user;
+const user = Astro.locals.user, now = new Date();
 // Une seule lecture de la liste, lancée avec les villes, les groupes et les statuts du membre.
 const [cities, all, groups, tallies, open, statuses] = await Promise.all([
   listCities(db),
   listPublishedCafes(db),
   groupsOf(db),
   cafeTallies(db),
-  openings(db),
+  openings(db, now),
   user
     ? Promise.all([listVisits(db, user.id), listFavorites(db, user.id)]).then(([v, f]) => cafeStatuses(v, f.map((x) => x.cafeId)))
     : Promise.resolve(new Map<string, CafeStatus>()),
@@ -73,8 +73,8 @@ const shownBrands = brands.filter((b) => b.members.some((c) => isShown(c.id))).l
 // Seule l'heure vide la liste : la sélection existe sans « Ouvert maintenant ». On dit sa prochaine ouverture établie et on propose demain, sans rien élargir d'office.
 const rowName = (b: (typeof brands)[number]) => (b.group && b.members.length > 1 ? b.group.name : b.members[0].name);
 const waiting = tags.includes(NOW_TAG) && shown === 0
-  ? all.filter((c) => matchesFilters({ ...c, tags: open.tags(c) }, tags.filter((x) => x !== NOW_TAG), q) && (!unvisited || !visited.has(c.id))) : [];
-const late = waiting.length ? nextOpening(waiting.map((c) => ({ item: c, times: open.times(c) })), new Date()) : null;
+  ? brands.flatMap((b) => b.members).filter((c) => matchesFilters({ ...c, tags: open.tags(c) }, tags.filter((x) => x !== NOW_TAG), q) && (!unvisited || !visited.has(c.id))) : [];
+const late = waiting.length ? nextOpening(waiting.map((c) => ({ item: c, times: open.times(c) })), now) : null;
 const lateTxt = late && lateText(late);
 const lateRow = late?.first && brands.find((b) => b.members.includes(late.first!.item));
 // Une seule ville à la fois : celle que le membre fréquente le plus, sinon la plus fournie. Ses 8 quartiers les plus fournis ; le reste vit sur la page de la ville.
@@ -157,7 +157,7 @@ const mapHref = (() => { const u = new URLSearchParams(); for (const t of tags) 
     <div class="empty" data-empty hidden={shown > 0}>
       <Mascot name="lookout" class="empty-mascot" />
       <p data-empty-none hidden={Boolean(late)}><strong>Aucun café ne correspond.</strong> Enlève un filtre, ou cherche autrement : le nom d’une rue, d’un quartier ou une partie du nom suffit.</p>
-      <p data-empty-late hidden={!late}>
+      <p data-empty-late role="status" hidden={!late}>
         <strong>Aucune ouverture confirmée en ce moment dans ta sélection.</strong>{' '}<span data-late-lead>{lateTxt?.lead}</span><a data-late-cafe href={lateRow ? `/${lang}/${lateRow.members[0].countrySlug}/${lateRow.members[0].citySlug}/${lateRow.members[0].slug}/` : undefined} hidden={!lateRow}>{lateRow && rowName(lateRow)}</a><span data-late-when>{lateTxt?.when}</span>
       </p>
       <a class="btn btn-ink" href={`/${lang}/explore/${tomorrowSearch(sp)}`} data-tomorrow hidden={!lateTxt?.tomorrow}>{lateTxt?.tomorrow}</a>
@@ -217,6 +217,7 @@ const mapHref = (() => { const u = new URLSearchParams(); for (const t of tags) 
   .empty { display: grid; justify-items: start; gap: var(--s-3); margin-top: var(--s-5); }
   .empty[hidden], .empty > [hidden], .empty [data-late-cafe][hidden] { display: none; }
   .empty p { margin: 0; max-width: 46ch; }
+  .empty [data-tomorrow] { white-space: normal; text-align: center; }
   .empty-mascot { --wc-size: 112px; }
 
   /* Tablette et desktop : vraie grille de cartes, chacune possède son contour, l'écart sépare. */
@@ -251,7 +252,9 @@ const mapHref = (() => { const u = new URLSearchParams(); for (const t of tags) 
   function late() {
     if (!root.isConnected || items.some((li) => !li.hidden)) return;
     const s = filter.state(), rest = { ...s, tags: s.tags.filter((t) => t !== 'maintenant') };
-    const list = rest.tags.length === s.tags.length ? [] : items.flatMap((li) => {
+    // Un tag de l'adresse sans pastille (envie sans café) : le serveur n'a rien trouvé, l'heure n'y est pour rien.
+    const known = new URLSearchParams(location.search).getAll('tag').every((t) => s.tags.includes(t));
+    const list = rest.tags.length === s.tags.length || !known ? [] : items.flatMap((li) => {
       const addrs: (ReturnType<typeof addrsOf>[number] & { hours?: Times | null })[] = li.dataset.addrs ? JSON.parse(li.dataset.addrs) : [{ ...addrsOf(li)[0], hours: li.dataset.hours ? JSON.parse(li.dataset.hours) : null }];
       return addrs.filter((a) => addrMatches(a, rest)).map((a) => ({ item: li, times: a.hours ?? null }));
     });

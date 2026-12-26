@@ -6,7 +6,7 @@ import SearchBox from './SearchBox.astro';
 import type { SuggestData } from '../lib/search-suggest';
 import { FILTER_TAGS, NOW_TAG, OPEN_TAG } from '../domain/cafes';
 import { TAG_ICONS, attrLabel, envieNames } from '../lib/explore-filters';
-import { holidayNote, local, TOMORROW_TAG } from '../lib/open-status';
+import { holidayNote, local, TOMORROW_TAG, tomorrowLabel } from '../lib/open-status';
 
 interface Props {
   action: string; q: string; tags: string[]; unvisited: boolean; showUnvisited: boolean; available: Set<string>;
@@ -30,7 +30,7 @@ const options: { id: string; value: string; label: string; icon: IconName; on: b
   // Actif sans résultat (férié sans ouverture confirmée) : la pastille reste, pour le lire et l'enlever.
   ...(available.has(OPEN_TAG) || tags.includes(OPEN_TAG) ? [{ id: OPEN_TAG, value: `tag:${OPEN_TAG}`, label: 'Ouvert aujourd’hui', icon: 'clock' as const, on: tags.includes(OPEN_TAG) }] : []),
   // Jamais proposé d'office : il arrive par « Voir demain » (Explorer sans café ouvert maintenant) et reste là pour se lire et s'enlever.
-  ...(tags.includes(TOMORROW_TAG) ? [{ id: TOMORROW_TAG, value: `tag:${TOMORROW_TAG}`, label: 'Ouvert demain', icon: 'clock' as const, on: true }] : []),
+  ...(tags.includes(TOMORROW_TAG) ? [{ id: TOMORROW_TAG, value: `tag:${TOMORROW_TAG}`, label: tomorrowLabel(local(new Date()).day), icon: 'clock' as const, on: true }] : []),
   ...(showUnvisited ? [{ id: 'nonvisites', value: 'nonvisites', label: 'Pas encore visités', icon: 'calendar' as const, on: unvisited }] : []),
   ...FILTER_TAGS.filter((f) => available.has(f.tag)).map((f) => ({ id: f.tag, value: `tag:${f.tag}`, label: attrLabel(f.tag), icon: TAG_ICONS[f.tag], on: tags.includes(f.tag), envie: envieNames(f.tag).join('|') })),
 ];

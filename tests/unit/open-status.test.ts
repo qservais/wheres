@@ -94,9 +94,11 @@ describe('Explorer sans café ouvert maintenant : prochaine ouverture établie (
     expect(say([split], '2026-12-23', '00:10').tomorrow).toBe('Voir demain, jeudi 24 décembre');
   });
   it('veille de férié : rien de promis pour le 25, et pas de « Voir demain » sans ouverture établie', () => {
-    expect(say([split], '2026-12-24', '20:00')).toEqual({ cafe: undefined, text: 'On ne connaît pas encore la prochaine ouverture.', tomorrow: '' });
+    expect(say([split], '2026-12-24', '20:00')).toEqual({ cafe: undefined, text: 'On ne connaît pas encore la prochaine ouverture. Horaires à confirmer pour 1 café.', tomorrow: '' });
+    // Un café a annoncé sa fermeture le 25 : il rouvre samedi, mais les deux autres ouvriront peut-être demain et on le dit.
+    expect(say([split, split, { ...split, x: [[XMAS, '', '']] }], '2026-12-24', '20:00')).toEqual({ cafe: 2, text: 'Prochaine ouverture connue : [café], rouvre samedi. Horaires à confirmer pour 2 autres cafés.', tomorrow: '' });
     // Un café a annoncé son 25 : lui seul compte pour demain.
-    expect(say([split, { ...split, x: [[XMAS, '09:00', '12:30']] }], '2026-12-24', '20:00')).toEqual({ cafe: 1, text: 'Prochaine ouverture connue : [café], rouvre demain à 9 h.', tomorrow: 'Voir demain, vendredi 25 décembre' });
+    expect(say([split, { ...split, x: [[XMAS, '09:00', '12:30']] }], '2026-12-24', '20:00')).toEqual({ cafe: 1, text: 'Prochaine ouverture connue : [café], rouvre demain à 9 h. Horaires à confirmer pour 1 autre café.', tomorrow: 'Voir demain, vendredi 25 décembre' });
   });
   it('jour entièrement incertain : on le dit, sans heure ni « tout est fermé »', () => {
     expect(say([split, late], XMAS, '11:00')).toEqual({ cafe: undefined, text: 'On ne connaît pas encore la prochaine ouverture. Horaires à confirmer pour 2 cafés.', tomorrow: 'Voir demain, samedi 26 décembre' });

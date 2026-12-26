@@ -91,6 +91,8 @@ export function groupStatus(list: OpenStatus[]): OpenStatus {
 
 /** Filtre « ouvre demain » : posé seulement par « Voir demain », jamais deviné. Se filtre comme « ouvert » et « maintenant », ne s'affiche pas parmi les pictos. */
 export const TOMORROW_TAG = 'demain';
+/** La pastille porte sa date : « demain » change à minuit, on doit le lire. */
+export const tomorrowLabel = (today: string) => `Ouvert demain (${longDate(plus(today, 1))})`;
 /** Les critères en cours, reportés à demain : « maintenant » et « ouvert aujourd'hui » n'y ont plus de sens, le reste (mot, envies, tri) est gardé. */
 export function tomorrowSearch(search: string | URLSearchParams) {
   const sp = new URLSearchParams(search), tags = sp.getAll('tag').filter((t) => !['maintenant', 'ouvert', TOMORROW_TAG].includes(t));
@@ -102,13 +104,15 @@ export function tomorrowSearch(search: string | URLSearchParams) {
 /** « Ouvert maintenant » ne garde personne alors que la sélection existe : la première réouverture établie parmi `list`, les adresses à confirmer,
  *  et combien ouvrent demain pour sûr. Une adresse incertaine ne donne jamais d'heure : `first` peut manquer sans que tout soit fermé. */
 export function nextOpening<T>(list: { item: T; times: Times | null }[], now: Date) {
-  const tomorrow = plus(local(now).day, 1);
+  const { day } = local(now), tomorrow = plus(day, 1);
   let first: { item: T; text: string; next: number } | undefined, unsure = 0, demain = 0;
   for (const { item, times } of list) {
     if (!times) continue; // fermé pour un temps
     const s = statusAt(times, now);
     if (s.state === 'unsure') unsure++;
-    else if (s.next !== undefined && (!first || s.next < first.next)) first = { item, text: s.text.split(' · ')[1], next: s.next };
+    else if (s.next !== undefined) { if (!first || s.next < first.next) first = { item, text: s.text.split(' · ')[1], next: s.next }; }
+    // Fermé sans reprise annoncée parce qu'un jour à venir est incertain (veille de férié) : à confirmer, pas fermé.
+    else if (s.state === 'closed' && [1, 2, 3, 4, 5, 6, 7].some((n) => slots(times, plus(day, n)) === null)) unsure++;
     if (opensOn(times, tomorrow)) demain++;
   }
   return { first, unsure, tomorrow, demain };

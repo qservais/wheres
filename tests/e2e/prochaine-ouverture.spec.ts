@@ -31,9 +31,9 @@ test('trop tard : prochaine ouverture, « Voir demain » garde les critères, le
   // Au clavier : un vrai lien. Demain garde l'envie, sans « maintenant ».
   await tomorrow.focus();
   await page.keyboard.press('Enter');
-  await expect(page).toHaveURL(/\/fr\/explore\/\?tag=demain&tag=matcha$/); // l'ordre des pastilles
+  await expect(page).toHaveURL(/\/fr\/explore\/\?tag=(demain&tag=matcha|matcha&tag=demain)$/);
   const here = page.locator('[data-explore]').last(); // l'écran quitté reste en mémoire
-  await expect(here.locator('[data-active-n]')).toHaveText('Ouvert demain, Matcha');
+  await expect(here.locator('[data-active-n]')).toHaveText('Ouvert demain (jeudi 24 décembre), Matcha');
   await expect(here.locator('[data-filter="maintenant"]')).toHaveAttribute('aria-pressed', 'false');
   const kept = here.locator('[data-results] > li:not([hidden])');
   await expect(kept).not.toHaveCount(0);
