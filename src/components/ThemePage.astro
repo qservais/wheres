@@ -12,7 +12,7 @@ import Progress from './Progress.astro';
 import SectionLabel from './SectionLabel.astro';
 import ThemeLinks from './ThemeLinks.astro';
 import { getDb } from '../db/client';
-import { fold, frTypo, photoUrl, visitedCafeIds, type CafeSummary } from '../domain/cafes';
+import { fold, frTypo, openings, photoUrl, visitedCafeIds, type CafeSummary } from '../domain/cafes';
 import type { Lang } from '../lib/i18n';
 import { factLine, loadSources, type loadCityPages } from '../lib/linking';
 import { OG_ALT, ogImage } from '../lib/og';
@@ -34,7 +34,8 @@ const KINDS: Record<string, string> = {
   instagram: 'Instagram', facebook: 'Facebook', tiktok: 'TikTok', site: 'sites officiels', carte: 'cartes des lieux', presse: 'presse', guide: 'guides',
   office: 'office du tourisme', openstreetmap: 'OpenStreetMap', geocodage: 'OpenStreetMap',
 };
-const sources = [...(await loadSources(getDb(env), cafes.map((c) => c.id))).values()].flat();
+const [sourcesById, open] = await Promise.all([loadSources(getDb(env), cafes.map((c) => c.id)), openings(getDb(env))]);
+const sources = [...sourcesById.values()].flat();
 const others = pages.filter((p) => p !== page);
 const user = Astro.locals.user;
 const visited = user && page.tour !== undefined ? await visitedCafeIds(getDb(env), user.id) : null;
@@ -81,10 +82,10 @@ const visited = user && page.tour !== undefined ? await visitedCafeIds(getDb(env
         </div>
       </div>
     )}
-    <ol class="list" role="list">
+    <ol class="list" role="list" data-open-list>
       {page.cafes.map(({ cafe, note, hours }, i) => (
-        <li>
-          <CafeCard cafe={cafe} href={`${cityPath}${cafe.slug}/`} index={i + 1} variant="grid" priority={i < 2} />
+        <li data-hours={open.times(cafe) && JSON.stringify(open.times(cafe))}>
+          <CafeCard cafe={cafe} href={`${cityPath}${cafe.slug}/`} index={i + 1} variant="grid" priority={i < 2} open={open.status(cafe)} />
           <div class="fact">
             {note && <p class="note">{frTypo(note)}</p>}
             {hours && <dl class="when">{hours.map((d) => <div><dt>{d.day}</dt><dd>{d.slots.length ? d.slots.map((s) => <span class="slot">{s}</span>) : 'Fermé'}</dd></div>)}</dl>}
@@ -110,6 +111,12 @@ const visited = user && page.tour !== undefined ? await visitedCafeIds(getDb(env
     { label: `Tous les cafés de ${city.nameFr}`, href: cityPath, n: data.cafes.length },
   ]} />
 </Base>
+
+<script>
+  import { keepOpenStatus } from '../scripts/open-status';
+  import { mount } from '../scripts/screen';
+  mount('[data-open-list]', (root, gone) => keepOpenStatus(root, [...root.querySelectorAll<HTMLElement>(':scope > li')], gone));
+</script>
 
 <style>
   .head { display: grid; gap: var(--s-3); padding-top: var(--s-4); }
