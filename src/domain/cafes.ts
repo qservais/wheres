@@ -255,7 +255,8 @@ export const FILTER_TAGS: { tag: string; label: string }[] = [
   { tag: 'brunch', label: 'Brunch' },
   { tag: 'patisserie', label: 'Pâtisserie' },
   { tag: 'terrasse', label: 'Terrasse' },
-  { tag: 'teletravail', label: 'Télétravail' },
+  // Le tag ne dit que le Wi-Fi annoncé par le lieu : l'accueil de qui travaille est la spécialité WORK_PLACE.
+  { tag: 'teletravail', label: 'Wi-Fi annoncé' },
   { tag: 'filtre', label: 'Café filtre' },
   { tag: 'chiens', label: 'Chiens bienvenus' },
 ];
@@ -274,13 +275,19 @@ export const ENVIES: { slug: string; tag: string; title: string; blurb: string }
   { slug: 'brunch', tag: 'brunch', title: 'Pour un brunch', blurb: 'Le café, et de quoi tenir jusqu’au soir.' },
   { slug: 'matcha', tag: 'matcha', title: 'Matcha & co', blurb: 'Pour les jours sans espresso.' },
   { slug: 'terrasse', tag: 'terrasse', title: 'Avec une terrasse', blurb: 'Terrasse mentionnée par le lieu ou la presse.' },
-  { slug: 'travailler', tag: 'teletravail', title: 'Pour travailler', blurb: 'Wi-Fi et prises annoncés par le lieu.' },
+  { slug: 'travailler', tag: 'teletravail', title: 'Pour travailler', blurb: 'Le Wi-Fi annoncé, ou un lieu qui se présente comme un endroit où travailler.' },
 ];
 /** Une envie n'est affichée qu'à partir de 3 cafés (sinon pas une vraie sélection). */
 export const MIN_ENVIE = 3;
 
-export function enviesFor<T extends { tags: string[] }>(list: T[]) {
-  return ENVIES.map((e) => ({ ...e, cafes: list.filter((c) => c.tags.includes(e.tag)) })).filter((e) => e.cafes.length >= MIN_ENVIE);
+/** Spécialité posée quand un lieu se présente lui-même comme un endroit où travailler, ou qu'un membre le confirme (jamais affichée dans « On y trouve »). */
+export const WORK_PLACE = 'télétravail';
+type EnvieCafe = { tags: string[]; specialties?: string[] | null };
+/** « Pour travailler » est plus large que le filtre « Wi-Fi annoncé » : Wi-Fi annoncé ou lieu où travailler. Les autres envies suivent leur tag. */
+export const inEnvie = (slug: string, tag: string, c: EnvieCafe) => c.tags.includes(tag) || (slug === 'travailler' && Boolean(c.specialties?.includes(WORK_PLACE)));
+
+export function enviesFor<T extends EnvieCafe>(list: T[]) {
+  return ENVIES.map((e) => ({ ...e, cafes: list.filter((c) => inEnvie(e.slug, e.tag, c)) })).filter((e) => e.cafes.length >= MIN_ENVIE);
 }
 
 /** « Un café au hasard » : parmi les non visités s'il en reste, null si la ville est complète. */

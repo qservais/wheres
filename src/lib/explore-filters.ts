@@ -5,7 +5,7 @@ import { FILTER_TAGS, fold, tagLabel } from '../domain/cafes';
 /** Picto de chaque attribut réel d'un café (tag sourcé). */
 export const TAG_ICONS: Record<string, IconName> = {
   specialty: 'coffee', torrefaction: 'roaster', matcha: 'matcha', brunch: 'brunch', patisserie: 'pastry',
-  terrasse: 'terrace', teletravail: 'laptop', filtre: 'filter-coffee', chiens: 'dog',
+  terrasse: 'terrace', teletravail: 'wifi', filtre: 'filter-coffee', chiens: 'dog',
 };
 
 /** Libellé court d'un attribut (même donnée que tagLabel, formulé pour tenir dans une étiquette). */
@@ -45,7 +45,8 @@ export function toggledUrl(url: URL): string | null {
 }
 
 /** Noms sous lesquels on tape un filtre dans la recherche, sans accents ni casse : identifiant, libellé long, libellé court. */
-export const envieNames = (tag: string) => [...new Set([tag, tagLabel(tag), attrLabel(tag)].map(fold))];
+const ALIASES: Record<string, string[]> = { teletravail: ['wifi', 'wi-fi'] };
+export const envieNames = (tag: string) => [...new Set([tag, tagLabel(tag), attrLabel(tag), ...(ALIASES[tag] ?? [])].map(fold))];
 
 /** Le filtre que la recherche nomme exactement (« Matcha », « café  filtre »), parmi ceux qui ont des cafés. « Matcha bar » reste du texte libre. */
 export function envieOf(q: string, available: Set<string>): string | null {
