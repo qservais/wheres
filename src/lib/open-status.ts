@@ -15,14 +15,14 @@ export function local(now: Date) {
   return { day: `${p.year}-${p.month}-${p.day}`, min: +p.hour * 60 + +p.minute };
 }
 export const plus = (day: string, n: number) => new Date(Date.parse(`${day}T12:00:00Z`) + n * 864e5).toISOString().slice(0, 10);
-const weekday = (day: string) => (new Date(`${day}T12:00:00Z`).getUTCDay() + 6) % 7;
-const mins = (t: string) => +t.slice(0, 2) * 60 + +t.slice(3);
+export const weekday = (day: string) => (new Date(`${day}T12:00:00Z`).getUTCDay() + 6) % 7;
+export const mins = (t: string) => +t.slice(0, 2) * 60 + +t.slice(3);
 export const holiday = (day: string) => feries(Number(day.slice(0, 4))).find(([d]) => d === day)?.[1] ?? null;
 /** La seule réserve affichée un jour férié ; vide les autres jours. */
 export const holidayNote = (day: string) => { const h = holiday(day); return h ? `${h[0].toUpperCase()}${h.slice(1)} : les horaires habituels sont à vérifier auprès du café.` : ''; };
 
 /** « 18 h », « 18 h 30 » : la ligne d'une carte est courte. */
-const heure = (m: number) => { const h = Math.floor(m / 60) % 24, r = m % 60; return !h && !r ? 'minuit' : `${h}\u202Fh${r ? `\u202F${String(r).padStart(2, '0')}` : ''}`; };
+export const heure = (m: number) => { const h = Math.floor(m / 60) % 24, r = m % 60; return !h && !r ? 'minuit' : `${h}\u202Fh${r ? `\u202F${String(r).padStart(2, '0')}` : ''}`; };
 
 /** Créneaux d'un jour en minutes (au-delà de 1440 : après minuit), ou null si on ne sait pas : horaires absents, ou férié non confirmé. */
 export function slots(t: Times, day: string): [number, number][] | null {
