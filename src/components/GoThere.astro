@@ -9,6 +9,7 @@ const { lat, lon, name, id = `go-${crypto.randomUUID().slice(0, 8)}` } = Astro.p
 <div class="go-there">
   <button type="button" class="go-there-btn" popovertarget={id}><Icon name="route" size={20} />Y aller</button>
   <div class="go-there-menu sheet" id={id} popover role="dialog" aria-label={`Itinéraire vers ${name}`}>
+    <div class="grab" aria-hidden="true"></div>
     <p class="go-there-title">Y aller avec…</p>
     <ul role="list">
       {directionsLinks(lat, lon, name).map((l) => (
@@ -27,6 +28,7 @@ const { lat, lon, name, id = `go-${crypto.randomUUID().slice(0, 8)}` } = Astro.p
     padding: var(--s-4) var(--gutter) calc(var(--s-5) + env(safe-area-inset-bottom)); background: var(--paper); color: var(--ink); gap: var(--s-3);
   }
   .go-there-menu:popover-open { display: grid; }
+  .go-there-menu .grab { width: 48px; height: 4px; background: var(--ink); margin: 0 auto; }
   .go-there-title { margin: 0; font: 700 var(--fs-sm)/1.2 var(--font-ui); }
   .go-there-menu ul { display: grid; gap: var(--s-2); margin: 0; padding: 0; list-style: none; }
   .go-there-menu a { display: flex; align-items: center; min-height: 48px; padding: 0 var(--s-4); border: var(--rule); color: var(--ink); font-weight: 700; text-decoration: none; }

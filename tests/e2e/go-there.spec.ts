@@ -10,6 +10,7 @@ const open = async (page: Page) => {
 test('fiche : les 4 apps, en nouvel onglet avec noopener', async ({ page }) => {
   await page.goto(FICHE);
   await open(page);
+  await expect(menu(page).locator('.grab')).toBeVisible(); // la poignée annonce le geste
   const links = menu(page).getByRole('link');
   await expect(links).toHaveText(['Google Maps', 'Plans', 'Waze', 'Citymapper']);
   for (const a of await links.all()) {

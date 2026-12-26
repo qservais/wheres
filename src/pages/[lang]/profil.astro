@@ -85,7 +85,8 @@ const dayLabel = (d: string, month: boolean) => new Date(`${d}T12:00:00Z`).toLoc
       <a class="gear" href={u('profil/parametres/')} aria-label="Paramètres" title="Paramètres"><Icon name="settings" size={24} /></a>
     </header>
 
-    <PassportStats cafes={pp.cafeCount} cities={pp.cityCount} stickers={pp.ownedCount} />
+    <PassportStats cafes={pp.cafeCount} cities={pp.cityCount} stickers={pp.ownedCount}
+      links={{ cafes: u('passport/journal/?vue=cafes'), cities: u('passport/'), stickers: u('passport/planche/') }} />
 
     <section class="pp-card" aria-labelledby="ppc-t">
       <img src="/brand/mascots/07-check-in.svg" alt="" width="96" height="96" loading="lazy" />

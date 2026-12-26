@@ -1,24 +1,31 @@
 ---
-// Chiffres clés du carnet, en haut : cafés distincts, villes, stickers obtenus.
-interface Props { cafes: number; cities: number; stickers: number }
-const { cafes, cities, stickers } = Astro.props;
+// Chiffres clés du carnet, en haut : cafés distincts, villes, stickers obtenus. `links` : où mène chaque case (Moi).
+interface Props { cafes: number; cities: number; stickers: number; links?: { cafes: string; cities: string; stickers: string } }
+const { cafes, cities, stickers, links } = Astro.props;
 const items = [
-  { n: cafes, label: cafes > 1 ? 'cafés' : 'café' },
-  { n: cities, label: cities > 1 ? 'villes' : 'ville' },
-  { n: stickers, label: stickers > 1 ? 'stickers' : 'sticker' },
+  { n: cafes, label: cafes > 1 ? 'cafés' : 'café', href: links?.cafes },
+  { n: cities, label: cities > 1 ? 'villes' : 'ville', href: links?.cities },
+  { n: stickers, label: stickers > 1 ? 'stickers' : 'sticker', href: links?.stickers },
 ];
 ---
 <dl class="stats">
   {items.map((i) => (
-    <div><dt>{i.label}</dt><dd>{i.n}</dd></div>
+    <div><dt>{i.label}</dt><dd>{i.href ? <a href={i.href} aria-label={`${i.n} ${i.label}`}>{i.n}</a> : i.n}</dd></div>
   ))}
 </dl>
 
 <style>
   .stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); margin: 0; border: 1px solid var(--cobalt); background: var(--paper-hi); }
-  .stats div { display: flex; flex-direction: column-reverse; justify-content: flex-end; gap: 6px; padding: var(--s-3); min-width: 0; }
+  .stats div { position: relative; display: flex; flex-direction: column-reverse; justify-content: flex-end; gap: 6px; padding: var(--s-3); min-width: 0; }
   .stats div + div { border-left: 1px solid var(--cobalt); }
   dd { margin: 0; font: var(--display-weight) 2.25rem/.9 var(--font-display); color: var(--cobalt); font-variant-numeric: tabular-nums; }
+  /* Toute la case répond au doigt. */
+  a { color: inherit; text-decoration: none; }
+  a::after { content: ''; position: absolute; inset: 0; }
+  a:focus-visible { outline: none; }
+  a:focus-visible::after { outline: 3px solid var(--focus); outline-offset: -3px; }
+  .stats div:has(a:active) { background: color-mix(in oklab, var(--ink) 8%, var(--paper-hi)); }
+  @media (hover: hover) { .stats div:has(a:hover) { background: color-mix(in oklab, var(--ink) 8%, var(--paper-hi)); } }
   dt { font-size: 0.6875rem; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--cobalt); }
   @media (max-width: 359px) {
     .stats div { padding: var(--s-3) var(--s-2); }

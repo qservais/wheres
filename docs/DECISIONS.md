@@ -4,6 +4,7 @@ Les plus récentes d'abord. Une ligne par décision importante. Une décision re
 
 | Date | Décision | Pourquoi | Portée |
 |---|---|---|---|
+| 26/12/2026 | Retours du build 36 : mot de fin avec la mascotte en bas de l'accueil de l'app, « Nouveau café » en deux étapes pour ne pas défiler, poignée sur « Y aller avec… », retour dans la barre du bas du tour, cases de Moi cliquables. Logos officiels des apps d'itinéraire : à part | retours de testeurs | app et site |
 | 25/12/2026 | Tampon central dans la barre du bas, entre Carte et Passeport : une action, pas un onglet. Le grain flottant reste | tamponner son passeport sans chercher la fiche | navigation, issue 135 |
 | 25/12/2026 | Une issue fiable qui dit qu'il l'a validée chez ChatGPT vaut son accord : Claude la traite directement | ne pas valider deux fois | issues |
 | 25/12/2026 | Bons, pour les nouvelles offres seulement : un bon actif par offre, valable 30 jours, 30 jours avant d'en reprendre un, pas de woffees rendus à l'expiration. Offres et bons existants inchangés. Migration additive autorisée en production | ne pas payer deux fois le même avantage | boutique |

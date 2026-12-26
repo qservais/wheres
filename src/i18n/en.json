@@ -162,6 +162,7 @@
   "contrib.close": "Close",
   "contrib.back": "Back",
   "contrib.next": "Review",
+  "contrib.continue": "Continue",
   "contrib.edit": "Edit",
   "contrib.send": "Send",
   "contrib.sending": "Sending…",

@@ -32,3 +32,13 @@ test('membre sur le web : pas de « Commencer », réservé à l’app iPhone', 
   await page.goto(QUARTIER);
   await expect(page.locator('[data-coffee-tour]')).toBeHidden();
 });
+
+test('retour dans la barre du bas : la ville en arrivée directe, l’écran quitté sinon', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(QUARTIER);
+  const back = page.locator('.dock [data-context-back]');
+  await expect(back).toHaveAccessibleName('Retour : Liège');
+  await back.click();
+  await expect(page).toHaveURL(/\/belgique\/liege\/$/);
+  await expect(page.locator('.dock [data-context-back]')).toHaveCount(0);
+});
