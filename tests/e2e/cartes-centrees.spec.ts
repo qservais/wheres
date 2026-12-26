@@ -51,6 +51,11 @@ test.describe('membre', () => {
       r.fulfill({ response: await r.fetch({ headers: { ...r.request().headers(), cookie: `__Secure-better-auth.session_token=${cookie}` } }) }));
   });
   test.afterEach(({ page }) => page.unrouteAll({ behavior: 'ignoreErrors' }));
+  // Un vrai sticker secret gagné par un autre test s'annoncerait ici, par-dessus ce qu'on touche : sa liste est vidée avant que la page la lise
+  // (les révélations ont leurs propres tests). Celui de ce fichier est envoyé à la main.
+  test.beforeEach(({ page }) => page.addInitScript(() => {
+    new MutationObserver(() => { const list = document.getElementById('scc-unseen'); if (list && list.textContent !== '[]') list.textContent = '[]'; }).observe(document, { childList: true, subtree: true });
+  }));
 
   for (const [width, height] of [[390, 844], [320, 568]] as const) test(`passeport à ${width} px : le visuel de la ville s’agrandit dans une carte, un toucher sur l’image la range`, async ({ page }) => {
     await page.setViewportSize({ width, height });
@@ -102,7 +107,9 @@ test.describe('membre', () => {
     await page.goto('/fr/belgique/liege/8grams-store/?visite=confirmed&ticket=5000-5000', { waitUntil: 'commit' });
     const moment = page.locator('[data-moment]'), img = moment.locator('img');
     await img.waitFor();
-    await page.waitForTimeout(900);
+    // Mesure à un instant fixe de l'animation (carte posée, cachet abattu), quelle que soit la vitesse de la machine ; sous mouvement réduit il n'y en a pas.
+    const hold = (on: boolean) => moment.evaluate((el, on) => { for (const a of document.getAnimations()) { if (!el.contains((a.effect as KeyframeEffect).target)) continue; if (on) { a.pause(); a.currentTime = 1200; } else a.play(); } }, on);
+    await hold(true);
     const card = await moment.evaluate((el) => { const c = getComputedStyle(el, '::before'); return { w: parseFloat(c.width), h: parseFloat(c.height), bg: c.backgroundColor, border: c.borderTopWidth }; });
     const art = (await img.boundingBox())!;
     expect(card.bg).not.toBe('rgb(245, 194, 50)'); // plus d'aplat Miel
@@ -115,6 +122,7 @@ test.describe('membre', () => {
     expect(Math.abs(art.y + art.height / 2 - height / 2)).toBeLessThanOrEqual(2);
     expect(await overflow(page)).toBeLessThanOrEqual(0);
     await page.screenshot({ path: `test-results/tamponne-${width}-${test.info().project.name}.png` });
+    await hold(false);
     await expect(moment).toHaveCount(0);
   });
 
