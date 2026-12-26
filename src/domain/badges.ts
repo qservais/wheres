@@ -35,7 +35,7 @@ export const BADGE_RULES = {
     'premier-tampon': { name: 'Premier tampon', description: 'Ta première visite confirmée sur place.', target: 1 },
     'jy-retourne': { name: 'J’y retourne !', description: '3 cafés où tu es revenu, visites confirmées à des jours différents.', target: 3 },
     'cafe-prefere': { name: 'Mon café préféré', description: '5 visites confirmées du même café, 5 jours différents.', target: 5 },
-    rebonjour: { name: 'Rebonjour !', description: 'Tu repasses ? Deux tampons au même café le même jour, espacés d’au moins 2 h.', target: 1 },
+    rebonjour: { name: 'Rebonjour !', description: 'Tu repasses ? Deux tampons au même café le même jour, espacés d’au moins 2 h.', target: 1 },
     'new-city': { name: 'Nouvelle ville', description: 'Des cafés visités dans 2 villes.', target: 2 },
     'three-cities': { name: '3 villes', description: 'Des cafés visités dans 3 villes.', target: 3 },
     'explorer-100': { name: '100 cafés', description: '100 cafés différents.', target: 100 },

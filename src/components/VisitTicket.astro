@@ -8,6 +8,7 @@ import DrinkPick from './DrinkPick.astro';
 import Icon from './Icon.astro';
 import VisitQuestion from './VisitQuestion.astro';
 import type { Ticket, TicketStatus } from '../domain/ticket';
+import { BADGE_RULES } from '../domain/badges';
 import { WOFFEE_RULES } from '../domain/woffees';
 import { RULE_ART } from '../lib/stickers';
 
@@ -15,7 +16,7 @@ import { RULE_ART } from '../lib/stickers';
 interface Props { ticket: Ticket; status: TicketStatus; close: string; saved?: boolean }
 const { ticket: t, status, close, saved } = Astro.props;
 // Retour le même jour : le ticket est celui du sticker « Rebonjour ! », avec son dessin et le chemin de la planche.
-const head = t.back ? ['Rebonjour !', `Tu as gagné ce sticker et ${WOFFEE_RULES.badge} woffees.`] : {
+const head = t.back ? [BADGE_RULES.badges.rebonjour.name, `Tu as gagné ce sticker et ${WOFFEE_RULES.badge} woffees.`] : {
   confirmed: ['Tamponné !', 'Présence confirmée, elle compte au classement.'],
   declared: ['Visite notée', 'Repasse sur place pour qu’elle compte au classement.'],
   far: ['Pas confirmée', 'Ta position semble trop loin ou trop imprécise : la visite reste notée, sans confirmation. Réessaie au comptoir.'],
@@ -99,8 +100,10 @@ const folds = t.lines.length > 1, Gains = folds ? 'details' : 'div', Row = folds
   @keyframes tk-leave { to { clip-path: inset(0 0 100% 0); translate: 0 -10px; } }
   .tk-head { display: grid; gap: 2px; margin: 0 calc(-1 * var(--s-4)); padding: var(--s-3) var(--s-4); background: var(--miel); animation: unveil-up .4s .2s var(--ease-out) both; }
   .tk-head h2 { margin: 0; font: var(--display-weight) var(--fs-lg)/1.05 var(--font-display); letter-spacing: var(--display-tracking); text-transform: uppercase; }
+  /* Retour : le titre garde toute la largeur (320 px), le dessin se range à côté de la phrase. */
   .tk-head.back { grid-template-columns: minmax(0, 1fr) auto; align-items: center; column-gap: var(--s-3); }
-  .tk-head.back img { grid-area: 1 / 2 / span 2; rotate: 4deg; }
+  .tk-head.back h2 { grid-column: 1 / -1; }
+  .tk-head.back img { grid-area: 2 / 2; rotate: 4deg; }
   .tk-head a { display: inline-block; padding-block: 12px; margin-block: -12px; color: var(--ink); font-weight: 700; }
   .tk-head p, .tk-next p { margin: 0; font-size: var(--fs-sm); line-height: 1.35; }
   .tk-gains, .tk-notes, .tk-drink, .tk-next > * { animation: unveil-up .32s calc(450ms + var(--i) * 90ms) var(--ease-out) both; }

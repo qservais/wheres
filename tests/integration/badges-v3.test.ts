@@ -282,7 +282,7 @@ describe('badges v3', () => {
       expect(ok.id).toBe(one.id); // la même visite
       expect(t.back).toBe(true);
       expect(t.context).toEqual([]);
-      expect(t.lines).toEqual([{ label: 'Sticker Rebonjour !', amount: WOFFEE_RULES.badge }]);
+      expect(t.lines).toEqual([{ label: 'Sticker Rebonjour\u202f!', amount: WOFFEE_RULES.badge }]);
     });
 
     it('le lendemain, c’est une nouvelle visite, pas un retour', async () => {

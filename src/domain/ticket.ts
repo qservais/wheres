@@ -73,7 +73,7 @@ export async function visitTicket(db: Db, userId: string, cafeId: string, from: 
       ...(n === 1 && city ? [`Ton ${ordinal(city.n)} café à ${city.name}${city.n === 1 ? ', nouvelle ville au passeport' : ''}.`] : n > 1 ? [`Ton ${ordinal(n)} passage ici.`] : []),
       ...(firstOfFriends ? ['Tu es le premier de tes amis à tamponner ici.'] : []),
     ],
-    week,
+    week: back ? [] : week, // la série et la quête ont été dites au premier tampon
     quest: quest && !quest.done ? { label: quest.label, href: quest.href, cta: quest.cta } : null,
     next: await nextGoal(db, lang, ev),
     /** Gain du premier avis, tant que le membre n'en a pas donné sur ce café. */

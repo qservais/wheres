@@ -30,7 +30,7 @@ export const GET: APIRoute = async (ctx) => {
 /**
  * POST multipart : cafeId, visitedOn, note?, photo?, lat/lon/accuracy? (lecture ponctuelle, jamais stockée ni loggée), next?.
  * Un second tampon confirmé sur place le même jour, au moins 2 h après le premier, n'ajoute pas de visite : il donne le sticker « Rebonjour ! » (newBadges), une fois.
- * Réponse JSON (Accept: application/json) sans note privée : { visit, newBadges, woffees, confirmed, secrets, ticket }, sinon 303 vers
+ * Réponse JSON (Accept: application/json) sans note privée : { visit, back, newBadges, woffees, confirmed, secrets, ticket } (back : ce geste est un retour confirmé, que le sticker soit nouveau ou déjà gagné), sinon 303 vers
  * `next?visite=<état>&ticket=<début>-<fin>-<visite>&timbres=…#ticket` (ticket : fenêtre des écritures du journal à montrer, puis la visite ; timbres : nouveaux badges, séparés par des virgules).
  */
 export const POST: APIRoute = async (ctx) => {
@@ -91,7 +91,7 @@ export const POST: APIRoute = async (ctx) => {
     const t = await visitTicket(db, user.id, cafeId, from, to, 'fr', visit.id, { ev: badges, streak, quest });
     return Response.json({
       // confirmedAt : l'heure du premier tampon du jour, d'où la fiche compte les 2 h de « Rebonjour ! ».
-      visit: { id: visit.id, cafeId: visit.cafeId, visitedOn: visit.visitedOn, confirmation: visit.confirmation, confirmedAt: visit.confirmedAt ? +visit.confirmedAt : null }, newBadges: badges.newly, woffees, confirmed, secrets,
+      visit: { id: visit.id, cafeId: visit.cafeId, visitedOn: visit.visitedOn, confirmation: visit.confirmation, confirmedAt: visit.confirmedAt ? +visit.confirmedAt : null }, back: visit.back, newBadges: badges.newly, woffees, confirmed, secrets,
       // La note privée ne sort que dans le ticket rendu par le serveur.
       ticket: { status, ...t, visit: t.visit && { id: t.visit.id, drink: t.visit.drink } },
     });
