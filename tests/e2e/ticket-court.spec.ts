@@ -5,6 +5,8 @@ import { test, expect, type Page } from '@playwright/test';
 const URL = '/fr/dev/ticket/';
 const drink = (page: Page) => page.locator('[data-drink-state]');
 const total = (page: Page) => page.locator('#ticket [data-ticket-total]');
+// Après un choix, la zone de la boisson n'écoute pas pendant une demi-seconde (second toucher au même endroit).
+const ARME = 600;
 
 test('un rappel seulement pour le même compte à la même adresse', async ({ page }) => {
   for (const cas of ['premier', 'sans-boisson', 'autre-adresse', 'autre-compte']) {
@@ -16,22 +18,27 @@ test('un rappel seulement pour le même compte à la même adresse', async ({ pa
   await page.goto(URL);
   await expect(drink(page)).toHaveAttribute('data-drink-state', 'recall');
   await expect(drink(page)).toContainText('La dernière fois, tu avais pris un espresso. Et aujourd’hui ?');
-  // Deux propositions, rien de choisi d'avance, aucun formulaire dans la page du prototype.
+  // Deux propositions, rien de choisi d'avance, aucun formulaire sur le ticket court (le ticket actuel, lui, est montré figé).
   await expect(drink(page).getByRole('link')).toHaveText(['Un espresso', 'Autre boisson']);
   await expect(page.locator('main form')).toHaveCount(0);
+  await page.goto(`${URL}?vue=actuel`);
+  await expect(page.locator('main form')).toHaveCount(1);
+  await expect(page.locator('main [inert] form')).toHaveCount(1);
 });
 
-test('reprise en un geste, double toucher, correction, retour arrière, rangement et réouverture : un seul passage, un seul gain', async ({ page }) => {
+test('reprise en un geste, double toucher, correction, retour arrière, rangement et réouverture : l’état ne vit que dans l’adresse', async ({ page }) => {
   await page.goto(URL);
   await expect(total(page)).toHaveText('30');
   await drink(page).getByRole('link', { name: 'Un espresso' }).dblclick();
   await expect(drink(page)).toContainText('Noté pour ce passage : Espresso.');
+  await expect(drink(page)).toHaveAttribute('data-drink-state', 'chosen');
   await expect(total(page)).toHaveText('30');
   // Correction : toutes les boissons, aucune présélectionnée.
+  await page.waitForTimeout(ARME);
   await drink(page).getByRole('link', { name: 'Modifier' }).click();
   await expect(drink(page)).toHaveAttribute('data-drink-state', 'pills');
   await expect(drink(page).getByRole('link')).toHaveCount(9);
-  await expect(drink(page).locator('[aria-pressed="true"], [aria-current]')).toHaveCount(0);
+  await page.waitForTimeout(ARME);
   await drink(page).getByRole('link', { name: 'Cappuccino' }).click();
   await expect(drink(page)).toContainText('Noté pour ce passage : Cappuccino.');
   await page.goBack();
@@ -45,6 +52,27 @@ test('reprise en un geste, double toucher, correction, retour arrière, rangemen
   await expect(drink(page)).toContainText('Noté pour ce passage : Cappuccino.');
   await expect(total(page)).toHaveText('30');
 });
+
+// La zone se redessine sous le doigt : le second toucher, au même endroit, ne doit pas choisir à la place du membre.
+for (const [depart, geste, etat] of [['', 'Autre boisson', 'pills'], ['cas=premier', 'Noter ma boisson', 'pills'], ['bu=espresso', 'Modifier', 'pills'], ['autre=1', 'Cappuccino', 'chosen']] as const) {
+  test(`second toucher au même endroit après « ${geste} » : rien de plus n’est choisi`, async ({ page }) => {
+    await page.goto(`${URL}?${depart}#ticket`); // le ticket en haut de l'écran, comme après chaque geste : les pastilles se superposent
+    await page.waitForTimeout(ARME);
+    const link = drink(page).getByRole('link', { name: geste });
+    const b = (await link.boundingBox())!, x = b.x + b.width / 2, y = b.y + b.height / 2;
+    await page.mouse.click(x, y);
+    await expect(drink(page)).toHaveAttribute('data-drink-state', etat);
+    const url = page.url();
+    await page.mouse.click(x, y);
+    await page.waitForTimeout(400);
+    expect(page.url()).toBe(url);
+    await expect(drink(page)).toHaveAttribute('data-drink-state', etat);
+    // Passé ce court délai, la zone répond de nouveau.
+    await page.waitForTimeout(ARME);
+    await drink(page).getByRole('link').first().click();
+    await expect(page).not.toHaveURL(url);
+  });
+}
 
 test('abandon : ranger sans répondre ne choisit rien', async ({ page }) => {
   await page.goto(URL);

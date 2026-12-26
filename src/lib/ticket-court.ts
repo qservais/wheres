@@ -7,6 +7,7 @@ export interface Passage { membre: string; adresse: string; le: string; boisson:
 
 /**
  * La dernière boisson que CE membre a renseignée à CETTE adresse avant `avant`. Un passage sans boisson est sauté.
+ * `le` et `avant` se comparent comme du texte : des dates ISO en UTC, de même forme (à l'intégration, comparer les dates de la base).
  * Rien ne vient d'une autre adresse (même maison) ni d'un autre membre. « Autre » ne nomme rien : pas de rappel, on ne devine pas.
  */
 export function derniereBoisson(journal: readonly Passage[], membre: string, adresse: string, avant: string): Drink | null {

@@ -4,7 +4,7 @@
 import Base from '../../../layouts/Base.astro';
 import TicketCourt from '../../../components/TicketCourt.astro';
 import VisitTicket from '../../../components/VisitTicket.astro';
-import { isDrink } from '../../../domain/collection';
+import { DRINKS, isDrink } from '../../../domain/collection';
 import { isPublishedLang } from '../../../lib/i18n';
 import { derniereBoisson } from '../../../lib/ticket-court';
 import { CAS, JOURNAL, MAINTENANT, STATUTS, ticketFictif, type Cas } from '../../../lib/ticket-court-demo';
@@ -21,7 +21,7 @@ const chosen = isDrink(bu) ? bu : null;
 const range = q.has('range');
 
 const path = `/${lang}/dev/ticket/`;
-/** Cette page, avec ces paramètres changés. Les valeurs par défaut ne s'écrivent pas. */
+/** Cette page, avec ces paramètres changés (null retire). */
 const link = (p: Record<string, string | null>) => {
   const all: Record<string, string | null> = { cas: cas === 'retour' ? null : cas, statut: statut === 'confirmed' ? null : statut, vue: vue === 'court' ? null : vue, bu: chosen, autre: q.has('autre') ? '1' : null, range: null, ...p };
   const s = new URLSearchParams(Object.entries(all).filter((e): e is [string, string] => e[1] !== null)).toString();
@@ -57,7 +57,7 @@ const jour = (iso: string) => new Date(iso).toLocaleDateString('fr-BE', { day: '
       <h3>Résultat</h3>
       <p class="tkp-links">{Object.entries(STATUTS).map(([id, nom]) => <a href={link({ statut: id })} aria-current={id === statut ? 'true' : undefined}>{nom}</a>)}</p>
       <h3>Journal de ce compte à cette adresse</h3>
-      {mine.length ? <ul>{mine.map((p) => <li>{jour(p.le)} : {p.boisson ?? 'boisson non renseignée'}</li>)}</ul> : <p>Aucun passage avant celui-ci.</p>}
+      {mine.length ? <ul>{mine.map((p) => <li>{jour(p.le)} : {p.boisson ? DRINKS[p.boisson] : 'boisson non renseignée'}</li>)}</ul> : <p>Aucun passage avant celui-ci.</p>}
     </section>
   </main>
 </Base>

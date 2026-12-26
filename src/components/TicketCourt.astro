@@ -45,7 +45,7 @@ const state = chosen ? 'chosen' : other ? 'pills' : last ? 'recall' : 'none';
   <div class="tkc-drink" role="group" aria-labelledby="tkc-q" data-drink-state={state}>
     {chosen ? (
       <>
-        <p id="tkc-q" role="status">Noté pour ce passage : <b>{DRINKS[chosen]}</b>.</p>
+        <p id="tkc-q">Noté pour ce passage : <b>{DRINKS[chosen]}</b>.</p>
         <p class="tkc-hint">Visible de toi seul, dans ton journal. <a href={link({ bu: null, autre: '1' })}>Modifier</a></p>
       </>
     ) : other ? (
@@ -70,6 +70,16 @@ const state = chosen ? 'chosen' : other ? 'pills' : last ? 'recall' : 'none';
   </div>
   {(t.next || t.quest || t.review || t.question) && <p class="tkc-hint">Avis, quête et objectif suivant t’attendent sur la fiche et dans ton journal.</p>}
 </section>
+
+<script>
+  // Après un choix, la zone se redessine sous le doigt : un second toucher au même endroit tomberait sur une autre pastille.
+  // Pendant une demi-seconde, elle n'écoute pas. En capture, pour passer avant le routeur.
+  import { mount } from '../scripts/screen';
+  mount('.tkc[data-still] .tkc-drink', (zone) => {
+    const born = performance.now();
+    zone.addEventListener('click', (e) => { if (performance.now() - born < 500) { e.preventDefault(); e.stopPropagation(); } }, { capture: true });
+  });
+</script>
 
 <style>
   /* Même papier que VisitTicket : il se pose, l'aplat Miel monte, les lignes arrivent. Après un choix, seul ce qui change bouge. */
@@ -106,6 +116,6 @@ const state = chosen ? 'chosen' : other ? 'pills' : last ? 'recall' : 'none';
   .tkc-pills a:focus-visible { outline: none; box-shadow: none; }
   .tkc-pills a:focus-visible span { outline: 3px solid var(--focus); outline-offset: 2px; }
   .tkc .tkc-hint { font-size: var(--fs-xs); color: var(--muted); }
-  .tkc-hint a { display: inline-block; padding-block: 12px; margin-block: -12px; color: var(--ink); font-weight: 700; }
+  .tkc-hint a { display: inline-block; padding-block: 14px; margin-block: -14px; color: var(--ink); font-weight: 700; }
   .tkc-close { width: 100%; min-height: 48px; }
 </style>

@@ -33,8 +33,10 @@ Distances mesurées depuis le haut du ticket. Sur le ticket court, « Ranger le 
 
 ## Limites
 
-- Journal, adresses, comptes et gains inventés. Aucune écriture : chaque geste est un lien, l'état vit dans l'adresse de la page. Le double toucher et le retour arrière ne peuvent donc rien créer ici ; en vrai, la protection reste celle du serveur, à vérifier lors de l'intégration.
+- Journal, adresses, comptes et gains inventés. Aucune écriture : sur le ticket court, chaque geste est un lien et l'état vit dans l'adresse de la page (le ticket actuel garde son formulaire de boisson, rendu inerte). Le double toucher et le retour arrière ne peuvent donc rien créer ici ; en vrai, la protection reste celle du serveur, à vérifier lors de l'intégration.
 - La boisson rappelée viendrait de `visits.drink`, déjà privée. Le prototype ne l'affiche nulle part ailleurs ; aucun profil ni partage public n'est touché.
+- Après un choix, la zone de la boisson ignore les touchers pendant une demi-seconde, pour qu'un second toucher au même endroit ne choisisse pas une autre pastille. Sans JavaScript, cette protection n'existe pas.
+- « Ranger le ticket » recharge la page sans animer la sortie du papier, contrairement au ticket en ligne.
 - Pas vérifié sur un vrai téléphone, ni avec un lecteur d'écran. Aucun membre n'a essayé.
 - Observation à vérifier sur la vraie fiche : dans la page du prototype, le ticket actuel dépasse d'une dizaine de pixels à 390 px en texte à 135 % sous WebKit.
 
