@@ -1,0 +1,121 @@
+---
+// Prototype de l'issue 151 (dev seulement) : le ticket de passage raccourci. Le résultat, le gain, une seule suite facultative
+// (la boisson, rappelée en un geste si le membre en a déjà renseigné une à cette adresse). « Ranger le ticket » vient juste sous le résultat :
+// à 320 px en texte agrandi, il reste à l'écran sans défiler ; la suite facultative est en dessous.
+// Avis, quête, question et objectif suivant restent à leurs emplacements existants (fiche, journal) : une phrase le rappelle.
+// Tout est lien : aucun formulaire, aucune écriture. Le choix vit dans l'adresse de la page, donc retour arrière et double toucher ne changent rien.
+import Icon from './Icon.astro';
+import { DRINKS, type Drink } from '../domain/collection';
+import type { Ticket, TicketStatus } from '../domain/ticket';
+import { unVerre } from '../lib/ticket-court';
+
+interface Props {
+  ticket: Ticket; status: TicketStatus;
+  /** Dernière boisson renseignée ici par ce membre, ou null : alors on ne devine rien. */
+  last: Drink | null;
+  /** Boisson choisie pour ce passage. */
+  chosen: Drink | null;
+  /** « Autre boisson » : toutes les pastilles. */
+  other: boolean;
+  /** Adresse de la page avec ces paramètres changés (null retire). */
+  link: (p: Record<string, string | null>) => string;
+}
+const { ticket: t, status, last, chosen, other, link } = Astro.props;
+// Mêmes mots que VisitTicket.astro : à réunir si le prototype est retenu.
+const head = {
+  confirmed: ['Tamponné !', 'Présence confirmée, elle compte au classement.'],
+  declared: ['Visite notée', 'Repasse sur place pour qu’elle compte au classement.'],
+  far: ['Pas confirmée', 'Ta position semble trop loin ou trop imprécise : la visite reste notée, sans confirmation. Réessaie au comptoir.'],
+  past: ['Visite notée', 'Un tampon se prend le jour même, dans un café ouvert. Ta visite est bien dans ton passeport.'],
+}[status];
+const state = chosen ? 'chosen' : other ? 'pills' : last ? 'recall' : 'none';
+---
+<section class="tkc" id="ticket" data-ticket={status} data-still={chosen || other ? '' : undefined} aria-labelledby="ticket-t">
+  <header class="tkc-head">
+    <h2 id="ticket-t">{head[0]}</h2>
+    <p>{head[1]}</p>
+  </header>
+  {t.lines.length > 0 && (
+    <p class="tkc-row">
+      <span>{t.lines.length > 1 ? 'Total' : t.lines[0].label}</span>
+      <span class="tkc-total"><Icon name="bean" size={18} /><b>+<span data-ticket-total>{t.total}</span></b><small> woffees</small></span>
+    </p>
+  )}
+  <a class="btn btn-ink tkc-close" href={link({ range: '1', autre: null })} data-ticket-close>Ranger le ticket</a>
+  <div class="tkc-drink" role="group" aria-labelledby="tkc-q" data-drink-state={state}>
+    {chosen ? (
+      <>
+        <p id="tkc-q">Noté pour ce passage : <b>{DRINKS[chosen]}</b>.</p>
+        <p class="tkc-hint">Visible de toi seul, dans ton journal. <a href={link({ bu: null, autre: '1' })}>Modifier</a></p>
+      </>
+    ) : other ? (
+      <>
+        <p id="tkc-q">Qu’as-tu pris ? <em>facultatif</em></p>
+        <div class="tkc-pills">{Object.entries(DRINKS).map(([id, label]) => <a href={link({ bu: id, autre: null })}><span>{label}</span></a>)}</div>
+      </>
+    ) : last ? (
+      <>
+        <p id="tkc-q">La dernière fois, tu avais pris {unVerre(last)}. Et aujourd’hui ?</p>
+        <div class="tkc-pills">
+          <a href={link({ bu: last })} data-same><span>{unVerre(last).replace(/^u/, 'U')}</span></a>
+          <a href={link({ autre: '1' })}><span>Autre boisson</span></a>
+        </div>
+      </>
+    ) : (
+      <>
+        <p id="tkc-q">Qu’as-tu pris ? <em>facultatif</em></p>
+        <div class="tkc-pills"><a href={link({ autre: '1' })}><span>Noter ma boisson</span></a></div>
+      </>
+    )}
+  </div>
+  {(t.next || t.quest || t.review || t.question) && <p class="tkc-hint">Avis, quête et objectif suivant t’attendent sur la fiche et dans ton journal.</p>}
+</section>
+
+<script>
+  // Après un choix, la zone se redessine sous le doigt : un second toucher au même endroit tomberait sur une autre pastille.
+  // Pendant une demi-seconde, elle n'écoute pas. En capture, pour passer avant le routeur.
+  import { mount } from '../scripts/screen';
+  mount('.tkc[data-still] .tkc-drink', (zone) => {
+    const born = performance.now();
+    zone.addEventListener('click', (e) => { if (performance.now() - born < 500) { e.preventDefault(); e.stopPropagation(); } }, { capture: true });
+  });
+</script>
+
+<style>
+  /* Même papier que VisitTicket : il se pose, l'aplat Miel monte, les lignes arrivent. Après un choix, seul ce qui change bouge. */
+  .tkc {
+    display: grid; gap: var(--s-3); padding: 0 var(--s-4) var(--s-4); border: var(--rule); background: var(--paper-hi); color: var(--ink);
+    box-shadow: 0 6px 24px color-mix(in oklab, var(--ink) 18%, transparent);
+    transform-origin: 50% 0; animation: tkc-land .55s var(--ease-out) both;
+  }
+  @keyframes tkc-land {
+    0% { opacity: 0; translate: 0 -16px; rotate: -2.5deg; }
+    25% { opacity: 1; }
+    60% { translate: 0 0; rotate: .7deg; }
+    100% { translate: 0 0; rotate: 0deg; }
+  }
+  .tkc-head { display: grid; gap: 2px; margin: 0 calc(-1 * var(--s-4)); padding: var(--s-3) var(--s-4); background: var(--miel); animation: unveil-up .4s .2s var(--ease-out) both; }
+  .tkc-head h2 { margin: 0; font: var(--display-weight) var(--fs-lg)/1.05 var(--font-display); letter-spacing: var(--display-tracking); text-transform: uppercase; }
+  .tkc p { margin: 0; font-size: var(--fs-sm); line-height: 1.35; }
+  .tkc-row, .tkc-drink { animation: unveil-up .32s .45s var(--ease-out) both; }
+  .tkc[data-still], .tkc[data-still] :is(.tkc-head, .tkc-row) { animation: none; }
+  .tkc[data-still] .tkc-drink { animation-delay: 0s; }
+  .tkc-row { display: flex; align-items: center; justify-content: space-between; gap: var(--s-3); min-height: var(--tap); font-weight: 800; }
+  .tkc-total { display: inline-flex; flex: none; align-items: baseline; gap: 4px; font: var(--display-weight) var(--fs-lg)/1 var(--font-display); }
+  .tkc-total b { font-weight: inherit; }
+  .tkc-total :global(.icon) { align-self: center; }
+  .tkc-total small { font: 700 var(--fs-xs)/1 var(--font-ui); }
+  .tkc-drink { display: grid; gap: var(--s-2); }
+  .tkc-drink #tkc-q { font-weight: 700; }
+  .tkc-drink em { font-style: normal; font-weight: 400; color: var(--muted); }
+  .tkc-pills { display: flex; flex-wrap: wrap; gap: 0 6px; }
+  /* Le lien fait 44 px au doigt ; la pastille dessinée reste fine et ronde, jamais présélectionnée. */
+  .tkc-pills a { display: inline-flex; align-items: center; min-height: var(--tap); color: var(--ink); text-decoration: none; }
+  .tkc-pills span { display: flex; align-items: center; min-height: 34px; padding: 0 14px; border-radius: 999px; background: color-mix(in oklab, var(--ink) 9%, transparent); font: 600 var(--fs-sm)/1 var(--font-ui); white-space: nowrap; transition: scale .15s var(--ease-out); }
+  .tkc-pills a:active span { scale: .96; }
+  .tkc-pills a:focus-visible { outline: none; box-shadow: none; }
+  .tkc-pills a:focus-visible span { outline: 3px solid var(--focus); outline-offset: 2px; }
+  .tkc .tkc-hint { font-size: var(--fs-xs); color: var(--muted); }
+  .tkc-hint a { display: inline-block; padding-block: 14px; margin-block: -14px; color: var(--ink); font-weight: 700; }
+  .tkc-close { width: 100%; min-height: 48px; }
+</style>
