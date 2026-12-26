@@ -3,7 +3,7 @@ import { applyD1Migrations } from 'cloudflare:test';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { getDb } from '../../src/db/client';
 import * as schema from '../../src/db/schema';
-import { announcedOn, enviesFor, getCafe, getCity, listPublishedCafes, openingTimes, openings, pickRandomUnvisited } from '../../src/domain/cafes';
+import { announcedOn, appTimes, enviesFor, getCafe, getCity, listPublishedCafes, openingTimes, openings, pickRandomUnvisited } from '../../src/domain/cafes';
 import { jsonLdCafe } from '../../src/lib/seo';
 
 const db = getDb(env);
@@ -27,6 +27,24 @@ beforeAll(async () => {
     { id: 'm1', cafeId: 'a', r2Key: 'cafes/a/1.webp', sourceUrl: 'https://x.test', author: 'X', platform: 'site officiel', retrievedAt: now, status: 'removed', position: 1 },
     { id: 'm2', cafeId: 'a', r2Key: 'cafes/a/2.webp', sourceUrl: 'https://x.test', author: 'X', platform: 'site officiel', retrievedAt: now, position: 2 },
   ]);
+});
+
+describe('appTimes : ce que l’app reçoit (#144)', () => {
+  const h = (weekday: number) => ({ weekday, opens: '08:00', closes: '18:00' }), veille = new Date('2026-12-24T10:00:00Z');
+  const sans = (date: string) => ({ date, closed: true, opens: null, closes: null, unconfirmed: true });
+  it('férié sans annonce, un jour d’ouverture habituelle : date sans ouverture, année suivante comprise', () => {
+    expect(appTimes({ hours: [h(4)], exceptions: [] }, veille).exceptions).toEqual([sans('2026-12-25'), sans('2027-01-01')]); // deux vendredis
+  });
+  it('jour habituel, jour de repos, annonce du café : rien n’est ajouté', () => {
+    expect(appTimes({ hours: [h(0)], exceptions: [] }, veille).exceptions).toEqual([]);
+    const deux = [{ date: '2026-12-25', closed: false, opens: '09:00', closes: '12:00' }, { date: '2026-12-25', closed: false, opens: '14:00', closes: '17:00' }];
+    expect(appTimes({ hours: [h(4)], exceptions: deux }, veille).exceptions).toEqual([...deux, sans('2027-01-01')]);
+    expect(appTimes({ hours: [], exceptions: [] }, veille)).toEqual({ hours: [], exceptions: [] });
+  });
+  it('la nuit qui suit le férié le reçoit encore ; au-delà de 30 jours, pas encore', () => {
+    expect(appTimes({ hours: [h(4)], exceptions: [] }, new Date('2026-12-26T23:30:00Z')).exceptions[0]).toEqual(sans('2026-12-25'));
+    expect(appTimes({ hours: [h(4)], exceptions: [] }, new Date('2026-11-20T10:00:00Z')).exceptions).toEqual([]);
+  });
 });
 
 describe('openingTimes', () => {

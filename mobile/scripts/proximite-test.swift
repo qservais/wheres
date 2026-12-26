@@ -4,8 +4,8 @@ import CoreLocation
 import Foundation
 
 @main struct Check {
-    static func cafe(_ id: String, north meters: Double, hours: String = #"[{"weekday":0,"opens":"08:00","closes":"17:00"}]"#) -> Cafe {
-        let json = #"{"id":"\#(id)","status":"published","slug":"\#(id)","name":"Café \#(id) (Centre)","address":"rue \#(id) 1","lat":\#(50.64 + meters / 111_195),"lon":5.57,"citySlug":"liege","countrySlug":"belgique","hours":\#(hours),"exceptions":[]}"#
+    static func cafe(_ id: String, north meters: Double, hours: String = #"[{"weekday":0,"opens":"08:00","closes":"17:00"}]"#, exceptions: String = "[]") -> Cafe {
+        let json = #"{"id":"\#(id)","status":"published","slug":"\#(id)","name":"Café \#(id) (Centre)","address":"rue \#(id) 1","lat":\#(50.64 + meters / 111_195),"lon":5.57,"citySlug":"liege","countrySlug":"belgique","hours":\#(hours),"exceptions":\#(exceptions)}"#
         return try! JSONDecoder().decode(Cafe.self, from: Data(json.utf8))
     }
 
@@ -22,6 +22,13 @@ import Foundation
         precondition(ids(row, rang: ["a"]) == ["e"], "après une notification, 1 km de silence")
         precondition(ids(row, at: tuesday).isEmpty, "fermé dans les 24 heures : pas surveillé")
         precondition(ids([cafe("x", north: 0, hours: "[]")]).isEmpty, "horaires inconnus : pas surveillé")
+        // Férié sans annonce : le serveur l'envoie ainsi (appTimes, src/domain/cafes.ts), champ inconnu compris.
+        let ferie = #"[{"date":"2026-12-21","closed":true,"opens":null,"closes":null,"unconfirmed":true}]"#
+        precondition(ids([cafe("f", north: 0, exceptions: ferie)]).isEmpty, "férié sans annonce : pas surveillé")
+        precondition(!cafe("f", north: 0, exceptions: ferie).isOpen(at: monday), "férié sans annonce : pas « ouvert » dans le widget")
+        let both = #"[{"weekday":0,"opens":"08:00","closes":"17:00"},{"weekday":1,"opens":"08:00","closes":"17:00"}]"#
+        precondition(ids([cafe("g", north: 0, hours: both, exceptions: ferie)]) == ["g"], "ouvert le lendemain : surveillé")
+        precondition(!cafe("g", north: 0, hours: both, exceptions: ferie).isOpen(at: monday), "ouvert le lendemain : pas ouvert aujourd'hui")
         precondition(ids((0..<40).map { cafe("n\($0)", north: Double($0) * 410) }).count == 20, "20 zones au plus")
 
         precondition(row[0].notice(nil).title == "Arrête-toi pour un café")

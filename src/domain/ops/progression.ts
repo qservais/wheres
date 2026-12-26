@@ -3,13 +3,13 @@
 import { asc, eq, or, sql } from 'drizzle-orm';
 import type { Db } from '../../db/client';
 import { cafes, cities, countries, user } from '../../db/schema';
-import { holidayNote, local, type Times } from '../../lib/open-status';
+import { local, type Times } from '../../lib/open-status';
 import { stickerName } from '../../lib/sticker-collection';
 import { badgeArtSrc } from '../../lib/stickers';
 import { logAudit, OPS_ACTOR } from '../audit';
 import { BADGE_RULES, badgeKind, evaluateBadges, loadGuide, type BadgeEvaluation } from '../badges';
 import { OpsError, resolveCafe } from '../cafe-ops';
-import { LISTED_STATUS, openings, quartierSlug } from '../cafes';
+import { appTimes, LISTED_STATUS, openings, openingTimes, packTimes, quartierSlug } from '../cafes';
 import { loadQuest } from '../quests';
 import { addDays, isoWeek, todayInBrussels } from '../secret-stickers';
 import { WOFFEE_RULES } from '../woffees';
@@ -59,7 +59,7 @@ export async function queteVoir(db: Db, args: Args, now: Date) {
   return { semaine, pour: args.membre ? 'ce membre' : 'un passeport vide', quete: q && { texte: q.label, lien: q.href, ...(args.membre ? { reussie: q.done } : {}) }, prime: WOFFEE_RULES.quest };
 }
 
-/** `opensSoon` de Cafes.swift, à l'identique : 48 demi-heures, et les horaires habituels un férié sans date enregistrée. */
+/** `opensSoon` de Cafes.swift, à l'identique : 48 demi-heures, sur ce que l'app reçoit (`appTimes` : un férié sans annonce y est une date sans ouverture). */
 function appOuvreSous24h(t: Times, now: Date) {
   const slots = (day: string) => {
     const x = t.x.filter(([d]) => d === day);
@@ -76,14 +76,14 @@ function appOuvreSous24h(t: Times, now: Date) {
 export async function notificationVoir(db: Db, args: Args, now: Date) {
   const cafe = await resolveCafe(db, need(args.cafe, 'cafe')), o = await openings(db, now), t = o.times(cafe), s = o.status(cafe), today = todayInBrussels(now), demain = addDays(today, 1);
   const place = (await db.select({ ville: cities.slug, pays: countries.slug, statut: cities.status }).from(cities).innerJoin(countries, eq(countries.id, cities.countryId)).where(eq(cities.id, cafe.cityId)).get())!;
-  const ouvre = !!t && appOuvreSous24h(t, now);
+  const recu = packTimes(appTimes((await openingTimes(db, now))(cafe.id), now)), ouvre = !!t && appOuvreSous24h(recu, now);
   const muet = [
     ...(cafe.status !== 'published' ? [`café « ${cafe.status} » : seul un café publié est surveillé`] : []), ...(place.statut !== 'published' ? ['ville pas encore publiée'] : []),
     ...(t && !t.h.length && !t.x.length ? ['aucun horaire connu : l’app l’écarte'] : t && !ouvre ? ['n’ouvre pas dans les 24 heures'] : []),
   ];
   return {
     cafe: cafe.slug, position: [cafe.lat, cafe.lon], statut: s.text, horairesHabituels: t?.h.length ?? 0, datesParticulieres: t?.x.map(([d]) => d) ?? [], lien: `/fr/${place.pays}/${place.ville}/${cafe.slug}/`, surveillable: !muet.length, muet,
-    ...(ouvre && (holidayNote(today) || holidayNote(demain)) ? { attention: 'Jour férié : l’app se fie aux horaires habituels tant qu’aucune date n’est enregistrée.' } : {}),
+    ...(t && [today, demain].some((d) => recu.x.some(([x]) => x === d) && !t.x.some(([x]) => x === d)) ? { attention: 'Jour férié sans annonce du café : l’app l’écarte ce jour-là, tant qu’aucune date n’est enregistrée.' } : {}),
   };
 }
 

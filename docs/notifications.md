@@ -28,7 +28,11 @@ Contrepartie, qui explique toutes les limites ci-dessous : **aucun code à nous 
 
 Les stickers secrets n'apparaissent jamais.
 
+### Jours fériés
+Un férié belge des 30 jours à venir, sans annonce du café un jour où il ouvre d'habitude : `/api/cafes.json` l'envoie à l'app comme une date sans ouverture (`appTimes`, `src/domain/cafes.ts`, champ `unconfirmed`). Les alertes, le widget et le Coffee Tour l'écartent ce jour-là et la nuit qui suit, sans nouveau build. Le web continue d'afficher « Horaires à confirmer ». Une date annoncée par le café fait foi, ouverture comme fermeture.
+
 ### Limites qui restent
+- Une zone armée la veille d'un férié reste armée tant que l'app n'est pas rouverte : le texte reste neutre (« Touche pour voir ses horaires »).
 - Un café ouvert le matin peut être signalé le soir, une fois fermé.
 - Tant que l'app n'est pas rouverte, chaque zone peut sonner une fois : 20 au plus en tout, jamais deux fois la même.
 - iOS prévient en 3 à 5 minutes en moyenne, avec du réseau (documentation Apple). Un passage rapide peut être manqué.

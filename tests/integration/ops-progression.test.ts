@@ -77,18 +77,29 @@ describe('notification de proximité : pourquoi un café se tairait', () => {
     await db.update(s.cafes).set({ status: 'temp_closed' }).where(eq(s.cafes.id, 'k1'));
     expect((await voir(T)).surveillable).toBe(false);
   });
-  it('férié : l’app garde les horaires habituels, sauf date enregistrée', async () => {
+  it('férié sans annonce : l’app écarte le café ce jour-là ; une date enregistrée fait foi (#144)', async () => {
     await hours(4); // vendredi 25 décembre 2026
     const noel = new Date('2026-12-25T10:00:00Z');
-    expect(await voir(noel)).toMatchObject({ surveillable: true, attention: expect.stringContaining('férié') });
-    await db.insert(s.openingExceptions).values({ id: 'e', cafeId: 'k1', date: '2026-12-25', closed: true, source: 'x', status: 'approved' });
+    expect(await voir(noel)).toMatchObject({ surveillable: false, attention: expect.stringContaining('férié'), datesParticulieres: [] });
+    await db.insert(s.openingExceptions).values({ id: 'e', cafeId: 'k1', date: '2026-12-25', closed: false, opens: '10:00', closes: '16:00', source: 'x', status: 'approved' });
+    const annonce = await voir(noel);
+    expect(annonce).toMatchObject({ surveillable: true, datesParticulieres: ['2026-12-25'] });
+    expect(annonce).not.toHaveProperty('attention');
+    await db.update(s.openingExceptions).set({ closed: true, opens: null, closes: null });
     expect((await voir(noel)).surveillable).toBe(false);
+  });
+  it('le lendemain ouvert garde le café surveillé, sans le dire ouvert le jour férié', async () => {
+    await hours(4);
+    await hours(5); // samedi 26
+    expect(await voir(new Date('2026-12-25T10:00:00Z'))).toMatchObject({ surveillable: true, statut: 'Horaires à confirmer', attention: expect.stringContaining('férié') });
   });
   it('même réponse que l’iPhone autour d’un férié : 48 demi-heures, nuit comprise', async () => {
     await hours(4, '14:00');
     expect((await voir(new Date('2026-12-24T09:00:00Z'))).surveillable).toBe(false); // 10 h : l'ouverture est dans 28 heures
     expect((await voir(new Date('2026-12-25T19:00:00Z'))).surveillable).toBe(false); // déjà fermé, samedi aussi
     await db.update(s.openingHours).set({ opens: '18:00', closes: '02:00' }).where(eq(s.openingHours.cafeId, 'k1'));
-    expect((await voir(new Date('2026-12-25T23:30:00Z'))).surveillable).toBe(true); // 0 h 30, encore ouvert de la veille
+    expect((await voir(new Date('2026-12-25T23:30:00Z'))).surveillable).toBe(false); // 0 h 30 : le créneau du férié n'est pas établi, sa nuit non plus
+    await db.insert(s.openingExceptions).values({ id: 'n', cafeId: 'k1', date: '2026-12-25', closed: false, opens: '18:00', closes: '02:00', source: 'x', status: 'approved' });
+    expect((await voir(new Date('2026-12-25T23:30:00Z'))).surveillable).toBe(true); // annoncé : encore ouvert de la veille
   });
 });

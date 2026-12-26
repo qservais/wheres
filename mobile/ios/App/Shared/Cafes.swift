@@ -40,6 +40,7 @@ struct Cafe: Decodable {
     /// Ouvre-t-il dans les 24 heures ? iOS ne nous redonne pas la main au moment de sonner : on écarte au moins les cafés fermés tout le jour.
     func opensSoon(after date: Date) -> Bool { (0..<48).contains { isOpen(at: date.addingTimeInterval(Double($0) * 1800)) } }
 
+    /// Un férié sans annonce du café arrive du serveur comme une date fermée (appTimes, src/domain/cafes.ts) : pas de calendrier des fériés ici.
     private func slots(on date: Date) -> [(opens: String, closes: String)] {
         let c = Self.calendar.dateComponents([.year, .month, .day, .weekday], from: date)
         let day = String(format: "%04d-%02d-%02d", c.year!, c.month!, c.day!)
