@@ -65,7 +65,7 @@ export function bindTour(tour: Plugin, whoami: () => string) {
   });
 
   mount('[data-coffee-tour]', (box, gone) => {
-    const btn = box.querySelector('button')!, msg = box.querySelector('p')!;
+    const btn = box.querySelector('button')!, msg = box.querySelector('p')!, pop = box.querySelector('dialog');
     const { path = '', label = '', ids = '' } = box.dataset;
     const show = () => { btn.textContent = current()?.path === path ? 'Arrêter' : 'Commencer'; };
     btn.addEventListener('click', async () => {
@@ -76,9 +76,9 @@ export function bindTour(tour: Plugin, whoami: () => string) {
         const t: Tour = { me: whoami(), path, ids: ids.split(' '), at: Date.now() };
         const seen = await seenOf(t.ids);
         const { on } = await tour.start({ label, path, ids: t.ids, seen, until: t.at + LIFE });
-        if (on) { store({ ...t, done: seen.length }); track('tour_start', { item: label }); }
-        msg.textContent = on ? 'C’est parti : ton tour s’affiche sur l’écran verrouillé. Dans l’app, la pastille « Tour en cours » te ramène ici pour l’arrêter.'
-          : 'Impossible de l’afficher : autorise les activités en direct dans Réglages, Where’s Coffee?, puis réessaie.';
+        // Départ réussi : une carte au centre de l'écran (ThemePage.astro), une ligne sous le bouton passait inaperçue. Un échec reste dit sous le bouton.
+        if (on) { store({ ...t, done: seen.length }); track('tour_start', { item: label }); if (pop?.isConnected) pop.showModal(); } // écran quitté entre-temps : le tour est lancé, sans carte
+        else msg.textContent = 'Impossible de l’afficher : autorise les activités en direct dans Réglages, Where’s Coffee?, puis réessaie.';
       } catch { msg.textContent = 'Le tour n’a pas pu commencer. Vérifie ta connexion, puis réessaie.'; }
       btn.disabled = false;
     });

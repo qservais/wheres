@@ -133,7 +133,7 @@ const plural = (n: number, w: string) => `${n} ${w}${n > 1 ? 's' : ''}`;
 
   {cityMap ? (
     <figure class="city-map">
-      <img src={cityMap.src} alt={cityMap.alt} width="1000" height="810" fetchpriority="high" decoding="async" />
+      <a data-zoom data-zoom-pan href={cityMap.src} aria-label={`Agrandir la carte illustrée de ${city.nameFr}`}><img src={cityMap.src} alt={cityMap.alt} width="1000" height="810" fetchpriority="high" decoding="async" /></a>
     </figure>
   ) : (
     <div class="city-fallback" aria-hidden="true"><span>{city.nameFr}</span></div>
@@ -270,6 +270,7 @@ const plural = (n: number, w: string) => `${n} ${w}${n > 1 ? 's' : ''}`;
 
   /* Carte illustrée (kit) : repères stylisés, sans café ; la mention reste en HTML, lisible. */
   .city-map { margin: var(--s-4) 0 0; } /* sans la marge par défaut de <figure> (1em 40px) : la carte s'aligne sur la gouttière */
+  .city-map a { display: block; }
   .city-map img { display: block; width: 100%; height: auto; border: var(--rule); background: var(--paper); }
   .city-map figcaption { margin-top: var(--s-1); font-size: var(--fs-xs); font-weight: 600; }
   /* Repli sans carte propre à la ville : motif de grains + nom en HTML, jamais la carte d'une autre ville. */

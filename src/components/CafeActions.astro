@@ -6,7 +6,8 @@
 // (IntersectionObserver → data-inline-cta). Desktop : pas de barre.
 // État lu côté serveur : visite du jour confirmée → « Tamponné aujourd'hui » ; déclarée → « Confirmer sur place » ;
 // visité un autre jour → « J'y suis retourné ». Deux parcours : « Confirmer sur place » (position lue une fois, après le clic)
-// ou « Ajouter au carnet » (visite déclarée, sans position). Règles de visite inchangées : le serveur décide de la confirmation.
+// ou « Noter ma visite » (visite déclarée, sans position). Règles de visite inchangées : le serveur décide de la confirmation.
+// La feuille ne demande que ces deux boutons : la date est repliée, la note et la photo se proposent dans le ticket (VisitTicket).
 // Fonctionne sans JS (formulaires + popover natif, visite alors déclarée) ; le script envoie en JSON et met l'état à jour sans recharger.
 import Icon from './Icon.astro';
 import ContextBack from './ContextBack.astro';
@@ -227,19 +228,6 @@ const visitCount = passages(state?.visits || 1);
         <input type="hidden" name="next" value={next} />
         <input type="hidden" name="lat" /><input type="hidden" name="lon" /><input type="hidden" name="accuracy" />
 
-        <label class="field">
-          <span>Date</span>
-          <input type="date" name="visitedOn" value={today} max={today} min="2000-01-01" required />
-        </label>
-        <label class="field">
-          <span>Note privée <em>facultatif</em></span>
-          <textarea name="note" rows="2" maxlength="2000" placeholder="Ce que tu as bu, l'ambiance…"></textarea>
-        </label>
-        <label class="field">
-          <span>Photo <em>facultatif</em></span>
-          <input type="file" name="photo" accept="image/jpeg,image/png,image/webp,image/heic,image/heif" />
-          <small>JPEG, PNG, WebP ou HEIC, 8 Mo max.</small>
-        </label>
         <p class="status" role="status" aria-live="polite" data-status></p>
         <div class="paths">
           <button type="submit" name="mode" value="onsite" class="path btn btn-cta" data-submit>
@@ -249,6 +237,14 @@ const visitCount = passages(state?.visits || 1);
             <Icon name="visit-declared" size={22} /><span><strong>Noter ma visite</strong><small>Visite notée, sans position. Elle remplit ton passeport, pas le classement.</small></span>
           </button>
         </div>
+        <!-- Tamponner ne demande que ces deux boutons. La date reste là, repliée ; la note et la photo se proposent dans le ticket, une fois le passage enregistré. -->
+        <details class="when">
+          <summary><Icon name="calendar" size={18} /><span>Un autre jour ?</span></summary>
+          <label class="field">
+            <span>Date de ta visite</span>
+            <input type="date" name="visitedOn" value={today} max={today} min="2000-01-01" />
+          </label>
+        </details>
         <div class="sheet-foot">
           <button type="button" class="btn btn-ghost cancel" popovertarget={sheetId} popovertargetaction="hide">Annuler</button>
           <!-- Ancien « Déjà venu ? » : un souvenir sans date précise, hors classement (même API, mêmes règles). -->
@@ -301,7 +297,7 @@ const visitCount = passages(state?.visits || 1);
     gone.addEventListener('abort', () => { sizes.disconnect(); seen?.disconnect(); });
   }
 
-  /** Sticker « Tamponné ! » après une visite confirmée par le serveur : l'aplat Miel monte, il s'abat dessus, puis les deux repartent par le haut. */
+  /** Sticker « Tamponné ! » après une visite confirmée par le serveur : une carte se pose au centre, il s'abat dessus, puis les deux repartent par le haut. */
   const MOMENT_MS = 2400;
   const dropMoment = (el: Element) => setTimeout(() => el.remove(), MOMENT_MS);
   main.querySelectorAll('[data-moment]').forEach(dropMoment);
@@ -437,11 +433,11 @@ const visitCount = passages(state?.visits || 1);
       buttons.forEach((b) => (b.disabled = true));
       if (status) status.textContent = '';
       for (const k of ['lat', 'lon', 'accuracy']) (form.elements.namedItem(k) as HTMLInputElement).value = '';
+      // Page restée ouverte après minuit : la date proposée par défaut suit le jour réel, pour les deux parcours (repliée, elle ne se voit plus). Une date choisie ne bouge pas.
+      const day = form.elements.namedItem('visitedOn') as HTMLInputElement;
+      const now = new Date().toLocaleDateString('en-CA', { timeZone: 'Europe/Brussels' });
+      if (day.value === day.defaultValue && day.value < now) { day.max = now; day.value = day.defaultValue = now; }
       if (onsite) {
-        // Page restée ouverte après minuit : la date proposée par défaut suit le jour réel. Une date choisie ne bouge pas.
-        const day = form.elements.namedItem('visitedOn') as HTMLInputElement;
-        const now = new Date().toLocaleDateString('en-CA', { timeZone: 'Europe/Brussels' });
-        if (day.value === day.defaultValue && day.value < now) { day.max = now; day.value = day.defaultValue = now; }
         if (status) status.textContent = 'On cherche où tu es…';
         const coords = await readPosition();
         if (!coords) {
@@ -474,12 +470,33 @@ const visitCount = passages(state?.visits || 1);
       // Une panne peut tomber après l'écriture : on n'affirme pas que rien n'est enregistré, et le serveur ne compte pas deux fois le même jour.
       if (res.status === 429 || res.status >= 500) return say('Ça coince de notre côté : on n’a pas pu confirmer ta visite. Réessaie dans un instant, elle ne sera pas comptée deux fois.');
       if (!res.ok) return form.submit(); // repli : formulaire classique, redirection avec le même retour
-      const day = form.elements.namedItem('visitedOn') as HTMLInputElement;
       applyVisit((await res.json()) as VisitResult, day.max || day.value);
       form.closest<HTMLElement>('[popover]')?.hidePopover();
       if (status) status.textContent = '';
     });
   }
+
+  // Ticket : « Une note, une photo ? » complète le passage sur place (sans JS : aller-retour par le serveur). Le ticket arrive après coup, d'où l'écoute ici.
+  actions?.addEventListener('submit', async (e) => {
+    const form = (e.target as HTMLElement).closest<HTMLFormElement>('form[data-visit-note]');
+    if (!form) return;
+    e.preventDefault();
+    const status = form.querySelector<HTMLElement>('[data-note-status]')!, btn = form.querySelector('button')!;
+    const body = new FormData(form), photo = body.get('photo');
+    const picked = photo instanceof File && photo.size > 0;
+    if (!picked && !String(body.get('note') ?? '').trim()) { status.textContent = 'Écris une note ou choisis une photo.'; return; }
+    btn.disabled = true;
+    status.textContent = 'Enregistrement…';
+    const small = picked ? await shrinkPhoto(photo) : null;
+    if (small) body.set('photo', small, 'photo.jpg');
+    const res = await fetch(form.action, { method: 'POST', body, headers: { accept: 'application/json' } }).catch(() => null);
+    btn.disabled = false;
+    // Rien n'a changé côté serveur : la saisie reste, on le dit.
+    if (!res) status.textContent = 'Connexion perdue : rien n’est enregistré. Réessaie.';
+    else if (res.status === 422) status.textContent = await res.text();
+    else if (!res.ok) status.textContent = 'Pas enregistré. Réessaie dans un instant.';
+    else { status.textContent = 'Enregistré dans ton journal.'; (form.elements.namedItem('photo') as HTMLInputElement).value = ''; }
+  });
 
   // « Ajouter une visite passée » : le mois et « je ne sais plus » s'excluent (sans JS, un mois vide vaut date inconnue).
   const pastMonth = main.querySelector<HTMLInputElement>('[data-past-month]');
@@ -507,18 +524,26 @@ const visitCount = passages(state?.visits || 1);
 
 <style>
   .cafe-actions { display: grid; gap: var(--s-3); container-type: inline-size; }
-  /* Moment « Tamponné ! » (créé aussi en JS, d'où :global) : grand cachet sur une bande Miel, lisible sur n'importe quelle photo.
+  /* Moment « Tamponné ! » (créé aussi en JS, d'où :global) : une carte de papier se pose au centre de l'écran, le cachet s'abat dessus,
+     puis les deux sont repris par le haut. Une carte, pas une bande pleine largeur : elle se lit sur n'importe quelle photo sans barrer l'écran.
      Décoratif : le message d'état porte l'information. Sous mouvement réduit, posé d'emblée puis retiré par le script. */
-  .cafe-actions :global(.moment) { position: fixed; z-index: 60; inset: 0; display: grid; align-items: center; justify-items: center; pointer-events: none; }
+  .cafe-actions :global(.moment) { position: fixed; z-index: 60; inset: 0; display: grid; place-items: center; pointer-events: none; }
   .cafe-actions :global(.moment)::before {
-    content: ''; grid-area: 1 / 1; width: 100%; height: clamp(200px, 60vw, 280px); background: var(--miel); border-block: 1.5px solid var(--ink);
-    animation: moment-band 2.4s var(--ease-out) both;
+    content: ''; grid-area: 1 / 1; width: min(20rem, calc(100vw - 2rem)); height: min(17rem, calc(100vw - 4rem), calc(100dvh - 2rem));
+    background: var(--paper-hi); border: 2px solid var(--ink); box-shadow: 0 6px 24px color-mix(in oklab, var(--ink) 18%, transparent);
+    animation: moment-card 2.4s var(--ease-out) both;
   }
-  .cafe-actions :global(.moment > img) { grid-area: 1 / 1; width: clamp(220px, 72vw, 340px); height: auto; rotate: -6deg; animation: moment 2.4s var(--ease-out) both; }
-  @keyframes moment-band {
-    0% { clip-path: inset(100% 0 0); }
-    12%, 86% { clip-path: inset(0); }
-    100% { clip-path: inset(0 0 100%); }
+  .cafe-actions :global(.moment > img) {
+    grid-area: 1 / 1; width: min(16rem, calc(100vw - 5rem)); height: auto; max-height: calc(100dvh - 5rem); object-fit: contain; rotate: -6deg;
+    animation: moment 2.4s var(--ease-out) both;
+  }
+  /* Marges négatives du masque : l'ombre de la carte n'est pas rognée tant qu'elle est posée. */
+  @keyframes moment-card {
+    0% { opacity: 0; translate: 0 -16px; rotate: -2.5deg; clip-path: inset(-40px); }
+    4% { opacity: 1; }
+    10% { translate: 0 0; rotate: .7deg; }
+    14%, 86% { opacity: 1; translate: 0 0; rotate: 0deg; clip-path: inset(-40px); }
+    100% { opacity: 1; translate: 0 -40px; rotate: 0deg; clip-path: inset(-40px -40px 100%); }
   }
   @keyframes moment {
     0%, 8% { opacity: 0; scale: 1.6; rotate: -24deg; }
@@ -653,6 +678,9 @@ const visitCount = passages(state?.visits || 1);
   .path strong { font-size: var(--fs-md); }
   .path small { font-weight: 400; font-size: var(--fs-xs); line-height: 1.35; text-transform: none; }
   .path.btn-ghost { border: var(--rule); }
+  .when summary { display: inline-flex; align-items: center; gap: 6px; min-height: var(--tap); list-style: none; cursor: pointer; font: 700 var(--fs-sm)/1.2 var(--font-ui); text-decoration: underline; text-underline-offset: .2em; }
+  .when summary::-webkit-details-marker { display: none; }
+  .when .field { padding-bottom: var(--s-2); }
   .sheet-foot { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: var(--s-2); }
   .past-link { display: inline-flex; align-items: center; gap: 6px; min-height: var(--tap); padding: 0; border: 0; background: none; color: var(--ink); font: 700 var(--fs-sm)/1.2 var(--font-ui); text-decoration: underline; text-underline-offset: .2em; cursor: pointer; }
   .status { margin: 0; font-size: var(--fs-sm); font-weight: 600; min-height: 1.2em; }

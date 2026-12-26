@@ -42,6 +42,24 @@ const folds = t.lines.length > 1, Gains = folds ? 'details' : 'div', Row = folds
   {t.visit && (
     <div class="tk-drink" style={`--i:${iDrink}`}>
       <DrinkPick visitId={t.visit.id} drink={t.visit.drink} next={`${close}?visite=${status}&ticket=${t.from}-${t.to}-${t.visit.id}#ticket`} />
+      <!-- Note et photo : proposées ici, une fois le passage enregistré, plus dans la feuille de visite (tamponner ne demande que deux boutons). -->
+      <details class="tk-more">
+        <summary><span>Une note, une photo ? <em>facultatif</em></span><Icon name="chevron-down" size={18} /></summary>
+        <form method="post" action={`/api/visits/${t.visit.id}/note/`} enctype="multipart/form-data" data-visit-note>
+          <input type="hidden" name="next" value={`${close}?visite=${status}&ticket=${t.from}-${t.to}-${t.visit.id}#ticket`} />
+          <label>
+            <span>Note privée</span>
+            <textarea name="note" rows="2" maxlength="2000" placeholder="Ce que tu as bu, l’ambiance…"></textarea>
+          </label>
+          <label>
+            <span>Photo</span>
+            <input type="file" name="photo" accept="image/jpeg,image/png,image/webp,image/heic,image/heif" />
+            <small>JPEG, PNG, WebP ou HEIC, 8 Mo max. Toi seul la vois, dans ton journal.</small>
+          </label>
+          <button type="submit" class="btn btn-ghost">Enregistrer</button>
+          <p class="tk-saved" role="status" data-note-status></p>
+        </form>
+      </details>
     </div>
   )}
   {t.question && <VisitQuestion q={t.question} next={`${close}?visite=${status}&ticket=${t.from}-${t.to}-${t.visit?.id}#ticket`} />}
@@ -94,6 +112,20 @@ const folds = t.lines.length > 1, Gains = folds ? 'details' : 'div', Row = folds
   .tk-notes { margin: 0; padding: 0; list-style: none; font-size: var(--fs-sm); font-weight: 600; line-height: 1.4; }
   .tk-notes li { display: inline; }
   .tk-drink { padding-top: var(--s-3); border-top: 1px solid color-mix(in oklab, var(--ink) 23%, transparent); }
+  /* « Une note, une photo ? » : replié, même titre discret que « Qu'as-tu pris ? ». */
+  .tk-more summary { display: flex; align-items: center; justify-content: space-between; gap: var(--s-2); min-height: var(--tap); list-style: none; cursor: pointer; font: 800 var(--fs-xs)/1.2 var(--font-ui); letter-spacing: .1em; text-transform: uppercase; }
+  .tk-more summary::-webkit-details-marker { display: none; }
+  .tk-more summary em { font-style: normal; font-weight: 400; letter-spacing: 0; text-transform: none; color: var(--muted); }
+  .tk-more summary :global(.icon) { flex: none; transition: rotate .2s var(--ease-out); }
+  .tk-more[open] summary :global(.icon) { rotate: 180deg; }
+  .tk-more form { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s-3); margin: 0; padding-bottom: var(--s-2); }
+  .tk-more label { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s-1); font-size: var(--fs-sm); font-weight: 700; }
+  .tk-more small { font-size: var(--fs-xs); font-weight: 400; }
+  .tk-more textarea { font: inherit; font-weight: 400; font-size: 1rem; color: var(--ink); min-height: var(--tap); padding: var(--s-2) var(--s-3); background: var(--paper); border: var(--rule); border-radius: 0; }
+  .tk-more input[type='file'] { font-size: var(--fs-sm); min-height: var(--tap); max-width: 100%; }
+  .tk-more .btn { min-height: 48px; }
+  .tk-saved { margin: 0; font-size: var(--fs-sm); font-weight: 600; }
+  .tk-saved:empty { display: none; }
   .tk-next { display: grid; gap: var(--s-2); padding-top: var(--s-3); border-top: 1px solid color-mix(in oklab, var(--ink) 23%, transparent); }
   .tk-next h3 { margin: 0; font: 800 var(--fs-xs)/1.2 var(--font-ui); letter-spacing: .1em; text-transform: uppercase; }
   /* Liens dans la phrase : le rembourrage vertical fait une cible de 44 px sans écarter les lignes. */

@@ -148,6 +148,16 @@ test.describe('connecté', () => {
     await go.click();
     const sheet = page.locator('.sheet:popover-open');
     await expect(sheet.getByRole('button', { name: /Noter ma visite/ })).toBeVisible();
+    // Retour de test : tamponner ne demande que les deux boutons. Ni note ni photo ici (elles sont dans le ticket), la date repliée dessous.
+    await expect(sheet.locator('textarea, input[type=file]')).toHaveCount(0);
+    const day = sheet.locator('input[name=visitedOn]');
+    await expect(day).toBeHidden();
+    // Une seule mesure, dans la même image : la feuille est encore en train de monter.
+    const gap = await sheet.evaluate((el) => el.querySelector('.paths button')!.getBoundingClientRect().top - el.querySelector('h2')!.getBoundingClientRect().bottom);
+    expect(gap, 'le premier bouton suit le titre').toBeLessThan(48);
+    await sheet.getByText('Un autre jour ?').click();
+    await expect(day).toBeVisible();
+    await expect(day).toHaveValue(/^\d{4}-\d{2}-\d{2}$/);
     await sheet.getByRole('button', { name: /Confirmer sur place/ }).click(); // pas de permission : refus
     await expect(sheet.locator('[data-status]')).toContainText('la noter sans confirmation');
     expect(posts).toHaveLength(0);
@@ -190,15 +200,41 @@ test.describe('connecté', () => {
     }
   });
 
+  // Note et photo : proposées dans le ticket, une fois le passage enregistré (visite e2eun0 du compte de test, scripts/e2e-prepare.ts).
+  const NOTED = `${FICHE}?visite=confirmed&ticket=5000-5000-e2eun0#ticket`;
+  test('ticket : « Une note, une photo ? » replié, envoyé sur place ; rien de vide, un échec garde la saisie', async ({ page }) => {
+    const sent: string[] = [];
+    let fail = true;
+    await page.route('**/api/visits/*/note/', (r) => { sent.push(r.request().postData() ?? ''); return fail ? r.abort('internetdisconnected') : r.fulfill({ json: { ok: true } }); });
+    await page.goto(NOTED);
+    const more = page.locator('[data-ticket] .tk-more'), status = more.locator('[data-note-status]');
+    await expect(more.locator('textarea')).toBeHidden();
+    await more.locator('summary').click();
+    await expect(more.locator('textarea')).toBeVisible();
+    await more.getByRole('button', { name: 'Enregistrer' }).click();
+    await expect(status).toHaveText('Écris une note ou choisis une photo.');
+    expect(sent).toHaveLength(0);
+    await more.locator('textarea').fill('Un filtre, au comptoir.');
+    await more.getByRole('button', { name: 'Enregistrer' }).click();
+    await expect(status).toHaveText('Connexion perdue : rien n’est enregistré. Réessaie.');
+    await expect(more.locator('textarea')).toHaveValue('Un filtre, au comptoir.');
+    fail = false;
+    await more.getByRole('button', { name: 'Enregistrer' }).click();
+    await expect(status).toHaveText('Enregistré dans ton journal.');
+    expect(sent).toHaveLength(2);
+    expect(sent[1]).toContain('Un filtre, au comptoir.');
+    await expect(page).toHaveURL(/ticket=5000-5000-e2eun0/); // on reste sur la fiche, le ticket aussi
+    for (const el of await more.locator('textarea, input[type=file], button').all()) expect((await el.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
+  });
+
   test('photo de visite : réduite à 1 600 px en JPEG avant l’envoi, jamais l’originale', async ({ page }) => {
     let sent: Buffer | null = null;
-    await page.route('**/api/visits/', (r) => {
+    await page.route('**/api/visits/*/note/', (r) => {
       sent = r.request().postDataBuffer();
-      return r.fulfill({ json: { visit: { visitedOn: '2000-01-01' }, newBadges: [], woffees: 0, confirmed: false, ticket: { status: 'declared', from: 1, to: 2 } } });
+      return r.fulfill({ json: { ok: true } });
     });
-    await page.goto(FICHE);
-    const go = page.locator('.trio .visit-btn.go');
-    test.skip(!(await go.isVisible()), 'visite du jour déjà consignée');
+    await page.goto(NOTED);
     // Une « photo de téléphone » fabriquée dans la page : 4 000 × 3 000, bruitée pour peser lourd.
     const original = Buffer.from(await page.evaluate(() => {
       const c = Object.assign(document.createElement('canvas'), { width: 4000, height: 3000 });
@@ -206,10 +242,10 @@ test.describe('connecté', () => {
       for (let i = 0; i < 4000; i++) { g.fillStyle = `hsl(${(i * 37) % 360} 60% ${30 + (i % 40)}%)`; g.fillRect((i * 131) % 4000, (i * 71) % 3000, 300, 200); }
       return c.toDataURL('image/jpeg', 0.95).split(',')[1];
     }), 'base64');
-    await go.click();
-    const sheet = page.locator('.sheet:popover-open');
-    await sheet.locator('input[name=photo]').setInputFiles({ name: 'IMG_0001.jpg', mimeType: 'image/jpeg', buffer: original });
-    await sheet.getByRole('button', { name: /Noter ma visite/ }).click();
+    const more = page.locator('[data-ticket] .tk-more');
+    await more.locator('summary').click();
+    await more.locator('input[name=photo]').setInputFiles({ name: 'IMG_0001.jpg', mimeType: 'image/jpeg', buffer: original });
+    await more.getByRole('button', { name: 'Enregistrer' }).click();
     await expect.poll(() => sent).not.toBeNull();
     const body = sent!;
     expect(body.includes('filename="photo.jpg"')).toBe(true);

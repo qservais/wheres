@@ -4,6 +4,7 @@ Les plus récentes d'abord. Une ligne par décision importante. Une décision re
 
 | Date | Décision | Pourquoi | Portée |
 |---|---|---|---|
+| 26/12/2026 | Retours du build 36, suite : « Tamponné ! » et le départ d'un tour s'annoncent en popup, sticker secret plus grand, les visuels qui le méritent s'agrandissent au toucher, la feuille « Ma visite » ne demande que ses deux boutons (note et photo après le tampon). Tampon hors ligne : mis de côté | retours de testeurs | app et site |
 | 26/12/2026 | Fiche café : la barre garde l'action de visite tant que la rangée de la page n'est pas entièrement dégagée, puis montre deux sorties nommées. Tour de quartier : Retour · Carte · tampon · Passeport · Moi | tamponner sans chercher le bouton | navigation, issue 170 |
 | 26/12/2026 | Retours du build 36 : mot de fin avec la mascotte en bas de l'accueil de l'app, « Nouveau café » en deux étapes pour ne pas défiler, poignée sur « Y aller avec… », retour dans la barre du bas du tour, cases de Moi cliquables. Logos officiels des apps d'itinéraire : à part | retours de testeurs | app et site |
 | 25/12/2026 | Tampon central dans la barre du bas, entre Carte et Passeport : une action, pas un onglet. Le grain flottant reste | tamponner son passeport sans chercher la fiche | navigation, issue 135 |

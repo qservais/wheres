@@ -78,6 +78,11 @@ const visited = user && page.tour !== undefined ? await visitedCafeIds(getDb(env
           <div class="live" data-coffee-tour data-path={path} data-label={page.label} data-ids={cafes.map((c) => c.id).join(' ')} hidden>
             <button type="button" class="btn btn-ink">Commencer</button>
             <p role="status"></p>
+            <dialog class="tour-pop sheet pop" aria-labelledby="tour-pop-t">
+              <h2 id="tour-pop-t">C’est parti&nbsp;!</h2>
+              <p>Ton tour s’affiche sur l’écran verrouillé. Dans l’app, la pastille «&nbsp;Tour en cours&nbsp;» te ramène ici pour l’arrêter.</p>
+              <form method="dialog"><button type="submit" class="btn btn-cta">Compris</button></form>
+            </dialog>
           </div>
         )}
         </div>
@@ -149,8 +154,15 @@ const visited = user && page.tour !== undefined ? await visitedCafeIds(getDb(env
   .acts { display: flex; flex-wrap: wrap; gap: var(--s-2); width: 100%; }
   .live:not([hidden]) { display: contents; } /* app iPhone seulement (coffee-tour.ts) : son bouton partage la ligne de « Carte » */
   .acts:has(.live:not([hidden])) .btn { flex: 1; }
-  .live p { flex-basis: 100%; font-size: var(--fs-sm); font-weight: 700; }
-  .live p:empty { display: none; }
+  .live > p { flex-basis: 100%; font-size: var(--fs-sm); font-weight: 700; }
+  .live > p:empty { display: none; }
+  /* Départ du tour : carte centrée (dialog.sheet.pop, tokens.css), même papier et même trait que le détail d'un sticker. */
+  .tour-pop { width: min(22rem, calc(100vw - 2rem)); max-height: calc(100dvh - 2rem); box-sizing: border-box; padding: var(--s-5) var(--s-4); border: 2px solid var(--ink); background: var(--paper); color: var(--ink); text-align: center; overflow: auto; }
+  .tour-pop::backdrop { background: rgb(27 23 20 / .55); }
+  .tour-pop h2 { margin: 0; font-size: var(--fs-sub); line-height: 1.05; }
+  .tour-pop p { margin: var(--s-3) 0 var(--s-4); font-size: var(--fs-md); line-height: 1.4; }
+  .tour-pop form { margin: 0; }
+  .acts .tour-pop .btn { flex: none; width: 100%; }
   .fact .seen { display: inline-flex; align-items: center; gap: var(--s-1); font-weight: 700; }
   .fact .note { padding: 3px 8px; background: var(--miel); font-weight: 700; hyphens: manual; }
   /* Un jour par bloc : côte à côte s'il y a la place, sinon l'un sous l'autre. Jour puis créneaux, jamais coupés au milieu d'une heure. */
