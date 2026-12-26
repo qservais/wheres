@@ -87,9 +87,11 @@ export const POST: APIRoute = async (ctx) => {
   const status: TicketStatus = confirmed ? 'confirmed' : read && (!position || visit.cafeStatus === 'closed') ? 'past' : position ? 'far' : 'declared';
   const to = new Date();
   if (ctx.request.headers.get('accept')?.includes('application/json')) {
+    const t = await visitTicket(db, user.id, cafeId, from, to, 'fr', visit.id, { ev: badges, streak, quest });
     return Response.json({
       visit: { id: visit.id, cafeId: visit.cafeId, visitedOn: visit.visitedOn, confirmation: visit.confirmation }, newBadges: badges.newly, woffees, confirmed, secrets,
-      ticket: { status, ...(await visitTicket(db, user.id, cafeId, from, to, 'fr', visit.id, { ev: badges, streak, quest })) },
+      // La note privée ne sort que dans le ticket rendu par le serveur.
+      ticket: { status, ...t, visit: t.visit && { id: t.visit.id, drink: t.visit.drink } },
     });
   }
   const next = new URL(safeNext(String(form.get('next') ?? ''), '/fr/passport/'), ctx.url);

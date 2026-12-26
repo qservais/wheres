@@ -26,7 +26,7 @@ const ordinal = (n: number) => (n === 1 ? '1er' : `${n}e`);
  * Ticket de la visite enregistrée entre `from` et `to` (début et fin de la requête qui l'a créditée).
  * lines : une par écriture du journal dans cette fenêtre, libellé et montant ; total : leur somme.
  * known : ce que l'appelant vient de calculer pour cette visite, repris au lieu d'être recalculé.
- * visitId : la visite que le ticket accompagne (« Qu'as-tu pris ? ») ; ignorée si elle n'est pas celle du membre dans ce café.
+ * visitId : la visite que le ticket accompagne (« Qu'as-tu pris ? », et sa note privée pour préremplir le champ : jamais dans une réponse JSON) ; ignorée si elle n'est pas celle du membre dans ce café.
  */
 export async function visitTicket(db: Db, userId: string, cafeId: string, from: Date, to: Date, lang: string, visitId?: string,
   known?: { ev: BadgeEvaluation; streak: Awaited<ReturnType<typeof loadStreak>>; quest: Awaited<ReturnType<typeof loadQuest>> }) {
@@ -42,7 +42,7 @@ export async function visitTicket(db: Db, userId: string, cafeId: string, from: 
     known?.streak ?? loadStreak(db, userId),
     known ? known.quest : loadQuest(db, userId),
     myReview(db, userId, cafeId),
-    visitId ? db.select({ id: visits.id, drink: visits.drink }).from(visits).where(and(eq(visits.id, visitId), eq(visits.userId, userId), eq(visits.cafeId, cafeId))).get() : undefined,
+    visitId ? db.select({ id: visits.id, drink: visits.drink, note: visits.notePrivate }).from(visits).where(and(eq(visits.id, visitId), eq(visits.userId, userId), eq(visits.cafeId, cafeId))).get() : undefined,
     firstAmongFriends(db, userId, cafeId, from, to),
     // Module à part : une panne ici ne retient jamais un ticket.
     visitId ? questionFor(db, userId, visitId).catch(() => null) : null,

@@ -5,6 +5,8 @@ import type { Db } from '../../src/db/client';
 import * as s from '../../src/db/schema';
 import { addVisit } from '../../src/domain/collection';
 import { balance } from '../../src/domain/woffees';
+import { visitTicket } from '../../src/domain/ticket';
+import { POST as postVisit } from '../../src/pages/api/visits';
 import { POST as postNote } from '../../src/pages/api/visits/[id]/note';
 import { apiCtx, LIEGE, seedUser, seedWorld } from '../helpers/fixtures';
 
@@ -67,8 +69,25 @@ describe('note et photo ajoutées après le tampon', () => {
 
   it('sans JS : 303 vers `next`, chemin interne seulement', async () => {
     const res = await postNote(apiCtx(req({ note: 'ok', next: '/fr/belgique/liege/cafe-1/?visite=confirmed&ticket=1-2-x#ticket' }, false), u1, { id: visitId }));
-    expect([res.status, res.headers.get('location')]).toEqual([303, '/fr/belgique/liege/cafe-1/?visite=confirmed&ticket=1-2-x#ticket']);
+    // `note=ok` : le ticket revient avec le volet ouvert et sa confirmation. Rien d'enregistré, rien d'annoncé.
+    expect([res.status, res.headers.get('location')]).toEqual([303, '/fr/belgique/liege/cafe-1/?visite=confirmed&ticket=1-2-x&note=ok#ticket']);
+    const empty = await postNote(apiCtx(req({ note: '  ', next: '/fr/belgique/liege/cafe-1/?visite=confirmed&ticket=1-2-x#ticket' }, false), u1, { id: visitId }));
+    expect(empty.headers.get('location')).toBe('/fr/belgique/liege/cafe-1/?visite=confirmed&ticket=1-2-x#ticket');
     const out = await postNote(apiCtx(req({ note: 'ok', next: 'https://ailleurs.example/' }, false), u1, { id: visitId }));
-    expect(out.headers.get('location')).toBe('/fr/passport/journal/');
+    expect(out.headers.get('location')).toBe('/fr/passport/journal/?note=ok');
+  });
+
+  it('la note déjà saisie préremplit le ticket rendu par le serveur, jamais la réponse JSON du tampon', async () => {
+    await postNote(apiCtx(req({ note: 'Un filtre, au comptoir.' }), u1, { id: visitId }));
+    const at = [new Date(0), new Date(1)] as const;
+    expect((await visitTicket(db, 'u1', 'k1', ...at, 'fr', visitId)).visit).toMatchObject({ id: visitId, note: 'Un filtre, au comptoir.' });
+    expect((await visitTicket(db, 'u2', 'k1', ...at, 'fr', visitId)).visit).toBeNull();
+    // Second tampon le même jour : même passage, la réponse JSON le nomme sans sa note.
+    const fd = new FormData();
+    for (const [k, v] of Object.entries({ cafeId: 'k1', visitedOn: '2026-12-01' })) fd.set(k, v);
+    const res = await postVisit(apiCtx(new Request('https://wheres.coffee/api/visits/', { method: 'POST', body: fd, headers: { accept: 'application/json' } }), u1));
+    const text = await res.text();
+    expect(JSON.parse(text).ticket.visit).toEqual({ id: visitId, drink: null });
+    expect(text).not.toContain('Un filtre');
   });
 });

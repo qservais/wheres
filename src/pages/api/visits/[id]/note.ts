@@ -10,7 +10,7 @@ const limited = rateLimiter(20);
 
 /**
  * POST multipart (note?, photo?, next?) : complète un passage après coup, depuis le ticket de tampon. Note et photo restent privées.
- * Un champ vide ne change rien ; une photo remplace la précédente. JSON { ok } ou 303 vers `next`. Aucun woffee.
+ * Un champ vide ne change rien ; une photo remplace la précédente. JSON { ok } ou 303 vers `next` (avec `note=ok` si quelque chose a été enregistré). Aucun woffee.
  */
 export const POST: APIRoute = async (ctx) => {
   const user = requireUser(ctx);
@@ -36,5 +36,8 @@ export const POST: APIRoute = async (ctx) => {
     throw e;
   }
   if (ctx.request.headers.get('accept')?.includes('application/json')) return Response.json({ ok: true });
-  return ctx.redirect(safeNext(String(form.get('next') ?? ''), '/fr/passport/journal/'), 303);
+  // Sans JS : `note=ok` fait revenir le ticket avec le volet ouvert et sa confirmation.
+  const next = new URL(safeNext(String(form.get('next') ?? ''), '/fr/passport/journal/'), ctx.url);
+  if (note.trim() || photoR2Key) next.searchParams.set('note', 'ok');
+  return ctx.redirect(`${next.pathname}${next.search}${next.hash}`, 303);
 };

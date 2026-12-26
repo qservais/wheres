@@ -54,7 +54,8 @@ for (const { key } of await db.select({ key: cafeMedia.r2Key }).from(cafeMedia))
 const open = await db.select({ id: cafes.id }).from(cafes).where(eq(cafes.status, 'published')).orderBy(cafes.slug);
 for (const [id, name, count] of [['e2e-un', 'PASSPORT_COOKIE', 36], ['e2e-deux', 'REVEAL_COOKIE', 1], ['e2e-trois', 'YEAR_EMPTY_COOKIE', 0], ['e2e-chef', 'ADMIN_COOKIE', 0], ['e2e-bons', 'BONS_COOKIE', 0]] as const) {
   await db.insert(user).values({ id, name: '', handle: id === 'e2e-chef' ? 'redaction' : id === 'e2e-bons' ? 'membre-bons' : `membre-${count}`, role: id === 'e2e-chef' ? 'admin' : 'user', email: `${id}@example.test`, emailVerified: true, createdAt: now, updatedAt: now });
-  for (let i = 0; i < count; i++) await db.insert(visits).values({ id: `${id}${i}`.replaceAll('-', ''), userId: id, cafeId: open[i % 12].id, visitedOn: day(i * 2 + 1), confirmation: 'declared', createdAt: now });
+  for (let i = 0; i < count; i++) await db.insert(visits).values({ id: `${id}${i}`.replaceAll('-', ''), userId: id, cafeId: open[i % 12].id, visitedOn: day(i * 2 + 1), confirmation: 'declared', createdAt: now,
+    notePrivate: id === 'e2e-un' && i === 0 ? 'Un flat white, en terrasse.' : null }); // une note déjà saisie : le ticket la montre avant de la remplacer
   const token = randomBytes(24).toString('hex');
   await db.insert(session).values({ id: `${id}-s`, token, userId: id, expiresAt: new Date(+now + 864e5), createdAt: now, updatedAt: now });
   appendFileSync(process.env.GITHUB_ENV ?? '.wrangler/e2e.env', `${name}=${encodeURIComponent(`${token}.${createHmac('sha256', secret).update(token).digest('base64')}`)}\n`);

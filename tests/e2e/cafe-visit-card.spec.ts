@@ -210,7 +210,9 @@ test.describe('connecté', () => {
     const more = page.locator('[data-ticket] .tk-more'), status = more.locator('[data-note-status]');
     await expect(more.locator('textarea')).toBeHidden();
     await more.locator('summary').click();
-    await expect(more.locator('textarea')).toBeVisible();
+    await expect(more.locator('textarea')).toHaveValue('Un flat white, en terrasse.'); // la note du passage, relue avant d'être remplacée
+    await expect(status).toBeHidden();
+    await more.locator('textarea').fill('');
     await more.getByRole('button', { name: 'Enregistrer' }).click();
     await expect(status).toHaveText('Écris une note ou choisis une photo.');
     expect(sent).toHaveLength(0);
@@ -258,6 +260,13 @@ test.describe('connecté', () => {
 
   test.describe('sans JS', () => {
     test.use({ javaScriptEnabled: false });
+    test('note envoyée par le formulaire classique : le ticket revient avec le volet ouvert, la note et sa confirmation', async ({ page }) => {
+      await page.goto(NOTED.replace('#', '&note=ok#'));
+      const more = page.locator('[data-ticket] .tk-more');
+      await expect(more.locator('textarea')).toBeVisible();
+      await expect(more.locator('textarea')).toHaveValue('Un flat white, en terrasse.');
+      await expect(more.locator('[data-note-status]')).toHaveText('Enregistré dans ton journal.');
+    });
     test('retour du formulaire classique : le même ticket, rendu par le serveur, avec l’objectif de « À portée de main » ; « Ranger » revient à la fiche', async ({ page }) => {
       test.setTimeout(180_000);
       expect((await page.goto('/fr/passport/'))!.status()).toBe(200);
