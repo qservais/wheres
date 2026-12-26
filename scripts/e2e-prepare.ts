@@ -9,7 +9,7 @@ import { eq } from 'drizzle-orm';
 import sharp from 'sharp';
 import { getPlatformProxy } from 'wrangler';
 import { getDb } from '../src/db/client';
-import { cafeMedia, cafes, offers, redemptions, session, stickerPurchases, user, visits, woffeeLedger } from '../src/db/schema';
+import { cafeMedia, cafes, favorites, offers, redemptions, session, stickerPurchases, user, visits, woffeeLedger } from '../src/db/schema';
 import { bonDates } from '../src/lib/offers';
 import { ogKey, PHOTO_WIDTHS, variantKey } from '../src/domain/cafes';
 import { evaluateSecrets, markSecretsSeen } from '../src/domain/secret-stickers';
@@ -59,6 +59,9 @@ for (const [id, name, count] of [['e2e-un', 'PASSPORT_COOKIE', 36], ['e2e-deux',
   await db.insert(session).values({ id: `${id}-s`, token, userId: id, expiresAt: new Date(+now + 864e5), createdAt: now, updatedAt: now });
   appendFileSync(process.env.GITHUB_ENV ?? '.wrangler/e2e.env', `${name}=${encodeURIComponent(`${token}.${createHmac('sha256', secret).update(token).digest('base64')}`)}\n`);
 }
+// « À visiter » du membre des bons : une adresse du guide et une fermée définitivement (statut-ouverture.spec.ts).
+const [shut] = await db.select({ id: cafes.id }).from(cafes).where(eq(cafes.slug, 'le-mog-coffee'));
+await db.insert(favorites).values([open[0].id, shut.id].map((cafeId) => ({ userId: 'e2e-bons', cafeId, createdAt: now })));
 // Un ticket de tampon à quatre gains (?ticket=5000-5000) pour le premier membre.
 for (const [reason, ref, amount] of [['visit', 'e2e-ticket', 30], ['badge', 'first-stamp', 50], ['crown', 'e2e-ticket', 20], ['quest', 'e2e-ticket', 20]] as const) {
   await db.insert(woffeeLedger).values({ id: `e2e-${reason}`, userId: 'e2e-un', amount, reason, ref, createdAt: new Date(5000) });

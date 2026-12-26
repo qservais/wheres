@@ -6,7 +6,7 @@ import CafeCard from '../../components/CafeCard.astro';
 import Mascot from '../../components/Mascot.astro';
 import { requireUser } from '../../auth/guards';
 import { getDb } from '../../db/client';
-import { listPublishedCafes, type CafeSummary } from '../../domain/cafes';
+import { listPublishedCafes, openings, type CafeSummary } from '../../domain/cafes';
 import { listFavorites, listVisits } from '../../domain/collection';
 import { cafeStatuses, isVisited } from '../../lib/cafe-status';
 import { isPublishedLang } from '../../lib/i18n';
@@ -16,7 +16,7 @@ const { lang } = Astro.params;
 if (!isPublishedLang(lang)) return new Response(null, { status: 404 });
 const user = requireUser(Astro);
 const db = getDb(env);
-const [favs, visits, published] = await Promise.all([listFavorites(db, user.id), listVisits(db, user.id), listPublishedCafes(db)]);
+const [favs, visits, published, open] = await Promise.all([listFavorites(db, user.id), listVisits(db, user.id), listPublishedCafes(db), openings(db)]);
 const statuses = cafeStatuses(visits, favs.map((f) => f.cafeId));
 const visited = (id: string) => isVisited(statuses.get(id));
 const todo = favs.filter((f) => !visited(f.cafeId));
@@ -46,10 +46,11 @@ const summary = (f: (typeof favs)[number]): CafeSummary => byId.get(f.cafeId) ??
         <a class="btn btn-cta" href={`/${lang}/belgique/liege/`}><Icon name="explore" size={20} />Parcourir Liège</a>
       </div>
     ) : (
-      <ul class="list" role="list">
-        {[...todo, ...done].map((f) => (
-          <li>
-            <CafeCard cafe={summary(f)} href={`/${lang}/${f.countrySlug}/${f.citySlug}/${f.cafeSlug}/`} status={statuses.get(f.cafeId)} />
+      <ul class="list" role="list" data-fav-list>
+        {[...todo, ...done].map((f) => { const c = byId.get(f.cafeId); return (
+          <li data-hours={c && open.times(c) && JSON.stringify(open.times(c))}>
+            {/* Fermé définitivement (plus dans le guide) : pas de ligne d'ouverture, la carte dit « Fermé ». */}
+            <CafeCard cafe={summary(f)} href={`/${lang}/${f.countrySlug}/${f.citySlug}/${f.cafeSlug}/`} status={statuses.get(f.cafeId)} open={c && open.status(c)} />
             <form method="post" action="/api/favorites/">
               <input type="hidden" name="cafeId" value={f.cafeId} />
               <input type="hidden" name="next" value={self} />
@@ -58,11 +59,17 @@ const summary = (f: (typeof favs)[number]): CafeSummary => byId.get(f.cafeId) ??
               </button>
             </form>
           </li>
-        ))}
+        ); })}
       </ul>
     )}
   </div>
 </Base>
+
+<script>
+  import { keepOpenStatus } from '../../scripts/open-status';
+  import { mount } from '../../scripts/screen';
+  mount('[data-fav-list]', (root, gone) => keepOpenStatus(root, [...root.querySelectorAll<HTMLElement>(':scope > li:has([data-open-status])')], gone));
+</script>
 
 <style>
   /* Grille et marges du profil (.acct) ; les cafés passent par CafeCard, comme sur la ville et Explorer. */

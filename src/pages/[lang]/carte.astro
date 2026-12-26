@@ -5,6 +5,7 @@ import { env } from 'cloudflare:workers';
 import Base from '../../layouts/Base.astro';
 import GoThere from '../../components/GoThere.astro';
 import Icon from '../../components/Icon.astro';
+import OpenLine from '../../components/OpenLine.astro';
 import Filters from '../../components/Filters.astro';
 import { getDb } from '../../db/client';
 import { focus, fold, listCities, listPublishedCafes, openings, photoUrl, visitedCafeIds } from '../../domain/cafes';
@@ -63,6 +64,7 @@ const canonical = new URL(`/${lang}/carte/`, Astro.site).href;
               <div class="bd">
                 <h2 class="nm"><a href={`/${lang}/${c.countrySlug}/${c.citySlug}/${c.slug}/`}>{c.name}</a></h2>
                 <p class="qt">{c.quartier ?? c.address}</p>
+                <OpenLine status={open.status(c)} />
                 <div class="row">
                   {/* Invité : tout est « non visité », la pastille n'apprend rien. */}
                   {user && (visited.has(c.id) ? <span class="st done">Visité</span> : <span class="st">Non visité</span>)}
