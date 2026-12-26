@@ -40,6 +40,12 @@ export const pick = (s: Pick<Prep, 'next' | 'drink'>) => `Son jour de congé : $
 export const after = (s: Step) =>
   s.link === 'fin' ? 'Fin de la série' : s.link === 'suite' ? `Portrait suivant : ${s.follow!.person}, chez ${s.follow!.home}` : `La série continue chez ${s.follow!.home}, avec ${s.follow!.person}`;
 
-// Ce qui manque encore avant un essai réel, étape par étape.
+// Ce qui manque encore avant un essai réel, étape par étape. Un accord sans le texte ou sans le crédit n'est pas prêt : il reste en attente.
 export const pending = (preps: Prep[]) =>
-  preps.flatMap((p) => (['diffusion', 'quote', 'photo'] as const).filter((k) => p.auth[k] !== 'ok').map((k) => ({ id: p.id, person: p.person, what: k, state: p.auth[k] })));
+  preps.flatMap((p) => {
+    const has = { diffusion: true, quote: !!p.quote?.trim(), photo: !!p.credit?.trim() };
+    return (['diffusion', 'quote', 'photo'] as const).flatMap((k) => (p.auth[k] !== 'ok' ? [{ id: p.id, person: p.person, what: k, state: p.auth[k] }] : has[k] ? [] : [{ id: p.id, person: p.person, what: k, state: 'attente' as Auth }]));
+  });
+// Un comptoir dont l'étape n'est pas diffusée reste nommé par le portrait qui le recommande : à trancher avec lui, jamais en silence.
+export const cited = (preps: Prep[]) =>
+  preps.filter((p) => p.auth.diffusion === 'ok').flatMap((p) => (preps.some((o) => o.home === p.next && o.auth.diffusion !== 'ok') ? [{ person: p.person, next: p.next }] : []));

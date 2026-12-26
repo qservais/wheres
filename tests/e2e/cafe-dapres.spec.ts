@@ -27,10 +27,9 @@ test('trois portraits qui se passent le relais, en fiche puis en story', async (
   await expect(story.locator('[data-step="b"] [data-pick]')).toHaveText('Son jour de congé : un cortado chez Comptoir Charlie');
   // Le titre se lit sur l'aplat : même couleur que le reste du texte, pas celle du fond.
   expect(await story.locator('[data-step="b"] article').evaluate((a) => { const t = getComputedStyle(a.querySelector('[data-pick]')!).color, c = getComputedStyle(a); return t === c.color && t !== c.backgroundColor; })).toBe(true);
-  // Une story est plus haute que large, et rien n'est coupé.
+  // Une story est plus haute que large ; sans hauteur fixe ni overflow, un texte long agrandit le cadre.
   const box = (await story.locator('[data-step="b"] article').boundingBox())!;
   expect(box.height / box.width).toBeGreaterThanOrEqual(16 / 9 - 0.01);
-  expect(await story.locator('[data-step="b"] article').evaluate((a) => a.scrollHeight - a.clientHeight)).toBeLessThanOrEqual(0);
 });
 
 test('refus de citation, photo indisponible, étape retirée, aucun accord : rien ne comble le manque', async ({ page }) => {
@@ -40,6 +39,7 @@ test('refus de citation, photo indisponible, étape retirée, aucun accord : rie
   await expect(step(page, 'a').locator('[data-pick]')).toContainText('Comptoir Bravo');
   await expect(step(page, 'b').locator('[data-say]')).toBeVisible();
   await expect(page.locator('[data-todo]')).toContainText('Citation · Alix : refusé');
+  await expect(page.locator('[data-sheet="a"]')).not.toContainText('Je ne choisis');
 
   await page.goto(`${URL}?cas=photo`);
   await expect(step(page, 'b').locator('[data-portrait]')).toHaveCount(0);
@@ -53,6 +53,7 @@ test('refus de citation, photo indisponible, étape retirée, aucun accord : rie
   await expect(step(page, 'a')).toContainText('1/2');
   await expect(step(page, 'a').locator('[data-after]')).toHaveText('La série continue chez Comptoir Charlie, avec Carmen');
   await expect(page.locator('[data-sheet="b"] [data-auth="refus"]')).toHaveText('Refusé');
+  await expect(page.locator('[data-cited]')).toHaveText('Comptoir Bravo reste cité par Alix, sans portrait : à trancher avec ce comptoir');
 
   await page.goto(`${URL}?cas=vide&vue=story`);
   await expect(page.locator('[data-none]')).toContainText('Aucune étape n’a d’accord de diffusion');

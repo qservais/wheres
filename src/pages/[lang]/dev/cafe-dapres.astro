@@ -2,7 +2,7 @@
 // Prototype privé (issue 153), servi en dev uniquement : « Le café d'après », trois portraits qui se passent le relais.
 // Personnes, comptoirs et propos inventés (src/lib/cafe-dapres-demo.ts). Aucun café réel, personne n'a été contacté, rien n'est publié.
 import Base from '../../../layouts/Base.astro';
-import { AUTH_LABEL, after, chain, pending, pick } from '../../../lib/cafe-dapres';
+import { AUTH_LABEL, after, chain, cited, pending, pick } from '../../../lib/cafe-dapres';
 import { CASES, DEMO } from '../../../lib/cafe-dapres-demo';
 import { isPublishedLang } from '../../../lib/i18n';
 
@@ -13,7 +13,7 @@ const sp = Astro.url.searchParams, here = `/${lang}/dev/cafe-dapres/`;
 const cas = Object.hasOwn(CASES, sp.get('cas') ?? '') ? (sp.get('cas') as keyof typeof CASES) : null;
 const story = sp.get('vue') === 'story';
 const preps = cas ? CASES[cas].change(DEMO) : DEMO;
-const steps = chain(preps), todo = pending(preps);
+const steps = chain(preps), todo = pending(preps), still = cited(preps);
 const url = (c: string | null, s: boolean) => {
   const q = new URLSearchParams();
   if (c) q.set('cas', c);
@@ -29,19 +29,19 @@ const WHAT = { diffusion: 'Diffusion du portrait', quote: 'Citation', photo: 'Ph
     <p class="lead">« Ton jour de congé, tu vas boire ton café chez qui ? » Chaque portrait donne une adresse, une boisson, une raison, puis passe le relais au comptoir suivant.</p>
 
     <nav class="pills" aria-label="Cas à relire" data-cas>
-      <a href={url(null, story)} aria-current={!cas ? 'page' : undefined}>Tout autorisé</a>
-      {Object.entries(CASES).map(([k, c]) => <a href={url(k, story)} aria-current={cas === k ? 'page' : undefined}>{c.label}</a>)}
+      <a href={url(null, story)} aria-current={!cas ? 'true' : undefined}>Tout autorisé</a>
+      {Object.entries(CASES).map(([k, c]) => <a href={url(k, story)} aria-current={cas === k ? 'true' : undefined}>{c.label}</a>)}
     </nav>
     <nav class="pills" aria-label="Format" data-vue>
-      <a href={url(cas, false)} aria-current={!story ? 'page' : undefined}>Sur la fiche</a>
-      <a href={url(cas, true)} aria-current={story ? 'page' : undefined}>En story</a>
+      <a href={url(cas, false)} aria-current={!story ? 'true' : undefined}>Sur la fiche</a>
+      <a href={url(cas, true)} aria-current={story ? 'true' : undefined}>En story</a>
     </nav>
 
     {steps.length > 0 ? (
       <Fragment>
       <section class="block">
         <h2>La série en un coup d’œil</h2>
-        <ol class="chain" data-chain>
+        <ol class="chain" role="list" data-chain>
           {steps.map((s) => <li><a href={`#portrait-${s.id}`}><strong>{s.person}, {s.home}</strong> <span>{s.drink} chez {s.next}</span></a></li>)}
           <li class="end">Fin de la série</li>
         </ol>
@@ -54,7 +54,7 @@ const WHAT = { diffusion: 'Diffusion du portrait', quote: 'Citation', photo: 'Ph
               <p class="kicker">Le café d’après · {s.n}/{s.total} <span>Démo fictive</span></p>
               {s.portrait && (
                 <figure data-portrait>
-                  <div class="ph" role="img" aria-label={`Portrait de ${s.person} (espace réservé)`}>Portrait</div>
+                  <div class="ph" role="img" aria-label={`Portrait : ${s.person} (espace réservé)`}>Portrait</div>
                   <figcaption>{s.portrait}</figcaption>
                 </figure>
               )}
@@ -81,7 +81,7 @@ const WHAT = { diffusion: 'Diffusion du portrait', quote: 'Citation', photo: 'Ph
             <div><dt>Son café d’après</dt><dd>{p.next}</dd></div>
             <div><dt>Boisson</dt><dd>{p.drink}</dd></div>
             <div><dt>Raison précise</dt><dd>{p.reason}</dd></div>
-            <div><dt>Verbatim à faire relire</dt><dd>{p.quote ?? 'À recueillir'}</dd></div>
+            <div><dt>Verbatim à faire relire</dt><dd>{p.auth.quote === 'refus' ? 'Refusé : à ne pas reprendre' : p.quote ?? 'À recueillir'}</dd></div>
             <div><dt>Crédit photo</dt><dd>{p.credit ?? 'Pas de photo'}</dd></div>
             {(['diffusion', 'quote', 'photo'] as const).map((k) => <div><dt>{WHAT[k]}</dt><dd data-auth={p.auth[k]}>{AUTH_LABEL[p.auth[k]]}</dd></div>)}
           </dl>
@@ -94,8 +94,9 @@ const WHAT = { diffusion: 'Diffusion du portrait', quote: 'Citation', photo: 'Ph
       {todo.length > 0 ? (
         <ul>{todo.map((t) => <li>{WHAT[t.what]} · {t.person} : {AUTH_LABEL[t.state].toLowerCase()}</li>)}</ul>
       ) : (
-        <p>Dans cette démonstration, tout est marqué « accord écrit ». Dans la réalité, rien ne l’est : chaque ligne part de « en attente ».</p>
+        still.length === 0 && <p>Dans cette démonstration, tout est marqué « accord écrit ». Dans la réalité, rien ne l’est : chaque ligne part de « en attente ».</p>
       )}
+      {still.length > 0 && <ul data-cited>{still.map((c) => <li>{c.next} reste cité par {c.person}, sans portrait : à trancher avec ce comptoir</li>)}</ul>}
       <p class="note">Trame d’entretien et contrôle des autorisations : <code>docs/research/2026-12-26-cafe-dapres-preparation.md</code>.</p>
     </section>
   </section>
@@ -116,11 +117,12 @@ const WHAT = { diffusion: 'Diffusion du portrait', quote: 'Citation', photo: 'Ph
   .chain li { background: var(--paper); padding: var(--s-2) var(--s-3); }
   .chain a { display: grid; min-height: var(--tap); align-content: center; color: var(--ink); text-decoration: none; counter-increment: n; }
   .chain strong::before { content: counter(n) ' · '; }
-  .chain span::before { content: '→ '; }
+  .chain span::before { content: '→ ' / ''; }
   .chain .end { font-weight: 700; color: var(--muted); }
   .steps { justify-self: stretch; list-style: none; padding: 0; display: grid; gap: var(--s-4); grid-template-columns: repeat(auto-fill, minmax(min(100%, 17rem), 1fr)); max-width: 60rem; }
   .steps li { min-width: 0; scroll-margin-top: var(--s-5); }
-  article { box-sizing: border-box; height: 100%; display: grid; gap: var(--s-2); align-content: start; padding: var(--s-4); border: var(--rule); background: var(--paper-hi); overflow-wrap: anywhere; hyphens: manual; }
+  article { box-sizing: border-box; height: 100%; display: grid; gap: var(--s-2); align-content: start; padding: var(--s-4); border: var(--rule); background: var(--paper-hi); overflow-wrap: anywhere; }
+  article :is(p, blockquote, figcaption, h3) { hyphens: manual; }
   .kicker { display: flex; flex-wrap: wrap; gap: var(--s-1) var(--s-2); justify-content: space-between; font: 700 var(--fs-xs)/1.3 var(--font-ui); text-transform: uppercase; letter-spacing: .04em; }
   .kicker span { padding: 0 var(--s-2); background: var(--miel); color: var(--cobalt); }
   figure { display: grid; gap: var(--s-1); }

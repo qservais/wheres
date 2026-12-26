@@ -46,8 +46,8 @@ Trois accords distincts par personne, chacun écrit et daté. Un accord ne vaut 
 Et pour chaque étape :
 
 - Le comptoir cité comme « café d'après » est prévenu avant publication, même s'il n'a pas de portrait. Être cité n'est pas un partenariat, et le texte ne le laisse pas entendre.
-- Un retrait reste possible après publication : l'étape disparaît, la série se referme autour.
-- Les accords, les coordonnées et les notes d'entretien restent hors du dépôt public.
+- Un retrait reste possible après publication : l'étape disparaît, la série se referme autour. Son comptoir reste nommé par le portrait qui le recommande tant que ce n'est pas tranché : la page le signale sous « Avant un essai réel ».
+- Les accords, les refus, les verbatims non relus, les coordonnées et les notes d'entretien restent hors du dépôt public. Le fichier de démonstration ne servira pas de modèle de stockage pour de vraies données.
 
 ## Ce qui attend une décision ou une autorisation avant un essai réel
 
