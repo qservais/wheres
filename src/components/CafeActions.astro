@@ -122,7 +122,7 @@ const visitCount = passages(state?.visits || 1);
   </div>
 
   <!-- Ticket de tampon, puis « Et maintenant ? » une fois le ticket rangé : juste sous la rangée. -->
-  {user && <div class="tk-slot" data-ticket-slot aria-live="polite">{ticket && status && <VisitTicket ticket={ticket} status={status} close={next} />}</div>}
+  {user && <div class="tk-slot" data-ticket-slot aria-live="polite">{ticket && status && <VisitTicket ticket={ticket} status={status} close={next} saved={Astro.url.searchParams.get('note') === 'ok'} />}</div>}
   {user && (
     <p class="p-next" data-next data-when="again declared done" data-fresh={ticket ? '' : undefined} hidden={!goal}>
       <Icon name="medal" size={18} />

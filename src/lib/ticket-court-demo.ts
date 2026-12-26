@@ -44,7 +44,7 @@ export function ticketFictif(cas: Cas, statut: TicketStatus): Ticket {
     next: { text: 'Encore 1 café pour le sticker Bronze de Liège.', href: '#', cta: 'Explorer' },
     review: R.firstReview,
     visitsHere: deja + 1,
-    visit: { id: 'fictif', drink: null },
+    visit: { id: 'fictif', drink: null, note: null },
     question: null,
   };
 }

@@ -9,8 +9,9 @@ import Icon from './Icon.astro';
 import VisitQuestion from './VisitQuestion.astro';
 import type { Ticket, TicketStatus } from '../domain/ticket';
 
-interface Props { ticket: Ticket; status: TicketStatus; close: string }
-const { ticket: t, status, close } = Astro.props;
+/** saved : retour sans JS de l'envoi de la note, le volet revient ouvert avec sa confirmation. */
+interface Props { ticket: Ticket; status: TicketStatus; close: string; saved?: boolean }
+const { ticket: t, status, close, saved } = Astro.props;
 const head = {
   confirmed: ['Tamponné !', 'Présence confirmée, elle compte au classement.'],
   declared: ['Visite notée', 'Repasse sur place pour qu’elle compte au classement.'],
@@ -42,14 +43,16 @@ const folds = t.lines.length > 1, Gains = folds ? 'details' : 'div', Row = folds
   {t.visit && (
     <div class="tk-drink" style={`--i:${iDrink}`}>
       <DrinkPick visitId={t.visit.id} drink={t.visit.drink} next={`${close}?visite=${status}&ticket=${t.from}-${t.to}-${t.visit.id}#ticket`} />
-      <!-- Note et photo : proposées ici, une fois le passage enregistré, plus dans la feuille de visite (tamponner ne demande que deux boutons). -->
-      <details class="tk-more">
+      <!-- Note et photo : proposées ici, une fois le passage enregistré, plus dans la feuille de visite (tamponner ne demande que deux boutons).
+           La note déjà saisie pour ce passage préremplit le champ : on la relit avant de la remplacer. -->
+      <details class="tk-more" open={saved}>
         <summary><span>Une note, une photo ? <em>facultatif</em></span><Icon name="chevron-down" size={18} /></summary>
         <form method="post" action={`/api/visits/${t.visit.id}/note/`} enctype="multipart/form-data" data-visit-note>
           <input type="hidden" name="next" value={`${close}?visite=${status}&ticket=${t.from}-${t.to}-${t.visit.id}#ticket`} />
           <label>
             <span>Note privée</span>
-            <textarea name="note" rows="2" maxlength="2000" placeholder="Ce que tu as bu, l’ambiance…"></textarea>
+            <textarea name="note" rows="2" maxlength="2000" placeholder="Ce que tu as bu, l’ambiance…">{t.visit.note}</textarea>
+            {t.visit.note && <small>Ta note pour ce passage. La vider ne l’efface pas.</small>}
           </label>
           <label>
             <span>Photo</span>
@@ -57,7 +60,7 @@ const folds = t.lines.length > 1, Gains = folds ? 'details' : 'div', Row = folds
             <small>JPEG, PNG, WebP ou HEIC, 8 Mo max. Toi seul la vois, dans ton journal.</small>
           </label>
           <button type="submit" class="btn btn-ghost">Enregistrer</button>
-          <p class="tk-saved" role="status" data-note-status></p>
+          <p class="tk-saved" role="status" data-note-status>{saved && 'Enregistré dans ton journal.'}</p>
         </form>
       </details>
     </div>
