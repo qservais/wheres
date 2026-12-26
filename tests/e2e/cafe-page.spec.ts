@@ -133,6 +133,18 @@ test.describe('jour annoncé par le café', () => {
   test.beforeAll(() => d1(`DELETE FROM opening_exceptions WHERE id LIKE 'e2e-fiche-%'; ${[['a', '07:00', '08:00'], ['b', '21:00', '22:00']].map(([k, o, c]) => `INSERT INTO opening_exceptions (id, cafe_id, date, closed, opens, closes, source, status) SELECT 'e2e-fiche-${k}', id, '${day}', 0, '${o}', '${c}', '${source}', 'approved' FROM cafes WHERE slug='joie-social-club'`).join('; ')}`));
   test.afterAll(() => d1("DELETE FROM opening_exceptions WHERE id LIKE 'e2e-fiche-%'"));
 
+  test('trois jours fermés d’affilée, même annonce : une seule ligne « du … au … »', async ({ page }) => {
+    // Dans trois semaines : aucun autre test ne regarde ces jours-là.
+    const jours = [21, 22, 23].map((n) => new Date(Date.now() + n * 864e5).toISOString().slice(0, 10));
+    d1(jours.map((j, i) => `INSERT INTO opening_exceptions (id, cafe_id, date, closed, source, status) SELECT 'e2e-fiche-f${i}', id, '${j}', 1, '${source}', 'approved' FROM cafes WHERE slug='joie-social-club'`).join('; '));
+    await page.goto('/fr/belgique/liege/joie-social-club/');
+    const ligne = page.locator('.exceptions li', { has: page.locator(`time[datetime="${jours[0]}"]`) });
+    await expect(ligne).toHaveText(/^du \S+ \d+ \S+( \d{4})? au \S+ \d+ \S+ \d{4}\s*: fermé · source$/);
+    await expect(ligne.locator('time').last()).toHaveAttribute('datetime', jours[2]);
+    await expect(page.locator(`.exceptions time[datetime="${jours[1]}"]`)).toHaveCount(0);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  });
+
   test('sans JavaScript : les deux créneaux et l’annonce sont dans le HTML, une seule fois près des actions', async ({ request, page }) => {
     const JOIE = '/fr/belgique/liege/joie-social-club/'; // un autre café que le test du férié, qui tourne en même temps
     const html = await (await request.get(JOIE)).text();
