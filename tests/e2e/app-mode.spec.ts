@@ -17,6 +17,7 @@ const PAGES = [
   ['boutique', '/fr/boutique/'],
   ['méthode des horaires', '/fr/methode/horaires/'],
   ['prototype créneau (dev)', '/fr/dev/creneau/?jour=2026-12-31&debut=14:00&duree=60'],
+  ['prototype mon Liège (dev)', '/fr/dev/mon-liege/?a=grain-liege&ma=filtre&b=kawa-liege&mb=papoter&c=posi-liege&mc=brunch&dessin=liege&vue=invite'],
 ] as const;
 const WEB_UA = devices['iPhone 13'].userAgent;
 const APP_SUFFIX = ' WheresCoffeeApp/1.0';
