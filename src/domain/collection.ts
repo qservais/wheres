@@ -5,6 +5,7 @@ import { type Db } from '../db/client';
 import { cafes, cities, collectionItems, collections, countries, favoriteAdds, favorites, VISIT_DRINK, visits, woffeeLedger } from '../db/schema';
 import { haversineMeters, MAX_ACCURACY_M, VISIT_RADIUS_M } from '../lib/geo';
 import { ulid } from '../lib/id';
+import { REBONJOUR_GAP_MS } from '../lib/rebonjour';
 import { evaluateBadges } from './badges';
 import { todayInBrussels } from './secret-stickers';
 import { stripGps } from '../lib/strip-gps';
@@ -71,8 +72,10 @@ export interface VisitInput {
  * Une position ne vaut que pour aujourd'hui : c'est à l'appelant de ne pas la joindre à une autre date (POST /api/visits).
  * Une seule visite par café et par jour : un doublon est fusionné (confirmation conservée, note/photo complétées).
  * `replacedPhoto` : clé R2 de la photo que celle-ci remplace, à effacer.
+ * `back` : ce geste est un retour (« Rebonjour ! »), lui-même confirmé sur place au moins 2 h après le premier tampon confirmé du même jour.
+ * Le premier tampon garde son heure : un essai trop tôt ne décale jamais le départ.
  */
-export async function addVisit(db: Db, userId: string, input: VisitInput): Promise<Visit & { woffees: number; replacedPhoto: string | null; cafeStatus: string }> {
+export async function addVisit(db: Db, userId: string, input: VisitInput, now = new Date()): Promise<Visit & { woffees: number; replacedPhoto: string | null; cafeStatus: string; back: boolean }> {
   const cafe = await visibleCafe(db, input.cafeId);
   const confirmation = cafe.status === 'closed' ? 'declared' : confirmationFor(cafe, input.position);
   const note = input.notePrivate?.trim().slice(0, NOTE_MAX) || null;
@@ -85,22 +88,23 @@ export async function addVisit(db: Db, userId: string, input: VisitInput): Promi
     // L'index unique (user, café, jour) départage deux requêtes simultanées : la perdante fusionne.
     [v] = await db.insert(visits).values({
       id: ulid(), userId, cafeId: input.cafeId, visitedOn: input.visitedOn, confirmation,
-      notePrivate: note, photoR2Key: input.photoR2Key ?? null, createdAt: new Date(),
-      confirmedAt: confirmation === 'confirmed' ? new Date() : null,
+      notePrivate: note, photoR2Key: input.photoR2Key ?? null, createdAt: now,
+      confirmedAt: confirmation === 'confirmed' ? now : null,
     }).onConflictDoNothing().returning();
     if (!v) same = await sameDay();
   }
   if (same) {
     [v] = await db.update(visits).set({
       confirmation: same.confirmation === 'confirmed' ? 'confirmed' : confirmation,
-      confirmedAt: same.confirmedAt ?? (confirmation === 'confirmed' ? new Date() : null),
+      confirmedAt: same.confirmedAt ?? (confirmation === 'confirmed' ? now : null),
       retro: null, // une vraie visite du même jour remplace le souvenir
       notePrivate: note ?? same.notePrivate,
       photoR2Key: input.photoR2Key ?? same.photoR2Key,
     }).where(eq(visits.id, same.id)).returning();
   }
   const replacedPhoto = input.photoR2Key && same?.photoR2Key ? same.photoR2Key : null;
-  return { ...v!, woffees: await awardVisit(db, userId, v!), replacedPhoto, cafeStatus: cafe.status };
+  const back = confirmation === 'confirmed' && same?.confirmation === 'confirmed' && !!same.confirmedAt && +now - +same.confirmedAt >= REBONJOUR_GAP_MS;
+  return { ...v!, woffees: await awardVisit(db, userId, v!), replacedPhoto, cafeStatus: cafe.status, back };
 }
 
 /** Supprime une visite du membre et annule ses woffees (écriture inverse). Renvoie la clé R2 de la photo à effacer. */

@@ -5,6 +5,7 @@ import * as s from '../../src/db/schema';
 import { BADGE_RULES, badgeFamily, evaluateBadges } from '../../src/domain/badges';
 import { addVisit, deleteVisit } from '../../src/domain/collection';
 import { loadPassport } from '../../src/domain/passport';
+import { visitTicket } from '../../src/domain/ticket';
 import { balance, WOFFEE_RULES } from '../../src/domain/woffees';
 import { LIEGE, NOW, seedUser, seedWorld } from '../helpers/fixtures';
 
@@ -223,5 +224,71 @@ describe('badges v3', () => {
     expect(after.newly).toEqual([]);
     const rows = await db.select().from(s.userBadges).where(eq(s.userBadges.userId, 'u1'));
     expect(rows.find((b) => b.badgeId === 'premier-tampon')?.ruleVersion).toBe(3);
+  });
+
+  describe('rebonjour : un second tampon confirmé le même jour, au moins 2 h après le premier', () => {
+    const T0 = new Date('2026-12-21T08:10:00Z'); // 9 h 10 à Bruxelles
+    const later = (min: number) => new Date(+T0 + min * 60_000);
+    const stamp = (min: number, position: ReturnType<typeof at> | null = at(1), visitedOn = '2026-12-21') => addVisit(db, 'u1', { cafeId: 'k1', visitedOn, position }, later(min));
+    const count = async () => (await db.select().from(s.visits).where(eq(s.visits.userId, 'u1'))).length;
+
+    it('119 minutes : trop tôt ; 120 : gagné une seule fois, 50 woffees, toujours une seule visite', async () => {
+      expect((await stamp(0)).back).toBe(false);
+      await evaluateBadges(db, 'u1', T0);
+      expect((await stamp(119)).back).toBe(false);
+      const ok = await stamp(120); // l'essai trop tôt n'a pas décalé le départ
+      expect(ok.back).toBe(true);
+      expect(ok.woffees).toBe(0); // pas de woffees de visite pour le second tampon
+      const was = await balance(db, 'u1');
+      const r = await evaluateBadges(db, 'u1', later(120), { back: ok.back });
+      expect(r.newly).toEqual(['rebonjour']);
+      expect(badgeFamily('rebonjour')).toBe('habitudes');
+      expect(await balance(db, 'u1') - was).toBe(WOFFEE_RULES.badge);
+      expect(await count()).toBe(1);
+      // Un retour de plus, le même jour : plus rien à gagner.
+      const again = await stamp(300);
+      const r2 = await evaluateBadges(db, 'u1', later(300), { back: again.back });
+      expect(r2.newly).toEqual([]);
+      expect(await balance(db, 'u1') - was).toBe(WOFFEE_RULES.badge);
+      // Acquis : une évaluation ordinaire le garde, complet.
+      const plain = await evaluateBadges(db, 'u1', NOW);
+      expect(plain.awarded).toContain('rebonjour');
+      expect(plain.progress.rebonjour).toEqual({ current: 1, target: 1 });
+    });
+
+    it('ne se gagne pas sans retour confirmé : geste sans position, position trop loin, évaluation ordinaire', async () => {
+      await stamp(0);
+      expect((await stamp(180, null)).back).toBe(false);
+      expect((await stamp(180, { lat: LIEGE.lat + 1, lon: LIEGE.lon, accuracy: 5 })).back).toBe(false);
+      const r = await evaluateBadges(db, 'u1', later(180));
+      expect(r.awarded).not.toContain('rebonjour');
+      expect(r.progress.rebonjour).toEqual({ current: 0, target: 1 });
+    });
+
+    it('les 2 h partent du premier tampon confirmé, pas d’une visite seulement notée', async () => {
+      await stamp(0, null); // notée à 9 h 10
+      expect((await stamp(180)).back).toBe(false); // confirmée à 12 h 10 : c'est le premier tampon
+      expect((await stamp(299)).back).toBe(false);
+      expect((await stamp(300)).back).toBe(true);
+    });
+
+    it('ticket du retour : celui du sticker, sans « Ton Ne passage ici »', async () => {
+      const one = await stamp(0);
+      await evaluateBadges(db, 'u1', T0);
+      const ok = await stamp(120);
+      const from = new Date();
+      await evaluateBadges(db, 'u1', later(120), { back: ok.back });
+      const t = await visitTicket(db, 'u1', 'k1', from, new Date(), 'fr', ok.id);
+      expect(ok.id).toBe(one.id); // la même visite
+      expect(t.back).toBe(true);
+      expect(t.context).toEqual([]);
+      expect(t.lines).toEqual([{ label: 'Sticker Rebonjour\u202f!', amount: WOFFEE_RULES.badge }]);
+    });
+
+    it('le lendemain, c’est une nouvelle visite, pas un retour', async () => {
+      await stamp(0);
+      expect((await stamp(24 * 60, at(1), '2026-12-22')).back).toBe(false);
+      expect(await count()).toBe(2);
+    });
   });
 });

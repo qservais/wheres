@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { BADGE_STICKERS, CITY_COMPLETE_STICKERS, STICKERS, stickerForBadge } from '../../src/lib/stickers';
+import { backCopy, backState } from '../../src/lib/rebonjour';
+import { badgeArtSrc, BADGE_STICKERS, CITY_COMPLETE_STICKERS, STICKERS, stickerForBadge } from '../../src/lib/stickers';
 
 describe('registre des stickers', () => {
   it('48 ids uniques', () => {
@@ -21,4 +22,31 @@ describe('registre des stickers', () => {
     expect(stickerForBadge('theme:liege:filtre')?.id).toBe('bons-filtres');
     expect(stickerForBadge('bonjour-cafe')?.id).toBe('bonjour-cafe');
   });
+});
+
+describe('« Rebonjour ! » : état de la feuille du second passage', () => {
+  const MIN = 60_000;
+  const first = +new Date('2026-12-21T08:10:00Z'); // 9 h 10 à Bruxelles
+  it('trop tôt jusqu’à 119 minutes, prêt à 120', () => {
+    expect(backState(first, false, first + 119 * MIN)).toBe('early');
+    expect(backState(first, false, first + 120 * MIN)).toBe('ready');
+  });
+  it('dit l’heure du premier tampon et celle du retour, au format de la maison', () => {
+    const { text } = backCopy('early', first);
+    expect(text).toContain('09\u202Fh\u202F10');
+    expect(text).toContain('11\u202Fh\u202F10');
+  });
+  it('premier tampon à 22 h ou après : les 2 h tombent demain, et minuit remet tout à zéro', () => {
+    const late = +new Date('2026-12-21T21:00:00Z'); // 22 h pile : 2 h plus tard, c'est minuit
+    expect(backState(late - MIN, false, late)).toBe('early');
+    expect(backState(late, false, late + MIN)).toBe('tomorrow');
+    expect(backState(late, false, late + 120 * MIN)).toBe('stale');
+  });
+  it('sticker déjà gagné : plus de bouton, le journal', () => {
+    expect(backState(first, true, first + 300 * MIN)).toBe('held');
+    expect(backCopy('held', first)).toMatchObject({ journal: true });
+    expect(backCopy('ready', first)).toMatchObject({ go: true });
+    expect(backCopy('tomorrow', first).go).toBeUndefined();
+  });
+  it('a son dessin', () => expect(badgeArtSrc('rebonjour')).toBe('/brand/stickers/49-rebonjour.svg'));
 });

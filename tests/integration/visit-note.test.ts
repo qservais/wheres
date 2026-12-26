@@ -6,6 +6,7 @@ import * as s from '../../src/db/schema';
 import { addVisit } from '../../src/domain/collection';
 import { balance } from '../../src/domain/woffees';
 import { visitTicket } from '../../src/domain/ticket';
+import { todayInBrussels } from '../../src/domain/secret-stickers';
 import { POST as postVisit } from '../../src/pages/api/visits';
 import { POST as postNote } from '../../src/pages/api/visits/[id]/note';
 import { apiCtx, LIEGE, seedUser, seedWorld } from '../helpers/fixtures';
@@ -89,5 +90,38 @@ describe('note et photo ajoutées après le tampon', () => {
     const text = await res.text();
     expect(JSON.parse(text).ticket.visit).toEqual({ id: visitId, drink: null });
     expect(text).not.toContain('Un filtre');
+  });
+});
+
+// « Rebonjour ! » par la route du tampon : c'est elle qui relie le retour constaté par addVisit à l'attribution du sticker.
+describe('retour le même jour, par la route', () => {
+  const today = todayInBrussels();
+  const post = async (here: boolean) => {
+    const fd = new FormData();
+    const fields: Record<string, string> = { cafeId: 'k1', visitedOn: today, ...(here ? { lat: String(LIEGE.lat + 0.001), lon: String(LIEGE.lon), accuracy: '5' } : {}) };
+    for (const [k, v] of Object.entries(fields)) fd.set(k, v);
+    const res = await postVisit(apiCtx(new Request('https://wheres.coffee/api/visits/', { method: 'POST', body: fd, headers: { accept: 'application/json' } }), u1));
+    return (await res.json()) as { back: boolean; newBadges: string[]; visit: { id: string; confirmedAt: number } };
+  };
+
+  it('second tampon confirmé 121 minutes après le premier : le sticker et 50 woffees, une seule fois, sans toucher à l’heure du premier', async () => {
+    const first = new Date(Date.now() - 121 * 60_000);
+    await db.insert(s.visits).values({ id: 'v-jour', userId: 'u1', cafeId: 'k1', visitedOn: today, confirmation: 'confirmed', createdAt: first, confirmedAt: first });
+    // Un geste sans position : pas un retour. Il verse au passage ce que ce compte attendait déjà (stickers, série, quête).
+    const noted = await post(false);
+    expect(noted.back).toBe(false);
+    expect(noted.newBadges).not.toContain('rebonjour');
+    const was = await balance(db, 'u1');
+    const won = await post(true);
+    expect(won.back).toBe(true);
+    expect(won.newBadges).toEqual(['rebonjour']);
+    expect(won.visit).toMatchObject({ id: 'v-jour', confirmedAt: +first });
+    expect(await balance(db, 'u1') - was).toBe(50);
+    // Réponse perdue, nouvel essai : toujours un retour, plus rien à gagner.
+    const again = await post(true);
+    expect(again.back).toBe(true);
+    expect(again.newBadges).toEqual([]);
+    expect(await balance(db, 'u1') - was).toBe(50);
+    expect(await db.select().from(s.visits).where(eq(s.visits.visitedOn, today))).toHaveLength(1);
   });
 });

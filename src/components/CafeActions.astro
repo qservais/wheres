@@ -18,13 +18,14 @@ import { env } from 'cloudflare:workers';
 import { getDb } from '../db/client';
 import CityComplete from './CityComplete.astro';
 import VisitTicket from './VisitTicket.astro';
-import { eq } from 'drizzle-orm';
+import { and, eq } from 'drizzle-orm';
 import { cityReferenceCafeIds } from '../domain/collection';
 import { todayInBrussels } from '../domain/secret-stickers';
 import { cafeData } from '../lib/once';
 import { lastVisitLine, leftHint } from '../lib/cafe-status';
 import { evaluateBadges, listUserBadges, type Progress as BadgeProgress } from '../domain/badges';
-import { cities } from '../db/schema';
+import { cities, userBadges } from '../db/schema';
+import { backCopy, backState, REBONJOUR } from '../lib/rebonjour';
 import { nextGoal } from '../domain/passport';
 import { TICKET_WINDOW_MS, visitTicket } from '../domain/ticket';
 import { WOFFEE_RULES } from '../domain/woffees';
@@ -62,6 +63,12 @@ const todayVisit = mine.find((v) => v.on === today && !v.retro); // un souvenir 
 // Le résumé ne dit plus le statut de chaque passage (« Visite notée » se lisait comme un avis sur le café) : il reste au journal.
 const lastVisit = lastVisitLine(mine, today);
 const pastId = `souvenir-${cafeSlug}`;
+// « Rebonjour ! » : « Tamponné » rouvre une feuille qui dit quand repasser, puis propose de tamponner à nouveau (2 h après le premier tampon du jour).
+// Rendue pour tout membre : un premier tampon posé sans recharger la remplit (script). Elle se relit à chaque ouverture, l'heure a tourné.
+const backId = `retour-${cafeSlug}`;
+const firstAt = todayVisit?.c === 'confirmed' && todayVisit.at ? +todayVisit.at : null;
+const heldBack = !!user && !!(await db.select({ id: userBadges.badgeId }).from(userBadges).where(and(eq(userBadges.userId, user.id), eq(userBadges.badgeId, REBONJOUR))).get());
+const backNow = backCopy(firstAt ? backState(firstAt, heldBack) : 'held', firstAt ?? 0);
 const thisMonth = today.slice(0, 7);
 const souvenir = Astro.url.searchParams.has('souvenirs') ? { added: Number(Astro.url.searchParams.get('souvenirs')) || 0, woffees: earned } : null;
 const momentSrc = stickerSrc(stickerById(CONFIRMED_VISIT_STICKER)); // « Tamponné ! » : moment de succès, pas un badge
@@ -113,7 +120,7 @@ const visitCount = passages(state?.visits || 1);
     {user ? (
       <>
         <button type="button" class="trio-btn visit-btn go" popovertarget={sheetId} data-when="new again"><Icon name="nav-checkin" size={22} /><span>{rowLabel}</span></button>
-        <p class="trio-btn visit-btn stamped" data-when="done"><span class="tick" aria-hidden="true"><Icon name="check-circle" size={22} /></span>Tamponné</p>
+        <button type="button" class="trio-btn visit-btn stamped" popovertarget={backId} data-when="done"><span class="tick" aria-hidden="true"><Icon name="check-circle" size={22} /></span>Tamponné</button>
         <button type="submit" form={confirmId} class="trio-btn visit-btn" data-submit data-when="declared"><Icon name="visit-onsite" size={22} /><span>Confirmer sur place</span></button>
       </>
     ) : (
@@ -187,7 +194,7 @@ const visitCount = passages(state?.visits || 1);
         {user ? (
           <>
             <button type="button" class="tab tab-main go" popovertarget={sheetId} data-when="new again"><Icon name="nav-checkin" size={22} /><span>{goLabel}</span></button>
-            <p class="stamped" data-when="done"><span class="tick" aria-hidden="true"><Icon name="check-circle" size={24} /></span>Tamponné aujourd'hui</p>
+            <button type="button" class="stamped" popovertarget={backId} data-when="done"><span class="tick" aria-hidden="true"><Icon name="check-circle" size={24} /></span>Tamponné aujourd'hui</button>
             <button type="submit" form={confirmId} class="tab tab-main" data-submit data-when="declared"><Icon name="visit-onsite" size={22} />Confirmer sur place</button>
           </>
         ) : (
@@ -220,7 +227,7 @@ const visitCount = passages(state?.visits || 1);
   )}
 
   {user && (
-    <div id={sheetId} popover class="sheet" role="dialog" aria-labelledby={`${sheetId}-t`} data-open={scan || (stamp && (barState === 'new' || barState === 'again')) ? '' : undefined}>
+    <div id={sheetId} popover class="sheet" role="dialog" aria-labelledby={`${sheetId}-t`} data-open={(scan ? barState !== 'done' : stamp && (barState === 'new' || barState === 'again')) ? '' : undefined}>
       <form method="post" action="/api/visits/" enctype="multipart/form-data" data-visit>
         <div class="grab" aria-hidden="true"></div>
         <h2 id={`${sheetId}-t`}>{scan ? 'Tamponner mon passeport' : 'Ma visite'}</h2>
@@ -253,6 +260,29 @@ const visitCount = passages(state?.visits || 1);
       </form>
     </div>
   )}
+
+  {user && (
+    <div id={backId} popover class="sheet" role="dialog" aria-labelledby={`${backId}-t`} data-rb data-now={Date.now()} data-first={firstAt ?? undefined} data-held={heldBack ? '' : undefined}
+      data-open={(scan || stamp) && barState === 'done' ? '' : undefined}>
+      <form method="post" action="/api/visits/" enctype="multipart/form-data" data-visit data-rb-form>
+        <div class="grab" aria-hidden="true"></div>
+        <h2 id={`${backId}-t`} data-rb-title>{backNow.title}</h2>
+        <p class="past-note" data-rb-text>{backNow.text}</p>
+        <input type="hidden" name="cafeId" value={cafeId} />
+        <input type="hidden" name="visitedOn" value={today} />
+        <input type="hidden" name="next" value={next} />
+        <input type="hidden" name="mode" value="onsite" />
+        <input type="hidden" name="lat" /><input type="hidden" name="lon" /><input type="hidden" name="accuracy" />
+        <p class="status" role="status" aria-live="polite" data-status></p>
+        <div class="row">
+          <button type="button" class="btn btn-ghost" popovertarget={backId} popovertargetaction="hide">Fermer</button>
+          <!-- Sans JS, pas de position lue, donc pas de retour confirmé : le bouton n'apparaît qu'avec le script. -->
+          <button type="submit" class="btn btn-cta" data-submit data-rb-go hidden>Tamponner à nouveau</button>
+          <a class="btn btn-ghost" href="/fr/passport/journal/" data-rb-journal hidden={!backNow.journal}>Voir mon journal</a>
+        </div>
+      </form>
+    </div>
+  )}
 </div>
 {user && <CityComplete city={city.name} citySlug={city.slug} country={city.country} closeHref={next} passportHref="/fr/passport/" hidden={!cityDone} />}
 
@@ -264,6 +294,7 @@ const visitCount = passages(state?.visits || 1);
   import { leftHint } from '../lib/cafe-status';
   import { shrinkPhoto } from '../scripts/photo';
   import { revealBadges } from '../scripts/sticker-reveal';
+  import { backCopy, backState, REBONJOUR, REBONJOUR_FAIL } from '../lib/rebonjour';
   import '../scripts/drink'; // pastilles « Qu'as-tu pris ? » du ticket
   mount('main', (main, gone) => {
   const actions = main.querySelector<HTMLElement>('[data-cafe-actions]');
@@ -314,7 +345,7 @@ const visitCount = passages(state?.visits || 1);
   /** Pulsation de confirmation (la règle globale la coupe sous mouvement réduit). */
   const pulse = (el: Element | null) => { el?.classList.remove('pulse'); void (el as HTMLElement | null)?.offsetWidth; el?.classList.add('pulse'); };
 
-  type VisitResult = { visit: { id: string; visitedOn: string }; newBadges: string[]; woffees: number; confirmed: boolean; secrets?: number;
+  type VisitResult = { visit: { id: string; visitedOn: string; confirmedAt: number | null }; back?: boolean; newBadges: string[]; woffees: number; confirmed: boolean; secrets?: number;
     ticket: { status: string; from: number; to: number } };
 
   /** Le total du ticket se compte quand sa ligne arrive (sous mouvement réduit, le chiffre final est déjà là). */
@@ -343,7 +374,7 @@ const visitCount = passages(state?.visits || 1);
   });
 
   /** Met l'état à jour après une visite, sans recharger : bloc et barre, carnet de la ville, solde, ville complétée, puis le ticket. */
-  function applyVisit(r: VisitResult, today: string) {
+  function applyVisit(r: VisitResult, today: string, back = false) {
     const cta = actions?.querySelector<HTMLElement>('[data-bar]');
     if (!actions || !cta) return;
     // Le ticket est rendu par le serveur, le même qu'après la redirection sans JS : on le demande tout de suite, il se pose après le tampon et les stickers.
@@ -352,6 +383,7 @@ const visitCount = passages(state?.visits || 1);
     const was = cta.dataset.bar;
     if (r.visit.visitedOn === today) cta.dataset.bar = r.confirmed ? 'done' : 'declared';
     else if (was === 'new') cta.dataset.bar = 'again';
+    if (backSheet && r.confirmed && r.visit.visitedOn === today && r.visit.confirmedAt) backSheet.dataset.first = String(r.visit.confirmedAt); // d'où « Rebonjour ! » compte ses 2 h
     actions.querySelectorAll<HTMLElement>('.go > span').forEach((s) => { s.textContent = s.dataset.away = "J'y retourne"; });
     // Carnet de la ville : cafés distincts, une revisite ne compte pas deux fois.
     const city = actions.querySelector<HTMLElement>('[data-city-progress]');
@@ -369,7 +401,7 @@ const visitCount = passages(state?.visits || 1);
       bal.textContent = String(Number(bal.textContent) + r.woffees);
       pulse(bal.closest('a'));
     }
-    document.dispatchEvent(new CustomEvent('wc:visit', { detail: { confirmed: r.confirmed } })); // un Coffee Tour en cours avance (coffee-tour.ts), la mesure le compte (analytics.ts)
+    if (!back) document.dispatchEvent(new CustomEvent('wc:visit', { detail: { confirmed: r.confirmed } })); // un Coffee Tour en cours avance (coffee-tour.ts), la mesure le compte (analytics.ts)
     r.newBadges.forEach((item) => track('sticker_earned', { item }));
     if (r.confirmed) { showMoment(); document.dispatchEvent(new CustomEvent('wc:haptic', { detail: 'checkin' })); } // l'app y répond (native.ts)
     // D'abord « Tamponné ! », puis les stickers obtenus, puis le ticket (avec l'objectif suivant et le nombre de passages à jour).
@@ -394,6 +426,34 @@ const visitCount = passages(state?.visits || 1);
     const done = main.querySelector<HTMLElement>('[data-city-complete]');
     if (done && r.newBadges.some((b) => b === `local-legend:${done.dataset.citySlug}`)) done.hidden = false;
   }
+
+  // « Rebonjour ! » : la feuille du second passage écrit l'état du moment (trop tôt, demain, prêt, déjà gagné) et le renvoie.
+  const backSheet = actions?.querySelector<HTMLElement>('[data-rb]') ?? null;
+  const backGo = backSheet?.querySelector<HTMLButtonElement>('[data-rb-go]');
+  // L'heure est celle du serveur : l'écart mesuré à l'arrivée de la page corrige un téléphone qui avance ou retarde (le serveur reste seul juge).
+  const skew = backSheet ? Number(backSheet.dataset.now) - Date.now() : 0;
+  function syncBack(reload = false) {
+    if (!backSheet || !backGo) return null;
+    const first = Number(backSheet.dataset.first);
+    const state = first ? backState(first, 'held' in backSheet.dataset, Date.now() + skew) : 'held';
+    if (state === 'stale') { if (reload) location.reload(); return state; } // minuit est passé : la fiche est à relire, à l'ouverture seulement (jamais en boucle au chargement)
+    const copy = backCopy(state, first);
+    backSheet.querySelector('[data-rb-title]')!.textContent = copy.title;
+    backSheet.querySelector('[data-rb-text]')!.textContent = copy.text;
+    backGo.hidden = !copy.go;
+    backGo.textContent = 'Tamponner à nouveau';
+    backSheet.querySelector<HTMLElement>('[data-rb-journal]')!.hidden = !copy.journal;
+    backSheet.querySelector('[data-status]')!.textContent = '';
+    return state;
+  }
+  const failBack = () => {
+    const status = backSheet!.querySelector<HTMLElement>('[data-status]')!;
+    status.textContent = REBONJOUR_FAIL;
+    backGo!.textContent = 'Réessayer';
+    status.scrollIntoView({ block: 'nearest' });
+  };
+  backSheet?.addEventListener('beforetoggle', (e) => { if ((e as ToggleEvent).newState === 'open') syncBack(true); });
+  syncBack();
 
   /** Une seule lecture de position, jamais de suivi ; null si refusée ou introuvable. */
   const readPosition = () => new Promise<GeolocationCoordinates | null>((done) => {
@@ -425,6 +485,7 @@ const visitCount = passages(state?.visits || 1);
     form.addEventListener('submit', async (e) => {
       e.preventDefault();
       const submitter = (e as SubmitEvent).submitter as HTMLButtonElement | null;
+      const isBack = form.matches('[data-rb-form]');
       const hiddenMode = form.querySelector<HTMLInputElement>('input[type=hidden][name=mode]');
       const onsite = (submitter?.name === 'mode' ? submitter.value : hiddenMode?.value) === 'onsite';
       const status = form.querySelector<HTMLElement>('[data-status]');
@@ -436,13 +497,14 @@ const visitCount = passages(state?.visits || 1);
       // Page restée ouverte après minuit : la date proposée par défaut suit le jour réel, pour les deux parcours (repliée, elle ne se voit plus). Une date choisie ne bouge pas.
       const day = form.elements.namedItem('visitedOn') as HTMLInputElement;
       const now = new Date().toLocaleDateString('en-CA', { timeZone: 'Europe/Brussels' });
-      if (day.value === day.defaultValue && day.value < now) { day.max = now; day.value = day.defaultValue = now; }
+      if (!isBack && day.value === day.defaultValue && day.value < now) { day.max = now; day.value = day.defaultValue = now; } // un retour ne vaut que pour le jour du premier tampon
       if (onsite) {
         if (status) status.textContent = 'On cherche où tu es…';
         const coords = await readPosition();
         if (!coords) {
           // Refus ou position introuvable : rien n'est envoyé, on propose de garder la visite déclarée.
           buttons.forEach((b) => (b.disabled = false));
+          if (isBack) return failBack();
           if (status) status.textContent = hiddenMode
             ? 'Position refusée ou introuvable : ta visite reste notée. Tu peux réessayer au comptoir.'
             : 'Position refusée ou introuvable. Tu peux la noter sans confirmation.';
@@ -469,8 +531,13 @@ const visitCount = passages(state?.visits || 1);
       // Trop de demandes ou panne du serveur : le formulaire classique quitterait la fiche pour une page d'erreur nue, saisie perdue.
       // Une panne peut tomber après l'écriture : on n'affirme pas que rien n'est enregistré, et le serveur ne compte pas deux fois le même jour.
       if (res.status === 429 || res.status >= 500) return say('Ça coince de notre côté : on n’a pas pu confirmer ta visite. Réessaie dans un instant, elle ne sera pas comptée deux fois.');
-      if (!res.ok) return form.submit(); // repli : formulaire classique, redirection avec le même retour
-      applyVisit((await res.json()) as VisitResult, day.max || day.value);
+      if (!res.ok) return isBack && res.status !== 401 ? failBack() : form.submit(); // repli : formulaire classique, redirection avec le même retour (session perdue : vers la connexion)
+      const r = (await res.json()) as VisitResult;
+      // Retour pas confirmé (trop loin, position imprécise) : le premier tampon reste, rien d'autre ne bouge. La feuille se relit, l'heure a pu tourner.
+      // `back` sans nouveau sticker : il était déjà gagné (réponse perdue en route, autre onglet). La feuille le dit au lieu de proposer de réessayer.
+      if (isBack && r.back) backSheet!.dataset.held = '';
+      if (isBack && !r.newBadges.includes(REBONJOUR)) { if (syncBack(true) === 'ready') failBack(); return; }
+      applyVisit(r, day.max || day.value, isBack);
       form.closest<HTMLElement>('[popover]')?.hidePopover();
       if (status) status.textContent = '';
     });
@@ -598,9 +665,8 @@ const visitCount = passages(state?.visits || 1);
   .visit-btn:active { background: color-mix(in oklab, var(--miel) 82%, var(--ink)); }
   .visit-btn:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
   .visit-btn:disabled { cursor: progress; opacity: .7; }
-  .stamped { cursor: default; }
   .trio .stamped { padding-inline: 2px; } /* « Tamponné » tient sur une ligne à 320 px */
-  .state .stamped { display: flex; margin: 0; align-items: center; justify-content: center; gap: var(--s-2); background: var(--miel); color: var(--ink); font: 800 var(--fs-md)/1 var(--font-ui); }
+  .state .stamped { appearance: none; border: 0; padding: 0; cursor: pointer; display: flex; margin: 0; align-items: center; justify-content: center; gap: var(--s-2); background: var(--miel); color: var(--ink); font: 800 var(--fs-md)/1 var(--font-ui); }
   .tick { display: grid; place-items: center; rotate: -8deg; }
   /* Tampon du jour : il s'abat une fois, juste après la confirmation. */
   .cafe-actions:has([data-ticket='confirmed']) .stamped .tick { animation: stamp-in .45s var(--ease-out) both; }
@@ -620,6 +686,7 @@ const visitCount = passages(state?.visits || 1);
   /* TabBar masque le libellé des onglets inactifs ; celui de l'action reste lisible. */
   .bar .go > span { opacity: 1 !important; }
   .state .stamped { min-height: 0; border-radius: 999px; }
+  .state .stamped:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
   .bar :global(.back-tab) { min-width: var(--tap); overflow: hidden; }
   .bar :global(.back-tab > span) { max-width: 0; text-overflow: ellipsis; white-space: nowrap; }
   .state .tab-main[data-submit] { white-space: normal; line-height: 1.1; text-align: left; } /* « Confirmer sur place » : deux lignes à 320 px */
@@ -687,5 +754,6 @@ const visitCount = passages(state?.visits || 1);
   .status:empty { display: none; }
   .row { display: grid; grid-template-columns: auto 1fr; gap: var(--s-3); }
   .past-note { margin: 0; font-size: var(--fs-sm); }
+  .sheet [hidden] { display: none; } /* .btn pose son propre display */
   .dunno span { font-size: var(--fs-sm); font-weight: 600; align-self: center; }
 </style>

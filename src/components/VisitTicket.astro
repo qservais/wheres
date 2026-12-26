@@ -8,11 +8,15 @@ import DrinkPick from './DrinkPick.astro';
 import Icon from './Icon.astro';
 import VisitQuestion from './VisitQuestion.astro';
 import type { Ticket, TicketStatus } from '../domain/ticket';
+import { BADGE_RULES } from '../domain/badges';
+import { WOFFEE_RULES } from '../domain/woffees';
+import { RULE_ART } from '../lib/stickers';
 
 /** saved : retour sans JS de l'envoi de la note, le volet revient ouvert avec sa confirmation. */
 interface Props { ticket: Ticket; status: TicketStatus; close: string; saved?: boolean }
 const { ticket: t, status, close, saved } = Astro.props;
-const head = {
+// Retour le même jour : le ticket est celui du sticker « Rebonjour ! », avec son dessin et le chemin de la planche.
+const head = t.back ? [BADGE_RULES.badges.rebonjour.name, `Tu as gagné ce sticker et ${WOFFEE_RULES.badge} woffees.`] : {
   confirmed: ['Tamponné !', 'Présence confirmée, elle compte au classement.'],
   declared: ['Visite notée', 'Repasse sur place pour qu’elle compte au classement.'],
   far: ['Pas confirmée', 'Ta position semble trop loin ou trop imprécise : la visite reste notée, sans confirmation. Réessaie au comptoir.'],
@@ -26,9 +30,10 @@ const START = 450; // ms, repris par l'animation CSS et par le décompte du tota
 const folds = t.lines.length > 1, Gains = folds ? 'details' : 'div', Row = folds ? 'summary' : 'div';
 ---
 <section class="ticket" id="ticket" data-ticket={status} aria-labelledby="ticket-t">
-  <header class="tk-head">
+  <header class:list={['tk-head', { back: t.back }]}>
     <h2 id="ticket-t">{head[0]}</h2>
-    <p>{head[1]}</p>
+    <p>{head[1]}{t.back && <> <a href="/fr/passport/planche/">Voir ma planche</a></>}</p>
+    {t.back && <img src={RULE_ART.rebonjour} alt="" width="96" height="96" />}
   </header>
   {t.lines.length > 0 && (
     <Gains class="tk-gains" style="--i:0">
@@ -95,6 +100,11 @@ const folds = t.lines.length > 1, Gains = folds ? 'details' : 'div', Row = folds
   @keyframes tk-leave { to { clip-path: inset(0 0 100% 0); translate: 0 -10px; } }
   .tk-head { display: grid; gap: 2px; margin: 0 calc(-1 * var(--s-4)); padding: var(--s-3) var(--s-4); background: var(--miel); animation: unveil-up .4s .2s var(--ease-out) both; }
   .tk-head h2 { margin: 0; font: var(--display-weight) var(--fs-lg)/1.05 var(--font-display); letter-spacing: var(--display-tracking); text-transform: uppercase; }
+  /* Retour : le titre garde toute la largeur (320 px), le dessin se range à côté de la phrase. */
+  .tk-head.back { grid-template-columns: minmax(0, 1fr) auto; align-items: center; column-gap: var(--s-3); }
+  .tk-head.back h2 { grid-column: 1 / -1; }
+  .tk-head.back img { grid-area: 2 / 2; rotate: 4deg; }
+  .tk-head a { display: inline-block; padding-block: 12px; margin-block: -12px; color: var(--ink); font-weight: 700; }
   .tk-head p, .tk-next p { margin: 0; font-size: var(--fs-sm); line-height: 1.35; }
   .tk-gains, .tk-notes, .tk-drink, .tk-next > * { animation: unveil-up .32s calc(450ms + var(--i) * 90ms) var(--ease-out) both; }
   .tk-row { display: flex; align-items: center; justify-content: space-between; gap: var(--s-3); min-height: var(--tap); list-style: none; }

@@ -13,6 +13,7 @@ import { myReview } from './reviews';
 import { loadStreak } from './streak';
 import { WOFFEE_RULES } from './woffees';
 import { stickerName } from '../lib/sticker-collection';
+import { REBONJOUR } from '../lib/rebonjour';
 
 /** confirmed : présence confirmée ; declared : ajoutée au carnet ; far : position lue mais trop loin ou trop imprécise ;
  * past : position lue pour un autre jour, ou dans un café fermé pour de bon, donc sans tampon possible. */
@@ -57,6 +58,8 @@ export async function visitTicket(db: Db, userId: string, cafeId: string, from: 
     : r.amount === R.firstConfirmedVisit ? 'Nouveau café confirmé sur place'
     : r.amount === R.repeatConfirmedVisit ? 'Retour confirmé sur place' : 'Visite notée';
   const lines = rows.map((r) => ({ label: label(r), amount: r.amount }));
+  // Retour le même jour (« Rebonjour ! ») : le ticket est celui du sticker. Aucune visite de plus, donc pas de « Ton Ne passage ici ».
+  const back = rows.some((r) => r.reason === 'badge' && r.ref === REBONJOUR);
   const n = here?.n ?? 0;
   const week: string[] = [];
   if (streak.thisWeek > 0) week.push(`Série de ${plural(streak.current, 'semaine', 'semaines')}\u00a0: semaine validée.`);
@@ -65,11 +68,12 @@ export async function visitTicket(db: Db, userId: string, cafeId: string, from: 
   return {
     from: +from, to: +to, lines, total: lines.reduce((s, l) => s + l.amount, 0),
     // Lignes de contexte, sans points : un café de plus dans la ville ou un passage de plus ici, puis le premier tampon parmi ses amis.
-    context: [
+    back,
+    context: back ? [] : [
       ...(n === 1 && city ? [`Ton ${ordinal(city.n)} café à ${city.name}${city.n === 1 ? ', nouvelle ville au passeport' : ''}.`] : n > 1 ? [`Ton ${ordinal(n)} passage ici.`] : []),
       ...(firstOfFriends ? ['Tu es le premier de tes amis à tamponner ici.'] : []),
     ],
-    week,
+    week: back ? [] : week, // la série et la quête ont été dites au premier tampon
     quest: quest && !quest.done ? { label: quest.label, href: quest.href, cta: quest.cta } : null,
     next: await nextGoal(db, lang, ev),
     /** Gain du premier avis, tant que le membre n'en a pas donné sur ce café. */
