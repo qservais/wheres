@@ -75,7 +75,7 @@ const options: { id: string; value: string; label: string; icon: IconName; on: b
 </form>
 
 <style>
-  .filters { display: grid; gap: var(--s-3); min-width: 0; }
+  .filters { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s-3); min-width: 0; } /* texte agrandi : la barre se replie au lieu d'élargir la page (Safari) */
   .bar { display: flex; flex-wrap: wrap; gap: var(--s-2); align-items: stretch; }
   .bar > :global(.search) { flex: 1 1 9rem; }
 

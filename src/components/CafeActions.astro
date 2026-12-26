@@ -446,7 +446,12 @@ const visitCount = passages(state?.visits || 1);
       form.removeAttribute('aria-busy');
       buttons.forEach((b) => (b.disabled = false));
       // Réseau coupé : rien n'est compté ; les boutons restent là pour réessayer (le serveur ne double pas une visite du même jour).
-      if (!res) { if (status) status.textContent = 'Connexion perdue : ta visite n’est pas encore enregistrée. Réessaie.'; return; }
+      // Le message peut être sous la barre du bas ou hors écran (bouton « Confirmer sur place » de la barre) : on l'amène à la vue.
+      const say = (text: string) => { if (status) { status.textContent = text; status.scrollIntoView({ block: 'nearest' }); } };
+      if (!res) return say('Connexion perdue : ta visite n’est pas encore enregistrée. Réessaie.');
+      // Trop de demandes ou panne du serveur : le formulaire classique quitterait la fiche pour une page d'erreur nue, saisie perdue.
+      // Une panne peut tomber après l'écriture : on n'affirme pas que rien n'est enregistré, et le serveur ne compte pas deux fois le même jour.
+      if (res.status === 429 || res.status >= 500) return say('Ça coince de notre côté : on n’a pas pu confirmer ta visite. Réessaie dans un instant, elle ne sera pas comptée deux fois.');
       if (!res.ok) return form.submit(); // repli : formulaire classique, redirection avec le même retour
       const day = form.elements.namedItem('visitedOn') as HTMLInputElement;
       applyVisit((await res.json()) as VisitResult, day.max || day.value);
@@ -607,7 +612,7 @@ const visitCount = passages(state?.visits || 1);
   .sheet form { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s-4); }
   .grab { width: 48px; height: 4px; background: var(--ink); margin: 0 auto; }
   .sheet h2 { font-size: var(--fs-lg); }
-  .field { display: grid; gap: var(--s-1); font-weight: 700; font-size: var(--fs-sm); }
+  .field { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s-1); font-weight: 700; font-size: var(--fs-sm); }
   .field em { font-style: normal; font-weight: 400; color: var(--muted); }
   .field small, .check { font-weight: 400; font-size: var(--fs-xs); }
   .field input:not([type='file']), .field textarea {
@@ -615,7 +620,7 @@ const visitCount = passages(state?.visits || 1);
     min-height: var(--tap); padding: var(--s-2) var(--s-3);
     background: var(--paper-hi); border: var(--rule); border-radius: 0;
   }
-  .field input[type='file'] { font-size: var(--fs-sm); min-height: var(--tap); }
+  .field input[type='file'] { font-size: var(--fs-sm); min-height: var(--tap); max-width: 100%; } /* texte agrandi : son libellé ne pousse plus hors de la feuille */
   .check { display: grid; grid-template-columns: auto 1fr; gap: var(--s-3); align-items: start; padding: var(--s-3); border: var(--rule); cursor: pointer; }
   .check input { width: 22px; height: 22px; margin: 2px 0 0; accent-color: var(--ink); }
   .paths { display: grid; gap: var(--s-3); }
