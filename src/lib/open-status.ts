@@ -70,6 +70,9 @@ export function todayNotice(t: Times, now: Date): TodayNotice | null {
   if (!s) return say('unsure', 'Horaires à confirmer aujourd’hui');
   if (s.length) return say('special', 'Horaires particuliers aujourd’hui', s.map(([a, b]) => slot({ opens: hhmm(a), closes: hhmm(b) })).join(', '));
   const st = statusAt(t, now); // « Fermé · Rouvre demain à 9 h » : la suite seulement si le calcul la connaît
+  // Après minuit, le service de la veille court encore : pas de « fermé » tant qu'il est ouvert.
+  // shortcut: la fiche ne reçoit pas l'annonce de la veille (getCafe, date >= aujourd'hui) ; à passer à packTimes si un café ferme après minuit deux jours annoncés de suite.
+  if (isOpen(st)) return null;
   return say('closed', 'Fermé aujourd’hui', st.state === 'closed' ? st.text.split(' · ')[1] : '');
 }
 export const isOpen = (s: OpenStatus) => s.state === 'open' || s.state === 'soon';

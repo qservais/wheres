@@ -126,17 +126,19 @@ test('férié sans annonce : « Horaires à confirmer » avant « Y aller », ri
 });
 
 test.describe('jour annoncé par le café', () => {
-  const d1 = (sql: string) => execFileSync('npx', ['wrangler', 'd1', 'execute', 'DB', '--local', '--command', sql], { stdio: 'pipe' });
+  // D'autres fichiers écrivent dans la même base locale en même temps : une base occupée se retente.
+  const d1 = (sql: string, left = 5): void => { try { execFileSync('npx', ['wrangler', 'd1', 'execute', 'DB', '--local', '--command', sql], { stdio: 'pipe' }); } catch (e) { if (!left) throw e; d1(sql, left - 1); } };
   const day = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Brussels' }).format(new Date()), source = 'https://www.instagram.com/p/annonce-fiche/';
   // Deux créneaux plutôt qu'une fermeture : le café reste « ouvert aujourd'hui » pour les tests qui tournent en même temps.
-  test.beforeAll(() => d1(`DELETE FROM opening_exceptions WHERE id LIKE 'e2e-fiche-%'; ${[['a', '07:00', '08:00'], ['b', '21:00', '22:00']].map(([k, o, c]) => `INSERT INTO opening_exceptions (id, cafe_id, date, closed, opens, closes, source, status) SELECT 'e2e-fiche-${k}', id, '${day}', 0, '${o}', '${c}', '${source}', 'approved' FROM cafes WHERE slug='darius-cafe'`).join('; ')}`));
+  test.beforeAll(() => d1(`DELETE FROM opening_exceptions WHERE id LIKE 'e2e-fiche-%'; ${[['a', '07:00', '08:00'], ['b', '21:00', '22:00']].map(([k, o, c]) => `INSERT INTO opening_exceptions (id, cafe_id, date, closed, opens, closes, source, status) SELECT 'e2e-fiche-${k}', id, '${day}', 0, '${o}', '${c}', '${source}', 'approved' FROM cafes WHERE slug='joie-social-club'`).join('; ')}`));
   test.afterAll(() => d1("DELETE FROM opening_exceptions WHERE id LIKE 'e2e-fiche-%'"));
 
   test('sans JavaScript : les deux créneaux et l’annonce sont dans le HTML, une seule fois près des actions', async ({ request, page }) => {
-    const html = await (await request.get(DARIUS)).text();
+    const JOIE = '/fr/belgique/liege/joie-social-club/'; // un autre café que le test du férié, qui tourne en même temps
+    const html = await (await request.get(JOIE)).text();
     expect(html.match(/data-today-text/g)).toHaveLength(1);
     expect(html).toMatch(/Horaires particuliers aujourd’hui/);
-    await page.goto(DARIUS);
+    await page.goto(JOIE);
     const note = page.locator('[data-today]');
     await expect(note.locator('[data-today-detail]')).toHaveText(/07\sh\s00–08\sh\s00, 21\sh\s00–22\sh\s00$/);
     await expect(note.locator('a')).toHaveAttribute('href', source);

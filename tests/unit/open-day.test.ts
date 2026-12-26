@@ -68,6 +68,10 @@ describe('exception du jour sur la fiche', () => {
   });
   it('fermeture de Noël : la reprise est donnée quand elle est connue', () => {
     expect(say({ ...split, x: [[XMAS, '', '']] }, XMAS)).toBe('closed | Fermé aujourd’hui | vendredi 25 décembre · Rouvre demain à 10 h');
+    // Bar ouvert jusqu'à 2 h la veille : pas de « fermé » à 0 h 30, puis la ligne revient.
+    const bar: Times = { h: [0, 1, 2, 3, 4, 5, 6].map((d) => [d, '18:00', '02:00']), x: [[TUE, '', '']] };
+    expect(say(bar, TUE, '00:30')).toBeNull();
+    expect(say(bar, TUE, '03:00')).toBe('closed | Fermé aujourd’hui | mardi 22 décembre · Rouvre demain à 18 h');
     // Le 1er janvier suit sans annonce : on ne devine pas au-delà d'un jour incertain.
     expect(say({ ...split, x: [['2026-12-31', '', '']] }, '2026-12-31')).toBe('closed | Fermé aujourd’hui | jeudi 31 décembre');
   });
