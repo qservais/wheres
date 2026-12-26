@@ -4,6 +4,8 @@
 
 /* Réservé à l'app (rappel du week-end dans Paramètres) : absent partout ailleurs. Seule règle hors html[data-app], elle en est le pendant. */
 html:not([data-app]) [data-app-only] { display: none !important; }
+/* L'inverse : les blocs écrits pour qui arrive de Google (questions fréquentes, méthode, sources) restent sur le site, pas dans l'app. */
+html[data-app] [data-web-only] { display: none !important; }
 
 html[data-app] {
   -webkit-tap-highlight-color: transparent; /* le retour au toucher vient des états :active, pas du voile de la webview */
