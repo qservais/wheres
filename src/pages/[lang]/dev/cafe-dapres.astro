@@ -1,0 +1,151 @@
+---
+// Prototype privé (issue 153), servi en dev uniquement : « Le café d'après », trois portraits qui se passent le relais.
+// Personnes, comptoirs et propos inventés (src/lib/cafe-dapres-demo.ts). Aucun café réel, personne n'a été contacté, rien n'est publié.
+import Base from '../../../layouts/Base.astro';
+import { AUTH_LABEL, after, chain, cited, pending, pick } from '../../../lib/cafe-dapres';
+import { CASES, DEMO } from '../../../lib/cafe-dapres-demo';
+import { isPublishedLang } from '../../../lib/i18n';
+
+const { lang } = Astro.params;
+if (!import.meta.env.DEV || !isPublishedLang(lang)) return new Response(null, { status: 404 });
+
+const sp = Astro.url.searchParams, here = `/${lang}/dev/cafe-dapres/`;
+const cas = Object.hasOwn(CASES, sp.get('cas') ?? '') ? (sp.get('cas') as keyof typeof CASES) : null;
+const story = sp.get('vue') === 'story';
+const preps = cas ? CASES[cas].change(DEMO) : DEMO;
+const steps = chain(preps), todo = pending(preps), still = cited(preps);
+const url = (c: string | null, s: boolean) => {
+  const q = new URLSearchParams();
+  if (c) q.set('cas', c);
+  if (s) q.set('vue', 'story');
+  return `${here}${q.size ? `?${q}` : ''}`;
+};
+const WHAT = { diffusion: 'Diffusion du portrait', quote: 'Citation', photo: 'Photo' };
+---
+<Base lang={lang} title="Prototype : le café d’après" description="Prototype privé, personnes et comptoirs fictifs." canonical={new URL(here, Astro.site).href} noindex>
+  <section class="wrap proto" data-apres>
+    <p class="demo" data-demo>Prototype privé · personnes, comptoirs et propos fictifs. Aucun café ni barista n’a été contacté, rien n’est publié.</p>
+    <h1>Le café d’après</h1>
+    <p class="lead">« Ton jour de congé, tu vas boire ton café chez qui ? » Chaque portrait donne une adresse, une boisson, une raison, puis passe le relais au comptoir suivant.</p>
+
+    <nav class="pills" aria-label="Cas à relire" data-cas>
+      <a href={url(null, story)} aria-current={!cas ? 'true' : undefined}>Tout autorisé</a>
+      {Object.entries(CASES).map(([k, c]) => <a href={url(k, story)} aria-current={cas === k ? 'true' : undefined}>{c.label}</a>)}
+    </nav>
+    <nav class="pills" aria-label="Format" data-vue>
+      <a href={url(cas, false)} aria-current={!story ? 'true' : undefined}>Sur la fiche</a>
+      <a href={url(cas, true)} aria-current={story ? 'true' : undefined}>En story</a>
+    </nav>
+
+    {steps.length > 0 ? (
+      <Fragment>
+      <section class="block">
+        <h2>La série en un coup d’œil</h2>
+        <ol class="chain" role="list" data-chain>
+          {steps.map((s) => <li><a href={`#portrait-${s.id}`}><strong>{s.person}, {s.home}</strong> <span>{s.drink} chez {s.next}</span></a></li>)}
+          <li class="end">Fin de la série</li>
+        </ol>
+      </section>
+
+      <ol class:list={['steps', { story }]} role="list" data-steps>
+        {steps.map((s) => (
+          <li id={`portrait-${s.id}`} data-step={s.id}>
+            <article>
+              <p class="kicker">Le café d’après · {s.n}/{s.total} <span>Démo fictive</span></p>
+              {s.portrait && (
+                <figure data-portrait>
+                  <div class="ph" role="img" aria-label={`Portrait : ${s.person} (espace réservé)`}>Portrait</div>
+                  <figcaption>{s.portrait}</figcaption>
+                </figure>
+              )}
+              <p class="who"><strong>{s.person}</strong>, {s.role} chez {s.home}</p>
+              <h3 data-pick>{pick(s)}</h3>
+              <p class="why">{s.reason}</p>
+              {s.say && <blockquote data-say>«&nbsp;{s.say}&nbsp;»</blockquote>}
+              <p class="after" data-after>{s.follow ? <a href={`#portrait-${s.follow.id}`}>{after(s)}</a> : after(s)}</p>
+            </article>
+          </li>
+        ))}
+      </ol>
+      </Fragment>
+    ) : (
+      <p class="none" data-none><strong>Aucune étape n’a d’accord de diffusion.</strong> La série ne s’affiche pas, même en partie.</p>
+    )}
+
+    <section class="block">
+      <h2>Fiches de préparation</h2>
+      <div class="sheets" data-sheets>
+        {preps.map((p) => (
+          <dl data-sheet={p.id}>
+            <div><dt>Portrait</dt><dd>{p.person}, {p.role}, {p.home}</dd></div>
+            <div><dt>Son café d’après</dt><dd>{p.next}</dd></div>
+            <div><dt>Boisson</dt><dd>{p.drink}</dd></div>
+            <div><dt>Raison précise</dt><dd>{p.reason}</dd></div>
+            <div><dt>Verbatim à faire relire</dt><dd>{p.auth.quote === 'refus' ? 'Refusé : à ne pas reprendre' : p.quote ?? 'À recueillir'}</dd></div>
+            <div><dt>Crédit photo</dt><dd>{p.credit ?? 'Pas de photo'}</dd></div>
+            {(['diffusion', 'quote', 'photo'] as const).map((k) => <div><dt>{WHAT[k]}</dt><dd data-auth={p.auth[k]}>{AUTH_LABEL[p.auth[k]]}</dd></div>)}
+          </dl>
+        ))}
+      </div>
+    </section>
+
+    <section class="block" data-todo>
+      <h2>Avant un essai réel</h2>
+      {todo.length > 0 ? (
+        <ul>{todo.map((t) => <li>{WHAT[t.what]} · {t.person} : {AUTH_LABEL[t.state].toLowerCase()}</li>)}</ul>
+      ) : (
+        still.length === 0 && <p>Dans cette démonstration, tout est marqué « accord écrit ». Dans la réalité, rien ne l’est : chaque ligne part de « en attente ».</p>
+      )}
+      {still.length > 0 && <ul data-cited>{still.map((c) => <li>{c.next} reste cité par {c.person}, sans portrait : à trancher avec ce comptoir</li>)}</ul>}
+      <p class="note">Trame d’entretien et contrôle des autorisations : <code>docs/research/2026-12-26-cafe-dapres-preparation.md</code>.</p>
+    </section>
+  </section>
+</Base>
+
+<style>
+  .proto { padding-block: var(--s-5) var(--s-7); display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s-4); justify-items: start; } /* minmax(0) : sans lui, WebKit élargit la page à la grille des portraits */
+  .proto > *, .block > *, article > * { margin: 0; }
+  h1 { font-size: var(--fs-xl); line-height: 1; }
+  h2 { font: 700 var(--fs-md)/1.3 var(--font-ui); }
+  .demo { justify-self: stretch; padding: var(--s-2) var(--s-3); background: var(--miel); font: 600 var(--fs-xs)/1.4 var(--font-ui); }
+  .lead { max-width: 34rem; }
+  .pills { display: flex; flex-wrap: wrap; gap: var(--s-2); }
+  .pills a { display: inline-flex; align-items: center; min-height: var(--tap); padding: 0 var(--s-4); border: var(--rule); border-radius: 999px; font: 600 var(--fs-sm)/1.2 var(--font-ui); color: var(--ink); text-decoration: none; }
+  .pills a[aria-current] { background: var(--ink); color: var(--paper); }
+  .block { justify-self: stretch; display: grid; gap: var(--s-2); max-width: 40rem; }
+  .chain { padding: 0; list-style: none; display: grid; gap: 1px; background: var(--ink); border: var(--rule); counter-reset: n; }
+  .chain li { background: var(--paper); padding: var(--s-2) var(--s-3); }
+  .chain a { display: grid; min-height: var(--tap); align-content: center; color: var(--ink); text-decoration: none; counter-increment: n; }
+  .chain strong::before { content: counter(n) ' · '; }
+  .chain span::before { content: '→ ' / ''; }
+  .chain .end { font-weight: 700; color: var(--muted); }
+  .steps { justify-self: stretch; list-style: none; padding: 0; display: grid; gap: var(--s-4); grid-template-columns: repeat(auto-fill, minmax(min(100%, 17rem), 1fr)); max-width: 60rem; }
+  .steps li { min-width: 0; scroll-margin-top: var(--s-5); }
+  article { box-sizing: border-box; height: 100%; display: grid; gap: var(--s-2); align-content: start; padding: var(--s-4); border: var(--rule); background: var(--paper-hi); overflow-wrap: anywhere; }
+  article :is(p, blockquote, figcaption, h3) { hyphens: manual; }
+  .kicker { display: flex; flex-wrap: wrap; gap: var(--s-1) var(--s-2); justify-content: space-between; font: 700 var(--fs-xs)/1.3 var(--font-ui); text-transform: uppercase; letter-spacing: .04em; }
+  .kicker span { padding: 0 var(--s-2); background: var(--miel); color: var(--cobalt); }
+  figure { display: grid; gap: var(--s-1); }
+  .ph { aspect-ratio: 4 / 3; display: grid; place-items: center; border: 1px dashed currentColor; font: 600 var(--fs-xs)/1 var(--font-ui); text-transform: uppercase; letter-spacing: .08em; }
+  figcaption { font-size: var(--fs-2xs); }
+  h3 { font: var(--display-weight) var(--fs-lg)/1.1 var(--font-display); }
+  blockquote { font: 600 var(--fs-md)/1.4 var(--font-ui); }
+  .after { margin-top: var(--s-2); padding-top: var(--s-2); border-top: var(--rule); font-weight: 700; }
+  .after a { display: inline-flex; align-items: center; min-height: var(--tap); color: inherit; }
+  /* Story verticale 9:16 : aplat cobalt, texte crema. Un texte trop long agrandit le cadre plutôt que d'être coupé. Hauteur tirée de la largeur : avec aspect-ratio, WebKit élargit la page. */
+  .story { grid-template-columns: repeat(auto-fill, minmax(min(100%, 16rem), 20rem)); }
+  .story li { container-type: inline-size; display: grid; }
+  .story h3 { color: inherit; } /* sinon le titre reste cobalt sur cobalt */
+  .story article { height: auto; min-height: calc(100cqw * 16 / 9); align-content: center; padding: 14% var(--s-4); border: 0; background: var(--cobalt); color: var(--crema); }
+  .story .ph { aspect-ratio: 1; width: 45%; }
+  .story .after { border-color: currentColor; }
+  .sheets { display: grid; gap: var(--s-3); }
+  dl { margin: 0; border: var(--rule); display: grid; gap: 1px; background: var(--ink); }
+  dl div { display: grid; grid-template-columns: minmax(0, 9rem) minmax(0, 1fr); gap: var(--s-2); padding: var(--s-2) var(--s-3); background: var(--paper); overflow-wrap: anywhere; }
+  dt { font: 600 var(--fs-xs)/1.4 var(--font-ui); color: var(--muted); }
+  dd { margin: 0; font-size: var(--fs-sm); }
+  dd[data-auth] { font-weight: 700; }
+  dd[data-auth='refus'] { color: var(--tomate-text); }
+  ul { margin: 0; padding-left: var(--s-4); }
+  .note { color: var(--muted); font-size: var(--fs-sm); overflow-wrap: anywhere; }
+</style>
