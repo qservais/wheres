@@ -44,6 +44,11 @@ describe('appTimes : ce que l’app reçoit (#144)', () => {
   it('la nuit qui suit le férié le reçoit encore ; au-delà de 30 jours, pas encore', () => {
     expect(appTimes({ hours: [h(4)], exceptions: [] }, new Date('2026-12-26T23:30:00Z')).exceptions[0]).toEqual(sans('2026-12-25'));
     expect(appTimes({ hours: [h(4)], exceptions: [] }, new Date('2026-11-20T10:00:00Z')).exceptions).toEqual([]);
+    const dates = (now: string) => appTimes({ hours: [h(4)], exceptions: [] }, new Date(now)).exceptions.map((e) => e.date);
+    expect(dates('2026-12-27T23:59:00Z')).toEqual(['2026-12-25', '2027-01-01']); // J-2 compris
+    expect(dates('2026-12-28T00:00:00Z')).toEqual(['2027-01-01']);
+    expect(dates('2026-11-25T00:00:00Z')).toEqual(['2026-12-25']); // J+30 compris
+    expect(dates('2026-11-24T23:59:00Z')).toEqual([]);
   });
 });
 

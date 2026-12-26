@@ -83,7 +83,7 @@ export async function notificationVoir(db: Db, args: Args, now: Date) {
   ];
   return {
     cafe: cafe.slug, position: [cafe.lat, cafe.lon], statut: s.text, horairesHabituels: t?.h.length ?? 0, datesParticulieres: t?.x.map(([d]) => d) ?? [], lien: `/fr/${place.pays}/${place.ville}/${cafe.slug}/`, surveillable: !muet.length, muet,
-    ...(t && [today, demain].some((d) => recu.x.some(([x]) => x === d) && !t.x.some(([x]) => x === d)) ? { attention: 'Jour férié sans annonce du café : l’app l’écarte ce jour-là, tant qu’aucune date n’est enregistrée.' } : {}),
+    ...(t && [addDays(today, -1), today, demain].some((d) => recu.x.some(([x]) => x === d) && !t.x.some(([x]) => x === d)) ? { attention: 'Jour férié sans annonce du café : l’app ne compte aucune ouverture ce jour-là ni la nuit qui suit, tant qu’aucune date n’est enregistrée.' } : {}),
   };
 }
 

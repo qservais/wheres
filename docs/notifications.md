@@ -29,7 +29,7 @@ Contrepartie, qui explique toutes les limites ci-dessous : **aucun code à nous 
 Les stickers secrets n'apparaissent jamais.
 
 ### Jours fériés
-Un férié belge des 30 jours à venir, sans annonce du café un jour où il ouvre d'habitude : `/api/cafes.json` l'envoie à l'app comme une date sans ouverture (`appTimes`, `src/domain/cafes.ts`, champ `unconfirmed`). Les alertes, le widget et le Coffee Tour l'écartent ce jour-là et la nuit qui suit, sans nouveau build. Le web continue d'afficher « Horaires à confirmer ». Une date annoncée par le café fait foi, ouverture comme fermeture.
+Un férié belge des 30 jours à venir, sans annonce du café un jour où il ouvre d'habitude : `/api/cafes.json` l'envoie à l'app comme une date sans ouverture (`appTimes`, `src/domain/cafes.ts`, champ `unconfirmed`). Sans nouveau build, l'app n'y compte aucune ouverture ce jour-là ni la nuit qui suit : le widget ne le montre pas « ouvert » (après 11 h, sans autre café ouvert, il dit « On se retrouve demain ? »), le Coffee Tour passe au café suivant, et une alerte n'est armée que s'il ouvre dans les 24 heures (un café ouvert le lendemain matin reste donc surveillé). Le web continue d'afficher « Horaires à confirmer ». Une date annoncée par le café fait foi, ouverture comme fermeture.
 
 ### Limites qui restent
 - Une zone armée la veille d'un férié reste armée tant que l'app n'est pas rouverte : le texte reste neutre (« Touche pour voir ses horaires »).

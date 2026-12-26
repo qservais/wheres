@@ -98,7 +98,8 @@ describe('notification de proximité : pourquoi un café se tairait', () => {
     expect((await voir(new Date('2026-12-24T09:00:00Z'))).surveillable).toBe(false); // 10 h : l'ouverture est dans 28 heures
     expect((await voir(new Date('2026-12-25T19:00:00Z'))).surveillable).toBe(false); // déjà fermé, samedi aussi
     await db.update(s.openingHours).set({ opens: '18:00', closes: '02:00' }).where(eq(s.openingHours.cafeId, 'k1'));
-    expect((await voir(new Date('2026-12-25T23:30:00Z'))).surveillable).toBe(false); // 0 h 30 : le créneau du férié n'est pas établi, sa nuit non plus
+    expect(await voir(new Date('2026-12-25T23:30:00Z'))).toMatchObject({ surveillable: false, attention: expect.stringContaining('férié') }); // 0 h 30 : le créneau du férié n'est pas établi, sa nuit non plus
+    expect(await voir(new Date('2026-12-24T16:00:00Z'))).toMatchObject({ surveillable: false, attention: expect.stringContaining('férié') }); // la veille, 17 h : l'ouverture de 18 h le lendemain ne compte pas
     await db.insert(s.openingExceptions).values({ id: 'n', cafeId: 'k1', date: '2026-12-25', closed: false, opens: '18:00', closes: '02:00', source: 'x', status: 'approved' });
     expect((await voir(new Date('2026-12-25T23:30:00Z'))).surveillable).toBe(true); // annoncé : encore ouvert de la veille
   });
