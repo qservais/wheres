@@ -19,7 +19,7 @@ import { getDb } from '../db/client';
 import CityComplete from './CityComplete.astro';
 import VisitTicket from './VisitTicket.astro';
 import { eq } from 'drizzle-orm';
-import { cityReferenceCafeIds } from '../domain/collection';
+import { cityReferenceCafeIds, visitKept } from '../domain/collection';
 import { todayInBrussels } from '../domain/secret-stickers';
 import { cafeData } from '../lib/once';
 import { lastVisitLine, leftHint } from '../lib/cafe-status';
@@ -87,6 +87,7 @@ if (user && state && state.visits === 0 && place) {
 const status = (['confirmed', 'declared', 'far', 'past'] as const).find((s) => s === flash);
 const [tFrom, tTo, tVisit] = (Astro.url.searchParams.get('ticket') ?? '').split('-').map((x, i) => (i < 2 ? Number(x) : x)) as [number, number, string?];
 const ticket = user && status && tTo >= tFrom && tTo - tFrom <= TICKET_WINDOW_MS ? await visitTicket(db, user.id, cafeId, new Date(tFrom), new Date(tTo), 'fr', tVisit) : null;
+const kept = user && ticket?.visit ? await visitKept(db, user.id, ticket.visit.id) : null; // hors du ticket : la réponse JSON de /api/visits/ n'a jamais la note
 // « Et maintenant ? » : dès que le café est au passeport, l'objectif suivant reste sous la rangée (dans le ticket tant qu'il est là).
 const goal = ticket ? ticket.next : user && state && state.visits > 0 ? await nextGoal(db, 'fr', await evaluateBadges(db, user.id, new Date(), { award: false })) : null;
 const passages = (n: number) => `${n} passage${n > 1 ? 's' : ''}`;
@@ -122,7 +123,7 @@ const visitCount = passages(state?.visits || 1);
   </div>
 
   <!-- Ticket de tampon, puis « Et maintenant ? » une fois le ticket rangé : juste sous la rangée. -->
-  {user && <div class="tk-slot" data-ticket-slot aria-live="polite">{ticket && status && <VisitTicket ticket={ticket} status={status} close={next} />}</div>}
+  {user && <div class="tk-slot" data-ticket-slot aria-live="polite">{ticket && status && <VisitTicket ticket={ticket} status={status} close={next} kept={kept} saved={Astro.url.searchParams.get('note') === 'ok'} />}</div>}
   {user && (
     <p class="p-next" data-next data-when="again declared done" data-fresh={ticket ? '' : undefined} hidden={!goal}>
       <Icon name="medal" size={18} />
@@ -484,7 +485,8 @@ const visitCount = passages(state?.visits || 1);
     const status = form.querySelector<HTMLElement>('[data-note-status]')!, btn = form.querySelector('button')!;
     const body = new FormData(form), photo = body.get('photo');
     const picked = photo instanceof File && photo.size > 0;
-    if (!picked && !String(body.get('note') ?? '').trim()) { status.textContent = 'Écris une note ou choisis une photo.'; return; }
+    const written = !!String(body.get('note') ?? '').trim(), shown = form.elements.namedItem('vue') as HTMLInputElement; // vue : une note est gardée et affichée, la vider la retire
+    if (!picked && !written && !shown.value) { status.textContent = 'Écris une note ou choisis une photo.'; return; }
     btn.disabled = true;
     status.textContent = 'Enregistrement…';
     const small = picked ? await shrinkPhoto(photo) : null;
@@ -495,7 +497,7 @@ const visitCount = passages(state?.visits || 1);
     if (!res) status.textContent = 'Connexion perdue : rien n’est enregistré. Réessaie.';
     else if (res.status === 422) status.textContent = await res.text();
     else if (!res.ok) status.textContent = 'Pas enregistré. Réessaie dans un instant.';
-    else { status.textContent = 'Enregistré dans ton journal.'; (form.elements.namedItem('photo') as HTMLInputElement).value = ''; }
+    else { status.textContent = 'Enregistré dans ton journal.'; shown.value = written ? '1' : ''; (form.elements.namedItem('photo') as HTMLInputElement).value = ''; }
   });
 
   // « Ajouter une visite passée » : le mois et « je ne sais plus » s'excluent (sans JS, un mois vide vaut date inconnue).

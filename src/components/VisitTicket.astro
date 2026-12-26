@@ -9,8 +9,9 @@ import Icon from './Icon.astro';
 import VisitQuestion from './VisitQuestion.astro';
 import type { Ticket, TicketStatus } from '../domain/ticket';
 
-interface Props { ticket: Ticket; status: TicketStatus; close: string }
-const { ticket: t, status, close } = Astro.props;
+// kept : note et photo déjà gardées pour ce passage, lues à part (domain/ticket.ts) pour ne jamais passer dans la réponse JSON ; saved : retour du formulaire sans JS.
+interface Props { ticket: Ticket; status: TicketStatus; close: string; kept?: { note: string | null; photo: boolean } | null; saved?: boolean }
+const { ticket: t, status, close, kept, saved = false } = Astro.props;
 const head = {
   confirmed: ['Tamponné !', 'Présence confirmée, elle compte au classement.'],
   declared: ['Visite notée', 'Repasse sur place pour qu’elle compte au classement.'],
@@ -43,21 +44,22 @@ const folds = t.lines.length > 1, Gains = folds ? 'details' : 'div', Row = folds
     <div class="tk-drink" style={`--i:${iDrink}`}>
       <DrinkPick visitId={t.visit.id} drink={t.visit.drink} next={`${close}?visite=${status}&ticket=${t.from}-${t.to}-${t.visit.id}#ticket`} />
       <!-- Note et photo : proposées ici, une fois le passage enregistré, plus dans la feuille de visite (tamponner ne demande que deux boutons). -->
-      <details class="tk-more">
+      <details class="tk-more" open={saved}>
         <summary><span>Une note, une photo ? <em>facultatif</em></span><Icon name="chevron-down" size={18} /></summary>
         <form method="post" action={`/api/visits/${t.visit.id}/note/`} enctype="multipart/form-data" data-visit-note>
-          <input type="hidden" name="next" value={`${close}?visite=${status}&ticket=${t.from}-${t.to}-${t.visit.id}#ticket`} />
+          <input type="hidden" name="next" value={`${close}?visite=${status}&ticket=${t.from}-${t.to}-${t.visit.id}&note=ok#ticket`} />
+          <input type="hidden" name="vue" value={kept?.note ? '1' : ''} />
           <label>
             <span>Note privée</span>
-            <textarea name="note" rows="2" maxlength="2000" placeholder="Ce que tu as bu, l’ambiance…"></textarea>
+            <textarea name="note" rows="2" maxlength="2000" placeholder="Ce que tu as bu, l’ambiance…" set:text={kept?.note ?? ''}></textarea>
           </label>
           <label>
-            <span>Photo</span>
+            <span>{kept?.photo ? 'Remplacer ta photo' : 'Photo'}</span>
             <input type="file" name="photo" accept="image/jpeg,image/png,image/webp,image/heic,image/heif" />
             <small>JPEG, PNG, WebP ou HEIC, 8 Mo max. Toi seul la vois, dans ton journal.</small>
           </label>
           <button type="submit" class="btn btn-ghost">Enregistrer</button>
-          <p class="tk-saved" role="status" data-note-status></p>
+          <p class="tk-saved" role="status" data-note-status>{saved && 'Enregistré dans ton journal.'}</p>
         </form>
       </details>
     </div>

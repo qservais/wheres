@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { eq } from 'drizzle-orm';
 import type { Db } from '../../src/db/client';
 import * as s from '../../src/db/schema';
-import { addVisit } from '../../src/domain/collection';
+import { addVisit, visitKept } from '../../src/domain/collection';
 import { balance } from '../../src/domain/woffees';
 import { POST as postNote } from '../../src/pages/api/visits/[id]/note';
 import { apiCtx, LIEGE, seedUser, seedWorld } from '../helpers/fixtures';
@@ -52,6 +52,16 @@ describe('note et photo ajoutées après le tampon', () => {
     expect(next).not.toBe(old);
     expect([await env.MEDIA.head(old), (await stored()).notePrivate]).toEqual([null, 'Première note.']);
     expect(await env.MEDIA.head(next)).not.toBeNull();
+  });
+
+  it('une note montrée puis vidée est retirée ; la note gardée ne se lit que par son titulaire', async () => {
+    await postNote(apiCtx(req({ note: 'À retirer.', photo: photo() }), u1, { id: visitId }));
+    expect(await visitKept(db, 'u1', visitId)).toEqual({ note: 'À retirer.', photo: true });
+    expect(await visitKept(db, 'u2', visitId)).toBeNull();
+    await postNote(apiCtx(req({ photo: photo(), vue: '1' }), u1, { id: visitId })); // champ absent : rien à retirer
+    expect((await stored()).notePrivate).toBe('À retirer.');
+    await postNote(apiCtx(req({ note: ' ', vue: '1' }), u1, { id: visitId }));
+    expect([(await stored()).notePrivate, !!(await stored()).photoR2Key]).toEqual([null, true]);
   });
 
   it('refusées pour le passage d’un autre membre (photo non gardée), une note trop longue, un fichier qui n’est pas une photo, et sans session', async () => {

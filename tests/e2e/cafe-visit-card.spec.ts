@@ -228,6 +228,29 @@ test.describe('connecté', () => {
     expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
   });
 
+  test('ticket : la note déjà gardée se relit avant d’être remplacée, vidée elle est retirée ; sans JS, l’envoi est confirmé', async ({ browser, baseURL, page }) => {
+    const url = '/fr/belgique/liege/balio-cafe/?visite=confirmed&ticket=5000-5000-e2eun1#ticket'; // un autre passage que NOTED : ce test écrit vraiment
+    const area = (p: Page) => p.locator('.tk-more textarea'), send = (p: Page) => p.locator('.tk-more').getByRole('button', { name: 'Enregistrer' }).click();
+    const plain = await browser.newContext({ baseURL, javaScriptEnabled: false, storageState: await page.context().storageState() }), still = await plain.newPage();
+    await still.goto(url);
+    await still.locator('.tk-more summary').click();
+    await expect(area(still)).toHaveValue('');
+    await area(still).fill('Un filtre <b>éthiopien</b>.');
+    await send(still);
+    await expect(still.locator('[data-note-status]')).toHaveText('Enregistré dans ton journal.'); // volet rouvert par le serveur
+    await expect(area(still)).toHaveValue('Un filtre <b>éthiopien</b>.');
+    await plain.close();
+
+    await page.goto(url);
+    await page.locator('.tk-more summary').click();
+    await expect(area(page)).toHaveValue('Un filtre <b>éthiopien</b>.');
+    await area(page).fill('');
+    await send(page);
+    await expect(page.locator('[data-note-status]')).toHaveText('Enregistré dans ton journal.');
+    await page.reload();
+    await expect(area(page)).toHaveValue('');
+  });
+
   test('photo de visite : réduite à 1 600 px en JPEG avant l’envoi, jamais l’originale', async ({ page }) => {
     let sent: Buffer | null = null;
     await page.route('**/api/visits/*/note/', (r) => {

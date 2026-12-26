@@ -9,8 +9,8 @@ import { rateLimiter, tooMany } from '../../../../lib/voter';
 const limited = rateLimiter(20);
 
 /**
- * POST multipart (note?, photo?, next?) : complète un passage après coup, depuis le ticket de tampon. Note et photo restent privées.
- * Un champ vide ne change rien ; une photo remplace la précédente. JSON { ok } ou 303 vers `next`. Aucun woffee.
+ * POST multipart (note?, photo?, vue?, next?) : complète un passage après coup, depuis le ticket de tampon. Note et photo restent privées.
+ * Un champ vide ne change rien, sauf une note que le formulaire montrait (vue=1) et que le membre a vidée ; une photo remplace la précédente. JSON { ok } ou 303 vers `next`. Aucun woffee.
  */
 export const POST: APIRoute = async (ctx) => {
   const user = requireUser(ctx);
@@ -28,7 +28,7 @@ export const POST: APIRoute = async (ctx) => {
     photoR2Key = await storeVisitPhoto(env.MEDIA, user.id, photo, type);
   }
   try {
-    const { replacedPhoto } = await completeVisit(getDb(env), user.id, ctx.params.id ?? '', { notePrivate: note, photoR2Key });
+    const { replacedPhoto } = await completeVisit(getDb(env), user.id, ctx.params.id ?? '', { notePrivate: note, photoR2Key, eraseNote: form.get('vue') === '1' && form.has('note') });
     if (replacedPhoto) await env.MEDIA.delete(replacedPhoto).catch(() => {}); // au pire un fichier privé orphelin
   } catch (e) {
     if (photoR2Key) await env.MEDIA.delete(photoR2Key);

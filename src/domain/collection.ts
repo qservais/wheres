@@ -119,16 +119,24 @@ export async function deleteVisit(db: Db, userId: string, visitId: string): Prom
   return { photoR2Key: v.photoR2Key };
 }
 
+/** Note et photo déjà gardées pour un passage du membre : seulement pour son propre écran, jamais dans une réponse JSON. */
+export async function visitKept(db: Db, userId: string, visitId: string): Promise<{ note: string | null; photo: boolean } | null> {
+  const v = await db.select({ note: visits.notePrivate, photo: visits.photoR2Key }).from(visits).where(and(eq(visits.id, visitId), eq(visits.userId, userId))).get();
+  return v ? { note: v.note, photo: !!v.photo } : null;
+}
+
 /**
  * Complète un passage du membre après coup (ticket de tampon) : une note non vide remplace la précédente, une photo aussi.
+ * `eraseNote` : le membre a vu sa note et l'a vidée ; sans lui, une note vide ne change rien.
  * Rien d'autre ne bouge : ni date, ni confirmation, ni woffees. `replacedPhoto` : clé R2 de la photo remplacée, à effacer.
  */
-export async function completeVisit(db: Db, userId: string, visitId: string, input: { notePrivate?: string | null; photoR2Key?: string | null }): Promise<{ replacedPhoto: string | null }> {
+export async function completeVisit(db: Db, userId: string, visitId: string, input: { notePrivate?: string | null; photoR2Key?: string | null; eraseNote?: boolean }): Promise<{ replacedPhoto: string | null }> {
   const mine = and(eq(visits.id, visitId), eq(visits.userId, userId));
   const v = await db.select({ photo: visits.photoR2Key }).from(visits).where(mine).get();
   if (!v) throw new NotFoundError('visite introuvable');
   const note = input.notePrivate?.trim().slice(0, NOTE_MAX) || null;
-  if (note || input.photoR2Key) await db.update(visits).set({ ...(note && { notePrivate: note }), ...(input.photoR2Key && { photoR2Key: input.photoR2Key }) }).where(mine);
+  const write = note || input.eraseNote;
+  if (write || input.photoR2Key) await db.update(visits).set({ ...(write && { notePrivate: note }), ...(input.photoR2Key && { photoR2Key: input.photoR2Key }) }).where(mine);
   return { replacedPhoto: input.photoR2Key && v.photo ? v.photo : null };
 }
 
