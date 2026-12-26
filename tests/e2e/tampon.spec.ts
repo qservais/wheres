@@ -177,15 +177,16 @@ test.describe('membre', () => {
 
   test('onglet → sous-page par un lien, puis retour : la pastille se pose sous le bon onglet sans traverser la barre', async ({ page }) => {
     await page.goto('/fr/passport/');
-    const centre = async (sel: string) => { const b = (await page.locator(sel).boundingBox())!; return b.x + b.width / 2; };
+    // Les deux dans la même image : la barre se resserre en arrivant, l'onglet et sa pastille glissent alors ensemble.
+    const ecart = () => page.evaluate(() => { const mid = (s: string) => { const r = document.querySelector(s)!.getBoundingClientRect(); return r.left + r.width / 2; }; return Math.abs(mid('[data-tabbar] .pill') - mid('[data-tabbar] .tab.is-active')); });
     await page.locator('main a[href="/fr/passport/journal/"]').first().click();
     await expect(page).toHaveURL(/\/journal\/$/);
     await expect(page.locator('[data-stamp]')).toBeHidden();
     // Mesurée tout de suite : un trajet depuis une autre case la montrerait ailleurs pendant 380 ms.
-    expect(Math.abs((await centre('[data-tabbar] .pill')) - (await centre('[data-tabbar] .tab.is-active')))).toBeLessThanOrEqual(2);
+    expect(await ecart()).toBeLessThanOrEqual(2);
     await page.goBack();
     await expect(stamp(page)).toBeVisible();
-    expect(Math.abs((await centre('[data-tabbar] .pill')) - (await centre('[data-tabbar] .tab.is-active')))).toBeLessThanOrEqual(2);
+    expect(await ecart()).toBeLessThanOrEqual(2);
   });
 
   test('« Ajouter une visite passée » mène au remplissage du passeport', async ({ page }) => {

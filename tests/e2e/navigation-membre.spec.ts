@@ -7,6 +7,7 @@ test.skip(!COOKIE, 'PASSPORT_COOKIE absent');
 test.beforeEach(async ({ context, page }) => {
   // Compte neuf (GitHub) : la première ouverture du passeport fête un sticker par-dessus la barre.
   await page.addLocatorHandler(page.locator('dialog[data-sticker-reveal][open]'), () => page.evaluate(() => document.querySelector<HTMLDialogElement>('dialog[data-sticker-reveal]')?.close()));
+  await page.addLocatorHandler(page.locator('[data-scc-pop]:not([hidden])'), () => page.locator('[data-scc-close]').click()); // une surprise peut couvrir la carte
   await context.addCookies([{ name: '__Secure-better-auth.session_token', value: COOKIE!, domain: 'localhost', path: '/', secure: true, httpOnly: true, sameSite: 'Lax' }]);
 });
 

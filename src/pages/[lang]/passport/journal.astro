@@ -8,6 +8,7 @@ import { env } from 'cloudflare:workers';
 import Base from '../../../layouts/Base.astro';
 import Icon from '../../../components/Icon.astro';
 import Mascot from '../../../components/Mascot.astro';
+import Seg from '../../../components/Seg.astro';
 import StatusChip from '../../../components/StatusChip.astro';
 import PassportNav from '../../../components/PassportNav.astro';
 import DrinkPick from '../../../components/DrinkPick.astro';
@@ -72,10 +73,7 @@ const cafeHref = (v: { countrySlug: string; citySlug: string; cafeSlug: string }
   <div class="jr" id="journal">
     <PassportNav lang={lang} current="journal" />
     <h1 class="h h-page" id="historique">{vue === 'cafes' ? 'Mes cafés' : 'Mon journal'}</h1>
-    <nav class="seg" aria-label="Vue du journal">
-      <a href={u('passport/journal/')} aria-current={vue === 'journal' ? 'page' : undefined}>Passages</a>
-      <a href={u('passport/journal/?vue=cafes')} aria-current={vue === 'cafes' ? 'page' : undefined}>Mes cafés</a>
-    </nav>
+    <Seg label="Vue du journal" items={[{ label: 'Passages', href: u('passport/journal/'), on: vue === 'journal' }, { label: 'Mes cafés', href: u('passport/journal/?vue=cafes'), on: vue === 'cafes' }]} />
 
     <div class="tools">
       {vue === 'journal' && mine.length > 0 && <button type="button" class:list={['tool', { on: filtered }]} popovertarget="jr-filtres" data-jopen><Icon name="sliders" size={18} />Filtres<span class="badge" data-jactive hidden={!filtered}>{active}</span></button>}
@@ -298,11 +296,6 @@ const cafeHref = (v: { countrySlug: string; citySlug: string; cafeSlug: string }
   .go { justify-self: start; display: inline-flex; align-items: center; gap: var(--s-2); min-height: var(--tap); font-weight: 700; color: var(--ink); text-decoration: none; }
   .go:hover { text-decoration: underline; }
   .go.small { font-size: var(--fs-sm); }
-  .seg { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); border: 1px solid var(--ink); background: var(--paper-hi); }
-  .seg a { display: grid; place-items: center; min-height: var(--tap); font: 700 var(--fs-sm)/1.15 var(--font-ui); color: var(--ink); text-decoration: none; }
-  .seg a + a { border-left: 1px solid var(--ink); }
-  .seg a[aria-current] { background: var(--cobalt); color: var(--paper); text-decoration: underline; text-underline-offset: 4px; }
-  .seg a:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; position: relative; }
   .tools { display: flex; flex-wrap: wrap; gap: var(--s-2); }
   .tool {
     display: inline-flex; align-items: center; gap: 6px; min-height: var(--tap); padding: 0 var(--s-3); border: var(--rule); border-radius: 999px; background: var(--paper-hi);

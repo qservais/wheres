@@ -78,7 +78,9 @@ test.describe('à deux comptes', () => {
 
   test('l’autre : signal discret sur Moi et le passeport, phrase avant d’accepter, puis amis', async ({ browser, baseURL }) => {
     const page = await as(browser, B!, baseURL!);
-    for (const path of ['/fr/profil/', '/fr/passport/']) {
+    await page.goto('/fr/profil/');
+    await expect(page.getByRole('link', { name: /^Club\s*\d+ en attente$/ })).toBeVisible(); // le signal se voit dès l'ouverture
+    for (const path of ['/fr/profil/?onglet=club', '/fr/passport/']) {
       await page.goto(path);
       await expect(page.locator('[data-friends-link]')).toContainText(/demandes? en attente/);
       await expect(page.locator('[data-friends-link]')).toHaveAttribute('href', '/fr/profil/amis/');
@@ -97,7 +99,7 @@ test.describe('à deux comptes', () => {
     await expect(page.locator('[data-friend-msg]')).toContainText(`${a.handle} et toi êtes amis.`);
     await expect(page.locator('[data-friends] [data-row]', { hasText: a.handle! })).toBeVisible();
     await expect(page.locator('[data-incoming]')).toHaveCount(0);
-    await page.goto('/fr/profil/');
+    await page.goto('/fr/profil/?onglet=club');
     await expect(page.locator('[data-friends-link]')).not.toContainText('en attente');
     await page.goto('/fr/passport/');
     await expect(page.locator('[data-friends-link]')).toHaveCount(0); // plus de demande : plus de signal

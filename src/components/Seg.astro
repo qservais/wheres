@@ -1,0 +1,17 @@
+---
+// Vues d'un même écran, côte à côte : des liens (?paramètre), donc lisibles sans JS et retrouvés au retour arrière.
+interface Props { label: string; items: { label: string; href: string; on: boolean; /** Ce qui attend dans cette vue. */ count?: number }[] }
+const { label, items } = Astro.props;
+---
+<nav class="seg" aria-label={label} style={`--n:${items.length}`}>
+  {items.map((i) => <a href={i.href} aria-current={i.on ? 'page' : undefined}><span>{i.label}{!!i.count && <b>{i.count}<span class="visually-hidden"> en attente</span></b>}</span></a>)}
+</nav>
+
+<style>
+  .seg { display: grid; grid-template-columns: repeat(var(--n), minmax(0, 1fr)); border: 1px solid var(--ink); background: var(--paper-hi); }
+  a { display: grid; place-items: center; min-height: var(--tap); padding: 0 var(--s-1); font: 700 min(var(--fs-sm), 5vw)/1.15 var(--font-ui); color: var(--ink); text-decoration: none; text-align: center; }
+  a + a { border-left: 1px solid var(--ink); }
+  a[aria-current] { background: var(--cobalt); color: var(--paper); text-decoration: underline; text-underline-offset: 4px; }
+  a:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; position: relative; }
+  b { display: inline-grid; place-items: center; min-width: 20px; height: 20px; margin-left: 6px; padding-inline: 5px; border-radius: 999px; background: var(--miel); color: var(--ink); font-size: var(--fs-xs); }
+</style>
