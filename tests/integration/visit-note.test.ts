@@ -78,6 +78,9 @@ describe('note et photo ajoutées après le tampon', () => {
   it('sans JS : 303 vers `next`, chemin interne seulement', async () => {
     const res = await postNote(apiCtx(req({ note: 'ok', next: '/fr/belgique/liege/cafe-1/?visite=confirmed&ticket=1-2-x#ticket' }, false), u1, { id: visitId }));
     expect([res.status, res.headers.get('location')]).toEqual([303, '/fr/belgique/liege/cafe-1/?visite=confirmed&ticket=1-2-x#ticket']);
+    const back = '/fr/belgique/liege/cafe-1/?ticket=1-2-x&note=ok#ticket';
+    const said = async (f: Record<string, string>) => (await postNote(apiCtx(req({ ...f, next: back }, false), u1, { id: visitId }))).headers.get('location')!.includes('note=ok');
+    expect([await said({ note: 'ok' }), await said({ note: ' ' }), await said({ note: '', vue: '1' })]).toEqual([true, false, true]);
     const out = await postNote(apiCtx(req({ note: 'ok', next: 'https://ailleurs.example/' }, false), u1, { id: visitId }));
     expect(out.headers.get('location')).toBe('/fr/passport/journal/');
   });

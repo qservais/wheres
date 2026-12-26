@@ -232,6 +232,8 @@ test.describe('connecté', () => {
     const url = '/fr/belgique/liege/balio-cafe/?visite=confirmed&ticket=5000-5000-e2eun1#ticket'; // un autre passage que NOTED : ce test écrit vraiment
     const area = (p: Page) => p.locator('.tk-more textarea'), send = (p: Page) => p.locator('.tk-more').getByRole('button', { name: 'Enregistrer' }).click();
     const plain = await browser.newContext({ baseURL, javaScriptEnabled: false, storageState: await page.context().storageState() }), still = await plain.newPage();
+    // Reste d'un essai interrompu : on repart d'une note vide.
+    await page.request.post('/api/visits/e2eun1/note/', { headers: { origin: new URL(baseURL!).origin, accept: 'application/json' }, multipart: { note: '', vue: '1' } });
     await still.goto(url);
     await still.locator('.tk-more summary').click();
     await expect(area(still)).toHaveValue('');
@@ -244,6 +246,13 @@ test.describe('connecté', () => {
     await page.goto(url);
     await page.locator('.tk-more summary').click();
     await expect(area(page)).toHaveValue('Un filtre <b>éthiopien</b>.');
+    // Une photo seule n'envoie pas la note affichée.
+    const sent = page.waitForRequest('**/api/visits/*/note/');
+    await page.route('**/api/visits/*/note/', (r) => r.fulfill({ json: { ok: true } }), { times: 1 });
+    await page.locator('.tk-more input[name=photo]').setInputFiles({ name: 'a.png', mimeType: 'image/png', buffer: Buffer.from('iVBORw0KGgo=', 'base64') });
+    await send(page);
+    expect((await sent).postData() ?? '').not.toContain('name="note"');
+    await expect(page.locator('[data-note-status]')).toHaveText('Enregistré dans ton journal.');
     await area(page).fill('');
     await send(page);
     await expect(page.locator('[data-note-status]')).toHaveText('Enregistré dans ton journal.');

@@ -487,17 +487,21 @@ const visitCount = passages(state?.visits || 1);
     const picked = photo instanceof File && photo.size > 0;
     const written = !!String(body.get('note') ?? '').trim(), shown = form.elements.namedItem('vue') as HTMLInputElement; // vue : une note est gardée et affichée, la vider la retire
     if (!picked && !written && !shown.value) { status.textContent = 'Écris une note ou choisis une photo.'; return; }
+    const area = form.elements.namedItem('note') as HTMLTextAreaElement;
+    if (area.value === area.defaultValue) body.delete('note'); // note pas touchée : une photo seule n'écrase pas une note changée ailleurs
     btn.disabled = true;
     status.textContent = 'Enregistrement…';
     const small = picked ? await shrinkPhoto(photo) : null;
     if (small) body.set('photo', small, 'photo.jpg');
     const res = await fetch(form.action, { method: 'POST', body, headers: { accept: 'application/json' } }).catch(() => null);
     btn.disabled = false;
+    // Réponse perdue ou panne : la note est peut-être passée quand même, la vider doit alors la retirer.
+    if (written && (!res || res.status >= 500)) shown.value = '1';
     // Rien n'a changé côté serveur : la saisie reste, on le dit.
     if (!res) status.textContent = 'Connexion perdue : rien n’est enregistré. Réessaie.';
     else if (res.status === 422) status.textContent = await res.text();
     else if (!res.ok) status.textContent = 'Pas enregistré. Réessaie dans un instant.';
-    else { status.textContent = 'Enregistré dans ton journal.'; shown.value = written ? '1' : ''; (form.elements.namedItem('photo') as HTMLInputElement).value = ''; }
+    else { status.textContent = 'Enregistré dans ton journal.'; shown.value = written ? '1' : ''; area.defaultValue = area.value; (form.elements.namedItem('photo') as HTMLInputElement).value = ''; }
   });
 
   // « Ajouter une visite passée » : le mois et « je ne sais plus » s'excluent (sans JS, un mois vide vaut date inconnue).

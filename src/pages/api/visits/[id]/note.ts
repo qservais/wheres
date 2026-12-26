@@ -36,5 +36,6 @@ export const POST: APIRoute = async (ctx) => {
     throw e;
   }
   if (ctx.request.headers.get('accept')?.includes('application/json')) return Response.json({ ok: true });
-  return ctx.redirect(safeNext(String(form.get('next') ?? ''), '/fr/passport/journal/'), 303);
+  const next = safeNext(String(form.get('next') ?? ''), '/fr/passport/journal/');
+  return ctx.redirect(note.trim() || photoR2Key || form.get('vue') === '1' ? next : next.replace('&note=ok', ''), 303); // rien d'envoyé : pas de « Enregistré »
 };
