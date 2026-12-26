@@ -61,6 +61,8 @@ const path = `${cityPath}${slug}/`;
 // Maillage : un attribut ou le quartier n'est un lien que si sa page existe (au moins 3 cafés ; tags et quartiers ne demandent aucun horaire).
 const pages = cityPages({ slug: city.slug, name: city.nameFr, verified: [city.updatedAt] }, listed);
 const pageHref = (find: (p: (typeof pages)[number]) => boolean) => { const p = pages.find(find); return p && `${cityPath}${p.path}`; };
+// « Wi-Fi annoncé » mène au filtre du même nom : la page « Où travailler » est plus large que lui.
+const chipHref = (t: string) => (t === 'teletravail' ? `/${lang}/explore/?tag=${t}` : pageHref((p) => p.tag === t));
 const quartierHref = pageHref((p) => p.kind === 'quartier' && p.label === cafe.quartier);
 const canonical = new URL(path, Astro.site).href;
 const host = (u: string) => u.replace(/^https?:\/\/(www\.)?/, '').split('/')[0];
@@ -117,7 +119,7 @@ const cited = edito ? specs.find((s) => { const k = s.toLocaleLowerCase('fr'); r
           {display.branch && !addresses.length && <p class="branch" aria-hidden="true">{display.branch}</p>}
           <p class="addr">{cafe.address}{cafe.quartier && <>{'\u00A0· '}{quartierHref ? <a href={quartierHref}>{cafe.quartier}</a> : cafe.quartier}</>}</p>
           {cafe.badges?.length ? <ul class="badges" aria-label="Distinctions du guide">{cafe.badges.map((b) => <li><CafeBadge kind={b} /></li>)}</ul> : null}
-          {cafe.tags.length > 0 && <ul class="tags" aria-label="Attributs">{cafe.tags.map((t) => <li><AttrChip tag={t} href={pageHref((p) => p.tag === t)} /></li>)}</ul>}
+          {cafe.tags.length > 0 && <ul class="tags" aria-label="Attributs">{cafe.tags.map((t) => <li><AttrChip tag={t} href={chipHref(t)} /></li>)}</ul>}
         </header>
 
         {addresses.length > 0 && (

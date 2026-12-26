@@ -69,7 +69,8 @@ describe('travailler : la page ne prête à un lieu que ce qu’il annonce', () 
     expect(page.lead).toBe('3 cafés du guide annoncent le Wi-Fi ou se présentent comme un lieu où travailler à Liège.');
     expect(page.intro).toBe('3 cafés du guide annoncent le Wi-Fi ou se présentent comme un lieu où travailler à Liège. Sous chaque café, ce que le lieu annonce lui-même, rien de plus. Fiches vérifiées en décembre 2026.');
     expect(JSON.stringify(page)).not.toMatch(/prises/i);
-    expect(page.tag).toBe('teletravail'); // la pastille « Télétravail » d'une fiche mène toujours ici
+    expect(page.tag).toBe('teletravail'); // l'envie « Pour travailler » retrouve sa page par ce tag
+    expect(page.label).toBe('Où travailler'); // la page est plus large que le filtre : elle ne porte pas son libellé
   });
 });
 

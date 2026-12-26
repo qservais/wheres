@@ -32,7 +32,9 @@ const bad = (key: MessageKey) => new ContributionError(422, key);
 export const ATTRIBUTES = {
   terrasse: { column: 'tags', value: 'terrasse' },
   chiens: { column: 'tags', value: 'chiens' },
-  teletravail: { column: 'tags', value: 'teletravail' },
+  teletravail: { column: 'tags', value: 'teletravail' }, // le Wi-Fi annoncé, rien d'autre
+  // « On peut travailler sur son ordi ici ? » : l'accueil du travail (WORK_PLACE dans domain/cafes), jamais le Wi-Fi.
+  travail: { column: 'specialties', value: 'télétravail' },
   'lait-vegetal': { column: 'specialties', value: 'lait végétal' },
   specialty: { column: 'tags', value: 'specialty' },
   torrefaction: { column: 'tags', value: 'torrefaction' },
@@ -337,7 +339,7 @@ export async function awardEclaireurs(db: Db, userId: string, ruleVersion: numbe
 // ── Question facultative du ticket ───────────────────────────────────────────
 
 /** Champs demandés, dans l'ordre de préférence. */
-export const QUESTIONS = { hours: null, terrace: 'terrasse', dogs: 'chiens', laptop: 'teletravail', milk: 'lait-vegetal' } as const satisfies Record<string, Attribute | null>;
+export const QUESTIONS = { hours: null, terrace: 'terrasse', dogs: 'chiens', laptop: 'travail', milk: 'lait-vegetal' } as const satisfies Record<string, Attribute | null>;
 export type QuestionField = keyof typeof QUESTIONS;
 export const ANSWERS = ['yes', 'no', 'unknown', 'skip'] as const;
 const EVERY = 4, WEEK = 7 * 86_400_000, REPEAT = 90 * 86_400_000, STALE = 180 * 86_400_000;

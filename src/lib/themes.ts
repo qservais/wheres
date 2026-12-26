@@ -3,7 +3,7 @@
 // Règle unique : une page n'existe qu'à partir de MIN_ENVIE cafés. En dessous elle est absente d'ici : 404, hors sitemap, aucun lien.
 import { slot } from './hours';
 import type { CafeMenu } from '../db/schema';
-import { ENVIES, MIN_ENVIE, fold, quartierSlug, tagLabel } from '../domain/cafes';
+import { ENVIES, MIN_ENVIE, WORK_PLACE, fold, inEnvie, quartierSlug, tagLabel } from '../domain/cafes';
 import { haversineMeters, walkOrder } from './geo';
 
 export interface ThemeCafe { id: string; slug: string; name: string; quartier: string | null; lat: number; lon: number; tags: string[]; specialties?: string[]; status: string }
@@ -66,11 +66,8 @@ const TAG_THEMES = [
   { slug: 'torrefacteurs', tag: 'torrefaction', title: 'Torréfacteurs à {v} : {n} cafés qui torréfient sur place', h1: 'Les torréfacteurs de {v}', q: 'Quels cafés torréfient sur place à {v} ?', lead: '{n} cafés du guide torréfient leurs grains sur place à {v}.' },
   { slug: 'chiens-admis', tag: 'chiens', title: 'Cafés où les chiens sont admis à {v}', h1: 'Les cafés où ton chien est le bienvenu à {v}', q: 'Dans quels cafés les chiens sont-ils admis à {v} ?', lead: '{n} cafés du guide annoncent accepter les chiens à {v}.' },
   // La page dit seulement ce que chaque lieu annonce : le Wi-Fi (tag teletravail) ou « un lieu où travailler » (spécialité WORK_PLACE, sans le tag). La note de chaque café précise lequel.
-  { slug: 'travailler', tag: 'teletravail', title: 'Cafés où travailler à {v} : {n} adresses', h1: 'Où travailler dans un café à {v}', q: 'Dans quels cafés travailler à {v} ?', lead: '{n} cafés du guide annoncent le Wi-Fi ou se présentent comme un lieu où travailler à {v}.', extra: 'Sous chaque café, ce que le lieu annonce lui-même, rien de plus.' },
+  { slug: 'travailler', tag: 'teletravail', label: 'Où travailler', title: 'Cafés où travailler à {v} : {n} adresses', h1: 'Où travailler dans un café à {v}', q: 'Dans quels cafés travailler à {v} ?', lead: '{n} cafés du guide annoncent le Wi-Fi ou se présentent comme un lieu où travailler à {v}.', extra: 'Sous chaque café, ce que le lieu annonce lui-même, rien de plus.' },
 ];
-/** Spécialité posée par le seed quand un lieu se présente lui-même comme un endroit où travailler (source officielle citée dans data/). */
-const WORK_PLACE = 'télétravail';
-const worksHere = (c: ThemeCafe) => c.tags.includes('teletravail') || Boolean(c.specialties?.includes(WORK_PLACE));
 const SUNDAY_THEME = { slug: 'ouvert-dimanche', label: 'Ouverts le dimanche', title: 'Cafés ouverts le dimanche à {v} : {n} adresses et leurs horaires', h1: 'Les cafés ouverts le dimanche à {v}', q: 'Quels cafés sont ouverts le dimanche à {v} ?', lead: '{n} cafés du guide ouvrent le dimanche à {v}.' };
 /** La page « ouverts aujourd'hui » d'une ville (cafes/ouverts-aujourdhui.astro) : calculée à l'heure de la visite, donc hors du résolveur. */
 export const OPEN_DAY = { path: 'cafes/ouverts-aujourdhui/', label: 'Ouverts aujourd’hui' };
@@ -114,7 +111,7 @@ export function cityPages<T extends ThemeCafe>(city: CityCtx, cafes: T[], hours:
   };
   const tagThemes = TAG_THEMES.map((t) => ({
     kind: 'cafes' as const, label: tagLabel(t.tag), extra: ENVIES.find((e) => e.tag === t.tag)?.blurb, ...t,
-    cafes: cafes.filter((c) => (t.slug === 'travailler' ? worksHere(c) : c.tags.includes(t.tag))).map((cafe) => ({ cafe, note: notes[t.slug]?.(cafe), hours: t.slug === 'brunch' && cov.known.has(cafe.id) ? [day(cafe.id, SATURDAY), day(cafe.id, SUNDAY)] : undefined })),
+    cafes: cafes.filter((c) => inEnvie(t.slug, t.tag, c)).map((cafe) => ({ cafe, note: notes[t.slug]?.(cafe), hours: t.slug === 'brunch' && cov.known.has(cafe.id) ? [day(cafe.id, SATURDAY), day(cafe.id, SUNDAY)] : undefined })),
   }));
   const landmarks = (LANDMARKS[city.slug] ?? []).map((l) => ({
     ...l, kind: 'cafes' as const, extra: 'Distances à vol d’oiseau, calculées depuis OpenStreetMap.',

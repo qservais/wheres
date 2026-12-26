@@ -190,7 +190,7 @@ describe('envies, hasard et JSON-LD', () => {
   it('jsonLdCafe : équipements depuis les tags, avec le libellé de la fiche, et carte quand elle existe', async () => {
     const c = (await getCafe(db, 'liege', 'cafe-a'))!;
     const ld = jsonLdCafe({ ...c, path: '/x/', tags: ['specialty', 'terrasse', 'teletravail', 'chiens'], menu: { source_url: 'https://x.test/carte' } }) as Record<string, unknown>;
-    expect(ld.amenityFeature).toEqual(['Terrasse', 'Télétravail', 'Chiens admis'].map((name) => ({ '@type': 'LocationFeatureSpecification', name, value: true })));
+    expect(ld.amenityFeature).toEqual(['Terrasse', 'Wi-Fi annoncé', 'Chiens admis'].map((name) => ({ '@type': 'LocationFeatureSpecification', name, value: true })));
     expect(ld.hasMenu).toBe('https://x.test/carte');
   });
 });

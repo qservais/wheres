@@ -94,7 +94,8 @@ export function cafeTitle(name: string, tags: string[], cityName: string): strin
 /** Meta description d'une fiche : nom, premier attribut, quartier (sinon ville), adresse, première phrase de la rédaction. Coupée au dernier espace avant 155 caractères. */
 export function cafeDescription(c: { name: string; tags: string[]; quartier: string | null; address: string; editorialFr: string | null; specialties: string[] }, cityName: string): string {
   const where = c.quartier ? `dans le quartier ${c.quartier}` : `à ${cityName}`;
-  const text = `${c.name} : ${c.tags[0] ? attrLabel(c.tags[0]).toLocaleLowerCase('fr') : 'café'} ${where}, ${c.address}. ${c.editorialFr ? factLine(c) : ''}`.trim();
+  const kind = c.tags.find((t) => t !== 'teletravail'); // « Wi-Fi annoncé » ne dit pas ce qu'est le lieu
+  const text = `${c.name} : ${kind ? attrLabel(kind).toLocaleLowerCase('fr') : 'café'} ${where}, ${c.address}. ${c.editorialFr ? factLine(c) : ''}`.trim();
   if (text.length <= 155) return text;
   const cut = text.slice(0, text.lastIndexOf(' ', 154)).replace(/[\s,;:]+$/, '');
   return /[.!?]$/.test(cut) ? cut : `${cut}…`;

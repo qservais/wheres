@@ -31,5 +31,8 @@ describe('fiche café : title et meta description', () => {
 
   it('sans quartier ni attribut ni texte : la ville, « café », et rien d’inventé', () => {
     expect(cafeDescription({ name: 'X', tags: [], quartier: null, address: 'Rue Y 1', editorialFr: null, specialties: ['matcha'] }, 'Liège')).toBe('X : café à Liège, Rue Y 1.');
+    // « Wi-Fi annoncé » ne décrit pas le lieu : l'attribut suivant, sinon « café ».
+    expect(cafeDescription({ name: 'X', tags: ['teletravail', 'brunch'], quartier: null, address: 'Rue Y 1', editorialFr: null, specialties: [] }, 'Liège')).toBe('X : brunch à Liège, Rue Y 1.');
+    expect(cafeDescription({ name: 'X', tags: ['teletravail'], quartier: null, address: 'Rue Y 1', editorialFr: null, specialties: [] }, 'Liège')).toBe('X : café à Liège, Rue Y 1.');
   });
 });

@@ -52,3 +52,44 @@ describe('filtres Explorer', () => {
     ]);
   });
 });
+
+// Issue 145 : le Wi-Fi annoncé n'est pas une autorisation de s'installer avec un ordinateur.
+describe('travailler : Wi-Fi annoncé et lieu où travailler restent deux choses', async () => {
+  const { enviesFor, matchesFilters, tagLabel, WORK_PLACE } = await import('../../src/domain/cafes');
+  const { ATTRIBUTES, QUESTIONS } = await import('../../src/domain/contributions');
+  const { cityPages } = await import('../../src/lib/themes');
+  const base = { slug: 'x', name: 'X', address: 'rue', quartier: null, lat: 50.64, lon: 5.57 };
+  const cafes = [
+    { ...base, id: 'wifi', tags: ['teletravail'], specialties: [] },
+    { ...base, id: 'travail', tags: [], specialties: [WORK_PLACE] },
+    { ...base, id: 'les-deux', tags: ['teletravail'], specialties: [WORK_PLACE] },
+    { ...base, id: 'rien', tags: [], specialties: [] },
+    { ...base, id: 'wifi-2', tags: ['teletravail'], specialties: [] },
+  ];
+  const ids = (list: { id: string }[]) => list.map((c) => c.id);
+
+  it('le filtre porte le nom de ce qu’il sait : le Wi-Fi annoncé, pas le télétravail ni les prises', () => {
+    expect([tagLabel('teletravail'), attrLabel('teletravail')]).toEqual(['Wi-Fi annoncé', 'Wi-Fi annoncé']);
+    expect(ids(cafes.filter((c) => matchesFilters(c, ['teletravail'], '')))).toEqual(['wifi', 'les-deux', 'wifi-2']);
+  });
+
+  it('« wifi », « Wi-Fi annoncé » et l’ancien mot « télétravail » mènent au même filtre', () => {
+    const available = new Set(['teletravail']);
+    expect(['wifi', 'Wi-Fi', 'wi-fi annoncé', 'télétravail', 'teletravail'].map((q) => envieOf(q, available))).toEqual(Array(5).fill('teletravail'));
+    expect(envieOf('ordinateur', available)).toBeNull();
+  });
+
+  it('« Pour travailler » : même ensemble sur l’accueil, la page ville et la page thématique, sans doublon, chaque café avec son motif', () => {
+    const envie = enviesFor(cafes).find((e) => e.slug === 'travailler')!;
+    const page = cityPages({ slug: 'liege', name: 'Liège', verified: [] }, cafes as never).find((p) => p.slug === 'travailler')!;
+    expect(ids(envie.cafes)).toEqual(['wifi', 'travail', 'les-deux', 'wifi-2']);
+    expect(ids(page.cafes.map((x) => x.cafe))).toEqual(ids(envie.cafes));
+    expect(page.cafes.map((x) => x.note)).toEqual(['Annonce le Wi-Fi', 'Se présente comme un lieu où travailler', 'Se présente comme un lieu où travailler et annonce le Wi-Fi', 'Annonce le Wi-Fi']);
+    expect(`${envie.blurb} ${JSON.stringify(page)}`).not.toMatch(/prises/i);
+  });
+
+  it('un membre qui confirme qu’on peut y travailler ne fait pas annoncer le Wi-Fi', () => {
+    expect(ATTRIBUTES[QUESTIONS.laptop]).toEqual({ column: 'specialties', value: WORK_PLACE });
+    expect(ATTRIBUTES.teletravail).toEqual({ column: 'tags', value: 'teletravail' }); // les contributions et annulations d'avant restent lisibles
+  });
+});
