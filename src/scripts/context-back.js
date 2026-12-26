@@ -15,6 +15,7 @@ export const BACK_ROUTES = [
   [/^\/[a-z]{2}\/passport\/journal\/$/, 'Journal'],
   [/^\/[a-z]{2}\/passport\/planche\/$/, 'Ma planche'],
   [/^\/[a-z]{2}\/profil\/parametres\/$/, 'Paramètres'],
+  [/^\/[a-z]{2}\/[a-z-]+\/[a-z0-9-]+\/quartier\/[a-z0-9-]+\/$/, 'Quartier'], // tour de quartier : on y revient là où on l'a quitté
   [/^\/[a-z]{2}\/[a-z-]+\/[a-z0-9-]+\/[a-z0-9-]+\/$/, 'Café'], // fiche café (/fr/pays/ville/slug/)
 ];
 

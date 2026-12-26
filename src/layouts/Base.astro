@@ -31,7 +31,7 @@ export interface Props {
   lang: Lang;
   /** false : la page fournit sa propre variante de TabBar (fiche café → CafeActions). */
   tabbar?: boolean;
-  /** Page parente : son retour s'ajoute à la barre du bas. */
+  /** Page parente : son retour prend la case d'Explorer dans la barre du bas (tour de quartier). */
   back?: { path: string; name: string };
 }
 const { title, description, canonical, noindex = false, ogImage, jsonLd = [], lang, tabbar = true, back } = Astro.props;

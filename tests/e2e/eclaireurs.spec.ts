@@ -98,6 +98,13 @@ test('nouveau café : deux étapes qui tiennent sans défiler, retour sans rien 
   await s.locator('[data-send]').click(); // champ exigé vide : on reste à la première étape
   await expect(s.locator('textarea')).toBeHidden();
   await s.locator('[name=ville]').fill('Liège');
+  await s.locator('[data-send]').click(); // ni adresse ni lien : le serveur refuserait, on le dit tout de suite
+  await expect(s.locator('textarea')).toBeHidden();
+  await s.locator('[name=lien]').fill('https://example.com/carte');
+  await s.locator('[data-send]').click();
+  await expect(s.locator('textarea')).toBeVisible();
+  await s.getByRole('button', { name: 'Retour' }).click();
+  await s.locator('[name=lien]').fill('');
   await s.locator('[name=adresse]').fill('Rue du Test 1');
   await s.locator('[data-send]').click();
   await expect(s.locator('[name=nom]')).toBeHidden();

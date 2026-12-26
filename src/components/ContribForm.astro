@@ -52,7 +52,7 @@ const title = type ? T(`contrib.kind.${type}`) : cafe ? T('contrib.what') : T('c
           <div class="ctr-part" data-part>
             <label class="ctr-field" data-recap={T('contrib.place.name')}><span>{T('contrib.place.name')}</span><input name="nom" maxlength="120" minlength="2" value={prefill.name} autocomplete="off" required /></label>
             <label class="ctr-field" data-recap={T('contrib.place.city')}><span>{T('contrib.place.city')}</span><input name="ville" maxlength="80" minlength="2" value={prefill.city} autocomplete="off" required /></label>
-            <label class="ctr-field" data-recap={T('contrib.place.address')}><span>{T('contrib.place.address')}</span><input name="adresse" maxlength="200" autocomplete="off" aria-describedby="ctr-where" /></label>
+            <label class="ctr-field" data-recap={T('contrib.place.address')}><span>{T('contrib.place.address')}</span><input name="adresse" maxlength="200" autocomplete="off" data-or="lien" aria-describedby="ctr-where" /></label>
             <label class="ctr-field" data-recap={T('contrib.place.link')}><span>{T('contrib.place.link')}</span><input type="url" name="lien" maxlength="500" inputmode="url" placeholder="https://" autocomplete="off" aria-describedby="ctr-where" /></label>
             <p class="ctr-hint" id="ctr-where">{T('contrib.place.where')}</p>
           </div>
