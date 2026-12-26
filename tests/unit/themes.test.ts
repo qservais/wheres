@@ -64,7 +64,7 @@ describe('travailler : la page ne prête à un lieu que ce qu’il annonce', () 
 
   it('titre et accroche sans « Wi-Fi et prises »', () => {
     const page = find(cityPages(city, cafes), 'cafes/travailler/')!;
-    expect(page.title).toBe('Cafés où travailler à Liège : 3 adresses');
+    expect(page.title).toBe('Cafés où travailler ou étudier à Liège : 3 adresses');
     expect(page.h1).toBe('Où travailler dans un café à Liège');
     expect(page.lead).toBe('3 cafés du guide annoncent le Wi-Fi ou se présentent comme un lieu où travailler à Liège.');
     expect(page.intro).toBe('3 cafés du guide annoncent le Wi-Fi ou se présentent comme un lieu où travailler à Liège. Sous chaque café, ce que le lieu annonce lui-même, rien de plus. Fiches vérifiées en décembre 2026.');

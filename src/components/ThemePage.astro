@@ -105,7 +105,7 @@ const visited = user && page.tour !== undefined ? await visitedCafeIds(getDb(env
 
   <FaqList items={page.faq} base={cityPath} />
 
-  <section class="sources wrap" aria-labelledby="sources-title">
+  <section class="sources wrap" aria-labelledby="sources-title" data-web-only>
     <SectionLabel id="sources-title" text="D’où viennent ces infos" />
     <p>Les fiches de cette page citent {sources.length} sources : {counts(sources.map((s) => KINDS[fold(s.type).split(' ')[0]] ?? 'autres sources'))} Chaque fiche liste les siennes. Rien n’est repris de Google ni de Tripadvisor, et les textes ne reposent pas sur une dégustation.</p>
     <a class="more" href={`/${lang}/methode/`}>Notre méthode<Icon name="chevron-right" size={16} /></a>

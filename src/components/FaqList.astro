@@ -8,7 +8,7 @@ import type { Faq } from '../lib/themes';
 interface Props { items: Faq[]; base: string }
 const { items, base } = Astro.props;
 ---
-<section class="faq wrap" aria-labelledby="faq-title">
+<section class="faq wrap" aria-labelledby="faq-title" data-web-only>
   <SectionLabel id="faq-title" text="Questions fréquentes" />
   {items.map((f) => (
     <div class="qa">

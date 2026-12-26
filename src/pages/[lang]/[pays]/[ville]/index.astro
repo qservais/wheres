@@ -239,7 +239,7 @@ const plural = (n: number, w: string) => `${n} ${w}${n > 1 ? 's' : ''}`;
   <FaqList items={faq} base={cityPath} />
 
   {paras(city.methodFr).length > 0 && (
-    <section class="method wrap" aria-labelledby="method-title">
+    <section class="method wrap" aria-labelledby="method-title" data-web-only>
       <SectionLabel id="method-title" text="Comment on a choisi" />
       {paras(city.methodFr).map((p) => <p>{frTypo(p)}</p>)}
       <a class="more" href={`/${lang}/methode/`}>Notre méthode<Icon name="chevron-right" size={16} /></a>
