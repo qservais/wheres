@@ -156,6 +156,8 @@ const shownCities = cities.filter((c) => count(c.slug) > 0);
     </section>
   )}
 
+  {/* Dans l'app, le pied de page est masqué : sans ce mot de fin, l'accueil s'arrêtait net sur le bandeau bleu. */}
+  <p class="bye" data-app-only><Mascot name="wave" class="bye-mascot" /><span>À bientôt&nbsp;!</span></p>
 </Base>
 
 <script>
@@ -308,6 +310,11 @@ const shownCities = cities.filter((c) => count(c.slug) > 0);
   /* Même règle : sur deux lignes (« POUR LE CAFÉ / DE SPÉCIALITÉ »), les accents touchaient la ligne du dessus à 1. */
   .envies a > span:first-child { line-height: 1.12; margin-block: -.06em; }
   .envies .n { font: 700 var(--fs-sm)/1 var(--font-ui); min-width: 2.5rem; padding: 6px 8px; text-align: center; border: 1px solid currentColor; }
+
+  /* Mêmes mesures que le panneau du pied de page (AppFooter). */
+  .bye { --size: 160px; position: relative; width: var(--size); aspect-ratio: 1; margin: var(--s-6) auto var(--s-4); }
+  .bye-mascot { --wc-size: var(--size); }
+  .bye > span:last-child { position: absolute; left: 12%; top: 52%; width: 78%; height: 30%; display: grid; place-items: center; font: var(--display-weight) var(--fs-md)/1 var(--font-display); letter-spacing: var(--display-tracking); text-transform: uppercase; white-space: nowrap; pointer-events: none; }
 
   .how-go { justify-self: start; }
 

@@ -90,17 +90,23 @@ function ready(root: Pick<ParentNode, 'querySelector'>) {
   $(form, '[data-nojs]')?.remove();
   restore(form);
   need(form);
-  stage(form, false);
+  stage(form);
 }
 /** Un champ caché n'est jamais exigé ; un champ visible marqué data-need l'est. */
 const need = (form: HTMLFormElement) => form.querySelectorAll<HTMLInputElement>('[data-need]').forEach((i) => { i.required = visible(i.closest('label') ?? i); });
 
-function stage(form: HTMLFormElement, recap: boolean) {
+const parts = (form: HTMLFormElement) => [...form.querySelectorAll<HTMLElement>('[data-part]')];
+/** Étape montrée : une partie des champs (« Nouveau café » en a deux, les autres sujets une seule), ou la relecture. */
+function stage(form: HTMLFormElement, step: number | 'recap' = 0) {
+  const recap = step === 'recap', all = parts(form);
+  if (!recap) { form.dataset.step = String(step); all.forEach((p, i) => { p.hidden = i !== step; }); }
   $(form, '[data-fields]')!.hidden = recap;
   $(form, '[data-recap-pane]')!.hidden = !recap;
-  $(form, '[data-edit]')!.hidden = !recap;
+  const edit = $(form, '[data-edit]')!;
+  edit.hidden = !step;
+  edit.textContent = recap ? edit.dataset.label! : edit.dataset.back!;
   const send = $<HTMLButtonElement>(form, '[data-send]')!;
-  send.textContent = recap ? send.dataset.label! : form.dataset.nextLabel!;
+  send.textContent = recap ? send.dataset.label! : step < all.length - 1 ? form.dataset.continueLabel! : form.dataset.nextLabel!;
   if (!recap) { $(form, '[data-match]')!.hidden = true; form.dataset.distinct = ''; }
 }
 const fail = (form: HTMLFormElement, text = '') => { const p = $(form, '[data-error]')!; p.textContent = text; p.hidden = !text; if (text) p.scrollIntoView({ block: 'nearest' }); };
@@ -156,7 +162,7 @@ document.addEventListener('change', (e) => {
 document.addEventListener('change', (e) => { const f = (e.target as Element).closest?.<HTMLFormElement>('[data-contrib-form]'); if (f) need(f); });
 document.addEventListener('click', (e) => {
   const form = (e.target as Element).closest?.('[data-edit]')?.closest<HTMLFormElement>('[data-contrib-form]');
-  if (form) { stage(form, false); fail(form); $(form, '[data-fields] :is(input, select, textarea)')?.focus(); }
+  if (form) { stage(form); fail(form); $(form, '[data-fields] :is(input, select, textarea)')?.focus(); }
 });
 
 document.addEventListener('submit', async (e) => {
@@ -170,9 +176,16 @@ document.addEventListener('submit', async (e) => {
   if (recap.hidden) {
     need(form);
     if (!form.reportValidity()) return;
-    summary(form);
-    stage(form, true);
-    $(recap, 'h3')!.focus({ preventScroll: true });
+    const all = parts(form), next = Number(form.dataset.step) + 1;
+    if (next < all.length) {
+      stage(form, next);
+      all[next].focus({ preventScroll: true });
+    } else {
+      all.forEach((p) => { p.hidden = false; }); // la relecture reprend toutes les étapes
+      summary(form);
+      stage(form, 'recap');
+      $(recap, 'h3')!.focus({ preventScroll: true });
+    }
     if (sheet?.contains(form)) sheet.scrollTop = 0; else form.scrollIntoView({ block: 'start' });
     return;
   }
@@ -221,7 +234,7 @@ document.addEventListener('submit', async (e) => {
     $(box, 'h3')!.focus();
     return;
   }
-  if (out?.message) { stage(form, false); need(form); return fail(form, out.message); } // une réponse à corriger : retour aux champs, rien n'est perdu
+  if (out?.message) { stage(form); need(form); return fail(form, out.message); } // une réponse à corriger : retour aux champs, rien n'est perdu
   fail(form, form.dataset.failed);
 }, true);
 

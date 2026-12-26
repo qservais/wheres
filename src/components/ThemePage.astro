@@ -42,6 +42,7 @@ const visited = user && page.tour !== undefined ? await visitedCafeIds(getDb(env
 ---
 <Base
   lang={lang}
+  back={page.tour === undefined ? undefined : { path: cityPath, name: city.nameFr }}
   title={page.title}
   description={page.intro}
   canonical={new URL(path, Astro.site).href}

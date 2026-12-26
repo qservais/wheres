@@ -9,9 +9,10 @@
 .ctr-page { max-width: 40rem; padding-block: var(--s-4) var(--s-7); }
 .ctr-page .ctr { margin-top: var(--s-4); }
 .ctr-home, .ctr-back { display: inline-flex; align-items: center; gap: var(--s-2); min-height: var(--tap); color: var(--ink); font: 600 var(--fs-sm)/1.2 var(--font-ui); }
-.ctr, .ctr form, .ctr-fields, .ctr-group, .ctr-head, .ctr-recap, .ctr-match, .ctr-gallery, .ctr-temp { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s-4); }
+.ctr, .ctr form, .ctr-fields, .ctr-part, .ctr-group, .ctr-head, .ctr-recap, .ctr-match, .ctr-gallery, .ctr-temp { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s-4); }
 .ctr :is([hidden]) { display: none; }
 .ctr-head { gap: var(--s-1); }
+.ctr-part { outline: none; }
 .ctr h2 { margin: 0; font-size: var(--fs-lg); line-height: 1.1; outline: none; }
 .ctr h3 { margin: 0; font-size: var(--fs-ml); outline: none; }
 .ctr p { margin: 0; }

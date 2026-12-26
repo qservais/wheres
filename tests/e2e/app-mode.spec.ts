@@ -161,6 +161,17 @@ test('Moi : aucun pied de page, les liens légaux sont des lignes de la page (co
   await web.context().close();
 });
 
+test('accueil : finit sur le mot de fin, au-dessus de la barre ; absent du web', async ({ page, browser, baseURL }) => {
+  await page.goto('/fr/');
+  await page.evaluate(() => scrollTo(0, document.documentElement.scrollHeight));
+  await expect(page.locator('.bye')).toBeInViewport({ ratio: 1 });
+  expect((await page.locator('.bye .wc-mascot').boundingBox())!.height).toBeGreaterThan(120); // la mascotte, pas seulement son mot
+  const web = await (await browser.newContext({ userAgent: WEB_UA, baseURL })).newPage();
+  await web.goto('/fr/');
+  await expect(web.locator('.bye')).toBeHidden();
+  await web.context().close();
+});
+
 test('cache : le serveur rend le même HTML avec ou sans l’User-Agent de l’app', async ({ request }) => {
   const [app, web] = await Promise.all([request.get('/fr/explore/'), request.get('/fr/explore/', { headers: { 'user-agent': WEB_UA } })]);
   for (const html of [await app.text(), await web.text()]) {

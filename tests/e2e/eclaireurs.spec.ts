@@ -86,6 +86,35 @@ test('Explorer : une recherche sans résultat se retrouve dans la proposition', 
   await expect(sheet(page).locator('[name=nom]')).toHaveValue('zzkopi');
 });
 
+test('nouveau café : deux étapes qui tiennent sans défiler, retour sans rien perdre, relecture complète', async ({ page }) => {
+  await page.goto('/fr/explore/?q=zzkopi');
+  await page.locator('.ce [data-contrib-open]').click();
+  const s = sheet(page), fits = () => s.evaluate((d) => d.scrollHeight - d.clientHeight);
+  await expect(s.locator('[data-send]')).toHaveText('Continuer');
+  await expect(s.locator('textarea')).toBeHidden();
+  expect(await fits()).toBeLessThanOrEqual(0);
+  await shot(page, '5-nouveau-ou');
+  await s.locator('[name=ville]').fill('');
+  await s.locator('[data-send]').click(); // champ exigé vide : on reste à la première étape
+  await expect(s.locator('textarea')).toBeHidden();
+  await s.locator('[name=ville]').fill('Liège');
+  await s.locator('[name=adresse]').fill('Rue du Test 1');
+  await s.locator('[data-send]').click();
+  await expect(s.locator('[name=nom]')).toBeHidden();
+  await expect(s.locator('[data-send]')).toHaveText('Vérifier');
+  await s.locator('textarea').fill('Bon filtre');
+  expect(await fits()).toBeLessThanOrEqual(0);
+  await shot(page, '6-nouveau-pourquoi');
+  await s.getByRole('button', { name: 'Retour' }).click();
+  await expect(s.locator('[name=adresse]')).toHaveValue('Rue du Test 1');
+  await s.locator('[data-send]').click();
+  await expect(s.locator('textarea')).toHaveValue('Bon filtre');
+  await s.locator('[data-send]').click();
+  await expect(s.locator('.ctr-recap dd')).toHaveText(['zzkopi', 'Liège', 'Rue du Test 1', 'Bon filtre']);
+  await s.getByRole('button', { name: 'Modifier' }).click();
+  await expect(s.locator('[name=nom]')).toBeVisible();
+});
+
 test.describe('membre', () => {
   test.describe.configure({ mode: 'serial' }); // un seul compte : deux tests à la fois se mélangeraient dans le suivi
   test.skip(!cookie, 'PASSPORT_COOKIE absent : pas de session locale');
@@ -125,6 +154,7 @@ test.describe('membre', () => {
     await s.locator('[name=adresse]').fill('Rue du Test 1');
     await s.locator('[data-send]').click();
     await s.locator('[data-send]').click();
+    await s.locator('[data-send]').click(); // où, pourquoi, relecture
     await expect(s.locator('[data-match] li').first()).toContainText('8GRAMS');
     await expect(s.locator('[data-send]')).toHaveText(/autre adresse/i);
     await shot(page, '8-ressemblant');

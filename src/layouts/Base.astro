@@ -31,8 +31,10 @@ export interface Props {
   lang: Lang;
   /** false : la page fournit sa propre variante de TabBar (fiche café → CafeActions). */
   tabbar?: boolean;
+  /** Page parente : son retour s'ajoute à la barre du bas. */
+  back?: { path: string; name: string };
 }
-const { title, description, canonical, noindex = false, ogImage, jsonLd = [], lang, tabbar = true } = Astro.props;
+const { title, description, canonical, noindex = false, ogImage, jsonLd = [], lang, tabbar = true, back } = Astro.props;
 const fullTitle = title.includes("Where's Coffee?") ? title : `${title} · Where's Coffee?`;
 const user = Astro.locals.user;
 const [[woffees, secretsUnseen], ranking] = await Promise.all([user ? headerData(Astro.locals) : ([null, []] as [null, never[]]), showRanking()]);
@@ -126,7 +128,7 @@ const og = ogImage ?? { src: '/brand/og-default.png', alt: OG_ALT.default, width
       <slot />
     </main>
     {footer && <AppFooter lang={lang} compact={footer === 'compact'} />}
-    {tabbar && <TabBar lang={lang} />}
+    {tabbar && <TabBar lang={lang} back={back} />}
     {/* Coffee Tour lancé dans l'app iPhone (coffee-tour.ts) : rien sans tour en cours. */}
     <a class="tour-live" data-tour-live data-app-only><Icon name="route" size={20} /><span></span></a>
     {GUIDE && <AppGuide lang={lang} />}

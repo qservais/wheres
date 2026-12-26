@@ -39,7 +39,7 @@ const title = type ? T(`contrib.kind.${type}`) : cafe ? T('contrib.what') : T('c
     </ul>
   ) : (
     <form method="post" action="/api/contributions/" enctype="multipart/form-data" novalidate data-contrib-form data-astro-reload data-key={`${cafe?.id ?? ''}:${type}`}
-      data-failed={T('contrib.failed')} data-sending={T('contrib.sending')} data-next-label={T('contrib.next')}>
+      data-failed={T('contrib.failed')} data-sending={T('contrib.sending')} data-next-label={T('contrib.next')} data-continue-label={T('contrib.continue')}>
       <input type="hidden" name="type" value={type} />
       <input type="hidden" name="lang" value={lang} />
       <input type="hidden" name="cle" value={crypto.randomUUID()} />
@@ -49,13 +49,13 @@ const title = type ? T(`contrib.kind.${type}`) : cafe ? T('contrib.what') : T('c
       <div class="ctr-fields" data-fields>
         {cafe && type && <ContribFields lang={lang} type={type} cafe={cafe} day={prefill.day} />}
         {type === 'new_place' && (
-          <>
+          <div class="ctr-part" data-part>
             <label class="ctr-field" data-recap={T('contrib.place.name')}><span>{T('contrib.place.name')}</span><input name="nom" maxlength="120" minlength="2" value={prefill.name} autocomplete="off" required /></label>
             <label class="ctr-field" data-recap={T('contrib.place.city')}><span>{T('contrib.place.city')}</span><input name="ville" maxlength="80" minlength="2" value={prefill.city} autocomplete="off" required /></label>
             <label class="ctr-field" data-recap={T('contrib.place.address')}><span>{T('contrib.place.address')}</span><input name="adresse" maxlength="200" autocomplete="off" aria-describedby="ctr-where" /></label>
             <label class="ctr-field" data-recap={T('contrib.place.link')}><span>{T('contrib.place.link')}</span><input type="url" name="lien" maxlength="500" inputmode="url" placeholder="https://" autocomplete="off" aria-describedby="ctr-where" /></label>
             <p class="ctr-hint" id="ctr-where">{T('contrib.place.where')}</p>
-          </>
+          </div>
         )}
         {type === 'photo' && (
           <div class="ctr-group">
@@ -69,6 +69,8 @@ const title = type ? T(`contrib.kind.${type}`) : cafe ? T('contrib.what') : T('c
           </div>
         )}
 
+        {/* Nouveau café : où, puis pourquoi et photo, pour tenir dans la feuille sans défiler (contrib.ts). Sans JS, tout se suit. */}
+        <div class="ctr-part" data-part={type === 'new_place' ? '' : undefined} tabindex={type === 'new_place' ? -1 : undefined}>
         <label class="ctr-field" data-recap={T(type === 'closure' ? 'contrib.closure.why' : type === 'new_place' ? 'contrib.place.why' : type === 'other' ? 'contrib.other.text' : 'contrib.detail')}>
           <span>{T(type === 'closure' ? 'contrib.closure.why' : type === 'new_place' ? 'contrib.place.why' : type === 'other' ? 'contrib.other.text' : 'contrib.detail')}{type !== 'other' && <em class="ctr-opt"> {T('contrib.optional')}</em>}</span>
           <textarea name="texte" rows="3" maxlength="500" required={type === 'other'} minlength={type === 'other' ? 5 : undefined}></textarea>
@@ -77,6 +79,7 @@ const title = type ? T(`contrib.kind.${type}`) : cafe ? T('contrib.what') : T('c
         {type !== 'photo' && (
           <label class="ctr-field" data-recap={T('contrib.kind.photo')}><span>{T(type === 'new_place' ? 'contrib.place.photo' : type === 'hours' || type === 'exception' || type === 'closure' ? 'contrib.door' : 'contrib.kind.photo')} <em>{T('contrib.optional')}</em></span><span class="ctr-file"><input type="file" name="photo" accept="image/*" /><span class="ctr-pickfile"><Icon name="camera" size={18} />{T('contrib.photo.pick')}</span><output data-file></output></span><small class="ctr-hint">{T('contrib.private')}</small></label>
         )}
+        </div>
       </div>
 
       <div class="ctr-recap" data-recap-pane hidden>
@@ -92,7 +95,7 @@ const title = type ? T(`contrib.kind.${type}`) : cafe ? T('contrib.what') : T('c
       </div>
 
       <div class="ctr-foot">
-        <button type="button" class="btn btn-ghost" data-edit hidden>{T('contrib.edit')}</button>
+        <button type="button" class="btn btn-ghost" data-edit data-label={T('contrib.edit')} data-back={T('contrib.back')} hidden>{T('contrib.edit')}</button>
         <button type="submit" class="btn btn-ink" data-send data-label={signedIn ? T('contrib.send') : T('contrib.login')} data-other={T('contrib.match.other')}>{signedIn ? T('contrib.send') : T('contrib.login')}</button>
       </div>
       {!signedIn && <a hidden data-login href={`/${lang}/connexion/?next=${encodeURIComponent(self)}`}></a>}

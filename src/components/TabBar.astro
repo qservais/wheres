@@ -13,8 +13,9 @@ import StampSheet from './StampSheet.astro';
 import type { Lang } from '../lib/i18n';
 // - placement « header » : les mêmes onglets, avec libellés, dans l'en-tête desktop (≥ 1024 px, rendu par Base).
 //   Une seule navigation existe à chaque largeur : l'autre est en display:none, donc absente de l'arbre d'accessibilité.
-interface Props { lang: Lang; label?: string; placement?: 'dock' | 'header' }
-const { lang, label, placement = 'dock' } = Astro.props;
+// - back : page parente d'un écran qui n'est pas une sous-page du passeport ou de Moi (tour de quartier → ville).
+interface Props { lang: Lang; label?: string; placement?: 'dock' | 'header'; back?: { path: string; name: string } }
+const { lang, label, placement = 'dock', back } = Astro.props;
 const actions = Astro.slots.has('default');
 const path = Astro.url.pathname;
 
@@ -30,7 +31,7 @@ const mid = tabs.length / 2, on = tabs.findIndex((t) => t.active);
 // Sous-pages (journal, planche, portefeuille…, paramètres) : retour à gauche dans la même barre, navigation compacte à droite.
 // Retour = vraie provenance (history.back via initContextBack) ; arrivée directe : page parente.
 const sub = path.match(new RegExp(`^/${lang}/(passport|profil)/[a-z-]+/$`));
-const parent = sub ? { path: `/${lang}/${sub[1]}/`, name: sub[1] === 'passport' ? 'Passeport' : 'Moi' } : null;
+const parent = sub ? { path: `/${lang}/${sub[1]}/`, name: sub[1] === 'passport' ? 'Passeport' : 'Moi' } : back ?? null;
 ---
 <!-- Barre flottante (dock) : elle se replie en grain de café quand on descend, se rouvre quand on remonte ou qu'on touche le grain. -->
 {placement === 'header' ? (
