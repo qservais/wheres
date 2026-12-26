@@ -136,9 +136,15 @@ const dayLabel = (d: string, month: boolean) => new Date(`${d}T12:00:00Z`).toLoc
                   );
                 })}
               </ol>
-            ) : <p class="quiet">Aucun passage pour l’instant. <a href={u('explore/')}>Trouve un café</a> et tamponne ton passeport.</p>}
+            ) : pp.history.length ? <p class="quiet">Tes souvenirs sans date sont dans ton journal.</p>
+              : <p class="quiet">Aucun passage pour l’instant. <a href={u('explore/')}>Trouve un café</a> et tamponne ton passeport.</p>}
           </section>
-          {yearStarted && <div class="rows"><ActionRow icon="calendar" title="Ton année en cafés" desc={`${year} racontée avec tes vrais chiffres`} href={u('passport/annee/')} /></div>}
+          {(news || yearStarted) && (
+            <div class="rows">
+              {news && <ActionRow icon="edit" title={t(lang, 'contrib.mine')} desc={`${news.title} ${news.body}`} href={u('profil/contributions/')} data-news />}
+              {yearStarted && <ActionRow icon="calendar" title="Ton année en cafés" desc={`${year} racontée avec tes vrais chiffres`} href={u('passport/annee/')} />}
+            </div>
+          )}
         </div>
       </div>
     )}

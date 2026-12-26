@@ -62,6 +62,7 @@ test('nouveau compte : une invitation, pas de grand vide', async ({ page, baseUR
   await as(page, process.env.YEAR_EMPTY_COOKIE!, baseURL!);
   await page.goto('/fr/profil/');
   await expect(page.locator('main').getByText('Aucun passage pour l’instant.')).toBeVisible();
+  await expect(page.getByRole('navigation', { name: 'Mon espace' }).getByRole('link')).toHaveText(['Aperçu', 'Adresses', 'Club']);
   await expect(page.locator('main .last')).toHaveCount(0);
   expect(await wide(page)).toBeLessThanOrEqual(0);
 });

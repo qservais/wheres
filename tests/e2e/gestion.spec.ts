@@ -63,6 +63,9 @@ test('de Moi à la décision : comparer, corriger, annuler, retrouver l’histor
     await page.getByRole('link', { name: 'Historique' }).click();
     await expect(page.locator('.gst-log li').first()).toContainText('Annulée');
     await shot(page, '5-historique');
+    // La décision se lit dès l'ouverture de Moi, sans passer par Club.
+    await page.goto('/fr/profil/');
+    await expect(page.locator('main [data-news]')).toHaveAttribute('href', '/fr/profil/contributions/');
     expect(errors).toEqual([]);
   } finally { await a.close(); }
 });

@@ -249,6 +249,7 @@ const yearStarted = pp.history.some((v) => v.retro !== 'unknown' && v.visitedOn.
   .h-page { font-size: clamp(1.625rem, 1.3rem + 1.2vw, 2rem); }
   .sub-h { margin: 0; font: 800 var(--fs-sm)/1.2 var(--font-ui); letter-spacing: .08em; text-transform: uppercase; }
   .block { display: grid; gap: var(--s-3); min-width: 0; }
+  @media (min-width: 64rem) { #visas { scroll-margin-top: var(--s-6); } } /* l'en-tête de bureau est plus haut que la marge commune */
   .bh { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 var(--s-3); }
   .bh a { font-size: var(--fs-sm); }
 
