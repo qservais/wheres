@@ -1,8 +1,8 @@
 // Statuts d'ouverture d'une liste : recalculés à l'arrivée, à chaque minute, au retour dans l'app et au retour sur l'écran. Aucun appel réseau.
-import { groupStatus, holidayNote, isOpen, local, opensOn, statusAt, TEMP_CLOSED, type OpenStatus, type Times } from '../lib/open-status';
+import { groupStatus, holidayNote, isOpen, local, opensOn, plus, statusAt, TEMP_CLOSED, TOMORROW_TAG, type OpenStatus, type Times } from '../lib/open-status';
 
 const DAY = 'ouvert', NOW = 'maintenant'; // OPEN_TAG et NOW_TAG de domain/cafes
-const retag = (tags: string[], h: Times | null, day: string, s: OpenStatus) => [...tags.filter((t) => t !== DAY && t !== NOW), ...(h && opensOn(h, day) ? [DAY] : []), ...(isOpen(s) ? [NOW] : [])];
+const retag = (tags: string[], h: Times | null, day: string, s: OpenStatus) => [...tags.filter((t) => t !== DAY && t !== NOW && t !== TOMORROW_TAG), ...(h && opensOn(h, day) ? [DAY] : []), ...(isOpen(s) ? [NOW] : []), ...(h && opensOn(h, plus(day, 1)) ? [TOMORROW_TAG] : [])];
 
 export function keepOpenStatus(root: HTMLElement, items: HTMLElement[], gone: AbortSignal) {
   let timer = 0;
@@ -30,6 +30,7 @@ export function keepOpenStatus(root: HTMLElement, items: HTMLElement[], gone: Ab
       if (el) { el.dataset.openStatus = s.state; const t = el.querySelector('[data-open-text]')!; if (t.textContent !== s.text) t.textContent = s.text; }
     }
     if (moved) root.dispatchEvent(new Event('wc:sync')); // le filtre en cours et les compteurs suivent
+    root.dispatchEvent(new Event('wc:tick')); // l'heure a pu avancer sans qu'aucun filtre ne bouge (Explorer : prochaine ouverture)
   };
   const tick = () => { update(); timer = window.setTimeout(tick, 60_050 - (Date.now() % 60_000)); };
   tick();

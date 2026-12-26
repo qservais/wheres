@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { groupStatus, holidayNote, opensOn, statusAt, type Times } from '../../src/lib/open-status';
+import { groupStatus, holidayNote, lateText, nextOpening, opensOn, statusAt, tomorrowSearch, type Times } from '../../src/lib/open-status';
 
 const at = (d: string, h: string) => new Date(`${d}T${h}:00+01:00`); // décembre : heure d'hiver
 const text = (t: Times, d: string, h: string) => { const s = statusAt(t, at(d, h)); return `${s.state} | ${s.text.replace(/\s/g, ' ')}`; };
@@ -74,5 +74,42 @@ describe('statut d’ouverture', () => {
     expect(groupStatus([soon(10), soon(10)]).text).toBe('Ferme dans 10 min');
     expect(groupStatus([soon(10), soon(20)])).toEqual({ state: 'soon', text: 'Bientôt fermé' });
     expect(groupStatus([statusAt({ h: [[1, '18:00', '20:00']], x: [] }, at(TUE, '15:40')), statusAt(split, at(TUE, '15:40'))]).text).toMatch(/Rouvre à 16/);
+  });
+});
+
+describe('Explorer sans café ouvert maintenant : prochaine ouverture établie (issue 146)', () => {
+  const late: Times = { h: days.map((d) => [d, '12:00', '18:00']), x: [] };
+  const say = (list: Times[], d: string, h: string) => {
+    const r = nextOpening(list.map((times, item) => ({ item, times })), at(d, h)), t = lateText(r);
+    return { cafe: r.first?.item, text: `${t.lead}${r.first ? '[café]' : ''}${t.when}`.replace(/\s/g, ' '), tomorrow: t.tomorrow.replace(/\s/g, ' ') };
+  };
+  it('pendant une pause : la réouverture la plus proche, pas la première de la liste', () => {
+    expect(say([late, split], TUE, '15:40')).toEqual({ cafe: 1, text: 'Prochaine ouverture connue : [café], rouvre à 16 h.', tomorrow: 'Voir demain, mercredi 23 décembre' });
+    expect(say([late, split], TUE, '09:00').cafe).toBe(1);
+  });
+  it('après la dernière fermeture : demain, avec sa date', () => {
+    expect(say([late, split], TUE, '19:30')).toEqual({ cafe: 1, text: 'Prochaine ouverture connue : [café], rouvre demain à 10 h.', tomorrow: 'Voir demain, mercredi 23 décembre' });
+  });
+  it('après minuit, « demain » est le jour suivant', () => {
+    expect(say([split], '2026-12-23', '00:10').tomorrow).toBe('Voir demain, jeudi 24 décembre');
+  });
+  it('veille de férié : rien de promis pour le 25, et pas de « Voir demain » sans ouverture établie', () => {
+    expect(say([split], '2026-12-24', '20:00')).toEqual({ cafe: undefined, text: 'On ne connaît pas encore la prochaine ouverture.', tomorrow: '' });
+    // Un café a annoncé son 25 : lui seul compte pour demain.
+    expect(say([split, { ...split, x: [[XMAS, '09:00', '12:30']] }], '2026-12-24', '20:00')).toEqual({ cafe: 1, text: 'Prochaine ouverture connue : [café], rouvre demain à 9 h.', tomorrow: 'Voir demain, vendredi 25 décembre' });
+  });
+  it('jour entièrement incertain : on le dit, sans heure ni « tout est fermé »', () => {
+    expect(say([split, late], XMAS, '11:00')).toEqual({ cafe: undefined, text: 'On ne connaît pas encore la prochaine ouverture. Horaires à confirmer pour 2 cafés.', tomorrow: 'Voir demain, samedi 26 décembre' });
+  });
+  it('une adresse incertaine ne passe jamais pour la plus proche', () => {
+    const sure: Times = { ...late, x: [[XMAS, '14:00', '18:00']] };
+    expect(say([split, sure], XMAS, '11:00')).toEqual({ cafe: 1, text: 'Prochaine ouverture connue : [café], rouvre à 14 h. Horaires à confirmer pour 1 autre café.', tomorrow: 'Voir demain, samedi 26 décembre' });
+  });
+  it('un café fermé pour un temps ne compte pas', () => {
+    expect(nextOpening([{ item: 0, times: null }], at(TUE, '19:30'))).toMatchObject({ first: undefined, unsure: 0, demain: 0 });
+  });
+  it('« Voir demain » garde le mot, les envies et le tri ; « maintenant » et « ouvert aujourd’hui » tombent', () => {
+    expect(tomorrowSearch('?q=carr%C3%A9&tag=matcha&tag=maintenant&tag=ouvert&nonvisites=1&tri=likes')).toBe('?q=carr%C3%A9&nonvisites=1&tri=likes&tag=matcha&tag=demain');
+    expect(tomorrowSearch('?tag=maintenant&tag=demain')).toBe('?tag=demain');
   });
 });
