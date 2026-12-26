@@ -52,6 +52,7 @@ const folds = t.lines.length > 1, Gains = folds ? 'details' : 'div', Row = folds
           <label>
             <span>Note privée</span>
             <textarea name="note" rows="2" maxlength="2000" placeholder="Ce que tu as bu, l’ambiance…">{t.visit.note}</textarea>
+            {t.visit.note && <small>Ta note pour ce passage. La vider ne l’efface pas.</small>}
           </label>
           <label>
             <span>Photo</span>
