@@ -27,7 +27,8 @@ const note = holidayNote(local(new Date()).day); // tenue à jour par scripts/op
 const sheet = `${idPrefix}-filtres`;
 const options: { id: string; value: string; label: string; icon: IconName; on: boolean }[] = [
   ...(quickOpen ? [] : [{ id: NOW_TAG, value: `tag:${NOW_TAG}`, label: 'Ouvert maintenant', icon: 'clock' as const, on: now }]),
-  ...(available.has(OPEN_TAG) ? [{ id: OPEN_TAG, value: `tag:${OPEN_TAG}`, label: 'Ouvert aujourd’hui', icon: 'clock' as const, on: tags.includes(OPEN_TAG) }] : []),
+  // Actif sans résultat (férié sans ouverture confirmée) : la pastille reste, pour le lire et l'enlever.
+  ...(available.has(OPEN_TAG) || tags.includes(OPEN_TAG) ? [{ id: OPEN_TAG, value: `tag:${OPEN_TAG}`, label: 'Ouvert aujourd’hui', icon: 'clock' as const, on: tags.includes(OPEN_TAG) }] : []),
   ...(showUnvisited ? [{ id: 'nonvisites', value: 'nonvisites', label: 'Pas encore visités', icon: 'calendar' as const, on: unvisited }] : []),
   ...FILTER_TAGS.filter((f) => available.has(f.tag)).map((f) => ({ id: f.tag, value: `tag:${f.tag}`, label: attrLabel(f.tag), icon: TAG_ICONS[f.tag], on: tags.includes(f.tag) })),
 ];

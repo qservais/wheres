@@ -33,11 +33,8 @@ export function slots(t: Times, day: string): [number, number][] | null {
   return (special.length ? special : usual).map(([, o, c]) => { const a = mins(o!), b = mins(c!); return [a, b <= a ? b + 1440 : b] as [number, number]; }).sort((a, b) => a[0] - b[0]);
 }
 
-/** Ouvre-t-il ce jour-là ? Un férié non confirmé compte avec ses horaires habituels : c'est le sens du filtre « Ouvert aujourd'hui ». */
-export function opensOn(t: Times, day: string) {
-  const special = t.x.filter(([d]) => d === day);
-  return special.length ? special.every(([, o]) => o !== '') : t.h.some(([w]) => w === weekday(day));
-}
+/** Ouvre-t-il ce jour-là, pour sûr ? Les mêmes créneaux que le statut : un férié non confirmé ou une annonce sans heures ne comptent pas dans « Ouvert aujourd'hui ». */
+export const opensOn = (t: Times, day: string) => !!slots(t, day)?.length;
 
 export function statusAt(t: Times, now: Date): OpenStatus {
   const { day, min } = local(now), today = slots(t, day);

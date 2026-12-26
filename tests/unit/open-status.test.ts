@@ -38,9 +38,22 @@ describe('statut d’ouverture', () => {
     expect(text(bar, TUE, '01:45')).toBe('soon | Ferme dans 15 min');
     expect(text(bar, TUE, '02:00')).toBe('closed | Fermé · Rouvre lundi');
   });
-  it('« Ouvert aujourd’hui » garde son sens un jour férié', () => {
-    expect(opensOn(split, XMAS)).toBe(true);
+  it('« Ouvert aujourd’hui » ne compte que les ouvertures établies', () => {
+    expect(opensOn(split, TUE)).toBe(true);
+    expect(opensOn(split, XMAS)).toBe(false); // horaire habituel seul un jour férié
+    expect(opensOn({ ...split, x: [[XMAS, null, null]] }, XMAS)).toBe(false); // annonce sans heures
+    expect(opensOn({ ...split, x: [[XMAS, '09:00', null]] }, XMAS)).toBe(false); // annonce incomplète
+    expect(opensOn({ ...split, x: [[XMAS, '09:00', '12:30']] }, XMAS)).toBe(true);
     expect(opensOn({ ...split, x: [[XMAS, '', '']] }, XMAS)).toBe(false);
+    expect(opensOn({ ...split, x: [[XMAS, '09:00', '12:30'], [XMAS, '', '']] }, XMAS)).toBe(false); // la fermeture explicite prime
+    expect(opensOn({ h: [], x: [] }, TUE)).toBe(false);
+    expect(opensOn(split, '2026-12-20')).toBe(false); // dimanche, fermé
+    expect(opensOn(split, '2026-12-26')).toBe(true); // retour à un jour ordinaire
+    // Le filtre du jour et le statut de l'instant lisent les mêmes créneaux : jamais « ouvert » d'un côté et « à confirmer » de l'autre.
+    for (const t of [split, { ...split, x: [[XMAS, null, null]] } as Times, { ...split, x: [[XMAS, '09:00', '12:30']] } as Times]) expect(opensOn(t, XMAS)).toBe(statusAt(t, at(XMAS, '11:00')).state !== 'unsure');
+    // Une plage terminée : il a ouvert ce jour, il n'est plus « Ouvert maintenant ».
+    expect(opensOn(split, TUE)).toBe(true);
+    expect(text(split, TUE, '19:30')).toBe('closed | Fermé · Rouvre demain à 10 h');
   });
   it('nuit après un férié non confirmé : on ne sait pas', () => {
     const bar: Times = { h: [[4, '18:00', '02:00'], [5, '18:00', '02:00']], x: [] };

@@ -309,4 +309,8 @@ test('statut d’ouverture : sous chaque nom dès l’arrivée, tenu à jour, et
   await page.clock.setFixedTime(new Date('2026-12-25T10:00:00Z'));
   await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
   await expect(page.locator('[data-holiday]')).toHaveText(/^Noël : /);
+  // Et le filtre du jour ne garde aucune adresse « à confirmer » (issue 138).
+  const doubt = await page.locator('[data-results] > li').evaluateAll((l) => l.filter((li) => (li as HTMLElement).dataset.tags?.split(' ').includes('ouvert') && li.querySelector<HTMLElement>('[data-open-status]')?.dataset.openStatus === 'unsure').length);
+  expect(doubt).toBe(0);
+  expect(await page.locator('[data-results] [data-open-status="unsure"]').count()).toBeGreaterThan(0);
 });
