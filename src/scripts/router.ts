@@ -201,7 +201,7 @@ function swap(next: Screen) {
   if (next.dock) {
     if (!dock) dock = document.adoptNode(next.dock);
     else for (const n of next.back) dock.querySelector('.items')!.insertBefore(document.adoptNode(n), dock.querySelector('.items > ul'));
-    dock.toggleAttribute('data-sub', next.back.length > 0);
+    dock.toggleAttribute('data-sub', next.back.length > 0 && !next.back[0].matches('.in-place')); // tour de quartier : le retour tient la case d'Explorer
     after(dock, next.foot ?? next.main);
   } else dock?.remove();
   for (const a of document.querySelectorAll<HTMLAnchorElement>(':is(.site-header, body > .dock) a[href]:not(.back-tab)')) {

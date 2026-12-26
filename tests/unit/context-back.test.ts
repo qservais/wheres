@@ -11,6 +11,8 @@ describe('backLabel', () => {
     expect(backLabel('https://wheres.coffee/fr/passport/', here, city)).toBe('Passeport');
     expect(backLabel('https://wheres.coffee/fr/belgique/liege/', here, city)).toBe('Liège');
     expect(backLabel('https://wheres.coffee/fr/belgique/liege/8grams-store/', here, city)).toBe('Café précédent');
+    expect(backLabel('https://wheres.coffee/fr/belgique/liege/quartier/centre-carre/', here, city)).toBe('Quartier');
+    expect(backLabel('https://wheres.coffee/fr/belgique/liege/quartier/centre-carre/', 'https://wheres.coffee/fr/belgique/liege/quartier/outremeuse/', city)).toBe('Quartier');
   });
   it('pas de provenance sûre : autre site, accès direct, route inconnue, la fiche elle-même', () => {
     expect(backLabel('https://www.google.com/', here, city)).toBeNull();

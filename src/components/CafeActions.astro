@@ -179,7 +179,7 @@ const visitCount = passages(state?.visits || 1);
         <p class="flash scan" role="status"><span class="msg"><strong>Tu es au comptoir ?</strong> <a href={login}>Connecte-toi</a> pour tamponner ton passeport, tu reviendras ici. Ton premier tampon confirmé sur place rapporte {firstGain} woffees et tes premiers stickers.</span></p>
       )}
     </div>
-    <!-- Retour (vraie provenance) | CTA de visite (seulement quand la rangée est hors écran) | Passeport. -->
+    <!-- Retour (vraie provenance) | CTA de visite (tant que la rangée n'est pas entièrement dégagée) | Passeport. -->
     <div class="bar">
       <ContextBack dock cityPath={back.path} cityName={back.name} />
       <div class="state">
@@ -193,7 +193,7 @@ const visitCount = passages(state?.visits || 1);
           <a class="tab tab-main go" href={login}><Icon name="nav-checkin" size={22} /><span>{goLabel}</span></a>
         )}
       </div>
-      <a class="tab pp" href="/fr/passport/" aria-label="Passeport"><Icon name="nav-passport" size={24} /></a>
+      <a class="tab pp" href="/fr/passport/" aria-label="Passeport"><Icon name="nav-passport" size={24} /><span>Passeport</span></a>
     </div>
   </TabBar>
 
@@ -273,11 +273,32 @@ const visitCount = passages(state?.visits || 1);
   const actions = main.querySelector<HTMLElement>('[data-cafe-actions]');
   actions && main.querySelector<HTMLElement>('[popover][data-open]')?.showPopover();
 
-  // Un seul CTA visible : la barre fixe ne montre le sien que si celui du bloc est entièrement hors écran
-  // (dès qu'un pixel du bloc entre, la barre s'efface : jamais l'un sous l'autre).
-  const inline = actions?.querySelector('[data-inline-cta]');
-  if (actions && inline && 'IntersectionObserver' in window) {
-    new IntersectionObserver(([e]) => { actions.dataset.inlineCta = e.isIntersecting ? 'in' : 'out'; }).observe(inline);
+  // La barre garde l'action de visite tant que la rangée de la page n'est pas entièrement dégagée, entre l'en-tête et la barre elle-même.
+  // Dégagée, la rangée suffit : la barre montre alors deux sorties nommées, retour et Passeport.
+  const inline = actions?.querySelector('[data-inline-cta]'), header = document.querySelector('.site-header'), dock = actions?.querySelector('.dock');
+  if (actions && inline && header && dock && 'IntersectionObserver' in window) {
+    let seen: IntersectionObserver | undefined;
+    /** Provenance trop longue pour sa moitié, une fois l'étirement fini : « Retour ». Le nom accessible la garde. */
+    const named = async () => {
+      const tab = dock.querySelector<HTMLElement>('.back-tab'), label = tab?.querySelector<HTMLElement>('[data-label]');
+      await Promise.allSettled(tab?.getAnimations({ subtree: true }).map((a) => a.finished) ?? []);
+      if (label && actions.dataset.inlineCta === 'in' && !dock.classList.contains('is-collapsed') && label.scrollWidth > label.clientWidth) label.textContent = 'Retour';
+    };
+    const watch = () => { // les deux marges suivent l'en-tête (top négatif : il se resserre) et la barre, message posé au-dessus compris
+      seen?.disconnect();
+      const top = Math.ceil(header.getBoundingClientRect().height + (parseFloat(getComputedStyle(header).top) || 0)), bottom = Math.ceil(dock.getBoundingClientRect().height + parseFloat(getComputedStyle(dock).bottom || '0'));
+      seen = new IntersectionObserver((all) => {
+        const free = all[all.length - 1].intersectionRatio > .99;
+        actions.dataset.inlineCta = free ? 'in' : 'out';
+        if (free) named();
+      }, { rootMargin: `-${top}px 0px -${bottom || 0}px`, threshold: [0, .5, .99, 1] });
+      seen.observe(inline);
+    };
+    dock.addEventListener('transitionend', named); // grain rouvert : c'est là que le libellé retrouve sa largeur
+    const sizes = new ResizeObserver(watch);
+    sizes.observe(header); sizes.observe(dock);
+    addEventListener('resize', watch, { signal: gone });
+    gone.addEventListener('abort', () => { sizes.disconnect(); seen?.disconnect(); });
   }
 
   /** Sticker « Tamponné ! » après une visite confirmée par le serveur : l'aplat Miel monte, il s'abat dessus, puis les deux repartent par le haut. */
@@ -565,7 +586,7 @@ const visitCount = passages(state?.visits || 1);
   .declared .status:empty { display: none; }
 
   /* Barre du bas (TabBar, variante actions) : retour | CTA de visite | Passeport, toujours là sur mobile (padding réservé par Base).
-     Tant que la rangée est à l'écran, le CTA s'efface et le retour s'élargit avec son libellé (pas deux CTA concurrents). */
+     Rangée entièrement dégagée : le CTA s'efface, retour et Passeport prennent chacun une moitié, avec leur nom. */
   .bar { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 4px; height: 100%; }
   .state { display: grid; min-width: 0; }
   .state > :global(*) { min-width: 0; }
@@ -576,10 +597,12 @@ const visitCount = passages(state?.visits || 1);
   .state .stamped { min-height: 0; border-radius: 999px; }
   .bar :global(.back-tab) { min-width: var(--tap); overflow: hidden; }
   .bar :global(.back-tab > span) { max-width: 0; text-overflow: ellipsis; white-space: nowrap; }
-  .cafe-actions[data-inline-cta='in'] .bar { grid-template-columns: minmax(0, 1fr) auto; }
+  .state .tab-main[data-submit] { white-space: normal; line-height: 1.1; text-align: left; } /* « Confirmer sur place » : deux lignes à 320 px */
+  .cafe-actions[data-inline-cta='in'] .bar { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .cafe-actions[data-inline-cta='in'] .state { display: none; }
-  .cafe-actions[data-inline-cta='in'] .bar :global(.back-tab) { grid-template-columns: auto 1fr; column-gap: 8px; justify-content: start; padding-inline: 14px 18px; }
-  .cafe-actions[data-inline-cta='in'] .bar :global(.back-tab > span) { max-width: none; opacity: 1; }
+  .cafe-actions[data-inline-cta='in'] .bar :global(.tab) { position: relative; grid-template-columns: auto minmax(0, auto); column-gap: 8px; font-size: var(--fs-md); }
+  .cafe-actions[data-inline-cta='in'] .bar :global(.tab > span) { max-width: none; opacity: 1; line-height: 1.3; }
+  .cafe-actions[data-inline-cta='in'] .pp::before { content: ''; position: absolute; inset: 8px auto 8px -3px; border-left: 1.5px solid color-mix(in oklab, var(--ink) 30%, transparent); }
   @media (min-width: 64rem) { .cafe-actions :global(.dock .tabbar) { display: none; } }
 
   /* Messages en bas de l'écran (souvenir ajouté, invité qui scanne). Le récap d'un tampon est le ticket, sous la rangée. */

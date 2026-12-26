@@ -57,7 +57,7 @@ test('reprise en un geste, double toucher, correction, retour arrière, rangemen
 for (const [depart, geste, etat] of [['', 'Autre boisson', 'pills'], ['cas=premier', 'Noter ma boisson', 'pills'], ['bu=espresso', 'Modifier', 'pills'], ['autre=1', 'Cappuccino', 'chosen']] as const) {
   test(`second toucher au même endroit après « ${geste} » : rien de plus n’est choisi`, async ({ page }) => {
     await page.goto(`${URL}?${depart}#ticket`); // le ticket en haut de l'écran, comme après chaque geste : les pastilles se superposent
-    await page.waitForTimeout(ARME);
+    await page.waitForTimeout(900); // à l'ouverture, la zone met 770 ms à se dévoiler (.45 + .32 s) : avant, le toucher tombe sur le papier
     const link = drink(page).getByRole('link', { name: geste });
     const b = (await link.boundingBox())!, x = b.x + b.width / 2, y = b.y + b.height / 2;
     await page.mouse.click(x, y);

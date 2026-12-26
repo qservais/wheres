@@ -93,7 +93,10 @@ function ready(root: Pick<ParentNode, 'querySelector'>) {
   stage(form);
 }
 /** Un champ caché n'est jamais exigé ; un champ visible marqué data-need l'est. */
-const need = (form: HTMLFormElement) => form.querySelectorAll<HTMLInputElement>('[data-need]').forEach((i) => { i.required = visible(i.closest('label') ?? i); });
+const need = (form: HTMLFormElement) => {
+  form.querySelectorAll<HTMLInputElement>('[data-need]').forEach((i) => { i.required = visible(i.closest('label') ?? i); });
+  form.querySelectorAll<HTMLInputElement>('[data-or]').forEach((i) => { if (!i.value.trim()) i.value = ''; i.required = !(form.elements.namedItem(i.dataset.or!) as HTMLInputElement).value.trim(); }); // l'un ou l'autre
+};
 
 const parts = (form: HTMLFormElement) => [...form.querySelectorAll<HTMLElement>('[data-part]')];
 /** Étape montrée : une partie des champs (« Nouveau café » en a deux, les autres sujets une seule), ou la relecture. */

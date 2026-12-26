@@ -1,8 +1,8 @@
 import { test, expect, type Page } from '@playwright/test';
 
 // Fiche café (kit V8 § 2) : rangée de 3 actions (Y aller | À visiter | J'y suis allé / J'y retourne), ligne d'état compacte.
-// Règle : un seul CTA de visite visible à la fois. La barre du bas (mobile) porte toujours retour + Passeport, et ne montre
-// le CTA de visite que quand celui de la rangée est hors écran. Desktop : pas de barre.
+// Règle : un seul CTA de visite visible à la fois. La barre du bas (mobile) porte toujours retour + Passeport, et garde
+// le CTA de visite tant que la rangée n'est pas entièrement dégagée entre l'en-tête et la barre. Desktop : pas de barre.
 const FICHE = '/fr/belgique/liege/8grams-store/';
 const MAIN = /J'y suis allé|J'y retourne|Confirmer sur place|Tamponner mon passeport/;
 
@@ -240,4 +240,38 @@ test.describe('connecté', () => {
       if (href) await expect(page.locator('[data-next]').getByRole('link')).toHaveAttribute('href', href);
     });
   });
+});
+
+for (const width of [320, 390]) test(`barre à ${width} px : l’action reste tant que la rangée est masquée, même en partie ; dégagée, deux sorties nommées`, async ({ page }) => {
+  await page.setViewportSize({ width, height: 560 }); // petit écran : la rangée arrive sous la barre, comme avec une photo haute
+  await page.goto(FICHE);
+  const root = page.locator('[data-cafe-actions]'), row = page.locator('.trio');
+  /** Pose le bas de la rangée à `gap` px au-dessus du haut de la barre (négatif : dessous). */
+  const put = async (gap: number) => {
+    await page.evaluate((g) => { const r = document.querySelector('.trio')!.getBoundingClientRect(), d = document.querySelector('.dock')!.getBoundingClientRect(); scrollBy({ top: r.bottom - d.top + g, behavior: 'instant' }); }, gap);
+    await page.waitForTimeout(250);
+  };
+  await put(-20);
+  await expect(root).toHaveAttribute('data-inline-cta', 'out');
+  await put(30);
+  await expect(root).toHaveAttribute('data-inline-cta', 'in');
+  await expect(page.locator('.dock')).toHaveClass(/is-collapsed/);
+  for (let i = 0; i < 3; i++) { await page.evaluate(() => scrollBy({ top: -7, behavior: 'instant' })); await page.waitForTimeout(120); } // remonter un peu rouvre la barre
+  await expect(page.locator('.dock')).not.toHaveClass(/is-collapsed/);
+  await page.waitForTimeout(900); // elle finit de s'étirer
+  await expect(root).toHaveAttribute('data-inline-cta', 'in');
+  await expect(page.locator('.dock [data-label]')).toHaveText('Liège'); // le passage par le grain ne change pas le libellé
+  const exits = [page.locator('.dock [data-context-back]'), page.locator('.dock .pp')];
+  const [a, b] = await Promise.all(exits.map(async (e) => (await e.boundingBox())!));
+  expect(Math.abs(a.width - b.width)).toBeLessThanOrEqual(1);
+  expect(Math.min(a.height, b.height)).toBeGreaterThanOrEqual(44);
+  for (const e of exits) await expect(e.locator('span').last()).toHaveCSS('opacity', '1');
+  await expect(exits[1]).toContainText('Passeport');
+  // Sous l'en-tête aussi : rangée juste dégagée, deux sorties ; entamée, l'action revient.
+  await page.evaluate(() => { const r = document.querySelector('.trio')!.getBoundingClientRect(), h = document.querySelector('.site-header')!.getBoundingClientRect(); scrollBy({ top: r.top - h.bottom - 5, behavior: 'instant' }); });
+  await page.waitForTimeout(400);
+  await expect(root).toHaveAttribute('data-inline-cta', 'in');
+  await page.evaluate(() => { const r = document.querySelector('.trio')!.getBoundingClientRect(), h = document.querySelector('.site-header')!.getBoundingClientRect(); scrollBy({ top: r.top - h.bottom + 15, behavior: 'instant' }); });
+  await expect(root).toHaveAttribute('data-inline-cta', 'out');
+  expect(await row.count()).toBe(1);
 });
