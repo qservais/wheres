@@ -23,7 +23,7 @@ Relevé le 25/12/2026. Ce fichier donne l'essentiel ; l'état à la minute vient
 
 ## Problèmes connus
 
-- **Vrai iPhone** : fluidité, widgets, Dynamic Island et passage réel près d'un café ne sont pas encore confirmés sur un téléphone.
+- **Vrai iPhone** : fluidité, widgets, Dynamic Island et passage réel près d'un café ne sont pas encore confirmés sur un téléphone. Parcours à dérouler et grille de ce qui est déjà prouvé : `docs/recette-parcours-mobile.md`.
 - **Liens** : un lien wheres.coffee reçu par e-mail s'ouvre dans le navigateur, pas dans l'app.
 - **Stockage** : le développement et la production partagent le même espace de photos.
 - **Guide** : quelques cafés sans horaires ou sans photo ; des fiches restent à vérifier.
