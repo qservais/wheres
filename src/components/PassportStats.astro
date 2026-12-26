@@ -1,12 +1,7 @@
 ---
-// Chiffres clés du carnet, en haut : cafés distincts, villes, stickers obtenus. `links` : où mène chaque case (Moi).
-interface Props { cafes: number; cities: number; stickers: number; links?: { cafes: string; cities: string; stickers: string } }
-const { cafes, cities, stickers, links } = Astro.props;
-const items = [
-  { n: cafes, label: cafes > 1 ? 'cafés' : 'café', href: links?.cafes },
-  { n: cities, label: cities > 1 ? 'villes' : 'ville', href: links?.cities },
-  { n: stickers, label: stickers > 1 ? 'stickers' : 'sticker', href: links?.stickers },
-];
+// Trois chiffres clés côte à côte (passeport, Moi). `href` : la case entière y mène.
+interface Props { items: { n: number; one: string; href?: string }[] }
+const items = Astro.props.items.map((i) => ({ ...i, label: i.n > 1 ? `${i.one}s` : i.one }));
 ---
 <dl class="stats">
   {items.map((i) => (
@@ -26,7 +21,7 @@ const items = [
   a:focus-visible::after { outline: 3px solid var(--focus); outline-offset: -3px; }
   .stats div:has(a:active) { background: color-mix(in oklab, var(--ink) 8%, var(--paper-hi)); }
   @media (hover: hover) { .stats div:has(a:hover) { background: color-mix(in oklab, var(--ink) 8%, var(--paper-hi)); } }
-  dt { font-size: 0.6875rem; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--cobalt); }
+  dt { font-size: min(0.6875rem, 3.6vw); font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--cobalt); }
   @media (max-width: 359px) {
     .stats div { padding: var(--s-3) var(--s-2); }
     dd { font-size: 1.875rem; }

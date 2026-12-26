@@ -103,7 +103,7 @@ const yearStarted = pp.history.some((v) => v.retro !== 'unknown' && v.visitedOn.
           <ActionRow icon="explore" title="Explorer les cafés" desc="Trouve ta première adresse" href={u('explore/')} />
         )}
 
-        <PassportStats cafes={cafeCount} cities={cityCount} stickers={ownedCount} />
+        <PassportStats items={[{ n: cafeCount, one: 'café' }, { n: cityCount, one: 'ville' }, { n: ownedCount, one: 'sticker' }]} />
         {asks > 0 && <ActionRow icon="heart" title="Mes amis" desc={plural(asks, 'demande en attente', 'demandes en attente')} href={u('profil/amis/')} data-friends-link />}
         {yearStarted && <ActionRow icon="calendar" title="Ton année en cafés" desc={`${year} racontée avec tes vrais chiffres`} href={u('passport/annee/')} data-year-link />}
 

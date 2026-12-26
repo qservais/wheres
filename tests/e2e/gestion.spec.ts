@@ -22,7 +22,7 @@ test('un invité passe par la connexion, un membre ne voit rien', async ({ brows
   const ctx = await as(browser, baseURL!, member!);
   for (const p of ['/fr/profil/gestion/', LIST, `${LIST}abc/`, '/fr/profil/gestion/historique/', '/api/gestion/photo/abc/']) expect((await ctx.request.get(p, { maxRedirects: 0 })).status(), p).toBe(404);
   const page = await ctx.newPage();
-  await page.goto('/fr/profil/');
+  await page.goto('/fr/profil/?onglet=club');
   await expect(page.getByRole('link', { name: /Mes contributions/ })).toBeVisible();
   await expect(page.locator('a[href*="gestion"]')).toHaveCount(0);
   await ctx.close();
@@ -38,6 +38,7 @@ test('de Moi à la décision : comparer, corriger, annuler, retrouver l’histor
   const id = await suggest(a.request, baseURL!, cafe, { type: 'hours', jour: '1', j1: 'open', 'j1-o1': '06:15', 'j1-c1': '16:00' });
   try {
     await page.goto('/fr/profil/');
+    await page.getByRole('link', { name: /^Club/ }).click();
     await page.locator('a[href="/fr/profil/gestion/"]').click();
     await expect(page).toHaveURL(new RegExp(LIST));
     await shot(page, '1-liste');

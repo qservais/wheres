@@ -108,9 +108,7 @@ test('Moi : rouage 44 × 44 vers Paramètres, pas de seconde planche ni de gros 
   const box = (await gear.boundingBox())!;
   expect(box.width).toBeGreaterThanOrEqual(44);
   expect(box.height).toBeGreaterThanOrEqual(44);
-  await expect(page.getByRole('heading', { name: 'Mes adresses' })).toBeVisible();
-  await expect(page.getByRole('heading', { name: 'Mon club' })).toBeVisible();
-  await expect(page.locator('[role=tablist]')).toHaveCount(0);
+  await expect(page.locator('.pp-card')).toHaveCount(0);
   await gear.click();
   await expect(page).toHaveURL(/\/fr\/profil\/parametres\/$/);
   for (const s of ['Identité', 'Préférences', 'Confidentialité', 'Données & compte']) await expect(page.getByText(s, { exact: true }).first()).toBeVisible();
