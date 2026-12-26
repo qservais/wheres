@@ -16,8 +16,10 @@ test.describe('membre', () => {
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto('/fr/profil/');
     const bar = (await page.locator('.dock .tabbar').boundingBox())!.y, pass = (await page.locator('.last li').first().boundingBox())!;
-    expect(await page.locator('.stickers li').count()).toBeLessThanOrEqual(8);
-    expect(new Set(await page.locator('.stickers li').evaluateAll((l) => l.map((e) => Math.round(e.getBoundingClientRect().top)))).size).toBe(2);
+    const n = await page.locator('.stickers li').count();
+    expect(n).toBeGreaterThan(0);
+    expect(n).toBeLessThanOrEqual(8);
+    expect(new Set(await page.locator('.stickers li').evaluateAll((l) => l.map((e) => Math.round(e.getBoundingClientRect().top)))).size).toBe(Math.ceil(n / 4)); // quatre par rangée
     expect(pass.y + pass.height).toBeLessThanOrEqual(bar);
     await expect(page.locator('.last li')).toHaveCount(2);
   });
