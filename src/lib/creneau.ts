@@ -22,13 +22,15 @@ export function covers(t: Times | null, day: string, start: number, dur: number)
   if (hit) return { ok: 'yes', from: hit[0], to: hit[1] };
   // La veille ne compte que si son service habituel court encore à l'heure demandée (bar ouvert jusqu'à 2 h).
   const eveMatters = !around[0] && t.h.some(([w, o, c]) => w === weekday(eve) && mins(c) <= mins(o) && start < mins(c));
-  return !around[1] || !around[2] || eveMatters ? { ok: 'unsure' } : { ok: 'no' };
+  // Le lendemain ne compte que si une plage établie tient depuis le début jusqu'à minuit : sinon il ferme avant, quoi qu'il annonce ensuite.
+  const nextMatters = !around[2] && merged.some(([a, b]) => a <= start && b >= 1440);
+  return !around[1] || nextMatters || eveMatters ? { ok: 'unsure' } : { ok: 'no' };
 }
 
 /** « de 14 h à 15 h », « de 23 h 30 à 0 h 30 » : l'intervalle complet, toujours. */
 export const interval = (start: number, dur: number) => `de ${heure(start)} à ${heure(start + dur)}`;
 /** La raison concrète d'une suggestion. Aucune promesse de table libre ni de stock. */
-export const reason = (c: { from: number; to: number }) => `Ouvert de ${heure(c.from)} à ${heure(c.to)} · Pour toute ta pause`;
+export const reason = (c: { from: number; to: number }) => `Ouvert de ${heure(c.from + 1440)} à ${heure(c.to)} · Pour toute ta pause`; // + 1440 : une plage commencée la veille garde son heure
 
 export interface Candidate { service: Service; times: Times | null }
 export interface Ask { day: string; start: number; dur: number; /** Pour s’asseoir, à emporter, ou peu importe. */ mode?: 'assis' | 'emporter' | '' }

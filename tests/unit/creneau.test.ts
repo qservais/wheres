@@ -33,7 +33,9 @@ describe('couvrir tout le créneau', () => {
     expect(say(bar, '2026-12-29', 30, 60)).toBe('no'); // il ferme à 1 h
     expect(say(every(['18:00', '23:45']), '2026-12-29', 23 * 60 + 30, 60)).toBe('no');
     // Le créneau déborde sur un férié non confirmé, ou suit la nuit d'un férié : on ne sait pas.
-    expect(say(every(['18:00', '23:59'], ['00:00', '02:00']), JEU, 23 * 60 + 30, 60)).toBe('unsure');
+    expect(say(every(['18:00', '00:00']), JEU, 23 * 60 + 30, 60)).toBe('unsure'); // ouvert jusqu'à minuit, la suite dépend du férié
+    expect(say(every(['07:00', '15:00']), JEU, 23 * 60 + 30, 60)).toBe('no'); // fermé bien avant minuit : le férié du lendemain n'y change rien
+    expect(say(every(['18:00', '00:00'], ['00:00', '02:00']), '2026-12-29', 23 * 60 + 30, 60)).toBe('yes 1080-1560'); // la plage continue d'un jour à l'autre
     expect(say(bar, '2027-01-02', 30, 30)).toBe('unsure');
     expect(say(bar, '2027-01-02', 19 * 60, 60)).toBe('yes 1080-1500'); // le soir même, la veille ne compte plus
   });
@@ -66,6 +68,7 @@ describe('textes et paramètres', () => {
     expect(plain(interval(14 * 60, 60))).toBe('de 14 h à 15 h');
     expect(plain(interval(23 * 60 + 30, 60))).toBe('de 23 h 30 à 0 h 30');
     expect(plain(reason({ from: 600, to: 1020 }))).toBe('Ouvert de 10 h à 17 h · Pour toute ta pause');
+    expect(plain(reason({ from: -360, to: 60 }))).toBe('Ouvert de 18 h à 1 h · Pour toute ta pause'); // service commencé la veille
   });
   it('un créneau incomplet ou inventé ne donne rien', () => {
     const read = (q: string) => readAsk(new URLSearchParams(q), [JEU]);
