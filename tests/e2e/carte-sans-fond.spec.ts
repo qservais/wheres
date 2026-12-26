@@ -37,10 +37,12 @@ test('fond absent pour de bon : cafés posés, rue et numéro, « Y aller », pu
   await expect(card.locator('[data-card]')).toHaveAttribute('aria-current', 'true');
 
   // Le réseau revient : le fond se recharge seul, sans seconde carte ni recadrage, et le quartier reprend sa place.
+  await page.waitForFunction(() => !(window as unknown as { __carte: import('maplibre-gl').Map }).__carte.isMoving());
   const before = await page.evaluate(() => { const m = (window as unknown as { __carte: import('maplibre-gl').Map }).__carte; return [m.getCenter().lng, m.getCenter().lat, m.getZoom()]; });
   // « Réessayer » tant que le fond manque : rien ne casse, rien ne se duplique.
+  const again = page.waitForRequest(/openfreemap\.org\/planet/);
   await page.locator('[data-hint]').getByRole('button', { name: 'Réessayer' }).click();
-  await page.waitForTimeout(500);
+  await again;
   await expect(root).toHaveAttribute('data-fond', 'absent');
   await expect(page.locator('[data-hint] button')).toHaveCount(1);
   expect((await page.locator('[data-hint] button').boundingBox())!.height).toBeGreaterThanOrEqual(44); // cible au doigt
@@ -62,10 +64,18 @@ test('une tuile qui échoue une fois ne bascule rien', async ({ page }) => {
   await page.route(/tiles\.openfreemap\.org\/.+\.pbf/, (r) => (/fonts/.test(r.request().url()) || failed++ ? r.continue() : r.abort()));
   await page.goto('/fr/carte/');
   await ready(page);
+  await expect.poll(() => failed, { timeout: 20_000 }).toBeGreaterThan(0); // la première tuile est ratée, les suivantes servies
   await page.waitForLoadState('networkidle');
-  expect(failed).toBeGreaterThan(0);
   await expect(page.locator('[data-carte]')).not.toHaveAttribute('data-fond', 'absent');
   await expect(shownCards(page).first().locator('.qt')).toBeVisible();
+});
+
+test('tuiles en échec à répétition, description servie : le fond est déclaré absent', async ({ page }) => {
+  await page.route(/tiles\.openfreemap\.org\/.+\.pbf/, (r) => (/fonts/.test(r.request().url()) ? r.continue() : r.abort()));
+  await page.goto('/fr/carte/');
+  await ready(page);
+  await expect(page.locator('[data-carte]')).toHaveAttribute('data-fond', 'absent', { timeout: 20_000 });
+  await expect(page.locator('[data-hint] button')).toHaveCount(1);
 });
 
 test('moteur en échec : rue et numéro, critères gardés après « Réessayer »', async ({ page }) => {

@@ -154,7 +154,8 @@ const canonical = new URL(`/${lang}/carte/`, Astro.site).href;
   .nm a { color: inherit; text-decoration: none; }
   .nm a::after { content: ' →'; }
   .qt, .ad { margin: 2px 0 0; font-size: var(--fs-sm); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .ad, .carte:is([data-ready='error'], [data-fond='absent']) .qt:has(+ .ad) { display: none; }
+  .ad { display: none; }
+  .carte:is([data-ready='error'], [data-fond='absent']) .qt:has(+ .ad) { display: none; }
   .carte:is([data-ready='error'], [data-fond='absent']) .ad { display: block; }
   /* Pastille et bouton tiennent chacun sur une ligne ; sur une carte trop étroite pour les deux (320 px, connecté), ils s'empilent. */
   .row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--s-1) var(--s-2); }
@@ -362,7 +363,8 @@ const canonical = new URL(`/${lang}/carte/`, Astro.site).href;
       map.on('moveend', () => { save(); outOfView(); });
       map.on('error', (e) => { console.warn('carte', e.error?.message); if ('sourceId' in e && e.sourceId === 'omt') tilesFailed(!('tile' in e)); });
       map.on('sourcedata', (e) => { if (e.tile && e.sourceId === 'omt') tilesOk(); });
-      map.once('load', () => {
+      // Dès que le style est lu, sans attendre les tuiles (`load`) : si elles ne viennent jamais, les cafés sont quand même posés.
+      map.once('style.load', () => {
         const m = map!;
         m.addSource('cafes', { type: 'geojson', data: features(), cluster: true, clusterRadius: 44, clusterMaxZoom: 15 });
         m.addSource('sel', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
@@ -425,10 +427,15 @@ const canonical = new URL(`/${lang}/carte/`, Astro.site).href;
   // Fond de carte en panne ou hors ligne : les cafés restent posés sur le papier, on le dit, et la rue remplace le quartier sur les fiches (data-fond).
   // Une tuile ratée ne suffit pas : il faut trois échecs de suite, la description des tuiles introuvable (`whole`) ou plus de réseau.
   let misses = 0;
-  const reloadFond = () => { misses = 0; if (map) { map.setStyle(map.getStyle(), { diff: false }); map.triggerRepaint(); } };
+  // getStyle() est vide tant que le style précédent n'est pas chargé (deux relances de suite) : le reposer effacerait la carte.
+  const reloadFond = () => { const s = map?.getStyle(); if (!map || !s) return; misses = 0; map.setStyle(s, { diff: false }); map.triggerRepaint(); };
   function tilesFailed(whole: boolean) {
-    if ((!whole && ++misses < 3 && navigator.onLine) || root.dataset.fond) return;
+    if (!whole && ++misses < 3 && navigator.onLine) return;
     root.dataset.fond = 'absent';
+    showFond();
+  }
+  function showFond() {
+    if (hint.querySelector('button')) return;
     hint.textContent = 'Le fond de carte ne répond pas. Les cafés, eux, sont bien là.';
     const retry = document.createElement('button');
     retry.type = 'button'; retry.textContent = 'Réessayer';
@@ -487,6 +494,7 @@ const canonical = new URL(`/${lang}/carte/`, Astro.site).href;
       hint.textContent = locateMessage((e as GeolocationPositionError)?.code);
     } finally {
       nearBtn.removeAttribute('aria-busy');
+      if (root.dataset.fond && !hint.textContent) showFond(); // le message effacé plus haut portait « Réessayer »
     }
   });
   });
