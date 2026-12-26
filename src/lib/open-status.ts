@@ -1,4 +1,5 @@
 // Ouvert, bientôt fermé, fermé ou à confirmer : la même règle au rendu et sur le téléphone, à l'heure de Bruxelles.
+import { slot } from './hours';
 import { feries } from './jours-feries';
 
 /** h : [jour (0 = lundi), ouvre, ferme]. x : jours particuliers validés [date, ouvre, ferme] ; '' = fermé ce jour, null = horaires non précisés. */
@@ -57,6 +58,19 @@ export function statusAt(t: Times, now: Date): OpenStatus {
     if (s.length) return { state: 'closed', text: n === 1 ? `Fermé · Rouvre demain à ${heure(s[0][0])}` : `Fermé · Rouvre ${JOURS[weekday(d)]}`, next: n * 1440 + s[0][0] - min };
   }
   return { state: 'closed', text: 'Fermé' };
+}
+/** Fiche café : ce que ce jour a d'inhabituel, à lire avant de partir. `detail` : la date, puis les créneaux annoncés ou la reprise quand elle est connue. */
+export interface TodayNotice { day: string; kind: 'closed' | 'unsure' | 'special'; text: string; detail: string }
+/** Null un jour comme les autres : ni annonce du café pour ce jour, ni férié resté sans confirmation. Une reprise inconnue n'est pas devinée. */
+export function todayNotice(t: Times, now: Date): TodayNotice | null {
+  const { day } = local(now), s = slots(t, day);
+  if (!t.x.some(([d]) => d === day) && !(s === null && t.h.length)) return null;
+  const date = new Date(`${day}T12:00:00Z`).toLocaleDateString('fr-BE', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' });
+  const say = (kind: TodayNotice['kind'], text: string, more = ''): TodayNotice => ({ day, kind, text, detail: [date, more].filter(Boolean).join(' · ') });
+  if (!s) return say('unsure', 'Horaires à confirmer aujourd’hui');
+  if (s.length) return say('special', 'Horaires particuliers aujourd’hui', s.map(([a, b]) => slot({ opens: hhmm(a), closes: hhmm(b) })).join(', '));
+  const st = statusAt(t, now); // « Fermé · Rouvre demain à 9 h » : la suite seulement si le calcul la connaît
+  return say('closed', 'Fermé aujourd’hui', st.state === 'closed' ? st.text.split(' · ')[1] : '');
 }
 export const isOpen = (s: OpenStatus) => s.state === 'open' || s.state === 'soon';
 export const TEMP_CLOSED: OpenStatus = { state: 'closed', text: 'Temporairement fermé' };
