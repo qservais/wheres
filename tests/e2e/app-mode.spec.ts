@@ -750,3 +750,20 @@ test('Paramètres : « Comme d’hab ? » se coupe dans l’app et Explorer suit
   await expect(page.locator('[data-results]')).toBeVisible();
   await expect(page.locator('[data-dhab]')).toHaveCount(0);
 });
+
+// Issue 194 : « À deux pas » se calcule dans la page, avec la position que « Autour de moi » lit déjà. Dans l'app, la ligne tient à l'écran et aucune notification n'est demandée.
+test('Explorer : « À deux pas » signale le bon voisin dans l’app, sans rien déborder', async ({ page, context, baseURL }) => {
+  const cookie = process.env.BONS_COOKIE, domain = new URL(baseURL!).hostname;
+  test.skip(!cookie, 'compte local absent');
+  await context.addCookies([{ name: '__Secure-better-auth.session_token', value: cookie!, domain, path: '/', secure: true, httpOnly: true, sameSite: 'Lax' }, { name: 'wc_maintenant', value: '2026-12-22T10:00:00.000Z', domain, path: '/' }]);
+  await page.clock.setFixedTime(new Date('2026-12-22T10:00:00Z'));
+  await context.grantPermissions(['geolocation']);
+  await page.goto('/fr/explore/');
+  const line = page.locator('[data-pres]'), bon = (JSON.parse((await line.getAttribute('data-pres'))!) as { lat: number; lon: number; bon: boolean }[]).find((p) => p.bon)!;
+  await context.setGeolocation({ latitude: bon.lat, longitude: bon.lon + 0.001 });
+  await page.locator('[data-near]').click();
+  await expect(line).toContainText('Tu as un bon à y utiliser.');
+  await expect(line.getByRole('link', { name: 'Voir mes bons' })).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
+  await page.screenshot({ path: 'test-results/pres-app.png' });
+});
