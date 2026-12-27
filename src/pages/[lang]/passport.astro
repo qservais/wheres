@@ -11,6 +11,7 @@ import Progress from '../../components/Progress.astro';
 import StickerPick from '../../components/StickerPick.astro';
 import BadgeStamp from '../../components/BadgeStamp.astro';
 import PassportNav from '../../components/PassportNav.astro';
+import WoffeePill from '../../components/WoffeePill.astro';
 import Icon from '../../components/Icon.astro';
 import { requireUser } from '../../auth/guards';
 import { getDb } from '../../db/client';
@@ -81,6 +82,7 @@ const yearStarted = pp.history.some((v) => v.retro !== 'unknown' && v.visitedOn.
     <header class="pp-head">
       <PassportNav lang={lang} current="apercu" />
       <h1 class="h h-page">Mon passeport</h1>
+      <WoffeePill lang={lang} />
     </header>
 
     <div class="cols">
@@ -221,7 +223,7 @@ const yearStarted = pp.history.some((v) => v.retro !== 'unknown' && v.visitedOn.
 
         <nav class="rows" aria-label="Mon passeport">
           <ActionRow icon="coffee" title="Mes cafés" desc={cafeCount ? plural(cafeCount, 'café dans mon passeport', 'cafés dans mon passeport') : 'Aucun café pour l’instant'} href={u('passport/journal/?vue=cafes')} />
-          <ActionRow icon="history" title="Mon journal" desc="Tous mes passages, notes et photos" href={u('passport/journal/')} />
+          <ActionRow icon="history" title="Mon journal" desc="Tous mes passages, notes et photos" href={u('passport/journal/')} data-web-only />
           <ActionRow icon="bean" title="Mon portefeuille" desc="Woffees, bons et relevé" href={u('passport/portefeuille/')} />
           <ActionRow icon="passport" title="Mon document" desc="Couverture et feuillet d’identité" href={u('passport/document/')} />
           {cafeCount < 5 && <ActionRow icon="plus" title="Ajouter des visites passées" desc="Les cafés que tu as déjà faits" href={u('passport/remplir/')} />}

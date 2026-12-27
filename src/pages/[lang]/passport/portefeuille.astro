@@ -95,7 +95,7 @@ const error = Astro.url.searchParams.get('erreur'); // refus de /api/shop/used, 
       )}
     </section>
     <nav class="rows" aria-label="Mon club">
-      <ActionRow icon="shopping-bag" title="Boutique" desc="Échanger mes woffees" href={u('boutique/')} />
+      <ActionRow icon="shopping-bag" title="Boutique" desc="Échanger mes woffees" href={u('boutique/')} data-web-only />
       <ActionRow icon="trophy" title="Classement" href={u('classement/')} />
       <ActionRow icon="grid" title="Ma planche" desc="Stickers obtenus et à gagner" href={u('passport/planche/')} />
     </nav>

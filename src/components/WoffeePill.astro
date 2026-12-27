@@ -1,0 +1,19 @@
+---
+// Solde de woffees en pastille Miel, dans l'app seulement : le bandeau du site, qui le portait sur chaque écran, n'y est pas (app.css).
+// Même cible que lui, la Boutique. Le solde est déjà lu une fois par requête (headerData, middleware) ; un écran relu après une action le rafraîchit.
+import Icon from './Icon.astro';
+import { headerData } from '../lib/once';
+interface Props { lang: string }
+const [woffees] = await headerData(Astro.locals);
+---
+<a class="wpill" data-app-only href={`/${Astro.props.lang}/boutique/`} aria-label={`${woffees} woffees, ouvrir la boutique`}><Icon name="bean" size={16} />{woffees}</a>
+
+<style>
+  .wpill {
+    display: inline-flex; align-items: center; gap: 6px; min-height: var(--tap); padding: 0 var(--s-4); border-radius: var(--radius-control);
+    background: var(--miel); color: var(--ink); text-decoration: none; font: 700 var(--fs-sm)/1 var(--font-ui); font-variant-numeric: tabular-nums;
+    transition: scale .15s var(--ease-out);
+  }
+  .wpill:active { scale: .96; }
+  .wpill:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+</style>

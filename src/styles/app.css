@@ -52,10 +52,27 @@ html[data-app]:has(.tour-live[data-on]) body:has(> .app-footer) { padding-bottom
 /* ── Android ── Cible tactile de 48 dp (Material), 44 pt sur iOS : tout ce qui se cale sur --tap suit. */
 html[data-app='android'] { --tap: 48px; }
 
-/* En-tête : le papier monte sous l'encoche et la barre d'état, le contenu reste dessous. Il ne garde que le logo, le scanner
-   et le solde : Classement et Boutique sont dans Moi et dans le portefeuille. */
+/* ── En-tête ── Le bandeau du site (logo, raccourcis, solde) est un réflexe de site : l'app n'en a pas (issue 219). Il n'en reste que
+   le papier sous l'encoche et la barre d'état, collant : le contenu défile dessous sans passer sous l'heure, et le trait de chargement
+   s'y accroche. Chaque écran s'ouvre sur son titre. Le solde et À visiter sont dans Moi, le solde aussi au passeport (WoffeePill),
+   le retour dans la barre du bas. Sous 64rem seulement : au-delà il n'y a plus de barre du bas, la navigation vit dans l'en-tête. */
 html[data-app] .site-header { padding-top: env(safe-area-inset-top); }
 html[data-app] .site-header .top-nav { display: none; }
+@media (max-width: 63.99rem) {
+  html[data-app] { scroll-padding-top: env(safe-area-inset-top); }
+  html[data-app] .site-header { top: 0; border-bottom: 0; }
+  html[data-app] .site-header > .hdr { display: none; }
+  /* Le titre ouvre l'écran : au passeport, il passe devant les vues (PassportNav), et l'aperçu pose le solde à sa droite. */
+  html[data-app] .pnav + h1 { order: -1; }
+  html[data-app] .pp-head { grid-template-columns: minmax(0, 1fr) auto; align-items: center; }
+  html[data-app] .pp-head h1 { order: -2; }
+  html[data-app] .pp-head .wpill { order: -1; }
+  html[data-app] .pp-head .pnav { grid-column: 1 / -1; }
+  /* Sous-pages : le retour est dans la barre du bas, le lien « ← Moi » de la page le doublait. */
+  html[data-app] body:has(> .dock .back-tab) main a.back { display: none; }
+}
+/* Une liste dont la première ligne reste au web garde son filet du haut. */
+html[data-app] .rows > .action-row[data-web-only]:first-child + .action-row { border-top: var(--hairline); }
 html[data-app] .skip:focus { top: calc(var(--s-4) + env(safe-area-inset-top)); }
 
 /* Texte agrandi (réglage de l'iPhone, Base.astro) : comme une barre d'onglets iOS, le dock garde sa taille. */
@@ -68,7 +85,7 @@ html[data-app] .app-footer { display: none; }
 /* Base rend la réserve du bas au pied de page quand il existe : masqué, on la redonne au contenu pour qu'il passe au-dessus de la barre. */
 html[data-app] body:has(> .app-footer) { padding-bottom: calc(var(--tabbar-h) + 24px + env(safe-area-inset-bottom)); }
 
-/* Retour au doigt (router.ts) : l'écran glisse sur le précédent, sous l'en-tête et la barre. */
+/* Retour au doigt (router.ts) : l'écran glisse sur le précédent, sous le papier de l'encoche et la barre. */
 html[data-pulling], html[data-pulling] body { overflow-x: clip; }
 html[data-pulling] body > main { position: relative; z-index: 1; min-height: 100vh; background: var(--paper); box-shadow: -1.5px 0 0 var(--cobalt); }
 .wc-under { position: fixed; inset: 0; z-index: 0; overflow: hidden; background: var(--paper); }
