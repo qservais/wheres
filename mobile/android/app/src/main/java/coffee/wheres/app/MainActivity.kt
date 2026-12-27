@@ -4,7 +4,7 @@ import android.content.Intent
 import android.content.pm.ApplicationInfo
 import android.os.Bundle
 import android.view.ViewGroup
-import androidx.activity.EdgeToEdge
+import androidx.activity.enableEdgeToEdge
 import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.platform.ViewCompositionStrategy
 import coffee.wheres.app.ui.NativeRoot
@@ -20,7 +20,7 @@ class MainActivity : BridgeActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        EdgeToEdge.enable(this)
+        enableEdgeToEdge()
         if (bridge == null || !nativeExplorer()) return
         val router = AppRouter(this, savedInstanceState?.getBundle(STATE)).also { this.router = it }
         addContentView(
