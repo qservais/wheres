@@ -31,6 +31,9 @@ for (const url of TABS) test(`classement ${url} : participants seulement, lien v
   const res = await page.goto(url);
   expect(res!.headers()['cache-control']).toBe('private, no-store'); // jamais en cache partagé : un retrait se voit aussitôt
   await expect(page.getByText('Seuls les cafés confirmés sur place comptent.')).toBeVisible();
+  // Départage, période et visibilité : repliés sous « Règles du classement », une seule ligne reste en vue.
+  await expect(page.getByText('Le classement affiche les pseudos', { exact: false })).toBeHidden();
+  await page.getByText('Règles du classement').click();
   await expect(page.getByText('Le classement affiche les pseudos des membres qui y participent.', { exact: false })).toBeVisible();
 
   const main = page.locator('main');
@@ -56,6 +59,7 @@ test('onglet « Ce mois-ci » : à côté de « Global », limité aux visites c
   await expect(page).toHaveURL(/\/fr\/classement\/\?periode=mois$/);
   await expect(tabs.getByRole('link', { name: 'Ce mois-ci' })).toHaveAttribute('aria-current', 'page');
   await expect(tabs.getByRole('link', { name: 'Global' })).not.toHaveAttribute('aria-current');
+  await page.getByText('Règles du classement').click();
   await expect(page.getByText(/woffees gagnés depuis le 1er /)).toBeVisible();
   await expect(page.locator('main').getByText('e2e-rank-priv-in', { exact: true })).toBeVisible();
   await expect(page.locator('main').getByText('e2e-rank-old-in')).toHaveCount(0); // visite d'un autre mois : hors du mois, sans faux chiffre
