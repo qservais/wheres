@@ -41,7 +41,14 @@ const webview = (nodes) => nodes.some((n) => n.cls === 'android.webkit.WebView')
 const rows = (nodes) => nodes.filter((n) => n.id === 'wc-row');
 async function until(why, test, seconds = 60) {
   let nodes;
-  for (let i = 0; i < seconds; i++) { nodes = await ui(); if (test(nodes)) return nodes; await sleep(1000); }
+  for (let i = 0; i < seconds; i++) {
+    nodes = await ui();
+    // « Pixel Launcher ne répond pas » : l'émulateur sans carte graphique traîne au démarrage. On attend, comme le ferait la personne.
+    const wait = nodes.find((n) => n.id === 'android:id/aerr_wait');
+    if (wait) { log('fenêtre « ne répond pas » du système : Attendre'); tap(wait); await sleep(2000); continue; }
+    if (test(nodes)) return nodes;
+    await sleep(1000);
+  }
   shot('echec');
   console.log(nodes.filter((n) => n.text || n.desc || n.id).map((n) => `${n.cls.split('.').pop()} #${n.id} « ${n.text || n.desc} »`).join('\n'));
   throw new Error(`attendu en vain : ${why}`);
@@ -129,6 +136,7 @@ const link = `https://wheres.coffee/fr/${linked.countrySlug}/${linked.citySlug}/
 log(`${list.length} cafés dans le contrat ; fiche de test : ${link}`);
 
 // 1. Lancement à froid : Explorer natif, sans webview à l'écran.
+await sleep(20000); // l'émulateur finit de démarrer (lanceur, réseau)
 adb('logcat', '-c');
 log(launch().trim().split('\n').filter((l) => /Status|LaunchState|TotalTime|WaitTime/.test(l)).join(' | '));
 // Le réseau de l'émulateur n'est pas toujours prêt au lancement : l'app dit alors que la liste manque, et réessaie seule.

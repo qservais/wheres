@@ -109,7 +109,7 @@ jobs:
           script: |
             adb install mobile/android/app/build/outputs/apk/release/app-release.apk
             adb shell ping -c 2 wheres.coffee || true
-            node mobile/scripts/fumee-android.mjs mobile/android/app/build/outputs/apk/debug/app-debug.apk > fumee-android.txt 2>&1; R=$?; cat fumee-android.txt; adb exec-out screencap -p > fumee-android-fin.png; adb logcat -d -s WCPerf:I ActivityTaskManager:I | grep -E "WCPerf|coffee.wheres.app" | tail -60 >> fumee-android.txt; [ $R -eq 0 ] || { adb logcat -d | grep -iE "capacitor|chromium|net::|AndroidRuntime|coffee.wheres" | tail -80; exit 1; }
+            node mobile/scripts/fumee-android.mjs mobile/android/app/build/outputs/apk/debug/app-debug.apk > fumee-android.txt 2>&1; R=$?; cat fumee-android.txt; adb exec-out screencap -p > fumee-android-fin.png; adb logcat -d -s WCPerf:I WCNet:W ActivityTaskManager:I | grep -E "WCPerf|WCNet|coffee.wheres.app" | tail -80 >> fumee-android.txt; [ $R -eq 0 ] || { adb logcat -d | grep -iE "capacitor|chromium|net::|AndroidRuntime|coffee.wheres" | tail -80; exit 1; }
       - uses: actions/upload-artifact@v7
         if: always() && env.FUMEE == 'true'
         with:
