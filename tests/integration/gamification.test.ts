@@ -158,7 +158,7 @@ describe('série de semaines', () => {
     expect(declared).toMatchObject({ confirmed: false, ticket: { week: [] } });
     expect(declared.ticket.lines).not.toContainEqual(prime);
     const first = await post('k1', today, 1);
-    expect(first).toMatchObject({ confirmed: true, ticket: { week: ['Série de 4 semaines\u00a0: semaine validée.'] } });
+    expect(first).toMatchObject({ confirmed: true, ticket: { week: expect.arrayContaining(['Série de 4 semaines\u00a0: semaine validée.']) } }); // la quête tirée cette semaine peut se réussir avec la même visite
     expect(first.ticket.lines).toContainEqual(prime);
     // Sur place avec des dates anciennes : de simples visites notées, sans effet sur la série.
     for (const i of [4, 5, 6, 7]) expect((await post('k4', addDays(today, -7 * i), 4)).ticket.lines).not.toContainEqual(prime);
