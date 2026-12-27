@@ -18,12 +18,15 @@ import { focus, photosFor, photoSrcset, photoUrl } from '../../domain/cafes';
 import { DRINKS, listFavorites } from '../../domain/collection';
 import { decisionMessage, myContributions } from '../../domain/contributions';
 import { pendingRequests } from '../../domain/friends';
+import { monthLabel } from '../../domain/manies';
 import { loadPassport, plural } from '../../domain/passport';
+import { clock, maniesOff } from '../../lib/comme-dhab';
 import { ownedSticker } from '../../lib/stickers';
 import { ECLAIREURS } from '../../lib/features';
 import { waitingCount } from '../../domain/gestion';
 import { GESTION } from '../../lib/gestion';
 import { isPublishedLang, t } from '../../lib/i18n';
+import { local } from '../../lib/open-status';
 import '../../styles/account.css';
 
 const { lang } = Astro.params;
@@ -54,6 +57,10 @@ const photos = onglet === 'apercu' && recent.length ? await photosFor(db, [...ne
 const latest = [...(pp?.mine ?? []).map((b) => ({ at: +new Date(b.awardedAt), badge: b, shop: null })), ...(pp?.shopMine ?? []).map((b) => ({ at: +new Date(b.createdAt), badge: null, shop: b }))]
   .sort((a, b) => b.at - a.at).slice(0, 8);
 const year = new Date().getFullYear(), yearStarted = pp?.history.some((v) => v.retro !== 'unknown' && v.visitedOn.startsWith(`${year}-`));
+// « Mes petites manies » (issue 193) : le dernier mois qui a des passages datés, en une ligne. Le détail est sur sa page.
+const thisMonth = local(clock(Astro.cookies)).day.slice(0, 7);
+const dated = me && !maniesOff(Astro.cookies, me.id) ? (pp?.history ?? []).filter((v) => v.retro !== 'unknown' && v.visitedOn.slice(0, 7) <= thisMonth) : [];
+const lastMonth = dated[0]?.visitedOn.slice(0, 7), inMonth = dated.filter((v) => v.visitedOn.startsWith(lastMonth!));
 const displayName = pub?.handle ? `@${pub.handle}` : me?.publicName || me?.name || me?.email.split('@')[0] || ''; // lien magique : le nom est une chaîne vide, pas null
 const initial = displayName.replace(/^@/, '').trim().charAt(0).toLocaleUpperCase('fr');
 const dayLabel = (d: string, month: boolean) => new Date(`${d}T12:00:00Z`).toLocaleDateString('fr-BE', { ...(month ? {} : { day: 'numeric' }), month: 'short', year: 'numeric', timeZone: 'UTC' });
@@ -139,9 +146,10 @@ const dayLabel = (d: string, month: boolean) => new Date(`${d}T12:00:00Z`).toLoc
             ) : pp.history.length ? <p class="quiet">Tes souvenirs sans date sont dans ton journal.</p>
               : <p class="quiet">Aucun passage pour l’instant. <a href={u('explore/')}>Trouve un café</a></p>}
           </section>
-          {(news || yearStarted) && (
+          {(news || yearStarted || lastMonth) && (
             <div class="rows">
               {news && <ActionRow icon="edit" title={t(lang, 'contrib.mine')} desc={`${news.title} ${news.body}`} href={u('profil/contributions/')} data-news />}
+              {lastMonth && <ActionRow icon="coffee" title="Mes petites manies" desc={`${monthLabel(lastMonth).replace(/^./, (c) => c.toLocaleUpperCase('fr'))} : ${plural(inMonth.length, 'passage', 'passages')} dans ${plural(new Set(inMonth.map((v) => v.cafeId)).size, 'café', 'cafés')}`} href={u(`passport/mois/${lastMonth === thisMonth ? '' : `?m=${lastMonth}`}`)} data-manies-row />}
               {yearStarted && <ActionRow icon="calendar" title="Mon année en cafés" desc={`${year} racontée avec tes vrais chiffres`} href={u('passport/annee/')} />}
             </div>
           )}

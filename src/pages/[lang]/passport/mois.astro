@@ -1,0 +1,157 @@
+---
+// « Mes petites manies » (issue 193, « Comme d’hab ? » 5/6) : le mois du membre, avec ses seuls chiffres. Privée : jamais publique, jamais indexée, jamais en cache.
+// Une manie absente ou pas fiable n'a pas de ligne (src/domain/manies.ts). Le partage est un texte que le membre relit et modifie avant : rien ne part seul.
+import { env } from 'cloudflare:workers';
+import Base from '../../../layouts/Base.astro';
+import Icon from '../../../components/Icon.astro';
+import { requireUser } from '../../../auth/guards';
+import { getDb } from '../../../db/client';
+import { loadJournal, manies, monthLabel, pct, pickMonth, shareText } from '../../../domain/manies';
+import { clock, maniesOff } from '../../../lib/comme-dhab';
+import { isPublishedLang } from '../../../lib/i18n';
+import '../../../styles/account.css';
+
+const { lang } = Astro.params;
+if (!isPublishedLang(lang)) return new Response(null, { status: 404 });
+const me = requireUser(Astro);
+Astro.response.headers.set('cache-control', 'private, no-store');
+const u = (p: string) => `/${lang}/${p}`;
+const off = maniesOff(Astro.cookies, me.id);
+const journal = off ? [] : await loadJournal(getDb(env), me.id);
+const now = clock(Astro.cookies), cur = pickMonth(null, now), month = pickMonth(Astro.url.searchParams.get('m'), now);
+// Les mois voisins qui ont quelque chose à raconter, et toujours le mois en cours.
+const months = [...new Set([...journal.filter((v) => v.retro !== 'unknown').map((v) => v.visitedOn.slice(0, 7)).filter((x) => x <= cur), cur])].sort();
+const prev = months.findLast((x) => x < month), next = months.find((x) => x > month);
+const m = manies(month, journal), label = monthLabel(month);
+const s = (n: number, one: string, many = `${one}s`) => (n > 1 ? many : one);
+const figures = [
+  [m.passages, s(m.passages, 'passage')],
+  [m.cafes, s(m.cafes, 'café différent', 'cafés différents')],
+  ...(m.nouveaux ? [[m.nouveaux, s(m.nouveaux, 'nouveau café', 'nouveaux cafés')]] : []),
+] as [number, string][];
+// Chaque part dit son dénominateur : « 4 de tes 6 boissons notées, soit 67 % ».
+const of = (p: { n: number; sur: number }, what: string) => `${p.n} de tes ${p.sur} ${what}, soit ${pct(p)} %`;
+const lines = [
+  m.boisson && { id: 'boisson', t: 'Ta boisson du mois', v: m.boisson.label, d: of(m.boisson, 'boissons notées') },
+  m.quartier && { id: 'quartier', t: 'Ton quartier', v: m.quartier.key, d: of(m.quartier, m.jours === m.passages ? 'passages' : 'passages datés au jour') },
+  m.creneau && { id: 'creneau', t: 'Ton créneau', v: m.creneau.key, d: of(m.creneau, 'tampons sur place') },
+].flatMap((l) => l || []);
+---
+<Base lang={lang} title="Mes petites manies" description="Ton mois en cafés, d’après ton passeport." canonical={new URL(`/${lang}/passport/mois/`, Astro.site).href} noindex>
+  <div class="acct wrap mn" data-manies>
+    <a class="back" href={u('profil/')}><Icon name="arrow-left" size={20} />Moi</a>
+    <h1>Mes petites manies</h1>
+    {off ? (
+      <>
+        <p>Désactivées sur cet appareil.</p>
+        <a class="btn btn-ink" href={u('profil/parametres/#manies')}>Ouvrir les paramètres</a>
+      </>
+    ) : (
+      <>
+        <nav class="months" aria-label="Changer de mois">
+          {prev ? <a href={u(`passport/mois/?m=${prev}`)} rel="prev"><Icon name="chevron-left" size={20} /><span class="visually-hidden">Mois précédent : </span>{monthLabel(prev)}</a> : <span></span>}
+          {next && <a href={u(`passport/mois/${next === cur ? '' : `?m=${next}`}`)} rel="next"><span class="visually-hidden">Mois suivant : </span>{monthLabel(next)}<Icon name="chevron-right" size={20} /></a>}
+        </nav>
+        <div class="stage">
+          <span class="disc"><img src={`/brand/mascots/${m.passages ? (m.boisson ? '18-latte' : '20-cups') : '10-empty'}.svg`} alt="" width="256" height="256" /></span>
+          <article class="mois" aria-labelledby="mn-month">
+            <header>
+              <h2 id="mn-month">{label}</h2>
+              {month === cur && <p>Jusqu’à aujourd’hui</p>}
+            </header>
+            {m.passages ? (
+              <>
+                <dl class="figs">{figures.map(([n, l]) => <div><dt>{l}</dt><dd>{n}</dd></div>)}</dl>
+                {lines.length
+                  ? <dl class="lines">{lines.map((l) => <div data-manie={l.id}><dt>{l.t}</dt><dd>{l.v}<small>{l.d}</small></dd></div>)}</dl>
+                  : <p class="none">Rien de net à raconter pour ce mois.</p>}
+              </>
+            ) : <p class="none" data-empty>Aucun passage daté de ce mois dans ton passeport.</p>}
+            <footer><img src="/brand/logos/logo-horizontal.svg" alt="Where’s Coffee?" width="150" height="24" /><span>wheres.coffee</span></footer>
+          </article>
+        </div>
+        {m.passages ? (
+          <section class="share" aria-labelledby="mn-share" data-manies-share>
+            <h2 id="mn-share">Partager mon mois</h2>
+            <label class="field">Ton message, à relire et à modifier
+              <textarea rows="4" maxlength="280" data-text>{shareText(m)}</textarea>
+            </label>
+            <p class="hint">Seul ce texte part, avec l’adresse du site : ni café, ni quartier, ni horaire, ni ton nom.</p>
+            <button type="button" class="btn btn-cta" data-share hidden><Icon name="share" size={20} /><span data-share-label>Partager</span></button>
+            <p class="msg ok" role="status" data-share-status></p>
+          </section>
+        ) : <a class="btn btn-cta" href={u('explore/')}><Icon name="explore" size={20} />Explorer les cafés</a>}
+      </>
+    )}
+  </div>
+</Base>
+
+<script>
+  import { mount } from '../../../scripts/screen';
+  // Partage volontaire : le texte relu par le membre, tel qu'il l'a laissé. Sans Web Share (ordinateur), le même texte se copie.
+  mount('[data-manies-share]', (el) => {
+    const text = el.querySelector<HTMLTextAreaElement>('[data-text]')!, btn = el.querySelector<HTMLButtonElement>('[data-share]')!, status = el.querySelector<HTMLElement>('[data-share-status]')!;
+    const can = 'share' in navigator;
+    if (!can && !navigator.clipboard) return;
+    if (!can) el.querySelector('[data-share-label]')!.textContent = 'Copier le texte';
+    btn.hidden = false;
+    btn.addEventListener('click', async () => {
+      const value = text.value.trim();
+      if (!value) { status.textContent = 'Ton message est vide.'; return; }
+      status.textContent = '';
+      if (can) await navigator.share({ title: 'Mon mois en cafés', text: value, url: `${location.origin}/fr/` }).catch(() => {});
+      else await navigator.clipboard.writeText(`${value} ${location.origin}/fr/`).then(() => { status.textContent = 'Texte copié.'; }, () => { status.textContent = 'Copie impossible : sélectionne le texte à la main.'; });
+    });
+  });
+</script>
+
+<style>
+  .mn { gap: var(--s-4); }
+  .mn h1 { margin: 0; }
+  .mn > p { margin: 0; }
+  .mn > .btn { width: auto; justify-self: start; padding-inline: var(--s-6); }
+  .months { display: flex; justify-content: space-between; gap: var(--s-3); }
+  .months a { display: inline-flex; align-items: center; gap: var(--s-1); min-height: var(--tap); font-weight: 700; font-size: var(--fs-sm); color: var(--ink); text-decoration: none; text-transform: capitalize; }
+  .months a:hover { text-decoration: underline; }
+  .months a:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+
+  /* La feuille du mois, dans le langage du passeport : papier à filet, bandeau miel, mascotte sur son disque à cheval sur le coin. */
+  .stage { position: relative; padding-top: 44px; }
+  .disc { position: absolute; z-index: 1; top: 0; right: var(--s-3); width: 96px; aspect-ratio: 1; display: grid; place-items: center; border-radius: 50%; background: var(--miel); border: var(--rule); rotate: 6deg; }
+  .disc img { width: 88%; height: auto; }
+  .mois { display: grid; gap: var(--s-4); padding: 0 var(--s-4) var(--s-4); border: var(--rule); background: var(--paper-hi); color: var(--ink); }
+  .mois header { margin: 0 calc(-1 * var(--s-4)); padding: var(--s-4) 120px var(--s-3) var(--s-4); background: var(--cobalt); color: var(--crema); }
+  .mois h2 { margin: 0; color: inherit; font-size: var(--fs-lg); text-transform: uppercase; overflow-wrap: anywhere; }
+  .mois header p { margin: 2px 0 0; font: 700 var(--fs-xs)/1.25 var(--font-ui); }
+  .figs, .lines { display: grid; margin: 0; }
+  .figs { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--s-3); }
+  .figs div { display: flex; flex-direction: column-reverse; justify-content: flex-end; min-width: 0; }
+  .figs dd { margin: 0; font: var(--display-weight) 2.75rem/.9 var(--font-display); font-variant-numeric: tabular-nums; }
+  .mois dt { font: 700 var(--fs-xs)/1.25 var(--font-ui); }
+  .lines { gap: var(--s-3); padding-top: var(--s-3); border-top: 1px dashed color-mix(in oklab, var(--ink) 35%, transparent); }
+  .lines dd { display: grid; gap: 2px; margin: 2px 0 0; font: var(--display-weight) var(--fs-lg)/1.05 var(--font-display); text-transform: uppercase; overflow-wrap: anywhere; }
+  .lines small { font: 400 var(--fs-sm)/1.35 var(--font-ui); text-transform: none; }
+  .none { margin: 0; font-size: var(--fs-sm); }
+  .mois footer { display: flex; align-items: center; justify-content: space-between; gap: var(--s-3); padding-top: var(--s-3); border-top: var(--rule); font: 700 var(--fs-xs)/1 var(--font-ui); }
+  .mois footer img { width: 132px; height: auto; }
+
+  .share { display: grid; gap: var(--s-3); }
+  .share h2, .share p { margin: 0; }
+  .share textarea { resize: vertical; }
+  .share .btn { justify-self: start; }
+  [data-share][hidden], [data-share-status]:empty { display: none; }
+
+  /* Mouvement, dans le langage de l'intro : la feuille se pose, la mascotte se colle. Jamais un fondu. */
+  @media (prefers-reduced-motion: no-preference) {
+    .mois { transform-origin: 50% 0; animation: mn-land .5s var(--ease-out) both; }
+    .disc { animation: mn-slap .45s .3s var(--ease-out) both; }
+    .share { animation: unveil-up .32s .35s var(--ease-out) both; }
+  }
+  @keyframes mn-land { 0% { clip-path: inset(0 0 100% 0); translate: 0 -14px; rotate: -3deg; } 60% { translate: 0 0; rotate: -.4deg; } 100% { clip-path: inset(0); } }
+  @keyframes mn-slap { 0% { scale: 0; rotate: 20deg; } 60% { scale: 1.06; } }
+  @media (max-width: 22rem) {
+    .figs dd { font-size: 2.25rem; }
+    .disc { width: 80px; }
+    .mois header { padding-right: 100px; }
+  }
+</style>

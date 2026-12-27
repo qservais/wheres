@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { AstroCookies } from 'astro';
-import { DHAB_PREFS, IGNORED_MAX, QUIET_DAYS, quiet, readState, seen, touched, writeState, type DhabState } from '../../src/lib/comme-dhab';
+import { DHAB_PREFS, IGNORED_MAX, maniesOff, QUIET_DAYS, quiet, readState, seen, setManies, touched, writeState, type DhabState } from '../../src/lib/comme-dhab';
 import { plus } from '../../src/lib/open-status';
 
 // « Comme d’hab ? », phase 4 (issue 192) : le réglage de l'appareil et l'espacement, sur des données fictives.
@@ -66,6 +66,14 @@ describe('cookie de l’appareil', () => {
     const { cookies } = jar();
     writeState(cookies, URL_, 'membre-a', { ...VIDE, off: true, since: '2026-12-27', until: '2027-01-03' });
     expect(readState(cookies, 'membre-b')).toEqual(VIDE);
+  });
+  it('« Mes petites manies » (issue 193) : un réglage à part, qui ne vaut que pour son compte', () => {
+    const { cookies } = jar();
+    expect(maniesOff(cookies, 'membre-a')).toBe(false);
+    setManies(cookies, URL_, 'membre-a', false);
+    expect([maniesOff(cookies, 'membre-a'), maniesOff(cookies, 'membre-b'), readState(cookies, 'membre-a').off]).toEqual([true, false, false]);
+    setManies(cookies, URL_, 'membre-a', true);
+    expect(maniesOff(cookies, 'membre-a')).toBe(false);
   });
   it('cookie absent ou abîmé : réglage par défaut, jamais d’erreur', () => {
     const { all, cookies } = jar();

@@ -39,3 +39,9 @@ export function seen(s: DhabState, today: string): DhabState {
 export const touched = (s: DhabState, today = s.last): DhabState => ({ ...s, streak: 0, until: '', last: today });
 /** En silence : les jours qui suivent le dernier jour vu, jusqu'à `until`. Le jour même, elle reste à l'écran. */
 export const quiet = (s: DhabState, today: string) => today > s.last && today <= s.until;
+
+// Phase 5 (issue 193) : « Mes petites manies ». Un réglage à part des suggestions, sur l'appareil lui aussi, lié au membre.
+export const MANIES_COOKIE = 'wc_manies';
+export const maniesOff = (cookies: AstroCookies, uid: string) => cookies.get(MANIES_COOKIE)?.value === `${uid}|off`;
+export const setManies = (cookies: AstroCookies, url: URL, uid: string, on: boolean) =>
+  cookies.set(MANIES_COOKIE, `${uid}|${on ? 'on' : 'off'}`, { path: '/', maxAge: 365 * 86_400, httpOnly: true, secure: url.protocol === 'https:', sameSite: 'lax' });

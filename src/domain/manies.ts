@@ -1,0 +1,70 @@
+// « Comme d’hab ? », phase 5 (issue 193) : « Mes petites manies », le mois du membre raconté avec ses seuls chiffres. Lecture seule, privé.
+// Une manie n'est dite que si elle est fiable : assez de données (MIN) et une seule en tête. Chaque part porte son dénominateur.
+// Aucune position, aucune comparaison avec d'autres membres, rien dans la mesure d'audience. Détail : docs/comme-dhab.md.
+import { eq } from 'drizzle-orm';
+import type { Db } from '../db/client';
+import { cafes, visits } from '../db/schema';
+import { local } from '../lib/open-status';
+import { DRINKS } from './collection';
+import type { YearVisit } from './year';
+
+export type MonthVisit = Omit<YearVisit, 'createdAt'>;
+/** En dessous de trois données, une part ne veut rien dire : la manie n'est pas annoncée. */
+export const MIN = 3;
+/** Créneaux d'un tampon, à l'heure de Bruxelles : [début en minutes, phrase]. */
+export const CRENEAUX: [number, string][] = [[0, 'Le matin'], [12 * 60, 'Le midi'], [14 * 60, 'L’après-midi'], [18 * 60, 'Le soir']];
+
+/** `n` sur `sur` : la part et son dénominateur, toujours ensemble. */
+export interface Part<K = string> { key: K; n: number; sur: number }
+const part = <K>(keys: K[]): Part<K> | null => {
+  if (keys.length < MIN) return null;
+  const counts = keys.reduce((m, k) => m.set(k, (m.get(k) ?? 0) + 1), new Map<K, number>());
+  const [a, b] = [...counts].sort((x, y) => y[1] - x[1]);
+  return a[1] > (b?.[1] ?? 0) ? { key: a[0], n: a[1], sur: keys.length } : null; // égalité en tête : rien
+};
+export const pct = (p: { n: number; sur: number }) => Math.round((100 * p.n) / p.sur);
+export const monthLabel = (month: string) => new Date(`${month}-01T12:00:00Z`).toLocaleDateString('fr-BE', { month: 'long', year: 'numeric', timeZone: 'UTC' });
+
+/** Le mois `month` (AAAA-MM) dans le journal `all` (tout l'historique : il dit aussi quels cafés sont nouveaux). */
+export function manies(month: string, all: MonthVisit[]) {
+  // Un souvenir sans date n'est d'aucun mois (son jour stocké est celui de la saisie).
+  const dated = all.filter((v) => v.retro !== 'unknown'), mine = dated.filter((v) => v.visitedOn.startsWith(month));
+  const before = new Set(dated.filter((v) => v.visitedOn < month).map((v) => v.cafeId)), ids = new Set(mine.map((v) => v.cafeId));
+  // Quartier : seulement un passage daté au jour. Heure : seulement un tampon confirmé sur place le jour même.
+  const days = mine.filter((v) => v.retro !== 'month');
+  const hours = days.flatMap((v) => { const l = v.confirmation === 'confirmed' && v.confirmedAt ? local(v.confirmedAt) : null; return l && l.day === v.visitedOn ? [l.min] : []; });
+  const boisson = part(mine.flatMap((v) => v.drink ?? []));
+  const quartier = part(days.map((v) => v.quartier ?? ''));
+  return {
+    month,
+    /** Passages datés du mois, toutes natures. 0 : mois vide. */
+    passages: mine.length,
+    cafes: ids.size,
+    /** Cafés qui n'étaient pas dans le passeport avant ce mois. */
+    nouveaux: [...ids].filter((id) => !before.has(id)).length,
+    /** « Autre » en tête ne nomme aucune boisson. */
+    boisson: boisson && boisson.key !== 'autre' ? { ...boisson, label: DRINKS[boisson.key] } : null,
+    /** Passages datés au jour : le dénominateur du quartier. Un café sans quartier y compte, et n'est jamais annoncé. */
+    jours: days.length,
+    quartier: quartier?.key ? quartier : null,
+    creneau: part(hours.map((m) => CRENEAUX.findLast(([from]) => m >= from)![1])),
+  };
+}
+export type Manies = ReturnType<typeof manies>;
+
+/** Ce que le partage propose par défaut : des chiffres et une boisson. Jamais un café, une adresse, un quartier, une heure ni un nom. */
+export function shareText(m: Manies) {
+  const s = (n: number, one: string) => `${n} ${one}${n > 1 ? 's' : ''}`;
+  const label = monthLabel(m.month);
+  return `Mon mois ${/^[ao]/.test(label) ? 'd’' : 'de '}${label} en cafés : ${s(m.passages, 'passage')} dans ${s(m.cafes, 'café')}${m.nouveaux ? `, dont ${m.nouveaux} ${m.nouveaux > 1 ? 'nouveaux' : 'nouveau'}` : ''}.${m.boisson ? ` Ma boisson du mois : ${m.boisson.label.toLowerCase()}.` : ''}`;
+}
+
+/** Le mois demandé, borné : ni futur, ni mal écrit. Défaut : le mois en cours à Bruxelles. */
+export const pickMonth = (asked: string | null, now: Date) => { const cur = local(now).day.slice(0, 7); return asked && /^\d{4}-(0[1-9]|1[0-2])$/.test(asked) && asked <= cur ? asked : cur; };
+
+export async function loadJournal(db: Db, userId: string): Promise<MonthVisit[]> {
+  return db.select({
+    cafeId: visits.cafeId, cafe: cafes.name, quartier: cafes.quartier, visitedOn: visits.visitedOn, confirmation: visits.confirmation,
+    retro: visits.retro, drink: visits.drink, confirmedAt: visits.confirmedAt,
+  }).from(visits).innerJoin(cafes, eq(cafes.id, visits.cafeId)).where(eq(visits.userId, userId));
+}

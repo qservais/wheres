@@ -1,6 +1,6 @@
 # « Comme d’hab ? » : le moteur d'habitudes
 
-État au 27 décembre 2026. Phase 1 sur 6 (issue 189) : le moteur, `src/lib/habitudes.ts`. Phase 2 (issue 190) : une suggestion compacte dans Explorer. Phase 3 (issue 191) : trois envies depuis cette suggestion. Phase 4 (issue 192) : le réglage durable et l'espacement, sans notification. Toutes sont décrites plus bas. Les phases 5 et 6 (issues 193 et 194) ne sont pas faites.
+État au 27 décembre 2026. Phase 1 sur 6 (issue 189) : le moteur, `src/lib/habitudes.ts`. Phase 2 (issue 190) : une suggestion compacte dans Explorer. Phase 3 (issue 191) : trois envies depuis cette suggestion. Phase 4 (issue 192) : le réglage durable et l'espacement, sans notification. Phase 5 (issue 193) : « Mes petites manies », le mois dans Moi. Toutes sont décrites plus bas. La phase 6 (issue 194) n'est pas faite.
 
 ## Ce qu'il fait
 
@@ -148,6 +148,27 @@ Ces deux signaux ne périment pas les écrans gardés par le routeur (`locals.si
 **Limites.** Le réglage ne suit pas le membre d'un appareil à l'autre, et s'efface avec les cookies. Hors ligne, un signal perdu n'est pas renvoyé : la suggestion peut se taire un jour plus tard. Deux appareils comptent chacun de leur côté.
 
 Tests : `tests/unit/comme-dhab-reglage.test.ts` (une semaine simulée, changement de jour, changement de compte, cookie abîmé), `tests/e2e/comme-dhab.spec.ts` (Paramètres, réouverture, trois mardis). Retour arrière : retirer le bloc de `parametres.astro` et `dhabPrefs` d'`explore.astro` ; un cookie resté sur un appareil n'est plus lu.
+
+## Mes petites manies (phase 5)
+
+Le mois du membre, d'après son passeport : `src/domain/manies.ts` (calcul pur et lecture du journal), page privée `/fr/passport/mois/` (`?m=AAAA-MM` pour un mois passé), une ligne dans Moi, Aperçu. Le moteur de suggestions n'est pas touché.
+
+| Ce qui s'affiche | Règle |
+|---|---|
+| Passages, cafés différents, nouveaux cafés | tous les passages datés du mois (tampons, visites notées, souvenirs datés au jour ou au mois). Un souvenir sans date n'est d'aucun mois. « Nouveau » : pas dans le passeport avant ce mois |
+| Ta boisson du mois | au moins `MIN` = 3 boissons notées dans le mois, et une seule en tête. « Autre » ne nomme rien |
+| Ton quartier | au moins 3 passages datés au jour, un seul quartier en tête |
+| Ton créneau | au moins 3 tampons confirmés sur place le jour même (les seuls qui ont une heure vraie), un seul créneau en tête : matin avant 12 h, midi, après-midi dès 14 h, soir dès 18 h, heure de Bruxelles |
+
+- **Dénominateur toujours dit** : « 4 de tes 6 boissons notées, soit 67 % ». Une égalité en tête ou trop peu de données : pas de ligne, jamais une manie inventée.
+- **Mois** : celui en cours par défaut (« Jusqu'à aujourd'hui »), les liens ne mènent qu'aux mois qui ont des passages. Un mois futur ou mal écrit retombe sur le mois en cours. Dans Moi, la ligne montre le dernier mois qui a des passages.
+- **Privé** : page réservée au membre, `private, no-store`, `noindex`. Rien n'est ajouté au profil public, rien n'est écrit en base, aucun événement d'audience, aucune position.
+- **Partage** : volontaire. Un texte proposé (passages, cafés, nouveaux, boisson), que le membre relit et modifie dans un champ avant de toucher « Partager » (ou « Copier le texte » sans Web Share). Il ne contient par défaut ni café, ni adresse, ni quartier, ni créneau, ni nom. Seuls ce texte et l'adresse du site partent.
+- **Réglage** : Moi, Paramètres, Préférences, « Mes petites manies ». Éteint : plus de ligne dans Moi, la page dit qu'elles sont désactivées. Cookie `wc_manies` de l'appareil (un an, illisible par les scripts, lié au membre), à part de celui des suggestions : l'un ne change pas l'autre. « Repartir de zéro » ne concerne que les suggestions, pas le mois.
+- Tests : `tests/unit/manies.test.ts` (mois vide, données manquantes, égalités, changement d'année, texte du partage), `tests/e2e/manies.spec.ts` (Chromium et WebKit), `tests/e2e/app-mode.spec.ts`.
+- **Limite** : le réglage ne suit pas le membre d'un appareil à l'autre. Un seul réglage par appareil : si un autre compte y enregistre ses préférences, celui du premier est oublié (comme pour les suggestions). Pas d'image à partager, seulement un texte.
+
+Retour arrière : retirer la ligne `data-manies-row` de `profil.astro`, l'interrupteur de `parametres.astro` et la page `passport/mois.astro`.
 
 ## Limites
 
