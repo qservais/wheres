@@ -312,7 +312,7 @@ test('boutique : une offre a un seul visuel, une remise sans espace et une seule
   test.skip(await card.count() === 0, 'aucune offre dans la base locale');
   expect(await card.locator('img').count()).toBeLessThanOrEqual(1);
   expect(await card.innerText()).not.toMatch(/\d\s+%/);
-  await expect(card.locator('.btn')).toHaveCount(1);
+  await expect(card.locator('.act, .btn')).toHaveCount(1);
   await expect(card.getByRole('link', { name: 'Me connecter' })).toBeVisible();
 });
 

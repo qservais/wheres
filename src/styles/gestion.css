@@ -3,21 +3,17 @@
 .gst h1 { font-size: var(--fs-sub); }
 .gst h2 { margin: 0 0 var(--s-2); font-size: var(--fs-ml); }
 .gst-top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 var(--s-4); }
-.gst-top nav { display: flex; gap: 6px; }
-.gst-tab { display: inline-flex; align-items: center; gap: 6px; min-height: var(--tap); padding: 0 14px; border-radius: 999px; font: 600 var(--fs-sm)/1 var(--font-ui); text-decoration: none; }
-.gst-tab[aria-current] { background: var(--ink); color: var(--paper); }
-.gst-tab .n { min-width: 22px; padding: 2px 6px; border-radius: 999px; background: var(--tomate-text); color: var(--paper-hi); font: 800 var(--fs-xs)/18px var(--font-ui); text-align: center; font-variant-numeric: tabular-nums; }
+.gst-top .seg { flex: 1 1 17rem; max-width: 24rem; }
 .gst .tag { display: inline-flex; align-items: center; gap: 4px; padding: 2px 9px; border-radius: 999px; background: color-mix(in oklab, var(--ink) 9%, transparent); font: 600 var(--fs-xs)/20px var(--font-ui); white-space: nowrap; }
 .gst .tag.on { background: var(--miel); }
 .gst .msg { align-items: center; }
-.gst .msg .btn { width: auto; min-height: var(--tap); padding-inline: var(--s-4); font-size: var(--fs-sm); }
 .gst form.msg { grid-template-columns: 1fr; }
 
 .gst form.gst-filters { grid-template-columns: 1fr 1fr; gap: var(--s-2); }
 .gst-filters label { display: grid; gap: 4px; min-width: 0; font-size: var(--fs-xs); }
 .gst .gst-filters select { min-height: var(--tap); padding-left: var(--s-3); font-size: var(--fs-md); text-overflow: ellipsis; }
-.gst .gst-filters .btn { grid-column: 1 / -1; min-height: var(--tap); }
-@media (scripting: enabled) { .gst .gst-filters .btn { display: none; } }
+.gst .gst-filters .act { grid-column: 1 / -1; }
+@media (scripting: enabled) { .gst .gst-filters .act { display: none; } }
 .gst-count { margin: 0; font-size: var(--fs-sm); color: var(--muted); }
 
 .gst-list, .gst-log { margin: 0; padding: 0; list-style: none; border-top: var(--rule); }
@@ -63,6 +59,7 @@
 .gst-full .x { position: fixed; z-index: 1; top: calc(env(safe-area-inset-top) + 8px); right: 8px; display: grid; place-items: center; width: 48px; height: 48px; border: 0; border-radius: 50%; background: var(--paper); color: var(--ink); cursor: pointer; }
 
 .gst-do { align-self: start; }
+.gst-do > .act { display: flex; }
 .gst-do details { border-top: 1px solid color-mix(in oklab, var(--ink) 23%, transparent); }
 .gst-do details:last-of-type { border-bottom: 1px solid color-mix(in oklab, var(--ink) 23%, transparent); }
 .gst-do summary { display: flex; align-items: center; gap: var(--s-3); min-height: 52px; font-weight: 700; cursor: pointer; list-style: none; }

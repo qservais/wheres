@@ -48,15 +48,15 @@ const included = sticker && (owned ? t(lang, 'offer.sticker_owned') : t(lang, 'o
     <p class="cost"><Icon name="bean" size={24} /><b>{o.cost}</b> {t(lang, 'offer.woffees', { count: o.cost })}</p>
     {bons.length > 0 ? (
       <>
-        <a class="btn btn-cta" href={seeBon} data-see-bon>{t(lang, 'offer.see_bon', { count: bons.length })}</a>
-        {!why && !limited && <button class="btn btn-ghost again" type="button" popovertarget={sheet}>{t(lang, 'offer.another')}</button>}
+        <a class="act" href={seeBon} data-see-bon>{t(lang, 'offer.see_bon', { count: bons.length })}</a>
+        {!why && !limited && <button class="act again" type="button" popovertarget={sheet}>{t(lang, 'offer.another')}</button>}
       </>
     ) : why ? (
-      <button class="btn btn-cta" type="button" disabled aria-describedby={`${sheet}-why`}>{t(lang, 'offer.redeem')}</button>
+      <button class="act" type="button" disabled aria-describedby={`${sheet}-why`}>{t(lang, 'offer.redeem')}</button>
     ) : solde === null ? (
-      <a class="btn btn-cta" href={login}>{t(lang, 'offer.login')}</a>
+      <a class="act" href={login}>{t(lang, 'offer.login')}</a>
     ) : (
-      <button class="btn btn-cta" type="button" popovertarget={sheet}>{t(lang, 'offer.redeem')}</button>
+      <button class="act" type="button" popovertarget={sheet}>{t(lang, 'offer.redeem')}</button>
     )}
     {why && !(limited && bons.length > 0) && <p class:list={['why', { 'visually-hidden': soldOut && !blocked }]} id={bons.length === 0 ? `${sheet}-why` : undefined}>{why}</p>}
   </Fragment>
@@ -76,8 +76,8 @@ const included = sticker && (owned ? t(lang, 'offer.sticker_owned') : t(lang, 'o
       <input type="hidden" name="key" value={ulid()} />
       <input type="hidden" name="next" value={next} />
       <div class="row">
-        <button type="button" class="btn btn-ghost" popovertarget={sheet} popovertargetaction="hide">{t(lang, 'offer.cancel')}</button>
-        <button type="submit" class="btn btn-cta">{t(lang, bons.length > 0 ? 'offer.another' : 'offer.redeem')}</button>
+        <button type="button" class="act" popovertarget={sheet} popovertargetaction="hide">{t(lang, 'offer.cancel')}</button>
+        <button type="submit" class="act act-main">{t(lang, bons.length > 0 ? 'offer.another' : 'offer.redeem')}</button>
       </div>
     </form>
   </div>
@@ -95,8 +95,7 @@ const included = sticker && (owned ? t(lang, 'offer.sticker_owned') : t(lang, 'o
   details p { margin: 0; }
   .cost { display: flex; align-items: center; gap: 6px; margin: 0; font-weight: 700; font-size: var(--fs-sm); white-space: nowrap; }
   .cost b { font: var(--display-weight) 2rem/1 var(--font-display); font-variant-numeric: tabular-nums; }
-  .btn { flex: 1 1 9rem; padding-inline: var(--s-3); } /* à côté du prix, ou pleine largeur dessous si c'est trop étroit */
-  .btn:disabled { background: transparent; color: var(--muted); border-color: var(--muted); cursor: not-allowed; }
+  .act { flex: 1 1 9rem; padding-inline: var(--s-3); } /* à côté du prix, ou pleine largeur dessous si c'est trop étroit */
   .again { flex-basis: 100%; }
   .why { flex-basis: 100%; margin: 0; font-size: var(--fs-xs); font-weight: 600; }
   .inc { font-weight: 700; }

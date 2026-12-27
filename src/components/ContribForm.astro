@@ -22,7 +22,7 @@ const title = type ? T(`contrib.kind.${type}`) : cafe ? T('contrib.what') : T('c
     <div class="ctr-done" data-sent>
       <img src="/brand/mascots/16-approved.svg" alt="" width="128" height="128" />
       <h2 tabindex="-1">{T('contrib.done')}</h2>
-      <a class="btn btn-ink" href={`/${lang}/profil/contributions/`}>{T('contrib.mine')}</a>
+      <a class="act act-main" href={`/${lang}/profil/contributions/`}>{T('contrib.mine')}</a>
     </div>
   ) : (
   <>
@@ -95,8 +95,8 @@ const title = type ? T(`contrib.kind.${type}`) : cafe ? T('contrib.what') : T('c
       </div>
 
       <div class="ctr-foot">
-        <button type="button" class="btn btn-ghost" data-edit data-label={T('contrib.edit')} data-back={T('contrib.back')} hidden>{T('contrib.edit')}</button>
-        <button type="submit" class="btn btn-ink" data-send data-label={signedIn ? T('contrib.send') : T('contrib.login')} data-other={T('contrib.match.other')}>{signedIn ? T('contrib.send') : T('contrib.login')}</button>
+        <button type="button" class="act" data-edit data-label={T('contrib.edit')} data-back={T('contrib.back')} hidden>{T('contrib.edit')}</button>
+        <button type="submit" class="act act-main" data-send data-label={signedIn ? T('contrib.send') : T('contrib.login')} data-other={T('contrib.match.other')}>{signedIn ? T('contrib.send') : T('contrib.login')}</button>
       </div>
       {!signedIn && <a hidden data-login href={`/${lang}/connexion/?next=${encodeURIComponent(self)}`}></a>}
     </form>

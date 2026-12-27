@@ -245,6 +245,9 @@ a[href^='mailto:'] { hyphens: manual; } /* un trait d'union ajouté dans une adr
 .act-main:active { background: color-mix(in oklab, var(--cta) 82%, var(--ink)); }
 .act:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
 .act:is(:disabled, [aria-disabled='true']) { opacity: .55; cursor: not-allowed; }
+/* Contour seul : estompé, le libellé tombait sous 3:1. Il reste lisible en Cobalt atténué (≈ 5,6:1 sur Crema). */
+.act:not(.act-main, .act-danger):is(:disabled, [aria-disabled='true']) { opacity: 1; border-color: color-mix(in oklab, var(--muted) 45%, transparent); color: var(--muted); }
+.act[aria-busy='true'] { cursor: progress; }
 @media (hover: hover) and (pointer: fine) { .act:not(.act-main, .act-danger, :disabled):hover { background: var(--paper); } }
 .act-duo { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); gap: var(--s-3); align-items: stretch; } /* secondaire | principale, plus large */
 .act-duo .act { width: 100%; min-width: 0; padding-inline: var(--s-2); }
@@ -320,7 +323,7 @@ a[href^='mailto:'] { hyphens: manual; } /* un trait d'union ajouté dans une adr
 .shop-sheet h2 { margin: 0; }
 .shop-sheet p { margin: 0; max-width: 28rem; }
 .shop-sheet .row { display: grid; grid-template-columns: auto 1fr; gap: var(--s-3); width: 100%; }
-.shop-sheet .btn[aria-busy='true'] { opacity: .7; }
+.shop-sheet .act[aria-busy='true'] { opacity: .7; }
 /* Sortie dans WebKit (src/scripts/sheet-exit.ts) : une copie de la feuille redescend, le fond s'éclaircit avec elle. */
 .sheet.leaving { position: fixed; margin: 0; z-index: 100; animation: sheet-out .2s cubic-bezier(0.2, 0, 0, 1) both; }
 @keyframes sheet-out { from { box-shadow: 0 0 0 100vmax rgb(27 23 20 / 0.42); } to { translate: 0 100%; box-shadow: 0 0 0 100vmax rgb(27 23 20 / 0); } }

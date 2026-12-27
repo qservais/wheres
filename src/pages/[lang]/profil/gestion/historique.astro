@@ -27,5 +27,5 @@ const rows = await decisions(getDb(env), { before: before ? new Date(before) : u
       ))}
     </ol>
   ) : <p class="lede">Aucune décision pour l’instant.</p>}
-  {rows.length === PAGE && <a class="btn" href={`${GESTION}historique/?avant=${+rows[PAGE - 1].at}`}>Plus anciennes</a>}
+  {rows.length === PAGE && <a class="act" href={`${GESTION}historique/?avant=${+rows[PAGE - 1].at}`}>Plus anciennes</a>}
 </Gestion>
