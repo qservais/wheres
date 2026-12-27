@@ -9,6 +9,8 @@ buildscript {
     dependencies {
         classpath 'com.android.tools.build:gradle:9.4.1'
         classpath 'com.google.gms:google-services:4.5.0'
+        // Compose (issue 219). AGP 9 compile déjà le Kotlin avec le Kotlin Gradle Plugin 2.2.10 qu'il embarque : le plugin Compose suit cette version.
+        classpath 'org.jetbrains.kotlin:compose-compiler-gradle-plugin:2.2.10'
 
         // NOTE: Do not place your application dependencies here; they belong
         // in the individual module build.gradle files
