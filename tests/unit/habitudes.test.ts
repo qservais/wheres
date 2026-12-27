@@ -33,7 +33,13 @@ describe('aucune habitude inventée', () => {
   });
   it('historique contradictoire : deux cafés au coude à coude, aucun des deux', () => {
     const v = [...trois('a', [MARDIS[0], MARDIS[2], MARDIS[4]]), ...trois('b', [MARDIS[1], MARDIS[3], MARDIS[5]])];
-    expect(habitudes(v, CAFES, NOW)).toEqual([]);
+    expect(habitudes(v, CAFES, NOW)).toHaveLength(2);
+    expect(commeDhab(v, CAFES, NOW)).toBeNull();
+  });
+  it('des passages sans rapport avec ce jour ni cette heure ne font pas une habitude du moment', () => {
+    // « b » : tous les jours à 15 h depuis deux semaines, dont deux mardis. « a » : quatre mardis à 9 h. Mardi 9 h, c'est « a ».
+    const tous = Array.from({ length: 14 }, (_, i) => tampon('b', new Date(Date.parse('2026-12-14T12:00:00Z') - i * 864e5).toISOString().slice(0, 10), '14:00'));
+    expect(commeDhab([...tous, ...trois('a', MARDIS.slice(0, 4))], CAFES, NOW)).toMatchObject({ cafeId: 'a', kind: 'jour+creneau', n: 4 });
   });
 });
 
@@ -58,8 +64,9 @@ describe('une habitude, avec sa raison', () => {
     // Au mois ou sans date : ni jour ni heure, donc rien.
     expect(commeDhab(passes.map((v) => ({ ...v, retro: 'month' as const })), CAFES, NOW)).toBeNull();
     expect(commeDhab(passes.map((v) => ({ ...v, retro: 'unknown' as const })), CAFES, NOW)).toBeNull();
-    // Confirmée un autre jour que celui de la visite (23 h 30 UTC = le lendemain à Bruxelles) : pas d'heure.
-    expect(commeDhab(MARDIS.slice(0, 3).map((d) => tampon('a', d, '23:30')), CAFES, NOW)).toMatchObject({ kind: 'jour' });
+    // Confirmée le lendemain de la visite, à 9 h pile : ce n'est pas l'heure du passage.
+    const lendemain = MARDIS.slice(0, 3).map((d) => ({ ...tampon('a', d), confirmedAt: new Date(Date.parse(`${d}T08:00:00Z`) + 864e5) }));
+    expect(commeDhab(lendemain, CAFES, NOW)).toMatchObject({ kind: 'jour', n: 3 });
   });
 });
 
@@ -82,7 +89,12 @@ describe('ouvert pour sûr, sinon rien', () => {
   it('l’habituel est fermé : l’habitude suivante, si elle est nette', () => {
     const v = [...trois('a'), ...trois('b', MARDIS.slice(3))];
     expect(commeDhab(v, CAFES, NOW)?.cafeId).toBe('a');
-    expect(commeDhab(v, [cafe('a', 'x', { times: every('12:00', '18:00') }), cafe('b')], NOW)?.cafeId).toBe('b');
+    const ferme = cafe('a', 'x', { times: every('12:00', '18:00') });
+    expect(commeDhab(v, [ferme, cafe('b')], NOW)?.cafeId).toBe('b');
+    // Deux suivantes à égalité : aucune, quel que soit l'ordre du journal.
+    const egal = [...trois('a'), ...trois('b', MARDIS.slice(3)), ...trois('c', MARDIS.slice(3))];
+    expect(commeDhab(egal, [ferme, cafe('b'), cafe('c')], NOW)).toBeNull();
+    expect(commeDhab(egal.toReversed(), [ferme, cafe('b'), cafe('c')], NOW)).toBeNull();
   });
 });
 

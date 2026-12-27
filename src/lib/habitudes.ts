@@ -39,7 +39,7 @@ function dated(visits: Visit[], day: string, prefs: Prefs) {
 /** Ouvert pour sûr : publié, horaires établis, pas de jour particulier aujourd'hui, et pas à moins d'une demi-heure de la fermeture. */
 const sure = (c: Cafe, day: string, now: Date) => c.status === 'published' && !!c.times && !c.times.x.some(([d]) => d === day) && statusAt(c.times, now).state === 'open';
 
-/** Les habitudes qui collent à ce jour ou à cette heure, la plus forte d'abord. Vide si rien n'est net : on n'invente pas. */
+/** Les habitudes qui collent à ce jour ou à cette heure, la plus forte d'abord, ouvertes ou non. */
 export function habitudes(visits: Visit[], cafes: Cafe[], now: Date, prefs: Prefs = {}): Habit[] {
   if (prefs.off) return [];
   const { day, min } = local(now), wd = weekday(day), byId = new Map(cafes.map((c) => [c.id, c])), byCafe = new Map<string, Visit[]>();
@@ -52,8 +52,8 @@ export function habitudes(visits: Visit[], cafes: Cafe[], now: Date, prefs: Pref
     let score = 0, j = 0, h = 0, both = 0;
     const drinks = new Map<string, number>();
     for (const v of list) {
-      const m = minute(v), d = Math.abs((m ?? 0) - min), sameDay = weekday(v.visitedOn) === wd, sameSlot = m !== null && Math.min(d, 1440 - d) <= SLOT; // autour de minuit aussi
-      score += weight(day, v.visitedOn) * (1 + +sameDay + +sameSlot);
+      const m = minute(v), sameDay = weekday(v.visitedOn) === wd, sameSlot = m !== null && Math.abs(m - min) <= SLOT;
+      score += weight(day, v.visitedOn) * (+sameDay + +sameSlot); // une visite sans rapport avec ce jour ni cette heure ne pèse rien
       j += +sameDay; h += +sameSlot; both += +(sameDay && sameSlot);
       if (v.drink && v.drink !== 'autre') drinks.set(v.drink, (drinks.get(v.drink) ?? 0) + 1);
     }
@@ -63,14 +63,17 @@ export function habitudes(visits: Visit[], cafes: Cafe[], now: Date, prefs: Pref
     const [first, second] = [...drinks].sort((a, b) => b[1] - a[1]);
     out.push({ cafeId, score, kind, n, raison, boisson: first && first[1] >= 2 && first[1] > (second?.[1] ?? 0) ? first[0] : null, ouvert: sure(c, day, now) });
   }
-  out.sort((a, b) => b.score - a.score);
-  return out[1] && out[1].score > MARGIN * out[0].score ? [] : out;
+  return out.sort((a, b) => b.score - a.score);
 }
 
-/** La suggestion : l'habitude la plus forte parmi les cafés ouverts pour sûr. Si l'habituel est fermé, la suivante ; sinon rien. */
-export const commeDhab = (visits: Visit[], cafes: Cafe[], now: Date, prefs: Prefs = {}) => habitudes(visits, cafes, now, prefs).find((x) => x.ouvert) ?? null;
+/** La suggestion : l'habitude la plus forte parmi les cafés ouverts pour sûr (si l'habituel est fermé, la suivante). Deux cafés ouverts au coude à coude : rien, on n'invente pas. */
+export function commeDhab(visits: Visit[], cafes: Cafe[], now: Date, prefs: Prefs = {}) {
+  const [first, second] = habitudes(visits, cafes, now, prefs).filter((x) => x.ouvert);
+  return first && !(second && second.score > MARGIN * first.score) ? first : null;
+}
 
-/** Une adresse jamais visitée, ouverte pour sûr, dans le quartier où le membre passe le plus. Dans l'ordre du guide, jamais au plus proche. */
+/** Une adresse jamais visitée, ouverte pour sûr, dans le quartier où le membre passe le plus. Dans l'ordre du guide, jamais au plus proche.
+ *  shortcut: `cafes` est la liste d'une seule ville (deux villes peuvent avoir un « Centre »), à regrouper par ville dès qu'il y en a une deuxième. */
 export function decouverte(visits: Visit[], cafes: Cafe[], now: Date, prefs: Prefs = {}) {
   if (prefs.off) return null;
   const { day } = local(now), byId = new Map(cafes.map((c) => [c.id, c])), seen = new Set(visits.map((v) => v.cafeId)), days = new Map<string, Set<string>>();

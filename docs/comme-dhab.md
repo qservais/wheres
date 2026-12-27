@@ -9,7 +9,7 @@
 | Fonction | Réponse |
 |---|---|
 | `habitudes` | les cafés où il va d'habitude ce jour-là ou à cette heure-ci, le plus net d'abord, chacun avec sa raison et un drapeau « ouvert pour sûr » |
-| `commeDhab` | la suggestion : la première habitude dont le café est ouvert pour sûr, ou rien |
+| `commeDhab` | la suggestion : la première habitude dont le café est ouvert pour sûr, ou rien si deux cafés ouverts sont au coude à coude |
 | `decouverte` | une adresse qu'il n'a jamais visitée, ouverte pour sûr, dans le quartier où il passe le plus |
 
 Ce sont des fonctions pures : pas de base, pas de réseau, pas de service d'IA, rien de gardé entre deux appels. Deux comptes à la suite ne peuvent rien se transmettre.
@@ -34,10 +34,12 @@ Une visite passée au mois ou sans date ne fonde jamais une habitude. Elle suffi
 | `HALF_LIFE` | 30 jours | une visite d'il y a un mois pèse moitié moins qu'une visite d'hier |
 | `MIN_DAYS` | 3 jours distincts dans le café | deux passages peuvent être un hasard |
 | `MIN_MATCH` | 2 de ces jours le même jour de la semaine, ou 2 à cette heure-ci | sinon l'habitude existe peut-être, mais pas maintenant |
-| `SLOT` | 90 minutes avant ou après | « à cette heure-ci », sans exiger la minute |
-| `MARGIN` | 80 % | si un second café atteint 80 % du score du premier, l'historique se contredit : on ne propose rien |
+| `SLOT` | 90 minutes avant ou après, dans la même journée | « à cette heure-ci », sans exiger la minute |
+| `MARGIN` | 80 % | parmi les cafés ouverts, si le second dépasse 80 % du score du premier, l'historique se contredit : on ne propose rien |
 
-Le score d'un café est la somme, sur ses visites, du poids de récence multiplié par 1, plus 1 si c'est le même jour de la semaine, plus 1 si c'est à cette heure-ci. Un café et un jour ne comptent qu'une fois.
+Le score d'un café est la somme, sur ses visites, du poids de récence multiplié par 1 si c'est le même jour de la semaine, plus 1 si c'est à cette heure-ci. Une visite qui n'a ni le jour ni l'heure ne pèse rien : un café fréquenté tous les après-midi ne passe pas devant celui du mardi matin. Un café et un jour ne comptent qu'une fois.
+
+La boisson et le quartier ne changent pas ce score, par choix : la boisson accompagne la suggestion, le quartier sert à la découverte.
 
 ## Raisons
 
@@ -57,14 +59,14 @@ La boisson habituelle n'est donnée que si le membre l'a déclarée au moins deu
 - Pour la suggestion, tout ce qui n'est pas « ouvert pour sûr » : horaires inconnus, jour férié sans annonce, jour particulier aujourd'hui (même annoncé ouvert), fermeture dans la demi-heure.
 - Un quartier où il est passé moins de 3 jours distincts : pas de « quartier habituel ».
 
-Si l'habituel est fermé, `commeDhab` rend l'habitude suivante quand il y en a une de nette ; `habitudes` garde l'habituel en tête avec `ouvert: false`, pour que l'écran puisse le dire.
+Si l'habituel est fermé, `commeDhab` rend l'habitude suivante parmi les cafés ouverts, sauf si deux d'entre eux sont au coude à coude ; `habitudes` garde l'habituel en tête avec `ouvert: false`, pour que l'écran puisse le dire.
 
 ## Réglages du membre
 
 Le moteur reçoit `{ off, since }` et ne les stocke pas.
 
 - `off` : refus des suggestions. Tout rend vide.
-- `since` : jour de la remise à zéro. Seules les visites des jours suivants comptent. Le journal n'est ni lu autrement ni modifié.
+- `since` : jour de la remise à zéro. Seules les visites des jours suivants comptent. Le journal n'est ni lu autrement ni modifié. Un café déjà visité avant ce jour reste visité : il n'est pas proposé comme découverte.
 
 Où garder ces deux réglages se décide en phase 2. Sur l'appareil, aucune migration ; sur le compte, il faut une migration, donc l'accord de Quentin.
 
@@ -72,6 +74,7 @@ Où garder ces deux réglages se décide en phase 2. Sur l'appareil, aucune migr
 
 - Aucune position : ni GPS, ni distance, ni « au plus proche ». Une découverte se départage dans l'ordre du guide.
 - Tout est à l'heure de Bruxelles, comme le statut d'ouverture.
+- Une seule ville à la fois : la liste des cafés passée au moteur est celle d'une ville.
 - Le moteur ne doit jamais tourner dans une page mise en cache pour tous : son résultat dépend du membre.
 - Le résultat ne va ni dans la mesure d'audience ni dans un journal.
 - Tests : `tests/unit/habitudes.test.ts`, sur des données fictives.
