@@ -3,7 +3,8 @@ import Capacitor
 
 public struct CapacitorView: UIViewControllerRepresentable {
     public func makeUIViewController(context: Context) -> CAPBridgeViewController {
-        AppViewController()
+        // Mode natif : toujours la même webview, gardée par AppRouter, qu'elle soit à l'écran ou non.
+        AppRouter.isNative ? AppRouter.shared.web : AppViewController()
     }
 
     public func updateUIViewController(_ vc: CAPBridgeViewController, context: Context) {}
@@ -11,6 +12,16 @@ public struct CapacitorView: UIViewControllerRepresentable {
 
 final class AppViewController: CAPBridgeViewController {
     private var loading: NSKeyValueObservation?
+    private var moved: NSKeyValueObservation?
+
+    /// Mode natif : la webview, hors écran au lancement, part de la page Explorer du site et non de l'accueil. L'accueil lance le guide
+    /// de première ouverture (src/scripts/guide.ts), qui s'ouvrirait sans être vu puis surgirait au premier onglet web.
+    /// `appStartPath` ne convient pas : Capacitor exige alors ce chemin dans www/. Les autres pages restent permises par `allowNavigation`.
+    override func instanceDescriptor() -> InstanceDescriptor {
+        let descriptor = super.instanceDescriptor()
+        if AppRouter.isNative, descriptor.serverURL == "https://wheres.coffee/fr/" { descriptor.serverURL = "https://wheres.coffee/fr/explore/" }
+        return descriptor
+    }
 
     override func capacitorDidLoad() {
         bridge?.registerPluginInstance(NearbyPlugin())
@@ -20,9 +31,18 @@ final class AppViewController: CAPBridgeViewController {
         if #available(iOS 16.2, *) { bridge?.registerPluginInstance(TourPlugin()) } // absent avant : le site ne propose pas le tour
         guard let webView else { return }
         // Page chargée, ou échouée (hors ligne) : dans les deux cas l'intro n'a plus rien à attendre.
+        // En mode natif, c'est Explorer qui lève l'intro (NativeRoot) : la webview charge hors écran.
         loading = webView.observe(\.isLoading) { webView, _ in
-            if !webView.isLoading { DispatchQueue.main.async { LaunchIntro.shared.ready() } }
+            guard !webView.isLoading else { return }
+            #if DEBUG
+            Perf.mark("web-loaded \(webView.url?.path ?? "")")
+            #endif
+            if !AppRouter.isNative { DispatchQueue.main.async { LaunchIntro.shared.ready() } }
         }
+        #if DEBUG // repères de mesure : une adresse du site peut nommer un membre, elle ne s'écrit pas dans les journaux d'une app publiée
+        moved = webView.observe(\.url) { webView, _ in Perf.mark("web-url \(webView.url?.path ?? "")") }
+        #endif
+        if AppRouter.isNative { AppRouter.shared.attach(webView) }
         // Glisser depuis le bord gauche pour revenir. Le geste de Safari emporte toute la page, menu compris : on ne donne au site
         // que la course du doigt, et lui ne déplace que l'écran (src/scripts/router.ts).
         let edge = UIScreenEdgePanGestureRecognizer(target: self, action: #selector(swipeBack))

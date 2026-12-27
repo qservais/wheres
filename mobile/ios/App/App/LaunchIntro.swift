@@ -75,6 +75,7 @@ final class LaunchIntro {
     }
 
     private func close() {
+        if window != nil { Perf.mark("intro-closed") }
         window?.isHidden = true
         window = nil
     }
@@ -214,7 +215,7 @@ final class IntroPlugin: CAPPlugin, CAPBridgedPlugin {
     let pluginMethods: [CAPPluginMethod] = [CAPPluginMethod(name: "ready", returnType: CAPPluginReturnPromise)]
 
     @objc func ready(_ call: CAPPluginCall) {
-        DispatchQueue.main.async { LaunchIntro.shared.ready() }
+        if !AppRouter.isNative { DispatchQueue.main.async { LaunchIntro.shared.ready() } } // mode natif : Explorer lève l'intro
         call.resolve()
     }
 }
