@@ -43,7 +43,7 @@ test('iPhone neuf, deux accords : une demande par étape, alertes vérifiées, E
   await phone(page);
   await page.goto('/fr/');
   await title(page, 'Tu prends un café ?');
-  await expect(guide(page).getByRole('link', { name: 'Déjà membre ? Se connecter' })).toHaveAttribute('href', '/fr/connexion/?next=%2Ffr%2F');
+  await expect(guide(page).getByRole('link', { name: 'Déjà membre ? Me connecter' })).toHaveAttribute('href', '/fr/connexion/?next=%2Ffr%2F');
   await press(page, 'C’est parti');
   expect(await asked(page)).toEqual([]); // rien avant le geste
   await onlyContinue(page);
@@ -81,7 +81,7 @@ test('position refusée : la suite s’enchaîne, sans message ni écran d’ale
   await onlyContinue(page);
   await press(page, 'Continuer');
   await title(page, 'Ton premier tampon');
-  await expect(guide(page)).toContainText('touche « J’y suis allé »');
+  await expect(guide(page)).toContainText('touche « Tamponner »');
   await press(page, 'Retour'); // la réponse est donnée : ce n'est plus un écran de demande
   await expect(guide(page).getByRole('status')).toHaveText('Tu peux explorer les cafés par ville.');
   await expect(guide(page).getByRole('button', { name: 'Passer' })).toBeVisible();
