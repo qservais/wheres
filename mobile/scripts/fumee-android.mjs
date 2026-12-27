@@ -194,7 +194,8 @@ sh('input swipe 500 1500 500 900 500');
 await sleep(1500);
 nodes = await ui();
 const before = rows(nodes).map((n) => Math.round(n.top));
-const names = (n) => n.filter((x) => x.cls.endsWith('TextView') && x.text).map((x) => x.text).join(' | ');
+// Les textes de la liste, sans ceux de la barre (repliée avant, rouverte après une recréation).
+const names = (n) => n.filter((x) => x.cls.endsWith('TextView') && x.text && !['Explorer', 'Carte', 'Passeport', 'Moi'].includes(x.text)).map((x) => x.text).join(' | ');
 const seen = names(nodes);
 shot('5-filtre-et-defilement');
 tap(rows(nodes).at(-2) ?? rows(nodes)[0]);
