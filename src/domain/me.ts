@@ -69,10 +69,10 @@ export async function passportView(db: Db, me: SessionUser) {
     })),
     recent: pp.history.filter((v) => v.retro !== 'unknown').slice(0, 5).map((v) => ({ ...passage(v), cafe: place(v) })),
     stickers: [
-      ...pp.mine.map((b) => ({ id: b.badgeId, name: stickerName(info[b.badgeId]), description: info[b.badgeId].description, family: info[b.badgeId].family as string, art: png(badgeArtSrc(b.badgeId)), at: new Date(b.awardedAt) })),
-      ...pp.shopMine.map((b) => { const s = ownedSticker(b.stickerId)!; return { id: s.id, name: s.info.name, description: s.info.description, family: s.info.family as string, art: png(stickerSrc(s.art)), at: new Date(b.createdAt) }; }),
-      // Sticker secret : seulement une fois obtenu. Son dessin n'existe qu'en SVG.
-      ...secrets.map((s) => ({ id: s.id as string, name: s.label ?? s.name, description: s.explanation ?? s.message, family: 'secret', art: `/api/scc/${s.id}.svg`, at: new Date(s.awardedAt) })),
+      ...pp.mine.map((b) => ({ id: b.badgeId, name: stickerName(info[b.badgeId]), description: info[b.badgeId].description, family: info[b.badgeId].family as string, art: png(badgeArtSrc(b.badgeId)), seen: true, at: new Date(b.awardedAt) })),
+      ...pp.shopMine.map((b) => { const s = ownedSticker(b.stickerId)!; return { id: s.id, name: s.info.name, description: s.info.description, family: s.info.family as string, art: png(stickerSrc(s.art)), seen: true, at: new Date(b.createdAt) }; }),
+      // Sticker secret : seulement une fois obtenu. `seen` faux : sa révélation reste à jouer. Son dessin n'existe qu'en SVG.
+      ...secrets.map((s) => ({ id: s.id as string, name: s.label ?? s.name, description: s.explanation ?? s.message, family: 'secret', art: `/api/scc/${s.id}.svg`, seen: s.seen, at: new Date(s.awardedAt) })),
     ].sort((a, b) => +b.at - +a.at).map(({ at, ...s }) => ({ ...s, awardedOn: civilDay(at) })),
     goals: visibleGoals(pp).map((id) => ({ id, name: stickerName(info[id]), description: info[id].description, family: info[id].family, art: png(badgeArtSrc(id)), ...progress[id], href: reachHref(id, info[id], 'fr', pp.countryOf).href })),
     next: reach ? { id: reach.id, text: goalText(reach.id, info[reach.id], reach.p.target - reach.p.current) } : null,

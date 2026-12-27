@@ -42,7 +42,7 @@ describe('GET /api/cafes/{ville}/{cafe}.json', () => {
     await call('liege', 'cafe-a');
     const n = spy.mock.calls.length;
     spy.mockRestore();
-    expect(n).toBe(16); // dont 7 pour les habitués, les avis et les alentours
+    expect(n).toBe(13); // dont 4 pour les habitués, les avis et les alentours
   });
   it('café fermé pour de bon : la fiche répond encore, comme sur le web', async () => {
     expect((await call('liege', 'cafe-f')).body.cafe).toMatchObject({ status: 'closed', open: { state: 'closed_for_good' } });

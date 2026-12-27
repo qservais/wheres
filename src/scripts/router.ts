@@ -271,7 +271,7 @@ history.replaceState = function (...args: Parameters<typeof replaceState>) {
 const root = document.documentElement;
 // Page embarquée dans l'app V3 (app.css) : un lien vers une autre page est à l'app, qui pousse son écran et l'anime. Le routeur n'anime que ce qu'il
 // mène lui-même : une vue de la même page, ou la suite d'un formulaire. Ni geste de retour, ni onglets lus d'avance.
-const embedded = root.dataset.shell === 'native';
+const embedded = root.matches('[data-app][data-shell="native"]');
 let chosen: { next: Screen; behind: Screen | null; tab: boolean; back: boolean; silent: boolean; post: boolean } | null = null;
 let swiped = false, slow = 0, count = 0, day = new Date().toDateString();
 addEventListener('popstate', (e) => { swiped = pull !== null || (e as PopStateEvent & { hasUAVisualTransition?: boolean }).hasUAVisualTransition === true; }, true); // Safari a déjà animé son geste

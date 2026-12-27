@@ -51,7 +51,7 @@ Tout statut autre que 200, ou une réponse qui n'est pas du JSON (le site sert u
     "open": { "state": "open", "lead": "Ouvert", "rest": "jusqu’à 18 h" },
     "menu": { "priced": true, "delivery": false, "sections": [{ "name": "Cafés", "detail": "toute la journée", "items": [{ "name": "Espresso", "price": 2.8, "note": "origine du mois" }, { "name": "Filtre du jour", "price": null, "note": null }] }] },
     "links": { "website": "https://kawa.example", "instagram": "https://www.instagram.com/kawa.example/", "facebook": null, "phone": "+3242230232" },
-    "regulars": { "total": 2, "crown": { "handle": "lea-cafe", "url": "https://wheres.coffee/fr/membres/lea-cafe/", "days": 9 }, "rows": [{ "rank": 1, "handle": "lea-cafe", "url": "https://wheres.coffee/fr/membres/lea-cafe/", "days": 9 }, { "rank": 2, "handle": "noe", "url": null, "days": 3 }] },
+    "regulars": { "crown": { "handle": "lea-cafe", "url": "https://wheres.coffee/fr/membres/lea-cafe/", "days": 9 }, "rows": [{ "rank": 1, "handle": "lea-cafe", "url": "https://wheres.coffee/fr/membres/lea-cafe/", "days": 9 }, { "rank": 2, "handle": "noe", "url": null, "days": 3 }] },
     "reviews": {
       "liked": [{ "tag": "filtre", "label": "Bon filtre", "count": 4 }],
       "items": [{ "id": "01AVIS", "author": "lea-cafe", "url": "https://wheres.coffee/fr/membres/lea-cafe/", "body": "Un filtre net, un accueil simple.", "createdAt": "2026-12-12T10:00:00.000Z", "tags": [{ "tag": "filtre", "label": "Bon filtre" }], "reply": "Merci Léa !" }]
@@ -82,7 +82,7 @@ Tout statut autre que 200, ou une réponse qui n'est pas du JSON (le site sert u
 | `exceptions` | Jours particuliers validés, à partir d'aujourd'hui. `closed` vrai : fermé ce jour. `opens` et `closes` à `null` : heures non précisées. |
 | `hoursSource` | Page publique où les horaires ont été relevés, ou `null` (donnés par le gérant, ou sans source en ligne). `exceptions[].source` : pareil pour l'annonce d'un jour particulier. |
 | `regulars` | « Les habitués » vus par un invité : cinq lignes au plus, seulement les membres qui ont choisi d'apparaître. `crown` : la Couronne du comptoir, ou `null` (elle est à prendre). `days` : jours de visite confirmée. `url` : `null` si le profil n'est pas public. |
-| `reviews` | Avis publiés, vingt au plus, du plus récent au plus ancien. `author` vaut « Membre » si le profil n'est pas public. `liked` : « Ce que les membres ont aimé ». `reply` : la réponse du café, ou `null`. Un membre peut avoir bloqué un auteur : l'app connectée ne montre que les `id` présents dans `GET /api/reviews/?cafeId=`. |
+| `reviews` | Avis publiés, vingt au plus, du plus récent au plus ancien. `author` vaut « Membre » si le profil n'est pas public. `liked` : « Ce que les membres ont aimé ». `reply` : la réponse du café, ou `null`. Un membre peut avoir bloqué un auteur : l'app connectée ne montre que les `id` présents dans `GET /api/reviews/?cafeId=`. Si cette lecture échoue, elle ne montre aucun avis et propose de réessayer : jamais ceux d'un auteur peut-être bloqué. |
 | `nearby`, `sameSpirit` | « Autour de ce café » (`meters` à vol d'oiseau) et « Dans le même esprit » (`common` : l'envie partagée). Photo et horaires : dans `/api/cafes.json`, par `id`. |
 | `open` | La ligne de disponibilité de la fiche web, mot pour mot. Voir plus bas. |
 | `menu` | Carte relevée, ou `null`. `priced` faux : aucun prix connu, le titre est « Au menu » et pas « Les prix ». `delivery` vrai : ce sont des prix en livraison, à dire. `price` en euros, ou `null`. `note` : précision d'un article, ou `null`. |
@@ -144,7 +144,13 @@ Ces routes existent pour le site et servent aussi aux apps, avec la session du s
 
 ## Écrans d'un membre
 
-Lectures privées pour les écrans natifs, avec la session du site. Toujours 200 et `private, no-store`. Sans session : `{ "signedIn": false }` et rien d'autre, sauf la Boutique, dont le catalogue se lit sans compte. Aucune n'écrit, n'attribue ni ne marque quoi que ce soit comme vu. Une panne ou un statut autre que 200 ne veut jamais dire « déconnecté ».
+Lectures privées pour les écrans natifs, avec la session du site. Toujours 200 et `private, no-store`. Sans session : `{ "signedIn": false }` et rien d'autre, sauf la Boutique, dont le catalogue se lit sans compte. Aucune route n'attribue ni ne marque quoi que ce soit comme vu.
+
+Une panne ne veut jamais dire « déconnecté » : si la session ne peut pas être lue, ces routes, `GET /api/favorites/` et `GET /api/visits/` répondent 503 (`{ "error": "indisponible" }`). L'app garde ce qu'elle montrait et réessaie. Seul un 200 avec `signedIn` faux veut dire déconnecté.
+
+Deux écritures communes au site ont lieu avant la route, dans `src/middleware.ts` :
+- **Session prolongée** : une session de plus d'un jour est prolongée de 30 jours, et la réponse porte un `Set-Cookie`. L'app doit le garder (même magasin de cookies que la webview), sinon le membre est déconnecté à l'ancienne échéance.
+- **Jour d'activité** : la première lecture de `/api/me/` de la journée le note, comme l'ouverture d'une page, avec un cookie `wc_day`. Un sticker secret en dépend : il peut donc arriver à ce moment-là, avec `seen` faux.
 
 | Route | Contenu | Requêtes en base (invité, membre) |
 |---|---|---|
@@ -155,7 +161,7 @@ Lectures privées pour les écrans natifs, avec la session du site. Toujours 200
 | `GET /api/me/favorites/` | À visiter, puis déjà visités | 0, 2 |
 | `GET /api/me/journal/?cafeId=` | Mes passages dans un café, avec ma note et ma photo | 0, 2 |
 
-S'y ajoute la lecture de la session, commune à toutes les routes. Le détail public d'un café (`/api/cafes/{ville}/{café}.json`) en fait 16. `cafeId` absent : 400.
+S'y ajoute la lecture de la session, commune à toutes les routes. Le détail public d'un café (`/api/cafes/{ville}/{café}.json`) en fait 13. `cafeId` absent : 400.
 
 ### Moi
 
@@ -172,7 +178,7 @@ S'y ajoute la lecture de la session, commune à toutes les routes. Le détail pu
 { "signedIn": true, "woffees": 370, "counts": { "cafes": 12, "cities": 1, "stickers": 10 }, "pending": false, "activeCity": "liege",
   "cities": [{ "slug": "liege", "name": "Liège", "countrySlug": "belgique", "cafes": 12, "discovered": true, "complete": false, "progress": { "current": 12, "target": 37, "hint": "Encore 25 cafés à découvrir." }, "firstDay": "2026-10-17" }],
   "recent": [{ "id": "01VISITE", "day": "2026-12-26", "status": "confirmed", "drink": "Flat white", "cafe": { "id": "01EXEMPLE", "slug": "kawa", "name": "Kawa", "citySlug": "liege", "cityName": "Liège", "countrySlug": "belgique" } }],
-  "stickers": [{ "id": "bronze:liege", "name": "Liège · Bronze", "description": "5 cafés de Liège.", "family": "ville", "art": "/brand/stickers/png/02-bronze-5.png", "awardedOn": "2026-11-02" }],
+  "stickers": [{ "id": "bronze:liege", "name": "Liège · Bronze", "description": "5 cafés de Liège.", "family": "ville", "art": "/brand/stickers/png/02-bronze-5.png", "seen": true, "awardedOn": "2026-11-02" }],
   "goals": [{ "id": "or:liege", "name": "Liège · Or", "description": "19 cafés de Liège.", "family": "ville", "art": "/brand/stickers/png/04-half-city.png", "current": 12, "target": 19, "href": "/fr/belgique/liege/?nonvisites=1#toutes" }],
   "next": { "id": "or:liege", "text": "Plus que 7 cafés à Liège pour décrocher le sticker Or !" },
   "streak": { "weeks": 3, "best": 5, "joker": false, "thisWeek": true },
@@ -181,7 +187,7 @@ S'y ajoute la lecture de la session, commune à toutes les routes. Le détail pu
 
 - `day` suit la précision du souvenir : `2026-12-26`, `2026-12`, ou `null` sans date. `status` : `confirmed`, `declared` ou `souvenir`.
 - `pending` : un sticker est mérité mais pas encore attribué. La lecture ne l'attribue pas ; le passeport du site le fait à son ouverture, un tampon aussi. L'app peut alors ouvrir `/fr/passport/`.
-- `art` : PNG, ou `null` quand le site dessine un repli. Un sticker secret (`family` : `secret`) n'est là qu'une fois obtenu, avec un dessin SVG. Rien ne dit combien il en reste ni lesquels.
+- `art` : PNG, ou `null` quand le site dessine un repli. Un sticker secret (`family` : `secret`) n'est là qu'une fois obtenu, avec un dessin SVG. `seen` faux : il n'a pas encore été révélé ; l'app joue la révélation avant de l'afficher dans la collection, puis envoie `POST /api/scc/reveal/`, qui les marque tous comme vus. `seen` est toujours vrai pour les autres stickers. Rien ne dit combien il en reste ni lesquels.
 
 ### Boutique
 

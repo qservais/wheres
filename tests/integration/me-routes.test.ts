@@ -1,8 +1,10 @@
 import { env } from 'cloudflare:workers';
+import { eq } from 'drizzle-orm';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Db } from '../../src/db/client';
 import * as s from '../../src/db/schema';
 import { evaluateBadges } from '../../src/domain/badges';
+import { GET as detail } from '../../src/pages/api/cafes/[city]/[cafe].json';
 import { GET as bons } from '../../src/pages/api/me/bons';
 import { GET as favorites } from '../../src/pages/api/me/favorites';
 import { GET as moi } from '../../src/pages/api/me/index';
@@ -118,9 +120,11 @@ describe('Passeport', () => {
   it('sticker secret obtenu : nommé, compté, et rien des autres', async () => {
     await db.insert(s.secretStickers).values({ userId: 'ada', stickerId: SCC.zigzag, awardedAt: now });
     const { body } = await call('passport', ada), got = body.stickers.filter((x: any) => x.family === 'secret');
-    expect(got).toEqual([expect.objectContaining({ id: SCC.zigzag, art: `/api/scc/${SCC.zigzag}.svg` })]);
+    expect(got).toEqual([expect.objectContaining({ id: SCC.zigzag, art: `/api/scc/${SCC.zigzag}.svg`, seen: false })]);
     expect(body.counts.stickers).toBe(2);
     expect((await db.select().from(s.secretStickers))[0].seenAt).toBeNull(); // la révélation reste à faire
+    await db.update(s.secretStickers).set({ seenAt: now });
+    expect((await call('passport', ada)).body.stickers.every((x: any) => x.seen)).toBe(true);
     const others = Object.values(SCC).filter((id) => id !== SCC.zigzag);
     for (const id of others) expect(JSON.stringify(body)).not.toContain(id);
   });
@@ -179,4 +183,32 @@ describe('À visiter et journal d’un café', () => {
     for (const q of ['?cafeId=k9', '?cafeId=inconnu']) expect((await call('journal', ada, q)).body).toEqual({ signedIn: true, total: 0, passages: [], next: null });
     expect((await call('journal', ada, '')).res.status).toBe(400);
   });
+  it('plus de 30 passages : deux tranches sans trou ni doublon ; le curseur d’un autre membre ne montre jamais les siens', async () => {
+    const many = (userId: string, n: number) => Array.from({ length: n }, (_, i) => ({ id: `${userId}-${i}`, userId, cafeId: 'k4', visitedOn: new Date(Date.UTC(2026, 0, 1 + i)).toISOString().slice(0, 10), confirmation: 'declared' as const, createdAt: now }));
+    for (const v of [...many('ada', 35), ...many('zoe', 40)]) await db.insert(s.visits).values(v);
+    const first = (await call('journal', ada, '?cafeId=k4')).body, second = (await call('journal', ada, `?cafeId=k4&apres=${first.next}`)).body;
+    expect([first.total, first.passages.length, second.passages.length, second.next]).toEqual([35, 30, 5, null]);
+    expect(new Set([...first.passages, ...second.passages].map((p: any) => p.id)).size).toBe(35);
+    const zoes = (await call('journal', zoe, '?cafeId=k4')).body.next, got = (await call('journal', ada, `?cafeId=k4&apres=${zoes}`)).body;
+    expect(got.passages.length).toBeGreaterThan(0);
+    expect(got.passages.every((p: any) => p.id.startsWith('ada-'))).toBe(true);
+    expect((await call('journal', ada, "?cafeId=k4&apres=1' OR 1=1")).body.passages).toHaveLength(30); // curseur illisible : la première tranche
+  });
+});
+
+it('fiche publique : ni avis signalé ou retiré, ni nom d’un profil privé, ni habitué qui n’a pas choisi d’apparaître', async () => {
+  const on = (id: string, n: number) => ({ id, userId: id.split('-')[0], cafeId: 'k1', visitedOn: `2026-11-0${n}`, confirmation: 'confirmed' as const, createdAt: now });
+  await seedUser(db, 'max'); await seedUser(db, 'privelea');
+  await db.insert(s.visits).values([on('zoe-1', 1), on('zoe-2', 2), on('vide-1', 1), on('max-1', 1), on('privelea-1', 1)]);
+  const set = (id: string, v: object) => db.update(s.user).set(v).where(eq(s.user.id, id));
+  await set('zoe', { handle: 'zoe-cachee' }); // la plus assidue, mais ni profil public ni classement
+  await set('vide', { handle: 'vide-classe', rankingOptIn: true });
+  await set('max', { handle: 'max-public', profilePublic: true });
+  await db.insert(s.reviews).values((['published', 'hidden', 'removed', 'published'] as const).map((status, i) => ({ id: `av${i}`, userId: ['max', 'zoe', 'vide', 'privelea'][i], cafeId: 'k1', body: `AVIS-${i}`, tags: [`tag${i}`], status, createdAt: now, updatedAt: now })));
+  const res = await detail({ ...apiCtx(new Request('https://wheres.coffee/api/cafes/liege/cafe-1.json'), ada, { city: 'liege', cafe: 'cafe-1' }), site: new URL('https://wheres.coffee') }) as Response;
+  const { cafe } = await res.json() as any, text = JSON.stringify(cafe);
+  expect(cafe.reviews.items.map((r: any) => [r.body, r.author, r.url]).sort()).toEqual([['AVIS-0', 'max-public', 'https://wheres.coffee/fr/membres/max-public/'], ['AVIS-3', 'Membre', null]]);
+  expect(cafe.reviews.liked.map((t: any) => t.tag).sort()).toEqual(['tag0', 'tag3']);
+  expect(cafe.regulars.rows.map((r: any) => [r.handle, r.url]).sort()).toEqual([['max-public', 'https://wheres.coffee/fr/membres/max-public/'], ['vide-classe', null]]);
+  for (const x of ['zoe', 'AVIS-1', 'AVIS-2', 'privelea', '@example.com']) expect(text, x).not.toContain(x);
 });

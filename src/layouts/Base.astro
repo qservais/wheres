@@ -129,7 +129,7 @@ const og = ogImage ?? { src: '/brand/og-default.png', alt: OG_ALT.default, width
       <slot />
     </main>
     {/* Page embarquée (app.css) : la barre native affiche le titre du document, sans le nom du site. Le même titre dans la page n'est plus que lu, pas montré deux fois. Ici, et pas dans un module : avant la première image. */}
-    <script is:inline>(function(d){if(d.documentElement.dataset.shell!=='native')return;function t(s){return s.replace(/\s+/g,' ').trim()}function f(){var h=d.querySelector('main h1');if(h)h.classList.toggle('visually-hidden',t(h.textContent)===t(d.title.replace(" · Where's Coffee?",'')))}f();d.addEventListener('astro:after-swap',f)})(document)</script>
+    <script is:inline>(function(d){var r=d.documentElement.dataset;if(!r.app||r.shell!=='native')return;function t(s){return s.replace(/\s+/g,' ').trim()}function f(){var h=d.querySelector('main h1');if(h)h.classList.toggle('visually-hidden',t(h.textContent)===t(d.title.replace(" · Where's Coffee?",'')))}f();d.addEventListener('astro:after-swap',f)})(document)</script>
     {footer && <AppFooter lang={lang} compact={footer === 'compact'} />}
     {tabbar && <TabBar lang={lang} back={back} />}
     {/* Coffee Tour lancé dans l'app iPhone (coffee-tour.ts) : rien sans tour en cours. */}

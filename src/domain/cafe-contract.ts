@@ -23,12 +23,13 @@ export function openLine(cafe: Pick<CafeDetail, 'status' | 'hours' | 'exceptions
   return { state: isOpen(s) ? 'open' : (s.state as 'closed' | 'unsure'), lead, rest: rest || null };
 }
 
+type CityCafe = Pick<CafeSummary, 'id' | 'slug' | 'name' | 'citySlug' | 'countrySlug' | 'lat' | 'lon' | 'tags'>;
 /** Ce que la fiche web montre à un invité autour du café : habitués, avis publiés, cafés de la ville. Lu sans membre courant, donc le même pour tous. */
-export interface Around { regulars: Awaited<ReturnType<typeof cafeRegulars>>; reviews: Awaited<ReturnType<typeof listReviews>>; reviewTags: Awaited<ReturnType<typeof tagCounts>>; city: CafeSummary[] }
+export interface Around { regulars: Pick<Awaited<ReturnType<typeof cafeRegulars>>, 'crown' | 'rows'>; reviews: Awaited<ReturnType<typeof listReviews>>; reviewTags: Awaited<ReturnType<typeof tagCounts>>; city: CityCafe[] }
 
 /** Profil d'un membre, seulement s'il l'a rendu public. */
 const member = (handle: string, open: boolean, site: URL | string) => ({ handle, url: open ? new URL(`/fr/membres/${handle}/`, site).href : null });
-const near = (c: CafeSummary) => ({ id: c.id, slug: c.slug, name: c.name, citySlug: c.citySlug, countrySlug: c.countrySlug });
+const near = (c: CityCafe) => ({ id: c.id, slug: c.slug, name: c.name, citySlug: c.citySlug, countrySlug: c.countrySlug });
 
 export function cafeContract(cafe: CafeDetail, { now, site, around }: { now: Date; site: URL | string; around: Around }) {
   const display = splitCafeName(cafe.name), sticker = partnerStickerOf(cafe.id);
@@ -57,7 +58,6 @@ export function cafeContract(cafe: CafeDetail, { now, site, around }: { now: Dat
       } : null,
       links: { website: cafe.website, instagram: cafe.instagram, facebook: cafe.facebook, phone: cafe.phone },
       regulars: {
-        total: around.regulars.total,
         crown: crown && { ...member(crown.handle, crown.public, site), days: crown.days },
         rows: around.regulars.rows.map((r) => ({ rank: r.rank, ...member(r.handle, r.public, site), days: r.days })),
       },

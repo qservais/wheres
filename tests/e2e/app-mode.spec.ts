@@ -936,6 +936,20 @@ test.describe('page embarquée', () => {
     await expect.poll(low).toBeLessThanOrEqual(page.viewportSize()!.height - BAR);
   });
 
+  test('l’attribut seul, dans un navigateur : le site garde sa barre, son titre et ses transitions', async ({ browser, baseURL, storageState }) => {
+    const web = await (await browser.newContext({ ...devices['iPhone 13'], baseURL, storageState })).newPage();
+    await web.addInitScript({ content: `new MutationObserver((_, o) => { if (document.documentElement) { document.documentElement.dataset.shell = 'native'; o.disconnect(); } }).observe(document, { childList: true });
+      const animate = Element.prototype.animate; window.entrees = 0; Element.prototype.animate = function (...a) { if (this.matches('main')) window.entrees++; return animate.apply(this, a); };` });
+    await web.goto('/fr/boutique/');
+    await expect(web.locator('html')).toHaveAttribute('data-shell', 'native');
+    await expect(web.locator('[data-tabbar] .tabbar')).toBeVisible();
+    await expect(web.getByRole('heading', { level: 1 })).not.toHaveClass(/visually-hidden/);
+    await web.locator('[data-tabbar] .tab', { hasText: 'Explorer' }).click();
+    await expect(web).toHaveURL(/\/explore\/$/);
+    await expect.poll(() => web.evaluate(() => (window as any).entrees)).toBe(1);
+    await web.context().close();
+  });
+
   test('feuille ouverte par l’app : « Où es-tu ? » reste entre l’encoche et la barre native', async ({ page }) => {
     await page.goto('/fr/boutique/');
     await page.evaluate(() => document.querySelector<HTMLElement>('[data-stamp]')!.click()); // comme NativeRoot.swift

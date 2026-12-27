@@ -3,7 +3,7 @@ import type { APIRoute } from 'astro';
 import { env } from 'cloudflare:workers';
 import { getDb } from '../../../../db/client';
 import { cafeContract } from '../../../../domain/cafe-contract';
-import { getCafe, getCity, listPublishedCafes } from '../../../../domain/cafes';
+import { getCafe, getCity, listedCafes } from '../../../../domain/cafes';
 import { cafeRegulars } from '../../../../domain/leaderboard';
 import { listReviews, tagCounts } from '../../../../domain/reviews';
 
@@ -16,7 +16,7 @@ export const GET: APIRoute = async ({ params, site, url }) => {
   const cafe = ok(params.city) && ok(params.cafe) ? await getCafe(db, params.city, params.cafe) : null;
   if (!cafe || !(await getCity(db, cafe.countrySlug, cafe.citySlug))) return Response.json({ error: 'not_found' }, { status: 404 });
   const [city, regulars, reviews, reviewTags] = await Promise.all([
-    listPublishedCafes(db, { citySlug: cafe.citySlug }), cafeRegulars(db, cafe.id, { limit: 5 }), listReviews(db, cafe.id, 20), tagCounts(db, cafe.id),
+    listedCafes(db, cafe.citySlug), cafeRegulars(db, cafe.id, { limit: 5 }), listReviews(db, cafe.id, 20), tagCounts(db, cafe.id),
   ]);
   return Response.json(cafeContract(cafe, { now: new Date(), site: site ?? url.origin, around: { city, regulars, reviews, reviewTags } }), { headers: { 'cache-control': 'public, s-maxage=300' } });
 };

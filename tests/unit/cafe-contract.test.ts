@@ -27,7 +27,7 @@ const cafe = (over: Partial<CafeDetail> = {}): CafeDetail => ({
   ...over,
 });
 const around: Around = {
-  regulars: { total: 2, crown: { userId: 'membre-prive-1', handle: 'ada', days: 4, public: true }, rows: [{ rank: 1, handle: 'ada', days: 4, public: true }, { rank: 2, handle: 'zoe', days: 1, public: false }], me: null },
+  regulars: { crown: { userId: 'membre-prive-1', handle: 'ada', days: 4, public: true }, rows: [{ rank: 1, handle: 'ada', days: 4, public: true }, { rank: 2, handle: 'zoe', days: 1, public: false }] },
   reviews: [{ id: 'av1', body: 'Très bon filtre.', tags: ['filtre'], createdAt: new Date('2026-06-01T08:00:00Z'), updatedAt: new Date('2026-06-02T08:00:00Z'), author: 'ada', handle: 'ada', reply: { body: 'Merci !', createdAt: new Date('2026-06-03T08:00:00Z') } }],
   reviewTags: [{ tag: 'filtre', count: 1 }],
   city: [{ ...cafe(), id: '01VOISIN', slug: 'voisin', name: 'Voisin', lat: 50.648 }, { ...cafe(), id: '01LOIN', slug: 'loin', name: 'Loin', tags: ['terrasse'], lat: 50.7 }, ...['a', 'b'].map((k) => ({ ...cafe(), id: k, slug: k, name: k, tags: [], lat: 50.6475 }))],
@@ -56,7 +56,7 @@ describe('contrat du détail d’un café (v1)', () => {
         open: { state: 'string', lead: 'string', rest: 'string' },
         menu: { priced: 'boolean', delivery: 'boolean', sections: [{ name: 'string', detail: 'string', items: [{ name: 'string', price: 'number', note: 'string' }] }] },
         links: { website: 'string', instagram: 'string', facebook: 'null', phone: 'string' },
-        regulars: { total: 'number', crown: { handle: 'string', url: 'string', days: 'number' }, rows: [{ rank: 'number', handle: 'string', url: 'string', days: 'number' }] },
+        regulars: { crown: { handle: 'string', url: 'string', days: 'number' }, rows: [{ rank: 'number', handle: 'string', url: 'string', days: 'number' }] },
         reviews: { liked: [{ tag: 'string', label: 'string', count: 'number' }], items: [{ id: 'string', author: 'string', url: 'string', body: 'string', createdAt: 'string', tags: [{ tag: 'string', label: 'string' }], reply: 'string' }] },
         nearby: [{ id: 'string', slug: 'string', name: 'string', citySlug: 'string', countrySlug: 'string', meters: 'number' }], sameSpirit: [],
         url: 'string',
@@ -135,7 +135,7 @@ describe('contrat du détail d’un café (v1)', () => {
 
   it('habitués, avis, alentours : un profil privé n’a pas de lien, la réponse du café est là, les distances aussi', () => {
     const { regulars, reviews, nearby, sameSpirit } = build({ tags: ['terrasse'] }).cafe;
-    expect(regulars).toEqual({ total: 2, crown: { handle: 'ada', url: 'https://wheres.coffee/fr/membres/ada/', days: 4 }, rows: [{ rank: 1, handle: 'ada', url: 'https://wheres.coffee/fr/membres/ada/', days: 4 }, { rank: 2, handle: 'zoe', url: null, days: 1 }] });
+    expect(regulars).toEqual({ crown: { handle: 'ada', url: 'https://wheres.coffee/fr/membres/ada/', days: 4 }, rows: [{ rank: 1, handle: 'ada', url: 'https://wheres.coffee/fr/membres/ada/', days: 4 }, { rank: 2, handle: 'zoe', url: null, days: 1 }] });
     expect(reviews.items[0]).toMatchObject({ author: 'ada', tags: [{ tag: 'filtre', label: 'Bon filtre' }], reply: 'Merci !' });
     expect(nearby.map((c) => c.id)).toEqual(['a', 'b', '01VOISIN']);
     expect(nearby[2].meters).toBe(111);
