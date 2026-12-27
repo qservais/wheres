@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { backCopy, backState } from '../../src/lib/rebonjour';
-import { badgeArtSrc, BADGE_STICKERS, CITY_COMPLETE_STICKERS, STICKERS, stickerForBadge } from '../../src/lib/stickers';
+import { badgeArtSrc, BADGE_STICKERS, CITY_COMPLETE_STICKERS, crownVisual, PARTNER_STICKERS, STICKERS, stickerForBadge } from '../../src/lib/stickers';
 
 describe('registre des stickers', () => {
   it('48 ids uniques', () => {
@@ -49,4 +49,13 @@ describe('« Rebonjour ! » : état de la feuille du second passage', () => {
     expect(backCopy('tomorrow', first).go).toBeUndefined();
   });
   it('a son dessin', () => expect(badgeArtSrc('rebonjour')).toBe('/brand/stickers/49-rebonjour.svg'));
+});
+
+describe('visuel d’une couronne sur le profil', () => {
+  const tasse = { src: '/brand/ornaments/tasse-couronnee.svg', size: 44 };
+  const partner = PARTNER_STICKERS[0];
+  it('sans offre : la tasse couronnée', () => expect(crownVisual('cafe-sans-offre', new Set())).toEqual(tasse));
+  it('offre active sans sticker officiel : la tasse', () => expect(crownVisual('cafe-sans-sticker', new Set(['cafe-sans-sticker']))).toEqual(tasse));
+  it('offre active avec sticker officiel : le sticker, en 60 px', () => expect(crownVisual(partner.cafeId, new Set([partner.cafeId]))).toEqual({ src: `/brand/${partner.file}`, size: 60 }));
+  it('offre terminée : retour à la tasse', () => expect(crownVisual(partner.cafeId, new Set())).toEqual(tasse));
 });
