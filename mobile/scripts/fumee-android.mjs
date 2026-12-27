@@ -131,7 +131,10 @@ log(`${list.length} cafés dans le contrat ; fiche de test : ${link}`);
 // 1. Lancement à froid : Explorer natif, sans webview à l'écran.
 adb('logcat', '-c');
 log(launch().trim().split('\n').filter((l) => /Status|LaunchState|TotalTime|WaitTime/.test(l)).join(' | '));
-let nodes = await until('Explorer natif et ses lignes', (n) => has(n, 'wc-explore') && rows(n).length >= 3 && has(n, 'wc-native-bar'));
+// Le réseau de l'émulateur n'est pas toujours prêt au lancement : l'app dit alors que la liste manque, et réessaie seule.
+let nodes = await until('Explorer natif', (n) => has(n, 'wc-explore') && has(n, 'wc-native-bar'));
+if (!rows(nodes).length) { await sleep(1500); shot('0-sans-reseau'); log('liste pas encore reçue :', nodes.filter((n) => n.text).map((n) => n.text).join(' | ')); }
+nodes = await until('les lignes d’Explorer', (n) => rows(n).length >= 3, 90);
 await sleep(3000); // les vignettes
 shot('1-explorer');
 nodes = await ui();

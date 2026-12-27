@@ -83,6 +83,8 @@ fun ExploreScreen(router: AppRouter, list: LazyListState, bar: BarState, bottom:
     LaunchedEffect(Unit) { while (true) { delay(60_000); now = Instant.now() } }
     LifecycleResumeEffect(Unit) { now = Instant.now(); onPauseOrDispose {} }
     LaunchedEffect(Unit) { store.refresh() }
+    // Liste jamais reçue (lancement sans réseau) : on réessaie seul toutes les cinq secondes, en plus du bouton.
+    LaunchedEffect(store.phase) { while (store.phase == ExploreStore.Phase.FAILED) { delay(5_000); store.refresh() } }
     var refreshing by remember { mutableStateOf(false) }
     var slow by remember { mutableStateOf(false) } // en deçà d'une demi-seconde, un indicateur ne ferait que clignoter
     LaunchedEffect(Unit) { delay(500); slow = true }

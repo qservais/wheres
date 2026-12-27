@@ -7,6 +7,7 @@ import android.view.ViewGroup
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.platform.ViewCompositionStrategy
+import coffee.wheres.app.ui.DesignTokens
 import coffee.wheres.app.ui.NativeRoot
 import com.getcapacitor.BridgeActivity
 
@@ -22,6 +23,7 @@ class MainActivity : BridgeActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         if (bridge == null || !nativeExplorer()) return
+        window.decorView.setBackgroundColor(DesignTokens.crema.toInt()) // sous les barres du système : le papier, pas le blanc du thème
         val router = AppRouter(this, savedInstanceState?.getBundle(STATE)).also { this.router = it }
         addContentView(
             ComposeView(this).apply {

@@ -38,7 +38,7 @@ object Api {
         } finally {
             c.disconnect()
         }
-    }.getOrNull()
+    }.onFailure { Log.w("WCNet", "échec réseau : ${it.javaClass.simpleName}") }.getOrNull() // le type de panne, jamais l'adresse ni le contenu
 
     /** Le corps d'une réponse 200, sinon null : tout autre statut veut dire panne. */
     suspend fun text(url: String): String? = withContext(Dispatchers.IO) { fetch(url) { it.inputStream.bufferedReader().use { r -> r.readText() } } }
