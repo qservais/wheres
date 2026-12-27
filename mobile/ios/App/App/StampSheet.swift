@@ -1,5 +1,6 @@
 import CoreLocation
 import SwiftUI
+import WebKit
 
 /// « Ma visite » : la feuille du tampon, en natif. Membre connecté, position déjà permise : « Tamponner » puis « Confirmer sur place »,
 /// deux gestes, sans page web. Les règles restent au serveur (Stamp, CafeGuide.swift) ; la feuille n'affiche que ce qu'il répond.
@@ -257,5 +258,109 @@ struct NearbySheet: View {
         .presentationDetents([.medium, .large])
         .presentationDragIndicator(.visible)
         .tint(T.cobalt)
+    }
+}
+
+// MARK: Entrées du tampon
+
+/// Le tampon, à part du routeur : deux entrées (`stamp(_:)` pour un café, `stampNearby()` sans café), la lecture du passage du jour,
+/// l'envoi et la reprise après connexion. Du routeur, il ne lui faut que le relais vers le site (`call`, `siteReady`), l'endroit où l'on
+/// est (`place`), la feuille présentée (`sheet`) et les chemins du site (`stampOnSite`, `signIn`, `stampPicker`).
+extension AppRouter {
+    static let locatingText = "On cherche où tu es…"
+
+    /// Tampon sans café (tampon central hors d'une fiche). Position déjà permise : les cafés à portée, calculés sur l'appareil (la position
+    /// ne part nulle part). Un seul : sa feuille ; plusieurs ou aucun à portée : on choisit. Sans permission, ou position trop vague : la
+    /// feuille « Où es-tu ? » du site. La lecture se voit, il n'y en a qu'une, et rien ne s'ouvre si l'écran a changé entre-temps.
+    func stampNearby() {
+        guard Self.nativeStamp, Self.locationAllowed else { return stampPicker() }
+        guard !locating else { return }
+        locating = true
+        UIAccessibility.post(notification: .announcement, argument: Self.locatingText)
+        let at = place
+        Task {
+            let here = await readPosition()
+            locating = false
+            guard at == place else { return } // l'écran a changé pendant la lecture : rien ne s'ouvre par-dessus
+            guard let here else { return stampPicker() }
+            let near = Stamp.nearby(store.cafes, meters: { $0.meters(from: here) }, accuracy: here.horizontalAccuracy)
+            if let only = Stamp.direct(near) { stamp(only) } else if near.isEmpty { stampPicker() } else { sheet = .nearby(near) }
+        }
+    }
+
+    /// « Tamponner » : le site dit d'abord où en est le passage du jour (GET /api/visits/?cafeId=). Pas de passage : la feuille native ;
+    /// déjà noté : la feuille, pour confirmer seulement ; déjà confirmé, ou état inconnu : la fiche du site (« Rebonjour ! ») ; invité : la
+    /// connexion du site, puis retour et feuille rouverte (Stamp.path). Une lecture à la fois, et rien ne s'ouvre si l'écran a changé.
+    func stamp(_ cafe: Cafe) {
+        Kit.impact()
+        if case .stamp = sheet { return }
+        guard !opening else { return }
+        opening = true
+        let at = place
+        Task {
+            defer { opening = false }
+            let day = Self.nativeStamp && cafe.status != "closed" ? await visitDay(cafeId: cafe.id) : nil
+            guard at == place else { return }
+            switch Stamp.path(native: Self.nativeStamp, closed: cafe.status == "closed", day: day) {
+            case .sheet: if let day { sheet = .stamp(cafe, day) }
+            case .signIn: sheet = nil; signIn(for: cafe, stamp: true)
+            case .web: sheet = nil; stampOnSite(cafe)
+            }
+        }
+    }
+
+    /// Le passage du jour du membre dans ce café (GET /api/visits/?cafeId=), par le relais. nil : pas de réponse lisible. Dit aussi si
+    /// quelqu'un est connecté.
+    func visitDay(cafeId: String) async -> Stamp.Day? {
+        var json: [String: Any]?
+        #if DEBUG
+        if Debug.stampBase != nil { json = await Debug.site("api/visits/?cafeId=\(cafeId)", post: nil).flatMap { $0.status == 200 ? $0.body : nil } } else { json = await call(Self.dayScript, cafeId: cafeId) }
+        #else
+        json = await call(Self.dayScript, cafeId: cafeId)
+        #endif
+        guard let day = Stamp.Day(json) else { return nil }
+        if day.signedIn != signedIn { signedIn = day.signedIn }
+        return day
+    }
+    private static let dayScript = """
+    try { const r = await fetch('/api/visits/?cafeId=' + encodeURIComponent(id), { headers: { accept: 'application/json' }, signal: AbortSignal.timeout(8000) }); return r.ok ? await r.json() : null; } catch (e) { return null; }
+    """
+
+    /// POST /api/visits/, par le relais : les champs du formulaire du site, liés en arguments. Un seul envoi à la fois (Stamp.Flow).
+    /// La page du site n'est pas prête : rien ne part (`notSent`). Partie sans réponse au bout de 20 s : `lost`, la feuille ne reste jamais bloquée.
+    func sendVisit(_ fields: [String: String]) async -> Stamp.Sent {
+        #if DEBUG
+        if Debug.stampBase != nil { return await Debug.site("api/visits/", post: fields).map { .answer(status: $0.status, body: $0.body) } ?? .lost }
+        #endif
+        let js = """
+        const b = new FormData(); for (const k in fields) b.append(k, fields[k]);
+        const r = await fetch('/api/visits/', { method: 'POST', body: b, headers: { accept: 'application/json' }, signal: AbortSignal.timeout(15000) });
+        let body = {}; try { body = await r.json(); } catch (e) {}
+        return { status: r.status, body: body };
+        """
+        guard siteReady != nil else { return .notSent }
+        guard let out = await call(js, arguments: ["fields": fields], within: 20), let status = out["status"] as? Int else { return .lost }
+        return .answer(status: status, body: out["body"] as? [String: Any] ?? [:])
+    }
+
+    /// Le site émet « wc:visit » après une visite (CafeActions.astro) : un Coffee Tour en cours avance, la mesure la compte. Le même
+    /// événement, dans le monde de la page, avec le seul champ que le site y met. Pas pour un retour (« Rebonjour ! »), comme le site.
+    func visitRecorded(confirmed: Bool) {
+        web.webView?.evaluateJavaScript("document.dispatchEvent(new CustomEvent('wc:visit', { detail: { confirmed: \(confirmed) } }))")
+    }
+
+    /// Connecté pour tamponner : la page du site charge encore quand la fiche native reprend. On relit jusqu'à une réponse (10 s au plus),
+    /// puis la feuille s'ouvre si cette fiche est toujours l'écran du dessus et que le site y invite (Stamp.path).
+    func reopenStamp(_ cafe: Cafe) {
+        Task {
+            let until = Date().addingTimeInterval(10)
+            var day: Stamp.Day?
+            while day == nil, Date() < until {
+                day = await visitDay(cafeId: cafe.id)
+                if day == nil { try? await Task.sleep(nanoseconds: 400_000_000) }
+            }
+            guard let day, sheet == nil, path.last == .cafe(cafe.route), !showsWeb else { return }
+            if case .sheet = Stamp.path(native: Self.nativeStamp, closed: cafe.status == "closed", day: day) { sheet = .stamp(cafe, day) }
+        }
     }
 }
