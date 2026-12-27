@@ -64,7 +64,7 @@ const dayLabel = (d: string, month: boolean) => new Date(`${d}T12:00:00Z`).toLoc
       <span class="welcome"><img src="/brand/mascots/12-welcome.svg" alt="" width="256" height="256" /><span>Bienvenue&nbsp;!</span></span>
       <h1>Ton passeport t’attend</h1>
       <p class="lede">Connecte-toi pour garder tes adresses à visiter, tamponner tes visites au comptoir, gagner des stickers et des woffees, les points de la maison. Ton premier tampon confirmé sur place en rapporte {FIRST_STAMP_WOFFEES}. Pas de mot de passe à retenir.</p>
-      <a class="btn btn-ink" href={loginUrl(Astro.url)}>Se connecter</a>
+      <a class="btn btn-ink" href={loginUrl(Astro.url)}>Me connecter</a>
       <div>
         <ActionRow icon="explore" title="Explorer les cafés" desc="Le guide reste ouvert sans compte" href={u('explore/')} />
         <ActionRow icon="trophy" title="Classement" desc="Les membres qui ont le plus de cafés confirmés" href={u('classement/')} />
@@ -142,7 +142,7 @@ const dayLabel = (d: string, month: boolean) => new Date(`${d}T12:00:00Z`).toLoc
           {(news || yearStarted) && (
             <div class="rows">
               {news && <ActionRow icon="edit" title={t(lang, 'contrib.mine')} desc={`${news.title} ${news.body}`} href={u('profil/contributions/')} data-news />}
-              {yearStarted && <ActionRow icon="calendar" title="Ton année en cafés" desc={`${year} racontée avec tes vrais chiffres`} href={u('passport/annee/')} />}
+              {yearStarted && <ActionRow icon="calendar" title="Mon année en cafés" desc={`${year} racontée avec tes vrais chiffres`} href={u('passport/annee/')} />}
             </div>
           )}
         </div>

@@ -1,5 +1,5 @@
 ---
-// Actions de la fiche café (kit V8 § 2) : une rangée de 3 actions « Y aller » | « À visiter » | « J'y suis allé / J'y retourne »,
+// Actions de la fiche café (kit V8 § 2) : une rangée de 3 actions « Y aller » | « À visiter » | « Tamponner / Encore un tampon »,
 // puis une ligne d'état compacte (« 2 passages · Voir mon journal » ou « Pas encore visité ») et, dessous, « Dernier passage le 12 mars ».
 // Règle : un seul CTA de visite visible à la fois. Sur mobile, la barre du bas (TabBar, variante actions) porte toujours
 // le retour et le Passeport ; elle ne montre le CTA de visite que si celui de la rangée est hors écran
@@ -74,8 +74,8 @@ const souvenir = Astro.url.searchParams.has('souvenirs') ? { added: Number(Astro
 const momentSrc = stickerSrc(stickerById(CONFIRMED_VISIT_STICKER)); // « Tamponné ! » : moment de succès, pas un badge
 const barState = !user ? 'guest' : todayVisit ? (todayVisit.c === 'confirmed' ? 'done' : 'declared') : state && state.visits > 0 ? 'again' : 'new';
 const left = progress ? progress.total - progress.visited : 0;
-const goLabel = scan ? 'Tamponner mon passeport' : barState === 'again' ? "J'y retourne" : "J'y suis allé";
-const rowLabel = scan ? 'Tamponner' : goLabel; // la case de la rangée est trop étroite pour le libellé long (tronqué en 375 px)
+const goLabel = scan ? 'Tamponner mon passeport' : barState === 'again' ? 'Encore un tampon' : 'Tamponner';
+const rowLabel = 'Tamponner'; // la case de la rangée est trop étroite pour un libellé long (« Encore un tampon » tronqué en 375 px)
 // Premier gain, dit à l'invité qui scanne : première visite confirmée + First Sip + Premier tampon (montants de WOFFEE_RULES).
 const firstGain = WOFFEE_RULES.firstConfirmedVisit + 2 * WOFFEE_RULES.badge;
 // Progression contextualisée (kit V7 § 5) : seulement si le café compte réellement pour un objectif public non obtenu.
@@ -194,7 +194,7 @@ const visitCount = passages(state?.visits || 1);
         {user ? (
           <>
             <button type="button" class="tab tab-main go" popovertarget={sheetId} data-when="new again"><Icon name="nav-checkin" size={22} /><span>{goLabel}</span></button>
-            <button type="button" class="stamped" popovertarget={backId} data-when="done"><span class="tick" aria-hidden="true"><Icon name="check-circle" size={24} /></span>Tamponné aujourd'hui</button>
+            <button type="button" class="stamped" popovertarget={backId} data-when="done"><span class="tick" aria-hidden="true"><Icon name="check-circle" size={24} /></span>Tamponné aujourd’hui</button>
             <button type="submit" form={confirmId} class="tab tab-main" data-submit data-when="declared"><Icon name="visit-onsite" size={22} />Confirmer sur place</button>
           </>
         ) : (
@@ -384,7 +384,7 @@ const visitCount = passages(state?.visits || 1);
     if (r.visit.visitedOn === today) cta.dataset.bar = r.confirmed ? 'done' : 'declared';
     else if (was === 'new') cta.dataset.bar = 'again';
     if (backSheet && r.confirmed && r.visit.visitedOn === today && r.visit.confirmedAt) backSheet.dataset.first = String(r.visit.confirmedAt); // d'où « Rebonjour ! » compte ses 2 h
-    actions.querySelectorAll<HTMLElement>('.go > span').forEach((s) => { s.textContent = s.dataset.away = "J'y retourne"; });
+    actions.querySelectorAll<HTMLElement>('.tab-main.go > span').forEach((s) => { s.textContent = s.dataset.away = 'Encore un tampon'; }); // la rangée garde « Tamponner »
     // Carnet de la ville : cafés distincts, une revisite ne compte pas deux fois.
     const city = actions.querySelector<HTMLElement>('[data-city-progress]');
     const bar = city?.querySelector('progress');

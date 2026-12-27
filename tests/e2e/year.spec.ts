@@ -29,11 +29,11 @@ test.describe('année racontée', () => {
     await expect(page.locator('meta[name="robots"]')).toHaveAttribute('content', /noindex/);
     await page.goto('/fr/passport/');
     const link = page.locator('[data-year-link]');
-    await expect(link).toContainText('Ton année en cafés');
+    await expect(link).toContainText('Mon année en cafés');
     expect((await link.boundingBox())!.height).toBeGreaterThanOrEqual(44);
     await link.click();
     await expect(page).toHaveURL(/\/fr\/passport\/annee\/$/);
-    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Ton année en cafés');
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Mon année en cafés');
   });
 
   test('un écran plein par donnée : un titre chacun, jamais un zéro, rien ne déborde', async ({ page }) => {
@@ -63,7 +63,7 @@ test.describe('année racontée', () => {
     const n = await screens(page).count();
     const count = page.locator('[data-year-count]'), status = page.locator('[data-year-status]');
     await expect(count).toHaveText(`1 / ${n}`);
-    await expect(status).toHaveText(`Écran 1 sur ${n} : Ton année en cafés`);
+    await expect(status).toHaveText(`Écran 1 sur ${n} : Mon année en cafés`);
     // Toucher l'affiche (hors bouton) : écran suivant.
     await screens(page).first().click({ position: { x: 20, y: 300 } });
     await expect(count).toHaveText(`2 / ${n}`);
@@ -154,7 +154,7 @@ test.describe('année vide', () => {
 
   test('un état vide sobre qui renvoie vers Explorer : ni chiffre, ni zéro, ni récapitulatif', async ({ page }) => {
     await page.goto(PAGE);
-    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Ton année en cafés');
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Mon année en cafés');
     await expect(screens(page)).toHaveCount(1);
     await expect(page.locator('.paper')).toContainText('attend son premier café');
     await expect(page.locator('[data-count], .card, [data-year-count], [data-share]')).toHaveCount(0);

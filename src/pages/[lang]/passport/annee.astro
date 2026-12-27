@@ -56,13 +56,13 @@ const names = screens.flatMap((s) => (s.recap && s.name ? [[s.name, s.recap]] : 
 // Partage : un texte et l'adresse du site, jamais une page personnelle.
 const shareText = `Mon année ${y.year} en cafés : ${figures.slice(0, 3).map((r) => r.join(' ')).join(', ')}.`;
 ---
-<Base lang={lang} title="Ton année en cafés" description={`Ton année ${y.year} en cafés, avec tes vrais chiffres.`} canonical={new URL(`/${lang}/passport/annee/`, Astro.site).href} noindex tabbar={false}>
+<Base lang={lang} title="Mon année en cafés" description={`Ton année ${y.year} en cafés, avec tes vrais chiffres.`} canonical={new URL(`/${lang}/passport/annee/`, Astro.site).href} noindex tabbar={false}>
   <div class="yr" data-year>
     <a class="chip close" href={u('passport/')}><Icon name="close" size={18} />Fermer</a>
     {y.visits === 0 ? (
       <section class="scr" data-flat="crema" aria-labelledby="yr-t">
         <div class="mid">
-          <h1 id="yr-t" class="t">Ton année en cafés</h1>
+          <h1 id="yr-t" class="t">Mon année en cafés</h1>
           <div class="stage">
             <span class="disc"><img src="/brand/mascots/10-empty.svg" alt="" width="256" height="256" /></span>
             <div class="paper" data-empty>
@@ -81,7 +81,7 @@ const shareText = `Mon année ${y.year} en cafés : ${figures.slice(0, 3).map((r
         <p class="visually-hidden" role="status" data-year-status></p>
         <section class="scr" id="e-1" data-flat="cobalt" aria-labelledby="yr-t">
           <div class="mid">
-            <h1 id="yr-t" class="t">Ton année en cafés</h1>
+            <h1 id="yr-t" class="t">Mon année en cafés</h1>
             <div class="stage">
               <span class="disc"><img src="/brand/mascots/02-explore.svg" alt="" width="256" height="256" /></span>
               <div class="paper">

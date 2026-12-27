@@ -1,10 +1,10 @@
 import { test, expect, type Page } from '@playwright/test';
 
-// Fiche café (kit V8 § 2) : rangée de 3 actions (Y aller | À visiter | J'y suis allé / J'y retourne), ligne d'état compacte.
+// Fiche café (kit V8 § 2) : rangée de 3 actions (Y aller | À visiter | Tamponner / Encore un tampon), ligne d'état compacte.
 // Règle : un seul CTA de visite visible à la fois. La barre du bas (mobile) porte toujours retour + Passeport, et garde
 // le CTA de visite tant que la rangée n'est pas entièrement dégagée entre l'en-tête et la barre. Desktop : pas de barre.
 const FICHE = '/fr/belgique/liege/8grams-store/';
-const MAIN = /J'y suis allé|J'y retourne|Confirmer sur place|Tamponner mon passeport/;
+const MAIN = /Tamponner|Encore un tampon|Confirmer sur place|Tamponner mon passeport/;
 
 const barMain = (page: Page) => page.locator('[data-tabbar] .tabbar').locator('a:visible, button:visible').filter({ hasText: MAIN });
 /** CTA de visite réellement à l'écran (dans la fenêtre, ni caché). */
@@ -45,7 +45,7 @@ test('« J’y suis » : seulement au café, et seulement si la position est dé
   await page.goto(FICHE);
   const [lat, lon] = await page.locator('[data-cafe-actions]').evaluate((el) => [Number((el as HTMLElement).dataset.lat), Number((el as HTMLElement).dataset.lon)]);
   await page.waitForTimeout(400);
-  await expect(go).toHaveText("J'y suis allé"); // pas permise : ni question, ni lecture
+  await expect(go).toHaveText('Tamponner'); // pas permise : ni question, ni lecture
   expect(await page.evaluate(() => (window as any).reads)).toBe(0);
   await context.grantPermissions(['geolocation']);
   await context.setGeolocation({ latitude: lat + 0.0005, longitude: lon, accuracy: 20 }); // une cinquantaine de mètres
@@ -53,17 +53,17 @@ test('« J’y suis » : seulement au café, et seulement si la position est dé
   await expect(go).toHaveText("J'y suis");
   await context.setGeolocation({ latitude: lat + 0.01, longitude: lon, accuracy: 20 }); // parti, puis retour dans l'app
   await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
-  await expect(go).toHaveText("J'y suis allé");
+  await expect(go).toHaveText('Tamponner');
   await context.setGeolocation({ latitude: lat, longitude: lon, accuracy: 900 }); // trop imprécis pour l'affirmer
   await page.reload();
   await expect.poll(() => page.evaluate(() => (window as any).reads)).toBe(1);
-  await expect(go).toHaveText("J'y suis allé");
+  await expect(go).toHaveText('Tamponner');
 });
 
-test('invité : CTA « J’y suis allé » vers la connexion avec retour, un seul visible ; plus de panneau « Mon passage ici »', async ({ page }) => {
+test('invité : CTA « Tamponner » vers la connexion avec retour, un seul visible ; plus de panneau « Mon passage ici »', async ({ page }) => {
   await page.goto(FICHE);
   await expect(page.getByRole('heading', { name: 'Mon passage ici' })).toHaveCount(0);
-  await expect(page.locator('.trio').getByRole('link', { name: "J'y suis allé" })).toHaveAttribute('href', `/fr/connexion/?next=${encodeURIComponent(FICHE)}`);
+  await expect(page.locator('.trio').getByRole('link', { name: 'Tamponner' })).toHaveAttribute('href', `/fr/connexion/?next=${encodeURIComponent(FICHE)}`);
   await oneCta(page);
 });
 

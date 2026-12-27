@@ -20,7 +20,7 @@ const label = { pending: 'En cours de vérification', disputed: 'Contestée : on
 <Base lang={lang} title="Espace propriétaire" description="Gère gratuitement la fiche de ton café." canonical={new URL(`/${lang}/proprietaire/`, Astro.site).href} noindex>
   <section class="ow wrap" aria-labelledby="t">
     <div>
-      <h1 id="t">Tes cafés en gestion</h1>
+      <h1 id="t">Mes cafés en gestion</h1>
     </div>
     {cafesList.length > 0 ? (
       <ul class="list">
@@ -36,7 +36,7 @@ const label = { pending: 'En cours de vérification', disputed: 'Contestée : on
     )}
     {open.length > 0 && (
       <section aria-labelledby="d" class="claims">
-        <h2 id="d">Tes demandes</h2>
+        <h2 id="d">Mes demandes</h2>
         <ul class="list">
           {open.map((c) => (
             <li class="row"><span><strong>{c.cafeName}</strong><span class="hint">Envoyée le {c.createdAt.toLocaleDateString('fr-BE', { timeZone: 'Europe/Brussels' })}</span></span><span class={`pill ${c.status}`}>{label[c.status]}</span></li>
