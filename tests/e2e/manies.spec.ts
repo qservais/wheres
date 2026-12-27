@@ -110,6 +110,7 @@ test('réglage : désactiver retire la ligne et vide la page, réactiver les ren
   await page.locator('#manies .track').click(); // le geste du membre, une fois l'écran posé : un clic forcé pouvait tomber pendant l'arrivée de la page
   await expect(page.getByRole('switch', { name: /Mes petites manies/ })).toBeChecked();
   await page.getByRole('button', { name: 'Enregistrer les préférences' }).click();
+  await expect(page.getByText('Préférences enregistrées.')).toBeVisible(); // l'enregistrement est fini avant de quitter la page
   await page.goto('/fr/profil/');
   await expect(page.locator('[data-manies-row]')).toHaveCount(1);
 });

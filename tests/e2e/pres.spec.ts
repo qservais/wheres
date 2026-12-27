@@ -93,6 +93,7 @@ test('réglage coupé dans Paramètres : plus aucune adresse n’arrive sur le t
   await page.goto('/fr/profil/parametres/');
   await page.locator('#a-deux-pas .track').click();
   await page.getByRole('button', { name: 'Enregistrer les préférences' }).click();
+  await expect(page.getByText('Préférences enregistrées.')).toBeVisible(); // l'enregistrement est fini avant de quitter la page
   await expect(page.locator('input[type=checkbox][name=pres]')).not.toBeChecked();
   await page.goto(EXPLORE);
   expect(await list(page)).toEqual([]);
@@ -102,6 +103,7 @@ test('réglage coupé dans Paramètres : plus aucune adresse n’arrive sur le t
   await page.goto('/fr/profil/parametres/');
   await page.locator('#a-deux-pas .track').click();
   await page.getByRole('button', { name: 'Enregistrer les préférences' }).click();
+  await expect(page.getByText('Préférences enregistrées.')).toBeVisible(); // l'enregistrement est fini avant de quitter la page
   await page.goto(EXPLORE);
   expect((await list(page)).length).toBeGreaterThan(0);
 });
