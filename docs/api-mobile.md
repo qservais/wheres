@@ -1,0 +1,119 @@
+# Contrat de données des apps natives
+
+Les apps iOS et Android lisent ces routes JSON. Elles sont publiques : aucune session, aucun cookie, aucune donnée de membre. Le site et les apps partagent le même service et les mêmes données.
+
+Décision du 27/12/2026 (`docs/DECISIONS.md`, issue 219) : Explorer et la fiche café sont natifs, le reste de l'app reste chargé depuis le site.
+
+## Routes
+
+| Route | Contenu | Cache |
+|---|---|---|
+| `GET /api/cafes.json` | Liste des cafés listés, avec horaires et jours particuliers. Paramètres : `city`, `tags`, `q`, `near`. | 5 minutes, jamais avec `near` |
+| `GET /api/cafes/{citySlug}/{cafeSlug}.json` | Détail d'un café | 5 minutes |
+
+Le détail répond `404` avec `{ "error": "not_found" }` pour un café inconnu, une ville non publiée, un statut non visible ou un paramètre mal formé. Un café fermé pour de bon répond encore, comme sa fiche web.
+
+## Détail d'un café
+
+```json
+{
+  "v": 1,
+  "generatedAt": "2026-12-29T09:00:00.000Z",
+  "timezone": "Europe/Brussels",
+  "cafe": {
+    "id": "01EXEMPLE0000000000000000",
+    "slug": "kawa-hors-chateau",
+    "name": "Kawa (rue Hors-Château)",
+    "shortName": "Kawa",
+    "branch": "rue Hors-Château",
+    "address": "Rue Hors-Château 5",
+    "postalCode": "4000",
+    "cityName": "Liège",
+    "citySlug": "liege",
+    "countrySlug": "belgique",
+    "quartier": "Hors-Château",
+    "lat": 50.6466,
+    "lon": 5.5786,
+    "status": "published",
+    "toConfirm": false,
+    "tags": [{ "tag": "specialty", "label": "Café de spécialité" }, { "tag": "terrasse", "label": "Terrasse" }],
+    "specialties": ["café de spécialité", "cookies"],
+    "description": "Un comptoir étroit, un filtre du jour et des cookies maison.",
+    "priceNote": "Espresso à 2,80 €",
+    "photos": [{ "url": "/media/cafes/01EXEMPLE/1.webp?v=tpcao0", "thumb": "/media/cafes/01EXEMPLE/1.w320.webp?v=tpcao0", "large": "/media/cafes/01EXEMPLE/1.w1080.webp?v=tpcao0", "author": "Kawa Liège", "platform": "instagram" }],
+    "sticker": null,
+    "hours": [{ "weekday": 1, "opens": "08:30", "closes": "18:00" }, { "weekday": 2, "opens": "08:30", "closes": "18:00" }],
+    "hoursVerifiedAt": "2026-12-20T09:00:00.000Z",
+    "exceptions": [{ "date": "2026-12-31", "closed": false, "opens": "09:00", "closes": "15:00", "note": "Réveillon" }],
+    "open": { "state": "open", "lead": "Ouvert", "rest": "jusqu’à 18 h" },
+    "menu": { "priced": true, "sections": [{ "name": "Cafés", "detail": "toute la journée", "items": [{ "name": "Espresso", "price": 2.8 }, { "name": "Filtre du jour", "price": null }] }] },
+    "links": { "website": "https://kawa.example", "instagram": "https://www.instagram.com/kawa.example/", "facebook": null, "phone": "+32 4 223 02 32" },
+    "url": "https://wheres.coffee/fr/belgique/liege/kawa-hors-chateau/"
+  }
+}
+
+```
+
+| Champ | Règle |
+|---|---|
+| `v` | Version du contrat. Aujourd'hui `1`. |
+| `generatedAt` | Heure du calcul, en UTC. `open` vaut pour cet instant. |
+| `timezone` | Fuseau des horaires. Toutes les heures de `hours` et `exceptions` sont locales à ce fuseau. |
+| `name`, `shortName`, `branch` | Nom complet, titre sans l'antenne, antenne entre parenthèses ou `null`. |
+| `status` | `published`, `temp_closed` ou `closed`. |
+| `toConfirm` | Fiche sans date de vérification : informations à confirmer. |
+| `tags` | Attributs, avec le libellé affiché sur le site. |
+| `specialties` | Ce qui se boit ou se mange, comme « On y trouve ». |
+| `description` | Le mot de la rédaction, ou `null`. |
+| `photos` | Chemins relatifs à l'origine du site. `thumb` fait 320 px de large, `large` 1080 px. Liste vide sans photo. |
+| `sticker` | Sticker d'un café partenaire, en PNG, sinon `null`. |
+| `hours` | `weekday` : 0 pour lundi, 6 pour dimanche. Heures en `HH:MM`. Une fermeture avant l'ouverture veut dire après minuit. |
+| `hoursVerifiedAt` | Vérification la plus ancienne de la semaine, ou `null` sans horaires. |
+| `exceptions` | Jours particuliers validés, à partir d'aujourd'hui. `closed` vrai : fermé ce jour. `opens` et `closes` à `null` : heures non précisées. |
+| `open` | La ligne de disponibilité de la fiche web, mot pour mot. Voir plus bas. |
+| `menu` | Carte relevée, ou `null`. `priced` faux : aucun prix connu, le titre est « Au menu » et pas « Les prix ». `price` en euros, ou `null`. |
+| `links` | Site, Instagram, Facebook, téléphone. Chaque valeur peut être `null`. |
+| `url` | Adresse canonique de la fiche web, absolue. Sert au partage. |
+
+### `open`
+
+Le serveur fait le calcul avec la règle du site (`src/lib/open-status.ts`) : fuseau de Bruxelles, jours particuliers, jours fériés.
+
+| `state` | `lead` | `rest` |
+|---|---|---|
+| `open` | Ouvert | « jusqu’à 18 h », ou « Ferme dans 12 min » dans la dernière demi-heure |
+| `closed` | Fermé | « Rouvre à 14 h », « Rouvre demain à 8 h 30 », « Rouvre lundi », ou `null` |
+| `unsure` | Horaires à confirmer | `null` |
+| `temp_closed` | Temporairement fermé | une phrase de conseil |
+| `closed_for_good` | Définitivement fermé | une phrase d'explication |
+
+`unsure` : pas d'horaires, jour férié sans annonce du café, ou annonce sans heures. Dans ce cas l'app ne dit ni ouvert ni fermé.
+
+Les heures affichées contiennent des espaces insécables. L'app affiche `lead` et `rest` tels quels.
+
+La réponse reste en cache 5 minutes. Pour un état à la minute, l'app peut refaire le calcul avec `hours` et `exceptions`, comme `mobile/ios/App/Shared/Cafes.swift` le fait pour la liste. Hors ligne ou après une panne, elle montre « Horaires à confirmer » plutôt qu'un état périmé.
+
+## Ce que le contrat ne donne jamais
+
+Données de membre, sources internes d'un relevé, identifiant Google, règles des stickers secrets, auteur d'une proposition. Le test `tests/unit/cafe-contract.test.ts` le vérifie.
+
+## Compatibilité
+
+- On ajoute des champs. Une app ignore un champ qu'elle ne connaît pas.
+- On ne retire pas un champ, on ne le renomme pas et on ne change pas son type sans passer à `v: 2`.
+- Un nouvel état de `open.state` est un changement de version.
+- `tests/unit/cafe-contract.test.ts` fige la forme. Il échoue si un champ disparaît ou change de type.
+
+## Code
+
+| Fichier | Rôle |
+|---|---|
+| `src/domain/cafe-contract.ts` | Fabrique la réponse. Fonction pure. |
+| `src/pages/api/cafes/[city]/[cafe].json.ts` | Lit la base et appelle la fonction. |
+| `src/pages/api/cafes.json.ts` | Liste. |
+
+## Valeurs de design partagées
+
+`design/tokens.json` porte les couleurs de marque, les rôles, les tailles du kit, les espacements et les tailles de texte de base. `node scripts/design-tokens.mjs` génère `mobile/ios/App/Shared/DesignTokens.swift` et `mobile/android/app/src/main/java/coffee/wheres/app/ui/DesignTokens.kt`. Ces deux fichiers ne se modifient pas à la main.
+
+Le web garde `src/styles/tokens.css`. `tests/unit/design-tokens.test.ts` échoue si une valeur du JSON s'écarte du CSS ou si un fichier généré n'est pas à jour. Pour changer une valeur : la changer dans le CSS et dans le JSON, puis relancer le script.
