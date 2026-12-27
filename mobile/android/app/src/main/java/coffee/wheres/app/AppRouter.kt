@@ -21,6 +21,7 @@ import coffee.wheres.app.guide.ExploreStore
 import coffee.wheres.app.guide.Images
 import coffee.wheres.app.guide.MemberState
 import coffee.wheres.app.guide.Perf
+import coffee.wheres.app.guide.Pile
 import coffee.wheres.app.guide.Screen
 import coffee.wheres.app.guide.Site
 import coffee.wheres.app.guide.SiteLink
@@ -92,7 +93,10 @@ class AppRouter(private val activity: BridgeActivity, saved: Bundle?) {
     private var ready = false
     private var loadedOnce = false
     private var lastLink: Pair<String, Long>? = null
-    /** Réponses attendues du relais : un numéro tiré au hasard par appel, pour qu'une page ne puisse pas en fabriquer une. */
+    /**
+     * Réponses attendues du relais, sous un numéro tiré au hasard par appel : il écarte une réponse devinée ou tardive. Il ne protège pas
+     * d'un script de la page elle-même, qui partage le monde où le relais s'exécute : la page du site est déjà dans la frontière de confiance.
+     */
     private val pending = HashMap<String, CompletableDeferred<JSONObject?>>()
     private val random = SecureRandom()
     /** La couche Compose, posée par MainActivity. */
@@ -136,7 +140,7 @@ class AppRouter(private val activity: BridgeActivity, saved: Bundle?) {
         if (link is SiteLink.Outside) return
         // La même adresse reçue deux fois dans la seconde (deux portes du système pour un même lien) : une seule fois.
         val now = SystemClock.uptimeMillis()
-        if (lastLink?.let { it.first == url && now - it.second < 1_000 } == true) return
+        if (WebRetry.isRepeat(lastLink, url, now)) return
         lastLink = url to now
         when (link) {
             is SiteLink.Fiche -> scope.launch {
@@ -193,15 +197,15 @@ class AppRouter(private val activity: BridgeActivity, saved: Bundle?) {
     fun openCafe(cafe: Cafe) {
         Perf.mark("tap")
         if (path.isEmpty()) cameFromWeb = false
-        path = path + Screen.Fiche(cafe.route)
+        path = Pile.open(path, cafe.route) // deux touchers rapides : une seule fiche
     }
 
     /** Le quartier ou un attribut d'une fiche : la liste de ses cafés, par-dessus la fiche. Les filtres d'Explorer ne bougent pas. */
-    fun push(screen: Screen) { if (path.lastOrNull() != screen) path = path + screen }
+    fun push(screen: Screen) { path = Pile.push(path, screen) }
 
     /** Retour d'un cran : l'écran d'avant, puis Explorer, ou le site si la première fiche venait de lui. */
     fun back() {
-        path = path.dropLast(1)
+        path = Pile.back(path)
         if (path.isEmpty() && cameFromWeb) { cameFromWeb = false; show(null) }
     }
 
@@ -265,8 +269,9 @@ class AppRouter(private val activity: BridgeActivity, saved: Bundle?) {
     /**
      * Relais explicite tant que l'app n'a pas sa propre session : la requête part de la webview gardée vivante, en même origine, avec la
      * session du site. `body` est le corps d'une fonction asynchrone dont le seul paramètre, `id`, reçoit l'identifiant public du café comme
-     * donnée (encodé en JSON, jamais concaténé dans le code). La réponse revient par le canal `wcNative`, limité à l'origine du site et à la
-     * page principale, sous un numéro tiré au hasard. Aucun cookie n'est lu, rien d'autre ne passe par le pont.
+     * donnée (encodé en JSON, jamais concaténé dans le code). Le relais tourne dans le monde de la page du site, pas dans un monde isolé :
+     * il fait ce que la page pourrait faire elle-même, rien de plus. La réponse revient par le canal `wcNative`, limité à l'origine du site
+     * et à la page principale, et elle est relue comme une donnée (objet JSON, champs typés) avant usage. L'app ne lit aucun cookie.
      * null : la webview n'est pas sur le site, charge encore, ne sait pas relayer, ou n'a pas répondu en 9 s.
      */
     private suspend fun call(body: String, cafeId: String): JSONObject? {
@@ -287,7 +292,7 @@ class AppRouter(private val activity: BridgeActivity, saved: Bundle?) {
      */
     suspend fun memberState(cafeId: String): MemberState? {
         val out = call(
-            "var get=async function(path){try{var r=await fetch(path+'?ids='+encodeURIComponent(id),{headers:{accept:'application/json'},signal:AbortSignal.timeout(8000)});return r.ok?await r.json():null}catch(e){return null}};" +
+            "var get=async function(path){try{var r=await fetch(path+'?ids='+encodeURIComponent(id),{headers:{accept:'application/json'},signal:$SIGNAL});return r.ok?await r.json():null}catch(e){return null}};" +
                 "var a=await Promise.all([get('/api/likes/'),get('/api/favorites/')]);return{likes:a[0],favorites:a[1]}",
             cafeId,
         ) ?: return null
@@ -299,7 +304,7 @@ class AppRouter(private val activity: BridgeActivity, saved: Bundle?) {
     /** Une bascule du site (POST, formulaire `cafeId`) : le cœur ou le signet. Le statut, et le corps s'il est du JSON. */
     suspend fun toggle(api: SiteApi, cafeId: String): Pair<Int, JSONObject>? {
         val out = call(
-            "var b=new FormData();b.append('cafeId',id);var r=await fetch('${api.path}',{method:'POST',body:b,headers:{accept:'application/json'},signal:AbortSignal.timeout(8000)});" +
+            "var b=new FormData();b.append('cafeId',id);var r=await fetch('${api.path}',{method:'POST',body:b,headers:{accept:'application/json'},signal:$SIGNAL});" +
                 "var body={};try{body=await r.json()}catch(e){}return{status:r.status,body:body}",
             cafeId,
         ) ?: return null
@@ -372,14 +377,21 @@ class AppRouter(private val activity: BridgeActivity, saved: Bundle?) {
                 delay(100)
                 if (!settling || target != url) return@launch
                 // Arrivée à l'adresse demandée, ou ailleurs si elle redirige (connexion) : le voile se lève.
-                val arrived = pathOf(web.url) == wanted || (web.url != before && (api || pathOf(web.url) == "/fr/connexion/"))
-                if (arrived && web.progress == 100) { delay(120); settle(false); return@launch }
+                // Une connexion demandée alors que la session existe déjà revient aussitôt à la page du café : c'est une arrivée aussi.
+                val arrived = pathOf(web.url) == wanted || (web.url != before && (api || detour?.endsOnCafe == true))
+                if (arrived && web.progress == 100) { delay(120); landed(); return@launch }
             }
             if (!settling || target != url) return@launch
             // Le routeur du site n'a pas répondu : on charge l'adresse, dans les seuls cas que WebRetry.shouldReload admet.
             if (WebRetry.shouldReload(url, before, web.url, web.progress != 100, fromSystem)) web.loadUrl(url)
-            settle(false)
+            landed()
         }
+    }
+
+    /** Le voile se lève : ce que le site a fait pendant qu'il était posé (un retour immédiat au café) est relu maintenant, pas ignoré. */
+    private fun landed() {
+        settle(false)
+        web.url?.let(::webMoved)
     }
 
     private val backCallback = object : OnBackPressedCallback(true) {
@@ -463,11 +475,15 @@ class AppRouter(private val activity: BridgeActivity, saved: Bundle?) {
         } else if (!showsWeb) {
             // La webview, hors écran, vient d'ouvrir une fiche (lien reçu par le pont) : la fiche native la remplace.
             val link = SiteLink.parse(url)
-            if (link is SiteLink.Fiche && store.cafe(link.route) != null && this.path != listOf(Screen.Fiche(link.route))) this.path = listOf(Screen.Fiche(link.route))
+            // Si cette fiche est déjà dans la pile, rien : la pile n'est pas réduite à elle.
+            if (link is SiteLink.Fiche && store.cafe(link.route) != null && Screen.Fiche(link.route) !in this.path) this.path = listOf(Screen.Fiche(link.route))
         }
     }
 
     private companion object {
+        /** Délai de 8 s côté page quand le WebView le sait (Chrome 103) ; sinon rien : le natif a déjà le sien (9 s). */
+        const val SIGNAL = "(window.AbortSignal&&AbortSignal.timeout?AbortSignal.timeout(8000):undefined)"
+
         /**
          * Injecté au début de chaque document du site. Un lien vers Explorer ou vers la fiche d'un café de la ville du guide, touché dans le
          * site : l'app décide avant le routeur du site (même motif que l'iPhone). Les autres pages, même de forme voisine, les liens avec `?`

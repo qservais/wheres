@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
@@ -204,7 +205,7 @@ fun RemoteImage(url: String?, px: Int, modifier: Modifier = Modifier, scale: Con
 /** `Seg` du site : les vues d'un même écran. Piste papier foncé, segment actif en pilule Cobalt, 48 dp. */
 @Composable
 fun <K> Seg(label: String, items: List<Pair<K, String>>, on: K, modifier: Modifier = Modifier, pick: (K) -> Unit) {
-    Row(modifier.fillMaxWidth().clip(CircleShape).background(T.paperLo).semantics { contentDescription = label }) {
+    Row(modifier.fillMaxWidth().clip(CircleShape).background(T.paperLo).selectableGroup().semantics { contentDescription = label }) {
         items.forEach { (id, text) ->
             val active = id == on
             Box(

@@ -79,7 +79,7 @@ const CHECK = `JSON.stringify({
 })`;
 
 let horsLigne = 0; // nombre de fois où l'app a montré sa page hors ligne (réseau de l'émulateur pas encore prêt au lancement)
-async function evaluate(expression = CHECK) {
+async function evaluate(expression = CHECK, awaitPromise = false) {
   const pages = (await (await fetch('http://127.0.0.1:9222/json')).json()).filter((p) => p.type === 'page');
   const page = pages.find((p) => p.url.includes('wheres.coffee')) ?? pages[0];
   if (!page) throw new Error('aucune page dans la webview');
@@ -93,7 +93,7 @@ async function evaluate(expression = CHECK) {
       await call('Runtime.evaluate', { expression: "document.getElementById('retry')?.click()" });
       throw new Error(`page hors ligne affichée (${page.url}), nouvel essai`);
     }
-    const { result: r } = await call('Runtime.evaluate', { expression, returnByValue: true });
+    const { result: r } = await call('Runtime.evaluate', { expression, returnByValue: true, awaitPromise });
     return JSON.parse(r.result.value);
   } finally { ws.close(); }
 }
@@ -365,7 +365,13 @@ if (rich) {
 
   // Signet d'un invité : la connexion du site (aucune écriture), puis retour à la fiche.
   await up();
-  await webNow('avant le signet', `{ url: location.href, pret: document.readyState }`);
+  // Garde-fou : ce script ne doit jamais pouvoir écrire en production. Le signet n'est touché que si le site lui-même répond, à l'instant,
+  // qu'aucune session n'est ouverte (lecture réelle de /api/favorites/). Sinon on s'arrête là, sans toucher.
+  adb('forward', '--remove-all');
+  adb('forward', 'tcp:9222', `localabstract:webview_devtools_remote_${pid()}`);
+  const session = await evaluate(`fetch('/api/favorites/?ids=x', { headers: { accept: 'application/json' } }).then((r) => r.json()).then((j) => JSON.stringify({ signedIn: j.signedIn }))`, true);
+  log('avant le signet, /api/favorites/ répond', session);
+  assert.strictEqual(session.signedIn, false, 'une session est ouverte (ou le site ne dit pas le contraire) : le signet n’est pas touché');
   nodes = await ui();
   tap(nodes.find((n) => n.id === 'wc-signet'));
   await until('la connexion du site', (n) => webview(n) && !has(n, 'wc-native-bar'), 30);

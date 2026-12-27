@@ -63,6 +63,7 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -109,50 +110,60 @@ import kotlinx.coroutines.launch
 
 /** Cœur et signet d'une fiche : ce que le site a répondu pour ce café, et les bascules. Un état par fiche, jamais partagé avec une autre. */
 private class Member(private val router: AppRouter, private val route: CafeRoute, private val scope: CoroutineScope) {
-    /** null : pas encore su, rien n'est présumé. */
+    /** null : pas su (pas encore lu, ou une réponse s'est perdue). Rien n'est présumé, et on relit avant de basculer. */
     var liked by mutableStateOf<Boolean?>(null)
     var likes by mutableStateOf<Int?>(null)
     var favorite by mutableStateOf<Boolean?>(null)
-    /** Une requête est partie : le toucher suivant attend sa réponse (pas de double envoi). */
-    private val sending = HashSet<AppRouter.SiteApi>()
+    /** Une requête est partie : le bouton montre l'attente, et le toucher suivant attend sa réponse (pas de double envoi). */
+    var sendingLike by mutableStateOf(false)
+        private set
+    var sendingFavorite by mutableStateOf(false)
+        private set
+    /** Une époque par bascule : une lecture lancée avant ne peut pas écrire après (MemberState.mayWrite). */
+    private var likeEpoch = 0
+    private var favoriteEpoch = 0
     private val onScreen get() = router.path.lastOrNull() == Screen.Fiche(route) && !router.showsWeb
 
     /**
-     * Cœurs, le mien, signet et connexion, lus sur le site en un aller-retour. Une part dont la bascule est en cours n'est pas écrasée.
-     * `before` : la lecture qui précède une bascule depuis un état inconnu, la seule qui écrit pendant un envoi.
+     * Cœurs, le mien, signet et connexion, lus sur le site en un aller-retour. Une part dont la bascule est en cours, ou est partie depuis
+     * le début de cette lecture, n'est pas écrasée. `own` : la lecture que fait une bascule elle-même, depuis un état inconnu.
      */
-    suspend fun read(before: AppRouter.SiteApi? = null): Boolean {
+    suspend fun read(own: AppRouter.SiteApi? = null): Boolean {
         val id = router.cafe(route)?.id ?: return false
+        val (l, f) = likeEpoch to favoriteEpoch
         val state = router.memberState(id) ?: return false
-        if (state.likes != null && (before == AppRouter.SiteApi.LIKE || AppRouter.SiteApi.LIKE !in sending)) { likes = state.likes; liked = state.liked }
-        if (state.signedIn != null && (before == AppRouter.SiteApi.FAVORITE || AppRouter.SiteApi.FAVORITE !in sending)) favorite = state.favorite
+        if (state.likes != null && MemberState.mayWrite(l, likeEpoch, sendingLike, own == AppRouter.SiteApi.LIKE)) { likes = state.likes; liked = state.liked }
+        if (state.signedIn != null && MemberState.mayWrite(f, favoriteEpoch, sendingFavorite, own == AppRouter.SiteApi.FAVORITE)) favorite = state.favorite
         return state.likes != null
     }
 
     /**
      * Interrupteur du site (POST /api/likes/), ouvert à tous. État inconnu : on le relit d'abord, pour ne pas retirer un cœur qu'on voulait
-     * donner. L'affichage change tout de suite ; la réponse le confirme, un échec l'annule et se dit.
+     * donner. L'affichage change tout de suite ; la réponse le confirme, un refus l'annule, une réponse perdue le rend inconnu ; l'échec se dit.
      */
     fun like(cafe: Cafe) {
-        if (!sending.add(AppRouter.SiteApi.LIKE)) return
+        if (sendingLike) return
+        sendingLike = true
         scope.launch {
             try {
                 if (MemberState.heartTap(liked) == MemberState.Tap.READ) {
                     read(AppRouter.SiteApi.LIKE)
                     if (liked == null) { router.say(FAILED); return@launch }
                 }
-                val was = liked to likes
+                val was = liked
+                val count = likes
                 val now = liked != true
+                likeEpoch++
                 liked = now
                 likes = likes?.let { maxOf(0, it + if (now) 1 else -1) }
                 val r = router.toggle(AppRouter.SiteApi.LIKE, cafe.id)
                 val on = r?.second?.opt("liked") as? Boolean
-                if (r != null && r.first == 200 && on != null) {
-                    liked = on
-                    likes = (r.second.opt("count") as? Number)?.toInt() ?: likes
-                } else { liked = was.first; likes = was.second; router.say(FAILED) }
+                liked = MemberState.afterToggle(was, r?.first, on)
+                likes = if (r?.first == 200 && on != null) (r.second.opt("count") as? Number)?.toInt() ?: likes else count
+                if (!(r?.first == 200 && on != null)) router.say(FAILED)
             } finally {
-                sending.remove(AppRouter.SiteApi.LIKE)
+                likeEpoch++
+                sendingLike = false
             }
             read()
         }
@@ -163,7 +174,8 @@ private class Member(private val router: AppRouter, private val route: CafeRoute
      * bascule depuis un état connu ; inconnu, on le relit d'abord, et s'il le reste on ne touche à rien.
      */
     fun keep(cafe: Cafe) {
-        if (!sending.add(AppRouter.SiteApi.FAVORITE)) return
+        if (sendingFavorite) return
+        sendingFavorite = true
         scope.launch {
             try {
                 if (MemberState.bookmarkTap(router.signedIn, favorite) == MemberState.Tap.READ) read(AppRouter.SiteApi.FAVORITE)
@@ -173,19 +185,20 @@ private class Member(private val router: AppRouter, private val route: CafeRoute
                     MemberState.Tap.TOGGLE -> Unit
                 }
                 val was = favorite
+                favoriteEpoch++
                 favorite = favorite != true
                 val r = router.toggle(AppRouter.SiteApi.FAVORITE, cafe.id)
                 val on = r?.second?.opt("favorite") as? Boolean
-                if (r != null && r.first == 200 && on != null) {
-                    favorite = on
-                    router.announce(if (on) "Ajouté à « À visiter »" else "Retiré de « À visiter »")
-                } else {
-                    favorite = was
+                favorite = MemberState.afterToggle(was, r?.first, on)
+                when {
+                    r?.first == 200 && on != null -> router.announce(if (on) "Ajouté à « À visiter »" else "Retiré de « À visiter »")
                     // Session perdue : la connexion, si cette fiche est toujours à l'écran. Tout autre échec se dit.
-                    if (r?.first == 401) { if (onScreen) router.signIn(cafe) } else router.say(FAILED)
+                    r?.first == 401 -> if (onScreen) router.signIn(cafe)
+                    else -> router.say(FAILED)
                 }
             } finally {
-                sending.remove(AppRouter.SiteApi.FAVORITE)
+                favoriteEpoch++
+                sendingFavorite = false
             }
             read()
         }
@@ -244,7 +257,11 @@ fun CafeScreen(route: CafeRoute, router: AppRouter, bar: BarState, bottom: Dp, m
     // Cœur et signet : tant que la fiche existe et que le site n'a pas répondu (la webview peut encore charger). Au retour du site, la
     // fiche est recomposée et relit donc son état.
     LaunchedEffect(route, lifecycle) {
-        lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) { while (!member.read()) delay(2_500) }
+        // Le délai double à chaque essai sans réponse, jusqu'à 30 s ; rien hors du premier plan.
+        lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            var wait = 2_500L
+            while (!member.read()) { delay(wait); wait = (wait * 2).coerceAtMost(30_000L) }
+        }
     }
     // Retour au premier plan avec un détail périmé : pas d'« Ouvert jusqu’à 18 h » d'avant pendant la relecture (que la boucle ci-dessus relance).
     LifecycleResumeEffect(route) {
@@ -284,8 +301,10 @@ fun CafeScreen(route: CafeRoute, router: AppRouter, bar: BarState, bottom: Dp, m
 private fun TopBar(cafe: Cafe?, past: Boolean, member: Member, router: AppRouter) {
     val context = LocalContext.current
     Row(
-        Modifier.fillMaxWidth().background(if (past) T.crema else Color.Transparent).statusBarsPadding().padding(horizontal = T.s3, vertical = T.s2)
-            .then(if (past) Modifier.testTag("wc-barre-opaque") else Modifier),
+        Modifier.fillMaxWidth().background(if (past) T.crema else Color.Transparent)
+            // Opaque, donc sourde aux touchers : rien de ce qu'elle cache (« Tamponner », une pastille) ne répond au travers.
+            .then(if (past) Modifier.pointerInput(Unit) {}.testTag("wc-barre-opaque") else Modifier)
+            .statusBarsPadding().padding(horizontal = T.s3, vertical = T.s2),
         horizontalArrangement = Arrangement.spacedBy(T.s2), verticalAlignment = Alignment.CenterVertically,
     ) {
         RoundButton(Icons.arrowLeft, "Retour", !past) { router.back() }
@@ -295,11 +314,11 @@ private fun TopBar(cafe: Cafe?, past: Boolean, member: Member, router: AppRouter
         if (cafe.status != "closed") {
             val likes = member.likes ?: 0
             Row(
-                Modifier.heightIn(min = T.tap).widthIn(min = T.tap).disc(!past)
+                Modifier.heightIn(min = T.tap).widthIn(min = T.tap).disc(!past).alpha(if (member.sendingLike) .45f else 1f) // l'envoi en cours se voit
                     .semantics(mergeDescendants = true) {
                         contentDescription = "J’aime"
                         selected = member.liked == true
-                        if (member.likes != null) stateDescription = if (likes == 1) "1 cœur" else "$likes cœurs"
+                        if (member.sendingLike) stateDescription = "Envoi en cours" else if (member.likes != null) stateDescription = if (likes == 1) "1 cœur" else "$likes cœurs"
                     }
                     .clickable(role = Role.Button) { member.like(cafe) }.padding(horizontal = if (likes > 0) 12.dp else 0.dp).testTag("wc-coeur"),
                 horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterHorizontally), verticalAlignment = Alignment.CenterVertically,
@@ -308,11 +327,11 @@ private fun TopBar(cafe: Cafe?, past: Boolean, member: Member, router: AppRouter
                 if (likes > 0) Label("$likes", T.sub, weight = FontWeight.Bold)
             }
             Box(
-                Modifier.size(T.tap).disc(!past)
+                Modifier.size(T.tap).disc(!past).alpha(if (member.sendingFavorite) .45f else 1f)
                     .semantics(mergeDescendants = true) {
                         contentDescription = "À visiter"
                         selected = member.favorite == true
-                        if (member.favorite == true) stateDescription = "Ajouté"
+                        if (member.sendingFavorite) stateDescription = "Envoi en cours" else if (member.favorite == true) stateDescription = "Ajouté"
                     }
                     .clickable(onClickLabel = if (router.signedIn == false) "Te connecter pour l’ajouter" else null, role = Role.Button) { member.keep(cafe) }.testTag("wc-signet"),
                 contentAlignment = Alignment.Center,

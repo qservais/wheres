@@ -515,6 +515,13 @@ enum class FicheTab {
  * Ce que fait le tampon central de la barre : sur une fiche, le tampon de ce café (null sinon) ; ailleurs, ou si le café est fermé pour
  * de bon ou pas encore connu, le sélecteur général « Où es-tu ? ».
  */
+/** La pile native, pas à pas. Jamais deux fois le même écran de suite : deux touchers rapides n'empilent pas deux fiches. */
+object Pile {
+    fun open(path: List<Screen>, route: CafeRoute): List<Screen> = push(path, Screen.Fiche(route))
+    fun push(path: List<Screen>, screen: Screen): List<Screen> = if (path.lastOrNull() == screen) path else path + screen
+    fun back(path: List<Screen>): List<Screen> = path.dropLast(1)
+}
+
 object StampTarget {
     fun resolve(top: Screen?, status: (CafeRoute) -> String?): CafeRoute? = top?.cafe?.takeIf { r -> status(r).let { it != null && it != "closed" } }
 }
@@ -543,6 +550,9 @@ object WebRetry {
      */
     fun shouldReload(target: String, before: String?, now: String?, loading: Boolean, fromSystem: Boolean): Boolean =
         !fromSystem && !loading && now == before && now != target && uri(target)?.path?.startsWith("/api/") != true
+
+    /** La même adresse reçue deux fois dans la seconde (deux portes du système pour un même lien) : la seconde est ignorée. */
+    fun isRepeat(last: Pair<String, Long>?, url: String, nowMs: Long): Boolean = last != null && last.first == url && nowMs - last.second in 0 until 1_000
 
     /** Connexion ouverte depuis une fiche (signet d'un invité) : ce que veut dire chaque adresse où passe la webview. */
     enum class SignIn { STAY, BACK_TO_FICHE, RELEASE }
@@ -581,5 +591,22 @@ data class MemberState(val likes: Int? = null, val liked: Boolean? = null, /** n
          */
         fun bookmarkTap(signedIn: Boolean?, favorite: Boolean?): Tap = if (signedIn == false) Tap.SIGN_IN else if (signedIn == true && favorite != null) Tap.TOGGLE else Tap.READ
         fun heartTap(liked: Boolean?): Tap = if (liked == null) Tap.READ else Tap.TOGGLE
+
+        /**
+         * L'état après une bascule envoyée. `status` null : la réponse est PERDUE (délai, webview partie) et le serveur a peut-être basculé ;
+         * l'état redevient inconnu, ce qui oblige à relire avant le prochain toucher. Réponse 200 lisible : ce que le serveur confirme.
+         * Toute autre réponse reçue (401, 404, 429) : rien n'a changé là-bas, l'ancienne valeur revient.
+         */
+        fun afterToggle(was: Boolean?, status: Int?, confirmed: Boolean?): Boolean? = when {
+            status == null -> null
+            status == 200 && confirmed != null -> confirmed
+            else -> was
+        }
+
+        /**
+         * Une lecture peut-elle écrire sa part ? Jamais pendant un envoi, ni si une bascule est partie depuis qu'elle a été lancée (`epoch`
+         * a changé) : elle porterait un état d'avant. Sauf la lecture faite par la bascule elle-même, juste avant d'envoyer (`own`).
+         */
+        fun mayWrite(readEpoch: Int, epoch: Int, sending: Boolean, own: Boolean): Boolean = own || (!sending && readEpoch == epoch)
     }
 }

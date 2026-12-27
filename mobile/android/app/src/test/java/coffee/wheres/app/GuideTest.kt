@@ -16,6 +16,7 @@ import coffee.wheres.app.guide.Grain
 import coffee.wheres.app.guide.Heure
 import coffee.wheres.app.guide.OpenStatus
 import coffee.wheres.app.guide.Phone
+import coffee.wheres.app.guide.Pile
 import coffee.wheres.app.guide.Site
 import coffee.wheres.app.guide.SiteLink
 import java.time.Instant
@@ -254,6 +255,50 @@ class GuideTest {
         val pile = listOf(Screen.Fiche(here), Screen.Liste(ListFilter(quartier = "Le Carré")), Screen.Liste(ListFilter(tag = "matcha")))
         assertEquals("la pile se retrouve après la mort du processus", pile, pile.map { it.encode() }.mapNotNull { Screen.decode(it) })
         for (bad in listOf(null, "", "c:liege/../x", "t:neuf", "q:", "x:y")) assertNull("$bad", Screen.decode(bad))
+    }
+
+    @Test fun pileEtLiens() {
+        // La pile du routeur : ouvrir, pousser, revenir ; jamais deux fois le même écran de suite.
+        val a = CafeRoute("liege", "a")
+        val b = CafeRoute("liege", "b")
+        var path = Pile.open(emptyList(), a)
+        assertEquals(listOf<Screen>(Screen.Fiche(a)), path)
+        assertEquals("deux touchers rapides : une seule fiche", path, Pile.open(path, a))
+        path = Pile.push(path, Screen.Liste(ListFilter(tag = "matcha")))
+        assertEquals("la même liste poussée deux fois : une seule", path, Pile.push(path, Screen.Liste(ListFilter(tag = "matcha"))))
+        path = Pile.open(path, b)
+        path = Pile.open(path, a)
+        assertEquals("la même fiche plus bas dans la pile n'empêche pas de la rouvrir", 4, path.size)
+        path = Pile.back(path); assertEquals(Screen.Fiche(b), path.last())
+        path = Pile.back(path); assertEquals(Screen.Liste(ListFilter(tag = "matcha")), path.last())
+        path = Pile.back(path); assertEquals(listOf<Screen>(Screen.Fiche(a)), path)
+        assertEquals(emptyList<Screen>(), Pile.back(Pile.back(path)))
+
+        // Le même lien reçu deux fois dans la seconde.
+        val u = "https://wheres.coffee/fr/carte/"
+        assertFalse(WebRetry.isRepeat(null, u, 5_000))
+        assertTrue(WebRetry.isRepeat(u to 5_000L, u, 5_400))
+        assertFalse("une seconde plus tard : un nouveau lien", WebRetry.isRepeat(u to 5_000L, u, 6_000))
+        assertFalse(WebRetry.isRepeat(u to 5_000L, "https://wheres.coffee/fr/passport/", 5_100))
+        assertFalse("horloge revenue en arrière : pas un doublon", WebRetry.isRepeat(u to 5_000L, u, 4_000))
+    }
+
+    @Test fun bascules() {
+        // Résultat d'une bascule → nouvel état.
+        assertEquals("confirmé par le serveur", true, MemberState.afterToggle(false, 200, true))
+        assertEquals(false, MemberState.afterToggle(false, 200, false))
+        assertNull("réponse perdue : le serveur a peut-être basculé, l'état redevient inconnu", MemberState.afterToggle(false, null, null))
+        assertNull(MemberState.afterToggle(true, null, null))
+        for (refus in listOf(401, 404, 429, 500)) assertEquals("refus $refus : rien n'a changé là-bas", true, MemberState.afterToggle(true, refus, null))
+        assertEquals("200 sans corps lisible (page de connexion suivie) : l'ancienne valeur", false, MemberState.afterToggle(false, 200, null))
+        assertEquals("après une réponse perdue, le toucher suivant relit d'abord", MemberState.Tap.READ, MemberState.heartTap(MemberState.afterToggle(true, null, null)))
+        assertEquals(MemberState.Tap.READ, MemberState.bookmarkTap(true, MemberState.afterToggle(true, null, null)))
+
+        // Garde d'époque : une lecture partie avant une bascule n'écrit pas après.
+        assertTrue("rien n'a bougé : la lecture écrit", MemberState.mayWrite(3, 3, sending = false, own = false))
+        assertFalse("une bascule est partie depuis", MemberState.mayWrite(3, 4, sending = false, own = false))
+        assertFalse("envoi en cours", MemberState.mayWrite(3, 3, sending = true, own = false))
+        assertTrue("la lecture de la bascule elle-même", MemberState.mayWrite(3, 3, sending = true, own = true))
     }
 
     @Test fun membre() {
