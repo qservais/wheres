@@ -30,6 +30,8 @@ Au lancement, l'app Android montre Explorer en Compose, puis la fiche d'un café
 - **Les données** viennent du contrat public (`docs/api-mobile.md`). La logique (ouverture, filtres, liens, formats) est dans `guide/Guide.kt`, sans Android, et se teste en JVM : `./gradlew testDebugUnitTest` (`app/src/test/`, mêmes exemples que `ios/tests/guide-test.swift`).
 - **Les liens** reçus (App Links, raccourcis, clics dans le site) passent tous par `SiteLink.parse` : `https`, l'hôte exact, ni port ni identifiants. Une fiche ou Explorer s'ouvrent en natif, le reste va au site.
 - **Pictos** : ceux du site, recopiés tracé pour tracé depuis `public/brand/icons/sprite.svg` dans `ui/Icons.kt`. Un picto redessiné se recopie à la main.
+- **Cœur et signet « À visiter »** : lus et basculés par un relais en même origine, un `fetch` exécuté dans la webview qui porte la session du site (`AppRouter.call`). Seuls l'identifiant public du café et la réponse passent par le pont ; aucun cookie n'est lu. Sans session, le signet mène à la connexion du site puis revient à la fiche.
+- **La pile native** : fiches et listes filtrées (quartier, attribut) se dépilent pas à pas ; chaque écran garde son onglet et sa position (`NativeRoot`, `rememberSaveableStateHolder`).
 - **Aucune bibliothèque tierce.** Compose et AndroidX seulement. Le chargeur d'images est maison (`guide/Store.kt`).
 
 **Retour arrière** : passer `wc_native_explorer` à `false` dans `android/app/src/main/res/values/wc_native.xml`, puis republier. L'app démarre alors comme avant, dans la webview seule. Pour l'essayer sans recompiler, sur un build debug : `adb shell am start -n coffee.wheres.app/.MainActivity --ez wc_native_explorer false` (un build publié ignore cet extra).

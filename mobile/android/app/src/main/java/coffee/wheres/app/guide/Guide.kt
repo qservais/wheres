@@ -466,3 +466,120 @@ class Grain {
     /** Nouvel écran, ou grain touché : la barre est ouverte. */
     fun open() { started = false; collapsed = false }
 }
+
+/** Une liste de résultats ouverte depuis une fiche : une envie (« Matcha ») ou un quartier (« Le Carré »). Les filtres d'Explorer n'y sont pour rien. */
+data class ListFilter(val tag: String? = null, val quartier: String? = null) {
+    val title: String get() = quartier ?: tag?.let(Envies::label) ?: ""
+    val filter: ExploreFilter get() = ExploreFilter(tags = setOfNotNull(tag), quartier = quartier)
+}
+
+/** Un écran de la pile native. La pile se dépile pas à pas : fiche, liste d'une envie, autre fiche, et retour dans l'ordre inverse. */
+sealed interface Screen {
+    data class Fiche(val route: CafeRoute) : Screen
+    data class Liste(val list: ListFilter) : Screen
+
+    val cafe: CafeRoute? get() = (this as? Fiche)?.route
+
+    /** La forme gardée pour retrouver la pile après la mort du processus. */
+    fun encode(): String = when (this) {
+        is Fiche -> "c:$route"
+        is Liste -> if (list.quartier != null) "q:${list.quartier}" else "t:${list.tag.orEmpty()}"
+    }
+
+    companion object {
+        /** null : une forme que l'app ne connaît pas (ou plus) ; l'écran est écarté, pas la pile. */
+        fun decode(s: String?): Screen? = when {
+            s == null || s.length > 200 -> null
+            s.startsWith("c:") -> CafeRoute.parse(s.substring(2))?.let(::Fiche)
+            s.startsWith("q:") && s.length > 2 -> Liste(ListFilter(quartier = s.substring(2)))
+            s.startsWith("t:") -> s.substring(2).takeIf { Envies.label(it) != null }?.let { Liste(ListFilter(tag = it)) }
+            else -> null
+        }
+    }
+}
+
+/** Les vues de la fiche, comme le `Seg` du site : « Infos », « Les prix » si une carte est relevée, « Journal » pour un membre connecté. */
+enum class FicheTab {
+    INFOS, PRIX, JOURNAL;
+
+    /** « Au menu » quand aucun prix n'est connu, comme le site. */
+    fun label(priced: Boolean) = when (this) { INFOS -> "Infos"; JOURNAL -> "Journal"; PRIX -> if (priced) "Les prix" else "Au menu" }
+
+    companion object {
+        fun available(menu: CafeDetail.Menu?, signedIn: Boolean): List<FicheTab> =
+            listOf(INFOS) + (if (menu?.sections?.any { it.items.isNotEmpty() } == true) listOf(PRIX) else emptyList()) + (if (signedIn) listOf(JOURNAL) else emptyList())
+    }
+}
+
+/**
+ * Ce que fait le tampon central de la barre : sur une fiche, le tampon de ce café (null sinon) ; ailleurs, ou si le café est fermé pour
+ * de bon ou pas encore connu, le sélecteur général « Où es-tu ? ».
+ */
+object StampTarget {
+    fun resolve(top: Screen?, status: (CafeRoute) -> String?): CafeRoute? = top?.cafe?.takeIf { r -> status(r).let { it != null && it != "closed" } }
+}
+
+/** Comment une adresse arrive à la webview, et quand on la rejoue. Les adresses sont des chaînes déjà passées par SiteLink. */
+object WebRetry {
+    enum class Delivery { BRIDGE, LOAD }
+
+    private fun uri(s: String?) = s?.let { runCatching { URI(it) }.getOrNull() }
+
+    /**
+     * Par le pont (appUrlOpen : le routeur du site change d'écran sans recharger, et Capacitor retient l'adresse tant que le site n'écoute
+     * pas) ou par un chargement complet. Un lien du système passe par le pont tant que la webview est en premier chargement ou sur le site ;
+     * si elle est ailleurs (page hors ligne), le pont ne livrerait rien maintenant : on charge. Une navigation de l'app ne passe par le pont
+     * que si le site est chargé et au repos.
+     */
+    fun delivery(fromSystem: Boolean, current: String?, loading: Boolean, loadedOnce: Boolean, site: String): Delivery {
+        val onSite = uri(current)?.host == site
+        return if (fromSystem) (if (!loadedOnce || onSite) Delivery.BRIDGE else Delivery.LOAD) else if (onSite && !loading) Delivery.BRIDGE else Delivery.LOAD
+    }
+
+    /**
+     * Rattrapage à 2,5 s : on ne recharge l'adresse que si la webview n'a pas bougé du tout depuis la demande et ne charge rien. Une adresse
+     * qui redirige (connexion, lien magique à usage unique) a bougé : la rejouer présenterait son jeton deux fois. Jamais sous `/api/`, et
+     * jamais pour un lien du système : le pont l'a reçu, rien ne prouve qu'il ne l'a pas livré (site lent).
+     */
+    fun shouldReload(target: String, before: String?, now: String?, loading: Boolean, fromSystem: Boolean): Boolean =
+        !fromSystem && !loading && now == before && now != target && uri(target)?.path?.startsWith("/api/") != true
+
+    /** Connexion ouverte depuis une fiche (signet d'un invité) : ce que veut dire chaque adresse où passe la webview. */
+    enum class SignIn { STAY, BACK_TO_FICHE, RELEASE }
+
+    fun signIn(path: String, cafePath: String, isBack: Boolean): SignIn {
+        val here = path.removeSuffix("/")
+        return when {
+            here == cafePath.removeSuffix("/") || isBack -> SignIn.BACK_TO_FICHE // connecté, le site revient au café ; ou retour à la page d'avant
+            here == "/fr/connexion" || path.startsWith("/api/auth/") -> SignIn.STAY
+            else -> SignIn.RELEASE // l'invité renonce et navigue dans le site : on ne le ramène pas d'un coup à la fiche
+        }
+    }
+}
+
+/**
+ * Ce que le site dit d'un café pour la personne qui regarde : cœurs, le sien, et « À visiter » si elle est connectée.
+ * Lu de GET /api/likes/?ids= et GET /api/favorites/?ids= ; ce qui manque reste null, rien n'est présumé.
+ */
+data class MemberState(val likes: Int? = null, val liked: Boolean? = null, /** null : la route n'a pas répondu. Faux : invité. */ val signedIn: Boolean? = null, val favorite: Boolean? = null) {
+    enum class Tap { SIGN_IN, TOGGLE, READ }
+
+    companion object {
+        fun of(cafeId: String, likes: JSONObject?, favorites: JSONObject?): MemberState {
+            val on = favorites?.bool("signedIn")
+            return MemberState(
+                likes = likes?.let { it.obj("counts")?.num(cafeId)?.toInt() ?: 0 },
+                liked = likes?.let { l -> l.arr("liked")?.strings()?.contains(cafeId) ?: false },
+                signedIn = on,
+                favorite = if (on == true) favorites?.arr("favorites")?.strings()?.contains(cafeId) ?: false else null,
+            )
+        }
+
+        /**
+         * Toucher le cœur ou le signet. Les routes du site sont des bascules : sans connaître l'état, on retirerait ce qu'on voulait ajouter.
+         * État inconnu : on le relit d'abord (READ), et s'il reste inconnu on ne fait rien et on le dit.
+         */
+        fun bookmarkTap(signedIn: Boolean?, favorite: Boolean?): Tap = if (signedIn == false) Tap.SIGN_IN else if (signedIn == true && favorite != null) Tap.TOGGLE else Tap.READ
+        fun heartTap(liked: Boolean?): Tap = if (liked == null) Tap.READ else Tap.TOGGLE
+    }
+}

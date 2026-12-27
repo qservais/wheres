@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.BasicTextField
@@ -42,6 +43,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.testTag
@@ -67,6 +69,7 @@ import coffee.wheres.app.guide.Envies
 import coffee.wheres.app.guide.ExploreFilter
 import coffee.wheres.app.guide.ExploreStore
 import coffee.wheres.app.guide.Heure
+import coffee.wheres.app.guide.ListFilter
 import coffee.wheres.app.guide.OpenStatus
 import coffee.wheres.app.guide.Site
 import java.time.Instant
@@ -214,7 +217,7 @@ fun Message(title: String, body: String, action: String, modifier: Modifier = Mo
 }
 
 @Composable
-private fun CafeRow(cafe: Cafe, status: OpenStatus, distance: String?, thumbPx: Int, open: () -> Unit) {
+internal fun CafeRow(cafe: Cafe, status: OpenStatus, distance: String?, thumbPx: Int, open: () -> Unit) {
     val place = listOfNotNull(cafe.branch, cafe.quartier, distance).filter { it.isNotEmpty() }.joinToString(" · ")
     Column(Modifier.clickable(onClickLabel = "Ouvrir la fiche", role = Role.Button, onClick = open).testTag("wc-row")) {
         Row(Modifier.fillMaxWidth().heightIn(min = T.rowH).padding(horizontal = T.s4, vertical = T.s3), horizontalArrangement = Arrangement.spacedBy(T.s3)) {
@@ -227,5 +230,38 @@ private fun CafeRow(cafe: Cafe, status: OpenStatus, distance: String?, thumbPx: 
             Icon(Icons.chevronRight, null, Modifier.padding(top = 4.dp).size(16.dp), T.cobalt)
         }
         Hairline(Modifier.padding(start = T.s4))
+    }
+}
+
+/**
+ * Les cafés d'une envie ou d'un quartier, ouverts depuis une fiche : une liste de résultats avec son titre, posée sur la pile.
+ * Les filtres d'Explorer ne sont pas touchés, et le retour rend la fiche d'où l'on vient.
+ */
+@Composable
+fun FilteredListScreen(list: ListFilter, router: AppRouter, bar: BarState, bottom: Dp, modifier: Modifier = Modifier) {
+    val store = router.store
+    var now by remember { mutableStateOf(Instant.now()) }
+    LaunchedEffect(Unit) { while (true) { delay(60_000); now = Instant.now() } }
+    val shown = remember(store.cafes, list, now) { list.filter.apply(store.cafes, now) }
+    val thumb = with(LocalDensity.current) { 76.dp.roundToPx() }
+    val state = rememberLazyListState()
+    // Opaque et sourde aux touchers : la fiche d'où l'on vient reste dessous.
+    Column(modifier.fillMaxSize().background(T.crema).pointerInput(Unit) {}.statusBarsPadding().testTag("wc-liste")) {
+        Row(Modifier.fillMaxWidth().padding(horizontal = T.s3, vertical = T.s2), verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.size(T.tap).clip(CircleShape).clickable(role = Role.Button) { router.back() }, contentAlignment = Alignment.Center) {
+                Icon(Icons.arrowLeft, "Retour", Modifier.size(22.dp), T.cobalt)
+            }
+            ScreenTitle(list.title, Modifier.weight(1f).padding(horizontal = T.s2).semantics { heading() })
+            Box(Modifier.size(T.tap)) // le titre reste centré
+        }
+        LazyColumn(Modifier.fillMaxSize().nestedScroll(bar.connection), state = state, contentPadding = PaddingValues(bottom = bottom)) {
+            item(key = "compte", contentType = "note") {
+                if (shown.isEmpty()) Label(if (store.cafes.isEmpty()) "La liste n’est pas encore chargée." else "Aucun café ici pour le moment.", align = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(horizontal = T.s5).padding(top = 56.dp))
+                else Label(if (shown.size == 1) "1 café" else "${shown.size} cafés", T.foot, T.muted, FontWeight.SemiBold, Modifier.padding(horizontal = T.s4, vertical = T.s2).semantics { heading() })
+            }
+            items(shown, key = { it.id }, contentType = { "cafe" }) { cafe ->
+                CafeRow(cafe, remember(cafe, now) { cafe.status(now) }, store.distance(cafe), thumb) { router.openCafe(cafe) }
+            }
+        }
     }
 }

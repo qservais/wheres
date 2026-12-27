@@ -6,6 +6,12 @@ import coffee.wheres.app.guide.CafeRoute
 import coffee.wheres.app.guide.Distance
 import coffee.wheres.app.guide.Envies
 import coffee.wheres.app.guide.ExploreFilter
+import coffee.wheres.app.guide.FicheTab
+import coffee.wheres.app.guide.ListFilter
+import coffee.wheres.app.guide.MemberState
+import coffee.wheres.app.guide.Screen
+import coffee.wheres.app.guide.StampTarget
+import coffee.wheres.app.guide.WebRetry
 import coffee.wheres.app.guide.Grain
 import coffee.wheres.app.guide.Heure
 import coffee.wheres.app.guide.OpenStatus
@@ -209,6 +215,89 @@ class GuideTest {
         g.open(); assertFalse("grain touché, ou nouvel écran : rouverte", g.collapsed)
         g.scrolled(400.0, 2000.0); g.scrolled(430.0, 2300.0); assertFalse("on repart d'où l'écran se trouve", g.collapsed)
         g.scrolled(445.0, 2600.0); assertTrue(g.collapsed)
+    }
+
+    @Test fun vuesEtPile() {
+        // Vues de la fiche : selon le menu et la connexion.
+        fun menu(json: String) = CafeDetail.parse("""{"cafe":{"id":"x","slug":"x","name":"X","menu":$json}}""")!!.menu
+        val carte = menu("""{"priced":true,"sections":[{"name":"Cafés","items":[{"name":"Espresso","price":2.8}]}]}""")
+        assertEquals("un seul onglet : pas de sélecteur", listOf(FicheTab.INFOS), FicheTab.available(null, false))
+        assertEquals(listOf(FicheTab.INFOS, FicheTab.PRIX), FicheTab.available(carte, false))
+        assertEquals(listOf(FicheTab.INFOS, FicheTab.PRIX, FicheTab.JOURNAL), FicheTab.available(carte, true))
+        assertEquals(listOf(FicheTab.INFOS, FicheTab.JOURNAL), FicheTab.available(null, true))
+        assertEquals("une carte sans article n'est pas une carte", listOf(FicheTab.INFOS), FicheTab.available(menu("""{"priced":true,"sections":[{"name":"Vide","items":[]}]}"""), false))
+        assertEquals("Les prix", FicheTab.PRIX.label(true)); assertEquals("Au menu", FicheTab.PRIX.label(false)); assertEquals("Journal", FicheTab.JOURNAL.label(true)); assertEquals("Infos", FicheTab.INFOS.label(false))
+
+        // Tampon central : le café de la fiche à l'écran, sinon le sélecteur général (null).
+        val here = CafeRoute("liege", "a")
+        val states = mapOf("a" to "published", "ferme" to "closed", "pause" to "temp_closed")
+        val known = { r: CafeRoute -> states[r.slug] }
+        assertNull("Explorer : « Où es-tu ? »", StampTarget.resolve(null, known))
+        assertEquals("fiche : ce café, sans le redemander", here, StampTarget.resolve(Screen.Fiche(here), known))
+        assertNull("fermé pour de bon : pas de tampon", StampTarget.resolve(Screen.Fiche(CafeRoute("liege", "ferme")), known))
+        assertEquals(CafeRoute("liege", "pause"), StampTarget.resolve(Screen.Fiche(CafeRoute("liege", "pause")), known))
+        assertNull("café pas encore connu : rien de présumé", StampTarget.resolve(Screen.Fiche(CafeRoute("liege", "inconnu")), known))
+        assertNull(StampTarget.resolve(Screen.Liste(ListFilter(tag = "matcha")), known))
+
+        // Attribut ou quartier → liste filtrée → autre fiche → retour pas à pas ; les filtres d'Explorer ne bougent pas.
+        val q = listOf(c.copy(quartier = "Centre"), cafe("b", tags = """["matcha"]""").copy(quartier = "Outremeuse"), cafe("z", tags = """["matcha"]""").copy(quartier = "Outremeuse"))
+        val root = ExploreFilter(query = "c", tags = setOf("brunch"))
+        var stack: List<Screen> = listOf(Screen.Fiche(here))
+        stack = stack + Screen.Liste(ListFilter(tag = "matcha"))
+        assertEquals("Matcha", ListFilter(tag = "matcha").title); assertEquals("Outremeuse", ListFilter(quartier = "Outremeuse").title)
+        assertEquals(listOf("b", "z"), ListFilter(tag = "matcha").filter.apply(q, monday).map { it.slug })
+        assertEquals(listOf("a"), ListFilter(quartier = "Centre").filter.apply(q, monday).map { it.slug })
+        stack = stack + Screen.Fiche(CafeRoute("liege", "b"))
+        stack = stack.dropLast(1); assertEquals(Screen.Liste(ListFilter(tag = "matcha")), stack.last())
+        stack = stack.dropLast(1); assertEquals("retour à la fiche d'où l'on vient", listOf<Screen>(Screen.Fiche(here)), stack)
+        assertEquals(ExploreFilter(query = "c", tags = setOf("brunch")), root)
+        val pile = listOf(Screen.Fiche(here), Screen.Liste(ListFilter(quartier = "Le Carré")), Screen.Liste(ListFilter(tag = "matcha")))
+        assertEquals("la pile se retrouve après la mort du processus", pile, pile.map { it.encode() }.mapNotNull { Screen.decode(it) })
+        for (bad in listOf(null, "", "c:liege/../x", "t:neuf", "q:", "x:y")) assertNull("$bad", Screen.decode(bad))
+    }
+
+    @Test fun membre() {
+        // État du membre lu sur le site : cœurs, signet, connexion. Rien de présumé quand une route manque.
+        val member = MemberState.of("a", JSONObject("""{"counts":{"a":5},"liked":["a"]}"""), JSONObject("""{"signedIn":true,"favorites":["a","b"]}"""))
+        assertEquals(MemberState(5, true, true, true), member)
+        val guest = MemberState.of("a", JSONObject("""{"counts":{},"liked":[]}"""), JSONObject("""{"signedIn":false,"favorites":[]}"""))
+        assertEquals(MemberState(0, false, false, null), guest)
+        val old = MemberState.of("a", JSONObject("""{"counts":{"a":2},"liked":[]}"""), null)
+        assertEquals("route des signets absente (404) : état inconnu", MemberState(2, false, null, null), old)
+        assertEquals(false, MemberState.of("a", null, JSONObject("""{"signedIn":true,"favorites":[]}""")).favorite)
+        assertEquals("une réponse abîmée ne présume rien", MemberState(0, false, null, null), MemberState.of("a", JSONObject("""{"counts":"x","liked":7}"""), JSONObject("""{"signedIn":"oui"}""")))
+        assertEquals(MemberState.Tap.SIGN_IN, MemberState.bookmarkTap(false, null)); assertEquals(MemberState.Tap.TOGGLE, MemberState.bookmarkTap(true, true))
+        assertEquals("état inconnu : on relit avant de basculer", MemberState.Tap.READ, MemberState.bookmarkTap(null, null))
+        assertEquals(MemberState.Tap.READ, MemberState.bookmarkTap(true, null))
+        assertEquals(MemberState.Tap.READ, MemberState.heartTap(null)); assertEquals(MemberState.Tap.TOGGLE, MemberState.heartTap(false))
+        assertEquals("sans réponse : pas d'onglet Journal", listOf(FicheTab.INFOS), FicheTab.available(null, old.signedIn == true))
+    }
+
+    @Test fun navigationWeb() {
+        // Pont ou chargement, rattrapage, fin d'un détour par la connexion.
+        fun u(s: String) = "https://wheres.coffee$s"
+        val site = "wheres.coffee"
+        val offline = "https://localhost/offline.html"
+        assertEquals("premier chargement : le pont retient le lien", WebRetry.Delivery.BRIDGE, WebRetry.delivery(true, null, true, false, site))
+        assertEquals(WebRetry.Delivery.BRIDGE, WebRetry.delivery(true, u("/fr/explore/"), false, true, site))
+        assertEquals("page hors ligne : le pont ne livrerait rien, on charge", WebRetry.Delivery.LOAD, WebRetry.delivery(true, offline, false, true, site))
+        assertEquals(WebRetry.Delivery.BRIDGE, WebRetry.delivery(false, u("/fr/explore/"), false, true, site))
+        assertEquals(WebRetry.Delivery.LOAD, WebRetry.delivery(false, u("/fr/explore/"), true, false, site))
+        assertEquals(WebRetry.Delivery.LOAD, WebRetry.delivery(false, offline, false, true, site))
+        assertTrue("le routeur du site n'a pas répondu", WebRetry.shouldReload(u("/fr/carte/"), u("/fr/explore/"), u("/fr/explore/"), false, false))
+        assertFalse("un lien du système n'est jamais rejoué", WebRetry.shouldReload(u("/fr/carte/"), u("/fr/explore/"), u("/fr/explore/"), false, true))
+        assertFalse("une adresse qui redirige a bougé : on ne la rejoue pas", WebRetry.shouldReload(u("/fr/favorites/"), u("/fr/explore/"), u("/fr/connexion/?next=%2Ffr%2Ffavorites%2F"), false, false))
+        assertFalse("jamais sous /api/ : un jeton ne se présente qu'une fois", WebRetry.shouldReload(u("/api/auth/magic-link/verify?token=x"), u("/fr/explore/"), u("/fr/explore/"), false, false))
+        assertFalse("chargement en cours", WebRetry.shouldReload(u("/fr/carte/"), u("/fr/explore/"), u("/fr/explore/"), true, false))
+        assertFalse(WebRetry.shouldReload(u("/fr/carte/"), u("/fr/explore/"), u("/fr/carte/"), false, false))
+        assertTrue(WebRetry.shouldReload(u("/fr/carte/"), null, null, false, false))
+        val cafePath = "/fr/belgique/liege/a/"
+        assertEquals(WebRetry.SignIn.STAY, WebRetry.signIn("/fr/connexion", cafePath, false)); assertEquals(WebRetry.SignIn.STAY, WebRetry.signIn("/fr/connexion/", cafePath, false))
+        assertEquals(WebRetry.SignIn.STAY, WebRetry.signIn("/api/auth/callback/google", cafePath, false))
+        assertEquals("connecté : le site revient au café, la fiche native reprend", WebRetry.SignIn.BACK_TO_FICHE, WebRetry.signIn("/fr/belgique/liege/a", cafePath, false))
+        assertEquals("retour explicite à la page d'avant", WebRetry.SignIn.BACK_TO_FICHE, WebRetry.signIn("/fr/explore", cafePath, true))
+        assertEquals("l'invité renonce et navigue : pas de retour forcé", WebRetry.SignIn.RELEASE, WebRetry.signIn("/fr/passport", cafePath, false))
+        assertEquals(WebRetry.SignIn.RELEASE, WebRetry.signIn("/fr/conditions", cafePath, false))
     }
 
     @Test fun formats() {

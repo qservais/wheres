@@ -92,6 +92,10 @@ object Icons {
     }
     val phone by lazy { icon { line("M6 3 3 6c.6 7.9 6.1 13.4 14 15l4-4-5-3-2.2 2c-3.1-1.7-4.5-3-5.9-6L10 8z") } }
     val share by lazy { icon { circle(18f, 4f, 2.5f); circle(5f, 12f, 2.5f); circle(18f, 20f, 2.5f); line("m7.1 10.7 8.6-5.3m-8.6 7.9 8.6 5.3") } }
+    val heart by lazy { icon { line("M12 20.5 4.3 13A5.2 5.2 0 0 1 12 6.1 5.2 5.2 0 0 1 19.7 13z") } }
+    val heartFilled by lazy { icon { fill("M12 20.5 4.3 13A5.2 5.2 0 0 1 12 6.1 5.2 5.2 0 0 1 19.7 13z") } }
+    val bookmark by lazy { icon { line("M6.5 3.2h11v17.6L12 16l-5.5 4.8z") } }
+    val bookmarkFilled by lazy { icon { fill("M6.5 3.2h11v17.6L12 16l-5.5 4.8z") } }
     val search by lazy { icon { circle(10.3f, 10.3f, 6.3f); line("M15 15 20.7 20.7") } }
     val check by lazy { icon { line("m4.5 12 5 5L20 6.5") } }
     val close by lazy { icon { line("m5 5 14 14M19 5 5 19") } }
