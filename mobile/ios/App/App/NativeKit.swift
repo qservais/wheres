@@ -75,6 +75,32 @@ struct FilterChip: View {
     }
 }
 
+/// `Seg` du site : les vues d'un même écran. Piste papier foncé, segment actif en pilule Cobalt, 44 pt.
+struct Seg<ID: Hashable>: View {
+    let label: String
+    let items: [(id: ID, label: String)]
+    let on: ID
+    let pick: (ID) -> Void
+    var body: some View {
+        HStack(spacing: 0) {
+            ForEach(items, id: \.id) { item in
+                Button { Kit.selection(); pick(item.id) } label: {
+                    Text(item.label).font(.subheadline.bold()).multilineTextAlignment(.center).lineLimit(2).minimumScaleFactor(0.7)
+                        .foregroundStyle(item.id == on ? T.crema : T.cobalt)
+                        .padding(.horizontal, 4).frame(maxWidth: .infinity, minHeight: T.tap)
+                        .background { if item.id == on { Capsule().fill(T.cobalt) } }
+                        .contentShape(Capsule())
+                }
+                .buttonStyle(.plain)
+                .accessibilityAddTraits(item.id == on ? .isSelected : [])
+            }
+        }
+        .background(Capsule().fill(Kit.paperLo))
+        .dynamicTypeSize(...DynamicTypeSize.accessibility2) // au-delà, trois vues ne tiennent plus sur une ligne
+        .accessibilityElement(children: .contain).accessibilityLabel(label)
+    }
+}
+
 /// `AttrChip` : pastille à contour fin, sans action.
 struct AttrChip: View {
     let label: String

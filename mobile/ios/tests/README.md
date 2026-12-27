@@ -39,6 +39,7 @@ Arguments de lancement, lus seulement par un build Debug :
 | `-WCNow 2026-12-28T09:00:00Z` | Fige l'heure des états d'ouverture de la liste |
 | `-WCOpen <url>` | Ouvre un lien comme le ferait un lien universel |
 | `-WCScript "wait:1500;tags:matcha;opennow;query:carré;scroll:kawa-liege;open:<url>;back;tab:Passeport;stamp;explore;js:<code>"` | Enchaîne des étapes sans toucher l'écran. `scroll` prend le slug d'un café (liste) ou `horaires`, `prix`, `liens` (fiche) |
+| (suite de `-WCScript`) | `push:matcha`, `push:q=Le Carré` (liste d'une envie ou d'un quartier), `pushcafe:<slug>`, `back` (un écran), `scroll:vue:prix`, `scroll:vue:infos`, `scroll:act:fav` (signet), `scroll:demo:actifs` (cœur et signet actifs à l'affichage, sans rien écrire sur le site), `stamp` (tampon central), `tamponner` (bouton de la fiche), `link:<url>` (lien reçu du système, app ouverte) |
 | `-WCDumpViews YES` | Écrit dans les journaux le nombre de webviews présentes dans la hiérarchie de vues, au lancement et à chaque changement d'écran |
 | `-WCPerf YES` | Date la fin de chaque toucher |
 

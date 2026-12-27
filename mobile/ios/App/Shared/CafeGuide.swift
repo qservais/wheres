@@ -147,6 +147,44 @@ extension Cafe {
 /// Ce que la pile de navigation retient d'une fiche : assez pour la retrouver après un passage en arrière-plan.
 struct CafeRoute: Hashable, Codable { var city: String; var slug: String }
 
+/// Une liste de résultats ouverte depuis une fiche : une envie (« Matcha ») ou un quartier (« Le Carré »). Les filtres d'Explorer n'y sont pour rien.
+struct ListFilter: Hashable, Codable {
+    var tag: String?
+    var quartier: String?
+    var title: String { quartier ?? tag.flatMap(Envies.label) ?? "" }
+    var filter: ExploreFilter { ExploreFilter(tags: tag.map { [$0] } ?? [], quartier: quartier) }
+}
+
+/// Un écran de la pile native. La pile se dépile pas à pas : fiche, liste d'une envie, autre fiche, et retour dans l'ordre inverse.
+enum Screen: Hashable, Codable {
+    case cafe(CafeRoute)
+    case list(ListFilter)
+    var cafe: CafeRoute? { if case .cafe(let r) = self { return r } else { return nil } }
+}
+
+/// Les vues de la fiche, comme le `Seg` du site : « Infos », « Les prix » si une carte est relevée, « Journal » pour un membre connecté.
+enum FicheTab: String, Codable, Equatable {
+    case infos, prix, journal
+
+    static func available(menu: CafeDetail.Menu?, signedIn: Bool) -> [FicheTab] {
+        let hasMenu = menu?.sections?.contains { !($0.items ?? []).isEmpty } == true
+        return [.infos] + (hasMenu ? [.prix] : []) + (signedIn ? [.journal] : [])
+    }
+    /// « Au menu » quand aucun prix n'est connu, comme le site.
+    func label(priced: Bool) -> String { self == .infos ? "Infos" : self == .journal ? "Journal" : priced ? "Les prix" : "Au menu" }
+}
+
+/// Ce que fait le tampon central de la barre : sur une fiche, le tampon de ce café ; ailleurs, ou si le café est fermé pour de bon,
+/// le sélecteur général « Où es-tu ? ».
+enum StampTarget: Equatable {
+    case cafe(CafeRoute)
+    case picker
+    static func resolve(top: Screen?, status: (CafeRoute) -> String?) -> StampTarget {
+        guard let route = top?.cafe, let state = status(route), state != "closed" else { return .picker }
+        return .cafe(route)
+    }
+}
+
 enum Envies {
     /// Ordre et libellés de FILTER_TAGS et attrLabel (src/domain/cafes.ts, src/lib/explore-filters.ts). Un tag inconnu s'affiche tel quel.
     static let all: [(tag: String, label: String)] = [
@@ -375,4 +413,13 @@ struct Grain: Equatable {
 
     /// Nouvel écran, ou grain touché : la barre est ouverte.
     mutating func open() { started = false; collapsed = false }
+}
+
+/// Rattrapage d'une navigation demandée à la webview : on ne recharge l'adresse que si la webview n'a pas bougé du tout depuis la demande
+/// et ne charge rien. Une adresse qui redirige (connexion, lien magique à usage unique) a bougé : la rejouer présenterait son jeton deux fois.
+/// Jamais sous `/api/`, quoi qu'il arrive.
+enum WebRetry {
+    static func shouldReload(target: URL, before: URL?, now: URL?, loading: Bool) -> Bool {
+        !loading && now == before && now != target && !target.path.hasPrefix("/api/")
+    }
 }

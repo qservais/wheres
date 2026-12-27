@@ -148,7 +148,7 @@ struct ExploreView: View {
                                 .padding(.horizontal, T.s4).padding(.top, 4).padding(.bottom, 8)
                                 .accessibilityAddTraits(.isHeader)
                             ForEach(shown, id: \.id) { cafe in
-                                NavigationLink(value: cafe.route) {
+                                NavigationLink(value: Screen.cafe(cafe.route)) {
                                     CafeRow(cafe: cafe, status: cafe.status(at: now), distance: store.distance(to: cafe))
                                         .overlay(alignment: .bottom) { Hairline().padding(.leading, T.s4) }
                                 }
@@ -269,6 +269,47 @@ struct ExploreView: View {
             action().padding(.top, 8).frame(maxWidth: 280)
         }
         .frame(maxWidth: .infinity).padding(.horizontal, 24).padding(.top, 56)
+    }
+}
+
+/// Les cafés d'une envie ou d'un quartier, ouverts depuis une fiche : une liste de résultats avec son titre, poussée sur la pile.
+/// Les filtres d'Explorer ne sont pas touchés, et le retour rend la fiche d'où l'on vient.
+struct FilteredListView: View {
+    let list: ListFilter
+    @ObservedObject var store: ExploreStore
+    @EnvironmentObject private var router: AppRouter
+
+    var body: some View {
+        TimelineView(.everyMinute) { tick in
+            let now = Clock.now(tick.date), shown = list.filter.apply(to: store.cafes, now: now)
+            ScrollView {
+                LazyVStack(alignment: .leading, spacing: 0) {
+                    Text(shown.count == 1 ? "1 café" : "\(shown.count) cafés").font(.footnote.weight(.semibold)).foregroundStyle(Kit.muted)
+                        .padding(.horizontal, T.s4).padding(.vertical, 8).accessibilityAddTraits(.isHeader)
+                    ForEach(shown, id: \.id) { cafe in
+                        NavigationLink(value: Screen.cafe(cafe.route)) {
+                            CafeRow(cafe: cafe, status: cafe.status(at: now), distance: store.distance(to: cafe))
+                                .overlay(alignment: .bottom) { Hairline().padding(.leading, T.s4) }
+                        }
+                        .buttonStyle(.plain)
+                    }
+                }
+                .padding(.bottom, 12)
+                .background(GrainProbe())
+            }
+            .modifier(GrainScroll(active: router.path.last == .list(list)))
+        }
+        .background(T.crema.ignoresSafeArea())
+        .navigationTitle(list.title)
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            ToolbarItem(placement: .principal) {
+                Text(list.title.uppercased(with: Locale(identifier: "fr"))).font(Kit.display(20, relativeTo: .headline)).foregroundStyle(T.cobalt)
+                    .lineLimit(1).minimumScaleFactor(0.6).accessibilityAddTraits(.isHeader)
+            }
+        }
+        .toolbarBackground(T.crema, for: .navigationBar)
+        .toolbarBackground(.visible, for: .navigationBar)
     }
 }
 

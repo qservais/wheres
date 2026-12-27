@@ -16,6 +16,14 @@ struct CafeView: View {
     /// Le détail a été relu depuis l'ouverture de cet écran : son état d'ouverture vaut d'être montré même s'il vieillit entre deux relectures.
     @State private var checked = false
     @State private var page = 0
+    /// La vue choisie (« Infos », « Les prix ») : gardée tant que la fiche est dans la pile, donc au retour d'une liste, du site ou de l'arrière-plan.
+    @State private var tab = FicheTab.infos
+    /// Cœur et signet : ce que le site a répondu. nil : pas encore su, rien n'est présumé.
+    @State private var liked: Bool?
+    @State private var likes: Int?
+    @State private var favorite: Bool?
+    /// Une requête est partie : le toucher suivant attend sa réponse (pas de double envoi).
+    @State private var sending: Set<AppRouter.SiteAPI> = []
 
     var body: some View {
         Group {
@@ -37,6 +45,7 @@ struct CafeView: View {
                 try? await Task.sleep(nanoseconds: UInt64(max(5, min(wait, 121)) * 1_000_000_000))
             }
         }
+        .task(id: route) { await readLikes() }
         .onChange(of: phase) { now in
             guard now == .active, failed || detail?.isStale(at: Date()) != false else { return }
             checked = false // pas d'« Ouvert jusqu’à 18 h » périmé pendant la relecture
@@ -53,6 +62,58 @@ struct CafeView: View {
         checked = true
         // Ni la liste ni le détail ne connaissent ce café : c'était une autre page du site.
         if failed, detail == nil, store.cafe(route) == nil, store.phase == .ready { router.notACafe(route) }
+    }
+
+    // MARK: Cœur et signet, par le site
+
+    /// Le nombre de cœurs et le mien : GET /api/likes/, relayé par la webview. Elle démarre après la liste : deux essais de plus si besoin.
+    private func readLikes() async {
+        guard let id = router.cafe(route)?.id ?? store.cafe(route)?.id else { return }
+        for _ in 0..<3 {
+            if let r = await router.relay(.likes, cafeId: id), r.status == 200 {
+                likes = (r.body["counts"] as? [String: Any])?[id] as? Int ?? 0
+                liked = (r.body["liked"] as? [String])?.contains(id) ?? false
+                return
+            }
+            try? await Task.sleep(nanoseconds: 2_500_000_000)
+            if Task.isCancelled { return }
+        }
+    }
+
+    /// Interrupteur du site (POST /api/likes/), ouvert à tous : l'affichage change tout de suite, la réponse le confirme ou l'annule.
+    private func like(_ cafe: Cafe) {
+        guard sending.insert(.like).inserted else { return }
+        let was = (liked, likes), now = !(liked ?? false)
+        Kit.impact()
+        liked = now
+        likes = likes.map { max(0, $0 + (now ? 1 : -1)) }
+        Task {
+            defer { sending.remove(.like) }
+            if let r = await router.relay(.like, cafeId: cafe.id), r.status == 200, let on = r.body["liked"] as? Bool {
+                liked = on
+                likes = r.body["count"] as? Int ?? likes
+            } else { (liked, likes) = was }
+        }
+    }
+
+    /// « À visiter » (POST /api/favorites/, une bascule réservée aux membres). Le site ne dit pas l'état de départ : un premier toucher veut
+    /// dire « ajouter ». Si la bascule vient de le retirer (il y était déjà), on le remet aussitôt.
+    private func keep(_ cafe: Cafe) {
+        guard router.signedIn else { return router.signIn(for: cafe) }
+        guard sending.insert(.favorite).inserted else { return }
+        let was = favorite, wanted = !(favorite ?? false)
+        Kit.impact()
+        favorite = wanted
+        Task {
+            defer { sending.remove(.favorite) }
+            var r = await router.relay(.favorite, cafeId: cafe.id)
+            if was == nil, r?.status == 200, r?.body["favorite"] as? Bool == false { r = await router.relay(.favorite, cafeId: cafe.id) }
+            if let r, r.status == 200, let on = r.body["favorite"] as? Bool { favorite = on }
+            else {
+                favorite = was
+                if r?.status == 401 { router.signIn(for: cafe) } // session perdue : la connexion, puis retour à la fiche
+            }
+        }
     }
 
     /// Sur la fiche, l'ouverture est celle que le serveur calcule (il connaît les jours fériés). Rien tant qu'elle charge, plutôt qu'un état deviné.
@@ -79,7 +140,10 @@ struct CafeView: View {
                     if !photos.isEmpty { gallery(photos, cafe) }
                     banner(cafe, d, bare: photos.isEmpty)
                     VStack(alignment: .leading, spacing: 20) {
-                        Button { proxy.scrollTo("horaires", anchor: Self.belowBar) } label: {
+                        Button {
+                            tab = .infos // les horaires sont dans « Infos »
+                            DispatchQueue.main.async { proxy.scrollTo("horaires", anchor: Self.belowBar) }
+                        } label: {
                             HStack {
                                 if let status { OpenLine(status: status, font: .body) }
                                 Spacer(minLength: 8)
@@ -89,31 +153,67 @@ struct CafeView: View {
                         }
                         .buttonStyle(.plain).disabled(cafe.status == "closed").accessibilityLabel(status?.spoken ?? "Horaires").accessibilityHint("Affiche les horaires")
                         if cafe.status != "closed" { actions(cafe) } // fermé pour de bon : ni itinéraire ni tampon
-                        address(cafe)
-                        chips(cafe, d)
-                        found(d).id("trouve")
-                        if cafe.status != "closed" { hours(cafe, d).id("horaires") }
-                        if let menu = d?.cafe.menu, let sections = menu.sections?.filter({ !($0.items ?? []).isEmpty }), !sections.isEmpty {
-                            prices(menu, sections, note: d?.cafe.priceNote).id("prix")
+                        let tabs = FicheTab.available(menu: d?.cafe.menu, signedIn: router.signedIn && cafe.status != "closed"), priced = d?.cafe.menu?.priced == true
+                        if tabs.count > 1 { // une seule vue : pas de sélecteur
+                            Seg(label: "Vues de la fiche", items: tabs.map { ($0, $0.label(priced: priced)) }, on: tabs.contains(tab) ? tab : .infos) { picked in
+                                if picked == .journal { router.journal(cafe) } else { tab = picked } // le journal est une page du site, on en revient ici
+                            }
+                            .id("vues")
                         }
-                        if let text = d?.cafe.description, !text.isEmpty {
-                            block("Le mot de la rédaction") { Text(text).font(.body).foregroundStyle(T.cobalt).fixedSize(horizontal: false, vertical: true) }
+                        if tab == .prix, tabs.contains(.prix), let menu = d?.cafe.menu {
+                            prices(menu, menu.sections?.filter { !($0.items ?? []).isEmpty } ?? [], note: d?.cafe.priceNote).id("prix")
+                        } else {
+                            address(cafe)
+                            chips(cafe, d)
+                            found(d).id("trouve")
+                            if cafe.status != "closed" { hours(cafe, d).id("horaires") }
+                            if let text = d?.cafe.description, !text.isEmpty {
+                                block("Le mot de la rédaction") { Text(text).font(.body).foregroundStyle(T.cobalt).fixedSize(horizontal: false, vertical: true) }
+                            }
+                            links(d).id("liens")
+                            credits(d)
                         }
-                        links(d).id("liens")
-                        credits(d)
                     }
                     .padding(.horizontal, T.s4).padding(.top, 12).padding(.bottom, 32)
                 }
                 .background(GrainProbe())
             }
-            .modifier(GrainScroll(active: router.path.last == route))
+            .modifier(GrainScroll(active: router.path.last == .cafe(route)))
             .ignoresSafeArea(edges: photos.isEmpty ? [] : .top)
-            .onChange(of: router.anchor) { id in if let id { proxy.scrollTo(id, anchor: Self.belowBar) } }
+            .onChange(of: router.anchor) { id in // pilote de debug : « vue:prix », « act:fav », « demo:actifs », ou une section à amener en haut
+                guard let id, router.path.last == .cafe(route) else { return }
+                if id == "vue:prix" { tab = .prix } else if id == "vue:infos" { tab = .infos } else if id == "act:fav" { keep(cafe) }
+                else if id == "demo:actifs" { liked = true; likes = (likes ?? 0) + 1; favorite = true } // capture de l'état actif, sans rien écrire sur le site
+                else { proxy.scrollTo(id, anchor: Self.belowBar) }
+                router.anchor = nil
+            }
         }
         // Sans photo, le bandeau Cobalt monte jusqu'en haut de l'écran : la barre prend sa couleur.
         .toolbarBackground(photos.isEmpty ? .visible : .hidden, for: .navigationBar)
         .toolbarBackground(T.cobalt, for: .navigationBar)
-        .toolbar { ToolbarItem(placement: .navigationBarTrailing) { ShareLink(item: cafe.url) { Label("Partager", systemImage: "square.and.arrow.up") } } }
+        .toolbar {
+            // Le cœur et le signet « À visiter » du site, à côté du partage. Fermé pour de bon : le partage seul.
+            ToolbarItemGroup(placement: .navigationBarTrailing) {
+                if cafe.status != "closed" {
+                    Button { like(cafe) } label: {
+                        HStack(spacing: 4) {
+                            Image(liked == true ? "IconHeartFilled" : "IconHeart").resizable().frame(width: 22, height: 22).foregroundStyle(liked == true ? T.tomate : T.cobalt)
+                            if let likes, likes > 0 { Text("\(likes)").font(.subheadline.bold().monospacedDigit()) }
+                        }
+                        .frame(minWidth: T.tap, minHeight: T.tap).contentShape(Rectangle())
+                    }
+                    .accessibilityLabel("J’aime").accessibilityValue(likes.map { $0 == 1 ? "1 cœur" : "\($0) cœurs" } ?? "")
+                    .accessibilityAddTraits(liked == true ? .isSelected : [])
+                    Button { keep(cafe) } label: {
+                        Image(favorite == true ? "IconBookmarkFilled" : "IconBookmark").resizable().frame(width: 22, height: 22)
+                            .frame(minWidth: T.tap, minHeight: T.tap).contentShape(Rectangle())
+                    }
+                    .accessibilityLabel("À visiter").accessibilityHint(router.signedIn ? "" : "Demande de te connecter")
+                    .accessibilityAddTraits(favorite == true ? .isSelected : [])
+                }
+                ShareLink(item: cafe.url) { Label("Partager", systemImage: "square.and.arrow.up") }
+            }
+        }
         .toolbarColorScheme(photos.isEmpty ? .dark : nil, for: .navigationBar)
         .onAppear { Perf.mark("fiche-ready \(cafe.slug)") }
     }
@@ -152,11 +252,25 @@ struct CafeView: View {
 
     private func banner(_ cafe: Cafe, _ d: CafeDetail?, bare: Bool) -> some View {
         let sticker = d?.stickerURL
-        let kicker = [d?.cafe.branch ?? cafe.branch, cafe.quartier].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " · ")
+        let branch = d?.cafe.branch ?? cafe.branch, quartier = cafe.quartier.flatMap { $0.isEmpty ? nil : $0 }
         return VStack(alignment: .leading, spacing: 8) {
-            if !kicker.isEmpty || sticker != nil {
-                Text(kicker).font(.subheadline.weight(.semibold)).foregroundStyle(T.crema)
-                    .frame(minHeight: sticker == nil ? nil : 30).padding(.trailing, sticker == nil ? 0 : 116) // le nom commence sous le sticker
+            if branch != nil || quartier != nil || sticker != nil {
+                // Très grand texte : l'antenne et le quartier l'un sous l'autre, chacun sur sa largeur.
+                let row = size.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 0)) : AnyLayout(HStackLayout(spacing: 6))
+                row {
+                    if let branch { Text(quartier == nil || size.isAccessibilitySize ? branch : "\(branch) ·") }
+                    if let quartier {
+                        // Le quartier mène à ses cafés : une liste poussée sur la pile, d'où l'on revient à cette fiche.
+                        NavigationLink(value: Screen.list(ListFilter(quartier: quartier))) {
+                            HStack(spacing: 4) { Text(quartier).underline().multilineTextAlignment(.leading); Image(systemName: "chevron.right").font(.caption.bold()).accessibilityHidden(true) }
+                                .frame(minHeight: T.tap).contentShape(Rectangle())
+                        }
+                        .accessibilityLabel("Quartier : \(quartier)").accessibilityHint("Affiche les cafés du quartier")
+                    }
+                }
+                .font(.subheadline.weight(.semibold)).foregroundStyle(T.crema).tint(T.crema)
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(minHeight: sticker == nil ? nil : 30).padding(.trailing, sticker == nil ? 0 : 116) // le nom commence sous le sticker
             }
             Text((d?.cafe.shortName ?? cafe.shortName).uppercased(with: Locale(identifier: "fr")))
                 .font(Kit.display(30)).foregroundStyle(T.crema).minimumScaleFactor(0.6)
@@ -167,9 +281,8 @@ struct CafeView: View {
         .background(T.cobalt)
         .overlay(alignment: .topTrailing) {
             // Sticker du café partenaire : à cheval sur la photo et le bandeau. Décoratif.
-            if let sticker { StickerImage(url: sticker).frame(width: 104, height: 104).offset(x: -T.s4, y: bare ? 0 : -52).accessibilityHidden(true) }
+            if let sticker { StickerImage(url: sticker).frame(width: 104, height: 104).offset(x: -T.s4, y: bare ? 0 : -52).accessibilityHidden(true).allowsHitTesting(false) }
         }
-        .accessibilityElement(children: .combine)
     }
 
     // MARK: Actions
@@ -206,11 +319,22 @@ struct CafeView: View {
         .accessibilityElement(children: .combine).accessibilityLabel("Adresse : \(cafe.address), \(cafe.cityName ?? "")")
     }
 
+    /// Les attributs en pastilles. Une envie que l'app sait filtrer mène à ses cafés ; une autre reste une étiquette.
     @ViewBuilder private func chips(_ cafe: Cafe, _ d: CafeDetail?) -> some View {
-        let labels = d?.cafe.tags?.compactMap { $0.label ?? $0.tag.flatMap(Envies.label) } ?? (cafe.tags ?? []).compactMap(Envies.label)
-        if !labels.isEmpty {
-            Flow { ForEach(labels, id: \.self) { AttrChip(label: $0) } }
-                .accessibilityElement(children: .contain).accessibilityLabel("Attributs")
+        let items: [(tag: String?, label: String)] = d?.cafe.tags?.compactMap { t in (t.label ?? t.tag.flatMap(Envies.label)).map { (t.tag, $0) } }
+            ?? (cafe.tags ?? []).compactMap { t in Envies.label(t).map { (t, $0) } }
+        if !items.isEmpty {
+            Flow {
+                ForEach(items, id: \.label) { item in
+                    if let tag = item.tag, Envies.label(tag) != nil {
+                        NavigationLink(value: Screen.list(ListFilter(tag: tag))) { AttrChip(label: item.label).frame(minHeight: T.tap) }
+                            .buttonStyle(.plain).accessibilityHint("Affiche les cafés de cette envie")
+                    } else {
+                        AttrChip(label: item.label).frame(minHeight: T.tap)
+                    }
+                }
+            }
+            .accessibilityElement(children: .contain).accessibilityLabel("Attributs")
         }
     }
 
