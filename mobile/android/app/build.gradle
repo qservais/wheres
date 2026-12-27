@@ -73,8 +73,9 @@ dependencies {
     implementation project(':capacitor-android')
     // Écrans natifs : bibliothèques officielles Google seulement. Aucune bibliothèque tierce (JSON : org.json du système ; réseau :
     // HttpURLConnection ; images : chargeur maison, guide/Store.kt).
-    // 2026.12.00 (Compose 1.13.1) exige compileSdk 37.1 ; le projet Capacitor compile en 37 : on reste à la précédente.
-    implementation platform('androidx.compose:compose-bom:2026.11.01')
+    // Compose 1.13 (BOM 2026.11 et suivants) exige compileSdk 37.1 ; Capacitor 9 compile en 37 : 2026.09.00 (Compose 1.12.1, Material 3 1.4.0)
+    // est la dernière qui s'en contente. À relever avec compileSdkVersion (variables.gradle).
+    implementation platform('androidx.compose:compose-bom:2026.09.00')
     implementation 'androidx.compose.ui:ui'
     implementation 'androidx.compose.foundation:foundation'
     implementation 'androidx.compose.material3:material3'
