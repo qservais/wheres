@@ -17,7 +17,7 @@ import { loadPassport, plural } from '../../../domain/passport';
 import { mySecrets } from '../../../domain/secret-stickers';
 import { SCC } from '../../../secret/scc/catalog';
 import { isPartnerSticker, ownedSticker } from '../../../lib/stickers';
-import { REACH_FAMILY_ORDER, reachHref } from '../../../lib/sticker-collection';
+import { REACH_FAMILY_ORDER, reachHref, visibleGoals } from '../../../lib/sticker-collection';
 import type { BadgeFamily } from '../../../domain/badges';
 import { WOFFEE_RULES } from '../../../domain/woffees';
 import { isPublishedLang, t } from '../../../lib/i18n';
@@ -28,16 +28,14 @@ const user = requireUser(Astro);
 const db = getDb(env);
 const pp = await loadPassport(db, user.id);
 const secrets = await mySecrets(db, user.id, lang);
-const { info, progress, heldIds } = pp;
+const { info, progress } = pp;
 const filtre = ({ obtenus: 'obtenus', 'a-gagner': 'a-gagner' } as const)[Astro.url.searchParams.get('filtre') ?? ''] ?? 'tout';
 const u = (p: string) => `/${lang}/${p}`;
 
 const FAMILY_LABEL: Record<BadgeFamily, string> = {
   ville: 'Paliers de ville', quartier: 'Quartiers', theme: 'Envies', voyage: 'Voyage', habitudes: 'Habitudes', avis: 'Avis', bienvenue: 'Bienvenue', boutique: 'Boutique', eclaireurs: 'Les Éclaireurs',
 };
-const live = (id: string) => info[id].family !== 'boutique' && !info[id].out && (!info[id].citySlug || pp.publishedCities.has(info[id].citySlug!));
-const toWin = Object.keys(info).filter((id) => !heldIds.has(id) && live(id) && (progress[id]?.target ?? 0) > 0)
-  .sort((a, b) => progress[b].current / progress[b].target - progress[a].current / progress[a].target || a.localeCompare(b));
+const toWin = visibleGoals(pp);
 const groups = [...REACH_FAMILY_ORDER, 'eclaireurs' as const].map((f) => ({ f, ids: toWin.filter((id) => info[id].family === f) })).filter((g) => g.ids.length);
 const owned = pp.mine; // badges obtenus, du plus récent au plus ancien
 const awardedLabel = (d: Date) => d.toLocaleDateString('fr-BE', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Europe/Brussels' });

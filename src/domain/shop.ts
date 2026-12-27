@@ -185,6 +185,18 @@ export const premiumStickers = () => PREMIUM_STICKERS.map((s) => {
   return { ...s, price: PREMIUM_PRICES[s.id], requires: requires && { id: requires, name: premiumName(requires) } };
 });
 
+/** Les deux rayons de stickers, dans l'ordre de la page : la série du mois passe avant le catalogue. */
+export interface ShopSticker { id: string; name: string; file: string; price: number; line?: string; requires?: { id: string; name: string } }
+export const stickerSections = (): { id: string; text: string; intro: string; items: readonly ShopSticker[] }[] => [
+  { id: 'serie', text: 'Série du mois', intro: 'Mauvaises habitudes, douze stickers. Solo, Doppio et Turbo s’obtiennent l’un après l’autre, et tu les gardes tous.', items: premiumStickers() },
+  { id: 'stickers', text: 'Stickers', intro: 'Ils se voient sur ton profil public et ne comptent pas pour le classement.', items: shopStickers() },
+];
+/** Où en est un sticker pour ce membre (`solde` null : invité). Une étape se dit verrouillée avant de parler de solde. */
+export function stickerState(x: ShopSticker, owned: Set<string>, solde: number | null) {
+  const missing = solde === null ? 0 : Math.max(0, x.price - solde);
+  return { state: owned.has(x.id) ? 'owned' : x.requires && !owned.has(x.requires.id) ? 'locked' : solde === null ? 'guest' : missing ? 'missing' : 'available', missing } as const;
+}
+
 /** Achat atomique : débit `sticker:<id>` et achat écrits ensemble, ou rien. Un seul achat par sticker et par membre. */
 export async function buySticker(db: Db, userId: string, stickerId: string, now = new Date()) {
   // Object.hasOwn : un id comme « constructor » ne doit pas trouver de prix dans le prototype.

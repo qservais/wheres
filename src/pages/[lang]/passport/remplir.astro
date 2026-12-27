@@ -245,7 +245,7 @@ const self = `/${lang}/passport/remplir/${citySlug === 'liege' ? '' : `?ville=${
   /* Envoi : posé au-dessus de la pilule flottante (TabBar), même largeur qu'elle. */
   .dock {
     position: fixed; z-index: 40; left: 12px; right: 12px; margin-inline: auto; max-width: 26rem;
-    bottom: calc(12px + var(--tabbar-h) + var(--s-2) + env(safe-area-inset-bottom));
+    bottom: calc(12px + var(--tabbar-h) + var(--s-2) + var(--safe-bottom));
     display: grid; grid-template-columns: auto 1fr; align-items: stretch; background: var(--paper); border: var(--rule);
     box-shadow: 0 6px 24px color-mix(in oklab, var(--ink) 18%, transparent);
   }

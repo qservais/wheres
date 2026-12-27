@@ -14,7 +14,7 @@ const { lang } = Astro.props;
 
 <style>
   .cc {
-    position: fixed; z-index: 55; left: 12px; right: 12px; bottom: calc(var(--tabbar-h) + 28px + env(safe-area-inset-bottom)); box-sizing: border-box; max-width: 26rem; margin: 0 auto;
+    position: fixed; z-index: 55; left: 12px; right: 12px; bottom: calc(var(--tabbar-h) + 28px + var(--safe-bottom)); box-sizing: border-box; max-width: 26rem; margin: 0 auto;
     display: grid; gap: var(--s-3); padding: var(--s-4); border: var(--rule); background: var(--paper-hi); color: var(--ink);
     transition: translate .38s cubic-bezier(0.2, 0, 0, 1), display .38s allow-discrete;
   }

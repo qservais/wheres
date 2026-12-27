@@ -133,6 +133,7 @@
 
   --tap: 44px;
   --tabbar-h: 60px;
+  --safe-bottom: env(safe-area-inset-bottom); /* bas de l'écran à dégager ; une page embarquée y ajoute la barre native (app.css) */
   --page-max: 72rem;
   --gutter: clamp(1rem, 4vw, 2.5rem);
   --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
@@ -291,7 +292,7 @@ a[href^='mailto:'] { hyphens: manual; } /* un trait d'union ajouté dans une adr
 /* Feuilles de confirmation (boutique, OfferCard, Bon) : ici, car sheet-exit.ts en recopie une dans <body>. */
 .shop-sheet {
   position: fixed; inset: auto 0 0 0; margin: 0 auto; width: min(100%, 34rem); max-height: 92dvh; overflow: auto;
-  border: var(--rule); border-bottom: 0; padding: var(--s-4) var(--gutter) calc(var(--s-5) + env(safe-area-inset-bottom));
+  border: var(--rule); border-bottom: 0; padding: var(--s-4) var(--gutter) calc(var(--s-5) + var(--safe-bottom));
   background: var(--paper); color: var(--ink);
 }
 .shop-sheet form { display: grid; gap: var(--s-3); justify-items: center; text-align: center; }

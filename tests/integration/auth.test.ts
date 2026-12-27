@@ -5,6 +5,9 @@ import { callAuth, getAuth, MAIL_MAX, safeNext } from '../../src/auth/auth';
 import { HttpError, requireCafeManager, requireRole, requireUser } from '../../src/auth/guards';
 import { getDb } from '../../src/db/client';
 import { onRequest } from '../../src/middleware';
+import { GET as favorites } from '../../src/pages/api/favorites';
+import { GET as me } from '../../src/pages/api/me/index';
+import { GET as visits } from '../../src/pages/api/visits';
 import * as s from '../../src/db/schema';
 import { NOW, seedUser, seedWorld } from '../helpers/fixtures';
 
@@ -225,6 +228,38 @@ describe('session (middleware)', () => {
     const res = await page(cookie);
     expect(res.headers.getSetCookie().some((c) => c.startsWith(`${COOKIE}=;`) && /Max-Age=0/i.test(c))).toBe(true);
     expect(res.headers.get('cache-control')).toBe('private, no-store');
+  });
+
+  // Une lecture de l'app derrière le vrai middleware, avec la vraie route.
+  const api = (path: string, cookie: string, day?: string) => {
+    const route = path.startsWith('/api/favorites/') ? favorites : path.startsWith('/api/visits/') ? visits : me, jar: string[] = [];
+    const c = { url: new URL(ORIGIN + path), request: new Request(ORIGIN + path, { headers: { cookie } }), locals: {} as App.Locals, params: {}, cookies: { get: () => (day ? { value: day } : undefined), set: (k: string, v: string) => { jar.push(`${k}=${v}`); } } };
+    return (onRequest(c as never, async () => route(c as never)) as Promise<Response>).then((res) => ({ res, jar }));
+  };
+  it('panne de lecture de session : les lectures qui disent `signedIn` répondent 503, jamais « déconnecté »', async () => {
+    const cookie = await signIn('coupure@example.com', '10.0.1.6'), prepare = env.DB.prepare.bind(env.DB);
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+    for (const path of ['/api/me/', '/api/favorites/?ids=a', '/api/visits/?cafeId=a']) {
+      expect(await (await api(path, cookie)).res.json(), path).toMatchObject({ signedIn: true });
+      const down = vi.spyOn(env.DB, 'prepare').mockImplementation((q) => { if (/"?session"?/.test(q)) throw new Error('D1 indisponible'); return prepare(q); });
+      const { res } = await api(path, cookie);
+      down.mockRestore();
+      expect([res.status, res.headers.get('cache-control'), await res.json()], path).toEqual([503, 'private, no-store', { error: 'indisponible' }]);
+    }
+    log.mockRestore();
+    expect(await (await api('/api/me/', 'autre=1')).res.json()).toEqual({ signedIn: false }); // sans session : bien déconnecté
+  });
+
+  it('jour d’activité : un écran natif (/api/me/) le note, une fois par jour ; les autres lectures non', async () => {
+    const cookie = await signIn('natif@example.com', '10.0.1.7');
+    const days = async () => (await env.DB.prepare("SELECT COUNT(*) n FROM activity_days WHERE user_id = (SELECT id FROM user WHERE email = 'natif@example.com')").first<{ n: number }>())!.n;
+    await api('/api/favorites/?ids=a', cookie);
+    expect(await days()).toBe(0);
+    const { jar } = await api('/api/me/', cookie);
+    expect([await days(), jar.length]).toEqual([1, 1]);
+    expect((await api('/api/me/', cookie, jar[0].split('=')[1])).jar).toEqual([]);
+    await api('/api/me/', cookie);
+    expect(await days()).toBe(1);
   });
 
   it('panne de lecture de session : journalisée sans le cookie, la page est servie en invité', async () => {

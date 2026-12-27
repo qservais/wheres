@@ -9,6 +9,9 @@ import { evaluateSecrets, recordActivityDay, todayInBrussels } from './domain/se
 
 const DOWN = '<!doctype html><html lang="fr"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><meta name="robots" content="noindex"><title>Petite panne</title><style>body{font:18px/1.5 system-ui;max-width:32rem;margin:15vh auto;padding:0 1.5rem;background:#f6efe2;color:#1d1d1b}a{color:inherit}</style><h1>La machine chauffe.</h1><p>Le site ne répond pas pour le moment. Réessaie dans quelques instants.</p><p><a href="">Réessayer</a></p></html>';
 
+/** Lectures qui disent `signedIn` (docs/api-mobile.md) : une panne n'y passe jamais pour une déconnexion, l'app effacerait l'écran du membre. */
+const SAYS_SIGNED_IN = /^\/api\/(me|favorites|visits)\//;
+
 export const onRequest: MiddlewareHandler = async (ctx, next) => {
   ctx.locals.user = null;
   const path = ctx.url.pathname;
@@ -28,21 +31,24 @@ export const onRequest: MiddlewareHandler = async (ctx, next) => {
   if (!path.startsWith('/api/auth/') && !path.startsWith('/media/') && !path.startsWith('/api/stamp/') && !(path.startsWith('/api/scc/') && path.endsWith('.svg')) && ctx.request.headers.get('cookie')?.includes('session_token')) {
     // Une panne de lecture laisse le membre invité le temps de la requête, mais elle se voit dans les journaux (message seul, jamais le cookie).
     const s = await getAuth(env, ctx.request.url).api.getSession({ headers: ctx.request.headers, returnHeaders: true })
-      .catch((e) => { console.error('[auth] lecture de session impossible :', e instanceof Error ? e.message : e); return null; });
-    ctx.locals.user = s?.response?.user ?? null;
-    ctx.locals.sessionStart = s?.response?.session.createdAt;
-    authCookies = s?.headers.getSetCookie() ?? [];
+      .catch((e) => { console.error('[auth] lecture de session impossible :', e instanceof Error ? e.message : e); return 'panne' as const; });
+    if (s === 'panne' && ctx.request.method === 'GET' && SAYS_SIGNED_IN.test(path)) return Response.json({ error: 'indisponible' }, { status: 503, headers: { 'retry-after': '30', 'cache-control': 'private, no-store', 'x-content-type-options': 'nosniff' } });
+    if (s !== 'panne') {
+      ctx.locals.user = s.response?.user ?? null;
+      ctx.locals.sessionStart = s.response?.session.createdAt;
+      authCookies = s.headers.getSetCookie();
+    }
   }
 
   try {
     // L'espace de gestion est sous /fr/profil/gestion/ (requireAdmin dans chaque page) ; /admin/ reste fermé.
     if (path.startsWith('/admin')) requireRole(ctx, 'admin');
-    // Jour d'activité (sticker secret « Toujours là ») : vraie ouverture de page par un membre connecté, une fois par jour.
-    // Préchargements (Speculation Rules), API et requêtes non-document exclus ; ni URL, ni IP, ni appareil enregistrés.
+    // Jour d'activité (sticker secret « Toujours là ») : vraie ouverture de page par un membre connecté, une fois par jour,
+    // ou d'un écran natif de l'app, qui n'ouvre aucune page (/api/me/). Préchargements (Speculation Rules), autres API et requêtes non-document exclus ; ni URL, ni IP, ni appareil enregistrés.
     // Le cookie wc_day (date seule) évite une écriture D1 à chaque page.
     const today = ctx.locals.user ? todayInBrussels() : '';
     const req = ctx.request.headers;
-    const realView = ctx.locals.user && ctx.request.method === 'GET' && !path.startsWith('/api/') && (req.get('sec-fetch-dest') === 'document' || req.has(NAV))
+    const realView = ctx.locals.user && ctx.request.method === 'GET' && (path.startsWith('/api/me/') || (!path.startsWith('/api/') && (req.get('sec-fetch-dest') === 'document' || req.has(NAV))))
       && !/prefetch|prerender/.test(`${req.get('sec-purpose') ?? ''}${req.get('purpose') ?? ''}`) && ctx.cookies.get('wc_day')?.value !== today;
     if (realView) {
       const db = getDb(env);

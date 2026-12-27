@@ -23,7 +23,7 @@ import { loadStreak } from '../../domain/streak';
 import { WOFFEE_RULES } from '../../domain/woffees';
 import { CITY_COMPLETE_STICKERS, ownedSticker, stickerById, stickerSrc } from '../../lib/stickers';
 import { stampFor } from '../../lib/city-stamps';
-import { reachHref, stampText, stickerName, withinReach } from '../../lib/sticker-collection';
+import { hasPending, reachHref, stampText, stickerName, withinReach } from '../../lib/sticker-collection';
 import { isPublishedLang } from '../../lib/i18n';
 import { AHEAD } from '../../lib/nav';
 
@@ -37,7 +37,7 @@ const db = getDb(env);
 const ahead = Astro.request.headers.has(AHEAD);
 const [pp, streak, quest, asks] = await Promise.all([loadPassport(db, user.id, { award: !ahead }), loadStreak(db, user.id), loadQuest(db, user.id), pendingRequests(db, user.id)]);
 const { progress, info, heldIds, carnet, active, cafeCount, cityCount, ownedCount } = pp;
-if (ahead) Astro.locals.live = Object.entries(progress).some(([id, p]) => p.target > 0 && p.current >= p.target && !heldIds.has(id));
+if (ahead) Astro.locals.live = hasPending(pp);
 const u = (p: string) => `/${lang}/${p}`;
 
 // À portée de main (règles réelles de BADGE_RULES, voir withinReach).

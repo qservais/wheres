@@ -1,6 +1,6 @@
 # Contrat de données des apps natives
 
-Les apps iOS et Android lisent ces routes JSON. Elles sont publiques : aucune session, aucun cookie, aucune donnée de membre. Le site et les apps partagent le même service et les mêmes données.
+Les apps iOS et Android lisent ces routes JSON. Celles du guide sont publiques : aucune session, aucun cookie, rien qu'un invité ne voie déjà sur le site. Celles d'un membre sont à part, plus bas. Le site et les apps partagent le même service et les mêmes données.
 
 Décision du 27/12/2026 (`docs/DECISIONS.md`, issue 219) : la cible est un parcours natif Explorer, fiche café et retour. Aujourd'hui l'app charge encore tout depuis le site, et les écrans non migrés continueront de l'être.
 
@@ -42,14 +42,22 @@ Tout statut autre que 200, ou une réponse qui n'est pas du JSON (le site sert u
     "specialties": ["café de spécialité", "cookies"],
     "description": "Un comptoir étroit, un filtre du jour et des cookies maison.",
     "priceNote": "Espresso à 2,80 €",
-    "photos": [{ "url": "/media/cafes/01EXEMPLE/1.webp?v=tpcao0", "thumb": "/media/cafes/01EXEMPLE/1.w320.webp?v=tpcao0", "large": "/media/cafes/01EXEMPLE/1.w1080.webp?v=tpcao0", "author": "Kawa Liège", "platform": "instagram" }],
+    "photos": [{ "url": "/media/cafes/01EXEMPLE/1.webp?v=tpcao0", "thumb": "/media/cafes/01EXEMPLE/1.w320.webp?v=tpcao0", "large": "/media/cafes/01EXEMPLE/1.w1080.webp?v=tpcao0", "author": "Kawa Liège", "platform": "instagram", "alt": "Le comptoir de Kawa" }],
     "sticker": null,
     "hours": [{ "weekday": 1, "opens": "08:30", "closes": "18:00" }, { "weekday": 2, "opens": "08:30", "closes": "18:00" }],
     "hoursVerifiedAt": "2026-12-20T09:00:00.000Z",
-    "exceptions": [{ "date": "2026-12-31", "closed": false, "opens": "09:00", "closes": "15:00", "note": "Réveillon" }],
+    "hoursSource": { "url": "https://kawa.example/horaires" },
+    "exceptions": [{ "date": "2026-12-31", "closed": false, "opens": "09:00", "closes": "15:00", "note": "Réveillon", "source": "https://www.instagram.com/p/exemple/" }],
     "open": { "state": "open", "lead": "Ouvert", "rest": "jusqu’à 18 h" },
     "menu": { "priced": true, "delivery": false, "sections": [{ "name": "Cafés", "detail": "toute la journée", "items": [{ "name": "Espresso", "price": 2.8, "note": "origine du mois" }, { "name": "Filtre du jour", "price": null, "note": null }] }] },
     "links": { "website": "https://kawa.example", "instagram": "https://www.instagram.com/kawa.example/", "facebook": null, "phone": "+3242230232" },
+    "regulars": { "crown": { "handle": "lea-cafe", "url": "https://wheres.coffee/fr/membres/lea-cafe/", "days": 9 }, "rows": [{ "rank": 1, "handle": "lea-cafe", "url": "https://wheres.coffee/fr/membres/lea-cafe/", "days": 9 }, { "rank": 2, "handle": "noe", "url": null, "days": 3 }] },
+    "reviews": {
+      "liked": [{ "tag": "filtre", "label": "Bon filtre", "count": 4 }],
+      "items": [{ "id": "01AVIS", "author": "lea-cafe", "url": "https://wheres.coffee/fr/membres/lea-cafe/", "body": "Un filtre net, un accueil simple.", "createdAt": "2026-12-12T10:00:00.000Z", "tags": [{ "tag": "filtre", "label": "Bon filtre" }], "reply": "Merci Léa !" }]
+    },
+    "nearby": [{ "id": "01VOISIN", "slug": "grain-liege", "name": "Grain", "citySlug": "liege", "countrySlug": "belgique", "meters": 240 }],
+    "sameSpirit": [{ "id": "01ESPRIT", "slug": "mapa", "name": "Mapa", "citySlug": "liege", "countrySlug": "belgique", "common": "Terrasse" }],
     "url": "https://wheres.coffee/fr/belgique/liege/kawa-hors-chateau/"
   }
 }
@@ -67,11 +75,15 @@ Tout statut autre que 200, ou une réponse qui n'est pas du JSON (le site sert u
 | `tags` | Attributs, avec le libellé de la pastille de la fiche (« Chiens admis »). |
 | `specialties` | Ce qui se boit ou se mange, comme « On y trouve ». |
 | `description` | Le mot de la rédaction, ou `null`. |
-| `photos` | Chemins relatifs à l'origine du site. `thumb` fait 320 px de large, `large` 1080 px. Liste vide sans photo. |
+| `photos` | Chemins relatifs à l'origine du site. `thumb` fait 320 px de large, `large` 1080 px. `alt` : la description pour VoiceOver. Liste vide sans photo. |
 | `sticker` | Sticker d'un café partenaire, en PNG, sinon `null`. |
 | `hours` | `weekday` : 0 pour lundi, 6 pour dimanche. Heures en `HH:MM`. Une fermeture avant l'ouverture veut dire après minuit. |
 | `hoursVerifiedAt` | Vérification la plus ancienne de la semaine, ou `null` sans horaires. |
 | `exceptions` | Jours particuliers validés, à partir d'aujourd'hui. `closed` vrai : fermé ce jour. `opens` et `closes` à `null` : heures non précisées. |
+| `hoursSource` | Page publique où les horaires ont été relevés, ou `null` (donnés par le gérant, ou sans source en ligne). `exceptions[].source` : pareil pour l'annonce d'un jour particulier. |
+| `regulars` | « Les habitués » vus par un invité : cinq lignes au plus, seulement les membres qui ont choisi d'apparaître. `crown` : la Couronne du comptoir, ou `null` (elle est à prendre). `days` : jours de visite confirmée. `url` : `null` si le profil n'est pas public. |
+| `reviews` | Avis publiés, vingt au plus, du plus récent au plus ancien. `author` vaut « Membre » si le profil n'est pas public. `liked` : « Ce que les membres ont aimé ». `reply` : la réponse du café, ou `null`. Un membre peut avoir bloqué un auteur : l'app connectée ne montre que les `id` présents dans `GET /api/reviews/?cafeId=`. Si cette lecture échoue, elle ne montre aucun avis et propose de réessayer : jamais ceux d'un auteur peut-être bloqué. |
+| `nearby`, `sameSpirit` | « Autour de ce café » (`meters` à vol d'oiseau) et « Dans le même esprit » (`common` : l'envie partagée). Photo et horaires : dans `/api/cafes.json`, par `id`. |
 | `open` | La ligne de disponibilité de la fiche web, mot pour mot. Voir plus bas. |
 | `menu` | Carte relevée, ou `null`. `priced` faux : aucun prix connu, le titre est « Au menu » et pas « Les prix ». `delivery` vrai : ce sont des prix en livraison, à dire. `price` en euros, ou `null`. `note` : précision d'un article, ou `null`. |
 | `links` | Site, Instagram, Facebook, téléphone. Valeurs brutes, sans mise en forme. Chaque valeur peut être `null`. |
@@ -97,7 +109,7 @@ L'app affiche `open` tel quel. Elle ne refait pas ce calcul avec `hours` et `exc
 
 ## Ce que le contrat ne donne jamais
 
-Données de membre, sources internes d'un relevé, identifiant Google, règles des stickers secrets, auteur d'une proposition. Le test `tests/unit/cafe-contract.test.ts` le vérifie.
+Donnée d'un membre qu'un invité ne voit pas sur la fiche web (e-mail, identifiant, profil privé, visites), sources internes d'un relevé, identifiant Google, règles des stickers secrets, auteur d'une proposition. Le test `tests/unit/cafe-contract.test.ts` le vérifie.
 
 ## Compatibilité
 
@@ -129,3 +141,104 @@ Ces routes existent pour le site et servent aussi aux apps, avec la session du s
 - `POST /api/favorites/` (`cafeId`, en-tête `Accept: application/json`) → `{ favorite }`. Sans session : redirection vers la connexion.
 - `GET /api/visits/?cafeId=<id>` → `{ signedIn, today, visits }` : le passage du jour du membre dans ce café (`today` : `{ id, confirmation, confirmedAt }` ou `null`, un souvenir ne compte pas) et son nombre de passages. Sert à dire « Tamponné » et à vérifier un tampon dont la réponse s'est perdue, avant de proposer un nouvel envoi.
 - `POST /api/visits/` : le tampon. Voir `src/pages/api/visits.ts` ; une seule visite par café et par jour, le serveur décide seul si elle est confirmée.
+
+## Écrans d'un membre
+
+Lectures privées pour les écrans natifs, avec la session du site. Toujours 200 et `private, no-store`. Sans session : `{ "signedIn": false }` et rien d'autre, sauf la Boutique, dont le catalogue se lit sans compte. Aucune route n'attribue ni ne marque quoi que ce soit comme vu.
+
+Une panne ne veut jamais dire « déconnecté » : si la session ne peut pas être lue, ces routes, `GET /api/favorites/` et `GET /api/visits/` répondent 503 (`{ "error": "indisponible" }`). L'app garde ce qu'elle montrait et réessaie. Seul un 200 avec `signedIn` faux veut dire déconnecté.
+
+Deux écritures communes au site ont lieu avant la route, dans `src/middleware.ts` :
+- **Session prolongée** : une session de plus d'un jour est prolongée de 30 jours, et la réponse porte un `Set-Cookie`. L'app doit le garder (même magasin de cookies que la webview), sinon le membre est déconnecté à l'ancienne échéance.
+- **Jour d'activité** : la première lecture de `/api/me/` de la journée le note, comme l'ouverture d'une page, avec un cookie `wc_day`. Un sticker peut être attribué à ce moment-là, avec `seen` faux.
+
+| Route | Contenu | Requêtes en base (invité, membre) |
+|---|---|---|
+| `GET /api/me/` | Moi : nom affiché, initiale, avatar, solde, droits, compteurs | 0, 16 (une de plus pour l'administrateur) |
+| `GET /api/me/passport/` | Passeport : villes, passages récents, stickers, objectifs, série, quête | 0, 17 |
+| `GET /api/me/shop/` | Boutique : solde, mes bons, stickers en vente, offres | 1, 4 |
+| `GET /api/me/bons/?cafeId=` | « Présenter mon bon » : un bon utilisable à cette adresse, ou `null` | 0, 1 |
+| `GET /api/me/favorites/` | À visiter, puis déjà visités | 0, 2 |
+| `GET /api/me/journal/?cafeId=` | Mes passages dans un café, avec ma note et ma photo | 0, 2 |
+
+S'y ajoute la lecture de la session, commune à toutes les routes. Le détail public d'un café (`/api/cafes/{ville}/{café}.json`) en fait 13. `cafeId` absent : 400.
+
+### Moi
+
+```json
+{ "signedIn": true, "name": "@lea-cafe", "initial": "L", "image": null, "woffees": 370, "profileUrl": "/fr/membres/lea-cafe/", "manager": false, "admin": false,
+  "counts": { "passages": 36, "cafes": 12, "stickers": 9, "toVisit": 4, "friendRequests": 1, "gestion": 0 } }
+```
+
+`profileUrl` : `null` si le profil est privé. `manager` et `admin` disent quoi montrer ; chaque page vérifie elle-même les droits. `counts.stickers` ne compte pas les stickers secrets, comme la page Moi.
+
+### Passeport
+
+```json
+{ "signedIn": true, "woffees": 370, "counts": { "cafes": 12, "cities": 1, "stickers": 10 }, "pending": false, "activeCity": "liege",
+  "cities": [{ "slug": "liege", "name": "Liège", "countrySlug": "belgique", "cafes": 12, "discovered": true, "complete": false, "progress": { "current": 12, "target": 37, "hint": "Encore 25 cafés à découvrir." }, "firstDay": "2026-10-17" }],
+  "recent": [{ "id": "01VISITE", "day": "2026-12-26", "status": "confirmed", "drink": "Flat white", "cafe": { "id": "01EXEMPLE", "slug": "kawa", "name": "Kawa", "citySlug": "liege", "cityName": "Liège", "countrySlug": "belgique" } }],
+  "stickers": [{ "id": "bronze:liege", "name": "Liège · Bronze", "description": "5 cafés de Liège.", "family": "ville", "art": "/brand/stickers/png/02-bronze-5.png", "seen": true, "awardedOn": "2026-11-02" }],
+  "goals": [{ "id": "or:liege", "name": "Liège · Or", "description": "19 cafés de Liège.", "family": "ville", "art": "/brand/stickers/png/04-half-city.png", "current": 12, "target": 19, "href": "/fr/belgique/liege/?nonvisites=1#toutes" }],
+  "next": { "id": "or:liege", "text": "Plus que 7 cafés à Liège pour décrocher le sticker Or !" },
+  "streak": { "weeks": 3, "best": 5, "joker": false, "thisWeek": true },
+  "quest": { "label": "Retourne dans un café de ton passeport.", "href": "/fr/passport/journal/?vue=cafes", "cta": "Voir mes cafés", "done": false, "woffees": 20 } }
+```
+
+- `day` suit la précision du souvenir : `2026-12-26`, `2026-12`, ou `null` sans date. `status` : `confirmed`, `declared` ou `souvenir`.
+- `pending` : un sticker est mérité mais pas encore attribué. La lecture ne l'attribue pas ; le passeport du site le fait à son ouverture, un tampon aussi. L'app peut alors ouvrir `/fr/passport/`.
+- `art` : PNG, ou `null` quand le site dessine un repli. Un sticker secret (`family` : `secret`) n'est là qu'une fois obtenu, avec un dessin SVG. `seen` faux : il n'a pas encore été révélé ; l'app joue la révélation avant de l'afficher dans la collection, puis envoie `POST /api/scc/reveal/`, qui les marque tous comme vus. `seen` est toujours vrai pour les autres stickers. Rien ne dit combien il en reste ni lesquels.
+
+### Boutique
+
+```json
+{ "signedIn": true, "woffees": 370,
+  "bons": [{ "id": "01BON", "offerId": "01OFFRE", "title": "Un filtre offert", "state": "active", "counter": false, "lastDay": "2027-01-24", "usedOn": null, "cafe": { "id": "01EXEMPLE", "slug": "kawa", "name": "Kawa", "address": "Rue Hors-Château 5", "citySlug": "liege" }, "url": "/fr/passport/portefeuille/#bon-01BON" }],
+  "sections": [{ "id": "serie", "title": "Série du mois", "intro": "…", "items": [{ "id": "premium-doppio", "name": "Doppio", "line": "J’avais dit un seul café. Pas un seul shot.", "price": 150, "art": "/brand/stickers/png/premium/premium-doppio.png", "requires": "Solo", "state": "available", "missing": 0 }] }],
+  "offers": [{ "id": "01OFFRE", "title": "Un filtre offert", "description": null, "price": 130, "stock": 12, "lastDay": null, "validityDays": 30, "cooldownDays": 30, "once": false, "state": "held", "missing": 0, "againOn": null, "bons": ["01BON"], "sticker": null, "cafe": { "id": "01EXEMPLE", "slug": "kawa", "name": "Kawa", "address": "Rue Hors-Château 5", "citySlug": "liege" } }] }
+```
+
+- `bons` : à utiliser d'abord, puis utilisés et expirés. Jamais de code : il se lit sur le bon, à `url`. `counter` : code comptoir, que le membre déclare utilisé lui-même. `lastDay` : dernier jour compris.
+- État d'un sticker : `owned`, `locked` (obtenir `requires` d'abord), `guest`, `missing` (il manque `missing` woffees), `available`.
+- État d'une offre : `held` (un bon à utiliser d'abord), `once_done`, `later` (dès `againOn`), `sold_out`, `missing`, `guest`, `available`. Le serveur garde le dernier mot à l'échange.
+
+### Bon d'un café, À visiter, journal d'un café
+
+```json
+{ "signedIn": true, "count": 1, "bon": { "id": "01BON", "state": "active", "…": "comme dans la Boutique" } }
+```
+```json
+{ "signedIn": true, "toVisit": [{ "id": "01EXEMPLE", "slug": "kawa", "name": "Kawa", "citySlug": "liege", "cityName": "Liège", "countrySlug": "belgique", "address": "Rue Hors-Château 5", "cafeStatus": "published", "status": "saved" }], "visited": [] }
+```
+```json
+{ "signedIn": true, "total": 2, "passages": [{ "id": "01VISITE", "day": "2026-12-26", "status": "confirmed", "drink": "Flat white", "note": "En terrasse.", "photo": "/api/visits/01VISITE/photo/" }], "next": null }
+```
+
+- Plusieurs bons utilisables : `bon` est celui qui finit le plus tôt, `count` les compte tous.
+- À visiter : photo, horaires et position sont dans `/api/cafes.json`, par `id`. Un café fermé pour de bon n'y est plus, d'où le nom et l'adresse ici.
+- Le journal est la seule route où sort une note privée, pour son auteur. La photo demande la même session. Trente passages par tranche : `next` se repasse dans `apres`.
+
+Code : `src/domain/me.ts` (forme), `src/lib/member-json.ts` (session et cache), `src/pages/api/me/`. Les règles viennent des fonctions que lisent les pages (`loadPassport`, `offerState`, `stickerState`, `visibleGoals`, `loadToVisit`). Tests : `tests/integration/me-routes.test.ts`.
+
+## Pages du site embarquées dans l'app V3
+
+Une page encore web est un écran de la pile native. L'app fournit la barre du haut, le retour, la barre du bas et le grain. Elle pose, dans un script au début du document (`WKUserScript`, `.atDocumentStart`), avant tout rendu :
+
+```js
+document.documentElement.dataset.shell = 'native';
+document.documentElement.style.setProperty('--shell-bottom', '83px');
+```
+
+L'attribut ne compte qu'avec l'User-Agent de l'app (`data-app`). Sans lui, rien ne change : ni dans un navigateur, ni dans l'app actuelle.
+
+| Sujet | Contrat |
+|---|---|
+| `--shell-bottom` | Tout ce que la barre native couvre en bas de la webview, zone sûre comprise. Par défaut : 72 px plus la zone sûre. Si la webview a déjà la barre dans sa zone sûre, l'app pose `env(safe-area-inset-bottom)`. L'app peut changer la valeur à tout moment (barre repliée, clavier). |
+| Haut de page | Le site dégage `env(safe-area-inset-top)`. Une webview posée sous la barre du haut n'a rien à dire ; une webview qui passe derrière reçoit sa hauteur d'iOS, dans la zone sûre. |
+| Titre | La barre native affiche `document.title` sans la fin « ` · Where's Coffee?` ». Quand le `h1` dit la même chose, il reste dans la page pour VoiceOver mais ne s'affiche plus. Quand il dit autre chose (`@pseudo` sur Moi, phrase d'accueil), il reste visible. |
+| Retour | Les liens « ← » du corps et « Fermer » de l'année sont masqués. « Retour » entre deux étapes d'une proposition reste : il ne quitte pas la page. |
+| Liens | L'app intercepte un lien dont le chemin (`pathname`) change et pousse un écran. Même chemin, autre `?` ou `#` : elle laisse faire le site (vues, filtres, ancres). Un formulaire reste au site, redirection comprise. |
+| Transitions | Le site anime une vue de la même page et la suite d'un formulaire. Un écran ouvert ou refermé par l'app à travers le routeur (`appUrlOpen`, `history.back()`) arrive sans animation. Le geste `wc:swipe` est ignoré : c'est celui d'iOS. |
+| Feuilles du site | Elles montent au-dessus de la page et gardent leurs commandes au-dessus de la barre native. `document.querySelector('[data-stamp]').click()` ouvre toujours « Où es-tu ? ». |
+
+Code : `src/styles/app.css` (« Page embarquée »), `src/layouts/Base.astro` (titre), `src/scripts/router.ts` (`embedded`). Tests : `tests/e2e/app-mode.spec.ts`, « page embarquée ». Pour tout nouvel élément collé en bas de l'écran, partir de `var(--safe-bottom)`, jamais de `env(safe-area-inset-bottom)`.

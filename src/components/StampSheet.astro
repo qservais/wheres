@@ -28,7 +28,7 @@ const { lang } = Astro.props;
   /* Mêmes mesures que la feuille de visite (CafeActions) ; montée, sortie et voile viennent de [popover].sheet (tokens.css). */
   .stamp-sheet {
     position: fixed; inset: auto 0 0 0; margin: 0 auto; width: min(100%, 34rem); max-height: 92dvh; overflow: auto; overscroll-behavior: contain;
-    border: var(--rule); border-bottom: 0; padding: var(--s-4) var(--gutter) calc(var(--s-5) + env(safe-area-inset-bottom));
+    border: var(--rule); border-bottom: 0; padding: var(--s-4) var(--gutter) calc(var(--s-5) + var(--safe-bottom));
     background: var(--paper); color: var(--ink); gap: var(--s-3); grid-template-columns: minmax(0, 1fr);
   }
   .stamp-sheet:popover-open { display: grid; }

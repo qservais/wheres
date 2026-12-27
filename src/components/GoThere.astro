@@ -25,7 +25,7 @@ const { lat, lon, name, id = `go-${crypto.randomUUID().slice(0, 8)}`, btnClass }
   /* Feuille du bas, mêmes mesures que la feuille de visite (CafeActions) ; la montée, la sortie (WebKit compris : src/scripts/sheet-exit.ts) et le fond estompé viennent de [popover].sheet (tokens.css). */
   .go-there-menu {
     position: fixed; inset: auto 0 0 0; margin: 0 auto; width: min(100%, 34rem); border: var(--rule); border-bottom: 0;
-    padding: var(--s-4) var(--gutter) calc(var(--s-5) + env(safe-area-inset-bottom)); background: var(--paper); color: var(--ink); gap: var(--s-3);
+    padding: var(--s-4) var(--gutter) calc(var(--s-5) + var(--safe-bottom)); background: var(--paper); color: var(--ink); gap: var(--s-3);
   }
   .go-there-menu:popover-open { display: grid; }
   .go-there-menu .grab { width: 48px; height: 4px; background: var(--ink); margin: 0 auto; }

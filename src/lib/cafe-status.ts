@@ -4,12 +4,15 @@ export type CafeStatus = 'confirmed' | 'declared' | 'souvenir' | 'saved';
 
 const RANK: Record<CafeStatus, number> = { saved: 0, souvenir: 1, declared: 2, confirmed: 3 };
 
+/** Statut d'un passage : sur place, noté, ou souvenir. */
+export const visitStatus = (v: { confirmation: string; retro?: string | null }) => (v.confirmation === 'confirmed' ? 'confirmed' : v.retro ? 'souvenir' : 'declared');
+
 /** Sur place > visite déclarée > souvenir > « À visiter » (favori). */
 export function cafeStatuses(visits: { cafeId: string; confirmation: string; retro?: string | null }[], favoriteIds: Iterable<string>): Map<string, CafeStatus> {
   const m = new Map<string, CafeStatus>();
   for (const id of favoriteIds) m.set(id, 'saved');
   for (const v of visits) {
-    const s: CafeStatus = v.confirmation === 'confirmed' ? 'confirmed' : v.retro ? 'souvenir' : 'declared';
+    const s: CafeStatus = visitStatus(v);
     const cur = m.get(v.cafeId);
     if (!cur || RANK[s] > RANK[cur]) m.set(v.cafeId, s);
   }

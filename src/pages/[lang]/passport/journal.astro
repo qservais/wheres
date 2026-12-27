@@ -303,7 +303,7 @@ const cafeHref = (v: { countrySlug: string; citySlug: string; cafeSlug: string }
   /* Feuille du bas sur téléphone, mêmes mesures que les autres ; sous son bouton sur ordinateur. Selects natifs habillés comme les filtres du site. */
   .filters, .edit {
     position: fixed; inset: auto 0 0 0; margin: 0 auto; width: min(100%, 34rem); max-width: none; max-height: 88dvh; box-sizing: border-box; overflow-y: auto; overscroll-behavior: contain;
-    padding: var(--s-4) var(--s-4) calc(var(--s-4) + env(safe-area-inset-bottom)); border: var(--rule); border-bottom: 0; background: var(--paper); color: var(--ink);
+    padding: var(--s-4) var(--s-4) calc(var(--s-4) + var(--safe-bottom)); border: var(--rule); border-bottom: 0; background: var(--paper); color: var(--ink);
   }
   .filters:popover-open, .edit[open] { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s-3); }
   .edit::backdrop { background: rgb(27 23 20 / .42); }

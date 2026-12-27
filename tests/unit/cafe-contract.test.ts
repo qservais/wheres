@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { cafeContract } from '../../src/domain/cafe-contract';
+import { cafeContract, type Around } from '../../src/domain/cafe-contract';
 import type { CafeDetail } from '../../src/domain/cafes';
 import { PARTNER_STICKERS } from '../../src/lib/stickers';
 
@@ -26,7 +26,13 @@ const cafe = (over: Partial<CafeDetail> = {}): CafeDetail => ({
   placeId: 'ChIJ-google-place-id',
   ...over,
 });
-const build = (over: Partial<CafeDetail> = {}, now = at('10:00')) => cafeContract(cafe(over), { now, site: SITE });
+const around: Around = {
+  regulars: { crown: { userId: 'membre-prive-1', handle: 'ada', days: 4, public: true }, rows: [{ rank: 1, handle: 'ada', days: 4, public: true }, { rank: 2, handle: 'zoe', days: 1, public: false }] },
+  reviews: [{ id: 'av1', body: 'Très bon filtre.', tags: ['filtre'], createdAt: new Date('2026-06-01T08:00:00Z'), updatedAt: new Date('2026-06-02T08:00:00Z'), author: 'ada', handle: 'ada', reply: { body: 'Merci !', createdAt: new Date('2026-06-03T08:00:00Z') } }],
+  reviewTags: [{ tag: 'filtre', count: 1 }],
+  city: [{ ...cafe(), id: '01VOISIN', slug: 'voisin', name: 'Voisin', lat: 50.648 }, { ...cafe(), id: '01LOIN', slug: 'loin', name: 'Loin', tags: ['terrasse'], lat: 50.7 }, ...['a', 'b'].map((k) => ({ ...cafe(), id: k, slug: k, name: k, tags: [], lat: 50.6475 }))],
+};
+const build = (over: Partial<CafeDetail> = {}, now = at('10:00')) => cafeContract(cafe({ tags: ['specialty', 'inconnu'], ...over }), { now, site: SITE, around });
 
 /** Forme d'une valeur : types des feuilles, clés triées. Un champ retiré, renommé ou d'un autre type change ce texte. */
 const shape = (v: unknown): unknown => v === null ? 'null' : Array.isArray(v) ? v.slice(0, 1).map(shape)
@@ -43,13 +49,16 @@ describe('contrat du détail d’un café (v1)', () => {
         status: 'string', toConfirm: 'boolean',
         tags: [{ tag: 'string', label: 'string' }], specialties: ['string'],
         description: 'string', priceNote: 'string',
-        photos: [{ url: 'string', thumb: 'string', large: 'string', author: 'string', platform: 'string' }],
+        photos: [{ url: 'string', thumb: 'string', large: 'string', author: 'string', platform: 'string', alt: 'string' }],
         sticker: 'null',
-        hours: [{ weekday: 'number', opens: 'string', closes: 'string' }], hoursVerifiedAt: 'string',
-        exceptions: [{ date: 'string', closed: 'boolean', opens: 'null', closes: 'null', note: 'string' }],
+        hours: [{ weekday: 'number', opens: 'string', closes: 'string' }], hoursVerifiedAt: 'string', hoursSource: { url: 'string' },
+        exceptions: [{ date: 'string', closed: 'boolean', opens: 'null', closes: 'null', note: 'string', source: 'string' }],
         open: { state: 'string', lead: 'string', rest: 'string' },
         menu: { priced: 'boolean', delivery: 'boolean', sections: [{ name: 'string', detail: 'string', items: [{ name: 'string', price: 'number', note: 'string' }] }] },
         links: { website: 'string', instagram: 'string', facebook: 'null', phone: 'string' },
+        regulars: { crown: { handle: 'string', url: 'string', days: 'number' }, rows: [{ rank: 'number', handle: 'string', url: 'string', days: 'number' }] },
+        reviews: { liked: [{ tag: 'string', label: 'string', count: 'number' }], items: [{ id: 'string', author: 'string', url: 'string', body: 'string', createdAt: 'string', tags: [{ tag: 'string', label: 'string' }], reply: 'string' }] },
+        nearby: [{ id: 'string', slug: 'string', name: 'string', citySlug: 'string', countrySlug: 'string', meters: 'number' }], sameSpirit: [],
         url: 'string',
       },
     });
@@ -118,9 +127,24 @@ describe('contrat du détail d’un café (v1)', () => {
     expect(build({ id: PARTNER_STICKERS[0].cafeId }).cafe.sticker).toEqual({ url: '/brand/stickers/png/partenaires/sticker-yoshclub.png' });
   });
 
+  it('source des horaires : seulement une page publique, jamais « owner » ni notre méthode', () => {
+    const verifiedAt = new Date('2026-05-02T00:00:00Z');
+    expect(build().cafe.hoursSource).toEqual({ url: 'https://balio.example/horaires' });
+    for (const url of ['owner', 'https://wheres.coffee/fr/methode/', 'http://balio.example/']) expect(build({ hoursSource: { url, verifiedAt } }).cafe.hoursSource).toBeNull();
+  });
+
+  it('habitués, avis, alentours : un profil privé n’a pas de lien, la réponse du café est là, les distances aussi', () => {
+    const { regulars, reviews, nearby, sameSpirit } = build({ tags: ['terrasse'] }).cafe;
+    expect(regulars).toEqual({ crown: { handle: 'ada', url: 'https://wheres.coffee/fr/membres/ada/', days: 4 }, rows: [{ rank: 1, handle: 'ada', url: 'https://wheres.coffee/fr/membres/ada/', days: 4 }, { rank: 2, handle: 'zoe', url: null, days: 1 }] });
+    expect(reviews.items[0]).toMatchObject({ author: 'ada', tags: [{ tag: 'filtre', label: 'Bon filtre' }], reply: 'Merci !' });
+    expect(nearby.map((c) => c.id)).toEqual(['a', 'b', '01VOISIN']);
+    expect(nearby[2].meters).toBe(111);
+    expect(sameSpirit).toMatchObject([{ id: '01LOIN', common: 'Terrasse' }]);
+  });
+
   it('rien de privé : ni source interne, ni identifiant Google, ni auteur, ni clé de stockage brute', () => {
     const json = JSON.stringify(build({ id: PARTNER_STICKERS[0].cafeId }));
-    for (const secret of ['ChIJ-google-place-id', 'placeId', 'osm.example', 'coordsSource', 'balio.example/horaires', 'hoursSource', 'sources', 'sourceUrl', 'instagram.com/p/', 'source_url', 'balio.example/carte',
-      'editorialAuthor', 'La rédaction', 'badges', 'verifiedAt":', 'updatedAt', 'retrievedAt', 'partenaire-yosh-club', 'user', 'email', 'visits']) expect(json, secret).not.toContain(secret);
+    for (const secret of ['ChIJ-google-place-id', 'placeId', 'osm.example', 'coordsSource', 'sources', 'sourceUrl', 'instagram.com/p/secret', 'source_url', 'balio.example/carte',
+      'editorialAuthor', 'La rédaction', 'badges', 'verifiedAt":', 'updatedAt', 'retrievedAt', 'partenaire-yosh-club', 'membre-prive', 'user', 'email', 'visits']) expect(json, secret).not.toContain(secret);
   });
 });

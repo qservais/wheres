@@ -906,3 +906,76 @@ test('Explorer : « À deux pas » signale le bon voisin dans l’app, sans rien
   expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
   await page.screenshot({ path: 'test-results/pres-app.png' });
 });
+
+// App V3 : la page est un écran natif (app.css, « Page embarquée » ; contrat dans docs/api-mobile.md). L'app pose l'attribut avant le premier rendu.
+test.describe('page embarquée', () => {
+  const BAR = 100; // ce que la barre native couvre, zone sûre comprise
+  const cookie = process.env.PASSPORT_COOKIE;
+  test.beforeEach(async ({ context, page, baseURL }) => {
+    await context.addInitScript({ content: `new MutationObserver((_, o) => { const r = document.documentElement; if (!r) return; r.dataset.shell = 'native'; r.style.setProperty('--shell-bottom', '${BAR}px'); o.disconnect(); }).observe(document, { childList: true });
+      const animate = Element.prototype.animate; window.entrees = 0; Element.prototype.animate = function (...a) { if (this.matches('main')) window.entrees++; return animate.apply(this, a); };` });
+    if (cookie) await context.addCookies([{ name: '__Secure-better-auth.session_token', value: cookie, domain: new URL(baseURL!).hostname, path: '/', secure: true, httpOnly: true, sameSite: 'Lax' }]);
+    await (await context.newCDPSession(page)).send('Emulation.setSafeAreaInsetsOverride' as any, { insets: { top: 47, bottom: 34 } }).catch(() => {});
+  });
+
+  const MEMBER = ['/fr/passport/', '/fr/passport/planche/', '/fr/passport/journal/', '/fr/passport/portefeuille/', '/fr/passport/remplir/', '/fr/passport/mois/', '/fr/passport/annee/', '/fr/passport/document/', '/fr/profil/', '/fr/profil/parametres/', '/fr/profil/amis/', '/fr/profil/contributions/', '/fr/favorites/', '/fr/contribuer/', '/fr/belgique/liege/8grams-store/revendiquer/'];
+  for (const path of [...PAGES.filter(([n]) => !n.includes('dev')).map(([, p]) => p), ...(cookie ? MEMBER : [])]) test(`${path} : ni barre ni retour du site, le bas se dégage, un seul titre`, async ({ page }) => {
+    expect((await page.goto(path))?.status()).toBe(200);
+    for (const sel of ['[data-tabbar] .tabbar', '[data-stamp]', '.site-header .hdr', 'main .back-row', '[data-year] > .close']) for (const el of await page.locator(sel).all()) await expect(el, sel).toBeHidden();
+    // Tout lien « ← » du corps, reconnu à son icône.
+    expect(await page.evaluate(() => [...document.querySelectorAll('main a:has(use[href$="#wc-arrow-left"])')].filter((a) => a.checkVisibility()).map((a) => a.outerHTML.slice(0, 120)))).toEqual([]);
+    // Le titre reste dans l'arbre d'accessibilité ; il n'est montré que s'il dit autre chose que la barre native (titre du document).
+    const h1 = page.getByRole('heading', { level: 1 });
+    await expect(h1).toHaveCount(1);
+    const same = await h1.evaluate((h) => h.textContent!.replace(/\s+/g, ' ').trim() === document.title.replace(" · Where's Coffee?", ''));
+    expect((await h1.boundingBox())!.width <= 1).toBe(same);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
+    // En fin de page, la dernière commande est au-dessus de la barre native.
+    await page.evaluate(() => scrollTo(0, document.documentElement.scrollHeight));
+    const low = () => page.evaluate(() => Math.max(...[...document.querySelectorAll('main :is(a, button, input, select, textarea, summary)')].filter((e) => e.checkVisibility({ visibilityProperty: true }) && !e.closest('[popover], dialog, [data-year], .visually-hidden, .maplibregl-map')).map((e) => e.getBoundingClientRect().bottom)));
+    await expect.poll(low).toBeLessThanOrEqual(page.viewportSize()!.height - BAR);
+  });
+
+  test('l’attribut seul, dans un navigateur : le site garde sa barre, son titre et ses transitions', async ({ browser, baseURL, storageState }) => {
+    const web = await (await browser.newContext({ ...devices['iPhone 13'], baseURL, storageState })).newPage();
+    await web.addInitScript({ content: `new MutationObserver((_, o) => { if (document.documentElement) { document.documentElement.dataset.shell = 'native'; o.disconnect(); } }).observe(document, { childList: true });
+      const animate = Element.prototype.animate; window.entrees = 0; Element.prototype.animate = function (...a) { if (this.matches('main')) window.entrees++; return animate.apply(this, a); };` });
+    await web.goto('/fr/boutique/');
+    await expect(web.locator('html')).toHaveAttribute('data-shell', 'native');
+    await expect(web.locator('[data-tabbar] .tabbar')).toBeVisible();
+    await expect(web.getByRole('heading', { level: 1 })).not.toHaveClass(/visually-hidden/);
+    await web.locator('[data-tabbar] .tab', { hasText: 'Explorer' }).click();
+    await expect(web).toHaveURL(/\/explore\/$/);
+    await expect.poll(() => web.evaluate(() => (window as any).entrees)).toBe(1);
+    await web.context().close();
+  });
+
+  test('feuille ouverte par l’app : « Où es-tu ? » reste entre l’encoche et la barre native', async ({ page }) => {
+    await page.goto('/fr/boutique/');
+    await page.evaluate(() => document.querySelector<HTMLElement>('[data-stamp]')!.click()); // comme NativeRoot.swift
+    const sheet = page.locator('#tampon');
+    await expect(sheet).toBeVisible();
+    await expect.poll(() => sheet.evaluate((s) => Math.round(s.getBoundingClientRect().bottom))).toBe(page.viewportSize()!.height);
+    expect((await sheet.boundingBox())!.y).toBeGreaterThanOrEqual(47);
+    expect(await sheet.evaluate((s) => parseFloat(getComputedStyle(s).paddingBottom))).toBeGreaterThanOrEqual(BAR);
+  });
+
+  test('transitions : le site n’anime que ses propres vues, jamais un écran que l’app ouvre ou referme', async ({ page }) => {
+    test.skip(!cookie, 'PASSPORT_COOKIE absent : pas de session locale');
+    const entrees = () => page.evaluate(() => (window as any).entrees as number);
+    await page.goto('/fr/profil/');
+    await page.getByRole('link', { name: 'Club' }).click(); // une vue de la même page : au routeur
+    await expect(page).toHaveURL(/onglet=club$/);
+    await expect.poll(entrees).toBe(1);
+    // L'app pousse un écran : elle passe l'adresse au routeur de la webview (go(), screen.ts).
+    await page.evaluate(() => { const a = document.createElement('a'); a.href = '/fr/passport/'; document.body.appendChild(a); a.click(); a.remove(); });
+    await expect(page.getByRole('heading', { level: 1, name: 'Mon passeport' })).toHaveClass(/visually-hidden/); // refait à chaque écran
+    await page.evaluate(() => history.back());
+    await expect(page).toHaveURL(/onglet=club$/);
+    await expect(page.locator('main .moi')).toBeVisible();
+    expect(await entrees()).toBe(1);
+    // Le geste de retour de l'ancienne coque est muet : celui d'iOS s'en charge.
+    await page.evaluate(() => document.dispatchEvent(new CustomEvent('wc:swipe', { detail: { phase: 'start', x: 40, speed: 0 } })));
+    await expect(page.locator('.wc-under')).toHaveCount(0);
+  });
+});

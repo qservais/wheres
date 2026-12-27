@@ -103,16 +103,19 @@ export const photoSrcset = (p: Photo) => PHOTO_WIDTHS.map((w) => `${photoUrl(p, 
 export const matchesFilters = (c: { name: string; address: string; quartier: string | null; tags: string[] }, tags: string[], q: string) =>
   tags.filter(Boolean).every((t) => c.tags.includes(t)) && (!q || fold(`${c.name} ${c.address} ${c.quartier ?? ''}`).includes(fold(q)));
 
-export async function listPublishedCafes(db: Db, opts: { citySlug?: string; tags?: string[]; q?: string } = {}): Promise<CafeSummary[]> {
-  const rows = await db.select(summaryCols).from(cafes)
+/** Les cafés listés, sans photos ni badges : une requête. */
+export const listedCafes = (db: Db, citySlug?: string) => db.select(summaryCols).from(cafes)
     .innerJoin(cities, eq(cities.id, cafes.cityId))
     .innerJoin(countries, eq(countries.id, cities.countryId))
     .where(and(
       inArray(cafes.status, [...LISTED_STATUS]),
       eq(cities.status, 'published'),
-      opts.citySlug ? eq(cities.slug, opts.citySlug) : undefined,
+      citySlug ? eq(cities.slug, citySlug) : undefined,
     ))
     .orderBy(asc(cafes.name));
+
+export async function listPublishedCafes(db: Db, opts: { citySlug?: string; tags?: string[]; q?: string } = {}): Promise<CafeSummary[]> {
+  const rows = await listedCafes(db, opts.citySlug);
   // shortcut: filtres tags/q en mémoire (quelques dizaines de cafés par ville) ; passer en SQL (json_each, colonne normalisée) au-delà de ~500.
   const kept = rows.filter((r) => matchesFilters(r, opts.tags ?? [], opts.q ?? ''));
   const now = new Date();

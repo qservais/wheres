@@ -29,12 +29,12 @@ html[data-app] main a:not(.act, .hit, .action-row):is(:active, [data-going]) { o
 /* ── Clavier ── Pendant la saisie, la barre s'efface (comme une barre d'onglets native). Sur Android la fenêtre se réduit avec le
    clavier : la barre flotterait sinon sur le formulaire. Elle sort par le bas, sans visibility : la tabulation l'atteint encore. */
 html[data-app] .dock { transition: translate .2s var(--ease-out); }
-html[data-app]:has(:is(input:not([type='checkbox'], [type='radio'], [type='range'], [type='file'], [type='submit'], [type='button']), textarea):focus) .dock { translate: 0 calc(100% + 12px + env(safe-area-inset-bottom)); }
+html[data-app]:has(:is(input:not([type='checkbox'], [type='radio'], [type='range'], [type='file'], [type='submit'], [type='button']), textarea):focus) .dock { translate: 0 calc(100% + 12px + var(--safe-bottom)); }
 
 /* ── Coffee Tour en cours ── Pastille au-dessus de la barre (coffee-tour.ts) : elle monte et redescend, bord net. Elle s'efface quand la barre
    se replie, pendant une saisie, sous un message de la fiche café et sur un écran sans barre. */
 html[data-app] .tour-live {
-  position: fixed; z-index: 49; left: 50%; bottom: calc(20px + var(--tabbar-h) + env(safe-area-inset-bottom));
+  position: fixed; z-index: 49; left: 50%; bottom: calc(20px + var(--tabbar-h) + var(--safe-bottom));
   display: flex; align-items: center; gap: var(--s-2); min-height: var(--tap); padding: 0 var(--s-4);
   border: 1.5px solid var(--ink); border-radius: 999px; background: var(--miel); color: var(--ink);
   font: 700 15px/1 var(--font-ui); font-variant-numeric: tabular-nums; text-decoration: none; white-space: nowrap;
@@ -48,7 +48,7 @@ html[data-app]:not([data-compact], :has(:is(input:not([type='checkbox'], [type='
 html[data-app] .tour-live .icon { flex: none; }
 /* Ce qui est posé juste au-dessus de la barre (fiches de la carte, ma ligne du classement, bouton de « Remplir ») monte d'une pastille. */
 html[data-app]:has(.tour-live[data-on]) :is([data-carte], .you, .fill) { --tabbar-h: 112px; }
-html[data-app]:has(.tour-live[data-on]) body:has(> .app-footer) { padding-bottom: calc(var(--tabbar-h) + 76px + env(safe-area-inset-bottom)); }
+html[data-app]:has(.tour-live[data-on]) body:has(> .app-footer) { padding-bottom: calc(var(--tabbar-h) + 76px + var(--safe-bottom)); }
 
 /* ── Android ── Cible tactile de 48 dp (Material), 44 pt sur iOS : tout ce qui se cale sur --tap suit. */
 html[data-app='android'] { --tap: 48px; }
@@ -84,12 +84,30 @@ html[data-app='ios'] .dock { --fs-2xs: 12px; --fs-md: 17px; --fs-ml: 18px; }
    la politique de confidentialité doit rester accessible dans l'app (exigence des stores). */
 html[data-app] .app-footer { display: none; }
 /* Base rend la réserve du bas au pied de page quand il existe : masqué, on la redonne au contenu pour qu'il passe au-dessus de la barre. */
-html[data-app] body:has(> .app-footer) { padding-bottom: calc(var(--tabbar-h) + 24px + env(safe-area-inset-bottom)); }
+html[data-app] body:has(> .app-footer) { padding-bottom: calc(var(--tabbar-h) + 24px + var(--safe-bottom)); }
 
 /* Retour au doigt (router.ts) : l'écran glisse sur le précédent, sous le papier de l'encoche et la barre. */
 html[data-pulling], html[data-pulling] body { overflow-x: clip; }
 html[data-pulling] body > main { position: relative; z-index: 1; min-height: 100vh; background: var(--paper); box-shadow: -1.5px 0 0 var(--cobalt); }
 .wc-under { position: fixed; inset: 0; z-index: 0; overflow: hidden; background: var(--paper); }
+
+/* ── Page embarquée (app V3) ── html[data-shell='native'], posé par l'app avant le premier rendu : la page est un écran natif. L'app fournit la
+   barre du haut, le retour, la barre du bas et le grain ; le site retire les siens et reprend leur place. Contrat : docs/api-mobile.md.
+   --shell-bottom (posée par l'app) : tout ce que la barre native couvre en bas de la webview, zone sûre comprise. */
+html[data-app][data-shell='native'] {
+  --tabbar-h: 0px;
+  --safe-bottom: var(--shell-bottom, calc(72px + env(safe-area-inset-bottom)));
+}
+/* Masquées une à une, pas leur conteneur : il porte aussi les feuilles et les messages, que l'app et le site ouvrent encore. */
+html[data-app][data-shell='native'] .dock > :is(.tabbar, .stamp) { display: none; }
+html[data-app][data-shell='native'] .site-header > .hdr { display: none; } /* tablette comprise */
+/* Tout lien « ← » du corps, présent ou à venir : reconnu à son icône. « Retour » entre deux étapes d'une proposition reste : il ne change pas de page. */
+html[data-app][data-shell='native'] main :is(a:has(> .icon > use[href$='#wc-arrow-left']):not([data-contrib-step]), .back-row, [data-year] > .close) { display: none; }
+/* Feuilles : jamais plus haut que l'encoche (ou la barre du haut, si la webview passe dessous : iOS la compte alors dans la zone sûre). */
+html[data-app][data-shell='native'] .sheet { max-height: calc(100dvh - env(safe-area-inset-top) - var(--s-2)); }
+html[data-app][data-shell='native'] .pp-head .wpill { justify-self: start; } /* le titre n'est plus à sa gauche */
+html[data-app][data-shell='native'] .scc-pop { bottom: calc(var(--s-4) + var(--safe-bottom)); }
+html[data-app][data-shell='native']:has(.tour-live[data-on]) :is([data-carte], .you, .fill) { --tabbar-h: 52px; } /* la pastille du tour seule */
 
 /* Un créneau horaire (lib/hours.ts) ne se coupe jamais ; la ligne passe entre deux créneaux. */
 .slot { white-space: nowrap; }

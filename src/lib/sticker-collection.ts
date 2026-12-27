@@ -53,6 +53,17 @@ export function withinReach(progress: Record<string, Progress>, info: Record<str
   return undefined;
 }
 
+/** Objectifs publics encore à gagner, atteignables dans le guide d'aujourd'hui, du plus avancé au moins avancé (« À gagner » de la planche). */
+export function visibleGoals({ info, progress, heldIds, publishedCities }: Pick<Passport, 'info' | 'progress' | 'heldIds' | 'publishedCities'>) {
+  const live = (i: BadgeInfo) => i.family !== 'boutique' && !i.out && (!i.citySlug || publishedCities.has(i.citySlug));
+  return Object.keys(info).filter((id) => !heldIds.has(id) && live(info[id]) && (progress[id]?.target ?? 0) > 0)
+    .sort((a, b) => progress[b].current / progress[b].target - progress[a].current / progress[a].target || a.localeCompare(b));
+}
+
+/** Un sticker est mérité mais pas encore attribué : le passeport web (à son ouverture) ou le prochain tampon le donne, jamais une lecture de l'API. */
+export const hasPending = ({ progress, heldIds }: Pick<Passport, 'progress' | 'heldIds'>) =>
+  Object.entries(progress).some(([id, p]) => p.target > 0 && p.current >= p.target && !heldIds.has(id));
+
 /** Lien vers les cafés qui font réellement avancer l'objectif (filtres existants d'Explorer / de la ville), sinon Explorer. */
 export function reachHref(id: string, i: BadgeInfo, lang: string, countryOf: Map<string, string>): { href: string; filtered: boolean } {
   const [kind, , tag] = id.split(':');

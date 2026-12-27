@@ -2,7 +2,7 @@
 import { env } from 'cloudflare:workers';
 import Base from '../../layouts/Base.astro';
 import { getDb } from '../../db/client';
-import { activeOffers, myRedemptions, myStickers, premiumStickers, shopStickers, stickerOfBon } from '../../domain/shop';
+import { activeOffers, myRedemptions, myStickers, stickerOfBon, stickerSections, stickerState } from '../../domain/shop';
 import { bonState } from '../../lib/offers';
 import { partnerStickerOf, stickerSrc } from '../../lib/stickers';
 import { balance, WOFFEE_RULES } from '../../domain/woffees';
@@ -20,12 +20,7 @@ Astro.response.headers.set('cache-control', 'private, no-store');
 const db = getDb(env);
 const user = Astro.locals.user;
 const [offers, solde, mine, owned] = await Promise.all([activeOffers(db, new Date(), { soldOut: true }), user ? balance(db, user.id) : null, user ? myRedemptions(db, user.id) : [], user ? myStickers(db, user.id) : []]);
-// La série du mois passe avant le catalogue ; une seule carte pour les deux.
-type Item = { id: string; name: string; file: string; price: number; line?: string; requires?: { id: string; name: string } };
-const sections: { id: string; text: string; intro: string; items: readonly Item[] }[] = [
-  { id: 'serie', text: 'Série du mois', intro: 'Mauvaises habitudes, douze stickers. Solo, Doppio et Turbo s’obtiennent l’un après l’autre, et tu les gardes tous.', items: premiumStickers() },
-  { id: 'stickers', text: 'Stickers', intro: 'Ils se voient sur ton profil public et ne comptent pas pour le classement.', items: shopStickers() },
-];
+const sections = stickerSections();
 const ownedIds = new Set(owned.map((o) => o.stickerId));
 const bought = sections.flatMap((x) => x.items).find((x) => x.id === Astro.url.searchParams.get('sticker') && ownedIds.has(x.id));
 
@@ -98,9 +93,8 @@ const rules = [
       <p class="intro">{sec.intro}</p>
       <ul class="stickers">
         {sec.items.map((x) => {
-          const has = ownedIds.has(x.id);
-          const locked = !!x.requires && !ownedIds.has(x.requires.id);
-          const missing = solde !== null ? x.price - solde : 0;
+          const { state, missing } = stickerState(x, ownedIds, solde);
+          const has = state === 'owned', locked = state === 'locked';
           const sheet = `sticker-${x.id}`;
           return (
             <li class:list={['st', { has }]} data-sticker={x.id}>

@@ -99,7 +99,7 @@ const options: { id: string; value: string; label: string; icon: IconName; on: b
   /* Feuille du bas, mêmes mesures que « Y aller » (GoThere). Les choix défilent, le pied reste sous le pouce. */
   .pick {
     position: fixed; inset: auto 0 0 0; margin: 0 auto; width: min(100%, 34rem); max-height: 88dvh; border: var(--rule); border-bottom: 0;
-    padding: var(--s-4) var(--gutter) calc(var(--s-4) + env(safe-area-inset-bottom)); background: var(--paper); color: var(--ink); gap: var(--s-3); --gutter: var(--s-4);
+    padding: var(--s-4) var(--gutter) calc(var(--s-4) + var(--safe-bottom)); background: var(--paper); color: var(--ink); gap: var(--s-3); --gutter: var(--s-4);
   }
   .pick:popover-open { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; }
   .pick:has(> .note:not([hidden])):popover-open { grid-template-rows: auto auto minmax(0, 1fr) auto; }
