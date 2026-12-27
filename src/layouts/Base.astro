@@ -303,7 +303,8 @@ const og = ogImage ?? { src: '/brand/og-default.png', alt: OG_ALT.default, width
   /* Scanner (kit V8 § 1) : aucune invitation sur ordinateur. Critère « pointeur fin + survol » (souris/trackpad) plutôt qu'une largeur :
      une tablette tactile en paysage (≥ 1024 px) garde le scanner, une petite fenêtre de bureau ne l'a pas. Vaut pour tous les
      [data-scan-open] du site (en-tête, passeport, journal). Les deep-links ?scan=1 ne passent pas par là : la feuille de visite
-     s'ouvre toujours, et la caméra n'est jamais demandée sans geste. Dans l'app (html[data-app]), le scanner reste toujours là. */
+     s'ouvre toujours, et la caméra n'est jamais demandée sans geste. Dans l'app (html[data-app]), cette règle ne joue pas ; le bouton de
+     l'en-tête y est masqué avec le bandeau (app.css), ceux des pages restent. */
   @media (hover: hover) and (pointer: fine) { :global(html:not([data-app]) [data-scan-open]) { display: none !important; } }
   /* Une seule entrée Boutique, à toutes les largeurs : le solde une fois connecté, le lien texte sinon. */
 
