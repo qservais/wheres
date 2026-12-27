@@ -20,10 +20,13 @@ const log = (...a) => console.log('[fumée]', ...a);
 
 /** L'écran, tel que TalkBack le lit : une ligne par nœud. Compose y expose ses testTag comme resource-id (NativeRoot.kt). */
 async function ui() {
-  for (let i = 0; i < 8; i++) {
+  for (let i = 0; i < 20; i++) {
     try {
       sh('uiautomator dump /sdcard/ui.xml >/dev/null 2>&1');
       const xml = adb('exec-out', 'cat', '/sdcard/ui.xml');
+      // « Pixel Launcher ne répond pas » : l'émulateur sans carte graphique traîne. On attend, comme le ferait la personne, et on relit.
+      const anr = xml.match(/<node [^>]*resource-id="android:id\/aerr_wait"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"/);
+      if (anr) { sh(`input tap ${(+anr[1] + +anr[3]) / 2} ${(+anr[2] + +anr[4]) / 2}`); await sleep(2000); continue; }
       if (xml.includes('<hierarchy')) {
         return [...xml.matchAll(/<node [^>]*>/g)].map(([n]) => {
           const at = (k) => (n.match(new RegExp(` ${k}="([^"]*)"`))?.[1] ?? '').replaceAll('&amp;', '&').replaceAll('&apos;', "'").replaceAll('&#8217;', '’');
@@ -43,9 +46,6 @@ async function until(why, test, seconds = 60) {
   let nodes;
   for (let i = 0; i < seconds; i++) {
     nodes = await ui();
-    // « Pixel Launcher ne répond pas » : l'émulateur sans carte graphique traîne au démarrage. On attend, comme le ferait la personne.
-    const wait = nodes.find((n) => n.id === 'android:id/aerr_wait');
-    if (wait) { log('fenêtre « ne répond pas » du système : Attendre'); tap(wait); await sleep(2000); continue; }
     if (test(nodes)) return nodes;
     await sleep(1000);
   }

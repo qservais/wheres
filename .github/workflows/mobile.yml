@@ -106,6 +106,8 @@ jobs:
           target: google_apis
           # Un écran de téléphone d'aujourd'hui : les captures servent à juger l'interface.
           profile: pixel_6
+          cores: 4
+          ram-size: 4096M
           script: |
             adb install mobile/android/app/build/outputs/apk/release/app-release.apk
             adb shell ping -c 2 wheres.coffee || true
