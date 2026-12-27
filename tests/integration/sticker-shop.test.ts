@@ -9,11 +9,11 @@ import { addVisit } from '../../src/domain/collection';
 import { leaderboard, publicProfile, updateProfile } from '../../src/domain/leaderboard';
 import { appliquer, createOffer } from '../../scripts/ops/ops';
 import { visitTicket } from '../../src/domain/ticket';
-import { activeOffers, buySticker, markBonUsed, myRedemptions, myStickers, redeem, shopStickers, ShopError, STICKER_PRICES, validateCode } from '../../src/domain/shop';
+import { activeOffers, buySticker, markBonUsed, myRedemptions, myStickers, PREMIUM_PRICES, premiumStickers, redeem, shopStickers, ShopError, STICKER_PRICES, validateCode } from '../../src/domain/shop';
 import { balance, credit } from '../../src/domain/woffees';
 import { ulid } from '../../src/lib/id';
 import { bonDates } from '../../src/lib/offers';
-import { PARTNER_STICKERS, STICKERS } from '../../src/lib/stickers';
+import { ownedSticker, PARTNER_STICKERS, PREMIUM_STICKERS, STICKERS, stickerSrc } from '../../src/lib/stickers';
 import { POST as postRedeem } from '../../src/pages/api/shop/redeem';
 import { POST as postSticker } from '../../src/pages/api/shop/sticker';
 import { POST as postUsed } from '../../src/pages/api/shop/used';
@@ -26,12 +26,103 @@ beforeEach(async () => {
   for (const id of ['u1', 'u2']) await seedUser(db, id);
 });
 
+const PREMIUM_FILES = Object.keys(import.meta.glob('/public/brand/stickers/premium/*.svg')).map((p) => p.replace('/public', '')).sort();
 const give = (u: string, n: number, ref = 'test') => credit(db, u, n, 'test', ref);
 const fails = async (p: Promise<unknown>, status: number) => {
   const e = await p.catch((x: unknown) => x) as ShopError;
   expect(e).toBeInstanceOf(ShopError);
   expect(e.status).toBe(status);
 };
+
+describe('série du mois « Mauvaises habitudes » (issue 186)', () => {
+  const owned = async (u = 'u1') => (await myStickers(db, u)).map((x) => x.stickerId);
+  const post = async (stickerId: string) => {
+    const fd = new FormData();
+    fd.set('stickerId', stickerId);
+    return postSticker(apiCtx(new Request('https://wheres.coffee/api/shop/sticker/', { method: 'POST', body: fd, headers: { accept: 'application/json' } }), await seedUser(db, 'u1')));
+  };
+
+  it('12 stickers en vente aux prix du guide, les trois évolutions d’abord, sans toucher aux 15 anciens', () => {
+    const serie = premiumStickers();
+    expect(serie.map((x) => [x.name, x.price, x.requires?.name])).toEqual([
+      ['Solo', 75, undefined], ['Doppio', 150, 'Solo'], ['Turbo', 300, 'Doppio'],
+      ['En terrasse', 120, undefined], ['Oat Couture', 180, undefined], ['Sur mon ardoise', 150, undefined], ['Moka rétro', 120, undefined], ['Hors service', 200, undefined],
+      ['Décaf', 250, undefined], ['Ça moud', 160, undefined], ['La dernière', 200, undefined], ['La chevalière 999', 999, undefined],
+    ]);
+    expect(serie.slice(0, 3).reduce((n, x) => n + x.price, 0)).toBe(525);
+    expect(Object.keys(PREMIUM_PRICES).sort()).toEqual(PREMIUM_STICKERS.map((x) => x.id).sort());
+    // Aucun id partagé avec le registre ou les partenaires : Moka rétro n'est pas Moka.
+    expect(new Set([...STICKERS, ...PARTNER_STICKERS, ...PREMIUM_STICKERS].map((x) => x.id)).size).toBe(STICKERS.length + PARTNER_STICKERS.length + 12);
+    for (const x of serie) expect(x.line.length).toBeGreaterThan(5);
+    expect(shopStickers()).toHaveLength(15);
+  });
+
+  it('Solo, puis Doppio, puis Turbo : 525 woffees au solde exact, chaque étape reste dans la collection', async () => {
+    await give('u1', 525);
+    expect(await buySticker(db, 'u1', 'premium-solo', NOW)).toEqual({ stickerId: 'premium-solo', price: 75, balance: 450 });
+    expect((await buySticker(db, 'u1', 'premium-doppio', NOW)).balance).toBe(300);
+    expect((await buySticker(db, 'u1', 'premium-turbo', NOW)).balance).toBe(0);
+    expect((await owned()).sort()).toEqual(['premium-doppio', 'premium-solo', 'premium-turbo']);
+    expect(ownedSticker('premium-turbo')?.info).toEqual({ name: 'Turbo', description: 'J’entends les couleurs.', family: 'boutique' });
+  });
+
+  it('prérequis absent : 409 avec le nom de l’étape, aucun débit, même avec le solde', async () => {
+    await give('u1', 2000);
+    const e = await buySticker(db, 'u1', 'premium-doppio', NOW).catch((x: ShopError) => x) as ShopError;
+    expect([e.status, e.message]).toEqual([409, 'Obtiens d’abord Solo.']);
+    await fails(buySticker(db, 'u1', 'premium-turbo', NOW), 409);
+    await buySticker(db, 'u1', 'premium-solo', NOW);
+    await fails(buySticker(db, 'u1', 'premium-turbo', NOW), 409); // Solo ne suffit pas pour Turbo
+    expect(await balance(db, 'u1')).toBe(1925);
+    expect(await owned()).toEqual(['premium-solo']);
+    // Le Solo d'un autre membre n'ouvre rien.
+    await give('u2', 2000);
+    await fails(buySticker(db, 'u2', 'premium-doppio', NOW), 409);
+    expect(await balance(db, 'u2')).toBe(2000);
+  });
+
+  it('solde insuffisant : 422, rien n’est écrit ; la chevalière coûte 999 et ne donne rien d’autre', async () => {
+    await give('u1', 998);
+    await fails(buySticker(db, 'u1', 'premium-chevaliere', NOW), 422);
+    expect([await balance(db, 'u1'), await owned()]).toEqual([998, []]);
+    await give('u1', 1, 'appoint');
+    expect((await buySticker(db, 'u1', 'premium-chevaliere', NOW)).balance).toBe(0);
+    expect(await db.select().from(s.woffeeLedger).where(eq(s.woffeeLedger.userId, 'u1'))).toHaveLength(3); // deux crédits de test, un débit
+  });
+
+  it('double appui simultané : un seul débit, y compris sur une étape à prérequis', async () => {
+    await give('u1', 1000);
+    await buySticker(db, 'u1', 'premium-solo', NOW);
+    const results = await Promise.allSettled([1, 2, 3, 4].map(() => buySticker(db, 'u1', 'premium-doppio', NOW)));
+    expect(results.filter((r) => r.status === 'fulfilled')).toHaveLength(1);
+    expect(await balance(db, 'u1')).toBe(775);
+    await fails(buySticker(db, 'u1', 'premium-doppio', NOW), 409);
+  });
+
+  it('lot 02 en réserve : invendable, même par requête directe, et absent de public/', async () => {
+    await give('u2', 5000);
+    for (const id of ['premium-ca-va', 'premium-ca-va-fort', 'premium-tres-bien', 'premium-royal-flush', 'premium-filtre', 'constructor', '__proto__']) {
+      await fails(buySticker(db, 'u2', id, NOW), 404);
+      expect(ownedSticker(id)).toBeUndefined();
+    }
+    expect(await balance(db, 'u2')).toBe(5000);
+    expect(PREMIUM_FILES).toEqual(PREMIUM_STICKERS.map(stickerSrc).sort()); // les 12 du lot 01, rien du lot 02
+    // Par la route aussi (limite de débit : deux appels seulement).
+    await give('u1', 5000);
+    expect((await post('premium-royal-flush')).status).toBe(404);
+    expect((await post('premium-solo')).status).toBe(200);
+    expect(await balance(db, 'u1')).toBe(4925);
+  });
+
+  it('anciens achats conservés : Moka et Moka rétro cohabitent, visibles au profil public', async () => {
+    await give('u1', 300);
+    await buySticker(db, 'u1', 'moka', NOW);
+    await buySticker(db, 'u1', 'premium-moka-retro', new Date(+NOW + 1000));
+    await updateProfile(db, 'u1', { handle: 'marie', profilePublic: true, rankingOptIn: true });
+    expect((await publicProfile(db, 'marie'))?.shopStickers).toEqual(['moka', 'premium-moka-retro']);
+    expect(await balance(db, 'u1')).toBe(90);
+  });
+});
 
 describe('stickers de la boutique', () => {
   it('15 stickers en vente, prix 60 / 90 / 120, tous dans le registre', () => {

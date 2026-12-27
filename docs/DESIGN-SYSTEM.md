@@ -55,6 +55,7 @@ Tout est sous `public/brand/`, sauf mention contraire. La correspondance entre u
 | Stickers de quartier | `stickers/quartiers/` et `stickers/` | `src/lib/stickers.ts` |
 | Stickers des Éclaireurs, 8 | `stickers/eclaireurs/` | `src/lib/stickers.ts` |
 | Stickers partenaires | `stickers/partenaires/` | `PARTNER_STICKERS` |
+| Stickers premium, série du mois | `stickers/premium/`, originaux et lots en réserve dans `brand/originaux/` | `PREMIUM_STICKERS`, prix dans `src/domain/shop.ts` |
 | Timbres de villes | `city-stamps/` | `src/lib/city-stamps.ts` |
 | Tampons et identité | `stamps/`, `status/` | `src/lib/stamp-renderer.ts` |
 | Carte illustrée de Liège | `maps/` | page de la ville |

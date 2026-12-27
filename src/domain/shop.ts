@@ -3,7 +3,7 @@ import { and, desc, eq, gt, isNotNull, isNull, lte, or, sql } from 'drizzle-orm'
 import type { Db } from '../db/client';
 import { businessManagers, cafes, cities, offers, redemptions, stickerPurchases, woffeeLedger } from '../db/schema';
 import { bonDates, bonDay, bonState, isLimited, retakeAt } from '../lib/offers';
-import { partnerStickerOf, STICKERS, type StickerId } from '../lib/stickers';
+import { partnerStickerOf, PREMIUM_STICKERS, STICKERS, type PremiumStickerId, type StickerId } from '../lib/stickers';
 import { ulid } from '../lib/id';
 import { logAudit } from './audit';
 import { balance } from './woffees';
@@ -169,30 +169,49 @@ export const STICKER_PRICES: Partial<Record<StickerId, number>> = {
 export const shopStickers = () => STICKERS.flatMap((s) => (STICKER_PRICES[s.id] ? [{ ...s, price: STICKER_PRICES[s.id]! }] : []))
   .sort((a, b) => a.price - b.price);
 
+/** Série du mois : prix décidés par Quentin le 27/12/2026 (issue 186). Purement décoratifs, la chevalière comprise : ni rang, ni couronne, ni gain. */
+export const PREMIUM_PRICES: Record<PremiumStickerId, number> = {
+  'premium-solo': 75, 'premium-doppio': 150, 'premium-turbo': 300,
+  'premium-terrasse': 120, 'premium-oat-couture': 180, 'premium-ardoise': 150, 'premium-moka-retro': 120, 'premium-hors-service': 200,
+  'premium-decaf': 250, 'premium-ca-moud': 160, 'premium-derniere': 200, 'premium-chevaliere': 999,
+};
+/** Évolutions : chaque étape s'achète après la précédente et toutes restent dans la collection. */
+export const STICKER_REQUIRES: Partial<Record<PremiumStickerId, PremiumStickerId>> = { 'premium-doppio': 'premium-solo', 'premium-turbo': 'premium-doppio' };
+const premiumName = (id: string) => PREMIUM_STICKERS.find((s) => s.id === id)!.name;
+
+/** Série du mois, dans l'ordre du guide : les trois évolutions d'abord. */
+export const premiumStickers = () => PREMIUM_STICKERS.map((s) => {
+  const requires = STICKER_REQUIRES[s.id];
+  return { ...s, price: PREMIUM_PRICES[s.id], requires: requires && { id: requires, name: premiumName(requires) } };
+});
+
 /** Achat atomique : débit `sticker:<id>` et achat écrits ensemble, ou rien. Un seul achat par sticker et par membre. */
 export async function buySticker(db: Db, userId: string, stickerId: string, now = new Date()) {
-  const price = STICKER_PRICES[stickerId as StickerId];
+  // Object.hasOwn : un id comme « constructor » ne doit pas trouver de prix dans le prototype.
+  const price = Object.hasOwn(PREMIUM_PRICES, stickerId) ? PREMIUM_PRICES[stickerId as PremiumStickerId] : Object.hasOwn(STICKER_PRICES, stickerId) ? STICKER_PRICES[stickerId as StickerId] : undefined;
   if (!price) throw new ShopError(404, 'Sticker indisponible.');
+  const requires = STICKER_REQUIRES[stickerId as PremiumStickerId] ?? null;
   const ledgerId = ulid();
   const t = now.getTime();
   const d1 = db.$client;
-  // D1 batch = une transaction. Le débit n'est écrit que si le solde suffit et le sticker n'est pas déjà acquis ;
+  // D1 batch = une transaction. Le débit n'est écrit que si le solde suffit, le sticker n'est pas déjà acquis et l'étape d'avant l'est ;
   // l'index unique (user, reason, ref) du journal départage deux achats simultanés.
   await d1.batch([
     d1.prepare(`INSERT INTO woffee_ledger (id, user_id, amount, reason, ref, created_at)
       SELECT ?1, ?2, ?3, 'sticker', 'sticker:' || ?4, ?5
       WHERE (SELECT COALESCE(SUM(amount), 0) FROM woffee_ledger WHERE user_id = ?2) >= ?6
         AND NOT EXISTS (SELECT 1 FROM sticker_purchases WHERE user_id = ?2 AND sticker_id = ?4)
-      ON CONFLICT DO NOTHING`).bind(ledgerId, userId, -price, stickerId, t, price),
+        AND (?7 IS NULL OR EXISTS (SELECT 1 FROM sticker_purchases WHERE user_id = ?2 AND sticker_id = ?7))
+      ON CONFLICT DO NOTHING`).bind(ledgerId, userId, -price, stickerId, t, price, requires),
     d1.prepare(`INSERT INTO sticker_purchases (user_id, sticker_id, created_at)
       SELECT ?1, ?2, ?3 WHERE EXISTS (SELECT 1 FROM woffee_ledger WHERE id = ?4)`).bind(userId, stickerId, t, ledgerId),
   ]);
   if (await db.select({ id: woffeeLedger.id }).from(woffeeLedger).where(eq(woffeeLedger.id, ledgerId)).get()) {
     return { stickerId, price, balance: await balance(db, userId) };
   }
-  const owned = await db.select({ s: stickerPurchases.stickerId }).from(stickerPurchases)
-    .where(and(eq(stickerPurchases.userId, userId), eq(stickerPurchases.stickerId, stickerId))).get();
-  if (owned) throw new ShopError(409, 'Ce sticker est déjà dans ta collection.');
+  const mine = new Set((await myStickers(db, userId)).map((x) => x.stickerId));
+  if (mine.has(stickerId)) throw new ShopError(409, 'Ce sticker est déjà dans ta collection.');
+  if (requires && !mine.has(requires)) throw new ShopError(409, `Obtiens d’abord ${premiumName(requires)}.`);
   throw new ShopError(422, 'Solde de woffees insuffisant.');
 }
 

@@ -5,7 +5,7 @@
 import BadgeStamp from './BadgeStamp.astro';
 import Mascot from './Mascot.astro';
 import { BADGE_RULES, badgeFamily } from '../domain/badges';
-import { shopStickers } from '../domain/shop';
+import { premiumStickers, shopStickers } from '../domain/shop';
 import { WOFFEE_RULES } from '../domain/woffees';
 import { badgeArtSrc, BADGE_STICKERS, stickerById, stickerSrc } from '../lib/stickers';
 import type { RevealMeta } from '../scripts/sticker-reveal';
@@ -22,7 +22,7 @@ for (const [badge, id] of Object.entries(BADGE_STICKERS)) {
 // Genres sans correspondance exacte (`bronze`, `quartier`…) : clé = genre, l'image pointe vers le <template> de repli.
 const generic = (Object.keys(BADGE_RULES.badges) as (keyof typeof BADGE_RULES.badges)[]).filter((k) => !(k in BADGE_STICKERS));
 for (const k of generic) meta[k] = { name: BADGE_RULES.badges[k].name, img: badgeArtSrc(k) ?? `#rv-${k}`, delta: gain(k) };
-for (const s of shopStickers()) meta[`shop:${s.id}`] = { name: s.name, img: stickerSrc(s), delta: -s.price };
+for (const s of [...premiumStickers(), ...shopStickers()]) meta[`shop:${s.id}`] = { name: s.name, img: stickerSrc(s), delta: -s.price };
 ---
 <script type="application/json" id="sticker-meta" set:html={JSON.stringify(meta).replace(/</g, '\\u003c')} />
 {generic.filter((k) => !badgeArtSrc(k)).map((k) => (

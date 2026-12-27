@@ -51,7 +51,7 @@ Les montants font foi dans `src/domain/woffees.ts`, les stickers dans `src/domai
 
 - Un tampon est confirmé à 150 m au plus du café, le jour même.
 - Le solde est la somme d'un journal où l'on ajoute sans effacer. Rien ne se paie deux fois.
-- Boutique : stickers à 60, 90 ou 120 woffees. Le prix d'une offre est fixé avec le café.
+- Boutique : stickers à 60, 90 ou 120 woffees. Série du mois (premium) : de 75 à 300 woffees, 999 pour la pièce d'apparat. Trois pièces d'une série peuvent se suivre (Solo, puis Doppio, puis Turbo) : chacune se paie à part et reste acquise. Purement décoratifs : ni rang, ni couronne, ni gain. Une série reste en vente après la suivante. Le prix d'une offre est fixé avec le café.
 - Contribuer ne rapporte aucun woffee et n'a aucun effet sur le classement.
 - Un acquis ne se retire jamais : sticker, woffee, visite, avis, bon, favori. Un café fermé reste dans le passeport.
 - Chaque adresse compte comme un café. Le regroupement est seulement visuel.
