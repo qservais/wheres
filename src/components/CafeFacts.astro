@@ -26,11 +26,11 @@ const day = (date: string, year = true) => new Date(`${date}T12:00:00Z`).toLocal
   {cafe.facebook && <ActionRow icon="facebook" title="Facebook" desc="Page officielle" href={cafe.facebook} external />}
   {cafe.phone && <ActionRow icon="phone" title="Téléphone" desc={formatPhone(cafe.phone)} href={`tel:${cafe.phone.replace(/\s/g, '')}`} />}
 </div>
-<dl class="facts">
+<dl class="facts" id={cafe.hours.length > 0 || special.length > 0 ? undefined : 'horaires'}>
   {/* Simple information : « Y aller », en haut de la fiche, ouvre l'itinéraire. */}
   <div class="row"><dt>Adresse</dt><dd>{cafe.address}{cafe.postalCode && `, ${cafe.postalCode}`} {cafe.cityName}</dd></div>
   {(cafe.hours.length > 0 || special.length > 0) && (
-    <div class="row hours">
+    <div class="row hours" id="horaires">
       <dt>Horaires</dt>
       <dd>
         {cafe.hours.length > 0 && <table>

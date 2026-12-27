@@ -111,7 +111,7 @@ const tabs = [
 const vue = tabs.find((x) => x.id === Astro.url.searchParams.get('vue'))?.id ?? 'infos';
 const vueHref = (id: string) => `${path}${id === 'infos' ? '' : `?vue=${id}`}#vues`;
 const hoursHref = vue === 'infos' ? '#horaires' : `${path}#horaires`;
-const last = lastVisitLine(mine, todayInBrussels())?.replace('Dernier passage', 'Dernier') ?? null;
+const last = lastVisitLine(mine, todayInBrussels())?.replace(/^Dernier passage( daté)?/, 'Dernier') ?? null;
 const passDay = (v: (typeof mine)[number]) => v.retro === 'unknown' ? 'Sans date'
   : new Date(`${v.on}T12:00:00Z`).toLocaleDateString('fr-BE', { day: v.retro === 'month' ? undefined : 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
 const passStatus = (v: (typeof mine)[number]) => (v.c === 'confirmed' ? 'confirmed' : v.retro ? 'souvenir' : 'declared');
@@ -134,7 +134,7 @@ const passStatus = (v: (typeof mine)[number]) => (v.c === 'confirmed' ? 'confirm
   ]}
 >
   <article class="cafe">
-    <!-- Retour : rond posé sur la photo (mobile, tablette), pilule nommée au-dessus de la fiche (bureau). Une seule fois dans la page. -->
+    <!-- Retour : rond posé sur la photo (mobile, tablette), pilule nommée au-dessus de la fiche (bureau). La barre du bas garde le sien. -->
     <div class="back-row"><ContextBack cityPath={cityPath} cityName={city.nameFr} /></div>
 
     <!-- Mobile et 768–1023 : une colonne (photo, bandeau, disponibilité et actions, onglets, suite). ≥ 1024 : photo, bandeau et contenu à gauche (2/3), actions à droite (1/3). -->
@@ -229,7 +229,7 @@ const passStatus = (v: (typeof mine)[number]) => (v.c === 'confirmed' ? 'confirm
 
           <section class="infos" aria-labelledby="infos">
             <SectionLabel id="infos" text="Infos pratiques" />
-            <div id="horaires"><CafeFacts cafe={cafe} /></div>
+            <CafeFacts cafe={cafe} />{/* porte l'ancre #horaires, sur le tableau des horaires */}
             {ECLAIREURS && <ContribEntry lang={lang} href={`/${lang}/contribuer/?cafe=${cafe.id}`} ask={t(lang, 'contrib.ask')} label={t(lang, 'contrib.open')} pose="15-review" />}
           </section>
 
@@ -243,17 +243,17 @@ const passStatus = (v: (typeof mine)[number]) => (v.c === 'confirmed' ? 'confirm
 
         {cafe.menu && <div class:list={['panel', { off: vue !== 'prix' }]} data-vue="prix"><CafeMenu menu={cafe.menu} /></div>}
 
-        {passages.length > 0 && (
+        {user && <div class="journal-slot" data-journal-slot>{passages.length > 0 && (
           <div class:list={['panel', { off: vue !== 'journal' }]} data-vue="journal">
             <section aria-labelledby="mes-passages">
               <h2 id="mes-passages" class="visually-hidden">Mes passages ici</h2>
               <ol class="passes" role="list">
-                {passages.map((v) => <li><span class="p-day">{passDay(v)}</span><StatusChip status={passStatus(v)} /></li>)}
+                {passages.slice(0, 20).map((v) => <li><span class="p-day">{passDay(v)}</span><StatusChip status={passStatus(v)} /></li>)}
               </ol>
               <ActionRow icon="history" title="Ouvrir dans mon journal" desc="Notes, photos et corrections" href={`/${lang}/passport/journal/?cafe=${cafe.id}`} />
             </section>
           </div>
-        )}
+        )}</div>}
 
         <GooglePlaceBlock placeId={cafe.placeId} />
 
@@ -288,7 +288,7 @@ const passStatus = (v: (typeof mine)[number]) => (v.c === 'confirmed' ? 'confirm
             <SectionLabel id="spirit" text="Dans le même esprit" />
             <ul>
               {links.spirit.map(({ cafe: c, envies }) => (
-                <li><span class="away">En commun : {tagLabel(envies[0].tag)}</span><CafeCard cafe={c} href={`${cityPath}${c.slug}/`} /></li>
+                <li><span class="away">En commun : {tagLabel(envies[0].tag)}</span><CafeCard cafe={c} href={`${cityPath}${c.slug}/`} /></li>
               ))}
             </ul>
             <a class="more" href={cityPath}>Tous les cafés de {city.nameFr}</a>
@@ -302,8 +302,8 @@ const passStatus = (v: (typeof mine)[number]) => (v.c === 'confirmed' ? 'confirm
               <li><a href={s.url} rel="nofollow noopener" target="_blank">{host(s.url)}</a> <span>({sourceLabel(s.type)})</span></li>
             ))}
           </ul>
-          <p class="small">Emplacement : © les contributeurs d'<a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> (ODbL). <a href="/fr/methode/">Notre méthode</a>.</p>
-          <p class="small">{ECLAIREURS ? 'Un autre sujet ?' : 'Une erreur sur cette fiche ?'} <a href={`mailto:contact@wheres.coffee?subject=${encodeURIComponent(`Fiche ${cafe.name}`)}`}>contact@wheres.coffee</a></p>
+          <p class="small">Emplacement : © les contributeurs d'<a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> (ODbL). <a href="/fr/methode/">Notre méthode</a>.</p>
+          <p class="small">{ECLAIREURS ? 'Un autre sujet ?' : 'Une erreur sur cette fiche ?'} <a href={`mailto:contact@wheres.coffee?subject=${encodeURIComponent(`Fiche ${cafe.name}`)}`}>contact@wheres.coffee</a></p>
           <PhotoCredit photos={cafe.photos} />
         </details>
       </div>
@@ -350,6 +350,7 @@ const passStatus = (v: (typeof mine)[number]) => (v.c === 'confirmed' ? 'confirm
   .hero-tools { position: absolute; z-index: 2; top: var(--s-3); right: var(--s-3); display: flex; align-items: center; gap: var(--s-2); }
   /* Compteur « j'aime » : pastille ronde ; sa place est réservée avant la réponse de l'API. */
   .like { min-width: var(--tap); min-height: var(--tap); display: flex; justify-content: flex-end; }
+  @media (hover: hover) { .like :global(.like-btn:hover) { color: var(--ink); } .like :global(.like-btn:hover .swap .on) { color: var(--tomate); } }
   .like :global(.like-btn) { padding: 0 14px; border: 0; border-radius: var(--radius-control); background: var(--paper); }
   .fav-form { display: flex; margin: 0; }
   .fav:not(:disabled):active .swap { scale: .9; }
@@ -380,6 +381,7 @@ const passStatus = (v: (typeof mine)[number]) => (v.c === 'confirmed' ? 'confirm
   .panel :global(.menu) { width: 100%; margin-top: var(--s-4); }
   .panel :global(.addr-row) { border-bottom: 0; }
   .rows { border-top: var(--hairline); }
+  .journal-slot { display: contents; }
   .pass-slot:not(:empty) { margin-bottom: var(--s-5); }
   .infos { margin-top: var(--s-6); }
   .infos :global(h2) { margin-bottom: var(--s-3); }

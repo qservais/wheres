@@ -359,7 +359,8 @@ const goal = ticket ? ticket.next : user && state && state.visits > 0 ? await ne
     const cta = actions?.querySelector<HTMLElement>('[data-bar]');
     if (!actions || !cta) return;
     // Le ticket est rendu par le serveur, le même qu'après la redirection sans JS : on le demande tout de suite, il se pose après le tampon et les stickers.
-    const url = `${location.pathname}?visite=${r.ticket.status}&ticket=${r.ticket.from}-${r.ticket.to}-${r.visit.id}`;
+    const vue = new URLSearchParams(location.search).get('vue'); // l'onglet ouvert reste ouvert
+    const url = `${location.pathname}?visite=${r.ticket.status}&ticket=${r.ticket.from}-${r.ticket.to}-${r.visit.id}${vue ? `&vue=${encodeURIComponent(vue)}` : ''}`;
     const page = fetch(url).then((res) => (res.ok ? res.text() : null), () => null);
     const was = cta.dataset.bar;
     if (r.visit.visitedOn === today) cta.dataset.bar = r.confirmed ? 'done' : 'declared';
@@ -390,8 +391,11 @@ const goal = ticket ? ticket.next : user && state && state.visits > 0 ? await ne
         else old.replaceWith(document.adoptNode(fresh));
       }
       // Ticket Miel de l'onglet Infos (passages ici, passeport de la ville) : hors de ce bloc, relu dans la même page.
-      const pass = doc.querySelector('[data-pass-slot]');
-      if (pass) main.querySelector('[data-pass-slot]')?.replaceChildren(...document.adoptNode(pass).childNodes);
+      // Avec lui, les onglets (« Journal » naît au premier passage) et la liste des passages.
+      for (const sel of ['[data-pass-slot]', '#vues', '[data-journal-slot]']) {
+        const fresh = doc.querySelector(sel);
+        if (fresh) main.querySelector(sel)?.replaceChildren(...document.adoptNode(fresh).childNodes);
+      }
       countTotal();
       actions.querySelector('[data-ticket]')?.scrollIntoView({ block: 'nearest' });
     }, r.confirmed ? MOMENT_MS : 0);
@@ -577,7 +581,7 @@ const goal = ticket ? ticket.next : user && state && state.visits > 0 ? await ne
 </script>
 
 <style>
-  .cafe-actions { display: grid; gap: var(--s-3); container-type: inline-size; }
+  .cafe-actions { display: grid; gap: var(--s-3); }
   /* Moment « Tamponné ! » (créé aussi en JS, d'où :global) : une carte de papier se pose au centre de l'écran, le cachet s'abat dessus,
      puis les deux sont repris par le haut. Une carte, pas une bande pleine largeur : elle se lit sur n'importe quelle photo sans barrer l'écran.
      Décoratif : le message d'état porte l'information. Sous mouvement réduit, posé d'emblée puis retiré par le script. */

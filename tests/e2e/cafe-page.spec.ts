@@ -113,6 +113,18 @@ test('menu relevé sans aucun prix : « Au menu », jamais « Les prix »', asyn
   await expect(page.locator('.menu h2')).toBeVisible();
 });
 
+test('onglets : une vue inconnue retombe sur Infos, et « Horaires » mène au tableau des horaires depuis une autre vue', async ({ page }) => {
+  await page.goto('/fr/belgique/liege/get-your-mug-carmes/?vue=nimporte');
+  await expect(page.locator('.seg a[aria-current="page"]')).toHaveText('Infos');
+  await expect(page.locator('[data-vue="infos"]')).toBeVisible();
+  await page.goto('/fr/belgique/liege/get-your-mug-carmes/?vue=prix');
+  await page.locator('[data-open-row]:visible').first().click();
+  await expect(page).toHaveURL(/\/get-your-mug-carmes\/#horaires$/);
+  await expect(page.locator('#horaires')).toHaveCount(1);
+  await expect(page.locator('#horaires dt')).toHaveText('Horaires');
+  await expect(page.locator('#horaires')).toBeInViewport();
+});
+
 test('carte des prix : les rubriques restent sous le titre de section, leurs heures passent en petit et ne se coupent pas', async ({ page }) => {
   await page.goto('/fr/belgique/liege/the-cap-liege/?vue=prix');
   const size = (sel: string) => page.locator(sel).first().evaluate((e) => parseFloat(getComputedStyle(e).fontSize));

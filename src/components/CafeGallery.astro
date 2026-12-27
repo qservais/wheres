@@ -155,11 +155,11 @@ const many = photos.length > 1;
   [data-photo] img { display: block; width: 100%; height: clamp(180px, 33svh, 300px); object-fit: cover; object-position: center; }
   [data-photo]:global(.is-broken) { background: var(--paper) url('/brand/fallback/cafe-crema.svg') center / min(100%, 480px) auto no-repeat; }
   [data-photo]:global(.is-broken) img { visibility: hidden; }
-  [data-photo]:global(.is-broken)::after { content: 'Photo indisponible pour le moment'; position: absolute; left: var(--s-3); bottom: var(--s-3); font-size: var(--fs-xs); color: var(--muted); }
+  [data-photo]:global(.is-broken)::after { content: 'Photo indisponible pour le moment'; position: absolute; right: var(--s-3); bottom: var(--s-3); font-size: var(--fs-xs); color: var(--muted); }
 
   /* Compteur en bas à gauche, sur un voile Espresso ; chevrons ronds à côté, à la souris seulement (au doigt, on balaie). */
   .ctrl { position: absolute; left: var(--s-3); bottom: var(--s-3); display: flex; align-items: center; gap: var(--s-2); }
-  .count { order: -1; min-width: 3ch; padding: 7px 12px; border-radius: var(--radius-control); background: rgb(27 23 20 / .72); color: var(--paper); text-align: center; font: 700 var(--fs-xs)/1 var(--font-ui); font-variant-numeric: tabular-nums; letter-spacing: .08em; }
+  .count { order: -1; min-width: 3ch; padding: 7px 12px; border-radius: var(--radius-control); background: color-mix(in oklab, var(--espresso) 72%, transparent); color: var(--paper); text-align: center; font: 700 var(--fs-xs)/1 var(--font-ui); font-variant-numeric: tabular-nums; letter-spacing: .08em; }
   .chev { display: none; place-items: center; width: var(--tap); height: var(--tap); padding: 0; border: 0; border-radius: var(--radius-control); background: var(--paper); color: var(--ink); cursor: pointer; }
   .chev:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
   @media (hover: hover) and (pointer: fine) { .chev { display: grid; } .chev:hover { background: var(--paper-hi); } }
