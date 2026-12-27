@@ -19,8 +19,24 @@ const limited = rateLimiter(20);
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
 const num = (v: FormDataEntryValue | null) => (v === null || v === '' ? NaN : Number(v));
 
+/**
+ * GET ?cafeId= → { signedIn, today, visits } : le passage du jour du membre dans ce café, et son nombre de passages. Sans session : rien, sans redirection.
+ * Les apps natives s'en servent pour dire « Tamponné » et pour vérifier un tampon dont la réponse s'est perdue. Ni note, ni photo, ni position.
+ */
+async function dayState(userId: string | undefined, cafeId: string) {
+  const headers = { 'cache-control': 'private, no-store' };
+  if (!userId) return Response.json({ signedIn: false, today: null, visits: 0 }, { headers });
+  const rows = await getDb(env).select({ id: visits.id, on: visits.visitedOn, confirmation: visits.confirmation, confirmedAt: visits.confirmedAt, retro: visits.retro })
+    .from(visits).where(and(eq(visits.userId, userId), eq(visits.cafeId, cafeId)));
+  const day = todayInBrussels();
+  const t = rows.find((r) => r.on === day && !r.retro); // un souvenir sans date porte le jour de sa saisie : ce n'est pas un passage d'aujourd'hui
+  return Response.json({ signedIn: true, today: t ? { id: t.id, confirmation: t.confirmation, confirmedAt: t.confirmedAt ? +t.confirmedAt : null } : null, visits: rows.length }, { headers });
+}
+
 /** GET : les trois derniers cafés visités par le membre, du plus récent au plus ancien, souvenirs exclus (feuille « Où es-tu ? »). Des identifiants seulement : ni date, ni note. */
 export const GET: APIRoute = async (ctx) => {
+  const cafeId = ctx.url.searchParams.get('cafeId');
+  if (cafeId) return dayState(ctx.locals.user?.id, cafeId);
   const user = requireUser(ctx);
   const rows = await getDb(env).select({ id: visits.cafeId }).from(visits).where(and(eq(visits.userId, user.id), isNull(visits.retro))) // un souvenir sans date porte le jour de sa saisie : il ne dit pas où l'on va
     .groupBy(visits.cafeId).orderBy(desc(max(visits.visitedOn)), desc(max(visits.createdAt))).limit(3);
