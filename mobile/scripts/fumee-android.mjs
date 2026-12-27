@@ -42,19 +42,26 @@ async function ui() {
 const has = (nodes, id) => nodes.some((n) => n.id === id);
 const webview = (nodes) => nodes.some((n) => n.cls === 'android.webkit.WebView');
 const rows = (nodes) => nodes.filter((n) => n.id === 'wc-row');
-async function until(why, test, seconds = 60) {
+async function until(why, test, seconds = 60, quiet = false) {
   let nodes;
   for (let i = 0; i < seconds; i++) {
     nodes = await ui();
     if (test(nodes)) return nodes;
     await sleep(1000);
   }
+  if (quiet) throw new Error(why);
   shot('echec');
   console.log(nodes.filter((n) => n.text || n.desc || n.id).map((n) => `${n.cls.split('.').pop()} #${n.id} « ${n.text || n.desc} »`).join('\n'));
   throw new Error(`attendu en vain : ${why}`);
 }
 const tap = (n) => sh(`input tap ${Math.round(n.x)} ${Math.round(n.y)}`);
 const back = () => sh('input keyevent 4');
+/** Retour du système, puis l'écran attendu. Si rien n'a bougé (la touche a refermé une fenêtre de l'émulateur), une seconde pression. */
+async function backTo(why, test, seconds = 30) {
+  back();
+  try { return await until(why, test, 8, true); } catch { log(`retour sans effet (${why}) : nouvelle pression`); back(); }
+  return until(why, test, seconds);
+}
 const launch = (extra = '') => sh(`am start -W -a android.intent.action.MAIN -c android.intent.category.LAUNCHER -n ${MAIN} ${extra}`);
 const open = (url) => sh(`am start -W -a android.intent.action.VIEW -d '${url}' ${APP}`);
 const pid = () => sh(`pidof ${APP} || true`).trim();
@@ -136,6 +143,7 @@ const link = `https://wheres.coffee/fr/${linked.countrySlug}/${linked.citySlug}/
 log(`${list.length} cafés dans le contrat ; fiche de test : ${link}`);
 
 // 1. Lancement à froid : Explorer natif, sans webview à l'écran.
+sh('settings put global hide_error_dialogs 1'); // pas de fenêtre « le lanceur ne répond pas » par-dessus l'app
 await sleep(20000); // l'émulateur finit de démarrer (lanceur, réseau)
 adb('logcat', '-c');
 log(launch().trim().split('\n').filter((l) => /Status|LaunchState|TotalTime|WaitTime/.test(l)).join(' | '));
@@ -175,8 +183,7 @@ await sleep(1500);
 shot('3-fiche-suite');
 
 // 3. Retour : Explorer, au même endroit.
-back();
-nodes = await until('retour à Explorer', (n) => !has(n, 'wc-fiche') && rows(n).length >= 3);
+nodes = await backTo('retour à Explorer', (n) => !has(n, 'wc-fiche') && rows(n).length >= 3);
 await sleep(600);
 shot('4-retour');
 
@@ -202,8 +209,7 @@ launch();
 await until('la fiche revient après la mort du processus', (n) => has(n, 'wc-fiche'));
 await sleep(2500);
 shot('6-fiche-apres-mort-du-processus');
-back();
-nodes = await until('Explorer après la mort du processus', (n) => !has(n, 'wc-fiche') && rows(n).length >= 1);
+nodes = await backTo('Explorer après la mort du processus', (n) => !has(n, 'wc-fiche') && rows(n).length >= 1);
 await sleep(1500);
 shot('7-explorer-restaure');
 nodes = await ui();
@@ -230,8 +236,7 @@ await sleep(3000);
 shot('8-fiche-par-lien');
 nodes = await ui();
 assert.equal(webview(nodes), false, 'le lien a ouvert la fiche du site, pas la fiche native');
-back();
-await until('un seul retour suffit après deux liens', (n) => !has(n, 'wc-fiche') && has(n, 'wc-explore'), 15);
+await backTo('un seul retour suffit après deux liens', (n) => !has(n, 'wc-fiche') && has(n, 'wc-explore'), 15);
 // Un lien qui n'est pas du site ne fait rien bouger (l'intent explicite passe le filtre du manifeste).
 sh(`am start -W -a android.intent.action.VIEW -d 'https://exemple.org/fr/belgique/liege/${linked.slug}/' -n ${MAIN}`);
 await sleep(2500);
@@ -245,8 +250,7 @@ await checkWeb('Passeport', '/fr/passport/');
 await sleep(2500);
 shot('9-passeport-web');
 log(`page hors ligne vue ${horsLigne} fois`);
-back();
-await until('retour du site vers Explorer', (n) => has(n, 'wc-explore') && has(n, 'wc-native-bar') && !webview(n), 20);
+await backTo('retour du site vers Explorer', (n) => has(n, 'wc-explore') && has(n, 'wc-native-bar') && !webview(n), 20);
 shot('10-retour-du-site');
 
 // 7. « Tamponner » : la fiche du site, puis retour à la fiche native.
@@ -258,8 +262,7 @@ const stamp = await checkWeb('Tamponner', new URL(link).pathname);
 assert.ok(stamp.url.includes('tampon=1') || new URL(stamp.url).pathname === new URL(link).pathname, 'le tampon n’est pas sur la fiche du café');
 await sleep(2000);
 shot('11-tamponner-web');
-back();
-await until('retour du tampon vers la fiche native', (n) => has(n, 'wc-fiche') && !webview(n), 20);
+await backTo('retour du tampon vers la fiche native', (n) => has(n, 'wc-fiche') && !webview(n), 20);
 shot('12-retour-du-tampon');
 
 const taps = perf();
