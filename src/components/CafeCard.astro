@@ -133,7 +133,7 @@ const fallback = [...cafe.slug].reduce((n, ch) => n + ch.charCodeAt(0), 0) % 2 ?
   /* Cœur posé sur la photo, en haut à droite : pastille papier de 34 px, zone de toucher de 44. */
   .rail .head { grid-template-columns: minmax(0, 1fr); }
   .rail .like { position: absolute; top: 4px; right: 4px; margin: 0; }
-  .rail .like :global(.like-btn) { border: 5px solid transparent; border-radius: 999px; background: var(--paper) padding-box; }
+  .rail .like :global(.like-btn) { border: 5px solid transparent; border-radius: var(--radius-control); background: var(--paper) padding-box; }
   /* Vignette étroite (deux colonnes sur téléphone) : photo en hauteur, comme la plupart des photos de cafés ; le corps du nom suit la largeur. */
   @container (max-width: 15rem) {
     .rail .media { aspect-ratio: 3 / 4; }
@@ -149,7 +149,7 @@ const fallback = [...cafe.slug].reduce((n, ch) => n + ch.charCodeAt(0), 0) % 2 ?
     .grid .media { aspect-ratio: 4 / 3; min-height: 0; border-right: 0; border-bottom: var(--rule); }
     .grid .head { grid-template-columns: minmax(0, 1fr); }
     .grid .like { position: absolute; top: 4px; right: 4px; margin: 0; }
-    .grid .like :global(.like-btn) { border: 5px solid transparent; border-radius: 999px; background: var(--paper) padding-box; }
+    .grid .like :global(.like-btn) { border: 5px solid transparent; border-radius: var(--radius-control); background: var(--paper) padding-box; }
   }
   @media (prefers-reduced-motion: reduce) { .media img { transition: none; } }
 </style>

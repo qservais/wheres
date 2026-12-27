@@ -43,7 +43,7 @@ const summary = (f: (typeof favs)[number]): CafeSummary => byId.get(f.cafeId) ??
       <div class="empty">
         <Mascot name="favorite" class="empty-mascot" />
         <p><strong>Aucune adresse enregistrée</strong></p>
-        <a class="btn btn-cta" href={`/${lang}/explore/`}><Icon name="explore" size={20} />Explorer les cafés</a>
+        <a class="act act-main" href={`/${lang}/explore/`}><Icon name="explore" size={20} />Explorer les cafés</a>
       </div>
     ) : (
       <ul class="list" role="list" data-fav-list>
@@ -77,7 +77,7 @@ const summary = (f: (typeof favs)[number]): CafeSummary => byId.get(f.cafeId) ??
   .closed-note { margin: var(--s-2) 0 0; }
   .empty { justify-items: stretch; text-align: left; }
   .empty-mascot { --wc-size: 144px; justify-self: center; }
-  .empty .btn { width: 100%; min-height: 56px; }
+  .empty .act { width: 100%; }
   .list { list-style: none; margin: 0 calc(-1 * var(--gutter)); padding: 0; border-top: var(--rule); }
   .list li { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: stretch; border-bottom: var(--rule); }
   /* .acct .card (account.css) vise les cartes de réglages : la carte café garde sa propre mise en page, le filet appartient au <li>. */

@@ -1,6 +1,7 @@
 ---
 // Recherche + filtres d'une liste de cafés (Explorer, page ville, carte). Filtres = vrais boutons (aria-pressed), ≥ 44 px, dans une feuille.
 // Sans JS : chaque bouton envoie `toggle=…` et la page renvoie l'état basculé (lib/explore-filters) ; avec JS : src/scripts/cafe-filter.ts.
+import AttrChip from './AttrChip.astro';
 import Icon, { type IconName } from './Icon.astro';
 import SearchBox from './SearchBox.astro';
 import type { SuggestData } from '../lib/search-suggest';
@@ -39,13 +40,13 @@ const options: { id: string; value: string; label: string; icon: IconName; on: b
   <div class:list={['bar', { quick: quickOpen }]}>
     <slot name="lead" />
     <SearchBox id={`${idPrefix}-q`} value={q} placeholder={placeholder} label={searchLabel} data={suggest} class="search" />
-    <button type="button" class:list={['chip', { on: picked > 0 }]} popovertarget={sheet} data-pick-open>
+    <button type="button" class:list={['act act-sm', { on: picked > 0 }]} popovertarget={sheet} data-pick-open>
       <Icon name="sliders" size={20} />Filtres<span class="badge" data-pick-n hidden={picked === 0}>{picked || ''}</span>
     </button>
     {quickOpen && (
-      <button type="submit" class="chip now" name="toggle" value={`tag:${NOW_TAG}`} aria-pressed={now ? 'true' : 'false'} data-filter={NOW_TAG} data-label="Ouvert maintenant" data-quick>
+      <AttrChip tag={NOW_TAG} pressed={now} type="submit" class="chip now" name="toggle" value={`tag:${NOW_TAG}`} data-filter={NOW_TAG} data-label="Ouvert maintenant" data-quick>
         <Icon name="clock" size={20} />Ouvert maintenant<span class="n" data-opt-n></span>
-      </button>
+      </AttrChip>
     )}
     <slot name="actions" />
   </div>
@@ -63,8 +64,8 @@ const options: { id: string; value: string; label: string; icon: IconName; on: b
       ))}
     </div>
     <div class="pick-foot">
-      <button type="submit" class="btn btn-ghost" name="toggle" value="tout">Tout effacer</button>
-      <button type="button" class="btn btn-ink" popovertarget={sheet} popovertargetaction="hide" data-pick-ok>Voir les cafés</button>
+      <button type="submit" class="act" name="toggle" value="tout">Tout effacer</button>
+      <button type="button" class="act act-main" popovertarget={sheet} popovertargetaction="hide" data-pick-ok>Voir les cafés</button>
     </div>
   </div>
   {quickOpen && <p class="note" data-holiday hidden={!note}><Icon name="clock" size={16} /><span>{note}</span></p>}
@@ -79,26 +80,21 @@ const options: { id: string; value: string; label: string; icon: IconName; on: b
   .bar { display: flex; flex-wrap: wrap; gap: var(--s-2); align-items: stretch; }
   .bar > :global(.search) { flex: 1 1 9rem; }
 
-  .chip {
-    flex: none; display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: max(48px, var(--tap)); padding: 0 var(--s-3);
-    border: var(--rule); background: var(--paper-hi); color: var(--ink); cursor: pointer; font: 700 var(--fs-sm)/1 var(--font-ui); white-space: nowrap;
-  }
-  @media (hover: hover) { .chip:hover { background: color-mix(in oklab, var(--ink) 10%, var(--paper-hi)); } }
-  .now[aria-pressed='true'] { background: var(--ink); color: var(--paper-hi); }
-  .now:disabled { color: var(--muted); cursor: not-allowed; }
+  /* « Filtres » : outil de liste (.act act-sm). « Ouvert maintenant » : pastille à bascule du kit (AttrChip). */
+  .bar > :is(.act, .chip) { flex: none; justify-content: center; white-space: nowrap; }
   .now .n { font-size: var(--fs-sm); font-weight: 600; font-variant-numeric: tabular-nums; }
   .note { display: flex; align-items: center; gap: 6px; margin: 0; font-size: var(--fs-xs); color: var(--muted); }
   .note[hidden] { display: none; }
-  .chip.on { box-shadow: inset 0 0 0 1px var(--ink); }
-  .badge { display: grid; place-items: center; min-width: 22px; height: 22px; padding: 0 6px; background: var(--ink); color: var(--paper-hi); font-size: var(--fs-xs); font-variant-numeric: tabular-nums; }
+  .act.on { box-shadow: inset 0 0 0 1px var(--ink); }
+  .badge { display: grid; place-items: center; min-width: 22px; height: 22px; padding: 0 6px; border-radius: var(--radius-control); background: var(--ink); color: var(--paper-hi); font-size: var(--fs-xs); font-variant-numeric: tabular-nums; }
   .badge[hidden] { display: none; }
-  :is(.chip, .opt):focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+  .opt:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
   /* Téléphone : la recherche sur toute la ligne, « Filtres » et « Ouvert maintenant » côte à côte dessous. */
   @media (max-width: 47.99rem) {
     .quick > :global(.search) { flex-basis: 100%; }
-    .quick > .chip { flex: 1 1 auto; }
+    .quick > :is(.act, .chip) { flex: 1 1 auto; }
   }
-  @media (max-width: 22.49rem) { .quick > .chip { padding-inline: var(--s-2); } .now .n { display: none; } }
+  @media (max-width: 22.49rem) { .quick > :is(.act, .chip) { padding-inline: var(--s-2); } .now .n { display: none; } }
 
   /* Feuille du bas, mêmes mesures que « Y aller » (GoThere). Les choix défilent, le pied reste sous le pouce. */
   .pick {
