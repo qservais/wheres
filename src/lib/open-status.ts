@@ -61,14 +61,14 @@ export function statusAt(t: Times, now: Date): OpenStatus {
 }
 /** « dimanche 27 décembre » */
 export const longDate = (day: string) => new Date(`${day}T12:00:00Z`).toLocaleDateString('fr-BE', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' });
-/** Fiche café : ce que ce jour a d'inhabituel, à lire avant de partir. `detail` : la date, puis les créneaux annoncés ou la reprise quand elle est connue. */
-export interface TodayNotice { day: string; kind: 'closed' | 'unsure' | 'special'; text: string; detail: string }
+/** Fiche café : ce que ce jour a d'inhabituel, à lire avant de partir. `detail` : la date. `more` : les créneaux annoncés ou la reprise quand elle est connue, sur sa propre ligne. */
+export interface TodayNotice { day: string; kind: 'closed' | 'unsure' | 'special'; text: string; detail: string; more: string }
 /** Null un jour comme les autres : ni annonce du café pour ce jour, ni férié resté sans confirmation. Une reprise inconnue n'est pas devinée. */
 export function todayNotice(t: Times, now: Date): TodayNotice | null {
   const { day } = local(now), s = slots(t, day);
   if (!t.x.some(([d]) => d === day) && !(s === null && t.h.length)) return null;
   const date = longDate(day);
-  const say = (kind: TodayNotice['kind'], text: string, more = ''): TodayNotice => ({ day, kind, text, detail: [date, more].filter(Boolean).join(' · ') });
+  const say = (kind: TodayNotice['kind'], text: string, more = ''): TodayNotice => ({ day, kind, text, detail: date, more });
   if (!s) return say('unsure', 'Horaires à confirmer aujourd’hui');
   if (s.length) return say('special', 'Horaires particuliers aujourd’hui', s.map(([a, b]) => slot({ opens: hhmm(a), closes: hhmm(b) })).join(', '));
   const st = statusAt(t, now); // « Fermé · Rouvre demain à 9 h » : la suite seulement si le calcul la connaît

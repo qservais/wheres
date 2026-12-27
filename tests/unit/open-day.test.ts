@@ -58,7 +58,7 @@ describe('jours proposés', () => {
 
 // Fiche café : l'exception du jour, avant « Y aller ».
 describe('exception du jour sur la fiche', () => {
-  const say = (t: Times, d: string, h = '11:00') => { const n = todayNotice(t, at(d, h)); return n && `${n.kind} | ${n.text} | ${n.detail.replace(/\s/g, ' ')}`; };
+  const say = (t: Times, d: string, h = '11:00') => { const n = todayNotice(t, at(d, h)); return n && `${n.kind} | ${n.text} | ${[n.detail, n.more].filter(Boolean).join(' · ').replace(/\s/g, ' ')}`; };
   it('jour normal et lendemain d’une fête : rien', () => {
     expect(say(split, TUE)).toBeNull();
     expect(say({ ...split, x: [[XMAS, '', '']] }, '2026-12-24')).toBeNull();
