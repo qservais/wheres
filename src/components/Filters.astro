@@ -44,7 +44,7 @@ const options: { id: string; value: string; label: string; icon: IconName; on: b
       <Icon name="sliders" size={20} />Filtres<span class="badge" data-pick-n hidden={picked === 0}>{picked || ''}</span>
     </button>
     {quickOpen && (
-      <AttrChip tag={NOW_TAG} pressed={now} type="submit" class="chip now" name="toggle" value={`tag:${NOW_TAG}`} data-filter={NOW_TAG} data-label="Ouvert maintenant" data-quick>
+      <AttrChip tag={NOW_TAG} pressed={now} type="submit" class="chip now" name="toggle" value={`tag:${NOW_TAG}`} data-filter={NOW_TAG} data-label="Ouvert maintenant" data-quick="">
         <Icon name="clock" size={20} />Ouvert maintenant<span class="n" data-opt-n></span>
       </AttrChip>
     )}
