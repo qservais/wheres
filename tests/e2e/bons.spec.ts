@@ -104,7 +104,8 @@ for (const width of [320, 390, 1280]) {
     await page.goto('/fr/boutique/');
     await expect(offre(page).locator('[data-see-bon]')).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
-    await page.screenshot({ path: test.info().outputPath(`boutique-${width}.png`), fullPage: true });
+    // Pas de capture « page entière » : avec la série du mois, la boutique à 320 px dépasse la hauteur que WebKit sait capturer (32 767 px).
+    await page.screenshot({ path: test.info().outputPath(`boutique-${width}.png`) });
     await page.goto('/fr/passport/portefeuille/#bon-e2ebonactif');
     expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
     await page.screenshot({ path: test.info().outputPath(`portefeuille-${width}.png`) });

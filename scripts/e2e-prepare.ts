@@ -70,8 +70,8 @@ await db.insert(favorites).values([open[0].id, shut.id].map((cafeId) => ({ userI
 for (const [reason, ref, amount] of [['visit', 'e2e-ticket', 30], ['badge', 'first-stamp', 50], ['crown', 'e2e-ticket', 20], ['quest', 'e2e-ticket', 20]] as const) {
   await db.insert(woffeeLedger).values({ id: `e2e-${reason}`, userId: 'e2e-un', amount, reason, ref, createdAt: new Date(5000) });
 }
-// Un sticker de la boutique et un de partenaire pour le premier membre (planche).
-await db.insert(stickerPurchases).values(['moka', 'partenaire-yosh-club'].map((stickerId) => ({ userId: 'e2e-un', stickerId, createdAt: now })));
+// Un sticker de la boutique, un de la série du mois et un de partenaire pour le premier membre (planche, boutique-serie.spec.ts).
+await db.insert(stickerPurchases).values(['moka', 'premium-solo', 'partenaire-yosh-club'].map((stickerId) => ({ userId: 'e2e-un', stickerId, createdAt: now })));
 // Des bons fictifs, écrits tels quels (ni débit, ni stock, ni sticker) : un à utiliser et un utilisé pour un membre qui a de quoi en reprendre un,
 // deux à utiliser pour la rédaction, qui n'a pas un woffee.
 await db.insert(woffeeLedger).values({ id: 'e2e-bons-solde', userId: 'e2e-bons', amount: 300, reason: 'quest', ref: 'e2e-bons', createdAt: now });

@@ -85,12 +85,34 @@ export const crownVisual = (cafeId: string, activeOfferCafes: ReadonlySet<string
 };
 export const isPartnerSticker = (id: string) => PARTNER_STICKERS.some((s) => s.id === id);
 
+/**
+ * Série du mois de la boutique, « Mauvaises habitudes » (lot 01, 27/12/2026) : hors des 48 du registre, sans déclinaison par langue.
+ * Prix et prérequis : src/domain/shop.ts. Le lot 02 reste dans brand/originaux/, sans ligne ici : il ne peut ni s'afficher ni s'acheter.
+ * Un sticker acquis garde son `id` et son dessin, même si la vente s'arrête.
+ */
+export const PREMIUM_STICKERS = [
+  { id: 'premium-solo', name: 'Solo', file: 'stickers/premium/premium-solo.svg', line: 'Un seul. Pour commencer.' },
+  { id: 'premium-doppio', name: 'Doppio', file: 'stickers/premium/premium-doppio.svg', line: 'J’avais dit un seul café. Pas un seul shot.' },
+  { id: 'premium-turbo', name: 'Turbo', file: 'stickers/premium/premium-turbo.svg', line: 'J’entends les couleurs.' },
+  { id: 'premium-terrasse', name: 'En terrasse', file: 'stickers/premium/premium-terrasse.svg', line: 'Même quand il fait 8 degrés.' },
+  { id: 'premium-oat-couture', name: 'Oat Couture', file: 'stickers/premium/premium-oat-couture.svg', line: 'Le supplément avoine, c’est du luxe.' },
+  { id: 'premium-ardoise', name: 'Sur mon ardoise', file: 'stickers/premium/premium-ardoise.svg', line: 'Tu me connais, je passe demain.' },
+  { id: 'premium-moka-retro', name: 'Moka rétro', file: 'stickers/premium/premium-moka-retro.svg', line: 'À l’italienne, évidemment.' },
+  { id: 'premium-hors-service', name: 'Hors service', file: 'stickers/premium/premium-hors-service.svg', line: 'Merci de revenir après mon café.' },
+  { id: 'premium-decaf', name: 'Décaf', file: 'stickers/premium/premium-decaf.svg', line: 'Personne n’est obligé de le savoir.' },
+  { id: 'premium-ca-moud', name: 'Ça moud', file: 'stickers/premium/premium-ca-moud.svg', line: 'Doucement mais sûrement.' },
+  { id: 'premium-derniere', name: 'La dernière', file: 'stickers/premium/premium-derniere.svg', line: 'C’est ce que tu disais au précédent.' },
+  { id: 'premium-chevaliere', name: 'La chevalière 999', file: 'stickers/premium/premium-chevaliere.svg', line: 'Aucun avantage. Aucune réduction. Absolument rien. Mais regarde cette bague.' },
+] as const;
+export type PremiumStickerId = (typeof PREMIUM_STICKERS)[number]['id'];
+
 /** Sticker acquis hors badges (`sticker_purchases`), prêt pour StickerPick : boutique ou partenaire. undefined si l'id n'existe plus. */
 export function ownedSticker(id: string) {
   const partner: PartnerSticker | undefined = PARTNER_STICKERS.find((s) => s.id === id);
-  const art = partner ?? BY_ID.get(id);
+  const premium = PREMIUM_STICKERS.find((s) => s.id === id);
+  const art = partner ?? premium ?? BY_ID.get(id);
   if (!art) return undefined;
-  const description = partner ? 'Sticker exclusif de ce café partenaire. Il reste dans ta collection.' : 'Échangé contre des woffees à la boutique.';
+  const description = partner ? 'Sticker exclusif de ce café partenaire. Il reste dans ta collection.' : premium?.line ?? 'Échangé contre des woffees à la boutique.';
   // Le dessin d'un partenaire est déjà posé de travers : pas de rotation de plus.
   return { id: `boutique:${id}`, info: { name: art.name, description, family: 'boutique' as const }, art, tilt: partner ? 0 : undefined };
 }

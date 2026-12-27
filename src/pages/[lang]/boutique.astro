@@ -2,7 +2,7 @@
 import { env } from 'cloudflare:workers';
 import Base from '../../layouts/Base.astro';
 import { getDb } from '../../db/client';
-import { activeOffers, myRedemptions, myStickers, shopStickers, stickerOfBon } from '../../domain/shop';
+import { activeOffers, myRedemptions, myStickers, premiumStickers, shopStickers, stickerOfBon } from '../../domain/shop';
 import { bonState } from '../../lib/offers';
 import { partnerStickerOf, stickerSrc } from '../../lib/stickers';
 import { balance, WOFFEE_RULES } from '../../domain/woffees';
@@ -20,9 +20,14 @@ Astro.response.headers.set('cache-control', 'private, no-store');
 const db = getDb(env);
 const user = Astro.locals.user;
 const [offers, solde, mine, owned] = await Promise.all([activeOffers(db, new Date(), { soldOut: true }), user ? balance(db, user.id) : null, user ? myRedemptions(db, user.id) : [], user ? myStickers(db, user.id) : []]);
-const stickers = shopStickers();
+// La série du mois passe avant le catalogue ; une seule carte pour les deux.
+type Item = { id: string; name: string; file: string; price: number; line?: string; requires?: { id: string; name: string } };
+const sections: { id: string; text: string; intro: string; items: readonly Item[] }[] = [
+  { id: 'serie', text: 'Série du mois', intro: 'Mauvaises habitudes, douze stickers. Solo, Doppio et Turbo s’obtiennent l’un après l’autre, et tu les gardes tous.', items: premiumStickers() },
+  { id: 'stickers', text: 'Stickers', intro: 'Ils se voient sur ton profil public et ne comptent pas pour le classement.', items: shopStickers() },
+];
 const ownedIds = new Set(owned.map((o) => o.stickerId));
-const bought = stickers.find((x) => x.id === Astro.url.searchParams.get('sticker') && ownedIds.has(x.id));
+const bought = sections.flatMap((x) => x.items).find((x) => x.id === Astro.url.searchParams.get('sticker') && ownedIds.has(x.id));
 
 // « Mes bons » sous le solde : tous ses bons, même ceux d'une offre épuisée ou retirée de la liste.
 const toUse = mine.filter((r) => bonState(r) === 'active').length;
@@ -87,24 +92,32 @@ const rules = [
     )}
 
 
-    <section class="wrap block" aria-labelledby="stickers">
-      <SectionLabel id="stickers" text="Stickers" />
-      <p class="intro">Ils se voient sur ton profil public et ne comptent pas pour le classement.</p>
+    {sections.map((sec) => (
+    <section class="wrap block" aria-labelledby={sec.id}>
+      <SectionLabel id={sec.id} text={sec.text} />
+      <p class="intro">{sec.intro}</p>
       <ul class="stickers">
-        {stickers.map((x) => {
+        {sec.items.map((x) => {
           const has = ownedIds.has(x.id);
+          const locked = !!x.requires && !ownedIds.has(x.requires.id);
           const missing = solde !== null ? x.price - solde : 0;
           const sheet = `sticker-${x.id}`;
           return (
-            <li class:list={['st', { has }]}>
+            <li class:list={['st', { has }]} data-sticker={x.id}>
               <img src={stickerSrc(x)} alt="" width="512" height="512" loading="lazy" decoding="async" />
               <p class="st-name">{x.name}</p>
+              {x.line && <p class="st-line">{x.line}</p>}
               {has ? (
                 <p class="st-has"><Icon name="check-circle" size={18} />Dans ta collection</p>
               ) : (
                 <>
                   <p class="st-cost"><Icon name="bean" size={18} /><b>{x.price}</b> woffees</p>
-                  {!user ? null : missing > 0 ? (
+                  {locked ? (
+                    <>
+                      {user && <button class="btn btn-cta" type="button" disabled aria-describedby={`${sheet}-why`}>Échanger</button>}
+                      <p class="st-why" id={`${sheet}-why`}>Obtiens d’abord {x.requires!.name}.</p>
+                    </>
+                  ) : !user ? null : missing > 0 ? (
                     <>
                       <button class="btn btn-cta" type="button" disabled aria-describedby={`${sheet}-why`}>Échanger</button>
                       <p class="st-why" id={`${sheet}-why`}>Il te manque {missing} woffees.</p>
@@ -116,6 +129,7 @@ const rules = [
                         <form method="post" action="/api/shop/sticker/">
                           <img src={stickerSrc(x)} alt="" width="512" height="512" loading="lazy" />
                           <h2 id={`${sheet}-t`}>{x.name}</h2>
+                          {x.line && <p class="st-line">{x.line}</p>}
                           <p>Échanger {x.price} woffees contre ce sticker&#8239;? Il te restera {(solde ?? 0) - x.price} woffees. L’échange est définitif.</p>
                           <input type="hidden" name="stickerId" value={x.id} />
                           <input type="hidden" name="next" value={self} />
@@ -134,6 +148,7 @@ const rules = [
         })}
       </ul>
     </section>
+    ))}
 
     <section class="wrap block" aria-labelledby="gagner">
       <div class="gain-head">
@@ -220,6 +235,9 @@ const rules = [
   .st { display: grid; grid-template-rows: auto 1fr auto auto; gap: var(--s-2); padding: var(--s-3); border: var(--rule); background: color-mix(in oklab, var(--paper) 55%, white); }
   .st > img { width: 100%; max-width: 8.5rem; height: auto; justify-self: center; }
   .st-name { margin: 0; font-weight: 700; font-size: var(--fs-sm); line-height: 1.25; }
+  /* Avec une phrase, c'est elle qui prend la hauteur libre : le nom reste collé à sa phrase. */
+  .st:has(> .st-line) { grid-template-rows: auto auto 1fr auto auto; }
+  .st-line { margin: 0; font-size: var(--fs-xs); line-height: 1.35; }
   .st-cost, .st-has { margin: 0; display: flex; align-items: center; gap: 6px; font-size: var(--fs-xs); font-weight: 700; }
   .st-cost b { font: var(--display-weight) var(--fs-sub)/1 var(--font-display); font-variant-numeric: tabular-nums; }
   .st-has { color: var(--ink); min-height: 44px; }
