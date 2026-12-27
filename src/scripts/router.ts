@@ -269,7 +269,10 @@ history.replaceState = function (...args: Parameters<typeof replaceState>) {
 };
 
 const root = document.documentElement;
-let chosen: { next: Screen; behind: Screen | null; tab: boolean; back: boolean; silent: boolean } | null = null;
+// Page embarquée dans l'app V3 (app.css) : un lien vers une autre page est à l'app, qui pousse son écran et l'anime. Le routeur n'anime que ce qu'il
+// mène lui-même : une vue de la même page, ou la suite d'un formulaire. Ni geste de retour, ni onglets lus d'avance.
+const embedded = root.dataset.shell === 'native';
+let chosen: { next: Screen; behind: Screen | null; tab: boolean; back: boolean; silent: boolean; post: boolean } | null = null;
 let swiped = false, slow = 0, count = 0, day = new Date().toDateString();
 addEventListener('popstate', (e) => { swiped = pull !== null || (e as PopStateEvent & { hasUAVisualTransition?: boolean }).hasUAVisualTransition === true; }, true); // Safari a déjà animé son geste
 const rest = () => {
@@ -348,7 +351,7 @@ document.addEventListener('astro:before-preparation', (e) => {
     if (e.signal.aborted) return;
     if (!next) return wholePage();
     if (keyOf(next.url) !== key) { const at = new URL(next.url); at.hash = e.to.hash; e.to = at; } // redirigé
-    chosen = { next, behind, tab, back, silent: Boolean(given) };
+    chosen = { next, behind, tab, back, silent: Boolean(given), post: Boolean(post) };
     e.newDocument = document;
   };
 });
@@ -357,14 +360,15 @@ addEventListener('unhandledrejection', (e: PromiseRejectionEvent) => { if (e.rea
 
 let from = '';
 document.addEventListener('astro:before-swap', (e) => {
-  const { next, back, silent } = chosen!;
+  const { next, back, silent, post } = chosen!;
   Object.assign(window, { __wcInside: true }); // l'intro (Intro.astro) ne joue qu'à l'ouverture du site
   e.swap = () => {
     from = shown.url;
+    const mine = !embedded || post || new URL(next.url).pathname === new URL(from).pathname;
     const same = next === shown;
     swap(next);
     keep(next);
-    if (!same && !silent && !swiped) enter(next, back);
+    if (!same && !silent && !swiped && mine) enter(next, back);
     swiped = false;
   };
 });
@@ -388,7 +392,7 @@ let pull: { main: HTMLElement; under: HTMLElement | null; behind: HTMLElement | 
 function grab() {
   const link = document.querySelector<HTMLAnchorElement>('[data-context-back]'), cameFrom: string | undefined = history.state?.from;
   const onTab = [...document.querySelectorAll<HTMLAnchorElement>(TABS)].some((a) => a.pathname === location.pathname);
-  if (pull || busy || !(link || (cameFrom && !onTab)) || document.querySelector('dialog[open], :popover-open')) return;
+  if (embedded || pull || busy || !(link || (cameFrom && !onTab)) || document.querySelector('dialog[open], :popover-open')) return;
   const { main } = shown, go = () => (link ? link.click() : history.back());
   pull = { main, under: null, behind: null, go };
   if (still()) return;
@@ -454,7 +458,7 @@ const skip = (key: string) => { const s = screens.get(key); return key === keyOf
 const peek = async (href: string) => { const s = await readOnce(href, true).catch(() => null); if (s && fresh(s)) store(s); return s; };
 
 async function prepare() {
-  if (thrifty() || !matchMedia('(max-width: 63.99rem)').matches) return; // la barre du bas ; sur ordinateur, le survol suffit
+  if (embedded || thrifty() || !matchMedia('(max-width: 63.99rem)').matches) return; // la barre du bas ; sur ordinateur, le survol suffit
   for (const href of new Set([...document.querySelectorAll<HTMLAnchorElement>('.mtab')].map((a) => a.href))) {
     if (document.hidden || busy) return;
     if (skip(keyOf(href))) continue;

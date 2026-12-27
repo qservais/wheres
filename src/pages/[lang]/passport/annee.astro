@@ -199,7 +199,7 @@ const shareText = `Mon année ${y.year} en cafés : ${figures.slice(0, 3).map((r
   .scr {
     position: relative; min-height: 100%; scroll-snap-align: start; scroll-snap-stop: always; overflow: hidden;
     display: grid; grid-template-rows: 1fr auto; gap: var(--s-4);
-    padding: calc(env(safe-area-inset-top) + var(--tap) + var(--s-5)) var(--gutter) calc(env(safe-area-inset-bottom) + var(--s-4));
+    padding: calc(env(safe-area-inset-top) + var(--tap) + var(--s-5)) var(--gutter) calc(var(--safe-bottom) + var(--s-4));
     background: var(--flat); color: var(--on);
   }
   /* Tomate : Crema dessus ≈ 3,2:1, donc seulement le titre (gros) ; tout le reste est sur le papier. */

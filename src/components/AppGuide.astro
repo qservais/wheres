@@ -69,7 +69,7 @@ const fan = [badgeArtSrc('quartier:liege:guillemins'), stickerSrc(stickerById('f
 <style>
   .gd {
     position: fixed; inset: 0; width: 100%; height: 100dvh; max-width: none; max-height: none; margin: 0; box-sizing: border-box; border: 0; background: var(--paper); color: var(--ink);
-    padding: calc(var(--s-3) + env(safe-area-inset-top)) var(--gutter) calc(var(--s-3) + env(safe-area-inset-bottom));
+    padding: calc(var(--s-3) + env(safe-area-inset-top)) var(--gutter) calc(var(--s-3) + var(--safe-bottom));
   }
   .gd[open] { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; gap: var(--s-3); }
   .gd > * { width: 100%; max-width: 30rem; margin-inline: auto; }

@@ -85,6 +85,7 @@ const parent = sub ? { path: `/${lang}/${toMoi ? 'profil' : 'passport'}/`, name:
   import { mount } from '../scripts/screen';
   // Une barre pour tous les écrans ; la fiche café apporte la sienne, avec ses actions. `gone` : elle est partie avec sa fiche.
   mount('[data-tabbar]', (dock, gone) => {
+    if (document.documentElement.dataset.shell === 'native') return; // page embarquée : la barre et le grain sont ceux de l'app (app.css)
     const open = dock.querySelector<HTMLButtonElement>('[data-tabbar-open]')!;
     const items = dock.querySelector<HTMLElement>('.items')!;
     const action = open.getAttribute('aria-label')!;
@@ -230,7 +231,7 @@ const parent = sub ? { path: `/${lang}/${toMoi ? 'profil' : 'passport'}/`, name:
 <style>
   .dock {
     position: fixed; z-index: 50;
-    left: 12px; right: 12px; bottom: calc(12px + env(safe-area-inset-bottom));
+    left: 12px; right: 12px; bottom: calc(12px + var(--safe-bottom));
     display: grid; justify-items: center; gap: var(--s-2);
     pointer-events: none;
   }

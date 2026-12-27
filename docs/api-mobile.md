@@ -129,3 +129,26 @@ Ces routes existent pour le site et servent aussi aux apps, avec la session du s
 - `POST /api/favorites/` (`cafeId`, en-tête `Accept: application/json`) → `{ favorite }`. Sans session : redirection vers la connexion.
 - `GET /api/visits/?cafeId=<id>` → `{ signedIn, today, visits }` : le passage du jour du membre dans ce café (`today` : `{ id, confirmation, confirmedAt }` ou `null`, un souvenir ne compte pas) et son nombre de passages. Sert à dire « Tamponné » et à vérifier un tampon dont la réponse s'est perdue, avant de proposer un nouvel envoi.
 - `POST /api/visits/` : le tampon. Voir `src/pages/api/visits.ts` ; une seule visite par café et par jour, le serveur décide seul si elle est confirmée.
+
+## Pages du site embarquées dans l'app V3
+
+Une page encore web est un écran de la pile native. L'app fournit la barre du haut, le retour, la barre du bas et le grain. Elle pose, dans un script au début du document (`WKUserScript`, `.atDocumentStart`), avant tout rendu :
+
+```js
+document.documentElement.dataset.shell = 'native';
+document.documentElement.style.setProperty('--shell-bottom', '83px');
+```
+
+L'attribut ne compte qu'avec l'User-Agent de l'app (`data-app`). Sans lui, rien ne change : ni dans un navigateur, ni dans l'app actuelle.
+
+| Sujet | Contrat |
+|---|---|
+| `--shell-bottom` | Tout ce que la barre native couvre en bas de la webview, zone sûre comprise. Par défaut : 72 px plus la zone sûre. Si la webview a déjà la barre dans sa zone sûre, l'app pose `env(safe-area-inset-bottom)`. L'app peut changer la valeur à tout moment (barre repliée, clavier). |
+| Haut de page | Le site dégage `env(safe-area-inset-top)`. Une webview posée sous la barre du haut n'a rien à dire ; une webview qui passe derrière reçoit sa hauteur d'iOS, dans la zone sûre. |
+| Titre | La barre native affiche `document.title` sans la fin « ` · Where's Coffee?` ». Quand le `h1` dit la même chose, il reste dans la page pour VoiceOver mais ne s'affiche plus. Quand il dit autre chose (`@pseudo` sur Moi, phrase d'accueil), il reste visible. |
+| Retour | Les liens « ← » du corps et « Fermer » de l'année sont masqués. « Retour » entre deux étapes d'une proposition reste : il ne quitte pas la page. |
+| Liens | L'app intercepte un lien dont le chemin (`pathname`) change et pousse un écran. Même chemin, autre `?` ou `#` : elle laisse faire le site (vues, filtres, ancres). Un formulaire reste au site, redirection comprise. |
+| Transitions | Le site anime une vue de la même page et la suite d'un formulaire. Un écran ouvert ou refermé par l'app à travers le routeur (`appUrlOpen`, `history.back()`) arrive sans animation. Le geste `wc:swipe` est ignoré : c'est celui d'iOS. |
+| Feuilles du site | Elles montent au-dessus de la page et gardent leurs commandes au-dessus de la barre native. `document.querySelector('[data-stamp]').click()` ouvre toujours « Où es-tu ? ». |
+
+Code : `src/styles/app.css` (« Page embarquée »), `src/layouts/Base.astro` (titre), `src/scripts/router.ts` (`embedded`). Tests : `tests/e2e/app-mode.spec.ts`, « page embarquée ». Pour tout nouvel élément collé en bas de l'écran, partir de `var(--safe-bottom)`, jamais de `env(safe-area-inset-bottom)`.

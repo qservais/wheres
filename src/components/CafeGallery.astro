@@ -179,7 +179,7 @@ const many = photos.length > 1;
   .lb-prev, .lb-next { position: absolute; top: 50%; translate: 0 -50%; }
   .lb-prev { left: var(--s-3); }
   .lb-next { right: var(--s-3); }
-  .lb-thumbs { list-style: none; display: flex; gap: var(--s-2); justify-content: center; margin: 0; padding: var(--s-3) var(--s-3) calc(var(--s-3) + env(safe-area-inset-bottom)); overflow-x: auto; }
+  .lb-thumbs { list-style: none; display: flex; gap: var(--s-2); justify-content: center; margin: 0; padding: var(--s-3) var(--s-3) calc(var(--s-3) + var(--safe-bottom)); overflow-x: auto; }
   .lb-thumbs button { display: block; padding: 0; border: 2px solid transparent; background: none; cursor: pointer; opacity: .6; }
   .lb-thumbs button[aria-current='true'] { border-color: var(--miel); opacity: 1; }
   .lb-thumbs img { display: block; width: 56px; height: 56px; object-fit: cover; }
