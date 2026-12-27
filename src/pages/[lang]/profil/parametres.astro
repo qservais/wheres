@@ -15,7 +15,7 @@ import { getDb } from '../../../db/client';
 import { user as users } from '../../../db/schema';
 import { ProfileError, updateProfile } from '../../../domain/leaderboard';
 import { listBlocked, unblockMember } from '../../../domain/reviews';
-import { clock, readState, touched, writeState } from '../../../lib/comme-dhab';
+import { clock, maniesOff, readState, setManies, touched, writeState } from '../../../lib/comme-dhab';
 import { ECLAIREURS } from '../../../lib/features';
 import { isPublishedLang, LANGS, t, type Lang } from '../../../lib/i18n';
 import { local, longDate } from '../../../lib/open-status';
@@ -36,6 +36,7 @@ let handleDraft: string | undefined;
 // « Comme d’hab ? » (issue 192) : réglé sur cet appareil, dans un cookie. Rien en base.
 let dhab = readState(Astro.cookies, me.id);
 const saveDhab = (next: typeof dhab) => writeState(Astro.cookies, Astro.url, me.id, (dhab = next));
+let manies = !maniesOff(Astro.cookies, me.id);
 
 if (Astro.request.method === 'POST') {
   const form = await Astro.request.formData();
@@ -71,6 +72,7 @@ if (Astro.request.method === 'POST') {
       await db.update(users).set({ lang: prefLang, emailRecap: checked('emailRecap'), ...(ECLAIREURS && form.has('visitQuestions') ? { hideQuestions: !checked('visitQuestions') } : {}), updatedAt: new Date() }).where(eq(users.id, me.id));
       // Rallumées : elles reviennent tout de suite, sans attendre la fin d'un silence.
       if (form.has('dhab')) saveDhab(checked('dhab') ? (dhab.off ? touched({ ...dhab, off: false }) : dhab) : { ...dhab, off: true });
+      if (form.has('manies')) setManies(Astro.cookies, Astro.url, me.id, (manies = checked('manies')));
       msg.prefs = { ok: 'Préférences enregistrées.' };
     }
   } else if (section === 'dhab') {
@@ -202,6 +204,12 @@ const day = (d: Date) => d.toLocaleDateString('fr-BE', { day: 'numeric', month: 
         <input type="checkbox" name="dhab" value="on" role="switch" checked={!dhab.off} />
         <span class="track" aria-hidden="true"></span>
         <span><strong>Suggestions «&nbsp;Comme d’hab&nbsp;?&nbsp;»</strong> <span class="state" aria-hidden="true"><span class="on">· activé</span><span class="off">· désactivé</span></span><br />Dans Explorer, une adresse d’après tes passages des trois derniers mois. Vue trois jours sans que tu y touches, elle se tait une semaine. Réglé sur cet appareil, sans notification.</span>
+      </label>
+      <input type="hidden" name="manies" value="off" />
+      <label class="switch" id="manies">
+        <input type="checkbox" name="manies" value="on" role="switch" checked={manies} />
+        <span class="track" aria-hidden="true"></span>
+        <span><strong>Mes petites manies</strong> <span class="state" aria-hidden="true"><span class="on">· activé</span><span class="off">· désactivé</span></span><br />Dans Moi, ton mois en cafés d’après ton passeport. Visible de toi seulement. Réglé sur cet appareil.</span>
       </label>
       <button type="submit" class="btn btn-ink">Enregistrer les préférences</button>
     </form>

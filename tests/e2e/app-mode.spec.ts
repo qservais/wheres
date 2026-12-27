@@ -128,6 +128,15 @@ test.describe('connecté', () => {
     expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
     await expect(moment).toHaveCount(0);
   });
+  test('mes petites manies : la feuille du mois dans l’app, barre du bas gardée, rien ne déborde', async ({ page }) => {
+    await page.goto('/fr/passport/mois/');
+    await expect(page.locator('html')).toHaveAttribute('data-app', 'ios');
+    await expect(page.getByRole('heading', { name: 'Mes petites manies' })).toBeVisible();
+    await expect(page.locator('.mois')).toBeVisible();
+    await expect(page.locator('[data-tabbar]')).toBeVisible();
+    expect((await page.getByRole('link', { name: 'Moi', exact: true }).first().boundingBox())!.height).toBeGreaterThanOrEqual(44);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
+  });
   test('ton année en cafés : une affiche plein écran dans l’app aussi, « Fermer » atteignable, rien ne déborde', async ({ page }) => {
     await page.goto('/fr/passport/annee/');
     await expect(page.locator('html')).toHaveAttribute('data-app', 'ios');
