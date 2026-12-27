@@ -1,6 +1,6 @@
 # « Comme d’hab ? » : le moteur d'habitudes
 
-État au 27 décembre 2026. Phase 1 sur 6 (issue 189) : le moteur, `src/lib/habitudes.ts`. Phase 2 (issue 190) : une suggestion compacte dans Explorer. Phase 3 (issue 191) : trois envies depuis cette suggestion. Les deux sont décrites plus bas. Les phases 4 à 6 (issues 192 à 194) ne sont pas faites.
+État au 27 décembre 2026. Phase 1 sur 6 (issue 189) : le moteur, `src/lib/habitudes.ts`. Phase 2 (issue 190) : une suggestion compacte dans Explorer. Phase 3 (issue 191) : trois envies depuis cette suggestion. Phase 4 (issue 192) : le réglage durable et l'espacement, sans notification. Toutes sont décrites plus bas. Les phases 5 et 6 (issues 193 et 194) ne sont pas faites.
 
 ## Ce qu'il fait
 
@@ -70,7 +70,7 @@ Le moteur reçoit `{ off, since }` et ne les stocke pas.
 - `off` : refus des suggestions. Tout rend vide.
 - `since` : jour de la remise à zéro. Seules les visites des jours suivants comptent. Le journal n'est ni lu autrement ni modifié. Un café déjà visité avant ce jour reste visité : il n'est pas proposé comme découverte.
 
-Explorer ne les passe pas encore : le réglage durable et la remise à zéro sont la phase 4 (issue 192). Sur l'appareil, aucune migration ; sur le compte, il faut une migration, donc l'accord de Quentin. La phase 2 n'a qu'un geste, « Masquer pour aujourd'hui », gardé dans un cookie.
+Explorer les passe depuis la phase 4, lus dans un cookie de l'appareil (voir « Réglage et fréquence »). Les garder sur le compte demanderait une migration, donc l'accord de Quentin.
 
 ## Dans Explorer (phase 2)
 
@@ -92,7 +92,7 @@ Un bloc « Comme d'hab ? » sous les boutons, au-dessus des quartiers : la carte
 - **Cache** : la suggestion n'est calculée que pour un membre, dont la page part en `private, no-store`. La réponse d'un invité ne lit ni compte ni cookie.
 - **Heure qui passe** : le téléphone refait le calcul d'ouverture chaque minute et retire la suggestion dès que l'ouverture n'est plus sûre.
 - **Retour sur la liste** : Explorer reste en mémoire ; le routeur y reporte la suggestion que le serveur donne à ce moment-là (`sync`, `src/scripts/router.ts`), donc aucune après un tampon.
-- **Mesure** : aucun événement, ni à l'affichage ni au clic.
+- **Mesure** : aucun événement d'audience, ni à l'affichage ni au clic. Depuis la phase 4, deux signaux règlent l'espacement, dans un cookie de l'appareil seulement.
 - **Limite connue** : un second tampon le même jour dans le même café (« Rebonjour ! ») garde l'heure du premier ; les deux heures de silence partent donc du premier. Le dater demanderait une colonne, donc une migration.
 - Le cœur « j'aime » n'est pas dans le bloc : il est sur la fiche.
 - Tests : `tests/e2e/comme-dhab.spec.ts` (Chromium et WebKit), heure figée par le cookie `wc_maintenant`, lu par le serveur de dev seulement (`src/lib/comme-dhab.ts`).
@@ -121,6 +121,33 @@ Sous le titre, trois pastilles : « Comme d'hab », « Un peu différent », « 
 - Le ticket d'après-tampon (issue 151) n'est pas touché.
 
 Retour arrière de la phase 3 seule : dans `explore.astro`, ne garder que le panneau `dhab` et retirer la rangée `dhab-picks`.
+
+## Réglage et fréquence (phase 4)
+
+Tout vit dans un cookie de l'appareil, `wc_dhab_prefs` (un an, illisible par les scripts) : rien en base, aucune migration, aucune mesure. Il porte l'identifiant du membre : après un changement de compte, le réglage du précédent ne s'applique pas.
+
+| Réglage | Où | Effet |
+|---|---|---|
+| Suggestions « Comme d'hab ? » | Moi, Paramètres, Préférences | éteint : plus rien dans Explorer, dès l'enregistrement. Rallumé : elles reviennent tout de suite |
+| Repartir de zéro | même endroit | seuls les passages des jours suivants comptent (`since`). Le passeport ne bouge pas. « Annuler la remise à zéro » rend les passages d'avant |
+| Masquer pour aujourd'hui | dans le bloc (phase 2) | inchangé |
+
+**Espacement.** Vue `IGNORED_MAX` = 3 jours sans geste, la suggestion se tait les `QUIET_DAYS` = 7 jours suivants, puis revient et le compte repart. Les trois jours n'ont pas à se suivre. Le troisième jour, elle reste à l'écran jusqu'au soir.
+
+| Signal | Ce qu'on observe vraiment |
+|---|---|
+| Vue | le bloc est à l'écran dans Explorer, une fois par jour (`action=vue`). Une liste lue d'avance par le routeur ne compte pas. On ne sait pas si le membre l'a regardée |
+| Geste | une envie choisie, la fiche ouverte ou « Y aller » (`action=touche`) : le compte repart de zéro et le silence prévu est levé |
+| Masquer pour aujourd'hui | ni l'un ni l'autre : le jour reste compté comme vu sans geste |
+| Tampon | silence de deux heures (`PAUSE`), comme avant |
+
+Ces deux signaux ne périment pas les écrans gardés par le routeur (`locals.silent`, `src/middleware.ts`) : ils ne changent rien de ce qu'une page montre ce jour-là.
+
+**Pas de notification système, par choix.** L'issue demande de rester dans Explorer si le plafond, le silence ou l'ouverture ne sont pas garantis. Sur iPhone, une notification locale est écrite d'avance et aucun code à nous ne tourne quand elle sonne (`docs/notifications.md`) : impossible de vérifier que le café est ouvert, ni de la retenir après un tampon posé depuis un autre appareil. Il n'y a donc ni autorisation demandée, ni alerte en attente à annuler, et les rappels déjà demandés (week-end, pause café, fin des bons, proximité) ne sont pas touchés. Le plafond prévu pour une future alerte (deux sur sept jours glissants, jamais deux jours de suite, commun avec la phase 6) reste à coder avec elle, et demandera un accord séparé si elle exige une autorisation nouvelle.
+
+**Limites.** Le réglage ne suit pas le membre d'un appareil à l'autre, et s'efface avec les cookies. Hors ligne, un signal perdu n'est pas renvoyé : la suggestion peut se taire un jour plus tard. Deux appareils comptent chacun de leur côté.
+
+Tests : `tests/unit/comme-dhab-reglage.test.ts` (une semaine simulée, changement de jour, changement de compte, cookie abîmé), `tests/e2e/comme-dhab.spec.ts` (Paramètres, réouverture, trois mardis). Retour arrière : retirer le bloc de `parametres.astro` et `dhabPrefs` d'`explore.astro` ; un cookie resté sur un appareil n'est plus lu.
 
 ## Limites
 

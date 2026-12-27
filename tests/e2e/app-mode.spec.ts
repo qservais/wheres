@@ -721,3 +721,22 @@ test('bon à code comptoir : « Je l’ai utilisé », sa confirmation et la que
   await page.screenshot({ path: 'test-results/bon-ticket-app.png' });
   expect(sent).toEqual([]);
 });
+
+// Issue 192 : le réglage « Comme d’hab ? » vit dans la page, pas dans la coque. Dans l'app, il coupe la suggestion d'Explorer comme sur le web.
+test('Paramètres : « Comme d’hab ? » se coupe dans l’app et Explorer suit', async ({ page, context, baseURL }) => {
+  const cookie = process.env.DHAB_COOKIE, domain = new URL(baseURL!).hostname;
+  test.skip(!cookie, 'compte local absent');
+  await context.addCookies([{ name: '__Secure-better-auth.session_token', value: cookie!, domain, path: '/', secure: true, httpOnly: true, sameSite: 'Lax' }, { name: 'wc_maintenant', value: '2026-12-22T10:00:00.000Z', domain, path: '/' }]);
+  await page.clock.setFixedTime(new Date('2026-12-22T10:00:00Z'));
+  await page.goto('/fr/explore/');
+  await expect(page.locator('[data-dhab]')).toBeVisible();
+  await page.goto('/fr/profil/parametres/');
+  await page.locator('#comme-dhab .track').click();
+  await page.getByRole('button', { name: 'Enregistrer les préférences' }).click();
+  await expect(page.locator('input[type=checkbox][name=dhab]')).not.toBeChecked();
+  await expect(page.getByRole('button', { name: 'Repartir de zéro' })).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
+  await page.goto('/fr/explore/');
+  await expect(page.locator('[data-results]')).toBeVisible();
+  await expect(page.locator('[data-dhab]')).toHaveCount(0);
+});

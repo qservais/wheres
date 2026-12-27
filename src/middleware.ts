@@ -62,7 +62,7 @@ export const onRequest: MiddlewareHandler = async (ctx, next) => {
     // Une réponse déjà « private » garde sa consigne (photo du journal : private, no-cache).
     if ((ctx.locals.user || res.headers.has('set-cookie')) && !res.headers.get('cache-control')?.startsWith('private')) res.headers.set('cache-control', 'private, no-store');
     // Une action réussie périme les écrans que la page garde en mémoire (src/scripts/router.ts). Une simple heure, lisible par la page ; il vit autant qu'eux.
-    if (!['GET', 'HEAD', 'OPTIONS'].includes(ctx.request.method) && res.status < 400) res.headers.append('set-cookie', `wc_rev=${Date.now().toString(36)}; Path=/; Max-Age=300; SameSite=Lax${ctx.url.protocol === 'https:' ? '; Secure' : ''}`);
+    if (!['GET', 'HEAD', 'OPTIONS'].includes(ctx.request.method) && res.status < 400 && !ctx.locals.silent) res.headers.append('set-cookie', `wc_rev=${Date.now().toString(36)}; Path=/; Max-Age=300; SameSite=Lax${ctx.url.protocol === 'https:' ? '; Secure' : ''}`);
     // Lu d'avance alors qu'il a un sticker à attribuer (passeport) : la page est prévenue et l'ouvrira pour de vrai.
     else if (req.has(AHEAD) && ctx.locals.live) res.headers.set(LIVE, '1');
     return res;

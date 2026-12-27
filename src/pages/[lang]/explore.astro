@@ -13,7 +13,7 @@ import { DRINKS, isDrink, listFavorites, listVisits } from '../../domain/collect
 import { cafeTallies } from '../../domain/likes';
 import { groupByBrand, groupsOf, visitedCount } from '../../domain/cafe-groups';
 import { groupStatus, lateText, local, nextOpening, tomorrowSearch } from '../../lib/open-status';
-import { clock, DHAB_COOKIE } from '../../lib/comme-dhab';
+import { clock, DHAB_COOKIE, quiet, readState } from '../../lib/comme-dhab';
 import { intentions } from '../../lib/habitudes';
 import { countLabel } from '../../scripts/cafe-filter';
 import { cafeStatuses, isVisited, type CafeStatus } from '../../lib/cafe-status';
@@ -94,8 +94,10 @@ const quartiers = tally(all.flatMap((c) => (c.citySlug === homeSlug && c.quartie
 const QUARTIERS_MAX = 8;
 // « Comme d’hab ? » (issue 190) : une adresse au plus, pour un membre, sur la liste sans filtre, dans sa ville. Le journal ne sort pas d'ici : ni mesure, ni journal.
 // Jamais pour un invité : sa réponse est la seule qu'un cache partagé peut garder, et elle ne lit ni compte ni cookie.
-const envies = user && !q && !tags.length && !unvisited && Astro.cookies.get(DHAB_COOKIE)?.value !== local(now).day
-  ? intentions(journal, all.filter((c) => c.citySlug === homeSlug).map((c) => ({ id: c.id, quartier: c.quartier, status: c.status, times: open.times(c), tags: c.tags })), now) : null;
+// Phase 4 (issue 192) : coupée dans Paramètres, remise à zéro, ou ignorée trois jours (silence de sept), elle ne se calcule pas.
+const dhabPrefs = user && readState(Astro.cookies, user.id);
+const envies = user && dhabPrefs && !q && !tags.length && !unvisited && Astro.cookies.get(DHAB_COOKIE)?.value !== local(now).day && !quiet(dhabPrefs, local(now).day)
+  ? intentions(journal, all.filter((c) => c.citySlug === homeSlug).map((c) => ({ id: c.id, quartier: c.quartier, status: c.status, times: open.times(c), tags: c.tags })), now, { off: dhabPrefs.off, since: dhabPrefs.since || undefined }) : null;
 const dhab = envies?.dhab, dhabCafe = dhab && all.find((c) => c.id === dhab.cafeId), dhabShut = dhab?.ferme && all.find((c) => c.id === dhab.ferme);
 // L'habituel écarté peut être ouvert sans que ce soit sûr : il ferme bientôt, ou c'est un jour particulier. On ne dit pas « fermé » à sa place.
 const dhabShutOpen = dhabShut && ['open', 'soon'].includes(open.status(dhabShut).state);
@@ -384,16 +386,28 @@ const mapHref = (() => { const u = new URLSearchParams(); for (const t of tags) 
     const show = () => { if (from) from.hidden = true; to.hidden = false; if (animated) enter(to); };
     if (from && animated) leave(from, show); else show();
   }
+  // Espacement (issue 192) : vue un jour, touchée ou non. Deux signaux, gardés dans un cookie de l'appareil ; hors ligne, rien ne part et rien ne casse.
+  const tell = (action: string) => fetch('/api/comme-dhab/', { method: 'POST', body: new URLSearchParams({ action }), keepalive: true }).catch(() => null);
+  let vue = '';
+  function dhabSeen() {
+    const today = new Date().toDateString();
+    if (vue === today || !dhab()?.getClientRects().length) return; // gardé en mémoire par le routeur, donc pas à l'écran : pas vue
+    vue = today;
+    tell('vue');
+  }
   root.addEventListener('click', (e) => {
-    const btn = (e.target as Element).closest<HTMLButtonElement>('[data-dhab-pick]');
+    const t = e.target as Element;
+    if (t.closest('[data-dhab]') && !t.closest('[data-dhab-hide]') && t.closest('a, button')) tell('touche');
+    const btn = t.closest<HTMLButtonElement>('[data-dhab-pick]');
     if (!btn || !dhab()) return;
     e.preventDefault();
     pick(btn.dataset.dhabPick!, true);
   }, true);
   const filter = initCafeFilter(root, items, (s) => { late(); dhabKeep(s); });
-  root.addEventListener('wc:tick', () => { late(); dhabKeep(); });
+  root.addEventListener('wc:tick', () => { late(); dhabKeep(); dhabSeen(); });
+  dhabSeen();
   // Le routeur a pu reposer le bloc rendu par le serveur : l'envie choisie reste la sienne.
-  root.addEventListener('wc:sync', () => { if (envie) pick(envie, false); dhabKeep(); });
+  root.addEventListener('wc:sync', () => { if (envie) pick(envie, false); dhabKeep(); dhabSeen(); });
   // « Masquer pour aujourd'hui » : la route pose le cookie, la suggestion repart par son masque. Sans JS, le formulaire recharge la liste.
   root.addEventListener('submit', async (e) => {
     const form = (e.target as Element).closest<HTMLFormElement>('[data-dhab-hide]'), el = dhab();
