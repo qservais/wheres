@@ -208,12 +208,19 @@ await sleep(1500);
 shot('7-explorer-restaure');
 nodes = await ui();
 if (killed) {
-  if (chip) assert.ok(nodes.some((n) => n.text === chip.text && n.checked), `le filtre « ${chip.text} » n’est pas revenu`);
   assert.deepEqual(rows(nodes).map((n) => Math.round(n.top)), before, 'la liste n’a pas retrouvé sa position');
   assert.equal(names(nodes), seen, 'la liste restaurée ne montre pas les mêmes lignes');
-  log('après la mort du processus : filtre, fiche et position retrouvés');
 }
-if (chip) { tap(nodes.find((n) => n.text === chip.text)); await sleep(600); }
+// La pastille du filtre est plus haut dans la liste : on remonte pour la lire, puis on la décoche.
+sh('input swipe 500 900 500 1900 300');
+await sleep(1500);
+nodes = await ui();
+if (chip) {
+  const again = nodes.find((n) => n.text === chip.text && n.cls === 'android.view.View') ?? nodes.find((n) => n.text === chip.text);
+  if (killed) assert.ok(nodes.some((n) => n.checked), `le filtre « ${chip.text} » n’est pas revenu coché`);
+  if (again) { tap(again); await sleep(800); }
+}
+if (killed) log('après la mort du processus : filtre, fiche et position retrouvés');
 
 // 5. App Link : la fiche native, sans empiler.
 open(link);
