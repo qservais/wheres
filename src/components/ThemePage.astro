@@ -71,7 +71,7 @@ const visited = user && page.tour !== undefined ? await visitedCafeIds(getDb(env
     <SectionLabel id="list-title" text={page.tour === undefined ? `Les ${cafes.length} adresses` : `Le tour des ${cafes.length} adresses`} />
     {page.tour !== undefined && (
       <div class="tour">
-        <p>{frTypo(`Dans l’ordre de marche, environ ${meters(page.tour)} à vol d’oiseau. À ton rythme, en une ou plusieurs fois.`)}</p>
+        <p>{frTypo(`Dans l’ordre de marche, environ ${meters(page.tour)} à vol d’oiseau.`)}</p>
         {visited && <Progress label="Ton tour du quartier" value={cafes.filter((c) => visited.has(c.id)).length} max={cafes.length} />}
         <div class="acts">
         <a class="btn" href={`/${lang}/carte/?${new URLSearchParams({ q: page.label })}`}><Icon name="map" size={20} />Carte<span class="visually-hidden"> du tour</span></a>

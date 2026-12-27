@@ -133,7 +133,7 @@ const cited = edito ? specs.find((s) => { const k = s.toLocaleLowerCase('fr'); r
                     {splitCafeName(a.name).branch && <span class="a-addr">{a.address}</span>}
                     <span class="a-foot">
                       {seen && <span class:list={['a-state', { done }]}>{done ? 'Visitée' : 'À découvrir'}</span>}
-                      {here && <span class="a-here"><Icon name="check" size={14} />Adresse sélectionnée</span>}
+                      {here && <span class="visually-hidden">Adresse sélectionnée</span>}
                     </span>
                   </a>
                 </li>
@@ -276,9 +276,8 @@ const cited = edito ? specs.find((s) => { const k = s.toLocaleLowerCase('fr'); r
   @media (hover: hover) { .addr-card:not(.here):hover { background: var(--miel); } }
   .a-name { font-weight: 700; }
   .a-addr { font-size: var(--fs-xs); color: var(--muted); }
-  .a-state, .a-here { padding: 2px 8px; font-size: var(--fs-xs); font-weight: 700; background: var(--miel); }
+  .a-state { padding: 2px 8px; font-size: var(--fs-xs); font-weight: 700; background: var(--miel); }
   .a-state.done { background: var(--ink); color: var(--paper); }
-  .a-here { display: inline-flex; align-items: center; gap: 4px; background: none; padding: 0; }
   .badges { grid-column: 1 / -1; list-style: none; padding: 0; margin: var(--s-3) 0 0; display: flex; flex-wrap: wrap; gap: 5px; }
   /* Attributs : petite ligne pictogramme + texte sous l'adresse (plus de pastilles encadrées). */
   .tags { grid-column: 1 / -1; list-style: none; padding: 0; margin: var(--s-2) 0 0; display: flex; flex-wrap: wrap; align-items: center; column-gap: var(--s-3); row-gap: 2px; }

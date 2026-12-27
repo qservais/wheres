@@ -89,7 +89,7 @@ const rules = [
 
     <section class="wrap block" aria-labelledby="stickers">
       <SectionLabel id="stickers" text="Stickers" />
-      <p class="intro">Des stickers pour ton passeport, contre tes woffees. Ils rejoignent ta collection et se voient sur ton profil public. Pour le classement, ils ne comptent pas : on ne s’achète pas une place.</p>
+      <p class="intro">Ils se voient sur ton profil public et ne comptent pas pour le classement.</p>
       <ul class="stickers">
         {stickers.map((x) => {
           const has = ownedIds.has(x.id);

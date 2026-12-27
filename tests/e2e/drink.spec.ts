@@ -35,7 +35,7 @@ test('ticket : une rangée de pastilles à une touche, enregistrée sur place, e
 
   await pick.getByRole('button', { name: 'Flat white' }).click();
   await expect(pick.getByRole('button', { name: 'Flat white' })).toHaveAttribute('aria-pressed', 'true');
-  await expect(pick.getByRole('status')).toHaveText('Noté. Touche à nouveau pour effacer.');
+  await expect(pick.getByRole('status')).toHaveText('Noté.');
   expect(await page.evaluate(() => (window as any).__same)).toBe(true); // sans rechargement
   await expect(page.locator('[data-ticket]')).toBeVisible(); // le ticket reste posé
 
@@ -58,7 +58,7 @@ test('sans JS : chaque pastille est un bouton d’envoi, le serveur ramène au t
   await pick.getByRole('button', { name: 'Chai' }).click();
   await expect(page).toHaveURL(new RegExp(`ticket=\\d+-\\d+-${visitId}#ticket$`));
   await expect(pick.locator('[aria-pressed="true"]')).toHaveText('Chai');
-  await expect(pick.getByRole('status')).toHaveText('Touche à nouveau pour effacer.');
+  await expect(pick.locator('[data-drink-status]')).toHaveText(''); // la pastille cochée suffit, pas de mode d'emploi
   await ctx.close();
 });
 

@@ -38,7 +38,7 @@ test('zéro couronne : ni rubrique ni tasse dans l’en-tête', async ({ page })
 test('une couronne : une ligne, la tasse, le compteur', async ({ page }) => {
   await page.goto('/fr/membres/e2e-crown-une/');
   await expect(page.getByRole('heading', { name: 'Couronnes du comptoir 1' })).toBeVisible();
-  await expect(page.getByText('En tête du classement des habitués.')).toBeVisible();
+  await expect(page.getByText('En tête du classement des habitués.')).toHaveCount(0); // le titre suffit (issue 198)
   await expect(page.locator('.crowns li')).toHaveCount(1);
   await expect(page.locator('.crowns img')).toHaveAttribute('src', TASSE);
 });

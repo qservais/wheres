@@ -142,7 +142,6 @@ const segs = [['tout', 'Tout', ''], ['obtenus', 'Obtenus', '?filtre=obtenus'], [
     {show.owned && partners.length === 0 && (
       <section class="block" id="partenaires" aria-labelledby="part-t">
         <h2 id="part-t" class="sub-h">Partenaires</h2>
-        <p class="quiet">Le sticker d’un café partenaire arrive avec son offre, et il reste à toi.</p>
         <a class="go" href={u('boutique/#offres')}><Icon name="store" size={20} />Voir les offres</a>
       </section>
     )}
@@ -150,7 +149,6 @@ const segs = [['tout', 'Tout', ''], ['obtenus', 'Obtenus', '?filtre=obtenus'], [
     {show.owned && bought.length === 0 && (
       <section class="block" aria-labelledby="shop-t">
         <h2 id="shop-t" class="sub-h">Boutique</h2>
-        <p class="quiet">Des stickers à échanger contre tes woffees, à part des défis.</p>
         <a class="go" href={u('boutique/#stickers')}><Icon name="shopping-bag" size={20} />Voir la boutique</a>
       </section>
     )}

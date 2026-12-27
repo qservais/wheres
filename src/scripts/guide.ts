@@ -120,7 +120,7 @@ async function start(dlg: HTMLDialogElement, phone: Phone, replay: boolean) {
     if (step === 'start') buttons('next', 'start.go');
     else if (step === 'explore') {
       buttons(!located && phone.askLocation && !asked ? 'locate' : 'next', 'next');
-      if (located) note.textContent = say('explore.on'); else if (action === 'next') note.textContent = say('explore.off');
+      if (!located && action === 'next') note.textContent = say('explore.off');
     } else if (step === 'passport') {
       const button = located ? 'J’y suis' : 'Tamponner'; // ce que dira vraiment la fiche (CafeActions)
       q('[data-guide-passport]').textContent = say('passport.body', { button });

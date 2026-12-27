@@ -126,7 +126,7 @@ for (const [name, fake, message, retry] of [
   await phone(page, { ...fake, granted: true });
   await page.goto('/fr/');
   await press(page, 'C’est parti');
-  await expect(guide(page).getByRole('status')).toHaveText('Ta position est déjà activée.');
+  await expect(guide(page).locator('[data-guide-note]')).toHaveText(''); // position déjà permise : on ne le redit pas (issue 198)
   await press(page, 'Continuer'); await press(page, 'Voir la collection'); await press(page, 'Continuer');
   await onlyContinue(page);
   await press(page, 'Continuer');

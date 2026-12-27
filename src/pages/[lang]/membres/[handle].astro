@@ -56,7 +56,6 @@ const month = (d: Date) => d.toLocaleDateString('fr-BE', { month: 'long', year: 
     {crowns.length > 0 && (
       <section class="wrap block" aria-labelledby="couronnes">
         <h2 id="couronnes">Couronnes du comptoir <span class="n">{crowns.length}</span></h2>
-        <p class="lead">En tête du classement des habitués.</p>
         <ul class="crowns">
           {crowns.map((c) => { const v = crownVisual(c.id, partnerOffers); return (
             <li><a href={`/${lang}/${pays(c.citySlug)}/${c.citySlug}/${c.slug}/`}>
@@ -137,7 +136,6 @@ const month = (d: Date) => d.toLocaleDateString('fr-BE', { month: 'long', year: 
   .block { margin-top: var(--s-6); }
   h2 { font-size: var(--fs-lg); margin-bottom: var(--s-4); }
   h2 .n { display: inline-block; min-width: 1.6em; padding: 2px 8px; border-radius: 999px; background: var(--miel); color: var(--ink); font: 800 var(--fs-sm)/1.4 var(--font-ui); font-variant-numeric: tabular-nums; text-align: center; vertical-align: middle; }
-  .lead { margin: calc(-1 * var(--s-3)) 0 var(--s-4); font-size: var(--fs-sm); }
   .crowns { list-style: none; margin: 0; padding: 0; border-top: var(--rule); }
   .crowns li { border-bottom: var(--rule); }
   .crowns a { display: flex; align-items: center; gap: var(--s-3); min-height: 74px; padding-block: 6px; color: var(--ink); text-decoration: none; }
