@@ -42,6 +42,10 @@ describe('espacement', () => {
     expect(quiet(touched(s), '2026-12-24')).toBe(false);
     expect(semaine('2026-12-22', 2, touched(seen(VIDE, '2026-12-21'))).s.until).toBe('');
   });
+  it('un geste arrivé avant le signal « vue » du jour : ce jour n’est pas compté comme ignoré', () => {
+    const s = seen(touched(semaine('2026-12-21', 2).s, '2026-12-23'), '2026-12-23');
+    expect([s.streak, s.until]).toEqual([0, '']);
+  });
   it('des jours vus sans se suivre comptent aussi', () => {
     let s = VIDE;
     for (const d of ['2026-12-01', '2026-12-08', '2026-12-15']) s = seen(s, d);
@@ -68,7 +72,8 @@ describe('cookie de l’appareil', () => {
     expect(readState(cookies, 'membre-a')).toEqual(VIDE);
     all.set(DHAB_PREFS, 'membre-a|1|pas-une-date|-4|2026-13-99x|zzz');
     expect(readState(cookies, 'membre-a')).toEqual({ ...VIDE, off: true });
-    all.set(DHAB_PREFS, 'membre-a|0||999|2026-12-21|');
+    all.set(DHAB_PREFS, 'membre-a|0|2026-99-99|999|2026-12-21|');
+    expect(readState(cookies, 'membre-a').since).toBe('');
     expect(readState(cookies, 'membre-a').streak).toBe(IGNORED_MAX);
   });
 });

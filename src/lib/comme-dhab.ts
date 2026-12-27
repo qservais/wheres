@@ -18,7 +18,7 @@ export const QUIET_DAYS = 7; // jours de silence qui suivent
 
 /** `off` : suggestions coupées. `since` : remise à zéro (AAAA-MM-JJ). `streak` : jours vus sans geste. `last` : dernier jour vu. `until` : silence jusqu'à ce jour compris. */
 export interface DhabState { off: boolean; since: string; streak: number; last: string; until: string }
-const DAY = /^\d{4}-\d{2}-\d{2}$/, day = (s = '') => (DAY.test(s) ? s : '');
+const DAY = /^\d{4}-\d{2}-\d{2}$/, day = (s = '') => (DAY.test(s) && !Number.isNaN(Date.parse(s)) ? s : '');
 
 /** Le réglage de ce membre sur cet appareil. Le cookie d'un autre compte ne compte pas : rien ne passe d'un membre au suivant. */
 export function readState(cookies: AstroCookies, uid: string): DhabState {
@@ -35,7 +35,7 @@ export function seen(s: DhabState, today: string): DhabState {
   const streak = s.streak + 1;
   return streak >= IGNORED_MAX ? { ...s, streak: 0, last: today, until: plus(today, QUIET_DAYS) } : { ...s, streak, last: today };
 }
-/** Un geste sur la suggestion (une envie, la fiche, « Y aller ») : le compte repart, le silence prévu est levé. */
-export const touched = (s: DhabState): DhabState => ({ ...s, streak: 0, until: '' });
+/** Un geste sur la suggestion (une envie, la fiche, « Y aller ») : le compte repart, le silence prévu est levé. Avec `today`, ce jour ne sera plus compté comme ignoré. */
+export const touched = (s: DhabState, today = s.last): DhabState => ({ ...s, streak: 0, until: '', last: today });
 /** En silence : les jours qui suivent le dernier jour vu, jusqu'à `until`. Le jour même, elle reste à l'écran. */
 export const quiet = (s: DhabState, today: string) => today > s.last && today <= s.until;

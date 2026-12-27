@@ -12,7 +12,7 @@ export const POST: APIRoute = async (ctx) => {
   const form = await ctx.request.formData().catch(() => null), action = form?.get('action'), today = local(clock(ctx.cookies)).day;
   if (action === 'vue' || action === 'touche') {
     const s = readState(ctx.cookies, me.id);
-    writeState(ctx.cookies, ctx.url, me.id, action === 'vue' ? seen(s, today) : touched(s));
+    writeState(ctx.cookies, ctx.url, me.id, action === 'vue' ? seen(s, today) : touched(s, today));
     ctx.locals.silent = true; // rien de ce que les pages montrent aujourd'hui n'a changé
     return new Response(null, { status: 204 });
   }

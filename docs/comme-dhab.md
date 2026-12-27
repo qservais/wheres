@@ -128,7 +128,7 @@ Tout vit dans un cookie de l'appareil, `wc_dhab_prefs` (un an, illisible par les
 
 | Réglage | Où | Effet |
 |---|---|---|
-| Suggestions « Comme d'hab ? » | Moi, Paramètres, Préférences | éteint : plus rien dans Explorer, dès l'enregistrement. Rallumé : elles reviennent tout de suite |
+| Suggestions « Comme d'hab ? » | Moi, Paramètres, Préférences | éteint : plus rien dans Explorer, dès l'enregistrement. Rallumé : elles reviennent tout de suite, sauf le jour d'un « Masquer pour aujourd'hui » |
 | Repartir de zéro | même endroit | seuls les passages des jours suivants comptent (`since`). Le passeport ne bouge pas. « Annuler la remise à zéro » rend les passages d'avant |
 | Masquer pour aujourd'hui | dans le bloc (phase 2) | inchangé |
 
@@ -136,7 +136,7 @@ Tout vit dans un cookie de l'appareil, `wc_dhab_prefs` (un an, illisible par les
 
 | Signal | Ce qu'on observe vraiment |
 |---|---|
-| Vue | le bloc est à l'écran dans Explorer, une fois par jour (`action=vue`). Une liste lue d'avance par le routeur ne compte pas. On ne sait pas si le membre l'a regardée |
+| Vue | le bloc est à l'écran dans Explorer, une fois par jour (`action=vue`). Une liste lue d'avance par le routeur ou un onglet en arrière-plan ne comptent pas. On ne sait pas si le membre l'a regardée |
 | Geste | une envie choisie, la fiche ouverte ou « Y aller » (`action=touche`) : le compte repart de zéro et le silence prévu est levé |
 | Masquer pour aujourd'hui | ni l'un ni l'autre : le jour reste compté comme vu sans geste |
 | Tampon | silence de deux heures (`PAUSE`), comme avant |

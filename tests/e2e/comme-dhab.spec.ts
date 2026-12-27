@@ -287,6 +287,8 @@ test('vue trois mardis sans y toucher : elle se tait une semaine, puis revient',
     await le(page, baseURL!, `${jour}T10:00:00Z`);
     await vue(page);
   }
+  // Ces signaux ne sont pas des actions : les écrans gardés par le routeur restent valables.
+  expect((await page.context().cookies()).some((c) => c.name === 'wc_rev')).toBe(false);
   // Le troisième jour, elle reste là si on rouvre la liste.
   await page.goto(EXPLORE);
   await expect(block(page)).toBeVisible();

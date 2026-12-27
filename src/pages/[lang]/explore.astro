@@ -138,7 +138,7 @@ const mapHref = (() => { const u = new URLSearchParams(); for (const t of tags) 
     {/* Toujours là, vide sans suggestion : le routeur y reporte celle du moment au retour sur la liste (router.ts, sync). */}
     <div class="dhab-slot" data-dhab-slot>
       {dhab && dhabCafe && (
-        <section class="dhab" data-dhab aria-labelledby="ex-dhab" data-none={DHAB_NONE} data-key={JSON.stringify([panels.map((p) => [p.cafe?.id, p.why, p.cafe && open.times(p.cafe)]), dhab.ferme])}>
+        <section class="dhab" data-dhab data-vue={dhabPrefs && dhabPrefs.last === local(now).day ? now.toDateString() : undefined} aria-labelledby="ex-dhab" data-none={DHAB_NONE} data-key={JSON.stringify([panels.map((p) => [p.cafe?.id, p.why, p.cafe && open.times(p.cafe)]), dhab.ferme])}>
           <h2 id="ex-dhab">Comme d’hab ?</h2>
           <form class="dhab-picks" method="get" action={`/${lang}/explore/`} role="group" aria-label="Ton envie du moment">
             {tri && <input type="hidden" name="tri" value={tri} />}
@@ -387,12 +387,19 @@ const mapHref = (() => { const u = new URLSearchParams(); for (const t of tags) 
     if (from && animated) leave(from, show); else show();
   }
   // Espacement (issue 192) : vue un jour, touchée ou non. Deux signaux, gardés dans un cookie de l'appareil ; hors ligne, rien ne part et rien ne casse.
-  const tell = (action: string) => fetch('/api/comme-dhab/', { method: 'POST', body: new URLSearchParams({ action }), keepalive: true }).catch(() => null);
-  let vue = '';
-  function dhabSeen() {
+  // Un envoi à la fois, dans l'ordre : chacun relit le cookie que le précédent a posé. Un par jour et par signal suffit.
+  let queue: Promise<unknown> = Promise.resolve();
+  const told: Record<string, string> = {};
+  function tell(action: 'vue' | 'touche') {
     const today = new Date().toDateString();
-    if (vue === today || !dhab()?.getClientRects().length) return; // gardé en mémoire par le routeur, donc pas à l'écran : pas vue
-    vue = today;
+    if (told[action] === today) return;
+    told[action] = today;
+    queue = queue.then(() => fetch('/api/comme-dhab/', { method: 'POST', body: new URLSearchParams({ action }), keepalive: true })).catch(() => null);
+  }
+  function dhabSeen() {
+    const el = dhab();
+    // Onglet en arrière-plan, écran gardé en mémoire par le routeur, ou jour déjà compté par le serveur (data-vue) : rien à dire.
+    if (document.hidden || !el?.getClientRects().length || el.dataset.vue === new Date().toDateString()) return;
     tell('vue');
   }
   root.addEventListener('click', (e) => {
