@@ -71,11 +71,11 @@ Le faux site ne passe pas par le relais WebView. Pour exercer le vrai `POST /api
 git worktree add --detach /tmp/site-local origin/main && cd /tmp/site-local && npm ci
 npx tsx scripts/e2e-prepare.ts            # copie neuve seulement : base locale, guide, membres de test déjà connectés (.wrangler/e2e.env)
 npx astro dev --port 4419                 # tourne en fond ; `npx astro dev stop` l'arrête
-# certificat local : une autorité jetable et un certificat « localhost » (SAN DNS:localhost, serverAuth) dans un dossier certs/
-xcrun simctl keychain <udid> add-root-cert certs/ca.crt
-node mobile/ios/tests/proxy-local.mjs 8443 4419 certs /tmp/site-local/.wrangler/e2e.env REVEAL_COOKIE
+# certificat local, HORS du dépôt : une autorité jetable et un certificat « localhost » (SAN DNS:localhost, serverAuth) dans /tmp/wc-certs
+xcrun simctl keychain <udid> add-root-cert /tmp/wc-certs/ca.crt
+node mobile/ios/tests/proxy-local.mjs 8443 4419 /tmp/wc-certs /tmp/site-local/.wrangler/e2e.env REVEAL_COOKIE
 xcrun simctl launch <udid> coffee.wheres.app -WCSiteBase https://localhost:8443 \
   -WCScript "wait:7000;open:https://localhost:8443/fr/belgique/liege/8grams-store/;wait:4000;tamponner;wait:3000;scroll:feuille:confirmer"
 ```
 
-Le proxy ajoute la session de test aux requêtes (elle n'entre ni dans l'app ni dans un journal), réécrit `Host` et `Origin`, relaie le rechargement à chaud de Vite. Le fichier `mode` à côté de lui change son comportement : `membre`, `invite` (aucune session), `coupe` (`POST /api/visits/` est traité puis la connexion est coupée : une réponse perdue). `-WCSiteBase` n'est lu que par un build Debug et n'accepte que `https` ; aucune exception ATS n'est ajoutée. Après l'essai : arrêter le serveur et le proxy, supprimer le worktree, effacer le simulateur (`xcrun simctl erase`) pour retirer le certificat.
+Le proxy ajoute la session de test aux requêtes (elle n'entre ni dans l'app ni dans un journal), réécrit `Host` et `Origin`, relaie le rechargement à chaud de Vite. Le fichier `mode` à côté de lui change son comportement : `membre`, `invite` (aucune session), `coupe` (`POST /api/visits/` est traité puis la connexion est coupée : une réponse perdue). `-WCSiteBase` n'est lu que par un build Debug ; une valeur qui n'est pas une adresse `https` sans chemin arrête l'app au lieu de retomber sur la production. Sans `-WCSiteBase` ni `-WCStampBase`, le pilote refuse ses commandes d'écriture (`scroll:feuille:confirmer`, `scroll:feuille:noter`, `scroll:act:fav`, `scroll:act:like`). `relais:<code>` exécute du JavaScript dans le monde du relais (par exemple `relais:Object.defineProperty(navigator,'onLine',{get:()=>false})` pour jouer le hors-ligne). Avec `-WCStampBase`, les bascules du cœur et du signet vont aussi au faux site et `wc:visit` n'est pas émis ; aucune exception ATS n'est ajoutée. Après l'essai : arrêter le serveur et le proxy, supprimer le worktree, effacer le simulateur (`xcrun simctl erase`) pour retirer le certificat.

@@ -495,6 +495,11 @@ enum Stack {
     static func reveal<S: Equatable>(_ screen: S, in path: [S]) -> [S] {
         path.firstIndex(of: screen).map { Array(path[...$0]) } ?? [screen]
     }
+    /// L'écran doit être celui du dessus (tampon demandé depuis Explorer, puis connexion : la reprise se fait sur la fiche du café).
+    /// Déjà dans la pile : on y revient ; sinon il se pose par-dessus, et le retour ramène d'où l'on vient.
+    static func onTop<S: Equatable>(_ screen: S, in path: [S]) -> [S] {
+        path.firstIndex(of: screen).map { Array(path[...$0]) } ?? path + [screen]
+    }
 }
 
 /// Un détour par le site depuis une fiche native (tampon, journal, connexion) : le retour du site rend la fiche. `stamp` : l'invité voulait
@@ -529,6 +534,8 @@ enum Stamp {
             if let today = json["today"] as? [String: Any] {
                 guard on, let c = today["confirmation"] as? String, c == "confirmed" || c == "declared" else { return nil }
                 confirmed = c == "confirmed"
+            } else if !(json["today"] is NSNull) {
+                return nil // `today` absent ou d'un autre type : réponse inexploitable, pas « aucun passage »
             }
         }
     }
@@ -593,9 +600,10 @@ enum Stamp {
     /// Après une réponse perdue, ce que dit GET /api/visits/?cafeId=. `recorded` : la visite du jour est là, on l'affiche. `retry` : rien
     /// aujourd'hui, un nouvel essai est permis (le serveur fusionne deux envois du même jour). `site` : relecture impossible, session
     /// perdue, ou visite d'un autre jour (la route ne parle que d'aujourd'hui) : la fiche du site dira ce qu'elle sait.
+    /// `dayChanged` : minuit est passé entre l'envoi et la relecture ; « rien aujourd'hui » ne dit alors rien de la visite envoyée hier.
     enum Recovery: Equatable { case site, retry, recorded(confirmed: Bool) }
-    static func afterLost(day: Day?, otherDate: Bool) -> Recovery {
-        guard !otherDate, let day, day.signedIn else { return .site }
+    static func afterLost(day: Day?, otherDate: Bool, dayChanged: Bool = false) -> Recovery {
+        guard !otherDate, !dayChanged, let day, day.signedIn else { return .site }
         return day.confirmed.map { .recorded(confirmed: $0) } ?? .retry
     }
 
@@ -609,6 +617,9 @@ enum Stamp {
         case signIn, retry(String), lost(String)
         static let unknown = "On ne sait pas si ta visite est enregistrée : la réponse n’est pas arrivée. Vérifie sur la fiche du site, elle ne sera pas comptée deux fois."
         static let position = "Position refusée ou introuvable. Tu peux la noter sans confirmation."
+        /// La visite du jour est déjà notée : il n'y a plus de bouton « Noter », le texte du site le dit (CafeActions.astro).
+        static let positionNoted = "Position refusée ou introuvable : ta visite reste notée. Tu peux réessayer au comptoir."
+        static let otherDay = "On ne sait pas si ta visite est enregistrée : la réponse n’est pas arrivée. Vérifie dans ton journal, elle ne sera pas comptée deux fois."
         static let busy = "Trop de demandes à la fois. Réessaie dans un instant."
         static let other = "Impossible pour le moment. Réessaie."
         static let notReady = "Rien n’est parti : la page du site n’est pas prête. Réessaie dans un instant."
@@ -689,11 +700,15 @@ enum Stamp {
     /// Calculé sur l'appareil : la position ne part nulle part.
     static let radius = 150.0, maxAccuracy = 150.0
     static func nearby(_ cafes: [Cafe], meters: (Cafe) -> Double, accuracy: Double) -> [(cafe: Cafe, meters: Double)] {
-        guard accuracy <= maxAccuracy else { return [] }
+        guard usable(accuracy: accuracy), accuracy <= maxAccuracy else { return [] }
         let all = cafes.filter { $0.status != "closed" }.map { (cafe: $0, meters: meters($0)) }.sorted { $0.meters < $1.meters }
         let here = all.filter { $0.meters <= radius }.prefix(5)
         return here.isEmpty ? Array(all.prefix(1)) : Array(here)
     }
+    /// Une précision négative veut dire « mesure invalide » (CLLocation) : elle ne sert ni à choisir un café ni à confirmer une visite.
+    static func usable(accuracy: Double) -> Bool { accuracy.isFinite && accuracy >= 0 }
+    /// Un lien reçu du système ferme la feuille du tampon, sauf pendant un envoi : sa réponse doit pouvoir s'afficher.
+    static func linkCloses(busy: Bool) -> Bool { !busy }
     /// Un seul café à portée : sa feuille s'ouvre ; plusieurs, ou aucun à portée : on laisse choisir. Jamais de tampon sans « Confirmer ».
     static func direct(_ near: [(cafe: Cafe, meters: Double)]) -> Cafe? { near.count == 1 && near[0].meters <= radius ? near[0].cafe : nil }
 }

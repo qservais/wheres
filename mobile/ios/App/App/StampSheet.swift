@@ -19,6 +19,8 @@ struct StampSheet: View {
     @State private var opened = Heure.key(Date())
     /// Ce qu'une relecture a appris après une réponse perdue : la visite du jour est notée.
     @State private var noted = false
+    /// La réponse perdue portait sur un autre jour : c'est le journal du site qui dira si la visite y est.
+    @State private var lostOtherDay = false
     @State private var sealed = false
 
     private var confirmOnly: Bool { noted || before.confirmed == false }
@@ -36,11 +38,13 @@ struct StampSheet: View {
         .presentationDetents([.medium, .large])
         .presentationDragIndicator(.visible)
         .interactiveDismissDisabled(flow.busy) // pas de retour pendant l'envoi
+        .onChange(of: flow.busy) { router.stampBusy = $0 }
+        .onDisappear { router.stampBusy = false }
         .tint(T.cobalt)
         #if DEBUG
         .onChange(of: router.anchor) { step in // pilote de debug : « scroll:feuille:confirmer », « scroll:feuille:noter », « scroll:feuille:fermer »
             guard let step, step.hasPrefix("feuille:") else { return }
-            if step == "feuille:confirmer" { confirm(); confirm() } else if step == "feuille:noter" { note() } else if step == "feuille:fermer" { dismiss() } // deux touchers : un seul envoi
+            if step == "feuille:fermer" { dismiss() } else if !Debug.mayWrite(step) {} else if step == "feuille:confirmer" { confirm(); confirm() } else if step == "feuille:noter" { note() } // deux touchers : un seul envoi
             router.anchor = nil
         }
         #endif
@@ -63,7 +67,11 @@ struct StampSheet: View {
         }
         if flow.phase == .lost {
             // Ni réponse, ni relecture : la fiche du site, relue, sait si la visite est là (« Tamponné », « Notée ») et propose la suite.
-            Button("Vérifier sur la fiche du site") { dismiss(); router.stampOnSite(cafe, fresh: true) }.buttonStyle(ActStyle(main: true))
+            if lostOtherDay { // la fiche ne parle que d'aujourd'hui : une visite d'un autre jour se retrouve dans le journal
+                Button("Vérifier dans mon journal") { dismiss(); router.journalPage() }.buttonStyle(ActStyle(main: true))
+            } else {
+                Button("Vérifier sur la fiche du site") { dismiss(); router.stampOnSite(cafe, fresh: true) }.buttonStyle(ActStyle(main: true))
+            }
             Button("Fermer") { dismiss() }.buttonStyle(ActStyle())
         } else {
             options
@@ -104,7 +112,10 @@ struct StampSheet: View {
         say("On cherche où tu es…")
         Task {
             // La position ne sert qu'à cet envoi : ni gardée, ni journalisée.
-            guard let here = await router.readPosition() else { flow.failed(); return say(Stamp.Failure.position) }
+            guard let here = await router.readPosition(), Stamp.usable(accuracy: here.horizontalAccuracy) else {
+                flow.failed()
+                return say(confirmOnly ? Stamp.Failure.positionNoted : Stamp.Failure.position)
+            }
             flow.located()
             await send(.onsite, (here.coordinate.latitude, here.coordinate.longitude, here.horizontalAccuracy))
         }
@@ -123,10 +134,11 @@ struct StampSheet: View {
             flow.finished()
             Perf.mark("stamp-ticket")
             message = nil
+            router.webStale = true
             if !got.back { router.visitRecorded(confirmed: got.status == .confirmed) }
             if got.fresh { UINotificationFeedbackGenerator().notificationOccurred(.success) } // rien de nouveau confirmé : ni vibration, ni cachet
             ticket = got
-            UIAccessibility.post(notification: .announcement, argument: "\(got.title) \(got.text)")
+            UIAccessibility.post(notification: .screenChanged, argument: "\(got.title) \(got.text)") // un nouvel écran : VoiceOver s'y pose
             if reduceMotion { sealed = true } else { withAnimation(.spring(response: 0.4, dampingFraction: 1)) { sealed = true } }
             return
         }
@@ -144,13 +156,16 @@ struct StampSheet: View {
     private func recover(otherDate: Bool) async {
         flow.lostAnswer()
         say("La réponse n’est pas arrivée. On vérifie…")
-        let found = Stamp.afterLost(day: otherDate ? nil : await router.visitDay(cafeId: cafe.id), otherDate: otherDate)
+        let sentOn = Heure.key(Date())
+        let day = otherDate ? nil : await router.visitDay(cafeId: cafe.id)
+        let found = Stamp.afterLost(day: day, otherDate: otherDate, dayChanged: Heure.key(Date()) != sentOn)
         flow.checked(found)
+        if case .recorded = found { router.webStale = true }
         switch found {
-        case .site: say(Stamp.Failure.unknown)
+        case .site: lostOtherDay = otherDate; say(otherDate ? Stamp.Failure.otherDay : Stamp.Failure.unknown)
         case .retry: say(Stamp.Failure.nothing)
         case .recorded(confirmed: false): noted = true; say(Stamp.Failure.noted)
-        case .recorded(confirmed: true): message = nil; UIAccessibility.post(notification: .announcement, argument: "Tamponné aujourd’hui. \(Self.knownText)")
+        case .recorded(confirmed: true): message = nil; UIAccessibility.post(notification: .screenChanged, argument: "Tamponné aujourd’hui. \(Self.knownText)")
         }
     }
 
@@ -269,19 +284,29 @@ struct NearbySheet: View {
 extension AppRouter {
     static let locatingText = "On cherche où tu es…"
 
+    /// Une demande de tampon commence : elle annule la précédente (un autre café touché entre-temps) et dit qu'elle attend.
+    private func ask(_ text: String) -> Int {
+        stampAsk += 1
+        waiting = text
+        UIAccessibility.post(notification: .announcement, argument: text)
+        return stampAsk
+    }
+    /// Vrai si cette demande est toujours la dernière ; elle est alors finie, l'attente s'efface.
+    private func answered(_ ask: Int) -> Bool {
+        guard ask == stampAsk else { return false }
+        waiting = nil
+        return true
+    }
+
     /// Tampon sans café (tampon central hors d'une fiche). Position déjà permise : les cafés à portée, calculés sur l'appareil (la position
     /// ne part nulle part). Un seul : sa feuille ; plusieurs ou aucun à portée : on choisit. Sans permission, ou position trop vague : la
-    /// feuille « Où es-tu ? » du site. La lecture se voit, il n'y en a qu'une, et rien ne s'ouvre si l'écran a changé entre-temps.
+    /// feuille « Où es-tu ? » du site. La lecture se voit, et rien ne s'ouvre si l'écran a changé entre-temps.
     func stampNearby() {
         guard Self.nativeStamp, Self.locationAllowed else { return stampPicker() }
-        guard !locating else { return }
-        locating = true
-        UIAccessibility.post(notification: .announcement, argument: Self.locatingText)
-        let at = place
+        let mine = ask(Self.locatingText), at = place
         Task {
             let here = await readPosition()
-            locating = false
-            guard at == place else { return } // l'écran a changé pendant la lecture : rien ne s'ouvre par-dessus
+            guard answered(mine), at == place else { return } // autre demande, ou l'écran a changé pendant la lecture : rien ne s'ouvre par-dessus
             guard let here else { return stampPicker() }
             let near = Stamp.nearby(store.cafes, meters: { $0.meters(from: here) }, accuracy: here.horizontalAccuracy)
             if let only = Stamp.direct(near) { stamp(only) } else if near.isEmpty { stampPicker() } else { sheet = .nearby(near) }
@@ -290,17 +315,15 @@ extension AppRouter {
 
     /// « Tamponner » : le site dit d'abord où en est le passage du jour (GET /api/visits/?cafeId=). Pas de passage : la feuille native ;
     /// déjà noté : la feuille, pour confirmer seulement ; déjà confirmé, ou état inconnu : la fiche du site (« Rebonjour ! ») ; invité : la
-    /// connexion du site, puis retour et feuille rouverte (Stamp.path). Une lecture à la fois, et rien ne s'ouvre si l'écran a changé.
+    /// connexion du site, puis retour et feuille rouverte (Stamp.path). La lecture se voit ; un autre café touché pendant qu'elle dure la
+    /// remplace, et rien ne s'ouvre si l'écran a changé.
     func stamp(_ cafe: Cafe) {
         Kit.impact()
         if case .stamp = sheet { return }
-        guard !opening else { return }
-        opening = true
-        let at = place
+        let mine = ask("Un instant…"), at = place
         Task {
-            defer { opening = false }
             let day = Self.nativeStamp && cafe.status != "closed" ? await visitDay(cafeId: cafe.id) : nil
-            guard at == place else { return }
+            guard answered(mine), at == place else { return }
             switch Stamp.path(native: Self.nativeStamp, closed: cafe.status == "closed", day: day) {
             case .sheet: if let day { sheet = .stamp(cafe, day) }
             case .signIn: sheet = nil; signIn(for: cafe, stamp: true)
@@ -333,6 +356,7 @@ extension AppRouter {
         if Debug.stampBase != nil { return await Debug.site("api/visits/", post: fields).map { .answer(status: $0.status, body: $0.body) } ?? .lost }
         #endif
         let js = """
+        if (navigator.onLine === false) return { status: 0 };
         const b = new FormData(); for (const k in fields) b.append(k, fields[k]);
         const r = await fetch('/api/visits/', { method: 'POST', body: b, headers: { accept: 'application/json' }, signal: AbortSignal.timeout(15000) });
         let body = {}; try { body = await r.json(); } catch (e) {}
@@ -340,12 +364,16 @@ extension AppRouter {
         """
         guard siteReady != nil else { return .notSent }
         guard let out = await call(js, arguments: ["fields": fields], within: 20), let status = out["status"] as? Int else { return .lost }
+        if status == 0 { return .notSent } // hors ligne, page pourtant chargée : rien n'est parti
         return .answer(status: status, body: out["body"] as? [String: Any] ?? [:])
     }
 
     /// Le site émet « wc:visit » après une visite (CafeActions.astro) : un Coffee Tour en cours avance, la mesure la compte. Le même
     /// événement, dans le monde de la page, avec le seul champ que le site y met. Pas pour un retour (« Rebonjour ! »), comme le site.
     func visitRecorded(confirmed: Bool) {
+        #if DEBUG
+        if Debug.stampBase != nil { return } // faux site : rien ne part vers la page du vrai
+        #endif
         web.webView?.evaluateJavaScript("document.dispatchEvent(new CustomEvent('wc:visit', { detail: { confirmed: \(confirmed) } }))")
     }
 
@@ -359,8 +387,21 @@ extension AppRouter {
                 day = await visitDay(cafeId: cafe.id)
                 if day == nil { try? await Task.sleep(nanoseconds: 400_000_000) }
             }
-            guard let day, sheet == nil, path.last == .cafe(cafe.route), !showsWeb else { return }
+            guard sheet == nil, path.last == .cafe(cafe.route), !showsWeb else { return }
+            guard let day else { return say("Le site ne répond pas encore. Touche « Tamponner » pour reprendre.") } // l'intention n'est pas perdue en silence
             if case .sheet = Stamp.path(native: Self.nativeStamp, closed: cafe.status == "closed", day: day) { sheet = .stamp(cafe, day) }
         }
     }
 }
+
+/// La première réponse de `work`, ou nil après `seconds` : une page qui navigue, un processus web suspendu ou une lecture de position
+/// peuvent ne jamais répondre ; l'appelant, lui, reprend la main.
+@MainActor func firstAnswer<T>(within seconds: Double, _ work: @escaping @MainActor () async -> T?) async -> T? {
+    let once = Once()
+    return await withCheckedContinuation { (waiting: CheckedContinuation<T?, Never>) in
+        @MainActor func end(_ out: T?) { if once.open { once.open = false; waiting.resume(returning: out) } }
+        Task { @MainActor in end(await work()) }
+        Task { @MainActor in try? await Task.sleep(nanoseconds: UInt64(seconds * 1_000_000_000)); end(nil) }
+    }
+}
+@MainActor private final class Once { var open = true }

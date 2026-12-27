@@ -6,7 +6,13 @@ enum Site {
     /// dépôt lancé en local derrière un proxy HTTPS (mobile/ios/tests/README.md) ; une app publiée ne connaît que wheres.coffee.
     static let base: URL = {
         #if DEBUG
-        if let local = UserDefaults.standard.string(forKey: "WCSiteBase").flatMap(URL.init(string:)), local.scheme == "https" { return local }
+        if let asked = UserDefaults.standard.string(forKey: "WCSiteBase") {
+            // Une adresse de test illisible ne retombe pas en silence sur la production : l'essai écrirait sur le vrai site.
+            guard let local = URL(string: asked), local.scheme == "https", let host = local.host, !host.isEmpty, local.path.isEmpty else {
+                fatalError("-WCSiteBase « \(asked) » : il faut une adresse https sans chemin, par exemple https://localhost:8443")
+            }
+            return local
+        }
         #endif
         return URL(string: "https://wheres.coffee")!
     }()

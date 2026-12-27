@@ -111,6 +111,7 @@ import Foundation
         precondition(MemberState.afterToggle(status: 500, answer: nil, was: true) == nil && MemberState.afterToggle(status: 503, answer: nil, was: false) == nil, "5xx : l'écriture a pu avoir lieu")
         precondition(Stack.reveal("a", in: ["a", "liste", "b"]) == ["a"] && Stack.reveal("b", in: ["a", "liste", "b"]) == ["a", "liste", "b"], "fiche déjà dans la pile : ce qui est dessus s'en va")
         precondition(Stack.reveal("c", in: ["a", "b"]) == ["c"] && Stack.reveal("a", in: [String]()) == ["a"])
+        precondition(Stack.onTop("a", in: [String]()) == ["a"] && Stack.onTop("a", in: ["liste"]) == ["liste", "a"] && Stack.onTop("a", in: ["a", "liste"]) == ["a"] && Stack.onTop("a", in: ["a"]) == ["a"])
         // Une lecture partie avant une bascule n'écrase pas son résultat.
         var epoch = MemberState.Epoch()
         let started = epoch.count
@@ -170,6 +171,7 @@ import Foundation
         let notedDay = dayOf(#"{"signedIn":true,"today":{"id":"v","confirmation":"declared","confirmedAt":null},"visits":1}"#)
         let doneDay = dayOf(#"{"signedIn":true,"today":{"id":"v","confirmation":"confirmed","confirmedAt":1798450000000},"visits":1}"#)
         precondition(free?.confirmed == nil && free?.signedIn == true && notedDay?.confirmed == false && doneDay?.confirmed == true && visitor?.signedIn == false)
+        precondition(dayOf(#"{"signedIn":true,"visits":2}"#) == nil && dayOf(#"{"signedIn":true,"today":"oui"}"#) == nil && dayOf(#"{"signedIn":true,"today":[]}"#) == nil && dayOf(#"{"signedIn":false,"today":{"confirmation":"declared"}}"#) == nil, "`today` absent, d'un autre type, ou pour un invité : inexploitable, pas « aucun passage »")
         precondition(dayOf(#"{"cafes":["a"]}"#) == nil && Stamp.Day(nil) == nil && dayOf(#"{"signedIn":true,"today":{"confirmation":"gagné"}}"#) == nil, "ancienne route, panne, réponse inattendue : rien de présumé")
         precondition(Stamp.path(native: true, closed: false, day: free) == .sheet(confirmOnly: false), "membre sans passage du jour : la feuille native")
         precondition(Stamp.path(native: true, closed: false, day: notedDay) == .sheet(confirmOnly: true), "déjà notée : seulement « Confirmer sur place »")
@@ -205,6 +207,7 @@ import Foundation
         precondition(Stamp.afterLost(day: nil, otherDate: false) == .site && Stamp.afterLost(day: visitor, otherDate: false) == .site, "relecture impossible, session perdue : le site")
         precondition(Stamp.afterLost(day: free, otherDate: true) == .site && Stamp.afterLost(day: doneDay, otherDate: true) == .site, "autre date : la route ne parle que d'aujourd'hui")
         precondition(Stamp.afterLost(day: free, otherDate: false) == .retry && Stamp.afterLost(day: notedDay, otherDate: false) == .recorded(confirmed: false) && Stamp.afterLost(day: doneDay, otherDate: false) == .recorded(confirmed: true))
+        precondition(Stamp.afterLost(day: free, otherDate: false, dayChanged: true) == .site && Stamp.afterLost(day: doneDay, otherDate: false, dayChanged: true) == .site, "minuit passé depuis l'envoi : « rien aujourd'hui » ne dit rien de la visite d'hier")
         var stuck = blind; stuck.checked(.site)
         precondition(stuck.phase == .lost && !stuck.busy && !stuck.begin(locating: false), "toujours inconnu : jamais de nouvel envoi, la feuille n'est pas bloquée pour autant")
         var again = blind; again.checked(.retry); precondition(again.begin(locating: true), "rien d'enregistré aujourd'hui : un nouvel essai, le serveur fusionne")
@@ -219,6 +222,11 @@ import Foundation
         precondition(detourA.reopensStamp(after: .backToFiche, top: .cafe(c.route), showsWeb: false))
         precondition(!detourA.reopensStamp(after: .backToFiche, top: .cafe(CafeRoute(city: "liege", slug: "b")), showsWeb: false), "la fiche de B à l'écran : la feuille de A ne s'ouvre pas")
         precondition(!detourA.reopensStamp(after: .release, top: .cafe(c.route), showsWeb: false) && !detourA.reopensStamp(after: .stay, top: .cafe(c.route), showsWeb: false) && !detourA.reopensStamp(after: .backToFiche, top: .cafe(c.route), showsWeb: true))
+        // Tampon demandé depuis Explorer (café proche) par un invité : la fiche se pose avant la connexion, la reprise la retrouve au-dessus.
+        let fromExplore: [Screen] = Stack.onTop(.cafe(c.route), in: []), fromList: [Screen] = Stack.onTop(.cafe(c.route), in: [.list(ListFilter(tag: "matcha"))])
+        precondition(detourA.reopensStamp(after: .backToFiche, top: fromExplore.last, showsWeb: false) && detourA.reopensStamp(after: .backToFiche, top: fromList.last, showsWeb: false))
+        precondition(!detourA.reopensStamp(after: .backToFiche, top: nil, showsWeb: false), "sans la fiche posée, l'intention serait perdue")
+        precondition(Stamp.linkCloses(busy: false) && !Stamp.linkCloses(busy: true), "un lien reçu ferme la feuille, sauf pendant un envoi")
         precondition(!Detour(cafe: c, from: nil, endsOnCafe: true).reopensStamp(after: .backToFiche, top: .cafe(c.route), showsWeb: false), "connexion pour le signet : pas de feuille")
         // Ticket : seulement ce que la réponse contient.
         let stamped = Stamp.Ticket(answer(#"{"visit":{"id":"01JVISIT","cafeId":"a","visitedOn":"2026-12-28","confirmation":"confirmed","confirmedAt":1798450000000},"back":false,"newBadges":["first-sip","premier-tampon"],"woffees":130,"confirmed":true,"secrets":0,"ticket":{"status":"confirmed","from":1798450000000,"to":1798450002000,"lines":[{"label":"Nouveau café confirmé sur place","amount":30},{"label":"Sticker First Sip","amount":50}],"total":80,"back":false,"context":["Ton 1er café à Liège, nouvelle ville au passeport."],"week":[],"quest":null,"next":null,"review":20,"visitsHere":1,"visit":{"id":"01JVISIT","drink":null}}}"#))!
@@ -250,6 +258,8 @@ import Foundation
 
         // Bornes : 150 m et une précision de 150 m confirment, 151 non (collection.ts : VISIT_RADIUS_M, MAX_ACCURACY_M).
         precondition(Stamp.radius == 150 && Stamp.maxAccuracy == 150)
+        precondition(Stamp.usable(accuracy: 0) && Stamp.usable(accuracy: 150) && !Stamp.usable(accuracy: -1) && !Stamp.usable(accuracy: .nan), "précision négative : mesure invalide")
+        precondition(Stamp.nearby([c], meters: { _ in 10 }, accuracy: -1).isEmpty)
         let edge = { (m: Double, acc: Double) in Stamp.nearby([c, cafe("z")], meters: { $0.slug == "a" ? m : 5000 }, accuracy: acc) }
         precondition(Stamp.direct(edge(150, 150))?.slug == "a", "150 m, précision 150 m : à portée")
         precondition(Stamp.direct(edge(151, 150)) == nil && edge(151, 150).map(\.cafe.slug) == ["a"], "151 m : hors de portée, proposé sans être choisi")

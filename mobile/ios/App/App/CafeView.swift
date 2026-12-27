@@ -87,8 +87,8 @@ struct CafeView: View {
     /// l'affichage, sans rien écrire sur le site), « demo:echec » (le message d'échec).
     private func debug(_ id: String, _ cafe: Cafe) -> Bool {
         #if DEBUG
-        if id == "act:fav" { keep(cafe); return true }
-        if id == "act:like" { like(cafe); return true }
+        if id == "act:fav" { if Debug.mayWrite(id) { keep(cafe) }; return true }
+        if id == "act:like" { if Debug.mayWrite(id) { like(cafe) }; return true }
         if id == "act:journal" { router.journal(cafe); return true }
         if id == "demo:actifs" { liked = true; likes = (likes ?? 0) + 1; favorite = true; return true }
         if id == "demo:echec" { say(Self.failed); return true }

@@ -16,6 +16,7 @@ from http.server import BaseHTTPRequestHandler, HTTPServer
 HERE = pathlib.Path(__file__).parent
 seen = {}  # (cafeId, jour) -> {"c": confirmation, "at": heure du premier tampon confirmé}
 won_back = set()
+toggled = set()
 
 
 def scenario():
@@ -36,9 +37,9 @@ class Site(BaseHTTPRequestHandler):
         url = urllib.parse.urlparse(self.path)
         ids = urllib.parse.parse_qs(url.query).get("ids", [""])[0].split(",")
         if url.path == "/api/likes/":
-            return self.reply(200, {"counts": {i: 5 for i in ids}, "liked": []})
+            return self.reply(200, {"counts": {i: 5 + (("/api/likes/", i) in toggled) for i in ids}, "liked": [i for i in ids if ("/api/likes/", i) in toggled]})
         if url.path == "/api/favorites/":
-            return self.reply(200, {"signedIn": scenario() != "invite", "favorites": []})
+            return self.reply(200, {"signedIn": scenario() != "invite", "favorites": [i for i in ids if ("/api/favorites/", i) in toggled]})
         cafe = urllib.parse.parse_qs(url.query).get("cafeId", [""])[0]
         if url.path == "/api/visits/" and cafe:
             if scenario() == "invite":
@@ -52,6 +53,9 @@ class Site(BaseHTTPRequestHandler):
         form = dict(urllib.parse.parse_qsl(self.rfile.read(int(self.headers.get("content-length", 0))).decode(), keep_blank_values=True))
         s = scenario()
         print("POST", self.path, s, {k: ("…" if k in ("lat", "lon") and v else v) for k, v in form.items()}, flush=True)  # jamais la position
+        if self.path in ("/api/likes/", "/api/favorites/"):  # bascules : l'état vit ici, rien ne part vers le vrai site
+            on = toggled.symmetric_difference_update({(self.path, form.get("cafeId"))}) or (self.path, form.get("cafeId")) in toggled
+            return self.reply(200, {"liked": on, "count": 5 + on} if self.path == "/api/likes/" else {"favorite": on})
         if self.path != "/api/visits/":
             return self.reply(404, b"<!doctype html><title>404</title>")
         if s == "panne":
