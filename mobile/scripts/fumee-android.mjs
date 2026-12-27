@@ -236,7 +236,8 @@ await sleep(3000);
 shot('8-fiche-par-lien');
 nodes = await ui();
 assert.equal(webview(nodes), false, 'le lien a ouvert la fiche du site, pas la fiche native');
-await backTo('un seul retour suffit après deux liens', (n) => !has(n, 'wc-fiche') && has(n, 'wc-explore'), 15);
+back(); // une seule pression, sans rattrapage : deux fiches empilées feraient échouer ici
+await until('un seul retour suffit après deux liens', (n) => !has(n, 'wc-fiche') && has(n, 'wc-explore'), 15);
 // Un lien qui n'est pas du site ne fait rien bouger (l'intent explicite passe le filtre du manifeste).
 sh(`am start -W -a android.intent.action.VIEW -d 'https://exemple.org/fr/belgique/liege/${linked.slug}/' -n ${MAIN}`);
 await sleep(2500);
