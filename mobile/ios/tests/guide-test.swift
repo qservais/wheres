@@ -102,6 +102,18 @@ import Foundation
         precondition(MemberState.bookmarkTap(signedIn: false, favorite: nil) == .signIn && MemberState.bookmarkTap(signedIn: true, favorite: true) == .toggle)
         precondition(MemberState.bookmarkTap(signedIn: nil, favorite: nil) == .read && MemberState.bookmarkTap(signedIn: true, favorite: nil) == .read, "état inconnu : on relit avant de basculer")
         precondition(MemberState.heartTap(liked: nil) == .read && MemberState.heartTap(liked: false) == .toggle)
+        // Après une bascule : la réponse fait foi ; un refus garde l'ancien état ; une réponse perdue rend l'état inconnu (relu avant de rebasculer).
+        precondition(MemberState.afterToggle(status: 200, answer: true, was: false) == true && MemberState.afterToggle(status: 200, answer: false, was: true) == false)
+        precondition(MemberState.afterToggle(status: 401, answer: nil, was: true) == true && MemberState.afterToggle(status: 429, answer: nil, was: false) == false && MemberState.afterToggle(status: 404, answer: nil, was: nil) == nil)
+        precondition(MemberState.afterToggle(status: nil, answer: nil, was: true) == nil && MemberState.afterToggle(status: nil, answer: nil, was: false) == nil, "réponse perdue : le serveur a peut-être basculé")
+        precondition(MemberState.heartTap(liked: MemberState.afterToggle(status: nil, answer: nil, was: false)) == .read && MemberState.bookmarkTap(signedIn: true, favorite: MemberState.afterToggle(status: nil, answer: nil, was: true)) == .read)
+        precondition(MemberState.afterToggle(status: 200, answer: nil, was: true) == nil, "200 illisible : inconnu aussi")
+        // Une lecture partie avant une bascule n'écrase pas son résultat.
+        var epoch = MemberState.Epoch()
+        let started = epoch.count
+        precondition(epoch.accepts(readStartedAt: started))
+        epoch.toggled()
+        precondition(!epoch.accepts(readStartedAt: started) && epoch.accepts(readStartedAt: epoch.count))
         precondition(FicheTab.available(menu: nil, signedIn: old.signedIn == true) == [.infos], "sans réponse : pas d'onglet Journal")
 
         // Tampon central : le café de la fiche à l'écran, sinon le sélecteur général.

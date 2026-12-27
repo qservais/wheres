@@ -472,4 +472,19 @@ struct MemberState: Equatable {
     enum Tap: Equatable { case signIn, toggle, read }
     static func bookmarkTap(signedIn: Bool?, favorite: Bool?) -> Tap { signedIn == false ? .signIn : signedIn == true && favorite != nil ? .toggle : .read }
     static func heartTap(liked: Bool?) -> Tap { liked == nil ? .read : .toggle }
+
+    /// L'état après une bascule. Réponse reçue et lisible : ce qu'elle dit. Refus du serveur (401, 404, 429…) : rien n'a bougé, l'ancien
+    /// état tient. Réponse PERDUE (`status` nil : coupure, délai) : le serveur a peut-être basculé, on ne sait plus ; l'état redevient
+    /// inconnu et sera relu avant toute nouvelle bascule, sinon le toucher suivant ferait l'inverse de ce qu'on veut.
+    static func afterToggle(status: Int?, answer: Bool?, was: Bool?) -> Bool? {
+        guard let status else { return nil }
+        return status == 200 ? answer : was
+    }
+
+    /// Une lecture partie avant une bascule peut revenir après elle : elle n'écrit que si aucune bascule n'a commencé entre-temps.
+    struct Epoch: Equatable {
+        private(set) var count = 0
+        mutating func toggled() { count += 1 }
+        func accepts(readStartedAt start: Int) -> Bool { start == count }
+    }
 }
