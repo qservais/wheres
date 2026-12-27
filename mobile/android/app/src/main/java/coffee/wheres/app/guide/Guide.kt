@@ -30,6 +30,10 @@ object Site {
     fun media(path: String?): String? = path?.takeIf { it.startsWith("/") && !it.startsWith("//") }?.let { BASE + it }
 }
 
+private val BRANCH_END = Regex("\\s*\\([^()]+\\)\\s*$")
+private val BRANCH = Regex("\\(([^()]+)\\)\\s*$")
+private val MARKS = Regex("\\p{Mn}+")
+
 // shortcut: tous les cafés sont à l'heure de Bruxelles ; un fuseau par ville le jour où le guide sort de cette zone.
 val ZONE: ZoneId = ZoneId.of("Europe/Brussels")
 
@@ -44,7 +48,7 @@ data class OpenStatus(val state: State, val lead: String, val rest: String? = nu
     companion object {
         val UNSURE = OpenStatus(State.UNSURE, "Horaires à confirmer")
         val TEMP_CLOSED = OpenStatus(State.TEMP_CLOSED, "Temporairement fermé")
-        val CLOSED_FOR_GOOD = OpenStatus(State.CLOSED_FOR_GOOD, "Fermé définitivement")
+        val CLOSED_FOR_GOOD = OpenStatus(State.CLOSED_FOR_GOOD, "Définitivement fermé")
     }
 }
 
@@ -128,8 +132,8 @@ data class Cafe(
     val postalCode: String? = null, val cityName: String? = null, val quartier: String? = null, val tags: List<String> = emptyList(), val photo: Photo? = null,
 ) {
     /** Sans l'antenne entre parenthèses, comme splitCafeName (src/lib/names.ts). */
-    val shortName: String get() = name.replace(Regex("\\s*\\([^()]+\\)\\s*$"), "")
-    val branch: String? get() = Regex("\\(([^()]+)\\)\\s*$").find(name)?.groupValues?.get(1)?.trim()?.takeIf { it.isNotEmpty() }
+    val shortName: String get() = name.replace(BRANCH_END, "")
+    val branch: String? get() = BRANCH.find(name)?.groupValues?.get(1)?.trim()?.takeIf { it.isNotEmpty() }
     val route get() = CafeRoute(citySlug, slug)
     val url get() = "${Site.BASE}/fr/$countrySlug/$citySlug/$slug/"
 
@@ -181,13 +185,13 @@ data class Cafe(
         return OpenStatus(OpenStatus.State.CLOSED, "Fermé")
     }
 
-    /** La semaine habituelle, lundi d'abord : « 8 h 30 – 18 h », « Fermé ». Vide si on n'a aucun horaire. */
+    /** La semaine habituelle, lundi d'abord : « 8 h 30–18 h » (demi-cadratin sans espaces, comme src/lib/hours.ts), « Fermé ». Vide sans horaires. */
     val week: List<Pair<String, String>>
         get() = if (hours.isEmpty()) emptyList() else Heure.jours.mapIndexed { i, name ->
             val s = hours.filter { it.weekday == i }.sortedBy { it.opens }.mapNotNull { h ->
                 val o = Heure.minutes(h.opens)
                 val c = Heure.minutes(h.closes)
-                if (o == null || c == null) null else "${Heure.label(o)} – ${Heure.label(c)}"
+                if (o == null || c == null) null else "${Heure.label(o)}–${Heure.label(c)}"
             }
             name to (if (s.isEmpty()) "Fermé" else s.joinToString(", "))
         }
@@ -202,7 +206,7 @@ data class Cafe(
             var text = when {
                 e.unconfirmed -> "Jour férié : horaires à confirmer"
                 e.closed -> "Fermé"
-                o != null && c != null -> "${Heure.label(o)} – ${Heure.label(c)}"
+                o != null && c != null -> "${Heure.label(o)}–${Heure.label(c)}"
                 else -> "Horaires à confirmer"
             }
             if (!e.note.isNullOrEmpty()) text += " · ${e.note}"
@@ -243,43 +247,51 @@ data class Cafe(
 }
 
 object Envies {
-    /** Ordre et libellés de FILTER_TAGS et attrLabel (src/domain/cafes.ts, src/lib/explore-filters.ts). Un tag inconnu s'affiche tel quel. */
+    /** Ordre et libellés de FILTER_TAGS et attrLabel (src/domain/cafes.ts, src/lib/explore-filters.ts). */
     val all = listOf(
         "specialty" to "Café de spécialité", "torrefaction" to "Torréfie sur place", "matcha" to "Matcha", "brunch" to "Brunch", "patisserie" to "Pâtisserie",
         "terrasse" to "Terrasse", "teletravail" to "Wi-Fi annoncé", "filtre" to "Café filtre", "chiens" to "Chiens admis",
     )
-    fun label(tag: String) = all.firstOrNull { it.first == tag }?.second ?: tag
+    /** null : une envie que cette version de l'app ne connaît pas. Elle ne s'affiche jamais en identifiant brut. */
+    fun label(tag: String): String? = all.firstOrNull { it.first == tag }?.second
 
     /** Les envies que cette liste permet vraiment de filtrer, dans l'ordre du site. */
     fun available(cafes: List<Cafe>): List<String> {
         val present = cafes.flatMap { it.tags }.toSet()
-        val known = all.map { it.first }
-        return known.filter { it in present } + (present - known.toSet()).sorted()
+        return all.map { it.first }.filter { it in present }
     }
-
-    /** Les quartiers de la liste, par ordre alphabétique sans accents. */
-    fun quartiers(cafes: List<Cafe>): List<String> = cafes.mapNotNull { it.quartier }.distinct().sortedBy { ExploreFilter.fold(it) }
 }
 
-data class ExploreFilter(val query: String = "", val tags: Set<String> = emptySet(), val openNow: Boolean = false, val quartiers: Set<String> = emptySet()) {
-    val isEmpty get() = query.isBlank() && tags.isEmpty() && !openNow && quartiers.isEmpty()
+data class ExploreFilter(val query: String = "", val tags: Set<String> = emptySet(), val openNow: Boolean = false, /** Un seul quartier à la fois, combinable avec les envies. */ val quartier: String? = null) {
+    val isEmpty get() = query.isBlank() && tags.isEmpty() && !openNow && quartier == null
 
-    /** Toutes les envies cochées à la fois, l'un des quartiers cochés ; la recherche lit le nom, l'adresse, le quartier et les envies. */
+    /** Toutes les envies cochées à la fois ; la recherche lit le nom, l'adresse, le quartier et les envies. */
     fun apply(cafes: List<Cafe>, now: Instant): List<Cafe> {
         val words = fold(query).split(" ").filter { it.isNotEmpty() }
         return cafes.filter { cafe ->
             if (!cafe.tags.containsAll(tags)) return@filter false
-            if (quartiers.isNotEmpty() && cafe.quartier !in quartiers) return@filter false
+            if (quartier != null && cafe.quartier != quartier) return@filter false
             if (openNow && !cafe.status(now).isOpen) return@filter false
             if (words.isEmpty()) return@filter true
-            val hay = fold((listOf(cafe.name, cafe.address, cafe.quartier ?: "", cafe.postalCode ?: "") + cafe.tags.map(Envies::label)).joinToString(" "))
+            val hay = fold((listOf(cafe.name, cafe.address, cafe.quartier ?: "", cafe.postalCode ?: "") + cafe.tags.mapNotNull(Envies::label)).joinToString(" "))
             words.all { it in hay }
         }
     }
 
     companion object {
+        /** Les quartiers de la liste, du plus fourni au moins fourni, puis par nom. */
+        fun quartiers(cafes: List<Cafe>): List<String> =
+            cafes.mapNotNull { it.quartier }.groupingBy { it }.eachCount().entries.sortedWith(compareByDescending<Map.Entry<String, Int>> { it.value }.thenBy { it.key }).map { it.key }
+
+        /** « 37 cafés à Liège », « 1 café à Liège », « 7 cafés sur 37 ». */
+        fun count(shown: Int, total: Int, city: String?, filtered: Boolean): String = when {
+            !filtered -> if (total == 1) "1 café à ${city ?: "Liège"}" else "$total cafés à ${city ?: "Liège"}"
+            shown == 1 -> "1 café sur $total"
+            else -> "$shown cafés sur $total"
+        }
+
         /** Sans casse ni accents. */
-        fun fold(s: String): String = Normalizer.normalize(s, Normalizer.Form.NFD).replace(Regex("\\p{Mn}+"), "").lowercase(Locale.FRENCH)
+        fun fold(s: String): String = Normalizer.normalize(s, Normalizer.Form.NFD).replace(MARKS, "").lowercase(Locale.FRENCH)
     }
 }
 
@@ -296,7 +308,6 @@ sealed interface SiteLink {
 
     companion object {
         private val SEGMENT = Regex("[a-z0-9-]{1,80}")
-        private val TAG = Regex("[a-z0-9-]{1,40}")
 
         fun parse(url: String?): SiteLink {
             if (url == null || url.length > 2048) return Outside
@@ -315,7 +326,9 @@ sealed interface SiteLink {
             if (parts.size == 2 && parts[1] == "explore") {
                 // Seuls `tag` et `q` ont un équivalent natif : un autre paramètre (tri, non visités) garde la page du site.
                 if (!items.all { it.first == "tag" || it.first == "q" }) return Web(url)
-                val tags = items.filter { it.first == "tag" && TAG.matches(it.second) }.map { it.second }.take(10).toSet()
+                val tags = items.filter { it.first == "tag" }.map { it.second }.toSet()
+                // « ouvert », « demain » et toute envie inconnue de l'app n'ont pas d'équivalent natif : la page du site les sert.
+                if (!(tags - "maintenant").all { Envies.label(it) != null }) return Web(url)
                 val filter = ExploreFilter(query = items.firstOrNull { it.first == "q" }?.second.orEmpty().take(80), tags = tags - "maintenant", openNow = "maintenant" in tags)
                 return Explore(if (items.isEmpty()) null else filter)
             }
@@ -344,6 +357,16 @@ data class CafeDetail(
 
     /** Plus de deux minutes : « Ferme dans 12 min » ne tient plus, la fiche relit. */
     fun isStale(now: Instant) = generatedAt?.let { Duration.between(it, now).seconds > 120 } ?: true
+
+    /** Les attributs en pastilles : le libellé du serveur, à défaut le nôtre ; un identifiant inconnu n'est pas affiché. */
+    val attributes: List<String> get() = tags.orEmpty().mapNotNull { it.label ?: it.tag?.let(Envies::label) }
+
+    /** « On y trouve » : les spécialités, sans redire un attribut déjà en pastille (« matcha » sous « Matcha »), ni deux fois la même. */
+    val found: List<String>
+        get() {
+            val seen = attributes.map { ExploreFilter.fold(it) }.toMutableSet()
+            return specialties.filter { seen.add(ExploreFilter.fold(it)) }
+        }
 
     /** Le dessin du café partenaire, un PNG relatif au site. */
     val stickerUrl get() = Site.media(sticker)
@@ -417,4 +440,29 @@ object Distance {
     /** « 120 m », « 1,2 km ». */
     fun label(meters: Double): String =
         if (meters < 995) "${max(10, (meters / 10).roundToInt() * 10)} m" else String.format(Locale.ROOT, "%.1f km", meters / 1000).replace('.', ',')
+}
+
+/**
+ * Le grain : la barre basse se replie en grain quand on descend et se rouvre quand on remonte. Mêmes seuils que le site
+ * (src/components/TabBar.astro) et que l'iPhone : toujours ouverte dans les 80 premiers points, repliée après 40 points de descente
+ * franche, rouverte dès 12 points de remontée. Les mesures sont en dp.
+ */
+class Grain {
+    var collapsed = false
+        private set
+    private var turn = 0.0
+    private var last = 0.0
+    private var started = false
+
+    /** `offset` : défilement ; `end` : défilement maximal (le rebond ne compte pas). `held` : rien ne se replie pendant une saisie. */
+    fun scrolled(offset: Double, end: Double, held: Boolean = false) {
+        val y = offset.coerceIn(0.0, maxOf(0.0, end))
+        if (!started) { started = true; turn = y; last = y } // première mesure d'un écran : on part d'où il est
+        if ((y - last) * (last - turn) < 0) turn = last
+        last = y
+        if (y < 80 || y - turn < -12) collapsed = false else if (y - turn > 40 && !held) collapsed = true
+    }
+
+    /** Nouvel écran, ou grain touché : la barre est ouverte. */
+    fun open() { started = false; collapsed = false }
 }

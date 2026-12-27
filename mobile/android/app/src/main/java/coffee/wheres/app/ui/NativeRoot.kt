@@ -16,6 +16,8 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
@@ -38,6 +40,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -68,6 +71,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import coffee.wheres.app.AppRouter
 import coffee.wheres.app.guide.ExploreStore
+import coffee.wheres.app.guide.Grain
 import kotlin.coroutines.cancellation.CancellationException
 
 /**
@@ -76,33 +80,42 @@ import kotlin.coroutines.cancellation.CancellationException
  */
 class BarState {
     var collapsed by mutableStateOf(false)
-    private var run = 0f // défilement cumulé depuis le dernier changement de sens, en pixels ; positif vers le bas
+        private set
+    private val grain = Grain() // les seuils, prouvés en JVM (GuideTest)
+    private var y = 0.0 // défilement de l'écran courant, en dp, suivi à partir de ce que la liste consomme
     var density = 1f
+    /** Une saisie est en cours : rien ne se replie. */
+    var held = false
     val connection = object : NestedScrollConnection {
         override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource): Offset {
-            val down = -consumed.y
-            if (down == 0f) return Offset.Zero
-            if (down > 0 != run > 0) run = 0f
-            run += down
-            if (run > 40 * density) collapsed = true else if (run < -12 * density) collapsed = false
+            if (consumed.y == 0f) return Offset.Zero
+            y = maxOf(0.0, y - consumed.y / density)
+            grain.scrolled(y, Double.MAX_VALUE, held)
+            collapsed = grain.collapsed
             return Offset.Zero
         }
     }
+
+    /** Nouvel écran, haut de liste ou grain touché : la barre est ouverte, et le suivi repart de `at`. */
+    fun open(at: Double = y) { y = at; grain.open(); collapsed = false }
 }
 
 /** Explorer, la fiche par-dessus, la barre basse native. Rien d'autre : dès que le site est à l'écran, cette couche s'efface (AppRouter). */
-@OptIn(ExperimentalComposeUiApi::class)
+@OptIn(ExperimentalComposeUiApi::class, ExperimentalLayoutApi::class)
 @Composable
 fun NativeRoot(router: AppRouter) {
     WcTheme {
         val list = rememberLazyListState() // gardée par Compose : la liste retrouve sa place au retour de la fiche et après une recréation
         val bar = remember { BarState() }.also { it.density = LocalDensity.current.density }
         val route = router.path.lastOrNull()
-        val phase = router.store.phase
-        LaunchedEffect(phase) { if (phase != ExploreStore.Phase.LOADING) router.ready() }
-        // En haut de la liste, la barre est toujours ouverte ; un nouvel écran l'ouvre aussi.
+        if (router.store.phase != ExploreStore.Phase.LOADING) SideEffect { router.ready() }
+        // En haut de la liste, la barre est toujours ouverte ; un nouvel écran l'ouvre aussi. La fiche part de son haut, la liste d'où elle est.
         val atTop by remember { derivedStateOf { list.firstVisibleItemIndex == 0 && list.firstVisibleItemScrollOffset < 80 * bar.density } }
-        LaunchedEffect(atTop, route) { if (atTop || route != null) bar.collapsed = false }
+        LaunchedEffect(route) { bar.open(if (route != null || atTop) 0.0 else 1000.0) }
+        LaunchedEffect(atTop) { if (atTop && route == null) bar.open(0.0) }
+        // Clavier ouvert : la barre s'efface et le grain ne se replie pas, comme sur l'iPhone.
+        val typing = WindowInsets.isImeVisible
+        bar.held = typing
         val inset = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
         val bottom = inset + T.tabbarH + 28.dp // ce que la barre flottante recouvre en bas d'un écran
 
@@ -119,15 +132,26 @@ fun NativeRoot(router: AppRouter) {
             }
         }
 
+        if (router.showsWeb && !router.settling) {
+            // Le site est à l'écran : rien de natif, sauf si la webview n'est plus sur le site (page hors ligne embarquée, sans grain).
+            // Fond transparent, pas de capture des touchers : le bouton « Réessayer » de la page reste utilisable.
+            if (router.webLost) Box(Modifier.fillMaxSize().semantics { testTagsAsResourceId = true }) {
+                ActButton("Revenir à Explorer", Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(T.s4).fillMaxWidth().testTag("wc-web-lost"), main = true) { router.backToExplore() }
+            }
+            return@WcTheme
+        }
         // Opaque et sourde aux touchers : rien n'atteint la webview gardée dessous.
         Box(Modifier.fillMaxSize().background(T.crema).pointerInput(Unit) {}.semantics { testTagsAsResourceId = true }) {
-            ExploreScreen(router, list, bar, bottom, if (route != null) Modifier.clearAndSetSemantics {} else Modifier)
-            val last = remember { arrayOf(route) } // la fiche qui sort reste dessinée le temps de son départ
-            if (route != null) last[0] = route
-            AnimatedVisibility(route != null, enter = slideInHorizontally(tween(260)) { it }, exit = slideOutHorizontally(tween(220)) { it }) {
-                last[0]?.let { shown -> key(shown) { CafeScreen(shown, router, bar, bottom, Modifier.graphicsLayer { translationX = swipe * size.width * .3f }) } }
+            // Sous le voile d'attente, rien n'est atteignable par TalkBack.
+            Box(if (router.settling) Modifier.fillMaxSize().clearAndSetSemantics {} else Modifier.fillMaxSize()) {
+                ExploreScreen(router, list, bar, if (typing) 0.dp else bottom, if (route != null) Modifier.clearAndSetSemantics {} else Modifier)
+                val last = remember { arrayOf(route) } // la fiche qui sort reste dessinée le temps de son départ
+                if (route != null) last[0] = route
+                AnimatedVisibility(route != null, enter = slideInHorizontally(tween(260)) { it }, exit = slideOutHorizontally(tween(220)) { it }) {
+                    last[0]?.let { shown -> key(shown) { CafeScreen(shown, router, bar, bottom, Modifier.graphicsLayer { translationX = swipe * size.width * .3f }) } }
+                }
+                if (!typing) NativeTabBar(bar, Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(horizontal = 12.dp).padding(bottom = 12.dp), router::select)
             }
-            NativeTabBar(bar, Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(horizontal = 12.dp).padding(bottom = 12.dp), router::select)
             if (router.settling) Box(Modifier.fillMaxSize().background(T.crema).pointerInput(Unit) {}, contentAlignment = Alignment.Center) {
                 CircularProgressIndicator(Modifier.semantics { contentDescription = "Chargement" }, color = T.cobalt)
             }
@@ -151,7 +175,7 @@ private fun NativeTabBar(bar: BarState, modifier: Modifier, select: (AppRouter.T
             contentAlignment = Alignment.Center,
         ) {
             if (bar.collapsed) Box(
-                Modifier.fillMaxSize().clickable(onClickLabel = "Ouvrir la navigation", role = Role.Button) { bar.collapsed = false }.semantics { contentDescription = "Explorer. Ouvrir la navigation" },
+                Modifier.fillMaxSize().clickable(onClickLabel = "Ouvrir la navigation", role = Role.Button) { bar.open() }.semantics { contentDescription = "Explorer. Ouvrir la navigation" },
                 contentAlignment = Alignment.Center,
             ) { Icon(Icons.bean, null, Modifier.size(26.dp).graphicsLayer { alpha = 1f - items }, T.crema) }
             else Row(Modifier.requiredWidth(open).fillMaxHeight().padding(5.dp).graphicsLayer { alpha = items }.semantics { contentDescription = "Navigation principale" }, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -178,7 +202,7 @@ private fun NativeTabBar(bar: BarState, modifier: Modifier, select: (AppRouter.T
                 Modifier.size(56.dp).clip(CircleShape).background(T.miel).border(1.5.dp, T.cobalt, CircleShape)
                     .clickable(role = Role.Button) { haptic.performHapticFeedback(HapticFeedbackType.LongPress); select(AppRouter.Tab.STAMP) },
                 contentAlignment = Alignment.Center,
-            ) { Icon(Icons.navCheckin, "Tamponner : enregistrer un passage", Modifier.size(28.dp), T.cobalt) }
+            ) { Icon(Icons.navCheckin, "Enregistrer un passage", Modifier.size(28.dp), T.cobalt) }
         }
     }
 }

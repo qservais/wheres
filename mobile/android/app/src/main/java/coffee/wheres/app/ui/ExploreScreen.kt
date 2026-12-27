@@ -14,7 +14,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -58,7 +57,10 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleResumeEffect
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
 import coffee.wheres.app.AppRouter
 import coffee.wheres.app.guide.Cafe
 import coffee.wheres.app.guide.Envies
@@ -81,10 +83,17 @@ fun ExploreScreen(router: AppRouter, list: LazyListState, bar: BarState, bottom:
     // Un écran resté ouvert : « Ouvert » devient « Fermé » à l'heure. Relu aussi au retour au premier plan.
     var now by remember { mutableStateOf(Instant.now()) }
     LaunchedEffect(Unit) { while (true) { delay(60_000); now = Instant.now() } }
-    LifecycleResumeEffect(Unit) { now = Instant.now(); onPauseOrDispose {} }
-    LaunchedEffect(Unit) { store.refresh() }
-    // Liste jamais reçue (lancement sans réseau) : on réessaie seul toutes les cinq secondes, en plus du bouton.
-    LaunchedEffect(store.phase) { while (store.phase == ExploreStore.Phase.FAILED) { delay(5_000); store.refresh() } }
+    // À l'affichage et à chaque retour dans l'app : l'heure, et la liste si elle a plus de 5 minutes (un café fermé ce matin ne reste pas « Ouvert »).
+    LifecycleResumeEffect(Unit) {
+        now = Instant.now()
+        scope.launch { store.refreshIfOld() }
+        onPauseOrDispose {}
+    }
+    // Liste jamais reçue (lancement sans réseau) : on réessaie seul toutes les cinq secondes, en plus du bouton. Jamais en arrière-plan.
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    LaunchedEffect(store.phase, lifecycle) {
+        lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) { while (store.phase == ExploreStore.Phase.FAILED) { delay(5_000); store.refresh() } }
+    }
     var refreshing by remember { mutableStateOf(false) }
     var slow by remember { mutableStateOf(false) } // en deçà d'une demi-seconde, un indicateur ne ferait que clignoter
     LaunchedEffect(Unit) { delay(500); slow = true }
@@ -94,10 +103,11 @@ fun ExploreScreen(router: AppRouter, list: LazyListState, bar: BarState, bottom:
     val statuses = remember(store.cafes, now) { store.cafes.associate { it.id to it.status(now) } }
     val shown = remember(store.cafes, filter, now) { filter.apply(store.cafes, now) }
     val envies = remember(store.cafes) { Envies.available(store.cafes) }
-    val quartiers = remember(store.cafes) { Envies.quartiers(store.cafes) }
+    val quartiers = remember(store.cafes) { ExploreFilter.quartiers(store.cafes) }
     val thumb = with(LocalDensity.current) { 76.dp.roundToPx() }
 
-    Column(modifier.fillMaxSize().background(T.crema).statusBarsPadding().imePadding().testTag("wc-explore")) {
+    // Pas d'imePadding : Capacitor réserve déjà la place du clavier sur la fenêtre entière (plugin SystemBars).
+    Column(modifier.fillMaxSize().background(T.crema).statusBarsPadding().testTag("wc-explore")) {
         androidx.compose.material3.Text(
             "EXPLORER", Modifier.fillMaxWidth().padding(top = T.s3, bottom = T.s2).semantics { heading() },
             color = T.cobalt, fontSize = 20.sp, fontFamily = T.display, textAlign = TextAlign.Center,
@@ -112,23 +122,25 @@ fun ExploreScreen(router: AppRouter, list: LazyListState, bar: BarState, bottom:
                 if (store.cafes.isNotEmpty()) item(key = "filtres", contentType = "filtres") {
                   Column {
                     if (quartiers.size > 1) ChipRow("Quartiers") {
-                        quartiers.forEach { q -> FilterChip(q, q in filter.quartiers) { router.filter = filter.copy(quartiers = filter.quartiers.toggle(q)) } }
+                        // Un seul quartier à la fois : en toucher un autre le remplace, le retoucher le retire.
+                        quartiers.forEach { q -> FilterChip(q, q == filter.quartier) { router.filter = filter.copy(quartier = q.takeIf { it != filter.quartier }) } }
                     }
                     ChipRow("Envies") {
                         FilterChip("Ouvert maintenant", filter.openNow) { router.filter = filter.copy(openNow = !filter.openNow) }
-                        envies.forEach { tag -> FilterChip(Envies.label(tag), tag in filter.tags) { router.filter = filter.copy(tags = filter.tags.toggle(tag)) } }
+                        envies.forEach { tag -> FilterChip(Envies.label(tag).orEmpty(), tag in filter.tags) { router.filter = filter.copy(tags = filter.tags.toggle(tag)) } }
                     }
                   }
                 }
-                store.staleSince?.let { since -> item(key = "hors-ligne", contentType = "note") { Offline(since) } }
+                // Pendant une lecture du site, le bandeau attend son verdict : il ne clignote pas.
+                store.staleSince?.takeIf { !store.refreshing }?.let { since -> item(key = "hors-ligne", contentType = "note") { Offline(since) } }
                 when {
-                    store.cafes.isEmpty() -> item(key = "depart") { Starting(store, slow) { scope.launch { store.refresh() } } }
-                    shown.isEmpty() -> item(key = "rien") {
+                    store.cafes.isEmpty() -> item(key = "depart", contentType = "etat") { Starting(store, slow) { scope.launch { store.refresh() } } }
+                    shown.isEmpty() -> item(key = "rien", contentType = "etat") {
                         Message("Aucun café ne correspond.", if (filter.openNow) "Aucun n’est ouvert en ce moment avec ces critères." else "Essaie un autre mot ou retire un filtre.", "Tout effacer") { router.filter = ExploreFilter() }
                     }
                     else -> {
                         item(key = "compte", contentType = "note") {
-                            Label(count(shown.size, store.cafes, filter), T.foot, T.muted, FontWeight.SemiBold, Modifier.padding(horizontal = T.s4).padding(top = 4.dp, bottom = T.s2).semantics { heading() })
+                            Label(ExploreFilter.count(shown.size, store.cafes.size, store.cafes.firstOrNull()?.cityName, !filter.isEmpty), T.foot, T.muted, FontWeight.SemiBold, Modifier.padding(horizontal = T.s4).padding(top = 4.dp, bottom = T.s2).semantics { heading() })
                         }
                         items(shown, key = { it.id }, contentType = { "cafe" }) { cafe ->
                             CafeRow(cafe, statuses[cafe.id] ?: OpenStatus.UNSURE, store.distance(cafe), thumb) { router.openCafe(cafe) }
@@ -142,11 +154,6 @@ fun ExploreScreen(router: AppRouter, list: LazyListState, bar: BarState, bottom:
 
 private fun Set<String>.toggle(value: String) = if (value in this) this - value else this + value
 
-private fun count(n: Int, all: List<Cafe>, filter: ExploreFilter): String {
-    if (filter.isEmpty) return "${all.size} cafés à ${all.firstOrNull()?.cityName ?: "Liège"}"
-    return if (n == 1) "1 café sur ${all.size}" else "$n cafés sur ${all.size}"
-}
-
 @Composable
 private fun SearchField(query: String, change: (String) -> Unit) {
     val focus = LocalFocusManager.current
@@ -157,11 +164,11 @@ private fun SearchField(query: String, change: (String) -> Unit) {
     ) {
         Icon(Icons.search, null, Modifier.size(20.dp), T.cobalt)
         BasicTextField(
-            query, change, Modifier.weight(1f).padding(vertical = T.s3).semantics { contentDescription = "Rechercher un café, une rue, une envie" },
+            query, change, Modifier.weight(1f).padding(vertical = T.s3).semantics { contentDescription = "Rechercher : café, rue, quartier" }.testTag("wc-search"),
             textStyle = TextStyle(color = T.cobalt, fontSize = T.body), singleLine = true, cursorBrush = SolidColor(T.cobalt),
             keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.None, autoCorrectEnabled = false, imeAction = ImeAction.Search),
             keyboardActions = KeyboardActions(onSearch = { focus.clearFocus() }),
-            decorationBox = { field -> Box { if (query.isEmpty()) Label("Un café, une rue, une envie", color = T.muted); field() } },
+            decorationBox = { field -> Box { if (query.isEmpty()) Label("Café, rue, quartier…", color = T.muted); field() } },
         )
         if (query.isNotEmpty()) Box(Modifier.size(T.tap).clip(CircleShape).clickable(onClickLabel = "Effacer la recherche", role = Role.Button) { change("") }, contentAlignment = Alignment.Center) {
             Icon(Icons.close, "Effacer la recherche", Modifier.size(18.dp), T.cobalt)
@@ -184,7 +191,8 @@ private fun Offline(since: Instant) {
         horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         Icon(Icons.alert, null, Modifier.size(20.dp), T.cobalt)
-        Label("Hors ligne : liste du ${Heure.stamp(since)}. Les horaires ont pu changer. Tire vers le bas pour réessayer.", T.foot, weight = FontWeight.SemiBold)
+        val dated = if (since == ExploreStore.UNKNOWN) "" else " : liste du ${Heure.stamp(since)}"
+        Label("Hors ligne$dated${if (dated.isEmpty()) " : les" else ". Les"} horaires ont pu changer. Tire vers le bas pour réessayer.", T.foot, weight = FontWeight.SemiBold)
     }
 }
 

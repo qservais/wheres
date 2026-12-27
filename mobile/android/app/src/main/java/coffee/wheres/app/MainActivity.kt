@@ -7,6 +7,7 @@ import android.view.ViewGroup
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.platform.ViewCompositionStrategy
+import coffee.wheres.app.guide.Perf
 import coffee.wheres.app.ui.NativeRoot
 import com.getcapacitor.BridgeActivity
 
@@ -22,6 +23,7 @@ class MainActivity : BridgeActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         if (bridge == null || !nativeExplorer()) return
+        Perf.enabled = applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0 // repères de temps : jamais dans un build publié
         val router = AppRouter(this, savedInstanceState?.getBundle(STATE)).also { this.router = it }
         addContentView(
             ComposeView(this).apply {

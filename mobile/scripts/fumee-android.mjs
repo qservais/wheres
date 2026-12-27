@@ -122,16 +122,23 @@ async function checkWeb(why, path) {
 
 // ---- Les temps
 
-/** « tap slug +12345 » et « fiche-ready slug +12400 » (Perf, guide/Store.kt) : millisecondes depuis le démarrage du téléphone. */
+/**
+ * « tap +12345 » puis « fiche-ready +12400 » (Perf, guide/Store.kt) : millisecondes depuis le démarrage du téléphone. Un build publié
+ * n'écrit aucun repère, et aucun ne nomme un café : la mesure se fait sur le build debug, chaque `tap` avec le `fiche-ready` qui le suit.
+ */
 function perf() {
-  const marks = [...adb('logcat', '-d', '-s', 'WCPerf:I').matchAll(/WCPerf\s*:\s*(.+) \+(\d+)/g)].map(([, name, t]) => ({ name, t: Number(t) }));
+  const marks = [...adb('logcat', '-d', '-s', 'WCPerf:I').matchAll(/WCPerf\s*:\s*(\S+) \+(\d+)/g)].map(([, name, t]) => ({ name, t: Number(t) }));
   const out = [];
-  marks.forEach((m, i) => {
-    if (!m.name.startsWith('tap ')) return;
-    const ready = marks.slice(i + 1).find((n) => n.name === `fiche-ready ${m.name.slice(4)}`);
-    if (ready) out.push(ready.t - m.t);
-  });
+  marks.forEach((m, i) => { if (m.name === 'tap' && marks[i + 1]?.name === 'fiche-ready') out.push(marks[i + 1].t - m.t); });
   return out;
+}
+/** L'état de la page du site, même quand la webview est hors écran. */
+async function webNow(why, expression) {
+  adb('forward', '--remove-all');
+  adb('forward', 'tcp:9222', `localabstract:webview_devtools_remote_${pid()}`);
+  for (let i = 0; i < 10; i++) { try { const v = await evaluate(`JSON.stringify(${expression})`); log(why, v); return v; } catch { await sleep(3000); } }
+  log(why, 'webview injoignable');
+  return null;
 }
 const drawn = () => [...adb('logcat', '-d', '-s', 'ActivityTaskManager:I').matchAll(/(Displayed|Fully drawn) coffee\.wheres\.app\/\.MainActivity[^:]*: \+(\S+)/g)].map(([, what, t]) => `${what} +${t}`);
 
@@ -158,6 +165,36 @@ assert.equal(webview(nodes), false, 'une webview est à l’écran sous Explorer
 assert.ok(nodes.some((n) => /cafés à Liège/.test(n.text)), 'le compte des cafés manque');
 assert.ok(!nodes.some((n) => n.checked), 'un filtre est présélectionné');
 log('Explorer natif :', rows(nodes).length, 'lignes visibles, aucune webview dans l’arbre');
+assert.equal(adb('logcat', '-d', '-s', 'WCPerf:I').includes('WCPerf'), false, 'le build release écrit des repères dans logcat');
+// La webview cachée part d'Explorer, pas de l'accueil : le guide de première ouverture du site ne s'y prépare pas.
+const hidden = await webNow('webview cachée au premier lancement', `{ url: location.href, guide: !!document.querySelector('dialog[data-guide]')?.open, visible: document.visibilityState }`);
+if (hidden) assert.equal(new URL(hidden.url).pathname, '/fr/explore/', 'la webview cachée ne part pas d’Explorer');
+
+// Recherche : le clavier s'ouvre, la barre native s'efface, la liste se filtre.
+tap(nodes.find((n) => n.id === 'wc-search'));
+await sleep(1500);
+sh('input text matcha');
+nodes = await until('liste filtrée par la recherche', (n) => n.some((x) => / sur \d+$/.test(x.text)), 20);
+await sleep(1000);
+shot('1b-recherche-clavier');
+assert.equal(has(nodes, 'wc-native-bar'), false, 'la barre native reste affichée pendant la saisie');
+log('recherche « matcha » :', nodes.find((n) => / sur \d+$/.test(n.text)).text, '; barre native masquée pendant la saisie');
+sh('input keyevent 4'); // referme le clavier
+await sleep(1200);
+nodes = await ui();
+tap(nodes.find((n) => n.desc === 'Effacer la recherche'));
+nodes = await until('recherche effacée, barre revenue', (n) => n.some((x) => /cafés à Liège/.test(x.text)) && has(n, 'wc-native-bar'), 20);
+
+// Tampon central : la feuille du site ; au retour, elle ne reste pas ouverte dans la webview cachée.
+tap(nodes.find((n) => n.desc === 'Enregistrer un passage'));
+await until('le site pour le tampon central', (n) => webview(n) && !has(n, 'wc-native-bar'));
+await sleep(2500);
+shot('1c-tampon-central');
+await webNow('tampon central', `{ url: location.href, guide: !!document.querySelector('dialog[data-guide]')?.open, feuilles: document.querySelectorAll(':popover-open').length }`);
+await backTo('retour du tampon central', (n) => has(n, 'wc-explore') && !webview(n), 20);
+await sleep(800);
+const after = await webNow('après le retour du tampon central', `{ feuilles: document.querySelectorAll(':popover-open').length }`);
+if (after) assert.equal(after.feuilles, 0, 'la feuille du tampon est restée ouverte dans la webview cachée');
 
 // Lancements à froid répétés, liste déjà gardée sur disque : les temps que le système mesure.
 for (let i = 0; i < 3; i++) {
@@ -188,8 +225,17 @@ await sleep(600);
 shot('4-retour');
 
 // 4. Filtre, défilement, fiche, puis mort du processus en arrière-plan : tout revient.
-const chip = nodes.find((n) => n.text === 'Centre') ?? nodes.find((n) => n.text === 'Le Carré');
-if (chip) { tap(chip); await sleep(800); }
+// Quartiers : un seul à la fois. On en touche un, puis un autre : seul le second reste coché.
+const boxes = nodes.filter((n) => n.cls === 'android.widget.CheckBox');
+log('pastilles :', boxes.map((n) => n.text).join(' | '));
+const chip = boxes.find((n) => n.text === 'Centre') ?? boxes[0];
+const other = boxes.find((n) => n !== chip && n.top === chip.top);
+assert.ok(chip && other, 'pas deux pastilles de quartier à l’écran');
+tap(other); await sleep(800);
+tap(chip); await sleep(1000);
+nodes = await ui();
+assert.deepEqual(nodes.filter((n) => n.checked).map((n) => n.text), [chip.text], 'plus d’un quartier coché, ou aucun');
+shot('4b-quartiers');
 sh('input swipe 500 1500 500 900 500');
 await sleep(1500);
 nodes = await ui();
@@ -205,7 +251,8 @@ await sleep(2500);
 sh(`am kill ${APP}`);
 await sleep(1500);
 const killed = pid() === '';
-log(killed ? 'processus tué en arrière-plan par le système (am kill)' : 'le système a gardé le processus : restauration non prouvée');
+assert.ok(killed, 'am kill n’a pas tué le processus : la restauration après la mort du processus n’est pas prouvée');
+log('processus tué en arrière-plan par le système (am kill)');
 launch();
 await until('la fiche revient après la mort du processus', (n) => has(n, 'wc-fiche'));
 await sleep(2500);
@@ -274,8 +321,6 @@ shot('11-tamponner-web');
 await backTo('retour du tampon vers la fiche native', (n) => has(n, 'wc-fiche') && !webview(n), 20);
 shot('12-retour-du-tampon');
 
-const taps = perf();
-log(`toucher → fiche (logcat WCPerf), en ms : ${taps.join(', ') || 'aucune mesure'}`);
 
 // 8. Retour arrière : wc_native_explorer à faux. L'extra n'est lu que par un build débogable : d'abord prouver que le release l'ignore.
 sh(`am force-stop ${APP}`);
@@ -295,15 +340,35 @@ if (DEBUG_APK) {
   launch();
   await until('build debug, mode par défaut', (n) => has(n, 'wc-explore') && rows(n).length >= 3);
   shot('14-debug-natif');
+  // Toucher → fiche, sur ce build debug (le seul qui écrit des repères) : trois fois.
+  adb('logcat', '-c');
+  for (let i = 0; i < 3; i++) {
+    nodes = await ui();
+    tap(rows(nodes)[i] ?? rows(nodes)[0]);
+    await until('fiche (mesure)', (n) => has(n, 'wc-fiche') && n.some((x) => x.text === 'Tamponner'));
+    await backTo('retour (mesure)', (n) => !has(n, 'wc-fiche') && rows(n).length >= 3);
+  }
+  log(`toucher → fiche (logcat WCPerf, build debug), en ms : ${perf().join(', ') || 'aucune mesure'}`);
 
   // Hors ligne : la dernière liste connue, et le bandeau qui le dit.
   sh(`am force-stop ${APP}`);
   sh('svc wifi disable; svc data disable');
   await sleep(4000);
   launch();
-  nodes = await until('liste gardée, hors ligne', (n) => rows(n).length >= 3 && n.some((x) => x.text.startsWith('Hors ligne : liste du')), 40);
+  await until('liste gardée, hors ligne', (n) => rows(n).length >= 3, 40);
+  // La liste a moins de 5 minutes : rien n'est relu, donc rien n'est signalé. Tirer pour rafraîchir échoue et le dit.
+  sh('input swipe 540 700 540 1700 500');
+  nodes = await until('bandeau hors ligne après avoir tiré', (n) => n.some((x) => x.text.startsWith('Hors ligne')), 40);
   log(nodes.find((n) => n.text.startsWith('Hors ligne')).text);
+  await sleep(800);
   shot('15-hors-ligne');
+  // Onglet Carte sans réseau : la page hors ligne embarquée n'a ni barre ni grain ; l'app offre le retour.
+  tap(nodes.find((n) => n.text === 'Carte'));
+  nodes = await until('page hors ligne avec le retour natif', (n) => has(n, 'wc-web-lost'), 40);
+  await sleep(1000);
+  shot('15b-hors-ligne-carte');
+  tap(nodes.find((n) => n.id === 'wc-web-lost'));
+  await until('retour à Explorer depuis la page hors ligne', (n) => has(n, 'wc-explore') && has(n, 'wc-native-bar'), 20);
   sh('svc wifi enable; svc data enable');
   await sleep(8000);
 

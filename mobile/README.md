@@ -25,6 +25,7 @@ Elle est faite avec Capacitor 9. Rien ne se compile sur ce Mac (ni Xcode ni Andr
 Au lancement, l'app Android montre Explorer en Compose, puis la fiche d'un café, puis le retour. Tout le reste est encore le site, dans la webview.
 
 - **Une seule activité.** `MainActivity.kt` reste l'activité Capacitor (`BridgeActivity`) : webview, plugins, splash et User-Agent ne changent pas. Une couche Compose est posée par-dessus la webview. `AppRouter.kt` montre l'une ou l'autre.
+- **La webview cachée part de `/fr/explore/`**, pas de l'accueil, comme sur l'iPhone (`AppRouter.attach`, sans toucher à `capacitor.config.ts`) : le guide de première ouverture du site ne s'y prépare pas. Une préprod (`WC_APP_URL`) garde son adresse.
 - **Jamais deux barres.** La barre basse native n'existe qu'avec les écrans natifs. Quand le site est à l'écran, la couche native disparaît et c'est le grain du site qui navigue.
 - **Les données** viennent du contrat public (`docs/api-mobile.md`). La logique (ouverture, filtres, liens, formats) est dans `guide/Guide.kt`, sans Android, et se teste en JVM : `./gradlew testDebugUnitTest` (`app/src/test/`, mêmes exemples que `ios/tests/guide-test.swift`).
 - **Les liens** reçus (App Links, raccourcis, clics dans le site) passent tous par `SiteLink.parse` : `https`, l'hôte exact, ni port ni identifiants. Une fiche ou Explorer s'ouvrent en natif, le reste va au site.

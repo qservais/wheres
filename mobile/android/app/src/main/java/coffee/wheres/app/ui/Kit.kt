@@ -17,10 +17,12 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -101,9 +103,15 @@ fun WcTheme(content: @Composable () -> Unit) {
             primary = T.cobalt, onPrimary = T.crema, secondary = T.miel, onSecondary = T.cobalt, tertiary = T.tomate, onTertiary = T.crema,
             background = T.crema, onBackground = T.cobalt, surface = T.crema, onSurface = T.cobalt, surfaceVariant = T.paperHi, onSurfaceVariant = T.muted,
             error = T.tomate, onError = T.crema, outline = T.cobalt, outlineVariant = T.hairline,
+            // Aucune teinte par défaut de Material ne doit passer : l'indicateur de rafraîchissement lit surfaceContainerHigh.
+            surfaceContainerLowest = T.paperHi, surfaceContainerLow = T.paperHi, surfaceContainer = T.paperHi, surfaceContainerHigh = T.paperHi,
+            surfaceContainerHighest = T.paperHi, surfaceTint = T.cobalt, primaryContainer = T.paperHi, onPrimaryContainer = T.cobalt,
+            secondaryContainer = T.miel, onSecondaryContainer = T.cobalt, inverseSurface = T.cobalt, inverseOnSurface = T.crema, scrim = T.espresso,
         ),
-        content = content,
-    )
+    ) {
+        // Les ondulations au toucher prennent la couleur du contenu : Cobalt, pas le noir par défaut.
+        CompositionLocalProvider(LocalContentColor provides T.cobalt, content = content)
+    }
 }
 
 /** Vrai quand le texte est très agrandi : les lignes à deux colonnes s'empilent. */

@@ -39,6 +39,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -69,19 +70,23 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleResumeEffect
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
 import coffee.wheres.app.AppRouter
 import coffee.wheres.app.guide.Cafe
 import coffee.wheres.app.guide.CafeDetail
 import coffee.wheres.app.guide.CafeRoute
 import coffee.wheres.app.guide.Envies
-import coffee.wheres.app.guide.ExploreFilter
+import coffee.wheres.app.guide.ExploreStore
 import coffee.wheres.app.guide.Heure
 import coffee.wheres.app.guide.OpenStatus
 import coffee.wheres.app.guide.Perf
 import coffee.wheres.app.guide.Phone
 import coffee.wheres.app.guide.Site
 import coffee.wheres.app.guide.ZONE
+import java.time.Duration
 import java.time.Instant
 import java.util.Locale
 import kotlinx.coroutines.delay
@@ -106,10 +111,26 @@ fun CafeScreen(route: CafeRoute, router: AppRouter, bar: BarState, bottom: Dp, m
         val fresh = store.detail(route)
         if (fresh != null) { detail = fresh; failed = false } else failed = true
         checked = true
+        // Ni la liste ni le détail ne connaissent ce café : c'était une autre page du site, de même forme.
+        if (failed && detail == null && store.cafe(route) == null && store.phase == ExploreStore.Phase.READY) router.notACafe(route)
     }
-    // Un écran resté ouvert : l'état du serveur se relit dès qu'il a plus de deux minutes. Et au retour au premier plan.
-    LaunchedEffect(Unit) { while (true) { reload(); delay(60_000) } }
-    LifecycleResumeEffect(Unit) { scope.launch { reload() }; onPauseOrDispose {} }
+    // Un écran resté ouvert : l'état du serveur se relit dès qu'il a deux minutes (generatedAt + 121 s). Jamais en arrière-plan,
+    // ni quand le site recouvre la fiche.
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    LaunchedEffect(route, lifecycle) {
+        lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            while (true) {
+                if (!router.showsWeb) reload()
+                val wait = detail?.generatedAt?.let { Duration.between(Instant.now(), it.plusSeconds(121)).toMillis() } ?: 60_000L
+                delay(wait.coerceIn(5_000L, 121_000L))
+            }
+        }
+    }
+    // Retour au premier plan avec un détail périmé : pas d'« Ouvert jusqu’à 18 h » d'avant pendant la relecture (que la boucle ci-dessus relance).
+    LifecycleResumeEffect(route) {
+        if (failed || detail?.isStale(Instant.now()) != false) checked = false
+        onPauseOrDispose {}
+    }
 
     val d = detail
     val cafe = remember(store.cafes, d) { store.cafe(route)?.merged(d) ?: d?.standalone }
@@ -147,16 +168,18 @@ private fun Fiche(cafe: Cafe, d: CafeDetail?, status: OpenStatus?, router: AppRo
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val shut = cafe.status == "closed" // fermé pour de bon : ni actions ni horaires
-    val photos = remember(cafe.photo, d) { d?.photos.orEmpty().mapNotNull { Site.media(it.large ?: it.url) }.ifEmpty { listOfNotNull(Site.media(cafe.photo?.url)) } }
+    // Avant l'arrivée du détail : la vignette de la liste, déjà en mémoire, pas l'original.
+    val photos = remember(cafe.photo, d) { d?.photos.orEmpty().mapNotNull { Site.media(it.large ?: it.url) }.ifEmpty { listOfNotNull(Site.media(cafe.photo?.thumb ?: cafe.photo?.url)) } }
     val hoursSpot = remember { BringIntoViewRequester() }
-    LaunchedEffect(cafe.slug) { Perf.mark("fiche-ready ${cafe.slug}") }
+    DisposableEffect(Unit) { Perf.mark("fiche-ready"); onDispose {} }
 
     Column(Modifier.fillMaxSize().nestedScroll(bar.connection).verticalScroll(rememberScrollState())) {
         if (photos.isEmpty()) Spacer(Modifier.statusBarsPadding().height(T.tap + T.s4)) else Gallery(photos, cafe)
         Banner(cafe, d, bare = photos.isEmpty())
         Column(Modifier.padding(horizontal = T.s4).padding(top = T.s3, bottom = bottom + T.s5), verticalArrangement = Arrangement.spacedBy(20.dp)) {
             Row(
-                Modifier.fillMaxWidth().heightIn(min = T.tap).then(if (shut) Modifier else Modifier.clickable(onClickLabel = "Voir les horaires", role = Role.Button) { scope.launch { hoursSpot.bringIntoView() } }),
+Modifier.fillMaxWidth().heightIn(min = T.tap).then(if (shut) Modifier else Modifier.clickable(onClickLabel = "Voir les horaires", role = Role.Button) { scope.launch { hoursSpot.bringIntoView() } })
+                    .semantics { if (status == null) contentDescription = "Horaires" }, // pendant le chargement : la ligne a quand même un nom
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 if (status != null) OpenLine(status, Modifier.weight(1f), T.body) else Spacer(Modifier.weight(1f))
@@ -170,6 +193,8 @@ private fun Fiche(cafe: Cafe, d: CafeDetail?, status: OpenStatus?, router: AppRo
             }
             Address(cafe)
             Chips(cafe, d)
+            // « On y trouve » : les spécialités en liste simple, comme sur la fiche web. Les attributs restent en pastilles.
+            d?.found?.takeIf { it.isNotEmpty() }?.let { found -> Block("On y trouve") { Column(verticalArrangement = Arrangement.spacedBy(6.dp)) { found.forEach { Label(it) } } } }
             if (!shut) Hours(cafe, d, Modifier.bringIntoViewRequester(hoursSpot))
             d?.menu?.let { menu -> menu.sections.filter { it.items.isNotEmpty() }.takeIf { it.isNotEmpty() }?.let { Prices(menu, it, d?.priceNote) } }
             d?.description?.let { text -> Block("Le mot de la rédaction") { Label(text) } }
@@ -257,12 +282,10 @@ private fun Address(cafe: Cafe) {
 
 @Composable
 private fun Chips(cafe: Cafe, d: CafeDetail?) {
-    // Les attributs, puis ce qu'on y trouve, sans redire « Matcha » deux fois (ni casse ni accents).
-    val labels = remember(cafe.tags, d) {
-        ((d?.tags?.mapNotNull { it.label ?: it.tag?.let(Envies::label) } ?: cafe.tags.map(Envies::label)) + d?.specialties.orEmpty()).distinctBy { ExploreFilter.fold(it) }
-    }
+    // Les attributs en pastilles ; une envie que l'app ne connaît pas n'est jamais montrée en identifiant brut.
+    val labels = remember(cafe.tags, d) { d?.takeIf { it.tags != null }?.attributes ?: cafe.tags.mapNotNull(Envies::label) }
     if (labels.isNotEmpty()) FlowRow(
-        Modifier.semantics { contentDescription = "On y trouve" }, horizontalArrangement = Arrangement.spacedBy(T.s2), verticalArrangement = Arrangement.spacedBy(T.s2),
+        Modifier.semantics { contentDescription = "Attributs" }, horizontalArrangement = Arrangement.spacedBy(T.s2), verticalArrangement = Arrangement.spacedBy(T.s2),
     ) { labels.forEach { AttrChip(it) } }
 }
 
@@ -281,7 +304,7 @@ private fun Block(title: String, modifier: Modifier = Modifier, content: @Compos
 @Composable
 private fun Line(left: String, right: String, strong: Boolean = false) {
     val weight = if (strong) FontWeight.Bold else FontWeight.Normal
-    val spoken = Modifier.fillMaxWidth().clearAndSetSemantics { contentDescription = "$left : ${right.replace(" – ", " à ")}" }
+    val spoken = Modifier.fillMaxWidth().clearAndSetSemantics { contentDescription = "$left : ${right.replace("–", " à ")}" }
     if (bigText()) Column(spoken) { Label(left, weight = FontWeight.Bold); Label(right, weight = weight) }
     else Row(spoken, horizontalArrangement = Arrangement.spacedBy(T.s3)) { Label(left, weight = weight, modifier = Modifier.weight(1f)); Label(right, weight = weight, align = TextAlign.End) }
 }
