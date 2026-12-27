@@ -39,7 +39,7 @@ Arguments de lancement, lus seulement par un build Debug :
 | `-WCNow 2026-12-28T09:00:00Z` | Fige l'heure des états d'ouverture de la liste |
 | `-WCOpen <url>` | Ouvre un lien comme le ferait un lien universel |
 | `-WCScript "wait:1500;tags:matcha;opennow;query:carré;scroll:kawa-liege;open:<url>;back;tab:Passeport;stamp;explore;js:<code>"` | Enchaîne des étapes sans toucher l'écran. `scroll` prend le slug d'un café (liste) ou `horaires`, `prix`, `liens` (fiche) |
-| (suite de `-WCScript`) | `push:matcha`, `push:q=Le Carré` (liste d'une envie ou d'un quartier), `pushcafe:<slug>`, `back` (un écran), `scroll:vue:prix`, `scroll:vue:infos`, `scroll:act:fav` (signet), `scroll:demo:actifs` (cœur et signet actifs à l'affichage, sans rien écrire sur le site), `scroll:demo:echec` (le message d'échec), `scroll:act:horaires` (ligne d'ouverture), `stamp` (tampon central), `tamponner` (bouton de la fiche), `link:<url>` (lien reçu du système, app ouverte) |
+| (suite de `-WCScript`) | `push:matcha`, `push:q=Le Carré` (liste d'une envie ou d'un quartier), `pushcafe:<slug>`, `back` (un écran), `scroll:vue:prix`, `scroll:vue:infos`, `scroll:act:fav` (signet), `scroll:act:like` (cœur), `scroll:act:journal`, `scroll:demo:actifs` (cœur et signet actifs à l'affichage, sans rien écrire sur le site), `scroll:demo:echec` (le message d'échec), `scroll:act:horaires` (ligne d'ouverture), `stamp` (tampon central), `tamponner` (bouton de la fiche), `link:<url>` (lien reçu du système, app ouverte) |
 | `-WCDumpViews YES` | Écrit dans les journaux le nombre de webviews présentes dans la hiérarchie de vues, au lancement et à chaque changement d'écran |
 | `-WCOldBars YES` | Force le rendu des boutons du haut d'avant iOS 26 (ronds Crema, voile sur la photo) |
 | `-WCPerf YES` | Date la fin de chaque toucher |
@@ -63,4 +63,19 @@ xcrun simctl launch <udid> coffee.wheres.app -WCStampBase http://127.0.0.1:8765 
   -WCScript "wait:9000;tamponner;wait:3000;scroll:feuille:confirmer"
 ```
 
-Scénarios (`echo loin > mobile/ios/tests/scenario`, fichier ignoré par git) : `membre`, `invite`, `loin`, `panne` (503), `muet` (aucune réponse). Étapes du pilote propres au tampon : `tamponner` (bouton de la fiche), `stamp` (tampon central), `scroll:feuille:confirmer`, `scroll:feuille:noter`, `scroll:feuille:fermer`. `-WCStampBase` n'existe que dans un build Debug.
+Scénarios (`echo loin > mobile/ios/tests/scenario`, fichier ignoré par git) : `membre`, `invite`, `loin`, `panne` (503), `muet` (visite enregistrée, réponse jamais rendue), `retour` (les 2 h de « Rebonjour ! » tenues pour écoulées). Le faux site répond aussi à `GET /api/visits/?cafeId=`. Étapes du pilote propres au tampon : `tamponner` (bouton de la fiche), `stamp` (tampon central), `scroll:feuille:confirmer`, `scroll:feuille:noter`, `scroll:feuille:fermer`. `-WCStampBase` n'existe que dans un build Debug.
+
+Le faux site ne passe pas par le relais WebView. Pour exercer le vrai `POST /api/visits/` et le vrai relais, sans toucher la production : le site du dépôt lancé en local sur une base jetable, derrière un proxy HTTPS local (`proxy-local.mjs`), et l'app Debug pointée dessus par `-WCSiteBase`.
+
+```sh
+git worktree add --detach /tmp/site-local origin/main && cd /tmp/site-local && npm ci
+npx tsx scripts/e2e-prepare.ts            # copie neuve seulement : base locale, guide, membres de test déjà connectés (.wrangler/e2e.env)
+npx astro dev --port 4419                 # tourne en fond ; `npx astro dev stop` l'arrête
+# certificat local : une autorité jetable et un certificat « localhost » (SAN DNS:localhost, serverAuth) dans un dossier certs/
+xcrun simctl keychain <udid> add-root-cert certs/ca.crt
+node mobile/ios/tests/proxy-local.mjs 8443 4419 certs /tmp/site-local/.wrangler/e2e.env REVEAL_COOKIE
+xcrun simctl launch <udid> coffee.wheres.app -WCSiteBase https://localhost:8443 \
+  -WCScript "wait:7000;open:https://localhost:8443/fr/belgique/liege/8grams-store/;wait:4000;tamponner;wait:3000;scroll:feuille:confirmer"
+```
+
+Le proxy ajoute la session de test aux requêtes (elle n'entre ni dans l'app ni dans un journal), réécrit `Host` et `Origin`, relaie le rechargement à chaud de Vite. Le fichier `mode` à côté de lui change son comportement : `membre`, `invite` (aucune session), `coupe` (`POST /api/visits/` est traité puis la connexion est coupée : une réponse perdue). `-WCSiteBase` n'est lu que par un build Debug et n'accepte que `https` ; aucune exception ATS n'est ajoutée. Après l'essai : arrêter le serveur et le proxy, supprimer le worktree, effacer le simulateur (`xcrun simctl erase`) pour retirer le certificat.

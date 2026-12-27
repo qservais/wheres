@@ -159,7 +159,7 @@ final class AppRouter: NSObject, ObservableObject, WKScriptMessageHandler {
         detour = nil
         show(nil)
         web.webView?.evaluateJavaScript("(function(){var b=document.querySelector('[data-stamp]');if(!b)return false;b.click();return true})()") { [weak self] done, _ in
-            Task { @MainActor in if done as? Bool != true { self?.show(URL(string: "https://wheres.coffee/fr/passport/?scan=1")) } }
+            Task { @MainActor in if done as? Bool != true { self?.show(URL(string: "\(Site.base.absoluteString)/fr/passport/?scan=1")) } }
         }
         Debug.dump("stamp")
     }
@@ -192,7 +192,7 @@ final class AppRouter: NSObject, ObservableObject, WKScriptMessageHandler {
     /// `stamp` : l'invité voulait tamponner ; l'intention suit ce détour (Detour) et sa feuille se rouvre au retour.
     func signIn(for cafe: Cafe, stamp: Bool = false) {
         var login = URLComponents(url: Site.base.appendingPathComponent("fr/connexion/"), resolvingAgainstBaseURL: false)
-        login?.queryItems = [URLQueryItem(name: "next", value: cafe.url.path)]
+        login?.queryItems = [URLQueryItem(name: "next", value: cafe.url.path + "/")] // URL.path perd la barre finale ; sans elle, la page du café ne répond pas partout
         leave(for: cafe, to: login?.url, endsOnCafe: true, stamp: stamp)
     }
 
@@ -310,7 +310,7 @@ final class AppRouter: NSObject, ObservableObject, WKScriptMessageHandler {
     document.addEventListener('click', function (e) {
       if (e.defaultPrevented || e.button || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
       var a = e.target && e.target.closest && e.target.closest('a[href]');
-      if (!a || a.target || a.origin !== 'https://wheres.coffee' || a.hash) return;
+      if (!a || a.target || a.origin !== '\(Site.base.absoluteString)' || a.hash) return;
       var cafe = !a.search && /^\\/fr\\/[a-z0-9-]+\\/\(API.city)\\/(?!cafes\\/|quartier\\/)[a-z0-9-]+\\/$/.test(a.pathname);
       if (!cafe && a.pathname !== '/fr/explore/') return;
       e.preventDefault(); e.stopImmediatePropagation();

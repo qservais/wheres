@@ -20,6 +20,12 @@ final class AppViewController: CAPBridgeViewController {
     override func instanceDescriptor() -> InstanceDescriptor {
         let descriptor = super.instanceDescriptor()
         if AppRouter.isNative, descriptor.serverURL == "https://wheres.coffee/fr/" { descriptor.serverURL = "https://wheres.coffee/fr/explore/" }
+        #if DEBUG
+        if let host = Site.base.host, host != "wheres.coffee" { // -WCSiteBase : le site du dépôt lancé en local, jamais dans une app publiée
+            descriptor.serverURL = descriptor.serverURL?.replacingOccurrences(of: "https://wheres.coffee", with: Site.base.absoluteString)
+            descriptor.allowedNavigationHostnames.append(host)
+        }
+        #endif
         return descriptor
     }
 

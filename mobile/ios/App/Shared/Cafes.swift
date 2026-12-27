@@ -2,7 +2,14 @@ import CoreLocation
 import Foundation
 
 enum Site {
-    static let base = URL(string: "https://wheres.coffee")! // constante : seule adresse construite sans donnée reçue
+    /// Constante : seule adresse construite sans donnée reçue. En Debug seulement, `-WCSiteBase https://localhost:8443` vise le site du
+    /// dépôt lancé en local derrière un proxy HTTPS (mobile/ios/tests/README.md) ; une app publiée ne connaît que wheres.coffee.
+    static let base: URL = {
+        #if DEBUG
+        if let local = UserDefaults.standard.string(forKey: "WCSiteBase").flatMap(URL.init(string:)), local.scheme == "https" { return local }
+        #endif
+        return URL(string: "https://wheres.coffee")!
+    }()
     /// Les médias du contrat sont relatifs au site.
     static func media(_ path: String?) -> URL? { path.flatMap { URL(string: $0, relativeTo: base)?.absoluteURL } }
 }
@@ -34,7 +41,7 @@ struct Cafe: Decodable {
 
     /// Sans l'antenne entre parenthèses, comme splitCafeName (src/lib/names.ts) : la place manque, et l'adresse suit.
     var shortName: String { name.replacingOccurrences(of: #"\s*\([^()]+\)\s*$"#, with: "", options: .regularExpression) }
-    var url: URL { URL(string: "https://wheres.coffee/fr/\(countrySlug)/\(citySlug)/\(slug)/") ?? Site.base } // slugs du serveur : le repli ne sert pas
+    var url: URL { URL(string: "\(Site.base.absoluteString)/fr/\(countrySlug)/\(citySlug)/\(slug)/") ?? Site.base } // slugs du serveur : le repli ne sert pas
     var coordinate: CLLocationCoordinate2D { CLLocationCoordinate2D(latitude: lat, longitude: lon) }
     func meters(from here: CLLocation) -> Double { here.distance(from: CLLocation(latitude: lat, longitude: lon)) }
 
