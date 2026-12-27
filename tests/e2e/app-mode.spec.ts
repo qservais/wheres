@@ -500,6 +500,73 @@ test('Paramètres : le diagnostic montre ce que l’iPhone surveille, et l’ess
   await ctx.close();
 });
 
+// Horaires des cartes du tour, ceux que lit « Commencer » : les premières reçoivent `first` (null : fermé pour un temps), les autres ouvrent jour et nuit.
+// Sans ça, le départ dépendrait du jour où le test tourne.
+type TourHours = [number, string, string][] | null;
+const tourHours = (page: Page, first: TourHours[] = []) => page.evaluate((first) => document.querySelectorAll<HTMLElement>('.list > li').forEach((li, i) => {
+  const h = i < first.length ? first[i] : [0, 1, 2, 3, 4, 5, 6].map((d) => [d, '00:00', '00:00']);
+  if (h) li.dataset.hours = JSON.stringify({ h, x: [] }); else delete li.dataset.hours;
+}), first);
+
+test('Coffee Tour (iPhone) : des adresses fermées pour aujourd’hui, on le dit avant de partir, sans jamais bloquer', async ({ page, context, baseURL }) => {
+  const cookie = process.env.YEAR_EMPTY_COOKIE; // aucun passage : toutes les adresses restent à visiter
+  test.skip(!cookie, 'compte local absent');
+  await context.addCookies([{ name: '__Secure-better-auth.session_token', value: cookie!, domain: new URL(baseURL!).hostname, path: '/', secure: true, httpOnly: true, sameSite: 'Lax' }]);
+  const calls: string[] = [];
+  await page.exposeFunction('__tour', (name: string) => { calls.push(name); });
+  await page.addInitScript(() => {
+    const rec = (name: string) => async () => { await (window as any).__tour(name); return { on: true }; };
+    (window as any).Capacitor = { Plugins: { Tour: { start: rec('start'), update: rec('update'), end: rec('end') } } };
+  });
+  await page.clock.setFixedTime(new Date('2026-12-22T12:00:00Z')); // mardi, 13 h à Bruxelles
+  await page.goto('/fr/belgique/liege/quartier/centre-carre/');
+  const begin = page.getByRole('button', { name: 'Commencer', exact: true }), anyway = page.getByRole('button', { name: 'Commencer quand même' });
+  const msg = page.locator('[data-coffee-tour] > p'), started = page.getByRole('dialog', { name: 'C’est parti !' });
+  await expect(begin).toBeVisible();
+  expect(await page.locator('.list > li').count()).toBeGreaterThanOrEqual(4);
+  // La 1re fermée le mardi, la 2e fermée pour un temps, la 3e ouvre à 17 h, les autres ouvertes.
+  const later: TourHours = [[1, '17:00', '22:00']];
+  await tourHours(page, [[[0, '08:00', '22:00']], null, later]);
+  await begin.click();
+  await expect(msg).toHaveText('2 adresses du tour sont fermées pour aujourd’hui. Tu peux commencer et finir une autre fois.');
+  await expect(anyway).toBeVisible();
+  await expect(started).toBeHidden();
+  expect(calls).not.toContain('start');
+  for (const width of [320, 390]) {
+    await page.setViewportSize({ width, height: 844 });
+    await msg.scrollIntoViewIfNeeded();
+    const [b, m] = [(await anyway.boundingBox())!, (await msg.boundingBox())!];
+    expect(b.x + b.width, `@${width}`).toBeLessThanOrEqual(width);
+    expect(m.x + m.width, `@${width}`).toBeLessThanOrEqual(width);
+    expect(await anyway.evaluate((el) => el.scrollWidth - el.clientWidth), `@${width}`).toBeLessThanOrEqual(0);
+    expect(b.height, `@${width} : une seule ligne`).toBeLessThan(70);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), `@${width}`).toBeLessThanOrEqual(0);
+    await page.screenshot({ path: `test-results/tour-ferme-${width}.png` });
+  }
+  // Écran quitté puis retrouvé : l'avertissement ne l'a pas attendu.
+  await page.locator('a.where').click();
+  await expect(page).toHaveURL(/\/belgique\/liege\/$/);
+  await page.goBack();
+  await expect(begin).toBeVisible();
+  await expect(msg).toBeEmpty();
+  await begin.click();
+  await anyway.click();
+  await expect(started).toBeVisible();
+  expect(calls.filter((c) => c === 'start')).toHaveLength(1);
+  await started.getByRole('button', { name: 'Compris' }).click();
+  await page.getByRole('button', { name: 'Arrêter' }).click();
+  await expect(begin).toBeVisible();
+  await expect(msg).toBeEmpty();
+  // Plus aucune adresse fermée pour la journée (la 3e ouvre encore à 17 h) : départ au premier geste, comme avant.
+  await tourHours(page, [[[1, '08:00', '22:00']], [[1, '08:00', '14:00']], later]);
+  await begin.click();
+  await expect(started).toBeVisible();
+  expect(calls.filter((c) => c === 'start')).toHaveLength(2);
+  await started.getByRole('button', { name: 'Compris' }).click();
+  await page.getByRole('button', { name: 'Arrêter' }).click();
+  await expect(begin).toBeVisible();
+});
+
 test('Coffee Tour (iPhone) : commencé d’un geste, repris après rechargement, arrêté d’un geste', async ({ page, context, baseURL }) => {
   const cookie = process.env.YEAR_EMPTY_COOKIE; // aucun passage : le tour n'est pas déjà fini
   test.skip(!cookie, 'compte local absent');
@@ -518,6 +585,7 @@ test('Coffee Tour (iPhone) : commencé d’un geste, repris après rechargement,
     await page.setViewportSize({ width, height: 844 });
     expect((await begin.boundingBox())!.y, `@${width}`).toBe((await map.boundingBox())!.y);
   }
+  await tourHours(page);
   await page.getByRole('button', { name: 'Commencer' }).click();
   // Retour de test : la ligne sous le bouton passait inaperçue. Le départ s'annonce dans une carte au centre de l'écran, rangée d'un geste.
   const started = page.getByRole('dialog', { name: 'C’est parti !' });

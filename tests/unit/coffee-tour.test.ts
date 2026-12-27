@@ -6,8 +6,8 @@ const PATH = '/fr/belgique/liege/quartier/centre-carre/';
 const HOUR = 36e5;
 const flush = () => new Promise((r) => setTimeout(r));
 
-/** L'app sur la page du tour : trois cafés a, b, c. `server` = mon passeport vu du serveur ; `phone` = ce qu'a reçu l'iPhone. */
-function open({ me = 'moi', at = PATH, saved, on = true, seen = [] as string[], online = true }: { me?: string; at?: string; saved?: object; on?: boolean; seen?: string[]; online?: boolean } = {}) {
+/** L'app sur la page du tour : trois cafés a, b, c. `server` = mon passeport vu du serveur ; `phone` = ce qu'a reçu l'iPhone ; `cards` = les cartes du tour, avec leurs horaires. */
+function open({ me = 'moi', at = PATH, saved, on = true, seen = [] as string[], online = true, cards = [] as { hours?: object; seen?: boolean }[] }: { me?: string; at?: string; saved?: object; on?: boolean; seen?: string[]; online?: boolean; cards?: { hours?: object; seen?: boolean }[] } = {}) {
   const server = { seen, online, signedIn: true, gate: Promise.resolve() };
   const phone: [string, any?][] = [];
   const store = new Map<string, string>(saved ? [['wc:app:tour', JSON.stringify(saved)]] : []);
@@ -20,8 +20,8 @@ function open({ me = 'moi', at = PATH, saved, on = true, seen = [] as string[], 
   });
   let click = async () => {};
   const btn = { textContent: '', disabled: false, addEventListener: (_: string, f: () => Promise<void>) => { click = f; } }, msg = { textContent: '' }, pop = { shown: 0, isConnected: true, showModal() { if (!pop.isConnected) throw new Error('InvalidStateError'); pop.shown++; } };
-  const main = { closest: () => main };
-  const box = { hidden: true, dataset: { path: PATH, label: 'Centre / Carré', ids: 'a b c' }, closest: () => main, querySelector: (s: string) => (s === 'button' ? btn : s === 'dialog' ? pop : msg) };
+  const main = { closest: () => main, querySelectorAll: () => cards.map((c) => ({ dataset: c.hours ? { hours: JSON.stringify(c.hours) } : {}, querySelector: () => (c.seen ? {} : null) })) };
+  const box = { hidden: true, warned: false, toggleAttribute: (_: string, on: boolean) => { box.warned = on; }, dataset: { path: PATH, label: 'Centre / Carré', ids: 'a b c' }, closest: () => main, querySelector: (s: string) => (s === 'button' ? btn : s === 'dialog' ? pop : msg) };
   const label = { textContent: '' }, pill = { href: '', on: false, closest: () => main, querySelector: () => label, toggleAttribute: (_: string, on: boolean) => { pill.on = on; } };
   vi.stubGlobal('location', { pathname: at });
   const doc = Object.assign(new EventTarget(), { visibilityState: 'visible', querySelectorAll: (s: string) => (s === 'main' ? [main] : s === '[data-tour-live]' ? [pill] : [box]) });
@@ -36,7 +36,7 @@ function open({ me = 'moi', at = PATH, saved, on = true, seen = [] as string[], 
   return { server, phone, box, btn, msg, pop, pill, label, session, visit, doc, tap: () => click() };
 }
 const running = (over = {}) => ({ me: 'moi', path: PATH, ids: ['a', 'b', 'c'], at: Date.now() - HOUR, ...over });
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => { vi.unstubAllGlobals(); vi.useRealTimers(); });
 
 describe('Coffee Tour', () => {
   it('rien ne commence tout seul ; le bouton apparaît dans l’app', async () => {
@@ -75,6 +75,28 @@ describe('Coffee Tour', () => {
     expect(lost.phone.map(([n]) => n)).not.toContain('start');
     expect(lost.msg.textContent).toContain('connexion');
     expect(lost.pop.shown).toBe(0);
+  });
+  it('adresses fermées pour aujourd’hui : dit au premier geste, parti au second ; rien à dire, départ direct', async () => {
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-22T13:00:00+01:00') }); // mardi
+    const day = (d: number, opens = '08:00') => ({ hours: { h: [[d, opens, '22:00']], x: [] } });
+    const cards = [day(1), day(0), {}]; // ouverte, fermée le mardi, fermée pour un temps
+    const t = open({ cards });
+    await t.tap();
+    expect([t.msg.textContent, t.btn.textContent, t.box.warned, t.btn.disabled]).toEqual(['2 adresses du tour sont fermées pour aujourd’hui. Tu peux commencer et finir une autre fois.', 'Commencer quand même', true, false]);
+    expect([t.session(), t.pop.shown, t.phone.map(([n]) => n)]).toEqual([null, 0, ['end']]);
+    await t.tap();
+    expect(t.phone.at(-1)![0]).toBe('start');
+    expect([t.msg.textContent, t.btn.textContent, t.box.warned, t.pop.shown]).toEqual(['', 'Arrêter', false, 1]);
+    await t.tap(); // arrêté : l'avertissement se redit au prochain départ
+    await t.tap();
+    expect([t.btn.textContent, t.session()]).toEqual(['Commencer quand même', null]);
+    const left = open({ cards }); // écran quitté : rien ne l'attend au retour
+    await left.tap();
+    left.doc.dispatchEvent(new Event('astro:after-swap'));
+    expect([left.msg.textContent, left.btn.textContent, left.box.warned]).toEqual(['', 'Commencer', false]);
+    const fine = open({ cards: [day(1), day(1, '17:00'), { ...day(0), seen: true }] }); // ouvre plus tard, ou déjà dans le passeport
+    await fine.tap();
+    expect([fine.pop.shown, fine.msg.textContent, fine.btn.textContent]).toEqual([1, '', 'Arrêter']);
   });
   it('visite acceptée : la progression avance aussitôt ; dernier café : le tour finit', async () => {
     const t = open({ saved: running(), seen: ['a'] });
