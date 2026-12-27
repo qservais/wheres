@@ -5,21 +5,29 @@ import SwiftUI
 /// deux gestes, sans page web. Les règles restent au serveur (Stamp, CafeGuide.swift) ; la feuille n'affiche que ce qu'il répond.
 struct StampSheet: View {
     let cafe: Cafe
+    /// Le passage du jour lu sur le site juste avant d'ouvrir : déjà noté, la feuille ne propose que « Confirmer sur place ».
+    let before: Stamp.Day
     @EnvironmentObject private var router: AppRouter
     @Environment(\.dismiss) private var dismiss
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var flow = Stamp.Flow()
     @State private var message: String?
     @State private var ticket: Stamp.Ticket?
-    @State private var day = Date()
+    /// nil tant que le membre n'a pas touché au calendrier : le serveur prend son jour (Stamp.visitedOn).
+    @State private var day: Date?
+    @State private var opened = Heure.key(Date())
+    /// Ce qu'une relecture a appris après une réponse perdue : la visite du jour est notée.
+    @State private var noted = false
     @State private var sealed = false
+
+    private var confirmOnly: Bool { noted || before.confirmed == false }
 
     private static var locationAllowed: Bool { [.authorizedWhenInUse, .authorizedAlways].contains(CLLocationManager().authorizationStatus) }
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
-                if let ticket { done(ticket) } else { choose }
+                if let ticket { done(ticket) } else if flow.phase == .done { known } else { choose }
             }
             .padding(.horizontal, T.s4).padding(.top, 28).padding(.bottom, 16)
         }
@@ -44,6 +52,7 @@ struct StampSheet: View {
             SectionTitle(text: "Ma visite")
             Text(cafe.shortName).font(.subheadline.weight(.semibold)).foregroundStyle(Kit.muted)
         }
+        if confirmOnly { Label("Notée aujourd’hui", systemImage: "book.closed").font(.subheadline.bold()).foregroundStyle(T.cobalt) }
         if let message {
             HStack(spacing: 10) {
                 if flow.busy { ProgressView().tint(T.cobalt) }
@@ -52,8 +61,8 @@ struct StampSheet: View {
             .accessibilityElement(children: .combine)
         }
         if flow.phase == .lost {
-            // La réponse n'est pas arrivée : la fiche du site sait si la visite est là (« Tamponné », « Notée »), et propose la suite.
-            Button("Vérifier sur la fiche du site") { dismiss(); router.stampOnSite(cafe) }.buttonStyle(ActStyle(main: true))
+            // Ni réponse, ni relecture : la fiche du site, relue, sait si la visite est là (« Tamponné », « Notée ») et propose la suite.
+            Button("Vérifier sur la fiche du site") { dismiss(); router.stampOnSite(cafe, fresh: true) }.buttonStyle(ActStyle(main: true))
             Button("Fermer") { dismiss() }.buttonStyle(ActStyle())
         } else {
             options
@@ -63,19 +72,22 @@ struct StampSheet: View {
     @ViewBuilder private var options: some View {
         VStack(spacing: 12) {
             Button { confirm() } label: { Label("Confirmer sur place", systemImage: "location.fill") }.buttonStyle(ActStyle(main: true))
-            Button { note() } label: { Label("Noter ma visite", systemImage: "book.closed") }.buttonStyle(ActStyle())
+            if !confirmOnly { Button { note() } label: { Label("Noter ma visite", systemImage: "book.closed") }.buttonStyle(ActStyle()) }
         }
         .disabled(flow.busy).opacity(flow.busy ? 0.5 : 1) // l'envoi est parti : les boutons se voient inactifs
         Text(Self.locationAllowed ? "Ta position est lue une fois, au clic, puis oubliée." : "La position se permet sur la page du café : « Confirmer sur place » t’y emmène.")
             .font(.footnote).foregroundStyle(Kit.muted).fixedSize(horizontal: false, vertical: true)
-        DisclosureGroup {
-            DatePicker("Date de ta visite", selection: $day, in: (Heure.date("2000-01-01") ?? .distantPast)...Date(), displayedComponents: .date)
-                .environment(\.locale, Locale(identifier: "fr_BE")).environment(\.calendar, Cafe.calendar)
-                .font(.body).foregroundStyle(T.cobalt).padding(.top, 8)
-        } label: {
-            Label("Un autre jour ?", systemImage: "calendar").font(.body.bold()).foregroundStyle(T.cobalt).frame(minHeight: T.tap)
+        if !confirmOnly { // une visite déjà notée aujourd'hui se confirme aujourd'hui
+            DisclosureGroup {
+                // Le jour est celui de Bruxelles, comme au serveur, où que soit le téléphone.
+                DatePicker("Date de ta visite", selection: Binding { day ?? Date() } set: { day = $0 }, in: (Heure.date("2000-01-01") ?? .distantPast)...Date(), displayedComponents: .date)
+                    .environment(\.locale, Locale(identifier: "fr_BE")).environment(\.calendar, Cafe.calendar).environment(\.timeZone, Cafe.calendar.timeZone)
+                    .font(.body).foregroundStyle(T.cobalt).padding(.top, 8)
+            } label: {
+                Label("Un autre jour ?", systemImage: "calendar").font(.body.bold()).foregroundStyle(T.cobalt).frame(minHeight: T.tap)
+            }
+            .disabled(flow.busy)
         }
-        .disabled(flow.busy)
         Button("Annuler") { dismiss() }.buttonStyle(ActStyle()).disabled(flow.busy)
     }
 
@@ -104,24 +116,40 @@ struct StampSheet: View {
 
     private func send(_ mode: Stamp.Mode, _ position: (lat: Double, lon: Double, accuracy: Double)?) async {
         say("Enregistrement de ta visite…")
-        let fields = Stamp.fields(cafeId: cafe.id, next: cafe.url.path + "/", mode: mode, visitedOn: Heure.key(day), position: position)
-        let answer = await router.sendVisit(fields)
-        if let answer, answer.status == 200, let got = Stamp.Ticket(answer.body) {
+        let on = Stamp.visitedOn(chosen: day, openedOn: opened)
+        let sent = await router.sendVisit(Stamp.fields(cafeId: cafe.id, next: cafe.url.path + "/", mode: mode, visitedOn: on, position: position))
+        if case .answer(status: 200, body: let body) = sent, let got = Stamp.Ticket(body) {
             flow.finished()
             Perf.mark("stamp-ticket")
             message = nil
-            router.stamped(cafe, got)
-            if got.status == .confirmed { UINotificationFeedbackGenerator().notificationOccurred(.success) }
+            if !got.back { router.visitRecorded(confirmed: got.status == .confirmed) }
+            if got.fresh { UINotificationFeedbackGenerator().notificationOccurred(.success) } // rien de nouveau confirmé : ni vibration, ni cachet
             ticket = got
             UIAccessibility.post(notification: .announcement, argument: "\(got.title) \(got.text)")
             if reduceMotion { sealed = true } else { withAnimation(.spring(response: 0.4, dampingFraction: 1)) { sealed = true } }
             return
         }
-        // 200 illisible : traité comme une réponse perdue, la visite existe peut-être.
-        switch Stamp.Failure.from(status: answer.flatMap { $0.status == 200 ? nil : $0.status }) {
-        case .signIn: flow.failed(); dismiss(); router.signInToStamp(cafe)
+        var status: Int?, left = true
+        if case .answer(status: let s, body: _) = sent, s != 200 { status = s } // 200 illisible : comme une réponse perdue, la visite existe peut-être
+        if case .notSent = sent { left = false }
+        switch Stamp.Failure.from(sent: left, status: status) {
+        case .signIn: flow.failed(); dismiss(); router.signIn(for: cafe, stamp: true)
         case .retry(let text): flow.failed(); say(text)
-        case .lost(let text): flow.lostAnswer(); say(text) // plus d'envoi depuis cette feuille : le site dira ce qu'il sait
+        case .lost: await recover(otherDate: !on.isEmpty)
+        }
+    }
+
+    /// La requête est partie et sa réponse manque : on ne renvoie pas à l'aveugle, on relit le passage du jour (Stamp.afterLost).
+    private func recover(otherDate: Bool) async {
+        flow.lostAnswer()
+        say("La réponse n’est pas arrivée. On vérifie…")
+        let found = Stamp.afterLost(day: otherDate ? nil : await router.visitDay(cafeId: cafe.id), otherDate: otherDate)
+        flow.checked(found)
+        switch found {
+        case .site: say(Stamp.Failure.unknown)
+        case .retry: say(Stamp.Failure.nothing)
+        case .recorded(confirmed: false): noted = true; say(Stamp.Failure.noted)
+        case .recorded(confirmed: true): message = nil; UIAccessibility.post(notification: .announcement, argument: "Tamponné aujourd’hui. \(Self.knownText)")
         }
     }
 
@@ -132,8 +160,22 @@ struct StampSheet: View {
 
     // MARK: Ticket
 
+    private static let knownText = "La réponse s’était perdue, mais ta visite est bien enregistrée et confirmée."
+    /// La réponse s'est perdue, la relecture dit que la visite du jour est confirmée : on le dit, sans ticket deviné ni cachet.
+    @ViewBuilder private var known: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            SectionTitle(text: "Tamponné aujourd’hui")
+            Text(Self.knownText).font(.body).foregroundStyle(T.cobalt).fixedSize(horizontal: false, vertical: true)
+        }
+        .accessibilityElement(children: .combine)
+        VStack(spacing: 12) {
+            Button("Voir sur la fiche du site") { dismiss(); router.stampOnSite(cafe, fresh: true) }.buttonStyle(ActStyle(main: true))
+            Button("Fermer") { dismiss() }.buttonStyle(ActStyle())
+        }
+    }
+
     @ViewBuilder private func done(_ t: Stamp.Ticket) -> some View {
-        if t.status == .confirmed {
+        if t.fresh {
             Image("IntroSeal").resizable().scaledToFit().frame(height: 120).frame(maxWidth: .infinity)
                 .scaleEffect(sealed ? 1 : 0.6).opacity(sealed ? 1 : 0).accessibilityHidden(true)
         }
@@ -188,7 +230,7 @@ struct NearbySheet: View {
                 SectionTitle(text: "Où es-tu ?")
                 VStack(spacing: 0) {
                     ForEach(near, id: \.cafe.id) { item in
-                        Button { dismiss(); router.stamp(item.cafe) } label: {
+                        Button { router.stamp(item.cafe) } label: { // la feuille du tampon remplace celle-ci (AppRouter.Sheet)
                             HStack(spacing: 12) {
                                 VStack(alignment: .leading, spacing: 2) {
                                     Text(item.cafe.shortName).font(.headline)

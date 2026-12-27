@@ -64,14 +64,18 @@ final class AppRouter: NSObject, ObservableObject, WKScriptMessageHandler {
     @Published var anchor: String?
 
     private var cameFromWeb = false
-    /// La feuille du tampon et le choix des cafés proches, présentés par la racine : ils s'ouvrent aussi depuis Explorer.
-    struct StampRequest: Identifiable { let cafe: Cafe; var id: String { cafe.id } }
-    struct NearbyChoice: Identifiable { let near: [(cafe: Cafe, meters: Double)]; let id = UUID() }
-    @Published var stampSheet: StampRequest?
-    @Published var nearby: NearbyChoice?
-    private var stampedOn: [String: String] = [:]
-    /// L'invité qui voulait tamponner : au retour de la connexion, sa feuille se rouvre.
-    private var pendingStamp: Cafe?
+    /// La feuille du tampon et le choix des cafés proches, présentés par la racine : ils s'ouvrent aussi depuis Explorer. Une seule feuille
+    /// à la fois : passer du choix au tampon remplace l'une par l'autre, sans présenter pendant qu'une autre se ferme.
+    enum Sheet: Identifiable {
+        case stamp(Cafe, Stamp.Day), nearby([(cafe: Cafe, meters: Double)])
+        var id: String { if case .stamp(let cafe, _) = self { return "tampon-\(cafe.id)" } else { return "proches" } }
+    }
+    @Published var sheet: Sheet?
+    /// Une lecture de position est en cours pour le tampon central : elle se voit, et il n'y en a qu'une.
+    @Published private(set) var locating = false
+    private var opening = false
+    /// Où l'on est : une lecture (position, passage du jour) qui revient après un changement d'écran n'ouvre rien.
+    private var place: [AnyHashable] { [path, showsWeb, sheet?.id] }
     private var lastLink: (url: URL, at: Date)?
     /// Un lien a déjà décidé de l'écran : l'état mémorisé de la scène ne le remplace pas.
     private(set) var routed = false
@@ -79,8 +83,6 @@ final class AppRouter: NSObject, ObservableObject, WKScriptMessageHandler {
     private var origin: [CafeRoute: URL] = [:]
     /// La dernière fiche ouverte en natif : si la webview hors écran l'ouvre à son tour (notification traitée deux fois), on ne rejoue rien.
     private var handled: CafeRoute?
-    /// Un détour par le site depuis une fiche native (tampon, journal, connexion) : le retour du site rend la fiche.
-    private struct Detour { let cafe: Cafe; let from: URL?; let endsOnCafe: Bool }
     private var detour: Detour?
     private var target: URL?
     private var settledFrom: URL?
@@ -149,10 +151,17 @@ final class AppRouter: NSObject, ObservableObject, WKScriptMessageHandler {
             // Ailleurs, position déjà permise : les cafés à portée, calculés sur l'appareil (la position ne part nulle part). Un seul : sa feuille ;
             // plusieurs ou aucun à portée : on choisit. Sans permission, ou position trop vague : la feuille « Où es-tu ? » du site.
             guard Self.nativeStamp, Self.locationAllowed else { return stampPicker() }
+            guard !locating else { return }
+            locating = true
+            UIAccessibility.post(notification: .announcement, argument: Self.locatingText)
+            let at = place
             Task {
-                guard let here = await readPosition() else { return stampPicker() }
+                let here = await readPosition()
+                locating = false
+                guard at == place else { return } // l'écran a changé pendant la lecture : rien ne s'ouvre par-dessus
+                guard let here else { return stampPicker() }
                 let near = Stamp.nearby(store.cafes, meters: { $0.meters(from: here) }, accuracy: here.horizontalAccuracy)
-                if let only = Stamp.direct(near) { stamp(only) } else if near.isEmpty { stampPicker() } else { nearby = NearbyChoice(near: near) }
+                if let only = Stamp.direct(near) { stamp(only) } else if near.isEmpty { stampPicker() } else { sheet = .nearby(near) }
             }
         }
     }
@@ -167,6 +176,7 @@ final class AppRouter: NSObject, ObservableObject, WKScriptMessageHandler {
         Debug.dump("stamp")
     }
 
+    static let locatingText = "On cherche où tu es…"
     static var locationAllowed: Bool { [.authorizedWhenInUse, .authorizedAlways].contains(CLLocationManager().authorizationStatus) }
     /// Une position, lue une fois, précise et fraîche, si elle est déjà permise. Jamais de question, jamais de suivi.
     func readPosition() async -> CLLocation? {
@@ -178,38 +188,59 @@ final class AppRouter: NSObject, ObservableObject, WKScriptMessageHandler {
     /// Le café d'une fiche, qu'il vienne de la liste ou du détail seul (café hors liste).
     func cafe(_ route: CafeRoute) -> Cafe? { store.cafe(route)?.merged(with: store.knownDetail(route)?.cafe) ?? store.knownDetail(route)?.cafe.standalone }
 
-    /// « Tamponner » : la feuille native pour un membre, la connexion du site pour un invité (puis retour, feuille rouverte), et le chemin
-    /// du site quand l'app ne peut pas décider seule (Stamp.path). Si le site n'a pas encore dit qui regarde, on le lui demande d'abord.
+    /// « Tamponner » : le site dit d'abord où en est le passage du jour (GET /api/visits/?cafeId=). Pas de passage : la feuille native ;
+    /// déjà noté : la feuille, pour confirmer seulement ; déjà confirmé, ou état inconnu : la fiche du site (« Rebonjour ! ») ; invité : la
+    /// connexion du site, puis retour et feuille rouverte (Stamp.path). Une lecture à la fois, et rien ne s'ouvre si l'écran a changé.
     func stamp(_ cafe: Cafe) {
         Kit.impact()
+        if case .stamp = sheet { return }
+        guard !opening else { return }
+        opening = true
+        let at = place
         Task {
-            if Self.nativeStamp, signedIn == nil { _ = await memberState(cafeId: cafe.id) }
-            switch Stamp.path(native: Self.nativeStamp, signedIn: signedIn, closed: cafe.status == "closed", stampedToday: stampedOn[cafe.id] == Heure.key(Date())) {
-            case .sheet: stampSheet = StampRequest(cafe: cafe)
-            case .signIn: signInToStamp(cafe)
-            case .web: stampOnSite(cafe)
+            defer { opening = false }
+            let day = Self.nativeStamp && cafe.status != "closed" ? await visitDay(cafeId: cafe.id) : nil
+            guard at == place else { return }
+            switch Stamp.path(native: Self.nativeStamp, closed: cafe.status == "closed", day: day) {
+            case .sheet: if let day { sheet = .stamp(cafe, day) }
+            case .signIn: sheet = nil; signIn(for: cafe, stamp: true)
+            case .web: sheet = nil; stampOnSite(cafe)
             }
         }
     }
 
-    /// Le tampon sur la fiche du site (sa feuille s'y ouvre : ?tampon=1). Son retour ramène à l'écran natif.
-    func stampOnSite(_ cafe: Cafe) {
-        leave(for: cafe, to: URL(string: cafe.url.absoluteString + "?tampon=1"), endsOnCafe: false)
+    /// Le tampon sur la fiche du site (sa feuille s'y ouvre : ?tampon=1). Son retour ramène à l'écran natif. `fresh` : après une réponse
+    /// perdue, la page est relue même si la webview y est déjà, sinon elle montrerait l'état d'avant l'envoi.
+    func stampOnSite(_ cafe: Cafe, fresh: Bool = false) {
+        leave(for: cafe, to: URL(string: cafe.url.absoluteString + "?tampon=1"), endsOnCafe: false, fresh: fresh)
         Debug.dump("tamponner")
     }
-
-    func signInToStamp(_ cafe: Cafe) { pendingStamp = cafe; signIn(for: cafe) }
 
     /// Le ticket complet du site (stickers, note, photo, avis, bon), ouvert depuis le ticket natif. Son retour ramène à l'écran natif.
     func showTicket(_ cafe: Cafe, _ url: URL) { leave(for: cafe, to: url, endsOnCafe: false) }
 
-    /// Un tampon confirmé posé ici aujourd'hui : le suivant (« Rebonjour ! », 2 h après) se joue sur la fiche du site, qui connaît l'heure.
-    func stamped(_ cafe: Cafe, _ ticket: Stamp.Ticket) { if ticket.status == .confirmed { stampedOn[cafe.id] = Heure.key(Date()) } }
+    /// Le passage du jour du membre dans ce café (GET /api/visits/?cafeId=), par le relais. nil : pas de réponse lisible. Dit aussi si
+    /// quelqu'un est connecté.
+    func visitDay(cafeId: String) async -> Stamp.Day? {
+        var json: [String: Any]?
+        #if DEBUG
+        if Debug.stampBase != nil { json = await Debug.site("api/visits/?cafeId=\(cafeId)", post: nil).flatMap { $0.status == 200 ? $0.body : nil } } else { json = await call(Self.dayScript, cafeId: cafeId) }
+        #else
+        json = await call(Self.dayScript, cafeId: cafeId)
+        #endif
+        guard let day = Stamp.Day(json) else { return nil }
+        if day.signedIn != signedIn { signedIn = day.signedIn }
+        return day
+    }
+    private static let dayScript = """
+    try { const r = await fetch('/api/visits/?cafeId=' + encodeURIComponent(id), { headers: { accept: 'application/json' }, signal: AbortSignal.timeout(8000) }); return r.ok ? await r.json() : null; } catch (e) { return null; }
+    """
 
     /// POST /api/visits/, par le relais : les champs du formulaire du site, liés en arguments. Un seul envoi à la fois (Stamp.Flow).
-    func sendVisit(_ fields: [String: String]) async -> (status: Int, body: [String: Any])? {
+    /// La page du site n'est pas prête : rien ne part (`notSent`). Partie sans réponse au bout de 20 s : `lost`, la feuille ne reste jamais bloquée.
+    func sendVisit(_ fields: [String: String]) async -> Stamp.Sent {
         #if DEBUG
-        if Debug.stampBase != nil { return await Debug.site("api/visits/", post: fields) }
+        if Debug.stampBase != nil { return await Debug.site("api/visits/", post: fields).map { .answer(status: $0.status, body: $0.body) } ?? .lost }
         #endif
         let js = """
         const b = new FormData(); for (const k in fields) b.append(k, fields[k]);
@@ -217,23 +248,46 @@ final class AppRouter: NSObject, ObservableObject, WKScriptMessageHandler {
         let body = {}; try { body = await r.json(); } catch (e) {}
         return { status: r.status, body: body };
         """
-        guard let out = await call(js, arguments: ["fields": fields]), let status = out["status"] as? Int else { return nil }
-        return (status, out["body"] as? [String: Any] ?? [:])
+        guard siteReady != nil else { return .notSent }
+        guard let out = await call(js, arguments: ["fields": fields], within: 20), let status = out["status"] as? Int else { return .lost }
+        return .answer(status: status, body: out["body"] as? [String: Any] ?? [:])
+    }
+
+    /// Le site émet « wc:visit » après une visite (CafeActions.astro) : un Coffee Tour en cours avance, la mesure la compte. Le même
+    /// événement, dans le monde de la page, avec le seul champ que le site y met. Pas pour un retour (« Rebonjour ! »), comme le site.
+    func visitRecorded(confirmed: Bool) {
+        web.webView?.evaluateJavaScript("document.dispatchEvent(new CustomEvent('wc:visit', { detail: { confirmed: \(confirmed) } }))")
     }
 
     /// « Journal » : la vue authentifiée du site, jamais des données privées dans l'API publique.
     func journal(_ cafe: Cafe) { leave(for: cafe, to: URL(string: cafe.url.absoluteString + "?vue=journal#vues"), endsOnCafe: false) }
 
     /// Une action de membre touchée sans session : la connexion du site, qui revient sur la page du café ; l'app rend alors la fiche native.
-    func signIn(for cafe: Cafe) {
+    /// `stamp` : l'invité voulait tamponner ; l'intention suit ce détour (Detour) et sa feuille se rouvre au retour.
+    func signIn(for cafe: Cafe, stamp: Bool = false) {
         var login = URLComponents(url: Site.base.appendingPathComponent("fr/connexion/"), resolvingAgainstBaseURL: false)
         login?.queryItems = [URLQueryItem(name: "next", value: cafe.url.path)]
-        leave(for: cafe, to: login?.url, endsOnCafe: true)
+        leave(for: cafe, to: login?.url, endsOnCafe: true, stamp: stamp)
     }
 
-    private func leave(for cafe: Cafe, to url: URL?, endsOnCafe: Bool) {
-        detour = Detour(cafe: cafe, from: web.webView?.url, endsOnCafe: endsOnCafe)
-        show(url)
+    private func leave(for cafe: Cafe, to url: URL?, endsOnCafe: Bool, stamp: Bool = false, fresh: Bool = false) {
+        detour = Detour(cafe: cafe, from: web.webView?.url, endsOnCafe: endsOnCafe, stamp: stamp)
+        show(url, fresh: fresh)
+    }
+
+    /// Connecté pour tamponner : la page du site charge encore quand la fiche native reprend. On relit jusqu'à une réponse (10 s au plus),
+    /// puis la feuille s'ouvre si cette fiche est toujours l'écran du dessus et que le site y invite (Stamp.path).
+    private func reopenStamp(_ cafe: Cafe) {
+        Task {
+            let until = Date().addingTimeInterval(10)
+            var day: Stamp.Day?
+            while day == nil, Date() < until {
+                day = await visitDay(cafeId: cafe.id)
+                if day == nil { try? await Task.sleep(nanoseconds: 400_000_000) }
+            }
+            guard let day, sheet == nil, path.last == .cafe(cafe.route), !showsWeb else { return }
+            if case .sheet = Stamp.path(native: Self.nativeStamp, closed: cafe.status == "closed", day: day) { sheet = .stamp(cafe, day) }
+        }
     }
 
     // MARK: Relais vers le site
@@ -241,10 +295,22 @@ final class AppRouter: NSObject, ObservableObject, WKScriptMessageHandler {
     /// Relais explicite tant que l'app n'a pas sa propre session : la requête part de la webview gardée vivante, en même origine, avec la session
     /// du site. Rien ne transite par le pont que l'identifiant public du café et la réponse. nil : la webview n'est pas (encore) sur le site.
     private func call(_ js: String, cafeId: String) async -> [String: Any]? { await call(js, arguments: ["id": cafeId]) }
-    private func call(_ js: String, arguments: [String: Any]) async -> [String: Any]? {
-        // La webview n'est pas créée pour ça : une fiche restaurée au lancement attend qu'elle existe (NativeRoot la crée après la liste).
+    /// La webview, si elle est sur le site et ne charge pas. Elle n'est pas créée pour ça : une fiche restaurée au lancement attend
+    /// qu'elle existe (NativeRoot la crée après la liste).
+    private var siteReady: WKWebView? {
         guard web.isViewLoaded, let webView = web.webView, webView.url?.scheme == "https", webView.url?.host == Site.base.host, !webView.isLoading else { return nil }
-        return try? await webView.callAsyncJavaScript(js, arguments: arguments, in: nil, contentWorld: .defaultClient) as? [String: Any]
+        return webView
+    }
+    /// `within` : le délai natif. Une page qui navigue ou un processus web suspendu peuvent ne jamais répondre ; l'appelant, lui, reprend la main.
+    private func call(_ js: String, arguments: [String: Any], within seconds: Double = 10) async -> [String: Any]? {
+        guard let webView = siteReady else { return nil }
+        final class Once { var open = true }
+        let once = Once()
+        return await withCheckedContinuation { (waiting: CheckedContinuation<[String: Any]?, Never>) in
+            @MainActor func end(_ out: [String: Any]?) { if once.open { once.open = false; waiting.resume(returning: out) } }
+            Task { @MainActor in end(try? await webView.callAsyncJavaScript(js, arguments: arguments, in: nil, contentWorld: .defaultClient) as? [String: Any]) }
+            Task { @MainActor in try? await Task.sleep(nanoseconds: UInt64(seconds * 1_000_000_000)); end(nil) }
+        }
     }
 
     /// Cœurs et signet d'un café, en un aller-retour : GET /api/likes/?ids= et GET /api/favorites/?ids=. Une route qui manque ou échoue
@@ -287,12 +353,13 @@ final class AppRouter: NSObject, ObservableObject, WKScriptMessageHandler {
 
     /// `fromSystem` : un lien venu du système (lien universel, raccourci, notification). Il est livré au site une seule fois, par le pont
     /// (appUrlOpen, que Capacitor retient tant que le site n'écoute pas) : l'app montre la webview sans naviguer elle-même.
-    private func show(_ url: URL?, fromSystem: Bool = false) {
+    private func show(_ url: URL?, fromSystem: Bool = false, fresh: Bool = false) {
         // Frontière de confiance : la webview de l'app n'ouvre que le site, quelle que soit l'origine du lien (lien universel, notification, page).
         if let url, url.scheme != "https" || url.host != Site.base.host || url.path.hasPrefix("//") { return }
         web.loadViewIfNeeded()
         showsWeb = true
-        guard let url, let webView = web.webView, webView.url != url else { return }
+        guard let url, let webView = web.webView else { return }
+        if webView.url == url { if fresh { webView.reload() }; return }
         let before = webView.url
         target = url
         settledFrom = before
@@ -369,11 +436,8 @@ final class AppRouter: NSObject, ObservableObject, WKScriptMessageHandler {
                 case .stay: break
                 case .backToFiche:
                     detour = nil; signedIn = nil; showsWeb = false
-                    if let cafe = pendingStamp { // connecté pour tamponner : la feuille se rouvre, si le site confirme la session
-                        pendingStamp = nil
-                        Task { if await memberState(cafeId: cafe.id)?.signedIn == true { stampSheet = StampRequest(cafe: cafe) } }
-                    }
-                case .release: detour = nil; pendingStamp = nil
+                    if d.reopensStamp(after: .backToFiche, top: path.last, showsWeb: showsWeb) { reopenStamp(d.cafe) }
+                case .release: detour = nil
                 }
                 return
             }
@@ -411,7 +475,7 @@ struct NativeRoot: View {
             }
             .safeAreaInset(edge: .bottom, spacing: 0) {
                 VStack(spacing: 0) {
-                    if let notice = router.notice {
+                    if let notice = router.notice ?? (router.locating ? AppRouter.locatingText : nil) {
                         Text(notice).font(.subheadline.bold()).foregroundStyle(T.crema).multilineTextAlignment(.center)
                             .padding(.horizontal, 16).padding(.vertical, 12).background(Capsule().fill(T.espresso))
                             .transition(.opacity).accessibilityHidden(true) // déjà annoncé
@@ -434,8 +498,12 @@ struct NativeRoot: View {
             }
         }
         .tint(T.cobalt)
-        .sheet(item: $router.stampSheet) { StampSheet(cafe: $0.cafe).environmentObject(router) }
-        .sheet(item: $router.nearby) { NearbySheet(near: $0.near).environmentObject(router) }
+        .sheet(item: $router.sheet) { sheet in
+            switch sheet {
+            case .stamp(let cafe, let day): StampSheet(cafe: cafe, before: day).environmentObject(router)
+            case .nearby(let near): NearbySheet(near: near).environmentObject(router)
+            }
+        }
         .environmentObject(router)
         .onAppear {
             // L'écran d'avant, seulement si aucun lien n'a déjà décidé de celui-ci.
