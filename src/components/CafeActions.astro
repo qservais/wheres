@@ -708,7 +708,7 @@ const goal = ticket ? ticket.next : user && state && state.visits > 0 ? await ne
   .check input { width: 22px; height: 22px; margin: 2px 0 0; accent-color: var(--ink); }
   .paths { display: grid; gap: var(--s-3); }
   .path { display: grid; grid-template-columns: auto minmax(0, 1fr); width: 100%; align-items: center; gap: var(--s-3); padding: var(--s-3) var(--s-4); text-align: start; height: auto; min-height: 56px; }
-  .path:disabled { cursor: progress; opacity: .7; }
+  .path:disabled { cursor: progress; opacity: .7; color: var(--ink); border-color: var(--ink); } /* un seul estompage : pas celui du kit en plus */
   .path strong { min-width: 0; font-size: var(--fs-md); white-space: normal; }
   .when summary { display: inline-flex; align-items: center; gap: 6px; min-height: var(--tap); list-style: none; cursor: pointer; font: 700 var(--fs-sm)/1.2 var(--font-ui); text-decoration: underline; text-underline-offset: .2em; }
   .when summary::-webkit-details-marker { display: none; }

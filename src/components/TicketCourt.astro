@@ -41,7 +41,7 @@ const state = chosen ? 'chosen' : other ? 'pills' : last ? 'recall' : 'none';
       <span class="tkc-total"><Icon name="bean" size={18} /><b>+<span data-ticket-total>{t.total}</span></b><small> woffees</small></span>
     </p>
   )}
-  <a class="act act-main tkc-close" href={link({ range: '1', autre: null })} data-ticket-close>Ranger le ticket</a>
+  <a class="act tkc-close" href={link({ range: '1', autre: null })} data-ticket-close>Ranger le ticket</a>
   <div class="tkc-drink" role="group" aria-labelledby="tkc-q" data-drink-state={state}>
     {chosen ? (
       <>

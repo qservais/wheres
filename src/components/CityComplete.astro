@@ -70,6 +70,7 @@ const year = new Date().toLocaleDateString('fr-BE', { year: 'numeric', timeZone:
   h2 { color: var(--paper); font-size: clamp(3rem, 2rem + 6vw, 4.5rem); }
   p { margin: 0; }
   .row { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--s-3); }
+  .done :is(.act, .close):focus-visible { outline-color: var(--miel); } /* anneau Cobalt sur Cobalt : invisible */
   .close { color: var(--paper); font-weight: 600; min-height: var(--tap); display: inline-flex; align-items: center; }
   @keyframes slap {
     0% { opacity: 0; transform: translateY(-8vh) scale(1.9) rotate(9deg); }

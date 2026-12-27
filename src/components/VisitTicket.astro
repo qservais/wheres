@@ -90,7 +90,7 @@ const folds = t.lines.length > 1, Gains = folds ? 'details' : 'div', Row = folds
       {t.review && <button type="button" class="act act-sm tk-review" style={`--i:${iNext + 3}`} popovertarget="avis-feuille"><Icon name="review" size={20} />Donner mon avis<span class="tk-gain">+{t.review}</span></button>}
     </div>
   )}
-  <a class="act act-main tk-close" href={close} data-ticket-close>Ranger le ticket</a>
+  <a class="act tk-close" href={close} data-ticket-close>Ranger le ticket</a>
 </section>
 
 <style>

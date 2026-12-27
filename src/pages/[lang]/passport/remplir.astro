@@ -253,6 +253,8 @@ const self = `/${lang}/passport/remplir/${citySlug === 'liege' ? '' : `?ville=${
   .count { margin: 0; display: grid; place-items: center; padding-inline: var(--s-3); font-size: var(--fs-xs); text-align: center; line-height: 1.1; border-right: var(--rule); max-width: 7rem; }
   .count strong { display: block; font: var(--display-weight) var(--fs-sub)/1 var(--font-display); }
   .dock .act { margin: var(--s-1); padding-inline: var(--s-3); }
+  /* État d'arrivée de l'écran (0 café coché) : lisible, sans l'estompage du kit (Miel à 55 % ≈ 2,2:1). */
+  .dock .act:disabled { opacity: 1; background: var(--paper); border-color: transparent; color: var(--muted); }
 
   .result { display: flex; align-items: center; gap: var(--s-3); padding: var(--s-3) var(--s-4); background: var(--ink); color: var(--paper); }
   .result[hidden] { display: none; }

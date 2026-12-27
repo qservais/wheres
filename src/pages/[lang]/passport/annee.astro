@@ -237,6 +237,9 @@ const shareText = `Mon année ${y.year} en cafés : ${figures.slice(0, 3).map((r
 
   .foot { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--s-3); }
   .next { gap: var(--s-1); }
+  /* Sur l'aplat Miel, la pilule Miel garde un contour ; sur l'aplat Cobalt, l'anneau de focus passe en Miel. */
+  .foot .act-main { border-color: var(--ink); }
+  [data-flat='cobalt'] .act:focus-visible { outline-color: var(--miel); }
 
   /* Récapitulatif : une carte portrait, faite pour la capture d'écran. */
   .last { padding-top: calc(env(safe-area-inset-top) + var(--tap) + var(--s-4)); }
