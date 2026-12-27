@@ -146,6 +146,25 @@ test.describe('connecté', () => {
     await expect.poll(() => page.locator('[data-geo-note]').evaluateAll((notes) => notes.length > 0 && notes.every((n) => (n as HTMLElement).hidden))).toBe(true);
   });
 
+  test('lecture de la position : cachée d’origine, relue à l’ouverture de la feuille et au retour au premier plan', async ({ page, context, browserName }) => {
+    const html = await (await page.request.get(FICHE)).text(); // pas d'éclair si la réponse tarde
+    expect(html).toContain('data-geo-note hidden');
+    expect(html).not.toMatch(/data-geo-note(?! hidden)/);
+    test.skip(browserName === 'webkit', 'les permissions de Playwright n’existent pas dans WebKit');
+    await page.goto(FICHE);
+    const go = page.locator('.trio .visit-btn.go');
+    test.skip(!(await go.isVisible()), 'visite du jour déjà consignée');
+    await go.click();
+    const note = page.locator('.sheet:popover-open [data-geo-note]');
+    await expect(note).toBeVisible(); // pas encore permise : dite une fois
+    await context.grantPermissions(['geolocation']); // accordée dans les réglages, puis retour sur la fiche
+    await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+    await expect(note).toBeHidden();
+    await context.clearPermissions(); // retirée ensuite
+    await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+    await expect(note).toBeVisible();
+  });
+
   test('feuille de visite : deux parcours + « Ajouter une visite passée » ; refus de position → rien envoyé', async ({ page }) => {
     await page.goto(FICHE);
     const go = page.locator('.trio .visit-btn.go');

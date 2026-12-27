@@ -42,8 +42,8 @@ const summary = (f: (typeof favs)[number]): CafeSummary => byId.get(f.cafeId) ??
     {favs.length === 0 ? (
       <div class="empty">
         <Mascot name="favorite" class="empty-mascot" />
-        <p><strong>Ta liste est vide.</strong> Touche «&nbsp;À visiter&nbsp;» sur la fiche d’un café pour le garder ici. Pratique quand un pote te souffle une adresse.</p>
-        <a class="btn btn-cta" href={`/${lang}/belgique/liege/`}><Icon name="explore" size={20} />Parcourir Liège</a>
+        <p><strong>Aucune adresse enregistrée</strong></p>
+        <a class="btn btn-cta" href={`/${lang}/explore/`}><Icon name="explore" size={20} />Explorer les cafés</a>
       </div>
     ) : (
       <ul class="list" role="list" data-fav-list>
