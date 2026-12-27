@@ -367,7 +367,7 @@ test('Android : data-app="android"', async ({ browser, baseURL, storageState }) 
   // Cible Material de 48 dp : tout ce qui se cale sur --tap suit, sans rien faire déborder.
   await page.goto('/fr/explore/');
   expect(await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--tap'))).toBe('48px');
-  expect((await page.locator('main button.chip').first().boundingBox())!.height).toBeGreaterThanOrEqual(48);
+  for (const sel of ['main [data-pick-open]', 'main button.chip']) expect((await page.locator(sel).first().boundingBox())!.height, sel).toBeGreaterThanOrEqual(48);
   expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
   await ctx.close();
 });

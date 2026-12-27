@@ -23,6 +23,7 @@ html[data-app] :is(.site-header, .dock, a, img, button, .btn, summary) { -webkit
    :where() sur les commandes : un composant qui a son propre appui (barre, rangée d'action) garde la main. */
 html[data-app] :where(button, .btn, .act):where(:active, [data-going]):where(:not(:disabled)) { scale: .96; transition: scale .15s var(--ease-out); }
 html[data-app] :is(.card:has(.hit:is(:active, [data-going])), .action-row:is(:active, [data-going])) { background-color: var(--cream-deep); }
+html[data-app] .act[data-going] { scale: .98; } /* même resserrement que pendant l'appui (.act:active du kit) */
 html[data-app] main a:not(.btn, .act, .hit, .action-row):is(:active, [data-going]) { opacity: .7; }
 
 /* ── Clavier ── Pendant la saisie, la barre s'efface (comme une barre d'onglets native). Sur Android la fenêtre se réduit avec le

@@ -8,14 +8,14 @@ import { TAG_ICONS, attrLabel } from '../lib/explore-filters';
 /** `compact` : picto seul (cartes du catalogue), libellé lu par VoiceOver et au survol. Un tag sans picto garde son texte. */
 /** `pressed` : filtre à bascule. Le reste des attributs (type, name, value, data-*) passe sur le bouton, et son contenu remplace le libellé. */
 interface Props { tag: string; href?: string; compact?: boolean; pressed?: boolean; [key: string]: unknown }
-const { tag, href, compact = false, pressed, class: cls, ...rest } = Astro.props;
+const { tag, href, compact = false, pressed, class: cls, type = 'button', ...rest } = Astro.props; // sans type, un bouton dans un formulaire l'enverrait
 const toggle = pressed !== undefined;
 const icon = TAG_ICONS[tag];
 const label = attrLabel(tag);
 const bare = compact && !!icon;
 const Tag = href ? 'a' : toggle ? 'button' : 'span';
 ---
-<Tag class:list={['attr-chip', { bare }, cls]} href={href} title={bare ? label : undefined} aria-pressed={toggle ? (pressed ? 'true' : 'false') : undefined} {...(toggle ? rest : {})}>{bare && icon && <Icon name={icon} size={20} />}{bare ? <span class="visually-hidden">{label}</span> : <slot>{label}</slot>}</Tag>
+<Tag {...(toggle ? rest : {})} type={toggle ? type : undefined} class:list={['attr-chip', { bare }, cls]} href={href} title={bare ? label : undefined} aria-pressed={toggle ? (pressed ? 'true' : 'false') : undefined}>{bare && icon && <Icon name={icon} size={20} />}{bare ? <span class="visually-hidden">{label}</span> : <slot>{label}</slot>}</Tag>
 
 <style>
   /* Kit d'interface : pastille arrondie, contour fin, papier clair. Version picto seul (cartes) : inchangée, sans cadre. */
@@ -26,7 +26,7 @@ const Tag = href ? 'a' : toggle ? 'button' : 'span';
   }
   .bare { position: relative; min-height: 0; padding: 4px; border-color: color-mix(in oklab, var(--ink) 45%, transparent); border-radius: 0; background: transparent; font: 600 var(--fs-xs, .8125rem)/1.3 var(--font-ui); }
   :is(a, button).attr-chip { min-height: var(--tap); cursor: pointer; }
-  :is(a, button).attr-chip:hover { border-color: var(--ink); }
+  @media (hover: hover) and (pointer: fine) { :is(a, button).attr-chip:hover { border-color: var(--ink); } } /* au doigt, le survol resterait collé après un toucher */
   .attr-chip[aria-pressed='true'] { border-color: var(--ink); background: var(--ink); color: var(--paper-hi); }
   .attr-chip:disabled { color: var(--muted); cursor: not-allowed; }
   :is(a, button).attr-chip:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }

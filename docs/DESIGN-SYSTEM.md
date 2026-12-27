@@ -39,7 +39,7 @@ Les commandes ont un air de famille : mêmes hauteurs, mêmes rayons, mêmes fil
 | Besoin | Composant | Usage |
 |---|---|---|
 | Action | classes `.act` (contour Cobalt) et `.act act-main` (aplat Miel), dans `tokens.css` | Une seule action principale par écran. Pilule de 54 px, jamais sous 52 |
-| Action d'une ligne de liste, outil au-dessus d'une liste | `.act act-sm` | Pilule compacte de 44 px (Filtres, Accepter, Refuser). Jamais pour l'action de l'écran |
+| Action d'une ligne de liste, outil au-dessus d'une liste | `.act act-sm` | Pilule compacte de 44 px (Filtres, Accepter, Refuser). Jamais pour l'action de l'écran, sauf dans une rangée d'outils à deux boutons qui ne tiendraient pas en 54 px (Explorer : « Voir sur la carte » et « Autour de moi ») |
 | Suppression | `.act act-danger` | Aplat Tomate foncé, après un avertissement écrit |
 | Icône seule sur une photo | `.act-round` | Rond de 44 px. Nom accessible obligatoire, `aria-pressed` si c'est un état |
 | Vues d'un même écran | `Seg.astro` | Des liens (`?vue=`), lisibles sans JS. Segment actif en pilule Cobalt. `scroll` quand la liste grandit (une vue par ville) |
