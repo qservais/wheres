@@ -415,12 +415,35 @@ struct Grain: Equatable {
     mutating func open() { started = false; collapsed = false }
 }
 
-/// Rattrapage d'une navigation demandée à la webview : on ne recharge l'adresse que si la webview n'a pas bougé du tout depuis la demande
-/// et ne charge rien. Une adresse qui redirige (connexion, lien magique à usage unique) a bougé : la rejouer présenterait son jeton deux fois.
-/// Jamais sous `/api/`, quoi qu'il arrive.
+/// Comment une adresse arrive à la webview, et quand on la rejoue.
 enum WebRetry {
-    static func shouldReload(target: URL, before: URL?, now: URL?, loading: Bool) -> Bool {
-        !loading && now == before && now != target && !target.path.hasPrefix("/api/")
+    enum Delivery: Equatable { case bridge, load }
+
+    /// Par le pont (appUrlOpen : le routeur du site change d'écran sans recharger, et Capacitor retient l'adresse tant que le site n'écoute
+    /// pas) ou par un chargement complet. Un lien du système passe par le pont tant que la webview est en premier chargement ou sur le site ;
+    /// si elle est ailleurs (page hors ligne), le pont ne livrerait rien maintenant et rejouerait l'adresse plus tard : on la charge.
+    /// Une navigation de l'app ne passe par le pont que si le site est chargé et au repos.
+    static func delivery(fromSystem: Bool, current: URL?, loading: Bool, loadedOnce: Bool, site: String?) -> Delivery {
+        let onSite = current?.host == site
+        if fromSystem { return !loadedOnce || onSite ? .bridge : .load }
+        return onSite && !loading ? .bridge : .load
+    }
+
+    /// Rattrapage à 2,5 s : on ne recharge l'adresse que si la webview n'a pas bougé du tout depuis la demande et ne charge rien. Une adresse
+    /// qui redirige (connexion, lien magique à usage unique) a bougé : la rejouer présenterait son jeton deux fois. Jamais sous `/api/`, et
+    /// jamais pour un lien du système : le pont l'a reçu, rien ne prouve qu'il ne l'a pas livré (site lent).
+    static func shouldReload(target: URL, before: URL?, now: URL?, loading: Bool, fromSystem: Bool) -> Bool {
+        !fromSystem && !loading && now == before && now != target && !target.path.hasPrefix("/api/")
+    }
+
+    /// Connexion ouverte depuis une fiche (signet d'un invité) : ce que veut dire chaque adresse où passe la webview.
+    enum SignIn: Equatable { case stay, backToFiche, release }
+    static func signIn(path: String, cafePath: String, isBack: Bool) -> SignIn {
+        let trim = { (p: String) in p.hasSuffix("/") ? String(p.dropLast()) : p }
+        let here = trim(path)
+        if here == trim(cafePath) || isBack { return .backToFiche } // connecté, le site revient au café ; ou retour explicite à la page d'avant
+        if here == "/fr/connexion" || path.hasPrefix("/api/auth/") { return .stay }
+        return .release // l'invité renonce et navigue dans le site : on ne le ramène pas d'un coup à la fiche
     }
 }
 
@@ -444,7 +467,9 @@ struct MemberState: Equatable {
         }
     }
 
-    /// Toucher le signet : un invité connu va à la connexion ; sinon une seule bascule, dont la réponse fixe l'affichage.
-    enum BookmarkTap { case signIn, toggle }
-    static func bookmarkTap(signedIn: Bool?) -> BookmarkTap { signedIn == false ? .signIn : .toggle }
+    /// Toucher le cœur ou le signet. Les routes du site sont des bascules : sans connaître l'état, on retirerait ce qu'on voulait ajouter.
+    /// État inconnu : on le relit d'abord (`read`), et s'il reste inconnu on ne fait rien et on le dit.
+    enum Tap: Equatable { case signIn, toggle, read }
+    static func bookmarkTap(signedIn: Bool?, favorite: Bool?) -> Tap { signedIn == false ? .signIn : signedIn == true && favorite != nil ? .toggle : .read }
+    static func heartTap(liked: Bool?) -> Tap { liked == nil ? .read : .toggle }
 }

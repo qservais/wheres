@@ -284,8 +284,13 @@ struct FilteredListView: View {
             let now = Clock.now(tick.date), shown = list.filter.apply(to: store.cafes, now: now)
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 0) {
-                    Text(shown.count == 1 ? "1 café" : "\(shown.count) cafés").font(.footnote.weight(.semibold)).foregroundStyle(Kit.muted)
-                        .padding(.horizontal, T.s4).padding(.vertical, 8).accessibilityAddTraits(.isHeader)
+                    if shown.isEmpty {
+                        Text(store.cafes.isEmpty ? "La liste n’est pas encore chargée." : "Aucun café ici pour le moment.").font(.body).foregroundStyle(T.cobalt)
+                            .frame(maxWidth: .infinity).padding(.horizontal, 24).padding(.top, 56)
+                    } else {
+                        Text(shown.count == 1 ? "1 café" : "\(shown.count) cafés").font(.footnote.weight(.semibold)).foregroundStyle(Kit.muted)
+                            .padding(.horizontal, T.s4).padding(.vertical, 8).accessibilityAddTraits(.isHeader)
+                    }
                     ForEach(shown, id: \.id) { cafe in
                         NavigationLink(value: Screen.cafe(cafe.route)) {
                             CafeRow(cafe: cafe, status: cafe.status(at: now), distance: store.distance(to: cafe))

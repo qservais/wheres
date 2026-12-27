@@ -79,7 +79,13 @@ extension Kit {
     /// Avant iOS 26, les boutons d'une barre transparente sont des icônes nues : l'app leur donne le rond Crema du site. Depuis iOS 26, le
     /// système dessine lui-même leur fond. `-WCOldBars YES` (debug) force l'ancien rendu pour le voir sur un simulateur récent.
     static let plainBars: Bool = {
-        if #available(iOS 26.0, *) { return UserDefaults.standard.bool(forKey: "WCOldBars") }
+        if #available(iOS 26.0, *) {
+            #if DEBUG
+            return UserDefaults.standard.bool(forKey: "WCOldBars")
+            #else
+            return false
+            #endif
+        }
         return true
     }()
 }
@@ -109,6 +115,7 @@ struct Seg<ID: Hashable>: View {
                 }
                 .buttonStyle(.plain)
                 .accessibilityAddTraits(item.id == on ? .isSelected : [])
+                .accessibilityShowsLargeContentViewer { Text(item.label) } // taille plafonnée : l'appui long l'agrandit
             }
         }
         .background(Capsule().fill(Kit.paperLo))

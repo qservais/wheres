@@ -30,6 +30,14 @@ final class AppRouter: NSObject, ObservableObject, WKScriptMessageHandler {
     /// Une saisie est en cours (clavier levé) : rien ne se replie, et la barre s'efface comme sur le site.
     @Published var typing = false
     private var grain = Grain()
+    /// Un message bref au-dessus de la barre basse (une action qui n'a pas abouti), dit aussi à VoiceOver.
+    @Published private(set) var notice: String?
+
+    func say(_ text: String) {
+        notice = text
+        UIAccessibility.post(notification: .announcement, argument: text)
+        Task { try? await Task.sleep(nanoseconds: 3_000_000_000); if notice == text { notice = nil } }
+    }
 
     func scrolled(to y: Double, end: Double) {
         grain.scrolled(to: y, end: end, held: typing)
@@ -49,6 +57,7 @@ final class AppRouter: NSObject, ObservableObject, WKScriptMessageHandler {
     @Published var anchor: String?
 
     private var cameFromWeb = false
+    private var lastLink: (url: URL, at: Date)?
     /// Un lien a déjà décidé de l'écran : l'état mémorisé de la scène ne le remplace pas.
     private(set) var routed = false
     /// L'adresse d'où vient chaque fiche ouverte par un lien, pour la rendre au site si ce n'était pas un café.
@@ -68,6 +77,9 @@ final class AppRouter: NSObject, ObservableObject, WKScriptMessageHandler {
     nonisolated static func open(_ url: URL) {
         guard isNative else { return SceneDelegateProxy.shared.handle(openURL: url) }
         Task { @MainActor in
+            // Un lien universel arrive parfois par deux portes (.onOpenURL et .onContinueUserActivity) : la même adresse dans la seconde est ignorée.
+            if let last = shared.lastLink, last.url == url, Date().timeIntervalSince(last.at) < 1 { return }
+            shared.lastLink = (url, Date())
             shared.routed = true
             if case .cafe = SiteLink(url) { await shared.store.settled() } // seule une fiche attend de savoir si son café est dans le guide
             shared.route(url, fromWeb: false, fromSystem: true)
@@ -158,16 +170,16 @@ final class AppRouter: NSObject, ObservableObject, WKScriptMessageHandler {
     /// Relais explicite tant que l'app n'a pas sa propre session : la requête part de la webview gardée vivante, en même origine, avec la session
     /// du site. Rien ne transite par le pont que l'identifiant public du café et la réponse. nil : la webview n'est pas (encore) sur le site.
     private func call(_ js: String, cafeId: String) async -> [String: Any]? {
-        web.loadViewIfNeeded()
-        guard let webView = web.webView, webView.url?.scheme == "https", webView.url?.host == Site.base.host, !webView.isLoading else { return nil }
-        return try? await webView.callAsyncJavaScript(js, arguments: ["id": cafeId], in: nil, contentWorld: .page) as? [String: Any]
+        // La webview n'est pas créée pour ça : une fiche restaurée au lancement attend qu'elle existe (NativeRoot la crée après la liste).
+        guard web.isViewLoaded, let webView = web.webView, webView.url?.scheme == "https", webView.url?.host == Site.base.host, !webView.isLoading else { return nil }
+        return try? await webView.callAsyncJavaScript(js, arguments: ["id": cafeId], in: nil, contentWorld: .defaultClient) as? [String: Any]
     }
 
     /// Cœurs et signet d'un café, en un aller-retour : GET /api/likes/?ids= et GET /api/favorites/?ids=. Une route qui manque ou échoue
     /// laisse sa part inconnue. La réponse dit aussi si quelqu'un est connecté : c'est elle qui ouvre l'onglet « Journal ».
     func memberState(cafeId: String) async -> MemberState? {
         let js = """
-        const get = async (path) => { try { const r = await fetch(path + '?ids=' + encodeURIComponent(id), { headers: { accept: 'application/json' } }); return r.ok ? await r.json() : null; } catch (e) { return null; } };
+        const get = async (path) => { try { const r = await fetch(path + '?ids=' + encodeURIComponent(id), { headers: { accept: 'application/json' }, signal: AbortSignal.timeout(8000) }); return r.ok ? await r.json() : null; } catch (e) { return null; } };
         const [likes, favorites] = await Promise.all([get('/api/likes/'), get('/api/favorites/')]);
         return { likes: likes, favorites: favorites };
         """
@@ -181,7 +193,7 @@ final class AppRouter: NSObject, ObservableObject, WKScriptMessageHandler {
     func toggle(_ api: SiteAPI, cafeId: String) async -> (status: Int, body: [String: Any])? {
         let js = """
         const b = new FormData(); b.append('cafeId', id);
-        const r = await fetch('\(api.rawValue)', { method: 'POST', body: b, headers: { accept: 'application/json' } });
+        const r = await fetch('\(api.rawValue)', { method: 'POST', body: b, headers: { accept: 'application/json' }, signal: AbortSignal.timeout(8000) });
         let body = {}; try { body = await r.json(); } catch (e) {}
         return { status: r.status, body: body };
         """
@@ -206,14 +218,17 @@ final class AppRouter: NSObject, ObservableObject, WKScriptMessageHandler {
         target = url
         settledFrom = before
         settling = true
-        // Le site est chargé : son routeur change d'écran sans recharger (appUrlOpen, src/scripts/native.ts). Sinon, chargement complet.
-        if fromSystem || (before?.host == Site.base.host && !webView.isLoading) { SceneDelegateProxy.shared.handle(openURL: url) } else { webView.load(URLRequest(url: url)) }
+        // Par le pont (le routeur du site change d'écran sans recharger) ou par un chargement complet : WebRetry.delivery.
+        if WebRetry.delivery(fromSystem: fromSystem, current: before, loading: webView.isLoading, loadedOnce: loadedOnce, site: Site.base.host) == .bridge {
+            SceneDelegateProxy.shared.handle(openURL: url)
+        } else {
+            webView.load(URLRequest(url: url))
+        }
         Task { [weak self] in
             try? await Task.sleep(nanoseconds: 2_500_000_000)
             guard let self, self.settling, self.target == url else { return }
-            // Le routeur n'a pas répondu : on charge l'adresse, sauf si la webview a bougé (redirection) ou si c'est une route /api/ (WebRetry).
-            // Un lien du système n'est jamais rejoué : le pont l'a reçu, et rien ne prouve ici qu'il ne l'a pas livré (site lent).
-            if !fromSystem, WebRetry.shouldReload(target: url, before: before, now: webView.url, loading: webView.isLoading) { webView.load(URLRequest(url: url)) }
+            // Le routeur n'a pas répondu : on charge l'adresse, dans les seuls cas que WebRetry.shouldReload admet.
+            if WebRetry.shouldReload(target: url, before: before, now: webView.url, loading: webView.isLoading, fromSystem: fromSystem) { webView.load(URLRequest(url: url)) }
             self.settling = false
         }
     }
@@ -269,8 +284,13 @@ final class AppRouter: NSObject, ObservableObject, WKScriptMessageHandler {
             if settling { return }
             let back = url == d.from || url.path == "/fr/\(d.cafe.countrySlug)/\(d.cafe.citySlug)/" || url.path == "/fr/explore/"
             if d.endsOnCafe {
-                // Connexion demandée depuis la fiche : le site revient sur la page du café une fois connecté. C'est l'arrivée ; la fiche native reprend.
-                if url.path == d.cafe.url.path || back { detour = nil; showsWeb = false }
+                // Connexion demandée depuis la fiche (WebRetry.signIn) : arrivé sur la page du café, la fiche native reprend, et l'état du
+                // membre redevient inconnu pour être relu. L'invité qui renonce et navigue ailleurs reste dans le site.
+                switch WebRetry.signIn(path: url.path, cafePath: d.cafe.url.path, isBack: back) {
+                case .stay: break
+                case .backToFiche: detour = nil; signedIn = nil; showsWeb = false
+                case .release: detour = nil
+                }
                 return
             }
             // Tampon ou journal ouverts depuis la fiche : tant qu'on reste sur la page du café, rien. Le retour du site (page d'avant, page de la
@@ -300,12 +320,21 @@ struct NativeRoot: View {
                 ExploreView(store: router.store, filter: $router.filter, rows: rows)
                     .navigationDestination(for: Screen.self) { screen in
                         switch screen {
-                        case .cafe(let route): CafeView(route: route, store: router.store)
+                        case .cafe(let route): CafeView(route: route, store: router.store).id(route) // un autre café : un autre écran, sans l'état du précédent
                         case .list(let list): FilteredListView(list: list, store: router.store)
                         }
                     }
             }
-            .safeAreaInset(edge: .bottom, spacing: 0) { if !router.typing { NativeTabBar(router: router) } }
+            .safeAreaInset(edge: .bottom, spacing: 0) {
+                VStack(spacing: 0) {
+                    if let notice = router.notice {
+                        Text(notice).font(.subheadline.bold()).foregroundStyle(T.crema).multilineTextAlignment(.center)
+                            .padding(.horizontal, 16).padding(.vertical, 12).background(Capsule().fill(T.espresso))
+                            .transition(.opacity).accessibilityHidden(true) // déjà annoncé
+                    }
+                    if !router.typing { NativeTabBar(router: router) }
+                }
+            }
             .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { _ in router.typing = true }
             .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in router.typing = false }
             .accessibilityHidden(router.showsWeb)

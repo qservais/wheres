@@ -99,7 +99,9 @@ import Foundation
         let old = MemberState(cafeId: "a", likes: ["counts": ["a": 2], "liked": [] as [String]], favorites: nil)
         precondition(old.likes == 2 && old.signedIn == nil && old.favorite == nil, "route des signets absente (404) : état inconnu")
         precondition(MemberState(cafeId: "a", likes: nil, favorites: ["signedIn": true, "favorites": [] as [String]]).favorite == false)
-        precondition(MemberState.bookmarkTap(signedIn: false) == .signIn && MemberState.bookmarkTap(signedIn: true) == .toggle && MemberState.bookmarkTap(signedIn: nil) == .toggle)
+        precondition(MemberState.bookmarkTap(signedIn: false, favorite: nil) == .signIn && MemberState.bookmarkTap(signedIn: true, favorite: true) == .toggle)
+        precondition(MemberState.bookmarkTap(signedIn: nil, favorite: nil) == .read && MemberState.bookmarkTap(signedIn: true, favorite: nil) == .read, "état inconnu : on relit avant de basculer")
+        precondition(MemberState.heartTap(liked: nil) == .read && MemberState.heartTap(liked: false) == .toggle)
         precondition(FicheTab.available(menu: nil, signedIn: old.signedIn == true) == [.infos], "sans réponse : pas d'onglet Journal")
 
         // Tampon central : le café de la fiche à l'écran, sinon le sélecteur général.
@@ -124,13 +126,24 @@ import Foundation
         let kept = try JSONDecoder().decode([Screen].self, from: JSONEncoder().encode([Screen.cafe(here), .list(ListFilter(quartier: "Le Carré"))]))
         precondition(kept == [.cafe(here), .list(ListFilter(quartier: "Le Carré"))], "la pile se retrouve après un arrêt en arrière-plan")
 
-        // Rattrapage d'une navigation web : seulement si rien n'a bougé, jamais sous /api/.
-        let u = { (s: String) in URL(string: "https://wheres.coffee" + s)! }
-        precondition(WebRetry.shouldReload(target: u("/fr/carte/"), before: u("/fr/explore/"), now: u("/fr/explore/"), loading: false), "le routeur du site n'a pas répondu")
-        precondition(!WebRetry.shouldReload(target: u("/fr/favorites/"), before: u("/fr/explore/"), now: u("/fr/connexion/?next=%2Ffr%2Ffavorites%2F"), loading: false), "une adresse qui redirige a bougé : on ne la rejoue pas")
-        precondition(!WebRetry.shouldReload(target: u("/api/auth/magic-link/verify?token=x"), before: u("/fr/explore/"), now: u("/fr/explore/"), loading: false), "jamais sous /api/ : un jeton ne se présente qu'une fois")
-        precondition(!WebRetry.shouldReload(target: u("/fr/carte/"), before: u("/fr/explore/"), now: u("/fr/explore/"), loading: true), "chargement en cours")
-        precondition(!WebRetry.shouldReload(target: u("/fr/carte/"), before: u("/fr/explore/"), now: u("/fr/carte/"), loading: false) && WebRetry.shouldReload(target: u("/fr/carte/"), before: nil, now: nil, loading: false))
+        // Navigation web : pont ou chargement, rattrapage, fin d'un détour par la connexion.
+        let u = { (s: String) in URL(string: "https://wheres.coffee" + s)! }, site = "wheres.coffee", offline = URL(string: "capacitor://localhost/offline.html")
+        precondition(WebRetry.delivery(fromSystem: true, current: nil, loading: true, loadedOnce: false, site: site) == .bridge, "premier chargement : le pont retient le lien")
+        precondition(WebRetry.delivery(fromSystem: true, current: u("/fr/explore/"), loading: false, loadedOnce: true, site: site) == .bridge)
+        precondition(WebRetry.delivery(fromSystem: true, current: offline, loading: false, loadedOnce: true, site: site) == .load, "page hors ligne : le pont ne livrerait rien, on charge")
+        precondition(WebRetry.delivery(fromSystem: false, current: u("/fr/explore/"), loading: false, loadedOnce: true, site: site) == .bridge)
+        precondition(WebRetry.delivery(fromSystem: false, current: u("/fr/explore/"), loading: true, loadedOnce: false, site: site) == .load && WebRetry.delivery(fromSystem: false, current: offline, loading: false, loadedOnce: true, site: site) == .load)
+        precondition(WebRetry.shouldReload(target: u("/fr/carte/"), before: u("/fr/explore/"), now: u("/fr/explore/"), loading: false, fromSystem: false), "le routeur du site n'a pas répondu")
+        precondition(!WebRetry.shouldReload(target: u("/fr/carte/"), before: u("/fr/explore/"), now: u("/fr/explore/"), loading: false, fromSystem: true), "un lien du système n'est jamais rejoué")
+        precondition(!WebRetry.shouldReload(target: u("/fr/favorites/"), before: u("/fr/explore/"), now: u("/fr/connexion/?next=%2Ffr%2Ffavorites%2F"), loading: false, fromSystem: false), "une adresse qui redirige a bougé : on ne la rejoue pas")
+        precondition(!WebRetry.shouldReload(target: u("/api/auth/magic-link/verify?token=x"), before: u("/fr/explore/"), now: u("/fr/explore/"), loading: false, fromSystem: false), "jamais sous /api/ : un jeton ne se présente qu'une fois")
+        precondition(!WebRetry.shouldReload(target: u("/fr/carte/"), before: u("/fr/explore/"), now: u("/fr/explore/"), loading: true, fromSystem: false), "chargement en cours")
+        precondition(!WebRetry.shouldReload(target: u("/fr/carte/"), before: u("/fr/explore/"), now: u("/fr/carte/"), loading: false, fromSystem: false) && WebRetry.shouldReload(target: u("/fr/carte/"), before: nil, now: nil, loading: false, fromSystem: false))
+        let cafePath = "/fr/belgique/liege/a/"
+        precondition(WebRetry.signIn(path: "/fr/connexion", cafePath: cafePath, isBack: false) == .stay && WebRetry.signIn(path: "/api/auth/callback/google", cafePath: cafePath, isBack: false) == .stay)
+        precondition(WebRetry.signIn(path: "/fr/belgique/liege/a", cafePath: cafePath, isBack: false) == .backToFiche, "connecté : le site revient au café, la fiche native reprend")
+        precondition(WebRetry.signIn(path: "/fr/explore", cafePath: cafePath, isBack: true) == .backToFiche, "retour explicite à la page d'avant")
+        precondition(WebRetry.signIn(path: "/fr/passport", cafePath: cafePath, isBack: false) == .release && WebRetry.signIn(path: "/fr/conditions", cafePath: cafePath, isBack: false) == .release, "l'invité renonce et navigue : pas de retour forcé")
 
         // Liens du site.
         let link = { (s: String) in SiteLink(URL(string: s)!) }
