@@ -10,9 +10,11 @@ import { firstAmongFriends } from './friends';
 import { nextGoal, plural } from './passport';
 import { loadQuest } from './quests';
 import { myReview } from './reviews';
+import { myRedemptions } from './shop';
 import { loadStreak } from './streak';
 import { WOFFEE_RULES } from './woffees';
 import { stickerName } from '../lib/sticker-collection';
+import { bonState } from '../lib/offers';
 import { REBONJOUR } from '../lib/rebonjour';
 
 /** confirmed : présence confirmée ; declared : ajoutée au carnet ; far : position lue mais trop loin ou trop imprécise ;
@@ -32,7 +34,7 @@ const ordinal = (n: number) => (n === 1 ? '1er' : `${n}e`);
 export async function visitTicket(db: Db, userId: string, cafeId: string, from: Date, to: Date, lang: string, visitId?: string,
   known?: { ev: BadgeEvaluation; streak: Awaited<ReturnType<typeof loadStreak>>; quest: Awaited<ReturnType<typeof loadQuest>> }) {
   const at = await db.select({ cityId: cafes.cityId }).from(cafes).where(eq(cafes.id, cafeId)).get();
-  const [rows, ev, here, city, streak, quest, review, visit, firstOfFriends, question] = await Promise.all([
+  const [rows, ev, here, city, streak, quest, review, visit, firstOfFriends, question, bons] = await Promise.all([
     db.select({ amount: woffeeLedger.amount, reason: woffeeLedger.reason, ref: woffeeLedger.ref }).from(woffeeLedger)
       .where(and(eq(woffeeLedger.userId, userId), gte(woffeeLedger.createdAt, from), lte(woffeeLedger.createdAt, to)))
       .orderBy(woffeeLedger.createdAt),
@@ -47,7 +49,9 @@ export async function visitTicket(db: Db, userId: string, cafeId: string, from: 
     firstAmongFriends(db, userId, cafeId, from, to),
     // Module à part : une panne ici ne retient jamais un ticket.
     visitId ? questionFor(db, userId, visitId).catch(() => null) : null,
+    myRedemptions(db, userId),
   ]);
+  const bon = bons.filter((b) => b.cafeId === cafeId && b.counter && bonState(b) === 'active').at(-1); // le plus ancien : il finit le premier
   const R = WOFFEE_RULES;
   const label = (r: (typeof rows)[number]) =>
     r.reason === 'badge' ? `Sticker ${ev.info[r.ref] ? stickerName(ev.info[r.ref]) : 'obtenu'}`
@@ -81,6 +85,8 @@ export async function visitTicket(db: Db, userId: string, cafeId: string, from: 
     visitsHere: n,
     visit: visit ?? null,
     question,
+    /** Bon à code comptoir encore à utiliser dans ce café : le ticket d'un tampon demande s'il vient de servir (personne d'autre ne peut le dire). */
+    bon: bon ? { id: bon.id, title: bon.title } : null,
   };
 }
 export type Ticket = Awaited<ReturnType<typeof visitTicket>>;

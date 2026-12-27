@@ -269,6 +269,18 @@ a[href^='mailto:'] { hyphens: manual; } /* un trait d'union ajouté dans une adr
 [popover].sheet::backdrop { background: rgb(27 23 20 / 0); transition: background-color .3s ease, overlay .3s allow-discrete, display .3s allow-discrete; }
 [popover].sheet:popover-open::backdrop { background: rgb(27 23 20 / 0.42); }
 @starting-style { [popover].sheet:popover-open::backdrop { background: rgb(27 23 20 / 0); } }
+/* Feuilles de confirmation (boutique, OfferCard, Bon) : ici, car sheet-exit.ts en recopie une dans <body>. */
+.shop-sheet {
+  position: fixed; inset: auto 0 0 0; margin: 0 auto; width: min(100%, 34rem); max-height: 92dvh; overflow: auto;
+  border: var(--rule); border-bottom: 0; padding: var(--s-4) var(--gutter) calc(var(--s-5) + env(safe-area-inset-bottom));
+  background: var(--paper); color: var(--ink);
+}
+.shop-sheet form { display: grid; gap: var(--s-3); justify-items: center; text-align: center; }
+.shop-sheet img { width: 200px; height: auto; }
+.shop-sheet h2 { margin: 0; }
+.shop-sheet p { margin: 0; max-width: 28rem; }
+.shop-sheet .row { display: grid; grid-template-columns: auto 1fr; gap: var(--s-3); width: 100%; }
+.shop-sheet .btn[aria-busy='true'] { opacity: .7; }
 /* Sortie dans WebKit (src/scripts/sheet-exit.ts) : une copie de la feuille redescend, le fond s'éclaircit avec elle. */
 .sheet.leaving { position: fixed; margin: 0; z-index: 100; animation: sheet-out .2s cubic-bezier(0.2, 0, 0, 1) both; }
 @keyframes sheet-out { from { box-shadow: 0 0 0 100vmax rgb(27 23 20 / 0.42); } to { translate: 0 100%; box-shadow: 0 0 0 100vmax rgb(27 23 20 / 0); } }

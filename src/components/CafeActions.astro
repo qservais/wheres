@@ -545,6 +545,16 @@ const visitCount = passages(state?.visits || 1);
 
   // Ticket : « Une note, une photo ? » complète le passage sur place (sans JS : aller-retour par le serveur). Le ticket arrive après coup, d'où l'écoute ici.
   actions?.addEventListener('submit', async (e) => {
+    // « Tu as utilisé ton bon ? » : la réponse remplace la question, sur place. Sans JS, le serveur rend le ticket sans elle.
+    const bon = (e.target as HTMLElement).closest<HTMLFormElement>('form[data-bon-used]');
+    if (bon) {
+      e.preventDefault();
+      const res = await fetch(bon.action, { method: 'POST', body: new FormData(bon), headers: { accept: 'application/json' } }).catch(() => null);
+      const said = bon.querySelector<HTMLElement>('[data-said]')!;
+      if (res?.ok) for (const n of [...bon.children]) if (n !== said) n.remove();
+      said.textContent = res?.ok ? bon.dataset.done! : ((await res?.json().catch(() => null)) as { error?: string } | null)?.error ?? bon.dataset.failed!;
+      return;
+    }
     const form = (e.target as HTMLElement).closest<HTMLFormElement>('form[data-visit-note]');
     if (!form) return;
     e.preventDefault();

@@ -10,6 +10,8 @@ import VisitQuestion from './VisitQuestion.astro';
 import type { Ticket, TicketStatus } from '../domain/ticket';
 import { BADGE_RULES } from '../domain/badges';
 import { WOFFEE_RULES } from '../domain/woffees';
+import { t as tr } from '../lib/i18n';
+import { offerText } from '../lib/offers';
 import { RULE_ART } from '../lib/stickers';
 
 /** saved : retour sans JS de l'envoi de la note, le volet revient ouvert avec sa confirmation. */
@@ -70,6 +72,15 @@ const folds = t.lines.length > 1, Gains = folds ? 'details' : 'div', Row = folds
       </details>
     </div>
   )}
+  {status === 'confirmed' && t.bon && (
+    <form class="tk-bon" method="post" action="/api/shop/used/" data-bon-used data-done={tr('fr', 'bon.used_done')} data-failed={tr('fr', 'bon.used_failed')} style={`--i:${iDrink}`}>
+      <input type="hidden" name="bon" value={t.bon.id} />
+      <input type="hidden" name="next" value={`${close}?visite=${status}&ticket=${t.from}-${t.to}-${t.visit?.id ?? ''}#ticket`} />
+      <p><b>{tr('fr', 'bon.used_ask', { title: offerText(t.bon.title) })}</b> {tr('fr', 'bon.used_confirm')}</p>
+      <button type="submit" class="btn btn-ghost">{tr('fr', 'bon.used_yes')}</button>
+      <p class="tk-saved" role="status" data-said></p>
+    </form>
+  )}
   {t.question && <VisitQuestion q={t.question} next={`${close}?visite=${status}&ticket=${t.from}-${t.to}-${t.visit?.id}#ticket`} />}
   {(t.next || t.quest || t.review) && (
     <div class="tk-next">
@@ -106,7 +117,7 @@ const folds = t.lines.length > 1, Gains = folds ? 'details' : 'div', Row = folds
   .tk-head.back img { grid-area: 2 / 2; rotate: 4deg; }
   .tk-head a { display: inline-block; padding-block: 12px; margin-block: -12px; color: var(--ink); font-weight: 700; }
   .tk-head p, .tk-next p { margin: 0; font-size: var(--fs-sm); line-height: 1.35; }
-  .tk-gains, .tk-notes, .tk-drink, .tk-next > * { animation: unveil-up .32s calc(450ms + var(--i) * 90ms) var(--ease-out) both; }
+  .tk-gains, .tk-notes, .tk-drink, .tk-bon, .tk-next > * { animation: unveil-up .32s calc(450ms + var(--i) * 90ms) var(--ease-out) both; }
   .tk-row { display: flex; align-items: center; justify-content: space-between; gap: var(--s-3); min-height: var(--tap); list-style: none; }
   summary.tk-row { cursor: pointer; }
   summary.tk-row::-webkit-details-marker { display: none; }
@@ -137,6 +148,10 @@ const folds = t.lines.length > 1, Gains = folds ? 'details' : 'div', Row = folds
   .tk-more textarea { font: inherit; font-weight: 400; font-size: 1rem; color: var(--ink); min-height: var(--tap); padding: var(--s-2) var(--s-3); background: var(--paper); border: var(--rule); border-radius: 0; }
   .tk-more input[type='file'] { font-size: var(--fs-sm); min-height: var(--tap); max-width: 100%; }
   .tk-more .btn { min-height: 48px; }
+  .tk-bon { display: grid; gap: var(--s-2); margin: 0; padding-top: var(--s-3); border-top: 1px solid color-mix(in oklab, var(--ink) 23%, transparent); }
+  .tk-bon p { margin: 0; font-size: var(--fs-sm); line-height: 1.35; }
+  .tk-bon .btn { min-height: 48px; }
+  .tk-bon [data-said]:not(:empty) { font-weight: 700; animation: unveil-up .32s var(--ease-out) both; }
   .tk-saved { margin: 0; font-size: var(--fs-sm); font-weight: 600; }
   .tk-saved:empty { display: none; }
   .tk-next { display: grid; gap: var(--s-2); padding-top: var(--s-3); border-top: 1px solid color-mix(in oklab, var(--ink) 23%, transparent); }

@@ -8,13 +8,15 @@ import { evaluateBadges } from '../../src/domain/badges';
 import { addVisit } from '../../src/domain/collection';
 import { leaderboard, publicProfile, updateProfile } from '../../src/domain/leaderboard';
 import { appliquer, createOffer } from '../../scripts/ops/ops';
-import { activeOffers, buySticker, myRedemptions, myStickers, redeem, shopStickers, ShopError, STICKER_PRICES, validateCode } from '../../src/domain/shop';
+import { visitTicket } from '../../src/domain/ticket';
+import { activeOffers, buySticker, markBonUsed, myRedemptions, myStickers, redeem, shopStickers, ShopError, STICKER_PRICES, validateCode } from '../../src/domain/shop';
 import { balance, credit } from '../../src/domain/woffees';
 import { ulid } from '../../src/lib/id';
 import { bonDates } from '../../src/lib/offers';
 import { PARTNER_STICKERS, STICKERS } from '../../src/lib/stickers';
 import { POST as postRedeem } from '../../src/pages/api/shop/redeem';
 import { POST as postSticker } from '../../src/pages/api/shop/sticker';
+import { POST as postUsed } from '../../src/pages/api/shop/used';
 import { apiCtx, LIEGE, NOW, seedUser, seedWorld } from '../helpers/fixtures';
 
 let db: Db;
@@ -329,6 +331,88 @@ describe('deux modes de code, choisis par le café', () => {
     await fails(validateCode(db, 'u2', 'cafe5'), 422);
     await fails(validateCode(db, 'u1', 'cafe5'), 404); // un autre membre n'apprend rien
     expect((await myRedemptions(db, 'u1'))[0]).toMatchObject({ counter: true, usedAt: null });
+  });
+
+  describe('code comptoir : le membre déclare son bon utilisé', () => {
+    const J = 864e5;
+    const comptoir = async (extra: Record<string, string> = {}) => {
+      const o = await createOffer(db, { cafe: 'k2', titre: 'Un cookie', prix: '10', stock: '5', statut: 'active', ...extra });
+      return (await db.update(s.offers).set({ counterCode: 'CAFE5' }).where(eq(s.offers.id, o.id)).returning())[0];
+    };
+    const bon = async (id: string) => (await db.select().from(s.redemptions).where(eq(s.redemptions.id, id)))[0];
+    beforeEach(async () => { await db.delete(s.offers); await give('u1', 50); });
+
+    it('marqué à l’instant donné, il quitte les bons à utiliser ; renvoyé, il garde sa première date', async () => {
+      const { id } = await redeem(db, 'u1', (await comptoir()).id, NOW), at = new Date(+NOW + J);
+      expect(await markBonUsed(db, 'u1', id, at)).toEqual({ id, usedAt: at });
+      expect((await myRedemptions(db, 'u1'))[0]).toMatchObject({ id, counter: true, usedAt: at });
+      expect(await markBonUsed(db, 'u1', id, new Date(+at + J))).toEqual({ id, usedAt: at });
+      await Promise.all([1, 2].map((n) => markBonUsed(db, 'u1', id, new Date(+at + n * J))));
+      expect((await bon(id)).usedAt).toEqual(at);
+      expect(await balance(db, 'u1')).toBe(40); // ni remboursement ni second débit
+    });
+
+    it('bon d’un autre membre ou inconnu : 404, rien n’est écrit', async () => {
+      const { id } = await redeem(db, 'u1', (await comptoir()).id, NOW);
+      await fails(markBonUsed(db, 'u2', id, NOW), 404);
+      await fails(markBonUsed(db, 'u1', 'inconnu', NOW), 404);
+      expect((await bon(id)).usedAt).toBeNull();
+    });
+
+    it('bon à code unique : 403, le gérant seul le valide', async () => {
+      const o = await offer('k1');
+      await db.insert(s.businessManagers).values({ cafeId: 'k1', userId: 'u2', grantedAt: NOW });
+      const { id, code } = await redeem(db, 'u1', o.id, NOW);
+      await fails(markBonUsed(db, 'u1', id, NOW), 403);
+      expect((await bon(id)).usedAt).toBeNull();
+      await validateCode(db, 'u2', code, NOW);
+      await fails(markBonUsed(db, 'u1', id, NOW), 403); // même déjà validé
+    });
+
+    it('bon expiré : 409 dès l’instant de l’échéance, accepté juste avant', async () => {
+      const o = await comptoir(), { expiresAt } = bonDates(o, NOW), { id } = await redeem(db, 'u1', o.id, NOW);
+      await fails(markBonUsed(db, 'u1', id, expiresAt!), 409);
+      expect((await bon(id)).usedAt).toBeNull();
+      await markBonUsed(db, 'u1', id, new Date(+expiresAt! - 1));
+    });
+
+    it('offre limitée : déclaré utilisé le jour même, il ne se reprend pas avant la date promise, ni jamais si c’est une seule fois', async () => {
+      const o = await comptoir(), { againAt } = bonDates(o, NOW), { id } = await redeem(db, 'u1', o.id, NOW);
+      await markBonUsed(db, 'u1', id, NOW);
+      expect((await bon(id)).againAt).toEqual(againAt);
+      await expect(redeem(db, 'u1', o.id, new Date(+againAt! - 1))).rejects.toMatchObject({ status: 409, message: expect.stringContaining('Disponible à nouveau le') });
+      expect(await balance(db, 'u1')).toBe(40);
+      await redeem(db, 'u1', o.id, againAt!);
+
+      await db.delete(s.redemptions);
+      const once = await comptoir({ delai: 'vie' });
+      await markBonUsed(db, 'u1', (await redeem(db, 'u1', once.id, NOW)).id, NOW);
+      await fails(redeem(db, 'u1', once.id, new Date(+NOW + 4000 * J)), 409);
+    });
+
+    it('ticket de tampon : le bon à utiliser dans ce café, rien pour un autre café, un code unique ou un bon déjà déclaré', async () => {
+      const { id } = await redeem(db, 'u1', (await comptoir()).id);
+      await redeem(db, 'u1', (await offer('k1')).id);
+      const ticket = async (cafe: string) => (await visitTicket(db, 'u1', cafe, NOW, NOW, 'fr')).bon;
+      expect(await ticket('k2')).toEqual({ id, title: 'Un cookie' });
+      expect(await ticket('k1')).toBeNull();
+      expect(await ticket('k3')).toBeNull();
+      await markBonUsed(db, 'u1', id);
+      expect(await ticket('k2')).toBeNull();
+    });
+
+    it('API : JSON, puis redirection vers `next` (ancre gardée), le refus en `?erreur=`', async () => {
+      const { id } = await redeem(db, 'u1', (await comptoir()).id);
+      const post = (user: string, json = false) => postUsed(apiCtx(new Request('https://wheres.coffee/api/shop/used/', { method: 'POST',
+        body: new URLSearchParams({ bon: id, next: `/fr/passport/portefeuille/#bon-${id}` }), headers: json ? { accept: 'application/json' } : {} }), { id: user }));
+      const refus = await post('u2');
+      expect([refus.status, refus.headers.get('location')]).toEqual([303, `/fr/passport/portefeuille/?erreur=Bon+introuvable.#bon-${id}`]);
+      expect((await post('u2', true)).status).toBe(404);
+      expect((await bon(id)).usedAt).toBeNull();
+      const ok = await post('u1');
+      expect([ok.status, ok.headers.get('location')]).toEqual([303, `/fr/passport/portefeuille/#bon-${id}`]);
+      expect(await (await post('u1', true)).json()).toMatchObject({ id, usedAt: (await bon(id)).usedAt!.toISOString() });
+    });
   });
 
   it('dernier exemplaire, deux membres en même temps : un seul bon, un seul débit', async () => {

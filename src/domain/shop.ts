@@ -107,7 +107,7 @@ const bonTerms = {
 
 /**
  * Bons du membre, du plus récent au plus ancien, avec leur code. Deux modes, choisis par le café : code unique validé ici par le gérant,
- * ou code comptoir (`counter`) qu'il encode à sa propre caisse : le même pour tous, il ne prouve aucun usage et `usedAt` reste vide.
+ * ou code comptoir (`counter`) qu'il encode à sa propre caisse : le même pour tous, il ne prouve aucun usage et `usedAt` reste vide tant que le membre ne le déclare pas (`markBonUsed`).
  */
 export function myRedemptions(db: Db, userId: string) {
   return db.select({ id: redemptions.id, code: sql<string>`COALESCE(${offers.counterCode}, ${redemptions.code})`, counter: sql<boolean>`${offers.counterCode} IS NOT NULL`.mapWith(Boolean), createdAt: redemptions.createdAt, usedAt: redemptions.usedAt, againAt: redemptions.againAt, offerId: offers.id, ...bonTerms, cost: offers.cost,
@@ -137,6 +137,21 @@ export async function validateCode(db: Db, managerUserId: string, rawCode: strin
   if (!used.length) throw new ShopError(409, 'Code déjà utilisé.');
   await logAudit(db, managerUserId, 'redemption.validate', 'redemption', r.id, { cafeId: r.cafeId });
   return { id: r.id, title: r.title, cafeId: r.cafeId, usedAt: now };
+}
+
+/**
+ * Le membre déclare lui-même son bon utilisé. Code comptoir seulement : le café ne le constate jamais ici, alors qu'un code unique reste validé par le gérant.
+ * Renvoyé deux fois, le bon garde sa première date. Ne touche pas à `again_at` : la reprise d'une offre limitée ne vient pas plus tôt.
+ */
+export async function markBonUsed(db: Db, userId: string, bonId: string, now = new Date()) {
+  const r = await db.select({ id: redemptions.id, usedAt: redemptions.usedAt, endsAt: bonTerms.endsAt, counter: offers.counterCode })
+    .from(redemptions).innerJoin(offers, eq(offers.id, redemptions.offerId))
+    .where(and(eq(redemptions.id, bonId), eq(redemptions.userId, userId))).get();
+  if (!r) throw new ShopError(404, 'Bon introuvable.'); // celui d'un autre membre : rien n'est dit de plus
+  if (r.counter === null) throw new ShopError(403, 'C’est le café qui valide ce bon, avec son code.');
+  if (bonState(r, now) === 'expired') throw new ShopError(409, 'Bon expiré.');
+  await db.update(redemptions).set({ usedAt: now }).where(and(eq(redemptions.id, r.id), isNull(redemptions.usedAt)));
+  return { id: r.id, usedAt: r.usedAt ?? now };
 }
 
 // ── Stickers de la boutique ──────────────────────────────────────────────────

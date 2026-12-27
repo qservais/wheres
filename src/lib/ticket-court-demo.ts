@@ -47,5 +47,6 @@ export function ticketFictif(cas: Cas, statut: TicketStatus): Ticket {
     visitsHere: deja + 1,
     visit: { id: 'fictif', drink: null, note: null },
     question: null,
+    bon: null,
   };
 }
