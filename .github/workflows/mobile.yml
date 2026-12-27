@@ -65,6 +65,10 @@ jobs:
       - run: npm ci
       - run: npx cap sync android
 
+      # Logique des écrans natifs (ouverture, filtres, liens, décodage) : tests JVM, sans émulateur.
+      - name: Tests JVM
+        working-directory: mobile/android
+        run: ./gradlew testDebugUnitTest
       - name: APK debug
         working-directory: mobile/android
         run: ./gradlew assembleDebug
