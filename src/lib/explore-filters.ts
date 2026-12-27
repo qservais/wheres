@@ -64,6 +64,15 @@ export function envieUrl(url: URL, available: Set<string>): string | null {
   return `${url.pathname}?${sp}`;
 }
 
+/**
+ * Tri d'Explorer lu dans `?tri=`. Un membre qui a déjà des visites voit d'abord les cafés où il va le plus (`moi`, sans rien dans l'URL) ;
+ * pour lui, l'ordre alphabétique se demande alors par `tri=nom`. `url` : la valeur à remettre dans l'URL pour garder ce tri.
+ */
+export function sortOf(t: string | null, hasVisits: boolean): { tri: '' | 'likes' | 'visites' | 'moi'; url: string } {
+  if (t === 'likes' || t === 'visites') return { tri: t, url: t };
+  return hasVisits && t !== 'nom' ? { tri: 'moi', url: '' } : { tri: '', url: hasVisits ? 'nom' : '' };
+}
+
 /** Filtres proposés par les suggestions du champ (lib/search-suggest) : libellé, noms reconnus, nombre de cafés. */
 export const suggestEnvies = (cafes: { tags: string[] }[]) => FILTER_TAGS
   .map((f) => ({ n: attrLabel(f.tag), k: envieNames(f.tag), c: cafes.filter((x) => x.tags.includes(f.tag)).length }))

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { attrLabel, envieOf, envieUrl, readFilters, suggestEnvies, toggledUrl } from '../../src/lib/explore-filters';
+import { attrLabel, envieOf, envieUrl, readFilters, sortOf, suggestEnvies, toggledUrl } from '../../src/lib/explore-filters';
 
 const u = (s: string) => new URL(s, 'https://wheres.coffee');
 
@@ -91,5 +91,21 @@ describe('travailler : Wi-Fi annoncé et lieu où travailler restent deux choses
   it('un membre qui confirme qu’on peut y travailler ne fait pas annoncer le Wi-Fi', () => {
     expect(ATTRIBUTES[QUESTIONS.laptop]).toEqual({ column: 'specialties', value: WORK_PLACE });
     expect(ATTRIBUTES.teletravail).toEqual({ column: 'tags', value: 'teletravail' }); // les contributions et annulations d'avant restent lisibles
+  });
+});
+
+describe('tri d’Explorer', () => {
+  it('invité ou membre sans visite : ordre alphabétique, rien dans l’URL', () => {
+    expect(sortOf(null, false)).toEqual({ tri: '', url: '' });
+    expect(sortOf('nom', false)).toEqual({ tri: '', url: '' });
+    expect(sortOf('moi', false)).toEqual({ tri: '', url: '' });
+  });
+  it('membre avec des visites : ses cafés les plus fréquentés par défaut, « nom » pour l’alphabet', () => {
+    expect(sortOf(null, true)).toEqual({ tri: 'moi', url: '' });
+    expect(sortOf('n’importe quoi', true)).toEqual({ tri: 'moi', url: '' });
+    expect(sortOf('nom', true)).toEqual({ tri: '', url: 'nom' });
+  });
+  it('les tris demandés passent tels quels', () => {
+    for (const has of [true, false]) for (const t of ['likes', 'visites'] as const) expect(sortOf(t, has)).toEqual({ tri: t, url: t });
   });
 });
