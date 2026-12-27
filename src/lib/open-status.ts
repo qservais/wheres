@@ -86,6 +86,11 @@ export function statusParts(s: OpenStatus): [lead: string, rest: string] {
   return [lead, rest.join(' · ')];
 }
 export const TEMP_CLOSED: OpenStatus = { state: 'closed', text: 'Temporairement fermé' };
+/** Ligne de disponibilité d'un café fermé pour un temps ou pour de bon : figée, sans calcul. Les mêmes mots sur la fiche web et dans le contrat de l'app. */
+export const FIXED_OPEN = {
+  temp_closed: { state: 'closed', lead: 'Temporairement fermé', rest: 'Vérifie qu’il a rouvert avant de te déplacer.' },
+  closed: { state: 'closed', lead: 'Définitivement fermé', rest: 'Cette fiche reste en ligne pour mémoire.' },
+} as const;
 
 /** Plusieurs adresses sur une ligne : combien sont ouvertes, sinon la première qui rouvre. */
 export function groupStatus(list: OpenStatus[]): OpenStatus {
