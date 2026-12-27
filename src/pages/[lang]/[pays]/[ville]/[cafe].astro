@@ -28,7 +28,7 @@ import { getDb } from '../../../../db/client';
 import { OG_SIZE, frTypo, getCafe, getCity, listPublishedCafes, ogKey, packTimes, photoUrl, served, tagLabel } from '../../../../domain/cafes';
 import { cityProgress } from '../../../../domain/collection';
 import { todayInBrussels } from '../../../../domain/secret-stickers';
-import { lastVisitLine } from '../../../../lib/cafe-status';
+import { lastVisitLine, visitStatus } from '../../../../lib/cafe-status';
 import { partnerStickerOf } from '../../../../lib/stickers';
 import { groupsOf } from '../../../../domain/cafe-groups';
 import { visitedCafeIds } from '../../../../domain/cafes';
@@ -116,7 +116,7 @@ const hoursHref = vue === 'infos' ? '#horaires' : `${path}#horaires`;
 const last = lastVisitLine(mine, todayInBrussels())?.replace(/^Dernier passage( daté)?/, 'Dernier') ?? null;
 const passDay = (v: (typeof mine)[number]) => v.retro === 'unknown' ? 'Sans date'
   : new Date(`${v.on}T12:00:00Z`).toLocaleDateString('fr-BE', { day: v.retro === 'month' ? undefined : 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
-const passStatus = (v: (typeof mine)[number]) => (v.c === 'confirmed' ? 'confirmed' : v.retro ? 'souvenir' : 'declared');
+const passStatus = (v: (typeof mine)[number]) => visitStatus({ confirmation: v.c, retro: v.retro });
 ---
 <Base
   lang={lang}

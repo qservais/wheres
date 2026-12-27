@@ -1,7 +1,7 @@
 import { env } from 'cloudflare:workers';
 import { applyD1Migrations } from 'cloudflare:test';
 import type { APIContext } from 'astro';
-import { beforeAll, describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { getDb } from '../../src/db/client';
 import * as schema from '../../src/db/schema';
 import { GET } from '../../src/pages/api/cafes/[city]/[cafe].json';
@@ -36,6 +36,13 @@ describe('GET /api/cafes/{ville}/{cafe}.json', () => {
     expect(res.headers.get('cache-control')).toBe('public, s-maxage=300');
     expect(res.headers.get('content-type')).toContain('application/json');
     expect(body).toMatchObject({ v: 1, cafe: { slug: 'cafe-a', status: 'published', open: { state: 'unsure' }, url: 'https://wheres.coffee/fr/belgique/liege/cafe-a/' } });
+  });
+  it('nombre de requêtes en base', async () => {
+    const spy = vi.spyOn(env.DB, 'prepare');
+    await call('liege', 'cafe-a');
+    const n = spy.mock.calls.length;
+    spy.mockRestore();
+    expect(n).toBe(16); // dont 7 pour les habitués, les avis et les alentours
   });
   it('café fermé pour de bon : la fiche répond encore, comme sur le web', async () => {
     expect((await call('liege', 'cafe-f')).body.cafe).toMatchObject({ status: 'closed', open: { state: 'closed_for_good' } });

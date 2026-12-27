@@ -7,8 +7,7 @@ import Mascot from '../../components/Mascot.astro';
 import { requireUser } from '../../auth/guards';
 import { getDb } from '../../db/client';
 import { listPublishedCafes, openings, type CafeSummary } from '../../domain/cafes';
-import { listFavorites, listVisits } from '../../domain/collection';
-import { cafeStatuses, isVisited } from '../../lib/cafe-status';
+import { loadToVisit } from '../../domain/collection';
 import { isPublishedLang } from '../../lib/i18n';
 import '../../styles/account.css';
 
@@ -16,11 +15,8 @@ const { lang } = Astro.params;
 if (!isPublishedLang(lang)) return new Response(null, { status: 404 });
 const user = requireUser(Astro);
 const db = getDb(env);
-const [favs, visits, published, open] = await Promise.all([listFavorites(db, user.id), listVisits(db, user.id), listPublishedCafes(db), openings(db)]);
-const statuses = cafeStatuses(visits, favs.map((f) => f.cafeId));
-const visited = (id: string) => isVisited(statuses.get(id));
-const todo = favs.filter((f) => !visited(f.cafeId));
-const done = favs.filter((f) => visited(f.cafeId));
+const [{ todo, done, statuses }, published, open] = await Promise.all([loadToVisit(db, user.id), listPublishedCafes(db), openings(db)]);
+const favs = [...todo, ...done];
 const self = `/${lang}/favorites/`;
 const closedTodo = todo.filter((f) => f.cafeStatus === 'temp_closed').length;
 // Même carte que partout ailleurs ; un café fermé définitivement n'est plus listé, on garde alors ce que la favorite connaît.
@@ -47,7 +43,7 @@ const summary = (f: (typeof favs)[number]): CafeSummary => byId.get(f.cafeId) ??
       </div>
     ) : (
       <ul class="list" role="list" data-fav-list>
-        {[...todo, ...done].map((f) => { const c = byId.get(f.cafeId); return (
+        {favs.map((f) => { const c = byId.get(f.cafeId); return (
           <li data-hours={c && open.times(c) && JSON.stringify(open.times(c))}>
             {/* Fermé définitivement (plus dans le guide) : pas de ligne d'ouverture, la carte dit « Fermé ». */}
             <CafeCard cafe={summary(f)} href={`/${lang}/${f.countrySlug}/${f.citySlug}/${f.cafeSlug}/`} status={statuses.get(f.cafeId)} open={c && open.status(c)} />

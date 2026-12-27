@@ -3,6 +3,7 @@
 import { and, count, countDistinct, desc, eq, inArray, isNotNull, isNull, ne, or, sql } from 'drizzle-orm';
 import { type Db } from '../db/client';
 import { cafes, cities, collectionItems, collections, countries, favoriteAdds, favorites, VISIT_DRINK, visits, woffeeLedger } from '../db/schema';
+import { cafeStatuses, isVisited } from '../lib/cafe-status';
 import { haversineMeters, MAX_ACCURACY_M, VISIT_RADIUS_M } from '../lib/geo';
 import { ulid } from '../lib/id';
 import { REBONJOUR_GAP_MS } from '../lib/rebonjour';
@@ -294,6 +295,13 @@ export function listFavorites(db: Db, userId: string) {
     .innerJoin(countries, eq(countries.id, cities.countryId))
     .where(and(eq(favorites.userId, userId), inArray(cafes.status, [...VISIBLE_CAFE_STATUS])))
     .orderBy(desc(favorites.createdAt));
+}
+
+/** « À visiter » rangé : ce qui reste à visiter, puis ce qui l'est déjà. `statuses` : le statut de chaque café pour ce membre. */
+export async function loadToVisit(db: Db, userId: string) {
+  const [favs, visits] = await Promise.all([listFavorites(db, userId), listVisits(db, userId)]);
+  const statuses = cafeStatuses(visits, favs.map((f) => f.cafeId)), [done, todo] = [true, false].map((v) => favs.filter((f) => isVisited(statuses.get(f.cafeId)) === v));
+  return { todo, done, statuses };
 }
 
 /** État d'un café pour l'utilisateur (boutons de la fiche). */

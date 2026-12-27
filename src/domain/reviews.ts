@@ -9,6 +9,13 @@ import { unfriend } from './friends';
 import { credit, reversalFor, WOFFEE_RULES } from './woffees';
 
 export const REVIEW_TAGS = ['espresso', 'filtre', 'calme-pour-travailler', 'brunch', 'terrasse', 'accueil', 'wifi', 'patisseries', 'vegetal', 'matcha', 'lunch', 'ambiance', 'chiens', 'a-emporter', 'prix'] as const;
+const TAG_LABELS: Record<(typeof REVIEW_TAGS)[number], string> = {
+  espresso: 'Bon espresso', filtre: 'Bon filtre', 'calme-pour-travailler': 'Bon pour travailler', brunch: 'Bon brunch', terrasse: 'Terrasse agréable',
+  accueil: 'Accueil sympa', wifi: 'Wi-Fi fiable', patisseries: 'Bonnes pâtisseries', vegetal: 'Du choix en végétal', matcha: 'Bon matcha',
+  lunch: 'Bon lunch', ambiance: 'Belle ambiance', chiens: 'Chiens bienvenus', 'a-emporter': 'Pratique à emporter', prix: 'Bon rapport qualité-prix',
+};
+/** Libellé affiché d'une étiquette d'avis. */
+export const reviewTagLabel = (t: string) => TAG_LABELS[t as keyof typeof TAG_LABELS] ?? t;
 /** Boire et manger : la preuve à trouver dans le menu, et l'attribut sourcé du café qui la vaut. */
 const SERVED: Partial<Record<(typeof REVIEW_TAGS)[number], { menu: RegExp; attr?: string }>> = {
   espresso: { menu: /\be[sx]presso\b/ },

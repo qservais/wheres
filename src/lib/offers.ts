@@ -38,7 +38,19 @@ export function retakeAt(o: OfferRules, mine: { againAt: Date | null }[], now = 
   return o.endsAt && last >= +o.endsAt ? 'never' : new Date(last); // la vente s'arrête avant : aucune date à promettre
 }
 
+/** Où en est une offre pour ce membre (`solde` null : invité). `state` dit la seule chose à montrer ; `bons` : ceux encore à utiliser. */
+export function offerState(o: OfferRules & { id: string; cost: number; stock: number }, mine: { id: string; offerId: string; usedAt: Date | null; endsAt: Date | null; againAt: Date | null }[], solde: number | null, now = new Date()) {
+  const bons = activeBonsOf(mine, o.id, now), limited = isLimited(o), held = limited && bons.length > 0;
+  const again = held ? null : retakeAt(o, mine.filter((r) => r.offerId === o.id), now);
+  const missing = solde === null ? 0 : Math.max(0, o.cost - solde);
+  const state = held ? 'held' : again === 'never' ? 'once_done' : again ? 'later' : o.stock <= 0 ? 'sold_out' : missing ? 'missing' : solde === null ? 'guest' : 'available';
+  return { state, bons, limited, again, missing } as const;
+}
+
 const LOCALE: Record<string, string> = { fr: 'fr-BE', nl: 'nl-BE', en: 'en-GB', es: 'es-ES' };
 export const bonDay = (d: Date, lang: string) => d.toLocaleDateString(LOCALE[lang] ?? 'fr-BE', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Europe/Brussels' });
 /** Dernier jour de validité ou de vente : la fin est l'instant où ça cesse, exclu. */
 export const lastDay = (endsAt: Date, lang: string) => bonDay(new Date(+endsAt - 1), lang);
+/** Le jour civil belge d'un instant (AAAA-MM-JJ), et le dernier jour d'une fin exclue : ce que lisent les apps. */
+export const civilDay = (d: Date) => d.toLocaleDateString('en-CA', { timeZone: 'Europe/Brussels' });
+export const lastCivilDay = (endsAt: Date | null) => endsAt && civilDay(new Date(+endsAt - 1));

@@ -1,11 +1,14 @@
 // Contrat public du détail d'un café, lu par les apps natives (docs/api-mobile.md). Fonction pure : la route lit la base et l'appelle.
 // Rien de privé ne sort d'ici : ni membre, ni source interne, ni identifiant Google. On ajoute des champs ; en retirer ou en renommer un demande `v: 2`.
 import { FIXED_OPEN, isOpen, statusAt, statusParts } from '../lib/open-status';
+import { cafeLinks } from '../lib/linking';
 import { menuPriced, splitSection } from '../lib/menu';
 import { attrLabel } from '../lib/explore-filters';
 import { splitCafeName } from '../lib/names';
 import { partnerStickerOf, stickerPng, stickerSrc } from '../lib/stickers';
-import { frTypo, packTimes, photoUrl, served, type CafeDetail } from './cafes';
+import { frTypo, packTimes, photoUrl, publicSource, served, tagLabel, type CafeDetail, type CafeSummary } from './cafes';
+import type { cafeRegulars } from './leaderboard';
+import { reviewTagLabel, type listReviews, type tagCounts } from './reviews';
 
 export const CONTRACT_VERSION = 1;
 export type OpenState = 'open' | 'closed' | 'unsure' | 'temp_closed' | 'closed_for_good';
@@ -20,8 +23,16 @@ export function openLine(cafe: Pick<CafeDetail, 'status' | 'hours' | 'exceptions
   return { state: isOpen(s) ? 'open' : (s.state as 'closed' | 'unsure'), lead, rest: rest || null };
 }
 
-export function cafeContract(cafe: CafeDetail, { now, site }: { now: Date; site: URL | string }) {
+/** Ce que la fiche web montre à un invité autour du café : habitués, avis publiés, cafés de la ville. Lu sans membre courant, donc le même pour tous. */
+export interface Around { regulars: Awaited<ReturnType<typeof cafeRegulars>>; reviews: Awaited<ReturnType<typeof listReviews>>; reviewTags: Awaited<ReturnType<typeof tagCounts>>; city: CafeSummary[] }
+
+/** Profil d'un membre, seulement s'il l'a rendu public. */
+const member = (handle: string, open: boolean, site: URL | string) => ({ handle, url: open ? new URL(`/fr/membres/${handle}/`, site).href : null });
+const near = (c: CafeSummary) => ({ id: c.id, slug: c.slug, name: c.name, citySlug: c.citySlug, countrySlug: c.countrySlug });
+
+export function cafeContract(cafe: CafeDetail, { now, site, around }: { now: Date; site: URL | string; around: Around }) {
   const display = splitCafeName(cafe.name), sticker = partnerStickerOf(cafe.id);
+  const links = cafeLinks(cafe, around.city), hoursUrl = cafe.hoursSource && publicSource(cafe.hoursSource.url), { crown } = around.regulars;
   return {
     v: CONTRACT_VERSION, generatedAt: now.toISOString(), timezone: 'Europe/Brussels',
     cafe: {
@@ -32,18 +43,33 @@ export function cafeContract(cafe: CafeDetail, { now, site }: { now: Date; site:
       tags: cafe.tags.map((tag) => ({ tag, label: attrLabel(tag) })), // le libellé d'AttrChip : « Chiens admis »
       specialties: served(cafe.specialties).map(frTypo),
       description: cafe.editorialFr ? frTypo(cafe.editorialFr) : null, priceNote: cafe.priceNote,
-      photos: cafe.photos.map((p) => ({ url: photoUrl(p), thumb: photoUrl(p, 320), large: photoUrl(p, 1080), author: p.author, platform: p.platform })),
+      photos: cafe.photos.map((p) => ({ url: photoUrl(p), thumb: photoUrl(p, 320), large: photoUrl(p, 1080), author: p.author, platform: p.platform, alt: p.alt })),
       // PNG : ni SwiftUI ni Compose ne dessinent un SVG sans bibliothèque. Le dessin est celui de la fiche.
       sticker: sticker ? { url: stickerPng(stickerSrc(sticker)) } : null,
       hours: cafe.hours.map(({ weekday, opens, closes }) => ({ weekday, opens, closes })),
       hoursVerifiedAt: cafe.hoursVerifiedAt?.toISOString() ?? null,
-      exceptions: cafe.exceptions.map(({ date, closed, opens, closes, note }) => ({ date, closed, opens, closes, note })),
+      hoursSource: hoursUrl ? { url: hoursUrl } : null,
+      exceptions: cafe.exceptions.map(({ date, closed, opens, closes, note, source }) => ({ date, closed, opens, closes, note, source })),
       open: openLine(cafe, now),
       menu: cafe.menu ? {
         priced: menuPriced(cafe.menu), delivery: cafe.menu.source_type === 'livraison', // « Prix en livraison. »
         sections: cafe.menu.sections.map((s) => { const { name, detail } = splitSection(s.name); return { name, detail: detail ?? null, items: s.items.map((i) => ({ name: i.name, price: i.price, note: i.note ?? null })) }; }),
       } : null,
       links: { website: cafe.website, instagram: cafe.instagram, facebook: cafe.facebook, phone: cafe.phone },
+      regulars: {
+        total: around.regulars.total,
+        crown: crown && { ...member(crown.handle, crown.public, site), days: crown.days },
+        rows: around.regulars.rows.map((r) => ({ rank: r.rank, ...member(r.handle, r.public, site), days: r.days })),
+      },
+      reviews: {
+        liked: around.reviewTags.slice(0, 6).map((t) => ({ tag: t.tag, label: reviewTagLabel(t.tag), count: t.count })),
+        items: around.reviews.map((r) => ({
+          id: r.id, author: r.author, url: r.handle && member(r.handle, true, site).url, body: r.body, createdAt: r.createdAt.toISOString(),
+          tags: r.tags.map((tag) => ({ tag, label: reviewTagLabel(tag) })), reply: r.reply && r.reply.body,
+        })),
+      },
+      nearby: links.nearby.map((x) => ({ ...near(x.cafe), meters: Math.round(x.meters) })),
+      sameSpirit: links.spirit.map((x) => ({ ...near(x.cafe), common: tagLabel(x.envies[0].tag) })),
       url: new URL(`/fr/${cafe.countrySlug}/${cafe.citySlug}/${cafe.slug}/`, site).href,
     },
   };
