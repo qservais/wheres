@@ -62,8 +62,8 @@ const who = (r: { handle: string | null; linked: boolean }) => r.handle ?? 'Memb
               {r.linked ? <a class="h" href={u(`membres/${r.handle}/`)}>{r.handle}</a> : <span class="h">{who(r)}</span>}
               <form method="post" action="/api/friends/" class="acts">
                 <input type="hidden" name="id" value={r.id} />
-                <button type="submit" name="action" value="accept" class="btn btn-cta">Accepter<span class="visually-hidden"> {who(r)}</span></button>
-                <button type="submit" name="action" value="drop" class="btn">Refuser<span class="visually-hidden"> {who(r)}</span></button>
+                <button type="submit" name="action" value="accept" class="act act-sm">Accepter<span class="visually-hidden"> {who(r)}</span></button>
+                <button type="submit" name="action" value="drop" class="act act-sm">Refuser<span class="visually-hidden"> {who(r)}</span></button>
                 <button type="submit" name="action" value="block" class="link">Bloquer<span class="visually-hidden"> {who(r)}</span></button>
               </form>
             </li>
@@ -82,7 +82,7 @@ const who = (r: { handle: string | null; linked: boolean }) => r.handle ?? 'Memb
             <input id="ami" name="handle" required minlength="3" maxlength="24" pattern="@?[A-Za-z0-9\-]{3,24}" autocapitalize="none" autocomplete="off" spellcheck="false" placeholder="ex. lea-cafe" aria-describedby="ami-hint" />
             <p class="hint" id="ami-hint">{FRIEND_SEES}</p>
           </div>
-          <button type="submit" class="btn btn-ink">Envoyer la demande</button>
+          <button type="submit" class="act act-main">Envoyer la demande</button>
         </form>
       ) : (
         <p class="note">Tes amis te voient sous ton pseudo. <a href={u('profil/parametres/#identite')}>Choisir mon pseudo</a></p>
@@ -91,7 +91,7 @@ const who = (r: { handle: string | null; linked: boolean }) => r.handle ?? 'Memb
         <div class="share">
           <p><strong>Ajoute-moi.</strong> Ce lien mène à ta page publique, où l’on peut te demander en ami.</p>
           <a class="url" href={u(`membres/${handle}/`)} data-share-url>wheres.coffee{u(`membres/${handle}/`)}</a>
-          <button type="button" class="btn" data-share hidden><Icon name="share" size={20} />Partager mon lien</button>
+          <button type="button" class="act" data-share hidden><Icon name="share" size={20} />Partager mon lien</button>
         </div>
       ) : (
         <p class="note">Ton profil est privé&nbsp;: pour t’ajouter, un ami saisit ton pseudo exact, <strong class="nowrap">{handle}</strong>. Avec un profil public, tu as aussi un lien à partager. <a href={u('profil/parametres/#public')}>Paramètres</a></p>
@@ -107,7 +107,7 @@ const who = (r: { handle: string | null; linked: boolean }) => r.handle ?? 'Memb
               <span class="h">{r.handle}<small>En attente</small></span>
               <form method="post" action="/api/friends/" class="acts">
                 <input type="hidden" name="id" value={r.id} />
-                <button type="submit" name="action" value="drop" class="btn">Annuler<span class="visually-hidden"> la demande à {r.handle}</span></button>
+                <button type="submit" name="action" value="drop" class="act act-sm">Annuler<span class="visually-hidden"> la demande à {r.handle}</span></button>
               </form>
             </li>
           ))}
@@ -142,7 +142,7 @@ const who = (r: { handle: string | null; linked: boolean }) => r.handle ?? 'Memb
               <span class="h">{r.linked ? <a href={u(`membres/${r.handle}/`)}>{r.handle}</a> : who(r)}{!r.hides && <small>{r.cafes ? cafes(r.cafes) : 'Aucun tampon pour l’instant'}</small>}</span>
               <form method="post" action="/api/friends/" class="acts">
                 <input type="hidden" name="id" value={r.id} />
-                <button type="submit" name="action" value="drop" class="btn">Retirer<span class="visually-hidden"> {who(r)} de mes amis</span></button>
+                <button type="submit" name="action" value="drop" class="act act-sm">Retirer<span class="visually-hidden"> {who(r)} de mes amis</span></button>
               </form>
               {r.last.length > 0 && (
                 <ul class="last" role="list" aria-label={`Derniers tampons de ${who(r)}`}>
@@ -223,7 +223,6 @@ const who = (r: { handle: string | null; linked: boolean }) => r.handle ?? 'Memb
   a.h { text-decoration: none; }
   .h small { font-size: var(--fs-sm); font-weight: 400; }
   .acts { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: var(--s-2); }
-  .acts .btn { width: auto; min-height: var(--tap); padding: 0 var(--s-4); font-size: var(--fs-sm); }
   /* Bloquer : une action rare, en lien souligné, mais avec une vraie cible de 44 px. */
   .link { min-height: var(--tap); padding: 0 var(--s-2); border: 0; background: none; color: var(--ink); font: 600 var(--fs-sm)/1 var(--font-ui); text-decoration: underline; text-underline-offset: .2em; cursor: pointer; }
   /* Écran étroit : pseudo au-dessus, actions en dessous, alignées à gauche. */
@@ -239,7 +238,6 @@ const who = (r: { handle: string | null; linked: boolean }) => r.handle ?? 'Memb
   .add { gap: var(--s-3); }
   .share { display: grid; gap: var(--s-2); justify-items: start; padding: var(--s-4); border: 1px dashed var(--ink); font-size: var(--fs-sm); }
   .url { display: inline-flex; align-items: center; min-height: var(--tap); font-weight: 700; overflow-wrap: anywhere; }
-  .share .btn { width: auto; }
 
   .board { list-style: none; margin: 0; padding: 0; border-top: var(--rule); }
   .board li { display: grid; grid-template-columns: 2.5rem minmax(0, 1fr) auto; gap: var(--s-3); align-items: center; min-height: 52px; border-bottom: var(--rule); font-variant-numeric: tabular-nums; }

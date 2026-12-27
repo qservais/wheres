@@ -26,6 +26,8 @@ const seg = (ids: [string, string, number?][]) => ids.map(([id, label, count]) =
     <div class="duo act-duo"><button type="button" class="act" disabled><Icon name="route" size={20} />Y aller</button><button type="button" class="act act-main" disabled><Icon name="nav-checkin" size={22} /><span>Tamponner</span></button></div>
     <div class="duo long act-duo"><a class="act" href={here}>Invité</a><a class="act act-main" href={here}><Icon name="visit-onsite" size={22} /><span>Confirmer sur place, libellé long</span></a></div>
     <p class="row"><button type="button" class="act act-main">Seule, largeur du texte</button></p>
+    <p class="row"><button type="button" class="act act-sm"><Icon name="sliders" size={18} />Filtres</button><button type="button" class="act act-sm">Refuser</button><button type="button" class="act act-main act-sm">Accepter</button></p>
+    <p class="row"><button type="button" class="act act-danger">Supprimer</button></p>
 
     <h2>Commandes rondes</h2>
     <p class="row on-photo">
@@ -37,6 +39,7 @@ const seg = (ids: [string, string, number?][]) => ids.map(([id, label, count]) =
     <h2>Onglets et filtres</h2>
     <Seg label="Trois vues" items={seg([['infos', 'Infos'], ['prix', 'Les prix'], ['journal', 'Journal']])} />
     <Seg label="Deux vues, une en attente" items={seg([['infos', 'Passages'], ['prix', 'Mes cafés', 1204]])} />
+    <Seg label="Liste qui grandit, la piste défile" scroll items={seg([['infos', 'Global'], ['prix', 'Ce mois-ci'], ['a', 'Liège'], ['b', 'Bruxelles'], ['c', 'Saint-Germain-en-Laye'], ['d', 'Gand']])} />
     <ul class="chips" role="list">
       <li><AttrChip tag="matcha" href={here} /></li>
       <li><AttrChip tag="brunch" href={here} /></li>
