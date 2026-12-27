@@ -320,7 +320,7 @@ a[href^='mailto:'] { hyphens: manual; } /* un trait d'union ajouté dans une adr
 .shop-sheet h2 { margin: 0; }
 .shop-sheet p { margin: 0; max-width: 28rem; }
 .shop-sheet .row { display: grid; grid-template-columns: auto 1fr; gap: var(--s-3); width: 100%; }
-.shop-sheet .btn[aria-busy='true'] { opacity: .7; }
+.shop-sheet .act[aria-busy='true'] { opacity: .7; }
 /* Sortie dans WebKit (src/scripts/sheet-exit.ts) : une copie de la feuille redescend, le fond s'éclaircit avec elle. */
 .sheet.leaving { position: fixed; margin: 0; z-index: 100; animation: sheet-out .2s cubic-bezier(0.2, 0, 0, 1) both; }
 @keyframes sheet-out { from { box-shadow: 0 0 0 100vmax rgb(27 23 20 / 0.42); } to { translate: 0 100%; box-shadow: 0 0 0 100vmax rgb(27 23 20 / 0); } }

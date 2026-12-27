@@ -35,7 +35,7 @@ const late = (iso: string) => Date.now() - +new Date(iso) >= REMIND_AFTER_MS;
     <label>Type<select name="type"><option value="">Tous</option>{CONTRIBUTION_KIND.map((k) => <option value={k} selected={f.kind === k}>{t('fr', `contrib.kind.${k}`)}</option>)}</select></label>
     <label>Ville<select name="ville"><option value="">Toutes</option>{cities.map((c) => <option value={c} selected={f.city === c}>{c}</option>)}</select></label>
     <label>Café<select name="cafe"><option value="">Tous</option>{places.map((p) => <option value={p.slug} selected={f.cafe === p.slug}>{p.name}</option>)}</select></label>
-    <button class="btn" type="submit" data-gst-apply>Filtrer</button>
+    <button class="act act-sm" type="submit" data-gst-apply>Filtrer</button>
   </form>
   <p class="gst-count" role="status">{rows.length} proposition{rows.length > 1 ? 's' : ''}{rows.length === MAX && ', les plus récentes'}{filtered && <> · <a href={CONTRIBUTIONS_PATH}>Effacer les filtres</a></>}</p>
   {list.length ? (

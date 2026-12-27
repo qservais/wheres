@@ -34,7 +34,7 @@ const sheet = !fresh && state === 'active' && r.counter ? `utilise-${r.id}` : nu
   {state === 'active' && (
     <Fragment slot="foot">
       <p class="code"><span>{t(lang, 'bon.code')}</span><b data-bon-code aria-label={r.code.split('').join(' ')}>{r.code}</b></p>
-      {sheet && <button class="btn btn-ghost used" type="button" popovertarget={sheet} data-bon-used>{t(lang, 'bon.mark_used')}</button>}
+      {sheet && <button class="act used" type="button" popovertarget={sheet} data-bon-used>{t(lang, 'bon.mark_used')}</button>}
     </Fragment>
   )}
   {newSticker && fresh && (
@@ -53,8 +53,8 @@ const sheet = !fresh && state === 'active' && r.counter ? `utilise-${r.id}` : nu
       <input type="hidden" name="bon" value={r.id} />
       <input type="hidden" name="next" value={`/${lang}/passport/portefeuille/#bon-${r.id}`} />
       <div class="row">
-        <button type="button" class="btn btn-ghost" popovertarget={sheet} popovertargetaction="hide">{t(lang, 'offer.cancel')}</button>
-        <button type="submit" class="btn btn-cta">{t(lang, 'bon.mark_used')}</button>
+        <button type="button" class="act" popovertarget={sheet} popovertargetaction="hide">{t(lang, 'offer.cancel')}</button>
+        <button type="submit" class="act act-main">{t(lang, 'bon.mark_used')}</button>
       </div>
     </form>
   </div>

@@ -87,7 +87,7 @@ const rules = [
       <section class="wrap block soon" aria-labelledby="soon">
         <h2 id="soon">Aucune offre en cours</h2>
         <p>Tes woffees t’attendent sur ton compte : une visite notée en rapporte {R.declaredVisit} (une fois par café), {R.firstConfirmedVisit} si ta présence est confirmée sur place.</p>
-        <a class="btn btn-ink" href={`/${lang}/belgique/liege/`}><Icon name="explore" size={20} />Gagner des woffees à Liège</a>
+        <a class="act act-main" href={`/${lang}/belgique/liege/`}><Icon name="explore" size={20} />Gagner des woffees à Liège</a>
       </section>
     )}
 
@@ -114,17 +114,17 @@ const rules = [
                   <p class="st-cost"><Icon name="bean" size={18} /><b>{x.price}</b> woffees</p>
                   {locked ? (
                     <>
-                      {user && <button class="btn btn-cta" type="button" disabled aria-describedby={`${sheet}-why`}>Échanger</button>}
+                      {user && <button class="act act-sm" type="button" disabled aria-describedby={`${sheet}-why`}>Échanger</button>}
                       <p class="st-why" id={`${sheet}-why`}>Obtiens d’abord {x.requires!.name}.</p>
                     </>
                   ) : !user ? null : missing > 0 ? (
                     <>
-                      <button class="btn btn-cta" type="button" disabled aria-describedby={`${sheet}-why`}>Échanger</button>
+                      <button class="act act-sm" type="button" disabled aria-describedby={`${sheet}-why`}>Échanger</button>
                       <p class="st-why" id={`${sheet}-why`}>Il te manque {missing} woffees.</p>
                     </>
                   ) : (
                     <>
-                      <button class="btn btn-cta" type="button" popovertarget={sheet}>Échanger</button>
+                      <button class="act act-sm" type="button" popovertarget={sheet}>Échanger</button>
                       <div id={sheet} popover class="sheet shop-sheet" role="dialog" aria-labelledby={`${sheet}-t`}>
                         <form method="post" action="/api/shop/sticker/">
                           <img src={stickerSrc(x)} alt="" width="512" height="512" loading="lazy" />
@@ -134,8 +134,8 @@ const rules = [
                           <input type="hidden" name="stickerId" value={x.id} />
                           <input type="hidden" name="next" value={self} />
                           <div class="row">
-                            <button type="button" class="btn btn-ghost" popovertarget={sheet} popovertargetaction="hide">Annuler</button>
-                            <button type="submit" class="btn btn-cta">Échanger {x.price} woffees</button>
+                            <button type="button" class="act" popovertarget={sheet} popovertargetaction="hide">Annuler</button>
+                            <button type="submit" class="act act-main">Échanger {x.price} woffees</button>
                           </div>
                         </form>
                       </div>
@@ -242,7 +242,6 @@ const rules = [
   .st-cost b { font: var(--display-weight) var(--fs-sub)/1 var(--font-display); font-variant-numeric: tabular-nums; }
   .st-has { color: var(--ink); min-height: 44px; }
   .st.has { background: var(--paper); }
-  .st .btn { width: 100%; min-height: 44px; }
-  .st .btn:disabled { background: transparent; color: var(--muted); border-color: var(--muted); cursor: not-allowed; }
+  .st .act { width: 100%; }
   .st-why { margin: 0; font-size: var(--fs-xs); color: var(--muted); }
 </style>

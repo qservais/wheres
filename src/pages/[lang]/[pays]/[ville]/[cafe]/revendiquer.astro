@@ -39,7 +39,7 @@ const domain = officialDomain(cafe.website);
       <div class="card">
         <img class="mascot" src="/brand/mascots/16-approved.svg" alt="" width="256" height="256" style="--mascot-size:112px" />
         <p class="msg ok" role="status"><Icon name="check-circle" size={20} />Ton accès à cette fiche est déjà validé.</p>
-        <a class="btn btn-ink" href={`/${lang}/proprietaire/${cafe.id}/`}>Gérer la fiche</a>
+        <a class="act act-main" href={`/${lang}/proprietaire/${cafe.id}/`}>Gérer la fiche</a>
       </div>
     ) : pending ? (
       <div class="card" role="status">
@@ -57,7 +57,7 @@ const domain = officialDomain(cafe.website);
           </div>
         )}
         {pending.proofType === 'phone_callback' && <p class="small">On te rappellera sur un numéro professionnel qu’on vérifie nous-mêmes (site officiel, annuaires), pas seulement sur celui que tu as donné.</p>}
-        <a class="btn btn-ghost" href={user ? `/${lang}/proprietaire/` : cafePath}>Suivre mes demandes</a>
+        <a class="act" href={user ? `/${lang}/proprietaire/` : cafePath}>Suivre mes demandes</a>
       </div>
     ) : !user ? (
       <div class="card">
@@ -68,7 +68,7 @@ const domain = officialDomain(cafe.website);
           <li>Donne ton rôle et une preuve de ton lien avec le café.</li>
           <li>On vérifie, puis la fiche est à toi.</li>
         </ol>
-        <a class="btn btn-ink" href={loginUrl(Astro.url)}>Me connecter pour continuer</a>
+        <a class="act act-main" href={loginUrl(Astro.url)}>Me connecter pour continuer</a>
       </div>
     ) : (
       <>
@@ -110,7 +110,7 @@ const domain = officialDomain(cafe.website);
               <input id="document" name="document" type="file" accept="application/pdf,image/jpeg,image/png,image/webp,image/heic" />
             </div>
           </fieldset>
-          <button type="submit" class="btn btn-ink">Envoyer ma demande</button>
+          <button type="submit" class="act act-main">Envoyer ma demande</button>
           <p class="small">Revendiquer ne donne accès ni au classement ni aux visites des membres. Données traitées selon notre <a href={`/${lang}/confidentialite/`}>politique de confidentialité</a>.</p>
         </form>
       </>

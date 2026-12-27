@@ -3,6 +3,7 @@
 import { env } from 'cloudflare:workers';
 import Base from './Base.astro';
 import Icon from '../components/Icon.astro';
+import Seg from '../components/Seg.astro';
 import { getDb } from '../db/client';
 import { MODULES } from '../domain/gestion';
 import { GESTION, type Flash } from '../lib/gestion';
@@ -19,9 +20,7 @@ const tabs = [...await Promise.all(MODULES.map(async (m) => ({ ...m, href: `${GE
   <div class="acct wrap gst">
     <header class="gst-top">
       <a class="back" href={back?.href ?? '/fr/profil/'}><Icon name="arrow-left" size={20} />{back?.label ?? 'Moi'}</a>
-      <nav aria-label="Gestion">
-        {tabs.map((m) => <a class="gst-tab" href={m.href} aria-current={m.id === current ? 'page' : undefined}><Icon name={m.icon} size={16} />{m.label}{m.n > 0 && <span class="n">{m.n}</span>}</a>)}
-      </nav>
+      <Seg label="Gestion" items={tabs.map((m) => ({ label: m.label, href: m.href, on: m.id === current, count: m.n }))} />
     </header>
     {flash && <p class:list={['msg', flash.ok ? 'ok' : 'err']} role={flash.ok ? 'status' : 'alert'}><Icon name={flash.ok ? 'check-circle' : 'close'} size={20} />{flash.text}</p>}
     <slot />
