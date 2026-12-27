@@ -163,6 +163,52 @@ import Foundation
         precondition(WebRetry.signIn(path: "/fr/explore", cafePath: cafePath, isBack: true) == .backToFiche, "retour explicite à la page d'avant")
         precondition(WebRetry.signIn(path: "/fr/passport", cafePath: cafePath, isBack: false) == .release && WebRetry.signIn(path: "/fr/conditions", cafePath: cafePath, isBack: false) == .release, "l'invité renonce et navigue : pas de retour forcé")
 
+        // Tampon : par où passe « Tamponner ».
+        precondition(Stamp.path(native: true, signedIn: true, closed: false, stampedToday: false) == .sheet, "membre : la feuille native")
+        precondition(Stamp.path(native: true, signedIn: false, closed: false, stampedToday: false) == .signIn, "invité : la connexion du site")
+        precondition(Stamp.path(native: true, signedIn: nil, closed: false, stampedToday: false) == .web, "connexion inconnue : le chemin du site")
+        precondition(Stamp.path(native: false, signedIn: true, closed: false, stampedToday: false) == .web, "WCNativeStamp à faux : comme avant")
+        precondition(Stamp.path(native: true, signedIn: true, closed: false, stampedToday: true) == .web, "déjà tamponné : « Rebonjour ! » vit sur le site")
+        precondition(Stamp.path(native: true, signedIn: true, closed: true, stampedToday: false) == .web)
+        precondition(Stamp.confirm(locationAllowed: true) == .read && Stamp.confirm(locationAllowed: false) == .askOnSite, "jamais de demande d'autorisation dans la feuille native")
+        // Champs envoyés : ceux du formulaire du site ; la position seulement pour une confirmation du jour.
+        let pos = (lat: 50.64, lon: 5.57, accuracy: 12.0)
+        let onsite = Stamp.fields(cafeId: "a", next: "/fr/belgique/liege/a/", mode: .onsite, visitedOn: "2026-12-28", position: pos)
+        precondition(Set(onsite.keys) == ["cafeId", "next", "mode", "visitedOn", "lat", "lon", "accuracy"] && onsite["mode"] == "onsite" && onsite["lat"] == "50.64" && onsite["accuracy"] == "12.0")
+        precondition(Stamp.fields(cafeId: "a", next: "/x/", mode: .declared, visitedOn: "2026-12-28", position: pos)["lat"] == "", "une visite notée n'envoie pas la position")
+        precondition(Stamp.fields(cafeId: "a", next: "/x/", mode: .onsite, visitedOn: "2026-12-20", position: nil)["lon"] == "" && Stamp.fields(cafeId: "a", next: "/x/", mode: .onsite, visitedOn: "2026-12-20", position: pos)["visitedOn"] == "2026-12-20")
+        // Un seul envoi à la fois.
+        var flow = Stamp.Flow()
+        precondition(flow.begin(locating: true) && flow.busy && !flow.begin(locating: true) && !flow.begin(locating: false), "deux touchers : un seul départ")
+        flow.located(); precondition(flow.phase == .sending && !flow.begin(locating: false))
+        flow.failed(); precondition(flow.begin(locating: false), "après un échec, on peut réessayer")
+        flow.finished(); precondition(!flow.begin(locating: false) && !flow.busy, "le ticket est là : plus d'envoi")
+        var blind = Stamp.Flow()
+        precondition(blind.begin(locating: false)); blind.lostAnswer()
+        precondition(!blind.begin(locating: false) && !blind.begin(locating: true) && !blind.busy, "réponse perdue : jamais de nouvel envoi à l'aveugle")
+        // Échecs : sans réponse, ou panne après l'envoi, on ne sait pas si la visite existe ; un refus net permet de réessayer.
+        precondition(Stamp.Failure.from(status: nil) == .lost(Stamp.Failure.unknown) && Stamp.Failure.from(status: 503) == .lost(Stamp.Failure.unknown) && Stamp.Failure.from(status: 500) == .lost(Stamp.Failure.unknown))
+        precondition(Stamp.Failure.from(status: 401) == .signIn && Stamp.Failure.from(status: 429) == .retry(Stamp.Failure.busy) && Stamp.Failure.from(status: 422) == .retry(Stamp.Failure.other))
+        // Ticket : seulement ce que la réponse contient.
+        let answer = { (s: String) in (try! JSONSerialization.jsonObject(with: Data(s.utf8))) as! [String: Any] }
+        let stamped = Stamp.Ticket(answer(#"{"visit":{"id":"01JVISIT","cafeId":"a","visitedOn":"2026-12-28","confirmation":"confirmed","confirmedAt":1798450000000},"back":false,"newBadges":["first-sip","premier-tampon"],"woffees":130,"confirmed":true,"secrets":0,"ticket":{"status":"confirmed","from":1798450000000,"to":1798450002000,"lines":[{"label":"Nouveau café confirmé sur place","amount":30},{"label":"Sticker First Sip","amount":50}],"total":80,"back":false,"context":["Ton 1er café à Liège, nouvelle ville au passeport."],"week":[],"quest":null,"next":null,"review":20,"visitsHere":1,"visit":{"id":"01JVISIT","drink":null}}}"#))!
+        precondition(stamped.status == .confirmed && stamped.title == "Tamponné !" && stamped.woffees == 130 && stamped.lines.count == 2 && stamped.lines[0].amount == 30 && stamped.visitsHere == 1 && stamped.stickers == 2 && stamped.context.count == 1 && stamped.confirmedAt != nil)
+        precondition(stamped.url(cafe: c.url)?.absoluteString == "https://wheres.coffee/fr/belgique/liege/a/?visite=confirmed&ticket=1798450000000-1798450002000-01JVISIT#ticket")
+        let far = Stamp.Ticket(answer(#"{"visit":{"id":"01JV2","confirmedAt":null},"woffees":0,"confirmed":false,"newBadges":[],"ticket":{"status":"far","from":1,"to":2,"lines":[],"context":[]}}"#))!
+        precondition(far.status == .far && far.title == "Pas confirmée" && far.text.contains("reste notée") && far.woffees == 0 && far.lines.isEmpty && far.visitsHere == nil && far.stickers == 0)
+        precondition(Stamp.Ticket(answer(#"{"visit":{"id":"01JV3"},"woffees":10,"confirmed":false,"ticket":{"status":"declared","from":1,"to":2}}"#))?.title == "Visite notée")
+        precondition(Stamp.Ticket(answer(#"{"visit":{"id":"x"},"ticket":{"status":"gagné","from":1,"to":2}}"#)) == nil && Stamp.Ticket(answer(#"{"ok":true}"#)) == nil, "réponse inattendue : pas de ticket deviné")
+        precondition(Stamp.Ticket(answer(#"{"visit":{"id":"x&next=//mal"},"ticket":{"status":"confirmed","from":1,"to":2}}"#)) == nil, "un identifiant qui n'en est pas un ne finit pas dans une adresse")
+        // Cafés proches du tampon central : même règle que /api/nearby.
+        let dist = ["a": 40.0, "b": 120.0, "z": 600.0, "ferme": 10.0]
+        let around = [c, cafe("b"), cafe("z"), cafe("ferme", status: "closed")]
+        let near = Stamp.nearby(around, meters: { dist[$0.slug]! }, accuracy: 20)
+        precondition(near.map(\.cafe.slug) == ["a", "b"] && Stamp.direct(near) == nil, "deux cafés à portée : on laisse choisir")
+        precondition(Stamp.direct(Stamp.nearby([c, cafe("z")], meters: { dist[$0.slug]! }, accuracy: 20))?.slug == "a", "un seul à portée : sa feuille")
+        let none = Stamp.nearby([cafe("z")], meters: { dist[$0.slug]! }, accuracy: 20)
+        precondition(none.map(\.cafe.slug) == ["z"] && Stamp.direct(none) == nil, "aucun à portée : le plus proche est proposé, pas choisi")
+        precondition(Stamp.nearby(around, meters: { dist[$0.slug]! }, accuracy: 400).isEmpty, "position trop vague : rien")
+
         // Liens du site.
         let link = { (s: String) in SiteLink(URL(string: s)!) }
         precondition(link("https://wheres.coffee/fr/belgique/liege/the-coffee-liege-yosh-club/") == .cafe(CafeRoute(city: "liege", slug: "the-coffee-liege-yosh-club")))

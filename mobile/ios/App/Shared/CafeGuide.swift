@@ -495,4 +495,129 @@ enum Stack {
     static func reveal<S: Equatable>(_ screen: S, in path: [S]) -> [S] {
         path.firstIndex(of: screen).map { Array(path[...$0]) } ?? [screen]
     }
+
+// MARK: Le tampon
+
+/// Le tampon natif : les décisions, sans interface. Les règles restent au serveur (POST /api/visits/, src/domain/collection.ts) :
+/// une seule visite par café et par jour (un doublon est fusionné), confirmée si la position lue est à 150 m au plus avec une précision
+/// de 150 m au plus, sinon notée. L'app n'envoie que ce que la feuille du site envoie, et n'affiche que ce que la réponse contient.
+enum Stamp {
+    /// Par où passe « Tamponner ».
+    enum Path: Equatable { case web, signIn, sheet }
+
+    /// `native` : la clé WCNativeStamp. `signedIn` : ce que le site a répondu (nil : rien encore). `stampedToday` : un tampon confirmé posé
+    /// dans cette session ; le « Rebonjour ! » (revenir après 2 h) vit sur la fiche du site, qui seule connaît l'heure du premier tampon.
+    static func path(native: Bool, signedIn: Bool?, closed: Bool, stampedToday: Bool) -> Path {
+        if !native || closed || stampedToday || signedIn == nil { return .web }
+        return signedIn == true ? .sheet : .signIn
+    }
+
+    enum Mode: String { case onsite, declared }
+
+    /// « Confirmer sur place » selon l'autorisation de position déjà donnée : l'app ne pose jamais la question elle-même.
+    enum Confirm: Equatable { case read, askOnSite }
+    static func confirm(locationAllowed: Bool) -> Confirm { locationAllowed ? .read : .askOnSite }
+
+    /// Les champs du formulaire « Ma visite » du site (CafeActions.astro), ni plus ni moins. La position ne part qu'avec « Confirmer sur
+    /// place » ; pour une autre date que le jour même, le serveur l'écarte et répond « un tampon se prend le jour même ».
+    static func fields(cafeId: String, next: String, mode: Mode, visitedOn: String, position: (lat: Double, lon: Double, accuracy: Double)?) -> [String: String] {
+        var f = ["cafeId": cafeId, "next": next, "mode": mode.rawValue, "visitedOn": visitedOn, "lat": "", "lon": "", "accuracy": ""]
+        if mode == .onsite, let p = position { f["lat"] = String(p.lat); f["lon"] = String(p.lon); f["accuracy"] = String(p.accuracy) }
+        return f
+    }
+
+    /// Un seul envoi à la fois : deux touchers, ou un retour pendant l'envoi, ne créent pas deux requêtes. Et après une réponse perdue,
+    /// plus aucun envoi depuis cette feuille : une visite a peut-être été créée sans que l'app le sache.
+    struct Flow: Equatable {
+        enum Phase: Equatable { case idle, locating, sending, done, lost }
+        private(set) var phase = Phase.idle
+        var busy: Bool { phase == .locating || phase == .sending }
+        /// Vrai si ce toucher peut partir.
+        mutating func begin(locating: Bool) -> Bool {
+            guard phase == .idle else { return false }
+            phase = locating ? .locating : .sending
+            return true
+        }
+        mutating func located() { if phase == .locating { phase = .sending } }
+        /// Rien n'est parti (position introuvable), ou le serveur a refusé sans rien écrire : la feuille reste, on peut réessayer.
+        mutating func failed() { phase = .idle }
+        /// La requête est partie et sa réponse manque : on ne renvoie pas à l'aveugle, le site dira ce qu'il sait.
+        mutating func lostAnswer() { phase = .lost }
+        mutating func finished() { phase = .done }
+    }
+
+    /// Ce qu'un échec veut dire.
+    enum Failure: Equatable {
+        /// 401 : la connexion du site. `retry` : le serveur a répondu sans rien écrire, on peut réessayer. `lost` : pas de réponse, ou une
+        /// panne qui a pu tomber après l'écriture ; l'app ne sait pas si la visite existe et renvoie à la fiche du site.
+        case signIn, retry(String), lost(String)
+        static let unknown = "On ne sait pas si ta visite est enregistrée : la réponse n’est pas arrivée. Vérifie sur la fiche du site, elle ne sera pas comptée deux fois."
+        static let position = "Position refusée ou introuvable. Tu peux la noter sans confirmation."
+        static let busy = "Trop de demandes à la fois. Réessaie dans un instant."
+        static let other = "Impossible pour le moment. Réessaie."
+        /// `status` nil : pas de réponse (hors ligne, délai dépassé, webview pas prête).
+        static func from(status: Int?) -> Failure {
+            guard let status, status < 500 else { return .lost(unknown) }
+            if status == 401 { return .signIn }
+            return .retry(status == 429 ? busy : other)
+        }
+    }
+
+    /// Le ticket, d'après la seule réponse de POST /api/visits/. Rien n'est présumé : ni récompense, ni nombre de passages.
+    struct Ticket: Equatable {
+        enum Status: String { case confirmed, declared, far, past }
+        struct Line: Equatable { var label: String; var amount: Int }
+        var status: Status
+        var woffees: Int
+        var lines: [Line]
+        var context: [String]
+        var visitsHere: Int?
+        /// Stickers gagnés : leur nombre seulement, le site les montre.
+        var stickers: Int
+        var back: Bool
+        var confirmedAt: Date?
+        private var visitId: String
+        private var from: Int, to: Int
+
+        /// nil : la réponse n'a pas la forme attendue. On ne montre pas un ticket deviné.
+        init?(_ json: [String: Any]) {
+            guard let visit = json["visit"] as? [String: Any], let id = visit["id"] as? String, !id.isEmpty, id.allSatisfy({ $0.isLetter || $0.isNumber }),
+                  let t = json["ticket"] as? [String: Any], let status = (t["status"] as? String).flatMap(Status.init),
+                  let from = t["from"] as? Int, let to = t["to"] as? Int, to >= from else { return nil }
+            self.status = status; visitId = id; self.from = from; self.to = to
+            woffees = json["woffees"] as? Int ?? 0
+            lines = (t["lines"] as? [[String: Any]] ?? []).compactMap { l in (l["label"] as? String).flatMap { label in (l["amount"] as? Int).map { Line(label: label, amount: $0) } } }
+            context = t["context"] as? [String] ?? []
+            visitsHere = t["visitsHere"] as? Int
+            stickers = (json["newBadges"] as? [Any])?.count ?? 0
+            back = json["back"] as? Bool ?? false
+            confirmedAt = (visit["confirmedAt"] as? Double).map { Date(timeIntervalSince1970: $0 / 1000) }
+        }
+
+        /// Les deux phrases du ticket du site (VisitTicket.astro), selon le statut que le serveur donne.
+        var title: String { status == .confirmed ? "Tamponné !" : status == .far ? "Pas confirmée" : "Visite notée" }
+        var text: String {
+            switch status {
+            case .confirmed: return "Présence confirmée, elle compte au classement."
+            case .declared: return "Repasse sur place pour qu’elle compte au classement."
+            case .far: return "Ta position semble trop loin ou trop imprécise : la visite reste notée, sans confirmation. Réessaie au comptoir."
+            case .past: return "Un tampon se prend le jour même, dans un café ouvert. Ta visite est bien dans ton passeport."
+            }
+        }
+        /// Le ticket complet du site (stickers, note, photo, avis, bon) : l'adresse que construit applyVisit (CafeActions.astro).
+        func url(cafe: URL) -> URL? { URL(string: cafe.absoluteString + "?visite=\(status.rawValue)&ticket=\(from)-\(to)-\(visitId)#ticket") }
+    }
+
+    /// Tampon central sur Explorer : les cafés où cette position confirmerait une visite (même règle que /api/nearby : 150 m, précision de
+    /// 150 m au plus), du plus proche au plus loin, cinq au plus ; aucun à portée : le plus proche seul. Position trop vague : rien.
+    /// Calculé sur l'appareil : la position ne part nulle part.
+    static let radius = 150.0, maxAccuracy = 150.0
+    static func nearby(_ cafes: [Cafe], meters: (Cafe) -> Double, accuracy: Double) -> [(cafe: Cafe, meters: Double)] {
+        guard accuracy <= maxAccuracy else { return [] }
+        let all = cafes.filter { $0.status != "closed" }.map { (cafe: $0, meters: meters($0)) }.sorted { $0.meters < $1.meters }
+        let here = all.filter { $0.meters <= radius }.prefix(5)
+        return here.isEmpty ? Array(all.prefix(1)) : Array(here)
+    }
+    /// Un seul café à portée : sa feuille s'ouvre ; plusieurs, ou aucun à portée : on laisse choisir. Jamais de tampon sans « Confirmer ».
+    static func direct(_ near: [(cafe: Cafe, meters: Double)]) -> Cafe? { near.count == 1 && near[0].meters <= radius ? near[0].cafe : nil }
 }

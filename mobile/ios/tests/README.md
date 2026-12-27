@@ -47,3 +47,20 @@ Arguments de lancement, lus seulement par un build Debug :
 Journaux : `xcrun simctl spawn <udid> log stream --predicate 'subsystem == "coffee.wheres.app"'`. Repères : `explore-ready`, `fiche-ready <slug>`, `web-url <chemin>`, `web-loaded <chemin>`, `hier <raison> webviews=<n>`.
 
 Pages HTML du site bloquées : `WC_APP_URL=https://pages-bloquees.invalid/fr/ npx cap sync ios`, recompiler, désinstaller l'app, relancer. Explorer et la fiche doivent s'afficher (`webviews=0`). Remettre ensuite `npx cap sync ios`.
+
+## Tampon natif
+
+« Tamponner » ouvre la feuille native `StampSheet.swift` pour un membre connecté ; les décisions sont dans `Stamp` (`CafeGuide.swift`) et testées par `guide-test.swift`. Retour arrière : `WCNativeStamp` à `false` dans `Info.plist`, ou `-WCNativeStamp NO` au lancement, rend le chemin du site.
+
+Voir l'aller-retour sans rien écrire en production, avec un faux site local (réponses calquées sur `src/pages/api/visits.ts`) :
+
+```sh
+python3 mobile/ios/tests/faux-site.py 8765 &          # scénario par défaut : membre
+xcrun simctl privacy <udid> grant location coffee.wheres.app
+xcrun simctl location <udid> set 50.6413823,5.5700987   # devant The Coffee Liège
+xcrun simctl launch <udid> coffee.wheres.app -WCStampBase http://127.0.0.1:8765 \
+  -WCOpen https://wheres.coffee/fr/belgique/liege/the-coffee-liege-yosh-club/ \
+  -WCScript "wait:9000;tamponner;wait:3000;scroll:feuille:confirmer"
+```
+
+Scénarios (`echo loin > mobile/ios/tests/scenario`, fichier ignoré par git) : `membre`, `invite`, `loin`, `panne` (503), `muet` (aucune réponse). Étapes du pilote propres au tampon : `tamponner` (bouton de la fiche), `stamp` (tampon central), `scroll:feuille:confirmer`, `scroll:feuille:noter`, `scroll:feuille:fermer`. `-WCStampBase` n'existe que dans un build Debug.

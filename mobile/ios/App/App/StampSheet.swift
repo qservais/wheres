@@ -1,0 +1,219 @@
+import CoreLocation
+import SwiftUI
+
+/// « Ma visite » : la feuille du tampon, en natif. Membre connecté, position déjà permise : « Tamponner » puis « Confirmer sur place »,
+/// deux gestes, sans page web. Les règles restent au serveur (Stamp, CafeGuide.swift) ; la feuille n'affiche que ce qu'il répond.
+struct StampSheet: View {
+    let cafe: Cafe
+    @EnvironmentObject private var router: AppRouter
+    @Environment(\.dismiss) private var dismiss
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var flow = Stamp.Flow()
+    @State private var message: String?
+    @State private var ticket: Stamp.Ticket?
+    @State private var day = Date()
+    @State private var sealed = false
+
+    private static var locationAllowed: Bool { [.authorizedWhenInUse, .authorizedAlways].contains(CLLocationManager().authorizationStatus) }
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 16) {
+                if let ticket { done(ticket) } else { choose }
+            }
+            .padding(.horizontal, T.s4).padding(.top, 28).padding(.bottom, 16)
+        }
+        .background(T.crema.ignoresSafeArea())
+        .presentationDetents([.medium, .large])
+        .presentationDragIndicator(.visible)
+        .interactiveDismissDisabled(flow.busy) // pas de retour pendant l'envoi
+        .tint(T.cobalt)
+        #if DEBUG
+        .onChange(of: router.anchor) { step in // pilote de debug : « scroll:feuille:confirmer », « scroll:feuille:noter », « scroll:feuille:fermer »
+            guard let step, step.hasPrefix("feuille:") else { return }
+            if step == "feuille:confirmer" { confirm(); confirm() } else if step == "feuille:noter" { note() } else if step == "feuille:fermer" { dismiss() } // deux touchers : un seul envoi
+            router.anchor = nil
+        }
+        #endif
+    }
+
+    // MARK: Choisir
+
+    @ViewBuilder private var choose: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            SectionTitle(text: "Ma visite")
+            Text(cafe.shortName).font(.subheadline.weight(.semibold)).foregroundStyle(Kit.muted)
+        }
+        if let message {
+            HStack(spacing: 10) {
+                if flow.busy { ProgressView().tint(T.cobalt) }
+                Text(message).font(.subheadline.weight(.semibold)).foregroundStyle(T.cobalt).fixedSize(horizontal: false, vertical: true)
+            }
+            .accessibilityElement(children: .combine)
+        }
+        if flow.phase == .lost {
+            // La réponse n'est pas arrivée : la fiche du site sait si la visite est là (« Tamponné », « Notée »), et propose la suite.
+            Button("Vérifier sur la fiche du site") { dismiss(); router.stampOnSite(cafe) }.buttonStyle(ActStyle(main: true))
+            Button("Fermer") { dismiss() }.buttonStyle(ActStyle())
+        } else {
+            options
+        }
+    }
+
+    @ViewBuilder private var options: some View {
+        VStack(spacing: 12) {
+            Button { confirm() } label: { Label("Confirmer sur place", systemImage: "location.fill") }.buttonStyle(ActStyle(main: true))
+            Button { note() } label: { Label("Noter ma visite", systemImage: "book.closed") }.buttonStyle(ActStyle())
+        }
+        .disabled(flow.busy).opacity(flow.busy ? 0.5 : 1) // l'envoi est parti : les boutons se voient inactifs
+        Text(Self.locationAllowed ? "Ta position est lue une fois, au clic, puis oubliée." : "La position se permet sur la page du café : « Confirmer sur place » t’y emmène.")
+            .font(.footnote).foregroundStyle(Kit.muted).fixedSize(horizontal: false, vertical: true)
+        DisclosureGroup {
+            DatePicker("Date de ta visite", selection: $day, in: (Heure.date("2000-01-01") ?? .distantPast)...Date(), displayedComponents: .date)
+                .environment(\.locale, Locale(identifier: "fr_BE")).environment(\.calendar, Cafe.calendar)
+                .font(.body).foregroundStyle(T.cobalt).padding(.top, 8)
+        } label: {
+            Label("Un autre jour ?", systemImage: "calendar").font(.body.bold()).foregroundStyle(T.cobalt).frame(minHeight: T.tap)
+        }
+        .disabled(flow.busy)
+        Button("Annuler") { dismiss() }.buttonStyle(ActStyle()).disabled(flow.busy)
+    }
+
+    /// « Confirmer sur place » : une lecture de position, une seule, si elle est déjà permise. Sinon la page du café, où le site pose la question.
+    private func confirm() {
+        guard flow.begin(locating: true) else { return }
+        Perf.mark("stamp-confirm")
+        guard Stamp.confirm(locationAllowed: Self.locationAllowed) == .read else {
+            flow.failed()
+            dismiss()
+            return router.stampOnSite(cafe)
+        }
+        say("On cherche où tu es…")
+        Task {
+            // La position ne sert qu'à cet envoi : ni gardée, ni journalisée.
+            guard let here = await router.readPosition() else { flow.failed(); return say(Stamp.Failure.position) }
+            flow.located()
+            await send(.onsite, (here.coordinate.latitude, here.coordinate.longitude, here.horizontalAccuracy))
+        }
+    }
+
+    private func note() {
+        guard flow.begin(locating: false) else { return }
+        Task { await send(.declared, nil) }
+    }
+
+    private func send(_ mode: Stamp.Mode, _ position: (lat: Double, lon: Double, accuracy: Double)?) async {
+        say("Enregistrement de ta visite…")
+        let fields = Stamp.fields(cafeId: cafe.id, next: cafe.url.path + "/", mode: mode, visitedOn: Heure.key(day), position: position)
+        let answer = await router.sendVisit(fields)
+        if let answer, answer.status == 200, let got = Stamp.Ticket(answer.body) {
+            flow.finished()
+            Perf.mark("stamp-ticket")
+            message = nil
+            router.stamped(cafe, got)
+            if got.status == .confirmed { UINotificationFeedbackGenerator().notificationOccurred(.success) }
+            ticket = got
+            UIAccessibility.post(notification: .announcement, argument: "\(got.title) \(got.text)")
+            if reduceMotion { sealed = true } else { withAnimation(.spring(response: 0.4, dampingFraction: 1)) { sealed = true } }
+            return
+        }
+        // 200 illisible : traité comme une réponse perdue, la visite existe peut-être.
+        switch Stamp.Failure.from(status: answer.flatMap { $0.status == 200 ? nil : $0.status }) {
+        case .signIn: flow.failed(); dismiss(); router.signInToStamp(cafe)
+        case .retry(let text): flow.failed(); say(text)
+        case .lost(let text): flow.lostAnswer(); say(text) // plus d'envoi depuis cette feuille : le site dira ce qu'il sait
+        }
+    }
+
+    private func say(_ text: String) {
+        message = text
+        UIAccessibility.post(notification: .announcement, argument: text)
+    }
+
+    // MARK: Ticket
+
+    @ViewBuilder private func done(_ t: Stamp.Ticket) -> some View {
+        if t.status == .confirmed {
+            Image("IntroSeal").resizable().scaledToFit().frame(height: 120).frame(maxWidth: .infinity)
+                .scaleEffect(sealed ? 1 : 0.6).opacity(sealed ? 1 : 0).accessibilityHidden(true)
+        }
+        VStack(alignment: .leading, spacing: 10) {
+            SectionTitle(text: t.title)
+            Text(t.text).font(.body).foregroundStyle(T.cobalt).fixedSize(horizontal: false, vertical: true)
+            if !t.lines.isEmpty || t.woffees > 0 {
+                Hairline()
+                ForEach(Array(t.lines.enumerated()), id: \.offset) { _, line in // lignes du journal, dans l'ordre du serveur
+                    row(line.label, "+\(line.amount)")
+                }
+                if t.woffees > 0 { row("Woffees gagnés", "+\(t.woffees)", strong: true) }
+            }
+            ForEach(t.context, id: \.self) { Text($0).font(.subheadline).foregroundStyle(T.cobalt).fixedSize(horizontal: false, vertical: true) }
+            if let n = t.visitsHere, n > 0, t.context.isEmpty { Text(n == 1 ? "1 passage ici." : "\(n) passages ici.").font(.subheadline).foregroundStyle(T.cobalt) }
+            if t.stickers > 0 {
+                Text(t.stickers == 1 ? "1 sticker gagné : il t’attend sur ton ticket." : "\(t.stickers) stickers gagnés : ils t’attendent sur ton ticket.")
+                    .font(.subheadline.bold()).foregroundStyle(T.cobalt).fixedSize(horizontal: false, vertical: true)
+            }
+        }
+        .padding(16).frame(maxWidth: .infinity, alignment: .leading).background(T.miel) // ticket Miel, bords nets
+        .accessibilityElement(children: .combine)
+        VStack(spacing: 12) {
+            if let url = t.url(cafe: cafe.url) {
+                Button("Voir mon ticket") { dismiss(); router.showTicket(cafe, url) }.buttonStyle(ActStyle(main: true))
+                    .accessibilityHint("Ouvre le ticket complet sur le site : stickers, note, photo")
+            }
+            Button("Fermer") { dismiss() }.buttonStyle(ActStyle())
+        }
+    }
+
+    private func row(_ label: String, _ amount: String, strong: Bool = false) -> some View {
+        HStack(alignment: .firstTextBaseline) {
+            Text(label).fixedSize(horizontal: false, vertical: true)
+            Spacer(minLength: 12)
+            Text(amount).monospacedDigit()
+        }
+        .font(strong ? .body.bold() : .body).foregroundStyle(T.cobalt)
+    }
+}
+
+/// « Où es-tu ? » : le tampon central sur Explorer, quand la position est déjà permise. Les cafés à portée, du plus proche au plus loin,
+/// calculés sur l'appareil ; on choisit, puis la feuille du tampon s'ouvre. Jamais de tampon sans « Confirmer ».
+struct NearbySheet: View {
+    let near: [(cafe: Cafe, meters: Double)]
+    @EnvironmentObject private var router: AppRouter
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 12) {
+                SectionTitle(text: "Où es-tu ?")
+                VStack(spacing: 0) {
+                    ForEach(near, id: \.cafe.id) { item in
+                        Button { dismiss(); router.stamp(item.cafe) } label: {
+                            HStack(spacing: 12) {
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text(item.cafe.shortName).font(.headline)
+                                    Text([item.cafe.branch, item.cafe.quartier].compactMap { $0 }.joined(separator: " · ")).font(.subheadline).foregroundStyle(Kit.muted)
+                                }
+                                .multilineTextAlignment(.leading)
+                                Spacer(minLength: 8)
+                                Text(Cafes.label(meters: item.meters)).font(.subheadline.bold().monospacedDigit())
+                                Image(systemName: "chevron.right").font(.footnote.bold()).accessibilityHidden(true)
+                            }
+                            .foregroundStyle(T.cobalt).frame(minHeight: T.rowH).contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityElement(children: .combine).accessibilityHint("Ouvre le tampon de ce café")
+                        Hairline()
+                    }
+                }
+                Button("Un autre café") { dismiss(); router.stampPicker() }.buttonStyle(ActStyle())
+                Button("Annuler") { dismiss() }.buttonStyle(ActStyle())
+            }
+            .padding(.horizontal, T.s4).padding(.top, 28).padding(.bottom, 16)
+        }
+        .background(T.crema.ignoresSafeArea())
+        .presentationDetents([.medium, .large])
+        .presentationDragIndicator(.visible)
+        .tint(T.cobalt)
+    }
+}
