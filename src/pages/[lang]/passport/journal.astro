@@ -14,7 +14,7 @@ import PassportNav from '../../../components/PassportNav.astro';
 import DrinkPick from '../../../components/DrinkPick.astro';
 import { requireUser } from '../../../auth/guards';
 import { getDb } from '../../../db/client';
-import { DRINKS, JOURNAL_PAGE, journalCafes, journalCount, journalPage } from '../../../domain/collection';
+import { DRINKS, JOURNAL_PAGE, albumStatus, journalCafes, journalChoices, journalCount, journalPage } from '../../../domain/collection';
 import { focus, photosFor, photoSrcset, photoUrl } from '../../../domain/cafes';
 import { todayInBrussels } from '../../../domain/secret-stickers';
 import { plural } from '../../../domain/passport';
@@ -37,8 +37,7 @@ const [mine, { visits, next }, total] = await Promise.all([
 ]);
 type Visit = (typeof visits)[number];
 
-const villes = [...new Map(mine.map((c) => [c.cityId, c.cityName])).entries()].sort((a, b) => a[1].localeCompare(b[1], 'fr'));
-const annees = [...new Set(mine.flatMap((c) => c.years?.split(',') ?? []))].sort().reverse();
+const { villes, annees } = journalChoices(mine);
 const photos = vue === 'cafes' ? await photosFor(db, mine.map((c) => c.cafeId)) : new Map();
 const tri = sp.get('tri') === 'visites' ? 'visites' : 'recent';
 // Récents d'abord ; un souvenir sans date passe après les dates connues.
@@ -104,7 +103,7 @@ const cafeHref = (v: { countrySlug: string; citySlug: string; cafeSlug: string }
               <div class="a-body">
                 <a class="v-name hit" href={cafeHref(c)}>{c.cafeName}</a>
                 <span class="v-meta">{c.quartier ? `${c.quartier}, ${c.cityName}` : c.cityName}</span>
-                <StatusChip status={c.onSite ? 'confirmed' : c.noted ? 'declared' : 'souvenir'} />
+                <StatusChip status={albumStatus(c)} />
                 {c.last && <span class="v-meta">Dernier passage le <time datetime={c.last}>{dayLabel(c.last)}</time></span>}
                 {c.cafeStatus === 'closed' && <span class="v-meta">Café fermé</span>}
                 <a class="go small" href={u(`passport/journal/?cafe=${encodeURIComponent(c.cafeId)}`)}>{c.n > 1 ? `Voir les ${c.n} passages` : 'Voir le passage'}<span class="visually-hidden"> chez {c.cafeName}</span><Icon name="arrow-right" size={18} /></a>

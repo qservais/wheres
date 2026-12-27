@@ -22,6 +22,9 @@ const KIT: Record<string, { w: number; h: number; slugs: string[] }> = {
 
 const BY_SLUG = new Map(Object.entries(KIT).flatMap(([id, k]) => k.slugs.map((s) => [s, { file: `/brand/city-stamps/${id}.svg`, width: k.w, height: k.h }] as const)));
 
+/** Le timbre en PNG pour l'app, qui ne lit pas le SVG (scripts/brand-png.mjs) ; null si la ville n'a pas de dessin. */
+export const stampPng = (slug: string) => BY_SLUG.get(slug)?.file.replace('/city-stamps/', '/city-stamps/png/').replace('.svg', '.png') ?? null;
+
 /** Visa générique pour une ville sans timbre dessiné. */
 export const GENERIC_VISA: CityStamp = { file: '/brand/stamps/visa-city-generic.svg', width: 96, height: 96 };
 /** Timbre de la ville, ou le visa générique si le kit n'en a pas. */

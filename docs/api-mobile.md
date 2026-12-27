@@ -44,6 +44,8 @@ Tout statut autre que 200, ou une réponse qui n'est pas du JSON (le site sert u
     "priceNote": "Espresso à 2,80 €",
     "photos": [{ "url": "/media/cafes/01EXEMPLE/1.webp?v=tpcao0", "thumb": "/media/cafes/01EXEMPLE/1.w320.webp?v=tpcao0", "large": "/media/cafes/01EXEMPLE/1.w1080.webp?v=tpcao0", "author": "Kawa Liège", "platform": "instagram", "alt": "Le comptoir de Kawa" }],
     "sticker": null,
+    "distinctions": [{ "kind": "new", "label": "Nouveau !" }],
+    "addresses": [],
     "hours": [{ "weekday": 1, "opens": "08:30", "closes": "18:00" }, { "weekday": 2, "opens": "08:30", "closes": "18:00" }],
     "hoursVerifiedAt": "2026-12-20T09:00:00.000Z",
     "hoursSource": { "url": "https://kawa.example/horaires" },
@@ -77,6 +79,8 @@ Tout statut autre que 200, ou une réponse qui n'est pas du JSON (le site sert u
 | `description` | Le mot de la rédaction, ou `null`. |
 | `photos` | Chemins relatifs à l'origine du site. `thumb` fait 320 px de large, `large` 1080 px. `alt` : la description pour VoiceOver. Liste vide sans photo. |
 | `sticker` | Sticker d'un café partenaire, en PNG, sinon `null`. |
+| `distinctions` | Distinctions du guide, dans l'ordre de la fiche : `new`, `institution`, `popular`. Souvent vide. |
+| `addresses` | Toutes les adresses de la même maison, celle-ci comprise (`current`), ou vide si elle est seule. `label` et `detail` : les deux lignes de la carte d'adresse. Chaque adresse reste un café distinct, avec ses propres visites. |
 | `hours` | `weekday` : 0 pour lundi, 6 pour dimanche. Heures en `HH:MM`. Une fermeture avant l'ouverture veut dire après minuit. |
 | `hoursVerifiedAt` | Vérification la plus ancienne de la semaine, ou `null` sans horaires. |
 | `exceptions` | Jours particuliers validés, à partir d'aujourd'hui. `closed` vrai : fermé ce jour. `opens` et `closes` à `null` : heures non précisées. |
@@ -144,7 +148,7 @@ Ces routes existent pour le site et servent aussi aux apps, avec la session du s
 
 ## Écrans d'un membre
 
-Lectures privées pour les écrans natifs, avec la session du site. Toujours 200 et `private, no-store`. Sans session : `{ "signedIn": false }` et rien d'autre, sauf la Boutique, dont le catalogue se lit sans compte. Aucune route n'attribue ni ne marque quoi que ce soit comme vu.
+Lectures privées pour les écrans natifs, avec la session du site. Toujours 200 et `private, no-store`. Sans session : `{ "signedIn": false }` et rien d'autre, sauf la Boutique, dont le catalogue se lit sans compte. Aucune de ces lectures n'attribue ni ne marque quoi que ce soit comme vu ; seule l'action `POST /api/me/stickers/` attribue, à la demande.
 
 Une panne ne veut jamais dire « déconnecté » : si la session ne peut pas être lue, ces routes, `GET /api/favorites/` et `GET /api/visits/` répondent 503 (`{ "error": "indisponible" }`). L'app garde ce qu'elle montrait et réessaie. Seul un 200 avec `signedIn` faux veut dire déconnecté.
 
@@ -159,9 +163,17 @@ Deux écritures communes au site ont lieu avant la route, dans `src/middleware.t
 | `GET /api/me/shop/` | Boutique : solde, mes bons, stickers en vente, offres | 1, 4 |
 | `GET /api/me/bons/?cafeId=` | « Présenter mon bon » : un bon utilisable à cette adresse, ou `null` | 0, 1 |
 | `GET /api/me/favorites/` | À visiter, puis déjà visités | 0, 2 |
-| `GET /api/me/journal/?cafeId=` | Mes passages dans un café, avec ma note et ma photo | 0, 2 |
+| `GET /api/me/journal/` | Mon journal, filtré ou pour un seul café, avec mes notes et mes photos | 0, 3 (2 avec `cafeId` ou `apres`) |
+| `GET /api/me/year/` | Mon année en cafés | 0, 3 (jusqu'à 14 si un sticker date de l'année) |
+| `GET /api/me/month/?m=` | Mes petites manies d'un mois | 0, 1 |
+| `POST /api/me/stickers/` | Attribue les stickers mérités en attente | |
+| `GET /api/me/secrets/{id}.png` | L'image d'un sticker secret que j'ai | 0, 1 |
+| `GET /api/me/woffees/` | Mon relevé de woffees | 0, 10 |
+| `GET /api/me/friends/` | Mes amis | 0, 5 |
+| `GET /api/me/contributions/` | Mes contributions | 0, 1 |
+| `GET /api/me/settings/` | Mes réglages | 0, 2 |
 
-S'y ajoute la lecture de la session, commune à toutes les routes. Le détail public d'un café (`/api/cafes/{ville}/{café}.json`) en fait 13. `cafeId` absent : 400.
+S'y ajoute la lecture de la session, commune à toutes les routes. Le détail public d'un café (`/api/cafes/{ville}/{café}.json`) en fait 14. `/api/me/bons/` sans `cafeId` : 400.
 
 ### Moi
 
@@ -176,7 +188,7 @@ S'y ajoute la lecture de la session, commune à toutes les routes. Le détail pu
 
 ```json
 { "signedIn": true, "woffees": 370, "counts": { "cafes": 12, "cities": 1, "stickers": 10 }, "pending": false, "activeCity": "liege",
-  "cities": [{ "slug": "liege", "name": "Liège", "countrySlug": "belgique", "cafes": 12, "discovered": true, "complete": false, "progress": { "current": 12, "target": 37, "hint": "Encore 25 cafés à découvrir." }, "firstDay": "2026-10-17" }],
+  "cities": [{ "slug": "liege", "name": "Liège", "countrySlug": "belgique", "cafes": 12, "discovered": true, "complete": false, "progress": { "current": 12, "target": 37, "hint": "Encore 25 cafés à découvrir." }, "firstDay": "2026-10-17", "stamp": "/brand/city-stamps/png/liege.png" }],
   "recent": [{ "id": "01VISITE", "day": "2026-12-26", "status": "confirmed", "drink": "Flat white", "cafe": { "id": "01EXEMPLE", "slug": "kawa", "name": "Kawa", "citySlug": "liege", "cityName": "Liège", "countrySlug": "belgique" } }],
   "stickers": [{ "id": "bronze:liege", "name": "Liège · Bronze", "description": "5 cafés de Liège.", "family": "ville", "art": "/brand/stickers/png/02-bronze-5.png", "seen": true, "awardedOn": "2026-11-02" }],
   "goals": [{ "id": "or:liege", "name": "Liège · Or", "description": "19 cafés de Liège.", "family": "ville", "art": "/brand/stickers/png/04-half-city.png", "current": 12, "target": 19, "href": "/fr/belgique/liege/?nonvisites=1#toutes" }],
@@ -186,8 +198,9 @@ S'y ajoute la lecture de la session, commune à toutes les routes. Le détail pu
 ```
 
 - `day` suit la précision du souvenir : `2026-12-26`, `2026-12`, ou `null` sans date. `status` : `confirmed`, `declared` ou `souvenir`.
-- `pending` : un sticker est mérité mais pas encore attribué. La lecture ne l'attribue pas ; le passeport du site le fait à son ouverture, un tampon aussi. L'app peut alors ouvrir `/fr/passport/`.
-- `art` : PNG, ou `null` quand le site dessine un repli. Un sticker secret (`family` : `secret`) n'est là qu'une fois obtenu, avec un dessin SVG. `seen` faux : il n'a pas encore été révélé ; l'app joue la révélation avant de l'afficher dans la collection, puis envoie `POST /api/scc/reveal/`, qui les marque tous comme vus. `seen` est toujours vrai pour les autres stickers. Rien ne dit combien il en reste ni lesquels.
+- `pending` : un sticker est mérité mais pas encore attribué. La lecture ne l'attribue pas ; le passeport du site le fait à son ouverture, un tampon aussi. L'app envoie alors `POST /api/me/stickers/` (plus bas).
+- `stamp` : le timbre de la ville en PNG (800 px sur le grand côté), ou `null` sans dessin.
+- `art` : PNG, ou `null` quand le site dessine un repli. Un sticker secret (`family` : `secret`) n'est là qu'une fois obtenu, avec une image à lui (`/api/me/secrets/{id}.png`, même session). `seen` faux : il n'a pas encore été révélé ; l'app joue la révélation avant de l'afficher dans la collection, puis envoie `POST /api/scc/reveal/`, qui les marque tous comme vus. `seen` est toujours vrai pour les autres stickers. Rien ne dit combien il en reste ni lesquels.
 
 ### Boutique
 
@@ -199,10 +212,11 @@ S'y ajoute la lecture de la session, commune à toutes les routes. Le détail pu
 ```
 
 - `bons` : à utiliser d'abord, puis utilisés et expirés. Jamais de code : il se lit sur le bon, à `url`. `counter` : code comptoir, que le membre déclare utilisé lui-même. `lastDay` : dernier jour compris.
+- `rules` et `rulesNote` : « Gagner des woffees », `[{ "woffees": 30, "label": "Première visite confirmée sur place d’un café" }]`, aussi pour un invité. L'app n'écrit aucun montant elle-même.
 - État d'un sticker : `owned`, `locked` (obtenir `requires` d'abord), `guest`, `missing` (il manque `missing` woffees), `available`.
 - État d'une offre : `held` (un bon à utiliser d'abord), `once_done`, `later` (dès `againOn`), `sold_out`, `missing`, `guest`, `available`. Le serveur garde le dernier mot à l'échange.
 
-### Bon d'un café, À visiter, journal d'un café
+### Bon d'un café, À visiter, journal
 
 ```json
 { "signedIn": true, "count": 1, "bon": { "id": "01BON", "state": "active", "…": "comme dans la Boutique" } }
@@ -211,14 +225,94 @@ S'y ajoute la lecture de la session, commune à toutes les routes. Le détail pu
 { "signedIn": true, "toVisit": [{ "id": "01EXEMPLE", "slug": "kawa", "name": "Kawa", "citySlug": "liege", "cityName": "Liège", "countrySlug": "belgique", "address": "Rue Hors-Château 5", "cafeStatus": "published", "status": "saved" }], "visited": [] }
 ```
 ```json
-{ "signedIn": true, "total": 2, "passages": [{ "id": "01VISITE", "day": "2026-12-26", "status": "confirmed", "drink": "Flat white", "note": "En terrasse.", "photo": "/api/visits/01VISITE/photo/" }], "next": null }
+{ "signedIn": true, "total": 2, "passages": [{ "id": "01VISITE", "day": "2026-12-26", "status": "confirmed", "drink": "Flat white", "cafe": { "id": "01EXEMPLE", "…": "comme au Passeport" }, "note": "En terrasse.", "photo": "/api/visits/01VISITE/photo/" }], "next": null }
 ```
 
 - Plusieurs bons utilisables : `bon` est celui qui finit le plus tôt, `count` les compte tous.
 - À visiter : photo, horaires et position sont dans `/api/cafes.json`, par `id`. Un café fermé pour de bon n'y est plus, d'où le nom et l'adresse ici.
-- Le journal est la seule route où sort une note privée, pour son auteur. La photo demande la même session. Trente passages par tranche : `next` se repasse dans `apres`.
+- Le journal est la seule route où sort une note privée, pour son auteur. La photo demande la même session. Trente passages par tranche : `next` se repasse dans `apres`, avec les mêmes filtres.
+- Filtres du journal : `cafeId`, `ville` (identifiant), `statut` (`confirmed`, `declared`, `souvenir`), `annee`. Sans `cafeId`, la première tranche porte aussi `filters` (`cities`, `years`, `statuses`) et `cafes`, la liste « Mes cafés » (`passages`, `lastDay`, `status`, `quartier`). `cafes` dit aussi à la carte ce qui est déjà visité.
 
-Code : `src/domain/me.ts` (forme), `src/lib/member-json.ts` (session et cache), `src/pages/api/me/`. Les règles viennent des fonctions que lisent les pages (`loadPassport`, `offerState`, `stickerState`, `visibleGoals`, `loadToVisit`). Tests : `tests/integration/me-routes.test.ts`.
+### Année et mois
+
+```json
+{ "signedIn": true, "year": 2026, "passages": 36, "shareText": "Mon année 2026 en cafés : 12 cafés différents, 8 tampons sur place.", "quartiers": ["Centre", "Outremeuse"], "stickers": [{ "id": "bronze:liege", "…": "comme au Passeport" }],
+  "screens": [{ "id": "cafes", "title": "Tes cafés", "value": 12, "name": null, "unit": "cafés différents", "note": "36 passages…", "recap": "cafés différents" }, { "id": "boisson", "title": "Ta boisson la plus prise", "value": null, "name": "Flat white", "unit": "notée 6 fois cette année", "note": null, "recap": "boisson la plus prise" }] }
+```
+```json
+{ "signedIn": true, "off": false, "month": "2026-12", "label": "décembre 2026", "current": true, "previous": "2026-11", "next": null, "passages": 13, "figures": [{ "value": 13, "unit": "passages" }], "lines": [{ "id": "boisson", "title": "Ta boisson du mois", "name": "Flat white", "note": "4 de tes 6 boissons notées, soit 67 %" }], "shareText": "Mon mois de décembre 2026 en cafés…" }
+```
+
+- Un écran sans donnée n'est pas dans la liste. `value` est un chiffre à compter, `name` un nom : l'un des deux est toujours `null`. `recap` : son libellé dans le récapitulatif, ou `null` s'il n'y est pas.
+- L'année ne donne que le nombre de stickers secrets, jamais lesquels.
+- `off` vrai : les manies sont coupées sur cet appareil. Le réglage est un cookie de la webview (`wc_manies`) : la requête doit le porter.
+
+### Stickers en attente
+
+`POST /api/me/stickers/`, sans corps, quand le Passeport répond `pending` vrai. Elle appelle la fonction que le passeport du site appelle à son ouverture : mêmes stickers, mêmes woffees, aucune règle à part.
+
+```json
+{ "signedIn": true, "stickers": [{ "id": "bronze:liege", "name": "Liège · Bronze", "description": "5 cafés de Liège.", "family": "ville", "art": "/brand/stickers/png/02-bronze-5.png", "seen": true }], "woffees": 420 }
+```
+
+`stickers` : ceux que cet appel vient de donner, à révéler. Renvoyée, ou envoyée deux fois en même temps, elle ne donne et n'annonce rien de plus. Si la réponse se perd, relire le Passeport : les stickers y sont. Sans session : 401. L'app relit ensuite le Passeport.
+
+### Relevé, amis, contributions, réglages
+
+```json
+{ "signedIn": true, "woffees": 370, "entries": [{ "day": "2026-12-26", "label": "Visite chez Kawa", "amount": 30, "balance": 370 }] }
+```
+```json
+{ "signedIn": true, "handle": "lea-cafe", "shareUrl": "/fr/membres/lea-cafe/", "hidesVisits": false, "sees": "Une fois amis, chacun voit…", "incoming": [{ "id": "01DEMANDE", "name": "max", "url": null }], "outgoing": [],
+  "friends": [{ "id": "01AMI", "name": "noe", "url": null, "cafes": 4, "last": [{ "name": "Kawa", "url": "/fr/belgique/liege/kawa/", "week": "cette semaine" }] }], "board": [{ "rank": 1, "name": "lea-cafe", "cafes": 5, "me": true }] }
+```
+```json
+{ "signedIn": true, "contributions": [{ "id": "01PROPOSITION", "day": "2026-12-20", "name": "Chez Test", "url": null, "kind": "new_place", "kindLabel": "Nouveau café", "status": "pending", "statusLabel": "En attente", "message": null, "canWithdraw": true }] }
+```
+```json
+{ "signedIn": true, "email": "lea@example.test", "handle": "lea-cafe", "publicName": "Léa", "lang": "fr", "profileUrl": "/fr/membres/lea-cafe/", "profilePublic": true, "rankingOptIn": true, "friendsHideVisits": false, "emailRecap": true, "visitQuestions": true,
+  "device": { "dhab": true, "dhabSince": null, "manies": true, "pres": true }, "blocked": [{ "id": "01MEMBRE", "name": "Membre", "since": "2026-12-01" }] }
+```
+
+- Amis : `cafes` vaut `null` et `last` est vide quand l'un des deux cache ses passages. Une demande envoyée ne dit jamais si le pseudo existe : l'app ne l'invente pas. `board` est vide sans ami.
+- Réglages : `device` vient de cookies propres à la webview. Les rappels et alertes de l'iPhone ne sont pas ici, ils vivent sur l'appareil.
+
+## Carte
+
+`/api/cafes.json` suffit pour les points, les filtres, l'état d'ouverture, la photo et la distance (calculée sur l'appareil). Il n'y manque que ce qui dépend du membre : « déjà visité » vient de `cafes` dans `GET /api/me/journal/`. Le point important d'une photo recadrée (`focal`) n'est pas exposé : l'app centre l'image.
+
+## Écritures existantes
+
+L'app se sert des routes du site, avec sa session, en formulaire. `Accept: application/json` donne la réponse JSON quand la colonne en décrit une ; sinon la route redirige. Une écriture ne se rejoue pas d'elle-même après une réponse perdue : relire d'abord.
+
+| Geste | Route | Champs | JSON |
+|---|---|---|---|
+| Ami : demander | `POST /api/friends/` | `action=request`, `handle` | `{ ok, id? }` ou `{ error, message }` |
+| Ami : accepter, annuler ou retirer, bloquer | `POST /api/friends/` | `action=accept`, `drop` ou `block`, `id` | pareil |
+| Proposer (Éclaireurs) | `POST /api/contributions/` | `type`, `cle`, `cafeId?`, champs du sujet, `photo?`, `autre?` | `{ id }` ou `{ error, message, matches? }` |
+| Retirer une proposition | `POST /api/contributions/retirer/` | `id` | non : 303, `?retrait=ok` si c'est fait |
+| Pseudo, profil public, classement | `POST /api/profile/` | `handle?`, `profilePublic?`, `rankingOptIn?` (`on` ou `off`, absent : inchangé) | `{ handle, profilePublic, rankingOptIn }` ou `{ error }` |
+| Pseudo et nom public | `POST /fr/profil/parametres/` | `section=identite`, `handle`, `publicName` (les deux, vide efface) | non : la page |
+| Langue, récap, questions, réglages de l'appareil | `POST /fr/profil/parametres/` | `section=prefs`, `lang`, `emailRecap` (absent : éteint), `visitQuestions?`, `dhab?`, `manies?`, `pres?` | non : la page |
+| Habitudes remises à zéro | `POST /fr/profil/parametres/` | `section=dhab`, `since=zero` ou `tout` | non : la page |
+| Visibilité, passages cachés aux amis | `POST /fr/profil/parametres/` | `section=public`, `profilePublic`, `rankingOptIn`, `friendsHideVisits` (absent : éteint) | non : la page |
+| Débloquer un membre | `POST /fr/profil/parametres/` | `section=blocages`, `blocked` | non : la page |
+| Se déconnecter | `POST /fr/profil/parametres/` | `action=logout` | non : 303 |
+| Exporter mes données | `GET /api/account/export/` | | un fichier JSON |
+| Supprimer mon compte | `POST /api/account/delete/` | connexion de moins de 24 h | non : 303 |
+| Date d'un passage | `POST /api/visits/{id}/date/` | `visitedOn` | non : 303, `erreur=date` si refusée |
+| Boisson d'un passage | `POST /api/visits/{id}/drink/` | `drink` (vide efface) | `{ drink }` |
+| Note et photo d'un passage | `POST /api/visits/{id}/note/` | `note?`, `photo?` | `{ ok }` |
+| Supprimer un passage | `POST /api/visits/{id}/delete/` | | `{ balance }` |
+| Souvenirs | `POST /api/visits/past/` | JSON `{ items: [{ cafeId, visitedOn? }] }` | `{ added, woffees, newBadges, completedCities }` |
+| Échanger une offre | `POST /api/shop/redeem/` | `offerId`, `key` (ULID tiré par l'app : la même clé ne débite qu'une fois) | `{ id, code, balance, sticker }` ou `{ error }` |
+| Échanger un sticker | `POST /api/shop/sticker/` | `stickerId` | `{ stickerId, price, balance }` ou `{ error }` |
+| Bon à code comptoir utilisé | `POST /api/shop/used/` | `bon` | `{ id, usedAt }` ou `{ error }` |
+| Secrets révélés | `POST /api/scc/reveal/` | | 204 |
+
+Les réglages passés par la page Paramètres restent mieux servis par la page embarquée : elle n'a pas de réponse JSON, et `section=prefs` éteint le récap si le champ manque.
+
+Code : `src/domain/me.ts` (forme), `src/lib/member-json.ts` (session et cache), `src/pages/api/me/`. Les règles viennent des fonctions que lisent les pages (`loadPassport`, `offerState`, `stickerState`, `visibleGoals`, `loadToVisit`, `yearStory`, `monthStory`, `loadReleve`, `listFriends`, `loadSettings`). Tests : `tests/integration/me-routes.test.ts`.
 
 ## Pages du site embarquées dans l'app V3
 

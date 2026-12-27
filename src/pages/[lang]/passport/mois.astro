@@ -6,7 +6,7 @@ import Base from '../../../layouts/Base.astro';
 import Icon from '../../../components/Icon.astro';
 import { requireUser } from '../../../auth/guards';
 import { getDb } from '../../../db/client';
-import { loadJournal, manies, monthLabel, pct, pickMonth, shareText } from '../../../domain/manies';
+import { loadJournal, monthLabel, monthStory, shareText } from '../../../domain/manies';
 import { clock, maniesOff } from '../../../lib/comme-dhab';
 import { isPublishedLang } from '../../../lib/i18n';
 import '../../../styles/account.css';
@@ -18,24 +18,7 @@ Astro.response.headers.set('cache-control', 'private, no-store');
 const u = (p: string) => `/${lang}/${p}`;
 const off = maniesOff(Astro.cookies, me.id);
 const journal = off ? [] : await loadJournal(getDb(env), me.id);
-const now = clock(Astro.cookies), cur = pickMonth(null, now), month = pickMonth(Astro.url.searchParams.get('m'), now);
-// Les mois voisins qui ont quelque chose à raconter, et toujours le mois en cours.
-const months = [...new Set([...journal.filter((v) => v.retro !== 'unknown').map((v) => v.visitedOn.slice(0, 7)).filter((x) => x <= cur), cur])].sort();
-const prev = months.findLast((x) => x < month), next = months.find((x) => x > month);
-const m = manies(month, journal), label = monthLabel(month);
-const s = (n: number, one: string, many = `${one}s`) => (n > 1 ? many : one);
-const figures = [
-  [m.passages, s(m.passages, 'passage')],
-  [m.cafes, s(m.cafes, 'café différent', 'cafés différents')],
-  ...(m.nouveaux ? [[m.nouveaux, s(m.nouveaux, 'nouveau café', 'nouveaux cafés')]] : []),
-] as [number, string][];
-// Chaque part dit son dénominateur : « 4 de tes 6 boissons notées, soit 67 % ».
-const of = (p: { n: number; sur: number }, what: string) => `${p.n} de tes ${p.sur} ${what}, soit ${pct(p)} %`;
-const lines = [
-  m.boisson && { id: 'boisson', t: 'Ta boisson du mois', v: m.boisson.label, d: of(m.boisson, 'boissons notées') },
-  m.quartier && { id: 'quartier', t: 'Ton quartier', v: m.quartier.key, d: of(m.quartier, m.jours === m.passages ? 'passages' : 'passages datés au jour') },
-  m.creneau && { id: 'creneau', t: 'Ton créneau', v: m.creneau.key, d: of(m.creneau, 'tampons sur place') },
-].flatMap((l) => l || []);
+const { month, cur, prev, next, label, m, figures, lines } = monthStory(journal, Astro.url.searchParams.get('m'), clock(Astro.cookies));
 ---
 <Base lang={lang} title="Mes petites manies" description="Ton mois en cafés, d’après ton passeport." canonical={new URL(`/${lang}/passport/mois/`, Astro.site).href} noindex>
   <div class="acct wrap mn" data-manies>

@@ -289,6 +289,12 @@ export function myContributions(db: Db, userId: string, limit = 200) {
 }
 export type MyContribution = Awaited<ReturnType<typeof myContributions>>[number];
 
+/** Une proposition telle que son auteur la lit : son nom, si sa fiche est en ligne, si elle peut encore se retirer. */
+export function contributionLine(c: MyContribution) {
+  const p = payloadOf(c);
+  return { name: c.cafe ?? (p.kind === 'new_place' ? p.name : ''), linked: !!c.cafeSlug && c.cafeStatus !== 'draft' && c.cafeStatus !== 'to_verify', open: (OPEN_STATUS as readonly string[]).includes(c.status) };
+}
+
 /** Le mot du suivi : titre et phrase, selon la décision. */
 export function decisionMessage(c: Pick<MyContribution, 'kind' | 'status' | 'cafe' | 'city' | 'memberReason'>, lang = 'fr'): { title: string; body: string } | null {
   const v = { cafe: c.cafe ?? '', city: c.city ?? '' };

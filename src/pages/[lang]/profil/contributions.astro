@@ -6,7 +6,7 @@ import ContribSheet from '../../../components/ContribSheet.astro';
 import Icon, { type IconName } from '../../../components/Icon.astro';
 import { requireUser } from '../../../auth/guards';
 import { getDb } from '../../../db/client';
-import { decisionMessage, myContributions, OPEN_STATUS, type ContributionStatus, payloadOf } from '../../../domain/contributions';
+import { contributionLine, decisionMessage, myContributions, type ContributionStatus } from '../../../domain/contributions';
 import { ECLAIREURS } from '../../../lib/features';
 import { isPublishedLang, t } from '../../../lib/i18n';
 import '../../../styles/account.css';
@@ -19,7 +19,6 @@ const rows = await myContributions(getDb(env), me.id);
 const u = (p: string) => `/${lang}/${p}`;
 const day = (d: Date) => d.toLocaleDateString(lang === 'fr' ? 'fr-BE' : lang, { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Europe/Brussels' });
 const ICON: Record<ContributionStatus, IconName> = { pending: 'clock', review: 'search', accepted: 'check-circle', refused: 'minus', duplicate: 'copy', withdrawn: 'close', cancelled: 'refresh' };
-const isOpen = (s: ContributionStatus) => (OPEN_STATUS as readonly string[]).includes(s);
 const propose = u('contribuer/?type=new_place');
 ---
 <Base lang={lang} title={t(lang, 'contrib.mine')} description={t(lang, 'contrib.mine.desc')} canonical={new URL(u('profil/contributions/'), Astro.site).href} noindex>
@@ -32,14 +31,14 @@ const propose = u('contribuer/?type=new_place');
       <>
         <ol class="mc-list" role="list">
           {rows.map((c) => {
-            const p = payloadOf(c), said = decisionMessage(c, lang), name = c.cafe ?? (p.kind === 'new_place' ? p.name : '');
+            const said = decisionMessage(c, lang), { name, linked, open } = contributionLine(c);
             return (
               <li>
                 <p class="mc-top"><time datetime={c.createdAt.toISOString().slice(0, 10)}>{day(c.createdAt)}</time><span class:list={['mc-state', c.status]}><Icon name={ICON[c.status]} size={16} />{t(lang, `contrib.status.${c.status}`)}</span></p>
-                <h2>{c.cafeSlug && c.cafeStatus !== 'draft' && c.cafeStatus !== 'to_verify' ? <a href={u(`${c.country}/${c.citySlug}/${c.cafeSlug}/`)}>{name}</a> : name}</h2>
+                <h2>{linked ? <a href={u(`${c.country}/${c.citySlug}/${c.cafeSlug}/`)}>{name}</a> : name}</h2>
                 <p class="mc-kind">{t(lang, `contrib.kind.${c.kind}`)}</p>
                 {said && <p class="mc-said"><strong>{said.title}</strong> {said.body}</p>}
-                {isOpen(c.status) && (
+                {open && (
                   <form method="post" action="/api/contributions/retirer/"><input type="hidden" name="id" value={c.id} /><button type="submit" aria-label={`${t(lang, 'contrib.withdraw')} : ${name}, ${t(lang, `contrib.kind.${c.kind}`)}`}>{t(lang, 'contrib.withdraw')}</button></form>
                 )}
               </li>

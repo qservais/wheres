@@ -1,9 +1,9 @@
 import type { APIRoute } from 'astro';
-import { cafeJournal } from '../../../domain/me';
-import { memberJson, noCafe } from '../../../lib/member-json';
+import { journalView } from '../../../domain/me';
+import { memberJson } from '../../../lib/member-json';
 
-/** GET ?cafeId=&apres= → { signedIn, total, passages, next } : mes passages dans ce café, notes et photos comprises. `apres` : le `next` de la tranche d'avant. */
+/** GET ?cafeId=&ville=&statut=&annee=&apres= → mes passages, notes et photos comprises, par tranches de 30 (`apres` : le `next` d'avant). Sans `cafeId`, la première tranche porte aussi `filters` et `cafes`. */
 export const GET: APIRoute = ({ locals, url }) => {
-  const cafeId = url.searchParams.get('cafeId');
-  return cafeId ? memberJson(locals.user, (db, me) => cafeJournal(db, me, cafeId, url.searchParams.get('apres') ?? '')) : noCafe();
+  const q = (k: string) => url.searchParams.get(k) ?? '';
+  return memberJson(locals.user, (db, me) => journalView(db, me, { ville: q('ville'), statut: q('statut'), annee: q('annee'), cafe: q('cafeId') }, q('apres')));
 };

@@ -281,6 +281,14 @@ export function journalCafes(db: Db, userId: string) {
     .where(eq(visits.userId, userId)).groupBy(cafes.id);
 }
 
+/** Statut d'un café de « Mes cafés » : le meilleur de ses passages. */
+export const albumStatus = (c: { onSite: number; noted: number }) => (c.onSite ? 'confirmed' : c.noted ? 'declared' : 'souvenir');
+/** Villes et années que les filtres du journal proposent. */
+export const journalChoices = (mine: Awaited<ReturnType<typeof journalCafes>>) => ({
+  villes: [...new Map(mine.map((c) => [c.cityId, c.cityName])).entries()].sort((a, b) => a[1].localeCompare(b[1], 'fr')),
+  annees: [...new Set(mine.flatMap((c) => c.years?.split(',') ?? []))].sort().reverse(),
+});
+
 /** Nombre de passages pour ces filtres. */
 export async function journalCount(db: Db, userId: string, f: JournalFilters) {
   const r = await db.select({ n: count() }).from(visits).innerJoin(cafes, eq(cafes.id, visits.cafeId)).innerJoin(cities, eq(cities.id, cafes.cityId))

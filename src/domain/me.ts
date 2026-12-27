@@ -1,22 +1,31 @@
-// Écrans d'un membre pour l'app iPhone (docs/api-mobile.md) : Moi, Passeport, Boutique, bon d'un café, À visiter, journal d'un café.
-// Lecture seule : rien n'est attribué ni marqué vu. Les règles restent dans les fonctions que lisent les pages ; ici, seulement la forme du JSON.
+// Écrans d'un membre pour l'app iPhone (docs/api-mobile.md) : Moi, Passeport, Boutique, bon d'un café, À visiter, journal, année, mois, amis, contributions, réglages.
+// Lecture seule : rien n'est attribué ni marqué vu, sauf `claimStickers`, une action explicite. Les règles restent dans les fonctions que lisent les pages ; ici, seulement la forme du JSON.
 import { and, eq, isNull } from 'drizzle-orm';
 import type { SessionUser } from '../auth/auth';
 import type { Db } from '../db/client';
 import { businessManagers, user as users } from '../db/schema';
 import { visitStatus } from '../lib/cafe-status';
+import { stampPng } from '../lib/city-stamps';
+import { ECLAIREURS } from '../lib/features';
+import { t } from '../lib/i18n';
 import { bonState, civilDay, lastCivilDay, offerCafe, offerState, offerText } from '../lib/offers';
 import { hasPending, reachHref, stickerName, visibleGoals, withinReach } from '../lib/sticker-collection';
 import { badgeArtSrc, ownedSticker, partnerStickerOf, stickerPng, stickerSrc } from '../lib/stickers';
-import { DRINKS, journalCount, journalPage, listFavorites, loadToVisit, type Drink } from './collection';
-import { pendingRequests } from './friends';
+import { evaluateBadges, type BadgeInfo } from './badges';
+import { albumStatus, DRINKS, journalCafes, journalChoices, journalCount, journalPage, listFavorites, loadToVisit, type Drink, type JournalFilters } from './collection';
+import { contributionLine, decisionMessage, myContributions } from './contributions';
+import { FRIEND_SEES, friendBoard, listFriends, pendingRequests } from './friends';
 import { waitingCount } from './gestion';
+import { loadJournal, monthStory, shareText } from './manies';
 import { cityHint, goalText, loadPassport } from './passport';
 import { loadQuest } from './quests';
+import { GAIN_NOTE, gainRules, loadReleve } from './releve';
 import { mySecrets } from './secret-stickers';
+import { loadSettings } from './settings';
 import { activeOffers, myRedemptions, myStickers, stickerSections, stickerState } from './shop';
 import { loadStreak } from './streak';
 import { balance, WOFFEE_RULES } from './woffees';
+import { loadYear, yearStory } from './year';
 
 /** Ce que Moi sait du membre, pour la page et pour l'app. */
 export async function loadMe(db: Db, me: SessionUser) {
@@ -65,14 +74,14 @@ export async function passportView(db: Db, me: SessionUser) {
     activeCity: pp.active?.slug ?? null,
     cities: pp.carnet.filter((c) => c.ref || c.discovered).map((c) => ({
       slug: c.slug, name: c.name, countrySlug: c.countrySlug, cafes: c.cafes.size, discovered: c.discovered, complete: c.complete,
-      progress: c.ref ? { ...c.ref, hint: cityHint(c.ref) } : null, firstDay: c.first ? passage(c.first).day : null,
+      progress: c.ref ? { ...c.ref, hint: cityHint(c.ref) } : null, firstDay: c.first ? passage(c.first).day : null, stamp: stampPng(c.slug),
     })),
     recent: pp.history.filter((v) => v.retro !== 'unknown').slice(0, 5).map((v) => ({ ...passage(v), cafe: place(v) })),
     stickers: [
-      ...pp.mine.map((b) => ({ id: b.badgeId, name: stickerName(info[b.badgeId]), description: info[b.badgeId].description, family: info[b.badgeId].family as string, art: png(badgeArtSrc(b.badgeId)), seen: true, at: new Date(b.awardedAt) })),
+      ...pp.mine.map((b) => ({ ...badgeView(b.badgeId, info), at: new Date(b.awardedAt) })),
       ...pp.shopMine.map((b) => { const s = ownedSticker(b.stickerId)!; return { id: s.id, name: s.info.name, description: s.info.description, family: s.info.family as string, art: png(stickerSrc(s.art)), seen: true, at: new Date(b.createdAt) }; }),
-      // Sticker secret : seulement une fois obtenu. `seen` faux : sa révélation reste à jouer. Son dessin n'existe qu'en SVG.
-      ...secrets.map((s) => ({ id: s.id as string, name: s.label ?? s.name, description: s.explanation ?? s.message, family: 'secret', art: `/api/scc/${s.id}.svg`, seen: s.seen, at: new Date(s.awardedAt) })),
+      // Sticker secret : seulement une fois obtenu. `seen` faux : sa révélation reste à jouer. Son image ne sort que pour qui l'a.
+      ...secrets.map((s) => ({ id: s.id as string, name: s.label ?? s.name, description: s.explanation ?? s.message, family: 'secret', art: `/api/me/secrets/${s.id}.png`, seen: s.seen, at: new Date(s.awardedAt) })),
     ].sort((a, b) => +b.at - +a.at).map(({ at, ...s }) => ({ ...s, awardedOn: civilDay(at) })),
     goals: visibleGoals(pp).map((id) => ({ id, name: stickerName(info[id]), description: info[id].description, family: info[id].family, art: png(badgeArtSrc(id)), ...progress[id], href: reachHref(id, info[id], 'fr', pp.countryOf).href })),
     next: reach ? { id: reach.id, text: goalText(reach.id, info[reach.id], reach.p.target - reach.p.current) } : null,
@@ -94,7 +103,7 @@ export async function shopView(db: Db, me: SessionUser | null, now = new Date())
   const [offers, solde, mine, owned] = await Promise.all([activeOffers(db, now, { soldOut: true }), me ? balance(db, me.id) : null, me ? myRedemptions(db, me.id) : [], me ? myStickers(db, me.id) : []]);
   const ownedIds = new Set(owned.map((o) => o.stickerId)), bons = mine.map((r) => bonView(r, now));
   return {
-    woffees: solde,
+    woffees: solde, rules: gainRules().map(([woffees, label]) => ({ woffees, label })), rulesNote: GAIN_NOTE,
     bons: [...bons.filter((b) => b.state === 'active'), ...bons.filter((b) => b.state !== 'active')],
     sections: stickerSections().map((s) => ({ id: s.id, title: s.text, intro: s.intro, items: s.items.map((x) => ({
       id: x.id, name: x.name, line: x.line ?? null, price: x.price, art: png(stickerSrc(x)), requires: x.requires?.name ?? null, ...stickerState(x, ownedIds, solde),
@@ -125,9 +134,90 @@ export async function toVisitView(db: Db, me: SessionUser) {
   return { toVisit: todo.map(row), visited: done.map(row) };
 }
 
-/** Le journal du membre dans un café : le seul endroit où sortent sa note et sa photo, pour lui seul. */
-export async function cafeJournal(db: Db, me: SessionUser, cafeId: string, after = '') {
-  const f = { ville: '', statut: '', annee: '', cafe: cafeId };
-  const [page, total] = await Promise.all([journalPage(db, me.id, f, { after }), journalCount(db, me.id, f)]);
-  return { total, passages: page.visits.map((v) => ({ ...passage(v), note: v.notePrivate, photo: v.photoR2Key ? `/api/visits/${v.id}/photo/` : null })), next: page.next };
+type StickerView = { id: string; name: string; description: string; family: string; art: string | null; seen: boolean };
+/** Un sticker de règle, au dessin PNG de la planche. */
+const badgeView = (id: string, info: Record<string, BadgeInfo>): StickerView => ({ id, name: stickerName(info[id]), description: info[id].description, family: info[id].family, art: png(badgeArtSrc(id)), seen: true });
+
+/**
+ * Le journal du membre : le seul endroit où sortent ses notes et ses photos, pour lui seul. Sans café précis, la première tranche porte aussi
+ * de quoi filtrer et « Mes cafés » (`cafes`), comme la page.
+ */
+export async function journalView(db: Db, me: SessionUser, f: JournalFilters, after = '') {
+  const [page, total, mine] = await Promise.all([journalPage(db, me.id, f, { after }), journalCount(db, me.id, f), f.cafe || after ? null : journalCafes(db, me.id)]);
+  const { villes, annees } = journalChoices(mine ?? []);
+  return {
+    total, next: page.next,
+    passages: page.visits.map((v) => ({ ...passage(v), cafe: place(v), note: v.notePrivate, photo: v.photoR2Key ? `/api/visits/${v.id}/photo/` : null })),
+    ...(mine && {
+      filters: { cities: villes.map(([id, name]) => ({ id, name })), years: annees, statuses: ['confirmed', 'declared', 'souvenir'] },
+      cafes: mine.map((c) => ({ ...place(c), quartier: c.quartier, cafeStatus: c.cafeStatus, passages: c.n, lastDay: c.last, status: albumStatus(c) })),
+    }),
+  };
+}
+
+export async function yearView(db: Db, me: SessionUser) {
+  const y = await loadYear(db, me.id);
+  const info = y.stickers.length ? (await evaluateBadges(db, me.id, new Date(), { award: false })).info : {}, stickers = y.stickers.filter((id) => info[id]);
+  const { screens, shareText } = yearStory(y, stickers.length + y.secrets);
+  return {
+    year: y.year, passages: y.visits, shareText, quartiers: y.quartiers, stickers: stickers.map((id) => badgeView(id, info)),
+    screens: screens.map(({ id, title, n, name, unit, note, recap }) => ({ id, title, value: n ?? null, name: name ?? null, unit, note: note ?? null, recap: recap ?? null })),
+  };
+}
+
+/** « Mes petites manies ». `off` : coupées sur cet appareil (cookie), rien n'est lu. */
+export async function monthView(db: Db, me: SessionUser, { asked, off, now }: { asked: string | null; off: boolean; now: Date }) {
+  if (off) return { off };
+  const s = monthStory(await loadJournal(db, me.id), asked, now);
+  return {
+    off, month: s.month, label: s.label, current: s.month === s.cur, previous: s.prev ?? null, next: s.next ?? null, passages: s.m.passages,
+    figures: s.figures.map(([value, unit]) => ({ value, unit })), lines: s.lines.map((l) => ({ id: l.id, title: l.t, name: l.v, note: l.d })),
+    shareText: s.m.passages ? shareText(s.m) : null,
+  };
+}
+
+/** Attribue ce qui est déjà mérité, exactement comme le passeport du site à son ouverture (`loadPassport`, `award`). Rejouée, elle ne donne ni n'annonce rien de plus. */
+export async function claimStickers(db: Db, me: SessionUser) {
+  const { newly, info } = await loadPassport(db, me.id, { award: true });
+  return { stickers: newly.map((id) => badgeView(id, info)), woffees: await balance(db, me.id) };
+}
+
+export async function releveView(db: Db, me: SessionUser) {
+  const { releve, solde } = await loadReleve(db, me.id);
+  return { woffees: solde, entries: releve.map((e) => ({ day: civilDay(e.createdAt), label: e.label, amount: e.amount, balance: e.solde })) };
+}
+
+const profileUrl = (handle: string | null | undefined, open: boolean | undefined) => (handle && open ? `/fr/membres/${handle}/` : null);
+
+/** Mes amis, tels que la page les montre : une demande envoyée ne dit pas si le pseudo existe, un ami qui cache ses passages n'a ni nombre ni café. */
+export async function friendsView(db: Db, me: SessionUser) {
+  const [{ pub }, { incoming, outgoing, friends }, board] = await Promise.all([loadSettings(db, me.id), listFriends(db, me.id), friendBoard(db, me.id)]);
+  const who = (r: { id: string; handle: string | null; linked: boolean }) => ({ id: r.id, name: r.handle ?? 'Membre sans pseudo', url: profileUrl(r.handle, r.linked) });
+  return {
+    handle: pub?.handle ?? null, shareUrl: profileUrl(pub?.handle, pub?.profilePublic), hidesVisits: !!pub?.friendsHideVisits, sees: FRIEND_SEES,
+    incoming: incoming.map(who), outgoing: outgoing.map((r) => ({ id: r.id, name: r.handle })),
+    friends: friends.map((r) => ({ ...who(r), cafes: r.hides ? null : r.cafes, last: r.last.map((x) => ({ name: x.name, url: `/fr${x.href}`, week: x.week })) })),
+    board: friends.length && !pub?.friendsHideVisits ? board.map((r) => ({ rank: r.rank, name: r.handle, cafes: r.cafes, me: r.handle === pub?.handle })) : [],
+  };
+}
+
+export async function contributionsView(db: Db, me: SessionUser) {
+  const rows = ECLAIREURS ? await myContributions(db, me.id) : [];
+  return { contributions: rows.map((c) => {
+    const { name, linked, open } = contributionLine(c);
+    return {
+      id: c.id, day: civilDay(c.createdAt), name, url: linked ? `/fr/${c.country}/${c.citySlug}/${c.cafeSlug}/` : null,
+      kind: c.kind, kindLabel: t('fr', `contrib.kind.${c.kind}`), status: c.status, statusLabel: t('fr', `contrib.status.${c.status}`), message: decisionMessage(c), canWithdraw: open,
+    };
+  }) };
+}
+
+/** Réglages. `device` : ceux de l'appareil, dans des cookies que la route a lus. */
+export async function settingsView(db: Db, me: SessionUser, device: { dhab: boolean; dhabSince: string | null; manies: boolean; pres: boolean }) {
+  const { pub, blocked } = await loadSettings(db, me.id);
+  return {
+    email: me.email, handle: pub?.handle ?? null, publicName: pub?.publicName ?? null, lang: pub?.lang ?? 'fr', profileUrl: profileUrl(pub?.handle, pub?.profilePublic),
+    profilePublic: !!pub?.profilePublic, rankingOptIn: !!pub?.rankingOptIn, friendsHideVisits: !!pub?.friendsHideVisits, emailRecap: !!pub?.emailRecap, visitQuestions: !pub?.hideQuestions,
+    device, blocked: blocked.map((b) => ({ id: b.id, name: b.name, since: civilDay(b.createdAt) })),
+  };
 }

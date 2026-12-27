@@ -10,9 +10,7 @@ import StatusChip from '../../../components/StatusChip.astro';
 import { requireUser } from '../../../auth/guards';
 import { getDb } from '../../../db/client';
 import { evaluateBadges } from '../../../domain/badges';
-import { DRINKS } from '../../../domain/collection';
-import { plural } from '../../../domain/passport';
-import { loadYear } from '../../../domain/year';
+import { loadYear, yearStory } from '../../../domain/year';
 import { stampText } from '../../../lib/sticker-collection';
 import { isPublishedLang } from '../../../lib/i18n';
 
@@ -25,36 +23,10 @@ const y = await loadYear(db, user.id);
 // Noms et familles des stickers publics obtenus cette année, pour les dessiner. Les secrets n'ont ici qu'un nombre.
 const info = y.stickers.length ? (await evaluateBadges(db, user.id, new Date(), { award: false })).info : {};
 const stickers = y.stickers.filter((id) => info[id]);
-const stickerCount = stickers.length + y.secrets;
 const u = (p: string) => `/${lang}/${p}`;
-const month = (m: number) => new Date(Date.UTC(y.year, m - 1, 1)).toLocaleDateString('fr-BE', { month: 'long', timeZone: 'UTC' });
-const firstOn = y.first && new Date(`${y.first.on}T12:00:00Z`).toLocaleDateString('fr-BE', { ...(y.first.monthOnly ? {} : { day: 'numeric' }), month: 'long', timeZone: 'UTC' });
-
-// Un écran par donnée présente. n : chiffre qui se compte ; name : un nom (café, mois, boisson) ; recap : son libellé dans le récapitulatif.
-interface Screen { id: string; title: string; mascot: string; n?: number; name?: string; unit: string; note?: string; recap?: string }
-const candidates: (Screen | false | null)[] = [
-  y.visits > 0 && { id: 'cafes', title: 'Tes cafés', mascot: '20-cups', n: y.cafes, unit: y.cafes > 1 ? 'cafés différents' : 'café', recap: y.cafes > 1 ? 'cafés différents' : 'café',
-    note: y.visits > 1 ? `${y.visits} passages dans ton passeport cette année, tampons, visites notées et souvenirs datés confondus.` : '1 passage dans ton passeport cette année.' },
-  y.stamps > 0 && { id: 'tampons', title: 'Tes tampons', mascot: '07-check-in', n: y.stamps, unit: y.stamps > 1 ? 'tampons confirmés sur place' : 'tampon confirmé sur place',
-    recap: y.stamps > 1 ? 'tampons sur place' : 'tampon sur place', note: 'Ta présence au comptoir, vérifiée à chaque fois.' },
-  y.quartiers.length > 0 && { id: 'quartiers', title: 'Tes quartiers', mascot: '03-orient', n: y.quartiers.length, unit: y.quartiers.length > 1 ? 'quartiers explorés' : 'quartier exploré',
-    recap: y.quartiers.length > 1 ? 'quartiers' : 'quartier' },
-  stickerCount > 0 && { id: 'stickers', title: 'Tes stickers', mascot: '08-collection', n: stickerCount, unit: stickerCount > 1 ? 'stickers gagnés' : 'sticker gagné',
-    recap: stickerCount > 1 ? 'stickers' : 'sticker', note: y.secrets ? `Dont ${plural(y.secrets, 'sticker secret', 'stickers secrets')}.` : undefined },
-  y.top && { id: 'comptoir', title: 'Ton café le plus fréquenté', mascot: '06-favorite', name: y.top.cafe, unit: `${y.top.n} passages cette année`, recap: 'le plus fréquenté' },
-  y.month && { id: 'mois', title: 'Ton mois le plus actif', mascot: '09-milestone', name: month(y.month.month), unit: `${y.month.n} passages`, recap: 'mois le plus actif' },
-  y.streak > 0 && { id: 'serie', title: 'Ta plus longue série', mascot: '21-cycling', n: y.streak, unit: 'semaines de série', recap: 'semaines de série',
-    note: 'Chaque semaine validée par un tampon confirmé sur place.' },
-  y.drink && { id: 'boisson', title: 'Ta boisson la plus prise', mascot: '18-latte', name: DRINKS[y.drink.id], unit: `notée ${y.drink.n} fois cette année`, recap: 'boisson la plus prise' },
-  y.first && { id: 'premier', title: 'Ton premier café de l’année', mascot: '01-discover', name: y.first.cafe, unit: `${y.first.monthOnly ? 'en' : 'le'} ${firstOn}` },
-];
-const screens = candidates.filter((s): s is Screen => !!s);
+const { screens, figures, names, shareText } = yearStory(y, stickers.length + y.secrets);
 const total = screens.length + 2; // ouverture et récapitulatif
 const FLATS = ['cobalt', 'miel', 'tomate', 'crema']; // jamais deux écrans voisins du même aplat
-const figures = screens.flatMap((s) => (s.recap && s.n !== undefined ? [[String(s.n), s.recap]] : []));
-const names = screens.flatMap((s) => (s.recap && s.name ? [[s.name, s.recap]] : []));
-// Partage : un texte et l'adresse du site, jamais une page personnelle.
-const shareText = `Mon année ${y.year} en cafés : ${figures.slice(0, 3).map((r) => r.join(' ')).join(', ')}.`;
 ---
 <Base lang={lang} title="Mon année en cafés" description={`Ton année ${y.year} en cafés, avec tes vrais chiffres.`} canonical={new URL(`/${lang}/passport/annee/`, Astro.site).href} noindex tabbar={false}>
   <div class="yr" data-year>
