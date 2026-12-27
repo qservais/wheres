@@ -79,7 +79,7 @@ const CHECK = `JSON.stringify({
 })`;
 
 let horsLigne = 0; // nombre de fois où l'app a montré sa page hors ligne (réseau de l'émulateur pas encore prêt au lancement)
-async function evaluate() {
+async function evaluate(expression = CHECK) {
   const pages = (await (await fetch('http://127.0.0.1:9222/json')).json()).filter((p) => p.type === 'page');
   const page = pages.find((p) => p.url.includes('wheres.coffee')) ?? pages[0];
   if (!page) throw new Error('aucune page dans la webview');
@@ -93,7 +93,7 @@ async function evaluate() {
       await call('Runtime.evaluate', { expression: "document.getElementById('retry')?.click()" });
       throw new Error(`page hors ligne affichée (${page.url}), nouvel essai`);
     }
-    const { result: r } = await call('Runtime.evaluate', { expression: CHECK, returnByValue: true });
+    const { result: r } = await call('Runtime.evaluate', { expression, returnByValue: true });
     return JSON.parse(r.result.value);
   } finally { ws.close(); }
 }
@@ -252,6 +252,13 @@ await checkWeb('Passeport', '/fr/passport/');
 await sleep(2500);
 shot('9-passeport-web');
 log(`page hors ligne vue ${horsLigne} fois`);
+// Le grain du site mène à Explorer : le lien est intercepté dans la webview et rend la main à l'écran natif.
+assert.equal(await evaluate(`JSON.stringify((() => { const a = document.querySelector('[data-tabbar] a[href="/fr/explore/"]'); a?.click(); return !!a; })())`), true, 'pas de lien Explorer dans le grain du site');
+await until('Explorer natif depuis le grain du site', (n) => has(n, 'wc-explore') && has(n, 'wc-native-bar') && !webview(n), 20);
+log('lien Explorer du site : écran natif');
+nodes = await ui();
+tap(nodes.find((n) => n.text === 'Passeport'));
+await until('le site à nouveau', (n) => webview(n) && !has(n, 'wc-native-bar'));
 await backTo('retour du site vers Explorer', (n) => has(n, 'wc-explore') && has(n, 'wc-native-bar') && !webview(n), 20);
 shot('10-retour-du-site');
 
@@ -286,5 +293,30 @@ if (DEBUG_APK) {
   launch();
   await until('build debug, mode par défaut', (n) => has(n, 'wc-explore') && rows(n).length >= 3);
   shot('14-debug-natif');
+
+  // Hors ligne : la dernière liste connue, et le bandeau qui le dit.
+  sh(`am force-stop ${APP}`);
+  sh('svc wifi disable; svc data disable');
+  await sleep(4000);
+  launch();
+  nodes = await until('liste gardée, hors ligne', (n) => rows(n).length >= 3 && n.some((x) => x.text.startsWith('Hors ligne : liste du')), 40);
+  log(nodes.find((n) => n.text.startsWith('Hors ligne')).text);
+  shot('15-hors-ligne');
+  sh('svc wifi enable; svc data enable');
+  await sleep(8000);
+
+  // Texte à 200 % : l'activité est recréée, les écrans restent lisibles.
+  sh('settings put system font_scale 2.0');
+  await until('Explorer à 200 %', (n) => rows(n).length >= 2, 40);
+  await sleep(2500);
+  shot('16-explorer-police-200');
+  open(link);
+  await until('fiche à 200 %', (n) => has(n, 'wc-fiche') && n.some((x) => x.text === 'Tamponner'), 40);
+  await sleep(3000);
+  shot('17-fiche-police-200');
+  sh('input swipe 500 1700 500 600 400');
+  await sleep(1500);
+  shot('18-fiche-police-200-suite');
+  sh('settings put system font_scale 1.0');
 }
 console.log('fumée Android : OK');
