@@ -26,8 +26,8 @@ const year = new Date().toLocaleDateString('fr-BE', { year: 'numeric', timeZone:
       ? <p>Tous les cafés de la sélection, visités et confirmés sur place. Te voilà <strong>Local Legend</strong>, et {WOFFEE_RULES.badge} woffees tombent sur ton relevé.</p>
       : <p>Tous les cafés de la sélection sont dans ton passeport. Repasse sur place, confirmé cette fois, pour devenir <strong>Local Legend</strong>.</p>}
     <div class="row">
-      <button type="button" class="btn btn-cta" data-share hidden>Partager</button>
-      <a class="btn" href={passportHref}>Voir mon passeport</a>
+      <button type="button" class="act act-main" data-share hidden>Partager</button>
+      <a class="act" href={passportHref}>Voir mon passeport</a>
     </div>
     <a class="close" href={closeHref} data-close>Fermer</a>
   </div>
@@ -70,8 +70,7 @@ const year = new Date().toLocaleDateString('fr-BE', { year: 'numeric', timeZone:
   h2 { color: var(--paper); font-size: clamp(3rem, 2rem + 6vw, 4.5rem); }
   p { margin: 0; }
   .row { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--s-3); }
-  .row .btn:not(.btn-cta) { background: transparent; color: var(--paper); border-color: var(--paper); }
-  .row .btn:not(.btn-cta):hover { background: var(--paper); color: var(--ink); }
+  .done :is(.act, .close):focus-visible { outline-color: var(--miel); } /* anneau Cobalt sur Cobalt : invisible */
   .close { color: var(--paper); font-weight: 600; min-height: var(--tap); display: inline-flex; align-items: center; }
   @keyframes slap {
     0% { opacity: 0; transform: translateY(-8vh) scale(1.9) rotate(9deg); }

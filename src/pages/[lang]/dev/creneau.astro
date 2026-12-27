@@ -48,7 +48,7 @@ const WHY = { horaires: 'Horaires à confirmer ce jour-là', service: 'On ne sai
     {!ask && !editing && (
       <Fragment>
       <p class="lead">Dis quand tu es libre : on ne garde que les adresses ouvertes pendant tout ton créneau.</p>
-      <a class="btn btn-cta" href={url({ quand: '1' })} data-quand>Quand ?</a>
+      <a class="act act-main" href={url({ quand: '1' })} data-quand>Quand ?</a>
       </Fragment>
     )}
 
@@ -87,7 +87,7 @@ const WHY = { horaires: 'Horaires à confirmer ce jour-là', service: 'On ne sai
           </span>
         </fieldset>
         <p class="whole" aria-live="polite" data-whole>{when ?? ''}</p>
-        <button class="btn btn-cta" type="submit">Voir les cafés</button>
+        <button class="act act-main" type="submit">Voir les cafés</button>
       </form>
     )}
 
@@ -119,10 +119,10 @@ const WHY = { horaires: 'Horaires à confirmer ce jour-là', service: 'On ne sai
       ) : (
         <div class="none" data-none>
           <p><strong>Aucune adresse ne couvre tout ce créneau.</strong> On ne propose pas un café qui fermerait pendant ta pause.</p>
-          <a class="btn" href={url({ quand: '1', tout: null, proposer: null })}>Changer le créneau</a>
+          <a class="act" href={url({ quand: '1', tout: null, proposer: null })}>Changer le créneau</a>
         </div>
       )}
-      {!all && result.more.length > 0 && <a class="btn all" href={url({ tout: '1' })} data-all>Tout voir ({result.picks.length + result.more.length})</a>}
+      {!all && result.more.length > 0 && <a class="act all" href={url({ tout: '1' })} data-all>Tout voir ({result.picks.length + result.more.length})</a>}
 
       {result.unknown.length > 0 && (
         <section class="unknown" data-unknown>

@@ -81,7 +81,7 @@ const month = (d: Date) => d.toLocaleDateString('fr-BE', { month: 'long', year: 
                 <form method="post" action={`/api/reviews/${r.id}/block/`} data-block data-done={BLOCKED}>
                   <input type="hidden" name="next" value={next} />
                   <p>Tu ne verras plus aucun avis de ce membre, et on examine celui-ci sous 24&nbsp;heures.</p>
-                  <button type="submit" class="btn btn-ink">Confirmer le blocage</button>
+                  <button type="submit" class="act act-sm">Confirmer le blocage</button>
                 </form>
               </details>
             )}
@@ -99,7 +99,7 @@ const month = (d: Date) => d.toLocaleDateString('fr-BE', { month: 'long', year: 
   {user ? (
     <>
     {error && <noscript><p class="note err">{error}</p></noscript>}
-    <button type="button" class="btn btn-ink give-btn" popovertarget="avis-feuille">{mine ? 'Modifier mon avis' : 'Donner mon avis'}</button>
+    <button type="button" class="act give-btn" popovertarget="avis-feuille">{mine ? 'Modifier mon avis' : 'Donner mon avis'}</button>
     {/* Deux étapes : toucher ce qu'on a aimé, puis écrire. Le script pose data-step ; sans lui, les deux se suivent dans la feuille. */}
     <div id="avis-feuille" popover class="sheet give" role="dialog" aria-labelledby="avis-feuille-t" data-avis-open={error ? '' : undefined}>
       <div class="grab" aria-hidden="true"></div>
@@ -125,7 +125,7 @@ const month = (d: Date) => d.toLocaleDateString('fr-BE', { month: 'long', year: 
             ))}
           </fieldset>
           {/* Premier bouton d'envoi du formulaire : « Entrée » sur une pastille passe à la suite au lieu de publier. */}
-          <button type="submit" class="btn btn-cta" formnovalidate data-review-next hidden disabled>Continuer</button>
+          <button type="submit" class="act act-main" formnovalidate data-review-next hidden disabled>Continuer</button>
         </div>}
         <div class="s2">
           <ul class="picked" aria-label="Ce qui t’a plu" data-picked hidden></ul>
@@ -135,7 +135,7 @@ const month = (d: Date) => d.toLocaleDateString('fr-BE', { month: 'long', year: 
             <small><span data-left>{REVIEW_MAX - (mine?.body.length ?? 0)}</span> caractères restants. Sans lien, e-mail ni numéro.</small>
           </label>
           <p class="note err" role="alert" data-err hidden={!error}>{error}</p>
-          <button type="submit" class="btn btn-cta" data-send>{mine ? 'Mettre à jour' : 'Publier mon avis'}</button>
+          <button type="submit" class="act act-main" data-send>{mine ? 'Mettre à jour' : 'Publier mon avis'}</button>
           {steps && <button type="button" class="link" data-review-prev hidden>Retour</button>}
         </div>
       </form>

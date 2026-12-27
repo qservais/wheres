@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Explorer et la fiche café en natif (issue 219). À faux, l'app démarre comme avant, dans la webview seule : c'est le retour arrière. -->
+    <bool name="wc_native_explorer">true</bool>
+    <item name="wc_native_layer" type="id" />
+</resources>

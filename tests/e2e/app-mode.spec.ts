@@ -351,7 +351,7 @@ test('chrome sans sélection ni voile au toucher, contenu texte sélectionnable'
   expect(await css('[data-tabbar]', 'user-select')).toBe('none');
   expect(await css('main .act', 'user-select')).toBe('none');
   expect(await css('main p', 'user-select')).not.toBe('none');
-  expect(await css('main a:not(.btn)', 'user-select')).toBe('none'); // un lien est une commande : pas de loupe de sélection à l'appui long
+  expect(await css('main a:not(.act)', 'user-select')).toBe('none'); // un lien est une commande : pas de loupe de sélection à l'appui long
   expect(await css('main img', '-webkit-user-drag')).toBe('none');
   expect(await css('html', '--tap')).toBe('44px');
   expect(await css('main a', '-webkit-tap-highlight-color')).toBe('rgba(0, 0, 0, 0)');
@@ -424,7 +424,7 @@ test('appui : une commande se resserre, une carte fonce son papier, un lien s’
   await hold('main .card .addr', async () => { await expect.poll(() => page.locator('main .card').first().evaluate((el) => getComputedStyle(el).backgroundColor)).not.toBe(paper); });
   // Une action du kit en lien (.act) est une commande : elle se resserre, elle ne s'estompe pas.
   await hold('main a.act', async () => { await expect(page.locator('main a.act').first()).toHaveCSS('scale', '0.98'); await expect(page.locator('main a.act').first()).toHaveCSS('opacity', '1'); });
-  const TEXTE = 'main a:not(.btn, .act, .hit, .action-row):visible';
+  const TEXTE = 'main a:not(.act, .hit, .action-row):visible';
   await hold(TEXTE, () => expect(page.locator(TEXTE).first()).toHaveCSS('opacity', '0.7'));
   await expect(page).toHaveURL(/\/fr\/explore\/$/);
   await expect(page.locator('main .card').first()).toHaveCSS('background-color', paper);
@@ -607,7 +607,7 @@ test('hors de l’app : native.ts ne touche à rien, même si Capacitor existe',
   await expect(page.locator('html')).not.toHaveAttribute('data-app', /.*/);
   await expect(page.locator('.app-footer')).toBeVisible();
   // Les règles de l'app ne débordent pas : cible de 44 px, barre en place pendant la saisie, liens sélectionnables.
-  expect(await page.evaluate(() => [getComputedStyle(document.documentElement).getPropertyValue('--tap'), getComputedStyle(document.querySelector('main a:not(.btn)')!).userSelect])).toEqual(['44px', 'auto']);
+  expect(await page.evaluate(() => [getComputedStyle(document.documentElement).getPropertyValue('--tap'), getComputedStyle(document.querySelector('main a:not(.act)')!).userSelect])).toEqual(['44px', 'auto']);
   await page.locator('main input[type="search"]').focus();
   expect((await page.locator('[data-tabbar] .tabbar').boundingBox())!.y).toBeLessThan(844 - 60);
   await page.locator('main input[type="search"]').blur();

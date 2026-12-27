@@ -33,7 +33,7 @@ const stickers = kit(['first-sip', 'premier-tampon', 'specialite', 'tour-liege']
 </div>
 <HowItWorks>
   <div class="ppv-go">
-    <a class="btn btn-cta" href={`/${lang}/connexion/?next=${encodeURIComponent(`/${lang}/passport/`)}`}><Icon name="passport" size={20} />Créer mon passeport</a>
+    <a class="act act-main" href={`/${lang}/connexion/?next=${encodeURIComponent(`/${lang}/passport/`)}`}><Icon name="passport" size={20} />Créer mon passeport</a>
     <p>Gratuit, sans mot de passe à retenir.</p>
   </div>
 </HowItWorks>
@@ -54,7 +54,7 @@ const stickers = kit(['first-sip', 'premier-tampon', 'specialite', 'tour-liege']
   .sample li img { width: 100%; height: auto; rotate: -4deg; }
   .sample li:nth-child(even) img { rotate: 5deg; translate: 0 4px; }
   .ppv-go { display: grid; gap: var(--s-2); justify-items: start; }
-  .ppv-go .btn { width: min(100%, 24rem); }
+  .ppv-go .act { width: min(100%, 24rem); }
   .ppv-go p { margin: 0; font-size: var(--fs-sm); }
   @media (min-width: 64rem) {
     .ppv { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--s-7); align-items: center; padding-top: var(--s-7); }

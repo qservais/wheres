@@ -56,7 +56,7 @@ const now = local(DEMO_NOW);
       ) : (
         <div class="none" data-gone>
           <p>La personne qui l’a créé peut l’avoir retiré. Le guide, lui, reste ouvert à tout le monde.</p>
-          <a class="btn btn-cta" href={`/${lang}/belgique/liege/`}>Voir les cafés de Liège</a>
+          <a class="act act-main" href={`/${lang}/belgique/liege/`}>Voir les cafés de Liège</a>
         </div>
       )}
       <aside class="sim" data-sim>
@@ -111,7 +111,7 @@ const now = local(DEMO_NOW);
               </select>
             </label>
           ) : <input type="hidden" name="dessin" value={sp.get('dessin')} />}
-          <button class="btn btn-cta" type="submit">Prévisualiser</button>
+          <button class="act act-main" type="submit">Prévisualiser</button>
           {changer && <a href={url({ changer: null })}>Annuler</a>}
         </form>
       ) : (
@@ -122,7 +122,7 @@ const now = local(DEMO_NOW);
           {author.map(({ cafe }, i) => <li><span>{cafe!.name}</span> <a href={url({ changer: SLOTS[i], partage: null, revoque: null })} data-replace={SLOTS[i]}>Remplacer</a></li>)}
           <li><span>{DESSINS[selection!.dessin].label}</span> <a href={url({ changer: 'dessin', partage: null, revoque: null })} data-replace="dessin">Changer le dessin</a></li>
         </ul>
-        {!shared ? <a class="btn btn-cta" href={url({ partage: '1', revoque: null })} data-share>Partager ma sélection</a> : (
+        {!shared ? <a class="act act-main" href={url({ partage: '1', revoque: null })} data-share>Partager ma sélection</a> : (
           <aside class="sim" data-shared>
             <h2>{revoked ? 'Lien révoqué' : 'Lien prêt (simulé)'}</h2>
             {revoked ? (
@@ -179,7 +179,7 @@ const now = local(DEMO_NOW);
   legend { padding: 0; font-weight: 800; }
   select { box-sizing: border-box; width: 100%; min-width: 0; min-height: 52px; padding: 0 var(--s-2); border: var(--rule); border-radius: 0; background: var(--paper-hi); color: var(--ink); font: 400 var(--fs-md)/1.4 var(--font-ui); }
   .err { padding: var(--s-3); border: 1px solid var(--tomate-text); color: var(--tomate-text); font: 600 var(--fs-sm)/1.4 var(--font-ui); }
-  .proto a:not(.btn) { color: var(--link); font-weight: 700; display: inline-flex; align-items: center; min-height: var(--tap); }
+  .proto a:not(.act) { color: var(--link); font-weight: 700; display: inline-flex; align-items: center; min-height: var(--tap); }
   .edit, .sim ul { margin: 0; padding: 0; list-style: none; display: grid; }
   .edit { justify-self: stretch; max-width: 24rem; border-block: var(--rule); }
   .edit li { display: flex; flex-wrap: wrap; gap: 0 var(--s-3); justify-content: space-between; align-items: center; font-size: var(--fs-sm); }

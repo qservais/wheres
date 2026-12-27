@@ -189,8 +189,8 @@ const goal = ticket ? ticket.next : user && state && state.visits > 0 ? await ne
         </label>
         <label class="check dunno"><input type="checkbox" checked data-past-dunno /><span>Je ne sais plus</span></label>
         <div class="row">
-          <button type="button" class="btn btn-ghost" popovertarget={pastId} popovertargetaction="hide">Annuler</button>
-          <button type="submit" class="btn btn-cta">Ajouter à mon passeport</button>
+          <button type="button" class="act" popovertarget={pastId} popovertargetaction="hide">Annuler</button>
+          <button type="submit" class="act act-main">Ajouter à mon passeport</button>
         </div>
       </form>
     </div>
@@ -207,10 +207,10 @@ const goal = ticket ? ticket.next : user && state && state.visits > 0 ? await ne
 
         <p class="status" role="status" aria-live="polite" data-status></p>
         <div class="paths">
-          <button type="submit" name="mode" value="onsite" class="path btn btn-cta" data-submit>
+          <button type="submit" name="mode" value="onsite" class="path act act-main" data-submit>
             <Icon name="visit-onsite" size={22} /><strong>Confirmer sur place</strong>
           </button>
-          <button type="submit" name="mode" value="declared" class="path btn btn-ghost" data-submit data-declare>
+          <button type="submit" name="mode" value="declared" class="path act" data-submit data-declare>
             <Icon name="visit-declared" size={22} /><strong>Noter ma visite</strong>
           </button>
         </div>
@@ -224,7 +224,7 @@ const goal = ticket ? ticket.next : user && state && state.visits > 0 ? await ne
           </label>
         </details>
         <div class="sheet-foot">
-          <button type="button" class="btn btn-ghost cancel" popovertarget={sheetId} popovertargetaction="hide">Annuler</button>
+          <button type="button" class="act cancel" popovertarget={sheetId} popovertargetaction="hide">Annuler</button>
           <!-- Ancien « Déjà venu ? » : un souvenir sans date précise, hors classement (même API, mêmes règles). -->
           <button type="button" class="past-link" popovertarget={pastId}><Icon name="history" size={18} />Ajouter une visite passée</button>
         </div>
@@ -246,10 +246,10 @@ const goal = ticket ? ticket.next : user && state && state.visits > 0 ? await ne
         <input type="hidden" name="lat" /><input type="hidden" name="lon" /><input type="hidden" name="accuracy" />
         <p class="status" role="status" aria-live="polite" data-status></p>
         <div class="row">
-          <button type="button" class="btn btn-ghost" popovertarget={backId} popovertargetaction="hide">Fermer</button>
+          <button type="button" class="act" popovertarget={backId} popovertargetaction="hide">Fermer</button>
           <!-- Sans JS, pas de position lue, donc pas de retour confirmé : le bouton n'apparaît qu'avec le script. -->
-          <button type="submit" class="btn btn-cta" data-submit data-rb-go hidden>Tamponner à nouveau</button>
-          <a class="btn btn-ghost" href="/fr/passport/journal/" data-rb-journal hidden={!backNow.journal}>Voir mon journal</a>
+          <button type="submit" class="act act-main" data-submit data-rb-go hidden>Tamponner à nouveau</button>
+          <a class="act" href="/fr/passport/journal/" data-rb-journal hidden={!backNow.journal}>Voir mon journal</a>
         </div>
       </form>
     </div>
@@ -708,9 +708,8 @@ const goal = ticket ? ticket.next : user && state && state.visits > 0 ? await ne
   .check input { width: 22px; height: 22px; margin: 2px 0 0; accent-color: var(--ink); }
   .paths { display: grid; gap: var(--s-3); }
   .path { display: grid; grid-template-columns: auto minmax(0, 1fr); width: 100%; align-items: center; gap: var(--s-3); padding: var(--s-3) var(--s-4); text-align: start; height: auto; min-height: 56px; }
-  .path:disabled { cursor: progress; opacity: .7; }
+  .path:disabled { cursor: progress; opacity: .7; color: var(--ink); border-color: var(--ink); } /* un seul estompage : pas celui du kit en plus */
   .path strong { min-width: 0; font-size: var(--fs-md); white-space: normal; }
-  .path.btn-ghost { border: var(--rule); }
   .when summary { display: inline-flex; align-items: center; gap: 6px; min-height: var(--tap); list-style: none; cursor: pointer; font: 700 var(--fs-sm)/1.2 var(--font-ui); text-decoration: underline; text-underline-offset: .2em; }
   .when summary::-webkit-details-marker { display: none; }
   .when .field { padding-bottom: var(--s-2); }
@@ -720,6 +719,6 @@ const goal = ticket ? ticket.next : user && state && state.visits > 0 ? await ne
   .status:empty { display: none; }
   .row { display: grid; grid-template-columns: auto 1fr; gap: var(--s-3); }
   .past-note { margin: 0; font-size: var(--fs-sm); }
-  .sheet [hidden] { display: none; } /* .btn pose son propre display */
+  .sheet [hidden] { display: none; } /* .act pose son propre display */
   .dunno span { font-size: var(--fs-sm); font-weight: 600; align-self: center; }
 </style>
