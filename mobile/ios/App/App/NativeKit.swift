@@ -75,6 +75,55 @@ struct FilterChip: View {
     }
 }
 
+extension Kit {
+    /// Avant iOS 26, les boutons d'une barre transparente sont des icônes nues : l'app leur donne le rond Crema du site. Depuis iOS 26, le
+    /// système dessine lui-même leur fond. `-WCOldBars YES` (debug) force l'ancien rendu pour le voir sur un simulateur récent.
+    static let plainBars: Bool = {
+        if #available(iOS 26.0, *) {
+            #if DEBUG
+            return UserDefaults.standard.bool(forKey: "WCOldBars")
+            #else
+            return false
+            #endif
+        }
+        return true
+    }()
+}
+
+/// Le rond Crema d'un bouton posé sur la photo (`.act-round` du site), là où le système n'en dessine pas.
+struct BarDisc: ViewModifier {
+    func body(content: Content) -> some View {
+        if Kit.plainBars { content.background(Capsule().fill(T.crema)) } else { content }
+    }
+}
+
+/// `Seg` du site : les vues d'un même écran. Piste papier foncé, segment actif en pilule Cobalt, 44 pt.
+struct Seg<ID: Hashable>: View {
+    let label: String
+    let items: [(id: ID, label: String)]
+    let on: ID
+    let pick: (ID) -> Void
+    var body: some View {
+        HStack(spacing: 0) {
+            ForEach(items, id: \.id) { item in
+                Button { Kit.selection(); pick(item.id) } label: {
+                    Text(item.label).font(.subheadline.bold()).multilineTextAlignment(.center).lineLimit(2).minimumScaleFactor(0.7)
+                        .foregroundStyle(item.id == on ? T.crema : T.cobalt)
+                        .padding(.horizontal, 4).frame(maxWidth: .infinity, minHeight: T.tap)
+                        .background { if item.id == on { Capsule().fill(T.cobalt) } }
+                        .contentShape(Capsule())
+                }
+                .buttonStyle(.plain)
+                .accessibilityAddTraits(item.id == on ? .isSelected : [])
+                .accessibilityShowsLargeContentViewer { Text(item.label) } // taille plafonnée : l'appui long l'agrandit
+            }
+        }
+        .background(Capsule().fill(Kit.paperLo))
+        .dynamicTypeSize(...DynamicTypeSize.accessibility2) // au-delà, trois vues ne tiennent plus sur une ligne
+        .accessibilityElement(children: .contain).accessibilityLabel(label)
+    }
+}
+
 /// `AttrChip` : pastille à contour fin, sans action.
 struct AttrChip: View {
     let label: String

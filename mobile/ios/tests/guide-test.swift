@@ -82,6 +82,69 @@ import Foundation
         g.scrolled(to: 400, end: 2000); g.scrolled(to: 430, end: 2300); precondition(!g.collapsed, "on repart d'où l'écran se trouve")
         g.scrolled(to: 445, end: 2600); precondition(g.collapsed, "la hauteur estimée d'une liste qui se construit n'empêche pas le repli")
 
+        // Vues de la fiche : selon le menu et la connexion.
+        let menu = { (json: String) in try! JSONDecoder().decode(CafeDetail.self, from: Data(#"{"cafe":{"id":"x","slug":"x","name":"X","menu":\#(json)}}"#.utf8)).cafe.menu }
+        let carte = menu(#"{"priced":true,"sections":[{"name":"Cafés","items":[{"name":"Espresso","price":2.8}]}]}"#)
+        precondition(FicheTab.available(menu: nil, signedIn: false) == [.infos], "un seul onglet : pas de sélecteur")
+        precondition(FicheTab.available(menu: carte, signedIn: false) == [.infos, .prix] && FicheTab.available(menu: carte, signedIn: true) == [.infos, .prix, .journal])
+        precondition(FicheTab.available(menu: nil, signedIn: true) == [.infos, .journal])
+        precondition(FicheTab.available(menu: menu(#"{"priced":true,"sections":[{"name":"Vide","items":[]}]}"#), signedIn: false) == [.infos], "une carte sans article n'est pas une carte")
+        precondition(FicheTab.prix.label(priced: true) == "Les prix" && FicheTab.prix.label(priced: false) == "Au menu" && FicheTab.journal.label(priced: true) == "Journal")
+
+        // État du membre lu sur le site : cœurs, signet, connexion. Rien de présumé quand une route manque.
+        let member = MemberState(cafeId: "a", likes: ["counts": ["a": 5], "liked": ["a"]], favorites: ["signedIn": true, "favorites": ["a", "b"]])
+        precondition(member.likes == 5 && member.liked == true && member.signedIn == true && member.favorite == true)
+        let guest = MemberState(cafeId: "a", likes: ["counts": [:] as [String: Any], "liked": [] as [String]], favorites: ["signedIn": false, "favorites": [] as [String]])
+        precondition(guest.likes == 0 && guest.liked == false && guest.signedIn == false && guest.favorite == nil)
+        let old = MemberState(cafeId: "a", likes: ["counts": ["a": 2], "liked": [] as [String]], favorites: nil)
+        precondition(old.likes == 2 && old.signedIn == nil && old.favorite == nil, "route des signets absente (404) : état inconnu")
+        precondition(MemberState(cafeId: "a", likes: nil, favorites: ["signedIn": true, "favorites": [] as [String]]).favorite == false)
+        precondition(MemberState.bookmarkTap(signedIn: false, favorite: nil) == .signIn && MemberState.bookmarkTap(signedIn: true, favorite: true) == .toggle)
+        precondition(MemberState.bookmarkTap(signedIn: nil, favorite: nil) == .read && MemberState.bookmarkTap(signedIn: true, favorite: nil) == .read, "état inconnu : on relit avant de basculer")
+        precondition(MemberState.heartTap(liked: nil) == .read && MemberState.heartTap(liked: false) == .toggle)
+        precondition(FicheTab.available(menu: nil, signedIn: old.signedIn == true) == [.infos], "sans réponse : pas d'onglet Journal")
+
+        // Tampon central : le café de la fiche à l'écran, sinon le sélecteur général.
+        let here = CafeRoute(city: "liege", slug: "a"), states = ["a": "published", "ferme": "closed", "pause": "temp_closed"]
+        let known = { (r: CafeRoute) in states[r.slug] }
+        precondition(StampTarget.resolve(top: nil, status: known) == .picker, "Explorer : « Où es-tu ? »")
+        precondition(StampTarget.resolve(top: .cafe(here), status: known) == .cafe(here), "fiche : ce café, sans le redemander")
+        precondition(StampTarget.resolve(top: .cafe(CafeRoute(city: "liege", slug: "ferme")), status: known) == .picker, "fermé pour de bon : pas de tampon")
+        precondition(StampTarget.resolve(top: .cafe(CafeRoute(city: "liege", slug: "pause")), status: known) == .cafe(CafeRoute(city: "liege", slug: "pause")))
+        precondition(StampTarget.resolve(top: .cafe(CafeRoute(city: "liege", slug: "inconnu")), status: known) == .picker, "café pas encore connu : rien de présumé")
+        precondition(StampTarget.resolve(top: .list(ListFilter(tag: "matcha")), status: known) == .picker)
+
+        // Attribut ou quartier → liste filtrée → autre fiche → retour pas à pas ; les filtres d'Explorer ne bougent pas.
+        let root = ExploreFilter(query: "c", tags: ["brunch"])
+        var stack: [Screen] = [.cafe(here)]
+        stack.append(.list(ListFilter(tag: "matcha")))
+        precondition(ListFilter(tag: "matcha").title == "Matcha" && ListFilter(quartier: "Outremeuse").title == "Outremeuse")
+        precondition(ListFilter(tag: "matcha").filter.apply(to: q, now: monday).map(\.slug) == ["b", "z"] && ListFilter(quartier: "Centre").filter.apply(to: q, now: monday).map(\.slug) == ["a"])
+        stack.append(.cafe(CafeRoute(city: "liege", slug: "b")))
+        stack.removeLast(); precondition(stack.last == .list(ListFilter(tag: "matcha")))
+        stack.removeLast(); precondition(stack == [.cafe(here)] && root == ExploreFilter(query: "c", tags: ["brunch"]), "retour à la fiche d'où l'on vient")
+        let kept = try JSONDecoder().decode([Screen].self, from: JSONEncoder().encode([Screen.cafe(here), .list(ListFilter(quartier: "Le Carré"))]))
+        precondition(kept == [.cafe(here), .list(ListFilter(quartier: "Le Carré"))], "la pile se retrouve après un arrêt en arrière-plan")
+
+        // Navigation web : pont ou chargement, rattrapage, fin d'un détour par la connexion.
+        let u = { (s: String) in URL(string: "https://wheres.coffee" + s)! }, site = "wheres.coffee", offline = URL(string: "capacitor://localhost/offline.html")
+        precondition(WebRetry.delivery(fromSystem: true, current: nil, loading: true, loadedOnce: false, site: site) == .bridge, "premier chargement : le pont retient le lien")
+        precondition(WebRetry.delivery(fromSystem: true, current: u("/fr/explore/"), loading: false, loadedOnce: true, site: site) == .bridge)
+        precondition(WebRetry.delivery(fromSystem: true, current: offline, loading: false, loadedOnce: true, site: site) == .load, "page hors ligne : le pont ne livrerait rien, on charge")
+        precondition(WebRetry.delivery(fromSystem: false, current: u("/fr/explore/"), loading: false, loadedOnce: true, site: site) == .bridge)
+        precondition(WebRetry.delivery(fromSystem: false, current: u("/fr/explore/"), loading: true, loadedOnce: false, site: site) == .load && WebRetry.delivery(fromSystem: false, current: offline, loading: false, loadedOnce: true, site: site) == .load)
+        precondition(WebRetry.shouldReload(target: u("/fr/carte/"), before: u("/fr/explore/"), now: u("/fr/explore/"), loading: false, fromSystem: false), "le routeur du site n'a pas répondu")
+        precondition(!WebRetry.shouldReload(target: u("/fr/carte/"), before: u("/fr/explore/"), now: u("/fr/explore/"), loading: false, fromSystem: true), "un lien du système n'est jamais rejoué")
+        precondition(!WebRetry.shouldReload(target: u("/fr/favorites/"), before: u("/fr/explore/"), now: u("/fr/connexion/?next=%2Ffr%2Ffavorites%2F"), loading: false, fromSystem: false), "une adresse qui redirige a bougé : on ne la rejoue pas")
+        precondition(!WebRetry.shouldReload(target: u("/api/auth/magic-link/verify?token=x"), before: u("/fr/explore/"), now: u("/fr/explore/"), loading: false, fromSystem: false), "jamais sous /api/ : un jeton ne se présente qu'une fois")
+        precondition(!WebRetry.shouldReload(target: u("/fr/carte/"), before: u("/fr/explore/"), now: u("/fr/explore/"), loading: true, fromSystem: false), "chargement en cours")
+        precondition(!WebRetry.shouldReload(target: u("/fr/carte/"), before: u("/fr/explore/"), now: u("/fr/carte/"), loading: false, fromSystem: false) && WebRetry.shouldReload(target: u("/fr/carte/"), before: nil, now: nil, loading: false, fromSystem: false))
+        let cafePath = "/fr/belgique/liege/a/"
+        precondition(WebRetry.signIn(path: "/fr/connexion", cafePath: cafePath, isBack: false) == .stay && WebRetry.signIn(path: "/api/auth/callback/google", cafePath: cafePath, isBack: false) == .stay)
+        precondition(WebRetry.signIn(path: "/fr/belgique/liege/a", cafePath: cafePath, isBack: false) == .backToFiche, "connecté : le site revient au café, la fiche native reprend")
+        precondition(WebRetry.signIn(path: "/fr/explore", cafePath: cafePath, isBack: true) == .backToFiche, "retour explicite à la page d'avant")
+        precondition(WebRetry.signIn(path: "/fr/passport", cafePath: cafePath, isBack: false) == .release && WebRetry.signIn(path: "/fr/conditions", cafePath: cafePath, isBack: false) == .release, "l'invité renonce et navigue : pas de retour forcé")
+
         // Liens du site.
         let link = { (s: String) in SiteLink(URL(string: s)!) }
         precondition(link("https://wheres.coffee/fr/belgique/liege/the-coffee-liege-yosh-club/") == .cafe(CafeRoute(city: "liege", slug: "the-coffee-liege-yosh-club")))

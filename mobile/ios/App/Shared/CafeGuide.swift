@@ -147,6 +147,44 @@ extension Cafe {
 /// Ce que la pile de navigation retient d'une fiche : assez pour la retrouver après un passage en arrière-plan.
 struct CafeRoute: Hashable, Codable { var city: String; var slug: String }
 
+/// Une liste de résultats ouverte depuis une fiche : une envie (« Matcha ») ou un quartier (« Le Carré »). Les filtres d'Explorer n'y sont pour rien.
+struct ListFilter: Hashable, Codable {
+    var tag: String?
+    var quartier: String?
+    var title: String { quartier ?? tag.flatMap(Envies.label) ?? "" }
+    var filter: ExploreFilter { ExploreFilter(tags: tag.map { [$0] } ?? [], quartier: quartier) }
+}
+
+/// Un écran de la pile native. La pile se dépile pas à pas : fiche, liste d'une envie, autre fiche, et retour dans l'ordre inverse.
+enum Screen: Hashable, Codable {
+    case cafe(CafeRoute)
+    case list(ListFilter)
+    var cafe: CafeRoute? { if case .cafe(let r) = self { return r } else { return nil } }
+}
+
+/// Les vues de la fiche, comme le `Seg` du site : « Infos », « Les prix » si une carte est relevée, « Journal » pour un membre connecté.
+enum FicheTab: String, Codable, Equatable {
+    case infos, prix, journal
+
+    static func available(menu: CafeDetail.Menu?, signedIn: Bool) -> [FicheTab] {
+        let hasMenu = menu?.sections?.contains { !($0.items ?? []).isEmpty } == true
+        return [.infos] + (hasMenu ? [.prix] : []) + (signedIn ? [.journal] : [])
+    }
+    /// « Au menu » quand aucun prix n'est connu, comme le site.
+    func label(priced: Bool) -> String { self == .infos ? "Infos" : self == .journal ? "Journal" : priced ? "Les prix" : "Au menu" }
+}
+
+/// Ce que fait le tampon central de la barre : sur une fiche, le tampon de ce café ; ailleurs, ou si le café est fermé pour de bon,
+/// le sélecteur général « Où es-tu ? ».
+enum StampTarget: Equatable {
+    case cafe(CafeRoute)
+    case picker
+    static func resolve(top: Screen?, status: (CafeRoute) -> String?) -> StampTarget {
+        guard let route = top?.cafe, let state = status(route), state != "closed" else { return .picker }
+        return .cafe(route)
+    }
+}
+
 enum Envies {
     /// Ordre et libellés de FILTER_TAGS et attrLabel (src/domain/cafes.ts, src/lib/explore-filters.ts). Un tag inconnu s'affiche tel quel.
     static let all: [(tag: String, label: String)] = [
@@ -375,4 +413,63 @@ struct Grain: Equatable {
 
     /// Nouvel écran, ou grain touché : la barre est ouverte.
     mutating func open() { started = false; collapsed = false }
+}
+
+/// Comment une adresse arrive à la webview, et quand on la rejoue.
+enum WebRetry {
+    enum Delivery: Equatable { case bridge, load }
+
+    /// Par le pont (appUrlOpen : le routeur du site change d'écran sans recharger, et Capacitor retient l'adresse tant que le site n'écoute
+    /// pas) ou par un chargement complet. Un lien du système passe par le pont tant que la webview est en premier chargement ou sur le site ;
+    /// si elle est ailleurs (page hors ligne), le pont ne livrerait rien maintenant et rejouerait l'adresse plus tard : on la charge.
+    /// Une navigation de l'app ne passe par le pont que si le site est chargé et au repos.
+    static func delivery(fromSystem: Bool, current: URL?, loading: Bool, loadedOnce: Bool, site: String?) -> Delivery {
+        let onSite = current?.host == site
+        if fromSystem { return !loadedOnce || onSite ? .bridge : .load }
+        return onSite && !loading ? .bridge : .load
+    }
+
+    /// Rattrapage à 2,5 s : on ne recharge l'adresse que si la webview n'a pas bougé du tout depuis la demande et ne charge rien. Une adresse
+    /// qui redirige (connexion, lien magique à usage unique) a bougé : la rejouer présenterait son jeton deux fois. Jamais sous `/api/`, et
+    /// jamais pour un lien du système : le pont l'a reçu, rien ne prouve qu'il ne l'a pas livré (site lent).
+    static func shouldReload(target: URL, before: URL?, now: URL?, loading: Bool, fromSystem: Bool) -> Bool {
+        !fromSystem && !loading && now == before && now != target && !target.path.hasPrefix("/api/")
+    }
+
+    /// Connexion ouverte depuis une fiche (signet d'un invité) : ce que veut dire chaque adresse où passe la webview.
+    enum SignIn: Equatable { case stay, backToFiche, release }
+    static func signIn(path: String, cafePath: String, isBack: Bool) -> SignIn {
+        let trim = { (p: String) in p.hasSuffix("/") ? String(p.dropLast()) : p }
+        let here = trim(path)
+        if here == trim(cafePath) || isBack { return .backToFiche } // connecté, le site revient au café ; ou retour explicite à la page d'avant
+        if here == "/fr/connexion" || path.hasPrefix("/api/auth/") { return .stay }
+        return .release // l'invité renonce et navigue dans le site : on ne le ramène pas d'un coup à la fiche
+    }
+}
+
+/// Ce que le site dit d'un café pour la personne qui regarde : cœurs, le sien, et « À visiter » si elle est connectée.
+/// Lu de GET /api/likes/?ids= et GET /api/favorites/?ids= ; ce qui manque reste nil, rien n'est présumé.
+struct MemberState: Equatable {
+    var likes: Int?
+    var liked: Bool?
+    /// nil : la route n'a pas répondu (pas encore déployée, panne). Faux : invité.
+    var signedIn: Bool?
+    var favorite: Bool?
+
+    init(cafeId id: String, likes: [String: Any]?, favorites: [String: Any]?) {
+        if let likes {
+            self.likes = (likes["counts"] as? [String: Any])?[id] as? Int ?? 0
+            liked = (likes["liked"] as? [String])?.contains(id) ?? false
+        }
+        if let favorites, let on = favorites["signedIn"] as? Bool {
+            signedIn = on
+            favorite = on ? (favorites["favorites"] as? [String])?.contains(id) ?? false : nil
+        }
+    }
+
+    /// Toucher le cœur ou le signet. Les routes du site sont des bascules : sans connaître l'état, on retirerait ce qu'on voulait ajouter.
+    /// État inconnu : on le relit d'abord (`read`), et s'il reste inconnu on ne fait rien et on le dit.
+    enum Tap: Equatable { case signIn, toggle, read }
+    static func bookmarkTap(signedIn: Bool?, favorite: Bool?) -> Tap { signedIn == false ? .signIn : signedIn == true && favorite != nil ? .toggle : .read }
+    static func heartTap(liked: Bool?) -> Tap { liked == nil ? .read : .toggle }
 }
