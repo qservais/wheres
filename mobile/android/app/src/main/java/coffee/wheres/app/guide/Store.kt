@@ -71,7 +71,7 @@ object Perf {
 }
 
 class ExploreStore(private val context: Context) {
-    enum Phase { LOADING, READY, FAILED }
+    enum class Phase { LOADING, READY, FAILED }
 
     var cafes by mutableStateOf<List<Cafe>>(emptyList())
         private set
