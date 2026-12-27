@@ -3,7 +3,7 @@
 // Seuils, raisons et limites : docs/comme-dhab.md.
 import { local, plus, statusAt, weekday, type Times } from './open-status';
 
-export interface Visit { cafeId: string; visitedOn: string; confirmation: 'declared' | 'confirmed'; retro: 'day' | 'month' | 'unknown' | null; drink: string | null; confirmedAt: Date | null }
+export interface Visit { cafeId: string; visitedOn: string; confirmation: 'declared' | 'confirmed'; retro: 'day' | 'month' | 'unknown' | null; drink: string | null; confirmedAt: Date | null; /** Moment de la saisie : sert seulement à se taire juste après un passage. */ createdAt?: Date | null }
 /** Dans l'ordre du guide : c'est lui qui départage une découverte. `times` null : fermé pour un temps. */
 export interface Cafe { id: string; quartier: string | null; status: string; times: Times | null }
 /** `off` : le membre refuse les suggestions. `since` (AAAA-MM-JJ) : remise à zéro, seules les visites d'après comptent. Le journal n'est jamais touché. */
@@ -15,6 +15,7 @@ export const MIN_DAYS = 3; // jours distincts dans ce café avant de parler d'ha
 export const MIN_MATCH = 2; // dont au moins deux ce jour de la semaine, ou deux à cette heure-ci
 export const SLOT = 90; // minutes autour de l'heure qu'il est
 export const MARGIN = 0.8; // un second café au-dessus de 80 % du premier : pas d'habitude nette
+export const PAUSE = 120; // minutes de silence après un tampon ou une visite notée, où que ce soit
 
 export type Kind = 'jour' | 'creneau' | 'jour+creneau';
 export interface Habit { cafeId: string; score: number; kind: Kind; /** Visites qui fondent la raison. */ n: number; raison: string; /** Ce qu'il y prend, s'il l'a dit au moins deux fois et plus que tout le reste. */ boisson: string | null; /** Ouvert maintenant, pour sûr. */ ouvert: boolean }
@@ -87,4 +88,18 @@ export function decouverte(visits: Visit[], cafes: Cafe[], now: Date, prefs: Pre
     if (c) return { cafeId: c.id, quartier, raison: 'Pas encore dans ton passeport, dans ton quartier habituel' };
   }
   return null;
+}
+
+export interface Suggestion { cafeId: string; raison: string; boisson: string | null; /** L'habituel, quand il n'est pas ouvert pour sûr : la suggestion est alors l'adresse de rechange. */ ferme: string | null }
+/** Ce qu'Explorer montre (phase 2, issue 190) : une adresse au plus. Rien sans habitude ce jour ou à cette heure, rien dans les deux heures qui suivent un passage.
+ *  Habituel pas ouvert pour sûr : l'habitude suivante, sinon une découverte de son quartier, et on dit lequel est fermé. */
+export function suggestion(visits: Visit[], cafes: Cafe[], now: Date, prefs: Prefs = {}): Suggestion | null {
+  if (visits.some((v) => { const since = +now - +(v.confirmedAt ?? v.createdAt ?? NaN); return since >= 0 && since < PAUSE * 60_000; })) return null;
+  const all = habitudes(visits, cafes, now, prefs), [top] = all;
+  if (!top) return null;
+  const pick = commeDhab(visits, cafes, now, prefs);
+  if (top.ouvert) return pick && { cafeId: pick.cafeId, raison: pick.raison, boisson: pick.boisson, ferme: null };
+  // Deux autres habitudes ouvertes au coude à coude : l'historique se contredit, on ne glisse pas une découverte à leur place.
+  const alt = pick ?? (all.some((h) => h.ouvert) ? null : decouverte(visits, cafes, now, prefs));
+  return alt && { cafeId: alt.cafeId, raison: alt.raison, boisson: 'boisson' in alt ? alt.boisson : null, ferme: top.cafeId };
 }

@@ -11,7 +11,7 @@ import { getPlatformProxy } from 'wrangler';
 import { getDb } from '../src/db/client';
 import { cafeMedia, cafes, favorites, offers, redemptions, session, stickerPurchases, user, visits, woffeeLedger } from '../src/db/schema';
 import { bonDates } from '../src/lib/offers';
-import { ogKey, PHOTO_WIDTHS, variantKey } from '../src/domain/cafes';
+import { ogKey, openings, PHOTO_WIDTHS, variantKey } from '../src/domain/cafes';
 import { evaluateSecrets, markSecretsSeen } from '../src/domain/secret-stickers';
 import { appliquer, createOffer, publishCafe, setCafeStatus } from './ops/ops';
 
@@ -55,8 +55,8 @@ for (const { key } of await db.select({ key: cafeMedia.r2Key }).from(cafeMedia))
 
 // Trois membres : plus de 30 passages (journal en plusieurs tranches), un seul, aucun.
 const open = await db.select({ id: cafes.id }).from(cafes).where(eq(cafes.status, 'published')).orderBy(cafes.slug);
-for (const [id, name, count] of [['e2e-un', 'PASSPORT_COOKIE', 36], ['e2e-deux', 'REVEAL_COOKIE', 1], ['e2e-trois', 'YEAR_EMPTY_COOKIE', 0], ['e2e-chef', 'ADMIN_COOKIE', 0], ['e2e-bons', 'BONS_COOKIE', 0], ['e2e-caisse', 'CAISSE_COOKIE', 0]] as const) {
-  await db.insert(user).values({ id, name: '', handle: id === 'e2e-chef' ? 'redaction' : id === 'e2e-bons' ? 'membre-bons' : id === 'e2e-caisse' ? 'membre-caisse' : `membre-${count}`, role: id === 'e2e-chef' ? 'admin' : 'user', email: `${id}@example.test`, emailVerified: true, createdAt: now, updatedAt: now });
+for (const [id, name, count] of [['e2e-un', 'PASSPORT_COOKIE', 36], ['e2e-deux', 'REVEAL_COOKIE', 1], ['e2e-trois', 'YEAR_EMPTY_COOKIE', 0], ['e2e-chef', 'ADMIN_COOKIE', 0], ['e2e-bons', 'BONS_COOKIE', 0], ['e2e-caisse', 'CAISSE_COOKIE', 0], ['e2e-dhab', 'DHAB_COOKIE', 0]] as const) {
+  await db.insert(user).values({ id, name: '', handle: id === 'e2e-chef' ? 'redaction' : id === 'e2e-bons' ? 'membre-bons' : id === 'e2e-caisse' ? 'membre-caisse' : id === 'e2e-dhab' ? 'membre-dhab' : `membre-${count}`, role: id === 'e2e-chef' ? 'admin' : 'user', email: `${id}@example.test`, emailVerified: true, createdAt: now, updatedAt: now });
   for (let i = 0; i < count; i++) await db.insert(visits).values({ id: `${id}${i}`.replaceAll('-', ''), userId: id, cafeId: open[i % 12].id, visitedOn: day(i * 2 + 1), confirmation: 'declared', createdAt: now,
     notePrivate: id === 'e2e-un' && i === 0 ? 'Un flat white, en terrasse.' : null }); // une note déjà saisie : le ticket la montre avant de la remplacer
   const token = randomBytes(24).toString('hex');
@@ -85,6 +85,10 @@ await db.insert(redemptions).values([
 // Un membre à part pour le code comptoir (les autres tests comptent les bons des comptes ci-dessus) : un bon à utiliser, et de quoi en reprendre longtemps.
 await db.insert(woffeeLedger).values({ id: 'e2e-caisse-solde', userId: 'e2e-caisse', amount: 90_000, reason: 'quest', ref: 'e2e-caisse', createdAt: now });
 await db.insert(redemptions).values({ id: 'e2eboncaisse', offerId: comptoir.id, userId: 'e2e-caisse', code: 'FFFF-7777', createdAt: new Date(+now - 864e5) });
+// « Comme d’hab ? » (comme-dhab.spec.ts) : trois mardis de suite dans un café ouvert pour sûr le mardi 22/12/2026 à 11 h, l'heure que le test fige.
+const mardi = new Date('2026-12-22T10:00:00Z'), ouvert = await openings(db, mardi);
+const habituel = (await db.select({ id: cafes.id, status: cafes.status }).from(cafes).where(eq(cafes.status, 'published')).orderBy(cafes.slug)).find((c) => ouvert.status(c).state === 'open')!;
+await db.insert(visits).values(['2026-12-01', '2026-12-08', '2026-12-15'].map((visitedOn, i) => ({ id: `e2edhab${i}`, userId: 'e2e-dhab', cafeId: habituel.id, visitedOn, confirmation: 'declared' as const, createdAt: new Date(`${visitedOn}T10:00:00Z`) })));
 // Le premier membre a déjà vu ses découvertes : leur annonce ne couvre pas l'écran d'un test pris au hasard.
 await evaluateSecrets(db, 'e2e-un');
 await markSecretsSeen(db, 'e2e-un');

@@ -5,13 +5,16 @@ import Base from '../../layouts/Base.astro';
 import CafeCard from '../../components/CafeCard.astro';
 import ContribEntry from '../../components/ContribEntry.astro';
 import Filters from '../../components/Filters.astro';
+import GoThere from '../../components/GoThere.astro';
 import Mascot from '../../components/Mascot.astro';
 import { getDb } from '../../db/client';
 import { fold, listCities, listPublishedCafes, matchesFilters, MIN_ENVIE, NOW_TAG, openings, quartierSlug } from '../../domain/cafes';
-import { listFavorites, listVisits } from '../../domain/collection';
+import { DRINKS, isDrink, listFavorites, listVisits } from '../../domain/collection';
 import { cafeTallies } from '../../domain/likes';
 import { groupByBrand, groupsOf, visitedCount } from '../../domain/cafe-groups';
-import { groupStatus, lateText, nextOpening, tomorrowSearch } from '../../lib/open-status';
+import { groupStatus, lateText, local, nextOpening, tomorrowSearch } from '../../lib/open-status';
+import { clock, DHAB_COOKIE } from '../../lib/comme-dhab';
+import { suggestion } from '../../lib/habitudes';
 import { countLabel } from '../../scripts/cafe-filter';
 import { cafeStatuses, isVisited, type CafeStatus } from '../../lib/cafe-status';
 import { envieUrl, readFilters, suggestEnvies, toggledUrl } from '../../lib/explore-filters';
@@ -35,7 +38,8 @@ if (sp.get('vue') === 'carte') {
   return Astro.redirect(`/${lang}/carte/${rest.size ? `?${rest}` : ''}`, 301);
 }
 
-const user = Astro.locals.user, now = new Date();
+const user = Astro.locals.user, now = clock(Astro.cookies);
+let journal: Awaited<ReturnType<typeof listVisits>> = [];
 // Une seule lecture de la liste, lancée avec les villes, les groupes et les statuts du membre.
 const [cities, all, groups, tallies, open, statuses] = await Promise.all([
   listCities(db),
@@ -44,7 +48,7 @@ const [cities, all, groups, tallies, open, statuses] = await Promise.all([
   cafeTallies(db),
   openings(db, now),
   user
-    ? Promise.all([listVisits(db, user.id), listFavorites(db, user.id)]).then(([v, f]) => cafeStatuses(v, f.map((x) => x.cafeId)))
+    ? Promise.all([listVisits(db, user.id), listFavorites(db, user.id)]).then(([v, f]) => { journal = v; return cafeStatuses(v, f.map((x) => x.cafeId)); })
     : Promise.resolve(new Map<string, CafeStatus>()),
 ]);
 // Une recherche qui nomme une ville mène à son guide.
@@ -88,6 +92,13 @@ const quartiers = tally(all.flatMap((c) => (c.citySlug === homeSlug && c.quartie
   return src ? [{ name, n, src, href: n >= MIN_ENVIE ? `${homePath}quartier/${quartierSlug(name)}/` : `/${lang}/explore/?${new URLSearchParams({ q: name })}` }] : [];
 });
 const QUARTIERS_MAX = 8;
+// « Comme d’hab ? » (issue 190) : une adresse au plus, pour un membre, sur la liste sans filtre, dans sa ville. Le journal ne sort pas d'ici : ni mesure, ni journal.
+// Jamais pour un invité : sa réponse est la seule qu'un cache partagé peut garder, et elle ne lit ni compte ni cookie.
+const dhab = user && !q && !tags.length && !unvisited && Astro.cookies.get(DHAB_COOKIE)?.value !== local(now).day
+  ? suggestion(journal, all.filter((c) => c.citySlug === homeSlug).map((c) => ({ id: c.id, quartier: c.quartier, status: c.status, times: open.times(c) })), now) : null;
+const dhabCafe = dhab && all.find((c) => c.id === dhab.cafeId), dhabShut = dhab?.ferme && all.find((c) => c.id === dhab.ferme);
+// L'habituel écarté peut être ouvert sans que ce soit sûr : il ferme bientôt, ou c'est un jour particulier. On ne dit pas « fermé » à sa place.
+const dhabShutOpen = dhabShut && ['open', 'soon'].includes(open.status(dhabShut).state);
 const canonical = new URL(`/${lang}/explore/`, Astro.site).href;
 const mapHref = (() => { const u = new URLSearchParams(); for (const t of tags) u.append('tag', t); if (unvisited) u.set('nonvisites', '1'); return `/${lang}/carte/${u.size ? `?${u}` : ''}`; })();
 ---
@@ -113,6 +124,22 @@ const mapHref = (() => { const u = new URLSearchParams(); for (const t of tags) 
         <p class="cities">Ou choisis une ville : {cities.map((c, i) => <>{i > 0 && ', '}<a href={`/${lang}/${c.countrySlug}/${c.slug}/`}>{c.nameFr}</a></>)}</p>
       </div>
     </header>
+
+    {/* Toujours là, vide sans suggestion : le routeur y reporte celle du moment au retour sur la liste (router.ts, sync). */}
+    <div class="dhab-slot" data-dhab-slot>
+      {dhab && dhabCafe && (
+        <section class="dhab" data-dhab aria-labelledby="ex-dhab" data-key={JSON.stringify([dhab.cafeId, dhab.raison, dhab.boisson, dhab.ferme, open.times(dhabCafe)])} data-hours={JSON.stringify(open.times(dhabCafe))} data-lat={dhabCafe.lat} data-lon={dhabCafe.lon}>
+          <h2 id="ex-dhab">Comme d’hab ?</h2>
+          {dhabShut && <p class="dhab-shut">{dhabShutOpen ? `${dhabShut.name} ferme bientôt ou a des horaires particuliers aujourd’hui.` : `Pas d’ouverture confirmée chez ${dhabShut.name} en ce moment.`} À la place :</p>}
+          <div class="dhab-card"><CafeCard cafe={dhabCafe} href={`/${lang}/${dhabCafe.countrySlug}/${dhabCafe.citySlug}/${dhabCafe.slug}/`} variant="row" open={open.status(dhabCafe)} eager /></div>
+          <p class="dhab-why">{dhab.raison}.{dhab.boisson && isDrink(dhab.boisson) && ` Tu y prends souvent : ${DRINKS[dhab.boisson].toLowerCase()}.`}</p>
+          <div class="dhab-acts">
+            <GoThere lat={dhabCafe.lat} lon={dhabCafe.lon} name={dhabCafe.name} id="go-dhab" />
+            <form method="post" action="/api/comme-dhab/" data-dhab-hide><input type="hidden" name="next" value={`/${lang}/explore/`} /><button type="submit" class="dhab-hide">Masquer pour aujourd’hui</button></form>
+          </div>
+        </section>
+      )}
+    </div>
 
     {home && quartiers.length > 0 && !q && (
       <section class="quartiers" aria-labelledby="ex-quartiers">
@@ -197,6 +224,19 @@ const mapHref = (() => { const u = new URLSearchParams(); for (const t of tags) 
   .quartiers small { font-weight: 500; font-size: inherit; }
   @media (hover: hover) { .quartiers li a:hover img { rotate: 0deg; } .quartiers li a:hover span { text-decoration: underline; } }
 
+  /* « Comme d’hab ? » : une seule adresse, posée au-dessus de la liste. Elle arrive et repart par un masque net, jamais en fondu. */
+  .dhab-slot:not(:has(.dhab)), .dhab-slot[hidden] { display: none; }
+  .dhab { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s-2); max-width: 36rem; margin-top: var(--s-5); animation: unveil .32s var(--ease-out) both; }
+  .dhab.leaving { animation: dhab-out .2s var(--ease-out) both; }
+  @keyframes dhab-out { to { clip-path: inset(0 0 100% 0); } }
+  .dhab h2 { margin: 0; font: var(--display-weight) var(--fs-md)/1 var(--font-display); text-transform: uppercase; }
+  .dhab p { margin: 0; font-size: var(--fs-sm); }
+  .dhab-card { display: grid; min-width: 0; border: var(--rule); background: var(--paper-hi); }
+  .dhab-card :global(.like) { display: none; } /* le cœur est sur la fiche : ici, une adresse et deux gestes */
+  .dhab-acts { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--s-2); }
+  .dhab-hide { min-height: var(--tap); padding: 0; border: 0; background: none; color: var(--ink); font: 700 var(--fs-sm)/1.2 var(--font-ui); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+  .dhab-hide:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+
   .toolbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--s-1) var(--s-3); margin-top: var(--s-5); }
   .count { margin: 0; font: var(--display-weight) var(--fs-lg)/1 var(--font-display); text-transform: uppercase; }
   .sort { display: flex; align-items: center; gap: var(--s-2); margin: 0; font-size: var(--fs-sm); font-weight: 600; }
@@ -239,7 +279,7 @@ const mapHref = (() => { const u = new URLSearchParams(); for (const t of tags) 
   import { mount } from '../../scripts/screen';
   import { locate, locateMessage } from '../../lib/locate';
   import { addrMatches, addrsOf, initCafeFilter } from '../../scripts/cafe-filter';
-  import { lateText, nextOpening, tomorrowSearch, type Times } from '../../lib/open-status';
+  import { lateText, nextOpening, statusAt, tomorrowSearch, type Times } from '../../lib/open-status';
   import { keepOpenStatus } from '../../scripts/open-status';
   mount('[data-explore]', (root, gone) => {
     const list = root.querySelector<HTMLOListElement>('[data-results]')!;
@@ -269,8 +309,41 @@ const mapHref = (() => { const u = new URLSearchParams(); for (const t of tags) 
     put(tomorrow, txt.tomorrow);
     tomorrow.href = location.pathname + tomorrowSearch(location.search);
   }
-  const filter = initCafeFilter(root, items, late);
-  root.addEventListener('wc:tick', late);
+  // « Comme d’hab ? » : relu à chaque fois, le routeur le remplace au retour sur la liste. Il se tait dès qu'un filtre est posé ou que l'ouverture n'est plus sûre.
+  const slot = root.querySelector<HTMLElement>('[data-dhab-slot]')!;
+  const dhab = () => slot.querySelector<HTMLElement>('[data-dhab]');
+  /** Sortie par le masque, puis `then`. Mouvement réduit : pas d'animation, donc pas d'événement, le minuteur conclut. */
+  function leave(el: HTMLElement, then: () => void) {
+    if (el.classList.contains('leaving')) return;
+    const done = () => { if (!el.classList.contains('leaving')) return; el.classList.remove('leaving'); then(); };
+    el.classList.add('leaving');
+    el.addEventListener('animationend', done, { once: true });
+    setTimeout(done, 400);
+  }
+  const quiet = (s = filter.state()) => Boolean(s.q || s.tags.length || s.unvisited);
+  function dhabKeep(s = filter.state()) {
+    const el = dhab();
+    if (!el || !root.isConnected) return;
+    const st = statusAt(JSON.parse(el.dataset.hours!), new Date());
+    if (st.state !== 'open') return leave(el, () => slot.replaceChildren());
+    if (quiet(s) && !slot.hidden) leave(el, () => { slot.hidden = quiet(); }); else if (!quiet(s)) slot.hidden = false;
+    const line = el.querySelector<HTMLElement>('[data-open-status]');
+    if (line) { line.dataset.openStatus = st.state; put(line.querySelector<HTMLElement>('[data-open-text]')!, st.text); }
+  }
+  const filter = initCafeFilter(root, items, (s) => { late(); dhabKeep(s); });
+  root.addEventListener('wc:tick', () => { late(); dhabKeep(); });
+  root.addEventListener('wc:sync', () => dhabKeep());
+  // « Masquer pour aujourd'hui » : la route pose le cookie, la suggestion repart par son masque. Sans JS, le formulaire recharge la liste.
+  root.addEventListener('submit', async (e) => {
+    const form = (e.target as Element).closest<HTMLFormElement>('[data-dhab-hide]'), el = dhab();
+    if (!form || !el) return;
+    e.preventDefault();
+    const res = await fetch(form.action, { method: 'POST', body: new FormData(form), headers: { accept: 'application/json' } }).catch(() => null);
+    if (!res) return; // hors ligne : rien ne bouge, il réessaiera
+    if (!res.ok) return form.submit(); // session finie : le parcours sans JS mène à la connexion
+    const inside = el.contains(document.activeElement), count = root.querySelector<HTMLElement>('[data-count]')!;
+    leave(el, () => { slot.replaceChildren(); if (inside) { count.tabIndex = -1; count.focus({ preventScroll: true }); } }); // le bouton s'en va : le focus passe au titre de la liste
+  }, true);
   keepOpenStatus(root, items, gone);
 
   const rad = (d: number) => (d * Math.PI) / 180;
@@ -296,6 +369,9 @@ const mapHref = (() => { const u = new URLSearchParams(); for (const t of tags) 
       if (el) { el.hidden = false; el.textContent = d < 1000 ? `${Math.round(d / 10) * 10} m` : `${(d / 1000).toFixed(1).replace('.', ',')} km`; }
       list.appendChild(li);
     });
+    // La suggestion dit sa distance avec la même position, lue au clic et jamais envoyée.
+    const d = dhab(), far = d?.querySelector<HTMLElement>('[data-distance]');
+    if (d && far) { const m = haversine(pos, { lat: Number(d.dataset.lat), lon: Number(d.dataset.lon) }); far.hidden = false; far.textContent = m < 1000 ? `${Math.round(m / 10) * 10} m` : `${(m / 1000).toFixed(1).replace('.', ',')} km`; }
     nearLabel.textContent = 'Trié par distance';
     sort.value = sorted = 'near';
     keepSort('');
@@ -311,7 +387,7 @@ const mapHref = (() => { const u = new URLSearchParams(); for (const t of tags) 
     if (sort.value === 'near') return near();
     const tri = sorted = sort.value;
     (list as unknown as { append(...li: Element[]): void }).append(...[...items].sort((a, b) => (tri ? Number(b.dataset[tri]) - Number(a.dataset[tri]) : 0) || Number(a.dataset.az) - Number(b.dataset.az)));
-    items.forEach((li) => li.querySelector('[data-distance]')?.setAttribute('hidden', ''));
+    root.querySelectorAll('[data-distance]').forEach((el) => el.setAttribute('hidden', ''));
     nearLabel.textContent = 'Autour de moi';
     hint.hidden = true;
     keepSort(tri);

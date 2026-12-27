@@ -225,7 +225,7 @@ const placeCols = {
 export function listVisits(db: Db, userId: string) {
   return db.select({
     id: visits.id, visitedOn: visits.visitedOn, confirmation: visits.confirmation, retro: visits.retro,
-    notePrivate: visits.notePrivate, photoR2Key: visits.photoR2Key, drink: visits.drink, ...placeCols,
+    notePrivate: visits.notePrivate, photoR2Key: visits.photoR2Key, drink: visits.drink, confirmedAt: visits.confirmedAt, createdAt: visits.createdAt, ...placeCols,
   }).from(visits)
     .innerJoin(cafes, eq(cafes.id, visits.cafeId))
     .innerJoin(cities, eq(cities.id, cafes.cityId))
