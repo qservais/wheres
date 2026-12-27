@@ -141,7 +141,7 @@ private fun NativeTabBar(bar: BarState, modifier: Modifier, select: (AppRouter.T
     val haptic = LocalHapticFeedback.current
     val density = LocalDensity.current
     // Comme une barre du système : les libellés grandissent peu, sinon ils ne tiennent plus ; TalkBack lit le nom entier.
-    val labelSize = with(density) { (12f * fontScale.coerceAtMost(1.3f)).dp.toSp() }
+    val labelSize = with(density) { (12f * fontScale.coerceAtMost(1.15f)).dp.toSp() }
     BoxWithConstraints(modifier.fillMaxWidth().height(T.tabbarH + 8.dp).testTag("wc-native-bar"), contentAlignment = Alignment.BottomCenter) {
         val open = minOf(maxWidth, 416.dp)
         val width by animateDpAsState(if (bar.collapsed) T.tabbarH else open, tween(240), label = "barre")
@@ -166,7 +166,7 @@ private fun NativeTabBar(bar: BarState, modifier: Modifier, select: (AppRouter.T
                             horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center,
                         ) {
                             Icon(icon, null, Modifier.size(22.dp), if (on) T.crema else T.cobalt)
-                            Text(tab.label, color = if (on) T.crema else T.cobalt, fontSize = labelSize, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Clip, softWrap = false)
+                            Text(tab.label, color = if (on) T.crema else T.cobalt, fontSize = labelSize, lineHeight = labelSize * 1.25f, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Clip, softWrap = false)
                         }
                     }
                 }
