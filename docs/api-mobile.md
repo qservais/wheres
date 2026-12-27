@@ -119,3 +119,12 @@ Données de membre, sources internes d'un relevé, identifiant Google, règles d
 `design/tokens.json` porte les couleurs de marque, les rôles, les tailles du kit, les espacements et les tailles de texte de base. `node scripts/design-tokens.mjs` génère `mobile/ios/App/Shared/DesignTokens.swift` et `mobile/android/app/src/main/java/coffee/wheres/app/ui/DesignTokens.kt`. Ces deux fichiers ne se modifient pas à la main.
 
 Le web garde `src/styles/tokens.css`. `tests/unit/design-tokens.test.ts` échoue si une valeur du JSON s'écarte du CSS ou si un fichier généré n'est pas à jour. Pour changer une valeur : la changer dans le CSS et dans le JSON, puis relancer le script.
+
+## Actions d'un membre depuis une fiche native
+
+Ces routes existent pour le site et servent aussi aux apps, avec la session du site (relais par la WebView tant que la session native n'existe pas). Réponses privées, jamais en cache.
+
+- `GET /api/likes/?ids=a,b` → `{ counts, liked }` ; `POST /api/likes/` (`cafeId`) → `{ liked, count }`.
+- `GET /api/favorites/?ids=a,b` → `{ signedIn, favorites }` : l'état « À visiter » du membre courant ; sans session, `signedIn` est faux et la liste est vide.
+- `POST /api/favorites/` (`cafeId`, en-tête `Accept: application/json`) → `{ favorite }`. Sans session : redirection vers la connexion.
+
