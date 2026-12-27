@@ -2,7 +2,7 @@
 
 Les apps iOS et Android lisent ces routes JSON. Elles sont publiques : aucune session, aucun cookie, aucune donnée de membre. Le site et les apps partagent le même service et les mêmes données.
 
-Décision du 27/12/2026 (`docs/DECISIONS.md`, issue 219) : Explorer et la fiche café sont natifs, le reste de l'app reste chargé depuis le site.
+Décision du 27/12/2026 (`docs/DECISIONS.md`, issue 219) : la cible est un parcours natif Explorer, fiche café et retour. Aujourd'hui l'app charge encore tout depuis le site, et les écrans non migrés continueront de l'être.
 
 ## Routes
 
@@ -12,6 +12,8 @@ Décision du 27/12/2026 (`docs/DECISIONS.md`, issue 219) : Explorer et la fiche 
 | `GET /api/cafes/{citySlug}/{cafeSlug}.json` | Détail d'un café | 5 minutes |
 
 Le détail répond `404` avec `{ "error": "not_found" }` pour un café inconnu, une ville non publiée, un statut non visible ou un paramètre mal formé. Un café fermé pour de bon répond encore, comme sa fiche web.
+
+Tout statut autre que 200, ou une réponse qui n'est pas du JSON (le site sert une page HTML en 503 quand la base ne répond pas), veut dire panne.
 
 ## Détail d'un café
 
@@ -46,8 +48,8 @@ Le détail répond `404` avec `{ "error": "not_found" }` pour un café inconnu, 
     "hoursVerifiedAt": "2026-12-20T09:00:00.000Z",
     "exceptions": [{ "date": "2026-12-31", "closed": false, "opens": "09:00", "closes": "15:00", "note": "Réveillon" }],
     "open": { "state": "open", "lead": "Ouvert", "rest": "jusqu’à 18 h" },
-    "menu": { "priced": true, "sections": [{ "name": "Cafés", "detail": "toute la journée", "items": [{ "name": "Espresso", "price": 2.8 }, { "name": "Filtre du jour", "price": null }] }] },
-    "links": { "website": "https://kawa.example", "instagram": "https://www.instagram.com/kawa.example/", "facebook": null, "phone": "+32 4 223 02 32" },
+    "menu": { "priced": true, "delivery": false, "sections": [{ "name": "Cafés", "detail": "toute la journée", "items": [{ "name": "Espresso", "price": 2.8, "note": "origine du mois" }, { "name": "Filtre du jour", "price": null, "note": null }] }] },
+    "links": { "website": "https://kawa.example", "instagram": "https://www.instagram.com/kawa.example/", "facebook": null, "phone": "+3242230232" },
     "url": "https://wheres.coffee/fr/belgique/liege/kawa-hors-chateau/"
   }
 }
@@ -62,7 +64,7 @@ Le détail répond `404` avec `{ "error": "not_found" }` pour un café inconnu, 
 | `name`, `shortName`, `branch` | Nom complet, titre sans l'antenne, antenne entre parenthèses ou `null`. |
 | `status` | `published`, `temp_closed` ou `closed`. |
 | `toConfirm` | Fiche sans date de vérification : informations à confirmer. |
-| `tags` | Attributs, avec le libellé affiché sur le site. |
+| `tags` | Attributs, avec le libellé de la pastille de la fiche (« Chiens admis »). |
 | `specialties` | Ce qui se boit ou se mange, comme « On y trouve ». |
 | `description` | Le mot de la rédaction, ou `null`. |
 | `photos` | Chemins relatifs à l'origine du site. `thumb` fait 320 px de large, `large` 1080 px. Liste vide sans photo. |
@@ -71,8 +73,8 @@ Le détail répond `404` avec `{ "error": "not_found" }` pour un café inconnu, 
 | `hoursVerifiedAt` | Vérification la plus ancienne de la semaine, ou `null` sans horaires. |
 | `exceptions` | Jours particuliers validés, à partir d'aujourd'hui. `closed` vrai : fermé ce jour. `opens` et `closes` à `null` : heures non précisées. |
 | `open` | La ligne de disponibilité de la fiche web, mot pour mot. Voir plus bas. |
-| `menu` | Carte relevée, ou `null`. `priced` faux : aucun prix connu, le titre est « Au menu » et pas « Les prix ». `price` en euros, ou `null`. |
-| `links` | Site, Instagram, Facebook, téléphone. Chaque valeur peut être `null`. |
+| `menu` | Carte relevée, ou `null`. `priced` faux : aucun prix connu, le titre est « Au menu » et pas « Les prix ». `delivery` vrai : ce sont des prix en livraison, à dire. `price` en euros, ou `null`. `note` : précision d'un article, ou `null`. |
+| `links` | Site, Instagram, Facebook, téléphone. Valeurs brutes, sans mise en forme. Chaque valeur peut être `null`. |
 | `url` | Adresse canonique de la fiche web, absolue. Sert au partage. |
 
 ### `open`
@@ -91,7 +93,7 @@ Le serveur fait le calcul avec la règle du site (`src/lib/open-status.ts`) : fu
 
 Les heures affichées contiennent des espaces insécables. L'app affiche `lead` et `rest` tels quels.
 
-La réponse reste en cache 5 minutes. Pour un état à la minute, l'app peut refaire le calcul avec `hours` et `exceptions`, comme `mobile/ios/App/Shared/Cafes.swift` le fait pour la liste. Hors ligne ou après une panne, elle montre « Horaires à confirmer » plutôt qu'un état périmé.
+L'app affiche `open` tel quel. Elle ne refait pas ce calcul avec `hours` et `exceptions` du détail : un jour férié sans annonce, le serveur dit `unsure` et un calcul local dirait « Ouvert ». Elle recharge le détail quand `generatedAt` a plus de 2 minutes. Le calcul local ne vaut que pour la liste `/api/cafes.json`, où le serveur ajoute déjà les jours fériés incertains (`appTimes`). Hors ligne ou après une panne, l'app montre « Horaires à confirmer » plutôt qu'un état périmé.
 
 ## Ce que le contrat ne donne jamais
 

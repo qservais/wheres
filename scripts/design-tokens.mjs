@@ -11,7 +11,7 @@ export const OUTPUTS = {
   kotlin: 'mobile/android/app/src/main/java/coffee/wheres/app/ui/DesignTokens.kt',
 };
 
-/** Couleurs en 0xRRGGBB (UInt32), tailles en points (CGFloat). Sans SwiftUI : le widget et l'app lisent le même fichier. */
+/** Couleurs en 0xRRGGBB (UInt32), tailles en points (CGFloat). Sans SwiftUI, pour servir à l'app comme au widget. Le fichier n'est dans aucune cible Xcode tant que le chantier iOS ne l'y ajoute pas. */
 export const swift = (t) => `${HEAD(CMD)}
 import CoreGraphics
 

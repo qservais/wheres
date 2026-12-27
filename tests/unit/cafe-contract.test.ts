@@ -48,7 +48,7 @@ describe('contrat du détail d’un café (v1)', () => {
         hours: [{ weekday: 'number', opens: 'string', closes: 'string' }], hoursVerifiedAt: 'string',
         exceptions: [{ date: 'string', closed: 'boolean', opens: 'null', closes: 'null', note: 'string' }],
         open: { state: 'string', lead: 'string', rest: 'string' },
-        menu: { priced: 'boolean', sections: [{ name: 'string', detail: 'string', items: [{ name: 'string', price: 'number' }] }] },
+        menu: { priced: 'boolean', delivery: 'boolean', sections: [{ name: 'string', detail: 'string', items: [{ name: 'string', price: 'number', note: 'string' }] }] },
         links: { website: 'string', instagram: 'string', facebook: 'null', phone: 'string' },
         url: 'string',
       },
@@ -66,7 +66,11 @@ describe('contrat du détail d’un café (v1)', () => {
     expect(c.specialties).toEqual(['café de spécialité', 'cookies']); // comme « On y trouve » : ni service ni anglais
     expect(c.description).toBe('Un comptoir\u202F: du bon café\u202F!');
     expect(c.hoursVerifiedAt).toBe('2026-05-02T00:00:00.000Z');
-    expect(c.menu).toEqual({ priced: true, sections: [{ name: 'Le matin', detail: '8\u00a0h\u00a030 à 11\u00a0h\u00a030', items: [{ name: 'Espresso', price: 2.8 }, { name: 'Filtre', price: null }] }] });
+    expect(c.menu).toEqual({ priced: true, delivery: false, sections: [{ name: 'Le matin', detail: '8\u00a0h\u00a030 à 11\u00a0h\u00a030', items: [{ name: 'Espresso', price: 2.8, note: 'origine du mois' }, { name: 'Filtre', price: null, note: null }] }] });
+  });
+
+  it('libellé d’un attribut : celui de la pastille de la fiche (AttrChip), pas celui du filtre', () => {
+    expect(build({ tags: ['chiens', 'teletravail'] }).cafe.tags).toEqual([{ tag: 'chiens', label: 'Chiens admis' }, { tag: 'teletravail', label: 'Wi-Fi annoncé' }]);
   });
 
   it('nom avec antenne entre parenthèses, et sans', () => {
@@ -105,7 +109,8 @@ describe('contrat du détail d’un café (v1)', () => {
 
   it('menu sans aucun prix : priced est faux', () => {
     const menu = { source_url: 'https://x.example', source_type: 'site' as const, retrieved_at: '2026-05-01', sections: [{ name: 'Boissons', items: [{ name: 'Filtre', price: null, note: null }] }] };
-    expect(build({ menu }).cafe.menu).toEqual({ priced: false, sections: [{ name: 'Boissons', detail: null, items: [{ name: 'Filtre', price: null }] }] });
+    expect(build({ menu }).cafe.menu).toEqual({ priced: false, delivery: false, sections: [{ name: 'Boissons', detail: null, items: [{ name: 'Filtre', price: null, note: null }] }] });
+    expect(build({ menu: { ...menu, source_type: 'livraison' } }).cafe.menu?.delivery).toBe(true); // « Prix en livraison. » sur la fiche
   });
 
   it('sticker : seulement pour un café partenaire, en PNG et en chemin relatif', () => {
@@ -116,6 +121,6 @@ describe('contrat du détail d’un café (v1)', () => {
   it('rien de privé : ni source interne, ni identifiant Google, ni auteur, ni clé de stockage brute', () => {
     const json = JSON.stringify(build({ id: PARTNER_STICKERS[0].cafeId }));
     for (const secret of ['ChIJ-google-place-id', 'placeId', 'osm.example', 'coordsSource', 'balio.example/horaires', 'hoursSource', 'sources', 'sourceUrl', 'instagram.com/p/', 'source_url', 'balio.example/carte',
-      'editorialAuthor', 'La rédaction', 'origine du mois', 'badges', 'verifiedAt":', 'updatedAt', 'retrievedAt', 'partenaire-yosh-club', 'user', 'email', 'visits']) expect(json, secret).not.toContain(secret);
+      'editorialAuthor', 'La rédaction', 'badges', 'verifiedAt":', 'updatedAt', 'retrievedAt', 'partenaire-yosh-club', 'user', 'email', 'visits']) expect(json, secret).not.toContain(secret);
   });
 });

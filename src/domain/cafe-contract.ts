@@ -2,9 +2,10 @@
 // Rien de privé ne sort d'ici : ni membre, ni source interne, ni identifiant Google. On ajoute des champs ; en retirer ou en renommer un demande `v: 2`.
 import { FIXED_OPEN, isOpen, statusAt, statusParts } from '../lib/open-status';
 import { menuPriced, splitSection } from '../lib/menu';
+import { attrLabel } from '../lib/explore-filters';
 import { splitCafeName } from '../lib/names';
 import { partnerStickerOf, stickerPng, stickerSrc } from '../lib/stickers';
-import { frTypo, packTimes, photoUrl, served, tagLabel, type CafeDetail } from './cafes';
+import { frTypo, packTimes, photoUrl, served, type CafeDetail } from './cafes';
 
 export const CONTRACT_VERSION = 1;
 export type OpenState = 'open' | 'closed' | 'unsure' | 'temp_closed' | 'closed_for_good';
@@ -28,7 +29,7 @@ export function cafeContract(cafe: CafeDetail, { now, site }: { now: Date; site:
       address: cafe.address, postalCode: cafe.postalCode, cityName: cafe.cityName, citySlug: cafe.citySlug, countrySlug: cafe.countrySlug,
       quartier: cafe.quartier, lat: cafe.lat, lon: cafe.lon,
       status: cafe.status as 'published' | 'temp_closed' | 'closed', toConfirm: cafe.toConfirm,
-      tags: cafe.tags.map((tag) => ({ tag, label: tagLabel(tag) })),
+      tags: cafe.tags.map((tag) => ({ tag, label: attrLabel(tag) })), // le libellé d'AttrChip : « Chiens admis »
       specialties: served(cafe.specialties).map(frTypo),
       description: cafe.editorialFr ? frTypo(cafe.editorialFr) : null, priceNote: cafe.priceNote,
       photos: cafe.photos.map((p) => ({ url: photoUrl(p), thumb: photoUrl(p, 320), large: photoUrl(p, 1080), author: p.author, platform: p.platform })),
@@ -39,8 +40,8 @@ export function cafeContract(cafe: CafeDetail, { now, site }: { now: Date; site:
       exceptions: cafe.exceptions.map(({ date, closed, opens, closes, note }) => ({ date, closed, opens, closes, note })),
       open: openLine(cafe, now),
       menu: cafe.menu ? {
-        priced: menuPriced(cafe.menu),
-        sections: cafe.menu.sections.map((s) => { const { name, detail } = splitSection(s.name); return { name, detail: detail ?? null, items: s.items.map((i) => ({ name: i.name, price: i.price })) }; }),
+        priced: menuPriced(cafe.menu), delivery: cafe.menu.source_type === 'livraison', // « Prix en livraison. »
+        sections: cafe.menu.sections.map((s) => { const { name, detail } = splitSection(s.name); return { name, detail: detail ?? null, items: s.items.map((i) => ({ name: i.name, price: i.price, note: i.note ?? null })) }; }),
       } : null,
       links: { website: cafe.website, instagram: cafe.instagram, facebook: cafe.facebook, phone: cafe.phone },
       url: new URL(`/fr/${cafe.countrySlug}/${cafe.citySlug}/${cafe.slug}/`, site).href,
