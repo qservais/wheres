@@ -91,6 +91,17 @@ import Foundation
         precondition(FicheTab.available(menu: menu(#"{"priced":true,"sections":[{"name":"Vide","items":[]}]}"#), signedIn: false) == [.infos], "une carte sans article n'est pas une carte")
         precondition(FicheTab.prix.label(priced: true) == "Les prix" && FicheTab.prix.label(priced: false) == "Au menu" && FicheTab.journal.label(priced: true) == "Journal")
 
+        // État du membre lu sur le site : cœurs, signet, connexion. Rien de présumé quand une route manque.
+        let member = MemberState(cafeId: "a", likes: ["counts": ["a": 5], "liked": ["a"]], favorites: ["signedIn": true, "favorites": ["a", "b"]])
+        precondition(member.likes == 5 && member.liked == true && member.signedIn == true && member.favorite == true)
+        let guest = MemberState(cafeId: "a", likes: ["counts": [:] as [String: Any], "liked": [] as [String]], favorites: ["signedIn": false, "favorites": [] as [String]])
+        precondition(guest.likes == 0 && guest.liked == false && guest.signedIn == false && guest.favorite == nil)
+        let old = MemberState(cafeId: "a", likes: ["counts": ["a": 2], "liked": [] as [String]], favorites: nil)
+        precondition(old.likes == 2 && old.signedIn == nil && old.favorite == nil, "route des signets absente (404) : état inconnu")
+        precondition(MemberState(cafeId: "a", likes: nil, favorites: ["signedIn": true, "favorites": [] as [String]]).favorite == false)
+        precondition(MemberState.bookmarkTap(signedIn: false) == .signIn && MemberState.bookmarkTap(signedIn: true) == .toggle && MemberState.bookmarkTap(signedIn: nil) == .toggle)
+        precondition(FicheTab.available(menu: nil, signedIn: old.signedIn == true) == [.infos], "sans réponse : pas d'onglet Journal")
+
         // Tampon central : le café de la fiche à l'écran, sinon le sélecteur général.
         let here = CafeRoute(city: "liege", slug: "a"), states = ["a": "published", "ferme": "closed", "pause": "temp_closed"]
         let known = { (r: CafeRoute) in states[r.slug] }

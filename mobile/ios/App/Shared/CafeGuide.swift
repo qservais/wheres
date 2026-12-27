@@ -423,3 +423,28 @@ enum WebRetry {
         !loading && now == before && now != target && !target.path.hasPrefix("/api/")
     }
 }
+
+/// Ce que le site dit d'un café pour la personne qui regarde : cœurs, le sien, et « À visiter » si elle est connectée.
+/// Lu de GET /api/likes/?ids= et GET /api/favorites/?ids= ; ce qui manque reste nil, rien n'est présumé.
+struct MemberState: Equatable {
+    var likes: Int?
+    var liked: Bool?
+    /// nil : la route n'a pas répondu (pas encore déployée, panne). Faux : invité.
+    var signedIn: Bool?
+    var favorite: Bool?
+
+    init(cafeId id: String, likes: [String: Any]?, favorites: [String: Any]?) {
+        if let likes {
+            self.likes = (likes["counts"] as? [String: Any])?[id] as? Int ?? 0
+            liked = (likes["liked"] as? [String])?.contains(id) ?? false
+        }
+        if let favorites, let on = favorites["signedIn"] as? Bool {
+            signedIn = on
+            favorite = on ? (favorites["favorites"] as? [String])?.contains(id) ?? false : nil
+        }
+    }
+
+    /// Toucher le signet : un invité connu va à la connexion ; sinon une seule bascule, dont la réponse fixe l'affichage.
+    enum BookmarkTap { case signIn, toggle }
+    static func bookmarkTap(signedIn: Bool?) -> BookmarkTap { signedIn == false ? .signIn : .toggle }
+}

@@ -37,9 +37,10 @@ final class AppRouter: NSObject, ObservableObject, WKScriptMessageHandler {
     }
     func openBar() { grain.open(); collapsed = false }
     @Published var filter = ExploreFilter()
-    @Published private(set) var showsWeb = false { didSet { if !showsWeb, oldValue { refreshSession() } } } // retour du site : la session a pu changer
-    /// Un membre est connecté sur le site (cookie de session présent). Sert à proposer « Journal » et à savoir où mène le signet.
-    @Published private(set) var signedIn = false
+    @Published private(set) var showsWeb = false
+    /// Ce que le site a répondu (GET /api/favorites/) : connecté, invité, ou nil tant qu'il n'a rien dit. Sert à proposer « Journal »
+    /// et à savoir où mène le signet. Aucun cookie n'est inspecté.
+    @Published private(set) var signedIn: Bool?
     /// La webview n'a pas encore l'écran demandé : un voile Crema évite de montrer la page d'avant.
     @Published private(set) var settling = false
     /// La webview n'est pas sur le site (page hors ligne) : son grain manque, l'app offre le retour.
@@ -152,39 +153,44 @@ final class AppRouter: NSObject, ObservableObject, WKScriptMessageHandler {
         show(url)
     }
 
-    // MARK: Session du site
-
-    /// Quelqu'un est-il connecté ? Un booléen, lu à la présence du cookie de session du site. Sa valeur n'est ni lue, ni journalisée, ni transmise.
-    func refreshSession() {
-        WKWebsiteDataStore.default().httpCookieStore.getAllCookies { [weak self] cookies in
-            let on = cookies.contains { $0.name.hasSuffix("session_token") && $0.domain.hasSuffix("wheres.coffee") && ($0.expiresDate ?? .distantFuture) > Date() }
-            Task { @MainActor in if self?.signedIn != on { self?.signedIn = on } }
-        }
-    }
+    // MARK: Relais vers le site
 
     /// Relais explicite tant que l'app n'a pas sa propre session : la requête part de la webview gardée vivante, en même origine, avec la session
     /// du site. Rien ne transite par le pont que l'identifiant public du café et la réponse. nil : la webview n'est pas (encore) sur le site.
-    func relay(_ api: SiteAPI, cafeId: String) async -> (status: Int, body: [String: Any])? {
+    private func call(_ js: String, cafeId: String) async -> [String: Any]? {
         web.loadViewIfNeeded()
         guard let webView = web.webView, webView.url?.scheme == "https", webView.url?.host == Site.base.host, !webView.isLoading else { return nil }
+        return try? await webView.callAsyncJavaScript(js, arguments: ["id": cafeId], in: nil, contentWorld: .page) as? [String: Any]
+    }
+
+    /// Cœurs et signet d'un café, en un aller-retour : GET /api/likes/?ids= et GET /api/favorites/?ids=. Une route qui manque ou échoue
+    /// laisse sa part inconnue. La réponse dit aussi si quelqu'un est connecté : c'est elle qui ouvre l'onglet « Journal ».
+    func memberState(cafeId: String) async -> MemberState? {
         let js = """
-        const o = { headers: { accept: 'application/json' } };
-        if (post) { const b = new FormData(); b.append('cafeId', id); o.method = 'POST'; o.body = b; }
-        const r = await fetch(post ? path : path + '?ids=' + encodeURIComponent(id), o);
+        const get = async (path) => { try { const r = await fetch(path + '?ids=' + encodeURIComponent(id), { headers: { accept: 'application/json' } }); return r.ok ? await r.json() : null; } catch (e) { return null; } };
+        const [likes, favorites] = await Promise.all([get('/api/likes/'), get('/api/favorites/')]);
+        return { likes: likes, favorites: favorites };
+        """
+        guard let out = await call(js, cafeId: cafeId) else { return nil }
+        let state = MemberState(cafeId: cafeId, likes: out["likes"] as? [String: Any], favorites: out["favorites"] as? [String: Any])
+        if state.signedIn != signedIn { signedIn = state.signedIn }
+        return state
+    }
+
+    /// Une bascule du site (POST, formulaire `cafeId`) : le cœur ou le signet.
+    func toggle(_ api: SiteAPI, cafeId: String) async -> (status: Int, body: [String: Any])? {
+        let js = """
+        const b = new FormData(); b.append('cafeId', id);
+        const r = await fetch('\(api.rawValue)', { method: 'POST', body: b, headers: { accept: 'application/json' } });
         let body = {}; try { body = await r.json(); } catch (e) {}
         return { status: r.status, body: body };
         """
-        guard let out = try? await webView.callAsyncJavaScript(js, arguments: ["path": api.path, "post": api.post, "id": cafeId], in: nil, contentWorld: .page) as? [String: Any],
-              let status = out["status"] as? Int else { return nil }
+        guard let out = await call(js, cafeId: cafeId), let status = out["status"] as? Int else { return nil }
         return (status, out["body"] as? [String: Any] ?? [:])
     }
 
-    /// Les seules routes du site que l'app relaie (src/pages/api/likes.ts, favorites.ts).
-    enum SiteAPI {
-        case likes, like, favorite
-        var path: String { self == .favorite ? "/api/favorites/" : "/api/likes/" }
-        var post: Bool { self != .likes }
-    }
+    /// Les seules routes d'écriture que l'app relaie (src/pages/api/likes.ts, favorites.ts).
+    enum SiteAPI: String { case like = "/api/likes/", favorite = "/api/favorites/" }
 
     func backToExplore() { detour = nil; cameFromWeb = false; path = []; showsWeb = false }
 
@@ -219,7 +225,6 @@ final class AppRouter: NSObject, ObservableObject, WKScriptMessageHandler {
         let controller = webView.configuration.userContentController
         controller.addUserScript(WKUserScript(source: Self.linkScript, injectionTime: .atDocumentStart, forMainFrameOnly: true))
         controller.add(self, name: "wcNative")
-        refreshSession()
         watch = [
             webView.observe(\.url) { [weak self] _, _ in Task { @MainActor in self?.webMoved() } },
             webView.observe(\.isLoading) { [weak self] _, _ in Task { @MainActor in self?.webMoved() } },

@@ -75,6 +75,22 @@ struct FilterChip: View {
     }
 }
 
+extension Kit {
+    /// Avant iOS 26, les boutons d'une barre transparente sont des icônes nues : l'app leur donne le rond Crema du site. Depuis iOS 26, le
+    /// système dessine lui-même leur fond. `-WCOldBars YES` (debug) force l'ancien rendu pour le voir sur un simulateur récent.
+    static let plainBars: Bool = {
+        if #available(iOS 26.0, *) { return UserDefaults.standard.bool(forKey: "WCOldBars") }
+        return true
+    }()
+}
+
+/// Le rond Crema d'un bouton posé sur la photo (`.act-round` du site), là où le système n'en dessine pas.
+struct BarDisc: ViewModifier {
+    func body(content: Content) -> some View {
+        if Kit.plainBars { content.background(Capsule().fill(T.crema)) } else { content }
+    }
+}
+
 /// `Seg` du site : les vues d'un même écran. Piste papier foncé, segment actif en pilule Cobalt, 44 pt.
 struct Seg<ID: Hashable>: View {
     let label: String

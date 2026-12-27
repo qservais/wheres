@@ -45,7 +45,8 @@ struct CafeView: View {
                 try? await Task.sleep(nanoseconds: UInt64(max(5, min(wait, 121)) * 1_000_000_000))
             }
         }
-        .task(id: route) { await readLikes() }
+        .task(id: route) { await readState() }
+        .onChange(of: router.showsWeb) { web in if !web { Task { await readState() } } } // retour du site : connexion, tampon ou signet ont pu changer
         .onChange(of: phase) { now in
             guard now == .active, failed || detail?.isStale(at: Date()) != false else { return }
             checked = false // pas d'« Ouvert jusqu’à 18 h » périmé pendant la relecture
@@ -66,13 +67,13 @@ struct CafeView: View {
 
     // MARK: Cœur et signet, par le site
 
-    /// Le nombre de cœurs et le mien : GET /api/likes/, relayé par la webview. Elle démarre après la liste : deux essais de plus si besoin.
-    private func readLikes() async {
+    /// Cœurs, le mien, signet et connexion, lus sur le site en un aller-retour. La webview démarre après la liste : deux essais de plus si besoin.
+    private func readState() async {
         guard let id = router.cafe(route)?.id ?? store.cafe(route)?.id else { return }
         for _ in 0..<3 {
-            if let r = await router.relay(.likes, cafeId: id), r.status == 200 {
-                likes = (r.body["counts"] as? [String: Any])?[id] as? Int ?? 0
-                liked = (r.body["liked"] as? [String])?.contains(id) ?? false
+            if let state = await router.memberState(cafeId: id) {
+                if let n = state.likes { likes = n; liked = state.liked }
+                if state.signedIn != nil { favorite = state.favorite }
                 return
             }
             try? await Task.sleep(nanoseconds: 2_500_000_000)
@@ -89,29 +90,28 @@ struct CafeView: View {
         likes = likes.map { max(0, $0 + (now ? 1 : -1)) }
         Task {
             defer { sending.remove(.like) }
-            if let r = await router.relay(.like, cafeId: cafe.id), r.status == 200, let on = r.body["liked"] as? Bool {
+            if let r = await router.toggle(.like, cafeId: cafe.id), r.status == 200, let on = r.body["liked"] as? Bool {
                 liked = on
                 likes = r.body["count"] as? Int ?? likes
             } else { (liked, likes) = was }
         }
     }
 
-    /// « À visiter » (POST /api/favorites/, une bascule réservée aux membres). Le site ne dit pas l'état de départ : un premier toucher veut
-    /// dire « ajouter ». Si la bascule vient de le retirer (il y était déjà), on le remet aussitôt.
+    /// « À visiter » (POST /api/favorites/, réservé aux membres) : une seule bascule, dont la réponse fixe l'affichage. Un invité va à la
+    /// connexion, qui revient ici ; si le site n'a pas encore dit qui regarde, la bascule part et un 401 mène à la connexion.
     private func keep(_ cafe: Cafe) {
-        guard router.signedIn else { return router.signIn(for: cafe) }
+        if MemberState.bookmarkTap(signedIn: router.signedIn) == .signIn { return router.signIn(for: cafe) }
         guard sending.insert(.favorite).inserted else { return }
-        let was = favorite, wanted = !(favorite ?? false)
+        let was = favorite
         Kit.impact()
-        favorite = wanted
+        favorite = !(favorite ?? false)
         Task {
             defer { sending.remove(.favorite) }
-            var r = await router.relay(.favorite, cafeId: cafe.id)
-            if was == nil, r?.status == 200, r?.body["favorite"] as? Bool == false { r = await router.relay(.favorite, cafeId: cafe.id) }
+            let r = await router.toggle(.favorite, cafeId: cafe.id)
             if let r, r.status == 200, let on = r.body["favorite"] as? Bool { favorite = on }
             else {
                 favorite = was
-                if r?.status == 401 { router.signIn(for: cafe) } // session perdue : la connexion, puis retour à la fiche
+                if r?.status == 401 { router.signIn(for: cafe) } // session absente ou perdue : la connexion, puis retour à la fiche
             }
         }
     }
@@ -151,9 +151,11 @@ struct CafeView: View {
                             }
                             .frame(minHeight: T.tap).contentShape(Rectangle())
                         }
-                        .buttonStyle(.plain).disabled(cafe.status == "closed").accessibilityLabel(status?.spoken ?? "Horaires").accessibilityHint("Affiche les horaires")
+                        .buttonStyle(.plain).allowsHitTesting(cafe.status != "closed") // fermé pour de bon : une ligne à lire, sans la griser
+                        .accessibilityLabel(status?.spoken ?? "Horaires").accessibilityHint(cafe.status == "closed" ? "" : "Affiche les horaires")
+                        .accessibilityRemoveTraits(cafe.status == "closed" ? .isButton : [])
                         if cafe.status != "closed" { actions(cafe) } // fermé pour de bon : ni itinéraire ni tampon
-                        let tabs = FicheTab.available(menu: d?.cafe.menu, signedIn: router.signedIn && cafe.status != "closed"), priced = d?.cafe.menu?.priced == true
+                        let tabs = FicheTab.available(menu: d?.cafe.menu, signedIn: router.signedIn == true && cafe.status != "closed"), priced = d?.cafe.menu?.priced == true
                         if tabs.count > 1 { // une seule vue : pas de sélecteur
                             Seg(label: "Vues de la fiche", items: tabs.map { ($0, $0.label(priced: priced)) }, on: tabs.contains(tab) ? tab : .infos) { picked in
                                 if picked == .journal { router.journal(cafe) } else { tab = picked } // le journal est une page du site, on en revient ici
@@ -200,18 +202,21 @@ struct CafeView: View {
                             Image(liked == true ? "IconHeartFilled" : "IconHeart").resizable().frame(width: 22, height: 22).foregroundStyle(liked == true ? T.tomate : T.cobalt)
                             if let likes, likes > 0 { Text("\(likes)").font(.subheadline.bold().monospacedDigit()) }
                         }
-                        .frame(minWidth: T.tap, minHeight: T.tap).contentShape(Rectangle())
+                        .padding(.horizontal, likes ?? 0 > 0 ? 10 : 0).frame(minWidth: T.tap, minHeight: T.tap).modifier(BarDisc()).contentShape(Rectangle())
                     }
                     .accessibilityLabel("J’aime").accessibilityValue(likes.map { $0 == 1 ? "1 cœur" : "\($0) cœurs" } ?? "")
                     .accessibilityAddTraits(liked == true ? .isSelected : [])
                     Button { keep(cafe) } label: {
                         Image(favorite == true ? "IconBookmarkFilled" : "IconBookmark").resizable().frame(width: 22, height: 22)
-                            .frame(minWidth: T.tap, minHeight: T.tap).contentShape(Rectangle())
+                            .frame(minWidth: T.tap, minHeight: T.tap).modifier(BarDisc()).contentShape(Rectangle())
                     }
-                    .accessibilityLabel("À visiter").accessibilityHint(router.signedIn ? "" : "Demande de te connecter")
+                    .accessibilityLabel("À visiter").accessibilityHint(router.signedIn == false ? "Demande de te connecter" : "")
                     .accessibilityAddTraits(favorite == true ? .isSelected : [])
                 }
-                ShareLink(item: cafe.url) { Label("Partager", systemImage: "square.and.arrow.up") }
+                ShareLink(item: cafe.url) {
+                    Image(systemName: "square.and.arrow.up").frame(minWidth: T.tap, minHeight: T.tap).modifier(BarDisc())
+                }
+                .accessibilityLabel("Partager")
             }
         }
         .toolbarColorScheme(photos.isEmpty ? .dark : nil, for: .navigationBar)
@@ -233,6 +238,10 @@ struct CafeView: View {
                     ForEach(Array(photos.enumerated()), id: \.offset) { i, url in RemoteImage(url: url).tag(i) } // l'ordre est l'identité : une même photo peut revenir
                 }
                 .tabViewStyle(.page(indexDisplayMode: .never))
+            }
+            // Avant iOS 26, le retour du système est un chevron nu : un voile Crema en haut de la photo le garde lisible, clair ou sombre dessous.
+            .overlay(alignment: .top) {
+                if Kit.plainBars { LinearGradient(colors: [T.crema.opacity(0.9), T.crema.opacity(0)], startPoint: .top, endPoint: .bottom).frame(height: 120).allowsHitTesting(false) }
             }
             .overlay(alignment: .bottomLeading) {
                 if photos.count > 1 {
