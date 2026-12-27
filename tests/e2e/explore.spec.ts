@@ -314,3 +314,40 @@ test('statut d’ouverture : sous chaque nom dès l’arrivée, tenu à jour, et
   expect(doubt).toBe(0);
   expect(await page.locator('[data-results] [data-open-status="unsure"]').count()).toBeGreaterThan(0);
 });
+
+// Retour de test du build 37 : un membre voit d'abord les cafés où il va le plus. Premier membre de scripts/e2e-prepare.ts : 36 visites.
+test('tri par défaut d’un membre : ses cafés les plus visités, l’alphabet sur demande ; un invité ne voit rien de tout ça', async ({ page, context, baseURL }) => {
+  await page.goto('/fr/explore/');
+  await expect(page.locator('[data-sort] option')).toHaveText(['Nom, de A à Z', 'Les plus aimés', 'Les plus visités', 'Les plus proches']);
+  await expect(page.locator('[data-results] > li[data-moi]')).toHaveCount(0);
+
+  const cookie = process.env.PASSPORT_COOKIE;
+  test.skip(!cookie, 'PASSPORT_COOKIE absent : pas de session locale');
+  await context.addCookies([{ name: '__Secure-better-auth.session_token', value: cookie!, domain: new URL(baseURL!).hostname, path: '/', secure: true, httpOnly: true, sameSite: 'Lax' }]);
+  const rows = () => page.locator('[data-results] > li').evaluateAll((els) => els.map((e) => ({ moi: Number((e as HTMLElement).dataset.moi), az: Number((e as HTMLElement).dataset.az) })));
+  const byMe = (l: { moi: number; az: number }[]) => [...l].sort((a, b) => b.moi - a.moi || a.az - b.az);
+  await page.goto('/fr/explore/');
+  await expect(page.locator('[data-sort] option').first()).toHaveText('Mes plus visités');
+  await expect(page.locator('[data-sort]')).toHaveValue('');
+  const mine = await rows();
+  expect(mine[0].moi).toBeGreaterThan(0);
+  expect(mine.at(-1)!.moi).toBe(0);
+  expect(mine).toEqual(byMe(mine));
+  expect(mine.map((r) => r.az)).not.toEqual([...mine.map((r) => r.az)].sort((a, b) => a - b)); // pas l'alphabet
+
+  await page.locator('[data-sort]').selectOption('nom');
+  await expect(page).toHaveURL(/tri=nom/);
+  const az = (await rows()).map((r) => r.az);
+  expect(az).toEqual([...az].sort((a, b) => a - b));
+  await page.reload(); // le serveur rend le même ordre
+  await expect(page.locator('[data-sort]')).toHaveValue('nom');
+  expect((await rows()).map((r) => r.az)).toEqual(az);
+
+  await page.locator('[data-sort]').selectOption('');
+  expect(page.url()).not.toContain('tri=');
+  expect(await rows()).toEqual(mine);
+  await page.locator('[data-sort]').selectOption('likes');
+  await page.locator('[data-sort]').selectOption('');
+  expect(await rows()).toEqual(mine);
+  await page.screenshot({ path: 'test-results/explore-mes-plus-visites.png' });
+});
