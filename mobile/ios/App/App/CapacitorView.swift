@@ -14,6 +14,15 @@ final class AppViewController: CAPBridgeViewController {
     private var loading: NSKeyValueObservation?
     private var moved: NSKeyValueObservation?
 
+    /// Mode natif : la webview, hors écran au lancement, part de la page Explorer du site et non de l'accueil. L'accueil lance le guide
+    /// de première ouverture (src/scripts/guide.ts), qui s'ouvrirait sans être vu puis surgirait au premier onglet web.
+    /// `appStartPath` ne convient pas : Capacitor exige alors ce chemin dans www/. Les autres pages restent permises par `allowNavigation`.
+    override func instanceDescriptor() -> InstanceDescriptor {
+        let descriptor = super.instanceDescriptor()
+        if AppRouter.isNative, descriptor.serverURL == "https://wheres.coffee/fr/" { descriptor.serverURL = "https://wheres.coffee/fr/explore/" }
+        return descriptor
+    }
+
     override func capacitorDidLoad() {
         bridge?.registerPluginInstance(NearbyPlugin())
         bridge?.registerPluginInstance(SignInPlugin())

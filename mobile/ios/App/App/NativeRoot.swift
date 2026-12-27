@@ -46,6 +46,12 @@ final class AppRouter: NSObject, ObservableObject, WKScriptMessageHandler {
     @Published var anchor: String?
 
     private var cameFromWeb = false
+    /// Un lien a déjà décidé de l'écran : l'état mémorisé de la scène ne le remplace pas.
+    private(set) var routed = false
+    /// L'adresse d'où vient chaque fiche ouverte par un lien, pour la rendre au site si ce n'était pas un café.
+    private var origin: [CafeRoute: URL] = [:]
+    /// La dernière fiche ouverte en natif : si la webview hors écran l'ouvre à son tour (notification traitée deux fois), on ne rejoue rien.
+    private var handled: CafeRoute?
     private var stamping: (cafe: Cafe, from: URL?)?
     private var target: URL?
     private var lastURL: URL?
@@ -56,7 +62,8 @@ final class AppRouter: NSObject, ObservableObject, WKScriptMessageHandler {
     nonisolated static func open(_ url: URL) {
         guard isNative else { return SceneDelegateProxy.shared.handle(openURL: url) }
         Task { @MainActor in
-            await shared.store.settled() // au lancement : savoir si ce café est dans le guide
+            shared.routed = true
+            if case .cafe = SiteLink(url) { await shared.store.settled() } // seule une fiche attend de savoir si son café est dans le guide
             shared.route(url, fromWeb: false)
         }
     }
@@ -65,19 +72,19 @@ final class AppRouter: NSObject, ObservableObject, WKScriptMessageHandler {
         switch SiteLink(url) {
         case .explore(let wanted):
             if let wanted { filter = wanted }
+            stamping = nil
             cameFromWeb = false
             path = []
             showsWeb = false
-        case .cafe(let route) where store.cafe(route) != nil || store.knownDetail(route) != nil:
+        case .cafe(let route) where store.cafe(route) != nil || store.knownDetail(route) != nil || store.cafes.contains { $0.citySlug == route.city }:
+            // Dans la liste, ou dans une ville du guide (café fermé pour de bon, lien ancien) : la fiche s'ouvre et montre l'attente
+            // pendant que le détail tranche. S'il n'y a pas de café à cette adresse, la fiche rend la main au site (notACafe).
+            stamping = nil
             cameFromWeb = fromWeb && showsWeb
+            origin[route] = url
+            handled = route
             if path != [route] { path = [route] }
             showsWeb = false
-        case .cafe(let route) where store.cafes.contains { $0.citySlug == route.city }:
-            // Pas dans la liste, mais dans une ville du guide : un café fermé pour de bon, ou une autre page du site de même forme. Le détail tranche.
-            Task {
-                if await store.detail(route) != nil { self.route(url, fromWeb: fromWeb) } else { stamping = nil; show(url) }
-            }
-            return
         default:
             stamping = nil
             show(url)
@@ -85,18 +92,27 @@ final class AppRouter: NSObject, ObservableObject, WKScriptMessageHandler {
         Debug.dump("route")
     }
 
+    /// Le détail ne connaît pas ce café et la liste non plus : c'était une autre page du site, de même forme. Elle s'ouvre dans la webview.
+    func notACafe(_ route: CafeRoute) {
+        guard path.last == route, let url = origin[route] else { return }
+        cameFromWeb = false
+        path.removeLast()
+        show(url)
+    }
+
     enum Tab: String, CaseIterable { case explore = "Explorer", map = "Carte", stamp = "Tampon", passport = "Passeport", me = "Moi" }
 
     func select(_ tab: Tab) {
         Kit.selection()
         switch tab {
-        case .explore: path = []
+        case .explore: stamping = nil; cameFromWeb = false; path = [] // depuis une fiche venue du site aussi : Explorer, pas la page web
         case .map: route(Site.base.appendingPathComponent("fr/carte/"), fromWeb: false)
         case .passport: route(Site.base.appendingPathComponent("fr/passport/"), fromWeb: false)
         case .me: route(Site.base.appendingPathComponent("fr/profil/"), fromWeb: false)
         case .stamp:
             // Le tampon central du site ouvre la feuille « Où es-tu ? » (TabBar.astro, bouton [data-stamp]) : on touche ce bouton-là.
             // Page sans ce bouton, ou hors ligne : le raccourci « Je suis sur place », qui existe déjà en icône.
+            stamping = nil
             show(nil)
             web.webView?.evaluateJavaScript("(function(){var b=document.querySelector('[data-stamp]');if(!b)return false;b.click();return true})()") { [weak self] done, _ in
                 Task { @MainActor in if done as? Bool != true { self?.show(URL(string: "https://wheres.coffee/fr/passport/?scan=1")) } }
@@ -113,9 +129,11 @@ final class AppRouter: NSObject, ObservableObject, WKScriptMessageHandler {
         Debug.dump("tamponner")
     }
 
-    func backToExplore() { stamping = nil; cameFromWeb = false; showsWeb = false }
+    func backToExplore() { stamping = nil; cameFromWeb = false; path = []; showsWeb = false }
 
     private func show(_ url: URL?) {
+        // Frontière de confiance : la webview de l'app n'ouvre que le site, quelle que soit l'origine du lien (lien universel, notification, page).
+        if let url, url.scheme != "https" || url.host != Site.base.host || url.path.hasPrefix("//") { return }
         web.loadViewIfNeeded()
         showsWeb = true
         guard let url, let webView = web.webView, webView.url != url else { return }
@@ -144,14 +162,15 @@ final class AppRouter: NSObject, ObservableObject, WKScriptMessageHandler {
         ]
     }
 
-    /// Un lien vers Explorer ou vers une page à trois segments, touché dans le site : l'app décide avant le routeur du site.
-    /// Les liens avec `?` ou `#` (tampon, scan) et tout le reste suivent leur cours.
+    /// Un lien vers Explorer ou vers la fiche d'un café d'une ville du guide, touché dans le site : l'app décide avant le routeur du site.
+    /// Les autres pages, même de forme voisine (`/fr/profil/gestion/historique/`), les liens avec `?` ou `#` (tampon, scan) et les pages
+    /// de la ville (`cafes`, `quartier`) suivent leur cours.
     private static let linkScript = """
     document.addEventListener('click', function (e) {
       if (e.defaultPrevented || e.button || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
       var a = e.target && e.target.closest && e.target.closest('a[href]');
       if (!a || a.target || a.origin !== 'https://wheres.coffee' || a.hash) return;
-      var cafe = !a.search && /^\\/fr\\/[a-z0-9-]+\\/[a-z0-9-]+\\/[a-z0-9-]+\\/$/.test(a.pathname);
+      var cafe = !a.search && /^\\/fr\\/[a-z0-9-]+\\/\(API.city)\\/(?!cafes\\/|quartier\\/)[a-z0-9-]+\\/$/.test(a.pathname);
       if (!cafe && a.pathname !== '/fr/explore/') return;
       e.preventDefault(); e.stopImmediatePropagation();
       window.webkit.messageHandlers.wcNative.postMessage(a.href);
@@ -159,7 +178,8 @@ final class AppRouter: NSObject, ObservableObject, WKScriptMessageHandler {
     """
 
     nonisolated func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage) {
-        let body = message.body as? String, main = message.frameInfo.isMainFrame
+        let origin = message.frameInfo.securityOrigin
+        let body = message.body as? String, main = message.frameInfo.isMainFrame && origin.protocol == "https" && origin.host == Site.base.host
         Task { @MainActor in
             // Frontière de confiance : seule la page principale, et seulement une adresse du site.
             guard main, let url = body.flatMap(URL.init(string:)), url.scheme == "https", url.host == Site.base.host else { return }
@@ -181,8 +201,9 @@ final class AppRouter: NSObject, ObservableObject, WKScriptMessageHandler {
             if url.path == s.cafe.url.path || settling { return }
             stamping = nil
             if url == s.from || url.path == "/fr/\(s.cafe.countrySlug)/\(s.cafe.citySlug)/" || url.path == "/fr/explore/" { showsWeb = false }
-        } else if !showsWeb, loadedOnce, case .cafe(let r) = SiteLink(url), store.cafe(r) != nil {
+        } else if !showsWeb, loadedOnce, case .cafe(let r) = SiteLink(url), store.cafe(r) != nil, r != handled {
             // La webview, hors écran, vient d'ouvrir une fiche : une notification de café touchée (src/scripts/native.ts). La fiche native la remplace.
+            handled = r
             if path != [r] { path = [r] }
         }
     }
@@ -191,7 +212,7 @@ final class AppRouter: NSObject, ObservableObject, WKScriptMessageHandler {
 struct NativeRoot: View {
     @ObservedObject private var router = AppRouter.shared
     @SceneStorage("wc.explore") private var saved: Data?
-    @State private var topRow: String?
+    @State private var rows = RowTracker()
     @Environment(\.scenePhase) private var phase
 
     private struct Saved: Codable { var filter: ExploreFilter; var path: [CafeRoute]; var top: String? }
@@ -199,7 +220,7 @@ struct NativeRoot: View {
     var body: some View {
         ZStack {
             NavigationStack(path: $router.path) {
-                ExploreView(store: router.store, filter: $router.filter, topRow: $topRow)
+                ExploreView(store: router.store, filter: $router.filter, rows: rows)
                     .navigationDestination(for: CafeRoute.self) { CafeView(route: $0, store: router.store) }
             }
             .safeAreaInset(edge: .bottom, spacing: 0) { if !router.typing { NativeTabBar(router: router) } }
@@ -220,10 +241,13 @@ struct NativeRoot: View {
         .tint(T.cobalt)
         .environmentObject(router)
         .onAppear {
-            if let saved, let s = try? JSONDecoder().decode(Saved.self, from: saved) { router.filter = s.filter; router.path = s.path; topRow = s.top }
+            // L'écran d'avant, seulement si aucun lien n'a déjà décidé de celui-ci.
+            if !router.routed, let saved, let s = try? JSONDecoder().decode(Saved.self, from: saved) { router.filter = s.filter; router.path = s.path; rows.restore = s.top }
         }
         .onChange(of: phase) { now in // iOS 16 : la forme à un paramètre est la seule disponible
-            if now == .background { saved = try? JSONEncoder().encode(Saved(filter: router.filter, path: router.path, top: topRow)) }
+            guard now == .background else { return }
+            let top = router.store.cafes.first { rows.visible.contains($0.id) }?.id
+            saved = try? JSONEncoder().encode(Saved(filter: router.filter, path: router.path, top: top))
         }
         .onReceive(router.store.$phase) { if $0 != .loading { LaunchIntro.shared.ready() } } // liste gardée ou reçue : l'intro se lève
         .task {
@@ -249,13 +273,15 @@ struct NativeTabBar: View {
             tabs
                 .opacity(collapsed ? 0 : 1).scaleEffect(collapsed && !reduceMotion ? 0.85 : 1)
                 .allowsHitTesting(!collapsed).accessibilityHidden(collapsed)
-            Button { router.openBar() } label: {
-                Image("NavBean").resizable().frame(width: 26, height: 26).foregroundStyle(T.crema)
-                    .frame(width: DesignTokens.tabbarH, height: DesignTokens.tabbarH).contentShape(Circle())
+            if collapsed { // construit seulement replié : jamais exposé en même temps que le tampon
+                Button { router.openBar() } label: {
+                    Image("NavBean").resizable().frame(width: 26, height: 26).foregroundStyle(T.crema)
+                        .frame(width: DesignTokens.tabbarH, height: DesignTokens.tabbarH).contentShape(Circle())
+                }
+                .buttonStyle(.plain)
+                .transition(.opacity)
+                .accessibilityLabel("Explorer. Ouvrir la navigation")
             }
-            .buttonStyle(.plain)
-            .opacity(collapsed ? 1 : 0).allowsHitTesting(collapsed).accessibilityHidden(!collapsed)
-            .accessibilityLabel("Explorer. Ouvrir la navigation")
         }
         .frame(maxWidth: collapsed ? DesignTokens.tabbarH : .infinity)
         .frame(height: DesignTokens.tabbarH)
@@ -305,9 +331,10 @@ struct NativeTabBar: View {
         }
         .buttonStyle(.plain)
         .offset(y: -10)
-        .opacity(collapsed ? 0 : 1).scaleEffect(collapsed && !reduceMotion ? 0.5 : 1).allowsHitTesting(!collapsed).accessibilityHidden(collapsed)
-        .accessibilityLabel("Tamponner : enregistrer un passage")
+        .opacity(collapsed ? 0 : 1).scaleEffect(collapsed && !reduceMotion ? 0.5 : 1).allowsHitTesting(!collapsed)
+        .accessibilityLabel("Enregistrer un passage")
         .accessibilityShowsLargeContentViewer { Label { Text("Tampon") } icon: { Image("NavStamp") } }
+        .accessibilityHidden(collapsed)
     }
 }
 
@@ -322,7 +349,12 @@ enum Perf {
         let t = info.kp_proc.p_starttime
         return Int((Date().timeIntervalSince1970 - (Double(t.tv_sec) + Double(t.tv_usec) / 1e6)) * 1000)
     }
-    static func mark(_ name: String) { log.notice("perf \(name, privacy: .public) +\(sinceStart, privacy: .public) ms") }
+    /// En debug seulement : les cafés consultés ne s'écrivent pas dans les journaux d'une app publiée.
+    static func mark(_ name: String) {
+        #if DEBUG
+        log.notice("perf \(name, privacy: .public) +\(sinceStart, privacy: .public) ms")
+        #endif
+    }
     @MainActor static func once(_ name: String) { if seen.insert(name).inserted { mark(name) } }
 }
 

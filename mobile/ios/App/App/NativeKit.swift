@@ -152,20 +152,20 @@ struct RemoteImage: View {
                 else if missing || url == nil { Image(systemName: "cup.and.saucer").font(.title2).foregroundStyle(Kit.muted) }
             }
             .clipped()
-            .task(id: url) {
-                guard image == nil, let url else { return }
-                if let loaded = await Self.load(url) { image = loaded } else { missing = true }
+            .task(id: url) { // l'adresse change (vignette, puis photo du détail) : l'ancienne image reste le temps que la nouvelle arrive
+                guard let url else { image = nil; return }
+                if let loaded = await Self.load(url) { image = loaded; missing = false } else if !Task.isCancelled { image = nil; missing = true }
             }
             .accessibilityHidden(true)
     }
 
-    private static let cache: NSCache<NSURL, UIImage> = { let c = NSCache<NSURL, UIImage>(); c.countLimit = 120; return c }()
+    private static let cache: NSCache<NSURL, UIImage> = { let c = NSCache<NSURL, UIImage>(); c.totalCostLimit = 96 << 20; return c }() // 96 Mo d'images décodées
 
     private static func load(_ url: URL) async -> UIImage? {
         if let hit = cache.object(forKey: url as NSURL) { return hit }
         guard let (data, response) = try? await URLSession.shared.data(from: url), (response as? HTTPURLResponse)?.statusCode ?? 200 == 200,
               let image = await UIImage(data: data)?.byPreparingForDisplay() else { return nil }
-        cache.setObject(image, forKey: url as NSURL)
+        cache.setObject(image, forKey: url as NSURL, cost: (image.cgImage?.bytesPerRow ?? 0) * (image.cgImage?.height ?? 0))
         return image
     }
 }

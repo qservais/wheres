@@ -4,7 +4,7 @@
 
 **Aujourd'hui** : une coque Capacitor qui charge le site. C'est ce que ce document décrit.
 
-**Cible** (décision du 27/12/2026, issue 219) : Explorer, la fiche café et le retour deviennent natifs, en SwiftUI sur iOS et en Compose sur Android. Le reste de l'app reste chargé depuis le site, et Capacitor reste en place tant que les équivalents manquent. Les écrans natifs lisent le contrat JSON de `docs/api-mobile.md` et les valeurs de design générées depuis `design/tokens.json` (`ios/App/Shared/DesignTokens.swift`, `android/app/src/main/java/coffee/wheres/app/ui/DesignTokens.kt`, à ne pas modifier à la main). `DesignTokens.swift` n'est encore dans aucune cible Xcode : le chantier iOS l'ajoute. Un écran natif ne change qu'avec une nouvelle version de l'app.
+**Cible** (décision du 27/12/2026, issue 219) : Explorer, la fiche café et le retour deviennent natifs, en SwiftUI sur iOS et en Compose sur Android. Le reste de l'app reste chargé depuis le site, et Capacitor reste en place tant que les équivalents manquent. Les écrans natifs lisent le contrat JSON de `docs/api-mobile.md` et les valeurs de design générées depuis `design/tokens.json` (`ios/App/Shared/DesignTokens.swift`, `android/app/src/main/java/coffee/wheres/app/ui/DesignTokens.kt`, à ne pas modifier à la main). `DesignTokens.swift` est dans la cible App du projet Xcode. Un écran natif ne change qu'avec une nouvelle version de l'app.
 
 **iOS, premier lot** : Explorer et la fiche café sont natifs (SwiftUI), le reste est la webview. Fichiers, retour arrière (`WCNativeExplorer`) et vérification : `ios/tests/README.md`.
 

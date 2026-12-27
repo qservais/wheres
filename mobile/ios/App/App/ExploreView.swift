@@ -44,34 +44,55 @@ final class ExploreStore: ObservableObject {
     /// La liste affichée vient du disque et le site ne répond pas : date de cette liste.
     @Published private(set) var staleSince: Date?
     @Published private(set) var here: CLLocation?
+    /// Une lecture du site est en cours : le bandeau « Hors ligne » attend son verdict.
+    @Published private(set) var refreshing = false
     private var details: [CafeRoute: CafeDetail] = [:]
-    private struct Page: Decodable { let cafes: [Cafe] }
+    private var located = false
 
     private static let file = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0].appendingPathComponent("explore-\(API.city).json")
+    /// Dernière liste reçue du site. Dans les réglages de l'app, pas lue sur le fichier (API à raison déclarée).
+    private static let okKey = "wc.explore.ok"
+    private var lastSuccess: Date? {
+        get { UserDefaults.standard.object(forKey: Self.okKey) as? Date }
+        set { UserDefaults.standard.set(newValue, forKey: Self.okKey) }
+    }
+    private var isFresh: Bool { lastSuccess.map { Date().timeIntervalSince($0) < 300 } ?? false }
 
     init() {
         // La dernière liste connue, lue avant la première image : pas d'écran vide au lancement, et une liste hors ligne.
-        if let data = try? Data(contentsOf: Self.file), let page = try? JSONDecoder().decode(Page.self, from: data) {
+        if let data = try? Data(contentsOf: Self.file), let page = try? JSONDecoder().decode(Cafes.Page.self, from: data), !page.cafes.isEmpty {
             cafes = Self.listed(page.cafes)
             phase = .ready
+            if !isFresh { staleSince = lastSuccess ?? .distantPast } // plus de 5 minutes : à confirmer par le site
         }
     }
 
     private static func listed(_ all: [Cafe]) -> [Cafe] { all.filter { $0.status != "closed" } }
     func cafe(_ route: CafeRoute) -> Cafe? { cafes.first { $0.slug == route.slug && $0.citySlug == route.city } }
 
+    /// À l'affichage d'Explorer et au retour au premier plan : relire le site seulement si la liste a plus de 5 minutes.
+    func refreshIfOld() async {
+        if !located { located = true; Task { await locate() } }
+        if !isFresh || cafes.isEmpty { await refresh() }
+    }
+
     func refresh() async {
+        refreshing = true
+        defer { refreshing = false }
         do {
             let data = try await API.get(API.list)
-            cafes = Self.listed(try JSONDecoder().decode(Page.self, from: data).cafes)
+            let fresh = Self.listed(try JSONDecoder().decode(Cafes.Page.self, from: data).cafes)
+            guard !fresh.isEmpty else { throw URLError(.zeroByteResource) } // une liste vide en 200 est une panne : on garde ce qu'on a
+            cafes = fresh
             try? data.write(to: Self.file, options: .atomic)
+            lastSuccess = Date()
             staleSince = nil
             phase = .ready
+            Task { await locate() } // à part : le geste de rafraîchissement n'attend pas le GPS
         } catch {
-            if cafes.isEmpty { phase = .failed }
-            else { staleSince = (try? Self.file.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate) ?? Date() }
+            if Task.isCancelled || (error as? URLError)?.code == .cancelled { return } // l'écran est parti : ce n'est pas une panne
+            if cafes.isEmpty { phase = .failed } else { staleSince = lastSuccess ?? .distantPast }
         }
-        Task { await locate() } // à part : le geste de rafraîchissement n'attend pas le GPS
     }
 
     /// La première réponse, liste ou échec : un lien reçu au lancement attend de savoir si son café est dans le guide.
@@ -106,22 +127,22 @@ final class ExploreStore: ObservableObject {
 struct ExploreView: View {
     @ObservedObject var store: ExploreStore
     @Binding var filter: ExploreFilter
-    /// Première ligne visible, rendue au retour d'une mise en veille de l'app par le système.
-    @Binding var topRow: String?
-    @State private var visible: Set<String> = []
+    /// Les lignes à l'écran, notées sans réévaluer la liste (RowTracker n'est pas observé).
+    let rows: RowTracker
+    @Environment(\.scenePhase) private var phase
     @State private var slow = false
     @State private var restored = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @EnvironmentObject private var router: AppRouter
 
     var body: some View {
-        TimelineView(.periodic(from: .now, by: 60)) { tick in // un écran resté ouvert : « Ouvert » devient « Fermé » à l'heure
+        TimelineView(.everyMinute) { tick in // un écran resté ouvert : « Ouvert » devient « Fermé » à l'heure
             let now = Clock.now(tick.date), shown = filter.apply(to: store.cafes, now: now)
             ScrollViewReader { proxy in
                 ScrollView {
                     LazyVStack(alignment: .leading, spacing: 0) {
                         if !store.cafes.isEmpty { quartiers; chips }
-                        if let since = store.staleSince { offline(since) }
+                        if let since = store.staleSince, !store.refreshing { offline(since) }
                         if store.cafes.isEmpty { starting } else if shown.isEmpty { nothing } else {
                             Text(count(shown.count)).font(.footnote.weight(.semibold)).foregroundStyle(Kit.muted)
                                 .padding(.horizontal, T.s4).padding(.top, 4).padding(.bottom, 8)
@@ -134,8 +155,8 @@ struct ExploreView: View {
                                 .buttonStyle(.plain)
                                 .simultaneousGesture(TapGesture().onEnded { Perf.mark("tap \(cafe.slug)") })
                                 .id(cafe.id)
-                                .onAppear { visible.insert(cafe.id) }
-                                .onDisappear { visible.remove(cafe.id) }
+                                .onAppear { rows.visible.insert(cafe.id) }
+                                .onDisappear { rows.visible.remove(cafe.id) }
                             }
                             .onAppear { Perf.once("explore-ready") }
                         }
@@ -146,7 +167,6 @@ struct ExploreView: View {
                 .modifier(GrainScroll(active: router.path.isEmpty))
                 .scrollDismissesKeyboard(.immediately)
                 .refreshable { await store.refresh() }
-                .onChange(of: visible) { _ in if restored || topRow == nil { topRow = shown.first { visible.contains($0.id) }?.id } }
                 .onChange(of: store.cafes.count) { _ in restore(proxy) }
                 .onAppear { restore(proxy) }
                 .onChange(of: router.anchor) { slug in if let id = store.cafes.first(where: { $0.slug == slug })?.id { proxy.scrollTo(id, anchor: .top) } }
@@ -156,17 +176,18 @@ struct ExploreView: View {
         .navigationTitle("Explorer")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar { ToolbarItem(placement: .principal) { Text("EXPLORER").font(Kit.display(20, relativeTo: .headline)).foregroundStyle(T.cobalt).accessibilityAddTraits(.isHeader) } }
-        .searchable(text: $filter.query, placement: .navigationBarDrawer(displayMode: .always), prompt: "Un café, une rue, une envie")
+        .searchable(text: $filter.query, placement: .navigationBarDrawer(displayMode: .always), prompt: "Café, rue, quartier…")
         .autocorrectionDisabled()
         .toolbarBackground(T.crema, for: .navigationBar)
         .toolbarBackground(.visible, for: .navigationBar) // opaque : rien de ce qui défile ne se lit sous l'en-tête
-        .task { await store.refresh() }
+        .task { await store.refreshIfOld() }
+        .onChange(of: phase) { now in if now == .active { Task { await store.refreshIfOld() } } } // un café fermé ce matin ne reste pas « Ouvert »
         .task { try? await Task.sleep(nanoseconds: 500_000_000); slow = true } // en deçà, un indicateur ne ferait que clignoter
     }
 
     private func restore(_ proxy: ScrollViewProxy) {
         guard !restored, !store.cafes.isEmpty else { return }
-        if let topRow, store.cafes.contains(where: { $0.id == topRow }) { proxy.scrollTo(topRow, anchor: .top) }
+        if let top = rows.restore, store.cafes.contains(where: { $0.id == top }) { proxy.scrollTo(top, anchor: .top) }
         DispatchQueue.main.async { restored = true }
     }
 
@@ -174,7 +195,7 @@ struct ExploreView: View {
 
     private func count(_ n: Int) -> String {
         let total = store.cafes.count, city = store.cafes.first?.cityName ?? "Liège"
-        if filter.isEmpty { return "\(total) cafés à \(city)" }
+        if filter.isEmpty { return total == 1 ? "1 café à \(city)" : "\(total) cafés à \(city)" }
         return n == 1 ? "1 café sur \(total)" : "\(n) cafés sur \(total)"
     }
 
@@ -196,7 +217,7 @@ struct ExploreView: View {
             HStack(spacing: 8) {
                 FilterChip(label: "Ouvert maintenant", on: filter.openNow) { set { filter.openNow.toggle() } }
                 ForEach(Envies.available(in: store.cafes), id: \.self) { tag in
-                    FilterChip(label: Envies.label(tag), on: filter.tags.contains(tag)) {
+                    FilterChip(label: Envies.label(tag) ?? tag, on: filter.tags.contains(tag)) {
                         set { if filter.tags.remove(tag) == nil { filter.tags.insert(tag) } }
                     }
                 }
@@ -209,7 +230,8 @@ struct ExploreView: View {
     private func offline(_ since: Date) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: 10) {
             Image(systemName: "wifi.slash").accessibilityHidden(true)
-            Text("Hors ligne : liste du \(Self.stamp(since)). Les horaires ont pu changer. Tire vers le bas pour réessayer.")
+            Text(since == .distantPast ? "Hors ligne : les horaires ont pu changer. Tire vers le bas pour réessayer."
+                 : "Hors ligne : liste du \(Self.stamp(since)). Les horaires ont pu changer. Tire vers le bas pour réessayer.")
                 .fixedSize(horizontal: false, vertical: true)
         }
         .font(.footnote.weight(.semibold)).foregroundStyle(T.cobalt)
@@ -248,6 +270,13 @@ struct ExploreView: View {
         }
         .frame(maxWidth: .infinity).padding(.horizontal, 24).padding(.top, 56)
     }
+}
+
+/// Les lignes visibles d'Explorer : un objet simple, non observé, pour que chaque ligne qui entre ou sort ne réévalue pas la liste.
+final class RowTracker {
+    var visible: Set<String> = []
+    /// Première ligne à rendre visible après une relance par le système.
+    var restore: String?
 }
 
 struct CafeRow: View {

@@ -20,7 +20,7 @@ Depuis `mobile/` :
 swiftc -parse-as-library ios/App/Shared/Cafes.swift ios/App/Shared/CafeGuide.swift ios/tests/guide-test.swift -o /tmp/guide && /tmp/guide ios/tests/fixtures/cafe-detail.json
 ```
 
-Attendu : `guide natif : ok`. Le test couvre l'état d'ouverture (fuseau de Bruxelles été et hiver, après minuit, exceptions, férié non confirmé), la semaine et les jours particuliers, les filtres, les liens du site et le décodage du détail (fixture du contrat, réponse abîmée, page HTML d'une panne). Il n'est pas encore lancé par `.github/workflows/mobile.yml` : à y ajouter à côté des trois tests Swift existants.
+Attendu : `guide natif : ok`. Le test couvre l'état d'ouverture (fuseau de Bruxelles été et hiver, après minuit, exceptions, férié non confirmé), la semaine et les jours particuliers, les filtres, les liens du site et les quartiers, les seuils du grain et le décodage (fixture du contrat, réponse abîmée, café mal formé dans la liste, page HTML d'une panne). Le job iOS de `.github/workflows/mobile.yml` le lance (étape « Explorer et fiche natifs, logique »), avec les trois autres tests Swift.
 
 ## Au simulateur
 

@@ -40,11 +40,11 @@ import Foundation
         precondition(c.isOpen(at: at("2026-12-21T09:00:00Z")) && !c.isOpen(at: at("2026-12-21T18:00:00Z")))
 
         // Semaine et jours particuliers.
-        precondition(c.week.count == 7 && c.week[0].text == "8\u{202F}h\u{202F}30 – 18\u{202F}h" && c.week[6].text == "Fermé" && cafe(hours: "[]").week.isEmpty)
+        precondition(c.week.count == 7 && c.week[0].text == "8\u{202F}h\u{202F}30–18\u{202F}h" && c.week[6].text == "Fermé" && cafe(hours: "[]").week.isEmpty)
         let noel = cafe(exceptions: #"[{"date":"2026-12-20","closed":true,"opens":null,"closes":null},{"date":"2026-12-25","closed":true,"opens":null,"closes":null},{"date":"2026-12-26","closed":true,"opens":null,"closes":null},{"date":"2026-12-27","closed":true,"opens":null,"closes":null},{"date":"2026-12-31","closed":false,"opens":"08:00","closes":"14:00","note":"Réveillon"},{"date":"2027-01-01","closed":true,"opens":null,"closes":null,"unconfirmed":true}]"#)
         let days = noel.specialDays(from: at("2026-12-21T09:00:00Z"))
         precondition(days.map(\.when) == ["du 25 au 27 décembre", "jeudi 31 décembre", "vendredi 1 janvier"], "\(days)")
-        precondition(days.map(\.text) == ["Fermé", "8\u{202F}h – 14\u{202F}h · Réveillon", "Jour férié : horaires à confirmer"], "\(days)")
+        precondition(days.map(\.text) == ["Fermé", "8\u{202F}h–14\u{202F}h · Réveillon", "Jour férié : horaires à confirmer"], "\(days)")
 
         // Filtres : rien de coché garde tout ; envies cumulées ; recherche sans accents ; ouvert maintenant.
         let list = [c, cafe("b", name: "Matcha Bar", tags: #"["matcha","chiens"]"#, hours: "[]"), cafe("c", name: "Torréfacteur Élan", tags: #"["matcha"]"#)]
@@ -56,7 +56,7 @@ import Foundation
         precondition(ExploreFilter(query: "torrefacteur ELAN").apply(to: list, now: monday).map(\.slug) == ["c"])
         precondition(ExploreFilter(query: "chiens admis").apply(to: list, now: monday).map(\.slug) == ["b"])
         precondition(ExploreFilter(query: "hors chateau").apply(to: list, now: monday).count == 3 && ExploreFilter(query: "cafe zinc").apply(to: list, now: monday).isEmpty)
-        precondition(Envies.available(in: list) == ["matcha", "chiens"] && Envies.label("chiens") == "Chiens admis" && Envies.label("neuf") == "neuf")
+        precondition(Envies.available(in: list) == ["matcha", "chiens"] && Envies.label("chiens") == "Chiens admis" && Envies.label("neuf") == nil)
         precondition(c.branch == "Centre" && c.shortName == "Café A" && cafe(name: "Sans antenne").branch == nil)
 
         // Quartiers : du plus fourni au moins fourni, un seul à la fois, combinable avec les envies.
@@ -88,6 +88,7 @@ import Foundation
         precondition(link("https://wheres.coffee/fr/belgique/liege/the-coffee-liege-yosh-club/?tampon=1") == .web, "le tampon reste au site")
         precondition(link("https://wheres.coffee/fr/explore/") == .explore(nil))
         precondition(link("https://wheres.coffee/fr/explore/?tag=matcha&tag=maintenant&q=carr%C3%A9") == .explore(ExploreFilter(query: "carré", tags: ["matcha"], openNow: true)))
+        precondition(link("https://wheres.coffee/fr/explore/?tag=ouvert") == .web && link("https://wheres.coffee/fr/explore/?tag=matcha&tag=demain") == .web, "ouvert, demain : la page du site")
         precondition(link("https://wheres.coffee/fr/explore/?tri=likes") == .web && link("https://wheres.coffee/fr/passport/") == .web)
         precondition(link("https://wheres.coffee/en/explore/") == .web && link("https://exemple.org/fr/explore/") == .web && link("https://wheres.coffee/fr/belgique/liege/") == .web)
 
@@ -110,16 +111,19 @@ import Foundation
         precondition(d.cafe.menu?.delivery == true && d.cafe.menu?.sections?.first?.items?[1].note == "230 ml" && d.cafe.menu?.sections?.first?.items?[0].note == nil)
         precondition(Phone.label(d.cafe.links?.phone ?? "") == "+32 4 223 02 32" && Phone.label("+32470123456") == "+32 470 12 34 56" && Phone.label("04 223 02 32") == "04 223 02 32")
         let merged = c.merged(with: d.cafe)
-        precondition(merged.exceptions?.first?.note == "Réveillon" && merged.week[5].text == "9\u{202F}h – 18\u{202F}h" && merged.id == c.id)
+        precondition(merged.exceptions?.first?.note == "Réveillon" && merged.week[5].text == "9\u{202F}h–18\u{202F}h" && merged.id == c.id)
         let broken = #"{"cafe":{"id":"x","slug":"x","name":"X","lat":"nord","tags":"aucun","hours":null,"menu":{"sections":[{"items":[{"name":"Espresso","price":{"eur":2}}]}]},"open":7}}"#
         let b = try JSONDecoder().decode(CafeDetail.self, from: Data(broken.utf8))
         precondition(b.cafe.lat == nil && b.cafe.tags == nil && b.cafe.open == nil && b.cafe.menu?.sections?.first?.items?.first?.name == "Espresso" && b.serverStatus == .unsure)
         precondition((try? JSONDecoder().decode(CafeDetail.self, from: Data(#"{"cafe":{"slug":"x"}}"#.utf8))) == nil, "sans identité : pas de fiche")
         precondition((try? JSONDecoder().decode(CafeDetail.self, from: Data("<!doctype html><title>503</title>".utf8))) == nil, "page HTML d'une panne : pas de détail")
         // La liste versionnée { v, cafes } se lit comme l'ancienne.
-        struct Page: Decodable { let cafes: [Cafe] }
-        let page = try JSONDecoder().decode(Page.self, from: Data(#"{"v":1,"cafes":[]}"#.utf8))
+        let page = try JSONDecoder().decode(Cafes.Page.self, from: Data(#"{"v":1,"cafes":[]}"#.utf8))
         precondition(page.cafes.isEmpty)
+        let ok = #"{"id":"a","status":"published","slug":"a","name":"A","address":"x","lat":50.6,"lon":5.5,"citySlug":"liege","countrySlug":"belgique"}"#
+        let mixed = try JSONDecoder().decode(Cafes.Page.self, from: Data(#"{"v":1,"cafes":[\#(ok),{"id":"b","lat":"nord"},7,\#(ok)]}"#.utf8))
+        precondition(mixed.cafes.count == 2, "un café mal formé est écarté, pas toute la liste")
+        precondition(c.url.absoluteString == "https://wheres.coffee/fr/belgique/liege/a/")
         print("guide natif : ok")
     }
 }

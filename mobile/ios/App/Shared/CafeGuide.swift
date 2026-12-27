@@ -4,12 +4,6 @@ import Foundation
 // (mobile/ios/tests/guide-test.swift). Le métier reste au serveur : status(at:) reprend statusAt (src/lib/open-status.ts) pour la liste
 // seulement ; la fiche affiche `open` tel que le serveur le donne et recharge quand il vieillit.
 
-enum Site {
-    static let base = URL(string: "https://wheres.coffee")!
-    /// Les médias du contrat sont relatifs au site.
-    static func media(_ path: String?) -> URL? { path.flatMap { URL(string: $0, relativeTo: base)?.absoluteURL } }
-}
-
 struct OpenStatus: Equatable {
     enum State: String { case open, soon, closed, unsure, tempClosed = "temp_closed", closedForGood = "closed_for_good" }
     var state: State
@@ -24,7 +18,7 @@ struct OpenStatus: Equatable {
 
     static let unsure = OpenStatus(state: .unsure, lead: "Horaires à confirmer")
     static let tempClosed = OpenStatus(state: .tempClosed, lead: "Temporairement fermé")
-    static let closedForGood = OpenStatus(state: .closedForGood, lead: "Fermé définitivement")
+    static let closedForGood = OpenStatus(state: .closedForGood, lead: "Définitivement fermé")
 }
 
 enum Heure {
@@ -112,12 +106,12 @@ extension Cafe {
         return OpenStatus(state: .closed, lead: "Fermé")
     }
 
-    /// La semaine habituelle, lundi d'abord : « 8 h 30 – 18 h », « Fermé ». Vide si on n'a aucun horaire.
+    /// La semaine habituelle, lundi d'abord : « 8 h 30–18 h » (tiret demi-cadratin sans espaces, comme src/lib/hours.ts), « Fermé ». Vide si on n'a aucun horaire.
     var week: [(day: String, text: String)] {
         guard let hours, !hours.isEmpty else { return [] }
         return Heure.jours.enumerated().map { i, name in
             let s = hours.filter { $0.weekday == i }.sorted { $0.opens < $1.opens }.compactMap { h in
-                Heure.minutes(h.opens).flatMap { o in Heure.minutes(h.closes).map { "\(Heure.label(o)) – \(Heure.label($0))" } }
+                Heure.minutes(h.opens).flatMap { o in Heure.minutes(h.closes).map { "\(Heure.label(o))–\(Heure.label($0))" } }
             }
             return (name, s.isEmpty ? "Fermé" : s.joined(separator: ", "))
         }
@@ -131,7 +125,7 @@ extension Cafe {
             var text = "Horaires à confirmer"
             if e.unconfirmed == true { text = "Jour férié : horaires à confirmer" }
             else if e.closed { text = "Fermé" }
-            else if let o = e.opens.flatMap(Heure.minutes), let c = e.closes.flatMap(Heure.minutes) { text = "\(Heure.label(o)) – \(Heure.label(c))" }
+            else if let o = e.opens.flatMap(Heure.minutes), let c = e.closes.flatMap(Heure.minutes) { text = "\(Heure.label(o))–\(Heure.label(c))" }
             if let note = e.note, !note.isEmpty { text += " · \(note)" }
             if let last = out.last, last.text == text, e.closed, let d = Heure.date(last.last),
                Heure.key(Cafe.calendar.date(byAdding: .day, value: 1, to: d)!) == e.date {
@@ -159,11 +153,12 @@ enum Envies {
         ("specialty", "Café de spécialité"), ("torrefaction", "Torréfie sur place"), ("matcha", "Matcha"), ("brunch", "Brunch"), ("patisserie", "Pâtisserie"),
         ("terrasse", "Terrasse"), ("teletravail", "Wi-Fi annoncé"), ("filtre", "Café filtre"), ("chiens", "Chiens admis"),
     ]
-    static func label(_ tag: String) -> String { all.first { $0.tag == tag }?.label ?? tag }
+    /// nil : une envie que cette version de l'app ne connaît pas. Elle ne s'affiche pas en identifiant brut.
+    static func label(_ tag: String) -> String? { all.first { $0.tag == tag }?.label }
     /// Les envies que cette liste permet vraiment de filtrer, dans l'ordre du site.
     static func available(in cafes: [Cafe]) -> [String] {
         let present = Set(cafes.flatMap { $0.tags ?? [] })
-        return all.map(\.tag).filter(present.contains) + present.subtracting(all.map(\.tag)).sorted()
+        return all.map(\.tag).filter(present.contains)
     }
 }
 
@@ -190,7 +185,7 @@ struct ExploreFilter: Equatable, Codable {
             guard tags.isSubset(of: Set(cafe.tags ?? [])), quartier == nil || cafe.quartier == quartier else { return false }
             if openNow && !cafe.status(at: now).isOpen { return false }
             if words.isEmpty { return true }
-            let hay = Self.fold(([cafe.name, cafe.address, cafe.quartier ?? "", cafe.postalCode ?? ""] + (cafe.tags ?? []).map(Envies.label)).joined(separator: " "))
+            let hay = Self.fold(([cafe.name, cafe.address, cafe.quartier ?? "", cafe.postalCode ?? ""] + (cafe.tags ?? []).compactMap(Envies.label)).joined(separator: " "))
             return words.allSatisfy { hay.contains($0) }
         }
     }
@@ -214,6 +209,8 @@ enum SiteLink: Equatable {
             var f = ExploreFilter()
             f.tags = Set(items.filter { $0.name == "tag" }.compactMap(\.value))
             f.openNow = f.tags.remove("maintenant") != nil
+            // « ouvert », « demain » et toute envie inconnue de l'app n'ont pas d'équivalent natif : la page du site les sert.
+            guard f.tags.allSatisfy({ Envies.label($0) != nil }) else { return }
             f.query = items.first { $0.name == "q" }?.value ?? ""
             self = .explore(items.isEmpty ? nil : f)
         } else if parts.count == 4, items.isEmpty {
@@ -334,7 +331,7 @@ enum Prix {
 extension CafeDetail.Body {
     /// « On y trouve » : les spécialités, sans redire un attribut déjà en pastille (« matcha » sous « Matcha »), ni deux fois la même.
     var found: [String] {
-        var seen = Set((tags ?? []).compactMap { $0.label ?? $0.tag.map(Envies.label) }.map(ExploreFilter.fold))
+        var seen = Set((tags ?? []).compactMap { $0.label ?? $0.tag.flatMap(Envies.label) }.map(ExploreFilter.fold))
         return (specialties ?? []).filter { seen.insert(ExploreFilter.fold($0)).inserted }
     }
 

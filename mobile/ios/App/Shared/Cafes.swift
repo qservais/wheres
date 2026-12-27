@@ -1,6 +1,12 @@
 import CoreLocation
 import Foundation
 
+enum Site {
+    static let base = URL(string: "https://wheres.coffee")! // constante : seule adresse construite sans donnée reçue
+    /// Les médias du contrat sont relatifs au site.
+    static func media(_ path: String?) -> URL? { path.flatMap { URL(string: $0, relativeTo: base)?.absoluteURL } }
+}
+
 // Partagé par l'app (NearbyPlugin) et le widget. La position ne quitte jamais l'appareil : on télécharge la liste publique, on compare ici.
 struct Cafe: Decodable {
     let id: String
@@ -28,7 +34,7 @@ struct Cafe: Decodable {
 
     /// Sans l'antenne entre parenthèses, comme splitCafeName (src/lib/names.ts) : la place manque, et l'adresse suit.
     var shortName: String { name.replacingOccurrences(of: #"\s*\([^()]+\)\s*$"#, with: "", options: .regularExpression) }
-    var url: URL { URL(string: "https://wheres.coffee/fr/\(countrySlug)/\(citySlug)/\(slug)/")! }
+    var url: URL { URL(string: "https://wheres.coffee/fr/\(countrySlug)/\(citySlug)/\(slug)/") ?? Site.base } // slugs du serveur : le repli ne sert pas
     var coordinate: CLLocationCoordinate2D { CLLocationCoordinate2D(latitude: lat, longitude: lon) }
     func meters(from here: CLLocation) -> Double { here.distance(from: CLLocation(latitude: lat, longitude: lon)) }
 
@@ -100,7 +106,19 @@ enum Cafes {
         return kept
     }
 
-    private struct Page: Decodable { let cafes: [Cafe] }
+    /// La liste publique, lue café par café : une fiche mal formée est écartée, pas toute la liste.
+    struct Page: Decodable {
+        let cafes: [Cafe]
+        private enum K: String, CodingKey { case cafes }
+        private struct Skip: Decodable {}
+        init(from decoder: Decoder) throws {
+            var list = try decoder.container(keyedBy: K.self).nestedUnkeyedContainer(forKey: .cafes), kept: [Cafe] = []
+            while !list.isAtEnd {
+                if let cafe = try? list.decode(Cafe.self) { kept.append(cafe) } else { _ = try list.decode(Skip.self) }
+            }
+            cafes = kept
+        }
+    }
 
     /// En activité seulement : la liste publique garde les fermetures temporaires. L'heure se vérifie avec isOpen(at:).
     static func load() async throws -> [Cafe] { try await fetch().filter { $0.status == "published" } }

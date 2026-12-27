@@ -31,12 +31,17 @@ struct CafeView: View {
         .navigationBarTitleDisplayMode(.inline)
         .task(id: route) {
             detail = store.knownDetail(route)
-            while !Task.isCancelled { // un écran resté ouvert : l'état du serveur se relit dès qu'il a plus de deux minutes
+            while !Task.isCancelled { // un écran resté ouvert : l'état du serveur se relit dès qu'il a deux minutes
                 await reload()
-                try? await Task.sleep(nanoseconds: 60_000_000_000)
+                let wait = detail?.generatedAt.map { $0.addingTimeInterval(121).timeIntervalSinceNow } ?? 60
+                try? await Task.sleep(nanoseconds: UInt64(max(5, min(wait, 121)) * 1_000_000_000))
             }
         }
-        .onChange(of: phase) { now in if now == .active { Task { await reload() } } }
+        .onChange(of: phase) { now in
+            guard now == .active, failed || detail?.isStale(at: Date()) != false else { return }
+            checked = false // pas d'« Ouvert jusqu’à 18 h » périmé pendant la relecture
+            Task { await reload() }
+        }
     }
 
     /// Le titre d'une section amenée en haut reste sous la barre transparente, pas derrière elle.
@@ -44,8 +49,10 @@ struct CafeView: View {
 
     private func reload() async {
         guard failed || detail?.isStale(at: Date()) != false else { return }
-        if let fresh = await store.detail(route) { detail = fresh; failed = false } else { failed = true }
+        if let fresh = await store.detail(route) { detail = fresh; failed = false } else if !Task.isCancelled { failed = true }
         checked = true
+        // Ni la liste ni le détail ne connaissent ce café : c'était une autre page du site.
+        if failed, detail == nil, store.cafe(route) == nil, store.phase == .ready { router.notACafe(route) }
     }
 
     /// Sur la fiche, l'ouverture est celle que le serveur calcule (il connaît les jours fériés). Rien tant qu'elle charge, plutôt qu'un état deviné.
@@ -80,7 +87,7 @@ struct CafeView: View {
                             }
                             .frame(minHeight: T.tap).contentShape(Rectangle())
                         }
-                        .buttonStyle(.plain).disabled(cafe.status == "closed").accessibilityHint("Affiche les horaires")
+                        .buttonStyle(.plain).disabled(cafe.status == "closed").accessibilityLabel(status?.spoken ?? "Horaires").accessibilityHint("Affiche les horaires")
                         if cafe.status != "closed" { actions(cafe) } // fermé pour de bon : ni itinéraire ni tampon
                         address(cafe)
                         chips(cafe, d)
@@ -113,7 +120,8 @@ struct CafeView: View {
 
     private static func photos(_ cafe: Cafe, _ d: CafeDetail?) -> [URL] {
         let all = (d?.cafe.photos ?? []).compactMap { Site.media($0.large ?? $0.url) }
-        return all.isEmpty ? [Site.media(cafe.photo?.url)].compactMap { $0 } : all
+        // Avant le détail : la vignette de la liste, déjà en mémoire, pas l'original.
+        return all.isEmpty ? [Site.media(cafe.photo?.thumb ?? cafe.photo?.url)].compactMap { $0 } : all
     }
 
     // MARK: En-tête
@@ -199,7 +207,7 @@ struct CafeView: View {
     }
 
     @ViewBuilder private func chips(_ cafe: Cafe, _ d: CafeDetail?) -> some View {
-        let labels = d?.cafe.tags?.compactMap { $0.label ?? $0.tag.map(Envies.label) } ?? (cafe.tags ?? []).map(Envies.label)
+        let labels = d?.cafe.tags?.compactMap { $0.label ?? $0.tag.flatMap(Envies.label) } ?? (cafe.tags ?? []).compactMap(Envies.label)
         if !labels.isEmpty {
             Flow { ForEach(labels, id: \.self) { AttrChip(label: $0) } }
                 .accessibilityElement(children: .contain).accessibilityLabel("Attributs")
@@ -236,7 +244,7 @@ struct CafeView: View {
             }
         }
         .font(.body.monospacedDigit()).foregroundStyle(T.cobalt).fixedSize(horizontal: false, vertical: true)
-        .accessibilityElement(children: .ignore).accessibilityLabel("\(left) : \(right.replacingOccurrences(of: " – ", with: " à "))")
+        .accessibilityElement(children: .ignore).accessibilityLabel("\(left) : \(right.replacingOccurrences(of: "–", with: " à "))")
     }
 
     private func hours(_ cafe: Cafe, _ d: CafeDetail?) -> some View {
@@ -254,7 +262,7 @@ struct CafeView: View {
             }
             if !days.isEmpty {
                 Text("Jours particuliers").font(.headline).foregroundStyle(T.cobalt).padding(.top, 8).accessibilityAddTraits(.isHeader)
-                VStack(spacing: 10) { ForEach(days, id: \.when) { day in line(day.when.prefix(1).uppercased() + day.when.dropFirst(), day.text) } }
+                VStack(spacing: 10) { ForEach(Array(days.enumerated()), id: \.offset) { _, day in line(day.when.prefix(1).uppercased() + day.when.dropFirst(), day.text) } }
                     .padding(12).background(T.miel) // panneau à bords nets
             }
             if let verified = d?.cafe.hoursVerifiedAt.flatMap({ Heure.date(String($0.prefix(10))) }) {
