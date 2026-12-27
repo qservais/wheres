@@ -21,9 +21,9 @@ html[data-app] :is(.site-header, .dock, a, img, button, .btn, summary) { -webkit
    texte s'estompe. [data-going] (native.ts) garde cet état jusqu'à l'écran suivant : une app n'a pas de barre de chargement pour dire
    que le toucher est pris.
    :where() sur les commandes : un composant qui a son propre appui (barre, rangée d'action) garde la main. */
-html[data-app] :where(button, .btn):where(:active, [data-going]):where(:not(:disabled)) { scale: .96; transition: scale .15s var(--ease-out); }
+html[data-app] :where(button, .btn, .act):where(:active, [data-going]):where(:not(:disabled)) { scale: .96; transition: scale .15s var(--ease-out); }
 html[data-app] :is(.card:has(.hit:is(:active, [data-going])), .action-row:is(:active, [data-going])) { background-color: var(--cream-deep); }
-html[data-app] main a:not(.btn, .hit, .action-row):is(:active, [data-going]) { opacity: .7; }
+html[data-app] main a:not(.btn, .act, .hit, .action-row):is(:active, [data-going]) { opacity: .7; }
 
 /* ── Clavier ── Pendant la saisie, la barre s'efface (comme une barre d'onglets native). Sur Android la fenêtre se réduit avec le
    clavier : la barre flotterait sinon sur le formulaire. Elle sort par le bas, sans visibility : la tabulation l'atteint encore. */

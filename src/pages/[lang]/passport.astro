@@ -172,7 +172,7 @@ const yearStarted = pp.history.some((v) => v.retro !== 'unknown' && v.visitedOn.
               <img class="mascot" src="/brand/mascots/08-collection.svg" alt="" width="112" height="112" loading="lazy" />
               <p>Ta planche est vierge. Tamponne ton passeport dans un café pour coller ton premier sticker.</p>
               <div class="empty-cta">
-                <a class="act act-main" href={u('explore/')}><Icon name="explore" size={20} />Explorer</a>
+                <a class="act" href={u('explore/')}><Icon name="explore" size={20} />Explorer</a>
                 <button type="button" class="act" data-scan-open><Icon name={SCANNER ? 'qr' : 'visit-onsite'} size={20} />{SCANNER ? 'Scanner un tampon' : 'Je suis sur place'}</button>
               </div>
             </div>

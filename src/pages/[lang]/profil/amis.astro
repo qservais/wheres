@@ -62,7 +62,7 @@ const who = (r: { handle: string | null; linked: boolean }) => r.handle ?? 'Memb
               {r.linked ? <a class="h" href={u(`membres/${r.handle}/`)}>{r.handle}</a> : <span class="h">{who(r)}</span>}
               <form method="post" action="/api/friends/" class="acts">
                 <input type="hidden" name="id" value={r.id} />
-                <button type="submit" name="action" value="accept" class="act act-main act-sm">Accepter<span class="visually-hidden"> {who(r)}</span></button>
+                <button type="submit" name="action" value="accept" class="act act-sm">Accepter<span class="visually-hidden"> {who(r)}</span></button>
                 <button type="submit" name="action" value="drop" class="act act-sm">Refuser<span class="visually-hidden"> {who(r)}</span></button>
                 <button type="submit" name="action" value="block" class="link">Bloquer<span class="visually-hidden"> {who(r)}</span></button>
               </form>

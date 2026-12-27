@@ -236,6 +236,7 @@ a[href^='mailto:'] { hyphens: manual; } /* un trait d'union ajouté dans une adr
   transition: background-color 140ms ease, color 140ms ease, scale 120ms ease;
 }
 .act > .icon { flex: none; }
+.act[hidden] { display: none; }
 .act-main { border-color: var(--cta); background: var(--cta); font-weight: 800; } /* Cobalt sur Miel ≈ 4,9:1 */
 /* Suppression : aplat Tomate foncé, toujours après un avertissement écrit. Compacte (.act-sm) : action d'une ligne de liste ou outil au-dessus d'une liste, à la cible tactile. */
 .act-danger { border-color: var(--tomate-text); background: var(--tomate-text); color: var(--paper-hi); }

@@ -286,7 +286,10 @@ test('appui : une commande se resserre, une carte fonce son papier, un lien s’
   };
   await hold('main button.chip', () => expect(page.locator('main button.chip').first()).toHaveCSS('scale', '0.96'));
   await hold('main .card .addr', async () => { await expect.poll(() => page.locator('main .card').first().evaluate((el) => getComputedStyle(el).backgroundColor)).not.toBe(paper); });
-  await hold('main a.act', () => expect(page.locator('main a.act').first()).toHaveCSS('opacity', '0.7'));
+  // Une action du kit en lien (.act) est une commande : elle se resserre, elle ne s'estompe pas.
+  await hold('main a.act', async () => { await expect(page.locator('main a.act').first()).toHaveCSS('scale', '0.98'); await expect(page.locator('main a.act').first()).toHaveCSS('opacity', '1'); });
+  const TEXTE = 'main a:not(.btn, .act, .hit, .action-row):visible';
+  await hold(TEXTE, () => expect(page.locator(TEXTE).first()).toHaveCSS('opacity', '0.7'));
   await expect(page).toHaveURL(/\/fr\/explore\/$/);
   await expect(page.locator('main .card').first()).toHaveCSS('background-color', paper);
 });
