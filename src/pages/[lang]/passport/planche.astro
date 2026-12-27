@@ -10,6 +10,7 @@ import PassportNav from '../../../components/PassportNav.astro';
 import Icon from '../../../components/Icon.astro';
 import Seg from '../../../components/Seg.astro';
 import StickerPick from '../../../components/StickerPick.astro';
+import StickerDetail from '../../../components/StickerDetail.astro';
 import { requireUser } from '../../../auth/guards';
 import { getDb } from '../../../db/client';
 import { loadPassport, plural } from '../../../domain/passport';
@@ -49,6 +50,7 @@ const show = { owned: filtre !== 'a-gagner', win: filtre !== 'obtenus' };
 const segs = [['tout', 'Tout', ''], ['obtenus', 'Obtenus', '?filtre=obtenus'], ['a-gagner', 'À gagner', '?filtre=a-gagner']] as const;
 ---
 <Base lang={lang} title="Ma planche" description="Tes stickers obtenus et ceux qui restent à gagner." canonical={new URL(`/${lang}/passport/planche/`, Astro.site).href} noindex>
+  <StickerDetail />
   <div class="pl" id="planche">
     <PassportNav lang={lang} current="planche" />
     <h1 class="h h-page" id="stickers">Ma planche</h1>
@@ -62,13 +64,12 @@ const segs = [['tout', 'Tout', ''], ['obtenus', 'Obtenus', '?filtre=obtenus'], [
           <ul class="stuck-grid" role="list">
             {owned.map((b) => <li><StickerPick id={b.badgeId} info={info[b.badgeId]} held p={progress[b.badgeId]} awardedAt={b.awardedAt} seenKey={b.badgeId} /></li>)}
             {secrets.map((s) => (
-              <li class="secret">
-                <img src={`/api/scc/${s.id}.svg`} alt="" width="120" height="120" loading="lazy" decoding="async" />
-                <details>
-                  <summary>{s.label ?? s.name}<span class="visually-hidden">, obtenu, Secret Coffee Club</span></summary>
-                  <p>{s.explanation ?? s.message}</p>
-                  <p class="date">Obtenu le <time datetime={new Date(s.awardedAt).toISOString().slice(0, 10)}>{awardedLabel(new Date(s.awardedAt))}</time></p>
-                </details>
+              <li>
+                {/* Même feuille de détail que les autres stickers (StickerDetail lit ces attributs et copie .badge-stamp). */}
+                <button type="button" class="secret" aria-haspopup="dialog" data-sticker-detail data-name={s.label ?? s.name} data-cond={s.explanation ?? s.message} data-state="obtenu" data-date={awardedLabel(new Date(s.awardedAt))}>
+                  <img class="badge-stamp" src={`/api/scc/${s.id}.svg`} alt="" width="120" height="120" loading="lazy" decoding="async" />
+                  <span class="name">{s.label ?? s.name}<span class="visually-hidden">, obtenu, Secret Coffee Club</span></span>
+                </button>
               </li>
             ))}
           </ul>
@@ -168,11 +169,10 @@ const segs = [['tout', 'Tout', ''], ['obtenus', 'Obtenus', '?filtre=obtenus'], [
   ul { list-style: none; margin: 0; padding: 0; }
   .stuck-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(6.25rem, 1fr)); gap: var(--s-4) 0; padding-inline: 4px; }
   @media (min-width: 56.25rem) { .stuck-grid { grid-template-columns: repeat(auto-fill, minmax(8.5rem, 1fr)); } }
-  .secret { display: grid; justify-items: center; gap: 6px; text-align: center; }
+  .secret { all: unset; box-sizing: border-box; display: grid; justify-items: center; gap: 6px; width: 100%; text-align: center; color: var(--ink); cursor: pointer; -webkit-tap-highlight-color: transparent; }
   .secret img { width: clamp(100px, 28vw, 120px); height: auto; aspect-ratio: 1; }
-  .secret summary { display: flex; align-items: center; justify-content: center; min-height: var(--tap); font: 700 var(--fs-xs)/1.2 var(--font-ui); cursor: pointer; }
-  .secret summary:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
-  .secret details p { margin: 0 0 var(--s-1); font-size: var(--fs-xs); }
+  .secret .name { font: 700 var(--fs-xs)/1.2 var(--font-ui); max-width: 9rem; }
+  .secret:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
   .fam { display: grid; gap: var(--s-2); }
   .fam .stuck-grid { padding-top: var(--s-2); }
   .fam-t { display: flex; justify-content: space-between; margin: var(--s-2) 0 0; font: 800 var(--fs-xs)/1.2 var(--font-ui); letter-spacing: .1em; text-transform: uppercase; }
