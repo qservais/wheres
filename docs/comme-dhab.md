@@ -1,6 +1,6 @@
 # « Comme d’hab ? » : le moteur d'habitudes
 
-État au 27 décembre 2026. Phase 1 sur 6 (issue 189) : le moteur, `src/lib/habitudes.ts`. Phase 2 (issue 190) : une suggestion compacte dans Explorer. Phase 3 (issue 191) : trois envies depuis cette suggestion. Phase 4 (issue 192) : le réglage durable et l'espacement, sans notification. Phase 5 (issue 193) : « Mes petites manies », le mois dans Moi. Toutes sont décrites plus bas. La phase 6 (issue 194) n'est pas faite.
+État au 27 décembre 2026. Phase 1 sur 6 (issue 189) : le moteur, `src/lib/habitudes.ts`. Phase 2 (issue 190) : une suggestion compacte dans Explorer. Phase 3 (issue 191) : trois envies depuis cette suggestion. Phase 4 (issue 192) : le réglage durable et l'espacement, sans notification. Phase 5 (issue 193) : « Mes petites manies », le mois dans Moi. Phase 6 (issue 194) : « À deux pas », dans Explorer après « Autour de moi », sans notification. Toutes sont décrites plus bas.
 
 ## Ce qu'il fait
 
@@ -170,9 +170,32 @@ Le mois du membre, d'après son passeport : `src/domain/manies.ts` (calcul pur e
 
 Retour arrière : retirer la ligne `data-manies-row` de `profil.astro`, l'interrupteur de `parametres.astro` et la page `passport/mois.astro`.
 
+## À deux pas (phase 6)
+
+Après « Autour de moi » dans Explorer, une ligne sous les boutons : « À deux pas, à 120 m : Nom. Tu as un bon à y utiliser. Voir mes bons », ou « …, dans tes adresses à visiter. ». Une adresse au plus. `src/lib/pres.ts` (choix pur), `explore.astro` (liste et affichage).
+
+| Règle | Valeur |
+|---|---|
+| Qui | un membre. Ses adresses « À visiter » et les cafés où il a un bon à utiliser, parmi les cafés publiés |
+| Rayon | `PRES_RADIUS_M` = 300 m à vol d'oiseau |
+| Ouverture | « ouvert pour sûr », comme la suggestion : horaires inconnus, férié sans annonce ou fermeture dans la demi-heure, rien |
+| Bon | à utiliser et pas expiré. Un bon passe avant une adresse à visiter, puis la plus proche |
+| Position | celle que « Autour de moi » lit déjà, au clic. Aucune lecture de plus, aucune autorisation nouvelle, rien n'est envoyé ni gardé |
+| Durée | `PRES_FRESH_MS` = 5 minutes après la lecture, puis la ligne s'en va : la position n'est plus « ici » |
+
+- **Revérifié** chaque minute (heure, fin du bon) et au retour sur la liste : le routeur y reporte la liste que le serveur donne à ce moment-là (`sync`, `src/scripts/router.ts`), donc un bon utilisé ou une adresse retirée entre-temps ne sont plus signalés.
+- **Le serveur ne sait pas où est le membre** : il envoie la liste entière (nom, lien, coordonnées publiques du café, horaires, fin du bon) dans la page d'un membre, en `private, no-store`. Le téléphone choisit seul. Un invité ne reçoit rien : sa page reste la même pour tous.
+- **Réglage** : Moi, Paramètres, Préférences, « À deux pas ». Éteint : le serveur n'envoie plus aucune adresse. Cookie `wc_pres` de l'appareil (un an, illisible par les scripts, lié au membre), à part des deux autres.
+- **Pas de notification système, par choix**, pour la même raison qu'en phase 4 : sur iPhone, aucun code à nous ne tourne quand une alerte de zone sonne (`docs/notifications.md`). Ni l'ouverture, ni la validité du bon, ni son usage ne pourraient être vérifiés à cet instant ; l'issue demande alors de réserver ces suggestions à l'app active. Il n'y a donc ni zone surveillée à retirer, ni texte sur l'écran verrouillé, ni plafond à compter : le plafond de deux alertes sur sept jours reste à coder avec une future alerte, qui demanderait du code natif, un build et un accord séparé. L'alerte de proximité existante (« Arrête-toi pour un café ») n'est pas touchée.
+- **Mesure** : aucun événement, ni à l'affichage ni au clic.
+- **Limites** : la distance est à vol d'oiseau, sur une position qui peut être approximative (le navigateur peut rendre une position vieille de 5 minutes). Un bon à code comptoir utilisé sans que le membre l'ait déclaré reste signalé. Le réglage ne suit pas le membre d'un appareil à l'autre. Non vérifié sur un vrai iPhone.
+- Tests : `tests/unit/pres.test.ts` (rayon, ouverture, férié, bon expiré, réglage, changement de compte), `tests/e2e/pres.spec.ts` (Chromium et WebKit), `tests/e2e/app-mode.spec.ts`.
+
+Retour arrière : retirer le paragraphe `data-pres` d'`explore.astro` et l'interrupteur de `parametres.astro` ; un cookie resté sur un appareil n'est plus lu.
+
 ## Limites
 
-- Aucune position : ni GPS, ni distance, ni « au plus proche ». Une découverte se départage dans l'ordre du guide.
+- Le moteur d'habitudes ne lit aucune position : ni GPS, ni distance, ni « au plus proche ». Une découverte se départage dans l'ordre du guide. Seule « À deux pas » (phase 6) compare une position, sur l'appareil.
 - Tout est à l'heure de Bruxelles, comme le statut d'ouverture.
 - Une seule ville à la fois : la liste des cafés passée au moteur est celle d'une ville.
 - Le moteur ne doit jamais tourner dans une page mise en cache pour tous : son résultat dépend du membre.

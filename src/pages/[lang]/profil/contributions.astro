@@ -46,13 +46,13 @@ const propose = u('contribuer/?type=new_place');
             );
           })}
         </ol>
-        <a class="btn" href={propose} data-contrib-open>{t(lang, 'contrib.propose')}</a>
+        <a class="act" href={propose} data-contrib-open>{t(lang, 'contrib.propose')}</a>
       </>
     ) : (
       <div class="empty">
         <img src="/brand/mascots/17-lookout.svg" alt="" width="112" height="112" />
         <p>{t(lang, 'contrib.idea')}</p>
-        <a class="btn btn-cta" href={propose} data-contrib-open>{t(lang, 'contrib.propose')}</a>
+        <a class="act act-main" href={propose} data-contrib-open>{t(lang, 'contrib.propose')}</a>
       </div>
     )}
     <ContribSheet lang={lang} />

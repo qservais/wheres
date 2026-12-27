@@ -95,7 +95,7 @@ const segs = [['tout', 'Tout', ''], ['obtenus', 'Obtenus', '?filtre=obtenus'], [
           <div class="empty">
             <img src="/brand/mascots/08-collection.svg" alt="" width="112" height="112" loading="lazy" />
             <p>Aucun sticker collé pour l’instant. Le premier arrive avec ta première visite.</p>
-            <a class="btn btn-cta" href={u('explore/')}><Icon name="explore" size={20} />Explorer les cafés</a>
+            <a class="act act-main" href={u('explore/')}><Icon name="explore" size={20} />Explorer les cafés</a>
           </div>
         )}
       </section>
@@ -190,6 +190,5 @@ const segs = [['tout', 'Tout', ''], ['obtenus', 'Obtenus', '?filtre=obtenus'], [
   .empty { display: grid; gap: var(--s-3); justify-items: start; padding: var(--s-4); border: 1px solid var(--ink); background: var(--paper-hi); }
   .empty p { margin: 0; }
   .empty img { width: 112px; height: auto; }
-  .empty .btn { min-height: 48px; gap: var(--s-2); }
   /* Sous 64rem, le retour est dans la barre du bas. */
 </style>

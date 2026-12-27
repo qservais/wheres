@@ -39,8 +39,10 @@ Les commandes ont un air de famille : mêmes hauteurs, mêmes rayons, mêmes fil
 | Besoin | Composant | Usage |
 |---|---|---|
 | Action | classes `.act` (contour Cobalt) et `.act act-main` (aplat Miel), dans `tokens.css` | Une seule action principale par écran. Pilule de 54 px, jamais sous 52 |
+| Action d'une ligne de liste, outil au-dessus d'une liste | `.act act-sm` | Pilule compacte de 44 px (Filtres, Accepter, Refuser). Jamais pour l'action de l'écran |
+| Suppression | `.act act-danger` | Aplat Tomate foncé, après un avertissement écrit |
 | Icône seule sur une photo | `.act-round` | Rond de 44 px. Nom accessible obligatoire, `aria-pressed` si c'est un état |
-| Vues d'un même écran | `Seg.astro` | Des liens (`?vue=`), lisibles sans JS. Segment actif en pilule Cobalt |
+| Vues d'un même écran | `Seg.astro` | Des liens (`?vue=`), lisibles sans JS. Segment actif en pilule Cobalt. `scroll` quand la liste grandit (une vue par ville) |
 | Ligne qui mène quelque part | `ActionRow.astro` | Icône nue, libellé, description ou valeur à droite, chevron, filet |
 | Spécialité, attribut | `AttrChip.astro` | Pastille à contour fin. Lien seulement si la page existe |
 | Ouvert ou fermé | `OpenRow.astro` (ligne entière), `OpenLine.astro` (dans une carte) | Le texte dit l'état, jamais la couleur seule |

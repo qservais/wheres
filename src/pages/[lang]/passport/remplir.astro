@@ -101,7 +101,7 @@ const self = `/${lang}/passport/remplir/${citySlug === 'liege' ? '' : `?ville=${
       <div class="none" data-none hidden>
         <img class="mascot" src="/brand/mascots/13-photo.svg" alt="" width="256" height="256" />
         <p>Aucun café de ce nom à {city.nameFr}.</p>
-        <button type="button" class="btn" data-clear><Icon name="close" size={20} />Effacer la recherche</button>
+        <button type="button" class="act" data-clear><Icon name="close" size={20} />Effacer la recherche</button>
       </div>
 
       <div class="dock">
@@ -240,7 +240,7 @@ const self = `/${lang}/passport/remplir/${citySlug === 'liege' ? '' : `?ville=${
   .none:not([hidden]) { display: grid; gap: var(--s-3); justify-items: center; padding: var(--s-5) var(--s-4); border: var(--rule); text-align: center; }
   .none .mascot { --mascot-size: 120px; }
   .none p { margin: 0; font-weight: 700; }
-  .none .btn { width: 100%; }
+  .none .act { width: 100%; }
 
   /* Envoi : posé au-dessus de la pilule flottante (TabBar), même largeur qu'elle. */
   .dock {

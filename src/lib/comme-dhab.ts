@@ -42,6 +42,11 @@ export const quiet = (s: DhabState, today: string) => today > s.last && today <=
 
 // Phase 5 (issue 193) : « Mes petites manies ». Un réglage à part des suggestions, sur l'appareil lui aussi, lié au membre.
 export const MANIES_COOKIE = 'wc_manies';
-export const maniesOff = (cookies: AstroCookies, uid: string) => cookies.get(MANIES_COOKIE)?.value === `${uid}|off`;
-export const setManies = (cookies: AstroCookies, url: URL, uid: string, on: boolean) =>
-  cookies.set(MANIES_COOKIE, `${uid}|${on ? 'on' : 'off'}`, { path: '/', maxAge: 365 * 86_400, httpOnly: true, secure: url.protocol === 'https:', sameSite: 'lax' });
+const flagOff = (name: string) => (cookies: AstroCookies, uid: string) => cookies.get(name)?.value === `${uid}|off`;
+const setFlag = (name: string) => (cookies: AstroCookies, url: URL, uid: string, on: boolean) =>
+  cookies.set(name, `${uid}|${on ? 'on' : 'off'}`, { path: '/', maxAge: 365 * 86_400, httpOnly: true, secure: url.protocol === 'https:', sameSite: 'lax' });
+export const maniesOff = flagOff(MANIES_COOKIE), setManies = setFlag(MANIES_COOKIE);
+
+// Phase 6 (issue 194) : « À deux pas ». Un troisième réglage, à part des deux autres, sur l'appareil lui aussi.
+export const PRES_COOKIE = 'wc_pres';
+export const presOff = flagOff(PRES_COOKIE), setPres = setFlag(PRES_COOKIE);

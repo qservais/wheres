@@ -149,6 +149,9 @@ function sync(s: Screen, next: Screen) {
   // Comparée par sa clé (le téléphone a retouché le bloc : cœur, distance, heure), et laissée telle quelle si l'adresse relue porte un filtre : le serveur n'y calcule rien.
   const slot = s.main.querySelector('[data-dhab-slot]'), now = next.main.querySelector('[data-dhab-slot]'), dkey = (el: Element) => el.querySelector<HTMLElement>('[data-dhab]')?.dataset.key ?? '';
   if (slot && now && !/[?&](q|tag|nonvisites)=/.test(new URL(next.url, location.href).search) && dkey(slot) !== dkey(now)) (slot as unknown as { replaceChildren(...n: Node[]): void }).replaceChildren(...[...now.childNodes].map((n) => document.adoptNode(n)));
+  // « À deux pas » (issue 194) : les adresses à visiter et les bons du moment remplacent ceux qu'on avait (bon utilisé, réglage coupé).
+  const pres = s.main.querySelector<HTMLElement>('[data-pres]');
+  if (pres) pres.dataset.pres = next.main.querySelector<HTMLElement>('[data-pres]')?.dataset.pres ?? '[]';
   Object.assign(s, { epoch: next.epoch, at: next.at });
   isList(s)!.dispatchEvent(new Event('wc:sync'));
   return true;
@@ -319,7 +322,7 @@ document.addEventListener('astro:before-preparation', (e) => {
         if (fresh(had, traverse)) next = had;
         else if (isList(had) || had.epoch === epoch) {
           // Une action a eu lieu depuis (un tampon, peut-être) : la suggestion « Comme d’hab ? » gardée ne se remontre pas, la relecture la repose s'il y a lieu.
-          if (had.epoch !== epoch) { const dhab = had.main.querySelector('[data-dhab-slot]'); if (dhab) dhab.innerHTML = ''; }
+          if (had.epoch !== epoch) { const dhab = had.main.querySelector('[data-dhab-slot]'); if (dhab) dhab.innerHTML = ''; const pres = had.main.querySelector<HTMLElement>('[data-pres]'); if (pres) pres.dataset.pres = '[]'; } // « À deux pas » aussi : un bon vient peut-être d'être utilisé
           next = behind = had; // montré tout de suite, relu derrière
         }
       }

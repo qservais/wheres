@@ -13,7 +13,10 @@ import { DRINKS, isDrink, listFavorites, listVisits } from '../../domain/collect
 import { cafeTallies } from '../../domain/likes';
 import { groupByBrand, groupsOf, visitedCount } from '../../domain/cafe-groups';
 import { groupStatus, lateText, local, nextOpening, tomorrowSearch } from '../../lib/open-status';
-import { clock, DHAB_COOKIE, quiet, readState } from '../../lib/comme-dhab';
+import { clock, DHAB_COOKIE, presOff, quiet, readState } from '../../lib/comme-dhab';
+import { bonState } from '../../lib/offers';
+import type { Pres } from '../../lib/pres';
+import { myRedemptions } from '../../domain/shop';
 import { intentions } from '../../lib/habitudes';
 import { countLabel } from '../../scripts/cafe-filter';
 import { cafeStatuses, isVisited, type CafeStatus } from '../../lib/cafe-status';
@@ -39,7 +42,7 @@ if (sp.get('vue') === 'carte') {
 }
 
 const user = Astro.locals.user, now = clock(Astro.cookies);
-let journal: Awaited<ReturnType<typeof listVisits>> = [];
+let journal: Awaited<ReturnType<typeof listVisits>> = [], bons: Awaited<ReturnType<typeof myRedemptions>> = [];
 // Une seule lecture de la liste, lancée avec les villes, les groupes et les statuts du membre.
 const [cities, all, groups, tallies, open, statuses] = await Promise.all([
   listCities(db),
@@ -48,7 +51,7 @@ const [cities, all, groups, tallies, open, statuses] = await Promise.all([
   cafeTallies(db),
   openings(db, now),
   user
-    ? Promise.all([listVisits(db, user.id), listFavorites(db, user.id)]).then(([v, f]) => { journal = v; return cafeStatuses(v, f.map((x) => x.cafeId)); })
+    ? Promise.all([listVisits(db, user.id), listFavorites(db, user.id), presOff(Astro.cookies, user.id) ? [] : myRedemptions(db, user.id)]).then(([v, f, r]) => { journal = v; bons = r; return cafeStatuses(v, f.map((x) => x.cafeId)); })
     : Promise.resolve(new Map<string, CafeStatus>()),
 ]);
 // Une recherche qui nomme une ville mène à son guide.
@@ -110,6 +113,13 @@ const panels = envies && dhabCafe ? ENVIES.map(([id]) => {
   const pick = envies[id], cafe = pick && all.find((c) => c.id === pick.cafeId), boisson = id === 'dhab' && envies.dhab.boisson;
   return { id, cafe, why: pick && cafe ? `${pick.raison}.${boisson && isDrink(boisson) ? ` Tu y prends souvent : ${DRINKS[boisson].toLowerCase()}.` : ''}` : '' };
 }) : [];
+// Phase 6 (issue 194) : « À deux pas ». Ses adresses « À visiter » et celles où il a un bon à utiliser, parmi les cafés publiés. Le téléphone choisit seul,
+// après « Autour de moi » : la position ne vient jamais ici. Réglage coupé : liste vide. Jamais pour un invité.
+const presAt = (c: (typeof all)[number], bon: boolean, ends: number | null): Pres => ({ name: c.name, href: `/${lang}/${c.countrySlug}/${c.citySlug}/${c.slug}/`, lat: c.lat, lon: c.lon, hours: open.times(c) ?? null, bon, ends });
+const pres = user && !presOff(Astro.cookies, user.id) ? [
+  ...bons.flatMap((r) => { const c = bonState(r, now) === 'active' && all.find((x) => x.id === r.cafeId); return c ? [presAt(c, true, r.endsAt ? +r.endsAt : null)] : []; }),
+  ...all.filter((c) => statuses.get(c.id) === 'saved').map((c) => presAt(c, false, null)),
+] : [];
 const canonical = new URL(`/${lang}/explore/`, Astro.site).href;
 const mapHref = (() => { const u = new URLSearchParams(); for (const t of tags) u.append('tag', t); if (unvisited) u.set('nonvisites', '1'); return `/${lang}/carte/${u.size ? `?${u}` : ''}`; })();
 ---
@@ -134,6 +144,8 @@ const mapHref = (() => { const u = new URLSearchParams(); for (const t of tags) 
         <p data-near-msg></p>
         <p class="cities">Ou choisis une ville : {cities.map((c, i) => <>{i > 0 && ', '}<a href={`/${lang}/${c.countrySlug}/${c.slug}/`}>{c.nameFr}</a></>)}</p>
       </div>
+      {/* Rempli par le téléphone après « Autour de moi » ; le routeur y reporte la liste du moment au retour (router.ts, sync). */}
+      {user && <p class="pres" data-pres={JSON.stringify(pres)} data-bons={`/${lang}/passport/portefeuille/`} role="status" hidden></p>}
     </header>
 
     {/* Toujours là, vide sans suggestion : le routeur y reporte celle du moment au retour sur la liste (router.ts, sync). */}
@@ -236,6 +248,11 @@ const mapHref = (() => { const u = new URLSearchParams(); for (const t of tags) 
   .near-hint[hidden] { display: none; }
   .near-hint p { margin: 0; }
   .near-hint .cities { margin-top: var(--s-2); font-weight: 700; }
+  .pres { margin: 0; padding: var(--s-3); border: var(--rule); background: var(--paper-hi); font-size: var(--fs-sm); }
+  .pres[hidden] { display: none; }
+  .pres :global(a) { font-weight: 700; }
+  .pres.entering { animation: dhab-in .32s var(--ease-out) backwards; }
+  .pres.leaving { animation: dhab-out .2s var(--ease-out) both; }
 
   /* Une rangée qui défile : la liste des cafés reste visible sous elle. */
   .quartiers { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0 var(--s-3); margin-top: var(--s-5); }
@@ -314,7 +331,9 @@ const mapHref = (() => { const u = new URLSearchParams(); for (const t of tags) 
 
 <script>
   import { mount } from '../../scripts/screen';
+  import { haversineMeters as haversine } from '../../lib/geo';
   import { locate, locateMessage } from '../../lib/locate';
+  import { meters, PRES_FRESH_MS, presPick, type Pres } from '../../lib/pres';
   import { addrMatches, addrsOf, initCafeFilter } from '../../scripts/cafe-filter';
   import { lateText, nextOpening, statusAt, tomorrowSearch, type Times } from '../../lib/open-status';
   import { keepOpenStatus } from '../../scripts/open-status';
@@ -430,11 +449,32 @@ const mapHref = (() => { const u = new URLSearchParams(); for (const t of tags) 
   }, true);
   keepOpenStatus(root, items, gone);
 
-  const rad = (d: number) => (d * Math.PI) / 180;
-  const haversine = (a: { lat: number; lon: number }, b: { lat: number; lon: number }) => {
-    const h = Math.sin(rad(b.lat - a.lat) / 2) ** 2 + Math.cos(rad(a.lat)) * Math.cos(rad(b.lat)) * Math.sin(rad(b.lon - a.lon) / 2) ** 2;
-    return 2 * 6371008.8 * Math.asin(Math.sqrt(h));
-  };
+  // « À deux pas » (issue 194) : avec la position lue par « Autour de moi », une adresse « À visiter » ou un bon à utiliser à moins de 300 m, ouverte pour sûr.
+  // Revérifié chaque minute et au retour sur la liste (heure, bon, liste relue par le routeur) ; cinq minutes après la lecture, la position ne vaut plus.
+  const presEl = root.querySelector<HTMLElement>('[data-pres]');
+  let here: { lat: number; lon: number; at: number } | null = null;
+  function presShow() {
+    if (!presEl || !root.isConnected) return;
+    if (here && Date.now() - here.at >= PRES_FRESH_MS) here = null; // périmée : on ne la garde pas
+    const hit = here ? presPick(JSON.parse(presEl.dataset.pres || '[]') as Pres[], here, new Date()) : null;
+    if (!hit) {
+      // Le lien qu'on lisait s'en va : le focus passe au titre de la liste, comme pour « Comme d'hab ? ».
+      const inside = presEl.contains(document.activeElement), count = root.querySelector<HTMLElement>('[data-count]')!;
+      if (!presEl.hidden) leave(presEl, () => { presEl.hidden = true; if (inside) { count.tabIndex = -1; count.focus({ preventScroll: true }); } });
+      return;
+    }
+    const link = (href: string, text: string) => Object.assign(document.createElement('a'), { href, textContent: text });
+    const parts = [`À deux pas, à ${meters(hit.m)}\u00a0: `, link(hit.p.href, hit.p.name), ...(hit.p.bon ? ['. Tu as un bon à y utiliser. ', link(presEl.dataset.bons!, 'Voir mes bons')] : [', dans tes adresses à visiter.'])];
+    const key = parts.map((x) => (typeof x === 'string' ? x : x.href)).join('');
+    if (presEl.dataset.key === key && !presEl.hidden && !presEl.classList.contains('leaving')) return;
+    presEl.dataset.key = key;
+    presEl.classList.remove('leaving'); // une sortie en cours est annulée : `leave` ne conclut plus
+    // Montrée vide, puis remplie : un lecteur d'écran n'annonce pas une région remplie pendant qu'elle est cachée.
+    if (presEl.hidden) { presEl.replaceChildren(); presEl.hidden = false; enter(presEl); }
+    (presEl as unknown as { replaceChildren(...n: (Node | string)[]): void }).replaceChildren(...parts);
+  }
+  root.addEventListener('wc:tick', presShow);
+  root.addEventListener('wc:sync', presShow);
 
   // « Autour de moi » : une seule lecture de position, au clic, jamais envoyée au serveur ni mise dans l'URL.
   const nearBtn = root.querySelector<HTMLButtonElement>('[data-near]')!;
@@ -450,14 +490,16 @@ const mapHref = (() => { const u = new URLSearchParams(); for (const t of tags) 
     const withD = items.map((li) => ({ li, d: Math.min(...coords(li).map((c) => haversine(pos, c))) }));
     withD.sort((a, b) => a.d - b.d).forEach(({ li, d }) => {
       const el = li.querySelector<HTMLElement>('[data-distance]');
-      if (el) { el.hidden = false; el.textContent = d < 1000 ? `${Math.round(d / 10) * 10} m` : `${(d / 1000).toFixed(1).replace('.', ',')} km`; }
+      if (el) { el.hidden = false; el.textContent = meters(d); }
       list.appendChild(li);
     });
     // La suggestion dit sa distance avec la même position, lue au clic et jamais envoyée.
     for (const d of dhab()?.querySelectorAll<HTMLElement>('[data-dhab-panel][data-lat]') ?? []) {
       const far = d.querySelector<HTMLElement>('[data-distance]'), m = haversine(pos, { lat: Number(d.dataset.lat), lon: Number(d.dataset.lon) });
-      if (far) { far.hidden = false; far.textContent = m < 1000 ? `${Math.round(m / 10) * 10} m` : `${(m / 1000).toFixed(1).replace('.', ',')} km`; }
+      if (far) { far.hidden = false; far.textContent = meters(m); }
     }
+    here = { ...pos, at: Date.now() };
+    presShow();
     nearLabel.textContent = 'Trié par distance';
     sort.value = sorted = 'near';
     keepSort('');
