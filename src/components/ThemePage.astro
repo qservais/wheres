@@ -157,7 +157,9 @@ const visited = user && page.tour !== undefined ? await visitedCafeIds(getDb(env
   .acts { display: flex; flex-wrap: wrap; gap: var(--s-2); width: 100%; }
   .live:not([hidden]) { display: contents; } /* app iPhone seulement (coffee-tour.ts) : son bouton partage la ligne de « Carte » */
   .acts:has(.live:not([hidden])) .btn { flex: 1; }
-  .live > p { flex-basis: 100%; font-size: var(--fs-sm); font-weight: 700; }
+  .live > p { flex-basis: 100%; font-size: var(--fs-sm); font-weight: 700; hyphens: manual; }
+  .acts .live[data-warned] > .btn { flex-basis: 100%; } /* « Commencer quand même » : trop long à côté de « Carte » */
+  @media (prefers-reduced-motion: no-preference) { .live > p:not(:empty) { animation: unveil-up .28s var(--ease-out) both; } }
   .live > p:empty { display: none; }
   /* Départ du tour : carte centrée (dialog.sheet.pop, tokens.css), même papier et même trait que le détail d'un sticker. */
   .tour-pop { width: min(22rem, calc(100vw - 2rem)); max-height: calc(100dvh - 2rem); box-sizing: border-box; padding: var(--s-5) var(--s-4); border: 2px solid var(--ink); background: var(--paper); color: var(--ink); text-align: center; overflow: auto; }

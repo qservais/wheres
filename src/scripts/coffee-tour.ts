@@ -1,6 +1,7 @@
 // Coffee Tour lancé sur l'iPhone (TourPlugin.swift) : une activité en direct, de « Commencer » à la fin du tour.
 // La session vit sur l'appareil, liée au compte. La progression vient toujours du serveur ; le prochain café se choisit côté iPhone, avec les horaires.
 import type { Plugin } from './native';
+import { tourClosed, tourWarning, type Times } from '../lib/open-status';
 import { track } from './analytics';
 import { mount } from './screen';
 
@@ -67,8 +68,19 @@ export function bindTour(tour: Plugin, whoami: () => string) {
   mount('[data-coffee-tour]', (box, gone) => {
     const btn = box.querySelector('button')!, msg = box.querySelector('p')!, pop = box.querySelector('dialog');
     const { path = '', label = '', ids = '' } = box.dataset;
-    const show = () => { btn.textContent = current()?.path === path ? 'Arrêter' : 'Commencer'; };
+    let warned = false; // des adresses qui restent sont fermées pour aujourd'hui : on le dit une fois, le clic suivant part quand même
+    const show = () => {
+      const on = current()?.path === path;
+      btn.textContent = on ? 'Arrêter' : warned ? 'Commencer quand même' : 'Commencer';
+      box.toggleAttribute('data-warned', warned && !on); // le bouton prend sa ligne (ThemePage.astro)
+    };
+    const calm = () => { if (warned) { warned = false; msg.textContent = ''; } show(); };
+    // Les horaires et « Dans ton passeport » sont ceux des cartes du tour (ThemePage.astro), dans l'ordre : aucun appel de plus.
+    const closed = () => tourWarning(tourClosed([...(box.closest('main') ?? document).querySelectorAll<HTMLElement>('[data-open-list] > li')]
+      .map((li) => ({ seen: !!li.querySelector('.seen'), times: li.dataset.hours ? JSON.parse(li.dataset.hours) as Times : null })), new Date()));
     btn.addEventListener('click', async () => {
+      const warn = current()?.path === path || warned ? '' : closed();
+      if (warn) { warned = true; msg.textContent = warn; return show(); }
       btn.disabled = true;
       msg.textContent = '';
       if (current()?.path === path) await stop();
@@ -82,7 +94,8 @@ export function bindTour(tour: Plugin, whoami: () => string) {
       } catch { msg.textContent = 'Le tour n’a pas pu commencer. Vérifie ta connexion, puis réessaie.'; }
       btn.disabled = false;
     });
-    document.addEventListener('wc:tour', show, { signal: gone }); // le tour se finit aussi depuis un autre écran
+    document.addEventListener('wc:tour', calm, { signal: gone }); // le tour se finit aussi depuis un autre écran
+    document.addEventListener('astro:after-swap', calm, { signal: gone }); // écran quitté : l'avertissement ne l'attend pas au retour
     show();
     box.hidden = false;
   });

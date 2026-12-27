@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { dayChoices, dayLine, todayNotice, type Times } from '../../src/lib/open-status';
+import { dayChoices, dayLine, todayNotice, tourClosed, tourWarning, type Times } from '../../src/lib/open-status';
 
 // La page « ouverts aujourd'hui » : un café, un jour entier, avec la règle de la fiche et d'Explorer.
 const at = (d: string, h: string) => new Date(`${d}T${h}:00+01:00`); // décembre : heure d'hiver
@@ -81,5 +81,39 @@ describe('exception du jour sur la fiche', () => {
     expect(say({ ...split, x: [[TUE, null, null]] }, TUE)).toBe('unsure | Horaires à confirmer aujourd’hui | mardi 22 décembre');
     // Férié un jour de fermeture hebdomadaire : rien d'inhabituel.
     expect(say({ h: [[0, '10:00', '15:00']], x: [] }, XMAS)).toBeNull();
+  });
+});
+
+// Coffee Tour : avant de partir, les adresses qui restent et qui n'ouvriront plus aujourd'hui.
+describe('tour : adresses fermées pour aujourd’hui', () => {
+  const matin: Times = { h: [[1, '08:00', '12:00']], x: [] }, soir: Times = { h: [[1, '17:00', '22:00']], x: [] }, lundi: Times = { h: [[0, '08:00', '18:00']], x: [] };
+  const say = (list: [Times | null, boolean?][], h = '13:00') => { const r = tourClosed(list.map(([times, seen = false]) => ({ times, seen })), at(TUE, h)); return `${r.closed}/${r.left} | ${tourWarning(r)}`; };
+  it('aucune : ouvert, ou fermé maintenant mais ouvre plus tard', () => {
+    expect(say([[split], [soir]])).toBe('0/2 | ');
+    expect(say([[split], [soir]], '15:30')).toBe('0/2 | '); // pause de l'après-midi
+    expect(say([])).toBe('0/0 | ');
+  });
+  it('fermées toute la journée, ou dont le dernier créneau est passé', () => {
+    expect(say([[split], [lundi], [soir]])).toBe('1/3 | Une adresse du tour est fermée pour aujourd’hui. Tu peux commencer et finir une autre fois.');
+    expect(say([[split], [lundi], [matin]])).toBe('2/3 | 2 adresses du tour sont fermées pour aujourd’hui. Tu peux commencer et finir une autre fois.');
+    expect(say([[split], [matin]], '11:00')).toBe('0/2 | ');
+  });
+  it('déjà dans le passeport : ignorées', () => {
+    expect(say([[split], [lundi, true], [matin, true]])).toBe('0/1 | ');
+    expect(say([[split, true], [lundi], [soir]])).toBe('1/2 | Une adresse du tour est fermée pour aujourd’hui. Tu peux commencer et finir une autre fois.');
+  });
+  it('fermé pour un temps : compte ; horaires à confirmer : n’alerte pas', () => {
+    expect(say([[split], [null]])).toBe('1/2 | Une adresse du tour est fermée pour aujourd’hui. Tu peux commencer et finir une autre fois.');
+    expect(say([[split], [{ h: [], x: [] }], [{ ...split, x: [[TUE, null, null]] }]])).toBe('0/3 | ');
+    expect(say([[split], [{ ...split, x: [[TUE, '', '']] }]])).toBe('1/2 | Une adresse du tour est fermée pour aujourd’hui. Tu peux commencer et finir une autre fois.');
+  });
+  it('toutes celles qui restent', () => {
+    expect(say([[lundi], [null], [split, true]])).toBe('2/2 | Toutes les adresses qui te restent sont fermées pour aujourd’hui. Tu peux commencer et les visiter une autre fois.');
+    expect(say([[lundi], [split, true]])).toBe('1/1 | L’adresse qui te reste est fermée pour aujourd’hui. Tu peux commencer et la visiter une autre fois.');
+  });
+  it('après minuit, le service de la veille court encore : pas d’alerte', () => {
+    const bar: Times = { h: [[0, '18:00', '02:00']], x: [] };
+    expect(say([[bar]], '01:00')).toBe('0/1 | ');
+    expect(say([[bar]], '03:00')).toBe('1/1 | L’adresse qui te reste est fermée pour aujourd’hui. Tu peux commencer et la visiter une autre fois.');
   });
 });

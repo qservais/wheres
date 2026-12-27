@@ -148,6 +148,19 @@ export function dayLine(t: Times | null, day: string, now?: Date): DayLine {
   return !s ? line('unsure', UNSURE.text) : line(s.length ? 'open' : 'closed', s.length ? '' : 'Fermé');
 }
 
+/** Coffee Tour : parmi les adresses pas encore au passeport, combien n'ouvriront plus aujourd'hui. Même lecture que dayLine : une adresse qui ouvre
+ *  plus tard, ou aux horaires à confirmer, n'alerte pas. `times` null : fermé pour un temps. */
+export function tourClosed(list: { seen: boolean; times: Times | null }[], now: Date) {
+  const left = list.filter((c) => !c.seen), { day } = local(now);
+  return { left: left.length, closed: left.filter((c) => dayLine(c.times, day, now).group === 'closed').length };
+}
+/** Ce que « Commencer » dit avant de partir ; vide si rien n'empêche de finir le tour aujourd'hui. */
+export function tourWarning({ left, closed }: { left: number; closed: number }) {
+  if (!closed) return '';
+  if (closed < left) return `${closed > 1 ? `${closed} adresses du tour sont fermées` : 'Une adresse du tour est fermée'} pour aujourd’hui. Tu peux commencer et finir une autre fois.`;
+  return closed > 1 ? 'Toutes les adresses qui te restent sont fermées pour aujourd’hui. Tu peux commencer et les visiter une autre fois.' : 'L’adresse qui te reste est fermée pour aujourd’hui. Tu peux commencer et la visiter une autre fois.';
+}
+
 /** Les jours qu'on propose : aujourd'hui, les six suivants, puis les fériés des `ahead` jours à venir. Un jour passé n'y est plus. */
 export function dayChoices(today: string, ahead = 60): { day: string; holiday: string | null }[] {
   const week = Array.from({ length: 7 }, (_, n) => plus(today, n)), y = Number(today.slice(0, 4));
