@@ -150,7 +150,7 @@ Une panne ne veut jamais dire « déconnecté » : si la session ne peut pas êt
 
 Deux écritures communes au site ont lieu avant la route, dans `src/middleware.ts` :
 - **Session prolongée** : une session de plus d'un jour est prolongée de 30 jours, et la réponse porte un `Set-Cookie`. L'app doit le garder (même magasin de cookies que la webview), sinon le membre est déconnecté à l'ancienne échéance.
-- **Jour d'activité** : la première lecture de `/api/me/` de la journée le note, comme l'ouverture d'une page, avec un cookie `wc_day`. Un sticker secret en dépend : il peut donc arriver à ce moment-là, avec `seen` faux.
+- **Jour d'activité** : la première lecture de `/api/me/` de la journée le note, comme l'ouverture d'une page, avec un cookie `wc_day`. Un sticker peut être attribué à ce moment-là, avec `seen` faux.
 
 | Route | Contenu | Requêtes en base (invité, membre) |
 |---|---|---|
