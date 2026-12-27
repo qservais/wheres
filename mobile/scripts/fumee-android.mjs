@@ -1,9 +1,58 @@
 #!/usr/bin/env node
-// Test de fumée Android (CI, émulateur) : l'APK debug est lancé, on interroge sa webview par le protocole DevTools
-// (ouvert dans les builds debug) pour prouver ce qu'aucun test web ne voit : le site est chargé, le mode app est posé
-// et le pont Capacitor est bien injecté sur une page distante (server.url).
-// Prérequis : `adb forward tcp:9222 localabstract:webview_devtools_remote_<pid>` (fait par le workflow).
+// Test de fumée Android (CI, émulateur). L'APK release est installé ; ce script le pilote par adb et prouve :
+// 1. Explorer et la fiche sont natifs (aucune webview dans l'arbre d'accessibilité), le retour ramène à la liste au même endroit ;
+// 2. un App Link ouvre la fiche native sans empiler ; filtres, fiche et position survivent à la mort du processus ;
+// 3. une destination web (Passeport) n'a qu'une barre, celle du site, et la webview y est comme avant : site chargé, mode app posé,
+//    pont Capacitor injecté sur une page distante (protocole DevTools, ouvert par WC_FUMEE=1) ;
+// 4. avec `wc_native_explorer` à faux (extra d'intent, build debug seulement), l'app démarre comme avant.
+// Il garde des captures (fumee-android-*.png) et des temps lus dans logcat (WCPerf, ActivityTaskManager).
 import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import { writeFileSync } from 'node:fs';
+
+const APP = 'coffee.wheres.app', MAIN = `${APP}/.MainActivity`;
+const DEBUG_APK = process.argv[2]; // sans lui, l'étape 4 est sautée
+const adb = (...args) => execFileSync('adb', args, { encoding: 'utf8', maxBuffer: 64e6 });
+const sh = (cmd) => adb('shell', cmd);
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const shot = (name) => writeFileSync(`fumee-android-${name}.png`, execFileSync('adb', ['exec-out', 'screencap', '-p'], { maxBuffer: 64e6 }));
+const log = (...a) => console.log('[fumée]', ...a);
+
+/** L'écran, tel que TalkBack le lit : une ligne par nœud. Compose y expose ses testTag comme resource-id (NativeRoot.kt). */
+async function ui() {
+  for (let i = 0; i < 8; i++) {
+    try {
+      sh('uiautomator dump /sdcard/ui.xml >/dev/null 2>&1');
+      const xml = adb('exec-out', 'cat', '/sdcard/ui.xml');
+      if (xml.includes('<hierarchy')) {
+        return [...xml.matchAll(/<node [^>]*>/g)].map(([n]) => {
+          const at = (k) => (n.match(new RegExp(` ${k}="([^"]*)"`))?.[1] ?? '').replaceAll('&amp;', '&').replaceAll('&apos;', "'").replaceAll('&#8217;', '’');
+          const [x1, y1, x2, y2] = (at('bounds').match(/\d+/g) ?? [0, 0, 0, 0]).map(Number);
+          return { text: at('text'), desc: at('content-desc'), id: at('resource-id'), cls: at('class'), checked: at('checked') === 'true', x: (x1 + x2) / 2, y: (y1 + y2) / 2, top: y1 };
+        });
+      }
+    } catch { /* l'écran bouge encore : nouvel essai */ }
+    await sleep(1000);
+  }
+  throw new Error('uiautomator ne rend pas l’écran');
+}
+const has = (nodes, id) => nodes.some((n) => n.id === id);
+const webview = (nodes) => nodes.some((n) => n.cls === 'android.webkit.WebView');
+const rows = (nodes) => nodes.filter((n) => n.id === 'wc-row');
+async function until(why, test, seconds = 60) {
+  let nodes;
+  for (let i = 0; i < seconds; i++) { nodes = await ui(); if (test(nodes)) return nodes; await sleep(1000); }
+  shot('echec');
+  console.log(nodes.filter((n) => n.text || n.desc || n.id).map((n) => `${n.cls.split('.').pop()} #${n.id} « ${n.text || n.desc} »`).join('\n'));
+  throw new Error(`attendu en vain : ${why}`);
+}
+const tap = (n) => sh(`input tap ${Math.round(n.x)} ${Math.round(n.y)}`);
+const back = () => sh('input keyevent 4');
+const launch = (extra = '') => sh(`am start -W -a android.intent.action.MAIN -c android.intent.category.LAUNCHER -n ${MAIN} ${extra}`);
+const open = (url) => sh(`am start -W -a android.intent.action.VIEW -d '${url}' ${APP}`);
+const pid = () => sh(`pidof ${APP} || true`).trim();
+
+// ---- La webview, par DevTools
 
 const CHECK = `JSON.stringify({
   url: location.href,
@@ -12,6 +61,7 @@ const CHECK = `JSON.stringify({
   plugins: ['App', 'Haptics', 'Share', 'SplashScreen', 'StatusBar', 'LocalNotifications'].filter((p) => !window.Capacitor?.Plugins?.[p]),
   piedVisible: !!document.querySelector('.app-footer:not(.compact)')?.checkVisibility?.(),
   barre: !!document.querySelector('[data-tabbar]')?.checkVisibility?.(),
+  visible: document.visibilityState,
 })`;
 
 let horsLigne = 0; // nombre de fois où l'app a montré sa page hors ligne (réseau de l'émulateur pas encore prêt au lancement)
@@ -34,19 +84,184 @@ async function evaluate() {
   } finally { ws.close(); }
 }
 
-// La page distante peut mettre quelques secondes à arriver sur un émulateur sans accélération graphique.
-let state, error;
-for (let i = 0; i < 20; i++) {
-  try { state = await evaluate(); if (state.app && state.barre) break; } catch (e) { error = e; }
-  await new Promise((r) => setTimeout(r, 3000));
+/** Le contrôle de toujours, sur la page que la webview affiche : site chargé, mode app, pont Capacitor, une barre (celle du site). */
+async function checkWeb(why, path) {
+  adb('forward', '--remove-all');
+  adb('forward', 'tcp:9222', `localabstract:webview_devtools_remote_${pid()}`);
+  // La page distante peut mettre quelques secondes à arriver sur un émulateur sans accélération graphique.
+  let state, error;
+  for (let i = 0; i < 20; i++) {
+    try { state = await evaluate(); if (state.app && state.barre && (!path || new URL(state.url).pathname.startsWith(path))) break; } catch (e) { error = e; }
+    await sleep(3000);
+  }
+  log(why, state ?? String(error));
+  assert.ok(state, `webview injoignable : ${error}`);
+  assert.equal(new URL(state.url).hostname, 'wheres.coffee');
+  if (path) assert.ok(new URL(state.url).pathname.startsWith(path), `${why} : la webview est sur ${state.url}, pas sur ${path}`);
+  assert.equal(state.app, 'android', 'mode app non posé (User-Agent ?)');
+  assert.equal(state.natif, true, 'pont Capacitor absent sur la page distante');
+  assert.deepEqual(state.plugins, [], 'plugins natifs manquants');
+  assert.equal(state.piedVisible, false, 'le pied de page web est visible dans l’app');
+  assert.equal(state.barre, true, 'barre de navigation du site invisible');
+  return state;
 }
-console.log(state ?? String(error));
-console.log(`page hors ligne vue ${horsLigne} fois avant le chargement`);
-assert.ok(state, `webview injoignable : ${error}`);
-assert.equal(new URL(state.url).hostname, 'wheres.coffee');
-assert.equal(state.app, 'android', 'mode app non posé (User-Agent ?)');
-assert.equal(state.natif, true, 'pont Capacitor absent sur la page distante');
-assert.deepEqual(state.plugins, [], 'plugins natifs manquants');
-assert.equal(state.piedVisible, false, 'le pied de page web est visible dans l’app');
-assert.equal(state.barre, true, 'barre de navigation invisible');
+
+// ---- Les temps
+
+/** « tap slug +12345 » et « fiche-ready slug +12400 » (Perf, guide/Store.kt) : millisecondes depuis le démarrage du téléphone. */
+function perf() {
+  const marks = [...adb('logcat', '-d', '-s', 'WCPerf:I').matchAll(/WCPerf\s*:\s*(.+) \+(\d+)/g)].map(([, name, t]) => ({ name, t: Number(t) }));
+  const out = [];
+  marks.forEach((m, i) => {
+    if (!m.name.startsWith('tap ')) return;
+    const ready = marks.slice(i + 1).find((n) => n.name === `fiche-ready ${m.name.slice(4)}`);
+    if (ready) out.push(ready.t - m.t);
+  });
+  return out;
+}
+const drawn = () => [...adb('logcat', '-d', '-s', 'ActivityTaskManager:I').matchAll(/(Displayed|Fully drawn) coffee\.wheres\.app\/\.MainActivity[^:]*: \+(\S+)/g)].map(([, what, t]) => `${what} +${t}`);
+
+// ---- Le parcours
+
+const list = (await (await fetch('https://wheres.coffee/api/cafes.json?city=liege')).json()).cafes;
+const linked = list.find((c) => c.photo && c.hours.length) ?? list[0];
+const link = `https://wheres.coffee/fr/${linked.countrySlug}/${linked.citySlug}/${linked.slug}/`;
+log(`${list.length} cafés dans le contrat ; fiche de test : ${link}`);
+
+// 1. Lancement à froid : Explorer natif, sans webview à l'écran.
+adb('logcat', '-c');
+log(launch().trim().split('\n').filter((l) => /Status|LaunchState|TotalTime|WaitTime/.test(l)).join(' | '));
+let nodes = await until('Explorer natif et ses lignes', (n) => has(n, 'wc-explore') && rows(n).length >= 3 && has(n, 'wc-native-bar'));
+await sleep(3000); // les vignettes
+shot('1-explorer');
+nodes = await ui();
+assert.equal(webview(nodes), false, 'une webview est à l’écran sous Explorer');
+assert.ok(nodes.some((n) => /cafés à Liège/.test(n.text)), 'le compte des cafés manque');
+assert.ok(!nodes.some((n) => n.checked), 'un filtre est présélectionné');
+log('Explorer natif :', rows(nodes).length, 'lignes visibles, aucune webview dans l’arbre');
+
+// Lancements à froid répétés, liste déjà gardée sur disque : les temps que le système mesure.
+for (let i = 0; i < 3; i++) {
+  sh(`am force-stop ${APP}`);
+  adb('logcat', '-c');
+  const total = launch().match(/TotalTime: (\d+)/)?.[1];
+  await until('Explorer au relancement', (n) => rows(n).length >= 3, 30);
+  await sleep(1500);
+  log(`lancement à froid ${i + 1} : TotalTime ${total} ms ; ${drawn().join(' ; ')}`);
+}
+
+// 2. Toucher une ligne : la fiche native.
+nodes = await ui();
+const first = rows(nodes)[1] ?? rows(nodes)[0];
+tap(first);
+await until('fiche native', (n) => has(n, 'wc-fiche') && n.some((x) => x.text === 'Tamponner'));
+await sleep(3500); // détail et photo
+shot('2-fiche');
+nodes = await ui();
+assert.equal(webview(nodes), false, 'une webview est à l’écran sous la fiche');
+sh('input swipe 500 1700 500 500 400');
+await sleep(1500);
+shot('3-fiche-suite');
+
+// 3. Retour : Explorer, au même endroit.
+back();
+nodes = await until('retour à Explorer', (n) => !has(n, 'wc-fiche') && rows(n).length >= 3);
+await sleep(600);
+shot('4-retour');
+
+// 4. Filtre, défilement, fiche, puis mort du processus en arrière-plan : tout revient.
+const chip = nodes.find((n) => n.text === 'Centre') ?? nodes.find((n) => n.text === 'Le Carré');
+if (chip) { tap(chip); await sleep(800); }
+sh('input swipe 500 1500 500 900 500');
+await sleep(1500);
+nodes = await ui();
+const before = rows(nodes).map((n) => Math.round(n.top));
+const names = (n) => n.filter((x) => x.cls.endsWith('TextView') && x.text).map((x) => x.text).join(' | ');
+const seen = names(nodes);
+shot('5-filtre-et-defilement');
+tap(rows(nodes).at(-2) ?? rows(nodes)[0]);
+await until('fiche avant la mise en veille', (n) => has(n, 'wc-fiche'));
+sh('input keyevent 3');
+await sleep(2500);
+sh(`am kill ${APP}`);
+await sleep(1500);
+const killed = pid() === '';
+log(killed ? 'processus tué en arrière-plan par le système (am kill)' : 'le système a gardé le processus : restauration non prouvée');
+launch();
+await until('la fiche revient après la mort du processus', (n) => has(n, 'wc-fiche'));
+await sleep(2500);
+shot('6-fiche-apres-mort-du-processus');
+back();
+nodes = await until('Explorer après la mort du processus', (n) => !has(n, 'wc-fiche') && rows(n).length >= 1);
+await sleep(1500);
+shot('7-explorer-restaure');
+nodes = await ui();
+if (killed) {
+  if (chip) assert.ok(nodes.some((n) => n.text === chip.text && n.checked), `le filtre « ${chip.text} » n’est pas revenu`);
+  assert.deepEqual(rows(nodes).map((n) => Math.round(n.top)), before, 'la liste n’a pas retrouvé sa position');
+  assert.equal(names(nodes), seen, 'la liste restaurée ne montre pas les mêmes lignes');
+  log('après la mort du processus : filtre, fiche et position retrouvés');
+}
+if (chip) { tap(nodes.find((n) => n.text === chip.text)); await sleep(600); }
+
+// 5. App Link : la fiche native, sans empiler.
+open(link);
+await until('fiche ouverte par un lien', (n) => has(n, 'wc-fiche') && n.some((x) => x.text === 'Tamponner'));
+open(link);
+await sleep(3000);
+shot('8-fiche-par-lien');
+nodes = await ui();
+assert.equal(webview(nodes), false, 'le lien a ouvert la fiche du site, pas la fiche native');
+back();
+await until('un seul retour suffit après deux liens', (n) => !has(n, 'wc-fiche') && has(n, 'wc-explore'), 15);
+// Un lien qui n'est pas du site ne fait rien bouger (l'intent explicite passe le filtre du manifeste).
+sh(`am start -W -a android.intent.action.VIEW -d 'https://exemple.org/fr/belgique/liege/${linked.slug}/' -n ${MAIN}`);
+await sleep(2500);
+nodes = await ui();
+assert.ok(has(nodes, 'wc-explore') && !has(nodes, 'wc-fiche') && !webview(nodes), 'un lien étranger a changé d’écran');
+
+// 6. Passeport : le site, une seule barre.
+tap(nodes.find((n) => n.text === 'Passeport'));
+nodes = await until('le site à l’écran, sans barre native', (n) => webview(n) && !has(n, 'wc-native-bar') && !has(n, 'wc-explore'));
+await checkWeb('Passeport', '/fr/passport/');
+await sleep(2500);
+shot('9-passeport-web');
+log(`page hors ligne vue ${horsLigne} fois`);
+back();
+await until('retour du site vers Explorer', (n) => has(n, 'wc-explore') && has(n, 'wc-native-bar') && !webview(n), 20);
+shot('10-retour-du-site');
+
+// 7. « Tamponner » : la fiche du site, puis retour à la fiche native.
+open(link);
+nodes = await until('fiche avant le tampon', (n) => has(n, 'wc-fiche') && n.some((x) => x.text === 'Tamponner'));
+tap(nodes.find((n) => n.text === 'Tamponner'));
+await until('le tampon du site', (n) => webview(n) && !has(n, 'wc-native-bar'));
+const stamp = await checkWeb('Tamponner', new URL(link).pathname);
+assert.ok(stamp.url.includes('tampon=1') || new URL(stamp.url).pathname === new URL(link).pathname, 'le tampon n’est pas sur la fiche du café');
+await sleep(2000);
+shot('11-tamponner-web');
+back();
+await until('retour du tampon vers la fiche native', (n) => has(n, 'wc-fiche') && !webview(n), 20);
+shot('12-retour-du-tampon');
+
+const taps = perf();
+log(`toucher → fiche (logcat WCPerf), en ms : ${taps.join(', ') || 'aucune mesure'}`);
+
+// 8. Retour arrière : wc_native_explorer à faux. L'extra n'est lu que par un build débogable : d'abord prouver que le release l'ignore.
+sh(`am force-stop ${APP}`);
+sh(`am start -W -n ${MAIN} --ez wc_native_explorer false`);
+await until('le build release ignore l’extra', (n) => has(n, 'wc-explore'), 30);
+if (DEBUG_APK) {
+  adb('install', '-r', '-d', DEBUG_APK);
+  sh(`am start -W -n ${MAIN} --ez wc_native_explorer false`);
+  nodes = await until('ancien démarrage : la webview seule', (n) => webview(n) && !has(n, 'wc-explore') && !has(n, 'wc-native-bar'));
+  await checkWeb('ancien démarrage', '/fr/');
+  await sleep(2500);
+  shot('13-ancien-demarrage');
+  // Le même build debug, sans l'extra : natif.
+  sh(`am force-stop ${APP}`);
+  launch();
+  await until('build debug, mode par défaut', (n) => has(n, 'wc-explore') && rows(n).length >= 3);
+  shot('14-debug-natif');
+}
 console.log('fumée Android : OK');
