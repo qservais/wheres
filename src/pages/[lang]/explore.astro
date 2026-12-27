@@ -51,7 +51,7 @@ const [cities, all, groups, tallies, open, statuses] = await Promise.all([
   cafeTallies(db),
   openings(db, now),
   user
-    ? Promise.all([listVisits(db, user.id), listFavorites(db, user.id), myRedemptions(db, user.id)]).then(([v, f, r]) => { journal = v; bons = r; return cafeStatuses(v, f.map((x) => x.cafeId)); })
+    ? Promise.all([listVisits(db, user.id), listFavorites(db, user.id), presOff(Astro.cookies, user.id) ? [] : myRedemptions(db, user.id)]).then(([v, f, r]) => { journal = v; bons = r; return cafeStatuses(v, f.map((x) => x.cafeId)); })
     : Promise.resolve(new Map<string, CafeStatus>()),
 ]);
 // Une recherche qui nomme une ville mène à son guide.
@@ -455,16 +455,23 @@ const mapHref = (() => { const u = new URLSearchParams(); for (const t of tags) 
   let here: { lat: number; lon: number; at: number } | null = null;
   function presShow() {
     if (!presEl || !root.isConnected) return;
-    const hit = here && Date.now() - here.at < PRES_FRESH_MS ? presPick(JSON.parse(presEl.dataset.pres || '[]') as Pres[], here, new Date()) : null;
-    if (!hit) { if (!presEl.hidden) leave(presEl, () => { presEl.hidden = true; }); return; }
+    if (here && Date.now() - here.at >= PRES_FRESH_MS) here = null; // périmée : on ne la garde pas
+    const hit = here ? presPick(JSON.parse(presEl.dataset.pres || '[]') as Pres[], here, new Date()) : null;
+    if (!hit) {
+      // Le lien qu'on lisait s'en va : le focus passe au titre de la liste, comme pour « Comme d'hab ? ».
+      const inside = presEl.contains(document.activeElement), count = root.querySelector<HTMLElement>('[data-count]')!;
+      if (!presEl.hidden) leave(presEl, () => { presEl.hidden = true; if (inside) { count.tabIndex = -1; count.focus({ preventScroll: true }); } });
+      return;
+    }
     const link = (href: string, text: string) => Object.assign(document.createElement('a'), { href, textContent: text });
     const parts = [`À deux pas, à ${meters(hit.m)}\u00a0: `, link(hit.p.href, hit.p.name), ...(hit.p.bon ? ['. Tu as un bon à y utiliser. ', link(presEl.dataset.bons!, 'Voir mes bons')] : [', dans tes adresses à visiter.'])];
     const key = parts.map((x) => (typeof x === 'string' ? x : x.href)).join('');
-    if (presEl.dataset.key === key && !presEl.hidden) return;
+    if (presEl.dataset.key === key && !presEl.hidden && !presEl.classList.contains('leaving')) return;
     presEl.dataset.key = key;
-    presEl.classList.remove('leaving');
+    presEl.classList.remove('leaving'); // une sortie en cours est annulée : `leave` ne conclut plus
+    // Montrée vide, puis remplie : un lecteur d'écran n'annonce pas une région remplie pendant qu'elle est cachée.
+    if (presEl.hidden) { presEl.replaceChildren(); presEl.hidden = false; enter(presEl); }
     (presEl as unknown as { replaceChildren(...n: (Node | string)[]): void }).replaceChildren(...parts);
-    if (presEl.hidden) { presEl.hidden = false; enter(presEl); }
   }
   root.addEventListener('wc:tick', presShow);
   root.addEventListener('wc:sync', presShow);

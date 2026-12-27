@@ -322,7 +322,7 @@ document.addEventListener('astro:before-preparation', (e) => {
         if (fresh(had, traverse)) next = had;
         else if (isList(had) || had.epoch === epoch) {
           // Une action a eu lieu depuis (un tampon, peut-être) : la suggestion « Comme d’hab ? » gardée ne se remontre pas, la relecture la repose s'il y a lieu.
-          if (had.epoch !== epoch) { const dhab = had.main.querySelector('[data-dhab-slot]'); if (dhab) dhab.innerHTML = ''; }
+          if (had.epoch !== epoch) { const dhab = had.main.querySelector('[data-dhab-slot]'); if (dhab) dhab.innerHTML = ''; const pres = had.main.querySelector<HTMLElement>('[data-pres]'); if (pres) pres.dataset.pres = '[]'; } // « À deux pas » aussi : un bon vient peut-être d'être utilisé
           next = behind = had; // montré tout de suite, relu derrière
         }
       }

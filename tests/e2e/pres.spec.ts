@@ -40,6 +40,9 @@ test('près d’un café où il a un bon : la ligne le dit, rien avant la positi
   const bon = (await list(page)).find((p) => p.bon)!;
   expect(bon).toBeTruthy();
 
+  // La position n'est ni dans l'adresse, ni envoyée : rien ne part au clic qui la porte, GET compris.
+  const sent: string[] = [];
+  page.on('request', (r) => { if (new URL(r.url()).origin === new URL(baseURL!).origin) sent.push(`${r.method()} ${r.url()} ${r.postData() ?? ''}`); });
   await near(page, bon);
   await expect(line(page)).toBeVisible();
   await expect(line(page)).toHaveText(`À deux pas, à 60 m\u00a0: ${bon.name}. Tu as un bon à y utiliser. Voir mes bons`);
@@ -47,15 +50,13 @@ test('près d’un café où il a un bon : la ligne le dit, rien avant la positi
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
   await page.screenshot({ path: `test-results/pres-${page.viewportSize()!.width}.png` });
 
-  // La position n'est ni dans l'adresse, ni envoyée : aucune requête ne part au clic.
   expect(page.url()).not.toMatch(/lat|lon|5\.\d{3}/);
-  const sent: string[] = [];
-  page.on('request', (r) => { if (r.method() !== 'GET') sent.push(r.url()); });
   // Six minutes plus tard, la position lue ne vaut plus : la ligne s'en va à la minute suivante, sans rien redemander.
   await page.clock.setFixedTime(new Date(+MARDI + 6 * 60_000));
   await page.locator('[data-explore]').evaluate((el) => el.dispatchEvent(new Event('wc:tick')));
   await expect(line(page)).toBeHidden();
-  expect(sent.filter((u) => !u.includes('/api/comme-dhab/'))).toEqual([]);
+  expect(sent.filter((u) => /50\.6\d|5\.5[67]\d/.test(u))).toEqual([]);
+  expect(sent.filter((u) => !u.startsWith('GET ') && !u.includes('/api/comme-dhab/'))).toEqual([]);
 });
 
 test('à 5 km de tout : le tri par distance, et rien d’autre', async ({ page, baseURL }) => {
@@ -103,6 +104,23 @@ test('réglage coupé dans Paramètres : plus aucune adresse n’arrive sur le t
   await page.getByRole('button', { name: 'Enregistrer les préférences' }).click();
   await page.goto(EXPLORE);
   expect((await list(page)).length).toBeGreaterThan(0);
+});
+
+test('retour sur Explorer gardé en mémoire : le routeur y reporte la liste du moment, vide une fois le réglage coupé', async ({ page, baseURL }) => {
+  await membre(page, baseURL!);
+  await page.goto(EXPLORE);
+  expect((await list(page)).length).toBeGreaterThan(0);
+  // Par les liens, sans recharger : Explorer reste en mémoire pendant qu'on coupe le réglage.
+  await page.evaluate(() => { (window as any).__meme = true; });
+  await page.locator('[data-tabbar] a[href="/fr/profil/"]').click();
+  await page.waitForURL('**/fr/profil/');
+  // Le cookie que Paramètres pose (compte fictif `e2e-bons`), sans toucher aux autres préférences du compte que d'autres tests lisent.
+  await page.context().addCookies([{ name: 'wc_pres', value: 'e2e-bons|off', domain: new URL(baseURL!).hostname, path: '/', httpOnly: true, sameSite: 'Lax' }]);
+  await page.clock.setFixedTime(new Date(+MARDI + 6 * 60_000)); // l'écran gardé a vieilli : le routeur le relit derrière
+  await page.locator('[data-tabbar] a[href="/fr/explore/"]').click();
+  await page.waitForURL('**/fr/explore/');
+  expect(await page.evaluate(() => (window as any).__meme)).toBe(true); // même document : c'est bien le routeur
+  await expect.poll(() => line(page).getAttribute('data-pres')).toBe('[]');
 });
 
 test('invité : rien n’est rendu, la page reste la même pour tous', async ({ page }) => {
