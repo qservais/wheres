@@ -2,6 +2,7 @@
 import { env } from 'cloudflare:workers';
 import Base from '../../layouts/Base.astro';
 import Icon from '../../components/Icon.astro';
+import Seg from '../../components/Seg.astro';
 import { getDb } from '../../db/client';
 import { listCities } from '../../domain/cafes';
 import { leaderboard, monthStart, rankOf } from '../../domain/leaderboard';
@@ -44,11 +45,13 @@ const next = me?.rankingOptIn ? me.next : null;
       </details>
     </header>
 
-    <nav class="tabs wrap" aria-label="Classements">
-      <a href={base} aria-current={!ville && !mois ? 'page' : undefined}>Global</a>
-      <a href={`${base}?periode=mois`} aria-current={mois ? 'page' : undefined}>Ce mois-ci</a>
-      {cities.map((c) => <a href={`${base}?ville=${c.slug}`} aria-current={ville?.slug === c.slug ? 'page' : undefined}>{c.nameFr}</a>)}
-    </nav>
+    <div class="wrap">
+      <Seg label="Classements" scroll={cities.length > 1} items={[
+        { label: 'Global', href: base, on: !ville && !mois },
+        { label: 'Ce mois-ci', href: `${base}?periode=mois`, on: mois },
+        ...cities.map((c) => ({ label: c.nameFr, href: `${base}?ville=${c.slug}`, on: ville?.slug === c.slug })),
+      ]} />
+    </div>
 
     {rows.length === 0 ? (
       <div class="empty wrap">
@@ -57,7 +60,7 @@ const next = me?.rankingOptIn ? me.next : null;
           <p><strong>Le classement attend ses premiers explorateurs.</strong></p>
           <p>Confirme une visite sur place et choisis d’y apparaître : la première place peut être la tienne.</p>
         </div>
-        <a class="btn btn-cta" href={`/${lang}/explore/`}>Explorer les cafés</a>
+        <a class="act act-main" href={`/${lang}/explore/`}>Explorer les cafés</a>
       </div>
     ) : (
       <>
@@ -94,8 +97,8 @@ const next = me?.rankingOptIn ? me.next : null;
             <span>{me && me.cafes > 0 ? `${cafesLabel(me.cafes)} confirmé${me.cafes > 1 ? 's' : ''}, ${me.woffees} woffees` : mois ? 'Aucune visite confirmée ce mois-ci' : 'Aucune visite confirmée, pour l’instant'}</span>
           </span>
           {me && !me.rankingOptIn
-            ? <a class="cta" href={`/${lang}/profil/parametres/#classement`}>Apparaître au classement</a>
-            : me?.profilePublic && myHandle && <a class="cta ghost" href={`/${lang}/membres/${myHandle}/`}>Mon profil</a>}
+            ? <a class="act act-main act-sm cta" href={`/${lang}/profil/parametres/#classement`}>Apparaître au classement</a>
+            : me?.profilePublic && myHandle && <a class="act act-sm cta" href={`/${lang}/membres/${myHandle}/`}>Mon profil</a>}
         </div>
         {me && !me.rankingOptIn && me.cafes > 0 && <p class="you-note wrap">Tu ne participes pas au classement : ce rang est bien le tien, mais les autres ne le voient pas.</p>}
         {next && <p class="you-note wrap">Plus que {cafesLabel(next.cafes)} pour {next.passes ? 'passer devant' : 'rejoindre'} <strong>{next.handle}</strong>.</p>}
@@ -119,14 +122,9 @@ const next = me?.rankingOptIn ? me.next : null;
   .how summary :global(.icon) { transition: rotate .2s var(--ease-out); }
   .how[open] summary :global(.icon) { rotate: 180deg; }
 
-  .tabs { display: flex; overflow-x: auto; border: var(--rule); scrollbar-width: none; }
-  .tabs a { flex: 1 0 auto; display: grid; place-items: center; min-height: 48px; padding: 0 var(--s-4); font-weight: 700; text-decoration: none; }
-  .tabs a + a { border-left: var(--rule); }
-  .tabs a[aria-current='page'] { background: var(--ink); color: var(--paper); }
   /* Arrivée sur un onglet : son aplat monte, bord net ; podium et lignes montent ensuite l'un après l'autre (masque, jamais de fondu). */
-  .tabs a[aria-current='page'] { animation: unveil-up .3s var(--ease-out) backwards; }
+  .lb :global(.seg a[aria-current]) { animation: unveil-up .3s var(--ease-out) backwards; }
   :is(.podium, .rows) li { animation: unveil-up .4s var(--ease-out) backwards; animation-delay: calc(.12s + min(var(--i), 8) * 45ms); }
-  .tabs a:not([aria-current]):hover { background: color-mix(in oklab, var(--ink) 8%, var(--paper)); }
 
   .podium { list-style: none; padding: 0; margin-top: var(--s-5); display: grid; border-top: var(--rule); }
   .podium li { display: grid; grid-template-columns: auto 1fr; grid-template-rows: auto auto; column-gap: var(--s-4); align-items: end; padding: var(--s-4); border: var(--rule); border-top: 0; }
@@ -161,9 +159,7 @@ const next = me?.rankingOptIn ? me.next : null;
   .you .n { font: var(--display-weight) 2.5rem/1 var(--font-display); color: var(--tomate-text); min-width: 2.5rem; }
   .you-t { display: grid; font-size: var(--fs-xs); }
   .you-t strong { font: var(--display-weight) var(--fs-ml)/1 var(--font-display); text-transform: uppercase; }
-  .cta { display: inline-flex; align-items: center; text-wrap: balance; text-align: center; min-height: var(--tap); padding: 0 var(--s-3); background: var(--miel); color: var(--ink); font-size: var(--fs-xs); font-weight: 800; text-decoration: none; max-width: 9rem; line-height: 1.2; }
-  .cta { border: 1px solid var(--ink); }
-  .cta.ghost { background: transparent; color: var(--ink); }
+  .cta { text-wrap: balance; max-width: 9rem; font-size: var(--fs-xs); }
   .you-note { margin: 0 auto; padding-bottom: var(--s-3); font-size: var(--fs-xs); }
   .you-note strong { white-space: nowrap; } /* un pseudo ne se coupe pas à son tiret */
   .join { margin-top: var(--s-5); }

@@ -237,11 +237,14 @@ a[href^='mailto:'] { hyphens: manual; } /* un trait d'union ajouté dans une adr
 }
 .act > .icon { flex: none; }
 .act-main { border-color: var(--cta); background: var(--cta); font-weight: 800; } /* Cobalt sur Miel ≈ 4,9:1 */
+/* Suppression : aplat Tomate foncé, toujours après un avertissement écrit. Compacte (.act-sm) : action d'une ligne de liste ou outil au-dessus d'une liste, à la cible tactile. */
+.act-danger { border-color: var(--tomate-text); background: var(--tomate-text); color: var(--paper-hi); }
+.act-sm { min-height: var(--tap); padding-inline: var(--s-3); font-size: var(--fs-sm); }
 .act:active { scale: .98; }
 .act-main:active { background: color-mix(in oklab, var(--cta) 82%, var(--ink)); }
 .act:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
 .act:is(:disabled, [aria-disabled='true']) { opacity: .55; cursor: not-allowed; }
-@media (hover: hover) and (pointer: fine) { .act:not(.act-main, :disabled):hover { background: var(--paper); } }
+@media (hover: hover) and (pointer: fine) { .act:not(.act-main, .act-danger, :disabled):hover { background: var(--paper); } }
 .act-duo { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); gap: var(--s-3); align-items: stretch; } /* secondaire | principale, plus large */
 .act-duo .act { width: 100%; min-width: 0; padding-inline: var(--s-2); }
 @media (max-width: 350px) { .act-duo { gap: var(--s-2); } .act-duo .act { font-size: var(--fs-sm); } }

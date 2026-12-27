@@ -76,11 +76,11 @@ const cafeHref = (v: { countrySlug: string; citySlug: string; cafeSlug: string }
     <Seg label="Vue du journal" items={[{ label: 'Passages', href: u('passport/journal/'), on: vue === 'journal' }, { label: 'Mes cafés', href: u('passport/journal/?vue=cafes'), on: vue === 'cafes' }]} />
 
     <div class="tools">
-      {vue === 'journal' && mine.length > 0 && <button type="button" class:list={['tool', { on: filtered }]} popovertarget="jr-filtres" data-jopen><Icon name="sliders" size={18} />Filtres<span class="badge" data-jactive hidden={!filtered}>{active}</span></button>}
+      {vue === 'journal' && mine.length > 0 && <button type="button" class:list={['act act-sm', { on: filtered }]} popovertarget="jr-filtres" data-jopen><Icon name="sliders" size={18} />Filtres<span class="badge" data-jactive hidden={!filtered}>{active}</span></button>}
       {vue === 'cafes' && mine.length > 1 && (
-        <a class="tool" href={u(`passport/journal/?vue=cafes${tri === 'recent' ? '&tri=visites' : ''}`)} aria-label={`Trier : ${tri === 'recent' ? 'les plus visités' : 'les plus récents'}`}><Icon name="sort" size={18} />{tri === 'recent' ? 'Récents' : 'Plus visités'}</a>
+        <a class="act act-sm" href={u(`passport/journal/?vue=cafes${tri === 'recent' ? '&tri=visites' : ''}`)} aria-label={`Trier : ${tri === 'recent' ? 'les plus visités' : 'les plus récents'}`}><Icon name="sort" size={18} />{tri === 'recent' ? 'Récents' : 'Plus visités'}</a>
       )}
-      <a class="tool" href={fillHref} aria-label="Ajouter une visite passée"><Icon name="plus" size={18} />Ajouter</a>
+      <a class="act act-sm" href={fillHref} aria-label="Ajouter une visite passée"><Icon name="plus" size={18} />Ajouter</a>
     </div>
 
     {dateRefused && <p class="refused" role="alert"><Icon name="error" size={20} />Date pas changée : elle est dans le futur, ou tu as déjà un passage ce jour-là dans ce café.</p>}
@@ -129,7 +129,7 @@ const cafeHref = (v: { countrySlug: string; citySlug: string; cafeSlug: string }
             <label class:list={['f', { on: f.cafe }]}><span>Café</span><select name="cafe"><option value="">Tous</option>{cafesList.map((v) => <option value={v.cafeId} selected={f.cafe === v.cafeId}>{v.cafeName}</option>)}</select></label>
           </div>
           <div class="f-acts">
-            <button type="submit" class="btn btn-ink" data-jsubmit>Voir les passages</button>
+            <button type="submit" class="act act-main" data-jsubmit>Voir les passages</button>
           </div>
         </form>
         <div class="found">
@@ -167,7 +167,7 @@ const cafeHref = (v: { countrySlug: string; citySlug: string; cafeSlug: string }
         ))}
         </div>
         {/* Sans JS : la même page, plus longue, à partir du premier passage ajouté. */}
-        {next && <a class="btn more" href={`${url(size + JOURNAL_PAGE)}#v-${visits.at(-1)!.id}`} data-jmore={next}>Voir plus</a>}
+        {next && <a class="act more" href={`${url(size + JOURNAL_PAGE)}#v-${visits.at(-1)!.id}`} data-jmore={next}>Voir plus</a>}
         <p class="visually-hidden" role="status" data-jstatus></p>
         <dialog class="edit sheet" id="edition" aria-labelledby="edit-t" data-jedit open={!!edited}>
           <form method="dialog" class="edit-x"><button aria-label="Fermer"><Icon name="close" size={24} /></button></form>
@@ -180,7 +180,7 @@ const cafeHref = (v: { countrySlug: string; citySlug: string; cafeSlug: string }
             <label for="e-day">Date du passage</label>
             <div class="v-date">
               <input id="e-day" type="date" name="visitedOn" value={edited && dayOf(edited)} min="2000-01-01" max={today} required />
-              <button type="submit" class="btn btn-ink">Enregistrer</button>
+              <button type="submit" class="act act-main">Enregistrer</button>
             </div>
           </form>
           <details class="v-del">
@@ -188,7 +188,7 @@ const cafeHref = (v: { countrySlug: string; citySlug: string; cafeSlug: string }
             <form method="post" action={`/api/visits/${edited?.id ?? '_'}/delete/`}>
               <input type="hidden" name="next" value={here} />
               <p class="hint">Son tampon, sa note, sa photo et ses woffees partent avec. Pas de retour en arrière.</p>
-              <button type="submit" class="btn btn-danger">Supprimer</button>
+              <button type="submit" class="act act-danger">Supprimer</button>
             </form>
           </details>
         </dialog>
@@ -297,12 +297,7 @@ const cafeHref = (v: { countrySlug: string; citySlug: string; cafeSlug: string }
   .go:hover { text-decoration: underline; }
   .go.small { font-size: var(--fs-sm); }
   .tools { display: flex; flex-wrap: wrap; gap: var(--s-2); }
-  .tool {
-    display: inline-flex; align-items: center; gap: 6px; min-height: var(--tap); padding: 0 var(--s-3); border: var(--rule); border-radius: 999px; background: var(--paper-hi);
-    color: var(--ink); font: 700 var(--fs-sm)/1 var(--font-ui); text-decoration: none; cursor: pointer; transition: scale .15s var(--ease-out);
-  }
-  .tool:active { scale: .96; }
-  .tool.on { box-shadow: inset 0 0 0 1px var(--ink); }
+  .tools .on { box-shadow: inset 0 0 0 1px var(--ink); }
   .badge { display: grid; place-items: center; min-width: 20px; height: 20px; border-radius: 999px; background: var(--ink); color: var(--paper-hi); font-size: var(--fs-xs); font-variant-numeric: tabular-nums; }
   .badge[hidden] { display: none; }
   /* Feuille du bas sur téléphone, mêmes mesures que les autres ; sous son bouton sur ordinateur. Selects natifs habillés comme les filtres du site. */
@@ -333,14 +328,14 @@ const cafeHref = (v: { countrySlug: string; citySlug: string; cafeSlug: string }
   .f select:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
   /* Actif : filet doublé et fond teinté, l'intitulé dit déjà la valeur. */
   .f.on select { box-shadow: inset 0 0 0 1px var(--cobalt); background-color: color-mix(in oklab, var(--cobalt) 9%, var(--paper-hi)); font-weight: 700; }
-  .f-acts .btn { width: 100%; min-height: 48px; justify-content: center; }
+  .f-acts .act { width: 100%; }
   .found { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 var(--s-3); }
   .clear { display: inline-flex; align-items: center; min-height: var(--tap); padding: 0 var(--s-1); color: var(--ink); font: 700 var(--fs-sm) var(--font-ui); text-decoration: underline; text-underline-offset: 3px; }
   .clear[hidden] { display: none; }
   .quiet { margin: 0; font-size: var(--fs-sm); }
   .months { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s-4); }
   .jr[aria-busy] .months { opacity: .55; }
-  .more { justify-self: stretch; justify-content: center; min-height: 48px; }
+  .more { justify-self: stretch; }
   .more[aria-disabled] { opacity: .55; }
   .count-line { margin: 0; font-weight: 700; font-size: var(--fs-sm); }
   .empty { display: grid; gap: var(--s-3); justify-items: start; }
@@ -383,7 +378,7 @@ const cafeHref = (v: { countrySlug: string; citySlug: string; cafeSlug: string }
   .v-date { display: flex; flex-wrap: wrap; gap: var(--s-2); }
   .v-date input { -webkit-appearance: none; appearance: none; flex: 1 1 9rem; min-width: 0; max-width: 100%; min-height: 48px; padding: 0 var(--s-2); border: var(--rule); border-radius: 0; background: var(--paper-hi); color: var(--ink); font: 400 1rem/1.2 var(--font-ui); }
   .v-date input:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
-  .btn-danger { justify-self: start; background: var(--tomate-text); border-color: var(--tomate-text); color: var(--paper-hi); }
+  .act-danger { justify-self: start; }
   .refused { display: flex; gap: var(--s-2); margin: 0; padding: var(--s-3); border: 1px solid var(--tomate-text); color: var(--tomate-text); font-size: var(--fs-sm); font-weight: 600; }
   .note { margin: 0; font-size: var(--fs-sm); font-style: italic; }
   .photo img { width: 72px; height: 72px; object-fit: cover; border: 4px solid var(--paper-hi); outline: 1px solid var(--ink); rotate: 2deg; }

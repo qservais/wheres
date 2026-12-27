@@ -71,7 +71,7 @@ const dayLabel = (d: string, month: boolean) => new Date(`${d}T12:00:00Z`).toLoc
       <span class="welcome"><img src="/brand/mascots/12-welcome.svg" alt="" width="256" height="256" /><span>Bienvenue&nbsp;!</span></span>
       <h1>Ton passeport t’attend</h1>
       <p class="lede">Connecte-toi pour garder tes adresses à visiter, tamponner tes visites au comptoir, gagner des stickers et des woffees, les points de la maison. Ton premier tampon confirmé sur place en rapporte {FIRST_STAMP_WOFFEES}. Pas de mot de passe à retenir.</p>
-      <a class="btn btn-ink" href={loginUrl(Astro.url)}>Me connecter</a>
+      <a class="act act-main" href={loginUrl(Astro.url)}>Me connecter</a>
       <div>
         <ActionRow icon="explore" title="Explorer les cafés" desc="Le guide reste ouvert sans compte" href={u('explore/')} />
         <ActionRow icon="trophy" title="Classement" desc="Les membres qui ont le plus de cafés confirmés" href={u('classement/')} />
@@ -190,7 +190,7 @@ const dayLabel = (d: string, month: boolean) => new Date(`${d}T12:00:00Z`).toLoc
 <style>
   .guest { justify-items: start; }
   .guest h1 { margin: 0; }
-  .guest .btn { width: auto; padding-inline: var(--s-6); }
+  .guest .act { padding-inline: var(--s-6); }
   .guest > div { width: 100%; }
 
   .moi { gap: var(--s-4); padding-top: var(--s-3); }
@@ -202,7 +202,7 @@ const dayLabel = (d: string, month: boolean) => new Date(`${d}T12:00:00Z`).toLoc
   .vis { display: inline-flex; align-items: center; gap: 6px; min-height: var(--tap); font-size: var(--fs-sm); color: var(--ink); text-decoration: none; }
   .vis:hover { text-decoration: underline; }
   .vis:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
-  .gear { display: grid; place-items: center; width: 48px; height: 48px; border: var(--rule); border-radius: 50%; color: var(--ink); }
+  .gear { display: grid; place-items: center; width: 48px; height: 48px; border: 2px solid var(--ink); border-radius: var(--radius-control); background: var(--paper-hi); color: var(--ink); }
   .gear:hover { background: color-mix(in oklab, var(--ink) 8%, transparent); }
   .gear:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
   .cols { display: grid; gap: var(--s-5); }

@@ -44,7 +44,7 @@ const lines = [
     {off ? (
       <>
         <p>Désactivées sur cet appareil.</p>
-        <a class="btn btn-ink" href={u('profil/parametres/#manies')}>Ouvrir les paramètres</a>
+        <a class="act act-main" href={u('profil/parametres/#manies')}>Ouvrir les paramètres</a>
       </>
     ) : (
       <>
@@ -77,10 +77,10 @@ const lines = [
               <textarea rows="4" maxlength="280" data-text>{shareText(m)}</textarea>
             </label>
             <p class="hint">Seul ce texte part, avec l’adresse du site : ni café, ni quartier, ni horaire, ni ton nom.</p>
-            <button type="button" class="btn btn-cta" data-share hidden><Icon name="share" size={20} /><span data-share-label>Partager</span></button>
+            <button type="button" class="act act-main" data-share hidden><Icon name="share" size={20} /><span data-share-label>Partager</span></button>
             <p class="msg ok" role="status" data-share-status></p>
           </section>
-        ) : <a class="btn btn-cta" href={u('explore/')}><Icon name="explore" size={20} />Explorer les cafés</a>}
+        ) : <a class="act act-main" href={u('explore/')}><Icon name="explore" size={20} />Explorer les cafés</a>}
       </>
     )}
   </div>
@@ -109,7 +109,7 @@ const lines = [
   .mn { gap: var(--s-4); }
   .mn h1 { margin: 0; }
   .mn > p { margin: 0; }
-  .mn > .btn { width: auto; justify-self: start; padding-inline: var(--s-6); }
+  .mn > .act { justify-self: start; padding-inline: var(--s-6); }
   .months { display: flex; justify-content: space-between; gap: var(--s-3); }
   .months a { display: inline-flex; align-items: center; gap: var(--s-1); min-height: var(--tap); font-weight: 700; font-size: var(--fs-sm); color: var(--ink); text-decoration: none; text-transform: capitalize; }
   .months a:hover { text-decoration: underline; }
@@ -138,7 +138,7 @@ const lines = [
   .share { display: grid; gap: var(--s-3); }
   .share h2, .share p { margin: 0; }
   .share textarea { resize: vertical; }
-  .share .btn { justify-self: start; }
+  .share .act { justify-self: start; }
   [data-share][hidden], [data-share-status]:empty { display: none; }
 
   /* Mouvement, dans le langage de l'intro : la feuille se pose, la mascotte se colle. Jamais un fondu. */

@@ -1,9 +1,9 @@
 ---
 // Vues d'un même écran, côte à côte : des liens (?paramètre), donc lisibles sans JS et retrouvés au retour arrière.
-interface Props { label: string; items: { label: string; href: string; on: boolean; /** Ce qui attend dans cette vue. */ count?: number }[] }
-const { label, items } = Astro.props;
+interface Props { label: string; items: { label: string; href: string; on: boolean; /** Ce qui attend dans cette vue. */ count?: number }[]; /** Liste qui grandit (une vue par ville) : les segments gardent leur largeur et la piste défile. */ scroll?: boolean }
+const { label, items, scroll = false } = Astro.props;
 ---
-<nav class="seg" aria-label={label} style={`--n:${items.length}`}>
+<nav class:list={['seg', { scroll }]} aria-label={label} style={`--n:${items.length}`}>
   {items.map((i) => <a href={i.href} aria-current={i.on ? 'page' : undefined}><span>{i.label}{!!i.count && <b>{i.count}<span class="visually-hidden"> en attente</span></b>}</span></a>)}
 </nav>
 
@@ -11,6 +11,8 @@ const { label, items } = Astro.props;
   /* Kit d'interface : piste en papier foncé, segment actif en pilule Cobalt. Rayon et fond viennent de tokens.css. */
   .seg { display: grid; grid-template-columns: repeat(var(--n), minmax(0, 1fr)); border-radius: var(--radius-seg); background: var(--paper-lo); }
   a { display: grid; place-items: center; min-height: var(--tap); padding: 0 var(--s-1); border-radius: var(--radius-seg); font: 700 min(var(--fs-sm), 5vw)/1.15 var(--font-ui); color: var(--ink); text-decoration: none; text-align: center; }
+  .scroll { display: flex; overflow-x: auto; scrollbar-width: none; }
+  .scroll a { flex: 1 0 auto; padding-inline: var(--s-4); white-space: nowrap; }
   a[aria-current] { background: var(--cobalt); color: var(--paper); }
   a:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; position: relative; }
   b { display: inline-grid; place-items: center; min-width: 20px; height: 20px; margin-left: 6px; padding-inline: 5px; border-radius: 999px; background: var(--miel); color: var(--ink); font-size: var(--fs-xs); }
