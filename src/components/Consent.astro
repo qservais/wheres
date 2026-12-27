@@ -7,8 +7,8 @@ const { lang } = Astro.props;
   <h2 id="cc-t">On compte les visites&nbsp;?</h2>
   <p>Avec ton accord, Google Analytics nous montre quelles pages servent et quoi améliorer. Pas de publicité. <a href={`/${lang}/confidentialite/#mesure`}>En savoir plus</a></p>
   <div>
-    <button type="button" class="btn" data-consent-set="non">Refuser</button>
-    <button type="button" class="btn" data-consent-set="oui">Accepter</button>
+    <button type="button" class="act act-sm" data-consent-set="non">Refuser</button>
+    <button type="button" class="act act-sm" data-consent-set="oui">Accepter</button>
   </div>
 </section>
 
@@ -24,6 +24,5 @@ const { lang } = Astro.props;
   p { margin: 0; font-size: var(--fs-sm); line-height: 1.4; }
   a { font-weight: 700; }
   div { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s-2); }
-  .btn { min-height: 48px; padding-inline: var(--s-2); }
   @media (min-width: 64rem) { .cc { left: auto; right: var(--s-5); bottom: var(--s-5); margin: 0; } }
 </style>

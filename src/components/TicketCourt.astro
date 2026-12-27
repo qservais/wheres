@@ -41,7 +41,7 @@ const state = chosen ? 'chosen' : other ? 'pills' : last ? 'recall' : 'none';
       <span class="tkc-total"><Icon name="bean" size={18} /><b>+<span data-ticket-total>{t.total}</span></b><small> woffees</small></span>
     </p>
   )}
-  <a class="btn btn-ink tkc-close" href={link({ range: '1', autre: null })} data-ticket-close>Ranger le ticket</a>
+  <a class="act act-main tkc-close" href={link({ range: '1', autre: null })} data-ticket-close>Ranger le ticket</a>
   <div class="tkc-drink" role="group" aria-labelledby="tkc-q" data-drink-state={state}>
     {chosen ? (
       <>
@@ -117,5 +117,5 @@ const state = chosen ? 'chosen' : other ? 'pills' : last ? 'recall' : 'none';
   .tkc-pills a:focus-visible span { outline: 3px solid var(--focus); outline-offset: 2px; }
   .tkc .tkc-hint { font-size: var(--fs-xs); color: var(--muted); }
   .tkc-hint a { display: inline-block; padding-block: 14px; margin-block: -14px; color: var(--ink); font-weight: 700; }
-  .tkc-close { width: 100%; min-height: 48px; }
+  .tkc-close { width: 100%; }
 </style>

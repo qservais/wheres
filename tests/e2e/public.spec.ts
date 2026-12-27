@@ -35,7 +35,7 @@ test.describe('pages publiques', () => {
     await expect(hero.locator('.lede')).toContainText('À Liège pour commencer : 37 cafés');
     await expect(hero.locator('.art-count')).toHaveText('37 cafés');
     await expect(hero.getByRole('link', { name: 'Aucun établissement ne paie pour figurer dans le guide.' })).toHaveAttribute('href', '/fr/methode/');
-    await expect(page.locator('main :is(.act-main, .btn-cta)')).toHaveText(['Explorer Liège']);
+    await expect(page.locator('main .act-main')).toHaveText(['Explorer Liège']);
     await expect(page.locator('[data-resume]')).toHaveCount(0); // bandeau de reprise : membres seulement
     // Premier écran (390 × 844) : l'action et l'image du kit sont là sans défiler.
     for (const sel of ['.act-main', '.hero-art img']) await expect(hero.locator(sel).first()).toBeInViewport({ ratio: 1 });
@@ -112,7 +112,7 @@ test.describe('pages publiques', () => {
     await expect(sample.locator('img[src^="/brand/stickers/"]')).toHaveCount(8);
     await expect(sample).not.toContainText(/\d/);
     await expect(page.locator('.how').getByRole('heading', { level: 3 })).toHaveCount(3);
-    await expect(page.locator('main .btn-cta')).toHaveText(['Créer mon passeport']);
+    await expect(page.locator('main .act-main')).toHaveText(['Créer mon passeport']);
     await expect(page.getByRole('link', { name: 'Créer mon passeport' })).toHaveAttribute('href', '/fr/connexion/?next=%2Ffr%2Fpassport%2F');
     // L'onglet Passeport reste allumé, sans bouton de retour de sous-page ; pied compact.
     await expect(page.locator('[data-tabbar] a[aria-current="page"]')).toHaveText(/Passeport/);
@@ -312,7 +312,7 @@ test('boutique : une offre a un seul visuel, une remise sans espace et une seule
   test.skip(await card.count() === 0, 'aucune offre dans la base locale');
   expect(await card.locator('img').count()).toBeLessThanOrEqual(1);
   expect(await card.innerText()).not.toMatch(/\d\s+%/);
-  await expect(card.locator('.act, .btn')).toHaveCount(1);
+  await expect(card.locator('.act')).toHaveCount(1);
   await expect(card.getByRole('link', { name: 'Me connecter' })).toBeVisible();
 });
 

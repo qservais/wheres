@@ -66,7 +66,7 @@ const folds = t.lines.length > 1, Gains = folds ? 'details' : 'div', Row = folds
             <input type="file" name="photo" accept="image/jpeg,image/png,image/webp,image/heic,image/heif" />
             <small>JPEG, PNG, WebP ou HEIC, 8 Mo max. Toi seul la vois, dans ton journal.</small>
           </label>
-          <button type="submit" class="btn btn-ghost">Enregistrer</button>
+          <button type="submit" class="act act-sm">Enregistrer</button>
           <p class="tk-saved" role="status" data-note-status>{saved && 'Enregistré dans ton journal.'}</p>
         </form>
       </details>
@@ -77,7 +77,7 @@ const folds = t.lines.length > 1, Gains = folds ? 'details' : 'div', Row = folds
       <input type="hidden" name="bon" value={t.bon.id} />
       <input type="hidden" name="next" value={`${close}?visite=${status}&ticket=${t.from}-${t.to}-${t.visit?.id ?? ''}#ticket`} />
       <p><b>{tr('fr', 'bon.used_ask', { title: offerText(t.bon.title) })}</b> {tr('fr', 'bon.used_confirm')}</p>
-      <button type="submit" class="btn btn-ghost">{tr('fr', 'bon.used_yes')}</button>
+      <button type="submit" class="act act-sm">{tr('fr', 'bon.used_yes')}</button>
       <p class="tk-saved" role="status" data-said></p>
     </form>
   )}
@@ -87,10 +87,10 @@ const folds = t.lines.length > 1, Gains = folds ? 'details' : 'div', Row = folds
       <h3 style={`--i:${iNext}`}>Et maintenant ?</h3>
       {t.next && <p style={`--i:${iNext + 1}`}>{t.next.text} <a href={t.next.href}>{t.next.cta}</a></p>}
       {t.quest && <p style={`--i:${iNext + 2}`}>Quête de la semaine : {t.quest.label} <a href={t.quest.href}>{t.quest.cta}</a></p>}
-      {t.review && <button type="button" class="btn tk-review" style={`--i:${iNext + 3}`} popovertarget="avis-feuille"><Icon name="review" size={20} />Donner mon avis<span class="tk-gain">+{t.review}</span></button>}
+      {t.review && <button type="button" class="act act-sm tk-review" style={`--i:${iNext + 3}`} popovertarget="avis-feuille"><Icon name="review" size={20} />Donner mon avis<span class="tk-gain">+{t.review}</span></button>}
     </div>
   )}
-  <a class="btn btn-ink tk-close" href={close} data-ticket-close>Ranger le ticket</a>
+  <a class="act act-main tk-close" href={close} data-ticket-close>Ranger le ticket</a>
 </section>
 
 <style>
@@ -147,10 +147,8 @@ const folds = t.lines.length > 1, Gains = folds ? 'details' : 'div', Row = folds
   .tk-more small { font-size: var(--fs-xs); font-weight: 400; }
   .tk-more textarea { font: inherit; font-weight: 400; font-size: 1rem; color: var(--ink); min-height: var(--tap); padding: var(--s-2) var(--s-3); background: var(--paper); border: var(--rule); border-radius: 0; }
   .tk-more input[type='file'] { font-size: var(--fs-sm); min-height: var(--tap); max-width: 100%; }
-  .tk-more .btn { min-height: 48px; }
   .tk-bon { display: grid; gap: var(--s-2); margin: 0; padding-top: var(--s-3); border-top: 1px solid color-mix(in oklab, var(--ink) 23%, transparent); }
   .tk-bon p { margin: 0; font-size: var(--fs-sm); line-height: 1.35; }
-  .tk-bon .btn { min-height: 48px; }
   .tk-bon [data-said]:not(:empty) { font-weight: 700; animation: unveil-up .32s var(--ease-out) both; }
   .tk-saved { margin: 0; font-size: var(--fs-sm); font-weight: 600; }
   .tk-saved:empty { display: none; }
@@ -158,8 +156,8 @@ const folds = t.lines.length > 1, Gains = folds ? 'details' : 'div', Row = folds
   .tk-next h3 { margin: 0; font: 800 var(--fs-xs)/1.2 var(--font-ui); letter-spacing: .1em; text-transform: uppercase; }
   /* Liens dans la phrase : le rembourrage vertical fait une cible de 44 px sans écarter les lignes. */
   .tk-next a { display: inline-block; padding-block: 12px; margin-block: -12px; color: var(--ink); font-weight: 700; }
-  .tk-review { width: 100%; min-height: 48px; gap: var(--s-2); }
+  .tk-review { width: 100%; }
   .tk-review :global(.icon) { flex: none; }
   .tk-gain { padding: 4px 8px; background: var(--miel); color: var(--ink); font-weight: 800; rotate: -3deg; }
-  .tk-close { width: 100%; min-height: 48px; }
+  .tk-close { width: 100%; }
 </style>

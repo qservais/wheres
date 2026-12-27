@@ -17,7 +17,7 @@ const { lat, lon, name, id = `go-${crypto.randomUUID().slice(0, 8)}`, btnClass =
         <li><a href={l.href} target="_blank" rel="noopener" data-app={l.app}>{l.label}</a></li>
       ))}
     </ul>
-    <button type="button" class="btn btn-ghost" popovertarget={id} popovertargetaction="hide">Fermer</button>
+    <button type="button" class="act" popovertarget={id} popovertargetaction="hide">Fermer</button>
   </div>
 </div>
 
@@ -33,7 +33,8 @@ const { lat, lon, name, id = `go-${crypto.randomUUID().slice(0, 8)}`, btnClass =
   .go-there-title { margin: 0; font: 700 var(--fs-sm)/1.2 var(--font-ui); }
   .go-there-menu ul { display: grid; gap: var(--s-2); margin: 0; padding: 0; list-style: none; }
   .go-there-menu a { display: flex; align-items: center; min-height: 48px; padding: 0 var(--s-4); border: var(--rule); color: var(--ink); font-weight: 700; text-decoration: none; }
-  .go-there-menu .btn { justify-self: start; }
+  /* La feuille vit dans la rangée .act-duo de la fiche : « Fermer » garde sa largeur et sa taille propres. */
+  .go-there-menu button.act { justify-self: start; width: auto; padding-inline: var(--s-4); font-size: var(--fs-md); }
 </style>
 
 <script>

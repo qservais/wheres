@@ -14,17 +14,17 @@ html[data-app] {
 }
 /* Chrome, liens et images : ni sélection, ni menu d'appui long (aperçu de lien, « Enregistrer l'image »), ni image qu'on traîne.
    Le texte courant reste sélectionnable : on doit pouvoir copier une adresse. */
-html[data-app] :is(.site-header, .dock, a, img, button, .btn, summary) { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; -webkit-user-drag: none; }
+html[data-app] :is(.site-header, .dock, a, img, button, .act, summary) { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; -webkit-user-drag: none; }
 
 /* ── Appui ── Sans voile de webview, chaque cible répond elle-même, avec un seul vocabulaire : une commande se resserre (0,96, la valeur
    de la barre), une rangée ou une carte fonce son papier (teinte opaque : la liste dessine ses filets avec son fond Cobalt), un lien de
    texte s'estompe. [data-going] (native.ts) garde cet état jusqu'à l'écran suivant : une app n'a pas de barre de chargement pour dire
    que le toucher est pris.
    :where() sur les commandes : un composant qui a son propre appui (barre, rangée d'action) garde la main. */
-html[data-app] :where(button, .btn, .act):where(:active, [data-going]):where(:not(:disabled)) { scale: .96; transition: scale .15s var(--ease-out); }
+html[data-app] :where(button, .act):where(:active, [data-going]):where(:not(:disabled)) { scale: .96; transition: scale .15s var(--ease-out); }
 html[data-app] :is(.card:has(.hit:is(:active, [data-going])), .action-row:is(:active, [data-going])) { background-color: var(--cream-deep); }
 html[data-app] .act[data-going] { scale: .98; } /* même resserrement que pendant l'appui (.act:active du kit) */
-html[data-app] main a:not(.btn, .act, .hit, .action-row):is(:active, [data-going]) { opacity: .7; }
+html[data-app] main a:not(.act, .hit, .action-row):is(:active, [data-going]) { opacity: .7; }
 
 /* ── Clavier ── Pendant la saisie, la barre s'efface (comme une barre d'onglets native). Sur Android la fenêtre se réduit avec le
    clavier : la barre flotterait sinon sur le formulaire. Elle sort par le bas, sans visibility : la tabulation l'atteint encore. */

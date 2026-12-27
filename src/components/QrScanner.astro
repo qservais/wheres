@@ -19,14 +19,14 @@ import Icon from './Icon.astro';
     </div>
     <p id="qs-status" class="qs-status" role="status" aria-live="polite" data-qs-status></p>
     <div class="qs-found" data-qs-found role="group" aria-labelledby="qs-status"></div>
-    <button type="button" class="btn btn-cta" data-qs-retry hidden>Réessayer</button>
-    <button type="button" class="btn btn-ink" data-qs-here><Icon name="visit-onsite" size={22} />{SCANNER ? 'Je suis sur place' : 'Chercher à nouveau'}</button>
+    <button type="button" class="act act-main" data-qs-retry hidden>Réessayer</button>
+    <button type="button" class="act" data-qs-here><Icon name="visit-onsite" size={22} />{SCANNER ? 'Je suis sur place' : 'Chercher à nouveau'}</button>
     <p class="qs-note" data-geo-note hidden>{SCANNER ? 'Sans viser le QR : ta' : 'Ta'} position est lue une fois, à ce toucher, puis oubliée.</p>
-    <label class="btn qs-import" hidden={!SCANNER}>
+    <label class="act qs-import" hidden={!SCANNER}>
       <input type="file" accept="image/*" class="visually-hidden" data-qs-file />
       Importer une photo
     </label>
-    <button type="button" class="btn" data-qs-close>{SCANNER ? 'Fermer le scanner' : 'Fermer'}</button>
+    <button type="button" class="act" data-qs-close>{SCANNER ? 'Fermer le scanner' : 'Fermer'}</button>
     <p class="qs-note" hidden={!SCANNER}>Ou ouvre le QR avec l’appareil photo de ton téléphone.</p>
   </div>
 </dialog>
@@ -113,7 +113,7 @@ import Icon from './Icon.astro';
     retry.addEventListener('click', () => scanner.start());
 
     type Near = { name: string; path: string; meters: number };
-    const link = (href: string, text: string) => Object.assign(document.createElement('a'), { href, textContent: text, className: 'btn btn-cta' });
+    const link = (href: string, text: string) => Object.assign(document.createElement('a'), { href, textContent: text, className: 'act act-main' });
     here.addEventListener('click', async () => {
       if (dlg.dataset.state === 'geo-locating') return;
       scanner.stop();
@@ -226,10 +226,10 @@ import Icon from './Icon.astro';
   .qs-found :global(a:nth-child(4)) { animation-delay: 180ms; }
   .qs-found :global(a:nth-child(5)) { animation-delay: 240ms; }
   /* Des cafés proposés : eux seuls sont en Miel, le retour à la caméra passe au second plan. */
-  .qs-found:not(:empty) ~ [data-qs-retry] { background: var(--paper); }
+  .qs-found:not(:empty) ~ [data-qs-retry] { background: var(--paper-hi); border-color: var(--ink); font-weight: 700; }
   .qs[data-state='geo-here'] [data-qs-here], .qs[data-state='geo-here'] [data-qs-here] + .qs-note { display: none; }
   .qs[data-state='geo-locating'] [data-qs-here] { cursor: progress; opacity: .7; }
-  .qs .btn { width: 100%; min-height: 48px; }
+  .qs .act { width: 100%; }
   .qs [hidden] { display: none !important; }
   .qs-import { cursor: pointer; }
   .qs-import:has(:focus-visible) { outline: 3px solid var(--focus); outline-offset: 2px; }

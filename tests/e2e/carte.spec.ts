@@ -149,11 +149,11 @@ test('fiche flottante : pas de pastille d’état pour un invité, « Y aller »
     await ready(page);
     await expect(page.locator('.cc .st')).toHaveCount(0);
     const card = page.locator('[data-ribbon] > li:not([hidden]) .cc').first();
-    expect((await card.locator('.act').boundingBox())!.height).toBe(44); // une seule ligne
+    expect((await card.locator('.act-sm').boundingBox())!.height).toBe(44); // une seule ligne (« Fermer », dans sa feuille, est aussi une .act)
     for (const sel of ['.cc', '.cc .ph', '.maplibregl-ctrl-attrib-button']) await expect(page.locator(sel).first()).toHaveCSS('border-radius', '0px');
     for (const sel of ['.cc .act', '.near']) await expect(page.locator(sel).first()).toHaveCSS('border-radius', '999px'); // kit d'interface : pilule et rond
     for (const sel of ['.cc', '.near']) await expect(page.locator(sel).first()).toHaveCSS('border-top-width', '1px');
-    await expect(card.locator('.act')).toHaveCSS('border-top-width', '2px');
+    await expect(card.locator('.act-sm')).toHaveCSS('border-top-width', '2px');
     const credits = (await page.locator('.maplibregl-ctrl-attrib-button').boundingBox())!;
     expect(Math.min(credits.width, credits.height)).toBeGreaterThanOrEqual(44);
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);

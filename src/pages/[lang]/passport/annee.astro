@@ -72,7 +72,7 @@ const shareText = `Mon année ${y.year} en cafés : ${figures.slice(0, 3).map((r
           </div>
         </div>
         <div class="foot">
-          <a class="btn btn-cta" href={u('explore/')}><Icon name="explore" size={20} />Explorer les cafés</a>
+          <a class="act act-main" href={u('explore/')}><Icon name="explore" size={20} />Explorer les cafés</a>
         </div>
       </section>
     ) : (
@@ -90,7 +90,7 @@ const shareText = `Mon année ${y.year} en cafés : ${figures.slice(0, 3).map((r
               </div>
             </div>
           </div>
-          <div class="foot"><a class="btn next" href="#e-2" data-next>Commencer<Icon name="chevron-down" size={20} /></a></div>
+          <div class="foot"><a class="act next" href="#e-2" data-next>Commencer<Icon name="chevron-down" size={20} /></a></div>
         </section>
         {screens.map((s, i) => (
           <section class="scr" id={`e-${i + 2}`} data-flat={FLATS[(i + 1) % FLATS.length]} data-screen={s.id} aria-labelledby={`yr-${s.id}`}>
@@ -112,7 +112,7 @@ const shareText = `Mon année ${y.year} en cafés : ${figures.slice(0, 3).map((r
                 </ul>
               )}
             </div>
-            <div class="foot"><a class="btn next" href={`#e-${i + 3}`} data-next>Suite<Icon name="chevron-down" size={20} /></a></div>
+            <div class="foot"><a class="act next" href={`#e-${i + 3}`} data-next>Suite<Icon name="chevron-down" size={20} /></a></div>
           </section>
         ))}
         <section class="scr last" id={`e-${total}`} data-flat={FLATS[(screens.length + 1) % FLATS.length]} aria-labelledby="yr-recap">
@@ -129,7 +129,7 @@ const shareText = `Mon année ${y.year} en cafés : ${figures.slice(0, 3).map((r
             </div>
           </div>
           <div class="foot">
-            <button type="button" class="btn btn-cta" data-share data-text={shareText} hidden><Icon name="share" size={20} />Partager</button>
+            <button type="button" class="act act-main" data-share data-text={shareText} hidden><Icon name="share" size={20} />Partager</button>
           </div>
         </section>
       </>

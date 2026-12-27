@@ -14,7 +14,7 @@ const amis = `/${lang}/profil/amis/`;
 {state?.kind !== 'self' && (
   <div class="ask" data-friend-ask={state?.kind ?? 'guest'}>
     {!state ? (
-      <a class="btn btn-cta" href={`/${lang}/connexion/?next=${encodeURIComponent(`/${lang}/membres/${handle}/`)}`}>Demander en ami</a>
+      <a class="act act-main" href={`/${lang}/connexion/?next=${encodeURIComponent(`/${lang}/membres/${handle}/`)}`}>Demander en ami</a>
     ) : state.kind === 'blocked' ? (
       <p>Tu as bloqué ce membre.</p>
     ) : state.kind === 'friends' ? (
@@ -25,8 +25,8 @@ const amis = `/${lang}/profil/amis/`;
       <form method="post" action="/api/friends/">
         <input type="hidden" name="next" value={amis} />
         {state.kind === 'in'
-          ? <><input type="hidden" name="id" value={state.id} /><button type="submit" name="action" value="accept" class="btn btn-cta">Accepter sa demande</button></>
-          : <><input type="hidden" name="handle" value={handle} /><button type="submit" name="action" value="request" class="btn btn-cta">Demander en ami</button></>}
+          ? <><input type="hidden" name="id" value={state.id} /><button type="submit" name="action" value="accept" class="act act-main">Accepter sa demande</button></>
+          : <><input type="hidden" name="handle" value={handle} /><button type="submit" name="action" value="request" class="act act-main">Demander en ami</button></>}
         <p>{FRIEND_SEES}</p>
       </form>
     )}
@@ -37,5 +37,5 @@ const amis = `/${lang}/profil/amis/`;
   .ask { margin-top: var(--s-4); font-size: var(--fs-sm); }
   .ask form { display: grid; gap: var(--s-3); justify-items: start; }
   .ask p { margin: 0; max-width: 34rem; }
-  .ask a:not(.btn) { display: inline-flex; align-items: center; min-height: var(--tap); color: inherit; font-weight: 700; }
+  .ask a:not(.act) { display: inline-flex; align-items: center; min-height: var(--tap); color: inherit; font-weight: 700; }
 </style>

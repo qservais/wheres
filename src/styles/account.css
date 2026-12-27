@@ -35,7 +35,6 @@
 :is(.ow, .acct) fieldset { border: 0; padding: 0; margin: 0; display: grid; gap: var(--s-2); }
 :is(.ow, .acct) .check { display: flex; gap: var(--s-3); align-items: flex-start; min-height: var(--tap); font-weight: 500; }
 :is(.ow, .acct) .check input { width: 22px; height: 22px; margin-top: 1px; accent-color: var(--ink); flex: none; }
-:is(.ow, .acct) .btn { width: 100%; min-height: 52px; }
 :is(.ow, .acct) .small { margin: 0; font-size: var(--fs-xs); color: var(--muted); }
 :is(.ow, .acct) code { font-size: .875em; background: color-mix(in oklab, var(--ink) 8%, transparent); padding: 2px 6px; word-break: break-all; }
 
@@ -64,4 +63,3 @@
 /* État vide : une mascotte, une phrase, un CTA. */
 .acct .empty { display: grid; gap: var(--s-3); justify-items: start; padding: var(--s-5) var(--s-4); border: var(--rule); }
 .acct .empty p { margin: 0; max-width: 34ch; }
-.acct .empty .btn { width: auto; }

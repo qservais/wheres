@@ -60,8 +60,8 @@ const fan = [badgeArtSrc('quartier:liege:guillemins'), stickerSrc(stickerById('f
   </div>
   <footer>
     <p class="note" role="status" data-guide-note></p>
-    <button type="button" class="btn btn-cta" data-guide-go></button>
-    <button type="button" class="btn" data-guide-other hidden></button>
+    <button type="button" class="act act-main" data-guide-go></button>
+    <button type="button" class="act" data-guide-other hidden></button>
     <div class="foot"><button type="button" class="txt" data-guide-back><Icon name="arrow-left" size={18} />{s('back')}</button><span data-guide-meter></span></div>
   </footer>
 </dialog>
@@ -108,9 +108,8 @@ const fan = [badgeArtSrc('quartier:liege:guillemins'), stickerSrc(stickerById('f
   footer { display: grid; gap: var(--s-2); }
   .note { margin: 0; padding: var(--s-2) var(--s-3); border: var(--rule); background: var(--paper-hi); font-size: var(--fs-sm); font-weight: 600; }
   .note:empty { display: none; }
-  .btn { width: 100%; white-space: normal; line-height: 1.15; }
-  .btn[hidden] { display: none; }
-  .btn[aria-busy='true'] { opacity: .7; }
+  .act { width: 100%; }
+  .act[aria-busy='true'] { opacity: .7; }
   /* Petit écran ou grand texte : le dessin cède sa place au texte, la page défile. */
   @media (max-height: 600px) { figure { min-height: 0; --wc-size: 6rem; } .map { width: min(50%, 8rem); --wc-size: 3rem; } .fan img { width: 26%; } }
 </style>

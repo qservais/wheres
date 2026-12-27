@@ -26,7 +26,7 @@ for (const p of PAGES) {
     const wide = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
     expect(wide, 'défilement horizontal').toBeLessThanOrEqual(0);
     if (cookie && p === 'passport/') await expect(page.locator('#cover-t')).toBeVisible(); // la page du membre, pas celle de l'invité
-    const broken = await page.locator('.btn, .act').evaluateAll((els) => els.filter((e) => e.getClientRects().length
+    const broken = await page.locator('.act').evaluateAll((els) => els.filter((e) => e.getClientRects().length
       && (e.scrollWidth > e.clientWidth + 1 || [...e.querySelectorAll('svg.icon')].some((s) => s.getClientRects().length && s.getBoundingClientRect().width < 12))).map((e) => e.textContent!.trim()));
     expect(broken, 'libellé qui sort du bouton ou icône écrasée').toEqual([]);
     expect(errors).toEqual([]);

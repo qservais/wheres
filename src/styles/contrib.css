@@ -18,8 +18,9 @@
 .ctr p { margin: 0; }
 .ctr-where { font-size: var(--fs-sm); color: var(--muted); }
 .ctr-where strong { color: var(--ink); }
+/* Même ligne qu'ActionRow, en global : ce formulaire est injecté par fetch dans d'autres pages, un style scopé n'y arriverait pas. */
 .ctr-kinds { margin: 0; padding: 0; list-style: none; border-top: var(--rule); }
-.ctr-kinds a { display: flex; align-items: center; gap: var(--s-3); min-height: 60px; padding-block: var(--s-2); border-bottom: 1px solid color-mix(in oklab, var(--ink) 23%, transparent); color: var(--ink); text-decoration: none; }
+.ctr-kinds a { display: flex; align-items: center; gap: var(--s-3); min-height: var(--row-h); padding-block: var(--s-2); border-bottom: var(--hairline); color: var(--ink); text-decoration: none; }
 .ctr-kinds span { flex: 1; min-width: 0; }
 .ctr-kinds :is(strong, small) { display: block; }
 .ctr-kinds small { font-size: var(--fs-sm); color: var(--muted); }
