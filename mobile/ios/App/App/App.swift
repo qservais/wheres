@@ -5,16 +5,20 @@ import Capacitor
 struct CapacitorApp: App {
     @UIApplicationDelegateAdaptor(AppDelegate.self) var appDelegate
 
+    init() { Kit.registerFonts() }
+
     var body: some Scene {
         WindowGroup {
-            CapacitorView()
-                .ignoresSafeArea()
-                .onOpenURL { url in
-                    SceneDelegateProxy.shared.handle(openURL: url)
-                }
-                .onContinueUserActivity(NSUserActivityTypeBrowsingWeb) { activity in
-                    SceneDelegateProxy.shared.handle(userActivity: activity)
-                }
+            // Explorer et la fiche café sont natifs (NativeRoot) ; `WCNativeExplorer` à faux rend la webview seule, comme avant.
+            Group {
+                if AppRouter.isNative { NativeRoot() } else { CapacitorView().ignoresSafeArea() }
+            }
+            .onOpenURL { url in
+                AppRouter.open(url)
+            }
+            .onContinueUserActivity(NSUserActivityTypeBrowsingWeb) { activity in
+                if AppRouter.isNative, let url = activity.webpageURL { AppRouter.open(url) } else { SceneDelegateProxy.shared.handle(userActivity: activity) }
+            }
         }
     }
 }

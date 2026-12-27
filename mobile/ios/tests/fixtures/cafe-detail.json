@@ -1,0 +1,56 @@
+{
+  "v": 1,
+  "generatedAt": "2026-12-28T09:00:00.000Z",
+  "timezone": "Europe/Brussels",
+  "futureField": { "ignored": true },
+  "cafe": {
+    "id": "01MA9N5CG03G2W672KD7WAGJPV",
+    "slug": "the-coffee-liege-yosh-club",
+    "name": "The Coffee Liège (Yosh Club)",
+    "shortName": "The Coffee Liège",
+    "branch": "Yosh Club",
+    "address": "Rue du Mouton Blanc 10",
+    "postalCode": "4000",
+    "cityName": "Liège",
+    "citySlug": "liege",
+    "countrySlug": "belgique",
+    "quartier": "Le Carré",
+    "lat": 50.6417,
+    "lon": 5.5694,
+    "status": "published",
+    "toConfirm": false,
+    "tags": [{ "tag": "matcha", "label": "Matcha" }, { "tag": "patisserie", "label": "Pâtisserie" }, { "tag": "chiens", "label": "Chiens admis" }],
+    "specialties": ["matcha latte", "cookies"],
+    "description": "Un comptoir minimaliste venu du Brésil, logé dans la boutique Yosh Club. On y commande à la borne, on repart avec un flat white bien serré.",
+    "priceNote": "Prix relevés sur place en décembre 2026.",
+    "photos": [
+      { "url": "/media/cafes/01MA9N5CG0D4TBRYV3KJF0Y3E6/5.webp", "thumb": "/media/cafes/01MA9N5CG0D4TBRYV3KJF0Y3E6/5.w320.webp", "large": "/media/cafes/01MA9N5CG0D4TBRYV3KJF0Y3E6/5.webp", "author": "Quentin", "platform": "Quentin" },
+      { "url": "/media/cafes/01MA9N5CG0D4TBRYV3KJF0Y3E6/5.webp", "thumb": null, "large": null, "author": null, "platform": null }
+    ],
+    "sticker": { "url": "/brand/stickers/png/partenaires/sticker-yoshclub.png" },
+    "hours": [
+      { "weekday": 0, "opens": "08:30", "closes": "18:00" },
+      { "weekday": 1, "opens": "08:30", "closes": "18:00" },
+      { "weekday": 2, "opens": "08:30", "closes": "18:00" },
+      { "weekday": 3, "opens": "08:30", "closes": "18:00" },
+      { "weekday": 4, "opens": "08:30", "closes": "18:00" },
+      { "weekday": 5, "opens": "09:00", "closes": "18:00" }
+    ],
+    "hoursVerifiedAt": "2026-12-20",
+    "exceptions": [
+      { "date": "2026-12-31", "closed": false, "opens": "08:30", "closes": "15:00", "note": "Réveillon" },
+      { "date": "2027-01-01", "closed": true, "opens": null, "closes": null, "note": null }
+    ],
+    "open": { "state": "open", "lead": "Ouvert", "rest": "jusqu’à 18 h" },
+    "menu": {
+      "priced": true,
+      "delivery": true,
+      "sections": [
+        { "name": "Cafés", "detail": "Lait d’avoine sans supplément", "items": [{ "name": "Espresso", "note": null, "price": 2.8 }, { "name": "Flat white", "note": "230 ml", "price": 4 }, { "name": "Filtre du jour", "note": null, "price": 4.5 }] },
+        { "name": "Matcha", "detail": null, "items": [{ "name": "Matcha latte", "price": 5.5 }, { "name": "Matcha cérémonial", "price": null }] }
+      ]
+    },
+    "links": { "website": "https://thecoffee.jp", "instagram": "https://www.instagram.com/thecoffee.jp", "facebook": null, "phone": "+3242230232" },
+    "url": "https://wheres.coffee/fr/belgique/liege/the-coffee-liege-yosh-club/"
+  }
+}

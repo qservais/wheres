@@ -15,7 +15,7 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate {
         // Lancement à froid depuis une notification de café (NearbyPlugin.swift) : le pont Capacitor naît trop tard pour la recevoir à coup sûr.
         if let extra = connectionOptions.notificationResponse?.notification.request.content.userInfo["cap_extra"] as? [String: Any],
            let url = (extra["url"] as? String).flatMap(URL.init(string:)) {
-            SceneDelegateProxy.shared.handle(openURL: url)
+            AppRouter.open(url) // fiche ou Explorer : écran natif ; le reste : la webview, comme avant
         }
     }
 
@@ -34,7 +34,7 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate {
     @discardableResult
     private func open(_ item: UIApplicationShortcutItem) -> Bool {
         guard let url = URL(string: item.type) else { return false }
-        SceneDelegateProxy.shared.handle(openURL: url)
+        AppRouter.open(url) // fiche ou Explorer : écran natif ; le reste : la webview, comme avant
         return true
     }
 }

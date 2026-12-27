@@ -85,6 +85,9 @@
 		<string>UIInterfaceOrientationLandscapeRight</string>
 	</array>
 	<!-- Le site n'a qu'un thème clair : clavier et alertes système restent clairs aussi. Les widgets suivent l'iPhone. -->
+	<!-- Explorer et la fiche café en natif (NativeRoot.swift). À false, l'app démarre dans la webview seule, comme avant le lot natif. -->
+	<key>WCNativeExplorer</key>
+	<true/>
 	<key>UIUserInterfaceStyle</key>
 	<string>Light</string>
 	<key>UIViewControllerBasedStatusBarAppearance</key>

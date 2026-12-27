@@ -1,0 +1,335 @@
+import Foundation
+
+// Explorer et fiche natifs : décodage, état d'ouverture, filtres, liens. Sans interface, pour se prouver en ligne de commande
+// (mobile/ios/tests/guide-test.swift). Le métier reste au serveur : status(at:) reprend statusAt (src/lib/open-status.ts) pour la liste
+// seulement ; la fiche affiche `open` tel que le serveur le donne et recharge quand il vieillit.
+
+enum Site {
+    static let base = URL(string: "https://wheres.coffee")!
+    /// Les médias du contrat sont relatifs au site.
+    static func media(_ path: String?) -> URL? { path.flatMap { URL(string: $0, relativeTo: base)?.absoluteURL } }
+}
+
+struct OpenStatus: Equatable {
+    enum State: String { case open, soon, closed, unsure, tempClosed = "temp_closed", closedForGood = "closed_for_good" }
+    var state: State
+    /// « Ouvert », « Fermé », « Horaires à confirmer ».
+    var lead: String
+    /// « jusqu’à 18 h », « Rouvre demain à 8 h 30 ».
+    var rest: String?
+    /// Minutes avant la réouverture, quand elle est établie.
+    var next: Int?
+    var isOpen: Bool { state == .open || state == .soon }
+    var spoken: String { [lead, rest].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: ", ") }
+
+    static let unsure = OpenStatus(state: .unsure, lead: "Horaires à confirmer")
+    static let tempClosed = OpenStatus(state: .tempClosed, lead: "Temporairement fermé")
+    static let closedForGood = OpenStatus(state: .closedForGood, lead: "Fermé définitivement")
+}
+
+enum Heure {
+    static let jours = ["lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi", "dimanche"]
+    /// « 18 h », « 8 h 30 », « minuit » : jamais d'AM/PM. Espaces fines insécables, comme le site.
+    static func label(_ minutes: Int) -> String {
+        let h = (minutes / 60) % 24, m = minutes % 60
+        if h == 0 && m == 0 { return "minuit" }
+        return m == 0 ? "\(h)\u{202F}h" : "\(h)\u{202F}h\u{202F}" + String(format: "%02d", m)
+    }
+    static func minutes(_ hhmm: String) -> Int? {
+        let p = hhmm.split(separator: ":").compactMap { Int($0) }
+        return p.count >= 2 ? p[0] * 60 + p[1] : nil
+    }
+    static func key(_ date: Date) -> String {
+        let c = Cafe.calendar.dateComponents([.year, .month, .day], from: date)
+        return String(format: "%04d-%02d-%02d", c.year!, c.month!, c.day!)
+    }
+    static func date(_ key: String) -> Date? {
+        let p = key.split(separator: "-").compactMap { Int($0) }
+        return p.count == 3 ? Cafe.calendar.date(from: DateComponents(year: p[0], month: p[1], day: p[2], hour: 12)) : nil
+    }
+    /// 0 = lundi.
+    static func weekday(_ date: Date) -> Int { (Cafe.calendar.component(.weekday, from: date) + 5) % 7 }
+    /// « dimanche 27 décembre »
+    static func long(_ date: Date) -> String {
+        let f = DateFormatter()
+        f.calendar = Cafe.calendar; f.timeZone = Cafe.calendar.timeZone; f.locale = Locale(identifier: "fr_BE"); f.dateFormat = "EEEE d MMMM"
+        return f.string(from: date)
+    }
+}
+
+extension Cafe {
+    var branch: String? {
+        guard let r = name.range(of: #"\(([^()]+)\)\s*$"#, options: .regularExpression) else { return nil }
+        return name[r].trimmingCharacters(in: CharacterSet(charactersIn: "() ").union(.whitespaces))
+    }
+    var route: CafeRoute { CafeRoute(city: citySlug, slug: slug) }
+
+    /// Créneaux du jour en minutes (au-delà de 1440 : après minuit). nil : on ne sait pas (horaires absents, annonce sans heures, férié non confirmé).
+    func slots(on date: Date) -> [(Int, Int)]? {
+        let day = Heure.key(date), special = (exceptions ?? []).filter { $0.date == day }
+        if special.contains(where: { $0.unconfirmed == true }) { return nil }
+        if special.contains(where: \.closed) { return [] }
+        let pairs: [(String?, String?)] = special.isEmpty
+            ? (hours ?? []).filter { $0.weekday == Heure.weekday(date) }.map { ($0.opens, $0.closes) }
+            : special.map { ($0.opens, $0.closes) }
+        if special.isEmpty && (hours ?? []).isEmpty { return nil }
+        var out: [(Int, Int)] = []
+        for (o, c) in pairs {
+            guard let a = o.flatMap(Heure.minutes), let b = c.flatMap(Heure.minutes) else { return nil }
+            out.append((a, b <= a ? b + 1440 : b))
+        }
+        return out.sorted { $0.0 < $1.0 }
+    }
+
+    /// Même lecture que statusAt (src/lib/open-status.ts), à l'heure de Bruxelles. Jamais « fermé » quand on ne sait pas.
+    func status(at now: Date) -> OpenStatus {
+        if status == "temp_closed" { return .tempClosed }
+        if status == "closed" { return .closedForGood }
+        let cal = Cafe.calendar, c = cal.dateComponents([.hour, .minute], from: now), min = c.hour! * 60 + c.minute!
+        let day = { (n: Int) in cal.date(byAdding: .day, value: n, to: now)! }
+        let today = slots(on: now)
+        let near = (slots(on: day(-1)) ?? []).map { ($0.0 - 1440, $0.1 - 1440) } + (today ?? []) + (slots(on: day(1)) ?? []).map { ($0.0 + 1440, $0.1 + 1440) }
+        if var end = near.first(where: { $0.0 <= min && min < $0.1 })?.1 {
+            for (a, b) in near where a <= end && b > end { end = b } // deux créneaux qui se touchent
+            return end - min <= 30 ? OpenStatus(state: .soon, lead: "Ouvert", rest: "Ferme dans \(end - min) min")
+                : OpenStatus(state: .open, lead: "Ouvert", rest: "jusqu’à \(Heure.label(end))")
+        }
+        guard let today else { return .unsure }
+        // Nuit d'un férié non confirmé : le créneau de la veille court peut-être encore.
+        if slots(on: day(-1)) == nil, (hours ?? []).contains(where: {
+            guard $0.weekday == Heure.weekday(day(-1)), let o = Heure.minutes($0.opens), let c = Heure.minutes($0.closes) else { return false }
+            return c <= o && min < c
+        }) { return .unsure }
+        if let later = today.first(where: { $0.0 > min }) {
+            return OpenStatus(state: .closed, lead: "Fermé", rest: "Rouvre à \(Heure.label(later.0))", next: later.0 - min)
+        }
+        for n in 1...7 {
+            guard let s = slots(on: day(n)) else { break } // jour incertain : rien d'annoncé au-delà
+            if let first = s.first {
+                return OpenStatus(state: .closed, lead: "Fermé", rest: n == 1 ? "Rouvre demain à \(Heure.label(first.0))" : "Rouvre \(Heure.jours[Heure.weekday(day(n))])", next: n * 1440 + first.0 - min)
+            }
+        }
+        return OpenStatus(state: .closed, lead: "Fermé")
+    }
+
+    /// La semaine habituelle, lundi d'abord : « 8 h 30 – 18 h », « Fermé ». Vide si on n'a aucun horaire.
+    var week: [(day: String, text: String)] {
+        guard let hours, !hours.isEmpty else { return [] }
+        return Heure.jours.enumerated().map { i, name in
+            let s = hours.filter { $0.weekday == i }.sorted { $0.opens < $1.opens }.compactMap { h in
+                Heure.minutes(h.opens).flatMap { o in Heure.minutes(h.closes).map { "\(Heure.label(o)) – \(Heure.label($0))" } }
+            }
+            return (name, s.isEmpty ? "Fermé" : s.joined(separator: ", "))
+        }
+    }
+
+    /// Jours particuliers à venir : jours fermés qui se suivent réunis (« du 25 au 31 décembre »), comme groupClosed (src/lib/hours.ts).
+    func specialDays(from now: Date) -> [(when: String, text: String)] {
+        let today = Heure.key(now)
+        var out: [(first: String, last: String, text: String)] = []
+        for e in (exceptions ?? []).filter({ $0.date >= today }).sorted(by: { $0.date < $1.date }) {
+            var text = "Horaires à confirmer"
+            if e.unconfirmed == true { text = "Jour férié : horaires à confirmer" }
+            else if e.closed { text = "Fermé" }
+            else if let o = e.opens.flatMap(Heure.minutes), let c = e.closes.flatMap(Heure.minutes) { text = "\(Heure.label(o)) – \(Heure.label(c))" }
+            if let note = e.note, !note.isEmpty { text += " · \(note)" }
+            if let last = out.last, last.text == text, e.closed, let d = Heure.date(last.last),
+               Heure.key(Cafe.calendar.date(byAdding: .day, value: 1, to: d)!) == e.date {
+                out[out.count - 1].last = e.date
+            } else if out.last?.last != e.date || out.last?.text != text {
+                out.append((e.date, e.date, text))
+            }
+        }
+        return out.compactMap { r in
+            guard let a = Heure.date(r.first), let b = Heure.date(r.last) else { return nil }
+            if r.first == r.last { return (Heure.long(a), r.text) }
+            let sameMonth = r.first.prefix(7) == r.last.prefix(7)
+            let start = sameMonth ? String(Cafe.calendar.component(.day, from: a)) : String(Heure.long(a).drop { $0 != " " }.dropFirst())
+            return ("du \(start) au \(Heure.long(b).drop { $0 != " " }.dropFirst())", r.text)
+        }
+    }
+}
+
+/// Ce que la pile de navigation retient d'une fiche : assez pour la retrouver après un passage en arrière-plan.
+struct CafeRoute: Hashable, Codable { var city: String; var slug: String }
+
+enum Envies {
+    /// Ordre et libellés de FILTER_TAGS et attrLabel (src/domain/cafes.ts, src/lib/explore-filters.ts). Un tag inconnu s'affiche tel quel.
+    static let all: [(tag: String, label: String)] = [
+        ("specialty", "Café de spécialité"), ("torrefaction", "Torréfie sur place"), ("matcha", "Matcha"), ("brunch", "Brunch"), ("patisserie", "Pâtisserie"),
+        ("terrasse", "Terrasse"), ("teletravail", "Wi-Fi annoncé"), ("filtre", "Café filtre"), ("chiens", "Chiens admis"),
+    ]
+    static func label(_ tag: String) -> String { all.first { $0.tag == tag }?.label ?? tag }
+    /// Les envies que cette liste permet vraiment de filtrer, dans l'ordre du site.
+    static func available(in cafes: [Cafe]) -> [String] {
+        let present = Set(cafes.flatMap { $0.tags ?? [] })
+        return all.map(\.tag).filter(present.contains) + present.subtracting(all.map(\.tag)).sorted()
+    }
+}
+
+struct ExploreFilter: Equatable, Codable {
+    var query = ""
+    var tags: Set<String> = []
+    var openNow = false
+    var isEmpty: Bool { query.trimmingCharacters(in: .whitespaces).isEmpty && tags.isEmpty && !openNow }
+
+    static func fold(_ s: String) -> String { s.folding(options: [.diacriticInsensitive, .caseInsensitive], locale: Locale(identifier: "fr")).lowercased() }
+
+    /// Toutes les envies cochées à la fois ; la recherche lit le nom, l'adresse, le quartier et les envies.
+    func apply(to cafes: [Cafe], now: Date) -> [Cafe] {
+        let words = Self.fold(query).split(separator: " ")
+        return cafes.filter { cafe in
+            guard tags.isSubset(of: Set(cafe.tags ?? [])) else { return false }
+            if openNow && !cafe.status(at: now).isOpen { return false }
+            if words.isEmpty { return true }
+            let hay = Self.fold(([cafe.name, cafe.address, cafe.quartier ?? "", cafe.postalCode ?? ""] + (cafe.tags ?? []).map(Envies.label)).joined(separator: " "))
+            return words.allSatisfy { hay.contains($0) }
+        }
+    }
+}
+
+/// Un lien du site, lu par l'app : Explorer et les fiches s'ouvrent en natif, le reste va à la webview.
+enum SiteLink: Equatable {
+    case explore(ExploreFilter?)
+    case cafe(CafeRoute)
+    case web
+
+    init(_ url: URL) {
+        self = .web
+        guard url.scheme == "https", url.host == Site.base.host, url.fragment == nil else { return }
+        let parts = url.path.split(separator: "/").map(String.init)
+        guard parts.first == "fr" else { return }
+        let items = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems ?? []
+        if parts.count == 2, parts[1] == "explore" {
+            // Seuls `tag` et `q` ont un équivalent natif : un autre paramètre (tri, non visités) garde la page du site.
+            guard items.allSatisfy({ ["tag", "q"].contains($0.name) }) else { return }
+            var f = ExploreFilter()
+            f.tags = Set(items.filter { $0.name == "tag" }.compactMap(\.value))
+            f.openNow = f.tags.remove("maintenant") != nil
+            f.query = items.first { $0.name == "q" }?.value ?? ""
+            self = .explore(items.isEmpty ? nil : f)
+        } else if parts.count == 4, items.isEmpty {
+            self = .cafe(CafeRoute(city: parts[2], slug: parts[3])) // à confirmer contre la liste : d'autres pages ont cette forme
+        }
+    }
+}
+
+/// GET /api/cafes/{ville}/{café}.json. Tout est optionnel hors identité ; un champ mal formé est ignoré, pas la fiche.
+struct CafeDetail: Decodable {
+    var v: Int?
+    var generatedAt: Date?
+    var cafe: Body
+
+    struct Tag: Decodable { var tag: String?; var label: String? }
+    struct Sticker: Decodable { var url: String? }
+    struct Open: Decodable { var state: String?; var lead: String?; var rest: String? }
+    struct Links: Decodable { var website: String?; var instagram: String?; var facebook: String?; var phone: String? }
+    struct Menu: Decodable {
+        var priced: Bool?
+        /// Prix relevés sur une carte de livraison : à dire.
+        var delivery: Bool?
+        var sections: [Section]?
+        struct Section: Decodable { var name: String?; var detail: String?; var items: [Item]? }
+        struct Item: Decodable {
+            var name: String?
+            /// « 230 ml »
+            var note: String?
+            /// Déjà formaté : « 2,80 € ».
+            var price: String?
+            private enum K: String, CodingKey { case name, note, price }
+            init(from d: Decoder) throws {
+                let c = try d.container(keyedBy: K.self)
+                name = try? c.decodeIfPresent(String.self, forKey: .name)
+                note = (try? c.decodeIfPresent(String.self, forKey: .note)).flatMap { $0.isEmpty ? nil : $0 }
+                if let n = try? c.decodeIfPresent(Double.self, forKey: .price) { price = Prix.label(n) }
+                else { price = (try? c.decodeIfPresent(String.self, forKey: .price)).flatMap { $0.isEmpty ? nil : $0 } }
+            }
+        }
+    }
+
+    struct Body: Decodable {
+        var id: String, slug: String, name: String
+        var shortName, branch, address, postalCode, cityName, citySlug, countrySlug, quartier, status, description, priceNote, hoursVerifiedAt, url: String?
+        var lat, lon: Double?
+        var toConfirm: Bool?
+        var tags: [Tag]?
+        var specialties: [String]?
+        var photos: [Cafe.Photo]?
+        var sticker: Sticker?
+        var hours: [Cafe.Hours]?
+        var exceptions: [Cafe.Exception]?
+        var open: Open?
+        var menu: Menu?
+        var links: Links?
+
+        private enum K: String, CodingKey {
+            case id, slug, name, shortName, branch, address, postalCode, cityName, citySlug, countrySlug, quartier, status, description, priceNote, hoursVerifiedAt, url
+            case lat, lon, toConfirm, tags, specialties, photos, sticker, hours, exceptions, open, menu, links
+        }
+        init(from d: Decoder) throws {
+            let c = try d.container(keyedBy: K.self)
+            func opt<T: Decodable>(_ k: K) -> T? { (try? c.decodeIfPresent(T.self, forKey: k)) ?? nil }
+            id = try c.decode(String.self, forKey: .id); slug = try c.decode(String.self, forKey: .slug); name = try c.decode(String.self, forKey: .name)
+            shortName = opt(.shortName); branch = opt(.branch); address = opt(.address); postalCode = opt(.postalCode); cityName = opt(.cityName)
+            citySlug = opt(.citySlug); countrySlug = opt(.countrySlug); quartier = opt(.quartier); status = opt(.status); description = opt(.description)
+            priceNote = opt(.priceNote); hoursVerifiedAt = opt(.hoursVerifiedAt); url = opt(.url); lat = opt(.lat); lon = opt(.lon); toConfirm = opt(.toConfirm)
+            tags = opt(.tags); specialties = opt(.specialties); photos = opt(.photos); sticker = opt(.sticker); hours = opt(.hours); exceptions = opt(.exceptions)
+            open = opt(.open); menu = opt(.menu); links = opt(.links)
+        }
+    }
+
+    private enum K: String, CodingKey { case v, generatedAt, cafe }
+    init(from d: Decoder) throws {
+        let c = try d.container(keyedBy: K.self)
+        v = try? c.decodeIfPresent(Int.self, forKey: .v)
+        cafe = try c.decode(Body.self, forKey: .cafe)
+        if let s = try? c.decodeIfPresent(String.self, forKey: .generatedAt) {
+            let f = ISO8601DateFormatter()
+            generatedAt = f.date(from: s) ?? { f.formatOptions.insert(.withFractionalSeconds); return f.date(from: s) }()
+        }
+    }
+
+    /// L'état d'ouverture tel que le serveur le donne : lui connaît les jours fériés. Sans `open` lisible : « Horaires à confirmer ».
+    var serverStatus: OpenStatus {
+        guard let o = cafe.open, let lead = o.lead, !lead.isEmpty else { return .unsure }
+        return OpenStatus(state: o.state.flatMap(OpenStatus.State.init) ?? .unsure, lead: lead, rest: o.rest)
+    }
+
+    /// Plus de deux minutes : « Ferme dans 12 min » ne tient plus, la fiche recharge.
+    func isStale(at now: Date) -> Bool { generatedAt.map { now.timeIntervalSince($0) > 120 } ?? true }
+
+    /// Le dessin du café partenaire, un PNG relatif au site.
+    var stickerURL: URL? { Site.media(cafe.sticker?.url) }
+}
+
+enum Phone {
+    /// « +3242230232 » devient « +32 4 223 02 32 » ; un mobile, « +32 470 12 34 56 ». Autre forme : telle quelle.
+    static func label(_ raw: String) -> String {
+        let digits = raw.filter(\.isNumber)
+        guard raw.hasPrefix("+32"), digits.count == 10 || digits.count == 11 else { return raw }
+        let rest = Array(digits.dropFirst(2)), sizes = rest.count == 9 ? [3, 2, 2, 2] : [1, 3, 2, 2]
+        var i = 0, groups: [String] = []
+        for n in sizes { groups.append(String(rest[i..<i + n])); i += n }
+        return "+32 " + groups.joined(separator: " ")
+    }
+}
+
+enum Prix {
+    /// « 3,50 € »
+    static func label(_ euros: Double) -> String {
+        let f = NumberFormatter()
+        f.numberStyle = .currency; f.currencyCode = "EUR"; f.locale = Locale(identifier: "fr_BE")
+        return f.string(from: euros as NSNumber) ?? "\(euros) €"
+    }
+}
+
+extension Cafe {
+    /// La fiche avec les horaires du détail quand il est arrivé : mêmes règles d'ouverture, données plus fraîches.
+    func merged(with d: CafeDetail.Body?) -> Cafe {
+        guard let d else { return self }
+        return Cafe(id: id, status: d.status ?? status, slug: slug, name: d.name, address: d.address ?? address, lat: d.lat ?? lat, lon: d.lon ?? lon,
+                    citySlug: citySlug, countrySlug: countrySlug, hours: d.hours ?? hours, exceptions: d.exceptions ?? exceptions,
+                    postalCode: d.postalCode ?? postalCode, cityName: d.cityName ?? cityName, quartier: d.quartier ?? quartier,
+                    tags: d.tags?.compactMap(\.tag) ?? tags, photo: photo)
+    }
+}

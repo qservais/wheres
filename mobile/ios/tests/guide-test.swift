@@ -1,0 +1,98 @@
+// Explorer et fiche natifs : décodage, état d'ouverture, filtres et liens, sans simulateur. Depuis mobile/ :
+// swiftc -parse-as-library ios/App/Shared/Cafes.swift ios/App/Shared/CafeGuide.swift ios/tests/guide-test.swift -o /tmp/guide && /tmp/guide ios/tests/fixtures/cafe-detail.json
+import Foundation
+
+@main struct Check {
+    static func cafe(_ slug: String = "a", name: String = "Café A (Centre)", tags: String = "[]", status: String = "published",
+                     hours: String = #"[{"weekday":0,"opens":"08:30","closes":"18:00"},{"weekday":1,"opens":"08:30","closes":"18:00"}]"#, exceptions: String = "[]") -> Cafe {
+        let json = #"{"id":"\#(slug)","status":"\#(status)","slug":"\#(slug)","name":"\#(name)","address":"Rue Hors-Château 1","lat":50.64,"lon":5.57,"citySlug":"liege","countrySlug":"belgique","quartier":"Le Carré","tags":\#(tags),"hours":\#(hours),"exceptions":\#(exceptions),"champInconnu":1}"#
+        return try! JSONDecoder().decode(Cafe.self, from: Data(json.utf8))
+    }
+    static func at(_ iso: String) -> Date { ISO8601DateFormatter().date(from: iso)! }
+    static func eq(_ a: OpenStatus, _ lead: String, _ rest: String?, _ why: String) { precondition(a.lead == lead && a.rest == rest, "\(why) : « \(a.lead) » « \(a.rest ?? "nil") »") }
+
+    static func main() throws {
+        // Lundi 21 décembre 2026, heure d'hiver : 09:00Z = 10 h à Bruxelles.
+        let c = cafe()
+        eq(c.status(at: at("2026-12-21T09:00:00Z")), "Ouvert", "jusqu’à 18\u{202F}h", "ouvert")
+        eq(c.status(at: at("2026-12-21T16:45:00Z")), "Ouvert", "Ferme dans 15 min", "bientôt fermé")
+        precondition(c.status(at: at("2026-12-21T16:45:00Z")).state == .soon)
+        eq(c.status(at: at("2026-12-21T06:00:00Z")), "Fermé", "Rouvre à 8\u{202F}h\u{202F}30", "avant l'ouverture")
+        eq(c.status(at: at("2026-12-21T18:00:00Z")), "Fermé", "Rouvre demain à 8\u{202F}h\u{202F}30", "le soir")
+        eq(c.status(at: at("2026-12-22T18:00:00Z")), "Fermé", "Rouvre lundi", "mardi soir, fermé jusqu'à lundi")
+        precondition(c.status(at: at("2026-12-22T18:00:00Z")).next == (6 * 1440 + 510 - 19 * 60))
+        // Heure d'été : 06:45Z = 8 h 45 à Bruxelles en juillet.
+        eq(c.status(at: at("2026-07-06T06:45:00Z")), "Ouvert", "jusqu’à 18\u{202F}h", "fuseau de Bruxelles en été")
+        eq(cafe(hours: "[]").status(at: at("2026-12-21T09:00:00Z")), "Horaires à confirmer", nil, "sans horaires")
+        // Exceptions : fermeture, horaires du jour, férié non confirmé, annonce sans heures.
+        eq(cafe(exceptions: #"[{"date":"2026-12-21","closed":true,"opens":null,"closes":null}]"#).status(at: at("2026-12-21T09:00:00Z")), "Fermé", "Rouvre demain à 8\u{202F}h\u{202F}30", "fermeture exceptionnelle")
+        eq(cafe(exceptions: #"[{"date":"2026-12-21","closed":false,"opens":"10:00","closes":"12:00"}]"#).status(at: at("2026-12-21T12:00:00Z")), "Fermé", "Rouvre demain à 8\u{202F}h\u{202F}30", "horaires particuliers passés")
+        eq(cafe(exceptions: #"[{"date":"2026-12-21","closed":true,"opens":null,"closes":null,"unconfirmed":true}]"#).status(at: at("2026-12-21T09:00:00Z")), "Horaires à confirmer", nil, "férié non confirmé")
+        eq(cafe(exceptions: #"[{"date":"2026-12-21","closed":false,"opens":null,"closes":null}]"#).status(at: at("2026-12-21T09:00:00Z")), "Horaires à confirmer", nil, "annonce sans heures")
+        eq(cafe(exceptions: #"[{"date":"2026-12-22","closed":true,"opens":null,"closes":null,"unconfirmed":true}]"#).status(at: at("2026-12-21T18:00:00Z")), "Fermé", nil, "veille d'un jour incertain : pas de reprise annoncée")
+        // Après minuit : le créneau de la veille court encore.
+        let bar = cafe(hours: #"[{"weekday":0,"opens":"18:00","closes":"02:00"}]"#)
+        eq(bar.status(at: at("2026-12-22T00:10:00Z")), "Ouvert", "jusqu’à 2\u{202F}h", "bar après minuit")
+        eq(bar.status(at: at("2026-12-22T02:00:00Z")), "Fermé", "Rouvre lundi", "bar fermé")
+        precondition(cafe(hours: #"[{"weekday":0,"opens":"18:00","closes":"00:00"}]"#).status(at: at("2026-12-21T20:00:00Z")).rest == "jusqu’à minuit")
+        precondition(cafe(status: "temp_closed").status(at: Date()).lead == "Temporairement fermé")
+        // Le widget garde sa lecture.
+        precondition(c.isOpen(at: at("2026-12-21T09:00:00Z")) && !c.isOpen(at: at("2026-12-21T18:00:00Z")))
+
+        // Semaine et jours particuliers.
+        precondition(c.week.count == 7 && c.week[0].text == "8\u{202F}h\u{202F}30 – 18\u{202F}h" && c.week[6].text == "Fermé" && cafe(hours: "[]").week.isEmpty)
+        let noel = cafe(exceptions: #"[{"date":"2026-12-20","closed":true,"opens":null,"closes":null},{"date":"2026-12-25","closed":true,"opens":null,"closes":null},{"date":"2026-12-26","closed":true,"opens":null,"closes":null},{"date":"2026-12-27","closed":true,"opens":null,"closes":null},{"date":"2026-12-31","closed":false,"opens":"08:00","closes":"14:00","note":"Réveillon"},{"date":"2027-01-01","closed":true,"opens":null,"closes":null,"unconfirmed":true}]"#)
+        let days = noel.specialDays(from: at("2026-12-21T09:00:00Z"))
+        precondition(days.map(\.when) == ["du 25 au 27 décembre", "jeudi 31 décembre", "vendredi 1 janvier"], "\(days)")
+        precondition(days.map(\.text) == ["Fermé", "8\u{202F}h – 14\u{202F}h · Réveillon", "Jour férié : horaires à confirmer"], "\(days)")
+
+        // Filtres : rien de coché garde tout ; envies cumulées ; recherche sans accents ; ouvert maintenant.
+        let list = [c, cafe("b", name: "Matcha Bar", tags: #"["matcha","chiens"]"#, hours: "[]"), cafe("c", name: "Torréfacteur Élan", tags: #"["matcha"]"#)]
+        let monday = at("2026-12-21T09:00:00Z")
+        precondition(ExploreFilter().isEmpty && ExploreFilter().apply(to: list, now: monday).count == 3)
+        precondition(ExploreFilter(tags: ["matcha"]).apply(to: list, now: monday).map(\.slug) == ["b", "c"])
+        precondition(ExploreFilter(tags: ["matcha", "chiens"]).apply(to: list, now: monday).map(\.slug) == ["b"])
+        precondition(ExploreFilter(tags: ["matcha"], openNow: true).apply(to: list, now: monday).map(\.slug) == ["c"], "horaires inconnus : jamais « ouvert »")
+        precondition(ExploreFilter(query: "torrefacteur ELAN").apply(to: list, now: monday).map(\.slug) == ["c"])
+        precondition(ExploreFilter(query: "chiens admis").apply(to: list, now: monday).map(\.slug) == ["b"])
+        precondition(ExploreFilter(query: "hors chateau").apply(to: list, now: monday).count == 3 && ExploreFilter(query: "cafe zinc").apply(to: list, now: monday).isEmpty)
+        precondition(Envies.available(in: list) == ["matcha", "chiens"] && Envies.label("chiens") == "Chiens admis" && Envies.label("neuf") == "neuf")
+        precondition(c.branch == "Centre" && c.shortName == "Café A" && cafe(name: "Sans antenne").branch == nil)
+
+        // Liens du site.
+        let link = { (s: String) in SiteLink(URL(string: s)!) }
+        precondition(link("https://wheres.coffee/fr/belgique/liege/the-coffee-liege-yosh-club/") == .cafe(CafeRoute(city: "liege", slug: "the-coffee-liege-yosh-club")))
+        precondition(link("https://wheres.coffee/fr/belgique/liege/the-coffee-liege-yosh-club/?tampon=1") == .web, "le tampon reste au site")
+        precondition(link("https://wheres.coffee/fr/explore/") == .explore(nil))
+        precondition(link("https://wheres.coffee/fr/explore/?tag=matcha&tag=maintenant&q=carr%C3%A9") == .explore(ExploreFilter(query: "carré", tags: ["matcha"], openNow: true)))
+        precondition(link("https://wheres.coffee/fr/explore/?tri=likes") == .web && link("https://wheres.coffee/fr/passport/") == .web)
+        precondition(link("https://wheres.coffee/en/explore/") == .web && link("https://exemple.org/fr/explore/") == .web && link("https://wheres.coffee/fr/belgique/liege/") == .web)
+
+        // Détail : la fixture du contrat, puis une réponse abîmée.
+        let fixture = try Data(contentsOf: URL(fileURLWithPath: CommandLine.arguments.dropFirst().first ?? "ios/tests/fixtures/cafe-detail.json"))
+        let d = try JSONDecoder().decode(CafeDetail.self, from: fixture)
+        precondition(d.cafe.branch == "Yosh Club" && d.cafe.photos?.count == 2 && d.cafe.tags?.first?.label == "Matcha" && d.cafe.links?.facebook == nil)
+        precondition(d.cafe.menu?.sections?.first?.items?.map { $0.price ?? "" } == ["2,80\u{A0}€", "4,00\u{A0}€", "4,50\u{A0}€"], "\(d.cafe.menu?.sections?.first?.items?.map { $0.price ?? "" } ?? [])")
+        precondition(d.cafe.menu?.sections?.last?.items?.last?.price == nil)
+        precondition(d.stickerURL?.absoluteString == "https://wheres.coffee/brand/stickers/png/partenaires/sticker-yoshclub.png")
+        let gone = try JSONDecoder().decode(CafeDetail.self, from: Data(#"{"v":1,"cafe":{"id":"x","slug":"x","name":"X","status":"closed","open":{"state":"closed_for_good","lead":"Fermé définitivement","rest":null}}}"#.utf8))
+        precondition(gone.serverStatus.state == .closedForGood && gone.serverStatus.rest == nil && gone.isStale(at: Date()))
+        precondition(Site.media(d.cafe.photos?.first?.thumb)?.absoluteString == "https://wheres.coffee/media/cafes/01MA9N5CG0D4TBRYV3KJF0Y3E6/5.w320.webp")
+        precondition(d.serverStatus == OpenStatus(state: .open, lead: "Ouvert", rest: "jusqu’à 18\u{202F}h"), "l'état du serveur, tel quel")
+        precondition(!d.isStale(at: at("2026-12-28T09:01:59Z")) && d.isStale(at: at("2026-12-28T09:02:01Z")), "au-delà de deux minutes, la fiche recharge")
+        precondition(d.cafe.menu?.delivery == true && d.cafe.menu?.sections?.first?.items?[1].note == "230 ml" && d.cafe.menu?.sections?.first?.items?[0].note == nil)
+        precondition(Phone.label(d.cafe.links?.phone ?? "") == "+32 4 223 02 32" && Phone.label("+32470123456") == "+32 470 12 34 56" && Phone.label("04 223 02 32") == "04 223 02 32")
+        let merged = c.merged(with: d.cafe)
+        precondition(merged.exceptions?.first?.note == "Réveillon" && merged.week[5].text == "9\u{202F}h – 18\u{202F}h" && merged.id == c.id)
+        let broken = #"{"cafe":{"id":"x","slug":"x","name":"X","lat":"nord","tags":"aucun","hours":null,"menu":{"sections":[{"items":[{"name":"Espresso","price":{"eur":2}}]}]},"open":7}}"#
+        let b = try JSONDecoder().decode(CafeDetail.self, from: Data(broken.utf8))
+        precondition(b.cafe.lat == nil && b.cafe.tags == nil && b.cafe.open == nil && b.cafe.menu?.sections?.first?.items?.first?.name == "Espresso" && b.serverStatus == .unsure)
+        precondition((try? JSONDecoder().decode(CafeDetail.self, from: Data(#"{"cafe":{"slug":"x"}}"#.utf8))) == nil, "sans identité : pas de fiche")
+        precondition((try? JSONDecoder().decode(CafeDetail.self, from: Data("<!doctype html><title>503</title>".utf8))) == nil, "page HTML d'une panne : pas de détail")
+        // La liste versionnée { v, cafes } se lit comme l'ancienne.
+        struct Page: Decodable { let cafes: [Cafe] }
+        let page = try JSONDecoder().decode(Page.self, from: Data(#"{"v":1,"cafes":[]}"#.utf8))
+        precondition(page.cafes.isEmpty)
+        print("guide natif : ok")
+    }
+}
