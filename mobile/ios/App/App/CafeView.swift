@@ -84,6 +84,7 @@ struct CafeView: View {
                         if cafe.status != "closed" { actions(cafe) } // fermé pour de bon : ni itinéraire ni tampon
                         address(cafe)
                         chips(cafe, d)
+                        found(d).id("trouve")
                         if cafe.status != "closed" { hours(cafe, d).id("horaires") }
                         if let menu = d?.cafe.menu, let sections = menu.sections?.filter({ !($0.items ?? []).isEmpty }), !sections.isEmpty {
                             prices(menu, sections, note: d?.cafe.priceNote).id("prix")
@@ -96,7 +97,9 @@ struct CafeView: View {
                     }
                     .padding(.horizontal, T.s4).padding(.top, 12).padding(.bottom, 32)
                 }
+                .background(GrainProbe())
             }
+            .modifier(GrainScroll(active: router.path.last == route))
             .ignoresSafeArea(edges: photos.isEmpty ? [] : .top)
             .onChange(of: router.anchor) { id in if let id { proxy.scrollTo(id, anchor: Self.belowBar) } }
         }
@@ -196,13 +199,21 @@ struct CafeView: View {
     }
 
     @ViewBuilder private func chips(_ cafe: Cafe, _ d: CafeDetail?) -> some View {
-        // Les attributs, puis ce qu'on y trouve, sans redire « Matcha » deux fois.
-        var seen: Set<String> = []
-        let labels = ((d?.cafe.tags?.compactMap { $0.label ?? $0.tag.map(Envies.label) } ?? (cafe.tags ?? []).map(Envies.label)) + (d?.cafe.specialties ?? []))
-            .filter { seen.insert(ExploreFilter.fold($0)).inserted }
+        let labels = d?.cafe.tags?.compactMap { $0.label ?? $0.tag.map(Envies.label) } ?? (cafe.tags ?? []).map(Envies.label)
         if !labels.isEmpty {
             Flow { ForEach(labels, id: \.self) { AttrChip(label: $0) } }
-                .accessibilityElement(children: .contain).accessibilityLabel("On y trouve")
+                .accessibilityElement(children: .contain).accessibilityLabel("Attributs")
+        }
+    }
+
+    /// « On y trouve » : les spécialités en liste simple, comme sur la fiche web. Les attributs restent en pastilles.
+    @ViewBuilder private func found(_ d: CafeDetail?) -> some View {
+        if let found = d?.cafe.found, !found.isEmpty {
+            block("On y trouve") {
+                VStack(alignment: .leading, spacing: 8) {
+                    ForEach(found, id: \.self) { Text($0).font(.body).foregroundStyle(T.cobalt).frame(maxWidth: .infinity, alignment: .leading) }
+                }
+            }
         }
     }
 

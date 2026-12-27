@@ -59,6 +59,29 @@ import Foundation
         precondition(Envies.available(in: list) == ["matcha", "chiens"] && Envies.label("chiens") == "Chiens admis" && Envies.label("neuf") == "neuf")
         precondition(c.branch == "Centre" && c.shortName == "Café A" && cafe(name: "Sans antenne").branch == nil)
 
+        // Quartiers : du plus fourni au moins fourni, un seul à la fois, combinable avec les envies.
+        let q = [c, cafe("b", tags: #"["matcha"]"#), cafe("z", tags: #"["matcha"]"#)].enumerated().map { i, x in
+            Cafe(id: x.id, status: x.status, slug: x.slug, name: x.name, address: x.address, lat: x.lat, lon: x.lon, citySlug: x.citySlug, countrySlug: x.countrySlug,
+                 hours: x.hours, exceptions: x.exceptions, quartier: i == 0 ? "Centre" : "Outremeuse", tags: x.tags)
+        }
+        precondition(ExploreFilter.quartiers(in: q) == ["Outremeuse", "Centre"] && ExploreFilter.quartiers(in: list) == ["Le Carré"])
+        precondition(ExploreFilter(quartier: "Outremeuse").apply(to: q, now: monday).map(\.slug) == ["b", "z"] && !ExploreFilter(quartier: "Centre").isEmpty)
+        precondition(ExploreFilter(tags: ["matcha"], quartier: "Centre").apply(to: q, now: monday).isEmpty)
+
+        // Le grain : seuils du site.
+        var g = Grain()
+        g.scrolled(to: 60, end: 2000); precondition(!g.collapsed, "toujours ouverte en haut de page")
+        g.scrolled(to: 130, end: 2000); precondition(g.collapsed, "40 points de descente : repliée")
+        g.scrolled(to: 300, end: 2000); g.scrolled(to: 292, end: 2000); precondition(g.collapsed, "8 points de remontée : pas encore")
+        g.scrolled(to: 286, end: 2000); precondition(!g.collapsed, "12 points de remontée : rouverte")
+        g.scrolled(to: 300, end: 2000); precondition(!g.collapsed); g.scrolled(to: 330, end: 2000); precondition(g.collapsed, "il faut redescendre franchement")
+        g.scrolled(to: 2100, end: 2000); g.scrolled(to: 2000, end: 2000); precondition(g.collapsed, "le rebond du bas ne rouvre pas")
+        g.scrolled(to: 40, end: 2000); precondition(!g.collapsed)
+        g.scrolled(to: 200, end: 2000, held: true); precondition(!g.collapsed, "rien ne se replie pendant une saisie")
+        g.scrolled(to: 400, end: 2000); precondition(g.collapsed); g.open(); precondition(!g.collapsed, "grain touché, ou nouvel écran : rouverte")
+        g.scrolled(to: 400, end: 2000); g.scrolled(to: 430, end: 2300); precondition(!g.collapsed, "on repart d'où l'écran se trouve")
+        g.scrolled(to: 445, end: 2600); precondition(g.collapsed, "la hauteur estimée d'une liste qui se construit n'empêche pas le repli")
+
         // Liens du site.
         let link = { (s: String) in SiteLink(URL(string: s)!) }
         precondition(link("https://wheres.coffee/fr/belgique/liege/the-coffee-liege-yosh-club/") == .cafe(CafeRoute(city: "liege", slug: "the-coffee-liege-yosh-club")))
@@ -71,6 +94,9 @@ import Foundation
         // Détail : la fixture du contrat, puis une réponse abîmée.
         let fixture = try Data(contentsOf: URL(fileURLWithPath: CommandLine.arguments.dropFirst().first ?? "ios/tests/fixtures/cafe-detail.json"))
         let d = try JSONDecoder().decode(CafeDetail.self, from: fixture)
+        precondition(d.cafe.found == ["matcha latte", "cookies"])
+        let dup = try JSONDecoder().decode(CafeDetail.self, from: Data(#"{"cafe":{"id":"x","slug":"x","name":"X","tags":[{"tag":"matcha","label":"Matcha"},{"tag":"patisserie","label":"Pâtisserie"}],"specialties":["matcha","patisserie","Iced latte","iced latte"]}}"#.utf8))
+        precondition(dup.cafe.found == ["Iced latte"], "ni la casse ni les accents ne font un doublon : \(dup.cafe.found)")
         precondition(d.cafe.branch == "Yosh Club" && d.cafe.photos?.count == 2 && d.cafe.tags?.first?.label == "Matcha" && d.cafe.links?.facebook == nil)
         precondition(d.cafe.menu?.sections?.first?.items?.map { $0.price ?? "" } == ["2,80\u{A0}€", "4,00\u{A0}€", "4,50\u{A0}€"], "\(d.cafe.menu?.sections?.first?.items?.map { $0.price ?? "" } ?? [])")
         precondition(d.cafe.menu?.sections?.last?.items?.last?.price == nil)

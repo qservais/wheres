@@ -171,7 +171,15 @@ struct ExploreFilter: Equatable, Codable {
     var query = ""
     var tags: Set<String> = []
     var openNow = false
-    var isEmpty: Bool { query.trimmingCharacters(in: .whitespaces).isEmpty && tags.isEmpty && !openNow }
+    /// Un seul quartier à la fois, combinable avec les envies.
+    var quartier: String?
+    var isEmpty: Bool { query.trimmingCharacters(in: .whitespaces).isEmpty && tags.isEmpty && !openNow && quartier == nil }
+
+    /// Les quartiers de la liste, du plus fourni au moins fourni, puis par nom.
+    static func quartiers(in cafes: [Cafe]) -> [String] {
+        let count = Dictionary(grouping: cafes.compactMap(\.quartier).filter { !$0.isEmpty }) { $0 }.mapValues(\.count)
+        return count.keys.sorted { (count[$0]!, $1) > (count[$1]!, $0) }
+    }
 
     static func fold(_ s: String) -> String { s.folding(options: [.diacriticInsensitive, .caseInsensitive], locale: Locale(identifier: "fr")).lowercased() }
 
@@ -179,7 +187,7 @@ struct ExploreFilter: Equatable, Codable {
     func apply(to cafes: [Cafe], now: Date) -> [Cafe] {
         let words = Self.fold(query).split(separator: " ")
         return cafes.filter { cafe in
-            guard tags.isSubset(of: Set(cafe.tags ?? [])) else { return false }
+            guard tags.isSubset(of: Set(cafe.tags ?? [])), quartier == nil || cafe.quartier == quartier else { return false }
             if openNow && !cafe.status(at: now).isOpen { return false }
             if words.isEmpty { return true }
             let hay = Self.fold(([cafe.name, cafe.address, cafe.quartier ?? "", cafe.postalCode ?? ""] + (cafe.tags ?? []).map(Envies.label)).joined(separator: " "))
@@ -324,6 +332,12 @@ enum Prix {
 }
 
 extension CafeDetail.Body {
+    /// « On y trouve » : les spécialités, sans redire un attribut déjà en pastille (« matcha » sous « Matcha »), ni deux fois la même.
+    var found: [String] {
+        var seen = Set((tags ?? []).compactMap { $0.label ?? $0.tag.map(Envies.label) }.map(ExploreFilter.fold))
+        return (specialties ?? []).filter { seen.insert(ExploreFilter.fold($0)).inserted }
+    }
+
     /// Un café absent de la liste (fermé pour de bon, lien ancien) : la fiche tient avec le détail seul, s'il dit où il est.
     var standalone: Cafe? {
         guard let address, let lat, let lon, let citySlug, let countrySlug else { return nil }
@@ -341,4 +355,27 @@ extension Cafe {
                     postalCode: d.postalCode ?? postalCode, cityName: d.cityName ?? cityName, quartier: d.quartier ?? quartier,
                     tags: d.tags?.compactMap(\.tag) ?? tags, photo: photo)
     }
+}
+
+/// Le grain : la barre basse se replie en grain quand on descend et se rouvre quand on remonte. Mêmes seuils que le site
+/// (src/components/TabBar.astro) : toujours ouverte dans les 80 premiers points, repliée après 40 points de descente franche,
+/// rouverte dès 12 points de remontée.
+struct Grain: Equatable {
+    private(set) var collapsed = false
+    private var turn = 0.0, last = 0.0
+    private var started = false
+
+    /// `y` : défilement ; `end` : défilement maximal (le rebond ne compte pas). `held` : rien ne se replie pendant une saisie.
+    mutating func scrolled(to offset: Double, end: Double, held: Bool = false) {
+        let y = min(max(0, offset), max(0, end))
+        // Première mesure d'un écran : on part d'où il est. Le site compense aussi un contenu ajouté ; ici une liste qui grandit ne déplace rien,
+        // et sa hauteur estimée bouge à chaque ligne créée : s'y fier empêcherait tout repli.
+        if !started { started = true; turn = y; last = y }
+        if (y - last) * (last - turn) < 0 { turn = last }
+        last = y
+        if y < 80 || y - turn < -12 { collapsed = false } else if y - turn > 40, !held { collapsed = true }
+    }
+
+    /// Nouvel écran, ou grain touché : la barre est ouverte.
+    mutating func open() { started = false; collapsed = false }
 }

@@ -20,8 +20,22 @@ final class AppRouter: NSObject, ObservableObject, WKScriptMessageHandler {
     private(set) lazy var web = AppViewController()
 
     @Published var path: [CafeRoute] = [] {
-        didSet { if path.isEmpty, !oldValue.isEmpty, cameFromWeb { cameFromWeb = false; showsWeb = true } } // fiche ouverte depuis le site : le retour y ramène
+        didSet {
+            if path != oldValue { openBar() } // nouvel écran : la barre est ouverte, d'où qu'on vienne
+            if path.isEmpty, !oldValue.isEmpty, cameFromWeb { cameFromWeb = false; showsWeb = true } // fiche ouverte depuis le site : le retour y ramène
+        }
     }
+    /// La barre basse est repliée en grain (défilement vers le bas), comme sur le site.
+    @Published private(set) var collapsed = false
+    /// Une saisie est en cours (clavier levé) : rien ne se replie, et la barre s'efface comme sur le site.
+    @Published var typing = false
+    private var grain = Grain()
+
+    func scrolled(to y: Double, end: Double) {
+        grain.scrolled(to: y, end: end, held: typing)
+        if grain.collapsed != collapsed { collapsed = grain.collapsed }
+    }
+    func openBar() { grain.open(); collapsed = false }
     @Published var filter = ExploreFilter()
     @Published private(set) var showsWeb = false
     /// La webview n'a pas encore l'écran demandé : un voile Crema évite de montrer la page d'avant.
@@ -188,7 +202,9 @@ struct NativeRoot: View {
                 ExploreView(store: router.store, filter: $router.filter, topRow: $topRow)
                     .navigationDestination(for: CafeRoute.self) { CafeView(route: $0, store: router.store) }
             }
-            .safeAreaInset(edge: .bottom, spacing: 0) { NativeTabBar(select: router.select) }
+            .safeAreaInset(edge: .bottom, spacing: 0) { if !router.typing { NativeTabBar(router: router) } }
+            .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { _ in router.typing = true }
+            .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in router.typing = false }
             .accessibilityHidden(router.showsWeb)
             if router.showsWeb {
                 // La webview n'entre dans la hiérarchie qu'ici : Explorer et la fiche se dessinent sans elle.
@@ -219,44 +235,79 @@ struct NativeRoot: View {
     }
 }
 
-/// Barre basse native, aux couleurs du grain du site : une pilule flottante, le tampon au centre, en Miel.
+/// Barre basse native : le grain du site (src/components/TabBar.astro). Mêmes pictos, même hauteur, pastille active Cobalt, tampon central
+/// en Miel avec son liseré ; elle se replie en grain rond quand on descend et se rouvre quand on remonte ou qu'on touche le grain.
 struct NativeTabBar: View {
-    let select: (AppRouter.Tab) -> Void
+    @ObservedObject var router: AppRouter
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    private static let icons: [AppRouter.Tab: String] = [.explore: "magnifyingglass", .map: "map", .stamp: "checkmark.seal.fill", .passport: "book.closed", .me: "person"]
+    private static let icons: [AppRouter.Tab: String] = [.explore: "NavExplore", .map: "NavMap", .stamp: "NavStamp", .passport: "NavPassport", .me: "NavProfile"]
+    private var collapsed: Bool { router.collapsed }
 
     var body: some View {
+        ZStack {
+            tabs
+                .opacity(collapsed ? 0 : 1).scaleEffect(collapsed && !reduceMotion ? 0.85 : 1)
+                .allowsHitTesting(!collapsed).accessibilityHidden(collapsed)
+            Button { router.openBar() } label: {
+                Image("NavBean").resizable().frame(width: 26, height: 26).foregroundStyle(T.crema)
+                    .frame(width: DesignTokens.tabbarH, height: DesignTokens.tabbarH).contentShape(Circle())
+            }
+            .buttonStyle(.plain)
+            .opacity(collapsed ? 1 : 0).allowsHitTesting(collapsed).accessibilityHidden(!collapsed)
+            .accessibilityLabel("Explorer. Ouvrir la navigation")
+        }
+        .frame(maxWidth: collapsed ? DesignTokens.tabbarH : .infinity)
+        .frame(height: DesignTokens.tabbarH)
+        .background(Capsule().fill(collapsed ? T.cobalt : Kit.paperHi))
+        .overlay(Capsule().strokeBorder(T.cobalt, lineWidth: 1.5))
+        .overlay(alignment: .top) { stamp }
+        .padding(.horizontal, 12).padding(.bottom, 4).padding(.top, 14)
+        .frame(maxWidth: .infinity)
+        .background { if !collapsed { LinearGradient(colors: [T.crema.opacity(0), T.crema], startPoint: .top, endPoint: .center).ignoresSafeArea().allowsHitTesting(false) } }
+        // Ressort sans rebond ; « Réduire les animations » : un fondu, sans déplacement.
+        .animation(reduceMotion ? .easeOut(duration: 0.2) : .spring(response: 0.36, dampingFraction: 1), value: collapsed)
+        .dynamicTypeSize(...DynamicTypeSize.xLarge) // comme une barre d'onglets du système : au-delà, la loupe de contenu (appui long)
+        .accessibilityElement(children: .contain).accessibilityLabel("Navigation principale")
+    }
+
+    private var tabs: some View {
         HStack(spacing: 0) {
             ForEach(AppRouter.Tab.allCases, id: \.self) { tab in
-                Button { select(tab) } label: {
-                    if tab == .stamp {
-                        Image(systemName: Self.icons[tab]!).font(.title2.bold()).foregroundStyle(T.cobalt)
-                            .frame(width: 56, height: 56).background(Circle().fill(T.miel)).overlay(Circle().strokeBorder(T.cobalt, lineWidth: 1.5))
-                            .offset(y: -10)
-                    } else {
-                        VStack(spacing: 3) {
-                            Image(systemName: Self.icons[tab]!).font(.body.weight(.semibold)).frame(height: 22)
+                if tab == .stamp {
+                    Color.clear.frame(width: 64) // la case du tampon, posé au-dessus
+                } else {
+                    Button { router.select(tab) } label: {
+                        VStack(spacing: 2) {
+                            Image(Self.icons[tab]!).resizable().frame(width: 24, height: 24)
                             Text(tab.rawValue).font(.caption.bold()).lineLimit(1).minimumScaleFactor(0.75)
                         }
                         .foregroundStyle(tab == .explore ? T.crema : T.cobalt)
                         .frame(maxWidth: .infinity, minHeight: 48)
                         .background { if tab == .explore { Capsule().fill(T.cobalt) } }
+                        .contentShape(Rectangle())
                     }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(tab.rawValue)
+                    .accessibilityAddTraits(tab == .explore ? .isSelected : [])
+                    .accessibilityShowsLargeContentViewer { Label { Text(tab.rawValue) } icon: { Image(Self.icons[tab]!) } }
                 }
-                .buttonStyle(.plain)
-                .frame(maxWidth: .infinity, minHeight: T.tap)
-                .contentShape(Rectangle())
-                .accessibilityLabel(tab == .stamp ? "Tamponner : enregistrer un passage" : tab.rawValue)
-                .accessibilityAddTraits(tab == .explore ? .isSelected : [])
-                .accessibilityShowsLargeContentViewer { Label(tab.rawValue, systemImage: Self.icons[tab]!) }
             }
         }
-        .padding(6)
-        .background(Capsule().fill(Kit.paperHi)).overlay(Capsule().strokeBorder(T.cobalt, lineWidth: 1.5))
-        .padding(.horizontal, 12).padding(.bottom, 4).padding(.top, 14)
-        .background(LinearGradient(colors: [T.crema.opacity(0), T.crema], startPoint: .top, endPoint: .center).ignoresSafeArea())
-        .dynamicTypeSize(...DynamicTypeSize.xLarge) // comme une barre d'onglets du système : au-delà, la loupe de contenu (appui long)
-        .accessibilityElement(children: .contain).accessibilityLabel("Navigation principale")
+        .padding(.horizontal, 6)
+    }
+
+    /// Le tampon central : une action, pas un onglet. Il part avec la barre quand elle se replie.
+    private var stamp: some View {
+        Button { router.select(.stamp) } label: {
+            Image("NavStamp").resizable().frame(width: 28, height: 28).foregroundStyle(T.cobalt)
+                .frame(width: 56, height: 56).background(Circle().fill(T.miel)).overlay(Circle().strokeBorder(T.cobalt, lineWidth: 1.5))
+        }
+        .buttonStyle(.plain)
+        .offset(y: -10)
+        .opacity(collapsed ? 0 : 1).scaleEffect(collapsed && !reduceMotion ? 0.5 : 1).allowsHitTesting(!collapsed).accessibilityHidden(collapsed)
+        .accessibilityLabel("Tamponner : enregistrer un passage")
+        .accessibilityShowsLargeContentViewer { Label { Text("Tampon") } icon: { Image("NavStamp") } }
     }
 }
 

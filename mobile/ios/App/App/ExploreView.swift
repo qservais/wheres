@@ -120,7 +120,7 @@ struct ExploreView: View {
             ScrollViewReader { proxy in
                 ScrollView {
                     LazyVStack(alignment: .leading, spacing: 0) {
-                        if !store.cafes.isEmpty { chips }
+                        if !store.cafes.isEmpty { quartiers; chips }
                         if let since = store.staleSince { offline(since) }
                         if store.cafes.isEmpty { starting } else if shown.isEmpty { nothing } else {
                             Text(count(shown.count)).font(.footnote.weight(.semibold)).foregroundStyle(Kit.muted)
@@ -141,7 +141,9 @@ struct ExploreView: View {
                         }
                     }
                     .padding(.bottom, 12)
+                    .background(GrainProbe())
                 }
+                .modifier(GrainScroll(active: router.path.isEmpty))
                 .scrollDismissesKeyboard(.immediately)
                 .refreshable { await store.refresh() }
                 .onChange(of: visible) { _ in if restored || topRow == nil { topRow = shown.first { visible.contains($0.id) }?.id } }
@@ -157,6 +159,7 @@ struct ExploreView: View {
         .searchable(text: $filter.query, placement: .navigationBarDrawer(displayMode: .always), prompt: "Un café, une rue, une envie")
         .autocorrectionDisabled()
         .toolbarBackground(T.crema, for: .navigationBar)
+        .toolbarBackground(.visible, for: .navigationBar) // opaque : rien de ce qui défile ne se lit sous l'en-tête
         .task { await store.refresh() }
         .task { try? await Task.sleep(nanoseconds: 500_000_000); slow = true } // en deçà, un indicateur ne ferait que clignoter
     }
@@ -175,6 +178,19 @@ struct ExploreView: View {
         return n == 1 ? "1 café sur \(total)" : "\(n) cafés sur \(total)"
     }
 
+    /// Les quartiers de la liste, du plus fourni au moins fourni : un seul à la fois, combinable avec les envies.
+    private var quartiers: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 8) {
+                ForEach(ExploreFilter.quartiers(in: store.cafes), id: \.self) { name in
+                    FilterChip(label: name, on: filter.quartier == name) { set { filter.quartier = filter.quartier == name ? nil : name } }
+                }
+            }
+            .padding(.horizontal, T.s4).padding(.top, 8)
+        }
+        .accessibilityElement(children: .contain).accessibilityLabel("Quartiers")
+    }
+
     private var chips: some View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 8) {
@@ -187,7 +203,7 @@ struct ExploreView: View {
             }
             .padding(.horizontal, T.s4).padding(.vertical, 8)
         }
-        .accessibilityElement(children: .contain).accessibilityLabel("Filtres")
+        .accessibilityElement(children: .contain).accessibilityLabel("Envies")
     }
 
     private func offline(_ since: Date) -> some View {
