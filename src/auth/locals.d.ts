@@ -8,6 +8,8 @@ declare namespace App {
     once?: Map<string, Promise<unknown>>;
     /** La page a quelque chose à annoncer une seule fois : jamais préparée d'avance (src/scripts/tab-ahead.ts). */
     live?: boolean;
+    /** Une écriture qui ne change rien de ce que les pages montrent (un signal) : les écrans gardés par le routeur restent valables. */
+    silent?: boolean;
   }
 }
 

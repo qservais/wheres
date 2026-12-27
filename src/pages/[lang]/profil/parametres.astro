@@ -15,8 +15,10 @@ import { getDb } from '../../../db/client';
 import { user as users } from '../../../db/schema';
 import { ProfileError, updateProfile } from '../../../domain/leaderboard';
 import { listBlocked, unblockMember } from '../../../domain/reviews';
+import { clock, readState, touched, writeState } from '../../../lib/comme-dhab';
 import { ECLAIREURS } from '../../../lib/features';
 import { isPublishedLang, LANGS, t, type Lang } from '../../../lib/i18n';
+import { local, longDate } from '../../../lib/open-status';
 import '../../../styles/account.css';
 
 const { lang } = Astro.params;
@@ -26,11 +28,14 @@ const db = getDb(env);
 const LANG_LABELS: Record<Lang, string> = { fr: 'Français', nl: 'Nederlands', en: 'English', es: 'Español' };
 const u = (p: string) => `/${lang}/${p}`;
 
-type Section = 'identite' | 'prefs' | 'public';
+type Section = 'identite' | 'prefs' | 'public' | 'dhab';
 const msg: Partial<Record<Section, { ok?: string; err?: string }>> = {};
 let publicName = me.publicName ?? '';
 let prefLang = (me.lang as Lang) ?? 'fr';
 let handleDraft: string | undefined;
+// « Comme d’hab ? » (issue 192) : réglé sur cet appareil, dans un cookie. Rien en base.
+let dhab = readState(Astro.cookies, me.id);
+const saveDhab = (next: typeof dhab) => writeState(Astro.cookies, Astro.url, me.id, (dhab = next));
 
 if (Astro.request.method === 'POST') {
   const form = await Astro.request.formData();
@@ -64,8 +69,14 @@ if (Astro.request.method === 'POST') {
     else {
       prefLang = l as Lang;
       await db.update(users).set({ lang: prefLang, emailRecap: checked('emailRecap'), ...(ECLAIREURS && form.has('visitQuestions') ? { hideQuestions: !checked('visitQuestions') } : {}), updatedAt: new Date() }).where(eq(users.id, me.id));
+      // Rallumées : elles reviennent tout de suite, sans attendre la fin d'un silence.
+      if (form.has('dhab')) saveDhab(checked('dhab') ? (dhab.off ? touched({ ...dhab, off: false }) : dhab) : { ...dhab, off: true });
       msg.prefs = { ok: 'Préférences enregistrées.' };
     }
+  } else if (section === 'dhab') {
+    const zero = form.get('since') === 'zero';
+    saveDhab({ ...dhab, since: zero ? local(clock(Astro.cookies)).day : '' });
+    msg.dhab = { ok: zero ? 'Tes habitudes repartent de zéro. Ton passeport n’a pas bougé.' : 'Remise à zéro annulée : tes habitudes d’avant comptent à nouveau.' };
   } else if (section === 'public') {
     await db.update(users).set({ friendsHideVisits: checked('friendsHideVisits') }).where(eq(users.id, me.id));
     try {
@@ -186,7 +197,24 @@ const day = (d: Date) => d.toLocaleDateString('fr-BE', { day: 'numeric', month: 
           </label>
         </>
       )}
+      <input type="hidden" name="dhab" value="off" />
+      <label class="switch" id="comme-dhab">
+        <input type="checkbox" name="dhab" value="on" role="switch" checked={!dhab.off} />
+        <span class="track" aria-hidden="true"></span>
+        <span><strong>Suggestions «&nbsp;Comme d’hab&nbsp;?&nbsp;»</strong> <span class="state" aria-hidden="true"><span class="on">· activé</span><span class="off">· désactivé</span></span><br />Dans Explorer, une adresse d’après tes passages des trois derniers mois. Vue trois jours sans que tu y touches, elle se tait une semaine. Réglé sur cet appareil, sans notification.</span>
+      </label>
       <button type="submit" class="btn btn-ink">Enregistrer les préférences</button>
+    </form>
+
+    {/* À part des préférences : ce bouton agit tout de suite, sans « Enregistrer ». */}
+    <form method="post" data-astro-reload action="#dhab-zero" class="card" id="dhab-zero">
+      <input type="hidden" name="section" value="dhab" />
+      <SectionLabel text="Comme d’hab ?" />
+      {msg.dhab?.ok && <p class="msg ok" role="status"><Icon name="check-circle" size={20} />{msg.dhab.ok}</p>}
+      {dhab.since
+        ? <p>Seuls tes passages après le {longDate(dhab.since)} comptent pour tes suggestions.</p>
+        : <p>Tes habitudes ont changé&nbsp;? Les suggestions peuvent oublier tes passages d’avant. Ton passeport ne bouge pas.</p>}
+      <button type="submit" name="since" value={dhab.since ? 'tout' : 'zero'} class="btn btn-ghost">{dhab.since ? 'Annuler la remise à zéro' : 'Repartir de zéro'}</button>
     </form>
 
     <form method="post" data-astro-reload action="#public" class="card" id="public">

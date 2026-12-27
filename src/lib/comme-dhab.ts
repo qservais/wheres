@@ -1,5 +1,6 @@
 // « Comme d’hab ? », phase 2 (issue 190) : ce que la page Explorer et sa route partagent. Le moteur reste dans lib/habitudes.
 import type { AstroCookies } from 'astro';
+import { plus } from './open-status';
 
 /** Le jour (AAAA-MM-JJ, Bruxelles) où le membre a masqué la suggestion : elle revient le lendemain. Sur l'appareil, rien en base. */
 export const DHAB_COOKIE = 'wc_dhab';
@@ -9,3 +10,32 @@ export function clock(cookies: AstroCookies) {
   const fixed = import.meta.env.DEV ? Date.parse(cookies.get('wc_maintenant')?.value ?? '') : NaN;
   return Number.isNaN(fixed) ? new Date() : new Date(fixed);
 }
+
+// Phase 4 (issue 192) : le réglage durable et l'espacement. Sur l'appareil, dans un cookie illisible par les scripts : rien en base, donc pas de migration.
+export const DHAB_PREFS = 'wc_dhab_prefs';
+export const IGNORED_MAX = 3; // jours où la suggestion a été vue sans être touchée, avant de se taire
+export const QUIET_DAYS = 7; // jours de silence qui suivent
+
+/** `off` : suggestions coupées. `since` : remise à zéro (AAAA-MM-JJ). `streak` : jours vus sans geste. `last` : dernier jour vu. `until` : silence jusqu'à ce jour compris. */
+export interface DhabState { off: boolean; since: string; streak: number; last: string; until: string }
+const DAY = /^\d{4}-\d{2}-\d{2}$/, day = (s = '') => (DAY.test(s) && !Number.isNaN(Date.parse(s)) ? s : '');
+
+/** Le réglage de ce membre sur cet appareil. Le cookie d'un autre compte ne compte pas : rien ne passe d'un membre au suivant. */
+export function readState(cookies: AstroCookies, uid: string): DhabState {
+  const [who, off, since, streak, last, until] = (cookies.get(DHAB_PREFS)?.value ?? '').split('|');
+  if (who !== uid) return { off: false, since: '', streak: 0, last: '', until: '' };
+  return { off: off === '1', since: day(since), streak: Math.min(Math.max(Math.trunc(Number(streak)) || 0, 0), IGNORED_MAX), last: day(last), until: day(until) };
+}
+export const writeState = (cookies: AstroCookies, url: URL, uid: string, s: DhabState) =>
+  cookies.set(DHAB_PREFS, [uid, s.off ? 1 : 0, s.since, s.streak, s.last, s.until].join('|'), { path: '/', maxAge: 365 * 86_400, httpOnly: true, secure: url.protocol === 'https:', sameSite: 'lax' });
+
+/** La suggestion a été à l'écran ce jour-là. Un jour ne compte qu'une fois ; au troisième jour sans geste, elle se tait les sept suivants. */
+export function seen(s: DhabState, today: string): DhabState {
+  if (s.last === today) return s;
+  const streak = s.streak + 1;
+  return streak >= IGNORED_MAX ? { ...s, streak: 0, last: today, until: plus(today, QUIET_DAYS) } : { ...s, streak, last: today };
+}
+/** Un geste sur la suggestion (une envie, la fiche, « Y aller ») : le compte repart, le silence prévu est levé. Avec `today`, ce jour ne sera plus compté comme ignoré. */
+export const touched = (s: DhabState, today = s.last): DhabState => ({ ...s, streak: 0, until: '', last: today });
+/** En silence : les jours qui suivent le dernier jour vu, jusqu'à `until`. Le jour même, elle reste à l'écran. */
+export const quiet = (s: DhabState, today: string) => today > s.last && today <= s.until;

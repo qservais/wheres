@@ -220,3 +220,97 @@ test('retour d’une fiche : l’envie choisie est encore là', async ({ page, b
   await expect(shown(page).locator('a.hit')).toHaveText(name!);
   await expect(block(page).getByRole('button', { name: 'Surprends-moi' })).toHaveAttribute('aria-pressed', 'true');
 });
+
+// Phase 4 (issue 192) : le réglage durable et l'espacement, sur l'appareil. Aucune notification système.
+const PARAMS = '/fr/profil/parametres/';
+/** Change de jour des deux côtés : le rendu du serveur de dev et l'horloge de la page. */
+async function le(page: Page, baseURL: string, iso: string) {
+  await page.context().addCookies([{ name: 'wc_maintenant', value: iso, domain: new URL(baseURL).hostname, path: '/' }]);
+  await page.clock.setFixedTime(new Date(iso));
+}
+/** Ouvre Explorer et attend que la suggestion ait été comptée comme vue. */
+async function vue(page: Page) {
+  const told = page.waitForResponse((r) => r.url().endsWith('/api/comme-dhab/') && r.status() === 204);
+  await page.goto(EXPLORE);
+  await expect(block(page)).toBeVisible();
+  await told;
+}
+
+test('Paramètres : coupées, elles le restent à la réouverture ; rallumées, elles reviennent', async ({ page, baseURL }) => {
+  await membre(page, baseURL!);
+  await page.goto(PARAMS);
+  const sw = page.locator('input[type=checkbox][name=dhab]');
+  await expect(sw).toBeChecked();
+  await page.locator('#comme-dhab .track').click();
+  await page.getByRole('button', { name: 'Enregistrer les préférences' }).click();
+  await expect(page.locator('#prefs .msg.ok')).toHaveText('Préférences enregistrées.');
+  await expect(sw).not.toBeChecked();
+  await page.goto(EXPLORE);
+  await expect(page.locator('[data-results]')).toBeVisible();
+  await expect(block(page)).toHaveCount(0);
+  // Réouverture : le réglage est sur l'appareil, pas dans la page.
+  await page.reload();
+  await expect(page.locator('[data-results]')).toBeVisible();
+  await expect(block(page)).toHaveCount(0);
+
+  await page.goto(PARAMS);
+  await expect(sw).not.toBeChecked();
+  await page.locator('#comme-dhab .track').click();
+  await page.getByRole('button', { name: 'Enregistrer les préférences' }).click();
+  await expect(sw).toBeChecked();
+  await page.goto(EXPLORE);
+  await expect(block(page)).toBeVisible();
+});
+
+test('Repartir de zéro : plus d’habitude tant que rien de neuf, et ça s’annule', async ({ page, baseURL }) => {
+  await membre(page, baseURL!);
+  await page.goto(PARAMS);
+  await page.getByRole('button', { name: 'Repartir de zéro' }).click();
+  await expect(page.locator('#dhab-zero .msg.ok')).toHaveText('Tes habitudes repartent de zéro. Ton passeport n’a pas bougé.');
+  await expect(page.locator('#dhab-zero p').last()).toContainText('Seuls tes passages après le mardi 22 décembre comptent');
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
+  await page.goto(EXPLORE);
+  await expect(page.locator('[data-results]')).toBeVisible();
+  await expect(block(page)).toHaveCount(0);
+
+  await page.goto(PARAMS);
+  await page.getByRole('button', { name: 'Annuler la remise à zéro' }).click();
+  await expect(page.locator('#dhab-zero .msg.ok')).toContainText('Remise à zéro annulée');
+  await expect(page.getByRole('button', { name: 'Repartir de zéro' })).toBeVisible();
+  await page.goto(EXPLORE);
+  await expect(block(page)).toBeVisible();
+});
+
+test('vue trois mardis sans y toucher : elle se tait une semaine, puis revient', async ({ page, baseURL }) => {
+  await membre(page, baseURL!);
+  for (const jour of ['2026-12-22', '2026-12-29', '2027-01-05']) {
+    await le(page, baseURL!, `${jour}T10:00:00Z`);
+    await vue(page);
+  }
+  // Ces signaux ne sont pas des actions : les écrans gardés par le routeur restent valables.
+  expect((await page.context().cookies()).some((c) => c.name === 'wc_rev')).toBe(false);
+  // Le troisième jour, elle reste là si on rouvre la liste.
+  await page.goto(EXPLORE);
+  await expect(block(page)).toBeVisible();
+  await le(page, baseURL!, '2027-01-12T10:00:00Z');
+  await page.goto(EXPLORE);
+  await expect(page.locator('[data-results]')).toBeVisible();
+  await expect(block(page)).toHaveCount(0);
+  await le(page, baseURL!, '2027-01-19T10:00:00Z');
+  await page.goto(EXPLORE);
+  await expect(block(page)).toBeVisible();
+});
+
+test('un geste sur la suggestion : le compte repart de zéro', async ({ page, baseURL }) => {
+  await membre(page, baseURL!);
+  for (const jour of ['2026-12-22', '2026-12-29', '2027-01-05']) {
+    await le(page, baseURL!, `${jour}T10:00:00Z`);
+    await vue(page);
+    const told = page.waitForResponse((r) => r.url().endsWith('/api/comme-dhab/') && r.status() === 204);
+    await block(page).getByRole('button', { name: 'Un peu différent' }).click();
+    await told;
+  }
+  await le(page, baseURL!, '2027-01-12T10:00:00Z');
+  await page.goto(EXPLORE);
+  await expect(block(page)).toBeVisible();
+});

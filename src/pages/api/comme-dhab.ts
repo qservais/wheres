@@ -1,15 +1,22 @@
 import type { APIRoute } from 'astro';
 import { safeNext } from '../../auth/auth';
 import { requireUser } from '../../auth/guards';
-import { clock, DHAB_COOKIE } from '../../lib/comme-dhab';
+import { clock, DHAB_COOKIE, readState, seen, touched, writeState } from '../../lib/comme-dhab';
 import { local } from '../../lib/open-status';
 
 /** POST (+ next) → masque la suggestion « Comme d’hab ? » d'Explorer jusqu'à demain. Un cookie sur l'appareil, rien en base ni dans un journal.
- *  JSON si Accept: application/json, sinon 303 vers `next`. Le réglage durable est la phase 4 (issue 192). */
+ *  JSON si Accept: application/json, sinon 303 vers `next`.
+ *  `action=vue` : la suggestion a été à l'écran aujourd'hui. `action=touche` : le membre s'en est servi. Les deux règlent l'espacement (issue 192), dans un cookie aussi. */
 export const POST: APIRoute = async (ctx) => {
-  requireUser(ctx);
-  const form = await ctx.request.formData().catch(() => null);
-  ctx.cookies.set(DHAB_COOKIE, local(clock(ctx.cookies)).day, { path: '/', maxAge: 86_400, httpOnly: true, secure: ctx.url.protocol === 'https:', sameSite: 'lax' });
+  const me = requireUser(ctx);
+  const form = await ctx.request.formData().catch(() => null), action = form?.get('action'), today = local(clock(ctx.cookies)).day;
+  if (action === 'vue' || action === 'touche') {
+    const s = readState(ctx.cookies, me.id);
+    writeState(ctx.cookies, ctx.url, me.id, action === 'vue' ? seen(s, today) : touched(s, today));
+    ctx.locals.silent = true; // rien de ce que les pages montrent aujourd'hui n'a changé
+    return new Response(null, { status: 204 });
+  }
+  ctx.cookies.set(DHAB_COOKIE, today, { path: '/', maxAge: 86_400, httpOnly: true, secure: ctx.url.protocol === 'https:', sameSite: 'lax' });
   if (ctx.request.headers.get('accept')?.includes('application/json')) return Response.json({ hidden: true });
   return ctx.redirect(safeNext(String(form?.get('next') ?? ''), '/fr/explore/'), 303);
 };
