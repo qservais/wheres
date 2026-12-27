@@ -9,6 +9,8 @@ test.skip(!DHAB || !SANS, 'DHAB_COOKIE ou PASSPORT_COOKIE absent : pas de sessio
 const MARDI = new Date('2026-12-22T10:00:00Z'); // 11 h à Bruxelles
 const EXPLORE = '/fr/explore/';
 const block = (page: Page) => page.locator('[data-dhab]');
+/** L'envie montrée : une seule à la fois (issue 191). */
+const shown = (page: Page) => block(page).locator('[data-dhab-panel]:not([hidden])');
 
 /** Connecte la page et fige l'heure. WebKit n'envoie pas un cookie « Secure » en http : la session y est ajoutée à chaque requête. */
 async function membre(page: Page, baseURL: string, session = DHAB!) {
@@ -28,10 +30,10 @@ test('membre avec une habitude : une adresse, sa raison, son ouverture et « Y a
   await page.goto(EXPLORE);
   await expect(block(page)).toHaveCount(1);
   await expect(block(page).getByRole('heading', { name: 'Comme d’hab ?' })).toBeVisible();
-  await expect(block(page).locator('.dhab-why')).toHaveText('3 passages un mardi en trois mois.');
-  await expect(block(page).locator('[data-open-status]')).toHaveAttribute('data-open-status', 'open');
+  await expect(shown(page).locator('.dhab-why')).toHaveText('3 passages un mardi en trois mois.');
+  await expect(shown(page).locator('[data-open-status]')).toHaveAttribute('data-open-status', 'open');
   await expect(block(page).locator('.dhab-shut')).toHaveCount(0);
-  await expect(block(page).locator('[data-distance]')).toBeHidden(); // aucune distance sans position demandée
+  await expect(shown(page).locator('[data-distance]')).toBeHidden(); // aucune distance sans position demandée
   // La suggestion est au-dessus de la liste, qui reste entière.
   const y = (l: ReturnType<Page['locator']>) => l.evaluate((el) => el.getBoundingClientRect().top);
   expect(await y(block(page))).toBeLessThan(await y(page.locator('.toolbar')));
@@ -94,7 +96,7 @@ test('retour sur la liste : la suggestion affichée suit ce que le serveur dit m
   await membre(page, baseURL!);
   await page.goto(EXPLORE);
   await expect(block(page)).toBeVisible();
-  await block(page).locator('a.hit').click();
+  await shown(page).locator('a.hit').click();
   await expect(page).not.toHaveURL(/\/explore\//);
   // Pendant qu'il est sur la fiche, la suggestion cesse d'exister côté serveur (ici masquée ; après un tampon, c'est le même chemin).
   expect(await page.evaluate(() => fetch('/api/comme-dhab/', { method: 'POST', body: new FormData(), headers: { accept: 'application/json' } }).then((r) => r.ok))).toBe(true);
@@ -113,5 +115,62 @@ test('sans JavaScript : le formulaire masque et ramène sur la liste', async ({ 
   await block(page).getByRole('button', { name: 'Masquer pour aujourd’hui' }).click();
   await expect(page).toHaveURL(/\/fr\/explore\/$/);
   await expect(block(page)).toHaveCount(0);
+  await page.context().close();
+});
+
+// Phase 3 (issue 191) : trois envies depuis la suggestion, une seule carte à la fois.
+test('trois envies sur les mêmes données : trois adresses différentes, une carte à la fois, la liste et l’adresse intactes', async ({ page, baseURL }) => {
+  await membre(page, baseURL!);
+  await page.goto(EXPLORE);
+  const picks = block(page).getByRole('group', { name: 'Ton envie du moment' }).getByRole('button'), name = () => shown(page).locator('a.hit').innerText();
+  await expect(picks).toHaveText(['Comme d’hab', 'Un peu différent', 'Surprends-moi']);
+  await expect(picks.nth(0)).toHaveAttribute('aria-pressed', 'true');
+  const listed = await page.locator('[data-results] > li:not([hidden])').count(), seen = [await name()];
+  // Le changement est un masque net, à la sortie comme à l'entrée, jamais un fondu.
+  await page.evaluate(() => { const w = window as never as { anims: string[] }; w.anims = []; document.querySelector('[data-dhab]')!.addEventListener('animationstart', (e) => w.anims.push((e as AnimationEvent).animationName)); });
+  for (const [i, why] of [[1, /^(Pas encore dans ton passeport|Dans ton passeport)/], [2, /^(Pas encore dans ton passeport|Dans ton passeport)/]] as const) {
+    await picks.nth(i).click();
+    await expect(picks.nth(i)).toHaveAttribute('aria-pressed', 'true');
+    await expect(shown(page)).toHaveCount(1);
+    await expect(shown(page)).toHaveAttribute('data-dhab-panel', ['dhab', 'different', 'surprise'][i]);
+    await expect(shown(page).locator('.dhab-why')).toHaveText(why);
+    await expect(shown(page).locator('[data-open-status]')).toHaveAttribute('data-open-status', 'open'); // jamais une adresse fermée
+    seen.push(await name());
+    await expect(block(page).locator('.dhab-card:visible')).toHaveCount(1); // pas trois cartes empilées
+  }
+  expect(new Set(seen).size).toBe(3);
+  expect(await page.evaluate(() => (window as never as { anims: string[] }).anims)).toEqual(expect.arrayContaining(['dhab-out', 'unveil']));
+  await expect(page).toHaveURL(/\/fr\/explore\/$/);
+  expect(await page.locator('[data-results] > li:not([hidden])').count()).toBe(listed);
+  await expect(block(page).getByRole('button', { name: 'Masquer pour aujourd’hui' })).toBeInViewport();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
+  await shown(page).getByRole('button', { name: 'Y aller' }).click();
+  await expect(page.locator('#go-surprise:popover-open a').first()).toBeVisible();
+});
+
+test('une envie dont l’adresse n’est plus ouverte pour sûr : sa carte laisse la place à la phrase d’épuisement', async ({ page, baseURL }) => {
+  await membre(page, baseURL!);
+  await page.goto(EXPLORE);
+  await block(page).getByRole('button', { name: 'Surprends-moi' }).click();
+  await expect(shown(page).locator('a.hit')).toBeVisible();
+  // L'heure passe pour cette adresse seulement : ses horaires relus disent « fermé ».
+  await page.evaluate(() => { const p = document.querySelector<HTMLElement>('[data-dhab-panel="surprise"]')!; p.dataset.hours = JSON.stringify({ h: [], x: [] }); p.closest('[data-explore]')!.dispatchEvent(new Event('wc:tick')); });
+  await expect(shown(page).locator('.dhab-none')).toHaveText('Rien d’autre d’ouvert pour sûr en ce moment.');
+  await expect(shown(page).locator('a.hit, .go-there')).toHaveCount(0);
+  await expect(shown(page).getByRole('button', { name: 'Masquer pour aujourd’hui' })).toBeVisible();
+  await expect(block(page).getByRole('button', { name: 'Comme d’hab', exact: true })).toBeVisible();
+});
+
+test('sans JavaScript : chaque envie recharge la liste avec la sienne', async ({ browser, baseURL, browserName }) => {
+  test.skip(browserName === 'webkit', 'session par cookie Secure : Chromium seulement');
+  const page = await (await browser.newContext({ javaScriptEnabled: false, baseURL, viewport: { width: 390, height: 844 } })).newPage();
+  const { hostname: domain } = new URL(baseURL!);
+  await page.context().addCookies([{ name: 'wc_maintenant', value: MARDI.toISOString(), domain, path: '/' }, { name: '__Secure-better-auth.session_token', value: DHAB!, domain, path: '/', secure: true, httpOnly: true, sameSite: 'Lax' }]);
+  await page.goto(EXPLORE);
+  await block(page).getByRole('button', { name: 'Surprends-moi' }).click();
+  await expect(page).toHaveURL(/\/fr\/explore\/\?dhab=surprise$/);
+  await expect(shown(page)).toHaveAttribute('data-dhab-panel', 'surprise');
+  await expect(block(page).getByRole('button', { name: 'Surprends-moi' })).toHaveAttribute('aria-pressed', 'true');
+  await expect(block(page).locator('.dhab-card:visible')).toHaveCount(1);
   await page.context().close();
 });
