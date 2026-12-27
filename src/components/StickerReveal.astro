@@ -42,8 +42,8 @@ for (const s of [...premiumStickers(), ...shopStickers()]) meta[`shop:${s.id}`] 
       <p class="rv-delta" data-rv-delta></p>
     </div>
     <div class="rv-row">
-      <a class="btn btn-ghost" href={`/${lang}/passport/planche/`}>Voir ma planche</a>
-      <button type="button" class="btn btn-cta" data-rv-next>Continuer</button>
+      <a class="act" href={`/${lang}/passport/planche/`}>Voir ma planche</a>
+      <button type="button" class="act act-main" data-rv-next>Continuer</button>
     </div>
     <button type="button" class="rv-skip" data-rv-skip hidden>Tout passer</button>
     <p class="visually-hidden" aria-live="polite" data-rv-live></p>
@@ -85,7 +85,7 @@ for (const s of [...premiumStickers(), ...shopStickers()]) meta[`shop:${s.id}`] 
   .rv-delta { margin: 0; font: var(--display-weight) var(--fs-lg)/1 var(--font-display); font-variant-numeric: tabular-nums; }
   .rv-delta.spend { color: var(--tomate-text); }
   .rv-row { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s-2); width: 100%; margin-top: var(--s-2); }
-  .rv-row .btn { padding-inline: var(--s-2); }
+  .rv-row .act { padding-inline: var(--s-2); }
   .rv-skip {
     min-height: var(--tap); padding: 0 var(--s-3); border: 0; background: none; cursor: pointer; color: var(--ink);
     font: 600 var(--fs-sm)/1 var(--font-ui); text-decoration: underline; text-underline-offset: .2em;

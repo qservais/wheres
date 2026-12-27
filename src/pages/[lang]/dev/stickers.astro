@@ -84,7 +84,7 @@ const held = new Set(rows.filter(([, , , c, t]) => c >= t).map(([id]) => id));
       </tbody>
     </table>
     <h2>Rendu de repli (autres villes, autres quartiers)</h2>
-    <p>Chaque forme, obtenue puis à venir, sur papier et sur noir. <button type="button" class="btn btn-cta" data-show-done>Voir « ville complétée »</button></p>
+    <p>Chaque forme, obtenue puis à venir, sur papier et sur noir. <button type="button" class="act act-main" data-show-done>Voir « ville complétée »</button></p>
     {['paper', 'dark'].map((tone) => (
       <ul class:list={['grid', tone]} role="list">
         {shapes.map((s, i) => (

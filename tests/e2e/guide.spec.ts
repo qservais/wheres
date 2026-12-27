@@ -32,7 +32,7 @@ const title = (page: Page, name: string) => expect(guide(page).getByRole('headin
 const asked = (page: Page) => page.evaluate(() => JSON.parse(sessionStorage.getItem('t:asked') ?? '[]'));
 /** Écran qui prépare une demande du téléphone : un seul bouton « Continuer », aucune sortie. */
 const onlyContinue = async (page: Page) => {
-  await expect(guide(page).locator('footer .btn:visible')).toHaveText(['Continuer']);
+  await expect(guide(page).locator('footer .act:visible')).toHaveText(['Continuer']);
   await expect(guide(page).getByRole('button', { name: /Passer|Plus tard|sans localisation/ })).toHaveCount(0);
 };
 const relaunch = async (page: Page) => { await page.evaluate(() => sessionStorage.removeItem('wc:app:guide:vu')); await page.goto('/fr/'); };

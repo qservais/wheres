@@ -49,7 +49,7 @@ Les commandes ont un air de famille : mêmes hauteurs, mêmes rayons, mêmes fil
 | Passages et passeport | `PassTicket.astro` | Ticket Miel à bords nets. Jamais vide : rien avant le premier passage |
 
 - **Où modifier** : les valeurs communes sont des rôles dans `src/styles/tokens.css` (`--action-h`, `--radius-control`, `--radius-seg`, `--icon-row`, `--hairline`, `--row-h`, `--paper-lo`). Une valeur se change là, une fois. `tests/e2e/kit.spec.ts` échoue si une action ne suit plus `--action-h`.
-- **Exceptions** : seuls les commandes et les sélecteurs s'arrondissent. Photos, panneaux, feuilles et tickets gardent leurs bords nets. Le grain flottant ne fait pas partie du kit et ne change pas. Les anciens boutons rectangulaires (`.btn`) restent sur les écrans pas encore migrés (suivi : issue 208).
+- **Exceptions** : seuls les commandes et les sélecteurs s'arrondissent. Photos, panneaux, feuilles et tickets gardent leurs bords nets. Le grain flottant ne fait pas partie du kit et ne change pas. L'ancien bouton rectangulaire (`.btn` et ses variantes) n'existe plus : `tests/unit/kit-seul.test.ts` échoue s'il revient dans `src/`. La liste « Que veux-tu signaler ? » reprend la ligne d'`ActionRow` en CSS global (`contrib.css`), parce que son formulaire est injecté dans d'autres pages.
 - **Nouvel écran** : on prend ces composants. S'il manque un état, on l'ajoute au composant et à la galerie, pas à la page.
 
 ## Mascotte

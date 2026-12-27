@@ -45,10 +45,16 @@ test('fiche : une feuille du site (posée en bas, sans arrondi, filets de 1 px),
   await expect(m).toHaveClass(/\bsheet\b/);
   expect(await m.evaluate((el) => getComputedStyle(el).transitionProperty)).toContain('translate'); // montée et sortie de [popover].sheet
   await expect.poll(() => m.evaluate((el) => Math.round(innerHeight - el.getBoundingClientRect().bottom))).toBe(0);
-  for (const el of [m, m.getByRole('link').first(), m.getByRole('button', { name: 'Fermer' })]) {
+  for (const el of [m, m.getByRole('link').first()]) {
     await expect(el).toHaveCSS('border-radius', '0px');
     await expect(el).toHaveCSS('border-top-width', '1px');
   }
+  // « Fermer » est une commande du kit (issue 208) : pilule, à sa largeur, même au fond de la rangée .act-duo de la fiche.
+  const shut = m.getByRole('button', { name: 'Fermer' });
+  await expect(shut).toHaveClass(/\bact\b/);
+  await expect(shut).toHaveCSS('border-radius', '999px');
+  expect((await shut.boundingBox())!.height).toBeGreaterThanOrEqual(52);
+  expect((await shut.boundingBox())!.width).toBeLessThan((await m.boundingBox())!.width / 2);
   await m.getByRole('button', { name: 'Fermer' }).click();
   await expect(m).toBeHidden();
   await expect(page.getByRole('button', { name: /Y aller/ }).first()).toBeFocused();

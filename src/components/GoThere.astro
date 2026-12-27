@@ -3,9 +3,9 @@
 // Elle se ferme avec « Fermer », Échap ou un toucher à l'extérieur ; le script ajoute le retour arrière.
 import { directionsLinks } from '../lib/directions';
 import Icon from './Icon.astro';
-/** btnClass : le bouton prend l'allure d'un composant du kit (« act ») au lieu de la sienne. */
-interface Props { lat: number; lon: number; name: string; id?: string; btnClass?: string }
-const { lat, lon, name, id = `go-${crypto.randomUUID().slice(0, 8)}`, btnClass = 'go-there-btn' } = Astro.props;
+/** btnClass : l'allure du bouton, toujours une classe du kit (« act », « act act-sm »). */
+interface Props { lat: number; lon: number; name: string; id?: string; btnClass: string }
+const { lat, lon, name, id = `go-${crypto.randomUUID().slice(0, 8)}`, btnClass } = Astro.props;
 ---
 <div class="go-there">
   <button type="button" class={btnClass} popovertarget={id}><Icon name="route" size={20} />Y aller</button>
@@ -17,12 +17,11 @@ const { lat, lon, name, id = `go-${crypto.randomUUID().slice(0, 8)}`, btnClass =
         <li><a href={l.href} target="_blank" rel="noopener" data-app={l.app}>{l.label}</a></li>
       ))}
     </ul>
-    <button type="button" class="btn btn-ghost" popovertarget={id} popovertargetaction="hide">Fermer</button>
+    <button type="button" class="act" popovertarget={id} popovertargetaction="hide">Fermer</button>
   </div>
 </div>
 
 <style is:global>
-  .go-there-btn { display: inline-flex; align-items: center; gap: .4em; min-height: var(--tap); padding: 0 var(--s-4); border: var(--rule); background: transparent; color: var(--ink); font: 700 var(--fs-sm)/1 var(--font-ui); white-space: nowrap; cursor: pointer; }
   /* Feuille du bas, mêmes mesures que la feuille de visite (CafeActions) ; la montée, la sortie (WebKit compris : src/scripts/sheet-exit.ts) et le fond estompé viennent de [popover].sheet (tokens.css). */
   .go-there-menu {
     position: fixed; inset: auto 0 0 0; margin: 0 auto; width: min(100%, 34rem); border: var(--rule); border-bottom: 0;
@@ -33,7 +32,8 @@ const { lat, lon, name, id = `go-${crypto.randomUUID().slice(0, 8)}`, btnClass =
   .go-there-title { margin: 0; font: 700 var(--fs-sm)/1.2 var(--font-ui); }
   .go-there-menu ul { display: grid; gap: var(--s-2); margin: 0; padding: 0; list-style: none; }
   .go-there-menu a { display: flex; align-items: center; min-height: 48px; padding: 0 var(--s-4); border: var(--rule); color: var(--ink); font-weight: 700; text-decoration: none; }
-  .go-there-menu .btn { justify-self: start; }
+  /* La feuille vit dans la rangée .act-duo de la fiche : « Fermer » garde sa largeur et sa taille propres. */
+  .go-there-menu button.act { justify-self: start; width: auto; padding-inline: var(--s-4); font-size: var(--fs-md); }
 </style>
 
 <script>
