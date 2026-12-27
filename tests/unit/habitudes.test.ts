@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { commeDhab, decouverte, habitudes, type Cafe, type Visit } from '../../src/lib/habitudes';
+import { commeDhab, decouverte, habitudes, suggestion, type Cafe, type Visit } from '../../src/lib/habitudes';
 import type { Times } from '../../src/lib/open-status';
 
 // Issue 189. Données fictives. Mardi 15/12/2026, 9 h à Bruxelles (8 h UTC, heure d'hiver). Vendredi 25/12/2026 est férié.
@@ -125,5 +125,50 @@ describe('découverte dans le quartier visité', () => {
   });
   it('deux jours dans un quartier ne font pas un quartier habituel', () => {
     expect(decouverte([tampon('a', MARDIS[0]), tampon('b', MARDIS[0]), tampon('a', MARDIS[1])], CAFES, NOW)).toBeNull();
+  });
+});
+
+// Issue 190 : ce qu'Explorer montre. Une adresse au plus, et rien plutôt qu'une adresse douteuse.
+describe('suggestion d’Explorer', () => {
+  const tard = every('10:00', '18:00'); // fermé à 9 h
+  const note = (cafeId: string, minutesAvant: number): Visit => ({ cafeId, visitedOn: '2026-12-15', confirmation: 'declared', retro: null, drink: null, confirmedAt: null, createdAt: new Date(+NOW - minutesAvant * 60_000) });
+  it('sans habitude du moment : rien, même si une découverte existe', () => {
+    const v = ['2026-12-12', '2026-12-05', '2026-11-28'].map((d) => tampon('a', d, '14:00'));
+    expect(decouverte(v, CAFES, NOW)?.cafeId).toBe('b');
+    expect(suggestion(v, CAFES, NOW)).toBeNull();
+    expect(suggestion([], CAFES, NOW)).toBeNull();
+  });
+  it('l’habituel est ouvert : lui, avec sa raison et sa boisson', () => {
+    const v = MARDIS.slice(0, 3).map((d) => tampon('a', d, '08:00', 'filtre'));
+    expect(suggestion(v, CAFES, NOW)).toEqual({ cafeId: 'a', raison: '3 tampons un mardi à cette heure-ci en trois mois', boisson: 'filtre', ferme: null });
+  });
+  it('l’habituel n’est pas ouvert pour sûr : l’habitude suivante, et on dit lequel est fermé', () => {
+    const cafes = [cafe('a', 'Outremeuse', { times: tard }), ...CAFES.slice(1)];
+    expect(suggestion([...trois('a', MARDIS.slice(0, 4)), ...trois('b')], cafes, NOW)).toMatchObject({ cafeId: 'b', ferme: 'a' });
+  });
+  it('l’habituel fermé, pas d’autre habitude : une découverte de son quartier', () => {
+    const cafes = [cafe('a', 'Outremeuse', { times: tard }), ...CAFES.slice(1)];
+    expect(suggestion(trois('a'), cafes, NOW)).toEqual({ cafeId: 'b', raison: 'Pas encore dans ton passeport, dans ton quartier habituel', boisson: null, ferme: 'a' });
+  });
+  it('l’habituel fermé et rien d’ouvert autour : rien', () => {
+    expect(suggestion(trois('a'), CAFES.map((c) => ({ ...c, times: tard })), NOW)).toBeNull();
+  });
+  it('l’habituel fermé et deux autres habitudes au coude à coude : rien, pas de découverte à leur place', () => {
+    const cafes = [cafe('a', 'Outremeuse', { times: tard }), cafe('b'), cafe('c'), cafe('e'), cafe('d', 'Le Carré')];
+    const v = [...trois('a', MARDIS.slice(0, 5)), ...trois('b', [MARDIS[0], MARDIS[2], MARDIS[4]]), ...trois('c', [MARDIS[1], MARDIS[3], MARDIS[5]])];
+    expect(decouverte(v, cafes, NOW)?.cafeId).toBe('e');
+    expect(suggestion(v, cafes, NOW)).toBeNull();
+  });
+  it('deux habitudes au coude à coude : rien', () => {
+    expect(suggestion([...trois('a', [MARDIS[0], MARDIS[2], MARDIS[4]]), ...trois('b', [MARDIS[1], MARDIS[3], MARDIS[5]])], CAFES, NOW)).toBeNull();
+  });
+  it('rien dans les deux heures qui suivent un tampon ou une visite notée, dans n’importe quel café', () => {
+    expect(suggestion([...trois('a'), note('d', 30)], CAFES, NOW)).toBeNull();
+    expect(suggestion([...trois('a'), tampon('d', '2026-12-15', '07:30')], CAFES, NOW)).toBeNull();
+    expect(suggestion([...trois('a'), note('d', 119)], CAFES, NOW)).toBeNull();
+    expect(suggestion([...trois('a'), note('d', 121)], CAFES, NOW)?.cafeId).toBe('a');
+  });
+  it('refus des suggestions : rien', () => {
+    expect(suggestion(trois('a'), CAFES, NOW, { off: true })).toBeNull();
   });
 });

@@ -145,6 +145,10 @@ function sync(s: Screen, next: Screen) {
       else if (has) { const ref = li.querySelector('.meta'); ref?.parentNode!.insertBefore(document.adoptNode(has), ref); }
     }
   }
+  // Explorer, « Comme d’hab ? » : la suggestion dépend du membre et de l'heure. Celle du moment remplace celle qu'on avait, ou l'efface (un tampon vient d'être posé).
+  // Comparée par sa clé (le téléphone a retouché le bloc : cœur, distance, heure), et laissée telle quelle si l'adresse relue porte un filtre : le serveur n'y calcule rien.
+  const slot = s.main.querySelector('[data-dhab-slot]'), now = next.main.querySelector('[data-dhab-slot]'), dkey = (el: Element) => el.querySelector<HTMLElement>('[data-dhab]')?.dataset.key ?? '';
+  if (slot && now && !/[?&](q|tag|nonvisites)=/.test(new URL(next.url, location.href).search) && dkey(slot) !== dkey(now)) (slot as unknown as { replaceChildren(...n: Node[]): void }).replaceChildren(...[...now.childNodes].map((n) => document.adoptNode(n)));
   Object.assign(s, { epoch: next.epoch, at: next.at });
   isList(s)!.dispatchEvent(new Event('wc:sync'));
   return true;
@@ -313,7 +317,11 @@ document.addEventListener('astro:before-preparation', (e) => {
       const had = e.to.searchParams.has('scan') || (!traverse && e.to.searchParams.has('tampon')) ? undefined : screens.get(key), here = had === shown;
       if (had && !here) {
         if (fresh(had, traverse)) next = had;
-        else if (isList(had) || had.epoch === epoch) next = behind = had; // montré tout de suite, relu derrière
+        else if (isList(had) || had.epoch === epoch) {
+          // Une action a eu lieu depuis (un tampon, peut-être) : la suggestion « Comme d’hab ? » gardée ne se remontre pas, la relecture la repose s'il y a lieu.
+          if (had.epoch !== epoch) { const dhab = had.main.querySelector('[data-dhab-slot]'); if (dhab) dhab.innerHTML = ''; }
+          next = behind = had; // montré tout de suite, relu derrière
+        }
       }
       if (!next) try {
         const early = reading.get(key);
