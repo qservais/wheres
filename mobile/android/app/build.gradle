@@ -1,4 +1,6 @@
 apply plugin: 'com.android.application'
+// Explorer et fiche natifs (issue 219). Le Kotlin est compilé par AGP 9 ; ce plugin ajoute le compilateur Compose.
+apply plugin: 'org.jetbrains.kotlin.plugin.compose'
 
 def androidxAppCompatVersion = rootProject.ext.androidxAppCompatVersion
 def androidxCoordinatorLayoutVersion = rootProject.ext.androidxCoordinatorLayoutVersion
@@ -6,6 +8,8 @@ def coreSplashScreenVersion = rootProject.ext.coreSplashScreenVersion
 def junitVersion = rootProject.ext.junitVersion
 def androidxJunitVersion = rootProject.ext.androidxJunitVersion
 def androidxEspressoCoreVersion = rootProject.ext.androidxEspressoCoreVersion
+def androidxActivityVersion = rootProject.ext.androidxActivityVersion
+def androidxWebkitVersion = rootProject.ext.androidxWebkitVersion
 
 // Signature release : android/keystore.properties (hors dépôt) ou, en CI, les variables d'env ANDROID_*.
 // Sans l'un ni l'autre, le release se construit quand même, non signé.
@@ -47,6 +51,9 @@ android {
             }
         }
     }
+    buildFeatures {
+        compose true
+    }
     buildTypes {
         release {
             // Sans keystore, la variante release est signée avec la clé debug : c'est ce build minifié (R8) que le test de fumée
@@ -64,6 +71,20 @@ dependencies {
     implementation "androidx.coordinatorlayout:coordinatorlayout:$androidxCoordinatorLayoutVersion"
     implementation "androidx.core:core-splashscreen:$coreSplashScreenVersion"
     implementation project(':capacitor-android')
+    // Écrans natifs : bibliothèques officielles Google seulement. Aucune bibliothèque tierce (JSON : org.json du système ; réseau :
+    // HttpURLConnection ; images : chargeur maison, guide/Store.kt).
+    // Compose 1.13 (BOM 2026.11 et suivants) exige compileSdk 37.1 ; Capacitor 9 compile en 37 : 2026.09.00 (Compose 1.12.1, Material 3 1.4.0)
+    // est la dernière qui s'en contente. À relever avec compileSdkVersion (variables.gradle).
+    implementation platform('androidx.compose:compose-bom:2026.09.00')
+    implementation 'androidx.compose.ui:ui'
+    implementation 'androidx.compose.foundation:foundation'
+    implementation 'androidx.compose.material3:material3'
+    implementation "androidx.activity:activity-compose:$androidxActivityVersion"
+    implementation 'androidx.lifecycle:lifecycle-runtime-compose:2.11.1'
+    // Déjà utilisée par Capacitor, à la même version : message du site vers l'app (WebViewCompat), limité à l'origine du site.
+    implementation "androidx.webkit:webkit:$androidxWebkitVersion"
+    // Tests JVM de la logique pure : le org.json du SDK n'est qu'une coquille hors d'un appareil (même choix que Capacitor).
+    testImplementation 'org.json:json:20250517'
     testImplementation "junit:junit:$junitVersion"
     androidTestImplementation "androidx.test.ext:junit:$androidxJunitVersion"
     androidTestImplementation "androidx.test.espresso:espresso-core:$androidxEspressoCoreVersion"

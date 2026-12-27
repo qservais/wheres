@@ -20,6 +20,22 @@ Elle est faite avec Capacitor 9. Rien ne se compile sur ce Mac (ni Xcode ni Andr
 | `ios/`, `android/` | Les deux projets natifs |
 | `store/` | Les fiches App Store et Google Play |
 
+## Android : Explorer et la fiche en natif (issue 219)
+
+Au lancement, l'app Android montre Explorer en Compose, puis la fiche d'un café, puis le retour. Tout le reste est encore le site, dans la webview.
+
+- **Une seule activité.** `MainActivity.kt` reste l'activité Capacitor (`BridgeActivity`) : webview, plugins, splash et User-Agent ne changent pas. Une couche Compose est posée par-dessus la webview. `AppRouter.kt` montre l'une ou l'autre.
+- **La webview cachée part de `/fr/explore/`**, pas de l'accueil, comme sur l'iPhone (`AppRouter.attach`, sans toucher à `capacitor.config.ts`) : le guide de première ouverture du site ne s'y prépare pas. Une préprod (`WC_APP_URL`) garde son adresse.
+- **Jamais deux barres.** La barre basse native n'existe qu'avec les écrans natifs. Quand le site est à l'écran, la couche native disparaît et c'est le grain du site qui navigue.
+- **Les données** viennent du contrat public (`docs/api-mobile.md`). La logique (ouverture, filtres, liens, formats) est dans `guide/Guide.kt`, sans Android, et se teste en JVM : `./gradlew testDebugUnitTest` (`app/src/test/`, mêmes exemples que `ios/tests/guide-test.swift`).
+- **Les liens** reçus (App Links, raccourcis, clics dans le site) passent tous par `SiteLink.parse` : `https`, l'hôte exact, ni port ni identifiants. Une fiche ou Explorer s'ouvrent en natif, le reste va au site.
+- **Pictos** : ceux du site, recopiés tracé pour tracé depuis `public/brand/icons/sprite.svg` dans `ui/Icons.kt`. Un picto redessiné se recopie à la main.
+- **Aucune bibliothèque tierce.** Compose et AndroidX seulement. Le chargeur d'images est maison (`guide/Store.kt`).
+
+**Retour arrière** : passer `wc_native_explorer` à `false` dans `android/app/src/main/res/values/wc_native.xml`, puis republier. L'app démarre alors comme avant, dans la webview seule. Pour l'essayer sans recompiler, sur un build debug : `adb shell am start -n coffee.wheres.app/.MainActivity --ez wc_native_explorer false` (un build publié ignore cet extra).
+
+**Limites connues** : la distance ne s'affiche que si le téléphone a une position récente déjà accordée ; les liens du site vers Explorer ou une fiche ne redeviennent natifs que si le WebView du téléphone sait injecter un script au début du document (Chrome 88 ou plus récent, sinon ils restent des pages du site).
+
 ## Quand faut-il republier sur les stores ?
 
 **Non**, pour tout ce qui est sur le site : nouvelle page, nouveau café, texte, couleur, nouvelle fonctionnalité du passeport. Dès que le site est déployé, l'app l'affiche.
@@ -44,7 +60,7 @@ Il fait deux choses :
 
 Le job iOS coûte dix fois plus de minutes que le job Android : inutile de le relancer sans raison.
 
-En le lançant à la main, la case **fumee** fait tourner l'app dans un émulateur Android et un simulateur iPhone : le run vérifie que le site s'affiche en mode app et que le pont natif répond, et garde deux captures d'écran (artefacts `fumee-android` et `fumee-ios`).
+En le lançant à la main, la case **fumee** fait tourner l'app dans un émulateur Android et un simulateur iPhone. Sur Android, `scripts/fumee-android.mjs` parcourt Explorer et la fiche natifs, le retour, un App Link, la mort du processus, puis une page du site où il vérifie le mode app et le pont natif, et enfin l'ancien démarrage. Les captures et les temps mesurés sont dans les artefacts `fumee-android` et `fumee-ios`.
 
 ### Récupérer l'APK et l'essayer
 

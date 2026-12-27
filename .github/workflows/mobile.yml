@@ -65,6 +65,10 @@ jobs:
       - run: npm ci
       - run: npx cap sync android
 
+      # Logique des écrans natifs (ouverture, filtres, liens, décodage) : tests JVM, sans émulateur.
+      - name: Tests JVM
+        working-directory: mobile/android
+        run: ./gradlew testDebugUnitTest
       - name: APK debug
         working-directory: mobile/android
         run: ./gradlew assembleDebug
@@ -74,8 +78,10 @@ jobs:
           path: mobile/android/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
 
-      # Test de fumée, à la demande : l'APK tourne dans un émulateur, on vérifie dans sa webview que le site est chargé,
-      # le mode app posé et le pont Capacitor injecté (mobile/scripts/fumee-android.mjs), puis on garde une capture.
+      # Test de fumée, à la demande : l'APK tourne dans un émulateur. Le script (mobile/scripts/fumee-android.mjs) parcourt Explorer et la
+      # fiche natifs, le retour, un App Link, la mort du processus, puis une destination web où il vérifie dans la webview que le site est
+      # chargé, le mode app posé et le pont Capacitor injecté. Il finit par l'ancien démarrage (wc_native_explorer à faux, build debug).
+      # Captures et temps en artefacts.
       # La fumée porte sur le build release minifié (R8), celui qui part sur Google Play, pas sur le build debug.
       - name: APK release pour la fumée
         if: env.FUMEE == 'true'
@@ -98,19 +104,21 @@ jobs:
           api-level: 35
           arch: x86_64
           target: google_apis
+          # Un écran de téléphone d'aujourd'hui : les captures servent à juger l'interface.
+          profile: pixel_6
+          cores: 4
+          ram-size: 4096M
           script: |
             adb install mobile/android/app/build/outputs/apk/release/app-release.apk
             adb shell ping -c 2 wheres.coffee || true
-            adb shell am start -n coffee.wheres.app/.MainActivity
-            sleep 25
-            adb exec-out screencap -p > fumee-android-lancement.png
-            adb forward tcp:9222 localabstract:webview_devtools_remote_$(adb shell pidof coffee.wheres.app | tr -d '\r')
-            node mobile/scripts/fumee-android.mjs; R=$?; adb exec-out screencap -p > fumee-android.png; [ $R -eq 0 ] || { adb logcat -d | grep -iE "capacitor|chromium|net::" | tail -40; exit 1; }
+            node mobile/scripts/fumee-android.mjs mobile/android/app/build/outputs/apk/debug/app-debug.apk > fumee-android.txt 2>&1; R=$?; cat fumee-android.txt; adb exec-out screencap -p > fumee-android-fin.png; adb logcat -d -s WCPerf:I WCNet:W ActivityTaskManager:I | grep -E "WCPerf|WCNet|coffee.wheres.app" | tail -80 >> fumee-android.txt; [ $R -eq 0 ] || { adb logcat -d -b crash | tail -40; adb logcat -d | grep -A4 "ANR in" | tail -30; adb logcat -d | grep -iE "capacitor|chromium|net::|coffee.wheres" | tail -60; exit 1; }
       - uses: actions/upload-artifact@v7
         if: always() && env.FUMEE == 'true'
         with:
           name: fumee-android
-          path: fumee-android*.png
+          path: |
+            fumee-android*.png
+            fumee-android.txt
 
       - name: AAB signé pour Google Play
         if: env.HAS_KEYSTORE == 'true'
