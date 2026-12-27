@@ -122,6 +122,7 @@ struct CafeView: View {
             liked = now
             likes = likes.map { max(0, $0 + (now ? 1 : -1)) }
             let r = await router.toggle(.like, cafeId: cafe.id)
+            likeEpoch.toggled() // une lecture partie pendant la bascule a pu lire l'état d'avant l'écriture
             liked = MemberState.afterToggle(status: r?.status, answer: r?.body["liked"] as? Bool, was: was.0)
             if r?.status == 200, liked != nil { likes = r?.body["count"] as? Int ?? likes } else { likes = was.1; say(Self.failed) }
         }
@@ -144,6 +145,7 @@ struct CafeView: View {
             Kit.impact()
             favorite = !(favorite ?? false)
             let r = await router.toggle(.favorite, cafeId: cafe.id)
+            favEpoch.toggled()
             favorite = MemberState.afterToggle(status: r?.status, answer: r?.body["favorite"] as? Bool, was: was)
             if r?.status == 200, let on = favorite {
                 UIAccessibility.post(notification: .announcement, argument: on ? "Ajouté à « À visiter »" : "Retiré de « À visiter »")

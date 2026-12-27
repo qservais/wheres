@@ -301,7 +301,7 @@ final class AppRouter: NSObject, ObservableObject, WKScriptMessageHandler {
         } else if !showsWeb, loadedOnce, case .cafe(let r) = SiteLink(url), store.cafe(r) != nil, r != handled {
             // La webview, hors écran, vient d'ouvrir une fiche : une notification de café touchée (src/scripts/native.ts). La fiche native la remplace.
             handled = r
-            if !path.contains(.cafe(r)) { path = [.cafe(r)] } // déjà dans la pile (une liste ouverte par-dessus) : on ne la réduit pas à cette fiche
+            path = Stack.reveal(.cafe(r), in: path) // déjà dans la pile : ce qui est posé dessus s'en va, sinon rien ne s'ouvrirait
         }
     }
 }

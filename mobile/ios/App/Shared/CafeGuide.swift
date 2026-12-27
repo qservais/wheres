@@ -474,10 +474,10 @@ struct MemberState: Equatable {
     static func heartTap(liked: Bool?) -> Tap { liked == nil ? .read : .toggle }
 
     /// L'état après une bascule. Réponse reçue et lisible : ce qu'elle dit. Refus du serveur (401, 404, 429…) : rien n'a bougé, l'ancien
-    /// état tient. Réponse PERDUE (`status` nil : coupure, délai) : le serveur a peut-être basculé, on ne sait plus ; l'état redevient
+    /// état tient. Réponse PERDUE (`status` nil : coupure, délai) ou panne du serveur (5xx) : le serveur a peut-être basculé, on ne sait plus ; l'état redevient
     /// inconnu et sera relu avant toute nouvelle bascule, sinon le toucher suivant ferait l'inverse de ce qu'on veut.
     static func afterToggle(status: Int?, answer: Bool?, was: Bool?) -> Bool? {
-        guard let status else { return nil }
+        guard let status, status < 500 else { return nil } // 5xx : l'écriture a pu avoir lieu avant la panne
         return status == 200 ? answer : was
     }
 
@@ -486,5 +486,13 @@ struct MemberState: Equatable {
         private(set) var count = 0
         mutating func toggled() { count += 1 }
         func accepts(readStartedAt start: Int) -> Bool { start == count }
+    }
+}
+
+/// La pile d'écrans quand une fiche est demandée de l'extérieur (notification touchée).
+enum Stack {
+    /// Déjà dans la pile : on y revient en retirant ce qui est posé dessus. Sinon elle devient la pile.
+    static func reveal<S: Equatable>(_ screen: S, in path: [S]) -> [S] {
+        path.firstIndex(of: screen).map { Array(path[...$0]) } ?? [screen]
     }
 }

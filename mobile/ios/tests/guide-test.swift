@@ -108,12 +108,18 @@ import Foundation
         precondition(MemberState.afterToggle(status: nil, answer: nil, was: true) == nil && MemberState.afterToggle(status: nil, answer: nil, was: false) == nil, "réponse perdue : le serveur a peut-être basculé")
         precondition(MemberState.heartTap(liked: MemberState.afterToggle(status: nil, answer: nil, was: false)) == .read && MemberState.bookmarkTap(signedIn: true, favorite: MemberState.afterToggle(status: nil, answer: nil, was: true)) == .read)
         precondition(MemberState.afterToggle(status: 200, answer: nil, was: true) == nil, "200 illisible : inconnu aussi")
+        precondition(MemberState.afterToggle(status: 500, answer: nil, was: true) == nil && MemberState.afterToggle(status: 503, answer: nil, was: false) == nil, "5xx : l'écriture a pu avoir lieu")
+        precondition(Stack.reveal("a", in: ["a", "liste", "b"]) == ["a"] && Stack.reveal("b", in: ["a", "liste", "b"]) == ["a", "liste", "b"], "fiche déjà dans la pile : ce qui est dessus s'en va")
+        precondition(Stack.reveal("c", in: ["a", "b"]) == ["c"] && Stack.reveal("a", in: [String]()) == ["a"])
         // Une lecture partie avant une bascule n'écrase pas son résultat.
         var epoch = MemberState.Epoch()
         let started = epoch.count
         precondition(epoch.accepts(readStartedAt: started))
         epoch.toggled()
         precondition(!epoch.accepts(readStartedAt: started) && epoch.accepts(readStartedAt: epoch.count))
+        let during = epoch.count // lecture partie pendant la bascule : la réponse de la bascule la périme aussi
+        epoch.toggled()
+        precondition(!epoch.accepts(readStartedAt: during))
         precondition(FicheTab.available(menu: nil, signedIn: old.signedIn == true) == [.infos], "sans réponse : pas d'onglet Journal")
 
         // Tampon central : le café de la fiche à l'écran, sinon le sélecteur général.
