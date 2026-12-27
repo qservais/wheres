@@ -282,6 +282,8 @@ sh(`am force-stop ${APP}`);
 sh(`am start -W -n ${MAIN} --ez wc_native_explorer false`);
 await until('le build release ignore l’extra', (n) => has(n, 'wc-explore'), 30);
 if (DEBUG_APK) {
+  // Build debug, non optimisé, sur un émulateur chargé : une fenêtre « ne répond pas » se referme par « Attendre » (ui), au lieu de tuer l'app.
+  sh('settings put global hide_error_dialogs 0');
   adb('install', '-r', '-d', DEBUG_APK);
   sh(`am start -W -n ${MAIN} --ez wc_native_explorer false`);
   nodes = await until('ancien démarrage : la webview seule', (n) => webview(n) && !has(n, 'wc-explore') && !has(n, 'wc-native-bar'));
