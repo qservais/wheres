@@ -22,5 +22,7 @@ export default defineConfig({
   ],
   test: {
     include: ['tests/unit/**/*.test.ts', 'tests/integration/**/*.test.ts'],
+    // Sans cela vitest vide tout .css importé, même en ?raw : design-tokens.test.ts compare design/tokens.json à ce fichier.
+    css: { include: /src\/styles\/tokens\.css/ },
   },
 });
