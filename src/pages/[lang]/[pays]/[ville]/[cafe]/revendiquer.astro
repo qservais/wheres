@@ -69,11 +69,10 @@ const domain = officialDomain(cafe.website);
           <li>On vérifie, puis la fiche est à toi.</li>
         </ol>
         <a class="btn btn-ink" href={loginUrl(Astro.url)}>Me connecter pour continuer</a>
-        <p class="small">Se connecter, avec Google ou par e-mail, ne prouve pas que tu tiens le café&nbsp;: une vérification suit toujours.</p>
       </div>
     ) : (
       <>
-        <p class="lede">Une fois ta demande vérifiée, tu pourras mettre à jour horaires, fermetures, coordonnées et photos. Te connecter ne suffit pas comme preuve&nbsp;: choisis-en une ci-dessous.</p>
+        <p class="lede">Une fois ta demande vérifiée, tu tiens à jour horaires, fermetures, coordonnées et photos.</p>
         {error && <p class="msg err" role="alert"><Icon name="error" size={20} />{error}</p>}
         <form class="card" method="post" action="/api/claims/" enctype="multipart/form-data">
           <input type="hidden" name="cafeId" value={cafe.id} />
@@ -112,7 +111,7 @@ const domain = officialDomain(cafe.website);
             </div>
           </fieldset>
           <button type="submit" class="btn btn-ink">Envoyer ma demande</button>
-          <p class="small">Revendiquer ne donne aucun accès aux avis, au classement ni aux visites des utilisateurs. Données traitées selon notre <a href={`/${lang}/confidentialite/`}>politique de confidentialité</a>.</p>
+          <p class="small">Revendiquer ne donne accès ni au classement ni aux visites des membres. Données traitées selon notre <a href={`/${lang}/confidentialite/`}>politique de confidentialité</a>.</p>
         </form>
       </>
     )}
