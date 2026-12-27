@@ -1,5 +1,5 @@
 ---
-// Galerie de la fiche café (kit V8 § 1) : bande de photos recadrées (object-fit), chevrons et n/N dès 2 photos,
+// Galerie de la fiche café (kit V8 § 1) : bande de photos recadrées (object-fit), n/N dès 2 photos (chevrons à la souris),
 // visionneuse <dialog> au clic (fermer, Échap, flèches, vignettes, swipe, focus rendu). Une photo : pas de faux carrousel.
 // Zéro photo : la page affiche son illustration de repli (pas ce composant). Le premier média réserve sa place (ratio fixé).
 import Icon from './Icon.astro';
@@ -145,24 +145,24 @@ const many = photos.length > 1;
     overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; overscroll-behavior-x: contain;
   }
   .slides::-webkit-scrollbar { display: none; }
+  /* Mobile : photo bord à bord, une à la fois ; on balaie. */
   .slides li { flex: none; width: 100%; scroll-snap-align: start; }
-  .slides li:not(:only-child) { width: 88%; }
-  .slides li:last-child:not(:only-child) { width: 100%; }
   figure { margin: 0; position: relative; }
   .open { display: block; width: 100%; padding: 0; border: 0; background: none; cursor: zoom-in; }
   .open:focus-visible { outline: 3px solid var(--focus); outline-offset: -3px; }
   /* Boîte fixée avant chargement (ratio + plafond) : rien ne bouge quand l'image arrive. Pas d'animation d'entrée. */
   [data-photo] { background: var(--cream-deep); }
-  [data-photo] img { display: block; width: 100%; height: auto; aspect-ratio: 4 / 5; max-height: 50svh; object-fit: cover; object-position: center; }
+  [data-photo] img { display: block; width: 100%; height: clamp(180px, 33svh, 300px); object-fit: cover; object-position: center; }
   [data-photo]:global(.is-broken) { background: var(--paper) url('/brand/fallback/cafe-crema.svg') center / min(100%, 480px) auto no-repeat; }
   [data-photo]:global(.is-broken) img { visibility: hidden; }
-  [data-photo]:global(.is-broken)::after { content: 'Photo indisponible pour le moment'; position: absolute; left: var(--s-3); bottom: var(--s-3); font-size: var(--fs-xs); color: var(--muted); }
+  [data-photo]:global(.is-broken)::after { content: 'Photo indisponible pour le moment'; position: absolute; right: var(--s-3); bottom: var(--s-3); font-size: var(--fs-xs); color: var(--muted); }
 
-  .ctrl { position: absolute; right: var(--s-3); bottom: var(--s-3); display: flex; align-items: center; gap: 4px; padding: 2px; background: var(--paper); border: var(--rule); }
-  .chev { display: grid; place-items: center; width: var(--tap); height: var(--tap); padding: 0; border: 0; background: none; color: var(--ink); cursor: pointer; }
-  .chev:focus-visible { outline: 3px solid var(--focus); outline-offset: -3px; }
-  @media (hover: hover) { .chev:hover { background: color-mix(in oklab, var(--ink) 8%, transparent); } }
-  .count { min-width: 3ch; text-align: center; font: 700 var(--fs-xs)/1 var(--font-ui); font-variant-numeric: tabular-nums; color: var(--ink); }
+  /* Compteur en bas à gauche, sur un voile Espresso ; chevrons ronds à côté, à la souris seulement (au doigt, on balaie). */
+  .ctrl { position: absolute; left: var(--s-3); bottom: var(--s-3); display: flex; align-items: center; gap: var(--s-2); }
+  .count { order: -1; min-width: 3ch; padding: 7px 12px; border-radius: var(--radius-control); background: color-mix(in oklab, var(--espresso) 72%, transparent); color: var(--paper); text-align: center; font: 700 var(--fs-xs)/1 var(--font-ui); font-variant-numeric: tabular-nums; letter-spacing: .08em; }
+  .chev { display: none; place-items: center; width: var(--tap); height: var(--tap); padding: 0; border: 0; border-radius: var(--radius-control); background: var(--paper); color: var(--ink); cursor: pointer; }
+  .chev:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+  @media (hover: hover) and (pointer: fine) { .chev { display: grid; } .chev:hover { background: var(--paper-hi); } }
 
   .lb { width: 100vw; height: 100dvh; max-width: none; max-height: none; margin: 0; padding: 0; border: 0; background: var(--ink); color: var(--paper); overflow: hidden; }
   /* Ouverture dans le langage de l'intro : l'aplat encre monte du bas, bord net, la page reste visible au-dessus tant qu'il n'est pas arrivé. */
@@ -186,9 +186,8 @@ const many = photos.length > 1;
   @media (max-width: 47.99rem) { .lb-prev, .lb-next { display: none; } } /* mobile : swipe + vignettes */
 
   @media (min-width: 64rem) {
-    .slides li, .slides li:not(:only-child), .slides li:last-child:not(:only-child) { width: 72%; }
-    .slides li:only-child { width: 100%; }
-    [data-photo] img { aspect-ratio: 4 / 3; max-height: 460px; }
+    .slides li:not(:only-child) { width: 72%; }
+    [data-photo] img { height: auto; aspect-ratio: 4 / 3; max-height: 460px; }
     .slides li:only-child img { aspect-ratio: 3 / 2; }
   }
 </style>

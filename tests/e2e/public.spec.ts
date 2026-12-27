@@ -194,7 +194,7 @@ test.describe('pages publiques', () => {
     // Chaque équipement balisé est un attribut affiché sur la fiche, avec le même libellé.
     const cafe = (await page.locator('script[type="application/ld+json"]').allTextContents()).map((t) => JSON.parse(t)).find((o) => o['@type'] === 'CafeOrCoffeeShop');
     expect(cafe.amenityFeature.length).toBeGreaterThan(0);
-    for (const a of cafe.amenityFeature) await expect(page.locator('.head .tags').getByText(a.name, { exact: true })).toBeVisible();
+    for (const a of cafe.amenityFeature) await expect(page.locator('.panel .tags').getByText(a.name, { exact: true })).toBeVisible();
     await expect(page).toHaveTitle("UTAMU Coffee'n Pastries : coffee shop à Liège · Where's Coffee?");
     await expect(page.locator('meta[name="description"]')).toHaveAttribute('content', /^UTAMU Coffee'n Pastries : café de spécialité dans le quartier Hors-Château \/ Marché, Rue du Palais 2\. .{1,60}$/);
   });
@@ -206,7 +206,7 @@ test.describe('pages publiques', () => {
     await expect(tags.getByText('Filtre')).toBeVisible();
     await expect(tags.getByRole('link', { name: 'Filtre' })).toHaveCount(0); // pas de page « filtre » : simple attribut
     for (const href of await tags.getByRole('link').evaluateAll((as) => as.map((a) => a.getAttribute('href')!))) expect((await page.request.get(href)).status(), href).toBe(200);
-    await expect(page.locator('.head .addr a')).toHaveAttribute('href', '/fr/belgique/liege/quartier/hors-chateau-marche/');
+    await expect(page.locator('.rows .quartier-row')).toHaveAttribute('href', '/fr/belgique/liege/quartier/hors-chateau-marche/');
     expect((await page.locator('script[type="application/ld+json"]').allTextContents()).join()).toContain('https://wheres.coffee/fr/belgique/liege/quartier/hors-chateau-marche/');
     await expect(page.locator('.app-footer').getByRole('link', { name: 'Cafés à Liège' })).toHaveAttribute('href', '/fr/belgique/liege/');
   });
@@ -222,9 +222,13 @@ test.describe('pages publiques', () => {
     test.describe.configure({ mode: 'serial' });
     test.beforeAll(() => d1("UPDATE cafes SET status='temp_closed' WHERE slug='posi-liege'"));
     test.afterAll(() => d1("UPDATE cafes SET status='published' WHERE slug='posi-liege'"));
-    test('affiche le bandeau « Temporairement fermé »', async ({ page }) => {
+    test('la ligne de disponibilité dit « Temporairement fermé » et quoi faire, sans second message', async ({ page }) => {
       await page.goto('/fr/belgique/liege/posi-liege/');
-      await expect(page.getByText('Temporairement fermé.')).toBeVisible();
+      const row = page.locator('[data-open-row]');
+      await expect(row).toBeVisible();
+      await expect(row).toHaveText(/Temporairement fermé\s+Vérifie qu’il a rouvert avant de te déplacer\./);
+      await expect(row).toHaveAttribute('href', '#horaires');
+      await expect(page.locator('[data-today]')).toHaveCount(0);
     });
   });
 

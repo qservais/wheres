@@ -3,11 +3,12 @@
 // Elle se ferme avec « Fermer », Échap ou un toucher à l'extérieur ; le script ajoute le retour arrière.
 import { directionsLinks } from '../lib/directions';
 import Icon from './Icon.astro';
-interface Props { lat: number; lon: number; name: string; id?: string }
-const { lat, lon, name, id = `go-${crypto.randomUUID().slice(0, 8)}` } = Astro.props;
+/** btnClass : le bouton prend l'allure d'un composant du kit (« act ») au lieu de la sienne. */
+interface Props { lat: number; lon: number; name: string; id?: string; btnClass?: string }
+const { lat, lon, name, id = `go-${crypto.randomUUID().slice(0, 8)}`, btnClass = 'go-there-btn' } = Astro.props;
 ---
 <div class="go-there">
-  <button type="button" class="go-there-btn" popovertarget={id}><Icon name="route" size={20} />Y aller</button>
+  <button type="button" class={btnClass} popovertarget={id}><Icon name="route" size={20} />Y aller</button>
   <div class="go-there-menu sheet" id={id} popover role="dialog" aria-label={`Itinéraire vers ${name}`}>
     <div class="grab" aria-hidden="true"></div>
     <p class="go-there-title">Y aller avec…</p>

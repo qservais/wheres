@@ -1,0 +1,99 @@
+---
+// Galerie du kit d'interface (issue 208), servie en dev uniquement : les vrais composants partagés et leurs états, sur des données fictives.
+// Rien n'est lu en base, rien n'est écrit. Les valeurs viennent de tokens.css (rôles « Kit d'interface ») ; on ne règle rien ici.
+import Base from '../../../layouts/Base.astro';
+import ActionRow from '../../../components/ActionRow.astro';
+import AttrChip from '../../../components/AttrChip.astro';
+import Icon from '../../../components/Icon.astro';
+import OpenRow from '../../../components/OpenRow.astro';
+import PassTicket from '../../../components/PassTicket.astro';
+import Seg from '../../../components/Seg.astro';
+import { isPublishedLang } from '../../../lib/i18n';
+
+const { lang } = Astro.params;
+if (!import.meta.env.DEV || !isPublishedLang(lang)) return new Response(null, { status: 404 });
+const here = `/${lang}/dev/kit/`;
+const vue = Astro.url.searchParams.get('vue') ?? 'infos';
+const seg = (ids: [string, string, number?][]) => ids.map(([id, label, count]) => ({ label, href: `${here}?vue=${id}`, on: id === vue, count }));
+---
+<Base lang={lang} title="Kit d’interface" description="Galerie des composants partagés (dev)." canonical={new URL(here, Astro.site).href} noindex>
+  <div class="wrap kit" data-kit>
+    <h1>Kit d’interface</h1>
+    <p>Les composants partagés, tels qu’ils sont servis. Données fictives.</p>
+
+    <h2>Actions</h2>
+    <div class="duo act-duo"><button type="button" class="act"><Icon name="route" size={20} />Y aller</button><button type="button" class="act act-main"><Icon name="nav-checkin" size={22} /><span>Tamponner</span></button></div>
+    <div class="duo act-duo"><button type="button" class="act" disabled><Icon name="route" size={20} />Y aller</button><button type="button" class="act act-main" disabled><Icon name="nav-checkin" size={22} /><span>Tamponner</span></button></div>
+    <div class="duo long act-duo"><a class="act" href={here}>Invité</a><a class="act act-main" href={here}><Icon name="visit-onsite" size={22} /><span>Confirmer sur place, libellé long</span></a></div>
+    <p class="row"><button type="button" class="act act-main">Seule, largeur du texte</button></p>
+
+    <h2>Commandes rondes</h2>
+    <p class="row on-photo">
+      <a class="act-round" href={here} aria-label="Retour"><Icon name="arrow-left" size={20} /></a>
+      <button type="button" class="act-round" aria-pressed="false" aria-label="À visiter"><Icon name="bookmark" size={22} /></button>
+      <button type="button" class="act-round" aria-pressed="true" aria-label="À visiter"><Icon name="bookmark-filled" size={22} /></button>
+    </p>
+
+    <h2>Onglets et filtres</h2>
+    <Seg label="Trois vues" items={seg([['infos', 'Infos'], ['prix', 'Les prix'], ['journal', 'Journal']])} />
+    <Seg label="Deux vues, une en attente" items={seg([['infos', 'Passages'], ['prix', 'Mes cafés', 1204]])} />
+    <ul class="chips" role="list">
+      <li><AttrChip tag="matcha" href={here} /></li>
+      <li><AttrChip tag="brunch" href={here} /></li>
+      <li><AttrChip tag="patisserie" /></li>
+      <li><AttrChip tag="chiens" /></li>
+    </ul>
+
+    <h2>Lignes</h2>
+    <div>
+      <ActionRow icon="clock" title="Horaires et annonces" href={here} />
+      <ActionRow icon="history" title="Mon journal" value="1 204 passages" href={here} />
+      <ActionRow icon="pin" title="Rue du Mouton Blanc 10" desc="Le Carré, Liège" />
+      <ActionRow icon="sliders" title="Gestion" desc="Des propositions attendent ta décision" count={12} href={here} />
+      <ActionRow icon="website" title="Site" desc="un-nom-de-domaine-vraiment-tres-long-pour-voir-la-coupe.example.com/carte" href={here} external />
+      <ActionRow icon="map" title="Un quartier au nom interminable, Outremeuse et Longdoz réunis" value="Valeur longue aussi" href={here} />
+      <ActionRow icon="logout" title="Inactive" desc="Bouton désactivé" disabled />
+    </div>
+
+    <h2>Disponibilité</h2>
+    <div>
+      <OpenRow href={here} fixed={{ state: 'open', lead: 'Ouvert', rest: 'jusqu’à 18 h' }} />
+      <OpenRow href={here} fixed={{ state: 'soon', lead: 'Ouvert', rest: 'Ferme dans 12 min' }} />
+      <OpenRow href={here} fixed={{ state: 'closed', lead: 'Fermé', rest: 'Rouvre demain à 8 h 30' }} />
+      <OpenRow href={here} fixed={{ state: 'unsure', lead: 'Horaires à confirmer' }} />
+      <OpenRow href={here} fixed={{ state: 'closed', lead: 'Temporairement fermé', rest: 'Vérifie qu’il a rouvert avant de te déplacer.' }} />
+      <OpenRow href={here} fixed={{ state: 'closed', lead: 'Définitivement fermé', rest: 'Cette fiche reste en ligne pour mémoire.' }} />
+    </div>
+
+    <h2>Passeport</h2>
+    <div class="tickets">
+      <PassTicket count={12} last="Dernier le 15 octobre" href={here} city={{ name: 'Liège', visited: 8, total: 37, href: here }} />
+      <PassTicket count={1} last="Dernier le 1er mars 2025" href={here} city={{ name: 'Liège', visited: 1, total: 37, href: here }} />
+      <PassTicket count={1204} last="Dernier daté en décembre" href={here} city={{ name: 'Saint-Germain-en-Laye-sur-Meuse', visited: 1204, total: 2048, href: here }} />
+      <PassTicket count={3} href={here} />
+    </div>
+
+    <h2>Bandeau</h2>
+    <header class="band"><p>Yosh Club · Le Carré</p><p class="display">The Coffee Liège</p></header>
+    <header class="band"><p>Outremeuse</p><p class="display">Un café au nom vraiment très long, antenne de la rue Saint-Adalbert</p></header>
+    <figure class="nophoto"><img src="/brand/fallback/cafe-crema.svg" alt="" width="480" height="184" /><figcaption>Photo non disponible</figcaption></figure>
+    <header class="band"><p class="display">Sans photo</p></header>
+  </div>
+</Base>
+
+<style>
+  .kit { display: grid; gap: var(--s-3); max-width: 30rem; padding-block: var(--s-5) var(--s-7); }
+  .kit > :global(*) { min-width: 0; }
+  h2 { margin-top: var(--s-5); }
+  p { margin: 0; }
+  .row { display: flex; flex-wrap: wrap; gap: var(--s-2); }
+  .on-photo { padding: var(--s-3); background: var(--paper-lo); }
+  .chips { display: flex; flex-wrap: wrap; gap: var(--s-2); margin: 0; padding: 0; list-style: none; }
+  .tickets { display: grid; gap: var(--s-4); }
+  .band { padding: var(--s-4); background: var(--cobalt); color: var(--paper); }
+  .band p:not(.display) { font: 700 var(--fs-sm)/1.3 var(--font-ui); }
+  .band .display { color: var(--paper); font-size: clamp(1.625rem, 7.7vw, 2.75rem); overflow-wrap: break-word; }
+  .nophoto { margin: 0; }
+  .nophoto img { width: 100%; height: auto; max-height: 160px; object-fit: contain; object-position: left center; }
+  .nophoto figcaption { font-size: var(--fs-xs); color: var(--muted); }
+</style>

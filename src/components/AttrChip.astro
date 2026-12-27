@@ -1,5 +1,5 @@
 ---
-// Attribut réel d'un café (tag sourcé) : picto + libellé court, bord discret, encre cobalt. Informatif, sauf avec `href`
+// Attribut réel d'un café (tag sourcé) : pastille du kit, libellé court seul (le picto ne sert qu'à la version compacte des cartes). Informatif, sauf avec `href`
 // (la page thématique du tag, quand elle existe) : il devient alors un lien souligné, à hauteur de cible tactile.
 // Différent d'un statut de visite (StatusChip) et d'un filtre (bouton).
 import Icon from './Icon.astro';
@@ -13,14 +13,17 @@ const label = attrLabel(tag);
 const bare = compact && !!icon;
 const Tag = href ? 'a' : 'span';
 ---
-<Tag class:list={['attr-chip', { bare }]} href={href} title={bare ? label : undefined}>{icon && <Icon name={icon} size={bare ? 20 : 16} />}{bare ? <span class="visually-hidden">{label}</span> : label}</Tag>
+<Tag class:list={['attr-chip', { bare }]} href={href} title={bare ? label : undefined}>{bare && icon && <Icon name={icon} size={20} />}{bare ? <span class="visually-hidden">{label}</span> : label}</Tag>
 
 <style>
+  /* Kit d'interface : pastille arrondie, contour fin, papier clair. Version picto seul (cartes) : inchangée, sans cadre. */
   .attr-chip {
-    display: inline-flex; align-items: center; gap: 5px; padding: 3px 8px;
-    border: 1px solid color-mix(in oklab, var(--ink) 45%, transparent); background: transparent;
-    font: 600 var(--fs-xs, .8125rem)/1.3 var(--font-ui); color: var(--ink); white-space: nowrap; cursor: default;
+    display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 0 14px;
+    border: 1px solid color-mix(in oklab, var(--ink) 30%, transparent); border-radius: var(--radius-control); background: var(--paper-hi);
+    font: 700 var(--fs-sm)/1.2 var(--font-ui); color: var(--ink); white-space: nowrap; text-decoration: none; cursor: default;
   }
-  .bare { position: relative; padding: 4px; }
-  a.attr-chip { min-height: var(--tap); cursor: pointer; text-decoration: underline; text-underline-offset: .2em; }
+  .bare { position: relative; min-height: 0; padding: 4px; border-color: color-mix(in oklab, var(--ink) 45%, transparent); border-radius: 0; background: transparent; font: 600 var(--fs-xs, .8125rem)/1.3 var(--font-ui); }
+  a.attr-chip { min-height: var(--tap); cursor: pointer; }
+  a.attr-chip:hover { border-color: var(--ink); }
+  a.attr-chip:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
 </style>

@@ -5,6 +5,7 @@ import Icon from '../../../../components/Icon.astro';
 import SectionLabel from '../../../../components/SectionLabel.astro';
 import TodayNotice from '../../../../components/TodayNotice.astro';
 import Annotation from '../../../../components/Annotation.astro';
+import ActionRow from '../../../../components/ActionRow.astro';
 import AttrChip from '../../../../components/AttrChip.astro';
 import CafeActions from '../../../../components/CafeActions.astro';
 import CafeBadge from '../../../../components/CafeBadge.astro';
@@ -16,12 +17,19 @@ import ContribEntry from '../../../../components/ContribEntry.astro';
 import ContextBack from '../../../../components/ContextBack.astro';
 import FriendsHere from '../../../../components/FriendsHere.astro';
 import GooglePlaceBlock from '../../../../components/GooglePlaceBlock.astro';
+import OpenRow from '../../../../components/OpenRow.astro';
+import PassTicket from '../../../../components/PassTicket.astro';
 import PhotoCredit from '../../../../components/PhotoCredit.astro';
 import Regulars from '../../../../components/Regulars.astro';
 import Reviews from '../../../../components/Reviews.astro';
+import Seg from '../../../../components/Seg.astro';
+import StatusChip from '../../../../components/StatusChip.astro';
 import { getDb } from '../../../../db/client';
 import { OG_SIZE, frTypo, getCafe, getCity, listPublishedCafes, ogKey, packTimes, photoUrl, served, tagLabel } from '../../../../domain/cafes';
 import { cityProgress } from '../../../../domain/collection';
+import { todayInBrussels } from '../../../../domain/secret-stickers';
+import { lastVisitLine } from '../../../../lib/cafe-status';
+import { partnerStickerOf } from '../../../../lib/stickers';
 import { groupsOf } from '../../../../domain/cafe-groups';
 import { visitedCafeIds } from '../../../../domain/cafes';
 import { cafeLinks } from '../../../../lib/linking';
@@ -80,6 +88,33 @@ const chipLabels = new Set(cafe.tags.map((t) => tagLabel(t).toLocaleLowerCase('f
 const edito = cafe.editorialFr?.toLocaleLowerCase('fr') ?? '';
 const specs = served(cafe.specialties);
 const cited = edito ? specs.find((s) => { const k = s.toLocaleLowerCase('fr'); return !chipLabels.has(k) && edito.includes(k); }) : undefined;
+
+// ── Fiche « plein cadre » (issue 207) ──
+const [state, mine] = await Promise.all([pre.state(), pre.visits()]);
+const login = `/${lang}/connexion/?next=${encodeURIComponent(path)}`;
+// Bandeau : le nom du groupe s'il dit autre chose que le titre, l'antenne si l'adresse ne la dit pas déjà, puis le quartier.
+const same = (a: string, b: string) => b.toLocaleLowerCase('fr').includes(a.toLocaleLowerCase('fr'));
+const kicker = [
+  group && !same(group.name, cafe.name) ? group.name : null,
+  display.branch && !addresses.length && !branchInAddress(display.branch, cafe.address) ? display.branch : null,
+  cafe.quartier,
+].filter(Boolean);
+const sticker = partnerStickerOf(cafe.id); // le sticker du café partenaire, sinon rien
+// Onglets : des liens (?vue=), rendus par le serveur. « Les prix » si le café a un menu relevé, « Journal » dès qu'un membre a un passage ici.
+const priced = !!cafe.menu?.sections.some((x) => x.items.some((i) => i.price != null));
+const passages = [...mine].sort((a, b) => Number(a.retro === 'unknown') - Number(b.retro === 'unknown') || b.on.localeCompare(a.on));
+const tabs = [
+  { id: 'infos', label: 'Infos' },
+  ...(cafe.menu ? [{ id: 'prix', label: priced ? 'Les prix' : 'Au menu' }] : []),
+  ...(passages.length ? [{ id: 'journal', label: 'Journal' }] : []),
+];
+const vue = tabs.find((x) => x.id === Astro.url.searchParams.get('vue'))?.id ?? 'infos';
+const vueHref = (id: string) => `${path}${id === 'infos' ? '' : `?vue=${id}`}#vues`;
+const hoursHref = vue === 'infos' ? '#horaires' : `${path}#horaires`;
+const last = lastVisitLine(mine, todayInBrussels())?.replace(/^Dernier passage( daté)?/, 'Dernier') ?? null;
+const passDay = (v: (typeof mine)[number]) => v.retro === 'unknown' ? 'Sans date'
+  : new Date(`${v.on}T12:00:00Z`).toLocaleDateString('fr-BE', { day: v.retro === 'month' ? undefined : 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
+const passStatus = (v: (typeof mine)[number]) => (v.c === 'confirmed' ? 'confirmed' : v.retro ? 'souvenir' : 'declared');
 ---
 <Base
   lang={lang}
@@ -99,75 +134,128 @@ const cited = edito ? specs.find((s) => { const k = s.toLocaleLowerCase('fr'); r
   ]}
 >
   <article class="cafe">
+    <!-- Retour : rond posé sur la photo (mobile, tablette), pilule nommée au-dessus de la fiche (bureau). La barre du bas garde le sien. -->
     <div class="back-row"><ContextBack cityPath={cityPath} cityName={city.nameFr} /></div>
 
-    <!-- Mobile et 768–1023 : une colonne (intro, aside, contenu). ≥ 1024 : intro + contenu à gauche (2/3), aside à droite (1/3). -->
+    <!-- Mobile et 768–1023 : une colonne (photo, bandeau, disponibilité et actions, onglets, suite). ≥ 1024 : photo, bandeau et contenu à gauche (2/3), actions à droite (1/3). -->
     <div class="layout">
       <div class="intro">
-        {cafe.photos.length > 0 ? (
-          <CafeGallery photos={cafe.photos} name={cafe.name} />
-        ) : (
-          <figure class="no-photo">
-            <img src={`/brand/fallback/${fallback}.svg`} alt="" width="480" height="184" />
-            <figcaption>Photo non disponible</figcaption>
-          </figure>
-        )}
+        <div class="hero">
+          {cafe.photos.length > 0 ? (
+            <CafeGallery photos={cafe.photos} name={cafe.name} />
+          ) : (
+            <figure class="no-photo">
+              <img src={`/brand/fallback/${fallback}.svg`} alt="" width="480" height="184" />
+              <figcaption>Photo non disponible</figcaption>
+            </figure>
+          )}
+          <div class="hero-tools">
+            <span class="like" data-like-slot data-cafe-id={cafe.id} data-cafe-name={cafe.name}></span>
+            {/* « À visiter » : même formulaire qu'avant, branché par CafeActions (form[data-fav]). L'état se lit (aria-pressed) et se voit (signet plein, aplat Cobalt). */}
+            {user ? (
+              <form method="post" action="/api/favorites/" class="fav-form" data-fav>
+                <input type="hidden" name="cafeId" value={cafe.id} />
+                <input type="hidden" name="next" value={path} />
+                <button type="submit" class="act-round fav" aria-pressed={state?.favorite ? 'true' : 'false'} aria-label="À visiter" title="À visiter">
+                  <span class="swap"><Icon name="bookmark" size={22} class="off" /><Icon name="bookmark-filled" size={22} class="on" /></span>
+                </button>
+              </form>
+            ) : (
+              <a class="act-round fav" href={login} aria-label="À visiter" title="À visiter"><Icon name="bookmark" size={22} /></a>
+            )}
+          </div>
+          {sticker && <img class="hero-sticker" src={`/brand/${sticker.file}`} alt="" width="104" height="104" />}
+        </div>
 
-        <header class="head">
+        <header class:list={['head', { 'has-sticker': sticker }]}>
+          {(kicker.length > 0 || sticker) && <p class="kicker">{kicker.join('\u00A0· ')}</p>}
           <h1>{keepHyphens(display.main)}{display.branch && <span class="visually-hidden"> ({display.branch})</span>}</h1>
-          <span class="like" data-like-slot data-cafe-id={cafe.id} data-cafe-name={cafe.name}></span>
-          {display.branch && !addresses.length && !branchInAddress(display.branch, cafe.address) && <p class="branch" aria-hidden="true">{display.branch}</p>}
-          <p class="addr">{cafe.address}{cafe.quartier && <>{'\u00A0· '}{quartierHref ? <a href={quartierHref}>{cafe.quartier}</a> : cafe.quartier}</>}</p>
-          {cafe.badges?.length ? <ul class="badges" aria-label="Distinctions du guide">{cafe.badges.map((b) => <li><CafeBadge kind={b} /></li>)}</ul> : null}
-          {cafe.tags.length > 0 && <ul class="tags" aria-label="Attributs">{cafe.tags.map((t) => <li><AttrChip tag={t} href={chipHref(t)} /></li>)}</ul>}
         </header>
-
-        {addresses.length > 0 && (
-          <section class="addresses" aria-labelledby="choose" data-addresses>
-            <SectionLabel id="choose" text="Choisir une adresse" />
-            <ul role="list">
-              {addresses.map((a) => { const here = a.id === cafe.id; const done = seen?.has(a.id); const b = splitCafeName(a.name).branch; const named = b && !branchInAddress(b, a.address); return (
-                <li>
-                  <a href={`${cityPath}${a.slug}/`} aria-current={here ? 'page' : undefined} class:list={['addr-card', { here }]}>
-                    <span class="a-name">{named ? b : a.address}</span>
-                    {named && <span class="a-addr">{a.address}</span>}
-                    <span class="a-foot">
-                      {seen && <span class:list={['a-state', { done }]}>{done ? 'Visitée' : 'À découvrir'}</span>}
-                      {here && <span class="visually-hidden">Adresse sélectionnée</span>}
-                    </span>
-                  </a>
-                </li>
-              ); })}
-            </ul>
-          </section>
-        )}
-        {cafe.status === 'temp_closed' && <p class="banner" role="status"><Icon name="alert" size={20} /><span><strong>Temporairement fermé.</strong> Vérifie qu’il a rouvert avant de te déplacer.</span></p>}
-        {cafe.status === 'closed' && <p class="banner" role="status"><Icon name="door" size={20} /><span><strong>Définitivement fermé.</strong> Cette fiche reste en ligne pour mémoire.</span></p>}
       </div>
 
-      <aside class="side" aria-label="Ma visite et infos pratiques" data-side>
-        {/* Fermé pour un temps ou pour de bon : le bandeau du haut le dit déjà, pas de second message. */}
+      <aside class="side" aria-label="Disponibilité et actions" data-side>
+        {/* Ligne de disponibilité : vers le détail des horaires, des annonces et de leur source (onglet Infos). */}
+        {cafe.status === 'temp_closed' ? <OpenRow href={hoursHref} fixed={{ state: 'closed', lead: 'Temporairement fermé', rest: 'Vérifie qu’il a rouvert avant de te déplacer.' }} />
+          : cafe.status === 'closed' ? <OpenRow href={hoursHref} fixed={{ state: 'closed', lead: 'Définitivement fermé', rest: 'Cette fiche reste en ligne pour mémoire.' }} />
+          : <OpenRow href={hoursHref} times={packTimes(cafe)} />}
+        {/* Fermé pour un temps ou pour de bon : la ligne du dessus le dit déjà, pas de second message. */}
         {cafe.status === 'published' && <TodayNotice times={packTimes(cafe)} sources={Object.fromEntries(cafe.exceptions.flatMap((e) => (e.source ? [[e.date, e.source]] : [])))} />}
-        <CafeActions back={{ path: cityPath, name: city.nameFr }} cafeId={cafe.id} cafeSlug={cafe.slug} next={path} city={{ slug: city.slug, name: city.nameFr, country: city.countryName }} progress={progress} go={{ id: goId, lat: cafe.lat, lon: cafe.lon, name: cafe.name }} place={{ quartier: cafe.quartier, tags: cafe.tags }} />
+        <CafeActions back={{ path: cityPath, name: city.nameFr }} cafeId={cafe.id} cafeSlug={cafe.slug} next={path} city={{ slug: city.slug, name: city.nameFr, country: city.countryName }} go={{ id: goId, lat: cafe.lat, lon: cafe.lon, name: cafe.name }} place={{ quartier: cafe.quartier, tags: cafe.tags }} />
         <FriendsHere cafeId={cafe.id} />
-        <section class="infos" aria-labelledby="infos">
-          <SectionLabel id="infos" text="Infos pratiques" />
-          <CafeFacts cafe={cafe} />
-          {ECLAIREURS && <ContribEntry lang={lang} href={`/${lang}/contribuer/?cafe=${cafe.id}`} ask={t(lang, 'contrib.ask')} label={t(lang, 'contrib.open')} pose="15-review" />}
-        </section>
       </aside>
 
       <div class="content">
-        <GooglePlaceBlock placeId={cafe.placeId} />
+        <div class="vues" id="vues">{tabs.length > 1 && <Seg label="Vues de la fiche" items={tabs.map((x) => ({ label: x.label, href: vueHref(x.id), on: x.id === vue }))} />}</div>
 
-        {specs.length > 0 && (
-          <section class="block" aria-labelledby="spec">
-            <SectionLabel id="spec" text="On y trouve" />
-            <ul class="specs">{specs.map((s) => <li><span>{frTypo(s)}</span>{s === cited && <Annotation text="cité par la rédaction" />}</li>)}</ul>
+        <!-- Les trois vues sont dans le HTML (les prix restent lisibles par un moteur) ; une seule s'affiche. Une ancienne ancre (#carte, #infos) rouvre la sienne. -->
+        <div class:list={['panel', { off: vue !== 'infos' }]} data-vue="infos">
+          <ActionRow class="addr-row" icon="pin" title={cafe.address} desc={[cafe.quartier, cafe.cityName].filter(Boolean).join(', ')} popovertarget={goId} />
+
+          {addresses.length > 0 && (
+            <section class="addresses" aria-labelledby="choose" data-addresses>
+              <SectionLabel id="choose" text="Choisir une adresse" />
+              <ul role="list">
+                {addresses.map((a) => { const here = a.id === cafe.id; const done = seen?.has(a.id); const b = splitCafeName(a.name).branch; const named = b && !branchInAddress(b, a.address); return (
+                  <li>
+                    <a href={`${cityPath}${a.slug}/`} aria-current={here ? 'page' : undefined} class:list={['addr-card', { here }]}>
+                      <span class="a-name">{named ? b : a.address}</span>
+                      {named && <span class="a-addr">{a.address}</span>}
+                      <span class="a-foot">
+                        {seen && <span class:list={['a-state', { done }]}>{done ? 'Visitée' : 'À découvrir'}</span>}
+                        {here && <span class="visually-hidden">Adresse sélectionnée</span>}
+                      </span>
+                    </a>
+                  </li>
+                ); })}
+              </ul>
+            </section>
+          )}
+
+          {cafe.badges?.length ? <ul class="badges" aria-label="Distinctions du guide">{cafe.badges.map((b) => <li><CafeBadge kind={b} /></li>)}</ul> : null}
+          {cafe.tags.length > 0 && <ul class="tags" aria-label="Attributs">{cafe.tags.map((t) => <li><AttrChip tag={t} href={chipHref(t)} /></li>)}</ul>}
+
+          {/* Ticket Miel : dès le premier passage du membre. Toujours là pour un membre (vide), le script de CafeActions le remplit après un tampon. */}
+          {user && (
+            <div class="pass-slot" data-pass-slot>
+              {passages.length > 0 && <PassTicket count={state?.visits || passages.length} last={last} href={vueHref('journal')}
+                city={progress && { name: city.nameFr, visited: progress.visited, total: progress.total, href: `/${lang}/passport/` }} />}
+            </div>
+          )}
+
+          <div class="rows">
+            <ActionRow icon="clock" title="Horaires et annonces" href="#horaires" />
+            {cafe.quartier && quartierHref && <ActionRow class="quartier-row" icon="map" title={cafe.quartier} href={quartierHref} />}
+          </div>
+
+          <section class="infos" aria-labelledby="infos">
+            <SectionLabel id="infos" text="Infos pratiques" />
+            <CafeFacts cafe={cafe} />{/* porte l'ancre #horaires, sur le tableau des horaires */}
+            {ECLAIREURS && <ContribEntry lang={lang} href={`/${lang}/contribuer/?cafe=${cafe.id}`} ask={t(lang, 'contrib.ask')} label={t(lang, 'contrib.open')} pose="15-review" />}
           </section>
-        )}
 
-        {cafe.menu && <CafeMenu menu={cafe.menu} />}
+          {specs.length > 0 && (
+            <section class="block" aria-labelledby="spec">
+              <SectionLabel id="spec" text="On y trouve" />
+              <ul class="specs">{specs.map((s) => <li><span>{frTypo(s)}</span>{s === cited && <Annotation text="cité par la rédaction" />}</li>)}</ul>
+            </section>
+          )}
+        </div>
+
+        {cafe.menu && <div class:list={['panel', { off: vue !== 'prix' }]} data-vue="prix"><CafeMenu menu={cafe.menu} /></div>}
+
+        {user && <div class="journal-slot" data-journal-slot>{passages.length > 0 && (
+          <div class:list={['panel', { off: vue !== 'journal' }]} data-vue="journal">
+            <section aria-labelledby="mes-passages">
+              <h2 id="mes-passages" class="visually-hidden">Mes passages ici</h2>
+              <ol class="passes" role="list">
+                {passages.slice(0, 20).map((v) => <li><span class="p-day">{passDay(v)}</span><StatusChip status={passStatus(v)} /></li>)}
+              </ol>
+              <ActionRow icon="history" title="Ouvrir dans mon journal" desc="Notes, photos et corrections" href={`/${lang}/passport/journal/?cafe=${cafe.id}`} />
+            </section>
+          </div>
+        )}</div>}
+
+        <GooglePlaceBlock placeId={cafe.placeId} />
 
         {cafe.editorialFr && (
           <section class="editorial" aria-labelledby="edito">
@@ -244,29 +332,62 @@ const cited = edito ? specs.find((s) => { const k = s.toLocaleLowerCase('fr'); r
 
 
 <style>
-  /* ── Une colonne (mobile, 768–1023) : chaque bloc garde la gouttière de la page ; la galerie va bord à bord. ── */
-  .back-row, .head, .addresses, .banner, .side, .content > :global(*:not(.editorial, .nearby)), .content > .nearby > :global(*:not(ul)) {
+  /* ── Fiche « plein cadre » (issue 207, maquette hybride) : photo bord à bord, bandeau Cobalt, disponibilité, deux actions, onglets.
+     Les commandes viennent du kit (tokens.css : .act, .act-round ; Seg, ActionRow, AttrChip, OpenRow, PassTicket). ── */
+  .cafe { position: relative; }
+  .side, .content > :global(*:not(.editorial, .nearby)), .content > .nearby > :global(*:not(ul)) {
     width: min(100% - 2 * var(--gutter), 46rem); margin-inline: auto;
   }
-  .back-row { padding-block: var(--s-3); }
-  /* Mobile et tablette : le retour vit dans la barre du bas (CafeActions) ; le lien du haut ne sert qu'au desktop. */
-  @media (max-width: 63.99rem) { .back-row { display: none; } }
 
-  .no-photo { width: min(100% - 2 * var(--gutter), 46rem); margin-inline: auto; }
-  .no-photo img { display: block; width: 100%; height: auto; aspect-ratio: 480 / 184; max-height: 160px; object-fit: contain; object-position: left center; }
+  /* Retour. Mobile et tablette : rond Crema sur la photo, le libellé reste pour les lecteurs d'écran. */
+  @media (max-width: 63.99rem) {
+    .back-row { position: absolute; z-index: 3; top: var(--s-3); left: var(--s-3); }
+    .back-row :global(.context-back) { width: var(--tap); height: var(--tap); min-height: 0; padding: 0; gap: 0; justify-content: center; border: 0; }
+    .back-row :global(.context-back [data-label]) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+  }
+
+  .hero { position: relative; }
+  .hero-tools { position: absolute; z-index: 2; top: var(--s-3); right: var(--s-3); display: flex; align-items: center; gap: var(--s-2); }
+  /* Compteur « j'aime » : pastille ronde ; sa place est réservée avant la réponse de l'API. */
+  .like { min-width: var(--tap); min-height: var(--tap); display: flex; justify-content: flex-end; }
+  @media (hover: hover) { .like :global(.like-btn:hover) { color: var(--ink); } .like :global(.like-btn:hover .swap .on) { color: var(--tomate); } }
+  .like :global(.like-btn) { padding: 0 14px; border: 0; border-radius: var(--radius-control); background: var(--paper); }
+  .fav-form { display: flex; margin: 0; }
+  .fav:not(:disabled):active .swap { scale: .9; }
+  /* Sticker du café partenaire : à cheval sur le bas de la photo et le bandeau, à droite. Décoratif. */
+  .hero-sticker { position: absolute; z-index: 2; right: var(--gutter); bottom: -34px; width: 104px; height: auto; pointer-events: none; }
+
+  .no-photo { margin: 0; padding: calc(var(--tap) + var(--s-4)) var(--gutter) var(--s-3); }
+  /* Sans photo, les ronds sont posés sur le papier : un contour les garde lisibles. */
+  .cafe:has(.no-photo) .back-row :global(.context-back), .cafe:has(.no-photo) .hero-tools :global(.like-btn), .cafe:has(.no-photo) .hero-tools .act-round { box-shadow: inset 0 0 0 1.5px var(--ink); }
+  .no-photo img { display: block; width: 100%; height: auto; aspect-ratio: 480 / 184; max-height: min(160px, 22svh); object-fit: contain; object-position: left center; }
   .no-photo figcaption { margin-top: var(--s-1); font-size: var(--fs-xs); color: var(--muted); }
 
-  .head { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: start; column-gap: var(--s-3); margin-top: var(--s-4); }
-  /* Plafonné à 9vw sur petit écran : un nom d'un seul mot (« Mockamore ») tient sur une ligne à 320 px. */
-  .head h1 { font-size: min(var(--fs-title), 9vw); overflow-wrap: break-word; }
-  @media (min-width: 48rem) { .head h1 { font-size: var(--fs-title); } }
-  /* Compteur « j'aime » sans gros cadre ; sa place est réservée avant la réponse de l'API. */
-  .like { min-width: 56px; min-height: 44px; display: flex; justify-content: flex-end; }
-  .like :global(.like-btn) { border-color: transparent; background: transparent; }
-  .branch { grid-column: 1 / -1; margin: var(--s-1) 0 0; font: 600 var(--fs-md)/1.3 var(--font-ui); }
-  .addr { grid-column: 1 / -1; margin: var(--s-2) 0 0; font-weight: 500; }
-  .addr a { display: inline-flex; align-items: center; min-height: var(--tap); }
-  .addresses { margin-top: var(--s-5); }
+  /* Bandeau Cobalt : « Groupe · Quartier », puis le nom. Crema dessus ≈ 7:1. */
+  .head { padding: var(--s-4) max(var(--gutter), calc((100% - 46rem) / 2)) var(--s-4); background: var(--cobalt); color: var(--paper); }
+  .kicker { margin: 0 0 var(--s-1); min-height: 1.3em; font: 700 var(--fs-sm)/1.3 var(--font-ui); }
+  .has-sticker .kicker { min-height: 30px; padding-right: 116px; } /* le nom commence sous le sticker, jamais dessous */
+  /* Un nom d'un seul mot (« Mockamore ») tient sur une ligne à 320 px. */
+  .head h1 { color: var(--paper); font-size: clamp(1.625rem, 7.7vw, 2.75rem); overflow-wrap: break-word; }
+
+  .side { display: grid; gap: var(--s-3); margin-top: var(--s-1); align-content: start; }
+
+  .content { padding-bottom: var(--s-7); }
+  .vues { margin-top: var(--s-5); scroll-margin-top: var(--s-3); }
+  .vues:empty { margin-top: var(--s-3); }
+  .panel { margin-top: var(--s-3); }
+  .panel.off { display: none; }
+  .panel.off:has(:target) { display: block; }
+  .panel :global(.menu) { width: 100%; margin-top: var(--s-4); }
+  .panel :global(.addr-row) { border-bottom: 0; }
+  .rows { border-top: var(--hairline); }
+  .journal-slot { display: contents; }
+  .pass-slot:not(:empty) { margin-bottom: var(--s-5); }
+  .infos { margin-top: var(--s-6); }
+  .infos :global(h2) { margin-bottom: var(--s-3); }
+  #horaires { scroll-margin-top: var(--s-4); }
+
+  .addresses { margin: var(--s-3) 0 var(--s-4); }
   .addresses ul { list-style: none; margin: var(--s-2) 0 0; padding: 0; display: grid; gap: var(--s-2); grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr)); }
   .addresses li { display: flex; }
   /* Cartes de même hauteur par rangée ; même contour partout, l'accent de l'adresse active est à l'intérieur. */
@@ -279,18 +400,17 @@ const cited = edito ? specs.find((s) => { const k = s.toLocaleLowerCase('fr'); r
   .a-addr { font-size: var(--fs-xs); color: var(--muted); }
   .a-state { padding: 2px 8px; font-size: var(--fs-xs); font-weight: 700; background: var(--miel); }
   .a-state.done { background: var(--ink); color: var(--paper); }
-  .badges { grid-column: 1 / -1; list-style: none; padding: 0; margin: var(--s-3) 0 0; display: flex; flex-wrap: wrap; gap: 5px; }
-  /* Attributs : petite ligne pictogramme + texte sous l'adresse (plus de pastilles encadrées). */
-  .tags { grid-column: 1 / -1; list-style: none; padding: 0; margin: var(--s-2) 0 0; display: flex; flex-wrap: wrap; align-items: center; column-gap: var(--s-3); row-gap: 2px; }
-  .tags :global(.attr-chip) { border: 0; padding: 0; font-size: var(--fs-sm); }
-  .tags li { display: flex; } /* attributs liés (44 px) et non liés centrés sur la même ligne */
+  .badges { list-style: none; padding: 0; margin: var(--s-2) 0 0; display: flex; flex-wrap: wrap; gap: 5px; }
+  /* Spécialités : pastilles du kit (AttrChip), cliquables quand leur page existe. */
+  .tags { list-style: none; padding: 0; margin: var(--s-2) 0 var(--s-5); display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-2); }
+  .tags li { display: flex; }
 
-  .banner { display: flex; gap: var(--s-2); align-items: flex-start; margin-top: var(--s-4); margin-bottom: 0; padding: var(--s-4); font-size: var(--fs-sm); background: var(--ink); color: var(--paper); }
+  /* Journal de ce café : une ligne par passage, la date puis son statut. */
+  .passes { list-style: none; margin: 0; padding: 0; border-top: var(--hairline); }
+  .passes li { display: flex; align-items: center; justify-content: space-between; gap: var(--s-3); min-height: var(--row-h); border-bottom: var(--hairline); }
+  .p-day { font-weight: 700; }
+  .p-day::first-letter { text-transform: uppercase; }
 
-  .side { display: grid; gap: var(--s-6); margin-top: var(--s-5); align-content: start; }
-  .infos :global(h2) { margin-bottom: var(--s-3); }
-
-  .content { padding-bottom: var(--s-7); }
   .editorial { margin-top: var(--s-7); padding: var(--s-6) max(var(--gutter), calc((100% - 46rem) / 2)); background: color-mix(in oklab, var(--praline) 80%, var(--paper)); color: var(--ink); } /* Praline éclaircie : Cobalt dessus à 4,7:1 (4,2 sur la Praline pure) */
   .editorial :global(h2) { margin: 0 0 var(--s-4); }
   @media (min-width: 64rem) { .editorial :global(h2) { margin-bottom: var(--s-5); } }
@@ -325,7 +445,8 @@ const cited = edito ? specs.find((s) => { const k = s.toLocaleLowerCase('fr'); r
   .small { font-size: var(--fs-xs); color: var(--muted); margin: var(--s-3) 0 0; }
   .sources :global(.notice) { margin-top: var(--s-3); }
 
-  /* ── Desktop ≥ 1024 : conteneur de la page (aligné sur l'en-tête et le pied), contenu 2/3 + aside 1/3, galerie cadrée à hauteur limitée. ── */
+  /* ── Bureau ≥ 1024 : conteneur de la page (aligné sur l'en-tête et le pied), photo, bandeau et contenu à gauche (2/3), disponibilité et actions à droite (1/3).
+     La photo reste dans sa colonne, à hauteur limitée (CafeGallery) : jamais étirée sur toute la largeur. ── */
   @media (min-width: 64rem) {
     .back-row, .layout { width: min(100% - 2 * var(--gutter), var(--page-max)); margin-inline: auto; }
     .back-row { padding-block: var(--s-5) var(--s-4); }
@@ -334,8 +455,13 @@ const cited = edito ? specs.find((s) => { const k = s.toLocaleLowerCase('fr'); r
     .content { grid-column: 1; grid-row: 2; }
     .side { grid-column: 2; grid-row: 1 / span 2; margin-top: 0; }
     .side.is-sticky { position: sticky; top: calc(73px + var(--s-5)); } /* sous l'en-tête collant (73 px au desktop) */
-    .head, .addresses, .banner, .side, .no-photo, .content > :global(*:not(.editorial, .nearby)), .content > .nearby > :global(*:not(ul)) { width: 100%; }
-    .editorial { padding-inline: var(--s-6); }
+    .side, .content > :global(*:not(.editorial, .nearby)), .content > .nearby > :global(*:not(ul)) { width: 100%; }
+    .head { padding: var(--s-5); }
+    .head h1 { font-size: var(--fs-xl); }
+    .hero-sticker { right: var(--s-5); bottom: -44px; width: 128px; }
+    .has-sticker .kicker { min-height: 40px; padding-right: 150px; }
+    .no-photo { padding: var(--s-4) 0; }
     .no-photo img { max-height: 180px; }
+    .editorial { padding-inline: var(--s-6); }
   }
 </style>

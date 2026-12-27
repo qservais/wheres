@@ -78,6 +78,7 @@ Astro 7 en SSR sur Cloudflare Workers (`src/worker.ts`), D1 + Drizzle (`migratio
   « Les prix » pour la liste de prix d'un café (« la carte » est le plan), « Café filtre » pour la pastille, « woffees » expliqués à leur première apparition sur une page (« les points de la maison »).
   Jamais « enseigne » ni « famille » dans un texte public. Les noms de variables et de tables ne changent pas ; `tests/e2e/vocabulaire.spec.ts` échoue si un ancien mot revient.
 - Les pages publiques envoient `Cache-Control: public, s-maxage=300` à un invité (`private, no-store` à un membre), mais rien ne les met en cache aujourd'hui : le Worker rend chaque requête. Pour un invité, aucun rendu serveur d'une page publique ne dépend de l'utilisateur, d'un cookie ou de l'User-Agent : c'est ce qui rend le cache activable plus tard (`docs/activer-le-cache-des-pages.md`).
+- Tout nouvel écran réutilise le kit d'interface (actions `.act`, `Seg`, `ActionRow`, `AttrChip`, `OpenRow`, `PassTicket`) et ses rôles de `tokens.css` : `docs/DESIGN-SYSTEM.md`, galerie `/fr/dev/kit/`.
 - Conception et mode d'emploi des Éclaireurs : `docs/eclaireurs.md`. Mesure d'audience : `docs/mesure-audience.md`. Notifications : `docs/notifications.md`.
 
 ## Tests et mise en prod

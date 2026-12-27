@@ -1,6 +1,6 @@
 import { test, expect, type Page } from '@playwright/test';
 
-// Fiche café (kit V8 § 2) : rangée de 3 actions (Y aller | À visiter | Tamponner / Encore un tampon), ligne d'état compacte.
+// Fiche café (issue 207) : deux actions en pilule (Y aller | Tamponner / Encore un tampon), « À visiter » en signet sur la photo, ticket Miel dès le premier passage.
 // Règle : un seul CTA de visite visible à la fois. La barre du bas (mobile) porte toujours retour + Passeport, et garde
 // le CTA de visite tant que la rangée n'est pas entièrement dégagée entre l'en-tête et la barre. Desktop : pas de barre.
 const FICHE = '/fr/belgique/liege/8grams-store/';
@@ -28,14 +28,18 @@ async function oneCta(page: Page) {
   await expect(barMain(page)).toHaveCount(1);
 }
 
-test('rangée de 3 actions : même hauteur, ≥ 44 px, alignées, jusqu’à 320 px', async ({ page }) => {
+test('rangée de 2 actions : même hauteur (54 px du kit), alignées, jusqu’à 320 px ; « À visiter » est le signet de la photo, cible de 44 px', async ({ page }) => {
   for (const width of [320, 390, 430]) {
     await page.setViewportSize({ width, height: 800 });
     await page.goto(FICHE);
-    const boxes = await page.locator('.trio > :is(a, button, p):visible, .trio .go-there-btn').evaluateAll((els) => els.map((e) => e.getBoundingClientRect().toJSON()));
-    expect(boxes, `${width}px`).toHaveLength(3);
-    for (const b of boxes) { expect(b.height).toBeGreaterThanOrEqual(44); expect(Math.abs(b.top - boxes[0].top)).toBeLessThan(1); expect(Math.abs(b.height - boxes[0].height)).toBeLessThan(1); }
-    expect(boxes[2].right).toBeLessThanOrEqual(width);
+    const boxes = await page.locator('.trio .act:visible').evaluateAll((els) => els.map((e) => e.getBoundingClientRect().toJSON()));
+    expect(boxes, `${width}px`).toHaveLength(2);
+    for (const b of boxes) { expect(b.height).toBeGreaterThanOrEqual(52); expect(Math.abs(b.top - boxes[0].top)).toBeLessThan(1); expect(Math.abs(b.height - boxes[0].height)).toBeLessThan(1); }
+    expect(boxes[1].right).toBeLessThanOrEqual(width);
+    expect(boxes[1].width).toBeGreaterThan(boxes[0].width); // l'action principale est la plus large
+    const fav = page.locator('.hero-tools').getByRole('link', { name: 'À visiter' }), box = (await fav.boundingBox())!;
+    expect(Math.min(box.width, box.height)).toBeGreaterThanOrEqual(44);
+    await expect(fav).toHaveAttribute('href', `/fr/connexion/?next=${encodeURIComponent(FICHE)}`);
   }
 });
 
@@ -79,14 +83,20 @@ test('QR scanné sans compte : libellé court « Tamponner » jamais tronqué, p
   }
 });
 
-test('barre du bas : retour à gauche (libellé quand la rangée est visible) et Passeport, sans second retour en haut', async ({ page }) => {
+test('barre du bas : retour à gauche (libellé quand la rangée est visible) et Passeport ; en haut, le retour rond de la photo', async ({ page }) => {
   await page.goto(FICHE);
   const back = page.locator('.dock [data-context-back]');
   await expect(back).toBeVisible();
   await expect(back).toHaveAttribute('href', '/fr/belgique/liege/');
   await expect(back).toHaveAccessibleName(/Retour : Liège/);
   await expect(page.locator('.dock').getByRole('link', { name: 'Passeport' })).toBeVisible();
-  await expect(page.locator('.back-row [data-context-back]')).toBeHidden();
+  // Issue 207 : le retour est aussi un rond posé sur la photo, même destination, nom accessible entier.
+  const top = page.locator('.back-row [data-context-back]');
+  await expect(top).toBeVisible();
+  await expect(top).toHaveAttribute('href', '/fr/belgique/liege/');
+  await expect(top).toHaveAccessibleName(/Retour : Liège/);
+  const round = (await top.boundingBox())!;
+  expect([Math.round(round.width), Math.round(round.height)]).toEqual([44, 44]);
   // Le contenu de fin de page reste au-dessus de la barre.
   await page.evaluate(() => scrollTo(0, document.body.scrollHeight));
   const [dock, last] = await Promise.all([page.locator('.dock .tabbar').boundingBox(), page.locator('footer a').last().boundingBox()]);
@@ -116,27 +126,39 @@ test.describe('connecté', () => {
   test.beforeEach(async ({ context, baseURL }) => {
     await context.addCookies([{ name: '__Secure-better-auth.session_token', value: cookie!, domain: new URL(baseURL!).hostname, path: '/', secure: true, httpOnly: true, sameSite: 'Lax' }]);
   });
-  test('ligne d’état compacte, une seule progression, un seul CTA', async ({ page }) => {
+  test('état du jour au plus une fois, un seul ticket du passeport, un seul CTA, signet « À visiter » avec son état', async ({ page }) => {
     await page.goto(FICHE);
-    await expect(page.locator('.status-line .p-status:visible')).toHaveCount(1);
-    const status = await page.locator('.status-line .p-status:visible').textContent();
-    if (/passage/.test(status!)) {
-      await expect(page.locator('.status-line').getByRole('link', { name: /Voir mon journal/ })).toHaveAttribute('href', '/fr/passport/journal/');
-      expect(status).toMatch(/^\d+ passages?$/); // le statut de chaque passage reste au journal (issue 114)
-    }
-    else expect(status).toMatch(/Pas encore visité|aujourd/);
-    await expect(page.locator('progress:visible')).toHaveCount(1);
-    await expect(page.locator('[data-city-progress] .pg-hint')).toHaveText(/^(Encore (?![01] )\d+ cafés à découvrir|Plus qu’un café à découvrir|Ville complète)$/);
+    // Plus de « Pas encore visité » ni de compteur sous la rangée : seul l'état du jour s'y dit, le reste est dans le ticket Miel.
+    const status = page.locator('.status-line .p-status:visible');
+    expect(await status.count()).toBeLessThanOrEqual(1);
+    if (await status.count()) await expect(status).toHaveText(/aujourd/);
+    await expect(page.locator('progress:visible')).toHaveCount(0);
+    expect(await page.locator('[data-pass-ticket]').count()).toBeLessThanOrEqual(1);
+    const fav = page.locator('.hero-tools').getByRole('button', { name: 'À visiter' });
+    await expect(fav).toHaveAttribute('aria-pressed', /^(true|false)$/);
+    expect(Math.min(...Object.values((await fav.boundingBox())!).slice(2))).toBeGreaterThanOrEqual(44);
     await oneCta(page);
   });
-  test('café déjà visité un autre jour : « Dernier passage le … » sous le résumé ; un invité ne reçoit rien', async ({ page, browser }) => {
+  test('café déjà visité un autre jour : ticket Miel « N passages », « Dernier le … », passeport de la ville ; onglet Journal ; un invité ne reçoit rien', async ({ page, browser }) => {
     const deja = '/fr/belgique/liege/balio-cafe/'; // visites datées du compte de test (scripts/e2e-prepare.ts), jamais tamponné par ces tests
     await page.goto(deja);
-    await expect(page.locator('.status-line .p-status:visible')).toHaveText(/^\d+ passages$/);
-    await expect(page.locator('[data-last-visit]')).toHaveText(/^Dernier passage le (1er|\d{1,2}) \S+( \d{4})?$/);
+    const ticket = page.locator('[data-pass-ticket]');
+    await expect(ticket.locator('[data-visit-count]')).toHaveText(/^\d+ passages$/); // le statut de chaque passage reste au journal (issue 114)
+    await expect(ticket.locator('[data-last-visit]')).toHaveText(/^Dernier le (1er|\d{1,2}) \S+( \d{4})?$/);
+    await expect(ticket.getByRole('link', { name: /Passeport de Liège/ })).toHaveAttribute('href', '/fr/passport/');
+    await expect(ticket.locator('.pt-n')).toHaveText(/^\d+\s\/\s\d+$/);
+    for (const a of await ticket.getByRole('link').all()) expect((await a.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+    // Le haut du ticket mène au journal de ce café : l'onglet, rendu par le serveur, avec un passage par ligne et la porte vers le journal entier.
+    await ticket.getByRole('link', { name: /passages/ }).click();
+    await expect(page).toHaveURL(/balio-cafe\/\?vue=journal#vues$/);
+    await expect(page.locator('.seg a[aria-current="page"]')).toHaveText('Journal');
+    expect(await page.locator('.passes li').count()).toBeGreaterThan(1);
+    await expect(page.getByRole('link', { name: /Ouvrir dans mon journal/ })).toHaveAttribute('href', /\/fr\/passport\/journal\/\?cafe=/);
+    await page.goBack();
+    await expect(page.locator('.seg a[aria-current="page"]')).toHaveText('Infos');
     const guest = await (await browser.newContext()).newPage();
-    await guest.goto(deja);
-    expect(await guest.content()).not.toMatch(/Dernier passage|data-last-visit/);
+    await guest.goto(`${deja}?vue=journal`);
+    expect(await guest.content()).not.toMatch(/Dernier (passage|le)|data-last-visit|data-pass-|Journal<|class="passes/);
     await guest.context().close();
   });
   test('position déjà permise : l’explication de la lecture de position ne se répète plus', async ({ page, context, browserName }) => {
@@ -323,7 +345,7 @@ test.describe('connecté', () => {
 });
 
 for (const width of [320, 390]) test(`barre à ${width} px : l’action reste tant que la rangée est masquée, même en partie ; dégagée, deux sorties nommées`, async ({ page }) => {
-  await page.setViewportSize({ width, height: 560 }); // petit écran : la rangée arrive sous la barre, comme avec une photo haute
+  await page.setViewportSize({ width, height: 440 }); // petit écran : la rangée arrive sous la barre (fiche plein cadre : elle est plus haut qu'avant)
   await page.goto(FICHE);
   const root = page.locator('[data-cafe-actions]'), row = page.locator('.trio');
   /** Pose le bas de la rangée à `gap` px au-dessus du haut de la barre (négatif : dessous). */

@@ -1,6 +1,7 @@
 ---
-// Actions de la fiche café (kit V8 § 2) : une rangée de 3 actions « Y aller » | « À visiter » | « Tamponner / Encore un tampon »,
-// puis une ligne d'état compacte (« 2 passages · Voir mon journal » ou « Pas encore visité ») et, dessous, « Dernier passage le 12 mars ».
+// Actions de la fiche café (kit d'interface, issue 207) : deux actions en pilule, « Y aller » | « Tamponner / Encore un tampon ».
+// « À visiter » est le signet posé sur la photo (page de la fiche, même formulaire data-fav, branché ici). Les passages et le passeport
+// de la ville sont dans le ticket Miel de l'onglet Infos (PassTicket, [data-pass-slot]) ; il ne reste ici que l'état du jour.
 // Règle : un seul CTA de visite visible à la fois. Sur mobile, la barre du bas (TabBar, variante actions) porte toujours
 // le retour et le Passeport ; elle ne montre le CTA de visite que si celui de la rangée est hors écran
 // (IntersectionObserver → data-inline-cta). Desktop : pas de barre.
@@ -13,7 +14,6 @@ import Icon from './Icon.astro';
 import ContextBack from './ContextBack.astro';
 import TabBar from './TabBar.astro';
 import GoThere from './GoThere.astro';
-import Progress from './Progress.astro';
 import { env } from 'cloudflare:workers';
 import { getDb } from '../db/client';
 import CityComplete from './CityComplete.astro';
@@ -22,7 +22,6 @@ import { and, eq } from 'drizzle-orm';
 import { cityReferenceCafeIds } from '../domain/collection';
 import { todayInBrussels } from '../domain/secret-stickers';
 import { cafeData } from '../lib/once';
-import { lastVisitLine, leftHint } from '../lib/cafe-status';
 import { evaluateBadges, listUserBadges, type Progress as BadgeProgress } from '../domain/badges';
 import { cities, userBadges } from '../db/schema';
 import { backCopy, backState, REBONJOUR } from '../lib/rebonjour';
@@ -34,8 +33,6 @@ import { CONFIRMED_VISIT_STICKER, stickerById, stickerSrc } from '../lib/sticker
 
 interface Props {
   cafeId: string; cafeSlug: string; next: string; city: { slug: string; name: string; country: string };
-  /** Carnet de la ville (« Liège 3/38 », cafés distincts), null sans liste de référence ou sans compte. */
-  progress?: { visited: number; total: number } | null;
   /** « Y aller » : coordonnées et id du menu (partagé avec la ligne Itinéraire des infos pratiques). */
   go: { id: string; lat: number; lon: number; name: string };
   /** Quartier et tags du café : annotation « Ce café compte pour… » sur un café pas encore visité. */
@@ -43,7 +40,7 @@ interface Props {
   /** Retour de la barre du bas : page parente canonique (ville), remplacée par la vraie provenance si elle est sûre. */
   back: { path: string; name: string };
 }
-const { back, cafeId, cafeSlug, next, city, progress = null, go, place } = Astro.props;
+const { back, cafeId, cafeSlug, next, city, go, place } = Astro.props;
 const user = Astro.locals.user;
 const db = getDb(env);
 const pre = cafeData(Astro.locals, cafeId);
@@ -60,8 +57,6 @@ const cityDone = (Astro.url.searchParams.get('timbres') ?? '').split(',').includ
 const sheetId = `visite-${cafeSlug}`;
 const confirmId = `confirmer-${cafeSlug}`;
 const todayVisit = mine.find((v) => v.on === today && !v.retro); // un souvenir n'est pas la visite du jour
-// Le résumé ne dit plus le statut de chaque passage (« Visite notée » se lisait comme un avis sur le café) : il reste au journal.
-const lastVisit = lastVisitLine(mine, today);
 const pastId = `souvenir-${cafeSlug}`;
 // « Rebonjour ! » : « Tamponné » rouvre une feuille qui dit quand repasser, puis propose de tamponner à nouveau (2 h après le premier tampon du jour).
 // Rendue pour tout membre : un premier tampon posé sans recharger la remplit (script). Elle se relit à chaque ouverture, l'heure a tourné.
@@ -73,7 +68,6 @@ const thisMonth = today.slice(0, 7);
 const souvenir = Astro.url.searchParams.has('souvenirs') ? { added: Number(Astro.url.searchParams.get('souvenirs')) || 0, woffees: earned } : null;
 const momentSrc = stickerSrc(stickerById(CONFIRMED_VISIT_STICKER)); // « Tamponné ! » : moment de succès, pas un badge
 const barState = !user ? 'guest' : todayVisit ? (todayVisit.c === 'confirmed' ? 'done' : 'declared') : state && state.visits > 0 ? 'again' : 'new';
-const left = progress ? progress.total - progress.visited : 0;
 const goLabel = scan ? 'Tamponner mon passeport' : barState === 'again' ? 'Encore un tampon' : 'Tamponner';
 const rowLabel = 'Tamponner'; // la case de la rangée est trop étroite pour un libellé long (« Encore un tampon » tronqué en 375 px)
 // Premier gain, dit à l'invité qui scanne : première visite confirmée + First Sip + Premier tampon (montants de WOFFEE_RULES).
@@ -96,35 +90,21 @@ const [tFrom, tTo, tVisit] = (Astro.url.searchParams.get('ticket') ?? '').split(
 const ticket = user && status && tTo >= tFrom && tTo - tFrom <= TICKET_WINDOW_MS ? await visitTicket(db, user.id, cafeId, new Date(tFrom), new Date(tTo), 'fr', tVisit) : null;
 // « Et maintenant ? » : dès que le café est au passeport, l'objectif suivant reste sous la rangée (dans le ticket tant qu'il est là).
 const goal = ticket ? ticket.next : user && state && state.visits > 0 ? await nextGoal(db, 'fr', await evaluateBadges(db, user.id, new Date(), { award: false })) : null;
-const passages = (n: number) => `${n} passage${n > 1 ? 's' : ''}`;
-const visitCount = passages(state?.visits || 1);
 ---
 <div class="cafe-actions" data-cafe-actions data-moment-src={momentSrc} data-lat={go.lat} data-lon={go.lon} data-scan={scan ? '' : undefined}>
   {flash === 'confirmed' && <div class="moment" data-moment><img src={momentSrc} alt="" width="240" height="240" /></div>}
 
-  <!-- Rangée de 3 actions, même hauteur. La 3e suit l'état ([data-bar], mis à jour par le script). -->
-  <div class="trio" data-bar={barState} data-inline-cta>
-    <GoThere id={go.id} lat={go.lat} lon={go.lon} name={go.name} />
-    {user ? (
-      <form method="post" action="/api/favorites/" data-fav>
-        <input type="hidden" name="cafeId" value={cafeId} />
-        <input type="hidden" name="next" value={next} />
-        <button type="submit" class="trio-btn fav" aria-pressed={state?.favorite ? 'true' : 'false'}>
-          <span class="swap"><Icon name="bookmark" size={22} class="off" /><Icon name="bookmark-filled" size={22} class="on" /></span>
-          <span class="off">À visiter</span><span class="on">Enregistré</span>
-        </button>
-      </form>
-    ) : (
-      <a class="trio-btn" href={login}><Icon name="bookmark" size={22} />À visiter</a>
-    )}
+  <!-- Deux actions en pilule (kit : .act). La seconde suit l'état ([data-bar], mis à jour par le script). -->
+  <div class="trio act-duo" data-bar={barState} data-inline-cta>
+    <GoThere id={go.id} lat={go.lat} lon={go.lon} name={go.name} btnClass="act" />
     {user ? (
       <>
-        <button type="button" class="trio-btn visit-btn go" popovertarget={sheetId} data-when="new again"><Icon name="nav-checkin" size={22} /><span>{rowLabel}</span></button>
-        <button type="button" class="trio-btn visit-btn stamped" popovertarget={backId} data-when="done"><span class="tick" aria-hidden="true"><Icon name="check-circle" size={22} /></span>Tamponné</button>
-        <button type="submit" form={confirmId} class="trio-btn visit-btn" data-submit data-when="declared"><Icon name="visit-onsite" size={22} /><span>Confirmer sur place</span></button>
+        <button type="button" class="act act-main visit-btn go" popovertarget={sheetId} data-when="new again"><Icon name="nav-checkin" size={22} /><span>{rowLabel}</span></button>
+        <button type="button" class="act act-main visit-btn stamped" popovertarget={backId} data-when="done"><span class="tick" aria-hidden="true"><Icon name="check-circle" size={22} /></span>Tamponné</button>
+        <button type="submit" form={confirmId} class="act act-main visit-btn" data-submit data-when="declared"><Icon name="visit-onsite" size={22} /><span>Confirmer sur place</span></button>
       </>
     ) : (
-      <a class="trio-btn visit-btn go" href={login}><Icon name="nav-checkin" size={22} /><span>{rowLabel}</span></a>
+      <a class="act act-main visit-btn go" href={login}><Icon name="nav-checkin" size={22} /><span>{rowLabel}</span></a>
     )}
   </div>
 
@@ -140,13 +120,8 @@ const visitCount = passages(state?.visits || 1);
   <div class="status-line">
     {user ? (
       <>
-        <p class="p-status" data-when="new">Pas encore visité</p>
-        <p class="p-status" data-when="again"><span data-visit-count>{visitCount}</span></p>
         <p class="p-status" data-when="declared"><Icon name="visit-declared" size={18} />Notée aujourd’hui</p>
         <p class="p-status" data-when="done"><Icon name="visit-onsite" size={18} />Confirmée aujourd’hui</p>
-        <a class="p-link" href="/fr/passport/journal/" data-when="again declared done">Voir mon journal<Icon name="arrow-right" size={16} /></a>
-        <!-- Toujours rendue pour un membre : le script la remplace après une visite ajoutée. -->
-        <p class="p-last" data-last-visit data-when="again" hidden={!lastVisit}>{lastVisit}</p>
       </>
     ) : <p class="p-status">Garde la trace de tes cafés dans un passeport, c’est gratuit.</p>}
   </div>
@@ -168,12 +143,6 @@ const visitCount = passages(state?.visits || 1);
       <Icon name="medal" size={18} />
       <span>Ce café compte pour <strong>{counts.name}</strong> · {counts.p.current}/{counts.p.target}</span>
     </p>
-  )}
-  {progress && (
-    <div class="p-city" data-city-progress data-total={progress.total}>
-      <Progress label={`Passeport de ${city.name}`} value={progress.visited} max={progress.total}
-        hint={leftHint(left)} />
-    </div>
   )}
 
   <TabBar lang="fr" label="Actions du café">
@@ -293,7 +262,6 @@ const visitCount = passages(state?.visits || 1);
   import { track } from '../scripts/analytics';
   import { haversineMeters, MAX_ACCURACY_M, VISIT_RADIUS_M } from '../lib/geo';
   import { locationAllowed } from '../lib/locate';
-  import { leftHint } from '../lib/cafe-status';
   import { shrinkPhoto } from '../scripts/photo';
   import { revealBadges } from '../scripts/sticker-reveal';
   import { backCopy, backState, REBONJOUR, REBONJOUR_FAIL } from '../lib/rebonjour';
@@ -386,28 +354,19 @@ const visitCount = passages(state?.visits || 1);
     ticket.classList.add('is-leaving');
   });
 
-  /** Met l'état à jour après une visite, sans recharger : bloc et barre, carnet de la ville, solde, ville complétée, puis le ticket. */
+  /** Met l'état à jour après une visite, sans recharger : bloc et barre, solde, ville complétée, puis le ticket de tampon et le ticket du passeport. */
   function applyVisit(r: VisitResult, today: string, back = false) {
     const cta = actions?.querySelector<HTMLElement>('[data-bar]');
     if (!actions || !cta) return;
     // Le ticket est rendu par le serveur, le même qu'après la redirection sans JS : on le demande tout de suite, il se pose après le tampon et les stickers.
-    const url = `${location.pathname}?visite=${r.ticket.status}&ticket=${r.ticket.from}-${r.ticket.to}-${r.visit.id}`;
+    const vue = new URLSearchParams(location.search).get('vue'); // l'onglet ouvert reste ouvert
+    const url = `${location.pathname}?visite=${r.ticket.status}&ticket=${r.ticket.from}-${r.ticket.to}-${r.visit.id}${vue ? `&vue=${encodeURIComponent(vue)}` : ''}`;
     const page = fetch(url).then((res) => (res.ok ? res.text() : null), () => null);
     const was = cta.dataset.bar;
     if (r.visit.visitedOn === today) cta.dataset.bar = r.confirmed ? 'done' : 'declared';
     else if (was === 'new') cta.dataset.bar = 'again';
     if (backSheet && r.confirmed && r.visit.visitedOn === today && r.visit.confirmedAt) backSheet.dataset.first = String(r.visit.confirmedAt); // d'où « Rebonjour ! » compte ses 2 h
     actions.querySelectorAll<HTMLElement>('.tab-main.go > span').forEach((s) => { s.textContent = s.dataset.away = 'Encore un tampon'; }); // la rangée garde « Tamponner »
-    // Carnet de la ville : cafés distincts, une revisite ne compte pas deux fois.
-    const city = actions.querySelector<HTMLElement>('[data-city-progress]');
-    const bar = city?.querySelector('progress');
-    if (was === 'new' && city && bar && bar.value < bar.max) {
-      bar.value += 1;
-      const total = Number(city.dataset.total), left = total - bar.value;
-      city.querySelector('.pg-label span:last-child')!.textContent = `${bar.value} / ${total}`;
-      const hint = city.querySelector('.pg-hint');
-      if (hint) hint.textContent = leftHint(left);
-    }
     actions.querySelector('[data-ticket]')?.remove(); // un nouveau tampon remplace le ticket précédent
     const bal = document.querySelector<HTMLElement>('[data-woffee-balance]');
     if (bal && r.woffees) {
@@ -424,12 +383,18 @@ const visitCount = passages(state?.visits || 1);
       if (!actions.isConnected) return; // déjà sur un autre écran : celui-ci sera relu en revenant
       if (!html) return location.replace(`${url}#ticket`); // repli : la page entière, rendue par le serveur
       const doc = new DOMParser().parseFromString(html, 'text/html');
-      for (const sel of ['[data-ticket-slot]', '[data-next]', '[data-visit-count]', '[data-last-visit]']) {
+      for (const sel of ['[data-ticket-slot]', '[data-next]']) {
         const fresh = doc.querySelector(sel), old = actions.querySelector(sel);
         if (!fresh || !old) continue;
         // La région aria-live du ticket reste en place et reçoit son contenu : remplacée toute remplie, elle ne serait pas annoncée.
         if (sel === '[data-ticket-slot]') old.replaceChildren(...document.adoptNode(fresh).childNodes);
         else old.replaceWith(document.adoptNode(fresh));
+      }
+      // Ticket Miel de l'onglet Infos (passages ici, passeport de la ville) : hors de ce bloc, relu dans la même page.
+      // Avec lui, les onglets (« Journal » naît au premier passage) et la liste des passages.
+      for (const sel of ['[data-pass-slot]', '#vues', '[data-journal-slot]']) {
+        const fresh = doc.querySelector(sel);
+        if (fresh) main.querySelector(sel)?.replaceChildren(...document.adoptNode(fresh).childNodes);
       }
       countTotal();
       actions.querySelector('[data-ticket]')?.scrollIntoView({ block: 'nearest' });
@@ -616,7 +581,7 @@ const visitCount = passages(state?.visits || 1);
 </script>
 
 <style>
-  .cafe-actions { display: grid; gap: var(--s-3); container-type: inline-size; }
+  .cafe-actions { display: grid; gap: var(--s-3); }
   /* Moment « Tamponné ! » (créé aussi en JS, d'où :global) : une carte de papier se pose au centre de l'écran, le cachet s'abat dessus,
      puis les deux sont repris par le haut. Une carte, pas une bande pleine largeur : elle se lit sur n'importe quelle photo sans barrer l'écran.
      Décoratif : le message d'état porte l'information. Sous mouvement réduit, posé d'emblée puis retiré par le script. */
@@ -644,30 +609,14 @@ const visitCount = passages(state?.visits || 1);
     26%, 84% { opacity: 1; scale: 1; rotate: -6deg; translate: 0; clip-path: inset(-10%); }
     100% { opacity: 1; scale: 1; rotate: -6deg; translate: 0 -40px; clip-path: inset(-10% -10% 100%); }
   }
-  /* Rangée « Y aller » | « À visiter » | visite : trois cases de même hauteur (≥ 44 px), icône au-dessus du libellé sur mobile. */
-  .trio { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--s-2); align-items: stretch; }
-  .trio form, .trio :global(.go-there) { display: contents; }
-  .trio :global(.go-there-btn), .trio-btn {
-    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; width: 100%; height: 100%; min-height: 64px;
-    margin: 0; padding: var(--s-2) 6px; border: 2px solid var(--ink); border-radius: 0; background: transparent; color: var(--ink);
-    font: 700 var(--fs-sm)/1.15 var(--font-ui); text-align: center; text-decoration: none; cursor: pointer; overflow-wrap: anywhere;
-  }
-  .trio :global(.go-there-btn:focus-visible), .trio-btn:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
-  @container (min-width: 32rem) {
-    .trio :global(.go-there-btn), .trio-btn { flex-direction: row; min-height: 52px; font-size: var(--fs-md); gap: var(--s-2); }
-  }
-  .trio-btn .swap { display: grid; }
-  .trio-btn .swap > :global(*) { grid-area: 1 / 1; transition: opacity .15s ease, scale .2s var(--ease-out); }
-  .fav[aria-pressed='true'] { background: var(--ink); color: var(--paper); }
-  .fav[aria-pressed='true'] > .off, .fav:not([aria-pressed='true']) > .on { display: none; }
-  .fav:not(:disabled):active .swap { scale: .9; }
+  /* Rangée « Y aller » | visite : l'allure et la place des deux pilules viennent du kit (.act-duo, .act, tokens.css). */
+  .trio :global(.go-there) { display: contents; }
 
-  /* Ligne d'état compacte sous la rangée : état à gauche, lien « Voir mon journal » à droite. */
-  .status-line { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; column-gap: var(--s-3); min-height: var(--tap); border-bottom: 1px solid color-mix(in oklab, var(--ink) 23%, transparent); }
+  /* Ligne d'état du jour sous la rangée (notée, confirmée) ; pour un invité, l'invitation au passeport. Rien un jour sans passage. */
+  .status-line { display: flex; flex-wrap: wrap; align-items: center; column-gap: var(--s-3); }
+  .cafe-actions:has(:is([data-bar='new'], [data-bar='again'])) .status-line { display: none; } /* rien à dire : pas d'écart réservé */
   .p-status { display: flex; align-items: center; gap: 6px; margin: 0; font: 600 var(--fs-sm)/1.35 var(--font-ui); }
   .p-status :global(.icon) { flex: none; }
-  .p-last { flex-basis: 100%; margin: 0; padding-bottom: var(--s-2); font: 400 var(--fs-sm)/1.4 var(--font-ui); }
-  .p-last[hidden] { display: none; }
   .p-counts, .p-next { display: flex; align-items: center; gap: var(--s-2); margin: 0; padding: var(--s-2) var(--s-3); background: color-mix(in oklab, var(--miel) 35%, var(--paper)); font-size: var(--fs-sm); }
   .p-counts :global(.icon), .p-next :global(.icon) { flex: none; }
   .p-next[hidden], .tk-slot:empty, .cafe-actions:has([data-ticket]) .p-next { display: none; }
@@ -675,9 +624,6 @@ const visitCount = passages(state?.visits || 1);
   .p-next a { display: inline-block; padding-block: 12px; margin-block: -12px; font-weight: 700; }
   /* L'aplat monte (même masque que les révélations du site), jamais un fondu. */
   .p-next[data-fresh] { animation: unveil-up .45s var(--ease-out) both; }
-  .p-city { display: grid; gap: var(--s-2); }
-  .p-link { display: inline-flex; align-items: center; gap: 4px; min-height: var(--tap); font-size: var(--fs-sm); font-weight: 700; text-decoration: none; }
-  .p-link:hover { text-decoration: underline; }
 
   /* État courant : chaque [data-when] n'apparaît que s'il nomme l'état du CTA du bloc (bloc et barre). */
   .cafe-actions:has([data-bar='guest']) :global([data-when]:not([data-when~='guest'])),
@@ -686,12 +632,7 @@ const visitCount = passages(state?.visits || 1);
   .cafe-actions:has([data-bar='declared']) :global([data-when]:not([data-when~='declared'])),
   .cafe-actions:has([data-bar='done']) :global([data-when]:not([data-when~='done'])) { display: none !important; }
 
-  /* CTA de visite du bloc : aplat Miel, texte Cobalt (≈ 4,9:1). */
-  .trio .visit-btn { border-color: var(--miel); background: var(--miel); color: var(--ink); font-weight: 800; }
-  .visit-btn:active { background: color-mix(in oklab, var(--miel) 82%, var(--ink)); }
-  .visit-btn:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
   .visit-btn:disabled { cursor: progress; opacity: .7; }
-  .trio .stamped { padding-inline: 2px; } /* « Tamponné » tient sur une ligne à 320 px */
   .state .stamped { appearance: none; border: 0; padding: 0; cursor: pointer; display: flex; margin: 0; align-items: center; justify-content: center; gap: var(--s-2); background: var(--miel); color: var(--ink); font: 800 var(--fs-md)/1 var(--font-ui); }
   .tick { display: grid; place-items: center; rotate: -8deg; }
   /* Tampon du jour : il s'abat une fois, juste après la confirmation. */

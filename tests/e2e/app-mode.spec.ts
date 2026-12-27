@@ -18,6 +18,7 @@ const PAGES = [
   ['méthode des horaires', '/fr/methode/horaires/'],
   ['prototype créneau (dev)', '/fr/dev/creneau/?jour=2026-12-31&debut=14:00&duree=60'],
   ['prototype ticket court (dev)', '/fr/dev/ticket/'],
+  ['kit d’interface (dev)', '/fr/dev/kit/'],
   ['prototype mon Liège (dev)', '/fr/dev/mon-liege/?a=grain-liege&ma=filtre&b=kawa-liege&mb=papoter&c=posi-liege&mc=brunch&dessin=liege&vue=invite'],
   ['prototype café d’après (dev)', '/fr/dev/cafe-dapres/?vue=story'],
 ] as const;
