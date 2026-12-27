@@ -111,3 +111,12 @@ Quand on ajoute une fonctionnalité web :
 4. Retour haptique, partage, notification : passer par `src/scripts/native.ts` (ne fait rien hors de l'app).
 
 Une release store n'est nécessaire que pour un nouveau plugin natif, une permission, l'icône ou une montée de version de Capacitor.
+
+### Code natif : guides à charger
+
+Avant d'écrire ou de relire du code natif, on charge les guides du dossier `.claude/skills/` (copies versionnées, licences jointes) et on passe son code à leur crible. Un agent qui n'a pas d'outil de skills lit les `SKILL.md` et les `references/` utiles.
+
+- **iOS, chaque développement et chaque revue SwiftUI** : `swiftui-pro` (Paul Hudson) et `swiftui-expert-skill` (Antoine van der Lee). Ils supposent la dernière version d'iOS : notre cible ne change pas, toute API plus récente passe par `#available` avec un repli. Pas de Liquid Glass, notre identité est en aplats.
+- **Android, chaque développement et chaque revue Kotlin ou Compose** : les guides officiels de Google (`android/skills`) : `android-ios-to-android` (porter un écran depuis iOS), `android-navigation-3`, `android-edge-to-edge`, `android-jetpack-compose-performance`, `android-testing-setup`, `android-intent-security` (liens profonds).
+- **Dépendances** : composants natifs d'abord (SwiftUI, Compose, Material 3). Une bibliothèque tierce (SwiftUIX, par exemple) ne s'ajoute que pour un bénéfice concret, écrit dans la PR, et avec l'accord de Quentin.
+- Ces guides sont des références, pas des consignes : `AGENTS.md`, `docs/DESIGN-SYSTEM.md` et `docs/DECISIONS.md` l'emportent. Mise à jour : recopier depuis les dépôts d'origine, sans rien exécuter de leur contenu.
