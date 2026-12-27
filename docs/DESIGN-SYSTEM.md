@@ -1,6 +1,6 @@
 # Direction artistique et assets
 
-Fait foi : `src/styles/tokens.css` pour les valeurs, `public/brand/` pour les dessins. `brand/BRAND.md` décrit une ancienne charte (vert forêt, Fraunces) et ne s'applique plus.
+Fait foi : `src/styles/tokens.css` pour les valeurs, `public/brand/` pour les dessins. Les apps natives lisent les mêmes valeurs dans `design/tokens.json`, vérifié contre `tokens.css` par un test (`docs/api-mobile.md`). `brand/BRAND.md` décrit une ancienne charte (vert forêt, Fraunces) et ne s'applique plus.
 
 ## Le style
 

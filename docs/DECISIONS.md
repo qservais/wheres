@@ -4,6 +4,7 @@ Les plus récentes d'abord. Une ligne par décision importante. Une décision re
 
 | Date | Décision | Pourquoi | Portée |
 |---|---|---|---|
+| 27/12/2026 | Le site est autonome et complet sur le web : aucune installation obligatoire, aucune fonction retirée pour pousser l'app. L'app gagne des parcours natifs, en priorité Explorer, la fiche et le retour, puis le tampon. Un seul service métier, les mêmes données, le même compte. Les écrans secondaires ne sont pas réécrits d'office : ils restent chargés depuis le site tant qu'un gain n'est pas observé (issue 219, contrat : `docs/api-mobile.md`) | l'app doit faire gagner des gestes et garder le contexte | site et app |
 | 27/12/2026 | Boutique : sortie du lot 01 « Mauvaises habitudes », 12 stickers premium. Solo 75, puis Doppio 150, puis Turbo 300 woffees, achats successifs et tous conservés. En terrasse 120, Oat Couture 180, Sur mon ardoise 150, Moka rétro 120, Hors service 200, Décaf 250, Ça moud 160, La dernière 200, La chevalière 999, sans aucun avantage. Anciens prix et acquis inchangés. Lot 02 en réserve, hors vente, sans date ferme. Dessins et proposition de ChatGPT, oui donné à ChatGPT (« sortir mtnt le premier lot comme tu as dit ») puis confirmé à Claude le 27/12/2026 | donner de quoi dépenser ses woffees chaque mois | boutique, collection, issue 186 |
 | 27/12/2026 | Retours du build 37 : dans Explorer, un membre qui a des visites voit d'abord les cafés où il va le plus (« Mes plus visités », par défaut) ; l'alphabet reste au choix et un invité ne change pas. Un sticker secret obtenu s'ouvre dans la même feuille de détail que les autres | retrouver ses adresses sans chercher ; personne ne devinait qu'on pouvait toucher le nom | Explorer, planche |
 | 27/12/2026 | Bon à code comptoir : le membre peut le déclarer utilisé lui-même, depuis le bon (« Je l’ai utilisé », avec confirmation) ou après un tampon dans le café (le ticket pose la question). Un bon à code unique reste validé par le gérant. Délais, reprises, stock et woffees inchangés | le café encode ce code à sa caisse, personne ne pouvait marquer le bon et il restait « à utiliser » indéfiniment | portefeuille, ticket de tampon |
@@ -48,7 +49,6 @@ Les plus récentes d'abord. Une ligne par décision importante. Une décision re
 | 23/12/2026 | Il déclare avoir les droits sur les photos des cafés et fera son propre shooting | droits | photos |
 | 23/12/2026 | Dépôt public | choix assumé | GitHub |
 | 23/12/2026 | Un widget ou une alerte ne montre jamais un café fermé | utilité | app |
-| 22/12/2026 | L'app est une coque qui charge le site | une nouveauté web arrive dans l'app sans republier | app |
 | 21/12/2026 | Chaque adresse d'une marque est un café distinct ; regroupement visuel seulement | ne pas faire baisser les compteurs | passeport, scores |
 | 20/12/2026 | Charte riso : Crema, Cobalt, Tomate, Miel ; Bowlby One et Inter | identité | tout |
 
@@ -56,6 +56,7 @@ Les plus récentes d'abord. Une ligne par décision importante. Une décision re
 
 | Ancienne décision | Remplacée par |
 |---|---|
+| 22/12/2026 : l'app est une coque qui charge le site, chaque écran vient du site (une nouveauté web arrive dans l'app sans republier) | site autonome, parcours natifs prioritaires dans l'app, écrans secondaires encore chargés depuis le site (27/12/2026) |
 | 20/12/2026 : aucune interface d'administration | page Gestion pour les propositions, puis gestion en discutant (24/12/2026) |
 | 20/12/2026 : première charte, vert forêt, crème, orange et Fraunces | charte riso (20/12/2026) |
 | Avant le 24/12/2026 : accord demandé à chaque mise en ligne | fusionner vaut mise en ligne, puis autonomie (24/12/2026) |

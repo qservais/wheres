@@ -35,6 +35,8 @@ import { visitedCafeIds } from '../../../../domain/cafes';
 import { cafeLinks } from '../../../../lib/linking';
 import { cafeData } from '../../../../lib/once';
 import CafeMenu from '../../../../components/CafeMenu.astro';
+import { menuPriced } from '../../../../lib/menu';
+import { FIXED_OPEN } from '../../../../lib/open-status';
 import { ECLAIREURS } from '../../../../lib/features';
 import { isPublishedLang, t } from '../../../../lib/i18n';
 import { branchInAddress, keepHyphens, splitCafeName } from '../../../../lib/names';
@@ -101,7 +103,7 @@ const kicker = [
 ].filter(Boolean);
 const sticker = partnerStickerOf(cafe.id); // le sticker du café partenaire, sinon rien
 // Onglets : des liens (?vue=), rendus par le serveur. « Les prix » si le café a un menu relevé, « Journal » dès qu'un membre a un passage ici.
-const priced = !!cafe.menu?.sections.some((x) => x.items.some((i) => i.price != null));
+const priced = !!cafe.menu && menuPriced(cafe.menu);
 const passages = [...mine].sort((a, b) => Number(a.retro === 'unknown') - Number(b.retro === 'unknown') || b.on.localeCompare(a.on));
 const tabs = [
   { id: 'infos', label: 'Infos' },
@@ -175,9 +177,7 @@ const passStatus = (v: (typeof mine)[number]) => (v.c === 'confirmed' ? 'confirm
 
       <aside class="side" aria-label="Disponibilité et actions" data-side>
         {/* Ligne de disponibilité : vers le détail des horaires, des annonces et de leur source (onglet Infos). */}
-        {cafe.status === 'temp_closed' ? <OpenRow href={hoursHref} fixed={{ state: 'closed', lead: 'Temporairement fermé', rest: 'Vérifie qu’il a rouvert avant de te déplacer.' }} />
-          : cafe.status === 'closed' ? <OpenRow href={hoursHref} fixed={{ state: 'closed', lead: 'Définitivement fermé', rest: 'Cette fiche reste en ligne pour mémoire.' }} />
-          : <OpenRow href={hoursHref} times={packTimes(cafe)} />}
+        {cafe.status === 'temp_closed' || cafe.status === 'closed' ? <OpenRow href={hoursHref} fixed={FIXED_OPEN[cafe.status]} /> : <OpenRow href={hoursHref} times={packTimes(cafe)} />}
         {/* Fermé pour un temps ou pour de bon : la ligne du dessus le dit déjà, pas de second message. */}
         {cafe.status === 'published' && <TodayNotice times={packTimes(cafe)} sources={Object.fromEntries(cafe.exceptions.flatMap((e) => (e.source ? [[e.date, e.source]] : [])))} />}
         <CafeActions back={{ path: cityPath, name: city.nameFr }} cafeId={cafe.id} cafeSlug={cafe.slug} next={path} city={{ slug: city.slug, name: city.nameFr, country: city.countryName }} go={{ id: goId, lat: cafe.lat, lon: cafe.lon, name: cafe.name }} place={{ quartier: cafe.quartier, tags: cafe.tags }} />
