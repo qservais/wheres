@@ -59,7 +59,8 @@ describe('les habitués d’un café', () => {
     await visit('bob', 2); await visit('bob', 3);
     expect(await awardCrown(db, 'k1')).toEqual({ userId: 'bob', woffees: WOFFEE_RULES.crown });
     expect(await balance(db, 'ana')).toBe(before + WOFFEE_RULES.crown);
-    expect((await crownsOf(db, 'bob')).map((c) => c.id)).toEqual(['k1']);
+    const [held] = await crownsOf(db, 'bob');
+    expect(held).toMatchObject({ id: 'k1', address: expect.any(String), cityName: expect.any(String) }); // la ligne du profil affiche l'adresse et la ville
     expect(await crownsOf(db, 'ana')).toEqual([]);
   });
 

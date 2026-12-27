@@ -75,6 +75,14 @@ export const PARTNER_STICKERS = [
 ] as const;
 export type PartnerSticker = { id: string; cafeId: string; name: string; file: string };
 export const partnerStickerOf = (cafeId: string): PartnerSticker | undefined => PARTNER_STICKERS.find((s) => s.cafeId === cafeId);
+/**
+ * Visuel d'une couronne sur le profil : le sticker officiel du café tant que son offre partenaire est active, sinon la tasse couronnée.
+ * Décoratif : ne dit rien des achats du membre et n'entre pas dans la collection.
+ */
+export const crownVisual = (cafeId: string, activeOfferCafes: ReadonlySet<string>) => {
+  const s = activeOfferCafes.has(cafeId) ? partnerStickerOf(cafeId) : undefined;
+  return s ? { src: `/brand/${s.file}`, size: 60 } : { src: '/brand/ornaments/tasse-couronnee.svg', size: 44 };
+};
 export const isPartnerSticker = (id: string) => PARTNER_STICKERS.some((s) => s.id === id);
 
 /** Sticker acquis hors badges (`sticker_purchases`), prêt pour StickerPick : boutique ou partenaire. undefined si l'id n'existe plus. */

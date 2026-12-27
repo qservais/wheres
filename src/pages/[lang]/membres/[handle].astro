@@ -10,7 +10,9 @@ import { evaluateBadges } from '../../../domain/badges';
 import { listCities } from '../../../domain/cafes';
 import { crownsOf, publicProfile, rankOf } from '../../../domain/leaderboard';
 import { listBlocked, memberReviews } from '../../../domain/reviews';
+import { activeOffers } from '../../../domain/shop';
 import { isPublishedLang } from '../../../lib/i18n';
+import { crownVisual, partnerStickerOf } from '../../../lib/stickers';
 
 const { lang, handle = '' } = Astro.params;
 if (!isPublishedLang(lang)) return new Response(null, { status: 404 });
@@ -24,6 +26,8 @@ Astro.response.headers.set('cache-control', 'public, s-maxage=60');
 const viewer = Astro.locals.user;
 const blocked = viewer ? (await listBlocked(db, viewer.id)).some((b) => b.id === p.userId) : false;
 const [rank, evaluation, reviews, cities, crowns] = await Promise.all([rankOf(db, p.userId), evaluateBadges(db, p.userId, new Date(), { award: false }), blocked ? [] : memberReviews(db, p.userId, 20), listCities(db), crownsOf(db, p.userId)]);
+// Une lecture de plus seulement si une couronne est chez un café partenaire ; une offre en rupture reste une offre active.
+const partnerOffers = new Set(crowns.some((c) => partnerStickerOf(c.id)) ? (await activeOffers(db, new Date(), { soldOut: true })).map((o) => o.cafeId) : []);
 const held = new Set(p.badges);
 const confirmed = p.stamps.filter((s) => s.confirmed);
 const visas = cities
@@ -36,7 +40,10 @@ const month = (d: Date) => d.toLocaleDateString('fr-BE', { month: 'long', year: 
   <article class="member">
     <header class="head">
       <div class="wrap">
-        <h1>{p.handle}</h1>
+        <div class="who">
+          {crowns.length > 0 && <img class="crowned" src="/brand/ornaments/tasse-couronnee.svg" alt="" width="44" height="44" />}
+          <h1>{p.handle}</h1>
+        </div>
         <dl class="facts">
           <div><dt>Rang</dt><dd>{(rank?.rankingOptIn && rank.rank) || '–'}</dd></div>
           <div><dt>Cafés confirmés</dt><dd>{p.confirmedCafes}</dd></div>
@@ -48,13 +55,16 @@ const month = (d: Date) => d.toLocaleDateString('fr-BE', { month: 'long', year: 
 
     {crowns.length > 0 && (
       <section class="wrap block" aria-labelledby="couronnes">
-        <h2 id="couronnes">Couronnes du comptoir</h2>
+        <h2 id="couronnes">Couronnes du comptoir <span class="n">{crowns.length}</span></h2>
+        <p class="lead">En tête du classement des habitués.</p>
         <ul class="crowns">
-          {crowns.map((c) => (
+          {crowns.map((c) => { const v = crownVisual(c.id, partnerOffers); return (
             <li><a href={`/${lang}/${pays(c.citySlug)}/${c.citySlug}/${c.slug}/`}>
-              <Icon name="crown" size={24} />{c.name}
+              <span class="art"><img src={v.src} alt="" width={v.size} height={v.size} loading="lazy" /></span>
+              <span class="txt"><strong>{c.name}</strong><span>{c.address}, {c.cityName}</span></span>
+              <Icon name="chevron-right" size={20} />
             </a></li>
-          ))}
+          ); })}
         </ul>
       </section>
     )}
@@ -114,20 +124,31 @@ const month = (d: Date) => d.toLocaleDateString('fr-BE', { month: 'long', year: 
 <style>
   .member { padding-bottom: var(--s-7); }
   .member .wrap { max-width: 40rem; }
-  .head { background: var(--ink); color: var(--paper); padding-block: var(--s-6) var(--s-5); border-bottom: var(--rule); }
-  h1 { color: var(--paper); font-size: var(--fs-xl); overflow-wrap: anywhere; }
-  .facts { display: grid; grid-template-columns: repeat(3, 1fr); margin: var(--s-5) 0 0; border: 1px solid var(--paper); }
+  .head { background: var(--ink); color: var(--paper); padding-block: var(--s-5) var(--s-4); border-bottom: var(--rule); }
+  .who { display: flex; align-items: center; gap: var(--s-3); }
+  /* La tasse est cobalt : sur l'en-tête cobalt, elle se pose sur une pastille papier. */
+  .crowned { flex: none; box-sizing: content-box; padding: 6px; border-radius: 50%; background: var(--paper); }
+  h1 { min-width: 0; color: var(--paper); font-size: var(--fs-xl); overflow-wrap: anywhere; }
+  .facts { display: grid; grid-template-columns: repeat(3, 1fr); margin: var(--s-4) 0 0; border: 1px solid var(--paper); }
   .facts div { display: flex; flex-direction: column-reverse; justify-content: flex-end; gap: 4px; padding: var(--s-3); }
   .facts div + div { border-left: 1px solid var(--paper); }
   dd { margin: 0; font: var(--display-weight) var(--fs-lg)/1 var(--font-display); font-variant-numeric: tabular-nums; }
   dt { font-size: var(--fs-xs); font-weight: 700; }
-  .block { margin-top: var(--s-7); }
+  .block { margin-top: var(--s-6); }
   h2 { font-size: var(--fs-lg); margin-bottom: var(--s-4); }
-  .crowns { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: var(--s-2); }
-  .crowns a { display: inline-flex; align-items: center; gap: var(--s-2); min-height: var(--tap); padding: var(--s-2) var(--s-3); line-height: 1.05 !important; background: var(--miel); color: var(--ink); border: var(--rule); font: var(--display-weight) 1rem/1 var(--font-display); text-decoration: none; }
+  h2 .n { display: inline-block; min-width: 1.6em; padding: 2px 8px; border-radius: 999px; background: var(--miel); color: var(--ink); font: 800 var(--fs-sm)/1.4 var(--font-ui); font-variant-numeric: tabular-nums; text-align: center; vertical-align: middle; }
+  .lead { margin: calc(-1 * var(--s-3)) 0 var(--s-4); font-size: var(--fs-sm); }
+  .crowns { list-style: none; margin: 0; padding: 0; border-top: var(--rule); }
+  .crowns li { border-bottom: var(--rule); }
+  .crowns a { display: flex; align-items: center; gap: var(--s-3); min-height: 74px; padding-block: 6px; color: var(--ink); text-decoration: none; }
+  .art { flex: none; display: grid; place-items: center; width: 60px; }
+  .txt { flex: 1; min-width: 0; display: grid; gap: 2px; font-size: var(--fs-sm); overflow-wrap: anywhere; }
+  .txt strong { font: 700 1rem/1.2 var(--font-ui); }
+  .crowns a:hover strong { text-decoration: underline; }
+  .crowns :global(svg) { flex: none; }
   .visas { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: var(--s-4); }
   .visas a { display: grid; justify-items: center; gap: var(--s-2); text-decoration: none; font-size: var(--fs-sm); font-weight: 700; color: var(--ink); }
-  .visas img { width: 130px; height: 130px; object-fit: contain; }
+  .visas img { width: 104px; height: 104px; object-fit: contain; }
   .visa-name { font: var(--display-weight) 1rem/1 var(--font-display); text-transform: uppercase; }
   .cafes { list-style: none; margin: 0; padding: 0; border-top: var(--rule); columns: 2; column-gap: var(--s-4); }
   .cafes li { break-inside: avoid; border-bottom: var(--rule); }

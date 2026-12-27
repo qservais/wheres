@@ -164,7 +164,7 @@ export async function awardCrown(db: Db, cafeId: string): Promise<{ userId: stri
 /** Cafés dont le membre détient la couronne. */
 export async function crownsOf(db: Db, userId: string) {
   // Même classement que cafeRegulars, en une lecture pour tous les cafés où le membre a un tampon.
-  return db.all<{ id: string; name: string; slug: string; citySlug: string }>(sql`
+  return db.all<{ id: string; name: string; slug: string; address: string; citySlug: string; cityName: string }>(sql`
     WITH mine AS (SELECT DISTINCT cafe_id FROM visits WHERE user_id = ${userId} AND confirmation = 'confirmed'),
     ranked AS (
       SELECT v.cafe_id, v.user_id, ROW_NUMBER() OVER (PARTITION BY v.cafe_id
@@ -172,6 +172,6 @@ export async function crownsOf(db: Db, userId: string) {
       FROM visits v JOIN "user" u ON u.id = v.user_id
       WHERE v.cafe_id IN (SELECT cafe_id FROM mine) AND v.confirmation = 'confirmed' AND COALESCE(u.handle, '') <> '' AND (u.profile_public OR u.ranking_opt_in)
       GROUP BY v.cafe_id, v.user_id)
-    SELECT c.id, c.name, c.slug, ci.slug AS citySlug FROM ranked r JOIN cafes c ON c.id = r.cafe_id JOIN cities ci ON ci.id = c.city_id
+    SELECT c.id, c.name, c.slug, c.address, ci.slug AS citySlug, ci.name_fr AS cityName FROM ranked r JOIN cafes c ON c.id = r.cafe_id JOIN cities ci ON ci.id = c.city_id
     WHERE r.n = 1 AND r.user_id = ${userId} ORDER BY c.name`);
 }
