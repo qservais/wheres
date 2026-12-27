@@ -216,7 +216,7 @@ Astro.response.headers.set('cache-control', 'private, no-store');
   .or::before, .or::after { content: ''; flex: 1; height: 1px; background: var(--ink); }
   .mail { gap: var(--s-2); }
   label { font-weight: 700; }
-  input[type='email'] { min-height: 56px; }
+  input[type='email'] { min-height: var(--action-h); }
   input[type='email']::placeholder { color: var(--muted); }
   .mail .act { margin-top: var(--s-2); }
   .legal { text-align: center; }

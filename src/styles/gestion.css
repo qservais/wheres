@@ -59,6 +59,7 @@
 .gst-full .x { position: fixed; z-index: 1; top: calc(env(safe-area-inset-top) + 8px); right: 8px; display: grid; place-items: center; width: 48px; height: 48px; border: 0; border-radius: 50%; background: var(--paper); color: var(--ink); cursor: pointer; }
 
 .gst-do { align-self: start; }
+.gst-do > .act { display: flex; }
 .gst-do details { border-top: 1px solid color-mix(in oklab, var(--ink) 23%, transparent); }
 .gst-do details:last-of-type { border-bottom: 1px solid color-mix(in oklab, var(--ink) 23%, transparent); }
 .gst-do summary { display: flex; align-items: center; gap: var(--s-3); min-height: 52px; font-weight: 700; cursor: pointer; list-style: none; }
