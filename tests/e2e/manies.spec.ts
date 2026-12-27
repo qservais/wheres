@@ -107,7 +107,8 @@ test('réglage : désactiver retire la ligne et vide la page, réactiver les ren
   await expect(page.getByText('Désactivées sur cet appareil.')).toBeVisible();
   await expect(page.locator('.mois')).toHaveCount(0);
   await page.getByRole('link', { name: 'Ouvrir les paramètres' }).click();
-  await page.getByRole('switch', { name: /Mes petites manies/ }).check({ force: true });
+  await page.locator('#manies .track').click(); // le geste du membre, une fois l'écran posé : un clic forcé pouvait tomber pendant l'arrivée de la page
+  await expect(page.getByRole('switch', { name: /Mes petites manies/ })).toBeChecked();
   await page.getByRole('button', { name: 'Enregistrer les préférences' }).click();
   await page.goto('/fr/profil/');
   await expect(page.locator('[data-manies-row]')).toHaveCount(1);
