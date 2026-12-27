@@ -21,7 +21,7 @@ import Icon from './Icon.astro';
     <div class="qs-found" data-qs-found role="group" aria-labelledby="qs-status"></div>
     <button type="button" class="btn btn-cta" data-qs-retry hidden>Réessayer</button>
     <button type="button" class="btn btn-ink" data-qs-here><Icon name="visit-onsite" size={22} />{SCANNER ? 'Je suis sur place' : 'Chercher à nouveau'}</button>
-    <p class="qs-note">{SCANNER ? 'Sans viser le QR : ta' : 'Ta'} position est lue une fois, à ce toucher, puis oubliée.</p>
+    <p class="qs-note" data-geo-note hidden>{SCANNER ? 'Sans viser le QR : ta' : 'Ta'} position est lue une fois, à ce toucher, puis oubliée.</p>
     <label class="btn qs-import" hidden={!SCANNER}>
       <input type="file" accept="image/*" class="visually-hidden" data-qs-file />
       Importer une photo
@@ -35,12 +35,17 @@ import Icon from './Icon.astro';
   import type { ScanStatus } from '../scripts/qr-scanner';
   import { go, mount } from '../scripts/screen';
   import { SCANNER } from '../lib/features';
+  import { locationAllowed } from '../lib/locate';
 
+  // Lecture de la position : dite tant qu'elle n'est pas permise, plus après. Ne lit pas la position, ne pose jamais la question.
+  const syncNote = async (dlg: HTMLElement) => { const ok = await locationAllowed(); dlg.querySelector<HTMLElement>('[data-geo-note]')!.hidden = ok; };
   // Un seul scanner pour tous les écrans d'un membre : le module de scan n'est chargé qu'au premier appui.
   const dlg = document.querySelector<HTMLDialogElement>('[data-scanner]');
   let ready: Promise<() => void> | undefined;
+  if (dlg) document.addEventListener('visibilitychange', () => { if (dlg.open) syncNote(dlg); }); // retour des réglages
   const open = async (dlg: HTMLDialogElement) => {
     dlg.showModal();
+    syncNote(dlg);
     (await (ready ??= import('../scripts/qr-scanner').then((m) => setup(dlg, m))))();
   };
   if (dlg) document.addEventListener('click', (e) => {
@@ -124,6 +129,7 @@ import Icon from './Icon.astro';
       const coords = await new Promise<GeolocationCoordinates>((ok, ko) =>
         navigator.geolocation.getCurrentPosition((p) => ok(p.coords), ko, { enableHighAccuracy: true, timeout: 10_000, maximumAge: 0 }),
       ).catch((e: Partial<GeolocationPositionError>) => (e?.code === 1 ? 'geo-denied' : 'geo-error') as 'geo-denied' | 'geo-error');
+      syncNote(dlg);
       if (typeof coords === 'string') return end(coords);
       const r = await fetch('/api/nearby/', {
         method: 'POST', headers: { 'content-type': 'application/json' },

@@ -32,6 +32,9 @@ test('fiche : en-tête d’enseigne et l’autre adresse, URL propre à chaque a
   await expect(page.locator('.head .addr')).toContainText(/\d/);
   const list = page.locator('[data-addresses]');
   await expect(list.getByRole('heading', { name: 'Choisir une adresse' })).toBeVisible();
+  // Issue 198 : une antenne qui n'est que la rue ne se dit pas deux fois, l'adresse complète suffit.
+  await expect(list.locator('.a-addr')).toHaveCount(0);
+  await expect(list.locator('.a-name')).toHaveText(['Rue des Mineurs 21', 'Rue de la Cathédrale 32']);
   await expect(list.locator('a[aria-current="page"]')).toHaveAttribute('href', '/fr/belgique/liege/constantin-cafe-cathedrale/');
   await list.locator('a[href="/fr/belgique/liege/constantin-cafe-mineurs/"]').click();
   await expect(page).toHaveURL(/\/constantin-cafe-mineurs\/$/);

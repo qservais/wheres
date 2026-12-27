@@ -157,8 +157,8 @@ const visitCount = passages(state?.visits || 1);
       <input type="hidden" name="next" value={next} />
       <input type="hidden" name="mode" value="onsite" />
       <input type="hidden" name="lat" /><input type="hidden" name="lon" /><input type="hidden" name="accuracy" />
-      <!-- Dite une fois : le script la retire dès que la position est déjà permise. -->
-      <small class="geo-note" data-geo-note>Ta position est lue une fois, au clic, puis oubliée.</small>
+      <!-- Dite tant que la position n'est pas permise : le script la montre, jamais avant de le savoir. -->
+      <small class="geo-note" data-geo-note hidden>Ta position est lue une fois, au clic, puis oubliée.</small>
       <span class="status" role="status" aria-live="polite" data-status></span>
     </form>
   )}
@@ -245,7 +245,7 @@ const visitCount = passages(state?.visits || 1);
             <Icon name="visit-declared" size={22} /><strong>Noter ma visite</strong>
           </button>
         </div>
-        <small class="geo-note" data-geo-note>Ta position est lue une fois, au clic, puis oubliée.</small>
+        <small class="geo-note" data-geo-note hidden>Ta position est lue une fois, au clic, puis oubliée.</small>
         <!-- Tamponner ne demande que ces deux boutons. La date reste là, repliée ; la note et la photo se proposent dans le ticket, une fois le passage enregistré. -->
         <details class="when">
           <summary><Icon name="calendar" size={18} /><span>Un autre jour ?</span></summary>
@@ -301,8 +301,17 @@ const visitCount = passages(state?.visits || 1);
   mount('main', (main, gone) => {
   const actions = main.querySelector<HTMLElement>('[data-cafe-actions]');
   actions && main.querySelector<HTMLElement>('[popover][data-open]')?.showPopover();
-  // Position déjà permise : l'explication a été lue, on ne la répète pas. Ne pose jamais la question.
-  actions && locationAllowed().then((ok) => { if (ok) for (const n of actions.querySelectorAll<HTMLElement>('[data-geo-note]')) n.hidden = true; });
+  // Lecture de la position : dite tant qu'elle n'est pas permise, plus après. Cachée d'origine (pas d'éclair si la réponse tarde),
+  // relue à l'ouverture d'une feuille, après une réponse et au retour au premier plan. Ne lit pas la position, ne pose jamais la question.
+  const notes = [...(actions?.querySelectorAll<HTMLElement>('[data-geo-note]') ?? [])];
+  let asked = 0;
+  const syncNote = async () => { const mine = ++asked, ok = await locationAllowed(); if (mine === asked) for (const n of notes) n.hidden = ok; };
+  if (notes.length) {
+    syncNote();
+    actions!.addEventListener('toggle', syncNote, { capture: true, signal: gone });
+    document.addEventListener('visibilitychange', syncNote, { signal: gone });
+    document.addEventListener('astro:after-swap', syncNote, { signal: gone }); // fiche gardée en mémoire : la permission a pu changer sur un autre écran
+  }
 
   // La barre garde l'action de visite tant que la rangée de la page n'est pas entièrement dégagée, entre l'en-tête et la barre elle-même.
   // Dégagée, la rangée suffit : la barre montre alors deux sorties nommées, retour et Passeport.
@@ -507,6 +516,7 @@ const visitCount = passages(state?.visits || 1);
       if (onsite) {
         if (status) status.textContent = 'On cherche où tu es…';
         const coords = await readPosition();
+        syncNote(); // il vient de répondre à la question du téléphone
         if (!coords) {
           // Refus ou position introuvable : rien n'est envoyé, on propose de garder la visite déclarée.
           buttons.forEach((b) => (b.disabled = false));

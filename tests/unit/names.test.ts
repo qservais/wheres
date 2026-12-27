@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { formatPhone, frTypo, served } from '../../src/domain/cafes';
-import { splitCafeName } from '../../src/lib/names';
+import { branchInAddress, splitCafeName } from '../../src/lib/names';
 
 describe('splitCafeName', () => {
   it("sépare l'antenne entre parenthèses finale", () => {
@@ -11,6 +11,17 @@ describe('splitCafeName', () => {
   });
   it("ignore une parenthèse qui n'est pas en fin de nom", () => {
     expect(splitCafeName('Le (petit) Café')).toEqual({ main: 'Le (petit) Café', branch: null });
+  });
+});
+
+describe('branchInAddress', () => {
+  it("l'antenne qui n'est que la rue : casse, accents, espaces, numéro et boîte", () => {
+    for (const [b, a] of [['rue des Guillemins', 'Rue des Guillemins 106'], ['Rue de la  Cathédrale', 'rue de la cathedrale 32 bte 2'], ['rue Hors-Château', 'Rue Hors Château, 5'], ['Guillemins', 'Place des Guillemins 2']])
+      expect(branchInAddress(b, a), `${b} / ${a}`).toBe(true);
+  });
+  it('un vrai nom distinct reste', () => {
+    for (const [b, a] of [['Gare', 'Rue des Guillemins 106'], ['rue des Mineurs', 'Rue des Mineur 21'], ['Carré', 'Rue du Pot d’Or 12']])
+      expect(branchInAddress(b, a), `${b} / ${a}`).toBe(false);
   });
 });
 

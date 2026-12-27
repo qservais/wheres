@@ -85,7 +85,7 @@ const who = (r: { handle: string | null; linked: boolean }) => r.handle ?? 'Memb
           <button type="submit" class="btn btn-ink">Envoyer la demande</button>
         </form>
       ) : (
-        <p class="note">Pour avoir des amis ici, il te faut un pseudo&nbsp;: c’est lui qu’ils verront. <a href={u('profil/parametres/#identite')}>Choisir mon pseudo</a></p>
+        <p class="note">Tes amis te voient sous ton pseudo. <a href={u('profil/parametres/#identite')}>Choisir mon pseudo</a></p>
       )}
       {handle && (mine?.profilePublic ? (
         <div class="share">
