@@ -19,10 +19,12 @@ struct CafeView: View {
 
     var body: some View {
         Group {
-            if let listed = store.cafe(route) {
-                fiche(listed.merged(with: detail?.cafe), detail)
-            } else {
+            if let cafe = store.cafe(route)?.merged(with: detail?.cafe) ?? detail?.cafe.standalone {
+                fiche(cafe, detail)
+            } else if failed {
                 gone
+            } else {
+                ProgressView().tint(T.cobalt).frame(maxWidth: .infinity, maxHeight: .infinity)
             }
         }
         .background(T.crema.ignoresSafeArea())
@@ -36,6 +38,9 @@ struct CafeView: View {
         }
         .onChange(of: phase) { now in if now == .active { Task { await reload() } } }
     }
+
+    /// Le titre d'une section amenée en haut reste sous la barre transparente, pas derrière elle.
+    private static let belowBar = UnitPoint(x: 0, y: 0.13)
 
     private func reload() async {
         guard failed || detail?.isStale(at: Date()) != false else { return }
@@ -67,19 +72,19 @@ struct CafeView: View {
                     if !photos.isEmpty { gallery(photos, cafe) }
                     banner(cafe, d, bare: photos.isEmpty)
                     VStack(alignment: .leading, spacing: 20) {
-                        Button { proxy.scrollTo("horaires", anchor: .top) } label: {
+                        Button { proxy.scrollTo("horaires", anchor: Self.belowBar) } label: {
                             HStack {
                                 if let status { OpenLine(status: status, font: .body) }
                                 Spacer(minLength: 8)
-                                Image(systemName: "chevron.down").font(.footnote.bold()).foregroundStyle(T.cobalt).accessibilityHidden(true)
+                                if cafe.status != "closed" { Image(systemName: "chevron.down").font(.footnote.bold()).foregroundStyle(T.cobalt).accessibilityHidden(true) }
                             }
                             .frame(minHeight: T.tap).contentShape(Rectangle())
                         }
-                        .buttonStyle(.plain).accessibilityHint("Affiche les horaires")
-                        actions(cafe)
+                        .buttonStyle(.plain).disabled(cafe.status == "closed").accessibilityHint("Affiche les horaires")
+                        if cafe.status != "closed" { actions(cafe) } // fermé pour de bon : ni itinéraire ni tampon
                         address(cafe)
                         chips(cafe, d)
-                        hours(cafe, d).id("horaires")
+                        if cafe.status != "closed" { hours(cafe, d).id("horaires") }
                         if let menu = d?.cafe.menu, let sections = menu.sections?.filter({ !($0.items ?? []).isEmpty }), !sections.isEmpty {
                             prices(menu, sections, note: d?.cafe.priceNote).id("prix")
                         }
@@ -93,7 +98,7 @@ struct CafeView: View {
                 }
             }
             .ignoresSafeArea(edges: photos.isEmpty ? [] : .top)
-            .onChange(of: router.anchor) { id in if let id { proxy.scrollTo(id, anchor: .top) } }
+            .onChange(of: router.anchor) { id in if let id { proxy.scrollTo(id, anchor: Self.belowBar) } }
         }
         // Sans photo, le bandeau Cobalt monte jusqu'en haut de l'écran : la barre prend sa couleur.
         .toolbarBackground(photos.isEmpty ? .visible : .hidden, for: .navigationBar)
@@ -191,9 +196,12 @@ struct CafeView: View {
     }
 
     @ViewBuilder private func chips(_ cafe: Cafe, _ d: CafeDetail?) -> some View {
-        let labels = (d?.cafe.tags?.compactMap { $0.label ?? $0.tag.map(Envies.label) } ?? (cafe.tags ?? []).map(Envies.label)) + (d?.cafe.specialties ?? [])
+        // Les attributs, puis ce qu'on y trouve, sans redire « Matcha » deux fois.
+        var seen: Set<String> = []
+        let labels = ((d?.cafe.tags?.compactMap { $0.label ?? $0.tag.map(Envies.label) } ?? (cafe.tags ?? []).map(Envies.label)) + (d?.cafe.specialties ?? []))
+            .filter { seen.insert(ExploreFilter.fold($0)).inserted }
         if !labels.isEmpty {
-            Flow { ForEach(Array(Set(labels)).sorted { labels.firstIndex(of: $0)! < labels.firstIndex(of: $1)! }, id: \.self) { AttrChip(label: $0) } }
+            Flow { ForEach(labels, id: \.self) { AttrChip(label: $0) } }
                 .accessibilityElement(children: .contain).accessibilityLabel("On y trouve")
         }
     }

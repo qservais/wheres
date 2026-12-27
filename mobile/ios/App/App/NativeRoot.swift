@@ -54,10 +54,16 @@ final class AppRouter: NSObject, ObservableObject, WKScriptMessageHandler {
             cameFromWeb = false
             path = []
             showsWeb = false
-        case .cafe(let route) where store.cafe(route) != nil:
+        case .cafe(let route) where store.cafe(route) != nil || store.knownDetail(route) != nil:
             cameFromWeb = fromWeb && showsWeb
             if path != [route] { path = [route] }
             showsWeb = false
+        case .cafe(let route) where store.cafes.contains { $0.citySlug == route.city }:
+            // Pas dans la liste, mais dans une ville du guide : un café fermé pour de bon, ou une autre page du site de même forme. Le détail tranche.
+            Task {
+                if await store.detail(route) != nil { self.route(url, fromWeb: fromWeb) } else { stamping = nil; show(url) }
+            }
+            return
         default:
             stamping = nil
             show(url)
@@ -143,10 +149,8 @@ final class AppRouter: NSObject, ObservableObject, WKScriptMessageHandler {
         Task { @MainActor in
             // Frontière de confiance : seule la page principale, et seulement une adresse du site.
             guard main, let url = body.flatMap(URL.init(string:)), url.scheme == "https", url.host == Site.base.host else { return }
-            let link = SiteLink(url)
-            if case .cafe(let r) = link, self.store.cafe(r) != nil { return self.route(url, fromWeb: true) }
-            if case .explore = link { return self.route(url, fromWeb: true) }
-            SceneDelegateProxy.shared.handle(openURL: url) // pas pour nous : le site reprend son lien
+            if case .web = SiteLink(url) { return SceneDelegateProxy.shared.handle(openURL: url) }
+            return self.route(url, fromWeb: true)
         }
     }
 
@@ -157,7 +161,6 @@ final class AppRouter: NSObject, ObservableObject, WKScriptMessageHandler {
         if settling, url.path == target?.path, !webView.isLoading { settling = false }
         guard url != lastURL else { return }
         lastURL = url
-        Perf.mark("web-url \(url.path)")
         if showsWeb, let s = stamping {
             // Tampon ouvert depuis la fiche native : tant qu'on reste sur la page du café, rien. Le retour du site (page d'avant, ou page de la
             // ville) ramène à la fiche native ; toute autre destination est une navigation ordinaire dans le site.
@@ -208,9 +211,10 @@ struct NativeRoot: View {
         }
         .onReceive(router.store.$phase) { if $0 != .loading { LaunchIntro.shared.ready() } } // liste gardée ou reçue : l'intro se lève
         .task {
-            await Task.yield() // d'abord la première image d'Explorer
+            // La webview se crée au lancement, mais après la liste : sa mise en route occupe le fil principal (WebKit, mesuré au simulateur)
+            // et ne doit pas retarder la première image d'Explorer ni le premier toucher.
+            try? await Task.sleep(nanoseconds: 1_500_000_000)
             router.web.loadViewIfNeeded()
-            Debug.start()
         }
     }
 }
@@ -232,7 +236,7 @@ struct NativeTabBar: View {
                     } else {
                         VStack(spacing: 3) {
                             Image(systemName: Self.icons[tab]!).font(.body.weight(.semibold)).frame(height: 22)
-                            Text(tab.rawValue).font(.caption.bold()).lineLimit(1).fixedSize()
+                            Text(tab.rawValue).font(.caption.bold()).lineLimit(1).minimumScaleFactor(0.75)
                         }
                         .foregroundStyle(tab == .explore ? T.crema : T.cobalt)
                         .frame(maxWidth: .infinity, minHeight: 48)
@@ -251,7 +255,7 @@ struct NativeTabBar: View {
         .background(Capsule().fill(Kit.paperHi)).overlay(Capsule().strokeBorder(T.cobalt, lineWidth: 1.5))
         .padding(.horizontal, 12).padding(.bottom, 4).padding(.top, 14)
         .background(LinearGradient(colors: [T.crema.opacity(0), T.crema], startPoint: .top, endPoint: .center).ignoresSafeArea())
-        .dynamicTypeSize(...DynamicTypeSize.xxxLarge) // comme une barre d'onglets du système : au-delà, la loupe de contenu (appui long)
+        .dynamicTypeSize(...DynamicTypeSize.xLarge) // comme une barre d'onglets du système : au-delà, la loupe de contenu (appui long)
         .accessibilityElement(children: .contain).accessibilityLabel("Navigation principale")
     }
 }
@@ -281,7 +285,18 @@ enum Debug {
         #if DEBUG
         let args = UserDefaults.standard
         if let url = args.string(forKey: "WCOpen").flatMap(URL.init(string:)) { AppRouter.open(url) }
-        if AppRouter.isNative, let script = args.string(forKey: "WCScript") { Task { await AppRouter.shared.run(script) } }
+        if let script = args.string(forKey: "WCScript") {
+            Task {
+                if AppRouter.isNative { return await AppRouter.shared.run(script) }
+                // Webview seule : seulement attendre et ouvrir un lien, pour mesurer le même trajet dans les deux modes.
+                for step in script.split(separator: ";") {
+                    let parts = step.split(separator: ":", maxSplits: 1).map(String.init), arg = parts.count > 1 ? parts[1] : ""
+                    Perf.mark("script \(step)")
+                    if parts[0] == "wait" { try? await Task.sleep(nanoseconds: (UInt64(arg) ?? 500) * 1_000_000) }
+                    if parts[0] == "open", let url = URL(string: arg) { AppRouter.open(url) }
+                }
+            }
+        }
         if args.bool(forKey: "WCPerf") {
             for window in windows { window.addGestureRecognizer(TouchClock(target: nil, action: nil)) }
         }
@@ -329,6 +344,7 @@ extension AppRouter {
             case "tags": filter.tags = Set(arg.split(separator: ",").map(String.init))
             case "opennow": filter.openNow = true
             case "explore": backToExplore()
+            case "js": _ = try? await web.webView?.evaluateJavaScript(arg) // un clic dans le site : « js:document.querySelector('a[href="/fr/explore/"]').click() »
             default: break
             }
         }

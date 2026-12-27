@@ -5,7 +5,7 @@ import Capacitor
 struct CapacitorApp: App {
     @UIApplicationDelegateAdaptor(AppDelegate.self) var appDelegate
 
-    init() { Kit.registerFonts() }
+    init() { if AppRouter.isNative { Kit.registerFonts() } }
 
     var body: some Scene {
         WindowGroup {
@@ -13,6 +13,7 @@ struct CapacitorApp: App {
             Group {
                 if AppRouter.isNative { NativeRoot() } else { CapacitorView().ignoresSafeArea() }
             }
+            .task { Debug.start() } // outils de vérification, sans effet hors debug
             .onOpenURL { url in
                 AppRouter.open(url)
             }

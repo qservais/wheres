@@ -89,10 +89,11 @@ struct AttrChip: View {
 struct OpenLine: View {
     let status: OpenStatus
     var font: Font = .subheadline
+    @ScaledMetric(relativeTo: .subheadline) private var dot: CGFloat = 8
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: 8) {
             Circle().fill(status.state == .closed || status.state == .tempClosed || status.state == .closedForGood ? T.tomate : T.cobalt)
-                .frame(width: 8, height: 8).alignmentGuide(.firstTextBaseline) { $0[.bottom] - 1 }
+                .frame(width: dot, height: dot).alignmentGuide(.firstTextBaseline) { $0[.bottom] - dot / 8 }
             (Text(status.lead).bold() + Text(status.rest.map { "  \($0)" } ?? ""))
                 .font(font).foregroundStyle(T.cobalt).fixedSize(horizontal: false, vertical: true)
         }

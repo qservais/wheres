@@ -76,6 +76,7 @@ import Foundation
         precondition(d.cafe.menu?.sections?.last?.items?.last?.price == nil)
         precondition(d.stickerURL?.absoluteString == "https://wheres.coffee/brand/stickers/png/partenaires/sticker-yoshclub.png")
         let gone = try JSONDecoder().decode(CafeDetail.self, from: Data(#"{"v":1,"cafe":{"id":"x","slug":"x","name":"X","status":"closed","open":{"state":"closed_for_good","lead":"Fermé définitivement","rest":null}}}"#.utf8))
+        precondition(gone.cafe.standalone == nil && d.cafe.standalone?.route == CafeRoute(city: "liege", slug: "the-coffee-liege-yosh-club") && d.cafe.standalone?.photo?.author == "Quentin")
         precondition(gone.serverStatus.state == .closedForGood && gone.serverStatus.rest == nil && gone.isStale(at: Date()))
         precondition(Site.media(d.cafe.photos?.first?.thumb)?.absoluteString == "https://wheres.coffee/media/cafes/01MA9N5CG0D4TBRYV3KJF0Y3E6/5.w320.webp")
         precondition(d.serverStatus == OpenStatus(state: .open, lead: "Ouvert", rest: "jusqu’à 18\u{202F}h"), "l'état du serveur, tel quel")

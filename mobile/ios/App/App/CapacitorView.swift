@@ -12,6 +12,7 @@ public struct CapacitorView: UIViewControllerRepresentable {
 
 final class AppViewController: CAPBridgeViewController {
     private var loading: NSKeyValueObservation?
+    private var moved: NSKeyValueObservation?
 
     override func capacitorDidLoad() {
         bridge?.registerPluginInstance(NearbyPlugin())
@@ -24,9 +25,14 @@ final class AppViewController: CAPBridgeViewController {
         // En mode natif, c'est Explorer qui lève l'intro (NativeRoot) : la webview charge hors écran.
         loading = webView.observe(\.isLoading) { webView, _ in
             guard !webView.isLoading else { return }
+            #if DEBUG
             Perf.mark("web-loaded \(webView.url?.path ?? "")")
+            #endif
             if !AppRouter.isNative { DispatchQueue.main.async { LaunchIntro.shared.ready() } }
         }
+        #if DEBUG // repères de mesure : une adresse du site peut nommer un membre, elle ne s'écrit pas dans les journaux d'une app publiée
+        moved = webView.observe(\.url) { webView, _ in Perf.mark("web-url \(webView.url?.path ?? "")") }
+        #endif
         if AppRouter.isNative { AppRouter.shared.attach(webView) }
         // Glisser depuis le bord gauche pour revenir. Le geste de Safari emporte toute la page, menu compris : on ne donne au site
         // que la course du doigt, et lui ne déplace que l'écran (src/scripts/router.ts).

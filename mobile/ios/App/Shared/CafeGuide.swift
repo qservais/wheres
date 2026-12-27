@@ -323,6 +323,15 @@ enum Prix {
     }
 }
 
+extension CafeDetail.Body {
+    /// Un café absent de la liste (fermé pour de bon, lien ancien) : la fiche tient avec le détail seul, s'il dit où il est.
+    var standalone: Cafe? {
+        guard let address, let lat, let lon, let citySlug, let countrySlug else { return nil }
+        return Cafe(id: id, status: status ?? "published", slug: slug, name: name, address: address, lat: lat, lon: lon, citySlug: citySlug, countrySlug: countrySlug,
+                    hours: hours, exceptions: exceptions, postalCode: postalCode, cityName: cityName, quartier: quartier, tags: tags?.compactMap(\.tag), photo: photos?.first)
+    }
+}
+
 extension Cafe {
     /// La fiche avec les horaires du détail quand il est arrivé : mêmes règles d'ouverture, données plus fraîches.
     func merged(with d: CafeDetail.Body?) -> Cafe {
