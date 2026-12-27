@@ -1,0 +1,117 @@
+import { describe, expect, it } from 'vitest';
+import { commeDhab, decouverte, habitudes, type Cafe, type Visit } from '../../src/lib/habitudes';
+import type { Times } from '../../src/lib/open-status';
+
+// Issue 189. Données fictives. Mardi 15/12/2026, 9 h à Bruxelles (8 h UTC, heure d'hiver). Vendredi 25/12/2026 est férié.
+const NOW = new Date('2026-12-15T08:00:00Z');
+const MARDIS = ['2026-12-08', '2026-12-01', '2026-11-24', '2026-11-17', '2026-11-10', '2026-11-03'];
+const every = (o = '08:00', c = '18:00'): Times => ({ h: [0, 1, 2, 3, 4, 5, 6].map((d) => [d, o, c]), x: [] });
+const cafe = (id: string, quartier = 'Outremeuse', over: Partial<Cafe> = {}): Cafe => ({ id, quartier, status: 'published', times: every(), ...over });
+const CAFES = [cafe('a'), cafe('b'), cafe('c'), cafe('d', 'Le Carré')];
+/** Un tampon confirmé sur place à l'heure UTC donnée (8 h UTC = 9 h en hiver). */
+const tampon = (cafeId: string, on: string, utc = '08:00', drink: string | null = null): Visit => ({ cafeId, visitedOn: on, confirmation: 'confirmed', retro: null, drink, confirmedAt: new Date(`${on}T${utc}:00Z`) });
+const trois = (id: string, days = MARDIS.slice(0, 3)) => days.map((d) => tampon(id, d));
+
+describe('aucune habitude inventée', () => {
+  it('historique vide ou insuffisant', () => {
+    expect(commeDhab([], CAFES, NOW)).toBeNull();
+    expect(commeDhab(trois('a').slice(0, 2), CAFES, NOW)).toBeNull();
+    expect(decouverte([], CAFES, NOW)).toBeNull();
+  });
+  it('trois jours dans un café, mais ni ce jour ni cette heure', () => {
+    // Trois samedis à 15 h : rien à dire un mardi à 9 h.
+    expect(commeDhab(['2026-12-12', '2026-12-05', '2026-11-28'].map((d) => tampon('a', d, '14:00')), CAFES, NOW)).toBeNull();
+  });
+  it('répétition le même jour : un jour compte une fois, et rien après un passage aujourd’hui', () => {
+    expect(commeDhab([tampon('a', MARDIS[0]), tampon('a', MARDIS[0], '09:00'), tampon('a', MARDIS[0], '10:00')], CAFES, NOW)).toBeNull();
+    expect(commeDhab([...trois('a'), tampon('a', '2026-12-15', '06:30')], CAFES, NOW)).toBeNull();
+  });
+  it('suppression d’une visite : l’habitude tombe avec elle', () => {
+    const v = trois('a');
+    expect(commeDhab(v, CAFES, NOW)?.cafeId).toBe('a');
+    expect(commeDhab(v.slice(1), CAFES, NOW)).toBeNull();
+  });
+  it('historique contradictoire : deux cafés au coude à coude, aucun des deux', () => {
+    const v = [...trois('a', [MARDIS[0], MARDIS[2], MARDIS[4]]), ...trois('b', [MARDIS[1], MARDIS[3], MARDIS[5]])];
+    expect(habitudes(v, CAFES, NOW)).toEqual([]);
+  });
+});
+
+describe('une habitude, avec sa raison', () => {
+  it('trois mardis à 9 h, et la boisson dite deux fois', () => {
+    const v = [tampon('a', MARDIS[0], '08:00', 'cappuccino'), tampon('a', MARDIS[1], '08:20', 'cappuccino'), tampon('a', MARDIS[2], '07:40', 'filtre')];
+    expect(commeDhab(v, CAFES, NOW)).toMatchObject({ cafeId: 'a', kind: 'jour+creneau', n: 3, raison: '3 tampons un mardi à cette heure-ci en trois mois', boisson: 'cappuccino', ouvert: true });
+  });
+  it('boisson : jamais devinée sur une égalité ni sur « autre »', () => {
+    const v = [tampon('a', MARDIS[0], '08:00', 'latte'), tampon('a', MARDIS[1], '08:00', 'filtre'), tampon('a', MARDIS[2], '08:00', 'autre'), tampon('a', MARDIS[3], '08:00', 'autre')];
+    expect(commeDhab(v, CAFES, NOW)?.boisson).toBeNull();
+  });
+  it('fuseau : 9 h à Bruxelles, été comme hiver', () => {
+    // 7 h UTC en octobre (heure d'été) et 8 h UTC en décembre : la même heure au comptoir.
+    const v = [tampon('a', '2026-10-13', '07:00'), tampon('a', '2026-10-20', '07:00'), tampon('a', MARDIS[0], '08:00')];
+    expect(commeDhab(v, CAFES, NOW)).toMatchObject({ kind: 'jour+creneau', n: 3 });
+  });
+  it('heure réelle ou passage antidaté', () => {
+    // Visites passées datées au jour : le mardi est vrai, l'heure non.
+    const passes: Visit[] = MARDIS.slice(0, 3).map((d) => ({ cafeId: 'a', visitedOn: d, confirmation: 'declared', retro: 'day', drink: null, confirmedAt: null }));
+    expect(commeDhab(passes, CAFES, NOW)).toMatchObject({ kind: 'jour', n: 3, raison: '3 passages un mardi en trois mois' });
+    // Au mois ou sans date : ni jour ni heure, donc rien.
+    expect(commeDhab(passes.map((v) => ({ ...v, retro: 'month' as const })), CAFES, NOW)).toBeNull();
+    expect(commeDhab(passes.map((v) => ({ ...v, retro: 'unknown' as const })), CAFES, NOW)).toBeNull();
+    // Confirmée un autre jour que celui de la visite (23 h 30 UTC = le lendemain à Bruxelles) : pas d'heure.
+    expect(commeDhab(MARDIS.slice(0, 3).map((d) => tampon('a', d, '23:30')), CAFES, NOW)).toMatchObject({ kind: 'jour' });
+  });
+});
+
+describe('ouvert pour sûr, sinon rien', () => {
+  const vendredis = ['2026-12-18', '2026-12-11', '2026-12-04'].map((d) => tampon('a', d));
+  it('jour férié sans annonce', () => {
+    expect(commeDhab(vendredis, CAFES, new Date('2026-12-25T08:00:00Z'))).toBeNull();
+  });
+  it('fermé à cette heure, jour particulier, fermé pour un temps, fermé pour de bon', () => {
+    const v = trois('a');
+    expect(habitudes(v, [cafe('a', 'x', { times: every('12:00', '18:00') })], NOW)).toMatchObject([{ cafeId: 'a', ouvert: false }]);
+    expect(commeDhab(v, [cafe('a', 'x', { times: every('12:00', '18:00') })], NOW)).toBeNull();
+    expect(commeDhab(v, [cafe('a', 'x', { times: every('08:00', '09:20') })], NOW)).toBeNull(); // ferme dans 20 min
+    expect(commeDhab(v, [cafe('a', 'x', { times: { ...every(), x: [['2026-12-15', '08:00', '18:00']] } })], NOW)).toBeNull();
+    expect(commeDhab(v, [cafe('a', 'x', { times: { h: [], x: [] } })], NOW)).toBeNull(); // horaires inconnus
+    expect(commeDhab(v, [cafe('a', 'x', { times: null })], NOW)).toBeNull();
+    expect(habitudes(v, [cafe('a', 'x', { status: 'closed' })], NOW)).toEqual([]);
+    expect(habitudes(v, [], NOW)).toEqual([]); // plus au guide
+  });
+  it('l’habituel est fermé : l’habitude suivante, si elle est nette', () => {
+    const v = [...trois('a'), ...trois('b', MARDIS.slice(3))];
+    expect(commeDhab(v, CAFES, NOW)?.cafeId).toBe('a');
+    expect(commeDhab(v, [cafe('a', 'x', { times: every('12:00', '18:00') }), cafe('b')], NOW)?.cafeId).toBe('b');
+  });
+});
+
+describe('le membre garde la main', () => {
+  it('deux comptes à la suite : rien ne passe de l’un à l’autre', () => {
+    expect(commeDhab(trois('a'), CAFES, NOW)?.cafeId).toBe('a');
+    expect(commeDhab(trois('b'), CAFES, NOW)?.cafeId).toBe('b');
+    expect(commeDhab([], CAFES, NOW)).toBeNull();
+  });
+  it('refus de personnalisation, puis remise à zéro sans toucher au journal', () => {
+    const v = trois('a'), copie = structuredClone(v);
+    expect(commeDhab(v, CAFES, NOW, { off: true })).toBeNull();
+    expect(decouverte(v, CAFES, NOW, { off: true })).toBeNull();
+    expect(commeDhab(v, CAFES, NOW, { since: MARDIS[0] })).toBeNull();
+    expect(commeDhab(v, CAFES, NOW, { since: MARDIS[3] })?.cafeId).toBe('a');
+    expect(v).toEqual(copie);
+  });
+});
+
+describe('découverte dans le quartier visité', () => {
+  it('la première adresse du guide jamais visitée, ouverte, dans le quartier habituel', () => {
+    const v = [tampon('a', MARDIS[0]), tampon('a', MARDIS[1]), tampon('b', MARDIS[2])];
+    expect(decouverte(v, CAFES, NOW)).toEqual({ cafeId: 'c', quartier: 'Outremeuse', raison: 'Pas encore dans ton passeport, dans ton quartier habituel' });
+    // Fermée : on ne propose pas le quartier d'à côté pour autant.
+    expect(decouverte(v, [cafe('a'), cafe('b'), cafe('c', 'Outremeuse', { times: null }), cafe('d', 'Le Carré')], NOW)).toBeNull();
+    // Déjà au passeport, même en souvenir sans date : ce n'est plus une découverte.
+    expect(decouverte([...v, { ...tampon('c', '2026-01-01'), retro: 'unknown' }], CAFES, NOW)).toBeNull();
+  });
+  it('deux jours dans un quartier ne font pas un quartier habituel', () => {
+    expect(decouverte([tampon('a', MARDIS[0]), tampon('b', MARDIS[0]), tampon('a', MARDIS[1])], CAFES, NOW)).toBeNull();
+  });
+});

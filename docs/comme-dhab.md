@@ -1,0 +1,77 @@
+# « Comme d’hab ? » : le moteur d'habitudes
+
+État au 27 décembre 2026. Phase 1 sur 6 (issue 189) : le moteur seul, `src/lib/habitudes.ts`. Aucun écran ne l'appelle encore, rien ne change pour un membre. La suggestion dans Explorer est la phase 2 (issue 190).
+
+## Ce qu'il fait
+
+À partir du journal du membre, de la liste des cafés et de l'heure qu'il est, il répond à trois questions :
+
+| Fonction | Réponse |
+|---|---|
+| `habitudes` | les cafés où il va d'habitude ce jour-là ou à cette heure-ci, le plus net d'abord, chacun avec sa raison et un drapeau « ouvert pour sûr » |
+| `commeDhab` | la suggestion : la première habitude dont le café est ouvert pour sûr, ou rien |
+| `decouverte` | une adresse qu'il n'a jamais visitée, ouverte pour sûr, dans le quartier où il passe le plus |
+
+Ce sont des fonctions pures : pas de base, pas de réseau, pas de service d'IA, rien de gardé entre deux appels. Deux comptes à la suite ne peuvent rien se transmettre.
+
+## Ce qui compte comme une visite
+
+| Visite | Jour | Heure |
+|---|---|---|
+| Tampon confirmé sur place, le jour même | oui | oui, à l'heure de Bruxelles |
+| Tampon confirmé un autre jour que celui de la visite, ou avant le 21/12/2026 (heure non gardée) | oui | non |
+| Visite notée du jour | oui | non : on sait quand elle a été écrite, pas quand il y était |
+| Visite passée datée au jour | oui | non |
+| Visite passée datée au mois, ou sans date | non | non |
+
+Une visite passée au mois ou sans date ne fonde jamais une habitude. Elle suffit en revanche pour qu'un café ne soit plus une découverte.
+
+## Seuils
+
+| Constante | Valeur | Pourquoi |
+|---|---|---|
+| `WINDOW` | 90 jours | une habitude d'il y a six mois n'en est plus une |
+| `HALF_LIFE` | 30 jours | une visite d'il y a un mois pèse moitié moins qu'une visite d'hier |
+| `MIN_DAYS` | 3 jours distincts dans le café | deux passages peuvent être un hasard |
+| `MIN_MATCH` | 2 de ces jours le même jour de la semaine, ou 2 à cette heure-ci | sinon l'habitude existe peut-être, mais pas maintenant |
+| `SLOT` | 90 minutes avant ou après | « à cette heure-ci », sans exiger la minute |
+| `MARGIN` | 80 % | si un second café atteint 80 % du score du premier, l'historique se contredit : on ne propose rien |
+
+Le score d'un café est la somme, sur ses visites, du poids de récence multiplié par 1, plus 1 si c'est le même jour de la semaine, plus 1 si c'est à cette heure-ci. Un café et un jour ne comptent qu'une fois.
+
+## Raisons
+
+Chaque suggestion porte une raison que le membre peut vérifier dans son passeport :
+
+- « 3 tampons un mardi à cette heure-ci en trois mois »
+- « 4 tampons à cette heure-ci en trois mois »
+- « 3 passages un mardi en trois mois » (« passages » : des visites notées peuvent en faire partie)
+- « Pas encore dans ton passeport, dans ton quartier habituel »
+
+La boisson habituelle n'est donnée que si le membre l'a déclarée au moins deux fois dans ce café, et plus souvent que toute autre. « Autre » n'est pas une boisson.
+
+## Ce qui est écarté
+
+- Un café qui n'est plus publié (fermé pour un temps, fermé pour de bon, retiré du guide).
+- Un café où il est déjà passé aujourd'hui.
+- Pour la suggestion, tout ce qui n'est pas « ouvert pour sûr » : horaires inconnus, jour férié sans annonce, jour particulier aujourd'hui (même annoncé ouvert), fermeture dans la demi-heure.
+- Un quartier où il est passé moins de 3 jours distincts : pas de « quartier habituel ».
+
+Si l'habituel est fermé, `commeDhab` rend l'habitude suivante quand il y en a une de nette ; `habitudes` garde l'habituel en tête avec `ouvert: false`, pour que l'écran puisse le dire.
+
+## Réglages du membre
+
+Le moteur reçoit `{ off, since }` et ne les stocke pas.
+
+- `off` : refus des suggestions. Tout rend vide.
+- `since` : jour de la remise à zéro. Seules les visites des jours suivants comptent. Le journal n'est ni lu autrement ni modifié.
+
+Où garder ces deux réglages se décide en phase 2. Sur l'appareil, aucune migration ; sur le compte, il faut une migration, donc l'accord de Quentin.
+
+## Limites
+
+- Aucune position : ni GPS, ni distance, ni « au plus proche ». Une découverte se départage dans l'ordre du guide.
+- Tout est à l'heure de Bruxelles, comme le statut d'ouverture.
+- Le moteur ne doit jamais tourner dans une page mise en cache pour tous : son résultat dépend du membre.
+- Le résultat ne va ni dans la mesure d'audience ni dans un journal.
+- Tests : `tests/unit/habitudes.test.ts`, sur des données fictives.
