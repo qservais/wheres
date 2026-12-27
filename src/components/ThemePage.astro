@@ -74,15 +74,15 @@ const visited = user && page.tour !== undefined ? await visitedCafeIds(getDb(env
         <p>{frTypo(`Dans l’ordre de marche, environ ${meters(page.tour)} à vol d’oiseau.`)}</p>
         {visited && <Progress label="Ton tour du quartier" value={cafes.filter((c) => visited.has(c.id)).length} max={cafes.length} />}
         <div class="acts">
-        <a class="btn" href={`/${lang}/carte/?${new URLSearchParams({ q: page.label })}`}><Icon name="map" size={20} />Carte<span class="visually-hidden"> du tour</span></a>
+        <a class="act" href={`/${lang}/carte/?${new URLSearchParams({ q: page.label })}`}><Icon name="map" size={20} />Carte<span class="visually-hidden"> du tour</span></a>
         {visited && cafes.some((c) => !visited.has(c.id)) && (
           <div class="live" data-coffee-tour data-path={path} data-label={page.label} data-ids={cafes.map((c) => c.id).join(' ')} hidden>
-            <button type="button" class="btn btn-ink">Commencer</button>
+            <button type="button" class="act act-main">Commencer</button>
             <p role="status"></p>
             <dialog class="tour-pop sheet pop" aria-labelledby="tour-pop-t">
               <h2 id="tour-pop-t">C’est parti&nbsp;!</h2>
               <p>Ton tour s’affiche sur l’écran verrouillé. Dans l’app, la pastille «&nbsp;Tour en cours&nbsp;» te ramène ici pour l’arrêter.</p>
-              <form method="dialog"><button type="submit" class="btn btn-cta">Compris</button></form>
+              <form method="dialog"><button type="submit" class="act act-main">Compris</button></form>
             </dialog>
           </div>
         )}
@@ -156,9 +156,9 @@ const visited = user && page.tour !== undefined ? await visitedCafeIds(getDb(env
   .tour :global(.progress) { width: 100%; }
   .acts { display: flex; flex-wrap: wrap; gap: var(--s-2); width: 100%; }
   .live:not([hidden]) { display: contents; } /* app iPhone seulement (coffee-tour.ts) : son bouton partage la ligne de « Carte » */
-  .acts:has(.live:not([hidden])) .btn { flex: 1; }
+  .acts:has(.live:not([hidden])) .act { flex: 1; }
   .live > p { flex-basis: 100%; font-size: var(--fs-sm); font-weight: 700; hyphens: manual; }
-  .acts .live[data-warned] > .btn { flex-basis: 100%; } /* « Commencer quand même » : trop long à côté de « Carte » */
+  .acts .live[data-warned] > .act { flex-basis: 100%; } /* « Commencer quand même » : trop long à côté de « Carte » */
   @media (prefers-reduced-motion: no-preference) { .live > p:not(:empty) { animation: unveil-up .28s var(--ease-out) both; } }
   .live > p:empty { display: none; }
   /* Départ du tour : carte centrée (dialog.sheet.pop, tokens.css), même papier et même trait que le détail d'un sticker. */
@@ -167,7 +167,7 @@ const visited = user && page.tour !== undefined ? await visitedCafeIds(getDb(env
   .tour-pop h2 { margin: 0; font-size: var(--fs-sub); line-height: 1.05; }
   .tour-pop p { margin: var(--s-3) 0 var(--s-4); font-size: var(--fs-md); line-height: 1.4; }
   .tour-pop form { margin: 0; }
-  .acts .tour-pop .btn { flex: none; width: 100%; }
+  .acts .tour-pop .act { flex: none; width: 100%; }
   .fact .seen { display: inline-flex; align-items: center; gap: var(--s-1); font-weight: 700; }
   .fact .note { padding: 3px 8px; background: var(--miel); font-weight: 700; hyphens: manual; }
   /* Un jour par bloc : côte à côte s'il y a la place, sinon l'un sous l'autre. Jour puis créneaux, jamais coupés au milieu d'une heure. */

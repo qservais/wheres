@@ -45,6 +45,9 @@ const seg = (ids: [string, string, number?][]) => ids.map(([id, label, count]) =
       <li><AttrChip tag="brunch" href={here} /></li>
       <li><AttrChip tag="patisserie" /></li>
       <li><AttrChip tag="chiens" /></li>
+      <li><AttrChip tag="matcha" pressed={false} type="button" /></li>
+      <li><AttrChip tag="brunch" pressed type="button" /></li>
+      <li><AttrChip tag="patisserie" pressed={false} type="button" disabled /></li>
     </ul>
 
     <h2>Lignes</h2>

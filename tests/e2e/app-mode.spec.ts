@@ -349,7 +349,7 @@ test('chrome sans sélection ni voile au toucher, contenu texte sélectionnable'
   const css = (sel: string, prop: string) => page.locator(sel).first().evaluate((el, p) => getComputedStyle(el).getPropertyValue(p), prop);
   expect(await css('.site-header', 'user-select')).toBe('none');
   expect(await css('[data-tabbar]', 'user-select')).toBe('none');
-  expect(await css('main .btn', 'user-select')).toBe('none');
+  expect(await css('main .act', 'user-select')).toBe('none');
   expect(await css('main p', 'user-select')).not.toBe('none');
   expect(await css('main a:not(.btn)', 'user-select')).toBe('none'); // un lien est une commande : pas de loupe de sélection à l'appui long
   expect(await css('main img', '-webkit-user-drag')).toBe('none');
@@ -367,7 +367,7 @@ test('Android : data-app="android"', async ({ browser, baseURL, storageState }) 
   // Cible Material de 48 dp : tout ce qui se cale sur --tap suit, sans rien faire déborder.
   await page.goto('/fr/explore/');
   expect(await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--tap'))).toBe('48px');
-  expect((await page.locator('main button.chip').first().boundingBox())!.height).toBeGreaterThanOrEqual(48);
+  for (const sel of ['main [data-pick-open]', 'main button.chip']) expect((await page.locator(sel).first().boundingBox())!.height, sel).toBeGreaterThanOrEqual(48);
   expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
   await ctx.close();
 });
@@ -728,7 +728,7 @@ test('Coffee Tour (iPhone) : commencé d’un geste, repris après rechargement,
   });
   await page.goto('/fr/belgique/liege/quartier/centre-carre/');
   const n = await page.locator('.list > li').count();
-  const map = page.locator('.tour a.btn'), begin = page.getByRole('button', { name: 'Commencer' });
+  const map = page.locator('.tour a.act'), begin = page.getByRole('button', { name: 'Commencer' });
   await expect(begin).toBeVisible();
   for (const width of [320, 390]) { // « Carte » et « Commencer » sur une seule ligne
     await page.setViewportSize({ width, height: 844 });

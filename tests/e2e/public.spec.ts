@@ -35,10 +35,10 @@ test.describe('pages publiques', () => {
     await expect(hero.locator('.lede')).toContainText('À Liège pour commencer : 37 cafés');
     await expect(hero.locator('.art-count')).toHaveText('37 cafés');
     await expect(hero.getByRole('link', { name: 'Aucun établissement ne paie pour figurer dans le guide.' })).toHaveAttribute('href', '/fr/methode/');
-    await expect(page.locator('main .btn-cta')).toHaveText(['Explorer Liège']);
+    await expect(page.locator('main :is(.act-main, .btn-cta)')).toHaveText(['Explorer Liège']);
     await expect(page.locator('[data-resume]')).toHaveCount(0); // bandeau de reprise : membres seulement
     // Premier écran (390 × 844) : l'action et l'image du kit sont là sans défiler.
-    for (const sel of ['.btn-cta', '.hero-art img']) await expect(hero.locator(sel).first()).toBeInViewport({ ratio: 1 });
+    for (const sel of ['.act-main', '.hero-art img']) await expect(hero.locator(sel).first()).toBeInViewport({ ratio: 1 });
   });
 
   test('accueil : « À découvrir à Liège » ne montre que des cafés de Liège, « Tout voir » mène à la ville', async ({ page }) => {

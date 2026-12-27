@@ -25,7 +25,7 @@ test('galerie : hors navigation et hors index, cibles tactiles de 44 px, rien ne
   expect(res!.status()).toBe(200);
   await expect(page.locator('meta[name="robots"]')).toHaveAttribute('content', /noindex/);
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
-  for (const sel of ['.act', '.act-round', '.seg a', '.action-row', '.open-row', '.pass-ticket a', 'a.attr-chip']) {
+  for (const sel of ['.act', '.act-round', '.seg a', '.action-row', '.open-row', '.pass-ticket a', 'a.attr-chip', 'button.attr-chip']) {
     const hs = await heights(page, `[data-kit] ${sel}`);
     expect(hs.length, sel).toBeGreaterThan(0);
     expect(Math.min(...hs), sel).toBeGreaterThanOrEqual(44);

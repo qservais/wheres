@@ -136,8 +136,8 @@ const mapHref = (() => { const u = new URLSearchParams(); for (const t of tags) 
       <Filters action={`/${lang}/explore/`} q={q} tags={tags} unvisited={unvisited} showUnvisited={Boolean(user)} available={available} quickOpen suggest={toSuggestData(all, cities, lang, suggestEnvies(all))}>
         <h1 slot="lead">Explorer</h1>
         <div slot="actions" class="actions">
-          <a class="act" href={mapHref} data-to-map><Icon name="map" size={20} />Voir sur la carte</a>
-          <button type="button" class="act near" data-near><Icon name="locate" size={20} /><span data-near-label>Autour de moi</span></button>
+          <a class="act act-sm" href={mapHref} data-to-map><Icon name="map" size={20} />Voir sur la carte</a>
+          <button type="button" class="act act-main act-sm" data-near><Icon name="locate" size={20} /><span data-near-label>Autour de moi</span></button>
         </div>
       </Filters>
       <div class="near-hint" data-near-hint role="status" hidden>
@@ -168,7 +168,7 @@ const mapHref = (() => { const u = new URLSearchParams(); for (const t of tags) 
                   </>
                 ) : <p class="dhab-none">{DHAB_NONE}</p>}
                 <div class="dhab-acts">
-                  {cafe && <GoThere lat={cafe.lat} lon={cafe.lon} name={cafe.name} id={`go-${id}`} />}
+                  {cafe && <GoThere lat={cafe.lat} lon={cafe.lon} name={cafe.name} id={`go-${id}`} btnClass="act act-sm" />}
                   <form method="post" action="/api/comme-dhab/" data-dhab-hide><input type="hidden" name="next" value={`/${lang}/explore/`} /><button type="submit" class="dhab-hide">Masquer pour aujourd’hui</button></form>
                 </div>
               </div>
@@ -201,7 +201,7 @@ const mapHref = (() => { const u = new URLSearchParams(); for (const t of tags) 
           <option value="visites" selected={tri === 'visites'}>Les plus visités</option>
           <option value="near">Les plus proches</option>
         </select>
-        <noscript><button type="submit" form="ex-form">Trier</button></noscript>
+        <noscript><button type="submit" class="act act-sm" form="ex-form">Trier</button></noscript>
       </p>
     </div>
 
@@ -225,8 +225,8 @@ const mapHref = (() => { const u = new URLSearchParams(); for (const t of tags) 
       <p data-empty-late role="status" hidden={!late}>
         <strong>Aucune ouverture confirmée en ce moment dans ta sélection.</strong>{' '}<span data-late-lead>{lateTxt?.lead}</span><a data-late-cafe href={lateRow ? `/${lang}/${lateRow.members[0].countrySlug}/${lateRow.members[0].citySlug}/${lateRow.members[0].slug}/` : undefined} hidden={!lateRow}>{lateRow && rowName(lateRow)}</a><span data-late-when>{lateTxt?.when}</span>
       </p>
-      <a class="btn btn-ink" href={`/${lang}/explore/${tomorrowSearch(sp)}`} data-tomorrow hidden={!lateTxt?.tomorrow}>{lateTxt?.tomorrow}</a>
-      <a class="btn" href={`/${lang}/explore/`} data-clear-all>Effacer les filtres</a>
+      <a class="act" href={`/${lang}/explore/${tomorrowSearch(sp)}`} data-tomorrow hidden={!lateTxt?.tomorrow}>{lateTxt?.tomorrow}</a>
+      <a class="act" href={`/${lang}/explore/`} data-clear-all>Effacer les filtres</a>
     </div>
     {ECLAIREURS && <ContribEntry lang={lang} href={`/${lang}/contribuer/?${new URLSearchParams({ type: 'new_place', ...(q ? { q } : {}), ...(home ? { ville: home.nameFr } : {}) })}`} ask={tr(lang, 'contrib.missed')} label={tr(lang, 'contrib.propose')} pose="17-lookout" />}
   </div>
@@ -237,13 +237,6 @@ const mapHref = (() => { const u = new URLSearchParams(); for (const t of tags) 
   .ex-head { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s-3); }
   .ex-head h1 { flex: 1 0 100%; margin: 0; font-size: var(--fs-xl); line-height: 1; }
   .actions { flex: 1 0 100%; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s-2); }
-  .act {
-    display: inline-flex; align-items: center; justify-content: center; gap: var(--s-2); min-height: 48px; padding: 0 var(--s-3);
-    border: var(--rule); background: var(--paper-hi); color: var(--ink); font: 700 var(--fs-sm)/1.1 var(--font-ui); text-decoration: none; cursor: pointer; text-align: center;
-  }
-  @media (hover: hover) { .act:hover { background: var(--ink); color: var(--paper); } }
-  .near { background: var(--miel); }
-  .near[aria-busy='true'] { cursor: progress; }
   .near-hint { padding: var(--s-3); border: var(--rule); background: var(--paper-hi); font-size: var(--fs-sm); }
   .near-hint[hidden] { display: none; }
   .near-hint p { margin: 0; }
@@ -311,7 +304,6 @@ const mapHref = (() => { const u = new URLSearchParams(); for (const t of tags) 
   .empty { display: grid; justify-items: start; gap: var(--s-3); margin-top: var(--s-5); }
   .empty[hidden], .empty > [hidden], .empty [data-late-cafe][hidden] { display: none; }
   .empty p { margin: 0; max-width: 46ch; }
-  .empty [data-tomorrow] { white-space: normal; text-align: center; }
   .empty-mascot { --wc-size: 112px; }
 
   /* Tablette et desktop : vraie grille de cartes, chacune possède son contour, l'écart sépare. */

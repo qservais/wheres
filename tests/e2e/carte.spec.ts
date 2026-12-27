@@ -143,15 +143,17 @@ test('desktop : panneau liste à gauche (380–420 px), carte à droite', async 
   await expect.poll(() => page.locator('[data-ribbon] > li:not([hidden])').count()).toBeLessThan(37);
 });
 
-test('fiche flottante : pas de pastille d’état pour un invité, « Y aller » sur une ligne, aucun arrondi, filets de 1 px, crédits en cible de 44 px', async ({ page }) => {
+test('fiche flottante : pas de pastille d’état pour un invité, « Y aller » sur une ligne, seules les commandes s’arrondissent, filets de 1 px, crédits en cible de 44 px', async ({ page }) => {
   for (const width of [320, 390]) {
     await page.setViewportSize({ width, height: 700 });
     await ready(page);
     await expect(page.locator('.cc .st')).toHaveCount(0);
     const card = page.locator('[data-ribbon] > li:not([hidden]) .cc').first();
-    expect((await card.locator('.go-there-btn').boundingBox())!.height).toBe(44); // une seule ligne
-    for (const sel of ['.cc', '.cc .ph', '.cc .go-there-btn', '.near', '.maplibregl-ctrl-attrib-button']) await expect(page.locator(sel).first()).toHaveCSS('border-radius', '0px');
-    for (const sel of ['.cc', '.cc .go-there-btn', '.near']) await expect(page.locator(sel).first()).toHaveCSS('border-top-width', '1px');
+    expect((await card.locator('.act').boundingBox())!.height).toBe(44); // une seule ligne
+    for (const sel of ['.cc', '.cc .ph', '.maplibregl-ctrl-attrib-button']) await expect(page.locator(sel).first()).toHaveCSS('border-radius', '0px');
+    for (const sel of ['.cc .act', '.near']) await expect(page.locator(sel).first()).toHaveCSS('border-radius', '999px'); // kit d'interface : pilule et rond
+    for (const sel of ['.cc', '.near']) await expect(page.locator(sel).first()).toHaveCSS('border-top-width', '1px');
+    await expect(card.locator('.act')).toHaveCSS('border-top-width', '2px');
     const credits = (await page.locator('.maplibregl-ctrl-attrib-button').boundingBox())!;
     expect(Math.min(credits.width, credits.height)).toBeGreaterThanOrEqual(44);
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
