@@ -137,7 +137,7 @@ const dayLabel = (d: string, month: boolean) => new Date(`${d}T12:00:00Z`).toLoc
                 })}
               </ol>
             ) : pp.history.length ? <p class="quiet">Tes souvenirs sans date sont dans ton journal.</p>
-              : <p class="quiet">Aucun passage pour l’instant. <a href={u('explore/')}>Trouve un café</a> et tamponne ton passeport.</p>}
+              : <p class="quiet">Aucun passage pour l’instant. <a href={u('explore/')}>Trouve un café</a></p>}
           </section>
           {(news || yearStarted) && (
             <div class="rows">

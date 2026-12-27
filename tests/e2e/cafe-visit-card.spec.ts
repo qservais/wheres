@@ -139,6 +139,13 @@ test.describe('connecté', () => {
     expect(await guest.content()).not.toMatch(/Dernier passage|data-last-visit/);
     await guest.context().close();
   });
+  test('position déjà permise : l’explication de la lecture de position ne se répète plus', async ({ page, context, browserName }) => {
+    test.skip(browserName === 'webkit', 'les permissions de Playwright n’existent pas dans WebKit');
+    await context.grantPermissions(['geolocation']);
+    await page.goto(FICHE);
+    await expect.poll(() => page.locator('[data-geo-note]').evaluateAll((notes) => notes.length > 0 && notes.every((n) => (n as HTMLElement).hidden))).toBe(true);
+  });
+
   test('feuille de visite : deux parcours + « Ajouter une visite passée » ; refus de position → rien envoyé', async ({ page }) => {
     await page.goto(FICHE);
     const go = page.locator('.trio .visit-btn.go');
@@ -150,6 +157,10 @@ test.describe('connecté', () => {
     await expect(sheet.getByRole('button', { name: /Noter ma visite/ })).toBeVisible();
     // Retour de test : tamponner ne demande que les deux boutons. Ni note ni photo ici (elles sont dans le ticket), la date repliée dessous.
     await expect(sheet.locator('textarea, input[type=file]')).toHaveCount(0);
+    // Issue 198 : pas de mode d'emploi sous les boutons ; la lecture de la position se dit une fois, tant qu'elle n'est pas permise.
+    await expect(sheet.locator('.paths small')).toHaveCount(0);
+    await expect(sheet.locator('.paths button')).toHaveText(['Confirmer sur place', 'Noter ma visite']);
+    await expect(sheet.locator('[data-geo-note]')).toBeVisible();
     const day = sheet.locator('input[name=visitedOn]');
     await expect(day).toBeHidden();
     // Une seule mesure, dans la même image : la feuille est encore en train de monter.

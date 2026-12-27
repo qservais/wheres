@@ -17,7 +17,7 @@ document.addEventListener('submit', async (e) => {
     b.value = on ? '' : b.dataset.id!; // la pastille choisie efface quand on la retouche
     if (on) label = b.textContent ?? '';
   }
-  status.textContent = drink ? 'Noté. Touche à nouveau pour effacer.' : 'Effacé.';
+  status.textContent = drink ? 'Noté.' : 'Effacé.';
   // Journal : la ligne du passage, derrière la feuille, suit.
   const line = document.getElementById(`v-${form.action.split('/').at(-3)}`);
   if (line) { line.dataset.drink = drink ?? ''; line.querySelector('[data-drink-label]')!.textContent = label || 'Ajouter une boisson'; }

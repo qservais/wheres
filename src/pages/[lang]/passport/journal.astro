@@ -253,7 +253,7 @@ const cafeHref = (v: { countrySlug: string; citySlug: string; cafeSlug: string }
         f.querySelector('[name=next]')!.setAttribute('value', here + (f.closest('.v-del') ? '' : `#v-${visit}`));
       }
       for (const b of edit.querySelectorAll<HTMLElement>('button[name=drink]')) { const on = b.dataset.id === drink; b.setAttribute('aria-pressed', String(on)); b.setAttribute('value', on ? '' : b.dataset.id!); }
-      q('[data-drink-status]').textContent = drink ? 'Touche à nouveau pour effacer.' : '';
+      q('[data-drink-status]').textContent = '';
       q('[data-e-locked]').hidden = locked === undefined;
       q('.e-date').hidden = locked !== undefined;
       (q('#e-day') as HTMLElement & { value: string }).value = day!;

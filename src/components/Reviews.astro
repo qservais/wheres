@@ -92,7 +92,7 @@ const month = (d: Date) => d.toLocaleDateString('fr-BE', { month: 'long', year: 
   ) : (
     <div class="none">
       <img class="mascot" src="/brand/mascots/10-empty.svg" alt="" width="256" height="256" loading="lazy" style="--mascot-size:96px" />
-      <p>Pas encore d’avis sur {cafeName}. Passe, confirme ta visite sur place, et la première ligne est pour toi.</p>
+      <p>Pas encore d’avis sur {cafeName}.</p>
     </div>
   )}
 
@@ -114,7 +114,7 @@ const month = (d: Date) => d.toLocaleDateString('fr-BE', { month: 'long', year: 
         {mine && mine.status !== 'published' && <p class="note">Ton avis est masqué le temps qu’on le relise.</p>}
         {steps && <div class="s1">
           <fieldset>
-            <legend>Touche ce qui t’a plu <small>(facultatif)</small></legend>
+            <legend>Ce qui t’a plu <small>(facultatif)</small></legend>
             {groups.map(([name, ids]) => (
               <div class="grp" role="group" aria-label={name}>
                 <p class="grp-t" aria-hidden="true">{name}</p>
@@ -148,7 +148,7 @@ const month = (d: Date) => d.toLocaleDateString('fr-BE', { month: 'long', year: 
     </div>
     </>
   ) : (
-    <p class="login"><a href={`/fr/connexion/?next=${encodeURIComponent(back)}`}>Connecte-toi</a> pour donner ton avis après une visite confirmée.</p>
+    <p class="login"><a href={`/fr/connexion/?next=${encodeURIComponent(back)}`}>Connecte-toi</a> pour donner ton avis.</p>
   )}
 </section>
 

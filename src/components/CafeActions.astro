@@ -143,7 +143,7 @@ const visitCount = passages(state?.visits || 1);
         <p class="p-status" data-when="new">Pas encore visité</p>
         <p class="p-status" data-when="again"><span data-visit-count>{visitCount}</span></p>
         <p class="p-status" data-when="declared"><Icon name="visit-declared" size={18} />Notée aujourd’hui</p>
-        <p class="p-status" data-when="done"><Icon name="visit-onsite" size={18} />Sur place aujourd’hui, compte au classement</p>
+        <p class="p-status" data-when="done"><Icon name="visit-onsite" size={18} />Confirmée aujourd’hui</p>
         <a class="p-link" href="/fr/passport/journal/" data-when="again declared done">Voir mon journal<Icon name="arrow-right" size={16} /></a>
         <!-- Toujours rendue pour un membre : le script la remplace après une visite ajoutée. -->
         <p class="p-last" data-last-visit data-when="again" hidden={!lastVisit}>{lastVisit}</p>
@@ -157,7 +157,8 @@ const visitCount = passages(state?.visits || 1);
       <input type="hidden" name="next" value={next} />
       <input type="hidden" name="mode" value="onsite" />
       <input type="hidden" name="lat" /><input type="hidden" name="lon" /><input type="hidden" name="accuracy" />
-      <small>« Confirmer sur place » lit ta position une fois, au clic, pour vérifier que tu es au comptoir. Elle n’est pas gardée.</small>
+      <!-- Dite une fois : le script la retire dès que la position est déjà permise. -->
+      <small class="geo-note" data-geo-note>Ta position est lue une fois, au clic, puis oubliée.</small>
       <span class="status" role="status" aria-live="polite" data-status></span>
     </form>
   )}
@@ -180,7 +181,7 @@ const visitCount = passages(state?.visits || 1);
       {souvenir && (
         <p class="flash souvenir" role="status">
           {souvenir.woffees > 0 && <span class="gain" aria-label={`plus ${souvenir.woffees} woffees`}><Icon name="bean" size={16} />+{souvenir.woffees}<small> woffees</small></span>}
-          <span class="msg">{souvenir.added > 0 ? <><strong>Souvenir ajouté.</strong> Il remplit ton passeport et compte pour tes stickers.</> : <><strong>Déjà noté</strong> à cette date dans ton passeport.</>}</span>
+          <span class="msg">{souvenir.added > 0 ? <><strong>Souvenir ajouté.</strong></> : <><strong>Déjà noté</strong> à cette date dans ton passeport.</>}</span>
         </p>
       )}
       {(scan || stamp) && !user && (
@@ -210,7 +211,7 @@ const visitCount = passages(state?.visits || 1);
       <form method="post" action="/api/visits/past/">
         <div class="grab" aria-hidden="true"></div>
         <h2 id={`${pastId}-t`}>Ajouter une visite passée</h2>
-        <p class="past-note">Ajoute ce café à ton passeport comme souvenir. Il compte pour tes stickers, pas pour le classement.</p>
+        <p class="past-note">Compte pour tes stickers, pas pour le classement.</p>
         <input type="hidden" name="cafeId" value={cafeId} />
         <input type="hidden" name="next" value={next} />
         <label class="field">
@@ -238,12 +239,13 @@ const visitCount = passages(state?.visits || 1);
         <p class="status" role="status" aria-live="polite" data-status></p>
         <div class="paths">
           <button type="submit" name="mode" value="onsite" class="path btn btn-cta" data-submit>
-            <Icon name="visit-onsite" size={22} /><span><strong>Confirmer sur place</strong><small>Ta position est lue une fois, au clic, pour vérifier que tu es au comptoir, puis oubliée. Compte au classement.</small></span>
+            <Icon name="visit-onsite" size={22} /><strong>Confirmer sur place</strong>
           </button>
           <button type="submit" name="mode" value="declared" class="path btn btn-ghost" data-submit data-declare>
-            <Icon name="visit-declared" size={22} /><span><strong>Noter ma visite</strong><small>Visite notée, sans position. Elle remplit ton passeport, pas le classement.</small></span>
+            <Icon name="visit-declared" size={22} /><strong>Noter ma visite</strong>
           </button>
         </div>
+        <small class="geo-note" data-geo-note>Ta position est lue une fois, au clic, puis oubliée.</small>
         <!-- Tamponner ne demande que ces deux boutons. La date reste là, repliée ; la note et la photo se proposent dans le ticket, une fois le passage enregistré. -->
         <details class="when">
           <summary><Icon name="calendar" size={18} /><span>Un autre jour ?</span></summary>
@@ -267,7 +269,7 @@ const visitCount = passages(state?.visits || 1);
       <form method="post" action="/api/visits/" enctype="multipart/form-data" data-visit data-rb-form>
         <div class="grab" aria-hidden="true"></div>
         <h2 id={`${backId}-t`} data-rb-title>{backNow.title}</h2>
-        <p class="past-note" data-rb-text>{backNow.text}</p>
+        <p class="past-note" data-rb-text hidden={!backNow.text}>{backNow.text}</p>
         <input type="hidden" name="cafeId" value={cafeId} />
         <input type="hidden" name="visitedOn" value={today} />
         <input type="hidden" name="next" value={next} />
@@ -299,6 +301,8 @@ const visitCount = passages(state?.visits || 1);
   mount('main', (main, gone) => {
   const actions = main.querySelector<HTMLElement>('[data-cafe-actions]');
   actions && main.querySelector<HTMLElement>('[popover][data-open]')?.showPopover();
+  // Position déjà permise : l'explication a été lue, on ne la répète pas. Ne pose jamais la question.
+  actions && locationAllowed().then((ok) => { if (ok) for (const n of actions.querySelectorAll<HTMLElement>('[data-geo-note]')) n.hidden = true; });
 
   // La barre garde l'action de visite tant que la rangée de la page n'est pas entièrement dégagée, entre l'en-tête et la barre elle-même.
   // Dégagée, la rangée suffit : la barre montre alors deux sorties nommées, retour et Passeport.
@@ -439,7 +443,9 @@ const visitCount = passages(state?.visits || 1);
     if (state === 'stale') { if (reload) location.reload(); return state; } // minuit est passé : la fiche est à relire, à l'ouverture seulement (jamais en boucle au chargement)
     const copy = backCopy(state, first);
     backSheet.querySelector('[data-rb-title]')!.textContent = copy.title;
-    backSheet.querySelector('[data-rb-text]')!.textContent = copy.text;
+    const text = backSheet.querySelector<HTMLElement>('[data-rb-text]')!;
+    text.textContent = copy.text;
+    text.hidden = !copy.text;
     backGo.hidden = !copy.go;
     backGo.textContent = 'Tamponner à nouveau';
     backSheet.querySelector<HTMLElement>('[data-rb-journal]')!.hidden = !copy.journal;
@@ -682,9 +688,10 @@ const visitCount = passages(state?.visits || 1);
   .cafe-actions:has([data-ticket='confirmed']) .stamped .tick { animation: stamp-in .45s var(--ease-out) both; }
   @keyframes stamp-in { 0% { scale: 2; rotate: -30deg; opacity: 0; } 60% { scale: .9; opacity: 1; } }
   .declared { display: grid; gap: var(--s-2); margin: 0; }
-  .declared small { font-size: var(--fs-xs); line-height: 1.4; }
+  .geo-note { font-size: var(--fs-xs); line-height: 1.4; }
   .declared .status { font-size: var(--fs-sm); font-weight: 600; }
   .declared .status:empty { display: none; }
+  .declared:has(.geo-note[hidden]):has(.status:empty) { display: none; } /* plus rien à dire : pas d'écart réservé */
 
   /* Barre du bas (TabBar, variante actions) : retour | CTA de visite | Passeport, toujours là sur mobile (padding réservé par Base).
      Rangée entièrement dégagée : le CTA s'efface, retour et Passeport prennent chacun une moitié, avec leur nom. */
@@ -749,11 +756,9 @@ const visitCount = passages(state?.visits || 1);
   .check { display: grid; grid-template-columns: auto 1fr; gap: var(--s-3); align-items: start; padding: var(--s-3); border: var(--rule); cursor: pointer; }
   .check input { width: 22px; height: 22px; margin: 2px 0 0; accent-color: var(--ink); }
   .paths { display: grid; gap: var(--s-3); }
-  .path { display: grid; grid-template-columns: auto minmax(0, 1fr); width: 100%; align-items: start; gap: var(--s-3); padding: var(--s-3) var(--s-4); text-align: start; height: auto; min-height: 56px; }
+  .path { display: grid; grid-template-columns: auto minmax(0, 1fr); width: 100%; align-items: center; gap: var(--s-3); padding: var(--s-3) var(--s-4); text-align: start; height: auto; min-height: 56px; }
   .path:disabled { cursor: progress; opacity: .7; }
-  .path span { display: grid; gap: 2px; min-width: 0; white-space: normal; }
-  .path strong { font-size: var(--fs-md); }
-  .path small { font-weight: 400; font-size: var(--fs-xs); line-height: 1.35; text-transform: none; }
+  .path strong { min-width: 0; font-size: var(--fs-md); white-space: normal; }
   .path.btn-ghost { border: var(--rule); }
   .when summary { display: inline-flex; align-items: center; gap: 6px; min-height: var(--tap); list-style: none; cursor: pointer; font: 700 var(--fs-sm)/1.2 var(--font-ui); text-decoration: underline; text-underline-offset: .2em; }
   .when summary::-webkit-details-marker { display: none; }

@@ -21,9 +21,9 @@ export function backState(first: number, held: boolean, now = Date.now()): BackS
   return day(first + REBONJOUR_GAP_MS) === day(first) ? 'early' : 'tomorrow';
 }
 
-/** Titre et texte de la feuille. `go` : le bouton « Tamponner à nouveau » ; `journal` : le lien vers le journal. */
+/** Titre et texte de la feuille (pas de texte quand le bouton suffit). `go` : le bouton « Tamponner à nouveau » ; `journal` : le lien vers le journal. */
 export function backCopy(state: BackState, first: number): { title: string; text: string; go?: true; journal?: true } {
-  if (state === 'ready') return { title: 'Tiens, te revoilà !', text: 'Ta position est lue une fois, au clic, pour vérifier que tu es au comptoir, puis oubliée.', go: true };
+  if (state === 'ready') return { title: 'Tiens, te revoilà !', text: '', go: true };
   if (state === 'held') return { title: 'Rebonjour !', text: 'Tu as déjà tamponné ici aujourd’hui. Ton passeport compte une visite par café et par jour.', journal: true };
   if (state === 'early') return { title: 'Déjà tamponné', text: `Tu as déjà tamponné ici à ${clock(first)}. Repasse à partir de ${clock(first + REBONJOUR_GAP_MS)} pour gagner « Rebonjour ! ».` };
   return { title: 'Déjà tamponné', text: 'Tu as ton tampon du jour. Pour gagner « Rebonjour ! », il faut deux tampons le même jour, espacés d’au moins 2 h. Tente ta chance une autre fois !' };
