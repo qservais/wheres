@@ -48,7 +48,7 @@ const say = (text: string) => says(c.kind, text);
       <section aria-labelledby="cmp">
         <h2 id="cmp" class="visually-hidden">Avant et après</h2>
         {s.stale && (
-          <form method="post" action={action} class="msg"><input type="hidden" name="id" value={c.id} /><span>La fiche a changé depuis l’envoi.</span><button class="btn" name="action" value="review">Repartir de la fiche actuelle</button></form>
+          <form method="post" action={action} class="msg"><input type="hidden" name="id" value={c.id} /><span>La fiche a changé depuis l’envoi.</span><button class="act act-sm" name="action" value="review">Repartir de la fiche actuelle</button></form>
         )}
         {p.kind === 'other' || p.kind === 'photo' || p.kind === 'new_place' ? <p class="gst-say">{say(s.rows[0].after)}{p.kind === 'new_place' && p.link && <> <a href={p.link} target="_blank" rel="noopener noreferrer nofollow">Ouvrir le lien</a></>}</p> : (
           <table class="gst-cmp">
@@ -79,7 +79,7 @@ const say = (text: string) => says(c.kind, text);
     <section class="gst-do" aria-labelledby="do">
       <h2 id="do">{open ? 'Ta décision' : 'Et maintenant'}</h2>
       {!fresh ? (
-        <div class="gst-lock"><p>Ta connexion date de plus de 24 h. Confirme que c’est toi avant de décider.</p><a class="btn btn-ink" href={confirmUrl(Astro.url.pathname)}>Me reconnecter</a></div>
+        <div class="gst-lock"><p>Ta connexion date de plus de 24 h. Confirme que c’est toi avant de décider.</p><a class="act act-main" href={confirmUrl(Astro.url.pathname)}>Me reconnecter</a></div>
       ) : open ? (
         <>
           {s.blocked && <p class="msg"><Icon name="lock" size={20} />{s.blocked}</p>}
@@ -92,7 +92,7 @@ const say = (text: string) => says(c.kind, text);
                 <label class="field">Comment as-tu vérifié ?<input name="source" required maxlength="500" autocomplete="off" placeholder="Adresse web, ou « appelé ce matin »" /></label>
                 {s.claimed && <label class="check"><input type="checkbox" name="gerant" value="oui" required /><span>Le gérant de cette fiche est prévenu.</span></label>}
                 <Twins twins={s.twins} verb="Régler aussi" />
-                <button class="btn btn-cta" name="action" value="accept">Valider</button>
+                <button class="act act-main" name="action" value="accept">Valider</button>
               </form>
             </details>
           )}
@@ -106,7 +106,7 @@ const say = (text: string) => says(c.kind, text);
                 <label class="field">Comment as-tu vérifié ?<input name="source" required maxlength="500" autocomplete="off" placeholder="Adresse web, ou « appelé ce matin »" /></label>
                 {s.claimed && <label class="check"><input type="checkbox" name="gerant" value="oui" required /><span>Le gérant de cette fiche est prévenu.</span></label>}
                 <Twins twins={s.twins} verb="Régler aussi" />
-                <button class="btn btn-cta" name="action" value="correct">Valider la correction</button>
+                <button class="act act-main" name="action" value="correct">Valider la correction</button>
               </form>
             </details>
           )}
@@ -116,7 +116,7 @@ const say = (text: string) => says(c.kind, text);
               <input type="hidden" name="id" value={c.id} />
               <label class="field">Pourquoi ? Le membre le lira.<textarea name="raison" rows="3" required maxlength="500"></textarea></label>
               <Twins twins={s.twins} verb="Refuser aussi, avec la même raison" />
-              <button class="btn btn-ink" name="action" value="refuse">Refuser</button>
+              <button class="act" name="action" value="refuse">Refuser</button>
             </form>
           </details>
           {s.twins.length > 0 && (
@@ -125,14 +125,14 @@ const say = (text: string) => says(c.kind, text);
               <form method="post" action={action}>
                 <input type="hidden" name="id" value={c.id} />
                 <fieldset><legend>Garder plutôt</legend>{s.twins.map((o) => <label class="check"><input type="radio" name="de" value={o.id} required /><span>{say(o.says || o.text || 'Autre signalement')} <small>{when(o.at)}{!o.open && ', déjà validée'}</small></span></label>)}</fieldset>
-                <button class="btn btn-ink" name="action" value="duplicate">Regrouper celle-ci</button>
+                <button class="act" name="action" value="duplicate">Regrouper celle-ci</button>
               </form>
             </details>
           )}
         </>
       ) : (
         <>
-          {next ? <a class="btn btn-ink" href={`${CONTRIBUTIONS_PATH}${next.id}/`}>Proposition suivante<Icon name="arrow-right" size={20} /></a> : <p>La file est vide.</p>}
+          {next ? <a class="act act-main" href={`${CONTRIBUTIONS_PATH}${next.id}/`}>Proposition suivante<Icon name="arrow-right" size={20} /></a> : <p>La file est vide.</p>}
           {c.status === 'accepted' && (
             <details>
               <summary><Icon name="refresh" size={20} />Annuler la validation</summary>
@@ -141,11 +141,11 @@ const say = (text: string) => says(c.kind, text);
                 <p class="hint">{p.kind === 'photo' && c.mediaId ? 'La photo quitte la fiche. Tu peux la remettre pendant 90 jours.' : p.kind === 'new_place' || p.kind === 'other' ? 'La fiche du café ne bouge pas.' : 'La fiche reprend sa valeur d’avant.'} Les stickers du membre restent.</p>
                 <label class="field">Un mot pour le membre, facultatif<textarea name="raison" rows="2" maxlength="500"></textarea></label>
                 {s.claimed && p.kind !== 'photo' && <label class="check"><input type="checkbox" name="gerant" value="oui" required /><span>Le gérant de cette fiche est prévenu.</span></label>}
-                <button class="btn btn-danger" name="action" value="undo">Annuler la validation</button>
+                <button class="act act-danger" name="action" value="undo">Annuler la validation</button>
               </form>
             </details>
           )}
-          {REOPENABLE.includes(c.status) && <form method="post" action={action}><input type="hidden" name="id" value={c.id} /><button class="btn" name="action" value="reopen">Remettre dans la file</button></form>}
+          {REOPENABLE.includes(c.status) && <form method="post" action={action}><input type="hidden" name="id" value={c.id} /><button class="act" name="action" value="reopen">Remettre dans la file</button></form>}
         </>
       )}
     </section>

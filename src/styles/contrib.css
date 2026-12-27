@@ -81,7 +81,7 @@
 .ctr-match a { display: block; padding-block: 10px; color: var(--ink); font-size: var(--fs-sm); }
 .ctr-match .ctr-hint { color: var(--ink); }
 .ctr-foot { display: flex; flex-wrap: wrap; gap: var(--s-2); }
-.ctr-foot .btn { flex: 1 1 9rem; min-height: 52px; }
+.ctr-foot .act { flex: 1 1 9rem; }
 .ctr-done { display: grid; justify-items: center; gap: var(--s-4); padding-block: var(--s-4); text-align: center; }
 .ctr-done h2 { max-width: 20ch; }
 @media (prefers-reduced-motion: no-preference) {
