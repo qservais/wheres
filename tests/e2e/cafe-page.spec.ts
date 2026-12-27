@@ -178,6 +178,24 @@ test.describe('jour annoncé par le café', () => {
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   });
 
+  test('fermé aujourd’hui : la reprise tient sur sa propre ligne, sans écart, même à 320 px', async ({ page }) => {
+    // Dans un mois : un jour fermé, le lendemain annoncé ouvert, pour une reprise connue quel que soit le calendrier.
+    const [ferme, apres] = [30, 31].map((n) => new Date(Date.now() + n * 864e5).toISOString().slice(0, 10));
+    d1(`INSERT INTO opening_exceptions (id, cafe_id, date, closed, source, status) SELECT 'e2e-fiche-r0', id, '${ferme}', 1, '${source}', 'approved' FROM cafes WHERE slug='joie-social-club'; INSERT INTO opening_exceptions (id, cafe_id, date, closed, opens, closes, source, status) SELECT 'e2e-fiche-r1', id, '${apres}', 0, '08:30', '17:00', '${source}', 'approved' FROM cafes WHERE slug='joie-social-club'`);
+    await page.setViewportSize({ width: 320, height: 568 });
+    await page.clock.setFixedTime(new Date(`${ferme}T10:00:00Z`));
+    await page.goto('/fr/belgique/liege/joie-social-club/');
+    const note = page.locator('[data-today]'), date = note.locator('[data-today-detail]'), more = note.locator('[data-today-more]');
+    await expect(note.locator('strong')).toHaveText('Fermé aujourd’hui');
+    await expect(date).not.toContainText('Rouvre');
+    await expect(more).toHaveText(/^Rouvre demain à 8\sh\s30$/);
+    const [d, m, a] = [(await date.boundingBox())!, (await more.boundingBox())!, (await note.locator('a').boundingBox())!];
+    expect(m.height).toBeLessThan(d.height * 1.5); // une seule ligne
+    expect(Math.abs(m.y - d.y - d.height)).toBeLessThanOrEqual(2); // juste sous la date, le lien n'écarte rien
+    expect(a.height).toBeGreaterThanOrEqual(44);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  });
+
   test('sans JavaScript : les deux créneaux et l’annonce sont dans le HTML, une seule fois près des actions', async ({ request, page }) => {
     const JOIE = '/fr/belgique/liege/joie-social-club/'; // un autre café que le test du férié, qui tourne en même temps
     const html = await (await request.get(JOIE)).text();
@@ -185,7 +203,7 @@ test.describe('jour annoncé par le café', () => {
     expect(html).toMatch(/Horaires particuliers aujourd’hui/);
     await page.goto(JOIE);
     const note = page.locator('[data-today]');
-    await expect(note.locator('[data-today-detail]')).toHaveText(/07\sh\s00–08\sh\s00, 21\sh\s00–22\sh\s00$/);
+    await expect(note.locator('[data-today-more]')).toHaveText(/^07\sh\s00–08\sh\s00, 21\sh\s00–22\sh\s00$/);
     await expect(note.locator('a')).toHaveAttribute('href', source);
     expect((await note.locator('a').boundingBox())!.height).toBeGreaterThanOrEqual(44);
     await expect(page.locator('.banner')).toHaveCount(0); // pas de bandeau de fermeture à côté
