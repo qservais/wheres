@@ -127,4 +127,5 @@ Ces routes existent pour le site et servent aussi aux apps, avec la session du s
 - `GET /api/likes/?ids=a,b` → `{ counts, liked }` ; `POST /api/likes/` (`cafeId`) → `{ liked, count }`.
 - `GET /api/favorites/?ids=a,b` → `{ signedIn, favorites }` : l'état « À visiter » du membre courant ; sans session, `signedIn` est faux et la liste est vide.
 - `POST /api/favorites/` (`cafeId`, en-tête `Accept: application/json`) → `{ favorite }`. Sans session : redirection vers la connexion.
-
+- `GET /api/visits/?cafeId=<id>` → `{ signedIn, today, visits }` : le passage du jour du membre dans ce café (`today` : `{ id, confirmation, confirmedAt }` ou `null`, un souvenir ne compte pas) et son nombre de passages. Sert à dire « Tamponné » et à vérifier un tampon dont la réponse s'est perdue, avant de proposer un nouvel envoi.
+- `POST /api/visits/` : le tampon. Voir `src/pages/api/visits.ts` ; une seule visite par café et par jour, le serveur décide seul si elle est confirmée.
