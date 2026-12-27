@@ -1,21 +1,54 @@
-import SwiftUI
+// FICHIER GÉNÉRÉ, ne pas modifier à la main.
+// Source : design/tokens.json. Régénérer : node scripts/design-tokens.mjs
 
-// Provisoire : ce fichier sera remplacé par la sortie générée depuis la source commune des valeurs de design (issue 219).
-// Mêmes noms que cette sortie, valeurs de src/styles/tokens.css. Ce qui n'y est pas annoncé vit dans NativeKit.swift.
+import CoreGraphics
+
 enum DesignTokens {
-    static let crema = Color(red: 0xF5 / 255, green: 0xED / 255, blue: 0xDA / 255)
-    static let cobalt = Color(red: 0x20 / 255, green: 0x44 / 255, blue: 0xB8 / 255)
-    static let miel = Color(red: 0xF5 / 255, green: 0xC2 / 255, blue: 0x32 / 255)
-    static let tomate = Color(red: 0xEC / 255, green: 0x4C / 255, blue: 0x2F / 255)
-    static let espresso = Color(red: 0x1B / 255, green: 0x17 / 255, blue: 0x14 / 255)
-    /// --action-h : hauteur d'une action en pilule.
+    static let version = 1
+
+    // Couleurs de marque, 0xRRGGBB.
+    static let crema: UInt32 = 0xF5EDDA
+    static let espresso: UInt32 = 0x1B1714
+    static let tomate: UInt32 = 0xEC4C2F
+    static let cobalt: UInt32 = 0x2044B8
+    static let miel: UInt32 = 0xF5C232
+    static let praline: UInt32 = 0xF3A5BC
+    static let tomateText: UInt32 = 0xB8381F
+    static let paperHi: UInt32 = 0xFFFDF7
+    static let muted: UInt32 = 0x4D5A94
+
+    // Rôles.
+    static let paper = crema
+    static let ink = cobalt
+    static let accent = tomate
+    static let action = cobalt
+    static let cta = miel
+    static let focus = cobalt
+    static let error = tomate
+
+    // Kit d'interface, en points.
     static let actionH: CGFloat = 54
-    /// --row-h : hauteur d'une ligne tactile.
+    static let radiusControl: CGFloat = 999
+    static let radiusSeg: CGFloat = 999
+    static let iconRow: CGFloat = 24
     static let rowH: CGFloat = 56
-    /// --tap : cible tactile et pilule compacte.
     static let tap: CGFloat = 44
-    /// --s-4 : marge de page.
+    static let tabbarH: CGFloat = 60
+
+    // Espacements, en points.
+    static let s1: CGFloat = 4
+    static let s2: CGFloat = 8
+    static let s3: CGFloat = 12
     static let s4: CGFloat = 16
-    /// --fs-md : texte courant.
+    static let s5: CGFloat = 24
+    static let s6: CGFloat = 32
+    static let s8: CGFloat = 72
+
+    // Tailles de texte de base, en points (à passer par Dynamic Type).
+    static let fs2xs: CGFloat = 12
+    static let fsXs: CGFloat = 13
+    static let fsSm: CGFloat = 15
     static let fsMd: CGFloat = 17
+    static let fsLg: CGFloat = 24
+    static let fsSub: CGFloat = 28
 }

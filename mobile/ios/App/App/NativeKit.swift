@@ -4,16 +4,23 @@ import UIKit
 
 // Les pièces du kit d'interface (docs/DESIGN-SYSTEM.md) en SwiftUI : pilules, pastilles, ligne d'ouverture, photo distante.
 // Seuls les commandes et les sélecteurs s'arrondissent ; photos et panneaux gardent leurs bords nets.
-typealias T = DesignTokens
+extension Color {
+    /// 0xRRGGBB, la forme des couleurs de DesignTokens (fichier généré depuis design/tokens.json).
+    init(hex: UInt32) { self.init(red: Double(hex >> 16 & 0xFF) / 255, green: Double(hex >> 8 & 0xFF) / 255, blue: Double(hex & 0xFF) / 255) }
+}
+
+/// Les valeurs de DesignTokens, prêtes pour SwiftUI. Rien ne se décide ici : une valeur se change dans design/tokens.json.
+enum T {
+    static let crema = Color(hex: DesignTokens.crema), cobalt = Color(hex: DesignTokens.cobalt), miel = Color(hex: DesignTokens.miel)
+    static let tomate = Color(hex: DesignTokens.tomate), espresso = Color(hex: DesignTokens.espresso)
+    static let actionH = DesignTokens.actionH, rowH = DesignTokens.rowH, tap = DesignTokens.tap, s4 = DesignTokens.s4
+}
 
 enum Kit {
-    // Rôles de tokens.css que la sortie générée n'annonce pas encore : à y reprendre quand elle les portera.
-    /// --paper-hi : fond d'une pilule à contour.
-    static let paperHi = Color(red: 0xFF / 255, green: 0xFD / 255, blue: 0xF7 / 255)
+    static let paperHi = Color(hex: DesignTokens.paperHi), muted = Color(hex: DesignTokens.muted)
+    // Deux rôles de tokens.css que design/tokens.json ne porte pas encore : à y reprendre quand il les aura.
     /// --paper-lo : papier foncé (93 % Crema, 7 % Espresso).
     static let paperLo = Color(red: 0xE6 / 255, green: 0xDE / 255, blue: 0xCC / 255)
-    /// --muted : Cobalt atténué, 5,6:1 sur Crema.
-    static let muted = Color(red: 0x4D / 255, green: 0x5A / 255, blue: 0x94 / 255)
     /// --hairline : filet de séparation.
     static let hairline = T.cobalt.opacity(0.23)
     static let displayFont = "BowlbyOne-Regular"
