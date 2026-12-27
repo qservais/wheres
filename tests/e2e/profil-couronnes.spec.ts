@@ -2,6 +2,7 @@ import { test, expect } from '@playwright/test';
 import { execFileSync } from 'node:child_process';
 
 // Profil public : une ligne par café couronné, tasse couronnée ou sticker du partenaire dont l'offre est active.
+// Suppose l'offre de test du Yosh Club posée par scripts/e2e-prepare.ts.
 // Comptes locaux @example.test posés dans la D1 locale (wrangler --local), supprimés à la fin. Jamais la prod.
 // Un autre fichier de tests peut écrire dans la D1 locale au même instant (base verrouillée) : on réessaie.
 const sql = (command: string) => {
@@ -62,7 +63,8 @@ test('quatre couronnes : sticker du partenaire à l’offre active, tasse ailleu
     }
     // La dernière ligne se touche au-dessus de la barre du bas.
     const last = rows.last().locator('a');
-    await last.scrollIntoViewIfNeeded();
+    await page.evaluate(() => scrollTo(0, document.body.scrollHeight)); // tout en bas : la ligne ne peut plus se cacher sous la barre sans que ce soit un défaut
+    await last.evaluate((el) => el.scrollIntoView({ block: 'center' }));
     expect(await last.evaluate((el) => { const r = el.getBoundingClientRect(); return el.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)); })).toBe(true);
     if (process.env.CAPTURES) await page.evaluate(() => scrollTo(0, 0));
     if (process.env.CAPTURES) await page.screenshot({ path: `${process.env.CAPTURES}/quatre-${width}-${test.info().project.name}.png`, fullPage: true });
