@@ -1,6 +1,7 @@
 ---
 import { env } from 'cloudflare:workers';
 import Base from '../../layouts/Base.astro';
+import Icon from '../../components/Icon.astro';
 import { getDb } from '../../db/client';
 import { listCities } from '../../domain/cafes';
 import { leaderboard, monthStart, rankOf } from '../../domain/leaderboard';
@@ -37,7 +38,10 @@ const next = me?.rankingOptIn ? me.next : null;
     <header class="wrap head">
       <h1>Classement</h1>
       <p class="rule">Seuls les cafés confirmés sur place comptent.</p>
-      <p class="how">Le classement affiche les pseudos des membres qui y participent. On classe au nombre de cafés différents, puis aux woffees, les points de la maison.{mois && ` Ce mois-ci : seuls comptent les cafés confirmés et les woffees gagnés depuis le 1er ${monthName}.`}</p>
+      <details class="how">
+        <summary>Règles du classement<Icon name="chevron-down" size={18} /></summary>
+        <p>Le classement affiche les pseudos des membres qui y participent. On classe au nombre de cafés différents, puis aux woffees, les points de la maison.{mois && ` Ce mois-ci : seuls comptent les cafés confirmés et les woffees gagnés depuis le 1er ${monthName}.`}</p>
+      </details>
     </header>
 
     <nav class="tabs wrap" aria-label="Classements">
@@ -107,7 +111,13 @@ const next = me?.rankingOptIn ? me.next : null;
   .head { padding-block: var(--s-5) var(--s-4); display: grid; gap: var(--s-3); }
   h1 { font-size: var(--fs-hero); }
   .rule { margin: 0; font: var(--display-weight) var(--fs-lg)/1.05 var(--font-display); text-transform: uppercase; max-width: 22rem; text-wrap: balance; hyphens: manual; }
-  .how { margin: 0; max-width: 38rem; color: var(--muted); }
+  .how { max-width: 38rem; }
+  .how p { margin: 0; color: var(--muted); }
+  .how summary { display: inline-flex; align-items: center; gap: 4px; min-height: var(--tap); font-weight: 700; cursor: pointer; list-style: none; }
+  .how summary::-webkit-details-marker { display: none; }
+  .how summary:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+  .how summary :global(.icon) { transition: rotate .2s var(--ease-out); }
+  .how[open] summary :global(.icon) { rotate: 180deg; }
 
   .tabs { display: flex; overflow-x: auto; border: var(--rule); scrollbar-width: none; }
   .tabs a { flex: 1 0 auto; display: grid; place-items: center; min-height: 48px; padding: 0 var(--s-4); font-weight: 700; text-decoration: none; }
