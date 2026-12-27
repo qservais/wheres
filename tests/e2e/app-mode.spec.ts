@@ -216,16 +216,60 @@ test.describe('connecté', () => {
     await expect(web.locator('.site-header [data-woffee-slot] a')).toBeVisible();
     await ctx.close();
   });
+  test('sans bandeau, sous l’encoche : le titre du passeport, sa pastille et les raccourcis de Moi restent dessous', async ({ page }) => {
+    const cdp = await page.context().newCDPSession(page);
+    const ok = await cdp.send('Emulation.setSafeAreaInsetsOverride' as any, { insets: { top: 47, bottom: 34 } }).then(() => true, () => false);
+    test.skip(!ok, 'ce Chromium ne sait pas simuler les zones sûres');
+    await page.goto('/fr/passport/');
+    for (const sel of ['main h1', 'main .pp-head .wpill', 'main .pnav']) expect((await page.locator(sel).boundingBox())!.y, sel).toBeGreaterThanOrEqual(47);
+    await page.goto('/fr/profil/');
+    for (const sel of ['main h1', 'main .short .wpill', 'main .short .act']) expect((await page.locator(sel).boundingBox())!.y, sel).toBeGreaterThanOrEqual(47);
+    await page.mouse.wheel(0, 500);
+    await expect.poll(() => page.evaluate(() => scrollY)).toBeGreaterThan(200);
+    expect(await page.evaluate(() => !!document.elementFromPoint(195, 30)?.closest('.site-header'))).toBe(true);
+  });
+  test('pastille du solde : un écran gardé en mémoire reprend le solde du bandeau masqué (tampon fait entre-temps)', async ({ page }) => {
+    await page.goto('/fr/profil/');
+    const pill = page.locator('main .wpill');
+    const before = await pill.textContent();
+    await page.locator('[data-tabbar] .tab', { hasText: 'Passeport' }).click();
+    await expect(page).toHaveURL(/\/fr\/passport\/$/);
+    await expect(pill).toHaveText(before!); // page lue à l'instant : le solde du serveur
+    // Ce que fait un tampon (CafeActions, remplir) : il écrit le nouveau chiffre dans le bandeau, sans recharger.
+    await page.evaluate(() => { document.querySelector('.site-header [data-woffee-balance]')!.textContent = '12345'; });
+    await page.locator('[data-tabbar] .tab', { hasText: 'Moi' }).click(); // Moi revient de la mémoire, avec son ancien chiffre
+    await expect(page).toHaveURL(/\/fr\/profil\/$/);
+    await expect(pill).toHaveCount(1);
+    await expect(pill).toHaveText('12345');
+    await expect(pill).toHaveAttribute('aria-label', '12345 woffees, ouvrir la boutique');
+  });
+  test('Android : sans bandeau non plus, pastille et raccourcis à 48 px', async ({ browser, baseURL, storageState }) => {
+    const ctx = await browser.newContext({ ...devices['Pixel 7'], userAgent: `${devices['Pixel 7'].userAgent}${APP_SUFFIX} (android)`, baseURL, storageState });
+    await ctx.addCookies([{ name: '__Secure-better-auth.session_token', value: cookie!, domain: new URL(baseURL!).hostname, path: '/', secure: true, httpOnly: true, sameSite: 'Lax' }]);
+    const droid = await ctx.newPage();
+    await droid.goto('/fr/profil/');
+    await expect(droid.locator('html')).toHaveAttribute('data-app', 'android');
+    await expect(droid.locator('.site-header .hdr')).toBeHidden();
+    expect(await droid.locator('.site-header').evaluate((h) => h.getBoundingClientRect().height)).toBe(0);
+    for (const sel of ['main .short .wpill', 'main .short .act']) expect((await droid.locator(sel).boundingBox())!.height, sel).toBeGreaterThanOrEqual(48);
+    await droid.goto('/fr/passport/');
+    expect((await droid.locator('main .wpill').boundingBox())!.height).toBeGreaterThanOrEqual(48);
+    expect(await droid.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
+    await ctx.close();
+  });
   test('sous-pages : le retour est dans la barre, plus dans la page', async ({ page }) => {
-    for (const path of ['/fr/profil/parametres/', '/fr/profil/contributions/', '/fr/passport/portefeuille/']) {
+    for (const path of ['/fr/profil/parametres/', '/fr/profil/contributions/', '/fr/passport/portefeuille/', '/fr/passport/remplir/', '/fr/passport/mois/']) {
       await page.goto(path);
+      await expect(page.locator('main a.back'), path).toHaveCount(1); // le lien est dans le HTML, c'est l'app qui le retire
+      // Le retour de la barre mène où menait le lien de la page (les manies s'ouvrent depuis Moi, pas depuis le passeport).
+      expect(await page.locator('[data-tabbar] .back-tab').getAttribute('href'), path).toBe(await page.locator('main a.back').getAttribute('href'));
       await expect(page.locator('main a.back'), path).toBeHidden();
       await expect(page.locator('[data-tabbar] .back-tab'), path).toBeVisible();
       await expect(page.getByRole('heading', { level: 1 }), path).toBeInViewport();
     }
     // Paramètres garde les liens légaux du pied de page.
     await page.goto('/fr/profil/parametres/');
-    for (const name of ['Confidentialité', 'Conditions d’utilisation', 'Mentions légales']) await expect(page.locator('main').getByRole('link', { name })).toBeAttached();
+    for (const name of ['Confidentialité', 'Conditions d’utilisation', 'Mentions légales']) await expect(page.locator('main').getByRole('link', { name })).toBeVisible();
   });
   test('Mes amis : chrome de l’app, onglet Moi allumé, rien ne déborde', async ({ page }) => {
     const res = await page.goto('/fr/profil/amis/');
@@ -294,7 +338,10 @@ test('zones sûres : le papier couvre l’encoche, chaque écran commence dessou
   expect(await page.evaluate(() => [10, 46].map((y) => !!document.elementFromPoint(195, y)?.closest('.site-header')))).toEqual([true, true]);
   // Ancre : la cible se pose sous l'encoche, pas dessous (scroll-padding-top).
   await page.goto('/fr/boutique/#stickers');
-  await expect.poll(async () => (await page.locator('#stickers').boundingBox())!.y).toBeGreaterThanOrEqual(47);
+  await expect.poll(() => page.evaluate(() => scrollY)).toBeGreaterThan(200); // elle a bien défilé jusqu'à la cible
+  const y = (await page.locator('#stickers').boundingBox())!.y;
+  expect(y).toBeGreaterThanOrEqual(47);
+  expect(y).toBeLessThanOrEqual(47 + 48); // juste sous l'encoche : plus de réserve pour un bandeau de 52 px
 });
 
 test('chrome sans sélection ni voile au toucher, contenu texte sélectionnable', async ({ page }) => {

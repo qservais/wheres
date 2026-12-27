@@ -80,9 +80,9 @@ const yearStarted = pp.history.some((v) => v.retro !== 'unknown' && v.visitedOn.
   </script>
   <div class="pp wrap-pp" id="carnet" data-newly={pp.newly.join(',') || undefined}>
     <header class="pp-head">
+      <WoffeePill lang={lang} />
       <PassportNav lang={lang} current="apercu" />
       <h1 class="h h-page">Mon passeport</h1>
-      <WoffeePill lang={lang} />
     </header>
 
     <div class="cols">

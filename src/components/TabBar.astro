@@ -31,7 +31,9 @@ const mid = tabs.length / 2, on = tabs.findIndex((t) => t.active);
 // Sous-pages (journal, planche, portefeuille…, paramètres) : retour à gauche dans la même barre, navigation compacte à droite.
 // Retour = vraie provenance (history.back via initContextBack) ; arrivée directe : page parente.
 const sub = path.match(new RegExp(`^/${lang}/(passport|profil)/[a-z-]+/$`));
-const parent = sub ? { path: `/${lang}/${sub[1]}/`, name: sub[1] === 'passport' ? 'Passeport' : 'Moi' } : null;
+// « Mes petites manies » (passport/mois/) s'ouvre depuis Moi : en arrivée directe, c'est là que le retour ramène.
+const toMoi = sub?.[1] === 'profil' || path === `/${lang}/passport/mois/`;
+const parent = sub ? { path: `/${lang}/${toMoi ? 'profil' : 'passport'}/`, name: toMoi ? 'Moi' : 'Passeport' } : null;
 ---
 <!-- Barre flottante (dock) : elle se replie en grain de café quand on descend, se rouvre quand on remonte ou qu'on touche le grain. -->
 {placement === 'header' ? (

@@ -1,12 +1,13 @@
 ---
 // Solde de woffees en pastille Miel, dans l'app seulement : le bandeau du site, qui le portait sur chaque écran, n'y est pas (app.css).
-// Même cible que lui, la Boutique. Le solde est déjà lu une fois par requête (headerData, middleware) ; un écran relu après une action le rafraîchit.
+// Même cible que lui, la Boutique. Le solde est déjà lu une fois par requête (headerData, middleware). Le bandeau, masqué, reste la référence :
+// un tampon y écrit le nouveau solde, et le routeur le recopie ici à chaque écran montré (router.ts).
 import Icon from './Icon.astro';
 import { headerData } from '../lib/once';
 interface Props { lang: string }
 const [woffees] = await headerData(Astro.locals);
 ---
-<a class="wpill" data-app-only href={`/${Astro.props.lang}/boutique/`} aria-label={`${woffees} woffees, ouvrir la boutique`}><Icon name="bean" size={16} />{woffees}</a>
+<a class="wpill" data-app-only href={`/${Astro.props.lang}/boutique/`} aria-label={`${woffees} woffees, ouvrir la boutique`}><Icon name="bean" size={16} /><span>{woffees}</span></a>
 
 <style>
   .wpill {

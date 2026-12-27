@@ -118,6 +118,7 @@ Quand on ajoute une fonctionnalité web :
 3. Ajustements propres à l'app : CSS sous `html[data-app]` dans `src/styles/app.css`.
 4. Retour haptique, partage, notification : passer par `src/scripts/native.ts` (ne fait rien hors de l'app).
 5. Pas de bandeau du site dans l'app (issue 219) : un écran s'ouvre sur son titre (`h1`), le retour est dans la barre du bas. Un accès que le bandeau portait se pose une fois, dans l'écran où on le cherche (`WoffeePill` dans Moi et au passeport). Ce qui double la barre ou une ligne d'action reste au web avec `data-web-only`.
+6. L'accueil du site n'est pas une destination dans l'app : sans logo, rien n'y ramène, et Explorer est l'entrée. La coque s'ouvre encore dessus (`server.url`). Sa reprise pour un membre (progression de la ville, sticker à portée, « Je suis sur place ») est au Passeport ; rien d'utile ne doit vivre seulement sur l'accueil.
 
 Une release store n'est nécessaire que pour un nouveau plugin natif, une permission, l'icône ou une montée de version de Capacitor.
 
