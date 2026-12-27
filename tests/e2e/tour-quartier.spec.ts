@@ -11,7 +11,7 @@ test('invité : ordre de marche, distances, lien vers la carte filtrée, page pa
   await expect(page.locator('.fact .note').first()).toHaveText('Départ du tour');
   await expect(page.locator('.fact .note').nth(1)).toHaveText(/^À .+ de l’adresse 1$/);
   await expect(page.locator('.tour progress, .seen')).toHaveCount(0);
-  await page.locator('.tour .btn').click();
+  await page.locator('.tour .act').click();
   await expect(page).toHaveURL(/\/fr\/carte\/\?q=/);
   await expect(page.locator('li[data-id]:not([hidden])')).toHaveCount(n);
 });

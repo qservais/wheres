@@ -10,6 +10,7 @@ import LegalRows from '../../components/LegalRows.astro';
 import PassportStats from '../../components/PassportStats.astro';
 import Seg from '../../components/Seg.astro';
 import StickerPick from '../../components/StickerPick.astro';
+import WoffeePill from '../../components/WoffeePill.astro';
 import { loginUrl } from '../../auth/guards';
 import { getDb } from '../../db/client';
 import { FIRST_STAMP_WOFFEES } from '../../domain/badges';
@@ -73,7 +74,8 @@ const dayLabel = (d: string, month: boolean) => new Date(`${d}T12:00:00Z`).toLoc
       <p class="lede">Connecte-toi pour garder tes adresses à visiter, tamponner tes visites au comptoir, gagner des stickers et des woffees, les points de la maison. Ton premier tampon confirmé sur place en rapporte {FIRST_STAMP_WOFFEES}. Pas de mot de passe à retenir.</p>
       <a class="act act-main" href={loginUrl(Astro.url)}>Me connecter</a>
       <div>
-        <ActionRow icon="explore" title="Explorer les cafés" desc="Le guide reste ouvert sans compte" href={u('explore/')} />
+        <ActionRow icon="explore" title="Explorer les cafés" desc="Le guide reste ouvert sans compte" href={u('explore/')} data-web-only />
+        <ActionRow icon="shopping-bag" title="Boutique" href={u('boutique/')} data-app-only />
         <ActionRow icon="trophy" title="Classement" desc="Les membres qui ont le plus de cafés confirmés" href={u('classement/')} />
         <LegalRows lang={lang} />
       </div>
@@ -99,6 +101,11 @@ const dayLabel = (d: string, month: boolean) => new Date(`${d}T12:00:00Z`).toLoc
       </div>
       <a class="gear" href={u('profil/parametres/')} aria-label="Paramètres" title="Paramètres"><Icon name="settings" size={24} /></a>
     </header>
+    {/* App : ce que le bandeau du site portait sur chaque écran (app.css), à un geste d'ici. */}
+    <nav class="short" data-app-only aria-label="Raccourcis">
+      <WoffeePill lang={lang} />
+      <a class="act act-sm" href={u('favorites/')}><Icon name="bookmark" size={18} />À visiter</a>
+    </nav>
 
     <PassportStats items={[
       { n: pp.history.length, one: 'passage', href: u('passport/journal/') },
@@ -162,7 +169,7 @@ const dayLabel = (d: string, month: boolean) => new Date(`${d}T12:00:00Z`).toLoc
         <h2 id="addr-t" class="visually-hidden">Mes adresses</h2>
         <div class="rows">
           <ActionRow icon="coffee" title="Mes cafés visités" desc={pp.cafeCount ? plural(pp.cafeCount, 'café', 'cafés') : 'Aucun pour l’instant'} href={u('passport/journal/?vue=cafes')} />
-          <ActionRow icon="bookmark" title="À visiter" desc={toVisit ? plural(toVisit, 'adresse gardée', 'adresses gardées') : 'Aucune adresse gardée'} href={u('favorites/')} />
+          <ActionRow icon="bookmark" title="À visiter" desc={toVisit ? plural(toVisit, 'adresse gardée', 'adresses gardées') : 'Aucune adresse gardée'} href={u('favorites/')} data-web-only />
           <ActionRow icon="map" title="Mes villes" desc={pp.cityCount ? plural(pp.cityCount, 'ville', 'villes') : 'Aucune pour l’instant'} href={u('passport/#visas')} />
         </div>
       </section>
@@ -177,7 +184,7 @@ const dayLabel = (d: string, month: boolean) => new Date(`${d}T12:00:00Z`).toLoc
           <ActionRow icon="trophy" title="Classement" desc={pub?.rankingOptIn ? 'Ta place parmi les membres' : 'Tu ne participes pas : tu n’y apparais pas'} href={u('classement/')} />
           {ECLAIREURS && <ActionRow icon="edit" title={t(lang, 'contrib.mine')} desc={news ? `${news.title} ${news.body}` : t(lang, 'contrib.mine.desc')} href={u('profil/contributions/')} />}
           <ActionRow icon="bean" title="Mes woffees" desc="Solde, bons et relevé" href={u('passport/portefeuille/')} />
-          <ActionRow icon="shopping-bag" title="Boutique" desc="Échanger mes woffees" href={u('boutique/')} />
+          <ActionRow icon="shopping-bag" title="Boutique" desc="Échanger mes woffees" href={u('boutique/')} data-web-only />
           {pub?.profilePublic && pub.handle && <ActionRow icon="profile" title="Ma page publique" href={u(`membres/${pub.handle}/`)} />}
           {manages && <ActionRow icon="store" title="Espace gérant" desc="Tes cafés" href={u('proprietaire/')} />}
         </div>
@@ -205,6 +212,7 @@ const dayLabel = (d: string, month: boolean) => new Date(`${d}T12:00:00Z`).toLoc
   .gear { display: grid; place-items: center; width: 48px; height: 48px; border: 2px solid var(--ink); border-radius: var(--radius-control); background: var(--paper-hi); color: var(--ink); }
   .gear:hover { background: color-mix(in oklab, var(--ink) 8%, transparent); }
   .gear:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+  .short { display: flex; flex-wrap: wrap; gap: var(--s-2); }
   .cols { display: grid; gap: var(--s-5); }
   .block { display: grid; gap: var(--s-3); align-content: start; min-width: 0; }
   .block h2 { margin: 0; }

@@ -41,6 +41,13 @@
 		C0FFEE0000000000000000F6 /* TourPlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0FFEE0000000000000000F2 /* TourPlugin.swift */; };
 		C0FFEE0000000000000000F7 /* TourActivity.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0FFEE0000000000000000F3 /* TourActivity.swift */; };
 		C0FFEE0000000000000000F9 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = C0FFEE0000000000000000F8 /* PrivacyInfo.xcprivacy */; };
+		C0FFEE2190000000000000D1 /* NativeRoot.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0FFEE2190000000000000E1 /* NativeRoot.swift */; };
+		C0FFEE2190000000000000D2 /* NativeKit.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0FFEE2190000000000000E2 /* NativeKit.swift */; };
+		C0FFEE2190000000000000D3 /* ExploreView.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0FFEE2190000000000000E3 /* ExploreView.swift */; };
+		C0FFEE2190000000000000D4 /* CafeView.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0FFEE2190000000000000E4 /* CafeView.swift */; };
+		C0FFEE2190000000000000D5 /* CafeGuide.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0FFEE2190000000000000E5 /* CafeGuide.swift */; };
+		C0FFEE2190000000000000D6 /* DesignTokens.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0FFEE2190000000000000E6 /* DesignTokens.swift */; };
+		C0FFEE2190000000000000D7 /* BowlbyOne-Regular.ttf in Resources */ = {isa = PBXBuildFile; fileRef = C0FFEE000000000000000016 /* BowlbyOne-Regular.ttf */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -110,6 +117,12 @@
 		C0FFEE0000000000000000F2 /* TourPlugin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "TourPlugin.swift"; sourceTree = "<group>"; };
 		C0FFEE0000000000000000F3 /* TourActivity.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "TourActivity.swift"; sourceTree = "<group>"; };
 		C0FFEE0000000000000000F8 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; lastKnownFileType = text.xml; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
+		C0FFEE2190000000000000E1 /* NativeRoot.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NativeRoot.swift; sourceTree = "<group>"; };
+		C0FFEE2190000000000000E2 /* NativeKit.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NativeKit.swift; sourceTree = "<group>"; };
+		C0FFEE2190000000000000E3 /* ExploreView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ExploreView.swift; sourceTree = "<group>"; };
+		C0FFEE2190000000000000E4 /* CafeView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CafeView.swift; sourceTree = "<group>"; };
+		C0FFEE2190000000000000E5 /* CafeGuide.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CafeGuide.swift; sourceTree = "<group>"; };
+		C0FFEE2190000000000000E6 /* DesignTokens.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DesignTokens.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -182,6 +195,10 @@
 				C0FFEE0000000000000000B3 /* StickersPlugin.swift */,
 				C0FFEE0000000000000000F2 /* TourPlugin.swift */,
 				C0FFEE0000000000000000E2 /* LaunchIntro.swift */,
+				C0FFEE2190000000000000E4 /* CafeView.swift */,
+				C0FFEE2190000000000000E3 /* ExploreView.swift */,
+				C0FFEE2190000000000000E2 /* NativeKit.swift */,
+				C0FFEE2190000000000000E1 /* NativeRoot.swift */,
 				504EC30E1FED79650016851F /* Assets.xcassets */,
 				C0FFEE0000000000000000F8 /* PrivacyInfo.xcprivacy */,
 				504EC3101FED79650016851F /* LaunchScreen.storyboard */,
@@ -196,6 +213,8 @@
 			isa = PBXGroup;
 			children = (
 				C0FFEE000000000000000012 /* Cafes.swift */,
+				C0FFEE2190000000000000E6 /* DesignTokens.swift */,
+				C0FFEE2190000000000000E5 /* CafeGuide.swift */,
 				C0FFEE0000000000000000F1 /* CoffeeTour.swift */,
 				C0FFEE0000000000000000B2 /* StickerBook.swift */,
 				C0FFEE0000000000000000BA /* Extension.entitlements */,
@@ -335,6 +354,7 @@
 				50B271D11FEDC1A000F3C39B /* public in Resources */,
 				504EC30F1FED79650016851F /* Assets.xcassets in Resources */,
 				C0FFEE0000000000000000F9 /* PrivacyInfo.xcprivacy in Resources */,
+				C0FFEE2190000000000000D7 /* BowlbyOne-Regular.ttf in Resources */,
 				50379B232058CBB4000EE86E /* capacitor.config.json in Resources */,
 				2FAD9763203C412B000D30F8 /* config.xml in Resources */,
 			);
@@ -377,6 +397,12 @@
 				C0FFEE0000000000000000F4 /* CoffeeTour.swift in Sources */,
 				C0FFEE0000000000000000F6 /* TourPlugin.swift in Sources */,
 				C0FFEE0000000000000000E1 /* LaunchIntro.swift in Sources */,
+				C0FFEE2190000000000000D6 /* DesignTokens.swift in Sources */,
+				C0FFEE2190000000000000D5 /* CafeGuide.swift in Sources */,
+				C0FFEE2190000000000000D4 /* CafeView.swift in Sources */,
+				C0FFEE2190000000000000D3 /* ExploreView.swift in Sources */,
+				C0FFEE2190000000000000D2 /* NativeKit.swift in Sources */,
+				C0FFEE2190000000000000D1 /* NativeRoot.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

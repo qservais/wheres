@@ -1,19 +1,21 @@
 ---
 // Attribut réel d'un café (tag sourcé) : pastille du kit, libellé court seul (le picto ne sert qu'à la version compacte des cartes). Informatif, sauf avec `href`
 // (la page thématique du tag, quand elle existe) : il devient alors un lien souligné, à hauteur de cible tactile.
-// Différent d'un statut de visite (StatusChip) et d'un filtre (bouton).
+// Différent d'un statut de visite (StatusChip). Avec `pressed`, c'est un filtre à bascule : un bouton (aria-pressed) à hauteur de cible tactile.
 import Icon from './Icon.astro';
 import { TAG_ICONS, attrLabel } from '../lib/explore-filters';
 
 /** `compact` : picto seul (cartes du catalogue), libellé lu par VoiceOver et au survol. Un tag sans picto garde son texte. */
-interface Props { tag: string; href?: string; compact?: boolean }
-const { tag, href, compact = false } = Astro.props;
+/** `pressed` : filtre à bascule. Le reste des attributs (type, name, value, data-*) passe sur le bouton, et son contenu remplace le libellé. */
+interface Props { tag: string; href?: string; compact?: boolean; pressed?: boolean; type?: 'button' | 'submit' | 'reset'; [key: string]: unknown }
+const { tag, href, compact = false, pressed, class: cls, type = 'button', ...rest } = Astro.props; // sans type, un bouton dans un formulaire l'enverrait
+const toggle = pressed !== undefined;
 const icon = TAG_ICONS[tag];
 const label = attrLabel(tag);
 const bare = compact && !!icon;
-const Tag = href ? 'a' : 'span';
+const Tag = href ? 'a' : toggle ? 'button' : 'span';
 ---
-<Tag class:list={['attr-chip', { bare }]} href={href} title={bare ? label : undefined}>{bare && icon && <Icon name={icon} size={20} />}{bare ? <span class="visually-hidden">{label}</span> : label}</Tag>
+<Tag {...(toggle ? rest : {})} type={toggle ? type : undefined} class:list={['attr-chip', { bare }, cls]} href={href} title={bare ? label : undefined} aria-pressed={toggle ? (pressed ? 'true' : 'false') : undefined}>{bare && icon && <Icon name={icon} size={20} />}{bare ? <span class="visually-hidden">{label}</span> : <slot>{label}</slot>}</Tag>
 
 <style>
   /* Kit d'interface : pastille arrondie, contour fin, papier clair. Version picto seul (cartes) : inchangée, sans cadre. */
@@ -23,7 +25,9 @@ const Tag = href ? 'a' : 'span';
     font: 700 var(--fs-sm)/1.2 var(--font-ui); color: var(--ink); white-space: nowrap; text-decoration: none; cursor: default;
   }
   .bare { position: relative; min-height: 0; padding: 4px; border-color: color-mix(in oklab, var(--ink) 45%, transparent); border-radius: 0; background: transparent; font: 600 var(--fs-xs, .8125rem)/1.3 var(--font-ui); }
-  a.attr-chip { min-height: var(--tap); cursor: pointer; }
-  a.attr-chip:hover { border-color: var(--ink); }
-  a.attr-chip:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+  :is(a, button).attr-chip { min-height: var(--tap); cursor: pointer; }
+  @media (hover: hover) and (pointer: fine) { :is(a, button).attr-chip:hover { border-color: var(--ink); } } /* au doigt, le survol resterait collé après un toucher */
+  .attr-chip[aria-pressed='true'] { border-color: var(--ink); background: var(--ink); color: var(--paper-hi); }
+  .attr-chip:disabled { color: var(--muted); cursor: not-allowed; }
+  :is(a, button).attr-chip:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
 </style>

@@ -70,7 +70,7 @@ const canonical = new URL(`/${lang}/carte/`, Astro.site).href;
                 <div class="row">
                   {/* Invité : tout est « non visité », la pastille n'apprend rien. */}
                   {user && (visited.has(c.id) ? <span class="st done">Visité</span> : <span class="st">Non visité</span>)}
-                  <GoThere lat={c.lat} lon={c.lon} name={c.name} />
+                  <GoThere lat={c.lat} lon={c.lon} name={c.name} btnClass="act act-sm" />
                 </div>
               </div>
             </article>
@@ -79,7 +79,7 @@ const canonical = new URL(`/${lang}/carte/`, Astro.site).href;
       </ol>
       <div class="empty" data-empty hidden={shownN > 0}>
         <p>Aucun café avec ces filtres.</p>
-        <a class="clear-all" href={`/${lang}/carte/`} data-clear-all>Effacer les filtres</a>
+        <a class="act act-sm" href={`/${lang}/carte/`} data-clear-all>Effacer les filtres</a>
       </div>
     </div>
 
@@ -87,8 +87,8 @@ const canonical = new URL(`/${lang}/carte/`, Astro.site).href;
       <div class="map" data-map role="region" aria-label="Carte des cafés">
         <p class="status" data-status>Chargement de la carte…</p>
       </div>
-      <button type="button" class="fit" data-fit hidden>Voir tous les résultats</button>
-      <button type="button" class="near" data-near aria-label="Autour de moi"><Icon name="locate" size={22} /></button>
+      <button type="button" class="act act-sm fit" data-fit hidden>Voir tous les résultats</button>
+      <button type="button" class="act-round near" data-near aria-label="Autour de moi"><Icon name="locate" size={22} /></button>
       <p class="hint" data-hint role="status"></p>
     </div>
     {/* Avant le premier affichage : la hauteur de l'en-tête (encoche comprise), puis la dernière image de la carte, si la vue est la même, en attendant que la vraie soit dessinée. */}
@@ -119,20 +119,17 @@ const canonical = new URL(`/${lang}/carte/`, Astro.site).href;
   /* Pas de place pour la ligne des filtres actifs : le bouton en porte le nombre, la feuille les efface. */
   @media (max-width: 63.99rem) { .panel :global(.filters .active) { display: none; } }
 
-  .near {
-    position: absolute; z-index: 2; top: calc(var(--s-2) + var(--ui-h)); right: var(--s-3); display: grid; place-items: center;
-    width: 48px; height: 48px; padding: 0; border: var(--rule); background: var(--paper-hi); color: var(--cobalt); cursor: pointer;
-  }
+  /* Rond du kit (.act-round), posé sur la carte : un filet le détache du fond. */
+  .near { position: absolute; z-index: 2; top: calc(var(--s-2) + var(--ui-h)); right: var(--s-3); border: var(--rule); background: var(--paper-hi); }
   .near[aria-busy='true'] { background: var(--miel); }
   .near:active { scale: .94; }
   .hint { position: absolute; z-index: 2; top: calc(var(--s-2) + var(--ui-h)); left: var(--s-3); right: calc(var(--s-3) + 60px); margin: 0; padding: var(--s-2) var(--s-3); border: var(--rule); background: var(--paper-hi); font-size: var(--fs-sm); }
   .hint:empty { display: none; }
-  .fit { position: absolute; z-index: 2; top: calc(var(--s-2) + var(--ui-h) + 56px); right: var(--s-3); min-height: var(--tap); padding: 0 var(--s-3); border: var(--rule); background: var(--paper-hi); color: var(--cobalt); font: 700 var(--fs-sm)/1 var(--font-ui); white-space: nowrap; cursor: pointer; }
-  .fit[hidden] { display: none; }
+  .fit { position: absolute; z-index: 2; top: calc(var(--s-2) + var(--ui-h) + 56px); right: var(--s-3); white-space: nowrap; }
   /* Mobile : message en haut, au-dessus du ruban qui couvre le bas. */
   .status { align-content: start; padding-top: calc(var(--ui-h) + 72px); }
-  /* « Réessayer » est créé par le script : sans :global, le style à portée d'Astro ne l'atteint pas et le bouton reste nu, trop petit pour le doigt. */
-  :is(.status, .hint) :global(button) { display: block; margin-top: var(--s-2); min-height: var(--tap); padding: 0 var(--s-4); border: var(--rule); background: var(--paper-hi); color: var(--cobalt); font: 700 var(--fs-sm)/1 var(--font-ui); cursor: pointer; }
+  /* « Réessayer » est créé par le script avec les classes du kit (.act act-sm) ; ici, seulement sa place. */
+  :is(.status, .hint) :global(button) { display: flex; width: fit-content; margin-top: var(--s-2); }
   .status :global(button) { margin-inline: auto; }
 
   /* Ruban au-dessus de la barre flottante (60 px + 12 px de marge). */
@@ -164,7 +161,6 @@ const canonical = new URL(`/${lang}/carte/`, Astro.site).href;
   .empty { position: absolute; z-index: 2; left: var(--s-3); right: var(--s-3); bottom: calc(var(--tabbar-h) + 24px + env(safe-area-inset-bottom)); display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--s-2); margin: 0; padding: var(--s-2) var(--s-3); border: var(--rule); background: var(--paper-hi); }
   .empty[hidden] { display: none; }
   .empty p { margin: 0; }
-  .clear-all { display: inline-flex; align-items: center; min-height: var(--tap); font-weight: 700; }
 
   .map :global(.maplibregl-canvas) { outline: none; }
   .map :global(.maplibregl-ctrl-top-left) { top: var(--ui-h); }
@@ -414,7 +410,7 @@ const canonical = new URL(`/${lang}/carte/`, Astro.site).href;
       map?.remove(); map = null; relayout = null;
       status.textContent = 'Carte indisponible pour le moment. Les cafés restent dans la liste.';
       const retry = document.createElement('button');
-      retry.type = 'button'; retry.textContent = 'Réessayer';
+      retry.type = 'button'; retry.className = 'act act-sm'; retry.textContent = 'Réessayer';
       retry.addEventListener('click', init, { once: true });
       status.appendChild(retry); // grille : le bouton passe sous le texte
       root.dataset.ready = 'error';
@@ -438,7 +434,7 @@ const canonical = new URL(`/${lang}/carte/`, Astro.site).href;
     if (hint.querySelector('button')) return;
     hint.textContent = 'Le fond de carte ne répond pas. Les cafés, eux, sont bien là.';
     const retry = document.createElement('button');
-    retry.type = 'button'; retry.textContent = 'Réessayer';
+    retry.type = 'button'; retry.className = 'act act-sm'; retry.textContent = 'Réessayer';
     retry.addEventListener('click', reloadFond);
     hint.appendChild(retry);
   }

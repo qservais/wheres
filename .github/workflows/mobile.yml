@@ -170,6 +170,9 @@ jobs:
       - name: Coffee Tour, prochain café et progression
         run: swiftc -parse-as-library ios/App/Shared/Cafes.swift ios/App/Shared/CoffeeTour.swift scripts/tour-test.swift -o "$RUNNER_TEMP/tour" && "$RUNNER_TEMP/tour"
 
+      - name: Explorer et fiche natifs, logique
+        run: swiftc -parse-as-library ios/App/Shared/Cafes.swift ios/App/Shared/CafeGuide.swift ios/tests/guide-test.swift -o "$RUNNER_TEMP/guide" && "$RUNNER_TEMP/guide" ios/tests/fixtures/cafe-detail.json
+
       - name: Build simulateur (sans signature)
         working-directory: mobile/ios/App
         run: |
