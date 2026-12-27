@@ -99,6 +99,18 @@ describe('série du mois « Mauvaises habitudes » (issue 186)', () => {
     await fails(buySticker(db, 'u1', 'premium-doppio', NOW), 409);
   });
 
+  it('deux achats différents en même temps : jamais plus que le solde, jamais Doppio sans Solo', async () => {
+    await give('u1', 200);
+    const deux = await Promise.allSettled([buySticker(db, 'u1', 'premium-terrasse', NOW), buySticker(db, 'u1', 'premium-ardoise', NOW)]);
+    expect(deux.filter((r) => r.status === 'fulfilled')).toHaveLength(1);
+    expect(await balance(db, 'u1')).toBeGreaterThanOrEqual(0);
+    await give('u2', 225);
+    await Promise.allSettled([buySticker(db, 'u2', 'premium-doppio', NOW), buySticker(db, 'u2', 'premium-solo', NOW)]);
+    const mine = await owned('u2');
+    expect(mine).toContain('premium-solo');
+    expect(await balance(db, 'u2')).toBe(mine.includes('premium-doppio') ? 0 : 150);
+  });
+
   it('lot 02 en réserve : invendable, même par requête directe, et absent de public/', async () => {
     await give('u2', 5000);
     for (const id of ['premium-ca-va', 'premium-ca-va-fort', 'premium-tres-bien', 'premium-royal-flush', 'premium-filtre', 'constructor', '__proto__']) {

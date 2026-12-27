@@ -25,14 +25,16 @@ test('invité : la série passe avant les anciens stickers, noms, phrases et pri
   expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
 });
 
-test('membre : Doppio et Turbo restent fermés tant que l’étape d’avant manque', async ({ page }) => {
+test('membre qui a Solo : Solo est acquis, Doppio s’ouvre, Turbo attend Doppio', async ({ page }) => {
   test.skip(!MEMBRE, 'PASSPORT_COOKIE absent : pas de session locale');
   await page.route((u) => /^\/(fr|api)\//.test(u.pathname), async (r) =>
     r.fulfill({ response: await r.fetch({ headers: { ...r.request().headers(), cookie: `__Secure-better-auth.session_token=${MEMBRE}` } }) }));
   await page.goto('/fr/boutique/');
   const carte = (id: string) => page.locator(`[data-sticker="${id}"]`);
-  await expect(carte('premium-doppio').getByRole('button', { name: 'Échanger' })).toBeDisabled();
-  await expect(carte('premium-doppio').locator('.st-why')).toHaveText('Obtiens d’abord Solo.');
+  await expect(carte('premium-solo')).toContainText('Dans ta collection');
+  await expect(carte('premium-solo').getByRole('button')).toHaveCount(0);
+  await expect(carte('premium-doppio')).not.toContainText('Obtiens d’abord');
+  await expect(carte('premium-turbo').getByRole('button', { name: 'Échanger' })).toBeDisabled();
   await expect(carte('premium-turbo').locator('.st-why')).toHaveText('Obtiens d’abord Doppio.');
   // L'ancien Moka du membre reste acquis, Moka rétro est une autre pièce.
   await expect(carte('moka')).toContainText('Dans ta collection');
