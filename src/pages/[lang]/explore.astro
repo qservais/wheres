@@ -139,6 +139,7 @@ const mapHref = (() => { const u = new URLSearchParams(); for (const t of tags) 
         <section class="dhab" data-dhab aria-labelledby="ex-dhab" data-none={DHAB_NONE} data-key={JSON.stringify([panels.map((p) => [p.cafe?.id, p.why, p.cafe && open.times(p.cafe)]), dhab.ferme])}>
           <h2 id="ex-dhab">Comme d’hab ?</h2>
           <form class="dhab-picks" method="get" action={`/${lang}/explore/`} role="group" aria-label="Ton envie du moment">
+            {tri && <input type="hidden" name="tri" value={tri} />}
             {ENVIES.map(([id, label]) => <button type="submit" name="dhab" value={id} class="dhab-pick" aria-pressed={id === choisie ? 'true' : 'false'} data-dhab-pick={id}>{label}</button>)}
           </form>
           <div class="dhab-panels" aria-live="polite">
@@ -247,9 +248,11 @@ const mapHref = (() => { const u = new URLSearchParams(); for (const t of tags) 
 
   /* « Comme d’hab ? » : une seule adresse, posée au-dessus de la liste. Elle arrive et repart par un masque net, jamais en fondu. */
   .dhab-slot:not(:has(.dhab)), .dhab-slot[hidden] { display: none; }
-  .dhab { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s-2); max-width: 36rem; margin-top: var(--s-5); animation: unveil .32s var(--ease-out) both; }
+  .dhab { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s-2); max-width: 36rem; margin-top: var(--s-5); animation: dhab-in .32s var(--ease-out) backwards; }
   .dhab.leaving { animation: dhab-out .2s var(--ease-out) both; }
-  @keyframes dhab-out { to { clip-path: inset(0 0 100% 0); } }
+  /* Les deux bouts sont écrits : `clip-path: none` ne s'interpole pas avec inset(), le masque sauterait d'un coup. */
+  @keyframes dhab-in { from { clip-path: inset(0 0 100% 0); } to { clip-path: inset(0); } }
+  @keyframes dhab-out { from { clip-path: inset(0); } to { clip-path: inset(0 0 100% 0); } }
   .dhab h2 { margin: 0; font: var(--display-weight) var(--fs-md)/1 var(--font-display); text-transform: uppercase; }
   .dhab p { margin: 0; font-size: var(--fs-sm); }
   .dhab-card { display: grid; min-width: 0; border: var(--rule); background: var(--paper-hi); }
@@ -262,7 +265,7 @@ const mapHref = (() => { const u = new URLSearchParams(); for (const t of tags) 
   .dhab-panel { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s-2); }
   .dhab-acts { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--s-2); }
   .dhab-panel[hidden] { display: none; }
-  .dhab-panel.entering { animation: unveil .32s var(--ease-out) both; }
+  .dhab-panel.entering { animation: dhab-in .32s var(--ease-out) backwards; }
   .dhab-panel.leaving { animation: dhab-out .2s var(--ease-out) both; }
   .dhab-hide { min-height: var(--tap); padding: 0; border: 0; background: none; color: var(--ink); font: 700 var(--fs-sm)/1.2 var(--font-ui); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
   .dhab-hide:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
@@ -345,6 +348,7 @@ const mapHref = (() => { const u = new URLSearchParams(); for (const t of tags) 
   /** Sortie par le masque, puis `then`. Mouvement réduit : pas d'animation, donc pas d'événement, le minuteur conclut. */
   function leave(el: HTMLElement, then: () => void) {
     if (el.classList.contains('leaving')) return;
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) return then();
     const done = () => { if (!el.classList.contains('leaving')) return; el.classList.remove('leaving'); then(); };
     el.classList.add('leaving');
     el.addEventListener('animationend', done, { once: true });
@@ -359,9 +363,8 @@ const mapHref = (() => { const u = new URLSearchParams(); for (const t of tags) 
       if (st.state !== 'open') {
         // L'habituel n'est plus sûr : tout le bloc s'en va. Une autre envie : sa carte laisse la place à la phrase d'épuisement.
         if (panel.dataset.dhabPanel === 'dhab') return leave(el, () => slot.replaceChildren());
-        delete panel.dataset.hours;
         const none = Object.assign(document.createElement('p'), { className: 'dhab-none', textContent: el.dataset.none });
-        const acts = panel.querySelector('.dhab-acts')!, swap = () => { acts.querySelector('.go-there')?.remove(); panel.replaceChildren(none, acts); };
+        const acts = panel.querySelector('.dhab-acts')!, swap = () => { delete panel.dataset.hours; acts.querySelector('.go-there')?.remove(); panel.replaceChildren(none, acts); };
         if (panel.hidden) swap(); else leave(panel, () => { swap(); enter(panel); });
         continue;
       }
@@ -370,21 +373,27 @@ const mapHref = (() => { const u = new URLSearchParams(); for (const t of tags) 
     }
     if (quiet(s) && !slot.hidden) leave(el, () => { slot.hidden = quiet(); }); else if (!quiet(s)) slot.hidden = false;
   }
-  const enter = (panel: HTMLElement) => { panel.classList.add('entering'); panel.addEventListener('animationend', () => panel.classList.remove('entering'), { once: true }); };
+  const enter = (panel: HTMLElement) => { panel.classList.add('entering'); setTimeout(() => panel.classList.remove('entering'), 400); };
   // Les trois envies : une seule carte à la fois, l'ancienne sort par son masque, la nouvelle se pose. Sans JS, le bouton recharge la liste avec `?dhab=`.
+  let envie = '';
+  function pick(id: string, animated: boolean) {
+    const el = dhab(), to = el?.querySelector<HTMLElement>(`[data-dhab-panel="${id}"]`), from = el?.querySelector<HTMLElement>('[data-dhab-panel]:not([hidden])');
+    if (!el || !to || from === to || from?.classList.contains('leaving')) return;
+    envie = id;
+    for (const b of el.querySelectorAll<HTMLElement>('[data-dhab-pick]')) b.setAttribute('aria-pressed', String(b.dataset.dhabPick === id));
+    const show = () => { if (from) from.hidden = true; to.hidden = false; if (animated) enter(to); };
+    if (from && animated) leave(from, show); else show();
+  }
   root.addEventListener('click', (e) => {
-    const btn = (e.target as Element).closest<HTMLButtonElement>('[data-dhab-pick]'), el = dhab();
-    if (!btn || !el) return;
+    const btn = (e.target as Element).closest<HTMLButtonElement>('[data-dhab-pick]');
+    if (!btn || !dhab()) return;
     e.preventDefault();
-    const from = el.querySelector<HTMLElement>('[data-dhab-panel]:not([hidden])'), to = el.querySelector<HTMLElement>(`[data-dhab-panel="${btn.dataset.dhabPick}"]`)!;
-    if (from === to || from?.classList.contains('leaving')) return;
-    for (const b of el.querySelectorAll('[data-dhab-pick]')) b.setAttribute('aria-pressed', String(b === btn));
-    const show = () => { if (from) from.hidden = true; to.hidden = false; enter(to); };
-    if (from) leave(from, show); else show();
+    pick(btn.dataset.dhabPick!, true);
   }, true);
   const filter = initCafeFilter(root, items, (s) => { late(); dhabKeep(s); });
   root.addEventListener('wc:tick', () => { late(); dhabKeep(); });
-  root.addEventListener('wc:sync', () => dhabKeep());
+  // Le routeur a pu reposer le bloc rendu par le serveur : l'envie choisie reste la sienne.
+  root.addEventListener('wc:sync', () => { if (envie) pick(envie, false); dhabKeep(); });
   // « Masquer pour aujourd'hui » : la route pose le cookie, la suggestion repart par son masque. Sans JS, le formulaire recharge la liste.
   root.addEventListener('submit', async (e) => {
     const form = (e.target as Element).closest<HTMLFormElement>('[data-dhab-hide]'), el = dhab();

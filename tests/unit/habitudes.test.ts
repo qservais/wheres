@@ -185,7 +185,7 @@ describe('trois envies : comme d’hab, un peu différent, surprends-moi', () =>
     const r = intentions(matcha, VILLE, NOW)!;
     expect(r.dhab.cafeId).toBe('a');
     // Sa boisson est à la carte de « c » et de « f » : l'inédite de son quartier d'abord.
-    expect(r.different).toEqual({ cafeId: 'c', raison: 'Pas encore dans ton passeport. Du matcha à sa carte, comme tu en prends souvent' });
+    expect(r.different).toEqual({ cafeId: 'c', raison: 'Pas encore dans ton passeport. On y sert du matcha, comme tu en prends souvent' });
     expect(r.surprise?.raison).toBe('Pas encore dans ton passeport, hors de ton quartier habituel');
     expect(['d', 'e', 'f']).toContain(r.surprise!.cafeId);
     expect(new Set([r.dhab.cafeId, r.different!.cafeId, r.surprise!.cafeId]).size).toBe(3);
@@ -195,16 +195,36 @@ describe('trois envies : comme d’hab, un peu différent, surprends-moi', () =>
     const latte = matcha.map((v) => ({ ...v, drink: v.drink && 'latte' }));
     expect(intentions(latte, VILLE, NOW)!.different?.cafeId).toBe('b');
   });
-  it('découverte : l’inédit passe avant le passeport', () => {
-    // « b » et « c » déjà visités (souvenirs sans date) : restent les inédits du Carré, sans fait de goût ni de quartier pour « un peu différent ».
+  it('plus d’inédit dans son quartier : « un peu différent » reste chez lui, la surprise garde l’inédit', () => {
+    // « b » et « c » déjà visités (souvenirs sans date) : les inédits sont au Carré, loin de ses goûts connus.
     const vu = (id: string): Visit => ({ cafeId: id, visitedOn: '2026-01-01', confirmation: 'declared', retro: 'unknown', drink: null, confirmedAt: null });
     const r = intentions([...trois('a'), vu('b'), vu('c')], VILLE, NOW)!;
     expect(r.different).toEqual({ cafeId: 'b', raison: 'Dans ton passeport, dans ton quartier habituel, mais pas dans tes habitudes' });
     expect(['d', 'e', 'f']).toContain(r.surprise!.cafeId);
   });
-  it('la surprise tourne avec le jour, sans se répéter le lendemain à la même heure', () => {
-    const jours = [0, 1, 2].map((i) => intentions(matcha.map((v) => ({ ...v })), VILLE.map((c) => ({ ...c, quartier: c.id === 'a' ? 'Outremeuse' : c.quartier })), new Date(+NOW + i * 7 * 864e5))?.surprise?.cafeId);
-    expect(new Set(jours).size).toBeGreaterThan(1);
+  it('la surprise ne se répète pas d’un mardi au suivant, et ne change pas parce qu’un autre café ouvre', () => {
+    const mardis = [0, 1, 2].map((i) => intentions(matcha, VILLE, new Date(+NOW + i * 7 * 864e5))!.surprise!.cafeId);
+    expect(new Set(mardis).size).toBe(3);
+    // « g » ouvre à 9 h 30 : à 9 h 00 comme à 9 h 40, la surprise est la même tant que la sienne est ouverte.
+    const ville = [...VILLE, cafe('g', 'Le Carré', { times: every('09:30', '18:00') })], at = (min: number) => intentions(matcha, ville, new Date(+NOW + min * 60_000))!.surprise!.cafeId;
+    expect(at(40)).toBe(at(0));
+  });
+  it('un café où il passe souvent un autre jour n’est ni « différent » ni une surprise', () => {
+    const samedis = ['2026-12-12', '2026-12-05', '2026-11-28'].map((on) => tampon('b', on, '14:00'));
+    const r = intentions([...trois('a'), ...samedis], [cafe('a'), cafe('b')], NOW)!;
+    expect(r).toMatchObject({ different: null, surprise: null });
+  });
+  it('habituel fermé : la suggestion est une découverte, les deux autres envies en donnent d’autres', () => {
+    const ville = VILLE.map((c) => (c.id === 'a' ? { ...c, times: every('12:00', '18:00') } : c)), r = intentions(trois('a'), ville, NOW)!;
+    expect(r.dhab).toMatchObject({ cafeId: 'b', ferme: 'a' });
+    expect(r.different?.cafeId).toBe('c');
+    expect(new Set([r.dhab.cafeId, r.different!.cafeId, r.surprise!.cafeId]).size).toBe(3);
+  });
+  it('café sans quartier : on ne dit pas « hors de ton quartier »', () => {
+    expect(intentions(trois('a'), [cafe('a'), { ...cafe('z'), quartier: null }], NOW)!.surprise).toEqual({ cafeId: 'z', raison: 'Pas encore dans ton passeport' });
+  });
+  it('remise à zéro : rien avant de nouvelles habitudes', () => {
+    expect(intentions(matcha, VILLE, NOW, { since: MARDIS[0] })).toBeNull();
   });
   it('aucune adresse fermée, retirée ou visitée aujourd’hui', () => {
     const ville = VILLE.map((c) => (c.id === 'c' ? { ...c, status: 'closed' } : c.id === 'd' ? { ...c, times: null } : c.id === 'e' ? { ...c, times: every('12:00', '18:00') } : c));

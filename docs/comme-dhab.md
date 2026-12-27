@@ -106,16 +106,17 @@ Sous le titre, trois pastilles : « Comme d'hab », « Un peu différent », « 
 | Envie | Adresse | Raison affichée |
 |---|---|---|
 | Comme d'hab | la suggestion de la phase 2 | celle de la phase 2 |
-| Un peu différent | jamais visitée, avec sa boisson habituelle à la carte (dans son quartier habituel d'abord) | « Pas encore dans ton passeport. Du matcha à sa carte, comme tu en prends souvent » |
+| Un peu différent | jamais visitée, où l'on sert sa boisson habituelle (dans son quartier habituel d'abord) | « Pas encore dans ton passeport. On y sert du matcha, comme tu en prends souvent » |
 | | sinon jamais visitée, dans son quartier habituel | « Pas encore dans ton passeport, dans ton quartier habituel » |
 | | sinon déjà visitée, dans son quartier habituel, hors de ses habitudes du moment | « Dans ton passeport, dans ton quartier habituel, mais pas dans tes habitudes » |
 | Surprends-moi | jamais visitée et hors de son quartier habituel, sinon jamais visitée, sinon n'importe laquelle hors de ses habitudes | « Pas encore dans ton passeport, hors de ton quartier habituel », « Pas encore dans ton passeport », « Dans ton passeport, mais pas dans tes habitudes » |
 
-- **Les mêmes garde-fous pour les trois** : ouvert pour sûr, pas visité aujourd'hui, pas une habitude du moment. Trois adresses différentes, jamais deux fois la même.
-- **Sa boisson** : dite au moins deux fois en trois mois, et plus que toute autre. Elle n'est citée que si une étiquette sourcée du guide prouve qu'elle est à la carte : aujourd'hui le matcha et le café filtre. Pour les autres boissons, c'est le quartier qui explique.
-- **La surprise tourne avec le jour**, dans l'ordre du guide : ni hasard (la page ne change pas à chaque rechargement), ni « au plus proche ».
+- **Les mêmes garde-fous pour les trois** : ouvert pour sûr, pas visité aujourd'hui, et pas un café où il passe déjà souvent (3 jours en trois mois, quel que soit le jour ou l'heure). Trois adresses différentes, jamais deux fois la même.
+- **Sa boisson** : dite au moins deux fois en trois mois, et plus que toute autre. Elle n'est citée que si une étiquette sourcée du guide prouve qu'on la sert : aujourd'hui le matcha et le café filtre. Pour les autres boissons, c'est le quartier qui explique.
+- **La surprise tourne avec le jour**, sur la liste du guide et non sur ce qui est ouvert à l'instant : ni hasard, ni « au plus proche », et elle ne change pas dans la journée parce qu'un autre café ouvre. Un décalage par semaine évite le même café tous les mardis.
+- **L'envie choisie reste** quand le routeur relit la liste (retour d'une fiche, app rouverte).
 - **Épuisement** : une envie sans adresse dit « Rien d'autre d'ouvert pour sûr en ce moment. » et garde « Masquer pour aujourd'hui ». Si l'heure passe et qu'une adresse n'est plus sûre, sa carte laisse la place à cette phrase ; si c'est l'habituel, tout le bloc s'en va, comme en phase 2.
-- **Sans JavaScript** : chaque pastille recharge la liste avec `?dhab=different` ou `?dhab=surprise`.
+- **Sans JavaScript** : chaque pastille recharge la liste avec `?dhab=different` ou `?dhab=surprise`, tri gardé.
 - **Mesure** : toujours aucun événement, ni au choix d'une envie ni au clic.
 - Le ticket d'après-tampon (issue 151) n'est pas touché.
 

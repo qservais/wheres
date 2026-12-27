@@ -126,7 +126,7 @@ test('trois envies sur les mêmes données : trois adresses différentes, une ca
   await expect(picks).toHaveText(['Comme d’hab', 'Un peu différent', 'Surprends-moi']);
   await expect(picks.nth(0)).toHaveAttribute('aria-pressed', 'true');
   const listed = await page.locator('[data-results] > li:not([hidden])').count(), seen = [await name()];
-  // Le changement est un masque net, à la sortie comme à l'entrée, jamais un fondu.
+  // Le changement passe par les deux masques, à la sortie comme à l'entrée (leur tracé est prouvé plus bas).
   await page.evaluate(() => { const w = window as never as { anims: string[] }; w.anims = []; document.querySelector('[data-dhab]')!.addEventListener('animationstart', (e) => w.anims.push((e as AnimationEvent).animationName)); });
   for (const [i, why] of [[1, /^(Pas encore dans ton passeport|Dans ton passeport)/], [2, /^(Pas encore dans ton passeport|Dans ton passeport)/]] as const) {
     await picks.nth(i).click();
@@ -139,7 +139,7 @@ test('trois envies sur les mêmes données : trois adresses différentes, une ca
     await expect(block(page).locator('.dhab-card:visible')).toHaveCount(1); // pas trois cartes empilées
   }
   expect(new Set(seen).size).toBe(3);
-  expect(await page.evaluate(() => (window as never as { anims: string[] }).anims)).toEqual(expect.arrayContaining(['dhab-out', 'unveil']));
+  expect(await page.evaluate(() => (window as never as { anims: string[] }).anims)).toEqual(expect.arrayContaining(['dhab-out', 'dhab-in']));
   await expect(page).toHaveURL(/\/fr\/explore\/$/);
   expect(await page.locator('[data-results] > li:not([hidden])').count()).toBe(listed);
   await expect(block(page).getByRole('button', { name: 'Masquer pour aujourd’hui' })).toBeInViewport();
@@ -173,4 +173,50 @@ test('sans JavaScript : chaque envie recharge la liste avec la sienne', async ({
   await expect(block(page).getByRole('button', { name: 'Surprends-moi' })).toHaveAttribute('aria-pressed', 'true');
   await expect(block(page).locator('.dhab-card:visible')).toHaveCount(1);
   await page.context().close();
+});
+
+test('le masque se déroule vraiment : à mi-course la carte est à moitié couverte, à la sortie comme à l’entrée', async ({ page, baseURL }) => {
+  await membre(page, baseURL!);
+  await page.goto(EXPLORE);
+  await expect(shown(page)).toBeVisible();
+  // Une copie vide du panneau, mise en pause à mi-course : `clip-path: none` d'un côté ferait sauter le masque d'un coup (Chromium comme WebKit).
+  const half = (cls: string) => page.evaluate((cls) => {
+    const p = document.querySelector('[data-dhab-panel]:not([hidden])')!, el = p.cloneNode(false) as HTMLElement;
+    el.style.height = '100px'; el.classList.add(cls); p.parentElement!.appendChild(el);
+    const a = el.getAnimations()[0], t = a.effect!.getComputedTiming();
+    a.pause(); a.currentTime = Number(t.duration) / 2;
+    const clip = getComputedStyle(el).clipPath, ease = t.easing;
+    el.remove();
+    return { clip, ease };
+  }, cls);
+  for (const cls of ['leaving', 'entering']) {
+    const pct = Number((await half(cls)).clip.match(/^inset\(0(?:px)? 0(?:px)? ([\d.]+)%/)?.[1]);
+    expect(pct, cls).toBeGreaterThan(2);
+    expect(pct, cls).toBeLessThan(98);
+  }
+});
+
+test('mouvement réduit : l’envie change tout de suite', async ({ page, baseURL }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await membre(page, baseURL!);
+  await page.goto(EXPLORE);
+  await block(page).getByRole('button', { name: 'Un peu différent' }).click();
+  await expect(shown(page)).toHaveAttribute('data-dhab-panel', 'different', { timeout: 150 });
+});
+
+test('retour d’une fiche : l’envie choisie est encore là', async ({ page, baseURL }) => {
+  await membre(page, baseURL!);
+  await page.goto(EXPLORE);
+  await block(page).getByRole('button', { name: 'Surprends-moi' }).click();
+  await expect(shown(page)).toHaveAttribute('data-dhab-panel', 'surprise');
+  const name = await shown(page).locator('a.hit').textContent();
+  await shown(page).locator('a.hit').click();
+  await expect(page).not.toHaveURL(/\/explore\//);
+  await page.goBack();
+  await expect(page.locator('[data-results]')).toBeVisible();
+  // Le routeur relit la liste derrière : le bloc reposé par le serveur ne ramène pas « Comme d'hab ».
+  await page.evaluate(() => document.querySelector('[data-explore]')!.dispatchEvent(new Event('wc:sync')));
+  await expect(shown(page)).toHaveAttribute('data-dhab-panel', 'surprise');
+  await expect(shown(page).locator('a.hit')).toHaveText(name!);
+  await expect(block(page).getByRole('button', { name: 'Surprends-moi' })).toHaveAttribute('aria-pressed', 'true');
 });
