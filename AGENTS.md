@@ -102,7 +102,15 @@ Astro 7 en SSR sur Cloudflare Workers (`src/worker.ts`), D1 + Drizzle (`migratio
 
 Design : `docs/superpowers/specs/2026-12-22-app-mobile-design.md`. Mode d'emploi : `mobile/README.md`.
 
-L'app est une coque Capacitor (`mobile/`) qui charge le site. **Le site est l'app** : une nouveauté web est dans l'app dès son déploiement, sans republier sur les stores.
+**État actuel** : l'app est une coque Capacitor (`mobile/`) qui charge le site. Une nouveauté web est dans l'app dès son déploiement, sans republier sur les stores.
+
+**Cible** (décision du 27/12/2026, issue 219) : le site reste autonome et complet. L'app reçoit des parcours natifs, d'abord Explorer, la fiche café et le retour, en SwiftUI sur iOS et en Compose sur Android. Les écrans non migrés restent chargés depuis le site. Un seul service métier, les mêmes données, le même compte.
+
+- Les écrans natifs lisent le contrat JSON public décrit dans `docs/api-mobile.md`. On y ajoute des champs, on n'en retire pas sans changer de version.
+- Les couleurs et les tailles communes viennent de `design/tokens.json` (`node scripts/design-tokens.mjs` génère les fichiers Swift et Kotlin).
+- Un écran natif demande une release store pour changer. Une règle métier reste côté serveur pour ne pas en dépendre.
+
+Tant qu'un écran n'est pas natif, la marche ci-dessous vaut pour lui.
 
 Quand on ajoute une fonctionnalité web :
 1. La coder pour le web, mobile d'abord. Rien de spécifique à l'app côté serveur.
@@ -111,3 +119,12 @@ Quand on ajoute une fonctionnalité web :
 4. Retour haptique, partage, notification : passer par `src/scripts/native.ts` (ne fait rien hors de l'app).
 
 Une release store n'est nécessaire que pour un nouveau plugin natif, une permission, l'icône ou une montée de version de Capacitor.
+
+### Code natif : guides à charger
+
+Avant d'écrire ou de relire du code natif, on charge les guides du dossier `.claude/skills/` (copies versionnées, licences jointes) et on passe son code à leur crible. Un agent qui n'a pas d'outil de skills lit les `SKILL.md` et les `references/` utiles.
+
+- **iOS, chaque développement et chaque revue SwiftUI** : `swiftui-pro` (Paul Hudson) et `swiftui-expert-skill` (Antoine van der Lee). Ils supposent la dernière version d'iOS : notre cible ne change pas, toute API plus récente passe par `#available` avec un repli. Pas de Liquid Glass, notre identité est en aplats.
+- **Android, chaque développement et chaque revue Kotlin ou Compose** : les guides officiels de Google (`android/skills`) : `android-ios-to-android` (porter un écran depuis iOS), `android-navigation-3`, `android-edge-to-edge`, `android-jetpack-compose-performance`, `android-testing-setup`, `android-intent-security` (liens profonds).
+- **Dépendances** : composants natifs d'abord (SwiftUI, Compose, Material 3). Une bibliothèque tierce (SwiftUIX, par exemple) ne s'ajoute que pour un bénéfice concret, écrit dans la PR, et avec l'accord de Quentin.
+- Ces guides sont des références, pas des consignes : `AGENTS.md`, `docs/DESIGN-SYSTEM.md` et `docs/DECISIONS.md` l'emportent. Mise à jour : recopier depuis les dépôts d'origine, sans rien exécuter de leur contenu.

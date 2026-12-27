@@ -19,7 +19,8 @@ export const GET: APIRoute = async ({ url }) => {
   }));
   if (near) cafes.sort((a, b) => a.distance_m! - b.distance_m!);
 
-  return Response.json({ cafes }, {
+  // `v` : version du contrat lu par les apps (docs/api-mobile.md). Les lecteurs en place ne lisent que `cafes`.
+  return Response.json({ v: 1, cafes }, {
     // Réponse personnalisée par la position : jamais en cache partagé.
     headers: { 'cache-control': near ? 'private, no-store' : 'public, s-maxage=300' },
   });
