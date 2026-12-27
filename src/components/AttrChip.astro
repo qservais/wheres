@@ -7,7 +7,7 @@ import { TAG_ICONS, attrLabel } from '../lib/explore-filters';
 
 /** `compact` : picto seul (cartes du catalogue), libellé lu par VoiceOver et au survol. Un tag sans picto garde son texte. */
 /** `pressed` : filtre à bascule. Le reste des attributs (type, name, value, data-*) passe sur le bouton, et son contenu remplace le libellé. */
-interface Props { tag: string; href?: string; compact?: boolean; pressed?: boolean; [key: string]: unknown }
+interface Props { tag: string; href?: string; compact?: boolean; pressed?: boolean; type?: 'button' | 'submit' | 'reset'; [key: string]: unknown }
 const { tag, href, compact = false, pressed, class: cls, type = 'button', ...rest } = Astro.props; // sans type, un bouton dans un formulaire l'enverrait
 const toggle = pressed !== undefined;
 const icon = TAG_ICONS[tag];
