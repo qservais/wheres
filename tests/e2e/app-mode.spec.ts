@@ -25,15 +25,19 @@ const PAGES = [
 const WEB_UA = devices['iPhone 13'].userAgent;
 const APP_SUFFIX = ' WheresCoffeeApp/1.0';
 
-/** Le chrome de l'app : data-app posé, pied de page éditorial masqué, en-tête allégé, barre flottante en bas, rien qui déborde. */
+/** Le chrome de l'app : data-app posé, pied de page éditorial et bandeau du site masqués, barre flottante en bas, rien qui déborde. */
 async function expectAppChrome(page: Page, { footer = true } = {}) {
   await expect(page.locator('html')).toHaveAttribute('data-app', 'ios');
   await expect(page.locator('meta[name="viewport"]')).toHaveAttribute('content', /viewport-fit=cover,maximum-scale=1,user-scalable=no$/); // la page ne se zoome pas, seule la carte
   // Le pied de page est bien dans le HTML (le même que sur le web) ; c'est le CSS de l'app qui le retire.
   await expect(page.locator('.app-footer')).toHaveCount(footer ? 1 : 0);
   await expect(page.locator('.app-footer')).toBeHidden();
-  await expect(page.getByRole('link', { name: "Accueil Where's Coffee?" })).toBeVisible();
-  await expect(page.locator('.site-header .top-nav')).toBeHidden();
+  // Le bandeau du site (logo, raccourcis, solde) est dans le HTML, comme sur le web ; l'app n'en garde que le papier sous l'encoche (aucune ici).
+  await expect(page.locator('.site-header .hdr')).toBeHidden();
+  await expect(page.getByRole('link', { name: "Accueil Where's Coffee?" })).toBeHidden();
+  for (const sel of ['.site-header .top-nav', '.site-header .saved', '.site-header [data-woffee-slot]', '.site-header [data-scan-open]']) await expect(page.locator(sel)).toBeHidden();
+  expect(await page.locator('.site-header').evaluate((h) => h.getBoundingClientRect().height)).toBe(0);
+  expect(await page.locator('#contenu').evaluate((m: HTMLElement) => m.offsetTop)).toBe(0); // le contenu commence en haut, sans réserve fantôme (offsetTop : l'entrée animée de l'écran ne compte pas)
   const bar = page.locator('[data-tabbar] .tabbar');
   await expect(bar).toBeVisible();
   const box = (await bar.boundingBox())!;
@@ -49,6 +53,18 @@ for (const [name, path] of PAGES) test(`${name} : chrome de l'app`, async ({ pag
   const res = await page.goto(path);
   expect(res?.status()).toBe(200);
   await expectAppChrome(page, { footer: name !== 'carte' }); // la carte plein écran n'a jamais de pied de page
+});
+
+test('hors de l’app : le bandeau du site est là sur chaque page de la liste', async ({ browser, baseURL, storageState }) => {
+  test.setTimeout(120_000);
+  const web = await (await browser.newContext({ ...devices['iPhone 13'], viewport: { width: 390, height: 844 }, baseURL, storageState })).newPage();
+  for (const [name, path] of PAGES) {
+    await web.goto(path);
+    await expect(web.locator('html'), name).not.toHaveAttribute('data-app');
+    await expect(web.getByRole('link', { name: "Accueil Where's Coffee?" }), name).toBeVisible();
+    expect(await web.locator('.site-header').evaluate((h) => h.getBoundingClientRect().height), name).toBeGreaterThanOrEqual(40);
+  }
+  await web.context().close();
 });
 
 test('désinscription du récap (lien d’un mail ouvert dans l’app) : chrome de l’app', async ({ page }) => {
@@ -150,6 +166,111 @@ test.describe('connecté', () => {
     await close.click();
     await expect(page).toHaveURL(/\/fr\/passport\/$/);
   });
+  test('sans bandeau : solde, Boutique et À visiter à un geste de Moi, classement dans Club, solde au passeport, chacun une seule fois', async ({ page, browser, baseURL, storageState }) => {
+    await page.goto('/fr/profil/');
+    const main = page.locator('#contenu');
+    const solde = await page.locator('.site-header [data-woffee-balance]').textContent(); // le même chiffre que le bandeau du web
+    expect(solde).toMatch(/^\d+$/);
+    const pill = main.getByRole('link', { name: `${solde} woffees, ouvrir la boutique` });
+    await expect(pill).toBeVisible();
+    await expect(pill).toHaveText(solde!);
+    expect((await pill.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+    const saved = main.getByRole('link', { name: 'À visiter' });
+    await expect(saved).toBeVisible();
+    expect((await saved.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+    await expect(main.getByRole('heading', { level: 1 })).toBeInViewport();
+    // Aucune action en double : une seule entrée visible vers la Boutique et vers À visiter, sur chaque vue.
+    const once = async () => { for (const href of ['/fr/boutique/', '/fr/favorites/']) await expect(main.locator(`a[href="${href}"]:visible`)).toHaveCount(1); };
+    await once();
+    await page.goto('/fr/profil/?onglet=adresses');
+    await once();
+    await page.goto('/fr/profil/?onglet=club');
+    await once();
+    await expect(main.locator('a.action-row:visible', { hasText: 'Mes woffees' })).toBeVisible();
+    await main.locator('a.action-row[href="/fr/classement/"]').click();
+    await expect(page).toHaveURL(/\/fr\/classement\/$/);
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Classement');
+    await page.goto('/fr/profil/');
+    await saved.click();
+    await expect(page).toHaveURL(/\/fr\/favorites\/$/);
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('À visiter');
+    // Passeport : le titre ouvre l'écran, le solde à sa droite, les vues dessous.
+    await page.goto('/fr/passport/');
+    const [h1, p2, nav] = await Promise.all([page.getByRole('heading', { level: 1 }), page.locator('main .wpill'), page.getByRole('navigation', { name: 'Passeport', exact: true })].map(async (l) => (await l.boundingBox())!));
+    await expect(page.locator('main .wpill')).toHaveText(solde!);
+    expect(h1.y).toBeLessThan(nav.y);
+    expect(p2.y + p2.height).toBeLessThanOrEqual(nav.y);
+    expect(p2.x).toBeGreaterThan(h1.x + 100);
+    await expect(main.locator('a[href="/fr/passport/journal/"]:visible')).toHaveCount(1); // la vue Journal, pas une ligne de plus
+    await page.locator('main .wpill').click();
+    await expect(page).toHaveURL(/\/fr\/boutique\/$/);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
+    // Sur le web, rien de tout cela : le bandeau porte déjà ces accès.
+    const ctx = await browser.newContext({ ...devices['iPhone 13'], viewport: { width: 390, height: 844 }, baseURL, storageState });
+    await ctx.addCookies([{ name: '__Secure-better-auth.session_token', value: cookie!, domain: new URL(baseURL!).hostname, path: '/', secure: true, httpOnly: true, sameSite: 'Lax' }]);
+    const web = await ctx.newPage();
+    for (const path of ['/fr/profil/', '/fr/passport/']) { await web.goto(path); await expect(web.locator('main .wpill')).toBeHidden(); }
+    await expect(web.locator('main a.action-row', { hasText: 'Mon journal' })).toBeVisible();
+    await web.goto('/fr/profil/?onglet=club');
+    await expect(web.locator('main a.action-row', { hasText: 'Boutique' })).toBeVisible();
+    await expect(web.locator('.site-header [data-woffee-slot] a')).toBeVisible();
+    await ctx.close();
+  });
+  test('sans bandeau, sous l’encoche : le titre du passeport, sa pastille et les raccourcis de Moi restent dessous', async ({ page }) => {
+    const cdp = await page.context().newCDPSession(page);
+    const ok = await cdp.send('Emulation.setSafeAreaInsetsOverride' as any, { insets: { top: 47, bottom: 34 } }).then(() => true, () => false);
+    test.skip(!ok, 'ce Chromium ne sait pas simuler les zones sûres');
+    await page.goto('/fr/passport/');
+    for (const sel of ['main h1', 'main .pp-head .wpill', 'main .pnav']) expect((await page.locator(sel).boundingBox())!.y, sel).toBeGreaterThanOrEqual(47);
+    await page.goto('/fr/profil/');
+    for (const sel of ['main h1', 'main .short .wpill', 'main .short .act']) expect((await page.locator(sel).boundingBox())!.y, sel).toBeGreaterThanOrEqual(47);
+    await page.mouse.wheel(0, 500);
+    await expect.poll(() => page.evaluate(() => scrollY)).toBeGreaterThan(200);
+    expect(await page.evaluate(() => !!document.elementFromPoint(195, 30)?.closest('.site-header'))).toBe(true);
+  });
+  test('pastille du solde : un écran gardé en mémoire reprend le solde du bandeau masqué (tampon fait entre-temps)', async ({ page }) => {
+    await page.goto('/fr/profil/');
+    const pill = page.locator('main .wpill');
+    const before = await pill.textContent();
+    await page.locator('[data-tabbar] .tab', { hasText: 'Passeport' }).click();
+    await expect(page).toHaveURL(/\/fr\/passport\/$/);
+    await expect(pill).toHaveText(before!); // page lue à l'instant : le solde du serveur
+    // Ce que fait un tampon (CafeActions, remplir) : il écrit le nouveau chiffre dans le bandeau, sans recharger.
+    await page.evaluate(() => { document.querySelector('.site-header [data-woffee-balance]')!.textContent = '12345'; });
+    await page.locator('[data-tabbar] .tab', { hasText: 'Moi' }).click(); // Moi revient de la mémoire, avec son ancien chiffre
+    await expect(page).toHaveURL(/\/fr\/profil\/$/);
+    await expect(pill).toHaveCount(1);
+    await expect(pill).toHaveText('12345');
+    await expect(pill).toHaveAttribute('aria-label', '12345 woffees, ouvrir la boutique');
+  });
+  test('Android : sans bandeau non plus, pastille et raccourcis à 48 px', async ({ browser, baseURL, storageState }) => {
+    const ctx = await browser.newContext({ ...devices['Pixel 7'], userAgent: `${devices['Pixel 7'].userAgent}${APP_SUFFIX} (android)`, baseURL, storageState });
+    await ctx.addCookies([{ name: '__Secure-better-auth.session_token', value: cookie!, domain: new URL(baseURL!).hostname, path: '/', secure: true, httpOnly: true, sameSite: 'Lax' }]);
+    const droid = await ctx.newPage();
+    await droid.goto('/fr/profil/');
+    await expect(droid.locator('html')).toHaveAttribute('data-app', 'android');
+    await expect(droid.locator('.site-header .hdr')).toBeHidden();
+    expect(await droid.locator('.site-header').evaluate((h) => h.getBoundingClientRect().height)).toBe(0);
+    for (const sel of ['main .short .wpill', 'main .short .act']) expect((await droid.locator(sel).boundingBox())!.height, sel).toBeGreaterThanOrEqual(48);
+    await droid.goto('/fr/passport/');
+    expect((await droid.locator('main .wpill').boundingBox())!.height).toBeGreaterThanOrEqual(48);
+    expect(await droid.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
+    await ctx.close();
+  });
+  test('sous-pages : le retour est dans la barre, plus dans la page', async ({ page }) => {
+    for (const path of ['/fr/profil/parametres/', '/fr/profil/contributions/', '/fr/passport/portefeuille/', '/fr/passport/remplir/', '/fr/passport/mois/']) {
+      await page.goto(path);
+      await expect(page.locator('main a.back'), path).toHaveCount(1); // le lien est dans le HTML, c'est l'app qui le retire
+      // Le retour de la barre mène où menait le lien de la page (les manies s'ouvrent depuis Moi, pas depuis le passeport).
+      expect(await page.locator('[data-tabbar] .back-tab').getAttribute('href'), path).toBe(await page.locator('main a.back').getAttribute('href'));
+      await expect(page.locator('main a.back'), path).toBeHidden();
+      await expect(page.locator('[data-tabbar] .back-tab'), path).toBeVisible();
+      await expect(page.getByRole('heading', { level: 1 }), path).toBeInViewport();
+    }
+    // Paramètres garde les liens légaux du pied de page.
+    await page.goto('/fr/profil/parametres/');
+    for (const name of ['Confidentialité', 'Conditions d’utilisation', 'Mentions légales']) await expect(page.locator('main').getByRole('link', { name })).toBeVisible();
+  });
   test('Mes amis : chrome de l’app, onglet Moi allumé, rien ne déborde', async ({ page }) => {
     const res = await page.goto('/fr/profil/amis/');
     expect(res!.headers()['cache-control']).toBe('private, no-store');
@@ -192,20 +313,35 @@ test('cache : le serveur rend le même HTML avec ou sans l’User-Agent de l’a
   }
 });
 
-test('zones sûres : l’en-tête passe sous l’encoche, la barre reste au-dessus de la barre d’accueil', async ({ page }) => {
+test('zones sûres : le papier couvre l’encoche, chaque écran commence dessous, la barre reste au-dessus de la barre d’accueil', async ({ page }) => {
   const cdp = await page.context().newCDPSession(page);
   const ok = await cdp.send('Emulation.setSafeAreaInsetsOverride' as any, { insets: { top: 47, bottom: 34 } }).then(() => true, () => false);
   test.skip(!ok, 'ce Chromium ne sait pas simuler les zones sûres');
+  /** Le plus haut des éléments visibles de l'écran (texte, image, commande), en-tête exclu. */
+  const firstTop = () => page.evaluate(() => Math.min(...[...document.querySelectorAll<HTMLElement>('main :is(h1, h2, p, a, button, img, input, canvas, nav)')]
+    .filter((el) => el.checkVisibility({ visibilityProperty: true }) && el.getBoundingClientRect().height > 1 && !el.closest('.visually-hidden')).map((el) => el.getBoundingClientRect().top)));
+  for (const path of ['/fr/explore/', '/fr/passport/', '/fr/profil/', '/fr/boutique/', '/fr/classement/', '/fr/connexion/', '/fr/carte/']) {
+    await page.goto(path);
+    const header = (await page.locator('.site-header').boundingBox())!;
+    expect([header.y, header.height], path).toEqual([0, 47]); // le papier couvre la zone de l'encoche, rien de plus
+    await expect(page.locator('.site-header .hdr'), path).toBeHidden();
+    expect(await firstTop(), path).toBeGreaterThanOrEqual(47);
+    const bar = (await page.locator('[data-tabbar] .tabbar').boundingBox())!;
+    expect(bar.y + bar.height, path).toBeLessThanOrEqual(page.viewportSize()!.height - 34);
+  }
+  // La carte plein écran : ses commandes sous l'encoche, atteignables.
+  for (const name of ['Filtres', 'Autour de moi']) expect((await page.getByRole('button', { name }).first().boundingBox())!.y, name).toBeGreaterThanOrEqual(47);
+  // Défilement : le contenu passe sous le papier, jamais sous la barre d'état.
   await page.goto('/fr/explore/');
-  const header = (await page.locator('.site-header').boundingBox())!;
-  const logo = (await page.getByRole('link', { name: "Accueil Where's Coffee?" }).boundingBox())!;
-  expect(header.y).toBe(0); // le papier couvre la zone de l'encoche
-  expect(logo.y).toBeGreaterThanOrEqual(47);
-  const bar = (await page.locator('[data-tabbar] .tabbar').boundingBox())!;
-  expect(bar.y + bar.height).toBeLessThanOrEqual(page.viewportSize()!.height - 34);
-  // Défilement : l'en-tête se resserre, mais jamais sous la barre d'état.
   await page.mouse.wheel(0, 600);
-  await expect.poll(async () => (await page.getByRole('link', { name: "Accueil Where's Coffee?" }).locator('.logo-mark').boundingBox())!.y).toBeGreaterThanOrEqual(47);
+  await expect.poll(() => page.evaluate(() => scrollY)).toBeGreaterThan(300);
+  expect(await page.evaluate(() => [10, 46].map((y) => !!document.elementFromPoint(195, y)?.closest('.site-header')))).toEqual([true, true]);
+  // Ancre : la cible se pose sous l'encoche, pas dessous (scroll-padding-top).
+  await page.goto('/fr/boutique/#stickers');
+  await expect.poll(() => page.evaluate(() => scrollY)).toBeGreaterThan(200); // elle a bien défilé jusqu'à la cible
+  const y = (await page.locator('#stickers').boundingBox())!.y;
+  expect(y).toBeGreaterThanOrEqual(47);
+  expect(y).toBeLessThanOrEqual(47 + 48); // juste sous l'encoche : plus de réserve pour un bandeau de 52 px
 });
 
 test('chrome sans sélection ni voile au toucher, contenu texte sélectionnable', async ({ page }) => {
@@ -367,7 +503,7 @@ test('scanner, « Je suis sur place » : même parcours dans l’app, rien ne d�
   await context.setGeolocation({ latitude: 0, longitude: 0, accuracy: 10 });
   await page.goto('/fr/passport/');
   await expect(page.locator('html')).toHaveAttribute('data-app', 'ios');
-  await page.locator('header [data-scan-open]').click();
+  await page.locator('main [data-scan-open]').first().click(); // plus de bandeau dans l'app : le raccourci est dans la page
   const dlg = page.locator('dialog[data-scanner]');
   await dlg.getByRole('button', { name: 'Je suis sur place' }).click();
   await expect(dlg.getByRole('status')).toContainText('Aucun café à portée');

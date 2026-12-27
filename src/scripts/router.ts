@@ -224,6 +224,13 @@ function swap(next: Screen) {
     slot.setAttribute('aria-label', next.woffees.getAttribute('aria-label')!);
     slot.querySelector('[data-woffee-balance]')!.textContent = next.woffees.querySelector('[data-woffee-balance]')!.textContent;
   }
+  // App : la pastille de l'écran (WoffeePill) suit le bandeau masqué, qu'un tampon ou une page plus fraîche vient de mettre à jour.
+  const pill = slot && next.main.querySelector('.wpill');
+  if (pill) {
+    const n = slot.querySelector('[data-woffee-balance]')!.textContent!; // un tampon n'écrit que le chiffre : le nom accessible en repart
+    pill.querySelector('span')!.textContent = n;
+    pill.setAttribute('aria-label', pill.getAttribute('aria-label')!.replace(/^\d+/, n));
+  }
   if (next.secrets && next.secrets !== '[]') document.dispatchEvent(new CustomEvent('wc:unseen', { detail: JSON.parse(next.secrets) }));
   next.woffees = next.secrets = null;
 
