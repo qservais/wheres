@@ -149,6 +149,9 @@ function sync(s: Screen, next: Screen) {
   // Comparée par sa clé (le téléphone a retouché le bloc : cœur, distance, heure), et laissée telle quelle si l'adresse relue porte un filtre : le serveur n'y calcule rien.
   const slot = s.main.querySelector('[data-dhab-slot]'), now = next.main.querySelector('[data-dhab-slot]'), dkey = (el: Element) => el.querySelector<HTMLElement>('[data-dhab]')?.dataset.key ?? '';
   if (slot && now && !/[?&](q|tag|nonvisites)=/.test(new URL(next.url, location.href).search) && dkey(slot) !== dkey(now)) (slot as unknown as { replaceChildren(...n: Node[]): void }).replaceChildren(...[...now.childNodes].map((n) => document.adoptNode(n)));
+  // « À deux pas » (issue 194) : les adresses à visiter et les bons du moment remplacent ceux qu'on avait (bon utilisé, réglage coupé).
+  const pres = s.main.querySelector<HTMLElement>('[data-pres]');
+  if (pres) pres.dataset.pres = next.main.querySelector<HTMLElement>('[data-pres]')?.dataset.pres ?? '[]';
   Object.assign(s, { epoch: next.epoch, at: next.at });
   isList(s)!.dispatchEvent(new Event('wc:sync'));
   return true;
