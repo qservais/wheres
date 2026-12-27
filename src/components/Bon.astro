@@ -4,7 +4,7 @@ import Icon from './Icon.astro';
 import PartnerCard from './PartnerCard.astro';
 import type { myRedemptions } from '../domain/shop';
 import { t } from '../lib/i18n';
-import { bonDay, bonState, lastDay, offerText } from '../lib/offers';
+import { bonDay, bonState, lastDay, offerCafe, offerText } from '../lib/offers';
 import { partnerStickerOf } from '../lib/stickers';
 
 interface Props {
@@ -18,6 +18,8 @@ const { lang, bon: r, fresh = false, newSticker = false } = Astro.props;
 const state = bonState(r);
 const label = state === 'used' ? t(lang, 'bon.used', { date: bonDay(r.usedAt!, lang) })
   : state === 'expired' ? t(lang, 'bon.expired', { date: lastDay(r.endsAt!, lang) }) : t(lang, r.counter ? 'bon.counter' : 'bon.active');
+// Code comptoir : personne ne constate l'usage, le membre le déclare. Pas sur le bon tout juste échangé.
+const sheet = !fresh && state === 'active' && r.counter ? `utilise-${r.id}` : null;
 ---
 <PartnerCard lang={lang} offer={r} tone={fresh ? 'ink' : 'paper'} fresh={fresh && newSticker}>
   {!fresh && <p class:list={['state', state]} data-bon-state={state}>{label}</p>}
@@ -30,7 +32,10 @@ const label = state === 'used' ? t(lang, 'bon.used', { date: bonDay(r.usedAt!, l
   )}
   {!fresh && <p class="small" data-bon-got>{t(lang, 'bon.got', { date: bonDay(r.createdAt, lang) })}{state === 'active' && r.counter && ` ${t(lang, 'bon.unverified')}`}</p>}
   {state === 'active' && (
-    <p slot="foot" class="code"><span>{t(lang, 'bon.code')}</span><b data-bon-code aria-label={r.code.split('').join(' ')}>{r.code}</b></p>
+    <Fragment slot="foot">
+      <p class="code"><span>{t(lang, 'bon.code')}</span><b data-bon-code aria-label={r.code.split('').join(' ')}>{r.code}</b></p>
+      {sheet && <button class="btn btn-ghost used" type="button" popovertarget={sheet} data-bon-used>{t(lang, 'bon.mark_used')}</button>}
+    </Fragment>
   )}
   {newSticker && fresh && (
     <Fragment slot="after">
@@ -39,6 +44,21 @@ const label = state === 'used' ? t(lang, 'bon.used', { date: bonDay(r.usedAt!, l
     </Fragment>
   )}
 </PartnerCard>
+{sheet && (
+  <div id={sheet} popover class="sheet shop-sheet" role="dialog" aria-labelledby={`${sheet}-t`}>
+    <form method="post" action="/api/shop/used/">
+      <h2 id={`${sheet}-t`}>{t(lang, 'bon.used_title')}</h2>
+      <p><strong>{offerText(r.title)}</strong>, {offerCafe(r.cafeName)}</p>
+      <p>{t(lang, 'bon.used_confirm')}</p>
+      <input type="hidden" name="bon" value={r.id} />
+      <input type="hidden" name="next" value={`/${lang}/passport/portefeuille/#bon-${r.id}`} />
+      <div class="row">
+        <button type="button" class="btn btn-ghost" popovertarget={sheet} popovertargetaction="hide">{t(lang, 'offer.cancel')}</button>
+        <button type="submit" class="btn btn-cta">{t(lang, 'bon.mark_used')}</button>
+      </div>
+    </form>
+  </div>
+)}
 
 <style>
   .state { justify-self: start; padding: 4px 8px; font-size: var(--fs-xs); font-weight: 700; border: 1px solid currentColor; }
@@ -47,5 +67,6 @@ const label = state === 'used' ? t(lang, 'bon.used', { date: bonDay(r.usedAt!, l
   .small { font-size: var(--fs-xs); }
   .go { justify-self: start; display: inline-flex; align-items: center; gap: 6px; min-height: var(--tap); font-weight: 700; color: inherit; }
   .code { flex: 1; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--s-2) var(--s-4); margin: 0; font-size: var(--fs-sm); font-weight: 700; }
+  .used { flex-basis: 100%; }
   .code b { padding: var(--s-2) var(--s-3); background: var(--miel); color: var(--ink); font: var(--display-weight) 2rem/1 var(--font-display); letter-spacing: .05em; white-space: nowrap; }
 </style>

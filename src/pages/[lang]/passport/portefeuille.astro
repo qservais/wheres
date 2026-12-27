@@ -47,6 +47,7 @@ const releve = entries.map((e) => ({ ...e, label: refLabel(e.reason, e.ref), sol
 const solde = run;
 const shortDate = (d: Date) => d.toLocaleDateString('fr-BE', { day: '2-digit', month: '2-digit', year: '2-digit', timeZone: 'Europe/Brussels' });
 const u = (p: string) => `/${lang}/${p}`;
+const error = Astro.url.searchParams.get('erreur'); // refus de /api/shop/used, sans JS
 ---
 <Base lang={lang} title="Mon portefeuille" description="Tes woffees, tes bons et ton relevé." canonical={new URL(`/${lang}/passport/portefeuille/`, Astro.site).href} noindex>
   <div class="wl">
@@ -60,13 +61,14 @@ const u = (p: string) => `/${lang}/${p}`;
 
     <section id="bons" aria-labelledby="bons-t" class="block">
       <h2 id="bons-t" class="sub-h">{t(lang, 'bon.mine')}</h2>
+      {error && <p class="quiet" role="alert"><strong>{error}</strong></p>}
       {bons.length === 0
         ? <p class="quiet">{past.length === 0 ? 'Aucun bon pour l’instant. Les offres des cafés partenaires s’échangent à la boutique.' : t(lang, 'bon.none_active')}</p>
         : <ul class="bons" role="list">{bons.map((r) => <li id={`bon-${r.id}`}><Bon lang={lang} bon={r} /></li>)}</ul>}
       {past.length > 0 && (
         <>
           <p id="bons-passes" class="past-h">{t(lang, 'bon.past')}</p>
-          <ul class="bons" role="list" aria-labelledby="bons-passes">{past.map((r) => <li><Bon lang={lang} bon={r} /></li>)}</ul>
+          <ul class="bons" role="list" aria-labelledby="bons-passes">{past.map((r) => <li id={`bon-${r.id}`}><Bon lang={lang} bon={r} /></li>)}</ul>
         </>
       )}
     </section>

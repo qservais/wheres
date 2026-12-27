@@ -1,5 +1,5 @@
 // Environnement neuf pour les tests de navigateur (CI, ou copie locale jetable) : secrets tirés au hasard, base locale migrée et remplie par
-// le guide, photos de remplacement, une offre, trois membres et une rédaction fictifs, déjà connectés. N'écrit que dans .dev.vars et .wrangler/ de CE dossier ; aucune
+// le guide, photos de remplacement, des offres, des membres et une rédaction fictifs, déjà connectés. N'écrit que dans .dev.vars et .wrangler/ de CE dossier ; aucune
 // donnée de production, aucun e-mail. Refuse de tourner si .dev.vars existe : ce serait un vrai poste de travail.
 //   npx tsx scripts/e2e-prepare.ts      # PASSPORT_COOKIE, REVEAL_COOKIE, YEAR_EMPTY_COOKIE et ADMIN_COOKIE vont dans $GITHUB_ENV, sinon dans .wrangler/e2e.env
 import { execFileSync } from 'node:child_process';
@@ -37,6 +37,9 @@ for (const cafe of ['les-cafes-meers', 'les-cafes-meers-adalbert']) await appliq
 const offre = await createOffer(db, { cafe: 'the-coffee-liege-yosh-club', titre: '-5 % sur ta commande', description: 'Offre de test.', prix: '120', stock: '30' });
 await db.update(offers).set({ validityDays: null, cooldownDays: null }); // comme l'offre en ligne : créée avant les règles du 25/12/2026
 const reglee = await createOffer(db, { cafe: 'grain-liege', titre: 'Un filtre offert', description: 'Offre de test, règles par défaut.', prix: '130', stock: '30' });
+// Code comptoir, sans règle ni stock qui s'épuise : bons.spec.ts y prend un bon à chaque passage avant de le déclarer utilisé.
+const comptoir = await createOffer(db, { cafe: 'le-peristyle', titre: 'Un cookie offert', description: 'Offre de test, code du comptoir.', prix: '140', stock: '9000' });
+await db.update(offers).set({ counterCode: 'COOKIE5', validityDays: null, cooldownDays: null }).where(eq(offers.id, comptoir.id));
 
 // Photos : un aplat aux bonnes dimensions sous chaque clé, pour que les pages aient de vraies images à charger.
 const flat = (width: number, height: number) => sharp({ create: { width, height, channels: 3, background: '#d9c7a8' } });
@@ -52,8 +55,8 @@ for (const { key } of await db.select({ key: cafeMedia.r2Key }).from(cafeMedia))
 
 // Trois membres : plus de 30 passages (journal en plusieurs tranches), un seul, aucun.
 const open = await db.select({ id: cafes.id }).from(cafes).where(eq(cafes.status, 'published')).orderBy(cafes.slug);
-for (const [id, name, count] of [['e2e-un', 'PASSPORT_COOKIE', 36], ['e2e-deux', 'REVEAL_COOKIE', 1], ['e2e-trois', 'YEAR_EMPTY_COOKIE', 0], ['e2e-chef', 'ADMIN_COOKIE', 0], ['e2e-bons', 'BONS_COOKIE', 0]] as const) {
-  await db.insert(user).values({ id, name: '', handle: id === 'e2e-chef' ? 'redaction' : id === 'e2e-bons' ? 'membre-bons' : `membre-${count}`, role: id === 'e2e-chef' ? 'admin' : 'user', email: `${id}@example.test`, emailVerified: true, createdAt: now, updatedAt: now });
+for (const [id, name, count] of [['e2e-un', 'PASSPORT_COOKIE', 36], ['e2e-deux', 'REVEAL_COOKIE', 1], ['e2e-trois', 'YEAR_EMPTY_COOKIE', 0], ['e2e-chef', 'ADMIN_COOKIE', 0], ['e2e-bons', 'BONS_COOKIE', 0], ['e2e-caisse', 'CAISSE_COOKIE', 0]] as const) {
+  await db.insert(user).values({ id, name: '', handle: id === 'e2e-chef' ? 'redaction' : id === 'e2e-bons' ? 'membre-bons' : id === 'e2e-caisse' ? 'membre-caisse' : `membre-${count}`, role: id === 'e2e-chef' ? 'admin' : 'user', email: `${id}@example.test`, emailVerified: true, createdAt: now, updatedAt: now });
   for (let i = 0; i < count; i++) await db.insert(visits).values({ id: `${id}${i}`.replaceAll('-', ''), userId: id, cafeId: open[i % 12].id, visitedOn: day(i * 2 + 1), confirmation: 'declared', createdAt: now,
     notePrivate: id === 'e2e-un' && i === 0 ? 'Un flat white, en terrasse.' : null }); // une note déjà saisie : le ticket la montre avant de la remplacer
   const token = randomBytes(24).toString('hex');
@@ -79,6 +82,9 @@ await db.insert(redemptions).values([
   { id: 'e2ebonregle', offerId: reglee.id, userId: 'e2e-chef', code: 'EEEE-6666', createdAt: now, usedAt: now, title: reglee.title, ...bonDates(reglee, now) },
   { id: 'e2ebonchef2', offerId: offre.id, userId: 'e2e-chef', code: 'DDDD-5555', createdAt: new Date(+now - 864e5) },
 ]);
+// Un membre à part pour le code comptoir (les autres tests comptent les bons des comptes ci-dessus) : un bon à utiliser, et de quoi en reprendre longtemps.
+await db.insert(woffeeLedger).values({ id: 'e2e-caisse-solde', userId: 'e2e-caisse', amount: 90_000, reason: 'quest', ref: 'e2e-caisse', createdAt: now });
+await db.insert(redemptions).values({ id: 'e2eboncaisse', offerId: comptoir.id, userId: 'e2e-caisse', code: 'FFFF-7777', createdAt: new Date(+now - 864e5) });
 // Le premier membre a déjà vu ses découvertes : leur annonce ne couvre pas l'écran d'un test pris au hasard.
 await evaluateSecrets(db, 'e2e-un');
 await markSecretsSeen(db, 'e2e-un');

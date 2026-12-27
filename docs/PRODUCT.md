@@ -13,7 +13,7 @@ Aider quelqu'un à trouver un bon café, ville par ville, puis lui donner envie 
 | Trouver | Explorer (recherche, filtres, quartiers), carte, fiches (photos, horaires, prix, avis), pages ville, quartier et thème, « Autour de moi », café au hasard, « À visiter » |
 | Passeport | visites notées, tampons confirmés sur place par la position, visites passées, journal, planche de stickers, bilan de l'année, document à imprimer ou partager |
 | Jeu | woffees, stickers, stickers mystère, quête de la semaine, série avec joker, Couronne du comptoir, classement, amis, Coffee Tour par quartier |
-| Boutique | stickers à échanger, offres de cafés partenaires, « Mes bons » avec code à usage unique |
+| Boutique | stickers à échanger, offres de cafés partenaires, « Mes bons » avec code à usage unique, validé par le gérant, ou code comptoir que le membre déclare utilisé lui-même (depuis le bon, ou dans le ticket d'un tampon) |
 | Contribuer | les Éclaireurs : un membre propose, Quentin tranche (`docs/eclaireurs.md`) |
 | Cafés | revendication d'une fiche, espace gérant (horaires, réponses aux avis, bons) |
 | Gestion | page réservée à l'administrateur pour les propositions des Éclaireurs |

@@ -686,3 +686,38 @@ test('Paramètres : la fin de mes bons, coupée par défaut, garde son réglage'
   await expect(sw).toBeChecked();
   await page.locator('#prefs').screenshot({ path: 'test-results/fin-des-bons.png' });
 });
+
+// Bon à code comptoir (bons.spec.ts le déclare utilisé pour de bon) : ici, rien n'est envoyé, on regarde la coque.
+test('bon à code comptoir : « Je l’ai utilisé », sa confirmation et la question du ticket tiennent dans l’app', async ({ page, context, baseURL }) => {
+  const cookie = process.env.CAISSE_COOKIE;
+  test.skip(!cookie, 'compte local absent');
+  await context.addCookies([{ name: '__Secure-better-auth.session_token', value: cookie!, domain: new URL(baseURL!).hostname, path: '/', secure: true, httpOnly: true, sameSite: 'Lax' }]);
+  const sent: string[] = [];
+  page.on('request', (r) => { if (r.method() === 'POST') sent.push(r.url()); });
+  const fits = async () => expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
+  await page.goto('/fr/passport/portefeuille/');
+  await expect(page.locator('html')).toHaveAttribute('data-app', 'ios');
+  const bouton = page.locator('[data-bon-used]').first();
+  await bouton.scrollIntoViewIfNeeded();
+  const bar = (await page.locator('.dock .tabbar').last().boundingBox())!, box = (await bouton.boundingBox())!;
+  expect(box.y + box.height).toBeLessThanOrEqual(bar.y);
+  await fits();
+  await bouton.click();
+  const feuille = page.getByRole('dialog');
+  await expect.poll(() => feuille.evaluate((el) => Math.round(innerHeight - el.getBoundingClientRect().bottom))).toBe(0);
+  await expect(feuille).toContainText('son code ne s’affichera plus');
+  const oui = (await feuille.getByRole('button', { name: 'Je l’ai utilisé' }).boundingBox())!;
+  expect(oui.y + oui.height).toBeLessThanOrEqual(844);
+  await fits();
+  await page.screenshot({ path: 'test-results/bon-utilise-app.png' });
+  await feuille.getByRole('button', { name: 'Annuler' }).click();
+  await expect(feuille).toBeHidden();
+
+  await page.goto('/fr/belgique/liege/le-peristyle/?visite=confirmed&ticket=5000-5000#ticket');
+  const question = page.locator('[data-ticket] form[data-bon-used]');
+  await expect(question.getByRole('button', { name: 'Oui, je l’ai utilisé' })).toBeVisible();
+  await fits();
+  await question.scrollIntoViewIfNeeded();
+  await page.screenshot({ path: 'test-results/bon-ticket-app.png' });
+  expect(sent).toEqual([]);
+});
