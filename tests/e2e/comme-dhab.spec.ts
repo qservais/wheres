@@ -266,8 +266,8 @@ test('Repartir de zéro : plus d’habitude tant que rien de neuf, et ça s’an
   await membre(page, baseURL!);
   await page.goto(PARAMS);
   await page.getByRole('button', { name: 'Repartir de zéro' }).click();
-  await expect(page.locator('#prefs .msg.ok')).toHaveText('Tes habitudes repartent de zéro. Ton passeport n’a pas bougé.');
-  await expect(page.locator('#prefs .zero p')).toContainText('seuls tes passages après le mardi 22 décembre comptent');
+  await expect(page.locator('#dhab-zero .msg.ok')).toHaveText('Tes habitudes repartent de zéro. Ton passeport n’a pas bougé.');
+  await expect(page.locator('#dhab-zero p').last()).toContainText('Seuls tes passages après le mardi 22 décembre comptent');
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
   await page.goto(EXPLORE);
   await expect(page.locator('[data-results]')).toBeVisible();
@@ -275,7 +275,7 @@ test('Repartir de zéro : plus d’habitude tant que rien de neuf, et ça s’an
 
   await page.goto(PARAMS);
   await page.getByRole('button', { name: 'Annuler la remise à zéro' }).click();
-  await expect(page.locator('#prefs .msg.ok')).toContainText('Remise à zéro annulée');
+  await expect(page.locator('#dhab-zero .msg.ok')).toContainText('Remise à zéro annulée');
   await expect(page.getByRole('button', { name: 'Repartir de zéro' })).toBeVisible();
   await page.goto(EXPLORE);
   await expect(block(page)).toBeVisible();

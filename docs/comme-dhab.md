@@ -129,7 +129,7 @@ Tout vit dans un cookie de l'appareil, `wc_dhab_prefs` (un an, illisible par les
 | Réglage | Où | Effet |
 |---|---|---|
 | Suggestions « Comme d'hab ? » | Moi, Paramètres, Préférences | éteint : plus rien dans Explorer, dès l'enregistrement. Rallumé : elles reviennent tout de suite, sauf le jour d'un « Masquer pour aujourd'hui » |
-| Repartir de zéro | même endroit | seuls les passages des jours suivants comptent (`since`). Le passeport ne bouge pas. « Annuler la remise à zéro » rend les passages d'avant |
+| Repartir de zéro | Moi, Paramètres, carte « Comme d'hab ? » | seuls les passages des jours suivants comptent (`since`). Le passeport ne bouge pas. « Annuler la remise à zéro » rend les passages d'avant |
 | Masquer pour aujourd'hui | dans le bloc (phase 2) | inchangé |
 
 **Espacement.** Vue `IGNORED_MAX` = 3 jours sans geste, la suggestion se tait les `QUIET_DAYS` = 7 jours suivants, puis revient et le compte repart. Les trois jours n'ont pas à se suivre. Le troisième jour, elle reste à l'écran jusqu'au soir.
