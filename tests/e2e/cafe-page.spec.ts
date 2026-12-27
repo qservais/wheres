@@ -29,10 +29,14 @@ test('retour : référent externe → page ville, jamais history.back()', async 
   await expect(page).toHaveURL(/\/fr\/belgique\/liege\/$/);
 });
 
-test('ordre mobile : galerie, H1 unique, adresse, attributs, rangée d’actions, ligne d’état, infos pratiques', async ({ page }) => {
+test('ordre mobile : galerie, H1 unique, disponibilité, deux actions, adresse, attributs, horaires, infos pratiques ; état et actions sans défiler', async ({ page }) => {
   await page.goto(BALIO);
   await expect(page.locator('h1')).toHaveCount(1);
-  const ys = await Promise.all(['.gallery', 'h1', '.addr', '.tags', '.trio', '.status-line', '#infos'].map(
+  // 390 × 844 : la ligne de disponibilité et les deux actions sont à l'écran à l'arrivée, au-dessus de la barre.
+  const dock = (await page.locator('.dock .tabbar').boundingBox())!;
+  for (const s of ['[data-open-row]', '.trio .act >> nth=0', '.trio .act:visible >> nth=1']) { const b = (await page.locator(s).first().boundingBox())!; expect(b.y + b.height, s).toBeLessThanOrEqual(dock.y); }
+  expect((await page.locator('[data-open-row]').boundingBox())!.height).toBeGreaterThanOrEqual(44);
+  const ys = await Promise.all(['.gallery', 'h1', '[data-open-row]', '.trio', '.addr-row', '.tags', '.rows', '#infos'].map(
     async (s) => (await page.locator(s).first().boundingBox())!.y));
   expect([...ys].sort((a, b) => a - b)).toEqual(ys);
   // Galerie : place réservée, image principale prioritaire, aucune annotation sur le nom.
@@ -71,7 +75,7 @@ test('320 px : aucun débordement horizontal', async ({ page }) => {
 
 test('carte des prix à 320 px : aucun débordement, compteur sur une ligne, chevron entier ; interligne des titres qui laisse passer les accents', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 700 });
-  await page.goto('/fr/belgique/liege/get-your-mug-carmes/');
+  await page.goto('/fr/belgique/liege/get-your-mug-carmes/?vue=prix'); // l'onglet « Les prix » (issue 207)
   await page.evaluate(() => document.fonts.ready);
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
   const rows = await page.locator('.menu summary').evaluateAll((els) => els.map((s) => {
@@ -87,15 +91,30 @@ test('carte des prix à 320 px : aucun débordement, compteur sur une ligne, che
 });
 
 test('menu relevé sans aucun prix : « Au menu », jamais « Les prix »', async ({ page }) => {
+  // L'onglet porte le même nom que le titre de sa vue ; les prix restent dans le HTML de la fiche canonique, vue fermée.
   await page.goto('/fr/belgique/liege/grand-maison/');
+  await expect(page.locator('.seg').getByRole('link', { name: 'Au menu' })).toHaveAttribute('href', '/fr/belgique/liege/grand-maison/?vue=prix#vues');
+  await expect(page.locator('.seg').getByRole('link', { name: 'Les prix' })).toHaveCount(0);
+  await expect(page.locator('.menu')).toBeHidden();
+  await page.locator('.seg').getByRole('link', { name: 'Au menu' }).click();
+  await expect(page.locator('.menu h2')).toBeVisible();
   await expect(page.locator('.menu h2')).toHaveText('Au menu');
   await expect(page.locator('.menu .price')).toHaveCount(0);
-  await page.goto('/fr/belgique/liege/get-your-mug-carmes/');
+  await expect(page.locator('.seg a[aria-current="page"]')).toHaveText('Au menu');
+  await page.goBack();
+  await expect(page.locator('.seg a[aria-current="page"]')).toHaveText('Infos');
+  await page.goto('/fr/belgique/liege/get-your-mug-carmes/?vue=prix');
+  await expect(page.locator('.menu h2')).toBeVisible();
   await expect(page.locator('.menu h2')).toHaveText('Les prix');
+  await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', /\/get-your-mug-carmes\/$/);
+  expect(await (await page.request.get('/fr/belgique/liege/get-your-mug-carmes/')).text()).toMatch(/class="[^"]*price/);
+  // Ancienne ancre de la carte des prix : elle rouvre sa vue, sans le paramètre.
+  await page.goto('/fr/belgique/liege/get-your-mug-carmes/#carte');
+  await expect(page.locator('.menu h2')).toBeVisible();
 });
 
 test('carte des prix : les rubriques restent sous le titre de section, leurs heures passent en petit et ne se coupent pas', async ({ page }) => {
-  await page.goto('/fr/belgique/liege/the-cap-liege/');
+  await page.goto('/fr/belgique/liege/the-cap-liege/?vue=prix');
   const size = (sel: string) => page.locator(sel).first().evaluate((e) => parseFloat(getComputedStyle(e).fontSize));
   const [title, name, detail] = [await size('.menu h2'), await size('.menu .s-name'), await size('.menu .s-name small')];
   expect(title).toBeGreaterThan(name);
@@ -109,7 +128,7 @@ const DARIUS = '/fr/belgique/liege/darius-cafe/'; // ouvert sept jours sur sept,
 test('férié sans annonce : « Horaires à confirmer » avant « Y aller », rien un jour normal ni le lendemain', async ({ page }) => {
   await page.clock.setFixedTime(new Date('2026-12-25T10:00:00Z'));
   await page.goto(DARIUS);
-  const note = page.locator('[data-today]'), go = page.locator('[data-side] .go-there-btn').first();
+  const note = page.locator('[data-today]'), go = page.locator('[data-side] .trio .act').first();
   await expect(note.locator('strong')).toHaveText('Horaires à confirmer aujourd’hui');
   await expect(note.locator('[data-today-detail]')).toHaveText('vendredi 25 décembre');
   await expect(note.locator('a')).toBeHidden(); // pas d'annonce, pas de lien

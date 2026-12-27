@@ -10,7 +10,10 @@ test('galerie : chevrons et n/N, visionneuse au clic (flèches, vignettes, Écha
   const n = await g.locator('[data-open]').count();
   test.skip(n < 2, 'moins de 2 photos en local');
   await expect(g.locator('[data-count]')).toHaveText(`1/${n}`);
-  await g.getByRole('button', { name: 'Photo suivante' }).click();
+  // Au doigt on balaie (pas de chevrons) ; à la souris, le chevron fait le même déplacement.
+  const next = g.getByRole('button', { name: 'Photo suivante' });
+  if (await next.isVisible()) await next.click();
+  else await g.locator('[data-slides]').evaluate((el) => el.scrollTo({ left: (el.children[1] as HTMLElement).offsetLeft, behavior: 'instant' }));
   await expect(g.locator('[data-count]')).toHaveText(`2/${n}`);
   const opener = g.locator('[data-open="0"]');
   await opener.click();
@@ -30,8 +33,10 @@ test('galerie : chevrons et n/N, visionneuse au clic (flèches, vignettes, Écha
 test('galerie : le premier média réserve sa place, pas de scroll horizontal de page', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 700 });
   await page.goto(MANY);
-  const ratio = await page.locator('[data-photo] img').first().evaluate((i) => getComputedStyle(i).aspectRatio);
-  expect(ratio).not.toBe('auto');
+  // Hauteur fixée par la feuille de style (photo bord à bord), pas par l'image : rien ne bouge quand elle arrive.
+  await page.route(/\/media\//, (r) => r.abort());
+  await page.reload();
+  expect((await page.locator('[data-photo] img').first().boundingBox())!.height).toBeGreaterThanOrEqual(180);
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
 });
 

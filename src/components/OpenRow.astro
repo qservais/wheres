@@ -1,0 +1,51 @@
+---
+// Kit d'interface : ligne de disponibilité, entière et tactile. Point de couleur ou horloge, état en gras, suite, chevron.
+// Jamais la couleur seule : le texte dit l'état, l'horloge remplace le point quand il ferme bientôt ou qu'on ne sait pas (comme OpenLine).
+// `times` : le script refait le calcul chaque minute (même règle, lib/open-status). Sans `times` : état figé (fermé pour un temps, pour de bon).
+import Icon from './Icon.astro';
+import { statusAt, statusParts, type OpenStatus, type Times } from '../lib/open-status';
+
+interface Props { href: string; times?: Times | null; /** État figé, sans calcul. */ fixed?: { state: OpenStatus['state']; lead: string; rest?: string } }
+const { href, times = null, fixed } = Astro.props;
+const s = times ? statusAt(times, new Date()) : null;
+const [lead, rest] = s ? statusParts(s) : [fixed?.lead ?? '', fixed?.rest ?? ''];
+---
+<a class="open-row" href={href} data-open-row data-open-status={s?.state ?? fixed?.state} data-times={times ? JSON.stringify(times) : undefined}>
+  <span class="dot"></span><Icon name="clock" size={18} />
+  <span class="or-copy"><strong data-open-lead>{lead}</strong> <span data-open-rest>{rest}</span></span>
+  <Icon name="chevron-right" size={20} class="chev" />
+</a>
+
+<script>
+  import { mount } from '../scripts/screen';
+  import { statusAt, statusParts, type Times } from '../lib/open-status';
+
+  mount('[data-open-row][data-times]', (el, gone) => {
+    const times: Times = JSON.parse(el.dataset.times!);
+    const update = () => {
+      if (!el.isConnected) return;
+      const s = statusAt(times, new Date()), [lead, rest] = statusParts(s);
+      el.dataset.openStatus = s.state;
+      el.querySelector('[data-open-lead]')!.textContent = lead;
+      el.querySelector('[data-open-rest]')!.textContent = rest;
+    };
+    update();
+    const timer = window.setInterval(update, 60_000);
+    document.addEventListener('visibilitychange', update, { signal: gone });
+    document.addEventListener('astro:after-swap', update, { signal: gone }); // retour sur un écran gardé en mémoire
+    gone.addEventListener('abort', () => clearInterval(timer));
+  });
+</script>
+
+<style>
+  .open-row { display: flex; align-items: center; gap: 10px; min-height: var(--row-h); padding: 8px 0; color: var(--ink); text-decoration: none; font: 400 var(--fs-md)/1.3 var(--font-ui); }
+  .dot { flex: none; width: 10px; height: 10px; border-radius: 50%; background: var(--ink); }
+  .open-row > :global(.icon:not(.chev)) { display: none; flex: none; }
+  .open-row:is([data-open-status='soon'], [data-open-status='unsure']) { & .dot { display: none; } & > :global(.icon:not(.chev)) { display: block; } }
+  .open-row[data-open-status='closed'] .dot { background: var(--tomate); }
+  .or-copy { flex: 1; min-width: 0; }
+  strong { margin-right: var(--s-3); font-weight: 800; }
+  .open-row :global(.chev) { flex: none; }
+  .open-row:hover strong { text-decoration: underline; text-underline-offset: .2em; }
+  .open-row:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+</style>

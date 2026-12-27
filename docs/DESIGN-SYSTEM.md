@@ -32,6 +32,24 @@ Aucune couleur ni police hors de cette liste. Contraste : 4,5:1 pour le texte, 3
 - **Barre du bas** : le grain flottant et sa transformation avec la pilule sont l'identité du produit. Ne jamais les retirer ni les remplacer par une barre fixe.
 - **Mouvement** : le langage de l'intro, aplat qui monte, bord net, papier qui se pose, à l'ouverture comme à la fermeture. Jamais un simple fondu. Le mode « mouvement réduit » est respecté. Preuve dans WebKit (`AGENTS.md`).
 
+## Kit d'interface
+
+Les commandes ont un air de famille : mêmes hauteurs, mêmes rayons, mêmes filets, sur tous les écrans. Référence visuelle : `docs/design/interface-207-208/` (hybride et planche). Galerie des vrais composants et de leurs états, en dev : `/fr/dev/kit/`.
+
+| Besoin | Composant | Usage |
+|---|---|---|
+| Action | classes `.act` (contour Cobalt) et `.act act-main` (aplat Miel), dans `tokens.css` | Une seule action principale par écran. Pilule de 54 px, jamais sous 52 |
+| Icône seule sur une photo | `.act-round` | Rond de 44 px. Nom accessible obligatoire, `aria-pressed` si c'est un état |
+| Vues d'un même écran | `Seg.astro` | Des liens (`?vue=`), lisibles sans JS. Segment actif en pilule Cobalt |
+| Ligne qui mène quelque part | `ActionRow.astro` | Icône nue, libellé, description ou valeur à droite, chevron, filet |
+| Spécialité, attribut | `AttrChip.astro` | Pastille à contour fin. Lien seulement si la page existe |
+| Ouvert ou fermé | `OpenRow.astro` (ligne entière), `OpenLine.astro` (dans une carte) | Le texte dit l'état, jamais la couleur seule |
+| Passages et passeport | `PassTicket.astro` | Ticket Miel à bords nets. Jamais vide : rien avant le premier passage |
+
+- **Où modifier** : les valeurs communes sont des rôles dans `src/styles/tokens.css` (`--action-h`, `--radius-control`, `--radius-seg`, `--icon-row`, `--hairline`, `--row-h`, `--paper-lo`). Une valeur se change là, une fois. `tests/e2e/kit.spec.ts` échoue si une action ne suit plus `--action-h`.
+- **Exceptions** : seuls les commandes et les sélecteurs s'arrondissent. Photos, panneaux, feuilles et tickets gardent leurs bords nets. Le grain flottant ne fait pas partie du kit et ne change pas. Les anciens boutons rectangulaires (`.btn`) restent sur les écrans pas encore migrés (suivi : issue 208).
+- **Nouvel écran** : on prend ces composants. S'il manque un état, on l'ajoute au composant et à la galerie, pas à la page.
+
 ## Mascotte
 
 Un grain de café bleu avec bras et jambes. On utilise les 30 poses du kit telles quelles. On ne change ni ses proportions, ni son trait, ni ses couleurs, et on n'invente pas de pose : une pose manquante se demande. Décorative, elle est ignorée des lecteurs d'écran et ne s'anime « en réussite » qu'après un vrai succès.

@@ -78,6 +78,13 @@ export function todayNotice(t: Times, now: Date): TodayNotice | null {
   return say('closed', 'Fermé aujourd’hui', st.state === 'closed' ? st.text.split(' · ')[1] : '');
 }
 export const isOpen = (s: OpenStatus) => s.state === 'open' || s.state === 'soon';
+/** Ligne de disponibilité : l'état en gras, puis la suite (« Fermé » + « Rouvre demain à 8 h 30 », « Ouvert » + « jusqu’à 18 h »). Même calcul, découpé. */
+export function statusParts(s: OpenStatus): [lead: string, rest: string] {
+  if (s.state === 'soon') return ['Ouvert', s.text];
+  if (s.state === 'open') return ['Ouvert', s.text.replace(/^Ouvert\s*/, '')];
+  const [lead, ...rest] = s.text.split(' · ');
+  return [lead, rest.join(' · ')];
+}
 export const TEMP_CLOSED: OpenStatus = { state: 'closed', text: 'Temporairement fermé' };
 
 /** Plusieurs adresses sur une ligne : combien sont ouvertes, sinon la première qui rouvre. */

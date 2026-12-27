@@ -121,6 +121,16 @@
   --shadow: none;
   --rule: 1px solid var(--ink);
 
+  /* ── Kit d'interface (docs/DESIGN-SYSTEM.md, « Kit d'interface ») : un rôle, une définition. Les cadres (photos, panneaux, tickets)
+     restent à bords nets : seuls les commandes et les sélecteurs s'arrondissent. Galerie de contrôle : /fr/dev/kit/. ── */
+  --action-h: 54px;                 /* hauteur d'une action en pilule (.act) ; jamais sous 52 */
+  --radius-control: 999px;          /* commandes en pilule : actions, pastilles, boutons ronds */
+  --radius-seg: 999px;              /* sélecteurs segmentés (Seg) */
+  --icon-row: 24px;                 /* icône nue d'une ligne ou d'une action */
+  --hairline: 1px solid color-mix(in oklab, var(--ink) 23%, transparent); /* filet de séparation */
+  --row-h: 56px;                    /* hauteur d'une ligne tactile (ActionRow, disponibilité) */
+  --paper-lo: color-mix(in oklab, var(--paper) 93%, var(--espresso)); /* papier foncé : fond d'un sélecteur */
+
   --tap: 44px;
   --tabbar-h: 60px;
   --page-max: 72rem;
@@ -215,6 +225,32 @@ a[href^='mailto:'] { hyphens: manual; } /* un trait d'union ajouté dans une adr
 /* CTA secondaire : aplat Cobalt. */
 .btn-ink { background: var(--action); color: var(--paper); border-color: var(--action); }
 @media (hover: hover) and (pointer: fine) { .btn-ink:hover { background: var(--cta); color: var(--ink); border-color: var(--ink); } }
+
+/* ── Kit d'interface : actions en pilule. Principale : aplat Miel (.act-main). Secondaire : contour Cobalt sur papier clair (.act seule).
+   Ronde : icône seule sur photo (.act-round, nom accessible obligatoire). La hauteur vient de --action-h, nulle part ailleurs. ── */
+.act {
+  display: inline-flex; align-items: center; justify-content: center; gap: var(--s-2); box-sizing: border-box;
+  min-height: max(52px, var(--action-h)); margin: 0; padding: 4px var(--s-4);
+  border: 2px solid var(--ink); border-radius: var(--radius-control); background: var(--paper-hi); color: var(--ink);
+  font: 700 var(--fs-md)/1.1 var(--font-ui); text-align: center; text-decoration: none; cursor: pointer;
+  transition: background-color 140ms ease, color 140ms ease, scale 120ms ease;
+}
+.act > .icon { flex: none; }
+.act-main { border-color: var(--cta); background: var(--cta); font-weight: 800; } /* Cobalt sur Miel ≈ 4,9:1 */
+.act:active { scale: .98; }
+.act-main:active { background: color-mix(in oklab, var(--cta) 82%, var(--ink)); }
+.act:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+.act:is(:disabled, [aria-disabled='true']) { opacity: .55; cursor: not-allowed; }
+@media (hover: hover) and (pointer: fine) { .act:not(.act-main, :disabled):hover { background: var(--paper); } }
+.act-duo { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); gap: var(--s-3); align-items: stretch; } /* secondaire | principale, plus large */
+.act-duo .act { width: 100%; min-width: 0; padding-inline: var(--s-2); }
+@media (max-width: 350px) { .act-duo { gap: var(--s-2); } .act-duo .act { font-size: var(--fs-sm); } }
+.act-round {
+  display: grid; place-items: center; box-sizing: border-box; width: var(--tap); height: var(--tap); margin: 0; padding: 0;
+  border: 0; border-radius: var(--radius-control); background: var(--paper); color: var(--ink); cursor: pointer; text-decoration: none;
+}
+.act-round[aria-pressed='true'] { background: var(--ink); color: var(--paper); }
+.act-round:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
 
 /* États positifs (validé, visité, confirmé, enregistré) : aplat Miel, texte Cobalt ≈ 4,9:1. Toujours doublés d'un texte. */
 .state-ok { background: var(--miel); color: var(--ink); border-color: var(--ink); }

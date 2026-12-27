@@ -29,7 +29,7 @@ test('fiche : en-tête d’enseigne et l’autre adresse, URL propre à chaque a
   await page.goto('/fr/belgique/liege/constantin-cafe-cathedrale/');
   // L'en-tête ne répète plus la rue ni « 2 adresses » : nom, adresse complète, puis le bloc « Choisir une adresse ».
   await expect(page.locator('.head .branch, .head .group-line')).toHaveCount(0);
-  await expect(page.locator('.head .addr')).toContainText(/\d/);
+  await expect(page.locator('.addr-row')).toContainText(/\d/);
   const list = page.locator('[data-addresses]');
   await expect(list.getByRole('heading', { name: 'Choisir une adresse' })).toBeVisible();
   // Issue 198 : une antenne qui n'est que la rue ne se dit pas deux fois, l'adresse complète suffit.
