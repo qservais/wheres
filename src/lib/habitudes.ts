@@ -5,7 +5,7 @@ import { local, plus, statusAt, weekday, type Times } from './open-status';
 
 export interface Visit { cafeId: string; visitedOn: string; confirmation: 'declared' | 'confirmed'; retro: 'day' | 'month' | 'unknown' | null; drink: string | null; confirmedAt: Date | null; /** Moment de la saisie : sert seulement à se taire juste après un passage. */ createdAt?: Date | null }
 /** Dans l'ordre du guide : c'est lui qui départage une découverte. `times` null : fermé pour un temps. */
-export interface Cafe { id: string; quartier: string | null; status: string; times: Times | null }
+export interface Cafe { id: string; quartier: string | null; status: string; times: Times | null; /** Étiquettes sourcées du guide : la seule preuve qu'une boisson est à la carte. */ tags?: string[] }
 /** `off` : le membre refuse les suggestions. `since` (AAAA-MM-JJ) : remise à zéro, seules les visites d'après comptent. Le journal n'est jamais touché. */
 export interface Prefs { off?: boolean; since?: string }
 
@@ -73,17 +73,22 @@ export function commeDhab(visits: Visit[], cafes: Cafe[], now: Date, prefs: Pref
   return first && !(second && second.score > MARGIN * first.score) ? first : null;
 }
 
-/** Une adresse jamais visitée, ouverte pour sûr, dans le quartier où le membre passe le plus. Dans l'ordre du guide, jamais au plus proche.
- *  shortcut: `cafes` est la liste d'une seule ville (deux villes peuvent avoir un « Centre »), à regrouper par ville dès qu'il y en a une deuxième. */
-export function decouverte(visits: Visit[], cafes: Cafe[], now: Date, prefs: Prefs = {}) {
-  if (prefs.off) return null;
-  const { day } = local(now), byId = new Map(cafes.map((c) => [c.id, c])), seen = new Set(visits.map((v) => v.cafeId)), days = new Map<string, Set<string>>();
+/** Les quartiers où le membre passe d'habitude (3 jours distincts au moins), le plus fréquenté d'abord. */
+function quartiers(visits: Visit[], cafes: Cafe[], day: string, prefs: Prefs) {
+  const byId = new Map(cafes.map((c) => [c.id, c])), days = new Map<string, Set<string>>();
   for (const v of dated(visits, day, prefs)) {
     const q = byId.get(v.cafeId)?.quartier;
     if (q) days.set(q, (days.get(q) ?? new Set()).add(v.visitedOn));
   }
-  const ranked = [...days].filter(([, d]) => d.size >= MIN_DAYS).map(([q, d]) => [q, [...d].reduce((s, on) => s + weight(day, on), 0)] as const).sort((a, b) => b[1] - a[1]);
-  for (const [quartier] of ranked) {
+  return [...days].filter(([, d]) => d.size >= MIN_DAYS).map(([q, d]) => [q, [...d].reduce((s, on) => s + weight(day, on), 0)] as const).sort((a, b) => b[1] - a[1]).map(([q]) => q);
+}
+
+/** Une adresse jamais visitée, ouverte pour sûr, dans le quartier où le membre passe le plus. Dans l'ordre du guide, jamais au plus proche.
+ *  shortcut: `cafes` est la liste d'une seule ville (deux villes peuvent avoir un « Centre »), à regrouper par ville dès qu'il y en a une deuxième. */
+export function decouverte(visits: Visit[], cafes: Cafe[], now: Date, prefs: Prefs = {}) {
+  if (prefs.off) return null;
+  const { day } = local(now), seen = new Set(visits.map((v) => v.cafeId));
+  for (const quartier of quartiers(visits, cafes, day, prefs)) {
     const c = cafes.find((x) => x.quartier === quartier && !seen.has(x.id) && sure(x, day, now));
     if (c) return { cafeId: c.id, quartier, raison: 'Pas encore dans ton passeport, dans ton quartier habituel' };
   }
@@ -102,4 +107,41 @@ export function suggestion(visits: Visit[], cafes: Cafe[], now: Date, prefs: Pre
   // Deux autres habitudes ouvertes au coude à coude : l'historique se contredit, on ne glisse pas une découverte à leur place.
   const alt = pick ?? (all.some((h) => h.ouvert) ? null : decouverte(visits, cafes, now, prefs));
   return alt && { cafeId: alt.cafeId, raison: alt.raison, boisson: 'boisson' in alt ? alt.boisson : null, ferme: top.cafeId };
+}
+
+export interface Choix { cafeId: string; raison: string }
+export interface Intentions { dhab: Suggestion; different: Choix | null; surprise: Choix | null }
+// Boisson déclarée → étiquette du guide qui prouve qu'on la sert, et la phrase qui le dit.
+// shortcut: seules ces deux boissons ont une étiquette sourcée ; les autres viendront avec la carte relevée (cafes.menu) le jour où la liste la charge.
+const A_LA_CARTE: Record<string, [tag: string, texte: string]> = { matcha: ['matcha', 'On y sert du matcha'], filtre: ['filtre', 'On y sert du café filtre'] };
+
+/** Phase 3 (issue 191) : depuis la suggestion, trois envies, trois adresses différentes. Rien sans suggestion. Toutes ouvertes pour sûr, aucune visitée aujourd'hui.
+ *  « Un peu différent » : proche de ses goûts, une adresse inédite d'abord (sa boisson à la carte, ou son quartier), sinon une du passeport qui n'est pas une habitude.
+ *  « Surprends-moi » : hors de ses habitudes, inédite et hors de son quartier d'abord ; elle tourne avec le jour, dans l'ordre du guide, jamais au hasard ni au plus proche.
+ *  Un café où il passe déjà souvent, même un autre jour, n'est ni l'un ni l'autre.
+ *  `null` : plus rien à proposer pour cette envie. */
+export function intentions(visits: Visit[], cafes: Cafe[], now: Date, prefs: Prefs = {}): Intentions | null {
+  const dhab = suggestion(visits, cafes, now, prefs);
+  if (!dhab) return null;
+  const { day } = local(now), seen = new Set(visits.map((v) => v.cafeId)), home = quartiers(visits, cafes, day, prefs), recent = dated(visits, day, prefs);
+  // Écartés : la suggestion, tout café où il passe déjà souvent (3 jours en trois mois, quel que soit le jour ou l'heure) et ceux d'aujourd'hui.
+  const jours = new Map<string, number>();
+  for (const v of recent) jours.set(v.cafeId, (jours.get(v.cafeId) ?? 0) + 1);
+  const out = new Set([dhab.cafeId, ...[...jours].filter(([, n]) => n >= MIN_DAYS).map(([id]) => id), ...visits.filter((v) => v.visitedOn === day).map((v) => v.cafeId)]);
+  const stable = cafes.filter((c) => !out.has(c.id) && c.status === 'published'), pool = stable.filter((c) => sure(c, day, now)), fresh = pool.filter((c) => !seen.has(c.id)), chez = (c: Cafe) => !!c.quartier && home.includes(c.quartier);
+  // Sa boisson : dite au moins deux fois en trois mois, et plus que toute autre.
+  const drinks = new Map<string, number>();
+  for (const v of recent) if (v.drink && v.drink !== 'autre') drinks.set(v.drink, (drinks.get(v.drink) ?? 0) + 1);
+  const [first, second] = [...drinks].sort((a, b) => b[1] - a[1]), gout = first && first[1] >= 2 && first[1] > (second?.[1] ?? 0) ? A_LA_CARTE[first[0]] : undefined;
+  const sert = (c: Cafe) => !!gout && !!c.tags?.includes(gout[0]);
+  const choix = (c: Cafe | undefined, raison: string): Choix | null => (c ? { cafeId: c.id, raison } : null);
+  const different = choix(fresh.find((c) => sert(c) && chez(c)) ?? fresh.find(sert), `Pas encore dans ton passeport. ${gout?.[1]}, comme tu en prends souvent`)
+    ?? choix(home.flatMap((q) => fresh.find((c) => c.quartier === q) ?? [])[0], 'Pas encore dans ton passeport, dans ton quartier habituel')
+    ?? choix(pool.find((c) => seen.has(c.id) && chez(c)), 'Dans ton passeport, dans ton quartier habituel, mais pas dans tes habitudes');
+  // La surprise tourne sur la liste du guide, pas sur ce qui est ouvert à l'instant : elle ne change pas dans la journée parce qu'un autre café ouvre. Le décalage par semaine évite le même café tous les mardis.
+  const rest = stable.filter((c) => c.id !== different?.cafeId), d = Math.round(Date.parse(`${day}T12:00:00Z`) / 864e5), turn = d + Math.floor(d / 7);
+  const from = (g: Cafe[]) => g.map((_, i) => g[(turn + i) % g.length]).find((c) => sure(c, day, now));
+  const s = from(rest.filter((c) => !seen.has(c.id) && !chez(c))) ?? from(rest.filter((c) => !seen.has(c.id))) ?? from(rest);
+  const surprise = choix(s, !s || seen.has(s.id) ? 'Dans ton passeport, mais pas dans tes habitudes' : home.length && s.quartier && !chez(s) ? 'Pas encore dans ton passeport, hors de ton quartier habituel' : 'Pas encore dans ton passeport');
+  return { dhab, different, surprise };
 }

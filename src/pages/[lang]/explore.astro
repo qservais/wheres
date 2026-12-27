@@ -14,7 +14,7 @@ import { cafeTallies } from '../../domain/likes';
 import { groupByBrand, groupsOf, visitedCount } from '../../domain/cafe-groups';
 import { groupStatus, lateText, local, nextOpening, tomorrowSearch } from '../../lib/open-status';
 import { clock, DHAB_COOKIE } from '../../lib/comme-dhab';
-import { suggestion } from '../../lib/habitudes';
+import { intentions } from '../../lib/habitudes';
 import { countLabel } from '../../scripts/cafe-filter';
 import { cafeStatuses, isVisited, type CafeStatus } from '../../lib/cafe-status';
 import { envieUrl, readFilters, suggestEnvies, toggledUrl } from '../../lib/explore-filters';
@@ -94,11 +94,19 @@ const quartiers = tally(all.flatMap((c) => (c.citySlug === homeSlug && c.quartie
 const QUARTIERS_MAX = 8;
 // « Comme d’hab ? » (issue 190) : une adresse au plus, pour un membre, sur la liste sans filtre, dans sa ville. Le journal ne sort pas d'ici : ni mesure, ni journal.
 // Jamais pour un invité : sa réponse est la seule qu'un cache partagé peut garder, et elle ne lit ni compte ni cookie.
-const dhab = user && !q && !tags.length && !unvisited && Astro.cookies.get(DHAB_COOKIE)?.value !== local(now).day
-  ? suggestion(journal, all.filter((c) => c.citySlug === homeSlug).map((c) => ({ id: c.id, quartier: c.quartier, status: c.status, times: open.times(c) })), now) : null;
-const dhabCafe = dhab && all.find((c) => c.id === dhab.cafeId), dhabShut = dhab?.ferme && all.find((c) => c.id === dhab.ferme);
+const envies = user && !q && !tags.length && !unvisited && Astro.cookies.get(DHAB_COOKIE)?.value !== local(now).day
+  ? intentions(journal, all.filter((c) => c.citySlug === homeSlug).map((c) => ({ id: c.id, quartier: c.quartier, status: c.status, times: open.times(c), tags: c.tags })), now) : null;
+const dhab = envies?.dhab, dhabCafe = dhab && all.find((c) => c.id === dhab.cafeId), dhabShut = dhab?.ferme && all.find((c) => c.id === dhab.ferme);
 // L'habituel écarté peut être ouvert sans que ce soit sûr : il ferme bientôt, ou c'est un jour particulier. On ne dit pas « fermé » à sa place.
 const dhabShutOpen = dhabShut && ['open', 'soon'].includes(open.status(dhabShut).state);
+// Phase 3 (issue 191) : trois envies, une seule carte à la fois. `?dhab=` choisit celle qu'on montre sans JavaScript ; les filtres ne bougent pas.
+const DHAB_NONE = 'Rien d’autre d’ouvert pour sûr en ce moment.';
+const ENVIES = [['dhab', 'Comme d’hab'], ['different', 'Un peu différent'], ['surprise', 'Surprends-moi']] as const;
+const choisie = ENVIES.find(([id]) => id === sp.get('dhab'))?.[0] ?? 'dhab';
+const panels = envies && dhabCafe ? ENVIES.map(([id]) => {
+  const pick = envies[id], cafe = pick && all.find((c) => c.id === pick.cafeId), boisson = id === 'dhab' && envies.dhab.boisson;
+  return { id, cafe, why: pick && cafe ? `${pick.raison}.${boisson && isDrink(boisson) ? ` Tu y prends souvent : ${DRINKS[boisson].toLowerCase()}.` : ''}` : '' };
+}) : [];
 const canonical = new URL(`/${lang}/explore/`, Astro.site).href;
 const mapHref = (() => { const u = new URLSearchParams(); for (const t of tags) u.append('tag', t); if (unvisited) u.set('nonvisites', '1'); return `/${lang}/carte/${u.size ? `?${u}` : ''}`; })();
 ---
@@ -128,14 +136,28 @@ const mapHref = (() => { const u = new URLSearchParams(); for (const t of tags) 
     {/* Toujours là, vide sans suggestion : le routeur y reporte celle du moment au retour sur la liste (router.ts, sync). */}
     <div class="dhab-slot" data-dhab-slot>
       {dhab && dhabCafe && (
-        <section class="dhab" data-dhab aria-labelledby="ex-dhab" data-key={JSON.stringify([dhab.cafeId, dhab.raison, dhab.boisson, dhab.ferme, open.times(dhabCafe)])} data-hours={JSON.stringify(open.times(dhabCafe))} data-lat={dhabCafe.lat} data-lon={dhabCafe.lon}>
+        <section class="dhab" data-dhab aria-labelledby="ex-dhab" data-none={DHAB_NONE} data-key={JSON.stringify([panels.map((p) => [p.cafe?.id, p.why, p.cafe && open.times(p.cafe)]), dhab.ferme])}>
           <h2 id="ex-dhab">Comme d’hab ?</h2>
-          {dhabShut && <p class="dhab-shut">{dhabShutOpen ? `${dhabShut.name} ferme bientôt ou a des horaires particuliers aujourd’hui.` : `Pas d’ouverture confirmée chez ${dhabShut.name} en ce moment.`} À la place :</p>}
-          <div class="dhab-card"><CafeCard cafe={dhabCafe} href={`/${lang}/${dhabCafe.countrySlug}/${dhabCafe.citySlug}/${dhabCafe.slug}/`} variant="row" open={open.status(dhabCafe)} eager /></div>
-          <p class="dhab-why">{dhab.raison}.{dhab.boisson && isDrink(dhab.boisson) && ` Tu y prends souvent : ${DRINKS[dhab.boisson].toLowerCase()}.`}</p>
-          <div class="dhab-acts">
-            <GoThere lat={dhabCafe.lat} lon={dhabCafe.lon} name={dhabCafe.name} id="go-dhab" />
-            <form method="post" action="/api/comme-dhab/" data-dhab-hide><input type="hidden" name="next" value={`/${lang}/explore/`} /><button type="submit" class="dhab-hide">Masquer pour aujourd’hui</button></form>
+          <form class="dhab-picks" method="get" action={`/${lang}/explore/`} role="group" aria-label="Ton envie du moment">
+            {tri && <input type="hidden" name="tri" value={tri} />}
+            {ENVIES.map(([id, label]) => <button type="submit" name="dhab" value={id} class="dhab-pick" aria-pressed={id === choisie ? 'true' : 'false'} data-dhab-pick={id}>{label}</button>)}
+          </form>
+          <div class="dhab-panels" aria-live="polite">
+            {panels.map(({ id, cafe, why }) => (
+              <div class="dhab-panel" data-dhab-panel={id} hidden={id !== choisie} data-hours={cafe && JSON.stringify(open.times(cafe))} data-lat={cafe?.lat} data-lon={cafe?.lon}>
+                {cafe ? (
+                  <>
+                    {id === 'dhab' && dhabShut && <p class="dhab-shut">{dhabShutOpen ? `${dhabShut.name} ferme bientôt ou a des horaires particuliers aujourd’hui.` : `Pas d’ouverture confirmée chez ${dhabShut.name} en ce moment.`} À la place :</p>}
+                    <div class="dhab-card"><CafeCard cafe={cafe} href={`/${lang}/${cafe.countrySlug}/${cafe.citySlug}/${cafe.slug}/`} variant="row" open={open.status(cafe)} eager={id === choisie} /></div>
+                    <p class="dhab-why">{why}</p>
+                  </>
+                ) : <p class="dhab-none">{DHAB_NONE}</p>}
+                <div class="dhab-acts">
+                  {cafe && <GoThere lat={cafe.lat} lon={cafe.lon} name={cafe.name} id={`go-${id}`} />}
+                  <form method="post" action="/api/comme-dhab/" data-dhab-hide><input type="hidden" name="next" value={`/${lang}/explore/`} /><button type="submit" class="dhab-hide">Masquer pour aujourd’hui</button></form>
+                </div>
+              </div>
+            ))}
           </div>
         </section>
       )}
@@ -226,14 +248,25 @@ const mapHref = (() => { const u = new URLSearchParams(); for (const t of tags) 
 
   /* « Comme d’hab ? » : une seule adresse, posée au-dessus de la liste. Elle arrive et repart par un masque net, jamais en fondu. */
   .dhab-slot:not(:has(.dhab)), .dhab-slot[hidden] { display: none; }
-  .dhab { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s-2); max-width: 36rem; margin-top: var(--s-5); animation: unveil .32s var(--ease-out) both; }
+  .dhab { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s-2); max-width: 36rem; margin-top: var(--s-5); animation: dhab-in .32s var(--ease-out) backwards; }
   .dhab.leaving { animation: dhab-out .2s var(--ease-out) both; }
-  @keyframes dhab-out { to { clip-path: inset(0 0 100% 0); } }
+  /* Les deux bouts sont écrits : `clip-path: none` ne s'interpole pas avec inset(), le masque sauterait d'un coup. */
+  @keyframes dhab-in { from { clip-path: inset(0 0 100% 0); } to { clip-path: inset(0); } }
+  @keyframes dhab-out { from { clip-path: inset(0); } to { clip-path: inset(0 0 100% 0); } }
   .dhab h2 { margin: 0; font: var(--display-weight) var(--fs-md)/1 var(--font-display); text-transform: uppercase; }
   .dhab p { margin: 0; font-size: var(--fs-sm); }
   .dhab-card { display: grid; min-width: 0; border: var(--rule); background: var(--paper-hi); }
   .dhab-card :global(.like) { display: none; } /* le cœur est sur la fiche : ici, une adresse et deux gestes */
+  /* Trois pastilles sur une seule ligne, même à 320 px : le libellé passe sur deux lignes plutôt que la rangée. */
+  .dhab-picks { display: flex; gap: var(--s-2); }
+  .dhab-pick { flex: 1 1 auto; min-height: var(--tap); padding: 4px var(--s-2); border: var(--rule); border-radius: 999px; background: transparent; color: var(--ink); font: 700 var(--fs-sm)/1.1 var(--font-ui); text-align: center; text-wrap: balance; cursor: pointer; }
+  .dhab-pick[aria-pressed='true'] { background: var(--ink); color: var(--paper-hi); }
+  .dhab-pick:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+  .dhab-panel { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s-2); }
   .dhab-acts { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--s-2); }
+  .dhab-panel[hidden] { display: none; }
+  .dhab-panel.entering { animation: dhab-in .32s var(--ease-out) backwards; }
+  .dhab-panel.leaving { animation: dhab-out .2s var(--ease-out) both; }
   .dhab-hide { min-height: var(--tap); padding: 0; border: 0; background: none; color: var(--ink); font: 700 var(--fs-sm)/1.2 var(--font-ui); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
   .dhab-hide:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
 
@@ -315,6 +348,7 @@ const mapHref = (() => { const u = new URLSearchParams(); for (const t of tags) 
   /** Sortie par le masque, puis `then`. Mouvement réduit : pas d'animation, donc pas d'événement, le minuteur conclut. */
   function leave(el: HTMLElement, then: () => void) {
     if (el.classList.contains('leaving')) return;
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) return then();
     const done = () => { if (!el.classList.contains('leaving')) return; el.classList.remove('leaving'); then(); };
     el.classList.add('leaving');
     el.addEventListener('animationend', done, { once: true });
@@ -324,15 +358,42 @@ const mapHref = (() => { const u = new URLSearchParams(); for (const t of tags) 
   function dhabKeep(s = filter.state()) {
     const el = dhab();
     if (!el || !root.isConnected) return;
-    const st = statusAt(JSON.parse(el.dataset.hours!), new Date());
-    if (st.state !== 'open') return leave(el, () => slot.replaceChildren());
+    for (const panel of el.querySelectorAll<HTMLElement>('[data-dhab-panel][data-hours]')) {
+      const st = statusAt(JSON.parse(panel.dataset.hours!), new Date());
+      if (st.state !== 'open') {
+        // L'habituel n'est plus sûr : tout le bloc s'en va. Une autre envie : sa carte laisse la place à la phrase d'épuisement.
+        if (panel.dataset.dhabPanel === 'dhab') return leave(el, () => slot.replaceChildren());
+        const none = Object.assign(document.createElement('p'), { className: 'dhab-none', textContent: el.dataset.none });
+        const acts = panel.querySelector('.dhab-acts')!, swap = () => { delete panel.dataset.hours; acts.querySelector('.go-there')?.remove(); panel.replaceChildren(none, acts); };
+        if (panel.hidden) swap(); else leave(panel, () => { swap(); enter(panel); });
+        continue;
+      }
+      const line = panel.querySelector<HTMLElement>('[data-open-status]');
+      if (line) { line.dataset.openStatus = st.state; put(line.querySelector<HTMLElement>('[data-open-text]')!, st.text); }
+    }
     if (quiet(s) && !slot.hidden) leave(el, () => { slot.hidden = quiet(); }); else if (!quiet(s)) slot.hidden = false;
-    const line = el.querySelector<HTMLElement>('[data-open-status]');
-    if (line) { line.dataset.openStatus = st.state; put(line.querySelector<HTMLElement>('[data-open-text]')!, st.text); }
   }
+  const enter = (panel: HTMLElement) => { panel.classList.add('entering'); setTimeout(() => panel.classList.remove('entering'), 400); };
+  // Les trois envies : une seule carte à la fois, l'ancienne sort par son masque, la nouvelle se pose. Sans JS, le bouton recharge la liste avec `?dhab=`.
+  let envie = '';
+  function pick(id: string, animated: boolean) {
+    const el = dhab(), to = el?.querySelector<HTMLElement>(`[data-dhab-panel="${id}"]`), from = el?.querySelector<HTMLElement>('[data-dhab-panel]:not([hidden])');
+    if (!el || !to || from === to || from?.classList.contains('leaving')) return;
+    envie = id;
+    for (const b of el.querySelectorAll<HTMLElement>('[data-dhab-pick]')) b.setAttribute('aria-pressed', String(b.dataset.dhabPick === id));
+    const show = () => { if (from) from.hidden = true; to.hidden = false; if (animated) enter(to); };
+    if (from && animated) leave(from, show); else show();
+  }
+  root.addEventListener('click', (e) => {
+    const btn = (e.target as Element).closest<HTMLButtonElement>('[data-dhab-pick]');
+    if (!btn || !dhab()) return;
+    e.preventDefault();
+    pick(btn.dataset.dhabPick!, true);
+  }, true);
   const filter = initCafeFilter(root, items, (s) => { late(); dhabKeep(s); });
   root.addEventListener('wc:tick', () => { late(); dhabKeep(); });
-  root.addEventListener('wc:sync', () => dhabKeep());
+  // Le routeur a pu reposer le bloc rendu par le serveur : l'envie choisie reste la sienne.
+  root.addEventListener('wc:sync', () => { if (envie) pick(envie, false); dhabKeep(); });
   // « Masquer pour aujourd'hui » : la route pose le cookie, la suggestion repart par son masque. Sans JS, le formulaire recharge la liste.
   root.addEventListener('submit', async (e) => {
     const form = (e.target as Element).closest<HTMLFormElement>('[data-dhab-hide]'), el = dhab();
@@ -370,8 +431,10 @@ const mapHref = (() => { const u = new URLSearchParams(); for (const t of tags) 
       list.appendChild(li);
     });
     // La suggestion dit sa distance avec la même position, lue au clic et jamais envoyée.
-    const d = dhab(), far = d?.querySelector<HTMLElement>('[data-distance]');
-    if (d && far) { const m = haversine(pos, { lat: Number(d.dataset.lat), lon: Number(d.dataset.lon) }); far.hidden = false; far.textContent = m < 1000 ? `${Math.round(m / 10) * 10} m` : `${(m / 1000).toFixed(1).replace('.', ',')} km`; }
+    for (const d of dhab()?.querySelectorAll<HTMLElement>('[data-dhab-panel][data-lat]') ?? []) {
+      const far = d.querySelector<HTMLElement>('[data-distance]'), m = haversine(pos, { lat: Number(d.dataset.lat), lon: Number(d.dataset.lon) });
+      if (far) { far.hidden = false; far.textContent = m < 1000 ? `${Math.round(m / 10) * 10} m` : `${(m / 1000).toFixed(1).replace('.', ',')} km`; }
+    }
     nearLabel.textContent = 'Trié par distance';
     sort.value = sorted = 'near';
     keepSort('');

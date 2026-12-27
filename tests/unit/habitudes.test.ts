@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { commeDhab, decouverte, habitudes, suggestion, type Cafe, type Visit } from '../../src/lib/habitudes';
+import { commeDhab, decouverte, habitudes, intentions, suggestion, type Cafe, type Visit } from '../../src/lib/habitudes';
 import type { Times } from '../../src/lib/open-status';
 
 // Issue 189. Données fictives. Mardi 15/12/2026, 9 h à Bruxelles (8 h UTC, heure d'hiver). Vendredi 25/12/2026 est férié.
@@ -170,5 +170,69 @@ describe('suggestion d’Explorer', () => {
   });
   it('refus des suggestions : rien', () => {
     expect(suggestion(trois('a'), CAFES, NOW, { off: true })).toBeNull();
+  });
+});
+
+// Issue 191 : trois envies depuis la suggestion, sur les mêmes données.
+describe('trois envies : comme d’hab, un peu différent, surprends-moi', () => {
+  const VILLE = [cafe('a'), cafe('b'), cafe('c', 'Outremeuse', { tags: ['matcha'] }), cafe('d', 'Le Carré'), cafe('e', 'Le Carré'), cafe('f', 'Le Carré', { tags: ['matcha'] })];
+  const matcha = [tampon('a', MARDIS[0], '08:00', 'matcha'), tampon('a', MARDIS[1], '08:00', 'matcha'), tampon('a', MARDIS[2])];
+  it('rien sans suggestion', () => {
+    expect(intentions([], VILLE, NOW)).toBeNull();
+    expect(intentions(matcha, VILLE, NOW, { off: true })).toBeNull();
+  });
+  it('trois adresses différentes, chacune avec un fait vérifiable', () => {
+    const r = intentions(matcha, VILLE, NOW)!;
+    expect(r.dhab.cafeId).toBe('a');
+    // Sa boisson est à la carte de « c » et de « f » : l'inédite de son quartier d'abord.
+    expect(r.different).toEqual({ cafeId: 'c', raison: 'Pas encore dans ton passeport. On y sert du matcha, comme tu en prends souvent' });
+    expect(r.surprise?.raison).toBe('Pas encore dans ton passeport, hors de ton quartier habituel');
+    expect(['d', 'e', 'f']).toContain(r.surprise!.cafeId);
+    expect(new Set([r.dhab.cafeId, r.different!.cafeId, r.surprise!.cafeId]).size).toBe(3);
+  });
+  it('aucune boisson inventée : sans boisson dite deux fois, ou sans étiquette au guide, le quartier explique', () => {
+    expect(intentions(trois('a'), VILLE, NOW)!.different).toEqual({ cafeId: 'b', raison: 'Pas encore dans ton passeport, dans ton quartier habituel' });
+    const latte = matcha.map((v) => ({ ...v, drink: v.drink && 'latte' }));
+    expect(intentions(latte, VILLE, NOW)!.different?.cafeId).toBe('b');
+  });
+  it('plus d’inédit dans son quartier : « un peu différent » reste chez lui, la surprise garde l’inédit', () => {
+    // « b » et « c » déjà visités (souvenirs sans date) : les inédits sont au Carré, loin de ses goûts connus.
+    const vu = (id: string): Visit => ({ cafeId: id, visitedOn: '2026-01-01', confirmation: 'declared', retro: 'unknown', drink: null, confirmedAt: null });
+    const r = intentions([...trois('a'), vu('b'), vu('c')], VILLE, NOW)!;
+    expect(r.different).toEqual({ cafeId: 'b', raison: 'Dans ton passeport, dans ton quartier habituel, mais pas dans tes habitudes' });
+    expect(['d', 'e', 'f']).toContain(r.surprise!.cafeId);
+  });
+  it('la surprise ne se répète pas d’un mardi au suivant, et ne change pas parce qu’un autre café ouvre', () => {
+    const mardis = [0, 1, 2].map((i) => intentions(matcha, VILLE, new Date(+NOW + i * 7 * 864e5))!.surprise!.cafeId);
+    expect(new Set(mardis).size).toBe(3);
+    // « g » ouvre à 9 h 30 : à 9 h 00 comme à 9 h 40, la surprise est la même tant que la sienne est ouverte.
+    const ville = [...VILLE, cafe('g', 'Le Carré', { times: every('09:30', '18:00') })], at = (min: number) => intentions(matcha, ville, new Date(+NOW + min * 60_000))!.surprise!.cafeId;
+    expect(at(40)).toBe(at(0));
+  });
+  it('un café où il passe souvent un autre jour n’est ni « différent » ni une surprise', () => {
+    const samedis = ['2026-12-12', '2026-12-05', '2026-11-28'].map((on) => tampon('b', on, '14:00'));
+    const r = intentions([...trois('a'), ...samedis], [cafe('a'), cafe('b')], NOW)!;
+    expect(r).toMatchObject({ different: null, surprise: null });
+  });
+  it('habituel fermé : la suggestion est une découverte, les deux autres envies en donnent d’autres', () => {
+    const ville = VILLE.map((c) => (c.id === 'a' ? { ...c, times: every('12:00', '18:00') } : c)), r = intentions(trois('a'), ville, NOW)!;
+    expect(r.dhab).toMatchObject({ cafeId: 'b', ferme: 'a' });
+    expect(r.different?.cafeId).toBe('c');
+    expect(new Set([r.dhab.cafeId, r.different!.cafeId, r.surprise!.cafeId]).size).toBe(3);
+  });
+  it('café sans quartier : on ne dit pas « hors de ton quartier »', () => {
+    expect(intentions(trois('a'), [cafe('a'), { ...cafe('z'), quartier: null }], NOW)!.surprise).toEqual({ cafeId: 'z', raison: 'Pas encore dans ton passeport' });
+  });
+  it('remise à zéro : rien avant de nouvelles habitudes', () => {
+    expect(intentions(matcha, VILLE, NOW, { since: MARDIS[0] })).toBeNull();
+  });
+  it('aucune adresse fermée, retirée ou visitée aujourd’hui', () => {
+    const ville = VILLE.map((c) => (c.id === 'c' ? { ...c, status: 'closed' } : c.id === 'd' ? { ...c, times: null } : c.id === 'e' ? { ...c, times: every('12:00', '18:00') } : c));
+    const r = intentions([...matcha, { ...tampon('f', '2026-12-15', '06:00'), confirmedAt: null, confirmation: 'declared', createdAt: new Date('2026-12-15T05:00:00Z') }], ville, NOW)!;
+    expect(r.different).toEqual({ cafeId: 'b', raison: 'Pas encore dans ton passeport, dans ton quartier habituel' });
+    expect(r.surprise).toBeNull(); // épuisé : plus rien d'ouvert pour sûr
+  });
+  it('épuisement : une seule adresse ouverte, les deux autres envies sont vides', () => {
+    expect(intentions(trois('a'), [cafe('a')], NOW)).toEqual({ dhab: expect.objectContaining({ cafeId: 'a' }), different: null, surprise: null });
   });
 });
