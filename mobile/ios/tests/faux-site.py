@@ -387,7 +387,7 @@ class Site(BaseHTTPRequestHandler):
             "back": back, "newBadges": badges, **({} if s == "ancien" else {"stickers": gains(badges)}), "woffees": total, "confirmed": confirmed, "secrets": 0,
             "ticket": {"status": status, "from": now - 400, "to": now, "lines": lines, "total": total, "back": sticker,
                        "context": context, "week": [], "quest": None, "next": None, "review": 20,
-                       "visitsHere": sum(1 for c, _ in seen if c == cafe), "visit": {"id": "01DEMOVISITE", "drink": None}},
+                       "visitsHere": sum(x["cafe"]["id"] == cafe for x in faux_passeport.visits()) if reel else sum(1 for c, _ in seen if c == cafe), "visit": {"id": "01DEMOVISITE", "drink": None}},
         })
 
     def log_message(self, *a):

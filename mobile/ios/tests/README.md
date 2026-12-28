@@ -231,7 +231,7 @@ Pages HTML du site bloquées : `WC_APP_URL=https://pages-bloquees.invalid/fr/ np
 
 ### Avec les vrais cafés : captures de recette
 
-`faux-site.py <port> <variante> --vraies-photos` garde les membres fictifs et les met dans les vrais cafés du guide : liste, fiches, photos et stickers publics de wheres.coffee, lus au lancement (`faux_reel.py`), gardés six heures dans `~/.cache/wheres-recette`, jamais dans le dépôt. Les vrais avis et habitués sont retirés avant d'écrire. Sans l'option, rien ne change.
+`faux-site.py <port> <variante> --vraies-photos` garde les membres fictifs et les met dans les vrais cafés du guide : liste, fiches, photos et stickers publics de wheres.coffee, lus au lancement (`faux_reel.py`), gardés six heures dans `~/.cache/wheres-recette`, jamais dans le dépôt. Les vrais avis et habitués sont retirés avant d’écrire. Les photos passent par le faux site ; les dessins gardent leur chemin public, que l’app reconnaît, et viennent du site. Sans l’option, rien ne change.
 
 | Variante | Le membre |
 |---|---|

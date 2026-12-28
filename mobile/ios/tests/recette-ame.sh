@@ -1,6 +1,6 @@
 #!/bin/bash
 # Recette visuelle sur un simulateur, à lancer sur le Mac : compile, installe, puis photographie chaque écran de la liste, dans de vrais cafés et
-# avec un membre inventé (faux-site.py --vraies-photos). Rien ne part vers le site.
+# avec un membre inventé (faux-site.py --vraies-photos). Rien ne s'écrit sur le site ; on y lit le guide, les photos, les dessins et le fond de carte.
 #
 #   mobile/ios/tests/recette-ame.sh "iPhone 17 Pro"                      # nom ou identifiant ; tous les écrans
 #   mobile/ios/tests/recette-ame.sh <udid> passeport planche tampon      # seulement ceux dont le nom commence ainsi
@@ -20,7 +20,7 @@
 # un café déjà visité, un café dont le tampon fait gagner un sticker.
 # Bash 3.2 (celui de macOS) : ni tableau associatif, ni mapfile.
 set -u
-ICI=$(cd "$(dirname "$0")" && pwd); IOS=$(dirname "$ICI"); DEPOT=$(cd "$IOS/../.." && pwd)
+ICI=$(cd "$(dirname "$0")" && pwd -P); IOS=$(dirname "$ICI"); DEPOT=$(cd "$IOS/../.." && pwd -P)
 APP=coffee.wheres.app
 S=https://wheres.coffee/fr
 SORTIE=; COMPILER=1; DD="${TMPDIR:-/tmp}/wheres-recette-dd"; LISTE=; PORT=8765; MONTRER=
@@ -48,7 +48,7 @@ fiche-invite|invite|wait:3000;pushcafe:{fiche};wait:4000
 carte|actif|wait:3000;tab:Carte;wait:7000
 carte-cafe|actif|wait:3000;montrer:{fiche};wait:7000
 passeport|actif|wait:3000;tab:Passeport;wait:4500
-passeport-page|actif|wait:3000;tab:Passeport;wait:4500;scroll:page:apres;wait:2000
+passeport-page|actif|wait:3000;tab:Passeport;wait:4500;scroll:page:avant;wait:2000
 passeport-bas|actif|wait:3000;tab:Passeport;wait:4500;bas;wait:2000
 passeport-invite|invite|wait:3000;tab:Passeport;wait:4500
 passeport-neuf|neuf|wait:3000;tab:Passeport;wait:4500
@@ -150,7 +150,7 @@ fi
 [ -d "$BATI" ] || mourir "pas d'app compilée dans $DD (relancer sans -n)"
 
 [ -n "$SORTIE" ] || SORTIE="${TMPDIR:-/tmp}/wheres-recette-$(date +%Y%m%d-%H%M%S)"
-mkdir -p "$SORTIE" && SORTIE=$(cd "$SORTIE" && pwd) || exit 1
+mkdir -p "$SORTIE" && SORTIE=$(cd "$SORTIE" && pwd -P) || exit 1
 case "$SORTIE/" in "$DEPOT"/*) mourir "les captures montrent des offres et des avis inventés sur de vrais cafés : pas dans le dépôt" ;; esac
 
 BASE=http://127.0.0.1:$PORT; SITE=; FLUX=; ALLUME=

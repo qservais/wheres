@@ -10,7 +10,8 @@ lui, est vrai. Les vrais avis et habitués sont retirés avant d'écrire sur le 
 Variantes : invite, neuf (rien), actif (défaut, 12 cafés), unseul (un sticker, aucun passage), villefinie (toute la sélection), pleine (tout ce qui se gagne et se
 vend), horsligne (aucune réponse). Les autres scénarios (panne, muet, attente…) jouent sur le membre actif.
 Options : `--cache <dossier>` (défaut ~/.cache/wheres-recette, jamais dans le dépôt), `--rafraichir` (relire maintenant, sinon toutes les 6 h),
-`--chemins-du-site` (images relatives, comme le contrat ; sinon elles passent par ce serveur et son cache), `--focaux` (ajoute `focal` aux photos : l'API ne le
+`--chemins-du-site` (photos relatives, comme le contrat ; sinon elles passent par ce serveur et son cache. Les dessins de /brand/ restent toujours relatifs :
+l'app reconnaît un sticker à son chemin, pour sa taille et sa découpe, et le lit donc sur le site, sans session), `--focaux` (ajoute `focal` aux photos : l'API ne le
 donne PAS, à ne pas supposer dans l'app ; toujours lisible à /recette/reperes.json, avec les cafés utiles à un script), `--sans-fichier` (ignore le fichier `scenario`).
 """
 import concurrent.futures, hashlib, json, os, pathlib, re, subprocess, sys, time, unicodedata
@@ -51,7 +52,7 @@ def quartier_slug(name):
 
 def fetch(path):
     """Une lecture publique, sans cookie. curl plutôt qu'urllib : il connaît les certificats du Mac et le proxy du conteneur. None : pas de réponse."""
-    got = subprocess.run(["curl", "-fsS", "-m", "30", "--proto", "=https", "-A", "recette-locale", SITE + path], capture_output=True)
+    got = subprocess.run(["curl", "-fsS", "-m", "30", "--retry", "2", "--proto", "=https", "-A", "recette-locale", SITE + path], capture_output=True)
     return got.stdout if got.returncode == 0 else None
 
 
@@ -109,6 +110,12 @@ class Reel:
         if not kept or asked.get("rafraichir") or time.time() - kept["at"] > 6 * 3600:
             fresh = read_site()
             if fresh:
+                lost = [c["slug"] for c in fresh["cafes"] if c["slug"] not in fresh["details"]]
+                if lost or not fresh["city"]:  # une lecture a manqué : ce qu'on avait la remplace, et on relit dans la demi-heure plutôt que dans six heures
+                    fresh["details"].update({s: d for s, d in (kept or {"details": {}})["details"].items() if s in lost})
+                    fresh["city"] = fresh["city"] or (kept or {}).get("city")
+                    fresh["at"] -= 5.5 * 3600
+                    print("guide incomplet :", ", ".join(s for s in lost if s not in fresh["details"]) or "complété par la lecture d'avant", file=sys.stderr, flush=True)
                 write(file, json.dumps(fresh, ensure_ascii=False).encode())
             elif not kept:
                 sys.exit("wheres.coffee ne répond pas, et aucun guide n'est gardé : rien à montrer.")
@@ -154,14 +161,14 @@ class Reel:
         return text.replace("cafe=" + self.by["01ESSAI00"]["slug"], "cafe=cafe-exemple") if text.startswith("/api/gestion/") else text
 
     def leave(self, value):
-        """Une réponse qui part : l'inverse, et les images par ce serveur."""
+        """Une réponse qui part : l'inverse, et les photos par ce serveur. Pas les dessins : l'app cherche « /brand/stickers/… » (StickerFit, StickerBook)."""
         if isinstance(value, dict):
             return {self.leave(k): self.leave(v) for k, v in value.items() if k != "key"}
         if isinstance(value, list):
             return [self.leave(v) for v in value]
         if not isinstance(value, str):
             return value
-        if self.images and value.startswith(("/media/", "/brand/")):
+        if self.images and value.startswith("/media/"):
             return self.images + value
         return self.out_re.sub(lambda m: self.words[m[0]], value)
 
@@ -351,6 +358,8 @@ class Reel:
             body["counts"].update(passages=len(visits), cafes=len({v["cafe"]["id"] for v in visits}), stickers=len(self.held()))
         elif part == "favorites":
             body["toVisit"] = [f | {"address": self.by[f["id"]]["address"]} for f in body["toVisit"] if f["id"] in self.by]
+        elif part == "woffees" and self.kind == "unseul":  # rien gagné, rien dépensé : un relevé de soixante lignes finirait sous zéro
+            body["entries"] = []
         elif part == "document":
             body["stickers"] = len(self.held())
         return body
@@ -457,6 +466,7 @@ if __name__ == "__main__":
         assert b["cities"][0]["complete"] == (scene in ("villefinie", "pleine")) and (b["goals"] == []) == (scene == "pleine") and b["pending"] == (scene == "attente")
         print(f"{scene:11}{b['counts']} à gagner {len(b['goals'])} ; {b['next'] and b['next']['text']}")
     out = json.dumps(r.leave([r.passport(), r.get("/api/cafes.json", "", "actif")[1]]), ensure_ascii=False)
+    assert '"/brand/stickers/png/' in out and "/brand/stickers" not in out.replace('"/brand/stickers', ""), "un dessin garde son chemin public"
     assert "ESSAI" not in out and '"key"' not in out, "aucun café inventé ne sort"
     lost = [p["thumb"] for d in r.data["details"].values() for p in d["cafe"]["photos"] if not IMAGE.fullmatch(p["thumb"].split("?")[0])]
     assert not lost, lost[:3]
