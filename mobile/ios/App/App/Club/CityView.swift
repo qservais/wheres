@@ -4,7 +4,6 @@ import SwiftUI
 struct CityView: View {
     let city: String
     let active: Bool
-    @ObservedObject var store: ExploreStore
     @StateObject private var shelf = Shelf<CityGuide>()
     @EnvironmentObject private var router: AppRouter
     @State private var seen: Set<String>?
@@ -12,7 +11,7 @@ struct CityView: View {
     var body: some View {
         PageFrame(title: shelf.value?.name ?? "Guide", active: active, read: { await shelf.load("api/cities/\(city).json") }, titled: false) {
             ShelfGate(shelf: shelf) { guide in
-                CityHead(guide: guide, done: seen.map { guide.visited($0, listed: store.cafes.filter { $0.citySlug == city }.map(\.id)) })
+                CityHead(guide: guide, done: seen.map(guide.visited))
                 if !guide.pages(.quartier).isEmpty { CityQuartiers(pages: guide.pages(.quartier), seen: seen, won: { router.won($0, in: city) }) }
                 MeGroup {
                     SiteRow(title: "Tous les cafés", icon: "list.bullet", path: "/fr/explore/")

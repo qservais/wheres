@@ -137,8 +137,8 @@ import Foundation
         func page(_ kind: String, _ slug: String, _ ids: [String]) -> String { #"{"kind":"\#(kind)","slug":"\#(slug)","url":"/","label":"","title":"","intro":"","tourMeters":null,"sticker":null,"faq":[],"cafes":[\#(ids.map { #"{"id":"\#($0)","name":"","fact":"","note":null,"hours":null}"# }.joined(separator: ","))]}"# }
         let g = try! JSONDecoder().decode(CityGuide.self, from: Data(#"{"slug":"liege","name":"Liège","countryName":"","url":"/","cafeCount":4,"intro":[],"method":[],"faq":[],"pages":[\#(page("quartier", "a", ["1", "2"])),\#(page("cafes", "brunch", ["2", "3"]))]}"#.utf8))
         let seen: Set<String> = ["1", "2", "ailleurs"], quartier = g.pages(.quartier)[0].cafes.filter { seen.contains($0.id) }.count
-        precondition(g.visited(seen, listed: []) == 2 && quartier == 2, "liste de l'Accueil vide : la tête et les quartiers s'accordent")
-        precondition(g.visited(["1", "4"], listed: ["1", "4"]) == 2 && g.visited([], listed: ["1"]) == 0)
+        precondition(g.visited(seen) == 2 && quartier == 2, "la tête et les quartiers comptent dans le même guide, sans la liste de l'Accueil")
+        precondition(g.visited([]) == 0 && g.visited(["1", "2", "3"]) == 3)
     }
     static func latest() {
         func sticker(_ id: String, _ day: String, seen: Bool = true, art: String = "/x.png") -> [String: Any] { ["id": id, "name": id, "seen": seen, "awardedOn": day, "art": art] }
