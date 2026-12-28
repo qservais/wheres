@@ -5,7 +5,7 @@ import Foundation
 
 @main struct ClubTest {
     static func main() {
-        adresses(); reponses(); membre(); classement(); textes(); ouverts(); semaine(); gerant(); gestion(); essais(); latest(); faitDeVille()
+        adresses(); reponses(); membre(); classement(); textes(); ouverts(); semaine(); gerant(); gestion(); essais(); latest(); faitDeVille(); avisRepondu()
         print("club, textes, gérant et Gestion : ok")
     }
 
@@ -132,6 +132,11 @@ import Foundation
         new.day = "2027-01-01"; precondition(new != old, "la date choisie seule est une modification")
         new.closed = true; precondition(new.problem == nil && new.fields.map(\.0) == ["section", "date", "closed"])
         new.closed = false; new.note = "Nouvel an"; precondition(new.fields.map { "\($0.0)=\($0.1)" } == ["section=exception", "date=2027-01-01", "opens=08:00", "closes=18:00", "note=Nouvel an"], "\(new.fields)")
+    }
+    static func avisRepondu() {
+        var o = try! JSONDecoder().decode(OwnerCafe.self, from: Data(#"{"cafe":{"id":"1","name":"","address":"","url":"/"},"pending":{"photos":0},"hours":[],"exceptions":[],"reviews":[{"id":"a","author":"","body":""},{"id":"b","author":"","body":""}]}"#.utf8))
+        o.answered("a", "Merci"); o.answered("inconnu", "x")
+        precondition(o.reviews.map(\.reply) == ["Merci", nil], "l'avis répondu quitte la liste sans attendre une relecture")
     }
     static func faitDeVille() {
         func page(_ kind: String, _ slug: String, _ ids: [String]) -> String { #"{"kind":"\#(kind)","slug":"\#(slug)","url":"/","label":"","title":"","intro":"","tourMeters":null,"sticker":null,"faq":[],"cafes":[\#(ids.map { #"{"id":"\#($0)","name":"","fact":"","note":null,"hours":null}"# }.joined(separator: ","))]}"# }

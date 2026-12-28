@@ -97,6 +97,7 @@ private struct IdentityForm: View {
 
     var body: some View {
         MePage(screen: .identity, title: Self.title, parts: [.settings]) { MeData(part: .settings, value: settings, guest: "", model: model) { _ in lines } }
+            .onChange(of: [handle, name]) { _ in model.rewrote(Self.key) }
             .actionFooter {
                 Button(action: save) { HStack(spacing: T.s2) { if model.busy.contains(Self.key) { ProgressView().tint(T.cobalt).accessibilityLabel("Un instant") }; Text("Enregistrer") } }
                     .buttonStyle(ActStyle(main: true)).disabled(fields.isEmpty || model.busy.contains(Self.key))

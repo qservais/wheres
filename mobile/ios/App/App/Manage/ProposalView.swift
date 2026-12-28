@@ -208,7 +208,7 @@ private struct VerdictForm: View {
     init(desk: Desk<GestionCase>, verdict: GestionVerdict, confirm: @escaping (GestionVerdict) -> Void) { self.desk = desk; self.confirm = confirm; _verdict = State(initialValue: verdict) }
 
     var body: some View {
-        FormSheet(title: verdict.act.title, button: verdict.act.title, danger: verdict.act == .refuse || verdict.act == .undo, busy: desk.sending, dirty: verdict.touched, fault: fault, send: send) {
+        FormSheet(title: verdict.act.title, button: verdict.act.title, danger: verdict.act == .refuse || verdict.act == .undo, busy: desk.sending, dirty: verdict.touched, fault: $fault, filled: verdict, send: send) {
             VStack(alignment: .leading, spacing: 2) { Text(verdict.about.name).font(.body.bold()); if let says = verdict.about.says { Text(says).font(.body) } }.foregroundStyle(T.cobalt).fixedSize(horizontal: false, vertical: true)
             if verdict.act == .correct { CorrectionFields(fix: $verdict.fix) }
             if verdict.needsSource { TextArea(label: "Comment as-tu vérifié\u{00A0}?", hint: "Adresse web, ou « appelé ce matin »", text: $verdict.source, limit: 500) }
@@ -226,7 +226,6 @@ private struct VerdictForm: View {
             }
             if verdict.needsManager { Pledge(text: "Le gérant de cette fiche est prévenu.", on: $verdict.managerKnows) }
         }
-        .onChange(of: verdict) { _ in fault = nil }
     }
     private func title(_ text: String) -> some View { Text(text).font(.body.bold()).foregroundStyle(T.cobalt).accessibilityAddTraits(.isHeader) }
     private func line(_ t: GestionCase.Twin) -> String { "\(t.same ? "Dit la même chose" : t.says), \(Moment.said(t.at, now: Date()))" }

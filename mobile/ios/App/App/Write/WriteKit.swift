@@ -25,7 +25,7 @@ struct WriteFrame<Content: View, Foot: View>: View {
                 }
                 .padding(.horizontal, T.s4).padding(.top, T.s2).padding(.bottom, T.s5).frame(maxWidth: .infinity, alignment: .leading)
             }
-            .scrollDismissesKeyboard(.interactively).modifier(FaultScroll(fault: fault))
+            .scrollDismissesKeyboard(.interactively).modifier(FaultScroll(fault: .constant(fault), filled: 0)) // la feuille l'efface : elle seule sait ce qu'un brouillon a d'écrit
             .safeAreaInset(edge: .bottom, spacing: 0) { WriteFoot(model: router.write) { foot } }
             .background(T.crema.ignoresSafeArea())
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Fermer") { dismiss() }.font(.body.bold()) } }
@@ -51,6 +51,7 @@ struct WriteFoot<Actions: View>: View {
             }
             actions.disabled(model.busy)
         }
+        .onReceive(model.$drafts.dropFirst()) { _ in if !model.busy, model.problem != nil { model.warn(nil) } } // on corrige : l'erreur s'efface
         .padding(.horizontal, T.s4).padding(.vertical, T.s3).frame(maxWidth: .infinity, alignment: .leading)
         .background(T.crema).overlay(alignment: .top) { GeometryReader { g in if g.size.height > T.s3 * 2 { PaperEdge() } } } // sans action, pas de coupe
     }

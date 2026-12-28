@@ -36,7 +36,7 @@ struct ClaimView: View {
                 }
             }
         }
-        .modifier(FaultScroll(fault: fault))
+        .modifier(FaultScroll(fault: $fault, filled: draft))
         .actionFooter {
             if let open {
                 Button { send(open) } label: { if desk.sending { ProgressView().tint(T.cobalt).accessibilityLabel("Envoi") } else { Text("Envoyer la demande") } }
@@ -61,7 +61,7 @@ struct ClaimView: View {
     private var draft: ClaimDraft { id.flatMap { model.drafts.claims[$0] } ?? ClaimDraft() }
     private var way: ClaimProof? { draft.proof.flatMap(ClaimProof.init) }
     private func field<V>(_ path: WritableKeyPath<ClaimDraft, V>) -> Binding<V> {
-        Binding { draft[keyPath: path] } set: { v in if let id { var d = draft; d[keyPath: path] = v; model.drafts.claims[id] = d; fault = nil } }
+        Binding { draft[keyPath: path] } set: { v in if let id { var d = draft; d[keyPath: path] = v; model.drafts.claims[id] = d } }
     }
 
     @ViewBuilder private func form(_ state: ClaimState) -> some View {

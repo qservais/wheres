@@ -127,7 +127,7 @@ struct DeskGate<Value: Decodable & Equatable, Content: View>: View {
                 Unavailable(kept: "Rien n’est perdu.") { desk.retry() }.padding(.vertical, T.s4)
             case .ready(let value):
                 VStack(alignment: .leading, spacing: T.s5) { // pas la pile paresseuse de PageFrame : une feuille ou une saisie posée plus bas doit exister dès l'ouverture
-                    if desk.heard.late { OfflineBanner(text: "Le service ne répond pas. Ce que tu vois peut dater. Tire vers le bas pour réessayer.") }
+                    if desk.heard.late { OfflineBanner(text: "\(Trouble.now.title). Ce que tu vois peut dater. Tire vers le bas pour réessayer.") }
                     content(value)
                 }
             }

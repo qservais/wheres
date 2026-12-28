@@ -17,9 +17,10 @@ struct FriendsView: View {
             MeData(part: .friends, value: model.friends, guest: "Connecte-toi pour retrouver tes amis et leurs derniers cafés.", model: model) { all in
                 if !all.incoming.isEmpty { incoming(all.incoming, sees: all.sees) }
                 if !all.friends.isEmpty { friends(all) }
+                if all.friends.isEmpty, all.incoming.isEmpty { pair }
                 add(all)
                 if !all.outgoing.isEmpty { outgoing(all.outgoing) }
-                if all.incoming.isEmpty { Text(all.sees).font(.footnote).foregroundStyle(T.muted).fixedSize(horizontal: false, vertical: true) }
+                if all.incoming.isEmpty { VStack(alignment: .leading, spacing: T.s2) { promise; detail(all.sees) }.foregroundStyle(T.cobalt) }
             }
         }
         .alert(asking.map { $0.act == .block ? "Bloquer \($0.name) ?" : "Retirer \($0.name) de tes amis ?" } ?? "", isPresented: Binding(get: { asking != nil }, set: { if !$0 { asking = nil } }), presenting: asking) { a in
@@ -38,32 +39,41 @@ struct FriendsView: View {
                 let first = r.id == list.first?.id
                 VStack(alignment: .leading, spacing: T.s2) {
                     if let url = r.url { name(r.name, url) } else { Text(r.name).font(.title3.bold()).fixedSize(horizontal: false, vertical: true) }
-                    if first { Text("Une fois amis, chacun voit les cafés tamponnés par l’autre, la semaine de ses derniers tampons et sa place au classement du mois entre amis.").font(.subheadline).fixedSize(horizontal: false, vertical: true) } // lu avant d'accepter ; tout le détail est juste dessous
+                    if first { promise } // lu avant d'accepter ; tout le détail est juste dessous
                     SideBySide(alignment: .center, gap: T.s2) {
                         Button("Accepter") { send(.accept, r.id, r.name) }.buttonStyle(SmallAct(main: true)).accessibilityLabel("Accepter \(r.name)")
                         Button("Refuser") { send(.drop, r.id, r.name) }.buttonStyle(SmallAct()).accessibilityLabel("Refuser \(r.name)")
                         more(r.name) { Button(role: .destructive) { asking = Asked(act: .block, id: r.id, name: r.name) } label: { Label("Bloquer", systemImage: "nosign") } }
                     }
                     .disabled(model.busy.contains(r.id))
-                    if first {
-                        DisclosureGroup { Text(sees).font(.subheadline).foregroundStyle(T.muted).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading).padding(.bottom, T.s2) } label: { Text("Ce que chacun voit").font(.subheadline.weight(.semibold)) }
-                            .disclosureGroupStyle(Unfold())
-                    }
+                    if first { detail(sees) }
                 }
                 .foregroundStyle(T.cobalt).padding(.vertical, T.s2).frame(maxWidth: .infinity, alignment: .leading).overlay(alignment: .bottom) { Hairline() }
             }
         }
     }
 
+    /// Le consentement, en une phrase ; le texte entier du site, dessous.
+    private var promise: some View { Text("Une fois amis, chacun voit les cafés tamponnés par l’autre, la semaine de ses derniers tampons et sa place au classement du mois entre amis.").font(.subheadline).fixedSize(horizontal: false, vertical: true) }
+    private func detail(_ sees: String) -> some View {
+        DisclosureGroup { Text(sees).font(.subheadline).foregroundStyle(T.muted).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading).padding(.bottom, T.s2) } label: { Text("Ce que chacun voit").font(.subheadline.weight(.semibold)) }
+            .disclosureGroupStyle(Unfold())
+    }
+    /// Personne encore : deux cachets vides côte à côte, à l'encre pâle comme « Ton premier tampon ».
+    private var pair: some View {
+        HStack(spacing: T.s3) { CachetBare(id: "premier-tampon", side: 104).rotationEffect(.degrees(-8)); CachetBare(id: "cafe-a-deux", side: 104).rotationEffect(.degrees(8)) }
+            .opacity(0.45).frame(maxWidth: .infinity)
+    }
+
     @ViewBuilder private func add(_ all: Friends) -> some View {
         if all.handle == nil {
-            MeGroup(title: "Ajouter un ami") { MeLink(title: "Choisir mon pseudo", icon: "at", detail: "Tes amis te voient sous ton pseudo.", to: .screen(.identity)) }
+            MeGroup(title: "Ajouter un ami", note: "Tes amis te voient sous ton pseudo.") { Button("Choisir mon pseudo") { Haptic.action(); router.open(.identity) }.buttonStyle(ActStyle(main: true)).padding(.top, T.s2) }
         } else {
             MeGroup(title: "Ajouter un ami") {
                 VStack(alignment: .leading, spacing: T.s3) {
                     TextField("", text: $handle, prompt: Text("Son pseudo exact").foregroundColor(T.muted))
                         .font(.body).foregroundStyle(T.cobalt).focused($typing).submitLabel(.send).autocorrectionDisabled().textInputAutocapitalization(.never).onSubmit(request)
-                        .accessibilityLabel("Son pseudo exact")
+                        .accessibilityLabel("Son pseudo exact").onChange(of: handle) { if !$0.isEmpty { answer = nil } }
                         .padding(.horizontal, T.s4).frame(minHeight: DesignTokens.fieldH).background(Capsule().fill(T.paperHi)).overlay(Capsule().strokeBorder(T.cobalt, lineWidth: typing ? 2 : T.stroke))
                     if let answer { Label(answer.text, systemImage: answer.ok ? "checkmark.circle" : "exclamationmark.circle").font(.subheadline.weight(.semibold)).foregroundStyle(T.cobalt).fixedSize(horizontal: false, vertical: true) }
                     Button { request() } label: { if model.busy.contains("request") { ProgressView().tint(T.cobalt).accessibilityLabel("Envoi de la demande") } else { Text("Envoyer la demande") } }

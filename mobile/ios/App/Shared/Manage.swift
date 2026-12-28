@@ -64,12 +64,14 @@ struct OwnerCafe: Decodable, Equatable {
     struct Pending: Decodable, Equatable { let name, address: String?; let photos: Int }
     struct Hours: Decodable, Equatable { let weekday: Int; let opens, closes: String }
     struct Special: Decodable, Equatable { let date: String; let closed: Bool; let opens, closes, note: String? }
-    struct Review: Decodable, Equatable, Identifiable { let id, author, body: String; let reply: String? }
+    struct Review: Decodable, Equatable, Identifiable { let id, author, body: String; var reply: String? }
     let cafe: Facts
     let pending: Pending
     let hours: [Hours]
     let exceptions: [Special]
-    let reviews: [Review]
+    private(set) var reviews: [Review]
+    /// Réponse confirmée par le site : l'avis quitte « Avis sans réponse » tout de suite, même si la relecture n'aboutit pas.
+    mutating func answered(_ id: String, _ text: String) { if let i = reviews.firstIndex(where: { $0.id == id }) { reviews[i].reply = text } }
     /// L'état lu, à renvoyer tel quel (`vu`) : le site refuse d'écraser autre chose. nil : un site qui ne le dit pas encore.
     struct Seen: Decodable, Equatable { let infos, hours: String }
     let seen: Seen?

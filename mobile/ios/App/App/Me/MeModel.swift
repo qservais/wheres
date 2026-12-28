@@ -146,6 +146,8 @@ final class MeModel: ObservableObject {
         return refuse(key, "Le service ne répond pas. On ne sait pas encore si c’est enregistré.")
     }
     private var sending = false
+    /// Le champ change : son refus ne vaut plus.
+    func rewrote(_ key: String) { refused[key] = nil }
     private func refuse(_ key: String, _ why: String) -> Bool { refused[key] = why; UIAccessibility.post(notification: .announcement, argument: why); return false }
 
     /// Retirer (`wanted` faux) ou annuler ce retrait. La ligne change tout de suite ; un refus la rend, une réponse perdue fait relire la liste.

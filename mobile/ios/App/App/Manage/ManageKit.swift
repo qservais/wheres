@@ -12,22 +12,23 @@ struct FaultMark: ViewModifier {
         VStack(alignment: .leading, spacing: T.s2) { content; if let fault, fault.at == label { Problem(text: fault.text) } }.id(label)
     }
 }
-/// À poser autour d'un défilement : il va au champ en cause.
-struct FaultScroll: ViewModifier {
-    let fault: Fault?
-    static let end = "fin"
+/// À poser autour d'un défilement : il va au champ en cause. `filled` : ce qui est rempli ; dès qu'il change, l'erreur s'efface. Une règle, ici, pour tous les formulaires.
+struct FaultScroll<Filled: Equatable>: ViewModifier {
+    @Binding var fault: Fault?
+    let filled: Filled
     @Environment(\.accessibilityReduceMotion) private var still
     func body(content: Content) -> some View {
         ScrollViewReader { proxy in
-            content.environment(\.fault, fault)
-                .onChange(of: fault) { now in if let now { withAnimation(still ? nil : Motion.change) { proxy.scrollTo(now.at ?? Self.end, anchor: .center) }; announce(now.text) } }
+            content.environment(\.fault, fault).onChange(of: filled) { _ in fault = nil }
+                .onChange(of: fault) { now in if let now { withAnimation(still ? nil : Motion.change) { proxy.scrollTo(now.at ?? FaultEnd.id, anchor: .center) }; announce(now.text) } }
         }
     }
 }
 /// La phrase qui ne vise aucun champ, en fin de contenu.
 struct FaultEnd: View {
+    static let id = "fin"
     @Environment(\.fault) private var fault
-    var body: some View { if let fault, fault.at == nil { Problem(text: fault.text).id(FaultScroll.end) } }
+    var body: some View { if let fault, fault.at == nil { Problem(text: fault.text).id(Self.id) } }
 }
 
 /// Un texte de plusieurs lignes : l'arrondi du champ, sans la pilule, qui rognerait les coins.
@@ -158,14 +159,15 @@ enum Shot {
 
 /// Le cadre d'une feuille de saisie : son titre, un seul bouton qui envoie, toujours en bas, et la sortie. Rien ne se ferme pendant l'envoi, et ce
 /// qu'on a changé ne se perd pas sans qu'on le dise.
-struct FormSheet<Content: View>: View {
+struct FormSheet<Content: View, Filled: Equatable>: View {
     let title: String
     let button: String
     var danger = false
     let busy: Bool
     /// Quelque chose est écrit ou changé.
     let dirty: Bool
-    var fault: Fault?
+    @Binding var fault: Fault?
+    let filled: Filled
     let send: () -> Void
     @ViewBuilder let content: Content
     @State private var leaving = false
@@ -175,7 +177,7 @@ struct FormSheet<Content: View>: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: T.s5) { content; FaultEnd() }.frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, T.s4).padding(.vertical, T.s5)
             }
-            .scrollDismissesKeyboard(.interactively).modifier(FaultScroll(fault: fault))
+            .scrollDismissesKeyboard(.interactively).modifier(FaultScroll(fault: $fault, filled: filled))
             .actionFooter { if danger { act.buttonStyle(DangerStyle()) } else { act.buttonStyle(ActStyle(main: true)) } }.environment(\.shellTab, nil)
             .background(T.crema.ignoresSafeArea())
             .modifier(PageBar(title: title, compact: true))

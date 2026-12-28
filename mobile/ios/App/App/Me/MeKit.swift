@@ -96,7 +96,7 @@ struct MeData<Value, Content: View>: View {
             }
             .padding(.vertical, T.s4)
         } else if let value {
-            if model.failed.contains(part) { OfflineBanner(text: "Le service ne répond pas. Ce que tu vois peut dater. Tire vers le bas pour réessayer.") }
+            if model.failed.contains(part) { OfflineBanner(text: "\(Trouble.now.title). Ce que tu vois peut dater. Tire vers le bas pour réessayer.") }
             content(value)
         } else if model.failed.contains(part) {
             Unavailable(kept: "Rien n’est perdu.") { model.retry([part]) }
