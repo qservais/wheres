@@ -54,6 +54,7 @@ struct ShellView: View {
         .environmentObject(router)
         #if DEBUG
         .overlay { if UserDefaults.standard.bool(forKey: "WCKit") { KitGallery() } }
+        .overlay { if let piece = UserDefaults.standard.string(forKey: "WCAme") { AmeGalerie(piece: piece) } }
         #endif
         .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { note in withAnimation(Self.pace(note)) { router.dock.keyboard(up: true, inSheet: router.sheet != nil || AppRouter.typingInSheet) } } // une feuille posée par un écran compte aussi
         .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { note in withAnimation(Self.pace(note)) { router.dock.keyboard(up: false, inSheet: false) } }

@@ -7,6 +7,15 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		F8C9E5F2A8CE4C16F17EBA0E /* Pictos.swift in Sources */ = {isa = PBXBuildFile; fileRef = 060DD9966A28D7DADAEE48EE /* Pictos.swift */; };
+		3018F95040CD53C67AC92967 /* Photo.swift in Sources */ = {isa = PBXBuildFile; fileRef = 78419681F97F108DD03A6B92 /* Photo.swift */; };
+		A8D0DF072AACE4C3A0E68D00 /* Papier.swift in Sources */ = {isa = PBXBuildFile; fileRef = 26F20185A6E6B46888627611 /* Papier.swift */; };
+		7AE9623BF9D108A129C70995 /* Mouvement.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3B9EA02F89FE371DE0ADF63E /* Mouvement.swift */; };
+		B14809119F315DD27CEE35E4 /* Mascotte.swift in Sources */ = {isa = PBXBuildFile; fileRef = 21E1C3177044125F067C094B /* Mascotte.swift */; };
+		49FDC265DEEBF58F1E38FD15 /* Livret.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4FFF75CB0390374D25172874 /* Livret.swift */; };
+		00367F5457AFC6AE95E46617 /* Encre.swift in Sources */ = {isa = PBXBuildFile; fileRef = 64E2EDAA105534A18B171AED /* Encre.swift */; };
+		B448B622795A42795EB05C99 /* AutocollantMesures.swift in Sources */ = {isa = PBXBuildFile; fileRef = 46F0E6F1603B622B73BA518D /* AutocollantMesures.swift */; };
+		BA370CC216F9E32D44FD7ED3 /* Autocollant.swift in Sources */ = {isa = PBXBuildFile; fileRef = FEC1FE325B5CA5E77DCB6389 /* Autocollant.swift */; };
 		C0FFEE0000000000000000A2 /* StickerBook.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0FFEE0000000000000000B2 /* StickerBook.swift */; };
 		C0FFEE0000000000000000A3 /* StickerBook.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0FFEE0000000000000000B2 /* StickerBook.swift */; };
 		C0FFEE0000000000000000A4 /* StickerBook.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0FFEE0000000000000000B2 /* StickerBook.swift */; };
@@ -176,6 +185,15 @@
 /* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
+		060DD9966A28D7DADAEE48EE /* Pictos.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Pictos.swift"; sourceTree = "<group>"; };
+		78419681F97F108DD03A6B92 /* Photo.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Photo.swift"; sourceTree = "<group>"; };
+		26F20185A6E6B46888627611 /* Papier.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Papier.swift"; sourceTree = "<group>"; };
+		3B9EA02F89FE371DE0ADF63E /* Mouvement.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Mouvement.swift"; sourceTree = "<group>"; };
+		21E1C3177044125F067C094B /* Mascotte.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Mascotte.swift"; sourceTree = "<group>"; };
+		4FFF75CB0390374D25172874 /* Livret.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Livret.swift"; sourceTree = "<group>"; };
+		64E2EDAA105534A18B171AED /* Encre.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Encre.swift"; sourceTree = "<group>"; };
+		46F0E6F1603B622B73BA518D /* AutocollantMesures.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "AutocollantMesures.swift"; sourceTree = "<group>"; };
+		FEC1FE325B5CA5E77DCB6389 /* Autocollant.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Autocollant.swift"; sourceTree = "<group>"; };
 		C0FFEE0000000000000000B2 /* StickerBook.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "StickerBook.swift"; sourceTree = "<group>"; };
 		C0FFEE0000000000000000B3 /* StickersPlugin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "StickersPlugin.swift"; sourceTree = "<group>"; };
 		C0FFEE0000000000000000E2 /* LaunchIntro.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "LaunchIntro.swift"; sourceTree = "<group>"; };
@@ -337,6 +355,22 @@
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
+		A3A8A5A3188953E0E8E05DAA /* Ame */ = {
+			isa = PBXGroup;
+			children = (
+				060DD9966A28D7DADAEE48EE /* Pictos.swift */,
+				78419681F97F108DD03A6B92 /* Photo.swift */,
+				26F20185A6E6B46888627611 /* Papier.swift */,
+				3B9EA02F89FE371DE0ADF63E /* Mouvement.swift */,
+				21E1C3177044125F067C094B /* Mascotte.swift */,
+				4FFF75CB0390374D25172874 /* Livret.swift */,
+				64E2EDAA105534A18B171AED /* Encre.swift */,
+				46F0E6F1603B622B73BA518D /* AutocollantMesures.swift */,
+				FEC1FE325B5CA5E77DCB6389 /* Autocollant.swift */,
+			);
+			path = Ame;
+			sourceTree = "<group>";
+		};
 		C0FFEE219300000000000008 /* Design */ = {
 			isa = PBXGroup;
 			children = (
@@ -465,6 +499,7 @@
 		504EC3061FED79650016851F /* App */ = {
 			isa = PBXGroup;
 			children = (
+				A3A8A5A3188953E0E8E05DAA /* Ame */,
 				C0FFEE219300000000000008 /* Design */,
 				C0FFEE219300000000000010 /* Shell */,
 				C0FFEE219300000000000014 /* Home */,
@@ -772,6 +807,15 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				F8C9E5F2A8CE4C16F17EBA0E /* Pictos.swift in Sources */,
+				3018F95040CD53C67AC92967 /* Photo.swift in Sources */,
+				A8D0DF072AACE4C3A0E68D00 /* Papier.swift in Sources */,
+				7AE9623BF9D108A129C70995 /* Mouvement.swift in Sources */,
+				B14809119F315DD27CEE35E4 /* Mascotte.swift in Sources */,
+				49FDC265DEEBF58F1E38FD15 /* Livret.swift in Sources */,
+				00367F5457AFC6AE95E46617 /* Encre.swift in Sources */,
+				B448B622795A42795EB05C99 /* AutocollantMesures.swift in Sources */,
+				BA370CC216F9E32D44FD7ED3 /* Autocollant.swift in Sources */,
 				9575E845302683A8004C1ED7 /* App.swift in Sources */,
 				504EC3081FED79650016851F /* AppDelegate.swift in Sources */,
 				9575E847302683C1004C1ED7 /* CapacitorView.swift in Sources */,

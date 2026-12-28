@@ -229,6 +229,24 @@ Journaux : `xcrun simctl spawn <udid> log stream --predicate 'subsystem == "coff
 
 Pages HTML du site bloquées : `WC_APP_URL=https://pages-bloquees.invalid/fr/ npx cap sync ios`, recompiler, désinstaller l'app, relancer. Explorer et la fiche doivent s'afficher (`webviews=0`). Remettre ensuite `npx cap sync ios`.
 
+### Avec les vrais cafés : captures de recette
+
+`faux-site.py <port> <variante> --vraies-photos` garde les membres fictifs et les met dans les vrais cafés du guide : liste, fiches, photos et stickers publics de wheres.coffee, lus au lancement (`faux_reel.py`), gardés six heures dans `~/.cache/wheres-recette`, jamais dans le dépôt. Les vrais avis et habitués sont retirés avant d'écrire. Sans l'option, rien ne change.
+
+| Variante | Le membre |
+|---|---|
+| `invite` | Personne |
+| `neuf` | Aucun passage, aucun sticker |
+| `unseul` | Un sticker de bienvenue, aucun passage |
+| `actif` (défaut) | 12 cafés, 13 stickers, un quartier fini, d'autres à un café près |
+| `villefinie` | Tous les cafés de Liège, confirmés |
+| `pleine` | Tout ce qui se gagne et se vend ; plus aucun objectif |
+| `horsligne` | Aucune réponse : la connexion se ferme |
+
+Les autres scénarios (`attente`, `panne`, `muet`…) jouent sur le membre actif. Lancer l'app avec `-WCStampBase` et `-WCAPIBase` sur le même port. Le point focal d'une photo n'est pas dans l'API : `/recette/reperes.json` dit ceux du site, `--focaux` les ajoute aux photos pour un essai. Vérifier le mode : `python3 -B mobile/ios/tests/faux_reel.py`.
+
+Sur le Mac, `mobile/ios/tests/recette-ame.sh "<simulateur>"` compile, installe et photographie une liste d'écrans par `-WCScript` (`-h` : les options, `-L` : la liste). Les images montrent des offres, des avis et des habitués inventés sur de vrais cafés : elles servent à la recette, elles ne se publient pas.
+
 ## Tampon natif
 
 « Tamponner » ouvre la feuille native `StampSheet.swift` pour un membre connecté ; les décisions sont dans `Stamp` (`CafeGuide.swift`) et testées par `guide-test.swift`. Retour arrière : `WCNativeStamp` à `false` dans `Info.plist`, ou `-WCNativeStamp NO` au lancement, rend le chemin du site.

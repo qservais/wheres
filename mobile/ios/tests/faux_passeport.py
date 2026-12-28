@@ -12,6 +12,7 @@ CAFES = [("01ESSAI00", "cafe-exemple", "Café Exemple (Modèle)", "Outremeuse"),
 DRINKS = ["Flat white", "Café filtre", None, "Cappuccino", "Espresso"]
 state = {"asked": 0, "won": False, "woffees": 370}
 edits, gone, added = {}, set(), {}  # ce que faux_ecrire.py a changé
+monde = None  # faux_reel.py (`--vraies-photos`) : ses cafés et ses passages prennent la place de ceux-ci
 today = {}  # café -> (jour, statut) : le tampon que faux-site.py vient d'enregistrer
 
 
@@ -26,12 +27,13 @@ def place(i):
 
 def visits(new=False):
     out = [{"id": "01DEMOVISITE", "day": d, "status": c, "drink": None, "cafe": {**next((place(n) for n, x in enumerate(CAFES) if x[0] == i), place(0)), "id": i}, "note": None, "photo": None} for i, (d, c) in today.items()]
-    for i in range(0 if new else 44):
+    out += monde.visits() if monde else []
+    for i in range(0 if new or monde else 44):
         status = "souvenir" if i > 40 else "declared" if i % 5 == 3 else "confirmed"
         d = day(2 + i * 8)
         out.append({"id": f"01DEMO{i:02d}", "day": None if i == 43 else d[:7] if i == 42 else d, "status": status, "drink": DRINKS[i % 5], "cafe": place(i),
                     "note": "En terrasse, avec un livre. La table du fond est la bonne." if i == 0 else None, "photo": "/api/visits/01DEMO02/photo/" if i in (2, 6) else None})  # 6 : au journal de la fiche aussi
-    out += [{"id": f"01PASSE{i}", "day": d, "status": "souvenir", "drink": None, "cafe": {**place(0), "id": c}, "note": None, "photo": None} for i, (c, d) in enumerate(added.items())]
+    out += [{"id": f"01PASSE{i}", "day": d, "status": "souvenir", "drink": None, "cafe": {**(next((place(n) for n, x in enumerate(CAFES) if x[0] == c), place(0)) if monde else place(0)), "id": c}, "note": None, "photo": None} for i, (c, d) in enumerate(added.items())]
     return [{**v, **edits.get(v["id"], {})} for v in out if v["id"] not in gone]
 
 
@@ -75,13 +77,13 @@ GOALS = [
 def get(path, query, s):
     """(statut, corps, en-têtes), ou None : pas une route du Passeport."""
     q = {k: v[0] for k, v in urllib.parse.parse_qs(query).items()}
-    if path not in ("/api/me/passport/", "/api/me/month/", "/api/me/year/") and not (path == "/api/me/journal/" and "cafeId" not in q or path == "/api/me/journal/" and q["cafeId"].startswith("01ESSAI")):
+    if path not in ("/api/me/passport/", "/api/me/month/", "/api/me/year/") and not (path == "/api/me/journal/" and "cafeId" not in q or path == "/api/me/journal/" and (monde or q["cafeId"].startswith("01ESSAI"))):
         return None
     if s == "invite":
         return 200, {"signedIn": False}, {}
     if s == "indispo":
         return 503, {"error": "indisponible"}, {}
-    empty, pending = s == "neuf", s in ("attente", "perdu", "limite") and not state["won"]
+    empty, pending = not visits() if monde else s == "neuf", s in ("attente", "perdu", "limite") and not state["won"]
     if path == "/api/me/passport/":
         got = [] if empty else ([NEW] if state["won"] else []) + STICKERS
         return 200, {

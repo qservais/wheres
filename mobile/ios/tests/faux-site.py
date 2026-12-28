@@ -10,7 +10,7 @@ réponse, mais la visite est enregistrée : une réponse perdue), retour (les 2 
 indispo (connecté, mais bons, avis et journal répondent 503), neuf (connecté, aucun passage), favoris (les cœurs répondent, les favoris
 503 : on ne sait pas qui regarde), lent (chaque lecture attend 4 s), sourd (aucune lecture ne répond),
 ancien (le tampon répond sans `stickers`, comme le site d'avant), vieux (connexion de plus d'un jour), limite (connexion : 429 par IP),
-sansphoto (la photo du journal manque), gerant (membre, gérant et administrateur). Ceux du Passeport : faux_passeport.py ; de l'écriture : faux_ecrire.py ; de la Boutique et de ses bons : faux_boutique.py ; des membres, du gérant et de la Gestion : faux_club.py.
+sansphoto (la photo du journal manque), avec --vraies-photos : actif, unseul, villefinie, pleine, horsligne (faux_reel.py), gerant (membre, gérant et administrateur). Ceux du Passeport : faux_passeport.py ; de l'écriture : faux_ecrire.py ; de la Boutique et de ses bons : faux_boutique.py ; des membres, du gérant et de la Gestion : faux_club.py.
 Moi et ses écrans (/api/me/, friends, contributions, woffees, settings, favorites) et leurs gestes répondent aussi ; l'état vit le temps du script. Membres, bons, avis et passages sont inventés.
 Comme le serveur : une visite par café et par jour, un doublon fusionne et garde la confirmation et l'heure du premier tampon ; une
 position ne compte que pour le jour même (`past` sinon) ; `visitedOn` vide vaut aujourd'hui.
@@ -22,17 +22,22 @@ sys.dont_write_bytecode = True
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import faux_club, faux_ecrire, faux_passeport  # noqa: E402
 from faux_boutique import Boutique  # noqa: E402
+from faux_reel import Reel  # noqa: E402
+
+reel = Reel.ask(sys.argv)  # `--vraies-photos` : les vrais cafés du guide public (faux_reel.py) ; sans lui, None et rien ne change
 
 HERE = pathlib.Path(__file__).parent
 seen = {}  # (cafeId, jour) -> {"c": confirmation, "at": heure du premier tampon confirmé}
 won_back = set()
 def gains(ids):
     """Comme newStickersView (src/domain/me.ts) : les mêmes que newBadges, nommés et dessinés. Un inconnu du Passeport n'a pas de dessin."""
-    known = {x["id"]: x for x in faux_passeport.STICKERS}
+    known = {x["id"]: x for x in (reel.held() if reel else faux_passeport.STICKERS)}
     return [{**known.get(i, {"id": i, "name": "Rebonjour !", "description": "Revenu le même jour.", "family": "habitudes", "art": None}), "seen": True} for i in ids]
 
 
 boutique = Boutique(faux_passeport.state)  # un seul solde
+if reel:
+    reel.dress(boutique)
 toggled = set()
 
 
@@ -52,7 +57,7 @@ def mail_wait(email):
 
 def scenario():
     f = HERE / "scenario"
-    s = f.read_text().strip() if f.exists() else (sys.argv[2] if len(sys.argv) > 2 else "membre")
+    s = f.read_text().strip() if f.exists() and not (reel and reel.no_file) else (sys.argv[2] if len(sys.argv) > 2 else "membre")
     if account["under"] != s:
         account.update({"in": None, "since": None, "under": s})
     if account["in"] is False:
@@ -205,16 +210,27 @@ class Site(BaseHTTPRequestHandler):
     def reply(self, status, body, headers={}):
         if status == "muet":
             return time.sleep(25)
-        data = json.dumps(body).encode() if not isinstance(body, bytes) else body
+        data = json.dumps(reel.leave(body) if reel else body).encode() if not isinstance(body, bytes) else body
         self.send_response(status)
-        self.send_header("content-type", "application/json" if not isinstance(body, bytes) else "text/html")
+        if "content-type" not in headers:
+            self.send_header("content-type", "application/json" if not isinstance(body, bytes) else "text/html")
         self.send_header("content-length", str(len(data)))
         for name, value in headers.items():
             self.send_header(name, value)
         self.end_headers()
         self.wfile.write(data)
 
+    def met(self, method):
+        """`--vraies-photos` : la demande traduite, la variante en place. Vrai : hors ligne, la connexion se ferme sans réponse."""
+        self.path = reel.enter(self.path)
+        reel.play(scenario())
+        if scenario() == "horsligne":
+            print(method, self.path.split("?")[0], "horsligne", flush=True)
+        return scenario() == "horsligne"
+
     def do_GET(self):
+        if reel and self.met("GET"):
+            return
         url = urllib.parse.urlparse(self.path)
         ids = urllib.parse.parse_qs(url.query).get("ids", [""])[0].split(",")
         print("GET", url.path, scenario(), flush=True)
@@ -230,9 +246,12 @@ class Site(BaseHTTPRequestHandler):
             return self.reply(200, None if scenario() == "invite" else {"id": "01ESSAI0", "since": since, "user": {"id": "01ESSAI0"}, "session": {"createdAt": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(since / 1000))}})  # à plat pour -WCStampBase, comme le site pour le relais (-WCSiteBase)
         if url.path == "/api/auth/list-accounts":  # « apple » : le membre se connecte avec Apple (identifiant inventé)
             return self.reply(503, {}) if scenario() in ("panne", "indispo") else self.reply(401, {}) if scenario() == "invite" else self.reply(200, [{"providerId": "apple", "accountId": "000000.essai"}] if scenario() == "apple" else [])
-        mine = faux_club.get(url.path, url.query, scenario(), {"friends": friends, "incoming": incoming, "outgoing": outgoing}) or faux_ecrire.get(url.path, url.query, scenario()) or faux_passeport.get(url.path, url.query, scenario())
+        mine = reel and reel.get(url.path, url.query, scenario())
         if mine:
             return self.reply(*mine)
+        mine = faux_club.get(url.path, url.query, scenario(), {"friends": friends, "incoming": incoming, "outgoing": outgoing}) or faux_ecrire.get(url.path, url.query, scenario()) or faux_passeport.get(url.path, url.query, scenario())
+        if mine:
+            return self.reply(*mine[:1], reel.me("document", mine[1]) if reel and url.path == "/api/me/document/" and mine[1].get("signedIn") else mine[1], *mine[2:])
         if url.path == "/api/favorites/" and scenario() == "favoris":
             return self.reply(503, {"error": "indisponible"})
         if url.path == "/api/likes/":
@@ -243,7 +262,7 @@ class Site(BaseHTTPRequestHandler):
         if part in ("", "friends", "contributions", "woffees", "settings", "favorites"):
             if scenario() == "indispo":
                 return self.reply(503, {"error": "indisponible"})
-            return self.reply(200, {"signedIn": False} if scenario() == "invite" else {"signedIn": True, **me_route(part, scenario())})
+            return self.reply(200, {"signedIn": False} if scenario() == "invite" else {"signedIn": True, **(reel.me(part, me_route(part, scenario())) if reel else me_route(part, scenario()))})
         cafe = urllib.parse.parse_qs(url.query).get("cafeId", [""])[0]
         if (url.path in ("/api/me/shop/", "/api/reviews/", "/api/me/journal/") or url.path.startswith("/api/me/bons/")) and scenario() in ("indispo", "noir"):
             return self.reply(503, {"error": "indisponible"})
@@ -275,13 +294,17 @@ class Site(BaseHTTPRequestHandler):
                 return self.reply(200, {"signedIn": False, "today": None, "visits": 0})
             v = seen.get((cafe, time.strftime("%Y-%m-%d")))
             return self.reply(200, {"signedIn": True, "today": v and {"id": "01DEMOVISITE", "confirmation": v["c"], "confirmedAt": v["at"] and v["at"] - (2 * 3600 * 1000 if scenario() == "retour" else 0)},
-                                    "visits": sum(1 for c, _ in seen if c == cafe)})
+                                    "visits": sum(v["cafe"]["id"] == cafe for v in faux_passeport.visits()) if reel else sum(1 for c, _ in seen if c == cafe)})
         if url.path == "/fr/profil/contributions/":  # où mène le retrait d'une proposition
             return self.reply(200, b"<!doctype html><title>Contributions</title>")
         self.reply(404, b"<!doctype html><title>404</title>")
 
     def do_POST(self):
         raw, s = self.rfile.read(int(self.headers.get("content-length", 0))), scenario()
+        if reel:
+            if self.met("POST"):
+                return
+            raw = reel.enter(raw)
         mine = faux_ecrire.post(self.path, self.headers.get("content-type", ""), raw, s)
         if mine:
             print("POST", self.path, s, flush=True)
@@ -335,6 +358,7 @@ class Site(BaseHTTPRequestHandler):
         back = here == "confirmed" and bool(was) and was["c"] == "confirmed" and (s == "retour" or now - was["at"] >= 2 * 3600 * 1000)
         v = seen[(cafe, day)] = {"c": "confirmed" if was and was["c"] == "confirmed" else here, "at": (was and was["at"]) or (now if here == "confirmed" else None)}
         confirmed = v["c"] == "confirmed"
+        had = reel and {x["id"] for x in reel.held()}
         if day == today:
             faux_passeport.today[cafe] = (day, v["c"])  # il entre au journal du café et au Passeport
         status = "confirmed" if confirmed else "past" if read and not position else "far" if position else "declared"
@@ -351,6 +375,9 @@ class Site(BaseHTTPRequestHandler):
             lines = [{"label": "Visite notée", "amount": 5}]
         elif here == "confirmed" and was["c"] != "confirmed":
             lines = [{"label": "Présence confirmée sur place", "amount": 25}]
+        context = [] if was or sticker else ["Ton 1er café à Liège, nouvelle ville au passeport." if s == "neuf" else "Ton 13e café à Liège."]
+        if reel and not was and day == today:
+            lines, badges, context = reel.stamped(cafe, had, v["c"])
         total = sum(l["amount"] for l in lines)
         if s == "muet":
             time.sleep(25)  # enregistrée, mais la réponse n'arrive pas : au-delà du délai de l'app
@@ -359,7 +386,7 @@ class Site(BaseHTTPRequestHandler):
             "visit": {"id": "01DEMOVISITE", "cafeId": cafe, "visitedOn": day, "confirmation": v["c"], "confirmedAt": v["at"]},
             "back": back, "newBadges": badges, **({} if s == "ancien" else {"stickers": gains(badges)}), "woffees": total, "confirmed": confirmed, "secrets": 0,
             "ticket": {"status": status, "from": now - 400, "to": now, "lines": lines, "total": total, "back": sticker,
-                       "context": [] if was or sticker else ["Ton 1er café à Liège, nouvelle ville au passeport." if s == "neuf" else "Ton 13e café à Liège."], "week": [], "quest": None, "next": None, "review": 20,
+                       "context": context, "week": [], "quest": None, "next": None, "review": 20,
                        "visitsHere": sum(1 for c, _ in seen if c == cafe), "visit": {"id": "01DEMOVISITE", "drink": None}},
         })
 

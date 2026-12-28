@@ -1,0 +1,42 @@
+#!/usr/bin/env python3
+"""Inscrit au projet Xcode tout fichier .swift de App/App qui n'y est pas encore, et retire ceux qui n'existent plus.
+   python3 mobile/scripts/projet-ios.py            (sans effet si tout est à jour)
+Les identifiants viennent du chemin : deux branches qui ajoutent le même fichier écrivent la même ligne."""
+import hashlib, pathlib, re
+app = pathlib.Path(__file__).resolve().parent.parent / 'ios/App'
+pbx = app / 'App.xcodeproj/project.pbxproj'
+s = pbx.read_text()
+uid = lambda kind, p: hashlib.md5(f'{kind}:{p}'.encode()).hexdigest()[:24].upper()
+grp = lambda name: re.search(r'\t\t([0-9A-F]{24}) /\* ' + re.escape(name) + r' \*/ = \{\n\t\t\tisa = PBXGroup;\n\t\t\tchildren = \(\n', s)
+
+def into(gid, line):
+    global s
+    m = re.search(gid + r' /\*[^\n]*\*/ = \{\n\t\t\tisa = PBXGroup;\n\t\t\tchildren = \(\n', s)
+    s = s[:m.end()] + line + s[m.end():]
+
+added, gone = [], []
+for f in sorted((app / 'App').rglob('*.swift')):
+    n, folder = f.name, f.parent.name
+    if re.search(r'path = "?' + re.escape(n) + r'"?;', s): continue
+    g = grp(folder)
+    if not g:
+        gid = uid('groupe', folder)
+        s = s.replace('/* Begin PBXGroup section */\n', '/* Begin PBXGroup section */\n'
+            f'\t\t{gid} /* {folder} */ = {{\n\t\t\tisa = PBXGroup;\n\t\t\tchildren = (\n\t\t\t);\n\t\t\tpath = {folder};\n\t\t\tsourceTree = "<group>";\n\t\t}};\n')
+        into(re.search(r'([0-9A-F]{24}) /\* Design \*/,', s) and next(m[1] for m in re.finditer(r'\t\t([0-9A-F]{24}) /\* [^\n]* \*/ = \{\n\t\t\tisa = PBXGroup;\n\t\t\tchildren = \(\n(?:[^;]*?)/\* Design \*/,', s)), f'\t\t\t\t{gid} /* {folder} */,\n')
+    else: gid = g[1]
+    r, b = uid('fichier', f'{folder}/{n}'), uid('source', f'{folder}/{n}')
+    s = s.replace('/* Begin PBXBuildFile section */\n', f'/* Begin PBXBuildFile section */\n\t\t{b} /* {n} in Sources */ = {{isa = PBXBuildFile; fileRef = {r} /* {n} */; }};\n')
+    s = s.replace('/* Begin PBXFileReference section */\n', f'/* Begin PBXFileReference section */\n\t\t{r} /* {n} */ = {{isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "{n}"; sourceTree = "<group>"; }};\n')
+    into(gid, f'\t\t\t\t{r} /* {n} */,\n')
+    # La phase de compilation de l'app est celle qui contient déjà NativeRoot.swift.
+    i = s.index('/* Begin PBXSourcesBuildPhase section */'); j = s.index('/* NativeRoot.swift in Sources */,', i); k = s.rindex('files = (\n', i, j) + len('files = (\n')
+    s = s[:k] + f'\t\t\t\t{b} /* {n} in Sources */,\n' + s[k:]
+    added.append(f'{folder}/{n}')
+here = {f.name for d in ('App', 'Shared', 'Widget', 'Stickers', 'CapApp-SPM') for f in (app / d).rglob('*.swift')}
+for n in set(re.findall(r'lastKnownFileType = sourcecode\.swift; path = "?([^";]+?)"?;', s)):
+    if pathlib.Path(n).name not in here:
+        base = pathlib.Path(n).name
+        s = ''.join(l for l in s.splitlines(True) if f'/* {base} */' not in l and f'/* {base} in Sources */' not in l); gone.append(base)
+pbx.write_text(s)
+print('ajoutés :', ', '.join(added) or 'aucun'); print('retirés :', ', '.join(gone) or 'aucun')
