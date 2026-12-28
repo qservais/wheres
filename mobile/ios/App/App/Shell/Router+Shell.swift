@@ -1,5 +1,4 @@
 import SwiftUI
-import UIKit
 
 /// La V3 : les gestes de la navigation. Les règles sont dans Nav (Shared/Nav.swift), prouvées sans simulateur.
 extension AppRouter {
@@ -52,11 +51,8 @@ extension AppRouter {
         }
     }
 
-    /// Une page du site par-dessus l'écran affiché : À visiter, Moi, le journal, un ticket.
-    func visit(_ url: URL) {
-        guard let path = SitePath.of(url) else { return }
-        if let login = LoginLink(path) { openLogin(login, follow: true) } else if let what = Writing(path) { write(what) } else { nav.push(site: path) }
-    }
+    /// Un lien du site touché dans un écran natif. Même chemin que les autres : une racine d'onglet, une fiche ou une page peut s'y trouver.
+    func visit(_ url: URL) { shellRoute(url, fromWeb: true) }
 
     /// L'écran affiché a changé, d'où que ça vienne : la webview suit.
     func shellMoved(from old: Nav) {
@@ -102,11 +98,13 @@ extension AppRouter {
     }
 
     /// Les cafés où le membre est déjà passé, pour les ronds Tomate de la Carte (GET /api/me/journal/). Seuls leurs identifiants passent le pont.
-    /// nil : pas de réponse, rien ne change.
+    /// nil : pas de réponse, ou le membre a changé entre-temps ; rien ne change.
     func visitedCafes() async -> Set<String>? {
+        let life = passport.life
         let out = await call("""
         try { const r = await fetch('/api/me/journal/', { headers: { accept: 'application/json' }, signal: AbortSignal.timeout(8000) }); if (!r.ok) return null; const j = await r.json(); return { ids: (j.cafes || []).map((c) => c.id) }; } catch (e) { return null; }
         """, arguments: [:])
+        guard life == passport.life else { return nil }
         return (out?["ids"] as? [String]).map(Set.init)
     }
 

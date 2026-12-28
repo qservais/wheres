@@ -128,7 +128,7 @@ final class UNUserNotificationCenter: @unchecked Sendable {
 
     @MainActor static func main() async {
         flock(open(NSTemporaryDirectory() + "depart-test.lock", O_CREAT | O_RDWR, 0o600), LOCK_EX) // UserDefaults est commun aux exécutions : l'une après l'autre
-        UserDefaults.standard.removeObject(forKey: doubt); await lien(); await lienCroise(); await lienMuet(); await lienFerme(); await lienPerdu(); await lienTue(); await fond(); await perdue(); await attente(); await depart(); await enRoute(); await autreCompte(); await avantLAnnonce(); await deuxLiens(); await deuxComptes(); await parApple()
+        UserDefaults.standard.removeObject(forKey: doubt); await lien(); await lienCroise(); await lienMuet(); await lienFerme(); await lienPerdu(); await lienTue(); await fond(); await perdue(); await attente(); await plafond(); await depart(); await enRoute(); await autreCompte(); await avantLAnnonce(); await deuxLiens(); await deuxComptes(); await parApple()
         print("connexion et départ : ok")
     }
 
@@ -381,6 +381,29 @@ final class UNUserNotificationCenter: @unchecked Sendable {
         precondition(r.sent.count == 1 && r.login.codeFor == "essai@example.test" && r.login.nextCode > Date(), "la même adresse attend toujours")
         r.login.changeEmail(); r.login.email = "autre@example.test"; r.login.sendCode(); await settle()
         precondition(r.sent.count == 2 && r.login.codeFor == "autre@example.test")
+    }
+
+    /// Une adresse a reçu ses cinq e-mails de l'heure : elle attend seule, et son dernier code se tape encore.
+    @MainActor static func plafond() async {
+        let r = router(.guest), l = r.login, no = AppRouter.AccountAnswer(status: 429, body: ["code": "TOO_MANY_MAILS"], retryAfter: 2520)
+        r.acts[ask] = (nil, no)
+        l.open(next: nil); l.email = "essai@example.test"; l.sendCode(); await settle()
+        precondition(r.sent.count == 1 && l.codeFor == nil && l.email == "essai@example.test" && l.full && l.error?.contains("42\u{00A0}minutes") == true, "\(l.error ?? "rien")")
+        l.email = "Essai@example.test"; l.sendCode(); await settle()
+        precondition(r.sent.count == 1 && l.error?.contains("42\u{00A0}minutes") == true, "redemander avant la fin le redit, sans rien envoyer")
+        l.email = "autre@example.test"; precondition(!l.full)
+        r.acts[ask] = (nil, AppRouter.AccountAnswer(status: 200)); l.sendCode(); await settle()
+        precondition(r.sent.count == 2 && l.codeFor == "autre@example.test" && l.error == nil, "l'autre adresse n'attend pas")
+        l.changeEmail(); l.email = "essai@example.test"; l.useLastCode()
+        precondition(l.codeFor == "essai@example.test" && l.full && l.error == nil && l.nextCode > Date().addingTimeInterval(2400))
+        // Refusé en redemandant depuis l'écran du code : on y reste.
+        l.open(next: nil); l.email = "essai@example.test"; r.acts[ask] = (nil, AppRouter.AccountAnswer(status: 200, retryAfter: 1)); l.sendCode(); await settle(1.2)
+        r.acts[ask] = (nil, no); l.sendCode(again: true); await settle()
+        precondition(l.codeFor == "essai@example.test" && l.full && l.error?.contains("42\u{00A0}minutes") == true)
+        // Sans ce code, le 429 vaut pour tout le monde.
+        r.acts[ask] = (nil, AppRouter.AccountAnswer(status: 429, retryAfter: 40)); l.open(next: nil); l.email = "max@example.test"; l.sendCode(); await settle()
+        let sent = r.sent.count; l.email = "lea@example.test"; l.sendCode(); await settle()
+        precondition(r.sent.count == sent && !l.full && l.error?.hasPrefix("Trop de demandes. Réessaie dans") == true)
     }
 
     /// Hors ligne, la page muette : les notifications du membre s'en vont quand même, tout de suite.
