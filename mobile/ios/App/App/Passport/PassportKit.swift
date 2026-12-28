@@ -36,6 +36,14 @@ struct CachetEdge: Shape {
     }
 }
 
+extension Cachet {
+    /// Où l'encre s'arrête en bas, en part du côté, penchée comme elle l'est : un losange descend plus bas qu'un ticket.
+    var foot: CGFloat {
+        let turn = CGAffineTransform(translationX: 0.5, y: 0.5).rotated(by: tilt * .pi / 180).translatedBy(x: -0.5, y: -0.5)
+        return CachetEdge(frame: frame).path(in: CGRect(x: 0, y: 0, width: 1, height: 1)).applying(turn).cgPath.boundingBoxOfPath.maxY + 0.022
+    }
+}
+
 /// Le cachet d'un passage : son encre, sa forme, sa date. Une image : la date se lit à côté, et VoiceOver ne la répète pas.
 struct CachetView: View {
     let id: String

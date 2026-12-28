@@ -58,7 +58,7 @@ struct PassportBook: View {
     }
 }
 
-/// Une page : six places, chacune son cachet, posé un peu de travers et un peu à côté, toujours au même endroit.
+/// Une page : six places, chacune son cachet, posé un peu de travers et un peu à côté, toujours au même endroit, et le même espace au-dessus du nom.
 struct Leaf: View {
     let visits: [Passport.Visit]
     /// La page ouverte : le prochain tampon y a sa place.
@@ -80,7 +80,7 @@ struct Leaf: View {
             ForEach(visits) { v in
                 let lean = Encre(v.id).lean
                 Button { open(v) } label: {
-                    place(name: v.place.shortName) { CachetView(id: v.id, day: v.day, side: side, pale: v.status != .confirmed).offset(x: cos(lean) * 5, y: sin(lean) * 6) }
+                    place(name: v.place.shortName) { CachetView(id: v.id, day: v.day, side: side, pale: v.status != .confirmed).offset(x: cos(lean) * 5, y: side * (1 - Cachet(v.id).foot)) } // de côté seulement : en bas, l'encre s'arrête à la même hauteur pour toutes les formes
                 }
                 .buttonStyle(PressStyle()).accessibilityElement(children: .ignore)
                 .accessibilityLabel("\(v.place.shortName), \(Jour.full(v.day)), \(v.status.label)").accessibilityHint("Ouvre le café").accessibilityAddTraits(.isButton)
@@ -105,8 +105,8 @@ struct Leaf: View {
         .background { T.paperHi.overlay(alignment: .leading) { PageFold() } }
     }
     private func place<Mark: View>(name: String, @ViewBuilder _ mark: () -> Mark) -> some View {
-        VStack(spacing: T.s1) {
-            mark().frame(width: side, height: side + 4)
+        VStack(spacing: T.s2) {
+            mark().frame(width: side, height: side + 4, alignment: .bottom)
             Text(name).font(.footnote.weight(.semibold)).foregroundStyle(T.cobalt).multilineTextAlignment(.center).lineLimit(size.isAccessibilitySize ? nil : 2, reservesSpace: !size.isAccessibilitySize)
         }
         .frame(maxWidth: .infinity)

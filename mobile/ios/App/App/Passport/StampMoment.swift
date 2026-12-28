@@ -15,7 +15,7 @@ struct StampMoment<Foot: View>: View {
     @Environment(\.accessibilityReduceMotion) private var still
     @Environment(\.dynamicTypeSize) private var size
 
-    /// Ce qui est arrivé jusqu'ici. Rien n'est réservé d'avance : ce qui n'est pas arrivé ne se voit pas, et la page lui cède sa place en venant.
+    /// Ce qui est arrivé jusqu'ici. La page ne bouge qu'une fois : au repos (`rest`), elle cède d'un coup toute la place de la suite, qui s'y pose ensuite.
     private enum Step: Int { case page, title, rest, receipt }
     @State private var step = Step.page
     /// Le geste entier, de 0 à 1 (Strike) : le tampon, le papier et l'encre lisent le même temps, aucun ne part avant l'autre.
@@ -24,15 +24,19 @@ struct StampMoment<Foot: View>: View {
     @State private var shock = Premier()
     /// Donnés par la réponse du tampon, sinon lus dans le Passeport. nil tant qu'on lit.
     @State private var won: [Passport.Sticker]?
-    /// Posés sur la page, puis collés : l'un après l'autre.
-    @State private var laid: [Passport.Sticker] = []
+    /// Leur place est faite, tous ensemble (nil : pas encore lus), puis ils se collent l'un après l'autre.
+    @State private var laid: [Passport.Sticker]?
     @State private var stuck: Set<String> = []
+    /// Déjà partis se coller : chacun une fois.
+    @State private var given: Set<String> = []
     @State private var counted = false
     @State private var over = false
     @State private var unfolded = false
     /// Les cachets d'avant, si le Passeport est déjà lu : la page est la sienne. Fixés à l'ouverture, ils ne bougent plus.
     @State private var around: [Passport.Visit] = []
     @State private var room = CGSize.zero
+    /// La hauteur avant que l'action n'arrive en bas : le grand cachet se mesure à elle, il ne change pas de taille en route.
+    @State private var full: CGFloat = 0
     @State private var words: CGFloat = 0
 
     /// Une visite nouvelle ici : confirmée à l'instant, ou notée. Un tampon du jour déjà pris, ou un retour, ne s'encre pas une seconde fois.
@@ -52,7 +56,7 @@ struct StampMoment<Foot: View>: View {
                 }
                 .contentShape(Rectangle())
                 .simultaneousGesture(TapGesture().onEnded { if !over { finish() } }) // pas sur le pied : son bouton quitte la scène, il ne la finit pas
-                .background(GeometryReader { g in Color.clear.onAppear { room = g.size }.onChange(of: g.size) { v in withAnimation(step == .page ? nil : pace(Motion.morph)) { room = v } } })
+                .background(GeometryReader { g in Color.clear.onAppear { room = g.size; full = g.size.height }.onChange(of: g.size) { v in if !came(.rest) { full = v.height }; withAnimation(step == .page ? nil : pace(Motion.morph)) { room = v } } })
                 .onChange(of: unfolded) { open in // la feuille est déjà pleine : les lignes viennent sous les yeux
                     guard open else { return }
                     Task { await pause(0.05); withAnimation(still ? nil : Motion.change) { reader.scrollTo("ticket", anchor: .bottom) } }
@@ -79,28 +83,30 @@ struct StampMoment<Foot: View>: View {
             won = got
         }
         .task { await play() }
-        .onChange(of: won) { _ in if over { stick(won ?? []) } } // arrivés après la fin : ils se collent quand même
+        .onChange(of: won) { _ in if over { lay(); stick(won ?? []) } } // arrivés après la fin : ils se collent quand même
         #if DEBUG
         .onChange(of: router.anchor) { if $0 == "feuille:passer" { finish(); router.anchor = nil } else if $0 == "feuille:detail" { unfolded = true; router.anchor = nil } }
         #endif
     }
 
-    @ViewBuilder private var said: some View {
-        if came(.title) {
-            VStack(alignment: .leading, spacing: T.s4) {
-                VStack(alignment: .leading, spacing: T.s1) {
-                    PosterText(text: ticket.title.replacingOccurrences(of: " !", with: "\u{00A0}!"), font: .poster).foregroundStyle(T.cobalt).fixedSize(horizontal: false, vertical: true).accessibilityAddTraits(.isHeader)
-                    if !ticket.fresh { Text(ticket.text).font(.body).foregroundStyle(T.cobalt).fixedSize(horizontal: false, vertical: true) } // confirmée à l'instant : le cachet l'a dit, la règle est dans le détail
-                }
-                if !ticket.won.isEmpty, !laid.isEmpty || over && won != nil { stickers } // encore en lecture : rien, plutôt qu'un nombre sans dessin
-                if came(.receipt), ticket.fresh || ticket.woffees > 0 || !ticket.context.isEmpty || !ticket.lines.isEmpty { receipt.id("ticket").transition(.opacity) }
-                if came(.receipt), AppRouter.isV3 {
-                    if let bon = ticket.bon { BonAsk(title: bon.title) { dismiss(); router.visit(ShopScreen.bon(bon.id).site) } }
-                    if let q = ticket.question { QuestionAsk(question: q, visit: ticket.visitId) }
-                }
+    private var said: some View {
+        VStack(alignment: .leading, spacing: T.s4) {
+            VStack(alignment: .leading, spacing: T.s1) {
+                PosterText(text: ticket.title.replacingOccurrences(of: " !", with: "\u{00A0}!"), font: .poster).foregroundStyle(T.cobalt).fixedSize(horizontal: false, vertical: true).accessibilityAddTraits(.isHeader)
+                if !ticket.fresh { Text(ticket.text).font(.body).foregroundStyle(T.cobalt).fixedSize(horizontal: false, vertical: true) } // confirmée à l'instant : le cachet l'a dit, la règle est dans le détail
             }
-            .padding(.horizontal, T.s4).padding(.vertical, T.s4).frame(maxWidth: .infinity, alignment: .leading)
-        } else { Color.clear.frame(height: T.s4) }
+            .opacity(came(.title) ? 1 : 0).accessibilityHidden(!came(.title)) // sa place est là dès le début : la page ne bouge pas sous le tampon
+            if came(.rest), !ticket.won.isEmpty, let laid { stickers(laid) } // encore en lecture : rien, plutôt qu'un nombre sans dessin
+            if came(.rest) { after.opacity(came(.receipt) ? 1 : 0).allowsHitTesting(came(.receipt)).accessibilityHidden(!came(.receipt)) }
+        }
+        .padding(.horizontal, T.s4).padding(.vertical, T.s4).frame(maxWidth: .infinity, alignment: .leading)
+    }
+    @ViewBuilder private var after: some View {
+        if ticket.fresh || ticket.woffees > 0 || !ticket.context.isEmpty || !ticket.lines.isEmpty { receipt.id("ticket") }
+        if AppRouter.isV3 {
+            if let bon = ticket.bon { BonAsk(title: bon.title) { dismiss(); router.visit(ShopScreen.bon(bon.id).site) } }
+            if let q = ticket.question { QuestionAsk(question: q, visit: ticket.visitId) }
+        }
     }
 
     // MARK: La page
@@ -112,7 +118,7 @@ struct StampMoment<Foot: View>: View {
     private var least: CGFloat { side + T.s5 * 2 }
     /// Une page du passeport : elle remplit ce que le reste laisse, et n'est jamais plus basse que son cachet.
     private var tall: CGFloat { ticket.fresh ? max(least, room.height - words) : least }
-    private var big: CGFloat { staged ? max(side, min(wide * 0.74, room.height * 0.46, 300)) : side }
+    private var big: CGFloat { staged ? max(side, min(wide * 0.74, full * 0.46, 300)) : side }
 
     private var paper: some View {
         let near = max(0, min(84, (wide - side) / 2 - T.s2, (least - T.s2 * 3) / 2)) // deux l'un sous l'autre tiennent, même la page rangée
@@ -135,13 +141,13 @@ struct StampMoment<Foot: View>: View {
 
     // MARK: Les stickers
 
-    private var stickers: some View {
+    private func stickers(_ laid: [Passport.Sticker]) -> some View {
         let n = laid.isEmpty ? ticket.won.count : laid.count, side: CGFloat = ticket.won.count < 3 ? 100 : 88
         return VStack(alignment: .leading, spacing: T.s2) {
             Text(n == 1 ? "1 sticker gagné" : "\(n) stickers gagnés").font(.body.bold()).foregroundStyle(T.cobalt).contentTransition(.identity)
-            if won?.isEmpty == true {
+            if laid.isEmpty {
                 Text(n == 1 ? "Il t’attend dans ton Passeport." : "Ils t’attendent dans ton Passeport.").font(.body).foregroundStyle(T.cobalt).fixedSize(horizontal: false, vertical: true)
-            } else if !laid.isEmpty {
+            } else {
                 Rangs(columns: size.isAccessibilitySize ? 1 : min(laid.count, 3), gap: T.s2, rowGap: T.s3) {
                     ForEach(laid) { s in
                         VStack(spacing: T.s1) {
@@ -199,14 +205,16 @@ struct StampMoment<Foot: View>: View {
             await pause(Blow.seconds * 0.9)
             guard here else { return }
             withAnimation(pace(.easeOut(duration: 1.4))) { wet = 0 } // elle sèche
-            arrive(.rest)
-            await pause(0.2)
         } else if stamps {
             wet = 0; counted = true
             withAnimation(Motion.change) { strike = 1 }
             knock()
         }
+        // Lus d'abord : leur place fait partie du mouvement.
         for _ in 0..<12 where won == nil && !ticket.won.isEmpty && here { await pause(0.05) } // la lecture du Passeport a eu tout le geste pour arriver
+        guard here else { return }
+        lay(); arrive(.rest)
+        await pause(DesignTokens.tMorph * 1.5) // la page s'est rangée : on colle sur du papier qui ne bouge plus, et jamais dans le coup d'avant
         let each = min(0.24, 0.72 / Double(max(1, ticket.won.count)))
         await oneByOne(won ?? [], while: { here }, pause: { await pause(each) }) { stick([$0]) }
         guard here else { return }
@@ -215,7 +223,7 @@ struct StampMoment<Foot: View>: View {
         await pause(0.45)
         guard here else { return }
         over = true
-        stick(won ?? [])
+        lay(); stick(won ?? [])
     }
     /// La scène continue : personne ne l'a finie, et la feuille est toujours là.
     private var here: Bool { !over && !Task.isCancelled && there }
@@ -227,15 +235,16 @@ struct StampMoment<Foot: View>: View {
         guard step.rawValue < s.rawValue else { return }
         withAnimation(pace(Motion.morph)) { step = s }
     }
+    private func lay() { if laid == nil, let won { withAnimation(still ? Motion.change : pace(Motion.morph)) { laid = won } } }
     /// Vu ici : le Passeport ne le révélera pas une seconde fois. Fermée avant, la feuille le lui laisse.
     private func stick(_ list: [Passport.Sticker], quiet: Bool = false) {
-        let new = list.filter { s in !laid.contains { $0.id == s.id } }
-        guard !new.isEmpty, there else { return }
+        guard there else { return }
+        let new = list.filter { given.insert($0.id).inserted }
+        guard !new.isEmpty else { return }
         if UIAccessibility.isVoiceOverRunning { // après ce qu'il est en train de dire
             UIAccessibility.post(notification: .announcement, argument: NSAttributedString(string: Passport.said(new), attributes: [.accessibilitySpeechQueueAnnouncement: true]))
         }
         new.forEach { passport.stuck($0.id) }
-        withAnimation(still ? Motion.change : pace(Motion.morph)) { laid += new }
         Task {
             await pause(0.03) // posé d'abord, collé ensuite : il tombe à sa place
             withAnimation(still ? Motion.change : pace(Motion.press)) { stuck.formUnion(new.map(\.id)) }
@@ -247,7 +256,7 @@ struct StampMoment<Foot: View>: View {
         over = true // le tampon en l'air s'efface, il ne finit pas sa course
         var now = Transaction(); now.disablesAnimations = true
         withTransaction(now) { strike = 1 }
-        arrive(.receipt)
+        lay(); arrive(.receipt)
         withAnimation(Motion.change) { wet = 0; counted = true }
         let before = shock
         knock()

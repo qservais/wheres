@@ -145,24 +145,32 @@ private struct PassportShape: View {
     @Environment(\.dynamicTypeSize) private var size
     var body: some View {
         PageShape(label: "Chargement de ton passeport") {
-            VStack(alignment: .leading, spacing: T.s2) {
-                HStack(spacing: T.s3) {
-                    VStack(alignment: .leading, spacing: 2) { PosterText(text: "Ville", font: .poster); Text("Tes cafés ici").font(.body.bold()) }.frame(maxWidth: .infinity, alignment: .leading)
-                    if !size.isAccessibilitySize { T.paperLo.frame(width: 88, height: 60).rotationEffect(.degrees(-3)).frame(width: 96, height: 96) }
+            VStack(alignment: .leading, spacing: T.s6) { // les mêmes étages que `page` et CityPage : le contenu arrive sans rien déplacer
+                VStack(alignment: .leading, spacing: T.s4) {
+                    VStack(alignment: .leading, spacing: T.s2) {
+                        HStack(alignment: .center, spacing: T.s3) {
+                            VStack(alignment: .leading, spacing: 2) { PosterText(text: "Ville", font: .poster); Text("Tes cafés ici").font(.body.bold()) }.frame(maxWidth: .infinity, alignment: .leading)
+                            if !size.isAccessibilitySize { T.paperLo.frame(width: 88, height: 60).rotationEffect(.degrees(-3)).frame(width: 96, height: 96) }
+                        }
+                        line { InkBar(share: 0); Button("Explorer") {}.buttonStyle(SmallAct()).fixedSize().unredacted().hidden().overlay { Capsule().fill(T.paperLo) } }
+                    }
+                    VStack(spacing: 0) {
+                        Leaf(visits: [], first: false, wide: wide, open: { _ in }, stamp: {}, waiting: true)
+                        if !size.isAccessibilitySize { Text("Les mois").font(.subheadline.weight(.semibold)).frame(height: T.tap) }
+                        NavRow(title: "Tout mon journal")
+                    }
+                    .background { GeometryReader { g in Color.clear.onAppear { wide = g.size.width }.onChange(of: g.size.width) { wide = $0 } } }
                 }
-                HStack(spacing: T.s3) { InkBar(share: 0); Capsule().fill(T.paperLo).frame(width: 92, height: T.tap) }
+                VStack(alignment: .leading, spacing: T.s3) {
+                    SectionTitle(text: "Ma planche")
+                    Rangs(columns: 3, gap: T.s2, rowGap: T.s4) { ForEach(0..<6, id: \.self) { _ in Circle().fill(T.paperLo).frame(width: art, height: art).frame(maxWidth: .infinity) } }
+                        .padding(.vertical, T.s5).padding(.horizontal, T.s2).background(T.paperHi)
+                }
             }
-            VStack(spacing: 0) {
-                Leaf(visits: [], first: false, wide: wide, open: { _ in }, stamp: {}, waiting: true)
-                Text("Les mois").font(.subheadline.weight(.semibold)).frame(height: T.tap)
-                NavRow(title: "Tout mon journal")
-            }
-            .background { GeometryReader { g in Color.clear.onAppear { wide = g.size.width }.onChange(of: g.size.width) { wide = $0 } } }
-            SectionTitle(text: "Ma planche").padding(.top, T.s2)
-            Rangs(columns: 3, gap: T.s2, rowGap: T.s4) { ForEach(0..<6, id: \.self) { _ in Circle().fill(T.paperLo).frame(width: 88, height: 88).frame(maxWidth: .infinity) } }
-                .padding(.vertical, T.s5).padding(.horizontal, T.s2).background(T.paperHi)
         }
     }
+    private var art: CGFloat { size.isAccessibilitySize ? 80 : 96 }
+    private var line: AnyLayout { size.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: T.s2)) : AnyLayout(HStackLayout(spacing: T.s3)) }
 }
 
 /// « Cette semaine » : la série et la quête, avec les phrases du site.

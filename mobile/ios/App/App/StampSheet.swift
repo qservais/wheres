@@ -11,7 +11,10 @@ struct StampSheet: View {
     @EnvironmentObject private var router: AppRouter
     @Environment(\.dismiss) private var dismiss
     @Environment(\.dynamicTypeSize) private var size
+    @Environment(\.scenePhase) private var phase
     @State private var flow = Stamp.Flow()
+    /// Le bouton touché : l'attente et la suite se disent chez lui.
+    @State private var touched = Stamp.Mode.onsite
     @State private var message: String?
     @State private var ticket: Stamp.Ticket?
     /// nil tant que le membre n'a pas touché au calendrier : le serveur prend son jour (Stamp.visitedOn).
@@ -53,6 +56,7 @@ struct StampSheet: View {
         .onChange(of: flow.busy) { router.stampBusy = $0 }
         .onChange(of: flow.busy || ticket != nil) { router.covers.keeps(Covers.sheet, $0) } // une demande venue d'ailleurs attend la fin de l'envoi, puis que le ticket soit fermé
         .onDisappear { router.stampBusy = false }
+        .onChange(of: phase) { if $0 == .active, refused, Self.locationAllowed { refused = false; message = nil } } // la position vient d'être permise dans les réglages
         .tint(T.cobalt)
         #if DEBUG
         .onChange(of: router.anchor) { step in // pilote de debug : « scroll:feuille:confirmer », « scroll:feuille:noter », « scroll:feuille:fermer »
@@ -78,51 +82,70 @@ struct StampSheet: View {
 
     // MARK: Choisir
 
-    @ViewBuilder private var choose: some View {
-        if confirmOnly { Label("Visite notée aujourd’hui", systemImage: "book.closed").font(.subheadline.bold()).foregroundStyle(T.cobalt) }
-        if let message {
-            HStack(spacing: 10) {
-                if flow.busy { ProgressView().tint(T.cobalt) }
-                Text(message).font(.subheadline.weight(.semibold)).foregroundStyle(T.cobalt).fixedSize(horizontal: false, vertical: true)
-            }
-            .accessibilityElement(children: .combine)
-        }
-        if flow.phase == .lost {
-            // Ni réponse, ni relecture : on relit encore, sans rien renvoyer. L'envoi ne revient que si le site dit que la visite n'y est pas.
-            if lostOtherDay { // la fiche ne parle que d'aujourd'hui : une visite d'un autre jour se retrouve dans le journal
-                Button("Vérifier dans mon journal") { dismiss(); router.journalPage() }.buttonStyle(ActStyle(main: true))
-            } else if AppRouter.isV3 {
-                Button("Vérifier") { verify() }.buttonStyle(ActStyle(main: true))
-            } else {
-                Button("Vérifier sur la fiche du site") { dismiss(); router.stampOnSite(cafe, fresh: true) }.buttonStyle(ActStyle(main: true))
-            }
-        } else {
-            options
-        }
-    }
-
     /// Une autre date qu'aujourd'hui : elle se note, elle ne se confirme pas (Stamp.fields).
     private var past: Bool { day.map { Heure.key($0) != Heure.key(Date()) } ?? false }
 
-    @ViewBuilder private var options: some View {
-        VStack(alignment: .leading, spacing: T.s5) {
+    /// Du toucher à la réponse, rien ne bouge : l'attente prend la place du titre dans le bouton touché, l'échec celle de la ligne sous lui.
+    @ViewBuilder private var choose: some View {
+        if before.confirmed == false { Label("Visite notée aujourd’hui", systemImage: "book.closed").font(.subheadline.bold()).foregroundStyle(T.cobalt) }
+        VStack(alignment: .leading, spacing: T.s2) {
             if !past {
                 VStack(alignment: .leading, spacing: T.s2) {
-                    Button { confirm() } label: { Label("Confirmer sur place", systemImage: "location.fill") }.buttonStyle(ActStyle(main: true)).disabled(flow.busy) // l'envoi est parti : le bouton se voit inactif (ActStyle)
-                    fine(Self.locationAllowed ? "Ta position est lue une fois, quand tu touches, puis oubliée." : AppRouter.isV3 ? "Demande ta position\u{00A0}: elle est lue une fois, puis oubliée." : "La position se permet sur la page du café\u{00A0}: «\u{00A0}Confirmer sur place\u{00A0}» t’y emmène.")
-                    if refused { settings }
+                    act(.onsite, "Confirmer sur place", icon: "location.fill", main: true, confirm)
+                    under(.onsite, Self.locationAllowed ? "Ta position est lue une fois, quand tu touches, puis oubliée." : AppRouter.isV3 ? "Demande ta position\u{00A0}: elle est lue une fois, puis oubliée." : "La position se permet sur la page du café\u{00A0}: «\u{00A0}Confirmer sur place\u{00A0}» t’y emmène.")
                 }
             }
-            if !confirmOnly { // une visite déjà notée aujourd'hui se confirme aujourd'hui
+            if before.confirmed != false { // une visite déjà notée aujourd'hui se confirme aujourd'hui
                 VStack(alignment: .leading, spacing: T.s2) {
-                    Button { note() } label: { Text("Noter ma visite") }.buttonStyle(ActStyle(main: past)).disabled(flow.busy)
-                    fine("Sans position\u{00A0}: elle remplit ton passeport, pas le classement.")
+                    act(.declared, "Noter ma visite", main: past, note)
                     when
+                    under(.declared, "Sans position\u{00A0}: elle remplit ton passeport, pas le classement.")
                 }
             }
         }
     }
-    private func fine(_ text: String) -> some View { Text(text.replacingOccurrences(of: " :", with: "\u{00A0}:")).font(.footnote).foregroundStyle(T.muted).fixedSize(horizontal: false, vertical: true) }
+
+    /// Un bouton de la feuille, toujours à la même place et à la même taille. Touché, il dit l'attente ; sans réponse, il devient « Vérifier »,
+    /// qui relit sans rien renvoyer : l'envoi ne revient que si le site dit que la visite n'y est pas. Position refusée : lui seul mène aux réglages.
+    private func act(_ mode: Stamp.Mode, _ title: String, icon: String? = nil, main: Bool, _ go: @escaping () -> Void) -> some View {
+        let mine = touched == mode, waits = mine && flow.busy, lost = mine && flow.phase == .lost
+        var (title, icon, go) = (title, icon, go)
+        if lost {
+            icon = nil
+            if lostOtherDay { title = "Vérifier dans mon journal"; go = { dismiss(); router.journalPage() } } // la fiche ne parle que d'aujourd'hui : une visite d'un autre jour se retrouve dans le journal
+            else if AppRouter.isV3 { title = "Vérifier"; go = verify }
+            else { title = "Vérifier sur la fiche du site"; go = { dismiss(); router.stampOnSite(cafe, fresh: true) } }
+        } else if mode == .onsite, refused, !waits {
+            title = "Ouvrir les réglages"; icon = nil
+            go = { if let url = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(url) } }
+        }
+        return Button(action: go) {
+            Group { if let icon { Label(title, systemImage: icon) } else { Text(title) } }
+                .frame(maxWidth: .infinity).opacity(waits ? 0 : 1)
+                .overlay {
+                    if waits, let message {
+                        HStack(spacing: T.s2) {
+                            if !size.isAccessibilitySize { ProgressView().tint(T.cobalt).controlSize(.small) }
+                            Text(message).lineLimit(size.isAccessibilitySize ? nil : 1).minimumScaleFactor(0.5)
+                        }
+                    }
+                }
+                .transaction { $0.animation = nil } // le doigt qui se lève anime le bouton : sans ça, les deux textes se superposent
+        }
+        .buttonStyle(ActStyle(main: main || lost)).accessibilityLabel(waits ? message ?? title : title)
+        .allowsHitTesting(!waits).disabled(!mine && flow.phase != .idle || mode == .declared && noted)
+    }
+
+    /// Sous un bouton : sa précision, ou ce qui n'a pas marché. La plus longue réponse y a déjà sa place ; en très grand texte, la feuille est pleine et défile.
+    private func under(_ mode: Stamp.Mode, _ usual: String?, room: [String] = [Stamp.Failure.unknown, Stamp.Failure.otherDay]) -> some View {
+        let said = { (text: String) in Text(text).font(.footnote.weight(.semibold)).foregroundStyle(T.cobalt).fixedSize(horizontal: false, vertical: true) }
+        return ZStack(alignment: .topLeading) {
+            if !size.isAccessibilitySize { ForEach(room, id: \.self) { said($0).hidden() } }
+            if touched == mode, !flow.busy, let message { said(message) }
+            else if let usual { Text(usual).font(.footnote).foregroundStyle(T.muted).fixedSize(horizontal: false, vertical: true) }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
 
     /// La date, en une ligne : aujourd'hui, ou celle d'une visite passée. Le jour est celui de Bruxelles, comme au serveur, où que soit le téléphone.
     private var when: some View {
@@ -133,12 +156,13 @@ struct StampSheet: View {
             DatePicker("Date de ta visite", selection: Binding { day ?? Date() } set: { day = $0 }, in: (Heure.date("2000-01-01") ?? .distantPast)...Date(), displayedComponents: .date).labelsHidden()
                 .environment(\.locale, Locale(identifier: "fr_BE")).environment(\.calendar, Cafe.calendar).environment(\.timeZone, Cafe.calendar.timeZone)
         }
-        .frame(minHeight: T.tap).disabled(flow.busy)
+        .frame(minHeight: T.tap).disabled(flow.phase != .idle || noted)
     }
 
     /// « Confirmer sur place » : une lecture de position, une seule. Pas encore permise : le téléphone pose sa question (V2 : la page du café la pose).
     private func confirm() {
         guard flow.begin(locating: true) else { return }
+        touched = .onsite
         let who = router.who // celui du geste : la position peut prendre dix secondes
         Perf.mark("stamp-confirm")
         guard AppRouter.isV3 || Stamp.confirm(locationAllowed: Self.locationAllowed) == .read else {
@@ -162,6 +186,7 @@ struct StampSheet: View {
 
     private func note() {
         guard flow.begin(locating: false) else { return }
+        touched = .declared
         let who = router.who
         Task { await send(.declared, by: who, nil) }
     }
@@ -231,11 +256,6 @@ struct StampSheet: View {
         UIAccessibility.post(notification: .announcement, argument: text)
     }
 
-    /// Position refusée au téléphone : lui seul peut la rendre.
-    private var settings: some View {
-        Button("Ouvrir les réglages") { if let url = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(url) } }.buttonStyle(ActStyle())
-    }
-
     // MARK: Rebonjour
 
     /// Déjà confirmé aujourd'hui : quand repasser, puis « Tamponner à nouveau ». L'heure tourne pendant que la feuille est ouverte.
@@ -245,20 +265,12 @@ struct StampSheet: View {
             VStack(alignment: .leading, spacing: 16) {
                 SectionTitle(text: copy.title)
                 if !copy.text.isEmpty { Text(copy.text).font(.body).foregroundStyle(T.cobalt).fixedSize(horizontal: false, vertical: true) }
-                if let message {
-                    HStack(spacing: 10) {
-                        if flow.busy { ProgressView().tint(T.cobalt) }
-                        Text(message).font(.subheadline.weight(.semibold)).foregroundStyle(T.cobalt).fixedSize(horizontal: false, vertical: true)
-                    }
-                    .accessibilityElement(children: .combine)
-                }
-                VStack(spacing: 12) {
-                    if state == .ready { Button { confirm() } label: { Label(message == nil || flow.busy ? "Tamponner à nouveau" : "Réessayer", systemImage: "location.fill") }.buttonStyle(ActStyle(main: true)) }
-                    if refused { settings }
+                VStack(alignment: .leading, spacing: T.s2) {
+                    if state == .ready { act(.onsite, message == nil || flow.busy ? "Tamponner à nouveau" : "Réessayer", icon: "location.fill", main: true, confirm) }
                     if state == .held { Button("Voir mon journal") { dismiss(); router.journal(of: cafe) }.buttonStyle(ActStyle(main: true)) }
                     if state == .stale { Button("Actualiser") { dismiss(); router.stamp(cafe) }.buttonStyle(ActStyle(main: true)) } // minuit est passé
+                    if state == .ready || message != nil { under(.onsite, nil, room: [Stamp.Back.failed, Stamp.Back.lost]) }
                 }
-                .disabled(flow.busy)
             }
         }
     }
