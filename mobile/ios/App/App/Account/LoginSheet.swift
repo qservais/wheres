@@ -8,6 +8,8 @@ struct LoginSheet: View {
     @EnvironmentObject private var router: AppRouter
     @Environment(\.dismiss) private var dismiss
     @FocusState private var typing: Bool
+    /// À part : le champ de l'adresse, en partant, reprenait au code le clavier qu'il venait d'avoir.
+    @FocusState private var coding: Bool
     /// Les conditions se lisent par-dessus, sans perdre ce qui est tapé.
     @State private var reading: Page?
     private struct Page: Identifiable { let id: String }
@@ -102,16 +104,16 @@ struct LoginSheet: View {
         text("Un code à 6 chiffres part vers \(to). Il est valable 10 minutes et ne sert qu’une fois.")
         if let error = model.error { Problem(text: error) }
         if let notice = model.notice { Label(notice, systemImage: "checkmark").font(.subheadline.bold()).foregroundStyle(T.cobalt) }
-        Field(label: "Code à 6 chiffres", focused: typing) {
+        Field(label: "Code à 6 chiffres", focused: coding) {
             TextField("", text: $model.code)
                 .textContentType(.oneTimeCode).keyboardType(.numberPad).font(.title.bold().monospacedDigit()).multilineTextAlignment(.center)
-                .focused($typing)
+                .focused($coding)
                 .onChange(of: model.code) { typed in
                     let digits = CodeMail.digits(typed)
                     if digits != typed { model.code = digits } else if digits.count == CodeMail.length { model.verify() } // collé ou proposé par iOS : il part tout seul
                 }
         }
-        .task { typing = true }
+        .task { coding = true }
         Button { model.verify() } label: { waiting("Valider", .verify) }
             .buttonStyle(ActStyle(main: true)).disabled(model.code.count < CodeMail.length)
         VStack(alignment: .leading, spacing: T.s3) {
