@@ -380,6 +380,27 @@ Le droit est vérifié à chaque appel, en base. `POST` : formulaire et `Accept:
 
 Valider un bon au comptoir : `POST /api/shop/validate/`. Répondre à un avis : `POST /api/reviews/{id}/reply/`.
 
+### Gestion
+
+Rôle administrateur, relu en base à chaque appel : 401 sans session, **404 pour tout autre membre**, comme une adresse qui n'existe pas. L'app ne montre l'entrée que si `admin` vaut `true` dans `GET /api/me/`. Aucun membre n'est nommé.
+
+- `GET /api/gestion/contributions/` : `?statut=`, `?type=`, `?ville=`, `?cafe=`, sans filtre tout ce qui est à traiter. `total`, `active`, `filters` (les choix et leurs libellés), `reopen` (fermetures dont la fin est passée), `contributions` : `id`, `name`, `city`, `kind`, `kindLabel`, `status`, `statusLabel`, `says`, `reports` (signalements identiques, celui-ci compris), `conflict`, `photo`, `receivedAt`, `late`. Cent au plus avec un statut.
+- `GET /api/gestion/contributions/{id}/` : la fiche (`cafe`), le tableau `rows` (`label`, `before`, `after`, `changed`) ou la phrase `says`, le mot du membre `text`, `photo`, `near` (déjà au guide ?), `twins`, `history`, `source`, `memberReason`, `next` (la suivante, une fois tranchée) et `decision`. `value` : la proposition brute, pour préremplir « Corriger ».
+- `decision` : `actions` permises ici, `confirm` (vrai : se reconnecter avant de décider), `blocked` (ce qui empêche de valider), `warning`, `managerMustKnow` (cocher « Le gérant de cette fiche est prévenu »), `undoNote`.
+- `GET /api/gestion/historique/` : `decisions` (`id`, `action`, `name`, `kindLabel`, `by`, `at`) et `next`, à renvoyer dans `?avant=`.
+- `GET /api/gestion/photo/{id}/` : l'image d'une proposition, avec la session.
+
+`POST /api/gestion/contributions/` : `id`, `action`, et selon l'action les champs du tableau. `{ message }` à montrer, ou `{ error }` : 403 `confirmer`, 422 avec la phrase à montrer.
+
+| `action` | Champs |
+|---|---|
+| `accept` | `source` (comment c'est vérifié), `gerant=oui` si `managerMustKnow`, `avec` répété (`twins` ouverts à régler aussi) |
+| `correct` | comme `accept`, plus les champs du sujet (voir « Proposer ») ; pour une photo, `credit` |
+| `refuse` | `raison`, lue par le membre ; `avec` |
+| `duplicate` | `de` : la proposition gardée |
+| `undo` | `raison?`, `gerant=oui` si `managerMustKnow` |
+| `review`, `reopen` | rien de plus |
+
 ## Carte
 
 `/api/cafes.json` suffit pour les points, les filtres, l'état d'ouverture, la photo et la distance (calculée sur l'appareil). Il n'y manque que ce qui dépend du membre : « déjà visité » vient de `cafes` dans `GET /api/me/journal/`. Le point important d'une photo recadrée (`focal`) n'est pas exposé : l'app centre l'image.

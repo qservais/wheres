@@ -465,8 +465,9 @@ export const listedCafe = (db: Db, id: string) => db.select({ id: cafes.id, slug
 /** Ce qu'on peut corriger sur une fiche, dans l'ordre proposé. Un nouveau café se propose sans fiche. */
 export const CAFE_KINDS = ['hours', 'exception', 'closure', 'address', 'attribute', 'photo', 'other'] as const satisfies readonly ContributionKind[];
 export const hasAttribute = (cafe: { tags: string[]; specialties: string[] }, a: Attribute) => (cafe[ATTRIBUTES[a].column] as string[]).includes(ATTRIBUTES[a].value);
+export const formHours = (db: Db, cafeId: string) => db.select({ weekday: openingHours.weekday, opens: openingHours.opens, closes: openingHours.closes }).from(openingHours).where(eq(openingHours.cafeId, cafeId)).orderBy(openingHours.weekday, openingHours.opens);
 /** La fiche qu'une proposition corrige, avec ses horaires. */
 export async function formCafe(db: Db, id: string) {
   const cafe = await listedCafe(db, id);
-  return cafe && { ...cafe, hours: await db.select({ weekday: openingHours.weekday, opens: openingHours.opens, closes: openingHours.closes }).from(openingHours).where(eq(openingHours.cafeId, id)).orderBy(openingHours.weekday, openingHours.opens) };
+  return cafe && { ...cafe, hours: await formHours(db, id) };
 }

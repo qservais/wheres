@@ -1,7 +1,6 @@
 ---
 // Une proposition : ce que dit la fiche, ce que dit le membre, et la décision. Les actions vont à /api/gestion/contributions/.
 import { env } from 'cloudflare:workers';
-import { asc, eq } from 'drizzle-orm';
 import Gestion from '../../../../../layouts/Gestion.astro';
 import ContribFields from '../../../../../components/ContribFields.astro';
 import Icon from '../../../../../components/Icon.astro';
@@ -9,12 +8,11 @@ import Photo from '../../../../../components/gestion/Photo.astro';
 import Twins from '../../../../../components/gestion/Twins.astro';
 import { confirmUrl, recentLogin, requireAdmin } from '../../../../../auth/guards';
 import { getDb } from '../../../../../db/client';
-import { openingHours } from '../../../../../db/schema';
-import { OPS_ACTOR } from '../../../../../domain/audit';
 import { OpsError } from '../../../../../domain/cafe-ops';
+import { formHours } from '../../../../../domain/contributions';
 import { contributionScreen, nextContribution, REOPENABLE } from '../../../../../domain/contribution-review';
-import { CONTRIBUTIONS_PATH, FLASH, type Flash, frDates, when } from '../../../../../lib/gestion';
-import { ACTION, says, WARNING } from '../../../../../lib/gestion-contributions';
+import { CONTRIBUTIONS_PATH, FLASH, type Flash, when } from '../../../../../lib/gestion';
+import { ACTION, actorName, cells, correctable, says, screenName, undoNote, warningOf } from '../../../../../lib/gestion-contributions';
 import { t } from '../../../../../lib/i18n';
 import '../../../../../styles/contrib.css';
 
@@ -24,14 +22,12 @@ const s = await contributionScreen(db, env.MEDIA, Astro.params.id ?? '').catch((
 if (!s) return new Response(null, { status: 404 });
 const { c, p, open } = s, cafe = s.cafe?.cafe, fresh = recentLogin(Astro.locals);
 const [hours, next] = await Promise.all([
-  open && cafe ? db.select({ weekday: openingHours.weekday, opens: openingHours.opens, closes: openingHours.closes }).from(openingHours).where(eq(openingHours.cafeId, cafe.id)).orderBy(asc(openingHours.weekday), asc(openingHours.opens)) : [],
+  open && cafe ? formHours(db, cafe.id) : [],
   open ? undefined : nextContribution(db),
 ]);
 const flash = Astro.cookies.has(FLASH) ? (Astro.cookies.get(FLASH)!.json() as Flash) : null;
 if (flash) Astro.cookies.delete(FLASH, { path: CONTRIBUTIONS_PATH });
-const name = cafe?.name ?? (p.kind === 'new_place' ? p.name : 'Café retiré du guide');
-const warning = WARNING[p.kind === 'closure' ? `closure.${p.state}` : p.kind === 'address' ? 'address.same' : p.kind === 'photo' ? `photo.${p.use}` : p.kind];
-const correctable = cafe && (['hours', 'exception', 'closure', 'address', 'attribute'].includes(p.kind) || (p.kind === 'photo' && p.use === 'gallery'));
+const name = screenName(p, cafe?.name), warning = warningOf(p);
 const action = '/api/gestion/contributions/';
 const say = (text: string) => says(c.kind, text);
 ---
@@ -53,7 +49,7 @@ const say = (text: string) => says(c.kind, text);
         {p.kind === 'other' || p.kind === 'photo' || p.kind === 'new_place' ? <p class="gst-say">{say(s.rows[0].after)}{p.kind === 'new_place' && p.link && <> <a href={p.link} target="_blank" rel="noopener noreferrer nofollow">Ouvrir le lien</a></>}</p> : (
           <table class="gst-cmp">
             <thead><tr><th scope="col"><span class="visually-hidden">Sujet</span></th><th scope="col">{open ? 'Fiche' : 'Avant'}</th><th scope="col">{open ? 'Proposé' : c.status === 'accepted' ? 'Publié' : 'Proposé'}</th></tr></thead>
-            <tbody>{s.rows.map((r) => <tr class:list={{ diff: r.before !== r.after }}><th scope="row">{r.label ?? t('fr', p.kind === 'attribute' ? `contrib.attr.${p.attribute}` : `contrib.kind.${c.kind}`)}</th><td>{frDates(r.before)}</td><td>{p.kind === 'attribute' ? r.after.split(' : ')[1] : frDates(r.after)}</td></tr>)}</tbody>
+            <tbody>{s.rows.map((x) => cells(c.kind, p, x)).map((r) => <tr class:list={{ diff: r.changed }}><th scope="row">{r.label}</th><td>{r.before}</td><td>{r.after}</td></tr>)}</tbody>
           </table>
         )}
         {p.text && <blockquote>{p.text}</blockquote>}
@@ -69,7 +65,7 @@ const say = (text: string) => says(c.kind, text);
       {s.history.length > 0 && (
         <section>
           <h2>Décisions</h2>
-          <ol class="gst-plain" role="list">{s.history.map((h) => <li>{ACTION[h.action] ?? h.action} <small>{when(h.at)}, {h.actor === me.id ? 'par toi' : h.actor === OPS_ACTOR ? 'par Claude' : 'par la rédaction'}</small></li>)}</ol>
+          <ol class="gst-plain" role="list">{s.history.map((h) => <li>{ACTION[h.action] ?? h.action} <small>{when(h.at)}, par {actorName(h.actor, me.id)}</small></li>)}</ol>
           {c.source && <p class="gst-src">Vérifié : {c.source}</p>}
           {c.memberReason && <p class="gst-src">Dit au membre : {c.memberReason}</p>}
         </section>
@@ -96,7 +92,7 @@ const say = (text: string) => says(c.kind, text);
               </form>
             </details>
           )}
-          {correctable && (
+          {cafe && correctable(p) && (
             <details name="decision">
               <summary><Icon name="edit" size={20} />Corriger, puis valider</summary>
               <form method="post" action={action} class="ctr">
@@ -138,7 +134,7 @@ const say = (text: string) => says(c.kind, text);
               <summary><Icon name="refresh" size={20} />Annuler la validation</summary>
               <form method="post" action={action}>
                 <input type="hidden" name="id" value={c.id} />
-                <p class="hint">{p.kind === 'photo' && c.mediaId ? 'La photo quitte la fiche. Tu peux la remettre pendant 90 jours.' : p.kind === 'new_place' || p.kind === 'other' ? 'La fiche du café ne bouge pas.' : 'La fiche reprend sa valeur d’avant.'} Les stickers du membre restent.</p>
+                <p class="hint">{undoNote(p, !!c.mediaId)}</p>
                 <label class="field">Un mot pour le membre, facultatif<textarea name="raison" rows="2" maxlength="500"></textarea></label>
                 {s.claimed && p.kind !== 'photo' && <label class="check"><input type="checkbox" name="gerant" value="oui" required /><span>Le gérant de cette fiche est prévenu.</span></label>}
                 <button class="act act-danger" name="action" value="undo">Annuler la validation</button>
