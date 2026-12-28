@@ -809,12 +809,52 @@ extension AppRouter {
             case "tags": filter.tags = Set(arg.split(separator: ",").map(String.init))
             case "opennow": filter.openNow = true
             case "explore": backToExplore()
+            case "bas": await Glisse.bottom()
+            case "glisser": await Glisse(arg).run()
             case "relais": _ = try? await web.webView?.evaluateJavaScript(arg, in: nil, contentWorld: .defaultClient) // dans le monde du relais : « relais:Object.defineProperty(navigator,'onLine',{get:()=>false}) »
             case "lire": Perf.mark("lu \((try? await web.webView?.evaluateJavaScript(arg)) ?? "rien")") // une mesure prise dans la page
             case "js": _ = try? await web.webView?.evaluateJavaScript(arg) // un clic dans le site : « js:document.querySelector('a[href="/fr/explore/"]').click() »
             default: break
             }
         }
+    }
+}
+
+/// « bas » va au bout de l'écran affiché ; « glisser:<nom> » le parcourt en 4 s et compte les images en retard. Au simulateur, le résultat vaut
+/// pour comparer deux versions sur le même Mac, pas pour un iPhone.
+@MainActor private final class Glisse: NSObject {
+    private let name: String
+    private var last = 0.0, start = 0.0, frames = 0, late = 0, worst = 0.0, done: CheckedContinuation<Void, Never>?
+    private weak var view = Glisse.front
+    init(_ name: String) { self.name = name }
+    private static var front: UIScrollView? {
+        guard let window = UIApplication.shared.connectedScenes.compactMap({ ($0 as? UIWindowScene)?.keyWindow }).first else { return nil }
+        var view = window.hitTest(CGPoint(x: window.bounds.midX, y: window.bounds.midY), with: nil), found: UIScrollView?
+        while let v = view { if let s = v as? UIScrollView, end(s) > 0 { found = s }; view = v.superview }
+        return found
+    }
+    private static func end(_ s: UIScrollView) -> CGFloat { s.contentSize.height + s.adjustedContentInset.bottom - s.bounds.height }
+    static func bottom() async {
+        for _ in 0..<8 { // une liste paresseuse grandit en chemin
+            guard let s = front else { return }
+            s.setContentOffset(CGPoint(x: 0, y: max(-s.adjustedContentInset.top, end(s))), animated: false)
+            try? await Task.sleep(nanoseconds: 150_000_000)
+        }
+    }
+    func run() async {
+        let link = CADisplayLink(target: self, selector: #selector(tick))
+        await withCheckedContinuation { done = $0; link.add(to: .main, forMode: .common) }
+        link.invalidate()
+        Perf.mark("glisse \(name) images=\(frames) retards=\(late) pire=\(Int(worst * 1000))ms")
+    }
+    @objc private func tick(_ link: CADisplayLink) {
+        if start == 0 { start = link.timestamp } else {
+            let gap = link.timestamp - last; frames += 1; worst = max(worst, gap)
+            if gap > link.duration * 1.5 { late += 1 }
+        }
+        last = link.timestamp
+        if let view { view.contentOffset.y = min(Self.end(view), view.contentOffset.y + 12) }
+        if link.timestamp - start > 4 { done?.resume(); done = nil }
     }
 }
 
