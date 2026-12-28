@@ -533,6 +533,12 @@ it('un lien d’un texte passe par le routeur, et les cafés visités suivent le
   expect(ville).toContain('.onReceive(router.passport.$life.dropFirst()) { _ in seen = nil;');
 });
 
+it('un tampon confirmé après l’arrivée d’un autre membre ne lui met ni rond ni sticker', () => {
+  const code = Object.values(import.meta.glob<string>('../../mobile/ios/App/App/StampSheet.swift', { query: '?raw', import: 'default', eager: true }))[0];
+  expect(code).toMatch(/let got = Stamp\.Ticket\(body\) \{\n\s*guard life == router\.passport\.life else \{ return flow\.finished\(\) \}/);
+  expect(code).toContain('if case .recorded = found, life == router.passport.life { router.store.visited(');
+});
+
 describe('app iPhone : pour qui elle écrit', () => {
   const swift = import.meta.glob<string>('../../mobile/ios/App/App/**/*.swift', { query: '?raw', import: 'default', eager: true });
   const file = (name: string) => Object.entries(swift).find(([f]) => f.endsWith(`/${name}`))![1];

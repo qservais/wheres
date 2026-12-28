@@ -16,9 +16,9 @@ final class ShopModel: ObservableObject {
     private var bonId: String?
 
     private var intents = Intentions()
-    /// Les offres dont le débit reste incertain, et le repère du membre qui les a demandées (« » : inconnu). Survit à la fin de session, où la clé
+    /// Les échanges dont le débit reste incertain, par clé : l'offre, et le repère du membre qui l'a demandée (« » : inconnu). Survit à la fin de session, où la clé
     /// s'efface : une clé neuve débiterait une seconde fois.
-    private var doubts: [String: String] = [:]
+    private var doubts: [String: (offer: String, who: String)] = [:]
     /// « Mes bons » dit pourquoi il s'ouvre à la place de l'échange.
     @Published var unsure = false
     /// Le membre du moment, puis les lectures : une réponse demandée avant ne compte plus.
@@ -87,9 +87,10 @@ final class ShopModel: ObservableObject {
     }
 
     /// Un débit incertain, et c'est peut-être le sien.
-    private func doubtful(_ id: String) -> Bool { doubts[id].map { $0.isEmpty || router.who == nil || $0 == router.who } ?? false }
+    private func doubtful(_ id: String) -> Bool { doubts.values.contains { mine($0, id) } }
+    private func mine(_ d: (offer: String, who: String), _ id: String) -> Bool { d.offer == id && (d.who.isEmpty || router.who == nil || d.who == router.who) }
     /// « Mes bons » d'abord. Une fois vus, l'échange redevient ordinaire.
-    private func checkBons(_ id: String) { doubts[id] = nil; unsure = true; router.nav.push(.shop(.bons)) }
+    private func checkBons(_ id: String) { doubts = doubts.filter { !mine($0.value, id) }; unsure = true; router.nav.push(.shop(.bons)) }
 
     // MARK: Échanger
 
@@ -105,11 +106,17 @@ final class ShopModel: ObservableObject {
         Haptic.action()
         let mine = life, who = router.who
         let key: String? = if case .offer = item { intents.key(for: item.id) } else { nil }
+        // Noté avant l'envoi : la session peut tomber avant la réponse, même si l'échange aboutit.
+        let had = key.map { doubts[$0] != nil } ?? false
+        if let key { doubts[key] = (item.id, who ?? "") }
         let outcome = await Exchange.run(send: {
             let r = if let key { await router.write(.redeem, by: who, ["offerId": item.id, "key": key]) } else { await router.write(.sticker, by: who, ["stickerId": item.id]) }
             if mine == life, r?.status == 200, let left = r?.body["balance"] as? Int { router.woffees = left }
             let reply = Exchange.Reply(r.map { ($0.status, $0.body) }, proof: key.map { ("id", $0) } ?? ("stickerId", item.id))
-            if key != nil, reply == .lost { doubts[item.id] = who ?? "" }
+            switch reply {
+            case .guest, .slow, .refused: if let key, !had { doubts[key] = nil } // rien n'a été débité ; un envoi d'avant, peut-être
+            case .done, .lost: break
+            }
             return reply
         }, landed: {
             guard let now = await after() else { return nil }
@@ -118,7 +125,7 @@ final class ShopModel: ObservableObject {
         guard mine == life else { return nil }
         busy = nil
         switch outcome {
-        case .done, .refused: intents.settled(item.id); if doubtful(item.id) { doubts[item.id] = nil } // le site a tranché : le prochain échange sera une autre intention
+        case .done, .refused: intents.settled(item.id); if let key { doubts[key] = nil } // le site a tranché : le prochain échange sera une autre intention
         case .guest, .slow, .notDone, .unknown: break
         }
         if outcome == .done { Haptic.success(); router.passport.outdated() } // la planche et les widgets suivent
