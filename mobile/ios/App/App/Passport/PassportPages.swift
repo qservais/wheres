@@ -134,25 +134,32 @@ private struct Leaves<Page: View>: UIViewControllerRepresentable {
         return book
     }
     func updateUIViewController(_ book: UIPageViewController, context: Context) {
-        let hand = context.coordinator
-        hand.book = self
-        guard !hand.turning, let shown = book.viewControllers?.first as? Sheet else { return }
-        let wanted = min(at, count - 1)
-        if shown.index == wanted { shown.rootView = page(wanted); return }
-        if still {
-            let fade = CATransition(); fade.type = .fade; fade.duration = DesignTokens.tChange
-            book.view.layer.add(fade, forKey: "fondu")
-        }
-        hand.turning = !still
-        book.setViewControllers([hand.leaf(wanted)], direction: wanted < shown.index ? .forward : .reverse, animated: !still) { _ in hand.turning = false }
+        context.coordinator.book = self
+        context.coordinator.follow(book)
     }
 
     final class Sheet: UIHostingController<Page> { var index = 0 }
 
     final class Hand: NSObject, UIPageViewControllerDataSource, UIPageViewControllerDelegate, UIGestureRecognizerDelegate {
         var book: Leaves
-        var turning = false
-        init(_ book: Leaves) { self.book = book }
+        private var turn: Folio.Turn
+        init(_ book: Leaves) { self.book = book; turn = Folio.Turn(book.at) }
+        /// Va à la page demandée ; celle qui tourne finit d'abord, puis on regarde si une autre a été demandée depuis.
+        func follow(_ p: UIPageViewController) {
+            let from = turn.shown
+            guard let wanted = turn.go(to: book.at, of: book.count) else {
+                if !turn.busy, let shown = p.viewControllers?.first as? Sheet { shown.rootView = book.page(shown.index) }
+                return
+            }
+            if book.still {
+                let fade = CATransition(); fade.type = .fade; fade.duration = DesignTokens.tChange
+                p.view.layer.add(fade, forKey: "fondu")
+            }
+            p.setViewControllers([leaf(wanted)], direction: wanted < from ? .forward : .reverse, animated: !book.still) { [weak self, weak p] _ in
+                self?.turn.land(on: wanted)
+                DispatchQueue.main.async { if let self, let p { self.follow(p) } } // jamais depuis la fin de l'autre : le système s'y perd
+            }
+        }
         func leaf(_ i: Int) -> Sheet {
             let s = Sheet(rootView: book.page(i))
             s.index = i; s.view.backgroundColor = UIColor(T.paperHi)
@@ -161,10 +168,11 @@ private struct Leaves<Page: View>: UIViewControllerRepresentable {
         }
         func pageViewController(_ p: UIPageViewController, viewControllerBefore c: UIViewController) -> UIViewController? { (c as? Sheet).flatMap { $0.index + 1 < book.count ? leaf($0.index + 1) : nil } }
         func pageViewController(_ p: UIPageViewController, viewControllerAfter c: UIViewController) -> UIViewController? { (c as? Sheet).flatMap { $0.index > 0 ? leaf($0.index - 1) : nil } }
-        func pageViewController(_ p: UIPageViewController, willTransitionTo next: [UIViewController]) { turning = true }
+        func pageViewController(_ p: UIPageViewController, willTransitionTo next: [UIViewController]) { turn.grab() }
         func pageViewController(_ p: UIPageViewController, didFinishAnimating done: Bool, previousViewControllers: [UIViewController], transitionCompleted: Bool) {
-            turning = false
-            guard transitionCompleted, let s = p.viewControllers?.first as? Sheet else { return }
+            guard let s = p.viewControllers?.first as? Sheet else { return }
+            turn.land(on: s.index)
+            guard transitionCompleted else { return follow(p) }
             Haptic.choice()
             book.at = s.index
         }

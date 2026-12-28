@@ -123,6 +123,20 @@ import Foundation
     }
 
     static func dates() {
+        // Les gains nommés dans la réponse du tampon : présents, absents, incomplets, sans dessin.
+        let one: [String: Any] = ["id": "un", "name": "Un", "description": "Test.", "family": "ville", "art": NSNull(), "seen": false]
+        let got = Passport.gains(["newBadges": ["un"], "stickers": [one]])
+        precondition(got?.count == 1 && got?[0].art == nil && got?[0].seen == false && got?[0].name == "Un")
+        precondition(Passport.gains(["newBadges": ["un"]]) == nil && Passport.gains(["newBadges": ["un", "deux"], "stickers": [one]]) == nil, "pas tous là : le Passeport se relit")
+        precondition(Passport.gains(["newBadges": [String](), "stickers": [Any]()]) == [])
+        precondition(Passport.said(got!) == "Sticker gagné\u{00A0}: Un" && Passport.said(got! + got!) == "Stickers gagnés\u{00A0}: Un, Un")
+        // Deux touchers rapides sur la flèche : la page finit de tourner, puis rejoint celle de la légende.
+        var turn = Folio.Turn(0)
+        precondition(turn.go(to: 1, of: 4) == 1 && turn.go(to: 2, of: 4) == nil && turn.shown == 1)
+        turn.land(on: 1); precondition(turn.go(to: 2, of: 4) == 2)
+        turn.land(on: 2); precondition(turn.go(to: 2, of: 4) == nil && !turn.busy && turn.go(to: 9, of: 4) == 3)
+        turn.land(on: 3); turn.grab(); precondition(turn.go(to: 0, of: 4) == nil, "le doigt tient la page"); turn.land(on: 3); precondition(turn.go(to: 0, of: 4) == 0)
+        var shock = Premier(); precondition(shock.come() && !shock.come(), "un seul choc")
         precondition(Jour.full("2026-05-01") == "1er mai 2026" && Jour.full("2026-12") == "décembre 2026" && Jour.full(nil) == "Sans date" && Jour.full("2026-13-01") == "Sans date" && Jour.full("2026-02-") == "février 2026")
         precondition(Jour.cachet("2026-12-26") == ("26", "déc.", "2026") && Jour.cachet("2026-08").day == nil)
         // Valeurs de getStamp (src/lib/visit-stamps.ts).

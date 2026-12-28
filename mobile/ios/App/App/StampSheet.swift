@@ -119,7 +119,7 @@ struct StampSheet: View {
             }
         }
     }
-    private func fine(_ text: String) -> some View { Text(text).font(.footnote).foregroundStyle(T.muted).fixedSize(horizontal: false, vertical: true) }
+    private func fine(_ text: String) -> some View { Text(text.replacingOccurrences(of: " :", with: "\u{00A0}:")).font(.footnote).foregroundStyle(T.muted).fixedSize(horizontal: false, vertical: true) }
 
     /// La date, en une ligne : aujourd'hui, ou celle d'une visite passée. Le jour est celui de Bruxelles, comme au serveur, où que soit le téléphone.
     private var when: some View {
@@ -179,7 +179,7 @@ struct StampSheet: View {
             router.webStale = true
             router.map.visited.insert(cafe.id) // son rond passe en Tomate sur la Carte
             if !got.back { router.visitRecorded(confirmed: got.status == .confirmed) }
-            router.passport.won(got.won)
+            router.passport.won(got.won, given: Passport.gains(body))
             router.passport.keep(Stamp.Trace(got, now: Date()), cafe.id)
             ticket = got // la suite est à StampMoment : le cachet, les stickers, les woffees
             UIAccessibility.post(notification: .screenChanged, argument: "\(got.title) \(got.text)") // un nouvel écran : VoiceOver s'y pose

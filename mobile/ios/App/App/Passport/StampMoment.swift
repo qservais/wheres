@@ -21,7 +21,8 @@ struct StampMoment<Foot: View>: View {
     /// Le geste entier, de 0 à 1 (Strike) : le tampon, le papier et l'encre lisent le même temps, aucun ne part avant l'autre.
     @State private var strike = 0.0
     @State private var wet = 1.0
-    /// Lus dans le Passeport : la réponse du tampon ne donne que leurs identifiants. nil tant qu'on lit.
+    @State private var shock = Premier()
+    /// Donnés par la réponse du tampon, sinon lus dans le Passeport. nil tant qu'on lit.
     @State private var won: [Passport.Sticker]?
     /// Posés sur la page, puis collés : l'un après l'autre.
     @State private var laid: [Passport.Sticker] = []
@@ -49,6 +50,8 @@ struct StampMoment<Foot: View>: View {
                     }
                     .background(Measure())
                 }
+                .contentShape(Rectangle())
+                .simultaneousGesture(TapGesture().onEnded { if !over { finish() } }) // pas sur le pied : son bouton quitte la scène, il ne la finit pas
                 .background(GeometryReader { g in Color.clear.onAppear { room = g.size }.onChange(of: g.size) { v in withAnimation(step == .page ? nil : pace(Motion.morph)) { room = v } } })
                 .onChange(of: unfolded) { open in // la feuille est déjà pleine : les lignes viennent sous les yeux
                     guard open else { return }
@@ -64,12 +67,14 @@ struct StampMoment<Foot: View>: View {
             if staged, !over { Color.clear.frame(width: big, height: big).modifier(Falling(share: strike, side: big)).frame(height: tall).allowsHitTesting(false).accessibilityHidden(true) }
         }
         .onPreferenceChange(Words.self) { h in withAnimation(step == .page ? nil : pace(Motion.morph)) { words = h } } // la page se range à mesure, le haut ne bouge pas
-        .contentShape(Rectangle())
-        .simultaneousGesture(TapGesture().onEnded { if !over { finish() } })
         .onAppear { around = Array((passport.heard.value?.recent ?? []).filter { $0.id != ticket.visitId }.prefix(4)) }
         .task {
             let got = await passport.bring(ticket.won)
-            for s in got { await passport.art(s) } // collés dessinés, jamais une page blanche
+            let _: Bool? = await firstAnswer(within: 3) { // collés dessinés, jamais une page blanche ; un dessin qui traîne ne retient pas les autres
+                await withTaskGroup(of: Void.self) { all in for s in got { all.addTask { await passport.art(s) } } }
+                return true
+            }
+            guard !Task.isCancelled else { return }
             won = got
         }
         .task { await play() }
@@ -86,7 +91,7 @@ struct StampMoment<Foot: View>: View {
                     PosterText(text: ticket.title.replacingOccurrences(of: " !", with: "\u{00A0}!"), font: .poster).foregroundStyle(T.cobalt).fixedSize(horizontal: false, vertical: true).accessibilityAddTraits(.isHeader)
                     if !ticket.fresh { Text(ticket.text).font(.body).foregroundStyle(T.cobalt).fixedSize(horizontal: false, vertical: true) } // confirmée à l'instant : le cachet l'a dit, la règle est dans le détail
                 }
-                if !ticket.won.isEmpty, !laid.isEmpty || over { stickers }
+                if !ticket.won.isEmpty, !laid.isEmpty || over && won != nil { stickers } // encore en lecture : rien, plutôt qu'un nombre sans dessin
                 if came(.receipt), ticket.fresh || ticket.woffees > 0 || !ticket.context.isEmpty || !ticket.lines.isEmpty { receipt.id("ticket").transition(.opacity) }
                 if came(.receipt), AppRouter.isV3 {
                     if let bon = ticket.bon { BonAsk(title: bon.title) { dismiss(); router.visit(ShopScreen.bon(bon.id).site) } }
@@ -120,7 +125,7 @@ struct StampMoment<Foot: View>: View {
             }
             .overlay {
                 CachetView(id: ticket.visitId, day: day, side: big, pale: !ticket.fresh, wet: ticket.fresh ? wet : 0)
-                    .modifier(Strike(share: strike, side: big, inks: staged && !over) { StampShock.hit(); arrive(.title) })
+                    .modifier(Strike(share: strike, side: big, inks: staged && !over) { if shock.come() { StampShock.hit() }; arrive(.title) })
                     .scaleEffect(came(.rest) ? side / big : 1)
             }
             .frame(height: tall).clipped()
@@ -130,7 +135,7 @@ struct StampMoment<Foot: View>: View {
     // MARK: Les stickers
 
     private var stickers: some View {
-        let n = over ? ticket.won.count : laid.count, side: CGFloat = ticket.won.count < 3 ? 100 : 88
+        let n = laid.isEmpty ? ticket.won.count : laid.count, side: CGFloat = ticket.won.count < 3 ? 100 : 88
         return VStack(alignment: .leading, spacing: T.s2) {
             Text(n == 1 ? "1 sticker gagné" : "\(n) stickers gagnés").font(.body.bold()).foregroundStyle(T.cobalt).contentTransition(.identity)
             if won?.isEmpty == true {
@@ -188,45 +193,50 @@ struct StampMoment<Foot: View>: View {
         if staged {
             StampShock.ready()
             await pause(0.32) // la feuille prend sa taille
-            guard !over else { return }
+            guard here else { return }
             withAnimation(pace(.linear(duration: Blow.seconds))) { strike = 1 }
             await pause(Blow.seconds * 0.9)
-            guard !over else { return }
+            guard here else { return }
             withAnimation(pace(.easeOut(duration: 1.4))) { wet = 0 } // elle sèche
             arrive(.rest)
             await pause(0.2)
         } else if stamps {
             wet = 0; counted = true
             withAnimation(Motion.change) { strike = 1 }
-            if ticket.fresh { Haptic.success() } else { Haptic.action() }
+            knock()
         }
-        for _ in 0..<12 where won == nil && !ticket.won.isEmpty && !over { await pause(0.05) } // la lecture du Passeport a eu tout le geste pour arriver
+        for _ in 0..<12 where won == nil && !ticket.won.isEmpty && here { await pause(0.05) } // la lecture du Passeport a eu tout le geste pour arriver
         let each = min(0.24, 0.72 / Double(max(1, ticket.won.count)))
-        for s in won ?? [] where !over {
-            stick([s])
-            await pause(each)
-        }
-        guard !over else { return }
+        await oneByOne(won ?? [], while: { here }, pause: { await pause(each) }) { stick([$0]) }
+        guard here else { return }
         arrive(.receipt)
         withAnimation(still ? nil : pace(.easeOut(duration: 0.45))) { counted = true }
         await pause(0.45)
+        guard here else { return }
         over = true
         stick(won ?? [])
     }
+    /// La scène continue : personne ne l'a finie, et la feuille est toujours là.
+    private var here: Bool { !over && !Task.isCancelled && router.sheet != nil }
+    /// Le choc n'a pas eu lieu à l'écran (animations réduites, VoiceOver, un toucher avant lui) : il se sent quand même, une fois.
+    private func knock() { if stamps, shock.come() { ticket.fresh ? Haptic.success() : Haptic.action() } }
     private func arrive(_ s: Step) {
         guard step.rawValue < s.rawValue else { return }
         withAnimation(pace(Motion.morph)) { step = s }
     }
     /// Vu ici : le Passeport ne le révélera pas une seconde fois. Fermée avant, la feuille le lui laisse.
-    private func stick(_ list: [Passport.Sticker]) {
+    private func stick(_ list: [Passport.Sticker], quiet: Bool = false) {
         let new = list.filter { s in !laid.contains { $0.id == s.id } }
-        guard !new.isEmpty else { return }
+        guard !new.isEmpty, router.sheet != nil else { return }
+        if UIAccessibility.isVoiceOverRunning { // après ce qu'il est en train de dire
+            UIAccessibility.post(notification: .announcement, argument: NSAttributedString(string: Passport.said(new), attributes: [.accessibilitySpeechQueueAnnouncement: true]))
+        }
         new.forEach { passport.stuck($0.id) }
         withAnimation(still ? Motion.change : pace(Motion.morph)) { laid += new }
         Task {
             await pause(0.03) // posé d'abord, collé ensuite : il tombe à sa place
             withAnimation(still ? Motion.change : pace(Motion.press)) { stuck.formUnion(new.map(\.id)) }
-            await pause(still ? 0 : DesignTokens.tTouch); Haptic.action()
+            await pause(still ? 0 : DesignTokens.tTouch); if !quiet { Haptic.action() }
         }
     }
     private func finish() {
@@ -236,7 +246,9 @@ struct StampMoment<Foot: View>: View {
         withTransaction(now) { strike = 1 }
         arrive(.receipt)
         withAnimation(Motion.change) { wet = 0; counted = true }
-        stick(won ?? [])
+        let before = shock
+        knock()
+        stick(won ?? [], quiet: before != shock) // un seul coup, pas deux
     }
     private func pause(_ seconds: Double) async { try? await Task.sleep(nanoseconds: UInt64(seconds * slow * 1_000_000_000)) }
     private func pace(_ a: Animation) -> Animation { a.speed(1 / slow) }

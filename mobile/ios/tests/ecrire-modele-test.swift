@@ -4,7 +4,7 @@ import SwiftUI
 // Les envois, avec un faux routeur : une réponse perdue ne crée jamais deux avis, deux passages ni deux propositions, et un brouillon ne se perd pas.
 enum Haptic { static func success() {}; static func action() {} }
 enum UIAccessibility { enum N { case announcement }; static func post(notification: N, argument: Any?) {} }
-@MainActor final class PassportStub { var dropped: [String] = []; func dropImage(_ p: String?) { if let p { dropped.append(p) } }; func outdated() {} }
+@MainActor final class PassportStub { var dropped: [String] = []; func dropImage(_ p: String?) { if let p { dropped.append(p) } }; func outdated() {}; var moves: [String] = []; func moved(visit id: String, to day: String?) { moves.append("\(id) \(day ?? "-")") } }
 @MainActor final class AppRouter {
     var signedIn: Bool? = true, who: String? = "A", woffees: Int?
     let passport = PassportStub()
@@ -67,7 +67,7 @@ func ok(_ body: [String: Any]) -> SiteAnswer { SiteAnswer(status: 200, body: bod
         r.answers = [nil]; r.reads[log] = ok(["signedIn": true, "passages": [visit()]])
         done = await m.erase(visit: "01V"); precondition(!done && m.facts["01V"] != nil)
         r.answers = [nil]; r.reads[log] = ok(["signedIn": true, "passages": [[String: Any]]()])
-        done = await m.erase(visit: "01V"); precondition(done && m.facts["01V"] == nil)
+        done = await m.erase(visit: "01V"); precondition(done && m.facts["01V"] == nil && r.passport.moves.last == "01V -", "supprimé : la fiche du café ne le dit plus d'aujourd'hui")
     }
 
     /// La date passe, puis le réseau tombe : « rien n'est parti » serait faux.

@@ -79,6 +79,15 @@ struct Passport: Equatable {
         }
     }
     /// Aussi la réponse de POST /api/me/stickers/ : la même forme, sans date.
+    /// Les gains d'un tampon, déjà nommés et dessinés dans sa réponse. nil : elle ne les donne pas tous, le Passeport relu le fera.
+    static func gains(_ body: [String: Any]) -> [Sticker]? {
+        guard body["stickers"] is [Any] else { return nil }
+        let given = stickers(body), ids = body["newBadges"] as? [String] ?? []
+        let known = ids.compactMap { id in given.first { $0.id == id } }
+        return known.count == ids.count ? known : nil
+    }
+    /// Ce que VoiceOver dit quand ils se collent.
+    static func said(_ stickers: [Sticker]) -> String { (stickers.count < 2 ? "Sticker gagné" : "Stickers gagnés") + "\u{00A0}: " + stickers.map(\.name).joined(separator: ", ") }
     static func stickers(_ body: [String: Any]) -> [Sticker] {
         body.list("stickers").compactMap { s in
             guard let id = s["id"] as? String, let name = s["name"] as? String else { return nil }
@@ -181,6 +190,21 @@ struct Claim: Equatable {
             return .wait(wait)
         default: return .nothing // panne, session perdue : la relecture du Passeport le dira
         }
+    }
+}
+
+/// Un geste du téléphone par événement réel : le premier passe, les suivants se taisent.
+struct Premier: Equatable {
+    private var done = false
+    mutating func come() -> Bool { defer { done = true }; return !done }
+}
+
+/// L'un après l'autre, tant que l'écran est là : ce qui n'a pas été posé n'a pas été vu.
+@MainActor func oneByOne<Item>(_ items: [Item], while there: () -> Bool, pause: () async -> Void, _ lay: (Item) -> Void) async {
+    for item in items {
+        guard there(), !Task.isCancelled else { return }
+        lay(item)
+        await pause()
     }
 }
 
@@ -375,6 +399,22 @@ struct Encre: Equatable {
 
 /// Les pages du passeport : la première garde une place pour le prochain tampon, les autres sont pleines. Sur chacune, du plus ancien au plus récent.
 enum Folio {
+    /// La page à l'écran, et celle qu'on a demandée. Une seule tourne à la fois : les touchers venus pendant ce temps se rattrapent à l'arrivée.
+    struct Turn: Equatable {
+        private(set) var shown: Int
+        private(set) var busy = false
+        init(_ shown: Int) { self.shown = shown }
+        /// La page vers laquelle tourner maintenant, ou nil : elle y est déjà, ou une autre tourne encore.
+        mutating func go(to wanted: Int, of count: Int) -> Int? {
+            let page = max(0, min(wanted, count - 1))
+            guard !busy, page != shown else { return nil }
+            shown = page; busy = true
+            return page
+        }
+        /// Le doigt a pris la page.
+        mutating func grab() { busy = true }
+        mutating func land(on page: Int) { shown = page; busy = false }
+    }
     static let places = 6
     static func pages(_ visits: [Passport.Visit]) -> [[Passport.Visit]] {
         var rest = visits[...], out = [Array(rest.prefix(places - 1).reversed())]

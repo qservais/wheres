@@ -130,11 +130,12 @@ final class WriteModel: ObservableObject {
                 switch r.verdict {
                 case .done: kept(step, id)
                 case .refused: if end == .done { end = r.verdict } // une date refusée n'empêche pas la note de partir
-                case .gone: drafts.visits[id] = nil; facts[id] = nil; end = .gone; break steps
+                case .gone: drafts.visits[id] = nil; facts[id] = nil; router.passport.moved(visit: id, to: nil); end = .gone; break steps
                 case .lost:
                     guard case .here(let now) = await find(id) else { end = .lost; break steps }
                     drafts.visits[id]?.settle(before: first, now: now)
                     facts[id] = now
+                    router.passport.moved(visit: id, to: now.day)
                     router.passport.dropImage(now.photo)
                     if drafts.visits[id]?.steps(from: now).isEmpty == false { end = .lost; break steps }
                 default: end = r.verdict; break steps
@@ -147,7 +148,7 @@ final class WriteModel: ObservableObject {
     }
     private func kept(_ step: VisitDraft.Step, _ id: String) {
         switch step {
-        case .date(let day): facts[id]?.day = day; drafts.visits[id]?.day = nil
+        case .date(let day): facts[id]?.day = day; router.passport.moved(visit: id, to: day); drafts.visits[id]?.day = nil
         case .drink(let key): facts[id]?.drink = key; drafts.visits[id]?.drink = nil
         case .note(let text, let photo):
             if !text.isEmpty { facts[id]?.note = text }
@@ -160,7 +161,7 @@ final class WriteModel: ObservableObject {
             let r = await send("/api/visits/\(id)/delete/", by: who)
             var v = r.verdict == .gone ? .done : r.verdict // déjà parti : c'est ce qu'on voulait
             if v == .lost, await find(id) == .absent { v = .done }
-            if v == .done { pay(r.body); drafts.visits[id] = nil; facts[id] = nil }
+            if v == .done { pay(r.body); drafts.visits[id] = nil; facts[id] = nil; router.passport.moved(visit: id, to: nil) }
             return v
         }
     }

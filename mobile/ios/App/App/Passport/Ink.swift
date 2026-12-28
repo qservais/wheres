@@ -29,22 +29,26 @@ struct InkMask: View {
 /// Le choc du tampon : un coup net, puis une traîne très courte. À lui seul ; un téléphone sans moteur garde la vibration d'un gain confirmé.
 @MainActor enum StampShock {
     private static var engine: CHHapticEngine?
-    /// Le moteur démarre avant le choc : il tomberait en retard sur l'image.
+    private static var player: CHHapticPatternPlayer?
+    /// Le moteur démarre et le coup se prépare avant le choc : il tomberait en retard sur l'image.
     static func ready() {
-        guard CHHapticEngine.capabilitiesForHardware().supportsHaptics else { return }
-        engine = try? CHHapticEngine()
-        engine?.isAutoShutdownEnabled = true
-        try? engine?.start()
+        engine = nil; player = nil
+        guard CHHapticEngine.capabilitiesForHardware().supportsHaptics, let new = try? CHHapticEngine() else { return }
+        new.playsHapticsOnly = true // ni session audio, ni musique coupée
+        new.isAutoShutdownEnabled = true
+        new.start { failed in
+            guard failed == nil else { return }
+            Task { @MainActor in engine = new; player = try? new.makePlayer(with: blow()) }
+        }
     }
     static func hit() {
+        do { guard let player else { return Haptic.success() }; try player.start(atTime: CHHapticTimeImmediate) } catch { Haptic.success() }
+    }
+    private static func blow() throws -> CHHapticPattern {
         let set = { (strong: Float, sharp: Float) in [CHHapticEventParameter(parameterID: .hapticIntensity, value: strong), CHHapticEventParameter(parameterID: .hapticSharpness, value: sharp)] }
         let events = [CHHapticEvent(eventType: .hapticTransient, parameters: set(1, 0.85), relativeTime: 0),
                       CHHapticEvent(eventType: .hapticContinuous, parameters: set(0.38, 0.15) + [CHHapticEventParameter(parameterID: .decayTime, value: 0.09), CHHapticEventParameter(parameterID: .sustained, value: 0)], relativeTime: 0.02, duration: 0.1)]
-        do {
-            guard let engine else { return Haptic.success() }
-            try engine.start()
-            try engine.makePlayer(with: CHHapticPattern(events: events, parameters: [])).start(atTime: CHHapticTimeImmediate)
-        } catch { Haptic.success() }
+        return try CHHapticPattern(events: events, parameters: [])
     }
 }
 
