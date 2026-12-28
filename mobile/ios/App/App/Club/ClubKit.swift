@@ -79,8 +79,9 @@ struct ClubDestination: View {
     }
 
     /// Un envoi à la fois, puis une relecture : elle seule dit ce qui est vrai. nil : un autre envoi est en route, ou le membre a changé.
+    /// `kept` : ce que le oui du site change à l'écran, posé tout de suite, sans attendre la relecture.
     /// `unless` : relit l'écran juste avant, et n'envoie rien si la réponse manque ou si elle dit pourquoi ne pas envoyer.
-    func send(_ path: String, _ fields: FormFields, file: FormFile? = nil, unless: ((Value) -> String?)? = nil) async -> (sent: Sent, body: [String: Any])? {
+    func send(_ path: String, _ fields: FormFields, file: FormFile? = nil, unless: ((Value) -> String?)? = nil, kept: ((inout Value) -> Void)? = nil) async -> (sent: Sent, body: [String: Any])? {
         guard !sending else { return nil }
         sending = true
         defer { sending = false }
@@ -99,9 +100,12 @@ struct ClubDestination: View {
         guard mine == member else { return nil }
         let sent = Sent(answer)
         if sent == .signIn { router.learned(signedIn: false); return (sent, [:]) }
+        if sent == .done, let kept { heard.grow(kept) }
         round += 1
         if await !read(), mine == member { heard.hear(nil) { _ in nil } } // ce qu'on montre date d'avant l'envoi : le dire
-        return mine == member ? (sent, answer?.body ?? [:]) : nil
+        guard mine == member else { return nil }
+        if sent == .done, let kept { heard.grow(kept) } // une copie relue en retard ne le défait pas
+        return (sent, answer?.body ?? [:])
     }
     /// La suite d'une liste.
     func grow(_ change: (inout Value) -> Void) { heard.grow(change) }

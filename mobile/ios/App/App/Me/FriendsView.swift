@@ -61,7 +61,7 @@ struct FriendsView: View {
     }
     /// Personne encore : deux cachets vides côte à côte, à l'encre pâle comme « Ton premier tampon ».
     private var pair: some View {
-        HStack(spacing: T.s3) { CachetBare(id: "premier-tampon", side: 104).rotationEffect(.degrees(-8)); CachetBare(id: "cafe-a-deux", side: 104).rotationEffect(.degrees(8)) }
+        HStack(spacing: T.s3) { CachetBare(id: "premier-tampon", side: 104, bean: true).rotationEffect(.degrees(-8)); CachetBare(id: "cafe-a-deux", side: 104, bean: true).rotationEffect(.degrees(8)) }
             .opacity(0.45).frame(maxWidth: .infinity)
     }
 

@@ -143,10 +143,9 @@ private struct OwnerReviews: View {
 
 /// Un envoi de l'espace gérant : la feuille ne se ferme que si le site a dit oui.
 @MainActor private func save(_ desk: Desk<OwnerCafe>, _ path: String, _ fields: FormFields, file: FormFile? = nil, done: String? = nil, unless: ((OwnerCafe) -> String?)? = nil, kept: ((inout OwnerCafe) -> Void)? = nil, dismiss: DismissAction) async -> Fault? {
-    guard let (sent, body) = await desk.send(path, fields, file: file, unless: unless) else { return nil }
+    guard let (sent, body) = await desk.send(path, fields, file: file, unless: unless, kept: kept) else { return nil }
     switch sent {
     case .done:
-        if let kept { desk.grow(kept) }
         Haptic.success(); dismiss()
         AppRouter.shared.say(done ?? (body["pending"] as? Bool == true ? "Merci ! Nous vérifions ce changement avant de le publier." : "C’est enregistré, la fiche publique est à jour."))
         return nil
