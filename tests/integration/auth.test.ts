@@ -327,6 +327,41 @@ describe('session (middleware)', () => {
     await env.DB.prepare('DELETE FROM session WHERE user_id = ?').bind(id).run();
     expect((await tag(cookie))[0]).toBe(''); // session terminée : bien un invité
   });
+
+  // Les routes sont lues dans src/pages/api : une nouvelle route d'écriture entre d'elle-même dans le balayage.
+  const files = import.meta.glob<string>('../../src/pages/api/**/*.ts', { query: '?raw', import: 'default', eager: true });
+  const writes = Object.entries(files).filter(([f]) => !f.includes('/api/auth/')).flatMap(([f, code]) => [...code.matchAll(/export (?:const|(?:async )?function) (POST|PUT|PATCH|DELETE|ALL)\b/g)]
+    .map(([, m]) => ({ method: m === 'ALL' ? 'POST' : m, path: f.replace('../../src/pages', '').replace(/(\/index)?\.ts$/, '/').replace(/\[[^\]]+\]/g, 'x') })));
+  const write = async (method: string, path: string, headers: Record<string, string>) => {
+    let reached = false;
+    const res = await onRequest({ url: new URL(ORIGIN + path), request: new Request(ORIGIN + path, { method, headers }), locals: {} as App.Locals, cookies: { get: () => undefined, set: () => {} } } as never,
+      async () => { reached = true; return new Response('ok'); }) as Response;
+    return { status: res.status, reached, error: res.status === 200 ? undefined : (await res.json<{ error: string }>()).error, rev: res.headers.getSetCookie().some((c) => c.startsWith('wc_rev=')) };
+  };
+
+  it('x-wc-who : toute écriture préparée pour un autre compte, ou sans session, est refusée avant la route', async () => {
+    const cookie = await signIn('entete@example.com', '10.0.1.10');
+    const me = (await env.DB.prepare("SELECT id FROM user WHERE email = 'entete@example.com'").first<{ id: string }>())!.id.slice(0, 8);
+    const refused = { status: 409, reached: false, error: 'autre_compte', rev: false }, passed = { status: 200, reached: true, error: undefined, rev: true };
+    expect(writes.length).toBeGreaterThan(25);
+    expect(writes).toContainEqual({ method: 'POST', path: '/api/account/delete/' });
+    for (const { method, path } of writes) {
+      const at = `${method} ${path}`;
+      expect(await write(method, path, { cookie, 'x-wc-who': 'autre123' }), at).toEqual(refused);
+      expect(await write(method, path, { 'x-wc-who': me }), `${at}, sans session`).toEqual(refused);
+      expect(await write(method, path, { cookie, 'x-wc-who': me }), `${at}, bon compte`).toEqual(passed);
+      expect(await write(method, path, { cookie }), `${at}, sans en-tête`).toEqual(passed);
+    }
+  }, 30_000);
+
+  it('x-wc-who : une panne de session répond 503, jamais « autre compte » ; Better Auth et les lectures ne sont pas concernés', async () => {
+    const cookie = await signIn('entete-panne@example.com', '10.0.1.11'), log = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const broken = vi.spyOn(getAuth(env, ORIGIN).api, 'getSession').mockRejectedValueOnce(new Error('D1 indisponible'));
+    expect(await write('POST', '/api/visits/', { cookie, 'x-wc-who': 'autre123' })).toEqual({ status: 503, reached: false, error: 'indisponible', rev: false });
+    broken.mockRestore(); log.mockRestore();
+    expect((await write('POST', '/api/auth/sign-out/', { cookie, 'x-wc-who': 'autre123' })).reached).toBe(true);
+    expect((await write('GET', '/api/me/', { cookie, 'x-wc-who': 'autre123' })).reached).toBe(true);
+  });
 });
 
 describe('contrôle d’origine (middleware)', () => {

@@ -415,7 +415,7 @@ Une page : `slug`, `url`, `label`, `title`, `intro`, `faq`, `sticker` (PNG du qu
 
 ## Écritures existantes
 
-L'app se sert des routes du site, avec sa session, en formulaire. `Accept: application/json` donne la réponse JSON quand la colonne en décrit une ; sinon la route redirige. Une écriture ne se rejoue pas d'elle-même après une réponse perdue : relire d'abord.
+L'app se sert des routes du site, avec sa session, en formulaire. `Accept: application/json` donne la réponse JSON quand la colonne en décrit une ; sinon la route redirige. Une écriture ne se rejoue pas d'elle-même après une réponse perdue : relire d'abord. L'en-tête facultatif `x-wc-who` dit pour quel membre l'app écrit : 409 `autre_compte` si ce n'est plus lui (docs/api-mobile-tout-natif.md).
 
 | Geste | Route | Champs | JSON |
 |---|---|---|---|
