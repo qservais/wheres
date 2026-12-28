@@ -132,6 +132,7 @@ struct CounterView: View {
     var forgets = false
     @EnvironmentObject private var router: AppRouter
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.dynamicTypeSize) private var size
     /// Le détail prend la suite : le code lui reste.
     @State private var handed = false
 
@@ -150,7 +151,7 @@ struct CounterView: View {
         .safeAreaInset(edge: .top, spacing: 0) {
             HStack {
                 Spacer()
-                Button { dismiss() } label: { Image(systemName: "xmark").font(.body.bold()).foregroundStyle(T.cobalt).frame(width: T.tap, height: T.tap).background(Circle().fill(T.paperHi)).overlay(Circle().strokeBorder(T.hairline, lineWidth: T.stroke)).contentShape(Circle()) }
+                Button { dismiss() } label: { Image(systemName: "xmark").font(.body.bold()).dynamicTypeSize(.large).foregroundStyle(T.cobalt).frame(width: T.tap, height: T.tap).background(Circle().fill(T.paperHi)).overlay(Circle().strokeBorder(T.hairline, lineWidth: T.stroke)).contentShape(Circle()) }
                     .buttonStyle(.plain).accessibilityLabel("Fermer")
             }
             .padding(.horizontal, T.s4).padding(.vertical, T.s2).background(T.crema)
@@ -168,19 +169,25 @@ struct CounterView: View {
         TicketCard {
             VStack(spacing: T.s4) {
                 if usable, let code = open.code { BonCode(code: code, side: 72) } else { Text(bon.said(now: now)).font(.title2.bold()).padding(.vertical, T.s5) }
-                PosterText(text: bon.title, font: .poster).accessibilityLabel(bon.title).accessibilityAddTraits(.isHeader)
-                if usable { Text(bon.counter ? "Le café encode ce code à sa caisse." : "Le café valide le bon avec ce code.").font(.body) }
+                if size.isAccessibilitySize { place(bon, now, usable) } else { gift(bon, usable) } // très grand texte : où et jusqu'à quand, avant le reste
             }
             .multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true).padding(.vertical, T.s4)
         } stub: {
-            VStack(spacing: T.s1) {
-                Text(bon.cafe.name).font(.title3.bold())
-                Text(bon.cafe.address).font(.body)
-                if usable { Text(bon.lastDay.map { "Valable jusqu’au \(Shop.day($0, now: now)) compris" } ?? "Sans date limite").font(.body.bold()).padding(.top, T.s2) }
-            }
+            VStack(spacing: T.s2) { if size.isAccessibilitySize { gift(bon, usable) } else { place(bon, now, usable) } }
             .multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true).padding(.vertical, T.s2)
         }
         .foregroundStyle(T.cobalt)
         if forgets { Button { handed = true; dismiss(); router.nav.push(.shop(.bon(id))) } label: { MoreText(text: "Détails du bon") }.buttonStyle(PressStyle()) }
+    }
+    @ViewBuilder private func gift(_ bon: Shop.Bon, _ usable: Bool) -> some View {
+        PosterText(text: bon.title, font: .poster).accessibilityLabel(bon.title).accessibilityAddTraits(.isHeader)
+        if usable { Text(bon.counter ? "Le café encode ce code à sa caisse." : "Le café valide le bon avec ce code.").font(.body) }
+    }
+    private func place(_ bon: Shop.Bon, _ now: Date, _ usable: Bool) -> some View {
+        VStack(spacing: T.s1) {
+            Text(bon.cafe.name).font(.title3.bold())
+            Text(bon.cafe.address).font(.body)
+            if usable { Text(bon.lastDay.map { "Valable jusqu’au \(Shop.day($0, now: now)) compris" } ?? "Sans date limite").font(.body.bold()).padding(.top, T.s2) }
+        }
     }
 }

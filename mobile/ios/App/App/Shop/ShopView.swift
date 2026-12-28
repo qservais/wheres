@@ -70,7 +70,7 @@ struct ShopView: View {
         let today = Heure.key(now), usable = shop.usable(on: today).count
         VStack(alignment: .leading, spacing: T.s1) {
             if let bon = shop.next(on: today) {
-                SmallTicket(title: bon.title, detail: "\(bon.cafe.name) · \(bon.lastDay == nil ? "sans date limite" : bon.said(now: now).lowercased())", bon: bon.id, main: true) { router.nav.push(.shop(.bon(bon.id))) }
+                SmallTicket(title: bon.title, detail: "\(bon.cafe.name)\n\(bon.said(now: now))", bon: bon.id, main: true) { router.nav.push(.shop(.bon(bon.id))) }
             }
             if !shop.bons.isEmpty {
                 Button { router.nav.push(.shop(.bons)) } label: { NavRow(title: "Tous mes bons", value: usable > 1 ? "\(usable) à utiliser" : nil) }.buttonStyle(PressStyle())

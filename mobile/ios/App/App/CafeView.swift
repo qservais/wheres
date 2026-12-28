@@ -328,7 +328,7 @@ struct CafeView: View {
                     HStack(alignment: .firstTextBaseline, spacing: T.s2) {
                         VStack(alignment: .leading, spacing: 2) {
                             if let status { OpenLine(status: status, font: .body) }
-                            ForEach(under(cafe, d, now: now), id: \.self) { Text($0).font(.footnote).foregroundStyle(T.muted).multilineTextAlignment(.leading).padding(.leading, T.s4) }
+                            if !size.isAccessibilitySize { notes(cafe, d, now: now) }
                         }
                         .fixedSize(horizontal: false, vertical: true)
                         Spacer(minLength: T.s2)
@@ -350,7 +350,7 @@ struct CafeView: View {
                     if let bon = member.bon, bon.valid(on: Heure.key(Clock.now(tick.date))) { present(bon, cafe).transition(.opacity) }
                 }
             }
-            if size.isAccessibilitySize { address(cafe); place(cafe, d, ink: T.cobalt); marks(d, ink: T.cobalt) } // l'état et les actions d'abord
+            if size.isAccessibilitySize { notes(cafe, d, now: Clock.now()).accessibilityHidden(true); address(cafe); place(cafe, d, ink: T.cobalt); marks(d, ink: T.cobalt) } // l'état et les actions d'abord
         }
         .animation(Motion.change, value: member.bon)
     }
@@ -360,6 +360,10 @@ struct CafeView: View {
         guard cafe.status != "closed" else { return [] }
         if failed, let saved = store.lastSuccess { return [cafe.comingUp(from: now), "Hors ligne : horaires enregistrés le \(ExploreView.stamp(saved))"].compactMap { $0 } }
         return [cafe.comingUp(from: now), cafe.week.isEmpty ? nil : FicheInfos.verified(d?.cafe, now: now).map { "Vérifié le \($0)" }].compactMap { $0 }
+    }
+
+    private func notes(_ cafe: Cafe, _ d: CafeDetail?, now: Date) -> some View {
+        ForEach(under(cafe, d, now: now), id: \.self) { Text($0).font(.footnote).foregroundStyle(T.muted).multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true).padding(.leading, T.s4) }
     }
 
     /// Le bon, en petit ticket : ce qu'il offre d'abord, jusqu'à quand, puis le geste.
@@ -378,10 +382,10 @@ struct CafeView: View {
     }
 
     private func actions(_ cafe: Cafe) -> some View {
-        let go = Button { Haptic.action(); Self.directions(to: cafe) } label: { Label("Y aller", systemImage: "arrow.triangle.turn.up.right.diamond") }
+        let go = Button { Haptic.action(); Self.directions(to: cafe) } label: { Label("Y aller", systemImage: "arrow.triangle.turn.up.right.diamond").fixedSize(horizontal: !size.isAccessibilitySize, vertical: false) }
             .buttonStyle(ActStyle()).accessibilityHint("Ouvre l’itinéraire dans Plans")
         let stamp = Button { router.stamp(cafe) } label: {
-                if router.opening == cafe.id { HStack(spacing: T.s2) { ProgressView().tint(T.cobalt); Text("Un instant…") } } else { Label { Text("Tamponner") } icon: { Image("NavStamp").resizable().frame(width: 22, height: 22) } } // on lit d'abord le passage du jour
+                if router.opening == cafe.id { HStack(spacing: T.s2) { ProgressView().tint(T.cobalt); Text("Un instant…") } } else { Label { Text("Tamponner") } icon: { Image("NavStamp").resizable().frame(width: 22, height: 22) }.fixedSize(horizontal: !size.isAccessibilitySize, vertical: false) } // on lit d'abord le passage du jour
             }
             .buttonStyle(ActStyle(main: true)).accessibilityHint("Ouvre le tampon de ce café")
         return Group {

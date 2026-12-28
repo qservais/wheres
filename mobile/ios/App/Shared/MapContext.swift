@@ -244,6 +244,8 @@ struct MeMark: Equatable {
     static let label = CGSize(width: 40, height: 24)
     /// Sur un regroupement : le petit point, pour lui laisser son nombre.
     let small: Bool
+    /// Pile sur le nombre : un anneau, et il se lit au travers.
+    let hollow: Bool
     let name: CGPoint?
 
     init(groups: [CGPoint]) {
@@ -252,7 +254,7 @@ struct MeMark: Equatable {
         let wide = Self.radius + Self.label.width / 2, high = Self.radius + Self.label.height / 2
         func free(_ at: CGPoint) -> Bool { groups.allSatisfy { abs($0.x - at.x) >= wide || abs($0.y - at.y) >= high } }
         let over = CGPoint(x: base.x, y: base.y - gap), below = CGPoint(x: base.x, y: base.y + gap)
-        small = under != nil
+        small = under != nil; hollow = under.map { hypot($0.x, $0.y) < 14 } ?? false
         name = free(over) ? over : free(below) ? below : under == nil ? nil : over // le petit point seul ne se verrait pas : l'étiquette reste
     }
 }

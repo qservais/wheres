@@ -170,25 +170,26 @@ struct MapCanvas: UIViewRepresentable {
 private final class MeView: MLNAnnotationView {
     private let name = UILabel()
     private var dots: [UIView] = []
+    private let cobalt = UIColor(hex: DesignTokens.cobalt), miel = UIColor(hex: DesignTokens.miel)
     /// Du point à son étiquette, quand elle s'écarte.
     private let leader = CAShapeLayer()
     override init(reuseIdentifier: String?) {
         super.init(reuseIdentifier: reuseIdentifier)
         frame = CGRect(x: 0, y: 0, width: 28, height: 28); isUserInteractionEnabled = false
-        let cobalt = UIColor(hex: DesignTokens.cobalt), miel = UIColor(hex: DesignTokens.miel)
         let ring = UIView(frame: bounds); ring.backgroundColor = UIColor(hex: DesignTokens.paperHi); ring.layer.cornerRadius = 14
         let dot = UIView(frame: bounds.insetBy(dx: 3, dy: 3)); dot.backgroundColor = miel; dot.layer.cornerRadius = 11; dot.layer.borderWidth = 3; dot.layer.borderColor = cobalt.cgColor
         name.text = "Toi"; name.font = .systemFont(ofSize: 13, weight: .heavy); name.textColor = cobalt; name.backgroundColor = miel; name.textAlignment = .center
         name.frame = CGRect(x: -6, y: -30, width: 40, height: 24); name.layer.borderWidth = 1.5; name.layer.borderColor = cobalt.cgColor; name.layer.cornerRadius = 12; name.clipsToBounds = true
         dots = [ring, dot]
-        leader.strokeColor = cobalt.cgColor; leader.lineWidth = 2; leader.lineCap = .round; layer.addSublayer(leader)
+        leader.strokeColor = miel.cgColor; leader.lineWidth = 2; leader.lineCap = .round; layer.addSublayer(leader)
         [ring, dot, name].forEach(addSubview)
     }
     func show(_ mark: MeMark) {
         let mid = CGPoint(x: bounds.midX, y: bounds.midY)
-        dots.forEach { $0.transform = mark.small ? CGAffineTransform(scaleX: 0.5, y: 0.5) : .identity }
+        dots.forEach { $0.transform = mark.hollow ? CGAffineTransform(scaleX: 1.1, y: 1.1) : mark.small ? CGAffineTransform(scaleX: 0.5, y: 0.5) : .identity }
+        dots[0].isHidden = mark.hollow; dots[1].backgroundColor = mark.hollow ? .clear : miel; dots[1].layer.borderColor = (mark.hollow ? miel : cobalt).cgColor; dots[1].layer.borderWidth = mark.hollow ? 5 : 3
         let line = UIBezierPath()
-        if mark.small, let at = mark.name { line.move(to: mid); line.addLine(to: CGPoint(x: mid.x + at.x, y: mid.y + at.y)) }
+        if mark.small, !mark.hollow, let at = mark.name { line.move(to: mid); line.addLine(to: CGPoint(x: mid.x + at.x, y: mid.y + at.y)) }
         CATransaction.begin(); CATransaction.setDisableActions(true); leader.path = line.cgPath; CATransaction.commit() // il suit l'étiquette, sans traîner
         name.isHidden = mark.name == nil
         if let at = mark.name { name.center = CGPoint(x: bounds.midX + at.x, y: bounds.midY + at.y) }

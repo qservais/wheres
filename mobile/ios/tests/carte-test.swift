@@ -159,7 +159,7 @@ import Foundation
         let seul = MeMark(groups: []); precondition(!seul.small && seul.name == P(0, -32), "sans voisin : le rond, l'étiquette au-dessus")
         let dessus = MeMark(groups: [P(0, -40)]); precondition(!dessus.small && dessus.name == P(0, 32), "un nombre au-dessus : l'étiquette passe dessous")
         let pris = MeMark(groups: [P(0, -40), P(0, 40)]); precondition(!pris.small && pris.name == nil, "pris des deux côtés : le rond suffit")
-        let sur = MeMark(groups: [P(6, -5)]); precondition(sur.small && sur.name == P(6, -45), "posé sur un nombre : l'étiquette se colle au regroupement")
+        let sur = MeMark(groups: [P(6, -5)]); precondition(sur.small && sur.hollow && !MeMark(groups: [P(20, 0)]).hollow && sur.name == P(6, -45), "posé sur un nombre : l'étiquette se colle au regroupement")
         let serre = MeMark(groups: [P(0, 0), P(0, -50), P(0, 50)]); precondition(serre.small && serre.name != nil, "« Toi » ne disparaît jamais en entier")
     }
 
