@@ -49,6 +49,10 @@ final class ExploreStore: ObservableObject {
     @Published private(set) var here: CLLocation?
     /// Une lecture du site est en cours : le bandeau « Hors ligne » attend son verdict.
     @Published private(set) var refreshing = false
+    /// Les cafés déjà au journal du membre (AppRouter.readVisits), lus quand on demande « Pas encore visités ». En mémoire seulement.
+    @Published private(set) var visits = Heard<Set<String>>()
+    func learn(_ new: Heard<Set<String>>) { visits = new; cafes = marked(cafes) }
+    private func marked(_ list: [Cafe]) -> [Cafe] { list.map { var c = $0; c.unvisited = visits.value.map { !$0.contains(c.id) }; return c } }
     private var details: [CafeRoute: CafeDetail] = [:]
     /// Les cafés que le site dit ne pas connaître (404). Une panne ou une coupure n'en fait pas partie.
     private(set) var absent: Set<CafeRoute> = []
@@ -73,7 +77,7 @@ final class ExploreStore: ObservableObject {
     }
 
     private static func listed(_ all: [Cafe]) -> [Cafe] {
-        ClubScreen.countries = Set(all.map(\.countrySlug))
+        ClubScreen.countries = Set(all.map(\.countrySlug)); ClubScreen.cities = Set(all.map(\.citySlug))
         return all.filter { $0.status != "closed" }
     }
     func cafe(_ route: CafeRoute) -> Cafe? { cafes.first { $0.slug == route.slug && $0.citySlug == route.city } }
@@ -91,7 +95,7 @@ final class ExploreStore: ObservableObject {
             let data = try await API.get(API.list)
             let fresh = Self.listed(try JSONDecoder().decode(Cafes.Page.self, from: data).cafes)
             guard !fresh.isEmpty else { throw URLError(.zeroByteResource) } // une liste vide en 200 est une panne : on garde ce qu'on a
-            cafes = fresh
+            cafes = marked(fresh)
             try? data.write(to: Self.file, options: .atomic)
             lastSuccess = Date()
             staleSince = nil

@@ -287,8 +287,28 @@ import Foundation
         precondition(link("https://wheres.coffee/fr/belgique/liege/the-coffee-liege-yosh-club/?tampon=1") == .web, "V2 : le tampon reste au site ; en V3, CafeAsk")
         precondition(link("https://wheres.coffee/fr/explore/") == .explore(nil))
         precondition(link("https://wheres.coffee/fr/explore/?tag=matcha&tag=maintenant&q=carr%C3%A9") == .explore(ExploreFilter(query: "carré", tags: ["matcha"], openNow: true)))
-        precondition(link("https://wheres.coffee/fr/explore/?tag=ouvert") == .explore(ExploreFilter()) && link("https://wheres.coffee/fr/explore/?tag=matcha&tag=demain") == .explore(ExploreFilter(tags: ["matcha"])), "une envie inconnue ne vide pas la liste")
-        precondition(link("https://wheres.coffee/fr/explore/?tri=likes&utm_source=x") == .explore(nil) && link("https://wheres.coffee/fr/passport/") == .web && link("https://wheres.coffee/fr/explore/?nonvisites=1") == .web)
+        precondition(link("https://wheres.coffee/fr/explore/?tag=ouvert") == .explore(ExploreFilter(tags: ["ouvert"])) && link("https://wheres.coffee/fr/explore/?tag=matcha&tag=demain") == .explore(ExploreFilter(tags: ["matcha", "demain"])))
+        precondition(link("https://wheres.coffee/fr/explore/?tri=likes&utm_source=x") == .explore(nil) && link("https://wheres.coffee/fr/explore/?q=a&nonvisites=1") == .explore(ExploreFilter(query: "a", tags: ["nonvisites"])))
+        precondition(link("https://wheres.coffee/fr/explore/?tag=inconnu&tag=matcha") == .explore(ExploreFilter(tags: ["matcha"])) && link("https://wheres.coffee/fr/passport/") == .web)
+        let unserved = { (s: String) in SiteLink.unserved(URL(string: "https://wheres.coffee/fr/" + s)!) }
+        precondition(unserved("explore/?tag=inconnu") != nil && unserved("carte/?tag=inconnu&tag=matcha") != nil && unserved("explore/?tri=likes") != nil && unserved("explore/?tag=maintenant&tag=demain&nonvisites=1&q=a") == nil && unserved("explore/") == nil, "ce qui n'est pas appliqué se dit")
+        // Une ville filtrée : l'Accueil, tant que le guide n'a qu'elle. Un café d'un pays inconnu n'en est pas un.
+        ClubScreen.countries = ["belgique"]; ClubScreen.cities = ["liege"]
+        precondition(link("https://wheres.coffee/fr/belgique/liege/?nonvisites=1#toutes") == .explore(ExploreFilter(tags: ["nonvisites"])) && link("https://wheres.coffee/fr/belgique/liege/?tag=matcha&q=Carr%C3%A9") == .explore(ExploreFilter(query: "Carré", tags: ["matcha"])))
+        precondition(link("https://wheres.coffee/fr/belgique/namur/?tag=matcha") == .web && link("https://wheres.coffee/fr/belgique/liege/#toutes") == .web && link("https://wheres.coffee/fr/profil/gestion/contributions/") == .web)
+        precondition(link("https://wheres.coffee/fr/belgique/namur/ailleurs/") == .cafe(CafeRoute(city: "namur", slug: "ailleurs")), "un café hors de la liste garde sa fiche")
+        ClubScreen.cities = ["liege", "namur"]
+        precondition(link("https://wheres.coffee/fr/belgique/liege/?tag=matcha") == .web, "deux villes : Accueil montrerait les deux")
+        ClubScreen.countries = []; ClubScreen.cities = []
+
+        // « Pas encore visités », « Ouverts aujourd'hui », « Ouverts demain ».
+        let lundi = at("2026-12-21T09:00:00Z"), jour = #"[{"date":"2026-12-22","closed":true,"opens":null,"closes":null}]"#
+        let ids = { (tag: String, list: [Cafe]) in ExploreFilter(tags: [tag]).apply(to: list, now: lundi).count }
+        precondition(ids("ouvert", [cafe()]) == 1 && ids("demain", [cafe()]) == 1 && ids("demain", [cafe(exceptions: jour)]) == 0 && ids("ouvert", [cafe(exceptions: jour)]) == 1)
+        var vu = cafe(), neuf = cafe(); vu.unvisited = false; neuf.unvisited = true
+        precondition(ids("nonvisites", [vu, neuf]) == 1 && ids("nonvisites", [cafe(), cafe()]) == 0, "visites pas lues : aucun café n'est dit nouveau")
+        let voulu = ExploreFilter(query: "a", tags: ["nonvisites", "matcha"])
+        precondition(voulu.saved == ExploreFilter(query: "a", tags: ["matcha"]) && Envies.available(in: [neuf]).allSatisfy { $0 != "nonvisites" }, "rien du passeport sur le disque")
         precondition(link("https://wheres.coffee/en/explore/") == .web && link("https://exemple.org/fr/explore/") == .web && link("https://wheres.coffee/fr/belgique/liege/") == .web)
 
         // Détail : la fixture du contrat, puis une réponse abîmée.

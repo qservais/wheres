@@ -61,6 +61,7 @@ struct ShellView: View {
             AppRouter.dropExport()
         }
         .task { await router.watchApple() }
+        .background(VisitsKeeper(passport: router.passport, router: router, asked: router.filter.tags.contains(Envies.unvisited)))
         .onChange(of: phase) { now in // iOS 16 : la forme à un paramètre est la seule disponible
             if now == .active { router.activeAt = Date(); router.passport.outdated(); router.reminders.keep(); router.tidyExport() } else { router.keep(top: router.store.cafes.isEmpty ? nil : rows.note()) }
         }
@@ -75,6 +76,18 @@ struct ShellView: View {
             router.web.loadViewIfNeeded()
             Perf.mark("web-created")
         }
+    }
+}
+
+/// « Pas encore visités » suit le passeport : relu à chaque changement, oublié avec le membre. Sa propre vue : la coquille n'observe pas le passeport.
+private struct VisitsKeeper: View {
+    @ObservedObject var passport: PassportModel
+    let router: AppRouter
+    let asked: Bool
+    var body: some View {
+        Color.clear.accessibilityHidden(true)
+            .onChange(of: passport.life) { _ in router.store.learn(Heard()) }
+            .task(id: asked ? passport.round : -1) { await router.readVisits() }
     }
 }
 

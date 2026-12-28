@@ -238,8 +238,9 @@ enum ClubScreen: Hashable, Codable {
 
     /// Les pays du guide, lus dans la liste des cafés (`countrySlug`) : un lien reçu au lancement l'attend déjà (ExploreStore.settled).
     static var countries: Set<String> = []
+    static var cities: Set<String> = []
 
-    /// nil : ce n'est pas une de ces pages, ou un filtre que l'app ne sait pas servir ; le site la garde. Une ancre ne fait que placer la page. Un
+    /// nil : ce n'est pas une de ces pages. Une ancre ne fait que placer la page. Un
     /// paramètre inconnu (suivi d'une campagne, message d'un formulaire) s'ignore.
     init?(_ path: String) {
         guard let c = URLComponents(string: path) else { return nil }
@@ -260,7 +261,7 @@ enum ClubScreen: Hashable, Codable {
         if Self.countries.contains(p[1]), p.count > 2 {
             let city = p[2]
             if p.count == 5, p[3] == "cafes", p[4] == "ouverts-aujourdhui" { self = .openDay(city: city, day: text("jour")); return }
-            if p.count == 3 { guard ["q", "tag", "nonvisites", "toggle", "hasard"].allSatisfy({ q[$0] == nil }) else { return nil }; self = .city(city) }
+            if p.count == 3 { self = .city(city) } // filtrée : l'Accueil d'abord (SiteLink), tant que le guide n'a qu'une ville
             else if p.count == 5, p[3] == "cafes" || p[3] == "quartier" { self = .theme(city: city, path: "\(p[3])/\(p[4])") }
             else if p.count == 5, p[4] == "revendiquer" { self = .claim(CafeRoute(city: city, slug: p[3])) }
             else { return nil }
@@ -386,7 +387,15 @@ enum Envies {
         ("terrasse", "Terrasse"), ("teletravail", "Wi-Fi annoncé"), ("filtre", "Café filtre"), ("chiens", "Chiens admis"),
     ]
     /// nil : une envie que cette version de l'app ne connaît pas. Elle ne s'affiche pas en identifiant brut.
-    static func label(_ tag: String) -> String? { all.first { $0.tag == tag }?.label }
+    static func label(_ tag: String) -> String? { (all + asked).first { $0.tag == tag }?.label }
+    /// Ce qui se demande sans être un trait du café : son jour (`tag=` du site), et le passeport de qui regarde (`nonvisites=1`).
+    static let asked: [(tag: String, label: String)] = [("ouvert", "Ouverts aujourd’hui"), ("demain", "Ouverts demain"), (unvisited, "Pas encore visités")]
+    static let unvisited = "nonvisites"
+    fileprivate static func holds(_ tag: String, _ cafe: Cafe, now: Date) -> Bool {
+        // Ouvre-t-il ce jour-là, pour sûr ? Un férié sans annonce ne compte pas (opensOn, src/lib/open-status.ts).
+        let opens = { (n: Int) in cafe.status == "published" && cafe.slots(on: Cafe.calendar.date(byAdding: .day, value: n, to: now)!)?.isEmpty == false }
+        return switch tag { case "ouvert": opens(0); case "demain": opens(1); case unvisited: cafe.unvisited == true; default: cafe.tags?.contains(tag) == true }
+    }
     /// Les envies que cette liste permet vraiment de filtrer, dans l'ordre du site.
     static func available(in cafes: [Cafe]) -> [String] {
         let present = Set(cafes.flatMap { $0.tags ?? [] })
@@ -404,6 +413,9 @@ struct ExploreFilter: Equatable, Codable {
     var active: Int { tags.count + (quartier == nil ? 0 : 1) + (openNow ? 1 : 0) }
     var isEmpty: Bool { query.trimmingCharacters(in: .whitespaces).isEmpty && tags.isEmpty && !openNow && quartier == nil }
 
+    /// Sur le disque, rien de ce qui tient au passeport du membre.
+    var saved: ExploreFilter { var f = self; f.tags.remove(Envies.unvisited); return f }
+
     /// Les quartiers de la liste, du plus fourni au moins fourni, puis par nom.
     static func quartiers(in cafes: [Cafe]) -> [String] {
         let count = Dictionary(grouping: cafes.compactMap(\.quartier).filter { !$0.isEmpty }) { $0 }.mapValues(\.count)
@@ -416,7 +428,7 @@ struct ExploreFilter: Equatable, Codable {
     func apply(to cafes: [Cafe], now: Date) -> [Cafe] {
         let words = Self.fold(query).split(separator: " ")
         return cafes.filter { cafe in
-            guard tags.isSubset(of: Set(cafe.tags ?? [])), quartier == nil || cafe.quartier == quartier else { return false }
+            guard tags.allSatisfy({ Envies.holds($0, cafe, now: now) }), quartier == nil || cafe.quartier == quartier else { return false }
             if openNow && !cafe.status(at: now).isOpen { return false }
             if words.isEmpty { return true }
             let hay = Self.fold(([cafe.name, cafe.address, cafe.quartier ?? "", cafe.postalCode ?? ""] + (cafe.tags ?? []).compactMap(Envies.label)).joined(separator: " "))
@@ -427,6 +439,13 @@ struct ExploreFilter: Equatable, Codable {
 
 /// Un lien du site, lu par l'app : Explorer, la Carte et les fiches s'ouvrent en natif, le reste va à la webview.
 enum SiteLink: Equatable {
+    /// Ce que l'adresse demandait et qu'Accueil ou la Carte ne savent pas faire : on le dit, plutôt que d'ouvrir le site.
+    static func unserved(_ url: URL) -> String? {
+        let items = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems ?? []
+        if items.contains(where: { $0.name == "tag" && $0.value != "maintenant" && Envies.label($0.value ?? "") == nil }) { return "Un filtre de ce lien n’existe pas encore dans l’app\u{00A0}: il n’est pas appliqué." }
+        return url.path.contains("/explore") && items.contains { $0.name == "tri" } ? "Ici, les cafés ouverts passent en premier." : nil
+    }
+
     case explore(ExploreFilter?)
     case map(ExploreFilter?)
     case cafe(CafeRoute)
@@ -434,21 +453,24 @@ enum SiteLink: Equatable {
 
     init(_ url: URL) {
         self = .web
-        guard url.scheme == "https", url.host == Site.base.host, url.fragment == nil else { return }
+        guard url.scheme == "https", url.host == Site.base.host else { return }
         let parts = url.path.split(separator: "/").map(String.init)
         guard parts.first == "fr" else { return }
         let items = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems ?? []
-        if parts.count == 2, parts[1] == "explore" || parts[1] == "carte" {
-            // « Pas encore visités » n'a pas d'équivalent natif : la page du site. Un paramètre qui ne filtre rien (tri, suivi d'une campagne) s'ignore.
-            guard !items.contains(where: { ["nonvisites", "toggle"].contains($0.name) }) else { return }
-            let known = items.filter { ["tag", "q"].contains($0.name) }
+        // Une ville filtrée est l'Accueil filtré. shortcut: Accueil montre toute la liste, donc seulement tant que le guide n'a qu'une ville ; ensuite, son guide.
+        let city = parts.count == 3 && ClubScreen.countries.contains(parts[1]) && ClubScreen.cities == [parts[2]] && items.contains { ["tag", "q", "nonvisites"].contains($0.name) }
+        guard city || url.fragment == nil else { return } // « #toutes » : la liste d'une ville
+        if city || parts.count == 2 && (parts[1] == "explore" || parts[1] == "carte") {
+            // Ce qui ne filtre rien (tri, suivi d'une campagne) s'ignore.
+            let known = items.filter { ["tag", "q", "nonvisites"].contains($0.name) }
             var f = ExploreFilter()
             f.tags = Set(items.filter { $0.name == "tag" }.compactMap(\.value))
             f.openNow = f.tags.remove("maintenant") != nil
-            f.tags = f.tags.filter { Envies.label($0) != nil } // une envie que l'app ne connaît pas viderait la liste
+            f.tags = f.tags.filter { Envies.label($0) != nil && $0 != Envies.unvisited } // une envie que l'app ne connaît pas viderait la liste : `unserved` le dit
+            if items.contains(where: { $0.name == Envies.unvisited && $0.value == "1" }) { f.tags.insert(Envies.unvisited) }
             f.query = items.first { $0.name == "q" }?.value ?? ""
             self = parts[1] == "carte" ? .map(known.isEmpty ? nil : f) : .explore(known.isEmpty ? nil : f)
-        } else if parts.count == 4, items.isEmpty {
+        } else if parts.count == 4, items.isEmpty, ClubScreen.countries.isEmpty || ClubScreen.countries.contains(parts[1]) {
             self = .cafe(CafeRoute(city: parts[2], slug: parts[3])) // à confirmer contre la liste : d'autres pages ont cette forme
         }
     }

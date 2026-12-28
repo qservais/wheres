@@ -31,10 +31,11 @@ enum SitePath {
     }
     /// La fiche que nomme une adresse, quels que soient ses paramètres : ils demandent un geste dessus (CafeAsk), jamais une autre page.
     static func cafe(_ path: String) -> CafeRoute? { if case .cafe(let r) = SiteLink(url(page(path) + "/")) { return r } else { return nil } }
-    /// L'onglet dont cette adresse est la racine. Une demande qu'Accueil ou la Carte ne savent pas servir (« non visités », un tri) garde la page du site.
+    /// L'onglet dont cette adresse est la racine.
     static func root(_ path: String) -> AppTab? {
         let p = page(path)
         if p == "/fr" { return .home }
+        if p.split(separator: "/").count == 3, case .explore = SiteLink(url(path)) { return .home } // une ville, filtrée
         if p == "/fr/explore" || p == "/fr/carte" { return SiteLink(url(String(path.prefix { $0 != "#" }))) == .web ? nil : p == "/fr/carte" ? .map : .home }
         if p == "/fr/passport" { return PassportScreen(path) == nil ? .passport : nil } // une ancre de l'ancien passeport mène à son écran
         if p == "/fr/boutique" { return ShopScreen(site: path) == nil ? .shop : nil } // « ?echange= » : le bon obtenu
@@ -363,11 +364,11 @@ struct Resume: Codable {
 
     func at(_ now: Date) -> Resume {
         guard now.timeIntervalSince(savedAt) >= Self.window else { return clean }
-        return Resume(nav: Nav(), filter: filter, top: top, ys: [:], savedAt: savedAt)
+        return Resume(nav: Nav(), filter: filter.saved, top: top, ys: [:], savedAt: savedAt)
     }
     /// La seule forme écrite.
     var clean: Resume {
         let nav = nav.saved, kept = Set(nav.pages.map(\.id))
-        return Resume(nav: nav, filter: filter, top: top, ys: ys.filter { kept.contains($0.key) }, savedAt: savedAt, map: map?.saved)
+        return Resume(nav: nav, filter: filter.saved, top: top, ys: ys.filter { kept.contains($0.key) }, savedAt: savedAt, map: map?.saved)
     }
 }

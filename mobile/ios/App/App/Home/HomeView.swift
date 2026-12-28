@@ -34,7 +34,7 @@ struct HomeView: View {
                         if let since = store.staleSince, !store.refreshing { OfflineBanner(text: ExploreView.stale(since)).padding(.horizontal, T.s4).padding(.top, T.s3) }
                         if store.cafes.isEmpty { starting } else {
                             Section {
-                                if shown.isEmpty { nothing(now) } else {
+                                if shown.isEmpty, VisitsNeeded.stops(filter, store) { VisitsNeeded(visits: store.visits, filter: $filter) } else if shown.isEmpty { nothing(now) } else {
                                     if grouped { closedNote(shown, now: now) } else { headline(shown) }
                                     CafeFeed(items: Feed.items(shown, grouped: grouped, lead: filter.isEmpty, now: now, sortedAt: sortedAt, meters: store.meters(to:)), now: now, store: store, rows: rows, named: !grouped)
                                         .onAppear { Perf.once("explore-ready") }

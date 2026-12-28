@@ -96,11 +96,14 @@ import Foundation
         precondition(open("/fr/", from: busy).tab == .home && open("/fr/", from: busy).path.isEmpty && open("/fr/explore/", from: busy).path.isEmpty, "l'accueil du site est l'Accueil")
         precondition(open("/fr/belgique/namur/cafe-x/").path.count == 1 && open("/fr/belgique/namur/cafe-x/").page != nil, "un café sans fiche native : la page du site")
         precondition(open("/fr/belgique/liege/quartier/carre/").tab == .home, "un quartier : Accueil")
-        let quete = "/fr/explore/?q=Outremeuse&nonvisites=1"
+        let quete = "/fr/explore/?q=Outremeuse&tag=inconnu"
         precondition(sites(open(quete, from: busy)) == [quete] && open(quete).tab == .home, "une demande qu'Accueil ne sait pas servir garde la page du site")
         var journal = Nav(); journal.push(site: "/fr/passport/page-du-site/")
         precondition(sites(follow(quete, from: journal)) == ["/fr/passport/page-du-site/", quete], "depuis une page posée sur Accueil aussi")
         precondition(follow("/fr/explore/?tag=matcha", from: journal).path.isEmpty, "une envie connue : Accueil, filtré")
+        ClubScreen.cities = ["liege"]
+        precondition(follow("/fr/belgique/liege/?nonvisites=1#toutes", from: journal).path.isEmpty && follow("/fr/explore/?q=Outremeuse&nonvisites=1", from: journal).path.isEmpty, "les cafés qui restent, d'une ville ou d'une quête : Accueil")
+        ClubScreen.cities = []
         var amis = open("/fr/profil/amis/"); amis.follow("/fr/profil/amis/?ami=refusee&id=01X", native: native)
         precondition(amis.path == [.me(.me), .me(.friends)], "le retour d'un geste du site : la même liste, rien d'empilé")
         var twice = open("/fr/passport/planche/"); twice.open("/fr/passport/planche/", native: native)

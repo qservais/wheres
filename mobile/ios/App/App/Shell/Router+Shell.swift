@@ -3,7 +3,8 @@ import UIKit
 
 /// La V3 : les gestes de la navigation. Les règles sont dans Nav (Shared/Nav.swift), prouvées sans simulateur.
 extension AppRouter {
-    func isNativeCafe(_ r: CafeRoute) -> Bool { store.cafe(r) != nil || store.knownDetail(r) != nil || store.cafes.contains { $0.citySlug == r.city } }
+    /// Sous un pays du guide, une adresse de cette forme est toujours un café (SiteLink) : dans la liste ou non, sa fiche se lit par son détail.
+    func isNativeCafe(_ r: CafeRoute) -> Bool { !store.cafes.isEmpty || store.knownDetail(r) != nil }
 
     // MARK: Onglets et tampon
 
@@ -35,6 +36,7 @@ extension AppRouter {
         if let what = Writing(path) { return write(what) }
         if let route = SitePath.cafe(path) { origin[route] = url; asked = CafeAsk(path).map { Asked(route: route, what: $0) } }
         if case .explore(let wanted?) = SiteLink(url) { filter = wanted }
+        if SitePath.root(path) == .home || SitePath.root(path) == .map, let note = SiteLink.unserved(url) { say(note) }
         if case .map(let wanted?) = SiteLink(url) { filter = wanted; map.refit = true } // le même contexte que sur le site : ses filtres, et ce qu'ils donnent à l'écran
         // « Je suis sur place » (raccourci de l'icône) est un geste, pas une page.
         if !fromWeb, SitePath.page(path) == "/fr/passport", path.contains("scan=1") { return stampHere() }
@@ -111,6 +113,21 @@ extension AppRouter {
         try { const r = await fetch('/api/me/journal/', { headers: { accept: 'application/json' }, signal: AbortSignal.timeout(8000) }); if (!r.ok) return null; const j = await r.json(); return { ids: (j.cafes || []).map((c) => c.id) }; } catch (e) { return null; }
         """, arguments: [:])
         return (out?["ids"] as? [String]).map(Set.init)
+    }
+
+    /// « Pas encore visités » : le journal se lit quand on le demande, puis à chaque changement du passeport. Invité et panne se disent (VisitsNeeded).
+    func readVisits() async {
+        guard filter.tags.contains(Envies.unvisited) else { return }
+        let life = passport.life
+        var visits = store.visits
+        visits.retrying(); store.learn(visits)
+        let answer = await relay("/api/me/journal/")
+        guard life == passport.life, !Task.isCancelled else { return }
+        if answer?.status == 200 { learned(signedIn: answer?.body["signedIn"] as? Bool) } // un départ appris ici efface tout d'abord
+        guard life == passport.life else { return }
+        visits = store.visits
+        visits.hear(answer) { ($0["cafes"] as? [[String: Any]]).map { Set($0.compactMap { $0["id"] as? String }) } }
+        store.learn(visits)
     }
 
     // MARK: Garder

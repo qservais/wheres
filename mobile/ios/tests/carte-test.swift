@@ -91,11 +91,9 @@ import Foundation
         func link(_ s: String) -> SiteLink { SiteLink(URL(string: "https://wheres.coffee" + s)!) }
         precondition(link("/fr/carte/") == .map(nil), "sans filtre dans l'adresse : ceux du moment restent")
         precondition(link("/fr/carte/?tag=matcha&tag=maintenant&q=carr%C3%A9") == .map(ExploreFilter(query: "carré", tags: ["matcha"], openNow: true)))
-        precondition(link("/fr/carte/?nonvisites=1") == .web && link("/fr/carte/?tag=inconnu") == .map(ExploreFilter()) && link("/en/carte/") == .web, "ce que la carte native ne sait pas filtrer reste au site")
+        precondition(link("/fr/carte/?nonvisites=1") == .map(ExploreFilter(tags: ["nonvisites"])) && link("/fr/carte/?tag=inconnu") == .map(ExploreFilter()) && link("/en/carte/") == .web, "une envie inconnue ne vide pas la carte")
         var n = Nav(); n.open("/fr/carte/?tag=matcha", native: { _ in true })
         precondition(n.tab == .map && n.path.isEmpty && n.page == nil, "un lien direct ouvre la carte native, sans page du site")
-        n.open("/fr/carte/?nonvisites=1", native: { _ in true })
-        precondition(n.tab == .map && n.path.count == 1 && n.address(n.page!) == "/fr/carte/?nonvisites=1", "la page du site s'ouvre alors par-dessus, le retour rend la carte native")
         n.push(.cafe(CafeRoute(city: "liege", slug: "a")))
         precondition(n.tap(.map) == .popped && n.path.isEmpty && n.tap(.map) == .top, "retoucher Carte ramène à sa racine")
     }

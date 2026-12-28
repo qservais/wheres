@@ -134,7 +134,7 @@ struct CarteView: View {
 
     /// Les mêmes filtres qu'Accueil, dans le même ordre. Les envies, elles, sont dans « Filtres » : la carte garde sa place.
     private func rail(_ now: Date) -> some View {
-        let envies = Envies.available(in: store.cafes), on = envies.filter(filter.tags.contains), n = filter.active
+        let envies = Envies.available(in: store.cafes), on = (Envies.asked.map(\.tag) + envies).filter(filter.tags.contains), n = filter.active
         var opened = filter; opened.openNow = true
         let open = opened.apply(to: store.cafes, now: now).count
         let opens = FilterChip(label: open == 0 ? "Ouverts maintenant" : "Ouverts maintenant · \(open)", on: filter.openNow) { set { filter.openNow.toggle() } }
@@ -180,6 +180,7 @@ struct CarteView: View {
             if store.phase == .failed {
                 StateMessage(title: "La liste n’a pas pu être chargée", text: "Vérifie ta connexion, puis réessaie.") { Button("Réessayer") { Task { await store.refresh() } }.buttonStyle(ActStyle()) }
             } else { Waiting(label: "Chargement des cafés").frame(height: 160) }
+        } else if found.isEmpty, VisitsNeeded.stops(filter, store) { VisitsNeeded(visits: store.visits, filter: $filter)
         } else if found.isEmpty {
             StateMessage(title: "Aucun café avec ces filtres", text: "Essaie un autre mot ou retire un filtre.") { Button("Tout effacer") { set { filter = ExploreFilter() } }.buttonStyle(ActStyle()) }
         } else {

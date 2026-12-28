@@ -17,6 +17,9 @@ struct FilterSheet: View {
                     if !filter.isEmpty { Button("Tout effacer") { Haptic.choice(); filter = ExploreFilter() }.buttonStyle(SmallAct()) }
                 }
                 FilterChip(label: "Ouverts maintenant", on: filter.openNow) { filter.openNow.toggle() }
+                group("Moment", ["ouvert", "demain"], label: label, on: filter.tags.contains, toggle: flip)
+                if AppRouter.shared.signedIn == true || filter.tags.contains(Envies.unvisited) { group("Ton passeport", [Envies.unvisited], label: label, on: filter.tags.contains, toggle: flip) }
+                if VisitsNeeded.stops(filter, store) { VisitsNeeded(visits: store.visits, filter: $filter) }
                 group("Quartier", ExploreFilter.quartiers(in: store.cafes), label: { $0 }, on: { filter.quartier == $0 }) { filter.quartier = filter.quartier == $0 ? nil : $0 }
                 group("Envies", Envies.available(in: store.cafes), label: { Envies.label($0) ?? $0 }, on: { filter.tags.contains($0) }) { if filter.tags.remove($0) == nil { filter.tags.insert($0) } }
             }
@@ -34,6 +37,9 @@ struct FilterSheet: View {
         .tint(T.cobalt)
     }
 
+    private func label(_ tag: String) -> String { Envies.label(tag) ?? tag }
+    private func flip(_ tag: String) { if filter.tags.remove(tag) == nil { filter.tags.insert(tag) } }
+
     private func group(_ title: String, _ items: [String], label: @escaping (String) -> String, on: @escaping (String) -> Bool, toggle: @escaping (String) -> Void) -> some View {
         VStack(alignment: .leading, spacing: T.s3) {
             Text(title).font(.headline).foregroundStyle(T.cobalt).accessibilityAddTraits(.isHeader)
@@ -41,4 +47,33 @@ struct FilterSheet: View {
         }
         .accessibilityElement(children: .contain)
     }
+}
+
+/// « Pas encore visités » sans les visites du membre : on dit pourquoi rien ne s'affiche, jamais une liste où tout paraît nouveau.
+struct VisitsNeeded: View {
+    let visits: Heard<Set<String>>
+    @Binding var filter: ExploreFilter
+
+    static func stops(_ filter: ExploreFilter, _ store: ExploreStore) -> Bool { filter.tags.contains(Envies.unvisited) && store.visits.value == nil && !store.cafes.isEmpty }
+
+    var body: some View {
+        Group {
+            switch visits.shown {
+            case .guest:
+                StateMessage(title: "Connecte-toi d’abord", text: "Ton passeport sait quels cafés tu as déjà visités.") {
+                    Button("Me connecter") { Haptic.action(); AppRouter.shared.openLogin(.sheet(next: nil), follow: false) }.buttonStyle(ActStyle(main: true))
+                    without
+                }
+            case .failed:
+                StateMessage(title: "Tes visites n’ont pas pu être lues", text: "On ne sait pas encore quels cafés il te reste. Vérifie ta connexion, puis réessaie.") {
+                    Button("Réessayer") { Task { await AppRouter.shared.readVisits() } }.buttonStyle(ActStyle(main: true))
+                    without
+                }
+            case .waiting, .ready: Waiting(label: "Lecture de tes visites").frame(height: 160)
+            }
+        }
+        .padding(.vertical, T.s4)
+    }
+
+    private var without: some View { Button("Voir tous les cafés") { Haptic.choice(); filter.tags.remove(Envies.unvisited) }.buttonStyle(ActStyle()) }
 }

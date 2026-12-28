@@ -117,7 +117,7 @@ Une adresse nue de la première colonne ouvre l'écran natif. Avec un `?` ou une
 | Aide et infos, licences, version | |
 | Page d'un membre (`/fr/membres/{pseudo}/`), classement (`?periode=mois`, `?ville=`) | |
 | Méthode, horaires, confidentialité, conditions, mentions légales : le texte de `/api/pages/{page}.json`, ancres comprises | |
-| Guide d'une ville, sélections, quartier et son tour, ouverts aujourd'hui (`?jour=`) | Une ville filtrée (`?nonvisites=1`, `tag`, `q`) |
+| Guide d'une ville, sélections, quartier et son tour, ouverts aujourd'hui (`?jour=`) | Une envie inconnue de l’app (`tag=`) ; une ville filtrée, le jour où le guide en a deux |
 | Espace gérant (`/fr/proprietaire/`, `/fr/proprietaire/{café}/`), revendication (`…/revendiquer/`) | |
 | Gestion (`/fr/profil/gestion/`, filtres, détail, historique) : admin, vérifié par le site | |
 
@@ -161,7 +161,7 @@ En Debug : `-WCCam <lat>,<lon>,<zoom>` impose le premier cadrage (comparer au si
 
 ```sh
 -wc.v3.resume 0 -WCOpen "https://wheres.coffee/fr/carte/?tag=matcha"    # carte native, filtre posé, cafés cadrés
--wc.v3.resume 0 -WCOpen "https://wheres.coffee/fr/carte/?nonvisites=1"  # page du site, par-dessus la carte native
+-wc.v3.resume 0 -WCOpen "https://wheres.coffee/fr/carte/?tag=inconnu"  # page du site, par-dessus la carte native
 ```
 
 Le style ne se retouche que dans `src/lib/map-style.ts`, puis `node scripts/map-style.mjs`. `tests/unit/map-style.test.ts` échoue si les deux divergent. MapLibre Native est lié au projet Xcode, pas à `CapApp-SPM` que `npx cap sync` réécrit.

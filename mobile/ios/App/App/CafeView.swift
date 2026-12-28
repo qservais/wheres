@@ -69,8 +69,8 @@ struct CafeView: View {
         if let fresh = await store.detail(route) { detail = fresh; failed = false } else if !Task.isCancelled { failed = true }
         checked = true
         await store.refreshIfOld() // les horaires affichés viennent de la liste : jamais plus de cinq minutes de retard
-        // Le site répond qu'il ne connaît pas ce café (404, pas une panne) et la liste non plus : c'était une autre page du site.
-        if store.absent.contains(route), store.cafe(route) == nil { router.notACafe(route) }
+        // Le site répond qu'il ne connaît pas ce café (404, pas une panne) et la liste non plus. V2 : c'était une autre page du site. V3 : la fiche le dit.
+        if !AppRouter.isV3, store.absent.contains(route), store.cafe(route) == nil { router.notACafe(route) }
     }
 
     /// Commandes de démonstration du pilote, absentes d'une app publiée : « act:fav » (signet), « act:like » (cœur), « demo:actifs » (cœur et signet actifs à
