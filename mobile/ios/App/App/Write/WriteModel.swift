@@ -6,7 +6,7 @@ final class WriteModel: ObservableObject {
     struct Drafts: Equatable {
         var visits: [String: VisitDraft] = [:], reviews: [String: ReviewDraft] = [:], replies: [String: String] = [:]
         /// Par café, ou « nouveau ». Par ville.
-        var proposals: [String: Proposal] = [:], past: [String: PastDraft] = [:]
+        var proposals: [String: Proposal] = [:], past: [String: PastDraft] = [:], claims: [String: ClaimDraft] = [:]
     }
     @Published var drafts = Drafts()
     @Published private(set) var facts: [String: VisitFacts] = [:]
@@ -52,7 +52,7 @@ final class WriteModel: ObservableObject {
         guard h.who == who else { return }
         // Ce qui a été écrit depuis l'emporte.
         drafts.visits.merge(h.drafts.visits) { new, _ in new }; drafts.reviews.merge(h.drafts.reviews) { new, _ in new }; drafts.replies.merge(h.drafts.replies) { new, _ in new }
-        drafts.proposals.merge(h.drafts.proposals) { new, _ in new }; drafts.past.merge(h.drafts.past) { new, _ in new }
+        drafts.proposals.merge(h.drafts.proposals) { new, _ in new }; drafts.past.merge(h.drafts.past) { new, _ in new }; drafts.claims.merge(h.drafts.claims) { new, _ in new }
     }
 
     // MARK: Envoyer
@@ -81,7 +81,7 @@ final class WriteModel: ObservableObject {
         case .refused(let said): warn(said)
         case .offline: warn(some ? "Pas de réseau. Le reste n’est pas parti, il t’attend ici." : "Pas de réseau. Rien n’est parti, rien n’est perdu.")
         case .cancelled: warn(some ? "Envoi annulé. Le reste n’est pas parti." : "Envoi annulé. Rien n’est parti.")
-        case .lost: warn("Pas de réponse du site. Ce qui manque est resté ici\u{00A0}: tu peux réessayer.")
+        case .lost: warn("Le service ne répond pas. Ce qui manque est resté ici\u{00A0}: tu peux réessayer.")
         }
         return false
     }

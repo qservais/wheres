@@ -33,7 +33,7 @@ enum Sent: Equatable {
         default: self = .refused(message ?? error.flatMap { $0 == "not_found" ? nil : $0 } ?? "Impossible pour le moment. Réessaie.")
         }
     }
-    static let lost = "Pas de réponse du site. L’envoi a peut-être abouti : vérifie avant de recommencer."
+    static let lost = "Le service ne répond pas. L’envoi a peut-être abouti : vérifie avant de recommencer."
 }
 
 /// La page publique d'un membre (GET /api/members/{pseudo}/), et où en est l'amitié pour qui la lit.

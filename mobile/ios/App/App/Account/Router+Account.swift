@@ -100,7 +100,7 @@ extension AppRouter {
         switch await closeSession() {
         case .guest: say("C’est fait. Ton compte est fermé sur cet iPhone.")
         case .member: say("La déconnexion n’a pas abouti. Réessaie.")
-        case .unknown: say("Pas de réponse du site. On ne sait pas encore si ton compte est fermé ici.")
+        case .unknown: say("Le service ne répond pas. On ne sait pas encore si ton compte est fermé ici.")
         }
     }
 
@@ -176,7 +176,7 @@ extension AppRouter {
         let who = await whoIs(tries: 2)
         guard let now = who.id else {
             if who == .guest { memberLeft() }
-            return .failed(who == .guest ? "Ta session est fermée. Rien n’a été supprimé." : "Pas de réponse du site. Rien n’a été supprimé.")
+            return .failed(who == .guest ? "Ta session est fermée. Rien n’a été supprimé." : "Le service ne répond pas. Rien n’a été supprimé.")
         }
         guard now == id else { learned(signedIn: true, who: now); return .other }
         guard who.recent(at: Date()) else { return .confirm }

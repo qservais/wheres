@@ -7,6 +7,8 @@ import SwiftUI
 struct WriteFrame<Content: View, Foot: View>: View {
     let title: String
     var detail: String?
+    /// Un champ à revoir : la phrase s'y affiche, et l'écran y va.
+    var fault: Fault?
     @ViewBuilder let content: Content
     @ViewBuilder let foot: Foot
     @Environment(\.dismiss) private var dismiss
@@ -23,7 +25,7 @@ struct WriteFrame<Content: View, Foot: View>: View {
                 }
                 .padding(.horizontal, T.s4).padding(.top, T.s2).padding(.bottom, T.s5).frame(maxWidth: .infinity, alignment: .leading)
             }
-            .scrollDismissesKeyboard(.interactively)
+            .scrollDismissesKeyboard(.interactively).modifier(FaultScroll(fault: fault))
             .safeAreaInset(edge: .bottom, spacing: 0) { WriteFoot(model: router.write) { foot } }
             .background(T.crema.ignoresSafeArea())
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Fermer") { dismiss() }.font(.body.bold()) } }
@@ -50,7 +52,7 @@ struct WriteFoot<Actions: View>: View {
             actions.disabled(model.busy)
         }
         .padding(.horizontal, T.s4).padding(.vertical, T.s3).frame(maxWidth: .infinity, alignment: .leading)
-        .background(T.crema).overlay(alignment: .top) { GeometryReader { g in if g.size.height > T.s3 * 2 { Hairline() } } } // sans action, pas de filet
+        .background(T.crema).overlay(alignment: .top) { GeometryReader { g in if g.size.height > T.s3 * 2 { PaperEdge() } } } // sans action, pas de coupe
     }
 }
 
@@ -78,7 +80,7 @@ struct WritePart<Content: View>: View {
             content
             if let hint { FineText(text: hint) }
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
+        .frame(maxWidth: .infinity, alignment: .leading).modifier(FaultMark(label: title))
     }
 }
 struct FineText: View {
@@ -116,6 +118,7 @@ struct LineField: View {
             TextField("", text: $text, prompt: Text(prompt).foregroundColor(T.muted)).focused($focused).autocorrectionDisabled().submitLabel(.done)
                 .keyboardType(web ? .URL : .default).textInputAutocapitalization(web ? .never : .words)
         }
+        .modifier(FaultMark(label: label))
         .onChange(of: text) { if $0.utf16.count > max { text = String(decoding: $0.utf16.prefix(max), as: UTF16.self) } }
     }
 }
@@ -141,6 +144,7 @@ struct DayPick: View {
         PickLine(label: label, empty: day.isEmpty, choose: { day = min(max(start ?? Heure.key(Clock.now()), from), to) }, clear: clears ? { day = "" } : nil) {
             DatePicker(label, selection: Binding(get: { Heure.date(day) ?? Clock.now() }, set: { day = Heure.key($0) }), in: (Heure.date(from) ?? .distantPast)...(Heure.date(to) ?? .distantFuture), displayedComponents: .date)
         }
+        .modifier(FaultMark(label: label))
     }
 }
 /// Une heure, « 08:30 » pour le site.

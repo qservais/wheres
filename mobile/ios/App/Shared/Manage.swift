@@ -68,15 +68,16 @@ struct Week: Equatable {
     init(_ hours: [OwnerCafe.Hours]) {
         days = (0..<7).map { d in hours.isEmpty ? nil : hours.filter { $0.weekday == d }.compactMap { Slot($0.opens, $0.closes) }.sorted { $0.opens < $1.opens } }
     }
-    /// Le site n'accepte que deux créneaux par jour : au-delà, l'app n'envoie rien plutôt que d'en perdre un.
-    var problem: String? {
+    /// Le premier jour à revoir. Le site n'accepte que deux créneaux par jour : au-delà, l'app n'envoie rien plutôt que d'en perdre un.
+    var faulty: (day: Int, why: String)? {
         for (d, slots) in days.enumerated() {
-            guard let slots else { return "Il manque \(Heure.jours[d]) : donne ses horaires, ou « Fermé »." }
-            if slots.count > 2 { return "\(Heure.jours[d].capitalized) a plus de deux créneaux : garde-en deux." }
-            if let p = Slot.problem(slots) { return "\(Heure.jours[d].capitalized) : \(p.prefix(1).lowercased())\(p.dropFirst())" }
+            guard let slots else { return (d, "Il manque \(Heure.jours[d]) : donne ses horaires, ou « Fermé ».") }
+            if slots.count > 2 { return (d, "\(Heure.jours[d].capitalized) a plus de deux créneaux : garde-en deux.") }
+            if let p = Slot.problem(slots) { return (d, "\(Heure.jours[d].capitalized) : \(p.prefix(1).lowercased())\(p.dropFirst())") }
         }
         return nil
     }
+    var problem: String? { faulty?.why }
     /// Vide tant que la semaine n'est pas complète et juste.
     var fields: FormFields {
         if problem != nil { return [] }

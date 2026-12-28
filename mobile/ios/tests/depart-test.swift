@@ -171,7 +171,7 @@ final class UNUserNotificationCenter: @unchecked Sendable {
     @MainActor static func lienMuet() async {
         let r = router(lea); await asked(r)
         r.reads = [.unknown]; r.login.acceptLink(); await settle()
-        precondition(r.sent.isEmpty && r.login.link == link && r.login.error == "Pas de réponse du site. Réessaie." && r.login.doing == nil && r.who == "lea00000")
+        precondition(r.sent.isEmpty && r.login.link == link && r.login.error == "Le service ne répond pas. Réessaie." && r.login.doing == nil && r.who == "lea00000")
         r.login.acceptLink(); await settle()
         precondition(r.sent == [link]); told(r, "réessayé")
     }

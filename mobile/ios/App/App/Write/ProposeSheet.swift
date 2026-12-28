@@ -10,6 +10,7 @@ struct ProposeSheet: View {
     @State private var failed = false
     @State private var sent = false
     @State private var alike: [Lookalike] = []
+    @State private var fault: Fault?
 
     private var slot: String { cafe ?? "nouveau" }
     private var p: Proposal { model.drafts.proposals[slot] ?? Proposal(kind: cafe == nil ? "new_place" : nil) }
@@ -18,7 +19,7 @@ struct ProposeSheet: View {
     private var today: String { Heure.key(Clock.now()) }
 
     var body: some View {
-        WriteFrame(title: title, detail: sent ? nil : form?.cafe.map { "\($0.name), \($0.address)" }) {
+        WriteFrame(title: title, detail: sent ? nil : form?.cafe.map { "\($0.name), \($0.address)" }, fault: fault) {
             if sent {
                 StateMessage(title: "Bien reçu\u{00A0}!", text: "La rédaction va vérifier ta proposition.", drawing: "Vide") {
                     Button("Mes contributions") { dismiss(); router.open(.contributions) }.buttonStyle(ActStyle(main: true))
@@ -27,11 +28,11 @@ struct ProposeSheet: View {
             } else if let form {
                 if !alike.isEmpty { lookalikes(form) } else if p.kind == nil { subjects(form) } else if p.ready { recap(form) } else { fields(form) }
             } else if failed {
-                StateMessage(title: "Pas de réponse du site", text: "Rien n’est perdu. Vérifie ta connexion, puis réessaie.") { Button("Réessayer") { Task { await load() } }.buttonStyle(ActStyle()) }
+                Unavailable(kept: "Rien n’est perdu.") { Task { await load() } }
             } else { Waiting(label: "Chargement").frame(height: 240) }
         } foot: { if !sent, let form, p.kind != nil { foot(form) } }
         .task { await load() }
-        .onChange(of: model.drafts.proposals[slot]?.values) { _ in if !model.busy { model.warn(nil) } }
+        .onChange(of: model.drafts.proposals[slot]?.values) { _ in fault = nil; if !model.busy { model.warn(nil) } }
     }
     private var title: String {
         guard !sent else { return "Merci" }
@@ -59,9 +60,33 @@ struct ProposeSheet: View {
             else { SendButton(title: p.unsure ? "Renvoyer" : "Envoyer", busy: model.busy) { send() } }
             if !p.unsure { Button("Modifier") { model.warn(nil); put { $0.ready = false } }.buttonStyle(ActStyle()) }
         } else {
-            SendButton(title: "Vérifier", busy: false) { if let e = p.problem(today: today) { model.warn(form[e]) } else { model.warn(nil); put { $0.ready = true } } }
+            SendButton(title: "Vérifier", busy: false) { if let e = p.problem(today: today) { fault = Fault(form[e], at: place(of: e, form)) } else { model.warn(nil); put { $0.ready = true } } }
         }
     }
+    /// Le champ dont parle un refus, par son intitulé.
+    private func place(of e: String, _ f: ProposalForm) -> String? {
+        switch (e, p.kind) {
+        case ("err.day", _): f["days"]
+        case ("err.hours", "hours"): p.badDay.map { "j\($0)" }
+        case ("err.hours", _), ("err.choice", "exception"): f["kind.hours"]
+        case ("err.date", "closure"): f["closure.until"]
+        case ("err.date", _): f["date"]
+        case ("err.choice", "closure"): Self.event
+        case ("err.choice", "address"): f["address.moved"]
+        case ("err.choice", "attribute"): f[p["attribut"].isEmpty ? "attribute.which" : "attribute.has"]
+        case ("err.choice", "photo"): f["photo.use"]
+        case ("err.address", _): f["address.new"]
+        case ("err.photo_missing", _): f["photo.file"]
+        case ("err.rights", _): "droits"
+        case ("err.credit", _): f["photo.credit"]
+        case ("err.place", _): f[p["nom"].tidy.utf16.count < 2 ? "place.name" : "place.city"]
+        case ("err.where", _): f["place.where"]
+        case ("err.link", _): f["place.link"]
+        case ("err.reason", _), ("err.text", _): f[p.wordsLabel]
+        default: nil
+        }
+    }
+    private static let event = "Que se passe-t-il\u{00A0}?"
     private func send() {
         Task {
             switch await model.propose(slot, cafe: cafe, what) {
@@ -90,7 +115,7 @@ struct ProposeSheet: View {
                 }
             }
             if p.photo != nil { FineText(text: p["usage"] == "gallery" ? "Avec ta photo, proposée pour la galerie." : "Avec ta photo\u{00A0}: elle sert à vérifier et reste privée.") }
-            if p.unsure { FineText(text: "Le site n’a pas répondu. Tu peux renvoyer cette proposition telle quelle\u{00A0}: elle ne sera jamais enregistrée deux fois.") }
+            if p.unsure { FineText(text: "Le service n’a pas répondu. Tu peux renvoyer cette proposition telle quelle\u{00A0}: elle ne sera jamais enregistrée deux fois.") }
             else if router.signedIn == false { FineText(text: "Un compte sert à te répondre et à compter tes contributions. Ta proposition t’attend, photo comprise.") }
         }
     }
@@ -114,7 +139,7 @@ struct ProposeSheet: View {
                 if p["etat"] == "open" { TimePick(label: f["from"], time: value("ex-o1")); TimePick(label: f["to"], time: value("ex-c1")) }
             }
         case "closure":
-            WritePart(title: "Que se passe-t-il\u{00A0}?") {
+            WritePart(title: Self.event) {
                 Pills(items: (["temporary", "permanent"] + (f.cafe?.published == false ? ["reopened"] : [])).map { ($0, f["closure.\($0)"]) }, on: value("etat"))
                 if p["etat"] == "temporary" {
                     let year = Int(today.prefix(4)) ?? 2026
@@ -135,15 +160,16 @@ struct ProposeSheet: View {
             WritePart(title: f["photo.file"], hint: "La position et les réglages de l’appareil sont effacés avant l’envoi.") { photo(f) }
             WritePart(title: f["photo.use"]) { Pills(items: [("proof", f["photo.proof"]), ("gallery", f["photo.gallery"])], on: value("usage")) }
             if p["usage"] == "gallery" {
-                VStack(spacing: 0) { ForEach([("droits", "photo.rights"), ("publication", "photo.publish"), ("personnes", "photo.people")], id: \.0) { name, text in agree(name, f[text]) } }
+                VStack(spacing: 0) { ForEach([("droits", "photo.rights"), ("publication", "photo.publish"), ("personnes", "photo.people")], id: \.0) { name, text in agree(name, f[text]) } }.modifier(FaultMark(label: "droits"))
                 LineField(label: f["photo.credit"], text: value("credit"), max: 60)
             }
         case "new_place":
             LineField(label: f["place.name"], text: value("nom"), max: 120)
             LineField(label: f["place.city"], text: value("ville"), max: 80)
-            LineField(label: f["place.address"], text: value("adresse"), max: 200)
-            LineField(label: f["place.link"], prompt: "https://", text: value("lien"), max: 500, web: true)
-            FineText(text: f["place.where"])
+            WritePart(title: f["place.where"]) {
+                LineField(label: f["place.address"], text: value("adresse"), max: 200)
+                LineField(label: f["place.link"], prompt: "https://", text: value("lien"), max: 500, web: true)
+            }
         default: EmptyView()
         }
         WritePart(title: f[p.wordsLabel], hint: p.kind == "closure" ? f["closure.why.hint"] : nil, optional: p.kind != "other" && !(p.kind == "closure" && p["etat"] == "permanent")) {
@@ -183,6 +209,6 @@ struct ProposeSheet: View {
                 }
             }
         }
-        .padding(.bottom, on ? T.s3 : 0).overlay(alignment: .bottom) { Hairline() }
+        .modifier(FaultMark(label: j)).padding(.bottom, on ? T.s3 : 0).overlay(alignment: .bottom) { Hairline() }
     }
 }

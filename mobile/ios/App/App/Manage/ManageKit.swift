@@ -4,6 +4,38 @@ import SwiftUI
 
 // Les champs de l'espace gérant et de la Gestion, posés sur le kit de la maison.
 
+/// Ce qui empêche d'envoyer, et le champ concerné, par son intitulé : la phrase s'affiche dessous, et l'écran y va. Sans champ, elle est en fin de page.
+struct Fault: Equatable {
+    let text: String
+    var at: String?
+    init(_ text: String, at: String? = nil) { self.text = text; self.at = at }
+}
+extension EnvironmentValues { @Entry var fault: Fault? }
+struct FaultMark: ViewModifier {
+    let label: String
+    @Environment(\.fault) private var fault
+    func body(content: Content) -> some View {
+        VStack(alignment: .leading, spacing: T.s2) { content; if let fault, fault.at == label { Problem(text: fault.text) } }.id(label)
+    }
+}
+/// À poser autour d'un défilement : il va au champ en cause.
+struct FaultScroll: ViewModifier {
+    let fault: Fault?
+    static let end = "fin"
+    @Environment(\.accessibilityReduceMotion) private var still
+    func body(content: Content) -> some View {
+        ScrollViewReader { proxy in
+            content.environment(\.fault, fault)
+                .onChange(of: fault) { now in if let now { withAnimation(still ? nil : Motion.change) { proxy.scrollTo(now.at ?? Self.end, anchor: .center) }; announce(now.text) } }
+        }
+    }
+}
+/// La phrase qui ne vise aucun champ, en fin de contenu.
+struct FaultEnd: View {
+    @Environment(\.fault) private var fault
+    var body: some View { if let fault, fault.at == nil { Problem(text: fault.text).id(FaultScroll.end) } }
+}
+
 /// Un texte de plusieurs lignes : l'arrondi du champ, sans la pilule, qui rognerait les coins.
 struct TextArea: View {
     let label: String
@@ -19,7 +51,7 @@ struct TextArea: View {
                 .background(RoundedRectangle(cornerRadius: 22).fill(T.paperHi)).overlay(RoundedRectangle(cornerRadius: 22).strokeBorder(T.cobalt, lineWidth: focused ? 2 : T.stroke))
             if text.count > limit - 60 { Text("\(text.count) sur \(limit)").font(.footnote.monospacedDigit()).foregroundStyle(T.muted) }
         }
-        .foregroundStyle(T.cobalt)
+        .foregroundStyle(T.cobalt).modifier(FaultMark(label: label))
         .onChange(of: text) { if $0.count > limit { text = String($0.prefix(limit)) } }
     }
 }
@@ -37,6 +69,7 @@ struct DeskField: View {
             TextField(hint, text: $text).keyboardType(keyboard).textContentType(content).focused($focused)
                 .textInputAutocapitalization(keyboard == .default ? .sentences : .never).autocorrectionDisabled(keyboard != .default)
         }
+        .modifier(FaultMark(label: label))
         .onChange(of: text) { if $0.count > limit { text = String($0.prefix(limit)) } }
     }
 }
@@ -51,7 +84,7 @@ struct Choices<ID: Hashable>: View {
             Text(label).font(.body.bold()).foregroundStyle(T.cobalt)
             Flow(spacing: T.s2) { ForEach(items, id: \.0) { item in FilterChip(label: item.1, on: on == item.0) { on = item.0 } } }
         }
-        .accessibilityElement(children: .contain).accessibilityLabel(label)
+        .accessibilityElement(children: .contain).accessibilityLabel(label).modifier(FaultMark(label: label))
     }
 }
 
@@ -59,7 +92,7 @@ struct Choices<ID: Hashable>: View {
 struct Pledge: View {
     let text: String
     @Binding var on: Bool
-    var body: some View { Toggle(isOn: $on) { Text(text).font(.body).foregroundStyle(T.cobalt).fixedSize(horizontal: false, vertical: true) }.tint(T.cobalt).frame(minHeight: T.tap) }
+    var body: some View { Toggle(isOn: $on) { Text(text).font(.body).foregroundStyle(T.cobalt).fixedSize(horizontal: false, vertical: true) }.tint(T.cobalt).frame(minHeight: T.tap).modifier(FaultMark(label: text)) }
 }
 
 /// L'heure du café, à Bruxelles : jamais celle du téléphone, jamais d'AM/PM.
@@ -101,7 +134,7 @@ struct DayEditor: View {
                 if now.count == 1 { Button("Ajouter un second créneau") { slots?.append(Slot(opens: 14 * 60, closes: 18 * 60)) }.buttonStyle(SmallAct()) }
             }
         }
-        .foregroundStyle(T.cobalt).padding(.vertical, T.s3).frame(maxWidth: .infinity, alignment: .leading).overlay(alignment: .bottom) { Hairline() }
+        .foregroundStyle(T.cobalt).modifier(FaultMark(label: Heure.jours[day].capitalized)).padding(.vertical, T.s3).frame(maxWidth: .infinity, alignment: .leading).overlay(alignment: .bottom) { Hairline() }
     }
 }
 /// Un jour du calendrier, à Bruxelles, en « AAAA-MM-JJ ».
@@ -129,31 +162,36 @@ enum Shot {
     }
 }
 
-/// Le cadre d'une feuille de saisie : son titre, ce qui manque, un seul bouton qui envoie, et la sortie. Rien ne se ferme pendant l'envoi.
+/// Le cadre d'une feuille de saisie : son titre, un seul bouton qui envoie, toujours en bas, et la sortie. Rien ne se ferme pendant l'envoi, et ce
+/// qu'on a changé ne se perd pas sans qu'on le dise.
 struct FormSheet<Content: View>: View {
     let title: String
     let button: String
     var danger = false
     let busy: Bool
-    var problem: String?
+    /// Quelque chose est écrit ou changé.
+    let dirty: Bool
+    var fault: Fault?
     let send: () -> Void
     @ViewBuilder let content: Content
+    @State private var leaving = false
     @Environment(\.dismiss) private var dismiss
     var body: some View {
         NavigationStack {
             ScrollView {
-                VStack(alignment: .leading, spacing: T.s5) {
-                    content
-                    if let problem { Problem(text: problem) }
-                    if danger { act.buttonStyle(DangerStyle()) } else { act.buttonStyle(ActStyle(main: true)) }
-                }
-                .padding(.horizontal, T.s4).padding(.vertical, T.s5)
+                VStack(alignment: .leading, spacing: T.s5) { content; FaultEnd() }.frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, T.s4).padding(.vertical, T.s5)
             }
-            .scrollDismissesKeyboard(.interactively).background(T.crema.ignoresSafeArea())
-            .navigationTitle(title).navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Annuler") { dismiss() }.disabled(busy) } }
+            .scrollDismissesKeyboard(.interactively).modifier(FaultScroll(fault: fault))
+            .actionFooter { if danger { act.buttonStyle(DangerStyle()) } else { act.buttonStyle(ActStyle(main: true)) } }.environment(\.shellTab, nil)
+            .background(T.crema.ignoresSafeArea())
+            .modifier(PageBar(title: title, compact: true))
+            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Annuler") { if dirty { leaving = true } else { dismiss() } }.disabled(busy) } }
+            .confirmationDialog("Abandonner ce que tu as écrit\u{00A0}?", isPresented: $leaving, titleVisibility: .visible) {
+                Button("Abandonner", role: .destructive) { dismiss() }
+                Button("Continuer", role: .cancel) {}
+            }
         }
-        .tint(T.cobalt).interactiveDismissDisabled(busy)
+        .tint(T.cobalt).interactiveDismissDisabled(busy || dirty).presentationDetents([.large])
     }
     private var act: some View { Button(action: send) { if busy { ProgressView().tint(T.cobalt).accessibilityLabel("Envoi") } else { Text(button) } }.disabled(busy) }
 }
