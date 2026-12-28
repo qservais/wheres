@@ -84,6 +84,8 @@ import Foundation
         g.scrolled(to: 300, end: 2000); precondition(!g.collapsed); g.scrolled(to: 330, end: 2000); precondition(g.collapsed, "il faut redescendre franchement")
         g.scrolled(to: 2100, end: 2000); g.scrolled(to: 2000, end: 2000); precondition(g.collapsed, "le rebond du bas ne rouvre pas")
         g.scrolled(to: 40, end: 2000); precondition(!g.collapsed)
+        var haut = Grain(); haut.scrolled(to: 0, end: 2000); haut.scrolled(to: 84, end: 2000); precondition(haut.collapsed)
+        for y in [77.0, 85, 76, 84] { haut.scrolled(to: y, end: 2000); precondition(haut.collapsed, "autour du seuil du haut : aucun va-et-vient") }
         g.scrolled(to: 200, end: 2000, held: true); precondition(!g.collapsed, "rien ne se replie pendant une saisie")
         g.scrolled(to: 400, end: 2000); precondition(g.collapsed); g.open(); precondition(!g.collapsed, "grain touché, ou nouvel écran : rouverte")
         g.scrolled(to: 400, end: 2000); g.scrolled(to: 430, end: 2300); precondition(!g.collapsed, "on repart d'où l'écran se trouve")

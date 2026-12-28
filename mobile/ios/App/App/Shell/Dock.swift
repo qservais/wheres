@@ -19,6 +19,9 @@ final class Dock: ObservableObject {
         if grain.collapsed != collapsed { collapsed = grain.collapsed }
     }
     func open() { grain.open(); if collapsed { collapsed = false } }
+    #if DEBUG
+    func fold() { collapsed = true } // pilote : replier où que l'on soit, même en plein mouvement
+    #endif
 
     /// Les écrans affichés qui portent leur action en bas (ActionFooter), par onglet : la coupe est la leur, la tranche n'en trace pas une seconde.
     @Published private var feet: [AppTab: Int] = [:]

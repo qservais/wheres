@@ -53,6 +53,9 @@ final class PassportModel: ObservableObject {
         Task { shown() } // l'écran affiché se relit : invité, ou le nouveau membre
     }
 
+    /// Avant sa première ouverture : la page est prête quand on y vient. Elle se relit alors, stickers compris.
+    func ahead() { guard heard.value == nil, reading == nil else { return }; let mine = life; Task { _ = await load(mine) } }
+
     /// Un écran du Passeport ouvert hors de son onglet : lire, sans rien demander d'autre qu'à l'onglet.
     func load() { if stale { claim.opened(); read() } }
     private func read() {
