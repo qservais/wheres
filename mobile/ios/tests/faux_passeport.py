@@ -25,7 +25,7 @@ def place(i):
 
 
 def visits(new=False):
-    out = [{"id": "01DEMOVISITE", "day": d, "status": c, "drink": None, "cafe": place([x[0] for x in CAFES].index(i)), "note": None, "photo": None} for i, (d, c) in today.items() if i in [x[0] for x in CAFES]]
+    out = [{"id": "01DEMOVISITE", "day": d, "status": c, "drink": None, "cafe": {**next((place(n) for n, x in enumerate(CAFES) if x[0] == i), place(0)), "id": i}, "note": None, "photo": None} for i, (d, c) in today.items()]
     for i in range(0 if new else 44):
         status = "souvenir" if i > 40 else "declared" if i % 5 == 3 else "confirmed"
         d = day(2 + i * 8)
