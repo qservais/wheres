@@ -108,10 +108,11 @@ final class ShopModel: ObservableObject {
         let key: String? = if case .offer = item { intents.key(for: item.id) } else { nil }
         // Noté avant l'envoi : la session peut tomber avant la réponse, même si l'échange aboutit.
         let had = key.map { doubts[$0] != nil } ?? false
+        var left: Int? // le solde de la réponse : il se montre avec le bon, jamais avant lui
         if let key { doubts[key] = (item.id, who ?? "") }
         let outcome = await Exchange.run(send: {
             let r = if let key { await router.write(.redeem, by: who, ["offerId": item.id, "key": key]) } else { await router.write(.sticker, by: who, ["stickerId": item.id]) }
-            if mine == life, r?.status == 200, let left = r?.body["balance"] as? Int { router.woffees = left }
+            if r?.status == 200 { left = r?.body["balance"] as? Int }
             let reply = Exchange.Reply(r.map { ($0.status, $0.body) }, proof: key.map { ("id", $0) } ?? ("stickerId", item.id))
             switch reply {
             case .guest, .slow, .refused: if let key, !had { doubts[key] = nil } // rien n'a été débité ; un envoi d'avant, peut-être
@@ -120,10 +121,12 @@ final class ShopModel: ObservableObject {
             return reply
         }, landed: {
             guard let now = await after() else { return nil }
+            left = nil // la relecture a tout apporté d'un coup : bon, solde, état de l'offre
             return if let key { now.bons.contains { $0.id == key } } else { now.item(item.id)?.state == .owned }
         })
         guard mine == life else { return nil }
         busy = nil
+        if outcome == .done, let left { router.woffees = left }
         switch outcome {
         case .done, .refused: intents.settled(item.id); if let key { doubts[key] = nil } // le site a tranché : le prochain échange sera une autre intention
         case .guest, .slow, .notDone, .unknown: break

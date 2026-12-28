@@ -15,11 +15,12 @@ struct Galerie: View {
     let name: String
     @Binding var page: Int
     @State private var open = false
+    @Environment(\.dynamicTypeSize) private var size
     @Namespace private var space
     @Environment(\.accessibilityReduceMotion) private var still
 
     var body: some View {
-        Color.clear.aspectRatio(1.65, contentMode: .fit)
+        Color.clear.aspectRatio(size.isAccessibilitySize ? 2.3 : 1.8, contentMode: .fit) // très grand texte : le nom et l'ouverture passent devant
             .overlay {
                 TabView(selection: $page) {
                     ForEach(Array(photos.enumerated()), id: \.offset) { i, photo in RemoteImage(url: photo.url, others: photo.others).tag(i) } // l'ordre est l'identité : une même photo peut revenir

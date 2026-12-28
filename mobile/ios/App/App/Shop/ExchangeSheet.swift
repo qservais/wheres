@@ -131,28 +131,52 @@ struct ExchangeSheet: View {
 
     @ViewBuilder private func done(_ item: Shop.Item, _ got: ShopModel.Got) -> some View {
         VStack(alignment: .leading, spacing: T.s3) {
-            if let s = got.sticker { StickOn(id: s.id, art: s.art).frame(maxWidth: .infinity) }
+            if got.bon == nil, let s = got.sticker { StickOn(id: s.id, art: s.art).frame(maxWidth: .infinity) }
             PosterText(text: got.bon == nil ? "Il est à toi" : "Ton bon est prêt", font: .poster).foregroundStyle(T.cobalt).fixedSize(horizontal: false, vertical: true).accessibilityAddTraits(.isHeader)
-            VStack(alignment: .leading, spacing: T.s2) {
-                switch item {
-                case .sticker(let s): Text("\(s.name) a rejoint ta collection.")
-                case .offer(let o):
-                    Text("\(o.title), chez \(o.cafe.name).")
-                    if let s = got.sticker { Text("Le sticker « \(s.name) » reste dans ta collection, même quand le bon a servi.") }
+            switch item {
+            case .sticker(let s): Text("\(s.name) a rejoint ta collection.").font(.body).foregroundStyle(T.cobalt).fixedSize(horizontal: false, vertical: true)
+            case .offer(let o):
+                let now = Clock.now(), bon = model.shop?.bons.first { $0.id == got.bon }
+                TornTicket(title: o.title, cafe: o.cafe.name, until: bon?.said(now: now))
+                if let s = got.sticker {
+                    HStack(spacing: T.s3) {
+                        StickOn(id: s.id, art: s.art, side: 72)
+                        Text("Le sticker « \(s.name) » reste dans ta collection, même quand le bon a servi.").font(.subheadline).foregroundStyle(T.cobalt).fixedSize(horizontal: false, vertical: true)
+                    }
                 }
             }
-            .font(.body).foregroundStyle(T.cobalt).fixedSize(horizontal: false, vertical: true)
-            if let left = router.woffees {
-                HStack(spacing: T.s2) {
-                    Image("NavBean").resizable().frame(width: 22, height: 22).accessibilityHidden(true)
-                    Text("\(left)").font(.title2.bold().monospacedDigit())
-                    Text(left < 2 ? "woffee" : "woffees").font(.body)
-                }
-                .foregroundStyle(T.cobalt).accessibilityElement(children: .ignore).accessibilityLabel("Il te reste \(Releve.said(left))")
-            }
+            if let left = router.woffees { figure("Solde restant", left, strong: true) }
         }
         if let bon = got.bon { Button("Voir mon bon") { dismiss(); router.nav.push(.shop(.bon(bon))) }.buttonStyle(ActStyle(main: true)) }
         else { Button("Voir ma planche") { dismiss(); router.visit("/fr/passport/planche/") }.buttonStyle(ActStyle(main: true)) }
+    }
+}
+
+/// Le bon qui vient d'être pris : il sort de sa fente, puis se détache et se pose un peu de travers. « Réduire les animations » : il est là.
+private struct TornTicket: View {
+    let title: String, cafe: String, until: String?
+    @State private var out = false
+    @State private var torn = false
+    @State private var tall: CGFloat = 200
+    @Environment(\.accessibilityReduceMotion) private var still
+    var body: some View {
+        TicketCard {
+            VStack(alignment: .leading, spacing: 2) { Text(title).font(.title3.bold()); Text(cafe).font(.subheadline) }.multilineTextAlignment(.leading).frame(maxWidth: .infinity, alignment: .leading)
+        } stub: { Text(until ?? "À utiliser").font(.subheadline.bold()).frame(maxWidth: .infinity, alignment: .leading) }
+            .fixedSize(horizontal: false, vertical: true).foregroundStyle(T.cobalt)
+            .background { GeometryReader { g in Color.clear.onAppear { tall = g.size.height }.onChange(of: g.size.height) { tall = $0 } } }
+            .offset(y: out || still ? 0 : -tall)
+            .padding(.top, 2).mask { Rectangle().padding(.horizontal, torn ? -T.s4 : 0).padding(.bottom, -T.s5).padding(.top, torn ? -T.s4 : 0) }
+            .overlay(alignment: .top) { Capsule().fill(T.cobalt).frame(height: 4).padding(.horizontal, -T.s1).opacity(torn || still ? 0 : 1) }
+            .rotationEffect(.degrees(torn && !still ? -1.4 : 0), anchor: .topTrailing).offset(y: torn && !still ? T.s1 : 0)
+            .padding(.bottom, T.s2)
+            .accessibilityElement(children: .combine)
+            .task {
+                guard !still else { return }
+                withAnimation(.easeOut(duration: 0.5)) { out = true }
+                try? await Task.sleep(nanoseconds: 560_000_000)
+                withAnimation(Motion.press) { torn = true }
+            }
     }
 }
 

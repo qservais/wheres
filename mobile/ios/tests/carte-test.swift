@@ -62,6 +62,7 @@ import Foundation
         precondition(list(nil, all, peek).count == 4, "panneau baissé : la vue découvre un café de plus")
         precondition(list(nil, []).title == "Aucun café ici" && MapList([mid], camera: cam, zone: zone, chosen: nil, now: noon).title == "1 café ici")
         precondition(MapList([out], camera: cam, zone: zone, chosen: nil, now: noon).detail == "1 ailleurs" && list(nil, []).detail == nil)
+        let sans = MapList([mid, out], camera: cam, zone: zone, chosen: nil, plain: true, now: noon); precondition(sans.title == "2 cafés" && sans.here.count == 2 && sans.away == 0 && sans.elsewhere.isEmpty, "sans fond de carte : tout est dans la liste, rien n'est « ailleurs »")
         precondition(MapList([mid], camera: cam, zone: zone, chosen: nil, now: noon).detail == "1 ouvert" && MapList([side, out], camera: cam, zone: zone, chosen: nil, now: noon).detail == "Aucun ouvert ici, 1 en tout", "un seul compte quand les deux sont égaux")
         precondition(list("milieu").chosenHere && !list("dehors").chosenHere, "hors de vue, le café choisi se range dans « Ailleurs »")
         precondition(list("dehors", [out]).detail == "1 ailleurs" && list("dehors", [out]).away == 1 && list("dehors").away == 2, "le café choisi hors de vue compte aussi ailleurs")
@@ -155,11 +156,11 @@ import Foundation
 
     static func toi() {
         let P = { (x: CGFloat, y: CGFloat) in CGPoint(x: x, y: y) }
-        let seul = MeMark(groups: []); precondition(seul.dot && seul.name == P(0, -32), "sans voisin : le rond, l'étiquette au-dessus")
-        let dessus = MeMark(groups: [P(0, -40)]); precondition(dessus.dot && dessus.name == P(0, 32), "un nombre au-dessus : l'étiquette passe dessous")
-        let pris = MeMark(groups: [P(0, -40), P(0, 40)]); precondition(pris.dot && pris.name == nil, "pris des deux côtés : le rond suffit")
-        let sur = MeMark(groups: [P(6, -5)]); precondition(!sur.dot && sur.name == P(6, -45), "posé sur un nombre : l'étiquette se colle au regroupement")
-        let serre = MeMark(groups: [P(0, 0), P(0, -50), P(0, 50)]); precondition(!serre.dot && serre.name != nil, "« Toi » ne disparaît jamais en entier")
+        let seul = MeMark(groups: []); precondition(!seul.small && seul.name == P(0, -32), "sans voisin : le rond, l'étiquette au-dessus")
+        let dessus = MeMark(groups: [P(0, -40)]); precondition(!dessus.small && dessus.name == P(0, 32), "un nombre au-dessus : l'étiquette passe dessous")
+        let pris = MeMark(groups: [P(0, -40), P(0, 40)]); precondition(!pris.small && pris.name == nil, "pris des deux côtés : le rond suffit")
+        let sur = MeMark(groups: [P(6, -5)]); precondition(sur.small && sur.name == P(6, -45), "posé sur un nombre : l'étiquette se colle au regroupement")
+        let serre = MeMark(groups: [P(0, 0), P(0, -50), P(0, 50)]); precondition(serre.small && serre.name != nil, "« Toi » ne disparaît jamais en entier")
     }
 
     @MainActor static func reseau() {

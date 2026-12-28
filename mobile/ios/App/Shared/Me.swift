@@ -89,6 +89,8 @@ struct Favoris: Decodable, Equatable {
         /// nil : il n'est plus dans la liste du guide (fermé pour de bon), ou elle n'est pas chargée.
         let cafe: Cafe?
         var id: String { item.id }
+        /// Fermé pour de bon, d'après le guide ou la liste du membre.
+        var closed: Bool { item.cafeStatus == "closed" || cafe?.status == "closed" }
         static func == (a: Row, b: Row) -> Bool { a.item == b.item && a.cafe?.id == b.cafe?.id }
     }
     let toVisit: [Item]

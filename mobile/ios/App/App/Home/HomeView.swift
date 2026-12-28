@@ -106,10 +106,10 @@ struct HomeView: View {
         .background(T.crema)
     }
 
-    /// Très grand texte : les deux commandes l'une sous l'autre, entières, puis ce qui est actif. Les envies sont dans « Filtres ».
+    /// Très grand texte : une seule commande, puis ce qui est actif. Le reste est dans « Filtres ».
     private func stack(_ now: Date) -> some View {
         VStack(alignment: .leading, spacing: T.s2) {
-            filtersChip; openChip(now)
+            filtersChip; if filter.openNow { openChip(now) }
             if let q = filter.quartier { FilterChip(label: q, on: true) { set { filter.quartier = nil } }.accessibilityHint("Retire ce filtre") }
             ForEach(filter.tags.sorted(), id: \.self) { tag in FilterChip(label: Envies.label(tag) ?? tag, on: true) { set { filter.tags.remove(tag) } }.accessibilityHint("Retire ce filtre") }
         }
@@ -121,7 +121,7 @@ struct HomeView: View {
     private func openChip(_ now: Date) -> some View {
         var f = filter; f.openNow = true
         let open = f.apply(to: store.cafes, now: now).count
-        return FilterChip(label: open == 0 ? "Ouverts maintenant" : "Ouverts maintenant · \(open)", on: filter.openNow) { set { filter.openNow.toggle() } }
+        return FilterChip(label: open == 0 || store.staleSince != nil ? "Ouverts maintenant" : "Ouverts maintenant · \(open)", on: filter.openNow) { set { filter.openNow.toggle() } }
             .accessibilityLabel("Ouverts maintenant, \(open) \(open < 2 ? "café" : "cafés")")
     }
     private var filtersChip: some View {

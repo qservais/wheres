@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// La Boutique : ce que j'ai à utiliser, puis ce que mes woffees permettent. Le solde est dans la barre du haut.
+/// La Boutique, une vitrine : un bon à présenter, la série du mois en grand, puis ce que mes woffees permettent. Le solde est dans la barre du haut.
 struct ShopView: View {
     @ObservedObject var model: ShopModel
     let active: Bool
@@ -28,14 +28,10 @@ struct ShopView: View {
     private func page(_ shop: Shop, now: Date) -> some View {
         VStack(alignment: .leading, spacing: T.s6) {
             if model.failed { OfflineBanner(text: "Le site ne répond pas. Ce que tu vois peut dater. Tire vers le bas pour réessayer.") }
-            if shop.signedIn { mine(shop, now: now).background(ScrollKeeper()) } else { guest }
-            ForEach(shop.sections) { section in
-                VStack(alignment: .leading, spacing: T.s4) {
-                    heading(section.title, section.intro)
-                    StickerGrid(items: section.items, guest: !shop.signedIn, now: now)
-                }
-                .id(section.id)
-            }
+            if shop.signedIn {
+                mine(shop, now: now).background(ScrollKeeper())
+                if let serie = shop.sections.first { Vitrine(section: serie, now: now).id(serie.id) }
+            } else { guest; ForEach(shop.sections) { shelf($0, shop, now: now) } }
             if !shop.offers.isEmpty {
                 VStack(alignment: .leading, spacing: T.s2) {
                     heading("Offres", "Un bon à utiliser dans un café partenaire.")
@@ -43,8 +39,17 @@ struct ShopView: View {
                 }
                 .id("offres")
             }
+            if shop.signedIn { ForEach(shop.sections.dropFirst()) { shelf($0, shop, now: now) } }
             earn(shop).id("gagner")
         }
+    }
+
+    private func shelf(_ section: Shop.Section, _ shop: Shop, now: Date) -> some View {
+        VStack(alignment: .leading, spacing: T.s4) {
+            heading(section.title, section.intro)
+            StickerGrid(items: section.items, guest: !shop.signedIn, now: now)
+        }
+        .id(section.id)
     }
 
     private func heading(_ title: String, _ note: String) -> some View {
@@ -62,14 +67,13 @@ struct ShopView: View {
     }
 
     @ViewBuilder private func mine(_ shop: Shop, now: Date) -> some View {
-        let usable = shop.usable(on: Heure.key(now))
-        VStack(alignment: .leading, spacing: T.s3) {
-            if !usable.isEmpty {
-                SectionTitle(text: "À utiliser")
-                ForEach(usable.prefix(3)) { BonTicket(bon: $0, now: now) }
+        let today = Heure.key(now), usable = shop.usable(on: today).count
+        VStack(alignment: .leading, spacing: T.s1) {
+            if let bon = shop.next(on: today) {
+                SmallTicket(title: bon.title, detail: "\(bon.cafe.name) · \(bon.lastDay == nil ? "sans date limite" : bon.said(now: now).lowercased())", bon: bon.id, main: true) { router.nav.push(.shop(.bon(bon.id))) }
             }
             if !shop.bons.isEmpty {
-                Button { router.nav.push(.shop(.bons)) } label: { NavRow(title: "Tous mes bons", value: "\(shop.bons.count)") }.buttonStyle(PressStyle())
+                Button { router.nav.push(.shop(.bons)) } label: { NavRow(title: "Tous mes bons", value: usable > 1 ? "\(usable) à utiliser" : nil) }.buttonStyle(PressStyle())
             }
         }
     }
@@ -97,10 +101,11 @@ private struct ShopShape: View {
     @Environment(\.dynamicTypeSize) private var size
     var body: some View {
         PageShape(label: "Chargement de la Boutique") {
-            SectionTitle(text: "Stickers")
-            Rangs(columns: size.isAccessibilitySize ? 1 : 3, gap: T.s2, rowGap: T.s5) {
-                ForEach(0..<6, id: \.self) { _ in
-                    VStack(spacing: T.s2) { Circle().fill(T.paperLo).frame(width: 92, height: 92); Text("Sticker").font(.footnote) }.frame(maxWidth: .infinity)
+            NavRow(title: "Tous mes bons", leads: false)
+            SectionTitle(text: "Série du mois").padding(.top, T.s4)
+            HStack(spacing: T.s4) {
+                ForEach(0..<(size.isAccessibilitySize ? 1 : 2), id: \.self) { _ in
+                    VStack(spacing: T.s2) { Circle().fill(T.paperLo).frame(width: Vitrine.side, height: Vitrine.side); Text("Sticker").font(.footnote) }
                 }
             }
             SectionTitle(text: "Offres").padding(.top, T.s4)
@@ -109,32 +114,95 @@ private struct ShopShape: View {
     }
 }
 
-/// Un bon à utiliser : le ticket entier l'ouvre.
+/// La série du mois, sur un bandeau Cobalt bord à bord : ses stickers en grand, ceux qu'on peut s'offrir d'abord.
+private struct Vitrine: View {
+    static let side: CGFloat = 152
+    let section: Shop.Section
+    let now: Date
+    /// L'ordre se fixe à l'arrivée : un sticker qu'on vient d'échanger garde sa place.
+    @State private var order: [String] = []
+    @EnvironmentObject private var router: AppRouter
+    @Environment(\.dynamicTypeSize) private var size
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: T.s4) {
+            VStack(alignment: .leading, spacing: T.s1) {
+                PosterText(text: section.title, font: .poster).accessibilityAddTraits(.isHeader)
+                Text(section.intro).font(.subheadline)
+            }
+            .fixedSize(horizontal: false, vertical: true).padding(.horizontal, T.s4)
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(alignment: .top, spacing: T.s4) {
+                    ForEach(section.items.sorted { (order.firstIndex(of: $0.id) ?? .max) < (order.firstIndex(of: $1.id) ?? .max) }, id: \.id) { piece($0).modifier(Drift()) }
+                }
+                .modifier(Stops()).padding(.vertical, T.s2) // la place de l'ombre
+            }
+            .modifier(Snap())
+        }
+        .foregroundStyle(T.crema).padding(.vertical, T.s5).background(T.cobalt).padding(.horizontal, -T.s4)
+        .onAppear { sort() }.onChange(of: section.items.map(\.id)) { _ in sort() }
+    }
+    private func sort() { if Set(order) != Set(section.items.map(\.id)) { order = Shop.window(section.items) } }
+
+    private func piece(_ s: Shop.Sticker) -> some View {
+        let item = Shop.Item.sticker(s), said = item.short(now: now)
+        return Button { Haptic.choice(); router.sheet = .exchange(s.id) } label: {
+            VStack(spacing: T.s2) {
+                StickerArt(path: s.art, side: Self.side, won: s.state != .locked).rotationEffect(.degrees(s.state == .owned ? Cachet.tilt(sticker: s.id) : 0)).modifier(Vinyl())
+                Text(s.name).font(.headline)
+                if s.state != .owned { Price(woffees: s.price, ready: s.state == .available, onCobalt: true) }
+                if let said { Text(said).font(.subheadline) }
+            }
+            .multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true).foregroundStyle(T.crema)
+            .frame(width: size.isAccessibilitySize ? 270 : Self.side + T.s2).contentShape(Rectangle())
+        }
+        .buttonStyle(PeelStyle())
+        .accessibilityElement(children: .ignore).accessibilityAddTraits(.isButton)
+        .accessibilityLabel([s.name, s.state == .owned ? nil : Releve.said(s.price), item.why(now: now)].compactMap { $0 }.joined(separator: ", "))
+    }
+
+    /// On s'arrête sur un sticker, jamais entre deux (iOS 17).
+    private struct Snap: ViewModifier { func body(content: Content) -> some View { if #available(iOS 17.0, *) { content.scrollTargetBehavior(.viewAligned).contentMargins(.horizontal, T.s4, for: .scrollContent) } else { content } } }
+    private struct Stops: ViewModifier { func body(content: Content) -> some View { if #available(iOS 17.0, *) { content.scrollTargetLayout() } else { content.padding(.horizontal, T.s4) } } }
+    /// Au bord, un sticker penche à peine ; il se redresse en arrivant.
+    private struct Drift: ViewModifier {
+        @Environment(\.accessibilityReduceMotion) private var still
+        func body(content: Content) -> some View {
+            if #available(iOS 17.0, *), !still { content.scrollTransition(axis: .horizontal) { view, phase in view.rotationEffect(.degrees(phase.value * 5)).scaleEffect(1 - abs(phase.value) * 0.06) } } else { content }
+        }
+    }
+}
+
+/// Un bon à utiliser : le ticket ouvre son détail, « Présenter » le tend au comptoir.
 struct BonTicket: View {
     let bon: Shop.Bon
     let now: Date
     @EnvironmentObject private var router: AppRouter
     @Environment(\.dynamicTypeSize) private var size
     var body: some View {
-        Button { Haptic.action(); router.nav.push(.shop(.bon(bon.id))) } label: {
-            TicketCard {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(bon.title).font(.title3.bold())
-                    Text(bon.cafe.name).font(.subheadline)
+        TicketCard {
+            Button { Haptic.choice(); router.nav.push(.shop(.bon(bon.id))) } label: {
+                HStack(spacing: T.s3) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(bon.title).font(.title3.bold())
+                        Text(bon.cafe.name).font(.subheadline)
+                    }
+                    .multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
+                    Image(systemName: "chevron.right").font(.footnote.bold())
                 }
-                .multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
-            } stub: {
-                let layout = size.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: T.s2)) : AnyLayout(HStackLayout(spacing: T.s3))
-                layout {
-                    Text(bon.said(now: now)).font(.subheadline).foregroundStyle(T.muted).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
-                    Text("Présenter").font(.subheadline.bold()).padding(.horizontal, T.s4).frame(minHeight: 36).background(Capsule().fill(T.miel))
-                }
+                .contentShape(Rectangle())
             }
-            .foregroundStyle(T.cobalt)
+            .buttonStyle(PressStyle())
+            .accessibilityElement(children: .ignore).accessibilityAddTraits(.isButton)
+            .accessibilityLabel("\(bon.title), \(bon.cafe.name). \(bon.said(now: now))").accessibilityHint("Affiche le bon et ses conditions")
+        } stub: {
+            let layout = size.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: T.s2)) : AnyLayout(HStackLayout(spacing: T.s3))
+            layout {
+                Text(bon.said(now: now)).font(.subheadline).foregroundStyle(T.muted).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading).accessibilityHidden(true)
+                PresentButton(bon: bon.id, title: bon.title, main: true)
+            }
         }
-        .buttonStyle(PressStyle())
-        .accessibilityElement(children: .ignore).accessibilityAddTraits(.isButton)
-        .accessibilityLabel("\(bon.title), \(bon.cafe.name). \(bon.said(now: now))").accessibilityHint("Présente le bon, avec son code")
+        .foregroundStyle(T.cobalt)
     }
 }
 
@@ -150,16 +218,17 @@ private struct StickerGrid: View {
         let big = size.isAccessibilitySize
         Rangs(columns: big ? 1 : 3, gap: T.s2, rowGap: T.s5) {
             ForEach(items, id: \.id) { s in
-                let why = Shop.Item.sticker(s).why(now: now)
+                let item = Shop.Item.sticker(s), why = item.why(now: now)
                 Button { Haptic.choice(); router.sheet = .exchange(s.id) } label: {
                     VStack(spacing: T.s1) {
-                        StickerArt(path: s.art, side: big ? 140 : 92, won: guest || s.state != .locked).rotationEffect(.degrees(s.state == .owned ? Cachet.tilt(sticker: s.id) : 0))
+                        StickerArt(path: s.art, side: big ? 140 : 92, won: guest || s.state != .locked).rotationEffect(.degrees(s.state == .owned ? Cachet.tilt(sticker: s.id) : 0)).modifier(Vinyl())
                         Text(s.name).font(.footnote.weight(.semibold)).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
-                        if s.state == .owned { Text("Obtenu").font(.footnote).foregroundStyle(T.muted).padding(.vertical, T.s1) } else { Price(woffees: s.price, ready: s.state == .available) }
+                        if s.state != .owned { Price(woffees: s.price, ready: s.state == .available) }
+                        if !guest, let said = item.short(now: now) { Text(said).font(.footnote).foregroundStyle(T.muted) }
                     }
                     .foregroundStyle(T.cobalt).frame(maxWidth: .infinity, minHeight: T.tap).contentShape(Rectangle())
                 }
-                .buttonStyle(PressStyle())
+                .buttonStyle(PeelStyle())
                 .accessibilityElement(children: .ignore).accessibilityAddTraits(.isButton)
                 .accessibilityLabel([s.name, s.state == .owned ? nil : Releve.said(s.price), why].compactMap { $0 }.joined(separator: ", "))
             }
@@ -176,7 +245,8 @@ private struct OfferRow: View {
     @EnvironmentObject private var router: AppRouter
     @Environment(\.dynamicTypeSize) private var size
     var body: some View {
-        let note = Shop.note(offer, now: now), big = size.isAccessibilitySize
+        // Rien à échanger pour l'instant : l'état se dit en mots, à la place d'un prix qui n'engage plus à rien. Il reste dans la feuille.
+        let note = Shop.note(offer, now: now), big = size.isAccessibilitySize, gone = ![.available, .missing, .guest].contains(offer.state)
         Button { Haptic.choice(); router.sheet = .exchange(offer.id) } label: {
             let layout = big ? AnyLayout(VStackLayout(alignment: .leading, spacing: T.s2)) : AnyLayout(HStackLayout(spacing: T.s3))
             layout {
@@ -184,10 +254,10 @@ private struct OfferRow: View {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(offer.title).font(.body.bold())
                     Text(offer.cafe.name).font(.subheadline)
-                    if let note { Text(note).font(.subheadline).foregroundStyle(T.muted) }
+                    if let note { Text(note).font(gone ? .subheadline.bold() : .subheadline).foregroundStyle(gone ? T.cobalt : T.muted) }
                 }
                 .multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
-                Price(woffees: offer.price, ready: offer.state == .available)
+                if !gone { Price(woffees: offer.price, ready: offer.state == .available) }
             }
             .foregroundStyle(T.cobalt).padding(.vertical, T.s3).contentShape(Rectangle()).overlay(alignment: .bottom) { Hairline() }
         }

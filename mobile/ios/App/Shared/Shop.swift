@@ -64,6 +64,13 @@ struct Shop: Decodable, Equatable {
         return said.hasPrefix("1 ") ? "1er" + said.dropFirst() : said
     }
     func usable(on today: String) -> [Bon] { bons.filter { $0.usable(on: today) } }
+    /// Celui que la Boutique montre d'abord : le premier qui expire. À égalité, l'ordre du site.
+    func next(on today: String) -> Bon? { usable(on: today).enumerated().min { ($0.element.lastDay ?? "9", $0.offset) < ($1.element.lastDay ?? "9", $1.offset) }?.element }
+    /// L'ordre de la vitrine : ce qu'on peut s'offrir, ce qui s'approche (le moins cher à atteindre devant), ce qui attend une étape, ce qu'on a. Dans chaque part, celui du site.
+    static func window(_ items: [Sticker]) -> [String] {
+        func rank(_ s: State) -> Int { switch s { case .available, .guest: 0; case .missing: 1; case .owned: 3; default: 2 } }
+        return items.enumerated().sorted { (rank($0.element.state), $0.element.missing, $0.offset) < (rank($1.element.state), $1.element.missing, $1.offset) }.map(\.element.id)
+    }
     func past(on today: String) -> [Bon] { bons.filter { !$0.usable(on: today) } }
     func item(_ id: String) -> Item? { sections.lazy.flatMap(\.items).first { $0.id == id }.map(Item.sticker) ?? offers.first { $0.id == id }.map(Item.offer) }
 
@@ -74,6 +81,16 @@ struct Shop: Decodable, Equatable {
         var name: String { switch self { case .sticker(let s): s.name; case .offer(let o): o.title } }
         var price: Int { switch self { case .sticker(let s): s.price; case .offer(let o): o.price } }
         var state: State { switch self { case .sticker(let s): s.state; case .offer(let o): o.state } }
+
+        /// La même réponse en deux ou trois mots, sous un sticker.
+        func short(now: Date) -> String? {
+            switch (state, self) {
+            case (.owned, _): "Obtenu"
+            case (.missing, .sticker(let s)): "Il manque \(s.missing)"
+            case (.locked, .sticker(let s)): s.requires.map { "Après \($0)" } ?? "Pas encore"
+            default: why(now: now)
+            }
+        }
 
         /// Pourquoi on ne peut pas l'échanger ; nil : on peut, ou il suffit de se connecter.
         func why(now: Date) -> String? {

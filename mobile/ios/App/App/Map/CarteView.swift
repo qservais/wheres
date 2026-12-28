@@ -25,11 +25,12 @@ struct CarteView: View {
     var body: some View {
         GeometryReader { g in
             let safe = g.safeAreaInsets, size = CGSize(width: g.size.width, height: g.size.height + safe.top + safe.bottom), top = safe.top + chrome
-            let heights = PanelStep.heights(screen: size.height, head: head, low: safe.bottom, top: top + Self.creditsRoom)
+            let lost = map.backdrop.lost // sans fond, des points isolés ne font pas une carte : la liste prend l'écran, le cadrage attend
+            let heights = lost ? Array(repeating: size.height - top, count: 3) : PanelStep.heights(screen: size.height, head: head, low: safe.bottom, top: top + Self.creditsRoom)
             let zone = { (step: PanelStep) in MapZone(width: size.width, height: size.height, top: top, bottom: heights[min(step, .half).rawValue] + Self.creditsRoom) } // déplié, on lit la liste : la vue de référence reste celle de mi-hauteur
             TimelineView(.everyMinute) { tick in
                 let now = Clock.now(tick.date), found = filter.apply(to: store.cafes, now: now)
-                let list = MapList(found, camera: map.context.camera, zone: zone(map.context.step), chosen: map.context.chosen, me: store.here, now: now)
+                let list = MapList(found, camera: map.context.camera, zone: zone(map.context.step), chosen: map.context.chosen, me: store.here, plain: lost, now: now)
                 ZStack(alignment: .bottom) {
                     MapCanvas(cafes: found, visited: map.visited, chosen: list.chosen, here: store.here?.coordinate, model: map) { pick($0, zone) } opened: { at, zoom in
                         Haptic.choice(); searching = false
@@ -38,12 +39,12 @@ struct CarteView: View {
                     .id(map.reloads)
                     // Un seul élément pour VoiceOver : la liste dit chaque café, un regroupement ne les répète pas.
                     .accessibilityElement(children: .ignore).accessibilityLabel("Carte des cafés").accessibilityValue(list.title).accessibilityHint("Tous les cafés sont aussi dans la liste, plus bas")
-                    .accessibilitySortPriority(1)
+                    .accessibilitySortPriority(1).accessibilityHidden(lost)
                     LinearGradient(colors: [T.crema.opacity(0.94), T.crema.opacity(0)], startPoint: .top, endPoint: .bottom).frame(height: safe.top + T.s5).frame(maxHeight: .infinity, alignment: .top).allowsHitTesting(false) // l'heure se lit sur le plan
-                    T.crema.opacity(map.context.step == .full ? 1 : 0).allowsHitTesting(false).accessibilityHidden(true) // déplié, on lit une liste : pas de lambeau de carte
+                    T.crema.opacity(lost || map.context.step == .full ? 1 : 0).allowsHitTesting(lost).accessibilityHidden(true) // déplié, on lit une liste : pas de lambeau de carte
                     above(now, zone: zone).padding(.top, safe.top).frame(maxHeight: .infinity, alignment: .top).accessibilitySortPriority(2)
-                    MapPanel(step: $map.context.step, heights: heights, active: active, title: store.cafes.isEmpty ? "Les cafés" : list.title, detail: list.detail, awayDetail: list.awayDetail, top: AnyHashable([AnyHashable(map.context.chosen), AnyHashable(filter.query), AnyHashable(filter.tags), AnyHashable(toTop)]), head: $head, low: safe.bottom) {
-                        floating(found, zone)
+                    MapPanel(step: lost ? .constant(.full) : $map.context.step, heights: heights, fixed: lost, active: active, title: store.cafes.isEmpty ? "Les cafés" : list.title, detail: store.staleSince == nil ? list.detail : "Horaires enregistrés", awayDetail: list.awayDetail, top: AnyHashable([AnyHashable(map.context.chosen), AnyHashable(filter.query), AnyHashable(filter.tags), AnyHashable(toTop)]), head: $head, low: safe.bottom) {
+                        if !lost { floating(found, zone) }
                     } rows: { rows(list, found: found, now: now, zone: zone) } away: { if !found.isEmpty { away(list, now) } }
                 }
                 .onAppear { map.frame(MapModel.Setting(found: found.map(\.route), zone: zone(.half), refit: map.refit), cafes: store.cafes) }
@@ -122,7 +123,7 @@ struct CarteView: View {
             rail(now)
             if map.backdrop.lost {
                 HStack(spacing: T.s3) {
-                    Text("Le fond de carte ne répond pas. Les cafés, eux, sont bien là.").font(.footnote.weight(.semibold)).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
+                    Text("Fond de carte indisponible").font(.footnote.weight(.semibold)).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
                     Button("Réessayer") { Haptic.action(); map.reload() }.font(.footnote.bold()).frame(minHeight: T.tap).contentShape(Rectangle())
                 }
                 .foregroundStyle(T.cobalt).padding(.horizontal, T.s4).background(Capsule().fill(T.miel)).padding(.horizontal, T.s3)
@@ -139,13 +140,14 @@ struct CarteView: View {
         let envies = Envies.available(in: store.cafes), on = (Envies.asked.map(\.tag) + envies).filter(filter.tags.contains), n = filter.active
         var opened = filter; opened.openNow = true
         let open = opened.apply(to: store.cafes, now: now).count
-        let opens = FilterChip(label: open == 0 ? "Ouverts maintenant" : "Ouverts maintenant · \(open)", on: filter.openNow) { set { filter.openNow.toggle() } }
+        let opens = FilterChip(label: open == 0 || store.staleSince != nil ? "Ouverts maintenant" : "Ouverts maintenant · \(open)", on: filter.openNow) { set { filter.openNow.toggle() } }
                 .accessibilityLabel("Ouverts maintenant, \(open) \(open < 2 ? "café" : "cafés")")
         let filters = FilterChip(label: n == 0 ? "Filtres" : "Filtres (\(n))", on: false, icon: "IconSliders") { AppRouter.shared.sheet = .filters }
                 .accessibilityLabel(n == 0 ? "Filtres" : n == 1 ? "Filtres, 1 actif" : "Filtres, \(n) actifs")
+        let big = size.isAccessibilitySize // très grand texte : une seule commande, le reste est dedans
         return ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: T.s2) {
-                filters; opens
+                filters; if !big { opens }
                 if let q = filter.quartier { FilterChip(label: q, on: true) { set { filter.quartier = nil } }.accessibilityHint("Retire ce filtre") }
                 ForEach(on, id: \.self) { tag in FilterChip(label: Envies.label(tag) ?? tag, on: true) { set { filter.tags.remove(tag) } }.accessibilityHint("Retire ce filtre") }
             }

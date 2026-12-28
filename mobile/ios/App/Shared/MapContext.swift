@@ -177,10 +177,13 @@ struct MapList {
     /// et une distance depuis toi le contredirait.
     let fromMe: Bool
     /// `me` : ta position. Elle ne règle l'ordre que si la carte la montre.
-    init(_ found: [Cafe], camera: MapContext.Camera?, zone: MapZone, chosen route: CafeRoute?, me: CLLocation? = nil, now: Date) {
-        let me = me.flatMap { m in camera.flatMap { zone.shows(m.coordinate.latitude, m.coordinate.longitude, $0) ? m : nil } }
+    /// Pas de fond de carte : la liste est l'écran. Elle dit tout, sans « ici » ni « Ailleurs ».
+    let plain: Bool
+    init(_ found: [Cafe], camera: MapContext.Camera?, zone: MapZone, chosen route: CafeRoute?, me: CLLocation? = nil, plain: Bool = false, now: Date) {
+        self.plain = plain
+        let me = plain ? me : me.flatMap { m in camera.flatMap { zone.shows(m.coordinate.latitude, m.coordinate.longitude, $0) ? m : nil } }
         let near = { (cafes: [Cafe], from: CLLocation) in cafes.map { ($0, $0.meters(from: from)) }.sorted { $0.1 < $1.1 }.map(\.0) }
-        let inView = camera.map { zone.visible(found, $0) } ?? [], seen = me.map { near(inView, $0) } ?? inView, ids = Set(seen.map(\.id)), pick = found.first { $0.route == route }
+        let inView = plain ? found : camera.map { zone.visible(found, $0) } ?? [], seen = me.map { near(inView, $0) } ?? inView, ids = Set(seen.map(\.id)), pick = found.first { $0.route == route }
         let start = me ?? camera.map { CLLocation(latitude: $0.lat, longitude: $0.lon) }
         fromMe = me != nil
         chosen = pick
@@ -192,7 +195,7 @@ struct MapList {
         open = seen.filter { $0.status(at: now).isOpen }.count
         openAll = found.filter { $0.status(at: now).isOpen }.count
     }
-    var title: String { count == 0 ? "Aucun café ici" : count == 1 ? "1 café ici" : "\(count) cafés ici" }
+    var title: String { plain ? (count == 1 ? "1 café" : "\(count) cafés") : count == 0 ? "Aucun café ici" : count == 1 ? "1 café ici" : "\(count) cafés ici" }
     /// Rien sous les yeux, mais des cafés trouvés plus loin : on le dit, ce n'est pas un échec.
     /// Le compte du cadrage et celui de la pastille se lisent ensemble quand ils diffèrent.
     var detail: String? {
@@ -234,12 +237,13 @@ struct Backdrop: Equatable {
     mutating func retry() { self = Backdrop() }
 }
 
-/// « Toi » face aux regroupements voisins, mesurés depuis la position. Posée sur un regroupement, la position s'efface sous son nombre et
-/// l'étiquette se colle à lui ; à côté, l'étiquette passe dessous si le dessus est pris, ou se tait.
+/// « Toi » face aux regroupements voisins, mesurés depuis la position. Posée sur un regroupement, la position reste un petit point à sa vraie
+/// place, et seule l'étiquette s'écarte, reliée par un trait ; à côté, l'étiquette passe dessous si le dessus est pris, ou se tait.
 struct MeMark: Equatable {
     static let radius: CGFloat = 28 // le plus grand regroupement (src/lib/map-style.ts), son bord compris
     static let label = CGSize(width: 40, height: 24)
-    let dot: Bool
+    /// Sur un regroupement : le petit point, pour lui laisser son nombre.
+    let small: Bool
     let name: CGPoint?
 
     init(groups: [CGPoint]) {
@@ -248,7 +252,7 @@ struct MeMark: Equatable {
         let wide = Self.radius + Self.label.width / 2, high = Self.radius + Self.label.height / 2
         func free(_ at: CGPoint) -> Bool { groups.allSatisfy { abs($0.x - at.x) >= wide || abs($0.y - at.y) >= high } }
         let over = CGPoint(x: base.x, y: base.y - gap), below = CGPoint(x: base.x, y: base.y + gap)
-        dot = under == nil
-        name = free(over) ? over : free(below) ? below : under == nil ? nil : over // la position effacée, l'étiquette reste
+        small = under != nil
+        name = free(over) ? over : free(below) ? below : under == nil ? nil : over // le petit point seul ne se verrait pas : l'étiquette reste
     }
 }

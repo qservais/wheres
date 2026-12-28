@@ -60,13 +60,24 @@ struct LoginSheet: View {
 
     // MARK: Choisir comment
 
+    /// Ce qu'on voulait faire en arrivant ici. L'écran d'où l'on vient le reprend, et le redemande si ça engage (AppRouter.wish).
+    private var aim: String? {
+        switch router.wish {
+        case .stamp(let cafe): "Connecte-toi pour tamponner \(cafe.shortName)"
+        case .favorite(let cafe): "Connecte-toi pour garder \(cafe.shortName)"
+        case .exchange(let id): router.shop.shop?.item(id).map { "Connecte-toi pour échanger \($0.name)" } ?? "Connecte-toi pour échanger tes woffees"
+        case .write: "Connecte-toi pour écrire"
+        case nil: nil
+        }
+    }
+
     @ViewBuilder private var start: some View {
         if model.confirming != nil {
             title("C’est bien toi\u{00A0}?")
             text(model.reason.ask)
         } else {
-            title("Chaque café, une page de plus")
-            text("Ouvre ou crée ton passeport\u{00A0}: tamponne tes visites au comptoir, gagne des stickers et des woffees. Pas de mot de passe à retenir.")
+            title(aim ?? "Chaque café, une page de plus")
+            text(aim != nil ? "Ouvre ou crée ton passeport : on revient juste après là où tu en étais. Pas de mot de passe à retenir." : "Ouvre ou crée ton passeport\u{00A0}: tamponne tes visites au comptoir, gagne des stickers et des woffees. Pas de mot de passe à retenir.")
         }
         if let error = model.error { Problem(text: error) }
         Group {
