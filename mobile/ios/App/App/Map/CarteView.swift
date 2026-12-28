@@ -42,10 +42,10 @@ struct CarteView: View {
                         floating(found, zone)
                     } rows: { rows(list, found: found, now: now, zone: zone) }
                 }
-                .onAppear { frame(Setting(found: found.map(\.route), zone: zone(.half), refit: map.refit)) }
-                .onChange(of: Setting(found: found.map(\.route), zone: zone(.half), refit: map.refit)) { now in // la valeur reçue, jamais celles capturées : avant iOS 17, elles datent d'avant le changement
+                .onAppear { map.frame(MapModel.Setting(found: found.map(\.route), zone: zone(.half), refit: map.refit), cafes: store.cafes) }
+                .onChange(of: MapModel.Setting(found: found.map(\.route), zone: zone(.half), refit: map.refit)) { now in // la valeur reçue, jamais celles capturées : avant iOS 17, elles datent d'avant le changement
                     if let c = map.context.chosen, !store.cafes.isEmpty, !now.found.contains(c) { map.context.chosen = nil } // filtré : il n'est plus choisi
-                    frame(now)
+                    map.frame(now, cafes: store.cafes)
                 }
                 .onChange(of: filtering) { on in if active, !on { reveal(zone) } }
             }
@@ -57,7 +57,7 @@ struct CarteView: View {
         .onChange(of: toTop) { _ in if active { searching = false; set { map.context.step = .half } } }
         .onChange(of: map.context.step) { _ in AppRouter.shared.dock.open() } // le grain ne suit que la liste dépliée, jamais la carte
         .task { await store.refreshIfOld() }
-        .task(id: active && signedIn) { if active, signedIn, let seen = await AppRouter.shared.visitedCafes() { map.visited = seen } else if !signedIn { map.visited = [] } }
+        .task(id: active && signedIn) { if active, signedIn, let seen = await AppRouter.shared.visitedCafes(), !Task.isCancelled { map.visited = seen } else if !signedIn { map.visited = [] } }
         .onChange(of: phase) { now in if now == .active { if map.backdrop.lost { map.reload() }; Task { await store.refreshIfOld() } } }
         .onChange(of: active) { on in if on, map.backdrop.lost { map.reload() } } // revenir sur la Carte vaut un nouvel essai
         .alert("Localisation refusée", isPresented: $refused) {
@@ -71,23 +71,10 @@ struct CarteView: View {
 
     // MARK: Cadrer
 
-    /// Le premier cadrage, ou celui d'un lien filtré. Ensuite filtrer ne bouge jamais la carte, comme sur le site.
-    private struct Setting: Equatable { let found: [CafeRoute], zone: MapZone, refit: Bool }
-    private func frame(_ now: Setting) {
-        let ids = Set(now.found), found = store.cafes.filter { ids.contains($0.route) }
-        guard map.context.camera == nil || map.framing != nil || map.refit, !found.isEmpty else { return }
-        #if DEBUG
-        if let c = UserDefaults.standard.string(forKey: "WCCam")?.split(separator: ",").compactMap({ Double($0) }), c.count == 3 { return map.go(MapContext.Camera(lat: c[0], lon: c[1], zoom: c[2]), animated: false, framing: .core) }
-        #endif
-        let framing = map.refit ? .all : map.framing ?? .core, animated = map.refit && map.context.camera != nil
-        map.refit = false
-        if let camera = now.zone.fitting((framing == .all ? found : MapList.core(found)).map(\.coordinate)) { map.go(camera, animated: animated, framing: framing) }
-    }
-
     private func pick(_ cafe: Cafe, _ zone: (PanelStep) -> MapZone) {
         Haptic.choice(); searching = false
-        set { map.context.chosen = cafe.route; map.context.step = .half }
-        map.go(zone(.half).centering(cafe.lat, cafe.lon, zoom: max(map.context.camera?.zoom ?? 15, 15)))
+        set { map.choose(cafe); map.context.step = .half }
+        map.go(zone(.half).centering(cafe.lat, cafe.lon, zoom: map.street))
     }
 
     /// Recherche validée, ou filtres refermés : si rien de trouvé n'est sous les yeux, la carte y va. Sinon elle ne bouge pas.
@@ -113,8 +100,8 @@ struct CarteView: View {
             guard let near = MapList.nearest(found, to: here) else { return AppRouter.shared.say("Aucun café avec ces filtres.") }
             AppRouter.shared.say(near.said)
             guard near.frame else { return }
-            set { map.context.chosen = near.cafe.route; map.context.step = .half }
-            if let camera = zone(.half).fitting([here.coordinate, near.cafe.coordinate], air: 56, maxZoom: 16) { map.go(camera) }
+            set { map.choose(near.cafe, fromHere: true); map.context.step = .half }
+            if let camera = zone(.half).fitting([here.coordinate, near.cafe.coordinate], air: 56, maxZoom: 16) { map.go(camera, fromHere: true) }
         }
     }
 
@@ -195,7 +182,7 @@ struct CarteView: View {
         } else {
             if let c = list.chosen { row(c, now, chosen: true) }
             ForEach(list.here, id: \.id) { row($0, now) }
-            if !list.elsewhere.isEmpty {
+            if list.away > 0 {
                 HStack(alignment: .firstTextBaseline) {
                     SectionTitle(text: "Ailleurs")
                     Spacer()
@@ -208,24 +195,47 @@ struct CarteView: View {
         }
     }
     private func row(_ cafe: Cafe, _ now: Date, chosen: Bool = false) -> some View {
-        MapRow(cafe: cafe, now: now, distance: store.distance(to: cafe), chosen: chosen, visited: map.visited.contains(cafe.id), street: map.backdrop.lost)
+        NavigationLink(value: Screen.cafe(cafe.route)) {
+            CafeRow(cafe: cafe, status: cafe.status(at: now), distance: [store.distance(to: cafe), map.visited.contains(cafe.id) ? "déjà visité" : nil].compactMap { $0 }.joined(separator: " · "), zoom: true)
+                .background(chosen ? T.paperHi : T.crema)
+                .overlay(alignment: .leading) { if chosen { Rectangle().fill(T.tomate).frame(width: 5) } }
+                .overlay(alignment: .bottom) { Hairline() }
+        }
+        .buttonStyle(PressStyle()).accessibilityAddTraits(chosen ? .isSelected : [])
     }
 }
 
 /// Les crédits du fond de carte, exigés par leurs licences. Toujours lisibles : ils se tiennent au-dessus du panneau, à toutes ses hauteurs.
 private struct MapCredits: View {
+    @State private var licences = false
     var body: some View {
         Menu {
             Link("OpenStreetMap", destination: URL(string: "https://www.openstreetmap.org/copyright")!)
             Link("OpenMapTiles", destination: URL(string: "https://openmaptiles.org/")!)
             Link("OpenFreeMap", destination: URL(string: "https://openfreemap.org/")!)
-            Link("MapLibre Native, licence", destination: URL(string: "https://github.com/maplibre/maplibre-native/blob/main/LICENSE.md")!)
+            Button("MapLibre Native, licences") { licences = true }
         } label: {
-            Text("© OpenStreetMap · OpenMapTiles · OpenFreeMap").font(.caption2.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.8).foregroundStyle(T.cobalt)
-                .padding(.horizontal, T.s2).padding(.vertical, T.s1).background(Capsule().fill(T.crema.opacity(0.92)))
+            Text("© OpenStreetMap · OpenMapTiles · OpenFreeMap").font(.caption2.weight(.semibold)).multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true).foregroundStyle(T.cobalt)
+                .padding(.horizontal, T.s2).padding(.vertical, T.s1).background(RoundedRectangle(cornerRadius: 14).fill(T.crema.opacity(0.92)))
                 .frame(minHeight: T.tap).contentShape(Rectangle())
         }
-        .dynamicTypeSize(...DynamicTypeSize.xxLarge) // une seule ligne ; l'appui ouvre la liste en grand
+        .dynamicTypeSize(...DynamicTypeSize.xxLarge) // deux lignes au plus (creditsRoom) ; l'appui ouvre la liste en grand
         .accessibilityLabel("Crédits de la carte : OpenStreetMap, OpenMapTiles, OpenFreeMap")
+        .sheet(isPresented: $licences) { MapLicences() }
+    }
+}
+
+/// Le texte joint à MapLibre Native et à ce qu'il embarque, tel que publié avec la version liée (platform/ios/LICENSE.md). En anglais, comme l'original.
+private struct MapLicences: View {
+    @Environment(\.dismiss) private var dismiss
+    private let parts = (Bundle.main.url(forResource: "MapLibre-LICENSE", withExtension: "txt").flatMap { try? String(contentsOf: $0, encoding: .utf8) } ?? "").components(separatedBy: "\n\n")
+    var body: some View {
+        NavigationStack {
+            ScrollView { LazyVStack(alignment: .leading, spacing: T.s3) { ForEach(parts.indices, id: \.self) { Text(parts[$0]).font(.footnote).foregroundStyle(T.cobalt) } }.padding(T.s4) }
+                .background(T.crema.ignoresSafeArea())
+                .navigationTitle("Licences").navigationBarTitleDisplayMode(.inline)
+                .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Fermer") { dismiss() } } }
+        }
+        .tint(T.cobalt)
     }
 }

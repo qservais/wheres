@@ -65,7 +65,7 @@ Le même kit, en SwiftUI : `mobile/ios/App/App/Design/`. Galerie des composants 
 | Commandes | `ActStyle`, `PressStyle`, `FilterChip`, `Seg`, `NavRow`, `SearchField`, `OpenLine` |
 | États | `StateMessage` (vide, erreur), `Waiting`, `OfflineBanner`, `Notice` |
 | Commande flottante | `.commandSurface(_:tint:)` : verre teinté de papier à partir d'iOS 26, aplat cerné de Cobalt avant et avec « Réduire la transparence ». Jamais sur du contenu |
-| Carte | `MapCanvas` (fond et ronds du site, `carte-style.json` écrit par `node scripts/map-style.mjs`), `MapPanel` (panneau à trois hauteurs, aplat à bords nets), `MapRow` (ligne ; café choisi : barre Tomate). Crédits toujours au-dessus du panneau. Le grain suit la liste dépliée, jamais la carte |
+| Carte | `MapCanvas` (fond et ronds du site, `carte-style.json` écrit par `node scripts/map-style.mjs`), `MapPanel` (panneau à trois hauteurs, aplat à bords nets), `CafeRow` comme dans les autres listes (café choisi : barre Tomate). Crédits toujours au-dessus du panneau. Le grain suit la liste dépliée, jamais la carte |
 
 ## Mascotte
 

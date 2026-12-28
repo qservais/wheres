@@ -62,7 +62,7 @@ Le job iOS coûte dix fois plus de minutes que le job Android : inutile de le re
 
 En le lançant à la main, la case **fumee** fait tourner l'app dans un émulateur Android et un simulateur iPhone. Sur Android, `scripts/fumee-android.mjs` parcourt Explorer et la fiche natifs, le retour, un App Link, la mort du processus, puis une page du site où il vérifie le mode app et le pont natif, et enfin l'ancien démarrage. Les captures et les temps mesurés sont dans les artefacts `fumee-android` et `fumee-ios`.
 
-Une seule dépendance iOS hors Capacitor : MapLibre Native (`maplibre/maplibre-gl-native-distribution`), licence BSD-2-Clause, version exacte dans le projet Xcode et `Package.resolved`. Sa licence est embarquée dans l'app (`App/Map/MapLibre-LICENSE.txt`) et liée depuis les crédits de la carte.
+Une seule dépendance iOS hors Capacitor : MapLibre Native (`maplibre/maplibre-gl-native-distribution`), licence BSD-2-Clause, version exacte dans le projet Xcode et `Package.resolved`. Ses licences, celles des bibliothèques qu'il contient comprises, sont embarquées (`App/Map/MapLibre-LICENSE.txt`, copie de `platform/ios/LICENSE.md` au tag de la version liée, à recopier à chaque montée de version) et se lisent depuis les crédits de la carte.
 
 ### Récupérer l'APK et l'essayer
 

@@ -433,18 +433,15 @@
     "point_count"
    ],
    "layout": {
-    "text-field": [
-     "get",
-     "point_count_abbreviated"
+    "icon-image": [
+     "concat",
+     "n",
+     [
+      "get",
+      "point_count_abbreviated"
+     ]
     ],
-    "text-font": [
-     "Noto Sans Bold"
-    ],
-    "text-size": 14,
-    "text-allow-overlap": true
-   },
-   "paint": {
-    "text-color": "#FFFDF7"
+    "icon-allow-overlap": true
    }
   },
   {

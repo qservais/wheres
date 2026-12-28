@@ -1,42 +1,6 @@
 import MapLibre
+import Network
 import SwiftUI
-
-/// Ce que l'écran et la carte partagent. Le cadrage, le choix et la hauteur survivent à la fiche, au changement d'onglet et à une reprise.
-@MainActor
-final class MapModel: ObservableObject {
-    struct Move: Equatable { let id: Int, camera: MapContext.Camera, animated: Bool }
-    @Published var context = MapContext()
-    /// Le dernier déplacement demandé à la carte.
-    @Published private(set) var move: Move?
-    @Published var backdrop = Backdrop()
-    /// « Déjà visité », en mémoire seulement, pour le membre connecté.
-    @Published var visited: Set<String> = []
-    /// Un lien a posé des filtres : la carte va montrer ce qu'ils donnent.
-    @Published var refit = false
-    /// Le premier cadrage suit la mise en page (barre mesurée, taille de texte) tant que rien d'autre n'a bougé la carte.
-    enum Framing { case core, all }
-    private(set) var framing: Framing?
-    /// Le fond est à relire (« Réessayer », ou le réseau revenu seul). Une carte neuve : relire le style ne redemande pas les polices manquées, et les nombres des regroupements restaient absents.
-    @Published private(set) var reloads = 0
-
-    func go(_ camera: MapContext.Camera, animated: Bool = true, framing: Framing? = nil) {
-        self.framing = framing
-        move = Move(id: (move?.id ?? 0) + 1, camera: camera, animated: animated && !UIAccessibility.isReduceMotionEnabled)
-        context.camera = camera
-    }
-    /// La carte s'est posée après un geste. Avant le premier cadrage, elle ne dit rien d'utile.
-    func settled(_ camera: MapContext.Camera) {
-        guard context.camera != nil else { return }
-        framing = nil
-        context.camera = camera
-    }
-    func reload() { backdrop.retry(); reloads += 1 }
-    func restore(_ saved: MapContext?) {
-        guard let saved else { return }
-        context = saved
-        if let camera = saved.camera { go(camera, animated: false) }
-    }
-}
 
 /// La carte cobalt du site, dessinée par MapLibre Native. Le style, le regroupement et les ronds des cafés viennent de `src/lib/map-style.ts`
 /// (carte-style.json) : ici, on ne fait que remplir ses deux sources, `cafes` et `sel`.
@@ -57,11 +21,11 @@ struct MapCanvas: UIViewRepresentable {
     func makeUIView(context: Context) -> MLNMapView {
         #if DEBUG
         // `-WCCarteCoupee YES` : aucune tuile n'arrive, pour voir la Carte hors ligne (mobile/ios/tests/README.md).
-        if UserDefaults.standard.bool(forKey: "WCCarteCoupee") {
+        if let mode = UserDefaults.standard.string(forKey: "WCCarteCoupee") {
             let cut = URLSessionConfiguration.ephemeral
             cut.connectionProxyDictionary = ["HTTPSEnable": 1, "HTTPSProxy": "127.0.0.1", "HTTPSPort": 9099]
             MLNNetworkConfiguration.sharedManager.sessionConfiguration = cut
-            MLNOfflineStorage.shared.clearAmbientCache { _ in }
+            if mode != "cache" { MLNOfflineStorage.shared.clearAmbientCache { _ in } } // « cache » : ce qui a déjà été vu reste
         }
         #endif
         let map = MLNMapView(frame: UIScreen.main.bounds, styleURL: Bundle.main.url(forResource: "carte-style", withExtension: "json"))
@@ -87,42 +51,49 @@ struct MapCanvas: UIViewRepresentable {
         guide.fill(map)
         if let move = model.move, guide.moved != move.id {
             guide.moved = move.id
-            map.setCenter(CLLocationCoordinate2D(latitude: move.camera.lat, longitude: move.camera.lon), zoomLevel: move.camera.zoom, animated: move.animated)
+            map.setCenter(CLLocationCoordinate2D(latitude: move.camera.lat, longitude: move.camera.lon), zoomLevel: move.camera.zoom, animated: move.animated && !UIAccessibility.isReduceMotionEnabled)
         }
         guide.mark(map)
     }
 
     @MainActor final class Guide: NSObject, @preconcurrency MLNMapViewDelegate, UIGestureRecognizerDelegate {
-        struct Filled: Equatable { let ids: [String], visited: Set<String>, chosen: String? }
+        struct Spot: Equatable { let id: String, lat: Double, lon: Double, visited: Bool }
+        struct Filled: Equatable { let cafes: [Spot], chosen: Spot? }
         var view: MapCanvas
         var moved: Int?
         var filled: Filled?
         private var me: MLNPointAnnotation?
         private var late: Task<Void, Never>?
+        private let network = NWPathMonitor()
         #if DEBUG
         private var frames: [Double] = [], last = 0.0
         #endif
-        init(_ view: MapCanvas) { self.view = view; super.init(); watch() }
+        init(_ view: MapCanvas) {
+            self.view = view; super.init(); watch()
+            network.pathUpdateHandler = { [weak self] path in let up = path.status == .satisfied; Task { @MainActor in self?.view.model.network(up: up) } }
+            network.start(queue: .main)
+        }
+        deinit { network.cancel(); late?.cancel() }
 
         /// Rien n'est venu au bout de huit secondes : le fond manque.
         func watch() {
-            late?.cancel()
             late = Task { [weak self] in try? await Task.sleep(nanoseconds: 8_000_000_000); if !Task.isCancelled { self?.view.model.backdrop.timedOut() } }
         }
 
         // MARK: Cafés
 
         func fill(_ map: MLNMapView) {
-            let now = Filled(ids: view.cafes.map(\.id), visited: view.visited, chosen: view.chosen?.id)
+            let now = Filled(cafes: view.cafes.map(spot), chosen: view.chosen.map(spot))
             guard now != filled, let style = map.style, let cafes = style.source(withIdentifier: "cafes") as? MLNShapeSource, let sel = style.source(withIdentifier: "sel") as? MLNShapeSource else { return }
-            if now.ids != filled?.ids || now.visited != filled?.visited { cafes.shape = shape(view.cafes) }
-            sel.shape = shape(view.chosen.map { [$0] } ?? [])
+            if now.cafes != filled?.cafes { cafes.shape = shape(now.cafes) }
+            sel.shape = shape(now.chosen.map { [$0] } ?? [])
             filled = now
             Perf.mark("carte-remplie")
         }
-        private func shape(_ list: [Cafe]) -> MLNShapeCollectionFeature {
+        private func spot(_ c: Cafe) -> Spot { Spot(id: c.id, lat: c.lat, lon: c.lon, visited: view.visited.contains(c.id)) }
+        private func shape(_ list: [Spot]) -> MLNShapeCollectionFeature {
             MLNShapeCollectionFeature(shapes: list.map {
-                let p = MLNPointFeature(); p.coordinate = $0.coordinate; p.attributes = ["id": $0.id, "visited": view.visited.contains($0.id)]
+                let p = MLNPointFeature(); p.coordinate = CLLocationCoordinate2D(latitude: $0.lat, longitude: $0.lon); p.attributes = ["id": $0.id, "visited": $0.visited]
                 return p
             })
         }
@@ -157,13 +128,19 @@ struct MapCanvas: UIViewRepresentable {
             let c = map.centerCoordinate, model = view.model, camera = MapContext.Camera(lat: c.latitude, lon: c.longitude, zoom: map.zoomLevel)
             DispatchQueue.main.async { model.settled(camera) } // la carte peut le dire pendant une mise à jour de SwiftUI
         }
+        /// Le nombre d'un regroupement (« n22 », src/lib/map-style.ts) : dessiné ici, il ne dépend pas d'une police du réseau.
+        func mapView(_ map: MLNMapView, didFailToLoadImage name: String) -> UIImage? {
+            guard name.first == "n", name.dropFirst().first?.isNumber == true else { return nil }
+            let text = NSAttributedString(string: String(name.dropFirst()), attributes: [.font: UIFont.systemFont(ofSize: 14, weight: .bold), .foregroundColor: UIColor(hex: DesignTokens.paperHi)])
+            return UIGraphicsImageRenderer(size: text.size()).image { _ in text.draw(at: .zero) }
+        }
         func mapViewDidFinishRenderingMap(_ map: MLNMapView, fullyRendered: Bool) { if fullyRendered { Perf.once("carte-ready") } }
         nonisolated func mapView(_ mapView: MLNMapView, tileDidTriggerAction operation: MLNTileOperation, x: Int, y: Int, z: Int, wrap: Int, overscaledZ: Int, sourceID: String) {
-            guard sourceID == "omt", [.endParse, .error].contains(operation) else { return }
+            guard sourceID == "omt", [.loadFromNetwork, .endParse, .error].contains(operation) else { return }
             Task { @MainActor in
                 var next = view.model.backdrop
-                if operation == .error { next.missed() } else { next.got() }
-                if view.model.backdrop.lost, !next.lost { view.model.reload() } else if next != view.model.backdrop { view.model.backdrop = next }
+                if operation == .error { next.missed() } else { next.got(network: operation == .loadFromNetwork) } // `endParse` vient aussi du cache : il ne prouve pas que le réseau est là
+                if next != view.model.backdrop { view.model.backdrop = next }
             }
         }
         func mapView(_ map: MLNMapView, viewFor annotation: MLNAnnotation) -> MLNAnnotationView? { annotation === me ? MeView(reuseIdentifier: "moi") : nil }

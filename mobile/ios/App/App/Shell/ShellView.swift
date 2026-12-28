@@ -182,10 +182,10 @@ extension EnvironmentValues { @Entry var photoSpace: Namespace.ID? }
 /// La photo touchée dans la liste. À partir d'iOS 18, elle grandit jusqu'à la fiche et y revient (zoom du système, geste compris). Avant, ou
 /// avec « Réduire les animations », la fiche arrive comme tout écran de la pile.
 struct PhotoSource: ViewModifier {
-    let id: CafeRoute
+    let id: CafeRoute?
     @Environment(\.photoSpace) private var space
     func body(content: Content) -> some View {
-        if #available(iOS 18.0, *), let space { content.matchedTransitionSource(id: id, in: space) } else { content }
+        if #available(iOS 18.0, *), let space, let id { content.matchedTransitionSource(id: id, in: space) } else { content }
     }
 }
 struct PhotoZoom: ViewModifier {

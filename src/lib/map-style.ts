@@ -72,5 +72,7 @@ export const cafeLayers: LayerSpecification[] = [
 /** Le style complet embarqué dans l'app iPhone (`node scripts/map-style.mjs`) : le fond, et les cafés dans deux sources vides que l'app remplit. */
 export function appStyle(): StyleSpecification {
   const s = paperStyle(), data = { type: 'FeatureCollection' as const, features: [] };
-  return { ...s, sources: { ...s.sources, cafes: { type: 'geojson', data, ...CLUSTER }, sel: { type: 'geojson', data } }, layers: [...s.layers, ...cafeLayers] };
+  // Le nombre d'un regroupement est une image que l'app dessine (« n22 ») : hors ligne, la police du réseau manquerait.
+  const layers = cafeLayers.map((l): LayerSpecification => l.id === 'cluster-n' && l.type === 'symbol' ? { id: l.id, type: l.type, source: l.source, filter: l.filter, layout: { 'icon-image': ['concat', 'n', ['get', 'point_count_abbreviated']], 'icon-allow-overlap': true } } : l);
+  return { ...s, sources: { ...s.sources, cafes: { type: 'geojson', data, ...CLUSTER }, sel: { type: 'geojson', data } }, layers: [...s.layers, ...layers] };
 }

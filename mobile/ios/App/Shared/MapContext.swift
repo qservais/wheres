@@ -1,3 +1,4 @@
+import Combine
 import CoreLocation
 import Foundation
 
@@ -11,6 +12,75 @@ struct MapContext: Codable, Equatable {
     var camera: Camera?
     var chosen: CafeRoute?
     var step = PanelStep.half
+    /// Tirés de la position du visiteur (« Autour de moi ») : avec le café le plus proche et le zoom, elle se recalcule. Ils ne s'écrivent jamais.
+    /// Déplacer la carte n'y change rien, le zoom dit encore la distance : seul un cadrage ou un choix qui ne doit rien à la position les remplace.
+    var cameraFromHere = false, chosenFromHere = false
+    private enum CodingKeys: String, CodingKey { case camera, chosen, step }
+    /// La seule forme écrite (Resume.clean).
+    var saved: MapContext { MapContext(camera: cameraFromHere ? nil : camera, chosen: chosenFromHere ? nil : chosen, step: step) }
+}
+
+/// Ce que l'écran et la carte partagent. Le cadrage, le choix et la hauteur survivent à la fiche, au changement d'onglet et à une reprise.
+@MainActor
+final class MapModel: ObservableObject {
+    struct Move: Equatable { let id: Int, camera: MapContext.Camera, animated: Bool }
+    @Published var context = MapContext()
+    /// Le dernier déplacement demandé à la carte.
+    @Published private(set) var move: Move?
+    @Published var backdrop = Backdrop()
+    /// « Déjà visité », en mémoire seulement, pour le membre connecté.
+    @Published var visited: Set<String> = []
+    /// Un lien a posé des filtres : la carte va montrer ce qu'ils donnent.
+    @Published var refit = false
+    /// Le fond est à relire (« Réessayer », retour sur la Carte, réseau revenu) : une carte neuve, MapLibre garde sinon ses demandes manquées.
+    @Published private(set) var reloads = 0
+
+    /// Le premier cadrage suit la mise en page (barre mesurée, taille de texte) tant que rien d'autre n'a bougé la carte ni changé la liste.
+    private enum Framing { case core, all }
+    private var framing: Framing?
+    struct Setting: Equatable { let found: [CafeRoute], zone: MapZone, refit: Bool }
+    private var setting: Setting?
+
+    /// Le premier cadrage, ou celui d'un lien filtré. Ensuite filtrer ne bouge jamais la carte, comme sur le site.
+    func frame(_ now: Setting, cafes: [Cafe]) {
+        let was = setting; setting = now
+        if let was, was.found != now.found, context.camera != nil { framing = nil }
+        guard !now.found.isEmpty, context.camera == nil || refit || (framing != nil && was?.zone != now.zone) else { return }
+        #if DEBUG
+        if let c = UserDefaults.standard.string(forKey: "WCCam")?.split(separator: ",").compactMap({ Double($0) }), c.count == 3 { return go(MapContext.Camera(lat: c[0], lon: c[1], zoom: c[2]), animated: false) }
+        #endif
+        let ids = Set(now.found), found = cafes.filter { ids.contains($0.route) }
+        let next = refit ? .all : framing ?? .core, animated = refit && context.camera != nil
+        refit = false
+        if let camera = now.zone.fitting((next == .all ? found : MapList.core(found)).map(\.coordinate)) { go(camera, animated: animated); framing = next }
+    }
+    func go(_ camera: MapContext.Camera, animated: Bool = true, fromHere: Bool = false) {
+        framing = nil
+        move = Move(id: (move?.id ?? 0) + 1, camera: camera, animated: animated)
+        context.camera = camera; context.cameraFromHere = fromHere
+    }
+    func choose(_ cafe: Cafe, fromHere: Bool = false) { context.chosen = cafe.route; context.chosenFromHere = fromHere }
+    /// La rue d'un café touché, sans dézoomer. Après « Autour de moi », un zoom fixe : l'ancien dit la distance.
+    var street: Double { context.cameraFromHere ? 16 : max(context.camera?.zoom ?? 15, 15) }
+    /// La carte s'est posée après un geste. Avant le premier cadrage, elle ne dit rien d'utile.
+    func settled(_ camera: MapContext.Camera) {
+        guard context.camera != nil else { return }
+        framing = nil
+        context.camera = camera
+    }
+    func reload() { backdrop.retry(); reloads += 1 }
+    private var up: Bool?
+    /// Le réseau du téléphone. Revenu après une coupure, il vaut un seul nouvel essai, si le fond manque.
+    func network(up now: Bool) {
+        let back = up == false && now
+        up = now
+        if back, backdrop.lost || !backdrop.loaded { reload() }
+    }
+    func restore(_ saved: MapContext?) {
+        guard let saved else { return }
+        context = saved
+        if let camera = saved.camera { go(camera, animated: false) }
+    }
 }
 
 /// Les trois hauteurs du panneau.
@@ -83,6 +153,8 @@ struct MapList {
     let chosen: Cafe?, here: [Cafe], elsewhere: [Cafe]
     /// Le café choisi ouvre la liste, où qu'il soit ; le compte, lui, ne dit que ce que la carte montre.
     let count: Int, open: Int
+    /// Trouvés, mais hors de la partie découverte, café choisi compris.
+    let away: Int
     init(_ found: [Cafe], camera: MapContext.Camera?, zone: MapZone, chosen route: CafeRoute?, now: Date) {
         let seen = camera.map { zone.visible(found, $0) } ?? [], ids = Set(seen.map(\.id)), pick = found.first { $0.route == route }
         let mid = camera.map { CLLocation(latitude: $0.lat, longitude: $0.lon) }
@@ -90,12 +162,12 @@ struct MapList {
         here = seen.filter { $0.id != pick?.id }
         let rest = found.filter { !ids.contains($0.id) && $0.id != pick?.id }
         elsewhere = mid.map { m in rest.map { ($0, $0.meters(from: m)) }.sorted { $0.1 < $1.1 }.map(\.0) } ?? rest
-        count = seen.count
+        count = seen.count; away = found.count - seen.count
         open = seen.filter { $0.status(at: now).isOpen }.count
     }
     var title: String { count == 0 ? "Aucun café ici" : count == 1 ? "1 café ici" : "\(count) cafés ici" }
     /// Rien sous les yeux, mais des cafés trouvés plus loin : on le dit, ce n'est pas un échec.
-    var detail: String? { count == 0 && !elsewhere.isEmpty ? "\(elsewhere.count) ailleurs" : open == 0 ? nil : open == 1 ? "1 ouvert" : "\(open) ouverts" }
+    var detail: String? { count == 0 && away > 0 ? "\(away) ailleurs" : open == 0 ? nil : open == 1 ? "1 ouvert" : "\(open) ouverts" }
 
     /// Le premier cadrage : le cœur des cafés, sans les plus excentrés (corePoints, src/lib/geo.ts).
     static func core(_ cafes: [Cafe], q: Double = 0.8) -> [Cafe] {
@@ -108,16 +180,17 @@ struct MapList {
     /// « Autour de moi » : le café trouvé le plus proche. `frame` faux : trop loin des villes du guide pour bouger la carte.
     static func nearest(_ cafes: [Cafe], to here: CLLocation) -> (cafe: Cafe, said: String, frame: Bool)? {
         guard let (cafe, m) = cafes.map({ ($0, $0.meters(from: here)) }).min(by: { $0.1 < $1.1 }) else { return nil }
-        return (cafe, "Le plus proche : \(cafe.shortName), à \(Cafes.label(meters: m)).", m <= Cafes.reach)
+        return (cafe, "Le plus proche : \([cafe.shortName, cafe.branch].compactMap { $0 }.joined(separator: ", ")), à \(Cafes.label(meters: m)).", m <= Cafes.reach)
     }
 }
 
-/// Le fond de carte répond-il ? Une tuile ratée ne suffit pas : trois de suite, comme sur le site. Une seule reçue, et il est revenu.
+/// Le fond de carte répond-il ? Une tuile ratée ne suffit pas : trois de suite, comme sur le site. Une seule reçue du réseau, et il est revenu ;
+/// une tuile du cache dit seulement que la carte n'est pas vide.
 struct Backdrop: Equatable {
     private(set) var misses = 0
     private(set) var loaded = false
     private(set) var lost = false
-    mutating func got() { misses = 0; loaded = true; lost = false }
+    mutating func got(network: Bool) { loaded = true; if network { misses = 0; lost = false } }
     mutating func missed() { misses += 1; if misses >= 3 { lost = true } }
     /// Le délai est passé sans rien recevoir (la description des tuiles elle-même ne vient pas).
     mutating func timedOut() { if !loaded { lost = true } }

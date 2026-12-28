@@ -12,7 +12,7 @@ import Foundation
         return try! JSONDecoder().decode(Cafe.self, from: Data(#"{"id":"\#(slug)","slug":"\#(slug)","name":"\#(slug.uppercased())","status":"open","address":"Rue Test 1","quartier":"Centre","citySlug":"liege","cityName":"Liège","countrySlug":"belgique","lat":\#(lat),"lon":\#(lon),"tags":[],"hours":\#(hours),"url":"https://wheres.coffee/fr/belgique/liege/\#(slug)/"}"#.utf8))
     }
 
-    static func main() { cadrage(); panneau(); liste(); fond(); liens(); reprise(); print("carte native : ok") }
+    @MainActor static func main() { cadrage(); panneau(); liste(); fond(); liens(); reprise(); position(); recadrage(); reseau(); print("carte native : ok") }
 
     static func cadrage() {
         // Même échelle que le site : à zoom 13, un degré de longitude fait 512 × 2^13 / 360 points.
@@ -62,22 +62,26 @@ import Foundation
         precondition(list(nil, all, peek).count == 4, "panneau baissé : la vue découvre un café de plus")
         precondition(list(nil, []).title == "Aucun café ici" && MapList([mid], camera: cam, zone: zone, chosen: nil, now: noon).title == "1 café ici")
         precondition(MapList([out], camera: cam, zone: zone, chosen: nil, now: noon).detail == "1 ailleurs" && list(nil, []).detail == nil)
+        precondition(list("dehors", [out]).detail == "1 ailleurs" && list("dehors", [out]).away == 1 && list("dehors").away == 2, "le café choisi hors de vue compte aussi ailleurs")
         // Même place : deux adresses restent deux cafés.
         precondition(list(nil, [mid, cafe("jumeau", 50.64, 5.57)]).count == 2)
         // Autour de moi.
         let place = CLLocation(latitude: 50.6411, longitude: 5.57), paris = CLLocation(latitude: 48.85, longitude: 2.35)
         let near = MapList.nearest(all, to: place)!
         precondition(near.cafe.slug == "cote" && near.frame && near.said.hasPrefix("Le plus proche : COTE, à ") && near.said.hasSuffix(" m."), near.said)
+        precondition(MapList.nearest([cafe("mug (carmes)", 50.64, 5.57)], to: place)!.said.hasPrefix("Le plus proche : MUG, CARMES, à "), "deux adresses d'une enseigne se distinguent")
         precondition(MapList.nearest(all, to: paris)!.frame == false && MapList.nearest([], to: place) == nil, "à Paris, la carte ne bouge pas")
     }
 
     static func fond() {
         var b = Backdrop()
         b.missed(); b.missed(); precondition(!b.lost, "deux tuiles ratées : on attend")
-        b.got(); b.missed(); b.missed(); precondition(!b.lost, "une tuile reçue remet le compte à zéro")
+        b.got(network: true); b.missed(); b.missed(); precondition(!b.lost, "une tuile reçue remet le compte à zéro")
         b.missed(); precondition(b.lost, "trois de suite : on le dit")
-        b.got(); precondition(!b.lost, "revenu : le message s'en va")
+        b.got(network: false); precondition(b.lost, "une tuile du cache ne prouve pas que le réseau est revenu")
+        b.got(network: true); precondition(!b.lost, "revenu : le message s'en va")
         b.timedOut(); precondition(!b.lost, "déjà affiché : le délai ne compte plus")
+        var plein = Backdrop(); plein.got(network: false); plein.timedOut(); precondition(!plein.lost, "tout vient du cache : rien ne manque")
         var c = Backdrop(); c.timedOut(); precondition(c.lost, "rien n'est jamais venu"); c.retry(); precondition(!c.lost)
     }
 
@@ -101,5 +105,54 @@ import Foundation
         precondition(read.at(now.addingTimeInterval(3600)).map == nil, "lancement ordinaire : rien de présélectionné")
         var old = try! JSONSerialization.jsonObject(with: JSONEncoder().encode(read)) as! [String: Any]; old["map"] = nil
         precondition((try! JSONDecoder().decode(Resume.self, from: JSONSerialization.data(withJSONObject: old))).map == nil, "un état écrit avant la carte native se relit")
+    }
+
+    @MainActor static func written(_ m: MapModel) -> String {
+        String(decoding: try! JSONEncoder().encode(Resume(nav: Nav(), filter: ExploreFilter(), top: nil, ys: [:], savedAt: noon, map: m.context).clean.map), as: UTF8.self)
+    }
+    /// La position du visiteur ne s'écrit pas, même déguisée en cadrage.
+    @MainActor static func position() {
+        let m = MapModel(), near = cafe("proche", 50.641, 5.571), other = cafe("autre", 50.65, 5.58), me = CLLocationCoordinate2D(latitude: 50.6411, longitude: 5.5695)
+        m.go(zone.centering(50.64, 5.57, zoom: 14)); m.choose(near)
+        precondition(written(m).contains("proche") && written(m).contains("zoom"), "touché à la main : retrouvé")
+        m.choose(near, fromHere: true); m.go(zone.fitting([me, near.coordinate], air: 56, maxZoom: 16)!, fromHere: true)
+        precondition(written(m) == #"{"step":1}"#, "ni cadrage ni café : \(written(m))")
+        var c = m.context.camera!; c.lat += 0.00001; m.settled(c)
+        precondition(written(m) == #"{"step":1}"#, "un petit geste ne la redonne pas")
+        c.lat += 0.2; m.settled(c); precondition(written(m) == #"{"step":1}"#, "un grand non plus : le zoom dit encore la distance")
+        precondition(m.context.chosen == near.route && m.context.camera == c, "dans l'app, rien ne se perd")
+        // Un regroupement ouvert : son cadrage ne doit rien à la position, mais le café choisi vient toujours d'elle.
+        m.go(zone.centering(50.65, 5.58, zoom: 15.5)); precondition(written(m).contains("zoom") && !written(m).contains("proche"))
+        // Un autre café touché après « Autour de moi » : zoom fixe, sans trace de l'ancien.
+        m.go(zone.fitting([me, near.coordinate], air: 56, maxZoom: 16)!, fromHere: true); m.choose(other)
+        m.go(zone.centering(other.lat, other.lon, zoom: m.street)); precondition(m.context.camera!.zoom == 16 && written(m).contains("autre") && written(m).contains("zoom"))
+        m.go(zone.centering(50.64, 5.57, zoom: 17)); precondition(m.street == 17, "ailleurs, choisir ne dézoome pas")
+    }
+
+    @MainActor static func recadrage() {
+        let all = [cafe("a", 50.64, 5.57), cafe("b", 50.65, 5.58), cafe("c", 50.63, 5.56)]
+        func set(_ n: Int, _ z: MapZone = zone, refit: Bool = false) -> MapModel.Setting { .init(found: all.prefix(n).map(\.route), zone: z, refit: refit) }
+        var low = zone; low.top = 200
+        let m = MapModel()
+        m.frame(set(0), cafes: all); precondition(m.context.camera == nil, "liste pas encore là")
+        m.frame(set(3), cafes: all); let first = m.context.camera!
+        m.frame(set(3, low), cafes: all); let laid = m.context.camera!; precondition(laid != first, "la mise en page se mesure : le premier cadrage la suit")
+        m.frame(set(1, low), cafes: all); precondition(m.context.camera == laid, "filtrer ne bouge pas une carte jamais touchée")
+        m.frame(set(1), cafes: all); precondition(m.context.camera == laid, "ni après, quand la mise en page change")
+        m.refit = true; m.frame(set(1, refit: true), cafes: all); let link = m.context.camera!; precondition(link != laid && !m.refit, "un lien filtré, lui, cadre")
+        m.frame(set(1, low), cafes: all); precondition(m.context.camera != link, "et suit encore la mise en page")
+        m.frame(set(3, low), cafes: all); let kept = m.context.camera; m.frame(set(3), cafes: all); precondition(m.context.camera == kept)
+        let g = MapModel(); g.frame(set(3), cafes: all); g.settled(Camera(lat: 50, lon: 5, zoom: 12)); g.frame(set(3, low), cafes: all)
+        precondition(g.context.camera == Camera(lat: 50, lon: 5, zoom: 12), "déplacée au doigt : plus rien ne la recadre")
+    }
+
+    @MainActor static func reseau() {
+        let m = MapModel(); m.network(up: true); precondition(m.reloads == 0, "premier état : rien à refaire")
+        m.network(up: false); m.backdrop.timedOut(); m.network(up: true); precondition(m.reloads == 1 && !m.backdrop.lost, "réseau revenu : un essai")
+        m.network(up: true); precondition(m.reloads == 1, "un seul")
+        m.backdrop.got(network: true); m.network(up: false); m.network(up: true); precondition(m.reloads == 1, "le fond est là : on ne refait pas la carte")
+        // Hors ligne, cache à moitié rempli : tuiles du cache et ratées se mêlent sans fin, la carte ne se refait jamais.
+        for _ in 0..<50 { m.backdrop.got(network: false); m.backdrop.missed() }
+        precondition(m.reloads == 1 && m.backdrop.lost)
     }
 }

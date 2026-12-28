@@ -8,7 +8,10 @@ describe('style de carte partagé avec l’app iPhone', () => {
   });
   it('l’app reçoit le fond du site, puis ses cafés, avec le même regroupement', () => {
     const s = appStyle();
-    expect(s.layers).toEqual([...paperStyle().layers, ...cafeLayers]);
+    const same = <T extends { id: string }>(l: T[]) => l.filter((x) => x.id !== 'cluster-n');
+    expect(same(s.layers)).toEqual(same([...paperStyle().layers, ...cafeLayers]));
+    expect(s.layers.map((l) => l.id)).toEqual([...paperStyle().layers, ...cafeLayers].map((l) => l.id));
+    expect(JSON.stringify(s.layers.find((l) => l.id === 'cluster-n'))).not.toContain('text-'); // aucune police du réseau pour les nombres
     expect(s.sources.omt).toEqual(paperStyle().sources.omt);
     expect(s.sources.cafes).toMatchObject(CLUSTER);
   });

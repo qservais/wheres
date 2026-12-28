@@ -240,6 +240,6 @@ struct Resume: Codable {
     /// La seule forme écrite.
     var clean: Resume {
         let nav = nav.saved, kept = Set(nav.pages.map(\.id))
-        return Resume(nav: nav, filter: filter, top: top, ys: ys.filter { kept.contains($0.key) }, savedAt: savedAt, map: map)
+        return Resume(nav: nav, filter: filter, top: top, ys: ys.filter { kept.contains($0.key) }, savedAt: savedAt, map: map?.saved)
     }
 }

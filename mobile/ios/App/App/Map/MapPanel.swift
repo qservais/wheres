@@ -17,7 +17,7 @@ struct MapPanel<Floating: View, Rows: View>: View {
     /// Posé juste au-dessus du panneau, il le suit : crédits et « Autour de moi ».
     @ViewBuilder let floating: Floating
     @ViewBuilder let rows: Rows
-    @GestureState(resetTransaction: Transaction(animation: Motion.morph)) private var pull = 0.0
+    @GestureState(reset: { _, t in t.animation = UIAccessibility.isReduceMotionEnabled ? nil : Motion.morph }) private var pull = 0.0
     @State private var pulled = false
     @Environment(\.accessibilityReduceMotion) private var still
 
@@ -86,37 +86,4 @@ struct MapPanel<Floating: View, Rows: View>: View {
     }
 
     private struct Offset: PreferenceKey { static var defaultValue: Double { 0 }; static func reduce(value: inout Double, nextValue: () -> Double) { value += nextValue() } }
-}
-
-/// Une ligne : photo, nom, quartier, ouvert ou non. Le café choisi porte une barre Tomate et le dit à VoiceOver.
-struct MapRow: View {
-    let cafe: Cafe
-    let now: Date
-    let distance: String?
-    var chosen = false
-    var visited = false
-    /// Sans fond de carte, la rue situe mieux que le quartier.
-    var street = false
-    @Environment(\.dynamicTypeSize) private var size
-
-    var body: some View {
-        NavigationLink(value: Screen.cafe(cafe.route)) {
-            HStack(spacing: T.s3) {
-                if !size.isAccessibilitySize { RemoteImage(url: Site.media(cafe.photo?.thumb)).frame(width: 72, height: 72).clipped().modifier(PhotoSource(id: cafe.route)) }
-                VStack(alignment: .leading, spacing: T.s1) {
-                    Text(cafe.shortName.poster).font(.bar).foregroundStyle(T.cobalt)
-                    Text([street ? cafe.address : cafe.quartier ?? cafe.address, distance, visited ? "déjà visité" : nil].compactMap { $0 }.joined(separator: " · ")).font(.subheadline).foregroundStyle(T.muted)
-                    OpenLine(status: cafe.status(at: now))
-                }
-                .multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
-                if !size.isAccessibilitySize { Image(systemName: "chevron.right").font(.footnote.bold()).foregroundStyle(T.cobalt).accessibilityHidden(true) }
-            }
-            .padding(.horizontal, T.s4).padding(.vertical, T.s2)
-            .background(chosen ? T.paperHi : T.crema)
-            .overlay(alignment: .leading) { if chosen { Rectangle().fill(T.tomate).frame(width: 5) } }
-            .overlay(alignment: .bottom) { Hairline() }
-        }
-        .buttonStyle(PressStyle())
-        .accessibilityElement(children: .combine).accessibilityAddTraits(chosen ? [.isButton, .isSelected] : .isButton)
-    }
 }

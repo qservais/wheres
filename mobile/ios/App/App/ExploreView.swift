@@ -350,6 +350,8 @@ struct CafeRow: View {
     let cafe: Cafe
     let status: OpenStatus
     let distance: String?
+    /// La photo s'agrandit vers celle de la fiche (la Carte).
+    var zoom = false
     @Environment(\.dynamicTypeSize) private var size
 
     private var place: String { [cafe.branch, cafe.quartier, distance].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " · ") }
@@ -358,6 +360,7 @@ struct CafeRow: View {
         HStack(alignment: .top, spacing: 12) {
             RemoteImage(url: Site.media(cafe.photo?.thumb ?? cafe.photo?.url))
                 .frame(width: size.isAccessibilitySize ? 56 : 76, height: size.isAccessibilitySize ? 56 : 76)
+                .modifier(PhotoSource(id: zoom ? cafe.route : nil))
             VStack(alignment: .leading, spacing: 4) {
                 Text(cafe.shortName).font(.headline).foregroundStyle(T.cobalt)
                 if !place.isEmpty { Text(place).font(.subheadline).foregroundStyle(T.muted) }
