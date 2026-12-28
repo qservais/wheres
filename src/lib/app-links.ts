@@ -12,7 +12,8 @@ export function appLinks(pathname: string, env: AppLinksEnv): Response | null {
         details: [{
           appIDs: [`${env.APPLE_TEAM_ID}.${APP_ID}`],
           // Le premier motif qui correspond gagne : le lien magique s'ouvre dans l'app (la session y arrive), le reste de l'API jamais.
-          components: [{ '/': '/api/auth/magic-link/verify*' }, { '/': '/api/*', exclude: true }, { '/': '/*' }],
+          // La désinscription du récap reste au navigateur : elle marche sans être connecté, et l'app n'a pas cet écran.
+          components: [{ '/': '/api/auth/magic-link/verify*' }, { '/': '/api/*', exclude: true }, { '/': '/??/desabonnement*', exclude: true }, { '/': '/*' }],
         }],
       },
     };
