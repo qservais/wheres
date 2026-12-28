@@ -4,13 +4,14 @@ import SwiftUI
 enum Haptic { static func action() {}; static func success() {} }
 @MainActor final class FakePassport { func outdated() {} }
 
-@MainActor final class AppRouter: ObservableObject {
-    enum Sheet { case exchange(String); var id: String { switch self { case .exchange(let id): "echange-\(id)" } } }
+@MainActor final class AppRouter: ObservableObject, Presenter {
+    var covers = Covers()
+    func leaving(_ done: @escaping @MainActor () -> Void) -> Bool { false }
+    enum Sheet: RouterSheet { case exchange(String); var own: Bool { true }; var id: String { switch self { case .exchange(let id): "echange-\(id)" } } }
     enum SiteAPI { case redeem, sticker, used }
     var nav = Nav(), sheet: Sheet?, woffees: Int?, who: String? = "MEMBRE-A", said: [String] = [], rereads = 0
     var path: [Screen] { nav.path }
     let passport = FakePassport()
-    func show(_ s: Sheet) { sheet = s }
     /// Ce que le site répond, dans l'ordre ; la dernière réponse reste.
     var reads: [String: [(status: Int, body: [String: Any])?]] = [:]
     var writes: [(status: Int, body: [String: Any])?] = []

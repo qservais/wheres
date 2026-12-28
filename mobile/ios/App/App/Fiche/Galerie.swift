@@ -49,7 +49,7 @@ struct Galerie: View {
                     }
                     .padding(.top, 120).allowsHitTesting(false)
             }
-            .fullScreenCover(isPresented: $open) { Visionneuse(photos: photos, name: name, page: $page).modifier(LensOpen(space: space, still: still)) }
+            .fullScreenCover(isPresented: $open) { Visionneuse(photos: photos, name: name, page: $page).covering().modifier(LensOpen(space: space, still: still)) }
             #if DEBUG
             .onReceive(AppRouter.shared.$anchor) { if $0 == "act:photo" { open = true } }
             #endif

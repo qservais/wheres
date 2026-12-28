@@ -7,8 +7,10 @@ enum Perf { static func mark(_ s: String) {} }
 enum Debug { static func dump(_ s: String) {} }
 enum UIAccessibility { enum Notification { case screenChanged }; static func post(notification: Notification, argument: Any?) {} }
 
-@MainActor final class AppRouter {
-    enum Sheet { case choose; var id: String { "visite" } }
+@MainActor final class AppRouter: Presenter {
+    var covers = Covers()
+    func leaving(_ done: @escaping @MainActor () -> Void) -> Bool { false }
+    enum Sheet: RouterSheet { case choose; var own: Bool { false }; var id: String { "visite" } }
     struct Asked { let route: CafeRoute, what: CafeAsk }
     struct Answer { let status: Int, body: [String: Any] }
     final class Dock { func open() {} }
@@ -28,7 +30,6 @@ enum UIAccessibility { enum Notification { case screenChanged }; static func pos
     func cafe(_ r: CafeRoute) -> Cafe? { nil }
     func stamp(_ c: Cafe) {}
     func stampNearby() {}
-    func show(_ s: Sheet) { sheet = s }
     func say(_ s: String) { said.append(s) }
     func write(_ w: Writing, again: Bool = false) { written.append(w) }
     func openLogin(_ l: LoginLink, follow: Bool) { logins += 1 }

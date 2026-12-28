@@ -32,7 +32,7 @@ struct ShellView: View {
         .frame(maxWidth: Self.asked("WCWidth"), maxHeight: Self.asked("WCHeight")).frame(maxHeight: .infinity, alignment: .top) // un écran plus petit que celui du simulateur
         #endif
         .tint(T.cobalt)
-        .sheet(item: $router.sheet, onDismiss: { router.uncovered(.sheet) }) { sheet in
+        .sheet(item: $router.sheet, onDismiss: { router.uncovered(Covers.sheet) }) { sheet in
             Group {
                 switch sheet {
                 case .stamp(let cafe, let day, _): StampSheet(cafe: cafe, before: day)
@@ -48,7 +48,7 @@ struct ShellView: View {
             .animation(Motion.change, value: sheet.what)
             .onChange(of: sheet.what) { _ in UIAccessibility.post(notification: .screenChanged, argument: nil) }
             .environmentObject(router)
-            .onAppear { router.covered(.sheet) }
+            .onAppear { router.covers.opened(Covers.sheet) }
         }
         .environmentObject(router)
         #if DEBUG

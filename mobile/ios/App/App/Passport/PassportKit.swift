@@ -189,7 +189,7 @@ struct StickerSheet: View {
             .background { GeometryReader { g in Color.clear.onAppear { tall = g.size.height }.onChange(of: g.size.height) { tall = $0 } } }
         }
         .background(T.crema.ignoresSafeArea())
-        .presentationDetents(tall > 0 ? [.height(tall)] : [.medium]).presentationDragIndicator(.visible).tint(T.cobalt)
+        .presentationDetents(tall > 0 ? [.height(tall)] : [.medium]).presentationDragIndicator(.visible).tint(T.cobalt).covering()
     }
     private func words(_ name: String, _ text: String) -> some View {
         VStack(spacing: T.s2) {

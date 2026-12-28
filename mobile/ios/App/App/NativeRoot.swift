@@ -8,7 +8,7 @@ import WebKit
 /// Qui est à l'écran : Explorer et la fiche en natif, ou la webview pour le reste du site (issue 219, premier lot).
 /// Une seule barre à la fois : la barre native avec les écrans natifs, le grain du site avec la webview.
 @MainActor
-final class AppRouter: NSObject, ObservableObject, WKScriptMessageHandler {
+final class AppRouter: NSObject, ObservableObject, Presenter, WKScriptMessageHandler {
     /// Retour arrière : `WCNativeExplorer` à faux (Info.plist, ou `-WCNativeExplorer NO` au lancement) rend le démarrage dans la webview seule.
     nonisolated static let isNative: Bool = {
         let key = "WCNativeExplorer"
@@ -125,7 +125,7 @@ final class AppRouter: NSObject, ObservableObject, WKScriptMessageHandler {
     /// Le membre est parti, ou un autre est là : rien du précédent ne reste, ni à l'écran, ni dans les images gardées, ni dans une intention.
     private func forgetMember() {
         woffees = nil; initial = nil; wish = nil
-        switch sheet { case .write, .exchange, .stamp: sheet = nil; default: break } // ce qu'elles montrent est à lui
+        if sheet?.own == true { sheet = nil }
         covers.forget()
         members.values.forEach { $0.forget() }; mine.forget(); shop.forget()
         if Self.isV3 { nav.dropOthersPages(); stage.forget(); map.visited = []; passport.forget(); emptyPocket(); reminders.forget(); write.forget() }
@@ -149,45 +149,20 @@ final class AppRouter: NSObject, ObservableObject, WKScriptMessageHandler {
     private var cameFromWeb = false
     /// La feuille du tampon et le choix des cafés proches, présentés par la racine : ils s'ouvrent aussi depuis Explorer. Une seule feuille
     /// à la fois : passer du choix au tampon remplace l'une par l'autre, sans présenter pendant qu'une autre se ferme.
-    enum Sheet: Identifiable {
+    enum Sheet: RouterSheet {
         case stamp(Cafe, Stamp.Day, Int), nearby([(cafe: Cafe, meters: Double)]), choose, filters, exchange(String), login(Int), write(Writing)
         /// « Où es-tu ? », les cafés à portée et « Ma visite » : la même feuille change de contenu, sans rendre l'écran du dessous entre deux.
         var id: String { switch self { case .stamp, .nearby, .choose: "visite"; default: what } }
         /// Le tampon porte le numéro de sa demande (`stampAsk`) : rouvert pendant qu'il se ferme, il ne garde pas le ticket d'avant.
         var what: String { switch self { case .stamp(_, _, let turn): "tampon-\(turn)"; case .nearby: "proches"; case .choose: "choix"; case .filters: "filtres"; case .exchange(let id): "echange-\(id)"; case .login(let turn): "connexion-\(turn)"; case .write(let what): "ecrire-\(what.id)" } }
+        var own: Bool { switch self { case .write, .exchange, .stamp: true; default: false } }
     }
     @Published var sheet: Sheet?
-    private var covers = Covers<() -> Void>(), gone: [CheckedContinuation<Void, Never>] = []
-    /// Une feuille ou un plein écran arrive (`onAppear` de son contenu), puis a fini de partir (`onDismiss`).
-    func covered(_ cover: Covers<() -> Void>.Cover) { covers.opened(cover) }
-    func uncovered(_ cover: Covers<() -> Void>.Cover) {
-        covers.closed(cover)?()
-        guard !covers.busy else { return }
-        let all = gone; gone = []
-        all.forEach { $0.resume() }
-    }
-    /// Ferme la feuille, puis `then` une fois l'écran libre : tout de suite si rien n'y était. Une seule demande attend, la dernière.
-    func afterClose(own: Bool = false, first: Bool = false, _ then: @escaping () -> Void) {
-        sheet = nil
-        guard let now = covers.ask(then, own: own, first: first) else { return }
-        // Une alerte ou la feuille d'une page, que `covers` ne connaît pas, finit de partir : iOS dit quand.
+    var covers = Covers()
+    func leaving(_ done: @escaping @MainActor () -> Void) -> Bool {
         let top = UIApplication.shared.connectedScenes.compactMap { ($0 as? UIWindowScene)?.keyWindow?.rootViewController?.presentedViewController }.first
-        guard let top, top.isBeingDismissed, let leaving = top.transitionCoordinator else { return now() }
-        covers.opened(.full)
-        _ = covers.ask(then, own: own, first: first)
-        leaving.animate(alongsideTransition: nil) { _ in Task { @MainActor in self.uncovered(.full) } }
-    }
-    /// Ouvre une feuille, dès que la précédente est partie. Le même identifiant change de contenu sur place.
-    func show(_ next: Sheet) {
-        if sheet?.id == next.id { sheet = next; return }
-        let own: Bool
-        switch next { case .write, .exchange, .stamp: own = true; default: own = false }
-        afterClose(own: own) { self.sheet = next }
-    }
-    /// Ferme la feuille et attend qu'elle soit partie.
-    func closeSheet() async {
-        sheet = nil
-        if covers.busy { await withCheckedContinuation { gone.append($0) } }
+        guard let top, top.isBeingDismissed, let end = top.transitionCoordinator else { return false }
+        return end.animate(alongsideTransition: nil) { _ in Task { @MainActor in done() } }
     }
     /// Le tampon attend une lecture (position, passage du jour) : elle se voit. `stampAsk` : la demande en cours ; une nouvelle l'annule.
     @Published var waiting: String?
@@ -907,3 +882,19 @@ private final class TouchClock: UIGestureRecognizer {
     override func canBePrevented(by other: UIGestureRecognizer) -> Bool { false }
 }
 #endif
+
+extension View {
+    /// Sur le contenu de toute feuille ou plein écran qu'une page pose elle-même : une feuille du routeur le ferme et attend qu'il soit parti, au lieu de
+    /// s'ouvrir dessous. `keeps` : un texte non envoyé ; alors c'est elle qui attend.
+    func covering(keeps: Bool = false) -> some View { modifier(Covering(keeps: keeps)) }
+}
+private struct Covering: ViewModifier {
+    let keeps: Bool
+    @State private var id = UUID().uuidString
+    @Environment(\.dismiss) private var dismiss
+    func body(content: Content) -> some View {
+        content.onAppear { AppRouter.shared.covers.opened(id, keeps: keeps) { dismiss() } }
+            .onChange(of: keeps) { AppRouter.shared.covers.keeps(id, $0) }
+            .onDisappear { AppRouter.shared.uncovered(id) }
+    }
+}
