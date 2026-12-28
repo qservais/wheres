@@ -84,8 +84,8 @@ struct ShellView: View {
 }
 
 extension ShellView {
-    /// Le pas du clavier : l'action de l'écran monte et descend avec lui, sans saut.
-    fileprivate static func pace(_ note: Notification) -> Animation { .easeOut(duration: note.userInfo?[UIResponder.keyboardAnimationDurationUserInfoKey] as? Double ?? DesignTokens.tChange) }
+    /// Le clavier emporte l'action de l'écran ; la place de la barre part d'abord, en moitié moins de temps : elle ne monte pas trop haut pour redescendre.
+    fileprivate static func pace(_ note: Notification) -> Animation { .linear(duration: (note.userInfo?[UIResponder.keyboardAnimationDurationUserInfoKey] as? Double ?? DesignTokens.tChange) / 2) }
 }
 
 /// « Pas encore visités » suit le passeport : relu à chaque changement, oublié avec le membre. Sa propre vue : la coquille n'observe pas le passeport.

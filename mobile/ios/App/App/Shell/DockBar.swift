@@ -44,16 +44,22 @@ private struct DockFace: View {
 
     var body: some View {
         ZStack(alignment: .bottom) {
-            if !dock.typing { slab(fold).transition(.opacity) }
-            VStack(spacing: T.s2) {
+            ZStack(alignment: .bottom) {
+                if !dock.typing {
+                    slab(fold).transition(.opacity)
+                    bar(fold).transition(still ? .opacity : .move(edge: .bottom).combined(with: .opacity))
+                }
+            }
+            .frame(maxHeight: .infinity, alignment: .bottom).ignoresSafeArea(.keyboard, edges: .bottom) // le clavier la couvre : jamais elle ne monte dessus
+            Group {
                 if let notice = dock.notice ?? router.waiting {
                     Notice(text: notice).transition(still ? .opacity : .move(edge: .bottom).combined(with: .opacity))
                 }
-                if !dock.typing { bar(fold).transition(still ? .opacity : .move(edge: .bottom).combined(with: .opacity)) }
             }
-            .frame(maxWidth: .infinity)
-            .dynamicTypeSize(...DynamicTypeSize.xLarge) // comme une barre d'onglets du système : au-delà, la loupe de contenu (appui long)
+            .padding(.bottom, dock.typing ? 0 : height + T.s1 + T.s2) // au-dessus de la barre, ou du clavier
         }
+        .frame(maxWidth: .infinity)
+        .dynamicTypeSize(...DynamicTypeSize.xLarge) // comme une barre d'onglets du système : au-delà, la loupe de contenu (appui long)
     }
 
     /// Là où la lecture s'arrête : une tranche de papier, coupée net, jusqu'au bord de l'écran. Elle descend avec le grain et rend cette hauteur à la
