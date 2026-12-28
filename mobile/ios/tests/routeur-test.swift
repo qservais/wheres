@@ -7,8 +7,10 @@ enum Perf { static func mark(_ s: String) {} }
 enum Debug { static func dump(_ s: String) {} }
 enum UIAccessibility { enum Notification { case screenChanged }; static func post(notification: Notification, argument: Any?) {} }
 
-@MainActor final class AppRouter {
-    enum Sheet { case choose; var id: String { "visite" } }
+@MainActor final class AppRouter: Presenter {
+    var covers = Covers()
+    func leaving(_ done: @escaping @MainActor () -> Void) -> Bool { false }
+    enum Sheet: RouterSheet { case choose; var own: Bool { false }; var id: String { "visite" } }
     struct Asked { let route: CafeRoute, what: CafeAsk }
     struct Answer { let status: Int, body: [String: Any] }
     final class Dock { func open() {} }
@@ -28,11 +30,7 @@ enum UIAccessibility { enum Notification { case screenChanged }; static func pos
     func cafe(_ r: CafeRoute) -> Cafe? { nil }
     func stamp(_ c: Cafe) {}
     func stampNearby() {}
-    func show(_ s: Sheet) { sheet = s }
-    /// L'écran se ferme : la suite attend `closed`.
-    var closed: () -> Void = {}
-    var routeAsk = 0
-    func afterClose(_ then: @escaping () -> Void) { closed = then }
+    var stampBusy = false
     func say(_ s: String) { said.append(s) }
     func write(_ w: Writing, again: Bool = false) { written.append(w) }
     func openLogin(_ l: LoginLink, follow: Bool) { logins += 1 }
@@ -72,13 +70,18 @@ enum UIAccessibility { enum Notification { case screenChanged }; static func pos
         let w = try touch("/fr/contribuer/"); precondition(w.written.count == 1 && w.path == [hours])
         let l = try touch("/fr/connexion/"); precondition(l.logins == 1 && l.path == [hours])
 
-        // Un lien ou une notification pendant que le bon est au comptoir : cet écran part d'abord, puis le lien s'ouvre. Il ne reste pas dessous.
-        let c = AppRouter(); c.shop.counter = "BON"; c.visit(SitePath.url("/fr/contribuer/"))
-        precondition(c.shop.counter == nil && c.written.isEmpty, "rien ne se présente pendant que l'autre se ferme")
-        c.closed(); precondition(c.written.count == 1, "la feuille demandée s'ouvre ensuite")
-
-        c.shop.counter = "BON"; c.visit(SitePath.url("/fr/contribuer/")); c.visit(SitePath.url("/fr/belgique/liege/essai/")); let here = c.nav; c.closed()
-        precondition(c.nav == here && c.written.count == 1, "deux liens coup sur coup : le premier n'arrive pas par-dessus le second")
+        // Un lien ou une notification sous un écran qui couvre (le comptoir, une photo en grand) : cet écran part d'abord, puis le lien s'ouvre, une fois.
+        let c = AppRouter(), fiche = SitePath.url("/fr/belgique/liege/essai/"), start = c.nav; var closes = 0
+        c.covers.opened("comptoir") { closes += 1 }; c.visit(SitePath.url("/fr/contribuer/"))
+        precondition(closes == 1 && c.written.isEmpty, "rien ne se présente pendant que l'autre se ferme")
+        c.uncovered("comptoir"); c.uncovered("comptoir"); precondition(c.written.count == 1, "la feuille demandée s'ouvre ensuite, une seule fois")
+        c.covers.opened("photo") { closes += 1 }; c.visit(SitePath.url("/fr/contribuer/")); c.visit(fiche)
+        precondition(c.nav == start, "pas de page sous la photo"); c.uncovered("photo")
+        precondition(c.written.count == 1 && c.path == [.cafe(CafeRoute(city: "liege", slug: "essai"))], "de deux liens coup sur coup, le dernier gagne")
+        // Un formulaire commencé fait attendre : on ne le ferme pas. Un tampon en cours d'envoi garde sa feuille, le lien s'ouvre dessous.
+        let k = AppRouter(); k.covers.opened("texte", keeps: true) { closes = 99 }; k.visit(fiche); precondition(k.path.isEmpty && closes != 99)
+        k.uncovered("texte"); precondition(k.path.count == 1)
+        let t = AppRouter(); t.sheet = .choose; t.stampBusy = true; t.covers.opened(Covers.sheet); t.visit(fiche); precondition(t.sheet != nil && t.path.count == 1)
 
         // Les cafés visités ne sont rendus qu'au membre qui les a demandés.
         r.reply = ["ids": ["A"]]

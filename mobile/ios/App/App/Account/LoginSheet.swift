@@ -31,7 +31,7 @@ struct LoginSheet: View {
         .presentationDetents([.large])
         .presentationDragIndicator(.visible)
         .interactiveDismissDisabled(model.doing == .link) // le lien est parti : on attend de pouvoir dire quel compte il a ouvert
-        .sheet(item: $reading) { ReadingSheet(path: $0.id) }
+        .sheet(item: $reading) { ReadingSheet(path: $0.id).covering() }
         .onDisappear { model.closed(turn) }
     }
 

@@ -168,6 +168,7 @@ private struct HoursForm: View {
             }
         }
         .onChange(of: week) { _ in problem = nil }
+        .covering(keeps: week != old)
     }
     private func next() {
         problem = week.problem ?? (week == old ? "Rien n’a changé." : nil)
@@ -193,6 +194,7 @@ private struct SpecialForm: View {
             if closed == false { VStack(alignment: .leading, spacing: 0) { SlotEditor(slot: $slot) } }
             DeskField(label: "Précision, facultative", hint: "Congés de fin d’année", text: $note, limit: 140)
         }
+        .covering(keeps: closed != nil || !note.isEmpty)
     }
     private func send() {
         problem = closed == nil ? "Ouvert ou fermé ce jour-là ?" : closed == false ? Slot.problem([slot]) : nil
@@ -221,6 +223,7 @@ private struct InfosForm: View {
             DeskField(label: "Nom", text: $infos.name)
             DeskField(label: "Adresse", text: $infos.address, content: .fullStreetAddress)
         }
+        .covering(keeps: infos != old)
     }
     private func send() {
         let fields = infos.fields(since: old)
@@ -248,6 +251,7 @@ private struct PhotoForm: View {
             DeskField(label: "Crédit affiché, facultatif", hint: name, text: $credit, limit: 120)
             Pledge(text: "J’ai les droits sur cette photo, et les personnes reconnaissables sont d’accord.", on: $rights)
         }
+        .covering(keeps: photo != nil || !credit.isEmpty)
         .task(id: item) {
             guard let item else { return }
             loading = true; problem = nil
@@ -276,6 +280,7 @@ private struct ReplyForm: View {
             VStack(alignment: .leading, spacing: T.s1) { Text(review.author).font(.body.bold()); Text(review.body).font(.body) }.foregroundStyle(T.cobalt).fixedSize(horizontal: false, vertical: true)
             TextArea(label: "Ta réponse", text: $text, limit: 500)
         }
+        .covering(keeps: !text.isEmpty)
         .alert("Publier ta réponse\u{00A0}?", isPresented: $asking) {
             Button("Publier") { Task { problem = await save(desk, "/api/reviews/\(review.id)/reply/", [("body", text)], done: "Réponse publiée.", dismiss: dismiss) } }
             Button("Relire", role: .cancel) {}

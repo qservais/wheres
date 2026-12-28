@@ -192,6 +192,7 @@ private struct VerdictForm: View {
             if verdict.needsManager { Pledge(text: "Le gérant de cette fiche est prévenu.", on: $verdict.managerKnows) }
         }
         .onChange(of: verdict) { _ in problem = nil }
+        .covering(keeps: verdict.act == .correct || !verdict.source.isEmpty || !verdict.reason.isEmpty)
     }
     private func title(_ text: String) -> some View { Text(text).font(.body.bold()).foregroundStyle(T.cobalt).accessibilityAddTraits(.isHeader) }
     private func line(_ t: GestionCase.Twin) -> String { "\(t.same ? "Dit la même chose" : t.says), \(Moment.said(t.at, now: Date()))" }

@@ -251,6 +251,6 @@ struct MapLicences: View {
                 .navigationTitle("Licences").navigationBarTitleDisplayMode(.inline)
                 .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Fermer") { dismiss() } } }
         }
-        .tint(T.cobalt)
+        .tint(T.cobalt).covering()
     }
 }
