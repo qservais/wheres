@@ -311,7 +311,7 @@ struct CafeView: View {
     }
     @ViewBuilder private func marks(_ d: CafeDetail?, ink: Color) -> some View {
         if let marks = d?.cafe.distinctions?.map(\.label), !marks.isEmpty {
-            Text(marks.joined(separator: " · ")).font(.subheadline.bold()).foregroundStyle(ink).fixedSize(horizontal: false, vertical: true).accessibilityLabel("Distinctions : \(marks.joined(separator: ", "))")
+            Text(marks.joined(separator: "\u{00A0}· ")).font(.subheadline.bold()).foregroundStyle(ink).fixedSize(horizontal: false, vertical: true).accessibilityLabel("Distinctions : \(marks.joined(separator: ", "))")
         }
     }
 
@@ -369,7 +369,7 @@ struct CafeView: View {
 
     /// Le bon, en petit ticket : ce qu'il offre d'abord, jusqu'à quand, puis le geste.
     private func present(_ bon: Bon, _ cafe: Cafe) -> some View {
-        let until = [bon.lastDay.flatMap(Heure.date).map { "Jusqu’au \(Heure.day($0, now: Clock.now()))" }, bon.count > 1 ? "\(bon.count) bons ici" : nil].compactMap { $0 }.joined(separator: " · ")
+        let until = [bon.lastDay.flatMap(Heure.date).map { "Jusqu’au \(Heure.day($0, now: Clock.now()))" }, bon.count > 1 ? "\(bon.count) bons ici" : nil].compactMap { $0 }.joined(separator: "\u{00A0}· ")
         let id: String? = if bon.count == 1, case .bon(let id)? = ShopScreen(site: bon.path) { id } else { nil }
         return SmallTicket(title: bon.title, detail: until, bon: id) { present(bon) }
     }

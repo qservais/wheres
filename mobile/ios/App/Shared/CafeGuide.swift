@@ -146,7 +146,7 @@ extension Cafe {
             if e.unconfirmed == true { text = "Jour férié : horaires à confirmer" }
             else if e.closed { text = "Fermé" }
             else if let o = e.opens.flatMap(Heure.minutes), let c = e.closes.flatMap(Heure.minutes) { text = "\(Heure.label(o))–\(Heure.label(c))" }
-            if let note = e.note, !note.isEmpty { text += " · \(note)" }
+            if let note = e.note, !note.isEmpty { text += "\u{00A0}· \(note)" }
             if let last = out.last, last.text == text, e.closed, let d = Heure.date(last.last),
                Heure.key(Cafe.calendar.date(byAdding: .day, value: 1, to: d)!) == e.date {
                 out[out.count - 1].last = e.date
@@ -167,7 +167,7 @@ extension Cafe {
     func comingUp(from now: Date) -> String? {
         guard let next = specialDays(from: now).first, let limit = Self.calendar.date(byAdding: .day, value: 14, to: now), next.first <= Heure.key(limit) else { return nil }
         let when = next.first == Heure.key(now) && !next.when.hasPrefix("du ") ? "aujourd’hui" : next.when
-        return "\(when.prefix(1).uppercased())\(when.dropFirst()) : \(next.text.replacingOccurrences(of: "Jour férié : ", with: ""))"
+        return "\(when.prefix(1).uppercased())\(when.dropFirst())\u{00A0}: \(next.text.replacingOccurrences(of: "Jour férié : ", with: "").replacingOccurrences(of: "–", with: "\u{2060}–\u{2060}"))" // ni « : » ni « · » en tête de ligne, et l'horaire d'un seul tenant
     }
 }
 

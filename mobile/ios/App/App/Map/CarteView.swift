@@ -208,7 +208,7 @@ struct CarteView: View {
     /// `far` : la distance depuis toi. Le café choisi, hors de l'ordre, dit toujours la sienne.
     private func row(_ cafe: Cafe, _ now: Date, far: Bool, chosen: Bool = false) -> some View {
         NavigationLink(value: Screen.cafe(cafe.route)) {
-            CafeRow(cafe: cafe, status: cafe.status(at: now), distance: [far ? store.distance(to: cafe) : nil, map.visited.contains(cafe.id) ? "déjà visité" : nil].compactMap { $0 }.joined(separator: " · "), zoom: true, street: map.backdrop.lost)
+            CafeRow(cafe: cafe, status: cafe.status(at: now), distance: [far ? store.distance(to: cafe) : nil, map.visited.contains(cafe.id) ? "déjà visité" : nil].compactMap { $0 }.joined(separator: "\u{00A0}· "), zoom: true, street: map.backdrop.lost)
                 .background(chosen ? T.paperHi : T.crema)
                 .overlay(alignment: .leading) { if chosen { Rectangle().fill(T.cobalt).frame(width: 5) } }
                 .overlay(alignment: .bottom) { Hairline() }

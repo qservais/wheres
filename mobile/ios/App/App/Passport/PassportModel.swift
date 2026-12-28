@@ -15,7 +15,15 @@ final class PassportModel: ObservableObject {
     /// nil : la visite est d'un autre jour, elle ne dit rien d'aujourd'hui.
     func keep(_ trace: Stamp.Trace?, _ cafe: String) { if let trace { traces[cafe] = trace } }
     /// Ce passage est supprimé (nil), ou porte maintenant cette date : sa trace part s'il n'est plus de ce jour-là.
-    func moved(visit id: String, to day: String?) { traces = traces.filter { $0.value.id != id || $0.value.day == day } }
+    func moved(visit id: String, to day: String?) {
+        traces = traces.filter { $0.value.id != id || $0.value.day == day }
+        router.moved(visit: id, to: day)
+    }
+    /// Un journal lu après la trace a le dernier mot : le passage a pu partir, ou se confirmer, depuis un autre appareil.
+    func settle(_ cafe: String, before: Stamp.Trace?, by journal: Journal, now: Date) {
+        guard let before, traces[cafe] == before, !before.stands(in: journal, now: now) else { return }
+        traces[cafe] = nil
+    }
     /// Un sticker est à l'écran (RevealLayer).
     @Published var revealing = false
     private var claim = Claim()

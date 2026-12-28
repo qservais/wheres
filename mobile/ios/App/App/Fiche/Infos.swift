@@ -167,7 +167,7 @@ struct FicheInfos: View {
             }
             if let body = r.body, !body.isEmpty { Text(body).font(.body).foregroundStyle(T.cobalt).fixedSize(horizontal: false, vertical: true) }
             let tags = (r.tags ?? []).compactMap(\.label)
-            if !tags.isEmpty { Text(tags.joined(separator: " · ")).font(.footnote).foregroundStyle(T.muted).fixedSize(horizontal: false, vertical: true) }
+            if !tags.isEmpty { Text(tags.joined(separator: "\u{00A0}· ")).font(.footnote).foregroundStyle(T.muted).fixedSize(horizontal: false, vertical: true) }
             if let reply = r.reply, !reply.isEmpty {
                 VStack(alignment: .leading, spacing: 2) { Text("Réponse du café").font(.footnote.bold()); Text(reply).font(.body) }
                     .foregroundStyle(T.cobalt).fixedSize(horizontal: false, vertical: true)

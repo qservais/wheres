@@ -106,6 +106,8 @@ final class AppRouter: NSObject, ObservableObject, WKScriptMessageHandler {
     }
     /// Le signet d'un café a changé hors de sa fiche (À visiter). nil : la réponse s'est perdue, elle le relira.
     func kept(_ route: CafeRoute, _ favorite: Bool?) { members[route]?.kept(favorite) }
+    /// Un passage supprimé (nil) ou redaté : les journaux gardés le savent sans attendre leur relecture.
+    func moved(visit id: String, to day: String?) { members.values.forEach { $0.moved(visit: id, to: day) } }
     /// Cette fiche est l'écran affiché.
     func shows(_ route: CafeRoute) -> Bool { path.last == .cafe(route) && !showsWeb }
     /// La fiche affichée relit cœurs, signet, bon, avis et journal : feuille refermée, retour au premier plan, réseau revenu.
@@ -177,7 +179,7 @@ final class AppRouter: NSObject, ObservableObject, WKScriptMessageHandler {
     /// Le café dont on lit le passage du jour : sa ligne montre l'attente.
     @Published var opening: String?
     /// Où l'on est : une lecture (position, passage du jour) qui revient après un changement d'écran n'ouvre rien.
-    var place: [AnyHashable] { [nav.tab, path, showsWeb, sheet?.what] }
+    var place: [AnyHashable] { [nav.tab, path, showsWeb, sheet?.what, shop.counter?.id] }
     private var lastLink: (url: URL, at: Date)?
     /// Un lien a déjà décidé de l'écran : l'état mémorisé de la scène ne le remplace pas.
     var routed = false
@@ -808,6 +810,7 @@ extension AppRouter {
             case "visiter": open(.toVisit)
             case "aide": open(.help)
             case "presenter": shop.counter = .init(id: arg) // comme « Présenter » sur un ticket
+            case "relire": reread() // comme de retour dans l'app
             case "echange": sheet = arg.isEmpty ? nil : .exchange(arg)
             case "compte": if let screen = MeScreen(rawValue: arg) { open(screen) }
             case "retireapple": NotificationCenter.default.post(name: Self.appleRetired, object: nil)

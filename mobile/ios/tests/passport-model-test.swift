@@ -26,6 +26,8 @@ typealias UIImage = NSImage
     func readPhoto(_ path: String) async -> UIImage? { nil }
     func pocketStickers() async -> Bool { pockets += 1; return true }
     func say(_ text: String) {}
+    func moved(visit id: String, to day: String?) { moves.append("\(id) \(day ?? "-")") }
+    var moves: [String] = []
 }
 
 @MainActor final class ExploreStore {
@@ -107,6 +109,14 @@ typealias UIImage = NSImage
         let mark = Stamp.Trace(Stamp.Day(["signedIn": true, "today": ["id": "01J", "confirmation": "declared"]]), now: today)
         m.moved(visit: "01J", to: "2026-12-01"); precondition(m.trace("cafe", now: today) == nil, "redaté : il n'est plus d'aujourd'hui")
         m.keep(mark, "cafe"); m.moved(visit: "01J", to: nil); precondition(m.trace("cafe", now: today) == nil, "supprimé : plus de trace")
+        precondition(r.moves.last == "01J -", "les journaux gardés le savent aussi")
+        // Le journal relu après la trace a le dernier mot ; une trace posée pendant sa lecture n'y est pas encore, elle reste.
+        func journal(_ list: String) -> Journal { Journal(try! JSONSerialization.jsonObject(with: Data("{\"signedIn\":true,\"next\":null,\"passages\":[\(list)]}".utf8)) as! [String: Any])! }
+        let line = "{\"id\":\"01J\",\"day\":\"\(Heure.key(today))\",\"status\":\"declared\"}"
+        m.keep(mark, "cafe"); m.settle("cafe", before: mark, by: journal(line), now: today); precondition(m.trace("cafe", now: today) == mark)
+        m.settle("cafe", before: nil, by: journal(""), now: today); precondition(m.trace("cafe", now: today) == mark, "tamponné pendant la lecture")
+        m.settle("cafe", before: mark, by: journal(""), now: today); precondition(m.trace("cafe", now: today) == nil, "supprimé depuis un autre appareil")
+        m.keep(mark, "cafe"); m.settle("cafe", before: mark, by: journal(line.replacingOccurrences(of: "declared", with: "confirmed")), now: today); precondition(m.trace("cafe", now: today) == nil, "confirmé depuis : le journal le dit")
         m.keep(mark, "cafe")
         m.forget(); precondition(m.trace("cafe", now: today) == nil, "la trace part avec le membre")
         await settle()

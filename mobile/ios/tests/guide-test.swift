@@ -49,8 +49,10 @@ import Foundation
         let noel = cafe(exceptions: #"[{"date":"2026-12-20","closed":true,"opens":null,"closes":null},{"date":"2026-12-25","closed":true,"opens":null,"closes":null},{"date":"2026-12-26","closed":true,"opens":null,"closes":null},{"date":"2026-12-27","closed":true,"opens":null,"closes":null},{"date":"2026-12-31","closed":false,"opens":"08:00","closes":"14:00","note":"Réveillon"},{"date":"2027-01-01","closed":true,"opens":null,"closes":null,"unconfirmed":true}]"#)
         let days = noel.specialDays(from: at("2026-12-21T09:00:00Z"))
         precondition(days.map(\.when) == ["du 25 au 27 décembre", "jeudi 31 décembre", "vendredi 1er janvier"], "\(days)")
-        precondition(days.map(\.text) == ["Fermé", "8\u{202F}h–14\u{202F}h · Réveillon", "Jour férié : horaires à confirmer"], "\(days)")
-        precondition(noel.comingUp(from: at("2027-01-01T09:00:00Z")) == "Aujourd’hui : horaires à confirmer", "\(noel.comingUp(from: at("2027-01-01T09:00:00Z")) ?? "")") // un seul deux-points
+        precondition(days.map(\.text) == ["Fermé", "8\u{202F}h–14\u{202F}h\u{00A0}· Réveillon", "Jour férié : horaires à confirmer"], "\(days)")
+        precondition(noel.comingUp(from: at("2027-01-01T09:00:00Z")) == "Aujourd’hui\u{00A0}: horaires à confirmer", "\(noel.comingUp(from: at("2027-01-01T09:00:00Z")) ?? "")") // un seul deux-points
+
+        precondition(noel.comingUp(from: at("2026-12-30T09:00:00Z")) == "Jeudi 31 décembre\u{00A0}: 8\u{202F}h\u{2060}–\u{2060}14\u{202F}h\u{00A0}· Réveillon", "aucun séparateur ne commence une ligne")
 
         // Filtres : rien de coché garde tout ; envies cumulées ; recherche sans accents ; ouvert maintenant.
         let list = [c, cafe("b", name: "Matcha Bar", tags: #"["matcha","chiens"]"#, hours: "[]"), cafe("c", name: "Torréfacteur Élan", tags: #"["matcha"]"#)]

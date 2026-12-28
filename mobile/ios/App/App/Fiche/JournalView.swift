@@ -67,7 +67,7 @@ extension Passage {
     /// « Visite confirmée · Flat white »
     var line: Text {
         let said = [status.label, drink].compactMap { $0 }
-        return (Text(Image(systemName: status.icon)) + Text("  " + said.joined(separator: " · "))).accessibilityLabel(said.joined(separator: ", "))
+        return (Text(Image(systemName: status.icon)) + Text("  " + said.joined(separator: "\u{00A0}· "))).accessibilityLabel(said.joined(separator: ", "))
     }
 }
 struct PassageNote: View {

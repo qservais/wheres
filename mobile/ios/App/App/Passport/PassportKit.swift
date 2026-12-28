@@ -43,24 +43,34 @@ struct CachetView: View {
     let side: CGFloat
     /// Une visite notée, sans confirmation : une encre presque à sec. Le statut s'écrit toujours à côté.
     var pale = false
+    /// Le tampon d'un bon : ce mot, et sa date dessous, toujours dans la même matrice et la même encre.
+    var word: String?
     /// De 1, à peine frappée et chargée au bord, à 0, sèche.
     var wet = 0.0
     var body: some View {
-        let c = Cachet(id), text = Jour.cachet(day), small = max(11, side * 0.135)
+        let c = Cachet(id), text = Jour.cachet(day), small = max(11, side * 0.135), frame = word == nil ? c.frame : .roundrect
         ZStack {
-            CachetEdge(frame: c.frame).stroke(lineWidth: side * (0.044 + 0.016 * wet)).opacity(0.32 + 0.3 * wet) // l'encre bave un rien au bord
-            CachetEdge(frame: c.frame).stroke(lineWidth: side * 0.032)
-            CachetEdge(frame: c.frame).scale(0.87).stroke(lineWidth: max(0.75, side * 0.01))
-            VStack(spacing: -side * 0.065) {
-                Text(text.month.poster).font(.system(size: small, weight: .heavy))
-                if let d = text.day { Text(d).font(.custom("BowlbyOne-Regular", fixedSize: side * 0.27)) }
-                Text(text.year.poster).font(.system(size: small, weight: .heavy).monospacedDigit())
+            CachetEdge(frame: frame).stroke(lineWidth: side * (0.044 + 0.016 * wet)).opacity(0.32 + 0.3 * wet) // l'encre bave un rien au bord
+            CachetEdge(frame: frame).stroke(lineWidth: side * 0.032)
+            CachetEdge(frame: frame).scale(0.87).stroke(lineWidth: max(0.75, side * 0.01))
+            if let word {
+                VStack(spacing: -side * 0.02) {
+                    Text(word.poster).font(.custom("BowlbyOne-Regular", fixedSize: side * 0.165))
+                    if day != nil { Text([text.day, text.month, text.year].compactMap { $0 }.joined(separator: " ").poster).font(.system(size: max(11, side * 0.09), weight: .heavy).monospacedDigit()) }
+                }
+                .lineLimit(1).fixedSize()
+            } else {
+                VStack(spacing: -side * 0.065) {
+                    Text(text.month.poster).font(.system(size: small, weight: .heavy))
+                    if let d = text.day { Text(d).font(.custom("BowlbyOne-Regular", fixedSize: side * 0.27)) }
+                    Text(text.year.poster).font(.system(size: small, weight: .heavy).monospacedDigit())
+                }
+                .offset(y: c.frame == .arch ? side * 0.06 : 0)
             }
-            .offset(y: c.frame == .arch ? side * 0.06 : 0)
         }
-        .foregroundStyle(c.ink.color).frame(width: side, height: side)
+        .foregroundStyle(word == nil ? c.ink.color : T.tomate).frame(width: side, height: side)
         .mask { InkMask(ink: Encre(id, pale: pale)).padding(-side * 0.08) }
-        .rotationEffect(.degrees(c.tilt)).brightness(-0.08 * wet).opacity(pale ? 0.66 : 0.92 + 0.08 * wet) // l'encre laisse voir le papier
+        .rotationEffect(.degrees(word == nil ? c.tilt : -9)).brightness(-0.08 * wet).opacity(pale ? 0.66 : 0.92 + 0.08 * wet) // l'encre laisse voir le papier
         .accessibilityHidden(true)
     }
 }

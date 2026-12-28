@@ -390,7 +390,7 @@ struct CafeRow: View {
     var street = false
     @Environment(\.dynamicTypeSize) private var size
 
-    private var place: String { [cafe.branch, street ? cafe.address : cafe.quartier, street ? nil : cafe.twinStreet, distance].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " · ") }
+    private var place: String { [cafe.branch, street ? cafe.address : cafe.quartier, street ? nil : cafe.twinStreet, distance].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: "\u{00A0}· ") }
 
     var body: some View {
         // Très grand texte : la photo au-dessus, le nom sur toute la largeur, sans mot coupé.
@@ -411,7 +411,7 @@ struct CafeRow: View {
         .frame(maxWidth: .infinity, minHeight: T.rowH, alignment: .leading)
         .contentShape(Rectangle())
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel([cafe.shortName, place.replacingOccurrences(of: " · ", with: ", "), status.spoken].filter { !$0.isEmpty }.joined(separator: ", "))
+        .accessibilityLabel([cafe.shortName, place.replacingOccurrences(of: "\u{00A0}· ", with: ", "), status.spoken].filter { !$0.isEmpty }.joined(separator: ", "))
         .accessibilityAddTraits(.isButton)
     }
 }

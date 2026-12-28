@@ -32,7 +32,7 @@ struct CafeFeed: View {
             .padding(.horizontal, T.s4).padding(.bottom, T.s5)
     }
 
-    private func place(_ cafe: Cafe, named: Bool) -> String { [named ? cafe.quartier : nil, cafe.branch ?? cafe.twinStreet, store.distance(to: cafe)].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " · ") }
+    private func place(_ cafe: Cafe, named: Bool) -> String { [named ? cafe.quartier : nil, cafe.branch ?? cafe.twinStreet, store.distance(to: cafe)].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: "\u{00A0}· ") }
 }
 
 /// Une rangée : deux cartes de même largeur. Une carte seule garde cette largeur, centrée.

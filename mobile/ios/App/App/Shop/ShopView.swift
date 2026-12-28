@@ -27,7 +27,7 @@ struct ShopView: View {
 
     private func page(_ shop: Shop, now: Date) -> some View {
         VStack(alignment: .leading, spacing: T.s6) {
-            if model.failed { OfflineBanner(text: "Le service ne répond pas. Ce que tu vois peut dater. Tire vers le bas pour réessayer.") }
+            if model.failed { OfflineBanner(text: "\(Trouble.now.title). Ce que tu vois peut dater. Tire vers le bas pour réessayer.") }
             if shop.signedIn {
                 mine(shop, now: now).background(ScrollKeeper())
                 if let serie = shop.sections.first { Vitrine(section: serie, now: now).id(serie.id) }
@@ -299,7 +299,7 @@ struct BonsView: View {
     private func list(_ shop: Shop, now: Date) -> some View {
         let today = Heure.key(now), usable = shop.usable(on: today), past = shop.past(on: today)
         return VStack(alignment: .leading, spacing: T.s6) {
-            if model.failed { OfflineBanner(text: "Le service ne répond pas. Ce que tu vois peut dater. Tire vers le bas pour réessayer.") }
+            if model.failed { OfflineBanner(text: "\(Trouble.now.title). Ce que tu vois peut dater. Tire vers le bas pour réessayer.") }
             if usable.isEmpty {
                 StateMessage(title: "Aucun bon à utiliser", text: "Échange tes woffees contre un café, une remise ou une douceur chez nos partenaires.", drawing: past.isEmpty ? "Vide" : nil) { Button("Voir les offres") { router.shopHome() }.buttonStyle(ActStyle()) }.padding(.vertical, T.s4)
             } else {
@@ -308,7 +308,7 @@ struct BonsView: View {
             if !past.isEmpty {
                 VStack(alignment: .leading, spacing: T.s1) {
                     SectionTitle(text: "Utilisés ou expirés")
-                    ForEach(past) { bon in Button { router.nav.push(.shop(.bon(bon.id))) } label: { NavRow(title: bon.title, detail: "\(bon.cafe.name) · \(bon.said(now: now))") }.buttonStyle(PressStyle()) }
+                    ForEach(past) { bon in Button { router.nav.push(.shop(.bon(bon.id))) } label: { NavRow(title: bon.title, detail: "\(bon.cafe.name)\u{00A0}· \(bon.said(now: now))") }.buttonStyle(PressStyle()) }
                 }
             }
         }
