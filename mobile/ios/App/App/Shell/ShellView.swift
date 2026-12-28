@@ -26,7 +26,7 @@ struct ShellView: View {
                 }
             }
         }
-        .overlay(alignment: .bottom) { DockFade(typing: router.dock.typing) }
+        .overlay(alignment: .bottom) { DockFade(dock: router.dock) }
         .overlay(alignment: .bottom) { DockBar(router: router, dock: router.dock, tab: router.nav.tab, cafe: router.path.last?.cafe.flatMap(router.cafe)?.shortName) }
         .overlay { RevealLayer(model: router.passport, active: router.nav.tab == .passport && router.nav.page == nil && router.sheet == nil) }
         #if DEBUG
@@ -111,17 +111,26 @@ private struct TabStack: View {
     }
 }
 
-/// Le papier remonte sous la barre, toujours à la même hauteur : une ligne qui défile s'efface avant la barre ou le grain, et rien ne se lit à
-/// travers. Le contenu garde tout l'écran et ne bouge pas quand la barre change.
+/// Barre ouverte : le papier remonte en fondu dessous, une ligne qui défile s'efface avant elle. En grain : le contenu reprend tout l'écran, et
+/// seul un anneau de papier, net comme le bord d'un sticker, détache le grain de ce qui passe derrière. Le contenu, lui, ne bouge jamais.
 private struct DockFade: View {
-    let typing: Bool
+    @ObservedObject var dock: Dock
+    @Environment(\.accessibilityReduceMotion) private var still
+    private static let ring = DesignTokens.tabbarH + T.s2 * 2
     var body: some View {
-        VStack(spacing: 0) {
-            LinearGradient(stops: [.init(color: T.crema.opacity(0), location: 0), .init(color: T.crema.opacity(0.88), location: 0.5), .init(color: T.crema, location: 1)], startPoint: .top, endPoint: .bottom)
-                .frame(height: DesignTokens.dockFade)
-            Color.clear.frame(height: DesignTokens.dockRoom + T.s3 - DesignTokens.dockFade).background(T.crema) // descend jusqu'au bord de l'écran
+        ZStack(alignment: .bottom) {
+            VStack(spacing: 0) {
+                LinearGradient(stops: [.init(color: T.crema.opacity(0), location: 0), .init(color: T.crema.opacity(0.88), location: 0.5), .init(color: T.crema, location: 1)], startPoint: .top, endPoint: .bottom)
+                    .frame(height: DesignTokens.dockFade)
+                Color.clear.frame(height: DesignTokens.dockRoom + T.s3 - DesignTokens.dockFade).background(T.crema) // descend jusqu'au bord de l'écran
+            }
+            .opacity(dock.collapsed ? 0 : 1)
+            Circle().fill(T.crema).frame(width: Self.ring, height: Self.ring)
+                .padding(.bottom, T.s1 - (Self.ring - DesignTokens.tabbarH) / 2) // centré sur le grain
+                .scaleEffect(dock.collapsed || still ? 1 : 0.6).opacity(dock.collapsed ? 1 : 0)
         }
-            .opacity(typing ? 0 : 1).allowsHitTesting(false).accessibilityHidden(true)
+        .animation(still ? Motion.change : Motion.morph, value: dock.collapsed)
+        .opacity(dock.typing ? 0 : 1).allowsHitTesting(false).accessibilityHidden(true)
     }
 }
 
