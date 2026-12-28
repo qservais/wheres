@@ -17,12 +17,13 @@ struct ShopDestination: View {
 struct Price: View {
     let woffees: Int
     var ready = false
-    /// Posé sur le Cobalt de la vitrine.
+    /// Posé sur le Cobalt de la vitrine : hors de portée, le prix s'écrit sans pastille, et ce qui manque tient à côté.
     var onCobalt = false
+    private var bare: Bool { onCobalt && !ready }
     var body: some View {
         HStack(spacing: T.s1) { Image("NavBean").resizable().frame(width: 14, height: 14); Text("\(woffees)").font(.footnote.bold().monospacedDigit()) }
-            .foregroundStyle(onCobalt && !ready ? T.crema : T.cobalt).padding(.horizontal, 10).padding(.vertical, T.s1)
-            .background(Capsule().fill(ready ? T.miel : .clear)).overlay(Capsule().strokeBorder(onCobalt ? T.crema.opacity(0.6) : T.hairline, lineWidth: ready ? 0 : T.stroke))
+            .foregroundStyle(bare ? T.crema : T.cobalt).padding(.horizontal, bare ? 2 : 10).padding(.vertical, T.s1)
+            .background(Capsule().fill(ready ? T.miel : .clear)).overlay(Capsule().strokeBorder(T.hairline, lineWidth: ready || onCobalt ? 0 : T.stroke))
             .fixedSize()
     }
 }
