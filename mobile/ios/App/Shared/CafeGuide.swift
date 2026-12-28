@@ -155,10 +155,16 @@ struct ListFilter: Hashable, Codable {
     var filter: ExploreFilter { ExploreFilter(tags: tag.map { [$0] } ?? [], quartier: quartier) }
 }
 
+/// Une page du site dans la pile : un numéro, et l'adresse par où elle s'est ouverte. Où elle en est ensuite (filtre, vue) vit dans Nav.at :
+/// l'identité d'un écran de la pile ne change pas pendant qu'on s'en sert.
+struct WebPage: Hashable, Codable { let id: Int; let path: String }
+
 /// Un écran de la pile native. La pile se dépile pas à pas : fiche, liste d'une envie, autre fiche, et retour dans l'ordre inverse.
 enum Screen: Hashable, Codable {
     case cafe(CafeRoute)
     case list(ListFilter)
+    /// Une page du site, écran de la pile comme un autre (V3, Nav.swift).
+    case web(WebPage)
     var cafe: CafeRoute? { if case .cafe(let r) = self { return r } else { return nil } }
 }
 

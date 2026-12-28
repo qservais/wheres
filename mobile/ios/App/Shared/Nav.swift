@@ -1,0 +1,244 @@
+import Foundation
+
+// La navigation de la V3, sans interface : quatre onglets, une pile chacun, et ce que veut dire une adresse du site.
+// Prouvée en ligne de commande (mobile/ios/tests/nav-test.swift). L'écran, lui, est dans App/Shell/.
+
+enum AppTab: String, Codable, CaseIterable {
+    case home, map, passport, shop
+    var title: String { switch self { case .home: "Accueil"; case .map: "Carte"; case .passport: "Passeport"; case .shop: "Boutique" } }
+    /// La page du site qui tient lieu de racine tant que l'onglet n'est pas natif. Accueil l'est.
+    var root: WebPage? {
+        switch self {
+        case .home: nil
+        case .map: WebPage(id: -1, path: "/fr/carte/")
+        case .passport: WebPage(id: -2, path: "/fr/passport/")
+        case .shop: WebPage(id: -3, path: "/fr/boutique/")
+        }
+    }
+}
+
+/// Une adresse du site, sans son origine : « /fr/carte/?q=matcha ».
+enum SitePath {
+    /// nil : ce n'est pas une page du site. Même frontière que la webview : https, l'hôte exact, le même port, sans identifiants.
+    static func of(_ url: URL) -> String? {
+        guard url.scheme == "https", url.host == Site.base.host, url.port == Site.base.port, url.user == nil, !url.path.hasPrefix("//") else { return nil }
+        let c = URLComponents(url: url, resolvingAgainstBaseURL: true)
+        return (c?.percentEncodedPath).map { ($0.isEmpty ? "/" : $0) + (c?.percentEncodedQuery.map { "?" + $0 } ?? "") + (c?.percentEncodedFragment.map { "#" + $0 } ?? "") }
+    }
+    static func url(_ path: String) -> URL { URL(string: Site.base.absoluteString + path) ?? Site.base }
+    /// La page, sans ce qui la règle (`?`, `#`) ni sa barre finale.
+    static func page(_ path: String) -> String { let p = path.prefix { $0 != "?" && $0 != "#" }; return p.count > 1 && p.hasSuffix("/") ? String(p.dropLast()) : String(p) }
+    /// Ce que le site distingue : l'ancre ne change pas de page.
+    static func sansAncre(_ path: String) -> String { let p = path.prefix { $0 != "#" }, q = p.drop { $0 != "?" }; return page(String(p)) + q }
+    /// La connexion et ses allers-retours (lien magique, Google).
+    static func isLogin(_ path: String) -> Bool { page(path) == "/fr/connexion" || path.hasPrefix("/api/auth/") }
+    /// Ce qui ne s'écrit jamais sur le disque : une adresse qui porte un jeton (connexion, désabonnement) ou qui nomme un membre.
+    static func isPrivate(_ path: String) -> Bool { isLogin(path) || page(path) == "/fr/desabonnement" || path.hasPrefix("/fr/membres/") }
+    /// L'onglet dont cette adresse est la racine. Une demande qu'Accueil ne sait pas servir (« non visités », un tri) garde la page du site.
+    static func root(_ path: String) -> AppTab? {
+        let p = page(path)
+        if p == "/fr" { return .home }
+        if p == "/fr/explore" { return SiteLink(url(String(path.prefix { $0 != "#" }))) == .web ? nil : .home }
+        return AppTab.allCases.first { $0.root.map { page($0.path) } == p }
+    }
+}
+
+struct Nav: Codable, Equatable {
+    private(set) var tab = AppTab.home
+    private var stacks: [AppTab: [Screen]] = [:]
+    /// Où en est chaque page du site ouverte : son adresse du moment (filtres, vue).
+    fileprivate(set) var at: [Int: String] = [:]
+    private var next = 1
+
+    // MARK: Lire
+
+    /// La pile de l'onglet affiché. L'écrire (retour du système, NavigationLink) oublie les pages qui en sont sorties.
+    var path: [Screen] { get { self[tab] } set { self[tab] = newValue } }
+    subscript(_ t: AppTab) -> [Screen] {
+        get { stacks[t] ?? [] }
+        set { stacks[t] = newValue; let kept = Set(pages.map(\.id)); at = at.filter { kept.contains($0.key) } }
+    }
+    /// Toutes les pages du site ouvertes, racines comprises.
+    var pages: [WebPage] { AppTab.allCases.flatMap(pages(in:)) }
+    func pages(in t: AppTab) -> [WebPage] { [t.root].compactMap { $0 } + self[t].compactMap(Self.web) }
+    /// Le membre a changé : dans les autres onglets, ses pages s'en vont et ce qui était dessus aussi. L'écran affiché reste.
+    mutating func dropOthersPages() { for t in AppTab.allCases where t != tab { self[t] = Array(self[t].prefix { Self.web($0) == nil }) } }
+    /// La page du site affichée ; nil : l'écran du dessus est natif.
+    var page: WebPage? { path.last.map(Self.web) ?? tab.root }
+    func address(_ page: WebPage) -> String { at[page.id] ?? page.path }
+    private static func web(_ s: Screen) -> WebPage? { if case .web(let p) = s { return p } else { return nil } }
+
+    /// Cette adresse est-elle celle de cet écran ? `screen` nil : la racine de l'onglet.
+    private func shows(_ screen: Screen?, _ path: String, in t: AppTab) -> Bool {
+        switch screen {
+        case .web(let p): return SitePath.page(address(p)) == SitePath.page(path)
+        case .cafe(let r): if case .cafe(let other) = SiteLink(SitePath.url(SitePath.page(path) + "/")) { return other == r } else { return false }
+        case .list: return false
+        case nil: return SitePath.root(path) == t
+        }
+    }
+
+    // MARK: Gestes
+
+    enum Tapped: Equatable { case switched, popped, top }
+    /// Un onglet touché : on y va, tel qu'on l'a laissé. Déjà dessus : retour à sa racine, puis en haut.
+    mutating func tap(_ t: AppTab) -> Tapped {
+        if t != tab { tab = t; return .switched }
+        if !path.isEmpty { path = []; return .popped }
+        return .top
+    }
+
+    mutating func push(_ screen: Screen) { if path.last != screen { path.append(screen) } }
+    mutating func push(site path: String) { self.path.append(newPage(path)) }
+    private mutating func newPage(_ path: String) -> Screen { defer { next += 1 }; return .web(WebPage(id: next, path: path)) }
+
+    /// Un lien touché dans l'app ou dans une page du site. `native` : ce café a une fiche native.
+    /// L'écran d'où l'on vient est juste dessous : on y revient, on ne l'empile pas une seconde fois. La racine d'un onglet s'ouvre dans son onglet.
+    mutating func follow(_ path: String, native: (CafeRoute) -> Bool) {
+        if let t = SitePath.root(path) { return arrive(t, path) }
+        if !self.path.isEmpty, shows(self.path.dropLast().last, path, in: tab) { self.path.removeLast(); return }
+        if case .cafe(let r) = SiteLink(SitePath.url(path)), native(r) { push(.cafe(r)) } else if !shows(self.path.last, path, in: tab) { push(site: path) }
+    }
+
+    private mutating func arrive(_ t: AppTab, _ path: String) {
+        tab = t
+        self[t] = []
+        if let root = t.root, path.contains("?") || path.contains("#") { at[root.id] = path }
+    }
+
+    /// Un lien reçu de l'extérieur (lien universel, raccourci, notification, widget) : le bon onglet, le bon parent, rien d'empilé sur ce qu'on
+    /// regardait. Moi, la connexion et les pages sans onglet s'ouvrent dans l'onglet affiché.
+    mutating func open(_ path: String, native: (CafeRoute) -> Bool) {
+        if case .cafe(let r) = SiteLink(SitePath.url(path)), native(r) {
+            tab = .home
+            self[.home] = [.cafe(r)]
+            return
+        }
+        // Le lien reçu par e-mail finit une connexion commencée ici : il prend la place de la page de connexion, l'écran d'origine reste dessous.
+        if SitePath.isLogin(path) {
+            if let page, !self.path.isEmpty, SitePath.isLogin(address(page)) { at[page.id] = path } else { push(site: path) }
+            return
+        }
+        if let t = SitePath.root(path) { return arrive(t, path) }
+        let (home, parents) = Self.place(path)
+        let t = home ?? tab
+        tab = t
+        self[t] = []
+        for p in parents + [path] { push(site: p) }
+    }
+
+    /// L'onglet et les parents d'une page ouverte sans provenance (table des routes, issue 219). `tab` nil : l'onglet affiché.
+    static func place(_ path: String) -> (tab: AppTab?, parents: [String]) {
+        let p = SitePath.page(path).split(separator: "/").map(String.init)
+        guard p.first == "fr", p.count > 1 else { return (p.count == 1 ? .home : nil, []) }
+        switch p[1] {
+        case "carte": return (.map, [])
+        case "boutique": return (.shop, [])
+        case "passport": return (path.hasSuffix("#bons") ? .shop : .passport, []) // « Mes bons » se retrouvent depuis la Boutique
+        case "profil": return (nil, p.count > 2 ? ["/fr/profil/"] : [])
+        case "conditions", "confidentialite", "mentions-legales", "methode", "contribuer", "proprietaire", "desabonnement": return (nil, ["/fr/profil/"])
+        case "connexion", "classement", "favorites", "membres": return (nil, [])
+        default: return (.home, []) // pays, ville, quartier, thème
+        }
+    }
+
+    // MARK: Ce que la page fait d'elle-même
+
+    enum Moved: Equatable { case same, popped, pushed, replaced }
+    /// La page affichée a changé d'adresse sans que l'app le demande : filtre, vue, formulaire, connexion réussie, script du site.
+    /// `pushed` : une vraie navigation (pas un remplacement ni une redirection).
+    mutating func moved(_ page: WebPage, to path: String, pushed: Bool, native: (CafeRoute) -> Bool) -> Moved {
+        let old = address(page)
+        if SitePath.page(old) == SitePath.page(path) { if old != path { at[page.id] = path }; return .same }
+        guard page == self.page else { at[page.id] = path; return .same } // elle n'est plus à l'écran : rien ne bouge sous les yeux
+        // Connecté, ou revenu en arrière par la page : l'écran d'origine est juste dessous.
+        if !self.path.isEmpty, shows(self.path.dropLast().last, path, in: tab) { self.path.removeLast(); return .popped }
+        // Déconnecté, ou envoyé sur une racine : l'onglet de cette racine, et rien ne reste de la pile qu'on quitte. Une connexion n'emporte qu'elle.
+        if let t = SitePath.root(path) {
+            self.path = SitePath.isLogin(old) ? self.path.dropLast() : []
+            arrive(t, path)
+            return .replaced
+        }
+        let cafe: CafeRoute? = if case .cafe(let r) = SiteLink(SitePath.url(path)), native(r) { r } else { nil }
+        if self.path.isEmpty || (pushed && !SitePath.isLogin(old)) { // la racine d'un onglet ne devient jamais une autre page
+            if let cafe { push(.cafe(cafe)) } else { push(site: path) }
+            return .pushed
+        }
+        if let cafe { self.path[self.path.count - 1] = .cafe(cafe) } else { at[page.id] = path }
+        return .replaced
+    }
+}
+
+extension Nav {
+    /// La page affichée est une connexion en cours : ce qu'on voulait faire avant attend encore.
+    var signingIn: Bool { page.map { SitePath.isLogin(address($0)) } ?? false }
+    /// Ce qui peut s'écrire sur le disque : sans les pages privées, d'origine ou du moment.
+    var saved: Nav {
+        var n = self
+        for t in AppTab.allCases { n[t] = n[t].filter { if case .web(let p) = $0 { !SitePath.isPrivate(p.path) && !SitePath.isPrivate(address(p)) } else { true } } }
+        n.at = n.at.filter { !SitePath.isPrivate($0.value) }
+        return n
+    }
+    /// Un lien touché dans la page `from`. L'app numérote chaque arrivée sur une page ; un lien d'un numéro passé, ou d'une page qui n'est plus à l'écran,
+    /// est un toucher auquel le membre a renoncé. `turn` nil : la page vient de charger et ne connaît pas encore son numéro.
+    func heeds(linkFrom from: WebPage?, turn: Int?, now: Int) -> Bool { from != nil && page == from && (turn ?? now) == now }
+
+    enum Touch: Equatable { case follow, direct, stale }
+    /// Ce que vaut un lien rendu par la page `from`. Au doigt : suivi, ou oublié si le membre est déjà ailleurs. Sans doigt, dans les deux secondes d'un
+    /// retour dans l'app ou d'une page qui n'est pas à l'écran, c'est une notification que le site relaie : un lien direct, jamais ignoré.
+    func touch(byHand: Bool, sinceActive: TimeInterval, from: WebPage?, turn: Int?, now: Int) -> Touch {
+        if byHand { return heeds(linkFrom: from, turn: turn, now: now) ? .follow : .stale }
+        return sinceActive <= 2 || from == nil || page != from ? .direct : .follow
+    }
+}
+
+/// Ce qu'un invité voulait faire quand la connexion s'est ouverte : repris à son retour, sur l'écran d'où il venait.
+enum Wish: Equatable {
+    case stamp(Cafe), favorite(Cafe)
+    var cafe: Cafe { switch self { case .stamp(let c), .favorite(let c): c } }
+    static func == (a: Wish, b: Wish) -> Bool {
+        switch (a, b) { case (.stamp(let x), .stamp(let y)), (.favorite(let x), .favorite(let y)): x.id == y.id; default: false }
+    }
+}
+extension Wish? {
+    /// Une seule fiche obtient l'intention, même si deux l'attendent.
+    mutating func take(_ wanted: Wish) -> Bool { guard self == wanted else { return false }; self = nil; return true }
+}
+
+/// Qui est connecté, tel que le site le dit. Une réponse qui manque (panne, session illisible) n'est pas une déconnexion.
+struct Account: Equatable {
+    /// nil : le site ne l'a pas dit. Faux : invité.
+    var signedIn: Bool?
+    /// Un repère du compte, en mémoire seulement : jamais écrit ni journalisé.
+    var who: String?
+    /// Vrai : le membre d'avant est parti (déconnexion, autre compte), rien de lui ne doit rester à l'écran.
+    mutating func learn(signedIn now: Bool?, who id: String? = nil) -> Bool {
+        guard let now else { return false }
+        let gone = signedIn == true && (!now || (who != nil && id != nil && who != id))
+        signedIn = now
+        who = now ? id ?? who : nil
+        return gone
+    }
+}
+
+/// Ce que l'app retrouve à son retour. Reprise (moins d'une demi-heure) : tout, comme si elle ne s'était jamais arrêtée. Lancement ordinaire :
+/// Accueil, à sa racine, avec la recherche, les filtres et la position qu'on y avait.
+struct Resume: Codable {
+    static let window: TimeInterval = 30 * 60
+    var nav: Nav
+    var filter: ExploreFilter
+    /// La rangée en haut d'Accueil, et le défilement de chaque page du site.
+    var top: String?
+    var ys: [Int: Double]
+    var savedAt: Date
+
+    func at(_ now: Date) -> Resume {
+        guard now.timeIntervalSince(savedAt) >= Self.window else { return clean }
+        return Resume(nav: Nav(), filter: filter, top: top, ys: [:], savedAt: savedAt)
+    }
+    /// La seule forme écrite.
+    var clean: Resume {
+        let nav = nav.saved, kept = Set(nav.pages.map(\.id))
+        return Resume(nav: nav, filter: filter, top: top, ys: ys.filter { kept.contains($0.key) }, savedAt: savedAt)
+    }
+}

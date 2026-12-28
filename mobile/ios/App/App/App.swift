@@ -5,13 +5,13 @@ import Capacitor
 struct CapacitorApp: App {
     @UIApplicationDelegateAdaptor(AppDelegate.self) var appDelegate
 
-    init() { if AppRouter.isNative { Kit.registerFonts() } }
+    init() { if AppRouter.isNative { Font.registerHouse() } }
 
     var body: some Scene {
         WindowGroup {
             // Explorer et la fiche café sont natifs (NativeRoot) ; `WCNativeExplorer` à faux rend la webview seule, comme avant.
             Group {
-                if AppRouter.isNative { NativeRoot() } else { CapacitorView().ignoresSafeArea() }
+                if AppRouter.isV3 { ShellView() } else if AppRouter.isNative { NativeRoot() } else { CapacitorView().ignoresSafeArea() }
             }
             .task { Debug.start() } // outils de vérification, sans effet hors debug
             .onOpenURL { url in

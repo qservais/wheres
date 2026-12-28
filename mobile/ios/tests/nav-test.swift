@@ -1,0 +1,203 @@
+// Navigation de la V3 et composition d'Accueil, sans simulateur. Depuis mobile/ :
+// swiftc -parse-as-library ios/App/Shared/{Cafes,CafeGuide,Nav,Feed}.swift ios/tests/nav-test.swift -o /tmp/nav && /tmp/nav
+import Foundation
+
+@main struct Check {
+    static let kawa = CafeRoute(city: "liege", slug: "kawa"), yosh = CafeRoute(city: "liege", slug: "yosh")
+    static func native(_ r: CafeRoute) -> Bool { r.city == "liege" }
+    static func open(_ path: String, from nav: Nav = Nav()) -> Nav { var n = nav; n.open(path, native: native); return n }
+    static func follow(_ path: String, from nav: Nav) -> Nav { var n = nav; n.follow(path, native: native); return n }
+    static func sites(_ nav: Nav) -> [String] { nav.path.map { if case .web(let p) = $0 { nav.address(p) } else { "natif" } } }
+
+    static func main() {
+        piles(); retoucher(); liens(); directs(); frontiere(); connexion(); deconnexion(); reprise(); adresses(); accueil(); grain()
+        print("navigation V3 : ok")
+    }
+
+    static func piles() {
+        var n = Nav()
+        n.push(.cafe(kawa)); n.push(.cafe(kawa))
+        precondition(n.path == [.cafe(kawa)], "le même écran ne s'empile pas deux fois de suite")
+        precondition(n.tap(.map) == .switched && n.path.isEmpty && n.page == AppTab.map.root, "un onglet a sa propre pile")
+        n.push(.cafe(yosh))
+        precondition(n.tap(.home) == .switched && n.path == [.cafe(kawa)], "Accueil est tel qu'on l'a laissé")
+        precondition(n.tap(.map) == .switched && n.path == [.cafe(yosh)] && n.page == nil, "la Carte aussi, sa fiche au-dessus")
+    }
+
+    static func retoucher() {
+        var n = Nav()
+        n.push(.list(ListFilter(quartier: "Le Carré"))); n.push(.cafe(kawa))
+        precondition(n.tap(.home) == .popped && n.path.isEmpty, "retoucher l'onglet actif ramène à sa racine")
+        precondition(n.tap(.home) == .top, "à la racine : en haut")
+    }
+
+    static func liens() {
+        var n = open("/fr/carte/")
+        n = follow("/fr/belgique/liege/kawa/", from: n)
+        precondition(n.tab == .map && n.path == [.cafe(kawa)], "une fiche ouverte depuis la Carte garde l'onglet Carte")
+        n = follow("/fr/passport/journal/", from: n)
+        precondition(n.tab == .map && n.path.count == 2, "une page du site s'empile sur l'écran d'où l'on vient")
+        n = follow("/fr/belgique/liege/kawa/", from: n)
+        precondition(n.path == [.cafe(kawa)], "un lien vers l'écran juste dessous est un retour")
+        n = follow("/fr/passport/", from: n)
+        precondition(n.tab == .passport && n.path.isEmpty && n[.map] == [.cafe(kawa)], "la racine d'un onglet s'ouvre dans son onglet, sans toucher aux autres")
+        n = follow("/fr/carte/?q=matcha", from: n)
+        precondition(n.tab == .map && n.path.isEmpty && n.address(AppTab.map.root!) == "/fr/carte/?q=matcha", "une racine filtrée")
+        var moi = Nav(); moi.push(site: "/fr/profil/"); moi.push(site: "/fr/profil/parametres/")
+        precondition(sites(follow("/fr/profil/", from: moi)) == ["/fr/profil/"], "réglages, puis « Moi » : un retour, pas une troisième page")
+        precondition(follow("/fr/explore/", from: moi).path.isEmpty, "Explorer du site est l'Accueil de l'app")
+        precondition(follow("/fr/profil/parametres/", from: moi).path.count == 2, "un lien vers la page affichée n'empile rien")
+        precondition(sites(follow("/fr/belgique/liege/kawa/?tampon=1", from: Nav())).count == 1, "une fiche avec un geste (tampon) reste la page du site")
+    }
+
+    static func directs() {
+        var busy = Nav(); busy.push(.list(ListFilter(tag: "matcha"))); busy.push(.cafe(yosh)); _ = busy.tap(.shop)
+        let cafe = open("/fr/belgique/liege/kawa/", from: busy)
+        precondition(cafe.tab == .home && cafe.path == [.cafe(kawa)], "un café reçu : Accueil, posé sur la racine, rien d'empilé")
+        precondition(open("/fr/passport/planche/").tab == .passport && sites(open("/fr/passport/planche/")) == ["/fr/passport/planche/"], "la planche : Passeport")
+        let bons = open("/fr/passport/portefeuille/#bons")
+        precondition(bons.tab == .shop && bons.path.count == 1, "mes bons : Boutique")
+        let reglages = open("/fr/profil/parametres/", from: busy)
+        precondition(reglages.tab == .shop && sites(reglages) == ["/fr/profil/", "/fr/profil/parametres/"], "réglages : Moi dessous, dans l'onglet affiché")
+        precondition(sites(open("/fr/confidentialite/")) == ["/fr/profil/", "/fr/confidentialite/"], "page légale : Moi dessous")
+        precondition(open("/fr/passport/", from: busy).tab == .passport && open("/fr/passport/").path.isEmpty, "raccourci Passeport")
+        let scan = open("/fr/passport/?scan=1")
+        precondition(scan.path.isEmpty && scan.address(AppTab.passport.root!) == "/fr/passport/?scan=1", "le geste demandé arrive à la racine")
+        precondition(open("/fr/", from: busy).tab == .home && open("/fr/", from: busy).path.isEmpty && open("/fr/explore/", from: busy).path.isEmpty, "l'accueil du site est l'Accueil")
+        precondition(open("/fr/belgique/namur/cafe-x/").path.count == 1 && open("/fr/belgique/namur/cafe-x/").page != nil, "un café sans fiche native : la page du site")
+        precondition(open("/fr/belgique/liege/quartier/carre/").tab == .home, "un quartier : Accueil")
+        let quete = "/fr/explore/?q=Outremeuse&nonvisites=1"
+        precondition(sites(open(quete, from: busy)) == [quete] && open(quete).tab == .home, "une demande qu'Accueil ne sait pas servir garde la page du site")
+        var journal = Nav(); journal.push(site: "/fr/passport/journal/")
+        precondition(sites(follow(quete, from: journal)) == ["/fr/passport/journal/", quete], "depuis une page posée sur Accueil aussi")
+        precondition(follow("/fr/explore/?tag=matcha", from: journal).path.isEmpty, "une envie connue : Accueil, filtré")
+        var twice = open("/fr/passport/planche/"); twice.open("/fr/passport/planche/", native: native)
+        precondition(twice.path.count == 1, "le même lien deux fois : une seule page")
+    }
+
+    static func frontiere() {
+        var n = open("/fr/passport/")
+        let root = AppTab.passport.root!
+        precondition(n.moved(root, to: "/fr/passport/?vue=mois", pushed: false, native: native) == .same && n.address(root) == "/fr/passport/?vue=mois", "une vue ne quitte pas l'écran")
+        precondition(n.moved(root, to: "/fr/belgique/liege/kawa/?visite=confirmed", pushed: false, native: native) == .pushed && n.path.count == 1, "la racine ne devient jamais une autre page")
+        precondition(n.address(root) == "/fr/passport/?vue=mois", "et garde son adresse pour le retour")
+        n = open("/fr/passport/journal/")
+        let page = n.page!
+        precondition(n.moved(page, to: "/fr/passport/remplir/", pushed: true, native: native) == .pushed && n.path.count == 2, "une navigation du script s'empile")
+        precondition(n.moved(n.page!, to: "/fr/passport/journal/", pushed: false, native: native) == .popped && n.page == page, "le retour de la page est un retour")
+        precondition(n.moved(page, to: "/fr/belgique/liege/kawa/", pushed: false, native: native) == .replaced && n.path == [.cafe(kawa)], "une redirection vers une fiche rend la fiche native")
+        precondition(n.at[page.id] == nil, "une page sortie de la pile est oubliée")
+    }
+
+    static func connexion() {
+        var n = Nav(); n.push(.cafe(kawa)); n.push(site: "/fr/connexion/?next=%2Ffr%2Fbelgique%2Fliege%2Fkawa%2F")
+        precondition(n.moved(n.page!, to: "/api/auth/callback/google?code=x", pushed: true, native: native) != .popped, "Google, aller-retour")
+        precondition(n.moved(n.page!, to: "/fr/belgique/liege/kawa/", pushed: true, native: native) == .popped && n.path == [.cafe(kawa)], "connecté : la fiche d'origine, sans la connexion")
+        var p = open("/fr/passport/"); p.push(site: "/fr/connexion/?next=/fr/passport/")
+        precondition(p.moved(p.page!, to: "/fr/passport/", pushed: true, native: native) == .popped && p.path.isEmpty, "connecté depuis le Passeport : sa racine")
+        // « À visiter » d'un invité : le site redirige vers la connexion dans la même page, puis y revient.
+        var f = Nav(); f.push(site: "/fr/favorites/")
+        precondition(f.moved(f.page!, to: "/fr/connexion/?next=/fr/favorites/", pushed: false, native: native) == .replaced && f.path.count == 1)
+        precondition(f.moved(f.page!, to: "/fr/favorites/", pushed: true, native: native) == .replaced && sites(f) == ["/fr/favorites/"], "la connexion ne reste pas sous la page")
+    }
+
+    static func deconnexion() {
+        var q = Nav(); _ = q.tap(.passport); q.push(site: "/fr/profil/"); q.push(site: "/fr/profil/parametres/")
+        precondition(q.moved(q.page!, to: "/fr/", pushed: true, native: native) == .replaced && q.tab == .home && q.path.isEmpty && q[.passport].isEmpty, "déconnecté : Accueil, et plus rien de Moi ni des réglages")
+        var r = open("/fr/passport/journal/")
+        _ = r.moved(r.page!, to: "/fr/carte/?q=matcha", pushed: true, native: native)
+        precondition(r.tab == .map && r.path.isEmpty && r.address(AppTab.map.root!) == "/fr/carte/?q=matcha" && r[.passport].isEmpty, "une page envoyée sur une racine change d'onglet")
+        var o = open("/fr/passport/journal/")
+        _ = o.tap(.map); o.push(.cafe(yosh)); _ = o.tap(.home); o.push(.cafe(kawa)); o.push(site: "/fr/profil/")
+        o.dropOthersPages()
+        precondition(o[.passport].isEmpty && o[.map] == [.cafe(yosh)] && o.path.count == 2, "le journal de l'ancien membre ne reste pas dans un autre onglet ; les fiches, si")
+        var a = Account()
+        precondition(!a.learn(signedIn: true, who: "a") && !a.learn(signedIn: nil) && a.signedIn == true, "une panne n'est pas une déconnexion")
+        precondition(!a.learn(signedIn: true) && !a.learn(signedIn: true, who: "a") && a.who == "a", "le même membre, même quand une route ne le nomme pas")
+        precondition(a.learn(signedIn: true, who: "b"), "un autre compte")
+        precondition(a.learn(signedIn: false) && !a.learn(signedIn: false) && !a.learn(signedIn: true, who: "c"), "déconnecté une fois ; se connecter n'efface rien")
+        // Le lien reçu par e-mail : la fiche et l'intention restent.
+        var m = Nav(); m.push(.cafe(kawa)); m.push(site: "/fr/connexion/?next=%2Ffr%2Fbelgique%2Fliege%2Fkawa%2F")
+        let login = m.page!
+        m.open("/api/auth/magic-link/verify?token=SECRET", native: native)
+        precondition(m.path.count == 2 && m.page == login && m.signingIn && m.address(login).contains("SECRET"), "le lien de connexion prend la place de la connexion")
+        precondition(m.moved(login, to: "/fr/belgique/liege/kawa/", pushed: false, native: native) == .popped && m.path == [.cafe(kawa)], "connecté : la fiche d'origine")
+        precondition(open("/api/auth/magic-link/verify?token=x", from: m).path.count == 2, "sans connexion ouverte, il se pose sur l'écran affiché")
+        var w: Wish? = .favorite(cafe("kawa", "Centre")); let wanted = w!
+        precondition(w.take(wanted) && !w.take(wanted) && w == nil, "deux fiches attendent la même intention : une seule l'obtient")
+        // Un toucher auquel le site répond trop tard.
+        var c = Nav(); _ = c.tap(.map); let map = c.page!
+        precondition(c.heeds(linkFrom: map, turn: 3, now: 3) && c.heeds(linkFrom: map, turn: nil, now: 3))
+        precondition(!c.heeds(linkFrom: map, turn: 3, now: 4), "parti puis revenu : ce toucher-là est oublié")
+        precondition(c.touch(byHand: true, sinceActive: 9, from: map, turn: 3, now: 3) == .follow && c.touch(byHand: true, sinceActive: 0, from: map, turn: 3, now: 4) == .stale, "au doigt : suivi, ou périmé, même juste après un retour")
+        precondition(c.touch(byHand: false, sinceActive: 1, from: map, turn: 3, now: 3) == .direct && c.touch(byHand: false, sinceActive: 9, from: map, turn: 3, now: 3) == .follow, "sans doigt : notification au retour, sinon la page elle-même")
+        _ = c.tap(.home)
+        precondition(!c.heeds(linkFrom: map, turn: 3, now: 3), "parti : rien ne surgit")
+        precondition(c.touch(byHand: true, sinceActive: 9, from: map, turn: 3, now: 3) == .stale && c.touch(byHand: false, sinceActive: 5, from: map, turn: nil, now: 5) == .direct && c.touch(byHand: false, sinceActive: 5, from: nil, turn: nil, now: 5) == .direct, "une notification relayée tard, un autre écran devant, n'est jamais ignorée")
+    }
+
+    static func reprise() {
+        var n = Nav(); n.push(.cafe(kawa)); _ = n.tap(.shop); n.push(site: "/fr/passport/portefeuille/")
+        let now = Date(timeIntervalSince1970: 1_800_000_000), saved = Resume(nav: n, filter: ExploreFilter(tags: ["matcha"]), top: "x", ys: [-3: 420], savedAt: now)
+        let read = try! JSONDecoder().decode(Resume.self, from: JSONEncoder().encode(saved))
+        precondition(read.nav == n, "tout l'état passe par le disque")
+        let soon = read.at(now.addingTimeInterval(60)), late = read.at(now.addingTimeInterval(3 * 3600))
+        precondition(soon.nav.tab == .shop && soon.nav[.home] == [.cafe(kawa)] && soon.ys[-3] == 420, "arrêtée puis reprise : même onglet, mêmes piles, même position")
+        precondition(late.nav == Nav() && late.filter.tags == ["matcha"] && late.top == "x", "lancement ordinaire : Accueil, avec ses filtres et sa position")
+        // Ni jeton ni membre sur le disque, d'origine ou actuels, même dans un état écrit par une version d'avant.
+        var o = Nav(); o.push(.cafe(kawa)); o.push(site: "/api/auth/magic-link/verify?token=SECRET"); _ = o.moved(o.page!, to: "/fr/passport/journal/", pushed: false, native: native)
+        _ = o.tap(.shop); o.push(site: "/fr/membres/quelquun/"); o.push(site: "/fr/classement/"); o.push(site: "/fr/favorites/"); _ = o.moved(o.page!, to: "/fr/connexion/?next=SECRET", pushed: false, native: native)
+        let disk = Resume(nav: o, filter: ExploreFilter(), top: nil, ys: Dictionary(uniqueKeysWithValues: o.pages.map { ($0.id, 1.0) }), savedAt: now)
+        for r in [disk.clean, disk.at(now)] {
+            let text = String(data: try! JSONEncoder().encode(r), encoding: .utf8)!
+            precondition(!text.contains("SECRET") && !text.contains("quelquun") && r.nav[.home] == [.cafe(kawa)] && sites(r.nav) == ["/fr/classement/"] && r.ys.count == 4, text)
+        }
+        var after = read.nav; after.push(site: "/fr/classement/")
+        precondition(Set(after.pages.map(\.id)).count == after.pages.count, "une page ouverte après la reprise a son propre numéro")
+    }
+
+    static func adresses() {
+        precondition(SitePath.of(URL(string: "https://wheres.coffee/fr/carte/?q=caf%C3%A9#x")!) == "/fr/carte/?q=caf%C3%A9#x")
+        for bad in ["http://wheres.coffee/fr/", "https://wheres.coffee.evil.be/fr/", "https://wheres.coffee//evil.be", "https://a@wheres.coffee/fr/", "https://wheres.coffee:8443/fr/"] {
+            precondition(SitePath.of(URL(string: bad)!) == nil, "hors du site : \(bad)")
+        }
+        precondition(SitePath.sansAncre("/fr/a/?x=1#b") == SitePath.sansAncre("/fr/a?x=1") && SitePath.page("/fr/a/?x=1") == "/fr/a")
+        precondition(SitePath.isLogin("/fr/connexion/?next=/") && SitePath.isLogin("/api/auth/magic-link/verify?token=x") && !SitePath.isLogin("/fr/profil/"))
+    }
+
+    static func cafe(_ slug: String, _ q: String, opens: String = "08:00", closes: String = "18:00", status: String = "published") -> Cafe {
+        let hours = opens.isEmpty ? "[]" : "[" + (0..<7).map { #"{"weekday":\#($0),"opens":"\#(opens)","closes":"\#(closes)"}"# }.joined(separator: ",") + "]"
+        return try! JSONDecoder().decode(Cafe.self, from: Data(#"{"id":"\#(slug)","status":"\#(status)","slug":"\#(slug)","name":"\#(slug)","address":"x","lat":50.6,"lon":5.5,"citySlug":"liege","cityName":"Liège","countrySlug":"belgique","quartier":"\#(q)","hours":\#(hours)}"#.utf8))
+    }
+
+    static func accueil() {
+        let noon = ISO8601DateFormatter().date(from: "2026-12-21T11:00:00Z")!, night = ISO8601DateFormatter().date(from: "2026-12-21T22:00:00Z")!
+        let flou = cafe("flou", "Centre", opens: "")
+        let all = [flou, cafe("tard", "Centre", opens: "14:00"), cafe("a", "Centre"), cafe("clos", "Centre", status: "temp_closed"), cafe("tot", "Le Carré", opens: "07:00"), cafe("bientot", "Centre", opens: "13:00")]
+        precondition(Feed.sorted(all, now: noon, meters: { _ in nil }).map(\.slug) == ["a", "tot", "bientot", "tard", "flou", "clos"], "ouverts, puis la prochaine ouverture, puis l'incertain")
+        let items = Feed.items(all, grouped: true, now: noon, meters: { _ in nil })
+        precondition(items.map(\.id) == ["q:Centre", "a", "bientot", "flou", "q:Le Carré", "tot"], "quartier, tête d'affiche, rangées de deux : \(items.map(\.id))")
+        precondition(Feed.items(all, grouped: true, now: noon, meters: { $0.slug == "tot" ? 100 : 900 }).first?.id == "q:Le Carré", "le quartier le plus proche d'abord")
+        precondition(Feed.items(Array(all.prefix(2)), grouped: false, now: noon, meters: { _ in nil }).count == 2, "un ou deux résultats : en grand")
+        precondition(Feed.items(all, grouped: false, now: noon, meters: { _ in nil }).count == 3 && Feed.items([], grouped: true, now: noon, meters: { _ in nil }).isEmpty)
+        precondition(Feed.closedNote(all, now: noon) == nil, "un café ouvert : la pastille porte le compte")
+        let sure = Array(all.dropFirst())
+        precondition(Feed.closedNote(sure, now: night) == "Tout est fermé. tot ouvre en premier, demain à 7\u{202F}h.", "\(Feed.closedNote(sure, now: night) ?? "")")
+        precondition(Feed.closedNote(all, now: night) == nil, "un seul horaire à confirmer : « Tout est fermé » serait peut-être faux")
+        precondition(Feed.noneOpen(sure, now: night).text.hasPrefix("Aucun n’est ouvert") && Feed.noneOpen(all, now: night).text.hasPrefix("Un café correspond"), "un jour férié sans annonce n'est pas une fermeture")
+        let k = [cafe("k", "Centre")], avant = ISO8601DateFormatter().date(from: "2026-12-28T16:50:00Z")!, apres = avant.addingTimeInterval(900)
+        guard case .title(_, 1, 0) = Feed.items(k, grouped: true, now: apres, sortedAt: avant, meters: { _ in nil })[0] else { preconditionFailure("rangé à 17 h 50, compté à 18 h 05") }
+        precondition(Feed.closedNote([all[0]], now: noon) == nil, "rien n'est promis sans horaire sûr")
+    }
+
+    static func grain() { // les seuils eux-mêmes sont dans guide-test.swift ; ici, la fin de page et le changement d'onglet
+        var g = Grain()
+        for y in stride(from: 0.0, through: 900, by: 20) { g.scrolled(to: y, end: 800) }
+        precondition(g.collapsed, "replié en bas de page, rebond compris")
+        g.scrolled(to: 790, end: 800); precondition(g.collapsed, "un tremblement ne le rouvre pas")
+        g.scrolled(to: 780, end: 800); precondition(!g.collapsed, "il se rouvre dès qu'on remonte")
+        for y in stride(from: 780.0, through: 800, by: 10) { g.scrolled(to: y, end: 800) }
+        g.open(); g.scrolled(to: 795, end: 800)
+        precondition(!g.collapsed, "ouvert au toucher ou sur un autre onglet : la première mesure ne le referme pas")
+    }
+}

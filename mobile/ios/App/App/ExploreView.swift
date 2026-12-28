@@ -19,7 +19,8 @@ enum API {
 
     static func get(_ url: URL) async throws -> Data {
         let (data, response) = try await URLSession.shared.data(for: URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 10))
-        guard (response as? HTTPURLResponse)?.statusCode ?? 200 == 200 else { throw URLError(.badServerResponse) }
+        let status = (response as? HTTPURLResponse)?.statusCode ?? 200
+        guard status == 200 else { throw URLError(status == 404 ? .fileDoesNotExist : .badServerResponse) }
         return data
     }
 }
@@ -47,12 +48,14 @@ final class ExploreStore: ObservableObject {
     /// Une lecture du site est en cours : le bandeau « Hors ligne » attend son verdict.
     @Published private(set) var refreshing = false
     private var details: [CafeRoute: CafeDetail] = [:]
+    /// Les cafés que le site dit ne pas connaître (404). Une panne ou une coupure n'en fait pas partie.
+    private(set) var absent: Set<CafeRoute> = []
     private var located = false
 
     private static let file = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0].appendingPathComponent("explore-\(API.city).json")
     /// Dernière liste reçue du site. Dans les réglages de l'app, pas lue sur le fichier (API à raison déclarée).
     private static let okKey = "wc.explore.ok"
-    private var lastSuccess: Date? {
+    private(set) var lastSuccess: Date? {
         get { UserDefaults.standard.object(forKey: Self.okKey) as? Date }
         set { UserDefaults.standard.set(newValue, forKey: Self.okKey) }
     }
@@ -108,17 +111,19 @@ final class ExploreStore: ObservableObject {
         here = await reader.current()
     }
 
+    func meters(to cafe: Cafe) -> Double? { here.map(cafe.meters).flatMap { $0 <= Cafes.reach ? $0 : nil } }
     func distance(to cafe: Cafe) -> String? {
-        guard let here else { return nil }
-        let m = cafe.meters(from: here)
-        return m <= Cafes.reach ? Cafes.label(meters: m) : nil // hors des villes du guide, une distance ne dit rien
+        meters(to: cafe).map(Cafes.label) // hors des villes du guide, une distance ne dit rien
     }
 
     /// Le détail d'une fiche, frais. nil : la route ne répond pas 200 ou ne rend pas notre JSON (le site en panne rend une page HTML) ;
     /// la fiche garde alors ce que la liste sait.
     func detail(_ route: CafeRoute) async -> CafeDetail? {
-        guard let data = try? await API.get(API.detail(route)), let d = try? JSONDecoder().decode(CafeDetail.self, from: data), d.cafe.slug == route.slug else { return nil }
+        let data: Data
+        do { data = try await API.get(API.detail(route)) } catch { if (error as? URLError)?.code == .fileDoesNotExist { absent.insert(route) }; return nil }
+        guard let d = try? JSONDecoder().decode(CafeDetail.self, from: data), d.cafe.slug == route.slug else { return nil }
         details[route] = d
+        absent.remove(route)
         return d
     }
     func knownDetail(_ route: CafeRoute) -> CafeDetail? { details[route] }
@@ -144,7 +149,7 @@ struct ExploreView: View {
                         if !store.cafes.isEmpty { quartiers; chips }
                         if let since = store.staleSince, !store.refreshing { offline(since) }
                         if store.cafes.isEmpty { starting } else if shown.isEmpty { nothing } else {
-                            Text(count(shown.count)).font(.footnote.weight(.semibold)).foregroundStyle(Kit.muted)
+                            Text(count(shown.count)).font(.footnote.weight(.semibold)).foregroundStyle(T.muted)
                                 .padding(.horizontal, T.s4).padding(.top, 4).padding(.bottom, 8)
                                 .accessibilityAddTraits(.isHeader)
                             ForEach(shown, id: \.id) { cafe in
@@ -175,7 +180,7 @@ struct ExploreView: View {
         .background(T.crema.ignoresSafeArea())
         .navigationTitle("Explorer")
         .navigationBarTitleDisplayMode(.inline)
-        .toolbar { ToolbarItem(placement: .principal) { Text("EXPLORER").font(Kit.display(20, relativeTo: .headline)).foregroundStyle(T.cobalt).accessibilityAddTraits(.isHeader) } }
+        .toolbar { ToolbarItem(placement: .principal) { Text("EXPLORER").font(.section).foregroundStyle(T.cobalt).accessibilityAddTraits(.isHeader) } }
         .searchable(text: $filter.query, placement: .navigationBarDrawer(displayMode: .always), prompt: "Café, rue, quartier…")
         .autocorrectionDisabled()
         .toolbarBackground(T.crema, for: .navigationBar)
@@ -227,17 +232,10 @@ struct ExploreView: View {
         .accessibilityElement(children: .contain).accessibilityLabel("Envies")
     }
 
-    private func offline(_ since: Date) -> some View {
-        HStack(alignment: .firstTextBaseline, spacing: 10) {
-            Image(systemName: "wifi.slash").accessibilityHidden(true)
-            Text(since == .distantPast ? "Hors ligne : les horaires ont pu changer. Tire vers le bas pour réessayer."
-                 : "Hors ligne : liste du \(Self.stamp(since)). Les horaires ont pu changer. Tire vers le bas pour réessayer.")
-                .fixedSize(horizontal: false, vertical: true)
-        }
-        .font(.footnote.weight(.semibold)).foregroundStyle(T.cobalt)
-        .padding(12).frame(maxWidth: .infinity, alignment: .leading).background(T.miel)
-        .padding(.horizontal, T.s4).padding(.bottom, 8)
-        .accessibilityElement(children: .combine)
+    private func offline(_ since: Date) -> some View { OfflineBanner(text: Self.stale(since)).padding(.horizontal, T.s4).padding(.bottom, T.s2) }
+    static func stale(_ since: Date) -> String {
+        since == .distantPast ? "Hors ligne : les horaires ont pu changer. Tire vers le bas pour réessayer."
+            : "Hors ligne : liste du \(stamp(since)). Les horaires ont pu changer. Tire vers le bas pour réessayer."
     }
 
     /// « 27 décembre à 14 h 05 »
@@ -248,27 +246,20 @@ struct ExploreView: View {
 
     @ViewBuilder private var starting: some View {
         if store.phase == .failed {
-            message("La liste n’a pas pu être chargée.", "Vérifie ta connexion, puis réessaie.") {
+            StateMessage(title: "La liste n’a pas pu être chargée.", text: "Vérifie ta connexion, puis réessaie.") {
                 Button("Réessayer") { Task { await store.refresh() } }.buttonStyle(ActStyle())
             }
+            .padding(.top, 56)
         } else if slow {
             ProgressView().tint(T.cobalt).frame(maxWidth: .infinity).padding(.top, 80).accessibilityLabel("Chargement des cafés")
         }
     }
 
     private var nothing: some View {
-        message("Aucun café ne correspond.", filter.openNow ? "Aucun n’est ouvert en ce moment avec ces critères." : "Essaie un autre mot ou retire un filtre.") {
+        StateMessage(title: "Aucun café ne correspond.", text: filter.openNow ? "Aucun n’est ouvert en ce moment avec ces critères." : "Essaie un autre mot ou retire un filtre.") {
             Button("Tout effacer") { set { filter = ExploreFilter() } }.buttonStyle(ActStyle())
         }
-    }
-
-    private func message<A: View>(_ title: String, _ body: String, @ViewBuilder action: () -> A) -> some View {
-        VStack(spacing: 12) {
-            SectionTitle(text: title).multilineTextAlignment(.center)
-            Text(body).font(.body).foregroundStyle(T.cobalt).multilineTextAlignment(.center)
-            action().padding(.top, 8).frame(maxWidth: 280)
-        }
-        .frame(maxWidth: .infinity).padding(.horizontal, 24).padding(.top, 56)
+        .padding(.top, 56)
     }
 }
 
@@ -288,7 +279,7 @@ struct FilteredListView: View {
                         Text(store.cafes.isEmpty ? "La liste n’est pas encore chargée." : "Aucun café ici pour le moment.").font(.body).foregroundStyle(T.cobalt)
                             .frame(maxWidth: .infinity).padding(.horizontal, 24).padding(.top, 56)
                     } else {
-                        Text(shown.count == 1 ? "1 café" : "\(shown.count) cafés").font(.footnote.weight(.semibold)).foregroundStyle(Kit.muted)
+                        Text(shown.count == 1 ? "1 café" : "\(shown.count) cafés").font(.footnote.weight(.semibold)).foregroundStyle(T.muted)
                             .padding(.horizontal, T.s4).padding(.vertical, 8).accessibilityAddTraits(.isHeader)
                     }
                     ForEach(shown, id: \.id) { cafe in
@@ -309,7 +300,7 @@ struct FilteredListView: View {
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .principal) {
-                Text(list.title.uppercased(with: Locale(identifier: "fr"))).font(Kit.display(20, relativeTo: .headline)).foregroundStyle(T.cobalt)
+                Text(list.title.poster).font(.section).foregroundStyle(T.cobalt)
                     .lineLimit(1).minimumScaleFactor(0.6).accessibilityAddTraits(.isHeader)
             }
         }
@@ -323,6 +314,28 @@ final class RowTracker {
     var visible: Set<String> = []
     /// Première ligne à rendre visible après une relance par le système.
     var restore: String?
+
+    // Accueil V3 : chaque rangée pose un repère. Sa place se lit au moment d'enregistrer, rien ne se calcule pendant le défilement
+    // (onAppear et onDisappear ne suffisent pas : une LazyVStack garde en vie des rangées déjà sorties par le haut).
+    fileprivate let marks = NSMapTable<NSString, UIView>.strongToWeakObjects()
+    private var last: String?
+    /// La rangée à remettre en haut. Une fiche par-dessus retire Accueil de la fenêtre : la dernière rangée notée vaut encore ; celle d'avant la relance, tant qu'elle n'est pas rendue.
+    @MainActor @discardableResult func note() -> String? { last = restore ?? seen ?? last; return last }
+    /// La première rangée encore visible sous la barre et les filtres.
+    @MainActor private var seen: String? {
+        let ids = (marks.keyEnumerator().allObjects as? [NSString]) ?? []
+        return ids.compactMap { id -> (String, CGFloat)? in
+            guard let view = marks.object(forKey: id), let window = view.window else { return nil }
+            let frame = view.convert(view.bounds, to: window)
+            return frame.maxY > window.safeAreaInsets.top + 44 + 60 + 24 ? (id as String, frame.minY) : nil // barre, filtres, et un reste trop mince pour compter
+        }.min { $0.1 < $1.1 }?.0
+    }
+}
+struct RowMark: UIViewRepresentable {
+    let id: String
+    let rows: RowTracker
+    func makeUIView(context: Context) -> UIView { let v = UIView(); v.isUserInteractionEnabled = false; v.isAccessibilityElement = false; return v }
+    func updateUIView(_ view: UIView, context: Context) { rows.marks.setObject(view, forKey: id as NSString) }
 }
 
 struct CafeRow: View {
@@ -339,7 +352,7 @@ struct CafeRow: View {
                 .frame(width: size.isAccessibilitySize ? 56 : 76, height: size.isAccessibilitySize ? 56 : 76)
             VStack(alignment: .leading, spacing: 4) {
                 Text(cafe.shortName).font(.headline).foregroundStyle(T.cobalt)
-                if !place.isEmpty { Text(place).font(.subheadline).foregroundStyle(Kit.muted) }
+                if !place.isEmpty { Text(place).font(.subheadline).foregroundStyle(T.muted) }
                 OpenLine(status: status)
             }
             .fixedSize(horizontal: false, vertical: true)

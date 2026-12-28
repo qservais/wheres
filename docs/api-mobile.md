@@ -109,7 +109,7 @@ Le serveur fait le calcul avec la règle du site (`src/lib/open-status.ts`) : fu
 
 Les heures affichées contiennent des espaces insécables. L'app affiche `lead` et `rest` tels quels.
 
-L'app affiche `open` tel quel. Elle ne refait pas ce calcul avec `hours` et `exceptions` du détail : un jour férié sans annonce, le serveur dit `unsure` et un calcul local dirait « Ouvert ». Elle recharge le détail quand `generatedAt` a plus de 2 minutes. Le calcul local ne vaut que pour la liste `/api/cafes.json`, où le serveur ajoute déjà les jours fériés incertains (`appTimes`). Hors ligne ou après une panne, l'app montre « Horaires à confirmer » plutôt qu'un état périmé.
+L'app montre partout le même calcul : celui de la liste `/api/cafes.json` (`Cafe.status(at:)`), où le serveur ajoute déjà les jours fériés incertains (`appTimes`). Accueil et la fiche le lisent au même instant, sinon l'un dirait « Ouvert » et l'autre « Fermé ». `open` sert quand le café n'est pas dans la liste, par exemple une fiche reçue par lien avant son chargement. Ne pas recalculer avec `hours` et `exceptions` du détail : un jour férié sans annonce, le serveur dit `unsure` et ce calcul-là dirait « Ouvert ». Hors ligne, la fiche garde l'état calculé et ajoute la date des horaires enregistrés ; « Horaires à confirmer » reste réservé aux horaires vraiment incertains, ou à une fiche hors ligne absente de la liste.
 
 ## Ce que le contrat ne donne jamais
 

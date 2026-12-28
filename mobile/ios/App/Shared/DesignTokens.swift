@@ -51,4 +51,26 @@ enum DesignTokens {
     static let fsMd: CGFloat = 17
     static let fsLg: CGFloat = 24
     static let fsSub: CGFloat = 28
+
+    // Valeurs dérivées de tokens.css (color-mix, filet).
+    static let paperLo: UInt32 = 0xE4DCCA
+    static let hairlineAlpha: Double = 0.23
+
+    // Courbe de la maison : cubic-bezier.
+    static let easeOut: (x1: Double, y1: Double, x2: Double, y2: Double) = (0.22, 1, 0.36, 1)
+
+    // Propres à l'app iPhone : tailles en points, durées (t…) en secondes.
+    static let stroke: CGFloat = 1.5
+    static let fieldH: CGFloat = 48
+    static let stamp: CGFloat = 56
+    static let stampRise: CGFloat = 10
+    static let dockRoom: CGFloat = 82
+    static let dockMax: CGFloat = 460
+    static let fsPoster: CGFloat = 30
+    static let fsSection: CGFloat = 20
+    static let fsBar: CGFloat = 16
+    static let tTouch: Double = 0.15
+    static let tChange: Double = 0.24
+    static let tMorph: Double = 0.38
+    static let tNotice: Double = 3
 }
