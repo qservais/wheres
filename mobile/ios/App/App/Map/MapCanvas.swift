@@ -71,9 +71,10 @@ struct MapCanvas: UIViewRepresentable {
         }
         deinit { late?.cancel() }
 
-        /// Rien n'est venu au bout de huit secondes : le fond manque.
+        /// Rien n'est venu à temps : le fond manque.
         func watch() {
-            late = Task { [weak self] in try? await Task.sleep(nanoseconds: 8_000_000_000); if !Task.isCancelled { self?.view.model.backdrop.timedOut() } }
+            let wait = UInt64(view.model.patience * 1_000_000_000)
+            late = Task { [weak self] in try? await Task.sleep(nanoseconds: wait); if !Task.isCancelled { self?.view.model.backdrop.timedOut() } }
         }
 
         // MARK: Cafés
@@ -186,8 +187,8 @@ private final class MeView: MLNAnnotationView {
     }
     func show(_ mark: MeMark) {
         let mid = CGPoint(x: bounds.midX, y: bounds.midY)
-        dots.forEach { $0.transform = mark.hollow ? CGAffineTransform(scaleX: 1.1, y: 1.1) : mark.small ? CGAffineTransform(scaleX: 0.5, y: 0.5) : .identity }
-        dots[0].isHidden = mark.hollow; dots[1].backgroundColor = mark.hollow ? .clear : miel; dots[1].layer.borderColor = (mark.hollow ? miel : cobalt).cgColor; dots[1].layer.borderWidth = mark.hollow ? 5 : 3
+        dots.forEach { $0.transform = mark.hollow ? CGAffineTransform(scaleX: 1.4, y: 1.4) : mark.small ? CGAffineTransform(scaleX: 0.4, y: 0.4) : .identity }
+        dots[0].isHidden = mark.hollow; dots[1].backgroundColor = mark.hollow ? .clear : miel; dots[1].layer.borderColor = (mark.hollow ? miel : cobalt).cgColor; dots[1].layer.borderWidth = mark.hollow ? 2 : 3
         let line = UIBezierPath()
         if mark.small, !mark.hollow, let at = mark.name { line.move(to: mid); line.addLine(to: CGPoint(x: mid.x + at.x, y: mid.y + at.y)) }
         CATransaction.begin(); CATransaction.setDisableActions(true); leader.path = line.cgPath; CATransaction.commit() // il suit l'étiquette, sans traîner

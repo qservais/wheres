@@ -165,6 +165,7 @@ import Foundation
 
     @MainActor static func reseau() {
         let m = MapModel(); m.network(up: true); precondition(m.reloads == 0, "premier état : rien à refaire")
+        let sec = MapModel(); sec.network(up: false); precondition(m.patience == 8 && sec.patience == 1, "sans réseau, la liste prend la place tout de suite")
         m.network(up: false); m.backdrop.timedOut(); m.network(up: true); precondition(m.reloads == 1 && !m.backdrop.lost, "réseau revenu : un essai")
         precondition(!m.network(up: true) && m.reloads == 1, "un seul")
         m.backdrop.got(network: true); precondition(!m.network(up: false) && m.network(up: true) && m.reloads == 1, "le fond est là : on ne refait pas la carte")

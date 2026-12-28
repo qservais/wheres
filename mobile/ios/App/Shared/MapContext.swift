@@ -78,6 +78,8 @@ final class MapModel: ObservableObject {
     }
     func reload() { backdrop.retry(); reloads += 1 }
     private var up: Bool?
+    /// Ce qu'on attend avant de dire que le fond manque, en secondes. Sans réseau, inutile de laisser des points sur du vide.
+    var patience: Double { up == false ? 1 : 8 }
     /// Le réseau du téléphone (AppRouter.watchNetwork). Revenu après une coupure, il vaut un seul nouvel essai, si le fond manque. Vrai : il vient de revenir.
     @discardableResult func network(up now: Bool) -> Bool {
         let back = up == false && now
@@ -254,7 +256,7 @@ struct MeMark: Equatable {
         let wide = Self.radius + Self.label.width / 2, high = Self.radius + Self.label.height / 2
         func free(_ at: CGPoint) -> Bool { groups.allSatisfy { abs($0.x - at.x) >= wide || abs($0.y - at.y) >= high } }
         let over = CGPoint(x: base.x, y: base.y - gap), below = CGPoint(x: base.x, y: base.y + gap)
-        small = under != nil; hollow = under.map { hypot($0.x, $0.y) < 14 } ?? false
+        small = under != nil; hollow = under.map { hypot($0.x, $0.y) < 8 } ?? false
         name = free(over) ? over : free(below) ? below : under == nil ? nil : over // le petit point seul ne se verrait pas : l'étiquette reste
     }
 }
