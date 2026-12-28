@@ -400,6 +400,8 @@ struct ExploreFilter: Equatable, Codable {
     var openNow = false
     /// Un seul quartier à la fois, combinable avec les envies.
     var quartier: String?
+    /// Ce que la feuille « Filtres » contient d'actif ; la recherche se voit déjà dans son champ.
+    var active: Int { tags.count + (quartier == nil ? 0 : 1) + (openNow ? 1 : 0) }
     var isEmpty: Bool { query.trimmingCharacters(in: .whitespaces).isEmpty && tags.isEmpty && !openNow && quartier == nil }
 
     /// Les quartiers de la liste, du plus fourni au moins fourni, puis par nom.

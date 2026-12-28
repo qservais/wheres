@@ -125,7 +125,7 @@ struct HomeView: View {
             .accessibilityLabel("Ouverts maintenant, \(open) \(open < 2 ? "café" : "cafés")")
     }
     private var filtersChip: some View {
-        let n = filter.tags.count + (filter.quartier == nil ? 0 : 1)
+        let n = filter.active
         return FilterChip(label: n == 0 ? "Filtres" : "Filtres (\(n))", on: false, icon: "IconSliders") { AppRouter.shared.sheet = .filters }
             .accessibilityLabel(n == 0 ? "Filtres" : n == 1 ? "Filtres, 1 actif" : "Filtres, \(n) actifs")
     }
@@ -139,9 +139,12 @@ struct HomeView: View {
     }
 
     private func headline(_ shown: [Cafe]) -> some View {
-        VStack(alignment: .leading, spacing: 2) {
+        let one = shown.count == 1, open = one ? "ouvert en ce moment" : "ouverts en ce moment", fits = one ? "correspond" : "correspondent"
+        let alone = filter.active == 1 && filter.query.trimmingCharacters(in: .whitespaces).isEmpty
+        let says = !filter.openNow ? fits : alone ? open : "\(fits), \(open)"
+        return VStack(alignment: .leading, spacing: 2) {
             Text((shown.count == 1 ? "1 café" : "\(shown.count) cafés").poster).font(.poster).minimumScaleFactor(0.6)
-            Text(filter.openNow ? "\(shown.count == 1 ? "ouvert" : "ouverts") en ce moment, sur les \(store.cafes.count) du guide" : "\(shown.count == 1 ? "correspond" : "correspondent"), sur les \(store.cafes.count) du guide").font(.subheadline.weight(.semibold))
+            Text("\(says), sur les \(store.cafes.count) du guide").font(.subheadline.weight(.semibold))
         }
         .foregroundStyle(T.cobalt).fixedSize(horizontal: false, vertical: true)
         .padding(.horizontal, T.s4).padding(.top, T.s2).padding(.bottom, T.s3)

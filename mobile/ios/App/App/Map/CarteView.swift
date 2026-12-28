@@ -134,7 +134,7 @@ struct CarteView: View {
 
     /// Les mêmes filtres qu'Accueil, dans le même ordre. Les envies, elles, sont dans « Filtres » : la carte garde sa place.
     private func rail(_ now: Date) -> some View {
-        let envies = Envies.available(in: store.cafes), on = envies.filter(filter.tags.contains), n = filter.tags.count + (filter.quartier == nil ? 0 : 1)
+        let envies = Envies.available(in: store.cafes), on = envies.filter(filter.tags.contains), n = filter.active
         var opened = filter; opened.openNow = true
         let open = opened.apply(to: store.cafes, now: now).count
         let opens = FilterChip(label: open == 0 ? "Ouverts maintenant" : "Ouverts maintenant · \(open)", on: filter.openNow) { set { filter.openNow.toggle() } }

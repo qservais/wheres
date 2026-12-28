@@ -67,6 +67,7 @@ import Foundation
         }
         precondition(ExploreFilter.quartiers(in: q) == ["Outremeuse", "Centre"] && ExploreFilter.quartiers(in: list) == ["Le Carré"])
         precondition(ExploreFilter(quartier: "Outremeuse").apply(to: q, now: monday).map(\.slug) == ["b", "z"] && !ExploreFilter(quartier: "Centre").isEmpty)
+        precondition(ExploreFilter(query: "zinc", tags: ["matcha"], openNow: true, quartier: "Centre").active == 3, "la feuille compte ce qu'elle contient, sans la recherche")
         precondition(ExploreFilter(tags: ["matcha"], quartier: "Centre").apply(to: q, now: monday).isEmpty)
 
         // Le grain : seuils du site.
