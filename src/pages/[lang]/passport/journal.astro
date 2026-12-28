@@ -57,6 +57,7 @@ const dateRefused = sp.get('erreur') === 'date';
 
 const monthLabel = (d: string) => new Date(`${d}T12:00:00Z`).toLocaleDateString('fr-BE', { month: 'long', year: 'numeric', timeZone: 'UTC' });
 const dayLabel = (d: string) => new Date(`${d}T12:00:00Z`).toLocaleDateString('fr-BE', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
+const whenLabel = (v: Visit) => (v.retro === 'unknown' ? 'Souvenir sans date' : v.retro === 'month' ? monthLabel(v.visitedOn) : dayLabel(v.visitedOn));
 const journal: { label: string; key: string; visits: Visit[] }[] = [];
 for (const v of visits) {
   const key = v.retro === 'unknown' ? 'sans-date' : v.visitedOn.slice(0, 7);
@@ -104,7 +105,7 @@ const cafeHref = (v: { countrySlug: string; citySlug: string; cafeSlug: string }
                 <a class="v-name hit" href={cafeHref(c)}>{c.cafeName}</a>
                 <span class="v-meta">{c.quartier ? `${c.quartier}, ${c.cityName}` : c.cityName}</span>
                 <StatusChip status={albumStatus(c)} />
-                {c.last && <span class="v-meta">Dernier passage le <time datetime={c.last}>{dayLabel(c.last)}</time></span>}
+                {c.last && <span class="v-meta">Dernier passage {c.last.length === 7 ? 'en' : 'le'} <time datetime={c.last}>{c.last.length === 7 ? monthLabel(`${c.last}-01`) : dayLabel(c.last)}</time></span>}
                 {c.cafeStatus === 'closed' && <span class="v-meta">Café fermé</span>}
                 <a class="go small" href={u(`passport/journal/?cafe=${encodeURIComponent(c.cafeId)}`)}>{c.n > 1 ? `Voir les ${c.n} passages` : 'Voir le passage'}<span class="visually-hidden"> chez {c.cafeName}</span><Icon name="arrow-right" size={18} /></a>
               </div>
@@ -145,7 +146,7 @@ const cafeHref = (v: { countrySlug: string; citySlug: string; cafeSlug: string }
                 const st = getStamp({ cafeId: v.cafeId, visitId: v.id, localDate: v.retro === 'unknown' ? null : v.visitedOn, precision: v.retro === 'month' ? 'month' : 'day' });
                 const editHref = `${here}${here.includes('?') ? '&' : '?'}passage=${v.id}#edition`;
                 return (
-                  <li id={`v-${v.id}`} data-visit={v.id} data-name={v.cafeName} data-when={v.retro === 'unknown' ? 'Souvenir sans date' : v.retro === 'month' ? monthLabel(v.visitedOn) : dayLabel(v.visitedOn)} data-day={dayOf(v)} data-drink={v.drink ?? ''} data-locked={v.confirmation === 'confirmed' ? '' : undefined}>
+                  <li id={`v-${v.id}`} data-visit={v.id} data-name={v.cafeName} data-when={whenLabel(v)} data-day={dayOf(v)} data-drink={v.drink ?? ''} data-locked={v.confirmation === 'confirmed' ? '' : undefined}>
                     <div class="vstamp" style={`--tilt:${st.tilt}deg`}>
                       <img src={st.src} alt="" width="360" height="212" loading="lazy" decoding="async" />
                       {st.dateTime ? <time class="visually-hidden" datetime={st.dateTime}>{st.label}</time> : <span class="visually-hidden">{st.label}</span>}
@@ -171,7 +172,7 @@ const cafeHref = (v: { countrySlug: string; citySlug: string; cafeSlug: string }
         <dialog class="edit sheet" id="edition" aria-labelledby="edit-t" data-jedit open={!!edited}>
           <form method="dialog" class="edit-x"><button aria-label="Fermer"><Icon name="close" size={24} /></button></form>
           <p class="sheet-t" id="edit-t" data-e-name>{edited?.cafeName}</p>
-          <p class="hint" data-e-when>{edited && (edited.retro === 'unknown' ? 'Souvenir sans date' : dayLabel(edited.visitedOn))}</p>
+          <p class="hint" data-e-when>{edited && whenLabel(edited)}</p>
           <DrinkPick visitId={edited?.id ?? '_'} drink={edited?.drink ?? null} next={`${here}#v-${edited?.id}`} />
           <p class="hint" data-e-locked hidden={edited?.confirmation !== 'confirmed'}>Passage confirmé sur place : sa date ne change pas.</p>
           <form class="e-date" method="post" action={`/api/visits/${edited?.id ?? '_'}/date/`} hidden={edited?.confirmation === 'confirmed'}>

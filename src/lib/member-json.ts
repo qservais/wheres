@@ -8,4 +8,6 @@ export async function memberJson(me: SessionUser | null | undefined, read: (db: 
   const body = me ? await read(getDb(env), me) : await guest?.(getDb(env));
   return Response.json({ signedIn: !!me, ...body }, { headers });
 }
-export const noCafe = () => Response.json({ error: 'cafeId requis' }, { status: 400, headers });
+const bad = (error: string) => Response.json({ error }, { status: 400, headers });
+export const noCafe = () => bad('cafeId requis');
+export const badCursor = () => bad('apres invalide');

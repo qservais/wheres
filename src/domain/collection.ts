@@ -247,12 +247,15 @@ const journalWhere = (userId: string, f: JournalFilters) => and(eq(visits.userId
   f.cafe ? eq(visits.cafeId, f.cafe) : undefined,
   f.annee ? and(sql`NOT ${undated}`, sql`substr(${visits.visitedOn}, 1, 4) = ${f.annee}`) : undefined);
 
+/** Curseur d'une tranche du journal, tel que `journalPage` le rend. */
+export const JOURNAL_CURSOR = /^([01])\.(\d{4}-\d{2}-\d{2})\.(\d+)\.([\w-]+)$/;
+
 /**
  * Une tranche du journal, du plus récent au plus ancien, souvenirs sans date en dernier. `after` : curseur rendu par la tranche précédente
  * (clé de tri complète, donc stable même si un passage est ajouté ou supprimé entre-temps). `next` : null à la fin.
  */
 export async function journalPage(db: Db, userId: string, f: JournalFilters, { limit = JOURNAL_PAGE, after = '' } = {}) {
-  const c = /^([01])\.(\d{4}-\d{2}-\d{2})\.(\d+)\.([\w-]+)$/.exec(after);
+  const c = JOURNAL_CURSOR.exec(after);
   const rows = await db.select({
     id: visits.id, visitedOn: visits.visitedOn, confirmation: visits.confirmation, retro: visits.retro,
     notePrivate: visits.notePrivate, photoR2Key: visits.photoR2Key, drink: visits.drink, undated, createdMs, ...placeCols,
@@ -267,12 +270,12 @@ export async function journalPage(db: Db, userId: string, f: JournalFilters, { l
   return { visits: rows.slice(0, limit), next: last && [last.undated, last.visitedOn, last.createdMs, last.id].join('.') };
 }
 
-/** Cafés du passeport avec leur nombre de passages et la dernière date connue : filtres et totaux du journal, « Mes cafés ». */
+/** Cafés du passeport avec leur nombre de passages et la dernière date connue (`last` : AAAA-MM pour un souvenir daté au mois, qui se range après les jours de ce mois) : filtres et totaux du journal, « Mes cafés ». */
 export function journalCafes(db: Db, userId: string) {
   return db.select({
     ...placeCols, cityId: cities.id, quartier: cafes.quartier, n: count(),
     onSite: sql<number>`MAX(${visits.confirmation} = 'confirmed')`, noted: sql<number>`MAX(${visits.retro} IS NULL)`,
-    last: sql<string | null>`MAX(CASE WHEN ${undated} THEN NULL ELSE ${visits.visitedOn} END)`,
+    last: sql<string | null>`MAX(CASE WHEN ${undated} THEN NULL WHEN ${visits.retro} IS 'month' THEN substr(${visits.visitedOn}, 1, 7) ELSE ${visits.visitedOn} END)`,
     years: sql<string | null>`GROUP_CONCAT(DISTINCT CASE WHEN ${undated} THEN NULL ELSE substr(${visits.visitedOn}, 1, 4) END)`,
   }).from(visits)
     .innerJoin(cafes, eq(cafes.id, visits.cafeId))

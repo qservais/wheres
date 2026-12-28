@@ -148,7 +148,7 @@ Ces routes existent pour le site et servent aussi aux apps, avec la session du s
 
 ## Écrans d'un membre
 
-Lectures privées pour les écrans natifs, avec la session du site. Toujours 200 et `private, no-store`. Sans session : `{ "signedIn": false }` et rien d'autre, sauf la Boutique, dont le catalogue se lit sans compte. Aucune de ces lectures n'attribue ni ne marque quoi que ce soit comme vu ; seule l'action `POST /api/me/stickers/` attribue, à la demande.
+Lectures privées pour les écrans natifs, avec la session du site. 200 et `private, no-store`, sauf mention contraire. Sans session : `{ "signedIn": false }` et rien d'autre, sauf la Boutique, dont le catalogue se lit sans compte. Aucune de ces lectures n'attribue ni ne marque quoi que ce soit comme vu ; seule l'action `POST /api/me/stickers/` attribue, à la demande.
 
 Une panne ne veut jamais dire « déconnecté » : si la session ne peut pas être lue, ces routes, `GET /api/favorites/` et `GET /api/visits/` répondent 503 (`{ "error": "indisponible" }`). L'app garde ce qu'elle montrait et réessaie. Seul un 200 avec `signedIn` faux veut dire déconnecté.
 
@@ -200,7 +200,7 @@ S'y ajoute la lecture de la session, commune à toutes les routes. Le détail pu
 - `day` suit la précision du souvenir : `2026-12-26`, `2026-12`, ou `null` sans date. `status` : `confirmed`, `declared` ou `souvenir`.
 - `pending` : un sticker est mérité mais pas encore attribué. La lecture ne l'attribue pas ; le passeport du site le fait à son ouverture, un tampon aussi. L'app envoie alors `POST /api/me/stickers/` (plus bas).
 - `stamp` : le timbre de la ville en PNG (800 px sur le grand côté), ou `null` sans dessin.
-- `art` : PNG, ou `null` quand le site dessine un repli. Un sticker secret (`family` : `secret`) n'est là qu'une fois obtenu, avec une image à lui (`/api/me/secrets/{id}.png`, même session). `seen` faux : il n'a pas encore été révélé ; l'app joue la révélation avant de l'afficher dans la collection, puis envoie `POST /api/scc/reveal/`, qui les marque tous comme vus. `seen` est toujours vrai pour les autres stickers. Rien ne dit combien il en reste ni lesquels.
+- `art` : PNG, ou `null` quand le site dessine un repli. Un sticker secret (`family` : `secret`) n'est là qu'une fois obtenu, avec une image à lui (`/api/me/secrets/{id}.png`, même session, gardée un jour par l'appareil : `private, max-age=86400` ; un refus, lui, ne se garde pas). `seen` faux : il n'a pas encore été révélé ; l'app joue la révélation avant de l'afficher dans la collection, puis envoie `POST /api/scc/reveal/`, qui les marque tous comme vus. `seen` est toujours vrai pour les autres stickers. Rien ne dit combien il en reste ni lesquels.
 
 ### Boutique
 
@@ -230,8 +230,8 @@ S'y ajoute la lecture de la session, commune à toutes les routes. Le détail pu
 
 - Plusieurs bons utilisables : `bon` est celui qui finit le plus tôt, `count` les compte tous.
 - À visiter : photo, horaires et position sont dans `/api/cafes.json`, par `id`. Un café fermé pour de bon n'y est plus, d'où le nom et l'adresse ici.
-- Le journal est la seule route où sort une note privée, pour son auteur. La photo demande la même session. Trente passages par tranche : `next` se repasse dans `apres`, avec les mêmes filtres.
-- Filtres du journal : `cafeId`, `ville` (identifiant), `statut` (`confirmed`, `declared`, `souvenir`), `annee`. Sans `cafeId`, la première tranche porte aussi `filters` (`cities`, `years`, `statuses`) et `cafes`, la liste « Mes cafés » (`passages`, `lastDay`, `status`, `quartier`). `cafes` dit aussi à la carte ce qui est déjà visité.
+- Le journal est la seule route où sort une note privée, pour son auteur. La photo demande la même session. Trente passages par tranche : `next` se repasse tel quel dans `apres`, avec les mêmes filtres. Vide ou absent : la première tranche. Illisible : 400 (`{ "error": "apres invalide" }`), jamais la première tranche à la place d'une suite ; l'app repart alors du début.
+- Filtres du journal : `cafeId`, `ville` (identifiant), `statut` (`confirmed`, `declared`, `souvenir`), `annee`. Sans `cafeId`, la première tranche porte aussi `filters` (`cities`, `years`, `statuses`) et `cafes`, la liste « Mes cafés » (`passages`, `lastDay`, `status`, `quartier`). `lastDay` : `AAAA-MM-JJ`, `AAAA-MM` pour un souvenir daté au mois, `null` sans date. `cafes` dit aussi à la carte ce qui est déjà visité.
 
 ### Année et mois
 
@@ -257,6 +257,8 @@ S'y ajoute la lecture de la session, commune à toutes les routes. Le détail pu
 
 `stickers` : ceux que cet appel vient de donner, à révéler. Renvoyée, ou envoyée deux fois en même temps, elle ne donne et n'annonce rien de plus. Si la réponse se perd, relire le Passeport : les stickers y sont. Sans session : 401. L'app relit ensuite le Passeport.
 
+Au-delà de 20 appels par minute : 429, avec `Retry-After: 60`, et rien n'est attribué. Ce n'est pas une panne (503) : l'app ne montre pas d'erreur, attend ce délai, puis relit le Passeport ; `pending` dit s'il reste quelque chose à demander.
+
 ### Relevé, amis, contributions, réglages
 
 ```json
@@ -274,6 +276,7 @@ S'y ajoute la lecture de la session, commune à toutes les routes. Le détail pu
   "device": { "dhab": true, "dhabSince": null, "manies": true, "pres": true }, "blocked": [{ "id": "01MEMBRE", "name": "Membre", "since": "2026-12-01" }] }
 ```
 
+- Relevé : rendu en entier, sans tranches, comme la page. Limite connue : la réponse grandit avec le compte.
 - Amis : `cafes` vaut `null` et `last` est vide quand l'un des deux cache ses passages. Une demande envoyée ne dit jamais si le pseudo existe : l'app ne l'invente pas. `board` est vide sans ami.
 - Réglages : `device` vient de cookies propres à la webview. Les rappels et alertes de l'iPhone ne sont pas ici, ils vivent sur l'appareil.
 

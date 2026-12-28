@@ -60,7 +60,7 @@ export function visibleGoals({ info, progress, heldIds, publishedCities }: Pick<
     .sort((a, b) => progress[b].current / progress[b].target - progress[a].current / progress[a].target || a.localeCompare(b));
 }
 
-/** Un sticker est mérité mais pas encore attribué : le passeport web (à son ouverture) ou le prochain tampon le donne, jamais une lecture de l'API. */
+/** Un sticker est mérité mais pas encore attribué : le passeport web (à son ouverture), le prochain tampon ou `POST /api/me/stickers/` le donne, jamais une lecture de l'API. */
 export const hasPending = ({ progress, heldIds }: Pick<Passport, 'progress' | 'heldIds'>) =>
   Object.entries(progress).some(([id, p]) => p.target > 0 && p.current >= p.target && !heldIds.has(id));
 

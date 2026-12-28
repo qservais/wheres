@@ -10,6 +10,6 @@ export const GET: APIRoute = async ({ locals, params }) => {
   const id = params.id ?? '';
   const mine = locals.user && await getDb(env).select({ id: secretStickers.stickerId }).from(secretStickers).where(and(eq(secretStickers.userId, locals.user.id), eq(secretStickers.stickerId, id))).get();
   const png = mine ? await secretPng(id) : null;
-  return png ? new Response(png, { headers: { 'content-type': 'image/png', 'cache-control': 'private, no-store' } })
+  return png ? new Response(png, { headers: { 'content-type': 'image/png', 'cache-control': 'private, max-age=86400' } })
     : new Response('Introuvable', { status: 404, headers: { 'cache-control': 'private, no-store' } });
 };

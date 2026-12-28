@@ -236,6 +236,12 @@ describe('session (middleware)', () => {
     const c = { url: new URL(ORIGIN + path), request: new Request(ORIGIN + path, { method, headers: { cookie } }), locals: {} as App.Locals, params: {}, cookies: { get: () => (day ? { value: day } : undefined), set: (k: string, v: string) => { jar.push(`${k}=${v}`); } } };
     return (onRequest(c as never, async () => route(c as never)) as Promise<Response>).then((res) => ({ res, jar }));
   };
+  it('réponse déjà « private » d’un membre : la durée de la route reste (image d’un sticker secret)', async () => {
+    const cookie = await signIn('garde@example.com', '10.0.1.8'), path = '/api/me/secrets/x.png';
+    const via = (value: string) => onRequest({ url: new URL(ORIGIN + path), request: new Request(ORIGIN + path, { headers: { cookie } }), locals: {} as App.Locals, cookies: { get: () => undefined, set: () => {} } } as never, async () => new Response('ok', { headers: { 'cache-control': value } })) as Promise<Response>;
+    for (const value of ['private, max-age=86400', 'private, no-store']) expect((await via(value)).headers.get('cache-control')).toBe(value);
+  });
+
   it('panne de lecture de session : les lectures qui disent `signedIn` répondent 503, jamais « déconnecté »', async () => {
     const cookie = await signIn('coupure@example.com', '10.0.1.6'), prepare = env.DB.prepare.bind(env.DB);
     const log = vi.spyOn(console, 'error').mockImplementation(() => {});
