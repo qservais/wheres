@@ -157,7 +157,8 @@ final class AppRouter: NSObject, ObservableObject, WKScriptMessageHandler {
         case stamp(Cafe, Stamp.Day), nearby([(cafe: Cafe, meters: Double)]), choose, filters, exchange(String), login(Int), write(Writing)
         /// « Où es-tu ? », les cafés à portée et « Ma visite » : la même feuille change de contenu, sans rendre l'écran du dessous entre deux.
         var id: String { switch self { case .stamp, .nearby, .choose: "visite"; default: what } }
-        var what: String { switch self { case .stamp(let cafe, _): "tampon-\(cafe.id)"; case .nearby: "proches"; case .choose: "choix"; case .filters: "filtres"; case .exchange(let id): "echange-\(id)"; case .login(let turn): "connexion-\(turn)"; case .write(let what): "ecrire-\(what.id)" } }
+        /// Rouverte pendant qu'elle se ferme, la feuille ne garde pas le ticket d'avant : le passage du jour a changé.
+        var what: String { switch self { case .stamp(let cafe, let day): "tampon-\(cafe.id)-\(day.id ?? "")-\(day.confirmed == true)"; case .nearby: "proches"; case .choose: "choix"; case .filters: "filtres"; case .exchange(let id): "echange-\(id)"; case .login(let turn): "connexion-\(turn)"; case .write(let what): "ecrire-\(what.id)" } }
     }
     @Published var sheet: Sheet?
     /// Le tampon attend une lecture (position, passage du jour) : elle se voit. `stampAsk` : la demande en cours ; une nouvelle l'annule.

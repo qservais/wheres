@@ -47,9 +47,9 @@ struct PassportBook: View {
     /// Les mêmes pages, sans glisser : au bouton, et pour VoiceOver.
     private func turn(_ pages: [[Passport.Visit]], _ now: Int) -> some View {
         HStack {
-            arrow("chevron.left", "Page d’avant", on: now < pages.count - 1) { at = now + 1 }
+            arrow("chevron.left", "Page d’avant", on: now < pages.count - 1) { at = min(at + 1, pages.count - 1) }
             Text(Folio.span(pages[now]) ?? "Sans date").font(.subheadline.weight(.semibold)).foregroundStyle(T.muted).multilineTextAlignment(.center).frame(maxWidth: .infinity)
-            arrow("chevron.right", "Page d’après", on: now > 0) { at = now - 1 }
+            arrow("chevron.right", "Page d’après", on: now > 0) { at = max(0, at - 1) }
         }
     }
     private func arrow(_ icon: String, _ label: String, on: Bool, _ act: @escaping () -> Void) -> some View {
@@ -166,8 +166,9 @@ private struct Leaves<Page: View>: UIViewControllerRepresentable {
             if #available(iOS 16.4, *) { s.safeAreaRegions = [] } // sous la barre, son contenu ne se décale pas
             return s
         }
-        func pageViewController(_ p: UIPageViewController, viewControllerBefore c: UIViewController) -> UIViewController? { (c as? Sheet).flatMap { $0.index + 1 < book.count ? leaf($0.index + 1) : nil } }
-        func pageViewController(_ p: UIPageViewController, viewControllerAfter c: UIViewController) -> UIViewController? { (c as? Sheet).flatMap { $0.index > 0 ? leaf($0.index - 1) : nil } }
+        /// Jamais nil : la courbure du système plante si le doigt tire vers une page absente. Au bout du livre, le geste ne part pas (`under`).
+        func pageViewController(_ p: UIPageViewController, viewControllerBefore c: UIViewController) -> UIViewController? { (c as? Sheet).map { leaf(min($0.index + 1, max($0.index, book.count - 1))) } }
+        func pageViewController(_ p: UIPageViewController, viewControllerAfter c: UIViewController) -> UIViewController? { (c as? Sheet).map { leaf(max(0, $0.index - 1)) } }
         func pageViewController(_ p: UIPageViewController, willTransitionTo next: [UIViewController]) { turn.grab() }
         func pageViewController(_ p: UIPageViewController, didFinishAnimating done: Bool, previousViewControllers: [UIViewController], transitionCompleted: Bool) {
             guard let s = p.viewControllers?.first as? Sheet else { return }
@@ -180,7 +181,7 @@ private struct Leaves<Page: View>: UIViewControllerRepresentable {
         func gestureRecognizerShouldBegin(_ g: UIGestureRecognizer) -> Bool {
             guard let pan = g as? UIPanGestureRecognizer else { return true }
             let v = pan.velocity(in: pan.view)
-            return !book.still && abs(v.x) > abs(v.y) * 1.2
+            return !book.still && abs(v.x) > abs(v.y) * 1.2 && turn.under(finger: v.x, of: book.count) != nil
         }
     }
 }

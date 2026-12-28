@@ -136,6 +136,10 @@ import Foundation
         turn.land(on: 1); precondition(turn.go(to: 2, of: 4) == 2)
         turn.land(on: 2); precondition(turn.go(to: 2, of: 4) == nil && !turn.busy && turn.go(to: 9, of: 4) == 3)
         turn.land(on: 3); turn.grab(); precondition(turn.go(to: 0, of: 4) == nil, "le doigt tient la page"); turn.land(on: 3); precondition(turn.go(to: 0, of: 4) == 0)
+        // Au bout du livre, le doigt ne prend rien : tirer vers une page absente ferait planter l'app.
+        precondition(Folio.Turn(0).under(finger: -300, of: 4) == nil && Folio.Turn(0).under(finger: 300, of: 4) == 1 && Folio.Turn(0).under(finger: 300, of: 1) == nil)
+        precondition(Folio.Turn(3).under(finger: 300, of: 4) == nil && Folio.Turn(3).under(finger: -300, of: 4) == 2)
+        var held = Folio.Turn(1); held.grab(); precondition(held.under(finger: 300, of: 4) == nil, "une page à la fois")
         var shock = Premier(); precondition(shock.come() && !shock.come(), "un seul choc")
         precondition(Jour.full("2026-05-01") == "1er mai 2026" && Jour.full("2026-12") == "décembre 2026" && Jour.full(nil) == "Sans date" && Jour.full("2026-13-01") == "Sans date" && Jour.full("2026-02-") == "février 2026")
         precondition(Jour.cachet("2026-12-26") == ("26", "déc.", "2026") && Jour.cachet("2026-08").day == nil)

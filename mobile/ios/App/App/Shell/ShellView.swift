@@ -13,7 +13,7 @@ struct ShellView: View {
     @Environment(\.scenePhase) private var phase
 
     #if DEBUG
-    private static func asked(_ key: String) -> CGFloat { UserDefaults.standard.object(forKey: key) == nil ? .infinity : UserDefaults.standard.double(forKey: key) }
+    static func asked(_ key: String) -> CGFloat { UserDefaults.standard.object(forKey: key) == nil ? .infinity : UserDefaults.standard.double(forKey: key) }
     #endif
 
     var body: some View {

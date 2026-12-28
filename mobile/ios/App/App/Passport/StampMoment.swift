@@ -69,6 +69,7 @@ struct StampMoment<Foot: View>: View {
         .onPreferenceChange(Words.self) { h in withAnimation(step == .page ? nil : pace(Motion.morph)) { words = h } } // la page se range à mesure, le haut ne bouge pas
         .onAppear { around = Array((passport.heard.value?.recent ?? []).filter { $0.id != ticket.visitId }.prefix(4)) }
         .task {
+            guard won == nil else { return } // la feuille reparaît : ils sont déjà là
             let got = await passport.bring(ticket.won)
             let _: Bool? = await firstAnswer(within: 3) { // collés dessinés, jamais une page blanche ; un dessin qui traîne ne retient pas les autres
                 await withTaskGroup(of: Void.self) { all in for s in got { all.addTask { await passport.art(s) } } }
@@ -189,7 +190,7 @@ struct StampMoment<Foot: View>: View {
     // MARK: La suite des gestes
 
     private func play() async {
-        if UIAccessibility.isVoiceOverRunning { return finish() }
+        if UIAccessibility.isVoiceOverRunning || step != .page { return finish() } // ou la feuille reparaît, le geste est fait
         if staged {
             StampShock.ready()
             await pause(0.32) // la feuille prend sa taille
