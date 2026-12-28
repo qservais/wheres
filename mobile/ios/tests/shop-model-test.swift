@@ -7,6 +7,7 @@ enum Haptic { static func action() {}; static func success() {} }
 @MainActor final class AppRouter: ObservableObject, Presenter {
     var covers = Covers()
     func leaving(_ done: @escaping @MainActor () -> Void) -> Bool { false }
+    func held() {}
     enum Sheet: RouterSheet { case exchange(String); var own: Bool { true }; var id: String { switch self { case .exchange(let id): "echange-\(id)" } } }
     enum SiteAPI { case redeem, sticker, used }
     var nav = Nav(), sheet: Sheet?, woffees: Int?, who: String? = "MEMBRE-A", said: [String] = [], rereads = 0

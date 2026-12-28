@@ -90,7 +90,7 @@ struct MeData<Value, Content: View>: View {
     @EnvironmentObject private var router: AppRouter
 
     var body: some View {
-        if router.signedIn == false {
+        if router.asGuest {
             StateMessage(title: "Ton passeport t’attend", text: guest) {
                 Button("Me connecter") { Haptic.action(); router.signIn(from: part) }.buttonStyle(ActStyle(main: true))
             }

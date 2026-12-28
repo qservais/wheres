@@ -10,6 +10,8 @@ final class Dock: ObservableObject {
     /// Le clavier est levé dans l'écran, pas dans une feuille posée dessus : la place de la barre lui revient.
     @Published private(set) var lifted = false
     @Published private(set) var notice: String?
+    /// Le même message, au-dessus de la feuille qui fait attendre une demande (HeldNotice).
+    @Published private(set) var held: String?
     /// Le téléphone a un réseau (AppRouter.watchNetwork).
     @Published var online = true
     private var grain = Grain()
@@ -33,9 +35,11 @@ final class Dock: ObservableObject {
     func keyboard(up: Bool, inSheet: Bool) { if typing != up { typing = up }; if lifted != (up && !inSheet) { lifted = up && !inSheet } }
 
     /// Dit à l'écran et à VoiceOver.
-    func say(_ text: String) {
-        notice = text
+    func say(_ text: String) { show(text, \.notice) }
+    func hold(_ text: String) { show(text, \.held) }
+    private func show(_ text: String, _ place: ReferenceWritableKeyPath<Dock, String?>) {
+        self[keyPath: place] = text
         UIAccessibility.post(notification: .announcement, argument: text)
-        Task { try? await Task.sleep(nanoseconds: UInt64(DesignTokens.tNotice * 1e9)); if notice == text { notice = nil } }
+        Task { try? await Task.sleep(nanoseconds: UInt64(DesignTokens.tNotice * 1e9)); if self[keyPath: place] == text { self[keyPath: place] = nil } }
     }
 }

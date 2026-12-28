@@ -11,7 +11,7 @@ import Foundation
 
     static func main() async {
         ClubScreen.countries = ["belgique"]
-        piles(); retoucher(); liens(); directs(); frontiere(); connexion(); deconnexion(); reprise(); adresses(); gestes(); toutes(); accueil(); await covers(); grain()
+        piles(); retoucher(); liens(); directs(); frontiere(); connexion(); deconnexion(); reprise(); adresses(); gestes(); toutes(); accueil(); await covers(); face(); grain()
         print("navigation V3 : ok")
     }
 
@@ -306,6 +306,8 @@ import Foundation
         /// L'alerte qu'iOS finit de fermer ; `ghost` : il répond non, et rappelle quand même.
         var alert = false, ghost = false, done: (() -> Void)?
         func leaving(_ done: @escaping @MainActor () -> Void) -> Bool { self.done = done; return alert && !ghost }
+        var told = 0
+        func held() { told += 1 }
         /// La feuille demandée arrive à l'écran, puis finit de partir ; la photo, le comptoir ou un formulaire aussi.
         func landed() { precondition(sheet != nil); covers.opened(Covers.sheet) }
         func ended() { uncovered(Covers.sheet) }
@@ -344,6 +346,11 @@ import Foundation
         s = Ecran(); s.cover("réponse", keeps: true); s.covers.keeps("réponse", false); s.login("connexion"); precondition(s.closing == ["réponse"])
         s.uncovered("réponse"); s.covers.keeps("réponse", true); s.sheet = nil; s.ask("a"); precondition(s.sheet?.id == "a", "un écran parti ne se redéclare pas")
 
+        // Elle le dit, et le redit quand ce qui cachait le message part ; plus rien une fois ouverte.
+        s = Ecran(); s.cover("réponse", keeps: true); s.cover("photo"); s.login("connexion"); precondition(s.told == 1)
+        s.uncovered("photo"); precondition(s.told == 2 && s.sheet == nil); s.uncovered("réponse"); precondition(s.told == 2 && s.sheet?.id == "connexion")
+        s = Ecran(); s.cover("réponse", keeps: true); s.cover("photo"); s.uncovered("photo"); precondition(s.told == 0, "personne n'attend : rien à dire")
+
         // Un autre membre : le comptoir se ferme seul, « Compte ouvert » le suit, et aucune autre demande ne le remplace.
         for early in [true, false] {
             s = Ecran(); s.cover("comptoir"); s.ask("avis", own: true); s.covers.forget()
@@ -365,6 +372,13 @@ import Foundation
         let after = Task { @MainActor in await s.closeSheet(); went = true }
         for _ in 0..<20 { await Task.yield() }
         precondition(s.sheet == nil && !went); s.ended(); await after.value; precondition(went)
+    }
+
+    static func face() { // le rond de Moi, au lancement
+        precondition(Face.of(signedIn: nil, initial: nil, last: nil) == .unknown && Face.of(signedIn: nil, initial: nil, last: true) == .member, "rien ne dit « invité » avant le site")
+        precondition(Face.of(signedIn: nil, initial: "E", last: true) == .member, "pas d'initiale sans savoir à qui")
+        precondition(Face.of(signedIn: true, initial: nil, last: false) == .member && Face.of(signedIn: true, initial: "E", last: nil) == .initial("E"))
+        precondition(Face.of(signedIn: false, initial: "E", last: true) == .guest && Face.of(signedIn: nil, initial: nil, last: false) == .guest)
     }
 
     static func grain() { // les seuils eux-mêmes sont dans guide-test.swift ; ici, la fin de page et le changement d'onglet

@@ -113,6 +113,18 @@ struct Notice: View {
     }
 }
 
+/// Le message bref par-dessus une feuille : sous sa barre, pour ne cacher ni « Fermer » ni l'action du bas.
+struct HeldNotice: ViewModifier {
+    @ObservedObject private var dock = AppRouter.shared.dock
+    @Environment(\.accessibilityReduceMotion) private var still
+    func body(content: Content) -> some View {
+        content.overlay(alignment: .top) {
+            if let held = dock.held { Notice(text: held).padding(.top, 72).allowsHitTesting(false).transition(still ? .opacity : .move(edge: .top).combined(with: .opacity)) }
+        }
+        .animation(Motion.change, value: dock.held)
+    }
+}
+
 // MARK: L'erreur d'un formulaire, au champ en cause (`Fault`, Shared/Manage.swift)
 
 extension EnvironmentValues { @Entry var fault: Fault? }

@@ -349,6 +349,15 @@ struct Account: Equatable {
     }
 }
 
+/// Ce que montre le rond de Moi. Tant que le site n'a rien dit, le dernier état de cet iPhone (`last`) : jamais une initiale, qui serait peut-être celle d'un autre.
+enum Face: Equatable {
+    case initial(String), member, unknown, guest
+    static func of(signedIn: Bool?, initial: String?, last: Bool?) -> Face {
+        guard let member = signedIn ?? last else { return .unknown }
+        return !member ? .guest : signedIn == true ? initial.map(Face.initial) ?? .member : .member
+    }
+}
+
 /// Une feuille ne s'ouvre qu'une fois l'écran réellement libre : demandée pendant une fermeture, iOS l'oublie ; sous une photo en grand, on ne la voit pas.
 /// Ici, ce qui couvre l'écran, chacun son identifiant, fermeture comprise, et la seule demande qui attend : la dernière reçue.
 struct Covers {
@@ -384,6 +393,8 @@ struct Covers {
         if up.isEmpty, let next { acts.append(next.act); self.next = nil }
         return acts
     }
+    /// Une demande attend un formulaire commencé.
+    var stuck: Bool { next != nil && up.contains { $0.keeps } }
     /// Un autre membre, ou plus personne.
     mutating func forget() { if next?.own == true { next = nil } }
 }
@@ -395,15 +406,17 @@ protocol RouterSheet: Identifiable where ID == String { var own: Bool { get } }
     associatedtype Sheet: RouterSheet
     var sheet: Sheet? { get set }
     var covers: Covers { get set }
-    /// iOS finit-il de fermer quelque chose que personne n'a déclaré ? Vrai : `done` sera appelé.
+    /// Quelque chose que personne n'a déclaré couvre-t-il l'écran (alerte, partage, choix d'un fichier) ? Vrai : `done` sera appelé une fois parti.
     func leaving(_ done: @escaping @MainActor () -> Void) -> Bool
+    /// La demande attend un formulaire commencé : on le dit.
+    func held()
 }
 extension Presenter {
-    func uncovered(_ id: String) { let acts = covers.closed(id); acts.forEach { $0() } }
+    func uncovered(_ id: String) { let acts = covers.closed(id); acts.forEach { $0() }; if covers.stuck { held() } } // ce qui vient de partir cachait peut-être le message
     /// `then` une fois l'écran libre : tout de suite si rien n'y était ; sinon ce qui le couvre se ferme, sauf un formulaire commencé, qu'on attend.
     func afterClose(own: Bool = false, first: Bool = false, _ then: @escaping () -> Void) {
         switch covers.ask(own: own, first: first, then) {
-        case .held: break
+        case .held: held()
         case .wait(let close): sheet = nil; close.forEach { $0() }
         case .now:
             sheet = nil

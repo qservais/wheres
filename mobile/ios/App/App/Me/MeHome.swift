@@ -7,7 +7,8 @@ struct MeHome: View {
 
     var body: some View {
         MePage(screen: .me, title: "Moi", parts: [.me, .contributions]) {
-            MeData(part: .me, value: model.me, guest: "Connecte-toi pour garder tes adresses à visiter, tes tampons et tes stickers. Pas de mot de passe à retenir.", model: model) { me in
+            // Les contributions ajoutent une nouvelle en haut et un détail à leur ligne : elles arrivent avec le reste, pas après.
+            MeData(part: .me, value: model.contributions != nil || model.failed.contains(.contributions) ? model.me : nil, guest: "Connecte-toi pour garder tes adresses à visiter, tes tampons et tes stickers. Pas de mot de passe à retenir.", model: model) { me in
                 VStack(alignment: .leading, spacing: T.s4) {
                     Holder(me: me, active: router.path.last == .me(.me))
                     news(me)
@@ -26,10 +27,10 @@ struct MeHome: View {
                 }
             }
             // Hors de ce qui vient du compte : ces écrans s'ouvrent aussi sans réponse, et sans compte.
-            MeGroup(title: router.signedIn == false ? nil : "Mon compte") {
-                if router.signedIn == false { MeLink(title: "À visiter", to: .screen(.toVisit)) }
+            MeGroup(title: router.asGuest ? nil : "Mon compte") {
+                if router.asGuest { MeLink(title: "À visiter", to: .screen(.toVisit)) }
                 else { MeLink(title: "Mon portefeuille", detail: "Woffees, bons et relevé", value: router.woffees.map(Releve.figure), to: .screen(.woffees)) }
-                MeLink(title: "Réglages", detail: router.signedIn == false ? "Rappels, position et notifications" : "Compte, confidentialité, rappels", to: .screen(.settings))
+                MeLink(title: "Réglages", detail: router.asGuest ? "Rappels, position et notifications" : "Compte, confidentialité, rappels", to: .screen(.settings))
             }
             MeGroup { MeLink(title: "Aide et infos", to: .screen(.help)) }
         }

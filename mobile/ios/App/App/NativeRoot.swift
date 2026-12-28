@@ -82,6 +82,12 @@ final class AppRouter: NSObject, ObservableObject, Presenter, WKScriptMessageHan
     /// et à savoir où mène le signet. Aucun cookie n'est inspecté.
     @Published private var account = Account()
     var signedIn: Bool? { account.signedIn }
+    /// Quelqu'un était-il connecté ici la dernière fois ? Un oui ou un non, rien de lui : il garde les places du membre avant la réponse du site.
+    private(set) var lastMember = UserDefaults.standard.object(forKey: "wc.v3.membre") as? Bool
+    /// Un membre, ou la place d'un membre.
+    var maybeMember: Bool { signedIn ?? lastMember ?? false }
+    /// Un invité, ou personne la dernière fois : son écran se montre d'emblée. Jamais vrai pour qui était connecté.
+    var asGuest: Bool { (signedIn ?? lastMember) == false }
     /// Le repère du compte ouvert ; « » : un invité ; nil : on ne sait pas.
     var who: String? { account.signedIn == false ? "" : account.who }
     /// Tout ce que le site dit de la connexion passe par ici. `who` : un repère du compte, en mémoire seulement. `left` : le membre est parti exprès ;
@@ -90,6 +96,7 @@ final class AppRouter: NSObject, ObservableObject, Presenter, WKScriptMessageHan
         if signedIn == false, !left { write.lapse() }
         var next = account
         let gone = next.learn(signedIn: signedIn, who: who)
+        if let now = next.signedIn, now != lastMember { lastMember = now; UserDefaults.standard.set(now, forKey: "wc.v3.membre") }
         if next != account { account = next }
         if next.signedIn == false { if woffees != nil { woffees = nil }; if initial != nil { initial = nil } }
         if gone { closeExport(); forgetMember() }
@@ -166,11 +173,15 @@ final class AppRouter: NSObject, ObservableObject, Presenter, WKScriptMessageHan
     }
     @Published var sheet: Sheet?
     var covers = Covers()
+    /// Alerte, partage, export, choix d'un fichier ou d'une photo : iOS ne prévient de leur départ que ceux qui les ont ouverts. On regarde donc, seulement
+    /// tant qu'une demande attend. Rien ne les ferme : on n'arrache pas un fichier en train d'être choisi.
     func leaving(_ done: @escaping @MainActor () -> Void) -> Bool {
-        let top = UIApplication.shared.connectedScenes.compactMap { ($0 as? UIWindowScene)?.keyWindow?.rootViewController?.presentedViewController }.first
-        guard let top, top.isBeingDismissed, let end = top.transitionCoordinator else { return false }
-        return end.animate(alongsideTransition: nil) { _ in Task { @MainActor in done() } }
+        guard Self.covered else { return false }
+        Task { while Self.covered { try? await Task.sleep(nanoseconds: 100_000_000) }; done() }
+        return true
     }
+    private static var covered: Bool { UIApplication.shared.connectedScenes.contains { ($0 as? UIWindowScene)?.keyWindow?.rootViewController?.presentedViewController != nil } }
+    func held() { dock.hold("Ferme cette feuille pour continuer.") }
     /// Le tampon attend une lecture (position, passage du jour) : elle se voit. `stampAsk` : la demande en cours ; une nouvelle l'annule.
     @Published var waiting: String?
     var stampAsk = 0

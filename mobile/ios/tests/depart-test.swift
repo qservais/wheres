@@ -48,6 +48,7 @@ final class UNUserNotificationCenter: @unchecked Sendable {
 @MainActor final class AppRouter: ObservableObject, Presenter {
     var covers = Covers()
     func leaving(_ done: @escaping @MainActor () -> Void) -> Bool { false }
+    func held() {}
     struct AccountAnswer { let status: Int; var body: [String: Any] = [:]; var at = ""; var retryAfter: Double? }
     enum Sheet: RouterSheet { case login(Int); var id: String { "connexion" }; var own: Bool { false } }
     final class Stage { var renewed = 0; func renew() { renewed += 1 } }

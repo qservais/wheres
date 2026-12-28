@@ -159,7 +159,7 @@ struct CafeView: View {
         // Sur la barre Cobalt d'une fiche sans photo, là où le système ne dessine pas de rond clair : icônes Crema.
         let ink = photos.isEmpty && !pastPhoto && !Surface.plain ? T.crema : T.cobalt
         let closed = cafe.status == "closed", counted = !pastPhoto // à côté du nom, le nombre de cœurs lui prendrait sa place
-        let tabs = FicheTab.available(closed: closed, signedIn: router.signedIn == true)
+        let tabs = FicheTab.available(closed: closed, signedIn: router.maybeMember) // avant la réponse du site : la place est déjà là
         let on = tabs.contains(tab) ? tab : .infos // déconnecté sur le journal : retour aux infos
         return GeometryReader { screen in
             ScrollViewReader { proxy in
@@ -224,9 +224,9 @@ struct CafeView: View {
                     Button { member.like(cafe) } label: {
                         HStack(spacing: 4) {
                             HeartMark(liked: member.liked, ink: ink)
-                            if let likes = member.likes, likes > 0, counted { Text("\(likes)").font(.subheadline.bold().monospacedDigit()).foregroundStyle(ink).contentTransition(.numericText()).animation(still ? nil : Motion.change, value: likes).dynamicTypeSize(.large) }
+                            if counted { Text(member.likes.map { $0 > 0 ? "\($0)" : "" } ?? "").frame(minWidth: Self.likesRoom, alignment: .leading).font(.subheadline.bold().monospacedDigit()).foregroundStyle(ink).contentTransition(.numericText()).animation(still ? nil : Motion.change, value: member.likes).dynamicTypeSize(.large) }
                         }
-                        .padding(.horizontal, member.likes ?? 0 > 0 && counted ? 10 : 0).frame(minWidth: Self.barItem, minHeight: T.tap).modifier(BarDisc()).contentShape(Rectangle())
+                        .padding(.horizontal, counted ? 10 : 0).frame(minWidth: Self.barItem, minHeight: T.tap).modifier(BarDisc()).contentShape(Rectangle())
                     }
                     .accessibilityLabel("J’aime").accessibilityValue(member.likes.map { $0 == 1 ? "1 cœur" : "\($0) cœurs" } ?? "")
                     .accessibilityAddTraits(member.liked == true ? .isSelected : [])
@@ -272,6 +272,9 @@ struct CafeView: View {
 
     /// Le verre du système ajoute 28 pt à chaque commande : 32 suffisent à faire 60 pt au doigt, et le nom du café garde sa place au milieu.
     private static let barItem: CGFloat = Surface.plain ? T.tap : 32
+
+    /// La place de deux chiffres, gardée avant et sans eux : le nombre de cœurs arrive après la fiche, et ne pousse plus la capsule.
+    private static let likesRoom: CGFloat = 20
 
     // MARK: En-tête
 
@@ -363,7 +366,8 @@ struct CafeView: View {
         return [cafe.comingUp(from: now), cafe.week.isEmpty ? nil : FicheInfos.verified(d?.cafe, now: now).map { "Vérifié le \($0)" }].compactMap { $0 }
     }
 
-    private func notes(_ cafe: Cafe, _ d: CafeDetail?, now: Date) -> some View {
+    @ViewBuilder private func notes(_ cafe: Cafe, _ d: CafeDetail?, now: Date) -> some View {
+        if d == nil, !failed, cafe.status != "closed", !cafe.week.isEmpty { Text("Vérifié").font(.footnote).hidden() } // « Vérifié le… » vient avec le détail : sa ligne est déjà là
         ForEach(under(cafe, d, now: now), id: \.self) { Text($0).font(.footnote).foregroundStyle(T.muted).multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true).padding(.leading, T.s4) }
     }
 

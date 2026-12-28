@@ -160,7 +160,7 @@ struct FormSheet<Content: View, Filled: Equatable>: View {
                 Button("Continuer", role: .cancel) {}
             }
         }
-        .tint(T.cobalt).interactiveDismissDisabled(busy || dirty).presentationDetents([.large])
+        .modifier(HeldNotice()).tint(T.cobalt).interactiveDismissDisabled(busy || dirty).presentationDetents([.large])
         .covering(keeps: busy || dirty) // ici, pour tous les formulaires : une feuille du routeur attend celui qui est commencé
     }
     private var act: some View { Button(action: send) { if busy { ProgressView().tint(T.cobalt).accessibilityLabel("Envoi") } else { Text(button) } }.disabled(busy) }

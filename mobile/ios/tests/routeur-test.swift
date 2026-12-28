@@ -10,6 +10,7 @@ enum UIAccessibility { enum Notification { case screenChanged }; static func pos
 @MainActor final class AppRouter: Presenter {
     var covers = Covers()
     func leaving(_ done: @escaping @MainActor () -> Void) -> Bool { false }
+    func held() {}
     enum Sheet: RouterSheet { case choose; var own: Bool { false }; var id: String { "visite" } }
     struct Asked { let route: CafeRoute, what: CafeAsk }
     struct Answer { let status: Int, body: [String: Any] }

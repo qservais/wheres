@@ -48,7 +48,7 @@ struct ShellView: View {
             .id(sheet.what).transition(.opacity)
             .animation(Motion.change, value: sheet.what)
             .onChange(of: sheet.what) { _ in UIAccessibility.post(notification: .screenChanged, argument: nil) }
-            .environmentObject(router)
+            .modifier(HeldNotice()).environmentObject(router)
             .onAppear { router.covers.opened(Covers.sheet) }
         }
         .environmentObject(router)
@@ -167,7 +167,9 @@ private struct RootBar: ViewModifier {
                 ToolbarItem(placement: .navigationBarTrailing) {
                     // Un seul élément : séparés, le système replie signet et avatar dans « … » dès que le solde grandit sur un petit écran.
                     HStack(spacing: Surface.plain ? T.s1 : 0) {
-                        if tab == .passport || tab == .shop, let woffees = router.woffees { Balance(woffees: woffees, tab: tab, active: router.nav.tab == tab && (tab == .shop || router.sheet == nil), passport: router.passport) }
+                        if tab == .passport || tab == .shop {
+                            if let woffees = router.woffees { Balance(woffees: woffees, tab: tab, active: router.nav.tab == tab && (tab == .shop || router.sheet == nil), passport: router.passport) } else if router.maybeMember { BalanceRoom(dock: router.dock) }
+                        }
                         RootActions()
                     }
                     .buttonStyle(PressStyle()).fixedSize()
@@ -216,6 +218,17 @@ private struct Balance: View {
     }
 }
 
+/// La place du solde, le temps que le site le dise : le signet et l'avatar ne se décalent pas. Sans réseau, il ne viendra pas.
+private struct BalanceRoom: View {
+    @ObservedObject var dock: Dock
+    var body: some View {
+        if dock.online {
+            HStack(spacing: T.s1) { Image("NavBean").resizable().frame(width: 18, height: 18); Text("000").font(.subheadline.bold().monospacedDigit()).hidden() }
+                .padding(.horizontal, T.s1).frame(minHeight: T.tap).modifier(BarDisc()).accessibilityHidden(true)
+        }
+    }
+}
+
 /// À visiter et Moi, les mêmes sur les quatre racines.
 struct RootActions: View {
     @EnvironmentObject private var router: AppRouter
@@ -229,14 +242,19 @@ struct RootActions: View {
         .buttonStyle(PressStyle()).fixedSize().dynamicTypeSize(...DynamicTypeSize.xxLarge) // la barre du système plafonne le texte ; la Carte, qui n'en a pas, coupait l'initiale
     }
 
-    /// L'initiale du membre dès que le site la donne, sinon une silhouette.
-    @ViewBuilder private var avatar: some View {
-        if let initial = router.initial {
-            Text(initial).font(.subheadline.bold()).foregroundStyle(T.crema).frame(width: 28, height: 28).background(Circle().fill(T.cobalt))
-                .frame(minWidth: Surface.plain ? T.tap : 32, minHeight: T.tap).modifier(BarDisc()).contentShape(Rectangle())
-        } else { // une silhouette : dessinée seule, la casquette se lisait comme une cloche
-            Image(systemName: "person.crop.circle").resizable().scaledToFit().frame(width: 25, height: 25).foregroundStyle(T.cobalt).frame(minWidth: Surface.plain ? T.tap : 32, minHeight: T.tap).modifier(BarDisc()).contentShape(Rectangle())
+    /// L'initiale du membre dès que le site la donne. Avant, son rond vide : la silhouette dit « invité » (Face).
+    private var avatar: some View {
+        let face = Face.of(signedIn: router.signedIn, initial: router.initial, last: router.lastMember)
+        return ZStack {
+            if face == .guest { // une silhouette : dessinée seule, la casquette se lisait comme une cloche
+                Image(systemName: "person.crop.circle").resizable().scaledToFit().frame(width: 25, height: 25).foregroundStyle(T.cobalt)
+            } else {
+                Circle().fill(face == .unknown ? T.paperLo : T.cobalt).frame(width: 28, height: 28)
+                if case .initial(let letter) = face { Text(letter).font(.subheadline.bold()).foregroundStyle(T.crema) }
+            }
         }
+        .animation(Motion.change, value: face)
+        .frame(minWidth: Surface.plain ? T.tap : 32, minHeight: T.tap).modifier(BarDisc()).contentShape(Rectangle())
     }
 }
 
