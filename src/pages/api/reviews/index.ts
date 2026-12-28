@@ -3,7 +3,7 @@ import { env } from 'cloudflare:workers';
 import { safeNext } from '../../../auth/auth';
 import { requireUser } from '../../../auth/guards';
 import { getDb } from '../../../db/client';
-import { listReviews, myReview, ReviewError, tagCounts, upsertReview } from '../../../domain/reviews';
+import { listReviews, myReview, ReviewError, reviewForm, reviewTagLabel, tagCounts, upsertReview } from '../../../domain/reviews';
 import { evaluateSecrets } from '../../../domain/secret-stickers';
 
 /**
@@ -31,12 +31,15 @@ export const POST: APIRoute = async (ctx) => {
   return ctx.redirect(back.pathname + back.search, 303);
 };
 
-/** GET ?cafeId= → { reviews, tags: [{ tag, count }], mine } (mine : l'avis du membre connecté, tout statut, sinon null ; sans les avis des membres qu'il a bloqués). */
+/** GET ?cafeId= → { signedIn, reviews, tags: [{ tag, count }], mine } (mine : l'avis du membre connecté, tout statut, sinon null ; sans les avis des membres qu'il a bloqués).
+ *  Pour l'app : `labels` (nom de chaque étiquette citée) ; `form` (droit d'écrire, longueur, étiquettes à proposer), null sans session. */
 export const GET: APIRoute = async (ctx) => {
   const cafeId = ctx.url.searchParams.get('cafeId');
   if (!cafeId) return new Response('cafeId requis', { status: 400 });
   const db = getDb(env);
   const u = ctx.locals.user;
   const [list, tags, mine] = await Promise.all([listReviews(db, cafeId, 50, u?.id), tagCounts(db, cafeId), u ? myReview(db, u.id, cafeId) : null]);
-  return Response.json({ reviews: list, tags, mine: mine ?? null }, { headers: { 'cache-control': 'private, no-store' } });
+  const form = u ? await reviewForm(db, u.id, cafeId, mine?.tags) : null;
+  const labels = Object.fromEntries([...tags.map((t) => t.tag), ...list.flatMap((r) => r.tags)].map((t) => [t, reviewTagLabel(t)]));
+  return Response.json({ signedIn: !!u, reviews: list, tags, labels, mine: mine ?? null, form }, { headers: { 'cache-control': 'private, no-store' } });
 };

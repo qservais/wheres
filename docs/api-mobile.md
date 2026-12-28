@@ -291,6 +291,14 @@ Au-delà de 20 appels par minute : 429, avec `Retry-After: 60`, et rien n'est at
 - **Passeport d'une autre ville** : `cities` du Passeport, puis `GET /api/me/journal/?ville=`.
 - **Corriger un passage** : note et photo se remplacent, elles ne s'effacent pas (un champ vide ne change rien), comme sur le site. Seule la suppression du passage les enlève.
 
+### Avis d'un café
+
+`GET /api/reviews/?cafeId=` : `{ signedIn, reviews, tags, labels, mine, form }`, privé, même pour un invité. 400 sans `cafeId`, 503 en panne de session (les avis d'un auteur bloqué ressortiraient).
+
+- `reviews` : `id`, `body`, `tags`, `createdAt`, `updatedAt`, `author`, `handle` (`null` : profil privé, pas de lien), `reply`. Les auteurs que le membre a bloqués n'y sont pas.
+- `labels` : le nom de chaque étiquette citée. `mine` : l'avis du membre ; un `status` autre que `published` veut dire « masqué le temps d'être relu ».
+- `form` : `null` sans session. `{ "canWrite": true, "max": 280, "groups": [{ "name": "À boire", "tags": [{ "tag": "espresso", "label": "Bon espresso" }] }] }`. `canWrite` faux : il faut d'abord un tampon confirmé ici. `groups` vide : on écrit directement.
+
 ## Carte
 
 `/api/cafes.json` suffit pour les points, les filtres, l'état d'ouverture, la photo et la distance (calculée sur l'appareil). Il n'y manque que ce qui dépend du membre : « déjà visité » vient de `cafes` dans `GET /api/me/journal/`. Le point important d'une photo recadrée (`focal`) n'est pas exposé : l'app centre l'image.
@@ -303,6 +311,11 @@ L'app se sert des routes du site, avec sa session, en formulaire. `Accept: appli
 |---|---|---|---|
 | Ami : demander | `POST /api/friends/` | `action=request`, `handle` | `{ ok, id? }` ou `{ error, message }` |
 | Ami : accepter, annuler ou retirer, bloquer | `POST /api/friends/` | `action=accept`, `drop` ou `block`, `id` | pareil |
+| Avis : écrire ou modifier | `POST /api/reviews/` | `cafeId`, `body`, `tags` (répété) | `{ review, woffees, secrets }` ou `{ error }` 403, 404, 422 |
+| Avis : supprimer le sien | `POST /api/reviews/{id}/delete/` | | `{ balance }` ou `{ error }` 404 |
+| Avis : signaler (même sans compte) | `POST /api/reviews/{id}/report/` | `reason?` | `{ reported }` ou `{ error }` 404 |
+| Avis : bloquer son auteur | `POST /api/reviews/{id}/block/` | | `{ blocked }` ou `{ error }` 404, 422 |
+| Avis : répondre (gérant du café) | `POST /api/reviews/{id}/reply/` | `body`, 500 caractères | la réponse, ou `{ error }` 403, 404, 409, 422 |
 | Proposer (Éclaireurs) | `POST /api/contributions/` | `type`, `cle`, `cafeId?`, champs du sujet, `photo?`, `autre?` | `{ id }` ou `{ error, message, matches? }` |
 | Retirer une proposition | `POST /api/contributions/retirer/` | `id` | non : 303, `?retrait=ok` si c'est fait |
 | Pseudo, profil public, classement | `POST /api/profile/` | `handle?`, `profilePublic?`, `rankingOptIn?` (`on` ou `off`, absent : inchangé) | `{ handle, profilePublic, rankingOptIn }` ou `{ error }` |
