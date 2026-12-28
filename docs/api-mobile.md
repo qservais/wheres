@@ -368,8 +368,8 @@ Le droit est vérifié à chaque appel, en base. `POST` : formulaire et `Accept:
 - `GET /api/claims/?cafeId=` : `{ "signedIn": true, "cafe": { id, name }, "domain": "cafe.be", "email": "lea@example.test", "state": "none", "claim": null }`. `state` : `none`, `pending` ou `manager`. `domain` : `null` si aucun site officiel n'est connu, la preuve par le site est alors indisponible. `claim` (en attente) : `{ id, proEmail, proofType, challengeToken, sentOn }`. Le code se publie en TXT sur `_wheres-coffee.{domain}` ou dans `https://{domain}/.well-known/wheres-coffee.txt`.
 - `POST /api/claims/` : `cafeId`, `role`, `proEmail`, `proofType` = `domain_challenge`, `phone_callback` (`proofRef` : le numéro) ou `document` (`document` : PDF ou photo, 8 Mo). 201 `{ claim: { id, status, challengeToken } }`, ou `{ error }` 404, 409 (déjà gérant, déjà demandé), 422.
 - `GET /api/owner/` : `cafes` (`id`, `name`, `address`) et `claims` (`cafeId`, `cafeName`, `sentOn`, `status`, `statusLabel`).
-- `GET /api/owner/{cafe}/` : 403 sans droit sur ce café. `cafe` (coordonnées et `url`), `pending` (`name`, `address` proposés, nombre de `photos`), `hours`, `exceptions` à venir, `reviews` (trente au plus, `reply`).
-- `POST /api/owner/{cafe}/` : une `section` par envoi. `{ "pending": true }` : vérifié avant d'être publié ; `false` : déjà en ligne. `{ error }` 403, 404, 422.
+- `GET /api/owner/{cafe}/` : 403 sans droit sur ce café. `cafe` (coordonnées et `url`), `pending` (`name`, `address` proposés, nombre de `photos`), `hours`, `exceptions` à venir, `reviews` (trente au plus, `reply`), `seen` (`infos`, `hours`) : l'état lu, à renvoyer tel quel.
+- `POST /api/owner/{cafe}/` : une `section` par envoi. `{ "pending": true }` : vérifié avant d'être publié ; `false` : déjà en ligne. `vu`, facultatif pour `infos` et `hours` : la valeur `seen` de même nom ; si la fiche a changé depuis, 409 et rien n'est écrit. `{ error }` 403, 404, 409, 422.
 
 | `section` | Champs |
 |---|---|

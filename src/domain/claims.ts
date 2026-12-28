@@ -163,7 +163,15 @@ export interface OwnerPatch {
   hours?: { weekday: number; opens: string; closes: string }[];
   exception?: { date: string; closed: boolean; opens?: string | null; closes?: string | null; note?: string | null };
   photo?: { r2Key: string; credit: string };
+  /** L'état que la personne avait sous les yeux (seenInfos ou seenHours). S'il n'est plus en ligne : 409, et rien n'est écrit. Absent : pas de contrôle. */
+  seen?: string;
 }
+type Slot = { weekday: number; opens: string; closes: string };
+export const seenInfos = (c: Pick<typeof cafes.$inferSelect, (typeof SENSITIVE_FIELDS)[number] | (typeof FACT_FIELDS)[number]>) => JSON.stringify([...SENSITIVE_FIELDS, ...FACT_FIELDS].map((f) => c[f]));
+/** Même forme que `hoursNow`, lu dans la transaction. */
+export const seenHours = (h: Slot[]) => h.map((x) => `${x.weekday} ${x.opens}-${x.closes}`).sort().join(',');
+const hoursNow = (cafeId: string) => sql`(SELECT coalesce(group_concat(x), '') FROM (SELECT weekday || ' ' || opens || '-' || closes AS x FROM opening_hours WHERE cafe_id = ${cafeId} ORDER BY x))`;
+const changed = () => new ClaimError(409, 'La fiche a changé depuis que tu l’as ouverte. Rien n’a été enregistré : relis-la, puis recommence.');
 
 /**
  * Applique une modification du gestionnaire (dont les droits sont vérifiés par l'appelant ET ici).
@@ -184,14 +192,9 @@ export async function submitOwnerEdit(db: Db, userId: string, cafeId: string, pa
   const ownerSource = (field: string) => db.insert(fieldSources).values({ cafeId, field, sourceUrl: `https://wheres.coffee/fr/proprietaire/${cafeId}/`, sourceType: 'owner', verifiedAt: now })
     .onConflictDoUpdate({ target: [fieldSources.cafeId, fieldSources.field, fieldSources.sourceUrl], set: { verifiedAt: now } });
 
-  for (const f of SENSITIVE_FIELDS) {
-    const v = patch[f]?.trim().slice(0, 200);
-    if (v === undefined || v === cafe[f]) continue;
-    if (!v) throw new ClaimError(422, f === 'name' ? 'Le nom ne peut pas être vide.' : 'L’adresse ne peut pas être vide.');
-    const dup = await db.select({ id: editRequests.id }).from(editRequests).where(and(eq(editRequests.cafeId, cafeId), eq(editRequests.field, f), eq(editRequests.status, 'pending'))).get();
-    if (dup) await db.update(editRequests).set({ status: 'refused', decidedBy: userId }).where(eq(editRequests.id, dup.id)); // remplacée par la nouvelle
-    await request(f, cafe[f], v, true);
-  }
+  const guarded = patch.seen !== undefined && !patch.hours;
+  if (guarded && patch.seen !== seenInfos(cafe)) throw changed();
+  for (const f of SENSITIVE_FIELDS) if (patch[f]?.trim() === '') throw new ClaimError(422, f === 'name' ? 'Le nom ne peut pas être vide.' : 'L’adresse ne peut pas être vide.');
 
   const facts: Partial<Record<(typeof FACT_FIELDS)[number], string | null>> = {};
   for (const f of FACT_FIELDS) {
@@ -204,17 +207,30 @@ export async function submitOwnerEdit(db: Db, userId: string, cafeId: string, pa
     facts[f] = v;
   }
   if (Object.keys(facts).length) {
-    await db.update(cafes).set({ ...facts, updatedAt: now }).where(eq(cafes.id, cafeId));
+    const same = guarded ? [...SENSITIVE_FIELDS, ...FACT_FIELDS].map((f) => sql`${cafes[f]} IS ${cafe[f]}`) : []; // lu juste avant : une écriture entre les deux ne s'écrase pas
+    const done = await db.update(cafes).set({ ...facts, updatedAt: now }).where(and(eq(cafes.id, cafeId), ...same)).returning({ id: cafes.id });
+    if (!done.length) throw changed();
     for (const [f, v] of Object.entries(facts)) { await request(f, cafe[f as keyof typeof facts], v, false); await ownerSource(f); }
+  }
+
+  for (const f of SENSITIVE_FIELDS) {
+    const v = patch[f]?.trim().slice(0, 200);
+    if (v === undefined || v === cafe[f]) continue;
+    const dup = await db.select({ id: editRequests.id }).from(editRequests).where(and(eq(editRequests.cafeId, cafeId), eq(editRequests.field, f), eq(editRequests.status, 'pending'))).get();
+    if (dup) await db.update(editRequests).set({ status: 'refused', decidedBy: userId }).where(eq(editRequests.id, dup.id)); // remplacée par la nouvelle
+    await request(f, cafe[f], v, true);
   }
 
   if (patch.hours) {
     checkSlots(patch.hours);
     const before = await db.select({ weekday: openingHours.weekday, opens: openingHours.opens, closes: openingHours.closes }).from(openingHours).where(eq(openingHours.cafeId, cafeId));
+    // Le contrôle est dans la transaction : une semaine changée entre-temps fait insérer un jour impossible, la contrainte refuse et tout s'annule.
+    const guard = patch.seen === undefined ? [] : [db.insert(openingHours).select(sql`SELECT ${cafeId}, -1, '', '', 'owner', 0 WHERE ${hoursNow(cafeId)} IS NOT ${patch.seen}`)];
     await db.batch([
+      ...guard,
       db.delete(openingHours).where(eq(openingHours.cafeId, cafeId)),
       ...patch.hours.map((h) => db.insert(openingHours).values({ cafeId, ...h, source: 'owner', verifiedAt: now })),
-    ] as unknown as Parameters<Db['batch']>[0]);
+    ] as unknown as Parameters<Db['batch']>[0]).catch((e) => { throw /opening_hours_weekday/.test(`${e} ${e?.cause}`) ? changed() : e; });
     await ownerSource('horaires');
     await request('hours', JSON.stringify(before), JSON.stringify(patch.hours), false);
   }

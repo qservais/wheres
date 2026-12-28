@@ -23,7 +23,7 @@ const db = getDb(env);
 const today = todayInBrussels();
 const owned = await loadOwned(db, cafeId, today);
 if (!owned) return new Response(null, { status: 404 });
-const { cafe, hours, exceptions, pending, reviews } = owned;
+const { cafe, hours, exceptions, pending, reviews, seen } = owned;
 const valid = Astro.url.searchParams.get('valide');
 const replied = Astro.url.searchParams.get('reponse') === 'ok';
 const self = `/${lang}/proprietaire/${cafe.id}/`;
@@ -95,6 +95,7 @@ const fmtDay = (d: string) => new Date(`${d}T12:00:00Z`).toLocaleDateString('fr-
 
     <form class="card" id="hours" method="post" data-astro-reload action={action}>
       <input type="hidden" name="section" value="hours" />
+      <input type="hidden" name="vu" value={seen.hours} />
       <div><h2>Horaires habituels</h2><p class="hint">Tu fermes le midi ? Ajoute un second créneau. Coche «&nbsp;Fermé&nbsp;» les jours de repos.</p></div>
       {DAYS.map((name, d) => (
         <fieldset class="day">
@@ -122,6 +123,7 @@ const fmtDay = (d: string) => new Date(`${d}T12:00:00Z`).toLocaleDateString('fr-
 
     <form class="card" id="infos" method="post" data-astro-reload action={action}>
       <input type="hidden" name="section" value="infos" />
+      <input type="hidden" name="vu" value={seen.infos} />
       <h2>Coordonnées</h2>
       <div class="field"><label for="phone">Téléphone</label><input id="phone" name="phone" type="tel" inputmode="tel" value={cafe.phone ?? ''} /></div>
       <div class="field"><label for="website">Site web</label><input id="website" name="website" type="url" inputmode="url" placeholder="https://" value={cafe.website ?? ''} /></div>
