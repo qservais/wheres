@@ -142,7 +142,7 @@ struct CarteView: View {
         let open = opened.apply(to: store.cafes, now: now).count
         let opens = FilterChip(label: Opens.chip(open, saved: store.staleSince != nil), on: filter.openNow) { set { filter.openNow.toggle() } }
                 .accessibilityLabel(Opens.spoken(open, saved: store.staleSince != nil))
-        let filters = FilterChip(label: n == 0 ? "Filtres" : "Filtres (\(n))", on: false, icon: "IconSliders") { AppRouter.shared.sheet = .filters }
+        let filters = FilterChip(label: n == 0 ? "Filtres" : "Filtres (\(n))", on: false, icon: "IconSliders") { AppRouter.shared.show(.filters) }
                 .accessibilityLabel(n == 0 ? "Filtres" : n == 1 ? "Filtres, 1 actif" : "Filtres, \(n) actifs")
         let big = size.isAccessibilitySize // très grand texte : une seule commande, le reste est dedans
         return ScrollView(.horizontal, showsIndicators: false) {

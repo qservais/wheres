@@ -127,7 +127,7 @@ struct HomeView: View {
     }
     private var filtersChip: some View {
         let n = filter.active
-        return FilterChip(label: n == 0 ? "Filtres" : "Filtres (\(n))", on: false, icon: "IconSliders") { AppRouter.shared.sheet = .filters }
+        return FilterChip(label: n == 0 ? "Filtres" : "Filtres (\(n))", on: false, icon: "IconSliders") { AppRouter.shared.show(.filters) }
             .accessibilityLabel(n == 0 ? "Filtres" : n == 1 ? "Filtres, 1 actif" : "Filtres, \(n) actifs")
     }
 
@@ -172,7 +172,7 @@ struct HomeView: View {
     /// Pilote (`-WCScript`) : « scroll:<slug> », « scroll:filtres », « scroll:recherche ».
     private func pilot(_ step: String?, _ proxy: ScrollViewProxy) {
         guard let step, active else { return }
-        if step == "filtres" { AppRouter.shared.sheet = .filters } else if step == "recherche" { searching = true }
+        if step == "filtres" { AppRouter.shared.show(.filters) } else if step == "recherche" { searching = true }
         else if let cafe = store.cafes.first(where: { $0.slug == step }) {
             let items = Feed.items(filter.apply(to: store.cafes, now: Clock.now()), grouped: filter.query.isEmpty && filter.tags.isEmpty && filter.quartier == nil, lead: filter.isEmpty, now: Clock.now(), sortedAt: sortedAt, meters: store.meters(to:))
             let row = items.first { if case .row(let r) = $0 { return r.contains { $0.id == cafe.id } } else { return $0.id == cafe.id } }
