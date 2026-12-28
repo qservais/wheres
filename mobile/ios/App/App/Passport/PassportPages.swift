@@ -67,13 +67,16 @@ struct Leaf: View {
     let open: (Passport.Visit) -> Void
     let stamp: () -> Void
     @Environment(\.dynamicTypeSize) private var size
-    private var virgin: Bool { visits.isEmpty }
+    /// Le site n'a pas encore répondu : la page, ses six places, aucun passage.
+    var waiting = false
+    private var virgin: Bool { visits.isEmpty && !waiting }
     /// Sur un petit écran, les cachets rapetissent : deux ne se recouvrent jamais. Seul sur une page vierge, le premier prend le milieu.
     private var side: CGFloat { virgin ? 128 : size.isAccessibilitySize || wide == 0 ? 92 : min(92, (wide - T.s2 * 2 - T.s1 * 2) / 3 * 0.84) }
 
     var body: some View {
-        let big = size.isAccessibilitySize, blank = big || virgin ? 0 : Folio.places - visits.count - (first ? 1 : 0)
+        let big = size.isAccessibilitySize, blank = big || virgin || waiting ? 0 : Folio.places - visits.count - (first ? 1 : 0)
         Rangs(columns: big || virgin ? 1 : 3, gap: T.s1, rowGap: big ? T.s4 : T.s1) {
+            if waiting { ForEach(0..<(big ? 2 : Folio.places), id: \.self) { _ in place(name: "Un café") { Circle().fill(T.paperLo).frame(width: side - 8, height: side - 8) } } }
             ForEach(visits) { v in
                 let lean = Encre(v.id).lean
                 Button { open(v) } label: {
@@ -99,7 +102,7 @@ struct Leaf: View {
         }
         .padding(.horizontal, T.s2).padding(.vertical, virgin ? T.s5 : T.s3)
         .frame(maxWidth: .infinity, alignment: .top)
-        .background { T.paperHi.overlay(alignment: .leading) { Fold() } }
+        .background { T.paperHi.overlay(alignment: .leading) { PageFold() } }
     }
     private func place<Mark: View>(name: String, @ViewBuilder _ mark: () -> Mark) -> some View {
         VStack(spacing: T.s1) {

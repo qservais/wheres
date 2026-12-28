@@ -111,7 +111,7 @@ struct StampMoment<Foot: View>: View {
     private var paper: some View {
         let near = max(0, min(84, (wide - side) / 2 - T.s2, (least - T.s2 * 3) / 2)) // deux l'un sous l'autre tiennent, même la page rangée
         return T.paperHi
-            .overlay(alignment: .leading) { Fold() }
+            .overlay(alignment: .leading) { PageFold() }
             .overlay {
                 ForEach(Array(around.enumerated()), id: \.element.id) { n, v in // aux quatre coins, comme ils sont venus
                     CachetView(id: v.id, day: v.day, side: near, pale: v.status != .confirmed)
@@ -252,7 +252,7 @@ struct StampMoment<Foot: View>: View {
 private struct Words: PreferenceKey { static var defaultValue: CGFloat { 0 }; static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) { value = max(value, nextValue()) } }
 
 /// Le pli du livre, au bord d'une page.
-struct Fold: View { var body: some View { LinearGradient(colors: [T.espresso.opacity(0.1), .clear], startPoint: .leading, endPoint: .trailing).frame(width: 22) } }
+struct PageFold: View { var body: some View { LinearGradient(colors: [T.espresso.opacity(0.1), .clear], startPoint: .leading, endPoint: .trailing).frame(width: 22) } }
 
 /// Le papier accuse le coup : toute la page s'enfonce, puis revient.
 private struct Dent: ViewModifier, Animatable {

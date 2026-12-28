@@ -14,7 +14,8 @@ struct PassportView: View {
         ScrollViewReader { proxy in
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
-                    MemberGate(heard: model.heard, waiting: "Chargement de ton passeport", retry: model.retry, content: page)
+                    if case .waiting = model.heard.shown { PassportShape() }
+                    else { MemberGate(heard: model.heard, waiting: "Chargement de ton passeport", retry: model.retry, content: page) }
                 }
                 .padding(.horizontal, T.s4).padding(.top, T.s3).padding(.bottom, T.s6).frame(maxWidth: .infinity, alignment: .leading)
                 .background(GrainProbe()).id("haut")
@@ -136,6 +137,32 @@ struct CityPage: View {
         .foregroundStyle(T.cobalt)
     }
     private var count: String { city.progress.map { "\(plural($0.current, "café", "cafés")) sur \($0.target)" } ?? plural(city.cafes, "café exploré", "cafés explorés") }
+}
+
+/// Le Passeport avant sa première réponse : sa forme, sans rien inventer. Elle ne lit aucune donnée, donc rien d'un autre membre.
+private struct PassportShape: View {
+    @State private var wide: CGFloat = 0
+    @Environment(\.dynamicTypeSize) private var size
+    var body: some View {
+        PageShape(label: "Chargement de ton passeport") {
+            VStack(alignment: .leading, spacing: T.s2) {
+                HStack(spacing: T.s3) {
+                    VStack(alignment: .leading, spacing: 2) { PosterText(text: "Ville", font: .poster); Text("Tes cafés ici").font(.body.bold()) }.frame(maxWidth: .infinity, alignment: .leading)
+                    if !size.isAccessibilitySize { T.paperLo.frame(width: 88, height: 60).rotationEffect(.degrees(-3)).frame(width: 96, height: 96) }
+                }
+                HStack(spacing: T.s3) { InkBar(share: 0); Capsule().fill(T.paperLo).frame(width: 92, height: T.tap) }
+            }
+            VStack(spacing: 0) {
+                Leaf(visits: [], first: false, wide: wide, open: { _ in }, stamp: {}, waiting: true)
+                Text("Les mois").font(.subheadline.weight(.semibold)).frame(height: T.tap)
+                NavRow(title: "Tout mon journal")
+            }
+            .background { GeometryReader { g in Color.clear.onAppear { wide = g.size.width }.onChange(of: g.size.width) { wide = $0 } } }
+            SectionTitle(text: "Ma planche").padding(.top, T.s2)
+            Rangs(columns: 3, gap: T.s2, rowGap: T.s4) { ForEach(0..<6, id: \.self) { _ in Circle().fill(T.paperLo).frame(width: 88, height: 88).frame(maxWidth: .infinity) } }
+                .padding(.vertical, T.s5).padding(.horizontal, T.s2).background(T.paperHi)
+        }
+    }
 }
 
 /// « Cette semaine » : la série et la quête, avec les phrases du site.
