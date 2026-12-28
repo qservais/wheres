@@ -127,6 +127,7 @@ final class UNUserNotificationCenter: @unchecked Sendable {
     }
 
     @MainActor static func main() async {
+        flock(open(NSTemporaryDirectory() + "depart-test.lock", O_CREAT | O_RDWR, 0o600), LOCK_EX) // UserDefaults est commun aux exécutions : l'une après l'autre
         UserDefaults.standard.removeObject(forKey: doubt); await lien(); await lienCroise(); await lienMuet(); await lienFerme(); await lienPerdu(); await lienTue(); await fond(); await perdue(); await attente(); await depart(); await enRoute(); await autreCompte(); await avantLAnnonce(); await deuxLiens(); await deuxComptes(); await parApple()
         print("connexion et départ : ok")
     }
@@ -256,6 +257,7 @@ final class UNUserNotificationCenter: @unchecked Sendable {
         r = router(lea); r.session = tiers; r.reads = [.unknown]
         status = await r.post(by: r.who); await settle()
         precondition(status == 409 && r.left == 1 && r.wrote.isEmpty && r.login.opened == "tiers000@example.test", "le site n'a pas dit qui : redemandé")
+        precondition(r.said == [LoginModel.noAnswer], "un site muet n'est pas un autre compte")
 
         // L'app ne savait pas qui est là : le site le dit d'abord.
         r = AppRouter(); r.storage = [:]; r.session = lea

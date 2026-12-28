@@ -40,8 +40,10 @@ final class LoginModel: ObservableObject {
     @Published private(set) var opened: String?
     /// Un geste a été refusé à cause de ce compte : l'annonce le dit aussi, elle couvre le message du bas de l'écran.
     @Published private(set) var unsaved = false
-    static let nothing = "Rien n’a été enregistré."
-    func refused() { unsaved = opened != nil || doubt != nil; router.say(Self.nothing) }
+    static let nothing = "Cet envoi n’a pas été enregistré.", noAnswer = "Pas de réponse du site. Réessaie."
+    /// Le refus vient d'un site muet, pas d'un autre compte (`writer`, `disowned`).
+    var mute = false
+    func refused() { unsaved = opened != nil || doubt != nil; router.say(mute ? Self.noAnswer : Self.nothing) }
     private var next: String?
     private var done = false
     /// Une connexion est partie : elle finira par dire elle-même quel compte est ouvert.
@@ -297,9 +299,11 @@ extension AppRouter {
     /// Le membre du geste, tel qu'il part dans l'en-tête ; « » : un invité. L'app ne le savait pas, ou un lien reste en doute : le site le dit d'abord.
     /// nil : rien ne part, comme tant que « Compte ouvert » attend sa réponse, car `who` nomme déjà ce compte-là.
     func writer(_ author: String?) async -> String? {
+        login.mute = false
         guard login.opened == nil else { return nil }
         if let author, !login.doubting { return author }
         let believed = who, now = await whoIs(tries: 2)
+        login.mute = now == .unknown
         guard now != .unknown, login.opened == nil else { return nil }
         if let author, !login.suspects(now) { return author }
         let other = login.suspects(now) || believed.map { $0 != now.id ?? "" } ?? false
@@ -310,6 +314,7 @@ extension AppRouter {
     /// est oublié, le nouveau s'annonce.
     func disowned(_ author: String) async -> Int {
         let now = await whoIs(tries: 2)
+        login.mute = now == .unknown
         switch now {
         case .guest: return 401
         case .member(let id, _):
