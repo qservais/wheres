@@ -168,7 +168,7 @@ ouvrir_site() { # une variante neuve à chaque écran : le tampon de l'un ne se 
   fermer_site
   python3 -B "$ICI/faux-site.py" "$PORT" "$1" --vraies-photos --sans-fichier >>"$SORTIE/faux-site.log" 2>&1 & SITE=$!
   [ "$1" != horsligne ] || { sleep 1; kill -0 "$SITE" 2>/dev/null || mourir "le faux site n'a pas démarré ($SORTIE/faux-site.log)"; return 0; }
-  local i; for i in $(seq 120); do # la première fois, il lit tout le guide
+  for _ in $(seq 120); do # la première fois, il lit tout le guide
     kill -0 "$SITE" 2>/dev/null || mourir "le faux site n'a pas démarré, port $PORT pris ? ($SORTIE/faux-site.log)"
     REPERES=$(curl -fsS -m 5 "$BASE/recette/reperes.json" 2>/dev/null) && return 0
     sleep 0.5
@@ -190,12 +190,12 @@ xcrun simctl spawn "$UDID" log stream --style compact --predicate 'subsystem == 
 
 TOUR=0; PID=
 jouer() { # étapes, puis arguments de l'app. Le pilote note chaque étape au journal ; la dernière, inconnue de lui, ne fait que dire qu'il a fini.
-  local etapes=$1 i; shift
+  local etapes=$1; shift
   TOUR=$((TOUR + 1))
   xcrun simctl terminate "$UDID" $APP >/dev/null 2>&1
   PID=$(xcrun simctl launch "$UDID" $APP -wc.v3.resume 0 -WCAPIBase "$BASE" -WCStampBase "$BASE" -WCScript "$etapes;recette-$TOUR-finie" "$@" ${PLUS[@]+"${PLUS[@]}"} | awk '{print $NF}')
   [ -n "$PID" ] || return 1
-  for i in $(seq 180); do
+  for _ in $(seq 180); do
     grep -q "recette-$TOUR-finie" "$JOURNAL" && return 0
     kill -0 "$PID" 2>/dev/null || return 1
     sleep 0.5

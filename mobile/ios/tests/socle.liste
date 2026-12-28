@@ -1,0 +1,9 @@
+# Les pièces du socle, une par une : recette-ame.sh -l mobile/ios/tests/socle.liste <simulateur>
+ame-papier|actif|wait:3500|-WCAme Papier
+ame-mouvement|actif|wait:3500|-WCAme Mouvement
+ame-mascotte|actif|wait:3500|-WCAme Mascotte
+ame-photo|actif|wait:5000|-WCAme Photo
+ame-pictos|actif|wait:3500|-WCAme Pictos
+ame-livret|actif|wait:3500|-WCAme Livret
+ame-autocollant|actif|wait:3500|-WCAme Autocollant
+ame-encre|actif|wait:4500|-WCAme Encre

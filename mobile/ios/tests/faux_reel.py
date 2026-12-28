@@ -148,6 +148,8 @@ class Reel:
         """Une adresse ou un corps reçus : les vrais identifiants redeviennent ceux d'ici."""
         if isinstance(text, bytes):
             return re.sub(self.in_re.pattern.encode(), lambda m: self.roles[m[0].decode()].encode(), text)
+        if text.startswith("/media/"):
+            return text  # le dossier d'une photo porte le vrai identifiant
         text = self.in_re.sub(lambda m: self.roles[m[0]], text)
         return text.replace("cafe=" + self.by["01ESSAI00"]["slug"], "cafe=cafe-exemple") if text.startswith("/api/gestion/") else text
 
