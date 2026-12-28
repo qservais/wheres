@@ -164,7 +164,9 @@ struct FillScreen: View {
     private func send() {
         typing = false
         Task {
+            let sent = Set(draft.picks.keys)
             guard let got = await model.fill(city) else { return }
+            router.store.visited(sent.subtracting(model.drafts.past[city]?.picks.keys ?? [:].keys)) // confirmés : ils quittent « Pas encore visités » même si la relecture échoue
             added = got
             UIAccessibility.post(notification: .announcement, argument: said(got))
             if let now = await model.visited() { model.settle(city, now); had = now }
