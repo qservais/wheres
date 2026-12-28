@@ -43,7 +43,7 @@ struct CarteView: View {
                     LinearGradient(colors: [T.crema.opacity(0.94), T.crema.opacity(0)], startPoint: .top, endPoint: .bottom).frame(height: safe.top + T.s5).frame(maxHeight: .infinity, alignment: .top).allowsHitTesting(false) // l'heure se lit sur le plan
                     T.crema.opacity(lost || map.context.step == .full ? 1 : 0).allowsHitTesting(lost).accessibilityHidden(true) // déplié, on lit une liste : pas de lambeau de carte
                     above(now, zone: zone).padding(.top, safe.top).frame(maxHeight: .infinity, alignment: .top).accessibilitySortPriority(2)
-                    MapPanel(step: lost ? .constant(.full) : $map.context.step, heights: heights, fixed: lost, active: active, title: store.cafes.isEmpty ? "Les cafés" : list.title, detail: store.staleSince == nil ? list.detail : "Horaires enregistrés", awayDetail: list.awayDetail, top: AnyHashable([AnyHashable(map.context.chosen), AnyHashable(filter.query), AnyHashable(filter.tags), AnyHashable(toTop)]), head: $head, low: safe.bottom) {
+                    MapPanel(step: lost ? .constant(.full) : $map.context.step, heights: heights, fixed: lost, active: active, title: store.cafes.isEmpty ? "Les cafés" : list.title, detail: store.staleSince.map { $0 == .distantPast ? "Horaires enregistrés" : "Horaires enregistrés le \(ExploreView.stamp($0))" } ?? list.detail, awayDetail: list.awayDetail, top: AnyHashable([AnyHashable(map.context.chosen), AnyHashable(filter.query), AnyHashable(filter.tags), AnyHashable(toTop)]), head: $head, low: safe.bottom) {
                         if !lost { floating(found, zone) }
                     } rows: { rows(list, found: found, now: now, zone: zone) } away: { if !found.isEmpty { away(list, now) } }
                 }
@@ -62,6 +62,7 @@ struct CarteView: View {
         .onChange(of: toTop) { _ in if active { searching = false; set { map.context.step = .half } } }
         .onChange(of: map.context.step) { _ in AppRouter.shared.dock.open() } // le grain ne suit que la liste dépliée, jamais la carte
         .task { await store.refreshIfOld() }
+        .onReceive(AppRouter.shared.dock.$online.dropFirst()) { _ in Task { await store.refreshIfOld() } }
         .task(id: [active && signedIn ? 1 : 0, passport.life]) { if active, signedIn, let seen = await AppRouter.shared.visitedCafes(), !Task.isCancelled { map.visited = seen } else if !signedIn { map.visited = [] } }
         .onChange(of: phase) { now in if now == .active { if map.backdrop.lost { map.reload() }; Task { await store.refreshIfOld() } } }
         .onChange(of: active) { on in if on, map.backdrop.lost { map.reload() } } // revenir sur la Carte vaut un nouvel essai
@@ -140,8 +141,8 @@ struct CarteView: View {
         let envies = Envies.available(in: store.cafes), on = (Envies.asked.map(\.tag) + envies).filter(filter.tags.contains), n = filter.active
         var opened = filter; opened.openNow = true
         let open = opened.apply(to: store.cafes, now: now).count
-        let opens = FilterChip(label: open == 0 || store.staleSince != nil ? "Ouverts maintenant" : "Ouverts maintenant · \(open)", on: filter.openNow) { set { filter.openNow.toggle() } }
-                .accessibilityLabel("Ouverts maintenant, \(open) \(open < 2 ? "café" : "cafés")")
+        let opens = FilterChip(label: Opens.chip(open, saved: store.staleSince != nil), on: filter.openNow) { set { filter.openNow.toggle() } }
+                .accessibilityLabel(Opens.spoken(open, saved: store.staleSince != nil))
         let filters = FilterChip(label: n == 0 ? "Filtres" : "Filtres (\(n))", on: false, icon: "IconSliders") { AppRouter.shared.sheet = .filters }
                 .accessibilityLabel(n == 0 ? "Filtres" : n == 1 ? "Filtres, 1 actif" : "Filtres, \(n) actifs")
         let big = size.isAccessibilitySize // très grand texte : une seule commande, le reste est dedans
@@ -179,7 +180,7 @@ struct CarteView: View {
     // MARK: Les lignes
 
     @ViewBuilder private func rows(_ list: MapList, found: [Cafe], now: Date, zone: @escaping (PanelStep) -> MapZone) -> some View {
-        if let since = store.staleSince, !store.refreshing { OfflineBanner(text: ExploreView.stale(since)).padding(.horizontal, T.s4).padding(.bottom, T.s3) }
+        if let since = store.staleSince, !store.refreshing, !map.backdrop.lost { OfflineBanner(text: ExploreView.stale(since)).padding(.horizontal, T.s4).padding(.bottom, T.s3) }
         if store.cafes.isEmpty {
             if store.phase == .failed {
                 StateMessage(title: "La liste n’a pas pu être chargée", text: "Vérifie ta connexion, puis réessaie.") { Button("Réessayer") { Task { await store.refresh() } }.buttonStyle(ActStyle()) }

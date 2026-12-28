@@ -105,7 +105,7 @@ private struct ShopShape: View {
             SectionTitle(text: "Série du mois").padding(.top, T.s4)
             HStack(spacing: T.s4) {
                 ForEach(0..<(size.isAccessibilitySize ? 1 : 2), id: \.self) { _ in
-                    VStack(spacing: T.s2) { Circle().fill(T.paperLo).frame(width: Vitrine.side, height: Vitrine.side); Text("Sticker").font(.footnote) }
+                    VStack(spacing: T.s2) { Circle().fill(T.paperLo).frame(width: 140, height: 140); Text("Sticker").font(.footnote) }
                 }
             }
             SectionTitle(text: "Offres").padding(.top, T.s4)
@@ -116,7 +116,9 @@ private struct ShopShape: View {
 
 /// La série du mois, sur un bandeau Cobalt bord à bord : ses stickers en grand, ceux qu'on peut s'offrir d'abord.
 private struct Vitrine: View {
-    static let side: CGFloat = 152
+    /// Deux stickers et le bord franc du troisième : ça se fait glisser, et ça se voit.
+    private var side: CGFloat { max(96, (wide - T.s4) / 2.4 - T.s4) }
+    @State private var wide: CGFloat = 393
     let section: Shop.Section
     let now: Date
     /// L'ordre se fixe à l'arrivée : un sticker qu'on vient d'échanger garde sa place.
@@ -132,14 +134,15 @@ private struct Vitrine: View {
             }
             .fixedSize(horizontal: false, vertical: true).padding(.horizontal, T.s4)
             ScrollView(.horizontal, showsIndicators: false) {
-                HStack(alignment: .top, spacing: T.s4) {
+                HStack(alignment: .top, spacing: T.s1) {
                     ForEach(section.items.sorted { (order.firstIndex(of: $0.id) ?? .max) < (order.firstIndex(of: $1.id) ?? .max) }, id: \.id) { piece($0).modifier(Drift()) }
                 }
                 .modifier(Stops()).padding(.vertical, T.s2) // la place de l'ombre
             }
             .modifier(Snap())
         }
-        .foregroundStyle(T.crema).padding(.vertical, T.s5).background(T.cobalt).padding(.horizontal, -T.s4)
+        .foregroundStyle(T.crema).padding(.top, T.s5).padding(.bottom, T.s4)
+        .background { GeometryReader { g in T.cobalt.onAppear { wide = g.size.width }.onChange(of: g.size.width) { wide = $0 } } }.padding(.horizontal, -T.s4)
         .onAppear { sort() }.onChange(of: section.items.map(\.id)) { _ in sort() }
     }
     private func sort() { if Set(order) != Set(section.items.map(\.id)) { order = Shop.window(section.items) } }
@@ -148,17 +151,24 @@ private struct Vitrine: View {
         let item = Shop.Item.sticker(s), said = item.short(now: now)
         return Button { Haptic.choice(); router.sheet = .exchange(s.id) } label: {
             VStack(spacing: T.s2) {
-                StickerArt(path: s.art, side: Self.side, won: s.state != .locked).rotationEffect(.degrees(s.state == .owned ? Cachet.tilt(sticker: s.id) : 0)).modifier(Vinyl())
+                StickerArt(path: s.art, side: side, won: s.state != .locked).rotationEffect(.degrees(s.state == .owned ? Cachet.tilt(sticker: s.id) : 0)).modifier(Vinyl())
                 Text(s.name).font(.headline)
-                if s.state != .owned { Price(woffees: s.price, ready: s.state == .available, onCobalt: true) }
-                if let said { Text(said).font(.subheadline) }
+                ViewThatFits(in: .horizontal) { // le prix et ce qui manque sur une ligne : la rangée garde une seule hauteur
+                    HStack(spacing: T.s1) { facts(s, said) }.lineLimit(1).fixedSize()
+                    VStack(spacing: T.s1) { facts(s, said) }
+                }
             }
             .multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true).foregroundStyle(T.crema)
-            .frame(width: size.isAccessibilitySize ? 270 : Self.side + T.s2).contentShape(Rectangle())
+            .frame(width: size.isAccessibilitySize ? min(270, wide * 0.7) : side + T.s3).contentShape(Rectangle())
         }
         .buttonStyle(PeelStyle())
         .accessibilityElement(children: .ignore).accessibilityAddTraits(.isButton)
         .accessibilityLabel([s.name, s.state == .owned ? nil : Releve.said(s.price), item.why(now: now)].compactMap { $0 }.joined(separator: ", "))
+    }
+
+    @ViewBuilder private func facts(_ s: Shop.Sticker, _ said: String?) -> some View {
+        if s.state != .owned { Price(woffees: s.price, ready: s.state == .available, onCobalt: true) }
+        if let said { Text(said).font(.footnote.weight(.semibold)) }
     }
 
     /// On s'arrête sur un sticker, jamais entre deux (iOS 17).

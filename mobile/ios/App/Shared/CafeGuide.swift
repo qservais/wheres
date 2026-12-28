@@ -395,6 +395,14 @@ enum StampTarget: Equatable {
     }
 }
 
+/// Combien sont ouverts, partout où l'app le compte. `saved` : la liste vient du téléphone, le présent ne s'affirme pas et rien ne se compte.
+enum Opens {
+    static func chip(_ n: Int, saved: Bool) -> String { saved ? "Ouverts selon l’horaire" : n == 0 ? "Ouverts maintenant" : "Ouverts maintenant · \(n)" }
+    static func spoken(_ n: Int, saved: Bool) -> String { saved ? "Ouverts selon l’horaire enregistré" : "Ouverts maintenant, \(n) \(n < 2 ? "café" : "cafés")" }
+    /// « 6 cafés, 5 ouverts »
+    static func among(_ all: Int, _ n: Int, saved: Bool) -> String { (all == 1 ? "1 café" : "\(all) cafés") + (saved || n == 0 ? "" : n == 1 ? ", 1 ouvert" : ", \(n) ouverts") }
+}
+
 enum Envies {
     /// Ordre et libellés de FILTER_TAGS et attrLabel (src/domain/cafes.ts, src/lib/explore-filters.ts). Un tag inconnu s'affiche tel quel.
     static let all: [(tag: String, label: String)] = [

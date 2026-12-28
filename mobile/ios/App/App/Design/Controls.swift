@@ -259,6 +259,7 @@ struct PosterText: View {
     let text: String
     let font: Font
     @Environment(\.dynamicTypeSize) private var size
+    @Environment(\.multilineTextAlignment) private var align
     var body: some View {
         if size > .xLarge {
             // Une affiche part déjà grande : au-delà d'accessibility2 elle prendrait la place de ce qu'elle annonce.
@@ -268,11 +269,38 @@ struct PosterText: View {
     /// Le mot le plus long donne la largeur ; le titre entier, lui, passe à la ligne.
     private func at(_ limit: DynamicTypeSize) -> some View {
         let words = text.poster.split(separator: " ").map(String.init)
-        return ZStack(alignment: .leading) {
-            ForEach(words, id: \.self) { Text($0).lineLimit(1).fixedSize().frame(height: 0).hidden() }.accessibilityHidden(true)
-            Text(text.poster).frame(idealWidth: 0, alignment: .leading)
+        return PosterLines(align: align) { ForEach(words.indices, id: \.self) { Text(words[$0]).lineLimit(1) } }
+            .font(font).dynamicTypeSize(...limit)
+            .accessibilityElement(children: .ignore).accessibilityLabel(text).accessibilityAddTraits(.isStaticText)
+    }
+}
+
+/// Une affiche en très grand texte : ses mots passent à la ligne, et ses lignes se serrent. SwiftUI ne sait pas descendre sous l'interligne de la police.
+private struct PosterLines: Layout {
+    let align: TextAlignment
+    /// La part de la hauteur de ligne d'une ligne à la suivante : les capitales accentuées gardent leur place.
+    private static let step: CGFloat = 0.76, space: CGFloat = 0.2
+
+    private func lines(_ words: Subviews, in width: CGFloat) -> (rows: [(words: [Int], width: CGFloat)], h: CGFloat) {
+        let sizes = words.map { $0.sizeThatFits(.unspecified) }, h = sizes.map(\.height).max() ?? 0
+        var rows: [(words: [Int], width: CGFloat)] = []
+        for i in sizes.indices {
+            if let last = rows.last, last.width + h * Self.space + sizes[i].width <= width { rows[rows.count - 1] = (last.words + [i], last.width + h * Self.space + sizes[i].width) }
+            else { rows.append(([i], sizes[i].width)) }
         }
-        .font(font).dynamicTypeSize(...limit)
+        return (rows, h)
+    }
+    /// Sans largeur imposée : celle du mot le plus long, ce que ViewThatFits compare.
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let (rows, h) = lines(subviews, in: proposal.width ?? 0)
+        return CGSize(width: rows.map(\.width).max() ?? 0, height: h * (1 + Self.step * CGFloat(max(0, rows.count - 1))))
+    }
+    func placeSubviews(in b: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        let (rows, h) = lines(subviews, in: b.width + 0.5)
+        for (n, row) in rows.enumerated() {
+            var x = b.minX + (align == .center ? (b.width - row.width) / 2 : align == .trailing ? b.width - row.width : 0)
+            for i in row.words { subviews[i].place(at: CGPoint(x: x, y: b.minY + h * Self.step * CGFloat(n)), proposal: .unspecified); x += subviews[i].sizeThatFits(.unspecified).width + h * Self.space }
+        }
     }
 }
 

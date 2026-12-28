@@ -172,8 +172,8 @@ private final class MeView: MLNAnnotationView {
     private let name = UILabel()
     private var dots: [UIView] = []
     private let cobalt = UIColor(hex: DesignTokens.cobalt), miel = UIColor(hex: DesignTokens.miel)
-    /// Du point à son étiquette, quand elle s'écarte.
-    private let leader = CAShapeLayer()
+    /// L'anneau du regroupement où tu es, et le trait qui le relie à « Toi ».
+    private let halo = CAShapeLayer()
     override init(reuseIdentifier: String?) {
         super.init(reuseIdentifier: reuseIdentifier)
         frame = CGRect(x: 0, y: 0, width: 28, height: 28); isUserInteractionEnabled = false
@@ -182,18 +182,21 @@ private final class MeView: MLNAnnotationView {
         name.text = "Toi"; name.font = .systemFont(ofSize: 13, weight: .heavy); name.textColor = cobalt; name.backgroundColor = miel; name.textAlignment = .center
         name.frame = CGRect(x: -6, y: -30, width: 40, height: 24); name.layer.borderWidth = 1.5; name.layer.borderColor = cobalt.cgColor; name.layer.cornerRadius = 12; name.clipsToBounds = true
         dots = [ring, dot]
-        leader.strokeColor = miel.cgColor; leader.lineWidth = 2; leader.lineCap = .round; layer.addSublayer(leader)
+        halo.strokeColor = miel.cgColor; halo.fillColor = nil; halo.lineWidth = 4; layer.addSublayer(halo)
         [ring, dot, name].forEach(addSubview)
     }
     func show(_ mark: MeMark) {
         let mid = CGPoint(x: bounds.midX, y: bounds.midY)
-        dots.forEach { $0.transform = mark.hollow ? CGAffineTransform(scaleX: 1.4, y: 1.4) : mark.small ? CGAffineTransform(scaleX: 0.4, y: 0.4) : .identity }
-        dots[0].isHidden = mark.hollow; dots[1].backgroundColor = mark.hollow ? .clear : miel; dots[1].layer.borderColor = (mark.hollow ? miel : cobalt).cgColor; dots[1].layer.borderWidth = mark.hollow ? 2 : 3
-        let line = UIBezierPath()
-        if mark.small, !mark.hollow, let at = mark.name { line.move(to: mid); line.addLine(to: CGPoint(x: mid.x + at.x, y: mid.y + at.y)) }
-        CATransaction.begin(); CATransaction.setDisableActions(true); leader.path = line.cgPath; CATransaction.commit() // il suit l'étiquette, sans traîner
+        dots.forEach { $0.transform = mark.ring == nil ? .identity : CGAffineTransform(scaleX: 0.4, y: 0.4); $0.isHidden = !mark.dot }
+        let path = UIBezierPath()
+        if let at = mark.ring {
+            let c = CGPoint(x: mid.x + at.x, y: mid.y + at.y), r = MeMark.radius
+            path.append(UIBezierPath(ovalIn: CGRect(x: c.x - r, y: c.y - r, width: r * 2, height: r * 2)))
+            if let to = mark.name { let up: CGFloat = to.y < at.y ? -1 : 1; path.move(to: CGPoint(x: c.x, y: c.y + r * up)); path.addLine(to: CGPoint(x: c.x, y: mid.y + to.y)) }
+        }
+        CATransaction.begin(); CATransaction.setDisableActions(true); halo.path = path.cgPath; CATransaction.commit() // il suit la carte, sans traîner
         name.isHidden = mark.name == nil
-        if let at = mark.name { name.center = CGPoint(x: bounds.midX + at.x, y: bounds.midY + at.y) }
+        if let at = mark.name { name.center = CGPoint(x: mid.x + at.x, y: mid.y + at.y) }
     }
     @available(*, unavailable) required init?(coder: NSCoder) { nil }
 }

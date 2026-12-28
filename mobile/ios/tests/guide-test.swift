@@ -348,6 +348,9 @@ import Foundation
         let mixed = try JSONDecoder().decode(Cafes.Page.self, from: Data(#"{"v":1,"cafes":[\#(ok),{"id":"b","lat":"nord"},7,\#(ok)]}"#.utf8))
         precondition(mixed.cafes.count == 2, "un café mal formé est écarté, pas toute la liste")
         precondition(c.url.absoluteString == "https://wheres.coffee/fr/belgique/liege/a/")
+        precondition(Opens.chip(10, saved: false) == "Ouverts maintenant · 10" && Opens.chip(0, saved: false) == "Ouverts maintenant")
+        precondition(!Opens.chip(10, saved: true).contains("maintenant") && !Opens.spoken(10, saved: true).contains("10") && Opens.among(6, 5, saved: true) == "6 cafés", "horaires enregistrés : ni présent, ni compte")
+        precondition(Opens.among(1, 1, saved: false) == "1 café, 1 ouvert" && Opens.among(6, 5, saved: false) == "6 cafés, 5 ouverts")
         print("guide natif : ok")
     }
 }

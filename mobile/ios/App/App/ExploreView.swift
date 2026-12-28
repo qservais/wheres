@@ -85,7 +85,7 @@ final class ExploreStore: ObservableObject {
     /// À l'affichage d'Explorer et au retour au premier plan : relire le site seulement si la liste a plus de 5 minutes.
     func refreshIfOld() async {
         if !located { located = true; Task { await locate() } }
-        if !isFresh || cafes.isEmpty { await refresh() }
+        if !isFresh || cafes.isEmpty || staleSince != nil || !AppRouter.shared.dock.online { await refresh() } // sans réseau, la lecture rate aussitôt et la liste se dit enregistrée
     }
 
     func refresh() async {

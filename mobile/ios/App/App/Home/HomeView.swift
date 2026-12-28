@@ -63,6 +63,7 @@ struct HomeView: View {
         }
         .background(T.crema.ignoresSafeArea())
         .task { await store.refreshIfOld() }
+        .onReceive(AppRouter.shared.dock.$online.dropFirst()) { _ in Task { await store.refreshIfOld() } }
         .onChange(of: phase) { now in
             guard now == .active else { return }
             sortedAt = Clock.now()
@@ -121,8 +122,8 @@ struct HomeView: View {
     private func openChip(_ now: Date) -> some View {
         var f = filter; f.openNow = true
         let open = f.apply(to: store.cafes, now: now).count
-        return FilterChip(label: open == 0 || store.staleSince != nil ? "Ouverts maintenant" : "Ouverts maintenant · \(open)", on: filter.openNow) { set { filter.openNow.toggle() } }
-            .accessibilityLabel("Ouverts maintenant, \(open) \(open < 2 ? "café" : "cafés")")
+        return FilterChip(label: Opens.chip(open, saved: store.staleSince != nil), on: filter.openNow) { set { filter.openNow.toggle() } }
+            .accessibilityLabel(Opens.spoken(open, saved: store.staleSince != nil))
     }
     private var filtersChip: some View {
         let n = filter.active
@@ -132,14 +133,14 @@ struct HomeView: View {
 
     /// Rien d'ouvert : on dit qui ouvre le premier. Sinon la pastille « Ouverts maintenant » porte déjà le compte, et les cafés commencent.
     @ViewBuilder private func closedNote(_ shown: [Cafe], now: Date) -> some View {
-        if let text = Feed.closedNote(shown, now: now) {
+        if store.staleSince == nil, let text = Feed.closedNote(shown, now: now) {
             Text(text).font(.subheadline.weight(.semibold)).foregroundStyle(T.cobalt).fixedSize(horizontal: false, vertical: true)
                 .padding(.horizontal, T.s4).padding(.top, T.s2)
         }
     }
 
     private func headline(_ shown: [Cafe]) -> some View {
-        let one = shown.count == 1, says = (one ? "correspond" : "correspondent") + (!filter.openNow ? "" : one ? " et est ouvert" : " et sont ouverts")
+        let one = shown.count == 1, says = (one ? "correspond" : "correspondent") + (!filter.openNow || store.staleSince != nil ? "" : one ? " et est ouvert" : " et sont ouverts")
         return VStack(alignment: .leading, spacing: 2) {
             Text((shown.count == 1 ? "1 café" : "\(shown.count) cafés").poster).font(.poster).minimumScaleFactor(0.6)
             Text("\(says), sur les \(store.cafes.count) du guide").font(.subheadline.weight(.semibold))
@@ -197,7 +198,7 @@ struct ListScreen: View {
                 VStack(alignment: .leading, spacing: 0) { // le titre reste mesurable, même loin : hors de la pile paresseuse
                     VStack(alignment: .leading, spacing: 2) {
                         PageTitle(text: list.title)
-                        Text((shown.count == 1 ? "1 café" : "\(shown.count) cafés") + (open == 0 ? "" : open == 1 ? ", 1 ouvert" : ", \(open) ouverts")).font(.subheadline.weight(.semibold))
+                        Text(Opens.among(shown.count, open, saved: store.staleSince != nil)).font(.subheadline.weight(.semibold))
                     }
                     .foregroundStyle(T.cobalt).fixedSize(horizontal: false, vertical: true)
                     .padding(.horizontal, T.s4).padding(.top, T.s2).padding(.bottom, T.s4)

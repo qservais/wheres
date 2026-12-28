@@ -156,11 +156,12 @@ import Foundation
 
     static func toi() {
         let P = { (x: CGFloat, y: CGFloat) in CGPoint(x: x, y: y) }
-        let seul = MeMark(groups: []); precondition(!seul.small && seul.name == P(0, -32), "sans voisin : le rond, l'étiquette au-dessus")
-        let dessus = MeMark(groups: [P(0, -40)]); precondition(!dessus.small && dessus.name == P(0, 32), "un nombre au-dessus : l'étiquette passe dessous")
-        let pris = MeMark(groups: [P(0, -40), P(0, 40)]); precondition(!pris.small && pris.name == nil, "pris des deux côtés : le rond suffit")
-        let sur = MeMark(groups: [P(6, -5)]); precondition(sur.small && sur.hollow && !MeMark(groups: [P(20, 0)]).hollow && sur.name == P(6, -45), "posé sur un nombre : l'étiquette se colle au regroupement")
-        let serre = MeMark(groups: [P(0, 0), P(0, -50), P(0, 50)]); precondition(serre.small && serre.name != nil, "« Toi » ne disparaît jamais en entier")
+        let seul = MeMark(groups: []); precondition(seul.ring == nil && seul.dot && seul.name == P(0, -32), "sans voisin : le rond, l'étiquette au-dessus")
+        let dessus = MeMark(groups: [P(0, -40)]); precondition(dessus.ring == nil && dessus.name == P(0, 32), "un nombre au-dessus : l'étiquette passe dessous")
+        let pris = MeMark(groups: [P(0, -40), P(0, 40)]); precondition(pris.ring == nil && pris.dot && pris.name == nil, "pris des deux côtés : le rond suffit")
+        let sur = MeMark(groups: [P(6, -5)]); precondition(sur.ring == P(6, -5) && !sur.dot && sur.name?.x == 6, "posé sur un nombre : l'anneau, relié au mot, et rien sur les chiffres")
+        let bord = MeMark(groups: [P(20, 0)]); precondition(bord.ring == P(20, 0) && bord.dot, "à côté du nombre : l'anneau, et ton point à sa vraie place")
+        let serre = MeMark(groups: [P(0, 0), P(0, -50), P(0, 50)]); precondition(serre.ring != nil && serre.name != nil, "« Toi » ne disparaît jamais en entier")
     }
 
     @MainActor static func reseau() {

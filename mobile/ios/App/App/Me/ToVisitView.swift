@@ -45,10 +45,10 @@ struct ToVisitView: View {
         return VStack(alignment: .leading, spacing: T.s3) {
             PosterText(text: Favoris.title(left.filter { !$0.closed }.count), font: .section).foregroundStyle(T.cobalt).fixedSize(horizontal: false, vertical: true).accessibilityAddTraits(.isHeader)
             if let since = store.staleSince, !store.refreshing { OfflineBanner(text: ExploreView.stale(since)) }
-            FilterChip(label: open == 0 || store.staleSince != nil ? "Ouverts maintenant" : "Ouverts maintenant · \(open)", on: openOnly) { set { openOnly.toggle() } }
-                .accessibilityLabel(open == 1 ? "Ouverts maintenant, 1 café" : "Ouverts maintenant, \(open) cafés")
+            FilterChip(label: Opens.chip(open, saved: store.staleSince != nil), on: openOnly) { set { openOnly.toggle() } }
+                .accessibilityLabel(Opens.spoken(open, saved: store.staleSince != nil))
             if shown.isEmpty, openOnly {
-                Text("Aucun n’est ouvert en ce moment.").font(.body).foregroundStyle(T.cobalt).padding(.vertical, T.s4)
+                Text(store.staleSince == nil ? "Aucun n’est ouvert en ce moment." : "Aucun selon l’horaire enregistré.").font(.body).foregroundStyle(T.cobalt).padding(.vertical, T.s4)
             }
             if !shown.isEmpty { rows(shown, now) }
             if !gone.isEmpty { // on n'y ira plus : à part, avec une seule chose à faire

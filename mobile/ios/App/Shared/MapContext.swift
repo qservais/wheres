@@ -244,11 +244,13 @@ struct Backdrop: Equatable {
 struct MeMark: Equatable {
     static let radius: CGFloat = 28 // le plus grand regroupement (src/lib/map-style.ts), son bord compris
     static let label = CGSize(width: 40, height: 24)
-    /// Sur un regroupement : le petit point, pour lui laisser son nombre.
-    let small: Bool
-    /// Pile sur le nombre : un anneau, et il se lit au travers.
-    let hollow: Bool
+    /// Le regroupement qui te contient, son milieu depuis ta position : il porte l'anneau, relié au mot. nil : tu as ton rond entier.
+    let ring: CGPoint?
+    /// Ta vraie place, en petit sur le regroupement, tant qu'elle ne couvre pas son nombre. Sinon l'anneau suffit, et le point revient quand le groupe s'ouvre.
+    let dot: Bool
     let name: CGPoint?
+    /// Ce qu'un nombre de deux chiffres occupe, le petit point compris.
+    static let number = CGSize(width: 17, height: 13)
 
     init(groups: [CGPoint]) {
         let under = groups.filter { hypot($0.x, $0.y) < Self.radius }.min { hypot($0.x, $0.y) < hypot($1.x, $1.y) }
@@ -256,7 +258,7 @@ struct MeMark: Equatable {
         let wide = Self.radius + Self.label.width / 2, high = Self.radius + Self.label.height / 2
         func free(_ at: CGPoint) -> Bool { groups.allSatisfy { abs($0.x - at.x) >= wide || abs($0.y - at.y) >= high } }
         let over = CGPoint(x: base.x, y: base.y - gap), below = CGPoint(x: base.x, y: base.y + gap)
-        small = under != nil; hollow = under.map { hypot($0.x, $0.y) < 8 } ?? false
+        ring = under; dot = under.map { abs($0.x) >= Self.number.width || abs($0.y) >= Self.number.height } ?? true
         name = free(over) ? over : free(below) ? below : under == nil ? nil : over // le petit point seul ne se verrait pas : l'étiquette reste
     }
 }

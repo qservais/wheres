@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Le bon et ce qu'on en fait : le présenter, ses conditions, le ranger une fois servi. Le code n'existe qu'ici et au comptoir, le temps que l'écran est affiché : il quitte la mémoire à la
+/// Le bon et ce qu'on en fait : le présenter, ses conditions, le ranger une fois servi. Le code ne se montre qu'au comptoir, et ne reste que le temps de cet écran : il quitte la mémoire à la
 /// fermeture, et l'écran le couvre dès que l'app n'est plus devant (sélecteur d'apps, appel, centre de contrôle).
 struct BonView: View {
     let id: String
@@ -37,14 +37,12 @@ struct BonView: View {
         let bon = open.bon, usable = bon.usable(on: Heure.key(now))
         return VStack(alignment: .leading, spacing: T.s5) {
             if model.bonState == .failed { OfflineBanner(text: "Le site ne répond pas : on n’a pas pu vérifier si ce bon a déjà servi.") }
+            if usable, size.isAccessibilitySize { present } // très grand texte : l'action avant le ticket, qui prend tout l'écran
             TicketCard {
                 VStack(spacing: T.s3) {
-                    if size.isAccessibilitySize, usable, let code = open.code { BonCode(code: code) } // très grand texte : le code passe avant tout ce qui le repousserait
                     Text(bon.cafe.name).font(.headline)
                     PosterText(text: bon.title, font: .lead).accessibilityLabel(bon.title).accessibilityAddTraits(.isHeader)
-                    if !size.isAccessibilitySize, usable, let code = open.code { BonCode(code: code) }
-                    if usable { Text(bon.counter ? "Le café encode ce code à sa caisse." : "Le café valide le bon avec ce code.").font(.subheadline) }
-                    else { Text(bon.said(now: now)).font(.title3.bold()).padding(.vertical, T.s3) }
+                    if !usable { Text(bon.said(now: now)).font(.title3.bold()).padding(.vertical, T.s3) }
                 }
                 .multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true).padding(.vertical, T.s2)
             } stub: {
@@ -56,34 +54,33 @@ struct BonView: View {
             }
             .foregroundStyle(T.cobalt)
             if let note { Text(note).font(.body.bold()).foregroundStyle(T.cobalt).fixedSize(horizontal: false, vertical: true) }
-            if usable {
-                Button("Présenter") { Haptic.action(); counter = true }.buttonStyle(ActStyle(main: true)).accessibilityHint("Affiche le code en grand, pour le comptoir")
-                    .fullScreenCover(isPresented: $counter) { CounterView(id: id, model: model).environmentObject(router) }
-            }
+            if usable, !size.isAccessibilitySize { present }
             VStack(alignment: .leading, spacing: T.s2) {
                 if let about = open.about { Text(about) }
                 if usable { Text("Un bon sert une seule fois, uniquement chez \(bon.cafe.name).") }
                 if let got = open.gotOn { Text("Obtenu le \(Shop.day(got, now: now)).") }
             }
             .font(.subheadline).foregroundStyle(T.muted).fixedSize(horizontal: false, vertical: true)
-            if usable, bon.counter { manage }
-            if let cafe = router.store.cafe(bon.cafe.route) { Button { router.route(cafe.url, fromWeb: true) } label: { NavRow(title: "Voir \(bon.cafe.name)", icon: "cup.and.saucer") }.buttonStyle(PressStyle()) }
+            VStack(spacing: 0) {
+                if let cafe = router.store.cafe(bon.cafe.route) { Button { router.route(cafe.url, fromWeb: true) } label: { NavRow(title: "Voir \(bon.cafe.name)", icon: "cup.and.saucer") }.buttonStyle(PressStyle()) }
+                if usable, bon.counter { manage }
+            }
         }
+    }
+
+    private var present: some View {
+        Button("Présenter") { Haptic.action(); counter = true }.buttonStyle(ActStyle(main: true)).accessibilityHint("Affiche le code en grand, pour le comptoir")
+            .fullScreenCover(isPresented: $counter) { CounterView(id: id, model: model).environmentObject(router) }
     }
 
     /// Le ranger n'est pas le présenter : avec un code comptoir, personne d'autre que le membre ne dit au site qu'il a servi.
     private var manage: some View {
-        VStack(alignment: .leading, spacing: T.s2) {
-            Text("Déjà utilisé ?").font(.headline).accessibilityAddTraits(.isHeader)
-            Text("Le café ne nous prévient pas. Range ton bon une fois servi.").font(.subheadline).fixedSize(horizontal: false, vertical: true)
-            Button { asking = true } label: { HStack(spacing: T.s2) { if model.busy == id { ProgressView().tint(T.cobalt) }; Text("Je l’ai utilisé") } }
-                .buttonStyle(SmallAct()).disabled(model.busy != nil).padding(.top, T.s1)
-                .alert("Tu as utilisé ce bon ?", isPresented: $asking) {
-                    Button("Je l’ai utilisé") { use() }
-                    Button("Annuler", role: .cancel) {}
-                } message: { Text("Il passera dans « Utilisés ou expirés » et son code ne s’affichera plus. C’est définitif.") }
-        }
-        .foregroundStyle(T.cobalt)
+        Button { asking = true } label: { NavRow(title: "Je l’ai utilisé", icon: "checkmark", busy: model.busy == id, leads: false) }
+            .buttonStyle(PressStyle()).disabled(model.busy != nil)
+            .alert("Tu as utilisé ce bon ?", isPresented: $asking) {
+                Button("Je l’ai utilisé") { use() }
+                Button("Annuler", role: .cancel) {}
+            } message: { Text("Le café ne nous prévient pas, c’est à toi de le dire. Ton bon passera dans « Utilisés ou expirés » et son code ne s’affichera plus. C’est définitif.") }
     }
 
     private func use() {
@@ -97,10 +94,10 @@ struct BonView: View {
     }
 }
 
-/// Le code, entier : sur une ligne tant qu'il y tient, sinon il se réduit, puis passe à la ligne. Couvert dès que l'app n'est plus devant.
+/// Le code, entier : le plus grand qui tienne sur une ligne ; trop long même en petit, il passe à la ligne. Couvert dès que l'app n'est plus devant.
 struct BonCode: View {
     let code: String
-    var side: CGFloat = 52
+    private static let sizes: [CGFloat] = [120, 108, 96, 86, 78, 70, 62, 54, 46, 40, 34, 28]
     @Environment(\.scenePhase) private var phase
     var body: some View {
         let front = phase == .active
@@ -109,8 +106,8 @@ struct BonCode: View {
             Group {
                 if front {
                     ViewThatFits(in: .horizontal) {
-                        ForEach([side, side * 0.75, side * 0.55], id: \.self) { Text(code).font(face($0)).lineLimit(1).fixedSize() }
-                        Text(code).font(face(side * 0.55)).multilineTextAlignment(.center)
+                        ForEach(Self.sizes, id: \.self) { Text(code).font(face($0)).lineLimit(1).fixedSize() }
+                        Text(code).font(face(34)).multilineTextAlignment(.center)
                     }
                     .textSelection(.enabled)
                 } else { Text("Code masqué").font(face(24)) }
@@ -145,7 +142,7 @@ struct CounterView: View {
                     else if model.bonState == .missing { StateMessage(title: "Bon introuvable", text: "Il n’est pas dans tes bons.", drawing: "Vide") { EmptyView() } }
                     else { Waiting(label: "Chargement de ton bon").frame(height: 240) }
                 }
-                .padding(.horizontal, T.s4).padding(.vertical, T.s4).frame(maxWidth: .infinity, minHeight: g.size.height)
+                .padding(.horizontal, T.s4).padding(.bottom, T.s4).frame(maxWidth: .infinity, minHeight: g.size.height)
             }
         }
         .safeAreaInset(edge: .top, spacing: 0) {
@@ -167,27 +164,30 @@ struct CounterView: View {
         let bon = open.bon, usable = bon.usable(on: Heure.key(now))
         if model.bonState == .failed { OfflineBanner(text: "Le site ne répond pas : on n’a pas pu vérifier si ce bon a déjà servi.") }
         TicketCard {
-            VStack(spacing: T.s4) {
-                if usable, let code = open.code { BonCode(code: code, side: 72) } else { Text(bon.said(now: now)).font(.title2.bold()).padding(.vertical, T.s5) }
+            VStack(spacing: T.s5) {
+                Spacer(minLength: 0)
+                if usable, let code = open.code { BonCode(code: code) } else { Text(bon.said(now: now)).font(.title2.bold()).padding(.vertical, T.s5) }
                 if size.isAccessibilitySize { place(bon, now, usable) } else { gift(bon, usable) } // très grand texte : où et jusqu'à quand, avant le reste
+                Spacer(minLength: 0)
             }
-            .multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true).padding(.vertical, T.s4)
+            .multilineTextAlignment(.center).padding(.vertical, T.s2)
         } stub: {
             VStack(spacing: T.s2) { if size.isAccessibilitySize { gift(bon, usable) } else { place(bon, now, usable) } }
-            .multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true).padding(.vertical, T.s2)
+            .multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true).padding(.vertical, T.s4)
         }
         .foregroundStyle(T.cobalt)
         if forgets { Button { handed = true; dismiss(); router.nav.push(.shop(.bon(id))) } label: { MoreText(text: "Détails du bon") }.buttonStyle(PressStyle()) }
     }
     @ViewBuilder private func gift(_ bon: Shop.Bon, _ usable: Bool) -> some View {
-        PosterText(text: bon.title, font: .poster).accessibilityLabel(bon.title).accessibilityAddTraits(.isHeader)
-        if usable { Text(bon.counter ? "Le café encode ce code à sa caisse." : "Le café valide le bon avec ce code.").font(.body) }
+        PosterText(text: bon.title, font: .poster).fixedSize(horizontal: false, vertical: true).accessibilityLabel(bon.title).accessibilityAddTraits(.isHeader)
+        if usable { Text(bon.counter ? "Le café encode ce code à sa caisse." : "Le café valide le bon avec ce code.").font(.body).fixedSize(horizontal: false, vertical: true) }
     }
     private func place(_ bon: Shop.Bon, _ now: Date, _ usable: Bool) -> some View {
         VStack(spacing: T.s1) {
-            Text(bon.cafe.name).font(.title3.bold())
-            Text(bon.cafe.address).font(.body)
-            if usable { Text(bon.lastDay.map { "Valable jusqu’au \(Shop.day($0, now: now)) compris" } ?? "Sans date limite").font(.body.bold()).padding(.top, T.s2) }
+            Text(bon.cafe.name).font(.title2.bold())
+            Text(bon.cafe.address).font(.title3)
+            if usable { Text(bon.lastDay.map { "Valable jusqu’au \(Shop.day($0, now: now)) compris" } ?? "Sans date limite").font(.title3.bold()).padding(.top, T.s2) }
         }
+        .fixedSize(horizontal: false, vertical: true)
     }
 }

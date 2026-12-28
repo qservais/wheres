@@ -60,7 +60,7 @@ Le même kit, en SwiftUI : `mobile/ios/App/App/Design/`. Galerie des composants 
 |---|---|
 | Couleurs, espacements, hauteurs | `T.cobalt`, `T.s4`, `T.tap`… Texte discret et filets se renforcent seuls en contraste accru |
 | Titres (Bowlby One) | `.poster`, `.lead`, `.section`, `.bar` ; le texte prend les styles du système, tout suit la taille de texte de l'iPhone |
-| Titre en très grand texte | `PosterText` : la plus grande taille où aucun mot ne se coupe (`SectionTitle` s'en sert) |
+| Titre en très grand texte | `PosterText` : la plus grande taille où aucun mot ne se coupe, lignes serrées (`SectionTitle` s'en sert) |
 | Mouvement | `Motion.touch`, `.change`, `.morph`, sans rebond ; `.beat`, le cœur qu'on donne, est le seul rebond |
 | Vibration | `Haptic.choice` (un choix change), `.action` (une action part), `.success` (gain confirmé par le serveur) |
 | Commandes | `ActStyle`, `PressStyle`, `FilterChip`, `Seg`, `NavRow`, `SearchField`, `OpenLine` |

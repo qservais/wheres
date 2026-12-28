@@ -17,7 +17,7 @@ struct FilterSheet: View {
                     Spacer()
                     if !filter.isEmpty { Button("Tout effacer") { Haptic.choice(); filter = ExploreFilter() }.buttonStyle(SmallAct()) }
                 }
-                group("Moment", [Self.now, "ouvert", "demain"], label: { $0 == Self.now ? $0 : label($0) }, on: { $0 == Self.now ? filter.openNow : filter.tags.contains($0) }) { if $0 == Self.now { filter.openNow.toggle() } else { flip($0) } }
+                group("Moment", [Self.now, "ouvert", "demain"], label: { $0 == Self.now ? Opens.chip(0, saved: store.staleSince != nil) : label($0) }, on: { $0 == Self.now ? filter.openNow : filter.tags.contains($0) }) { if $0 == Self.now { filter.openNow.toggle() } else { flip($0) } }
                 if router.signedIn == true || filter.tags.contains(Envies.unvisited) { group("Ton passeport", [Envies.unvisited], label: label, on: filter.tags.contains, toggle: flip) }
                 if VisitsNeeded.stops(filter, store) { VisitsNeeded(visits: store.visits, filter: $filter) }
                 group("Quartier", ExploreFilter.quartiers(in: store.cafes), label: { $0 }, on: { filter.quartier == $0 }) { filter.quartier = filter.quartier == $0 ? nil : $0 }
