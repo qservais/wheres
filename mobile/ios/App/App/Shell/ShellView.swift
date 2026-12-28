@@ -120,7 +120,7 @@ private struct TabStack: View {
                 case .web(let page): UnknownPage(path: router.nav.address(page)).modifier(DockRoom())
                 case .me(let screen): MeDestination(screen: screen, model: router.mine, store: router.store).modifier(DockRoom())
                 case .shop(let screen): ShopDestination(screen: screen, active: router.nav.tab == tab && path.last == .shop(screen), model: router.shop).modifier(DockRoom())
-                case .club(let screen): ClubDestination(screen: screen, active: router.nav.tab == tab && path.last == .club(screen), store: router.store).modifier(DockRoom())
+                case .club(let screen): ClubDestination(screen: screen, active: router.nav.tab == tab && path.last == .club(screen), store: router.store).id(screen.page).modifier(DockRoom()) // un lien reçu remplace une page par une autre à la même place
                 }
             }
         }
