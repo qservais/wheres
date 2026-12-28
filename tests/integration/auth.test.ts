@@ -267,6 +267,13 @@ describe('session (middleware)', () => {
     broken.mockRestore(); log.mockRestore();
   });
 
+  it('écriture d’un script pendant une panne de session : 503, jamais 401 (l’app oublierait le membre)', async () => {
+    const guard = (locals: object) => { try { requireUser({ url: new URL(`${ORIGIN}/api/favorites/`), locals: locals as App.Locals }); } catch (e) { if (e instanceof HttpError) return e.response; } throw new Error('aucune réponse levée'); };
+    expect(guard({ user: null }).status).toBe(401);
+    const down = guard({ user: null, authDown: true });
+    expect([down.status, down.headers.get('retry-after'), down.headers.get('cache-control')]).toEqual([503, '30', 'private, no-store']);
+  });
+
   it('jour d’activité : un écran natif (/api/me/) le note, une fois par jour ; les autres lectures non', async () => {
     const cookie = await signIn('natif@example.com', '10.0.1.7');
     const days = async () => (await env.DB.prepare("SELECT COUNT(*) n FROM activity_days WHERE user_id = (SELECT id FROM user WHERE email = 'natif@example.com')").first<{ n: number }>())!.n;
