@@ -103,7 +103,7 @@ struct StampSheet: View {
             } label: {
                 Label("Un autre jour ?", systemImage: "calendar").font(.body.bold()).foregroundStyle(T.cobalt).frame(minHeight: T.tap)
             }
-            .disabled(flow.busy).tint(T.cobalt)
+            .disabled(flow.busy)
         }
         Button("Annuler") { dismiss() }.buttonStyle(ActStyle()).disabled(flow.busy)
     }

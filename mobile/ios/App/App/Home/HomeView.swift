@@ -141,7 +141,7 @@ struct HomeView: View {
     private func headline(_ shown: [Cafe]) -> some View {
         let one = shown.count == 1, open = one ? "ouvert en ce moment" : "ouverts en ce moment", fits = one ? "correspond" : "correspondent"
         let alone = filter.active == 1 && filter.query.trimmingCharacters(in: .whitespaces).isEmpty
-        let says = !filter.openNow ? fits : alone ? open : "\(fits), \(open)"
+        let says = !filter.openNow ? fits : alone ? open : one ? "correspond et est ouvert" : "correspondent et sont ouverts"
         return VStack(alignment: .leading, spacing: 2) {
             Text((shown.count == 1 ? "1 café" : "\(shown.count) cafés").poster).font(.poster).minimumScaleFactor(0.6)
             Text("\(says), sur les \(store.cafes.count) du guide").font(.subheadline.weight(.semibold))

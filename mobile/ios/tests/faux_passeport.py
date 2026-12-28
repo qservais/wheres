@@ -29,7 +29,7 @@ def visits():
         status = "souvenir" if i > 40 else "declared" if i % 5 == 3 else "confirmed"
         d = day(2 + i * 8)
         out.append({"id": f"01DEMO{i:02d}", "day": None if i == 43 else d[:7] if i == 42 else d, "status": status, "drink": DRINKS[i % 5], "cafe": place(i),
-                    "note": "En terrasse, avec un livre. La table du fond est la bonne." if i == 0 else None, "photo": "/api/visits/01DEMO02/photo/" if i == 2 else None})
+                    "note": "En terrasse, avec un livre. La table du fond est la bonne." if i == 0 else None, "photo": "/api/visits/01DEMO02/photo/" if i in (2, 6) else None})  # 6 : au journal de la fiche aussi
     out += [{"id": f"01PASSE{i}", "day": d, "status": "souvenir", "drink": None, "cafe": {**place(0), "id": c}, "note": None, "photo": None} for i, (c, d) in enumerate(added.items())]
     return [{**v, **edits.get(v["id"], {})} for v in out if v["id"] not in gone]
 
