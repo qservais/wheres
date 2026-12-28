@@ -1,9 +1,9 @@
 import { env } from 'cloudflare:workers';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { eq } from 'drizzle-orm';
 import type { Db } from '../../src/db/client';
 import * as s from '../../src/db/schema';
-import { addPastVisits, addVisit, deleteVisit, InvalidVisitError, listVisits } from '../../src/domain/collection';
+import { addPastVisits, addVisit, deleteVisit, InvalidVisitError, listVisits, setVisitDate } from '../../src/domain/collection';
 import { cafeRegulars, leaderboard, rankOf, updateProfile } from '../../src/domain/leaderboard';
 import { balance } from '../../src/domain/woffees';
 import { exportAccount } from '../../src/domain/account';
@@ -20,6 +20,8 @@ beforeEach(async () => {
 });
 const here = (i: number) => ({ lat: LIEGE.lat + i * 0.001, lon: LIEGE.lon, accuracy: 10 }); // sur place au café k<i>
 const retroBalance = async () => (await db.select().from(s.woffeeLedger).where(eq(s.woffeeLedger.reason, 'retro'))).reduce((n, r) => n + r.amount, 0);
+
+afterEach(() => { vi.useRealTimers(); });
 
 describe('visites passées (souvenirs)', () => {
   it('+5 une seule fois par café, même avec plusieurs souvenirs', async () => {
@@ -109,6 +111,28 @@ describe('visites passées (souvenirs)', () => {
     }), u1));
     expect(await (await json({ items: [{ cafeId: 'k3', visitedOn: '2020-01-05' }] })).json()).toEqual({ added: 1, woffees: 5, newBadges: [], stickers: [], completedCities: [] });
     expect((await json({ items: [{ cafeId: 'nope' }] })).status).toBe(404);
+  });
+
+  it('API : le même envoi (même `cle`) renvoyé un autre jour ne compte pas deux fois', async () => {
+    vi.useFakeTimers({ toFake: ['Date'], now: NOW });
+    const send = async (cle: unknown, items: object[], user = u1) => {
+      const res = await postPast(apiCtx(new Request('https://wheres.coffee/api/visits/past/', {
+        method: 'POST', body: JSON.stringify({ cle, items }), headers: { 'content-type': 'application/json', accept: 'application/json' },
+      }), user));
+      return res.ok ? ((await res.json()) as { added: number }).added : res.status;
+    };
+    const items = [{ cafeId: 'k1' }, { cafeId: 'k2', visitedOn: '2024-03' }];
+    expect(await send('envoi-0001', items)).toBe(2);
+    const before = await balance(db, 'u1'), k2 = (await listVisits(db, 'u1')).find((v) => v.cafeId === 'k2')!;
+    await setVisitDate(db, 'u1', k2.id, '2024-03-09', NOW); // corrigé avant le renvoi : c'est toujours le même souvenir
+    vi.setSystemTime(+NOW + 2 * 864e5);
+    expect(await send('envoi-0001', items)).toBe(0);
+    expect(await listVisits(db, 'u1')).toHaveLength(2);
+    expect(await balance(db, 'u1')).toBe(before);
+    expect(await send('envoi-0001', [...items, { cafeId: 'k3' }])).toBe(1); // un café de plus n'est pas perdu
+    expect(await send('envoi-0002', [{ cafeId: 'k1' }])).toBe(1); // autre envoi
+    expect(await send('envoi-0001', items, await seedUser(db, 'u2'))).toBe(2); // la clé d'un membre ne bloque pas un autre
+    for (const bad of ['court', 'a'.repeat(65), 'avec espace', 12345678]) expect(await send(bad, items)).toBe(422);
   });
 
   it('l’export RGPD contient la précision du souvenir', async () => {

@@ -7,9 +7,9 @@ Décision du 28/12/2026 : plus aucune page du site dans le cadre de l'app iPhone
 | Connexion | Routes de Better Auth sous `/api/auth/` : Apple et Google par jeton, code et lien par e-mail | rien |
 | Réglages, pseudo | `GET /api/me/settings/`, `POST /api/profile/` | `POST /api/me/settings/`, un champ à la fois |
 | Se déconnecter | `POST /api/auth/sign-out` | rien |
-| Supprimer mon compte | `POST /api/account/delete/` | sa réponse JSON, et 503 en panne de session |
+| Supprimer mon compte | `POST /api/account/delete/` | sa réponse JSON, 503 en panne de session, et `who` : 409 si le compte connecté n'est plus celui qui a confirmé |
 | Corriger un passage | boisson, note, photo, suppression | la réponse JSON de `POST /api/visits/{id}/date/` |
-| Remplir mon passeport | `POST /api/visits/past/`, `GET /api/cafes.json?city=`, `cafes` du journal | les stickers gagnés, nommés et dessinés |
+| Remplir mon passeport | `POST /api/visits/past/`, `GET /api/cafes.json?city=`, `cafes` du journal | les stickers gagnés, nommés et dessinés, et `cle` : un renvoi ne compte jamais deux fois |
 | Mon document | | `GET /api/me/document/` |
 | Passeport d'une autre ville | `cities` de `GET /api/me/passport/`, `?ville=` du journal | rien |
 | Page d'un membre, d'un ami, lien d'invitation | `POST /api/friends/`, `shareUrl` de `GET /api/me/friends/` | `GET /api/members/{pseudo}/` |
@@ -24,6 +24,17 @@ Décision du 28/12/2026 : plus aucune page du site dans le cadre de l'app iPhone
 | Cafés ouverts aujourd'hui | horaires de `GET /api/cafes.json` | rien |
 | Se désinscrire du récap | `emailRecap` des réglages ; lien d'un e-mail, sans connexion : `POST /fr/desabonnement/?t={jeton}`, 200 si c'est coupé, 400 si le lien est abîmé. Demander avant d'envoyer, jamais à l'ouverture | rien |
 | Passeport et accueil d'un invité | écrans fixes, cafés de `GET /api/cafes.json` | rien |
+
+## Deux protections à l'envoi
+
+**Supprimer mon compte**, corps JSON `{ "who": "…" }`, facultatif : les 8 premiers caractères de l'identifiant du membre, comme la balise `wc-me`. Si c'est un autre compte qui est connecté : 409 `{ "error": "autre_compte" }`, rien n'est supprimé. Sans `who`, rien ne change. Un `who` envoyé dans un formulaire est ignoré.
+
+**Souvenirs**, corps JSON `{ "cle": "…", "items": […] }`. `cle` est facultative, de 8 à 64 caractères parmi `A-Z a-z 0-9 _ -`, sinon 422.
+
+- Une clé par envoi, tirée quand le membre valide. La garder pour renvoyer après une réponse perdue, en tirer une autre dès que la liste ou une date change.
+- Le renvoi répond 200 avec `added: 0` : tout est déjà au passeport. Il n'ajoute rien, même un autre jour, même si le passage a été redaté entre-temps. Un café absent du premier envoi, lui, est ajouté.
+- Sans `cle`, seul un renvoi le même jour est écarté : un souvenir sans date renvoyé le lendemain compterait deux fois.
+- Un souvenir supprimé puis renvoyé avec la même clé revient.
 
 ## Limites connues
 

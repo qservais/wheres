@@ -433,12 +433,12 @@ L'app se sert des routes du site, avec sa session, en formulaire. `Accept: appli
 | Tous mes réglages | `POST /api/me/settings/` | ce qui change, et rien d'autre : voir plus bas | les réglages relus, comme `GET`, ou `{ error }` 422, 409 |
 | Se déconnecter | `POST /api/auth/sign-out` | corps JSON `{}`, en-tête `Origin` (voir « Connexion ») | `{ success }`, cookies effacés |
 | Exporter mes données | `GET /api/account/export/` | | un fichier JSON |
-| Supprimer mon compte | `POST /api/account/delete/` | connexion de moins de 24 h | `{ deleted }`, ou 403 `{ error: "confirmer", message }` : se reconnecter, puis redemander |
+| Supprimer mon compte | `POST /api/account/delete/` | connexion de moins de 24 h ; JSON `{ who? }` | `{ deleted }`, ou 403 `{ error: "confirmer", message }` : se reconnecter, puis redemander ; 409 `{ error: "autre_compte" }` |
 | Date d'un passage | `POST /api/visits/{id}/date/` | `visitedOn` (AAAA-MM-JJ) | `{ visitedOn }`, ou 422 `{ error: "date", message }` : futur, doublon, ou passage confirmé sur place |
 | Boisson d'un passage | `POST /api/visits/{id}/drink/` | `drink` (vide efface) | `{ drink }` |
 | Note et photo d'un passage | `POST /api/visits/{id}/note/` | `note?`, `photo?` | `{ ok }` |
 | Supprimer un passage | `POST /api/visits/{id}/delete/` | | `{ balance }` |
-| Souvenirs | `POST /api/visits/past/` | JSON `{ items: [{ cafeId, visitedOn? }] }` | `{ added, woffees, newBadges, stickers, completedCities }` : `stickers` nomme et dessine `newBadges`, comme `POST /api/me/stickers/` |
+| Souvenirs | `POST /api/visits/past/` | JSON `{ cle?, items: [{ cafeId, visitedOn? }] }` | `{ added, woffees, newBadges, stickers, completedCities }` : `stickers` nomme et dessine `newBadges`, comme `POST /api/me/stickers/` |
 | Échanger une offre | `POST /api/shop/redeem/` | `offerId`, `key` (ULID tiré par l'app : la même clé ne débite qu'une fois) | `{ id, code, balance, sticker }` ou `{ error }` |
 | Échanger un sticker | `POST /api/shop/sticker/` | `stickerId` | `{ stickerId, price, balance }` ou `{ error }` |
 | Bon à code comptoir utilisé | `POST /api/shop/used/` | `bon` | `{ id, usedAt }` ou `{ error }` |

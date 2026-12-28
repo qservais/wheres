@@ -167,6 +167,11 @@ const PAST_MONTH = /^\d{4}-(0[1-9]|1[0-2])$/;
 export interface PastVisitInput { cafeId: string; visitedOn?: string | null } // 'AAAA-MM-JJ', 'AAAA-MM' ou rien (date inconnue)
 export interface PastVisitsResult { added: Visit[]; woffees: number; newBadges: string[]; completedCities: string[] }
 
+async function keyedVisitId(userId: string, key: string, cafeId: string): Promise<string> {
+  const h = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(JSON.stringify([userId, key, cafeId])));
+  return [...new Uint8Array(h, 0, 16)].map((b) => b.toString(16).padStart(2, '0')).join('');
+}
+
 /** Date stockée et précision d'un souvenir. Jamais dans le futur, pas avant 2000. */
 export function pastVisitDate(raw: string | null | undefined, now = new Date()): { visitedOn: string; retro: NonNullable<Visit['retro']> } {
   const today = todayInBrussels(now);
@@ -182,8 +187,10 @@ export function pastVisitDate(raw: string | null | undefined, now = new Date()):
  * +5 woffees une seule fois par café (ref retro:<cafeId>), et rien si une autre visite de ce café a déjà rapporté.
  * Un jour déjà consigné pour ce café est conservé tel quel (index unique, la visite existante l'emporte).
  * Tout ou rien : une date invalide ou un café invisible rejette l'appel avant toute écriture.
+ * `key` : clé d'envoi tirée par l'app. L'id du passage en découle, la clé primaire écarte donc le renvoi, même un autre jour ou après une correction de date.
+ * shortcut: un souvenir supprimé puis renvoyé avec la même clé revient, garder les clés dans une table si cela arrive.
  */
-export async function addPastVisits(db: Db, userId: string, items: PastVisitInput[], now = new Date()): Promise<PastVisitsResult> {
+export async function addPastVisits(db: Db, userId: string, items: PastVisitInput[], now = new Date(), key?: string): Promise<PastVisitsResult> {
   if (items.length > PAST_VISITS_MAX) throw new InvalidVisitError(`${PAST_VISITS_MAX} cafés au plus par envoi`);
   const unique = [...new Map(items.map((i) => [i.cafeId, i])).values()];
   const dated = unique.map((i) => ({ cafeId: i.cafeId, ...pastVisitDate(i.visitedOn, now) }));
@@ -196,8 +203,9 @@ export async function addPastVisits(db: Db, userId: string, items: PastVisitInpu
 
   const before = new Set((await db.selectDistinct({ cafeId: visits.cafeId }).from(visits).where(eq(visits.userId, userId))).map((r) => r.cafeId));
   // Une requête par ligne, en un seul batch : D1 limite à 100 paramètres liés par requête.
-  const [first, ...rest] = dated.map((d) => db.insert(visits).values({
-    id: ulid(), userId, cafeId: d.cafeId, visitedOn: d.visitedOn, retro: d.retro, confirmation: 'declared', createdAt: now,
+  const visitIds = await Promise.all(ids.map((cafeId) => (key ? keyedVisitId(userId, key, cafeId) : ulid())));
+  const [first, ...rest] = dated.map((d, i) => db.insert(visits).values({
+    id: visitIds[i], userId, cafeId: d.cafeId, visitedOn: d.visitedOn, retro: d.retro, confirmation: 'declared', createdAt: now,
   }).onConflictDoNothing().returning());
   const added = (await db.batch([first, ...rest])).flat();
 
