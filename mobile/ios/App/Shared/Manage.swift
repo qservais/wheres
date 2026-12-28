@@ -8,6 +8,25 @@ typealias FormFields = [(String, String)]
 
 // MARK: Horaires
 
+/// Ce qui empêche d'envoyer, et le champ concerné, par son intitulé : la phrase s'affiche dessous, et l'écran y va. Sans champ, elle est en fin de page.
+struct Fault: Equatable {
+    let text: String
+    var at: String?
+    /// Chaque essai compte : la même erreur, touchée deux fois, ramène encore à son champ et se redit.
+    private let essai = UUID()
+    init(_ text: String, at: String? = nil) { self.text = text; self.at = at }
+}
+
+/// Un jour particulier : férié, congé, horaire d'exception. Rien n'est choisi d'avance, sauf la date du jour.
+struct SpecialDay: Equatable {
+    var day: String, closed: Bool?, slot = Slot(), note = ""
+    init(day: String) { self.day = day }
+    var problem: String? { closed == nil ? "Ouvert ou fermé ce jour-là ?" : closed == false ? Slot.problem([slot]) : nil }
+    var fields: FormFields {
+        [("section", "exception"), ("date", day)] + (closed == true ? [("closed", "on")] : [("opens", Slot.field(slot.opens)), ("closes", Slot.field(slot.closes))]) + (note.isEmpty ? [] : [("note", note)])
+    }
+}
+
 /// Un créneau, en minutes. Une fermeture avant l'ouverture tombe le lendemain.
 struct Slot: Hashable, Identifiable {
     var id = UUID()
@@ -237,6 +256,8 @@ struct GestionVerdict: Equatable {
         return v
     }
 
+    /// Quelque chose est écrit ou coché. Repris après une reconnexion, le texte compte encore.
+    var touched: Bool { self != GestionVerdict(act, about) }
     var needsSource: Bool { act == .accept || act == .correct }
     var needsManager: Bool { about.decision.managerMustKnow && (needsSource || act == .undo && about.value.kind != "photo") }
     var openTwins: [GestionCase.Twin] { needsSource || act == .refuse ? about.twins.filter(\.open) : [] }

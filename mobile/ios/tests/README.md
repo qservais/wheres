@@ -245,7 +245,7 @@ xcrun simctl launch <udid> coffee.wheres.app -WCStampBase http://127.0.0.1:8765 
 
 Scénarios (`gerant` : gérant et administrateur ; `echo loin > mobile/ios/tests/scenario`, fichier ignoré par git) : `membre`, `invite`, `loin`, `panne` (503), `muet` (visite enregistrée, réponse jamais rendue), `retour` (les 2 h de « Rebonjour ! » tenues pour écoulées). Le faux site répond aussi à `GET /api/visits/?cafeId=`. Étapes du pilote propres au tampon : `tamponner` (bouton de la fiche), `stamp` (tampon central), `scroll:feuille:confirmer`, `scroll:feuille:noter`, `scroll:feuille:fermer`. `-WCStampBase` n'existe que dans un build Debug.
 
-Membres, classement, ville, textes, espace gérant, revendication et Gestion : `faux_club.py`, refus compris (codes du comptoir et cas en tête du fichier). Scénarios de plus : `vieux` (gérant et admin, connexion de plus de 24 h), `concurrent` (la fiche change pendant la correction : 409).
+Membres, classement, ville, textes, espace gérant, revendication et Gestion : `faux_club.py`, refus compris (codes du comptoir et cas en tête du fichier). Scénarios de plus : `attend` (gérant avec un seul avis, sans réponse : tous ses formulaires doivent s'ouvrir), `vieux` (gérant et admin, connexion de plus de 24 h), `concurrent` (la fiche change pendant la correction : 409).
 
 Le faux site ne passe pas par le relais WebView. Pour exercer le vrai `POST /api/visits/` et le vrai relais, sans toucher la production : le site du dépôt lancé en local sur une base jetable, derrière un proxy HTTPS local (`proxy-local.mjs`), et l'app Debug pointée dessus par `-WCSiteBase`.
 

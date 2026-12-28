@@ -110,7 +110,7 @@ private struct IdentityForm: View {
                         .textContentType(.username).textInputAutocapitalization(.never).autocorrectionDisabled().keyboardType(.asciiCapable)
                         .focused($typing, equals: .handle).submitLabel(.next).onSubmit { typing = .name }
                 }
-                if let problem = model.refused[Self.key] { Problem(text: problem) }
+                problem(.handle)
                 hint("3 à 24 caractères\u{00A0}: minuscules, chiffres, tirets. Il apparaît sur ta page membre et tes avis si ton profil est public, et au classement si tu y participes. Un pseudo n’est pas anonyme par nature.")
             }
             VStack(alignment: .leading, spacing: T.s2) {
@@ -119,10 +119,13 @@ private struct IdentityForm: View {
                         .textContentType(.nickname).focused($typing, equals: .name).submitLabel(.done)
                         .onChange(of: name) { if $0.count > 40 { name = String($0.prefix(40)) } }
                 }
+                problem(.name)
                 hint("Affiché sur ton passeport. Le classement et tes avis utilisent ton pseudo.")
             }
+            problem(nil)
         }
     }
+    @ViewBuilder private func problem(_ field: IdentityField?) -> some View { if let said = model.refused[Self.key], IdentityField(refusal: said) == field { Problem(text: said) } }
     private func hint(_ text: String) -> some View { Text(text).font(.subheadline).foregroundStyle(T.muted).fixedSize(horizontal: false, vertical: true) }
     private func save() {
         typing = nil

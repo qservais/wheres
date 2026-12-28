@@ -213,13 +213,19 @@ struct PhotoField: View {
         return await Task.detached(priority: .userInitiated) { PhotoPrep.jpeg(raw) }.value
     }
 }
-private struct Thumb: View {
+/// L'image choisie, décodée une fois. `whole` : entière, dans cette hauteur ; sinon une bande recadrée.
+struct Thumb: View {
     let data: Data
+    var whole: CGFloat?
+    var label = "Photo choisie"
     @State private var image: UIImage?
     var body: some View {
-        T.paperLo.frame(maxWidth: .infinity).frame(height: 180).overlay { if let image { Image(uiImage: image).resizable().scaledToFill() } }.clipped()
+        Group {
+            if let whole { if let image { Image(uiImage: image).resizable().scaledToFit().frame(maxWidth: .infinity, maxHeight: whole) } else { Color.clear.frame(height: whole) } }
+            else { T.paperLo.frame(maxWidth: .infinity).frame(height: 180).overlay { if let image { Image(uiImage: image).resizable().scaledToFill() } }.clipped() }
+        }
             .task(id: data) { image = UIImage(data: data) }
-            .accessibilityElement().accessibilityLabel("Photo choisie").accessibilityAddTraits(.isImage)
+            .accessibilityElement().accessibilityLabel(label).accessibilityAddTraits(.isImage)
     }
 }
 

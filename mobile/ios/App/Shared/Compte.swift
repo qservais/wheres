@@ -1,5 +1,14 @@
 import Foundation
 
+/// Le champ dont parle un refus de « Pseudo et nom ». Une panne ne vise aucun champ : elle se dit en fin de formulaire.
+enum IdentityField: Equatable {
+    case handle, name
+    init?(refusal text: String) {
+        let t = text.lowercased()
+        if t.contains("nom public") { self = .name } else if t.contains("pseudo") { self = .handle } else { return nil }
+    }
+}
+
 // La connexion et le compte, sans interface : ce que répondent Better Auth, POST /api/me/settings/ et POST /api/account/delete/, et ce qu'on en dit.
 // Aucun jeton, code ni adresse ne se garde ici. Prouvé en ligne de commande (mobile/ios/tests/compte-test.swift). Les écrans sont dans App/Account/.
 

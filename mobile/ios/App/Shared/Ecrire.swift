@@ -218,6 +218,9 @@ struct Proposal: Equatable {
     /// Partie sans réponse. Elle ne change plus : la même, avec la même clé, ou rien.
     var unsure = false
 
+    /// Ce que la personne a rempli, sans les étapes de l'envoi : s'il change, l'erreur affichée ne vaut plus.
+    var written: Proposal { var p = self; p.ready = false; p.unsure = false; p.distinct = false; return p }
+
     init(kind: String? = nil, key: String = UUID().uuidString) { self.kind = kind; self.key = key }
     subscript(_ name: String) -> String {
         get { values[name] ?? "" }

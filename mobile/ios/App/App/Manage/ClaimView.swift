@@ -82,7 +82,7 @@ struct ClaimView: View {
                 if loading { ProgressView().tint(T.cobalt).accessibilityLabel("Lecture de la photo") }
                 if let paper {
                     Label(paperName, systemImage: "checkmark.circle.fill").font(.body.bold()).foregroundStyle(T.cobalt).fixedSize(horizontal: false, vertical: true).accessibilityLabel("Document choisi : \(paperName)")
-                    if let image = UIImage(data: paper.data) { Image(uiImage: image).resizable().scaledToFit().frame(maxHeight: 200).accessibilityLabel("Aperçu du document") }
+                    if paper.type.hasPrefix("image/") { Thumb(data: paper.data, whole: 200, label: "Aperçu du document") }
                 }
                 Flow(spacing: T.s2) {
                     Button("Choisir un fichier") { picking = true }.buttonStyle(SmallAct())

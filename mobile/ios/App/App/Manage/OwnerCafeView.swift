@@ -14,29 +14,31 @@ struct OwnerCafeView: View {
     var body: some View {
         PageFrame(title: desk.heard.value?.cafe.name ?? "Ma fiche", active: active, read: { await desk.follow(api) }, compact: true) {
             DeskGate(desk: desk, guest: "Connecte-toi avec le compte qui gère ton café.", absent: ("Fiche introuvable", "Ce compte ne gère pas cette fiche.")) { owner in
-                Text(owner.cafe.address).font(.body).foregroundStyle(T.cobalt)
-                OwnerPending(pending: owner.pending)
-                if !waiting(owner).isEmpty { OwnerReviews(title: "Avis sans réponse", reviews: Array(waiting(owner).prefix(2))) { form = .reply($0) } }
-                MeGroup {
-                    SiteRow(title: "Valider un bon", icon: "ticket", detail: "Le code que ton client te montre", path: "/fr/proprietaire/")
-                    SiteRow(title: "Voir la fiche publique", icon: "eye", path: owner.cafe.url)
-                }
-                OwnerHours(owner: owner) { form = .hours } special: { form = .special }
-                OwnerFacts(cafe: owner.cafe) { form = .infos }
-                MeGroup(title: "Photos", note: "Vérifiées avant d’être publiées.") { Button("Proposer une photo") { form = .photo }.buttonStyle(ActStyle()).padding(.top, T.s2) }
-                OwnerReviews(title: "Avis", reviews: Array(waiting(owner).dropFirst(2)) + owner.reviews.filter { $0.reply != nil }, none: owner.reviews.isEmpty) { form = .reply($0) }
-                    .sheet(item: $form) { form in // dans le contenu protégé : une session finie ferme aussi la feuille
-                        Group {
-                            switch form {
-                            case .hours: HoursForm(desk: desk, api: api, owner: owner)
-                            case .special: SpecialForm(desk: desk, api: api)
-                            case .infos: InfosForm(desk: desk, api: api, owner: owner)
-                            case .photo: PhotoForm(desk: desk, api: api, name: owner.cafe.name)
-                            case .reply(let review): ReplyForm(desk: desk, review: review)
-                            }
-                        }
-                        .environmentObject(router)
+                VStack(alignment: .leading, spacing: T.s5) {
+                    Text(owner.cafe.address).font(.body).foregroundStyle(T.cobalt)
+                    OwnerPending(pending: owner.pending)
+                    if !waiting(owner).isEmpty { OwnerReviews(title: "Avis sans réponse", reviews: Array(waiting(owner).prefix(2))) { form = .reply($0) } }
+                    MeGroup {
+                        SiteRow(title: "Valider un bon", icon: "ticket", detail: "Le code que ton client te montre", path: "/fr/proprietaire/")
+                        SiteRow(title: "Voir la fiche publique", icon: "eye", path: owner.cafe.url)
                     }
+                    OwnerHours(owner: owner) { form = .hours } special: { form = .special }
+                    OwnerFacts(cafe: owner.cafe) { form = .infos }
+                    MeGroup(title: "Photos", note: "Vérifiées avant d’être publiées.") { Button("Proposer une photo") { form = .photo }.buttonStyle(ActStyle()).padding(.top, T.s2) }
+                    OwnerReviews(title: "Avis", reviews: Array(waiting(owner).dropFirst(2)) + owner.reviews.filter { $0.reply != nil }, none: owner.reviews.isEmpty) { form = .reply($0) }
+                }
+                .sheet(item: $form) { form in // dans le contenu protégé : une session finie ferme aussi la feuille ; et sur la pile entière, toujours là
+                    Group {
+                        switch form {
+                        case .hours: HoursForm(desk: desk, api: api, owner: owner)
+                        case .special: SpecialForm(desk: desk, api: api)
+                        case .infos: InfosForm(desk: desk, api: api, owner: owner)
+                        case .photo: PhotoForm(desk: desk, api: api, name: owner.cafe.name)
+                        case .reply(let review): ReplyForm(desk: desk, review: review)
+                        }
+                    }
+                    .environmentObject(router)
+                }
             }
         }
     }
@@ -129,9 +131,9 @@ private struct OwnerReviews: View {
             if none { Text("Aucun avis.").font(.body).foregroundStyle(T.muted) }
             ForEach(reviews) { r in
                 VStack(alignment: .leading, spacing: T.s2) {
-                    Text(r.author).font(.body.bold())
-                    Text(r.body).font(.body)
-                    if let said = r.reply { Text("Ta réponse").font(.footnote.bold()).foregroundStyle(T.muted); Text(said).font(.body) } else { Button("Répondre") { reply(r) }.buttonStyle(SmallAct()).accessibilityLabel("Répondre à \(r.author)") }
+                    Text("« \(r.body) »").font(r.reply == nil ? .title3.weight(.semibold) : .body) // sa voix d'abord, en grand tant qu'elle attend
+                    Text(r.author).font(.subheadline.bold()).foregroundStyle(T.muted)
+                    if let said = r.reply { Text("Ta réponse").font(.footnote.bold()).foregroundStyle(T.muted); Text(said).font(.body) } else { Button("Répondre") { reply(r) }.buttonStyle(SmallAct(main: true)).padding(.top, T.s1).accessibilityLabel("Répondre à \(r.author)") }
                 }
                 .foregroundStyle(T.cobalt).fixedSize(horizontal: false, vertical: true).padding(.vertical, T.s3).frame(maxWidth: .infinity, alignment: .leading).overlay(alignment: .bottom) { Hairline() }
             }
@@ -192,26 +194,24 @@ private struct HoursForm: View {
 private struct SpecialForm: View {
     @ObservedObject var desk: Desk<OwnerCafe>
     let api: String
-    @State private var day = Heure.key(Date())
-    @State private var closed: Bool?
-    @State private var slot = Slot()
-    @State private var note = ""
+    private static func blank() -> SpecialDay { SpecialDay(day: Heure.key(Date())) }
+    @State private var old = blank()
+    @State private var form = blank()
     @State private var fault: Fault?
     @Environment(\.dismiss) private var dismiss
     var body: some View {
         FormSheet(title: "Annoncer un jour", button: "Publier ce jour", busy: desk.sending, dirty: dirty, fault: fault, send: send) {
-            DayPicker(label: "Date", key: $day, from: Cafe.calendar.startOfDay(for: Date()))
-            Choices(label: "Ce jour-là", items: [(true, "Fermé"), (false, "Ouvert")], on: $closed)
-            if closed == false { VStack(alignment: .leading, spacing: 0) { SlotEditor(slot: $slot) } }
-            DeskField(label: "Précision, facultative", hint: "Congés de fin d’année", text: $note, limit: 140)
+            DayPicker(label: "Date", key: $form.day, from: Cafe.calendar.startOfDay(for: Date()))
+            Choices(label: "Ce jour-là", items: [(true, "Fermé"), (false, "Ouvert")], on: $form.closed)
+            if form.closed == false { VStack(alignment: .leading, spacing: 0) { SlotEditor(slot: $form.slot) } }
+            DeskField(label: "Précision, facultative", hint: "Congés de fin d’année", text: $form.note, limit: 140)
         }
     }
-    private var dirty: Bool { closed != nil || !note.isEmpty }
+    private var dirty: Bool { form != old }
     private func send() {
-        fault = (closed == nil ? "Ouvert ou fermé ce jour-là ?" : closed == false ? Slot.problem([slot]) : nil).map { Fault($0, at: "Ce jour-là") }
+        fault = form.problem.map { Fault($0, at: "Ce jour-là") }
         guard fault == nil else { return }
-        let hours: FormFields = closed == true ? [("closed", "on")] : [("opens", Slot.field(slot.opens)), ("closes", Slot.field(slot.closes))]
-        Task { fault = await save(desk, api, [("section", "exception"), ("date", day)] + hours + (note.isEmpty ? [] : [("note", note)]), dismiss: dismiss) }
+        Task { fault = await save(desk, api, form.fields, dismiss: dismiss) }
     }
 }
 
@@ -257,7 +257,7 @@ private struct PhotoForm: View {
     @Environment(\.dismiss) private var dismiss
     var body: some View {
         FormSheet(title: "Proposer une photo", button: "Envoyer la photo", busy: desk.sending, dirty: dirty, fault: fault, send: send) {
-            if let photo, let image = UIImage(data: photo) { Image(uiImage: image).resizable().scaledToFit().frame(maxHeight: 320).frame(maxWidth: .infinity).accessibilityLabel("La photo choisie") }
+            if let photo { Thumb(data: photo, whole: 320) }
             PhotosPicker(selection: $item, matching: .images) { if loading { ProgressView().tint(T.cobalt).accessibilityLabel("Chargement") } else { Text(photo == nil ? "Choisir une photo" : "Changer de photo") } }.buttonStyle(ActStyle()).disabled(desk.sending).modifier(FaultMark(label: Self.pick))
             DeskField(label: "Crédit affiché, facultatif", hint: name, text: $credit, limit: 120)
             Pledge(text: Self.pledge, on: $rights)

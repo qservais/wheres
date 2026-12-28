@@ -41,17 +41,20 @@ struct CachetView: View {
     let id: String
     let day: String?
     let side: CGFloat
+    /// Le passage d'un ami : sa date ne se partage pas, l'emblème de la maison prend sa place.
+    var undated = false
     var body: some View {
         let c = Cachet(id), text = Jour.cachet(day), small = max(11, side * 0.135)
         ZStack {
             CachetEdge(frame: c.frame).stroke(lineWidth: side * 0.032)
             CachetEdge(frame: c.frame).scale(0.87).stroke(lineWidth: max(0.75, side * 0.01))
+            if undated { Image("NavBean").resizable().frame(width: side * 0.4, height: side * 0.4) }
             VStack(spacing: -side * 0.065) {
                 Text(text.month.poster).font(.system(size: small, weight: .heavy))
                 if let d = text.day { Text(d).font(.custom("BowlbyOne-Regular", fixedSize: side * 0.27)) }
                 Text(text.year.poster).font(.system(size: small, weight: .heavy).monospacedDigit())
             }
-            .offset(y: c.frame == .arch ? side * 0.06 : 0)
+            .offset(y: c.frame == .arch ? side * 0.06 : 0).opacity(undated ? 0 : 1)
         }
         .foregroundStyle(c.ink.color).frame(width: side, height: side).rotationEffect(.degrees(c.tilt)).opacity(0.92) // l'encre laisse voir le papier
         .accessibilityHidden(true)

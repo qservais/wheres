@@ -4,12 +4,6 @@ import SwiftUI
 
 // Les champs de l'espace gérant et de la Gestion, posés sur le kit de la maison.
 
-/// Ce qui empêche d'envoyer, et le champ concerné, par son intitulé : la phrase s'affiche dessous, et l'écran y va. Sans champ, elle est en fin de page.
-struct Fault: Equatable {
-    let text: String
-    var at: String?
-    init(_ text: String, at: String? = nil) { self.text = text; self.at = at }
-}
 extension EnvironmentValues { @Entry var fault: Fault? }
 struct FaultMark: ViewModifier {
     let label: String

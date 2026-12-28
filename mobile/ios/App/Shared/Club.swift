@@ -36,6 +36,11 @@ enum Sent: Equatable {
     static let lost = "Le service ne répond pas. L’envoi a peut-être abouti : vérifie avant de recommencer."
 }
 
+extension Passport {
+    /// Pour la tête de Moi : les derniers stickers collés. Un sticker gagné mais pas encore découvert ne se montre pas ici.
+    var latest: [Sticker] { Array(stickers.filter { $0.seen && $0.art != nil }.sorted { ($0.awardedOn ?? "") > ($1.awardedOn ?? "") }.prefix(3)) }
+}
+
 /// La page publique d'un membre (GET /api/members/{pseudo}/), et où en est l'amitié pour qui la lit.
 struct ClubMember: Decodable, Equatable {
     struct Friend: Decodable, Equatable {

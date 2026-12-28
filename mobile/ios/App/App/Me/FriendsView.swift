@@ -4,6 +4,7 @@ import SwiftUI
 struct FriendsView: View {
     @ObservedObject var model: MeModel
     @EnvironmentObject private var router: AppRouter
+    @Environment(\.dynamicTypeSize) private var size
     @State private var handle = ""
     @State private var answer: (ok: Bool, text: String)?
     /// Retirer ou bloquer se confirme : rien ne l'annule d'ici.
@@ -32,18 +33,24 @@ struct FriendsView: View {
     }
 
     private func incoming(_ list: [Friends.Request], sees: String) -> some View {
-        MeGroup(title: "Demandes reçues", note: sees) { // ce qu'on partage se lit avant d'accepter
+        MeGroup(title: "Demandes reçues") {
             ForEach(list) { r in
+                let first = r.id == list.first?.id
                 VStack(alignment: .leading, spacing: T.s2) {
-                    name(r.name, r.url)
+                    if let url = r.url { name(r.name, url) } else { Text(r.name).font(.title3.bold()).fixedSize(horizontal: false, vertical: true) }
+                    if first { Text("Une fois amis, vous voyez les cafés tamponnés l’un de l’autre.").font(.subheadline).fixedSize(horizontal: false, vertical: true) } // lu avant d'accepter ; tout le détail est juste dessous
                     SideBySide(alignment: .center, gap: T.s2) {
                         Button("Accepter") { send(.accept, r.id, r.name) }.buttonStyle(SmallAct(main: true)).accessibilityLabel("Accepter \(r.name)")
                         Button("Refuser") { send(.drop, r.id, r.name) }.buttonStyle(SmallAct()).accessibilityLabel("Refuser \(r.name)")
                         more(r.name) { Button(role: .destructive) { asking = Asked(act: .block, id: r.id, name: r.name) } label: { Label("Bloquer", systemImage: "nosign") } }
                     }
                     .disabled(model.busy.contains(r.id))
+                    if first {
+                        DisclosureGroup { Text(sees).font(.subheadline).foregroundStyle(T.muted).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading).padding(.bottom, T.s2) } label: { Text("Ce que chacun voit").font(.subheadline.weight(.semibold)) }
+                            .disclosureGroupStyle(Unfold())
+                    }
                 }
-                .padding(.vertical, T.s3).frame(maxWidth: .infinity, alignment: .leading).overlay(alignment: .bottom) { Hairline() }
+                .foregroundStyle(T.cobalt).padding(.vertical, T.s2).frame(maxWidth: .infinity, alignment: .leading).overlay(alignment: .bottom) { Hairline() }
             }
         }
     }
@@ -110,16 +117,24 @@ struct FriendsView: View {
                         more(f.name) { Button(role: .destructive) { asking = Asked(act: .drop, id: f.id, name: f.name) } label: { Label("Retirer de mes amis", systemImage: "person.badge.minus") } }
                             .disabled(model.busy.contains(f.id))
                     }
-                    ForEach(f.last, id: \.self) { seen in
-                        Button { router.route(SitePath.url(seen.url), fromWeb: true) } label: {
-                            NavRow(title: seen.name, value: seen.week, line: false).padding(.leading, T.s4)
-                        }
-                        .buttonStyle(PressStyle()).accessibilityHint("Ouvre la fiche")
-                    }
+                    if size.isAccessibilitySize { ForEach(f.last, id: \.self) { stamp($0) } }
+                    else if !f.last.isEmpty { Rangs(columns: 3, gap: T.s2) { ForEach(f.last, id: \.self) { stamp($0) } }.padding(.bottom, T.s2) }
                 }
                 .padding(.vertical, T.s2).overlay(alignment: .bottom) { Hairline() }
             }
         }
+    }
+
+    /// Un café où cet ami a un tampon : le cachet, le lieu, la semaine. Le jour n'est pas partagé.
+    private func stamp(_ seen: Friends.Seen) -> some View {
+        Button { router.route(SitePath.url(seen.url), fromWeb: true) } label: {
+            VStack(spacing: 2) {
+                CachetView(id: seen.url, day: nil, side: 72, undated: true).padding(.bottom, T.s1)
+                Text(seen.name).font(.subheadline.bold()); Text(seen.week).font(.footnote).foregroundStyle(T.muted)
+            }
+            .foregroundStyle(T.cobalt).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity)
+        }
+        .buttonStyle(PressStyle()).accessibilityElement(children: .combine).accessibilityHint("Ouvre la fiche")
     }
 
     private func more<Items: View>(_ name: String, @ViewBuilder _ items: () -> Items) -> some View {
@@ -151,6 +166,7 @@ struct ContributionsView: View {
                     }
                     .padding(.vertical, T.s4)
                 } else {
+                    Text("Toi seul vois cette page.").font(.subheadline).foregroundStyle(T.muted)
                     ForEach(mine.groups, id: \.title) { g in MeGroup(title: g.title) { ForEach(g.items) { row($0) } } }
                     Button("Proposer un café") { router.visit(Self.propose) }.buttonStyle(ActStyle())
                 }
@@ -165,7 +181,7 @@ struct ContributionsView: View {
 
     private func row(_ c: Contributions.Item) -> some View {
         let day = Heure.date(c.day).map { Heure.day($0, now: Clock.now()) } ?? c.day
-        let line = NavRow(title: c.name, icon: c.status == "accepted" ? "checkmark.circle.fill" : c.open ? "clock" : "minus.circle", detail: (c.open || c.status == "accepted" ? "" : "\(c.statusLabel)\n") + "\(c.kindLabel) · \(day)", leads: c.url != nil, line: false)
+        let line = NavRow(title: c.name, icon: c.status == "accepted" ? "checkmark.circle.fill" : c.open ? "clock" : "minus.circle", detail: (c.saysStatus ? "\(c.statusLabel)\n" : "") + "\(c.kindLabel) · \(day)", leads: c.url != nil, line: false)
         return VStack(alignment: .leading, spacing: 0) {
             if let url = c.url {
                 Button { router.route(SitePath.url(url), fromWeb: true) } label: { line }.buttonStyle(PressStyle()).accessibilityHint("Ouvre la fiche")

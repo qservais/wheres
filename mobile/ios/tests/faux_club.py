@@ -2,7 +2,7 @@
 
 Tout est inventé, l'état vit le temps du script, `/reset/` le remet à neuf. Scénarios : gerant (gère le Café Exemple, et administre : la Gestion répond 404 aux
 autres), vieux (gérant et admin, connexion de plus d'un jour : aucune décision ne passe), invite, panne et indispo (503), muet (l'envoi est enregistré,
-sa réponse n'arrive pas), neuf (rien), concurrent (gérant : la fiche change entre la lecture et l'envoi, 409).
+sa réponse n'arrive pas), neuf (rien), attend (gérant : un seul avis, sans réponse), concurrent (gérant : la fiche change entre la lecture et l'envoi, 409).
 Bons au comptoir : K7MZ-3QXA passe une fois, DEJA-UTIL a servi, AILL-EURS est d'un autre café, ATTE-NDRE répond 429, le reste est inconnu.
 """
 import copy, time, urllib.parse
@@ -136,7 +136,7 @@ def get(path, query, s, world):
         return None
     if s in ("panne", "indispo"):
         return DOWN
-    manager = s in ("gerant", "vieux", "concurrent")
+    manager = s in ("gerant", "vieux", "concurrent", "attend")
     if p[0] == "members" and len(p) == 2:
         return member(p[1], s, world)
     if p[0] == "leaderboard":
@@ -164,7 +164,10 @@ def get(path, query, s, world):
                          "claims": [{"id": c["id"], "cafeId": i, "cafeName": names[i], "sentOn": c["sentOn"], "status": "pending", "statusLabel": "En attente"} for i, c in state["claims"].items()]}, {}
         if not manager or p[1] != CAFE["id"]:
             return 403, "Accès refusé".encode(), {}
-        return 200, {"signedIn": True, "seen": seen(), **{k: v for k, v in state["owner"].items() if k != "turn"}}, {}
+        owner = {k: v for k, v in state["owner"].items() if k != "turn"}
+        if s == "attend":
+            owner["reviews"] = owner["reviews"][:1]
+        return 200, {"signedIn": True, "seen": seen(), **owner}, {}
     if s == "invite":
         return SIGN_IN
     if s not in ("gerant", "vieux"):
@@ -196,7 +199,7 @@ def post(path, form, s):
         return DOWN
     if s == "invite":
         return SIGN_IN
-    manager, owner = s in ("gerant", "vieux", "concurrent"), state["owner"]
+    manager, owner = s in ("gerant", "vieux", "concurrent", "attend"), state["owner"]
     if p[0] == "claims":
         id = f.get("cafeId")
         if id not in (CAFE["id"], OTHER["id"]):

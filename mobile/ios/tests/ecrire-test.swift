@@ -110,6 +110,9 @@ import ImageIO
         let raw = NSMutableData(), d = CGImageDestinationCreateWithData(raw, "public.tiff" as CFString, 1, nil)!
         CGImageDestinationAddImage(d, c.makeImage()!, [kCGImagePropertyOrientation: 6, kCGImagePropertyGPSDictionary: [kCGImagePropertyGPSLatitude: 50.6, kCGImagePropertyGPSLatitudeRef: "N"], kCGImagePropertyExifDictionary: [kCGImagePropertyExifUserComment: "SECRET"]] as [CFString: Any] as CFDictionary)
         precondition(CGImageDestinationFinalize(d))
+        var asked = Proposal(kind: "photo"); let before = asked.written
+        asked.ready = true; precondition(asked.written == before, "relire n'est pas changer")
+        asked.photo = Data([1]); precondition(asked.written != before); asked.photo = nil; asked.kind = "hours"; precondition(asked.written != before, "la photo ou le sujet change : l'erreur d'avant ne vaut plus")
         let props = { (x: Data) in CGImageSourceCopyPropertiesAtIndex(CGImageSourceCreateWithData(x as CFData, nil)!, 0, nil) as! [CFString: Any] }
         precondition(props(raw as Data)[kCGImagePropertyGPSDictionary] != nil, "l'original porte bien une position")
         let out = PhotoPrep.jpeg(raw as Data)!, p = props(out)

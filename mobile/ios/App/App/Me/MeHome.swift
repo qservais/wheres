@@ -8,34 +8,30 @@ struct MeHome: View {
     var body: some View {
         MePage(screen: .me, title: "Moi", parts: [.me, .contributions]) {
             MeData(part: .me, value: model.me, guest: "Connecte-toi pour garder tes adresses à visiter, tes tampons et tes stickers. Pas de mot de passe à retenir.", model: model) { me in
-                VStack(alignment: .leading, spacing: T.s3) {
-                    WhoHead(initial: me.initial, name: me.name) {
-                        if let page = me.profileUrl {
-                            Button { router.visit(page) } label: { MoreText(text: "Ma page publique", font: .subheadline.weight(.semibold)) }.buttonStyle(PressStyle())
-                        } else { Text("Profil privé").font(.subheadline).foregroundStyle(T.muted) }
-                    }
+                VStack(alignment: .leading, spacing: T.s4) {
+                    Holder(me: me, active: router.path.last == .me(.me))
                     news(me)
                 }
                 MeGroup(title: "Mon activité") {
-                    MeLink(title: "À visiter", icon: "bookmark", value: me.counts.toVisit == 0 ? nil : "\(me.counts.toVisit)", to: .screen(.toVisit))
-                    MeLink(title: "Mes amis", icon: "person.2", value: me.counts.friendRequests == 0 ? nil : plural(me.counts.friendRequests, "demande", "demandes"), to: .screen(.friends))
-                    MeLink(title: "Mes contributions", icon: "lightbulb", detail: model.contributions?.detail, to: .screen(.contributions))
-                    MeLink(title: "Classement", icon: "trophy", to: .site("/fr/classement/"))
+                    MeLink(title: "À visiter", value: me.counts.toVisit == 0 ? nil : "\(me.counts.toVisit)", to: .screen(.toVisit))
+                    MeLink(title: "Mes amis", value: me.counts.friendRequests == 0 ? nil : plural(me.counts.friendRequests, "demande", "demandes"), to: .screen(.friends))
+                    MeLink(title: "Mes contributions", detail: model.contributions?.detail, to: .screen(.contributions))
+                    MeLink(title: "Classement", to: .site("/fr/classement/"))
                 }
                 if me.manager || me.admin {
                     MeGroup(title: "Gérer") {
-                        if me.manager { MeLink(title: "Espace gérant", icon: "storefront", to: .site("/fr/proprietaire/")) }
-                        if me.admin { MeLink(title: "Gestion", icon: "tray.full", value: me.counts.gestion == 0 ? nil : "\(me.counts.gestion)", to: .site("/fr/profil/gestion/")) }
+                        if me.manager { MeLink(title: "Espace gérant", to: .site("/fr/proprietaire/")) }
+                        if me.admin { MeLink(title: "Gestion", value: me.counts.gestion == 0 ? nil : "\(me.counts.gestion)", to: .site("/fr/profil/gestion/")) }
                     }
                 }
             }
             // Hors de ce qui vient du compte : ces écrans s'ouvrent aussi sans réponse, et sans compte.
             MeGroup(title: router.signedIn == false ? nil : "Mon compte") {
-                if router.signedIn == false { MeLink(title: "À visiter", icon: "bookmark", to: .screen(.toVisit)) }
-                else { MeLink(title: "Mon portefeuille", icon: "list.bullet.rectangle", detail: "Woffees, bons et relevé", value: router.woffees.map(Releve.figure), to: .screen(.woffees)) }
-                MeLink(title: "Réglages", icon: "gearshape", detail: router.signedIn == false ? "Rappels, position et notifications" : "Compte, confidentialité, rappels", to: .screen(.settings))
+                if router.signedIn == false { MeLink(title: "À visiter", to: .screen(.toVisit)) }
+                else { MeLink(title: "Mon portefeuille", detail: "Woffees, bons et relevé", value: router.woffees.map(Releve.figure), to: .screen(.woffees)) }
+                MeLink(title: "Réglages", detail: router.signedIn == false ? "Rappels, position et notifications" : "Compte, confidentialité, rappels", to: .screen(.settings))
             }
-            MeGroup { MeLink(title: "Aide et infos", icon: "questionmark.circle", to: .screen(.help)) }
+            MeGroup { MeLink(title: "Aide et infos", to: .screen(.help)) }
         }
     }
 
@@ -56,6 +52,53 @@ struct MeHome: View {
             .background(RoundedRectangle(cornerRadius: T.s5).fill(T.miel)).dynamicTypeSize(...DynamicTypeSize.accessibility1) // une nouvelle, pas une affiche : elle ne chasse pas le reste de l’écran
         }
         .buttonStyle(PressStyle())
+    }
+}
+
+/// Le titulaire du passeport : son nom, son dernier cachet et ses derniers stickers. Tout le reste est au Passeport, qu'un toucher ouvre.
+private struct Holder: View {
+    let me: Me
+    let active: Bool
+    @EnvironmentObject private var router: AppRouter
+    @State private var heard = Heard<Passport>()
+    @State private var round = 0
+    var body: some View {
+        VStack(alignment: .leading, spacing: T.s3) {
+            VStack(alignment: .leading, spacing: 0) {
+                PosterText(text: me.name.hasPrefix("@") ? String(me.name.dropFirst()) : me.name, font: .poster).accessibilityAddTraits(.isHeader)
+                if let page = me.profileUrl {
+                    Button { router.visit(page) } label: { MoreText(text: "Ma page publique", font: .subheadline.weight(.semibold)) }.buttonStyle(PressStyle())
+                } else { Text("Profil privé").font(.subheadline).foregroundStyle(T.muted) }
+            }
+            if let p = heard.value, p.cafes > 0 {
+                Button { router.go("/fr/passport/") } label: {
+                    VStack(alignment: .leading, spacing: T.s2) {
+                        ViewThatFits(in: .horizontal) { stuck(p, 3); stuck(p, 2); stuck(p, 1) }
+                        Text([plural(p.cafes, "café", "cafés"), p.stickerCount > 0 ? plural(p.stickerCount, "sticker", "stickers") : nil].compactMap { $0 }.joined(separator: ", ")).font(.body.bold())
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle())
+                }
+                .buttonStyle(PressStyle()).accessibilityHint("Ouvre ton passeport")
+            }
+        }
+        .foregroundStyle(T.cobalt)
+        .task(id: [active, router.signedIn, router.rereads, round] as [AnyHashable]) { if active { await read() } }
+        .onReceive(router.passport.$life.dropFirst()) { _ in heard = Heard() }
+        .onReceive(router.passport.$round.dropFirst()) { round = $0 }
+    }
+    /// L'encre d'abord, puis les stickers, collés l'un sur l'autre comme sur une couverture.
+    private func stuck(_ p: Passport, _ n: Int) -> some View {
+        HStack(spacing: -T.s2) {
+            if let v = p.recent.first { CachetView(id: v.id, day: v.day, side: 104).padding(.trailing, T.s4) }
+            ForEach(p.latest.prefix(n)) { s in StickerArt(path: s.art, side: 84).rotationEffect(.degrees(Cachet.tilt(sticker: s.id))) }
+        }
+    }
+    /// Lire seulement : c'est le Passeport qui demande les stickers mérités et les fait découvrir.
+    private func read() async {
+        guard router.signedIn == true else { return }
+        let life = router.passport.life, answer = await router.relay("/api/me/passport/")
+        guard life == router.passport.life, !Task.isCancelled else { return }
+        heard.hear(answer, Passport.init)
     }
 }
 

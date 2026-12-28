@@ -32,7 +32,7 @@ struct ProposeSheet: View {
             } else { Waiting(label: "Chargement").frame(height: 240) }
         } foot: { if !sent, let form, p.kind != nil { foot(form) } }
         .task { await load() }
-        .onChange(of: model.drafts.proposals[slot]?.values) { _ in fault = nil; if !model.busy { model.warn(nil) } }
+        .onChange(of: model.drafts.proposals[slot]?.written) { _ in fault = nil; if !model.busy { model.warn(nil) } }
     }
     private var title: String {
         guard !sent else { return "Merci" }
