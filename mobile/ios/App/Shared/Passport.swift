@@ -137,6 +137,17 @@ struct Heard<Value: Equatable>: Equatable {
     mutating func retrying() { if shown == .failed { shown = .waiting } }
 }
 
+/// Les cafés déjà visités, pour « Pas encore visités ». Ici une liste périmée ment (un café tamponné y paraît nouveau) : une lecture ratée se dit.
+extension Heard where Value == Set<String> {
+    /// Une lecture part. Montré en invité alors qu'on est connecté depuis : on repart de zéro.
+    mutating func asking(signedIn: Bool?) { if signedIn == true, shown == .guest { self = Heard() }; retrying() }
+    mutating func hearVisits(_ answer: SiteAnswer?, signedIn: Bool?) {
+        asking(signedIn: signedIn)
+        hear(answer) { ($0["cafes"] as? [[String: Any]]).map { Set($0.compactMap { $0["id"] as? String }) } }
+        if late { shown = .failed; late = false }
+    }
+}
+
 /// La demande des stickers en attente (POST /api/me/stickers/) : une à la fois, bornée, et jamais avant le délai d'un 429.
 struct Claim: Equatable {
     enum Next: Equatable {
@@ -334,4 +345,4 @@ struct Cachet: Equatable {
 }
 
 /// « 1 passage », « 2 passages » : le singulier vaut pour zéro, comme en français.
-func plural(_ n: Int, _ one: String, _ many: String) -> String { "\(n) \(n < 2 ? one : many)" }
+func plural(_ n: Int, _ one: String, _ many: String) -> String { "\(n.formatted(.number.locale(Locale(identifier: "fr_BE")))) \(n < 2 ? one : many)" }

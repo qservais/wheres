@@ -42,20 +42,22 @@ struct FilterChip: View {
     let on: Bool
     /// Un pictogramme quand la pastille n'est pas cochée (« Filtres »).
     var icon: String?
+    @Environment(\.dynamicTypeSize) private var size
     let toggle: () -> Void
+    private var shape: RoundedRectangle { RoundedRectangle(cornerRadius: size.isAccessibilitySize ? T.s5 : T.tap) } // sur deux lignes, un bout rond mangerait les lettres
     var body: some View {
         Button { Haptic.choice(); toggle() } label: {
             HStack(spacing: 6) {
                 if let icon { Image(icon).resizable().frame(width: 18, height: 18).accessibilityHidden(true) }
                 else if on { Image(systemName: "checkmark").font(.footnote.bold()).accessibilityHidden(true) }
-                Text(label).font(.subheadline.weight(.semibold))
+                Text(label).font(.subheadline.weight(.semibold)).multilineTextAlignment(.leading)
             }
             .foregroundStyle(on ? T.crema : T.cobalt)
-            .padding(.horizontal, T.s4)
+            .padding(.horizontal, T.s4).padding(.vertical, T.s1)
             .frame(minHeight: T.tap)
-            .background(Capsule().fill(on ? T.cobalt : T.paperHi))
-            .overlay(Capsule().strokeBorder(on ? T.cobalt : T.hairline, lineWidth: T.stroke))
-            .contentShape(Capsule())
+            .background(shape.fill(on ? T.cobalt : T.paperHi))
+            .overlay(shape.strokeBorder(on ? T.cobalt : T.hairline, lineWidth: T.stroke))
+            .contentShape(shape)
         }
         .buttonStyle(.plain)
         .accessibilityAddTraits(on ? .isSelected : [])
@@ -68,34 +70,37 @@ struct Seg<ID: Hashable>: View {
     let items: [(id: ID, label: String)]
     let on: ID
     let pick: (ID) -> Void
+    @Environment(\.dynamicTypeSize) private var size
     var body: some View {
-        HStack(spacing: 0) {
+        // Très grand texte : une vue par ligne, à la taille demandée. L'écran ne l'épingle plus alors : trois lignes couvriraient la moitié de la page.
+        let tall = size.isAccessibilitySize, track = RoundedRectangle(cornerRadius: tall ? T.s5 : T.tap)
+        (tall ? AnyLayout(VStackLayout(spacing: 0)) : AnyLayout(HStackLayout(spacing: 0))) {
             ForEach(items, id: \.id) { item in
                 Button { Haptic.choice(); pick(item.id) } label: {
-                    Text(item.label).font(.subheadline.bold()).multilineTextAlignment(.center).lineLimit(2).minimumScaleFactor(0.7)
+                    Text(item.label).font(.subheadline.bold()).multilineTextAlignment(.center).lineLimit(2).minimumScaleFactor(tall ? 1 : 0.7)
                         .foregroundStyle(item.id == on ? T.crema : T.cobalt)
-                        .padding(.horizontal, T.s1).frame(maxWidth: .infinity, minHeight: T.tap)
-                        .background { if item.id == on { Capsule().fill(T.cobalt) } }
-                        .contentShape(Capsule())
+                        .padding(.horizontal, T.s1).padding(.vertical, tall ? T.s1 : 0).frame(maxWidth: .infinity, minHeight: T.tap)
+                        .background { if item.id == on { track.fill(T.cobalt) } }
+                        .contentShape(track)
                 }
                 .buttonStyle(.plain)
                 .accessibilityAddTraits(item.id == on ? .isSelected : [])
-                .accessibilityShowsLargeContentViewer { Text(item.label) } // taille plafonnée : l'appui long l'agrandit
             }
         }
-        .background(Capsule().fill(T.paperLo))
-        .dynamicTypeSize(...DynamicTypeSize.accessibility2) // au-delà, trois vues ne tiennent plus sur une ligne
+        .background(track.fill(T.paperLo))
         .accessibilityElement(children: .contain).accessibilityLabel(label)
     }
 }
 
-/// `AttrChip` : pastille à contour fin, sans action.
+/// `AttrChip` : pastille à contour fin quand elle mène quelque part.
 struct AttrChip: View {
     let label: String
+    /// Rien à toucher : ni papier clair, ni contour.
+    var passive = false
     var body: some View {
         Text(label).font(.subheadline.weight(.semibold)).foregroundStyle(T.cobalt)
-            .padding(.horizontal, 14).padding(.vertical, T.s2)
-            .background(Capsule().fill(T.paperHi)).overlay(Capsule().strokeBorder(T.hairline, lineWidth: T.stroke))
+            .padding(.horizontal, passive ? T.s3 : 14).padding(.vertical, passive ? T.s1 : T.s2)
+            .background(Capsule().fill(passive ? T.paperLo : T.paperHi)).overlay(Capsule().strokeBorder(passive ? .clear : T.hairline, lineWidth: T.stroke))
     }
 }
 
@@ -154,7 +159,7 @@ struct SearchField: View {
 }
 
 /// « Ouvert jusqu’à 18 h », « Fermé Rouvre demain à 8 h 30 », « Horaires à confirmer » : le texte dit l'état, le point l'accompagne
-/// (plein : ouvert ; en anneau sur le Cobalt : fermé ou inconnu).
+/// (plein Cobalt : ouvert ; plein Tomate : fermé ; anneau gris : à confirmer. Sur le Cobalt : plein Miel ou anneau).
 struct OpenLine: View {
     let status: OpenStatus
     var font: Font = .subheadline
@@ -171,6 +176,7 @@ struct OpenLine: View {
         HStack(alignment: .firstTextBaseline, spacing: T.s2) {
             Group {
                 if onCobalt { if status.isOpen { Circle().fill(T.miel) } else { Circle().strokeBorder(T.crema, lineWidth: T.stroke) } }
+                else if status.state == .unsure { Circle().strokeBorder(T.muted, lineWidth: T.stroke) }
                 else { Circle().fill(closed ? T.tomate : T.cobalt) }
             }
             .frame(width: dot, height: dot).alignmentGuide(.firstTextBaseline) { $0[.bottom] - dot / 8 }
@@ -207,6 +213,65 @@ struct PosterText: View {
             Text(text.poster).frame(idealWidth: 0, alignment: .leading)
         }
         .font(font).dynamicTypeSize(...limit)
+    }
+}
+
+/// Un nom ou une phrase qui mène à un écran : le chevron le dit, jamais un soulignement.
+struct MoreText: View {
+    let text: String
+    var font = Font.body.bold()
+    var body: some View {
+        (Text(text) + Text("\u{00A0}") + Text(Image(systemName: "chevron.right")).font(.caption.bold())).font(font).foregroundStyle(T.cobalt).multilineTextAlignment(.leading)
+            .frame(minHeight: T.tap).contentShape(Rectangle()).accessibilityElement(children: .ignore).accessibilityLabel(text)
+    }
+}
+
+/// Un petit ticket : papier clair, contour fin, une encoche ronde de chaque côté.
+struct TicketShape: InsettableShape {
+    var inset: CGFloat = 0
+    /// La hauteur des encoches depuis le bas, au pointillé d'un talon ; nil : à mi-hauteur.
+    var stub: CGFloat?
+    func inset(by amount: CGFloat) -> TicketShape { TicketShape(inset: inset + amount, stub: stub) }
+    func path(in rect: CGRect) -> Path {
+        let r = rect.insetBy(dx: inset, dy: inset), c = T.s3, n = T.s2 - inset, y = stub.map { rect.maxY - $0 } ?? r.midY
+        return Path { p in
+            p.move(to: CGPoint(x: r.minX + c, y: r.minY))
+            p.addArc(tangent1End: CGPoint(x: r.maxX, y: r.minY), tangent2End: CGPoint(x: r.maxX, y: r.midY), radius: c)
+            p.addArc(center: CGPoint(x: r.maxX, y: y), radius: n, startAngle: .degrees(270), endAngle: .degrees(90), clockwise: true)
+            p.addArc(tangent1End: CGPoint(x: r.maxX, y: r.maxY), tangent2End: CGPoint(x: r.midX, y: r.maxY), radius: c)
+            p.addArc(tangent1End: CGPoint(x: r.minX, y: r.maxY), tangent2End: CGPoint(x: r.minX, y: r.midY), radius: c)
+            p.addArc(center: CGPoint(x: r.minX, y: y), radius: n, startAngle: .degrees(90), endAngle: .degrees(270), clockwise: true)
+            p.addArc(tangent1End: CGPoint(x: r.minX, y: r.minY), tangent2End: CGPoint(x: r.midX, y: r.minY), radius: c)
+            p.closeSubpath()
+        }
+    }
+}
+
+// Une règle pour tout écran poussé : il ouvre sur son titre en grand, dans la page ; la barre le reprend quand il a défilé, comme sur la fiche.
+// Les quatre racines, elles, gardent leur titre à gauche dans la barre.
+struct PageTitle: View {
+    let text: String
+    var body: some View {
+        PosterText(text: text, font: .poster).foregroundStyle(T.cobalt).fixedSize(horizontal: false, vertical: true).accessibilityAddTraits(.isHeader)
+            .background(GeometryReader { g in Color.clear.preference(key: PagePast.self, value: g.frame(in: .named(PageBar.space)).maxY < 0) })
+    }
+}
+/// nil : pas de grand titre dans la page (elle se charge, ou il est déjà loin) : la barre porte le sien.
+private struct PagePast: PreferenceKey { static var defaultValue: Bool? { nil }; static func reduce(value: inout Bool?, nextValue: () -> Bool?) { if let next = nextValue() { value = value == true || next } } }
+/// À poser sur le défilement qui porte un PageTitle.
+struct PageBar: ViewModifier {
+    static let space = "page"
+    let title: String
+    @State private var past: Bool? = false
+    func body(content: Content) -> some View {
+        content.coordinateSpace(name: Self.space).onPreferenceChange(PagePast.self) { past = $0 }
+            .navigationTitle(title).navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .principal) {
+                    Text(title.poster).font(.barTitle).foregroundStyle(T.cobalt).lineLimit(1).minimumScaleFactor(0.7).opacity(past == false ? 0 : 1).animation(Motion.change, value: past).accessibilityHidden(true)
+                }
+            }
+            .toolbarBackground(T.crema, for: .navigationBar).toolbarBackground(.visible, for: .navigationBar)
     }
 }
 

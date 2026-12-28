@@ -19,7 +19,7 @@ struct Galerie: View {
     @Environment(\.accessibilityReduceMotion) private var still
 
     var body: some View {
-        Color.clear.aspectRatio(1.4, contentMode: .fit)
+        Color.clear.aspectRatio(1.65, contentMode: .fit)
             .overlay {
                 TabView(selection: $page) {
                     ForEach(Array(photos.enumerated()), id: \.offset) { i, photo in RemoteImage(url: photo.url, others: photo.others).tag(i) } // l'ordre est l'identité : une même photo peut revenir

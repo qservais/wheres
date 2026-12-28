@@ -62,16 +62,18 @@ struct Releve: Decodable, Equatable {
     struct Line: Decodable, Equatable { let day, label: String; let amount, balance: Int }
     let woffees: Int
     let entries: [Line]
-    static func said(_ n: Int) -> String { abs(n) <= 1 ? "\(n) woffee" : "\(n) woffees" }
+    static func figure(_ n: Int) -> String { n.formatted(.number.locale(Locale(identifier: "fr_BE"))) }
+    static func said(_ n: Int) -> String { figure(n) + (abs(n) <= 1 ? " woffee" : " woffees") }
     /// « + 30 », « − 130 » : le signe se lit, la couleur n'y est pour rien.
-    static func signed(_ n: Int) -> String { (n < 0 ? "\u{2212}" : "+") + "\u{202F}\(abs(n))" }
+    static func signed(_ n: Int) -> String { (n < 0 ? "\u{2212}" : "+") + "\u{202F}" + figure(abs(n)) }
 }
 
 struct Reglages: Decodable, Equatable {
-    struct Device: Decodable, Equatable { let dhab, manies, pres: Bool }
-    struct Blocked: Decodable, Equatable { let id: String }
+    struct Device: Decodable, Equatable { let dhab, manies, pres: Bool; let dhabSince: String? }
+    struct Blocked: Decodable, Equatable, Identifiable { let id, name, since: String }
     let handle: String?
     let publicName: String?
+    let lang: String
     let profilePublic, rankingOptIn, friendsHideVisits, emailRecap, visitQuestions: Bool
     let device: Device
     let blocked: [Blocked]
@@ -104,10 +106,11 @@ struct Favoris: Decodable, Equatable {
 /// Une réponse du site à une lecture privée. Seul un 200 qui le dit vaut déconnexion ; tout le reste est une panne.
 enum MeAnswer<T: Decodable> {
     case silent, failed, guest, data(T)
-    init(_ answer: (status: Int, body: [String: Any])?) {
+    /// `guests` : la lecture a aussi un contenu sans compte (la Boutique).
+    init(_ answer: (status: Int, body: [String: Any])?, guests: Bool = false) {
         guard let answer else { self = .silent; return }
         guard answer.status == 200, let signedIn = answer.body["signedIn"] as? Bool else { self = .failed; return }
-        guard signedIn else { self = .guest; return }
+        guard signedIn || guests else { self = .guest; return }
         if JSONSerialization.isValidJSONObject(answer.body), let data = try? JSONSerialization.data(withJSONObject: answer.body), let read = try? JSONDecoder().decode(T.self, from: data) { self = .data(read) } else { self = .failed }
     }
 }

@@ -65,6 +65,7 @@ enum DesignTokens {
     static let stamp: CGFloat = 56
     static let stampRise: CGFloat = 10
     static let dockRoom: CGFloat = 82
+    static let dockFade: CGFloat = 54
     static let dockMax: CGFloat = 460
     static let fsPoster: CGFloat = 30
     static let fsSection: CGFloat = 20

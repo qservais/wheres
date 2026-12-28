@@ -56,6 +56,13 @@ final class AppRouter: NSObject, ObservableObject, WKScriptMessageHandler {
     /// Moi, À visiter et leurs écrans (App/Me/).
     private(set) lazy var mine = MeModel(router: self)
     private(set) lazy var passport = PassportModel(router: self)
+    /// La Boutique et les bons (App/Shop/).
+    private(set) lazy var shop = ShopModel(router: self)
+    /// Le compte (App/Account/) : la connexion en cours, et les rappels de cet iPhone.
+    private(set) lazy var login = LoginModel(router: self)
+    private(set) lazy var reminders = Reminders(router: self)
+    /// Ce qu'on écrit (App/Write/) : les brouillons et leur envoi.
+    private(set) lazy var write = WriteModel(router: self)
     @Published var woffees: Int?
     @Published var initial: String?
     @Published var wish: Wish?
@@ -73,13 +80,19 @@ final class AppRouter: NSObject, ObservableObject, WKScriptMessageHandler {
     /// et à savoir où mène le signet. Aucun cookie n'est inspecté.
     @Published private var account = Account()
     var signedIn: Bool? { account.signedIn }
-    /// Tout ce que le site dit de la connexion passe par ici. `who` : un repère du compte, en mémoire seulement.
-    func learned(signedIn: Bool?, who: String? = nil) {
+    /// Le repère du compte ouvert ; « » : un invité ; nil : on ne sait pas.
+    var who: String? { account.signedIn == false ? "" : account.who }
+    /// Tout ce que le site dit de la connexion passe par ici. `who` : un repère du compte, en mémoire seulement. `left` : le membre est parti exprès ;
+    /// sinon sa session a expiré, et ses brouillons l'attendent.
+    func learned(signedIn: Bool?, who: String? = nil, left: Bool = false) {
+        if signedIn == false, !left { write.lapse() }
         var next = account
         let gone = next.learn(signedIn: signedIn, who: who)
         if next != account { account = next }
         if next.signedIn == false { if woffees != nil { woffees = nil }; if initial != nil { initial = nil } }
-        if gone { forgetMember() }
+        if gone { closeExport(); forgetMember() }
+        guard Self.isV3, signedIn != nil else { return }
+        if gone, next.signedIn == true { login.found() } else { login.recheck() } // un autre compte que celui qu'on croyait : il se dit à l'écran
     }
     /// Une seule source par café (CafeMember) : deux fiches ouvertes du même café disent toujours la même chose.
     private var members: [CafeRoute: CafeMember] = [:]
@@ -106,39 +119,46 @@ final class AppRouter: NSObject, ObservableObject, WKScriptMessageHandler {
         network.start(queue: .main)
     }
     /// Une page du site est à l'écran : ce que les fiches ouvertes savent des avis se vérifie au retour.
-    func doubtMembers() { members.values.forEach { $0.doubt() }; mine.doubt() }
+    func doubtMembers() { members.values.forEach { $0.doubt() }; mine.doubt(); shop.doubt() }
     /// Le membre est parti, ou un autre est là : rien du précédent ne reste, ni à l'écran, ni dans les images gardées, ni dans une intention.
     private func forgetMember() {
         woffees = nil; initial = nil; wish = nil
-        members.values.forEach { $0.forget() }; mine.forget()
-        if Self.isV3 { nav.dropOthersPages(); stage.forget(); map.visited = []; passport.forget(); emptyPocket() }
+        switch sheet { case .write, .exchange, .stamp: sheet = nil; default: break } // ce qu'elles montrent est à lui
+        members.values.forEach { $0.forget() }; mine.forget(); shop.forget()
+        if Self.isV3 { nav.dropOthersPages(); stage.forget(); map.visited = []; passport.forget(); emptyPocket(); reminders.forget(); write.forget() }
         // Une page du site garde ses images sur le disque, photos du journal comprises. Ni cookies ni stockage local : une connexion qui vient de s'ouvrir tient.
         WKWebsiteDataStore.default().removeData(ofTypes: [WKWebsiteDataTypeDiskCache, WKWebsiteDataTypeMemoryCache], modifiedSince: .distantPast) { Perf.mark("cache-vide") }
     }
     /// Un envoi au site est en route (visite, cœur, signet) : recharger la page le couperait.
     var writing: Bool { stampBusy || writes > 0 }
     var writes = 0
+    private var patience = 10.0
     /// La webview n'a pas encore l'écran demandé : un voile Crema évite de montrer la page d'avant.
     @Published private(set) var settling = false
     /// La webview n'est pas sur le site (page hors ligne) : son grain manque, l'app offre le retour.
     @Published private(set) var webLost = false
     /// Debug (`-WCScript`) : la ligne ou la section à amener en haut de l'écran, faute de doigt dans un simulateur sans interface.
     @Published var anchor: String?
+    /// Ce que le lien d'une fiche demandait en plus : elle le fait une fois à l'écran.
+    @Published var asked: Asked?
+    struct Asked: Equatable { let route: CafeRoute, what: CafeAsk }
 
     private var cameFromWeb = false
     /// La feuille du tampon et le choix des cafés proches, présentés par la racine : ils s'ouvrent aussi depuis Explorer. Une seule feuille
     /// à la fois : passer du choix au tampon remplace l'une par l'autre, sans présenter pendant qu'une autre se ferme.
     enum Sheet: Identifiable {
-        case stamp(Cafe, Stamp.Day), nearby([(cafe: Cafe, meters: Double)]), choose, filters
-        var id: String { switch self { case .stamp(let cafe, _): "tampon-\(cafe.id)"; case .nearby: "proches"; case .choose: "choix"; case .filters: "filtres" } }
+        case stamp(Cafe, Stamp.Day), nearby([(cafe: Cafe, meters: Double)]), choose, filters, exchange(String), login(Int), write(Writing)
+        var id: String { switch self { case .stamp(let cafe, _): "tampon-\(cafe.id)"; case .nearby: "proches"; case .choose: "choix"; case .filters: "filtres"; case .exchange(let id): "echange-\(id)"; case .login(let turn): "connexion-\(turn)"; case .write(let what): "ecrire-\(what.id)" } }
     }
     @Published var sheet: Sheet?
     /// Le tampon attend une lecture (position, passage du jour) : elle se voit. `stampAsk` : la demande en cours ; une nouvelle l'annule.
     @Published var waiting: String?
     var stampAsk = 0
-    /// Un envoi de visite est en cours : un lien reçu ne ferme pas sa feuille.
     /// L'export du compte est demandé : un second toucher attend.
     var exporting = false
+    /// La feuille d'iOS qui tient la copie exportée.
+    weak var exportSheet: UIViewController?
+    /// Un envoi de visite est en cours : un lien reçu ne ferme pas sa feuille.
     var stampBusy = false
     /// L'app a écrit sur le site (visite, cœur, signet) : la page que montre la webview date d'avant, `show` la recharge.
     var webStale = false {
@@ -179,7 +199,7 @@ final class AppRouter: NSObject, ObservableObject, WKScriptMessageHandler {
     func route(_ url: URL, fromWeb: Bool, fromSystem: Bool = false) {
         if Self.isV3 { return shellRoute(url, fromWeb: fromWeb) }
         switch SiteLink(url) {
-        case .explore(let wanted):
+        case .explore(let wanted) where wanted?.tags.isDisjoint(with: Envies.asked.map(\.tag)) != false && url.query?.contains("tri=") != true: // la V2 ne lit pas les visites, n'a pas ces pastilles et ne trie pas : la page du site
             if let wanted { filter = wanted }
             detour = nil
             cameFromWeb = false
@@ -241,10 +261,11 @@ final class AppRouter: NSObject, ObservableObject, WKScriptMessageHandler {
     }
 
     static var locationAllowed: Bool { [.authorizedWhenInUse, .authorizedAlways].contains(CLLocationManager().authorizationStatus) }
-    /// Une position, lue une fois, précise et fraîche, si elle est déjà permise. Jamais de question, jamais de suivi.
-    func readPosition() async -> CLLocation? {
+    /// Une position, lue une fois, précise et fraîche. Jamais de suivi.
+    /// `ask` : la personne vient de toucher un bouton qui la demande ; le téléphone pose alors sa question, une fois.
+    func readPosition(ask: Bool = false) async -> CLLocation? {
         let reader = OneShotLocation()
-        guard await reader.allowed(ask: false) else { return nil }
+        guard await reader.allowed(ask: ask) else { return nil }
         return await firstAnswer(within: 10) { await reader.current(precise: true) } // iOS finit en général par répondre ; sinon rien ne reste figé
     }
 
@@ -325,18 +346,17 @@ final class AppRouter: NSObject, ObservableObject, WKScriptMessageHandler {
 
     /// Le relais du membre : GET, ou POST sans corps, en même origine, avec la session du site ; rien n'est gardé (`no-store`). nil : pas de réponse,
     /// et un envoi a pu aboutir. `tries` : combien de temps attendre que la page du site soit là (siteBack) ; un envoi n'attend pas.
-    func relay(_ path: String, post: Bool = false, tries: Int = 40) async -> SiteAnswer? {
+    func relay(_ path: String, post: Bool = false, by author: String? = nil, tries: Int = 40) async -> SiteAnswer? {
         #if DEBUG
         if let base = Debug.stampBase { return await Debug.fetch(path, post: post, base: base).map { SiteAnswer(status: $0.1.statusCode, body: (try? JSONSerialization.jsonObject(with: $0.0)) as? [String: Any] ?? [:], retryAfter: $0.1.value(forHTTPHeaderField: "Retry-After").flatMap(Double.init)) } }
         #endif
-        guard await siteBack(tries: post ? 1 : tries) else { return nil }
-        if post { writes += 1 }
-        defer { if post { writes -= 1 } }
+        if post { return await posted(path, by: author, quiet: true).map { SiteAnswer(status: $0.status, body: $0.body, retryAfter: $0.retryAfter) } }
+        guard await siteBack(tries: tries) else { return nil }
         guard let out = await call("""
-        const r = await fetch(path, { method: post ? 'POST' : 'GET', cache: 'no-store', headers: { accept: 'application/json' }, signal: AbortSignal.timeout(post ? 15000 : 8000) });
+        const r = await fetch(path, { cache: 'no-store', headers: { accept: 'application/json' }, signal: AbortSignal.timeout(8000) });
         let body = {}; try { body = await r.json(); } catch (e) {}
         return { status: r.status, body: body, retry: Number(r.headers.get('retry-after')) || 0 };
-        """, arguments: ["path": path, "post": post], within: post ? 20 : 10), let status = out["status"] as? Int else { return nil }
+        """, arguments: ["path": path]), let status = out["status"] as? Int else { return nil }
         return SiteAnswer(status: status, body: out["body"] as? [String: Any] ?? [:], retryAfter: (out["retry"] as? Double).flatMap { $0 > 0 ? $0 : nil })
     }
 
@@ -348,8 +368,10 @@ final class AppRouter: NSObject, ObservableObject, WKScriptMessageHandler {
         #endif
         var reloaded = false
         for i in 0..<tries {
-            if siteReady != nil { return true }
-            if !reloaded, i > 1, !showsWeb, web.isViewLoaded, let page = web.webView, !page.isLoading, page.url?.host != Site.base.host { reloaded = true; page.load(URLRequest(url: SitePath.url("/fr/"))) }
+            if siteReady != nil { patience = 10; return true }
+            // Un chargement qui n'aboutit jamais bloquerait tout : on le coupe, puis la page repart ci-dessous. Deux fois plus patient chaque fois : un réseau lent finit par passer.
+            if Self.isV3, writes == 0, let since = stage.busySince, -since.timeIntervalSinceNow > patience { patience *= 2; web.webView?.stopLoading() }
+            if !reloaded, i > 1, !showsWeb, web.isViewLoaded, let page = web.webView, !page.isLoading, page.url?.host != Site.base.host || page.url?.scheme != "https" { reloaded = true; page.load(URLRequest(url: SitePath.url("/fr/"))) }
             if i + 1 < tries { try? await Task.sleep(nanoseconds: 300_000_000) }
         }
         return false
@@ -374,28 +396,18 @@ final class AppRouter: NSObject, ObservableObject, WKScriptMessageHandler {
     }
 
     /// Une bascule du site (POST, formulaire `cafeId`) : le cœur ou le signet.
-    func toggle(_ api: SiteAPI, cafeId: String) async -> (status: Int, body: [String: Any])? { await write(api, ["cafeId": cafeId]).map { ($0.status, $0.body) } }
+    func toggle(_ api: SiteAPI, by author: String?, cafeId: String) async -> (status: Int, body: [String: Any])? { await write(api, by: author, ["cafeId": cafeId]).map { ($0.status, $0.body) } }
 
     /// Un formulaire du site. `at` : l'adresse où il a mené, seule réponse d'une route qui redirige. nil : pas de réponse, l'écriture a pu avoir lieu.
-    func write(_ api: SiteAPI, _ form: [String: String]) async -> (status: Int, body: [String: Any], at: String)? {
-        let js = """
-        const b = new FormData(); for (const k in form) b.append(k, form[k]);
-        const r = await fetch('\(api.rawValue)', { method: 'POST', body: b, headers: { accept: 'application/json' }, signal: AbortSignal.timeout(8000) });
-        let body = {}; try { body = await r.json(); } catch (e) {}
-        return { status: r.status, body: body, at: r.url };
-        """
+    func write(_ api: SiteAPI, by author: String?, _ form: [String: String]) async -> (status: Int, body: [String: Any], at: String)? {
         #if DEBUG
         if Debug.stampBase != nil { return await Debug.site(String(api.rawValue.dropFirst()), post: form) } // faux site : rien ne part vers le vrai
         #endif
-        writes += 1
-        defer { writes -= 1 }
-        guard let out = await call(js, arguments: ["form": form]), let status = out["status"] as? Int else { return nil }
-        if status == 200 { webStale = true }
-        return (status, out["body"] as? [String: Any] ?? [:], out["at"] as? String ?? "")
+        return await posted(api.rawValue, by: author, form.map { ($0.key, $0.value) }, stales: true, within: 8).map { ($0.status, $0.body, $0.at) }
     }
 
-    /// Les seules routes d'écriture que l'app relaie ainsi (src/pages/api/likes.ts, favorites.ts, friends.ts, contributions/retirer.ts).
-    enum SiteAPI: String { case like = "/api/likes/", favorite = "/api/favorites/", friends = "/api/friends/", withdraw = "/api/contributions/retirer/" }
+    /// Les seules routes d'écriture que l'app relaie ainsi (src/pages/api/likes.ts, favorites.ts, friends.ts, contributions/retirer.ts, me/settings.ts, shop/).
+    enum SiteAPI: String { case like = "/api/likes/", favorite = "/api/favorites/", friends = "/api/friends/", withdraw = "/api/contributions/retirer/", settings = "/api/me/settings/", redeem = "/api/shop/redeem/", sticker = "/api/shop/sticker/", used = "/api/shop/used/" }
 
     func backToExplore() { if Self.isV3 { nav.open("/fr/explore/", native: { _ in true }); return }; detour = nil; cameFromWeb = false; path = []; webOver = false }
 
@@ -524,7 +536,7 @@ struct NativeRoot: View {
                         switch screen {
                         case .cafe(let route): CafeView(route: route, member: router.member(route), store: router.store).id(route) // un autre café : un autre écran, sans l'état du précédent
                         case .list(let list): FilteredListView(list: list, store: router.store)
-                        case .web, .me, .passport: EmptyView() // V3 seulement
+                        case .web, .me, .passport, .shop, .club: EmptyView() // V3 seulement
                         }
                     }
             }
@@ -553,7 +565,7 @@ struct NativeRoot: View {
             switch sheet {
             case .stamp(let cafe, let day): StampSheet(cafe: cafe, before: day).environmentObject(router)
             case .nearby(let near): NearbySheet(near: near).environmentObject(router)
-            case .choose, .filters: EmptyView() // V3 seulement
+            case .choose, .filters, .exchange, .login, .write: EmptyView() // V3 seulement
             }
         }
         .environmentObject(router)
@@ -785,17 +797,63 @@ extension AppRouter {
             case "montrer": if let cafe = store.cafes.first(where: { $0.slug == arg }) { showOnMap(cafe) }
             case "visiter": open(.toVisit)
             case "aide": open(.help)
+            case "echange": sheet = arg.isEmpty ? nil : .exchange(arg)
+            case "compte": if let screen = MeScreen(rawValue: arg) { open(screen) }
+            case "retireapple": NotificationCenter.default.post(name: Self.appleRetired, object: nil)
+            case "connexion": openLogin(.sheet(next: nil), follow: false)
+            case "ecrire": if let what = Writing(arg) { write(what) } // « ecrire:/fr/contribuer/?cafe=ID »
+            case "avis": write(.review(Spot(id: arg, name: store.cafes.first { $0.id == arg }?.shortName ?? "")))
             case "stamp": Self.isV3 ? stampHere() : select(.stamp)
             case "query": filter.query = arg
             case "tags": filter.tags = Set(arg.split(separator: ",").map(String.init))
             case "opennow": filter.openNow = true
             case "explore": backToExplore()
+            case "bas": await Glisse.bottom()
+            case "glisser": await Glisse(arg).run()
             case "relais": _ = try? await web.webView?.evaluateJavaScript(arg, in: nil, contentWorld: .defaultClient) // dans le monde du relais : « relais:Object.defineProperty(navigator,'onLine',{get:()=>false}) »
             case "lire": Perf.mark("lu \((try? await web.webView?.evaluateJavaScript(arg)) ?? "rien")") // une mesure prise dans la page
             case "js": _ = try? await web.webView?.evaluateJavaScript(arg) // un clic dans le site : « js:document.querySelector('a[href="/fr/explore/"]').click() »
             default: break
             }
         }
+    }
+}
+
+/// « bas » va au bout de l'écran affiché ; « glisser:<nom> » le parcourt en 4 s et compte les images en retard. Au simulateur, le résultat vaut
+/// pour comparer deux versions sur le même Mac, pas pour un iPhone.
+@MainActor private final class Glisse: NSObject {
+    private let name: String
+    private var last = 0.0, start = 0.0, frames = 0, late = 0, worst = 0.0, done: CheckedContinuation<Void, Never>?
+    private weak var view = Glisse.front
+    init(_ name: String) { self.name = name }
+    private static var front: UIScrollView? {
+        guard let window = UIApplication.shared.connectedScenes.compactMap({ ($0 as? UIWindowScene)?.keyWindow }).first else { return nil }
+        var view = window.hitTest(CGPoint(x: window.bounds.midX, y: window.bounds.midY), with: nil), found: UIScrollView?
+        while let v = view { if let s = v as? UIScrollView, end(s) > 0 { found = s }; view = v.superview }
+        return found
+    }
+    private static func end(_ s: UIScrollView) -> CGFloat { s.contentSize.height + s.adjustedContentInset.bottom - s.bounds.height }
+    static func bottom() async {
+        for _ in 0..<8 { // une liste paresseuse grandit en chemin
+            guard let s = front else { return }
+            s.setContentOffset(CGPoint(x: 0, y: max(-s.adjustedContentInset.top, end(s))), animated: false)
+            try? await Task.sleep(nanoseconds: 150_000_000)
+        }
+    }
+    func run() async {
+        let link = CADisplayLink(target: self, selector: #selector(tick))
+        await withCheckedContinuation { done = $0; link.add(to: .main, forMode: .common) }
+        link.invalidate()
+        Perf.mark("glisse \(name) images=\(frames) retards=\(late) pire=\(Int(worst * 1000))ms")
+    }
+    @objc private func tick(_ link: CADisplayLink) {
+        if start == 0 { start = link.timestamp } else {
+            let gap = link.timestamp - last; frames += 1; worst = max(worst, gap)
+            if gap > link.duration * 1.5 { late += 1 }
+        }
+        last = link.timestamp
+        if let view { view.contentOffset.y = min(Self.end(view), view.contentOffset.y + 12) }
+        if link.timestamp - start > 4 { done?.resume(); done = nil }
     }
 }
 

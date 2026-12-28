@@ -158,6 +158,7 @@ final class CafeMember: ObservableObject {
     /// (MemberState.afterToggle) ; un échec se dit.
     func like(_ cafe: Cafe) {
         guard sending.insert(.like).inserted else { return }
+        let who = router.who
         Task {
             defer { sending.remove(.like); Task { await read() } }
             if MemberState.heartTap(liked: liked) == .read {
@@ -169,7 +170,7 @@ final class CafeMember: ObservableObject {
             Haptic.action()
             liked = now
             likes = likes.map { max(0, $0 + (now ? 1 : -1)) }
-            let r = await router.toggle(.like, cafeId: cafe.id)
+            let r = await router.toggle(.like, by: who, cafeId: cafe.id)
             likeEpoch.toggled() // une lecture partie pendant la bascule a pu lire l'état d'avant l'écriture
             liked = MemberState.afterToggle(status: r?.status, answer: r?.body["liked"] as? Bool, was: was.0)
             if r?.status == 200, liked != nil { likes = r?.body["count"] as? Int ?? likes } else { likes = was.1; router.say(Self.failed) }
@@ -181,6 +182,7 @@ final class CafeMember: ObservableObject {
     /// la connexion est d'ajouter ; déjà ajouté, rien ne part.
     func keep(_ cafe: Cafe, adding: Bool = false) {
         guard sending.insert(.favorite).inserted else { return }
+        let who = router.who
         Task {
             defer { sending.remove(.favorite); Task { await read() } }
             if MemberState.bookmarkTap(signedIn: router.signedIn, favorite: favorite) == .read { await read() }
@@ -194,7 +196,7 @@ final class CafeMember: ObservableObject {
             let was = favorite
             Haptic.action()
             favorite = !(favorite ?? false)
-            let r = await router.toggle(.favorite, cafeId: cafe.id)
+            let r = await router.toggle(.favorite, by: who, cafeId: cafe.id)
             favEpoch.toggled()
             favorite = MemberState.afterToggle(status: r?.status, answer: r?.body["favorite"] as? Bool, was: was)
             if r?.status == 200, let on = favorite {

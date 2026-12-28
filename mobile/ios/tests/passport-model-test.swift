@@ -4,11 +4,15 @@ import SwiftUI
 typealias UIImage = NSImage
 
 @MainActor final class AppRouter: ObservableObject {
+    var filter = ExploreFilter(), signedIn: Bool? = true
+    let store = ExploreStore()
+    lazy var passport = PassportModel(router: self)
     var nav = Nav(), woffees: Int?, initial: String? = "E", pockets = 0
     /// Ce que le site répond, dans l'ordre ; vide : la dernière réponse du Passeport.
     var answers: [String: [SiteAnswer?]] = [:]
-    var asked: [String] = []
-    func relay(_ path: String, post: Bool = false) async -> SiteAnswer? {
+    var asked: [String] = [], authors: [String?] = [], who: String? = "MEMBRE-A"
+    func relay(_ path: String, post: Bool = false, by author: String? = nil) async -> SiteAnswer? {
+        if post { authors.append(author) }
         asked.append(path)
         await Task.yield()
         guard var queue = answers[path], !queue.isEmpty else { return nil }
@@ -22,6 +26,11 @@ typealias UIImage = NSImage
     func readPhoto(_ path: String) async -> UIImage? { nil }
     func pocketStickers() async -> Bool { pockets += 1; return true }
     func say(_ text: String) {}
+}
+
+@MainActor final class ExploreStore {
+    var visits = Heard<Set<String>>()
+    func learn(_ new: Heard<Set<String>>) { visits = new }
 }
 
 @main struct PassportModelTest {
@@ -57,7 +66,7 @@ typealias UIImage = NSImage
         m.shown(); await settle()
         precondition(m.take()?.id == "un")
         m.revealed(); await settle()
-        precondition(r.count(seen) == 1)
+        precondition(r.count(seen) == 1 && r.authors.allSatisfy { $0 == "MEMBRE-A" })
         m.outdated(); await settle()
         precondition(r.count(seen) == 2 && m.take() == nil, "renvoyé, pas rejoué")
         m.outdated(); await settle()
@@ -81,6 +90,30 @@ typealias UIImage = NSImage
         m.shown(); await settle()
         precondition(r.count(claim) == 2 && m.take()?.id == "deux" && m.take() == nil, "une réponse vide se compare aussi")
         withExtendedLifetime(m) {}
+
+        // « Pas encore visités » : un café tamponné en sort tout de suite, et une relecture ratée ne remontre jamais l'ancienne liste.
+        r = AppRouter()
+        let journal = "/api/me/journal/", log = SiteAnswer(status: 200, body: ["signedIn": true, "cafes": [["id": "a"]]])
+        r.filter.tags = [Envies.unvisited]
+        r.answers[journal] = [log, SiteAnswer(status: 503), log]
+        await r.readVisits()
+        precondition(r.store.visits.value == ["a"])
+        r.store.visited(["b"])
+        precondition(r.store.visits.value == ["a", "b"], "tamponné : visité, sans attendre la relecture")
+        r.passport.outdated(); await r.readVisits()
+        precondition(r.store.visits.shown == .failed, "relecture ratée : on le dit, jamais la vieille liste")
+        let same = r, before = Task { await same.readVisits() }
+        await Task.yield(); r.passport.outdated(); await before.value
+        precondition(r.store.visits.value == nil, "une réponse partie avant la visite ne compte pas")
+
+        // Invité, puis connecté, et la lecture échoue : une panne, pas « Connecte-toi ».
+        r = AppRouter(); r.signedIn = false
+        r.filter.tags = [Envies.unvisited]
+        r.answers[journal] = [SiteAnswer(status: 200, body: ["signedIn": false]), SiteAnswer(status: 503)]
+        await r.readVisits()
+        precondition(r.store.visits.shown == .guest)
+        r.signedIn = true; await r.readVisits()
+        precondition(r.store.visits.shown == .failed, "connecté : plus jamais traité en invité")
         print("modèle du passeport : ok")
     }
 }

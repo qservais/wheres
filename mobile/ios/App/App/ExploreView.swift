@@ -40,13 +40,19 @@ enum Clock {
 @MainActor
 final class ExploreStore: ObservableObject {
     enum Phase { case loading, ready, failed }
-    @Published private(set) var cafes: [Cafe] = []
+    @Published private(set) var cafes: [Cafe] = [] { didSet { twins = Cafes.twins(cafes) } }
+    /// Ceux qu'un nom seul ne distingue pas : leur rue s'écrit à côté.
+    private(set) var twins: Set<String> = []
     @Published private(set) var phase = Phase.loading
     /// La liste affichée vient du disque et le site ne répond pas : date de cette liste.
     @Published private(set) var staleSince: Date?
     @Published private(set) var here: CLLocation?
     /// Une lecture du site est en cours : le bandeau « Hors ligne » attend son verdict.
     @Published private(set) var refreshing = false
+    /// Les cafés déjà au journal du membre (AppRouter.readVisits), lus quand on demande « Pas encore visités ». En mémoire seulement.
+    @Published private(set) var visits = Heard<Set<String>>()
+    func learn(_ new: Heard<Set<String>>) { visits = new; cafes = marked(cafes) }
+    private func marked(_ list: [Cafe]) -> [Cafe] { list.map { var c = $0; c.unvisited = visits.value.map { !$0.contains(c.id) }; return c } }
     private var details: [CafeRoute: CafeDetail] = [:]
     /// Les cafés que le site dit ne pas connaître (404). Une panne ou une coupure n'en fait pas partie.
     private(set) var absent: Set<CafeRoute> = []
@@ -64,13 +70,16 @@ final class ExploreStore: ObservableObject {
     init() {
         // La dernière liste connue, lue avant la première image : pas d'écran vide au lancement, et une liste hors ligne.
         if let data = try? Data(contentsOf: Self.file), let page = try? JSONDecoder().decode(Cafes.Page.self, from: data), !page.cafes.isEmpty {
-            cafes = Self.listed(page.cafes)
+            cafes = Self.listed(page.cafes); twins = Cafes.twins(cafes) // didSet se tait dans init
             phase = .ready
             if !isFresh { staleSince = lastSuccess ?? .distantPast } // plus de 5 minutes : à confirmer par le site
         }
     }
 
-    private static func listed(_ all: [Cafe]) -> [Cafe] { all.filter { $0.status != "closed" } }
+    private static func listed(_ all: [Cafe]) -> [Cafe] {
+        ClubScreen.countries = Set(all.map(\.countrySlug)); ClubScreen.cities = Set(all.map(\.citySlug))
+        return all.filter { $0.status != "closed" }
+    }
     func cafe(_ route: CafeRoute) -> Cafe? { cafes.first { $0.slug == route.slug && $0.citySlug == route.city } }
 
     /// À l'affichage d'Explorer et au retour au premier plan : relire le site seulement si la liste a plus de 5 minutes.
@@ -86,7 +95,7 @@ final class ExploreStore: ObservableObject {
             let data = try await API.get(API.list)
             let fresh = Self.listed(try JSONDecoder().decode(Cafes.Page.self, from: data).cafes)
             guard !fresh.isEmpty else { throw URLError(.zeroByteResource) } // une liste vide en 200 est une panne : on garde ce qu'on a
-            cafes = fresh
+            cafes = marked(fresh)
             try? data.write(to: Self.file, options: .atomic)
             lastSuccess = Date()
             staleSince = nil
@@ -346,6 +355,11 @@ struct RowMark: UIViewRepresentable {
     func updateUIView(_ view: UIView, context: Context) { rows.marks.setObject(view, forKey: id as NSString) }
 }
 
+extension Cafe {
+    /// La rue, quand rien d'autre ne le distingue d'un café du même nom.
+    @MainActor var twinStreet: String? { branch == nil && AppRouter.shared.store.twins.contains(id) ? address : nil }
+}
+
 struct CafeRow: View {
     let cafe: Cafe
     let status: OpenStatus
@@ -358,10 +372,11 @@ struct CafeRow: View {
     var street = false
     @Environment(\.dynamicTypeSize) private var size
 
-    private var place: String { [cafe.branch, street ? cafe.address : cafe.quartier, distance].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " · ") }
+    private var place: String { [cafe.branch, street ? cafe.address : cafe.quartier, street ? nil : cafe.twinStreet, distance].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " · ") }
 
     var body: some View {
-        HStack(alignment: .top, spacing: 12) {
+        // Très grand texte : la photo au-dessus, le nom sur toute la largeur, sans mot coupé.
+        (size.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: T.s2)) : AnyLayout(HStackLayout(alignment: .top, spacing: 12))) {
             RemoteImage(url: Site.media(cafe.photo?.thumb ?? cafe.photo?.url))
                 .frame(width: size.isAccessibilitySize ? 56 : 76, height: size.isAccessibilitySize ? 56 : 76)
                 .modifier(PhotoSource(id: zoom ? cafe.route : nil))
@@ -371,11 +386,11 @@ struct CafeRow: View {
                 OpenLine(status: status)
             }
             .fixedSize(horizontal: false, vertical: true)
-            Spacer(minLength: 0)
-            if chevron { Image(systemName: "chevron.right").font(.footnote.bold()).foregroundStyle(T.cobalt).padding(.top, 4).accessibilityHidden(true) }
+            if !size.isAccessibilitySize { Spacer(minLength: 0) }
+            if chevron, !size.isAccessibilitySize { Image(systemName: "chevron.right").font(.footnote.bold()).foregroundStyle(T.cobalt).padding(.top, 4).accessibilityHidden(true) }
         }
         .padding(.horizontal, T.s4).padding(.vertical, 12)
-        .frame(minHeight: T.rowH)
+        .frame(maxWidth: .infinity, minHeight: T.rowH, alignment: .leading)
         .contentShape(Rectangle())
         .accessibilityElement(children: .ignore)
         .accessibilityLabel([cafe.shortName, place.replacingOccurrences(of: " · ", with: ", "), status.spoken].filter { !$0.isEmpty }.joined(separator: ", "))

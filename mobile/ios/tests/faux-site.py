@@ -9,26 +9,95 @@ en cours de route en écrivant un mot dans le fichier `scenario` à côté de ce
 réponse, mais la visite est enregistrée : une réponse perdue), retour (les 2 h de « Rebonjour ! » sont tenues pour écoulées),
 indispo (connecté, mais bons, avis et journal répondent 503), neuf (connecté, aucun passage), favoris (les cœurs répondent, les favoris
 503 : on ne sait pas qui regarde), lent (chaque lecture attend 4 s), sourd (aucune lecture ne répond),
-sansphoto (la photo du journal manque), gerant (membre, gérant et administrateur) ; ceux du Passeport sont dans faux_passeport.py.
+vieux (connexion de plus d'un jour), limite (connexion : 429 par IP),
+sansphoto (la photo du journal manque), gerant (membre, gérant et administrateur). Ceux du Passeport : faux_passeport.py ; de l'écriture : faux_ecrire.py ; de la Boutique et de ses bons : faux_boutique.py ; des membres, du gérant et de la Gestion : faux_club.py.
 Moi et ses écrans (/api/me/, friends, contributions, woffees, settings, favorites) et leurs gestes répondent aussi ; l'état vit le temps du script. Membres, bons, avis et passages sont inventés.
 Comme le serveur : une visite par café et par jour, un doublon fusionne et garde la confirmation et l'heure du premier tampon ; une
 position ne compte que pour le jour même (`past` sinon) ; `visitedOn` vide vaut aujourd'hui.
 """
-import json, sys, time, pathlib, urllib.parse
+import json, math, sys, time, pathlib, urllib.parse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+sys.dont_write_bytecode = True
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
-import faux_passeport  # noqa: E402
+import faux_club, faux_ecrire, faux_passeport  # noqa: E402
+from faux_boutique import Boutique  # noqa: E402
 
 HERE = pathlib.Path(__file__).parent
 seen = {}  # (cafeId, jour) -> {"c": confirmation, "at": heure du premier tampon confirmé}
 won_back = set()
+boutique = Boutique(faux_passeport.state)  # un seul solde
 toggled = set()
+
+
+# Le compte (App/Account/) : ce que les gestes de l'app en ont fait. Changer de scénario l'oublie.
+account = {"in": None, "since": None, "under": None}
+mails = {}  # adresse -> [demandes, heure de la première] : cinq e-mails de connexion par heure, codes et liens ensemble (src/auth/auth.ts)
+
+
+def mail_wait(email):
+    """Secondes à attendre, 0 si l'e-mail part. « plein@… » a déjà reçu les siens, il y a 18 minutes."""
+    now = time.time()
+    if email not in mails or now - mails[email][1] >= 3600:
+        mails[email] = [5, now - 18 * 60] if email.startswith("plein@") else [0, now]
+    mails[email][0] += 1
+    return 0 if mails[email][0] <= 5 else max(1, math.ceil(mails[email][1] + 3600 - now))
 
 
 def scenario():
     f = HERE / "scenario"
-    return f.read_text().strip() if f.exists() else (sys.argv[2] if len(sys.argv) > 2 else "membre")
+    s = f.read_text().strip() if f.exists() else (sys.argv[2] if len(sys.argv) > 2 else "membre")
+    if account["under"] != s:
+        account.update({"in": None, "since": None, "under": s})
+    if account["in"] is False:
+        return "invite"
+    return "membre" if account["in"] and s == "invite" else s
+
+
+def account_act(path, body, s):
+    """Better Auth, POST /api/me/settings/ et POST /api/account/delete/ : (statut, corps, en-têtes). Codes : 000000 faux, 111111 périmé, 222222 trop d'essais."""
+    if path == "/api/auth/sign-out":
+        account["in"] = False
+        return 200, {"success": True}
+    if path.startswith("/api/auth/"):
+        if s == "panne":
+            return 503, {}
+        if s == "limite":
+            return 429, {"message": "Too many requests."}, {"X-Retry-After": "40"}
+        if path.endswith(("send-verification-otp", "sign-in/magic-link")):
+            wait = mail_wait(json.loads(body or "{}").get("email", "").strip().lower())
+            if wait:
+                m = math.ceil(wait / 60)
+                return 429, {"code": "TOO_MANY_MAILS", "message": f"Trop de demandes pour cette adresse. Réessaie dans {m}\u00a0minute{'s' if m > 1 else ''}."}, {"Retry-After": str(wait)}
+            return 200, {"success": True}
+        sent = json.loads(body or "{}")
+        wrong = {"000000": (400, {"code": "INVALID_OTP"}), "111111": (400, {"code": "OTP_EXPIRED"}), "222222": (403, {"code": "TOO_MANY_ATTEMPTS"})}.get(sent.get("otp"))
+        if wrong:
+            return wrong
+        account.update({"in": True, "since": int(time.time() * 1000)})
+        return ("muet" if s == "muet" else 200), {"token": "INVENTE"}
+    if s in ("panne", "invite"):
+        return (503, {"error": "indisponible"}) if s == "panne" else (401, {"error": "connexion"})
+    if path == "/api/account/delete/":
+        if s == "vieux" and not account["since"]:
+            return 403, {"error": "confirmer", "message": "Reconnecte-toi pour confirmer."}
+        if json.loads(body or "{}").get("who", "01ESSAI0") != "01ESSAI0":
+            return 409, {"error": "autre_compte"}
+        account["in"] = False
+        return ("muet" if s == "muet" else 200), {"deleted": True}
+    form, r = dict(urllib.parse.parse_qsl(body, keep_blank_values=True)), settings
+    handle = form.get("handle", r["handle"] or "")
+    if handle == "pris":
+        return 409, {"error": "Ce pseudo est déjà pris."}
+    asked = {k: form.get(k, "on" if r[k] else "off") == "on" for k in ("profilePublic", "rankingOptIn", "friendsHideVisits", "emailRecap", "visitQuestions")}
+    if not handle and (asked["profilePublic"] or asked["rankingOptIn"]):
+        return 422, {"error": "Choisis un pseudo pour rendre ton profil public ou apparaître au classement."}
+    r.update(handle=handle or None, publicName=form.get("publicName", r["publicName"] or "") or None, lang=form.get("lang", r["lang"]), **asked)
+    r["device"].update({k: form[k] == "on" for k in ("dhab", "manies", "pres") if k in form})
+    if "since" in form:
+        r["device"]["dhabSince"] = time.strftime("%Y-%m-%d") if form["since"] == "zero" else None
+    r["blocked"] = [b for b in r["blocked"] if b["id"] != form.get("unblock")]
+    return ("muet" if s == "muet" else 200), {"signedIn": True, **r}
 
 
 def ago(days):
@@ -47,13 +116,18 @@ proposals = [
     {"id": "01PROPO2", "day": ago(6), "name": "Café Exemple", "url": "/fr/belgique/liege/cafe-exemple/", "kind": "hours", "kindLabel": "Horaires", "status": "accepted", "statusLabel": "Acceptée", "message": {"title": "Ta correction est en ligne.", "body": "Merci, les horaires sont à jour."}, "canWithdraw": False},
     {"id": "01PROPO3", "day": ago(60), "name": "Bar Hypothétique", "url": None, "kind": "new_place", "kindLabel": "Nouveau café", "status": "refused", "statusLabel": "Pas retenue", "message": {"title": "On ne l’ajoute pas au guide.", "body": "Le café n’y est pas au centre de la proposition."}, "canWithdraw": False}]
 
+faux_ecrire.proposals = proposals
+
+settings = {"email": "essai@example.test", "handle": "essai-fictif", "publicName": "Essai", "lang": "fr", "profileUrl": None, "profilePublic": True, "rankingOptIn": True, "friendsHideVisits": False, "emailRecap": True, "visitQuestions": True,
+            "device": {"dhab": True, "dhabSince": None, "manies": True, "pres": False}, "blocked": [{"id": "01BLOQUE", "name": "Membre", "since": "2026-12-01"}]}
+
 
 def me_route(name, s):
     """Les lectures de Moi (docs/api-mobile.md). « neuf » : un compte sans rien."""
     new = s == "neuf"
     if name == "":
         saved = [i for i, _, _ in SAVED if ("/api/favorites/", i) in toggled]
-        return {"name": "Essai" if new else "@essai-fictif", "initial": "E", "image": None, "woffees": 0 if new else faux_passeport.state["woffees"], "profileUrl": None if new else "/fr/membres/essai-fictif/", "manager": s == "gerant", "admin": s == "gerant",
+        return {"name": "Essai" if new else "@essai-fictif", "initial": "E", "image": None, "woffees": 0 if new else faux_passeport.state["woffees"], "profileUrl": None if new else "/fr/membres/essai-fictif/", "manager": s in ("gerant", "vieux", "concurrent"), "admin": s in ("gerant", "vieux"),
                 "counts": {"passages": 0, "cafes": 0, "stickers": 0, "toVisit": 0 if new else len(saved), "friendRequests": 0 if new else len(incoming), "gestion": 3 if s == "gerant" else 0}}
     if name == "friends":
         board = [] if new or not friends else [{"rank": 1, "name": "noe-fictif", "cafes": 4, "me": False}, {"rank": 2, "name": "essai-fictif", "cafes": 3, "me": True}]
@@ -71,8 +145,7 @@ def me_route(name, s):
             balance -= amount
         return {"woffees": 0 if new else faux_passeport.state["woffees"], "entries": lines}
     if name == "settings":
-        return {"email": "essai@example.test", "handle": None if new else "essai-fictif", "publicName": None if new else "Essai", "lang": "fr", "profileUrl": None, "profilePublic": not new, "rankingOptIn": not new, "friendsHideVisits": False, "emailRecap": True, "visitQuestions": True,
-                "device": {"dhab": True, "dhabSince": None, "manies": True, "pres": False}, "blocked": [] if new else [{"id": "01BLOQUE", "name": "Membre", "since": "2026-12-01"}]}
+        return {**settings, **({"handle": None, "publicName": None, "profilePublic": False, "rankingOptIn": False, "blocked": []} if new else {})}
     if name == "favorites":
         return {"toVisit": [] if new else [{"id": i, "slug": g, "name": n, "citySlug": "liege", "cityName": "Liège", "countrySlug": "belgique", "address": "Rue de l’Exemple 1", "cafeStatus": "closed" if g == "cafe-disparu" else "published", "status": "saved"} for i, g, n in SAVED if ("/api/favorites/", i) in toggled], "visited": []}
 
@@ -99,7 +172,6 @@ def friend_act(form):
     return 404, {"error": "introuvable", "message": "Cette demande n’existe plus."}
 
 
-LAST = "2027-01-24"
 DRINKS = ["Flat white", "Café filtre", "Flat white", None, "Cappuccino"]
 
 
@@ -113,6 +185,14 @@ def passages(cafe):
                     "cafe": {"id": cafe}, "note": "En terrasse, avec un livre. La table du fond est la bonne." if i == 0 else None,
                     "photo": "/api/visits/01DEMO01/photo/" if i == 1 else None})
     return out
+
+
+def fields(kind, body):
+    """Les champs d'un envoi, répétitions comprises ; d'un fichier, son nom seulement."""
+    if "multipart" not in kind:
+        return urllib.parse.parse_qsl(body, keep_blank_values=True)
+    parts = [p.split("\r\n\r\n", 1) for p in body.split("--" + kind.split("boundary=")[1].strip('"')) if "\r\n\r\n" in p]
+    return [(h.split('name="')[1].split('"')[0], h.split('filename="')[1].split('"')[0] if 'filename="' in h else v[:-2]) for h, v in parts]
 
 
 class Site(BaseHTTPRequestHandler):
@@ -137,7 +217,14 @@ class Site(BaseHTTPRequestHandler):
             time.sleep(4)
         if scenario() == "sourd":
             return time.sleep(25)  # au-delà du délai de l'app
-        mine = faux_passeport.get(url.path, url.query, scenario())
+        if url.path == "/api/auth/get-session":
+            if scenario() in ("panne", "indispo"):
+                return self.reply(503, {})
+            since = account["since"] or int(time.time() * 1000) - (25 if scenario() == "vieux" else 1) * 3600 * 1000
+            return self.reply(200, None if scenario() == "invite" else {"id": "01ESSAI0", "since": since})
+        if url.path == "/api/auth/list-accounts":  # « apple » : le membre se connecte avec Apple (identifiant inventé)
+            return self.reply(503, {}) if scenario() in ("panne", "indispo") else self.reply(401, {}) if scenario() == "invite" else self.reply(200, [{"providerId": "apple", "accountId": "000000.essai"}] if scenario() == "apple" else [])
+        mine = faux_ecrire.get(url.path, url.query, scenario()) or faux_club.get(url.path, url.query, scenario(), {"friends": friends, "incoming": incoming, "outgoing": outgoing}) or faux_passeport.get(url.path, url.query, scenario())
         if mine:
             return self.reply(*mine)
         if url.path == "/api/favorites/" and scenario() == "favoris":
@@ -152,12 +239,15 @@ class Site(BaseHTTPRequestHandler):
                 return self.reply(503, {"error": "indisponible"})
             return self.reply(200, {"signedIn": False} if scenario() == "invite" else {"signedIn": True, **me_route(part, scenario())})
         cafe = urllib.parse.parse_qs(url.query).get("cafeId", [""])[0]
-        if url.path in ("/api/me/bons/", "/api/reviews/", "/api/me/journal/") and scenario() == "indispo":
+        if (url.path in ("/api/me/shop/", "/api/reviews/", "/api/me/journal/") or url.path.startswith("/api/me/bons/")) and scenario() in ("indispo", "noir"):
             return self.reply(503, {"error": "indisponible"})
-        if url.path == "/api/me/bons/":
-            bon = {"id": "01DEMOBON", "offerId": "01DEMO", "title": "Un filtre offert", "state": "active", "counter": False, "lastDay": LAST,
-                   "cafe": {"id": cafe}, "url": "/fr/passport/portefeuille/#bon-01DEMOBON"}
-            return self.reply(200, {"signedIn": True, "count": 1, "bon": bon} if scenario() != "invite" else {"signedIn": False})
+        if url.path == "/api/me/shop/":
+            return self.reply(200, boutique.shop(guest=scenario() == "invite", new=scenario() == "neuf"))
+        if url.path.startswith("/api/me/bons/"):
+            one = url.path[len("/api/me/bons/"):].strip("/")
+            if not one and not cafe:
+                return self.reply(400, {"error": "cafeId requis"})
+            return self.reply(200, {"signedIn": False} if scenario() == "invite" else {"signedIn": True, **(boutique.detail(one) if one else boutique.cafe_bon(cafe))})
         if url.path == "/api/reviews/":  # le troisième avis de la fiche de test vient d'un auteur bloqué : il manque ici
             return self.reply(200, {"reviews": [{"id": i} for i in ("01AVISA", "01AVISB", "01AVISD", "01AVISE")], "tags": [], "mine": None})
         if url.path == "/api/me/journal/":
@@ -185,10 +275,18 @@ class Site(BaseHTTPRequestHandler):
         self.reply(404, b"<!doctype html><title>404</title>")
 
     def do_POST(self):
-        form = dict(urllib.parse.parse_qsl(self.rfile.read(int(self.headers.get("content-length", 0))).decode(), keep_blank_values=True))
-        s = scenario()
+        raw, s = self.rfile.read(int(self.headers.get("content-length", 0))), scenario()
+        mine = faux_ecrire.post(self.path, self.headers.get("content-type", ""), raw, s)
+        if mine:
+            print("POST", self.path, s, flush=True)
+            return self.reply(*mine)
+        body = raw.decode(errors="replace")
+        if self.path.startswith("/api/auth/") or self.path in ("/api/me/settings/", "/api/account/delete/"):
+            print("POST", self.path, s, flush=True)  # ni adresse, ni code
+            return self.reply(*account_act(self.path, body, s))
+        form = dict(urllib.parse.parse_qsl(body, keep_blank_values=True))
         print("POST", self.path, s, {k: ("…" if k in ("lat", "lon") and v else v) for k, v in form.items()}, flush=True)  # jamais la position
-        mine = faux_passeport.post(self.path, s)
+        mine = faux_club.post(self.path, fields(self.headers.get("content-type", ""), body), s) or faux_passeport.post(self.path, s)
         if mine:
             return self.reply(*mine)
         if self.path in ("/api/likes/", "/api/favorites/") and s == "panne":
@@ -208,6 +306,13 @@ class Site(BaseHTTPRequestHandler):
             self.send_header("location", "/fr/profil/contributions/" + ("?retrait=ok" if gone else ""))
             self.send_header("content-length", "0")
             return self.end_headers()
+        if self.path.startswith("/api/shop/"):
+            if s == "avant":
+                return time.sleep(25)
+            status, body = boutique.post(self.path.split("/")[3], form, s)
+            if s == "muet":
+                return time.sleep(25)
+            return self.reply(500, b"<!doctype html><title>500</title>") if s in ("casse", "noir") else self.reply(status, body.encode() if isinstance(body, str) else body)
         if self.path != "/api/visits/":
             return self.reply(404, b"<!doctype html><title>404</title>")
         if s == "panne":

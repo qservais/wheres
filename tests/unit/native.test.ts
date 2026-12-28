@@ -1,5 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { COFFEE_LINES } from '../../src/lib/coffee-lines';
+import rappels from '../../mobile/ios/App/Shared/Rappels.swift?raw';
+import routeur from '../../mobile/ios/App/App/NativeRoot.swift?raw';
 import { WEEKEND_REMINDER, bonNotifications, bonsOn, setBons, dailyNotifications, dailyOn, setDaily, deepLinkPath, haptic, hapticFor, initNative, nearbyOn, nearbyProblem, setNearby, testNotification, setWeekendReminder, weekendReminderOn } from '../../src/scripts/native';
 
 // Faux Capacitor : chaque appel de plugin est noté « Plugin.méthode », avec son premier argument.
@@ -145,6 +147,7 @@ describe('la pause café du jour', () => {
   });
   it('phrases uniques, courtes, sans tiret cadratin', () => {
     expect(new Set(COFFEE_LINES).size).toBe(COFFEE_LINES.length);
+    expect([...rappels.split('static let lines = [')[1].matchAll(/^ +"(.*)",?$/gm)].map((m) => m[1])).toEqual([...COFFEE_LINES]); // l'app iPhone porte les mêmes
     for (const l of COFFEE_LINES) { expect(l).not.toMatch(/[—–]/); expect(l.length).toBeLessThanOrEqual(110); }
   });
   it('coupée par défaut ; refus : rien ; accord : programmée ; coupée : les 14 annulées', async () => {
@@ -515,5 +518,40 @@ describe('collection donnée à l’iPhone', () => {
     expect(saved).toHaveLength(0);
     await next('/fr/passport/');
     expect(saved).toHaveLength(1);
+  });
+});
+
+it('le départ d’un membre emporte ses notifications (forgetMember, prouvé par mobile/ios/tests/depart-test.swift)', () => {
+  expect(routeur.match(/func forgetMember\(\) \{[\s\S]*?\n    \}/)?.[0]).toContain('reminders.forget()');
+});
+
+it('un lien d’un texte passe par le routeur, et les cafés visités suivent le membre (prouvé par mobile/ios/tests/routeur-test.swift)', () => {
+  const swift = import.meta.glob<string>('../../mobile/ios/App/App/{Reading/TextPageView,Map/CarteView,Club/CityView}.swift', { query: '?raw', import: 'default', eager: true });
+  const [ville, carte, texte] = Object.keys(swift).sort().map((f) => swift[f]);
+  expect(texte).toMatch(/OpenURLAction \{ url in[\s\S]*?router\.visit\(url\)/);
+  expect(carte).toContain('.task(id: [active && signedIn ? 1 : 0, passport.life])');
+  expect(ville).toContain('.onReceive(router.passport.$life.dropFirst()) { _ in seen = nil;');
+});
+
+it('un tampon confirmé après l’arrivée d’un autre membre ne lui met ni rond ni sticker', () => {
+  const code = Object.values(import.meta.glob<string>('../../mobile/ios/App/App/StampSheet.swift', { query: '?raw', import: 'default', eager: true }))[0];
+  expect(code).toMatch(/let got = Stamp\.Ticket\(body\) \{\n\s*guard life == router\.passport\.life else \{ return flow\.finished\(\) \}/);
+  expect(code).toContain('if case .recorded = found, life == router.passport.life { router.store.visited(');
+});
+
+describe('app iPhone : pour qui elle écrit', () => {
+  const swift = import.meta.glob<string>('../../mobile/ios/App/App/**/*.swift', { query: '?raw', import: 'default', eager: true });
+  const file = (name: string) => Object.entries(swift).find(([f]) => f.endsWith(`/${name}`))![1];
+  it('tout envoi passe par SiteSend.swift, qui dit pour quel membre (x-wc-who)', () => {
+    const posting = Object.entries(swift).filter(([, code]) => /method:\s*['"]POST|\.open\(\s*['"]POST/.test(code)).map(([f]) => f.split('/').pop());
+    expect(posting).toEqual(['SiteSend.swift']);
+    expect(file('SiteSend.swift')).toMatch(/open\('POST', path\);[^\n]*\n\s*if \(who !== null\) x\.setRequestHeader\('x-wc-who', who\);/);
+    expect(file('SiteSend.swift')).toContain('await disowned(who)');
+  });
+  it('« Compte ouvert » annule la demande de tampon en route, et une session expirée garde les brouillons', () => {
+    expect(file('Router+Account.swift')).toMatch(/func presentLogin\(\) \{\n[^\n]*\n\s*stampAsk \+= 1/);
+    expect(file('StampSheet.swift')).toMatch(/func reopenStamp[\s\S]*?let mine = stampAsk[\s\S]*?guard mine == stampAsk, sheet == nil/);
+    expect(file('NativeRoot.swift')).toMatch(/func learned\([^\n]*\n\s*if signedIn == false, !left \{ write\.lapse\(\) \}/);
+    expect(file('LoginSheet.swift')).toContain('.onAppear { model.told() }');
   });
 });

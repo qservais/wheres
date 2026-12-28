@@ -69,8 +69,8 @@ struct CafeView: View {
         if let fresh = await store.detail(route) { detail = fresh; failed = false } else if !Task.isCancelled { failed = true }
         checked = true
         await store.refreshIfOld() // les horaires affichés viennent de la liste : jamais plus de cinq minutes de retard
-        // Le site répond qu'il ne connaît pas ce café (404, pas une panne) et la liste non plus : c'était une autre page du site.
-        if store.absent.contains(route), store.cafe(route) == nil { router.notACafe(route) }
+        // Le site répond qu'il ne connaît pas ce café (404, pas une panne) et la liste non plus. V2 : c'était une autre page du site. V3 : la fiche le dit.
+        if !AppRouter.isV3, store.absent.contains(route), store.cafe(route) == nil { router.notACafe(route) }
     }
 
     /// Commandes de démonstration du pilote, absentes d'une app publiée : « act:fav » (signet), « act:like » (cœur), « demo:actifs » (cœur et signet actifs à
@@ -103,8 +103,19 @@ struct CafeView: View {
             DispatchQueue.main.async { bring(id, proxy) }
             return
         }
-        let under = UnitPoint(x: 0, y: Double(segRoom) / Double(max(1, scroll.view.map { $0.bounds.height - $0.adjustedContentInset.top - $0.adjustedContentInset.bottom } ?? 700)))
+        let under = UnitPoint(x: 0, y: size.isAccessibilitySize ? 0 : Double(segRoom) / Double(max(1, scroll.view.map { $0.bounds.height - $0.adjustedContentInset.top - $0.adjustedContentInset.bottom } ?? 700)))
         if still { proxy.scrollTo(id, anchor: under) } else { withAnimation(Motion.morph) { proxy.scrollTo(id, anchor: under) } }
+    }
+
+    /// Ce que le lien demandait en plus de la fiche (CafeAsk), une seule fois.
+    private func answer(_ cafe: Cafe, _ proxy: ScrollViewProxy) {
+        guard let asked = router.asked, asked.route == route, onScreen else { return }
+        router.asked = nil
+        switch asked.what {
+        case .stamp: router.stamp(cafe)
+        case .tab(let wanted): tab = wanted // le journal attend de savoir qui regarde ; jusque-là, les infos
+        case .reviews: tab = .infos; Task { try? await Task.sleep(nanoseconds: 300_000_000); bring("avis", proxy) } // la fiche se pose d'abord
+        }
     }
 
     /// Une autre vue : le sélecteur ne bouge pas sous le doigt, et la vue reprend où on l'avait laissée (FicheScroll).
@@ -115,7 +126,7 @@ struct CafeView: View {
         DispatchQueue.main.async { scroll.go(to: y) }
     }
 
-    private func present(_ bon: Bon) { if let url = URL(string: Site.base.absoluteString + bon.path) { Haptic.action(); router.visit(url) } }
+    private func present(_ bon: Bon) { Haptic.action(); router.visit(bon.count > 1 ? ShopScreen.bons.site : bon.path) }
 
     private var onScreen: Bool { router.shows(route) }
 
@@ -147,12 +158,13 @@ struct CafeView: View {
         let photos = Self.photos(cafe, d)
         // Sur la barre Cobalt d'une fiche sans photo, là où le système ne dessine pas de rond clair : icônes Crema.
         let ink = photos.isEmpty && !pastPhoto && !Surface.plain ? T.crema : T.cobalt
-        let closed = cafe.status == "closed", tabs = FicheTab.available(closed: closed, signedIn: router.signedIn == true)
+        let closed = cafe.status == "closed", counted = !pastPhoto // à côté du nom, le nombre de cœurs lui prendrait sa place
+        let tabs = FicheTab.available(closed: closed, signedIn: router.signedIn == true)
         let on = tabs.contains(tab) ? tab : .infos // déconnecté sur le journal : retour aux infos
         return GeometryReader { screen in
             ScrollViewReader { proxy in
                 ScrollView {
-                    LazyVStack(alignment: .leading, spacing: 0, pinnedViews: .sectionHeaders) {
+                    LazyVStack(alignment: .leading, spacing: 0, pinnedViews: size.isAccessibilitySize ? [] : .sectionHeaders) {
                         VStack(alignment: .leading, spacing: 0) {
                             VStack(alignment: .leading, spacing: 0) {
                                 if !photos.isEmpty { Galerie(photos: photos, name: cafe.shortName, page: $page).padding(.top, -screen.safeAreaInsets.top) }
@@ -178,6 +190,8 @@ struct CafeView: View {
                 }
                 .modifier(GrainScroll(active: router.path.last == .cafe(route)))
                 .scrollDismissesKeyboard(.immediately)
+                .onAppear { answer(cafe, proxy) }
+                .onChange(of: router.asked) { _ in answer(cafe, proxy) }
                 .onChange(of: router.anchor) { id in // pilote de debug : « vue:prix », « act:fav », « demo:actifs », ou une partie à amener en haut
                     guard let id, router.path.last == .cafe(route) else { return }
                     if id.hasPrefix("vue:") { if let new = FicheTab(rawValue: String(id.dropFirst(4))) { pick(new) } } else if id == "act:horaires" { showHours(proxy) }
@@ -205,21 +219,21 @@ struct CafeView: View {
                     Button { member.like(cafe) } label: {
                         HStack(spacing: 4) {
                             HeartMark(liked: member.liked, ink: ink)
-                            if let likes = member.likes, likes > 0, !pastPhoto { Text("\(likes)").font(.subheadline.bold().monospacedDigit()).foregroundStyle(ink).contentTransition(.numericText()).animation(still ? nil : Motion.change, value: likes).dynamicTypeSize(.large) }
+                            if let likes = member.likes, likes > 0, counted { Text("\(likes)").font(.subheadline.bold().monospacedDigit()).foregroundStyle(ink).contentTransition(.numericText()).animation(still ? nil : Motion.change, value: likes).dynamicTypeSize(.large) }
                         }
-                        .padding(.horizontal, member.likes ?? 0 > 0 && !pastPhoto ? 10 : 0).frame(minWidth: T.tap, minHeight: T.tap).modifier(BarDisc()).contentShape(Rectangle())
+                        .padding(.horizontal, member.likes ?? 0 > 0 && counted ? 10 : 0).frame(minWidth: Self.barItem, minHeight: T.tap).modifier(BarDisc()).contentShape(Rectangle())
                     }
                     .accessibilityLabel("J’aime").accessibilityValue(member.likes.map { $0 == 1 ? "1 cœur" : "\($0) cœurs" } ?? "")
                     .accessibilityAddTraits(member.liked == true ? .isSelected : [])
                     Button { member.keep(cafe) } label: {
                         BookmarkMark(kept: member.favorite, ink: ink)
-                            .frame(minWidth: T.tap, minHeight: T.tap).modifier(BarDisc()).contentShape(Rectangle())
+                            .frame(minWidth: Self.barItem, minHeight: T.tap).modifier(BarDisc()).contentShape(Rectangle())
                     }
                     .accessibilityLabel("À visiter").accessibilityValue(member.favorite == true ? "Ajouté" : "").accessibilityHint(router.signedIn == false ? "Demande de te connecter" : "")
                     .accessibilityAddTraits(member.favorite == true ? .isSelected : [])
                 }
                 ShareLink(item: cafe.url) {
-                    Image(systemName: "square.and.arrow.up").dynamicTypeSize(.large).frame(minWidth: T.tap, minHeight: T.tap).modifier(BarDisc())
+                    Image(systemName: "square.and.arrow.up").dynamicTypeSize(.large).frame(minWidth: Self.barItem, minHeight: T.tap).modifier(BarDisc())
                 }
                 .accessibilityLabel("Partager")
             }
@@ -251,12 +265,15 @@ struct CafeView: View {
         }
     }
 
+    /// Le verre du système ajoute 28 pt à chaque commande : 32 suffisent à faire 60 pt au doigt, et le nom du café garde sa place au milieu.
+    private static let barItem: CGFloat = Surface.plain ? T.tap : 32
+
     // MARK: En-tête
 
     private func banner(_ cafe: Cafe, _ d: CafeDetail?, bare: Bool) -> some View {
         let sticker = d?.stickerURL
         let branch = d?.cafe.branch ?? cafe.branch, quartier = cafe.quartier.flatMap { $0.isEmpty ? nil : $0 }
-        return VStack(alignment: .leading, spacing: 8) {
+        return VStack(alignment: .leading, spacing: T.s1) {
             if branch != nil || quartier != nil || sticker != nil {
                 // Très grand texte : l'antenne et le quartier l'un sous l'autre, chacun sur sa largeur.
                 let row = size.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 0)) : AnyLayout(HStackLayout(spacing: 6))
@@ -266,14 +283,14 @@ struct CafeView: View {
                         // Le quartier mène à ses cafés : une liste poussée sur la pile, d'où l'on revient à cette fiche.
                         NavigationLink(value: Screen.list(ListFilter(quartier: quartier))) {
                             HStack(spacing: 4) { Text(quartier).multilineTextAlignment(.leading); Image(systemName: "chevron.right").font(.caption.bold()).accessibilityHidden(true) }
-                                .frame(minHeight: T.tap).contentShape(Rectangle())
+                                .frame(minHeight: T.tap).contentShape(Rectangle()).padding(.vertical, size.isAccessibilitySize ? 0 : -T.s2) // 44 pt au doigt, une ligne à l'œil
                         }
                         .accessibilityLabel("Quartier : \(quartier)").accessibilityHint("Affiche les cafés du quartier")
                     }
                 }
                 .font(.subheadline.weight(.semibold)).foregroundStyle(T.crema).tint(T.crema)
                 .fixedSize(horizontal: false, vertical: true)
-                .frame(maxWidth: .infinity, minHeight: sticker == nil ? nil : 30, alignment: .leading).padding(.trailing, sticker == nil ? 0 : 116) // le nom commence sous le sticker
+                .frame(maxWidth: .infinity, minHeight: sticker == nil ? nil : 30, alignment: .leading).padding(.trailing, sticker == nil ? 0 : 100) // le nom commence sous le sticker
             }
             PosterText(text: d?.cafe.shortName ?? cafe.shortName, font: .poster).foregroundStyle(T.crema)
                 .fixedSize(horizontal: false, vertical: true).accessibilityAddTraits(.isHeader)
@@ -281,12 +298,12 @@ struct CafeView: View {
                 Text(marks.joined(separator: " · ")).font(.subheadline.bold()).foregroundStyle(T.miel).fixedSize(horizontal: false, vertical: true).accessibilityLabel("Distinctions : \(marks.joined(separator: ", "))")
             }
         }
-        .padding(.horizontal, T.s4).padding(.vertical, 16)
+        .padding(.horizontal, T.s4).padding(.vertical, T.s3)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(T.cobalt)
         .overlay(alignment: .topTrailing) {
             // Sticker du café partenaire : à cheval sur la photo et le bandeau. Décoratif.
-            if let sticker { StickerImage(url: sticker).frame(width: 104, height: 104).offset(x: -T.s4, y: bare ? 0 : -52).accessibilityHidden(true).allowsHitTesting(false) }
+            if let sticker { StickerImage(url: sticker).frame(width: 88, height: 88).offset(x: -T.s4, y: bare ? 0 : -52).accessibilityHidden(true).allowsHitTesting(false) }
         }
     }
 
@@ -296,6 +313,7 @@ struct CafeView: View {
     private func decide(_ cafe: Cafe, _ d: CafeDetail?, _ proxy: ScrollViewProxy) -> some View {
         let closed = cafe.status == "closed"
         return VStack(alignment: .leading, spacing: T.s2) {
+            VStack(alignment: .leading, spacing: 0) {
             TimelineView(.everyMinute) { tick in
                 let now = Clock.now(tick.date), status = status(at: now)
                 Button { showHours(proxy) } label: {
@@ -316,6 +334,7 @@ struct CafeView: View {
                 .accessibilityAddTraits(closed ? [] : .isButton)
             }
             address(cafe)
+            }
             if !closed { // fermé pour de bon : ni itinéraire, ni tampon, ni bon
                 actions(cafe).padding(.top, T.s1)
                 TimelineView(.everyMinute) { tick in // passé minuit, un bon expiré s'en va
@@ -333,13 +352,25 @@ struct CafeView: View {
         return [cafe.comingUp(from: now), cafe.week.isEmpty ? nil : FicheInfos.verified(d?.cafe, now: now).map { "Vérifié le \($0)" }].compactMap { $0 }
     }
 
+    /// Le bon, en petit ticket : ce qu'il offre d'abord, jusqu'à quand, puis le geste.
     private func present(_ bon: Bon, _ cafe: Cafe) -> some View {
-        let until = bon.lastDay.flatMap(Heure.date).map { "jusqu’au \(Heure.day($0, now: Clock.now()))" }
-        return VStack(spacing: T.s1) {
-            Button { present(bon) } label: { Label(bon.count > 1 ? "Présenter un bon" : "Présenter mon bon", systemImage: "ticket") }.buttonStyle(ActStyle()).accessibilityHint("Ouvre la page du bon, avec son code")
-            Text([bon.title, until, bon.count > 1 ? "\(bon.count) bons ici" : nil].compactMap { $0 }.joined(separator: " · ")).font(.footnote).foregroundStyle(T.muted).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
+        let until = [bon.lastDay.flatMap(Heure.date).map { "Jusqu’au \(Heure.day($0, now: Clock.now()))" }, bon.count > 1 ? "\(bon.count) bons ici" : nil].compactMap { $0 }.joined(separator: " · ")
+        return Button { present(bon) } label: {
+            (size.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: T.s1)) : AnyLayout(HStackLayout(spacing: T.s3))) {
+                VStack(alignment: .leading, spacing: 0) {
+                    Text(bon.title).font(.body.bold())
+                    if !until.isEmpty { Text(until).font(.footnote).foregroundStyle(T.muted) }
+                }
+                .multilineTextAlignment(.leading).frame(maxWidth: .infinity, alignment: .leading)
+                HStack(spacing: T.s1) { Text("Présenter").font(.subheadline.bold()); Image(systemName: "chevron.right").font(.footnote.bold()) }
+            }
+            .foregroundStyle(T.cobalt).fixedSize(horizontal: false, vertical: true)
+            .padding(.horizontal, T.s5).padding(.vertical, T.s2).frame(minHeight: T.tap)
+            .background(TicketShape().fill(T.paperHi)).overlay(TicketShape().strokeBorder(T.hairline, lineWidth: T.stroke)).contentShape(Rectangle())
         }
-        .frame(maxWidth: .infinity)
+        .buttonStyle(PressStyle())
+        .accessibilityElement(children: .ignore).accessibilityAddTraits(.isButton)
+        .accessibilityLabel([bon.count > 1 ? "Présenter un bon" : "Présenter mon bon", bon.title, until].filter { !$0.isEmpty }.joined(separator: ", ")).accessibilityHint("Ouvre le bon, avec son code")
     }
 
     private func actions(_ cafe: Cafe) -> some View {

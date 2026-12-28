@@ -1,6 +1,6 @@
-# Explorer et fiche café natifs (iOS) : vérifier
+# App iPhone native : vérifier
 
-Premier lot natif de l'issue 219. Écrans natifs : Explorer et la fiche café. Tout le reste (Carte, Tampon, Passeport, Moi, connexion, boutique…) reste la webview du site.
+Tous les écrans de la V3 sont natifs (décision du 28/12/2026). Une webview cachée porte la session et relaie les envois. Une adresse du site que l'app ne connaît pas le dit et propose Safari. Les tableaux « Moi », « Boutique et bons » et « Passeport » plus bas donnent l'adresse de chaque écran.
 
 | Fichier | Rôle |
 |---|---|
@@ -48,6 +48,27 @@ swiftc -parse-as-library ios/App/Shared/{Cafes,CafeGuide,Feed,Me}.swift ios/test
 
 Attendu : `Moi : ok`. Décodage de `/api/me/…` (champs `null`), panne jamais prise pour une déconnexion, réponse récente de la rédaction, phrases des gestes d'ami, tri d'« À visiter », bascule du signet qui finit dans l'état voulu.
 
+La connexion, les réglages, la suppression et les rappels :
+
+```sh
+swiftc -parse-as-library ios/App/Shared/{Cafes,CafeGuide,Nav,MapContext,Compte,Rappels}.swift ios/tests/compte-test.swift -o /tmp/compte && /tmp/compte
+swiftc -parse-as-library ios/App/Shared/{Cafes,CafeGuide,Fiche,Nav,MapContext,Passport,Compte,Rappels}.swift ios/App/App/Account/{LoginModel,Reminders}.swift ios/App/App/NearbyPlugin.swift ios/tests/depart-test.swift -o /tmp/depart && /tmp/depart
+swiftc -parse-as-library ios/App/Shared/{Cafes,CafeGuide,Fiche,Nav,MapContext,Passport,Ecrire}.swift ios/tests/ecrire-test.swift -o /tmp/ecrire && /tmp/ecrire
+swiftc -parse-as-library ios/App/Shared/{Cafes,CafeGuide,Fiche,Nav,MapContext,Passport,Ecrire,Compte,Rappels}.swift ios/App/App/Write/WriteModel.swift ios/tests/ecrire-modele-test.swift -o /tmp/envois && /tmp/envois
+```
+
+`connexion et départ : ok` : les vrais `LoginModel`, `Reminders` et `NearbyPlugin` avec un faux routeur. Un lien reçu n'ouvre rien sans accord et n'exécute aucune intention ; un membre qui part emporte ses notifications, hors ligne aussi.
+
+Attendu : `compte : ok`. Panne jamais prise pour une déconnexion ni pour une suppression, collage du code, adresses de retour limitées au site, connexion récente, dates des rappels.
+
+Le routeur :
+
+```sh
+swiftc -parse-as-library ios/App/Shared/{Cafes,CafeGuide,Fiche,Nav,MapContext,Passport,Compte,Rappels}.swift ios/App/App/Shell/Router+Shell.swift ios/tests/routeur-test.swift -o /tmp/routeur && /tmp/routeur
+```
+
+Attendu : `routeur : ok`. Le vrai `Router+Shell.swift` avec un faux routeur : un lien touché dans un texte mène à l'onglet, à la fiche ou à la page qu'il nomme, le retour rend le texte, et les cafés visités ne vont qu'au membre qui les a demandés.
+
 Le Passeport natif :
 
 ```sh
@@ -56,6 +77,15 @@ swiftc -parse-as-library ios/App/Shared/{Cafes,CafeGuide,Fiche,Nav,MapContext,Pa
 ```
 
 Attendu : `passeport natif : ok`, puis `modèle du passeport : ok` (le vrai `PassportModel` avec un faux routeur : relecture hors de son onglet, « vu » renvoyé, demande perdue). Lecture des réponses, quartiers et prochain sticker, demande d'un sticker mérité (réponse perdue, 429, trois essais), révélation une seule fois, journal par mois et par tranche, bilans, dates, cachet identique à celui du site (`src/lib/visit-stamps.ts`).
+La Boutique et les bons :
+
+```sh
+swiftc -parse-as-library ios/App/Shared/{Cafes,CafeGuide,Feed,Me,Shop}.swift ios/tests/shop-test.swift -o /tmp/shop && /tmp/shop
+swiftc -parse-as-library ios/App/Shared/{Cafes,CafeGuide,Fiche,Nav,MapContext,Feed,Passport,Me,Shop}.swift ios/App/App/Shop/ShopModel.swift ios/tests/shop-model-test.swift -o /tmp/boutique && /tmp/boutique
+python3 -B ios/tests/faux_boutique.py
+```
+
+Attendu : `Boutique : ok`, `modèle de la Boutique : ok`, puis `fausse boutique : ok`. Le premier : états des offres et des stickers, dernier jour compris, code absent d'un bon utilisé et de toute description, clé d'un échange gardée jusqu'à une réponse sûre, chaque refus de `redeem`, `sticker` et `used`, réponse perdue sans second débit. Le second : le faux site refuse comme `src/domain/shop.ts`, dans le même ordre et avec les mêmes phrases. Une règle change là-bas : la changer ici.
 
 ## V3 (App/Shell/, App/Home/, App/Design/)
 
@@ -64,33 +94,78 @@ Attendu : `passeport natif : ok`, puis `modèle du passeport : ok` (le vrai `Pas
 | `Shared/Nav.swift` | Les règles : onglets, piles, adresses du site, reprise. Pures, testées |
 | `App/Shell/ShellView.swift` | Une `NavigationStack` par onglet, gardée en vie ; haut des racines ; photo vers fiche |
 | `App/Shell/DockBar.swift`, `Dock.swift` | La barre et le grain |
-| `App/Shell/WebStage.swift`, `WebScreen.swift` | La seule webview, montrée dans l'écran web affiché ; image fixe des autres ; pages à relire après une action native |
+| `App/Shell/WebStage.swift`, `WebScreen.swift` | La seule webview : cachée, elle porte la session. L'affichage d'une page dans l'app reste dans le code, aucun écran connu ne l'emploie |
 | `App/Shell/Router+Shell.swift` | Les gestes, la connexion et la reprise |
 | `App/Home/` | Accueil et les listes |
 | `App/Map/`, `Shared/MapContext.swift` | La Carte : écran, panneau, MapLibre ; ses calculs, purs et testés |
 | `App/Me/`, `Shared/Me.swift` | Moi et ses écrans, À visiter, Aide ; `MeModel` lit et écrit pour tous, en mémoire seulement |
 | `App/Passport/`, `Shared/Passport.swift` | Le Passeport : racine, journal, planche, bilans, révélation ; ses règles, pures et testées |
+| `App/Shop/`, `Shared/Shop.swift` | Boutique, échange, Mes bons, bon à présenter ; `ShopModel` lit et écrit, en mémoire seulement |
+| `App/Club/`, `App/Reading/`, `App/Manage/`, `Shared/Club.swift`, `Shared/Manage.swift` | Membres, classement, villes, textes, espace gérant, revendication, Gestion ; `Desk` (`ClubKit.swift`) lit et envoie pour chaque écran, en mémoire seulement |
+| `App/Write/`, `Shared/Ecrire.swift` | Écrire : corriger un passage, avis, propositions, visites passées, document, autre ville ; brouillons en mémoire, envoi, photo ; règles pures et testées |
 | `App/CafeMember.swift` | Cœur, signet et intention d'un café : une seule source pour toutes ses fiches ouvertes |
 
 Retour arrière : `WCShellV3` à `false` dans `Info.plist`, ou `-WCShellV3 NO` au lancement, rend l'app d'avant (`NativeRoot.swift`).
 
 Étapes du pilote en plus : `tab:Accueil|Carte|Passeport|Boutique`, `follow:<url>` (lien touché dans une page), `moi`, `visiter`, `scroll:filtres`, `scroll:recherche`, `choisir:<slug>` (une ligne de « Où es-tu ? »), `lire:<js>` (écrit dans le journal, avec `-WCPerf YES`, la valeur d'une expression sans point-virgule prise dans la page). `-WCKit YES` ouvre la galerie du kit. `-WCWidth 375` et `-WCHeight 647` dessinent l'app à cette taille (647 + la barre d'état : un écran de 375 × 667).
 
-### Moi : natif ou page du site
+### Moi : les adresses
 
-Une adresse nue de la première colonne ouvre l'écran natif. Avec un `?` ou une ancre, c'est la page du site, dans le cadre natif : elle porte un geste.
+Un paramètre ou une ancre que l'app ne connaît pas s'ignore.
 
-| Natif | Page du site |
+| Natif | Ce que l'app ne reprend pas |
 |---|---|
-| Moi (`/fr/profil/`) | Page publique, classement, espace gérant, Gestion (`/fr/profil/gestion/`, admin) |
-| Mes amis (`/fr/profil/amis/`) : accepter, refuser, demander, annuler, retirer, bloquer | Lien d'invitation (`?ami=`), page d'un ami, choix du pseudo |
-| Mes contributions (`/fr/profil/contributions/`), retrait compris | Proposer un café |
-| Relevé des woffees (`/fr/passport/portefeuille/#releve`) | Mes bons (`/fr/passport/portefeuille/`) |
-| Réglages (`/fr/profil/parametres/`) : état lu, autorisations de l'iPhone | Modifier un réglage (`/fr/profil/parametres/#…`), export, déconnexion, suppression du compte |
+| Moi (`/fr/profil/`) | |
+| Mes amis (`/fr/profil/amis/`) : accepter, refuser, demander, annuler, retirer, bloquer | |
+| Mes contributions (`/fr/profil/contributions/`), retrait compris ; proposer (`/fr/contribuer/`) : une feuille | |
+| Mon portefeuille (`/fr/passport/portefeuille/`, `#woffees`, `#releve`) : solde, bons à utiliser, relevé | |
+| Réglages (`/fr/profil/parametres/`, ancres comprises) : interrupteurs, pseudo et nom, membres bloqués, rappels, export, déconnexion, suppression (`App/Account/`) | |
+| Connexion (`/fr/connexion/`, lien reçu par e-mail, après accord) : une feuille par-dessus l'écran affiché | |
 | À visiter (`/fr/favorites/`) : retirer, annuler, fiche, Carte | |
-| Aide et infos, licences, version | Méthode, confidentialité, conditions, mentions légales, connexion |
+| Aide et infos, licences, version | |
+| Page d'un membre (`/fr/membres/{pseudo}/`), classement (`?periode=mois`, `?ville=`) | |
+| Méthode, horaires, confidentialité, conditions, mentions légales : le texte de `/api/pages/{page}.json`, ancres comprises | |
+| Guide d'une ville, sélections, quartier et son tour, ouverts aujourd'hui (`?jour=`) | Une envie inconnue (`tag=`) : la liste s'ouvre sans ce filtre et un message le dit |
+| Espace gérant (`/fr/proprietaire/`, `/fr/proprietaire/{café}/`), revendication (`…/revendiquer/`) | |
+| Gestion (`/fr/profil/gestion/`, filtres, détail, historique) : admin, vérifié par le site | |
 
-À rejouer après toute retouche : ouvrir un réglage, le changer sur la page, revenir (la ligne a changé) ; se déconnecter (Accueil, puis Moi en invité) ; scénario `lent`, passer à `invite` pendant l'attente (rien de l'ancien membre n'apparaît). Pilote : `moi`, `visiter`, `aide`, `montrer:<slug>` (« Voir sur la carte »).
+À rejouer après toute retouche : changer un réglage, quitter l'écran, revenir (la ligne a changé) ; se déconnecter (Moi en invité) ; scénario `lent`, passer à `invite` pendant l'attente (rien de l'ancien membre n'apparaît). Pilote : `moi`, `visiter`, `aide`, `montrer:<slug>` (« Voir sur la carte »).
+
+### Club, textes, espace gérant et Gestion
+
+```sh
+swiftc -parse-as-library ios/App/Shared/{Cafes,CafeGuide,Fiche,Nav,MapContext,Passport,Club,Manage}.swift ios/tests/club-test.swift -o /tmp/club && /tmp/club
+```
+
+Attendu : `club, textes, gérant et Gestion : ok`. Le contrat est dans `docs/api-mobile.md`. Un envoi relit toujours l'écran ; sans réponse, l'app dit de vérifier, jamais que c'est fait. Le tour d'un quartier partage sa session avec `coffee-tour.ts` (`wc:app:tour`) : toute retouche de l'un se reporte dans l'autre (`Router+Tour.swift`). Le faux site ne sert pas encore ces lectures.
+
+### Écrire (`App/Write/`)
+
+Avec le faux site, à rejouer après toute retouche : `muet` (réponse perdue : l'app relit, jamais deux envois ; les visites passées repartent avec la même `cle`, que le site ne compte qu'une fois), `refus`, `panne`, `invite` (la connexion s'ouvre, puis la feuille revient avec son brouillon), `gerant` (répondre), `semblable` (café ressemblant), `ferme`, `neuf` (pas encore le droit de donner un avis), `ancien` (site sans ces lectures). Pilote : `avis:<id du café>`, `ecrire:/fr/contribuer/?cafe=<id>`, `ecrire:/fr/contribuer/`, `ecrire:/fr/passport/journal/?passage=01DEMO03`.
+
+### Le compte et la connexion (`App/Account/`)
+
+Une seule session : le cookie HttpOnly de la webview. L'app appelle Better Auth depuis elle, en même origine, puis relit `GET /api/auth/get-session` : ni une connexion, ni une déconnexion, ni une suppression ne s'annoncent sur la seule réponse à l'envoi. Aucun jeton de session ne passe le pont.
+
+Un compte que l'app n'attendait pas (lien reçu, lecture de fond) s'annonce toujours : l'ancien membre est oublié, la feuille « Compte ouvert » dit l'adresse. Un lien parti sans réponse laisse l'heure de la session d'avant dans `wc.lien.avant` (ni jeton ni membre) : la première lecture qui aboutit, même après un arrêt de l'app, la fait vérifier. Le doute tombe quand l'annonce est à l'écran, pas avant.
+
+Chaque écriture dit pour quel membre elle part : `AppRouter.post(…, by:)` pose `x-wc-who` avec le membre du geste (vide pour un invité), et le site refuse (409 `autre_compte`) si ce n'est plus lui. L'app relit alors le compte : plus de session, c'est « session expirée » et les brouillons attendent ; un autre compte s'annonce. Rien n'est renvoyé tout seul. Avec le faux site (`-WCStampBase`), les envois ne passent pas par là : ce trajet s'essaie contre le vrai site lancé en local (`-WCSiteBase`).
+
+`wc.apple.session` garde l'heure de la session ouverte avec Apple, sans jeton ni membre : un accès Apple retiré ne ferme que celle-là. Limite : une session Apple ouverte avant ce repère n'en a pas, et ne se ferme donc pas ; elle finit à son échéance ou à la déconnexion.
+
+Avec le faux site : `invite` (Tamponner ou le signet sur une fiche, se connecter avec un code quelconque, l'action reprend ; `000000` code faux, `111111` périmé, `222222` trop d'essais), `limite` (429 par IP, compte à rebours de 40 s), l'adresse `plein@example.test`, ou toute autre après cinq demandes (429 `TOO_MANY_MAILS` : elle seule attend, en minutes, et son dernier code se tape encore), `vieux` (la suppression demande de se reconnecter), `muet` (réponse perdue : l'état relu décide), `panne` (rien ne change, personne n'est déconnecté) ; pseudo `pris` : refusé ; `apple` (le membre se connecte avec Apple : étapes après la suppression ; pilote `retireapple`, avec `-WCAppleRetire YES`, la session se ferme ; sans, rien ne bouge). Pilote : `connexion`, `compte:identite`, `compte:bloques`, `compte:rappels`, `compte:supprimer`. Apple, Google et le cookie lui-même ne se prouvent que contre le vrai site.
+
+### Boutique et bons : les adresses
+
+| Natif | Autre part dans l'app |
+|---|---|
+| Boutique (`/fr/boutique/`) : solde, bons, stickers, offres, échange ; un invité se connecte dans la feuille, puis confirme de nouveau | |
+| Mes bons (`/fr/passport/portefeuille/#bons`) | |
+| Un bon et son code (`#bon-<id>`), « Je l’ai utilisé » pour un code comptoir | Validation d'un code unique par le café : espace gérant |
+
+Le code ne vit que dans `ShopModel.bon`, tant que l'écran du bon est affiché. Aucun journal, cache, préférence ni état repris ne le reçoit ; `scenePhase` le couvre avant la photo du sélecteur d'apps.
+
+À rejouer après toute retouche, contre le faux site seulement : scénarios `epuise`, `depense`, `retiree`, `limite`, `panne`, `casse`, `noir`, `muet`, `avant` (faux_boutique.py), et compter les débits côté serveur ; se déconnecter bon ouvert ; passer en arrière-plan bon ouvert. Pilote : `echange:<id>` (la feuille), `scroll:echange:demander`, `scroll:echange:confirmer`, `scroll:bon:demander`, `scroll:bon:confirmer`, `scroll:boutique:serie|stickers|offres|gagner`. Les écritures du pilote sont refusées sans hôte de test.
 
 ### La Carte, à rejouer après toute retouche de `Map/` ou de `Shell/`
 
@@ -100,22 +175,22 @@ En Debug : `-WCCam <lat>,<lon>,<zoom>` impose le premier cadrage (comparer au si
 
 ```sh
 -wc.v3.resume 0 -WCOpen "https://wheres.coffee/fr/carte/?tag=matcha"    # carte native, filtre posé, cafés cadrés
--wc.v3.resume 0 -WCOpen "https://wheres.coffee/fr/carte/?nonvisites=1"  # page du site, par-dessus la carte native
+-wc.v3.resume 0 -WCOpen "https://wheres.coffee/fr/carte/?tag=inconnu"  # carte native sans ce filtre, avec un message
 ```
 
 Le style ne se retouche que dans `src/lib/map-style.ts`, puis `node scripts/map-style.mjs`. `tests/unit/map-style.test.ts` échoue si les deux divergent. MapLibre Native est lié au projet Xcode, pas à `CapApp-SPM` que `npx cap sync` réécrit.
 
-### Le Passeport, natif ou web
+### Le Passeport : les adresses
 
 | Adresse | Où elle s'ouvre |
 |---|---|
 | `/fr/passport/` | Racine native de l'onglet |
 | `/fr/passport/journal/` et ses filtres (`statut`, `annee`, `cafe`, `ville`, `vue=cafes`) | Journal natif, filtres repris |
-| `/fr/passport/journal/?passage=…` (corriger, retirer, photo) | Page du site, cadre natif |
+| `/fr/passport/journal/?passage=…` (corriger, retirer, photo) | Feuille native |
+| `/fr/passport/document/`, `/fr/passport/remplir/`, tous paramètres et ancres | Natif |
 | `/fr/passport/planche/`, un sticker en grand | Natif |
 | `/fr/passport/mois/`, `/fr/passport/annee/` | Natif |
-| `/fr/passport/portefeuille/`, `document/`, `remplir/` | Page du site, cadre natif |
-| Un paramètre ou une ancre que l'app ne connaît pas | Page du site, cadre natif |
+| Un paramètre ou une ancre que l'app ne connaît pas | S'ignore : l'écran natif s'ouvre |
 
 Les chiffres, règles et objectifs viennent de l'API (`docs/api-mobile.md`), l'app n'en calcule aucun. Rien du membre n'est écrit sur l'appareil.
 
@@ -144,6 +219,7 @@ Arguments de lancement, lus seulement par un build Debug :
 | `-WCOpen <url>` | Ouvre un lien comme le ferait un lien universel |
 | `-WCScript "wait:1500;tags:matcha;opennow;query:carré;scroll:kawa-liege;open:<url>;back;tab:Passeport;stamp;explore;js:<code>"` | Enchaîne des étapes sans toucher l'écran. `scroll` prend le slug d'un café (liste) ou `horaires`, `prix`, `liens` (fiche) |
 | (suite de `-WCScript`) | `push:matcha`, `push:q=Le Carré` (liste d'une envie ou d'un quartier), `pushcafe:<slug>`, `back` (un écran), `scroll:vue:prix`, `scroll:vue:infos`, `scroll:act:fav` (signet), `scroll:act:like` (cœur), `scroll:demo:actifs` (cœur et signet actifs à l'affichage, sans rien écrire sur le site), `scroll:demo:echec` (le message d'échec), `scroll:act:horaires` (ligne d'ouverture), `scroll:act:photo` (plein écran), `scroll:photo:2`, `scroll:act:bon`, `scroll:vue:journal`, `scroll:avis`, `scroll:habitues`, `scroll:carte-<rang>` (la partie, dans l’ordre du café, à partir de 0), `scroll:cherche:<mot>` (la carte), `scroll:y:600` (défiler), `stamp` (tampon central), `tamponner` (bouton de la fiche), `link:<url>` (lien reçu du système, app ouverte) |
+| (suite de `-WCScript`) | `bas` (fin de la liste affichée), `glisser:<nom>` (défile 4 s, note au journal `glisse <nom> images=… retards=… pire=…ms`) |
 | `-WCDumpViews YES` | Écrit dans les journaux le nombre de webviews présentes dans la hiérarchie de vues, au lancement et à chaque changement d'écran |
 | `-WCOldBars YES` | Force le rendu des boutons du haut d'avant iOS 26 (ronds Crema, voile sur la photo) |
 | `-WCPerf YES` | Date la fin de chaque toucher |
@@ -168,6 +244,8 @@ xcrun simctl launch <udid> coffee.wheres.app -WCStampBase http://127.0.0.1:8765 
 ```
 
 Scénarios (`gerant` : gérant et administrateur ; `echo loin > mobile/ios/tests/scenario`, fichier ignoré par git) : `membre`, `invite`, `loin`, `panne` (503), `muet` (visite enregistrée, réponse jamais rendue), `retour` (les 2 h de « Rebonjour ! » tenues pour écoulées). Le faux site répond aussi à `GET /api/visits/?cafeId=`. Étapes du pilote propres au tampon : `tamponner` (bouton de la fiche), `stamp` (tampon central), `scroll:feuille:confirmer`, `scroll:feuille:noter`, `scroll:feuille:fermer`. `-WCStampBase` n'existe que dans un build Debug.
+
+Membres, classement, ville, textes, espace gérant, revendication et Gestion : `faux_club.py`, refus compris (codes du comptoir et cas en tête du fichier). Scénarios de plus : `vieux` (gérant et admin, connexion de plus de 24 h), `concurrent` (la fiche change pendant la correction : 409).
 
 Le faux site ne passe pas par le relais WebView. Pour exercer le vrai `POST /api/visits/` et le vrai relais, sans toucher la production : le site du dépôt lancé en local sur une base jetable, derrière un proxy HTTPS local (`proxy-local.mjs`), et l'app Debug pointée dessus par `-WCSiteBase`.
 

@@ -17,7 +17,7 @@ struct CafePicker: View {
                 LazyVStack(spacing: 0) {
                     if shown.isEmpty { StateMessage(title: "Aucun café ne correspond", text: store.cafes.isEmpty ? "La liste n’est pas encore chargée." : "Essaie un autre mot.") { EmptyView() }.padding(.top, T.s5) }
                     ForEach(shown, id: \.id) { cafe in
-                        Button { router.stamp(cafe) } label: { NavRow(title: cafe.shortName, detail: [cafe.branch, cafe.quartier].compactMap { $0 }.joined(separator: " · "), busy: router.opening == cafe.id) }
+                        Button { router.stamp(cafe) } label: { NavRow(title: cafe.shortName, detail: [cafe.branch, cafe.quartier, cafe.twinStreet].compactMap { $0 }.joined(separator: " · "), busy: router.opening == cafe.id) }
                             .buttonStyle(PressStyle()).accessibilityHint("Ouvre le tampon de ce café")
                     }
                 }

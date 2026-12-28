@@ -22,7 +22,6 @@ extension AppRouter {
         Task { _ = await pocketStickers() }
     }
 
-    /// La connexion, demandée depuis le Passeport. Elle revient au journal du site, qui n'attribue rien à l'ouverture (le passeport du site, si) ;
-    /// l'écran natif reprend aussitôt (Nav.moved).
-    func passportSignIn() { visit(SitePath.url("/fr/connexion/?next=%2Ffr%2Fpassport%2Fjournal%2F")) }
+    /// La connexion, demandée depuis le Passeport : elle se pose dessus, et il reprend.
+    func passportSignIn() { openLogin(.sheet(next: nil), follow: false) }
 }

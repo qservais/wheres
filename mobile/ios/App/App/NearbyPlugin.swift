@@ -1,4 +1,6 @@
+#if canImport(Capacitor) // absent du test en ligne de commande (mobile/ios/tests/depart-test.swift)
 import Capacitor
+#endif
 import CoreLocation
 @preconcurrency import UserNotifications
 import WidgetKit
@@ -33,39 +35,50 @@ final class NearbyPlugin: CAPPlugin, CAPBridgedPlugin {
     /// `me` : réponse de /api/proximite.json, facultative. on = false : autorisation refusée. Rejet : pas de position ou de réseau, l'état précédent reste valable.
     @objc func arm(_ call: CAPPluginCall) {
         let ask = call.getBool("ask") ?? false
-        let hints = call.getString("me").flatMap { try? JSONDecoder().decode(Me.self, from: Data($0.utf8)).cafes } ?? [:]
+        let me = call.getString("me").map { Data($0.utf8) }
         Task { @MainActor in
-            do { call.resolve(["on": try await Self.schedule(ask: ask, hints: hints)]) } catch { call.reject("Cafés à proximité indisponibles") }
+            do { call.resolve(["on": try await Self.arm(ask: ask, me: me)]) } catch { call.reject("Cafés à proximité indisponibles") }
         }
     }
     private struct Me: Decodable { let cafes: [String: Hint] }
+    @MainActor static func arm(ask: Bool, me: Data?) async throws -> Bool { try await schedule(ask: ask, hints: me.flatMap { try? JSONDecoder().decode(Me.self, from: $0).cafes } ?? [:]) }
 
     /// Le diagnostic de Paramètres : ce qu'iOS a vraiment gardé, pas ce qu'on lui a demandé.
-    @objc func status(_ call: CAPPluginCall) {
-        Task { @MainActor in
-            let center = UNUserNotificationCenter.current()
-            let settings = await center.notificationSettings()
-            let location = OneShotLocation()
-            let allowed = await location.allowed(ask: false)
-            let cafes = await Self.pending().map { ["name": $0.content.userInfo["name"] as? String ?? "", "url": ($0.content.userInfo["cap_extra"] as? [String: String])?["url"] ?? ""] }
-            call.resolve([
-                "notifications": settings.authorizationStatus == .authorized,
-                "lockScreen": settings.lockScreenSetting != .disabled,
-                "location": allowed,
-                "precise": location.isPrecise,
-                "armedAt": Self.store.double(forKey: "nearby.at") * 1000,
-                "failed": Self.store.integer(forKey: "nearby.failed"),
-                "quiet": Self.rang.values.filter { $0 > Date().timeIntervalSince1970 - Self.quiet }.count,
-                "cafes": cafes
-            ])
-        }
+    @objc func status(_ call: CAPPluginCall) { Task { @MainActor in call.resolve(await Self.status()) } }
+    @MainActor static func status() async -> [String: Any] {
+        let center = UNUserNotificationCenter.current()
+        let settings = await center.notificationSettings()
+        let location = OneShotLocation()
+        let allowed = await location.allowed(ask: false)
+        let cafes = await pending().map { ["name": $0.content.userInfo["name"] as? String ?? "", "url": ($0.content.userInfo["cap_extra"] as? [String: String])?["url"] ?? ""] }
+        return [
+            "notifications": settings.authorizationStatus == .authorized,
+            "lockScreen": settings.lockScreenSetting != .disabled,
+            "location": allowed,
+            "precise": location.isPrecise,
+            "armedAt": store.double(forKey: "nearby.at") * 1000,
+            "failed": store.integer(forKey: "nearby.failed"),
+            "quiet": rang.values.filter { $0 > Date().timeIntervalSince1970 - quiet }.count,
+            "cafes": cafes
+        ]
     }
 
     @objc func disarm(_ call: CAPPluginCall) {
-        Task { @MainActor in
-            Self.generation += 1
-            await Self.clear()
-            call.resolve()
+        Task { @MainActor in await Self.disarm(); call.resolve() }
+    }
+    @MainActor static func disarm() async { generation += 1; await clear() }
+
+    /// Le membre est parti : zones et notifications affichées s'en vont dans la foulée, sans rien attendre. Les deux mémoires de l'appareil les nomment
+    /// toutes ; le balai qui suit rattrape une notification affichée depuis plus d'une semaine.
+    @MainActor static func forget() {
+        generation += 1
+        let center = UNUserNotificationCenter.current(), ids = Set(armed).union(rang.keys).map { prefix + $0 }
+        armed = [] // elles n'ont pas sonné : on les retire
+        center.removePendingNotificationRequests(withIdentifiers: ids)
+        center.removeDeliveredNotifications(withIdentifiers: ids)
+        center.getDeliveredNotifications { shown in
+            let old = shown.map(\.request.identifier).filter { $0.hasPrefix(prefix) && !ids.contains($0) }
+            if !old.isEmpty { center.removeDeliveredNotifications(withIdentifiers: old) }
         }
     }
 
