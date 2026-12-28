@@ -166,10 +166,13 @@ struct ProposeSheet: View {
         case "new_place":
             LineField(label: f["place.name"], text: value("nom"), max: 120)
             LineField(label: f["place.city"], text: value("ville"), max: 80)
-            WritePart(title: f["place.where"]) {
+            // Un seul groupe : l'adresse, « Ou un lien », et la règle dessous. Au-dessus, elle se lisait comme un champ de plus.
+            VStack(alignment: .leading, spacing: T.s3) {
                 LineField(label: f["place.address"], text: value("adresse"), max: 200)
                 LineField(label: f["place.link"], prompt: "https://", text: value("lien"), max: 500, web: true)
+                FineText(text: f["place.where"])
             }
+            .modifier(FaultMark(label: f["place.where"]))
         default: EmptyView()
         }
         WritePart(title: f[p.wordsLabel], hint: p.kind == "closure" ? f["closure.why.hint"] : nil, optional: p.kind != "other" && !(p.kind == "closure" && p["etat"] == "permanent")) {

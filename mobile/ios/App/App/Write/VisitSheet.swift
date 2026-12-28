@@ -23,7 +23,6 @@ struct VisitSheet: View {
         } foot: {
             if let f { SendButton(title: "Enregistrer", busy: model.busy, enabled: !draft.steps(from: f).isEmpty) { Task { if await model.save(id) { done("C’est enregistré dans ton journal.") } } } }
         }
-        .environment(\.compactPage, true)
         .task { await load() }
         .alert("Supprimer ce passage\u{00A0}?", isPresented: $asking) {
             Button("Supprimer", role: .destructive) { Task { if await model.erase(visit: id) { done("Passage supprimé.") } } }

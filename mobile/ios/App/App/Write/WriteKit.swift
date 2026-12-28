@@ -3,7 +3,7 @@ import SwiftUI
 
 // Les pièces des feuilles d'écriture : le cadre, un texte, une date, une heure, des pastilles, une photo.
 
-/// Le cadre : titre dans la page, « Fermer » en haut, l'action principale toujours en bas. Fermer ne perd rien.
+/// Le cadre : titre dans la barre, comme tout formulaire (PageBar), « Fermer » en haut, l'action principale toujours en bas. Fermer ne perd rien.
 struct WriteFrame<Content: View, Foot: View>: View {
     let title: String
     var detail: String?
@@ -12,17 +12,12 @@ struct WriteFrame<Content: View, Foot: View>: View {
     @ViewBuilder let content: Content
     @ViewBuilder let foot: Foot
     @Environment(\.dismiss) private var dismiss
-    /// Un formulaire court : son titre est dans la barre, comme sur un écran compact (PageBar).
-    @Environment(\.compactPage) private var compact
     @EnvironmentObject private var router: AppRouter
     var body: some View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: T.s5) {
-                    VStack(alignment: .leading, spacing: T.s1) {
-                        if !compact { PosterText(text: title, font: .poster).foregroundStyle(T.cobalt).fixedSize(horizontal: false, vertical: true).accessibilityAddTraits(.isHeader) }
-                        if let detail { Text(detail).font(.body.bold()).foregroundStyle(T.cobalt).fixedSize(horizontal: false, vertical: true) }
-                    }
+                    if let detail { Text(detail).font(.body.bold()).foregroundStyle(T.cobalt).fixedSize(horizontal: false, vertical: true) }
                     content
                 }
                 .padding(.horizontal, T.s4).padding(.top, T.s2).padding(.bottom, T.s5).frame(maxWidth: .infinity, alignment: .leading)
@@ -30,12 +25,8 @@ struct WriteFrame<Content: View, Foot: View>: View {
             .scrollDismissesKeyboard(.interactively).modifier(FaultScroll(fault: .constant(fault), filled: 0)) // la feuille l'efface : elle seule sait ce qu'un brouillon a d'écrit
             .safeAreaInset(edge: .bottom, spacing: 0) { WriteFoot(model: router.write) { foot } }
             .background(T.crema.ignoresSafeArea())
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Fermer") { dismiss() }.font(.body.bold()) }
-                if compact { ToolbarItem(placement: .principal) { Text(title.poster).font(.barTitle).foregroundStyle(T.cobalt).lineLimit(1).minimumScaleFactor(0.7).accessibilityLabel(title).accessibilityAddTraits(.isHeader) } }
-            }
-            .toolbarBackground(T.crema, for: .navigationBar).toolbarBackground(.visible, for: .navigationBar)
-            .navigationBarTitleDisplayMode(.inline)
+            .modifier(PageBar(title: title, compact: true))
+            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Fermer") { dismiss() }.font(.body.bold()) } }
         }
         .tint(T.cobalt).presentationDetents([.large]).presentationDragIndicator(.visible)
     }
