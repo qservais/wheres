@@ -32,7 +32,7 @@ it('dater un passage en JSON : le sien, pas confirmé, pas en double ; la page g
   const on = (id: string, visitedOn: string, o = {}) => callApp(setDate, { user: ada, params: { id }, form: { visitedOn }, ...o });
   expect(await on('v1', '2026-02-10')).toMatchObject({ status: 200, body: { visitedOn: '2026-02-10' } });
   for (const [id, d] of [['v1', '2026-03-02'], ['v1', '2999-01-01'], ['v1', ''], ['v3', '2026-02-11']]) expect(await on(id, d)).toMatchObject({ status: 422, body: { error: 'date', message: expect.stringContaining('Date pas changée') } });
-  expect((await on('v1', '2026-02-12', { user: zoe })).status).toBe(404);
+  expect(await on('v1', '2026-02-12', { user: zoe })).toMatchObject({ status: 404, body: { error: 'not_found' } });
   expect((await on('v1', '2026-02-12', { user: null })).status).toBe(401);
   expect((await on('v1', '2026-02-12', { user: null, down: true })).status).toBe(503);
   expect((await db.select().from(s.visits).where(eq(s.visits.id, 'v1')).get())!.visitedOn).toBe('2026-02-10');

@@ -46,6 +46,16 @@ it('être bloqué par l’autre ne se voit pas', async () => {
   expect((await page(zoe)).body).toEqual(before);
 });
 
+it('lien d’amitié : son identifiant ne sort que pour une demande reçue, à accepter ou refuser', async () => {
+  const link = { id: 'lien', toHandle: 'x', createdAt: NOW }, friend = async () => (await page(zoe)).body.friend;
+  await db.insert(s.friendships).values({ ...link, fromId: 'ada', toId: 'zoe' });
+  expect(await friend()).toEqual({ state: 'in', id: 'lien' });
+  await db.update(s.friendships).set({ acceptedAt: NOW });
+  expect(await friend()).toEqual({ state: 'friends', id: null });
+  await db.update(s.friendships).set({ fromId: 'zoe', toId: 'ada', acceptedAt: null });
+  expect(await friend()).toEqual({ state: 'out', id: null });
+});
+
 it('classement : participants seulement, lien si le profil est public, ma place, ville ou mois', async () => {
   const get = (user?: unknown, query = '') => callApp(ranking, { user, query }).then((r) => r.body);
   expect(await get()).toMatchObject({ signedIn: false, period: 'all', city: null, me: null, rows: [{ rank: 1, handle: 'lea-cafe', cafes: 1, url: '/fr/membres/lea-cafe/', me: false }] });

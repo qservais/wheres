@@ -39,7 +39,7 @@ export async function ownerView(db: Db, cafeId: string) {
     pending: { name: waiting('name'), address: waiting('address'), photos: o.pending.filter((p) => p.field === 'photo').length },
     hours: o.hours.map(({ weekday, opens, closes }) => ({ weekday, opens, closes })),
     exceptions: o.exceptions.map(({ date, closed, opens, closes, note }) => ({ date, closed, opens, closes, note })),
-    reviews: o.reviews.map(({ id, author, body, createdAt, reply }) => ({ id, author, body, createdAt, reply: reply?.body ?? null })),
+    reviews: o.reviews.map(({ id, author, body, reply }) => ({ id, author, body, reply: reply?.body ?? null })),
   };
 }
 

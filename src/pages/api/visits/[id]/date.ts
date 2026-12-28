@@ -15,7 +15,7 @@ export const POST: APIRoute = async (ctx) => {
   try {
     await setVisitDate(getDb(env), user.id, ctx.params.id ?? '', day);
   } catch (e) {
-    if (e instanceof NotFoundError) return new Response('Visite introuvable', { status: 404 });
+    if (e instanceof NotFoundError) return json ? memberError(404, 'not_found') : new Response('Visite introuvable', { status: 404 });
     if (!(e instanceof InvalidVisitError)) throw e;
     if (json) return memberError(422, 'date', { message: 'Date pas changée : elle est dans le futur, ou tu as déjà un passage ce jour-là dans ce café.' });
     next.searchParams.set('erreur', 'date');
