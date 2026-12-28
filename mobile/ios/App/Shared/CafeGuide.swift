@@ -235,9 +235,10 @@ struct ExploreFilter: Equatable, Codable {
     }
 }
 
-/// Un lien du site, lu par l'app : Explorer et les fiches s'ouvrent en natif, le reste va à la webview.
+/// Un lien du site, lu par l'app : Explorer, la Carte et les fiches s'ouvrent en natif, le reste va à la webview.
 enum SiteLink: Equatable {
     case explore(ExploreFilter?)
+    case map(ExploreFilter?)
     case cafe(CafeRoute)
     case web
 
@@ -247,7 +248,7 @@ enum SiteLink: Equatable {
         let parts = url.path.split(separator: "/").map(String.init)
         guard parts.first == "fr" else { return }
         let items = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems ?? []
-        if parts.count == 2, parts[1] == "explore" {
+        if parts.count == 2, parts[1] == "explore" || parts[1] == "carte" {
             // Seuls `tag` et `q` ont un équivalent natif : un autre paramètre (tri, non visités) garde la page du site.
             guard items.allSatisfy({ ["tag", "q"].contains($0.name) }) else { return }
             var f = ExploreFilter()
@@ -256,7 +257,7 @@ enum SiteLink: Equatable {
             // « ouvert », « demain » et toute envie inconnue de l'app n'ont pas d'équivalent natif : la page du site les sert.
             guard f.tags.allSatisfy({ Envies.label($0) != nil }) else { return }
             f.query = items.first { $0.name == "q" }?.value ?? ""
-            self = .explore(items.isEmpty ? nil : f)
+            self = parts[1] == "carte" ? .map(items.isEmpty ? nil : f) : .explore(items.isEmpty ? nil : f)
         } else if parts.count == 4, items.isEmpty {
             self = .cafe(CafeRoute(city: parts[2], slug: parts[3])) // à confirmer contre la liste : d'autres pages ont cette forme
         }

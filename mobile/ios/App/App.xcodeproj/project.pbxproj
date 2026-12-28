@@ -68,6 +68,12 @@
 		C0FFEE219300000000000113 /* HomeView.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0FFEE219300000000000013 /* HomeView.swift */; };
 		C0FFEE219300000000000115 /* Nav.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0FFEE219300000000000015 /* Nav.swift */; };
 		C0FFEE219300000000000116 /* Feed.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0FFEE219300000000000016 /* Feed.swift */; };
+		C0FFEE219400000000000101 /* CarteView.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0FFEE219400000000000001 /* CarteView.swift */; };
+		C0FFEE219400000000000102 /* MapCanvas.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0FFEE219400000000000002 /* MapCanvas.swift */; };
+		C0FFEE219400000000000103 /* MapPanel.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0FFEE219400000000000003 /* MapPanel.swift */; };
+		C0FFEE219400000000000104 /* carte-style.json in Resources */ = {isa = PBXBuildFile; fileRef = C0FFEE219400000000000004 /* carte-style.json */; };
+		C0FFEE219400000000000106 /* MapContext.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0FFEE219400000000000006 /* MapContext.swift */; };
+		C0FFEE219400000000000111 /* MapLibre in Frameworks */ = {isa = PBXBuildFile; productRef = C0FFEE219400000000000011 /* MapLibre */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -163,6 +169,11 @@
 		C0FFEE219300000000000013 /* HomeView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "HomeView.swift"; sourceTree = "<group>"; };
 		C0FFEE219300000000000015 /* Nav.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Nav.swift"; sourceTree = "<group>"; };
 		C0FFEE219300000000000016 /* Feed.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Feed.swift"; sourceTree = "<group>"; };
+		C0FFEE219400000000000001 /* CarteView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "CarteView.swift"; sourceTree = "<group>"; };
+		C0FFEE219400000000000002 /* MapCanvas.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "MapCanvas.swift"; sourceTree = "<group>"; };
+		C0FFEE219400000000000003 /* MapPanel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "MapPanel.swift"; sourceTree = "<group>"; };
+		C0FFEE219400000000000004 /* carte-style.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = "carte-style.json"; sourceTree = "<group>"; };
+		C0FFEE219400000000000006 /* MapContext.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "MapContext.swift"; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -178,6 +189,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				4D22ABE92AF431CB00220026 /* CapApp-SPM in Frameworks */,
+				C0FFEE219400000000000111 /* MapLibre in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -217,6 +229,17 @@
 				C0FFEE21930000000000000F /* WebStage.swift */,
 			);
 			path = Shell;
+			sourceTree = "<group>";
+		};
+		C0FFEE219400000000000005 /* Map */ = {
+			isa = PBXGroup;
+			children = (
+				C0FFEE219400000000000001 /* CarteView.swift */,
+				C0FFEE219400000000000002 /* MapCanvas.swift */,
+				C0FFEE219400000000000003 /* MapPanel.swift */,
+				C0FFEE219400000000000004 /* carte-style.json */,
+			);
+			path = Map;
 			sourceTree = "<group>";
 		};
 		C0FFEE219300000000000014 /* Home */ = {
@@ -266,6 +289,7 @@
 				C0FFEE219300000000000008 /* Design */,
 				C0FFEE219300000000000010 /* Shell */,
 				C0FFEE219300000000000014 /* Home */,
+				C0FFEE219400000000000005 /* Map */,
 				9575E846302683BC004C1ED7 /* CapacitorView.swift */,
 				9575E844302683A6004C1ED7 /* App.swift */,
 				50379B222058CBB4000EE86E /* capacitor.config.json */,
@@ -299,6 +323,7 @@
 				C0FFEE2190000000000000E5 /* CafeGuide.swift */,
 				C0FFEE219300000000000015 /* Nav.swift */,
 				C0FFEE219300000000000016 /* Feed.swift */,
+				C0FFEE219400000000000006 /* MapContext.swift */,
 				C0FFEE0000000000000000F1 /* CoffeeTour.swift */,
 				C0FFEE0000000000000000B2 /* StickerBook.swift */,
 				C0FFEE0000000000000000BA /* Extension.entitlements */,
@@ -342,6 +367,7 @@
 			name = App;
 			packageProductDependencies = (
 				4D22ABE82AF431CB00220026 /* CapApp-SPM */,
+				C0FFEE219400000000000011 /* MapLibre */,
 			);
 			productName = App;
 			productReference = 504EC3041FED79650016851F /* App.app */;
@@ -409,6 +435,7 @@
 			mainGroup = 504EC2FB1FED79650016851F;
 			packageReferences = (
 				D4C12C0A2AAA248700AAC8A2 /* XCLocalSwiftPackageReference "CapApp-SPM" */,
+				C0FFEE219400000000000010 /* XCRemoteSwiftPackageReference "maplibre-gl-native-distribution" */,
 			);
 			productRefGroup = 504EC3051FED79650016851F /* Products */;
 			projectDirPath = "";
@@ -440,6 +467,7 @@
 				C0FFEE0000000000000000F9 /* PrivacyInfo.xcprivacy in Resources */,
 				C0FFEE2190000000000000D7 /* BowlbyOne-Regular.ttf in Resources */,
 				50379B232058CBB4000EE86E /* capacitor.config.json in Resources */,
+				C0FFEE219400000000000104 /* carte-style.json in Resources */,
 				2FAD9763203C412B000D30F8 /* config.xml in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -507,6 +535,10 @@
 				C0FFEE219300000000000113 /* HomeView.swift in Sources */,
 				C0FFEE219300000000000115 /* Nav.swift in Sources */,
 				C0FFEE219300000000000116 /* Feed.swift in Sources */,
+				C0FFEE219400000000000101 /* CarteView.swift in Sources */,
+				C0FFEE219400000000000102 /* MapCanvas.swift in Sources */,
+				C0FFEE219400000000000103 /* MapPanel.swift in Sources */,
+				C0FFEE219400000000000106 /* MapContext.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -851,11 +883,27 @@
 		};
 /* End XCLocalSwiftPackageReference section */
 
+/* Begin XCRemoteSwiftPackageReference section */
+		C0FFEE219400000000000010 /* XCRemoteSwiftPackageReference "maplibre-gl-native-distribution" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/maplibre/maplibre-gl-native-distribution";
+			requirement = {
+				kind = exactVersion;
+				version = 7.1.0;
+			};
+		};
+/* End XCRemoteSwiftPackageReference section */
+
 /* Begin XCSwiftPackageProductDependency section */
 		4D22ABE82AF431CB00220026 /* CapApp-SPM */ = {
 			isa = XCSwiftPackageProductDependency;
 			package = D4C12C0A2AAA248700AAC8A2 /* XCLocalSwiftPackageReference "CapApp-SPM" */;
 			productName = "CapApp-SPM";
+		};
+		C0FFEE219400000000000011 /* MapLibre */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = C0FFEE219400000000000010 /* XCRemoteSwiftPackageReference "maplibre-gl-native-distribution" */;
+			productName = MapLibre;
 		};
 /* End XCSwiftPackageProductDependency section */
 	};

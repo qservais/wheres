@@ -6,11 +6,10 @@ import Foundation
 enum AppTab: String, Codable, CaseIterable {
     case home, map, passport, shop
     var title: String { switch self { case .home: "Accueil"; case .map: "Carte"; case .passport: "Passeport"; case .shop: "Boutique" } }
-    /// La page du site qui tient lieu de racine tant que l'onglet n'est pas natif. Accueil l'est.
+    /// La page du site qui tient lieu de racine tant que l'onglet n'est pas natif. Accueil et la Carte le sont.
     var root: WebPage? {
         switch self {
-        case .home: nil
-        case .map: WebPage(id: -1, path: "/fr/carte/")
+        case .home, .map: nil
         case .passport: WebPage(id: -2, path: "/fr/passport/")
         case .shop: WebPage(id: -3, path: "/fr/boutique/")
         }
@@ -34,11 +33,11 @@ enum SitePath {
     static func isLogin(_ path: String) -> Bool { page(path) == "/fr/connexion" || path.hasPrefix("/api/auth/") }
     /// Ce qui ne s'écrit jamais sur le disque : une adresse qui porte un jeton (connexion, désabonnement) ou qui nomme un membre.
     static func isPrivate(_ path: String) -> Bool { isLogin(path) || page(path) == "/fr/desabonnement" || path.hasPrefix("/fr/membres/") }
-    /// L'onglet dont cette adresse est la racine. Une demande qu'Accueil ne sait pas servir (« non visités », un tri) garde la page du site.
+    /// L'onglet dont cette adresse est la racine. Une demande qu'Accueil ou la Carte ne savent pas servir (« non visités », un tri) garde la page du site.
     static func root(_ path: String) -> AppTab? {
         let p = page(path)
         if p == "/fr" { return .home }
-        if p == "/fr/explore" { return SiteLink(url(String(path.prefix { $0 != "#" }))) == .web ? nil : .home }
+        if p == "/fr/explore" || p == "/fr/carte" { return SiteLink(url(String(path.prefix { $0 != "#" }))) == .web ? nil : p == "/fr/carte" ? .map : .home }
         return AppTab.allCases.first { $0.root.map { page($0.path) } == p }
     }
 }
@@ -231,6 +230,8 @@ struct Resume: Codable {
     var top: String?
     var ys: [Int: Double]
     var savedAt: Date
+    /// La Carte : seulement pour une reprise.
+    var map: MapContext?
 
     func at(_ now: Date) -> Resume {
         guard now.timeIntervalSince(savedAt) >= Self.window else { return clean }
@@ -239,6 +240,6 @@ struct Resume: Codable {
     /// La seule forme écrite.
     var clean: Resume {
         let nav = nav.saved, kept = Set(nav.pages.map(\.id))
-        return Resume(nav: nav, filter: filter, top: top, ys: ys.filter { kept.contains($0.key) }, savedAt: savedAt)
+        return Resume(nav: nav, filter: filter, top: top, ys: ys.filter { kept.contains($0.key) }, savedAt: savedAt, map: map)
     }
 }

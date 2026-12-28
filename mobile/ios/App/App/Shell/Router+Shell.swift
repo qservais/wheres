@@ -33,6 +33,7 @@ extension AppRouter {
         guard let path = SitePath.of(url) else { return }
         if case .cafe(let route) = SiteLink(url) { origin[route] = url }
         if case .explore(let wanted?) = SiteLink(url) { filter = wanted }
+        if case .map(let wanted?) = SiteLink(url) { filter = wanted; map.refit = true } // le même contexte que sur le site : ses filtres, et ce qu'ils donnent à l'écran
         // « Je suis sur place » (raccourci de l'icône) est un geste, pas une page.
         if !fromWeb, SitePath.page(path) == "/fr/passport", path.contains("scan=1") { return stampHere() }
         let was = nav
@@ -98,12 +99,21 @@ extension AppRouter {
         if let s = me["initial"] as? String, let first = s.first.map(String.init), first != initial { initial = first }
     }
 
+    /// Les cafés où le membre est déjà passé, pour les ronds Tomate de la Carte (GET /api/me/journal/). Seuls leurs identifiants passent le pont.
+    /// nil : pas de réponse, rien ne change.
+    func visitedCafes() async -> Set<String>? {
+        let out = await call("""
+        try { const r = await fetch('/api/me/journal/', { headers: { accept: 'application/json' }, signal: AbortSignal.timeout(8000) }); if (!r.ok) return null; const j = await r.json(); return { ids: (j.cafes || []).map((c) => c.id) }; } catch (e) { return null; }
+        """, arguments: [:])
+        return (out?["ids"] as? [String]).map(Set.init)
+    }
+
     // MARK: Garder
 
     private static let key = "wc.v3.resume"
     func keep(top: String?) {
         if let page = nav.page, page == stage.owner, let y = web.webView?.scrollView.contentOffset.y { stage.ys[page.id] = Double(y) }
-        let saved = Resume(nav: nav, filter: filter, top: top, ys: stage.ys, savedAt: Date()).clean // ni jeton ni membre sur le disque
+        let saved = Resume(nav: nav, filter: filter, top: top, ys: stage.ys, savedAt: Date(), map: map.context).clean // ni jeton ni membre sur le disque
         UserDefaults.standard.set(try? JSONEncoder().encode(saved), forKey: Self.key)
     }
     /// Rend la rangée d'Accueil à remettre en haut.
@@ -115,6 +125,7 @@ extension AppRouter {
         if !routed { opened.insert(saved.nav.tab); stage.ys = saved.ys; nav = saved.nav } // un lien a déjà décidé de l'écran…
         else if !filter.isEmpty { return nil } // … et peut-être des cafés à montrer
         filter = saved.filter
+        map.restore(saved.map)
         return saved.top
     }
 }

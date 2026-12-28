@@ -111,6 +111,14 @@ final class ExploreStore: ObservableObject {
         here = await reader.current()
     }
 
+    /// « Autour de moi », sur la Carte : le seul endroit qui pose la question, au toucher. nil : refusée, ou introuvable.
+    func askPosition() async -> CLLocation? {
+        let reader = OneShotLocation()
+        guard await reader.allowed(ask: true) else { here = nil; return nil }
+        here = await firstAnswer(within: 10) { await reader.current() }
+        return here
+    }
+
     func meters(to cafe: Cafe) -> Double? { here.map(cafe.meters).flatMap { $0 <= Cafes.reach ? $0 : nil } }
     func distance(to cafe: Cafe) -> String? {
         meters(to: cafe).map(Cafes.label) // hors des villes du guide, une distance ne dit rien
