@@ -1,4 +1,7 @@
 import Foundation
+#if canImport(CoreGraphics)
+import CoreGraphics // CGSize comparable, sans SwiftUI
+#endif
 
 // Explorer et fiche natifs : décodage, état d'ouverture, filtres, liens. Sans interface, pour se prouver en ligne de commande
 // (mobile/ios/tests/guide-test.swift). Le métier reste au serveur : status(at:) reprend statusAt (src/lib/open-status.ts) pour la liste

@@ -391,7 +391,7 @@
 				0A80D67AADF83612C6DCF061 /* Chrome.swift */,
 				FA0B096A1906C74EF4CBF741 /* Affiche.swift */,
 			);
-			path = Ecrans;
+			path = "Ame/Ecrans";
 			sourceTree = "<group>";
 		};
 		A3A8A5A3188953E0E8E05DAA /* Ame */ = {
