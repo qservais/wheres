@@ -3,7 +3,7 @@ import GoogleG from '../../components/GoogleG.astro';
 import Icon from '../../components/Icon.astro';
 import { env } from 'cloudflare:workers';
 import Base from '../../layouts/Base.astro';
-import { callAuth, googleEnabled, OTP_TTL_S, safeNext } from '../../auth/auth';
+import { callAuth, googleEnabled, MAIL_LIMIT_CODE, OTP_TTL_S, safeNext } from '../../auth/auth';
 import { FIRST_STAMP_WOFFEES } from '../../domain/badges';
 import { appPlatform, GOOGLE_IOS_CLIENT_ID } from '../../lib/app';
 import { isPublishedLang } from '../../lib/i18n';
@@ -92,7 +92,10 @@ if (Astro.request.method === 'POST') {
       const again = how === 'code' && form.has('again');
       if (how === 'code' && (res.ok || again)) codeFor = email;
       if (res.ok) { if (how === 'email') sentTo = email; resent = again; }
-      else error = res.status === 429 ? 'Trop de demandes. Attends une minute avant de réessayer.' : again ? "L'envoi a échoué. Redemande un code dans un instant." : "L'envoi a échoué. Réessaie dans un instant.";
+      else {
+        const refused = (await res.json().catch(() => null)) as { code?: string; message?: string } | null;
+        error = refused?.code === MAIL_LIMIT_CODE && refused.message ? refused.message : res.status === 429 ? 'Trop de demandes. Attends une minute avant de réessayer.' : again ? "L'envoi a échoué. Redemande un code dans un instant." : "L'envoi a échoué. Réessaie dans un instant.";
+      }
     }
   }
 }
