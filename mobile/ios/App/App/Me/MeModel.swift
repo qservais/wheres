@@ -1,0 +1,164 @@
+import SwiftUI
+import UIKit
+
+/// Ce que le site dit au membre dans Moi, Amis, Contributions, Woffees, Réglages et À visiter : une seule source, partagée par ces écrans dans
+/// tous les onglets. En mémoire seulement ; tout s'efface quand le membre change, et une réponse demandée pour le précédent n'est pas gardée.
+@MainActor
+final class MeModel: ObservableObject {
+    @Published private(set) var me: Me?
+    @Published private(set) var friends: Friends?
+    @Published private(set) var contributions: Contributions?
+    @Published private(set) var releve: Releve?
+    @Published private(set) var reglages: Reglages?
+    @Published private(set) var favoris: Favoris?
+    /// Les écrans dont la dernière lecture n'a rien donné : ils le disent, et gardent ce qu'ils montraient.
+    @Published private(set) var failed: Set<MeScreen> = []
+    /// Retirés d'« À visiter » à l'instant : leur ligne reste, avec « Annuler », jusqu'à la prochaine lecture.
+    @Published private(set) var removed: Set<String> = []
+    /// Un geste est parti pour cette ligne : le toucher suivant attend sa réponse.
+    @Published private(set) var busy: Set<String> = []
+
+    private var life = 0
+    /// Change à chaque geste : une lecture partie avant lui ne compte plus.
+    private var rounds: [MeScreen: Int] = [:]
+    private var readings: [MeScreen: Lecture] = [:]
+    private unowned let router: AppRouter
+    init(router: AppRouter) { self.router = router }
+
+    /// Le membre a changé.
+    func forget() {
+        doubt()
+        me = nil; friends = nil; contributions = nil; releve = nil; reglages = nil; favoris = nil
+        failed = []; removed = []; busy = []
+    }
+    /// Une page du site s'ouvre : on y change un réglage, on y retire un ami. Une réponse déjà en route date d'avant.
+    func doubt() { life += 1; readings.values.forEach { $0.drop() } }
+
+    // MARK: Lire
+
+    /// L'écran est affiché : ses lectures, réessayées tant que le site ne répond pas (Relire).
+    func follow(_ parts: [MeScreen]) async {
+        var left = parts
+        await Relire.follow(clock: { ProcessInfo.processInfo.systemUptime }, sleep: { try? await Task.sleep(nanoseconds: UInt64($0 * 1_000_000_000)) }, read: { _ in
+            var rest: [MeScreen] = []
+            for part in left where router.signedIn != false { if await !refresh(part) { rest.append(part) } }
+            left = rest
+            return rest.isEmpty
+        }, warn: { failed.formUnion(left) })
+    }
+    func retry(_ parts: [MeScreen]) { failed.subtract(parts); router.reread() }
+
+    /// Vrai : le site a répondu, fût-ce par une panne.
+    @discardableResult private func refresh(_ part: MeScreen) async -> Bool {
+        let reading = readings[part] ?? Lecture()
+        readings[part] = reading
+        return await reading.run(turn: router.rereads + rounds[part, default: 0]) { [self] in
+            let mine = (life, rounds[part, default: 0])
+            guard await router.siteBack() else { return false }
+            let answer = await router.read("/api/me/" + (part == .me ? "" : part.api + "/"))
+            guard mine == (life, rounds[part, default: 0]) else { return false }
+            return keep(part, answer)
+        }
+    }
+
+    private func keep(_ part: MeScreen, _ answer: (status: Int, body: [String: Any])?) -> Bool {
+        switch part {
+        case .me: return keep(part, answer, \.me)
+        case .friends: return keep(part, answer, \.friends)
+        case .contributions: return keep(part, answer, \.contributions)
+        case .woffees: return keep(part, answer, \.releve)
+        case .settings: return keep(part, answer, \.reglages)
+        case .toVisit: return keep(part, answer, \.favoris)
+        case .help: return true
+        }
+    }
+    private func keep<Value: Decodable & Equatable>(_ part: MeScreen, _ answer: (status: Int, body: [String: Any])?, _ place: ReferenceWritableKeyPath<MeModel, Value?>) -> Bool {
+        switch MeAnswer<Value>(answer) {
+        case .silent: return false
+        case .failed: failed.insert(part)
+        case .guest: failed.remove(part); router.learned(signedIn: false)
+        case .data(let read):
+            failed.remove(part)
+            router.learned(signedIn: true)
+            if part == .toVisit { removed = [] }
+            if self[keyPath: place] != read { self[keyPath: place] = read }
+            if let n = (read as? Me)?.woffees ?? (read as? Releve)?.woffees, n != router.woffees { router.woffees = n } // un seul solde dans l'app
+        }
+        return true
+    }
+
+    // MARK: Agir
+
+    /// Une demande, une réponse, un retrait : la liste est relue ensuite, elle seule dit ce qui est vrai.
+    func friend(_ act: FriendAct, id: String = "", name: String) async -> (ok: Bool, text: String)? {
+        let key = act == .request ? "request" : id
+        guard busy.insert(key).inserted else { return nil }
+        defer { busy.remove(key) }
+        Haptic.action()
+        let mine = life, r = await router.write(.friends, ["action": act.rawValue, act == .request ? "handle" : "id": act == .request ? name : id])
+        guard mine == life else { return nil }
+        if r?.status == 401 { router.learned(signedIn: false) }
+        rounds[.friends, default: 0] += 1
+        await refresh(.friends)
+        return FriendAct.said(r.map { ($0.status, $0.body) }, name: name)
+    }
+
+    func withdraw(_ item: Contributions.Item) async {
+        guard busy.insert(item.id).inserted else { return }
+        defer { busy.remove(item.id) }
+        Haptic.action()
+        let mine = life, r = await router.write(.withdraw, ["id": item.id])
+        guard mine == life else { return }
+        rounds[.contributions, default: 0] += 1
+        await refresh(.contributions)
+        if r?.status == 401 { return router.learned(signedIn: false) }
+        router.say(r?.status == 200 && r?.at.contains("retrait=ok") == true ? "Proposition retirée." : r == nil ? "Pas de réponse du site. Regarde ta liste avant de recommencer." : "Impossible pour le moment. Réessaie.")
+    }
+
+    /// Retirer (`wanted` faux) ou annuler ce retrait. La ligne change tout de suite ; un refus la rend, une réponse perdue fait relire la liste.
+    func keep(_ item: Favoris.Item, wanted: Bool) async {
+        guard busy.insert(item.id).inserted else { return }
+        defer { busy.remove(item.id) }
+        Haptic.action()
+        let mine = life
+        rounds[.toVisit, default: 0] += 1
+        mark(item, removed: !wanted)
+        for tries in 1...2 {
+            let r = await router.toggle(.favorite, cafeId: item.id)
+            guard mine == life else { return }
+            switch Bascule.next(wanted: wanted, status: r?.status, favorite: r?.body["favorite"] as? Bool, tries: tries) {
+            case .again: continue
+            case .done: router.kept(item.route, wanted); UIAccessibility.post(notification: .announcement, argument: wanted ? "\(item.name), remis dans « À visiter »" : "\(item.name), retiré de « À visiter »")
+            case .signIn: router.learned(signedIn: false)
+            case .failed: mark(item, removed: wanted); router.say("Impossible pour le moment. Réessaie.")
+            case .unknown: router.kept(item.route, nil); router.say("Pas de réponse du site. On relit ta liste."); router.reread()
+            }
+            break
+        }
+        rounds[.toVisit, default: 0] += 1
+    }
+    private func mark(_ item: Favoris.Item, removed out: Bool) { if out { removed.insert(item.id) } else { removed.remove(item.id) } }
+}
+
+private extension MeScreen {
+    /// La route de lecture (docs/api-mobile.md) ; Moi est la racine.
+    var api: String { switch self { case .friends: "friends"; case .contributions: "contributions"; case .woffees: "woffees"; case .settings: "settings"; case .toVisit: "favorites"; case .me, .help: "" } }
+}
+
+extension AppRouter {
+    func open(_ screen: MeScreen) { nav.push(.me(screen)) }
+    /// Une page du site, par son adresse : « /fr/profil/parametres/#public ».
+    func visit(_ path: String) { visit(SitePath.url(path)) }
+    /// La connexion du site ; elle revient à cet écran, que l'app retrouve juste dessous (Nav.moved).
+    func signIn(from screen: MeScreen) {
+        var login = URLComponents(); login.queryItems = [URLQueryItem(name: "next", value: screen == .help || screen == .woffees ? MeScreen.me.rawValue : screen.rawValue)]
+        visit("/fr/connexion/?" + (login.percentEncodedQuery ?? ""))
+    }
+    /// Un café sur la Carte : son onglet, à sa racine, le café choisi. Un filtre qui le cacherait est levé.
+    func showOnMap(_ cafe: Cafe) {
+        if filter.apply(to: [cafe], now: Clock.now()).isEmpty { filter = ExploreFilter() }
+        nav[.map] = []
+        if nav.tab != .map { choose(.map) }
+        map.reveal(cafe)
+    }
+}

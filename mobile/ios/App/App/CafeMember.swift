@@ -207,6 +207,9 @@ final class CafeMember: ObservableObject {
         }
     }
 
+    /// Changé depuis À visiter : une lecture partie avant ne compte plus.
+    func kept(_ on: Bool?) { favEpoch.toggled(); favorite = on }
+
     /// Connecté pour ajouter ce café à « À visiter » : on attend que le site le sache, puis on fait ce qui était demandé. L'intention est
     /// prise avant l'envoi : deux fiches du même café l'attendent, une seule l'obtient.
     func resume() async {

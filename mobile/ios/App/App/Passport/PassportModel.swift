@@ -1,0 +1,218 @@
+import SwiftUI
+
+/// Le Passeport du membre, en mémoire seulement. Une source pour la racine, la planche et la révélation.
+@MainActor
+final class PassportModel: ObservableObject {
+    @Published private(set) var heard = Heard<Passport>()
+    @Published private(set) var reveal = Reveal()
+    /// Un autre membre, ou plus personne : une réponse partie avant ne compte plus.
+    @Published private(set) var life = 0
+    /// Quelque chose a changé sur le site : le journal et les bilans ouverts se relisent.
+    @Published private(set) var round = 0
+    /// Un sticker est à l'écran (RevealLayer).
+    @Published var revealing = false
+    private var claim = Claim()
+    private var reading: Task<Void, Never>?
+    private var again: Task<Void, Never>?
+    private var stale = true
+    private let images: NSCache<NSString, UIImage> = { let c = NSCache<NSString, UIImage>(); c.countLimit = 60; return c }()
+    private unowned let router: AppRouter
+
+    init(router: AppRouter) { self.router = router }
+
+    /// Un écran du Passeport est devant : sa racine, ou l'un des siens posé sur un autre onglet (la planche depuis Moi).
+    private var onScreen: Bool {
+        if router.nav.page != nil { return false }
+        if case .passport = router.nav.path.last { return true }
+        return router.nav.tab == .passport
+    }
+    /// La collection, sans les stickers qui attendent d'être collés.
+    var stickers: [Passport.Sticker] { reveal.shown(heard.value?.stickers ?? []) }
+
+    /// L'écran a changé : le Passeport se lit à sa première ouverture, et quand ce qu'il montre date.
+    func shown() {
+        guard onScreen, stale else { return }
+        claim.opened()
+        read()
+    }
+    /// Une visite, une page du site refermée, l'app revenue devant : ce qu'on montre date peut-être.
+    func outdated() { stale = true; round += 1; shown() }
+    func retry() { heard.retrying(); round += 1; claim.opened(); read() }
+    func refresh() async { stale = true; round += 1; read(); await reading?.value }
+
+    /// Déconnexion ou autre compte : plus rien de lui, ni à l'écran, ni en route.
+    func forget() {
+        life += 1; round += 1
+        reading?.cancel(); again?.cancel(); reading = nil; again = nil
+        heard = Heard(); reveal = Reveal(); revealing = false; claim = Claim(); stale = true; asking = false; lost = nil; pocket = nil; telling = false
+        images.removeAllObjects()
+        Task { shown() } // l'écran affiché se relit : invité, ou le nouveau membre
+    }
+
+    /// Un écran du Passeport ouvert hors de son onglet : lire, sans rien demander d'autre qu'à l'onglet.
+    func load() { if stale { claim.opened(); read() } }
+    private func read() {
+        if asking { stale = true; return } // une demande de stickers est en route : elle finit, puis on relit
+        stale = false
+        reading?.cancel()
+        let mine = life
+        reading = Task {
+            guard await load(mine) else { return }
+            asking = true
+            await ask(mine)
+            guard mine == life else { return }
+            asking = false
+            shown()
+        }
+    }
+    private var asking = false
+    /// La collection d'avant une demande dont on n'a pas su le résultat : ce qui s'y ajoute vient d'elle. Gardée jusqu'à ce que le Passeport le dise.
+    private var lost: Set<String>?
+    /// Ce que les widgets et iMessage ont reçu pour la dernière fois.
+    private var pocket: [String]?
+    /// Vrai : le Passeport est là, à jour.
+    private func load(_ mine: Int) async -> Bool {
+        let answer = await router.relay("/api/me/passport/")
+        guard mine == life, !Task.isCancelled else { return false }
+        if answer?.status == 200 { router.learned(signedIn: answer?.body["signedIn"] as? Bool) } // un départ appris ici efface tout d'abord (`forget`)
+        heard.hear(answer, Passport.init)
+        guard mine == life, !heard.late, let p = heard.value else { stale = heard.shown != .guest; return false }
+        if let n = p.woffees, n != router.woffees { router.woffees = n }
+        if router.initial == nil { Task { await router.readMe() } }
+        reveal.settle(with: p.stickers)
+        if let before = lost {
+            let new = p.stickers.filter { !before.contains($0.id) }
+            reveal.add(new)
+            if !new.isEmpty || !p.pending { lost = nil }
+        }
+        revealed() // un « vu » que le site n'a pas reçu repart ici
+        let now = p.stickers.map(\.id) + p.goals.map { "\($0.id) \($0.current)" }
+        if now != pocket { Task { if await router.pocketStickers(), mine == life { pocket = now } } }
+        return true
+    }
+
+    /// Un sticker est mérité mais pas attribué : l'app le demande (Claim). La lecture, elle, n'attribue rien.
+    private func ask(_ mine: Int) async {
+        while mine == life, !Task.isCancelled, claim.start(pending: heard.value?.pending == true, now: Date()) {
+            let known = Set(heard.value?.stickers.map(\.id) ?? [])
+            let answer = await router.relay("/api/me/stickers/", post: true)
+            guard mine == life else { return }
+            switch claim.hear(answer, now: Date()) {
+            case .reveal(let won):
+                if won.isEmpty { lost = lost ?? known } // une demande perdue les a peut-être déjà donnés
+                reveal.add(won)
+                guard await load(mine) else { return }
+            case .compare:
+                lost = lost ?? known
+                guard await load(mine) else { return }
+            case .wait(let seconds): return later(seconds, mine)
+            case .nothing: _ = await load(mine); return
+            }
+        }
+    }
+    private func later(_ seconds: Double, _ mine: Int) {
+        again?.cancel()
+        again = Task {
+            try? await Task.sleep(nanoseconds: UInt64(seconds * 1_000_000_000))
+            guard mine == life, !Task.isCancelled else { return }
+            stale = true
+            shown()
+        }
+    }
+
+    // MARK: Révélation
+
+    func won(_ ids: [String]) { reveal.expect(ids) }
+    func shownOnSite(_ ids: [String]) { reveal.skip(ids) }
+    func take() -> Passport.Sticker? { reveal.take() }
+    /// Tout est collé : le site l'apprend. Un échec se retentera ; en attendant, rien ne se rejoue.
+    func revealed() {
+        guard reveal.owed, reveal.queue.isEmpty, !telling else { return }
+        let mine = life
+        telling = true
+        Task { defer { telling = false }; if let s = await router.relay("/api/scc/reveal/", post: true)?.status, 200..<300 ~= s, mine == life { reveal.told() } }
+    }
+
+    private var telling = false
+
+    // MARK: Images du membre
+
+    func image(_ path: String) async -> UIImage? {
+        if let hit = images.object(forKey: path as NSString) { return hit }
+        let mine = life, image = await router.readPhoto(path)
+        guard mine == life, let image else { return nil }
+        images.setObject(image, forKey: path as NSString)
+        return image
+    }
+}
+
+/// Le journal affiché par un écran : ses filtres, ses tranches. La dernière demande gagne.
+@MainActor
+final class JournalModel: ObservableObject {
+    @Published var filter: JournalFilter
+    @Published private(set) var heard = Heard<Log>()
+    /// De quoi filtrer, et « Mes cafés » : seule une première tranche sans café précis les donne.
+    @Published private(set) var choices: Log.Choices?
+    @Published private(set) var busy = false
+    private var turn = 0
+    private var asked: (path: String, round: Int, life: Int)?
+
+    init(filter: JournalFilter) { self.filter = filter }
+
+    func sync(_ router: AppRouter, round: Int, life: Int) {
+        let path = filter.api()
+        if let asked, asked.life != life { heard = Heard(); choices = nil }
+        else if let asked, asked.path != path { heard = Heard() } // jamais les passages d'un autre filtre sous celui-ci
+        else if let asked, asked.round == round, heard.shown != .waiting { return }
+        asked = (path, round, life)
+        turn += 1
+        let mine = turn, wanted = heard.value?.visits.count ?? 0
+        busy = false
+        Task {
+            var answer = await router.relay(path), log = answer.flatMap { $0.status == 200 ? Log($0.body) : nil }
+            // Relu jusqu'où l'on était : la position tient.
+            while mine == turn, let next = log?.next, (log?.visits.count ?? 0) < wanted {
+                let more = await router.relay(filter.api(after: next))
+                if more?.status == 200, let slice = more.flatMap({ Log($0.body) }) { log?.append(slice, after: next) } else { answer = more?.status == 400 ? answer : more; break }
+            }
+            guard mine == turn else { return }
+            if answer?.status == 200 { router.learned(signedIn: answer?.body["signedIn"] as? Bool) }
+            guard mine == turn else { return }
+            heard.hear(answer) { _ in log }
+            if let c = log?.choices { choices = c }
+        }
+    }
+
+    func more(_ router: AppRouter) {
+        guard !busy, let next = heard.value?.next else { return }
+        busy = true
+        let mine = turn
+        Task {
+            let answer = await router.relay(filter.api(after: next))
+            guard mine == turn else { return }
+            busy = false
+            if answer?.status == 200, let slice = answer.flatMap({ Log($0.body) }) { heard.grow { $0.append(slice, after: next) } }
+            else if answer?.status == 400 { heard = Heard(); if let a = asked { sync(router, round: a.round, life: a.life) } } // repère périmé : la liste repart du début
+            else { router.say("La suite n’a pas pu être chargée. Réessaie.") }
+        }
+    }
+}
+
+/// Un bilan (mois, année) : une lecture, la dernière demandée gagne.
+@MainActor
+final class RecapModel<Value: Equatable>: ObservableObject {
+    @Published private(set) var heard = Heard<Value>()
+    private var asked: (path: String, round: Int, life: Int)?
+    func sync(_ router: AppRouter, _ path: String, round: Int, life: Int, _ parse: @escaping ([String: Any]) -> Value?) {
+        if let asked, asked.path == path, asked.round == round, asked.life == life, heard.shown != .waiting { return }
+        if asked?.path != path || asked?.life != life { heard = Heard() }
+        asked = (path, round, life)
+        Task {
+            let answer = await router.relay(path)
+            guard let a = asked, a == (path, round, life) else { return }
+            if answer?.status == 200 { router.learned(signedIn: answer?.body["signedIn"] as? Bool) }
+            guard let a = asked, a == (path, round, life) else { return }
+            heard.hear(answer, parse)
+        }
+    }
+}

@@ -27,6 +27,7 @@ struct ShellView: View {
             }
         }
         .overlay(alignment: .bottom) { DockBar(router: router, dock: router.dock, tab: router.nav.tab, cafe: router.path.last?.cafe.flatMap(router.cafe)?.shortName) }
+        .overlay { RevealLayer(model: router.passport, active: router.nav.tab == .passport && router.nav.page == nil && router.sheet == nil) }
         #if DEBUG
         .frame(maxWidth: Self.asked("WCWidth"), maxHeight: Self.asked("WCHeight")).frame(maxHeight: .infinity, alignment: .top) // un écran plus petit que celui du simulateur
         #endif
@@ -53,9 +54,10 @@ struct ShellView: View {
             restored = true
             rows.restore = router.restore()
             router.watchNetwork()
+            AppRouter.dropExport()
         }
         .onChange(of: phase) { now in // iOS 16 : la forme à un paramètre est la seule disponible
-            if now == .active { router.activeAt = Date() } else { router.keep(top: router.store.cafes.isEmpty ? nil : rows.note()) }
+            if now == .active { router.activeAt = Date(); router.passport.outdated() } else { router.keep(top: router.store.cafes.isEmpty ? nil : rows.note()) }
         }
         .onReceive(router.$nav) { _ in rows.note() } // avant que l'écran change : ensuite Accueil n'est plus dans la fenêtre
         .onReceive(router.store.$phase) { if $0 != .loading { LaunchIntro.shared.ready() } }
@@ -84,6 +86,7 @@ private struct TabStack: View {
             Group {
                 if let root = tab.root { WebScreen(page: root, root: tab, stage: router.stage) }
                 else if tab == .map { CarteView(store: router.store, filter: $router.filter, map: router.map, active: router.nav.tab == .map && path.isEmpty, toTop: router.toTop, signedIn: router.signedIn == true, filtering: router.sheet?.id == AppRouter.Sheet.filters.id).modifier(DockRoom()) }
+                else if tab == .passport { PassportView(model: router.passport, active: router.nav.tab == .passport && path.isEmpty, toTop: router.toTop).modifier(DockRoom()) }
                 else { HomeView(store: router.store, filter: $router.filter, rows: rows, active: router.nav.tab == .home && path.isEmpty, toTop: router.toTop, anchor: path.isEmpty ? router.anchor : nil).modifier(DockRoom()) }
             }
             .modifier(RootBar(tab: tab))
@@ -91,7 +94,9 @@ private struct TabStack: View {
                 switch screen {
                 case .cafe(let route): CafeView(route: route, member: router.member(route), store: router.store).id(route).modifier(DockRoom()).modifier(PhotoZoom(id: route)) // un autre café : un autre écran
                 case .list(let list): ListScreen(list: list, store: router.store).modifier(DockRoom())
+                case .passport(let screen): PassportDestination(screen: screen, active: router.nav.tab == tab && path.last == .passport(screen), model: router.passport).modifier(DockRoom())
                 case .web(let page): WebScreen(page: page, root: nil, stage: router.stage)
+                case .me(let screen): MeDestination(screen: screen, model: router.mine, store: router.store).modifier(DockRoom())
                 }
             }
         }
@@ -129,7 +134,7 @@ private struct RootBar: ViewModifier {
                 ToolbarItem(placement: .navigationBarTrailing) {
                     // Un seul élément : séparés, le système replie signet et avatar dans « … » dès que le solde grandit sur un petit écran.
                     HStack(spacing: Surface.plain ? T.s1 : 0) {
-                        if tab == .passport || tab == .shop, let woffees = router.woffees { balance(woffees) }
+                        if tab == .passport || tab == .shop, let woffees = router.woffees { Balance(woffees: woffees, tab: tab, active: router.nav.tab == tab && router.sheet == nil, passport: router.passport) }
                         RootActions()
                     }
                     .buttonStyle(PressStyle()).fixedSize()
@@ -144,12 +149,28 @@ private struct RootBar: ViewModifier {
     }
     private var heading: some View { Text((tab == .home ? router.store.cafes.first?.cityName ?? "Liège" : tab.title).poster).font(.section).foregroundStyle(T.cobalt).fixedSize().accessibilityAddTraits(.isHeader) }
 
-    private func balance(_ woffees: Int) -> some View {
+}
+
+/// Le solde. Il compte d'un montant à l'autre quand il change vraiment, sous les yeux : gagné ailleurs, il part de ce qu'on avait vu ici.
+private struct Balance: View {
+    let woffees: Int
+    let tab: AppTab
+    let active: Bool
+    @ObservedObject var passport: PassportModel
+    @State private var seen: Int?
+    @EnvironmentObject private var router: AppRouter
+    @Environment(\.accessibilityReduceMotion) private var still
+    /// Rien par-dessus : ni feuille, ni sticker en train de se coller. Le solde change quand on le voit.
+    private var clear: Bool { active && !passport.revealing && passport.reveal.queue.isEmpty }
+
+    var body: some View {
         Button { if tab != .shop { router.choose(.shop) } } label: {
-            HStack(spacing: T.s1) { Image("NavBean").resizable().frame(width: 18, height: 18); Text("\(woffees)").font(.subheadline.bold().monospacedDigit()) }
+            HStack(spacing: T.s1) { Image("NavBean").resizable().frame(width: 18, height: 18); Text("\(seen ?? woffees)").font(.subheadline.bold().monospacedDigit()).contentTransition(still ? .opacity : .numericText()) }
                 .foregroundStyle(T.cobalt).padding(.horizontal, T.s1).frame(minHeight: T.tap).modifier(BarDisc()).contentShape(Rectangle())
         }
         .accessibilityLabel(woffees == 1 ? "1 woffee" : "\(woffees) woffees").accessibilityHint(tab == .shop ? "" : "Ouvre la Boutique")
+        .onAppear { if clear { seen = woffees } }
+        .onChange(of: [clear ? 1 : 0, woffees]) { now in if now[0] == 1 { withAnimation(Motion.morph) { seen = now[1] } } } // `now` : la fermeture garde les anciennes valeurs
     }
 }
 
@@ -158,9 +179,9 @@ struct RootActions: View {
     @EnvironmentObject private var router: AppRouter
     var body: some View {
         HStack(spacing: Surface.plain ? T.s1 : 0) {
-            Button { router.visit(Site.base.appendingPathComponent("fr/favorites/")) } label: { BarIcon("IconBookmark").frame(minWidth: T.tap) }
+            Button { router.open(.toVisit) } label: { BarIcon("IconBookmark").frame(minWidth: T.tap) }
                 .accessibilityLabel("À visiter")
-            Button { router.visit(Site.base.appendingPathComponent("fr/profil/")) } label: { avatar.frame(minWidth: T.tap) }
+            Button { router.open(.me) } label: { avatar.frame(minWidth: T.tap) }
                 .accessibilityLabel("Moi")
         }
         .buttonStyle(PressStyle()).fixedSize()

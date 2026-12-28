@@ -40,6 +40,23 @@ swiftc -parse-as-library ios/App/Shared/{Cafes,CafeGuide,Nav,MapContext}.swift i
 
 Attendu : `carte native : ok`. Cadrage dans la partie découverte, hauteurs du panneau, liste (chaque café une seule fois, « à confirmer » jamais fermé), « Autour de moi », fond absent ou à moitié en cache, réseau revenu, liens de la carte du site, reprise sans rien qui vienne de la position.
 
+Moi, Amis, Contributions, Woffees, Réglages, À visiter :
+
+```sh
+swiftc -parse-as-library ios/App/Shared/{Cafes,CafeGuide,Feed,Me}.swift ios/tests/me-test.swift -o /tmp/me && /tmp/me
+```
+
+Attendu : `Moi : ok`. Décodage de `/api/me/…` (champs `null`), panne jamais prise pour une déconnexion, réponse récente de la rédaction, phrases des gestes d'ami, tri d'« À visiter », bascule du signet qui finit dans l'état voulu.
+
+Le Passeport natif :
+
+```sh
+swiftc -parse-as-library ios/App/Shared/{Cafes,CafeGuide,Fiche,Passport}.swift ios/tests/passport-test.swift -o /tmp/passeport && /tmp/passeport
+swiftc -parse-as-library ios/App/Shared/{Cafes,CafeGuide,Fiche,Nav,MapContext,Passport}.swift ios/App/App/Passport/PassportModel.swift ios/tests/passport-model-test.swift -o /tmp/modele && /tmp/modele
+```
+
+Attendu : `passeport natif : ok`, puis `modèle du passeport : ok` (le vrai `PassportModel` avec un faux routeur : relecture hors de son onglet, « vu » renvoyé, demande perdue). Lecture des réponses, quartiers et prochain sticker, demande d'un sticker mérité (réponse perdue, 429, trois essais), révélation une seule fois, journal par mois et par tranche, bilans, dates, cachet identique à celui du site (`src/lib/visit-stamps.ts`).
+
 ## V3 (App/Shell/, App/Home/, App/Design/)
 
 | Fichier | Rôle |
@@ -51,11 +68,29 @@ Attendu : `carte native : ok`. Cadrage dans la partie découverte, hauteurs du p
 | `App/Shell/Router+Shell.swift` | Les gestes, la connexion et la reprise |
 | `App/Home/` | Accueil et les listes |
 | `App/Map/`, `Shared/MapContext.swift` | La Carte : écran, panneau, MapLibre ; ses calculs, purs et testés |
+| `App/Me/`, `Shared/Me.swift` | Moi et ses écrans, À visiter, Aide ; `MeModel` lit et écrit pour tous, en mémoire seulement |
+| `App/Passport/`, `Shared/Passport.swift` | Le Passeport : racine, journal, planche, bilans, révélation ; ses règles, pures et testées |
 | `App/CafeMember.swift` | Cœur, signet et intention d'un café : une seule source pour toutes ses fiches ouvertes |
 
 Retour arrière : `WCShellV3` à `false` dans `Info.plist`, ou `-WCShellV3 NO` au lancement, rend l'app d'avant (`NativeRoot.swift`).
 
 Étapes du pilote en plus : `tab:Accueil|Carte|Passeport|Boutique`, `follow:<url>` (lien touché dans une page), `moi`, `visiter`, `scroll:filtres`, `scroll:recherche`, `choisir:<slug>` (une ligne de « Où es-tu ? »), `lire:<js>` (écrit dans le journal, avec `-WCPerf YES`, la valeur d'une expression sans point-virgule prise dans la page). `-WCKit YES` ouvre la galerie du kit. `-WCWidth 375` et `-WCHeight 647` dessinent l'app à cette taille (647 + la barre d'état : un écran de 375 × 667).
+
+### Moi : natif ou page du site
+
+Une adresse nue de la première colonne ouvre l'écran natif. Avec un `?` ou une ancre, c'est la page du site, dans le cadre natif : elle porte un geste.
+
+| Natif | Page du site |
+|---|---|
+| Moi (`/fr/profil/`) | Page publique, classement, espace gérant, Gestion (`/fr/profil/gestion/`, admin) |
+| Mes amis (`/fr/profil/amis/`) : accepter, refuser, demander, annuler, retirer, bloquer | Lien d'invitation (`?ami=`), page d'un ami, choix du pseudo |
+| Mes contributions (`/fr/profil/contributions/`), retrait compris | Proposer un café |
+| Relevé des woffees (`/fr/passport/portefeuille/#releve`) | Mes bons (`/fr/passport/portefeuille/`) |
+| Réglages (`/fr/profil/parametres/`) : état lu, autorisations de l'iPhone | Modifier un réglage (`/fr/profil/parametres/#…`), export, déconnexion, suppression du compte |
+| À visiter (`/fr/favorites/`) : retirer, annuler, fiche, Carte | |
+| Aide et infos, licences, version | Méthode, confidentialité, conditions, mentions légales, connexion |
+
+À rejouer après toute retouche : ouvrir un réglage, le changer sur la page, revenir (la ligne a changé) ; se déconnecter (Accueil, puis Moi en invité) ; scénario `lent`, passer à `invite` pendant l'attente (rien de l'ancien membre n'apparaît). Pilote : `moi`, `visiter`, `aide`, `montrer:<slug>` (« Voir sur la carte »).
 
 ### La Carte, à rejouer après toute retouche de `Map/` ou de `Shell/`
 
@@ -69,6 +104,22 @@ En Debug : `-WCCam <lat>,<lon>,<zoom>` impose le premier cadrage (comparer au si
 ```
 
 Le style ne se retouche que dans `src/lib/map-style.ts`, puis `node scripts/map-style.mjs`. `tests/unit/map-style.test.ts` échoue si les deux divergent. MapLibre Native est lié au projet Xcode, pas à `CapApp-SPM` que `npx cap sync` réécrit.
+
+### Le Passeport, natif ou web
+
+| Adresse | Où elle s'ouvre |
+|---|---|
+| `/fr/passport/` | Racine native de l'onglet |
+| `/fr/passport/journal/` et ses filtres (`statut`, `annee`, `cafe`, `ville`, `vue=cafes`) | Journal natif, filtres repris |
+| `/fr/passport/journal/?passage=…` (corriger, retirer, photo) | Page du site, cadre natif |
+| `/fr/passport/planche/`, un sticker en grand | Natif |
+| `/fr/passport/mois/`, `/fr/passport/annee/` | Natif |
+| `/fr/passport/portefeuille/`, `document/`, `remplir/` | Page du site, cadre natif |
+| Un paramètre ou une ancre que l'app ne connaît pas | Page du site, cadre natif |
+
+Les chiffres, règles et objectifs viennent de l'API (`docs/api-mobile.md`), l'app n'en calcule aucun. Rien du membre n'est écrit sur l'appareil.
+
+À rejouer après toute retouche de `Passport/`, avec le faux site (`-WCStampBase`, membre et passages inventés). Scénarios de plus : `neuf`, `attente` (un sticker à demander), `perdu` (attribué, réponse jamais rendue), `limite` (429, `Retry-After: 6`), `indispo` (503) ; `curl -X POST http://127.0.0.1:8765/reset/` remet le sticker à demander. Attendu : un seul sticker montré, une seule fois ; en panne, le dernier passeport lu reste avec son message ; en `invite`, le passeport d'exemple et plus rien du membre. Étapes du pilote : `scroll:planche`, `scroll:quartiers`, `scroll:semaine`, `scroll:suite`.
 
 ### Session expirée et relance, à rejouer après toute retouche du compte ou d'Accueil
 
@@ -116,7 +167,7 @@ xcrun simctl launch <udid> coffee.wheres.app -WCStampBase http://127.0.0.1:8765 
   -WCScript "wait:9000;tamponner;wait:3000;scroll:feuille:confirmer"
 ```
 
-Scénarios (`echo loin > mobile/ios/tests/scenario`, fichier ignoré par git) : `membre`, `invite`, `loin`, `panne` (503), `muet` (visite enregistrée, réponse jamais rendue), `retour` (les 2 h de « Rebonjour ! » tenues pour écoulées). Le faux site répond aussi à `GET /api/visits/?cafeId=`. Étapes du pilote propres au tampon : `tamponner` (bouton de la fiche), `stamp` (tampon central), `scroll:feuille:confirmer`, `scroll:feuille:noter`, `scroll:feuille:fermer`. `-WCStampBase` n'existe que dans un build Debug.
+Scénarios (`gerant` : gérant et administrateur ; `echo loin > mobile/ios/tests/scenario`, fichier ignoré par git) : `membre`, `invite`, `loin`, `panne` (503), `muet` (visite enregistrée, réponse jamais rendue), `retour` (les 2 h de « Rebonjour ! » tenues pour écoulées). Le faux site répond aussi à `GET /api/visits/?cafeId=`. Étapes du pilote propres au tampon : `tamponner` (bouton de la fiche), `stamp` (tampon central), `scroll:feuille:confirmer`, `scroll:feuille:noter`, `scroll:feuille:fermer`. `-WCStampBase` n'existe que dans un build Debug.
 
 Le faux site ne passe pas par le relais WebView. Pour exercer le vrai `POST /api/visits/` et le vrai relais, sans toucher la production : le site du dépôt lancé en local sur une base jetable, derrière un proxy HTTPS local (`proxy-local.mjs`), et l'app Debug pointée dessus par `-WCSiteBase`.
 
@@ -131,4 +182,4 @@ xcrun simctl launch <udid> coffee.wheres.app -WCSiteBase https://localhost:8443 
   -WCScript "wait:7000;open:https://localhost:8443/fr/belgique/liege/8grams-store/;wait:4000;tamponner;wait:3000;scroll:feuille:confirmer"
 ```
 
-Le proxy ajoute la session de test aux requêtes (elle n'entre ni dans l'app ni dans un journal), réécrit `Host` et `Origin`, relaie le rechargement à chaud de Vite. Le fichier `mode` à côté de lui change son comportement : `membre`, `invite` (aucune session), `coupe` (`POST /api/visits/` est traité puis la connexion est coupée : une réponse perdue). `-WCSiteBase` n'est lu que par un build Debug ; une valeur qui n'est pas une adresse `https` sans chemin arrête l'app au lieu de retomber sur la production. Sans `-WCSiteBase` ni `-WCStampBase`, le pilote refuse ses commandes d'écriture (`scroll:feuille:confirmer`, `scroll:feuille:noter`, `scroll:act:fav`, `scroll:act:like`). `relais:<code>` exécute du JavaScript dans le monde du relais (par exemple `relais:Object.defineProperty(navigator,'onLine',{get:()=>false})` pour jouer le hors-ligne). Avec `-WCStampBase`, les bascules du cœur et du signet vont aussi au faux site et `wc:visit` n'est pas émis ; aucune exception ATS n'est ajoutée. Après l'essai : arrêter le serveur et le proxy, supprimer le worktree, effacer le simulateur (`xcrun simctl erase`) pour retirer le certificat.
+Le proxy ajoute la session de test aux requêtes (elle n'entre ni dans l'app ni dans un journal), réécrit `Host` et `Origin`, relaie le rechargement à chaud de Vite. Le fichier `mode` à côté de lui change son comportement : `membre`, `invite` (aucune session), `coupe` (`POST /api/visits/` est traité puis la connexion est coupée : une réponse perdue), `page` (la page garde ses vrais cookies : déconnexion et changement de compte réels ; `follow:https://localhost:8443/__session/REVEAL_COOKIE` pose cette session, à refaire à chaque lancement, et une déconnexion la détruit pour de bon). Le trousseau, donc la collection des widgets, refuse un build de simulateur compilé avec `CODE_SIGNING_ALLOWED=NO` : signer en local (`CODE_SIGN_IDENTITY=-`). `-WCSiteBase` n'est lu que par un build Debug ; une valeur qui n'est pas une adresse `https` sans chemin arrête l'app au lieu de retomber sur la production. Sans `-WCSiteBase` ni `-WCStampBase`, le pilote refuse ses commandes d'écriture (`scroll:feuille:confirmer`, `scroll:feuille:noter`, `scroll:act:fav`, `scroll:act:like`). `relais:<code>` exécute du JavaScript dans le monde du relais (par exemple `relais:Object.defineProperty(navigator,'onLine',{get:()=>false})` pour jouer le hors-ligne). Avec `-WCStampBase`, les bascules du cœur et du signet vont aussi au faux site et `wc:visit` n'est pas émis ; aucune exception ATS n'est ajoutée. Après l'essai : arrêter le serveur et le proxy, supprimer le worktree, effacer le simulateur (`xcrun simctl erase`) pour retirer le certificat.

@@ -112,7 +112,7 @@ struct NavRow: View {
         // Très grand texte : tout l'un sous l'autre, sur la largeur entière, pour qu'aucun nom ne se coupe au milieu d'un mot.
         let layout = size.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 2)) : AnyLayout(HStackLayout(spacing: T.s3))
         layout {
-            if let icon { Image(systemName: icon).frame(width: DesignTokens.iconRow).accessibilityHidden(true) }
+            if let icon { Image(systemName: icon).frame(width: size.isAccessibilitySize ? nil : DesignTokens.iconRow).accessibilityHidden(true) }
             VStack(alignment: .leading, spacing: 2) {
                 Text(title).font(.body.bold())
                 if let detail, !detail.isEmpty { Text(detail).font(.subheadline).foregroundStyle(T.muted) }

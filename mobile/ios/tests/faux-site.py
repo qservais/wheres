@@ -9,12 +9,16 @@ en cours de route en écrivant un mot dans le fichier `scenario` à côté de ce
 réponse, mais la visite est enregistrée : une réponse perdue), retour (les 2 h de « Rebonjour ! » sont tenues pour écoulées),
 indispo (connecté, mais bons, avis et journal répondent 503), neuf (connecté, aucun passage), favoris (les cœurs répondent, les favoris
 503 : on ne sait pas qui regarde), lent (chaque lecture attend 4 s), sourd (aucune lecture ne répond),
-sansphoto (la photo du journal manque). Membres, bons, avis et passages sont inventés.
+sansphoto (la photo du journal manque), gerant (membre, gérant et administrateur) ; ceux du Passeport sont dans faux_passeport.py.
+Moi et ses écrans (/api/me/, friends, contributions, woffees, settings, favorites) et leurs gestes répondent aussi ; l'état vit le temps du script. Membres, bons, avis et passages sont inventés.
 Comme le serveur : une visite par café et par jour, un doublon fusionne et garde la confirmation et l'heure du premier tampon ; une
 position ne compte que pour le jour même (`past` sinon) ; `visitedOn` vide vaut aujourd'hui.
 """
 import json, sys, time, pathlib, urllib.parse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+import faux_passeport  # noqa: E402
 
 HERE = pathlib.Path(__file__).parent
 seen = {}  # (cafeId, jour) -> {"c": confirmation, "at": heure du premier tampon confirmé}
@@ -25,6 +29,74 @@ toggled = set()
 def scenario():
     f = HERE / "scenario"
     return f.read_text().strip() if f.exists() else (sys.argv[2] if len(sys.argv) > 2 else "membre")
+
+
+def ago(days):
+    return time.strftime("%Y-%m-%d", time.localtime(time.time() - days * 86400))
+
+
+# Moi, tout inventé. « À visiter » s'écrit avec les cafés d'un guide fictif ; le dernier n'y est plus.
+SAVED = [("01ESSAI02", "chez-personne", "Chez Personne"), ("01ESSAI00", "cafe-exemple", "Café Exemple"), ("01ESSAI04", "le-cafe-invente", "Le Café Inventé"), ("01ESSAI99", "cafe-disparu", "Café Disparu")]
+toggled.update(("/api/favorites/", i) for i, _, _ in SAVED)
+incoming = [{"id": "01DEMANDE", "name": "max-fictif", "url": None}]
+outgoing = [{"id": "01ENVOYEE", "name": "ines-fictive"}]
+friends = [{"id": "01AMI", "name": "noe-fictif", "url": "/fr/membres/noe-fictif/", "cafes": 4, "last": [{"name": "Café Exemple", "url": "/fr/belgique/liege/cafe-exemple/", "week": "cette semaine"}, {"name": "Chez Personne", "url": "/fr/belgique/liege/chez-personne/", "week": "la semaine dernière"}]},
+           {"id": "01AMIE", "name": "zoe-fictive", "url": None, "cafes": None, "last": []}]
+proposals = [
+    {"id": "01PROPO1", "day": ago(2), "name": "Brûlerie Imaginaire", "url": None, "kind": "new_place", "kindLabel": "Nouveau café", "status": "pending", "statusLabel": "En attente", "message": None, "canWithdraw": True},
+    {"id": "01PROPO2", "day": ago(6), "name": "Café Exemple", "url": "/fr/belgique/liege/cafe-exemple/", "kind": "hours", "kindLabel": "Horaires", "status": "accepted", "statusLabel": "Acceptée", "message": {"title": "Ta correction est en ligne.", "body": "Merci, les horaires sont à jour."}, "canWithdraw": False},
+    {"id": "01PROPO3", "day": ago(60), "name": "Bar Hypothétique", "url": None, "kind": "new_place", "kindLabel": "Nouveau café", "status": "refused", "statusLabel": "Pas retenue", "message": {"title": "On ne l’ajoute pas au guide.", "body": "Le café n’y est pas au centre de la proposition."}, "canWithdraw": False}]
+
+
+def me_route(name, s):
+    """Les lectures de Moi (docs/api-mobile.md). « neuf » : un compte sans rien."""
+    new = s == "neuf"
+    if name == "":
+        saved = [i for i, _, _ in SAVED if ("/api/favorites/", i) in toggled]
+        return {"name": "Essai" if new else "@essai-fictif", "initial": "E", "image": None, "woffees": 0 if new else faux_passeport.state["woffees"], "profileUrl": None if new else "/fr/membres/essai-fictif/", "manager": s == "gerant", "admin": s == "gerant",
+                "counts": {"passages": 0, "cafes": 0, "stickers": 0, "toVisit": 0 if new else len(saved), "friendRequests": 0 if new else len(incoming), "gestion": 3 if s == "gerant" else 0}}
+    if name == "friends":
+        board = [] if new or not friends else [{"rank": 1, "name": "noe-fictif", "cafes": 4, "me": False}, {"rank": 2, "name": "essai-fictif", "cafes": 3, "me": True}]
+        return {"handle": None if new else "essai-fictif", "shareUrl": None if new else "/fr/membres/essai-fictif/", "hidesVisits": False,
+                "sees": "Une fois amis, chacun voit les cafés où l’autre a un tampon, la semaine de ses derniers tampons et sa place au classement du mois entre amis\u00a0: jamais ses visites notées, ses notes, ses photos ni l’heure.",
+                "incoming": [] if new else incoming, "outgoing": [] if new else outgoing, "friends": [] if new else friends, "board": board}
+    if name == "contributions":
+        return {"contributions": [] if new else proposals}
+    if name == "woffees":
+        kinds = [("Visite chez Café Exemple", 30), ("Sticker First Sip", 50), ("Un filtre offert", -130), ("Visite notée", 5)]
+        lines, balance = [], faux_passeport.state["woffees"]
+        for i in range(0 if new else 60):
+            label, amount = kinds[i % 4]
+            lines.append({"day": ago(1 + i * 7), "label": label, "amount": amount, "balance": balance})
+            balance -= amount
+        return {"woffees": 0 if new else faux_passeport.state["woffees"], "entries": lines}
+    if name == "settings":
+        return {"email": "essai@example.test", "handle": None if new else "essai-fictif", "publicName": None if new else "Essai", "lang": "fr", "profileUrl": None, "profilePublic": not new, "rankingOptIn": not new, "friendsHideVisits": False, "emailRecap": True, "visitQuestions": True,
+                "device": {"dhab": True, "dhabSince": None, "manies": True, "pres": False}, "blocked": [] if new else [{"id": "01BLOQUE", "name": "Membre", "since": "2026-12-01"}]}
+    if name == "favorites":
+        return {"toVisit": [] if new else [{"id": i, "slug": g, "name": n, "citySlug": "liege", "cityName": "Liège", "countrySlug": "belgique", "address": "Rue de l’Exemple 1", "cafeStatus": "closed" if g == "cafe-disparu" else "published", "status": "saved"} for i, g, n in SAVED if ("/api/favorites/", i) in toggled], "visited": []}
+
+
+def friend_act(form):
+    """POST /api/friends/ : les codes de src/pages/api/friends.ts."""
+    action, i = form.get("action"), form.get("id")
+    if action == "request":
+        name = form.get("handle", "").lstrip("@").lower()
+        if name == "essai-fictif":
+            return 422, {"error": "toi", "message": "C’est ton propre pseudo."}
+        if not 3 <= len(name) <= 24:
+            return 422, {"error": "pseudo", "message": "Un pseudo fait 3 à 24 caractères\u00a0: lettres minuscules, chiffres ou tirets."}
+        outgoing.append({"id": f"01ENVOI{len(outgoing)}", "name": name})
+        return 200, {"ok": "envoyee", "id": outgoing[-1]["id"]}
+    if action == "block" and i not in [r["id"] for r in incoming]:  # comme blockRequester : seulement une demande reçue
+        return 404, {"error": "introuvable", "message": "Cette demande n’existe plus."}
+    for rows, code in ((incoming, "refusee"), (outgoing, "annulee"), (friends, "retire")):
+        for row in [r for r in rows if r["id"] == i]:
+            rows.remove(row)
+            if action == "accept":
+                friends.insert(0, {**row, "cafes": 1, "last": []})
+            return 200, {"ok": "amis" if action == "accept" else "bloque" if action == "block" else code}
+    return 404, {"error": "introuvable", "message": "Cette demande n’existe plus."}
 
 
 LAST = "2027-01-24"
@@ -44,11 +116,15 @@ def passages(cafe):
 
 
 class Site(BaseHTTPRequestHandler):
-    def reply(self, status, body):
+    def reply(self, status, body, headers={}):
+        if status == "muet":
+            return time.sleep(25)
         data = json.dumps(body).encode() if not isinstance(body, bytes) else body
         self.send_response(status)
         self.send_header("content-type", "application/json" if not isinstance(body, bytes) else "text/html")
         self.send_header("content-length", str(len(data)))
+        for name, value in headers.items():
+            self.send_header(name, value)
         self.end_headers()
         self.wfile.write(data)
 
@@ -61,12 +137,20 @@ class Site(BaseHTTPRequestHandler):
             time.sleep(4)
         if scenario() == "sourd":
             return time.sleep(25)  # au-delà du délai de l'app
+        mine = faux_passeport.get(url.path, url.query, scenario())
+        if mine:
+            return self.reply(*mine)
         if url.path == "/api/favorites/" and scenario() == "favoris":
             return self.reply(503, {"error": "indisponible"})
         if url.path == "/api/likes/":
             return self.reply(200, {"counts": {i: 5 + (("/api/likes/", i) in toggled) for i in ids}, "liked": [i for i in ids if ("/api/likes/", i) in toggled]})
         if url.path == "/api/favorites/":
             return self.reply(200, {"signedIn": scenario() != "invite", "favorites": [i for i in ids if ("/api/favorites/", i) in toggled]})
+        part = url.path[8:].strip("/") if url.path.startswith("/api/me/") else None
+        if part in ("", "friends", "contributions", "woffees", "settings", "favorites"):
+            if scenario() == "indispo":
+                return self.reply(503, {"error": "indisponible"})
+            return self.reply(200, {"signedIn": False} if scenario() == "invite" else {"signedIn": True, **me_route(part, scenario())})
         cafe = urllib.parse.parse_qs(url.query).get("cafeId", [""])[0]
         if url.path in ("/api/me/bons/", "/api/reviews/", "/api/me/journal/") and scenario() == "indispo":
             return self.reply(503, {"error": "indisponible"})
@@ -96,17 +180,34 @@ class Site(BaseHTTPRequestHandler):
             v = seen.get((cafe, time.strftime("%Y-%m-%d")))
             return self.reply(200, {"signedIn": True, "today": v and {"id": "01DEMOVISITE", "confirmation": v["c"], "confirmedAt": v["at"]},
                                     "visits": sum(1 for c, _ in seen if c == cafe)})
+        if url.path == "/fr/profil/contributions/":  # où mène le retrait d'une proposition
+            return self.reply(200, b"<!doctype html><title>Contributions</title>")
         self.reply(404, b"<!doctype html><title>404</title>")
 
     def do_POST(self):
         form = dict(urllib.parse.parse_qsl(self.rfile.read(int(self.headers.get("content-length", 0))).decode(), keep_blank_values=True))
         s = scenario()
         print("POST", self.path, s, {k: ("…" if k in ("lat", "lon") and v else v) for k, v in form.items()}, flush=True)  # jamais la position
+        mine = faux_passeport.post(self.path, s)
+        if mine:
+            return self.reply(*mine)
         if self.path in ("/api/likes/", "/api/favorites/") and s == "panne":
             return self.reply(503, {"error": "indisponible"})
         if self.path in ("/api/likes/", "/api/favorites/"):  # bascules : l'état vit ici, rien ne part vers le vrai site
             on = toggled.symmetric_difference_update({(self.path, form.get("cafeId"))}) or (self.path, form.get("cafeId")) in toggled
             return self.reply(200, {"liked": on, "count": 5 + on} if self.path == "/api/likes/" else {"favorite": on})
+        if self.path in ("/api/friends/", "/api/contributions/retirer/") and s in ("panne", "invite"):
+            return self.reply(503 if s == "panne" else 401, {"error": "indisponible"})
+        if self.path == "/api/friends/":
+            return self.reply(*friend_act(form))
+        if self.path == "/api/contributions/retirer/":  # comme le site : une redirection, pas de JSON
+            gone = [p for p in proposals if p["id"] == form.get("id") and p["canWithdraw"]]
+            for p in gone:
+                p.update(status="withdrawn", statusLabel="Retirée", canWithdraw=False)
+            self.send_response(303)
+            self.send_header("location", "/fr/profil/contributions/" + ("?retrait=ok" if gone else ""))
+            self.send_header("content-length", "0")
+            return self.end_headers()
         if self.path != "/api/visits/":
             return self.reply(404, b"<!doctype html><title>404</title>")
         if s == "panne":

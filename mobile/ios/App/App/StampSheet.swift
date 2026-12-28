@@ -139,10 +139,13 @@ struct StampSheet: View {
             router.webStale = true
             router.map.visited.insert(cafe.id) // son rond passe en Tomate sur la Carte
             if !got.back { router.visitRecorded(confirmed: got.status == .confirmed) }
-            if got.fresh { Haptic.success() } // rien de nouveau confirmé : ni vibration, ni cachet
+            router.passport.won(got.won)
             ticket = got
             UIAccessibility.post(notification: .screenChanged, argument: "\(got.title) \(got.text)") // un nouvel écran : VoiceOver s'y pose
-            if reduceMotion { sealed = true } else { withAnimation(.spring(response: 0.4, dampingFraction: 1)) { sealed = true } }
+            guard got.fresh else { return } // rien de nouveau confirmé : ni cachet, ni vibration
+            withAnimation(reduceMotion ? Motion.change : Motion.press) { sealed = true }
+            if !reduceMotion { try? await Task.sleep(nanoseconds: UInt64(DesignTokens.tTouch * 1_000_000_000)) }
+            Haptic.action() // le choc, quand l'encre touche le papier
             return
         }
         var status: Int?, left = true
@@ -195,8 +198,8 @@ struct StampSheet: View {
 
     @ViewBuilder private func done(_ t: Stamp.Ticket) -> some View {
         if t.fresh {
-            Image("IntroSeal").resizable().scaledToFit().frame(height: 120).frame(maxWidth: .infinity)
-                .scaleEffect(sealed ? 1 : 0.6).opacity(sealed ? 1 : 0).accessibilityHidden(true)
+            CachetView(id: t.visitId, day: Heure.key(t.confirmedAt ?? Date()), side: 136).frame(maxWidth: .infinity).padding(.vertical, T.s2)
+                .scaleEffect(sealed || reduceMotion ? 1 : 1.35).opacity(sealed ? 1 : 0)
         }
         VStack(alignment: .leading, spacing: 10) {
             SectionTitle(text: t.title)
@@ -211,7 +214,7 @@ struct StampSheet: View {
             ForEach(t.context, id: \.self) { Text($0).font(.subheadline).foregroundStyle(T.cobalt).fixedSize(horizontal: false, vertical: true) }
             if let n = t.visitsHere, n > 0, t.context.isEmpty { Text(n == 1 ? "1 passage ici." : "\(n) passages ici.").font(.subheadline).foregroundStyle(T.cobalt) }
             if t.stickers > 0 {
-                Text(t.stickers == 1 ? "1 sticker gagné : il t’attend sur ton ticket." : "\(t.stickers) stickers gagnés : ils t’attendent sur ton ticket.")
+                Text(t.stickers == 1 ? "1 sticker gagné : il t’attend dans ton Passeport." : "\(t.stickers) stickers gagnés : ils t’attendent dans ton Passeport.")
                     .font(.subheadline.bold()).foregroundStyle(T.cobalt).fixedSize(horizontal: false, vertical: true)
             }
         }
@@ -219,7 +222,7 @@ struct StampSheet: View {
         .accessibilityElement(children: .combine)
         VStack(spacing: 12) {
             if let url = t.url(cafe: cafe.url) {
-                Button("Voir mon ticket") { dismiss(); router.showTicket(cafe, url) }.buttonStyle(ActStyle(main: true))
+                Button("Voir mon ticket") { dismiss(); router.passport.shownOnSite(t.won); router.showTicket(cafe, url) }.buttonStyle(ActStyle(main: true))
                     .accessibilityHint("Ouvre le ticket complet sur le site : stickers, note, photo")
             }
             Button("Fermer") { dismiss() }.buttonStyle(ActStyle())

@@ -177,7 +177,73 @@ enum Screen: Hashable, Codable {
     case list(ListFilter)
     /// Une page du site, écran de la pile comme un autre (V3, Nav.swift).
     case web(WebPage)
+    /// Un écran natif de Moi (V3, App/Me/).
+    case me(MeScreen)
+    /// Un écran natif du Passeport (V3, App/Passport/).
+    case passport(PassportScreen)
     var cafe: CafeRoute? { if case .cafe(let r) = self { return r } else { return nil } }
+}
+
+/// Les écrans natifs de Moi, et l'adresse du site que chacun remplace. L'aide n'en a pas : elle rassemble plusieurs pages.
+enum MeScreen: String, Hashable, Codable, CaseIterable {
+    case me = "/fr/profil/", friends = "/fr/profil/amis/", contributions = "/fr/profil/contributions/", settings = "/fr/profil/parametres/"
+    case toVisit = "/fr/favorites/", woffees = "/fr/passport/portefeuille/#releve", help = "aide"
+}
+
+/// Les écrans natifs du Passeport, et l'adresse du site qu'ils remplacent. Le reste de /fr/passport/ (portefeuille, document, corrections, visites
+/// passées) reste une page du site.
+enum PassportScreen: Hashable, Codable {
+    case journal(JournalFilter), board(BoardView), month(String?), year
+
+    /// nil : cette adresse demande quelque chose que l'app ne sait pas faire (corriger un passage, une ancre inconnue) ; le site la sert.
+    init?(_ path: String) {
+        guard let c = URLComponents(string: path) else { return nil }
+        let q = Dictionary((c.queryItems ?? []).map { ($0.name, $0.value ?? "") }) { a, _ in a }, anchor = c.fragment ?? ""
+        let only = { (names: Set<String>, anchors: Set<String>) in Set(q.keys).isSubset(of: names) && (anchor.isEmpty || anchors.contains(anchor) || anchors.contains("v-") && anchor.hasPrefix("v-")) }
+        let text = { (k: String) in q[k].flatMap { $0.isEmpty ? nil : $0 } }
+        switch c.path.split(separator: "/").joined(separator: "/") {
+        case "fr/passport/journal":
+            guard only(["vue", "tri", "ville", "statut", "annee", "cafe", "n"], ["journal", "historique", "v-"]) else { return nil }
+            self = .journal(JournalFilter(cafes: q["vue"] == "cafes", often: q["tri"] == "visites", city: text("ville"), status: text("statut"), year: text("annee"), cafe: text("cafe")))
+        case "fr/passport/planche":
+            guard only(["filtre"], ["planche", "stickers", "collection"]) else { return nil }
+            self = .board(BoardView(rawValue: q["filtre"] ?? "") ?? .all)
+        case "fr/passport/mois" where only(["m"], []): self = .month(text("m"))
+        case "fr/passport/annee" where only([], []): self = .year
+        case "fr/passport" where q.isEmpty && ["journal", "historique"].contains(anchor): self = .journal(JournalFilter()) // les ancres de l'ancien passeport (passport.astro)
+        case "fr/passport" where q.isEmpty && ["collection", "stickers", "planche"].contains(anchor): self = .board(.all)
+        default: return nil
+        }
+    }
+    /// Le même écran, quels que soient ses filtres.
+    func same(as other: PassportScreen?) -> Bool {
+        switch (self, other) { case (.journal, .journal), (.board, .board), (.month, .month), (.year, .year): true; default: false }
+    }
+    /// Ce qui peut s'écrire sur le disque : l'écran, jamais ce que le membre y cherchait.
+    var bare: PassportScreen { switch self { case .journal: .journal(JournalFilter()); case .month: .month(nil); case .board, .year: self } }
+}
+
+/// Les vues de la planche, au nom de leur filtre dans l'adresse.
+enum BoardView: String, Codable { case all = "", held = "obtenus", toWin = "a-gagner" }
+
+/// Le journal tel qu'on le regarde : la vue (passages ou cafés) et les filtres du site.
+struct JournalFilter: Hashable, Codable {
+    /// « Mes cafés » au lieu des passages ; `often` : les plus visités d'abord.
+    var cafes = false, often = false
+    var city: String?, status: String?, year: String?, cafe: String?
+    var isEmpty: Bool { [city, status, year, cafe].allSatisfy { $0 == nil } }
+    private var items: [(String, String?)] { [("ville", city), ("statut", status), ("annee", year)] }
+    private static func query(_ items: [(String, String?)]) -> String {
+        var c = URLComponents(); c.queryItems = items.compactMap { k, v in v.map { URLQueryItem(name: k, value: $0) } }
+        let q = (c.percentEncodedQuery ?? "").replacingOccurrences(of: "+", with: "%2B") // un curseur peut porter un « + », que le site lirait comme une espace
+        return q.isEmpty ? "" : "?" + q
+    }
+    /// GET /api/me/journal/, une tranche. `after` se repasse tel quel.
+    func api(after: String? = nil) -> String { "/api/me/journal/" + Self.query(items + [("cafeId", cafe), ("apres", after)]) }
+    /// La feuille de correction du site pour ce passage. `rank` : sa place dans la liste, pour que la page le contienne.
+    func edit(_ visit: String, rank: Int) -> String {
+        "/fr/passport/journal/" + Self.query(items + [("cafe", cafe), ("n", rank >= 30 ? String(min(1000, rank + 1)) : nil), ("passage", visit)]) + "#edition"
+    }
 }
 
 /// Les vues de la fiche : « Infos », « Les prix », et « Journal » pour un membre connecté.
@@ -684,15 +750,17 @@ enum Stamp {
         var lines: [Line]
         var context: [String]
         var visitsHere: Int?
-        /// Stickers gagnés : leur nombre seulement, le site les montre.
-        var stickers: Int
+        /// Stickers gagnés : le Passeport les collera, ou le ticket du site s'il est ouvert avant.
+        var won: [String]
+        var stickers: Int { won.count }
         /// Ce geste est un retour confirmé le même jour (« Rebonjour ! »), que le sticker soit nouveau ou déjà gagné.
         var back: Bool
         /// Le sticker « Rebonjour ! » vient d'être gagné (le ticket du serveur est alors celui du sticker).
         var wonBack: Bool
         var confirmedAt: Date?
         private var confirmedMs: Double?
-        private var visitId: String
+        /// Le cachet du passage en vient (Cachet) : le même ici, au journal et sur le site.
+        private(set) var visitId: String
         private var from: Int, to: Int
 
         /// nil : la réponse n'a pas la forme attendue. On ne montre pas un ticket deviné.
@@ -705,7 +773,7 @@ enum Stamp {
             lines = (t["lines"] as? [[String: Any]] ?? []).compactMap { l in (l["label"] as? String).flatMap { label in (l["amount"] as? Int).map { Line(label: label, amount: $0) } } }
             context = t["context"] as? [String] ?? []
             visitsHere = t["visitsHere"] as? Int
-            stickers = (json["newBadges"] as? [Any])?.count ?? 0
+            won = json["newBadges"] as? [String] ?? []
             back = json["back"] as? Bool ?? false
             wonBack = t["back"] as? Bool ?? false
             confirmedMs = visit["confirmedAt"] as? Double

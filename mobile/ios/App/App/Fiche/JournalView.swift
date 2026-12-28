@@ -48,36 +48,60 @@ struct FicheJournal: View {
         }
     }
 
-    private static let status: [Passage.Status: (label: String, icon: String)] = [.confirmed: ("Sur place", "checkmark.seal.fill"), .declared: ("Notée", "pencil"), .souvenir: ("Souvenir", "clock.arrow.circlepath")]
-
     private func passage(_ p: Passage, now: Date) -> some View {
-        let state = Self.status[p.status]!, when = p.when(now: now)
+        let when = p.when(now: now)
         return VStack(alignment: .leading, spacing: T.s2) {
             VStack(alignment: .leading, spacing: 2) {
                 Text(when.prefix(1).uppercased() + when.dropFirst()).font(.body.bold())
-                (Text(Image(systemName: state.icon)) + Text("  " + [state.label, p.drink].compactMap { $0 }.joined(separator: " · "))).font(.subheadline)
-                    .accessibilityLabel([state.label, p.drink].compactMap { $0 }.joined(separator: ", "))
+                p.line.font(.subheadline)
             }
-            if let note = p.note { Text(note).font(.body).textSelection(.enabled) }
-            if p.photo != nil { // sa place est prise d'avance : rien ne saute quand elle arrive
-                Color.clear.aspectRatio(1.5, contentMode: .fit).background(T.paperLo)
-                    .overlay { if let shot = member.shots[p.id] { Image(uiImage: shot).resizable().scaledToFill().transition(.opacity) } }
-                    .clipped().animation(Motion.change, value: member.shots[p.id] != nil)
-                    .accessibilityElement().accessibilityLabel("Ta photo, \(when)").accessibilityAddTraits(.isImage).accessibilityHidden(member.shotsFailed.contains(p.id))
-                    .overlay {
-                        if member.shotsFailed.contains(p.id) {
-                            VStack(spacing: T.s2) {
-                                Text("La photo n’a pas pu être chargée.").font(.footnote).multilineTextAlignment(.center)
-                                Button("Réessayer") { Task { await member.readShot(p) } }.buttonStyle(ActStyle()).accessibilityLabel("Réessayer de charger la photo")
-                            }
-                            .padding(T.s3).dynamicTypeSize(...DynamicTypeSize.accessibility1) // dans la place de la photo
-                        }
-                    }
+            if let note = p.note { PassageNote(text: note) }
+            if p.photo != nil {
+                PassageShot(image: member.shots[p.id], failed: member.shotsFailed.contains(p.id), label: "Ta photo, \(when)") { Task { await member.readShot(p) } }
                     .task(id: member.round) { await member.readShot(p) }
             }
         }
         .foregroundStyle(T.cobalt).fixedSize(horizontal: false, vertical: true)
         .padding(.vertical, T.s3).frame(maxWidth: .infinity, alignment: .leading)
         .overlay(alignment: .top) { Hairline() }
+    }
+}
+
+// MARK: Un passage, sur la fiche et dans le journal du Passeport
+
+extension Passage.Status {
+    /// Le nom entier, là où rien d'autre ne l'explique (filtres, VoiceOver).
+    var label: String { switch self { case .confirmed: "Confirmée sur place"; case .declared: "Notée"; case .souvenir: "Souvenir" } }
+    var icon: String { switch self { case .confirmed: "checkmark.seal.fill"; case .declared: "book.closed"; case .souvenir: "clock.arrow.circlepath" } }
+}
+extension Passage {
+    /// « Sur place · Flat white »
+    var line: Text {
+        let said = [status == .confirmed ? "Sur place" : status.label, drink].compactMap { $0 }
+        return (Text(Image(systemName: status.icon)) + Text("  " + said.joined(separator: " · "))).accessibilityLabel(said.joined(separator: ", "))
+    }
+}
+struct PassageNote: View {
+    let text: String
+    var body: some View { Text(text).font(.body).foregroundStyle(T.cobalt).textSelection(.enabled).fixedSize(horizontal: false, vertical: true) }
+}
+/// La photo privée d'un passage. Sa place est prise d'avance : rien ne saute quand elle arrive.
+struct PassageShot: View {
+    let image: UIImage?, failed: Bool, label: String
+    let retry: () -> Void
+    var body: some View {
+        Color.clear.aspectRatio(1.5, contentMode: .fit).background(T.paperLo)
+            .overlay { if let image { Image(uiImage: image).resizable().scaledToFill().transition(.opacity) } }
+            .clipped().animation(Motion.change, value: image != nil)
+            .accessibilityElement().accessibilityLabel(label).accessibilityAddTraits(.isImage).accessibilityHidden(failed)
+            .overlay {
+                if failed {
+                    VStack(spacing: T.s2) {
+                        Text("La photo n’a pas pu être chargée.").font(.footnote).foregroundStyle(T.cobalt).multilineTextAlignment(.center)
+                        Button("Réessayer", action: retry).buttonStyle(ActStyle()).accessibilityLabel("Réessayer de charger la photo")
+                    }
+                    .padding(T.s3).dynamicTypeSize(...DynamicTypeSize.accessibility1) // dans la place de la photo
+                }
+            }
     }
 }

@@ -196,7 +196,7 @@ struct CarteView: View {
     }
     private func row(_ cafe: Cafe, _ now: Date, chosen: Bool = false) -> some View {
         NavigationLink(value: Screen.cafe(cafe.route)) {
-            CafeRow(cafe: cafe, status: cafe.status(at: now), distance: [store.distance(to: cafe), map.visited.contains(cafe.id) ? "déjà visité" : nil].compactMap { $0 }.joined(separator: " · "), zoom: true)
+            CafeRow(cafe: cafe, status: cafe.status(at: now), distance: [store.distance(to: cafe), map.visited.contains(cafe.id) ? "déjà visité" : nil].compactMap { $0 }.joined(separator: " · "), zoom: true, street: map.backdrop.lost)
                 .background(chosen ? T.paperHi : T.crema)
                 .overlay(alignment: .leading) { if chosen { Rectangle().fill(T.tomate).frame(width: 5) } }
                 .overlay(alignment: .bottom) { Hairline() }
@@ -226,11 +226,14 @@ private struct MapCredits: View {
 }
 
 /// Le texte joint à MapLibre Native et à ce qu'il embarque, tel que publié avec la version liée (platform/ios/LICENSE.md). En anglais, comme l'original.
-private struct MapLicences: View {
+/// `files` : ceux du lot, dans l'ordre (Moi, Aide et infos : toute l'app).
+struct MapLicences: View {
+    var files = ["MapLibre-LICENSE"]
     @Environment(\.dismiss) private var dismiss
-    private let parts = (Bundle.main.url(forResource: "MapLibre-LICENSE", withExtension: "txt").flatMap { try? String(contentsOf: $0, encoding: .utf8) } ?? "").components(separatedBy: "\n\n")
+    private var parts: [String] { files.compactMap { Bundle.main.url(forResource: $0, withExtension: "txt") }.compactMap { try? String(contentsOf: $0, encoding: .utf8) }.flatMap { $0.components(separatedBy: "\n\n") } }
     var body: some View {
-        NavigationStack {
+        let parts = parts
+        return NavigationStack {
             ScrollView { LazyVStack(alignment: .leading, spacing: T.s3) { ForEach(parts.indices, id: \.self) { Text(parts[$0]).font(.footnote).foregroundStyle(T.cobalt) } }.padding(T.s4) }
                 .background(T.crema.ignoresSafeArea())
                 .navigationTitle("Licences").navigationBarTitleDisplayMode(.inline)

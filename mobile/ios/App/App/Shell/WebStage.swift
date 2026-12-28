@@ -244,6 +244,7 @@ final class WebStage: NSObject, ObservableObject, WKScriptMessageHandler {
         // Frontière de confiance : la page principale du site, et rien d'autre.
         guard message.frameInfo.isMainFrame, origin.protocol == "https", origin.host == Site.base.host, let body = message.body as? [String: Any] else { return }
         Task { @MainActor in
+            if body["export"] as? Bool == true { return self.router.exportData() }
             if let link = (body["link"] as? String).flatMap(URL.init(string:)) { return self.router.touched(link, byHand: body["byHand"] as? Bool ?? true, turn: body["turn"] as? Int) }
             if let at = (body["at"] as? String).flatMap(URL.init(string:)).flatMap(SitePath.of) { self.landed(at, body) }
         }
@@ -255,7 +256,11 @@ final class WebStage: NSObject, ObservableObject, WKScriptMessageHandler {
         landing = true
         defer { landing = false }
         // « me » absent (session illisible, panne) : on ne sait pas, rien ne change.
-        if let me = body["me"] as? String { router.learned(signedIn: !me.isEmpty, who: me.isEmpty ? nil : me) }
+        var me = body["me"] as? String
+        #if DEBUG
+        if Debug.stampBase != nil { me = nil } // le membre vient du faux site : la page du vrai n'en dit rien
+        #endif
+        if let me { router.learned(signedIn: !me.isEmpty, who: me.isEmpty ? nil : me) }
         if let woffees = (body["woffees"] as? String).flatMap({ Int($0.filter(\.isNumber)) }), router.signedIn == true, woffees != router.woffees { router.woffees = woffees }
         if router.signedIn == true, router.initial == nil { Task { await router.readMe() } }
         if let queued { return queued() }
@@ -302,6 +307,7 @@ final class WebStage: NSObject, ObservableObject, WKScriptMessageHandler {
       document.addEventListener('click', function (e) {
         if (e.defaultPrevented || e.button || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
         var a = e.target && e.target.closest && e.target.closest('a[href]');
+        if (a && a.origin === location.origin && a.pathname === '/api/account/export/') { e.preventDefault(); e.stopImmediatePropagation(); return tell({ export: true }); }
         if (!a || a.target || a.hasAttribute('download') || 'wcGo' in a.dataset || a.origin !== location.origin || /^\\/(api|media)\\//.test(a.pathname)) return;
         if (a.pathname === location.pathname) return;
         e.preventDefault(); e.stopImmediatePropagation();
