@@ -12,7 +12,7 @@ struct VisitSheet: View {
 
     var body: some View {
         let f = model.facts[id], draft = model.drafts.visits[id] ?? VisitDraft()
-        WriteFrame(title: "Corriger ce passage", detail: f.map { "\($0.spot.name), \(Jour.full($0.day))" }) {
+        WriteFrame(title: f.map { $0.drink.isEmpty && $0.note == nil && $0.photo == nil } == true ? "Compléter ce passage" : "Corriger ce passage", detail: f.map { "\($0.spot.name), \(Jour.full($0.day))" }) {
             if let f { form(f, draft) } else {
                 switch state {
                 case .waiting, .ready: Waiting(label: "Chargement du passage").frame(height: 240)
@@ -45,7 +45,7 @@ struct VisitSheet: View {
         WritePart(title: "Qu’as-tu pris\u{00A0}?", optional: true) {
             Pills(items: Boisson.all.map { ($0.key, $0.label) }, on: Binding(get: { d.drink ?? f.drink }, set: { v in put { $0.drink = v == f.drink ? nil : v } }), clears: true)
         }
-        WritePart(title: "Ta note", hint: "Toi seul la vois. Tu peux la remplacer\u{00A0}; la vider ne l’efface pas.", optional: true) {
+        WritePart(title: "Ta note", hint: f.note == nil ? "Toi seul la vois." : "Toi seul la vois. Tu peux la remplacer\u{00A0}; la vider ne l’efface pas.", optional: true) {
             WordsField(label: "Ta note", prompt: "Ce que tu as bu, l’ambiance…", text: Binding(get: { d.note ?? f.note ?? "" }, set: { v in put { $0.note = v == f.note ? nil : v } }), max: VisitDraft.noteMax)
         }
         WritePart(title: "Ta photo", hint: "Toi seul la vois. Sa position et les réglages de l’appareil sont effacés avant l’envoi.", optional: true) {

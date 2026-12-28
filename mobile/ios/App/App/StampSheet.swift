@@ -92,7 +92,7 @@ struct StampSheet: View {
         }
         .disabled(flow.busy) // l'envoi est parti : les boutons se voient inactifs (ActStyle)
         if refused { settings }
-        Text(Self.locationAllowed ? "Ta position est lue une fois, au clic, puis oubliée." : AppRouter.isV3 ? "« Confirmer sur place » demande ta position : elle est lue une fois, puis oubliée." : "La position se permet sur la page du café : « Confirmer sur place » t’y emmène.")
+        Text(Self.locationAllowed ? "Ta position est lue une fois, quand tu touches, puis oubliée." : AppRouter.isV3 ? "« Confirmer sur place » demande ta position : elle est lue une fois, puis oubliée." : "La position se permet sur la page du café : « Confirmer sur place » t’y emmène.")
             .font(.footnote).foregroundStyle(T.muted).fixedSize(horizontal: false, vertical: true)
         if !confirmOnly { // une visite déjà notée aujourd'hui se confirme aujourd'hui
             DisclosureGroup {
