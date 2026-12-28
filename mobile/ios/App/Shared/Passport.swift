@@ -421,6 +421,8 @@ enum Folio {
         mutating func land(on page: Int) { shown = page; busy = false }
     }
     static let places = 6
+    /// Une page plus loin ou plus près, depuis celle qu'on voit : si le livre a raccourci, `at` peut être resté au-delà.
+    static func step(_ at: Int, _ by: Int, of count: Int) -> Int { max(0, min(min(at, count - 1) + by, count - 1)) }
     static func pages(_ visits: [Passport.Visit]) -> [[Passport.Visit]] {
         var rest = visits[...], out = [Array(rest.prefix(places - 1).reversed())]
         rest = rest.dropFirst(places - 1)

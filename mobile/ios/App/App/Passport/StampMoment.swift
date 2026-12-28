@@ -218,7 +218,9 @@ struct StampMoment<Foot: View>: View {
         stick(won ?? [])
     }
     /// La scène continue : personne ne l'a finie, et la feuille est toujours là.
-    private var here: Bool { !over && !Task.isCancelled && router.sheet != nil }
+    private var here: Bool { !over && !Task.isCancelled && there }
+    /// « Compléter mon passage » met une autre feuille à la place : celle-ci s'efface, plus rien ne s'y colle.
+    private var there: Bool { if case .stamp = router.sheet { return true } else { return false } }
     /// Le choc n'a pas eu lieu à l'écran (animations réduites, VoiceOver, un toucher avant lui) : il se sent quand même, une fois.
     private func knock() { if stamps, shock.come() { ticket.fresh ? Haptic.success() : Haptic.action() } }
     private func arrive(_ s: Step) {
@@ -228,7 +230,7 @@ struct StampMoment<Foot: View>: View {
     /// Vu ici : le Passeport ne le révélera pas une seconde fois. Fermée avant, la feuille le lui laisse.
     private func stick(_ list: [Passport.Sticker], quiet: Bool = false) {
         let new = list.filter { s in !laid.contains { $0.id == s.id } }
-        guard !new.isEmpty, router.sheet != nil else { return }
+        guard !new.isEmpty, there else { return }
         if UIAccessibility.isVoiceOverRunning { // après ce qu'il est en train de dire
             UIAccessibility.post(notification: .announcement, argument: NSAttributedString(string: Passport.said(new), attributes: [.accessibilitySpeechQueueAnnouncement: true]))
         }
