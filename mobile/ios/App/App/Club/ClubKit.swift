@@ -207,3 +207,19 @@ struct RankLine: View {
         .accessibilityLabel(["Rang \(rank)", me ? "toi" : name, plural(cafes, "café", "cafés"), detail].compactMap { $0 }.joined(separator: ", "))
     }
 }
+
+/// Un cachet sans date, dans les matrices de CachetView : au centre, le grain pour un ami (sa date ne se partage pas), rien tant qu'aucun tampon n'est posé.
+struct CachetBare: View {
+    let id: String
+    let side: CGFloat
+    var bean = false
+    var body: some View {
+        let c = Cachet(id)
+        ZStack {
+            CachetEdge(frame: c.frame).stroke(lineWidth: side * 0.032)
+            CachetEdge(frame: c.frame).scale(0.87).stroke(lineWidth: max(0.75, side * 0.01))
+            if bean { Image("NavBean").resizable().frame(width: side * 0.4, height: side * 0.4) }
+        }
+        .foregroundStyle(c.ink.color).frame(width: side, height: side).rotationEffect(.degrees(c.tilt)).opacity(0.92).accessibilityHidden(true)
+    }
+}

@@ -6,7 +6,7 @@ import UIKit
 extension Cachet.Ink { var color: Color { switch self { case .tomate: T.tomate; case .cobalt: T.cobalt; case .espresso: T.espresso } } }
 
 /// Le contour d'un cachet : les dix matrices du site, en traits.
-private struct CachetEdge: Shape {
+struct CachetEdge: Shape {
     let frame: Cachet.Frame
     func path(in r: CGRect) -> Path {
         func points(_ p: [(Double, Double)]) -> Path { Path { b in b.addLines(p.map { CGPoint(x: r.minX + r.width * $0.0, y: r.minY + r.height * $0.1) }); b.closeSubpath() } }
@@ -38,9 +38,6 @@ private struct CachetEdge: Shape {
 
 /// Le cachet d'un passage : son encre, sa forme, sa date. Une image : la date se lit à côté, et VoiceOver ne la répète pas.
 struct CachetView: View {
-    /// Au centre : la date ; le grain pour un ami, sa date ne se partage pas ; rien tant qu'aucun tampon n'est posé.
-    enum Center { case date, bean, blank }
-    var center = Center.date
     let id: String
     let day: String?
     let side: CGFloat
@@ -49,13 +46,12 @@ struct CachetView: View {
         ZStack {
             CachetEdge(frame: c.frame).stroke(lineWidth: side * 0.032)
             CachetEdge(frame: c.frame).scale(0.87).stroke(lineWidth: max(0.75, side * 0.01))
-            if center == .bean { Image("NavBean").resizable().frame(width: side * 0.4, height: side * 0.4) }
             VStack(spacing: -side * 0.065) {
                 Text(text.month.poster).font(.system(size: small, weight: .heavy))
                 if let d = text.day { Text(d).font(.custom("BowlbyOne-Regular", fixedSize: side * 0.27)) }
                 Text(text.year.poster).font(.system(size: small, weight: .heavy).monospacedDigit())
             }
-            .offset(y: c.frame == .arch ? side * 0.06 : 0).opacity(center == .date ? 1 : 0)
+            .offset(y: c.frame == .arch ? side * 0.06 : 0)
         }
         .foregroundStyle(c.ink.color).frame(width: side, height: side).rotationEffect(.degrees(c.tilt)).opacity(0.92) // l'encre laisse voir le papier
         .accessibilityHidden(true)

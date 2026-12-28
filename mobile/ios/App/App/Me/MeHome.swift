@@ -97,7 +97,7 @@ private struct Holder: View {
         .buttonStyle(PressStyle())
     }
     /// Un cachet vide, à l'encre pâle.
-    private var blank: some View { CachetView(center: .blank, id: "premier-tampon", day: nil, side: 104).opacity(0.45) }
+    private var blank: some View { CachetBare(id: "premier-tampon", side: 104).opacity(0.45) }
     /// L'encre d'abord, puis les stickers, collés l'un sur l'autre comme sur une couverture.
     private func stuck(_ p: Passport, _ n: Int) -> some View {
         HStack(spacing: -T.s2) {
