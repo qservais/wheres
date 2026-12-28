@@ -55,7 +55,7 @@ struct ReglageRow: View {
             Haptic.choice()
             asked = on
             Task {
-                await model.change(setting.rawValue, [on ? "on" : "off": setting.rawValue]) { $0[keyPath: setting.value] == on }
+                await model.change(setting.rawValue, [setting.rawValue: on ? "on" : "off"]) { $0[keyPath: setting.value] == on }
                 asked = nil
             }
         }

@@ -73,13 +73,11 @@ def account_act(path, body, s):
     handle = form.get("handle", r["handle"] or "")
     if handle == "pris":
         return 409, {"error": "Ce pseudo est déjà pris."}
-    on = form.get("on")
-    if not handle and (on in ("profilePublic", "rankingOptIn") or r["profilePublic"] or r["rankingOptIn"]):
+    asked = {k: form.get(k, "on" if r[k] else "off") == "on" for k in ("profilePublic", "rankingOptIn", "friendsHideVisits", "emailRecap", "visitQuestions")}
+    if not handle and (asked["profilePublic"] or asked["rankingOptIn"]):
         return 422, {"error": "Choisis un pseudo pour rendre ton profil public ou apparaître au classement."}
-    r.update(handle=handle or None, publicName=form.get("publicName", r["publicName"] or "") or None, lang=form.get("lang", r["lang"]))
-    for key, value in ((on, True), (form.get("off"), False)):
-        if key:
-            (r["device"] if key in r["device"] else r)[key] = value
+    r.update(handle=handle or None, publicName=form.get("publicName", r["publicName"] or "") or None, lang=form.get("lang", r["lang"]), **asked)
+    r["device"].update({k: form[k] == "on" for k in ("dhab", "manies", "pres") if k in form})
     if "since" in form:
         r["device"]["dhabSince"] = time.strftime("%Y-%m-%d") if form["since"] == "zero" else None
     r["blocked"] = [b for b in r["blocked"] if b["id"] != form.get("unblock")]
