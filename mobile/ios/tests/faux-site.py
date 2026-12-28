@@ -10,7 +10,7 @@ réponse, mais la visite est enregistrée : une réponse perdue), retour (les 2 
 indispo (connecté, mais bons, avis et journal répondent 503), neuf (connecté, aucun passage), favoris (les cœurs répondent, les favoris
 503 : on ne sait pas qui regarde), lent (chaque lecture attend 4 s), sourd (aucune lecture ne répond),
 vieux (connexion de plus d'un jour), limite (connexion : 429),
-sansphoto (la photo du journal manque), gerant (membre, gérant et administrateur). Ceux du Passeport : faux_passeport.py ; de l'écriture : faux_ecrire.py ; de la Boutique et de ses bons : faux_boutique.py.
+sansphoto (la photo du journal manque), gerant (membre, gérant et administrateur). Ceux du Passeport : faux_passeport.py ; de l'écriture : faux_ecrire.py ; de la Boutique et de ses bons : faux_boutique.py ; des membres, du gérant et de la Gestion : faux_club.py.
 Moi et ses écrans (/api/me/, friends, contributions, woffees, settings, favorites) et leurs gestes répondent aussi ; l'état vit le temps du script. Membres, bons, avis et passages sont inventés.
 Comme le serveur : une visite par café et par jour, un doublon fusionne et garde la confirmation et l'heure du premier tampon ; une
 position ne compte que pour le jour même (`past` sinon) ; `visitedOn` vide vaut aujourd'hui.
@@ -20,7 +20,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 sys.dont_write_bytecode = True
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
-import faux_ecrire, faux_passeport  # noqa: E402
+import faux_club, faux_ecrire, faux_passeport  # noqa: E402
 from faux_boutique import Boutique  # noqa: E402
 
 HERE = pathlib.Path(__file__).parent
@@ -113,7 +113,7 @@ def me_route(name, s):
     new = s == "neuf"
     if name == "":
         saved = [i for i, _, _ in SAVED if ("/api/favorites/", i) in toggled]
-        return {"name": "Essai" if new else "@essai-fictif", "initial": "E", "image": None, "woffees": 0 if new else faux_passeport.state["woffees"], "profileUrl": None if new else "/fr/membres/essai-fictif/", "manager": s == "gerant", "admin": s == "gerant",
+        return {"name": "Essai" if new else "@essai-fictif", "initial": "E", "image": None, "woffees": 0 if new else faux_passeport.state["woffees"], "profileUrl": None if new else "/fr/membres/essai-fictif/", "manager": s in ("gerant", "vieux", "concurrent"), "admin": s in ("gerant", "vieux"),
                 "counts": {"passages": 0, "cafes": 0, "stickers": 0, "toVisit": 0 if new else len(saved), "friendRequests": 0 if new else len(incoming), "gestion": 3 if s == "gerant" else 0}}
     if name == "friends":
         board = [] if new or not friends else [{"rank": 1, "name": "noe-fictif", "cafes": 4, "me": False}, {"rank": 2, "name": "essai-fictif", "cafes": 3, "me": True}]
@@ -173,6 +173,14 @@ def passages(cafe):
     return out
 
 
+def fields(kind, body):
+    """Les champs d'un envoi, répétitions comprises ; d'un fichier, son nom seulement."""
+    if "multipart" not in kind:
+        return urllib.parse.parse_qsl(body, keep_blank_values=True)
+    parts = [p.split("\r\n\r\n", 1) for p in body.split("--" + kind.split("boundary=")[1].strip('"')) if "\r\n\r\n" in p]
+    return [(h.split('name="')[1].split('"')[0], h.split('filename="')[1].split('"')[0] if 'filename="' in h else v[:-2]) for h, v in parts]
+
+
 class Site(BaseHTTPRequestHandler):
     def reply(self, status, body, headers={}):
         if status == "muet":
@@ -202,7 +210,7 @@ class Site(BaseHTTPRequestHandler):
             return self.reply(200, None if scenario() == "invite" else {"id": "01ESSAI0", "since": since})
         if url.path == "/api/auth/list-accounts":  # « apple » : le membre se connecte avec Apple (identifiant inventé)
             return self.reply(503, {}) if scenario() in ("panne", "indispo") else self.reply(401, {}) if scenario() == "invite" else self.reply(200, [{"providerId": "apple", "accountId": "000000.essai"}] if scenario() == "apple" else [])
-        mine = faux_ecrire.get(url.path, url.query, scenario()) or faux_passeport.get(url.path, url.query, scenario())
+        mine = faux_ecrire.get(url.path, url.query, scenario()) or faux_club.get(url.path, url.query, scenario(), {"friends": friends, "incoming": incoming, "outgoing": outgoing}) or faux_passeport.get(url.path, url.query, scenario())
         if mine:
             return self.reply(*mine)
         if url.path == "/api/favorites/" and scenario() == "favoris":
@@ -258,13 +266,13 @@ class Site(BaseHTTPRequestHandler):
         if mine:
             print("POST", self.path, s, flush=True)
             return self.reply(*mine)
-        body = raw.decode()
+        body = raw.decode(errors="replace")
         if self.path.startswith("/api/auth/") or self.path in ("/api/me/settings/", "/api/account/delete/"):
             print("POST", self.path, s, flush=True)  # ni adresse, ni code
             return self.reply(*account_act(self.path, body, s))
         form = dict(urllib.parse.parse_qsl(body, keep_blank_values=True))
         print("POST", self.path, s, {k: ("…" if k in ("lat", "lon") and v else v) for k, v in form.items()}, flush=True)  # jamais la position
-        mine = faux_passeport.post(self.path, s)
+        mine = faux_club.post(self.path, fields(self.headers.get("content-type", ""), body), s) or faux_passeport.post(self.path, s)
         if mine:
             return self.reply(*mine)
         if self.path in ("/api/likes/", "/api/favorites/") and s == "panne":
