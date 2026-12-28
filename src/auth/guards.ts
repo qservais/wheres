@@ -29,7 +29,10 @@ export function requireUser(ctx: GuardCtx): SessionUser {
   if (u) return u;
   let from = ctx.url;
   if (from.pathname.startsWith('/api/')) {
-    if (!ctx.request?.headers.get('accept')?.includes('text/html')) throw new HttpError(new Response('Connexion requise', { status: 401, headers: { 'cache-control': 'private, no-store' } }));
+    // Session illisible (panne) : on ne sait pas qui appelle. Un 401 voudrait dire « déconnecté » et l'app oublierait le membre.
+    if (!ctx.request?.headers.get('accept')?.includes('text/html')) throw new HttpError(ctx.locals.authDown
+      ? Response.json({ error: 'indisponible' }, { status: 503, headers: { 'retry-after': '30', 'cache-control': 'private, no-store' } })
+      : new Response('Connexion requise', { status: 401, headers: { 'cache-control': 'private, no-store' } }));
     const ref = ctx.request.headers.get('referer') ?? '';
     from = URL.canParse(ref) && new URL(ref).origin === from.origin ? new URL(ref) : new URL('/fr/passport/', from);
   }
