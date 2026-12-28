@@ -71,10 +71,11 @@ La Boutique et les bons :
 
 ```sh
 swiftc -parse-as-library ios/App/Shared/{Cafes,CafeGuide,Feed,Me,Shop}.swift ios/tests/shop-test.swift -o /tmp/shop && /tmp/shop
+swiftc -parse-as-library ios/App/Shared/{Cafes,CafeGuide,Fiche,Nav,MapContext,Feed,Passport,Me,Shop}.swift ios/App/App/Shop/ShopModel.swift ios/tests/shop-model-test.swift -o /tmp/boutique && /tmp/boutique
 python3 -B ios/tests/faux_boutique.py
 ```
 
-Attendu : `Boutique : ok`, puis `fausse boutique : ok`. Le premier : états des offres et des stickers, dernier jour compris, code absent d'un bon utilisé et de toute description, clé d'un échange gardée jusqu'à une réponse sûre, chaque refus de `redeem`, `sticker` et `used`, réponse perdue sans second débit. Le second : le faux site refuse comme `src/domain/shop.ts`, dans le même ordre et avec les mêmes phrases. Une règle change là-bas : la changer ici.
+Attendu : `Boutique : ok`, `modèle de la Boutique : ok`, puis `fausse boutique : ok`. Le premier : états des offres et des stickers, dernier jour compris, code absent d'un bon utilisé et de toute description, clé d'un échange gardée jusqu'à une réponse sûre, chaque refus de `redeem`, `sticker` et `used`, réponse perdue sans second débit. Le second : le faux site refuse comme `src/domain/shop.ts`, dans le même ordre et avec les mêmes phrases. Une règle change là-bas : la changer ici.
 
 ## V3 (App/Shell/, App/Home/, App/Design/)
 

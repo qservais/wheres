@@ -9,11 +9,13 @@ struct Shop: Decodable, Equatable {
 
     /// Un bon, sans son code.
     struct Bon: Decodable, Equatable, Identifiable {
-        let id, title, state: String
+        let id, title: String
+        fileprivate(set) var state: String
         /// Code comptoir : le café l'encode à sa caisse, le membre déclare son bon utilisé.
         let counter: Bool
         /// Dernier jour compris.
-        let lastDay, usedOn: String?
+        let lastDay: String?
+        fileprivate(set) var usedOn: String?
         let cafe: Place
         /// Redemandé à l'affichage : un écran peut rester ouvert passé minuit.
         func usable(on today: String) -> Bool { state == "active" && lastDay.map { $0 >= today } ?? true }
@@ -110,9 +112,9 @@ extension Shop.Offer {
 /// ne l'écrit ni ne le journalise, et sa description le tait.
 struct BonOuvert: Decodable, CustomStringConvertible, CustomDebugStringConvertible {
     struct Reponse: Decodable { let bon: BonOuvert? }
-    let bon: Shop.Bon
+    private(set) var bon: Shop.Bon
     let about, gotOn: String?
-    let code: String?
+    private(set) var code: String?
     private enum Key: String, CodingKey { case about = "description", gotOn, code }
     init(from decoder: Decoder) throws {
         bon = try Shop.Bon(from: decoder)
@@ -120,6 +122,8 @@ struct BonOuvert: Decodable, CustomStringConvertible, CustomDebugStringConvertib
         about = try c.decodeIfPresent(String.self, forKey: .about); gotOn = try c.decodeIfPresent(String.self, forKey: .gotOn)
         code = bon.state == "active" ? try c.decodeIfPresent(String.self, forKey: .code) : nil
     }
+    /// Le site vient de noter qu'il a servi.
+    mutating func spend(on day: String) { code = nil; bon.state = "used"; bon.usedOn = day }
     var description: String { "bon \(bon.state)" }
     var debugDescription: String { description }
     /// « B, B, B, B, 2, 2 » : VoiceOver l'épelle.
@@ -136,7 +140,6 @@ struct Intentions {
         keys[offer] = new
         return new
     }
-    func pending(_ offer: String) -> String? { keys[offer] }
     mutating func settled(_ offer: String) { keys[offer] = nil }
 
     static func ulid(_ now: Date) -> String {

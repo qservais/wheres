@@ -8,48 +8,8 @@ struct ShopDestination: View {
     var body: some View {
         switch screen {
         case .bons: BonsView(model: model, active: active)
-        case .bon(let id): BonView(id: id, model: model, active: active)
+        case .bon(let id): BonView(id: id, model: model, active: active).id(id) // un autre bon : un autre écran
         }
-    }
-}
-
-/// Le cadre d'un écran poussé : titre dans la barre, contenu qui défile, grain, tirer pour relire.
-struct ShopPage<Content: View>: View {
-    let title: String
-    let active: Bool
-    let read: () async -> Void
-    @ViewBuilder let content: Content
-    @EnvironmentObject private var router: AppRouter
-    var body: some View {
-        ShopScroll(active: active, read: read) { content }
-            .navigationTitle(title).navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .principal) {
-                    Text(title.poster).font(.barTitle).foregroundStyle(T.cobalt).lineLimit(1).minimumScaleFactor(0.7).accessibilityLabel(title).accessibilityAddTraits(.isHeader)
-                }
-            }
-            .toolbarBackground(T.crema, for: .navigationBar).toolbarBackground(.visible, for: .navigationBar)
-    }
-}
-
-/// Ce qui défile et se relit tant que l'écran est affiché.
-struct ShopScroll<Content: View>: View {
-    let active: Bool
-    let read: () async -> Void
-    @ViewBuilder let content: Content
-    @EnvironmentObject private var router: AppRouter
-    var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: T.s6) { content }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(.horizontal, T.s4).padding(.top, T.s3).padding(.bottom, T.s5)
-                .background(GrainProbe())
-        }
-        .modifier(GrainScroll(active: active))
-        .refreshable { router.reread(); await read() }
-        .task(id: [active, router.signedIn, router.rereads] as [AnyHashable]) { if active { await read() } }
-        .onReceive(NotificationCenter.default.publisher(for: UIApplication.willEnterForegroundNotification)) { _ in if active { router.reread() } }
-        .background(T.crema.ignoresSafeArea())
     }
 }
 

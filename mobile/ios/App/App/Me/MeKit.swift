@@ -37,11 +37,32 @@ struct MePage<Content: View>: View {
     }
 }
 
-/// Le même cadre pour tout écran qui lit le site (App/Club/, App/Reading/, App/Manage/).
+/// Le même cadre pour tout écran poussé qui lit le site (App/Club/, App/Reading/, App/Manage/, App/Shop/).
 struct PageFrame<Content: View>: View {
     let title: String
     let active: Bool
     /// Une autre adresse à lire (un filtre) : la lecture repart.
+    var key = ""
+    let read: () async -> Void
+    @ViewBuilder let content: Content
+
+    var body: some View {
+        PageScroll(active: active, key: key, read: read) { content }
+            .navigationTitle(title)
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .principal) {
+                    Text(title.poster).font(.barTitle).foregroundStyle(T.cobalt).lineLimit(1).minimumScaleFactor(0.7).accessibilityLabel(title).accessibilityAddTraits(.isHeader)
+                }
+            }
+            .toolbarBackground(T.crema, for: .navigationBar)
+            .toolbarBackground(.visible, for: .navigationBar)
+    }
+}
+
+/// Ce qui défile et se relit tant que l'écran est affiché ; seul, il fait la racine d'un onglet, qui a sa propre barre.
+struct PageScroll<Content: View>: View {
+    let active: Bool
     var key = ""
     let read: () async -> Void
     @ViewBuilder let content: Content
@@ -59,15 +80,6 @@ struct PageFrame<Content: View>: View {
         .task(id: [active, router.signedIn, router.rereads, key] as [AnyHashable]) { if active { await read() } }
         .onReceive(NotificationCenter.default.publisher(for: UIApplication.willEnterForegroundNotification)) { _ in if active { router.reread() } }
         .background(T.crema.ignoresSafeArea())
-        .navigationTitle(title)
-        .navigationBarTitleDisplayMode(.inline)
-        .toolbar {
-            ToolbarItem(placement: .principal) {
-                Text(title.poster).font(.barTitle).foregroundStyle(T.cobalt).lineLimit(1).minimumScaleFactor(0.7).accessibilityLabel(title).accessibilityAddTraits(.isHeader)
-            }
-        }
-        .toolbarBackground(T.crema, for: .navigationBar)
-        .toolbarBackground(.visible, for: .navigationBar)
     }
 }
 

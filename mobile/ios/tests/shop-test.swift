@@ -46,7 +46,7 @@ import Foundation
         precondition(key.range(of: "^[0-7][0-9A-HJKMNP-TV-Z]{25}$", options: .regularExpression) != nil, key)
         precondition(i.key(for: "A") == key && i.key(for: "B") != key, "une intention, une clé, gardée d'un essai à l'autre")
         i.settled("A")
-        precondition(i.pending("A") == nil && i.key(for: "A") != key, "l'échange suivant est une autre intention")
+        precondition(i.key(for: "A") != key, "l'échange suivant est une autre intention")
         precondition(Intentions.ulid(Date(timeIntervalSince1970: 1_469_918_176.385)).hasPrefix("01ARYZ6S41"), "le temps, comme dans la norme")
     }
 

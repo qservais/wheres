@@ -35,7 +35,7 @@ enum SitePath {
         if p == "/fr" { return .home }
         if p == "/fr/explore" || p == "/fr/carte" { return SiteLink(url(String(path.prefix { $0 != "#" }))) == .web ? nil : p == "/fr/carte" ? .map : .home }
         if p == "/fr/passport" { return ["", "carnet", "visas"].contains(path.drop { $0 != "#" }.dropFirst()) ? .passport : nil } // une ancre de l'ancien passeport mène à son écran
-        if p == "/fr/boutique" { return .shop }
+        if p == "/fr/boutique" { return ShopScreen(site: path) == nil ? .shop : nil } // « ?echange= » : le bon obtenu
         return nil
     }
     /// Les ancres de l'ancien passeport qui mènent à une page du site : autant y aller tout droit (passport.astro).
@@ -67,8 +67,11 @@ extension MeScreen {
 extension ShopScreen {
     /// Les bons du portefeuille, ou l'un d'eux. Le reste du portefeuille est MeScreen.woffees.
     init?(site path: String) {
-        guard SitePath.page(path) == "/fr/passport/portefeuille" else { return nil }
-        let anchor = path.drop { $0 != "#" }.dropFirst()
+        var anchor = path.drop { $0 != "#" }.dropFirst()
+        if SitePath.page(path) == "/fr/boutique" { // le site y revient après un échange : « ?echange=<id> »
+            guard let got = URLComponents(string: path)?.queryItems?.first(where: { $0.name == "echange" })?.value else { return nil }
+            anchor = "bon-\(got)"
+        } else if SitePath.page(path) != "/fr/passport/portefeuille" { return nil }
         if anchor.hasPrefix("bon-") {
             let id = anchor.dropFirst(4) // il entre dans l'adresse d'une lecture : lettres, chiffres et tirets
             guard !id.isEmpty, id.allSatisfy({ $0.isASCII && ($0.isLetter || $0.isNumber || $0 == "-" || $0 == "_") }) else { return nil }
@@ -85,8 +88,13 @@ extension Screen {
     }
     /// L'adresse du site que cet écran remplace.
     var site: String? { switch self { case .me(let s): s.rawValue; case .shop(let s): s.site; case .cafe, .list, .web, .passport, .club: nil } }
-    /// Il montre ce qui est au membre.
-    var isMembers: Bool { switch self { case .me, .shop, .passport: true; case .club(let s): s.isPersonal; case .cafe, .list, .web: false } }
+    /// Il montre ce qui est au membre, nomme quelqu'un, ou dépend de qui est connecté.
+    var isMembers: Bool {
+        switch self {
+        case .cafe, .list, .web, .club(.text), .club(.city), .club(.theme), .club(.openDay): false
+        case .me, .shop, .passport, .club: true
+        }
+    }
 }
 
 struct Nav: Codable, Equatable {
@@ -189,9 +197,8 @@ struct Nav: Codable, Equatable {
         guard p.first == "fr", p.count > 1 else { return (p.count == 1 ? .home : nil, []) }
         switch p[1] {
         case "carte": return (.map, [])
-        case "boutique": return (.shop, [])
-        case "passport": // les bons se retrouvent depuis la Boutique, un bon depuis « Mes bons »
-            switch ShopScreen(site: path) { case .bons: return (.shop, []); case .bon: return (.shop, [ShopScreen.bons.site]); case nil: return (.passport, []) }
+        case "boutique", "passport": // les bons se retrouvent depuis la Boutique, un bon depuis « Mes bons »
+            switch ShopScreen(site: path) { case .bons: return (.shop, []); case .bon: return (.shop, [ShopScreen.bons.site]); case nil: return (p[1] == "boutique" ? .shop : .passport, []) }
         case "profil": return (nil, p.count > 2 ? ["/fr/profil/"] + (p[2] == "gestion" && p.count > 3 ? ["/fr/profil/gestion/"] : []) : [])
         case "proprietaire": return (nil, ["/fr/profil/"] + (p.count > 2 ? ["/fr/proprietaire/"] : []))
         case "conditions", "confidentialite", "mentions-legales", "methode", "contribuer", "desabonnement": return (nil, ["/fr/profil/"])
@@ -244,7 +251,7 @@ extension Nav {
                 switch $0 {
                 case .web(let p) where SitePath.isPrivate(p.path) || SitePath.isPrivate(address(p)): nil
                 case .shop(.bon): nil
-                case .club(let s) where s.isPersonal: nil
+                case .club where $0.isMembers: nil
                 case .passport(let s): .passport(s.bare)
                 default: $0
                 }

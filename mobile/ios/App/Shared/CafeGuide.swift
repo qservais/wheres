@@ -281,8 +281,6 @@ enum ClubScreen: Hashable, Codable {
     func same(as other: ClubScreen?) -> Bool { page == other?.page }
     /// L'écran sans ses filtres ni son ancre.
     var page: ClubScreen { switch self { case .ranking: .ranking(RankingFilter()); case .queue: .queue(QueueFilter()); case .text(let n, _): .text(n, anchor: nil); case .openDay(let c, _): .openDay(city: c, day: nil); default: self } }
-    /// Nomme un membre, ou dépend de qui est connecté : ni sur le disque, ni à l'écran d'un autre.
-    var isPersonal: Bool { switch self { case .text, .city, .theme, .openDay: false; default: true } }
 }
 
 /// Le classement : tous les temps, ce mois-ci, ou une ville ; jamais deux à la fois, comme le site.

@@ -1,5 +1,4 @@
 import SwiftUI
-import UIKit
 
 /// La Boutique, les bons et le bon présenté : une seule source. En mémoire seulement ; tout s'efface quand le membre change.
 @MainActor
@@ -17,6 +16,11 @@ final class ShopModel: ObservableObject {
     private var bonId: String?
 
     private var intents = Intentions()
+    /// Les offres dont le débit reste incertain, et le repère du membre qui les a demandées (« » : inconnu). Survit à la fin de session, où la clé
+    /// s'efface : une clé neuve débiterait une seconde fois.
+    private var doubts: [String: String] = [:]
+    /// « Mes bons » dit pourquoi il s'ouvre à la place de l'échange.
+    @Published var unsure = false
     /// Le membre du moment, puis les lectures : une réponse demandée avant ne compte plus.
     private var life = 0, round = 0
     private let reading = Lecture()
@@ -27,7 +31,7 @@ final class ShopModel: ObservableObject {
     func forget() {
         life += 1
         doubt(); close()
-        shop = nil; failed = false; busy = nil; intents = Intentions()
+        shop = nil; failed = false; busy = nil; unsure = false; intents = Intentions()
     }
     /// Une page du site s'ouvre : on peut y échanger, s'y connecter. Une réponse déjà en route date d'avant.
     func doubt() { round += 1; reading.drop() }
@@ -37,7 +41,7 @@ final class ShopModel: ObservableObject {
     func follow() async {
         await Self.insist(read: { await self.refresh() }, warn: { self.failed = true })
     }
-    func retry() { failed = false; bonState = bon == nil ? .waiting : .read; router.reread() }
+    func retry() { router.reread() } // la panne reste dite jusqu'à la réponse
     private static func insist(read: @escaping () async -> Bool, warn: @escaping () -> Void) async {
         await Relire.follow(clock: { ProcessInfo.processInfo.systemUptime }, sleep: { try? await Task.sleep(nanoseconds: UInt64($0 * 1_000_000_000)) }, read: { _ in await read() }, warn: warn)
     }
@@ -71,8 +75,14 @@ final class ShopModel: ObservableObject {
         return shop
     }
 
-    /// Connecté pour un échange : sa feuille se rouvre une fois la Boutique relue en membre. Elle se confirme de nouveau.
+    /// Connecté pour un échange : sa feuille se rouvre une fois la Boutique relue en membre. Elle se confirme de nouveau. Un premier envoi de ce
+    /// membre a pu aboutir : ses bons d'abord.
     func reopen(_ id: String) async {
+        if let was = doubts.removeValue(forKey: id), was.isEmpty || router.who == nil || was == router.who {
+            guard router.nav.tab == .shop, router.path.isEmpty, router.sheet == nil else { return }
+            unsure = true
+            return router.nav.push(.shop(.bons))
+        }
         await follow()
         if shop?.signedIn == true, shop?.item(id) != nil, router.nav.tab == .shop, router.path.isEmpty, router.sheet == nil { router.sheet = .exchange(id) }
     }
@@ -87,12 +97,14 @@ final class ShopModel: ObservableObject {
         guard busy == nil else { return nil }
         busy = item.id
         Haptic.action()
-        let mine = life
+        let mine = life, who = router.who ?? ""
         let key: String? = if case .offer = item { intents.key(for: item.id) } else { nil }
         let outcome = await Exchange.run(send: {
             let r = if let key { await router.write(.redeem, ["offerId": item.id, "key": key]) } else { await router.write(.sticker, ["stickerId": item.id]) }
             if mine == life, r?.status == 200, let left = r?.body["balance"] as? Int { router.woffees = left }
-            return Exchange.Reply(r.map { ($0.status, $0.body) }, proof: key.map { ("id", $0) } ?? ("stickerId", item.id))
+            let reply = Exchange.Reply(r.map { ($0.status, $0.body) }, proof: key.map { ("id", $0) } ?? ("stickerId", item.id))
+            if key != nil, reply == .lost { doubts[item.id] = who }
+            return reply
         }, landed: {
             guard let now = await after() else { return nil }
             return if let key { now.bons.contains { $0.id == key } } else { now.item(item.id)?.state == .owned }
@@ -100,7 +112,7 @@ final class ShopModel: ObservableObject {
         guard mine == life else { return nil }
         busy = nil
         switch outcome {
-        case .done, .refused: intents.settled(item.id) // le site a tranché : le prochain échange sera une autre intention
+        case .done, .refused: intents.settled(item.id); doubts[item.id] = nil // le site a tranché : le prochain échange sera une autre intention
         case .guest, .slow, .notDone, .unknown: break
         }
         if outcome == .done { Haptic.success(); router.passport.outdated() } // la planche et les widgets suivent
@@ -120,7 +132,8 @@ final class ShopModel: ObservableObject {
         if bonId != id { close(); bonId = id }
         await Self.insist(read: { await self.readBon(id) }, warn: { if self.bonId == id { self.bonState = .failed } })
     }
-    func close() { bonId = nil; bon = nil; bonState = .waiting }
+    /// `id` : l'écran qui se ferme n'oublie que son bon, pas celui qui vient de le remplacer.
+    func close(_ id: String? = nil) { guard id == nil || id == bonId else { return }; bonId = nil; bon = nil; bonState = .waiting }
 
     private func readBon(_ id: String) async -> Bool {
         let mine = life
@@ -143,7 +156,9 @@ final class ShopModel: ObservableObject {
         Haptic.action()
         let mine = life
         let outcome = await Exchange.run(send: {
-            Exchange.Reply(await router.write(.used, ["bon": id]).map { ($0.status, $0.body) }, proof: ("id", id))
+            let reply = Exchange.Reply(await router.write(.used, ["bon": id]).map { ($0.status, $0.body) }, proof: ("id", id))
+            if reply == .done, mine == life, bonId == id { bon?.spend(on: Heure.key(Date())) } // le code s'oublie sans attendre la relecture
+            return reply
         }, landed: {
             let answer = await router.read("/api/me/bons/\(id)/")
             guard mine == life, case .data(let read) = MeAnswer<BonOuvert.Reponse>(answer), let now = read.bon else { return nil }

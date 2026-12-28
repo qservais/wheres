@@ -11,7 +11,7 @@ struct ShopView: View {
 
     var body: some View {
         ScrollViewReader { proxy in
-            ShopScroll(active: active, read: model.follow) {
+            PageScroll(active: active, read: model.follow) {
                 if let shop = model.shop {
                     TimelineView(.everyMinute) { tick in page(shop, now: Clock.now(tick.date)) }.id(Self.topID)
                 } else if model.failed {
@@ -186,15 +186,17 @@ struct BonsView: View {
     let active: Bool
     @EnvironmentObject private var router: AppRouter
     var body: some View {
-        ShopPage(title: "Mes bons", active: active, read: model.follow) {
+        PageFrame(title: "Mes bons", active: active, read: model.follow) {
             if router.signedIn == false || model.shop?.signedIn == false {
                 StateMessage(title: "Ton passeport t’attend", text: "Connecte-toi pour retrouver tes bons.") { Button("Me connecter") { Haptic.action(); router.signIn() }.buttonStyle(ActStyle(main: true)) }.padding(.vertical, T.s4)
             } else if let shop = model.shop {
+                if model.unsure { Text("On n’a pas pu vérifier ton dernier échange. S’il a abouti, ton bon est ici\u{00A0}: regarde avant d’en refaire un.").font(.body.bold()).foregroundStyle(T.cobalt).fixedSize(horizontal: false, vertical: true) }
                 TimelineView(.everyMinute) { tick in list(shop, now: Clock.now(tick.date)) }
             } else if model.failed {
                 StateMessage(title: "Pas de réponse du site", text: "Tes bons sont toujours à toi. Vérifie ta connexion, puis réessaie.", drawing: "Pluie") { Button("Réessayer") { model.retry() }.buttonStyle(ActStyle()) }.padding(.vertical, T.s4)
             } else { Waiting(label: "Chargement de tes bons").frame(height: 160) }
         }
+        .onDisappear { model.unsure = false }
     }
 
     private func list(_ shop: Shop, now: Date) -> some View {

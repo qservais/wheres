@@ -20,8 +20,8 @@ import Foundation
         ] { precondition(ClubScreen(path) == screen, "\(path) : \(String(describing: ClubScreen(path)))") }
         precondition(ClubScreen("/fr/contribuer/") == nil && ClubScreen("/fr/belgique/liege/kawa/") == nil, "le reste n'est pas à nous")
         precondition(ClubScreen.ranking(RankingFilter(month: true)).same(as: .ranking(RankingFilter(city: "liege"))) && !ClubScreen.member("a").same(as: .member("b")), "un filtre garde l'écran, un autre membre en ouvre un autre")
-        for mine in [ClubScreen.member("a"), .ranking(RankingFilter()), .owner, .managed("x"), .claim(kawa), .queue(QueueFilter()), .proposal("x"), .decisions] { precondition(mine.isPersonal, "\(mine) nomme quelqu'un ou dépend de lui : jamais gardé") }
-        for open in [ClubScreen.text(.privacy, anchor: nil), .city("liege"), .openDay(city: "liege", day: nil)] { precondition(!open.isPersonal) }
+        for mine in [ClubScreen.member("a"), .ranking(RankingFilter()), .owner, .managed("x"), .claim(kawa), .queue(QueueFilter()), .proposal("x"), .decisions] { precondition(Screen.club(mine).isMembers, "\(mine) nomme quelqu'un ou dépend de lui : jamais gardé") }
+        for open in [ClubScreen.text(.privacy, anchor: nil), .city("liege"), .openDay(city: "liege", day: nil)] { precondition(!Screen.club(open).isMembers) }
         var n = Nav(); n.push(.club(.city("liege"))); n.push(.club(.queue(QueueFilter()))); n.push(.club(.proposal("x")))
         _ = n.tap(.map); n.dropOthersPages() // l'écran affiché, lui, s'efface sur place (Desk.forget)
         precondition(n[.home] == [.club(.city("liege"))], "au changement de membre, la Gestion quitte la pile")

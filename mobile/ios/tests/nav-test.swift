@@ -74,6 +74,7 @@ import Foundation
         for odd in ["#bon-", "#bon-../x", "#bon-a%2Fb", "#autre", "#releve", ""] { precondition(ShopScreen(site: "/fr/passport/portefeuille/" + odd) == nil, odd) }
         for s in [ShopScreen.bons, .bon("A1")] { precondition(ShopScreen(site: s.site) == s && Screen(site: s.site) == .shop(s)) }
         precondition(open("/fr/boutique/").tab == .shop && open("/fr/boutique/").path.isEmpty && open("/fr/boutique/").page == nil, "la Boutique est native")
+        precondition(open("/fr/boutique/?echange=A1").path == [.shop(.bons), .shop(.bon("A1"))] && follow("/fr/boutique/?echange=A1", from: cafe).path == [.cafe(kawa), .shop(.bon("A1"))] && open("/fr/boutique/?erreur=x").path.isEmpty && open("/fr/boutique/?echange=../x").path.isEmpty, "le bon qu'un échange vient de donner")
         precondition(follow("/fr/boutique/", from: cafe).tab == .shop, "un lien du site vers elle aussi")
         let reglages = open("/fr/profil/parametres/", from: busy)
         precondition(reglages.tab == .shop && reglages.path == [.me(.me), .me(.settings)], "réglages : Moi dessous, dans l'onglet affiché")
@@ -180,7 +181,7 @@ import Foundation
     }
 
     static func reprise() {
-        var n = Nav(); n.push(.cafe(kawa)); _ = n.tap(.shop); n.push(site: "/fr/classement/")
+        var n = Nav(); n.push(.cafe(kawa)); _ = n.tap(.shop); n.push(site: "/fr/contribuer/")
         let web = n.page!.id, now = Date(timeIntervalSince1970: 1_800_000_000), saved = Resume(nav: n, filter: ExploreFilter(tags: ["matcha"]), top: "x", ys: [web: 420], savedAt: now)
         let read = try! JSONDecoder().decode(Resume.self, from: JSONEncoder().encode(saved))
         precondition(read.nav == n, "tout l'état passe par le disque")

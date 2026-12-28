@@ -12,21 +12,21 @@ struct BonView: View {
     @State private var note: String?
 
     var body: some View {
-        ShopPage(title: "Mon bon", active: active, read: { await model.present(id) }) {
+        PageFrame(title: "Mon bon", active: active, read: { await model.present(id) }) {
             if router.signedIn == false {
                 StateMessage(title: "Ton passeport t’attend", text: "Connecte-toi pour présenter ton bon.") { Button("Me connecter") { Haptic.action(); router.signIn() }.buttonStyle(ActStyle(main: true)) }.padding(.vertical, T.s4)
             } else if let open = model.bon, active {
                 TimelineView(.everyMinute) { tick in ticket(open, now: Clock.now(tick.date)) }
             } else {
                 switch model.bonState {
-                case .missing: StateMessage(title: "Bon introuvable", text: "Il n’est pas dans tes bons.", drawing: "Vide") { Button("Voir mes bons") { router.nav.push(.shop(.bons)) }.buttonStyle(ActStyle()) }.padding(.vertical, T.s4)
+                case .missing: StateMessage(title: "Bon introuvable", text: "Il n’est pas dans tes bons.", drawing: "Vide") { Button("Voir mes bons") { router.nav.path = Stack.onTop(.shop(.bons), in: Array(router.nav.path.dropLast())) }.buttonStyle(ActStyle()) }.padding(.vertical, T.s4)
                 case .failed: StateMessage(title: "Pas de réponse du site", text: "Le code vient du site au moment de le présenter. Vérifie ta connexion, puis réessaie : ton bon est toujours à toi.", drawing: "Pluie") { Button("Réessayer") { model.retry() }.buttonStyle(ActStyle(main: true)) }.padding(.vertical, T.s4)
                 case .waiting, .read: Waiting(label: "Chargement de ton bon").frame(height: 240)
                 }
             }
         }
-        .onChange(of: active) { if !$0 { model.close() } }
-        .onDisappear { model.close() }
+        .onChange(of: active) { if !$0 { model.close(id) } }
+        .onDisappear { model.close(id) }
         #if DEBUG
         .onChange(of: router.anchor) { step in guard active, let step, step.hasPrefix("bon:"), Debug.mayWrite(step) else { return }; router.anchor = nil; if step == "bon:demander" { asking = true } else { use(); use() } }
         #endif
@@ -68,7 +68,7 @@ struct BonView: View {
                 if let got = open.gotOn { Text("Obtenu le \(Shop.day(got, now: now)).") }
             }
             .font(.subheadline).foregroundStyle(T.muted).fixedSize(horizontal: false, vertical: true)
-            if router.store.cafe(bon.cafe.route) != nil { Button { router.follow(bon.cafe.route) } label: { NavRow(title: "Voir \(bon.cafe.name)", icon: "cup.and.saucer") }.buttonStyle(PressStyle()) }
+            if let cafe = router.store.cafe(bon.cafe.route) { Button { router.route(cafe.url, fromWeb: true) } label: { NavRow(title: "Voir \(bon.cafe.name)", icon: "cup.and.saucer") }.buttonStyle(PressStyle()) }
         }
     }
 
@@ -94,9 +94,4 @@ struct BonView: View {
             if let note { UIAccessibility.post(notification: .announcement, argument: note) }
         }
     }
-}
-
-private extension AppRouter {
-    /// La fiche native si le café en a une, sinon sa page.
-    func follow(_ cafe: CafeRoute) { route(self.cafe(cafe)?.url ?? Site.base.appendingPathComponent("fr/belgique/\(cafe.city)/\(cafe.slug)/"), fromWeb: true) }
 }

@@ -199,6 +199,7 @@ jobs:
       - name: Boutique et bons, logique (refus du site, réponse perdue, code)
         run: |
           swiftc -parse-as-library ios/App/Shared/{Cafes,CafeGuide,Feed,Me,Shop}.swift ios/tests/shop-test.swift -o "$RUNNER_TEMP/shop" && "$RUNNER_TEMP/shop"
+          swiftc -parse-as-library ios/App/Shared/{Cafes,CafeGuide,Fiche,Nav,MapContext,Feed,Passport,Me,Shop}.swift ios/App/App/Shop/ShopModel.swift ios/tests/shop-model-test.swift -o "$RUNNER_TEMP/boutique" && "$RUNNER_TEMP/boutique"
           python3 -B ios/tests/faux_boutique.py
 
       - name: Club, textes, espace gérant et Gestion, logique
