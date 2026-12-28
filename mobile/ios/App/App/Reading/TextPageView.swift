@@ -178,6 +178,7 @@ private extension AppRouter {
     func measure(_ wanted: Bool?) async -> String? {
         if let wanted {
             guard await siteBack() else { return nil }
+            while writing { try? await Task.sleep(nanoseconds: 200_000_000) } // un refus recharge la page : il couperait l'envoi qui passe par elle
             _ = await call("const b = document.createElement('button'); b.hidden = true; b.dataset.consentSet = ok ? 'oui' : 'non'; document.body.append(b); b.click(); b.remove(); return {};", arguments: ["ok": wanted], within: 3)
             try? await Task.sleep(nanoseconds: 300_000_000)
         }

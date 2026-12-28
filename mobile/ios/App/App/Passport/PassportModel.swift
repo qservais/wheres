@@ -219,3 +219,28 @@ final class RecapModel<Value: Equatable>: ObservableObject {
         }
     }
 }
+
+// MARK: « Pas encore visités »
+
+extension ExploreStore {
+    /// Une visite que le site vient de confirmer (tampon, visite notée, visites passées) : ces cafés ne sont plus « pas encore visités », sans attendre la relecture.
+    func visited(_ ids: Set<String>) { var v = visits; v.grow { $0.formUnion(ids) }; learn(v) }
+}
+
+extension AppRouter {
+    /// Le journal se lit quand on le demande, puis à chaque changement du passeport (VisitsKeeper). Invité et panne se disent (VisitsNeeded).
+    func readVisits() async {
+        guard filter.tags.contains(Envies.unvisited) else { return }
+        let life = passport.life, round = passport.round
+        var visits = store.visits
+        visits.asking(signedIn: signedIn); store.learn(visits)
+        let answer = await relay("/api/me/journal/")
+        // Une visite faite entre-temps a changé `round` : cette réponse date d'avant elle, et une autre lecture est en route.
+        guard life == passport.life, round == passport.round, !Task.isCancelled else { return }
+        if answer?.status == 200 { learned(signedIn: answer?.body["signedIn"] as? Bool) } // un départ appris ici efface tout d'abord
+        guard life == passport.life else { return }
+        visits = store.visits
+        visits.hearVisits(answer, signedIn: signedIn)
+        store.learn(visits)
+    }
+}

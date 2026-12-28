@@ -146,6 +146,7 @@ struct StampSheet: View {
             flow.finished()
             Perf.mark("stamp-ticket")
             message = nil
+            router.store.visited([cafe.id])
             router.webStale = true
             router.map.visited.insert(cafe.id) // son rond passe en Tomate sur la Carte
             if !got.back { router.visitRecorded(confirmed: got.status == .confirmed) }
@@ -187,7 +188,7 @@ struct StampSheet: View {
         if AppRouter.isV3, !otherDate, !later, day?.signedIn == false { flow.failed(); dismiss(); return router.signIn(for: cafe, stamp: true) } // au retour, la feuille se rouvre sur ce que le site sait
         let found = Stamp.afterLost(day: day, otherDate: otherDate, dayChanged: later)
         flow.checked(found)
-        if case .recorded = found { router.webStale = true }
+        if case .recorded = found { router.store.visited([cafe.id]); router.webStale = true }
         switch found {
         case .site: lostOtherDay = otherDate || later; say(lostOtherDay ? Stamp.Failure.otherDay : Stamp.Failure.unknown)
         case .retry: say(Stamp.Failure.nothing)

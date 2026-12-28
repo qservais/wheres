@@ -110,21 +110,6 @@ extension AppRouter {
         return (out?["ids"] as? [String]).map(Set.init)
     }
 
-    /// « Pas encore visités » : le journal se lit quand on le demande, puis à chaque changement du passeport. Invité et panne se disent (VisitsNeeded).
-    func readVisits() async {
-        guard filter.tags.contains(Envies.unvisited) else { return }
-        let life = passport.life
-        var visits = store.visits
-        visits.retrying(); store.learn(visits)
-        let answer = await relay("/api/me/journal/")
-        guard life == passport.life, !Task.isCancelled else { return }
-        if answer?.status == 200 { learned(signedIn: answer?.body["signedIn"] as? Bool) } // un départ appris ici efface tout d'abord
-        guard life == passport.life else { return }
-        visits = store.visits
-        visits.hear(answer) { ($0["cafes"] as? [[String: Any]]).map { Set($0.compactMap { $0["id"] as? String }) } }
-        store.learn(visits)
-    }
-
     // MARK: Garder
 
     private static let key = "wc.v3.resume"

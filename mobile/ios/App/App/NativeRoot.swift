@@ -196,7 +196,7 @@ final class AppRouter: NSObject, ObservableObject, WKScriptMessageHandler {
     func route(_ url: URL, fromWeb: Bool, fromSystem: Bool = false) {
         if Self.isV3 { return shellRoute(url, fromWeb: fromWeb) }
         switch SiteLink(url) {
-        case .explore(let wanted) where wanted?.tags.isDisjoint(with: Envies.asked.map(\.tag)) != false: // la V2 ne lit pas les visites et n'a pas ces pastilles : la page du site
+        case .explore(let wanted) where wanted?.tags.isDisjoint(with: Envies.asked.map(\.tag)) != false && url.query?.contains("tri=") != true: // la V2 ne lit pas les visites, n'a pas ces pastilles et ne trie pas : la page du site
             if let wanted { filter = wanted }
             detour = nil
             cameFromWeb = false
