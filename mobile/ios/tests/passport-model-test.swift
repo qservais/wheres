@@ -10,8 +10,9 @@ typealias UIImage = NSImage
     var nav = Nav(), woffees: Int?, initial: String? = "E", pockets = 0
     /// Ce que le site répond, dans l'ordre ; vide : la dernière réponse du Passeport.
     var answers: [String: [SiteAnswer?]] = [:]
-    var asked: [String] = []
-    func relay(_ path: String, post: Bool = false) async -> SiteAnswer? {
+    var asked: [String] = [], authors: [String?] = [], who: String? = "MEMBRE-A"
+    func relay(_ path: String, post: Bool = false, by author: String? = nil) async -> SiteAnswer? {
+        if post { authors.append(author) }
         asked.append(path)
         await Task.yield()
         guard var queue = answers[path], !queue.isEmpty else { return nil }
@@ -65,7 +66,7 @@ typealias UIImage = NSImage
         m.shown(); await settle()
         precondition(m.take()?.id == "un")
         m.revealed(); await settle()
-        precondition(r.count(seen) == 1)
+        precondition(r.count(seen) == 1 && r.authors.allSatisfy { $0 == "MEMBRE-A" })
         m.outdated(); await settle()
         precondition(r.count(seen) == 2 && m.take() == nil, "renvoyé, pas rejoué")
         m.outdated(); await settle()

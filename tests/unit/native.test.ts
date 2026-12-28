@@ -524,3 +524,19 @@ describe('collection donnée à l’iPhone', () => {
 it('le départ d’un membre emporte ses notifications (forgetMember, prouvé par mobile/ios/tests/depart-test.swift)', () => {
   expect(routeur.match(/func forgetMember\(\) \{[\s\S]*?\n    \}/)?.[0]).toContain('reminders.forget()');
 });
+
+describe('app iPhone : pour qui elle écrit', () => {
+  const swift = import.meta.glob<string>('../../mobile/ios/App/App/**/*.swift', { query: '?raw', import: 'default', eager: true });
+  const file = (name: string) => Object.entries(swift).find(([f]) => f.endsWith(`/${name}`))![1];
+  it('tout envoi passe par SiteSend.swift, qui dit pour quel membre (x-wc-who)', () => {
+    const posting = Object.entries(swift).filter(([, code]) => /method:\s*['"]POST|\.open\(\s*['"]POST/.test(code)).map(([f]) => f.split('/').pop());
+    expect(posting).toEqual(['SiteSend.swift']);
+    expect(file('SiteSend.swift')).toMatch(/open\('POST', path\);[^\n]*\n\s*if \(who !== null\) x\.setRequestHeader\('x-wc-who', who\);/);
+    expect(file('SiteSend.swift')).toContain('await disowned(who)');
+  });
+  it('« Compte ouvert » annule la demande de tampon en route, et une session expirée garde les brouillons', () => {
+    expect(file('Router+Account.swift')).toMatch(/func presentLogin\(\) \{\n[^\n]*\n\s*stampAsk \+= 1/);
+    expect(file('NativeRoot.swift')).toMatch(/func learned\([^\n]*\n\s*if signedIn == false, !left \{ write\.lapse\(\) \}/);
+    expect(file('LoginSheet.swift')).toContain('.onAppear { model.told() }');
+  });
+});

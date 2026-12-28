@@ -95,7 +95,7 @@ final class PassportModel: ObservableObject {
     private func ask(_ mine: Int) async {
         while mine == life, !Task.isCancelled, claim.start(pending: heard.value?.pending == true, now: Date()) {
             let known = Set(heard.value?.stickers.map(\.id) ?? [])
-            let answer = await router.relay("/api/me/stickers/", post: true)
+            let answer = await router.relay("/api/me/stickers/", post: true, by: router.who)
             guard mine == life else { return }
             switch claim.hear(answer, now: Date()) {
             case .reveal(let won):
@@ -128,9 +128,9 @@ final class PassportModel: ObservableObject {
     /// Tout est collé : le site l'apprend. Un échec se retentera ; en attendant, rien ne se rejoue.
     func revealed() {
         guard reveal.owed, reveal.queue.isEmpty, !telling else { return }
-        let mine = life
+        let mine = life, who = router.who
         telling = true
-        Task { defer { telling = false }; if let s = await router.relay("/api/scc/reveal/", post: true)?.status, 200..<300 ~= s, mine == life { reveal.told() } }
+        Task { defer { telling = false }; if let s = await router.relay("/api/scc/reveal/", post: true, by: who)?.status, 200..<300 ~= s, mine == life { reveal.told() } }
     }
 
     private var telling = false

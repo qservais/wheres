@@ -52,6 +52,18 @@ final class LoginModel: ObservableObject {
         get { UserDefaults.standard.object(forKey: Self.doubtKey) as? Double }
         set { if let newValue { UserDefaults.standard.set(newValue, forKey: Self.doubtKey) } else { UserDefaults.standard.removeObject(forKey: Self.doubtKey) } }
     }
+    /// Ce lien a pu ouvrir un autre compte, et l'app ne l'a pas encore dit.
+    func suspects(_ who: WhoIs) -> Bool { doubt.map { who.id != nil && who.since > $0 } ?? false }
+    /// Le site a refusé le compte que l'app croyait, sans dire lequel est ouvert : le premier qu'il nommera s'annoncera.
+    func suspect() { doubt = 0 }
+    /// L'annonce est à l'écran. Pas avant : une app tuée entre-temps la redira.
+    func told() { if opened != nil { doubt = nil } }
+
+    /// L'heure de la session ouverte avec Apple, rien d'autre : une autre connexion a une autre heure, la sienne ne compte alors plus.
+    private static let appleKey = "wc.apple.session"
+    /// La session en cours vient-elle d'Apple ? Le compte peut y être lié et s'être ouvert par un code, que Better Auth ne range pas parmi les comptes liés.
+    func openedWithApple(_ who: WhoIs) -> Bool { who.id != nil && UserDefaults.standard.object(forKey: Self.appleKey) as? Double == who.since }
+
     /// Change à chaque feuille : la réponse d'une feuille refermée n'écrit rien dans la suivante.
     private(set) var turn = 0
     private let system = SystemSignIn()
@@ -172,15 +184,19 @@ final class LoginModel: ObservableObject {
         let believed = router.who
         settling = true
         defer { settling = false }
-        if ask == .link { doubt = before.since }
+        if ask == .link { doubt = min(doubt ?? before.since, before.since) } // un lien d'avant a pu ouvrir le compte que le site reconnaît déjà
         let r = await call()
         // Une réponse perdue ou une panne : la connexion a pu s'ouvrir quand même.
         let asked = ask == .link || (r.map { $0.status == 200 || $0.status >= 500 } ?? true) // un lien ne répond rien de lisible : seule la relecture le dit
         var who = asked ? await router.whoIs(tries: 3) : before
         if let seen = router.who, !seen.isEmpty, seen != believed, !asked || who == .unknown { who = .member(id: seen, since: .distantFuture) } // une lecture de fond l'a appris entre-temps
         // Sans l'état d'avant, une réponse claire, ou un autre compte que celui que l'app croyait, prouve que cette session est la nouvelle.
-        if case .member(let id, _) = who, before == .unknown ? r?.status == 200 || believed.map({ $0 != id }) ?? false : who.opened(since: before) { return await enter(id, mine, from: believed, link: ask == .link) }
-        if ask == .link, who != .unknown { doubt = nil }
+        if case .member(let id, let since) = who, before == .unknown ? r?.status == 200 || believed.map({ $0 != id }) ?? false : who.opened(since: before) {
+            // Heure inconnue (lecture de fond) : sans repère, un accès Apple retiré ne ferme rien.
+            if ask == .apple, since != .distantFuture { UserDefaults.standard.set(who.since, forKey: Self.appleKey) } else { UserDefaults.standard.removeObject(forKey: Self.appleKey) }
+            return await enter(id, mine, from: believed, link: ask == .link)
+        }
+        if ask == .link, who != .unknown { settling = false; if reveal(who) { return } }
         guard mine == turn else { return }
         fail(ask.said(r?.status == 200 || (asked && who == .unknown) ? nil : r?.status, code: r?.body["code"] as? String ?? ""))
         if ask == .verify, r?.status != nil { code = "" }
@@ -197,21 +213,24 @@ final class LoginModel: ObservableObject {
         let confirmed = confirming != nil, reason = reason
         done = true
         Haptic.success()
-        if !link { doubt = nil } // un lien d'avant, resté sans réponse, ne compte plus
         if link, !confirmed || other {
             opened = ""; answered = false
             await tell()
-            if opened == nil { settling = false; found() } // la feuille est partie avant de l'avoir dit
+            settling = false
+            if opened == nil || replaced(id) { found() } // la feuille est partie avant de l'avoir dit, ou un autre compte s'est ouvert pendant ce temps
             return
         }
+        doubt = nil // la personne sait quel compte elle ouvre : un lien d'avant, resté sans réponse, ne compte plus
         router.sheet = nil
         try? await Task.sleep(nanoseconds: 500_000_000) // la feuille finit de se fermer avant qu'une autre s'ouvre
+        if replaced(id) { settling = false; return found() }
         if other { router.nav.path = []; return router.say(reason.other) }
         if confirmed { return router.say(reason.done) }
         announce("Ton passeport est ouvert.")
         goNext()
         router.signedInAgain()
     }
+    private func replaced(_ id: String) -> Bool { router.who.map { !$0.isEmpty && $0 != id } ?? false }
     /// Tout ce que l'app montre devient celui de ce compte ; l'ancien membre est oublié (`learned`).
     private func settle(_ id: String) {
         router.learned(signedIn: true, who: id)
@@ -225,31 +244,39 @@ final class LoginModel: ObservableObject {
 
     /// Le site reconnaît un autre compte que celui que l'app croyait, hors d'une connexion en cours : il s'annonce, par-dessus tout le reste.
     func found() {
-        guard !settling, opened == nil else { return }
+        guard !settling else { return }
+        if opened != nil, !answered { opened = ""; Task { await tell() }; return } // l'annonce est déjà là : elle change de compte
         turn += 1; doing = nil; error = nil; notice = nil; codeFor = nil; next = nil; done = true
         router.wish = nil
         opened = ""; answered = false
         Task { await tell(); if opened != nil { router.presentLogin() } }
     }
+    private var telling = 0
     private func tell() async {
-        let name = await router.accountEmail()
-        guard opened != nil else { return }
-        opened = name ?? ""; doubt = nil
+        telling += 1
+        let mine = telling, name = await router.accountEmail()
+        guard opened != nil, mine == telling else { return } // une adresse demandée pour le compte d'avant ne s'affiche pas
+        opened = name ?? ""
         announce(name.map { "Compte ouvert\u{00A0}: \($0)" } ?? "Un compte est ouvert.")
     }
     /// Un lien est resté sans réponse : dès que le site reparle, on lui demande quel compte est ouvert.
     func recheck() {
-        guard !settling, !checking, opened == nil, let was = doubt else { return }
+        guard !settling, !checking, opened == nil, doubt != nil else { return }
         checking = true
         Task {
             let who = await router.whoIs()
             checking = false
             guard !settling, opened == nil, doubt != nil, who != .unknown else { return }
-            guard let id = who.id, who.since > was else { doubt = nil; return router.learned(signedIn: who != .guest, who: who.id) }
-            router.stage.renew()
-            settle(id)
-            found()
+            if !reveal(who) { router.learned(signedIn: who != .guest, who: who.id) }
         }
+    }
+    /// Plus récent que le doute, le compte vient du lien : il se dit. Sinon le lien n'a rien ouvert, et le doute tombe.
+    private func reveal(_ who: WhoIs) -> Bool {
+        guard suspects(who), let id = who.id else { doubt = nil; return false }
+        router.stage.renew()
+        settle(id)
+        found()
+        return true
     }
 
     private func goNext() {
@@ -258,4 +285,29 @@ final class LoginModel: ObservableObject {
 
     private func fail(_ text: String) { error = text; announce(text) }
     private func announce(_ text: String?) { if let text { UIAccessibility.post(notification: .announcement, argument: text) } }
+}
+
+// Pour qui l'app écrit (AppRouter.post). Ici, pour être essayé avec le vrai LoginModel (depart-test).
+extension AppRouter {
+    /// Le membre du geste, tel qu'il part dans l'en-tête ; « » : un invité. L'app ne le savait pas : le site le dit d'abord. nil : rien ne part.
+    func writer(_ author: String?) async -> String? {
+        if let author { return author }
+        let believed = who, now = await whoIs(tries: 2)
+        guard now != .unknown else { return nil }
+        let other = login.suspects(now) || believed.map { $0 != now.id ?? "" } ?? false
+        learned(signedIn: now != .guest, who: now.id)
+        return other ? nil : now.id ?? ""
+    }
+    /// Le site a refusé d'écrire pour `author`. Plus de session : 401, comme avant l'en-tête, et les brouillons attendent. Un autre compte : l'ancien membre
+    /// est oublié, le nouveau s'annonce.
+    func disowned(_ author: String) async -> Int {
+        let now = await whoIs(tries: 2)
+        switch now {
+        case .guest: return 401
+        case .member(let id, _):
+            if id != author { learned(signedIn: true, who: id); if author.isEmpty { login.found() } } // d'invité à membre, `learned` ne dit rien
+        case .unknown: login.suspect(); learned(signedIn: false)
+        }
+        return 409
+    }
 }

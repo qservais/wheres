@@ -85,7 +85,7 @@ struct ClubDestination: View {
         sending = true
         defer { sending = false }
         Haptic.action()
-        let mine = member
+        let mine = member, who = router.who
         guard await router.siteThere() else { return (.refused("Pas de réseau. Rien n’est parti."), [:]) }
         if let unless, let page = self.path {
             let now = await router.relay(page, tries: 4)
@@ -95,7 +95,7 @@ struct ClubDestination: View {
             guard now.status == 200, let value: Value = decoded(now.body) else { return (.refused("La fiche n’a pas pu être relue. Rien n’est parti."), [:]) }
             if let why = unless(value) { return (.refused(why), [:]) }
         }
-        let answer = await router.form(path, fields, file: file)
+        let answer = await router.form(path, by: who, fields, file: file)
         guard mine == member else { return nil }
         let sent = Sent(answer)
         if sent == .signIn { router.learned(signedIn: false); return (sent, [:]) }

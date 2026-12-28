@@ -97,13 +97,13 @@ final class ShopModel: ObservableObject {
         guard busy == nil else { return nil }
         busy = item.id
         Haptic.action()
-        let mine = life, who = router.who ?? ""
+        let mine = life, who = router.who
         let key: String? = if case .offer = item { intents.key(for: item.id) } else { nil }
         let outcome = await Exchange.run(send: {
-            let r = if let key { await router.write(.redeem, ["offerId": item.id, "key": key]) } else { await router.write(.sticker, ["stickerId": item.id]) }
+            let r = if let key { await router.write(.redeem, by: who, ["offerId": item.id, "key": key]) } else { await router.write(.sticker, by: who, ["stickerId": item.id]) }
             if mine == life, r?.status == 200, let left = r?.body["balance"] as? Int { router.woffees = left }
             let reply = Exchange.Reply(r.map { ($0.status, $0.body) }, proof: key.map { ("id", $0) } ?? ("stickerId", item.id))
-            if key != nil, reply == .lost { doubts[item.id] = who }
+            if key != nil, reply == .lost { doubts[item.id] = who ?? "" }
             return reply
         }, landed: {
             guard let now = await after() else { return nil }
@@ -154,9 +154,9 @@ final class ShopModel: ObservableObject {
         guard busy == nil else { return nil }
         busy = id
         Haptic.action()
-        let mine = life
+        let mine = life, who = router.who
         let outcome = await Exchange.run(send: {
-            let reply = Exchange.Reply(await router.write(.used, ["bon": id]).map { ($0.status, $0.body) }, proof: ("id", id))
+            let reply = Exchange.Reply(await router.write(.used, by: who, ["bon": id]).map { ($0.status, $0.body) }, proof: ("id", id))
             if reply == .done, mine == life, bonId == id { bon?.spend(on: Heure.key(Date())) } // le code s'oublie sans attendre la relecture
             return reply
         }, landed: {

@@ -18,7 +18,6 @@ extension AppRouter {
 
     /// La connexion, puis retour à cette feuille et à son brouillon (signedInAgain).
     func signIn(toWrite what: Writing) {
-        write.lapse()
         learned(signedIn: false)
         openLogin(.sheet(next: nil), follow: false)
         wish = .write(what)
@@ -26,7 +25,7 @@ extension AppRouter {
 
     /// Un formulaire du site, avec sa photo, ou un corps JSON. Statuts à part : `Verdict.notSent`, rien n'est parti ; `Verdict.cut`, coupé avant la fin,
     /// donc jamais lu par le site. nil : pas de réponse, l'écriture a pu avoir lieu.
-    func submit(_ path: String, _ fields: [(String, String)], json: String = "", photo: Data? = nil, progress: @escaping (Double) -> Void = { _ in }) async -> SiteAnswer? {
+    func submit(_ path: String, by author: String?, _ fields: [(String, String)], json: String = "", photo: Data? = nil, progress: @escaping (Double) -> Void = { _ in }) async -> SiteAnswer? {
         #if DEBUG
         if let base = Debug.stampBase { return await Self.submitTest(path, fields, json: json, photo: photo, base: base) }
         #endif
@@ -38,7 +37,7 @@ extension AppRouter {
             }
         }
         defer { watch?.cancel() }
-        return await post(path, fields, json: json.isEmpty ? nil : json, file: photo.map { FormFile(field: "photo", name: "photo.jpg", type: "image/jpeg", data: $0) }, tracked: true, stales: true, within: photo == nil ? 15 : 60)
+        return await post(path, by: author, fields, json: json.isEmpty ? nil : json, file: photo.map { FormFile(field: "photo", name: "photo.jpg", type: "image/jpeg", data: $0) }, tracked: true, stales: true, within: photo == nil ? 15 : 60)
             .map { SiteAnswer(status: $0.status, body: $0.body, retryAfter: $0.retryAfter) }
     }
     /// Le site a changé : Passeport, journal, fiche et solde se relisent.

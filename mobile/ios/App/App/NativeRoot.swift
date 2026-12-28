@@ -82,8 +82,10 @@ final class AppRouter: NSObject, ObservableObject, WKScriptMessageHandler {
     var signedIn: Bool? { account.signedIn }
     /// Le repère du compte ouvert ; « » : un invité ; nil : on ne sait pas.
     var who: String? { account.signedIn == false ? "" : account.who }
-    /// Tout ce que le site dit de la connexion passe par ici. `who` : un repère du compte, en mémoire seulement.
-    func learned(signedIn: Bool?, who: String? = nil) {
+    /// Tout ce que le site dit de la connexion passe par ici. `who` : un repère du compte, en mémoire seulement. `left` : le membre est parti exprès ;
+    /// sinon sa session a expiré, et ses brouillons l'attendent.
+    func learned(signedIn: Bool?, who: String? = nil, left: Bool = false) {
+        if signedIn == false, !left { write.lapse() }
         var next = account
         let gone = next.learn(signedIn: signedIn, who: who)
         if next != account { account = next }
@@ -343,11 +345,11 @@ final class AppRouter: NSObject, ObservableObject, WKScriptMessageHandler {
 
     /// Le relais du membre : GET, ou POST sans corps, en même origine, avec la session du site ; rien n'est gardé (`no-store`). nil : pas de réponse,
     /// et un envoi a pu aboutir. `tries` : combien de temps attendre que la page du site soit là (siteBack) ; un envoi n'attend pas.
-    func relay(_ path: String, post: Bool = false, tries: Int = 40) async -> SiteAnswer? {
+    func relay(_ path: String, post: Bool = false, by author: String? = nil, tries: Int = 40) async -> SiteAnswer? {
         #if DEBUG
         if let base = Debug.stampBase { return await Debug.fetch(path, post: post, base: base).map { SiteAnswer(status: $0.1.statusCode, body: (try? JSONSerialization.jsonObject(with: $0.0)) as? [String: Any] ?? [:], retryAfter: $0.1.value(forHTTPHeaderField: "Retry-After").flatMap(Double.init)) } }
         #endif
-        if post { return await posted(path).map { SiteAnswer(status: $0.status, body: $0.body, retryAfter: $0.retryAfter) } }
+        if post { return await posted(path, by: author).map { SiteAnswer(status: $0.status, body: $0.body, retryAfter: $0.retryAfter) } }
         guard await siteBack(tries: tries) else { return nil }
         guard let out = await call("""
         const r = await fetch(path, { cache: 'no-store', headers: { accept: 'application/json' }, signal: AbortSignal.timeout(8000) });
@@ -391,14 +393,14 @@ final class AppRouter: NSObject, ObservableObject, WKScriptMessageHandler {
     }
 
     /// Une bascule du site (POST, formulaire `cafeId`) : le cœur ou le signet.
-    func toggle(_ api: SiteAPI, cafeId: String) async -> (status: Int, body: [String: Any])? { await write(api, ["cafeId": cafeId]).map { ($0.status, $0.body) } }
+    func toggle(_ api: SiteAPI, by author: String?, cafeId: String) async -> (status: Int, body: [String: Any])? { await write(api, by: author, ["cafeId": cafeId]).map { ($0.status, $0.body) } }
 
     /// Un formulaire du site. `at` : l'adresse où il a mené, seule réponse d'une route qui redirige. nil : pas de réponse, l'écriture a pu avoir lieu.
-    func write(_ api: SiteAPI, _ form: [String: String]) async -> (status: Int, body: [String: Any], at: String)? {
+    func write(_ api: SiteAPI, by author: String?, _ form: [String: String]) async -> (status: Int, body: [String: Any], at: String)? {
         #if DEBUG
         if Debug.stampBase != nil { return await Debug.site(String(api.rawValue.dropFirst()), post: form) } // faux site : rien ne part vers le vrai
         #endif
-        return await posted(api.rawValue, form.map { ($0.key, $0.value) }, stales: true, within: 8).map { ($0.status, $0.body, $0.at) }
+        return await posted(api.rawValue, by: author, form.map { ($0.key, $0.value) }, stales: true, within: 8).map { ($0.status, $0.body, $0.at) }
     }
 
     /// Les seules routes d'écriture que l'app relaie ainsi (src/pages/api/likes.ts, favorites.ts, friends.ts, contributions/retirer.ts, me/settings.ts, shop/).

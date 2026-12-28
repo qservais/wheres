@@ -57,26 +57,26 @@ final class WriteModel: ObservableObject {
 
     // MARK: Envoyer
 
-    private func send(_ path: String, _ fields: [(String, String)] = [], json: String = "", photo: Data? = nil) async -> (verdict: Verdict, body: [String: Any]) {
+    private func send(_ path: String, by who: String?, _ fields: [(String, String)] = [], json: String = "", photo: Data? = nil) async -> (verdict: Verdict, body: [String: Any]) {
         let mine = life
         progress = photo == nil ? nil : 0
-        let answer = await router.submit(path, fields, json: json, photo: photo) { [weak self] n in if mine == self?.life { self?.progress = n } }
+        let answer = await router.submit(path, by: who, fields, json: json, photo: photo) { [weak self] n in if mine == self?.life { self?.progress = n } }
         guard mine == life else { return (.cancelled, [:]) }
         progress = nil
         return (Verdict(answer), answer?.body ?? [:])
     }
     func cancel() { Task { await router.cutUpload() } }
     /// Autour d'un geste : un seul à la fois, et rien de lui si le membre a changé.
-    private func act(_ what: Writing?, _ work: () async -> Verdict) async -> Bool {
+    private func act(_ what: Writing?, _ work: (_ who: String?) async -> Verdict) async -> Bool {
         guard !busy else { return false }
         busy = true; problem = nil; some = false
-        let mine = life, v = await work()
+        let mine = life, v = await work(router.who)
         guard mine == life else { return false }
         busy = false
         switch v {
         case .done: Haptic.success(); router.wrote(); return true
         case .guest:
-            if let what { router.signIn(toWrite: what); router.say("Ta session a expiré. Ce que tu as écrit t’attend.") } else { lapse(); router.learned(signedIn: false); router.passportSignIn() } // un écran, pas une feuille : il est toujours là au retour
+            if let what { router.signIn(toWrite: what); router.say("Ta session a expiré. Ce que tu as écrit t’attend.") } else { router.learned(signedIn: false); router.passportSignIn() } // un écran, pas une feuille : il est toujours là au retour
         case .gone: warn("Ça n’existe plus sur le site.")
         case .refused(let said): warn(said)
         case .offline: warn(some ? "Pas de réseau. Le reste n’est pas parti, il t’attend ici." : "Pas de réseau. Rien n’est parti, rien n’est perdu.")
@@ -116,15 +116,15 @@ final class WriteModel: ObservableObject {
     }
 
     func save(_ id: String) async -> Bool {
-        await act(.visit(id)) {
+        await act(.visit(id)) { who in
             guard let first = facts[id], let draft = drafts.visits[id] else { return .done }
             var end = Verdict.done
             steps: for step in draft.steps(from: first) {
                 let r: (verdict: Verdict, body: [String: Any])
                 switch step {
-                case .date(let day): r = await send("/api/visits/\(id)/date/", [("visitedOn", day)])
-                case .drink(let key): r = await send("/api/visits/\(id)/drink/", [("drink", key)])
-                case .note(let text, _): r = await send("/api/visits/\(id)/note/", text.isEmpty ? [] : [("note", text)], photo: draft.photo)
+                case .date(let day): r = await send("/api/visits/\(id)/date/", by: who, [("visitedOn", day)])
+                case .drink(let key): r = await send("/api/visits/\(id)/drink/", by: who, [("drink", key)])
+                case .note(let text, _): r = await send("/api/visits/\(id)/note/", by: who, text.isEmpty ? [] : [("note", text)], photo: draft.photo)
                 }
                 guard facts[id] != nil else { return .cancelled }
                 switch r.verdict {
@@ -156,8 +156,8 @@ final class WriteModel: ObservableObject {
         }
     }
     func erase(visit id: String) async -> Bool {
-        await act(.visit(id)) {
-            let r = await send("/api/visits/\(id)/delete/")
+        await act(.visit(id)) { who in
+            let r = await send("/api/visits/\(id)/delete/", by: who)
             var v = r.verdict == .gone ? .done : r.verdict // déjà parti : c'est ce qu'on voulait
             if v == .lost, await find(id) == .absent { v = .done }
             if v == .done { pay(r.body); drafts.visits[id] = nil; facts[id] = nil }
@@ -173,9 +173,9 @@ final class WriteModel: ObservableObject {
     /// Les woffees gagnés, inconnus si la réponse s'est perdue ; nil : pas publié.
     func publish(_ spot: Spot, was: ReviewPage.Mine?) async -> Int? {
         var won = 0
-        let ok = await act(.review(spot)) {
+        let ok = await act(.review(spot)) { who in
             let draft = drafts.reviews[spot.id] ?? ReviewDraft()
-            var r = await send("/api/reviews/", draft.fields(spot.id, was))
+            var r = await send("/api/reviews/", by: who, draft.fields(spot.id, was))
             if r.verdict == .lost, draft.landed(in: await mine(spot.id)?.mine, was: was) { r.verdict = .done } // un seul avis par café : relu, c'est le bon
             if r.verdict == .done { won = r.body["woffees"] as? Int ?? 0; drafts.reviews[spot.id] = nil }
             return r.verdict
@@ -183,8 +183,8 @@ final class WriteModel: ObservableObject {
         return ok ? won : nil
     }
     func erase(review id: String, _ spot: Spot) async -> Bool {
-        await act(.review(spot)) {
-            let r = await send("/api/reviews/\(id)/delete/")
+        await act(.review(spot)) { who in
+            let r = await send("/api/reviews/\(id)/delete/", by: who)
             var v = r.verdict == .gone ? .done : r.verdict
             if v == .lost, let page = await mine(spot.id), page.mine == nil { v = .done }
             if v == .done { pay(r.body); drafts.reviews[spot.id] = nil }
@@ -196,22 +196,22 @@ final class WriteModel: ObservableObject {
     /// « masqué » qu'après avoir relu. Vrai : masqué. Faux : transmis. nil : pas parti.
     func report(_ id: String, _ spot: Spot, reason: String, _ from: Writing) async -> Bool? {
         var hidden = false
-        let ok = await act(from) {
-            let who = await router.whoIs(tries: 2)
-            if who == .unknown { return .lost }
-            if who == .guest, router.signedIn == true { return .guest }
+        let ok = await act(from) { who in
+            let now = await router.whoIs(tries: 2)
+            if now == .unknown { return .lost }
+            if now == .guest, router.signedIn == true { return .guest }
             let mine = life
-            router.learned(signedIn: who != .guest, who: who.id)
+            router.learned(signedIn: now != .guest, who: now.id)
             guard mine == life else { return .cancelled } // un autre compte est ouvert : rien ne part en son nom
-            let v = await send("/api/reviews/\(id)/report/", reason.trimmed.isEmpty ? [] : [("reason", reason.trimmed)]).verdict
-            if v == .done, who != .guest, let list = await read("/api/reviews/?cafeId=\(spot.id)")?["reviews"] as? [[String: Any]] {
+            let v = await send("/api/reviews/\(id)/report/", by: who, reason.trimmed.isEmpty ? [] : [("reason", reason.trimmed)]).verdict
+            if v == .done, now != .guest, let list = await read("/api/reviews/?cafeId=\(spot.id)")?["reviews"] as? [[String: Any]] {
                 hidden = list.count < 50 && !list.contains { $0["id"] as? String == id } // au-delà de 50, le site n'envoie pas les plus anciens : absent ne prouve rien
             }
             return v
         }
         return ok ? hidden : nil
     }
-    func block(author id: String, _ from: Writing) async -> Bool { await act(from) { await send("/api/reviews/\(id)/block/").verdict } }
+    func block(author id: String, _ from: Writing) async -> Bool { await act(from) { who in await send("/api/reviews/\(id)/block/", by: who).verdict } }
 
     /// Le membre gère-t-il ce café, et cet avis attend-il sa réponse ? Sans route ou sans droit : non.
     func answerable(_ review: String, _ cafe: String) async -> Bool {
@@ -219,8 +219,8 @@ final class WriteModel: ObservableObject {
         return !(r["reply"] is String)
     }
     func reply(_ id: String, _ spot: Spot, _ from: Writing) async -> Bool {
-        await act(from) {
-            var r = await send("/api/reviews/\(id)/reply/", [("body", (drafts.replies[id] ?? "").trimmed)])
+        await act(from) { who in
+            var r = await send("/api/reviews/\(id)/reply/", by: who, [("body", (drafts.replies[id] ?? "").trimmed)])
             if r.verdict == .lost, let b = await read("/api/owner/\(spot.id)/"), (b["reviews"] as? [[String: Any]])?.first(where: { $0["id"] as? String == id })?["reply"] is String { r.verdict = .done }
             if r.verdict == .done { drafts.replies[id] = nil }
             return r.verdict
@@ -238,7 +238,7 @@ final class WriteModel: ObservableObject {
     struct Added: Equatable { let cafes: Int, woffees: Int? }
     func fill(_ city: String) async -> Added? {
         var added: Added?
-        let ok = await act(nil) {
+        let ok = await act(nil) { who in
             if drafts.past[city]?.unsure == true { // l'envoi d'avant n'a rien dit : le passeport, lui, sait
                 guard let now = await visited() else { return .lost }
                 let n = settle(city, now)
@@ -246,7 +246,7 @@ final class WriteModel: ObservableObject {
                 if n > 0 { added = Added(cafes: n, woffees: nil); return .done }
             }
             guard let draft = drafts.past[city], !draft.picks.isEmpty, let data = try? JSONSerialization.data(withJSONObject: ["cle": draft.key, "items": draft.items]) else { return .done }
-            let r = await send("/api/visits/past/", json: String(decoding: data, as: UTF8.self))
+            let r = await send("/api/visits/past/", by: who, json: String(decoding: data, as: UTF8.self))
             switch r.verdict {
             case .done:
                 added = Added(cafes: r.body["added"] as? Int ?? draft.picks.count, woffees: r.body["woffees"] as? Int)
@@ -272,8 +272,8 @@ final class WriteModel: ObservableObject {
     func propose(_ slot: String, cafe: String?, _ from: Writing) async -> Sent {
         guard let p = drafts.proposals[slot] else { return .no }
         var like: [Lookalike] = []
-        let ok = await act(from) {
-            let r = await send("/api/contributions/", p.fields(cafe: cafe), photo: p.photo)
+        let ok = await act(from) { who in
+            let r = await send("/api/contributions/", by: who, p.fields(cafe: cafe), photo: p.photo)
             like = Lookalike.list(r.body)
             switch r.verdict {
             case .done: drafts.proposals[slot] = nil

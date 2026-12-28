@@ -111,6 +111,7 @@ struct StampSheet: View {
     /// « Confirmer sur place » : une lecture de position, une seule. Pas encore permise : le téléphone pose sa question (V2 : la page du café la pose).
     private func confirm() {
         guard flow.begin(locating: true) else { return }
+        let who = router.who // celui du geste : la position peut prendre dix secondes
         Perf.mark("stamp-confirm")
         guard AppRouter.isV3 || Stamp.confirm(locationAllowed: Self.locationAllowed) == .read else {
             flow.failed()
@@ -127,20 +128,21 @@ struct StampSheet: View {
             }
             refused = false
             flow.located()
-            await send(.onsite, (here.coordinate.latitude, here.coordinate.longitude, here.horizontalAccuracy))
+            await send(.onsite, by: who, (here.coordinate.latitude, here.coordinate.longitude, here.horizontalAccuracy))
         }
     }
 
     private func note() {
         guard flow.begin(locating: false) else { return }
-        Task { await send(.declared, nil) }
+        let who = router.who
+        Task { await send(.declared, by: who, nil) }
     }
 
-    private func send(_ mode: Stamp.Mode, _ position: (lat: Double, lon: Double, accuracy: Double)?) async {
+    private func send(_ mode: Stamp.Mode, by who: String?, _ position: (lat: Double, lon: Double, accuracy: Double)?) async {
         say("Enregistrement de ta visite…")
         let on = before.confirmed == true ? opened : Stamp.visitedOn(chosen: day, openedOn: opened) // un retour ne vaut que pour le jour du premier tampon
         sentOn = Heure.key(Date())
-        let sent = await router.sendVisit(Stamp.fields(cafeId: cafe.id, next: cafe.url.path + "/", mode: mode, visitedOn: on, position: position))
+        let sent = await router.sendVisit(by: who, Stamp.fields(cafeId: cafe.id, next: cafe.url.path + "/", mode: mode, visitedOn: on, position: position))
         if case .answer(status: 200, body: let body) = sent, let got = Stamp.Ticket(body) {
             if before.confirmed == true, !got.back { flow.failed(); return say(Stamp.Back.failed) } // trop loin, ou trop tôt pour le serveur : rien n'a bougé
             flow.finished()
@@ -343,8 +345,9 @@ private struct QuestionAsk: View {
     private static let failed = "Pas enregistré. Réessaie."
     private func answer(_ a: Stamp.Question.Answer) {
         busy = true
+        let who = router.who
         Task {
-            let sent = Verdict(await router.submit("/api/contributions/question/", [("visite", visit), ("reponse", a.rawValue)]))
+            let sent = Verdict(await router.submit("/api/contributions/question/", by: who, [("visite", visit), ("reponse", a.rawValue)]))
             busy = false
             if a == .skip { over = true; return }
             wrong = a == .no && question.field == "hours"
@@ -405,7 +408,7 @@ extension AppRouter {
     }
     /// Vrai si cette demande est toujours la dernière ; elle est alors finie, l'attente s'efface.
     private func answered(_ ask: Int) -> Bool {
-        guard ask == stampAsk else { return false }
+        guard ask == stampAsk, login.opened == nil else { return false } // « Compte ouvert » passe avant
         waiting = nil
         opening = nil
         return true
@@ -473,11 +476,11 @@ extension AppRouter {
 
     /// POST /api/visits/, par le relais : les champs du formulaire du site, liés en arguments. Un seul envoi à la fois (Stamp.Flow).
     /// La page du site n'est pas prête : rien ne part (`notSent`). Partie sans réponse au bout de 20 s : `lost`, la feuille ne reste jamais bloquée.
-    func sendVisit(_ fields: [String: String]) async -> Stamp.Sent {
+    func sendVisit(by author: String?, _ fields: [String: String]) async -> Stamp.Sent {
         #if DEBUG
         if Debug.stampBase != nil { return await Debug.site("api/visits/", post: fields).map { .answer(status: $0.status, body: $0.body) } ?? .lost }
         #endif
-        guard let r = await post("/api/visits/", fields.map { ($0.key, $0.value) }) else { return .lost }
+        guard let r = await post("/api/visits/", by: author, fields.map { ($0.key, $0.value) }) else { return .lost }
         return r.status > 0 ? .answer(status: r.status, body: r.body) : .notSent // hors ligne ou page pas prête : rien n'est parti
     }
 
@@ -500,7 +503,7 @@ extension AppRouter {
                 day = await visitDay(cafeId: cafe.id)
                 if day == nil { try? await Task.sleep(nanoseconds: 400_000_000) }
             }
-            guard sheet == nil, at == place else { return }
+            guard sheet == nil, login.opened == nil, at == place else { return }
             guard let day else { return say("Le site ne répond pas encore. Touche « Tamponner » pour reprendre.") } // l'intention n'est pas perdue en silence
             switch Self.isV3 ? Stamp.shell(closed: cafe.status == "closed", day: day) : Stamp.path(native: Self.nativeStamp, closed: cafe.status == "closed", day: day) {
             case .sheet, .back: sheet = .stamp(cafe, day)

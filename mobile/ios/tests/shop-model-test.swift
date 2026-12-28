@@ -13,7 +13,7 @@ enum Haptic { static func action() {}; static func success() {} }
     /// Ce que le site répond, dans l'ordre ; la dernière réponse reste.
     var reads: [String: [(status: Int, body: [String: Any])?]] = [:]
     var writes: [(status: Int, body: [String: Any])?] = []
-    var sent: [[String: String]] = []
+    var sent: [[String: String]] = [], authors: [String?] = []
     var onLearned: (Bool?) -> Void = { _ in }
     func read(_ path: String) async -> (status: Int, body: [String: Any])? {
         await Task.yield()
@@ -21,8 +21,8 @@ enum Haptic { static func action() {}; static func success() {} }
         let a = queue.removeFirst(); if !queue.isEmpty { reads[path] = queue }
         return a
     }
-    func write(_ api: SiteAPI, _ form: [String: String]) async -> (status: Int, body: [String: Any])? {
-        sent.append(form); await Task.yield()
+    func write(_ api: SiteAPI, by author: String?, _ form: [String: String]) async -> (status: Int, body: [String: Any])? {
+        authors.append(author); sent.append(form); await Task.yield()
         guard let a = writes.isEmpty ? nil : writes.removeFirst() else { return nil }
         return a.status == 200 ? (200, a.body.merging(["id": form["key"] ?? form["bon"] ?? ""]) { x, _ in x }) : a
     }
@@ -60,6 +60,7 @@ enum Haptic { static func action() {}; static func success() {} }
         var out = await m.exchange(item)
         precondition(out?.outcome == .unknown)
         out = await m.exchange(item)
+        precondition(r.authors.allSatisfy { $0 == "MEMBRE-A" })
         precondition(out?.outcome == .guest && r.sent[0]["key"] == r.sent[1]["key"], "le même échange, la même clé")
         r.sheet = nil; m.forget(); r.reads[shopPath] = [shop(["BON"])]
         await m.reopen("O")

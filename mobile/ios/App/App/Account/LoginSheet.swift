@@ -51,7 +51,7 @@ struct LoginSheet: View {
         }
     }
     @ViewBuilder private func arrived(_ email: String) -> some View {
-        title("Compte ouvert")
+        title("Compte ouvert").onAppear { model.told() }
         if email.isEmpty { text("Un compte est ouvert sur cet iPhone, mais le site n’a pas dit son adresse. Vérifie-la dans Réglages.") } else { text("Tu es connecté avec cette adresse\u{00A0}:"); Text(email).font(.title3.bold()).foregroundStyle(T.cobalt).textSelection(.enabled) }
         Button("Continuer") { model.keepOpened() }.buttonStyle(ActStyle(main: true)).padding(.top, T.s2)
         Button("Ce n’est pas mon compte") { model.refuseOpened() }.buttonStyle(ActStyle()).accessibilityHint("Le ferme sur cet iPhone")

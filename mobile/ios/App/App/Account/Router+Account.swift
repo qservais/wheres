@@ -18,7 +18,7 @@ extension AppRouter {
         #endif
         guard follow else {
             let text = (try? JSONSerialization.data(withJSONObject: json)).map { String(decoding: $0, as: UTF8.self) } ?? "{}"
-            return await posted(path, json: text, only: only, bare: true, within: within).map { AccountAnswer(status: $0.status, body: $0.body, at: $0.at, retryAfter: $0.retryAfter) }
+            return await posted(path, by: only, json: text, only: only, bare: true, within: within).map { AccountAnswer(status: $0.status, body: $0.body, at: $0.at, retryAfter: $0.retryAfter) }
         }
         writes += 1
         defer { writes -= 1 }
@@ -83,10 +83,11 @@ extension AppRouter {
 
     func presentLogin() {
         let turn = login.turn
+        stampAsk += 1; waiting = nil; opening = nil // une demande de tampon en route ouvrirait sa feuille à la place de celle-ci
         sheet = nil
         Task { // une feuille qui se ferme encore empêcherait celle-ci de s'ouvrir
             for _ in 0..<20 where Self.presenting { try? await Task.sleep(nanoseconds: 100_000_000) }
-            if sheet == nil, turn == login.turn { sheet = .login(turn) }
+            if sheet == nil || login.opened != nil, turn == login.turn { sheet = .login(turn) }
         }
     }
     private static var presenting: Bool { UIApplication.shared.connectedScenes.compactMap { ($0 as? UIWindowScene)?.keyWindow?.rootViewController?.presentedViewController }.first != nil }
@@ -152,7 +153,9 @@ extension AppRouter {
     }
     private func appleRevoked(told: Bool) async {
         guard case .user(let user, let others) = await appleLink(tries: 3), await Self.appleState(user) == .revoked else { return }
-        if others { // il s'ouvre encore autrement : rien à fermer, et rien à répéter à chaque lancement
+        let who = await whoIs(tries: 3)
+        guard who != .unknown else { return } // redemandé au prochain lancement
+        if others || !login.openedWithApple(who) { // il s'ouvre encore autrement : rien à fermer, et rien à répéter à chaque lancement
             if told { say("Tu as retiré l’accès Apple de l’app. Ton compte reste ouvert\u{00A0}: tu peux toujours te connecter autrement.") }
             return
         }
@@ -192,7 +195,7 @@ extension AppRouter {
     /// Le site l'a confirmé : tout ce qui est au membre quitte l'app (forgetMember), et la page gardée hors écran cesse de le nommer.
     private func memberLeft() {
         learned(signedIn: true) // l'app pouvait ne pas encore le savoir : sans membre connu, rien ne s'effacerait
-        learned(signedIn: false)
+        learned(signedIn: false, left: true)
         stage.renew()
         reminders.keep()
     }

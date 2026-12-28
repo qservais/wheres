@@ -9,12 +9,13 @@ enum UIAccessibility { enum N { case announcement }; static func post(notificati
     var signedIn: Bool? = true, who: String? = "A", woffees: Int?
     let passport = PassportStub()
     /// Les réponses, dans l'ordre ; nil : perdue. Et ce qui est parti.
-    var answers: [SiteAnswer?] = [], posts: [(path: String, fields: [(String, String)], json: String, photo: Bool)] = []
+    var answers: [SiteAnswer?] = [], posts: [(path: String, fields: [(String, String)], json: String, photo: Bool)] = [], authors: [String?] = []
     var reads: [String: SiteAnswer] = [:], asked: Writing?, wrotes = 0
+    var during: (() -> Void)?
     lazy var write = WriteModel(router: self)
-    func submit(_ path: String, _ fields: [(String, String)], json: String = "", photo: Data? = nil, progress: @escaping (Double) -> Void) async -> SiteAnswer? {
-        posts.append((path, fields, json, photo != nil))
-        await Task.yield()
+    func submit(_ path: String, by author: String?, _ fields: [(String, String)], json: String = "", photo: Data? = nil, progress: @escaping (Double) -> Void) async -> SiteAnswer? {
+        authors.append(author); posts.append((path, fields, json, photo != nil))
+        await Task.yield(); during?()
         return answers.isEmpty ? nil : answers.removeFirst()
     }
     func relay(_ path: String, tries: Int) async -> SiteAnswer? { reads[path] }
@@ -25,11 +26,12 @@ enum UIAccessibility { enum N { case announcement }; static func post(notificati
     func wrote() { wrotes += 1 }
     func learned(signedIn on: Bool?, who id: String? = nil) {
         guard let on else { return }
+        if !on { write.lapse() } // comme le vrai (NativeRoot)
         let gone = signedIn == true && (!on || (id != nil && id != who))
         signedIn = on; who = on ? id ?? who : ""
         if gone { write.forget() }
     }
-    func signIn(toWrite w: Writing) { asked = w; write.lapse(); learned(signedIn: false) }
+    func signIn(toWrite w: Writing) { asked = w; learned(signedIn: false) }
     func passportSignIn() {}
     func back(as id: String) { signedIn = true; who = id; write.open() }
 }
@@ -44,7 +46,7 @@ func ok(_ body: [String: Any]) -> SiteAnswer { SiteAnswer(status: 200, body: bod
     static let log = "/api/me/journal/?cafeId=01A", reviews = "/api/reviews/?cafeId=01A", spot = Spot(id: "01A", name: "Café")
 
     @MainActor static func main() async {
-        await passage(); await avis(); await passees(); await proposition(); await session(); await partiel(); await signaler(); await relu()
+        await passage(); await avis(); await passees(); await proposition(); await session(); await partiel(); await signaler(); await relu(); await auteur()
         print("envois : ok")
     }
 
@@ -85,7 +87,9 @@ func ok(_ body: [String: Any]) -> SiteAnswer { SiteAnswer(status: 200, body: bod
         func go(_ session: WhoIs, signedIn: Bool?, after: [String]?) async -> (Bool?, AppRouter) {
             let r = AppRouter(); r.session = session; r.signedIn = signedIn; r.who = signedIn == true ? "A" : ""; r.answers = [ok(["reported": true])]
             if let after { r.reads[reviews] = ok(["reviews": after.map { ["id": $0] }]) }
-            return (await r.write.report("01R", spot, reason: "", about), r)
+            let hidden = await r.write.report("01R", spot, reason: "", about)
+            await Task.yield() // la coupure de l'envoi finit avant le routeur
+            return (hidden, r)
         }
         let a = WhoIs.member(id: "A", since: Date())
         var (hidden, r) = await go(a, signedIn: true, after: ["01S"]); precondition(hidden == true && r.posts.count == 1, "relu : il n'y est plus")
@@ -107,6 +111,19 @@ func ok(_ body: [String: Any]) -> SiteAnswer { SiteAnswer(status: 200, body: bod
         r.reads[log] = ok(["signedIn": true, "passages": [[String: Any]]()])
         f = await m.load("01V"); precondition(f == .absent && m.facts["01V"] == nil)
         m.asked(.visit("01V")); precondition(m.takeFresh(.visit("01V")) && !m.takeFresh(.visit("01V")), "une seule fois par ouverture")
+    }
+
+    /// Le membre du geste signe chaque étape, même si l'app en connaît un autre entre deux.
+    @MainActor static func auteur() async {
+        let r = AppRouter(), m = r.write
+        m.know(VisitFacts(Passport.Visit(visit())!)); m.drafts.visits["01V"] = VisitDraft(day: "2026-12-04", drink: "the")
+        r.answers = [ok([:]), ok([:])]; r.during = { r.who = "B" }
+        _ = await m.save("01V"); precondition(r.authors == ["A", "A"], "\(r.authors)")
+        // Session expirée, apprise par une lecture de fond : le même membre retrouve son brouillon.
+        let s = AppRouter(); s.write.drafts.reviews["01A"] = ReviewDraft(body: "À moi")
+        s.learned(signedIn: false); precondition(s.write.drafts == .init())
+        s.back(as: "A"); precondition(s.write.drafts.reviews["01A"]?.body == "À moi")
+        await Task.yield(); precondition(s.wrotes == 0)
     }
 
     @MainActor static func avis() async {

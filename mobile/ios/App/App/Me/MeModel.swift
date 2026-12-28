@@ -101,7 +101,7 @@ final class MeModel: ObservableObject {
         guard busy.insert(key).inserted else { return nil }
         defer { busy.remove(key) }
         Haptic.action()
-        let mine = life, r = await router.write(.friends, ["action": act.rawValue, act == .request ? "handle" : "id": act == .request ? name : id])
+        let mine = life, r = await router.write(.friends, by: router.who, ["action": act.rawValue, act == .request ? "handle" : "id": act == .request ? name : id])
         guard mine == life else { return nil }
         if r?.status == 401 { router.learned(signedIn: false) }
         rounds[.friends, default: 0] += 1
@@ -113,7 +113,7 @@ final class MeModel: ObservableObject {
         guard busy.insert(item.id).inserted else { return }
         defer { busy.remove(item.id) }
         Haptic.action()
-        let mine = life, r = await router.write(.withdraw, ["id": item.id])
+        let mine = life, r = await router.write(.withdraw, by: router.who, ["id": item.id])
         guard mine == life else { return }
         rounds[.contributions, default: 0] += 1
         await refresh(.contributions)
@@ -127,12 +127,13 @@ final class MeModel: ObservableObject {
         guard busy.insert(key).inserted else { return false }
         defer { busy.remove(key) }
         refused[key] = nil
+        let who = router.who
         while sending { try? await Task.sleep(nanoseconds: 100_000_000) }
         sending = true
         defer { sending = false }
         let mine = life
         guard await router.siteBack() else { return refuse(key, "Pas de réseau. Rien n’a changé.") }
-        let r = await router.write(.settings, fields)
+        let r = await router.write(.settings, by: who, fields)
         guard mine == life else { return false }
         rounds[.settings, default: 0] += 1
         let reply = SettingReply(status: r?.status, body: r?.body ?? [:])
@@ -152,11 +153,11 @@ final class MeModel: ObservableObject {
         guard busy.insert(item.id).inserted else { return }
         defer { busy.remove(item.id) }
         Haptic.action()
-        let mine = life
+        let mine = life, who = router.who
         rounds[.toVisit, default: 0] += 1
         mark(item, removed: !wanted)
         for tries in 1...2 {
-            let r = await router.toggle(.favorite, cafeId: item.id)
+            let r = await router.toggle(.favorite, by: who, cafeId: item.id)
             guard mine == life else { return }
             switch Bascule.next(wanted: wanted, status: r?.status, favorite: r?.body["favorite"] as? Bool, tries: tries) {
             case .again: continue
