@@ -31,9 +31,9 @@ struct Shop: Decodable, Equatable {
         let id, name: String
         let line, art, requires: String?
         let price, missing: Int
-        let state: State
+        fileprivate(set) var state: State
     }
-    struct Section: Decodable, Equatable, Identifiable { let id, title, intro: String; let items: [Sticker] }
+    struct Section: Decodable, Equatable, Identifiable { let id, title, intro: String; fileprivate(set) var items: [Sticker] }
     /// Le sticker du café, donné avec le premier échange.
     struct Gift: Decodable, Equatable { let name: String; let art: String?; let owned: Bool }
     struct Offer: Decodable, Equatable {
@@ -42,20 +42,32 @@ struct Shop: Decodable, Equatable {
         let price, stock, missing: Int
         let validityDays, cooldownDays: Int?
         let once: Bool
-        let state: State
+        fileprivate(set) var state: State
         /// Ses bons encore à utiliser.
-        let bons: [String]
+        fileprivate(set) var bons: [String]
         let sticker: Gift?
         let cafe: Place
     }
 
     let signedIn: Bool
-    let woffees: Int?
+    private(set) var woffees: Int?
     let rules: [Rule]
     let rulesNote: String
-    let bons: [Bon]
-    let sections: [Section]
-    let offers: [Offer]
+    private(set) var bons: [Bon]
+    private(set) var sections: [Section]
+    private(set) var offers: [Offer]
+
+    /// Échange confirmé, relecture ratée : solde, bon et état de l'offre changent ensemble. `balance` et `bon` (sa clé) viennent de la réponse ; une date que le site n'a pas donnée ne s'invente pas.
+    mutating func settle(_ item: Item, bon: String?, balance: Int) {
+        woffees = balance
+        switch item {
+        case .sticker(let s): for i in sections.indices { for j in sections[i].items.indices where sections[i].items[j].id == s.id { sections[i].items[j].state = .owned } }
+        case .offer(let o):
+            guard let bon, !bons.contains(where: { $0.id == bon }) else { return }
+            bons.insert(Bon(id: bon, title: o.title, state: "active", counter: false, lastDay: o.validityDays == nil ? o.lastDay : nil, usedOn: nil, cafe: o.cafe), at: 0)
+            for i in offers.indices where offers[i].id == o.id { offers[i].state = .held; offers[i].bons.append(bon) }
+        }
+    }
 
     /// « 24 janvier 2027 », « 1er mars »
     static func day(_ key: String, now: Date) -> String {
@@ -141,6 +153,8 @@ struct BonOuvert: Decodable, CustomStringConvertible, CustomDebugStringConvertib
     }
     /// Le site vient de noter qu'il a servi.
     mutating func spend(on day: String) { code = nil; bon.state = "used"; bon.usedOn = day }
+    /// Passé son dernier jour, le code ne sert plus : il s'oublie, même sans réseau.
+    mutating func lapse(on today: String) { if !bon.usable(on: today) { code = nil } }
     var description: String { "bon \(bon.state)" }
     var debugDescription: String { description }
     /// « B, B, B, B, 2, 2 » : VoiceOver l'épelle.
@@ -208,14 +222,14 @@ extension Exchange.Outcome {
         case .refused(let why): why
         case .slow: "Trop d’essais d’affilée. Attends une minute, puis réessaie."
         case .notDone: "L’échange n’est pas passé, tes woffees sont toujours là. Réessaie : il ne sera compté qu’une fois."
-        case .unknown: "Pas de réponse du site. Réessaie : l’échange ne sera compté qu’une fois."
+        case .unknown: "Le service ne répond pas. Réessaie\u{00A0}: l’échange ne sera compté qu’une fois."
         }
     }
     /// Le même doute, pour « Je l’ai utilisé » : déclaré deux fois, un bon garde sa première date.
     var saidOfUse: String? {
         switch self {
         case .notDone: "Pas enregistré. Réessaie."
-        case .unknown: "Pas de réponse du site. Réessaie : le redire ne change rien si c’était déjà noté."
+        case .unknown: "Le service ne répond pas. Réessaie\u{00A0}: le redire ne change rien si c’était déjà noté."
         default: said
         }
     }

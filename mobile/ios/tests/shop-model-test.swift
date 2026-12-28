@@ -37,10 +37,10 @@ enum Haptic { static func action() {}; static func success() {} }
 @main struct ShopModelTest {
     static let shopPath = "/api/me/shop/"
     static let cafe: [String: Any] = ["id": "C", "slug": "essai", "name": "Café Exemple", "address": "Rue de l’Exemple 1", "citySlug": "liege"]
-    static func bon(_ id: String, _ state: String = "active", code: String? = nil) -> [String: Any] {
-        ["id": id, "title": "Un café", "state": state, "counter": true, "cafe": cafe, "code": code as Any? ?? NSNull()]
+    static func bon(_ id: String, _ state: String = "active", code: String? = nil, lastDay: String? = nil) -> [String: Any] {
+        ["id": id, "title": "Un café", "state": state, "counter": true, "cafe": cafe, "code": code as Any? ?? NSNull(), "lastDay": lastDay as Any? ?? NSNull()]
     }
-    static func one(_ id: String, _ state: String = "active") -> (status: Int, body: [String: Any]) { (200, ["signedIn": true, "bon": bon(id, state, code: "CODE-\(id)")]) }
+    static func one(_ id: String, _ state: String = "active", lastDay: String? = nil) -> (status: Int, body: [String: Any]) { (200, ["signedIn": true, "bon": bon(id, state, code: "CODE-\(id)", lastDay: lastDay)]) }
     static func shop(_ bons: [String] = []) -> (status: Int, body: [String: Any]) {
         (200, ["signedIn": true, "woffees": 500, "rules": [Any](), "rulesNote": "", "bons": bons.map { bon($0) }, "sections": [Any](),
                "offers": [["id": "O", "title": "Un café", "price": 100, "stock": 9, "missing": 0, "once": false, "state": "available", "bons": bons, "cafe": cafe] as [String: Any]]])
@@ -153,6 +153,30 @@ enum Haptic { static func action() {}; static func success() {} }
         await m.present("B"); m.close("A")
         precondition(m.bon?.bon.id == "B" && m.bon?.code == "CODE-B", "le bon affiché reste celui de son écran")
         m.close("B"); precondition(m.bon == nil)
+
+        // Deux bons, A au comptoir. Le café le valide, l'app revient : la Boutique ne propose plus que B, l'écran garde A et dit qu'il a servi.
+        (r, m, item) = await make()
+        r.reads["/api/me/bons/A/"] = [one("A")]; r.reads["/api/me/bons/B/"] = [one("B")]; r.reads[shopPath] = [shop(["A", "B"])]
+        await m.follow()
+        m.counter = .init(id: m.shop!.next(on: "2026-12-28")!.id); await m.present(m.counter!.id)
+        precondition(m.counter?.id == "A" && m.bon?.code == "CODE-A")
+        r.reads["/api/me/bons/A/"] = [one("A", "used")]; r.reads[shopPath] = [shop(["B"])]
+        r.rereads += 1; await m.follow(); await m.present(m.counter!.id)
+        precondition(m.shop!.next(on: "2026-12-28")?.id == "B" && m.counter?.id == "A" && m.bon?.bon.id == "A" && m.bon?.code == nil && m.bon?.bon.state == "used", "le bon présenté ne change jamais")
+        // Minuit passe sur un bon d'un seul jour : il reste à l'écran, sans son code.
+        r.reads["/api/me/bons/A/"] = [one("A", lastDay: "2026-12-28")]; m.close(); await m.present("A")
+        m.lapse(on: "2026-12-28"); precondition(m.bon?.code == "CODE-A", "son dernier jour est compris")
+        m.lapse(on: "2026-12-29"); precondition(m.counter?.id == "A" && m.bon?.bon.id == "A" && m.bon?.code == nil, "expiré : le code quitte la mémoire")
+        m.forget(); precondition(m.counter == nil && m.bon == nil, "un autre membre : l'écran se ferme")
+
+        // Échange confirmé, relecture ratée : solde, bon et offre changent ensemble.
+        (r, m, item) = await make()
+        r.reads[shopPath] = [(503, [:])]; r.writes = [(200, ["balance": 400])]
+        out = await m.exchange(item)
+        precondition(out?.outcome == .done && m.failed && r.woffees == 400 && m.shop?.woffees == 400, "un seul solde")
+        precondition(m.shop?.bons.map(\.id) == [r.sent[0]["key"]!] && m.shop?.item("O")?.state == .held && m.shop?.next(on: "2026-12-28")?.said(now: Date()) == "À utiliser", "le bon est là, sans date inventée")
+        r.reads[shopPath] = [shop([r.sent[0]["key"]!])]; r.rereads += 1; await m.follow()
+        precondition(!m.failed && m.shop?.woffees == 500 && m.shop?.bons.count == 1, "la relecture fait foi")
 
         // Déclaré utilisé, puis relecture en échec : le code est déjà parti.
         await m.present("A")

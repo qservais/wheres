@@ -32,6 +32,7 @@ struct ShellView: View {
         .frame(maxWidth: Self.asked("WCWidth"), maxHeight: Self.asked("WCHeight")).frame(maxHeight: .infinity, alignment: .top) // un écran plus petit que celui du simulateur
         #endif
         .tint(T.cobalt)
+        .modifier(CounterCover(model: router.shop, router: router))
         .sheet(item: $router.sheet) { sheet in
             Group {
                 switch sheet {

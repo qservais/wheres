@@ -15,7 +15,7 @@ enum UIAccessibility { enum Notification { case screenChanged }; static func pos
     final class Store { func learn(_ h: Any) {} }
     final class Stage { var owner: WebPage?, turn = 0, following = false, ys: [Int: Double] = [:] }
     final class PassportModel { var life = 0; func outdated() {}; func shown() {} }
-    final class ShopModel { func reopen(_ id: String) async {} }
+    final class ShopModel { var counter: String?; func reopen(_ id: String) async {} }
     final class Web { struct V { struct Scroll { let contentOffset = CGPoint.zero }; let scrollView = Scroll() }; let webView: V? = nil }
     var nav = Nav(), sheet: Sheet?, wish: Wish?, filter = ExploreFilter(), toTop = 0, asked: Asked?, origin: [CafeRoute: URL] = [:], opened: Set<AppTab> = []
     var signedIn: Bool? = true, woffees: Int?, initial: String?, activeAt = Date.distantPast, routed = false
@@ -65,6 +65,12 @@ enum UIAccessibility { enum Notification { case screenChanged }; static func pos
         // Les gestes et la connexion ne sont pas des pages.
         let w = try touch("/fr/contribuer/"); precondition(w.written.count == 1 && w.path == [hours])
         let l = try touch("/fr/connexion/"); precondition(l.logins == 1 && l.path == [hours])
+
+        // Un lien ou une notification pendant que le bon est au comptoir : cet écran part d'abord, puis le lien s'ouvre. Il ne reste pas dessous.
+        let c = AppRouter(); c.shop.counter = "BON"; c.visit(SitePath.url("/fr/contribuer/"))
+        precondition(c.shop.counter == nil && c.written.isEmpty, "rien ne se présente pendant que l'autre se ferme")
+        for _ in 0..<200 where c.written.isEmpty { try await Task.sleep(nanoseconds: 10_000_000) }
+        precondition(c.written.count == 1, "la feuille demandée s'ouvre ensuite")
 
         // Les cafés visités ne sont rendus qu'au membre qui les a demandés.
         r.reply = ["ids": ["A"]]

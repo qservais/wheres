@@ -97,11 +97,18 @@ struct PresentButton: View {
     let bon: String, title: String
     var main = false
     @EnvironmentObject private var router: AppRouter
-    @State private var open = false
     var body: some View {
-        Button("Présenter") { Haptic.action(); open = true }.buttonStyle(SmallAct(main: main)).fixedSize()
+        Button("Présenter") { Haptic.action(); router.shop.counter = .init(id: bon) }.buttonStyle(SmallAct(main: main)).fixedSize()
             .accessibilityLabel("Présenter, \(title)").accessibilityHint("Affiche le code en grand, pour le comptoir")
-            .fullScreenCover(isPresented: $open) { CounterView(id: bon, model: router.shop, forgets: true).environmentObject(router) }
+    }
+}
+
+/// L'écran du comptoir, porté par la coquille : le ticket qui l'a ouvert peut changer ou disparaître dessous. Un lien ou une feuille le ferme : ce qui est demandé ne reste pas caché.
+struct CounterCover: ViewModifier {
+    @ObservedObject var model: ShopModel
+    let router: AppRouter
+    func body(content: Content) -> some View {
+        content.fullScreenCover(item: $model.counter) { CounterView(id: $0.id, model: model, forgets: $0.forgets).environmentObject(router) }
     }
 }
 

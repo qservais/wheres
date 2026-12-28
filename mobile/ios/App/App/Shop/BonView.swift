@@ -9,7 +9,6 @@ struct BonView: View {
     @EnvironmentObject private var router: AppRouter
     @Environment(\.dynamicTypeSize) private var size
     @State private var asking = false
-    @State private var counter = false
     @State private var note: String?
 
     var body: some View {
@@ -21,7 +20,7 @@ struct BonView: View {
             } else {
                 switch model.bonState {
                 case .missing: StateMessage(title: "Bon introuvable", text: "Il n’est pas dans tes bons.", drawing: "Vide") { Button("Voir mes bons") { router.nav.path = Stack.onTop(.shop(.bons), in: Array(router.nav.path.dropLast())) }.buttonStyle(ActStyle()) }.padding(.vertical, T.s4)
-                case .failed: StateMessage(title: "Pas de réponse du site", text: "Le code vient du site au moment de le présenter. Vérifie ta connexion, puis réessaie : ton bon est toujours à toi.", drawing: "Pluie") { Button("Réessayer") { model.retry() }.buttonStyle(ActStyle(main: true)) }.padding(.vertical, T.s4)
+                case .failed: Unavailable(kept: "Ton bon est toujours à toi.") { model.retry() }.padding(.vertical, T.s4)
                 case .waiting, .read: Waiting(label: "Chargement de ton bon").frame(height: 240)
                 }
             }
@@ -29,14 +28,14 @@ struct BonView: View {
         .onChange(of: active) { if !$0 { model.close(id) } }
         .onDisappear { model.close(id) }
         #if DEBUG
-        .onChange(of: router.anchor) { step in guard active, let step, step.hasPrefix("bon:"), Debug.mayWrite(step) else { return }; router.anchor = nil; if step == "bon:demander" { asking = true } else if step == "bon:presenter" { counter = true } else { use(); use() } }
+        .onChange(of: router.anchor) { step in guard active, let step, step.hasPrefix("bon:"), Debug.mayWrite(step) else { return }; router.anchor = nil; if step == "bon:demander" { asking = true } else if step == "bon:presenter" { model.counter = .init(id: id, forgets: false) } else { use(); use() } }
         #endif
     }
 
     private func ticket(_ open: BonOuvert, now: Date) -> some View {
-        let bon = open.bon, usable = bon.usable(on: Heure.key(now))
+        let bon = open.bon, today = Heure.key(now), usable = bon.usable(on: today)
         return VStack(alignment: .leading, spacing: T.s5) {
-            if model.bonState == .failed { OfflineBanner(text: "Le site ne répond pas : on n’a pas pu vérifier si ce bon a déjà servi.") }
+            if model.bonState == .failed { OfflineBanner(text: "Le service ne répond pas\u{00A0}: on n’a pas pu vérifier si ce bon a déjà servi.") }
             if usable, size.isAccessibilitySize { present } // très grand texte : l'action avant le ticket, qui prend tout l'écran
             TicketCard {
                 VStack(spacing: T.s3) {
@@ -66,11 +65,11 @@ struct BonView: View {
                 if usable, bon.counter { manage }
             }
         }
+        .onChange(of: today) { model.lapse(on: $0) }
     }
 
     private var present: some View {
-        Button("Présenter") { Haptic.action(); counter = true }.buttonStyle(ActStyle(main: true)).accessibilityHint("Affiche le code en grand, pour le comptoir")
-            .fullScreenCover(isPresented: $counter) { CounterView(id: id, model: model).environmentObject(router) }
+        Button("Présenter") { Haptic.action(); model.counter = .init(id: id, forgets: false) }.buttonStyle(ActStyle(main: true)).accessibilityHint("Affiche le code en grand, pour le comptoir")
     }
 
     /// Le ranger n'est pas le présenter : avec un code comptoir, personne d'autre que le membre ne dit au site qu'il a servi.
@@ -138,7 +137,7 @@ struct CounterView: View {
             ScrollView {
                 VStack(spacing: T.s5) {
                     if let open = model.bon, open.bon.id == id { TimelineView(.everyMinute) { tick in ticket(open, now: Clock.now(tick.date)) } }
-                    else if model.bonState == .failed { StateMessage(title: "Pas de réponse du site", text: "Le code vient du site au moment de le présenter. Ton bon est toujours à toi.", drawing: "Pluie") { Button("Réessayer") { Task { await model.present(id) } }.buttonStyle(ActStyle(main: true)) } }
+                    else if model.bonState == .failed { Unavailable(kept: "Ton bon est toujours à toi.") { Task { await model.present(id) } } }
                     else if model.bonState == .missing { StateMessage(title: "Bon introuvable", text: "Il n’est pas dans tes bons.", drawing: "Vide") { EmptyView() } }
                     else { Waiting(label: "Chargement de ton bon").frame(height: 240) }
                 }
@@ -155,14 +154,13 @@ struct CounterView: View {
         }
         .background(T.crema.ignoresSafeArea()).tint(T.cobalt)
         .task(id: router.rereads) { await model.present(id) } // de retour dans l'app : il a pu servir entre-temps
-        .onChange(of: router.signedIn) { if $0 == false { dismiss() } } // la session est finie : le code aussi
         .onDisappear { if forgets, !handed { model.close(id) } }
         .accessibilityAction(.escape) { dismiss() }
     }
 
     @ViewBuilder private func ticket(_ open: BonOuvert, now: Date) -> some View {
-        let bon = open.bon, usable = bon.usable(on: Heure.key(now))
-        if model.bonState == .failed { OfflineBanner(text: "Le site ne répond pas : on n’a pas pu vérifier si ce bon a déjà servi.") }
+        let bon = open.bon, today = Heure.key(now), usable = bon.usable(on: today)
+        if model.bonState == .failed { OfflineBanner(text: "Le service ne répond pas\u{00A0}: on n’a pas pu vérifier si ce bon a déjà servi.") }
         TicketCard {
             VStack(spacing: T.s5) {
                 Spacer(minLength: 0)
@@ -175,7 +173,7 @@ struct CounterView: View {
             VStack(spacing: T.s2) { if size.isAccessibilitySize { gift(bon, usable) } else { place(bon, now, usable) } }
             .multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true).padding(.vertical, T.s4)
         }
-        .foregroundStyle(T.cobalt)
+        .foregroundStyle(T.cobalt).onChange(of: today) { model.lapse(on: $0) }
         if forgets { Button { handed = true; dismiss(); router.nav.push(.shop(.bon(id))) } label: { MoreText(text: "Détails du bon") }.buttonStyle(PressStyle()) }
     }
     @ViewBuilder private func gift(_ bon: Shop.Bon, _ usable: Bool) -> some View {

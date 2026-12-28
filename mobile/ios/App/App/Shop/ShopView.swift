@@ -15,7 +15,7 @@ struct ShopView: View {
                 if let shop = model.shop {
                     TimelineView(.everyMinute) { tick in page(shop, now: Clock.now(tick.date)) }.id(Self.topID)
                 } else if model.failed {
-                    StateMessage(title: "Pas de réponse du site", text: "Rien n’est perdu. Vérifie ta connexion, puis réessaie.", drawing: "Pluie") { Button("Réessayer") { model.retry() }.buttonStyle(ActStyle()) }.padding(.vertical, T.s4)
+                    Unavailable(kept: "Rien n’est perdu.") { model.retry() }.padding(.vertical, T.s4)
                 } else { ShopShape() }
             }
             .onChange(of: toTop) { _ in guard active else { return }; if still { proxy.scrollTo(Self.topID, anchor: .top) } else { withAnimation(Motion.morph) { proxy.scrollTo(Self.topID, anchor: .top) } } }
@@ -27,7 +27,7 @@ struct ShopView: View {
 
     private func page(_ shop: Shop, now: Date) -> some View {
         VStack(alignment: .leading, spacing: T.s6) {
-            if model.failed { OfflineBanner(text: "Le site ne répond pas. Ce que tu vois peut dater. Tire vers le bas pour réessayer.") }
+            if model.failed { OfflineBanner(text: "Le service ne répond pas. Ce que tu vois peut dater. Tire vers le bas pour réessayer.") }
             if shop.signedIn {
                 mine(shop, now: now).background(ScrollKeeper())
                 if let serie = shop.sections.first { Vitrine(section: serie, now: now).id(serie.id) }
@@ -290,7 +290,7 @@ struct BonsView: View {
                 if model.unsure { Text("On n’a pas pu vérifier ton dernier échange. S’il a abouti, ton bon est ici\u{00A0}: regarde avant d’en refaire un.").font(.body.bold()).foregroundStyle(T.cobalt).fixedSize(horizontal: false, vertical: true) }
                 TimelineView(.everyMinute) { tick in list(shop, now: Clock.now(tick.date)) }
             } else if model.failed {
-                StateMessage(title: "Pas de réponse du site", text: "Tes bons sont toujours à toi. Vérifie ta connexion, puis réessaie.", drawing: "Pluie") { Button("Réessayer") { model.retry() }.buttonStyle(ActStyle()) }.padding(.vertical, T.s4)
+                Unavailable(kept: "Tes bons sont toujours à toi.") { model.retry() }.padding(.vertical, T.s4)
             } else { Waiting(label: "Chargement de tes bons").frame(height: 160) }
         }
         .onDisappear { model.unsure = false }
@@ -299,7 +299,7 @@ struct BonsView: View {
     private func list(_ shop: Shop, now: Date) -> some View {
         let today = Heure.key(now), usable = shop.usable(on: today), past = shop.past(on: today)
         return VStack(alignment: .leading, spacing: T.s6) {
-            if model.failed { OfflineBanner(text: "Le site ne répond pas. Ce que tu vois peut dater. Tire vers le bas pour réessayer.") }
+            if model.failed { OfflineBanner(text: "Le service ne répond pas. Ce que tu vois peut dater. Tire vers le bas pour réessayer.") }
             if usable.isEmpty {
                 StateMessage(title: "Aucun bon à utiliser", text: "Échange tes woffees contre un café, une remise ou une douceur chez nos partenaires.", drawing: past.isEmpty ? "Vide" : nil) { Button("Voir les offres") { router.shopHome() }.buttonStyle(ActStyle()) }.padding(.vertical, T.s4)
             } else {

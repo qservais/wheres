@@ -31,6 +31,11 @@ extension AppRouter {
 
     func shellRoute(_ url: URL, fromWeb: Bool) {
         guard let path = SitePath.of(url) else { return }
+        if shop.counter != nil { // le comptoir couvre tout : il part d'abord, et ce qui est demandé ne reste pas dessous
+            shop.counter = nil
+            Task { try? await Task.sleep(nanoseconds: 500_000_000); shellRoute(url, fromWeb: fromWeb) }
+            return
+        }
         if let login = LoginLink(path) { return openLogin(login, follow: true) }
         if let what = Writing(path) { return write(what) }
         if let route = SitePath.cafe(path) { origin[route] = url; asked = CafeAsk(path).map { Asked(route: route, what: $0) } }
