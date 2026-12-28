@@ -9,6 +9,7 @@ import WebKit
 @MainActor
 final class WebStage: NSObject, ObservableObject, WKScriptMessageHandler {
     /// L'écran qui tient la webview. Il la garde quand un écran natif passe au-dessus : au retour, la page n'a pas bougé.
+    /// shortcut: plus aucun écran ne montre la webview (UnknownPage), donc nil partout ; ce qui en dépend ici part avec elle, quand session, tour et consentement seront natifs.
     @Published private(set) var owner: WebPage?
     /// La page montrée est bien celle de l'écran ; avant, son image (ou un papier) la couvre.
     @Published private(set) var ready = false
@@ -31,6 +32,8 @@ final class WebStage: NSObject, ObservableObject, WKScriptMessageHandler {
     private var want: (path: String, at: Double)?
     /// Un document du site est là, son routeur aussi : on change d'écran sans recharger.
     private var alive = false
+    /// Depuis quand la page charge (AppRouter.siteBack).
+    private(set) var busySince: Date?
     /// La demande attend la fin d'un premier chargement : l'interrompre ferait afficher à Capacitor sa page hors ligne.
     private var queued: (() -> Void)?
     /// Nav suit la page : rien à lui redemander.
@@ -69,6 +72,12 @@ final class WebStage: NSObject, ObservableObject, WKScriptMessageHandler {
         }
     }
     private var landing = false
+
+    /// Le compte vient de changer par un geste natif : la page gardée, même hors écran, nomme encore celui d'avant, et tout passe par elle. Elle repart.
+    func renew() {
+        guard router.web.isViewLoaded else { return }
+        whenQuiet { [weak self] in self?.alive = false; self?.webView?.load(URLRequest(url: SitePath.url("/fr/"))) }
+    }
 
     /// Un autre onglet est devant : la page quitte la fenêtre, comme sous une fiche. Son contenu vit dans un autre processus : VoiceOver le
     /// lirait sous une vue transparente, cachée ou marquée comme telle.
@@ -158,9 +167,7 @@ final class WebStage: NSObject, ObservableObject, WKScriptMessageHandler {
     /// fait rien gagner : l'attente est le démarrage de WebKit.
     private var opening: String?
     func start() -> String {
-        guard let path = router.nav.page.map(router.nav.address) else { return "/fr/explore/" }
-        opening = path
-        return path
+        "/fr/explore/"
     }
 
     private func send(_ path: String, first: Bool) {
@@ -204,7 +211,6 @@ final class WebStage: NSObject, ObservableObject, WKScriptMessageHandler {
         load(router.nav.address(owner))
     }
 
-    func toTop() { webView?.evaluateJavaScript("scrollTo({ top: 0, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' })") }
 
     // MARK: Écouter
 
@@ -215,7 +221,7 @@ final class WebStage: NSObject, ObservableObject, WKScriptMessageHandler {
         controller.add(self, name: "wcShell")
         watch = [
             webView.observe(\.url) { [weak self] _, _ in Task { @MainActor in self?.addressChanged() } },
-            webView.observe(\.isLoading) { [weak self] _, _ in Task { @MainActor in self?.addressChanged() } },
+            webView.observe(\.isLoading) { [weak self] web, _ in Task { @MainActor in self?.busySince = web.isLoading ? self?.busySince ?? Date() : nil; self?.addressChanged() } },
             webView.scrollView.observe(\.contentOffset) { [weak self] scroll, _ in MainActor.assumeIsolated { self?.scrolled(scroll) } },
         ]
     }
@@ -276,6 +282,7 @@ final class WebStage: NSObject, ObservableObject, WKScriptMessageHandler {
         if router.nav.tab == .home, router.nav.path.isEmpty, case .explore(let wanted?) = SiteLink(SitePath.url(path)) { router.filter = wanted }
         if router.nav.tab == .map, router.nav.path.isEmpty, case .map(let wanted?) = SiteLink(SitePath.url(path)) { router.filter = wanted; router.map.refit = true }
         if SitePath.isLogin(old), !SitePath.isLogin(path) { router.signedInAgain() }
+        if SitePath.isLogin(path) { return router.loginLanded() } // page réservée ouverte par un invité : la feuille native prend le relais
         if let now = router.nav.page { // connexion finie, page poussée par un script : la webview est déjà sur la bonne
             if owner != now { owner = now; past = false }
             if SitePath.page(router.nav.address(now)) == SitePath.page(path) { settle() } else { show(now, at: router.nav.address(now)) }

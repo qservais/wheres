@@ -50,7 +50,7 @@ import Foundation
         let l = list(nil)
         precondition(l.chosen == nil && l.here.map(\.slug) == ["milieu", "flou", "cote"], "rien de présélectionné, du milieu vers les bords : \(l.here.map(\.slug))")
         precondition(l.elsewhere.map(\.slug) == ["dessous", "dehors"], "sous le panneau, ce n'est pas « ici » ; la liste le garde quand même : \(l.elsewhere.map(\.slug))")
-        precondition(l.title == "3 cafés ici" && l.detail == "1 ouvert", "fermé et « à confirmer » ne comptent pas comme ouverts")
+        precondition(l.title == "3 cafés ici" && l.detail == "1 ouvert ici, 3 en tout" && l.awayDetail == "2 cafés, 2 ouverts", "fermé et « à confirmer » ne comptent pas comme ouverts")
         precondition(flou.status(at: noon).lead == "Horaires à confirmer", "jamais « fermé »")
         // Chaque café une seule fois, choisi ou non, dans la vue ou non.
         for pick in [nil, "milieu", "dehors", "absent"] as [String?] {
@@ -62,7 +62,10 @@ import Foundation
         precondition(list(nil, all, peek).count == 4, "panneau baissé : la vue découvre un café de plus")
         precondition(list(nil, []).title == "Aucun café ici" && MapList([mid], camera: cam, zone: zone, chosen: nil, now: noon).title == "1 café ici")
         precondition(MapList([out], camera: cam, zone: zone, chosen: nil, now: noon).detail == "1 ailleurs" && list(nil, []).detail == nil)
+        precondition(MapList([mid], camera: cam, zone: zone, chosen: nil, now: noon).detail == "1 ouvert" && MapList([side, out], camera: cam, zone: zone, chosen: nil, now: noon).detail == "Aucun ouvert ici, 1 en tout", "un seul compte quand les deux sont égaux")
+        precondition(list("milieu").chosenHere && !list("dehors").chosenHere, "hors de vue, le café choisi se range dans « Ailleurs »")
         precondition(list("dehors", [out]).detail == "1 ailleurs" && list("dehors", [out]).away == 1 && list("dehors").away == 2, "le café choisi hors de vue compte aussi ailleurs")
+        precondition(MapList([side], camera: cam, zone: zone, chosen: nil, now: noon).detail == "Aucun ouvert" && MapList([mid, cafe("plus tard", 50.66, 5.60, opens: "18:00", closes: "20:00")], camera: cam, zone: zone, chosen: nil, now: noon).awayDetail == "1 café, aucun ouvert", "zéro se dit : l'en-tête garde sa hauteur")
         // Même place : deux adresses restent deux cafés.
         precondition(list(nil, [mid, cafe("jumeau", 50.64, 5.57)]).count == 2)
         // Autour de moi.
@@ -82,18 +85,16 @@ import Foundation
         b.got(network: true); precondition(!b.lost, "revenu : le message s'en va")
         b.timedOut(); precondition(!b.lost, "déjà affiché : le délai ne compte plus")
         var plein = Backdrop(); plein.got(network: false); plein.timedOut(); precondition(!plein.lost, "tout vient du cache : rien ne manque")
-        var c = Backdrop(); c.timedOut(); precondition(c.lost, "rien n'est jamais venu"); c.retry(); precondition(!c.lost)
+        var c = Backdrop(); c.timedOut(); precondition(c.lost, "rien n'est jamais venu"); c.got(network: false); precondition(!c.lost, "la carte est arrivée après le délai : le message s'en va"); c.timedOut(); precondition(!c.lost); c.missed(); c.missed(); c.missed(); precondition(c.lost); c.retry(); precondition(!c.lost)
     }
 
     static func liens() {
         func link(_ s: String) -> SiteLink { SiteLink(URL(string: "https://wheres.coffee" + s)!) }
         precondition(link("/fr/carte/") == .map(nil), "sans filtre dans l'adresse : ceux du moment restent")
         precondition(link("/fr/carte/?tag=matcha&tag=maintenant&q=carr%C3%A9") == .map(ExploreFilter(query: "carré", tags: ["matcha"], openNow: true)))
-        precondition(link("/fr/carte/?nonvisites=1") == .web && link("/fr/carte/?tag=inconnu") == .web && link("/en/carte/") == .web, "ce que la carte native ne sait pas filtrer reste au site")
+        precondition(link("/fr/carte/?nonvisites=1") == .map(ExploreFilter(tags: ["nonvisites"])) && link("/fr/carte/?tag=inconnu") == .map(ExploreFilter()) && link("/en/carte/") == .web, "une envie inconnue ne vide pas la carte")
         var n = Nav(); n.open("/fr/carte/?tag=matcha", native: { _ in true })
         precondition(n.tab == .map && n.path.isEmpty && n.page == nil, "un lien direct ouvre la carte native, sans page du site")
-        n.open("/fr/carte/?nonvisites=1", native: { _ in true })
-        precondition(n.tab == .map && n.path.count == 1 && n.address(n.page!) == "/fr/carte/?nonvisites=1", "la page du site s'ouvre alors par-dessus, le retour rend la carte native")
         n.push(.cafe(CafeRoute(city: "liege", slug: "a")))
         precondition(n.tap(.map) == .popped && n.path.isEmpty && n.tap(.map) == .top, "retoucher Carte ramène à sa racine")
     }

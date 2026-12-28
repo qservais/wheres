@@ -22,7 +22,7 @@ struct FichePrix: View {
         } else if carte.parts.isEmpty { none } else {
             VStack(alignment: .leading, spacing: T.s5) {
                 if carte.count > 12 {
-                    SearchField(prompt: "Chercher sur la carte", text: $query, focused: $searching)
+                    SearchField(prompt: "Chercher un produit", text: $query, focused: $searching)
                 }
                 let parts = carte.search(query)
                 if query.isEmpty, parts.count > 3 { index(parts) }
@@ -50,19 +50,19 @@ struct FichePrix: View {
     }
 
     private func section(_ part: Carte.Part, first: Bool) -> some View {
-        VStack(alignment: .leading, spacing: T.s3) {
+        VStack(alignment: .leading, spacing: T.s4) {
             if !first { Hairline().padding(.bottom, T.s2) }
             if !part.name.isEmpty { SectionTitle(text: part.name) }
-            if let more = part.detail { Text(more).font(.footnote).foregroundStyle(T.muted).padding(.top, -T.s2) }
+            if let more = part.detail { Text(more).font(.footnote).foregroundStyle(T.muted).padding(.top, -T.s3) }
             ForEach(Array(part.items.enumerated()), id: \.offset) { _, item in line(item) }
         }
     }
 
     private func line(_ item: Carte.Item) -> some View {
         VStack(alignment: .leading, spacing: 2) {
-            if let price = item.price { FicheLine(left: item.name, right: price) } else { Text(item.name).font(.body).foregroundStyle(T.cobalt).fixedSize(horizontal: false, vertical: true) }
+            if let price = item.price { FicheLine(left: item.name, right: price, mark: true) } else { Text(item.name).font(.body).foregroundStyle(T.cobalt).fixedSize(horizontal: false, vertical: true) }
             if let note = item.note { Text(note).font(.footnote).foregroundStyle(T.muted).fixedSize(horizontal: false, vertical: true) }
-            if item.taken { Label("Déjà pris ici", systemImage: "checkmark.seal.fill").font(.footnote.bold()).foregroundStyle(T.cobalt) }
+            if item.taken { Label("Déjà pris ici", systemImage: "checkmark").font(.footnote).foregroundStyle(T.muted) }
         }
         .frame(maxWidth: .infinity, alignment: .leading).accessibilityElement(children: .combine)
     }

@@ -17,10 +17,7 @@ struct RevealLayer: View {
             if let s = seen {
                 Rectangle().fill(T.crema).ignoresSafeArea()
                 VStack(spacing: T.s5) {
-                    StickerArt(path: s.art, side: 240)
-                        .rotationEffect(.degrees(stuck || still ? Cachet.tilt(sticker: s.id) : Cachet.tilt(sticker: s.id) + 14))
-                        .scaleEffect(stuck || still ? 1 : 1.5).opacity(stuck ? 1 : 0)
-                        .shadow(color: T.espresso.opacity(stuck || still ? 0 : 0.25), radius: 18, y: 22) // il quitte la main, puis il est à plat
+                    StickerDrop(id: s.id, art: s.art, side: 240, stuck: stuck)
                         .padding(T.s5).background(T.paperHi)
                     VStack(spacing: T.s2) {
                         Text("Nouveau sticker").font(.subheadline.bold())
@@ -67,5 +64,20 @@ struct RevealLayer: View {
             if !still { try? await Task.sleep(nanoseconds: UInt64(DesignTokens.tTouch * 1_000_000_000)) }
             if now?.id == s.id { Haptic.action() }
         }
+    }
+}
+
+/// Le geste d'un sticker qui se colle, du Passeport comme de la Boutique : en l'air tant que `stuck` est faux, à plat ensuite.
+struct StickerDrop: View {
+    let id: String
+    let art: String?
+    let side: CGFloat
+    let stuck: Bool
+    @Environment(\.accessibilityReduceMotion) private var still
+    var body: some View {
+        let flat = stuck || still
+        StickerArt(path: art, side: side)
+            .rotationEffect(.degrees(Cachet.tilt(sticker: id) + (flat ? 0 : 14))).scaleEffect(flat ? 1 : 1.5).opacity(stuck ? 1 : 0)
+            .shadow(color: T.espresso.opacity(flat ? 0 : 0.25), radius: 18, y: 22) // il quitte la main, puis il est à plat
     }
 }

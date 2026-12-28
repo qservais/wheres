@@ -81,11 +81,11 @@ struct DockBar: View {
         Button { router.choose(t) } label: {
             VStack(spacing: 2) {
                 Image(Self.icons[t]!).resizable().frame(width: 24, height: 24)
-                Text(t.title).font(.caption.bold()).lineLimit(1).minimumScaleFactor(0.75)
+                Text(t.title).font(.caption.bold()).lineLimit(1).minimumScaleFactor(0.75).padding(.horizontal, 4)
             }
             .foregroundStyle(t == tab ? T.crema : T.cobalt)
             .frame(maxWidth: .infinity, minHeight: 48)
-            .background { if t == tab { Capsule().fill(T.cobalt).matchedGeometryEffect(id: "pastille", in: pill) } }
+            .background { if t == tab { Capsule().fill(T.cobalt).matchedGeometryEffect(id: "pastille", in: pill).padding(.horizontal, width < 360 ? -4 : 0) } }
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)

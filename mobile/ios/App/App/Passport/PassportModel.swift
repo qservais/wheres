@@ -95,7 +95,7 @@ final class PassportModel: ObservableObject {
     private func ask(_ mine: Int) async {
         while mine == life, !Task.isCancelled, claim.start(pending: heard.value?.pending == true, now: Date()) {
             let known = Set(heard.value?.stickers.map(\.id) ?? [])
-            let answer = await router.relay("/api/me/stickers/", post: true)
+            let answer = await router.relay("/api/me/stickers/", post: true, by: router.who)
             guard mine == life else { return }
             switch claim.hear(answer, now: Date()) {
             case .reveal(let won):
@@ -128,14 +128,17 @@ final class PassportModel: ObservableObject {
     /// Tout est collé : le site l'apprend. Un échec se retentera ; en attendant, rien ne se rejoue.
     func revealed() {
         guard reveal.owed, reveal.queue.isEmpty, !telling else { return }
-        let mine = life
+        let mine = life, who = router.who
         telling = true
-        Task { defer { telling = false }; if let s = await router.relay("/api/scc/reveal/", post: true)?.status, 200..<300 ~= s, mine == life { reveal.told() } }
+        Task { defer { telling = false }; if let s = await router.relay("/api/scc/reveal/", post: true, by: who)?.status, 200..<300 ~= s, mine == life { reveal.told() } }
     }
 
     private var telling = false
 
     // MARK: Images du membre
+
+    /// Remplacée sur le site : même adresse, autre image.
+    func dropImage(_ path: String?) { if let path { images.removeObject(forKey: path as NSString) } }
 
     func image(_ path: String) async -> UIImage? {
         if let hit = images.object(forKey: path as NSString) { return hit }
@@ -214,5 +217,30 @@ final class RecapModel<Value: Equatable>: ObservableObject {
             guard let a = asked, a == (path, round, life) else { return }
             heard.hear(answer, parse)
         }
+    }
+}
+
+// MARK: « Pas encore visités »
+
+extension ExploreStore {
+    /// Une visite que le site vient de confirmer (tampon, visite notée, visites passées) : ces cafés ne sont plus « pas encore visités », sans attendre la relecture.
+    func visited(_ ids: Set<String>) { var v = visits; v.grow { $0.formUnion(ids) }; learn(v) }
+}
+
+extension AppRouter {
+    /// Le journal se lit quand on le demande, puis à chaque changement du passeport (VisitsKeeper). Invité et panne se disent (VisitsNeeded).
+    func readVisits() async {
+        guard filter.tags.contains(Envies.unvisited) else { return }
+        let life = passport.life, round = passport.round
+        var visits = store.visits
+        visits.asking(signedIn: signedIn); store.learn(visits)
+        let answer = await relay("/api/me/journal/")
+        // Une visite faite entre-temps a changé `round` : cette réponse date d'avant elle, et une autre lecture est en route.
+        guard life == passport.life, round == passport.round, !Task.isCancelled else { return }
+        if answer?.status == 200 { learned(signedIn: answer?.body["signedIn"] as? Bool) } // un départ appris ici efface tout d'abord
+        guard life == passport.life else { return }
+        visits = store.visits
+        visits.hearVisits(answer, signedIn: signedIn)
+        store.learn(visits)
     }
 }

@@ -3,7 +3,7 @@
 // La session de test (scripts/e2e-prepare.ts) est ajoutée ICI aux requêtes : elle n'entre ni dans l'app ni dans un journal.
 // Le fichier `mode` à côté de ce script change le comportement en cours de route : membre (défaut), invite (aucune session),
 // page (la page garde ses vrais cookies : déconnexion et changement de compte réels ; ouvrir /__session/NOM_DU_COOKIE pose cette session,
-// puis rend Paramètres, où l'app relit tout), coupe (membre ; POST /api/visits/ est transmis et traité, puis la connexion est coupée sans réponse : une réponse perdue).
+// puis rend Paramètres, où l'app relit tout), coupe (membre ; POST /api/visits/ ou /api/shop/… est transmis et traité, puis la connexion est coupée sans réponse : une réponse perdue).
 import fs from 'node:fs'; import http from 'node:http'; import https from 'node:https'; import net from 'node:net'; import path from 'node:path';
 const [port, up, certs, envFile, name = 'REVEAL_COOKIE'] = process.argv.slice(2);
 const here = path.dirname(new URL(import.meta.url).pathname);
@@ -23,7 +23,7 @@ const headers = (h) => {
 const server = https.createServer({ key: fs.readFileSync(path.join(certs, 'localhost.key')), cert: fs.readFileSync(path.join(certs, 'localhost.crt')) }, (req, res) => {
   const asked = mode() === 'page' && req.url.match(/^\/__session\/([A-Z_]+)\/?$/);
   if (asked) return res.writeHead(303, { location: '/fr/profil/parametres/', 'set-cookie': `__Secure-better-auth.session_token=${cookie(asked[1])}; Path=/; Secure; HttpOnly; SameSite=Lax` }).end();
-  const cut = mode() === 'coupe' && req.method === 'POST' && req.url.startsWith('/api/visits/');
+  const cut = mode() === 'coupe' && req.method === 'POST' && /^\/api\/(visits|shop)\//.test(req.url);
   const out = http.request({ host: '::1', port: up, method: req.method, path: req.url, headers: headers(req.headers) }, (r) => {
     console.log(req.method, req.url.split('?')[0], r.statusCode, mode(), cut ? '(réponse coupée)' : '');
     if (cut) { r.resume(); return r.on('end', () => req.socket.destroy()); }

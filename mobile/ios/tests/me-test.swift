@@ -24,7 +24,7 @@ import Foundation
         func kind(_ a: (Int, [String: Any])?) -> String { switch MeAnswer<Me>(a.map { (status: $0.0, body: $0.1) }) { case .silent: "silence"; case .failed: "panne"; case .guest: "invité"; case .data: "membre" } }
         precondition(kind(nil) == "silence" && kind((503, ["error": "indisponible"])) == "panne" && kind((503, ["signedIn": false])) == "panne" && kind((200, [:])) == "panne")
         precondition(kind((200, ["signedIn": false])) == "invité" && kind((200, ["signedIn": true])) == "panne", "une réponse incomplète est une panne")
-        precondition(Releve.said(1) == "1 woffee" && Releve.said(370) == "370 woffees" && Releve.signed(-130) == "\u{2212}\u{202F}130" && Releve.signed(30) == "+\u{202F}30")
+        precondition(Releve.said(1) == "1 woffee" && Releve.said(370) == "370 woffees" && Releve.said(89925).filter(\.isNumber) == "89925" && Releve.said(89925) != "89925 woffees" && Releve.signed(-130) == "\u{2212}\u{202F}130" && Releve.signed(30) == "+\u{202F}30")
     }
 
     static func contributions() {

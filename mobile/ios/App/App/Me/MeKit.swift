@@ -5,20 +5,25 @@ struct MeDestination: View {
     let screen: MeScreen
     let model: MeModel
     let store: ExploreStore
+    @EnvironmentObject private var router: AppRouter
     var body: some View {
         switch screen {
         case .me: MeHome(model: model)
         case .friends: FriendsView(model: model)
         case .contributions: ContributionsView(model: model)
-        case .woffees: ReleveView(model: model)
+        case .woffees: WalletView(model: model, shop: router.shop)
         case .settings: SettingsView(model: model)
         case .toVisit: ToVisitView(model: model, store: store)
         case .help: HelpView()
+        case .identity: IdentityView(model: model)
+        case .blocked: BlockedView(model: model)
+        case .reminders: RemindersView(reminders: model.reminders)
+        case .erase: EraseView()
         }
     }
 }
 
-/// Le cadre commun : titre dans la barre, contenu qui défile, grain, tirer pour relire. Les lectures suivent l'écran affiché.
+/// Le cadre commun : titre, contenu qui défile, grain, tirer pour relire. Les lectures suivent l'écran affiché.
 struct MePage<Content: View>: View {
     let screen: MeScreen
     let title: String
@@ -28,27 +33,47 @@ struct MePage<Content: View>: View {
     @EnvironmentObject private var router: AppRouter
 
     var body: some View {
-        let active = router.path.last == .me(screen)
+        PageFrame(title: title, active: router.path.last == .me(screen), read: { await router.mine.follow(parts) }) { content }
+    }
+}
+
+/// Le même cadre pour tout écran poussé qui lit le site (App/Club/, App/Reading/, App/Manage/, App/Shop/).
+struct PageFrame<Content: View>: View {
+    let title: String
+    let active: Bool
+    /// Une autre adresse à lire (un filtre) : la lecture repart.
+    var key = ""
+    let read: () async -> Void
+    /// Faux : le contenu pose lui-même son PageTitle (un nom lu sur le site). Tant qu'il n'est pas là, la barre dit où l'on est.
+    var titled = true
+    @ViewBuilder let content: Content
+
+    var body: some View {
+        PageScroll(active: active, key: key, read: read, title: titled ? title : nil) { content }.modifier(PageBar(title: title))
+    }
+}
+
+/// Ce qui défile et se relit tant que l'écran est affiché ; seul, il fait la racine d'un onglet, qui a sa propre barre.
+struct PageScroll<Content: View>: View {
+    let active: Bool
+    var key = ""
+    let read: () async -> Void
+    var title: String?
+    @ViewBuilder let content: Content
+    @EnvironmentObject private var router: AppRouter
+
+    var body: some View {
         ScrollView {
-            LazyVStack(alignment: .leading, spacing: T.s5) { content }
-                .padding(.horizontal, T.s4).padding(.top, T.s3).padding(.bottom, T.s5)
+            VStack(alignment: .leading, spacing: T.s4) { if let title { PageTitle(text: title) }; LazyVStack(alignment: .leading, spacing: T.s5) { content } }
+                .padding(.horizontal, T.s4).padding(.top, T.s2).padding(.bottom, T.s5)
                 .background(GrainProbe())
         }
         .modifier(GrainScroll(active: active))
         .scrollDismissesKeyboard(.interactively)
-        .refreshable { router.reread(); await router.mine.follow(parts) }
-        .task(id: [active, router.signedIn, router.rereads] as [AnyHashable]) { if active { await router.mine.follow(parts) } }
+        .refreshable { router.reread(); await read() }
+        .task(id: [active, router.signedIn, router.rereads, key] as [AnyHashable]) { if active { await read() } }
         .onReceive(NotificationCenter.default.publisher(for: UIApplication.willEnterForegroundNotification)) { _ in if active { router.reread() } }
         .background(T.crema.ignoresSafeArea())
-        .navigationTitle(title)
-        .navigationBarTitleDisplayMode(.inline)
-        .toolbar {
-            ToolbarItem(placement: .principal) {
-                Text(title.poster).font(.barTitle).foregroundStyle(T.cobalt).lineLimit(1).minimumScaleFactor(0.7).accessibilityLabel(title).accessibilityAddTraits(.isHeader)
-            }
-        }
-        .toolbarBackground(T.crema, for: .navigationBar)
-        .toolbarBackground(.visible, for: .navigationBar)
     }
 }
 

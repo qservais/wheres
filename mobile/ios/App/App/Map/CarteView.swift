@@ -13,6 +13,7 @@ struct CarteView: View {
     let filtering: Bool
     @Environment(\.accessibilityReduceMotion) private var still
     @Environment(\.scenePhase) private var phase
+    @Environment(\.dynamicTypeSize) private var size
     @FocusState private var searching: Bool
     @State private var chrome = 110.0
     @State private var head = 64.0
@@ -37,10 +38,11 @@ struct CarteView: View {
                     .accessibilityElement(children: .ignore).accessibilityLabel("Carte des cafés").accessibilityValue(list.title).accessibilityHint("Tous les cafés sont aussi dans la liste, plus bas")
                     .accessibilitySortPriority(1)
                     LinearGradient(colors: [T.crema.opacity(0.94), T.crema.opacity(0)], startPoint: .top, endPoint: .bottom).frame(height: safe.top + T.s5).frame(maxHeight: .infinity, alignment: .top).allowsHitTesting(false) // l'heure se lit sur le plan
+                    T.crema.opacity(map.context.step == .full ? 1 : 0).allowsHitTesting(false).accessibilityHidden(true) // déplié, on lit une liste : pas de lambeau de carte
                     above(now, zone: zone).padding(.top, safe.top).frame(maxHeight: .infinity, alignment: .top).accessibilitySortPriority(2)
-                    MapPanel(step: $map.context.step, heights: heights, active: active, title: store.cafes.isEmpty ? "Les cafés" : list.title, detail: list.detail, top: AnyHashable([AnyHashable(map.context.chosen), AnyHashable(filter.query), AnyHashable(filter.tags), AnyHashable(toTop)]), head: $head, low: safe.bottom) {
+                    MapPanel(step: $map.context.step, heights: heights, active: active, title: store.cafes.isEmpty ? "Les cafés" : list.title, detail: list.detail, awayDetail: list.awayDetail, top: AnyHashable([AnyHashable(map.context.chosen), AnyHashable(filter.query), AnyHashable(filter.tags), AnyHashable(toTop)]), head: $head, low: safe.bottom) {
                         floating(found, zone)
-                    } rows: { rows(list, found: found, now: now, zone: zone) }
+                    } rows: { rows(list, found: found, now: now, zone: zone) } away: { if !found.isEmpty { away(list, now) } }
                 }
                 .onAppear { map.frame(MapModel.Setting(found: found.map(\.route), zone: zone(.half), refit: map.refit), cafes: store.cafes) }
                 .onChange(of: MapModel.Setting(found: found.map(\.route), zone: zone(.half), refit: map.refit)) { now in // la valeur reçue, jamais celles capturées : avant iOS 17, elles datent d'avant le changement
@@ -132,15 +134,16 @@ struct CarteView: View {
 
     /// Les mêmes filtres qu'Accueil, dans le même ordre. Les envies, elles, sont dans « Filtres » : la carte garde sa place.
     private func rail(_ now: Date) -> some View {
-        let envies = Envies.available(in: store.cafes), on = envies.filter(filter.tags.contains), n = filter.tags.count + (filter.quartier == nil ? 0 : 1)
+        let envies = Envies.available(in: store.cafes), on = (Envies.asked.map(\.tag) + envies).filter(filter.tags.contains), n = filter.active
         var opened = filter; opened.openNow = true
         let open = opened.apply(to: store.cafes, now: now).count
+        let opens = FilterChip(label: open == 0 ? "Ouverts maintenant" : "Ouverts maintenant · \(open)", on: filter.openNow) { set { filter.openNow.toggle() } }
+                .accessibilityLabel("Ouverts maintenant, \(open) \(open < 2 ? "café" : "cafés")")
+        let filters = FilterChip(label: n == 0 ? "Filtres" : "Filtres (\(n))", on: false, icon: "IconSliders") { AppRouter.shared.sheet = .filters }
+                .accessibilityLabel(n == 0 ? "Filtres" : n == 1 ? "Filtres, 1 actif" : "Filtres, \(n) actifs")
         return ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: T.s2) {
-                FilterChip(label: open == 0 ? "Ouverts maintenant" : "Ouverts maintenant · \(open)", on: filter.openNow) { set { filter.openNow.toggle() } }
-                    .accessibilityLabel(open == 1 ? "Ouverts maintenant, 1 café" : "Ouverts maintenant, \(open) cafés")
-                FilterChip(label: n == 0 ? "Filtres" : "Filtres (\(n))", on: false, icon: "IconSliders") { AppRouter.shared.sheet = .filters }
-                    .accessibilityLabel(n == 0 ? "Filtres" : n == 1 ? "Filtres, 1 actif" : "Filtres, \(n) actifs")
+                filters; opens
                 if let q = filter.quartier { FilterChip(label: q, on: true) { set { filter.quartier = nil } }.accessibilityHint("Retire ce filtre") }
                 ForEach(on, id: \.self) { tag in FilterChip(label: Envies.label(tag) ?? tag, on: true) { set { filter.tags.remove(tag) } }.accessibilityHint("Retire ce filtre") }
             }
@@ -177,10 +180,11 @@ struct CarteView: View {
             if store.phase == .failed {
                 StateMessage(title: "La liste n’a pas pu être chargée", text: "Vérifie ta connexion, puis réessaie.") { Button("Réessayer") { Task { await store.refresh() } }.buttonStyle(ActStyle()) }
             } else { Waiting(label: "Chargement des cafés").frame(height: 160) }
+        } else if found.isEmpty, VisitsNeeded.stops(filter, store) { VisitsNeeded(visits: store.visits, filter: $filter)
         } else if found.isEmpty {
             StateMessage(title: "Aucun café avec ces filtres", text: "Essaie un autre mot ou retire un filtre.") { Button("Tout effacer") { set { filter = ExploreFilter() } }.buttonStyle(ActStyle()) }
         } else {
-            if let c = list.chosen { row(c, now, chosen: true) }
+            if let c = list.chosen, list.chosenHere { row(c, now, chosen: true) }
             ForEach(list.here, id: \.id) { row($0, now) }
             if list.away > 0 {
                 HStack(alignment: .firstTextBaseline) {
@@ -190,15 +194,18 @@ struct CarteView: View {
                         .accessibilityLabel(found.count == 1 ? "Voir le café sur la carte" : "Voir les \(found.count) cafés sur la carte")
                 }
                 .padding(.horizontal, T.s4).padding(.top, T.s3)
-                ForEach(list.elsewhere, id: \.id) { row($0, now) }
             }
         }
+    }
+    @ViewBuilder private func away(_ list: MapList, _ now: Date) -> some View {
+        if let c = list.chosen, !list.chosenHere { row(c, now, chosen: true) }
+        ForEach(list.elsewhere, id: \.id) { row($0, now) }
     }
     private func row(_ cafe: Cafe, _ now: Date, chosen: Bool = false) -> some View {
         NavigationLink(value: Screen.cafe(cafe.route)) {
             CafeRow(cafe: cafe, status: cafe.status(at: now), distance: [store.distance(to: cafe), map.visited.contains(cafe.id) ? "déjà visité" : nil].compactMap { $0 }.joined(separator: " · "), zoom: true, street: map.backdrop.lost)
                 .background(chosen ? T.paperHi : T.crema)
-                .overlay(alignment: .leading) { if chosen { Rectangle().fill(T.tomate).frame(width: 5) } }
+                .overlay(alignment: .leading) { if chosen { Rectangle().fill(T.cobalt).frame(width: 5) } }
                 .overlay(alignment: .bottom) { Hairline() }
         }
         .buttonStyle(PressStyle()).accessibilityAddTraits(chosen ? .isSelected : [])

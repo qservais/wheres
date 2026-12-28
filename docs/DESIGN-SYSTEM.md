@@ -67,7 +67,14 @@ Le même kit, en SwiftUI : `mobile/ios/App/App/Design/`. Galerie des composants 
 | États | `StateMessage` (vide, erreur), `Waiting`, `OfflineBanner`, `Notice` |
 | Fiche | `App/Fiche/` : `FicheBlock`, `FicheLine`, `CafeRail`, `OutRow`, `HeartMark`, `BookmarkMark`, `Galerie` |
 | Commande flottante | `.commandSurface(_:tint:)` : verre teinté de papier à partir d'iOS 26, aplat cerné de Cobalt avant et avec « Réduire la transparence ». Jamais sur du contenu |
-| Carte | `MapCanvas` (fond et ronds du site, `carte-style.json` écrit par `node scripts/map-style.mjs`), `MapPanel` (panneau à trois hauteurs, aplat à bords nets), `CafeRow` comme dans les autres listes (café choisi : barre Tomate). Crédits toujours au-dessus du panneau. Le grain suit la liste dépliée, jamais la carte |
+| Carte | `MapCanvas` (fond et ronds du site, `carte-style.json` écrit par `node scripts/map-style.mjs`), `MapPanel` (panneau à trois hauteurs, aplat à bords nets ; son titre est celui de la section qu'on lit, « 4 cafés ici » puis « Ailleurs »), `CafeRow` comme dans les autres listes (café choisi : barre Cobalt, papier clair ; le Tomate reste à « Fermé »). Crédits toujours au-dessus du panneau. Le grain suit la liste dépliée, jamais la carte |
+| Bas d'écran | Barre dépliée : le papier remonte en fondu dessous (`DockFade`, `dock-fade`). En grain : le fondu se retire, un anneau de papier de 8 pt entoure le grain, net comme le bord d'un sticker, et le contenu va jusqu'en bas. Le contenu ne bouge pas ; la fin de page garde sa réserve (`DockRoom`) |
+| Titre d'un écran | Les quatre racines : à gauche dans la barre. Tout écran poussé : en grand dans la page (`PageTitle`), repris par la barre une fois défilé (`PageBar`) |
+| Lien dans l'app | `MoreText` (un nom, une phrase et un chevron), `NavRow` ou `SmallAct` ; jamais de soulignement |
+| Ticket | `TicketShape` : papier clair, contour fin, deux encoches (bon de la fiche, ticket du tampon). Pas d'aplat Miel : il reste à l'action principale |
+| Pastille passive | `AttrChip(passive:)` : papier foncé, sans contour ; avec contour, elle mène quelque part |
+| Horaires à confirmer | anneau gris (`OpenLine`), ni Cobalt ni Tomate |
+| Très grand texte | La structure change, jamais la taille demandée : `Seg` passe à une vue par ligne et ne s'épingle plus, les pastilles d'Accueil s'empilent avec « Filtres » d'abord, `CafeRow` met la photo au-dessus du nom. Deux plafonds seulement : la barre du bas, comme une barre d'onglets du système, avec la loupe à l'appui long ; l'en-tête du panneau de la Carte (AX1), sinon un petit écran ne montre plus une rangée |
 
 ## Mascotte
 

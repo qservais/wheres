@@ -23,16 +23,17 @@ enum Feed {
     }
 
     /// `grouped` : par quartier, le plus proche d'abord si on sait où l'on est, sinon le plus fourni. Sinon une seule suite de résultats.
+    /// `lead` : une tête d'affiche par quartier, sur l'accueil sans filtre seulement ; un résultat ne se met pas en avant.
     /// `sortedAt` : l'heure du rangement, quand il date d'avant `now` (rien ne bouge sous le doigt) ; les comptes, eux, sont ceux de `now`.
-    static func items(_ cafes: [Cafe], grouped: Bool, now: Date, sortedAt: Date? = nil, meters: (Cafe) -> Double?) -> [Item] {
+    static func items(_ cafes: [Cafe], grouped: Bool, lead: Bool = true, now: Date, sortedAt: Date? = nil, meters: (Cafe) -> Double?) -> [Item] {
         let all = sorted(cafes, now: sortedAt ?? now, meters: meters)
-        guard grouped else { return all.count <= 2 ? all.map(Item.lead) : rows(all) }
+        guard grouped else { return rows(all) }
         let by = Dictionary(grouping: all) { $0.quartier.flatMap { $0.isEmpty ? nil : $0 } ?? "Ailleurs" }
         let near = by.mapValues { $0.compactMap(meters).min() ?? 0 }
         let names = by.keys.sorted { (near[$0]!, -by[$0]!.count, $0) < (near[$1]!, -by[$1]!.count, $1) }
         return names.flatMap { q -> [Item] in
             let here = by[q]!
-            return [.title(quartier: q, count: here.count, open: here.filter { $0.status(at: now).isOpen }.count), .lead(here[0])] + rows(Array(here.dropFirst()))
+            return [.title(quartier: q, count: here.count, open: here.filter { $0.status(at: now).isOpen }.count)] + (lead ? [.lead(here[0])] + rows(Array(here.dropFirst())) : rows(here))
         }
     }
     private static func rows(_ cafes: [Cafe]) -> [Item] { stride(from: 0, to: cafes.count, by: 2).map { .row(Array(cafes[$0..<min($0 + 2, cafes.count)])) } }

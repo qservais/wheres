@@ -26,6 +26,7 @@ struct ShellView: View {
                 }
             }
         }
+        .overlay(alignment: .bottom) { DockFade(dock: router.dock) }
         .overlay(alignment: .bottom) { DockBar(router: router, dock: router.dock, tab: router.nav.tab, cafe: router.path.last?.cafe.flatMap(router.cafe)?.shortName) }
         .overlay { RevealLayer(model: router.passport, active: router.nav.tab == .passport && router.nav.page == nil && router.sheet == nil) }
         #if DEBUG
@@ -39,6 +40,9 @@ struct ShellView: View {
                 case .nearby(let near): NearbySheet(near: near)
                 case .choose: CafePicker(store: router.store)
                 case .filters: FilterSheet(store: router.store, filter: $router.filter)
+                case .exchange(let id): ExchangeSheet(id: id, model: router.shop)
+                case .login(let turn): LoginSheet(model: router.login, turn: turn)
+                case .write(let what): WriteSheet(what: what, model: router.write)
                 }
             }
             .environmentObject(router)
@@ -56,8 +60,10 @@ struct ShellView: View {
             router.watchNetwork()
             AppRouter.dropExport()
         }
+        .task { await router.watchApple() }
+        .background(VisitsKeeper(passport: router.passport, router: router, asked: router.filter.tags.contains(Envies.unvisited)))
         .onChange(of: phase) { now in // iOS 16 : la forme à un paramètre est la seule disponible
-            if now == .active { router.activeAt = Date(); router.passport.outdated() } else { router.keep(top: router.store.cafes.isEmpty ? nil : rows.note()) }
+            if now == .active { router.activeAt = Date(); router.passport.outdated(); router.reminders.keep(); router.tidyExport(); router.login.recheck() } else { router.keep(top: router.store.cafes.isEmpty ? nil : rows.note()) }
         }
         .onReceive(router.$nav) { _ in rows.note() } // avant que l'écran change : ensuite Accueil n'est plus dans la fenêtre
         .onReceive(router.store.$phase) { if $0 != .loading { LaunchIntro.shared.ready() } }
@@ -69,7 +75,20 @@ struct ShellView: View {
             Perf.mark("web-create")
             router.web.loadViewIfNeeded()
             Perf.mark("web-created")
+            await router.checkApple()
         }
+    }
+}
+
+/// « Pas encore visités » suit le passeport : relu à chaque changement, oublié avec le membre. Sa propre vue : la coquille n'observe pas le passeport.
+private struct VisitsKeeper: View {
+    @ObservedObject var passport: PassportModel
+    let router: AppRouter
+    let asked: Bool
+    var body: some View {
+        Color.clear.accessibilityHidden(true)
+            .onChange(of: passport.life) { _ in router.store.learn(Heard()) }
+            .task(id: asked ? passport.round : -1) { await router.readVisits() }
     }
 }
 
@@ -84,9 +103,9 @@ private struct TabStack: View {
     var body: some View {
         NavigationStack(path: $path) {
             Group {
-                if let root = tab.root { WebScreen(page: root, root: tab, stage: router.stage) }
-                else if tab == .map { CarteView(store: router.store, filter: $router.filter, map: router.map, active: router.nav.tab == .map && path.isEmpty, toTop: router.toTop, signedIn: router.signedIn == true, filtering: router.sheet?.id == AppRouter.Sheet.filters.id).modifier(DockRoom()) }
+                if tab == .map { CarteView(store: router.store, filter: $router.filter, map: router.map, active: router.nav.tab == .map && path.isEmpty, toTop: router.toTop, signedIn: router.signedIn == true, filtering: router.sheet?.id == AppRouter.Sheet.filters.id).modifier(DockRoom()) }
                 else if tab == .passport { PassportView(model: router.passport, active: router.nav.tab == .passport && path.isEmpty, toTop: router.toTop).modifier(DockRoom()) }
+                else if tab == .shop { ShopView(model: router.shop, active: router.nav.tab == .shop && path.isEmpty, toTop: router.toTop).modifier(DockRoom()) }
                 else { HomeView(store: router.store, filter: $router.filter, rows: rows, active: router.nav.tab == .home && path.isEmpty, toTop: router.toTop, anchor: path.isEmpty ? router.anchor : nil).modifier(DockRoom()) }
             }
             .modifier(RootBar(tab: tab))
@@ -95,12 +114,37 @@ private struct TabStack: View {
                 case .cafe(let route): CafeView(route: route, member: router.member(route), store: router.store).id(route).modifier(DockRoom()).modifier(PhotoZoom(id: route)) // un autre café : un autre écran
                 case .list(let list): ListScreen(list: list, store: router.store).modifier(DockRoom())
                 case .passport(let screen): PassportDestination(screen: screen, active: router.nav.tab == tab && path.last == .passport(screen), model: router.passport).modifier(DockRoom())
-                case .web(let page): WebScreen(page: page, root: nil, stage: router.stage)
+                case .web(let page): UnknownPage(path: router.nav.address(page)).modifier(DockRoom())
                 case .me(let screen): MeDestination(screen: screen, model: router.mine, store: router.store).modifier(DockRoom())
+                case .shop(let screen): ShopDestination(screen: screen, active: router.nav.tab == tab && path.last == .shop(screen), model: router.shop).modifier(DockRoom())
+                case .club(let screen): ClubDestination(screen: screen, active: router.nav.tab == tab && path.last == .club(screen), store: router.store).modifier(DockRoom())
                 }
             }
         }
         .environment(\.photoSpace, photos)
+    }
+}
+
+/// Barre ouverte : le papier remonte en fondu dessous, une ligne qui défile s'efface avant elle. En grain : le contenu reprend tout l'écran, et
+/// seul un anneau de papier, net comme le bord d'un sticker, détache le grain de ce qui passe derrière. Le contenu, lui, ne bouge jamais.
+private struct DockFade: View {
+    @ObservedObject var dock: Dock
+    @Environment(\.accessibilityReduceMotion) private var still
+    private static let ring = DesignTokens.tabbarH + T.s2 * 2
+    var body: some View {
+        ZStack(alignment: .bottom) {
+            VStack(spacing: 0) {
+                LinearGradient(stops: [.init(color: T.crema.opacity(0), location: 0), .init(color: T.crema.opacity(0.88), location: 0.5), .init(color: T.crema, location: 1)], startPoint: .top, endPoint: .bottom)
+                    .frame(height: DesignTokens.dockFade)
+                Color.clear.frame(height: DesignTokens.dockRoom + T.s3 - DesignTokens.dockFade).background(T.crema) // descend jusqu'au bord de l'écran
+            }
+            .opacity(dock.collapsed ? 0 : 1)
+            Circle().fill(T.crema).frame(width: Self.ring, height: Self.ring)
+                .padding(.bottom, T.s1 - (Self.ring - DesignTokens.tabbarH) / 2) // centré sur le grain
+                .scaleEffect(dock.collapsed || still ? 1 : 0.6).opacity(dock.collapsed ? 1 : 0)
+        }
+        .animation(still ? Motion.change : Motion.morph, value: dock.collapsed)
+        .opacity(dock.typing ? 0 : 1).allowsHitTesting(false).accessibilityHidden(true)
     }
 }
 
@@ -115,6 +159,7 @@ private struct DockRoom: ViewModifier {
 /// Le haut d'une racine : à gauche ce qui situe (ville, recherche, solde), à droite À visiter et Moi.
 private struct RootBar: ViewModifier {
     let tab: AppTab
+    @Environment(\.accessibilityReduceMotion) private var still
     @EnvironmentObject private var router: AppRouter
 
     func body(content: Content) -> some View {
@@ -164,11 +209,11 @@ private struct Balance: View {
     private var clear: Bool { active && !passport.revealing && passport.reveal.queue.isEmpty }
 
     var body: some View {
-        Button { if tab != .shop { router.choose(.shop) } } label: {
+        Button { if tab == .shop { router.open(.woffees) } else { router.choose(.shop) } } label: {
             HStack(spacing: T.s1) { Image("NavBean").resizable().frame(width: 18, height: 18); Text("\(seen ?? woffees)").font(.subheadline.bold().monospacedDigit()).contentTransition(still ? .opacity : .numericText()) }
                 .foregroundStyle(T.cobalt).padding(.horizontal, T.s1).frame(minHeight: T.tap).modifier(BarDisc()).contentShape(Rectangle())
         }
-        .accessibilityLabel(woffees == 1 ? "1 woffee" : "\(woffees) woffees").accessibilityHint(tab == .shop ? "" : "Ouvre la Boutique")
+        .accessibilityLabel(Releve.said(woffees)).accessibilityHint(tab == .shop ? "Ouvre ton portefeuille" : "Ouvre la Boutique")
         .onAppear { if clear { seen = woffees } }
         .onChange(of: [clear ? 1 : 0, woffees]) { now in if now[0] == 1 { withAnimation(Motion.morph) { seen = now[1] } } } // `now` : la fermeture garde les anciennes valeurs
     }
@@ -187,12 +232,14 @@ struct RootActions: View {
         .buttonStyle(PressStyle()).fixedSize()
     }
 
-    /// L'initiale du membre dès que le site la donne, sinon la casquette de la maison.
+    /// L'initiale du membre dès que le site la donne, sinon une silhouette.
     @ViewBuilder private var avatar: some View {
         if let initial = router.initial {
             Text(initial).font(.subheadline.bold()).foregroundStyle(T.crema).frame(width: 28, height: 28).background(Circle().fill(T.cobalt))
                 .frame(minWidth: Surface.plain ? T.tap : 32, minHeight: T.tap).modifier(BarDisc()).contentShape(Rectangle())
-        } else { BarIcon("NavProfile") }
+        } else { // une silhouette : dessinée seule, la casquette se lisait comme une cloche
+            Image(systemName: "person.crop.circle").resizable().scaledToFit().frame(width: 25, height: 25).foregroundStyle(T.cobalt).frame(minWidth: Surface.plain ? T.tap : 32, minHeight: T.tap).modifier(BarDisc()).contentShape(Rectangle())
+        }
     }
 }
 

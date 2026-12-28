@@ -49,7 +49,7 @@ struct FicheInfos: View {
                                 NavigationLink(value: Screen.list(ListFilter(tag: tag))) { AttrChip(label: item.label).frame(minHeight: T.tap) }
                                     .buttonStyle(PressStyle()).accessibilityHint("Affiche les cafés de cette envie")
                             } else {
-                                AttrChip(label: item.label).frame(minHeight: T.tap)
+                                AttrChip(label: item.label, passive: true).frame(minHeight: T.tap)
                             }
                         }
                     }
@@ -73,7 +73,7 @@ struct FicheInfos: View {
                     ForEach(Array(days.enumerated()), id: \.offset) { _, day in FicheLine(left: day.when.prefix(1).uppercased() + day.when.dropFirst(), right: day.text) }
                     if let url = days.lazy.compactMap({ OutRow.web($0.source) }).first { source("Voir l’annonce", url).padding(.vertical, -T.s2) }
                 }
-                .foregroundStyle(T.cobalt).padding(T.s3).frame(maxWidth: .infinity, alignment: .leading).background(T.miel) // panneau à bords nets
+                .foregroundStyle(T.cobalt).padding(.leading, T.s3).overlay(alignment: .leading) { Rectangle().fill(T.miel).frame(width: 4) }
             }
             if cafe.week.isEmpty {
                 Text("On ne les connaît pas encore. Vérifie auprès du café avant de partir.").font(.body).foregroundStyle(T.cobalt).fixedSize(horizontal: false, vertical: true)
@@ -98,7 +98,7 @@ struct FicheInfos: View {
 
     private func source(_ title: String, _ url: URL) -> some View {
         Link(destination: url) {
-            HStack(spacing: T.s1) { Text(title).underline(); Image(systemName: "arrow.up.right").accessibilityHidden(true) }
+            HStack(spacing: T.s1) { Text(title); Image(systemName: "arrow.up.right").accessibilityHidden(true) }
                 .font(.footnote.bold()).foregroundStyle(T.cobalt).frame(minHeight: T.tap).contentShape(Rectangle())
         }
         .accessibilityLabel("\(title), \(url.host ?? "")")
@@ -127,14 +127,14 @@ struct FicheInfos: View {
             if !liked.isEmpty {
                 VStack(alignment: .leading, spacing: T.s2) {
                     Text("Ce que les membres ont aimé").font(.headline).foregroundStyle(T.cobalt)
-                    Flow { ForEach(liked, id: \.tag) { l in AttrChip(label: l.count > 1 ? "\(l.label) · \(l.count)" : l.label).accessibilityLabel(l.count > 1 ? "\(l.label), \(l.count) fois" : l.label) } }
+                    Flow { ForEach(liked, id: \.tag) { l in AttrChip(label: l.count > 1 ? "\(l.label) · \(l.count)" : l.label, passive: true).accessibilityLabel(l.count > 1 ? "\(l.label), \(l.count) fois" : l.label) } }
                 }
             }
             switch Avis.shown(items, signedIn: router.signedIn, readable: member.readable, failed: member.reviewsFailed) {
             case .waiting: ProgressView().tint(T.cobalt).frame(maxWidth: .infinity, minHeight: max(T.rowH, reviewsRoom), alignment: reviewsRoom > 300 ? .top : .center).accessibilityLabel("Chargement des avis")
             case .unreadable:
                 Text("Les avis n’ont pas pu être chargés.").font(.body).foregroundStyle(T.cobalt)
-                Button("Réessayer") { Task { await member.retry() } }.buttonStyle(ActStyle())
+                Button("Réessayer") { Task { await member.retry() } }.buttonStyle(ActStyle(main: true))
             case .list(let shown):
                 VStack(alignment: .leading, spacing: T.s3) {
                     if shown.isEmpty { Text("Pas encore d’avis sur \(cafe.shortName).").font(.body).foregroundStyle(T.cobalt) }
@@ -148,9 +148,10 @@ struct FicheInfos: View {
         }
     }
 
-    /// Écrire un avis n'a pas de route pour l'app : la page du site s'ouvre, à la bonne hauteur.
     @ViewBuilder private var write: some View {
-        if !closed { Button(member.reviewed ? "Modifier mon avis" : "Donner mon avis") { router.visit(page("#avis")) }.buttonStyle(ActStyle()) }
+        if !closed { Button(member.reviewed ? "Modifier mon avis" : "Donner mon avis") { router.write(.review(spot)) }.buttonStyle(ActStyle()) }
+    }
+    private var spot: Spot { Spot(id: cafe.id, name: cafe.shortName)
     }
 
     private func review(_ r: CafeDetail.Review) -> some View {
@@ -161,10 +162,8 @@ struct FicheInfos: View {
                     if let on = r.createdAt.flatMap({ Heure.date(String($0.prefix(10))) }) { Text("Le \(Heure.day(on, now: Clock.now()))").font(.footnote).foregroundStyle(T.muted) }
                 }
                 Spacer(minLength: T.s2)
-                Menu {
-                    Button("Signaler ou bloquer") { router.visit(page("#avis")) }
-                } label: { Image(systemName: "ellipsis").font(.body.bold()).foregroundStyle(T.cobalt).frame(width: T.tap, height: T.tap).contentShape(Rectangle()) }
-                    .padding(.trailing, -T.s3).accessibilityLabel("Plus d’actions sur l’avis de \(r.author)") // les points s'alignent sur la marge
+                Button { router.write(.about(spot, review: r.id, author: r.author)) } label: { Image(systemName: "ellipsis").font(.body.bold()).foregroundStyle(T.cobalt).frame(width: T.tap, height: T.tap).contentShape(Rectangle()) }
+                    .padding(.trailing, -T.s3).accessibilityLabel("Répondre à l’avis de \(r.author), le signaler ou bloquer") // les points s'alignent sur la marge
             }
             if let body = r.body, !body.isEmpty { Text(body).font(.body).foregroundStyle(T.cobalt).fixedSize(horizontal: false, vertical: true) }
             let tags = (r.tags ?? []).compactMap(\.label)
@@ -181,7 +180,7 @@ struct FicheInfos: View {
     /// Un membre : son profil s'il est public, son nom sinon.
     @ViewBuilder private func who(_ name: String, _ url: String?) -> some View {
         if let url = url.flatMap(URL.init(string:)) {
-            Button { router.visit(url) } label: { Text(name).font(.body.bold()).underline().foregroundStyle(T.cobalt).frame(minHeight: T.tap).contentShape(Rectangle()) }
+            Button { router.visit(url) } label: { MoreText(text: name) }
                 .buttonStyle(PressStyle()).padding(.vertical, -T.s2).accessibilityHint("Ouvre son profil")
         } else { Text(name).font(.body.bold()).foregroundStyle(T.cobalt) }
     }
@@ -249,6 +248,8 @@ struct FicheInfos: View {
             if let phone = d?.links?.phone, let url = URL(string: "tel:" + phone.filter { $0.isNumber || $0 == "+" }) { OutRow(title: "Appeler le \(Phone.label(phone))", icon: "phone", url: url) }
             Button { router.visit(Site.base.appendingPathComponent("fr/contribuer/").appending(queryItems: [URLQueryItem(name: "cafe", value: cafe.id)])) } label: { NavRow(title: "Signaler une modification", icon: "pencil") }
                 .buttonStyle(PressStyle())
+            Button { router.visit(cafe.url.appendingPathComponent("revendiquer/")) } label: { NavRow(title: "Tu tiens cet établissement\u{00A0}?", icon: "storefront") }
+                .buttonStyle(PressStyle())
         }
         .id("liens")
     }
@@ -266,12 +267,10 @@ struct FicheInfos: View {
                     Text("Emplacement : © les contributeurs d’OpenStreetMap (ODbL).")
                 }
                 .font(.footnote).foregroundStyle(T.muted).fixedSize(horizontal: false, vertical: true)
-                Button { router.visit(Site.base.appendingPathComponent("fr/methode/horaires/")) } label: { Text("Comment vérifions-nous les horaires ?").font(.footnote.bold()).underline().foregroundStyle(T.cobalt).multilineTextAlignment(.leading).frame(minHeight: T.tap) }
+                Button { router.visit(Site.base.appendingPathComponent("fr/methode/horaires/")) } label: { MoreText(text: "Comment vérifions-nous les horaires ?", font: .footnote.bold()) }
                     .buttonStyle(PressStyle())
             }
         }
         .padding(.top, -T.s4)
     }
-
-    private func page(_ anchor: String) -> URL { URL(string: cafe.url.absoluteString + anchor) ?? cafe.url }
 }

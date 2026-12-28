@@ -39,6 +39,8 @@ struct Cafe: Decodable {
     var quartier: String? = nil
     var tags: [String]? = nil
     var photo: Photo? = nil
+    /// Vrai : ce membre n'y est pas encore passé, d'après son journal. nil : invité, ou journal pas lu. Posé en mémoire par ExploreStore, jamais écrit.
+    var unvisited: Bool? = nil
 
     struct Hours: Decodable { let weekday: Int, opens: String, closes: String } // 0 = lundi
     /// `unconfirmed` : férié sans annonce du café (appTimes, src/domain/cafes.ts). isOpen le lit fermé ; status(at:) dit « à confirmer ».
@@ -99,6 +101,8 @@ extension Cafe {
 }
 
 enum Cafes {
+    /// Les cafés qu'un nom seul ne distingue pas : même nom affiché qu'un autre de la liste.
+    static func twins(_ cafes: [Cafe]) -> Set<String> { Set(Dictionary(grouping: cafes, by: \.shortName).values.filter { $0.count > 1 }.joined().map(\.id)) }
     /// iOS surveille 20 zones au plus par app et prévient en quelques minutes : 200 m laissent le temps au piéton. À 400 m d'écart, deux zones
     /// ne se chevauchent pas : jamais deux notifications au même endroit. `hush` : après l'une d'elles, tout le voisinage se tait.
     static let zoneRadius = 200.0, zoneGap = 400.0, zoneMax = 20, hush = 1000.0

@@ -22,9 +22,11 @@ struct StateMessage<Action: View>: View {
 /// Chargement d'une page entière. Il n'apparaît qu'après une demi-seconde : en deçà, il ne ferait que clignoter.
 struct Waiting: View {
     let label: String
+    /// Dès l'ouverture : une feuille vide une demi-seconde semble cassée.
+    var atOnce = false
     @State private var slow = false
     var body: some View {
-        ZStack { if slow { ProgressView().tint(T.cobalt).controlSize(.large) } }
+        ZStack { if slow || atOnce { ProgressView().tint(T.cobalt).controlSize(.large) } }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .accessibilityElement(children: .ignore).accessibilityLabel(label)
             .task { try? await Task.sleep(nanoseconds: 500_000_000); slow = true }

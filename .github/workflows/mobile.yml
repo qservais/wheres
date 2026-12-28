@@ -185,11 +185,31 @@ jobs:
       - name: Moi et À visiter, logique
         run: swiftc -parse-as-library ios/App/Shared/{Cafes,CafeGuide,Feed,Me}.swift ios/tests/me-test.swift -o "$RUNNER_TEMP/me" && "$RUNNER_TEMP/me"
 
+      - name: Compte natif, logique (connexion, réglages, suppression, rappels)
+        run: swiftc -parse-as-library ios/App/Shared/{Cafes,CafeGuide,Nav,MapContext,Compte,Rappels}.swift ios/tests/compte-test.swift -o "$RUNNER_TEMP/compte" && "$RUNNER_TEMP/compte"
+
+      - name: Compte natif, connexion et départ d'un membre avec un faux routeur
+        run: swiftc -parse-as-library ios/App/Shared/{Cafes,CafeGuide,Fiche,Nav,MapContext,Passport,Compte,Rappels}.swift ios/App/App/Account/{LoginModel,Reminders}.swift ios/App/App/NearbyPlugin.swift ios/tests/depart-test.swift -o "$RUNNER_TEMP/depart" && "$RUNNER_TEMP/depart"
+
       - name: Passeport natif, logique
         run: swiftc -parse-as-library ios/App/Shared/{Cafes,CafeGuide,Fiche,Passport}.swift ios/tests/passport-test.swift -o "$RUNNER_TEMP/passeport" && "$RUNNER_TEMP/passeport"
 
       - name: Passeport natif, modèle avec un faux routeur
         run: swiftc -parse-as-library ios/App/Shared/{Cafes,CafeGuide,Fiche,Nav,MapContext,Passport}.swift ios/App/App/Passport/PassportModel.swift ios/tests/passport-model-test.swift -o "$RUNNER_TEMP/modele" && "$RUNNER_TEMP/modele"
+      - name: Boutique et bons, logique (refus du site, réponse perdue, code)
+        run: |
+          swiftc -parse-as-library ios/App/Shared/{Cafes,CafeGuide,Feed,Me,Shop}.swift ios/tests/shop-test.swift -o "$RUNNER_TEMP/shop" && "$RUNNER_TEMP/shop"
+          swiftc -parse-as-library ios/App/Shared/{Cafes,CafeGuide,Fiche,Nav,MapContext,Feed,Passport,Me,Shop}.swift ios/App/App/Shop/ShopModel.swift ios/tests/shop-model-test.swift -o "$RUNNER_TEMP/boutique" && "$RUNNER_TEMP/boutique"
+          python3 -B ios/tests/faux_boutique.py
+
+      - name: Club, textes, espace gérant et Gestion, logique
+        run: swiftc -parse-as-library ios/App/Shared/{Cafes,CafeGuide,Fiche,Nav,MapContext,Passport,Club,Manage}.swift ios/tests/club-test.swift -o "$RUNNER_TEMP/club" && "$RUNNER_TEMP/club"
+
+      - name: Écrire, logique (passage, avis, visites passées, proposition, photo)
+        run: swiftc -parse-as-library ios/App/Shared/{Cafes,CafeGuide,Fiche,Nav,MapContext,Passport,Ecrire}.swift ios/tests/ecrire-test.swift -o "$RUNNER_TEMP/ecrire" && "$RUNNER_TEMP/ecrire"
+
+      - name: Écrire, envois avec un faux routeur
+        run: swiftc -parse-as-library ios/App/Shared/{Cafes,CafeGuide,Fiche,Nav,MapContext,Passport,Ecrire,Compte,Rappels}.swift ios/App/App/Write/WriteModel.swift ios/tests/ecrire-modele-test.swift -o "$RUNNER_TEMP/envois" && "$RUNNER_TEMP/envois"
 
       - name: Build simulateur (sans signature)
         working-directory: mobile/ios/App

@@ -43,9 +43,9 @@ extension Font {
     static let lead = custom(displayName, size: DesignTokens.fsLg, relativeTo: .title2)
     /// Une section, et le titre d'une racine dans la barre.
     static let section = custom(displayName, size: DesignTokens.fsSection, relativeTo: .title3)
-    /// Le titre compact d'un écran qui a défilé.
     /// Le titre compact d'une fiche : la barre du système ne grandit pas avec le texte, son titre non plus.
     static let barTitle = custom(displayName, fixedSize: DesignTokens.fsBar)
+    /// Le titre compact d'un écran qui a défilé.
     static let bar = custom(displayName, size: DesignTokens.fsBar, relativeTo: .headline)
 
     /// Bowlby One (SIL OFL 1.1, public/fonts/LICENSES.md), le fichier déjà embarqué par le widget. Inscrite à l'exécution : Info.plist reste tel quel.
