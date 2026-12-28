@@ -67,7 +67,7 @@ final class UNUserNotificationCenter: @unchecked Sendable {
     var bons: SiteAnswer?
     var beforeBons: (() -> Void)?
 
-    func whoIs(tries: Int = 1) async -> WhoIs { await Task.yield(); return reads.isEmpty ? session : reads.removeFirst() }
+    func whoIs(tries: Int = 1) async -> WhoIs { await Task.yield(); asked?(); return reads.isEmpty ? session : reads.removeFirst() }
     func send(_ path: String, _ json: [String: Any] = [:], follow: Bool = false) async -> AccountAnswer? {
         sent.append(path)
         await Task.yield()
@@ -91,13 +91,13 @@ final class UNUserNotificationCenter: @unchecked Sendable {
     /// Une écriture, comme AppRouter.post : le site compare l'en-tête à sa session (src/middleware.ts). Ce qu'il a écrit, et pour qui.
     var wrote: [String] = []
     func post(by author: String?) async -> Int {
-        guard let who = await writer(author) else { return 0 }
-        guard who == session.id ?? "" else { return await disowned(who) }
+        guard let who = await writer(author) else { login.refused(); return 0 }
+        guard who == session.id ?? "" else { let status = await disowned(who); if status == 409 { login.refused() }; return status }
         wrote.append(who)
         return 200
     }
     /// Les lectures de session, dans l'ordre, avant `session` ; et ce qui arrive pendant un envoi.
-    var reads: [WhoIs] = [], during: (() async -> Void)?
+    var reads: [WhoIs] = [], during: (() async -> Void)?, asked: (() -> Void)?
     func siteBack(tries: Int = 1) async -> Bool { storage != nil }
     func call(_ js: String, arguments: [String: Any]) async -> [String: Any]? {
         guard storage != nil else { return nil }
@@ -127,7 +127,7 @@ final class UNUserNotificationCenter: @unchecked Sendable {
     }
 
     @MainActor static func main() async {
-        UserDefaults.standard.removeObject(forKey: doubt); await lien(); await lienCroise(); await lienMuet(); await lienFerme(); await lienPerdu(); await lienTue(); await fond(); await perdue(); await attente(); await depart(); await enRoute(); await autreCompte(); await deuxLiens(); await deuxComptes(); await parApple()
+        UserDefaults.standard.removeObject(forKey: doubt); await lien(); await lienCroise(); await lienMuet(); await lienFerme(); await lienPerdu(); await lienTue(); await fond(); await perdue(); await attente(); await depart(); await enRoute(); await autreCompte(); await avantLAnnonce(); await deuxLiens(); await deuxComptes(); await parApple()
         print("connexion et départ : ok")
     }
 
@@ -240,7 +240,9 @@ final class UNUserNotificationCenter: @unchecked Sendable {
         let author = r.who // le geste ; puis le tiers entre, avant que l'envoi parte
         r.session = tiers
         var status = await r.post(by: author); await settle()
-        precondition(status == 409 && r.wrote.isEmpty); told(r, "envoi refusé"); precondition(r.shown == 1)
+        precondition(status == 409 && r.wrote.isEmpty && r.login.unsaved && r.said == [LoginModel.nothing]); told(r, "envoi refusé"); precondition(r.shown == 1)
+        status = await r.post(by: author); precondition(status == 0 && r.wrote.isEmpty, "rien ne part tant que l'annonce attend")
+        r.login.keepOpened(); r.login.closed(r.login.turn); precondition(!r.login.unsaved)
         status = await r.post(by: author); precondition(status == 409 && r.wrote.isEmpty, "le membre du geste, pas celui du départ")
 
         r = router(.guest); r.session = tiers
@@ -264,6 +266,34 @@ final class UNUserNotificationCenter: @unchecked Sendable {
         r = AppRouter(); r.storage = [:]; r.session = tiers
         status = await r.post(by: r.who); await settle()
         precondition(status == 0 && r.wrote.isEmpty && r.login.opened == "tiers000@example.test", "un lien en doute : il se dit avant tout envoi")
+    }
+
+    /// L'app nomme déjà le tiers, mais la personne ne l'a pas encore lu : son geste n'est pas pour lui.
+    @MainActor static func avantLAnnonce() async {
+        for silent in [false, true] { // tuée après un lien, relancée, geste aussitôt ; puis la même chose, relecture muette
+            UserDefaults.standard.set(100.0, forKey: doubt)
+            let r = AppRouter(); r.storage = [:]; r.session = tiers
+            r.reads = silent ? [.unknown, .unknown] : []
+            r.learned(signedIn: true, who: "tiers000")
+            let status = await r.post(by: r.who)
+            precondition(status == 0 && r.wrote.isEmpty, "\(silent) : \(r.wrote)")
+            await settle(); r.learned(signedIn: true); await settle()
+            precondition(r.login.opened == "tiers000@example.test" && r.login.unsaved)
+        }
+        // Une lecture de fond apprend le tiers ; la feuille n'est pas encore là.
+        var r = router(lea); r.session = tiers; r.learned(signedIn: true, who: "tiers000")
+        var status = await r.post(by: r.who); precondition(status == 0 && r.wrote.isEmpty && r.shown == 0, "\(r.wrote)")
+        await settle(); told(r, "geste avant la feuille")
+        // L'annonce arrive et s'affiche pendant que le geste relit le compte : le doute est tombé, le geste ne part pas pour autant.
+        r = router(tiers); UserDefaults.standard.set(100.0, forKey: doubt)
+        r.asked = { r.asked = nil; r.login.found(); r.login.told() }
+        status = await r.post(by: r.who); precondition(status == 0 && r.wrote.isEmpty, "\(r.wrote)"); await settle()
+        // Un doute sans suite : le geste part, et rien ne reste à dire du refus d'avant.
+        UserDefaults.standard.set(100.0, forKey: doubt)
+        r = AppRouter(); r.storage = [:]; r.session = lea; r.reads = [.unknown, .unknown]; r.learned(signedIn: true, who: "lea00000")
+        status = await r.post(by: r.who); precondition(status == 0 && r.login.unsaved); await settle(); r.learned(signedIn: true); await settle()
+        status = await r.post(by: r.who); precondition(status == 200 && r.wrote == ["lea00000"]); await settle()
+        precondition(r.login.opened == nil && !r.login.doubting && !r.login.unsaved)
     }
 
     /// Deux liens : le premier ouvre le compte sans réponse, le second n'ouvre rien. Le doute du premier tient.

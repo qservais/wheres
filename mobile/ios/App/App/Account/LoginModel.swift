@@ -38,6 +38,10 @@ final class LoginModel: ObservableObject {
     /// Le compte qu'un lien vient d'ouvrir, ou que le site reconnaît à la place de celui que l'app croyait : à lire à l'écran, jusqu'à la réponse de la
     /// personne. « » : le site n'a pas (encore) dit son adresse.
     @Published private(set) var opened: String?
+    /// Un geste a été refusé à cause de ce compte : l'annonce le dit aussi, elle couvre le message du bas de l'écran.
+    @Published private(set) var unsaved = false
+    static let nothing = "Rien n’a été enregistré."
+    func refused() { unsaved = opened != nil || doubt != nil; router.say(Self.nothing) }
     private var next: String?
     private var done = false
     /// Une connexion est partie : elle finira par dire elle-même quel compte est ouvert.
@@ -52,6 +56,7 @@ final class LoginModel: ObservableObject {
         get { UserDefaults.standard.object(forKey: Self.doubtKey) as? Double }
         set { if let newValue { UserDefaults.standard.set(newValue, forKey: Self.doubtKey) } else { UserDefaults.standard.removeObject(forKey: Self.doubtKey) } }
     }
+    var doubting: Bool { doubt != nil }
     /// Ce lien a pu ouvrir un autre compte, et l'app ne l'a pas encore dit.
     func suspects(_ who: WhoIs) -> Bool { doubt.map { who.id != nil && who.since > $0 } ?? false }
     /// Le site a refusé le compte que l'app croyait, sans dire lequel est ouvert : le premier qu'il nommera s'annoncera.
@@ -91,7 +96,7 @@ final class LoginModel: ObservableObject {
         guard sheet == turn else { return } // une autre connexion l'a déjà remplacée
         turn += 1
         if !done { router.wish = nil }
-        doing = nil; email = ""; code = ""; codeFor = nil; link = nil; waits = [:]; opened = nil; confirming = nil
+        doing = nil; email = ""; code = ""; codeFor = nil; link = nil; waits = [:]; opened = nil; unsaved = false; confirming = nil
     }
 
     // MARK: Les gestes
@@ -272,7 +277,7 @@ final class LoginModel: ObservableObject {
     }
     /// Plus récent que le doute, le compte vient du lien : il se dit. Sinon le lien n'a rien ouvert, et le doute tombe.
     private func reveal(_ who: WhoIs) -> Bool {
-        guard suspects(who), let id = who.id else { doubt = nil; return false }
+        guard suspects(who), let id = who.id else { doubt = nil; unsaved = false; return false }
         router.stage.renew()
         settle(id)
         found()
@@ -289,11 +294,14 @@ final class LoginModel: ObservableObject {
 
 // Pour qui l'app écrit (AppRouter.post). Ici, pour être essayé avec le vrai LoginModel (depart-test).
 extension AppRouter {
-    /// Le membre du geste, tel qu'il part dans l'en-tête ; « » : un invité. L'app ne le savait pas : le site le dit d'abord. nil : rien ne part.
+    /// Le membre du geste, tel qu'il part dans l'en-tête ; « » : un invité. L'app ne le savait pas, ou un lien reste en doute : le site le dit d'abord.
+    /// nil : rien ne part, comme tant que « Compte ouvert » attend sa réponse, car `who` nomme déjà ce compte-là.
     func writer(_ author: String?) async -> String? {
-        if let author { return author }
+        guard login.opened == nil else { return nil }
+        if let author, !login.doubting { return author }
         let believed = who, now = await whoIs(tries: 2)
-        guard now != .unknown else { return nil }
+        guard now != .unknown, login.opened == nil else { return nil }
+        if let author, !login.suspects(now) { return author }
         let other = login.suspects(now) || believed.map { $0 != now.id ?? "" } ?? false
         learned(signedIn: now != .guest, who: now.id)
         return other ? nil : now.id ?? ""

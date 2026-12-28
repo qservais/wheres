@@ -350,7 +350,7 @@ final class AppRouter: NSObject, ObservableObject, WKScriptMessageHandler {
         #if DEBUG
         if let base = Debug.stampBase { return await Debug.fetch(path, post: post, base: base).map { SiteAnswer(status: $0.1.statusCode, body: (try? JSONSerialization.jsonObject(with: $0.0)) as? [String: Any] ?? [:], retryAfter: $0.1.value(forHTTPHeaderField: "Retry-After").flatMap(Double.init)) } }
         #endif
-        if post { return await posted(path, by: author).map { SiteAnswer(status: $0.status, body: $0.body, retryAfter: $0.retryAfter) } }
+        if post { return await posted(path, by: author, quiet: true).map { SiteAnswer(status: $0.status, body: $0.body, retryAfter: $0.retryAfter) } }
         guard await siteBack(tries: tries) else { return nil }
         guard let out = await call("""
         const r = await fetch(path, { cache: 'no-store', headers: { accept: 'application/json' }, signal: AbortSignal.timeout(8000) });

@@ -536,6 +536,7 @@ describe('app iPhone : pour qui elle écrit', () => {
   });
   it('« Compte ouvert » annule la demande de tampon en route, et une session expirée garde les brouillons', () => {
     expect(file('Router+Account.swift')).toMatch(/func presentLogin\(\) \{\n[^\n]*\n\s*stampAsk \+= 1/);
+    expect(file('StampSheet.swift')).toMatch(/func reopenStamp[\s\S]*?let mine = stampAsk[\s\S]*?guard mine == stampAsk, sheet == nil/);
     expect(file('NativeRoot.swift')).toMatch(/func learned\([^\n]*\n\s*if signedIn == false, !left \{ write\.lapse\(\) \}/);
     expect(file('LoginSheet.swift')).toContain('.onAppear { model.told() }');
   });

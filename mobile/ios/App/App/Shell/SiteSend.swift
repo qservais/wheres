@@ -9,11 +9,16 @@ extension AppRouter {
     /// Toute garde sur les écritures (en-tête, compte attendu) se pose ici, une fois. Seul le lien de connexion part ailleurs : c'est un GET (`send(follow:)`).
     /// `by` : le membre que l'écran croyait connecté au moment du geste (`who`), pas au départ : « » pour un invité, nil si l'app ne le savait pas. Le site
     /// refuse d'écrire pour un autre (`x-wc-who`, 409) ; l'app relit alors le compte (`disowned`). Rien n'est renvoyé tout seul.
+    /// `quiet` : un envoi que personne n'a demandé ; refusé, il ne se dit pas.
     /// `only` : ne part que si le site reconnaît encore ce compte (409 sinon). `bare` : la réponse porte un jeton de session, seuls un code, une erreur
     /// et « supprimé » passent le pont. `tracked` : l'envoi se suit et se coupe (`uploaded`, `cutUpload`). `stales` : réussi, ce que l'app montre est à relire (`webStale`).
-    func post(_ path: String, by author: String?, _ fields: [(String, String)] = [], json: String? = nil, file: FormFile? = nil, only: String = "", bare: Bool = false, tracked: Bool = false, stales: Bool = false, within: Double = 15) async -> Posted? {
+    func post(_ path: String, by author: String?, _ fields: [(String, String)] = [], json: String? = nil, file: FormFile? = nil, only: String = "", bare: Bool = false, tracked: Bool = false, stales: Bool = false, quiet: Bool = false, within: Double = 15) async -> Posted? {
         let auth = path.hasPrefix("/api/auth/") // se connecter ou partir : ces routes n'écrivent pour personne
-        guard let who = auth ? "" : await writer(author), siteReady != nil else { return Posted(status: Verdict.notSent, body: [:], at: "", retryAfter: nil) }
+        guard let who = auth ? "" : await writer(author) else {
+            if !quiet { login.refused() }
+            return Posted(status: Verdict.notSent, body: [:], at: "", retryAfter: nil)
+        }
+        guard siteReady != nil else { return Posted(status: Verdict.notSent, body: [:], at: "", retryAfter: nil) }
         writes += 1
         defer { writes -= 1 }
         var arguments: [String: Any] = ["path": path, "fields": fields.map { [$0.0, $0.1] }, "json": json ?? "", "who": auth ? NSNull() : who as Any, "only": only, "bare": bare, "tracked": tracked, "ms": within * 1000]
@@ -48,14 +53,16 @@ extension AppRouter {
         });
         """, arguments: arguments, within: within + (only.isEmpty ? 5 : 13)), let status = out["status"] as? Int else { return nil }
         if status == 409, (out["body"] as? [String: Any])?["error"] as? String == "autre_compte" {
-            return Posted(status: await disowned(who), body: only.isEmpty ? [:] : ["error": "autre_compte"], at: "", retryAfter: nil)
+            let status = await disowned(who)
+            if status == 409, !quiet, only.isEmpty { login.refused() } // la suppression a sa phrase
+            return Posted(status: status, body: only.isEmpty ? [:] : ["error": "autre_compte"], at: "", retryAfter: nil)
         }
         if stales, 200..<300 ~= status { webStale = true }
         return Posted(status: status, body: out["body"] as? [String: Any] ?? [:], at: out["at"] as? String ?? "", retryAfter: (out["retry"] as? Double).flatMap { $0 > 0 ? $0 : nil })
     }
     /// La même, pour qui ne distingue pas « rien n'est parti » d'un silence.
-    func posted(_ path: String, by author: String?, _ fields: [(String, String)] = [], json: String? = nil, file: FormFile? = nil, only: String = "", bare: Bool = false, stales: Bool = false, within: Double = 15) async -> Posted? {
-        await post(path, by: author, fields, json: json, file: file, only: only, bare: bare, stales: stales, within: within).flatMap { $0.status > 0 ? $0 : nil }
+    func posted(_ path: String, by author: String?, _ fields: [(String, String)] = [], json: String? = nil, file: FormFile? = nil, only: String = "", bare: Bool = false, stales: Bool = false, quiet: Bool = false, within: Double = 15) async -> Posted? {
+        await post(path, by: author, fields, json: json, file: file, only: only, bare: bare, stales: stales, quiet: quiet, within: within).flatMap { $0.status > 0 ? $0 : nil }
     }
 
     /// La part partie de l'envoi suivi, de 0 à 1.

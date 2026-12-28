@@ -143,7 +143,7 @@ Un compte que l'app n'attendait pas (lien reçu, lecture de fond) s'annonce touj
 
 Chaque écriture dit pour quel membre elle part : `AppRouter.post(…, by:)` pose `x-wc-who` avec le membre du geste (vide pour un invité), et le site refuse (409 `autre_compte`) si ce n'est plus lui. L'app relit alors le compte : plus de session, c'est « session expirée » et les brouillons attendent ; un autre compte s'annonce. Rien n'est renvoyé tout seul. Avec le faux site (`-WCStampBase`), les envois ne passent pas par là : ce trajet s'essaie contre le vrai site lancé en local (`-WCSiteBase`).
 
-`wc.apple.session` garde l'heure de la session ouverte avec Apple, sans jeton ni membre : un accès Apple retiré ne ferme que celle-là.
+`wc.apple.session` garde l'heure de la session ouverte avec Apple, sans jeton ni membre : un accès Apple retiré ne ferme que celle-là. Limite : une session Apple ouverte avant ce repère n'en a pas, et ne se ferme donc pas ; elle finit à son échéance ou à la déconnexion.
 
 Avec le faux site : `invite` (Tamponner ou le signet sur une fiche, se connecter avec un code quelconque, l'action reprend ; `000000` code faux, `111111` périmé, `222222` trop d'essais), `limite` (429, compte à rebours de 40 s), `vieux` (la suppression demande de se reconnecter), `muet` (réponse perdue : l'état relu décide), `panne` (rien ne change, personne n'est déconnecté) ; pseudo `pris` : refusé ; `apple` (le membre se connecte avec Apple : étapes après la suppression ; pilote `retireapple`, avec `-WCAppleRetire YES`, la session se ferme ; sans, rien ne bouge). Pilote : `connexion`, `compte:identite`, `compte:bloques`, `compte:rappels`, `compte:supprimer`. Apple, Google et le cookie lui-même ne se prouvent que contre le vrai site.
 

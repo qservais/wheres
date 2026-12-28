@@ -497,13 +497,13 @@ extension AppRouter {
     /// puis la feuille s'ouvre si cette fiche est toujours l'écran du dessus et que le site y invite (Stamp.path).
     func reopenStamp(_ cafe: Cafe) {
         Task {
-            let at = place, until = Date().addingTimeInterval(10)
+            let mine = stampAsk, at = place, until = Date().addingTimeInterval(10)
             var day: Stamp.Day?
             while day == nil, Date() < until {
                 day = await visitDay(cafeId: cafe.id)
                 if day == nil { try? await Task.sleep(nanoseconds: 400_000_000) }
             }
-            guard sheet == nil, login.opened == nil, at == place else { return }
+            guard mine == stampAsk, sheet == nil, login.opened == nil, at == place else { return }
             guard let day else { return say("Le site ne répond pas encore. Touche « Tamponner » pour reprendre.") } // l'intention n'est pas perdue en silence
             switch Self.isV3 ? Stamp.shell(closed: cafe.status == "closed", day: day) : Stamp.path(native: Self.nativeStamp, closed: cafe.status == "closed", day: day) {
             case .sheet, .back: sheet = .stamp(cafe, day)
