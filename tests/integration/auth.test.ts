@@ -123,21 +123,28 @@ describe('lien magique', () => {
     expect((await requestLink('ailleurs@example.com', '10.0.0.10')).status).toBe(200); // une autre IP n'est pas touchée
   });
 
-  it('par adresse : 5 liens par heure d’où qu’ils soient demandés, la 6e demande répond pareil et n’envoie rien', async () => {
+  it('par adresse : 5 liens par heure d’où qu’ils soient demandés ; la 6e demande est refusée avec l’attente, compte ou pas, et n’envoie rien', async () => {
     const mails = mailLog.mock.calls;
     const before = mails.length;
-    const replies = [];
-    for (let i = 0; i < 6; i++) {
-      const res = await requestLink(i % 2 ? 'Cible+promo@Example.com' : 'cible@example.com', `10.0.2.${i}`);
-      replies.push(`${res.status} ${res.headers.get('content-type')} ${await res.text()}`);
+    await env.DB.prepare("INSERT INTO user (id, name, email, email_verified, created_at, updated_at) VALUES ('connu', 'Connu', 'connu@example.com', 1, 0, 0)").run();
+    const refused = [];
+    for (const [k, name] of ['cible', 'connu'].entries()) {
+      for (let i = 0; i < 5; i++) expect((await requestLink(i % 2 ? `${name}+promo@Example.com` : `${name}@example.com`, `10.0.${2 + k}.${i}`)).status).toBe(200);
+      await env.DB.prepare('UPDATE mail_sends SET since = ? WHERE count = ?').bind(Date.now() - 18.5 * 60 * 1000, MAIL_MAX).run();
+      const res = await requestLink(`${name}@example.com`, `10.0.${2 + k}.5`);
+      const wait = Number(res.headers.get('retry-after'));
+      expect(wait).toBeGreaterThan(41 * 60);
+      expect(wait).toBeLessThanOrEqual(41.5 * 60);
+      refused.push([res.status, [...res.headers.keys()].sort(), await res.json()]);
     }
-    expect(new Set(replies)).toEqual(new Set(['200 application/json {"status":true}']));
-    expect(mails.length - before).toBe(MAIL_MAX);
+    expect(refused[0]).toEqual([429, expect.any(Array), { code: 'TOO_MANY_MAILS', message: 'Trop de demandes pour cette adresse. Réessaie dans 42\u00A0minutes.' }]);
+    expect(refused[1]).toEqual(refused[0]); // avec un compte, exactement le même refus
+    expect(mails.length - before).toBe(2 * MAIL_MAX);
     // L'adresse n'est pas gardée en clair ; passé l'heure, le compteur repart.
     expect(await env.DB.prepare("SELECT COUNT(*) n FROM mail_sends WHERE key LIKE '%cible%'").first()).toEqual({ n: 0 });
     await env.DB.prepare('UPDATE mail_sends SET since = ? WHERE count > ?').bind(Date.now() - 61 * 60 * 1000, MAIL_MAX).run();
     await requestLink('cible@example.com', '10.0.2.9');
-    expect(mails.length - before).toBe(MAIL_MAX + 1);
+    expect(mails.length - before).toBe(2 * MAIL_MAX + 1);
   });
 
   it('le rôle ne peut pas être fixé à l’inscription', async () => {

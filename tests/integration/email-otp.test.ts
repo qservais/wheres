@@ -124,16 +124,14 @@ describe('code e-mail (connexion dans l’app)', () => {
     expect(more).toEqual([200, 200, 200, 200, 200, 429]);
   });
 
-  it('par adresse : 5 codes par heure ; la 6e demande répond pareil, n’envoie rien et ne rend pas 3 essais de plus', async () => {
-    const replies = [];
-    for (let i = 0; i < 5; i++) replies.push(await (await requestCode('vise@example.com')).text());
+  it('par adresse : 5 codes par heure ; la 6e demande est refusée (429), n’envoie rien et ne rend pas 3 essais de plus', async () => {
+    for (let i = 0; i < 5; i++) expect((await requestCode('vise@example.com')).status).toBe(200);
     const fifth = sent.get('vise@example.com')!;
     sent.delete('vise@example.com');
     const row = () => env.DB.prepare("SELECT id, value FROM verification WHERE identifier = 'sign-in-otp-vise@example.com'").first();
     const stored = await row();
     const sixth = await requestCode('vise@example.com');
-    expect([sixth.status, await sixth.text()]).toEqual([200, replies[0]]);
-    expect(new Set(replies).size).toBe(1);
+    expect([sixth.status, await sixth.json()]).toEqual([429, expect.objectContaining({ code: 'TOO_MANY_MAILS' })]);
     expect(sent.has('vise@example.com')).toBe(false);
     expect(await row()).toEqual(stored); // aucun nouveau code tiré : le dernier reçu marche encore
     expect(hasSession(await signIn('vise@example.com', fifth))).toBe(true);

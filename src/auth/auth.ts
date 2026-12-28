@@ -1,6 +1,6 @@
 import { betterAuth } from 'better-auth';
-import { createAuthMiddleware } from 'better-auth/api';
-import { lt, sql } from 'drizzle-orm';
+import { APIError, createAuthMiddleware } from 'better-auth/api';
+import { lte, sql } from 'drizzle-orm';
 import { drizzleAdapter } from 'better-auth/adapters/drizzle';
 import { emailOTP } from 'better-auth/plugins/email-otp';
 import { magicLink } from 'better-auth/plugins/magic-link';
@@ -35,24 +35,29 @@ const PER_IP = { window: 60, max: 15 };
 /** Liens et codes de connexion par adresse et par heure. */
 export const MAIL_MAX = 5;
 const MAIL_WINDOW_MS = 60 * 60 * 1000;
-/** Réponses normales des deux endpoints d'envoi : rendues telles quelles quand le plafond est atteint. */
-const MAIL_REPLIES: Record<string, object> = { '/sign-in/magic-link': { status: true }, '/email-otp/send-verification-otp': { success: true } };
+/** Les deux endpoints d'envoi. */
+const MAIL_PATHS = ['/sign-in/magic-link', '/email-otp/send-verification-otp'];
+/** `code` d'un refus par adresse : le 429 par IP, lui, n'en porte pas. */
+export const MAIL_LIMIT_CODE = 'TOO_MANY_MAILS';
+/** Le refus, avec l'attente (secondes) : la même phrase sur le site et dans l'app. */
+export const mailLimitText = (wait: number) => { const m = Math.ceil(wait / 60); return `Trop de demandes pour cette adresse. Réessaie dans ${m}\u00A0minute${m > 1 ? 's' : ''}.`; };
 
 /**
- * Compte une demande de lien ou de code pour cette adresse ; false au-delà de MAIL_MAX par heure. Le limiteur par IP ne borne pas ce qu'une
+ * Compte une demande de lien ou de code pour cette adresse ; au-delà de MAIL_MAX par heure, les secondes à attendre, sinon 0. On compte les
+ * demandes sans jamais regarder s'il existe un compte : le refus ne le révèle pas. Le limiteur par IP ne borne pas ce qu'une
  * adresse reçoit depuis mille IP, ni le nombre de codes (3 essais chacun) qu'on peut tirer pour un même compte.
  * shortcut: seul le « +suffixe » est replié ; les points de Gmail font des adresses distinctes. À normaliser par fournisseur si l'abus se voit.
  */
-async function mailAllowed(db: Db, email: string): Promise<boolean> {
+async function mailWait(db: Db, email: string): Promise<number> {
   const address = email.trim().toLowerCase().replace(/\+[^@]*(?=@)/, '');
   const key = [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(address)))].map((b) => b.toString(16).padStart(2, '0')).join('');
   const now = Date.now();
   const [, [row]] = await db.batch([
-    db.delete(mailSends).where(lt(mailSends.since, new Date(now - MAIL_WINDOW_MS))),
+    db.delete(mailSends).where(lte(mailSends.since, new Date(now - MAIL_WINDOW_MS))),
     db.insert(mailSends).values({ key, count: 1, since: new Date(now) })
-      .onConflictDoUpdate({ target: mailSends.key, set: { count: sql`${mailSends.count} + 1` } }).returning({ count: mailSends.count }),
+      .onConflictDoUpdate({ target: mailSends.key, set: { count: sql`${mailSends.count} + 1` } }).returning({ count: mailSends.count, since: mailSends.since }),
   ]);
-  return row.count <= MAIL_MAX;
+  return row.count <= MAIL_MAX ? 0 : Math.max(1, Math.ceil((+row.since + MAIL_WINDOW_MS - now) / 1000));
 }
 
 export const googleEnabled = (env: AuthEnv) => Boolean(env.GOOGLE_CLIENT_ID && env.GOOGLE_CLIENT_SECRET);
@@ -74,10 +79,12 @@ function build(env: AuthEnv, baseURL: string) {
     onAPIError: { errorURL: '/fr/connexion/?erreur=google' },
     database: drizzleAdapter(db, { provider: 'sqlite', schema: { user, session, account, verification, rateLimit } }),
     hooks: {
-      // Avant qu'un jeton ou un code soit créé : au-delà du plafond, rien n'est créé ni envoyé, et la réponse est celle d'un envoi réussi.
+      // Avant qu'un jeton ou un code soit créé : au-delà du plafond, rien n'est créé ni envoyé, et la réponse le dit (429, Retry-After).
       before: createAuthMiddleware(async (ctx) => {
-        const reply = MAIL_REPLIES[ctx.path], email = (ctx.body as { email?: unknown } | undefined)?.email;
-        if (reply && typeof email === 'string' && !(await mailAllowed(db, email))) return ctx.json(reply);
+        const email = (ctx.body as { email?: unknown } | undefined)?.email;
+        if (!MAIL_PATHS.includes(ctx.path) || typeof email !== 'string') return;
+        const wait = await mailWait(db, email);
+        if (wait) throw new APIError('TOO_MANY_REQUESTS', { code: MAIL_LIMIT_CODE, message: mailLimitText(wait) }, { 'retry-after': String(wait) });
       }),
     },
     user: {
