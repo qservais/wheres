@@ -166,7 +166,7 @@ private struct DockFace: View {
 
     /// Un disque Miel, plus haut que la barre : ni la forme, ni la couleur, ni la place d'un onglet. Il fond dans le grain quand elle se referme.
     private func stamp(_ fold: Fold) -> some View {
-        Button { router.stampHere() } label: {
+        Button { if self.fold.open { router.stampHere() } } label: { // avant, il prend le doigt sans rien faire : rien ne passe à la page. `self` : le trajet vrai, le fondu calme dessine toujours la barre posée
             ZStack { if router.waiting != nil { ProgressView().tint(T.cobalt).accessibilityLabel("Un instant") } else { Image("NavStamp").resizable().frame(width: 28, height: 28).foregroundStyle(T.cobalt) } }
                 .frame(width: DesignTokens.stamp, height: DesignTokens.stamp)
                 .background(Circle().fill(T.miel)).overlay(Circle().strokeBorder(T.cobalt, lineWidth: T.stroke)).contentShape(Circle())
@@ -175,7 +175,7 @@ private struct DockFace: View {
         // Il descend dans la barre, à peine plus petit que le grain, et reste plein et jaune jusqu'à ce que le grain le couvre.
         .scaleEffect(1 - (1 - (DesignTokens.grain - 4) / DesignTokens.stamp) * fold.dive).offset(y: -DesignTokens.stampRise * (1 - fold.dive))
         .opacity(fold.p < 1 ? 1 : 0)
-        .allowsHitTesting(!closed && self.fold.open) // celui de l'écran : le fondu calme dessine toujours la barre posée.accessibilityHidden(closed)
+        .allowsHitTesting(!closed).accessibilityHidden(closed)
         .accessibilityLabel(cafe.map { "Tamponner \($0)" } ?? "Tamponner").accessibilityHint(cafe == nil ? "Choisis d’abord le café" : "")
         .accessibilityShowsLargeContentViewer { Label { Text("Tamponner") } icon: { Image("NavStamp") } }
     }
