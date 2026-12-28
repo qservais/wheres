@@ -14,7 +14,7 @@ struct MeHome: View {
                     MeLink(title: "À visiter", icon: "bookmark", value: me.counts.toVisit == 0 ? nil : "\(me.counts.toVisit)", to: .screen(.toVisit))
                     MeLink(title: "Mes amis", icon: "person.2", to: .screen(.friends))
                     MeLink(title: "Mes contributions", icon: "lightbulb", detail: model.contributions?.detail, to: .screen(.contributions))
-                    MeLink(title: "Mon portefeuille", icon: "list.bullet.rectangle", detail: "Woffees, bons et relevé", value: "\(router.woffees ?? me.woffees)", to: .screen(.woffees))
+                    MeLink(title: "Mon portefeuille", icon: "list.bullet.rectangle", detail: "Woffees, bons et relevé", value: Releve.figure(router.woffees ?? me.woffees), to: .screen(.woffees))
                     MeLink(title: "Classement", icon: "trophy", to: .site("/fr/classement/"))
                 }
                 if me.manager || me.admin {
