@@ -11,10 +11,12 @@ typealias UIImage = NSImage
     /// Ce que le site répond, dans l'ordre ; vide : la dernière réponse du Passeport.
     var answers: [String: [SiteAnswer?]] = [:]
     var asked: [String] = [], authors: [String?] = [], who: String? = "MEMBRE-A"
+    /// La demande est partie, la réponse attend : ce qui se passe entre les deux se joue sans dépendre de l'ordre des tâches.
+    var holds = false
     func relay(_ path: String, post: Bool = false, by author: String? = nil) async -> SiteAnswer? {
         if post { authors.append(author) }
         asked.append(path)
-        await Task.yield()
+        repeat { await Task.yield() } while holds
         guard var queue = answers[path], !queue.isEmpty else { return nil }
         let a = queue.removeFirst()
         if !queue.isEmpty { answers[path] = queue }
@@ -82,8 +84,8 @@ typealias UIImage = NSImage
 
         // La réponse les nomme déjà : on les dessine sans relire le Passeport, et il ne les rejoue pas quand il se relit.
         (r, m) = make(.home)
-        r.answers[me] = [passport(["un", "deux"], unseen: ["un", "deux"])]
-        let body: [String: Any] = ["newBadges": ["deux", "un"], "stickers": [sticker("un", seen: false), sticker("deux", seen: false)]]
+        r.answers[me] = [passport(["un", "deux"])] // comme le site : seul un secret peut être « pas vu »
+        let body: [String: Any] = ["newBadges": ["deux", "un"], "stickers": [sticker("un"), sticker("deux")]]
         m.won(["deux", "un"], given: Passport.gains(body))
         let named = await m.bring(["deux", "un"])
         precondition(named.map(\.id) == ["deux", "un"] && r.count(me) == 0, "aucune relecture pour dessiner")
@@ -186,8 +188,10 @@ typealias UIImage = NSImage
         precondition(r.store.visits.value == ["a", "b"], "tamponné : visité, sans attendre la relecture")
         r.passport.outdated(); await r.readVisits()
         precondition(r.store.visits.shown == .failed, "relecture ratée : on le dit, jamais la vieille liste")
-        let same = r, before = Task { await same.readVisits() }
-        await Task.yield(); r.passport.outdated(); await before.value
+        let same = r, reads = r.count(journal), before = Task { await same.readVisits() }
+        r.holds = true
+        while r.count(journal) == reads { await Task.yield() }
+        r.passport.outdated(); r.holds = false; await before.value
         precondition(r.store.visits.value == nil, "une réponse partie avant la visite ne compte pas")
 
         // Invité, puis connecté, et la lecture échoue : une panne, pas « Connecte-toi ».

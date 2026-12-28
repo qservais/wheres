@@ -133,6 +133,7 @@ final class AppRouter: NSObject, ObservableObject, WKScriptMessageHandler {
     private func forgetMember() {
         woffees = nil; initial = nil; wish = nil
         switch sheet { case .write, .exchange, .stamp: sheet = nil; default: break } // ce qu'elles montrent est à lui
+        covers.forget()
         members.values.forEach { $0.forget() }; mine.forget(); shop.forget()
         if Self.isV3 { nav.dropOthersPages(); stage.forget(); map.visited = []; passport.forget(); emptyPocket(); reminders.forget(); write.forget() }
         // Une page du site garde ses images sur le disque, photos du journal comprises. Ni cookies ni stockage local : une connexion qui vient de s'ouvrir tient.
@@ -156,13 +157,45 @@ final class AppRouter: NSObject, ObservableObject, WKScriptMessageHandler {
     /// La feuille du tampon et le choix des cafés proches, présentés par la racine : ils s'ouvrent aussi depuis Explorer. Une seule feuille
     /// à la fois : passer du choix au tampon remplace l'une par l'autre, sans présenter pendant qu'une autre se ferme.
     enum Sheet: Identifiable {
-        case stamp(Cafe, Stamp.Day), nearby([(cafe: Cafe, meters: Double)]), choose, filters, exchange(String), login(Int), write(Writing)
+        case stamp(Cafe, Stamp.Day, Int), nearby([(cafe: Cafe, meters: Double)]), choose, filters, exchange(String), login(Int), write(Writing)
         /// « Où es-tu ? », les cafés à portée et « Ma visite » : la même feuille change de contenu, sans rendre l'écran du dessous entre deux.
         var id: String { switch self { case .stamp, .nearby, .choose: "visite"; default: what } }
-        /// Rouverte pendant qu'elle se ferme, la feuille ne garde pas le ticket d'avant : le passage du jour a changé.
-        var what: String { switch self { case .stamp(let cafe, let day): "tampon-\(cafe.id)-\(day.id ?? "")-\(day.confirmed == true)"; case .nearby: "proches"; case .choose: "choix"; case .filters: "filtres"; case .exchange(let id): "echange-\(id)"; case .login(let turn): "connexion-\(turn)"; case .write(let what): "ecrire-\(what.id)" } }
+        /// Le tampon porte le numéro de sa demande (`stampAsk`) : rouvert pendant qu'il se ferme, il ne garde pas le ticket d'avant.
+        var what: String { switch self { case .stamp(_, _, let turn): "tampon-\(turn)"; case .nearby: "proches"; case .choose: "choix"; case .filters: "filtres"; case .exchange(let id): "echange-\(id)"; case .login(let turn): "connexion-\(turn)"; case .write(let what): "ecrire-\(what.id)" } }
     }
     @Published var sheet: Sheet?
+    private var covers = Covers<() -> Void>(), gone: [CheckedContinuation<Void, Never>] = []
+    /// Une feuille ou un plein écran arrive (`onAppear` de son contenu), puis a fini de partir (`onDismiss`).
+    func covered(_ cover: Covers<() -> Void>.Cover) { covers.opened(cover) }
+    func uncovered(_ cover: Covers<() -> Void>.Cover) {
+        covers.closed(cover)?()
+        guard !covers.busy else { return }
+        let all = gone; gone = []
+        all.forEach { $0.resume() }
+    }
+    /// Ferme la feuille, puis `then` une fois l'écran libre : tout de suite si rien n'y était. Une seule demande attend, la dernière.
+    func afterClose(own: Bool = false, first: Bool = false, _ then: @escaping () -> Void) {
+        sheet = nil
+        guard let now = covers.ask(then, own: own, first: first) else { return }
+        // Une alerte ou la feuille d'une page, que `covers` ne connaît pas, finit de partir : iOS dit quand.
+        let top = UIApplication.shared.connectedScenes.compactMap { ($0 as? UIWindowScene)?.keyWindow?.rootViewController?.presentedViewController }.first
+        guard let top, top.isBeingDismissed, let leaving = top.transitionCoordinator else { return now() }
+        covers.opened(.full)
+        _ = covers.ask(then, own: own, first: first)
+        leaving.animate(alongsideTransition: nil) { _ in Task { @MainActor in self.uncovered(.full) } }
+    }
+    /// Ouvre une feuille, dès que la précédente est partie. Le même identifiant change de contenu sur place.
+    func show(_ next: Sheet) {
+        if sheet?.id == next.id { sheet = next; return }
+        let own: Bool
+        switch next { case .write, .exchange, .stamp: own = true; default: own = false }
+        afterClose(own: own) { self.sheet = next }
+    }
+    /// Ferme la feuille et attend qu'elle soit partie.
+    func closeSheet() async {
+        sheet = nil
+        if covers.busy { await withCheckedContinuation { gone.append($0) } }
+    }
     /// Le tampon attend une lecture (position, passage du jour) : elle se voit. `stampAsk` : la demande en cours ; une nouvelle l'annule.
     @Published var waiting: String?
     var stampAsk = 0
@@ -575,7 +608,7 @@ struct NativeRoot: View {
         .tint(T.cobalt)
         .sheet(item: $router.sheet) { sheet in
             switch sheet {
-            case .stamp(let cafe, let day): StampSheet(cafe: cafe, before: day).environmentObject(router).id(sheet.what)
+            case .stamp(let cafe, let day, _): StampSheet(cafe: cafe, before: day).environmentObject(router).id(sheet.what)
             case .nearby(let near): NearbySheet(near: near).environmentObject(router)
             case .choose, .filters, .exchange, .login, .write: EmptyView() // V3 seulement
             }
@@ -809,7 +842,7 @@ extension AppRouter {
             case "montrer": if let cafe = store.cafes.first(where: { $0.slug == arg }) { showOnMap(cafe) }
             case "visiter": open(.toVisit)
             case "aide": open(.help)
-            case "presenter": shop.counter = .init(id: arg) // comme « Présenter » sur un ticket
+            case "presenter": shop.counter = arg.isEmpty ? nil : .init(id: arg) // comme « Présenter » sur un ticket
             case "relire": reread() // comme de retour dans l'app
             case "echange": sheet = arg.isEmpty ? nil : .exchange(arg)
             case "compte": if let screen = MeScreen(rawValue: arg) { open(screen) }

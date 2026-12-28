@@ -28,6 +28,10 @@ enum UIAccessibility { enum Notification { case screenChanged }; static func pos
     func cafe(_ r: CafeRoute) -> Cafe? { nil }
     func stamp(_ c: Cafe) {}
     func stampNearby() {}
+    func show(_ s: Sheet) { sheet = s }
+    /// L'écran se ferme : la suite attend `closed`.
+    var closed: () -> Void = {}
+    func afterClose(_ then: @escaping () -> Void) { closed = then }
     func say(_ s: String) { said.append(s) }
     func write(_ w: Writing, again: Bool = false) { written.append(w) }
     func openLogin(_ l: LoginLink, follow: Bool) { logins += 1 }
@@ -70,8 +74,7 @@ enum UIAccessibility { enum Notification { case screenChanged }; static func pos
         // Un lien ou une notification pendant que le bon est au comptoir : cet écran part d'abord, puis le lien s'ouvre. Il ne reste pas dessous.
         let c = AppRouter(); c.shop.counter = "BON"; c.visit(SitePath.url("/fr/contribuer/"))
         precondition(c.shop.counter == nil && c.written.isEmpty, "rien ne se présente pendant que l'autre se ferme")
-        for _ in 0..<200 where c.written.isEmpty { try await Task.sleep(nanoseconds: 10_000_000) }
-        precondition(c.written.count == 1, "la feuille demandée s'ouvre ensuite")
+        c.closed(); precondition(c.written.count == 1, "la feuille demandée s'ouvre ensuite")
 
         // Les cafés visités ne sont rendus qu'au membre qui les a demandés.
         r.reply = ["ids": ["A"]]

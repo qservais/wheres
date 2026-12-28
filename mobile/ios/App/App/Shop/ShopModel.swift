@@ -90,7 +90,7 @@ final class ShopModel: ObservableObject {
             return checkBons(id)
         }
         await follow()
-        if shop?.signedIn == true, shop?.item(id) != nil, router.nav.tab == .shop, router.path.isEmpty, router.sheet == nil { router.sheet = .exchange(id) }
+        if shop?.signedIn == true, shop?.item(id) != nil, router.nav.tab == .shop, router.path.isEmpty, router.sheet == nil { router.show(.exchange(id)) }
     }
 
     /// Un débit incertain, et c'est peut-être le sien.

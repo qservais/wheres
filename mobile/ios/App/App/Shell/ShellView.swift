@@ -33,10 +33,10 @@ struct ShellView: View {
         #endif
         .tint(T.cobalt)
         .modifier(CounterCover(model: router.shop, router: router))
-        .sheet(item: $router.sheet) { sheet in
+        .sheet(item: $router.sheet, onDismiss: { router.uncovered(.sheet) }) { sheet in
             Group {
                 switch sheet {
-                case .stamp(let cafe, let day): StampSheet(cafe: cafe, before: day)
+                case .stamp(let cafe, let day, _): StampSheet(cafe: cafe, before: day)
                 case .nearby(let near): NearbySheet(near: near)
                 case .choose: CafePicker(store: router.store)
                 case .filters: FilterSheet(store: router.store, filter: $router.filter)
@@ -49,6 +49,7 @@ struct ShellView: View {
             .animation(Motion.change, value: sheet.what)
             .onChange(of: sheet.what) { _ in UIAccessibility.post(notification: .screenChanged, argument: nil) }
             .environmentObject(router)
+            .onAppear { router.covered(.sheet) }
         }
         .environmentObject(router)
         #if DEBUG

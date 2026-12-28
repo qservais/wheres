@@ -10,6 +10,7 @@ enum Haptic { static func action() {}; static func success() {} }
     var nav = Nav(), sheet: Sheet?, woffees: Int?, who: String? = "MEMBRE-A", said: [String] = [], rereads = 0
     var path: [Screen] { nav.path }
     let passport = FakePassport()
+    func show(_ s: Sheet) { sheet = s }
     /// Ce que le site répond, dans l'ordre ; la dernière réponse reste.
     var reads: [String: [(status: Int, body: [String: Any])?]] = [:]
     var writes: [(status: Int, body: [String: Any])?] = []

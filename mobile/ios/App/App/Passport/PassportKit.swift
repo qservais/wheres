@@ -48,7 +48,9 @@ struct CachetView: View {
     /// De 1, à peine frappée et chargée au bord, à 0, sèche.
     var wet = 0.0
     var body: some View {
-        let c = Cachet(id), text = Jour.cachet(day), small = max(11, side * 0.135), frame = word == nil ? c.frame : .roundrect
+        let c = Cachet(id), text = Jour.cachet(day), frame = word == nil ? c.frame : .roundrect
+        // Petit, l'année passerait sur l'anneau : le jour et le mois suffisent, la date entière se lit à côté. Le losange, étroit en haut, y vient plus tôt.
+        let sharp = c.frame == .lozenge, tiny = side < (sharp ? 82 : 60) && text.day != nil, small = tiny ? side * (sharp ? 0.15 : 0.18) : max(11, side * 0.135)
         ZStack {
             CachetEdge(frame: frame).stroke(lineWidth: side * (0.044 + 0.016 * wet)).opacity(0.32 + 0.3 * wet) // l'encre bave un rien au bord
             CachetEdge(frame: frame).stroke(lineWidth: side * 0.032)
@@ -62,10 +64,10 @@ struct CachetView: View {
             } else {
                 VStack(spacing: -side * 0.065) {
                     Text(text.month.poster).font(.system(size: small, weight: .heavy))
-                    if let d = text.day { Text(d).font(.custom("BowlbyOne-Regular", fixedSize: side * 0.27)) }
-                    Text(text.year.poster).font(.system(size: small, weight: .heavy).monospacedDigit())
+                    if let d = text.day { Text(d).font(.custom("BowlbyOne-Regular", fixedSize: side * (!tiny ? 0.27 : sharp ? 0.29 : 0.34))) }
+                    if !tiny { Text(text.year.poster).font(.system(size: small, weight: .heavy).monospacedDigit()) }
                 }
-                .offset(y: c.frame == .arch ? side * 0.06 : 0)
+                .offset(y: c.frame == .arch ? side * 0.06 : tiny && sharp ? side * 0.045 : 0)
             }
         }
         .foregroundStyle(word == nil ? c.ink.color : T.tomate).frame(width: side, height: side)

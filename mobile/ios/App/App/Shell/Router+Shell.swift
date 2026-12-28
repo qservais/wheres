@@ -21,11 +21,7 @@ extension AppRouter {
     }
 
     /// Le choix du café, par-dessus l'écran affiché. Une feuille déjà là se ferme d'abord.
-    func chooseCafe() {
-        guard let sheet, sheet.id != Sheet.choose.id else { self.sheet = .choose; return }
-        self.sheet = nil
-        Task { try? await Task.sleep(nanoseconds: 500_000_000); if self.sheet == nil { self.sheet = .choose } }
-    }
+    func chooseCafe() { show(.choose) }
 
     // MARK: Adresses
 
@@ -33,8 +29,7 @@ extension AppRouter {
         guard let path = SitePath.of(url) else { return }
         if shop.counter != nil { // le comptoir couvre tout : il part d'abord, et ce qui est demandé ne reste pas dessous
             shop.counter = nil
-            Task { try? await Task.sleep(nanoseconds: 500_000_000); shellRoute(url, fromWeb: fromWeb) }
-            return
+            return afterClose { self.shellRoute(url, fromWeb: fromWeb) }
         }
         if let login = LoginLink(path) { return openLogin(login, follow: true) }
         if let what = Writing(path) { return write(what) }

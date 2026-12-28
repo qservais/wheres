@@ -108,7 +108,7 @@ struct CounterCover: ViewModifier {
     @ObservedObject var model: ShopModel
     let router: AppRouter
     func body(content: Content) -> some View {
-        content.fullScreenCover(item: $model.counter) { CounterView(id: $0.id, model: model, forgets: $0.forgets).environmentObject(router)
+        content.fullScreenCover(item: $model.counter, onDismiss: { router.uncovered(.full) }) { CounterView(id: $0.id, model: model, forgets: $0.forgets).environmentObject(router).onAppear { router.covered(.full) }
             #if DEBUG
             .frame(maxWidth: ShellView.asked("WCWidth"), maxHeight: ShellView.asked("WCHeight")).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top) // le même petit écran que la coque
             #endif

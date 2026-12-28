@@ -124,9 +124,9 @@ import Foundation
 
     static func dates() {
         // Les gains nommés dans la réponse du tampon : présents, absents, incomplets, sans dessin.
-        let one: [String: Any] = ["id": "un", "name": "Un", "description": "Test.", "family": "ville", "art": NSNull(), "seen": false]
+        let one: [String: Any] = ["id": "un", "name": "Un", "description": "Test.", "family": "ville", "art": NSNull(), "seen": true]
         let got = Passport.gains(["newBadges": ["un"], "stickers": [one]])
-        precondition(got?.count == 1 && got?[0].art == nil && got?[0].seen == false && got?[0].name == "Un")
+        precondition(got?.count == 1 && got?[0].art == nil && got?[0].seen == true && got?[0].name == "Un")
         precondition(Passport.gains(["newBadges": ["un"]]) == nil && Passport.gains(["newBadges": ["un", "deux"], "stickers": [one]]) == nil, "pas tous là : le Passeport se relit")
         precondition(Passport.gains(["newBadges": [String](), "stickers": [Any]()]) == [])
         precondition(Passport.said(got!) == "Sticker gagné\u{00A0}: Un" && Passport.said(got! + got!) == "Stickers gagnés\u{00A0}: Un, Un")
@@ -140,6 +140,8 @@ import Foundation
         precondition(Folio.Turn(0).under(finger: -300, of: 4) == nil && Folio.Turn(0).under(finger: 300, of: 4) == 1 && Folio.Turn(0).under(finger: 300, of: 1) == nil)
         precondition(Folio.Turn(3).under(finger: 300, of: 4) == nil && Folio.Turn(3).under(finger: -300, of: 4) == 2)
         var held = Folio.Turn(1); held.grab(); precondition(held.under(finger: 300, of: 4) == nil, "une page à la fois")
+        precondition(Folio.step(2, -1, of: 2) == 0, "trois pages, la dernière disparaît : un seul toucher suffit")
+        precondition(Folio.step(0, 1, of: 3) == 1 && Folio.step(2, 1, of: 3) == 2 && Folio.step(0, -1, of: 3) == 0 && Folio.step(5, 1, of: 1) == 0)
         var shock = Premier(); precondition(shock.come() && !shock.come(), "un seul choc")
         precondition(Jour.full("2026-05-01") == "1er mai 2026" && Jour.full("2026-12") == "décembre 2026" && Jour.full(nil) == "Sans date" && Jour.full("2026-13-01") == "Sans date" && Jour.full("2026-02-") == "février 2026")
         precondition(Jour.cachet("2026-12-26") == ("26", "déc.", "2026") && Jour.cachet("2026-08").day == nil)

@@ -36,7 +36,7 @@ struct PassportBook: View {
         .onChange(of: passport.life) { _ in at = 0 }
         .onChange(of: at) { i in if i >= pages.count - 2, journal.heard.value?.next != nil { journal.more(router) } }
         #if DEBUG
-        .onChange(of: router.anchor) { a in if a == "page:avant" { at += 1; router.anchor = nil } else if a == "page:apres" { at = max(0, at - 1); router.anchor = nil } }
+        .onChange(of: router.anchor) { a in if a == "page:avant" { at = Folio.step(at, 1, of: pages.count); router.anchor = nil } else if a == "page:apres" { at = Folio.step(at, -1, of: pages.count); router.anchor = nil } }
         #endif
     }
 
@@ -47,9 +47,9 @@ struct PassportBook: View {
     /// Les mêmes pages, sans glisser : au bouton, et pour VoiceOver.
     private func turn(_ pages: [[Passport.Visit]], _ now: Int) -> some View {
         HStack {
-            arrow("chevron.left", "Page d’avant", on: now < pages.count - 1) { at = min(at + 1, pages.count - 1) }
+            arrow("chevron.left", "Page d’avant", on: now < pages.count - 1) { at = Folio.step(at, 1, of: pages.count) }
             Text(Folio.span(pages[now]) ?? "Sans date").font(.subheadline.weight(.semibold)).foregroundStyle(T.muted).multilineTextAlignment(.center).frame(maxWidth: .infinity)
-            arrow("chevron.right", "Page d’après", on: now > 0) { at = max(0, at - 1) }
+            arrow("chevron.right", "Page d’après", on: now > 0) { at = Folio.step(at, -1, of: pages.count) }
         }
     }
     private func arrow(_ icon: String, _ label: String, on: Bool, _ act: @escaping () -> Void) -> some View {

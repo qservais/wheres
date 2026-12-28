@@ -29,7 +29,7 @@ won_back = set()
 def gains(ids):
     """Comme newStickersView (src/domain/me.ts) : les mêmes que newBadges, nommés et dessinés. Un inconnu du Passeport n'a pas de dessin."""
     known = {x["id"]: x for x in faux_passeport.STICKERS}
-    return [{**known.get(i, {"id": i, "name": "Rebonjour !", "description": "Revenu le même jour.", "family": "habitudes", "art": None}), "seen": False} for i in ids]
+    return [{**known.get(i, {"id": i, "name": "Rebonjour !", "description": "Revenu le même jour.", "family": "habitudes", "art": None}), "seen": True} for i in ids]
 
 
 boutique = Boutique(faux_passeport.state)  # un seul solde
@@ -335,6 +335,8 @@ class Site(BaseHTTPRequestHandler):
         back = here == "confirmed" and bool(was) and was["c"] == "confirmed" and (s == "retour" or now - was["at"] >= 2 * 3600 * 1000)
         v = seen[(cafe, day)] = {"c": "confirmed" if was and was["c"] == "confirmed" else here, "at": (was and was["at"]) or (now if here == "confirmed" else None)}
         confirmed = v["c"] == "confirmed"
+        if day == today:
+            faux_passeport.today[cafe] = (day, v["c"])  # il entre au journal du café et au Passeport
         status = "confirmed" if confirmed else "past" if read and not position else "far" if position else "declared"
         sticker = back and cafe not in won_back
         if sticker:
