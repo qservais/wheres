@@ -5,6 +5,7 @@ import SwiftUI
 /// `.act` et `.act act-main` : une pilule de 54 pt, contour Cobalt ou aplat Miel. Une seule action principale par écran.
 struct ActStyle: ButtonStyle {
     var main = false
+    @Environment(\.level) private var level
     @Environment(\.dynamicTypeSize) private var size
     @Environment(\.isEnabled) private var enabled
     @Environment(\.accessibilityReduceMotion) private var still
@@ -14,7 +15,7 @@ struct ActStyle: ButtonStyle {
             .foregroundStyle(T.cobalt)
             .multilineTextAlignment(.center)
             .padding(.horizontal, 20).padding(.vertical, T.s2)
-            .frame(maxWidth: .infinity, minHeight: T.actionH)
+            .frame(maxWidth: .infinity, minHeight: T.actionH, maxHeight: level ? .infinity : nil)
             .background(Capsule().fill(main ? T.miel : T.paperHi))
             .overlay(Capsule().strokeBorder(T.cobalt, lineWidth: main ? 0 : T.stroke))
             .contentShape(Capsule())
@@ -51,6 +52,7 @@ struct ActionFooter<Actions: View>: ViewModifier {
         .onChange(of: shown ? tall ?? 0 : 0) { AppRouter.shared.dock.foot(tab, id, $0 > 0 ? $0 + T.s3 * 2 : 0) }
         .safeAreaInset(edge: .bottom, spacing: 0) {
             SideBySide(alignment: .center, gap: T.s2, stacked: T.s2) { actions }
+                .environment(\.level, true).fixedSize(horizontal: false, vertical: true) // deux actions : la hauteur de la plus haute, même quand un seul libellé prend deux lignes
                 .dynamicTypeSize(...DynamicTypeSize.accessibility3) // au-delà, elle prendrait la place de ce qu'elle décide
                 .background { GeometryReader { g in Color.clear.onAppear { tall = g.size.height }.onChange(of: g.size.height) { tall = $0 } } }
                 .padding(.horizontal, T.s4).padding(.vertical, empty ? 0 : T.s3).frame(maxWidth: .infinity)
@@ -380,7 +382,11 @@ struct PageTitle: View {
 }
 /// nil : pas de grand titre dans la page (elle se charge, ou il est déjà loin) : la barre porte le sien.
 private struct PagePast: PreferenceKey { static var defaultValue: Bool? { nil }; static func reduce(value: inout Bool?, nextValue: () -> Bool?) { if let next = nextValue() { value = value == true || next } } }
-extension EnvironmentValues { @Entry var compactPage = false }
+extension EnvironmentValues {
+    @Entry var compactPage = false
+    /// Dans un pied d'écran : les boutons ont tous la même hauteur.
+    @Entry var level = false
+}
 
 /// À poser sur le défilement de tout écran poussé.
 struct PageBar: ViewModifier {

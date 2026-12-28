@@ -54,10 +54,11 @@ struct Field<Input: View>: View {
 
 /// Une action sans retour : contour Tomate, jamais l'aplat Miel d'une action qu'on encourage.
 struct DangerStyle: ButtonStyle {
+    @Environment(\.level) private var level
     @Environment(\.isEnabled) private var enabled
     func makeBody(configuration: Configuration) -> some View {
         configuration.label.font(.body.bold()).foregroundStyle(T.cobalt).multilineTextAlignment(.center)
-            .padding(.horizontal, 20).padding(.vertical, T.s2).frame(maxWidth: .infinity, minHeight: T.actionH)
+            .padding(.horizontal, 20).padding(.vertical, T.s2).frame(maxWidth: .infinity, minHeight: T.actionH, maxHeight: level ? .infinity : nil)
             .background(Capsule().fill(T.paperHi)).overlay(Capsule().strokeBorder(T.tomate, lineWidth: 2)).contentShape(Capsule())
             .opacity(!enabled ? 0.5 : configuration.isPressed ? 0.7 : 1).animation(Motion.touch, value: configuration.isPressed)
     }

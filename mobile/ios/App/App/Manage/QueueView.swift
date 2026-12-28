@@ -41,13 +41,18 @@ struct QueueView: View {
 private struct QueueFilters: View {
     let filters: GestionQueue.Filters
     @Binding var filter: QueueFilter
+    @Environment(\.dynamicTypeSize) private var size
+    /// Une rangée qui défile, comme les filtres d'Accueil : aucune pastille ne tombe seule. Très grand texte : elles passent à la ligne.
     var body: some View {
-        Flow(spacing: T.s2) {
-            menu("Statut", filters.statut.map { ($0.id, $0.label) }, $filter.status)
-            menu("Type", filters.type.map { ($0.id, $0.label) }, $filter.kind)
-            menu("Ville", filters.ville.map { ($0, $0) }, $filter.city)
-            menu("Café", filters.cafe.map { ($0.id, $0.label) }, $filter.cafe)
+        if size.isAccessibilitySize { Flow(spacing: T.s2) { chips } } else {
+            ScrollView(.horizontal, showsIndicators: false) { HStack(spacing: T.s2) { chips }.padding(.horizontal, T.s4) }.padding(.horizontal, -T.s4)
         }
+    }
+    @ViewBuilder private var chips: some View {
+        menu("Statut", filters.statut.map { ($0.id, $0.label) }, $filter.status)
+        menu("Type", filters.type.map { ($0.id, $0.label) }, $filter.kind)
+        menu("Ville", filters.ville.map { ($0, $0) }, $filter.city)
+        menu("Café", filters.cafe.map { ($0.id, $0.label) }, $filter.cafe)
     }
     @ViewBuilder private func menu(_ name: String, _ items: [(String, String)], _ on: Binding<String?>) -> some View {
         if !items.isEmpty {
