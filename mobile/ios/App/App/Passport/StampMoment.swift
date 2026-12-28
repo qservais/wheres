@@ -270,7 +270,7 @@ private struct Words: PreferenceKey { static var defaultValue: CGFloat { 0 }; st
 struct PageFold: View { var body: some View { LinearGradient(colors: [T.espresso.opacity(0.1), .clear], startPoint: .leading, endPoint: .trailing).frame(width: 22) } }
 
 /// Le papier accuse le coup : toute la page s'enfonce, puis revient.
-struct Dent: ViewModifier, Animatable {
+private struct Dent: ViewModifier, Animatable {
     var share: Double
     var animatableData: Double { get { share } set { share = newValue } }
     static func depth(_ share: Double) -> Double { let t = (share - Blow.hit) / 0.22; return t < 0 || t > 1 ? 0 : t < 0.15 ? t / 0.15 : pow(1 - (t - 0.15) / 0.85, 2) }
@@ -278,7 +278,7 @@ struct Dent: ViewModifier, Animatable {
 }
 
 /// Le coup de tampon : il tombe, frappe, reste un rien, remonte.
-enum Blow {
+private enum Blow {
     static let seconds = 0.9, hit = 0.3, lift = 0.44
     /// La hauteur de la semelle au-dessus du bas du cachet, en côtés.
     static func height(_ share: Double) -> Double {
@@ -290,7 +290,7 @@ enum Blow {
 }
 
 /// L'encre apparaît sous la semelle à mesure qu'elle se lève. Sans tampon (visite notée, « Réduire les animations ») : le cachet se pose en fondu.
-struct Strike: ViewModifier, Animatable {
+private struct Strike: ViewModifier, Animatable {
     var share: Double
     let side: CGFloat, inks: Bool
     let shock: () -> Void
@@ -306,7 +306,7 @@ struct Strike: ViewModifier, Animatable {
 }
 
 /// L'outil, au même temps que l'encre : il s'écrase un rien au choc, son ombre se resserre en approchant.
-struct Falling: ViewModifier, Animatable {
+private struct Falling: ViewModifier, Animatable {
     var share: Double
     let side: CGFloat
     var animatableData: Double { get { share } set { share = newValue } }

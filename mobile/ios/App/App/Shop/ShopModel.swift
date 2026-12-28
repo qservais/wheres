@@ -104,7 +104,7 @@ final class ShopModel: ObservableObject {
     /// Ce qu'un échange a donné : le bon, et le sticker du café s'il vient avec.
     struct Got { let bon: String?, sticker: (id: String, name: String, art: String?)? }
 
-    /// nil : le membre a changé entre-temps, un échange est déjà en route, ou « Mes bons » s'ouvre à la place.
+    /// nil : le membre a changé entre-temps, un échange est déjà en route, « Mes bons » s'ouvre à la place, ou la session a fini une fois la feuille fermée.
     func exchange(_ item: Shop.Item) async -> (outcome: Exchange.Outcome, got: Got)? {
         guard busy == nil else { return nil }
         // La clé du premier envoi est partie avec la session : une neuve pourrait débiter deux fois. Tant qu'elle est là, la renvoyer est sans risque.
@@ -145,6 +145,7 @@ final class ShopModel: ObservableObject {
         }
         if router.sheet?.id != AppRouter.Sheet.exchange(item.id).id { // la feuille s'est fermée avant la réponse
             router.say(outcome == .done ? (key == nil ? "\(item.name) a rejoint ta collection." : "Ton bon est prêt. Il t’attend dans « Mes bons ».") : outcome.said ?? "Reconnecte-toi pour continuer.")
+            if outcome == .guest { return nil } // la connexion surgirait sur un autre écran
         }
         return (outcome, got)
     }

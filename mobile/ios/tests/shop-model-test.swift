@@ -171,6 +171,14 @@ enum Haptic { static func action() {}; static func success() {} }
         m.lapse(on: "2026-12-29"); precondition(m.counter?.id == "A" && m.bon?.bon.id == "A" && m.bon?.code == nil, "expiré : le code quitte la mémoire")
         m.forget(); precondition(m.counter == nil && m.bon == nil, "un autre membre : l'écran se ferme")
 
+        // La session finit pendant l'échange : la connexion ne s'ouvre que si la feuille est encore là ; fermée par un lien, un mot suffit.
+        for open in [true, false] {
+            let (r, m, item) = await make()
+            r.sheet = .exchange("O"); r.writes = [(401, [:])]; r.onWrite = { if !open { r.sheet = nil } }
+            let out = await m.exchange(item)
+            precondition(open ? out?.outcome == .guest && r.said.isEmpty : out == nil && r.said == ["Reconnecte-toi pour continuer."], "la connexion suit la feuille")
+        }
+
         // Échange confirmé, relecture ratée : solde, bon et offre changent ensemble.
         (r, m, item) = await make()
         r.reads[shopPath] = [(503, [:])]; r.writes = [(200, ["balance": 400])]
