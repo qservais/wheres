@@ -2,7 +2,7 @@ import SwiftUI
 
 // Les pages du Passeport qui restaient au site : le document, les visites passées, le passeport d'une autre ville.
 
-/// Le document : la couverture, puis le feuillet d'identité. Un vrai papier de voyage, sans valeur officielle, et c'est écrit.
+/// Le document : un passeport qu'on ouvre. L'identité est dessous la couverture, qui tourne sur son dos à l'arrivée. Un vrai papier de voyage, sans valeur officielle, et c'est écrit.
 struct DocumentScreen: View {
     let active: Bool
     @ObservedObject var passport: PassportModel
@@ -14,8 +14,7 @@ struct DocumentScreen: View {
         PassportPage(title: "Mon document", active: active) {
             MemberGate(heard: model.heard, waiting: "Chargement de ton document", retry: { passport.retry() }) { d in
                 VStack(alignment: .leading, spacing: T.s6) {
-                    cover(d)
-                    identity(d)
+                    Booklet { cover(d) } inside: { identity(d) }
                     Button { router.nav.push(.me(.identity)) } label: { NavRow(title: "Modifier mon profil", detail: "Pseudo, photo et visibilité") }.buttonStyle(PressStyle())
                 }
             }
@@ -31,7 +30,7 @@ struct DocumentScreen: View {
             if let h = d.handle { Text("@\(h)").font(.body.bold()) }
             if let since = d.since, let month = Jour.month(String(since.prefix(7))) { Text("Membre depuis \(month)").font(.subheadline) }
         }
-        .foregroundStyle(T.crema).padding(.vertical, T.s6).padding(.horizontal, T.s5).frame(maxWidth: .infinity, minHeight: 380)
+        .foregroundStyle(T.crema).padding(.vertical, T.s6).padding(.horizontal, T.s5).frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(T.cobalt)
         .overlay(alignment: .leading) { Rectangle().fill(.clear).frame(width: 1).overlay(DashLine().stroke(T.crema.opacity(0.6), style: StrokeStyle(lineWidth: T.stroke, dash: [6, 6]))).padding(.leading, T.s4) } // la couture
         .accessibilityElement(children: .combine)
@@ -60,6 +59,43 @@ struct DocumentScreen: View {
     }
     @ViewBuilder private func row(_ label: String, _ value: String?) -> some View {
         if let value { VStack(alignment: .leading, spacing: 0) { Text(label).font(.footnote).foregroundStyle(T.muted); Text(value).font(.body.bold()) }.fixedSize(horizontal: false, vertical: true).accessibilityElement(children: .combine) }
+    }
+}
+
+/// Un livret : la couverture se rabat vers la gauche, sur son dos. À l'arrivée elle s'ouvre seule ; on la referme si on veut la voir.
+private struct Booklet<Cover: View, Inside: View>: View {
+    @ViewBuilder let cover: Cover
+    @ViewBuilder let inside: Inside
+    @State private var open = false
+    @State private var met = false
+    @Environment(\.accessibilityReduceMotion) private var still
+    var body: some View {
+        VStack(alignment: .leading, spacing: T.s2) {
+            inside.accessibilityHidden(!open)
+                .background(alignment: .trailing) { T.paperLo.frame(width: T.s4).offset(x: 4, y: 4) } // les pages d'après
+                .overlay {
+                    if still { cover.opacity(open ? 0 : 1).animation(Motion.change, value: open) }
+                    else { cover.modifier(Turned(share: open ? 1 : 0)).animation(.timingCurve(0.45, 0.05, 0.2, 1, duration: 0.75), value: open) }
+                }
+                .onTapGesture { if !open { turn() } }
+            Button(open ? "Voir la couverture" : "Ouvrir", action: turn).buttonStyle(SmallAct())
+        }
+        .task {
+            guard !met else { return }
+            met = true
+            if !still { try? await Task.sleep(nanoseconds: 450_000_000) }
+            open = true
+        }
+    }
+    private func turn() { Haptic.choice(); open.toggle() }
+}
+private struct Turned: ViewModifier, Animatable {
+    var share: Double
+    var animatableData: Double { get { share } set { share = newValue } }
+    func body(content: Content) -> some View {
+        content.overlay(T.espresso.opacity(0.35 * share).allowsHitTesting(false))
+            .rotation3DEffect(.degrees(-100 * share), axis: (x: 0, y: 1, z: 0), anchor: .leading, perspective: 0.16)
+            .opacity(share > 0.9 ? 0 : 1).allowsHitTesting(share < 0.1).accessibilityHidden(share > 0.5) // passé la tranche, elle est hors de l'écran
     }
 }
 private struct DashLine: Shape { func path(in r: CGRect) -> Path { Path { $0.move(to: CGPoint(x: r.midX, y: r.minY)); $0.addLine(to: CGPoint(x: r.midX, y: r.maxY)) } } }
@@ -198,11 +234,11 @@ struct FillScreen: View {
         return VStack(alignment: .leading, spacing: 0) {
             Button { toggle(c.id) } label: {
                 HStack(spacing: T.s3) {
-                    Image(systemName: done ? "checkmark.seal.fill" : on ? "checkmark.circle.fill" : "circle").font(.title3).accessibilityHidden(true)
-                    VStack(alignment: .leading, spacing: 2) { Text(c.name).font(.body.bold()); Text(done ? "Au passeport" : c.address).font(.subheadline).foregroundStyle(T.muted) }.multilineTextAlignment(.leading)
+                    Image(systemName: done ? "checkmark" : on ? "checkmark.circle.fill" : "circle").font(done ? .body : .title3).frame(width: 26).foregroundStyle(done ? T.muted : T.cobalt).accessibilityHidden(true) // déjà là : ni coché, ni à cocher
+                    VStack(alignment: .leading, spacing: 2) { Text(c.name).font(done ? .body : .body.bold()); Text(done ? "Déjà au passeport" : c.address).font(.subheadline).foregroundStyle(T.muted) }.multilineTextAlignment(.leading)
                     Spacer(minLength: 0)
                 }
-                .foregroundStyle(T.cobalt).padding(.vertical, T.s2).frame(maxWidth: .infinity, minHeight: T.rowH, alignment: .leading).contentShape(Rectangle())
+                .foregroundStyle(done ? T.muted : T.cobalt).padding(.vertical, T.s2).frame(maxWidth: .infinity, minHeight: T.rowH, alignment: .leading).contentShape(Rectangle())
             }
             .buttonStyle(PressStyle()).disabled(done).accessibilityElement(children: .combine).accessibilityAddTraits(on ? [.isButton, .isSelected] : .isButton)
             if on { when(c).padding(.bottom, T.s2) }

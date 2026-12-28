@@ -215,6 +215,13 @@ struct Reveal: Equatable {
         if !s.seen { owed = true }
         return s
     }
+    /// Collé ailleurs, à l'instant (la feuille du tampon) : il ne se rejouera pas.
+    mutating func take(_ id: String) {
+        guard let i = queue.firstIndex(where: { $0.id == id }) else { return }
+        let s = queue.remove(at: i)
+        queue.insert(s, at: 0)
+        _ = take()
+    }
     mutating func told() { owed = false }
     /// La collection, sans ceux qui attendent d'être collés.
     func shown(_ stickers: [Passport.Sticker]) -> [Passport.Sticker] { stickers.filter { s in done.contains(s.id) || s.seen && !expected.contains(s.id) && !queue.contains { $0.id == s.id } } }
@@ -328,7 +335,7 @@ enum Jour {
 }
 
 /// Le cachet d'un passage : la matrice, l'encre et l'angle du site, tirés du même identifiant (src/lib/visit-stamps.ts). Le passage garde donc le
-/// même cachet sur le site, dans le journal et sur la feuille du tampon. Il ne dit rien du statut de la visite.
+/// même cachet sur le site, dans le journal et sur la feuille du tampon. Le statut n'y change rien : l'encre plus ou moins sèche, elle, vient d'Encre.
 struct Cachet: Equatable {
     enum Ink: Int { case tomate, cobalt, espresso }
     enum Frame: Int, CaseIterable { case oval, ticket, arch, box, flag, roundrect, lozenge, postmark, octagon, circular }
@@ -342,6 +349,46 @@ struct Cachet: Equatable {
     }
     /// L'angle d'un sticker collé : toujours le même pour le même sticker (BadgeStamp.astro).
     static func tilt(sticker id: String) -> Double { Double(Int(id.unicodeScalars.reduce(UInt32(2_166_136_261)) { ($0 ^ $1.value) &* 16_777_619 } % 13) - 6) }
+}
+
+/// Comment l'encre a pris : toujours pareil pour le même passage. Des fractions du côté du cachet ; InkMask les dessine.
+struct Encre: Equatable {
+    struct Worn: Equatable { let x, y, r, lost: Double }
+    struct Dot: Equatable { let x, y, r: Double }
+    /// Le côté où le tampon a appuyé, en radians, et ce qui reste d'encre à l'opposé.
+    let lean: Double, light: Double
+    let worn: [Worn], dots: [Dot]
+    /// `pale` : une visite notée, sans confirmation. Un tampon presque à sec.
+    init(_ id: String, pale: Bool = false) {
+        var seed = id.unicodeScalars.reduce(UInt64(14_695_981_039_346_656_037)) { ($0 ^ UInt64($1.value)) &* 1_099_511_628_211 }
+        func next(_ from: Double, _ to: Double) -> Double { // splitmix64
+            seed &+= 0x9E37_79B9_7F4A_7C15
+            var z = seed
+            z = (z ^ (z >> 30)) &* 0xBF58_476D_1CE4_E5B9; z = (z ^ (z >> 27)) &* 0x94D0_49BB_1331_11EB; z ^= z >> 31
+            return from + (to - from) * Double(z >> 11) / Double(1 << 53)
+        }
+        lean = next(0, 2 * .pi); light = pale ? 0.55 : 0.78
+        worn = (0..<(pale ? 9 : 5)).map { _ in Worn(x: next(0, 1), y: next(0, 1), r: next(0.08, 0.2), lost: pale ? next(0.4, 0.75) : next(0.25, 0.55)) }
+        dots = (0..<(pale ? 150 : 90)).map { _ in Dot(x: next(0, 1), y: next(0, 1), r: next(0.002, 0.009)) }
+    }
+}
+
+/// Les pages du passeport : la première garde une place pour le prochain tampon, les autres sont pleines. Sur chacune, du plus ancien au plus récent.
+enum Folio {
+    static let places = 6
+    static func pages(_ visits: [Passport.Visit]) -> [[Passport.Visit]] {
+        var rest = visits[...], out = [Array(rest.prefix(places - 1).reversed())]
+        rest = rest.dropFirst(places - 1)
+        while !rest.isEmpty { out.append(rest.prefix(places).reversed()); rest = rest.dropFirst(places) }
+        return out
+    }
+    /// « octobre à décembre 2026 », « décembre 2025 à janvier 2026 », « décembre 2026 » ; sans date : nil.
+    static func span(_ page: [Passport.Visit]) -> String? {
+        let keys = page.compactMap { $0.day.map { String($0.prefix(7)) } }
+        guard let first = keys.min(), let last = keys.max(), let a = Jour.month(first), let b = Jour.month(last) else { return nil }
+        if first == last { return b }
+        return (first.prefix(4) == last.prefix(4) ? String(a.split(separator: " ")[0]) : a) + " à " + b
+    }
 }
 
 /// « 1 passage », « 2 passages » : le singulier vaut pour zéro, comme en français.

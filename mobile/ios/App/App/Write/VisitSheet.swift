@@ -12,7 +12,7 @@ struct VisitSheet: View {
 
     var body: some View {
         let f = model.facts[id], draft = model.drafts.visits[id] ?? VisitDraft()
-        WriteFrame(title: f.map { $0.drink.isEmpty && $0.note == nil && $0.photo == nil } == true ? "Compléter ce passage" : "Corriger ce passage", detail: f.map { "\($0.spot.name), \(Jour.full($0.day))" }) {
+        WriteFrame(title: f.map { $0.drink.isEmpty && $0.note == nil && $0.photo == nil } == true ? "Compléter ce passage" : "Corriger ce passage", detail: f?.spot.name) {
             if let f { form(f, draft) } else {
                 switch state {
                 case .waiting, .ready: Waiting(label: "Chargement du passage").frame(height: 240)

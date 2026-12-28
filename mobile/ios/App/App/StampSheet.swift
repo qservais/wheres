@@ -10,7 +10,7 @@ struct StampSheet: View {
     let before: Stamp.Day
     @EnvironmentObject private var router: AppRouter
     @Environment(\.dismiss) private var dismiss
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.dynamicTypeSize) private var size
     @State private var flow = Stamp.Flow()
     @State private var message: String?
     @State private var ticket: Stamp.Ticket?
@@ -21,7 +21,6 @@ struct StampSheet: View {
     @State private var noted = false
     /// La réponse perdue portait sur un autre jour : c'est le journal du site qui dira si la visite y est.
     @State private var lostOtherDay = false
-    @State private var sealed = false
     @State private var tall: CGFloat = 0
     /// Le jour du dernier envoi : passé minuit, « rien aujourd'hui » n'en dit plus rien.
     @State private var sentOn = ""
@@ -31,16 +30,22 @@ struct StampSheet: View {
 
     private static var locationAllowed: Bool { [.authorizedWhenInUse, .authorizedAlways].contains(CLLocationManager().authorizationStatus) }
 
+    /// Rien d'autre à lire ni à décider : le ticket.
+    private var title: String? { ticket != nil ? nil : flow.phase == .done ? "Tamponné aujourd’hui" : before.confirmed == true ? nil : "Ma visite" }
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 16) {
-                if let ticket { done(ticket) } else if flow.phase == .done { known } else if before.confirmed == true { again } else { choose }
+        VStack(spacing: 0) {
+            head.background(Measure())
+            ScrollView {
+                VStack(alignment: .leading, spacing: T.s4) {
+                    if let ticket { StampMoment(ticket: ticket, cafe: cafe, passport: router.passport) } else if flow.phase == .done { known } else if before.confirmed == true { again } else { choose }
+                }
+                .padding(.horizontal, T.s4).padding(.top, T.s1).padding(.bottom, T.s4).background(Measure())
             }
-            .padding(.horizontal, T.s4).padding(.top, 28).padding(.bottom, 16)
-            .background { GeometryReader { g in Color.clear.onAppear { tall = g.size.height }.onChange(of: g.size.height) { tall = $0 } } }
+            if let ticket { foot(ticket).background(Measure()) }
         }
+        .onPreferenceChange(Tall.self) { tall = $0 }
         .background(T.crema.ignoresSafeArea())
-        .presentationDetents(tall > 0 ? [.height(tall)] : [.medium]) // à la taille de ce qu'elle dit ; plus haut que l'écran, elle défile
+        .presentationDetents(size.isAccessibilitySize ? [.large] : tall > 0 ? [.height(tall)] : [.medium]) // à la taille de ce qu'elle dit ; plus haut que l'écran, elle défile
         .presentationDragIndicator(.visible)
         .interactiveDismissDisabled(flow.busy) // pas de retour pendant l'envoi
         .onChange(of: flow.busy) { router.stampBusy = $0 }
@@ -49,19 +54,29 @@ struct StampSheet: View {
         #if DEBUG
         .onChange(of: router.anchor) { step in // pilote de debug : « scroll:feuille:confirmer », « scroll:feuille:noter », « scroll:feuille:fermer »
             guard let step, step.hasPrefix("feuille:") else { return }
-            if step == "feuille:fermer" { dismiss() } else if step == "feuille:verifier" { verify() } else if !Debug.mayWrite(step) {} else if step == "feuille:confirmer" { confirm(); confirm() } else if step == "feuille:noter" { note() } // deux touchers : un seul envoi
+            if step == "feuille:fermer" { dismiss() } else if step == "feuille:verifier" { verify() } else if !Debug.mayWrite(step) {} else if step == "feuille:confirmer" { confirm(); confirm() } else if step == "feuille:noter" { note() } else if step == "feuille:hier" { day = Date().addingTimeInterval(-86400) } // deux touchers : un seul envoi
             router.anchor = nil
         }
         #endif
     }
 
+    /// Le café, et « Fermer » toujours au même endroit, même en très grand texte.
+    private var head: some View {
+        HStack(alignment: .top, spacing: T.s3) {
+            VStack(alignment: .leading, spacing: 2) {
+                if let title { SectionTitle(text: title) }
+                Text(cafe.shortName).font(.subheadline.weight(.semibold)).foregroundStyle(title == nil ? T.cobalt : T.muted).fixedSize(horizontal: false, vertical: true)
+            }
+            .frame(maxWidth: .infinity, minHeight: T.tap, alignment: .leading)
+            Button { dismiss() } label: { Image(systemName: "xmark").font(.body.bold()).foregroundStyle(T.cobalt).frame(width: T.tap, height: T.tap).background(Circle().fill(T.paperHi)).contentShape(Circle()) }
+                .buttonStyle(PressStyle()).disabled(flow.busy).opacity(flow.busy ? 0.4 : 1).accessibilityLabel("Fermer")
+        }
+        .padding(.horizontal, T.s4).padding(.top, T.s5).padding(.bottom, T.s2)
+    }
+
     // MARK: Choisir
 
     @ViewBuilder private var choose: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            SectionTitle(text: "Ma visite")
-            Text(cafe.shortName).font(.subheadline.weight(.semibold)).foregroundStyle(T.muted)
-        }
         if confirmOnly { Label("Visite notée aujourd’hui", systemImage: "book.closed").font(.subheadline.bold()).foregroundStyle(T.cobalt) }
         if let message {
             HStack(spacing: 10) {
@@ -79,34 +94,44 @@ struct StampSheet: View {
             } else {
                 Button("Vérifier sur la fiche du site") { dismiss(); router.stampOnSite(cafe, fresh: true) }.buttonStyle(ActStyle(main: true))
             }
-            Button("Fermer") { dismiss() }.buttonStyle(ActStyle())
         } else {
             options
         }
     }
 
+    /// Une autre date qu'aujourd'hui : elle se note, elle ne se confirme pas (Stamp.fields).
+    private var past: Bool { day.map { Heure.key($0) != Heure.key(Date()) } ?? false }
+
     @ViewBuilder private var options: some View {
-        VStack(spacing: 12) {
-            Button { confirm() } label: { Label("Confirmer sur place", systemImage: "location.fill") }.buttonStyle(ActStyle(main: true))
-            if !confirmOnly { Button { note() } label: { Label("Noter ma visite", systemImage: "book.closed") }.buttonStyle(ActStyle()) }
-        }
-        .disabled(flow.busy) // l'envoi est parti : les boutons se voient inactifs (ActStyle)
-        if refused { settings }
-        Text(Self.locationAllowed ? "Ta position est lue une fois, quand tu touches, puis oubliée." : AppRouter.isV3 ? "« Confirmer sur place » demande ta position : elle est lue une fois, puis oubliée." : "La position se permet sur la page du café : « Confirmer sur place » t’y emmène.")
-            .font(.footnote).foregroundStyle(T.muted).fixedSize(horizontal: false, vertical: true)
-        if !confirmOnly { // une visite déjà notée aujourd'hui se confirme aujourd'hui
-            DisclosureGroup {
-                // Le jour est celui de Bruxelles, comme au serveur, où que soit le téléphone.
-                DatePicker("Date de ta visite", selection: Binding { day ?? Date() } set: { day = $0 }, in: (Heure.date("2000-01-01") ?? .distantPast)...Date(), displayedComponents: .date)
-                    .environment(\.locale, Locale(identifier: "fr_BE")).environment(\.calendar, Cafe.calendar).environment(\.timeZone, Cafe.calendar.timeZone)
-                    .font(.body).foregroundStyle(T.cobalt).padding(.top, 8)
-            } label: {
-                Label("Un autre jour ?", systemImage: "calendar").font(.body.bold())
+        VStack(alignment: .leading, spacing: T.s5) {
+            if !past {
+                VStack(alignment: .leading, spacing: T.s2) {
+                    Button { confirm() } label: { Label("Confirmer sur place", systemImage: "location.fill") }.buttonStyle(ActStyle(main: true)).disabled(flow.busy) // l'envoi est parti : le bouton se voit inactif (ActStyle)
+                    fine(Self.locationAllowed ? "Ta position est lue une fois, quand tu touches, puis oubliée." : AppRouter.isV3 ? "Demande ta position : elle est lue une fois, puis oubliée." : "La position se permet sur la page du café : « Confirmer sur place » t’y emmène.")
+                    if refused { settings }
+                }
             }
-            .disclosureGroupStyle(Unfold())
-            .disabled(flow.busy)
+            if !confirmOnly { // une visite déjà notée aujourd'hui se confirme aujourd'hui
+                VStack(alignment: .leading, spacing: T.s2) {
+                    Button { note() } label: { Text("Noter ma visite") }.buttonStyle(ActStyle(main: past)).disabled(flow.busy)
+                    fine("Sans position : elle remplit ton passeport, pas le classement.")
+                    when
+                }
+            }
         }
-        Button("Annuler") { dismiss() }.buttonStyle(ActStyle()).disabled(flow.busy)
+    }
+    private func fine(_ text: String) -> some View { Text(text).font(.footnote).foregroundStyle(T.muted).fixedSize(horizontal: false, vertical: true) }
+
+    /// La date, en une ligne : aujourd'hui, ou celle d'une visite passée. Le jour est celui de Bruxelles, comme au serveur, où que soit le téléphone.
+    private var when: some View {
+        let line = size.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: T.s1)) : AnyLayout(HStackLayout(spacing: T.s2))
+        return line {
+            Text("Date de ta visite").font(.subheadline).foregroundStyle(T.cobalt).accessibilityHidden(true)
+            if !size.isAccessibilitySize { Spacer(minLength: T.s2) }
+            DatePicker("Date de ta visite", selection: Binding { day ?? Date() } set: { day = $0 }, in: (Heure.date("2000-01-01") ?? .distantPast)...Date(), displayedComponents: .date).labelsHidden()
+                .environment(\.locale, Locale(identifier: "fr_BE")).environment(\.calendar, Cafe.calendar).environment(\.timeZone, Cafe.calendar.timeZone)
+        }
+        .frame(minHeight: T.tap).disabled(flow.busy)
     }
 
     /// « Confirmer sur place » : une lecture de position, une seule. Pas encore permise : le téléphone pose sa question (V2 : la page du café la pose).
@@ -156,12 +181,9 @@ struct StampSheet: View {
             router.map.visited.insert(cafe.id) // son rond passe en Tomate sur la Carte
             if !got.back { router.visitRecorded(confirmed: got.status == .confirmed) }
             router.passport.won(got.won)
-            ticket = got
+            router.passport.keep(Stamp.Trace(got, now: Date()), cafe.id)
+            ticket = got // la suite est à StampMoment : le cachet, les stickers, les woffees
             UIAccessibility.post(notification: .screenChanged, argument: "\(got.title) \(got.text)") // un nouvel écran : VoiceOver s'y pose
-            guard got.fresh else { return } // rien de nouveau confirmé : ni cachet, ni vibration
-            withAnimation(reduceMotion ? Motion.change : Motion.press) { sealed = true }
-            if !reduceMotion { try? await Task.sleep(nanoseconds: UInt64(DesignTokens.tTouch * 1_000_000_000)) }
-            Haptic.action() // le choc, quand l'encre touche le papier
             return
         }
         var status: Int?, left = true
@@ -193,7 +215,7 @@ struct StampSheet: View {
         if AppRouter.isV3, !otherDate, !later, day?.signedIn == false { flow.failed(); dismiss(); return router.signIn(for: cafe, stamp: true) } // au retour, la feuille se rouvre sur ce que le site sait
         let found = Stamp.afterLost(day: day, otherDate: otherDate, dayChanged: later)
         flow.checked(found)
-        if case .recorded = found, life == router.passport.life { router.store.visited([cafe.id]); router.webStale = true }
+        if case .recorded = found, life == router.passport.life { router.store.visited([cafe.id]); router.webStale = true; router.passport.keep(Stamp.Trace(day, now: Date()), cafe.id) }
         switch found {
         case .site: lostOtherDay = otherDate || later; say(lostOtherDay ? Stamp.Failure.otherDay : Stamp.Failure.unknown)
         case .retry: say(Stamp.Failure.nothing)
@@ -219,10 +241,7 @@ struct StampSheet: View {
         TimelineView(.everyMinute) { tick in
             let state = Stamp.Back(first: before.confirmedAt, held: router.passport.stickers.contains { $0.id == "rebonjour" }, now: tick.date), copy = state.copy(first: before.confirmedAt)
             VStack(alignment: .leading, spacing: 16) {
-                VStack(alignment: .leading, spacing: 4) {
-                    SectionTitle(text: copy.title)
-                    Text(cafe.shortName).font(.subheadline.weight(.semibold)).foregroundStyle(T.muted)
-                }
+                SectionTitle(text: copy.title)
                 if !copy.text.isEmpty { Text(copy.text).font(.body).foregroundStyle(T.cobalt).fixedSize(horizontal: false, vertical: true) }
                 if let message {
                     HStack(spacing: 10) {
@@ -236,7 +255,6 @@ struct StampSheet: View {
                     if refused { settings }
                     if state == .held { Button("Voir mon journal") { dismiss(); router.journal(of: cafe) }.buttonStyle(ActStyle(main: true)) }
                     if state == .stale { Button("Actualiser") { dismiss(); router.stamp(cafe) }.buttonStyle(ActStyle(main: true)) } // minuit est passé
-                    Button("Fermer") { dismiss() }.buttonStyle(ActStyle())
                 }
                 .disabled(flow.busy)
             }
@@ -248,69 +266,31 @@ struct StampSheet: View {
     private static let knownText = "La réponse s’était perdue, mais ta visite est bien enregistrée et confirmée."
     /// La réponse s'est perdue, la relecture dit que la visite du jour est confirmée : on le dit, sans ticket deviné ni cachet.
     @ViewBuilder private var known: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            SectionTitle(text: "Tamponné aujourd’hui")
-            Text(Self.knownText).font(.body).foregroundStyle(T.cobalt).fixedSize(horizontal: false, vertical: true)
-        }
-        .accessibilityElement(children: .combine)
-        VStack(spacing: 12) {
-            if AppRouter.isV3 { Button("Voir mon journal") { dismiss(); router.journal(of: cafe) }.buttonStyle(ActStyle(main: true)) }
-            else { Button("Voir sur la fiche du site") { dismiss(); router.stampOnSite(cafe, fresh: true) }.buttonStyle(ActStyle(main: true)) }
-            Button("Fermer") { dismiss() }.buttonStyle(ActStyle())
-        }
+        Text(Self.knownText).font(.body).foregroundStyle(T.cobalt).fixedSize(horizontal: false, vertical: true)
+        if AppRouter.isV3 { Button("Voir mon journal") { dismiss(); router.journal(of: cafe) }.buttonStyle(ActStyle(main: true)) }
+        else { Button("Voir sur la fiche du site") { dismiss(); router.stampOnSite(cafe, fresh: true) }.buttonStyle(ActStyle(main: true)) }
     }
 
-    @ViewBuilder private func done(_ t: Stamp.Ticket) -> some View {
-        if t.fresh {
-            CachetView(id: t.visitId, day: Heure.key(t.confirmedAt ?? Date()), side: 136).frame(maxWidth: .infinity).padding(.vertical, T.s2)
-                .scaleEffect(sealed || reduceMotion ? 1 : 1.35).opacity(sealed ? 1 : 0)
-        }
-        VStack(alignment: .leading, spacing: 10) {
-            SectionTitle(text: t.title)
-            Text(t.text).font(.body).foregroundStyle(T.cobalt).fixedSize(horizontal: false, vertical: true)
-            if !t.lines.isEmpty || t.woffees > 0 {
-                Hairline()
-                ForEach(Array(t.lines.enumerated()), id: \.offset) { _, line in // lignes du journal, dans l'ordre du serveur
-                    row(line.label, "+\(line.amount)")
-                }
-                if t.woffees > 0 { row("Woffees gagnés", "+\(t.woffees)", strong: true) }
-            }
-            ForEach(t.context, id: \.self) { Text($0).font(.subheadline).foregroundStyle(T.cobalt).fixedSize(horizontal: false, vertical: true) }
-            if let n = t.visitsHere, n > 0, t.context.isEmpty { Text(n == 1 ? "1 passage ici." : "\(n) passages ici.").font(.subheadline).foregroundStyle(T.cobalt) }
-            if t.stickers > 0 {
-                Text(t.stickers == 1 ? "1 sticker gagné : il t’attend dans ton Passeport." : "\(t.stickers) stickers gagnés : ils t’attendent dans ton Passeport.")
-                    .font(.subheadline.bold()).foregroundStyle(T.cobalt).fixedSize(horizontal: false, vertical: true)
-            }
-        }
-        .padding(.horizontal, T.s5).padding(.vertical, T.s4).frame(maxWidth: .infinity, alignment: .leading).background(TicketShape().fill(T.paperHi)).overlay(TicketShape().strokeBorder(T.hairline, lineWidth: T.stroke))
-        .accessibilityElement(children: .combine)
-        if AppRouter.isV3 {
-            if let bon = t.bon { BonAsk(title: bon.title) { dismiss(); router.visit(ShopScreen.bon(bon.id).site) } }
-            if let q = t.question { QuestionAsk(question: q, visit: t.visitId) }
-        }
-        VStack(spacing: 12) {
+    /// Toujours en vue, quel que soit le ticket.
+    @ViewBuilder private func foot(_ t: Stamp.Ticket) -> some View {
+        Group {
             if AppRouter.isV3 {
                 Button("Compléter mon passage") { router.write(.visit(t.visitId)) }.buttonStyle(ActStyle(main: true)).accessibilityHint("Boisson, note et photo, facultatives")
             } else if let url = t.url(cafe: cafe.url) {
                 Button("Voir mon ticket") { dismiss(); router.passport.shownOnSite(t.won); router.showTicket(cafe, url) }.buttonStyle(ActStyle(main: true))
                     .accessibilityHint("Ouvre le ticket complet sur le site : stickers, note, photo")
             }
-            Button("Fermer") { dismiss() }.buttonStyle(ActStyle())
         }
-    }
-
-    private func row(_ label: String, _ amount: String, strong: Bool = false) -> some View {
-        HStack(alignment: .firstTextBaseline) {
-            Text(label).fixedSize(horizontal: false, vertical: true)
-            Spacer(minLength: 12)
-            Text(amount).monospacedDigit()
-        }
-        .font(strong ? .body.bold() : .body).foregroundStyle(T.cobalt)
+        .padding(.horizontal, T.s4).padding(.top, T.s2).padding(.bottom, T.s3)
     }
 }
 
+/// La hauteur de la feuille : la somme de ses trois étages.
+private struct Tall: PreferenceKey { static var defaultValue: CGFloat { 0 }; static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) { value += nextValue() } }
+private struct Measure: View { var body: some View { GeometryReader { g in Color.clear.preference(key: Tall.self, value: g.size.height) } } }
+
 /// Le ticket demande si le bon de ce café vient de servir : personne d'autre ne peut le dire. Il se déclare sur le bon, qui redemande.
-private struct BonAsk: View {
+struct BonAsk: View {
     let title: String
     let open: () -> Void
     var body: some View {
@@ -322,7 +302,7 @@ private struct BonAsk: View {
 }
 
 /// La question facultative du site après une visite confirmée. Une seule réponse, la première ; elle ne change rien à la fiche.
-private struct QuestionAsk: View {
+struct QuestionAsk: View {
     let question: Stamp.Question
     let visit: String
     @EnvironmentObject private var router: AppRouter
