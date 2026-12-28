@@ -10,15 +10,16 @@ test.describe('dans l’app', () => {
   });
 
   test('adresse → écran du code, sans bouton Google', async ({ page }) => {
+    const email = `e2e-app-${Date.now()}@example.com`; // le plafond d'envois compte par adresse
     await page.goto('/fr/connexion/?next=%2Ffr%2Ffavorites%2F');
     await expect(page.getByRole('button', { name: 'Continuer avec Google' })).toHaveCount(0);
     await expect(page.getByRole('button', { name: 'Recevoir un lien de connexion' })).toHaveCount(0);
 
-    await page.getByLabel('Adresse e-mail').fill('e2e-app@example.com');
+    await page.getByLabel('Adresse e-mail').fill(email);
     await page.getByRole('button', { name: 'Recevoir un code' }).click();
 
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('Tape ton code');
-    await expect(page.getByText('e2e-app@example.com')).toBeVisible();
+    await expect(page.getByText(email)).toBeVisible();
     const code = page.getByLabel('Code à 6 chiffres');
     await expect(code).toHaveAttribute('inputmode', 'numeric');
     await expect(code).toHaveAttribute('autocomplete', 'one-time-code');
@@ -107,6 +108,18 @@ test.describe('sur le web, repli par code', () => {
     await page.getByLabel('Code à 6 chiffres').fill(sent!);
     await page.getByRole('button', { name: 'Valider' }).click();
     await expect(page).toHaveURL(/\/fr\/favorites\/$/);
+  });
+
+  test('sixième demande de l’heure : le refus dit combien de temps attendre, l’adresse reste saisie', async ({ page }) => {
+    const field = page.getByLabel('Adresse e-mail'), send = page.getByRole('button', { name: 'Recevoir un lien de connexion' });
+    for (let i = 0; i < 6; i++) {
+      await page.goto('/fr/connexion/');
+      await field.fill(`plafond-${email}`);
+      await send.click();
+      if (i < 5) await expect(page.getByRole('heading', { level: 1 })).toHaveText('Va voir ta boîte mail');
+    }
+    await expect(page.locator('p[role="alert"]')).toHaveText(/^Trop de demandes pour cette adresse\. Réessaie dans \d+\u00A0minutes\.$/);
+    await expect(field).toHaveValue(`plafond-${email}`);
   });
 
   test('lien refroidi ou déjà servi : le code est proposé à côté d’un nouveau lien', async ({ page }) => {
