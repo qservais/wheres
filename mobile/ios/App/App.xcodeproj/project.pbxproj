@@ -48,6 +48,7 @@
 		C0FFEE2190000000000000D5 /* CafeGuide.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0FFEE2190000000000000E5 /* CafeGuide.swift */; };
 		C0FFEE2190000000000000D6 /* DesignTokens.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0FFEE2190000000000000E6 /* DesignTokens.swift */; };
 		C0FFEE2190000000000000D7 /* BowlbyOne-Regular.ttf in Resources */ = {isa = PBXBuildFile; fileRef = C0FFEE000000000000000016 /* BowlbyOne-Regular.ttf */; };
+		C0FFEE2190000000000000D8 /* StampSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0FFEE2190000000000000E8 /* StampSheet.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -123,6 +124,7 @@
 		C0FFEE2190000000000000E4 /* CafeView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CafeView.swift; sourceTree = "<group>"; };
 		C0FFEE2190000000000000E5 /* CafeGuide.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CafeGuide.swift; sourceTree = "<group>"; };
 		C0FFEE2190000000000000E6 /* DesignTokens.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DesignTokens.swift; sourceTree = "<group>"; };
+		C0FFEE2190000000000000E8 /* StampSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StampSheet.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -195,6 +197,7 @@
 				C0FFEE0000000000000000B3 /* StickersPlugin.swift */,
 				C0FFEE0000000000000000F2 /* TourPlugin.swift */,
 				C0FFEE0000000000000000E2 /* LaunchIntro.swift */,
+				C0FFEE2190000000000000E8 /* StampSheet.swift */,
 				C0FFEE2190000000000000E4 /* CafeView.swift */,
 				C0FFEE2190000000000000E3 /* ExploreView.swift */,
 				C0FFEE2190000000000000E2 /* NativeKit.swift */,
@@ -397,6 +400,7 @@
 				C0FFEE0000000000000000F4 /* CoffeeTour.swift in Sources */,
 				C0FFEE0000000000000000F6 /* TourPlugin.swift in Sources */,
 				C0FFEE0000000000000000E1 /* LaunchIntro.swift in Sources */,
+				C0FFEE2190000000000000D8 /* StampSheet.swift in Sources */,
 				C0FFEE2190000000000000D6 /* DesignTokens.swift in Sources */,
 				C0FFEE2190000000000000D5 /* CafeGuide.swift in Sources */,
 				C0FFEE2190000000000000D4 /* CafeView.swift in Sources */,

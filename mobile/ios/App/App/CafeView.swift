@@ -24,6 +24,8 @@ struct CafeView: View {
     @State private var favorite: Bool?
     /// Une requête est partie : le toucher suivant attend sa réponse (pas de double envoi).
     @State private var sending: Set<AppRouter.SiteAPI> = []
+    @State private var likeEpoch = MemberState.Epoch()
+    @State private var favEpoch = MemberState.Epoch()
     /// La photo a quitté le haut de l'écran : la barre prend un fond Crema opaque, et le nom du café.
     @State private var pastPhoto = false
 
@@ -71,20 +73,23 @@ struct CafeView: View {
 
     // MARK: Cœur et signet, par le site
 
-    /// Cœurs, le mien, signet et connexion, lus sur le site en un aller-retour. Une part dont la bascule est en cours n'est pas écrasée.
-    /// `before` : la lecture qui précède une bascule depuis un état inconnu, la seule qui écrit pendant un envoi.
-    @discardableResult private func readState(before: AppRouter.SiteAPI? = nil) async -> Bool {
+    /// Cœurs, le mien, signet et connexion, lus sur le site en un aller-retour. Une lecture partie avant une bascule n'écrase pas son
+    /// résultat (MemberState.Epoch).
+    @discardableResult private func readState() async -> Bool {
+        let (likeAt, favAt) = (likeEpoch.count, favEpoch.count)
         guard let id = router.cafe(route)?.id, let state = await router.memberState(cafeId: id) else { return false }
-        if let n = state.likes, before == .like || !sending.contains(.like) { likes = n; liked = state.liked }
-        if state.signedIn != nil, before == .favorite || !sending.contains(.favorite) { favorite = state.favorite }
+        if let n = state.likes, likeEpoch.accepts(readStartedAt: likeAt) { likes = n; liked = state.liked }
+        if state.signedIn != nil, favEpoch.accepts(readStartedAt: favAt) { favorite = state.favorite }
         return state.likes != nil
     }
 
-    /// Commandes de démonstration du pilote, absentes d'une app publiée : « act:fav » (signet), « demo:actifs » (cœur et signet actifs à
+    /// Commandes de démonstration du pilote, absentes d'une app publiée : « act:fav » (signet), « act:like » (cœur), « act:journal », « demo:actifs » (cœur et signet actifs à
     /// l'affichage, sans rien écrire sur le site), « demo:echec » (le message d'échec).
     private func debug(_ id: String, _ cafe: Cafe) -> Bool {
         #if DEBUG
-        if id == "act:fav" { keep(cafe); return true }
+        if id == "act:fav" { if Debug.mayWrite(id) { keep(cafe) }; return true }
+        if id == "act:like" { if Debug.mayWrite(id) { like(cafe) }; return true }
+        if id == "act:journal" { router.journal(cafe); return true }
         if id == "demo:actifs" { liked = true; likes = (likes ?? 0) + 1; favorite = true; return true }
         if id == "demo:echec" { say(Self.failed); return true }
         #endif
@@ -103,23 +108,25 @@ struct CafeView: View {
     private var onScreen: Bool { router.path.last == .cafe(route) && !router.showsWeb }
 
     /// Interrupteur du site (POST /api/likes/), ouvert à tous. État inconnu : on le relit d'abord, pour ne pas retirer un cœur qu'on voulait
-    /// donner. L'affichage change tout de suite ; la réponse le confirme, un échec l'annule et se dit.
+    /// donner. L'affichage change tout de suite ; la réponse le confirme, un refus l'annule, une réponse perdue le rend inconnu
+    /// (MemberState.afterToggle) ; un échec se dit.
     private func like(_ cafe: Cafe) {
         guard sending.insert(.like).inserted else { return }
         Task {
             defer { sending.remove(.like); Task { await readState() } }
             if MemberState.heartTap(liked: liked) == .read {
-                await readState(before: .like)
+                await readState()
                 if liked == nil { return say(Self.failed) }
             }
+            likeEpoch.toggled()
             let was = (liked, likes), now = !(liked ?? false)
             Kit.impact()
             liked = now
             likes = likes.map { max(0, $0 + (now ? 1 : -1)) }
-            if let r = await router.toggle(.like, cafeId: cafe.id), r.status == 200, let on = r.body["liked"] as? Bool {
-                liked = on
-                likes = r.body["count"] as? Int ?? likes
-            } else { (liked, likes) = was; say(Self.failed) }
+            let r = await router.toggle(.like, cafeId: cafe.id)
+            likeEpoch.toggled() // une lecture partie pendant la bascule a pu lire l'état d'avant l'écriture
+            liked = MemberState.afterToggle(status: r?.status, answer: r?.body["liked"] as? Bool, was: was.0)
+            if r?.status == 200, liked != nil { likes = r?.body["count"] as? Int ?? likes } else { likes = was.1; say(Self.failed) }
         }
     }
 
@@ -129,23 +136,25 @@ struct CafeView: View {
         guard sending.insert(.favorite).inserted else { return }
         Task {
             defer { sending.remove(.favorite); Task { await readState() } }
-            if MemberState.bookmarkTap(signedIn: router.signedIn, favorite: favorite) == .read { await readState(before: .favorite) }
+            if MemberState.bookmarkTap(signedIn: router.signedIn, favorite: favorite) == .read { await readState() }
             switch MemberState.bookmarkTap(signedIn: router.signedIn, favorite: favorite) {
             case .read: return say(Self.failed)
             case .signIn: return onScreen ? router.signIn(for: cafe) : ()
             case .toggle: break
             }
+            favEpoch.toggled()
             let was = favorite
             Kit.impact()
             favorite = !(favorite ?? false)
             let r = await router.toggle(.favorite, cafeId: cafe.id)
-            if let r, r.status == 200, let on = r.body["favorite"] as? Bool {
-                favorite = on
+            favEpoch.toggled()
+            favorite = MemberState.afterToggle(status: r?.status, answer: r?.body["favorite"] as? Bool, was: was)
+            if r?.status == 200, let on = favorite {
                 UIAccessibility.post(notification: .announcement, argument: on ? "Ajouté à « À visiter »" : "Retiré de « À visiter »")
+            } else if r?.status == 401 {
+                if onScreen { router.signIn(for: cafe) } // session perdue : la connexion, si cette fiche est toujours à l'écran
             } else {
-                favorite = was
-                // Session perdue : la connexion, si cette fiche est toujours à l'écran. Tout autre échec se dit.
-                if r?.status == 401 { if onScreen { router.signIn(for: cafe) } } else { say(Self.failed) }
+                say(Self.failed)
             }
         }
     }

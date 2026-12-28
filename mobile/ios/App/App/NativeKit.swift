@@ -154,6 +154,7 @@ struct SectionTitle: View {
     let text: String
     var body: some View {
         Text(text.uppercased(with: Locale(identifier: "fr"))).font(Kit.display(20, relativeTo: .title3)).foregroundStyle(T.cobalt)
+            .minimumScaleFactor(0.5) // très grand texte : un mot long rétrécit plutôt que de se couper
             .fixedSize(horizontal: false, vertical: true).accessibilityAddTraits(.isHeader)
     }
 }
