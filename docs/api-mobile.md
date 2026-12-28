@@ -299,6 +299,27 @@ Au-delà de 20 appels par minute : 429, avec `Retry-After: 60`, et rien n'est at
 - `labels` : le nom de chaque étiquette citée. `mine` : l'avis du membre ; un `status` autre que `published` veut dire « masqué le temps d'être relu ».
 - `form` : `null` sans session. `{ "canWrite": true, "max": 280, "groups": [{ "name": "À boire", "tags": [{ "tag": "espresso", "label": "Bon espresso" }] }] }`. `canWrite` faux : il faut d'abord un tampon confirmé ici. `groups` vide : on écrit directement.
 
+### Proposer un café ou une correction
+
+`GET /api/contributions/form/?cafe={id}` : public, cinq minutes de cache. Le formulaire se remplit sans compte ; l'envoi en demande un. Sans `cafe`, un nouveau café. 404 si la fiche n'est pas visible.
+
+`{ "cafe": { id, name, address, postalCode, status, "hours": [{ weekday, opens, closes }] }, "kinds": [{ kind, label, detail }], "attributes": [{ id, label, "present": true }], "texts": { "days": "Quels jours sont à corriger ?", … } }`. `weekday` : 0 pour lundi. `texts` : tous les mots de la page, par leur clé dans `src/i18n/fr.json` sans `contrib.`.
+
+Envoi, `POST /api/contributions/`, en plus de `type`, `cafeId` et `cle` (8 à 64 lettres, chiffres ou tirets, tirée une fois par proposition : la même ne crée rien deux fois). `texte` (500 caractères) et `photo` sont acceptés partout.
+
+| `type` | Champs |
+|---|---|
+| `hours` | `jour` répété (0 à 6) ; par jour `j0` = `open`, `closed` ou `unknown` ; ouvert : `j0-o1`, `j0-c1`, et avec `j0-deux=oui`, `j0-o2`, `j0-c2` |
+| `exception` | `date` (AAAA-MM-JJ), `etat` = `open` ou `closed` ; ouvert : `ex-o1`, `ex-c1` |
+| `closure` | `etat` = `temporary`, `permanent` ou `reopened` (si la fiche n'est pas `published`) ; `du`, `au` facultatifs ; `texte` obligatoire pour `permanent` |
+| `address` | `adresse`, `cp?`, `demenage` = `oui` ou `non` |
+| `attribute` | `attribut`, `valeur` = `yes`, `no` ou `unknown` |
+| `photo` | `photo`, `usage` = `proof` ou `gallery` ; galerie : `credit`, et `droits`, `publication`, `personnes` à `oui`, trois accords cochés par le membre, jamais d'avance |
+| `other` | `texte` |
+| `new_place` | `nom`, `ville`, `adresse` ou `lien`, `texte?`, `photo?`. 409 avec `matches` : des fiches ressemblent ; `autre=oui` confirme que c'est une autre adresse |
+
+201 : créée. 200 : déjà reçue. 429 : trop d'envois (texte simple ou `{ error, message }`). 413 : plus de 9 Mo.
+
 ## Carte
 
 `/api/cafes.json` suffit pour les points, les filtres, l'état d'ouverture, la photo et la distance (calculée sur l'appareil). Il n'y manque que ce qui dépend du membre : « déjà visité » vient de `cafes` dans `GET /api/me/journal/`. Le point important d'une photo recadrée (`focal`) n'est pas exposé : l'app centre l'image.
@@ -317,7 +338,8 @@ L'app se sert des routes du site, avec sa session, en formulaire. `Accept: appli
 | Avis : bloquer son auteur | `POST /api/reviews/{id}/block/` | | `{ blocked }` ou `{ error }` 404, 422 |
 | Avis : répondre (gérant du café) | `POST /api/reviews/{id}/reply/` | `body`, 500 caractères | la réponse, ou `{ error }` 403, 404, 409, 422 |
 | Proposer (Éclaireurs) | `POST /api/contributions/` | `type`, `cle`, `cafeId?`, champs du sujet, `photo?`, `autre?` | `{ id }` ou `{ error, message, matches? }` |
-| Retirer une proposition | `POST /api/contributions/retirer/` | `id` | non : 303, `?retrait=ok` si c'est fait |
+| Retirer une proposition | `POST /api/contributions/retirer/` | `id` | `{ withdrawn }`, ou 409 `{ error }` si elle est tranchée ou pas à soi |
+| Répondre à la question du ticket | `POST /api/contributions/question/` | `visite`, `reponse` (`yes`, `no`, `unknown`, `skip`) | `{ ok }` |
 | Pseudo, profil public, classement | `POST /api/profile/` | `handle?`, `profilePublic?`, `rankingOptIn?` (`on` ou `off`, absent : inchangé) | `{ handle, profilePublic, rankingOptIn }` ou `{ error }` |
 | Tous mes réglages | `POST /api/me/settings/` | ce qui change, et rien d'autre : voir plus bas | les réglages relus, comme `GET`, ou `{ error }` 422, 409 |
 | Se déconnecter | `POST /api/auth/sign-out` | corps JSON `{}`, en-tête `Origin` (voir « Connexion ») | `{ success }`, cookies effacés |
