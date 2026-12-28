@@ -801,6 +801,7 @@ extension AppRouter {
             case "montrer": if let cafe = store.cafes.first(where: { $0.slug == arg }) { showOnMap(cafe) }
             case "visiter": open(.toVisit)
             case "aide": open(.help)
+            case "presenter": shop.counter = .init(id: arg) // comme « Présenter » sur un ticket
             case "echange": sheet = arg.isEmpty ? nil : .exchange(arg)
             case "compte": if let screen = MeScreen(rawValue: arg) { open(screen) }
             case "retireapple": NotificationCenter.default.post(name: Self.appleRetired, object: nil)
