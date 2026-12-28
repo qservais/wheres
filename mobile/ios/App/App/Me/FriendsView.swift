@@ -4,7 +4,6 @@ import SwiftUI
 struct FriendsView: View {
     @ObservedObject var model: MeModel
     @EnvironmentObject private var router: AppRouter
-    @Environment(\.dynamicTypeSize) private var size
     @State private var handle = ""
     @State private var answer: (ok: Bool, text: String)?
     /// Retirer ou bloquer se confirme : rien ne l'annule d'ici.
@@ -33,21 +32,19 @@ struct FriendsView: View {
     }
 
     private func incoming(_ list: [Friends.Request], sees: String) -> some View {
-        MeGroup(title: "Demandes reçues", note: size.isAccessibilitySize ? nil : sees) { // ce qu'on partage se lit avant d'accepter ; en très grand texte, juste après, pour que la demande tienne à l'écran
+        MeGroup(title: "Demandes reçues", note: sees) { // ce qu'on partage se lit avant d'accepter
             ForEach(list) { r in
                 VStack(alignment: .leading, spacing: T.s2) {
                     name(r.name, r.url)
-                    HStack(spacing: T.s2) {
+                    SideBySide(alignment: .center, gap: T.s2) {
                         Button("Accepter") { send(.accept, r.id, r.name) }.buttonStyle(SmallAct(main: true)).accessibilityLabel("Accepter \(r.name)")
                         Button("Refuser") { send(.drop, r.id, r.name) }.buttonStyle(SmallAct()).accessibilityLabel("Refuser \(r.name)")
-                        Spacer(minLength: 0)
                         more(r.name) { Button(role: .destructive) { asking = Asked(act: .block, id: r.id, name: r.name) } label: { Label("Bloquer", systemImage: "nosign") } }
                     }
                     .disabled(model.busy.contains(r.id))
                 }
                 .padding(.vertical, T.s3).frame(maxWidth: .infinity, alignment: .leading).overlay(alignment: .bottom) { Hairline() }
             }
-            if size.isAccessibilitySize { Text(sees).font(.subheadline).foregroundStyle(T.muted).fixedSize(horizontal: false, vertical: true).padding(.top, T.s2) }
         }
     }
 
