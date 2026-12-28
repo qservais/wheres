@@ -1,0 +1,273 @@
+import XCTest
+
+/// Les surfaces hors de l'app, sur l'écran d'accueil d'un vrai simulateur. Un test par scène de recette-surfaces.sh ; chacun repart de l'écran d'accueil.
+@MainActor final class SurfacesTests: Recette {
+    /// L'ordre de CafeWidgets et de leurs supportedFamilies : celui des pages de la galerie.
+    private enum Objet: Int, CaseIterable { case proximitePetit, proximiteMoyen, stickersPetit, stickersMoyen, stickersGrand
+        var nom: String { ["proximite-petit", "proximite-moyen", "stickers-petit", "stickers-moyen", "stickers-grand"][rawValue] }
+    }
+
+    // MARK: Écran d'accueil
+
+    /// La galerie d'ajout : chaque page de notre app, avec son exemple.
+    func testGalerie() {
+        preparer(["-WCPlanche", reglage("PLANCHE", "pleine")])
+        fond(reglage("FOND", "clair") == "sombre")
+        ouvrirGalerie()
+        for objet in Objet.allCases {
+            pause(1.2); capture(objet.nom)
+            if objet != Objet.allCases.last { pageSuivante() }
+        }
+    }
+
+    /// Les cinq widgets posés, puis chaque apparence des icônes, page par page. WC_STYLES : « clair,sombre,teinte,transparent ».
+    func testAccueil() {
+        preparer(["-WCPlanche", reglage("PLANCHE", "pleine")])
+        poser()
+        for style in reglage("STYLES", "clair,sombre,teinte,transparent").split(separator: ",").map(String.init) {
+            fond(style == "sombre")
+            apparence(style)
+            rentrer(); autoriser()
+            pause(3) // le temps qu'iOS redemande un rendu
+            var vues = 0, n = 0
+            let total = chaquePage { ici in
+                vues += 1; capture(vues == 1 ? style : "\(style)-page\(vues)")
+                for widget in ici { n += 1; capture("\(style)-widget\(n)", de: widget) }
+            }
+            XCTAssert(total >= Objet.allCases.count, "\(total) de nos widgets à l'écran sur \(Objet.allCases.count)")
+        }
+        fond(false); apparence("clair"); rentrer()
+    }
+
+    /// Le widget ouvre l'écran promis : un café, Explorer ou le passeport.
+    func testLiens() {
+        preparer(["-WCPlanche", "pleine"])
+        poser()
+        let app = XCUIApplication(bundleIdentifier: Self.app)
+        var n = 0
+        for page in 0..<Self.pages where n < Objet.allCases.count {
+            for i in 0..<Objet.allCases.count {
+                rentrer(); for _ in 0..<page { tourner() }
+                let ici = widgets()
+                guard ici.indices.contains(i) else { break }
+                n += 1; presser(ici[i])
+                XCTAssert(app.wait(for: .runningForeground, timeout: 15), "le widget \(n) n'ouvre pas l'app")
+                pause(8); capture("widget\(n)") // l'animation d'ouverture, puis l'écran
+            }
+        }
+        XCTAssert(n >= Objet.allCases.count, "\(n) widgets essayés sur \(Objet.allCases.count)")
+    }
+
+    // MARK: Écran verrouillé
+
+    func testVerrou() {
+        preparer(["-WCPlanche", reglage("PLANCHE", "pleine")])
+        verrouiller()
+        if widgetsVerrou().isEmpty { poserVerrou() }
+        for style in reglage("STYLES", "clair,sombre").split(separator: ",").map(String.init) {
+            fond(style == "sombre")
+            verrouiller(); capture(style)
+        }
+        fond(false); rentrer()
+    }
+
+    // MARK: Coffee Tour
+
+    /// WC_TOUR : marche, presque, fini, perime, double (voir SurfacesReglages). Compacte, étendue, puis écran verrouillé.
+    func testTour() {
+        let etat = reglage("TOUR", "marche")
+        fond(reglage("FOND", "clair") == "sombre")
+        preparer(["-WCTour", etat], arreter: false)
+        XCUIDevice.shared.press(.home); pause(2.5); autoriser()
+        if etat == "perime" { pause(6) }
+        capture(etat == "double" ? "minimale" : "compacte")
+        // L'îlot est au milieu du haut, à la même hauteur sur tous les modèles qui l'ont. Sans îlot, le geste ne touche rien.
+        accueil.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: accueil.frame.width / 2, dy: 32)).press(forDuration: 1.1)
+        pause(1.2); capture("etendue")
+        point(0.5, 0.75).tap(); pause(1)
+        verrouiller(); capture("verrou")
+        // La première fois, iOS demande sous l'activité s'il peut continuer à en montrer.
+        if toucher(["Allow", "Autoriser", "Always Allow", "Toujours autoriser"], dans: [accueil], type: .button, 1.5, facultatif: true) { pause(1); capture("verrou-autorise") }
+        rentrer()
+        preparer(["-WCTour", "arret"])
+    }
+
+    // MARK: iMessage
+
+    /// WC_PLANCHE : pleine, une, vide, perdue.
+    func testMessages() {
+        preparer(["-WCPlanche", reglage("PLANCHE", "pleine")])
+        fond(reglage("FOND", "clair") == "sombre")
+        let messages = XCUIApplication(bundleIdentifier: "com.apple.MobileSMS")
+        messages.terminate(); messages.launch()
+        defer { arbre(messages, "messages") }
+        for _ in 0..<3 where !toucher(["Continue", "Continuer", "OK", "Not Now", "Plus tard"], dans: [messages], type: .button, 1, facultatif: true) { break } // nouveautés
+        ouvrirConversation(messages)
+        toucher(["plusButton", "Add", "Ajouter", "Apps"], dans: [messages], type: .button, 8, quoi: "le bouton + de Messages")
+        pause(1.2); capture("menu")
+        var nous = messages.descendants(matching: .any).matching(NSPredicate(format: Self.nous))
+        for _ in 0..<4 where !visible(nous.firstMatch) {
+            if !toucher(["More", "Plus"], dans: [messages], type: .button, 0.6, facultatif: true) { messages.swipeUp() }
+            pause(0.8); nous = messages.descendants(matching: .any).matching(NSPredicate(format: Self.nous))
+        }
+        XCTAssert(visible(nous.firstMatch), "notre extension n'est pas dans le menu de Messages")
+        capture("menu-nous")
+        presser(nous.firstMatch)
+        pause(5); capture("compacte")
+        // La poignée du volet : tirée vers le haut, l'extension prend tout l'écran.
+        messages.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.6)).press(forDuration: 0.05, thenDragTo: messages.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.08)))
+        pause(1.5); capture("grande")
+        fond(false)
+    }
+
+    // MARK: Gestes de l'écran d'accueil
+
+    private func visible(_ e: XCUIElement) -> Bool { e.exists && !e.frame.isEmpty && accueil.frame.contains(CGPoint(x: e.frame.midX, y: e.frame.midY)) }
+
+    /// Nos widgets de la page visible, de haut en bas : l'icône de l'app porte le même nom, sa taille la trahit.
+    private func widgets() -> [XCUIElement] {
+        accueil.descendants(matching: .any).matching(NSPredicate(format: "(elementType == %d OR elementType == %d) AND " + Self.nous, XCUIElement.ElementType.icon.rawValue, XCUIElement.ElementType.button.rawValue))
+            .allElementsBoundByIndex.filter { $0.frame.width > 110 && visible($0) }
+            .sorted { ($0.frame.minY.rounded(), $0.frame.minX) < ($1.frame.minY.rounded(), $1.frame.minX) }
+            .reduce(into: []) { gardes, e in if !gardes.contains(where: { $0.frame.contains(CGPoint(x: e.frame.midX, y: e.frame.midY)) }) { gardes.append(e) } } // un bouton dans un widget déjà compté
+    }
+    private static let pages = 6
+    private func tourner() { accueil.swipeLeft(); pause(0.9) }
+    /// Passe sur chaque page, depuis la première, et s'arrête quand tous nos widgets sont vus : cinq ne tiennent pas sur une seule. Rend leur nombre.
+    @discardableResult private func chaquePage(_ faire: ([XCUIElement]) -> Void = { _ in }) -> Int {
+        rentrer()
+        var total = 0
+        for page in 0..<Self.pages {
+            if page > 0 { tourner() }
+            let ici = widgets()
+            if !ici.isEmpty { total += ici.count; faire(ici) }
+            if total >= Objet.allCases.count { break }
+        }
+        return total
+    }
+
+    private var enEdition: Bool { attendre(["Edit", "Modifier", "Done", "OK"], dans: [accueil], type: .button, 0.8) != nil }
+    private func editer() {
+        rentrer()
+        if enEdition { return }
+        // Le menu d'une icône d'app mène au même endroit que l'appui long sur le vide, sans chercher où est le vide.
+        let icone = accueil.icons.allElementsBoundByIndex.first { visible($0) && $0.frame.width < 110 && $0.frame.maxY < accueil.frame.height * 0.85 }
+            ?? widgets().first ?? accueil.icons.firstMatch // une page pleine de widgets n'a plus d'icône : le menu d'un widget convient aussi
+        presser(icone, 1.3); pause(0.8)
+        if !toucher(["Edit Home Screen", "Modifier l’écran d’accueil"], dans: [accueil], 2, facultatif: true) {
+            rentrer(); presser(icone, 3.5) // l'appui prolongé passe outre le menu
+        }
+        pause(1)
+        XCTAssert(enEdition, "l'écran d'accueil n'est pas passé en modification")
+    }
+    private func menuModifier(_ choix: [String]) {
+        editer()
+        toucher(["Edit", "Modifier"], dans: [accueil], type: .button, quoi: "en haut à gauche, en modification")
+        pause(0.8); toucher(choix, dans: [accueil], quoi: "dans le menu Modifier")
+        pause(1.5)
+    }
+
+    private func ouvrirGalerie() {
+        menuModifier(["Add Widget", "Ajouter un widget"])
+        let champ = accueil.searchFields.firstMatch
+        if champ.waitForExistence(timeout: 5) { presser(champ); pause(0.6); champ.typeText("Where"); pause(1.5) }
+        let nous = accueil.cells.matching(NSPredicate(format: Self.nous)).firstMatch
+        let ligne = nous.waitForExistence(timeout: 4) ? nous : accueil.descendants(matching: .any).matching(NSPredicate(format: Self.nous + " AND elementType != %d", XCUIElement.ElementType.icon.rawValue)).firstMatch
+        XCTAssert(ligne.waitForExistence(timeout: 6), "l'app n'est pas dans la galerie de widgets : la lancer une fois, puis attendre une minute")
+        presser(ligne); pause(1.5)
+        XCTAssert(attendre(["Add Widget", "Ajouter le widget"], dans: [accueil], type: .button) != nil, "la fiche de nos widgets ne s'est pas ouverte")
+    }
+    private func pageSuivante() { point(0.85, 0.5).press(forDuration: 0.05, thenDragTo: point(0.12, 0.5)); pause(0.8) }
+
+    /// Ajoute les cinq, s'ils n'y sont pas. Le dernier posé arrive en haut de la première page : dans cet ordre, les deux petits se retrouvent côte à côte,
+    /// les moyens dessous, et le grand passe à la page suivante.
+    private func poser() {
+        let deja = chaquePage()
+        if deja >= Objet.allCases.count { return }
+        XCTAssert(deja == 0, "\(deja) de nos widgets déjà posés sur \(Objet.allCases.count) : un ajout s'est arrêté en route, relancer avec -r")
+        for objet in [Objet.stickersGrand, .stickersMoyen, .proximiteMoyen, .stickersPetit, .proximitePetit] {
+            ouvrirGalerie()
+            for _ in 0..<objet.rawValue { pageSuivante() }
+            toucher(["Add Widget", "Ajouter le widget"], dans: [accueil], type: .button)
+            pause(1.5); autoriser()
+        }
+        rentrer()
+    }
+
+    /// Personnaliser : Par défaut, Sombre, Transparent, Teinté (iOS 26 et suivants ; « Clair » sur iOS 18).
+    private func apparence(_ style: String) {
+        menuModifier(["Customize", "Personnaliser"])
+        // « Par défaut » d'abord : à côté de Transparent et Teinté, la même feuille a aussi un choix « Clair ».
+        if style != "clair" || !toucher(["Default", "Par défaut"], dans: [accueil], 4, facultatif: true) {
+            let mots = ["clair": ["Light", "Clair"], "sombre": ["Dark", "Sombre"], "teinte": ["Tinted", "Teinté"], "transparent": ["Clear", "Transparent"]][style] ?? [style]
+            toucher(mots, dans: [accueil], quoi: "dans la feuille Personnaliser")
+        }
+        pause(1.2); capture("\(style)-reglage")
+        point(0.5, 0.25).tap(); pause(0.8) // hors de la feuille : elle se ferme
+    }
+
+    // MARK: Gestes de l'écran verrouillé
+
+    private func widgetsVerrou() -> [XCUIElement] {
+        var tous: [XCUIElement] = []
+        for ou in [accueil, papier] where ou === accueil || ou.state == .runningForeground {
+            tous += ou.descendants(matching: .any).matching(NSPredicate(format: Self.nous)).allElementsBoundByIndex
+        }
+        let bas = accueil.frame.height * 0.7
+        return tous.filter { visible($0) && $0.frame.width > 60 && $0.frame.minY < bas }
+    }
+
+    /// Appui long, Personnaliser, Écran verrouillé, Ajouter des widgets, nos deux rectangles, puis la ligne au-dessus de l'heure.
+    private func poserVerrou() {
+        point(0.5, 0.45).press(forDuration: 1.6); pause(1.5)
+        toucher(["Customize", "Personnaliser"], quoi: "sous l'écran verrouillé")
+        pause(1.5)
+        toucher(["Lock Screen", "Écran verrouillé"], 3, facultatif: true); pause(1.5)
+        capture("reglage")
+        choisirVerrou(["Add Widgets", "Ajouter des widgets", "Add Widget", "Ajouter un widget"], combien: 2)
+        // La ligne : l'emplacement de la date. Facultatif, son étiquette est la date du jour.
+        if let date = attendre(["lockscreen-date-view"], 1.5) {
+            presser(date); pause(1.5)
+            if let ligne = notreLigne() { presser(ligne); pause(1); presserPremierRectangle(); fermerGalerie() } else { fermerGalerie() }
+        }
+        toucher(["posterboard-face-editor-accept-button", "Done", "OK"], type: .button, quoi: "pour garder l'écran verrouillé"); pause(1.5)
+        toucher(["Set as Wallpaper Pair", "Définir comme paire de fonds d’écran"], 2.5, facultatif: true); pause(2)
+        point(0.5, 0.45).tap(); pause(1.5)
+    }
+    private func choisirVerrou(_ ouvrir: [String], combien: Int) {
+        toucher(ouvrir, quoi: "la case des widgets"); pause(1.5)
+        guard let ligne = notreLigne() else { return XCTFail("notre app n'est pas dans la galerie de l'écran verrouillé") }
+        presser(ligne); pause(1.2); capture("galerie")
+        for i in 0..<combien {
+            if i > 0 { pageSuivante() }
+            presserPremierRectangle()
+        }
+        fermerGalerie()
+    }
+    private func notreLigne() -> XCUIElement? {
+        for _ in 0..<6 {
+            for ou in [papier, accueil] where ou === accueil || ou.state == .runningForeground {
+                let e = ou.cells.matching(NSPredicate(format: Self.nous)).firstMatch
+                if visible(e) { return e }
+                let texte = ou.staticTexts.matching(NSPredicate(format: Self.nous)).firstMatch
+                if visible(texte), texte.frame.minY > accueil.frame.height * 0.45 { return texte }
+            }
+            point(0.5, 0.9).press(forDuration: 0.05, thenDragTo: point(0.5, 0.62)); pause(0.8)
+        }
+        return nil
+    }
+    /// Dans la fiche de l'app, l'aperçu est au milieu du volet.
+    private func presserPremierRectangle() { point(0.5, 0.78).tap(); pause(1.2) }
+    private func fermerGalerie() {
+        for _ in 0..<2 where toucher(["Close", "Fermer", "close"], type: .button, 1, facultatif: true) { pause(0.8) }
+    }
+
+    private func ouvrirConversation(_ messages: XCUIApplication) {
+        let champ = messages.textFields["messageBodyField"]
+        if champ.waitForExistence(timeout: 2) || messages.textViews["messageBodyField"].exists { return }
+        let ligne = messages.cells.firstMatch
+        if ligne.waitForExistence(timeout: 4) { presser(ligne); pause(1.5); return }
+        toucher(["composeButton", "Compose", "Rédiger"], dans: [messages], type: .button, quoi: "pour écrire à un contact fictif du simulateur")
+        pause(1); messages.typeText("555-610-6679\n"); pause(1) // un contact d'exemple du simulateur : rien n'est envoyé
+    }
+}

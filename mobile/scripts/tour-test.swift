@@ -32,6 +32,12 @@ import Foundation
 
         let end = at(open, seen: Set(ids))
         precondition(end.state.isFinished && end.state.next == nil && end.until == nil, "tour fini")
+
+        precondition(TourMoment(start.state, stale: false).title == "Café a" && TourMoment(start.state, stale: false).spoken == "Prochain café : Café a", "le ticket nomme le prochain café")
+        let late = TourMoment(start.state, stale: true)
+        precondition(late == .paused && late.stop == nil && ![late.title, late.caption, late.spoken].contains { $0.contains("Café a") }, "périmé : le café n'est plus proposé, ni nommé")
+        precondition(TourMoment(at([]).state, stale: false) == .paused, "aucun prochain café : la suite est dans l'app")
+        precondition(TourMoment(end.state, stale: true) == .finished, "un tour fini reste fini")
         print("tour : ok")
     }
 }

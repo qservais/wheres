@@ -92,7 +92,7 @@ final class AppRouter: NSObject, ObservableObject, Presenter, WKScriptMessageHan
         let gone = next.learn(signedIn: signedIn, who: who)
         if next != account { account = next }
         if next.signedIn == false { if woffees != nil { woffees = nil }; if initial != nil { initial = nil } }
-        if gone { closeExport(); forgetMember() }
+        if gone { closeExport(); StickerSending.close(); forgetMember() }
         guard Self.isV3, signedIn != nil else { return }
         if gone, next.signedIn == true { login.found() } else { login.recheck() } // un autre compte que celui qu'on croyait : il se dit à l'écran
     }

@@ -1,5 +1,5 @@
 // Message du widget « Un café près d'ici » selon l'heure et l'ouverture, sans simulateur. Depuis mobile/ :
-// swiftc -parse-as-library ios/App/Shared/{Cafes,StickerBook}.swift ios/App/Widget/NearbyView.swift scripts/widgets-test.swift -o /tmp/widgets && /tmp/widgets
+// swiftc -parse-as-library ios/App/Shared/{Cafes,StickerBook}.swift ios/App/Widget/NearbyEntry.swift scripts/widgets-test.swift -o /tmp/widgets && /tmp/widgets
 import CoreLocation
 import Foundation
 
@@ -11,7 +11,7 @@ import Foundation
     }
     static func next(_ json: String) -> StickerBook.Next { try! JSONDecoder().decode(StickerBook.Next.self, from: Data(json.utf8)) }
 
-    static func main() {
+    static func main() async {
         let here = CLLocation(latitude: 50.64, longitude: 5.57)
         let day = [cafe("a", north: 100, "08:00", "17:00"), cafe("b", north: 900, "10:00", "18:00")]
         // Lundi 21/12/2026, heure de Bruxelles (UTC+1), quel que soit le fuseau du téléphone.
@@ -46,6 +46,29 @@ import Foundation
         precondition(all.map { "\($0.message.text) \($0.spot?.name ?? "-")" } == ["Bonjour café ! Café a", "Un café pas loin ? Café a", "Un café de plus ? Café a", "Un café de plus ? Café b", "On se retrouve demain ? -", "Explorer -"])
         precondition(all.map(\.date) == [at("09:07"), at("11:00"), at("14:00"), at("17:00"), at("18:00"), at("21:15")], "aux changements seulement, puis plus rien d'affirmé")
         for entry in line("05:00") where entry.spot != nil { precondition(day.contains { $0.shortName == entry.spot!.name && $0.isOpen(at: entry.date) }, "jamais un café fermé") }
+
+        // Le café et ce qui s'écrit dessous.
+        precondition(line("15:00", nil, last)[0].detail == "Le dernier pour «\u{00A0}Outremeuse\u{00A0}»")
+        precondition(line("12:00")[0].detail == "rue a 1")
+        precondition(NearbyEntry(manque: .reseau).detail.hasPrefix("Hors ligne"))
+        precondition(NearbyEntry(manque: .position).spot == nil && NearbyEntry(manque: .position).court == "Position à activer")
+
+        // Un dessin qui manque emporte son nom ; un sticker réservé au membre n'est ni montré, ni nommé.
+        func sticker(_ name: String, _ art: String? = nil) -> StickerBook.Sticker { .init(name: name, art: art ?? "/brand/stickers/png/\(name).png") }
+        let book = StickerBook(total: 5, stickers: [sticker("a"), sticker("secret", "/api/me/secrets/x.png"), sticker("b"), sticker("c"), sticker("d")])
+        func noms(_ n: Int, la: Set<String>) async -> [String] {
+            var asked: [String] = []
+            let poses = await book.poses(n) { s, _, _ in asked.append(s.name); return la.contains(s.name) ? "dessin \(s.name)" : nil }
+            precondition(poses.allSatisfy { $0.dessin == "dessin \($0.sticker.name)" } && !asked.contains("secret"))
+            return poses.map(\.sticker.name)
+        }
+        var got = await noms(3, la: ["a", "b", "c", "d"]); precondition(got == ["a", "b", "c"])
+        got = await noms(3, la: ["b", "c", "d"]); precondition(got == ["b", "c", "d"], "le héros est le premier dessin arrivé, avec son nom")
+        got = await noms(2, la: []); precondition(got.isEmpty)
+        got = await noms(0, la: ["a"]); precondition(got.isEmpty)
+        var reseau: [Bool] = []
+        _ = await book.poses(4) { _, _, ouvert -> String? in reseau.append(ouvert); return nil }
+        precondition(reseau == [true, true, false, false], "deux échecs : on n'attend plus le réseau")
         print("widgets : ok")
     }
 }

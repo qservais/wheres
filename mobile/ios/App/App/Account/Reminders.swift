@@ -75,19 +75,19 @@ final class Reminders: ObservableObject {
         let who = router.who ?? "", now = Date(), ms = String(Int(now.timeIntervalSince1970 * 1000))
         switch r {
         case .weekend:
-            let content = Self.content("Le week-end commence bien", "Le prochain café est peut-être tout près. Ouvre la carte et ajoute un tampon à ton passeport.", nil)
+            let content = Self.content("Le week-end commence bien", "Le prochain café est peut-être tout près. Ouvre la carte et ajoute un tampon à ton passeport.", "https://wheres.coffee/fr/carte/", .weekend) // il parle de la carte : il l’ouvre
             try await center.add(UNNotificationRequest(identifier: r.ids[0], content: content, trigger: UNCalendarNotificationTrigger(dateMatching: DateComponents(hour: 10, minute: 0, weekday: 7), repeats: true)))
             try await flag(r.flag, "1")
         case .daily:
             let saturday = await flags()?[Rappel.weekend.flag] != nil
-            try await schedule(Rappel.daily(from: now, skipSaturday: saturday))
+            try await schedule(Rappel.daily(from: now, skipSaturday: saturday), .pause)
             try await flag(r.flag, Self.day(now))
         case .bons:
             let life = life
             guard let answer = await router.relay("/api/shop/"), answer.status == 200 else { throw Failed(text: "Le service ne répond pas. Réessaie dans un instant.") }
             guard life == self.life, router.who ?? "" == who else { return } // un autre compte est arrivé entre-temps : la prochaine mise à jour est la sienne
             center.removePendingNotificationRequests(withIdentifiers: r.ids)
-            try await schedule(Rappel.bons((answer.body["redemptions"] as? [[String: Any]] ?? []).compactMap(Rappel.Bon.init), now: now))
+            try await schedule(Rappel.bons((answer.body["redemptions"] as? [[String: Any]] ?? []).compactMap(Rappel.Bon.init), now: now), .bon)
             guard life == self.life else { return center.removePendingNotificationRequests(withIdentifiers: r.ids) } // parti pendant la programmation
             try await flag(r.flag, "\(ms) \(who)")
         case .nearby:
@@ -104,16 +104,19 @@ final class Reminders: ObservableObject {
             try await flag(Self.nearbyMe, who)
         }
     }
-    private func schedule(_ list: [Rappel.Notice]) async throws {
+    private func schedule(_ list: [Rappel.Notice], _ art: Vignette) async throws {
         for n in list {
             let parts = Calendar.current.dateComponents([.year, .month, .day, .hour, .minute], from: n.at)
-            try await center.add(UNNotificationRequest(identifier: n.id, content: Self.content(n.title, n.body, n.url), trigger: UNCalendarNotificationTrigger(dateMatching: parts, repeats: false)))
+            try await center.add(UNNotificationRequest(identifier: n.id, content: Self.content(n.title, n.body, n.url, art), trigger: UNCalendarNotificationTrigger(dateMatching: parts, repeats: false)))
         }
     }
     /// `cap_extra` : la forme lue par le plugin LocalNotifications, qui mène le toucher à cette adresse (comme NearbyPlugin).
-    private static func content(_ title: String, _ body: String, _ url: String?) -> UNMutableNotificationContent {
+    private static func content(_ title: String, _ body: String, _ url: String?, _ art: Vignette) -> UNMutableNotificationContent {
         let c = UNMutableNotificationContent()
-        c.title = title; c.body = body; c.sound = .default
+        c.title = title.insecable; c.body = body.insecable; c.sound = .default
+        #if canImport(Capacitor) // les dessins sont dans l’app, pas dans le test en ligne de commande
+        c.attachments = [art.piece()].compactMap { $0 }
+        #endif
         if let url { c.userInfo = ["cap_extra": ["url": url]] }
         return c
     }
@@ -169,7 +172,7 @@ final class Reminders: ObservableObject {
     /// Une vraie notification dans dix secondes, le temps de verrouiller.
     func test() async -> String {
         guard (try? await center.requestAuthorization(options: [.alert, .sound, .badge])) == true else { return "Les notifications sont refusées. Autorise-les dans Réglages, Where’s Coffee?." }
-        let content = Self.content("Ça marche", "Tes notifications arrivent bien. Touche celle-ci\u{00A0}: elle doit ouvrir Where’s Coffee?.", "https://wheres.coffee/fr/explore/")
+        let content = Self.content("Ça marche", "Tes notifications arrivent bien. Touche celle-ci\u{00A0}: elle doit ouvrir Where’s Coffee?.", "https://wheres.coffee/fr/explore/", .essai)
         let sent: Void? = try? await center.add(UNNotificationRequest(identifier: "1002", content: content, trigger: UNTimeIntervalNotificationTrigger(timeInterval: 10, repeats: false)))
         return sent == nil ? "Impossible pour le moment. Réessaie." : "Verrouille ton iPhone\u{00A0}: elle arrive dans dix secondes."
     }
@@ -180,6 +183,17 @@ final class Reminders: ObservableObject {
         let before = last, mine = Task { await before?.value; await work() }
         last = mine
         await mine.value
+    }
+}
+
+/// Le dessin d'une notification : une pose du grain, rognée sur son aplat (Assets.xcassets/Ame/Avis, 5 à 8 Ko). Il est posé à la programmation :
+/// rien ne se télécharge ni ne s'exécute quand elle sonne, donc rien ne coûte en batterie.
+enum Vignette: String { case pause, weekend, bon, proche, essai }
+
+extension String {
+    /// Les espaces de la typographie française (docs/TON.md) : un « ? » ou un guillemet ne passe jamais seul à la ligne.
+    var insecable: String {
+        ["?", "!", ":", ";", "»"].reduce(replacingOccurrences(of: "« ", with: "«\u{00A0}")) { $0.replacingOccurrences(of: " \($1)", with: "\u{00A0}\($1)") }
     }
 }
 

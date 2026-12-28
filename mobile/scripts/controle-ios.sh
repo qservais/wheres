@@ -10,7 +10,7 @@ mkdir -p "$TMP/tests"; T="$TMP/tests"; KO=0
 essai() { if bash -c "set -e; T='$T'; $2" > "$T/journal.txt" 2>&1; then echo "ok      $1"; else KO=1; echo "ÉCHEC   $1"; grep -E 'error:|Fatal|échec' "$T/journal.txt" | head -12; tail -4 "$T/journal.txt"; fi; }
 if [ "$MODE" != build ]; then
 essai "Choix des cafés surveillés" 'swiftc -parse-as-library ios/App/Shared/Cafes.swift scripts/proximite-test.swift -o "$T/proximite" && "$T/proximite"'
-essai "Messages des widgets" 'swiftc -parse-as-library ios/App/Shared/{Cafes,StickerBook}.swift ios/App/Widget/NearbyView.swift scripts/widgets-test.swift -o "$T/widgets" && "$T/widgets"'
+essai "Messages des widgets" 'swiftc -parse-as-library ios/App/Shared/{Cafes,StickerBook}.swift ios/App/Widget/NearbyEntry.swift scripts/widgets-test.swift -o "$T/widgets" && "$T/widgets"'
 essai "Coffee Tour, prochain café et progression" 'swiftc -parse-as-library ios/App/Shared/Cafes.swift ios/App/Shared/CoffeeTour.swift scripts/tour-test.swift -o "$T/tour" && "$T/tour"'
 essai "Explorer et fiche natifs, logique" 'swiftc -parse-as-library ios/App/Shared/Cafes.swift ios/App/Shared/CafeGuide.swift ios/tests/guide-test.swift -o "$T/guide" && "$T/guide" ios/tests/fixtures/cafe-detail.json'
 essai "Navigation V3 et Accueil, logique" 'swiftc -parse-as-library ios/App/Shared/{Cafes,CafeGuide,Nav,MapContext,Feed}.swift ios/tests/nav-test.swift -o "$T/nav" && "$T/nav"'
@@ -27,6 +27,7 @@ essai "Écrire, logique (passage, avis, visites passées, proposition, photo)" '
 essai "Écrire, envois avec un faux routeur" 'swiftc -parse-as-library ios/App/Shared/{Cafes,CafeGuide,Fiche,Nav,MapContext,Passport,Ecrire,Compte,Rappels}.swift ios/App/App/Write/WriteModel.swift ios/tests/ecrire-modele-test.swift -o "$T/envois" && "$T/envois"'
 essai "Routeur, liens d'un écran natif et retour" 'swiftc -parse-as-library ios/App/Shared/{Cafes,CafeGuide,Fiche,Nav,MapContext,Passport,Compte,Rappels}.swift ios/App/App/Shell/Router+Shell.swift ios/tests/routeur-test.swift -o "$T/routeur" && "$T/routeur"'
 essai "Titres d'affiche, coupe et accents" 'swiftc -parse-as-library ios/App/Shared/PosterCut.swift ios/tests/affiche-test.swift -o "$T/affiche" && "$T/affiche"'
+essai "Partage des stickers, logique" 'swiftc -parse-as-library ios/App/Shared/{Cafes,CafeGuide,Fiche,Passport,StickerExport}.swift ios/tests/partage-test.swift -o "$T/partage" && "$T/partage"'
 essai "Barre et grain" 'swiftc -parse-as-library ios/App/Shared/{Cafes,CafeGuide,DesignTokens}.swift ios/tests/dock-test.swift -o "$T/dock" && "$T/dock"'
 fi
 if [ "$MODE" != tests ]; then

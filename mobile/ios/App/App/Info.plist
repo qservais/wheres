@@ -31,6 +31,13 @@
 	<string>Pour te montrer les cafés autour de toi, dans l’app et le widget, te prévenir quand tu passes près de l’un d’eux si tu l’actives, et confirmer ta visite sur place.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
 	<string>Pour choisir une photo de ta visite.</string>
+	<key>NSPhotoLibraryAddUsageDescription</key>
+	<string>Pour enregistrer un sticker dans tes photos.</string>
+	<!-- Savoir si WhatsApp est là avant de lui préparer un lot (Partage/WhatsAppPack.swift). -->
+	<key>LSApplicationQueriesSchemes</key>
+	<array>
+		<string>whatsapp</string>
+	</array>
 	<!-- Coffee Tour en cours (TourPlugin.swift), sans notification push. -->
 	<key>NSSupportsLiveActivities</key>
 	<true/>
@@ -39,7 +46,8 @@
 		<key>UIApplicationSupportsMultipleScenes</key>
 		<false/>
 	</dict>
-	<!-- Raccourcis d'icône : le type est l'URL ouverte dans la webview (SceneDelegate.swift). Mêmes trois que android/app/src/main/res/xml/shortcuts.xml. -->
+	<!-- Raccourcis d'icône : le type est l'URL ouverte dans la webview (SceneDelegate.swift). Mêmes trois que android/app/src/main/res/xml/shortcuts.xml.
+	     Pictos du kit en 35 pt, une encre (Assets.xcassets/Ame/Raccourcis). -->
 	<key>UIApplicationShortcutItems</key>
 	<array>
 		<dict>
@@ -47,24 +55,24 @@
 			<string>https://wheres.coffee/fr/passport/?scan=1</string>
 			<key>UIApplicationShortcutItemTitle</key>
 			<string>Je suis sur place</string>
-			<key>UIApplicationShortcutItemIconSymbolName</key>
-			<string>location</string>
+			<key>UIApplicationShortcutItemIconFile</key>
+			<string>Raccourci-place</string>
 		</dict>
 		<dict>
 			<key>UIApplicationShortcutItemType</key>
 			<string>https://wheres.coffee/fr/passport/</string>
 			<key>UIApplicationShortcutItemTitle</key>
 			<string>Passeport</string>
-			<key>UIApplicationShortcutItemIconSymbolName</key>
-			<string>book.closed</string>
+			<key>UIApplicationShortcutItemIconFile</key>
+			<string>Raccourci-passeport</string>
 		</dict>
 		<dict>
 			<key>UIApplicationShortcutItemType</key>
 			<string>https://wheres.coffee/fr/carte/</string>
 			<key>UIApplicationShortcutItemTitle</key>
 			<string>Carte</string>
-			<key>UIApplicationShortcutItemIconSymbolName</key>
-			<string>map</string>
+			<key>UIApplicationShortcutItemIconFile</key>
+			<string>Raccourci-carte</string>
 		</dict>
 	</array>
 	<key>UILaunchStoryboardName</key>

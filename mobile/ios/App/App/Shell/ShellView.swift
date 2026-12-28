@@ -55,6 +55,7 @@ struct ShellView: View {
         #if DEBUG
         .overlay { if UserDefaults.standard.bool(forKey: "WCKit") { KitGallery() } }
         .overlay { if let piece = UserDefaults.standard.string(forKey: "WCAme") { AmeGalerie(piece: piece) } }
+        .overlay { SurfacesReglages() }
         #endif
         .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { note in withAnimation(Self.pace(note)) { router.dock.keyboard(up: true, inSheet: router.sheet != nil || AppRouter.typingInSheet) } } // une feuille posée par un écran compte aussi
         .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { note in withAnimation(Self.pace(note)) { router.dock.keyboard(up: false, inSheet: false) } }
@@ -64,6 +65,7 @@ struct ShellView: View {
             rows.restore = router.restore()
             router.watchNetwork()
             AppRouter.dropExport()
+            StickerSending.drop()
         }
         .task { await router.watchApple() }
         .background(VisitsKeeper(passport: router.passport, router: router, asked: router.filter.tags.contains(Envies.unvisited)))

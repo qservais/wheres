@@ -165,7 +165,11 @@ final class NearbyPlugin: CAPPlugin, CAPBridgedPlugin {
 
     private static func request(_ cafe: Cafe, _ hint: Hint?) -> UNNotificationRequest {
         let content = UNMutableNotificationContent()
-        (content.title, content.body) = cafe.notice(hint)
+        let words = cafe.notice(hint)
+        content.title = words.title.insecable; content.body = words.body.insecable
+        #if canImport(Capacitor)
+        content.attachments = [Vignette.proche.piece()].compactMap { $0 }
+        #endif
         if hint?.goal != nil { content.sound = .default } // les autres s'affichent sans bruit
         content.threadIdentifier = "nearby"
         // Forme lue par le plugin LocalNotifications, qui transmet le toucher au web avec notification.extra.url.
