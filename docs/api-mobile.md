@@ -401,6 +401,14 @@ Rôle administrateur, relu en base à chaque appel : 401 sans session, **404 pou
 | `undo` | `raison?`, `gerant=oui` si `managerMustKnow` |
 | `review`, `reopen` | rien de plus |
 
+### Ville, tours de quartier, sélections
+
+`GET /api/cities/{ville}.json` : public, cinq minutes de cache, 404 si la ville n'est pas publiée ou n'a pas de café. `slug`, `name`, `countryName`, `url`, `cafeCount`, `intro` et `method` (paragraphes), `faq` (`q`, `a`, `links`), et `pages` : chaque sélection (`kind` : `cafes`) et chaque quartier (`quartier`) qui a au moins trois cafés, comme sur le site.
+
+Une page : `slug`, `url`, `label`, `title`, `intro`, `faq`, `sticker` (PNG du quartier, ou `null`), `tourMeters` (longueur du tour à vol d'oiseau, `null` hors quartier) et `cafes`, dans l'ordre de marche pour un quartier : `id`, `name`, `fact`, `note`, `hours` (`day`, `slots`). Photo, position et ouverture : `/api/cafes.json`, par `id`. Cafés déjà vus : `cafes` de `GET /api/me/journal/`.
+
+« Ouverts aujourd'hui » se calcule dans l'app avec les horaires de `/api/cafes.json`. La source de chaque annonce est dans le détail du café.
+
 ## Carte
 
 `/api/cafes.json` suffit pour les points, les filtres, l'état d'ouverture, la photo et la distance (calculée sur l'appareil). Il n'y manque que ce qui dépend du membre : « déjà visité » vient de `cafes` dans `GET /api/me/journal/`. Le point important d'une photo recadrée (`focal`) n'est pas exposé : l'app centre l'image.
