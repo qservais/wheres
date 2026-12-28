@@ -35,7 +35,14 @@ struct FicheJournal: View {
             }
             .foregroundStyle(T.cobalt).fixedSize(horizontal: false, vertical: true)
             LazyVStack(alignment: .leading, spacing: 0) {
-                ForEach(journal.passages) { p in passage(p, now: now) }
+                ForEach(journal.passages) { p in
+                    PassageRow(passage: p) {
+                        if p.photo != nil {
+                            PassageShot(image: member.shots[p.id], failed: member.shotsFailed.contains(p.id), label: "Ta photo, \(p.when(now: now))") { Task { await member.readShot(p) } }
+                                .task(id: member.round) { await member.readShot(p) }
+                        }
+                    }
+                }
                 if journal.next != nil {
                     Button { loading = true; Task { await member.readMore(); loading = false } } label: { if loading { ProgressView().tint(T.cobalt) } else { Text("Voir la suite") } }
                         .buttonStyle(ActStyle()).disabled(loading).padding(.top, T.s4)
@@ -46,24 +53,6 @@ struct FicheJournal: View {
             }
             .buttonStyle(PressStyle())
         }
-    }
-
-    private func passage(_ p: Passage, now: Date) -> some View {
-        let when = p.when(now: now)
-        return VStack(alignment: .leading, spacing: T.s2) {
-            VStack(alignment: .leading, spacing: 2) {
-                Text(when.prefix(1).uppercased() + when.dropFirst()).font(.headline)
-                p.line.font(.subheadline).foregroundStyle(T.muted)
-            }
-            if let note = p.note { PassageNote(text: note) }
-            if p.photo != nil {
-                PassageShot(image: member.shots[p.id], failed: member.shotsFailed.contains(p.id), label: "Ta photo, \(when)") { Task { await member.readShot(p) } }
-                    .task(id: member.round) { await member.readShot(p) }
-            }
-        }
-        .foregroundStyle(T.cobalt).fixedSize(horizontal: false, vertical: true)
-        .padding(.vertical, T.s3).frame(maxWidth: .infinity, alignment: .leading)
-        .overlay(alignment: .top) { Hairline() }
     }
 }
 

@@ -150,6 +150,15 @@ struct Passage: Equatable, Identifiable {
     }
 }
 
+extension Stamp.Trace {
+    /// Relancée, l'app n'a plus la réponse du tampon : le journal du café dit la même chose. Un souvenir n'est pas une trace du jour.
+    init?(_ journal: Journal?, now: Date) {
+        let today = Heure.key(now)
+        guard let p = journal?.passages.first(where: { $0.day == today && $0.status != .souvenir }) else { return nil }
+        id = p.id; day = today; confirmed = p.status == .confirmed; at = nil
+    }
+}
+
 /// Le journal du membre dans un café (GET /api/me/journal/?cafeId=), tranche après tranche.
 struct Journal: Equatable {
     private(set) var total: Int

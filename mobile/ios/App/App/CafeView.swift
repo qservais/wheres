@@ -346,6 +346,7 @@ struct CafeView: View {
             if !closed { // fermé pour de bon : ni itinéraire, ni tampon, ni bon
                 actions(cafe).padding(.top, T.s1)
                 if failed { Unsent(retry: reload) }
+                Today(passport: router.passport, cafe: cafe.id, journal: member.journal) { pick(.journal) }
                 TimelineView(.everyMinute) { tick in // passé minuit, un bon expiré s'en va
                     if let bon = member.bon, bon.valid(on: Heure.key(Clock.now(tick.date))) { present(bon, cafe).transition(.opacity) }
                 }
@@ -371,6 +372,19 @@ struct CafeView: View {
         let until = [bon.lastDay.flatMap(Heure.date).map { "Jusqu’au \(Heure.day($0, now: Clock.now()))" }, bon.count > 1 ? "\(bon.count) bons ici" : nil].compactMap { $0 }.joined(separator: " · ")
         let id: String? = if bon.count == 1, case .bon(let id)? = ShopScreen(site: bon.path) { id } else { nil }
         return SmallTicket(title: bon.title, detail: until, bon: id) { present(bon) }
+    }
+
+    /// Tamponné aujourd'hui : la fiche s'en souvient, et mène à son journal. Sa propre vue : la fiche n'observe pas le passeport.
+    private struct Today: View {
+        @ObservedObject var passport: PassportModel
+        let cafe: String, journal: Journal?
+        let open: () -> Void
+        var body: some View {
+            TimelineView(.everyMinute) { tick in // elle ne passe pas minuit
+                let now = Clock.now(tick.date)
+                if let trace = passport.trace(cafe, now: now) ?? Stamp.Trace(journal, now: now) { TodayTrace(trace: trace, open: open).transition(.opacity) }
+            }
+        }
     }
 
     /// Avant de toucher « Tamponner », pas après avoir tout rempli. Le réseau n'est en cause que si le téléphone n'en a pas.

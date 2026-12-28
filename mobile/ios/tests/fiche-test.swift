@@ -167,6 +167,11 @@ import Foundation
         precondition(late == first, "relu pendant l'attente : une tranche d'avant ne s'ajoute pas")
         precondition(first.missing(from: 3) == "suite" && first.missing(from: 2) == nil && all.missing(from: 9) == nil, "relu depuis le début, autant de passages qu'on en montrait")
         precondition(Journal(json(#"{"signedIn":true,"total":0,"passages":[],"next":null}"#))!.last(now: now) == nil)
+        // La trace du jour, retrouvée dans le journal : ni un autre jour, ni un souvenir.
+        func trace(_ day: String, _ status: String) -> Stamp.Trace? { Stamp.Trace(Journal(json("{\"signedIn\":true,\"total\":1,\"next\":null,\"passages\":[{\"id\":\"P\",\"day\":\"\(day)\",\"status\":\"\(status)\"}]}")), now: now) }
+        let today = Heure.key(now)
+        precondition(trace(today, "confirmed")?.text == "Passage confirmé aujourd’hui" && trace(today, "declared")?.text == "Passage noté aujourd’hui")
+        precondition(trace(today, "souvenir") == nil && trace("2020-01-01", "confirmed") == nil && Stamp.Trace(nil as Journal?, now: now) == nil)
         precondition(Journal(json(#"{"signedIn":false}"#)) == nil && Journal(json(#"{"error":"indisponible"}"#)) == nil)
     }
 
