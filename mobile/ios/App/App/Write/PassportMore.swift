@@ -187,6 +187,7 @@ struct FillScreen: View {
     @State private var query = ""
     @State private var added: WriteModel.Added?
     @Environment(\.shellTab) private var tab
+    @State private var foot = UUID()
     @FocusState private var typing: Bool
 
     private var draft: PastDraft { model.drafts.past[city] ?? PastDraft() }
@@ -206,7 +207,7 @@ struct FillScreen: View {
                     SendButton(title: "Ajouter \(plural(n, "café", "cafés")) à mon passeport", busy: model.busy, enabled: n <= PastDraft.max) { send() }
                     FineText(text: n > PastDraft.max ? "\(n) cochés\u{00A0}: \(PastDraft.max) au plus par envoi." : "Ils comptent pour tes stickers, pas pour le classement.")
                 }
-                .onAppear { router.dock.foot(tab, true) }.onDisappear { router.dock.foot(tab, false) } // la coupe est la sienne, la barre n'en trace pas une seconde
+                .onAppear { router.dock.foot(tab, foot, true) }.onDisappear { router.dock.foot(tab, foot, false) } // la coupe est la sienne, la barre n'en trace pas une seconde
             }
         }
         .task(id: [router.signedIn == false ? 0 : 1, passport.life]) { model.open(); await load() }
