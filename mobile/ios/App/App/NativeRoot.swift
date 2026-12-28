@@ -71,6 +71,8 @@ final class AppRouter: NSObject, ObservableObject, WKScriptMessageHandler {
     @Published var toTop = 0
     /// Les onglets déjà ouverts : leurs écrans restent en vie.
     @Published var opened: Set<AppTab> = [.home]
+    /// Le membre (PassportModel.life) dont on a lu d'avance les onglets.
+    var primed: Int?
     @Published var filter = ExploreFilter()
     /// La webview posée par-dessus tout, avant la V3.
     @Published private var webOver = false
@@ -813,6 +815,7 @@ extension AppRouter {
             case "bas": await Glisse.bottom()
             case "defiler": Glisse.by(Double(arg) ?? 0) // « defiler:-60 » : d'où il est, animé
             case "grain": dock.open()
+            case "replier": dock.fold()
             case "glisser": await Glisse(arg).run()
             case "relais": _ = try? await web.webView?.evaluateJavaScript(arg, in: nil, contentWorld: .defaultClient) // dans le monde du relais : « relais:Object.defineProperty(navigator,'onLine',{get:()=>false}) »
             case "lire": Perf.mark("lu \((try? await web.webView?.evaluateJavaScript(arg)) ?? "rien")") // une mesure prise dans la page

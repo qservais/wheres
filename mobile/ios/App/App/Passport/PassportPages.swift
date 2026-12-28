@@ -1,0 +1,175 @@
+import SwiftUI
+import UIKit
+
+// Le passeport ouvert : ses derniers cachets sur une vraie page, une place libre pour le prochain, et les pages d'avant qu'on tourne du doigt.
+
+struct PassportBook: View {
+    let recent: [Passport.Visit]
+    @ObservedObject var passport: PassportModel
+    @StateObject private var journal = JournalModel(filter: JournalFilter())
+    @State private var at = 0
+    @State private var wide: CGFloat = 0
+    @EnvironmentObject private var router: AppRouter
+    @Environment(\.dynamicTypeSize) private var size
+
+    /// La page ouverte vient du Passeport ; les pages d'avant, du journal, lu tranche après tranche.
+    private var pages: [[Passport.Visit]] {
+        let all = Folio.pages(recent)
+        guard let log = journal.heard.value, log.visits.prefix(recent.count).map(\.id) == recent.map(\.id) else { return all }
+        return Folio.pages(log.visits)
+    }
+    private struct Key: Equatable { let round: Int, life: Int }
+
+    var body: some View {
+        let pages = pages, now = min(at, pages.count - 1)
+        VStack(spacing: 0) {
+            if size.isAccessibilitySize { leaf(Array(pages[0].suffix(2)), first: true) } else {
+                leaf(pages[now], first: now == 0).hidden().accessibilityHidden(true) // elle donne sa taille au livre
+                    .overlay { Leaves(count: pages.count, at: $at) { i in leaf(pages[min(i, pages.count - 1)], first: i == 0).environmentObject(router) } }
+                    .background { if now < pages.count - 1 { T.paperHi.overlay(Rectangle().strokeBorder(T.hairline, lineWidth: 1)).offset(x: 3, y: 4) } } // les pages dessous
+                    .accessibilityElement(children: .contain).accessibilityLabel("Page \(now + 1) sur \(pages.count)")
+                if pages.count > 1 || recent.count == Folio.places - 1 { turn(pages, now) } // le journal arrive après : sa ligne est déjà là
+            }
+        }
+        .background { GeometryReader { g in Color.clear.onAppear { wide = g.size.width }.onChange(of: g.size.width) { wide = $0 } } }
+        .task(id: Key(round: passport.round, life: passport.life)) { if !recent.isEmpty { journal.sync(router, round: passport.round, life: passport.life) } }
+        .onChange(of: passport.life) { _ in at = 0 }
+        .onChange(of: at) { i in if i >= pages.count - 2, journal.heard.value?.next != nil { journal.more(router) } }
+        #if DEBUG
+        .onChange(of: router.anchor) { a in if a == "page:avant" { at += 1; router.anchor = nil } else if a == "page:apres" { at = max(0, at - 1); router.anchor = nil } }
+        #endif
+    }
+
+    private func leaf(_ visits: [Passport.Visit], first: Bool) -> some View {
+        Leaf(visits: visits, first: first, wide: wide) { router.go($0.place.path) } stamp: { router.stampHere() }
+    }
+
+    /// Les mêmes pages, sans glisser : au bouton, et pour VoiceOver.
+    private func turn(_ pages: [[Passport.Visit]], _ now: Int) -> some View {
+        HStack {
+            arrow("chevron.left", "Page d’avant", on: now < pages.count - 1) { at = now + 1 }
+            Text(Folio.span(pages[now]) ?? "Sans date").font(.subheadline.weight(.semibold)).foregroundStyle(T.muted).multilineTextAlignment(.center).frame(maxWidth: .infinity)
+            arrow("chevron.right", "Page d’après", on: now > 0) { at = now - 1 }
+        }
+    }
+    private func arrow(_ icon: String, _ label: String, on: Bool, _ act: @escaping () -> Void) -> some View {
+        Button(action: act) { Image(systemName: icon).font(.subheadline.bold()).foregroundStyle(T.cobalt).frame(width: T.tap, height: T.tap).contentShape(Rectangle()) }
+            .buttonStyle(PressStyle()).opacity(on ? 1 : 0).disabled(!on).accessibilityHidden(!on).accessibilityLabel(label)
+    }
+}
+
+/// Une page : six places, chacune son cachet, posé un peu de travers et un peu à côté, toujours au même endroit.
+struct Leaf: View {
+    let visits: [Passport.Visit]
+    /// La page ouverte : le prochain tampon y a sa place.
+    let first: Bool
+    let wide: CGFloat
+    let open: (Passport.Visit) -> Void
+    let stamp: () -> Void
+    @Environment(\.dynamicTypeSize) private var size
+    private var virgin: Bool { visits.isEmpty }
+    /// Sur un petit écran, les cachets rapetissent : deux ne se recouvrent jamais. Seul sur une page vierge, le premier prend le milieu.
+    private var side: CGFloat { virgin ? 128 : size.isAccessibilitySize || wide == 0 ? 92 : min(92, (wide - T.s2 * 2 - T.s1 * 2) / 3 * 0.84) }
+
+    var body: some View {
+        let big = size.isAccessibilitySize, blank = big || virgin ? 0 : Folio.places - visits.count - (first ? 1 : 0)
+        Rangs(columns: big || virgin ? 1 : 3, gap: T.s1, rowGap: big ? T.s4 : T.s1) {
+            ForEach(visits) { v in
+                let lean = Encre(v.id).lean
+                Button { open(v) } label: {
+                    place(name: v.place.shortName) { CachetView(id: v.id, day: v.day, side: side, pale: v.status != .confirmed).offset(x: cos(lean) * 5, y: sin(lean) * 6) }
+                }
+                .buttonStyle(PressStyle()).accessibilityElement(children: .ignore)
+                .accessibilityLabel("\(v.place.shortName), \(Jour.full(v.day)), \(v.status.label)").accessibilityHint("Ouvre le café").accessibilityAddTraits(.isButton)
+            }
+            if first {
+                Button(action: stamp) {
+                    place(name: visits.isEmpty ? "Ton premier tampon" : "Le prochain") {
+                        ZStack {
+                            Circle().strokeBorder(T.cobalt.opacity(0.4), lineWidth: T.stroke)
+                            Circle().inset(by: 6).strokeBorder(T.cobalt.opacity(0.25), lineWidth: 1)
+                            Image("NavStamp").resizable().frame(width: 34, height: 34).foregroundStyle(T.cobalt)
+                        }
+                        .frame(width: side - 8, height: side - 8)
+                    }
+                }
+                .buttonStyle(PressStyle()).accessibilityElement(children: .ignore).accessibilityLabel(visits.isEmpty ? "Prendre ton premier tampon" : "Prendre ton prochain tampon").accessibilityAddTraits(.isButton)
+            }
+            ForEach(0..<max(0, blank), id: \.self) { _ in place(name: " ") { Color.clear } .accessibilityHidden(true) }
+        }
+        .padding(.horizontal, T.s2).padding(.vertical, virgin ? T.s5 : T.s3)
+        .frame(maxWidth: .infinity, alignment: .top)
+        .background { T.paperHi.overlay(alignment: .leading) { Fold() } }
+    }
+    private func place<Mark: View>(name: String, @ViewBuilder _ mark: () -> Mark) -> some View {
+        VStack(spacing: T.s1) {
+            mark().frame(width: side, height: side + 4)
+            Text(name).font(.footnote.weight(.semibold)).foregroundStyle(T.cobalt).multilineTextAlignment(.center).lineLimit(size.isAccessibilitySize ? nil : 2, reservesSpace: !size.isAccessibilitySize)
+        }
+        .frame(maxWidth: .infinity)
+    }
+}
+
+private extension View {
+    @ViewBuilder func lineLimit(_ n: Int?, reservesSpace: Bool) -> some View { if let n, reservesSpace { lineLimit(n, reservesSpace: true) } else { fixedSize(horizontal: false, vertical: true) } }
+}
+
+/// Les pages qu'on tourne : la courbure du système, qui suit le doigt. La page 0 est la plus récente ; les autres sont avant elle.
+private struct Leaves<Page: View>: UIViewControllerRepresentable {
+    let count: Int
+    @Binding var at: Int
+    @ViewBuilder let page: (Int) -> Page
+    @Environment(\.accessibilityReduceMotion) private var still
+
+    func makeCoordinator() -> Hand { Hand(self) }
+    func makeUIViewController(context: Context) -> UIPageViewController {
+        let book = UIPageViewController(transitionStyle: .pageCurl, navigationOrientation: .horizontal)
+        book.dataSource = context.coordinator; book.delegate = context.coordinator
+        for g in book.gestureRecognizers { if g is UITapGestureRecognizer { g.isEnabled = false } else { g.delegate = context.coordinator } } // un toucher ouvre un café, il ne tourne pas la page
+        book.view.backgroundColor = .clear; book.view.clipsToBounds = false
+        book.setViewControllers([context.coordinator.leaf(at)], direction: .forward, animated: false)
+        return book
+    }
+    func updateUIViewController(_ book: UIPageViewController, context: Context) {
+        let hand = context.coordinator
+        hand.book = self
+        guard !hand.turning, let shown = book.viewControllers?.first as? Sheet else { return }
+        let wanted = min(at, count - 1)
+        if shown.index == wanted { shown.rootView = page(wanted); return }
+        if still {
+            let fade = CATransition(); fade.type = .fade; fade.duration = DesignTokens.tChange
+            book.view.layer.add(fade, forKey: "fondu")
+        }
+        hand.turning = !still
+        book.setViewControllers([hand.leaf(wanted)], direction: wanted < shown.index ? .forward : .reverse, animated: !still) { _ in hand.turning = false }
+    }
+
+    final class Sheet: UIHostingController<Page> { var index = 0 }
+
+    final class Hand: NSObject, UIPageViewControllerDataSource, UIPageViewControllerDelegate, UIGestureRecognizerDelegate {
+        var book: Leaves
+        var turning = false
+        init(_ book: Leaves) { self.book = book }
+        func leaf(_ i: Int) -> Sheet {
+            let s = Sheet(rootView: book.page(i))
+            s.index = i; s.view.backgroundColor = UIColor(T.paperHi)
+            if #available(iOS 16.4, *) { s.safeAreaRegions = [] } // sous la barre, son contenu ne se décale pas
+            return s
+        }
+        func pageViewController(_ p: UIPageViewController, viewControllerBefore c: UIViewController) -> UIViewController? { (c as? Sheet).flatMap { $0.index + 1 < book.count ? leaf($0.index + 1) : nil } }
+        func pageViewController(_ p: UIPageViewController, viewControllerAfter c: UIViewController) -> UIViewController? { (c as? Sheet).flatMap { $0.index > 0 ? leaf($0.index - 1) : nil } }
+        func pageViewController(_ p: UIPageViewController, willTransitionTo next: [UIViewController]) { turning = true }
+        func pageViewController(_ p: UIPageViewController, didFinishAnimating done: Bool, previousViewControllers: [UIViewController], transitionCompleted: Bool) {
+            turning = false
+            guard transitionCompleted, let s = p.viewControllers?.first as? Sheet else { return }
+            Haptic.choice()
+            book.at = s.index
+        }
+        /// Un geste de côté tourne la page ; de haut en bas, l'écran défile. « Réduire les animations » : les flèches suffisent.
+        func gestureRecognizerShouldBegin(_ g: UIGestureRecognizer) -> Bool {
+            guard let pan = g as? UIPanGestureRecognizer else { return true }
+            let v = pan.velocity(in: pan.view)
+            return !book.still && abs(v.x) > abs(v.y) * 1.2
+        }
+    }
+}

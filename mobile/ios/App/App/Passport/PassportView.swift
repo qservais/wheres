@@ -1,7 +1,7 @@
 import SwiftUI
 
-/// La racine du Passeport, dans l'ordre où l'on vient la voir : où j'en suis dans ma ville, mes derniers cachets, ma planche, mes quartiers ;
-/// la semaine et le reste ensuite. Du papier, de l'encre, des stickers : les chiffres accompagnent, ils ne tiennent pas l'écran.
+/// La racine du Passeport : la page ouverte, avec ses derniers cachets et la place du prochain, sous la progression de la ville ; mes stickers
+/// et le prochain à décrocher ; puis la semaine, les quartiers et le reste. Du papier, de l'encre, des stickers : les chiffres accompagnent, ils ne tiennent pas l'écran.
 struct PassportView: View {
     @ObservedObject var model: PassportModel
     let active: Bool
@@ -31,11 +31,16 @@ struct PassportView: View {
 
     private func page(_ p: Passport) -> some View {
         VStack(alignment: .leading, spacing: T.s6) {
-            if let city = p.active { CityPage(city: city) } else { empty }
-            if !p.recent.isEmpty { stamps(p) }
+            VStack(alignment: .leading, spacing: T.s4) {
+                if let city = p.active { CityPage(city: city) } else { blank }
+                VStack(spacing: 0) {
+                    PassportBook(recent: p.recent, passport: model)
+                    if !p.recent.isEmpty { PassportRow(title: "Tout mon journal", path: "/fr/passport/journal/") }
+                }
+            }
             board(p).id("planche")
-            if let city = p.active { districts(p.districts(of: city.slug), city.name).id("quartiers") }
             if p.streak != nil || p.quest != nil { WeekNote(streak: p.streak, quest: p.quest).id("semaine") }
+            if let city = p.active { districts(p.districts(of: city.slug), city.name).id("quartiers") }
             let others = p.cities.filter { $0.slug != p.active?.slug }
             if !others.isEmpty {
                 VStack(alignment: .leading, spacing: T.s1) {
@@ -54,32 +59,14 @@ struct PassportView: View {
         }
     }
 
-    private var empty: some View {
-        StateMessage(title: "Ton passeport est vierge", text: "Il attend son premier tampon. Pousse la porte d’un café, puis touche le tampon jaune.", drawing: "Vide") {
+    /// La première fois : une vraie page, vierge, et sa première place.
+    private var blank: some View {
+        VStack(alignment: .leading, spacing: T.s3) {
+            PosterText(text: "Ton passeport est vierge", font: .poster).fixedSize(horizontal: false, vertical: true).accessibilityAddTraits(.isHeader)
+            Text("Pousse la porte d’un café, puis touche le tampon jaune. Il t’attend ici.").font(.body).fixedSize(horizontal: false, vertical: true)
             Button("Trouver un café") { router.choose(.home) }.buttonStyle(ActStyle(main: true))
         }
-    }
-
-    // MARK: Derniers cachets
-
-    private func stamps(_ p: Passport) -> some View {
-        VStack(alignment: .leading, spacing: T.s3) {
-            SectionTitle(text: "Mes derniers passages")
-            if size.isAccessibilitySize { ForEach(p.recent.prefix(3)) { v in stamp(v, side: 112).frame(maxWidth: .infinity) } }
-            else { Rangs(columns: 3, gap: T.s2) { ForEach(p.recent.prefix(3)) { v in stamp(v, side: 96) } } }
-            PassportRow(title: "Tout mon journal", path: "/fr/passport/journal/")
-        }
-    }
-    private func stamp(_ v: Passport.Visit, side: CGFloat) -> some View {
-        Button { router.go(v.place.path) } label: {
-            VStack(spacing: T.s2) {
-                CachetView(id: v.id, day: v.day, side: side)
-                Text(v.place.shortName).font(.subheadline.bold()).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
-            }
-            .foregroundStyle(T.cobalt).frame(maxWidth: .infinity)
-        }
-        .buttonStyle(PressStyle())
-        .accessibilityElement(children: .ignore).accessibilityLabel("\(v.place.shortName), \(Jour.full(v.day)), \(v.status.label)").accessibilityAddTraits(.isButton)
+        .foregroundStyle(T.cobalt)
     }
 
     // MARK: Planche
@@ -94,7 +81,7 @@ struct PassportView: View {
                 Rangs(columns: 3, gap: T.s2, rowGap: T.s4) { ForEach(stuck.prefix(6)) { s in StickerCell(slot: .held(s), side: size.isAccessibilitySize ? 80 : 96, named: false) { open = $0 } } }
                     .padding(.vertical, T.s5).padding(.horizontal, T.s2).background(T.paperHi) // une feuille, bords nets
             }
-            if let next = p.next {
+            if let next = p.next ?? p.goals.first.map({ ($0, $0.text) }) { // passeport vierge : le premier à décrocher
                 Button { open = .toWin(next.goal) } label: {
                     HStack(spacing: T.s3) {
                         StickerArt(path: next.goal.art, side: 56, won: false)
@@ -124,42 +111,31 @@ struct PassportView: View {
     }
 }
 
-/// La page de la ville en cours : son nom, son visa, et une case d'encre par café visité.
+/// Où j'en suis dans cette ville : son nom, son visa, le compte et la suite. Compact, pour laisser la place à la page.
 struct CityPage: View {
     let city: Passport.City
     @EnvironmentObject private var router: AppRouter
     @Environment(\.dynamicTypeSize) private var size
     var body: some View {
-        VStack(alignment: .leading, spacing: T.s4) {
-            HStack(alignment: .top, spacing: T.s3) {
-                VStack(alignment: .leading, spacing: T.s1) {
-                    Text(city.name.poster).font(.poster).minimumScaleFactor(0.5).lineLimit(size.isAccessibilitySize ? nil : 1).accessibilityAddTraits(.isHeader)
-                    Text(plural(city.cafes, "café exploré", "cafés explorés")).font(.body.bold())
-                    if let hint = city.progress?.hint { Text(hint).font(.subheadline).foregroundStyle(T.muted).fixedSize(horizontal: false, vertical: true) }
-                    else if city.complete { Text("Ville complète.").font(.subheadline).foregroundStyle(T.muted) }
+        let line = size.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: T.s2)) : AnyLayout(HStackLayout(spacing: T.s3))
+        VStack(alignment: .leading, spacing: T.s2) {
+            HStack(alignment: .center, spacing: T.s3) {
+                VStack(alignment: .leading, spacing: 2) {
+                    PosterText(text: city.name, font: .poster).fixedSize(horizontal: false, vertical: true).accessibilityAddTraits(.isHeader)
+                    Text(count).font(.body.bold())
+                    if city.complete { Text("Ville complète.").font(.subheadline).foregroundStyle(T.muted).fixedSize(horizontal: false, vertical: true) }
                 }
-                Spacer(minLength: 0)
-                if city.stamp != nil, !size.isAccessibilitySize { StickerArt(path: city.stamp, side: 132).rotationEffect(.degrees(-3)) }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                if city.stamp != nil, !size.isAccessibilitySize { StickerArt(path: city.stamp, side: 96).rotationEffect(.degrees(-3)) }
             }
-            if let p = city.progress, p.target > 0 {
-                Group {
-                    if p.target <= 80 { Rangs(cell: 18, gap: 7, rowGap: 9) { ForEach(0..<p.target, id: \.self) { Hole(inked: $0 < p.current) } } }
-                    else { InkBar(share: Double(p.current) / Double(p.target)) } // une très grande ville : les cases ne se compteraient plus
-                }
-                .accessibilityElement(children: .ignore).accessibilityLabel("Progression de la ville").accessibilityValue("\(p.current) sur \(p.target)")
-                if !city.complete { Button("Continuer à explorer") { router.go(city.path + "?nonvisites=1#toutes") }.buttonStyle(ActStyle(main: true)) }
+            line {
+                if let p = city.progress, p.target > 0 { InkBar(share: Double(p.current) / Double(p.target)) } else if !size.isAccessibilitySize { Spacer(minLength: 0) }
+                if !city.complete { Button("Explorer") { router.go(city.path + "?nonvisites=1#toutes") }.buttonStyle(SmallAct(main: true)).fixedSize().accessibilityLabel("Explorer \(city.name), les cafés pas encore visités") }
             }
         }
         .foregroundStyle(T.cobalt)
     }
-}
-
-/// Une case de la ville : encrée quand le café est visité.
-private struct Hole: View {
-    let inked: Bool
-    var body: some View {
-        ZStack { if inked { Circle().fill(T.tomate) } else { Circle().strokeBorder(T.cobalt.opacity(0.45), lineWidth: T.stroke) } }.frame(width: 18, height: 18)
-    }
+    private var count: String { city.progress.map { "\(plural($0.current, "café", "cafés")) sur \($0.target)" } ?? plural(city.cafes, "café exploré", "cafés explorés") }
 }
 
 /// « Cette semaine » : la série et la quête, avec les phrases du site.

@@ -41,9 +41,14 @@ struct CachetView: View {
     let id: String
     let day: String?
     let side: CGFloat
+    /// Une visite notée, sans confirmation : une encre presque à sec. Le statut s'écrit toujours à côté.
+    var pale = false
+    /// De 1, à peine frappée et chargée au bord, à 0, sèche.
+    var wet = 0.0
     var body: some View {
         let c = Cachet(id), text = Jour.cachet(day), small = max(11, side * 0.135)
         ZStack {
+            CachetEdge(frame: c.frame).stroke(lineWidth: side * (0.044 + 0.016 * wet)).opacity(0.32 + 0.3 * wet) // l'encre bave un rien au bord
             CachetEdge(frame: c.frame).stroke(lineWidth: side * 0.032)
             CachetEdge(frame: c.frame).scale(0.87).stroke(lineWidth: max(0.75, side * 0.01))
             VStack(spacing: -side * 0.065) {
@@ -53,7 +58,9 @@ struct CachetView: View {
             }
             .offset(y: c.frame == .arch ? side * 0.06 : 0)
         }
-        .foregroundStyle(c.ink.color).frame(width: side, height: side).rotationEffect(.degrees(c.tilt)).opacity(0.92) // l'encre laisse voir le papier
+        .foregroundStyle(c.ink.color).frame(width: side, height: side)
+        .mask { InkMask(ink: Encre(id, pale: pale)).padding(-side * 0.08) }
+        .rotationEffect(.degrees(c.tilt)).brightness(-0.08 * wet).opacity(pale ? 0.66 : 0.92 + 0.08 * wet) // l'encre laisse voir le papier
         .accessibilityHidden(true)
     }
 }

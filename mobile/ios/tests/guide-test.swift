@@ -84,6 +84,8 @@ import Foundation
         g.scrolled(to: 300, end: 2000); precondition(!g.collapsed); g.scrolled(to: 330, end: 2000); precondition(g.collapsed, "il faut redescendre franchement")
         g.scrolled(to: 2100, end: 2000); g.scrolled(to: 2000, end: 2000); precondition(g.collapsed, "le rebond du bas ne rouvre pas")
         g.scrolled(to: 40, end: 2000); precondition(!g.collapsed)
+        var haut = Grain(); haut.scrolled(to: 0, end: 2000); haut.scrolled(to: 84, end: 2000); precondition(haut.collapsed)
+        for y in [77.0, 85, 76, 84] { haut.scrolled(to: y, end: 2000); precondition(haut.collapsed, "autour du seuil du haut : aucun va-et-vient") }
         g.scrolled(to: 200, end: 2000, held: true); precondition(!g.collapsed, "rien ne se replie pendant une saisie")
         g.scrolled(to: 400, end: 2000); precondition(g.collapsed); g.open(); precondition(!g.collapsed, "grain touché, ou nouvel écran : rouverte")
         g.scrolled(to: 400, end: 2000); g.scrolled(to: 430, end: 2300); precondition(!g.collapsed, "on repart d'où l'écran se trouve")
@@ -256,6 +258,13 @@ import Foundation
         let stale = Stamp.Ticket(answer(#"{"visit":{"id":"01JVISIT","confirmedAt":1798440000000},"back":false,"newBadges":[],"woffees":0,"confirmed":true,"ticket":{"status":"confirmed","from":1798450000000,"to":1798450002000,"lines":[],"back":false,"context":[]}}"#))!
         precondition(!stale.fresh && stale.title == "Déjà tamponné" && stale.text.contains("déjà confirmée"), "ni cachet ni « Tamponné ! »")
         // Retour le même jour : « Rebonjour ! », sticker gagné ou déjà gagné, jamais le cachet.
+        // La trace du jour, sur la fiche : elle ne vaut que ce jour-là, à Bruxelles, et seulement si le site a donné de quoi la dater.
+        let noon = Date(timeIntervalSince1970: 1_798_450_000), mark = Stamp.Trace(stamped, now: noon)!
+        precondition(stamped.visitedOn == "2026-12-28" && mark.confirmed && mark.id == "01JVISIT" && mark.text.hasPrefix("Passage confirmé aujourd’hui à 10") && mark.holds(noon) && !mark.holds(noon.addingTimeInterval(86400)), mark.text)
+        precondition(Stamp.Trace(stamped, now: noon.addingTimeInterval(86400)) == nil, "une visite d'un autre jour ne laisse pas de trace aujourd'hui")
+        let seenDay = Stamp.Trace(dayOf(#"{"signedIn":true,"today":{"id":"01J","confirmation":"declared","confirmedAt":null}}"#), now: noon)
+        precondition(seenDay?.text == "Passage noté aujourd’hui" && seenDay?.confirmed == false)
+        precondition(Stamp.Trace(dayOf(#"{"signedIn":true,"today":{"confirmation":"confirmed"}}"#), now: noon) == nil && Stamp.Trace(dayOf(#"{"signedIn":true,"today":null}"#), now: noon) == nil && Stamp.Trace(nil as Stamp.Day?, now: noon) == nil, "sans identifiant ni passage : rien")
         let wonBack = Stamp.Ticket(answer(#"{"visit":{"id":"01JVISIT","confirmedAt":1798440000000},"back":true,"newBadges":["rebonjour"],"woffees":50,"confirmed":true,"ticket":{"status":"confirmed","from":1798450000000,"to":1798450002000,"lines":[{"label":"Sticker Rebonjour !","amount":50}],"back":true,"context":[]}}"#))!
         precondition(wonBack.back && wonBack.wonBack && !wonBack.fresh && wonBack.title == "Rebonjour !" && wonBack.text == "Tu as gagné ce sticker." && wonBack.stickers == 1)
         let backAgain = Stamp.Ticket(answer(#"{"visit":{"id":"01JVISIT","confirmedAt":1798440000000},"back":true,"newBadges":[],"woffees":0,"confirmed":true,"ticket":{"status":"confirmed","from":1798450000000,"to":1798450002000,"lines":[],"back":false,"context":[]}}"#))!

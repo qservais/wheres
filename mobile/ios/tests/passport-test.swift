@@ -15,7 +15,7 @@ import Foundation
     static func ok(_ b: [String: Any]) -> SiteAnswer { SiteAnswer(status: 200, body: b) }
 
     static func main() {
-        lecture(); etats(); demande(); revelation(); journal(); adresses(); dates(); bilans()
+        lecture(); etats(); demande(); revelation(); encre(); pages(); journal(); adresses(); dates(); bilans()
         print("passeport natif : ok")
     }
 
@@ -69,7 +69,27 @@ import Foundation
         var ticket = Reveal(); ticket.add([a]); ticket.skip(["a"]); ticket.add([a]); precondition(ticket.queue.isEmpty, "montré par le ticket du site")
         var stamp = Reveal(); stamp.expect(["a", "z"]); precondition(stamp.shown([a]).isEmpty)
         stamp.settle(with: [a, vu]); precondition(stamp.queue.map(\.id) == ["a"], "gagné par un tampon : collé à la prochaine lecture du Passeport")
+        var sheet = Reveal(); sheet.expect(["b"]); sheet.settle(with: [a, neuf]); sheet.add([a])
+        sheet.take("z"); sheet.take("a"); precondition(sheet.queue.map(\.id) == ["b"] && !sheet.owed, "collé par son nom, sans toucher aux autres")
+        sheet.take("b"); sheet.settle(with: [a, neuf]); precondition(sheet.queue.isEmpty && sheet.owed && sheet.shown([neuf]) == [neuf], "collé sur la feuille du tampon : le Passeport ne le rejoue pas, le site l'apprendra")
         _ = stamp.take(); stamp.settle(with: [a, vu]); precondition(stamp.take() == nil && stamp.shown([a, vu]).count == 2)
+    }
+
+    /// L'encre d'un passage est toujours la même, et reste dans son cachet ; une visite notée en prend moins.
+    static func encre() {
+        let a = Encre("01V"), b = Encre("01W"), pale = Encre("01V", pale: true)
+        precondition(a == Encre("01V") && a != b && a != pale)
+        precondition(a.dots.allSatisfy { 0...1 ~= $0.x && 0...1 ~= $0.y && $0.r > 0 && $0.r < 0.01 } && a.worn.allSatisfy { 0...1 ~= $0.lost && $0.r <= 0.2 }, "la date reste lisible")
+        precondition(pale.light < a.light && pale.dots.count > a.dots.count && pale.worn.count > a.worn.count)
+    }
+    /// Les pages : la place du prochain sur la première, six passages sur les autres, du plus ancien au plus récent.
+    static func pages() {
+        let v = { (i: Int, day: String?) in var j: [String: Any] = ["id": "\(i)", "status": "confirmed", "cafe": cafe]; j["day"] = day; return Passport.Visit(j)! }
+        let all = (0..<13).map { v($0, "2026-12-\(28 - $0)") }, p = Folio.pages(all)
+        precondition(p.map(\.count) == [5, 6, 2] && p[0].map(\.id) == ["4", "3", "2", "1", "0"] && p[1].first?.id == "10" && p[2].map(\.id) == ["12", "11"])
+        precondition(Folio.pages([]).map(\.count) == [0] && Folio.pages(Array(all.prefix(5))).count == 1, "une page vierge, jamais zéro page")
+        precondition(Folio.span([v(1, "2026-10-02"), v(2, "2026-12")]) == "octobre à décembre 2026" && Folio.span([v(1, "2025-12-30"), v(2, "2026-01-02"), v(3, nil)]) == "décembre 2025 à janvier 2026")
+        precondition(Folio.span([v(1, "2026-12-01")]) == "décembre 2026" && Folio.span([v(1, nil)]) == nil)
     }
 
     static func journal() {

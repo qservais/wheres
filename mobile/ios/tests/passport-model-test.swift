@@ -57,7 +57,29 @@ typealias UIImage = NSImage
         precondition(r.pockets == 2, "les widgets suivent la collection, et celle du nouveau membre")
         m.outdated(); await settle()
         precondition(r.count(me) == 4 && r.pockets == 2, "rien de neuf dans la collection : rien à leur dire")
-        withExtendedLifetime(m) {}
+        withExtendedLifetime((r, m)) {}
+
+        // Un tampon vient de donner deux stickers : le Passeport relu les nomme, la feuille les colle, l'onglet ne les rejoue pas.
+        (r, m) = make(.home)
+        r.answers[me] = [passport(["un", "deux", "trois"], unseen: ["un", "deux", "trois"])]
+        m.won(["deux", "un"])
+        let got = await m.bring(["deux", "un"])
+        precondition(got.map(\.id) == ["deux", "un"] && r.count(me) == 1, "lus même hors de l'onglet, dans l'ordre du ticket")
+        m.stuck("deux"); m.stuck("un"); await settle()
+        precondition(r.count(seen) == 0 && m.reveal.queue.map(\.id) == ["trois"], "celui qui n'a pas été montré reste à révéler, et le site n'apprend rien trop tôt")
+        precondition(m.take()?.id == "trois")
+        withExtendedLifetime((r, m)) {}
+        (r, m) = make(.home)
+        r.answers[me] = [SiteAnswer(status: 503)]
+        m.won(["un"])
+        let none = await m.bring(["un"])
+        precondition(none.isEmpty, "Passeport muet : rien d'inventé, il les révélera")
+        let today = Date(timeIntervalSince1970: 1_798_450_000)
+        m.keep(Stamp.Trace(Stamp.Day(["signedIn": true, "today": ["id": "01J", "confirmation": "declared"]]), now: today), "cafe")
+        precondition(m.trace("cafe", now: today) != nil && m.trace("autre", now: today) == nil && m.trace("cafe", now: today.addingTimeInterval(86400)) == nil)
+        m.forget(); precondition(m.trace("cafe", now: today) == nil, "la trace part avec le membre")
+        await settle()
+        withExtendedLifetime((r, m)) {}
 
         // « Vu » que le site n'a pas reçu : il repart à la lecture suivante, sans rejouer le sticker.
         (r, m) = make()
@@ -71,7 +93,7 @@ typealias UIImage = NSImage
         precondition(r.count(seen) == 2 && m.take() == nil, "renvoyé, pas rejoué")
         m.outdated(); await settle()
         precondition(r.count(seen) == 2, "reçu : plus rien ne part")
-        withExtendedLifetime(m) {}
+        withExtendedLifetime((r, m)) {}
 
         // Demande perdue, puis relecture en échec : le sticker se colle à la première lecture qui aboutit.
         (r, m) = make()
@@ -81,7 +103,7 @@ typealias UIImage = NSImage
         precondition(m.take() == nil && r.count(claim) == 1)
         m.retry(); await settle()
         precondition(m.take()?.id == "deux" && m.take() == nil && r.count(claim) == 1, "gardé d'une lecture à l'autre")
-        withExtendedLifetime(m) {}
+        withExtendedLifetime((r, m)) {}
 
         // Demande perdue, le site encore occupé ; la seconde demande ne rend rien, la première avait tout donné.
         (r, m) = make()
@@ -89,7 +111,7 @@ typealias UIImage = NSImage
         r.answers[claim] = [nil, given([])]
         m.shown(); await settle()
         precondition(r.count(claim) == 2 && m.take()?.id == "deux" && m.take() == nil, "une réponse vide se compare aussi")
-        withExtendedLifetime(m) {}
+        withExtendedLifetime((r, m)) {}
 
         // « Pas encore visités » : un café tamponné en sort tout de suite, et une relecture ratée ne remontre jamais l'ancienne liste.
         r = AppRouter()

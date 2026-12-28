@@ -351,7 +351,7 @@ class Site(BaseHTTPRequestHandler):
             "visit": {"id": "01DEMOVISITE", "cafeId": cafe, "visitedOn": day, "confirmation": v["c"], "confirmedAt": v["at"]},
             "back": back, "newBadges": badges, "woffees": total, "confirmed": confirmed, "secrets": 0,
             "ticket": {"status": status, "from": now - 400, "to": now, "lines": lines, "total": total, "back": sticker,
-                       "context": [] if was or sticker else ["Ton 1er café à Liège, nouvelle ville au passeport."], "week": [], "quest": None, "next": None, "review": 20,
+                       "context": [] if was or sticker else ["Ton 1er café à Liège, nouvelle ville au passeport." if s == "neuf" else "Ton 13e café à Liège."], "week": [], "quest": None, "next": None, "review": 20,
                        "visitsHere": sum(1 for c, _ in seen if c == cafe), "visit": {"id": "01DEMOVISITE", "drink": None}},
         })
 
