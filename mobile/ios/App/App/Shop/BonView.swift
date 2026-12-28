@@ -157,7 +157,7 @@ struct CounterView: View {
             .padding(.horizontal, T.s4).padding(.vertical, T.s2).background(T.crema)
         }
         .background(T.crema.ignoresSafeArea()).tint(T.cobalt)
-        .task { await model.present(id) }
+        .task(id: router.rereads) { await model.present(id) } // de retour dans l'app : il a pu servir entre-temps
         .onChange(of: router.signedIn) { if $0 == false { dismiss() } } // la session est finie : le code aussi
         .onDisappear { if forgets, !handed { model.close(id) } }
         .accessibilityAction(.escape) { dismiss() }
