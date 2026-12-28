@@ -4,7 +4,7 @@ import SwiftUI
 // Les envois, avec un faux routeur : une réponse perdue ne crée jamais deux avis, deux passages ni deux propositions, et un brouillon ne se perd pas.
 enum Haptic { static func success() {}; static func action() {} }
 enum UIAccessibility { enum N { case announcement }; static func post(notification: N, argument: Any?) {} }
-@MainActor final class PassportStub { var dropped: [String] = []; func dropImage(_ p: String?) { if let p { dropped.append(p) } }; func outdated() {} }
+@MainActor final class PassportStub { var dropped: [String] = []; func dropImage(_ p: String?) { if let p { dropped.append(p) } }; func outdated() {}; var moves: [String] = []; func moved(visit id: String, to day: String?) { moves.append("\(id) \(day ?? "-")") } }
 @MainActor final class AppRouter {
     var signedIn: Bool? = true, who: String? = "A", woffees: Int?
     let passport = PassportStub()
@@ -12,10 +12,13 @@ enum UIAccessibility { enum N { case announcement }; static func post(notificati
     var answers: [SiteAnswer?] = [], posts: [(path: String, fields: [(String, String)], json: String, photo: Bool)] = [], authors: [String?] = []
     var reads: [String: SiteAnswer] = [:], asked: Writing?, wrotes = 0
     var during: (() -> Void)?
+    /// Une réponse retenue : elle n'arrive que quand le test appelle `release`.
+    var hold = false, release: (() -> Void)?
     lazy var write = WriteModel(router: self)
     func submit(_ path: String, by author: String?, _ fields: [(String, String)], json: String = "", photo: Data? = nil, progress: @escaping (Double) -> Void) async -> SiteAnswer? {
         authors.append(author); posts.append((path, fields, json, photo != nil))
         await Task.yield(); during?()
+        if hold { await withCheckedContinuation { c in release = { c.resume() } } }
         return answers.isEmpty ? nil : answers.removeFirst()
     }
     func relay(_ path: String, tries: Int) async -> SiteAnswer? { reads[path] }
@@ -31,7 +34,10 @@ enum UIAccessibility { enum N { case announcement }; static func post(notificati
         signedIn = on; who = on ? id ?? who : ""
         if gone { write.forget() }
     }
-    func signIn(toWrite w: Writing) { asked = w; learned(signedIn: false) }
+    /// Une feuille retenue au moment où la connexion se demande la ferait attendre pour toujours.
+    var kept: [Bool] = []
+    func keepWriting(_ on: Bool) { kept.append(on) }
+    func signIn(toWrite w: Writing) { precondition(kept.last != true, "la connexion attendrait sa propre feuille"); asked = w; learned(signedIn: false) }
     func passportSignIn() {}
     func back(as id: String) { signedIn = true; who = id; write.open() }
 }
@@ -47,6 +53,8 @@ func ok(_ body: [String: Any]) -> SiteAnswer { SiteAnswer(status: 200, body: bod
 
     @MainActor static func main() async {
         await passage(); await avis(); await passees(); await proposition(); await session(); await partiel(); await signaler(); await relu(); await auteur()
+        let r = AppRouter(); r.answers = [nil]; r.write.drafts.replies["R"] = "Merci"
+        _ = await r.write.reply("R", spot, .review(spot)); precondition(r.kept == [true, false], "la feuille reste pendant l'envoi, puis se libère même s'il échoue : \(r.kept)")
         print("envois : ok")
     }
 
@@ -67,7 +75,7 @@ func ok(_ body: [String: Any]) -> SiteAnswer { SiteAnswer(status: 200, body: bod
         r.answers = [nil]; r.reads[log] = ok(["signedIn": true, "passages": [visit()]])
         done = await m.erase(visit: "01V"); precondition(!done && m.facts["01V"] != nil)
         r.answers = [nil]; r.reads[log] = ok(["signedIn": true, "passages": [[String: Any]]()])
-        done = await m.erase(visit: "01V"); precondition(done && m.facts["01V"] == nil)
+        done = await m.erase(visit: "01V"); precondition(done && m.facts["01V"] == nil && r.passport.moves.last == "01V -", "supprimé : la fiche du café ne le dit plus d'aujourd'hui")
     }
 
     /// La date passe, puis le réseau tombe : « rien n'est parti » serait faux.
@@ -201,9 +209,10 @@ func ok(_ body: [String: Any]) -> SiteAnswer { SiteAnswer(status: 200, body: bod
         write(); m.forget(); r.back(as: "A"); precondition(m.drafts == .init(), "déconnecté : effacé")
         // Le membre change pendant un envoi : sa réponse ne touche plus à rien.
         write(); r.answers = [ok(["woffees": 15])]
+        r.hold = true
         async let late = m.publish(spot, was: nil)
-        while r.posts.count < 3 { await Task.yield() }
-        m.forget(); let none = await late
+        while r.release == nil { await Task.yield() }
+        m.forget(); r.release?(); let none = await late
         precondition(none == nil && r.woffees == nil && !m.busy)
     }
 }

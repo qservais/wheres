@@ -60,20 +60,25 @@ Le même kit, en SwiftUI : `mobile/ios/App/App/Design/`. Galerie des composants 
 |---|---|
 | Couleurs, espacements, hauteurs | `T.cobalt`, `T.s4`, `T.tap`… Texte discret et filets se renforcent seuls en contraste accru |
 | Titres (Bowlby One) | `.poster`, `.lead`, `.section`, `.bar` ; le texte prend les styles du système, tout suit la taille de texte de l'iPhone |
-| Titre en très grand texte | `PosterText` : la plus grande taille où aucun mot ne se coupe (`SectionTitle` s'en sert) |
+| Titre en très grand texte | `PosterText` : la plus grande taille où aucun mot ne se coupe, lignes serrées (`SectionTitle` s'en sert) |
 | Mouvement | `Motion.touch`, `.change`, `.morph`, sans rebond ; `.beat`, le cœur qu'on donne, est le seul rebond |
 | Vibration | `Haptic.choice` (un choix change), `.action` (une action part), `.success` (gain confirmé par le serveur) |
 | Commandes | `ActStyle`, `PressStyle`, `FilterChip`, `Seg`, `NavRow`, `SearchField`, `OpenLine` |
-| États | `StateMessage` (vide, erreur), `Waiting`, `OfflineBanner`, `Notice` |
+| États | `StateMessage` (vide, à faire), `Unavailable` (lecture ratée : pas de réseau, service qui ne répond pas, page introuvable ; la cause est dite juste, avec une action), `Waiting`, `PageShape`, `OfflineBanner`, `Notice`. L'app ne parle jamais de « réponse du site » |
 | Fiche | `App/Fiche/` : `FicheBlock`, `FicheLine`, `CafeRail`, `OutRow`, `HeartMark`, `BookmarkMark`, `Galerie` |
 | Commande flottante | `.commandSurface(_:tint:)` : verre teinté de papier à partir d'iOS 26, aplat cerné de Cobalt avant et avec « Réduire la transparence ». Jamais sur du contenu |
 | Carte | `MapCanvas` (fond et ronds du site, `carte-style.json` écrit par `node scripts/map-style.mjs`), `MapPanel` (panneau à trois hauteurs, aplat à bords nets ; son titre est celui de la section qu'on lit, « 4 cafés ici » puis « Ailleurs »), `CafeRow` comme dans les autres listes (café choisi : barre Cobalt, papier clair ; le Tomate reste à « Fermé »). Crédits toujours au-dessus du panneau. Le grain suit la liste dépliée, jamais la carte |
-| Bas d'écran | Barre dépliée : le papier remonte en fondu dessous (`DockFade`, `dock-fade`). En grain : le fondu se retire, un anneau de papier de 8 pt entoure le grain, net comme le bord d'un sticker, et le contenu va jusqu'en bas. Le contenu ne bouge pas ; la fin de page garde sa réserve (`DockRoom`) |
-| Titre d'un écran | Les quatre racines : à gauche dans la barre. Tout écran poussé : en grand dans la page (`PageTitle`), repris par la barre une fois défilé (`PageBar`) |
+| Bas d'écran | La lecture s'arrête au-dessus de la barre par une tranche de papier, coupée net (`DockBar`) : aucun fondu, rien ne se lit ni ne se touche à travers. Repliée, la tranche descend avec le grain (`grain`, `grain-foot`), à 70 points du bord, et rend cette hauteur à la page. Un seul nombre mène la morphose (`Fold`) : pictos et mots s'éteignent, le papier se referme, et la pilule Cobalt de l'onglet roule jusqu'au centre, où elle couvre le tampon et devient le grain. Le Cobalt et le papier restent pleins du début à la fin ; à l'ouverture, le grain retourne à son onglet. Repli au-delà de 80 points du haut, réouverture sous 40 ou après 12 points de remontée. Seule la tranche bouge, jamais le contenu ; la fin de page garde toujours la même réserve (`DockRoom`) |
+| Titre d'un écran | Un seul par écran. Racines : à gauche dans la barre. Collection ou lecture (planche, journal, année, ville, sélection, classement, membre, texte) : en grand dans la page (`PageTitle`), repris par la barre une fois défilé (`PageBar`). Utilitaire, réglage, détail, formulaire : dans la barre tout de suite (`PageBar(compact: true)`), le contenu commence en haut |
 | Lien dans l'app | `MoreText` (un nom, une phrase et un chevron), `NavRow` ou `SmallAct` ; jamais de soulignement |
 | Ticket | `TicketShape` : papier clair, contour fin, deux encoches (bon de la fiche, ticket du tampon). Pas d'aplat Miel : il reste à l'action principale |
 | Pastille passive | `AttrChip(passive:)` : papier foncé, sans contour ; avec contour, elle mène quelque part |
-| Horaires à confirmer | anneau gris (`OpenLine`), ni Cobalt ni Tomate |
+| Action d'un écran de décision | `.actionFooter { }` : papier opaque, au-dessus de la barre et du clavier ; une principale, une seconde au plus. Sans action, il ne prend ni place ni toucher. Un message bref se pose au-dessus de lui |
+| Formulaire | `Fault` dit ce qui manque, au champ en cause (`FaultMark`), et la page y va (`FaultScroll`) ; corriger l'efface. `FormSheet` prévient avant d'abandonner ce qui est écrit |
+| Fermer | `CloseDisc`, la croix en haut à droite, pour une feuille courte ou une image. Un formulaire dit « Fermer » (le brouillon reste) ou « Annuler » (il se perd) en haut à gauche. Une décision à prendre garde « Annuler » sous son bouton |
+| Feuille posée par une page | `.covering()` sur son contenu, `.covering(keeps:)` si un texte peut s'y perdre ; `FormSheet` le porte déjà. Les feuilles du routeur s'ouvrent par `show(…)`, jamais en écrivant `sheet` |
+| Côte à côte | `SideBySide` : en ligne, puis l'un sous l'autre dès les tailles d'accessibilité |
+| Ouvert ou fermé | `OpenLine` : disque plein, ouvert ; à moitié, ferme bientôt ; barré, fermé ; anneau, à confirmer ; horloge, « Horaire enregistré » (hors ligne, `Cafe.stale` : l'horaire se dit, le présent ne s'affirme pas ; les comptes se taisent, par `Opens`). Cobalt et Tomate sur le papier, Miel et Crema sur le Cobalt |
 | Très grand texte | La structure change, jamais la taille demandée : `Seg` passe à une vue par ligne et ne s'épingle plus, les pastilles d'Accueil s'empilent avec « Filtres » d'abord, `CafeRow` met la photo au-dessus du nom. Deux plafonds seulement : la barre du bas, comme une barre d'onglets du système, avec la loupe à l'appui long ; l'en-tête du panneau de la Carte (AX1), sinon un petit écran ne montre plus une rangée |
 
 ## Mascotte

@@ -11,10 +11,12 @@ typealias UIImage = NSImage
     /// Ce que le site répond, dans l'ordre ; vide : la dernière réponse du Passeport.
     var answers: [String: [SiteAnswer?]] = [:]
     var asked: [String] = [], authors: [String?] = [], who: String? = "MEMBRE-A"
+    /// La demande est partie, la réponse attend : ce qui se passe entre les deux se joue sans dépendre de l'ordre des tâches.
+    var holds = false
     func relay(_ path: String, post: Bool = false, by author: String? = nil) async -> SiteAnswer? {
         if post { authors.append(author) }
         asked.append(path)
-        await Task.yield()
+        repeat { await Task.yield() } while holds
         guard var queue = answers[path], !queue.isEmpty else { return nil }
         let a = queue.removeFirst()
         if !queue.isEmpty { answers[path] = queue }
@@ -26,6 +28,8 @@ typealias UIImage = NSImage
     func readPhoto(_ path: String) async -> UIImage? { nil }
     func pocketStickers() async -> Bool { pockets += 1; return true }
     func say(_ text: String) {}
+    func moved(visit id: String, to day: String?) { moves.append("\(id) \(day ?? "-")") }
+    var moves: [String] = []
 }
 
 @MainActor final class ExploreStore {
@@ -52,11 +56,93 @@ typealias UIImage = NSImage
         precondition(m.heard.shown == .failed && r.count(me) == 1)
         m.retry(); await settle()
         precondition(m.heard.value?.stickers.count == 1 && r.count(me) == 2, "« Réessayer » relit, quel que soit l'onglet")
-        m.forget(); await settle()
+        m.forget()
+        precondition(m.heard.shown == .waiting && m.stickers.isEmpty, "le membre a changé : plus rien de lui dans l’instant, l’écran montre sa forme vide")
+        await settle()
         precondition(r.count(me) == 3 && m.heard.value != nil, "le membre a changé : la planche affichée se relit")
         precondition(r.pockets == 2, "les widgets suivent la collection, et celle du nouveau membre")
         m.outdated(); await settle()
         precondition(r.count(me) == 4 && r.pockets == 2, "rien de neuf dans la collection : rien à leur dire")
+        withExtendedLifetime((r, m)) {}
+
+        // Un tampon vient de donner deux stickers : le Passeport relu les nomme, la feuille les colle, l'onglet ne les rejoue pas.
+        (r, m) = make(.home)
+        r.answers[me] = [passport(["un", "deux", "trois"], unseen: ["un", "deux", "trois"])]
+        m.won(["deux", "un"])
+        let got = await m.bring(["deux", "un"])
+        precondition(got.map(\.id) == ["deux", "un"] && r.count(me) == 1, "lus même hors de l'onglet, dans l'ordre du ticket")
+        m.stuck("deux"); m.stuck("un"); await settle()
+        precondition(r.count(seen) == 0 && m.reveal.queue.map(\.id) == ["trois"], "celui qui n'a pas été montré reste à révéler, et le site n'apprend rien trop tôt")
+        precondition(m.take()?.id == "trois")
+        withExtendedLifetime((r, m)) {}
+        (r, m) = make(.home)
+        r.answers[me] = [SiteAnswer(status: 503)]
+        m.won(["un"])
+        let none = await m.bring(["un"])
+        precondition(none.isEmpty, "Passeport muet : rien d'inventé, il les révélera")
+        withExtendedLifetime((r, m)) {}
+
+        // La réponse les nomme déjà : on les dessine sans relire le Passeport, et il ne les rejoue pas quand il se relit.
+        (r, m) = make(.home)
+        r.answers[me] = [passport(["un", "deux"])] // comme le site : seul un secret peut être « pas vu »
+        let body: [String: Any] = ["newBadges": ["deux", "un"], "stickers": [sticker("un"), sticker("deux")]]
+        m.won(["deux", "un"], given: Passport.gains(body))
+        let named = await m.bring(["deux", "un"])
+        precondition(named.map(\.id) == ["deux", "un"] && r.count(me) == 0, "aucune relecture pour dessiner")
+        // Un seul a eu le temps d'être vu : l'autre reste au Passeport.
+        var seen1 = 0
+        await oneByOne(named, while: { seen1 < 1 }, pause: {}) { m.stuck($0.id); seen1 += 1 }
+        await settle(); precondition(r.count(seen) == 0 && m.reveal.queue.map(\.id) == ["un"], "feuille fermée : le reste n'est pas vu")
+        await m.refresh()
+        precondition(m.stickers.map(\.id) == ["deux"] && m.take()?.id == "un" && m.take() == nil, "chacun une seule fois")
+        withExtendedLifetime((r, m)) {}
+        // La feuille se ferme au milieu : sa tâche est annulée, rien d'autre n'est posé.
+        var laid: [Int] = []
+        let scene = Task { @MainActor in await oneByOne([1, 2, 3], while: { true }, pause: { try? await Task.sleep(nanoseconds: 5_000_000_000) }) { laid.append($0) } }
+        await settle(); scene.cancel(); await scene.value
+        precondition(laid == [1], "annulée : pas un de plus")
+        (r, m) = make(.home)
+
+        let today = Date(timeIntervalSince1970: 1_798_450_000)
+        m.keep(Stamp.Trace(Stamp.Day(["signedIn": true, "today": ["id": "01J", "confirmation": "declared"]]), now: today), "cafe")
+        precondition(m.trace("cafe", now: today) != nil && m.trace("autre", now: today) == nil && m.trace("cafe", now: today.addingTimeInterval(86400)) == nil)
+        m.keep(nil, "cafe"); precondition(m.trace("cafe", now: today) != nil, "une visite d'hier n'efface pas celle d'aujourd'hui")
+        m.moved(visit: "autre", to: nil); m.moved(visit: "01J", to: Heure.key(today)); precondition(m.trace("cafe", now: today) != nil)
+        let mark = Stamp.Trace(Stamp.Day(["signedIn": true, "today": ["id": "01J", "confirmation": "declared"]]), now: today)
+        m.moved(visit: "01J", to: "2026-12-01"); precondition(m.trace("cafe", now: today) == nil, "redaté : il n'est plus d'aujourd'hui")
+        m.keep(mark, "cafe"); m.moved(visit: "01J", to: nil); precondition(m.trace("cafe", now: today) == nil, "supprimé : plus de trace")
+        precondition(r.moves.last == "01J -", "les journaux gardés le savent aussi")
+        // Le journal relu après la trace a le dernier mot ; une trace posée pendant sa lecture n'y est pas encore, elle reste.
+        func journal(_ list: String) -> Journal { Journal(try! JSONSerialization.jsonObject(with: Data("{\"signedIn\":true,\"next\":null,\"passages\":[\(list)]}".utf8)) as! [String: Any])! }
+        let line = "{\"id\":\"01J\",\"day\":\"\(Heure.key(today))\",\"status\":\"declared\"}"
+        m.keep(mark, "cafe"); m.settle("cafe", before: mark, by: journal(line), now: today); precondition(m.trace("cafe", now: today) == mark)
+        m.settle("cafe", before: nil, by: journal(""), now: today); precondition(m.trace("cafe", now: today) == mark, "tamponné pendant la lecture")
+        m.settle("cafe", before: mark, by: journal(""), now: today); precondition(m.trace("cafe", now: today) == nil, "supprimé depuis un autre appareil")
+        m.keep(mark, "cafe"); m.settle("cafe", before: mark, by: journal(line.replacingOccurrences(of: "declared", with: "confirmed")), now: today); precondition(m.trace("cafe", now: today) == nil, "confirmé depuis : le journal le dit")
+        m.keep(mark, "cafe")
+        m.forget(); precondition(m.trace("cafe", now: today) == nil, "la trace part avec le membre")
+        await settle()
+        withExtendedLifetime((r, m)) {}
+
+        // La lecture d'avance : ratée, elle se tait ; dépassée par l'ouverture de l'onglet, elle ne compte plus.
+        (r, m) = make(.home)
+        r.answers[me] = [SiteAnswer(status: 503), passport(["un"])]
+        m.ahead(); await settle()
+        precondition(m.heard.shown == .waiting && r.count(me) == 1, "personne ne regarde : pas de panne à dire")
+        _ = r.nav.tap(.passport); m.shown(); await settle()
+        precondition(m.heard.value?.stickers.map(\.id) == ["un"] && r.count(me) == 2)
+        withExtendedLifetime(m) {}
+        (r, m) = make(.home)
+        r.answers[me] = [passport(["vieux"]), passport(["neuf"])]
+        m.ahead(); while r.count(me) == 0 { await Task.yield() }
+        _ = r.nav.tap(.passport); m.shown(); await settle()
+        precondition(m.heard.value?.stickers.map(\.id) == ["neuf"] && r.count(me) == 2, "deux lectures : la plus récente gagne")
+        withExtendedLifetime(m) {}
+        (r, m) = make(.home)
+        r.answers[me] = [passport(["ancien compte"]), passport(["nouveau"])]
+        m.ahead(); while r.count(me) == 0 { await Task.yield() }
+        m.forget(); await settle()
+        precondition(m.heard.shown == .waiting, "le membre a changé : la lecture d'avance de l'autre ne s'affiche jamais")
         withExtendedLifetime(m) {}
 
         // « Vu » que le site n'a pas reçu : il repart à la lecture suivante, sans rejouer le sticker.
@@ -71,7 +157,7 @@ typealias UIImage = NSImage
         precondition(r.count(seen) == 2 && m.take() == nil, "renvoyé, pas rejoué")
         m.outdated(); await settle()
         precondition(r.count(seen) == 2, "reçu : plus rien ne part")
-        withExtendedLifetime(m) {}
+        withExtendedLifetime((r, m)) {}
 
         // Demande perdue, puis relecture en échec : le sticker se colle à la première lecture qui aboutit.
         (r, m) = make()
@@ -81,7 +167,7 @@ typealias UIImage = NSImage
         precondition(m.take() == nil && r.count(claim) == 1)
         m.retry(); await settle()
         precondition(m.take()?.id == "deux" && m.take() == nil && r.count(claim) == 1, "gardé d'une lecture à l'autre")
-        withExtendedLifetime(m) {}
+        withExtendedLifetime((r, m)) {}
 
         // Demande perdue, le site encore occupé ; la seconde demande ne rend rien, la première avait tout donné.
         (r, m) = make()
@@ -89,7 +175,7 @@ typealias UIImage = NSImage
         r.answers[claim] = [nil, given([])]
         m.shown(); await settle()
         precondition(r.count(claim) == 2 && m.take()?.id == "deux" && m.take() == nil, "une réponse vide se compare aussi")
-        withExtendedLifetime(m) {}
+        withExtendedLifetime((r, m)) {}
 
         // « Pas encore visités » : un café tamponné en sort tout de suite, et une relecture ratée ne remontre jamais l'ancienne liste.
         r = AppRouter()
@@ -102,8 +188,10 @@ typealias UIImage = NSImage
         precondition(r.store.visits.value == ["a", "b"], "tamponné : visité, sans attendre la relecture")
         r.passport.outdated(); await r.readVisits()
         precondition(r.store.visits.shown == .failed, "relecture ratée : on le dit, jamais la vieille liste")
-        let same = r, before = Task { await same.readVisits() }
-        await Task.yield(); r.passport.outdated(); await before.value
+        let same = r, reads = r.count(journal), before = Task { await same.readVisits() }
+        r.holds = true
+        while r.count(journal) == reads { await Task.yield() }
+        r.passport.outdated(); r.holds = false; await before.value
         precondition(r.store.visits.value == nil, "une réponse partie avant la visite ne compte pas")
 
         // Invité, puis connecté, et la lecture échoue : une panne, pas « Connecte-toi ».

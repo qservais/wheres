@@ -25,11 +25,11 @@ struct CarteView: View {
     var body: some View {
         GeometryReader { g in
             let safe = g.safeAreaInsets, size = CGSize(width: g.size.width, height: g.size.height + safe.top + safe.bottom), top = safe.top + chrome
-            let heights = PanelStep.heights(screen: size.height, head: head, low: safe.bottom, top: top + Self.creditsRoom)
-            let zone = { (step: PanelStep) in MapZone(width: size.width, height: size.height, top: top, bottom: heights[min(step, .half).rawValue] + Self.creditsRoom) } // déplié, on lit la liste : la vue de référence reste celle de mi-hauteur
+            let lost = map.backdrop.lost // sans fond, des points isolés ne font pas une carte : la liste prend l'écran, le cadrage attend
+            let room = MapRoom(width: size.width, height: size.height, head: head, low: safe.bottom, top: top, lost: lost), zone = room.zone
             TimelineView(.everyMinute) { tick in
                 let now = Clock.now(tick.date), found = filter.apply(to: store.cafes, now: now)
-                let list = MapList(found, camera: map.context.camera, zone: zone(map.context.step), chosen: map.context.chosen, now: now)
+                let list = MapList(found, camera: map.context.camera, zone: zone(map.context.step), chosen: map.context.chosen, me: store.here, plain: lost, now: now)
                 ZStack(alignment: .bottom) {
                     MapCanvas(cafes: found, visited: map.visited, chosen: list.chosen, here: store.here?.coordinate, model: map) { pick($0, zone) } opened: { at, zoom in
                         Haptic.choice(); searching = false
@@ -38,12 +38,12 @@ struct CarteView: View {
                     .id(map.reloads)
                     // Un seul élément pour VoiceOver : la liste dit chaque café, un regroupement ne les répète pas.
                     .accessibilityElement(children: .ignore).accessibilityLabel("Carte des cafés").accessibilityValue(list.title).accessibilityHint("Tous les cafés sont aussi dans la liste, plus bas")
-                    .accessibilitySortPriority(1)
+                    .accessibilitySortPriority(1).accessibilityHidden(lost)
                     LinearGradient(colors: [T.crema.opacity(0.94), T.crema.opacity(0)], startPoint: .top, endPoint: .bottom).frame(height: safe.top + T.s5).frame(maxHeight: .infinity, alignment: .top).allowsHitTesting(false) // l'heure se lit sur le plan
-                    T.crema.opacity(map.context.step == .full ? 1 : 0).allowsHitTesting(false).accessibilityHidden(true) // déplié, on lit une liste : pas de lambeau de carte
+                    T.crema.opacity(lost || map.context.step == .full ? 1 : 0).allowsHitTesting(lost).accessibilityHidden(true) // déplié, on lit une liste : pas de lambeau de carte
                     above(now, zone: zone).padding(.top, safe.top).frame(maxHeight: .infinity, alignment: .top).accessibilitySortPriority(2)
-                    MapPanel(step: $map.context.step, heights: heights, active: active, title: store.cafes.isEmpty ? "Les cafés" : list.title, detail: list.detail, awayDetail: list.awayDetail, top: AnyHashable([AnyHashable(map.context.chosen), AnyHashable(filter.query), AnyHashable(filter.tags), AnyHashable(toTop)]), head: $head, low: safe.bottom) {
-                        floating(found, zone)
+                    MapPanel(step: lost ? .constant(.full) : $map.context.step, heights: room.panel, fixed: lost, active: active, title: store.cafes.isEmpty ? "Les cafés" : list.title, detail: store.staleSince == nil ? list.detail : "Horaires enregistrés", awayDetail: list.awayDetail, top: AnyHashable([AnyHashable(map.context.chosen), AnyHashable(filter.query), AnyHashable(filter.tags), AnyHashable(toTop)]), head: $head, low: safe.bottom) {
+                        if !lost { floating(found, zone) }
                     } rows: { rows(list, found: found, now: now, zone: zone) } away: { if !found.isEmpty { away(list, now) } }
                 }
                 .onAppear { map.frame(MapModel.Setting(found: found.map(\.route), zone: zone(.half), refit: map.refit), cafes: store.cafes) }
@@ -61,6 +61,7 @@ struct CarteView: View {
         .onChange(of: toTop) { _ in if active { searching = false; set { map.context.step = .half } } }
         .onChange(of: map.context.step) { _ in AppRouter.shared.dock.open() } // le grain ne suit que la liste dépliée, jamais la carte
         .task { await store.refreshIfOld() }
+        .onReceive(AppRouter.shared.dock.$online.dropFirst()) { _ in Task { await store.refreshIfOld() } }
         .task(id: [active && signedIn ? 1 : 0, passport.life]) { if active, signedIn, let seen = await AppRouter.shared.visitedCafes(), !Task.isCancelled { map.visited = seen } else if !signedIn { map.visited = [] } }
         .onChange(of: phase) { now in if now == .active { if map.backdrop.lost { map.reload() }; Task { await store.refreshIfOld() } } }
         .onChange(of: active) { on in if on, map.backdrop.lost { map.reload() } } // revenir sur la Carte vaut un nouvel essai
@@ -70,7 +71,6 @@ struct CarteView: View {
         } message: { Text("Autorise-la dans les réglages de l’iPhone pour voir les cafés autour de toi. Ta position reste sur l’appareil.") }
     }
 
-    private static let creditsRoom = 48.0
     private func set(_ change: () -> Void) { still ? change() : withAnimation(Motion.morph, change) }
 
     // MARK: Cadrer
@@ -122,8 +122,9 @@ struct CarteView: View {
             rail(now)
             if map.backdrop.lost {
                 HStack(spacing: T.s3) {
-                    Text("Le fond de carte ne répond pas. Les cafés, eux, sont bien là.").font(.footnote.weight(.semibold)).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
+                    Text("Fond de carte indisponible").font(.footnote.weight(.semibold)).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
                     Button("Réessayer") { Haptic.action(); map.reload() }.font(.footnote.bold()).frame(minHeight: T.tap).contentShape(Rectangle())
+                        .disabled(map.backdrop.trying).opacity(map.backdrop.trying ? 0 : 1).overlay { if map.backdrop.trying { ProgressView().tint(T.cobalt).accessibilityLabel("Nouvel essai") } }
                 }
                 .foregroundStyle(T.cobalt).padding(.horizontal, T.s4).background(Capsule().fill(T.miel)).padding(.horizontal, T.s3)
                 .transition(.opacity)
@@ -139,13 +140,14 @@ struct CarteView: View {
         let envies = Envies.available(in: store.cafes), on = (Envies.asked.map(\.tag) + envies).filter(filter.tags.contains), n = filter.active
         var opened = filter; opened.openNow = true
         let open = opened.apply(to: store.cafes, now: now).count
-        let opens = FilterChip(label: open == 0 ? "Ouverts maintenant" : "Ouverts maintenant · \(open)", on: filter.openNow) { set { filter.openNow.toggle() } }
-                .accessibilityLabel("Ouverts maintenant, \(open) \(open < 2 ? "café" : "cafés")")
-        let filters = FilterChip(label: n == 0 ? "Filtres" : "Filtres (\(n))", on: false, icon: "IconSliders") { AppRouter.shared.sheet = .filters }
+        let opens = FilterChip(label: Opens.chip(open, saved: store.staleSince != nil), on: filter.openNow) { set { filter.openNow.toggle() } }
+                .accessibilityLabel(Opens.spoken(open, saved: store.staleSince != nil))
+        let filters = FilterChip(label: n == 0 ? "Filtres" : "Filtres (\(n))", on: false, icon: "IconSliders") { AppRouter.shared.show(.filters) }
                 .accessibilityLabel(n == 0 ? "Filtres" : n == 1 ? "Filtres, 1 actif" : "Filtres, \(n) actifs")
+        let big = size.isAccessibilitySize // très grand texte : une seule commande, le reste est dedans
         return ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: T.s2) {
-                filters; opens
+                filters; if !big { opens }
                 if let q = filter.quartier { FilterChip(label: q, on: true) { set { filter.quartier = nil } }.accessibilityHint("Retire ce filtre") }
                 ForEach(on, id: \.self) { tag in FilterChip(label: Envies.label(tag) ?? tag, on: true) { set { filter.tags.remove(tag) } }.accessibilityHint("Retire ce filtre") }
             }
@@ -177,7 +179,7 @@ struct CarteView: View {
     // MARK: Les lignes
 
     @ViewBuilder private func rows(_ list: MapList, found: [Cafe], now: Date, zone: @escaping (PanelStep) -> MapZone) -> some View {
-        if let since = store.staleSince, !store.refreshing { OfflineBanner(text: ExploreView.stale(since)).padding(.horizontal, T.s4).padding(.bottom, T.s3) }
+        if let since = store.staleSince, !store.refreshing, !map.backdrop.lost { OfflineBanner(text: ExploreView.stale(since)).padding(.horizontal, T.s4).padding(.bottom, T.s3) }
         if store.cafes.isEmpty {
             if store.phase == .failed {
                 StateMessage(title: "La liste n’a pas pu être chargée", text: "Vérifie ta connexion, puis réessaie.") { Button("Réessayer") { Task { await store.refresh() } }.buttonStyle(ActStyle()) }
@@ -186,8 +188,8 @@ struct CarteView: View {
         } else if found.isEmpty {
             StateMessage(title: "Aucun café avec ces filtres", text: "Essaie un autre mot ou retire un filtre.") { Button("Tout effacer") { set { filter = ExploreFilter() } }.buttonStyle(ActStyle()) }
         } else {
-            if let c = list.chosen, list.chosenHere { row(c, now, chosen: true) }
-            ForEach(list.here, id: \.id) { row($0, now) }
+            if let c = list.chosen, list.chosenHere { row(c, now, far: true, chosen: true) }
+            ForEach(list.here, id: \.id) { row($0, now, far: list.fromMe) }
             if list.away > 0 {
                 HStack(alignment: .firstTextBaseline) {
                     SectionTitle(text: "Ailleurs")
@@ -200,15 +202,16 @@ struct CarteView: View {
         }
     }
     @ViewBuilder private func away(_ list: MapList, _ now: Date) -> some View {
-        if let c = list.chosen, !list.chosenHere { row(c, now, chosen: true) }
-        ForEach(list.elsewhere, id: \.id) { row($0, now) }
+        if let c = list.chosen, !list.chosenHere { row(c, now, far: true, chosen: true) }
+        ForEach(list.elsewhere, id: \.id) { row($0, now, far: list.fromMe) }
     }
-    private func row(_ cafe: Cafe, _ now: Date, chosen: Bool = false) -> some View {
+    /// `far` : la distance depuis toi. Le café choisi, hors de l'ordre, dit toujours la sienne.
+    private func row(_ cafe: Cafe, _ now: Date, far: Bool, chosen: Bool = false) -> some View {
         NavigationLink(value: Screen.cafe(cafe.route)) {
-            CafeRow(cafe: cafe, status: cafe.status(at: now), distance: [store.distance(to: cafe), map.visited.contains(cafe.id) ? "déjà visité" : nil].compactMap { $0 }.joined(separator: " · "), zoom: true, street: map.backdrop.lost)
+            CafeRow(cafe: cafe, status: cafe.status(at: now), distance: [far ? store.distance(to: cafe) : nil, map.visited.contains(cafe.id) ? "déjà visité" : nil].compactMap { $0 }.joined(separator: "\u{00A0}· "), zoom: true, street: map.backdrop.lost)
                 .background(chosen ? T.paperHi : T.crema)
                 .overlay(alignment: .leading) { if chosen { Rectangle().fill(T.cobalt).frame(width: 5) } }
-                .overlay(alignment: .bottom) { Hairline() }
+                .overlay(alignment: .bottom) { Hairline().padding(.horizontal, T.s4) }
         }
         .buttonStyle(PressStyle()).accessibilityAddTraits(chosen ? .isSelected : [])
     }
@@ -228,8 +231,8 @@ private struct MapCredits: View {
                 .padding(.horizontal, T.s2).padding(.vertical, T.s1).background(RoundedRectangle(cornerRadius: 14).fill(T.crema.opacity(0.92)))
                 .frame(minHeight: T.tap).contentShape(Rectangle())
         }
-        .dynamicTypeSize(...DynamicTypeSize.xxLarge) // deux lignes au plus (creditsRoom) ; l'appui ouvre la liste en grand
-        .accessibilityLabel("Crédits de la carte : OpenStreetMap, OpenMapTiles, OpenFreeMap")
+        .dynamicTypeSize(...DynamicTypeSize.xxLarge) // deux lignes au plus (MapRoom.credits) ; l'appui ouvre la liste en grand
+        .accessibilityLabel("Crédits de la carte\u{00A0}: OpenStreetMap, OpenMapTiles, OpenFreeMap")
         .sheet(isPresented: $licences) { MapLicences() }
     }
 }
@@ -246,8 +249,8 @@ struct MapLicences: View {
             ScrollView { LazyVStack(alignment: .leading, spacing: T.s3) { ForEach(parts.indices, id: \.self) { Text(parts[$0]).font(.footnote).foregroundStyle(T.cobalt) } }.padding(T.s4) }
                 .background(T.crema.ignoresSafeArea())
                 .navigationTitle("Licences").navigationBarTitleDisplayMode(.inline)
-                .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Fermer") { dismiss() } } }
+                .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Fermer") { dismiss() } } }
         }
-        .tint(T.cobalt)
+        .tint(T.cobalt).covering()
     }
 }

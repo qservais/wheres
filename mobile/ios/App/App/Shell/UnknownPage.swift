@@ -7,7 +7,7 @@ struct UnknownPage: View {
     private var safe: Bool { !SitePath.isPrivate(path) }
     var body: some View {
         ScrollView {
-            StateMessage(title: "Cette page n’existe pas dans l’app", text: safe ? "Tu peux l’ouvrir sur le site, dans Safari." : "Reviens en arrière pour continuer.", drawing: "Vide") {
+            StateMessage(title: "Cette page n’est pas dans l’app", text: safe ? "Tu peux l’ouvrir dans Safari." : "Reviens en arrière pour continuer.", drawing: "Vide") {
                 if safe { Button("Ouvrir dans Safari") { UIApplication.shared.open(SitePath.url(path)) }.buttonStyle(ActStyle()) }
             }
             .padding(.vertical, T.s6)

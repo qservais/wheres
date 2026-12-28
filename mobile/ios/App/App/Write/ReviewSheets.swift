@@ -16,7 +16,7 @@ struct ReviewSheet: View {
                 switch heard.shown {
                 case .waiting: Waiting(label: "Chargement", atOnce: true).frame(height: 240)
                 case .guest: guest
-                case .failed: StateMessage(title: "Pas de réponse du site", text: "Rien n’est perdu. Vérifie ta connexion, puis réessaie.") { Button("Réessayer") { heard.retrying(); Task { await load() } }.buttonStyle(ActStyle()) }
+                case .failed: Unavailable(kept: "Rien n’est perdu.") { heard.retrying(); Task { await load() } }
                 case .ready(let page): if page.canWrite { form(page) } else { confirm }; if page.mine != nil { remove }
                 }
             }
@@ -60,7 +60,7 @@ struct ReviewSheet: View {
     private var remove: some View { Button("Supprimer mon avis") { asking = true }.buttonStyle(DangerStyle()).disabled(model.busy) }
     private var confirm: some View {
         StateMessage(title: "D’abord, un café", text: "Confirme une visite sur place pour donner ton avis.") {
-            if let cafe = router.store.cafes.first(where: { $0.id == spot.id }) { Button("Tamponner") { dismiss(); Task { try? await Task.sleep(nanoseconds: 500_000_000); router.stamp(cafe) } }.buttonStyle(ActStyle(main: true)) }
+            if let cafe = router.store.cafes.first(where: { $0.id == spot.id }) { Button("Tamponner") { router.afterClose(own: true) { router.stamp(cafe) } }.buttonStyle(ActStyle(main: true)) }
         }
     }
 
@@ -79,8 +79,8 @@ struct ReviewSheet: View {
             }
         }
         VStack(alignment: .leading, spacing: T.s2) {
-            Label("Tout le monde verra ton avis, le mois de ta publication et «\u{00A0}Visite vérifiée\u{00A0}». Ton pseudo aussi, si ton profil est public\u{00A0}; sinon, «\u{00A0}Membre\u{00A0}».", systemImage: "eye")
-            Label("Ta note et ta photo de passage restent pour toi.", systemImage: "lock")
+            Label { Text("Tout le monde verra ton avis, le mois de ta publication et «\u{00A0}Visite vérifiée\u{00A0}». Ton pseudo aussi, si ton profil est public\u{00A0}; sinon, «\u{00A0}Membre\u{00A0}».") } icon: { Image(systemName: "eye").frame(width: 24) }
+            Label { Text("Ta note et ta photo de passage restent pour toi.") } icon: { Image(systemName: "lock").frame(width: 24) }
         }
         .font(.subheadline).foregroundStyle(T.cobalt).fixedSize(horizontal: false, vertical: true)
     }

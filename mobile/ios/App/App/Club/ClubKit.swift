@@ -79,8 +79,9 @@ struct ClubDestination: View {
     }
 
     /// Un envoi à la fois, puis une relecture : elle seule dit ce qui est vrai. nil : un autre envoi est en route, ou le membre a changé.
+    /// `kept` : ce que le oui du site change à l'écran, posé tout de suite, sans attendre la relecture.
     /// `unless` : relit l'écran juste avant, et n'envoie rien si la réponse manque ou si elle dit pourquoi ne pas envoyer.
-    func send(_ path: String, _ fields: FormFields, file: FormFile? = nil, unless: ((Value) -> String?)? = nil) async -> (sent: Sent, body: [String: Any])? {
+    func send(_ path: String, _ fields: FormFields, file: FormFile? = nil, unless: ((Value) -> String?)? = nil, kept: ((inout Value) -> Void)? = nil) async -> (sent: Sent, body: [String: Any])? {
         guard !sending else { return nil }
         sending = true
         defer { sending = false }
@@ -90,7 +91,7 @@ struct ClubDestination: View {
         if let unless, let page = self.path {
             let now = await router.relay(page, tries: 4)
             guard mine == member else { return nil }
-            guard let now, Lu(status: now.status) != .heard || now.status == 200 else { return (.refused("La fiche n’a pas pu être relue. Rien n’est parti : réessaie."), [:]) }
+            guard let now, Lu(status: now.status) != .heard || now.status == 200 else { return (.refused("La fiche n’a pas pu être relue. Rien n’est parti\u{00A0}: réessaie."), [:]) }
             life += 1; take(now) // l'écran montre ce qui vient d'être lu ; une lecture plus ancienne ne l'écrase pas
             guard now.status == 200, let value: Value = decoded(now.body) else { return (.refused("La fiche n’a pas pu être relue. Rien n’est parti."), [:]) }
             if let why = unless(value) { return (.refused(why), [:]) }
@@ -99,9 +100,12 @@ struct ClubDestination: View {
         guard mine == member else { return nil }
         let sent = Sent(answer)
         if sent == .signIn { router.learned(signedIn: false); return (sent, [:]) }
+        if sent == .done, let kept { heard.grow(kept) }
         round += 1
         if await !read(), mine == member { heard.hear(nil) { _ in nil } } // ce qu'on montre date d'avant l'envoi : le dire
-        return mine == member ? (sent, answer?.body ?? [:]) : nil
+        guard mine == member else { return nil }
+        if sent == .done, let kept { heard.grow(kept) } // une copie relue en retard ne le défait pas
+        return (sent, answer?.body ?? [:])
     }
     /// La suite d'une liste.
     func grow(_ change: (inout Value) -> Void) { heard.grow(change) }
@@ -124,10 +128,10 @@ struct DeskGate<Value: Decodable & Equatable, Content: View>: View {
             case .guest:
                 StateMessage(title: "Ton passeport t’attend", text: guest) { Button("Me connecter") { Haptic.action(); router.openLogin(.sheet(next: nil), follow: false) }.buttonStyle(ActStyle(main: true)) }.padding(.vertical, T.s4)
             case .failed:
-                StateMessage(title: "Pas de réponse du site", text: "Rien n’est perdu. Vérifie ta connexion, puis réessaie.", drawing: "Pluie") { Button("Réessayer") { desk.retry() }.buttonStyle(ActStyle()) }.padding(.vertical, T.s4)
+                Unavailable(kept: "Rien n’est perdu.") { desk.retry() }.padding(.vertical, T.s4)
             case .ready(let value):
                 VStack(alignment: .leading, spacing: T.s5) { // pas la pile paresseuse de PageFrame : une feuille ou une saisie posée plus bas doit exister dès l'ouverture
-                    if desk.heard.late { OfflineBanner(text: "Le site ne répond pas. Ce que tu vois peut dater. Tire vers le bas pour réessayer.") }
+                    if desk.heard.late { OfflineBanner(text: "\(Trouble.now.title). Ce que tu vois peut dater. Tire vers le bas pour réessayer.") }
                     content(value)
                 }
             }
@@ -165,11 +169,11 @@ struct ShelfGate<Value: Decodable & Equatable, Content: View>: View {
     @EnvironmentObject private var router: AppRouter
     var body: some View {
         if let value = shelf.value {
-            if shelf.old { OfflineBanner(text: "Hors ligne : voici la dernière version reçue.") }
+            if shelf.old { OfflineBanner(text: "Hors ligne\u{00A0}: voici la dernière version reçue.") }
             content(value)
         } else if shelf.state == .waiting { Waiting(label: "Chargement").frame(height: 240) }
-        else if shelf.state == .absent { StateMessage(title: "Cette page n’est plus là", text: "Elle a peut-être changé d’adresse.", drawing: "Vide") { EmptyView() }.padding(.vertical, T.s4) }
-        else { StateMessage(title: "Pas de réponse du site", text: "Vérifie ta connexion, puis réessaie.", drawing: "Pluie") { Button("Réessayer") { router.reread() }.buttonStyle(ActStyle()) }.padding(.vertical, T.s4) }
+        else if shelf.state == .absent { Unavailable(cause: .gone) { EmptyView() }.padding(.vertical, T.s4) }
+        else { Unavailable { router.reread() }.padding(.vertical, T.s4) }
     }
 }
 
@@ -182,4 +186,44 @@ struct SiteRow: View {
     let path: String
     @EnvironmentObject private var router: AppRouter
     var body: some View { Button { router.go(path) } label: { NavRow(title: title, icon: icon, detail: detail, value: value) }.buttonStyle(PressStyle()) }
+}
+
+/// Une place dans un classement : le rang, le nom, puis la mesure, nommée. La mienne se voit d'un coup d'œil : papier plus soutenu, trait Cobalt.
+struct RankLine: View {
+    let rank: Int
+    let name: String
+    let cafes: Int
+    let me: Bool
+    var detail: String?
+    var body: some View {
+        SideBySide(alignment: .center, stacked: 2) {
+            Text("\(rank)").font(rank <= 3 ? .lead : .body.bold().monospacedDigit()).padding(me ? T.s1 : 0).frame(minWidth: 40, minHeight: 40, alignment: me ? .center : .leading)
+                .background { if me { Capsule().fill(T.miel).overlay(Capsule().strokeBorder(T.cobalt, lineWidth: 2)) } } // « Toi », comme sur la Carte
+            VStack(alignment: .leading, spacing: 2) {
+                Text(me ? "Toi" : name).font(me ? .body.bold() : .body)
+                if let detail { Text(detail).font(.subheadline).foregroundStyle(T.muted) }
+            }
+            .multilineTextAlignment(.leading).frame(maxWidth: .infinity, alignment: .leading)
+            Text(plural(cafes, "café", "cafés")).font(.body.bold().monospacedDigit())
+        }
+        .foregroundStyle(T.cobalt).padding(.vertical, T.s2).frame(minHeight: T.rowH).contentShape(Rectangle()).overlay(alignment: .bottom) { Hairline() }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(["Rang \(rank)", me ? "toi" : name, plural(cafes, "café", "cafés"), detail].compactMap { $0 }.joined(separator: ", "))
+    }
+}
+
+/// Un cachet sans date, dans les matrices de CachetView : au centre, le grain pour un ami (sa date ne se partage pas), rien tant qu'aucun tampon n'est posé.
+struct CachetBare: View {
+    let id: String
+    let side: CGFloat
+    var bean = false
+    var body: some View {
+        let c = Cachet(id)
+        ZStack {
+            CachetEdge(frame: c.frame).stroke(lineWidth: side * 0.032)
+            CachetEdge(frame: c.frame).scale(0.87).stroke(lineWidth: max(0.75, side * 0.01))
+            if bean { Image("NavBean").resizable().frame(width: side * 0.4, height: side * 0.4) }
+        }
+        .foregroundStyle(c.ink.color).frame(width: side, height: side).rotationEffect(.degrees(c.tilt)).opacity(0.92).accessibilityHidden(true)
+    }
 }

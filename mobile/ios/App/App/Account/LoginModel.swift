@@ -43,7 +43,7 @@ final class LoginModel: ObservableObject {
     @Published private(set) var opened: String?
     /// Un geste a été refusé à cause de ce compte : l'annonce le dit aussi, elle couvre le message du bas de l'écran.
     @Published private(set) var unsaved = false
-    static let nothing = "Cet envoi n’a pas été enregistré.", noAnswer = "Pas de réponse du site. Réessaie."
+    static let nothing = "Cet envoi n’a pas été enregistré.", noAnswer = "Le service ne répond pas. Réessaie."
     /// Le refus vient d'un site muet, pas d'un autre compte (`writer`, `disowned`).
     var mute = false
     func refused() { unsaved = opened != nil || doubt != nil; router.say(mute ? Self.noAnswer : Self.nothing) }
@@ -196,7 +196,7 @@ final class LoginModel: ObservableObject {
         let before = await router.whoIs(tries: 2)
         guard mine == turn else { return } // rien n'est parti
         // Sans savoir qui est là, on ne saurait pas dire ensuite si le lien a changé le compte.
-        if ask == .link, before == .unknown { return fail("Pas de réponse du site. Réessaie.") }
+        if ask == .link, before == .unknown { return fail("Le service ne répond pas. Réessaie.") }
         if before != .unknown { router.learned(signedIn: before != .guest, who: before.id) } // le compte remplacé, que l'app pouvait ne pas encore connaître : il partira vraiment
         guard mine == turn else { return } // un autre compte était déjà ouvert : `found` l'annonce
         let believed = router.who
@@ -239,8 +239,7 @@ final class LoginModel: ObservableObject {
             return
         }
         doubt = nil // la personne sait quel compte elle ouvre : un lien d'avant, resté sans réponse, ne compte plus
-        router.sheet = nil
-        try? await Task.sleep(nanoseconds: 500_000_000) // la feuille finit de se fermer avant qu'une autre s'ouvre
+        await router.closeSheet()
         if replaced(id) { settling = false; return found() }
         if other { router.nav.path = []; return router.say(reason.other) }
         if confirmed { return router.say(reason.done) }

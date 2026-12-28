@@ -118,7 +118,7 @@ final class MeModel: ObservableObject {
         rounds[.contributions, default: 0] += 1
         await refresh(.contributions)
         if r?.status == 401 { return router.learned(signedIn: false) }
-        router.say(r?.status == 200 && r?.at.contains("retrait=ok") == true ? "Proposition retirée." : r == nil ? "Pas de réponse du site. Regarde ta liste avant de recommencer." : "Impossible pour le moment. Réessaie.")
+        router.say(r?.status == 200 && r?.at.contains("retrait=ok") == true ? "Proposition retirée." : r == nil ? "Le service ne répond pas. Regarde ta liste avant de recommencer." : "Impossible pour le moment. Réessaie.")
     }
 
     /// Un réglage : seuls ses champs partent, et le site rend tous les réglages relus. Sans réponse claire, on relit : `done` dit si le changement y est.
@@ -143,9 +143,11 @@ final class MeModel: ObservableObject {
         guard mine == life else { return false }
         if case .refused(let why) = reply { return refuse(key, why) }
         if read, !failed.contains(.settings), let now = reglages { return done(now) ? true : refuse(key, "Le changement n’est pas enregistré. Réessaie.") }
-        return refuse(key, "Pas de réponse du site. On ne sait pas encore si c’est enregistré.")
+        return refuse(key, "Le service ne répond pas. On ne sait pas encore si c’est enregistré.")
     }
     private var sending = false
+    /// Le champ change : son refus ne vaut plus.
+    func rewrote(_ key: String) { refused[key] = nil }
     private func refuse(_ key: String, _ why: String) -> Bool { refused[key] = why; UIAccessibility.post(notification: .announcement, argument: why); return false }
 
     /// Retirer (`wanted` faux) ou annuler ce retrait. La ligne change tout de suite ; un refus la rend, une réponse perdue fait relire la liste.
@@ -164,7 +166,7 @@ final class MeModel: ObservableObject {
             case .done: router.kept(item.route, wanted); UIAccessibility.post(notification: .announcement, argument: wanted ? "\(item.name), remis dans « À visiter »" : "\(item.name), retiré de « À visiter »")
             case .signIn: router.learned(signedIn: false)
             case .failed: mark(item, removed: wanted); router.say("Impossible pour le moment. Réessaie.")
-            case .unknown: router.kept(item.route, nil); router.say("Pas de réponse du site. On relit ta liste."); router.reread()
+            case .unknown: router.kept(item.route, nil); router.say("Le service ne répond pas. On relit ta liste."); router.reread()
             }
             break
         }

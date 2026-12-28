@@ -126,7 +126,7 @@ struct CafeView: View {
         DispatchQueue.main.async { scroll.go(to: y) }
     }
 
-    private func present(_ bon: Bon) { Haptic.action(); router.visit(bon.count > 1 ? ShopScreen.bons.site : bon.path) }
+    private func present(_ bon: Bon) { router.visit(bon.count > 1 ? ShopScreen.bons.site : bon.path) }
 
     private var onScreen: Bool { router.shows(route) }
 
@@ -193,7 +193,7 @@ struct CafeView: View {
                 .onAppear { answer(cafe, proxy) }
                 .onChange(of: router.asked) { _ in answer(cafe, proxy) }
                 .onChange(of: router.anchor) { id in // pilote de debug : « vue:prix », « act:fav », « demo:actifs », ou une partie à amener en haut
-                    guard let id, router.path.last == .cafe(route) else { return }
+                    guard let id, !id.hasPrefix("feuille:"), router.path.last == .cafe(route) else { return }
                     if id.hasPrefix("vue:") { if let new = FicheTab(rawValue: String(id.dropFirst(4))) { pick(new) } } else if id == "act:horaires" { showHours(proxy) }
                     else if !debug(id, cafe) { bring(id, proxy) }
                     DispatchQueue.main.async { router.anchor = nil }
@@ -210,8 +210,13 @@ struct CafeView: View {
             // Le cœur et le signet « À visiter » du site, à côté du partage. Fermé pour de bon : le partage seul.
             if pastPhoto { // sur la photo, pas de titre : le système poserait un voile sous la barre
                 ToolbarItem(placement: .principal) {
-                    Text(cafe.shortName.poster).font(.barTitle).foregroundStyle(T.cobalt)
-                        .lineLimit(2).minimumScaleFactor(0.7).multilineTextAlignment(.center).frame(minWidth: 0, maxWidth: 150, minHeight: 34).fixedSize(horizontal: false, vertical: true).dynamicTypeSize(.large).accessibilityHidden(true) // la barre écarte un titre trop large de 3 pt : le compteur de cœurs lui laisse sa place, les commandes ne grandissent pas
+                    // Un nom court tient sur une ligne ; plus long, il se réduit, puis passe à deux lignes. 150 pt : la barre écarte un titre trop large
+                    // de 3 pt, et le compteur de cœurs lui laisse cette place. Les commandes ne grandissent pas.
+                    ViewThatFits(in: .horizontal) {
+                        ForEach([1, 0.85, 0.72], id: \.self) { k in Text(cafe.shortName.poster).font(.barTitle(k)).lineLimit(1) }
+                        Text(cafe.shortName.poster).font(.barTitle(0.85)).lineLimit(2).minimumScaleFactor(0.7).multilineTextAlignment(.center)
+                    }
+                    .foregroundStyle(T.cobalt).frame(minWidth: 0, maxWidth: 150, minHeight: 34).fixedSize(horizontal: false, vertical: true).dynamicTypeSize(.large).accessibilityHidden(true)
                 }
             }
             ToolbarItemGroup(placement: .navigationBarTrailing) {
@@ -272,38 +277,41 @@ struct CafeView: View {
 
     private func banner(_ cafe: Cafe, _ d: CafeDetail?, bare: Bool) -> some View {
         let sticker = d?.stickerURL
-        let branch = d?.cafe.branch ?? cafe.branch, quartier = cafe.quartier.flatMap { $0.isEmpty ? nil : $0 }
         return VStack(alignment: .leading, spacing: T.s1) {
-            if branch != nil || quartier != nil || sticker != nil {
-                // Très grand texte : l'antenne et le quartier l'un sous l'autre, chacun sur sa largeur.
-                let row = size.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 0)) : AnyLayout(HStackLayout(spacing: 6))
-                row {
-                    if let branch { Text(quartier == nil || size.isAccessibilitySize ? branch : "\(branch) ·") }
-                    if let quartier {
-                        // Le quartier mène à ses cafés : une liste poussée sur la pile, d'où l'on revient à cette fiche.
-                        NavigationLink(value: Screen.list(ListFilter(quartier: quartier))) {
-                            HStack(spacing: 4) { Text(quartier).multilineTextAlignment(.leading); Image(systemName: "chevron.right").font(.caption.bold()).accessibilityHidden(true) }
-                                .frame(minHeight: T.tap).contentShape(Rectangle()).padding(.vertical, size.isAccessibilitySize ? 0 : -T.s2) // 44 pt au doigt, une ligne à l'œil
-                        }
-                        .accessibilityLabel("Quartier : \(quartier)").accessibilityHint("Affiche les cafés du quartier")
-                    }
-                }
-                .font(.subheadline.weight(.semibold)).foregroundStyle(T.crema).tint(T.crema)
-                .fixedSize(horizontal: false, vertical: true)
-                .frame(maxWidth: .infinity, minHeight: sticker == nil ? nil : 30, alignment: .leading).padding(.trailing, sticker == nil ? 0 : 100) // le nom commence sous le sticker
-            }
+            if !size.isAccessibilitySize { place(cafe, d, ink: T.crema).frame(maxWidth: .infinity, minHeight: sticker == nil ? nil : 30, alignment: .leading).padding(.trailing, sticker == nil ? 0 : 100) } // le nom commence sous le sticker
             PosterText(text: d?.cafe.shortName ?? cafe.shortName, font: .poster).foregroundStyle(T.crema)
                 .fixedSize(horizontal: false, vertical: true).accessibilityAddTraits(.isHeader)
-            if let marks = d?.cafe.distinctions?.map(\.label), !marks.isEmpty {
-                Text(marks.joined(separator: " · ")).font(.subheadline.bold()).foregroundStyle(T.miel).fixedSize(horizontal: false, vertical: true).accessibilityLabel("Distinctions : \(marks.joined(separator: ", "))")
-            }
+            if !size.isAccessibilitySize { marks(d, ink: T.miel) }
         }
-        .padding(.horizontal, T.s4).padding(.vertical, T.s3)
+        .padding(.horizontal, T.s4).padding(.top, T.s2).padding(.bottom, T.s3)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(T.cobalt)
         .overlay(alignment: .topTrailing) {
             // Sticker du café partenaire : à cheval sur la photo et le bandeau. Décoratif.
             if let sticker { StickerImage(url: sticker).frame(width: 88, height: 88).offset(x: -T.s4, y: bare ? 0 : -52).accessibilityHidden(true).allowsHitTesting(false) }
+        }
+    }
+
+    /// L'antenne et le quartier. Très grand texte : l'un sous l'autre, chacun sur sa largeur.
+    @ViewBuilder private func place(_ cafe: Cafe, _ d: CafeDetail?, ink: Color) -> some View {
+        let branch = d?.cafe.branch ?? cafe.branch, quartier = cafe.quartier.flatMap { $0.isEmpty ? nil : $0 }
+        let row = size.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 0)) : AnyLayout(HStackLayout(spacing: 6))
+        row {
+            if let branch { Text(quartier == nil || size.isAccessibilitySize ? branch : "\(branch) ·") }
+            if let quartier {
+                // Le quartier mène à ses cafés : une liste poussée sur la pile, d'où l'on revient à cette fiche.
+                NavigationLink(value: Screen.list(ListFilter(quartier: quartier))) {
+                    HStack(spacing: 4) { Text(quartier).multilineTextAlignment(.leading); Image(systemName: "chevron.right").font(.caption.bold()).accessibilityHidden(true) }
+                        .frame(minHeight: T.tap).contentShape(Rectangle()).padding(.vertical, size.isAccessibilitySize ? 0 : -T.s2) // 44 pt au doigt, une ligne à l'œil
+                }
+                .accessibilityLabel("Quartier : \(quartier)").accessibilityHint("Affiche les cafés du quartier")
+            }
+        }
+        .font(.subheadline.weight(.semibold)).foregroundStyle(ink).tint(ink).fixedSize(horizontal: false, vertical: true)
+    }
+    @ViewBuilder private func marks(_ d: CafeDetail?, ink: Color) -> some View {
+        if let marks = d?.cafe.distinctions?.map(\.label), !marks.isEmpty {
+            Text(marks.joined(separator: "\u{00A0}· ")).font(.subheadline.bold()).foregroundStyle(ink).fixedSize(horizontal: false, vertical: true).accessibilityLabel("Distinctions : \(marks.joined(separator: ", "))")
         }
     }
 
@@ -320,7 +328,7 @@ struct CafeView: View {
                     HStack(alignment: .firstTextBaseline, spacing: T.s2) {
                         VStack(alignment: .leading, spacing: 2) {
                             if let status { OpenLine(status: status, font: .body) }
-                            ForEach(under(cafe, d, now: now), id: \.self) { Text($0).font(.footnote).foregroundStyle(T.muted).multilineTextAlignment(.leading).padding(.leading, T.s4) }
+                            if !size.isAccessibilitySize { notes(cafe, d, now: now) }
                         }
                         .fixedSize(horizontal: false, vertical: true)
                         Spacer(minLength: T.s2)
@@ -333,14 +341,17 @@ struct CafeView: View {
                 .accessibilityLabel(([status?.spoken ?? "Horaires"] + under(cafe, d, now: now)).joined(separator: ". ")).accessibilityHint(closed ? "" : "Affiche les horaires")
                 .accessibilityAddTraits(closed ? [] : .isButton)
             }
-            address(cafe)
+            if !size.isAccessibilitySize { address(cafe) }
             }
             if !closed { // fermé pour de bon : ni itinéraire, ni tampon, ni bon
                 actions(cafe).padding(.top, T.s1)
+                if failed { Unsent(retry: reload) }
+                Today(passport: router.passport, cafe: cafe.id, journal: member.journal) { pick(.journal) }
                 TimelineView(.everyMinute) { tick in // passé minuit, un bon expiré s'en va
                     if let bon = member.bon, bon.valid(on: Heure.key(Clock.now(tick.date))) { present(bon, cafe).transition(.opacity) }
                 }
             }
+            if size.isAccessibilitySize { notes(cafe, d, now: Clock.now()).accessibilityHidden(true); address(cafe); place(cafe, d, ink: T.cobalt); marks(d, ink: T.cobalt) } // l'état et les actions d'abord
         }
         .animation(Motion.change, value: member.bon)
     }
@@ -348,36 +359,51 @@ struct CafeView: View {
     /// Sous l'état : ce qui vient bientôt le contredire, puis d'où il sort et de quand.
     private func under(_ cafe: Cafe, _ d: CafeDetail?, now: Date) -> [String] {
         guard cafe.status != "closed" else { return [] }
-        if failed, let saved = store.lastSuccess { return [cafe.comingUp(from: now), "Hors ligne : horaires enregistrés le \(ExploreView.stamp(saved))"].compactMap { $0 } }
+        if failed, let saved = store.lastSuccess { return [cafe.comingUp(from: now), (Trouble.now == .offline ? "Hors ligne\u{00A0}: horaires" : "Horaires") + " enregistrés le \(ExploreView.stamp(saved))"].compactMap { $0 } }
         return [cafe.comingUp(from: now), cafe.week.isEmpty ? nil : FicheInfos.verified(d?.cafe, now: now).map { "Vérifié le \($0)" }].compactMap { $0 }
+    }
+
+    private func notes(_ cafe: Cafe, _ d: CafeDetail?, now: Date) -> some View {
+        ForEach(under(cafe, d, now: now), id: \.self) { Text($0).font(.footnote).foregroundStyle(T.muted).multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true).padding(.leading, T.s4) }
     }
 
     /// Le bon, en petit ticket : ce qu'il offre d'abord, jusqu'à quand, puis le geste.
     private func present(_ bon: Bon, _ cafe: Cafe) -> some View {
-        let until = [bon.lastDay.flatMap(Heure.date).map { "Jusqu’au \(Heure.day($0, now: Clock.now()))" }, bon.count > 1 ? "\(bon.count) bons ici" : nil].compactMap { $0 }.joined(separator: " · ")
-        return Button { present(bon) } label: {
-            (size.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: T.s1)) : AnyLayout(HStackLayout(spacing: T.s3))) {
-                VStack(alignment: .leading, spacing: 0) {
-                    Text(bon.title).font(.body.bold())
-                    if !until.isEmpty { Text(until).font(.footnote).foregroundStyle(T.muted) }
-                }
-                .multilineTextAlignment(.leading).frame(maxWidth: .infinity, alignment: .leading)
-                HStack(spacing: T.s1) { Text("Présenter").font(.subheadline.bold()); Image(systemName: "chevron.right").font(.footnote.bold()) }
+        let until = [bon.lastDay.flatMap(Heure.date).map { "Jusqu’au \(Heure.day($0, now: Clock.now()))" }, bon.count > 1 ? "\(bon.count) bons ici" : nil].compactMap { $0 }.joined(separator: "\u{00A0}· ")
+        let id: String? = if bon.count == 1, case .bon(let id)? = ShopScreen(site: bon.path) { id } else { nil }
+        return SmallTicket(title: bon.title, detail: until, bon: id) { present(bon) }
+    }
+
+    /// Tamponné aujourd'hui : la fiche s'en souvient, et mène à son journal. Sa propre vue : la fiche n'observe pas le passeport.
+    private struct Today: View {
+        @ObservedObject var passport: PassportModel
+        let cafe: String, journal: Journal?
+        let open: () -> Void
+        var body: some View {
+            TimelineView(.everyMinute) { tick in // elle ne passe pas minuit
+                let now = Clock.now(tick.date)
+                if let trace = passport.trace(cafe, now: now) ?? Stamp.Trace(journal, now: now) { TodayTrace(trace: trace, open: open).transition(.opacity) }
             }
-            .foregroundStyle(T.cobalt).fixedSize(horizontal: false, vertical: true)
-            .padding(.horizontal, T.s5).padding(.vertical, T.s2).frame(minHeight: T.tap)
-            .background(TicketShape().fill(T.paperHi)).overlay(TicketShape().strokeBorder(T.hairline, lineWidth: T.stroke)).contentShape(Rectangle())
         }
-        .buttonStyle(PressStyle())
-        .accessibilityElement(children: .ignore).accessibilityAddTraits(.isButton)
-        .accessibilityLabel([bon.count > 1 ? "Présenter un bon" : "Présenter mon bon", bon.title, until].filter { !$0.isEmpty }.joined(separator: ", ")).accessibilityHint("Ouvre le bon, avec son code")
+    }
+
+    /// Avant de toucher « Tamponner », pas après avoir tout rempli. Le réseau n'est en cause que si le téléphone n'en a pas.
+    private struct Unsent: View {
+        let retry: () async -> Void
+        @ObservedObject private var dock = AppRouter.shared.dock
+        var body: some View {
+            HStack(spacing: T.s3) {
+                Text(dock.online ? "Le service ne répond pas. Ton tampon risque de ne pas s’enregistrer." : "Tamponner demande du réseau\u{00A0}: rien ne s’enregistre hors ligne.").font(.footnote).foregroundStyle(T.muted).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
+                Button("Réessayer") { Haptic.action(); Task { await retry() } }.buttonStyle(SmallAct())
+            }
+        }
     }
 
     private func actions(_ cafe: Cafe) -> some View {
-        let go = Button { Haptic.action(); Self.directions(to: cafe) } label: { Label("Y aller", systemImage: "arrow.triangle.turn.up.right.diamond") }
+        let go = Button { Haptic.action(); Self.directions(to: cafe) } label: { Label("Y aller", systemImage: "arrow.triangle.turn.up.right.diamond").fixedSize(horizontal: !size.isAccessibilitySize, vertical: false) }
             .buttonStyle(ActStyle()).accessibilityHint("Ouvre l’itinéraire dans Plans")
         let stamp = Button { router.stamp(cafe) } label: {
-                if router.opening == cafe.id { HStack(spacing: T.s2) { ProgressView().tint(T.cobalt); Text("Un instant…") } } else { Label("Tamponner", systemImage: "checkmark.seal") } // on lit d'abord le passage du jour
+                if router.opening == cafe.id { HStack(spacing: T.s2) { ProgressView().tint(T.cobalt); Text("Un instant…") } } else { Label { Text("Tamponner") } icon: { Image("NavStamp").resizable().frame(width: 22, height: 22) }.fixedSize(horizontal: !size.isAccessibilitySize, vertical: false) } // on lit d'abord le passage du jour
             }
             .buttonStyle(ActStyle(main: true)).accessibilityHint("Ouvre le tampon de ce café")
         return Group {

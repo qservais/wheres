@@ -12,32 +12,38 @@ struct OwnerCafeView: View {
     private var api: String { "/api/owner/\(id)/" }
 
     var body: some View {
-        PageFrame(title: desk.heard.value?.cafe.name ?? "Ma fiche", active: active, read: { await desk.follow(api) }) {
+        PageFrame(title: desk.heard.value?.cafe.name ?? "Ma fiche", active: active, read: { await desk.follow(api) }, compact: true) {
             DeskGate(desk: desk, guest: "Connecte-toi avec le compte qui gère ton café.", absent: ("Fiche introuvable", "Ce compte ne gère pas cette fiche.")) { owner in
-                Text(owner.cafe.address).font(.body).foregroundStyle(T.cobalt)
-                OwnerPending(pending: owner.pending)
-                SiteRow(title: "Voir la fiche publique", icon: "eye", path: owner.cafe.url)
-                VoucherCheck(desk: desk)
-                OwnerHours(owner: owner) { form = .hours } special: { form = .special }
-                OwnerFacts(cafe: owner.cafe) { form = .infos }
-                MeGroup(title: "Photos", note: "Vérifiées avant d’être publiées.") { Button("Proposer une photo") { form = .photo }.buttonStyle(ActStyle()).padding(.top, T.s2) }
-                OwnerReviews(reviews: owner.reviews) { form = .reply($0) }
-                    .sheet(item: $form) { form in // dans le contenu protégé : une session finie ferme aussi la feuille
-                        Group {
-                            switch form {
-                            case .hours: HoursForm(desk: desk, api: api, owner: owner)
-                            case .special: SpecialForm(desk: desk, api: api)
-                            case .infos: InfosForm(desk: desk, api: api, owner: owner)
-                            case .photo: PhotoForm(desk: desk, api: api, name: owner.cafe.name)
-                            case .reply(let review): ReplyForm(desk: desk, review: review)
-                            }
+                VStack(alignment: .leading, spacing: T.s5) {
+                    Text(owner.cafe.address).font(.body).foregroundStyle(T.cobalt)
+                    Button("Valider un bon") { Haptic.action(); router.go("/fr/proprietaire/") }.buttonStyle(ActStyle(main: true)) // au comptoir, devant le client : le premier geste
+                    OwnerPending(pending: owner.pending)
+                    if !waiting(owner).isEmpty { OwnerReviews(title: "Avis sans réponse", reviews: Array(waiting(owner).prefix(2))) { form = .reply($0) } }
+                    MeGroup { SiteRow(title: "Voir la fiche publique", path: owner.cafe.url) }
+                    OwnerHours(owner: owner) { form = .hours } special: { form = .special }
+                    OwnerFacts(cafe: owner.cafe) { form = .infos }
+                    MeGroup(title: "Photos", note: "Vérifiées avant d’être publiées.") { Button("Proposer une photo") { form = .photo }.buttonStyle(ActStyle()).padding(.top, T.s2) }
+                    OwnerReviews(title: "Avis", reviews: Array(waiting(owner).dropFirst(2)) + owner.reviews.filter { $0.reply != nil }, none: owner.reviews.isEmpty) { form = .reply($0) }
+                }
+                .sheet(item: $form) { form in // dans le contenu protégé : une session finie ferme aussi la feuille ; et sur la pile entière, toujours là
+                    Group {
+                        switch form {
+                        case .hours: HoursForm(desk: desk, api: api, owner: owner)
+                        case .special: SpecialForm(desk: desk, api: api)
+                        case .infos: InfosForm(desk: desk, api: api, owner: owner)
+                        case .photo: PhotoForm(desk: desk, api: api, name: owner.cafe.name)
+                        case .reply(let review): ReplyForm(desk: desk, review: review)
                         }
-                        .environmentObject(router)
                     }
+                    .environmentObject(router)
+                }
             }
         }
     }
 }
+
+/// Ce qui attend d'abord : les avis que personne n'a encore eus en réponse.
+private func waiting(_ owner: OwnerCafe) -> [OwnerCafe.Review] { owner.reviews.filter { $0.reply == nil } }
 
 private enum OwnerForm: Identifiable {
     case hours, special, infos, photo, reply(OwnerCafe.Review)
@@ -111,16 +117,21 @@ private struct OwnerFacts: View {
 }
 
 private struct OwnerReviews: View {
+    let title: String
     let reviews: [OwnerCafe.Review]
+    var none = false
     let reply: (OwnerCafe.Review) -> Void
     var body: some View {
-        MeGroup(title: "Avis") {
-            if reviews.isEmpty { Text("Aucun avis.").font(.body).foregroundStyle(T.muted) }
+        if none || !reviews.isEmpty { group }
+    }
+    private var group: some View {
+        MeGroup(title: title) {
+            if none { Text("Aucun avis.").font(.body).foregroundStyle(T.muted) }
             ForEach(reviews) { r in
                 VStack(alignment: .leading, spacing: T.s2) {
-                    Text(r.author).font(.body.bold())
-                    Text(r.body).font(.body)
-                    if let said = r.reply { Text("Ta réponse").font(.footnote.bold()).foregroundStyle(T.muted); Text(said).font(.body) } else { Button("Répondre") { reply(r) }.buttonStyle(SmallAct()).accessibilityLabel("Répondre à \(r.author)") }
+                    Text("« \(r.body) »").font(r.reply == nil ? .title3.weight(.semibold) : .body) // sa voix d'abord, en grand tant qu'elle attend
+                    Text(r.author).font(.subheadline.bold()).foregroundStyle(T.muted)
+                    if let said = r.reply { Text("Ta réponse").font(.footnote.bold()).foregroundStyle(T.muted); Text(said).font(.body) } else { Button("Répondre") { reply(r) }.buttonStyle(SmallAct()).padding(.top, T.s1).accessibilityLabel("Répondre à \(r.author)") }
                 }
                 .foregroundStyle(T.cobalt).fixedSize(horizontal: false, vertical: true).padding(.vertical, T.s3).frame(maxWidth: .infinity, alignment: .leading).overlay(alignment: .bottom) { Hairline() }
             }
@@ -131,16 +142,16 @@ private struct OwnerReviews: View {
 // MARK: Les feuilles
 
 /// Un envoi de l'espace gérant : la feuille ne se ferme que si le site a dit oui.
-@MainActor private func save(_ desk: Desk<OwnerCafe>, _ path: String, _ fields: FormFields, file: FormFile? = nil, done: String? = nil, unless: ((OwnerCafe) -> String?)? = nil, dismiss: DismissAction) async -> String? {
-    guard let (sent, body) = await desk.send(path, fields, file: file, unless: unless) else { return nil }
+@MainActor private func save(_ desk: Desk<OwnerCafe>, _ path: String, _ fields: FormFields, file: FormFile? = nil, done: String? = nil, unless: ((OwnerCafe) -> String?)? = nil, kept: ((inout OwnerCafe) -> Void)? = nil, dismiss: DismissAction) async -> Fault? {
+    guard let (sent, body) = await desk.send(path, fields, file: file, unless: unless, kept: kept) else { return nil }
     switch sent {
     case .done:
         Haptic.success(); dismiss()
-        AppRouter.shared.say(done ?? (body["pending"] as? Bool == true ? "Merci ! Nous vérifions ce changement avant de le publier." : "C’est enregistré, la fiche publique est à jour."))
+        AppRouter.shared.say(done ?? (body["pending"] as? Bool == true ? "Merci\u{00A0}! Nous vérifions ce changement avant de le publier." : "C’est enregistré, la fiche publique est à jour."))
         return nil
-    case .refused(let text), .confirm(let text): announce(text); return text
+    case .refused(let text), .confirm(let text): return Fault(text)
     case .signIn: return nil
-    case .unknown: announce(Sent.lost); return Sent.lost
+    case .unknown: return Fault(Sent.lost)
     }
 }
 
@@ -153,52 +164,51 @@ private struct HoursForm: View {
     @State private var seen: String?
     @State private var week: Week
     @State private var review = false
-    @State private var problem: String?
+    @State private var fault: Fault?
     @Environment(\.dismiss) private var dismiss
     init(desk: Desk<OwnerCafe>, api: String, owner: OwnerCafe) { self.desk = desk; self.api = api; _old = State(initialValue: owner.week); _seen = State(initialValue: owner.seen?.hours); _week = State(initialValue: owner.week) }
 
     var body: some View {
-        FormSheet(title: review ? "Ta semaine" : "Horaires habituels", button: review ? "Publier cette semaine" : "Relire la semaine", busy: desk.sending, problem: problem, send: next) {
+        FormSheet(title: review ? "Ta semaine" : "Horaires habituels", button: review ? "Publier cette semaine" : "Relire la semaine", busy: desk.sending, dirty: dirty, fault: $fault, filled: week, send: next) {
             if review {
                 Text("Ces sept jours remplacent tout ce qui est en ligne.").font(.body).foregroundStyle(T.cobalt).fixedSize(horizontal: false, vertical: true)
                 WeekLines(week: week, old: old)
-                Button("Corriger") { review = false; problem = nil }.buttonStyle(ActStyle()).disabled(desk.sending)
+                Button("Corriger") { review = false; fault = nil }.buttonStyle(ActStyle()).disabled(desk.sending)
             } else {
                 VStack(spacing: 0) { ForEach(0..<7, id: \.self) { d in DayEditor(day: d, slots: $week.days[d]) } }
             }
         }
-        .onChange(of: week) { _ in problem = nil }
     }
+    private var dirty: Bool { week != old }
     private func next() {
-        problem = week.problem ?? (week == old ? "Rien n’a changé." : nil)
-        if let problem { return announce(problem) }
+        fault = week.faulty.map { Fault($0.why, at: Heure.jours[$0.day].capitalized) } ?? (week == old ? Fault("Rien n’a changé.") : nil)
+        guard fault == nil else { return }
         guard review else { review = true; return }
-        Task { problem = await save(desk, api, week.fields + (seen.map { [("vu", $0)] } ?? []), unless: { [old] in $0.week.moved(since: old) }, dismiss: dismiss) }
+        Task { fault = await save(desk, api, week.fields + (seen.map { [("vu", $0)] } ?? []), unless: { [old] in $0.week.moved(since: old) }, dismiss: dismiss) }
     }
 }
 
 private struct SpecialForm: View {
     @ObservedObject var desk: Desk<OwnerCafe>
     let api: String
-    @State private var day = Heure.key(Date())
-    @State private var closed: Bool?
-    @State private var slot = Slot()
-    @State private var note = ""
-    @State private var problem: String?
+    private static func blank() -> SpecialDay { SpecialDay(day: Heure.key(Date())) }
+    @State private var old = blank()
+    @State private var form = blank()
+    @State private var fault: Fault?
     @Environment(\.dismiss) private var dismiss
     var body: some View {
-        FormSheet(title: "Annoncer un jour", button: "Publier ce jour", busy: desk.sending, problem: problem, send: send) {
-            DayPicker(label: "Date", key: $day, from: Cafe.calendar.startOfDay(for: Date()))
-            Choices(label: "Ce jour-là", items: [(true, "Fermé"), (false, "Ouvert")], on: $closed)
-            if closed == false { VStack(alignment: .leading, spacing: 0) { SlotEditor(slot: $slot) } }
-            DeskField(label: "Précision, facultative", hint: "Congés de fin d’année", text: $note, limit: 140)
+        FormSheet(title: "Annoncer un jour", button: "Publier ce jour", busy: desk.sending, dirty: dirty, fault: $fault, filled: form, send: send) {
+            DayPicker(label: "Date", key: $form.day, from: Cafe.calendar.startOfDay(for: Date()))
+            Choices(label: "Ce jour-là", items: [(true, "Fermé"), (false, "Ouvert")], on: $form.closed)
+            if form.closed == false { VStack(alignment: .leading, spacing: 0) { SlotEditor(slot: $form.slot) } }
+            DeskField(label: "Précision, facultative", hint: "Congés de fin d’année", text: $form.note, limit: 140)
         }
     }
+    private var dirty: Bool { form != old }
     private func send() {
-        problem = closed == nil ? "Ouvert ou fermé ce jour-là ?" : closed == false ? Slot.problem([slot]) : nil
-        if let problem { return announce(problem) }
-        let hours: FormFields = closed == true ? [("closed", "on")] : [("opens", Slot.field(slot.opens)), ("closes", Slot.field(slot.closes))]
-        Task { problem = await save(desk, api, [("section", "exception"), ("date", day)] + hours + (note.isEmpty ? [] : [("note", note)]), dismiss: dismiss) }
+        fault = form.problem.map { Fault($0, at: "Ce jour-là") }
+        guard fault == nil else { return }
+        Task { fault = await save(desk, api, form.fields, dismiss: dismiss) }
     }
 }
 
@@ -208,11 +218,11 @@ private struct InfosForm: View {
     @State private var old: OwnerInfos
     @State private var seen: String?
     @State private var infos: OwnerInfos
-    @State private var problem: String?
+    @State private var fault: Fault?
     @Environment(\.dismiss) private var dismiss
     init(desk: Desk<OwnerCafe>, api: String, owner: OwnerCafe) { self.desk = desk; self.api = api; let now = OwnerInfos(owner.cafe); _old = State(initialValue: now); _seen = State(initialValue: owner.seen?.infos); _infos = State(initialValue: now) }
     var body: some View {
-        FormSheet(title: "Coordonnées", button: "Enregistrer", busy: desk.sending, problem: problem, send: send) {
+        FormSheet(title: "Coordonnées", button: "Enregistrer", busy: desk.sending, dirty: dirty, fault: $fault, filled: infos, send: send) {
             DeskField(label: "Téléphone", text: $infos.phone, keyboard: .phonePad, content: .telephoneNumber)
             DeskField(label: "Site", hint: "https://", text: $infos.website, keyboard: .URL, content: .URL)
             DeskField(label: "Instagram", hint: "https://", text: $infos.instagram, keyboard: .URL)
@@ -222,11 +232,12 @@ private struct InfosForm: View {
             DeskField(label: "Adresse", text: $infos.address, content: .fullStreetAddress)
         }
     }
+    private var dirty: Bool { infos != old }
     private func send() {
         let fields = infos.fields(since: old)
-        problem = infos.problem ?? (fields.isEmpty ? "Rien n’a changé." : nil)
-        if let problem { return announce(problem) }
-        Task { problem = await save(desk, api, fields + (seen.map { [("vu", $0)] } ?? []), unless: { [old] in OwnerInfos($0.cafe).moved(since: old) }, dismiss: dismiss) }
+        fault = infos.problem.map { Fault($0, at: infos.name.trimmingCharacters(in: .whitespaces).isEmpty ? "Nom" : "Adresse") } ?? (fields.isEmpty ? Fault("Rien n’a changé.") : nil)
+        guard fault == nil else { return }
+        Task { fault = await save(desk, api, fields + (seen.map { [("vu", $0)] } ?? []), unless: { [old] in OwnerInfos($0.cafe).moved(since: old) }, dismiss: dismiss) }
     }
 }
 
@@ -239,28 +250,30 @@ private struct PhotoForm: View {
     @State private var loading = false
     @State private var credit = ""
     @State private var rights = false
-    @State private var problem: String?
+    @State private var fault: Fault?
     @Environment(\.dismiss) private var dismiss
     var body: some View {
-        FormSheet(title: "Proposer une photo", button: "Envoyer la photo", busy: desk.sending, problem: problem, send: send) {
-            if let photo, let image = UIImage(data: photo) { Image(uiImage: image).resizable().scaledToFit().frame(maxHeight: 320).frame(maxWidth: .infinity).accessibilityLabel("La photo choisie") }
-            PhotosPicker(selection: $item, matching: .images) { if loading { ProgressView().tint(T.cobalt).accessibilityLabel("Chargement") } else { Text(photo == nil ? "Choisir une photo" : "Changer de photo") } }.buttonStyle(ActStyle()).disabled(desk.sending)
+        FormSheet(title: "Proposer une photo", button: "Envoyer la photo", busy: desk.sending, dirty: dirty, fault: $fault, filled: [credit, "\(rights)"], send: send) {
+            if let photo { Thumb(data: photo, whole: 320) }
+            PhotosPicker(selection: $item, matching: .images) { if loading { ProgressView().tint(T.cobalt).accessibilityLabel("Chargement") } else { Text(photo == nil ? "Choisir une photo" : "Changer de photo") } }.buttonStyle(ActStyle()).disabled(desk.sending).modifier(FaultMark(label: Self.pick))
             DeskField(label: "Crédit affiché, facultatif", hint: name, text: $credit, limit: 120)
-            Pledge(text: "J’ai les droits sur cette photo, et les personnes reconnaissables sont d’accord.", on: $rights)
+            Pledge(text: Self.pledge, on: $rights)
         }
         .task(id: item) {
             guard let item else { return }
-            loading = true; problem = nil
+            loading = true; fault = nil
             let got = await Shot.load(item)
             guard !Task.isCancelled else { return }
             photo = got; loading = false
-            if got == nil { problem = "Cette photo n’a pas pu être lue. Choisis-en une autre." }
+            if got == nil { fault = Fault("Cette photo n’a pas pu être lue. Choisis-en une autre.", at: Self.pick) }
         }
     }
+    private static let pick = "photo", pledge = "J’ai les droits sur cette photo, et les personnes reconnaissables sont d’accord."
+    private var dirty: Bool { photo != nil || loading || !credit.isEmpty }
     private func send() {
-        problem = photo == nil ? "Choisis une photo." : !rights ? "Confirme que tu as les droits sur la photo." : nil
-        if let problem { return announce(problem) }
-        Task { problem = await save(desk, api, [("section", "photo"), ("rights", "on")] + (credit.isEmpty ? [] : [("credit", credit)]), file: FormFile(field: "photo", name: "photo.jpg", type: "image/jpeg", data: photo!), dismiss: dismiss) }
+        fault = photo == nil ? Fault("Choisis une photo.", at: Self.pick) : !rights ? Fault("Confirme que tu as les droits sur la photo.", at: Self.pledge) : nil
+        guard fault == nil else { return }
+        Task { fault = await save(desk, api, [("section", "photo"), ("rights", "on")] + (credit.isEmpty ? [] : [("credit", credit)]), file: FormFile(field: "photo", name: "photo.jpg", type: "image/jpeg", data: photo!), dismiss: dismiss) }
     }
 }
 
@@ -269,15 +282,15 @@ private struct ReplyForm: View {
     let review: OwnerCafe.Review
     @State private var text = ""
     @State private var asking = false
-    @State private var problem: String?
+    @State private var fault: Fault?
     @Environment(\.dismiss) private var dismiss
     var body: some View {
-        FormSheet(title: "Répondre", button: "Publier la réponse", busy: desk.sending, problem: problem, send: { if text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { problem = "Écris ta réponse." } else { problem = nil; asking = true } }) {
+        FormSheet(title: "Répondre", button: "Publier la réponse", busy: desk.sending, dirty: !text.isEmpty, fault: $fault, filled: text, send: { if text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { fault = Fault("Écris ta réponse.", at: "Ta réponse") } else { fault = nil; asking = true } }) {
             VStack(alignment: .leading, spacing: T.s1) { Text(review.author).font(.body.bold()); Text(review.body).font(.body) }.foregroundStyle(T.cobalt).fixedSize(horizontal: false, vertical: true)
             TextArea(label: "Ta réponse", text: $text, limit: 500)
         }
         .alert("Publier ta réponse\u{00A0}?", isPresented: $asking) {
-            Button("Publier") { Task { problem = await save(desk, "/api/reviews/\(review.id)/reply/", [("body", text)], done: "Réponse publiée.", dismiss: dismiss) } }
+            Button("Publier") { Task { fault = await save(desk, "/api/reviews/\(review.id)/reply/", [("body", text)], done: "Réponse publiée.", kept: { [text] in $0.answered(review.id, text) }, dismiss: dismiss) } }
             Button("Relire", role: .cancel) {}
         } message: { Text("Une seule réponse par avis. Tout le monde la verra.") }
     }

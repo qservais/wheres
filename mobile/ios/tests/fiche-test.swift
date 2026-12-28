@@ -31,14 +31,14 @@ import Foundation
             try! JSONDecoder().decode(Cafe.self, from: Data(#"{"id":"a","status":"published","slug":"a","name":"A","address":"Rue","lat":50,"lon":5,"citySlug":"liege","countrySlug":"belgique","exceptions":[\#(exceptions)]}"#.utf8))
         }
         let c = cafe(#"{"date":"2026-12-28","closed":true,"opens":null,"closes":null,"source":"https://s.example"},{"date":"2027-01-01","closed":true,"opens":null,"closes":null,"note":"Nouvel An"}"#)
-        precondition(c.comingUp(from: now) == "Aujourd’hui : Fermé" && c.specialDays(from: now).first?.source == "https://s.example")
-        precondition(c.comingUp(from: at("2026-12-29T09:00:00Z")) == "Vendredi 1er janvier : Fermé · Nouvel An")
+        precondition(c.comingUp(from: now) == "Aujourd’hui\u{00A0}: Fermé" && c.specialDays(from: now).first?.source == "https://s.example")
+        precondition(c.comingUp(from: at("2026-12-29T09:00:00Z")) == "Vendredi 1er janvier\u{00A0}: Fermé\u{00A0}· Nouvel An")
         precondition(cafe(#"{"date":"2027-01-12","closed":true,"opens":null,"closes":null}"#).comingUp(from: now) == nil, "au-delà de deux semaines : dans les horaires, pas sous l'état")
         precondition(cafe("").comingUp(from: now) == nil)
         // La liste connaît les fériés sans annonce, le détail non : la fiche les garde, sauf si le détail dit ce jour-là.
         let feast = cafe(#"{"date":"2027-01-01","closed":true,"opens":null,"closes":null,"unconfirmed":true},{"date":"2027-01-02","closed":true,"opens":null,"closes":null}"#)
         let open = feast.merged(with: body(#","exceptions":[]"#)), said = feast.merged(with: body(#","exceptions":[{"date":"2027-01-01","closed":false,"opens":"10:00","closes":"15:00"}]"#))
-        precondition(open.comingUp(from: now) == "Vendredi 1er janvier : horaires à confirmer" && open.specialDays(from: now).count == 1, "le férié reste, l'ancienne fermeture s'en va : \(open.specialDays(from: now))")
+        precondition(open.comingUp(from: now) == "Vendredi 1er janvier\u{00A0}: horaires à confirmer" && open.specialDays(from: now).count == 1, "le férié reste, l'ancienne fermeture s'en va : \(open.specialDays(from: now))")
         precondition(said.specialDays(from: now).count == 1 && said.specialDays(from: now)[0].text.contains("–"), "le café l'a dit : son annonce seule")
         precondition(feast.merged(with: body("")).specialDays(from: now).count == 2, "détail sans exceptions (contrat plus ancien) : la liste")
         precondition(Heure.day(at("2026-12-20T12:00:00Z"), now: now) == "20 décembre" && Heure.day(at("2025-03-01T12:00:00Z"), now: now) == "1er mars 2025")
@@ -167,6 +167,16 @@ import Foundation
         precondition(late == first, "relu pendant l'attente : une tranche d'avant ne s'ajoute pas")
         precondition(first.missing(from: 3) == "suite" && first.missing(from: 2) == nil && all.missing(from: 9) == nil, "relu depuis le début, autant de passages qu'on en montrait")
         precondition(Journal(json(#"{"signedIn":true,"total":0,"passages":[],"next":null}"#))!.last(now: now) == nil)
+        // La trace du jour, retrouvée dans le journal : ni un autre jour, ni un souvenir.
+        func trace(_ day: String, _ status: String) -> Stamp.Trace? { Stamp.Trace(Journal(json("{\"signedIn\":true,\"total\":1,\"next\":null,\"passages\":[{\"id\":\"P\",\"day\":\"\(day)\",\"status\":\"\(status)\"}]}")), now: now) }
+        let today = Heure.key(now)
+        precondition(trace(today, "confirmed")?.text == "Passage confirmé aujourd’hui" && trace(today, "declared")?.text == "Passage noté aujourd’hui")
+        precondition(trace(today, "souvenir") == nil && trace("2020-01-01", "confirmed") == nil && Stamp.Trace(nil as Journal?, now: now) == nil)
+        // Supprimé ici, et la relecture ratée : le journal gardé ne ramène pas la trace. Redaté : il n'est plus d'aujourd'hui.
+        var kept = Journal(json("{\"signedIn\":true,\"total\":2,\"next\":null,\"passages\":[{\"id\":\"P\",\"day\":\"\(today)\",\"status\":\"confirmed\"},{\"id\":\"Q\",\"day\":\"2025-11\",\"status\":\"souvenir\"}]}"))!
+        kept.moved(visit: "autre", to: nil); precondition(Stamp.Trace(kept, now: now) != nil && kept.total == 2)
+        var dated = kept; dated.moved(visit: "P", to: "2020-01-01"); precondition(Stamp.Trace(dated, now: now) == nil && dated.total == 2)
+        kept.moved(visit: "P", to: nil); precondition(Stamp.Trace(kept, now: now) == nil && kept.passages.map(\.id) == ["Q"] && kept.total == 1)
         precondition(Journal(json(#"{"signedIn":false}"#)) == nil && Journal(json(#"{"error":"indisponible"}"#)) == nil)
     }
 

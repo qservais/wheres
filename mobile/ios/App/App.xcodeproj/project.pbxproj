@@ -77,6 +77,10 @@
 		C0FFEE219500000000000106 /* BoardScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0FFEE219500000000000006 /* BoardScreen.swift */; };
 		C0FFEE219500000000000107 /* RecapScreens.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0FFEE219500000000000007 /* RecapScreens.swift */; };
 		C0FFEE219500000000000108 /* RevealLayer.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0FFEE219500000000000008 /* RevealLayer.swift */; };
+		C0FFEE2C000000000000070C /* PassportPages.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0FFEE2B000000000000070C /* PassportPages.swift */; };
+		C0FFEE2C0000000000000708 /* StampMoment.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0FFEE2B0000000000000708 /* StampMoment.swift */; };
+		C0FFEE2C0000000000000704 /* PassagePiece.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0FFEE2B0000000000000704 /* PassagePiece.swift */; };
+		C0FFEE2C0000000000000700 /* Ink.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0FFEE2B0000000000000700 /* Ink.swift */; };
 		C0FFEE219500000000000109 /* Passport.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0FFEE219500000000000009 /* Passport.swift */; };
 		C0FFEE219400000000000101 /* CarteView.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0FFEE219400000000000001 /* CarteView.swift */; };
 		C0FFEE219400000000000102 /* MapCanvas.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0FFEE219400000000000002 /* MapCanvas.swift */; };
@@ -241,6 +245,10 @@
 		C0FFEE219500000000000006 /* BoardScreen.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "BoardScreen.swift"; sourceTree = "<group>"; };
 		C0FFEE219500000000000007 /* RecapScreens.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "RecapScreens.swift"; sourceTree = "<group>"; };
 		C0FFEE219500000000000008 /* RevealLayer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "RevealLayer.swift"; sourceTree = "<group>"; };
+		C0FFEE2B000000000000070C /* PassportPages.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "PassportPages.swift"; sourceTree = "<group>"; };
+		C0FFEE2B0000000000000708 /* StampMoment.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "StampMoment.swift"; sourceTree = "<group>"; };
+		C0FFEE2B0000000000000704 /* PassagePiece.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "PassagePiece.swift"; sourceTree = "<group>"; };
+		C0FFEE2B0000000000000700 /* Ink.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Ink.swift"; sourceTree = "<group>"; };
 		C0FFEE219500000000000009 /* Passport.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Passport.swift"; sourceTree = "<group>"; };
 		C0FFEE219400000000000001 /* CarteView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "CarteView.swift"; sourceTree = "<group>"; };
 		C0FFEE219400000000000002 /* MapCanvas.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "MapCanvas.swift"; sourceTree = "<group>"; };
@@ -369,6 +377,10 @@
 				C0FFEE219500000000000006 /* BoardScreen.swift */,
 				C0FFEE219500000000000007 /* RecapScreens.swift */,
 				C0FFEE219500000000000008 /* RevealLayer.swift */,
+				C0FFEE2B000000000000070C /* PassportPages.swift */,
+				C0FFEE2B0000000000000708 /* StampMoment.swift */,
+				C0FFEE2B0000000000000704 /* PassagePiece.swift */,
+				C0FFEE2B0000000000000700 /* Ink.swift */,
 			);
 			path = Passport;
 			sourceTree = "<group>";
@@ -807,6 +819,10 @@
 				C0FFEE219500000000000106 /* BoardScreen.swift in Sources */,
 				C0FFEE219500000000000107 /* RecapScreens.swift in Sources */,
 				C0FFEE219500000000000108 /* RevealLayer.swift in Sources */,
+				C0FFEE2C000000000000070C /* PassportPages.swift in Sources */,
+				C0FFEE2C0000000000000708 /* StampMoment.swift in Sources */,
+				C0FFEE2C0000000000000704 /* PassagePiece.swift in Sources */,
+				C0FFEE2C0000000000000700 /* Ink.swift in Sources */,
 				C0FFEE219500000000000109 /* Passport.swift in Sources */,
 				C0FFEE219400000000000101 /* CarteView.swift in Sources */,
 				C0FFEE219400000000000102 /* MapCanvas.swift in Sources */,

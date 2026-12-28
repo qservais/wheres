@@ -12,7 +12,7 @@ import Foundation
         return try! JSONDecoder().decode(Cafe.self, from: Data(#"{"id":"\#(slug)","slug":"\#(slug)","name":"\#(slug.uppercased())","status":"open","address":"Rue Test 1","quartier":"Centre","citySlug":"liege","cityName":"Liège","countrySlug":"belgique","lat":\#(lat),"lon":\#(lon),"tags":[],"hours":\#(hours),"url":"https://wheres.coffee/fr/belgique/liege/\#(slug)/"}"#.utf8))
     }
 
-    @MainActor static func main() { cadrage(); panneau(); liste(); fond(); liens(); reprise(); position(); recadrage(); reseau(); print("carte native : ok") }
+    @MainActor static func main() { cadrage(); panneau(); liste(); sansFond(); fond(); liens(); reprise(); position(); recadrage(); reseau(); toi(); print("carte native : ok") }
 
     static func cadrage() {
         // Même échelle que le site : à zoom 13, un degré de longitude fait 512 × 2^13 / 360 points.
@@ -62,18 +62,36 @@ import Foundation
         precondition(list(nil, all, peek).count == 4, "panneau baissé : la vue découvre un café de plus")
         precondition(list(nil, []).title == "Aucun café ici" && MapList([mid], camera: cam, zone: zone, chosen: nil, now: noon).title == "1 café ici")
         precondition(MapList([out], camera: cam, zone: zone, chosen: nil, now: noon).detail == "1 ailleurs" && list(nil, []).detail == nil)
+        let sans = MapList([mid, out], camera: cam, zone: zone, chosen: nil, plain: true, now: noon); precondition(sans.title == "2 cafés" && sans.here.count == 2 && sans.away == 0 && sans.elsewhere.isEmpty, "sans fond de carte : tout est dans la liste, rien n'est « ailleurs »")
         precondition(MapList([mid], camera: cam, zone: zone, chosen: nil, now: noon).detail == "1 ouvert" && MapList([side, out], camera: cam, zone: zone, chosen: nil, now: noon).detail == "Aucun ouvert ici, 1 en tout", "un seul compte quand les deux sont égaux")
         precondition(list("milieu").chosenHere && !list("dehors").chosenHere, "hors de vue, le café choisi se range dans « Ailleurs »")
         precondition(list("dehors", [out]).detail == "1 ailleurs" && list("dehors", [out]).away == 1 && list("dehors").away == 2, "le café choisi hors de vue compte aussi ailleurs")
         precondition(MapList([side], camera: cam, zone: zone, chosen: nil, now: noon).detail == "Aucun ouvert" && MapList([mid, cafe("plus tard", 50.66, 5.60, opens: "18:00", closes: "20:00")], camera: cam, zone: zone, chosen: nil, now: noon).awayDetail == "1 café, aucun ouvert", "zéro se dit : l'en-tête garde sa hauteur")
+        let gardes = MapList(all.map { var c = $0; c.stale = true; return c }, camera: cam, zone: zone, chosen: nil, now: noon)
+        precondition(gardes.detail == nil && gardes.awayDetail == "2 cafés", "horaires enregistrés : ni ouvert, ni « aucun ouvert » : \(gardes.awayDetail)")
+        // Ta position dans la partie découverte règle l'ordre et les distances ; hors de vue, ni l'un ni les autres.
+        let here = MapList(all, camera: cam, zone: zone, chosen: nil, me: CLLocation(latitude: 50.6412, longitude: 5.5712), now: noon)
+        precondition(here.fromMe && here.here.map(\.slug) == ["cote", "milieu", "flou"] && here.count == 3 && here.elsewhere.count == 2, "du plus proche de toi au plus loin : \(here.here.map(\.slug))")
+        let far = MapList(all, camera: cam, zone: zone, chosen: nil, me: CLLocation(latitude: 50.70, longitude: 5.70), now: noon)
+        precondition(!far.fromMe && !l.fromMe && far.here.map(\.slug) == l.here.map(\.slug) && far.elsewhere.map(\.slug) == l.elsewhere.map(\.slug), "hors de la vue : l'ordre part du milieu, sans distance")
+        precondition(!MapList(all, camera: nil, zone: zone, chosen: nil, me: CLLocation(latitude: 50.64, longitude: 5.57), now: noon).fromMe, "pas encore de carte")
         // Même place : deux adresses restent deux cafés.
         precondition(list(nil, [mid, cafe("jumeau", 50.64, 5.57)]).count == 2)
         // Autour de moi.
         let place = CLLocation(latitude: 50.6411, longitude: 5.57), paris = CLLocation(latitude: 48.85, longitude: 2.35)
         let near = MapList.nearest(all, to: place)!
-        precondition(near.cafe.slug == "cote" && near.frame && near.said.hasPrefix("Le plus proche : COTE, à ") && near.said.hasSuffix(" m."), near.said)
+        precondition(near.cafe.slug == "cote" && near.frame && near.said.hasPrefix("Le plus proche : COTE, à ") && near.said.hasSuffix("\u{00A0}m."), near.said)
         precondition(MapList.nearest([cafe("mug (carmes)", 50.64, 5.57)], to: place)!.said.hasPrefix("Le plus proche : MUG, CARMES, à "), "deux adresses d'une enseigne se distinguent")
         precondition(MapList.nearest(all, to: paris)!.frame == false && MapList.nearest([], to: place) == nil, "à Paris, la carte ne bouge pas")
+    }
+
+    /// Sans fond de carte, la liste prend l'écran et le cadrage ne bouge pas.
+    static func sansFond() {
+        func room(_ lost: Bool) -> MapRoom { MapRoom(width: 402, height: 874, head: 64, low: 100, top: 170, lost: lost) }
+        for step in PanelStep.allCases { let z = room(true).zone(step); precondition(z == room(false).zone(step) && z.height - z.top - z.bottom > 100, "la zone de \(step.spoken) reste ordinaire") }
+        precondition(room(true).panel == [704, 704, 704] && room(false).panel[1] < 704)
+        let cafes = [cafe("a", 50.64, 5.57), cafe("b", 50.645, 5.575)], camera = room(false).zone(.half).fitting(cafes.map(\.coordinate))!
+        precondition(room(true).zone(.half).visible(cafes, camera).count == 2, "une recherche hors ligne voit ce qui est sous les yeux : elle ne dézoome pas")
     }
 
     static func fond() {
@@ -85,7 +103,14 @@ import Foundation
         b.got(network: true); precondition(!b.lost, "revenu : le message s'en va")
         b.timedOut(); precondition(!b.lost, "déjà affiché : le délai ne compte plus")
         var plein = Backdrop(); plein.got(network: false); plein.timedOut(); precondition(!plein.lost, "tout vient du cache : rien ne manque")
-        var c = Backdrop(); c.timedOut(); precondition(c.lost, "rien n'est jamais venu"); c.got(network: false); precondition(!c.lost, "la carte est arrivée après le délai : le message s'en va"); c.timedOut(); precondition(!c.lost); c.missed(); c.missed(); c.missed(); precondition(c.lost); c.retry(); precondition(!c.lost)
+        var c = Backdrop(); c.timedOut(); precondition(c.lost, "rien n'est jamais venu"); c.got(network: false); precondition(!c.lost, "la carte est arrivée après le délai : le message s'en va"); c.timedOut(); precondition(!c.lost); c.missed(); c.missed(); c.missed(); precondition(c.lost)
+        // Un nouvel essai ne remontre pas la carte vide : elle revient avec sa première tuile.
+        c.retry(); precondition(c.lost && c.trying && c.misses == 0, "pendant l'essai, le fond reste dit manquant")
+        c.got(network: false, offline: true); precondition(c.lost, "sans réseau, une tuile gardée ne prouve rien")
+        c.timedOut(); precondition(c.lost && !c.trying, "l'essai est fini, sans fond")
+        c.retry(); c.got(network: true); precondition(!c.lost && !c.trying, "première tuile : la carte est là")
+        c.missed(); c.missed(); c.missed(); c.retry(); c.got(network: false); precondition(!c.lost, "réseau présent : le fond gardé suffit")
+        var neuf = Backdrop(); neuf.retry(); precondition(!neuf.lost && !neuf.trying, "rien ne manquait : rien à dire")
     }
 
     static func liens() {
@@ -147,9 +172,20 @@ import Foundation
         precondition(g.context.camera == Camera(lat: 50, lon: 5, zoom: 12), "déplacée au doigt : plus rien ne la recadre")
     }
 
+    static func toi() {
+        let P = { (x: CGFloat, y: CGFloat) in CGPoint(x: x, y: y) }
+        let seul = MeMark(groups: []); precondition(seul.ring == nil && seul.dot && seul.name == P(0, -32), "sans voisin : le rond, l'étiquette au-dessus")
+        let dessus = MeMark(groups: [P(0, -40)]); precondition(dessus.ring == nil && dessus.name == P(0, 32), "un nombre au-dessus : l'étiquette passe dessous")
+        let pris = MeMark(groups: [P(0, -40), P(0, 40)]); precondition(pris.ring == nil && pris.dot && pris.name == nil, "pris des deux côtés : le rond suffit")
+        let sur = MeMark(groups: [P(6, -5)]); precondition(sur.ring == P(6, -5) && !sur.dot && sur.name?.x == 6, "posé sur un nombre : l'anneau, relié au mot, et rien sur les chiffres")
+        let bord = MeMark(groups: [P(20, 0)]); precondition(bord.ring == P(20, 0) && bord.dot, "à côté du nombre : l'anneau, et ton point à sa vraie place")
+        let serre = MeMark(groups: [P(0, 0), P(0, -50), P(0, 50)]); precondition(serre.ring != nil && serre.name != nil, "« Toi » ne disparaît jamais en entier")
+    }
+
     @MainActor static func reseau() {
         let m = MapModel(); m.network(up: true); precondition(m.reloads == 0, "premier état : rien à refaire")
-        m.network(up: false); m.backdrop.timedOut(); m.network(up: true); precondition(m.reloads == 1 && !m.backdrop.lost, "réseau revenu : un essai")
+        let sec = MapModel(); sec.network(up: false); precondition(m.patience == 8 && sec.patience == 1, "sans réseau, la liste prend la place tout de suite")
+        m.network(up: false); m.backdrop.timedOut(); m.network(up: true); precondition(m.reloads == 1 && m.backdrop.trying, "réseau revenu : un essai")
         precondition(!m.network(up: true) && m.reloads == 1, "un seul")
         m.backdrop.got(network: true); precondition(!m.network(up: false) && m.network(up: true) && m.reloads == 1, "le fond est là : on ne refait pas la carte")
         // Hors ligne, cache à moitié rempli : tuiles du cache et ratées se mêlent sans fin, la carte ne se refait jamais.

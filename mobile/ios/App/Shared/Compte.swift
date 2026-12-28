@@ -1,5 +1,14 @@
 import Foundation
 
+/// Le champ dont parle un refus de « Pseudo et nom ». Une panne ne vise aucun champ : elle se dit en fin de formulaire.
+enum IdentityField: Equatable {
+    case handle, name
+    init?(refusal text: String) {
+        let t = text.lowercased()
+        if t.contains("nom public") { self = .name } else if t.contains("pseudo") { self = .handle } else { return nil }
+    }
+}
+
 // La connexion et le compte, sans interface : ce que répondent Better Auth, POST /api/me/settings/ et POST /api/account/delete/, et ce qu'on en dit.
 // Aucun jeton, code ni adresse ne se garde ici. Prouvé en ligne de commande (mobile/ios/tests/compte-test.swift). Les écrans sont dans App/Account/.
 
@@ -70,8 +79,8 @@ enum LoginAsk: Equatable {
     func said(_ status: Int?, code: String) -> String {
         guard let status else {
             return switch self {
-            case .code: "Pas de réponse du site. Un code est peut-être parti\u{00A0}: regarde tes e-mails avant d’en redemander un."
-            default: "Pas de réponse du site. Vérifie ta connexion, puis réessaie."
+            case .code: "Le service ne répond pas. Un code est peut-être parti\u{00A0}: regarde tes e-mails avant d’en redemander un."
+            default: "Le service ne répond pas. Vérifie ta connexion, puis réessaie."
             }
         }
         if status == 429 { return self == .code ? "Trop de demandes. Attends un peu avant de réessayer." : "Trop de tentatives. Souffle une minute, puis réessaie." }
@@ -128,7 +137,7 @@ enum DeleteReply: Equatable {
         switch who {
         case .member: "Rien n’a été supprimé\u{00A0}: ton compte est toujours là. Réessaie."
         case .guest: "Le site n’a pas confirmé la suppression, mais ta session n’existe plus. Pour en être sûr, écris-nous\u{00A0}: contact@wheres.coffee."
-        case .unknown: "Pas de réponse du site. On ne sait pas encore si ton compte est supprimé. Vérifie ta connexion, puis reviens ici."
+        case .unknown: "Le service ne répond pas. On ne sait pas encore si ton compte est supprimé. Vérifie ta connexion, puis reviens ici."
         }
     }
 }

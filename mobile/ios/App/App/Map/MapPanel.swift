@@ -5,6 +5,8 @@ import SwiftUI
 struct MapPanel<Floating: View, Rows: View, Away: View>: View {
     @Binding var step: PanelStep
     let heights: [Double]
+    /// Sans fond de carte, le panneau est l'écran : il ne se tire plus.
+    var fixed = false
     /// La Carte est l'écran affiché : sinon la liste, encore lancée, replierait la barre d'une fiche.
     let active: Bool
     let title: String
@@ -43,6 +45,7 @@ struct MapPanel<Floating: View, Rows: View, Away: View>: View {
     }
 
     func move(to next: PanelStep) {
+        if fixed { return }
         if next != step { Haptic.choice() }
         withAnimation(still ? nil : Motion.morph) { step = next }
     }
@@ -50,7 +53,7 @@ struct MapPanel<Floating: View, Rows: View, Away: View>: View {
     private var header: some View {
         let elsewhere = beyond && step != .peek, title = elsewhere ? "Ailleurs" : title, detail = elsewhere ? awayDetail : detail
         return VStack(alignment: .leading, spacing: T.s2) {
-            Capsule().fill(T.cobalt).frame(width: 48, height: 5).frame(maxWidth: .infinity)
+            if !fixed { Capsule().fill(T.cobalt).frame(width: 48, height: 5).frame(maxWidth: .infinity) }
             VStack(alignment: .leading, spacing: 2) {
                 PosterText(text: title, font: .section)
                 if let detail { Text(detail).font(.subheadline.weight(.semibold)) }
@@ -67,8 +70,8 @@ struct MapPanel<Floating: View, Rows: View, Away: View>: View {
             .updating($pull) { v, s, _ in s = v.translation.height }
             .onEnded { v in move(to: step.dropped(v.predictedEndTranslation.height, heights: heights)) })
         .accessibilityElement(children: .combine).accessibilityAddTraits(.isHeader)
-        .accessibilityLabel([title, detail].compactMap { $0 }.joined(separator: ", ")).accessibilityValue("Panneau \(step.spoken)")
-        .accessibilityHint("Balaie vers le haut ou le bas pour changer sa hauteur")
+        .accessibilityLabel([title, detail].compactMap { $0 }.joined(separator: ", ")).accessibilityValue(fixed ? "" : "Panneau \(step.spoken)")
+        .accessibilityHint(fixed ? "" : "Balaie vers le haut ou le bas pour changer sa hauteur")
         .accessibilityAdjustableAction { move(to: $0 == .increment ? step.up : step.down) }
     }
 

@@ -14,7 +14,7 @@ import Foundation
         #"{"id":"\#(id)","offerId":"O","title":"Un filtre offert","state":"\#(state)","counter":false,"lastDay":\#(lastDay),"usedOn":\#(used),"url":"/fr/passport/portefeuille/#bon-\#(id)",\#(cafe)\#(more)}"#
     }
 
-    static func main() async { lecture(); codes(); cles(); refus(); await perdues(); print("Boutique : ok") }
+    static func main() async { lecture(); vitrine(); codes(); cles(); refus(); await perdues(); print("Boutique : ok") }
 
     static func lecture() {
         let shop: Shop = read(#"{"signedIn":true,"woffees":370,"rules":[{"woffees":30,"label":"Visite"}],"rulesNote":"n","bons":[\#(bon("A", "active", lastDay: "\"2026-12-28\"")),\#(bon("B", "used", used: "\"2026-12-24\"")),\#(bon("C", "expired", lastDay: "\"2026-12-01\""))],"sections":[{"id":"serie","title":"Série du mois","intro":"i","items":[{"id":"S","name":"Turbo","line":null,"price":300,"art":null,"requires":"Doppio","state":"locked","missing":0},{"id":"N","name":"Neuf","line":"l","price":1,"art":"/a.png","requires":null,"state":"un_etat_de_demain","missing":0}]}],"offers":[\#(offer("available")),\#(offer("later", #""lastDay":null,"validityDays":1,"cooldownDays":1,"once":false,"againOn":"2027-01-15","missing":0,"bons":[],"sticker":null"#)),\#(offer("missing", #""lastDay":"2027-02-01","validityDays":null,"cooldownDays":null,"once":true,"againOn":null,"missing":230,"bons":[],"sticker":{"name":"Chez Personne","art":"/s.png","owned":false}"#)),\#(offer("held")),\#(offer("once_done")),\#(offer("sold_out")),\#(offer("guest"))]}"#)
@@ -28,6 +28,18 @@ import Foundation
         guard case .offer(let short)? = shop.item("O-later"), case .offer(let once)? = shop.item("O-missing") else { preconditionFailure() }
         precondition(short.conditions(now: now) == ["Un bon sert une seule fois, chez Café Exemple, Rue de l’Exemple 1.", "Il sert 1 jour après l’échange. Passé ce délai, les woffees ne sont pas rendus.", "Un bon à la fois, puis un nouveau 1 jour après l’échange."], "\(short.conditions(now: now))")
         precondition(once.conditions(now: now).suffix(2) == ["Valable jusqu’au 1er février 2027.", "Une seule fois par membre."])
+    }
+
+    /// Un seul bon en tête, le premier qui expire ; et l'ordre de la série : ce qu'on peut s'offrir d'abord.
+    static func vitrine() {
+        func shop(_ bons: String) -> Shop { read(#"{"signedIn":true,"woffees":370,"rules":[],"rulesNote":"n","bons":[\#(bons)],"sections":[],"offers":[]}"#) }
+        let some = shop([bon("SANS", "active"), bon("TARD", "active", lastDay: "\"2027-02-01\""), bon("TOT", "active", lastDay: "\"2027-01-05\""), bon("PASSE", "active", lastDay: "\"2026-12-27\"")].joined(separator: ","))
+        precondition(some.next(on: "2026-12-28")?.id == "TOT" && some.next(on: "2027-01-06")?.id == "TARD" && some.next(on: "2027-03-01")?.id == "SANS", "sans date limite : il attend")
+        precondition(shop(bon("P", "used")).next(on: "2026-12-28") == nil)
+        func sticker(_ id: String, _ state: String, _ missing: Int = 0) -> Shop.Sticker { read(#"{"id":"\#(id)","name":"\#(id)","art":"/a.webp","price":120,"state":"\#(state)","missing":\#(missing),"line":null,"requires":\#(state == "locked" ? "\"Doppio\"" : "null")}"#) }
+        let serie = [sticker("eu", "owned"), sticker("verrou", "locked"), sticker("cher", "missing", 200), sticker("la", "available"), sticker("presque", "missing", 20)]
+        precondition(Shop.window(serie) == ["la", "presque", "cher", "verrou", "eu"], "\(Shop.window(serie))")
+        precondition(serie.map { Shop.Item.sticker($0).short(now: now) } == ["Obtenu", "Après Doppio", "Il manque 200", nil, "Il manque 20"])
     }
 
     /// Le code n'existe que pour un bon actif, et ne se retrouve ni dans une description ni dans la liste.

@@ -45,9 +45,11 @@ final class UNUserNotificationCenter: @unchecked Sendable {
 
 // MARK: Le faux routeur
 
-@MainActor final class AppRouter: ObservableObject {
+@MainActor final class AppRouter: ObservableObject, Presenter {
+    var covers = Covers()
+    func leaving(_ done: @escaping @MainActor () -> Void) -> Bool { false }
     struct AccountAnswer { let status: Int; var body: [String: Any] = [:]; var at = ""; var retryAfter: Double? }
-    enum Sheet { case login(Int) }
+    enum Sheet: RouterSheet { case login(Int); var id: String { "connexion" }; var own: Bool { false } }
     final class Stage { var renewed = 0; func renew() { renewed += 1 } }
     final class Passport { func outdated() {} }
     var nav = Nav(), sheet: Sheet?, wish: Wish?, said: [String] = [], routed: [URL] = [], resumed = 0
@@ -171,7 +173,7 @@ final class UNUserNotificationCenter: @unchecked Sendable {
     @MainActor static func lienMuet() async {
         let r = router(lea); await asked(r)
         r.reads = [.unknown]; r.login.acceptLink(); await settle()
-        precondition(r.sent.isEmpty && r.login.link == link && r.login.error == "Pas de réponse du site. Réessaie." && r.login.doing == nil && r.who == "lea00000")
+        precondition(r.sent.isEmpty && r.login.link == link && r.login.error == "Le service ne répond pas. Réessaie." && r.login.doing == nil && r.who == "lea00000")
         r.login.acceptLink(); await settle()
         precondition(r.sent == [link]); told(r, "réessayé")
     }

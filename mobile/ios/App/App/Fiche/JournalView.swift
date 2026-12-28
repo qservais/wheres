@@ -31,11 +31,18 @@ struct FicheJournal: View {
             VStack(alignment: .leading, spacing: T.s1) {
                 PosterText(text: journal.total == 1 ? "1 passage" : "\(journal.total) passages", font: .poster).accessibilityAddTraits(.isHeader)
                 if let last = journal.last(now: now) { Text(last).font(.body.weight(.semibold)) }
-                if !journal.drinks.isEmpty { Text(journal.drinks.map { $0.count == 1 ? $0.name : "\($0.name) × \($0.count)" }.joined(separator: ", ")).font(.body).accessibilityLabel("Boissons notées : " + journal.drinks.map { "\($0.name), \($0.count) fois" }.joined(separator: ", ")) }
+                if !journal.drinks.isEmpty { Text(journal.drinks.map { $0.count == 1 ? $0.name : "\($0.name) × \($0.count)" }.joined(separator: ", ")).font(.body).accessibilityLabel("Boissons notées\u{00A0}: " + journal.drinks.map { "\($0.name), \($0.count) fois" }.joined(separator: ", ")) }
             }
             .foregroundStyle(T.cobalt).fixedSize(horizontal: false, vertical: true)
             LazyVStack(alignment: .leading, spacing: 0) {
-                ForEach(journal.passages) { p in passage(p, now: now) }
+                ForEach(journal.passages) { p in
+                    PassageRow(passage: p) {
+                        if p.photo != nil {
+                            PassageShot(image: member.shots[p.id], failed: member.shotsFailed.contains(p.id), label: "Ta photo, \(p.when(now: now))") { Task { await member.readShot(p) } }
+                                .task(id: member.round) { await member.readShot(p) }
+                        }
+                    }
+                }
                 if journal.next != nil {
                     Button { loading = true; Task { await member.readMore(); loading = false } } label: { if loading { ProgressView().tint(T.cobalt) } else { Text("Voir la suite") } }
                         .buttonStyle(ActStyle()).disabled(loading).padding(.top, T.s4)
@@ -46,24 +53,6 @@ struct FicheJournal: View {
             }
             .buttonStyle(PressStyle())
         }
-    }
-
-    private func passage(_ p: Passage, now: Date) -> some View {
-        let when = p.when(now: now)
-        return VStack(alignment: .leading, spacing: T.s2) {
-            VStack(alignment: .leading, spacing: 2) {
-                Text(when.prefix(1).uppercased() + when.dropFirst()).font(.headline)
-                p.line.font(.subheadline).foregroundStyle(T.muted)
-            }
-            if let note = p.note { PassageNote(text: note) }
-            if p.photo != nil {
-                PassageShot(image: member.shots[p.id], failed: member.shotsFailed.contains(p.id), label: "Ta photo, \(when)") { Task { await member.readShot(p) } }
-                    .task(id: member.round) { await member.readShot(p) }
-            }
-        }
-        .foregroundStyle(T.cobalt).fixedSize(horizontal: false, vertical: true)
-        .padding(.vertical, T.s3).frame(maxWidth: .infinity, alignment: .leading)
-        .overlay(alignment: .top) { Hairline() }
     }
 }
 
@@ -78,7 +67,7 @@ extension Passage {
     /// « Visite confirmée · Flat white »
     var line: Text {
         let said = [status.label, drink].compactMap { $0 }
-        return (Text(Image(systemName: status.icon)) + Text("  " + said.joined(separator: " · "))).accessibilityLabel(said.joined(separator: ", "))
+        return (Text(Image(systemName: status.icon)) + Text("  " + said.joined(separator: "\u{00A0}· "))).accessibilityLabel(said.joined(separator: ", "))
     }
 }
 struct PassageNote: View {

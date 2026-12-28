@@ -125,7 +125,7 @@ struct Passage: Equatable, Identifiable {
     enum Status: String { case confirmed, declared, souvenir }
     let id: String
     /// « 2026-12-26 », « 2026-12 » pour un souvenir daté au mois, nil sans date.
-    let day: String?
+    fileprivate(set) var day: String?
     let status: Status
     let drink: String?
     let note: String?
@@ -150,6 +150,17 @@ struct Passage: Equatable, Identifiable {
     }
 }
 
+extension Stamp.Trace {
+    /// Relancée, l'app n'a plus la réponse du tampon : le journal du café dit la même chose. Un souvenir n'est pas une trace du jour.
+    init?(_ journal: Journal?, now: Date) {
+        let today = Heure.key(now)
+        guard let p = journal?.passages.first(where: { $0.day == today && $0.status != .souvenir }) else { return nil }
+        id = p.id; day = today; confirmed = p.status == .confirmed; at = nil
+    }
+    /// Ce journal dit la même chose d'aujourd'hui.
+    func stands(in journal: Journal, now: Date) -> Bool { let said = Stamp.Trace(journal, now: now); return said?.id == id && said?.confirmed == confirmed }
+}
+
 /// Le journal du membre dans un café (GET /api/me/journal/?cafeId=), tranche après tranche.
 struct Journal: Equatable {
     private(set) var total: Int
@@ -171,6 +182,11 @@ struct Journal: Equatable {
         let known = Set(passages.map(\.id))
         passages += more.passages.filter { !known.contains($0.id) }
         total = more.total; next = more.next
+    }
+    /// Supprimé (nil), ou redaté.
+    mutating func moved(visit id: String, to day: String?) {
+        guard let i = passages.firstIndex(where: { $0.id == id }) else { return }
+        if let day { passages[i].day = day } else { passages.remove(at: i); total = max(0, total - 1) }
     }
     /// Relu depuis le début (une correction peut toucher n'importe quel passage) : la tranche à redemander tant qu'on en montre moins qu'avant.
     func missing(from shown: Int) -> String? { passages.count < shown ? next : nil }

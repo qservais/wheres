@@ -21,16 +21,17 @@ extension AppRouter {
     }
 
     /// Le choix du café, par-dessus l'écran affiché. Une feuille déjà là se ferme d'abord.
-    func chooseCafe() {
-        guard sheet != nil else { sheet = .choose; return }
-        sheet = nil
-        Task { try? await Task.sleep(nanoseconds: 500_000_000); if sheet == nil { sheet = .choose } }
-    }
+    func chooseCafe() { show(.choose) }
 
     // MARK: Adresses
 
     func shellRoute(_ url: URL, fromWeb: Bool) {
         guard let path = SitePath.of(url) else { return }
+        // Ce qui couvre l'écran part d'abord : une page ouverte sous une photo ou sous le comptoir ne se verrait pas. Un envoi en cours et son ticket gardent leur
+        // feuille, comme un texte commencé : la demande attend qu'on la ferme.
+        afterClose { self.follow(url, path, fromWeb: fromWeb) }
+    }
+    private func follow(_ url: URL, _ path: String, fromWeb: Bool) {
         if let login = LoginLink(path) { return openLogin(login, follow: true) }
         if let what = Writing(path) { return write(what) }
         if let route = SitePath.cafe(path) { origin[route] = url; asked = CafeAsk(path).map { Asked(route: route, what: $0) } }
@@ -95,6 +96,15 @@ extension AppRouter {
         guard signedIn == true else { return }
         if let n = me["woffees"] as? Int, n != woffees, woffees == before { woffees = n } // un solde plus récent est arrivé entre-temps : il reste
         if let s = me["initial"] as? String, let first = s.first.map(String.init), first != initial { initial = first }
+    }
+
+    /// Le Passeport et la Boutique se lisent d'avance, une fois par membre : ouverts, ils ont déjà leur page. Une lecture seulement : ni demande de
+    /// sticker, ni échange.
+    func prime() {
+        guard signedIn == true, primed != passport.life else { return }
+        primed = passport.life
+        passport.ahead()
+        Task { await shop.ahead() }
     }
 
     /// Les cafés où le membre est déjà passé, pour les ronds Tomate de la Carte (GET /api/me/journal/). Seuls leurs identifiants passent le pont.
