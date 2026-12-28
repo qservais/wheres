@@ -22,11 +22,10 @@ Décision du 28/12/2026 : plus aucune page du site dans le cadre de l'app iPhone
 | Méthode, horaires, confidentialité, conditions, mentions légales | | `GET /api/pages/{page}.json`, tiré des pages elles-mêmes |
 | Ville, tours de quartier, sélections | `GET /api/cafes.json` | `GET /api/cities/{ville}.json` |
 | Cafés ouverts aujourd'hui | horaires de `GET /api/cafes.json` | rien |
-| Se désinscrire du récap | `emailRecap` des réglages | rien |
-| Passeport et accueil d'un invité | `GET /api/stickers.json`, `GET /api/cafes.json` | rien |
+| Se désinscrire du récap | `emailRecap` des réglages ; lien d'un e-mail, sans connexion : `POST /fr/desabonnement/?t={jeton}`, 200 si c'est coupé, 400 si le lien est abîmé. Demander avant d'envoyer, jamais à l'ouverture | rien |
+| Passeport et accueil d'un invité | écrans fixes, cafés de `GET /api/cafes.json` | rien |
 
-## Ce qui reste hors de l'app
+## Limites connues
 
-- Le lien de désinscription d'un e-mail porte un jeton signé et marche sans connexion. Ouvert dans l'app, il mène aux réglages si une session est ouverte ; sinon, au navigateur.
 - Les stickers Mystère encore verrouillés : le site montre leurs dessins en SVG (`/api/scc/{id}.svg`), l'app ne reçoit que ceux du membre. Rien n'est ajouté.
 - Effacer une note ou retirer seulement la photo d'un passage : le site ne le permet pas non plus.

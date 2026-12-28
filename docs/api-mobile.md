@@ -457,6 +457,8 @@ L'app se sert des routes du site, avec sa session, en formulaire. `Accept: appli
 
 Profil public et classement exigent un pseudo (422). Un refus n'écrit rien, sauf `friendsHideVisits`, toujours enregistré d'abord : envoyer un réglage à la fois évite la question.
 
+Écran par écran : `docs/api-mobile-tout-natif.md`. Autres lectures de l'app : `src/domain/member-page.ts`, `owner.ts`, `gestion-view.ts`, partagées avec les pages ; `src/lib/text-page.ts` ; tests `tests/integration/app-*.test.ts`.
+
 Code : `src/domain/me.ts` (forme), `src/lib/member-json.ts` (session et cache), `src/pages/api/me/`. Les règles viennent des fonctions que lisent les pages (`loadPassport`, `offerState`, `stickerState`, `visibleGoals`, `loadToVisit`, `yearStory`, `monthStory`, `loadReleve`, `listFriends`, `loadSettings`). Tests : `tests/integration/me-routes.test.ts`.
 
 ## Pages du site embarquées dans l'app V3
