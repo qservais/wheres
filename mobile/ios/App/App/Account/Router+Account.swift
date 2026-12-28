@@ -90,7 +90,10 @@ extension AppRouter {
             if sheet == nil || login.opened != nil, turn == login.turn { sheet = .login(turn) }
         }
     }
-    static var presenting: Bool { UIApplication.shared.connectedScenes.compactMap { ($0 as? UIWindowScene)?.keyWindow?.rootViewController?.presentedViewController }.first != nil }
+    static var presenting: Bool { presented != nil }
+    /// Une feuille est posée et reste : celle qui se ferme ne compte plus.
+    static var covered: Bool { presented?.isBeingDismissed == false }
+    private static var presented: UIViewController? { UIApplication.shared.connectedScenes.compactMap { ($0 as? UIWindowScene)?.keyWindow?.rootViewController?.presentedViewController }.first }
 
     // MARK: Partir
 

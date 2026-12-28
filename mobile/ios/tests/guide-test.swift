@@ -92,7 +92,7 @@ import Foundation
         g.scrolled(to: 445, end: 2600); precondition(g.collapsed, "la hauteur estimée d'une liste qui se construit n'empêche pas le repli")
 
         // Le tampon ne se touche qu'une fois la barre posée ; le mot de l'onglet y est déjà plein.
-        precondition(Fold(p: 0).open && Fold(p: 0.01).open && [0.02, 0.1, 0.5, 1].allSatisfy { !Fold(p: $0).open }, "un double toucher sur le grain n'ouvre pas le tampon")
+        precondition(Fold(p: 0).open && Fold(p: 0.1).open && [0.15, 0.3, 0.5, 1].allSatisfy { !Fold(p: $0).open }, "un double toucher sur le grain n'ouvre pas le tampon")
         precondition(Fold(p: 0.019).word == 1 && Fold(p: 0.08).word == 0 && Fold(p: 0.05).bean == 0 && Fold(p: 1).close == 1)
 
         // Vues de la fiche : selon le menu et la connexion.
@@ -354,6 +354,9 @@ import Foundation
         let mixed = try JSONDecoder().decode(Cafes.Page.self, from: Data(#"{"v":1,"cafes":[\#(ok),{"id":"b","lat":"nord"},7,\#(ok)]}"#.utf8))
         precondition(mixed.cafes.count == 2, "un café mal formé est écarté, pas toute la liste")
         precondition(c.url.absoluteString == "https://wheres.coffee/fr/belgique/liege/a/")
+        precondition(Opens.chip(10, saved: false) == "Ouverts maintenant · 10" && Opens.chip(0, saved: false) == "Ouverts maintenant")
+        precondition(!Opens.chip(10, saved: true).contains("maintenant") && !Opens.spoken(10, saved: true).contains("10") && Opens.among(6, 5, saved: true) == "6 cafés", "horaires enregistrés : ni présent, ni compte")
+        precondition(Opens.among(1, 1, saved: false) == "1 café, 1 ouvert" && Opens.among(6, 5, saved: false) == "6 cafés, 5 ouverts")
         print("guide natif : ok")
     }
 }

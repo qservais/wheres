@@ -43,18 +43,19 @@ struct ActionFooter<Actions: View>: ViewModifier {
     @Environment(\.shellTab) private var tab
     @State private var id = UUID()
     @State private var shown = false
-    /// Sans action, il n'y a que ses marges : la coupe reste à la barre.
-    @State private var full = false
+    /// La hauteur des actions, sans les marges. Zéro : ni marge, ni papier, ni coupe, la page garde sa place et le doigt.
+    @State private var tall: CGFloat?
+    private var empty: Bool { tall == 0 }
     func body(content: Content) -> some View {
-        content.onAppear { shown = true }.onDisappear { shown = false; AppRouter.shared.dock.foot(tab, id, false) }
-        .onChange(of: shown && full) { AppRouter.shared.dock.foot(tab, id, $0) }
+        content.onAppear { shown = true }.onDisappear { shown = false; AppRouter.shared.dock.foot(tab, id, 0) }
+        .onChange(of: shown ? tall ?? 0 : 0) { AppRouter.shared.dock.foot(tab, id, $0 > 0 ? $0 + T.s3 * 2 : 0) }
         .safeAreaInset(edge: .bottom, spacing: 0) {
             SideBySide(alignment: .center, gap: T.s2, stacked: T.s2) { actions }
                 .dynamicTypeSize(...DynamicTypeSize.accessibility3) // au-delà, elle prendrait la place de ce qu'elle décide
-                .padding(.horizontal, T.s4).padding(.vertical, T.s3).frame(maxWidth: .infinity)
-                .background { T.crema.contentShape(Rectangle()).ignoresSafeArea(edges: .bottom) } // le papier descend sous la barre, et arrête le doigt jusqu'en bas
-                .overlay(alignment: .top) { if full { PaperEdge() } }
-                .background { GeometryReader { g in Color.clear.onAppear { full = g.size.height > T.s3 * 2 }.onChange(of: g.size.height) { full = $0 > T.s3 * 2 } } }
+                .background { GeometryReader { g in Color.clear.onAppear { tall = g.size.height }.onChange(of: g.size.height) { tall = $0 } } }
+                .padding(.horizontal, T.s4).padding(.vertical, empty ? 0 : T.s3).frame(maxWidth: .infinity)
+                .background { if !empty { T.crema.contentShape(Rectangle()).ignoresSafeArea(edges: .bottom) } } // le papier descend sous la barre, et arrête le doigt jusqu'en bas
+                .overlay(alignment: .top) { if !empty { PaperEdge() } }
         }
     }
 }

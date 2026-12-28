@@ -40,7 +40,8 @@ enum Feed {
 
     /// « Ouverts maintenant » ne laisse rien : on ne dit fermés que ceux qui le sont. `cafes` : les mêmes critères, sans l'ouverture.
     static func noneOpen(_ cafes: [Cafe], now: Date) -> (title: String, text: String) {
-        switch cafes.filter({ $0.status(at: now).state == .unsure }).count {
+        if cafes.contains(where: { $0.status(at: now).saved }) { return ("Aucun café selon l’horaire", "Les horaires enregistrés ont pu changer.") }
+        return switch cafes.filter({ $0.status(at: now).state == .unsure }).count {
         case 0: ("Aucun café ouvert", "Aucun n’est ouvert en ce moment avec ces critères.")
         case 1: ("Aucun café ouvert pour sûr", "Un café correspond, mais ses horaires sont à confirmer.")
         case let n: ("Aucun café ouvert pour sûr", "\(n) cafés correspondent, mais leurs horaires sont à confirmer.")

@@ -118,7 +118,7 @@ enum OpenDay {
         let slots = silent ? nil : cafe.slots(on: day), hours = (slots ?? []).map { "\(Heure.label($0.0))–\(Heure.label($0.1))" }.joined(separator: ", ")
         if Heure.key(day) == Heure.key(now) {
             let minutes = Cafe.calendar.dateComponents([.hour, .minute], from: now), min = minutes.hour! * 60 + minutes.minute!
-            if status.isOpen { return Row(cafe: cafe, group: .now, text: [status.lead, status.rest].compactMap { $0 }.joined(separator: " ")) }
+            if status.isOpen { return Row(cafe: cafe, group: .now, text: [status.state == .soon ? nil : status.lead, status.rest].compactMap { $0 }.joined(separator: " ")) }
             if let next = slots?.first(where: { $0.0 > min }) { return Row(cafe: cafe, group: .later, text: "Ouvre à \(Heure.label(next.0))") }
             if slots == nil || status.state == .unsure { return Row(cafe: cafe, group: .unsure, text: "") } // la nuit qui suit un férié non confirmé aussi
             return Row(cafe: cafe, group: .closed, text: slots!.isEmpty ? "Fermé aujourd’hui" : "Fermé pour aujourd’hui")

@@ -373,10 +373,12 @@ struct Resume: Codable {
     }
 }
 
-/// Les pieds d'écran affichés, par onglet. Par identifiant : un écran annoncé deux fois, ou parti deux fois, ne fausse rien.
+/// Les pieds d'écran affichés, par onglet, et leur hauteur. Par identifiant : un écran annoncé deux fois, ou parti deux fois, ne fausse rien.
 struct Feet {
-    private var ids: [AppTab: Set<UUID>] = [:]
-    func on(_ tab: AppTab) -> Bool { ids[tab]?.isEmpty == false }
-    func has(_ id: UUID, _ tab: AppTab) -> Bool { ids[tab]?.contains(id) == true }
-    mutating func set(_ id: UUID, _ tab: AppTab, _ here: Bool) { if here { ids[tab, default: []].insert(id) } else { ids[tab]?.remove(id) } }
+    private var heights: [AppTab: [UUID: Double]] = [:]
+    func on(_ tab: AppTab) -> Bool { heights[tab]?.isEmpty == false }
+    func height(_ tab: AppTab) -> Double { heights[tab]?.values.max() ?? 0 }
+    func height(_ id: UUID, _ tab: AppTab) -> Double { heights[tab]?[id] ?? 0 }
+    /// Zéro : parti, ou sans action.
+    mutating func set(_ id: UUID, _ tab: AppTab, _ height: Double) { heights[tab, default: [:]][id] = height > 0 ? height : nil }
 }

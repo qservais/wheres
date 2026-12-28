@@ -66,6 +66,8 @@ import Foundation
         precondition(list("milieu").chosenHere && !list("dehors").chosenHere, "hors de vue, le café choisi se range dans « Ailleurs »")
         precondition(list("dehors", [out]).detail == "1 ailleurs" && list("dehors", [out]).away == 1 && list("dehors").away == 2, "le café choisi hors de vue compte aussi ailleurs")
         precondition(MapList([side], camera: cam, zone: zone, chosen: nil, now: noon).detail == "Aucun ouvert" && MapList([mid, cafe("plus tard", 50.66, 5.60, opens: "18:00", closes: "20:00")], camera: cam, zone: zone, chosen: nil, now: noon).awayDetail == "1 café, aucun ouvert", "zéro se dit : l'en-tête garde sa hauteur")
+        let gardes = MapList(all.map { var c = $0; c.stale = true; return c }, camera: cam, zone: zone, chosen: nil, now: noon)
+        precondition(gardes.detail == nil && gardes.awayDetail == "2 cafés", "horaires enregistrés : ni ouvert, ni « aucun ouvert » : \(gardes.awayDetail)")
         // Ta position dans la partie découverte règle l'ordre et les distances ; hors de vue, ni l'un ni les autres.
         let here = MapList(all, camera: cam, zone: zone, chosen: nil, me: CLLocation(latitude: 50.6412, longitude: 5.5712), now: noon)
         precondition(here.fromMe && here.here.map(\.slug) == ["cote", "milieu", "flou"] && here.count == 3 && here.elsewhere.count == 2, "du plus proche de toi au plus loin : \(here.here.map(\.slug))")

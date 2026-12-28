@@ -17,8 +17,7 @@ struct FilterSheet: View {
                     Spacer()
                     if !filter.isEmpty { Button("Tout effacer") { Haptic.choice(); filter = ExploreFilter() }.buttonStyle(SmallAct()) }
                 }
-                FilterChip(label: "Ouverts maintenant", on: filter.openNow) { filter.openNow.toggle() }
-                group("Moment", ["ouvert", "demain"], label: label, on: filter.tags.contains, toggle: flip)
+                group("Moment", [Self.now, "ouvert", "demain"], label: { $0 == Self.now ? Opens.chip(0, saved: store.staleSince != nil) : label($0) }, on: { $0 == Self.now ? filter.openNow : filter.tags.contains($0) }) { if $0 == Self.now { filter.openNow.toggle() } else { flip($0) } }
                 if router.signedIn == true || filter.tags.contains(Envies.unvisited) { group("Ton passeport", [Envies.unvisited], label: label, on: filter.tags.contains, toggle: flip) }
                 if VisitsNeeded.stops(filter, store) { VisitsNeeded(visits: store.visits, filter: $filter) }
                 group("Quartier", ExploreFilter.quartiers(in: store.cafes), label: { $0 }, on: { filter.quartier == $0 }) { filter.quartier = filter.quartier == $0 ? nil : $0 }
@@ -30,7 +29,7 @@ struct FilterSheet: View {
             Button(count == 0 ? "Aucun café" : count == 1 ? "Voir le café" : "Voir les \(count) cafés") { dismiss() }
                 .buttonStyle(ActStyle(main: true)).disabled(count == 0)
                 .padding(.horizontal, T.s4).padding(.vertical, T.s2).background(T.crema)
-                .overlay(alignment: .top) { LinearGradient(colors: [T.crema.opacity(0), T.crema], startPoint: .top, endPoint: .bottom).frame(height: T.s6).offset(y: -T.s6).allowsHitTesting(false) } // la suite se devine dessous
+                .overlay(alignment: .top) { Hairline() }
         }
         .background(T.crema.ignoresSafeArea())
         .presentationDetents(size.isAccessibilitySize ? [.large] : [.fraction(0.72), .large])
@@ -38,6 +37,7 @@ struct FilterSheet: View {
         .tint(T.cobalt)
     }
 
+    private static let now = "Ouverts maintenant"
     private func label(_ tag: String) -> String { Envies.label(tag) ?? tag }
     private func flip(_ tag: String) { if filter.tags.remove(tag) == nil { filter.tags.insert(tag) } }
 

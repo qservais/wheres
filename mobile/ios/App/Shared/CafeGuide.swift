@@ -395,6 +395,14 @@ enum StampTarget: Equatable {
     }
 }
 
+/// Combien sont ouverts, partout où l'app le compte. `saved` : la liste vient du téléphone, le présent ne s'affirme pas et rien ne se compte.
+enum Opens {
+    static func chip(_ n: Int, saved: Bool) -> String { saved ? "Ouverts selon l’horaire" : n == 0 ? "Ouverts maintenant" : "Ouverts maintenant · \(n)" }
+    static func spoken(_ n: Int, saved: Bool) -> String { saved ? "Ouverts selon l’horaire enregistré" : "Ouverts maintenant, \(n) \(n < 2 ? "café" : "cafés")" }
+    /// « 6 cafés, 5 ouverts »
+    static func among(_ all: Int, _ n: Int, saved: Bool) -> String { (all == 1 ? "1 café" : "\(all) cafés") + (saved || n == 0 ? "" : n == 1 ? ", 1 ouvert" : ", \(n) ouverts") }
+}
+
 enum Envies {
     /// Ordre et libellés de FILTER_TAGS et attrLabel (src/domain/cafes.ts, src/lib/explore-filters.ts). Un tag inconnu s'affiche tel quel.
     static let all: [(tag: String, label: String)] = [
@@ -684,8 +692,8 @@ struct Fold: Equatable {
     var bean: Double { span(0.07, 0.13) }
     var close: Double { span(0.08, 1) }
     var dive: Double { span(0, 0.6) }
-    /// La barre est posée : le tampon se touche. Avant, le second coup d'un doigt trop vif sur le grain l'aurait pris.
-    var open: Bool { p < 0.02 }
+    /// Le grain a quitté le milieu : le tampon, découvert, se touche. Avant, le second coup d'un doigt trop vif sur le grain l'aurait pris.
+    var open: Bool { p < 0.15 }
 }
 
 /// Comment une adresse arrive à la webview, et quand on la rejoue.

@@ -58,7 +58,7 @@ private struct QuartierTitle: View {
     var body: some View {
         NavigationLink(value: Screen.list(ListFilter(quartier: name))) {
             HStack(alignment: .firstTextBaseline, spacing: T.s2) {
-                let said = Text((count == 1 ? "1 café" : "\(count) cafés") + (open == 0 ? "" : open == 1 ? ", 1 ouvert" : ", \(open) ouverts")).font(.footnote.weight(.semibold)).foregroundColor(T.muted)
+                let said = Text(Opens.among(count, open, saved: AppRouter.shared.store.staleSince != nil)).font(.footnote.weight(.semibold)).foregroundColor(T.muted)
                 ViewThatFits(in: .horizontal) { // une ligne quand elle tient : les cafés montent d'autant
                     HStack(alignment: .firstTextBaseline, spacing: T.s2) { Text(name.poster).font(.section); said }.lineLimit(1)
                     VStack(alignment: .leading, spacing: 2) { PosterText(text: name, font: .section).multilineTextAlignment(.leading); said }

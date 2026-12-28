@@ -173,6 +173,8 @@ struct MapList {
     let chosenHere: Bool
     /// Ouverts parmi tous les cafés trouvés : le nombre de la pastille « Ouverts maintenant ».
     let openAll: Int
+    /// Des horaires gardés sur le téléphone : aucun ouvert ne se compte.
+    let saved: Bool
     /// Les lignes vont du plus proche de toi au plus loin : leurs distances se lisent dans l'ordre. Faux : l'ordre part du milieu de la carte,
     /// et une distance depuis toi le contredirait.
     let fromMe: Bool
@@ -191,17 +193,19 @@ struct MapList {
         chosenHere = pick.map { ids.contains($0.id) } ?? false
         open = seen.filter { $0.status(at: now).isOpen }.count
         openAll = found.filter { $0.status(at: now).isOpen }.count
+        saved = found.contains { $0.status(at: now).saved }
     }
     var title: String { count == 0 ? "Aucun café ici" : count == 1 ? "1 café ici" : "\(count) cafés ici" }
     /// Rien sous les yeux, mais des cafés trouvés plus loin : on le dit, ce n'est pas un échec.
     /// Le compte du cadrage et celui de la pastille se lisent ensemble quand ils diffèrent.
     var detail: String? {
         if count == 0 { return away > 0 ? "\(away) ailleurs" : nil }
+        if saved { return nil }
         let here = Self.opened(open)
         return openAll > open ? "\(here) ici, \(openAll) en tout" : here
     }
     /// Le titre une fois passé dans « Ailleurs » : le compte « ici » ne vaut plus pour ce qu'on lit.
-    var awayDetail: String { "\(away == 1 ? "1 café" : "\(away) cafés"), \(Self.opened(openAll - open).lowercased())" }
+    var awayDetail: String { (away == 1 ? "1 café" : "\(away) cafés") + (saved ? "" : ", \(Self.opened(openAll - open).lowercased())") }
     /// Zéro se dit aussi : sans cette ligne, l'en-tête changerait de hauteur en entrant dans « Ailleurs ».
     private static func opened(_ n: Int) -> String { n == 0 ? "Aucun ouvert" : n == 1 ? "1 ouvert" : "\(n) ouverts" }
 
