@@ -32,7 +32,7 @@ struct CafeFeed: View {
             .padding(.horizontal, T.s4).padding(.bottom, T.s5)
     }
 
-    private func place(_ cafe: Cafe, named: Bool) -> String { [named ? cafe.quartier : nil, cafe.branch ?? (store.twins.contains(cafe.id) ? cafe.address : nil), store.distance(to: cafe)].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " · ") }
+    private func place(_ cafe: Cafe, named: Bool) -> String { [named ? cafe.quartier : nil, cafe.branch ?? cafe.twinStreet, store.distance(to: cafe)].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " · ") }
 }
 
 /// Une rangée : deux cartes de même largeur. Une carte seule garde cette largeur, centrée.
@@ -118,14 +118,13 @@ struct CafeTile: View {
 private struct CafeLink<Label: View>: View {
     let cafe: Cafe
     let status: OpenStatus
-    private var twin: Bool { cafe.branch == nil && AppRouter.shared.store.twins.contains(cafe.id) }
     @ViewBuilder let label: Label
     var body: some View {
         NavigationLink(value: Screen.cafe(cafe.route)) { label }
             .buttonStyle(PressStyle())
             .simultaneousGesture(TapGesture().onEnded { Perf.mark("tap \(cafe.slug)") })
             .accessibilityElement(children: .ignore)
-            .accessibilityLabel([cafe.shortName, cafe.branch, cafe.quartier, twin ? cafe.address : nil, status.spoken].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: ", "))
+            .accessibilityLabel([cafe.shortName, cafe.branch, cafe.quartier, cafe.twinStreet, status.spoken].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: ", "))
             .accessibilityAddTraits(.isButton)
     }
 }

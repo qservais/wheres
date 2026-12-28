@@ -65,6 +65,7 @@ import Foundation
         precondition(MapList([mid], camera: cam, zone: zone, chosen: nil, now: noon).detail == "1 ouvert" && MapList([side, out], camera: cam, zone: zone, chosen: nil, now: noon).detail == "Aucun ouvert ici, 1 en tout", "un seul compte quand les deux sont égaux")
         precondition(list("milieu").chosenHere && !list("dehors").chosenHere, "hors de vue, le café choisi se range dans « Ailleurs »")
         precondition(list("dehors", [out]).detail == "1 ailleurs" && list("dehors", [out]).away == 1 && list("dehors").away == 2, "le café choisi hors de vue compte aussi ailleurs")
+        precondition(MapList([side], camera: cam, zone: zone, chosen: nil, now: noon).detail == "Aucun ouvert" && MapList([mid, cafe("plus tard", 50.66, 5.60, opens: "18:00", closes: "20:00")], camera: cam, zone: zone, chosen: nil, now: noon).awayDetail == "1 café, aucun ouvert", "zéro se dit : l'en-tête garde sa hauteur")
         // Même place : deux adresses restent deux cafés.
         precondition(list(nil, [mid, cafe("jumeau", 50.64, 5.57)]).count == 2)
         // Autour de moi.

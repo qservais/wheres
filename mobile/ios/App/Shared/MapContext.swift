@@ -159,7 +159,7 @@ struct MapZone: Equatable {
 /// La liste suffit donc à tout atteindre sans toucher la carte.
 struct MapList {
     let chosen: Cafe?, here: [Cafe], elsewhere: [Cafe]
-    /// Le café choisi ouvre la liste, où qu'il soit ; le compte, lui, ne dit que ce que la carte montre.
+    /// Le café choisi ouvre sa partie, « ici » ou « Ailleurs » ; le compte, lui, ne dit que ce que la carte montre.
     let count: Int, open: Int
     /// Trouvés, mais hors de la partie découverte, café choisi compris.
     let away: Int
@@ -185,11 +185,12 @@ struct MapList {
     var detail: String? {
         if count == 0 { return away > 0 ? "\(away) ailleurs" : nil }
         let here = Self.opened(open)
-        return openAll > open ? "\(here ?? "Aucun ouvert") ici, \(openAll) en tout" : here
+        return openAll > open ? "\(here) ici, \(openAll) en tout" : here
     }
     /// Le titre une fois passé dans « Ailleurs » : le compte « ici » ne vaut plus pour ce qu'on lit.
-    var awayDetail: String { [away == 1 ? "1 café" : "\(away) cafés", Self.opened(openAll - open)].compactMap { $0 }.joined(separator: ", ") }
-    private static func opened(_ n: Int) -> String? { n == 0 ? nil : n == 1 ? "1 ouvert" : "\(n) ouverts" }
+    var awayDetail: String { "\(away == 1 ? "1 café" : "\(away) cafés"), \(Self.opened(openAll - open).lowercased())" }
+    /// Zéro se dit aussi : sans cette ligne, l'en-tête changerait de hauteur en entrant dans « Ailleurs ».
+    private static func opened(_ n: Int) -> String { n == 0 ? "Aucun ouvert" : n == 1 ? "1 ouvert" : "\(n) ouverts" }
 
     /// Le premier cadrage : le cœur des cafés, sans les plus excentrés (corePoints, src/lib/geo.ts).
     static func core(_ cafes: [Cafe], q: Double = 0.8) -> [Cafe] {

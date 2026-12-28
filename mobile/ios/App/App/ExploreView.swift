@@ -355,6 +355,11 @@ struct RowMark: UIViewRepresentable {
     func updateUIView(_ view: UIView, context: Context) { rows.marks.setObject(view, forKey: id as NSString) }
 }
 
+extension Cafe {
+    /// La rue, quand rien d'autre ne le distingue d'un café du même nom.
+    @MainActor var twinStreet: String? { branch == nil && AppRouter.shared.store.twins.contains(id) ? address : nil }
+}
+
 struct CafeRow: View {
     let cafe: Cafe
     let status: OpenStatus
@@ -367,7 +372,7 @@ struct CafeRow: View {
     var street = false
     @Environment(\.dynamicTypeSize) private var size
 
-    private var place: String { [cafe.branch, street ? cafe.address : cafe.quartier, distance].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " · ") }
+    private var place: String { [cafe.branch, street ? cafe.address : cafe.quartier, street ? nil : cafe.twinStreet, distance].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " · ") }
 
     var body: some View {
         // Très grand texte : la photo au-dessus, le nom sur toute la largeur, sans mot coupé.

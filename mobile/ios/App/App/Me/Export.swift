@@ -10,7 +10,7 @@ extension AppRouter {
     /// Retour au premier plan : sans feuille ouverte, plus rien ne se sert de la copie.
     func tidyExport() { if exportSheet == nil, !exporting { Self.dropExport() } }
     /// Le membre part : sa feuille et sa copie aussi.
-    func closeExport() { exportSheet?.dismiss(animated: true); Self.dropExport() }
+    func closeExport() { exportSheet?.presentingViewController?.dismiss(animated: true); Self.dropExport() }
 
     func exportData() {
         guard !exporting else { return }

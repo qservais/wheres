@@ -74,7 +74,7 @@ Le même kit, en SwiftUI : `mobile/ios/App/App/Design/`. Galerie des composants 
 | Ticket | `TicketShape` : papier clair, contour fin, deux encoches (bon de la fiche, ticket du tampon). Pas d'aplat Miel : il reste à l'action principale |
 | Pastille passive | `AttrChip(passive:)` : papier foncé, sans contour ; avec contour, elle mène quelque part |
 | Horaires à confirmer | anneau gris (`OpenLine`), ni Cobalt ni Tomate |
-| Très grand texte | La structure change, jamais la taille demandée : `Seg` passe à une vue par ligne et ne s'épingle plus, les pastilles d'Accueil s'empilent avec « Filtres » d'abord, `CafeRow` met la photo au-dessus du nom. Seule la barre du bas est plafonnée, comme une barre d'onglets du système, avec la loupe à l'appui long |
+| Très grand texte | La structure change, jamais la taille demandée : `Seg` passe à une vue par ligne et ne s'épingle plus, les pastilles d'Accueil s'empilent avec « Filtres » d'abord, `CafeRow` met la photo au-dessus du nom. Deux plafonds seulement : la barre du bas, comme une barre d'onglets du système, avec la loupe à l'appui long ; l'en-tête du panneau de la Carte (AX1), sinon un petit écran ne montre plus une rangée |
 
 ## Mascotte
 

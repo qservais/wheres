@@ -56,6 +56,7 @@ struct MapPanel<Floating: View, Rows: View, Away: View>: View {
                 if let detail { Text(detail).font(.subheadline.weight(.semibold)) }
             }
             .foregroundStyle(T.cobalt).fixedSize(horizontal: false, vertical: true)
+            .dynamicTypeSize(...DynamicTypeSize.accessibility1) // l'en-tête seul : au-delà, il ne laisserait pas une rangée sur un petit écran
         }
         .padding(.horizontal, T.s4).padding(.top, T.s2).padding(.bottom, T.s3)
         .frame(maxWidth: .infinity, minHeight: T.rowH, alignment: .leading)
