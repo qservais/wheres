@@ -10,6 +10,7 @@ import Foundation
     static func sites(_ nav: Nav) -> [String] { nav.path.map { if case .web(let p) = $0 { nav.address(p) } else { "natif" } } }
 
     static func main() {
+        ClubScreen.countries = ["belgique"]
         piles(); retoucher(); liens(); directs(); frontiere(); connexion(); deconnexion(); reprise(); adresses(); accueil(); grain()
         print("navigation V3 : ok")
     }
@@ -79,11 +80,11 @@ import Foundation
         let reglages = open("/fr/profil/parametres/", from: busy)
         precondition(reglages.tab == .shop && reglages.path == [.me(.me), .me(.settings)], "réglages : Moi dessous, dans l'onglet affiché")
         precondition(open("/fr/confidentialite/").path == [.me(.me), .club(.text(.privacy, anchor: nil))], "page légale : Moi dessous")
-        // Moi : l'écran natif pour une adresse nue, la page du site dès qu'elle demande un geste.
-        for (path, screen) in [("/fr/profil/", MeScreen.me), ("/fr/profil", .me), ("/fr/profil/amis/", .friends), ("/fr/profil/contributions/", .contributions), ("/fr/profil/parametres/", .settings), ("/fr/favorites/", .toVisit), ("/fr/passport/portefeuille/#releve", .woffees)] {
+        // Moi : l'écran natif, même quand l'adresse rend compte d'un geste fait sur le site.
+        for (path, screen) in [("/fr/profil/", MeScreen.me), ("/fr/profil", .me), ("/fr/profil/?onglet=club", .me), ("/fr/profil/contributions/?retrait=ok", .contributions), ("/fr/profil/amis/", .friends), ("/fr/profil/amis/?ami=envoyee&id=01X", .friends), ("/fr/profil/contributions/", .contributions), ("/fr/profil/parametres/", .settings), ("/fr/favorites/", .toVisit), ("/fr/passport/portefeuille/#releve", .woffees)] {
             precondition(open(path).path.last == .me(screen), path)
         }
-        for path in ["/fr/profil/?onglet=club", "/fr/profil/amis/?ami=envoyee", "/fr/profil/gestion/", "/fr/passport/portefeuille/#bons", "/fr/proprietaire/", "/fr/classement/", "aide"] {
+        for path in ["/fr/profil/gestion/", "/fr/passport/portefeuille/#bons", "/fr/proprietaire/", "/fr/classement/", "aide"] {
             precondition(MeScreen(site: path) == nil, "reste sur le site : \(path)")
         }
         for (path, screen) in [("#public", MeScreen.settings), ("#identite", .identity), ("#bloques", .blocked), ("#prefs", .reminders), ("#donnees", .settings), ("?compte=x", .settings)] {
@@ -100,6 +101,8 @@ import Foundation
         var journal = Nav(); journal.push(site: "/fr/passport/document/")
         precondition(sites(follow(quete, from: journal)) == ["/fr/passport/document/", quete], "depuis une page posée sur Accueil aussi")
         precondition(follow("/fr/explore/?tag=matcha", from: journal).path.isEmpty, "une envie connue : Accueil, filtré")
+        var amis = open("/fr/profil/amis/"); amis.follow("/fr/profil/amis/?ami=refusee&id=01X", native: native)
+        precondition(amis.path == [.me(.me), .me(.friends)], "le retour d'un geste du site : la même liste, rien d'empilé")
         var twice = open("/fr/passport/planche/"); twice.open("/fr/passport/planche/", native: native)
         precondition(twice.path.count == 1, "le même lien deux fois : une seule page")
     }
@@ -192,7 +195,7 @@ import Foundation
         precondition(Resume(nav: g, filter: ExploreFilter(), top: nil, ys: [:], savedAt: now).clean.nav[.shop] == [.shop(.bons)], "le bon présenté ne s'écrit pas sur le disque")
         // Ni jeton ni membre sur le disque, d'origine ou actuels, même dans un état écrit par une version d'avant.
         var o = Nav(); o.push(.cafe(kawa)); o.push(site: "/api/auth/magic-link/verify?token=SECRET"); _ = o.moved(o.page!, to: "/fr/passport/document/", pushed: false, native: native)
-        _ = o.tap(.shop); o.push(site: "/fr/membres/quelquun/"); o.push(site: "/fr/contribuer/"); o.push(site: "/fr/profil/gestion/"); o.push(site: "/fr/profil/amis/?ami=x"); _ = o.moved(o.page!, to: "/fr/connexion/?next=SECRET", pushed: false, native: native)
+        _ = o.tap(.shop); o.push(site: "/fr/membres/quelquun/"); o.push(site: "/fr/contribuer/"); o.push(site: "/fr/profil/gestion/"); o.push(site: "/fr/desabonnement/?t=x"); _ = o.moved(o.page!, to: "/fr/connexion/?next=SECRET", pushed: false, native: native)
         let disk = Resume(nav: o, filter: ExploreFilter(), top: nil, ys: Dictionary(uniqueKeysWithValues: o.pages.map { ($0.id, 1.0) }), savedAt: now)
         for r in [disk.clean, disk.at(now)] {
             let text = String(data: try! JSONEncoder().encode(r), encoding: .utf8)!

@@ -163,11 +163,11 @@ private struct CaseHistory: View {
 private struct VerdictForm: View {
     @ObservedObject var desk: Desk<GestionCase>
     let confirm: () -> Void
-    @State private var verdict: Verdict
+    @State private var verdict: GestionVerdict
     @State private var problem: String?
     @EnvironmentObject private var router: AppRouter
     @Environment(\.dismiss) private var dismiss
-    init(desk: Desk<GestionCase>, act: GestionCase.Act, about: GestionCase, confirm: @escaping () -> Void) { self.desk = desk; self.confirm = confirm; _verdict = State(initialValue: Verdict(act, about)) }
+    init(desk: Desk<GestionCase>, act: GestionCase.Act, about: GestionCase, confirm: @escaping () -> Void) { self.desk = desk; self.confirm = confirm; _verdict = State(initialValue: GestionVerdict(act, about)) }
 
     var body: some View {
         FormSheet(title: verdict.act.title, button: verdict.act.title, danger: verdict.act == .refuse || verdict.act == .undo, busy: desk.sending, problem: problem, send: send) {
@@ -238,12 +238,12 @@ private struct CorrectionFields: View {
             if fix.state == "temporary" { OptionalDay(label: "Depuis le", key: $fix.from); OptionalDay(label: "Jusqu’au", key: $fix.to) }
             TextArea(label: fix.state == "permanent" ? "Comment le sais-tu\u{00A0}?" : "Précision, facultative", text: $fix.text, limit: 500)
         case "address":
-            LineField(label: "Adresse", text: $fix.address)
-            LineField(label: "Code postal, facultatif", text: $fix.postalCode, limit: 10, keyboard: .numbersAndPunctuation)
+            DeskField(label: "Adresse", text: $fix.address)
+            DeskField(label: "Code postal, facultatif", text: $fix.postalCode, limit: 10, keyboard: .numbersAndPunctuation)
             Choices(label: "Le café a-t-il déménagé\u{00A0}?", items: [(true, "Oui"), (false, "Non")], on: $fix.moved)
         case "attribute":
             Choices(label: "La bonne réponse", items: [("yes", "Oui"), ("no", "Non"), ("unknown", "Impossible à dire")], on: Binding { fix.value.isEmpty ? nil : fix.value } set: { fix.value = $0 ?? "" })
-        case "photo": LineField(label: "Crédit", text: $fix.credit, limit: 60)
+        case "photo": DeskField(label: "Crédit", text: $fix.credit, limit: 60)
         default: EmptyView()
         }
     }

@@ -24,7 +24,7 @@ struct TextArea: View {
     }
 }
 
-struct LineField: View {
+struct DeskField: View {
     let label: String
     var hint = ""
     @Binding var text: String

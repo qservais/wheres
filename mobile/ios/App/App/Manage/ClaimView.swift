@@ -80,12 +80,12 @@ private struct ClaimForm: View {
             Text("L’espace propriétaire est gratuit. Tu y tiens à jour tes horaires, tes coordonnées et tes photos, et tu réponds aux avis.").font(.body)
         }
         .foregroundStyle(T.cobalt).fixedSize(horizontal: false, vertical: true)
-        LineField(label: "Ton rôle", hint: "Gérant, propriétaire", text: $role, limit: 80)
-        LineField(label: "E-mail professionnel", text: $email, keyboard: .emailAddress, content: .emailAddress)
+        DeskField(label: "Ton rôle", hint: "Gérant, propriétaire", text: $role, limit: 80)
+        DeskField(label: "E-mail professionnel", text: $email, keyboard: .emailAddress, content: .emailAddress)
         Choices(label: "Comment le prouver", items: ClaimProof.offered(state).map { ($0, title($0)) }, on: $proof)
         switch proof {
         case .domain: hint("On te donne un code à poser sur \(state.domain ?? "ton site").")
-        case .phone: LineField(label: "Numéro du café", text: $phone, limit: 25, keyboard: .phonePad, content: .telephoneNumber); hint("On appelle ce numéro pour vérifier.")
+        case .phone: DeskField(label: "Numéro du café", text: $phone, limit: 25, keyboard: .phonePad, content: .telephoneNumber); hint("On appelle ce numéro pour vérifier.")
         case .document:
             hint("Extrait BCE, facture d’énergie ou bail au nom du café. Examiné à la main, supprimé 90 jours après la décision.")
             if paper != nil { Label("Document prêt", systemImage: "checkmark.circle.fill").font(.body.bold()).foregroundStyle(T.cobalt) }

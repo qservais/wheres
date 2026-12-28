@@ -114,7 +114,7 @@ Une adresse nue de la première colonne ouvre l'écran natif. Avec un `?` ou une
 | Aide et infos, licences, version | |
 | Page d'un membre (`/fr/membres/{pseudo}/`), classement (`?periode=mois`, `?ville=`) | |
 | Méthode, horaires, confidentialité, conditions, mentions légales : le texte de `/api/pages/{page}.json`, ancres comprises | |
-| Guide d'une ville, sélections, quartier et son tour, ouverts aujourd'hui (`?jour=`) | Les villes d'un pays hors de `ClubScreen.countries` |
+| Guide d'une ville, sélections, quartier et son tour, ouverts aujourd'hui (`?jour=`) | Une ville filtrée (`?nonvisites=1`, `tag`, `q`) |
 | Espace gérant (`/fr/proprietaire/`, `/fr/proprietaire/{café}/`), revendication (`…/revendiquer/`) | |
 | Gestion (`/fr/profil/gestion/`, filtres, détail, historique) : admin, vérifié par le site | |
 

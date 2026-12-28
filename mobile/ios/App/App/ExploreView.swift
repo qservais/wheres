@@ -70,7 +70,10 @@ final class ExploreStore: ObservableObject {
         }
     }
 
-    private static func listed(_ all: [Cafe]) -> [Cafe] { all.filter { $0.status != "closed" } }
+    private static func listed(_ all: [Cafe]) -> [Cafe] {
+        ClubScreen.countries = Set(all.map(\.countrySlug))
+        return all.filter { $0.status != "closed" }
+    }
     func cafe(_ route: CafeRoute) -> Cafe? { cafes.first { $0.slug == route.slug && $0.citySlug == route.city } }
 
     /// À l'affichage d'Explorer et au retour au premier plan : relire le site seulement si la liste a plus de 5 minutes.

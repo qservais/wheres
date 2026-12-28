@@ -201,7 +201,7 @@ struct GestionCase: Decodable, Equatable {
 }
 
 /// Une décision en cours d'écriture : ce que chaque action exige, et ce qui part.
-struct Verdict: Equatable {
+struct GestionVerdict: Equatable {
     let act: GestionCase.Act
     let about: GestionCase
     var source = "", reason = "", keep: String?, managerKnows = false

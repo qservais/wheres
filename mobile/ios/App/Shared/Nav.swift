@@ -50,13 +50,14 @@ enum SitePath {
 }
 
 extension MeScreen {
-    /// L'écran natif d'une adresse nue. Avec `?` ou une ancre, elle demande un geste que seul le site sait faire : sa page. Les réglages, eux, sont
-    /// natifs en entier : une ancre y choisit l'écran.
+    /// L'écran natif d'une adresse, quels que soient ses paramètres. Une ancre inconnue garde la page du site ; dans les réglages, elle choisit l'écran.
     init?(site path: String) {
         if SitePath.page(path) == "/fr/profil/parametres" {
             self = switch path.drop(while: { $0 != "#" }) { case "#identite": .identity; case "#bloques": .blocked; case "#prefs": .reminders; default: .settings }
             return
         }
+        // `?ami=envoyee`, `?retrait=ok` : le site rend compte d'un geste fait chez lui. L'écran se relit, l'adresse n'annonce rien.
+        let path = String(path.prefix { $0 != "?" && $0 != "#" } + path.drop { $0 != "#" })
         let bare = { (p: String) in p.hasSuffix("/") ? String(p.dropLast()) : p.replacingOccurrences(of: "/#", with: "#") }
         if ["", "#woffees", "#releve"].contains(path.drop { $0 != "#" }), SitePath.page(path) == "/fr/passport/portefeuille" { self = .woffees; return }
         guard path.hasPrefix("/fr/"), let s = Self.allCases.first(where: { bare($0.rawValue) == bare(path) }) else { return nil }

@@ -11,14 +11,19 @@ import Foundation
 
     static func adresses() {
         let kawa = CafeRoute(city: "liege", slug: "kawa")
+        precondition(ClubScreen("/fr/belgique/liege/") == nil, "sans la liste des cafés, aucun pays n'est connu")
+        ClubScreen.countries = ["belgique", "france"]
         for (path, screen) in [
             ("/fr/membres/lea-cafe/", ClubScreen.member("lea-cafe")), ("/fr/classement/", .ranking(RankingFilter())), ("/fr/classement/?periode=mois", .ranking(RankingFilter(month: true))),
             ("/fr/methode/", .text(.method, anchor: nil)), ("/fr/methode/horaires/", .text(.hours, anchor: nil)), ("/fr/confidentialite/", .text(.privacy, anchor: nil)),
             ("/fr/belgique/liege/", .city("liege")), ("/fr/belgique/liege/quartier/carre/", .theme(city: "liege", path: "quartier/carre")),
             ("/fr/proprietaire/", .owner), ("/fr/proprietaire/01CAFE/", .managed("01CAFE")),
             ("/fr/profil/gestion/contributions/", .queue(QueueFilter())), ("/fr/profil/gestion/contributions/01X/", .proposal("01X")), ("/fr/profil/gestion/historique/", .decisions),
+            ("/fr/france/lille/", .city("lille")), ("/fr/france/lille/cafes/ouverts-aujourdhui/?jour=2026-12-29", .openDay(city: "lille", day: "2026-12-29")),
+            ("/fr/membres/lea-cafe/?utm_source=x", .member("lea-cafe")), ("/fr/conditions/?fbclid=x#donnees", .text(.terms, anchor: "donnees")), ("/fr/proprietaire/01CAFE/?ok=1", .managed("01CAFE")), ("/fr/belgique/liege/?utm_source=x", .city("liege")),
         ] { precondition(ClubScreen(path) == screen, "\(path) : \(String(describing: ClubScreen(path)))") }
         precondition(ClubScreen("/fr/contribuer/") == nil && ClubScreen("/fr/belgique/liege/kawa/") == nil, "le reste n'est pas à nous")
+        for path in ["/fr/suisse/geneve/", "/fr/passport/document/", "/fr/belgique/liege/?nonvisites=1#toutes", "/fr/classement/?tri=x"] { precondition(ClubScreen(path) == nil, "pays inconnu, page sans écran ou filtre que l'app n'a pas : \(path)") }
         precondition(ClubScreen.ranking(RankingFilter(month: true)).same(as: .ranking(RankingFilter(city: "liege"))) && !ClubScreen.member("a").same(as: .member("b")), "un filtre garde l'écran, un autre membre en ouvre un autre")
         for mine in [ClubScreen.member("a"), .ranking(RankingFilter()), .owner, .managed("x"), .claim(kawa), .queue(QueueFilter()), .proposal("x"), .decisions] { precondition(Screen.club(mine).isMembers, "\(mine) nomme quelqu'un ou dépend de lui : jamais gardé") }
         for open in [ClubScreen.text(.privacy, anchor: nil), .city("liege"), .openDay(city: "liege", day: nil)] { precondition(!Screen.club(open).isMembers) }
@@ -114,14 +119,14 @@ import Foundation
         fix.set(2, [Slot(opens: 600, closes: 720), Slot(opens: 780, closes: 1080)])
         precondition(fix.problem == nil && fix.fields.map { "\($0.0)=\($0.1)" } == ["jour=0", "j0=open", "j0-o1=08:00", "j0-c1=12:00", "jour=1", "j1=closed", "jour=2", "j2=open", "j2-o1=10:00", "j2-c1=12:00", "j2-o2=13:00", "j2-c2=18:00", "j2-deux=oui"], "\(fix.fields)")
 
-        var ok = Verdict(.accept, hours)
+        var ok = GestionVerdict(.accept, hours)
         precondition(ok.problem != nil && ok.twins.isEmpty && ok.openTwins.map(\.id) == ["T1"], "rien n'est coché d'avance, un signalement réglé ne se règle plus")
         ok.source = "appelé"; precondition(ok.problem?.contains("gérant") == true)
         ok.managerKnows = true; ok.twins = ["T1", "T2"]
         precondition(ok.problem == nil && ok.fields.map { "\($0.0)=\($0.1)" } == ["id=P", "action=accept", "source=appelé", "gerant=oui", "avec=T1"], "\(ok.fields)")
-        var no = Verdict(.refuse, hours); precondition(no.problem != nil); no.reason = "Faux"
+        var no = GestionVerdict(.refuse, hours); precondition(no.problem != nil); no.reason = "Faux"
         precondition(no.problem == nil && no.fields.contains { $0 == ("raison", "Faux") } && !no.fields.contains { $0.0 == "gerant" })
-        precondition(Verdict(.duplicate, hours).problem != nil && Verdict(.undo, proposal(#"{"kind":"photo","use":"gallery","credit":"L"}"#, manager: true)).problem == nil)
+        precondition(GestionVerdict(.duplicate, hours).problem != nil && GestionVerdict(.undo, proposal(#"{"kind":"photo","use":"gallery","credit":"L"}"#, manager: true)).problem == nil)
 
         let close = Correction(proposal(#"{"kind":"closure","state":"temporary","from":"2026-12-20","to":"2026-12-10"}"#))
         precondition(close.problem != nil && close.fields.map(\.0) == ["etat", "du", "au"])

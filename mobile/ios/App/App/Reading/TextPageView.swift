@@ -5,6 +5,8 @@ struct TextPageView: View {
     let page: TextPage.Name
     let anchor: String?
     let active: Bool
+    /// Dans une feuille (ReadingSheet) : une adresse du site s'y ouvre, ou rend faux ; l'écran dessous ne bouge pas.
+    var follow: ((String) -> Bool)?
     @StateObject private var shelf = Shelf<TextPage>()
     @EnvironmentObject private var router: AppRouter
     @State private var placed = false
@@ -35,10 +37,37 @@ struct TextPageView: View {
         }
         // Un lien du site s'ouvre dans l'app ; un autre, une adresse e-mail comprise, dehors.
         .environment(\.openURL, OpenURLAction { url in
-            guard SitePath.of(url) != nil else { return .systemAction }
+            guard let path = SitePath.of(url) else { return .systemAction }
+            if let follow { return follow(path) ? .handled : .systemAction }
             router.visit(url)
             return .handled
         })
+    }
+}
+
+/// Un texte du site par-dessus une feuille en cours (la connexion) : fermer rend cette feuille telle quelle. Un lien vers un autre texte s'empile ici ;
+/// le reste s'ouvre dehors.
+struct ReadingSheet: View {
+    let path: String
+    @State private var stack: [ClubScreen] = []
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        NavigationStack(path: $stack) {
+            page(ClubScreen(path), top: stack.isEmpty)
+                .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Fermer") { dismiss() }.foregroundStyle(T.cobalt) } }
+                .navigationDestination(for: ClubScreen.self) { page($0, top: stack.last == $0) }
+        }
+        .tint(T.cobalt)
+        .presentationDragIndicator(.visible)
+    }
+    @ViewBuilder private func page(_ screen: ClubScreen?, top: Bool) -> some View {
+        if case .text(let name, let anchor) = screen { TextPageView(page: name, anchor: anchor, active: top, follow: follow) }
+    }
+    private func follow(_ path: String) -> Bool {
+        guard let next = ClubScreen(path), case .text = next else { return false }
+        if stack.last ?? ClubScreen(self.path) != next { stack.append(next) }
+        return true
     }
 }
 

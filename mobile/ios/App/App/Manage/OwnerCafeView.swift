@@ -193,7 +193,7 @@ private struct SpecialForm: View {
             DayPicker(label: "Date", key: $day, from: Cafe.calendar.startOfDay(for: Date()))
             Choices(label: "Ce jour-là", items: [(true, "Fermé"), (false, "Ouvert")], on: $closed)
             if closed == false { VStack(alignment: .leading, spacing: 0) { SlotEditor(slot: $slot) } }
-            LineField(label: "Précision, facultative", hint: "Congés de fin d’année", text: $note, limit: 140)
+            DeskField(label: "Précision, facultative", hint: "Congés de fin d’année", text: $note, limit: 140)
         }
     }
     private func send() {
@@ -214,13 +214,13 @@ private struct InfosForm: View {
     init(desk: Desk<OwnerCafe>, api: String, old: OwnerInfos) { self.desk = desk; self.api = api; self.old = old; _infos = State(initialValue: old) }
     var body: some View {
         FormSheet(title: "Coordonnées", button: "Enregistrer", busy: desk.sending, problem: problem, send: send) {
-            LineField(label: "Téléphone", text: $infos.phone, keyboard: .phonePad, content: .telephoneNumber)
-            LineField(label: "Site", hint: "https://", text: $infos.website, keyboard: .URL, content: .URL)
-            LineField(label: "Instagram", hint: "https://", text: $infos.instagram, keyboard: .URL)
-            LineField(label: "Facebook", hint: "https://", text: $infos.facebook, keyboard: .URL)
+            DeskField(label: "Téléphone", text: $infos.phone, keyboard: .phonePad, content: .telephoneNumber)
+            DeskField(label: "Site", hint: "https://", text: $infos.website, keyboard: .URL, content: .URL)
+            DeskField(label: "Instagram", hint: "https://", text: $infos.instagram, keyboard: .URL)
+            DeskField(label: "Facebook", hint: "https://", text: $infos.facebook, keyboard: .URL)
             Text("Le nom et l’adresse sont vérifiés avant d’être publiés.").font(.subheadline).foregroundStyle(T.muted).fixedSize(horizontal: false, vertical: true)
-            LineField(label: "Nom", text: $infos.name)
-            LineField(label: "Adresse", text: $infos.address, content: .fullStreetAddress)
+            DeskField(label: "Nom", text: $infos.name)
+            DeskField(label: "Adresse", text: $infos.address, content: .fullStreetAddress)
         }
     }
     private func send() {
@@ -246,7 +246,7 @@ private struct PhotoForm: View {
         FormSheet(title: "Proposer une photo", button: "Envoyer la photo", busy: desk.sending, problem: problem, send: send) {
             if let photo, let image = UIImage(data: photo) { Image(uiImage: image).resizable().scaledToFit().frame(maxHeight: 320).frame(maxWidth: .infinity).accessibilityLabel("La photo choisie") }
             PhotosPicker(selection: $item, matching: .images) { if loading { ProgressView().tint(T.cobalt).accessibilityLabel("Chargement") } else { Text(photo == nil ? "Choisir une photo" : "Changer de photo") } }.buttonStyle(ActStyle()).disabled(desk.sending)
-            LineField(label: "Crédit affiché, facultatif", hint: name, text: $credit, limit: 120)
+            DeskField(label: "Crédit affiché, facultatif", hint: name, text: $credit, limit: 120)
             Pledge(text: "J’ai les droits sur cette photo, et les personnes reconnaissables sont d’accord.", on: $rights)
         }
         .task(id: item) {

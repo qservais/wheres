@@ -237,10 +237,11 @@ enum ClubScreen: Hashable, Codable {
     case owner, managed(String), claim(CafeRoute)
     case queue(QueueFilter), proposal(String), decisions
 
-    /// shortcut: un seul pays dans le guide ; un autre s'ouvre en page du site jusqu'à ce que son nom soit ajouté ici.
-    private static let countries: Set<String> = ["belgique"]
+    /// Les pays du guide, lus dans la liste des cafés (`countrySlug`) : un lien reçu au lancement l'attend déjà (ExploreStore.settled).
+    static var countries: Set<String> = []
 
-    /// nil : ce n'est pas une de ces pages, ou un paramètre que l'app ne sait pas servir ; le site la garde. Une ancre ne fait que placer la page.
+    /// nil : ce n'est pas une de ces pages, ou un filtre que l'app ne sait pas servir ; le site la garde. Une ancre ne fait que placer la page. Un
+    /// paramètre inconnu (suivi d'une campagne, message d'un formulaire) ne retient que les pages qui filtrent : les autres se relisent, et l'ignorent.
     init?(_ path: String) {
         guard let c = URLComponents(string: path) else { return nil }
         let q = Dictionary((c.queryItems ?? []).map { ($0.name, $0.value ?? "") }) { a, _ in a }, only = { (names: Set<String>) in Set(q.keys).isSubset(of: names) }
@@ -251,8 +252,8 @@ enum ClubScreen: Hashable, Codable {
         if p[1] == "profil", p.count > 2, p[2] == "gestion" {
             switch p.dropFirst(3).joined(separator: "/") {
             case "", "contributions": guard only(["statut", "type", "ville", "cafe"]) else { return nil }; self = .queue(QueueFilter(status: text("statut"), kind: text("type"), city: text("ville"), cafe: text("cafe")))
-            case "historique" where q.isEmpty: self = .decisions
-            case let rest where rest.hasPrefix("contributions/") && p.count == 5 && q.isEmpty: self = .proposal(p[4])
+            case "historique" where only([]): self = .decisions
+            case let rest where rest.hasPrefix("contributions/") && p.count == 5: self = .proposal(p[4])
             default: return nil
             }
             return
@@ -260,14 +261,12 @@ enum ClubScreen: Hashable, Codable {
         if Self.countries.contains(p[1]), p.count > 2 {
             let city = p[2]
             if p.count == 5, p[3] == "cafes", p[4] == "ouverts-aujourdhui", only(["jour"]) { self = .openDay(city: city, day: text("jour")); return }
-            guard q.isEmpty else { return nil }
-            if p.count == 3 { self = .city(city) }
+            if p.count == 3 { guard ["q", "tag", "nonvisites", "toggle", "hasard"].allSatisfy({ q[$0] == nil }) else { return nil }; self = .city(city) }
             else if p.count == 5, p[3] == "cafes" || p[3] == "quartier" { self = .theme(city: city, path: "\(p[3])/\(p[4])") }
             else if p.count == 5, p[4] == "revendiquer" { self = .claim(CafeRoute(city: city, slug: p[3])) }
             else { return nil }
             return
         }
-        guard q.isEmpty else { return nil }
         switch (p[1], p.count) {
         case ("membres", 3): self = .member(p[2])
         case ("proprietaire", 2): self = .owner
