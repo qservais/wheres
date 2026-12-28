@@ -10,7 +10,7 @@ struct ExchangeSheet: View {
     @State private var asking = false
     @State private var problem: String?
     @State private var got: ShopModel.Got?
-    /// Le solde d'avant, gardé pendant l'envoi : le calcul affiché reste celui qu'on a confirmé.
+    /// Le solde d'avant, gardé pendant l'envoi et le fondu qui suit : le calcul affiché reste celui qu'on a confirmé.
     @State private var before: Int?
     /// Retirée de la vente pendant qu'on la regardait, une offre quitte le catalogue : la feuille garde ce qu'elle montrait, et le dit.
     @State private var last: Shop.Item?
@@ -52,7 +52,7 @@ struct ExchangeSheet: View {
     // MARK: Avant
 
     @ViewBuilder private func offer(_ item: Shop.Item, why: String?) -> some View {
-        let now = Clock.now(), balance = model.busy == id ? before : model.shop?.woffees
+        let now = Clock.now(), balance = before ?? model.shop?.woffees
         VStack(alignment: .leading, spacing: T.s3) {
             if case .sticker(let s) = item { StickerArt(path: s.art, side: 176, won: s.state != .locked).frame(maxWidth: .infinity) }
             PosterText(text: item.name, font: .poster).foregroundStyle(T.cobalt).fixedSize(horizontal: false, vertical: true).accessibilityLabel(item.name).accessibilityAddTraits(.isHeader)
@@ -119,9 +119,9 @@ struct ExchangeSheet: View {
         problem = nil
         before = model.shop?.woffees
         Task {
-            guard let r = await model.exchange(item) else { return }
+            guard let r = await model.exchange(item) else { before = nil; return }
             if r.outcome == .guest { return signIn() } // la session a expiré : on se reconnecte, puis on confirme de nouveau
-            guard r.outcome == .done else { problem = r.outcome.said; spoken = true; return }
+            guard r.outcome == .done else { before = nil; problem = r.outcome.said; spoken = true; return }
             withAnimation(Motion.change) { got = r.got }
             UIAccessibility.post(notification: .screenChanged, argument: nil)
         }
