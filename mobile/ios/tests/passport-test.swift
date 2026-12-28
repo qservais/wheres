@@ -15,7 +15,7 @@ import Foundation
     static func ok(_ b: [String: Any]) -> SiteAnswer { SiteAnswer(status: 200, body: b) }
 
     static func main() {
-        lecture(); etats(); demande(); revelation(); journal(); adresses(); dates(); bilans()
+        lecture(); etats(); demande(); revelation(); encre(); pages(); journal(); adresses(); dates(); bilans()
         print("passeport natif : ok")
     }
 
@@ -69,7 +69,27 @@ import Foundation
         var ticket = Reveal(); ticket.add([a]); ticket.skip(["a"]); ticket.add([a]); precondition(ticket.queue.isEmpty, "montré par le ticket du site")
         var stamp = Reveal(); stamp.expect(["a", "z"]); precondition(stamp.shown([a]).isEmpty)
         stamp.settle(with: [a, vu]); precondition(stamp.queue.map(\.id) == ["a"], "gagné par un tampon : collé à la prochaine lecture du Passeport")
+        var sheet = Reveal(); sheet.expect(["b"]); sheet.settle(with: [a, neuf]); sheet.add([a])
+        sheet.take("z"); sheet.take("a"); precondition(sheet.queue.map(\.id) == ["b"] && !sheet.owed, "collé par son nom, sans toucher aux autres")
+        sheet.take("b"); sheet.settle(with: [a, neuf]); precondition(sheet.queue.isEmpty && sheet.owed && sheet.shown([neuf]) == [neuf], "collé sur la feuille du tampon : le Passeport ne le rejoue pas, le site l'apprendra")
         _ = stamp.take(); stamp.settle(with: [a, vu]); precondition(stamp.take() == nil && stamp.shown([a, vu]).count == 2)
+    }
+
+    /// L'encre d'un passage est toujours la même, et reste dans son cachet ; une visite notée en prend moins.
+    static func encre() {
+        let a = Encre("01V"), b = Encre("01W"), pale = Encre("01V", pale: true)
+        precondition(a == Encre("01V") && a != b && a != pale)
+        precondition(a.dots.allSatisfy { 0...1 ~= $0.x && 0...1 ~= $0.y && $0.r > 0 && $0.r < 0.01 } && a.worn.allSatisfy { 0...1 ~= $0.lost && $0.r <= 0.2 }, "la date reste lisible")
+        precondition(pale.light < a.light && pale.dots.count > a.dots.count && pale.worn.count > a.worn.count)
+    }
+    /// Les pages : la place du prochain sur la première, six passages sur les autres, du plus ancien au plus récent.
+    static func pages() {
+        let v = { (i: Int, day: String?) in var j: [String: Any] = ["id": "\(i)", "status": "confirmed", "cafe": cafe]; j["day"] = day; return Passport.Visit(j)! }
+        let all = (0..<13).map { v($0, "2026-12-\(28 - $0)") }, p = Folio.pages(all)
+        precondition(p.map(\.count) == [5, 6, 2] && p[0].map(\.id) == ["4", "3", "2", "1", "0"] && p[1].first?.id == "10" && p[2].map(\.id) == ["12", "11"])
+        precondition(Folio.pages([]).map(\.count) == [0] && Folio.pages(Array(all.prefix(5))).count == 1, "une page vierge, jamais zéro page")
+        precondition(Folio.span([v(1, "2026-10-02"), v(2, "2026-12")]) == "octobre à décembre 2026" && Folio.span([v(1, "2025-12-30"), v(2, "2026-01-02"), v(3, nil)]) == "décembre 2025 à janvier 2026")
+        precondition(Folio.span([v(1, "2026-12-01")]) == "décembre 2026" && Folio.span([v(1, nil)]) == nil)
     }
 
     static func journal() {
@@ -103,6 +123,26 @@ import Foundation
     }
 
     static func dates() {
+        // Les gains nommés dans la réponse du tampon : présents, absents, incomplets, sans dessin.
+        let one: [String: Any] = ["id": "un", "name": "Un", "description": "Test.", "family": "ville", "art": NSNull(), "seen": true]
+        let got = Passport.gains(["newBadges": ["un"], "stickers": [one]])
+        precondition(got?.count == 1 && got?[0].art == nil && got?[0].seen == true && got?[0].name == "Un")
+        precondition(Passport.gains(["newBadges": ["un"]]) == nil && Passport.gains(["newBadges": ["un", "deux"], "stickers": [one]]) == nil, "pas tous là : le Passeport se relit")
+        precondition(Passport.gains(["newBadges": [String](), "stickers": [Any]()]) == [])
+        precondition(Passport.said(got!) == "Sticker gagné\u{00A0}: Un" && Passport.said(got! + got!) == "Stickers gagnés\u{00A0}: Un, Un")
+        // Deux touchers rapides sur la flèche : la page finit de tourner, puis rejoint celle de la légende.
+        var turn = Folio.Turn(0)
+        precondition(turn.go(to: 1, of: 4) == 1 && turn.go(to: 2, of: 4) == nil && turn.shown == 1)
+        turn.land(on: 1); precondition(turn.go(to: 2, of: 4) == 2)
+        turn.land(on: 2); precondition(turn.go(to: 2, of: 4) == nil && !turn.busy && turn.go(to: 9, of: 4) == 3)
+        turn.land(on: 3); turn.grab(); precondition(turn.go(to: 0, of: 4) == nil, "le doigt tient la page"); turn.land(on: 3); precondition(turn.go(to: 0, of: 4) == 0)
+        // Au bout du livre, le doigt ne prend rien : tirer vers une page absente ferait planter l'app.
+        precondition(Folio.Turn(0).under(finger: -300, of: 4) == nil && Folio.Turn(0).under(finger: 300, of: 4) == 1 && Folio.Turn(0).under(finger: 300, of: 1) == nil)
+        precondition(Folio.Turn(3).under(finger: 300, of: 4) == nil && Folio.Turn(3).under(finger: -300, of: 4) == 2)
+        var held = Folio.Turn(1); held.grab(); precondition(held.under(finger: 300, of: 4) == nil, "une page à la fois")
+        precondition(Folio.step(2, -1, of: 2) == 0, "trois pages, la dernière disparaît : un seul toucher suffit")
+        precondition(Folio.step(0, 1, of: 3) == 1 && Folio.step(2, 1, of: 3) == 2 && Folio.step(0, -1, of: 3) == 0 && Folio.step(5, 1, of: 1) == 0)
+        var shock = Premier(); precondition(shock.come() && !shock.come(), "un seul choc")
         precondition(Jour.full("2026-05-01") == "1er mai 2026" && Jour.full("2026-12") == "décembre 2026" && Jour.full(nil) == "Sans date" && Jour.full("2026-13-01") == "Sans date" && Jour.full("2026-02-") == "février 2026")
         precondition(Jour.cachet("2026-12-26") == ("26", "déc.", "2026") && Jour.cachet("2026-08").day == nil)
         // Valeurs de getStamp (src/lib/visit-stamps.ts).

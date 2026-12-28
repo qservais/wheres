@@ -9,6 +9,13 @@ final class PassportModel: ObservableObject {
     @Published private(set) var life = 0
     /// Quelque chose a changé sur le site : le journal et les bilans ouverts se relisent.
     @Published private(set) var round = 0
+    /// Ce que le site a dit d'aujourd'hui, par café : la trace du jour sur sa fiche. En mémoire, pour ce membre.
+    @Published private var traces: [String: Stamp.Trace] = [:]
+    func trace(_ cafe: String, now: Date) -> Stamp.Trace? { traces[cafe].flatMap { $0.holds(now) ? $0 : nil } }
+    /// nil : la visite est d'un autre jour, elle ne dit rien d'aujourd'hui.
+    func keep(_ trace: Stamp.Trace?, _ cafe: String) { if let trace { traces[cafe] = trace } }
+    /// Ce passage est supprimé (nil), ou porte maintenant cette date : sa trace part s'il n'est plus de ce jour-là.
+    func moved(visit id: String, to day: String?) { traces = traces.filter { $0.value.id != id || $0.value.day == day } }
     /// Un sticker est à l'écran (RevealLayer).
     @Published var revealing = false
     private var claim = Claim()
@@ -44,7 +51,7 @@ final class PassportModel: ObservableObject {
     func forget() {
         life += 1; round += 1
         reading?.cancel(); again?.cancel(); reading = nil; again = nil
-        heard = Heard(); reveal = Reveal(); revealing = false; claim = Claim(); stale = true; asking = false; lost = nil; pocket = nil; telling = false
+        heard = Heard(); reveal = Reveal(); revealing = false; claim = Claim(); stale = true; asking = false; lost = nil; pocket = nil; telling = false; traces = [:]
         images.removeAllObjects()
         Task { shown() } // l'écran affiché se relit : invité, ou le nouveau membre
     }
@@ -128,7 +135,19 @@ final class PassportModel: ObservableObject {
 
     // MARK: Révélation
 
-    func won(_ ids: [String]) { reveal.expect(ids) }
+    /// `given` : la réponse les nomme et les dessine déjà (Passport.gains).
+    func won(_ ids: [String], given: [Passport.Sticker]? = nil) { reveal.expect(ids); reveal.add(given ?? []) }
+    /// Ceux qu'un tampon vient de donner, avec leur nom et leur image. Si sa réponse n'avait que leurs identifiants, le Passeport relu fait le reste.
+    /// Vide : il n'a pas répondu ; ils attendent dans la collection.
+    func bring(_ ids: [String]) async -> [Passport.Sticker] {
+        let known = { ids.compactMap { id in self.reveal.queue.first { $0.id == id } } }
+        guard known().count < ids.count else { return known() }
+        let mine = life
+        await refresh()
+        return mine == life ? known() : []
+    }
+    /// Collé sur la feuille du tampon.
+    func stuck(_ id: String) { reveal.take(id); revealed() }
     func shownOnSite(_ ids: [String]) { reveal.skip(ids) }
     func take() -> Passport.Sticker? { reveal.take() }
     /// Tout est collé : le site l'apprend. Un échec se retentera ; en attendant, rien ne se rejoue.

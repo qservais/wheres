@@ -13,7 +13,7 @@ struct ShellView: View {
     @Environment(\.scenePhase) private var phase
 
     #if DEBUG
-    private static func asked(_ key: String) -> CGFloat { UserDefaults.standard.object(forKey: key) == nil ? .infinity : UserDefaults.standard.double(forKey: key) }
+    static func asked(_ key: String) -> CGFloat { UserDefaults.standard.object(forKey: key) == nil ? .infinity : UserDefaults.standard.double(forKey: key) }
     #endif
 
     var body: some View {
@@ -32,10 +32,10 @@ struct ShellView: View {
         .frame(maxWidth: Self.asked("WCWidth"), maxHeight: Self.asked("WCHeight")).frame(maxHeight: .infinity, alignment: .top) // un écran plus petit que celui du simulateur
         #endif
         .tint(T.cobalt)
-        .sheet(item: $router.sheet) { sheet in
+        .sheet(item: $router.sheet, onDismiss: { router.uncovered(Covers.sheet) }) { sheet in
             Group {
                 switch sheet {
-                case .stamp(let cafe, let day): StampSheet(cafe: cafe, before: day)
+                case .stamp(let cafe, let day, _): StampSheet(cafe: cafe, before: day)
                 case .nearby(let near): NearbySheet(near: near)
                 case .choose: CafePicker(store: router.store)
                 case .filters: FilterSheet(store: router.store, filter: $router.filter)
@@ -48,12 +48,13 @@ struct ShellView: View {
             .animation(Motion.change, value: sheet.what)
             .onChange(of: sheet.what) { _ in UIAccessibility.post(notification: .screenChanged, argument: nil) }
             .environmentObject(router)
+            .onAppear { router.covers.opened(Covers.sheet) }
         }
         .environmentObject(router)
         #if DEBUG
         .overlay { if UserDefaults.standard.bool(forKey: "WCKit") { KitGallery() } }
         #endif
-        .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { note in withAnimation(Self.pace(note)) { router.dock.keyboard(up: true, inSheet: router.sheet != nil || AppRouter.covered) } } // une feuille posée par un écran compte aussi
+        .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { note in withAnimation(Self.pace(note)) { router.dock.keyboard(up: true, inSheet: router.sheet != nil || AppRouter.typingInSheet) } } // une feuille posée par un écran compte aussi
         .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { note in withAnimation(Self.pace(note)) { router.dock.keyboard(up: false, inSheet: false) } }
         .onAppear {
             guard !restored else { return }

@@ -41,19 +41,28 @@ struct CachetView: View {
     let id: String
     let day: String?
     let side: CGFloat
+    /// Une visite notée, sans confirmation : une encre presque à sec. Le statut s'écrit toujours à côté.
+    var pale = false
+    /// De 1, à peine frappée et chargée au bord, à 0, sèche.
+    var wet = 0.0
     var body: some View {
-        let c = Cachet(id), text = Jour.cachet(day), small = max(11, side * 0.135)
+        let c = Cachet(id), text = Jour.cachet(day)
+        // Petit, l'année passerait sur l'anneau : le jour et le mois suffisent, la date entière se lit à côté. Le losange, étroit en haut, y vient plus tôt.
+        let sharp = c.frame == .lozenge, tiny = side < (sharp ? 82 : 60) && text.day != nil, small = tiny ? side * (sharp ? 0.15 : 0.18) : max(11, side * 0.135)
         ZStack {
+            CachetEdge(frame: c.frame).stroke(lineWidth: side * (0.044 + 0.016 * wet)).opacity(0.32 + 0.3 * wet) // l'encre bave un rien au bord
             CachetEdge(frame: c.frame).stroke(lineWidth: side * 0.032)
             CachetEdge(frame: c.frame).scale(0.87).stroke(lineWidth: max(0.75, side * 0.01))
             VStack(spacing: -side * 0.065) {
                 Text(text.month.poster).font(.system(size: small, weight: .heavy))
-                if let d = text.day { Text(d).font(.custom("BowlbyOne-Regular", fixedSize: side * 0.27)) }
-                Text(text.year.poster).font(.system(size: small, weight: .heavy).monospacedDigit())
+                if let d = text.day { Text(d).font(.custom("BowlbyOne-Regular", fixedSize: side * (!tiny ? 0.27 : sharp ? 0.29 : 0.34))) }
+                if !tiny { Text(text.year.poster).font(.system(size: small, weight: .heavy).monospacedDigit()) }
             }
-            .offset(y: c.frame == .arch ? side * 0.06 : 0)
+            .offset(y: c.frame == .arch ? side * 0.06 : tiny && sharp ? side * 0.045 : 0)
         }
-        .foregroundStyle(c.ink.color).frame(width: side, height: side).rotationEffect(.degrees(c.tilt)).opacity(0.92) // l'encre laisse voir le papier
+        .foregroundStyle(c.ink.color).frame(width: side, height: side)
+        .mask { InkMask(ink: Encre(id, pale: pale)).padding(-side * 0.08) }
+        .rotationEffect(.degrees(c.tilt)).brightness(-0.08 * wet).opacity(pale ? 0.66 : 0.92 + 0.08 * wet) // l'encre laisse voir le papier
         .accessibilityHidden(true)
     }
 }
@@ -180,7 +189,7 @@ struct StickerSheet: View {
             .background { GeometryReader { g in Color.clear.onAppear { tall = g.size.height }.onChange(of: g.size.height) { tall = $0 } } }
         }
         .background(T.crema.ignoresSafeArea())
-        .presentationDetents(tall > 0 ? [.height(tall)] : [.medium]).presentationDragIndicator(.visible).tint(T.cobalt)
+        .presentationDetents(tall > 0 ? [.height(tall)] : [.medium]).presentationDragIndicator(.visible).tint(T.cobalt).covering()
     }
     private func words(_ name: String, _ text: String) -> some View {
         VStack(spacing: T.s2) {
@@ -202,7 +211,7 @@ struct MemberGate<Value: Equatable, Content: View>: View {
         case .waiting: Waiting(label: waiting).frame(height: 320)
         case .guest: GuestPassport()
         case .failed:
-            StateMessage(title: "Ton passeport ne répond pas", text: "Rien n’est perdu. Vérifie ta connexion, puis réessaie.", drawing: "Pluie") { Button("Réessayer", action: retry).buttonStyle(ActStyle()) }.padding(.top, T.s6)
+            Unavailable(retry: retry).padding(.top, T.s6)
         case .ready(let value):
             if heard.late { OfflineBanner(text: "Le site ne répond pas : voici ton passeport à la dernière lecture.").padding(.bottom, T.s4) }
             content(value)

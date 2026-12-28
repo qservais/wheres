@@ -9,7 +9,7 @@ en cours de route en écrivant un mot dans le fichier `scenario` à côté de ce
 réponse, mais la visite est enregistrée : une réponse perdue), retour (les 2 h de « Rebonjour ! » sont tenues pour écoulées),
 indispo (connecté, mais bons, avis et journal répondent 503), neuf (connecté, aucun passage), favoris (les cœurs répondent, les favoris
 503 : on ne sait pas qui regarde), lent (chaque lecture attend 4 s), sourd (aucune lecture ne répond),
-vieux (connexion de plus d'un jour), limite (connexion : 429 par IP),
+ancien (le tampon répond sans `stickers`, comme le site d'avant), vieux (connexion de plus d'un jour), limite (connexion : 429 par IP),
 sansphoto (la photo du journal manque), gerant (membre, gérant et administrateur). Ceux du Passeport : faux_passeport.py ; de l'écriture : faux_ecrire.py ; de la Boutique et de ses bons : faux_boutique.py ; des membres, du gérant et de la Gestion : faux_club.py.
 Moi et ses écrans (/api/me/, friends, contributions, woffees, settings, favorites) et leurs gestes répondent aussi ; l'état vit le temps du script. Membres, bons, avis et passages sont inventés.
 Comme le serveur : une visite par café et par jour, un doublon fusionne et garde la confirmation et l'heure du premier tampon ; une
@@ -26,6 +26,12 @@ from faux_boutique import Boutique  # noqa: E402
 HERE = pathlib.Path(__file__).parent
 seen = {}  # (cafeId, jour) -> {"c": confirmation, "at": heure du premier tampon confirmé}
 won_back = set()
+def gains(ids):
+    """Comme newStickersView (src/domain/me.ts) : les mêmes que newBadges, nommés et dessinés. Un inconnu du Passeport n'a pas de dessin."""
+    known = {x["id"]: x for x in faux_passeport.STICKERS}
+    return [{**known.get(i, {"id": i, "name": "Rebonjour !", "description": "Revenu le même jour.", "family": "habitudes", "art": None}), "seen": True} for i in ids]
+
+
 boutique = Boutique(faux_passeport.state)  # un seul solde
 toggled = set()
 
@@ -268,7 +274,7 @@ class Site(BaseHTTPRequestHandler):
             if scenario() == "invite":
                 return self.reply(200, {"signedIn": False, "today": None, "visits": 0})
             v = seen.get((cafe, time.strftime("%Y-%m-%d")))
-            return self.reply(200, {"signedIn": True, "today": v and {"id": "01DEMOVISITE", "confirmation": v["c"], "confirmedAt": v["at"]},
+            return self.reply(200, {"signedIn": True, "today": v and {"id": "01DEMOVISITE", "confirmation": v["c"], "confirmedAt": v["at"] and v["at"] - (2 * 3600 * 1000 if scenario() == "retour" else 0)},
                                     "visits": sum(1 for c, _ in seen if c == cafe)})
         if url.path == "/fr/profil/contributions/":  # où mène le retrait d'une proposition
             return self.reply(200, b"<!doctype html><title>Contributions</title>")
@@ -329,6 +335,8 @@ class Site(BaseHTTPRequestHandler):
         back = here == "confirmed" and bool(was) and was["c"] == "confirmed" and (s == "retour" or now - was["at"] >= 2 * 3600 * 1000)
         v = seen[(cafe, day)] = {"c": "confirmed" if was and was["c"] == "confirmed" else here, "at": (was and was["at"]) or (now if here == "confirmed" else None)}
         confirmed = v["c"] == "confirmed"
+        if day == today:
+            faux_passeport.today[cafe] = (day, v["c"])  # il entre au journal du café et au Passeport
         status = "confirmed" if confirmed else "past" if read and not position else "far" if position else "declared"
         sticker = back and cafe not in won_back
         if sticker:
@@ -349,9 +357,9 @@ class Site(BaseHTTPRequestHandler):
             return
         self.reply(200, {
             "visit": {"id": "01DEMOVISITE", "cafeId": cafe, "visitedOn": day, "confirmation": v["c"], "confirmedAt": v["at"]},
-            "back": back, "newBadges": badges, "woffees": total, "confirmed": confirmed, "secrets": 0,
+            "back": back, "newBadges": badges, **({} if s == "ancien" else {"stickers": gains(badges)}), "woffees": total, "confirmed": confirmed, "secrets": 0,
             "ticket": {"status": status, "from": now - 400, "to": now, "lines": lines, "total": total, "back": sticker,
-                       "context": [] if was or sticker else ["Ton 1er café à Liège, nouvelle ville au passeport."], "week": [], "quest": None, "next": None, "review": 20,
+                       "context": [] if was or sticker else ["Ton 1er café à Liège, nouvelle ville au passeport." if s == "neuf" else "Ton 13e café à Liège."], "week": [], "quest": None, "next": None, "review": 20,
                        "visitsHere": sum(1 for c, _ in seen if c == cafe), "visit": {"id": "01DEMOVISITE", "drink": None}},
         })
 

@@ -810,6 +810,8 @@ enum Stamp {
         var confirmed: Bool?
         /// L'heure du premier tampon confirmé du jour : « Rebonjour ! » compte ses 2 h de là.
         var confirmedAt: Date?
+        /// Le passage du jour : son cachet en vient.
+        var id: String?
         /// nil : la route n'a pas répondu comme attendu (pas encore déployée, panne). Rien n'est présumé.
         init?(_ json: [String: Any]?) {
             guard let json, let on = json["signedIn"] as? Bool else { return nil }
@@ -817,10 +819,32 @@ enum Stamp {
             if let today = json["today"] as? [String: Any] {
                 guard on, let c = today["confirmation"] as? String, c == "confirmed" || c == "declared" else { return nil }
                 confirmed = c == "confirmed"
+                id = today["id"] as? String
                 confirmedAt = (today["confirmedAt"] as? Double).map { Date(timeIntervalSince1970: $0 / 1000) }
             } else if !(json["today"] is NSNull) {
                 return nil // `today` absent ou d'un autre type : réponse inexploitable, pas « aucun passage »
             }
+        }
+    }
+
+    /// Ce que le site a dit d'aujourd'hui dans un café, pour la fiche (TodayTrace). Il ne vaut que ce jour-là.
+    struct Trace: Equatable {
+        let id: String, day: String, confirmed: Bool, at: Date?
+        init?(_ day: Day?, now: Date) {
+            guard let day, day.signedIn, let confirmed = day.confirmed, let id = day.id else { return nil }
+            self.id = id; self.day = Heure.key(now); self.confirmed = confirmed; at = confirmed ? day.confirmedAt : nil
+        }
+        /// nil : la visite est d'un autre jour.
+        init?(_ t: Ticket, now: Date) {
+            let today = Heure.key(now)
+            guard (t.visitedOn ?? today) == today else { return nil }
+            id = t.visitId; day = today; confirmed = t.status == .confirmed; at = confirmed ? t.confirmedAt : nil
+        }
+        func holds(_ now: Date) -> Bool { day == Heure.key(now) }
+        var text: String {
+            guard confirmed else { return "Passage noté aujourd’hui" }
+            let c = at.map { Cafe.calendar.dateComponents([.hour, .minute], from: $0) }
+            return "Passage confirmé aujourd’hui" + (c.map { " à \(Heure.label(($0.hour ?? 0) * 60 + ($0.minute ?? 0)))" } ?? "")
         }
     }
 
@@ -983,6 +1007,8 @@ enum Stamp {
         private var confirmedMs: Double?
         /// Le cachet du passage en vient (Cachet) : le même ici, au journal et sur le site.
         private(set) var visitId: String
+        /// Le jour de la visite, d'après le serveur : celui du cachet.
+        private(set) var visitedOn: String?
         private var from: Int, to: Int
 
         /// nil : la réponse n'a pas la forme attendue. On ne montre pas un ticket deviné.
@@ -1000,6 +1026,7 @@ enum Stamp {
             question = (t["question"] as? [String: Any]).flatMap(Question.init)
             won = json["newBadges"] as? [String] ?? []
             back = json["back"] as? Bool ?? false
+            visitedOn = visit["visitedOn"] as? String
             wonBack = t["back"] as? Bool ?? false
             confirmedMs = visit["confirmedAt"] as? Double
             confirmedAt = confirmedMs.map { Date(timeIntervalSince1970: $0 / 1000) }

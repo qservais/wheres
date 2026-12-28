@@ -60,7 +60,7 @@ struct ReviewSheet: View {
     private var remove: some View { Button("Supprimer mon avis") { asking = true }.buttonStyle(DangerStyle()).disabled(model.busy) }
     private var confirm: some View {
         StateMessage(title: "D’abord, un café", text: "Confirme une visite sur place pour donner ton avis.") {
-            if let cafe = router.store.cafes.first(where: { $0.id == spot.id }) { Button("Tamponner") { dismiss(); Task { try? await Task.sleep(nanoseconds: 500_000_000); router.stamp(cafe) } }.buttonStyle(ActStyle(main: true)) }
+            if let cafe = router.store.cafes.first(where: { $0.id == spot.id }) { Button("Tamponner") { router.afterClose(own: true) { router.stamp(cafe) } }.buttonStyle(ActStyle(main: true)) }
         }
     }
 

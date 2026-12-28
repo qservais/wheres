@@ -79,6 +79,15 @@ struct Passport: Equatable {
         }
     }
     /// Aussi la réponse de POST /api/me/stickers/ : la même forme, sans date.
+    /// Les gains d'un tampon, déjà nommés et dessinés dans sa réponse. nil : elle ne les donne pas tous, le Passeport relu le fera.
+    static func gains(_ body: [String: Any]) -> [Sticker]? {
+        guard body["stickers"] is [Any] else { return nil }
+        let given = stickers(body), ids = body["newBadges"] as? [String] ?? []
+        let known = ids.compactMap { id in given.first { $0.id == id } }
+        return known.count == ids.count ? known : nil
+    }
+    /// Ce que VoiceOver dit quand ils se collent.
+    static func said(_ stickers: [Sticker]) -> String { (stickers.count < 2 ? "Sticker gagné" : "Stickers gagnés") + "\u{00A0}: " + stickers.map(\.name).joined(separator: ", ") }
     static func stickers(_ body: [String: Any]) -> [Sticker] {
         body.list("stickers").compactMap { s in
             guard let id = s["id"] as? String, let name = s["name"] as? String else { return nil }
@@ -184,6 +193,21 @@ struct Claim: Equatable {
     }
 }
 
+/// Un geste du téléphone par événement réel : le premier passe, les suivants se taisent.
+struct Premier: Equatable {
+    private var done = false
+    mutating func come() -> Bool { defer { done = true }; return !done }
+}
+
+/// L'un après l'autre, tant que l'écran est là : ce qui n'a pas été posé n'a pas été vu.
+@MainActor func oneByOne<Item>(_ items: [Item], while there: () -> Bool, pause: () async -> Void, _ lay: (Item) -> Void) async {
+    for item in items {
+        guard there(), !Task.isCancelled else { return }
+        lay(item)
+        await pause()
+    }
+}
+
 /// Les stickers à coller : chacun une seule fois, et pas dans la collection avant de l'avoir été.
 struct Reveal: Equatable {
     private(set) var queue: [Passport.Sticker] = []
@@ -214,6 +238,13 @@ struct Reveal: Equatable {
         done.insert(s.id)
         if !s.seen { owed = true }
         return s
+    }
+    /// Collé ailleurs, à l'instant (la feuille du tampon) : il ne se rejouera pas.
+    mutating func take(_ id: String) {
+        guard let i = queue.firstIndex(where: { $0.id == id }) else { return }
+        let s = queue.remove(at: i)
+        queue.insert(s, at: 0)
+        _ = take()
     }
     mutating func told() { owed = false }
     /// La collection, sans ceux qui attendent d'être collés.
@@ -328,7 +359,7 @@ enum Jour {
 }
 
 /// Le cachet d'un passage : la matrice, l'encre et l'angle du site, tirés du même identifiant (src/lib/visit-stamps.ts). Le passage garde donc le
-/// même cachet sur le site, dans le journal et sur la feuille du tampon. Il ne dit rien du statut de la visite.
+/// même cachet sur le site, dans le journal et sur la feuille du tampon. Le statut n'y change rien : l'encre plus ou moins sèche, elle, vient d'Encre.
 struct Cachet: Equatable {
     enum Ink: Int { case tomate, cobalt, espresso }
     enum Frame: Int, CaseIterable { case oval, ticket, arch, box, flag, roundrect, lozenge, postmark, octagon, circular }
@@ -342,6 +373,69 @@ struct Cachet: Equatable {
     }
     /// L'angle d'un sticker collé : toujours le même pour le même sticker (BadgeStamp.astro).
     static func tilt(sticker id: String) -> Double { Double(Int(id.unicodeScalars.reduce(UInt32(2_166_136_261)) { ($0 ^ $1.value) &* 16_777_619 } % 13) - 6) }
+}
+
+/// Comment l'encre a pris : toujours pareil pour le même passage. Des fractions du côté du cachet ; InkMask les dessine.
+struct Encre: Equatable {
+    struct Worn: Equatable { let x, y, r, lost: Double }
+    struct Dot: Equatable { let x, y, r: Double }
+    /// Le côté où le tampon a appuyé, en radians, et ce qui reste d'encre à l'opposé.
+    let lean: Double, light: Double
+    let worn: [Worn], dots: [Dot]
+    /// `pale` : une visite notée, sans confirmation. Un tampon presque à sec.
+    init(_ id: String, pale: Bool = false) {
+        var seed = id.unicodeScalars.reduce(UInt64(14_695_981_039_346_656_037)) { ($0 ^ UInt64($1.value)) &* 1_099_511_628_211 }
+        func next(_ from: Double, _ to: Double) -> Double { // splitmix64
+            seed &+= 0x9E37_79B9_7F4A_7C15
+            var z = seed
+            z = (z ^ (z >> 30)) &* 0xBF58_476D_1CE4_E5B9; z = (z ^ (z >> 27)) &* 0x94D0_49BB_1331_11EB; z ^= z >> 31
+            return from + (to - from) * Double(z >> 11) / Double(1 << 53)
+        }
+        lean = next(0, 2 * .pi); light = pale ? 0.55 : 0.78
+        worn = (0..<(pale ? 9 : 5)).map { _ in Worn(x: next(0, 1), y: next(0, 1), r: next(0.08, 0.2), lost: pale ? next(0.4, 0.75) : next(0.25, 0.55)) }
+        dots = (0..<(pale ? 150 : 90)).map { _ in Dot(x: next(0, 1), y: next(0, 1), r: next(0.002, 0.009)) }
+    }
+}
+
+/// Les pages du passeport : la première garde une place pour le prochain tampon, les autres sont pleines. Sur chacune, du plus ancien au plus récent.
+enum Folio {
+    /// La page à l'écran, et celle qu'on a demandée. Une seule tourne à la fois : les touchers venus pendant ce temps se rattrapent à l'arrivée.
+    struct Turn: Equatable {
+        private(set) var shown: Int
+        private(set) var busy = false
+        init(_ shown: Int) { self.shown = shown }
+        /// La page vers laquelle tourner maintenant, ou nil : elle y est déjà, ou une autre tourne encore.
+        mutating func go(to wanted: Int, of count: Int) -> Int? {
+            let page = max(0, min(wanted, count - 1))
+            guard !busy, page != shown else { return nil }
+            shown = page; busy = true
+            return page
+        }
+        /// La page que découvre un doigt parti vers la droite (les plus anciennes) ou vers la gauche ; nil : il n'y en a pas, ou une autre tourne.
+        func under(finger dx: Double, of count: Int) -> Int? {
+            let page = shown + (dx > 0 ? 1 : -1)
+            return !busy && dx != 0 && 0..<count ~= page ? page : nil
+        }
+        /// Le doigt a pris la page.
+        mutating func grab() { busy = true }
+        mutating func land(on page: Int) { shown = page; busy = false }
+    }
+    static let places = 6
+    /// Une page plus loin ou plus près, depuis celle qu'on voit : si le livre a raccourci, `at` peut être resté au-delà.
+    static func step(_ at: Int, _ by: Int, of count: Int) -> Int { max(0, min(min(at, count - 1) + by, count - 1)) }
+    static func pages(_ visits: [Passport.Visit]) -> [[Passport.Visit]] {
+        var rest = visits[...], out = [Array(rest.prefix(places - 1).reversed())]
+        rest = rest.dropFirst(places - 1)
+        while !rest.isEmpty { out.append(rest.prefix(places).reversed()); rest = rest.dropFirst(places) }
+        return out
+    }
+    /// « octobre à décembre 2026 », « décembre 2025 à janvier 2026 », « décembre 2026 » ; sans date : nil.
+    static func span(_ page: [Passport.Visit]) -> String? {
+        let keys = page.compactMap { $0.day.map { String($0.prefix(7)) } }
+        guard let first = keys.min(), let last = keys.max(), let a = Jour.month(first), let b = Jour.month(last) else { return nil }
+        if first == last { return b }
+        return (first.prefix(4) == last.prefix(4) ? String(a.split(separator: " ")[0]) : a) + " à " + b
+    }
 }
 
 /// « 1 passage », « 2 passages » : le singulier vaut pour zéro, comme en français.

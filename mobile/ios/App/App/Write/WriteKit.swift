@@ -10,13 +10,15 @@ struct WriteFrame<Content: View, Foot: View>: View {
     @ViewBuilder let content: Content
     @ViewBuilder let foot: Foot
     @Environment(\.dismiss) private var dismiss
+    /// Un formulaire court : son titre est dans la barre, comme sur un écran compact (PageBar).
+    @Environment(\.compactPage) private var compact
     @EnvironmentObject private var router: AppRouter
     var body: some View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: T.s5) {
                     VStack(alignment: .leading, spacing: T.s1) {
-                        PosterText(text: title, font: .poster).foregroundStyle(T.cobalt).fixedSize(horizontal: false, vertical: true).accessibilityAddTraits(.isHeader)
+                        if !compact { PosterText(text: title, font: .poster).foregroundStyle(T.cobalt).fixedSize(horizontal: false, vertical: true).accessibilityAddTraits(.isHeader) }
                         if let detail { Text(detail).font(.body.bold()).foregroundStyle(T.cobalt).fixedSize(horizontal: false, vertical: true) }
                     }
                     content
@@ -26,7 +28,10 @@ struct WriteFrame<Content: View, Foot: View>: View {
             .scrollDismissesKeyboard(.interactively)
             .safeAreaInset(edge: .bottom, spacing: 0) { WriteFoot(model: router.write) { foot } }
             .background(T.crema.ignoresSafeArea())
-            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Fermer") { dismiss() }.font(.body.bold()) } }
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button("Fermer") { dismiss() }.font(.body.bold()) }
+                if compact { ToolbarItem(placement: .principal) { Text(title.poster).font(.barTitle).foregroundStyle(T.cobalt).lineLimit(1).minimumScaleFactor(0.7).accessibilityLabel(title).accessibilityAddTraits(.isHeader) } }
+            }
             .toolbarBackground(T.crema, for: .navigationBar).toolbarBackground(.visible, for: .navigationBar)
             .navigationBarTitleDisplayMode(.inline)
         }
@@ -50,7 +55,7 @@ struct WriteFoot<Actions: View>: View {
             actions.disabled(model.busy)
         }
         .padding(.horizontal, T.s4).padding(.vertical, T.s3).frame(maxWidth: .infinity, alignment: .leading)
-        .background(T.crema).overlay(alignment: .top) { GeometryReader { g in if g.size.height > T.s3 * 2 { Hairline() } } } // sans action, pas de filet
+        .background(T.crema).overlay(alignment: .top) { GeometryReader { g in if g.size.height > T.s3 * 2 { PaperEdge() } } } // sans action, pas de coupe
     }
 }
 

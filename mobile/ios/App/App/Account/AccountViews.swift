@@ -215,7 +215,7 @@ struct EraseView: View {
             Button("Supprimer mon compte", role: .destructive, action: erase)
             Button("Garder mon compte", role: .cancel) {}
         } message: { Text("Ton passeport, tes visites, tes photos et tes woffees disparaissent. Personne ne pourra les rendre.") }
-        .sheet(isPresented: $reading) { LegalPage(url: URL(string: "https://support.apple.com/fr-fr/102571")!).ignoresSafeArea() }
+        .sheet(isPresented: $reading) { LegalPage(url: URL(string: "https://support.apple.com/fr-fr/102571")!).ignoresSafeArea().covering() }
     }
 
     /// Les étapes et leurs noms : support.apple.com/fr-fr/102571, relu le 28/12/2026.
