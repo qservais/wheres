@@ -193,7 +193,7 @@ struct CafeView: View {
                 .onAppear { answer(cafe, proxy) }
                 .onChange(of: router.asked) { _ in answer(cafe, proxy) }
                 .onChange(of: router.anchor) { id in // pilote de debug : « vue:prix », « act:fav », « demo:actifs », ou une partie à amener en haut
-                    guard let id, router.path.last == .cafe(route) else { return }
+                    guard let id, !id.hasPrefix("feuille:"), router.path.last == .cafe(route) else { return }
                     if id.hasPrefix("vue:") { if let new = FicheTab(rawValue: String(id.dropFirst(4))) { pick(new) } } else if id == "act:horaires" { showHours(proxy) }
                     else if !debug(id, cafe) { bring(id, proxy) }
                     DispatchQueue.main.async { router.anchor = nil }
