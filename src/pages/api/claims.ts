@@ -6,11 +6,22 @@ import { getDb } from '../../db/client';
 import { PROOF_TYPE } from '../../db/schema';
 import { ClaimError, createClaim, opsMail, storeClaimProof } from '../../domain/claims';
 import { sniffPhoto } from '../../domain/collection';
+import { listedCafe } from '../../domain/contributions';
+import { claimView } from '../../domain/owner';
 import { sendMail } from '../../lib/email';
+import { memberError, memberJson, noCafe, wantsJson } from '../../lib/member-json';
 
 const PDF = (b: Uint8Array) => b[0] === 0x25 && b[1] === 0x50 && b[2] === 0x44 && b[3] === 0x46;
 
-/** POST multipart : cafeId, role, proEmail, proofType, proofRef?, document? (PDF ou image, 8 Mo), next. 303 vers `next?demande=…`. */
+/** GET ?cafeId= : ma demande sur cette fiche, pour l'app. 404 si le café n'est pas visible. */
+export const GET: APIRoute = async (ctx) => {
+  const id = ctx.url.searchParams.get('cafeId');
+  if (!id) return noCafe();
+  const cafe = await listedCafe(getDb(env), id);
+  return cafe ? memberJson(ctx.locals.user, (db, me) => claimView(db, me, cafe)) : memberError(404, 'not_found');
+};
+
+/** POST multipart : cafeId, role, proEmail, proofType, proofRef?, document? (PDF ou image, 8 Mo), next. 303 vers `next?demande=…` ; JSON : { claim } ou { error }. */
 export const POST: APIRoute = async (ctx) => {
   const user = requireUser(ctx);
   const form = await ctx.request.formData().catch(() => null);
@@ -42,10 +53,10 @@ export const POST: APIRoute = async (ctx) => {
       `Nouvelle revendication ${claim.id}`, `Café : ${claim.cafeId}`, `Compte : ${user.email}`, `Rôle : ${claim.role}`,
       `E-mail pro : ${claim.proEmail}`, `Preuve : ${claim.proofType}${claim.proofRef ? ` (${claim.proofRef})` : ''}`,
     ])).catch((e) => console.error('[claims] notification', e));
-    return back({ demande: claim.id });
+    return wantsJson(ctx.request) ? Response.json({ claim: { id: claim.id, status: claim.status, challengeToken: claim.challengeToken } }, { status: 201 }) : back({ demande: claim.id });
   } catch (e) {
     if (key) await env.MEDIA.delete(key);
-    if (e instanceof ClaimError) return back({ erreur: e.message });
+    if (e instanceof ClaimError) return wantsJson(ctx.request) ? memberError(e.status, e.message) : back({ erreur: e.message });
     throw e;
   }
 };

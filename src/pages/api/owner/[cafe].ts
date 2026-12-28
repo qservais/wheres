@@ -4,12 +4,22 @@ import { requireCafeManager } from '../../../auth/guards';
 import { getDb } from '../../../db/client';
 import { ClaimError, opsMail, type OwnerPatch, storeOwnerPhoto, submitOwnerEdit } from '../../../domain/claims';
 import { sniffPhoto } from '../../../domain/collection';
+import { ownerView } from '../../../domain/owner';
 import { sendMail } from '../../../lib/email';
+import { memberError, memberJson, wantsJson } from '../../../lib/member-json';
 import { readDay, toTime } from '../../../lib/saisie';
 
 const WEEK = [0, 1, 2, 3, 4, 5, 6];
 
-/** POST multipart, champ `section` = infos | hours | exception | photo. Le droit est vérifié avant toute lecture du formulaire. */
+/** La fiche à gérer, pour l'app. Invité : { signedIn: false } ; sans droit sur ce café : 403. */
+export const GET: APIRoute = async (ctx) => {
+  const cafeId = ctx.params.cafe ?? '';
+  if (ctx.locals.user) await requireCafeManager(ctx, cafeId);
+  const view = ctx.locals.user && await ownerView(getDb(env), cafeId);
+  return ctx.locals.user && !view ? memberError(404, 'not_found') : memberJson(ctx.locals.user, async () => view!);
+};
+
+/** POST multipart, champ `section` = infos | hours | exception | photo. Le droit est vérifié avant toute lecture du formulaire. JSON : { pending } (vrai : à vérifier avant publication) ou { error }. */
 export const POST: APIRoute = async (ctx) => {
   const cafeId = ctx.params.cafe ?? '';
   const user = await requireCafeManager(ctx, cafeId);
@@ -46,10 +56,11 @@ export const POST: APIRoute = async (ctx) => {
         ...reqs.map((r) => `- ${r.field} [${r.status}] ${r.id} : ${r.oldValue ?? '∅'} → ${r.newValue ?? '∅'}`),
       ])).catch((e) => console.error('[owner] notification', e));
     }
-    return back(reqs.some((r) => r.status === 'pending') ? 'ok=attente' : 'ok=1');
+    const pending = reqs.some((r) => r.status === 'pending');
+    return wantsJson(ctx.request) ? Response.json({ pending }) : back(pending ? 'ok=attente' : 'ok=1');
   } catch (e) {
     if (key) await env.MEDIA.delete(key);
-    if (e instanceof ClaimError) return back(`erreur=${encodeURIComponent(e.message)}`);
+    if (e instanceof ClaimError) return wantsJson(ctx.request) ? memberError(e.status, e.message) : back(`erreur=${encodeURIComponent(e.message)}`);
     throw e;
   }
 };

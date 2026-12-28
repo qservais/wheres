@@ -458,7 +458,7 @@ export async function forgetContributor(db: Db, bucket: R2Bucket, userId: string
 }
 
 /** Cafés d'une proposition possible, pour le formulaire : le café consulté, jamais l'ensemble de ses adresses. */
-export const listedCafe = (db: Db, id: string) => db.select({ id: cafes.id, slug: cafes.slug, name: cafes.name, address: cafes.address, postalCode: cafes.postalCode, status: cafes.status, tags: cafes.tags, specialties: cafes.specialties, city: cities.nameFr, citySlug: cities.slug, country: countries.slug })
+export const listedCafe = (db: Db, id: string) => db.select({ id: cafes.id, slug: cafes.slug, name: cafes.name, address: cafes.address, postalCode: cafes.postalCode, status: cafes.status, website: cafes.website, tags: cafes.tags, specialties: cafes.specialties, city: cities.nameFr, citySlug: cities.slug, country: countries.slug })
   .from(cafes).innerJoin(cities, eq(cities.id, cafes.cityId)).innerJoin(countries, eq(countries.id, cities.countryId))
   .where(and(eq(cafes.id, id), inArray(cafes.status, [...VISIBLE_STATUS]), eq(cities.status, 'published'))).get();
 

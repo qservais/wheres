@@ -348,6 +348,38 @@ Code : dix minutes, trois essais. Lien : quinze minutes, une fois. Lien universe
 
 Déjà dans l'app : `mobile/ios/App/App/SignInPlugin.swift` ouvre les fenêtres d'Apple et de Google et rend le jeton et le nonce ; `App.entitlements` porte « Se connecter avec Apple » et le domaine `applinks:wheres.coffee` ; l'identifiant est `coffee.wheres.app`. Supprimer son compte et décider dans la Gestion demandent une connexion de moins de 24 h.
 
+### Pages de texte
+
+`GET /api/pages/{page}.json` : `methode`, `horaires`, `confidentialite`, `conditions`, `mentions-legales`. Public, cinq minutes de cache. Le texte vient de la page du site, rendue au moment de la lecture (`src/lib/text-page.ts`) : une seule source, rien à recopier dans l'app. `{ page, url, title, updated, blocks }`.
+
+| `type` | Contenu |
+|---|---|
+| `heading`, `text` | `spans`, `id?` (ancre : `amis`, `mesure`, `suppression`) |
+| `list` | `items` : une liste de `spans` par point |
+| `table` | `caption`, `head` (textes, vide si la première colonne sert d'intitulé), `rows` : lignes, cellules, `spans` |
+| `consent` | l'emplacement des boutons de mesure du site : l'app y met son propre réglage |
+
+Un `span` : `text`, et selon le cas `href` (adresse du site, `https:` ou `mailto:`), `strong`, `em`, `code`. Un `type` inconnu se saute. Sans réseau, l'app montre la dernière copie reçue.
+
+### Espace gérant et revendication
+
+Le droit est vérifié à chaque appel, en base. `POST` : formulaire et `Accept: application/json`. Une demande ne donne aucun droit ; seule une décision humaine en donne.
+
+- `GET /api/claims/?cafeId=` : `{ "signedIn": true, "cafe": { id, name }, "domain": "cafe.be", "email": "lea@example.test", "state": "none", "claim": null }`. `state` : `none`, `pending` ou `manager`. `domain` : `null` si aucun site officiel n'est connu, la preuve par le site est alors indisponible. `claim` (en attente) : `{ id, proEmail, proofType, challengeToken, sentOn }`. Le code se publie en TXT sur `_wheres-coffee.{domain}` ou dans `https://{domain}/.well-known/wheres-coffee.txt`.
+- `POST /api/claims/` : `cafeId`, `role`, `proEmail`, `proofType` = `domain_challenge`, `phone_callback` (`proofRef` : le numéro) ou `document` (`document` : PDF ou photo, 8 Mo). 201 `{ claim: { id, status, challengeToken } }`, ou `{ error }` 404, 409 (déjà gérant, déjà demandé), 422.
+- `GET /api/owner/` : `cafes` (`id`, `name`, `address`) et `claims` (`cafeId`, `cafeName`, `sentOn`, `status`, `statusLabel`).
+- `GET /api/owner/{cafe}/` : 403 sans droit sur ce café. `cafe` (coordonnées et `url`), `pending` (`name`, `address` proposés, nombre de `photos`), `hours`, `exceptions` à venir, `reviews` (trente au plus, `reply`).
+- `POST /api/owner/{cafe}/` : une `section` par envoi. `{ "pending": true }` : vérifié avant d'être publié ; `false` : déjà en ligne. `{ error }` 403, 404, 422.
+
+| `section` | Champs |
+|---|---|
+| `infos` | `phone`, `website`, `instagram`, `facebook` (liens en https), `name`, `address`. Un champ absent ne change rien, un champ vide efface (sauf nom et adresse) |
+| `hours` | **toute la semaine**, elle remplace l'ancienne : `opens-0`, `closes-0`, second créneau `opens-0-2`, `closes-0-2`, `closed-0`. Un jour absent est fermé |
+| `exception` | `date`, `closed` = `on`, ou `opens` et `closes` ; `note?`. Remplace celle du même jour |
+| `photo` | `photo` (JPEG, PNG, WebP, 8 Mo), `credit?`, `rights` = `on`, coché par la personne |
+
+Valider un bon au comptoir : `POST /api/shop/validate/`. Répondre à un avis : `POST /api/reviews/{id}/reply/`.
+
 ## Carte
 
 `/api/cafes.json` suffit pour les points, les filtres, l'état d'ouverture, la photo et la distance (calculée sur l'appareil). Il n'y manque que ce qui dépend du membre : « déjà visité » vient de `cafes` dans `GET /api/me/journal/`. Le point important d'une photo recadrée (`focal`) n'est pas exposé : l'app centre l'image.
