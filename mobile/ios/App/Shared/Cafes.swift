@@ -41,6 +41,8 @@ struct Cafe: Decodable {
     var photo: Photo? = nil
     /// Vrai : ce membre n'y est pas encore passé, d'après son journal. nil : invité, ou journal pas lu. Posé en mémoire par ExploreStore, jamais écrit.
     var unvisited: Bool? = nil
+    /// Vrai : copie du téléphone, le site n'a pas répondu. Ses horaires se disent « enregistrés » (status(at:)). Posé par ExploreStore, jamais écrit.
+    var stale: Bool? = nil
 
     struct Hours: Decodable { let weekday: Int, opens: String, closes: String } // 0 = lundi
     /// `unconfirmed` : férié sans annonce du café (appTimes, src/domain/cafes.ts). isOpen le lit fermé ; status(at:) dit « à confirmer ».

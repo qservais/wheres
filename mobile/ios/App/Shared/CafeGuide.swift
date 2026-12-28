@@ -13,6 +13,8 @@ struct OpenStatus: Equatable {
     var rest: String?
     /// Minutes avant la réouverture, quand elle est établie.
     var next: Int?
+    /// Lu dans la copie du téléphone, sans pouvoir la vérifier : l'horaire se dit, le présent ne s'affirme pas.
+    var saved = false
     var isOpen: Bool { state == .open || state == .soon }
     var spoken: String { [lead, rest].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: ", ") }
 
@@ -82,6 +84,19 @@ extension Cafe {
 
     /// Même lecture que statusAt (src/lib/open-status.ts), à l'heure de Bruxelles. Jamais « fermé » quand on ne sait pas.
     func status(at now: Date) -> OpenStatus {
+        let live = liveStatus(at: now)
+        guard stale == true else { return live }
+        switch live.state {
+        case .unsure, .tempClosed, .closedForGood: return live // aucune heure n'est annoncée
+        case .open, .soon, .closed:
+            var kept = live
+            let rest = live.rest.map { $0.prefix(1).lowercased() + $0.dropFirst() }
+            kept.saved = true; kept.lead = "Horaire enregistré"
+            kept.rest = live.isOpen ? "ouvert " + (rest ?? "") : rest ?? "fermé"
+            return kept
+        }
+    }
+    private func liveStatus(at now: Date) -> OpenStatus {
         if status == "temp_closed" { return .tempClosed }
         if status == "closed" { return .closedForGood }
         let cal = Cafe.calendar, c = cal.dateComponents([.hour, .minute], from: now), min = c.hour! * 60 + c.minute!
@@ -90,7 +105,7 @@ extension Cafe {
         let near = (slots(on: day(-1)) ?? []).map { ($0.0 - 1440, $0.1 - 1440) } + (today ?? []) + (slots(on: day(1)) ?? []).map { ($0.0 + 1440, $0.1 + 1440) }
         if var end = near.first(where: { $0.0 <= min && min < $0.1 })?.1 {
             for (a, b) in near where a <= end && b > end { end = b } // deux créneaux qui se touchent
-            return end - min <= 30 ? OpenStatus(state: .soon, lead: "Ouvert", rest: "Ferme dans \(end - min) min")
+            return end - min <= 30 && stale != true ? OpenStatus(state: .soon, lead: "Ouvert", rest: "Ferme dans \(end - min) min")
                 : OpenStatus(state: .open, lead: "Ouvert", rest: "jusqu’à \(Heure.label(end))")
         }
         guard let today else { return .unsure }

@@ -26,7 +26,6 @@ struct ShellView: View {
                 }
             }
         }
-        .overlay(alignment: .bottom) { DockFade(dock: router.dock) }
         .overlay(alignment: .bottom) { DockBar(router: router, dock: router.dock, tab: router.nav.tab, cafe: router.path.last?.cafe.flatMap(router.cafe)?.shortName) }
         .overlay { RevealLayer(model: router.passport, active: router.nav.tab == .passport && router.nav.page == nil && router.sheet == nil) }
         #if DEBUG
@@ -54,8 +53,8 @@ struct ShellView: View {
         #if DEBUG
         .overlay { if UserDefaults.standard.bool(forKey: "WCKit") { KitGallery() } }
         #endif
-        .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { _ in router.dock.typing = true }
-        .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in router.dock.typing = false }
+        .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { _ in router.dock.keyboard(up: true, inSheet: router.sheet != nil) }
+        .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in router.dock.keyboard(up: false, inSheet: false) }
         .onAppear {
             guard !restored else { return }
             restored = true
@@ -106,56 +105,35 @@ private struct TabStack: View {
     var body: some View {
         NavigationStack(path: $path) {
             Group {
-                if tab == .map { CarteView(store: router.store, filter: $router.filter, map: router.map, passport: router.passport, active: router.nav.tab == .map && path.isEmpty, toTop: router.toTop, signedIn: router.signedIn == true, filtering: router.sheet?.id == AppRouter.Sheet.filters.id).modifier(DockRoom()) }
-                else if tab == .passport { PassportView(model: router.passport, active: router.nav.tab == .passport && path.isEmpty, toTop: router.toTop).modifier(DockRoom()) }
-                else if tab == .shop { ShopView(model: router.shop, active: router.nav.tab == .shop && path.isEmpty, toTop: router.toTop).modifier(DockRoom()) }
-                else { HomeView(store: router.store, filter: $router.filter, rows: rows, active: router.nav.tab == .home && path.isEmpty, toTop: router.toTop, anchor: path.isEmpty ? router.anchor : nil).modifier(DockRoom()) }
+                if tab == .map { CarteView(store: router.store, filter: $router.filter, map: router.map, passport: router.passport, active: router.nav.tab == .map && path.isEmpty, toTop: router.toTop, signedIn: router.signedIn == true, filtering: router.sheet?.id == AppRouter.Sheet.filters.id).modifier(DockRoom(dock: router.dock)) }
+                else if tab == .passport { PassportView(model: router.passport, active: router.nav.tab == .passport && path.isEmpty, toTop: router.toTop).modifier(DockRoom(dock: router.dock)) }
+                else if tab == .shop { ShopView(model: router.shop, active: router.nav.tab == .shop && path.isEmpty, toTop: router.toTop).modifier(DockRoom(dock: router.dock)) }
+                else { HomeView(store: router.store, filter: $router.filter, rows: rows, active: router.nav.tab == .home && path.isEmpty, toTop: router.toTop, anchor: path.isEmpty ? router.anchor : nil).modifier(DockRoom(dock: router.dock)) }
             }
             .modifier(RootBar(tab: tab))
             .navigationDestination(for: Screen.self) { screen in
                 switch screen {
-                case .cafe(let route): CafeView(route: route, member: router.member(route), store: router.store).id(route).modifier(DockRoom()).modifier(PhotoZoom(id: route)) // un autre café : un autre écran
-                case .list(let list): ListScreen(list: list, store: router.store).modifier(DockRoom())
-                case .passport(let screen): PassportDestination(screen: screen, active: router.nav.tab == tab && path.last == .passport(screen), model: router.passport).modifier(DockRoom())
-                case .web(let page): UnknownPage(path: router.nav.address(page)).modifier(DockRoom())
-                case .me(let screen): MeDestination(screen: screen, model: router.mine, store: router.store).modifier(DockRoom())
-                case .shop(let screen): ShopDestination(screen: screen, active: router.nav.tab == tab && path.last == .shop(screen), model: router.shop).modifier(DockRoom())
-                case .club(let screen): ClubDestination(screen: screen, active: router.nav.tab == tab && path.last == .club(screen), store: router.store).id(screen.page).modifier(DockRoom()) // un lien reçu remplace une page par une autre à la même place
+                case .cafe(let route): CafeView(route: route, member: router.member(route), store: router.store).id(route).modifier(DockRoom(dock: router.dock)).modifier(PhotoZoom(id: route)) // un autre café : un autre écran
+                case .list(let list): ListScreen(list: list, store: router.store).modifier(DockRoom(dock: router.dock))
+                case .passport(let screen): PassportDestination(screen: screen, active: router.nav.tab == tab && path.last == .passport(screen), model: router.passport).modifier(DockRoom(dock: router.dock))
+                case .web(let page): UnknownPage(path: router.nav.address(page)).modifier(DockRoom(dock: router.dock))
+                case .me(let screen): MeDestination(screen: screen, model: router.mine, store: router.store).modifier(DockRoom(dock: router.dock))
+                case .shop(let screen): ShopDestination(screen: screen, active: router.nav.tab == tab && path.last == .shop(screen), model: router.shop).modifier(DockRoom(dock: router.dock))
+                case .club(let screen): ClubDestination(screen: screen, active: router.nav.tab == tab && path.last == .club(screen), store: router.store).id(screen.page).modifier(DockRoom(dock: router.dock)) // un lien reçu remplace une page par une autre à la même place
                 }
             }
         }
-        .environment(\.photoSpace, photos)
-    }
-}
-
-/// Barre ouverte : le papier remonte en fondu dessous, une ligne qui défile s'efface avant elle. En grain : le contenu reprend tout l'écran, et
-/// seul un anneau de papier, net comme le bord d'un sticker, détache le grain de ce qui passe derrière. Le contenu, lui, ne bouge jamais.
-private struct DockFade: View {
-    @ObservedObject var dock: Dock
-    @Environment(\.accessibilityReduceMotion) private var still
-    private static let ring = DesignTokens.tabbarH + T.s2 * 2
-    var body: some View {
-        ZStack(alignment: .bottom) {
-            VStack(spacing: 0) {
-                LinearGradient(stops: [.init(color: T.crema.opacity(0), location: 0), .init(color: T.crema.opacity(0.88), location: 0.5), .init(color: T.crema, location: 1)], startPoint: .top, endPoint: .bottom)
-                    .frame(height: DesignTokens.dockFade)
-                Color.clear.frame(height: DesignTokens.dockRoom + T.s3 - DesignTokens.dockFade).background(T.crema) // descend jusqu'au bord de l'écran
-            }
-            .opacity(dock.collapsed ? 0 : 1)
-            Circle().fill(T.crema).frame(width: Self.ring, height: Self.ring)
-                .padding(.bottom, T.s1 - (Self.ring - DesignTokens.tabbarH) / 2) // centré sur le grain
-                .scaleEffect(dock.collapsed || still ? 1 : 0.6).opacity(dock.collapsed ? 1 : 0)
-        }
-        .animation(still ? Motion.change : Motion.morph, value: dock.collapsed)
-        .opacity(dock.typing ? 0 : 1).allowsHitTesting(false).accessibilityHidden(true)
+        .environment(\.photoSpace, photos).environment(\.shellTab, tab)
     }
 }
 
 /// La place de la barre, toujours la même, repliée ou non : rien ne bouge quand elle change, et rien ne finit dessous. Posée dans chaque écran natif :
-/// autour de la pile, elle ne descend pas jusqu'aux écrans. Une page du site reçoit la sienne par `--shell-bottom`.
+/// autour de la pile, elle ne descend pas jusqu'aux écrans. Pendant une saisie la barre s'efface, et l'action de l'écran se pose sur le clavier.
+/// Une page du site reçoit la sienne par `--shell-bottom`.
 private struct DockRoom: ViewModifier {
+    @ObservedObject var dock: Dock
     func body(content: Content) -> some View {
-        content.safeAreaInset(edge: .bottom, spacing: 0) { Color.clear.frame(height: DesignTokens.dockRoom).allowsHitTesting(false).accessibilityHidden(true) }
+        content.safeAreaInset(edge: .bottom, spacing: 0) { Color.clear.frame(height: dock.lifted ? 0 : DesignTokens.dockRoom).allowsHitTesting(false).accessibilityHidden(true) }
     }
 }
 
@@ -256,7 +234,11 @@ struct BarIcon: View {
 
 // MARK: Photo vers fiche
 
-extension EnvironmentValues { @Entry var photoSpace: Namespace.ID? }
+extension EnvironmentValues {
+    @Entry var photoSpace: Namespace.ID?
+    /// L'onglet où vit cet écran ; nil dans une feuille.
+    @Entry var shellTab: AppTab?
+}
 
 /// La photo touchée dans la liste. À partir d'iOS 18, elle grandit jusqu'à la fiche et y revient (zoom du système, geste compris). Avant, ou
 /// avec « Réduire les animations », la fiche arrive comme tout écran de la pile.

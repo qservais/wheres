@@ -33,7 +33,7 @@ struct MePage<Content: View>: View {
     @EnvironmentObject private var router: AppRouter
 
     var body: some View {
-        PageFrame(title: title, active: router.path.last == .me(screen), read: { await router.mine.follow(parts) }) { content }
+        PageFrame(title: title, active: router.path.last == .me(screen), read: { await router.mine.follow(parts) }, compact: screen != .toVisit) { content } // À visiter est une collection
     }
 }
 
@@ -46,10 +46,12 @@ struct PageFrame<Content: View>: View {
     let read: () async -> Void
     /// Faux : le contenu pose lui-même son PageTitle (un nom lu sur le site). Tant qu'il n'est pas là, la barre dit où l'on est.
     var titled = true
+    /// Utilitaire, réglage, détail, formulaire : le titre est dans la barre (PageBar).
+    var compact = false
     @ViewBuilder let content: Content
 
     var body: some View {
-        PageScroll(active: active, key: key, read: read, title: titled ? title : nil) { content }.modifier(PageBar(title: title))
+        PageScroll(active: active, key: key, read: read, title: titled ? title : nil) { content }.modifier(PageBar(title: title, compact: compact))
     }
 }
 

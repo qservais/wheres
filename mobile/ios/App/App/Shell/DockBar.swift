@@ -18,6 +18,14 @@ struct DockBar: View {
     private var height: CGFloat { DesignTokens.tabbarH }
 
     var body: some View {
+        ZStack(alignment: .bottom) {
+            if !dock.typing { slab.transition(.opacity) }
+            chrome
+        }
+        .animation(Motion.change, value: dock.typing)
+    }
+
+    private var chrome: some View {
         VStack(spacing: T.s2) {
             if let notice = dock.notice ?? router.waiting {
                 Notice(text: notice).transition(still ? .opacity : .move(edge: .bottom).combined(with: .opacity))
@@ -25,13 +33,26 @@ struct DockBar: View {
             if !dock.typing { bar.transition(still ? .opacity : .move(edge: .bottom).combined(with: .opacity)) }
         }
         .frame(maxWidth: .infinity)
-        .animation(Motion.change, value: dock.notice).animation(Motion.change, value: router.waiting).animation(Motion.change, value: dock.typing)
+        .animation(Motion.change, value: dock.notice).animation(Motion.change, value: router.waiting)
         .dynamicTypeSize(...DynamicTypeSize.xLarge) // comme une barre d'onglets du système : au-delà, la loupe de contenu (appui long)
     }
 
+    /// Là où la lecture s'arrête : une tranche de papier, coupée net, jusqu'au bord de l'écran. Elle descend avec le grain et rend cette hauteur à la
+    /// page ; la page, elle, ne bouge pas. Un doigt posé dessus ne touche rien de ce qu'elle couvre.
+    private var slab: some View {
+        T.crema.frame(height: DesignTokens.dockRoom).background(T.crema).contentShape(Rectangle())
+            .overlay(alignment: .top) { if !dock.footed(tab) { PaperEdge() } }
+            .offset(y: closed ? DesignTokens.dockRoom - (T.s1 - sink + DesignTokens.grain + T.s2) : 0)
+            .id(still && closed).transition(.opacity)
+            .animation(still ? Motion.change : Motion.morph, value: closed)
+            .accessibilityHidden(true)
+    }
+    /// Le grain se pose un peu plus bas que la barre, au-dessus de l'indicateur d'accueil. Sans indicateur, il n'y a pas où descendre.
+    private var sink: CGFloat { UIApplication.shared.connectedScenes.compactMap { ($0 as? UIWindowScene)?.keyWindow }.first.map { $0.safeAreaInsets.bottom > 0 ? DesignTokens.grainSink : 0 } ?? 0 }
+
     private var bar: some View {
-        ZStack {
-            surface
+        ZStack(alignment: .bottom) {
+            surface.offset(y: closed ? sink : 0)
             stamp.accessibilitySortPriority(-1) // posé sur la barre, jamais dans son verre ; dernier lu, donc au-dessus pour le doigt de VoiceOver
         }
         .frame(maxWidth: DesignTokens.dockMax)
@@ -50,7 +71,7 @@ struct DockBar: View {
                 .allowsHitTesting(!closed).accessibilityHidden(closed)
             bean
         }
-        .frame(width: closed ? height : width > 0 ? width : nil, height: height)
+        .frame(width: closed ? DesignTokens.grain : width > 0 ? width : nil, height: closed ? DesignTokens.grain : height)
         .clipShape(Capsule())
         .commandSurface(Capsule(), tint: closed ? T.cobalt : nil)
         .contentShape(Capsule())
@@ -61,11 +82,11 @@ struct DockBar: View {
         Button { Haptic.choice(); dock.open() } label: {
             Image("NavBean").resizable().frame(width: 26, height: 26).foregroundStyle(T.crema)
                 .rotationEffect(.degrees(closed || still ? 0 : -140)).scaleEffect(closed || still ? 1 : 0.4)
-                .frame(width: height, height: height).contentShape(Circle())
+                .frame(width: DesignTokens.grain, height: DesignTokens.grain).contentShape(Circle())
         }
         .buttonStyle(.plain)
         .opacity(closed ? 1 : 0).allowsHitTesting(closed).accessibilityHidden(!closed)
-        .accessibilityLabel("\(tab.title). Ouvrir la navigation")
+        .accessibilityLabel("\(tab.title). Afficher la navigation")
     }
 
     private var tabs: some View {

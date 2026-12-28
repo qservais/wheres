@@ -103,7 +103,7 @@ final class ExploreStore: ObservableObject {
             Task { await locate() } // à part : le geste de rafraîchissement n'attend pas le GPS
         } catch {
             if Task.isCancelled || (error as? URLError)?.code == .cancelled { return } // l'écran est parti : ce n'est pas une panne
-            if cafes.isEmpty { phase = .failed } else { staleSince = lastSuccess ?? .distantPast }
+            if cafes.isEmpty { phase = .failed } else { staleSince = lastSuccess ?? .distantPast; cafes = cafes.map { var c = $0; c.stale = true; return c } }
         }
     }
 
