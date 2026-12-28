@@ -11,7 +11,7 @@ const limited = rateLimiter(20);
 
 /**
  * Visites passées (souvenirs). Deux formes :
- * - JSON `{ items: [{ cafeId, visitedOn? }] }` (visitedOn : 'AAAA-MM-JJ', 'AAAA-MM', absent = date inconnue) ;
+ * - JSON `{ cle?, items: [{ cafeId, visitedOn? }] }` (visitedOn : 'AAAA-MM-JJ', 'AAAA-MM', absent = date inconnue ; cle : même envoi, même clé, compté une fois) ;
  * - formulaire : `cafeId` répété, `when-<cafeId>` = 'AAAA-MM' ou vide (date inconnue), `next?`.
  * Réponse JSON (Accept: application/json) : { added, woffees, newBadges, stickers, completedCities } (stickers : les mêmes que newBadges, nommés et dessinés),
  * sinon 303 vers `next?souvenirs=…&woffees=…&timbres=…&ville=…`.
@@ -23,9 +23,14 @@ export const POST: APIRoute = async (ctx) => {
 
   let items: PastVisitInput[];
   let next = '';
+  let key: string | undefined;
   if (isJson) {
-    const body = (await ctx.request.json().catch(() => null)) as { items?: unknown } | null;
+    const body = (await ctx.request.json().catch(() => null)) as { items?: unknown; cle?: unknown } | null;
     if (!Array.isArray(body?.items)) return new Response('JSON invalide', { status: 400 });
+    if (body.cle != null) {
+      if (typeof body.cle !== 'string' || !/^[\w-]{8,64}$/.test(body.cle)) return new Response('Clé d’envoi invalide', { status: 422 });
+      key = body.cle;
+    }
     items = body.items.map((i) => ({ cafeId: String(i?.cafeId ?? ''), visitedOn: i?.visitedOn ? String(i.visitedOn) : null }));
   } else {
     const form = await ctx.request.formData().catch(() => null);
@@ -38,7 +43,7 @@ export const POST: APIRoute = async (ctx) => {
 
   let r;
   try {
-    r = await addPastVisits(getDb(env), user.id, items);
+    r = await addPastVisits(getDb(env), user.id, items, new Date(), key);
   } catch (e) {
     if (e instanceof NotFoundError) return new Response('Café introuvable', { status: 404 });
     if (e instanceof InvalidVisitError) return new Response('Date invalide : ni dans le futur, ni avant 2000.', { status: 422 });

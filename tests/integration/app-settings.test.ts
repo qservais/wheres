@@ -7,7 +7,7 @@ import { callAuth, getAuth } from '../../src/auth/auth';
 import { GET, POST } from '../../src/pages/api/me/settings';
 import { POST as remove } from '../../src/pages/api/account/delete';
 import { callApp, cookieJar } from '../helpers/app';
-import { NOW, seedUser, seedWorld } from '../helpers/fixtures';
+import { apiCtx, NOW, seedUser, seedWorld } from '../helpers/fixtures';
 
 let db: Db, ada: Awaited<ReturnType<typeof seedUser>>, zoe: typeof ada;
 beforeEach(async () => { db = await seedWorld(3); await db.delete(s.user); [ada, zoe] = [await seedUser(db, 'ada'), await seedUser(db, 'zoe')]; });
@@ -64,6 +64,21 @@ it('supprimer son compte : connexion récente exigée, en JSON comme en page', a
   expect(await callApp(remove, { user: ada, form: {}, age: 1 })).toMatchObject({ status: 200, body: { deleted: true } });
   expect([await row('ada'), !!(await row('zoe'))]).toEqual([undefined, true]);
   expect(await callApp(remove, { user: zoe, form: {}, html: true })).toMatchObject({ status: 303, location: '/fr/?compte=supprime' });
+});
+
+it('supprimer son compte : `who` d’un autre compte refusé, rien d’effacé ; le bon ou aucun passe', async () => {
+  const [un, deux] = [await seedUser(db, 'membre-numero-1'), await seedUser(db, 'autre-numero-2')];
+  const send = async (user: typeof un, body: object) => {
+    const ctx = apiCtx(new Request('https://wheres.coffee/api/account/delete/', { method: 'POST', body: JSON.stringify(body), headers: { 'content-type': 'application/json', accept: 'application/json' } }), user);
+    ctx.locals.sessionStart = new Date();
+    const res = await (remove as (c: unknown) => Promise<Response>)(ctx);
+    return [res.status, await res.json()];
+  };
+  expect(await send(deux, { who: 'membre-n' })).toEqual([409, { error: 'autre_compte' }]);
+  expect(await send(deux, { who: '' })).toEqual([409, { error: 'autre_compte' }]);
+  expect(await row(deux.id)).toBeTruthy();
+  expect(await send(un, { who: 'membre-n' })).toEqual([200, { deleted: true }]);
+  expect(await send(deux, {})).toEqual([200, { deleted: true }]);
 });
 
 it('connexion par code et déconnexion : les routes de Better Auth suffisent à l’app, avec l’en-tête Origin', async () => {
