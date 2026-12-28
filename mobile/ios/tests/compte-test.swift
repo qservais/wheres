@@ -75,6 +75,7 @@ import Foundation
         precondition(named.title == "−5% sur un café" && named.cafe == "Café Exemple\u{00A0}· Le Coin", "comme le site")
         let fine: [String: Any] = ["notifications": true, "location": true, "precise": true, "lockScreen": true, "failed": 0, "cafes": [1, 2]]
         precondition(Rappel.watch(fine) == "2 cafés sous surveillance." && Rappel.watch(fine.merging(["precise": false]) { $1 }).contains("approximative") && Rappel.watch([:]).contains("coupées"))
+        precondition(IdentityField(refusal: "Ce pseudo est déjà pris.") == .handle && IdentityField(refusal: "Le nom public fait 40 caractères au plus.") == .name && IdentityField(refusal: "Le service ne répond pas.") == nil, "chaque refus sous son champ")
         precondition(Rappel.bons([bon("A", "2027-01-10T23:00:00.000Z")!, bon("B", "2027-01-10T23:00:00.000Z")!], now: now).map(\.title) == ["Tes bons se terminent bientôt"])
     }
 }

@@ -32,7 +32,7 @@ final class Reminders: ObservableObject {
         await router.call("return Object.fromEntries(keys.map((k) => [k, localStorage.getItem(k)]).filter(([, v]) => v !== null));", arguments: ["keys": Rappel.allCases.map(\.flag) + [Self.nearbyMe]])?.compactMapValues { $0 as? String }
     }
     private func flag(_ key: String, _ value: String?) async throws {
-        guard await router.call("value === null ? localStorage.removeItem(key) : localStorage.setItem(key, value); return { ok: true };", arguments: ["key": key, "value": value ?? NSNull()]) != nil else { throw Failed(text: "Pas de réponse du site. Réessaie dans un instant.") }
+        guard await router.call("value === null ? localStorage.removeItem(key) : localStorage.setItem(key, value); return { ok: true };", arguments: ["key": key, "value": value ?? NSNull()]) != nil else { throw Failed(text: "Le service ne répond pas. Réessaie dans un instant.") }
     }
     private static let nearbyMe = "wc:app:nearby-me"
 
@@ -84,7 +84,7 @@ final class Reminders: ObservableObject {
             try await flag(r.flag, Self.day(now))
         case .bons:
             let life = life
-            guard let answer = await router.relay("/api/shop/"), answer.status == 200 else { throw Failed(text: "Pas de réponse du site. Réessaie dans un instant.") }
+            guard let answer = await router.relay("/api/shop/"), answer.status == 200 else { throw Failed(text: "Le service ne répond pas. Réessaie dans un instant.") }
             guard life == self.life, router.who ?? "" == who else { return } // un autre compte est arrivé entre-temps : la prochaine mise à jour est la sienne
             center.removePendingNotificationRequests(withIdentifiers: r.ids)
             try await schedule(Rappel.bons((answer.body["redemptions"] as? [[String: Any]] ?? []).compactMap(Rappel.Bon.init), now: now))

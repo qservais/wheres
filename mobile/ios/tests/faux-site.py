@@ -133,7 +133,7 @@ def me_route(name, s):
     new = s == "neuf"
     if name == "":
         saved = [i for i, _, _ in SAVED if ("/api/favorites/", i) in toggled]
-        return {"name": "Essai" if new else "@essai-fictif", "initial": "E", "image": None, "woffees": 0 if new else faux_passeport.state["woffees"], "profileUrl": None if new else "/fr/membres/essai-fictif/", "manager": s in ("gerant", "vieux", "concurrent"), "admin": s in ("gerant", "vieux"),
+        return {"name": "Essai" if new else "@essai-fictif", "initial": "E", "image": None, "woffees": 0 if new else faux_passeport.state["woffees"], "profileUrl": None if new else "/fr/membres/essai-fictif/", "manager": s in ("gerant", "vieux", "concurrent", "attend"), "admin": s in ("gerant", "vieux"),
                 "counts": {"passages": 0, "cafes": 0, "stickers": 0, "toVisit": 0 if new else len(saved), "friendRequests": 0 if new else len(incoming), "gestion": 3 if s == "gerant" else 0}}
     if name == "friends":
         board = [] if new or not friends else [{"rank": 1, "name": "noe-fictif", "cafes": 4, "me": False}, {"rank": 2, "name": "essai-fictif", "cafes": 3, "me": True}]
@@ -230,7 +230,7 @@ class Site(BaseHTTPRequestHandler):
             return self.reply(200, None if scenario() == "invite" else {"id": "01ESSAI0", "since": since})
         if url.path == "/api/auth/list-accounts":  # « apple » : le membre se connecte avec Apple (identifiant inventé)
             return self.reply(503, {}) if scenario() in ("panne", "indispo") else self.reply(401, {}) if scenario() == "invite" else self.reply(200, [{"providerId": "apple", "accountId": "000000.essai"}] if scenario() == "apple" else [])
-        mine = faux_ecrire.get(url.path, url.query, scenario()) or faux_club.get(url.path, url.query, scenario(), {"friends": friends, "incoming": incoming, "outgoing": outgoing}) or faux_passeport.get(url.path, url.query, scenario())
+        mine = faux_club.get(url.path, url.query, scenario(), {"friends": friends, "incoming": incoming, "outgoing": outgoing}) or faux_ecrire.get(url.path, url.query, scenario()) or faux_passeport.get(url.path, url.query, scenario())
         if mine:
             return self.reply(*mine)
         if url.path == "/api/favorites/" and scenario() == "favoris":

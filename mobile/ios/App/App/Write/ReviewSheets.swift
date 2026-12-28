@@ -16,7 +16,7 @@ struct ReviewSheet: View {
                 switch heard.shown {
                 case .waiting: Waiting(label: "Chargement", atOnce: true).frame(height: 240)
                 case .guest: guest
-                case .failed: StateMessage(title: "Pas de réponse du site", text: "Rien n’est perdu. Vérifie ta connexion, puis réessaie.") { Button("Réessayer") { heard.retrying(); Task { await load() } }.buttonStyle(ActStyle()) }
+                case .failed: Unavailable(kept: "Rien n’est perdu.") { heard.retrying(); Task { await load() } }
                 case .ready(let page): if page.canWrite { form(page) } else { confirm }; if page.mine != nil { remove }
                 }
             }

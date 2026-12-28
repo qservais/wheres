@@ -6,7 +6,7 @@ import UIKit
 extension Cachet.Ink { var color: Color { switch self { case .tomate: T.tomate; case .cobalt: T.cobalt; case .espresso: T.espresso } } }
 
 /// Le contour d'un cachet : les dix matrices du site, en traits.
-private struct CachetEdge: Shape {
+struct CachetEdge: Shape {
     let frame: Cachet.Frame
     func path(in r: CGRect) -> Path {
         func points(_ p: [(Double, Double)]) -> Path { Path { b in b.addLines(p.map { CGPoint(x: r.minX + r.width * $0.0, y: r.minY + r.height * $0.1) }); b.closeSubpath() } }
