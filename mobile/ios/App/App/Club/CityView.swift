@@ -268,7 +268,7 @@ struct OpenDayView: View {
                     if store.phase == .failed { StateMessage(title: "La liste n’a pas pu être chargée.", text: "Vérifie ta connexion, puis réessaie.", drawing: "Pluie") { Button("Réessayer") { Task { await store.refresh() } }.buttonStyle(ActStyle()) } } else { Waiting(label: "Chargement").frame(height: 240) }
                 }
                 ForEach(OpenDay.groups(store.cafes, on: date, now: now), id: \.group) { g in
-                    MeGroup(title: g.group.title) {
+                    MeGroup(title: g.group.title(saved: g.rows.contains { $0.cafe.stale == true })) {
                         ForEach(g.rows) { r in
                             NavigationLink(value: Screen.cafe(r.cafe.route)) { NavRow(title: r.cafe.name, detail: [r.text, r.cafe.quartier ?? ""].filter { !$0.isEmpty }.joined(separator: " · ")) }.buttonStyle(PressStyle())
                         }

@@ -24,9 +24,9 @@ final class Dock: ObservableObject {
     #endif
 
     /// Les écrans affichés qui portent leur action en bas (ActionFooter), par onglet : la coupe est la leur, la tranche n'en trace pas une seconde.
-    @Published private var feet: [AppTab: Int] = [:]
-    func footed(_ tab: AppTab) -> Bool { feet[tab, default: 0] > 0 }
-    func foot(_ tab: AppTab?, _ here: Bool) { if let tab { feet[tab, default: 0] += here ? 1 : -1 } }
+    @Published private var feet = Feet()
+    func footed(_ tab: AppTab) -> Bool { feet.on(tab) }
+    func foot(_ tab: AppTab?, _ id: UUID, _ here: Bool) { if let tab, feet.has(id, tab) != here { feet.set(id, tab, here) } }
 
     func keyboard(up: Bool, inSheet: Bool) { if typing != up { typing = up }; if lifted != (up && !inSheet) { lifted = up && !inSheet } }
 

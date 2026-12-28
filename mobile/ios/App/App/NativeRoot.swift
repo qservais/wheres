@@ -116,7 +116,12 @@ final class AppRouter: NSObject, ObservableObject, WKScriptMessageHandler {
     func watchNetwork() {
         network.pathUpdateHandler = { path in
             let up = path.status == .satisfied
-            Task { @MainActor in if AppRouter.shared.dock.online != up { AppRouter.shared.dock.online = up }; if AppRouter.shared.map.network(up: up) { AppRouter.shared.reread(); AppRouter.shared.passport.outdated() } }
+            Task { @MainActor in
+                let router = AppRouter.shared
+                if router.dock.online != up { router.dock.online = up }
+                if !up { router.store.saved() }
+                if router.map.network(up: up) { router.reread(); router.passport.outdated(); await router.store.refreshIfOld() }
+            }
         }
         network.start(queue: .main)
     }

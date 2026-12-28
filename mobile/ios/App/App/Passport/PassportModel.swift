@@ -56,8 +56,8 @@ final class PassportModel: ObservableObject {
         Task { shown() } // l'écran affiché se relit : invité, ou le nouveau membre
     }
 
-    /// Avant sa première ouverture : la page est prête quand on y vient. Elle se relit alors, stickers compris.
-    func ahead() { guard heard.value == nil, reading == nil else { return }; let mine = life; Task { _ = await load(mine) } }
+    /// Avant sa première ouverture : la page est prête quand on y vient. Elle se relit alors, stickers compris, et cette lecture-ci s'arrête.
+    func ahead() { guard heard.shown == .waiting, reading == nil else { return }; let mine = life; reading = Task { _ = await load(mine, ahead: true) } }
 
     /// Un écran du Passeport ouvert hors de son onglet : lire, sans rien demander d'autre qu'à l'onglet.
     func load() { if stale { claim.opened(); read() } }
@@ -80,12 +80,15 @@ final class PassportModel: ObservableObject {
     private var lost: Set<String>?
     /// Ce que les widgets et iMessage ont reçu pour la dernière fois.
     private var pocket: [String]?
-    /// Vrai : le Passeport est là, à jour.
-    private func load(_ mine: Int) async -> Bool {
+    /// Vrai : le Passeport est là, à jour. `ahead` : personne ne regarde encore, un échec se tait et l'onglet attendra sa propre lecture.
+    private func load(_ mine: Int, ahead: Bool = false) async -> Bool {
         let answer = await router.relay("/api/me/passport/")
         guard mine == life, !Task.isCancelled else { return false }
         if answer?.status == 200 { router.learned(signedIn: answer?.body["signedIn"] as? Bool) } // un départ appris ici efface tout d'abord (`forget`)
-        heard.hear(answer, Passport.init)
+        var next = heard
+        next.hear(answer, Passport.init)
+        if ahead, next.shown == .failed { return false }
+        heard = next
         guard mine == life, !heard.late, let p = heard.value else { stale = heard.shown != .guest; return false }
         if let n = p.woffees, n != router.woffees { router.woffees = n }
         if router.initial == nil { Task { await router.readMe() } }

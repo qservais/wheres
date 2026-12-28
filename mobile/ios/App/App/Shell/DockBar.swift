@@ -115,6 +115,7 @@ private struct DockFace: View {
             Capsule().fill(T.cobalt).frame(width: wide, height: size.height).offset(x: from * (1 - k))
             row { mark($0).foregroundStyle(T.crema) }.frame(width: max(0, width)).opacity(fold.word)
                 .mask { Capsule().frame(width: wide, height: size.height).offset(x: from * (1 - k)) }
+                .accessibilityHidden(true) // le même mot que l'onglet dessous
             Button { Haptic.choice(); dock.open() } label: {
                 // Il roule sans glisser : un tour de grain pour chaque tour de chemin.
                 Image("NavBean").resizable().frame(width: 26, height: 26).foregroundStyle(T.crema)
@@ -165,7 +166,7 @@ private struct DockFace: View {
 
     /// Un disque Miel, plus haut que la barre : ni la forme, ni la couleur, ni la place d'un onglet. Il fond dans le grain quand elle se referme.
     private func stamp(_ fold: Fold) -> some View {
-        Button { router.stampHere() } label: {
+        Button { if self.fold.open { router.stampHere() } } label: { // avant, il prend le doigt sans rien faire : rien ne passe à la page. `self` : le trajet vrai, le fondu calme dessine toujours la barre posée
             ZStack { if router.waiting != nil { ProgressView().tint(T.cobalt).accessibilityLabel("Un instant") } else { Image("NavStamp").resizable().frame(width: 28, height: 28).foregroundStyle(T.cobalt) } }
                 .frame(width: DesignTokens.stamp, height: DesignTokens.stamp)
                 .background(Circle().fill(T.miel)).overlay(Circle().strokeBorder(T.cobalt, lineWidth: T.stroke)).contentShape(Circle())
@@ -180,18 +181,6 @@ private struct DockFace: View {
     }
 }
 
-/// Où en est la barre, de ses onglets (0) au grain (1), et ce que chaque pièce en fait. Trois temps qui se chevauchent : pictos et mots s'éteignent,
-/// le papier se referme pendant que la pilule va au centre, le grain roule et se pose. À l'ouverture, les mêmes à rebours.
-struct Fold: Equatable {
-    let p: Double
-    private func span(_ a: Double, _ b: Double) -> Double { min(1, max(0, (p - a) / (b - a))) }
-    var tabs: Double { 1 - span(0.02, 0.16) }
-    /// Pleins avant la toute fin : le ressort s'y attarde. Dans la pilule : le mot sort, puis le grain entre, avant qu'elle parte. Jamais l'un sur l'autre.
-    var word: Double { 1 - span(0.02, 0.08) }
-    var bean: Double { span(0.07, 0.13) }
-    var close: Double { span(0.08, 1) }
-    var dive: Double { span(0, 0.6) }
-}
 /// Donne à la barre son état de chaque image, plutôt que ses deux bouts.
 private struct Folding: ViewModifier, Animatable {
     var p: Double

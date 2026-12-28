@@ -106,7 +106,8 @@ struct CityGuide: Decodable, Equatable {
 enum OpenDay {
     enum Group: Int, CaseIterable {
         case now, later, open, unsure, closed
-        var title: String { switch self { case .now: "Ouverts maintenant"; case .later: "Ouvrent plus tard"; case .open: "Ouverts"; case .unsure: "Horaires à confirmer"; case .closed: "Fermés" } }
+        /// `saved` : la liste vient du téléphone. L'heure se lit, le présent ne s'affirme pas.
+        func title(saved: Bool) -> String { switch self { case .now: saved ? "Ouverts selon l’horaire" : "Ouverts maintenant"; case .later: "Ouvrent plus tard"; case .open: "Ouverts"; case .unsure: "Horaires à confirmer"; case .closed: saved ? "Fermés selon l’horaire" : "Fermés" } }
     }
     struct Row: Identifiable { let cafe: Cafe; let group: Group; let text: String; var id: String { cafe.id } }
 

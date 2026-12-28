@@ -100,7 +100,7 @@ final class ExploreStore: ObservableObject {
     func refresh() async { _ = await reading.run(turn: AppRouter.shared.dock.online ? 1 : 0) { await self.read(); return true } }
     private let reading = Lecture()
     private func read() async {
-        refreshing = true
+        refreshing = AppRouter.shared.dock.online // hors ligne, rien à attendre : le bandeau reste dit
         defer { refreshing = false }
         do {
             let data = try await API.get(API.list)
@@ -114,8 +114,14 @@ final class ExploreStore: ObservableObject {
             Task { await locate() } // à part : le geste de rafraîchissement n'attend pas le GPS
         } catch {
             if Task.isCancelled || (error as? URLError)?.code == .cancelled { return } // l'écran est parti : ce n'est pas une panne
-            if cafes.isEmpty { phase = .failed } else { staleSince = lastSuccess ?? .distantPast; cafes = cafes.map { var c = $0; c.stale = true; return c } }
+            if cafes.isEmpty { phase = .failed } else { saved() }
         }
+    }
+
+    /// Ce qu'on montre vient du téléphone. Dit dès que le réseau part, sans attendre qu'une lecture échoue.
+    func saved() {
+        guard !cafes.isEmpty, staleSince == nil || cafes.contains(where: { $0.stale != true }) else { return }
+        staleSince = lastSuccess ?? .distantPast; cafes = cafes.map { var c = $0; c.stale = true; return c }
     }
 
     /// La première réponse, liste ou échec : un lien reçu au lancement attend de savoir si son café est dans le guide.
