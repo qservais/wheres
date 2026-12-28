@@ -90,7 +90,7 @@ export async function passportView(db: Db, me: SessionUser) {
   };
 }
 
-/** Un bon sans son code : le code ne sort que sur le bon lui-même, à `url`. */
+/** Un bon sans son code : le code ne sort que sur le bon lui-même, à `url` ou par `bonDetail`. */
 const bonView = (r: Awaited<ReturnType<typeof myRedemptions>>[number], now: Date) => ({
   id: r.id, offerId: r.offerId, title: offerText(r.title), state: bonState(r, now), counter: r.counter,
   lastDay: lastCivilDay(r.endsAt), usedOn: r.usedAt && civilDay(r.usedAt),
@@ -125,6 +125,12 @@ export async function cafeBon(db: Db, me: SessionUser, cafeId: string, now = new
   const bons = (await myRedemptions(db, me.id)).filter((r) => r.cafeId === cafeId && bonState(r, now) === 'active')
     .sort((a, b) => (a.endsAt ? +a.endsAt : Infinity) - (b.endsAt ? +b.endsAt : Infinity) || +a.createdAt - +b.createdAt);
   return { count: bons.length, bon: bons.length ? bonView(bons[0], now) : null };
+}
+
+/** Un bon à présenter : la seule lecture qui porte un code, pour son membre et tant qu'il est à utiliser. */
+export async function bonDetail(db: Db, me: SessionUser, id: string, now = new Date()) {
+  const r = (await myRedemptions(db, me.id)).find((b) => b.id === id);
+  return { bon: r ? { ...bonView(r, now), description: r.description && offerText(r.description), gotOn: civilDay(r.createdAt), code: bonState(r, now) === 'active' ? r.code : null } : null };
 }
 
 /** À visiter, dans l'ordre de la page. Photo, horaires et position : déjà dans /api/cafes.json, par `id` ; un café fermé pour de bon n'y est plus. */

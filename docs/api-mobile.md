@@ -162,6 +162,7 @@ Deux écritures communes au site ont lieu avant la route, dans `src/middleware.t
 | `GET /api/me/passport/` | Passeport : villes, passages récents, stickers, objectifs, série, quête | 0, 17 |
 | `GET /api/me/shop/` | Boutique : solde, mes bons, stickers en vente, offres | 1, 4 |
 | `GET /api/me/bons/?cafeId=` | « Présenter mon bon » : un bon utilisable à cette adresse, ou `null` | 0, 1 |
+| `GET /api/me/bons/{id}/` | Un seul bon à présenter, avec son code | 0, 1 |
 | `GET /api/me/favorites/` | À visiter, puis déjà visités | 0, 2 |
 | `GET /api/me/journal/` | Mon journal, filtré ou pour un seul café, avec mes notes et mes photos | 0, 3 (2 avec `cafeId` ou `apres`) |
 | `GET /api/me/year/` | Mon année en cafés | 0, 3 (jusqu'à 14 si un sticker date de l'année) |
@@ -211,7 +212,8 @@ S'y ajoute la lecture de la session, commune à toutes les routes. Le détail pu
   "offers": [{ "id": "01OFFRE", "title": "Un filtre offert", "description": null, "price": 130, "stock": 12, "lastDay": null, "validityDays": 30, "cooldownDays": 30, "once": false, "state": "held", "missing": 0, "againOn": null, "bons": ["01BON"], "sticker": null, "cafe": { "id": "01EXEMPLE", "slug": "kawa", "name": "Kawa", "address": "Rue Hors-Château 5", "citySlug": "liege" } }] }
 ```
 
-- `bons` : à utiliser d'abord, puis utilisés et expirés. Jamais de code : il se lit sur le bon, à `url`. `counter` : code comptoir, que le membre déclare utilisé lui-même. `lastDay` : dernier jour compris.
+- `bons` : à utiliser d'abord, puis utilisés et expirés. Jamais de code : il se lit sur le bon, à `url` ou par `GET /api/me/bons/{id}/`. `counter` : code comptoir, que le membre déclare utilisé lui-même. `lastDay` : dernier jour compris.
+- **Bon à présenter**, `GET /api/me/bons/{id}/` : `{ "signedIn": true, "bon": { …un bon comme ci-dessus, "description": null, "gotOn": "2026-12-26", "code": "BBBB-2222" } }`. `code` est `null` dès que le bon est utilisé ou expiré ; `bon` est `null` s'il n'existe pas ou appartient à un autre membre. L'app demande le code à l'ouverture du bon, ne l'enregistre pas sur l'appareil, ne l'écrit pas dans ses journaux et l'oublie quand l'écran se ferme ou que le membre se déconnecte.
 - `rules` et `rulesNote` : « Gagner des woffees », `[{ "woffees": 30, "label": "Première visite confirmée sur place d’un café" }]`, aussi pour un invité. L'app n'écrit aucun montant elle-même.
 - État d'un sticker : `owned`, `locked` (obtenir `requires` d'abord), `guest`, `missing` (il manque `missing` woffees), `available`.
 - État d'une offre : `held` (un bon à utiliser d'abord), `once_done`, `later` (dès `againOn`), `sold_out`, `missing`, `guest`, `available`. Le serveur garde le dernier mot à l'échange.
