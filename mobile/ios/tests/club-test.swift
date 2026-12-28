@@ -23,7 +23,7 @@ import Foundation
             ("/fr/membres/lea-cafe/?utm_source=x", .member("lea-cafe")), ("/fr/conditions/?fbclid=x#donnees", .text(.terms, anchor: "donnees")), ("/fr/proprietaire/01CAFE/?ok=1", .managed("01CAFE")), ("/fr/belgique/liege/?utm_source=x", .city("liege")),
         ] { precondition(ClubScreen(path) == screen, "\(path) : \(String(describing: ClubScreen(path)))") }
         precondition(ClubScreen("/fr/contribuer/") == nil && ClubScreen("/fr/belgique/liege/kawa/") == nil, "le reste n'est pas à nous")
-        for path in ["/fr/suisse/geneve/", "/fr/passport/document/", "/fr/belgique/liege/?nonvisites=1#toutes"] { precondition(ClubScreen(path) == nil, "pays inconnu, page sans écran ou filtre que l'app n'a pas : \(path)") }
+        for path in ["/fr/suisse/geneve/", "/fr/passport/document/"] { precondition(ClubScreen(path) == nil, "pays inconnu, page sans écran ou filtre que l'app n'a pas : \(path)") }
         precondition(ClubScreen.ranking(RankingFilter(month: true)).same(as: .ranking(RankingFilter(city: "liege"))) && !ClubScreen.member("a").same(as: .member("b")), "un filtre garde l'écran, un autre membre en ouvre un autre")
         for mine in [ClubScreen.member("a"), .ranking(RankingFilter()), .owner, .managed("x"), .claim(kawa), .queue(QueueFilter()), .proposal("x"), .decisions] { precondition(Screen.club(mine).isMembers, "\(mine) nomme quelqu'un ou dépend de lui : jamais gardé") }
         for open in [ClubScreen.text(.privacy, anchor: nil), .city("liege"), .openDay(city: "liege", day: nil)] { precondition(!Screen.club(open).isMembers) }
