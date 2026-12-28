@@ -90,6 +90,12 @@
 		C0FFEE21930000000000011A /* Prix.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0FFEE21930000000000001A /* Prix.swift */; };
 		C0FFEE21930000000000011B /* JournalView.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0FFEE21930000000000001B /* JournalView.swift */; };
 		C0FFEE21930000000000011C /* Fiche.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0FFEE21930000000000001C /* Fiche.swift */; };
+		C0FFEE219700000000000101 /* ShopKit.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0FFEE219700000000000001 /* ShopKit.swift */; };
+		C0FFEE219700000000000102 /* ShopModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0FFEE219700000000000002 /* ShopModel.swift */; };
+		C0FFEE219700000000000103 /* ShopView.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0FFEE219700000000000003 /* ShopView.swift */; };
+		C0FFEE219700000000000104 /* ExchangeSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0FFEE219700000000000004 /* ExchangeSheet.swift */; };
+		C0FFEE219700000000000105 /* BonView.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0FFEE219700000000000005 /* BonView.swift */; };
+		C0FFEE219700000000000107 /* Shop.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0FFEE219700000000000007 /* Shop.swift */; };
 		C0FFEE219600000000000101 /* MeModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0FFEE219600000000000001 /* MeModel.swift */; };
 		C0FFEE219600000000000102 /* MeKit.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0FFEE219600000000000002 /* MeKit.swift */; };
 		C0FFEE219600000000000103 /* MeHome.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0FFEE219600000000000003 /* MeHome.swift */; };
@@ -215,6 +221,12 @@
 		C0FFEE21930000000000001A /* Prix.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Prix.swift"; sourceTree = "<group>"; };
 		C0FFEE21930000000000001B /* JournalView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "JournalView.swift"; sourceTree = "<group>"; };
 		C0FFEE21930000000000001C /* Fiche.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Fiche.swift"; sourceTree = "<group>"; };
+		C0FFEE219700000000000001 /* ShopKit.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "ShopKit.swift"; sourceTree = "<group>"; };
+		C0FFEE219700000000000002 /* ShopModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "ShopModel.swift"; sourceTree = "<group>"; };
+		C0FFEE219700000000000003 /* ShopView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "ShopView.swift"; sourceTree = "<group>"; };
+		C0FFEE219700000000000004 /* ExchangeSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "ExchangeSheet.swift"; sourceTree = "<group>"; };
+		C0FFEE219700000000000005 /* BonView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "BonView.swift"; sourceTree = "<group>"; };
+		C0FFEE219700000000000007 /* Shop.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Shop.swift"; sourceTree = "<group>"; };
 		C0FFEE219600000000000001 /* MeModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "MeModel.swift"; sourceTree = "<group>"; };
 		C0FFEE219600000000000002 /* MeKit.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "MeKit.swift"; sourceTree = "<group>"; };
 		C0FFEE219600000000000003 /* MeHome.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "MeHome.swift"; sourceTree = "<group>"; };
@@ -330,6 +342,18 @@
 			path = Fiche;
 			sourceTree = "<group>";
 		};
+		C0FFEE2197000000000000F0 /* Shop */ = {
+			isa = PBXGroup;
+			children = (
+				C0FFEE219700000000000001 /* ShopKit.swift */,
+				C0FFEE219700000000000002 /* ShopModel.swift */,
+				C0FFEE219700000000000003 /* ShopView.swift */,
+				C0FFEE219700000000000004 /* ExchangeSheet.swift */,
+				C0FFEE219700000000000005 /* BonView.swift */,
+			);
+			path = "Shop";
+			sourceTree = "<group>";
+		};
 		C0FFEE0000000000000000C5 /* Stickers */ = {
 			isa = PBXGroup;
 			children = (
@@ -370,6 +394,7 @@
 				C0FFEE219500000000000050 /* Passport */,
 				C0FFEE219400000000000005 /* Map */,
 				C0FFEE21930000000000001D /* Fiche */,
+				C0FFEE2197000000000000F0 /* Shop */,
 				C0FFEE2196000000000000F0 /* Me */,
 				9575E846302683BC004C1ED7 /* CapacitorView.swift */,
 				9575E844302683A6004C1ED7 /* App.swift */,
@@ -407,6 +432,7 @@
 				C0FFEE219500000000000009 /* Passport.swift */,
 				C0FFEE219400000000000006 /* MapContext.swift */,
 				C0FFEE21930000000000001C /* Fiche.swift */,
+				C0FFEE219700000000000007 /* Shop.swift */,
 				C0FFEE219600000000000008 /* Me.swift */,
 				C0FFEE0000000000000000F1 /* CoffeeTour.swift */,
 				C0FFEE0000000000000000B2 /* StickerBook.swift */,
@@ -655,6 +681,12 @@
 				C0FFEE21930000000000011A /* Prix.swift in Sources */,
 				C0FFEE21930000000000011B /* JournalView.swift in Sources */,
 				C0FFEE21930000000000011C /* Fiche.swift in Sources */,
+				C0FFEE219700000000000101 /* ShopKit.swift in Sources */,
+				C0FFEE219700000000000102 /* ShopModel.swift in Sources */,
+				C0FFEE219700000000000103 /* ShopView.swift in Sources */,
+				C0FFEE219700000000000104 /* ExchangeSheet.swift in Sources */,
+				C0FFEE219700000000000105 /* BonView.swift in Sources */,
+				C0FFEE219700000000000107 /* Shop.swift in Sources */,
 				C0FFEE219600000000000101 /* MeModel.swift in Sources */,
 				C0FFEE219600000000000102 /* MeKit.swift in Sources */,
 				C0FFEE219600000000000103 /* MeHome.swift in Sources */,

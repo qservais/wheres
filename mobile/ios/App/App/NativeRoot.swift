@@ -56,6 +56,8 @@ final class AppRouter: NSObject, ObservableObject, WKScriptMessageHandler {
     /// Moi, À visiter et leurs écrans (App/Me/).
     private(set) lazy var mine = MeModel(router: self)
     private(set) lazy var passport = PassportModel(router: self)
+    /// La Boutique et les bons (App/Shop/).
+    private(set) lazy var shop = ShopModel(router: self)
     @Published var woffees: Int?
     @Published var initial: String?
     @Published var wish: Wish?
@@ -106,11 +108,11 @@ final class AppRouter: NSObject, ObservableObject, WKScriptMessageHandler {
         network.start(queue: .main)
     }
     /// Une page du site est à l'écran : ce que les fiches ouvertes savent des avis se vérifie au retour.
-    func doubtMembers() { members.values.forEach { $0.doubt() }; mine.doubt() }
+    func doubtMembers() { members.values.forEach { $0.doubt() }; mine.doubt(); shop.doubt() }
     /// Le membre est parti, ou un autre est là : rien du précédent ne reste, ni à l'écran, ni dans les images gardées, ni dans une intention.
     private func forgetMember() {
         woffees = nil; initial = nil; wish = nil
-        members.values.forEach { $0.forget() }; mine.forget()
+        members.values.forEach { $0.forget() }; mine.forget(); shop.forget()
         if Self.isV3 { nav.dropOthersPages(); stage.forget(); map.visited = []; passport.forget(); emptyPocket() }
         // Une page du site garde ses images sur le disque, photos du journal comprises. Ni cookies ni stockage local : une connexion qui vient de s'ouvrir tient.
         WKWebsiteDataStore.default().removeData(ofTypes: [WKWebsiteDataTypeDiskCache, WKWebsiteDataTypeMemoryCache], modifiedSince: .distantPast) { Perf.mark("cache-vide") }
@@ -129,8 +131,8 @@ final class AppRouter: NSObject, ObservableObject, WKScriptMessageHandler {
     /// La feuille du tampon et le choix des cafés proches, présentés par la racine : ils s'ouvrent aussi depuis Explorer. Une seule feuille
     /// à la fois : passer du choix au tampon remplace l'une par l'autre, sans présenter pendant qu'une autre se ferme.
     enum Sheet: Identifiable {
-        case stamp(Cafe, Stamp.Day), nearby([(cafe: Cafe, meters: Double)]), choose, filters
-        var id: String { switch self { case .stamp(let cafe, _): "tampon-\(cafe.id)"; case .nearby: "proches"; case .choose: "choix"; case .filters: "filtres" } }
+        case stamp(Cafe, Stamp.Day), nearby([(cafe: Cafe, meters: Double)]), choose, filters, exchange(String)
+        var id: String { switch self { case .stamp(let cafe, _): "tampon-\(cafe.id)"; case .nearby: "proches"; case .choose: "choix"; case .filters: "filtres"; case .exchange(let id): "echange-\(id)" } }
     }
     @Published var sheet: Sheet?
     /// Le tampon attend une lecture (position, passage du jour) : elle se voit. `stampAsk` : la demande en cours ; une nouvelle l'annule.
@@ -394,8 +396,8 @@ final class AppRouter: NSObject, ObservableObject, WKScriptMessageHandler {
         return (status, out["body"] as? [String: Any] ?? [:], out["at"] as? String ?? "")
     }
 
-    /// Les seules routes d'écriture que l'app relaie ainsi (src/pages/api/likes.ts, favorites.ts, friends.ts, contributions/retirer.ts).
-    enum SiteAPI: String { case like = "/api/likes/", favorite = "/api/favorites/", friends = "/api/friends/", withdraw = "/api/contributions/retirer/" }
+    /// Les seules routes d'écriture que l'app relaie ainsi (src/pages/api/likes.ts, favorites.ts, friends.ts, contributions/retirer.ts, shop/).
+    enum SiteAPI: String { case like = "/api/likes/", favorite = "/api/favorites/", friends = "/api/friends/", withdraw = "/api/contributions/retirer/", redeem = "/api/shop/redeem/", sticker = "/api/shop/sticker/", used = "/api/shop/used/" }
 
     func backToExplore() { if Self.isV3 { nav.open("/fr/explore/", native: { _ in true }); return }; detour = nil; cameFromWeb = false; path = []; webOver = false }
 
@@ -524,7 +526,7 @@ struct NativeRoot: View {
                         switch screen {
                         case .cafe(let route): CafeView(route: route, member: router.member(route), store: router.store).id(route) // un autre café : un autre écran, sans l'état du précédent
                         case .list(let list): FilteredListView(list: list, store: router.store)
-                        case .web, .me, .passport: EmptyView() // V3 seulement
+                        case .web, .me, .passport, .shop: EmptyView() // V3 seulement
                         }
                     }
             }
@@ -553,7 +555,7 @@ struct NativeRoot: View {
             switch sheet {
             case .stamp(let cafe, let day): StampSheet(cafe: cafe, before: day).environmentObject(router)
             case .nearby(let near): NearbySheet(near: near).environmentObject(router)
-            case .choose, .filters: EmptyView() // V3 seulement
+            case .choose, .filters, .exchange: EmptyView() // V3 seulement
             }
         }
         .environmentObject(router)
@@ -785,6 +787,7 @@ extension AppRouter {
             case "montrer": if let cafe = store.cafes.first(where: { $0.slug == arg }) { showOnMap(cafe) }
             case "visiter": open(.toVisit)
             case "aide": open(.help)
+            case "echange": sheet = arg.isEmpty ? nil : .exchange(arg)
             case "stamp": Self.isV3 ? stampHere() : select(.stamp)
             case "query": filter.query = arg
             case "tags": filter.tags = Set(arg.split(separator: ",").map(String.init))

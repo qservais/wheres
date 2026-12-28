@@ -65,7 +65,14 @@ import Foundation
         precondition(sites(open("/fr/passport/#couverture")) == ["/fr/passport/document/#couverture"] && sites(open("/fr/passport/document/")) == ["/fr/passport/document/"] && open("/fr/passport/document/").tab == .passport, "sans écran natif : la page du site, dans l'onglet Passeport")
         precondition(sites(open("/fr/passport/journal/?passage=01V#edition")).count == 1, "corriger un passage reste sur le site")
         let bons = open("/fr/passport/portefeuille/#bons")
-        precondition(bons.tab == .shop && bons.path.count == 1, "mes bons : Boutique")
+        precondition(bons.tab == .shop && bons.path == [.shop(.bons)] && open("/fr/passport/portefeuille/").path == bons.path, "mes bons : Boutique")
+        let bon = open("/fr/passport/portefeuille/#bon-01ESSABN000000000000000001", from: busy)
+        precondition(bon.tab == .shop && bon.path == [.shop(.bons), .shop(.bon("01ESSABN000000000000000001"))], "un bon : Mes bons dessous")
+        precondition(follow("/fr/passport/portefeuille/#bon-A1", from: cafe).path == [.cafe(kawa), .shop(.bon("A1"))], "le bon d'une fiche : sur la fiche")
+        for odd in ["#bon-", "#bon-../x", "#bon-a%2Fb", "#autre", "#releve"] { precondition(ShopScreen(site: "/fr/passport/portefeuille/" + odd) == nil, odd) }
+        for s in [ShopScreen.bons, .bon("A1")] { precondition(ShopScreen(site: s.site) == s && Screen(site: s.site) == .shop(s)) }
+        precondition(open("/fr/boutique/").tab == .shop && open("/fr/boutique/").path.isEmpty && open("/fr/boutique/").page == nil, "la Boutique est native")
+        precondition(follow("/fr/boutique/", from: cafe).tab == .shop, "un lien du site vers elle aussi")
         let reglages = open("/fr/profil/parametres/", from: busy)
         precondition(reglages.tab == .shop && reglages.path == [.me(.me), .me(.settings)], "réglages : Moi dessous, dans l'onglet affiché")
         precondition(sites(open("/fr/confidentialite/")) == ["natif", "/fr/confidentialite/"], "page légale : Moi dessous")
@@ -78,7 +85,7 @@ import Foundation
         }
         precondition(open("/fr/passport/", from: busy).tab == .passport && open("/fr/passport/").path.isEmpty, "raccourci Passeport")
         let scan = open("/fr/passport/?scan=1")
-        precondition(scan.path.isEmpty && scan.tab == .passport && AppTab.passport.root == nil, "le Passeport n'a plus de page du site dessous")
+        precondition(scan.path.isEmpty && scan.tab == .passport && scan.page == nil, "le Passeport n'a plus de page du site dessous")
         precondition(open("/fr/", from: busy).tab == .home && open("/fr/", from: busy).path.isEmpty && open("/fr/explore/", from: busy).path.isEmpty, "l'accueil du site est l'Accueil")
         precondition(open("/fr/belgique/namur/cafe-x/").path.count == 1 && open("/fr/belgique/namur/cafe-x/").page != nil, "un café sans fiche native : la page du site")
         precondition(open("/fr/belgique/liege/quartier/carre/").tab == .home, "un quartier : Accueil")
@@ -92,12 +99,7 @@ import Foundation
     }
 
     static func frontiere() {
-        var n = open("/fr/boutique/")
-        let root = AppTab.shop.root!
-        precondition(n.moved(root, to: "/fr/boutique/?vue=bons", pushed: false, native: native) == .same && n.address(root) == "/fr/boutique/?vue=bons", "une vue ne quitte pas l'écran")
-        precondition(n.moved(root, to: "/fr/belgique/liege/kawa/?visite=confirmed", pushed: false, native: native) == .pushed && n.path.count == 1, "la racine ne devient jamais une autre page")
-        precondition(n.address(root) == "/fr/boutique/?vue=bons", "et garde son adresse pour le retour")
-        n = open("/fr/passport/document/")
+        var n = open("/fr/passport/document/")
         let page = n.page!
         precondition(n.moved(page, to: "/fr/passport/remplir/", pushed: true, native: native) == .pushed && n.path.count == 2, "une navigation du script s'empile")
         precondition(n.moved(n.page!, to: "/fr/passport/document/", pushed: false, native: native) == .popped && n.page == page, "le retour de la page est un retour")
@@ -139,6 +141,14 @@ import Foundation
         precondition(o[.passport].isEmpty && o[.map] == [.cafe(yosh)] && o.path.count == 2, "le journal de l'ancien membre ne reste pas dans un autre onglet ; les fiches, si")
         var amis = open("/fr/profil/amis/"); _ = amis.tap(.shop); amis.dropOthersPages()
         precondition(amis[.home].isEmpty, "les écrans de Moi non plus")
+        var bons = open("/fr/passport/portefeuille/#bon-A1"); _ = bons.tap(.home); bons.dropOthersPages()
+        precondition(bons[.shop].isEmpty, "ni ses bons")
+        // Un échange demandé par un invité : la connexion revient à la Boutique, sans rien laisser dessus.
+        var e = Nav(); _ = e.tap(.shop); e.push(site: "/fr/connexion/?next=%2Ffr%2Fboutique%2F")
+        precondition(e.moved(e.page!, to: "/fr/boutique/", pushed: true, native: native) == .popped && e.tab == .shop && e.path.isEmpty, "connecté : la Boutique")
+        var b = Nav(); _ = b.tap(.shop); b.push(.shop(.bons)); b.push(site: "/fr/connexion/?next=x")
+        precondition(b.moved(b.page!, to: "/fr/passport/portefeuille/", pushed: true, native: native) == .popped && b.path == [.shop(.bons)], "connecté depuis Mes bons")
+        var x: Wish? = .exchange("A"); precondition(!x.take(.exchange("B")) && x.take(.exchange("A")) && x == nil, "l'échange choisi, et lui seul")
         var a = Account()
         precondition(!a.learn(signedIn: true, who: "a") && !a.learn(signedIn: nil) && a.signedIn == true, "une panne n'est pas une déconnexion")
         precondition(!a.learn(signedIn: true) && !a.learn(signedIn: true, who: "a") && a.who == "a", "le même membre, même quand une route ne le nomme pas")
@@ -154,7 +164,7 @@ import Foundation
         var w: Wish? = .favorite(cafe("kawa", "Centre")); let wanted = w!
         precondition(w.take(wanted) && !w.take(wanted) && w == nil, "deux fiches attendent la même intention : une seule l'obtient")
         // Un toucher auquel le site répond trop tard.
-        var c = Nav(); _ = c.tap(.shop); let map = c.page!
+        var c = Nav(); _ = c.tap(.passport); let map = c.page!
         precondition(c.heeds(linkFrom: map, turn: 3, now: 3) && c.heeds(linkFrom: map, turn: nil, now: 3))
         precondition(!c.heeds(linkFrom: map, turn: 3, now: 4), "parti puis revenu : ce toucher-là est oublié")
         precondition(c.touch(byHand: true, sinceActive: 9, from: map, turn: 3, now: 3) == .follow && c.touch(byHand: true, sinceActive: 0, from: map, turn: 3, now: 4) == .stale, "au doigt : suivi, ou périmé, même juste après un retour")
@@ -166,12 +176,14 @@ import Foundation
 
     static func reprise() {
         var n = Nav(); n.push(.cafe(kawa)); _ = n.tap(.shop); n.push(site: "/fr/passport/portefeuille/")
-        let now = Date(timeIntervalSince1970: 1_800_000_000), saved = Resume(nav: n, filter: ExploreFilter(tags: ["matcha"]), top: "x", ys: [-3: 420], savedAt: now)
+        let now = Date(timeIntervalSince1970: 1_800_000_000), saved = Resume(nav: n, filter: ExploreFilter(tags: ["matcha"]), top: "x", ys: [-2: 420], savedAt: now)
         let read = try! JSONDecoder().decode(Resume.self, from: JSONEncoder().encode(saved))
         precondition(read.nav == n, "tout l'état passe par le disque")
         let soon = read.at(now.addingTimeInterval(60)), late = read.at(now.addingTimeInterval(3 * 3600))
-        precondition(soon.nav.tab == .shop && soon.nav[.home] == [.cafe(kawa)] && soon.ys[-3] == 420, "arrêtée puis reprise : même onglet, mêmes piles, même position")
+        precondition(soon.nav.tab == .shop && soon.nav[.home] == [.cafe(kawa)] && soon.ys[-2] == 420, "arrêtée puis reprise : même onglet, mêmes piles, même position")
         precondition(late.nav == Nav() && late.filter.tags == ["matcha"] && late.top == "x", "lancement ordinaire : Accueil, avec ses filtres et sa position")
+        var g = Nav(); _ = g.tap(.shop); g.push(.shop(.bons)); g.push(.shop(.bon("SECRET")))
+        precondition(Resume(nav: g, filter: ExploreFilter(), top: nil, ys: [:], savedAt: now).clean.nav[.shop] == [.shop(.bons)], "le bon présenté ne s'écrit pas sur le disque")
         // Ni jeton ni membre sur le disque, d'origine ou actuels, même dans un état écrit par une version d'avant.
         var o = Nav(); o.push(.cafe(kawa)); o.push(site: "/api/auth/magic-link/verify?token=SECRET"); _ = o.moved(o.page!, to: "/fr/passport/document/", pushed: false, native: native)
         _ = o.tap(.shop); o.push(site: "/fr/membres/quelquun/"); o.push(site: "/fr/classement/"); o.push(site: "/fr/profil/gestion/"); _ = o.moved(o.page!, to: "/fr/connexion/?next=SECRET", pushed: false, native: native)

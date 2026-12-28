@@ -39,6 +39,7 @@ struct ShellView: View {
                 case .nearby(let near): NearbySheet(near: near)
                 case .choose: CafePicker(store: router.store)
                 case .filters: FilterSheet(store: router.store, filter: $router.filter)
+                case .exchange(let id): ExchangeSheet(id: id, model: router.shop)
                 }
             }
             .environmentObject(router)
@@ -84,9 +85,9 @@ private struct TabStack: View {
     var body: some View {
         NavigationStack(path: $path) {
             Group {
-                if let root = tab.root { WebScreen(page: root, root: tab, stage: router.stage) }
-                else if tab == .map { CarteView(store: router.store, filter: $router.filter, map: router.map, active: router.nav.tab == .map && path.isEmpty, toTop: router.toTop, signedIn: router.signedIn == true, filtering: router.sheet?.id == AppRouter.Sheet.filters.id).modifier(DockRoom()) }
+                if tab == .map { CarteView(store: router.store, filter: $router.filter, map: router.map, active: router.nav.tab == .map && path.isEmpty, toTop: router.toTop, signedIn: router.signedIn == true, filtering: router.sheet?.id == AppRouter.Sheet.filters.id).modifier(DockRoom()) }
                 else if tab == .passport { PassportView(model: router.passport, active: router.nav.tab == .passport && path.isEmpty, toTop: router.toTop).modifier(DockRoom()) }
+                else if tab == .shop { ShopView(model: router.shop, active: router.nav.tab == .shop && path.isEmpty, toTop: router.toTop).modifier(DockRoom()) }
                 else { HomeView(store: router.store, filter: $router.filter, rows: rows, active: router.nav.tab == .home && path.isEmpty, toTop: router.toTop, anchor: path.isEmpty ? router.anchor : nil).modifier(DockRoom()) }
             }
             .modifier(RootBar(tab: tab))
@@ -95,8 +96,9 @@ private struct TabStack: View {
                 case .cafe(let route): CafeView(route: route, member: router.member(route), store: router.store).id(route).modifier(DockRoom()).modifier(PhotoZoom(id: route)) // un autre café : un autre écran
                 case .list(let list): ListScreen(list: list, store: router.store).modifier(DockRoom())
                 case .passport(let screen): PassportDestination(screen: screen, active: router.nav.tab == tab && path.last == .passport(screen), model: router.passport).modifier(DockRoom())
-                case .web(let page): WebScreen(page: page, root: nil, stage: router.stage)
+                case .web(let page): WebScreen(page: page, stage: router.stage)
                 case .me(let screen): MeDestination(screen: screen, model: router.mine, store: router.store).modifier(DockRoom())
+                case .shop(let screen): ShopDestination(screen: screen, active: router.nav.tab == tab && path.last == .shop(screen), model: router.shop).modifier(DockRoom())
                 }
             }
         }
@@ -115,6 +117,7 @@ private struct DockRoom: ViewModifier {
 /// Le haut d'une racine : à gauche ce qui situe (ville, recherche, solde), à droite À visiter et Moi.
 private struct RootBar: ViewModifier {
     let tab: AppTab
+    @Environment(\.accessibilityReduceMotion) private var still
     @EnvironmentObject private var router: AppRouter
 
     func body(content: Content) -> some View {
@@ -164,11 +167,11 @@ private struct Balance: View {
     private var clear: Bool { active && !passport.revealing && passport.reveal.queue.isEmpty }
 
     var body: some View {
-        Button { if tab != .shop { router.choose(.shop) } } label: {
+        Button { if tab == .shop { router.open(.woffees) } else { router.choose(.shop) } } label: {
             HStack(spacing: T.s1) { Image("NavBean").resizable().frame(width: 18, height: 18); Text("\(seen ?? woffees)").font(.subheadline.bold().monospacedDigit()).contentTransition(still ? .opacity : .numericText()) }
                 .foregroundStyle(T.cobalt).padding(.horizontal, T.s1).frame(minHeight: T.tap).modifier(BarDisc()).contentShape(Rectangle())
         }
-        .accessibilityLabel(woffees == 1 ? "1 woffee" : "\(woffees) woffees").accessibilityHint(tab == .shop ? "" : "Ouvre la Boutique")
+        .accessibilityLabel(woffees == 1 ? "1 woffee" : "\(woffees) woffees").accessibilityHint(tab == .shop ? "Ouvre ton relevé" : "Ouvre la Boutique")
         .onAppear { if clear { seen = woffees } }
         .onChange(of: [clear ? 1 : 0, woffees]) { now in if now[0] == 1 { withAnimation(Motion.morph) { seen = now[1] } } } // `now` : la fermeture garde les anciennes valeurs
     }

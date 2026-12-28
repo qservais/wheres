@@ -50,7 +50,7 @@ struct HomeView: View {
                 .onChange(of: store.cafes.count) { _ in restore(proxy) }
                 .onAppear { DispatchQueue.main.async { restore(proxy) } } // après ShellView, qui rend l'état gardé
                 .onChange(of: active) { _ in DispatchQueue.main.async { restore(proxy) } } // relancée sur une fiche ou un autre onglet : la position attend qu'Accueil se montre
-                .onChange(of: toTop) { _ in if still { proxy.scrollTo(Self.topID, anchor: .top) } else { withAnimation(Motion.morph) { proxy.scrollTo(Self.topID, anchor: .top) } } }
+                .onChange(of: toTop) { _ in guard active else { return }; if still { proxy.scrollTo(Self.topID, anchor: .top) } else { withAnimation(Motion.morph) { proxy.scrollTo(Self.topID, anchor: .top) } } }
                 .onChange(of: filter) { _ in
                     if restored || rows.restore == nil { proxy.scrollTo(Self.topID, anchor: .top) } // d'autres cafés : on les lit depuis le premier
                     else { DispatchQueue.main.async { restore(proxy) } } // le filtre rendu à la relance, avec sa position, une fois ses cafés en place

@@ -6,13 +6,6 @@ import Foundation
 enum AppTab: String, Codable, CaseIterable {
     case home, map, passport, shop
     var title: String { switch self { case .home: "Accueil"; case .map: "Carte"; case .passport: "Passeport"; case .shop: "Boutique" } }
-    /// La page du site qui tient lieu de racine tant que l'onglet n'est pas natif : la Boutique.
-    var root: WebPage? {
-        switch self {
-        case .home, .map, .passport: nil
-        case .shop: WebPage(id: -3, path: "/fr/boutique/")
-        }
-    }
 }
 
 /// Une adresse du site, sans son origine : « /fr/carte/?q=matcha ».
@@ -42,7 +35,8 @@ enum SitePath {
         if p == "/fr" { return .home }
         if p == "/fr/explore" || p == "/fr/carte" { return SiteLink(url(String(path.prefix { $0 != "#" }))) == .web ? nil : p == "/fr/carte" ? .map : .home }
         if p == "/fr/passport" { return ["", "carnet", "visas"].contains(path.drop { $0 != "#" }.dropFirst()) ? .passport : nil } // une ancre de l'ancien passeport mène à son écran
-        return AppTab.allCases.first { $0.root.map { page($0.path) } == p }
+        if p == "/fr/boutique" { return .shop }
+        return nil
     }
     /// Les ancres de l'ancien passeport qui mènent à une page du site : autant y aller tout droit (passport.astro).
     static func current(_ path: String) -> String {
@@ -64,6 +58,31 @@ extension MeScreen {
     }
 }
 
+extension ShopScreen {
+    /// Le portefeuille du site, sauf son relevé (MeScreen.woffees) : ses bons, ou l'un d'eux.
+    init?(site path: String) {
+        guard SitePath.page(path) == "/fr/passport/portefeuille" else { return nil }
+        let anchor = path.drop { $0 != "#" }.dropFirst()
+        if anchor.hasPrefix("bon-") {
+            let id = anchor.dropFirst(4) // il entre dans l'adresse d'une lecture : lettres, chiffres et tirets
+            guard !id.isEmpty, id.allSatisfy({ $0.isASCII && ($0.isLetter || $0.isNumber || $0 == "-" || $0 == "_") }) else { return nil }
+            self = .bon(String(id))
+        } else if anchor.isEmpty || anchor == "bons" { self = .bons } else { return nil }
+    }
+    var site: String { switch self { case .bons: "/fr/passport/portefeuille/#bons"; case .bon(let id): "/fr/passport/portefeuille/#bon-\(id)" } }
+}
+
+extension Screen {
+    /// L'écran natif qui remplace une page du site, s'il y en a un.
+    init?(site path: String) {
+        if let s = MeScreen(site: path) { self = .me(s) } else if let s = ShopScreen(site: path) { self = .shop(s) } else if let s = PassportScreen(path) { self = .passport(s) } else { return nil }
+    }
+    /// L'adresse du site que cet écran remplace.
+    var site: String? { switch self { case .me(let s): s.rawValue; case .shop(let s): s.site; case .cafe, .list, .web, .passport: nil } }
+    /// Il montre ce qui est au membre.
+    var isMembers: Bool { switch self { case .me, .shop, .passport: true; case .cafe, .list, .web: false } }
+}
+
 struct Nav: Codable, Equatable {
     private(set) var tab = AppTab.home
     private var stacks: [AppTab: [Screen]] = [:]
@@ -81,11 +100,11 @@ struct Nav: Codable, Equatable {
     }
     /// Toutes les pages du site ouvertes, racines comprises.
     var pages: [WebPage] { AppTab.allCases.flatMap(pages(in:)) }
-    func pages(in t: AppTab) -> [WebPage] { [t.root].compactMap { $0 } + self[t].compactMap(Self.web) }
+    func pages(in t: AppTab) -> [WebPage] { self[t].compactMap(Self.web) }
     /// Le membre a changé : dans les autres onglets, ses pages s'en vont et ce qui était dessus aussi. L'écran affiché reste.
-    mutating func dropOthersPages() { for t in AppTab.allCases where t != tab { self[t] = Array(self[t].prefix { switch $0 { case .me, .passport: false; default: Self.web($0) == nil } }) } }
+    mutating func dropOthersPages() { for t in AppTab.allCases where t != tab { self[t] = Array(self[t].prefix { !$0.isMembers && Self.web($0) == nil }) } }
     /// La page du site affichée ; nil : l'écran du dessus est natif.
-    var page: WebPage? { path.last.map(Self.web) ?? tab.root }
+    var page: WebPage? { path.last.flatMap(Self.web) }
     func address(_ page: WebPage) -> String { at[page.id] ?? page.path }
     private static func web(_ s: Screen) -> WebPage? { if case .web(let p) = s { return p } else { return nil } }
 
@@ -95,7 +114,7 @@ struct Nav: Codable, Equatable {
         case .web(let p): return SitePath.page(address(p)) == SitePath.page(path)
         case .cafe(let r): if case .cafe(let other) = SiteLink(SitePath.url(SitePath.page(path) + "/")) { return other == r } else { return false }
         case .list: return false
-        case .me(let s): return MeScreen(site: path) == s
+        case .me, .shop: return Screen(site: path) == screen
         case .passport(let s): return s.same(as: PassportScreen(path))
         case nil: return SitePath.root(path) == t
         }
@@ -113,9 +132,7 @@ struct Nav: Codable, Equatable {
 
     mutating func push(_ screen: Screen) { if path.last != screen { path.append(screen) } }
     /// Une adresse du site, à l'écran natif qui la remplace s'il y en a un.
-    mutating func push(site path: String) { if let own = Self.own(path) { push(own) } else { self.path.append(newPage(path)) } }
-    /// L'écran natif d'une adresse de membre ; nil : la page du site.
-    private static func own(_ path: String) -> Screen? { MeScreen(site: path).map(Screen.me) ?? PassportScreen(path).map(Screen.passport) }
+    mutating func push(site path: String) { if let own = Screen(site: path) { push(own) } else { self.path.append(newPage(path)) } }
     private mutating func newPage(_ path: String) -> Screen { defer { next += 1 }; return .web(WebPage(id: next, path: path)) }
 
     /// Un lien touché dans l'app ou dans une page du site. `native` : ce café a une fiche native.
@@ -134,7 +151,6 @@ struct Nav: Codable, Equatable {
     private mutating func arrive(_ t: AppTab, _ path: String) {
         tab = t
         self[t] = []
-        if let root = t.root, path.contains("?") || path.contains("#") { at[root.id] = path }
     }
 
     /// Un lien reçu de l'extérieur (lien universel, raccourci, notification, widget) : le bon onglet, le bon parent, rien d'empilé sur ce qu'on
@@ -166,7 +182,8 @@ struct Nav: Codable, Equatable {
         switch p[1] {
         case "carte": return (.map, [])
         case "boutique": return (.shop, [])
-        case "passport": return (path.hasSuffix("#bons") ? .shop : .passport, []) // « Mes bons » se retrouvent depuis la Boutique
+        case "passport": // les bons se retrouvent depuis la Boutique, un bon depuis « Mes bons »
+            switch ShopScreen(site: path) { case .bons: return (.shop, []); case .bon: return (.shop, [ShopScreen.bons.site]); case nil: return (.passport, []) }
         case "profil": return (nil, p.count > 2 ? ["/fr/profil/"] : [])
         case "conditions", "confidentialite", "mentions-legales", "methode", "contribuer", "proprietaire", "desabonnement": return (nil, ["/fr/profil/"])
         case "connexion", "classement", "favorites", "membres": return (nil, [])
@@ -189,15 +206,15 @@ struct Nav: Codable, Equatable {
         if !self.path.isEmpty, shows(self.path.dropLast().last, path, in: tab) { self.path.removeLast(); return .popped }
         // Connecté depuis le Passeport : le site rend son journal, qui n'attribue rien à l'ouverture ; l'écran natif reprend (AppRouter.passportSignIn).
         if SitePath.isLogin(old), tab == .passport, PassportScreen(path) != nil { self.path.removeLast(); return .popped }
-        // Connecté depuis le relevé, dont l'adresse a pu perdre son ancre en route (lien par e-mail, Google) : c'est la même page.
-        if SitePath.isLogin(old), case .me(let s)? = self.path.dropLast().last, SitePath.page(s.rawValue) == SitePath.page(path) { self.path.removeLast(); return .popped }
+        // Connecté depuis le relevé ou un bon, dont l'adresse a pu perdre son ancre en route (lien par e-mail, Google) : c'est la même page.
+        if SitePath.isLogin(old), let from = self.path.dropLast().last?.site, SitePath.page(from) == SitePath.page(path) { self.path.removeLast(); return .popped }
         // Déconnecté, ou envoyé sur une racine : l'onglet de cette racine, et rien ne reste de la pile qu'on quitte. Une connexion n'emporte qu'elle.
         if let t = SitePath.root(path) {
             self.path = SitePath.isLogin(old) ? self.path.dropLast() : []
             arrive(t, path)
             return .replaced
         }
-        let own: Screen? = if case .cafe(let r) = SiteLink(SitePath.url(path)), native(r) { .cafe(r) } else { Self.own(path) }
+        let own: Screen? = if case .cafe(let r) = SiteLink(SitePath.url(path)), native(r) { .cafe(r) } else { Screen(site: path) }
         if self.path.isEmpty || (pushed && !SitePath.isLogin(old)) { // la racine d'un onglet ne devient jamais une autre page
             if let own { push(own) } else { push(site: path) }
             return .pushed
@@ -213,7 +230,16 @@ extension Nav {
     /// Ce qui peut s'écrire sur le disque : sans les pages privées, d'origine ou du moment.
     var saved: Nav {
         var n = self
-        for t in AppTab.allCases { n[t] = n[t].filter { if case .web(let p) = $0 { !SitePath.isPrivate(p.path) && !SitePath.isPrivate(address(p)) } else { true } }.map { if case .passport(let s) = $0 { .passport(s.bare) } else { $0 } } }
+        for t in AppTab.allCases {
+            n[t] = n[t].compactMap {
+                switch $0 {
+                case .web(let p) where SitePath.isPrivate(p.path) || SitePath.isPrivate(address(p)): nil
+                case .shop(.bon): nil
+                case .passport(let s): .passport(s.bare)
+                default: $0
+                }
+            }
+        }
         n.at = n.at.filter { !SitePath.isPrivate($0.value) }
         return n
     }
@@ -233,9 +259,11 @@ extension Nav {
 /// Ce qu'un invité voulait faire quand la connexion s'est ouverte : repris à son retour, sur l'écran d'où il venait.
 enum Wish: Equatable {
     case stamp(Cafe), favorite(Cafe)
-    var cafe: Cafe { switch self { case .stamp(let c), .favorite(let c): c } }
+    /// L'échange choisi à la Boutique, par son identifiant public : sa feuille se rouvre, et se confirme de nouveau.
+    case exchange(String)
+    var cafe: Cafe? { switch self { case .stamp(let c), .favorite(let c): c; case .exchange: nil } }
     static func == (a: Wish, b: Wish) -> Bool {
-        switch (a, b) { case (.stamp(let x), .stamp(let y)), (.favorite(let x), .favorite(let y)): x.id == y.id; default: false }
+        switch (a, b) { case (.stamp(let x), .stamp(let y)), (.favorite(let x), .favorite(let y)): x.id == y.id; case (.exchange(let x), .exchange(let y)): x == y; default: false }
     }
 }
 extension Wish? {

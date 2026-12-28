@@ -104,10 +104,11 @@ struct Favoris: Decodable, Equatable {
 /// Une réponse du site à une lecture privée. Seul un 200 qui le dit vaut déconnexion ; tout le reste est une panne.
 enum MeAnswer<T: Decodable> {
     case silent, failed, guest, data(T)
-    init(_ answer: (status: Int, body: [String: Any])?) {
+    /// `guests` : la lecture a aussi un contenu sans compte (la Boutique).
+    init(_ answer: (status: Int, body: [String: Any])?, guests: Bool = false) {
         guard let answer else { self = .silent; return }
         guard answer.status == 200, let signedIn = answer.body["signedIn"] as? Bool else { self = .failed; return }
-        guard signedIn else { self = .guest; return }
+        guard signedIn || guests else { self = .guest; return }
         if JSONSerialization.isValidJSONObject(answer.body), let data = try? JSONSerialization.data(withJSONObject: answer.body), let read = try? JSONDecoder().decode(T.self, from: data) { self = .data(read) } else { self = .failed }
     }
 }

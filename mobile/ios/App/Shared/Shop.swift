@@ -1,0 +1,212 @@
+import Foundation
+
+// La Boutique, sans interface : ce que dit le site (docs/api-mobile.md), ce qu'on en écrit, et ce que vaut la réponse à un échange.
+// Prix, stock, droits et règles viennent du site ; ici, aucun n'est calculé. Prouvé en ligne de commande (mobile/ios/tests/shop-test.swift).
+
+struct Shop: Decodable, Equatable {
+    struct Place: Decodable, Equatable { let id, slug, name, address, citySlug: String; var route: CafeRoute { CafeRoute(city: citySlug, slug: slug) } }
+    struct Rule: Decodable, Equatable { let woffees: Int; let label: String }
+
+    /// Un bon, sans son code.
+    struct Bon: Decodable, Equatable, Identifiable {
+        let id, title, state: String
+        /// Code comptoir : le café l'encode à sa caisse, le membre déclare son bon utilisé.
+        let counter: Bool
+        /// Dernier jour compris.
+        let lastDay, usedOn: String?
+        let cafe: Place
+        /// Redemandé à l'affichage : un écran peut rester ouvert passé minuit.
+        func usable(on today: String) -> Bool { state == "active" && lastDay.map { $0 >= today } ?? true }
+        func said(now: Date) -> String {
+            if let usedOn { return "Utilisé le \(Shop.day(usedOn, now: now))" }
+            if !usable(on: Heure.key(now)) { return lastDay.map { "Expiré le \(Shop.day($0, now: now))" } ?? "Expiré" }
+            return lastDay.map { "Jusqu’au \(Shop.day($0, now: now))" } ?? "À utiliser"
+        }
+    }
+
+    enum State: String { case owned, locked, guest, missing, available, held, once_done, later, sold_out, unknown }
+    struct Sticker: Decodable, Equatable {
+        let id, name: String
+        let line, art, requires: String?
+        let price, missing: Int
+        let state: State
+    }
+    struct Section: Decodable, Equatable, Identifiable { let id, title, intro: String; let items: [Sticker] }
+    /// Le sticker du café, donné avec le premier échange.
+    struct Gift: Decodable, Equatable { let name: String; let art: String?; let owned: Bool }
+    struct Offer: Decodable, Equatable {
+        let id, title: String
+        let description, lastDay, againOn: String?
+        let price, stock, missing: Int
+        let validityDays, cooldownDays: Int?
+        let once: Bool
+        let state: State
+        /// Ses bons encore à utiliser.
+        let bons: [String]
+        let sticker: Gift?
+        let cafe: Place
+    }
+
+    let signedIn: Bool
+    let woffees: Int?
+    let rules: [Rule]
+    let rulesNote: String
+    let bons: [Bon]
+    let sections: [Section]
+    let offers: [Offer]
+
+    /// « 24 janvier 2027 », « 1er mars »
+    static func day(_ key: String, now: Date) -> String {
+        guard let date = Heure.date(key) else { return key }
+        let said = Heure.day(date, now: now)
+        return said.hasPrefix("1 ") ? "1er" + said.dropFirst() : said
+    }
+    func usable(on today: String) -> [Bon] { bons.filter { $0.usable(on: today) } }
+    func past(on today: String) -> [Bon] { bons.filter { !$0.usable(on: today) } }
+    func item(_ id: String) -> Item? { sections.lazy.flatMap(\.items).first { $0.id == id }.map(Item.sticker) ?? offers.first { $0.id == id }.map(Item.offer) }
+
+    /// Ce qu'on peut échanger.
+    enum Item: Equatable, Identifiable {
+        case sticker(Sticker), offer(Offer)
+        var id: String { switch self { case .sticker(let s): s.id; case .offer(let o): o.id } }
+        var name: String { switch self { case .sticker(let s): s.name; case .offer(let o): o.title } }
+        var price: Int { switch self { case .sticker(let s): s.price; case .offer(let o): o.price } }
+        var state: State { switch self { case .sticker(let s): s.state; case .offer(let o): o.state } }
+
+        /// Pourquoi on ne peut pas l'échanger ; nil : on peut, ou il suffit de se connecter.
+        func why(now: Date) -> String? {
+            switch (state, self) {
+            case (.available, _), (.guest, _): return nil
+            case (.owned, _): return "Dans ta collection"
+            case (.locked, .sticker(let s)): return s.requires.map { "Obtiens d’abord \($0)." } ?? "Pas encore disponible"
+            case (.missing, .sticker(let s)): return "Il te manque \(Releve.said(s.missing))"
+            case (.missing, .offer(let o)): return "Il te manque \(Releve.said(o.missing))"
+            case (.held, _): return "Tu as déjà un bon à utiliser pour cette offre."
+            case (.once_done, _): return "Tu as déjà pris cette offre."
+            case (.later, .offer(let o)): return o.againOn.map { "Disponible à nouveau le \(Shop.day($0, now: now))" } ?? "Pas encore disponible"
+            case (.sold_out, _): return "Stock épuisé"
+            default: return "Pas disponible pour le moment" // un état que cette version ne connaît pas : jamais un échange
+            }
+        }
+    }
+}
+
+extension Shop.State: Decodable {
+    init(from decoder: Decoder) throws { self = Self(rawValue: try decoder.singleValueContainer().decode(String.self)) ?? .unknown }
+}
+
+extension Shop.Offer {
+    /// Les conditions, dans les mots du site (OfferCard.astro).
+    func conditions(now: Date) -> [String] {
+        func days(_ n: Int) -> String { n == 1 ? "1 jour" : "\(n) jours" }
+        return [description, "Un bon sert une seule fois, chez \(cafe.name), \(cafe.address).",
+                validityDays.map { "Il sert \(days($0)) après l’échange. Passé ce délai, les woffees ne sont pas rendus." },
+                validityDays == nil ? lastDay.map { "Valable jusqu’au \(Shop.day($0, now: now))." } : lastDay.map { "En vente jusqu’au \(Shop.day($0, now: now))." },
+                once ? "Une seule fois par membre." : cooldownDays.map { "Un bon à la fois, puis un nouveau \(days($0)) après l’échange." }].compactMap { $0 }
+    }
+}
+
+/// Le bon à présenter (GET /api/me/bons/{id}/) : la seule lecture qui porte un code. Il vit en mémoire, le temps de l'écran ; rien ne l'encode,
+/// ne l'écrit ni ne le journalise, et sa description le tait.
+struct BonOuvert: Decodable, CustomStringConvertible, CustomDebugStringConvertible {
+    struct Reponse: Decodable { let bon: BonOuvert? }
+    let bon: Shop.Bon
+    let about, gotOn: String?
+    let code: String?
+    private enum Key: String, CodingKey { case about = "description", gotOn, code }
+    init(from decoder: Decoder) throws {
+        bon = try Shop.Bon(from: decoder)
+        let c = try decoder.container(keyedBy: Key.self)
+        about = try c.decodeIfPresent(String.self, forKey: .about); gotOn = try c.decodeIfPresent(String.self, forKey: .gotOn)
+        code = bon.state == "active" ? try c.decodeIfPresent(String.self, forKey: .code) : nil
+    }
+    var description: String { "bon \(bon.state)" }
+    var debugDescription: String { description }
+    /// « B, B, B, B, 2, 2 » : VoiceOver l'épelle.
+    static func spelled(_ code: String) -> String { code.filter { $0.isLetter || $0.isNumber }.map(String.init).joined(separator: ", ") }
+}
+
+/// La clé d'un échange : un ULID, le seul format que le site reconnaît. Tirée une fois par intention, gardée tant qu'on ne sait pas ce que l'échange
+/// est devenu : renvoyée, la même clé rend le même bon et ne débite jamais deux fois. En mémoire seulement.
+struct Intentions {
+    private var keys: [String: String] = [:]
+    mutating func key(for offer: String, now: Date = Date()) -> String {
+        if let known = keys[offer] { return known }
+        let new = Self.ulid(now)
+        keys[offer] = new
+        return new
+    }
+    func pending(_ offer: String) -> String? { keys[offer] }
+    mutating func settled(_ offer: String) { keys[offer] = nil }
+
+    static func ulid(_ now: Date) -> String {
+        let letters = Array("0123456789ABCDEFGHJKMNPQRSTVWXYZ")
+        var ms = UInt64(now.timeIntervalSince1970 * 1000), time: [Character] = []
+        for _ in 0..<10 { time.append(letters[Int(ms % 32)]); ms /= 32 }
+        return String(time.reversed()) + String((0..<16).map { _ in letters[Int.random(in: 0..<32)] })
+    }
+}
+
+/// Une écriture de la Boutique : `redeem`, `sticker` ou `used`.
+enum Exchange {
+    /// Ce que vaut la réponse du site (src/pages/api/shop/). Une réponse qu'on ne comprend pas laisse le doute : l'écriture a pu avoir lieu.
+    enum Reply: Equatable {
+        case done, refused(String), guest, slow, lost
+        /// `proof` : le champ que porte une vraie réussite, et sa valeur.
+        init(_ answer: (status: Int, body: [String: Any])?, proof: (field: String, value: String)) {
+            guard let answer else { self = .lost; return }
+            switch answer.status {
+            case 200: self = answer.body[proof.field] as? String == proof.value ? .done : .lost
+            case 401: self = .guest
+            case 429: self = .slow // la limite passe avant l'écriture
+            case 400..<500: self = .refused(answer.body["error"] as? String ?? "Impossible pour le moment. Réessaie.")
+            default: self = .lost
+            }
+        }
+    }
+    enum Outcome: Equatable { case done, refused(String), guest, slow, notDone, unknown }
+
+    /// Envoyer, puis relire : seul ce que le site montre ensuite tranche un doute. `landed` : la relecture montre l'écriture faite ; nil, le site
+    /// n'a pas répondu. Un refus peut venir d'un premier envoi qui avait abouti (« déjà dans ta collection ») : lui aussi se vérifie.
+    @MainActor static func run(send: () async -> Reply, landed: () async -> Bool?) async -> Outcome {
+        switch await send() {
+        case .guest: return .guest
+        case .slow: return .slow
+        case .done: _ = await landed(); return .done
+        case .refused(let why): return await landed() == true ? .done : .refused(why)
+        case .lost: switch await landed() { case true?: return .done; case false?: return .notDone; case nil: return .unknown }
+        }
+    }
+}
+
+extension Exchange.Outcome {
+    /// Ce qu'on dit d'un échange qui n'a pas abouti. nil : il est fait, ou il faut se connecter.
+    var said: String? {
+        switch self {
+        case .done, .guest: nil
+        case .refused(let why): why
+        case .slow: "Trop d’essais d’affilée. Attends une minute, puis réessaie."
+        case .notDone: "L’échange n’est pas passé, tes woffees sont toujours là. Réessaie : il ne sera compté qu’une fois."
+        case .unknown: "Pas de réponse du site. Réessaie : l’échange ne sera compté qu’une fois."
+        }
+    }
+    /// Le même doute, pour « Je l’ai utilisé » : déclaré deux fois, un bon garde sa première date.
+    var saidOfUse: String? {
+        switch self {
+        case .notDone: "Pas enregistré. Réessaie."
+        case .unknown: "Pas de réponse du site. Réessaie : le redire ne change rien si c’était déjà noté."
+        default: said
+        }
+    }
+}
+
+extension Shop {
+    /// L'essentiel d'un coup d'œil, sous le nom d'une offre : ce qui la bloque, sinon jusqu'à quand elle est en vente.
+    static func note(_ o: Offer, now: Date) -> String? {
+        switch o.state {
+        case .held: "Bon à utiliser"
+        case .once_done: "Déjà pris"
+        default: Item.offer(o).why(now: now) ?? o.lastDay.map { "Jusqu’au \(day($0, now: now))" }
+        }
+    }
+}

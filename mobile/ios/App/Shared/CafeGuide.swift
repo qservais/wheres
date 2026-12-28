@@ -181,6 +181,8 @@ enum Screen: Hashable, Codable {
     case me(MeScreen)
     /// Un écran natif du Passeport (V3, App/Passport/).
     case passport(PassportScreen)
+    /// Mes bons, et le bon à présenter (V3, App/Shop/).
+    case shop(ShopScreen)
     var cafe: CafeRoute? { if case .cafe(let r) = self { return r } else { return nil } }
 }
 
@@ -245,6 +247,8 @@ struct JournalFilter: Hashable, Codable {
         "/fr/passport/journal/" + Self.query(items + [("cafe", cafe), ("n", rank >= 30 ? String(min(1000, rank + 1)) : nil), ("passage", visit)]) + "#edition"
     }
 }
+/// Les écrans natifs de la Boutique, sous sa racine.
+enum ShopScreen: Hashable, Codable { case bons, bon(String) }
 
 /// Les vues de la fiche : « Infos », « Les prix », et « Journal » pour un membre connecté.
 enum FicheTab: String, Codable, Equatable {

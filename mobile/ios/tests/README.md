@@ -56,6 +56,14 @@ swiftc -parse-as-library ios/App/Shared/{Cafes,CafeGuide,Fiche,Nav,MapContext,Pa
 ```
 
 Attendu : `passeport natif : ok`, puis `modèle du passeport : ok` (le vrai `PassportModel` avec un faux routeur : relecture hors de son onglet, « vu » renvoyé, demande perdue). Lecture des réponses, quartiers et prochain sticker, demande d'un sticker mérité (réponse perdue, 429, trois essais), révélation une seule fois, journal par mois et par tranche, bilans, dates, cachet identique à celui du site (`src/lib/visit-stamps.ts`).
+La Boutique et les bons :
+
+```sh
+swiftc -parse-as-library ios/App/Shared/{Cafes,CafeGuide,Feed,Me,Shop}.swift ios/tests/shop-test.swift -o /tmp/shop && /tmp/shop
+python3 -B ios/tests/faux_boutique.py
+```
+
+Attendu : `Boutique : ok`, puis `fausse boutique : ok`. Le premier : états des offres et des stickers, dernier jour compris, code absent d'un bon utilisé et de toute description, clé d'un échange gardée jusqu'à une réponse sûre, chaque refus de `redeem`, `sticker` et `used`, réponse perdue sans second débit. Le second : le faux site refuse comme `src/domain/shop.ts`, dans le même ordre et avec les mêmes phrases. Une règle change là-bas : la changer ici.
 
 ## V3 (App/Shell/, App/Home/, App/Design/)
 
@@ -70,6 +78,7 @@ Attendu : `passeport natif : ok`, puis `modèle du passeport : ok` (le vrai `Pas
 | `App/Map/`, `Shared/MapContext.swift` | La Carte : écran, panneau, MapLibre ; ses calculs, purs et testés |
 | `App/Me/`, `Shared/Me.swift` | Moi et ses écrans, À visiter, Aide ; `MeModel` lit et écrit pour tous, en mémoire seulement |
 | `App/Passport/`, `Shared/Passport.swift` | Le Passeport : racine, journal, planche, bilans, révélation ; ses règles, pures et testées |
+| `App/Shop/`, `Shared/Shop.swift` | Boutique, échange, Mes bons, bon à présenter ; `ShopModel` lit et écrit, en mémoire seulement |
 | `App/CafeMember.swift` | Cœur, signet et intention d'un café : une seule source pour toutes ses fiches ouvertes |
 
 Retour arrière : `WCShellV3` à `false` dans `Info.plist`, ou `-WCShellV3 NO` au lancement, rend l'app d'avant (`NativeRoot.swift`).
@@ -85,12 +94,24 @@ Une adresse nue de la première colonne ouvre l'écran natif. Avec un `?` ou une
 | Moi (`/fr/profil/`) | Page publique, classement, espace gérant, Gestion (`/fr/profil/gestion/`, admin) |
 | Mes amis (`/fr/profil/amis/`) : accepter, refuser, demander, annuler, retirer, bloquer | Lien d'invitation (`?ami=`), page d'un ami, choix du pseudo |
 | Mes contributions (`/fr/profil/contributions/`), retrait compris | Proposer un café |
-| Relevé des woffees (`/fr/passport/portefeuille/#releve`) | Mes bons (`/fr/passport/portefeuille/`) |
+| Relevé des woffees (`/fr/passport/portefeuille/#releve`) | |
 | Réglages (`/fr/profil/parametres/`) : état lu, autorisations de l'iPhone | Modifier un réglage (`/fr/profil/parametres/#…`), export, déconnexion, suppression du compte |
 | À visiter (`/fr/favorites/`) : retirer, annuler, fiche, Carte | |
 | Aide et infos, licences, version | Méthode, confidentialité, conditions, mentions légales, connexion |
 
 À rejouer après toute retouche : ouvrir un réglage, le changer sur la page, revenir (la ligne a changé) ; se déconnecter (Accueil, puis Moi en invité) ; scénario `lent`, passer à `invite` pendant l'attente (rien de l'ancien membre n'apparaît). Pilote : `moi`, `visiter`, `aide`, `montrer:<slug>` (« Voir sur la carte »).
+
+### Boutique et bons : natif ou page du site
+
+| Natif | Page du site |
+|---|---|
+| Boutique (`/fr/boutique/`) : solde, bons, stickers, offres, échange | Connexion, qui revient à l'échange choisi ; il se confirme de nouveau |
+| Mes bons (`/fr/passport/portefeuille/`, avec ou sans `#bons`) | |
+| Un bon et son code (`#bon-<id>`), « Je l’ai utilisé » pour un code comptoir | Validation d'un code unique par le café |
+
+Le code ne vit que dans `ShopModel.bon`, tant que l'écran du bon est affiché. Aucun journal, cache, préférence ni état repris ne le reçoit ; `scenePhase` le couvre avant la photo du sélecteur d'apps.
+
+À rejouer après toute retouche, contre le faux site seulement : scénarios `epuise`, `depense`, `retiree`, `limite`, `panne`, `casse`, `noir`, `muet`, `avant` (faux_boutique.py), et compter les débits côté serveur ; se déconnecter bon ouvert ; passer en arrière-plan bon ouvert. Pilote : `echange:<id>` (la feuille), `scroll:echange:demander`, `scroll:echange:confirmer`, `scroll:bon:demander`, `scroll:bon:confirmer`, `scroll:boutique:serie|stickers|offres|gagner`. Les écritures du pilote sont refusées sans hôte de test.
 
 ### La Carte, à rejouer après toute retouche de `Map/` ou de `Shell/`
 

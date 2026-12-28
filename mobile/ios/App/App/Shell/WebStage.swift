@@ -204,7 +204,6 @@ final class WebStage: NSObject, ObservableObject, WKScriptMessageHandler {
         load(router.nav.address(owner))
     }
 
-    func toTop() { webView?.evaluateJavaScript("scrollTo({ top: 0, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' })") }
 
     // MARK: Écouter
 

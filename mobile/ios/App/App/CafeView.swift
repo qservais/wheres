@@ -115,7 +115,7 @@ struct CafeView: View {
         DispatchQueue.main.async { scroll.go(to: y) }
     }
 
-    private func present(_ bon: Bon) { if let url = URL(string: Site.base.absoluteString + bon.path) { Haptic.action(); router.visit(url) } }
+    private func present(_ bon: Bon) { Haptic.action(); router.visit(bon.count > 1 ? ShopScreen.bons.site : bon.path) }
 
     private var onScreen: Bool { router.shows(route) }
 
@@ -336,7 +336,7 @@ struct CafeView: View {
     private func present(_ bon: Bon, _ cafe: Cafe) -> some View {
         let until = bon.lastDay.flatMap(Heure.date).map { "jusqu’au \(Heure.day($0, now: Clock.now()))" }
         return VStack(spacing: T.s1) {
-            Button { present(bon) } label: { Label(bon.count > 1 ? "Présenter un bon" : "Présenter mon bon", systemImage: "ticket") }.buttonStyle(ActStyle()).accessibilityHint("Ouvre la page du bon, avec son code")
+            Button { present(bon) } label: { Label(bon.count > 1 ? "Présenter un bon" : "Présenter mon bon", systemImage: "ticket") }.buttonStyle(ActStyle()).accessibilityHint(bon.count > 1 ? "Ouvre tes bons" : "Ouvre le bon, avec son code")
             Text([bon.title, until, bon.count > 1 ? "\(bon.count) bons ici" : nil].compactMap { $0 }.joined(separator: " · ")).font(.footnote).foregroundStyle(T.muted).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
         }
         .frame(maxWidth: .infinity)

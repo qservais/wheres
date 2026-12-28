@@ -4,8 +4,6 @@ import UIKit
 /// Une page du site, écran de la pile comme un autre : la barre et le retour sont ceux de l'app, la page n'a ni l'un ni l'autre.
 struct WebScreen: View {
     let page: WebPage
-    /// La racine d'un onglet : sa barre est celle de RootBar.
-    let root: AppTab?
     @ObservedObject var stage: WebStage
 
     private var mine: Bool { stage.owner == page }
@@ -17,15 +15,13 @@ struct WebScreen: View {
             if !mine || !stage.ready && !stage.lost { cover } // « Pas de réseau » ne s'écrit pas sur l'image d'avant
             if mine, stage.lost { offline }
         }
-        .navigationTitle(root?.title ?? stage.titles[page.id] ?? "")
+        .navigationTitle(stage.titles[page.id] ?? "")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             // Tant que la page montre son titre, la barre ne le reprend qu'une fois qu'il a défilé ; sinon elle le porte.
-            if root == nil {
-                ToolbarItem(placement: .principal) {
-                    Text((stage.titles[page.id] ?? "").poster).font(.bar).foregroundStyle(T.cobalt).lineLimit(1).minimumScaleFactor(0.75).frame(maxWidth: 240)
-                        .opacity(stage.untitled.contains(page.id) || mine && stage.past ? 1 : 0).animation(Motion.change, value: stage.past).accessibilityHidden(true)
-                }
+            ToolbarItem(placement: .principal) {
+                Text((stage.titles[page.id] ?? "").poster).font(.bar).foregroundStyle(T.cobalt).lineLimit(1).minimumScaleFactor(0.75).frame(maxWidth: 240)
+                    .opacity(stage.untitled.contains(page.id) || mine && stage.past ? 1 : 0).animation(Motion.change, value: stage.past).accessibilityHidden(true)
             }
         }
         .toolbarBackground(T.crema, for: .navigationBar)

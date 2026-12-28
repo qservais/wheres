@@ -9,20 +9,23 @@ en cours de route en écrivant un mot dans le fichier `scenario` à côté de ce
 réponse, mais la visite est enregistrée : une réponse perdue), retour (les 2 h de « Rebonjour ! » sont tenues pour écoulées),
 indispo (connecté, mais bons, avis et journal répondent 503), neuf (connecté, aucun passage), favoris (les cœurs répondent, les favoris
 503 : on ne sait pas qui regarde), lent (chaque lecture attend 4 s), sourd (aucune lecture ne répond),
-sansphoto (la photo du journal manque), gerant (membre, gérant et administrateur) ; ceux du Passeport sont dans faux_passeport.py.
+sansphoto (la photo du journal manque), gerant (membre, gérant et administrateur). Ceux du Passeport : faux_passeport.py ; de la Boutique et de ses bons : faux_boutique.py.
 Moi et ses écrans (/api/me/, friends, contributions, woffees, settings, favorites) et leurs gestes répondent aussi ; l'état vit le temps du script. Membres, bons, avis et passages sont inventés.
 Comme le serveur : une visite par café et par jour, un doublon fusionne et garde la confirmation et l'heure du premier tampon ; une
 position ne compte que pour le jour même (`past` sinon) ; `visitedOn` vide vaut aujourd'hui.
 """
 import json, sys, time, pathlib, urllib.parse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+sys.dont_write_bytecode = True
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import faux_passeport  # noqa: E402
+from faux_boutique import Boutique  # noqa: E402
 
 HERE = pathlib.Path(__file__).parent
 seen = {}  # (cafeId, jour) -> {"c": confirmation, "at": heure du premier tampon confirmé}
 won_back = set()
+boutique = Boutique(faux_passeport.state)  # un seul solde
 toggled = set()
 
 
@@ -99,7 +102,6 @@ def friend_act(form):
     return 404, {"error": "introuvable", "message": "Cette demande n’existe plus."}
 
 
-LAST = "2027-01-24"
 DRINKS = ["Flat white", "Café filtre", "Flat white", None, "Cappuccino"]
 
 
@@ -152,12 +154,15 @@ class Site(BaseHTTPRequestHandler):
                 return self.reply(503, {"error": "indisponible"})
             return self.reply(200, {"signedIn": False} if scenario() == "invite" else {"signedIn": True, **me_route(part, scenario())})
         cafe = urllib.parse.parse_qs(url.query).get("cafeId", [""])[0]
-        if url.path in ("/api/me/bons/", "/api/reviews/", "/api/me/journal/") and scenario() == "indispo":
+        if (url.path in ("/api/me/shop/", "/api/reviews/", "/api/me/journal/") or url.path.startswith("/api/me/bons/")) and scenario() in ("indispo", "noir"):
             return self.reply(503, {"error": "indisponible"})
-        if url.path == "/api/me/bons/":
-            bon = {"id": "01DEMOBON", "offerId": "01DEMO", "title": "Un filtre offert", "state": "active", "counter": False, "lastDay": LAST,
-                   "cafe": {"id": cafe}, "url": "/fr/passport/portefeuille/#bon-01DEMOBON"}
-            return self.reply(200, {"signedIn": True, "count": 1, "bon": bon} if scenario() != "invite" else {"signedIn": False})
+        if url.path == "/api/me/shop/":
+            return self.reply(200, boutique.shop(guest=scenario() == "invite", new=scenario() == "neuf"))
+        if url.path.startswith("/api/me/bons/"):
+            one = url.path[len("/api/me/bons/"):].strip("/")
+            if not one and not cafe:
+                return self.reply(400, {"error": "cafeId requis"})
+            return self.reply(200, {"signedIn": False} if scenario() == "invite" else {"signedIn": True, **(boutique.detail(one) if one else boutique.cafe_bon(cafe))})
         if url.path == "/api/reviews/":  # le troisième avis de la fiche de test vient d'un auteur bloqué : il manque ici
             return self.reply(200, {"reviews": [{"id": i} for i in ("01AVISA", "01AVISB", "01AVISD", "01AVISE")], "tags": [], "mine": None})
         if url.path == "/api/me/journal/":
@@ -208,6 +213,13 @@ class Site(BaseHTTPRequestHandler):
             self.send_header("location", "/fr/profil/contributions/" + ("?retrait=ok" if gone else ""))
             self.send_header("content-length", "0")
             return self.end_headers()
+        if self.path.startswith("/api/shop/"):
+            if s == "avant":
+                return time.sleep(25)
+            status, body = boutique.post(self.path.split("/")[3], form, s)
+            if s == "muet":
+                return time.sleep(25)
+            return self.reply(500, b"<!doctype html><title>500</title>") if s in ("casse", "noir") else self.reply(status, body.encode() if isinstance(body, str) else body)
         if self.path != "/api/visits/":
             return self.reply(404, b"<!doctype html><title>404</title>")
         if s == "panne":

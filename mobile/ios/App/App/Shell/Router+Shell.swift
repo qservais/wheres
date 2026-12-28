@@ -10,7 +10,7 @@ extension AppRouter {
     func choose(_ tab: AppTab) {
         Perf.mark("onglet \(tab.title)")
         Haptic.choice()
-        if nav.tap(tab) == .top { dock.open(); if nav.page == nil { toTop += 1 } else { stage.toTop() } }
+        if nav.tap(tab) == .top { dock.open(); toTop += 1 }
     }
 
     /// Le tampon de la barre : une action, sur place. Sur une fiche, son café ; ailleurs, les cafés à portée ou le choix du café.
@@ -73,7 +73,7 @@ extension AppRouter {
     func shellSignIn(_ wanted: Wish) {
         learned(signedIn: false) // session expirée : le départ du membre se règle avant l'intention, qu'il effacerait sinon à l'arrivée de la page
         if case .stamp(let cafe) = wanted { nav.path = Stack.onTop(.cafe(cafe.route), in: nav.path) }
-        let back = nav.path.last?.cafe != nil ? wanted.cafe.url.path + "/" : nav.page.map(nav.address) ?? "/fr/explore/"
+        let back = if case .exchange = wanted { "/fr/boutique/" } else if nav.path.last?.cafe != nil, let cafe = wanted.cafe { cafe.url.path + "/" } else { nav.page.map(nav.address) ?? "/fr/explore/" }
         var login = URLComponents(url: Site.base.appendingPathComponent("fr/connexion/"), resolvingAgainstBaseURL: false)
         login?.queryItems = [URLQueryItem(name: "next", value: back.replacingOccurrences(of: "//", with: "/"))]
         guard let url = login?.url else { return }
@@ -81,12 +81,13 @@ extension AppRouter {
         wish = wanted
     }
 
-    /// Connecté : la connexion a quitté la pile. Le tampon rouvre sa feuille ; le signet, c'est la fiche qui le pose (CafeView).
+    /// Connecté : la connexion a quitté la pile. Le tampon rouvre sa feuille, l'échange la sienne ; le signet, c'est la fiche qui le pose (CafeView).
     func signedInAgain() {
-        guard let wanted = wish else { return }
-        guard case .stamp(let cafe) = wanted else { return }
-        wish = nil
-        reopenStamp(cafe)
+        switch wish {
+        case .stamp(let cafe): wish = nil; reopenStamp(cafe)
+        case .exchange(let id): wish = nil; Task { await shop.reopen(id) }
+        case .favorite, nil: break
+        }
     }
 
     /// Le haut des racines : solde et initiale (GET /api/me/). Route absente (site pas encore à jour) ou muette : rien ne change, le solde reste

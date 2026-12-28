@@ -150,8 +150,9 @@ extension AppRouter {
     /// Une page du site, par son adresse : « /fr/profil/parametres/#public ».
     func visit(_ path: String) { visit(SitePath.url(path)) }
     /// La connexion du site ; elle revient à cet écran, que l'app retrouve juste dessous (Nav.moved).
-    func signIn(from screen: MeScreen) {
-        var login = URLComponents(); login.queryItems = [URLQueryItem(name: "next", value: screen == .help ? MeScreen.me.rawValue : screen.rawValue)]
+    func signIn(from screen: MeScreen) { signIn(next: screen == .help ? MeScreen.me.rawValue : screen.rawValue) }
+    func signIn(next: String) {
+        var login = URLComponents(); login.queryItems = [URLQueryItem(name: "next", value: next)]
         visit("/fr/connexion/?" + (login.percentEncodedQuery ?? ""))
     }
     /// Un café sur la Carte : son onglet, à sa racine, le café choisi. Un filtre qui le cacherait est levé.

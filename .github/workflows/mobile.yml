@@ -190,6 +190,10 @@ jobs:
 
       - name: Passeport natif, modèle avec un faux routeur
         run: swiftc -parse-as-library ios/App/Shared/{Cafes,CafeGuide,Fiche,Nav,MapContext,Passport}.swift ios/App/App/Passport/PassportModel.swift ios/tests/passport-model-test.swift -o "$RUNNER_TEMP/modele" && "$RUNNER_TEMP/modele"
+      - name: Boutique et bons, logique (refus du site, réponse perdue, code)
+        run: |
+          swiftc -parse-as-library ios/App/Shared/{Cafes,CafeGuide,Feed,Me,Shop}.swift ios/tests/shop-test.swift -o "$RUNNER_TEMP/shop" && "$RUNNER_TEMP/shop"
+          python3 -B ios/tests/faux_boutique.py
 
       - name: Build simulateur (sans signature)
         working-directory: mobile/ios/App
