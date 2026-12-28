@@ -5,7 +5,7 @@ const AASA = '/.well-known/apple-app-site-association';
 const ASSETLINKS = '/.well-known/assetlinks.json';
 
 describe('liens universels', () => {
-  it('iOS : tout le site sauf /api/, lien magique compris', async () => {
+  it('iOS : tout le site, lien magique compris, sauf /api/ et la désinscription du récap', async () => {
     const res = appLinks(AASA, { APPLE_TEAM_ID: 'ABCDE12345' })!;
     expect(res.status).toBe(200);
     expect(res.headers.get('content-type')).toContain('application/json');
@@ -13,7 +13,7 @@ describe('liens universels', () => {
       applinks: {
         details: [{
           appIDs: ['ABCDE12345.coffee.wheres.app'],
-          components: [{ '/': '/api/auth/magic-link/verify*' }, { '/': '/api/*', exclude: true }, { '/': '/*' }],
+          components: [{ '/': '/api/auth/magic-link/verify*' }, { '/': '/api/*', exclude: true }, { '/': '/??/desabonnement*', exclude: true }, { '/': '/*' }],
         }],
       },
     });
