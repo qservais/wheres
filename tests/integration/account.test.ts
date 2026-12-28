@@ -12,7 +12,7 @@ const db = getDb(env);
 const now = new Date('2026-12-20T12:00:00Z');
 // Astro.locals.user mocké : le middleware Better Auth (Task 6) le posera en vrai.
 const HOUR = 3_600_000;
-const ctx = (user: { id: string } | null, sessionAgeMs = HOUR) => ({ locals: { user, sessionStart: new Date(Date.now() - sessionAgeMs) }, redirect: (to: string, status: number) => new Response(null, { status, headers: { Location: to } }) }) as never;
+const ctx = (user: { id: string } | null, sessionAgeMs = HOUR) => ({ request: new Request('https://wheres.coffee/api/account/delete/', { method: 'POST' }), locals: { user, sessionStart: new Date(Date.now() - sessionAgeMs) }, redirect: (to: string, status: number) => new Response(null, { status, headers: { Location: to } }) }) as never;
 
 beforeAll(async () => {
   await applyD1Migrations(env.DB, env.TEST_MIGRATIONS);

@@ -3,7 +3,6 @@
 // Chaque section s'enregistre seule (POST ici, champ « section »), avec son message de succès ou d'erreur.
 // Opt-ins et visibilité inchangés : mêmes champs, mêmes valeurs par défaut, même domaine (updateProfile).
 import { env } from 'cloudflare:workers';
-import { eq } from 'drizzle-orm';
 import Base from '../../../layouts/Base.astro';
 import ActionRow from '../../../components/ActionRow.astro';
 import Icon from '../../../components/Icon.astro';
@@ -12,14 +11,14 @@ import SectionLabel from '../../../components/SectionLabel.astro';
 import { callAuth } from '../../../auth/auth';
 import { requireUser } from '../../../auth/guards';
 import { getDb } from '../../../db/client';
-import { user as users } from '../../../db/schema';
-import { ProfileError, updateProfile } from '../../../domain/leaderboard';
-import { loadSettings } from '../../../domain/settings';
+import { ProfileError } from '../../../domain/leaderboard';
+import { loadSettings, saveSettings, type SettingsPatch } from '../../../domain/settings';
 import { unblockMember } from '../../../domain/reviews';
-import { clock, maniesOff, presOff, readState, setManies, setPres, touched, writeState } from '../../../lib/comme-dhab';
+import { readDevice, saveDevice } from '../../../lib/comme-dhab';
 import { ECLAIREURS } from '../../../lib/features';
 import { isPublishedLang, LANGS, t, type Lang } from '../../../lib/i18n';
-import { local, longDate } from '../../../lib/open-status';
+import { longDate } from '../../../lib/open-status';
+import { checked } from '../../../lib/saisie';
 import '../../../styles/account.css';
 
 const { lang } = Astro.params;
@@ -34,10 +33,13 @@ const msg: Partial<Record<Section, { ok?: string; err?: string }>> = {};
 let publicName = me.publicName ?? '';
 let prefLang = (me.lang as Lang) ?? 'fr';
 let handleDraft: string | undefined;
-// « Comme d’hab ? » (issue 192) : réglé sur cet appareil, dans un cookie. Rien en base.
-let dhab = readState(Astro.cookies, me.id);
-const saveDhab = (next: typeof dhab) => writeState(Astro.cookies, Astro.url, me.id, (dhab = next));
-let manies = !maniesOff(Astro.cookies, me.id), pres = !presOff(Astro.cookies, me.id);
+const save = async (section: 'identite' | 'prefs' | 'public', patch: SettingsPatch, ok: string) => {
+  try { await saveSettings(db, me.id, patch); msg[section] = { ok }; return true; } catch (e) {
+    if (!(e instanceof ProfileError)) throw e;
+    msg[section] = { err: e.message };
+    return false;
+  }
+};
 
 if (Astro.request.method === 'POST') {
   const form = await Astro.request.formData();
@@ -48,53 +50,31 @@ if (Astro.request.method === 'POST') {
     for (const c of res.headers.getSetCookie()) headers.append('set-cookie', c);
     return new Response(null, { status: 303, headers });
   }
-  // Case à cocher : champ caché « off » avant la case, la dernière valeur gagne.
-  const checked = (k: string) => ['on', 'true', '1'].includes(String(form.getAll(k).at(-1)));
+  // Ici, une case absente du formulaire vaut « non » : toute la section est toujours envoyée.
+  const on = (k: string) => checked(form, k) ?? false;
   if (section === 'identite') {
     publicName = String(form.get('publicName') ?? '').trim().replace(/\s+/g, ' ');
     handleDraft = String(form.get('handle') ?? '');
-    if (publicName.length > 40) msg.identite = { err: 'Le nom public fait 40 caractères au plus.' };
-    else {
-      try {
-        await updateProfile(db, me.id, { handle: handleDraft || null });
-        await db.update(users).set({ publicName: publicName || null, updatedAt: new Date() }).where(eq(users.id, me.id));
-        msg.identite = { ok: 'Identité enregistrée.' };
-        handleDraft = undefined;
-      } catch (e) {
-        if (!(e instanceof ProfileError)) throw e;
-        msg.identite = { err: e.message };
-      }
-    }
+    if (await save('identite', { publicName, handle: handleDraft || null }, 'Identité enregistrée.')) handleDraft = undefined;
   } else if (section === 'prefs') {
     const l = String(form.get('lang') ?? '');
-    if (!LANGS.includes(l as Lang)) msg.prefs = { err: 'Langue inconnue.' };
-    else {
+    if (await save('prefs', { lang: l, emailRecap: on('emailRecap'), visitQuestions: ECLAIREURS ? checked(form, 'visitQuestions') : undefined }, 'Préférences enregistrées.')) {
       prefLang = l as Lang;
-      await db.update(users).set({ lang: prefLang, emailRecap: checked('emailRecap'), ...(ECLAIREURS && form.has('visitQuestions') ? { hideQuestions: !checked('visitQuestions') } : {}), updatedAt: new Date() }).where(eq(users.id, me.id));
-      // Rallumées : elles reviennent tout de suite, sans attendre la fin d'un silence.
-      if (form.has('dhab')) saveDhab(checked('dhab') ? (dhab.off ? touched({ ...dhab, off: false }) : dhab) : { ...dhab, off: true });
-      if (form.has('manies')) setManies(Astro.cookies, Astro.url, me.id, (manies = checked('manies')));
-      if (form.has('pres')) setPres(Astro.cookies, Astro.url, me.id, (pres = checked('pres')));
-      msg.prefs = { ok: 'Préférences enregistrées.' };
+      saveDevice(Astro.cookies, Astro.url, me.id, { dhab: checked(form, 'dhab'), manies: checked(form, 'manies'), pres: checked(form, 'pres') });
     }
   } else if (section === 'dhab') {
-    const zero = form.get('since') === 'zero';
-    saveDhab({ ...dhab, since: zero ? local(clock(Astro.cookies)).day : '' });
-    msg.dhab = { ok: zero ? 'Tes habitudes repartent de zéro. Ton passeport n’a pas bougé.' : 'Remise à zéro annulée : tes habitudes d’avant comptent à nouveau.' };
+    const since = String(form.get('since') ?? '');
+    saveDevice(Astro.cookies, Astro.url, me.id, { since });
+    msg.dhab = { ok: since === 'zero' ? 'Tes habitudes repartent de zéro. Ton passeport n’a pas bougé.' : 'Remise à zéro annulée : tes habitudes d’avant comptent à nouveau.' };
   } else if (section === 'public') {
-    await db.update(users).set({ friendsHideVisits: checked('friendsHideVisits') }).where(eq(users.id, me.id));
-    try {
-      await updateProfile(db, me.id, { profilePublic: checked('profilePublic'), rankingOptIn: checked('rankingOptIn') });
-      msg.public = { ok: 'Confidentialité enregistrée.' };
-    } catch (e) {
-      if (!(e instanceof ProfileError)) throw e;
-      msg.public = { err: e.message };
-    }
+    await save('public', { friendsHideVisits: on('friendsHideVisits'), profilePublic: on('profilePublic'), rankingOptIn: on('rankingOptIn') }, 'Confidentialité enregistrée.');
   } else if (section === 'blocages') {
     await unblockMember(db, me.id, String(form.get('blocked') ?? ''));
     msg.public = { ok: 'Membre débloqué. Tu revois ses avis.' };
   }
 }
+// « Comme d’hab ? » (issue 192), manies et « À deux pas » : réglés sur cet appareil, dans un cookie. Rien en base.
+const { dhab, dhabSince, manies, pres } = readDevice(Astro.cookies, me.id);
 // Retours de /api/profile (anciens liens « next ») : ?ok=1 / ?erreur=…
 if (Astro.url.searchParams.get('ok') === '1') msg.public ??= { ok: 'Profil enregistré.' };
 if (Astro.url.searchParams.get('erreur')) msg.public ??= { err: Astro.url.searchParams.get('erreur')! };
@@ -202,7 +182,7 @@ const day = (d: Date) => d.toLocaleDateString('fr-BE', { day: 'numeric', month: 
       )}
       <input type="hidden" name="dhab" value="off" />
       <label class="switch" id="comme-dhab">
-        <input type="checkbox" name="dhab" value="on" role="switch" checked={!dhab.off} />
+        <input type="checkbox" name="dhab" value="on" role="switch" checked={dhab} />
         <span class="track" aria-hidden="true"></span>
         <span><strong>Suggestions «&nbsp;Comme d’hab&nbsp;?&nbsp;»</strong> <span class="state" aria-hidden="true"><span class="on">· activé</span><span class="off">· désactivé</span></span><br />Dans Explorer, une adresse d’après tes passages des trois derniers mois. Vue trois jours sans que tu y touches, elle se tait une semaine. Réglé sur cet appareil, sans notification.</span>
       </label>
@@ -226,10 +206,10 @@ const day = (d: Date) => d.toLocaleDateString('fr-BE', { day: 'numeric', month: 
       <input type="hidden" name="section" value="dhab" />
       <SectionLabel text="Comme d’hab ?" />
       {msg.dhab?.ok && <p class="msg ok" role="status"><Icon name="check-circle" size={20} />{msg.dhab.ok}</p>}
-      {dhab.since
-        ? <p>Seuls tes passages après le {longDate(dhab.since)} comptent pour tes suggestions.</p>
+      {dhabSince
+        ? <p>Seuls tes passages après le {longDate(dhabSince)} comptent pour tes suggestions.</p>
         : <p>Tes habitudes ont changé&nbsp;? Les suggestions peuvent oublier tes passages d’avant. Ton passeport ne bouge pas.</p>}
-      <button type="submit" name="since" value={dhab.since ? 'tout' : 'zero'} class="act">{dhab.since ? 'Annuler la remise à zéro' : 'Repartir de zéro'}</button>
+      <button type="submit" name="since" value={dhabSince ? 'tout' : 'zero'} class="act">{dhabSince ? 'Annuler la remise à zéro' : 'Repartir de zéro'}</button>
     </form>
 
     <form method="post" data-astro-reload action="#public" class="card" id="public">

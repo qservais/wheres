@@ -21,3 +21,6 @@ export function readDay(form: FormData, name: string): string {
   const [d, m, y] = ['j', 'm', 'a'].map((k) => String(form.get(`${name}-${k}`) ?? '').trim());
   return d || m ? `${y}-${m.padStart(2, '0')}-${d.padStart(2, '0')}` : '';
 }
+
+/** Case à cocher : champ caché « off » avant la case, la dernière valeur gagne. Absente : undefined. */
+export const checked = (form: FormData, name: string) => (form.has(name) ? ['on', 'true', '1'].includes(String(form.getAll(name).at(-1))) : undefined);

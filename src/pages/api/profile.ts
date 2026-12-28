@@ -4,9 +4,7 @@ import { safeNext } from '../../auth/auth';
 import { requireUser } from '../../auth/guards';
 import { getDb } from '../../db/client';
 import { ProfileError, updateProfile } from '../../domain/leaderboard';
-
-// Case à cocher : champ caché « off » avant la case, la dernière valeur gagne ; absent = inchangé.
-const checked = (form: FormData, k: string) => (form.has(k) ? ['on', 'true', '1'].includes(String(form.getAll(k).at(-1))) : undefined);
+import { checked } from '../../lib/saisie';
 
 /**
  * POST formulaire : handle? (vide = effacer), profilePublic? et rankingOptIn? ('on'|'true'|'1' = oui, autre valeur = non, absent = inchangé), next?.

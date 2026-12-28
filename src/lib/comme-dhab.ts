@@ -1,6 +1,6 @@
 // « Comme d’hab ? », phase 2 (issue 190) : ce que la page Explorer et sa route partagent. Le moteur reste dans lib/habitudes.
 import type { AstroCookies } from 'astro';
-import { plus } from './open-status';
+import { local, plus } from './open-status';
 
 /** Le jour (AAAA-MM-JJ, Bruxelles) où le membre a masqué la suggestion : elle revient le lendemain. Sur l'appareil, rien en base. */
 export const DHAB_COOKIE = 'wc_dhab';
@@ -50,3 +50,18 @@ export const maniesOff = flagOff(MANIES_COOKIE), setManies = setFlag(MANIES_COOK
 // Phase 6 (issue 194) : « À deux pas ». Un troisième réglage, à part des deux autres, sur l'appareil lui aussi.
 export const PRES_COOKIE = 'wc_pres';
 export const presOff = flagOff(PRES_COOKIE), setPres = setFlag(PRES_COOKIE);
+
+/** Les réglages de l'appareil, tels qu'ils arrivent d'un formulaire ; absent = inchangé. `since` : « zero » repart de zéro aujourd'hui, une autre valeur annule. */
+export function saveDevice(cookies: AstroCookies, url: URL, uid: string, p: { dhab?: boolean; manies?: boolean; pres?: boolean; since?: string }) {
+  let s = readState(cookies, uid);
+  // Rallumées : elles reviennent tout de suite, sans attendre la fin d'un silence.
+  if (p.dhab !== undefined) s = p.dhab ? (s.off ? touched({ ...s, off: false }) : s) : { ...s, off: true };
+  if (p.since !== undefined) s = { ...s, since: p.since === 'zero' ? local(clock(cookies)).day : '' };
+  if (p.dhab !== undefined || p.since !== undefined) writeState(cookies, url, uid, s);
+  if (p.manies !== undefined) setManies(cookies, url, uid, p.manies);
+  if (p.pres !== undefined) setPres(cookies, url, uid, p.pres);
+}
+export function readDevice(cookies: AstroCookies, uid: string) {
+  const s = readState(cookies, uid);
+  return { dhab: !s.off, dhabSince: s.since || null, manies: !maniesOff(cookies, uid), pres: !presOff(cookies, uid) };
+}

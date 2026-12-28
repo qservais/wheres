@@ -8,6 +8,9 @@ export async function memberJson(me: SessionUser | null | undefined, read: (db: 
   const body = me ? await read(getDb(env), me) : await guest?.(getDb(env));
   return Response.json({ signedIn: !!me, ...body }, { headers });
 }
-const bad = (error: string) => Response.json({ error }, { status: 400, headers });
-export const noCafe = () => bad('cafeId requis');
-export const badCursor = () => bad('apres invalide');
+/** Refus en JSON. `more` : un code ou un message de plus, selon la route. */
+export const memberError = (status: number, error: string, more?: object) => Response.json({ error, ...more }, { status, headers });
+export const noCafe = () => memberError(400, 'cafeId requis');
+export const badCursor = () => memberError(400, 'apres invalide');
+/** L'app demande du JSON ; un formulaire du site attend une redirection. */
+export const wantsJson = (request: Request) => !!request.headers.get('accept')?.includes('application/json');

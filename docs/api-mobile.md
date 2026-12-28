@@ -297,14 +297,10 @@ L'app se sert des routes du site, avec sa session, en formulaire. `Accept: appli
 | Proposer (Éclaireurs) | `POST /api/contributions/` | `type`, `cle`, `cafeId?`, champs du sujet, `photo?`, `autre?` | `{ id }` ou `{ error, message, matches? }` |
 | Retirer une proposition | `POST /api/contributions/retirer/` | `id` | non : 303, `?retrait=ok` si c'est fait |
 | Pseudo, profil public, classement | `POST /api/profile/` | `handle?`, `profilePublic?`, `rankingOptIn?` (`on` ou `off`, absent : inchangé) | `{ handle, profilePublic, rankingOptIn }` ou `{ error }` |
-| Pseudo et nom public | `POST /fr/profil/parametres/` | `section=identite`, `handle`, `publicName` (les deux, vide efface) | non : la page |
-| Langue, récap, questions, réglages de l'appareil | `POST /fr/profil/parametres/` | `section=prefs`, `lang`, `emailRecap` (absent : éteint), `visitQuestions?`, `dhab?`, `manies?`, `pres?` | non : la page |
-| Habitudes remises à zéro | `POST /fr/profil/parametres/` | `section=dhab`, `since=zero` ou `tout` | non : la page |
-| Visibilité, passages cachés aux amis | `POST /fr/profil/parametres/` | `section=public`, `profilePublic`, `rankingOptIn`, `friendsHideVisits` (absent : éteint) | non : la page |
-| Débloquer un membre | `POST /fr/profil/parametres/` | `section=blocages`, `blocked` | non : la page |
-| Se déconnecter | `POST /fr/profil/parametres/` | `action=logout` | non : 303 |
+| Tous mes réglages | `POST /api/me/settings/` | ce qui change, et rien d'autre : voir plus bas | les réglages relus, comme `GET`, ou `{ error }` 422, 409 |
+| Se déconnecter | `POST /api/auth/sign-out` | corps JSON `{}`, en-tête `Origin` (voir « Connexion ») | `{ success }`, cookies effacés |
 | Exporter mes données | `GET /api/account/export/` | | un fichier JSON |
-| Supprimer mon compte | `POST /api/account/delete/` | connexion de moins de 24 h | non : 303 |
+| Supprimer mon compte | `POST /api/account/delete/` | connexion de moins de 24 h | `{ deleted }`, ou 403 `{ error: "confirmer", message }` : se reconnecter, puis redemander |
 | Date d'un passage | `POST /api/visits/{id}/date/` | `visitedOn` | non : 303, `erreur=date` si refusée |
 | Boisson d'un passage | `POST /api/visits/{id}/drink/` | `drink` (vide efface) | `{ drink }` |
 | Note et photo d'un passage | `POST /api/visits/{id}/note/` | `note?`, `photo?` | `{ ok }` |
@@ -315,7 +311,18 @@ L'app se sert des routes du site, avec sa session, en formulaire. `Accept: appli
 | Bon à code comptoir utilisé | `POST /api/shop/used/` | `bon` | `{ id, usedAt }` ou `{ error }` |
 | Secrets révélés | `POST /api/scc/reveal/` | | 204 |
 
-Les réglages passés par la page Paramètres restent mieux servis par la page embarquée : elle n'a pas de réponse JSON, et `section=prefs` éteint le récap si le champ manque.
+**Réglages**, `POST /api/me/settings/` : un champ absent ne change pas, à la différence de la page Paramètres, qui envoie des sections entières.
+
+| Champ | Valeur |
+|---|---|
+| `handle`, `publicName` | texte ; vide efface. Nom public : 40 caractères au plus |
+| `lang` | `fr`, `nl`, `en` ou `es` |
+| `emailRecap`, `visitQuestions`, `profilePublic`, `rankingOptIn`, `friendsHideVisits` | `on` ou `off` |
+| `dhab`, `manies`, `pres` | `on` ou `off`, sur cet appareil (cookies) |
+| `since` | `zero` repart de zéro aujourd'hui, `tout` annule |
+| `unblock` | `id` d'un membre de `blocked` |
+
+Profil public et classement exigent un pseudo (422). Un refus n'écrit rien, sauf `friendsHideVisits`, toujours enregistré d'abord : envoyer un réglage à la fois évite la question.
 
 Code : `src/domain/me.ts` (forme), `src/lib/member-json.ts` (session et cache), `src/pages/api/me/`. Les règles viennent des fonctions que lisent les pages (`loadPassport`, `offerState`, `stickerState`, `visibleGoals`, `loadToVisit`, `yearStory`, `monthStory`, `loadReleve`, `listFriends`, `loadSettings`). Tests : `tests/integration/me-routes.test.ts`.
 
