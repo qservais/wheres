@@ -846,6 +846,7 @@ extension AppRouter {
             case "aide": open(.help)
             case "presenter": shop.counter = arg.isEmpty ? nil : .init(id: arg) // comme « Présenter » sur un ticket
             case "relire": reread() // comme de retour dans l'app
+            case "horsligne": dock.online = false // le Mac garde son réseau
             case "echange": if arg.isEmpty { sheet = nil } else { show(.exchange(arg)) }
             case "compte": if let screen = MeScreen(rawValue: arg) { open(screen) }
             case "retireapple": NotificationCenter.default.post(name: Self.appleRetired, object: nil)
