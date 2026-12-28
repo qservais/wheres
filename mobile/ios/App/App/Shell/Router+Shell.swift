@@ -58,6 +58,7 @@ extension AppRouter {
     func shellMoved(from old: Nav) {
         if nav.tab != old.tab, !opened.contains(nav.tab) { opened.insert(nav.tab) }
         if wish != nil, !stage.following, !nav.signingIn { wish = nil } // l'invité est parti sans se connecter : rien ne se rejouera plus tard
+        if nav.page != nil, nav.page != old.page { doubtMembers() } // avant le geste de retour, qui laisse déjà voir la fiche dessous
         if let page = nav.page, page != old.page { stage.show(page, at: nav.address(page)) }
         stage.hush()
         if nav.path != old.path || nav.tab != old.tab { UIAccessibility.post(notification: .screenChanged, argument: nil) }

@@ -1,5 +1,4 @@
 import MapLibre
-import Network
 import SwiftUI
 
 /// La carte cobalt du site, dessinée par MapLibre Native. Le style, le regroupement et les ronds des cafés viennent de `src/lib/map-style.ts`
@@ -64,16 +63,13 @@ struct MapCanvas: UIViewRepresentable {
         var filled: Filled?
         private var me: MLNPointAnnotation?
         private var late: Task<Void, Never>?
-        private let network = NWPathMonitor()
         #if DEBUG
         private var frames: [Double] = [], last = 0.0
         #endif
         init(_ view: MapCanvas) {
             self.view = view; super.init(); watch()
-            network.pathUpdateHandler = { [weak self] path in let up = path.status == .satisfied; Task { @MainActor in self?.view.model.network(up: up) } }
-            network.start(queue: .main)
         }
-        deinit { network.cancel(); late?.cancel() }
+        deinit { late?.cancel() }
 
         /// Rien n'est venu au bout de huit secondes : le fond manque.
         func watch() {

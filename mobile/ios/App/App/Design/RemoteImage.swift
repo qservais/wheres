@@ -34,7 +34,7 @@ struct RemoteImage: View {
     }
 
     private static let cache: NSCache<NSURL, UIImage> = { let c = NSCache<NSURL, UIImage>(); c.totalCostLimit = 96 << 20; return c }() // 96 Mo d'images décodées
-    private static func known(_ urls: [URL]) -> UIImage? { for url in urls { if let hit = cache.object(forKey: url as NSURL) { return hit } }; return nil }
+    static func known(_ urls: [URL]) -> UIImage? { for url in urls { if let hit = cache.object(forKey: url as NSURL) { return hit } }; return nil }
 
     /// Une session à part : la mémoire disque par défaut (20 Mo) ne garde pas les photos d'une ville pour le hors ligne.
     private static let session: URLSession = {
@@ -43,7 +43,7 @@ struct RemoteImage: View {
         return URLSession(configuration: c)
     }()
 
-    private static func load(_ url: URL) async -> UIImage? {
+    static func load(_ url: URL) async -> UIImage? {
         if let hit = cache.object(forKey: url as NSURL) { return hit }
         guard let (data, response) = try? await session.data(from: url), (response as? HTTPURLResponse)?.statusCode ?? 200 == 200,
               let image = await UIImage(data: data)?.byPreparingForDisplay() else { return nil }

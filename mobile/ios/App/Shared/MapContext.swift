@@ -70,11 +70,12 @@ final class MapModel: ObservableObject {
     }
     func reload() { backdrop.retry(); reloads += 1 }
     private var up: Bool?
-    /// Le réseau du téléphone. Revenu après une coupure, il vaut un seul nouvel essai, si le fond manque.
-    func network(up now: Bool) {
+    /// Le réseau du téléphone (AppRouter.watchNetwork). Revenu après une coupure, il vaut un seul nouvel essai, si le fond manque. Vrai : il vient de revenir.
+    @discardableResult func network(up now: Bool) -> Bool {
         let back = up == false && now
         up = now
         if back, backdrop.lost || !backdrop.loaded { reload() }
+        return back
     }
     func restore(_ saved: MapContext?) {
         guard let saved else { return }

@@ -1,0 +1,185 @@
+// La fiche complète : avis lisibles, bon, journal, carte, position par vue. Sans simulateur. Depuis mobile/ :
+// swiftc -parse-as-library ios/App/Shared/{Cafes,CafeGuide,Fiche}.swift ios/tests/fiche-test.swift -o /tmp/fiche && /tmp/fiche
+import Foundation
+
+@main struct Check {
+    static func at(_ iso: String) -> Date { ISO8601DateFormatter().date(from: iso)! }
+    static func json(_ s: String) -> [String: Any] { try! JSONSerialization.jsonObject(with: Data(s.utf8)) as! [String: Any] }
+    static func body(_ more: String) -> CafeDetail.Body {
+        try! JSONDecoder().decode(CafeDetail.self, from: Data(#"{"v":1,"cafe":{"id":"a","slug":"a","name":"A"\#(more)}}"#.utf8)).cafe
+    }
+
+    @MainActor static func main() async {
+        let now = at("2026-12-28T09:00:00Z") // lundi
+        detail(now); scroll(); avis(); relire(); await attente(); await lecture(); bon(); journal(now); carte()
+        print("fiche : tout est bon")
+    }
+
+    static func detail(_ now: Date) {
+        let full = body(#","distinctions":[{"kind":"new","label":"Nouveau !"}],"hoursSource":{"url":"https://a.example"},"addresses":[{"id":"b","slug":"b","citySlug":"liege","label":"Carmes","detail":"Rue X","current":true}],"regulars":{"crown":null,"rows":[{"rank":1,"handle":"noe","url":null,"days":3}]},"nearby":[{"id":"v","slug":"v","meters":61}],"sameSpirit":[{"id":"e","slug":"e","common":"Matcha"}]"#)
+        precondition(full.distinctions?.first?.label == "Nouveau !" && full.hoursSource?.url == "https://a.example" && full.addresses?.first?.current == true)
+        precondition(full.regulars?.crown == nil && full.regulars?.rows?.first?.days == 3 && full.nearby?.first?.meters == 61 && full.sameSpirit?.first?.common == "Matcha")
+        // Un champ mal formé, ou absent (contrat plus ancien) : la fiche tient.
+        let poor = body(#","regulars":"?","reviews":3,"nearby":null"#)
+        precondition(poor.regulars == nil && poor.reviews == nil && poor.nearby == nil && poor.addresses == nil)
+
+        let photos = body(#","photos":[{"url":"/1","author":"Kawa","platform":"instagram","alt":"Le comptoir"},{"url":"/2","author":"Kawa","platform":"instagram"},{"url":"/3","author":"Kawa","platform":"instagram"},{"url":"/4","author":"Maison","platform":"Maison"},{"url":"/5","author":"Kawa","platform":"instagram"}]"#)
+        precondition(photos.photos?.first?.alt == "Le comptoir")
+        precondition(photos.photoCredits == ["Photos 1 à 3 et 5 : Kawa (Instagram)", "Photo 4 : Maison"], "\(photos.photoCredits)")
+
+        func cafe(_ exceptions: String) -> Cafe {
+            try! JSONDecoder().decode(Cafe.self, from: Data(#"{"id":"a","status":"published","slug":"a","name":"A","address":"Rue","lat":50,"lon":5,"citySlug":"liege","countrySlug":"belgique","exceptions":[\#(exceptions)]}"#.utf8))
+        }
+        let c = cafe(#"{"date":"2026-12-28","closed":true,"opens":null,"closes":null,"source":"https://s.example"},{"date":"2027-01-01","closed":true,"opens":null,"closes":null,"note":"Nouvel An"}"#)
+        precondition(c.comingUp(from: now) == "Aujourd’hui : Fermé" && c.specialDays(from: now).first?.source == "https://s.example")
+        precondition(c.comingUp(from: at("2026-12-29T09:00:00Z")) == "Vendredi 1er janvier : Fermé · Nouvel An")
+        precondition(cafe(#"{"date":"2027-01-12","closed":true,"opens":null,"closes":null}"#).comingUp(from: now) == nil, "au-delà de deux semaines : dans les horaires, pas sous l'état")
+        precondition(cafe("").comingUp(from: now) == nil)
+        // La liste connaît les fériés sans annonce, le détail non : la fiche les garde, sauf si le détail dit ce jour-là.
+        let feast = cafe(#"{"date":"2027-01-01","closed":true,"opens":null,"closes":null,"unconfirmed":true},{"date":"2027-01-02","closed":true,"opens":null,"closes":null}"#)
+        let open = feast.merged(with: body(#","exceptions":[]"#)), said = feast.merged(with: body(#","exceptions":[{"date":"2027-01-01","closed":false,"opens":"10:00","closes":"15:00"}]"#))
+        precondition(open.comingUp(from: now) == "Vendredi 1er janvier : horaires à confirmer" && open.specialDays(from: now).count == 1, "le férié reste, l'ancienne fermeture s'en va : \(open.specialDays(from: now))")
+        precondition(said.specialDays(from: now).count == 1 && said.specialDays(from: now)[0].text.contains("–"), "le café l'a dit : son annonce seule")
+        precondition(feast.merged(with: body("")).specialDays(from: now).count == 2, "détail sans exceptions (contrat plus ancien) : la liste")
+        precondition(Heure.day(at("2026-12-20T12:00:00Z"), now: now) == "20 décembre" && Heure.day(at("2025-03-01T12:00:00Z"), now: now) == "1er mars 2025")
+    }
+
+    static func scroll() {
+        var s = FicheScroll()
+        precondition(s.change(from: .infos, to: .prix, y: 200, pin: 600) == 200, "sélecteur au milieu de l'écran : rien ne bouge")
+        precondition(s.change(from: .prix, to: .infos, y: 1400, pin: 600) == 600, "Infos n'avait pas défilé : son début, sous le sélecteur")
+        precondition(s.change(from: .infos, to: .prix, y: 900, pin: 600) == 1400, "Les prix reprennent où on les avait laissés")
+        precondition(s.change(from: .prix, to: .infos, y: 1400, pin: 600) == 900)
+        precondition(s.change(from: .infos, to: .journal, y: 900, pin: 600) == 600, "première visite : au début")
+    }
+
+    static func avis() {
+        let items = body(#","reviews":{"items":[{"id":"1","author":"lea"},{"id":"2","author":"noe"}]}"#).reviews!.items!
+        precondition(Avis.shown(items, signedIn: false, readable: nil, failed: false) == .list(items), "invité : ce que tout le monde voit")
+        precondition(Avis.shown(items, signedIn: true, readable: ["2"], failed: false) == .list([items[1]]), "l'auteur bloqué disparaît")
+        precondition(Avis.shown(items, signedIn: true, readable: nil, failed: true) == .unreadable, "lecture en échec : aucun avis")
+        precondition(Avis.shown(items, signedIn: true, readable: nil, failed: false) == .waiting)
+        precondition(Avis.shown(items, signedIn: nil, readable: nil, failed: false) == .waiting, "on ne sait pas qui regarde : on ne montre rien trop tôt")
+        precondition(Avis.shown(items, signedIn: nil, readable: nil, failed: true) == .unreadable)
+        precondition(Avis.shown([], signedIn: true, readable: nil, failed: true) == .list([]), "aucun avis : rien à cacher ni à relire")
+        precondition(Avis.readable(json(#"{"reviews":[{"id":"1"}],"tags":[]}"#)) == ["1"] && Avis.readable(json(#"{"error":"x"}"#)) == nil)
+    }
+
+    static func relire() {
+        precondition(!Relire.done(likes: true, signedIn: nil, answered: false), "cœurs connus, favoris en panne : on ne sait pas encore qui regarde")
+        precondition(!Relire.done(likes: true, signedIn: true, answered: false), "la page du site charge encore : on réessaie")
+        precondition(Relire.done(likes: true, signedIn: true, answered: true) && Relire.done(likes: true, signedIn: false, answered: false) && !Relire.done(likes: false, signedIn: true, answered: true))
+        precondition(Relire.warning < Relire.tries, "on le dit avant de renoncer")
+    }
+
+    /// L'enchaînement entier : les essais, ce que l'écran montre après chacun, et la fin. `answers` : la réponse de chaque essai, le dernier se répète.
+    @MainActor static func attente() async {
+        let item = body(#","reviews":{"items":[{"id":"1","author":"lea"}]}"#).reviews!.items!
+        let ok: (status: Int, body: [String: Any]) = (200, json(#"{"reviews":[{"id":"1"}]}"#)), down: (status: Int, body: [String: Any]) = (503, [:])
+        func play(_ answers: [(status: Int, body: [String: Any])?], from start: Reponses = Reponses(), others: Bool = true, took: Double = 0.1) async -> (said: Reponses, screens: [Avis], tries: Int, time: Double) {
+            var said = start, screens: [Avis] = [], tries = 0, time = 0.0
+            func see() { screens.append(Avis.shown(item, signedIn: true, readable: said.readable, failed: said.reviewsFailed)) }
+            await Relire.follow(clock: { time }, sleep: { see(); time += $0 }, read: { _ in
+                let r = answers[min(tries, answers.count - 1)]
+                tries += 1; time += took
+                said.heard(reviews: r, others: r != nil && others)
+                return Relire.done(likes: r != nil, signedIn: true, answered: said.answered)
+            }, warn: { said.unreachable(signedIn: true, journal: false) })
+            see()
+            return (said, screens, tries, time)
+        }
+        let mute = await play([nil])
+        precondition(mute.tries == Relire.tries && mute.screens.prefix(3).allSatisfy { $0 == .waiting } && mute.screens.dropFirst(3).allSatisfy { $0 == .unreadable }, "page muette : « Réessayer » apparaît et ne repart plus, \(mute.screens)")
+        precondition(mute.said.journalFailed, "le journal le dit aussi")
+        let slow = await play([nil], took: 16)
+        precondition(slow.screens.allSatisfy { $0 == .unreadable }, "chaque essai prend tout son délai : on le dit dès le premier")
+        let late = await play([nil, nil, nil, nil, nil, ok])
+        precondition(late.tries == 6 && late.screens.last == .list(item) && !late.said.reviewsFailed, "la page arrive enfin : les avis, et plus de message")
+        let broken = await play([down])
+        precondition(broken.tries == 1 && broken.screens == [.unreadable], "une panne se dit tout de suite, sans insister")
+        let shut = await play([nil], from: late.said)
+        precondition(shut.screens.last == .unreadable, "feuille refermée, page muette : jamais une attente sans fin")
+        let half = await play([ok], others: false)
+        precondition(half.tries == Relire.tries && half.screens.last == .list(item) && half.said.journalFailed, "avis lus, journal muet : le journal le dit, les avis restent")
+        var again = mute.said
+        again.retrying()
+        precondition(Avis.shown(item, signedIn: true, readable: again.readable, failed: again.reviewsFailed) == .waiting && !again.journalFailed)
+        again.heard(reviews: nil, others: false); again.unreachable(signedIn: true, journal: false)
+        precondition(again.reviewsFailed && again.journalFailed, "« Réessayer » sans réponse : le message revient")
+        var guest = Reponses(); guest.unreachable(signedIn: false, journal: false)
+        precondition(guest == Reponses(), "un invité n'a rien à attendre")
+        // Un 503 sur une écriture est une panne : ni connexion demandée, ni état affirmé.
+        precondition(MemberState.afterToggle(status: 503, answer: nil, was: true) == nil && Stamp.Failure.from(status: 503) == .lost(Stamp.Failure.unknown))
+    }
+
+    /// Réseau lent, tampon posé et feuille refermée pendant une lecture d'avant : le nouveau passage arrive quand même.
+    @MainActor static func lecture() async {
+        let l = Lecture(); var site = 1, seen: [Int] = [], open: [CheckedContinuation<Void, Never>] = []
+        func read(_ turn: Int) -> Task<Bool, Never> {
+            Task { @MainActor in await l.run(turn: turn) { let had = site; await withCheckedContinuation { open.append($0) }; seen.append(had); return true } }
+        }
+        func settle() async { for _ in 0..<50 { await Task.yield() } }
+        let old = read(0); await settle()
+        let who = read(0); await settle() // apprendre qui est connecté, pendant cette lecture
+        precondition(open.count == 1, "partagée : pas de lecture doublée")
+        site = 2 // le tampon
+        let shut = read(1), back = read(1); await settle()
+        precondition(open.count == 1, "la relecture attend la fin de l'ancienne")
+        open[0].resume(); await settle()
+        precondition(open.count == 2 && seen == [1], "puis une neuve, une seule pour les deux demandes")
+        open[1].resume()
+        let all = await [old.value, who.value, shut.value, back.value]
+        precondition(all == [true, true, true, true] && seen == [1, 2], "le passage du tampon est lu en dernier")
+        let gone = read(1); await settle(); l.drop()
+        let next = read(1); await settle()
+        precondition(open.count == 4, "abandonnée : la suivante ne l'attend pas")
+        open[2].resume(); await settle()
+        let join = read(1); await settle()
+        precondition(open.count == 4, "l'ancienne, en finissant, n'efface pas la nouvelle")
+        open[3].resume(); _ = await (gone.value, next.value, join.value)
+    }
+
+    static func bon() {
+        func bon(_ inside: String, signedIn: Bool = true) -> Bon? { Bon(json(#"{"signedIn":\#(signedIn),"count":2,"bon":\#(inside)}"#), cafeId: "a", today: "2026-12-28") }
+        func one(state: String = "active", last: String = "\"2026-12-28\"", cafe: String = "a", url: String = "/fr/passport/portefeuille/#bon-1") -> String {
+            #"{"id":"1","title":"Un filtre offert","state":"\#(state)","lastDay":\#(last),"url":"\#(url)","cafe":{"id":"\#(cafe)"}}"#
+        }
+        precondition(bon(one())?.count == 2 && bon(one(last: "null"))?.lastDay == nil && bon(one(last: "null")) != nil, "dernier jour compris")
+        precondition(bon(one(last: "\"2026-12-27\"")) == nil, "expiré hier")
+        precondition(bon(one())!.valid(on: "2026-12-28") && !bon(one())!.valid(on: "2026-12-29") && bon(one(last: "null"))!.valid(on: "2030-01-01"), "fiche restée ouverte passé minuit")
+        precondition(bon(one(state: "used")) == nil && bon("null") == nil && bon(one(), signedIn: false) == nil)
+        precondition(bon(one(cafe: "autre")) == nil, "un bon d'une autre adresse")
+        precondition(bon(one(url: "https://ailleurs.example/")) == nil, "seulement la page du bon, sur le site")
+    }
+
+    static func journal(_ now: Date) {
+        let first = Journal(json(#"{"signedIn":true,"total":3,"next":"suite","passages":[{"id":"1","day":"2026-12-26","status":"confirmed","drink":"Flat white","note":"","photo":"/api/visits/1/photo/"},{"id":"2","day":"2025-11","status":"souvenir","drink":null,"note":"Pluie","photo":"https://ailleurs.example/x"},{"id":"x","status":"inconnu"}]}"#))!
+        precondition(first.passages.count == 2, "un passage illisible est écarté, pas le journal")
+        precondition(first.passages[0].note == nil && first.passages[0].photo != nil && first.passages[1].photo == nil, "une photo ne vient que du site")
+        precondition(first.passages[0].when(now: now) == "samedi 26 décembre" && first.passages[1].when(now: now) == "novembre 2025")
+        precondition(first.last(now: now) == "Dernier passage le 26 décembre" && first.drinks.isEmpty, "pas de compte de boissons tant que tout n'est pas là")
+        var all = first
+        all.append(Journal(json(#"{"signedIn":true,"total":3,"next":null,"passages":[{"id":"2","day":"2025-11","status":"souvenir"},{"id":"3","day":null,"status":"souvenir","drink":"Flat white"}]}"#))!, after: "suite")
+        precondition(all.passages.map(\.id) == ["1", "2", "3"] && all.next == nil && all.drinks.first?.name == "Flat white" && all.drinks.first?.count == 2)
+        precondition(all.last(now: now) == "Dernier passage daté le 26 décembre" && all.passages[2].when(now: now) == "Sans date")
+        var late = first
+        late.append(all, after: "ancien repère")
+        precondition(late == first, "relu pendant l'attente : une tranche d'avant ne s'ajoute pas")
+        precondition(first.missing(from: 3) == "suite" && first.missing(from: 2) == nil && all.missing(from: 9) == nil, "relu depuis le début, autant de passages qu'on en montrait")
+        precondition(Journal(json(#"{"signedIn":true,"total":0,"passages":[],"next":null}"#))!.last(now: now) == nil)
+        precondition(Journal(json(#"{"signedIn":false}"#)) == nil && Journal(json(#"{"error":"indisponible"}"#)) == nil)
+    }
+
+    static func carte() {
+        let menu = body(#","menu":{"priced":true,"sections":[{"name":"Cafés","items":[{"name":"Flat white","price":3.8},{"name":"Café filtré","price":null,"note":"Éthiopie"},{"name":"Autre","price":1}]},{"name":"Vide","items":[]},{"name":"Saison & filtre","items":[{"name":"Praliné","price":5}]},{"name":"Nos Signatures","detail":"toute la journée","items":[{"name":"Yosh","price":5.5}]}]}"#).menu
+        let c = Carte(menu, drinks: ["Flat white", "Autre"])
+        precondition(c.parts.map(\.name) == ["Nos Signatures", "Saison & filtre", "Cafés"] && c.count == 5)
+        precondition(c.parts[2].items.map(\.taken) == [true, false, false], "seul un nom identique, jamais « Autre »")
+        precondition(c.search("cafe filtre").flatMap(\.items).map(\.name) == ["Café filtré"] && c.search("ethiopie").count == 1 && c.search("signature").first?.items.first?.name == "Yosh")
+        precondition(c.search("  ").count == 3 && c.search("thé glacé").isEmpty)
+        precondition(c.parts[2].items[1].price == nil, "pas de prix connu : pas de prix")
+        precondition(Carte(nil).parts.isEmpty)
+        let twins = Carte(body(#","menu":{"sections":[{"name":"Cafés","items":[{"name":"Noir"}]},{"name":"Vide","items":[]},{"name":"Cafés","items":[{"name":"Lait"}]}]}"#).menu)
+        precondition(twins.parts.map(\.id) == [0, 2] && twins.search("lait").map(\.id) == [2], "deux parties du même nom gardent chacune la leur")
+    }
+}

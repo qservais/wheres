@@ -59,7 +59,7 @@ private struct QuartierTitle: View {
         NavigationLink(value: Screen.list(ListFilter(quartier: name))) {
             HStack(alignment: .firstTextBaseline, spacing: T.s2) {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(name.poster).font(.section).minimumScaleFactor(0.6).multilineTextAlignment(.leading)
+                    PosterText(text: name, font: .section).multilineTextAlignment(.leading)
                     Text((count == 1 ? "1 café" : "\(count) cafés") + (open == 0 ? "" : open == 1 ? ", 1 ouvert" : ", \(open) ouverts")).font(.footnote.weight(.semibold)).foregroundStyle(T.muted)
                 }
                 Spacer(minLength: T.s2)

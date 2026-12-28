@@ -6,12 +6,15 @@
 
 Réponses calquées sur le contrat réel (src/pages/api/visits.ts, src/domain/collection.ts, likes.ts, favorites.ts). Le scénario se change
 en cours de route en écrivant un mot dans le fichier `scenario` à côté de ce script : membre (défaut), invite, loin, panne, muet (aucune
-réponse, mais la visite est enregistrée : une réponse perdue), retour (les 2 h de « Rebonjour ! » sont tenues pour écoulées).
+réponse, mais la visite est enregistrée : une réponse perdue), retour (les 2 h de « Rebonjour ! » sont tenues pour écoulées),
+indispo (connecté, mais bons, avis et journal répondent 503), neuf (connecté, aucun passage), favoris (les cœurs répondent, les favoris
+503 : on ne sait pas qui regarde), lent (chaque lecture attend 4 s), sourd (aucune lecture ne répond),
+sansphoto (la photo du journal manque). Membres, bons, avis et passages sont inventés.
 Comme le serveur : une visite par café et par jour, un doublon fusionne et garde la confirmation et l'heure du premier tampon ; une
 position ne compte que pour le jour même (`past` sinon) ; `visitedOn` vide vaut aujourd'hui.
 """
 import json, sys, time, pathlib, urllib.parse
-from http.server import BaseHTTPRequestHandler, HTTPServer
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 HERE = pathlib.Path(__file__).parent
 seen = {}  # (cafeId, jour) -> {"c": confirmation, "at": heure du premier tampon confirmé}
@@ -22,6 +25,22 @@ toggled = set()
 def scenario():
     f = HERE / "scenario"
     return f.read_text().strip() if f.exists() else (sys.argv[2] if len(sys.argv) > 2 else "membre")
+
+
+LAST = "2027-01-24"
+DRINKS = ["Flat white", "Café filtre", "Flat white", None, "Cappuccino"]
+
+
+def passages(cafe):
+    """Trente-quatre passages fictifs, en deux tranches : dates, statuts, notes et photos de toutes les sortes."""
+    out = []
+    for i in range(34):
+        day = time.strftime("%Y-%m-%d", time.localtime(time.time() - (2 + i * 9) * 86400))
+        status = "souvenir" if i > 31 else "declared" if i % 4 == 2 else "confirmed"
+        out.append({"id": f"01DEMO{i:02d}", "day": None if i == 33 else day[:7] if i == 32 else day, "status": status, "drink": DRINKS[i % 5],
+                    "cafe": {"id": cafe}, "note": "En terrasse, avec un livre. La table du fond est la bonne." if i == 0 else None,
+                    "photo": "/api/visits/01DEMO01/photo/" if i == 1 else None})
+    return out
 
 
 class Site(BaseHTTPRequestHandler):
@@ -36,11 +55,41 @@ class Site(BaseHTTPRequestHandler):
     def do_GET(self):
         url = urllib.parse.urlparse(self.path)
         ids = urllib.parse.parse_qs(url.query).get("ids", [""])[0].split(",")
+        print("GET", url.path, scenario(), flush=True)
+        before = dict(seen)  # une réponse lente dit l'état d'avant l'attente
+        if scenario() == "lent":
+            time.sleep(4)
+        if scenario() == "sourd":
+            return time.sleep(25)  # au-delà du délai de l'app
+        if url.path == "/api/favorites/" and scenario() == "favoris":
+            return self.reply(503, {"error": "indisponible"})
         if url.path == "/api/likes/":
             return self.reply(200, {"counts": {i: 5 + (("/api/likes/", i) in toggled) for i in ids}, "liked": [i for i in ids if ("/api/likes/", i) in toggled]})
         if url.path == "/api/favorites/":
             return self.reply(200, {"signedIn": scenario() != "invite", "favorites": [i for i in ids if ("/api/favorites/", i) in toggled]})
         cafe = urllib.parse.parse_qs(url.query).get("cafeId", [""])[0]
+        if url.path in ("/api/me/bons/", "/api/reviews/", "/api/me/journal/") and scenario() == "indispo":
+            return self.reply(503, {"error": "indisponible"})
+        if url.path == "/api/me/bons/":
+            bon = {"id": "01DEMOBON", "offerId": "01DEMO", "title": "Un filtre offert", "state": "active", "counter": False, "lastDay": LAST,
+                   "cafe": {"id": cafe}, "url": "/fr/passport/portefeuille/#bon-01DEMOBON"}
+            return self.reply(200, {"signedIn": True, "count": 1, "bon": bon} if scenario() != "invite" else {"signedIn": False})
+        if url.path == "/api/reviews/":  # le troisième avis de la fiche de test vient d'un auteur bloqué : il manque ici
+            return self.reply(200, {"reviews": [{"id": i} for i in ("01AVISA", "01AVISB", "01AVISD", "01AVISE")], "tags": [], "mine": None})
+        if url.path == "/api/me/journal/":
+            if scenario() == "invite":
+                return self.reply(200, {"signedIn": False})
+            after = urllib.parse.parse_qs(url.query).get("apres", [""])[0]
+            if after not in ("", "suite+1"):
+                return self.reply(400, {"error": "apres invalide"})
+            every = passages(cafe) if scenario() != "neuf" else []
+            today = before.get((cafe, time.strftime("%Y-%m-%d")))
+            if today:  # le tampon du jour entre au journal
+                every.insert(0, {"id": "01DEMOVISITE", "day": time.strftime("%Y-%m-%d"), "status": today["c"], "drink": None, "cafe": {"id": cafe}, "note": None, "photo": None})
+            return self.reply(200, {"signedIn": True, "total": len(every), "passages": every[30:] if after else every[:30], "next": None if after or len(every) < 31 else "suite+1"})
+        if url.path.startswith("/api/visits/") and url.path.endswith("/photo/"):
+            f = HERE / "photo.jpg"
+            return self.reply(200, f.read_bytes()) if f.exists() and scenario() != "sansphoto" else self.reply(404, b"")
         if url.path == "/api/visits/" and cafe:
             if scenario() == "invite":
                 return self.reply(200, {"signedIn": False, "today": None, "visits": 0})
@@ -53,6 +102,8 @@ class Site(BaseHTTPRequestHandler):
         form = dict(urllib.parse.parse_qsl(self.rfile.read(int(self.headers.get("content-length", 0))).decode(), keep_blank_values=True))
         s = scenario()
         print("POST", self.path, s, {k: ("…" if k in ("lat", "lon") and v else v) for k, v in form.items()}, flush=True)  # jamais la position
+        if self.path in ("/api/likes/", "/api/favorites/") and s == "panne":
+            return self.reply(503, {"error": "indisponible"})
         if self.path in ("/api/likes/", "/api/favorites/"):  # bascules : l'état vit ici, rien ne part vers le vrai site
             on = toggled.symmetric_difference_update({(self.path, form.get("cafeId"))}) or (self.path, form.get("cafeId")) in toggled
             return self.reply(200, {"liked": on, "count": 5 + on} if self.path == "/api/likes/" else {"favorite": on})
@@ -102,4 +153,4 @@ class Site(BaseHTTPRequestHandler):
         pass
 
 
-HTTPServer(("127.0.0.1", int(sys.argv[1]) if len(sys.argv) > 1 else 8765), Site).serve_forever()
+ThreadingHTTPServer(("127.0.0.1", int(sys.argv[1]) if len(sys.argv) > 1 else 8765), Site).serve_forever()
