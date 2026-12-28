@@ -151,7 +151,7 @@ private struct StickerGrid: View {
         Rangs(columns: big ? 1 : 3, gap: T.s2, rowGap: T.s5) {
             ForEach(items, id: \.id) { s in
                 let why = Shop.Item.sticker(s).why(now: now)
-                Button { Haptic.choice(); router.sheet = .exchange(s.id) } label: {
+                Button { Haptic.choice(); router.show(.exchange(s.id)) } label: {
                     VStack(spacing: T.s1) {
                         StickerArt(path: s.art, side: big ? 140 : 92, won: guest || s.state != .locked).rotationEffect(.degrees(s.state == .owned ? Cachet.tilt(sticker: s.id) : 0))
                         Text(s.name).font(.footnote.weight(.semibold)).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
@@ -177,7 +177,7 @@ private struct OfferRow: View {
     @Environment(\.dynamicTypeSize) private var size
     var body: some View {
         let note = Shop.note(offer, now: now), big = size.isAccessibilitySize
-        Button { Haptic.choice(); router.sheet = .exchange(offer.id) } label: {
+        Button { Haptic.choice(); router.show(.exchange(offer.id)) } label: {
             let layout = big ? AnyLayout(VStackLayout(alignment: .leading, spacing: T.s2)) : AnyLayout(HStackLayout(spacing: T.s3))
             layout {
                 if !big { RemoteImage(url: Site.media(photo?.photo?.thumb ?? photo?.photo?.url)).frame(width: 64, height: 64) }
