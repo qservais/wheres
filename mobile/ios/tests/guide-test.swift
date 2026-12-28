@@ -19,6 +19,11 @@ import Foundation
         precondition(c.status(at: at("2026-12-21T16:45:00Z")).state == .soon)
         eq(c.status(at: at("2026-12-21T06:00:00Z")), "Fermé", "Rouvre à 8\u{202F}h\u{202F}30", "avant l'ouverture")
         eq(c.status(at: at("2026-12-21T18:00:00Z")), "Fermé", "Rouvre demain à 8\u{202F}h\u{202F}30", "le soir")
+        // Copie du téléphone, site injoignable : l'horaire se dit, le présent ne s'affirme pas, et rien ne décompte.
+        var copie = c; copie.stale = true
+        eq(copie.status(at: at("2026-12-21T16:45:00Z")), "Horaire enregistré", "ouvert jusqu’à 18\u{202F}h", "bientôt fermé, hors ligne")
+        eq(copie.status(at: at("2026-12-21T18:00:00Z")), "Horaire enregistré", "rouvre demain à 8\u{202F}h\u{202F}30", "le soir, hors ligne")
+        precondition(copie.status(at: at("2026-12-21T09:00:00Z")).saved && !c.status(at: at("2026-12-21T09:00:00Z")).saved)
         eq(c.status(at: at("2026-12-22T18:00:00Z")), "Fermé", "Rouvre lundi", "mardi soir, fermé jusqu'à lundi")
         precondition(c.status(at: at("2026-12-22T18:00:00Z")).next == (6 * 1440 + 510 - 19 * 60))
         // Heure d'été : 06:45Z = 8 h 45 à Bruxelles en juillet.
@@ -44,8 +49,10 @@ import Foundation
         let noel = cafe(exceptions: #"[{"date":"2026-12-20","closed":true,"opens":null,"closes":null},{"date":"2026-12-25","closed":true,"opens":null,"closes":null},{"date":"2026-12-26","closed":true,"opens":null,"closes":null},{"date":"2026-12-27","closed":true,"opens":null,"closes":null},{"date":"2026-12-31","closed":false,"opens":"08:00","closes":"14:00","note":"Réveillon"},{"date":"2027-01-01","closed":true,"opens":null,"closes":null,"unconfirmed":true}]"#)
         let days = noel.specialDays(from: at("2026-12-21T09:00:00Z"))
         precondition(days.map(\.when) == ["du 25 au 27 décembre", "jeudi 31 décembre", "vendredi 1er janvier"], "\(days)")
-        precondition(days.map(\.text) == ["Fermé", "8\u{202F}h–14\u{202F}h · Réveillon", "Jour férié : horaires à confirmer"], "\(days)")
-        precondition(noel.comingUp(from: at("2027-01-01T09:00:00Z")) == "Aujourd’hui : horaires à confirmer", "\(noel.comingUp(from: at("2027-01-01T09:00:00Z")) ?? "")") // un seul deux-points
+        precondition(days.map(\.text) == ["Fermé", "8\u{202F}h–14\u{202F}h\u{00A0}· Réveillon", "Jour férié\u{00A0}: horaires à confirmer"], "\(days)")
+        precondition(noel.comingUp(from: at("2027-01-01T09:00:00Z")) == "Aujourd’hui\u{00A0}: horaires à confirmer", "\(noel.comingUp(from: at("2027-01-01T09:00:00Z")) ?? "")") // un seul deux-points
+
+        precondition(noel.comingUp(from: at("2026-12-30T09:00:00Z")) == "Jeudi 31 décembre\u{00A0}: 8\u{202F}h\u{2060}–\u{2060}14\u{202F}h\u{00A0}· Réveillon", "aucun séparateur ne commence une ligne")
 
         // Filtres : rien de coché garde tout ; envies cumulées ; recherche sans accents ; ouvert maintenant.
         let list = [c, cafe("b", name: "Matcha Bar", tags: #"["matcha","chiens"]"#, hours: "[]"), cafe("c", name: "Torréfacteur Élan", tags: #"["matcha"]"#)]
@@ -79,10 +86,16 @@ import Foundation
         g.scrolled(to: 300, end: 2000); precondition(!g.collapsed); g.scrolled(to: 330, end: 2000); precondition(g.collapsed, "il faut redescendre franchement")
         g.scrolled(to: 2100, end: 2000); g.scrolled(to: 2000, end: 2000); precondition(g.collapsed, "le rebond du bas ne rouvre pas")
         g.scrolled(to: 40, end: 2000); precondition(!g.collapsed)
+        var haut = Grain(); haut.scrolled(to: 0, end: 2000); haut.scrolled(to: 84, end: 2000); precondition(haut.collapsed)
+        for y in [77.0, 85, 76, 84] { haut.scrolled(to: y, end: 2000); precondition(haut.collapsed, "autour du seuil du haut : aucun va-et-vient") }
         g.scrolled(to: 200, end: 2000, held: true); precondition(!g.collapsed, "rien ne se replie pendant une saisie")
         g.scrolled(to: 400, end: 2000); precondition(g.collapsed); g.open(); precondition(!g.collapsed, "grain touché, ou nouvel écran : rouverte")
         g.scrolled(to: 400, end: 2000); g.scrolled(to: 430, end: 2300); precondition(!g.collapsed, "on repart d'où l'écran se trouve")
         g.scrolled(to: 445, end: 2600); precondition(g.collapsed, "la hauteur estimée d'une liste qui se construit n'empêche pas le repli")
+
+        // Le tampon ne se touche qu'une fois la barre posée ; le mot de l'onglet y est déjà plein.
+        precondition(Fold(p: 0).open && Fold(p: 0.1).open && [0.15, 0.3, 0.5, 1].allSatisfy { !Fold(p: $0).open }, "un double toucher sur le grain n'ouvre pas le tampon")
+        precondition(Fold(p: 0.019).word == 1 && Fold(p: 0.08).word == 0 && Fold(p: 0.05).bean == 0 && Fold(p: 1).close == 1)
 
         // Vues de la fiche : selon le menu et la connexion.
         precondition(FicheTab.available(closed: false, signedIn: false) == [.infos, .prix], "invité : pas de journal ; sans carte, la vue des prix le dit")
@@ -245,16 +258,23 @@ import Foundation
         precondition(!Detour(cafe: c, from: nil, endsOnCafe: true).reopensStamp(after: .backToFiche, top: .cafe(c.route), showsWeb: false), "connexion pour le signet : pas de feuille")
         // Ticket : seulement ce que la réponse contient.
         let stamped = Stamp.Ticket(answer(#"{"visit":{"id":"01JVISIT","cafeId":"a","visitedOn":"2026-12-28","confirmation":"confirmed","confirmedAt":1798450000000},"back":false,"newBadges":["first-sip","premier-tampon"],"woffees":130,"confirmed":true,"secrets":0,"ticket":{"status":"confirmed","from":1798450000000,"to":1798450002000,"lines":[{"label":"Nouveau café confirmé sur place","amount":30},{"label":"Sticker First Sip","amount":50}],"total":80,"back":false,"context":["Ton 1er café à Liège, nouvelle ville au passeport."],"week":[],"quest":null,"next":null,"review":20,"visitsHere":1,"visit":{"id":"01JVISIT","drink":null}}}"#))!
-        precondition(stamped.status == .confirmed && stamped.title == "Tamponné !" && stamped.woffees == 130 && stamped.lines.count == 2 && stamped.lines[0].amount == 30 && stamped.visitsHere == 1 && stamped.stickers == 2 && stamped.context.count == 1 && stamped.confirmedAt != nil)
+        precondition(stamped.status == .confirmed && stamped.title == "Tamponné\u{00A0}!" && stamped.woffees == 130 && stamped.lines.count == 2 && stamped.lines[0].amount == 30 && stamped.visitsHere == 1 && stamped.stickers == 2 && stamped.context.count == 1 && stamped.confirmedAt != nil)
         precondition(stamped.fresh && !stamped.back, "confirmée par cette requête : cachet et vibration")
         // Tampon du jour déjà confirmé (heure du premier tampon, hors de la fenêtre) : le serveur répond « confirmed », rien de nouveau.
         let stale = Stamp.Ticket(answer(#"{"visit":{"id":"01JVISIT","confirmedAt":1798440000000},"back":false,"newBadges":[],"woffees":0,"confirmed":true,"ticket":{"status":"confirmed","from":1798450000000,"to":1798450002000,"lines":[],"back":false,"context":[]}}"#))!
         precondition(!stale.fresh && stale.title == "Déjà tamponné" && stale.text.contains("déjà confirmée"), "ni cachet ni « Tamponné ! »")
         // Retour le même jour : « Rebonjour ! », sticker gagné ou déjà gagné, jamais le cachet.
+        // La trace du jour, sur la fiche : elle ne vaut que ce jour-là, à Bruxelles, et seulement si le site a donné de quoi la dater.
+        let noon = Date(timeIntervalSince1970: 1_798_450_000), mark = Stamp.Trace(stamped, now: noon)!
+        precondition(stamped.visitedOn == "2026-12-28" && mark.confirmed && mark.id == "01JVISIT" && mark.text.hasPrefix("Passage confirmé aujourd’hui à 10") && mark.holds(noon) && !mark.holds(noon.addingTimeInterval(86400)), mark.text)
+        precondition(Stamp.Trace(stamped, now: noon.addingTimeInterval(86400)) == nil, "une visite d'un autre jour ne laisse pas de trace aujourd'hui")
+        let seenDay = Stamp.Trace(dayOf(#"{"signedIn":true,"today":{"id":"01J","confirmation":"declared","confirmedAt":null}}"#), now: noon)
+        precondition(seenDay?.text == "Passage noté aujourd’hui" && seenDay?.confirmed == false)
+        precondition(Stamp.Trace(dayOf(#"{"signedIn":true,"today":{"confirmation":"confirmed"}}"#), now: noon) == nil && Stamp.Trace(dayOf(#"{"signedIn":true,"today":null}"#), now: noon) == nil && Stamp.Trace(nil as Stamp.Day?, now: noon) == nil, "sans identifiant ni passage : rien")
         let wonBack = Stamp.Ticket(answer(#"{"visit":{"id":"01JVISIT","confirmedAt":1798440000000},"back":true,"newBadges":["rebonjour"],"woffees":50,"confirmed":true,"ticket":{"status":"confirmed","from":1798450000000,"to":1798450002000,"lines":[{"label":"Sticker Rebonjour !","amount":50}],"back":true,"context":[]}}"#))!
-        precondition(wonBack.back && wonBack.wonBack && !wonBack.fresh && wonBack.title == "Rebonjour !" && wonBack.text == "Tu as gagné ce sticker." && wonBack.stickers == 1)
+        precondition(wonBack.back && wonBack.wonBack && !wonBack.fresh && wonBack.title == "Rebonjour\u{00A0}!" && wonBack.text == "Tu as gagné ce sticker." && wonBack.stickers == 1)
         let backAgain = Stamp.Ticket(answer(#"{"visit":{"id":"01JVISIT","confirmedAt":1798440000000},"back":true,"newBadges":[],"woffees":0,"confirmed":true,"ticket":{"status":"confirmed","from":1798450000000,"to":1798450002000,"lines":[],"back":false,"context":[]}}"#))!
-        precondition(backAgain.back && !backAgain.wonBack && !backAgain.fresh && backAgain.title == "Rebonjour !" && backAgain.text.contains("déjà tamponné"))
+        precondition(backAgain.back && !backAgain.wonBack && !backAgain.fresh && backAgain.title == "Rebonjour\u{00A0}!" && backAgain.text.contains("déjà tamponné"))
         precondition(stamped.url(cafe: c.url)?.absoluteString == "https://wheres.coffee/fr/belgique/liege/a/?visite=confirmed&ticket=1798450000000-1798450002000-01JVISIT#ticket")
         let far = Stamp.Ticket(answer(#"{"visit":{"id":"01JV2","confirmedAt":null},"woffees":0,"confirmed":false,"newBadges":[],"ticket":{"status":"far","from":1,"to":2,"lines":[],"context":[]}}"#))!
         precondition(far.status == .far && far.title == "Pas confirmée" && far.text.contains("reste notée") && far.woffees == 0 && far.lines.isEmpty && far.visitsHere == nil && far.stickers == 0)
@@ -268,7 +288,7 @@ import Foundation
         precondition(near.map(\.cafe.slug) == ["a", "b"] && Stamp.direct(near) == nil, "deux cafés à portée : on laisse choisir")
         precondition(Stamp.direct(Stamp.nearby([c, cafe("z")], meters: { dist[$0.slug]! }, accuracy: 20))?.slug == "a", "un seul à portée : sa feuille")
         let none = Stamp.nearby([cafe("z")], meters: { dist[$0.slug]! }, accuracy: 20)
-        precondition(none.map(\.cafe.slug) == ["z"] && Stamp.direct(none) == nil, "aucun à portée : le plus proche est proposé, pas choisi")
+        precondition(none.isEmpty && Stamp.direct(none) == nil, "aucun à portée : on cherche, on ne propose pas un café lointain")
         precondition(Stamp.nearby(around, meters: { dist[$0.slug]! }, accuracy: 400).isEmpty, "position trop vague : rien")
 
         // Bornes : 150 m et une précision de 150 m confirment, 151 non (collection.ts : VISIT_RADIUS_M, MAX_ACCURACY_M).
@@ -277,7 +297,7 @@ import Foundation
         precondition(Stamp.nearby([c], meters: { _ in 10 }, accuracy: -1).isEmpty)
         let edge = { (m: Double, acc: Double) in Stamp.nearby([c, cafe("z")], meters: { $0.slug == "a" ? m : 5000 }, accuracy: acc) }
         precondition(Stamp.direct(edge(150, 150))?.slug == "a", "150 m, précision 150 m : à portée")
-        precondition(Stamp.direct(edge(151, 150)) == nil && edge(151, 150).map(\.cafe.slug) == ["a"], "151 m : hors de portée, proposé sans être choisi")
+        precondition(Stamp.direct(edge(151, 150)) == nil && edge(151, 150).isEmpty, "151 m : hors de portée")
         precondition(edge(150, 151).isEmpty && edge(10, 150.5).isEmpty, "précision de 151 m : rien")
         precondition(Stamp.nearby([c, cafe("b")], meters: { $0.slug == "a" ? 150 : 151 }, accuracy: 20).map(\.cafe.slug) == ["a"], "à 151 m, un second café n'entre pas dans le choix")
 
@@ -343,6 +363,9 @@ import Foundation
         let mixed = try JSONDecoder().decode(Cafes.Page.self, from: Data(#"{"v":1,"cafes":[\#(ok),{"id":"b","lat":"nord"},7,\#(ok)]}"#.utf8))
         precondition(mixed.cafes.count == 2, "un café mal formé est écarté, pas toute la liste")
         precondition(c.url.absoluteString == "https://wheres.coffee/fr/belgique/liege/a/")
+        precondition(Opens.chip(10, saved: false) == "Ouverts maintenant · 10" && Opens.chip(0, saved: false) == "Ouverts maintenant")
+        precondition(!Opens.chip(10, saved: true).contains("maintenant") && !Opens.spoken(10, saved: true).contains("10") && Opens.among(6, 5, saved: true) == "6 cafés", "horaires enregistrés : ni présent, ni compte")
+        precondition(Opens.among(1, 1, saved: false) == "1 café, 1 ouvert" && Opens.among(6, 5, saved: false) == "6 cafés, 5 ouverts")
         print("guide natif : ok")
     }
 }

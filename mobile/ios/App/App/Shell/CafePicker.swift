@@ -5,13 +5,14 @@ import SwiftUI
 struct CafePicker: View {
     @ObservedObject var store: ExploreStore
     @EnvironmentObject private var router: AppRouter
+    @Environment(\.dismiss) private var dismiss
     @State private var query = ""
     @FocusState private var searching: Bool
 
     var body: some View {
         let shown = ExploreFilter(query: query).apply(to: store.cafes, now: Clock.now()).sorted { $0.name.localizedCompare($1.name) == .orderedAscending }
         VStack(alignment: .leading, spacing: T.s3) {
-            SectionTitle(text: "Où es-tu ?").padding(.top, T.s5)
+            HStack(alignment: .top, spacing: T.s3) { SectionTitle(text: "Où es-tu\u{00A0}?").frame(maxWidth: .infinity, minHeight: T.tap, alignment: .leading); CloseDisc { dismiss() } }.padding(.top, T.s5)
             SearchField(prompt: "Café, rue, quartier…", text: $query, focused: $searching)
             ScrollView {
                 LazyVStack(spacing: 0) {

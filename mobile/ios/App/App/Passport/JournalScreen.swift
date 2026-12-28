@@ -51,10 +51,7 @@ struct JournalScreen: View {
             if on != nil { Button("Tout effacer") { value.wrappedValue = nil } }
             ForEach(items, id: \.id) { item in Button { Haptic.choice(); value.wrappedValue = item.id } label: { if item.id == value.wrappedValue { Label(item.label, systemImage: "checkmark") } else { Text(item.label) } } }
         } label: {
-            HStack(spacing: 6) { Text(on ?? name).lineLimit(1); Image(systemName: "chevron.down").font(.footnote.bold()).accessibilityHidden(true) }
-                .font(.subheadline.weight(.semibold)).foregroundStyle(on == nil ? T.cobalt : T.crema)
-                .padding(.horizontal, T.s4).frame(minHeight: T.tap)
-                .background(Capsule().fill(on == nil ? T.paperHi : T.cobalt)).overlay(Capsule().strokeBorder(on == nil ? T.hairline : T.cobalt, lineWidth: T.stroke)).contentShape(Capsule())
+            MenuChip(label: on ?? name, on: on != nil)
         }
         .accessibilityLabel(name).accessibilityValue(on ?? "Tout")
     }
@@ -72,9 +69,16 @@ struct JournalScreen: View {
             } else {
                 Text(plural(log.total, "passage", "passages")).font(.subheadline.weight(.semibold)).foregroundStyle(T.muted)
                 LazyVStack(alignment: .leading, spacing: 0) {
+                    #if DEBUG
+                    Color.clear.frame(height: 0).onChange(of: router.anchor) { a in if a == "journal:corriger", let v = log.visits.first { router.correct(v); router.anchor = nil } }
+                    #endif
                     ForEach(log.months) { month in
                         SectionTitle(text: month.title).padding(.top, T.s4).padding(.bottom, T.s2)
-                        ForEach(month.visits) { v in VisitRow(visit: v, passport: passport) { router.correct(v) } }
+                        ForEach(month.visits) { v in
+                            PassageRow(passage: v.passage, cafe: v.place.shortName, open: { router.go(v.place.path) }, edit: { router.correct(v) }) {
+                                if let photo = v.photo { PrivatePhoto(path: photo, label: "Ta photo, \(v.place.shortName), \(Jour.full(v.day))", passport: passport) }
+                            }
+                        }
                     }
                 }
                 if log.next != nil {
@@ -111,41 +115,6 @@ struct JournalScreen: View {
                 .buttonStyle(PressStyle()).accessibilityLabel((a.passages > 1 ? "Voir les \(a.passages) passages" : "Voir le passage") + " chez \(a.place.shortName)")
         }
         .padding(.top, T.s3).padding(.bottom, T.s1).overlay(alignment: .bottom) { Hairline() }
-    }
-}
-
-/// Un passage : son cachet, son café, sa date, puis ce que le membre en a gardé.
-private struct VisitRow: View {
-    let visit: Passport.Visit
-    @ObservedObject var passport: PassportModel
-    let edit: () -> Void
-    @EnvironmentObject private var router: AppRouter
-    @Environment(\.dynamicTypeSize) private var size
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: T.s2) {
-            HStack(alignment: .top, spacing: T.s2) {
-                Button { router.go(visit.place.path) } label: {
-                    HStack(alignment: .center, spacing: T.s3) {
-                        if !size.isAccessibilitySize { CachetView(id: visit.id, day: visit.day, side: 72) }
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(visit.place.shortName).font(.body.bold())
-                            Text(Jour.full(visit.day)).font(.subheadline)
-                            visit.passage.line.font(.subheadline).foregroundStyle(T.muted)
-                        }
-                        .multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
-                        Spacer(minLength: 0)
-                    }
-                    .foregroundStyle(T.cobalt)
-                }
-                .buttonStyle(PressStyle()).accessibilityElement(children: .combine).accessibilityHint("Ouvre le café")
-                Button(action: edit) { Image(systemName: "pencil").font(.body.bold()).foregroundStyle(T.cobalt).frame(width: T.tap, height: T.tap).contentShape(Rectangle()) }
-                    .buttonStyle(PressStyle()).accessibilityLabel("Corriger le passage chez \(visit.place.shortName), \(Jour.full(visit.day))")
-            }
-            if let note = visit.note { PassageNote(text: note) }
-            if let photo = visit.photo { PrivatePhoto(path: photo, label: "Ta photo, \(visit.place.shortName), \(Jour.full(visit.day))", passport: passport) }
-        }
-        .padding(.vertical, T.s3).overlay(alignment: .bottom) { Hairline() }
     }
 }
 

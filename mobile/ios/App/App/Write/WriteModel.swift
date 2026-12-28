@@ -6,12 +6,12 @@ final class WriteModel: ObservableObject {
     struct Drafts: Equatable {
         var visits: [String: VisitDraft] = [:], reviews: [String: ReviewDraft] = [:], replies: [String: String] = [:]
         /// Par café, ou « nouveau ». Par ville.
-        var proposals: [String: Proposal] = [:], past: [String: PastDraft] = [:]
+        var proposals: [String: Proposal] = [:], past: [String: PastDraft] = [:], claims: [String: ClaimDraft] = [:]
     }
     @Published var drafts = Drafts()
     @Published private(set) var facts: [String: VisitFacts] = [:]
     /// Un envoi à la fois, dans toute l'app.
-    @Published private(set) var busy = false
+    @Published private(set) var busy = false { didSet { router.keepWriting(busy) } }
     /// La part de la photo déjà partie.
     @Published private(set) var progress: Double?
     @Published private(set) var problem: String?
@@ -52,7 +52,7 @@ final class WriteModel: ObservableObject {
         guard h.who == who else { return }
         // Ce qui a été écrit depuis l'emporte.
         drafts.visits.merge(h.drafts.visits) { new, _ in new }; drafts.reviews.merge(h.drafts.reviews) { new, _ in new }; drafts.replies.merge(h.drafts.replies) { new, _ in new }
-        drafts.proposals.merge(h.drafts.proposals) { new, _ in new }; drafts.past.merge(h.drafts.past) { new, _ in new }
+        drafts.proposals.merge(h.drafts.proposals) { new, _ in new }; drafts.past.merge(h.drafts.past) { new, _ in new }; drafts.claims.merge(h.drafts.claims) { new, _ in new }
     }
 
     // MARK: Envoyer
@@ -81,7 +81,7 @@ final class WriteModel: ObservableObject {
         case .refused(let said): warn(said)
         case .offline: warn(some ? "Pas de réseau. Le reste n’est pas parti, il t’attend ici." : "Pas de réseau. Rien n’est parti, rien n’est perdu.")
         case .cancelled: warn(some ? "Envoi annulé. Le reste n’est pas parti." : "Envoi annulé. Rien n’est parti.")
-        case .lost: warn("Pas de réponse du site. Ce qui manque est resté ici\u{00A0}: tu peux réessayer.")
+        case .lost: warn("Le service ne répond pas. Ce qui manque est resté ici\u{00A0}: tu peux réessayer.")
         }
         return false
     }
@@ -130,11 +130,12 @@ final class WriteModel: ObservableObject {
                 switch r.verdict {
                 case .done: kept(step, id)
                 case .refused: if end == .done { end = r.verdict } // une date refusée n'empêche pas la note de partir
-                case .gone: drafts.visits[id] = nil; facts[id] = nil; end = .gone; break steps
+                case .gone: drafts.visits[id] = nil; facts[id] = nil; router.passport.moved(visit: id, to: nil); end = .gone; break steps
                 case .lost:
                     guard case .here(let now) = await find(id) else { end = .lost; break steps }
                     drafts.visits[id]?.settle(before: first, now: now)
                     facts[id] = now
+                    router.passport.moved(visit: id, to: now.day)
                     router.passport.dropImage(now.photo)
                     if drafts.visits[id]?.steps(from: now).isEmpty == false { end = .lost; break steps }
                 default: end = r.verdict; break steps
@@ -147,7 +148,7 @@ final class WriteModel: ObservableObject {
     }
     private func kept(_ step: VisitDraft.Step, _ id: String) {
         switch step {
-        case .date(let day): facts[id]?.day = day; drafts.visits[id]?.day = nil
+        case .date(let day): facts[id]?.day = day; router.passport.moved(visit: id, to: day); drafts.visits[id]?.day = nil
         case .drink(let key): facts[id]?.drink = key; drafts.visits[id]?.drink = nil
         case .note(let text, let photo):
             if !text.isEmpty { facts[id]?.note = text }
@@ -160,7 +161,7 @@ final class WriteModel: ObservableObject {
             let r = await send("/api/visits/\(id)/delete/", by: who)
             var v = r.verdict == .gone ? .done : r.verdict // déjà parti : c'est ce qu'on voulait
             if v == .lost, await find(id) == .absent { v = .done }
-            if v == .done { pay(r.body); drafts.visits[id] = nil; facts[id] = nil }
+            if v == .done { pay(r.body); drafts.visits[id] = nil; facts[id] = nil; router.passport.moved(visit: id, to: nil) }
             return v
         }
     }

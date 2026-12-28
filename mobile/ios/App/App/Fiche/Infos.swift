@@ -167,7 +167,7 @@ struct FicheInfos: View {
             }
             if let body = r.body, !body.isEmpty { Text(body).font(.body).foregroundStyle(T.cobalt).fixedSize(horizontal: false, vertical: true) }
             let tags = (r.tags ?? []).compactMap(\.label)
-            if !tags.isEmpty { Text(tags.joined(separator: " · ")).font(.footnote).foregroundStyle(T.muted).fixedSize(horizontal: false, vertical: true) }
+            if !tags.isEmpty { Text(tags.joined(separator: "\u{00A0}· ")).font(.footnote).foregroundStyle(T.muted).fixedSize(horizontal: false, vertical: true) }
             if let reply = r.reply, !reply.isEmpty {
                 VStack(alignment: .leading, spacing: 2) { Text("Réponse du café").font(.footnote.bold()); Text(reply).font(.body) }
                     .foregroundStyle(T.cobalt).fixedSize(horizontal: false, vertical: true)
@@ -267,7 +267,7 @@ struct FicheInfos: View {
                     Text("Emplacement : © les contributeurs d’OpenStreetMap (ODbL).")
                 }
                 .font(.footnote).foregroundStyle(T.muted).fixedSize(horizontal: false, vertical: true)
-                Button { router.visit(Site.base.appendingPathComponent("fr/methode/horaires/")) } label: { MoreText(text: "Comment vérifions-nous les horaires ?", font: .footnote.bold()) }
+                Button { router.visit(Site.base.appendingPathComponent("fr/methode/horaires/")) } label: { MoreText(text: "Comment vérifions-nous les horaires\u{00A0}?", font: .footnote.bold()) }
                     .buttonStyle(PressStyle())
             }
         }

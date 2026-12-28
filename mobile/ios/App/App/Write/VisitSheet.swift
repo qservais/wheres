@@ -12,17 +12,18 @@ struct VisitSheet: View {
 
     var body: some View {
         let f = model.facts[id], draft = model.drafts.visits[id] ?? VisitDraft()
-        WriteFrame(title: f.map { $0.drink.isEmpty && $0.note == nil && $0.photo == nil } == true ? "Compléter ce passage" : "Corriger ce passage", detail: f.map { "\($0.spot.name), \(Jour.full($0.day))" }) {
+        WriteFrame(title: f.map { $0.drink.isEmpty && $0.note == nil && $0.photo == nil } == true ? "Compléter" : "Corriger", detail: f?.spot.name) {
             if let f { form(f, draft) } else {
                 switch state {
                 case .waiting, .ready: Waiting(label: "Chargement du passage").frame(height: 240)
                 case .absent: StateMessage(title: "Passage introuvable", text: "Il n’est plus dans ton journal.") { EmptyView() }
-                case .failed: StateMessage(title: "Pas de réponse du site", text: "Rien n’est perdu. Vérifie ta connexion, puis réessaie.") { Button("Réessayer") { Task { await load() } }.buttonStyle(ActStyle()) }
+                case .failed: Unavailable { Task { await load() } }
                 }
             }
         } foot: {
             if let f { SendButton(title: "Enregistrer", busy: model.busy, enabled: !draft.steps(from: f).isEmpty) { Task { if await model.save(id) { done("C’est enregistré dans ton journal.") } } } }
         }
+        .environment(\.compactPage, true)
         .task { await load() }
         .alert("Supprimer ce passage\u{00A0}?", isPresented: $asking) {
             Button("Supprimer", role: .destructive) { Task { if await model.erase(visit: id) { done("Passage supprimé.") } } }

@@ -17,11 +17,33 @@ struct ShopDestination: View {
 struct Price: View {
     let woffees: Int
     var ready = false
+    /// Posé sur le Cobalt de la vitrine : hors de portée, le prix s'écrit sans pastille, et ce qui manque tient à côté.
+    var onCobalt = false
+    private var bare: Bool { onCobalt && !ready }
     var body: some View {
         HStack(spacing: T.s1) { Image("NavBean").resizable().frame(width: 14, height: 14); Text("\(woffees)").font(.footnote.bold().monospacedDigit()) }
-            .foregroundStyle(T.cobalt).padding(.horizontal, 10).padding(.vertical, T.s1)
-            .background(Capsule().fill(ready ? T.miel : .clear)).overlay(Capsule().strokeBorder(T.hairline, lineWidth: ready ? 0 : T.stroke))
+            .foregroundStyle(bare ? T.crema : T.cobalt).padding(.horizontal, bare ? 2 : 10).padding(.vertical, T.s1)
+            .background(Capsule().fill(ready ? T.miel : .clear)).overlay(Capsule().strokeBorder(T.hairline, lineWidth: ready || onCobalt ? 0 : T.stroke))
             .fixedSize()
+    }
+}
+
+/// Un sticker qu'on touche se soulève, comme un coin qu'on décolle.
+struct PeelStyle: ButtonStyle {
+    @Environment(\.accessibilityReduceMotion) private var still
+    func makeBody(configuration: Configuration) -> some View {
+        let up = configuration.isPressed && !still
+        configuration.label.environment(\.peeled, up).opacity(configuration.isPressed && still ? 0.8 : 1).animation(Motion.touch, value: configuration.isPressed)
+    }
+}
+private struct PeeledKey: EnvironmentKey { static let defaultValue = false }
+extension EnvironmentValues { var peeled: Bool { get { self[PeeledKey.self] } set { self[PeeledKey.self] = newValue } } }
+/// Le vinyle posé : une ombre courte et nette, plus longue quand il se soulève.
+struct Vinyl: ViewModifier {
+    @Environment(\.peeled) private var up
+    func body(content: Content) -> some View {
+        content.shadow(color: T.espresso.opacity(up ? 0.3 : 0.38), radius: up ? 8 : 1.5, x: 0, y: up ? 9 : 2)
+            .scaleEffect(up ? 1.05 : 1).rotation3DEffect(.degrees(up ? 14 : 0), axis: (x: 1, y: -0.5, z: 0), perspective: 0.6)
     }
 }
 
@@ -40,6 +62,58 @@ struct TicketCard<Top: View, Stub: View>: View {
         .background(TicketShape(stub: stubH).fill(T.paperHi)).overlay(TicketShape(stub: stubH).strokeBorder(T.hairline, lineWidth: T.stroke))
     }
     private struct Line: Shape { func path(in r: CGRect) -> Path { Path { $0.move(to: r.origin); $0.addLine(to: CGPoint(x: r.maxX, y: r.minY)) } } }
+}
+
+/// Un bon en une ligne de papier, à la Boutique et sur la fiche : le ticket ouvre son détail, « Présenter » le tend au comptoir.
+struct SmallTicket: View {
+    let title: String, detail: String
+    /// nil : plusieurs bons ici, on choisit d'abord.
+    let bon: String?
+    /// L'action principale de l'écran.
+    var main = false
+    let open: () -> Void
+    @Environment(\.dynamicTypeSize) private var size
+    var body: some View {
+        (size.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: T.s2)) : AnyLayout(HStackLayout(spacing: T.s3))) {
+            Button { Haptic.choice(); open() } label: {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(title).font(.body.bold())
+                    if !detail.isEmpty { Text(detail).font(.footnote).foregroundStyle(T.muted) }
+                }
+                .multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, minHeight: T.tap, alignment: .leading).contentShape(Rectangle())
+            }
+            .buttonStyle(PressStyle())
+            .accessibilityElement(children: .ignore).accessibilityAddTraits(.isButton)
+            .accessibilityLabel([title, detail.replacingOccurrences(of: "\n", with: ", ")].filter { !$0.isEmpty }.joined(separator: ", ")).accessibilityHint(bon == nil ? "Affiche tes bons" : "Affiche le bon et ses conditions")
+            if let bon { PresentButton(bon: bon, title: title, main: main) } else { Image(systemName: "chevron.right").font(.footnote.bold()).accessibilityHidden(true) }
+        }
+        .foregroundStyle(T.cobalt).padding(.leading, T.s5).padding(.trailing, T.s4).padding(.vertical, T.s2)
+        .background(TicketShape().fill(T.paperHi)).overlay(TicketShape().strokeBorder(T.hairline, lineWidth: T.stroke))
+    }
+}
+
+/// « Présenter » : l'écran du comptoir, par-dessus tout.
+struct PresentButton: View {
+    let bon: String, title: String
+    var main = false
+    @EnvironmentObject private var router: AppRouter
+    var body: some View {
+        Button("Présenter") { Haptic.action(); router.shop.counter = .init(id: bon) }.buttonStyle(SmallAct(main: main)).fixedSize()
+            .accessibilityLabel("Présenter, \(title)").accessibilityHint("Affiche le code en grand, pour le comptoir")
+    }
+}
+
+/// L'écran du comptoir, porté par la coquille : le ticket qui l'a ouvert peut changer ou disparaître dessous. Un lien ou une feuille le ferme : ce qui est demandé ne reste pas caché.
+struct CounterCover: ViewModifier {
+    @ObservedObject var model: ShopModel
+    let router: AppRouter
+    func body(content: Content) -> some View {
+        content.fullScreenCover(item: $model.counter) { CounterView(id: $0.id, model: model, forgets: $0.forgets).environmentObject(router).covering()
+            #if DEBUG
+            .frame(maxWidth: ShellView.asked("WCWidth"), maxHeight: ShellView.asked("WCHeight")).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top) // le même petit écran que la coque
+            #endif
+        }
+    }
 }
 
 /// Un sticker obtenu à l'instant : il se colle dès qu'il est dessiné (le geste du Passeport, StickerDrop).

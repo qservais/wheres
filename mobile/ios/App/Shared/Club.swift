@@ -33,7 +33,12 @@ enum Sent: Equatable {
         default: self = .refused(message ?? error.flatMap { $0 == "not_found" ? nil : $0 } ?? "Impossible pour le moment. Réessaie.")
         }
     }
-    static let lost = "Pas de réponse du site. L’envoi a peut-être abouti : vérifie avant de recommencer."
+    static let lost = "Le service ne répond pas. L’envoi a peut-être abouti\u{00A0}: vérifie avant de recommencer."
+}
+
+extension Passport {
+    /// Pour la tête de Moi : les derniers stickers collés. Un sticker gagné mais pas encore découvert ne se montre pas ici.
+    var latest: [Sticker] { Array(stickers.filter { $0.seen && $0.art != nil }.sorted { ($0.awardedOn ?? "") > ($1.awardedOn ?? "") }.prefix(3)) }
 }
 
 /// La page publique d'un membre (GET /api/members/{pseudo}/), et où en est l'amitié pour qui la lit.
@@ -100,13 +105,17 @@ struct CityGuide: Decodable, Equatable {
     let faq: [Question]
     let pages: [Page]
     func pages(_ kind: Page.Kind) -> [Page] { pages.filter { $0.kind == kind } }
+    /// Les cafés de la ville déjà vus, comptés dans le guide comme ceux de ses quartiers : jamais dans la liste de l'Accueil, qui peut être vide ou d'un autre jour.
+    /// shortcut: un café qu'aucune page du guide ne cite n'est pas compté ; donner au guide la liste entière des cafés si cela arrive.
+    func visited(_ seen: Set<String>) -> Int { seen.intersection(pages.flatMap(\.cafes).map(\.id)).count }
 }
 
 /// « Ouverts aujourd'hui », calculé sur le téléphone avec la règle de la fiche (Cafe.slots, Cafe.status), comme dayLine (src/lib/open-status.ts).
 enum OpenDay {
     enum Group: Int, CaseIterable {
         case now, later, open, unsure, closed
-        var title: String { switch self { case .now: "Ouverts maintenant"; case .later: "Ouvrent plus tard"; case .open: "Ouverts"; case .unsure: "Horaires à confirmer"; case .closed: "Fermés" } }
+        /// `saved` : la liste vient du téléphone. L'heure se lit, le présent ne s'affirme pas.
+        func title(saved: Bool) -> String { switch self { case .now: saved ? "Ouverts selon l’horaire" : "Ouverts maintenant"; case .later: "Ouvrent plus tard"; case .open: "Ouverts"; case .unsure: "Horaires à confirmer"; case .closed: saved ? "Fermés selon l’horaire" : "Fermés" } }
     }
     struct Row: Identifiable { let cafe: Cafe; let group: Group; let text: String; var id: String { cafe.id } }
 
@@ -117,7 +126,7 @@ enum OpenDay {
         let slots = silent ? nil : cafe.slots(on: day), hours = (slots ?? []).map { "\(Heure.label($0.0))–\(Heure.label($0.1))" }.joined(separator: ", ")
         if Heure.key(day) == Heure.key(now) {
             let minutes = Cafe.calendar.dateComponents([.hour, .minute], from: now), min = minutes.hour! * 60 + minutes.minute!
-            if status.isOpen { return Row(cafe: cafe, group: .now, text: [status.lead, status.rest].compactMap { $0 }.joined(separator: " ")) }
+            if status.isOpen { return Row(cafe: cafe, group: .now, text: [status.state == .soon ? nil : status.lead, status.rest].compactMap { $0 }.joined(separator: " ")) }
             if let next = slots?.first(where: { $0.0 > min }) { return Row(cafe: cafe, group: .later, text: "Ouvre à \(Heure.label(next.0))") }
             if slots == nil || status.state == .unsure { return Row(cafe: cafe, group: .unsure, text: "") } // la nuit qui suit un férié non confirmé aussi
             return Row(cafe: cafe, group: .closed, text: slots!.isEmpty ? "Fermé aujourd’hui" : "Fermé pour aujourd’hui")
@@ -165,5 +174,5 @@ enum TourStart {
         return closed > 1 ? "Toutes les adresses qui te restent sont fermées pour aujourd’hui. Tu peux commencer et les visiter une autre fois." : "L’adresse qui te reste est fermée pour aujourd’hui. Tu peux commencer et la visiter une autre fois."
     }
     /// « 850 m », « 1,2 km »
-    static func length(_ meters: Double) -> String { meters < 1000 ? "\(Int((meters / 10).rounded()) * 10) m" : String(format: "%.1f km", meters / 1000).replacingOccurrences(of: ".", with: ",") }
+    static func length(_ meters: Double) -> String { meters < 1000 ? "\(Int((meters / 10).rounded()) * 10)\u{00A0}m" : String(format: "%.1f\u{00A0}km", meters / 1000).replacingOccurrences(of: ".", with: ",") }
 }

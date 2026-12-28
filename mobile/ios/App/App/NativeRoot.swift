@@ -8,7 +8,7 @@ import WebKit
 /// Qui est à l'écran : Explorer et la fiche en natif, ou la webview pour le reste du site (issue 219, premier lot).
 /// Une seule barre à la fois : la barre native avec les écrans natifs, le grain du site avec la webview.
 @MainActor
-final class AppRouter: NSObject, ObservableObject, WKScriptMessageHandler {
+final class AppRouter: NSObject, ObservableObject, Presenter, WKScriptMessageHandler {
     /// Retour arrière : `WCNativeExplorer` à faux (Info.plist, ou `-WCNativeExplorer NO` au lancement) rend le démarrage dans la webview seule.
     nonisolated static let isNative: Bool = {
         let key = "WCNativeExplorer"
@@ -71,6 +71,8 @@ final class AppRouter: NSObject, ObservableObject, WKScriptMessageHandler {
     @Published var toTop = 0
     /// Les onglets déjà ouverts : leurs écrans restent en vie.
     @Published var opened: Set<AppTab> = [.home]
+    /// Le membre (PassportModel.life) dont on a lu d'avance les onglets.
+    var primed: Int?
     @Published var filter = ExploreFilter()
     /// La webview posée par-dessus tout, avant la V3.
     @Published private var webOver = false
@@ -104,6 +106,8 @@ final class AppRouter: NSObject, ObservableObject, WKScriptMessageHandler {
     }
     /// Le signet d'un café a changé hors de sa fiche (À visiter). nil : la réponse s'est perdue, elle le relira.
     func kept(_ route: CafeRoute, _ favorite: Bool?) { members[route]?.kept(favorite) }
+    /// Un passage supprimé (nil) ou redaté : les journaux gardés le savent sans attendre leur relecture.
+    func moved(visit id: String, to day: String?) { members.values.forEach { $0.moved(visit: id, to: day) } }
     /// Cette fiche est l'écran affiché.
     func shows(_ route: CafeRoute) -> Bool { path.last == .cafe(route) && !showsWeb }
     /// La fiche affichée relit cœurs, signet, bon, avis et journal : feuille refermée, retour au premier plan, réseau revenu.
@@ -114,16 +118,22 @@ final class AppRouter: NSObject, ObservableObject, WKScriptMessageHandler {
     func watchNetwork() {
         network.pathUpdateHandler = { path in
             let up = path.status == .satisfied
-            Task { @MainActor in if AppRouter.shared.map.network(up: up) { AppRouter.shared.reread(); AppRouter.shared.passport.outdated() } }
+            Task { @MainActor in await AppRouter.shared.heardNetwork(up: up) }
         }
         network.start(queue: .main)
+    }
+    private func heardNetwork(up: Bool) async {
+        if dock.online != up { dock.online = up }
+        if !up { store.saved() }
+        if map.network(up: up) { reread(); passport.outdated(); await store.refreshIfOld() }
     }
     /// Une page du site est à l'écran : ce que les fiches ouvertes savent des avis se vérifie au retour.
     func doubtMembers() { members.values.forEach { $0.doubt() }; mine.doubt(); shop.doubt() }
     /// Le membre est parti, ou un autre est là : rien du précédent ne reste, ni à l'écran, ni dans les images gardées, ni dans une intention.
     private func forgetMember() {
         woffees = nil; initial = nil; wish = nil
-        switch sheet { case .write, .exchange, .stamp: sheet = nil; default: break } // ce qu'elles montrent est à lui
+        if sheet?.own == true { sheet = nil }
+        covers.forget()
         members.values.forEach { $0.forget() }; mine.forget(); shop.forget()
         if Self.isV3 { nav.dropOthersPages(); stage.forget(); map.visited = []; passport.forget(); emptyPocket(); reminders.forget(); write.forget() }
         // Une page du site garde ses images sur le disque, photos du journal comprises. Ni cookies ni stockage local : une connexion qui vient de s'ouvrir tient.
@@ -146,11 +156,21 @@ final class AppRouter: NSObject, ObservableObject, WKScriptMessageHandler {
     private var cameFromWeb = false
     /// La feuille du tampon et le choix des cafés proches, présentés par la racine : ils s'ouvrent aussi depuis Explorer. Une seule feuille
     /// à la fois : passer du choix au tampon remplace l'une par l'autre, sans présenter pendant qu'une autre se ferme.
-    enum Sheet: Identifiable {
-        case stamp(Cafe, Stamp.Day), nearby([(cafe: Cafe, meters: Double)]), choose, filters, exchange(String), login(Int), write(Writing)
-        var id: String { switch self { case .stamp(let cafe, _): "tampon-\(cafe.id)"; case .nearby: "proches"; case .choose: "choix"; case .filters: "filtres"; case .exchange(let id): "echange-\(id)"; case .login(let turn): "connexion-\(turn)"; case .write(let what): "ecrire-\(what.id)" } }
+    enum Sheet: RouterSheet {
+        case stamp(Cafe, Stamp.Day, Int), nearby([(cafe: Cafe, meters: Double)]), choose, filters, exchange(String), login(Int), write(Writing)
+        /// « Où es-tu ? », les cafés à portée et « Ma visite » : la même feuille change de contenu, sans rendre l'écran du dessous entre deux.
+        var id: String { switch self { case .stamp, .nearby, .choose: "visite"; default: what } }
+        /// Le tampon porte le numéro de sa demande (`stampAsk`) : rouvert pendant qu'il se ferme, il ne garde pas le ticket d'avant.
+        var what: String { switch self { case .stamp(_, _, let turn): "tampon-\(turn)"; case .nearby: "proches"; case .choose: "choix"; case .filters: "filtres"; case .exchange(let id): "echange-\(id)"; case .login(let turn): "connexion-\(turn)"; case .write(let what): "ecrire-\(what.id)" } }
+        var own: Bool { switch self { case .write, .exchange, .stamp: true; default: false } }
     }
     @Published var sheet: Sheet?
+    var covers = Covers()
+    func leaving(_ done: @escaping @MainActor () -> Void) -> Bool {
+        let top = UIApplication.shared.connectedScenes.compactMap { ($0 as? UIWindowScene)?.keyWindow?.rootViewController?.presentedViewController }.first
+        guard let top, top.isBeingDismissed, let end = top.transitionCoordinator else { return false }
+        return end.animate(alongsideTransition: nil) { _ in Task { @MainActor in done() } }
+    }
     /// Le tampon attend une lecture (position, passage du jour) : elle se voit. `stampAsk` : la demande en cours ; une nouvelle l'annule.
     @Published var waiting: String?
     var stampAsk = 0
@@ -167,7 +187,7 @@ final class AppRouter: NSObject, ObservableObject, WKScriptMessageHandler {
     /// Le café dont on lit le passage du jour : sa ligne montre l'attente.
     @Published var opening: String?
     /// Où l'on est : une lecture (position, passage du jour) qui revient après un changement d'écran n'ouvre rien.
-    var place: [AnyHashable] { [nav.tab, path, showsWeb, sheet?.id] }
+    var place: [AnyHashable] { [nav.tab, path, showsWeb, sheet?.what, shop.counter?.id] }
     private var lastLink: (url: URL, at: Date)?
     /// Un lien a déjà décidé de l'écran : l'état mémorisé de la scène ne le remplace pas.
     var routed = false
@@ -190,7 +210,7 @@ final class AppRouter: NSObject, ObservableObject, WKScriptMessageHandler {
             if let last = shared.lastLink, last.url == url, Date().timeIntervalSince(last.at) < 1 { return }
             shared.lastLink = (url, Date())
             shared.routed = true
-            if Stamp.linkCloses(busy: shared.stampBusy) { shared.sheet = nil }
+            if !isV3, Stamp.linkCloses(busy: shared.stampBusy) { shared.sheet = nil } // V3 : shellRoute ferme, ou attend
             if case .cafe = SiteLink(url) { await shared.store.settled() } // seule une fiche attend de savoir si son café est dans le guide
             shared.route(url, fromWeb: false, fromSystem: true)
         }
@@ -546,8 +566,8 @@ struct NativeRoot: View {
                     if !dock.typing { NativeTabBar(router: router, dock: dock) }
                 }
             }
-            .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { _ in dock.typing = true }
-            .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in dock.typing = false }
+            .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { _ in dock.keyboard(up: true, inSheet: true) }
+            .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in dock.keyboard(up: false, inSheet: false) }
             .accessibilityHidden(router.showsWeb)
             if router.showsWeb {
                 // La webview n'entre dans la hiérarchie qu'ici : Explorer et la fiche se dessinent sans elle.
@@ -563,7 +583,7 @@ struct NativeRoot: View {
         .tint(T.cobalt)
         .sheet(item: $router.sheet) { sheet in
             switch sheet {
-            case .stamp(let cafe, let day): StampSheet(cafe: cafe, before: day).environmentObject(router)
+            case .stamp(let cafe, let day, _): StampSheet(cafe: cafe, before: day).environmentObject(router).id(sheet.what)
             case .nearby(let near): NearbySheet(near: near).environmentObject(router)
             case .choose, .filters, .exchange, .login, .write: EmptyView() // V3 seulement
             }
@@ -797,7 +817,10 @@ extension AppRouter {
             case "montrer": if let cafe = store.cafes.first(where: { $0.slug == arg }) { showOnMap(cafe) }
             case "visiter": open(.toVisit)
             case "aide": open(.help)
-            case "echange": sheet = arg.isEmpty ? nil : .exchange(arg)
+            case "presenter": shop.counter = arg.isEmpty ? nil : .init(id: arg) // comme « Présenter » sur un ticket
+            case "relire": reread() // comme de retour dans l'app
+            case "horsligne": dock.online = false // le Mac garde son réseau
+            case "echange": if arg.isEmpty { sheet = nil } else { show(.exchange(arg)) }
             case "compte": if let screen = MeScreen(rawValue: arg) { open(screen) }
             case "retireapple": NotificationCenter.default.post(name: Self.appleRetired, object: nil)
             case "connexion": openLogin(.sheet(next: nil), follow: false)
@@ -809,6 +832,10 @@ extension AppRouter {
             case "opennow": filter.openNow = true
             case "explore": backToExplore()
             case "bas": await Glisse.bottom()
+            case "defiler": Glisse.by(Double(arg) ?? 0) // « defiler:-60 » : d'où il est, animé
+            case "grain": dock.open()
+            case "replier": dock.fold()
+            case "reseau": await heardNetwork(up: arg == "1") // « reseau:0 » : comme si le téléphone perdait le réseau
             case "glisser": await Glisse(arg).run()
             case "relais": _ = try? await web.webView?.evaluateJavaScript(arg, in: nil, contentWorld: .defaultClient) // dans le monde du relais : « relais:Object.defineProperty(navigator,'onLine',{get:()=>false}) »
             case "lire": Perf.mark("lu \((try? await web.webView?.evaluateJavaScript(arg)) ?? "rien")") // une mesure prise dans la page
@@ -833,6 +860,7 @@ extension AppRouter {
         return found
     }
     private static func end(_ s: UIScrollView) -> CGFloat { s.contentSize.height + s.adjustedContentInset.bottom - s.bounds.height }
+    static func by(_ y: Double) { if let s = front { s.setContentOffset(CGPoint(x: 0, y: min(end(s), max(-s.adjustedContentInset.top, s.contentOffset.y + y))), animated: true) } }
     static func bottom() async {
         for _ in 0..<8 { // une liste paresseuse grandit en chemin
             guard let s = front else { return }
@@ -865,3 +893,19 @@ private final class TouchClock: UIGestureRecognizer {
     override func canBePrevented(by other: UIGestureRecognizer) -> Bool { false }
 }
 #endif
+
+extension View {
+    /// Sur le contenu de toute feuille ou plein écran qu'une page pose elle-même : une feuille du routeur le ferme et attend qu'il soit parti, au lieu de
+    /// s'ouvrir dessous. `keeps` : un texte non envoyé ; alors c'est elle qui attend.
+    func covering(keeps: Bool = false) -> some View { modifier(Covering(keeps: keeps)) }
+}
+private struct Covering: ViewModifier {
+    let keeps: Bool
+    @State private var id = UUID().uuidString
+    @Environment(\.dismiss) private var dismiss
+    func body(content: Content) -> some View {
+        content.onAppear { AppRouter.shared.covers.opened(id, keeps: keeps) { dismiss() } }
+            .onChange(of: keeps) { AppRouter.shared.covers.keeps(id, $0) }
+            .onDisappear { AppRouter.shared.uncovered(id) }
+    }
+}

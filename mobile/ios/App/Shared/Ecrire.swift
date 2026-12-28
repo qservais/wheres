@@ -148,6 +148,9 @@ struct PastDraft: Equatable {
     static func months(year: Int, today: String) -> [String] { (1...12).map { String(format: "%04d-%02d", year, $0) }.filter { $0 <= today.prefix(7) } }
 }
 
+/// Une fiche revendiquée, en cours d'écriture : elle survit à un retour en arrière. Le document, lui, se rechoisit : on ne garde pas une pièce qu'on n'envoie pas.
+struct ClaimDraft: Equatable { var role = "", email: String?, proof: String?, phone = "" }
+
 // MARK: Le document
 
 struct PassportDocument: Equatable {
@@ -215,6 +218,9 @@ struct Proposal: Equatable {
     /// Partie sans réponse. Elle ne change plus : la même, avec la même clé, ou rien.
     var unsure = false
 
+    /// Ce que la personne a rempli, sans les étapes de l'envoi : s'il change, l'erreur affichée ne vaut plus.
+    var written: Proposal { var p = self; p.ready = false; p.unsure = false; p.distinct = false; return p }
+
     init(kind: String? = nil, key: String = UUID().uuidString) { self.kind = kind; self.key = key }
     subscript(_ name: String) -> String {
         get { values[name] ?? "" }
@@ -249,13 +255,16 @@ struct Proposal: Equatable {
         return host.contains(".")
     }
 
+    /// Le premier jour coché dont la réponse ou les heures manquent.
+    var badDay: Int? { days.first { !["closed", "unknown"].contains(self["j\($0)"]) && (self["j\($0)"] != "open" || !Self.slots(pairs("j\($0)"))) } }
+
     /// La clé du message du site (`err.…`) ; nil : prête.
     func problem(today: String) -> String? {
         let has = { (k: String, n: Int) in self[k].tidy.utf16.count >= n }
         switch kind {
         case "hours":
             if days.isEmpty { return "err.day" }
-            for d in days where !["closed", "unknown"].contains(self["j\(d)"]) { if self["j\(d)"] != "open" || !Self.slots(pairs("j\(d)")) { return "err.hours" } }
+            if badDay != nil { return "err.hours" }
         case "exception":
             if self["date"].isEmpty || self["date"] < today || self["date"] > Self.lastDay(today) { return "err.date" }
             if !["open", "closed"].contains(self["etat"]) { return "err.choice" }

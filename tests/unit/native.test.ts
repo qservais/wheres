@@ -526,11 +526,15 @@ it('le départ d’un membre emporte ses notifications (forgetMember, prouvé pa
 });
 
 it('un lien d’un texte passe par le routeur, et les cafés visités suivent le membre (prouvé par mobile/ios/tests/routeur-test.swift)', () => {
-  const swift = import.meta.glob<string>('../../mobile/ios/App/App/{Reading/TextPageView,Map/CarteView,Club/CityView}.swift', { query: '?raw', import: 'default', eager: true });
-  const [ville, carte, texte] = Object.keys(swift).sort().map((f) => swift[f]);
+  const swift = import.meta.glob<string>('../../mobile/ios/App/App/{Reading/TextPageView,Map/CarteView,Club/CityView,Passport/PassportModel}.swift', { query: '?raw', import: 'default', eager: true });
+  const [ville, carte, passeport, texte] = Object.keys(swift).sort().map((f) => swift[f]);
   expect(texte).toMatch(/OpenURLAction \{ url in[\s\S]*?router\.visit\(url\)/);
   expect(carte).toContain('.task(id: [active && signedIn ? 1 : 0, passport.life])');
-  expect(ville).toContain('.onReceive(router.passport.$life.dropFirst()) { _ in seen = nil;');
+  // Un autre membre : vidé tout de suite, relu (forget() avance aussi `round`), et la réponse demandée pour l'ancien est jetée.
+  expect(ville).toContain('.onReceive(router.passport.$life.dropFirst()) { _ in seen = nil }');
+  expect(ville).toMatch(/\.task\(id: \[active, router\.signedIn, router\.rereads, round\][\s\S]*?\.onReceive\(router\.passport\.\$round\.dropFirst\(\)\) \{ round = \$0 \}/);
+  expect(ville).toContain('guard life == router.passport.life');
+  expect(passeport).toMatch(/func forget\(\) \{\n\s*life \+= 1; round \+= 1/);
 });
 
 it('un tampon confirmé après l’arrivée d’un autre membre ne lui met ni rond ni sticker', () => {

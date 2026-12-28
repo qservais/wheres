@@ -15,11 +15,12 @@ struct Galerie: View {
     let name: String
     @Binding var page: Int
     @State private var open = false
+    @Environment(\.dynamicTypeSize) private var size
     @Namespace private var space
     @Environment(\.accessibilityReduceMotion) private var still
 
     var body: some View {
-        Color.clear.aspectRatio(1.65, contentMode: .fit)
+        Color.clear.aspectRatio(size.isAccessibilitySize ? 2.3 : 1.8, contentMode: .fit) // très grand texte : le nom et l'ouverture passent devant
             .overlay {
                 TabView(selection: $page) {
                     ForEach(Array(photos.enumerated()), id: \.offset) { i, photo in RemoteImage(url: photo.url, others: photo.others).tag(i) } // l'ordre est l'identité : une même photo peut revenir
@@ -49,7 +50,7 @@ struct Galerie: View {
                     }
                     .padding(.top, 120).allowsHitTesting(false)
             }
-            .fullScreenCover(isPresented: $open) { Visionneuse(photos: photos, name: name, page: $page).modifier(LensOpen(space: space, still: still)) }
+            .fullScreenCover(isPresented: $open) { Visionneuse(photos: photos, name: name, page: $page).covering().modifier(LensOpen(space: space, still: still)) }
             #if DEBUG
             .onReceive(AppRouter.shared.$anchor) { if $0 == "act:photo" { open = true } }
             #endif
@@ -89,10 +90,9 @@ private struct Visionneuse: View {
         .background(T.espresso.ignoresSafeArea())
         .overlay(alignment: .top) {
             HStack {
-                Button { dismiss() } label: { Image(systemName: "xmark").font(.body.bold()).foregroundStyle(T.cobalt).frame(width: T.tap, height: T.tap).background(Circle().fill(T.crema)).contentShape(Circle()) }
-                    .buttonStyle(.plain).accessibilityLabel("Fermer")
-                Spacer()
                 if photos.count > 1 { PhotoCount(page: page, count: photos.count).accessibilityLabel("Photo \(page + 1) sur \(photos.count)") }
+                Spacer()
+                CloseDisc { dismiss() }
             }
             .padding(.horizontal, T.s4).padding(.top, T.s2).dynamicTypeSize(...DynamicTypeSize.accessibility2)
         }

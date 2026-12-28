@@ -34,7 +34,15 @@ enum Clock {
         return nil
         #endif
     }()
-    static func now(_ real: Date = Date()) -> Date { fixed ?? real }
+    /// Debug (`-WCFrom <date>`) : l'horloge part de là et avance, pour passer minuit.
+    private static let shift: TimeInterval = {
+        #if DEBUG
+        return UserDefaults.standard.string(forKey: "WCFrom").flatMap { ISO8601DateFormatter().date(from: $0) }.map { $0.timeIntervalSinceNow } ?? 0
+        #else
+        return 0
+        #endif
+    }()
+    static func now(_ real: Date = Date()) -> Date { fixed ?? real.addingTimeInterval(shift) }
 }
 
 @MainActor
@@ -85,11 +93,14 @@ final class ExploreStore: ObservableObject {
     /// À l'affichage d'Explorer et au retour au premier plan : relire le site seulement si la liste a plus de 5 minutes.
     func refreshIfOld() async {
         if !located { located = true; Task { await locate() } }
-        if !isFresh || cafes.isEmpty { await refresh() }
+        if !isFresh || cafes.isEmpty || staleSince != nil || !AppRouter.shared.dock.online { await refresh() } // sans réseau, la lecture rate aussitôt et la liste se dit enregistrée
     }
 
-    func refresh() async {
-        refreshing = true
+    /// Une seule lecture en vol, partagée par Accueil, la Carte et la fiche. Le réseau revenu en demande une neuve : celle partie sans lui ne vaut rien.
+    func refresh() async { _ = await reading.run(turn: AppRouter.shared.dock.online ? 1 : 0) { await self.read(); return true } }
+    private let reading = Lecture()
+    private func read() async {
+        refreshing = AppRouter.shared.dock.online // hors ligne, rien à attendre : le bandeau reste dit
         defer { refreshing = false }
         do {
             let data = try await API.get(API.list)
@@ -103,8 +114,14 @@ final class ExploreStore: ObservableObject {
             Task { await locate() } // à part : le geste de rafraîchissement n'attend pas le GPS
         } catch {
             if Task.isCancelled || (error as? URLError)?.code == .cancelled { return } // l'écran est parti : ce n'est pas une panne
-            if cafes.isEmpty { phase = .failed } else { staleSince = lastSuccess ?? .distantPast }
+            if cafes.isEmpty { phase = .failed } else { saved() }
         }
+    }
+
+    /// Ce qu'on montre vient du téléphone. Dit dès que le réseau part, sans attendre qu'une lecture échoue.
+    func saved() {
+        guard !cafes.isEmpty, staleSince == nil || cafes.contains(where: { $0.stale != true }) else { return }
+        staleSince = lastSuccess ?? .distantPast; cafes = cafes.map { var c = $0; c.stale = true; return c }
     }
 
     /// La première réponse, liste ou échec : un lien reçu au lancement attend de savoir si son café est dans le guide.
@@ -172,7 +189,7 @@ struct ExploreView: View {
                             ForEach(shown, id: \.id) { cafe in
                                 NavigationLink(value: Screen.cafe(cafe.route)) {
                                     CafeRow(cafe: cafe, status: cafe.status(at: now), distance: store.distance(to: cafe))
-                                        .overlay(alignment: .bottom) { Hairline().padding(.leading, T.s4) }
+                                        .overlay(alignment: .bottom) { Hairline().padding(.horizontal, T.s4) }
                                 }
                                 .buttonStyle(.plain)
                                 .simultaneousGesture(TapGesture().onEnded { Perf.mark("tap \(cafe.slug)") })
@@ -251,8 +268,9 @@ struct ExploreView: View {
 
     private func offline(_ since: Date) -> some View { OfflineBanner(text: Self.stale(since)).padding(.horizontal, T.s4).padding(.bottom, T.s2) }
     static func stale(_ since: Date) -> String {
-        since == .distantPast ? "Hors ligne : les horaires ont pu changer. Tire vers le bas pour réessayer."
-            : "Hors ligne : liste du \(stamp(since)). Les horaires ont pu changer. Tire vers le bas pour réessayer."
+        let why = Trouble.now == .offline ? "Hors ligne" : "Le service ne répond pas" // la cause vraie, pas toujours le réseau
+        return since == .distantPast ? "\(why)\u{00A0}: les horaires ont pu changer. Tire vers le bas pour réessayer."
+            : "\(why)\u{00A0}: liste du \(stamp(since)). Les horaires ont pu changer. Tire vers le bas pour réessayer."
     }
 
     /// « 27 décembre à 14 h 05 »
@@ -302,7 +320,7 @@ struct FilteredListView: View {
                     ForEach(shown, id: \.id) { cafe in
                         NavigationLink(value: Screen.cafe(cafe.route)) {
                             CafeRow(cafe: cafe, status: cafe.status(at: now), distance: store.distance(to: cafe))
-                                .overlay(alignment: .bottom) { Hairline().padding(.leading, T.s4) }
+                                .overlay(alignment: .bottom) { Hairline().padding(.horizontal, T.s4) }
                         }
                         .buttonStyle(.plain)
                     }
@@ -372,7 +390,7 @@ struct CafeRow: View {
     var street = false
     @Environment(\.dynamicTypeSize) private var size
 
-    private var place: String { [cafe.branch, street ? cafe.address : cafe.quartier, street ? nil : cafe.twinStreet, distance].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " · ") }
+    private var place: String { [cafe.branch, street ? cafe.address : cafe.quartier, street ? nil : cafe.twinStreet, distance].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: "\u{00A0}· ") }
 
     var body: some View {
         // Très grand texte : la photo au-dessus, le nom sur toute la largeur, sans mot coupé.
@@ -393,7 +411,7 @@ struct CafeRow: View {
         .frame(maxWidth: .infinity, minHeight: T.rowH, alignment: .leading)
         .contentShape(Rectangle())
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel([cafe.shortName, place.replacingOccurrences(of: " · ", with: ", "), status.spoken].filter { !$0.isEmpty }.joined(separator: ", "))
+        .accessibilityLabel([cafe.shortName, place.replacingOccurrences(of: "\u{00A0}· ", with: ", "), status.spoken].filter { !$0.isEmpty }.joined(separator: ", "))
         .accessibilityAddTraits(.isButton)
     }
 }

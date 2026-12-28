@@ -32,3 +32,22 @@ struct GrainScroll: ViewModifier {
             }
     }
 }
+
+/// En fond d'une partie qui peut grandir : si elle grandit plus haut que ce qu'on lit, le défilement avance d'autant et rien ne bouge sous les yeux.
+/// Tout en haut de la page, elle grandit à vue. SwiftUI n'a pas d'équivalent avant iOS 17.
+struct ScrollKeeper: UIViewRepresentable {
+    func makeUIView(context: Context) -> Probe { let v = Probe(); v.isUserInteractionEnabled = false; return v }
+    func updateUIView(_ view: Probe, context: Context) {}
+    final class Probe: UIView {
+        private var last = 0.0
+        override func layoutSubviews() {
+            super.layoutSubviews()
+            let grown = bounds.height - last
+            defer { last = bounds.height }
+            guard last > 0, grown != 0, let scroll = sequence(first: self as UIView, next: \.superview).first(where: { $0 is UIScrollView }) as? UIScrollView else { return }
+            let top = -scroll.adjustedContentInset.top
+            guard scroll.contentOffset.y > top + 1, convert(bounds, to: scroll).minY < scroll.contentOffset.y - top else { return }
+            scroll.contentOffset.y = max(top, scroll.contentOffset.y + grown)
+        }
+    }
+}

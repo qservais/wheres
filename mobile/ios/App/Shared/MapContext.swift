@@ -1,4 +1,5 @@
 import Combine
+import CoreGraphics
 import CoreLocation
 import Foundation
 
@@ -77,6 +78,9 @@ final class MapModel: ObservableObject {
     }
     func reload() { backdrop.retry(); reloads += 1 }
     private var up: Bool?
+    var offline: Bool { up == false }
+    /// Ce qu'on attend avant de dire que le fond manque, en secondes. Sans réseau, inutile de laisser des points sur du vide.
+    var patience: Double { offline ? 1 : 8 }
     /// Le réseau du téléphone (AppRouter.watchNetwork). Revenu après une coupure, il vaut un seul nouvel essai, si le fond manque. Vrai : il vient de revenir.
     @discardableResult func network(up now: Bool) -> Bool {
         let back = up == false && now
@@ -116,6 +120,22 @@ enum PanelStep: Int, Codable, CaseIterable, Comparable {
     }
 }
 
+/// Ce que le panneau occupe, et ce que la carte laisse voir. Sans fond, la liste prend l'écran ; le cadrage garde les hauteurs ordinaires, pour qu'une recherche ne le défasse pas
+/// et qu'on le retrouve au retour du réseau.
+struct MapRoom {
+    static let credits = 48.0
+    /// Les hauteurs du panneau affiché.
+    let panel: [Double]
+    private let usual: [Double], width: Double, height: Double, top: Double
+    init(width: Double, height: Double, head: Double, low: Double, top: Double, lost: Bool) {
+        self.width = width; self.height = height; self.top = top
+        usual = PanelStep.heights(screen: height, head: head, low: low, top: top + Self.credits)
+        panel = lost ? Array(repeating: height - top, count: 3) : usual
+    }
+    /// Déplié, on lit la liste : la vue de référence reste celle de mi-hauteur.
+    func zone(_ step: PanelStep) -> MapZone { MapZone(width: width, height: height, top: top, bottom: usual[min(step, .half).rawValue] + Self.credits) }
+}
+
 /// La partie de la carte que ni le haut ni le panneau ne couvrent. La carte n'est ni tournée ni inclinée : tout se calcule ici, sans elle.
 struct MapZone: Equatable {
     var width: Double, height: Double, top: Double, bottom: Double
@@ -148,9 +168,14 @@ struct MapZone: Equatable {
         let zoom = min(maxZoom, log2(min(w / max(b.x - a.x, 1e-12), h / max(b.y - a.y, 1e-12)) / 512)), k = 512 * pow(2, zoom)
         return Self.camera(CGPoint(x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 + (height / 2 - mid.y) / k), zoom)
     }
+    /// Ce point est dans la partie découverte.
+    func shows(_ lat: Double, _ lon: Double, _ c: Camera) -> Bool {
+        let p = point(lat, lon, c)
+        return p.x >= 0 && p.x <= width && p.y >= top && p.y <= height - bottom
+    }
     /// Les cafés découverts, du plus proche du milieu au plus loin.
     func visible(_ cafes: [Cafe], _ c: Camera) -> [Cafe] {
-        cafes.map { ($0, point($0.lat, $0.lon, c)) }.filter { $0.1.x >= 0 && $0.1.x <= width && $0.1.y >= top && $0.1.y <= height - bottom }
+        cafes.filter { shows($0.lat, $0.lon, c) }.map { ($0, point($0.lat, $0.lon, c)) }
             .sorted { hypot($0.1.x - mid.x, $0.1.y - mid.y) < hypot($1.1.x - mid.x, $1.1.y - mid.y) }.map(\.0)
     }
 }
@@ -167,28 +192,42 @@ struct MapList {
     let chosenHere: Bool
     /// Ouverts parmi tous les cafés trouvés : le nombre de la pastille « Ouverts maintenant ».
     let openAll: Int
-    init(_ found: [Cafe], camera: MapContext.Camera?, zone: MapZone, chosen route: CafeRoute?, now: Date) {
-        let seen = camera.map { zone.visible(found, $0) } ?? [], ids = Set(seen.map(\.id)), pick = found.first { $0.route == route }
-        let mid = camera.map { CLLocation(latitude: $0.lat, longitude: $0.lon) }
+    /// Des horaires gardés sur le téléphone : aucun ouvert ne se compte.
+    let saved: Bool
+    /// Les lignes vont du plus proche de toi au plus loin : leurs distances se lisent dans l'ordre. Faux : l'ordre part du milieu de la carte,
+    /// et une distance depuis toi le contredirait.
+    let fromMe: Bool
+    /// `me` : ta position. Elle ne règle l'ordre que si la carte la montre.
+    /// Pas de fond de carte : la liste est l'écran. Elle dit tout, sans « ici » ni « Ailleurs ».
+    let plain: Bool
+    init(_ found: [Cafe], camera: MapContext.Camera?, zone: MapZone, chosen route: CafeRoute?, me: CLLocation? = nil, plain: Bool = false, now: Date) {
+        self.plain = plain
+        let me = plain ? me : me.flatMap { m in camera.flatMap { zone.shows(m.coordinate.latitude, m.coordinate.longitude, $0) ? m : nil } }
+        let near = { (cafes: [Cafe], from: CLLocation) in cafes.map { ($0, $0.meters(from: from)) }.sorted { $0.1 < $1.1 }.map(\.0) }
+        let inView = plain ? found : camera.map { zone.visible(found, $0) } ?? [], seen = me.map { near(inView, $0) } ?? inView, ids = Set(seen.map(\.id)), pick = found.first { $0.route == route }
+        let start = me ?? camera.map { CLLocation(latitude: $0.lat, longitude: $0.lon) }
+        fromMe = me != nil
         chosen = pick
         here = seen.filter { $0.id != pick?.id }
         let rest = found.filter { !ids.contains($0.id) && $0.id != pick?.id }
-        elsewhere = mid.map { m in rest.map { ($0, $0.meters(from: m)) }.sorted { $0.1 < $1.1 }.map(\.0) } ?? rest
+        elsewhere = start.map { near(rest, $0) } ?? rest
         count = seen.count; away = found.count - seen.count
         chosenHere = pick.map { ids.contains($0.id) } ?? false
         open = seen.filter { $0.status(at: now).isOpen }.count
         openAll = found.filter { $0.status(at: now).isOpen }.count
+        saved = found.contains { $0.status(at: now).saved }
     }
-    var title: String { count == 0 ? "Aucun café ici" : count == 1 ? "1 café ici" : "\(count) cafés ici" }
+    var title: String { plain ? (count == 1 ? "1 café" : "\(count) cafés") : count == 0 ? "Aucun café ici" : count == 1 ? "1 café ici" : "\(count) cafés ici" }
     /// Rien sous les yeux, mais des cafés trouvés plus loin : on le dit, ce n'est pas un échec.
     /// Le compte du cadrage et celui de la pastille se lisent ensemble quand ils diffèrent.
     var detail: String? {
         if count == 0 { return away > 0 ? "\(away) ailleurs" : nil }
+        if saved { return nil }
         let here = Self.opened(open)
         return openAll > open ? "\(here) ici, \(openAll) en tout" : here
     }
     /// Le titre une fois passé dans « Ailleurs » : le compte « ici » ne vaut plus pour ce qu'on lit.
-    var awayDetail: String { "\(away == 1 ? "1 café" : "\(away) cafés"), \(Self.opened(openAll - open).lowercased())" }
+    var awayDetail: String { (away == 1 ? "1 café" : "\(away) cafés") + (saved ? "" : ", \(Self.opened(openAll - open).lowercased())") }
     /// Zéro se dit aussi : sans cette ligne, l'en-tête changerait de hauteur en entrant dans « Ailleurs ».
     private static func opened(_ n: Int) -> String { n == 0 ? "Aucun ouvert" : n == 1 ? "1 ouvert" : "\(n) ouverts" }
 
@@ -213,10 +252,39 @@ struct Backdrop: Equatable {
     private(set) var misses = 0
     private(set) var loaded = false
     private(set) var lost = false
-    /// Une tuile est là, même gardée sur l'appareil : si seul le délai avait parlé, il parlait trop tôt.
-    mutating func got(network: Bool) { loaded = true; if network { misses = 0 }; if misses < 3 { lost = false } }
-    mutating func missed() { misses += 1; if misses >= 3 { lost = true } }
+    /// Un nouvel essai est en route : le fond reste dit manquant jusqu'à sa première tuile, la carte vide ne se remontre pas.
+    private(set) var trying = false
+    /// Une tuile est là, même gardée sur l'appareil : si seul le délai avait parlé, il parlait trop tôt. `offline` : pendant un nouvel essai sans réseau, une tuile gardée ne prouve rien.
+    mutating func got(network: Bool, offline: Bool = false) {
+        if trying, offline, !network { return }
+        loaded = true; if network { misses = 0 }; if misses < 3 { lost = false; trying = false }
+    }
+    mutating func missed() { misses += 1; if misses >= 3 { lost = true; trying = false } }
     /// Le délai est passé sans rien recevoir (la description des tuiles elle-même ne vient pas).
-    mutating func timedOut() { if !loaded { lost = true } }
-    mutating func retry() { self = Backdrop() }
+    mutating func timedOut() { if !loaded { lost = true }; trying = false }
+    mutating func retry() { misses = 0; loaded = false; trying = lost }
+}
+
+/// « Toi » face aux regroupements voisins, mesurés depuis la position. Posée sur un regroupement, la position reste un petit point à sa vraie
+/// place, et seule l'étiquette s'écarte, reliée par un trait ; à côté, l'étiquette passe dessous si le dessus est pris, ou se tait.
+struct MeMark: Equatable {
+    static let radius: CGFloat = 28 // le plus grand regroupement (src/lib/map-style.ts), son bord compris
+    static let label = CGSize(width: 40, height: 24)
+    /// Le regroupement qui te contient, son milieu depuis ta position : il porte l'anneau, relié au mot. nil : tu as ton rond entier.
+    let ring: CGPoint?
+    /// Ta vraie place, en petit sur le regroupement, tant qu'elle ne couvre pas son nombre. Sinon l'anneau suffit, et le point revient quand le groupe s'ouvre.
+    let dot: Bool
+    let name: CGPoint?
+    /// Ce qu'un nombre de deux chiffres occupe, le petit point compris.
+    static let number = CGSize(width: 17, height: 13)
+
+    init(groups: [CGPoint]) {
+        let under = groups.filter { hypot($0.x, $0.y) < Self.radius }.min { hypot($0.x, $0.y) < hypot($1.x, $1.y) }
+        let base = under ?? .zero, gap: CGFloat = under == nil ? 32 : Self.radius + Self.label.height / 2
+        let wide = Self.radius + Self.label.width / 2, high = Self.radius + Self.label.height / 2
+        func free(_ at: CGPoint) -> Bool { groups.allSatisfy { abs($0.x - at.x) >= wide || abs($0.y - at.y) >= high } }
+        let over = CGPoint(x: base.x, y: base.y - gap), below = CGPoint(x: base.x, y: base.y + gap)
+        ring = under; dot = under.map { abs($0.x) >= Self.number.width || abs($0.y) >= Self.number.height } ?? true
+        name = free(over) ? over : free(below) ? below : under == nil ? nil : over // le petit point seul ne se verrait pas : l'étiquette reste
+    }
 }

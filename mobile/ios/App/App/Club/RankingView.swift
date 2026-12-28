@@ -14,7 +14,7 @@ struct RankingView: View {
 
     var body: some View {
         PageFrame(title: "Classement", active: active, key: filter.api, read: { await desk.follow(filter.api) }) {
-            Text("Seuls les cafés confirmés sur place comptent.").font(.body).foregroundStyle(T.cobalt).fixedSize(horizontal: false, vertical: true)
+            Text("Au nombre de cafés différents confirmés sur place, puis aux woffees.").font(.body).foregroundStyle(T.cobalt).fixedSize(horizontal: false, vertical: true)
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: T.s2) {
                     chip("Global", RankingFilter())
@@ -27,10 +27,9 @@ struct RankingView: View {
             DeskGate(desk: desk, absent: ("Classement introuvable", "Réessaie un peu plus tard.")) { ranking in
                 if let me = ranking.me { RankingMine(me: me) }
                 if ranking.rows.isEmpty {
-                    StateMessage(title: "Le classement attend ses premiers explorateurs.", text: "Confirme une visite sur place et choisis d’y apparaître : la première place peut être la tienne.", drawing: "Vide") { EmptyView() }
+                    StateMessage(title: "Le classement attend ses premiers explorateurs.", text: "Confirme une visite sur place et choisis d’y apparaître\u{00A0}: la première place peut être la tienne.", drawing: "Vide") { EmptyView() }
                 } else {
                     VStack(spacing: 0) { ForEach(ranking.rows, id: \.handle) { RankingRow(row: $0) } }
-                    Text("On classe au nombre de cafés différents, puis aux woffees, les points de la maison.").font(.footnote).foregroundStyle(T.muted).fixedSize(horizontal: false, vertical: true)
                 }
             }
         }
@@ -59,23 +58,11 @@ private struct RankingMine: View {
 private struct RankingRow: View {
     let row: Ranking.Row
     @EnvironmentObject private var router: AppRouter
-    @Environment(\.dynamicTypeSize) private var size
     var body: some View {
         if let url = row.url { Button { router.go(url) } label: { line }.buttonStyle(PressStyle()).accessibilityHint("Ouvre sa page") } else { line }
     }
     private var line: some View {
-        let layout = size.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 2)) : AnyLayout(HStackLayout(spacing: T.s3))
-        return layout {
-            Text("\(row.rank)").font(row.rank <= 3 ? .lead : .body.bold().monospacedDigit()).frame(minWidth: 36, alignment: .leading)
-            VStack(alignment: .leading, spacing: 2) {
-                Text(row.me ? "\(row.handle) (toi)" : row.handle).font(row.me ? .body.bold() : .body)
-                Text(plural(row.woffees, "woffee", "woffees")).font(.subheadline).foregroundStyle(T.muted)
-            }
-            .multilineTextAlignment(.leading).frame(maxWidth: .infinity, alignment: .leading)
-            Text(plural(row.cafes, "café", "cafés")).font(.subheadline.bold().monospacedDigit())
-        }
-        .foregroundStyle(T.cobalt).padding(.vertical, T.s2).frame(minHeight: T.rowH).contentShape(Rectangle()).overlay(alignment: .bottom) { Hairline() }
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel("Rang \(row.rank), \(row.me ? "toi" : row.handle), \(plural(row.cafes, "café", "cafés")), \(plural(row.woffees, "woffee", "woffees"))")
+        let woffees = plural(row.woffees, "woffee", "woffees")
+        return RankLine(rank: row.rank, name: row.handle, cafes: row.cafes, me: row.me, detail: row.me ? "\(row.handle) · \(woffees)" : woffees)
     }
 }

@@ -87,7 +87,7 @@ final class CafeMember: ObservableObject {
     /// Bon, avis lisibles et journal, en même temps. Une panne garde ce qu'on montrait, sauf les avis : dans le doute, aucun.
     private func readMine() async {
         guard router.signedIn == true, let id = router.cafe(route)?.id else { return }
-        let mine = life
+        let mine = life, trace = router.passport.trace(id, now: Clock.now()) // d'avant la lecture : un tampon posé pendant qu'elle court n'y est pas
         async let bons = router.read("/api/me/bons/?cafeId=\(id)")
         async let reviews = router.read("/api/reviews/?cafeId=\(id)")
         async let first = router.read(Self.journalPath(id, after: nil))
@@ -96,7 +96,7 @@ final class CafeMember: ObservableObject {
         if b?.status == 200, let body = b?.body { bon = Bon(body, cafeId: id, today: Heure.key(Clock.now())) }
         said.heard(reviews: r, others: b != nil && j != nil)
         if let body = r?.body, readable != nil { reviewed = !(body["mine"] is NSNull) && body["mine"] != nil }
-        await keep(first: j, id, mine)
+        if await keep(first: j, id, mine), let journal { router.passport.settle(id, before: trace, by: journal, now: Clock.now()) }
     }
 
     private static func journalPath(_ id: String, after: String?) -> String {
@@ -104,23 +104,26 @@ final class CafeMember: ObservableObject {
         return "/api/me/journal/?" + (c.percentEncodedQuery ?? "").replacingOccurrences(of: "+", with: "%2B")
     }
     /// Le journal repart de sa première tranche, puis reprend autant de passages qu'on en montrait : la position tient, et une correction se voit.
-    private func keep(first answer: (status: Int, body: [String: Any])?, _ id: String, _ mine: Int) async {
+    /// Vrai : il vient d'être relu.
+    private func keep(first answer: (status: Int, body: [String: Any])?, _ id: String, _ mine: Int) async -> Bool {
         shotsFailed = []; shotsRead = []; round += 1 // une photo a pu être remplacée, à la même adresse
-        guard let answer else { return } // pas de réponse du tout : on réessaie avant de le dire
-        guard answer.status == 200 else { said.journalFailed = true; return }
+        guard let answer else { return false } // pas de réponse du tout : on réessaie avant de le dire
+        guard answer.status == 200 else { said.journalFailed = true; return false }
         let body = answer.body
-        if body["signedIn"] as? Bool == false { return router.learned(signedIn: false) } // seul un 200 le dit
-        guard var fresh = Journal(body) else { said.journalFailed = true; return }
+        if body["signedIn"] as? Bool == false { router.learned(signedIn: false); return false } // seul un 200 le dit
+        guard var fresh = Journal(body) else { said.journalFailed = true; return false }
         while let after = fresh.missing(from: journal?.passages.count ?? 0) {
             let had = fresh.passages.count, more = await router.read(Self.journalPath(id, after: after))
-            guard mine == life else { return }
+            guard mine == life else { return false }
             guard more?.status == 200, let page = Journal(more?.body ?? [:]) else { break } // « Voir la suite » reste
             fresh.append(page, after: after)
             if fresh.passages.count == had { break }
         }
         said.journalFailed = false
         journal = fresh
+        return true
     }
+    func moved(visit id: String, to day: String?) { journal?.moved(visit: id, to: day) }
 
     /// La suite du journal. Repère devenu illisible pour le site (400) : on repart du début, jamais une tranche à la place d'une autre.
     func readMore() async {
@@ -200,7 +203,7 @@ final class CafeMember: ObservableObject {
             favEpoch.toggled()
             favorite = MemberState.afterToggle(status: r?.status, answer: r?.body["favorite"] as? Bool, was: was)
             if r?.status == 200, let on = favorite {
-                UIAccessibility.post(notification: .announcement, argument: on ? "Ajouté à « À visiter »" : "Retiré de « À visiter »")
+                UIAccessibility.post(notification: .announcement, argument: on ? "Ajouté à «\u{00A0}À visiter\u{00A0}»" : "Retiré de «\u{00A0}À visiter\u{00A0}»")
             } else if r?.status == 401 {
                 if onScreen { router.signIn(for: cafe) } // session perdue : la connexion, si cette fiche est toujours à l'écran
             } else {

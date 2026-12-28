@@ -1,31 +1,89 @@
 import SwiftUI
 
-/// Une ville du guide : ses quartiers, ses sélections, ce qui est ouvert, et comment on choisit. La liste des cafés, elle, est l'Accueil.
+/// Une ville du guide : son timbre et où j'en suis, puis ses quartiers à explorer. La liste des cafés, elle, est l'Accueil.
 struct CityView: View {
     let city: String
     let active: Bool
     @StateObject private var shelf = Shelf<CityGuide>()
     @EnvironmentObject private var router: AppRouter
+    @State private var seen: Set<String>?
 
     var body: some View {
         PageFrame(title: shelf.value?.name ?? "Guide", active: active, read: { await shelf.load("api/cities/\(city).json") }, titled: false) {
             ShelfGate(shelf: shelf) { guide in
-                VStack(alignment: .leading, spacing: T.s2) {
-                    PageTitle(text: guide.name)
-                    Text("\(guide.countryName) · \(plural(guide.cafeCount, "café", "cafés"))").font(.subheadline.weight(.semibold))
-                }
-                .foregroundStyle(T.cobalt)
-                CityParagraphs(texts: guide.intro)
+                CityHead(guide: guide, done: seen.map(guide.visited))
+                if !guide.pages(.quartier).isEmpty { CityQuartiers(pages: guide.pages(.quartier), seen: seen, won: { router.won($0, in: city) }) }
                 MeGroup {
                     SiteRow(title: "Tous les cafés", icon: "list.bullet", path: "/fr/explore/")
                     SiteRow(title: "Ouverts aujourd’hui", icon: "clock", path: guide.url + "cafes/ouverts-aujourdhui/")
                 }
-                if !guide.pages(.quartier).isEmpty { CityQuartiers(pages: guide.pages(.quartier)) }
-                if !guide.pages(.cafes).isEmpty { MeGroup(title: "Selon l’envie") { ForEach(guide.pages(.cafes), id: \.slug) { SiteRow(title: $0.label, value: "\($0.cafes.count)", path: $0.url) } } }
-                if !guide.method.isEmpty { MeGroup(title: "Comment on choisit") { CityParagraphs(texts: guide.method).padding(.top, T.s1) } }
+                if !guide.pages(.cafes).isEmpty { EnvieChips(pages: guide.pages(.cafes)) }
+                MeGroup(title: "Le guide") { CityParagraphs(texts: guide.intro + guide.method).padding(.top, T.s1) }
                 Questions(list: guide.faq)
             }
         }
+        .modifier(Visited(seen: $seen, active: active))
+    }
+}
+
+private extension AppRouter {
+    /// Ce sticker de quartier est-il déjà obtenu ? Faux tant que le Passeport n'est pas lu.
+    func won(_ page: CityGuide.Page, in city: String) -> Bool { passport.heard.value?.stickers.contains { $0.id.hasPrefix("quartier:\(city):") && $0.id.hasSuffix(":\(page.slug)") } == true }
+}
+
+/// Les cafés déjà au passeport ; nil : invité, ou pas encore lu. Relu quand l'écran revient, quand un tampon arrive, et vidé avec le membre.
+private struct Visited: ViewModifier {
+    @Binding var seen: Set<String>?
+    let active: Bool
+    @EnvironmentObject private var router: AppRouter
+    @State private var round = 0
+    func body(content: Content) -> some View {
+        content
+            .task(id: [active, router.signedIn, router.rereads, round] as [AnyHashable]) { if active { await read() } }
+            .onChange(of: router.signedIn) { if $0 != true { seen = nil } }
+            .onReceive(router.passport.$life.dropFirst()) { _ in seen = nil }
+            .onReceive(router.passport.$round.dropFirst()) { round = $0 }
+    }
+    private func read() async {
+        guard router.signedIn == true else { return }
+        let life = router.passport.life
+        var visits = Heard<Set<String>>()
+        visits.hearVisits(await router.relay("/api/me/journal/"), signedIn: true)
+        guard life == router.passport.life, !Task.isCancelled, let ids = visits.value else { return } // une panne garde ce qu'on montrait
+        seen = ids
+    }
+}
+
+private struct CityHead: View {
+    let guide: CityGuide
+    let done: Int?
+    @Environment(\.dynamicTypeSize) private var size
+    /// Les fichiers du kit portent le nom anglais de la ville (src/lib/city-stamps.ts) ; le guide ne donne que le sien.
+    private static let english = ["bruxelles": "brussels", "anvers": "antwerp", "gand": "ghent", "louvain": "leuven", "aix-la-chapelle": "aachen"]
+    var body: some View {
+        SideBySide(alignment: .center, gap: T.s4, stacked: T.s3) {
+            VStack(alignment: .leading, spacing: T.s2) {
+                PageTitle(text: guide.name)
+                Text("\(plural(guide.cafeCount, "café", "cafés")) à explorer").font(.body.bold())
+                if let done { InkCount(done: done, of: guide.cafeCount) }
+            }
+            .fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
+            StickerArt(path: "/brand/city-stamps/png/\(Self.english[guide.slug] ?? guide.slug).png", side: size.isAccessibilitySize ? 96 : 132).rotationEffect(.degrees(-3))
+        }
+        .padding(.bottom, T.s2)
+        .foregroundStyle(T.cobalt)
+    }
+}
+
+/// La part visitée, en encre et en mots.
+private struct InkCount: View {
+    let done: Int, of: Int
+    var body: some View {
+        VStack(alignment: .leading, spacing: T.s2) {
+            InkBar(share: Double(done) / Double(max(1, of)))
+            Text(done >= of ? "Tout visité" : "\(done) sur \(of) dans ton passeport").font(.subheadline).fixedSize(horizontal: false, vertical: true)
+        }
+        .accessibilityElement(children: .combine)
     }
 }
 
@@ -39,24 +97,69 @@ struct CityParagraphs: View {
 
 private struct CityQuartiers: View {
     let pages: [CityGuide.Page]
-    @EnvironmentObject private var router: AppRouter
+    let seen: Set<String>?
+    let won: (CityGuide.Page) -> Bool
     @Environment(\.dynamicTypeSize) private var size
     var body: some View {
-        MeGroup(title: "Par quartier", note: "Visite tous les cafés d’un quartier pour décrocher son sticker.") {
-            Rangs(columns: size.isAccessibilitySize ? 2 : 3, gap: T.s2, rowGap: T.s4) {
+        VStack(alignment: .leading, spacing: T.s4) {
+            SectionTitle(text: pages.count > 1 ? "Par quartier" : "Son quartier")
+            if pages.count == 1 || size.isAccessibilitySize { ForEach(pages, id: \.slug) { door($0, wide: true) } }
+            else { Rangs(columns: 2, gap: T.s3, rowGap: T.s5) { ForEach(pages, id: \.slug) { door($0, wide: false) } } }
+        }
+    }
+    private func door(_ p: CityGuide.Page, wide: Bool) -> some View { QuartierDoor(page: p, seen: seen, won: won(p), wide: wide) }
+}
+
+/// L'entrée d'un quartier : son sticker, son nom, ce qu'il reste à y voir. Le sticker prend ses couleurs une fois gagné ; un invité le voit tel quel.
+private struct QuartierDoor: View {
+    let page: CityGuide.Page
+    let seen: Set<String>?
+    let won: Bool
+    /// Seul sur sa ligne : l'image à côté des mots.
+    let wide: Bool
+    @EnvironmentObject private var router: AppRouter
+    private var left: Int? { seen.map { s in page.cafes.filter { !s.contains($0.id) }.count } }
+    private var said: String {
+        switch left {
+        case nil: plural(page.cafes.count, "café", "cafés")
+        case 0: "Tout visité"
+        case let n? where n == page.cafes.count: "\(n) à découvrir"
+        case let n?: "Encore \(n) sur \(page.cafes.count)"
+        }
+    }
+    var body: some View {
+        Button { router.go(page.url) } label: {
+            if wide {
+                SideBySide(alignment: .center, gap: T.s4) {
+                    StickerArt(path: page.sticker, side: 112, won: left == nil || left == 0 || won)
+                    VStack(alignment: .leading, spacing: T.s1) { words }.multilineTextAlignment(.leading).frame(maxWidth: .infinity, alignment: .leading)
+                }
+            } else {
+                VStack(spacing: T.s1) { StickerArt(path: page.sticker, side: 128, won: left == nil || left == 0 || won); words }.multilineTextAlignment(.center).frame(maxWidth: .infinity)
+            }
+        }
+        .foregroundStyle(T.cobalt).buttonStyle(PressStyle()).accessibilityElement(children: .combine).accessibilityAddTraits(.isButton)
+        .accessibilityHint(left == 0 || won ? "" : "Visite tous les cafés du quartier pour décrocher son sticker.")
+    }
+    @ViewBuilder private var words: some View {
+        Text(page.label).font(.headline).fixedSize(horizontal: false, vertical: true)
+        if left == 0 { Label(said, systemImage: "checkmark").font(.subheadline.bold()) } else { Text(said).font(.subheadline).foregroundStyle(T.muted) }
+    }
+}
+
+/// Les sélections de la ville, en pastilles : on choisit une envie, pas une ligne de tableau.
+private struct EnvieChips: View {
+    let pages: [CityGuide.Page]
+    @EnvironmentObject private var router: AppRouter
+    var body: some View {
+        VStack(alignment: .leading, spacing: T.s3) {
+            SectionTitle(text: "Selon l’envie")
+            Flow(spacing: T.s2) {
                 ForEach(pages, id: \.slug) { p in
-                    Button { router.go(p.url) } label: {
-                        VStack(spacing: T.s1) {
-                            StickerArt(path: p.sticker, side: 88)
-                            Text(p.label).font(.subheadline.bold())
-                            Text(plural(p.cafes.count, "café", "cafés")).font(.footnote).foregroundStyle(T.muted)
-                        }
-                        .multilineTextAlignment(.center).foregroundStyle(T.cobalt).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, minHeight: T.tap).contentShape(Rectangle())
-                    }
-                    .buttonStyle(PressStyle()).accessibilityElement(children: .combine).accessibilityAddTraits(.isButton)
+                    Button { router.go(p.url) } label: { AttrChip(label: "\(p.label) · \(p.cafes.count)").frame(minHeight: T.tap).contentShape(Capsule()) }
+                        .buttonStyle(PressStyle()).accessibilityLabel("\(p.label), \(plural(p.cafes.count, "café", "cafés"))")
                 }
             }
-            .padding(.top, T.s2)
         }
     }
 }
@@ -74,7 +177,7 @@ struct Questions: View {
                             ForEach(q.links ?? [], id: \.url) { SiteRow(title: $0.name, path: $0.url) }
                         }
                     } label: { Text(q.q).font(.body.bold()).multilineTextAlignment(.leading).frame(maxWidth: .infinity, minHeight: T.tap, alignment: .leading) }
-                        .foregroundStyle(T.cobalt).tint(T.cobalt).padding(.vertical, T.s1).overlay(alignment: .bottom) { Hairline() }
+                        .disclosureGroupStyle(Unfold()).foregroundStyle(T.cobalt).padding(.vertical, T.s1).overlay(alignment: .bottom) { Hairline() }
                 }
             }
         }
@@ -89,23 +192,25 @@ struct ThemeView: View {
     @ObservedObject var store: ExploreStore
     @StateObject private var shelf = Shelf<CityGuide>()
     @EnvironmentObject private var router: AppRouter
-    /// Les cafés déjà au passeport ; nil : invité, ou pas encore lu.
     @State private var seen: Set<String>?
 
     var body: some View {
-        PageFrame(title: shelf.value?.pages.first { $0.path == path }?.label ?? "Sélection", active: active, read: read, titled: false) {
+        PageFrame(title: shelf.value?.pages.first { $0.path == path }?.label ?? "Sélection", active: active, read: { await shelf.load("api/cities/\(city).json") }, titled: false) {
             ShelfGate(shelf: shelf) { guide in
                 if let page = guide.pages.first(where: { $0.path == path }) {
-                    VStack(alignment: .leading, spacing: T.s3) {
-                        PageTitle(text: page.title)
-                        Text(page.intro).font(.body).lineSpacing(3)
-                    }
-                    .foregroundStyle(T.cobalt).fixedSize(horizontal: false, vertical: true)
-                    if let meters = page.tourMeters { TourPanel(page: page, meters: meters, seen: seen, store: store, active: active) }
-                    TimelineView(.everyMinute) { tick in
-                        VStack(spacing: 0) {
-                            ForEach(Array(page.cafes.enumerated()), id: \.element.id) { i, stop in
-                                StopRow(stop: stop, place: page.tourMeters == nil ? nil : i + 1, cafe: store.cafes.first { $0.id == stop.id }, seen: seen?.contains(stop.id) == true, now: Clock.now(tick.date), store: store)
+                    if let meters = page.tourMeters {
+                        QuartierHead(page: page, seen: seen, won: router.won(page, in: city))
+                        Walk(stops: page.cafes, seen: seen, store: store)
+                        TourPanel(page: page, meters: meters, seen: seen, store: store, active: active)
+                    } else {
+                        VStack(alignment: .leading, spacing: T.s3) {
+                            PageTitle(text: page.title)
+                            Text(page.intro).font(.body).lineSpacing(3)
+                        }
+                        .foregroundStyle(T.cobalt).fixedSize(horizontal: false, vertical: true)
+                        TimelineView(.everyMinute) { tick in
+                            VStack(spacing: 0) {
+                                ForEach(page.cafes) { stop in StopRow(stop: stop, cafe: store.cafes.first { $0.id == stop.id }, seen: seen?.contains(stop.id) == true, now: Clock.now(tick.date), store: store) }
                             }
                         }
                     }
@@ -116,24 +221,110 @@ struct ThemeView: View {
                 }
             }
         }
-        .onChange(of: router.signedIn) { if $0 != true { seen = nil } }
-        .onReceive(router.passport.$life.dropFirst()) { _ in seen = nil; Task { await visited() } } // un autre membre, sans passer par invité
+        .modifier(Visited(seen: $seen, active: active))
     }
-    private func read() async {
-        async let mine: Void = visited()
-        await shelf.load("api/cities/\(city).json")
-        await mine
+}
+
+/// Le quartier : son nom, son sticker, ce que j'y ai déjà visité.
+private struct QuartierHead: View {
+    let page: CityGuide.Page
+    let seen: Set<String>?
+    let won: Bool
+    @Environment(\.dynamicTypeSize) private var size
+    var body: some View {
+        let done = seen.map { s in page.cafes.filter { s.contains($0.id) }.count }
+        VStack(alignment: .leading, spacing: T.s3) {
+            PageTitle(text: page.label)
+            SideBySide(alignment: .center, gap: T.s4) {
+                VStack(alignment: .leading, spacing: T.s2) {
+                    Text(plural(page.cafes.count, "café", "cafés") + (page.tourMeters.map { ", environ \(TourStart.length($0)) à vol d’oiseau" } ?? "")).font(.body.bold())
+                    if let done { InkCount(done: done, of: page.cafes.count) }
+                }
+                .fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
+                StickerArt(path: page.sticker, side: size.isAccessibilitySize ? 96 : 112, won: done == nil || done == page.cafes.count || won)
+            }
+        }
+        .foregroundStyle(T.cobalt)
     }
-    private func visited() async {
-        guard router.signedIn == true, await router.siteBack() else { return }
-        if let ids = await router.visitedCafes() { seen = ids }
+}
+
+/// La promenade : un repère d'encre par café, dans l'ordre de marche, reliés par le chemin.
+private struct Walk: View {
+    let stops: [CityGuide.Stop]
+    let seen: Set<String>?
+    let store: ExploreStore
+    var body: some View {
+        TimelineView(.everyMinute) { tick in
+            VStack(spacing: 0) {
+                ForEach(Array(stops.enumerated()), id: \.element.id) { i, stop in
+                    HStack(alignment: .top, spacing: T.s3) {
+                        VStack(spacing: T.s1) {
+                            InkStep(number: i + 1, done: seen?.contains(stop.id) == true)
+                            if i < stops.count - 1 { Trail().stroke(T.cobalt.opacity(0.5), style: StrokeStyle(lineWidth: 2.5, lineCap: .round, dash: [1, 7])).frame(width: 14).frame(maxHeight: .infinity).padding(.bottom, T.s1) }
+                        }
+                        WalkStop(stop: stop, place: i + 1, cafe: store.cafes.first { $0.id == stop.id }, seen: seen?.contains(stop.id) == true, now: Clock.now(tick.date))
+                            .padding(.bottom, i < stops.count - 1 ? T.s5 : 0)
+                    }
+                    .fixedSize(horizontal: false, vertical: true) // le chemin prend la hauteur des mots
+                }
+            }
+        }
+    }
+}
+
+/// Un repère du chemin : un anneau à visiter, un rond encré une fois le café au passeport.
+private struct InkStep: View {
+    let number: Int
+    let done: Bool
+    var body: some View {
+        ZStack {
+            if done { Circle().fill(T.tomate) } else { Circle().strokeBorder(T.cobalt, lineWidth: 2) }
+            Text("\(number)").font(.barTitle).foregroundStyle(done ? T.crema : T.cobalt)
+        }
+        .frame(width: 40, height: 40).accessibilityHidden(true) // l'étape se dit avec le café
+    }
+}
+
+/// Le chemin d'un café au suivant : il serpente à peine.
+private struct Trail: Shape {
+    func path(in r: CGRect) -> Path {
+        Path { p in
+            p.move(to: CGPoint(x: r.midX, y: r.minY))
+            p.addCurve(to: CGPoint(x: r.midX, y: r.maxY), control1: CGPoint(x: r.maxX + r.width, y: r.minY + r.height * 0.33), control2: CGPoint(x: r.minX - r.width, y: r.minY + r.height * 0.67))
+        }
+    }
+}
+
+private struct WalkStop: View {
+    let stop: CityGuide.Stop
+    let place: Int
+    /// nil : plus dans la liste du guide, ou elle n'est pas chargée.
+    let cafe: Cafe?
+    let seen: Bool
+    let now: Date
+    @Environment(\.dynamicTypeSize) private var size
+    var body: some View {
+        if let cafe { NavigationLink(value: Screen.cafe(cafe.route)) { line }.buttonStyle(PressStyle()) } else { line }
+    }
+    private var line: some View {
+        HStack(alignment: .top, spacing: T.s3) {
+            VStack(alignment: .leading, spacing: T.s1) {
+                Text(stop.name).font(.headline)
+                if seen { Label("Dans ton passeport", systemImage: "checkmark").font(.subheadline.bold()) }
+                if let status = cafe?.status(at: now) { OpenLine(status: status) }
+                if let note = stop.note { Text(note).font(.subheadline).foregroundStyle(T.muted) }
+                Text(stop.fact).font(.subheadline)
+            }
+            .multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
+            if let photo = cafe?.photo, !size.isAccessibilitySize { RemoteImage(url: Site.media(photo.thumb ?? photo.url)).frame(width: 76, height: 76).accessibilityHidden(true) }
+        }
+        .foregroundStyle(T.cobalt).padding(.top, T.s2).contentShape(Rectangle())
+        .accessibilityElement(children: .combine).accessibilityLabel(["Étape \(place)", stop.name, seen ? "dans ton passeport" : nil, cafe?.status(at: now).spoken, stop.note, stop.fact].compactMap { $0 }.joined(separator: ", "))
     }
 }
 
 private struct StopRow: View {
     let stop: CityGuide.Stop
-    /// Sa place dans le tour.
-    let place: Int?
     let cafe: Cafe?
     let seen: Bool
     let now: Date
@@ -144,12 +335,7 @@ private struct StopRow: View {
                 NavigationLink(value: Screen.cafe(cafe.route)) { CafeRow(cafe: cafe, status: cafe.status(at: now), distance: store.distance(to: cafe)) }.buttonStyle(.plain).padding(.horizontal, -T.s4)
             } else { Text(stop.name).font(.headline).foregroundStyle(T.cobalt).padding(.top, T.s3) }
             VStack(alignment: .leading, spacing: T.s1) {
-                if place != nil || seen {
-                    HStack(spacing: T.s2) {
-                        if let place { Text("Étape \(place)").font(.subheadline.bold()) }
-                        if seen { Label("Dans ton passeport", systemImage: "checkmark").font(.subheadline.bold()) }
-                    }
-                }
+                if seen { Label("Dans ton passeport", systemImage: "checkmark").font(.subheadline.bold()) }
                 if let note = stop.note { Text(note).font(.subheadline.bold()) }
                 ForEach(stop.hours ?? [], id: \.day) { h in Text("\(h.day) : \(h.slots.isEmpty ? "Fermé" : h.slots.joined(separator: ", "))").font(.subheadline) }
                 Text(stop.fact).font(.subheadline).foregroundStyle(T.muted)
@@ -182,11 +368,8 @@ private struct TourPanel: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: T.s3) {
-            Text("Dans l’ordre de marche, environ \(TourStart.length(meters)) à vol d’oiseau.").font(.body)
-            if let done {
-                InkBar(share: Double(done) / Double(max(1, ids.count)))
-                Text("Ton tour du quartier : \(done) sur \(ids.count)").font(.subheadline.bold().monospacedDigit())
-            }
+            SectionTitle(text: "Le tour à pied")
+            Text(page.intro).font(.body).lineSpacing(3)
             if let warning { Text(warning).font(.subheadline) }
             if let problem { Problem(text: problem) }
             if Self.possible, done.map({ $0 < ids.count }) ?? running { // la dernière visite finit le tour : plus rien à arrêter
@@ -214,18 +397,18 @@ private struct TourPanel: View {
                 let real = await router.tour(.state, path: page.url)
                 if real != .failed { running = real == .on }
                 busy = false; warning = nil; replacing = false
-                if act == .start, real == .on { Haptic.success(); return router.say("C’est parti ! Ton tour s’affiche sur l’écran verrouillé.") }
+                if act == .start, real == .on { Haptic.success(); return router.say("C’est parti\u{00A0}! Ton tour s’affiche sur l’écran verrouillé.") }
                 if act == .stop, real == .off { return router.say("Tour arrêté.") }
-                return say(act == .start ? "On ne sait pas si le tour a commencé : la réponse n’est pas arrivée. Regarde l’écran verrouillé avant de réessayer." : "On ne sait pas si le tour est arrêté : la réponse n’est pas arrivée. Regarde l’écran verrouillé avant de réessayer.")
+                return say(act == .start ? "On ne sait pas si le tour a commencé\u{00A0}: la réponse n’est pas arrivée. Regarde l’écran verrouillé avant de réessayer." : "On ne sait pas si le tour est arrêté\u{00A0}: la réponse n’est pas arrivée. Regarde l’écran verrouillé avant de réessayer.")
             }
             busy = false; warning = nil; replacing = false
             switch now {
             case .other:
                 warning = "Un autre tour est en cours. Si tu commences celui-ci, l’autre s’arrête."; replacing = true
                 UIAccessibility.post(notification: .announcement, argument: warning)
-            case .on: running = true; Haptic.success(); router.say("C’est parti ! Ton tour s’affiche sur l’écran verrouillé.")
+            case .on: running = true; Haptic.success(); router.say("C’est parti\u{00A0}! Ton tour s’affiche sur l’écran verrouillé.")
             case .off: running = false; router.say("Tour arrêté.")
-            case .denied: say("Impossible de l’afficher : autorise les activités en direct dans Réglages, Where’s Coffee?, puis réessaie.")
+            case .denied: say("Impossible de l’afficher\u{00A0}: autorise les activités en direct dans Réglages, Where’s Coffee?, puis réessaie.")
             case .failed, .unsure: say(act == .stop ? "Le tour n’a pas pu s’arrêter. Réessaie." : "Le tour n’a pas pu commencer. Vérifie ta connexion, puis réessaie.")
             }
         }
@@ -265,10 +448,10 @@ struct OpenDayView: View {
                 .padding(.horizontal, -T.s4)
                 if let since = store.staleSince { OfflineBanner(text: ExploreView.stale(since)) }
                 if store.cafes.isEmpty {
-                    if store.phase == .failed { StateMessage(title: "La liste n’a pas pu être chargée.", text: "Vérifie ta connexion, puis réessaie.", drawing: "Pluie") { Button("Réessayer") { Task { await store.refresh() } }.buttonStyle(ActStyle()) } } else { Waiting(label: "Chargement").frame(height: 240) }
+                    if store.phase == .failed { Unavailable { Task { await store.refresh() } } } else { Waiting(label: "Chargement").frame(height: 240) }
                 }
                 ForEach(OpenDay.groups(store.cafes, on: date, now: now), id: \.group) { g in
-                    MeGroup(title: g.group.title) {
+                    MeGroup(title: g.group.title(saved: g.rows.contains { $0.cafe.stale == true })) {
                         ForEach(g.rows) { r in
                             NavigationLink(value: Screen.cafe(r.cafe.route)) { NavRow(title: r.cafe.name, detail: [r.text, r.cafe.quartier ?? ""].filter { !$0.isEmpty }.joined(separator: " · ")) }.buttonStyle(PressStyle())
                         }

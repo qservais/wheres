@@ -84,13 +84,12 @@ extension AppRouter {
     func presentLogin() {
         let turn = login.turn
         stampAsk += 1; waiting = nil; opening = nil // une demande de tampon en route ouvrirait sa feuille à la place de celle-ci
-        sheet = nil
-        Task { // une feuille qui se ferme encore empêcherait celle-ci de s'ouvrir
-            for _ in 0..<20 where Self.presenting { try? await Task.sleep(nanoseconds: 100_000_000) }
-            if sheet == nil || login.opened != nil, turn == login.turn { sheet = .login(turn) }
-        }
+        afterClose(first: login.opened != nil) { [self] in if turn == login.turn { sheet = .login(turn) } }
     }
-    private static var presenting: Bool { UIApplication.shared.connectedScenes.compactMap { ($0 as? UIWindowScene)?.keyWindow?.rootViewController?.presentedViewController }.first != nil }
+    /// Une feuille est posée sur l'écran et y reste : le clavier qui se lève est à elle. Celle qui se ferme ne compte plus.
+    static var typingInSheet: Bool {
+        UIApplication.shared.connectedScenes.compactMap { ($0 as? UIWindowScene)?.keyWindow?.rootViewController?.presentedViewController }.first?.isBeingDismissed == false
+    }
 
     // MARK: Partir
 
@@ -100,7 +99,7 @@ extension AppRouter {
         switch await closeSession() {
         case .guest: say("C’est fait. Ton compte est fermé sur cet iPhone.")
         case .member: say("La déconnexion n’a pas abouti. Réessaie.")
-        case .unknown: say("Pas de réponse du site. On ne sait pas encore si ton compte est fermé ici.")
+        case .unknown: say("Le service ne répond pas. On ne sait pas encore si ton compte est fermé ici.")
         }
     }
 
@@ -176,7 +175,7 @@ extension AppRouter {
         let who = await whoIs(tries: 2)
         guard let now = who.id else {
             if who == .guest { memberLeft() }
-            return .failed(who == .guest ? "Ta session est fermée. Rien n’a été supprimé." : "Pas de réponse du site. Rien n’a été supprimé.")
+            return .failed(who == .guest ? "Ta session est fermée. Rien n’a été supprimé." : "Le service ne répond pas. Rien n’a été supprimé.")
         }
         guard now == id else { learned(signedIn: true, who: now); return .other }
         guard who.recent(at: Date()) else { return .confirm }

@@ -31,7 +31,7 @@ struct LoginSheet: View {
         .presentationDetents([.large])
         .presentationDragIndicator(.visible)
         .interactiveDismissDisabled(model.doing == .link) // le lien est parti : on attend de pouvoir dire quel compte il a ouvert
-        .sheet(item: $reading) { ReadingSheet(path: $0.id) }
+        .sheet(item: $reading) { ReadingSheet(path: $0.id).covering() }
         .onDisappear { model.closed(turn) }
     }
 
@@ -60,13 +60,25 @@ struct LoginSheet: View {
 
     // MARK: Choisir comment
 
+    /// Ce qu'on voulait faire en arrivant ici. L'écran d'où l'on vient le reprend, et le redemande si ça engage (AppRouter.wish).
+    private var aim: (title: String, what: String?)? {
+        switch router.wish {
+        case .stamp(let cafe): ("Connecte-toi pour tamponner", cafe.shortName)
+        case .favorite(let cafe): ("Connecte-toi pour garder ce café", cafe.shortName)
+        case .exchange(let id): ("Connecte-toi pour échanger", router.shop.shop?.item(id)?.name)
+        case .write: ("Connecte-toi pour écrire", nil)
+        case nil: nil
+        }
+    }
+
     @ViewBuilder private var start: some View {
         if model.confirming != nil {
             title("C’est bien toi\u{00A0}?")
             text(model.reason.ask)
         } else {
-            title("Chaque café, une page de plus")
-            text("Ouvre ou crée ton passeport\u{00A0}: tamponne tes visites au comptoir, gagne des stickers et des woffees. Pas de mot de passe à retenir.")
+            title(aim?.title ?? "Chaque café, une page de plus")
+            if let what = aim?.what { Text(what).font(.headline).foregroundStyle(T.muted).fixedSize(horizontal: false, vertical: true) }
+            text(aim != nil ? "Ouvre ou crée ton passeport\u{00A0}: on revient juste après là où tu en étais. Pas de mot de passe à retenir." : "Ouvre ou crée ton passeport\u{00A0}: tamponne tes visites au comptoir, gagne des stickers et des woffees. Pas de mot de passe à retenir.")
         }
         if let error = model.error { Problem(text: error) }
         Group {

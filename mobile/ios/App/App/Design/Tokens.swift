@@ -44,7 +44,8 @@ extension Font {
     /// Une section, et le titre d'une racine dans la barre.
     static let section = custom(displayName, size: DesignTokens.fsSection, relativeTo: .title3)
     /// Le titre compact d'une fiche : la barre du système ne grandit pas avec le texte, son titre non plus.
-    static let barTitle = custom(displayName, fixedSize: DesignTokens.fsBar)
+    static let barTitle = barTitle(1)
+    static func barTitle(_ k: CGFloat) -> Font { custom(displayName, fixedSize: DesignTokens.fsBar * k) }
     /// Le titre compact d'un écran qui a défilé.
     static let bar = custom(displayName, size: DesignTokens.fsBar, relativeTo: .headline)
 

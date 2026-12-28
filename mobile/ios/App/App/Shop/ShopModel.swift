@@ -15,6 +15,11 @@ final class ShopModel: ObservableObject {
     enum BonState { case waiting, read, missing, failed }
     private var bonId: String?
 
+    /// L'écran du comptoir, et le bon choisi au toucher : une relecture, un bon servi ou minuit n'y mettent jamais un autre. Porté par la coquille (CounterCover).
+    /// `forgets` : ouvert d'un ticket, le code part avec lui ; depuis le détail, c'est le détail qui le garde.
+    @Published var counter: Counter?
+    struct Counter: Identifiable, Equatable { let id: String; var forgets = true }
+
     private var intents = Intentions()
     /// Les échanges dont le débit reste incertain, par clé : l'offre, et le repère du membre qui l'a demandée (« » : inconnu). Survit à la fin de session, où la clé
     /// s'efface : une clé neuve débiterait une seconde fois.
@@ -30,7 +35,7 @@ final class ShopModel: ObservableObject {
     /// Le membre a changé : ni ses bons, ni un code, ni une intention ne restent.
     func forget() {
         life += 1
-        doubt(); close()
+        doubt(); close(); counter = nil
         shop = nil; failed = false; busy = nil; unsure = false; intents = Intentions()
     }
     /// Une page du site s'ouvre : on peut y échanger, s'y connecter. Une réponse déjà en route date d'avant.
@@ -41,6 +46,8 @@ final class ShopModel: ObservableObject {
     func follow() async {
         await Self.insist(read: { await self.refresh() }, warn: { self.failed = true })
     }
+    /// Avant sa première ouverture (AppRouter.prime).
+    func ahead() async { if shop == nil { _ = await refresh() } }
     func retry() { router.reread() } // la panne reste dite jusqu'à la réponse
     private static func insist(read: @escaping () async -> Bool, warn: @escaping () -> Void) async {
         await Relire.follow(clock: { ProcessInfo.processInfo.systemUptime }, sleep: { try? await Task.sleep(nanoseconds: UInt64($0 * 1_000_000_000)) }, read: { _ in await read() }, warn: warn)
@@ -83,7 +90,7 @@ final class ShopModel: ObservableObject {
             return checkBons(id)
         }
         await follow()
-        if shop?.signedIn == true, shop?.item(id) != nil, router.nav.tab == .shop, router.path.isEmpty, router.sheet == nil { router.sheet = .exchange(id) }
+        if shop?.signedIn == true, shop?.item(id) != nil, router.nav.tab == .shop, router.path.isEmpty, router.sheet == nil { router.show(.exchange(id)) }
     }
 
     /// Un débit incertain, et c'est peut-être le sien.
@@ -97,7 +104,7 @@ final class ShopModel: ObservableObject {
     /// Ce qu'un échange a donné : le bon, et le sticker du café s'il vient avec.
     struct Got { let bon: String?, sticker: (id: String, name: String, art: String?)? }
 
-    /// nil : le membre a changé entre-temps, un échange est déjà en route, ou « Mes bons » s'ouvre à la place.
+    /// nil : le membre a changé entre-temps, un échange est déjà en route, « Mes bons » s'ouvre à la place, ou la session a fini une fois la feuille fermée.
     func exchange(_ item: Shop.Item) async -> (outcome: Exchange.Outcome, got: Got)? {
         guard busy == nil else { return nil }
         // La clé du premier envoi est partie avec la session : une neuve pourrait débiter deux fois. Tant qu'elle est là, la renvoyer est sans risque.
@@ -108,10 +115,11 @@ final class ShopModel: ObservableObject {
         let key: String? = if case .offer = item { intents.key(for: item.id) } else { nil }
         // Noté avant l'envoi : la session peut tomber avant la réponse, même si l'échange aboutit.
         let had = key.map { doubts[$0] != nil } ?? false
+        var left: Int? // le solde de la réponse : il se montre avec le bon, jamais avant lui
         if let key { doubts[key] = (item.id, who ?? "") }
         let outcome = await Exchange.run(send: {
             let r = if let key { await router.write(.redeem, by: who, ["offerId": item.id, "key": key]) } else { await router.write(.sticker, by: who, ["stickerId": item.id]) }
-            if mine == life, r?.status == 200, let left = r?.body["balance"] as? Int { router.woffees = left }
+            if r?.status == 200 { left = r?.body["balance"] as? Int }
             let reply = Exchange.Reply(r.map { ($0.status, $0.body) }, proof: key.map { ("id", $0) } ?? ("stickerId", item.id))
             switch reply {
             case .guest, .slow, .refused: if let key, !had { doubts[key] = nil } // rien n'a été débité ; un envoi d'avant, peut-être
@@ -120,10 +128,12 @@ final class ShopModel: ObservableObject {
             return reply
         }, landed: {
             guard let now = await after() else { return nil }
+            left = nil // la relecture a tout apporté d'un coup : bon, solde, état de l'offre
             return if let key { now.bons.contains { $0.id == key } } else { now.item(item.id)?.state == .owned }
         })
         guard mine == life else { return nil }
         busy = nil
+        if outcome == .done, let left { shop?.settle(item, bon: key, balance: left); router.woffees = left }
         switch outcome {
         case .done, .refused: intents.settled(item.id); if let key { doubts[key] = nil } // le site a tranché : le prochain échange sera une autre intention
         case .guest, .slow, .notDone, .unknown: break
@@ -135,6 +145,7 @@ final class ShopModel: ObservableObject {
         }
         if router.sheet?.id != AppRouter.Sheet.exchange(item.id).id { // la feuille s'est fermée avant la réponse
             router.say(outcome == .done ? (key == nil ? "\(item.name) a rejoint ta collection." : "Ton bon est prêt. Il t’attend dans « Mes bons ».") : outcome.said ?? "Reconnecte-toi pour continuer.")
+            if outcome == .guest { return nil } // la connexion surgirait sur un autre écran
         }
         return (outcome, got)
     }
@@ -147,6 +158,8 @@ final class ShopModel: ObservableObject {
     }
     /// `id` : l'écran qui se ferme n'oublie que son bon, pas celui qui vient de le remplacer.
     func close(_ id: String? = nil) { guard id == nil || id == bonId else { return }; bonId = nil; bon = nil; bonState = .waiting }
+    /// Minuit est passé sur un bon affiché.
+    func lapse(on today: String) { bon?.lapse(on: today) }
 
     private func readBon(_ id: String) async -> Bool {
         let mine = life

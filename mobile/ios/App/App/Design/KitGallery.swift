@@ -11,6 +11,7 @@ struct KitGallery: View {
     private let states: [OpenStatus] = [
         OpenStatus(state: .open, lead: "Ouvert", rest: "jusqu’à 18 h"), OpenStatus(state: .soon, lead: "Ouvert", rest: "Ferme dans 12 min"),
         OpenStatus(state: .closed, lead: "Fermé", rest: "Rouvre demain à 8 h 30"), .unsure, .tempClosed, .closedForGood,
+        OpenStatus(state: .open, lead: "Horaire enregistré", rest: "ouvert jusqu’à 18 h", saved: true),
     ]
 
     var body: some View {
@@ -36,12 +37,13 @@ struct KitGallery: View {
                     Seg(label: "Vues", items: [(0, "Infos"), (1, "Les prix"), (2, "Journal")], on: view) { view = $0 }
                 }
                 part("Recherche") { SearchField(prompt: "Café, rue, quartier…", text: $text, focused: $focused) }
+                part("Côte à côte") { SideBySide { Text("À gauche, le nom d’une chose").font(.body.bold()); Text("À droite, ce qu’elle vaut").font(.body) } }
                 part("Lignes") {
                     VStack(spacing: 0) { NavRow(title: "Horaires", icon: "clock"); NavRow(title: "Mon journal", icon: "book.closed", detail: "Dernier passage le 15 octobre", value: "12") }
                 }
                 part("Ouverture") {
-                    ForEach(states, id: \.lead) { OpenLine(status: $0) }
-                    VStack(alignment: .leading) { ForEach(states.prefix(3), id: \.rest) { OpenLine(status: $0, onCobalt: true) } }.padding(T.s4).frame(maxWidth: .infinity, alignment: .leading).background(T.cobalt)
+                    ForEach(states.indices, id: \.self) { OpenLine(status: states[$0]) }
+                    VStack(alignment: .leading) { ForEach(states.indices, id: \.self) { OpenLine(status: states[$0], onCobalt: true) } }.padding(T.s4).frame(maxWidth: .infinity, alignment: .leading).background(T.cobalt)
                 }
                 part("Surface de commande") {
                     ZStack {
@@ -52,9 +54,11 @@ struct KitGallery: View {
                     .frame(height: 120)
                 }
                 part("États") {
-                    Notice(text: "Impossible pour le moment. Réessaie."); OfflineBanner(text: "Hors ligne : liste du 27 décembre à 14 h 05. Les horaires ont pu changer.")
+                    Notice(text: "Impossible pour le moment. Réessaie."); OfflineBanner(text: "Hors ligne\u{00A0}: liste du 27 décembre à 14 h 05. Les horaires ont pu changer.")
                     StateMessage(title: "Aucun café ne correspond", text: "Essaie un autre mot ou retire un filtre.", drawing: "Vide") { Button("Tout effacer") {}.buttonStyle(ActStyle()) }
-                    StateMessage(title: "Pas de réseau", text: "Vérifie ta connexion, puis réessaie.", drawing: "Pluie") { Button("Réessayer") {}.buttonStyle(ActStyle()) }
+                    Unavailable(cause: .offline, kept: "Tes bons sont toujours à toi.") { RetryButton {} }
+                    Unavailable(cause: .silent) { RetryButton {} }
+                    Unavailable(cause: .gone) { Button("Ouvrir dans Safari") {}.buttonStyle(ActStyle()) }
                     Waiting(label: "Chargement").frame(height: 80)
                     FeedPlaceholder()
                 }
@@ -62,6 +66,7 @@ struct KitGallery: View {
             .padding(T.s4)
         }
         .foregroundStyle(T.cobalt)
+        .actionFooter { Button("Refuser") {}.buttonStyle(ActStyle()); Button("Publier") {}.buttonStyle(ActStyle(main: true)) }
         .background(T.crema.ignoresSafeArea())
     }
     private func part<C: View>(_ title: String, @ViewBuilder _ content: () -> C) -> some View { VStack(alignment: .leading, spacing: T.s3) { Hairline(); SectionTitle(text: title); content() } }

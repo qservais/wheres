@@ -36,17 +36,13 @@ struct RevealLayer: View {
         .accessibilityAddTraits(seen == nil ? [] : [.isModal, .isButton]).accessibilityHidden(seen == nil).accessibilityAction(.default, next)
         .task(id: Due(active: active, first: model.reveal.queue.first?.id)) { // pas `onChange` : il garderait l'ancien `active`
             guard now == nil, let first = model.reveal.queue.first else { return }
-            await art(first) // l'image d'abord, même derrière une feuille : il se colle dessiné, sans page blanche avant lui
+            await model.art(first) // l'image d'abord, même derrière une feuille : il se colle dessiné, sans page blanche avant lui
             if active, now == nil, !Task.isCancelled { next() }
         }
         .onChange(of: model.life) { _ in now = nil }
     }
 
     private struct Due: Equatable { let active: Bool, first: String? }
-    private func art(_ s: Passport.Sticker) async {
-        if let path = s.art, path.hasPrefix("/api/") { _ = await model.image(path) }
-        else if let url = Site.media(s.art) { _ = await firstAnswer(within: 1.5) { await RemoteImage.load(url, side: 240) } }
-    }
     private func next() {
         guard let s = model.take() else {
             withAnimation(Motion.change) { now = nil }
@@ -58,12 +54,20 @@ struct RevealLayer: View {
         model.revealing = true
         UIAccessibility.post(notification: .screenChanged, argument: nil)
         Task {
-            await art(s)
+            await model.art(s)
             guard now?.id == s.id else { return }
             withAnimation(still ? Motion.change : Motion.press) { stuck = true }
             if !still { try? await Task.sleep(nanoseconds: UInt64(DesignTokens.tTouch * 1_000_000_000)) }
             if now?.id == s.id { Haptic.action() }
         }
+    }
+}
+
+extension PassportModel {
+    /// L'image d'un sticker, prête avant qu'il se colle.
+    func art(_ s: Passport.Sticker) async {
+        if let path = s.art, path.hasPrefix("/api/") { _ = await image(path) }
+        else if let url = Site.media(s.art) { _ = await firstAnswer(within: 1.5) { await RemoteImage.load(url, side: 240) } }
     }
 }
 

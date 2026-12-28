@@ -9,9 +9,9 @@ import Foundation
     static func follow(_ path: String, from nav: Nav) -> Nav { var n = nav; n.follow(path, native: native); return n }
     static func sites(_ nav: Nav) -> [String] { nav.path.map { if case .web(let p) = $0 { nav.address(p) } else { "natif" } } }
 
-    static func main() {
+    static func main() async {
         ClubScreen.countries = ["belgique"]
-        piles(); retoucher(); liens(); directs(); frontiere(); connexion(); deconnexion(); reprise(); adresses(); gestes(); toutes(); accueil(); grain()
+        piles(); retoucher(); liens(); directs(); frontiere(); connexion(); deconnexion(); reprise(); adresses(); gestes(); toutes(); accueil(); await covers(); grain()
         print("navigation V3 : ok")
     }
 
@@ -288,6 +288,83 @@ import Foundation
         let k = [cafe("k", "Centre")], avant = ISO8601DateFormatter().date(from: "2026-12-28T16:50:00Z")!, apres = avant.addingTimeInterval(900)
         guard case .title(_, 1, 0) = Feed.items(k, grouped: true, now: apres, sortedAt: avant, meters: { _ in nil })[0] else { preconditionFailure("rangé à 17 h 50, compté à 18 h 05") }
         precondition(Feed.closedNote([all[0]], now: noon) == nil, "rien n'est promis sans horaire sûr")
+        let kept = all.map { var c = $0; c.stale = true; return c }, sureKept = sure.map { var c = $0; c.stale = true; return c }
+        precondition(Feed.closedNote(sureKept, now: night) == nil, "hors ligne : « Tout est fermé » ne s'affirme pas")
+        precondition(Feed.items(kept, grouped: true, now: noon, meters: { _ in nil }).allSatisfy { if case .title(_, _, let open) = $0 { open == 0 } else { true } }, "hors ligne : aucun compte d'ouverts")
+        precondition(Feed.noneOpen(sureKept, now: night).title == "Aucun café selon l’horaire", "hors ligne : personne n'est dit fermé")
+        var feet = Feet(); let un = UUID(), deux = UUID()
+        feet.set(un, .home, 60); feet.set(un, .home, 80); feet.set(deux, .home, 70); precondition(feet.height(.home) == 80 && feet.height(deux, .home) == 70)
+        feet.set(un, .home, 0); feet.set(un, .home, 0)
+        precondition(feet.on(.home) && feet.height(.home) == 70 && !feet.on(.map), "parti deux fois : le pied de l'autre écran tient")
+        feet.set(deux, .home, 0); precondition(!feet.on(.home) && feet.height(.home) == 0)
+    }
+
+    /// Le vrai routeur de feuilles (`Presenter`) devant un faux iOS, qui met du temps à fermer : `ended` dit la fin.
+    @MainActor final class Ecran: Presenter {
+        struct Sheet: RouterSheet { let id: String; var own = false, text = "" }
+        var covers = Covers(), sheet: Sheet?
+        /// L'alerte qu'iOS finit de fermer ; `ghost` : il répond non, et rappelle quand même.
+        var alert = false, ghost = false, done: (() -> Void)?
+        func leaving(_ done: @escaping @MainActor () -> Void) -> Bool { self.done = done; return alert && !ghost }
+        /// La feuille demandée arrive à l'écran, puis finit de partir ; la photo, le comptoir ou un formulaire aussi.
+        func landed() { precondition(sheet != nil); covers.opened(Covers.sheet) }
+        func ended() { uncovered(Covers.sheet) }
+        var closing: [String] = []
+        func cover(_ id: String, keeps: Bool = false) { covers.opened(id, keeps: keeps) { [unowned self] in closing.append(id) } }
+        func ask(_ id: String, own: Bool = false) { show(Sheet(id: id, own: own)) }
+        /// La connexion, comme presentLogin.
+        func login(_ id: String, first: Bool = false) { afterClose(first: first) { self.sheet = Sheet(id: id) } }
+    }
+    /// Une feuille qui en suit une autre s'ouvre quand l'écran est libre, et rien ne reste bloqué.
+    @MainActor static func covers() async {
+        var s = Ecran()
+        s.ask("a"); precondition(s.sheet?.id == "a", "rien n'est ouvert : tout de suite")
+        s.ask("b"); precondition(s.sheet?.id == "b", "« a » n'était pas encore à l'écran : « b » la remplace")
+        s.landed(); s.show(.init(id: "b", text: "neuf")); precondition(s.sheet?.text == "neuf", "le même identifiant change sur place")
+        s.ask("c"); s.ask("d"); precondition(s.sheet == nil, "la feuille s'en va d'abord")
+        s.ended(); precondition(s.sheet?.id == "d", "deux demandes de suite : la dernière")
+        s.sheet = nil; s.ended(); precondition(s.sheet == nil, "une seule fois")
+        s.ask("e"); precondition(s.sheet?.id == "e", "refermée au doigt sans demande : la suivante ne trouve personne")
+        s.landed(); s.ask("f"); s.sheet = nil; s.ended(); s.ended(); precondition(s.sheet?.id == "f", "au doigt pendant l'attente : une seule ouverture")
+
+        // Le membre part pendant l'attente : ce qui était à lui aussi, pas la connexion.
+        s = Ecran(); s.ask("a"); s.landed(); s.ask("avis", own: true); s.covers.forget(); s.ended(); precondition(s.sheet == nil)
+        s.ask("a"); s.landed(); s.login("connexion"); s.covers.forget(); s.ended(); precondition(s.sheet?.id == "connexion")
+
+        // Un lien de connexion, une photo en grand : elle se ferme, puis la connexion s'ouvre.
+        s = Ecran(); s.cover("photo"); s.login("connexion")
+        precondition(s.closing == ["photo"] && s.sheet == nil, "jamais dessous")
+        s.uncovered("photo"); precondition(s.sheet?.id == "connexion")
+        // Deux écrans : les deux partent, celui du dessus d'abord, et chacun compte.
+        s = Ecran(); s.cover("comptoir"); s.cover("licences"); s.login("connexion"); precondition(s.closing == ["licences", "comptoir"])
+        s.uncovered("comptoir"); precondition(s.sheet == nil); s.uncovered("licences"); precondition(s.sheet?.id == "connexion")
+        // Un formulaire commencé : c'est la connexion qui attend. Vide de nouveau, il se ferme comme un autre.
+        s = Ecran(); s.cover("réponse"); s.covers.keeps("réponse", true); s.login("connexion"); precondition(s.closing.isEmpty && s.sheet == nil)
+        s.uncovered("réponse"); precondition(s.sheet?.id == "connexion")
+        s = Ecran(); s.cover("réponse", keeps: true); s.covers.keeps("réponse", false); s.login("connexion"); precondition(s.closing == ["réponse"])
+        s.uncovered("réponse"); s.covers.keeps("réponse", true); s.sheet = nil; s.ask("a"); precondition(s.sheet?.id == "a", "un écran parti ne se redéclare pas")
+
+        // Un autre membre : le comptoir se ferme seul, « Compte ouvert » le suit, et aucune autre demande ne le remplace.
+        for early in [true, false] {
+            s = Ecran(); s.cover("comptoir"); s.ask("avis", own: true); s.covers.forget()
+            if early { s.login("compte", first: true); s.ask("avis"); s.uncovered("comptoir") } else { s.uncovered("comptoir"); precondition(s.sheet == nil); s.login("compte", first: true) }
+            precondition(s.sheet?.id == "compte", "avant ou après la fin de la fermeture")
+        }
+        s = Ecran(); s.cover("photo"); s.login("compte", first: true); s.login("autre compte", first: true); s.uncovered("photo"); precondition(s.sheet?.id == "autre compte")
+
+        // Une alerte finit de partir : on l'attend, sans la confondre avec le comptoir arrivé entre-temps.
+        s = Ecran(); s.alert = true; s.login("connexion"); precondition(s.sheet == nil); s.cover("comptoir")
+        s.done?(); precondition(s.sheet == nil, "le comptoir couvre encore"); s.uncovered("comptoir"); precondition(s.sheet?.id == "connexion")
+        s = Ecran(); s.alert = true; s.ghost = true; s.login("connexion"); precondition(s.sheet?.id == "connexion", "iOS refuse de prévenir : tout de suite")
+        s.done?(); precondition(s.sheet?.id == "connexion", "un rappel tardif ne change rien"); s.landed(); s.ask("a"); s.ended(); precondition(s.sheet?.id == "a", "et rien ne reste bloqué")
+
+        // La suite de la connexion attend la fin de sa feuille, pas celle d'un formulaire gardé dessous.
+        s = Ecran(); await s.closeSheet()
+        s.ask("connexion"); s.landed(); s.cover("réponse", keeps: true)
+        var went = false
+        let after = Task { @MainActor in await s.closeSheet(); went = true }
+        for _ in 0..<20 { await Task.yield() }
+        precondition(s.sheet == nil && !went); s.ended(); await after.value; precondition(went)
     }
 
     static func grain() { // les seuils eux-mêmes sont dans guide-test.swift ; ici, la fin de page et le changement d'onglet

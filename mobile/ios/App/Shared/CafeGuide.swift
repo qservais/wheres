@@ -13,6 +13,8 @@ struct OpenStatus: Equatable {
     var rest: String?
     /// Minutes avant la réouverture, quand elle est établie.
     var next: Int?
+    /// Lu dans la copie du téléphone, sans pouvoir la vérifier : l'horaire se dit, le présent ne s'affirme pas.
+    var saved = false
     var isOpen: Bool { state == .open || state == .soon }
     var spoken: String { [lead, rest].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: ", ") }
 
@@ -82,6 +84,19 @@ extension Cafe {
 
     /// Même lecture que statusAt (src/lib/open-status.ts), à l'heure de Bruxelles. Jamais « fermé » quand on ne sait pas.
     func status(at now: Date) -> OpenStatus {
+        let live = liveStatus(at: now)
+        guard stale == true else { return live }
+        switch live.state {
+        case .unsure, .tempClosed, .closedForGood: return live // aucune heure n'est annoncée
+        case .open, .soon, .closed:
+            var kept = live
+            let rest = live.rest.map { $0.prefix(1).lowercased() + $0.dropFirst() }
+            kept.saved = true; kept.lead = "Horaire enregistré"
+            kept.rest = live.isOpen ? "ouvert " + (rest ?? "") : rest ?? "fermé"
+            return kept
+        }
+    }
+    private func liveStatus(at now: Date) -> OpenStatus {
         if status == "temp_closed" { return .tempClosed }
         if status == "closed" { return .closedForGood }
         let cal = Cafe.calendar, c = cal.dateComponents([.hour, .minute], from: now), min = c.hour! * 60 + c.minute!
@@ -90,7 +105,7 @@ extension Cafe {
         let near = (slots(on: day(-1)) ?? []).map { ($0.0 - 1440, $0.1 - 1440) } + (today ?? []) + (slots(on: day(1)) ?? []).map { ($0.0 + 1440, $0.1 + 1440) }
         if var end = near.first(where: { $0.0 <= min && min < $0.1 })?.1 {
             for (a, b) in near where a <= end && b > end { end = b } // deux créneaux qui se touchent
-            return end - min <= 30 ? OpenStatus(state: .soon, lead: "Ouvert", rest: "Ferme dans \(end - min) min")
+            return end - min <= 30 && stale != true ? OpenStatus(state: .soon, lead: "Ouvert", rest: "Ferme dans \(end - min) min")
                 : OpenStatus(state: .open, lead: "Ouvert", rest: "jusqu’à \(Heure.label(end))")
         }
         guard let today else { return .unsure }
@@ -128,10 +143,10 @@ extension Cafe {
         var out: [(first: String, last: String, text: String, source: String?)] = []
         for e in (exceptions ?? []).filter({ $0.date >= today }).sorted(by: { $0.date < $1.date }) {
             var text = "Horaires à confirmer"
-            if e.unconfirmed == true { text = "Jour férié : horaires à confirmer" }
+            if e.unconfirmed == true { text = "Jour férié\u{00A0}: horaires à confirmer" }
             else if e.closed { text = "Fermé" }
             else if let o = e.opens.flatMap(Heure.minutes), let c = e.closes.flatMap(Heure.minutes) { text = "\(Heure.label(o))–\(Heure.label(c))" }
-            if let note = e.note, !note.isEmpty { text += " · \(note)" }
+            if let note = e.note, !note.isEmpty { text += "\u{00A0}· \(note)" }
             if let last = out.last, last.text == text, e.closed, let d = Heure.date(last.last),
                Heure.key(Cafe.calendar.date(byAdding: .day, value: 1, to: d)!) == e.date {
                 out[out.count - 1].last = e.date
@@ -152,7 +167,7 @@ extension Cafe {
     func comingUp(from now: Date) -> String? {
         guard let next = specialDays(from: now).first, let limit = Self.calendar.date(byAdding: .day, value: 14, to: now), next.first <= Heure.key(limit) else { return nil }
         let when = next.first == Heure.key(now) && !next.when.hasPrefix("du ") ? "aujourd’hui" : next.when
-        return "\(when.prefix(1).uppercased())\(when.dropFirst()) : \(next.text.replacingOccurrences(of: "Jour férié : ", with: ""))"
+        return "\(when.prefix(1).uppercased())\(when.dropFirst())\u{00A0}: \(next.text.replacingOccurrences(of: "Jour férié\u{00A0}: ", with: "").replacingOccurrences(of: "–", with: "\u{2060}–\u{2060}"))" // ni « : » ni « · » en tête de ligne, et l'horaire d'un seul tenant
     }
 }
 
@@ -378,6 +393,14 @@ enum StampTarget: Equatable {
         guard let route = top?.cafe, let state = status(route), state != "closed" else { return .picker }
         return .cafe(route)
     }
+}
+
+/// Combien sont ouverts, partout où l'app le compte. `saved` : la liste vient du téléphone, le présent ne s'affirme pas et rien ne se compte.
+enum Opens {
+    static func chip(_ n: Int, saved: Bool) -> String { saved ? "Ouverts selon l’horaire" : n == 0 ? "Ouverts maintenant" : "Ouverts maintenant · \(n)" }
+    static func spoken(_ n: Int, saved: Bool) -> String { saved ? "Ouverts selon l’horaire enregistré" : "Ouverts maintenant, \(n) \(n < 2 ? "café" : "cafés")" }
+    /// « 6 cafés, 5 ouverts »
+    static func among(_ all: Int, _ n: Int, saved: Bool) -> String { (all == 1 ? "1 café" : "\(all) cafés") + (saved || n == 0 ? "" : n == 1 ? ", 1 ouvert" : ", \(n) ouverts") }
 }
 
 enum Envies {
@@ -650,11 +673,27 @@ struct Grain: Equatable {
         if !started { started = true; turn = y; last = y }
         if (y - last) * (last - turn) < 0 { turn = last }
         last = y
-        if y < 80 || y - turn < -12 { collapsed = false } else if y - turn > 40, !held { collapsed = true }
+        // Replié à 80 points du haut, rouvert à 40 : autour d'un seuil unique, un petit va-et-vient ferait clignoter la barre.
+        if y < 40 || y - turn < -12 { collapsed = false } else if y >= 80, y - turn > 40, !held { collapsed = true }
     }
 
     /// Nouvel écran, ou grain touché : la barre est ouverte.
     mutating func open() { started = false; collapsed = false }
+}
+
+/// Où en est la barre, de ses onglets (0) au grain (1), et ce que chaque pièce en fait. Trois temps qui se chevauchent : pictos et mots s'éteignent,
+/// le papier se referme pendant que la pilule va au centre, le grain roule et se pose. À l'ouverture, les mêmes à rebours.
+struct Fold: Equatable {
+    let p: Double
+    private func span(_ a: Double, _ b: Double) -> Double { min(1, max(0, (p - a) / (b - a))) }
+    var tabs: Double { 1 - span(0.02, 0.16) }
+    /// Pleins avant la toute fin : le ressort s'y attarde. Dans la pilule : le mot sort, puis le grain entre, avant qu'elle parte. Jamais l'un sur l'autre.
+    var word: Double { 1 - span(0.02, 0.08) }
+    var bean: Double { span(0.07, 0.13) }
+    var close: Double { span(0.08, 1) }
+    var dive: Double { span(0, 0.6) }
+    /// Le grain a quitté le milieu : le tampon, découvert, se touche. Avant, le second coup d'un doigt trop vif sur le grain l'aurait pris.
+    var open: Bool { p < 0.15 }
 }
 
 /// Comment une adresse arrive à la webview, et quand on la rejoue.
@@ -771,6 +810,8 @@ enum Stamp {
         var confirmed: Bool?
         /// L'heure du premier tampon confirmé du jour : « Rebonjour ! » compte ses 2 h de là.
         var confirmedAt: Date?
+        /// Le passage du jour : son cachet en vient.
+        var id: String?
         /// nil : la route n'a pas répondu comme attendu (pas encore déployée, panne). Rien n'est présumé.
         init?(_ json: [String: Any]?) {
             guard let json, let on = json["signedIn"] as? Bool else { return nil }
@@ -778,10 +819,32 @@ enum Stamp {
             if let today = json["today"] as? [String: Any] {
                 guard on, let c = today["confirmation"] as? String, c == "confirmed" || c == "declared" else { return nil }
                 confirmed = c == "confirmed"
+                id = today["id"] as? String
                 confirmedAt = (today["confirmedAt"] as? Double).map { Date(timeIntervalSince1970: $0 / 1000) }
             } else if !(json["today"] is NSNull) {
                 return nil // `today` absent ou d'un autre type : réponse inexploitable, pas « aucun passage »
             }
+        }
+    }
+
+    /// Ce que le site a dit d'aujourd'hui dans un café, pour la fiche (TodayTrace). Il ne vaut que ce jour-là.
+    struct Trace: Equatable {
+        let id: String, day: String, confirmed: Bool, at: Date?
+        init?(_ day: Day?, now: Date) {
+            guard let day, day.signedIn, let confirmed = day.confirmed, let id = day.id else { return nil }
+            self.id = id; self.day = Heure.key(now); self.confirmed = confirmed; at = confirmed ? day.confirmedAt : nil
+        }
+        /// nil : la visite est d'un autre jour.
+        init?(_ t: Ticket, now: Date) {
+            let today = Heure.key(now)
+            guard (t.visitedOn ?? today) == today else { return nil }
+            id = t.visitId; day = today; confirmed = t.status == .confirmed; at = confirmed ? t.confirmedAt : nil
+        }
+        func holds(_ now: Date) -> Bool { day == Heure.key(now) }
+        var text: String {
+            guard confirmed else { return "Passage noté aujourd’hui" }
+            let c = at.map { Cafe.calendar.dateComponents([.hour, .minute], from: $0) }
+            return "Passage confirmé aujourd’hui" + (c.map { " à \(Heure.label(($0.hour ?? 0) * 60 + ($0.minute ?? 0)))" } ?? "")
         }
     }
 
@@ -803,7 +866,7 @@ enum Stamp {
         case early, tomorrow, ready, held, stale
         static let gap: TimeInterval = 2 * 3600
         static let failed = "On n’a pas pu confirmer ton retour. Ton premier tampon reste dans ton passeport."
-        static let lost = "On ne sait pas si ton retour est compté : la réponse n’est pas arrivée. Ton premier tampon reste dans ton passeport. Tu peux réessayer, rien ne compte deux fois."
+        static let lost = "On ne sait pas si ton retour est compté\u{00A0}: la réponse n’est pas arrivée. Ton premier tampon reste dans ton passeport. Tu peux réessayer, rien ne compte deux fois."
 
         init(first: Date?, held: Bool, now: Date) {
             guard let first else { self = .held; return }
@@ -902,14 +965,14 @@ enum Stamp {
         /// 401 : la connexion du site. `retry` : le serveur a répondu sans rien écrire, on peut réessayer. `lost` : pas de réponse, ou une
         /// panne qui a pu tomber après l'écriture ; l'app ne sait pas si la visite existe et renvoie à la fiche du site.
         case signIn, retry(String), lost(String)
-        static let unknown = "On ne sait pas si ta visite est enregistrée : la réponse n’est pas arrivée. Vérifie avant de recommencer, elle ne sera pas comptée deux fois."
+        static let unknown = "On ne sait pas si ta visite est enregistrée\u{00A0}: la réponse n’est pas arrivée. Vérifie avant de recommencer, elle ne sera pas comptée deux fois."
         static let position = "Position refusée ou introuvable. Tu peux la noter sans confirmation."
         /// La visite du jour est déjà notée : il n'y a plus de bouton « Noter », le texte du site le dit (CafeActions.astro).
-        static let positionNoted = "Position refusée ou introuvable : ta visite reste notée. Tu peux réessayer au comptoir."
-        static let otherDay = "On ne sait pas si ta visite est enregistrée : la réponse n’est pas arrivée. Vérifie dans ton journal, elle ne sera pas comptée deux fois."
+        static let positionNoted = "Position refusée ou introuvable\u{00A0}: ta visite reste notée. Tu peux réessayer au comptoir."
+        static let otherDay = "On ne sait pas si ta visite est enregistrée\u{00A0}: la réponse n’est pas arrivée. Vérifie dans ton journal, elle ne sera pas comptée deux fois."
         static let busy = "Trop de demandes à la fois. Réessaie dans un instant."
         static let other = "Impossible pour le moment. Réessaie."
-        static let notReady = "Rien n’est parti : le site ne répond pas encore. Réessaie dans un instant."
+        static let notReady = "Rien n’est parti\u{00A0}: le site ne répond pas encore. Réessaie dans un instant."
         static let nothing = "La réponse n’est pas arrivée et rien n’est enregistré pour aujourd’hui. Tu peux réessayer."
         static let noted = "La réponse n’est pas arrivée, mais ta visite est bien notée, sans confirmation."
         /// `sent` faux : la requête n'est jamais partie, on peut réessayer sans risque. `status` nil : partie, sans réponse (coupure, délai).
@@ -944,6 +1007,8 @@ enum Stamp {
         private var confirmedMs: Double?
         /// Le cachet du passage en vient (Cachet) : le même ici, au journal et sur le site.
         private(set) var visitId: String
+        /// Le jour de la visite, d'après le serveur : celui du cachet.
+        private(set) var visitedOn: String?
         private var from: Int, to: Int
 
         /// nil : la réponse n'a pas la forme attendue. On ne montre pas un ticket deviné.
@@ -961,6 +1026,7 @@ enum Stamp {
             question = (t["question"] as? [String: Any]).flatMap(Question.init)
             won = json["newBadges"] as? [String] ?? []
             back = json["back"] as? Bool ?? false
+            visitedOn = visit["visitedOn"] as? String
             wonBack = t["back"] as? Bool ?? false
             confirmedMs = visit["confirmedAt"] as? Double
             confirmedAt = confirmedMs.map { Date(timeIntervalSince1970: $0 / 1000) }
@@ -974,17 +1040,17 @@ enum Stamp {
 
         /// Les deux phrases du ticket du site (VisitTicket.astro, rebonjour.ts), selon ce que le serveur répond.
         var title: String {
-            if back { return "Rebonjour !" }
-            if status == .confirmed { return fresh ? "Tamponné !" : "Déjà tamponné" }
+            if back { return "Rebonjour\u{00A0}!" }
+            if status == .confirmed { return fresh ? "Tamponné\u{00A0}!" : "Déjà tamponné" }
             return status == .far ? "Pas confirmée" : "Visite notée"
         }
         var text: String {
             if back { return wonBack ? "Tu as gagné ce sticker." : "Tu as déjà tamponné ici aujourd’hui. Ton passeport compte une visite par café et par jour." }
             switch status {
-            case .confirmed where !fresh: return "Tu as ton tampon du jour ici : ta visite était déjà confirmée."
+            case .confirmed where !fresh: return "Tu as ton tampon du jour ici\u{00A0}: ta visite était déjà confirmée."
             case .confirmed: return "Présence confirmée, elle compte au classement."
             case .declared: return "Repasse sur place pour qu’elle compte au classement."
-            case .far: return "Ta position semble trop loin ou trop imprécise : la visite reste notée, sans confirmation. Réessaie au comptoir."
+            case .far: return "Ta position semble trop loin ou trop imprécise\u{00A0}: la visite reste notée, sans confirmation. Réessaie au comptoir."
             case .past: return "Un tampon se prend le jour même, dans un café ouvert. Ta visite est bien dans ton passeport."
             }
         }
@@ -1011,19 +1077,18 @@ enum Stamp {
     }
 
     /// Tampon central sur Explorer : les cafés où cette position confirmerait une visite (même règle que /api/nearby : 150 m, précision de
-    /// 150 m au plus), du plus proche au plus loin, cinq au plus ; aucun à portée : le plus proche seul. Position trop vague : rien.
+    /// 150 m au plus), du plus proche au plus loin, cinq au plus. Aucun à portée, ou position trop vague : rien, on cherche le café par son nom.
     /// Calculé sur l'appareil : la position ne part nulle part.
     static let radius = 150.0, maxAccuracy = 150.0
     static func nearby(_ cafes: [Cafe], meters: (Cafe) -> Double, accuracy: Double) -> [(cafe: Cafe, meters: Double)] {
         guard usable(accuracy: accuracy), accuracy <= maxAccuracy else { return [] }
         let all = cafes.filter { $0.status != "closed" }.map { (cafe: $0, meters: meters($0)) }.sorted { $0.meters < $1.meters }
-        let here = all.filter { $0.meters <= radius }.prefix(5)
-        return here.isEmpty ? Array(all.prefix(1)) : Array(here)
+        return Array(all.filter { $0.meters <= radius }.prefix(5))
     }
     /// Une précision négative veut dire « mesure invalide » (CLLocation) : elle ne sert ni à choisir un café ni à confirmer une visite.
     static func usable(accuracy: Double) -> Bool { accuracy.isFinite && accuracy >= 0 }
     /// Un lien reçu du système ferme la feuille du tampon, sauf pendant un envoi : sa réponse doit pouvoir s'afficher.
     static func linkCloses(busy: Bool) -> Bool { !busy }
-    /// Un seul café à portée : sa feuille s'ouvre ; plusieurs, ou aucun à portée : on laisse choisir. Jamais de tampon sans « Confirmer ».
-    static func direct(_ near: [(cafe: Cafe, meters: Double)]) -> Cafe? { near.count == 1 && near[0].meters <= radius ? near[0].cafe : nil }
+    /// Un seul café à portée : sa feuille s'ouvre ; plusieurs : on laisse choisir. Jamais de tampon sans « Confirmer ».
+    static func direct(_ near: [(cafe: Cafe, meters: Double)]) -> Cafe? { near.count == 1 ? near[0].cafe : nil }
 }

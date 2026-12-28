@@ -12,6 +12,7 @@ CAFES = [("01ESSAI00", "cafe-exemple", "Café Exemple (Modèle)", "Outremeuse"),
 DRINKS = ["Flat white", "Café filtre", None, "Cappuccino", "Espresso"]
 state = {"asked": 0, "won": False, "woffees": 370}
 edits, gone, added = {}, set(), {}  # ce que faux_ecrire.py a changé
+today = {}  # café -> (jour, statut) : le tampon que faux-site.py vient d'enregistrer
 
 
 def day(ago):
@@ -23,9 +24,9 @@ def place(i):
     return {"id": c[0], "slug": c[1], "name": c[2], "citySlug": "liege", "cityName": "Liège", "countrySlug": "belgique"}
 
 
-def visits():
-    out = []
-    for i in range(44):
+def visits(new=False):
+    out = [{"id": "01DEMOVISITE", "day": d, "status": c, "drink": None, "cafe": {**next((place(n) for n, x in enumerate(CAFES) if x[0] == i), place(0)), "id": i}, "note": None, "photo": None} for i, (d, c) in today.items()]
+    for i in range(0 if new else 44):
         status = "souvenir" if i > 40 else "declared" if i % 5 == 3 else "confirmed"
         d = day(2 + i * 8)
         out.append({"id": f"01DEMO{i:02d}", "day": None if i == 43 else d[:7] if i == 42 else d, "status": status, "drink": DRINKS[i % 5], "cafe": place(i),
@@ -86,11 +87,11 @@ def get(path, query, s):
         return 200, {
             "signedIn": True, "woffees": 0 if empty else state["woffees"], "counts": {"cafes": 0 if empty else 12, "cities": 0 if empty else 1, "stickers": len(got)}, "pending": pending, "activeCity": None if empty else "liege",
             "cities": [] if empty else [{"slug": "liege", "name": "Liège", "countrySlug": "belgique", "cafes": 12, "discovered": True, "complete": False, "progress": {"current": 12, "target": 37, "hint": "Encore 25 cafés à découvrir."}, "firstDay": "2026-10-17", "stamp": "/brand/city-stamps/png/liege.png"}],
-            "recent": [] if empty else [{k: v[k] for k in ("id", "day", "status", "drink", "cafe")} for v in visits()[:5]], "stickers": got, "goals": [goal("first-sip", "First Sip", "Ton premier café au passeport. Le début des ennuis.", "bienvenue", "01-first-sip", 0, 1, None)] if empty else GOALS,
+            "recent": [{k: v[k] for k in ("id", "day", "status", "drink", "cafe")} for v in visits(empty)[:5]], "stickers": got, "goals": [goal("first-sip", "First Sip", "Ton premier café au passeport. Le début des ennuis.", "bienvenue", "01-first-sip", 0, 1, None)] if empty else GOALS,
             "next": None if empty else {"id": "or:liege", "text": "Plus que 7 cafés à Liège pour décrocher le sticker Or !"}, "streak": {"weeks": 0 if empty else 3, "best": 0 if empty else 5, "joker": False, "thisWeek": not empty},
             "quest": None if empty else {"label": "Retourne dans un café de ton passeport.", "href": "/fr/passport/journal/?vue=cafes", "cta": "Voir mes cafés", "done": False, "woffees": 20}}, {}
     if path == "/api/me/journal/":
-        every = [] if empty else visits()
+        every = visits(empty)
         rows = [v for v in every if (not q.get("cafeId") or v["cafe"]["id"] == q["cafeId"]) and (not q.get("statut") or v["status"] == q["statut"]) and (not q.get("annee") or (v["day"] or "").startswith(q["annee"]))]
         after = q.get("apres", "")
         if after and not after.startswith("suite+"):

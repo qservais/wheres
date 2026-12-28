@@ -33,7 +33,7 @@ struct MePage<Content: View>: View {
     @EnvironmentObject private var router: AppRouter
 
     var body: some View {
-        PageFrame(title: title, active: router.path.last == .me(screen), read: { await router.mine.follow(parts) }) { content }
+        PageFrame(title: title, active: router.path.last == .me(screen), read: { await router.mine.follow(parts) }, compact: screen != .toVisit) { content } // À visiter est une collection
     }
 }
 
@@ -46,10 +46,12 @@ struct PageFrame<Content: View>: View {
     let read: () async -> Void
     /// Faux : le contenu pose lui-même son PageTitle (un nom lu sur le site). Tant qu'il n'est pas là, la barre dit où l'on est.
     var titled = true
+    /// Utilitaire, réglage, détail, formulaire : le titre est dans la barre (PageBar).
+    var compact = false
     @ViewBuilder let content: Content
 
     var body: some View {
-        PageScroll(active: active, key: key, read: read, title: titled ? title : nil) { content }.modifier(PageBar(title: title))
+        PageScroll(active: active, key: key, read: read, title: titled ? title : nil) { content }.modifier(PageBar(title: title, compact: compact))
     }
 }
 
@@ -94,14 +96,25 @@ struct MeData<Value, Content: View>: View {
             }
             .padding(.vertical, T.s4)
         } else if let value {
-            if model.failed.contains(part) { OfflineBanner(text: "Le site ne répond pas. Ce que tu vois peut dater. Tire vers le bas pour réessayer.") }
+            if model.failed.contains(part) { OfflineBanner(text: "\(Trouble.now.title). Ce que tu vois peut dater. Tire vers le bas pour réessayer.") }
             content(value)
         } else if model.failed.contains(part) {
-            StateMessage(title: "Pas de réponse du site", text: "Rien n’est perdu. Vérifie ta connexion, puis réessaie.") {
-                Button("Réessayer") { model.retry([part]) }.buttonStyle(ActStyle())
-            }
+            Unavailable(kept: "Rien n’est perdu.") { model.retry([part]) }
             .padding(.vertical, T.s4)
-        } else { Waiting(label: "Chargement").frame(height: 160) }
+        } else { MeShape(who: part == .me) }
+    }
+}
+
+/// La page avant sa première réponse : ses lignes, et le membre en tête de Moi.
+private struct MeShape: View {
+    let who: Bool
+    var body: some View {
+        PageShape(label: "Chargement") {
+            if who {
+                VStack(alignment: .leading, spacing: T.s1) { Text("Mon prénom").font(.poster); Text("Ma page publique").font(.subheadline) }
+            }
+            VStack(spacing: 0) { ForEach(0..<5, id: \.self) { _ in NavRow(title: "Une ligne", detail: "Ce qu’elle dit en plus", leads: false) } }
+        }
     }
 }
 

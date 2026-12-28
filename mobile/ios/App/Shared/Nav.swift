@@ -349,6 +349,80 @@ struct Account: Equatable {
     }
 }
 
+/// Une feuille ne s'ouvre qu'une fois l'écran réellement libre : demandée pendant une fermeture, iOS l'oublie ; sous une photo en grand, on ne la voit pas.
+/// Ici, ce qui couvre l'écran, chacun son identifiant, fermeture comprise, et la seule demande qui attend : la dernière reçue.
+struct Covers {
+    typealias Act = () -> Void
+    /// La feuille du routeur, et ce qu'iOS finit de fermer sans que personne ne l'ait déclaré (une alerte).
+    static let sheet = "feuille", leaving = "départ"
+    /// `now` : l'écran est libre. `wait` : elle attend, et voici comment fermer ce qui couvre. `held` : elle attend qu'un formulaire commencé se ferme.
+    enum Answer { case now, wait([Act]), held }
+    private var up: [(id: String, keeps: Bool, close: Act)] = []
+    private var next: (act: Act, own: Bool, first: Bool)?
+    private var after: [(id: String, act: Act)] = []
+
+    func has(_ id: String) -> Bool { up.contains { $0.id == id } }
+    mutating func opened(_ id: String, keeps: Bool = false, close: @escaping Act = {}) {
+        up.removeAll { $0.id == id }
+        up.append((id, keeps, close))
+    }
+    /// Un texte non envoyé commence, ou part. Rien pour un écran déjà parti : il ne reviendrait plus se fermer.
+    mutating func keeps(_ id: String, _ on: Bool) { if let i = up.firstIndex(where: { $0.id == id }) { up[i].keeps = on } }
+    /// `own` : la demande est au membre, et part avec lui. `first` : « Compte ouvert », que seule une autre annonce remplace.
+    mutating func ask(own: Bool = false, first: Bool = false, _ act: @escaping Act) -> Answer {
+        guard !up.isEmpty else { return .now }
+        if next?.first != true || first { next = (act, own, first) }
+        return up.contains { $0.keeps } ? .held : .wait(up.reversed().map(\.close))
+    }
+    /// `act` dès que cet écran est parti, quoi qu'il reste.
+    mutating func once(_ id: String, _ act: @escaping Act) { after.append((id, act)) }
+    /// Fermé pour de bon, par l'app ou au doigt : ce qu'il faut faire maintenant, une seule fois.
+    mutating func closed(_ id: String) -> [Act] {
+        up.removeAll { $0.id == id }
+        var acts = after.filter { $0.id == id }.map(\.act)
+        after.removeAll { $0.id == id }
+        if up.isEmpty, let next { acts.append(next.act); self.next = nil }
+        return acts
+    }
+    /// Un autre membre, ou plus personne.
+    mutating func forget() { if next?.own == true { next = nil } }
+}
+
+/// Une feuille du routeur. `own` : ce qu'elle montre est au membre.
+protocol RouterSheet: Identifiable where ID == String { var own: Bool { get } }
+/// Ce que fait le routeur de `Covers`, le même dans l'app et dans les tests.
+@MainActor protocol Presenter: AnyObject {
+    associatedtype Sheet: RouterSheet
+    var sheet: Sheet? { get set }
+    var covers: Covers { get set }
+    /// iOS finit-il de fermer quelque chose que personne n'a déclaré ? Vrai : `done` sera appelé.
+    func leaving(_ done: @escaping @MainActor () -> Void) -> Bool
+}
+extension Presenter {
+    func uncovered(_ id: String) { let acts = covers.closed(id); acts.forEach { $0() } }
+    /// `then` une fois l'écran libre : tout de suite si rien n'y était ; sinon ce qui le couvre se ferme, sauf un formulaire commencé, qu'on attend.
+    func afterClose(own: Bool = false, first: Bool = false, _ then: @escaping () -> Void) {
+        switch covers.ask(own: own, first: first, then) {
+        case .held: break
+        case .wait(let close): sheet = nil; close.forEach { $0() }
+        case .now:
+            sheet = nil
+            guard leaving({ [weak self] in self?.uncovered(Covers.leaving) }) else { return then() }
+            covers.opened(Covers.leaving)
+            _ = covers.ask(own: own, first: first, then)
+        }
+    }
+    /// Ouvre une feuille dès que l'écran est libre. Le même identifiant change de contenu sur place.
+    func show(_ next: Sheet) {
+        if sheet?.id == next.id { sheet = next } else { afterClose(own: next.own) { [weak self] in self?.sheet = next } }
+    }
+    /// Ferme la feuille du routeur et attend qu'elle soit partie. Pas le reste : un formulaire gardé dessous ne bloque personne.
+    func closeSheet() async {
+        sheet = nil
+        if covers.has(Covers.sheet) { await withCheckedContinuation { c in covers.once(Covers.sheet) { c.resume() } } }
+    }
+}
+
 /// Ce que l'app retrouve à son retour. Reprise (moins d'une demi-heure) : tout, comme si elle ne s'était jamais arrêtée. Lancement ordinaire :
 /// Accueil, à sa racine, avec la recherche, les filtres et la position qu'on y avait.
 struct Resume: Codable {
@@ -371,4 +445,14 @@ struct Resume: Codable {
         let nav = nav.saved, kept = Set(nav.pages.map(\.id))
         return Resume(nav: nav, filter: filter.saved, top: top, ys: ys.filter { kept.contains($0.key) }, savedAt: savedAt, map: map?.saved)
     }
+}
+
+/// Les pieds d'écran affichés, par onglet, et leur hauteur. Par identifiant : un écran annoncé deux fois, ou parti deux fois, ne fausse rien.
+struct Feet {
+    private var heights: [AppTab: [UUID: Double]] = [:]
+    func on(_ tab: AppTab) -> Bool { heights[tab]?.isEmpty == false }
+    func height(_ tab: AppTab) -> Double { heights[tab]?.values.max() ?? 0 }
+    func height(_ id: UUID, _ tab: AppTab) -> Double { heights[tab]?[id] ?? 0 }
+    /// Zéro : parti, ou sans action.
+    mutating func set(_ id: UUID, _ tab: AppTab, _ height: Double) { heights[tab, default: [:]][id] = height > 0 ? height : nil }
 }

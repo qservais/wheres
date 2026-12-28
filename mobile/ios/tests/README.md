@@ -99,7 +99,7 @@ Attendu : `Boutique : ok`, `modèle de la Boutique : ok`, puis `fausse boutique 
 | `App/Home/` | Accueil et les listes |
 | `App/Map/`, `Shared/MapContext.swift` | La Carte : écran, panneau, MapLibre ; ses calculs, purs et testés |
 | `App/Me/`, `Shared/Me.swift` | Moi et ses écrans, À visiter, Aide ; `MeModel` lit et écrit pour tous, en mémoire seulement |
-| `App/Passport/`, `Shared/Passport.swift` | Le Passeport : racine, journal, planche, bilans, révélation ; ses règles, pures et testées |
+| `App/Passport/`, `Shared/Passport.swift` | Le Passeport : racine, journal, planche, bilans, révélation ; ses règles, pures et testées. `PassagePiece.swift` sert aussi hors du Passeport : `PassageRow(passage:cafe:open:edit:photo:)`, un passage écrit partout pareil (`cafe` nil sur la fiche du café), et `TodayTrace(trace:open:)`, la trace du jour, à nourrir de `router.passport.trace(cafe.id, now:)` (nil : ne rien poser) |
 | `App/Shop/`, `Shared/Shop.swift` | Boutique, échange, Mes bons, bon à présenter ; `ShopModel` lit et écrit, en mémoire seulement |
 | `App/Club/`, `App/Reading/`, `App/Manage/`, `Shared/Club.swift`, `Shared/Manage.swift` | Membres, classement, villes, textes, espace gérant, revendication, Gestion ; `Desk` (`ClubKit.swift`) lit et envoie pour chaque écran, en mémoire seulement |
 | `App/Write/`, `Shared/Ecrire.swift` | Écrire : corriger un passage, avis, propositions, visites passées, document, autre ville ; brouillons en mémoire, envoi, photo ; règles pures et testées |
@@ -169,7 +169,7 @@ Le code ne vit que dans `ShopModel.bon`, tant que l'écran du bon est affiché. 
 
 ### La Carte, à rejouer après toute retouche de `Map/` ou de `Shell/`
 
-Au doigt : toucher un regroupement, puis un café, ouvrir sa fiche, revenir, changer d'onglet et revenir : cadrage, choix et hauteur identiques. Panneau déplié, liste lancée, toucher une ligne : la fiche arrive barre ouverte. Retoucher Carte depuis la fiche : retour à la racine.
+« Toi » ne couvre jamais le nombre d’un regroupement (`MeMark`) : `simctl location` à 40 m d’un café, zoomer et dézoomer. Au doigt : toucher un regroupement, puis un café, ouvrir sa fiche, revenir, changer d'onglet et revenir : cadrage, choix et hauteur identiques. Panneau déplié, liste lancée, toucher une ligne : la fiche arrive barre ouverte. Retoucher Carte depuis la fiche : retour à la racine.
 
 En Debug : `-WCCam <lat>,<lon>,<zoom>` impose le premier cadrage (comparer au site), `-WCCarteCoupee YES` coupe le réseau du fond et vide son cache, `-WCCarteCoupee cache` le coupe en gardant ce qui a déjà été vu (message après 8 s, cafés toujours là ; un relais HTTPS lancé sur le port 9099 le rétablit, pour essayer « Réessayer »), `-WCPerf YES` écrit la cadence des images de chaque mouvement quand le suivant commence.
 
@@ -194,7 +194,7 @@ Le style ne se retouche que dans `src/lib/map-style.ts`, puis `node scripts/map-
 
 Les chiffres, règles et objectifs viennent de l'API (`docs/api-mobile.md`), l'app n'en calcule aucun. Rien du membre n'est écrit sur l'appareil.
 
-À rejouer après toute retouche de `Passport/`, avec le faux site (`-WCStampBase`, membre et passages inventés). Scénarios de plus : `neuf`, `attente` (un sticker à demander), `perdu` (attribué, réponse jamais rendue), `limite` (429, `Retry-After: 6`), `indispo` (503) ; `curl -X POST http://127.0.0.1:8765/reset/` remet le sticker à demander. Attendu : un seul sticker montré, une seule fois ; en panne, le dernier passeport lu reste avec son message ; en `invite`, le passeport d'exemple et plus rien du membre. Étapes du pilote : `scroll:planche`, `scroll:quartiers`, `scroll:semaine`, `scroll:suite`.
+`-WCLent 12` joue le tampon et la couverture douze fois plus lentement (Debug) : filmé ainsi, une image toutes les 0,2 s vaut un soixantième de seconde. À rejouer après toute retouche de `Passport/`, avec le faux site (`-WCStampBase`, membre et passages inventés). Scénarios de plus : `neuf`, `attente` (un sticker à demander), `perdu` (attribué, réponse jamais rendue), `limite` (429, `Retry-After: 6`), `indispo` (503) ; `curl -X POST http://127.0.0.1:8765/reset/` remet le sticker à demander. Attendu : un seul sticker montré, une seule fois ; en panne, le dernier passeport lu reste avec son message ; en `invite`, le passeport d'exemple et plus rien du membre. Étapes du pilote : `scroll:planche`, `scroll:quartiers`, `scroll:semaine`, `scroll:suite`, `scroll:page:avant` et `scroll:page:apres` (tourner une page), `scroll:journal:corriger` (le premier passage), `scroll:remplir:cocher` (deux cafés).
 
 ### Session expirée et relance, à rejouer après toute retouche du compte ou d'Accueil
 
@@ -216,6 +216,7 @@ Arguments de lancement, lus seulement par un build Debug :
 |---|---|
 | `-WCAPIBase file:///dossier` | Lit `dossier/api/cafes.json` et `dossier/api/cafes/{ville}/{café}.json` au lieu du site (fixtures, panne simulée avec un dossier absent) |
 | `-WCNow 2026-12-28T09:00:00Z` | Fige l'heure des états d'ouverture de la liste |
+| `-WCFrom 2026-12-28T22:58:40Z` | Part de cette heure et avance : pour voir passer minuit (un bon qui expire) |
 | `-WCOpen <url>` | Ouvre un lien comme le ferait un lien universel |
 | `-WCScript "wait:1500;tags:matcha;opennow;query:carré;scroll:kawa-liege;open:<url>;back;tab:Passeport;stamp;explore;js:<code>"` | Enchaîne des étapes sans toucher l'écran. `scroll` prend le slug d'un café (liste) ou `horaires`, `prix`, `liens` (fiche) |
 | (suite de `-WCScript`) | `push:matcha`, `push:q=Le Carré` (liste d'une envie ou d'un quartier), `pushcafe:<slug>`, `back` (un écran), `scroll:vue:prix`, `scroll:vue:infos`, `scroll:act:fav` (signet), `scroll:act:like` (cœur), `scroll:demo:actifs` (cœur et signet actifs à l'affichage, sans rien écrire sur le site), `scroll:demo:echec` (le message d'échec), `scroll:act:horaires` (ligne d'ouverture), `scroll:act:photo` (plein écran), `scroll:photo:2`, `scroll:act:bon`, `scroll:vue:journal`, `scroll:avis`, `scroll:habitues`, `scroll:carte-<rang>` (la partie, dans l’ordre du café, à partir de 0), `scroll:cherche:<mot>` (la carte), `scroll:y:600` (défiler), `stamp` (tampon central), `tamponner` (bouton de la fiche), `link:<url>` (lien reçu du système, app ouverte) |
@@ -243,9 +244,9 @@ xcrun simctl launch <udid> coffee.wheres.app -WCStampBase http://127.0.0.1:8765 
   -WCScript "wait:9000;tamponner;wait:3000;scroll:feuille:confirmer"
 ```
 
-Scénarios (`gerant` : gérant et administrateur ; `echo loin > mobile/ios/tests/scenario`, fichier ignoré par git) : `membre`, `invite`, `loin`, `panne` (503), `muet` (visite enregistrée, réponse jamais rendue), `retour` (les 2 h de « Rebonjour ! » tenues pour écoulées). Le faux site répond aussi à `GET /api/visits/?cafeId=`. Étapes du pilote propres au tampon : `tamponner` (bouton de la fiche), `stamp` (tampon central), `scroll:feuille:confirmer`, `scroll:feuille:noter`, `scroll:feuille:fermer`. `-WCStampBase` n'existe que dans un build Debug.
+Scénarios (`gerant` : gérant et administrateur ; `echo loin > mobile/ios/tests/scenario`, fichier ignoré par git) : `membre`, `invite`, `loin`, `panne` (503), `muet` (visite enregistrée, réponse jamais rendue), `retour` (les 2 h de « Rebonjour ! » tenues pour écoulées). Le faux site répond aussi à `GET /api/visits/?cafeId=`. Étapes du pilote propres au tampon : `tamponner` (bouton de la fiche), `stamp` (tampon central), `scroll:feuille:confirmer`, `scroll:feuille:noter`, `scroll:feuille:fermer`, `scroll:feuille:hier` (une date passée), `scroll:feuille:passer` (le toucher qui va à la fin), `scroll:feuille:detail`. À regarder image par image : le tampon tombe, l'encre n'apparaît qu'à son départ, les stickers un par un, les woffees en dernier ; revenir au Passeport : aucun sticker déjà collé n'y rejoue. `-WCStampBase` n'existe que dans un build Debug.
 
-Membres, classement, ville, textes, espace gérant, revendication et Gestion : `faux_club.py`, refus compris (codes du comptoir et cas en tête du fichier). Scénarios de plus : `vieux` (gérant et admin, connexion de plus de 24 h), `concurrent` (la fiche change pendant la correction : 409).
+Membres, classement, ville, textes, espace gérant, revendication et Gestion : `faux_club.py`, refus compris (codes du comptoir et cas en tête du fichier). Scénarios de plus : `attend` (gérant avec un seul avis, sans réponse : tous ses formulaires doivent s'ouvrir), `vieux` (gérant et admin, connexion de plus de 24 h), `concurrent` (la fiche change pendant la correction : 409).
 
 Le faux site ne passe pas par le relais WebView. Pour exercer le vrai `POST /api/visits/` et le vrai relais, sans toucher la production : le site du dépôt lancé en local sur une base jetable, derrière un proxy HTTPS local (`proxy-local.mjs`), et l'app Debug pointée dessus par `-WCSiteBase`.
 

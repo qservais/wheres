@@ -5,7 +5,7 @@ import Foundation
 
 @main struct ClubTest {
     static func main() {
-        adresses(); reponses(); membre(); classement(); textes(); ouverts(); semaine(); gerant(); gestion()
+        adresses(); reponses(); membre(); classement(); textes(); ouverts(); semaine(); gerant(); gestion(); essais(); latest(); faitDeVille(); avisRepondu()
         print("club, textes, gérant et Gestion : ok")
     }
 
@@ -54,7 +54,7 @@ import Foundation
     }
 
     static func classement() {
-        precondition(Ranking.Next(handle: "max", cafes: 1, passes: true).said == "Plus que 1 café pour passer devant max." && Ranking.Next(handle: "max", cafes: 2, passes: false).said == "Plus que 2 cafés pour rejoindre max.")
+        precondition(Ranking.Next(handle: "max", cafes: 1, passes: true).said == "Plus que 1\u{00A0}café pour passer devant max." && Ranking.Next(handle: "max", cafes: 2, passes: false).said == "Plus que 2\u{00A0}cafés pour rejoindre max.")
         precondition(RankingFilter().api == "/api/leaderboard/" && RankingFilter(city: "liege").api == "/api/leaderboard/?ville=liege", RankingFilter(city: "liege").api)
     }
 
@@ -75,6 +75,8 @@ import Foundation
         let ouvert = cafe("a", "[\(tout)]"), tard = cafe("b", #"[{"weekday":0,"opens":"14:00","closes":"18:00"}]"#), ferme = cafe("c", #"[{"weekday":1,"opens":"08:00","closes":"18:00"}]"#), vide = cafe("d", "[]")
         let matin = cafe("e", #"[{"weekday":0,"opens":"07:00","closes":"11:00"}]"#)
         precondition([ouvert, tard, ferme, vide, matin].map { OpenDay.row($0, on: monday, now: monday).group } == [.now, .later, .closed, .unsure, .closed], "sans horaires : à confirmer, jamais fermé")
+        precondition(OpenDay.row(ouvert, on: monday, now: Heure.date("2026-06-15")!.addingTimeInterval(5 * 3600 + 45 * 60)).text == "Ferme dans 15 min", "jamais « Ouvert Ferme »")
+        precondition(OpenDay.Group.now.title(saved: true) == "Ouverts selon l’horaire" && OpenDay.Group.now.title(saved: false) == "Ouverts maintenant", "hors ligne : jamais « maintenant »")
         precondition(OpenDay.groups([ouvert, tard, ferme, vide], on: OpenDay.days(from: monday)[1], now: monday).map(\.group) == [.open, .unsure, .closed], "demain n'a pas de « maintenant »")
         precondition(TourStart.warning([ouvert, tard, vide], seen: [], now: monday) == nil, "ouvrir plus tard, ou ne pas savoir, n'alerte pas")
         precondition(TourStart.warning([ouvert, ferme], seen: [], now: monday)?.hasPrefix("Une adresse du tour est fermée") == true)
@@ -89,7 +91,7 @@ import Foundation
         precondition(OpenDay.row(ouvert, on: jours[7], now: ete).group == .unsure, "au-delà de trente jours, la liste du site ne dit rien du férié")
         precondition(OpenDay.row(cafe("o", "[\(tout)]", exceptions: #"[{"date":"2026-07-21","closed":false,"opens":"09:00","closes":"12:00"}]"#), on: jours[7], now: ete).group == .open, "une annonce du café l'emporte")
         precondition(["2026-04-06", "2026-05-14", "2026-05-25", "2027-03-29", "2027-01-01"].allSatisfy { Feries.name(Heure.date($0)!) != nil } && Feries.name(Heure.date("2026-04-05")!) == nil)
-        precondition(TourStart.length(847) == "850 m" && TourStart.length(1234) == "1,2 km")
+        precondition(TourStart.length(847) == "850\u{00A0}m" && TourStart.length(1234) == "1,2\u{00A0}km")
     }
 
     static func semaine() {
@@ -124,6 +126,32 @@ import Foundation
         let json = #"{"id":"P","name":"Kawa","kindLabel":"x","status":"pending","statusLabel":"x","receivedAt":"2026-12-20T10:00:00.000Z","cafe":{"id":"1","name":"Kawa","address":"rue","postalCode":null,"status":"published","city":"Liège","url":"/","hours":[{"weekday":2,"opens":"09:00","closes":"17:00"}]},"author":{"accepted":2},"photo":null,"stale":false,"says":null,"rows":[],"text":null,"value":\#(value),"near":[],"twins":\#(twins),"history":[],"source":null,"memberReason":null,"decision":{"confirm":false,"blocked":null,"warning":null,"managerMustKnow":\#(manager),"undoNote":null,"actions":["accept","futur","refuse"]},"next":null}"#
         return try! JSONDecoder().decode(GestionCase.self, from: Data(json.utf8))
     }
+    static func essais() {
+        let a = Fault("Écris ta réponse.", at: "Ta réponse"), b = Fault("Écris ta réponse.", at: "Ta réponse"), same = a
+        precondition(a != b && a == same, "la même erreur touchée deux fois se redit ; la même valeur, non")
+        let old = SpecialDay(day: "2026-12-28"); var new = old
+        precondition(new == old && new.problem != nil)
+        new.day = "2027-01-01"; precondition(new != old, "la date choisie seule est une modification")
+        new.closed = true; precondition(new.problem == nil && new.fields.map(\.0) == ["section", "date", "closed"])
+        new.closed = false; new.note = "Nouvel an"; precondition(new.fields.map { "\($0.0)=\($0.1)" } == ["section=exception", "date=2027-01-01", "opens=08:00", "closes=18:00", "note=Nouvel an"], "\(new.fields)")
+    }
+    static func avisRepondu() {
+        var o = try! JSONDecoder().decode(OwnerCafe.self, from: Data(#"{"cafe":{"id":"1","name":"","address":"","url":"/"},"pending":{"photos":0},"hours":[],"exceptions":[],"reviews":[{"id":"a","author":"","body":""},{"id":"b","author":"","body":""}]}"#.utf8))
+        o.answered("a", "Merci"); o.answered("inconnu", "x")
+        precondition(o.reviews.map(\.reply) == ["Merci", nil], "l'avis répondu quitte la liste sans attendre une relecture")
+    }
+    static func faitDeVille() {
+        func page(_ kind: String, _ slug: String, _ ids: [String]) -> String { #"{"kind":"\#(kind)","slug":"\#(slug)","url":"/","label":"","title":"","intro":"","tourMeters":null,"sticker":null,"faq":[],"cafes":[\#(ids.map { #"{"id":"\#($0)","name":"","fact":"","note":null,"hours":null}"# }.joined(separator: ","))]}"# }
+        let g = try! JSONDecoder().decode(CityGuide.self, from: Data(#"{"slug":"liege","name":"Liège","countryName":"","url":"/","cafeCount":4,"intro":[],"method":[],"faq":[],"pages":[\#(page("quartier", "a", ["1", "2"])),\#(page("cafes", "brunch", ["2", "3"]))]}"#.utf8))
+        let seen: Set<String> = ["1", "2", "ailleurs"], quartier = g.pages(.quartier)[0].cafes.filter { seen.contains($0.id) }.count
+        precondition(g.visited(seen) == 2 && quartier == 2, "la tête et les quartiers comptent dans le même guide, sans la liste de l'Accueil")
+        precondition(g.visited([]) == 0 && g.visited(["1", "2", "3"]) == 3)
+    }
+    static func latest() {
+        func sticker(_ id: String, _ day: String, seen: Bool = true, art: String = "/x.png") -> [String: Any] { ["id": id, "name": id, "seen": seen, "awardedOn": day, "art": art] }
+        let p = Passport(["signedIn": true, "counts": [String: Any](), "cities": [[String: Any]](), "stickers": [sticker("a", "2026-10-01"), sticker("neuf", "2026-12-27", seen: false), sticker("b", "2026-12-01"), sticker("nu", "2026-12-20", art: ""), sticker("c", "2026-11-01"), sticker("d", "2026-09-01")]])!
+        precondition(p.latest.map(\.id) == ["b", "c", "a"], "les plus récents, jamais un sticker qui reste à découvrir")
+    }
     static func gestion() {
         let twins = #"[{"id":"T1","same":true,"open":true,"says":"a","at":"2026-12-20T10:00:00.000Z","photo":null},{"id":"T2","same":false,"open":false,"says":"b","at":"2026-12-20T10:00:00.000Z","photo":null}]"#
         let hours = proposal(#"{"kind":"hours","days":{"0":[{"opens":"08:00","closes":"12:00"}],"1":[],"2":null}}"#, twins: twins, manager: true)
@@ -138,11 +166,14 @@ import Foundation
         ok.source = "appelé"; precondition(ok.problem?.contains("gérant") == true)
         ok.managerKnows = true; ok.twins = ["T1", "T2"]
         precondition(ok.problem == nil && ok.fields.map { "\($0.0)=\($0.1)" } == ["id=P", "action=accept", "source=appelé", "gerant=oui", "avec=T1"], "\(ok.fields)")
+        precondition(GestionVerdict(.accept, hours).faulty?.at == GestionVerdict.askSource && GestionVerdict(.refuse, hours).faulty?.at == GestionVerdict.askReason, "ce qui manque se dit à son champ")
         var no = GestionVerdict(.refuse, hours); precondition(no.problem != nil); no.reason = "Faux"
         precondition(no.problem == nil && no.fields.contains { $0 == ("raison", "Faux") } && !no.fields.contains { $0.0 == "gerant" })
         // Reprise après une reconnexion : le texte reste ; un signalement disparu, ou une fiche changée, ne se reprend pas.
         ok.fix = fix
         precondition(ok.again(hours) == ok)
+        precondition(ok.lost(to: .refuse) && !ok.lost(to: ok.act) && !GestionVerdict(.accept, hours).lost(to: .refuse), "une autre décision ne vide pas un brouillon sans demander")
+        precondition(ok.again(hours).touched && !GestionVerdict(.accept, hours).touched, "repris après une reconnexion, le texte se protège encore")
         let sans = ok.again(proposal(#"{"kind":"hours","days":{"0":[]}}"#, manager: true))
         precondition(sans.source == "appelé" && sans.managerKnows && sans.twins.isEmpty && sans.fix == Correction(sans.about))
         precondition(GestionVerdict(.duplicate, hours).problem != nil && GestionVerdict(.undo, proposal(#"{"kind":"photo","use":"gallery","credit":"L"}"#, manager: true)).problem == nil)
