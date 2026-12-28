@@ -202,17 +202,37 @@ struct EraseView: View {
     /// Le compte que cet écran a vu en s'ouvrant : le seul qu'il puisse supprimer.
     @State private var mine: String?
     @State private var asking = false
+    /// Le compte est supprimé, et l'accès Apple reste à retirer à la main.
+    @State private var farewell: String?
+    @State private var reading = false
 
     var body: some View {
-        MePage(screen: .erase, title: "Supprimer mon compte") {
-            if router.signedIn == false, let problem { Problem(text: problem) } // la session a fini pendant le geste : ce qu'on en sait reste à l'écran
-            if router.signedIn == false { StateMessage(title: "Aucun compte ouvert", text: "Connecte-toi au compte que tu veux supprimer.") { Button("Me connecter") { Haptic.action(); router.signIn(from: .erase) }.buttonStyle(ActStyle(main: true)) }.padding(.vertical, T.s4) } else { content }
+        MePage(screen: .erase, title: farewell == nil ? "Supprimer mon compte" : "Compte supprimé") {
+            if let farewell { appleSteps(farewell) } else { page }
         }
         .task(id: router.signedIn) { if mine == nil { mine = await router.whoIs(tries: 5).id } }
         .alert("Supprimer définitivement\u{00A0}?", isPresented: $asking) {
             Button("Supprimer mon compte", role: .destructive, action: erase)
             Button("Garder mon compte", role: .cancel) {}
         } message: { Text("Ton passeport, tes visites, tes photos et tes woffees disparaissent. Personne ne pourra les rendre.") }
+        .sheet(isPresented: $reading) { LegalPage(url: URL(string: "https://support.apple.com/fr-fr/102571")!).ignoresSafeArea() }
+    }
+
+    /// Les étapes et leurs noms : support.apple.com/fr-fr/102571, relu le 28/12/2026.
+    @ViewBuilder private func appleSteps(_ text: String) -> some View {
+        Text("Ton compte est supprimé. " + text).font(.body).foregroundStyle(T.cobalt).fixedSize(horizontal: false, vertical: true)
+        MeGroup(title: "Dans l’app Réglages") {
+            ForEach(Array(["Touche ton nom, en haut.", "Touche «\u{00A0}Se connecter avec Apple\u{00A0}».", "Choisis Where’s Coffee, touche «\u{00A0}Supprimer\u{00A0}», puis suis les étapes à l’écran."].enumerated()), id: \.offset) { i, step in
+                Text("\(i + 1). \(step)").font(.body).foregroundStyle(T.cobalt).fixedSize(horizontal: false, vertical: true).padding(.vertical, T.s2)
+            }
+        }
+        Button { reading = true } label: { NavRow(title: "L’explication d’Apple", icon: "questionmark.circle", detail: "support.apple.com") }.buttonStyle(PressStyle())
+        Button("Terminé") { router.nav.path = [] }.buttonStyle(ActStyle(main: true))
+    }
+
+    @ViewBuilder private var page: some View {
+            if router.signedIn == false, let problem { Problem(text: problem) } // la session a fini pendant le geste : ce qu'on en sait reste à l'écran
+            if router.signedIn == false { StateMessage(title: "Aucun compte ouvert", text: "Connecte-toi au compte que tu veux supprimer.") { Button("Me connecter") { Haptic.action(); router.signIn(from: .erase) }.buttonStyle(ActStyle(main: true)) }.padding(.vertical, T.s4) } else { content }
     }
 
     @ViewBuilder private var content: some View {
@@ -243,8 +263,12 @@ struct EraseView: View {
     private func erase() {
         guard understood, let mine else { return }
         run {
+            let apple = await router.appleLink() // avant : ensuite, le site ne sait plus
             switch await router.deleteAccount(mine) {
-            case .done: router.nav.path = []; router.say("Ton compte est supprimé.")
+            case .done:
+                farewell = apple.farewell
+                if farewell == nil { router.nav.path = [] }
+                router.say("Ton compte est supprimé.")
             case .confirm: router.confirmLogin(of: mine)
             case .other: other()
             case .failed(let text): fail(text)

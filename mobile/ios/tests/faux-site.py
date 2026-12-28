@@ -199,6 +199,8 @@ class Site(BaseHTTPRequestHandler):
                 return self.reply(503, {})
             since = account["since"] or int(time.time() * 1000) - (25 if scenario() == "vieux" else 1) * 3600 * 1000
             return self.reply(200, None if scenario() == "invite" else {"id": "01ESSAI0", "since": since})
+        if url.path == "/api/auth/list-accounts":  # « apple » : le membre se connecte avec Apple (identifiant inventé)
+            return self.reply(503, {}) if scenario() in ("panne", "indispo") else self.reply(401, {}) if scenario() == "invite" else self.reply(200, [{"providerId": "apple", "accountId": "000000.essai"}] if scenario() == "apple" else [])
         mine = faux_passeport.get(url.path, url.query, scenario())
         if mine:
             return self.reply(*mine)

@@ -1,3 +1,4 @@
+import AuthenticationServices
 import SwiftUI
 import UIKit
 
@@ -100,15 +101,64 @@ extension AppRouter {
     /// Annoncé seulement quand le site ne reconnaît plus personne.
     func signOut() async {
         guard await siteBack(tries: 20) else { return say("Pas de réseau. Ton compte est toujours ouvert ici.") }
-        _ = await send("/api/auth/sign-out")
-        switch await whoIs(tries: 3) {
-        case .guest:
-            memberLeft()
-            nav.path = Array(nav.path.prefix { $0 != .me(.settings) })
-            say("C’est fait. Ton compte est fermé sur cet iPhone.")
+        switch await closeSession() {
+        case .guest: say("C’est fait. Ton compte est fermé sur cet iPhone.")
         case .member: say("La déconnexion n’a pas abouti. Réessaie.")
         case .unknown: say("Pas de réponse du site. On ne sait pas encore si ton compte est fermé ici.")
         }
+    }
+
+    private func closeSession() async -> WhoIs {
+        _ = await send("/api/auth/sign-out")
+        let who = await whoIs(tries: 3)
+        if who == .guest {
+            memberLeft()
+            nav.path = Array(nav.path.prefix { $0 != .me(.settings) })
+        }
+        return who
+    }
+
+    // MARK: Accès Apple
+
+    /// Le membre reconnu par le site se connecte-t-il avec Apple ? Relu chez Better Auth à chaque besoin : l'identifiant Apple reste en mémoire le temps
+    /// de la question, jamais sur l'appareil.
+    func appleLink(tries: Int = 2) async -> AppleLink {
+        for i in 0..<tries {
+            if i > 0 { try? await Task.sleep(nanoseconds: 800_000_000) }
+            let link = await askApple()
+            if link != .unknown { return link }
+        }
+        return .unknown
+    }
+    private func askApple() async -> AppleLink {
+        #if DEBUG
+        if let base = Debug.stampBase {
+            guard let (data, http) = await Debug.fetch("/api/auth/list-accounts", post: false, base: base) else { return .unknown }
+            return AppleLink(status: http.statusCode, accounts: (try? JSONSerialization.jsonObject(with: data)) as? [[String: Any]])
+        }
+        #endif
+        guard await siteBack(), let out = await call("""
+        const r = await fetch('/api/auth/list-accounts', { cache: 'no-store', headers: { accept: 'application/json' }, signal: AbortSignal.timeout(8000) });
+        if (!r.ok) return { status: r.status };
+        return { status: 200, accounts: (await r.json()).map((a) => ({ providerId: a.providerId, accountId: a.accountId })) };
+        """, arguments: [:]) else { return .unknown }
+        return AppleLink(status: out["status"] as? Int, accounts: out["accounts"] as? [[String: Any]])
+    }
+
+    static let appleRetired = ASAuthorizationAppleIDProvider.credentialRevokedNotification
+    /// iOS prévient qu'un accès Apple a été retiré, sans dire lequel : la session ne se ferme que si c'est celui du membre que le site reconnaît.
+    func watchApple() async {
+        for await _ in NotificationCenter.default.notifications(named: Self.appleRetired) { await appleRevoked() }
+    }
+    private func appleRevoked() async {
+        guard case .user(let user) = await appleLink(tries: 3), await Self.appleState(user) == .revoked, await closeSession() == .guest else { return }
+        say("Tu as retiré l’accès Apple de l’app\u{00A0}: ton compte est fermé sur cet iPhone. Rien n’est effacé.")
+    }
+    private static func appleState(_ user: String) async -> ASAuthorizationAppleIDProvider.CredentialState? {
+        #if DEBUG
+        if Debug.stampBase != nil { return UserDefaults.standard.bool(forKey: "WCAppleRetire") ? .revoked : .authorized } // compte inventé : iOS ne le connaît pas
+        #endif
+        return try? await ASAuthorizationAppleIDProvider().credentialState(forUserID: user)
     }
 
     enum Deletion: Equatable { case done, confirm, other, failed(String) }

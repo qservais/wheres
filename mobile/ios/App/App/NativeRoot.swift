@@ -794,6 +794,7 @@ extension AppRouter {
             case "aide": open(.help)
             case "echange": sheet = arg.isEmpty ? nil : .exchange(arg)
             case "compte": if let screen = MeScreen(rawValue: arg) { open(screen) }
+            case "retireapple": NotificationCenter.default.post(name: Self.appleRetired, object: nil)
             case "connexion": openLogin(.sheet(next: nil), follow: false)
             case "stamp": Self.isV3 ? stampHere() : select(.stamp)
             case "query": filter.query = arg

@@ -4,7 +4,7 @@ import Foundation
 
 @main struct Check {
     static func main() {
-        liens(); qui(); connexion(); reglages(); suppression(); pauses(); bons()
+        liens(); qui(); connexion(); reglages(); suppression(); apple(); pauses(); bons()
         print("compte : ok")
     }
 
@@ -43,6 +43,13 @@ import Foundation
         precondition(DeleteReply(status: 200, body: ["deleted": true], at: "") == .deleted && DeleteReply(status: 200, body: [:], at: "https://wheres.coffee/fr/?compte=supprime") == .deleted)
         precondition(DeleteReply(status: 403, body: ["error": "confirmer"], at: "") == .confirm && DeleteReply(status: 200, body: [:], at: "https://wheres.coffee/fr/connexion/?next=x&erreur=confirmer") == .confirm)
         for (s, b) in [(nil, [:]), (200, [:]), (401, [:]), (403, [:]), (503, ["error": "indisponible"])] as [(Int?, [String: Any])] { precondition(DeleteReply(status: s, body: b, at: "") == .unknown, "\(s as Any)") }
+    }
+
+    static func apple() {
+        let one: [String: Any] = ["providerId": "apple", "accountId": "000.essai"], google: [String: Any] = ["providerId": "google", "accountId": "1"]
+        precondition(AppleLink(status: 200, accounts: [google, one]) == .user("000.essai") && AppleLink(status: 200, accounts: [google]) == .none && AppleLink(status: 200, accounts: []) == .none)
+        for s in [nil, 401, 429, 503] as [Int?] { precondition(AppleLink(status: s, accounts: nil) == .unknown, "une panne ne dit pas « pas Apple »") }
+        precondition(AppleLink.none.farewell == nil && AppleLink.unknown.farewell!.hasPrefix("Si tu te connectais avec Apple"))
     }
 
     static func pauses() {

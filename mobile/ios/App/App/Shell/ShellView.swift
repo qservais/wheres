@@ -58,6 +58,7 @@ struct ShellView: View {
             router.watchNetwork()
             AppRouter.dropExport()
         }
+        .task { await router.watchApple() }
         .onChange(of: phase) { now in // iOS 16 : la forme à un paramètre est la seule disponible
             if now == .active { router.activeAt = Date(); router.passport.outdated(); router.reminders.keep() } else { router.keep(top: router.store.cafes.isEmpty ? nil : rows.note()) }
         }

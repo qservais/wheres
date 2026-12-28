@@ -126,3 +126,21 @@ enum DeleteReply: Equatable {
         }
     }
 }
+
+/// Le membre de la session se connecte-t-il avec Apple (GET /api/auth/list-accounts) ? Sans réponse claire, on ne sait pas : jamais « non ».
+enum AppleLink: Equatable {
+    case user(String), none, unknown
+    init(status: Int?, accounts: [[String: Any]]?) {
+        guard status == 200, let accounts else { self = .unknown; return }
+        guard let apple = accounts.first(where: { $0["providerId"] as? String == "apple" }) else { self = .none; return }
+        self = (apple["accountId"] as? String).map { .user($0) } ?? .unknown
+    }
+    /// Après la suppression : l'app ne garde aucun jeton Apple, elle ne peut donc pas retirer l'accès elle-même. nil : rien à faire.
+    var farewell: String? {
+        switch self {
+        case .user: "Tu te connectais avec Apple. Il te reste à retirer l’accès de l’app dans les réglages de ton iPhone."
+        case .unknown: "Si tu te connectais avec Apple, il te reste à retirer l’accès de l’app dans les réglages de ton iPhone."
+        case .none: nil
+        }
+    }
+}

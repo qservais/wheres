@@ -117,7 +117,7 @@ Une adresse nue de la première colonne ouvre l'écran natif. Avec un `?` ou une
 
 Une seule session : le cookie HttpOnly de la webview. L'app appelle Better Auth depuis elle, en même origine, puis relit `GET /api/auth/get-session` : ni une connexion, ni une déconnexion, ni une suppression ne s'annoncent sur la seule réponse à l'envoi. Aucun jeton de session ne passe le pont.
 
-Avec le faux site : `invite` (Tamponner ou le signet sur une fiche, se connecter avec un code quelconque, l'action reprend ; `000000` code faux, `111111` périmé, `222222` trop d'essais), `limite` (429, compte à rebours de 40 s), `vieux` (la suppression demande de se reconnecter), `muet` (réponse perdue : l'état relu décide), `panne` (rien ne change, personne n'est déconnecté) ; pseudo `pris` : refusé. Pilote : `connexion`, `compte:identite`, `compte:bloques`, `compte:rappels`, `compte:supprimer`. Apple, Google et le cookie lui-même ne se prouvent que contre le vrai site.
+Avec le faux site : `invite` (Tamponner ou le signet sur une fiche, se connecter avec un code quelconque, l'action reprend ; `000000` code faux, `111111` périmé, `222222` trop d'essais), `limite` (429, compte à rebours de 40 s), `vieux` (la suppression demande de se reconnecter), `muet` (réponse perdue : l'état relu décide), `panne` (rien ne change, personne n'est déconnecté) ; pseudo `pris` : refusé ; `apple` (le membre se connecte avec Apple : étapes après la suppression ; pilote `retireapple`, avec `-WCAppleRetire YES`, la session se ferme ; sans, rien ne bouge). Pilote : `connexion`, `compte:identite`, `compte:bloques`, `compte:rappels`, `compte:supprimer`. Apple, Google et le cookie lui-même ne se prouvent que contre le vrai site.
 
 ### Boutique et bons : natif ou page du site
 
