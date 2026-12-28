@@ -36,6 +36,38 @@ struct PressStyle: ButtonStyle {
     }
 }
 
+/// L'action d'un écran de décision ou d'un formulaire : toujours visible, sur du papier opaque, au-dessus de la barre et du clavier. Une seule
+/// principale ; une seconde, au plus, à côté (dessous en très grand texte). À poser sur le défilement, avant `PageBar`.
+struct ActionFooter<Actions: View>: ViewModifier {
+    @ViewBuilder let actions: Actions
+    @Environment(\.shellTab) private var tab
+    func body(content: Content) -> some View {
+        content.onAppear { AppRouter.shared.dock.foot(tab, true) }.onDisappear { AppRouter.shared.dock.foot(tab, false) }.safeAreaInset(edge: .bottom, spacing: 0) {
+            SideBySide(alignment: .center, gap: T.s2, stacked: T.s2) { actions }
+                .dynamicTypeSize(...DynamicTypeSize.accessibility3) // au-delà, elle prendrait la place de ce qu'elle décide
+                .padding(.horizontal, T.s4).padding(.vertical, T.s3).frame(maxWidth: .infinity)
+                .background(T.crema).contentShape(Rectangle())
+                .overlay(alignment: .top) { GeometryReader { g in if g.size.height > T.s3 * 2 { PaperEdge() } } } // sans action, pas de coupe
+        }
+    }
+}
+extension View {
+    func actionFooter<A: View>(@ViewBuilder _ actions: () -> A) -> some View { modifier(ActionFooter(actions: actions)) }
+}
+
+/// Ce qui tient côte à côte, et passe l'un sous l'autre dès les tailles de texte d'accessibilité : la structure change, jamais la taille demandée.
+struct SideBySide<Content: View>: View {
+    var alignment = VerticalAlignment.top
+    var gap: CGFloat = T.s3
+    /// L'écart une fois empilé.
+    var stacked: CGFloat = T.s2
+    @ViewBuilder let content: Content
+    @Environment(\.dynamicTypeSize) private var size
+    var body: some View {
+        (size.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: stacked)) : AnyLayout(HStackLayout(alignment: alignment, spacing: gap))) { content }
+    }
+}
+
 /// Pastille de filtre : ronde, 44 pt, rien de coché au départ.
 struct FilterChip: View {
     let label: String
@@ -121,7 +153,7 @@ struct NavRow: View {
         // Très grand texte : tout l'un sous l'autre, sur la largeur entière, pour qu'aucun nom ne se coupe au milieu d'un mot.
         let layout = size.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 2)) : AnyLayout(HStackLayout(spacing: T.s3))
         layout {
-            if let icon { Image(systemName: icon).frame(width: size.isAccessibilitySize ? nil : DesignTokens.iconRow).accessibilityHidden(true) }
+            if let icon, !size.isAccessibilitySize { Image(systemName: icon).frame(width: DesignTokens.iconRow).accessibilityHidden(true) } // il décore : en très grand texte, la place va aux mots
             VStack(alignment: .leading, spacing: 2) {
                 Text(title).font(.body.bold())
                 if let detail, !detail.isEmpty { Text(detail).font(.subheadline).foregroundStyle(T.muted) }
@@ -180,8 +212,9 @@ struct SearchField: View {
     }
 }
 
-/// « Ouvert jusqu’à 18 h », « Fermé Rouvre demain à 8 h 30 », « Horaires à confirmer » : le texte dit l'état, le point l'accompagne
-/// (plein Cobalt : ouvert ; plein Tomate : fermé ; anneau gris : à confirmer. Sur le Cobalt : plein Miel ou anneau).
+/// « Ouvert jusqu’à 18 h », « Fermé Rouvre demain à 8 h 30 », « Horaires à confirmer », « Horaire enregistré ouvert jusqu’à 18 h » : le texte dit
+/// l'état, le signe l'accompagne par sa forme d'abord : disque plein, ouvert ; à moitié plein, ferme bientôt ; barré, fermé ; anneau, à confirmer ;
+/// horloge, enregistré hors ligne. Cobalt et Tomate sur le papier, Miel et Crema sur le Cobalt.
 struct OpenLine: View {
     let status: OpenStatus
     var font: Font = .subheadline
@@ -189,20 +222,24 @@ struct OpenLine: View {
     var stacked = false
     /// Posée sur le bandeau Cobalt.
     var onCobalt = false
-    @ScaledMetric(relativeTo: .subheadline) private var dot: CGFloat = 8
+    @ScaledMetric(relativeTo: .subheadline) private var sign: CGFloat = 11
 
     private func words(_ between: String) -> Text { Text(status.lead).bold() + Text(status.rest.map { between + $0 } ?? "") }
-    private var closed: Bool { [.closed, .tempClosed, .closedForGood].contains(status.state) }
+    private var mark: (name: String, color: Color) {
+        if status.saved { return ("clock", onCobalt ? T.crema : T.cobalt) }
+        switch status.state {
+        case .open: return ("circle.fill", onCobalt ? T.miel : T.cobalt)
+        case .soon: return ("circle.lefthalf.filled", onCobalt ? T.miel : T.cobalt)
+        case .unsure: return ("circle", onCobalt ? T.crema : T.muted)
+        case .closed, .tempClosed, .closedForGood: return ("minus.circle.fill", onCobalt ? T.crema : T.tomate)
+        }
+    }
 
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: T.s2) {
-            Group {
-                if onCobalt { if status.isOpen { Circle().fill(T.miel) } else { Circle().strokeBorder(T.crema, lineWidth: T.stroke) } }
-                else if status.state == .unsure { Circle().strokeBorder(T.muted, lineWidth: T.stroke) }
-                else { Circle().fill(closed ? T.tomate : T.cobalt) }
-            }
-            .frame(width: dot, height: dot).alignmentGuide(.firstTextBaseline) { $0[.bottom] - dot / 8 }
-            Group { if stacked { ViewThatFits(in: .horizontal) { words(" ").lineLimit(1); words("\n") } } else { words("  ") } }
+            Image(systemName: mark.name).resizable().scaledToFit().fontWeight(.bold).foregroundStyle(mark.color)
+                .frame(width: sign, height: sign).alignmentGuide(.firstTextBaseline) { $0[.bottom] }
+            Group { if stacked || status.saved { ViewThatFits(in: .horizontal) { words(" ").lineLimit(1); words("\n") } } else { words("  ") } }
                 .font(font).foregroundStyle(onCobalt ? T.crema : T.cobalt).multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
         }
         .accessibilityElement(children: .ignore).accessibilityLabel(status.spoken)
@@ -224,7 +261,8 @@ struct PosterText: View {
     @Environment(\.dynamicTypeSize) private var size
     var body: some View {
         if size > .xLarge {
-            ViewThatFits(in: .horizontal) { at(size); at(.accessibility4); at(.accessibility2); at(.accessibility1); at(.xLarge) }
+            // Une affiche part déjà grande : au-delà d'accessibility2 elle prendrait la place de ce qu'elle annonce.
+            ViewThatFits(in: .horizontal) { at(min(size, .accessibility2)); at(.accessibility1); at(.xLarge) }
         } else { Text(text.poster).font(font) }
     }
     /// Le mot le plus long donne la largeur ; le titre entier, lui, passe à la ligne.
@@ -269,34 +307,44 @@ struct TicketShape: InsettableShape {
     }
 }
 
-// Une règle pour tout écran poussé : il ouvre sur son titre en grand, dans la page ; la barre le reprend quand il a défilé, comme sur la fiche.
-// Les quatre racines, elles, gardent leur titre à gauche dans la barre.
+// Un écran poussé porte un seul titre. En grand dans la page pour une collection ou une lecture ; la barre le reprend quand il a défilé, comme sur
+// la fiche. Dans la barre tout de suite pour un utilitaire, un réglage, un détail ou un formulaire (`PageBar(compact: true)`) : le contenu commence
+// en haut, et un PageTitle posé dans la page s'efface de lui-même. Les quatre racines gardent leur titre à gauche dans la barre.
 struct PageTitle: View {
     let text: String
-    var body: some View {
+    @Environment(\.compactPage) private var compact
+    var body: some View { if !compact { large } }
+    private var large: some View {
         PosterText(text: text, font: .poster).foregroundStyle(T.cobalt).fixedSize(horizontal: false, vertical: true).accessibilityAddTraits(.isHeader)
             .background(GeometryReader { g in Color.clear.preference(key: PagePast.self, value: g.frame(in: .named(PageBar.space)).maxY < 0) })
     }
 }
 /// nil : pas de grand titre dans la page (elle se charge, ou il est déjà loin) : la barre porte le sien.
 private struct PagePast: PreferenceKey { static var defaultValue: Bool? { nil }; static func reduce(value: inout Bool?, nextValue: () -> Bool?) { if let next = nextValue() { value = value == true || next } } }
-/// À poser sur le défilement qui porte un PageTitle.
+extension EnvironmentValues { @Entry var compactPage = false }
+
+/// À poser sur le défilement de tout écran poussé.
 struct PageBar: ViewModifier {
     static let space = "page"
     let title: String
+    var compact = false
     @State private var past: Bool? = false
     func body(content: Content) -> some View {
-        content.coordinateSpace(name: Self.space).onPreferenceChange(PagePast.self) { past = $0 }
+        content.environment(\.compactPage, compact).coordinateSpace(name: Self.space).onPreferenceChange(PagePast.self) { past = $0 }
             .navigationTitle(title).navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .principal) {
-                    Text(title.poster).font(.barTitle).foregroundStyle(T.cobalt).lineLimit(1).minimumScaleFactor(0.7).opacity(past == false ? 0 : 1).animation(Motion.change, value: past).accessibilityHidden(true)
+                    Text(title.poster).font(.barTitle).foregroundStyle(T.cobalt).lineLimit(1).minimumScaleFactor(0.7).opacity(past == false && !compact ? 0 : 1).animation(Motion.change, value: past)
+                        .accessibilityHidden(!compact).accessibilityLabel(title).accessibilityAddTraits(.isHeader)
+                        .accessibilityShowsLargeContentViewer { Text(title) } // la barre du système ne grandit pas avec le texte
                 }
             }
             .toolbarBackground(T.crema, for: .navigationBar).toolbarBackground(.visible, for: .navigationBar)
     }
 }
 
+/// La coupe nette d'un papier posé sur la page : panneau de la Carte, tranche de la barre, action d'un écran.
+struct PaperEdge: View { var body: some View { Rectangle().fill(T.cobalt).frame(height: T.stroke) } }
 struct Hairline: View { var body: some View { Rectangle().fill(T.hairline).frame(height: 1) } }
 
 /// Pastilles qui passent à la ligne.
