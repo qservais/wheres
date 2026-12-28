@@ -96,12 +96,10 @@ struct MeData<Value, Content: View>: View {
             }
             .padding(.vertical, T.s4)
         } else if let value {
-            if model.failed.contains(part) { OfflineBanner(text: "Le site ne répond pas. Ce que tu vois peut dater. Tire vers le bas pour réessayer.") }
+            if model.failed.contains(part) { OfflineBanner(text: "Le service ne répond pas. Ce que tu vois peut dater. Tire vers le bas pour réessayer.") }
             content(value)
         } else if model.failed.contains(part) {
-            StateMessage(title: "Pas de réponse du site", text: "Rien n’est perdu. Vérifie ta connexion, puis réessaie.", drawing: "Pluie") {
-                Button("Réessayer") { model.retry([part]) }.buttonStyle(ActStyle())
-            }
+            Unavailable(kept: "Rien n’est perdu.") { model.retry([part]) }
             .padding(.vertical, T.s4)
         } else { MeShape(who: part == .me) }
     }
@@ -119,6 +117,24 @@ private struct MeShape: View {
                 }
             }
             VStack(spacing: 0) { ForEach(0..<5, id: \.self) { _ in NavRow(title: "Une ligne", detail: "Ce qu’elle dit en plus", leads: false) } }
+        }
+    }
+}
+
+/// Qui l'on regarde : son initiale, son nom, ce qu'on en sait. Le même en-tête pour moi et pour un membre.
+struct WhoHead<Below: View>: View {
+    let initial: String
+    let name: String
+    @ViewBuilder let below: Below
+    var body: some View {
+        SideBySide(alignment: .center) {
+            Text(initial).font(.section).foregroundStyle(T.crema).dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+                .frame(width: 56, height: 56).background(Circle().fill(T.cobalt)).accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 0) {
+                Text(name).font(.title2.bold()).foregroundStyle(T.cobalt).fixedSize(horizontal: false, vertical: true).accessibilityAddTraits(.isHeader)
+                below
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
         }
     }
 }

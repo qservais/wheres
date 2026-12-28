@@ -36,10 +36,11 @@ struct FriendsView: View {
             ForEach(list) { r in
                 VStack(alignment: .leading, spacing: T.s2) {
                     name(r.name, r.url)
-                    Flow(spacing: T.s2) {
+                    HStack(spacing: T.s2) {
                         Button("Accepter") { send(.accept, r.id, r.name) }.buttonStyle(SmallAct(main: true)).accessibilityLabel("Accepter \(r.name)")
                         Button("Refuser") { send(.drop, r.id, r.name) }.buttonStyle(SmallAct()).accessibilityLabel("Refuser \(r.name)")
-                        Button("Bloquer") { asking = Asked(act: .block, id: r.id, name: r.name) }.buttonStyle(SmallAct()).accessibilityLabel("Bloquer \(r.name)")
+                        Spacer(minLength: 0)
+                        more(r.name) { Button(role: .destructive) { asking = Asked(act: .block, id: r.id, name: r.name) } label: { Label("Bloquer", systemImage: "nosign") } }
                     }
                     .disabled(model.busy.contains(r.id))
                 }
@@ -58,9 +59,9 @@ struct FriendsView: View {
                         .font(.body).foregroundStyle(T.cobalt).focused($typing).submitLabel(.send).autocorrectionDisabled().textInputAutocapitalization(.never).onSubmit(request)
                         .accessibilityLabel("Son pseudo exact")
                         .padding(.horizontal, T.s4).frame(minHeight: DesignTokens.fieldH).background(Capsule().fill(T.paperHi)).overlay(Capsule().strokeBorder(T.cobalt, lineWidth: typing ? 2 : T.stroke))
-                    Button { request() } label: { if model.busy.contains("request") { ProgressView().tint(T.cobalt).accessibilityLabel("Envoi de la demande") } else { Text("Envoyer la demande") } }
-                        .buttonStyle(ActStyle(main: true)).disabled(wanted.isEmpty || model.busy.contains("request"))
                     if let answer { Label(answer.text, systemImage: answer.ok ? "checkmark.circle" : "exclamationmark.circle").font(.subheadline.weight(.semibold)).foregroundStyle(T.cobalt).fixedSize(horizontal: false, vertical: true) }
+                    Button { request() } label: { if model.busy.contains("request") { ProgressView().tint(T.cobalt).accessibilityLabel("Envoi de la demande") } else { Text("Envoyer la demande") } }
+                        .buttonStyle(ActStyle(main: all.incoming.isEmpty)).disabled(wanted.isEmpty || model.busy.contains("request"))
                     if let share = all.shareUrl { ShareLink(item: SitePath.url(share)) { Label("Partager mon lien", systemImage: "square.and.arrow.up") }.buttonStyle(ActStyle()) }
                 }
                 .padding(.top, T.s2)
@@ -97,13 +98,7 @@ struct FriendsView: View {
         if !all.board.isEmpty {
             MeGroup(title: "Ce mois-ci entre amis") {
                 ForEach(all.board, id: \.name) { r in
-                    HStack(spacing: T.s3) {
-                        Text("\(r.rank)").font(.body.bold().monospacedDigit()).frame(minWidth: DesignTokens.iconRow, alignment: .leading)
-                        Text(r.me ? "Toi" : r.name).font(r.me ? .body.bold() : .body).frame(maxWidth: .infinity, alignment: .leading)
-                        Text(r.cafes == 1 ? "1 café" : "\(r.cafes) cafés").font(.subheadline.monospacedDigit())
-                    }
-                    .foregroundStyle(T.cobalt).padding(.vertical, T.s2).frame(minHeight: T.tap).overlay(alignment: .bottom) { Hairline() }
-                    .accessibilityElement(children: .ignore).accessibilityLabel("Rang \(r.rank), \(r.me ? "toi" : r.name), \(r.cafes == 1 ? "1 café" : "\(r.cafes) cafés")")
+                    RankLine(rank: r.rank, name: r.name, cafes: r.cafes, me: r.me)
                 }
             }
         }
@@ -112,10 +107,9 @@ struct FriendsView: View {
                 VStack(alignment: .leading, spacing: T.s1) {
                     HStack(spacing: T.s2) {
                         name(f.name, f.url, detail: f.cafes.map { $0 < 2 ? "\($0) café tamponné" : "\($0) cafés tamponnés" })
-                        Menu { // le site ne bloque que l'auteur d'une demande reçue (blockRequester, src/domain/friends.ts)
-                            Button { asking = Asked(act: .drop, id: f.id, name: f.name) } label: { Label("Retirer de mes amis", systemImage: "person.badge.minus") }
-                        } label: { Image(systemName: "ellipsis").font(.body.bold()).dynamicTypeSize(...DynamicTypeSize.xxxLarge).foregroundStyle(T.cobalt).frame(width: T.tap, height: T.tap).contentShape(Rectangle()) }
-                            .disabled(model.busy.contains(f.id)).accessibilityLabel("Autres actions pour \(f.name)")
+                        // le site ne bloque que l'auteur d'une demande reçue (blockRequester, src/domain/friends.ts)
+                        more(f.name) { Button(role: .destructive) { asking = Asked(act: .drop, id: f.id, name: f.name) } label: { Label("Retirer de mes amis", systemImage: "person.badge.minus") } }
+                            .disabled(model.busy.contains(f.id))
                     }
                     ForEach(f.last, id: \.self) { seen in
                         Button { router.route(SitePath.url(seen.url), fromWeb: true) } label: {
@@ -127,6 +121,11 @@ struct FriendsView: View {
                 .padding(.vertical, T.s2).overlay(alignment: .bottom) { Hairline() }
             }
         }
+    }
+
+    private func more<Items: View>(_ name: String, @ViewBuilder _ items: () -> Items) -> some View {
+        Menu(content: items) { Image(systemName: "ellipsis").font(.body.bold()).dynamicTypeSize(...DynamicTypeSize.xxxLarge).foregroundStyle(T.cobalt).frame(width: T.tap, height: T.tap).contentShape(Rectangle()) }
+            .accessibilityLabel("Autres actions pour \(name)")
     }
 
     /// Le pseudo mène à la page publique, s'il y en a une.
@@ -153,7 +152,7 @@ struct ContributionsView: View {
                     }
                     .padding(.vertical, T.s4)
                 } else {
-                    MeGroup(note: "Toi seul vois cette page.") { ForEach(mine.contributions) { row($0) } }
+                    ForEach(mine.groups, id: \.title) { g in MeGroup(title: g.title) { ForEach(g.items) { row($0) } } }
                     Button("Proposer un café") { router.visit(Self.propose) }.buttonStyle(ActStyle())
                 }
             }
@@ -167,7 +166,7 @@ struct ContributionsView: View {
 
     private func row(_ c: Contributions.Item) -> some View {
         let day = Heure.date(c.day).map { Heure.day($0, now: Clock.now()) } ?? c.day
-        let line = NavRow(title: c.name, icon: c.status == "accepted" ? "checkmark.circle.fill" : c.open ? "clock" : "minus.circle", detail: "\(c.statusLabel) · \(c.kindLabel) · \(day)", leads: c.url != nil, line: false)
+        let line = NavRow(title: c.name, icon: c.status == "accepted" ? "checkmark.circle.fill" : c.open ? "clock" : "minus.circle", detail: "\(c.statusLabel)\n\(c.kindLabel) · \(day)", leads: c.url != nil, line: false)
         return VStack(alignment: .leading, spacing: 0) {
             if let url = c.url {
                 Button { router.route(SitePath.url(url), fromWeb: true) } label: { line }.buttonStyle(PressStyle()).accessibilityHint("Ouvre la fiche")

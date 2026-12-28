@@ -8,13 +8,18 @@ struct MeHome: View {
     var body: some View {
         MePage(screen: .me, title: "Moi", parts: [.me, .contributions]) {
             MeData(part: .me, value: model.me, guest: "Connecte-toi pour garder tes adresses à visiter, tes tampons et tes stickers. Pas de mot de passe à retenir.", model: model) { me in
-                identity(me)
-                waiting(me)
-                MeGroup {
+                VStack(alignment: .leading, spacing: T.s3) {
+                    WhoHead(initial: me.initial, name: me.name) {
+                        if let page = me.profileUrl {
+                            Button { router.visit(page) } label: { MoreText(text: "Ma page publique", font: .subheadline.weight(.semibold)) }.buttonStyle(PressStyle())
+                        } else { Text("Profil privé").font(.subheadline).foregroundStyle(T.muted) }
+                    }
+                    news(me)
+                }
+                MeGroup(title: "Mon activité") {
                     MeLink(title: "À visiter", icon: "bookmark", value: me.counts.toVisit == 0 ? nil : "\(me.counts.toVisit)", to: .screen(.toVisit))
-                    MeLink(title: "Mes amis", icon: "person.2", to: .screen(.friends))
+                    MeLink(title: "Mes amis", icon: "person.2", value: me.counts.friendRequests == 0 ? nil : plural(me.counts.friendRequests, "demande", "demandes"), to: .screen(.friends))
                     MeLink(title: "Mes contributions", icon: "lightbulb", detail: model.contributions?.detail, to: .screen(.contributions))
-                    MeLink(title: "Mon portefeuille", icon: "list.bullet.rectangle", detail: "Woffees, bons et relevé", value: Releve.figure(router.woffees ?? me.woffees), to: .screen(.woffees))
                     MeLink(title: "Classement", icon: "trophy", to: .site("/fr/classement/"))
                 }
                 if me.manager || me.admin {
@@ -24,45 +29,31 @@ struct MeHome: View {
                     }
                 }
             }
-            MeGroup {
+            // Hors de ce qui vient du compte : ces écrans s'ouvrent aussi sans réponse, et sans compte.
+            MeGroup(title: router.signedIn == false ? nil : "Mon compte") {
                 if router.signedIn == false { MeLink(title: "À visiter", icon: "bookmark", to: .screen(.toVisit)) }
-                MeLink(title: "Réglages", icon: "gearshape", detail: router.signedIn == false ? "Position et notifications" : "Compte, confidentialité, notifications", to: .screen(.settings))
-                MeLink(title: "Aide et infos", icon: "questionmark.circle", to: .screen(.help))
+                else { MeLink(title: "Mon portefeuille", icon: "list.bullet.rectangle", detail: "Woffees, bons et relevé", value: router.woffees.map(Releve.figure), to: .screen(.woffees)) }
+                MeLink(title: "Réglages", icon: "gearshape", detail: router.signedIn == false ? "Rappels, position et notifications" : "Compte, confidentialité, rappels", to: .screen(.settings))
             }
+            MeGroup { MeLink(title: "Aide et infos", icon: "questionmark.circle", to: .screen(.help)) }
         }
     }
 
-    private func identity(_ me: Me) -> some View {
-        HStack(spacing: T.s3) {
-            Text(me.initial).font(.section).foregroundStyle(T.crema).dynamicTypeSize(...DynamicTypeSize.xxxLarge)
-                .frame(width: 56, height: 56).background(Circle().fill(T.cobalt)).accessibilityHidden(true)
-            VStack(alignment: .leading, spacing: 0) {
-                Text(me.name).font(.title2.bold()).foregroundStyle(T.cobalt).fixedSize(horizontal: false, vertical: true).accessibilityAddTraits(.isHeader)
-                if let page = me.profileUrl {
-                    Button { router.visit(page) } label: { MoreText(text: "Ma page publique", font: .subheadline.weight(.semibold)) }.buttonStyle(PressStyle())
-                } else { Text("Profil privé").font(.subheadline).foregroundStyle(T.muted) }
-            }
-            Spacer(minLength: 0)
-        }
+    /// Une seule nouvelle, en une ligne : quelqu'un attend ma réponse ; sinon, la rédaction vient de me donner la sienne. Le reste se lit dans les lignes.
+    @ViewBuilder private func news(_ me: Me) -> some View {
+        let n = me.counts.friendRequests
+        if n > 0 { call(n == 1 ? "Une demande d’ami t’attend" : "\(n) demandes d’amis t’attendent", icon: "person.badge.plus", to: .friends) }
+        else if let c = model.contributions?.news(now: Clock.now()) { call("\(c.name) : \(c.statusLabel.prefix(1).lowercased())\(c.statusLabel.dropFirst())", icon: "checkmark.bubble", to: .contributions) }
     }
-
-    /// Seulement s'il y a quelque chose : une demande d'ami, une réponse récente de la rédaction.
-    @ViewBuilder private func waiting(_ me: Me) -> some View {
-        let news = model.contributions?.news(now: Clock.now()), n = me.counts.friendRequests
-        if n > 0 || news != nil {
-            MeGroup {
-                if n > 0 { call(n == 1 ? "1 demande d’ami" : "\(n) demandes d’amis", "À accepter ou à refuser", icon: "person.badge.plus", to: .friends) }
-                if let news { call(news.message?.title ?? news.statusLabel, news.name, icon: "checkmark.bubble", to: .contributions) }
-            }
-        }
-    }
-    /// Une ligne comme les autres ; le rond Miel dit qu'elle attend quelqu'un.
-    private func call(_ title: String, _ detail: String, icon: String, to screen: MeScreen) -> some View {
+    private func call(_ text: String, icon: String, to screen: MeScreen) -> some View {
         Button { router.open(screen) } label: {
-            HStack(spacing: T.s3) {
-                Image(systemName: icon).foregroundStyle(T.cobalt).dynamicTypeSize(...DynamicTypeSize.xxxLarge).frame(width: T.tap, height: T.tap).background(Circle().fill(T.miel)).accessibilityHidden(true)
-                NavRow(title: title, detail: detail)
+            HStack(spacing: T.s2) {
+                Image(systemName: icon).dynamicTypeSize(...DynamicTypeSize.xxxLarge).accessibilityHidden(true)
+                Text(text).multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
+                Image(systemName: "chevron.right").font(.footnote.bold()).dynamicTypeSize(...DynamicTypeSize.xxxLarge).accessibilityHidden(true)
             }
+            .font(.subheadline.bold()).foregroundStyle(T.cobalt).padding(.horizontal, T.s4).padding(.vertical, T.s2).frame(minHeight: T.tap)
+            .background(RoundedRectangle(cornerRadius: T.s5).fill(T.miel))
         }
         .buttonStyle(PressStyle())
     }
@@ -96,7 +87,7 @@ struct WalletView: View {
 private struct ReleveLine: View {
     let line: Releve.Line
     var body: some View {
-        HStack(alignment: .firstTextBaseline, spacing: T.s3) {
+        SideBySide(alignment: .firstTextBaseline) {
             VStack(alignment: .leading, spacing: 2) {
                 Text(line.label).font(.body.weight(.semibold))
                 Text((Heure.date(line.day).map { Heure.day($0, now: Clock.now()) } ?? line.day) + " · solde \(line.balance)").font(.subheadline).foregroundStyle(T.muted)

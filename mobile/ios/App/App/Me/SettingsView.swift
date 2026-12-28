@@ -26,9 +26,9 @@ struct SettingsView: View {
         .task(id: phase) { if phase == .active { await readPhone() } } // au retour de Réglages d'iOS aussi
     }
 
-    private var phone: some View {
-        MeGroup(title: "Cet iPhone") {
-            MeLink(title: "Rappels et alertes", icon: "alarm", detail: "Week-end, pause café, bons, café tout près", to: .screen(.reminders))
+    @ViewBuilder private var phone: some View {
+        MeGroup(title: "Rappels de l’app") { MeLink(title: "Rappels et alertes", icon: "alarm", detail: "Week-end, pause café, bons, café tout près", to: .screen(.reminders)) }
+        MeGroup(title: "Autorisations d’iOS", note: "Elles se changent dans les réglages de l’iPhone.") {
             system("Position", place, icon: "location", UIApplication.openSettingsURLString)
             system("Notifications", notices, icon: "bell", UIApplication.openNotificationSettingsURLString)
         }
@@ -44,7 +44,11 @@ struct SettingsView: View {
         case .denied, .restricted: "Refusée"
         default: manager.accuracyAuthorization == .fullAccuracy ? "Exacte" : "Approximative"
         }
-        notices = switch await UNUserNotificationCenter.current().notificationSettings().authorizationStatus {
+        notices = await Self.notices()
+    }
+    /// Ce qu'iOS autorise en ce moment : c'est lui qui le dit, pas les interrupteurs de l'app.
+    static func notices() async -> String {
+        switch await UNUserNotificationCenter.current().notificationSettings().authorizationStatus {
         case .notDetermined: "Pas demandées"
         case .denied: "Refusées"
         default: "Autorisées"

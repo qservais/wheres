@@ -32,6 +32,7 @@ import Foundation
         func all(_ list: [String]) -> Contributions { read(Contributions.self, #"{"signedIn":true,"contributions":[\#(list.joined(separator: ","))]}"#) }
         let now = Heure.date("2026-12-28")!
         let c = all([one("a", "2026-12-27", "pending", said: false), one("b", "2026-12-20", "accepted", said: true), one("c", "2026-10-01", "refused", said: true)])
+        precondition(c.groups.map(\.title) == ["En attente", "Validées", "Refermées"] && all([one("w", "2026-12-27", "withdrawn", said: false)]).groups.map(\.title) == ["Refermées"], "rien ne se perd, aucun titre vide")
         precondition(c.news(now: now)?.id == "b" && c.detail == "1 en attente, 2 traitées")
         precondition(all([one("c", "2026-12-01", "refused", said: true)]).news(now: now) == nil, "trop ancienne pour qu'on sache quand la réponse est venue")
         precondition(all([]).detail == nil && all([one("w", "2026-12-27", "withdrawn", said: false)]).detail == nil)
