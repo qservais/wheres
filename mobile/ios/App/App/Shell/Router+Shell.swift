@@ -97,6 +97,15 @@ extension AppRouter {
         if let s = me["initial"] as? String, let first = s.first.map(String.init), first != initial { initial = first }
     }
 
+    /// Le Passeport et la Boutique se lisent d'avance, une fois par membre : ouverts, ils ont déjà leur page. Une lecture seulement : ni demande de
+    /// sticker, ni échange.
+    func prime() {
+        guard signedIn == true, primed != passport.life else { return }
+        primed = passport.life
+        passport.ahead()
+        Task { await shop.ahead() }
+    }
+
     /// Les cafés où le membre est déjà passé, pour les ronds Tomate de la Carte (GET /api/me/journal/). Seuls leurs identifiants passent le pont.
     /// nil : pas de réponse, ou le membre a changé entre-temps ; rien ne change.
     func visitedCafes() async -> Set<String>? {

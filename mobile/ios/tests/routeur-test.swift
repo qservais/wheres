@@ -14,11 +14,12 @@ enum UIAccessibility { enum Notification { case screenChanged }; static func pos
     final class Dock { func open() {} }
     final class Store { func learn(_ h: Any) {} }
     final class Stage { var owner: WebPage?, turn = 0, following = false, ys: [Int: Double] = [:] }
-    final class PassportModel { var life = 0; func outdated() {}; func shown() {} }
-    final class ShopModel { func reopen(_ id: String) async {} }
+    final class PassportModel { var life = 0; func outdated() {}; func shown() {}; var aheads = 0; func ahead() { aheads += 1 } }
+    final class ShopModel { func ahead() async {};  func reopen(_ id: String) async {} }
     final class Web { struct V { struct Scroll { let contentOffset = CGPoint.zero }; let scrollView = Scroll() }; let webView: V? = nil }
     var nav = Nav(), sheet: Sheet?, wish: Wish?, filter = ExploreFilter(), toTop = 0, asked: Asked?, origin: [CafeRoute: URL] = [:], opened: Set<AppTab> = []
     var signedIn: Bool? = true, woffees: Int?, initial: String?, activeAt = Date.distantPast, routed = false
+    var primed: Int?
     let dock = Dock(), store = Store(), stage = Stage(), passport = PassportModel(), shop = ShopModel(), web = Web(), map = MapModel()
     var path: [Screen] { nav.path }
     var said: [String] = [], written: [Writing] = [], logins = 0
@@ -71,6 +72,11 @@ enum UIAccessibility { enum Notification { case screenChanged }; static func pos
         var ids = await r.visitedCafes(); precondition(ids == ["A"])
         r.during = { r.passport.life += 1 }
         ids = await r.visitedCafes(); precondition(ids == nil, "la réponse d'un autre membre se jette")
+
+        // Passeport et Boutique lus d'avance : jamais pour un invité, une fois par membre.
+        r.signedIn = false; r.prime(); precondition(r.passport.aheads == 0)
+        r.signedIn = true; r.prime(); r.prime(); precondition(r.passport.aheads == 1)
+        r.passport.life += 1; r.prime(); precondition(r.passport.aheads == 2, "un autre membre : on relit")
         print("routeur : ok")
     }
 }

@@ -665,7 +665,8 @@ struct Grain: Equatable {
         if !started { started = true; turn = y; last = y }
         if (y - last) * (last - turn) < 0 { turn = last }
         last = y
-        if y < 80 || y - turn < -12 { collapsed = false } else if y - turn > 40, !held { collapsed = true }
+        // Replié à 80 points du haut, rouvert à 40 : autour d'un seuil unique, un petit va-et-vient ferait clignoter la barre.
+        if y < 40 || y - turn < -12 { collapsed = false } else if y >= 80, y - turn > 40, !held { collapsed = true }
     }
 
     /// Nouvel écran, ou grain touché : la barre est ouverte.

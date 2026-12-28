@@ -41,6 +41,8 @@ final class ShopModel: ObservableObject {
     func follow() async {
         await Self.insist(read: { await self.refresh() }, warn: { self.failed = true })
     }
+    /// Avant sa première ouverture (AppRouter.prime).
+    func ahead() async { if shop == nil { _ = await refresh() } }
     func retry() { router.reread() } // la panne reste dite jusqu'à la réponse
     private static func insist(read: @escaping () async -> Bool, warn: @escaping () -> Void) async {
         await Relire.follow(clock: { ProcessInfo.processInfo.systemUptime }, sleep: { try? await Task.sleep(nanoseconds: UInt64($0 * 1_000_000_000)) }, read: { _ in await read() }, warn: warn)
