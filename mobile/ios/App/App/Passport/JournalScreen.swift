@@ -74,7 +74,7 @@ struct JournalScreen: View {
                 LazyVStack(alignment: .leading, spacing: 0) {
                     ForEach(log.months) { month in
                         SectionTitle(text: month.title).padding(.top, T.s4).padding(.bottom, T.s2)
-                        ForEach(month.visits) { v in VisitRow(visit: v, passport: passport) { edit(v, log) } }
+                        ForEach(month.visits) { v in VisitRow(visit: v, passport: passport) { router.correct(v) } }
                     }
                 }
                 if log.next != nil {
@@ -83,7 +83,6 @@ struct JournalScreen: View {
             }
         }
     }
-    private func edit(_ v: Passport.Visit, _ log: Log) { router.go(model.filter.edit(v.id, rank: log.visits.firstIndex { $0.id == v.id } ?? 0)) }
 
     // MARK: Mes cafés
 

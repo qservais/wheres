@@ -61,6 +61,8 @@ final class AppRouter: NSObject, ObservableObject, WKScriptMessageHandler {
     /// Le compte (App/Account/) : la connexion en cours, et les rappels de cet iPhone.
     private(set) lazy var login = LoginModel(router: self)
     private(set) lazy var reminders = Reminders(router: self)
+    /// Ce qu'on écrit (App/Write/) : les brouillons et leur envoi.
+    private(set) lazy var write = WriteModel(router: self)
     @Published var woffees: Int?
     @Published var initial: String?
     @Published var wish: Wish?
@@ -118,7 +120,7 @@ final class AppRouter: NSObject, ObservableObject, WKScriptMessageHandler {
     private func forgetMember() {
         woffees = nil; initial = nil; wish = nil
         members.values.forEach { $0.forget() }; mine.forget(); shop.forget()
-        if Self.isV3 { nav.dropOthersPages(); stage.forget(); map.visited = []; passport.forget(); emptyPocket(); reminders.forget() }
+        if Self.isV3 { nav.dropOthersPages(); stage.forget(); map.visited = []; passport.forget(); emptyPocket(); reminders.forget(); write.forget() }
         // Une page du site garde ses images sur le disque, photos du journal comprises. Ni cookies ni stockage local : une connexion qui vient de s'ouvrir tient.
         WKWebsiteDataStore.default().removeData(ofTypes: [WKWebsiteDataTypeDiskCache, WKWebsiteDataTypeMemoryCache], modifiedSince: .distantPast) { Perf.mark("cache-vide") }
     }
@@ -136,8 +138,8 @@ final class AppRouter: NSObject, ObservableObject, WKScriptMessageHandler {
     /// La feuille du tampon et le choix des cafés proches, présentés par la racine : ils s'ouvrent aussi depuis Explorer. Une seule feuille
     /// à la fois : passer du choix au tampon remplace l'une par l'autre, sans présenter pendant qu'une autre se ferme.
     enum Sheet: Identifiable {
-        case stamp(Cafe, Stamp.Day), nearby([(cafe: Cafe, meters: Double)]), choose, filters, exchange(String), login(Int)
-        var id: String { switch self { case .stamp(let cafe, _): "tampon-\(cafe.id)"; case .nearby: "proches"; case .choose: "choix"; case .filters: "filtres"; case .exchange(let id): "echange-\(id)"; case .login(let turn): "connexion-\(turn)" } }
+        case stamp(Cafe, Stamp.Day), nearby([(cafe: Cafe, meters: Double)]), choose, filters, exchange(String), login(Int), write(Writing)
+        var id: String { switch self { case .stamp(let cafe, _): "tampon-\(cafe.id)"; case .nearby: "proches"; case .choose: "choix"; case .filters: "filtres"; case .exchange(let id): "echange-\(id)"; case .login(let turn): "connexion-\(turn)"; case .write(let what): "ecrire-\(what.id)" } }
     }
     @Published var sheet: Sheet?
     /// Le tampon attend une lecture (position, passage du jour) : elle se voit. `stampAsk` : la demande en cours ; une nouvelle l'annule.
@@ -560,7 +562,7 @@ struct NativeRoot: View {
             switch sheet {
             case .stamp(let cafe, let day): StampSheet(cafe: cafe, before: day).environmentObject(router)
             case .nearby(let near): NearbySheet(near: near).environmentObject(router)
-            case .choose, .filters, .exchange, .login: EmptyView() // V3 seulement
+            case .choose, .filters, .exchange, .login, .write: EmptyView() // V3 seulement
             }
         }
         .environmentObject(router)
@@ -796,6 +798,8 @@ extension AppRouter {
             case "compte": if let screen = MeScreen(rawValue: arg) { open(screen) }
             case "retireapple": NotificationCenter.default.post(name: Self.appleRetired, object: nil)
             case "connexion": openLogin(.sheet(next: nil), follow: false)
+            case "ecrire": if let what = Writing(arg) { write(what) } // « ecrire:/fr/contribuer/?cafe=ID »
+            case "avis": write(.review(Spot(id: arg, name: store.cafes.first { $0.id == arg }?.shortName ?? "")))
             case "stamp": Self.isV3 ? stampHere() : select(.stamp)
             case "query": filter.query = arg
             case "tags": filter.tags = Set(arg.split(separator: ",").map(String.init))

@@ -11,6 +11,7 @@ CAFES = [("01ESSAI00", "cafe-exemple", "Café Exemple (Modèle)", "Outremeuse"),
          ("01ESSAI03", "tasse-imaginaire", "Tasse Imaginaire", "Hors-Château"), ("01ESSAI04", "le-cafe-invente", "Le Café Inventé", "Centre"), ("01ESSAI05", "filtre-et-fiction", "Filtre et Fiction", "Outremeuse")]
 DRINKS = ["Flat white", "Café filtre", None, "Cappuccino", "Espresso"]
 state = {"asked": 0, "won": False, "woffees": 370}
+edits, gone, added = {}, set(), {}  # ce que faux_ecrire.py a changé
 
 
 def day(ago):
@@ -29,7 +30,8 @@ def visits():
         d = day(2 + i * 8)
         out.append({"id": f"01DEMO{i:02d}", "day": None if i == 43 else d[:7] if i == 42 else d, "status": status, "drink": DRINKS[i % 5], "cafe": place(i),
                     "note": "En terrasse, avec un livre. La table du fond est la bonne." if i == 0 else None, "photo": "/api/visits/01DEMO02/photo/" if i == 2 else None})
-    return out
+    out += [{"id": f"01PASSE{i}", "day": d, "status": "souvenir", "drink": None, "cafe": {**place(0), "id": c}, "note": None, "photo": None} for i, (c, d) in enumerate(added.items())]
+    return [{**v, **edits.get(v["id"], {})} for v in out if v["id"] not in gone]
 
 
 def won(id, name, text, family, art, on="2026-11-02"):
@@ -99,6 +101,7 @@ def get(path, query, s):
             mine = {c[0]: [v for v in every if v["cafe"]["id"] == c[0]] for c in CAFES}
             out["filters"] = {"cities": [] if empty else [{"id": "01VILLE", "name": "Liège"}], "years": [] if empty else [2026], "statuses": ["confirmed", "declared", "souvenir"]}
             out["cafes"] = [{**place(i), "passages": len(mine[c[0]]), "lastDay": mine[c[0]][0]["day"], "status": mine[c[0]][0]["status"], "quartier": c[3]} for i, c in enumerate(CAFES) if mine[c[0]]]
+            out["cafes"] += [{**v["cafe"], "passages": 1, "lastDay": v["day"], "status": "souvenir", "quartier": None} for v in every if v["cafe"]["id"] not in mine]
         return 200, out, {}
     if path == "/api/me/month/":
         names = {"2026-12": "décembre 2026", "2026-11": "novembre 2026", "2026-10": "octobre 2026"}

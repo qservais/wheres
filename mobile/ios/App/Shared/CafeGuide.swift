@@ -196,10 +196,10 @@ enum MeScreen: String, Hashable, Codable, CaseIterable {
     case identity = "identite", blocked = "bloques", reminders = "rappels", erase = "supprimer"
 }
 
-/// Les écrans natifs du Passeport, et l'adresse du site qu'ils remplacent. Le portefeuille est à Moi et à la Boutique ; le reste de /fr/passport/ (document, corrections, visites
-/// passées) reste une page du site.
+/// Les écrans natifs du Passeport, et l'adresse du site qu'ils remplacent. Une autre ville n'en a pas. Le portefeuille est à Moi et à la Boutique ;
+/// corriger un passage est une feuille (Writing).
 enum PassportScreen: Hashable, Codable {
-    case journal(JournalFilter), board(BoardView), month(String?), year
+    case journal(JournalFilter), board(BoardView), month(String?), year, document, fill(String?), city(String?)
 
     /// nil : cette adresse demande quelque chose que l'app ne sait pas faire (corriger un passage, une ancre inconnue) ; le site la sert.
     init?(_ path: String) {
@@ -216,6 +216,8 @@ enum PassportScreen: Hashable, Codable {
             self = .board(BoardView(rawValue: q["filtre"] ?? "") ?? .all)
         case "fr/passport/mois" where only(["m"], []): self = .month(text("m"))
         case "fr/passport/annee" where only([], []): self = .year
+        case "fr/passport/document": self = .document
+        case "fr/passport/remplir": self = .fill(text("ville"))
         case "fr/passport" where q.isEmpty && ["journal", "historique"].contains(anchor): self = .journal(JournalFilter()) // les ancres de l'ancien passeport (passport.astro)
         case "fr/passport" where q.isEmpty && ["collection", "stickers", "planche"].contains(anchor): self = .board(.all)
         default: return nil
@@ -223,10 +225,10 @@ enum PassportScreen: Hashable, Codable {
     }
     /// Le même écran, quels que soient ses filtres.
     func same(as other: PassportScreen?) -> Bool {
-        switch (self, other) { case (.journal, .journal), (.board, .board), (.month, .month), (.year, .year): true; default: false }
+        switch (self, other) { case (.journal, .journal), (.board, .board), (.month, .month), (.year, .year), (.document, .document), (.fill, .fill), (.city, .city): true; default: false }
     }
     /// Ce qui peut s'écrire sur le disque : l'écran, jamais ce que le membre y cherchait.
-    var bare: PassportScreen { switch self { case .journal: .journal(JournalFilter()); case .month: .month(nil); case .board, .year: self } }
+    var bare: PassportScreen { switch self { case .journal: .journal(JournalFilter()); case .month: .month(nil); case .fill: .fill(nil); case .city: .city(nil); case .board, .year, .document: self } }
 }
 
 /// Les dernières pages du site devenues natives, et l'adresse que chacune remplace.
@@ -354,10 +356,6 @@ struct JournalFilter: Hashable, Codable {
     }
     /// GET /api/me/journal/, une tranche. `after` se repasse tel quel.
     func api(after: String? = nil) -> String { "/api/me/journal/" + Self.query(items + [("cafeId", cafe), ("apres", after)]) }
-    /// La feuille de correction du site pour ce passage. `rank` : sa place dans la liste, pour que la page le contienne.
-    func edit(_ visit: String, rank: Int) -> String {
-        "/fr/passport/journal/" + Self.query(items + [("cafe", cafe), ("n", rank >= 30 ? String(min(1000, rank + 1)) : nil), ("passage", visit)]) + "#edition"
-    }
 }
 /// Les écrans natifs de la Boutique, sous sa racine.
 enum ShopScreen: Hashable, Codable { case bons, bon(String) }

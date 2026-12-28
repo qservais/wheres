@@ -137,6 +137,9 @@ final class PassportModel: ObservableObject {
 
     // MARK: Images du membre
 
+    /// Remplacée sur le site : même adresse, autre image.
+    func dropImage(_ path: String?) { if let path { images.removeObject(forKey: path as NSString) } }
+
     func image(_ path: String) async -> UIImage? {
         if let hit = images.object(forKey: path as NSString) { return hit }
         let mine = life, image = await router.readPhoto(path)

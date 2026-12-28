@@ -274,14 +274,44 @@ extension Nav {
     }
 }
 
+/// Le café dont on parle.
+struct Spot: Hashable { let id, name: String }
+
+/// Une feuille d'écriture (App/Write/) : un geste sur l'écran affiché, jamais un écran de la pile.
+enum Writing: Hashable {
+    case visit(String), review(Spot), about(Spot, review: String, author: String), propose(cafe: String?, kind: String?, day: Int?)
+    var id: String {
+        switch self {
+        case .visit(let v): "passage-\(v)"
+        case .review(let s): "avis-\(s.id)"
+        case .about(_, let r, _): "avis-de-\(r)"
+        case .propose(let c, let k, _): "proposer-\(c ?? "")-\(k ?? "")"
+        }
+    }
+    /// L'adresse du site que cette feuille remplace.
+    init?(_ path: String) {
+        guard let items = URLComponents(string: path).map({ $0.queryItems ?? [] }) else { return nil }
+        let q = { (k: String) in items.first { $0.name == k }?.value.flatMap { $0.isEmpty ? nil : $0 } }
+        switch SitePath.page(path) {
+        case "/fr/contribuer":
+            let cafe = q("cafe")
+            self = .propose(cafe: cafe, kind: cafe == nil ? "new_place" : q("type").flatMap { $0 == "new_place" ? nil : $0 }, day: q("jour").flatMap(Int.init).flatMap { 0...6 ~= $0 ? $0 : nil })
+        case "/fr/passport/journal":
+            guard let id = q("passage") else { return nil }
+            self = .visit(id)
+        default: return nil
+        }
+    }
+}
+
 /// Ce qu'un invité voulait faire quand la connexion s'est ouverte : repris à son retour, sur l'écran d'où il venait.
 enum Wish: Equatable {
-    case stamp(Cafe), favorite(Cafe)
+    case stamp(Cafe), favorite(Cafe), write(Writing)
     /// L'échange choisi à la Boutique, par son identifiant public : sa feuille se rouvre, et se confirme de nouveau.
     case exchange(String)
-    var cafe: Cafe? { switch self { case .stamp(let c), .favorite(let c): c; case .exchange: nil } }
+    var cafe: Cafe? { switch self { case .stamp(let c), .favorite(let c): c; case .exchange, .write: nil } }
     static func == (a: Wish, b: Wish) -> Bool {
-        switch (a, b) { case (.stamp(let x), .stamp(let y)), (.favorite(let x), .favorite(let y)): x.id == y.id; case (.exchange(let x), .exchange(let y)): x == y; default: false }
+        switch (a, b) { case (.stamp(let x), .stamp(let y)), (.favorite(let x), .favorite(let y)): x.id == y.id; case (.exchange(let x), .exchange(let y)): x == y; case (.write(let x), .write(let y)): x == y; default: false }
     }
 }
 extension Wish? {

@@ -40,7 +40,7 @@ struct PassportView: View {
             if !others.isEmpty {
                 VStack(alignment: .leading, spacing: T.s1) {
                     SectionTitle(text: "Mes autres villes")
-                    ForEach(others) { c in PassportRow(title: c.name, detail: plural(c.cafes, "café exploré", "cafés explorés"), path: c.path) }
+                    ForEach(others) { c in Button { router.nav.push(.passport(.city(c.slug))) } label: { NavRow(title: c.name, detail: plural(c.cafes, "café exploré", "cafés explorés")) }.buttonStyle(PressStyle()) }
                 }
             }
             VStack(spacing: 0) {
@@ -125,7 +125,7 @@ struct PassportView: View {
 }
 
 /// La page de la ville en cours : son nom, son visa, et une case d'encre par café visité.
-private struct CityPage: View {
+struct CityPage: View {
     let city: Passport.City
     @EnvironmentObject private var router: AppRouter
     @Environment(\.dynamicTypeSize) private var size
@@ -226,6 +226,7 @@ struct PassportDestination: View {
     let screen: PassportScreen
     let active: Bool
     @ObservedObject var model: PassportModel
+    @EnvironmentObject private var router: AppRouter
     var body: some View { content.id(screen) } // le même écran, demandé avec un autre filtre, repart de celui-ci
     @ViewBuilder private var content: some View {
         switch screen {
@@ -233,6 +234,9 @@ struct PassportDestination: View {
         case .board(let view): BoardScreen(view: view, active: active, model: model)
         case .month(let month): MonthScreen(active: active, passport: model, month: month)
         case .year: YearScreen(active: active, passport: model)
+        case .document: DocumentScreen(active: active, passport: model)
+        case .fill(let city): FillScreen(city: city ?? API.city, active: active, passport: model, model: router.write)
+        case .city(let slug): CityScreen(slug: slug, active: active, model: model)
         }
     }
 }

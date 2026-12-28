@@ -128,6 +128,14 @@
 		C0FFEE219800000000000106 /* AccountViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0FFEE219800000000000006 /* AccountViews.swift */; };
 		C0FFEE219800000000000107 /* Compte.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0FFEE219800000000000007 /* Compte.swift */; };
 		C0FFEE219800000000000108 /* Rappels.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0FFEE219800000000000008 /* Rappels.swift */; };
+		C0FFEE219900000000000101 /* Router+Write.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0FFEE219900000000000001 /* Router+Write.swift */; };
+		C0FFEE219900000000000102 /* WriteModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0FFEE219900000000000002 /* WriteModel.swift */; };
+		C0FFEE219900000000000103 /* WriteKit.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0FFEE219900000000000003 /* WriteKit.swift */; };
+		C0FFEE219900000000000104 /* VisitSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0FFEE219900000000000004 /* VisitSheet.swift */; };
+		C0FFEE219900000000000105 /* ReviewSheets.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0FFEE219900000000000005 /* ReviewSheets.swift */; };
+		C0FFEE219900000000000106 /* ProposeSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0FFEE219900000000000006 /* ProposeSheet.swift */; };
+		C0FFEE219900000000000107 /* PassportMore.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0FFEE219900000000000007 /* PassportMore.swift */; };
+		C0FFEE219900000000000108 /* Ecrire.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0FFEE219900000000000008 /* Ecrire.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -282,6 +290,14 @@
 		C0FFEE219800000000000006 /* AccountViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "AccountViews.swift"; sourceTree = "<group>"; };
 		C0FFEE219800000000000007 /* Compte.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Compte.swift"; sourceTree = "<group>"; };
 		C0FFEE219800000000000008 /* Rappels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Rappels.swift"; sourceTree = "<group>"; };
+		C0FFEE219900000000000001 /* Router+Write.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Router+Write.swift"; sourceTree = "<group>"; };
+		C0FFEE219900000000000002 /* WriteModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WriteModel.swift; sourceTree = "<group>"; };
+		C0FFEE219900000000000003 /* WriteKit.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WriteKit.swift; sourceTree = "<group>"; };
+		C0FFEE219900000000000004 /* VisitSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VisitSheet.swift; sourceTree = "<group>"; };
+		C0FFEE219900000000000005 /* ReviewSheets.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReviewSheets.swift; sourceTree = "<group>"; };
+		C0FFEE219900000000000006 /* ProposeSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProposeSheet.swift; sourceTree = "<group>"; };
+		C0FFEE219900000000000007 /* PassportMore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PassportMore.swift; sourceTree = "<group>"; };
+		C0FFEE219900000000000008 /* Ecrire.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Ecrire.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -446,6 +462,7 @@
 				C0FFEE219A000000000000B1 /* Reading */,
 				C0FFEE219A000000000000B2 /* Manage */,
 				C0FFEE2198000000000000F0 /* Account */,
+				C0FFEE2199000000000000F0 /* Write */,
 				9575E846302683BC004C1ED7 /* CapacitorView.swift */,
 				9575E844302683A6004C1ED7 /* App.swift */,
 				50379B222058CBB4000EE86E /* capacitor.config.json */,
@@ -488,6 +505,7 @@
 				C0FFEE219600000000000008 /* Me.swift */,
 				C0FFEE219800000000000007 /* Compte.swift */,
 				C0FFEE219800000000000008 /* Rappels.swift */,
+				C0FFEE219900000000000008 /* Ecrire.swift */,
 				C0FFEE0000000000000000F1 /* CoffeeTour.swift */,
 				C0FFEE0000000000000000B2 /* StickerBook.swift */,
 				C0FFEE0000000000000000BA /* Extension.entitlements */,
@@ -521,6 +539,20 @@
 				C0FFEE219800000000000006 /* AccountViews.swift */,
 			);
 			path = Account;
+			sourceTree = "<group>";
+		};
+		C0FFEE2199000000000000F0 /* Write */ = {
+			isa = PBXGroup;
+			children = (
+				C0FFEE219900000000000001 /* Router+Write.swift */,
+				C0FFEE219900000000000002 /* WriteModel.swift */,
+				C0FFEE219900000000000003 /* WriteKit.swift */,
+				C0FFEE219900000000000004 /* VisitSheet.swift */,
+				C0FFEE219900000000000005 /* ReviewSheets.swift */,
+				C0FFEE219900000000000006 /* ProposeSheet.swift */,
+				C0FFEE219900000000000007 /* PassportMore.swift */,
+			);
+			path = Write;
 			sourceTree = "<group>";
 		};
 		C0FFEE2196000000000000F0 /* Me */ = {
@@ -819,6 +851,14 @@
 				C0FFEE219800000000000106 /* AccountViews.swift in Sources */,
 				C0FFEE219800000000000107 /* Compte.swift in Sources */,
 				C0FFEE219800000000000108 /* Rappels.swift in Sources */,
+				C0FFEE219900000000000101 /* Router+Write.swift in Sources */,
+				C0FFEE219900000000000102 /* WriteModel.swift in Sources */,
+				C0FFEE219900000000000103 /* WriteKit.swift in Sources */,
+				C0FFEE219900000000000104 /* VisitSheet.swift in Sources */,
+				C0FFEE219900000000000105 /* ReviewSheets.swift in Sources */,
+				C0FFEE219900000000000106 /* ProposeSheet.swift in Sources */,
+				C0FFEE219900000000000107 /* PassportMore.swift in Sources */,
+				C0FFEE219900000000000108 /* Ecrire.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

@@ -53,6 +53,8 @@ La connexion, les réglages, la suppression et les rappels :
 ```sh
 swiftc -parse-as-library ios/App/Shared/{Cafes,CafeGuide,Nav,MapContext,Compte,Rappels}.swift ios/tests/compte-test.swift -o /tmp/compte && /tmp/compte
 swiftc -parse-as-library ios/App/Shared/{Cafes,CafeGuide,Fiche,Nav,MapContext,Passport,Compte,Rappels}.swift ios/App/App/Account/{LoginModel,Reminders}.swift ios/App/App/NearbyPlugin.swift ios/tests/depart-test.swift -o /tmp/depart && /tmp/depart
+swiftc -parse-as-library ios/App/Shared/{Cafes,CafeGuide,Fiche,Nav,MapContext,Passport,Ecrire}.swift ios/tests/ecrire-test.swift -o /tmp/ecrire && /tmp/ecrire
+swiftc -parse-as-library ios/App/Shared/{Cafes,CafeGuide,Fiche,Nav,MapContext,Passport,Ecrire}.swift ios/App/App/Write/WriteModel.swift ios/tests/ecrire-modele-test.swift -o /tmp/envois && /tmp/envois
 ```
 
 `connexion et départ : ok` : les vrais `LoginModel`, `Reminders` et `NearbyPlugin` avec un faux routeur. Un lien reçu n'ouvre rien sans accord et n'exécute aucune intention ; un membre qui part emporte ses notifications, hors ligne aussi.
@@ -92,6 +94,7 @@ Attendu : `Boutique : ok`, `modèle de la Boutique : ok`, puis `fausse boutique 
 | `App/Passport/`, `Shared/Passport.swift` | Le Passeport : racine, journal, planche, bilans, révélation ; ses règles, pures et testées |
 | `App/Shop/`, `Shared/Shop.swift` | Boutique, échange, Mes bons, bon à présenter ; `ShopModel` lit et écrit, en mémoire seulement |
 | `App/Club/`, `App/Reading/`, `App/Manage/`, `Shared/Club.swift`, `Shared/Manage.swift` | Membres, classement, villes, textes, espace gérant, revendication, Gestion ; `Desk` (`ClubKit.swift`) lit et envoie pour chaque écran, en mémoire seulement |
+| `App/Write/`, `Shared/Ecrire.swift` | Écrire : corriger un passage, avis, propositions, visites passées, document, autre ville ; brouillons en mémoire, envoi, photo ; règles pures et testées |
 | `App/CafeMember.swift` | Cœur, signet et intention d'un café : une seule source pour toutes ses fiches ouvertes |
 
 Retour arrière : `WCShellV3` à `false` dans `Info.plist`, ou `-WCShellV3 NO` au lancement, rend l'app d'avant (`NativeRoot.swift`).
@@ -105,8 +108,8 @@ Une adresse nue de la première colonne ouvre l'écran natif. Avec un `?` ou une
 | Natif | Page du site |
 |---|---|
 | Moi (`/fr/profil/`) | |
-| Mes amis (`/fr/profil/amis/`) : accepter, refuser, demander, annuler, retirer, bloquer | Lien d'invitation reçu (`?ami=`) |
-| Mes contributions (`/fr/profil/contributions/`), retrait compris | Proposer un café |
+| Mes amis (`/fr/profil/amis/`) : accepter, refuser, demander, annuler, retirer, bloquer | |
+| Mes contributions (`/fr/profil/contributions/`), retrait compris ; proposer (`/fr/contribuer/`) : une feuille | |
 | Mon portefeuille (`/fr/passport/portefeuille/`, `#woffees`, `#releve`) : solde, bons à utiliser, relevé | |
 | Réglages (`/fr/profil/parametres/`, ancres comprises) : interrupteurs, pseudo et nom, membres bloqués, rappels, export, déconnexion, suppression (`App/Account/`) | |
 | Connexion (`/fr/connexion/`, lien reçu par e-mail, après accord) : une feuille par-dessus l'écran affiché | |
@@ -127,6 +130,10 @@ swiftc -parse-as-library ios/App/Shared/{Cafes,CafeGuide,Fiche,Nav,MapContext,Pa
 ```
 
 Attendu : `club, textes, gérant et Gestion : ok`. Le contrat est dans `docs/api-mobile.md`. Un envoi relit toujours l'écran ; sans réponse, l'app dit de vérifier, jamais que c'est fait. Le tour d'un quartier partage sa session avec `coffee-tour.ts` (`wc:app:tour`) : toute retouche de l'un se reporte dans l'autre (`Router+Tour.swift`). Le faux site ne sert pas encore ces lectures.
+
+### Écrire (`App/Write/`)
+
+Avec le faux site, à rejouer après toute retouche : `muet` (réponse perdue : l'app relit, jamais deux envois), `refus`, `panne`, `invite` (la connexion s'ouvre, puis la feuille revient avec son brouillon), `gerant` (répondre), `semblable` (café ressemblant), `ferme`, `neuf` (pas encore le droit de donner un avis), `ancien` (site sans ces lectures). Pilote : `avis:<id du café>`, `ecrire:/fr/contribuer/?cafe=<id>`, `ecrire:/fr/contribuer/`, `ecrire:/fr/passport/journal/?passage=01DEMO03`.
 
 ### Le compte et la connexion (`App/Account/`)
 
@@ -165,10 +172,10 @@ Le style ne se retouche que dans `src/lib/map-style.ts`, puis `node scripts/map-
 |---|---|
 | `/fr/passport/` | Racine native de l'onglet |
 | `/fr/passport/journal/` et ses filtres (`statut`, `annee`, `cafe`, `ville`, `vue=cafes`) | Journal natif, filtres repris |
-| `/fr/passport/journal/?passage=…` (corriger, retirer, photo) | Page du site, cadre natif |
+| `/fr/passport/journal/?passage=…` (corriger, retirer, photo) | Feuille native |
+| `/fr/passport/document/`, `/fr/passport/remplir/`, tous paramètres et ancres | Natif |
 | `/fr/passport/planche/`, un sticker en grand | Natif |
 | `/fr/passport/mois/`, `/fr/passport/annee/` | Natif |
-| `/fr/passport/document/`, `remplir/` | Page du site, cadre natif |
 | Un paramètre ou une ancre que l'app ne connaît pas | Page du site, cadre natif |
 
 Les chiffres, règles et objectifs viennent de l'API (`docs/api-mobile.md`), l'app n'en calcule aucun. Rien du membre n'est écrit sur l'appareil.

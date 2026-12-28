@@ -41,6 +41,7 @@ struct ShellView: View {
                 case .filters: FilterSheet(store: router.store, filter: $router.filter)
                 case .exchange(let id): ExchangeSheet(id: id, model: router.shop)
                 case .login(let turn): LoginSheet(model: router.login, turn: turn)
+                case .write(let what): WriteSheet(what: what, model: router.write)
                 }
             }
             .environmentObject(router)

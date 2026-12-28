@@ -63,7 +63,7 @@ import Foundation
         precondition(open("/fr/passport/planche/").tab == .passport && open("/fr/passport/planche/").path == [.passport(.board(.all))], "la planche : Passeport, native")
         precondition(open("/fr/passport/journal/?ville=liege&statut=declared").path == [.passport(.journal(JournalFilter(city: "liege", status: "declared")))], "le journal, avec les filtres du lien")
         precondition(open("/fr/passport/#stickers").path == [.passport(.board(.all))] && open("/fr/passport/#visas").path.isEmpty && open("/fr/passport/#visas").tab == .passport, "les ancres de l'ancien passeport")
-        precondition(sites(open("/fr/passport/#couverture")) == ["/fr/passport/document/#couverture"] && sites(open("/fr/passport/document/")) == ["/fr/passport/document/"] && open("/fr/passport/document/").tab == .passport, "sans écran natif : la page du site, dans l'onglet Passeport")
+        precondition(open("/fr/passport/#couverture").path == [.passport(.document)] && open("/fr/passport/document/").tab == .passport && sites(open("/fr/passport/portefeuille/")) == ["/fr/passport/portefeuille/"] && open("/fr/passport/portefeuille/").tab == .passport, "sans écran natif : la page du site, dans l'onglet Passeport")
         precondition(sites(open("/fr/passport/journal/?passage=01V#edition")).count == 1, "corriger un passage reste sur le site")
         let bons = open("/fr/passport/portefeuille/#bons")
         precondition(bons.tab == .shop && bons.path == [.shop(.bons)], "mes bons : Boutique")
@@ -98,8 +98,8 @@ import Foundation
         precondition(open("/fr/belgique/liege/quartier/carre/").tab == .home, "un quartier : Accueil")
         let quete = "/fr/explore/?q=Outremeuse&nonvisites=1"
         precondition(sites(open(quete, from: busy)) == [quete] && open(quete).tab == .home, "une demande qu'Accueil ne sait pas servir garde la page du site")
-        var journal = Nav(); journal.push(site: "/fr/passport/document/")
-        precondition(sites(follow(quete, from: journal)) == ["/fr/passport/document/", quete], "depuis une page posée sur Accueil aussi")
+        var journal = Nav(); journal.push(site: "/fr/passport/portefeuille/")
+        precondition(sites(follow(quete, from: journal)) == ["/fr/passport/portefeuille/", quete], "depuis une page posée sur Accueil aussi")
         precondition(follow("/fr/explore/?tag=matcha", from: journal).path.isEmpty, "une envie connue : Accueil, filtré")
         var amis = open("/fr/profil/amis/"); amis.follow("/fr/profil/amis/?ami=refusee&id=01X", native: native)
         precondition(amis.path == [.me(.me), .me(.friends)], "le retour d'un geste du site : la même liste, rien d'empilé")
@@ -110,8 +110,8 @@ import Foundation
     static func frontiere() {
         var n = open("/fr/passport/document/")
         let page = n.page!
-        precondition(n.moved(page, to: "/fr/passport/remplir/", pushed: true, native: native) == .pushed && n.path.count == 2, "une navigation du script s'empile")
-        precondition(n.moved(n.page!, to: "/fr/passport/document/", pushed: false, native: native) == .popped && n.page == page, "le retour de la page est un retour")
+        precondition(n.moved(page, to: "/fr/membres/quelquun/", pushed: true, native: native) == .pushed && n.path.count == 2, "une navigation du script s'empile")
+        precondition(n.moved(n.page!, to: "/fr/passport/portefeuille/", pushed: false, native: native) == .popped && n.page == page, "le retour de la page est un retour")
         var edit = open("/fr/passport/journal/"); edit.push(site: "/fr/passport/journal/?passage=01V#edition")
         precondition(edit.moved(edit.page!, to: "/fr/passport/journal/", pushed: true, native: native) == .popped && edit.path == [.passport(.journal(JournalFilter()))], "passage corrigé sur le site : le journal natif")
         precondition(n.moved(page, to: "/fr/belgique/liege/kawa/", pushed: false, native: native) == .replaced && n.path == [.cafe(kawa)], "une redirection vers une fiche rend la fiche native")
@@ -141,7 +141,7 @@ import Foundation
     static func deconnexion() {
         var q = Nav(); _ = q.tap(.passport); q.push(site: "/fr/profil/"); q.push(.me(.settings)); q.push(site: "/fr/contribuer/")
         precondition(q.moved(q.page!, to: "/fr/", pushed: true, native: native) == .replaced && q.tab == .home && q.path.isEmpty && q[.passport].isEmpty, "déconnecté : Accueil, et plus rien de Moi ni des réglages")
-        var r = open("/fr/passport/document/")
+        var r = open("/fr/passport/portefeuille/")
         _ = r.moved(r.page!, to: "/fr/carte/?q=matcha", pushed: true, native: native)
         precondition(r.tab == .map && r.path.isEmpty && r.page == nil && r[.passport].isEmpty, "une page envoyée sur une racine change d'onglet")
         var o = open("/fr/passport/journal/")
@@ -210,7 +210,7 @@ import Foundation
         var b = Nav(); b.push(.passport(.board(.all)))
         b.follow("/fr/passport/planche/?filtre=a-gagner", native: native)
         precondition(b.path == [.passport(.board(.toWin))], "la planche déjà là prend le filtre demandé")
-        b.push(site: "/fr/passport/document/"); b.follow("/fr/passport/planche/", native: native)
+        b.push(site: "/fr/passport/portefeuille/"); b.follow("/fr/passport/planche/", native: native)
         precondition(b.path == [.passport(.board(.toWin))], "une adresse nue garde les siens")
         let kept = Resume(nav: c, filter: ExploreFilter(), top: nil, ys: [:], savedAt: now).clean.nav
         precondition(kept.path == [.passport(.journal(JournalFilter())), .passport(.month(nil))], "l'écran du Passeport revient, pas ce qu'on y cherchait")

@@ -32,6 +32,7 @@ extension AppRouter {
     func shellRoute(_ url: URL, fromWeb: Bool) {
         guard let path = SitePath.of(url) else { return }
         if let login = LoginLink(path) { return openLogin(login, follow: true) }
+        if let what = Writing(path) { return write(what) }
         if case .cafe(let route) = SiteLink(url) { origin[route] = url }
         if case .explore(let wanted?) = SiteLink(url) { filter = wanted }
         if case .map(let wanted?) = SiteLink(url) { filter = wanted; map.refit = true } // le même contexte que sur le site : ses filtres, et ce qu'ils donnent à l'écran
@@ -55,7 +56,7 @@ extension AppRouter {
     /// Une page du site par-dessus l'écran affiché : À visiter, Moi, le journal, un ticket.
     func visit(_ url: URL) {
         guard let path = SitePath.of(url) else { return }
-        if let login = LoginLink(path) { openLogin(login, follow: true) } else { nav.push(site: path) }
+        if let login = LoginLink(path) { openLogin(login, follow: true) } else if let what = Writing(path) { write(what) } else { nav.push(site: path) }
     }
 
     /// L'écran affiché a changé, d'où que ça vienne : la webview suit.
@@ -86,6 +87,7 @@ extension AppRouter {
         switch wish {
         case .stamp(let cafe): wish = nil; reopenStamp(cafe)
         case .exchange(let id): wish = nil; Task { await shop.reopen(id) }
+        case .write(let what): wish = nil; write(what)
         case .favorite, nil: break
         }
     }

@@ -148,9 +148,10 @@ struct FicheInfos: View {
         }
     }
 
-    /// Écrire un avis n'a pas de route pour l'app : la page du site s'ouvre, à la bonne hauteur.
     @ViewBuilder private var write: some View {
-        if !closed { Button(member.reviewed ? "Modifier mon avis" : "Donner mon avis") { router.visit(page("#avis")) }.buttonStyle(ActStyle()) }
+        if !closed { Button(member.reviewed ? "Modifier mon avis" : "Donner mon avis") { router.write(.review(spot)) }.buttonStyle(ActStyle()) }
+    }
+    private var spot: Spot { Spot(id: cafe.id, name: cafe.shortName)
     }
 
     private func review(_ r: CafeDetail.Review) -> some View {
@@ -162,7 +163,7 @@ struct FicheInfos: View {
                 }
                 Spacer(minLength: T.s2)
                 Menu {
-                    Button("Signaler ou bloquer") { router.visit(page("#avis")) }
+                    Button("Répondre, signaler ou bloquer") { router.write(.about(spot, review: r.id, author: r.author)) }
                 } label: { Image(systemName: "ellipsis").font(.body.bold()).foregroundStyle(T.cobalt).frame(width: T.tap, height: T.tap).contentShape(Rectangle()) }
                     .padding(.trailing, -T.s3).accessibilityLabel("Plus d’actions sur l’avis de \(r.author)") // les points s'alignent sur la marge
             }
@@ -274,6 +275,4 @@ struct FicheInfos: View {
         }
         .padding(.top, -T.s4)
     }
-
-    private func page(_ anchor: String) -> URL { URL(string: cafe.url.absoluteString + anchor) ?? cafe.url }
 }
