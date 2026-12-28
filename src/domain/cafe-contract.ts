@@ -1,11 +1,13 @@
 // Contrat public du détail d'un café, lu par les apps natives (docs/api-mobile.md). Fonction pure : la route lit la base et l'appelle.
 // Rien de privé ne sort d'ici : ni membre, ni source interne, ni identifiant Google. On ajoute des champs ; en retirer ou en renommer un demande `v: 2`.
 import { FIXED_OPEN, isOpen, statusAt, statusParts } from '../lib/open-status';
+import { addressLabel, splitCafeName } from '../lib/names';
 import { cafeLinks } from '../lib/linking';
 import { menuPriced, splitSection } from '../lib/menu';
 import { attrLabel } from '../lib/explore-filters';
-import { splitCafeName } from '../lib/names';
 import { partnerStickerOf, stickerPng, stickerSrc } from '../lib/stickers';
+import { BADGE_LABEL } from './cafe-badges';
+import { addressesOf, type CafeGroup } from './cafe-groups';
 import { frTypo, packTimes, photoUrl, publicSource, served, tagLabel, type CafeDetail, type CafeSummary } from './cafes';
 import type { cafeRegulars } from './leaderboard';
 import { reviewTagLabel, type listReviews, type tagCounts } from './reviews';
@@ -23,9 +25,9 @@ export function openLine(cafe: Pick<CafeDetail, 'status' | 'hours' | 'exceptions
   return { state: isOpen(s) ? 'open' : (s.state as 'closed' | 'unsure'), lead, rest: rest || null };
 }
 
-type CityCafe = Pick<CafeSummary, 'id' | 'slug' | 'name' | 'citySlug' | 'countrySlug' | 'lat' | 'lon' | 'tags'>;
+type CityCafe = Pick<CafeSummary, 'id' | 'slug' | 'name' | 'address' | 'citySlug' | 'countrySlug' | 'lat' | 'lon' | 'tags'>;
 /** Ce que la fiche web montre à un invité autour du café : habitués, avis publiés, cafés de la ville. Lu sans membre courant, donc le même pour tous. */
-export interface Around { regulars: Pick<Awaited<ReturnType<typeof cafeRegulars>>, 'crown' | 'rows'>; reviews: Awaited<ReturnType<typeof listReviews>>; reviewTags: Awaited<ReturnType<typeof tagCounts>>; city: CityCafe[] }
+export interface Around { regulars: Pick<Awaited<ReturnType<typeof cafeRegulars>>, 'crown' | 'rows'>; reviews: Awaited<ReturnType<typeof listReviews>>; reviewTags: Awaited<ReturnType<typeof tagCounts>>; city: CityCafe[]; groups: Map<string, CafeGroup> }
 
 /** Profil d'un membre, seulement s'il l'a rendu public. */
 const member = (handle: string, open: boolean, site: URL | string) => ({ handle, url: open ? new URL(`/fr/membres/${handle}/`, site).href : null });
@@ -47,6 +49,8 @@ export function cafeContract(cafe: CafeDetail, { now, site, around }: { now: Dat
       photos: cafe.photos.map((p) => ({ url: photoUrl(p), thumb: photoUrl(p, 320), large: photoUrl(p, 1080), author: p.author, platform: p.platform, alt: p.alt })),
       // PNG : ni SwiftUI ni Compose ne dessinent un SVG sans bibliothèque. Le dessin est celui de la fiche.
       sticker: sticker ? { url: stickerPng(stickerSrc(sticker)) } : null,
+      distinctions: (cafe.badges ?? []).map((kind) => ({ kind, label: BADGE_LABEL[kind] })),
+      addresses: addressesOf<CityCafe>(cafe, around.city, around.groups).map((c) => ({ ...near(c), ...addressLabel(c), current: c.id === cafe.id })),
       hours: cafe.hours.map(({ weekday, opens, closes }) => ({ weekday, opens, closes })),
       hoursVerifiedAt: cafe.hoursVerifiedAt?.toISOString() ?? null,
       hoursSource: hoursUrl ? { url: hoursUrl } : null,

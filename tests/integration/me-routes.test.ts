@@ -4,24 +4,34 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Db } from '../../src/db/client';
 import * as s from '../../src/db/schema';
 import { evaluateBadges } from '../../src/domain/badges';
+import { acceptFriend, blockRequester, dropFriend, requestFriend } from '../../src/domain/friends';
+import { loadPassport } from '../../src/domain/passport';
 import { GET as detail } from '../../src/pages/api/cafes/[city]/[cafe].json';
 import { GET as bons } from '../../src/pages/api/me/bons';
+import { GET as amis } from '../../src/pages/api/me/friends';
+import { GET as contributions } from '../../src/pages/api/me/contributions';
 import { GET as favorites } from '../../src/pages/api/me/favorites';
 import { GET as moi } from '../../src/pages/api/me/index';
 import { GET as journal } from '../../src/pages/api/me/journal';
+import { GET as month } from '../../src/pages/api/me/month';
 import { GET as passport } from '../../src/pages/api/me/passport';
+import { GET as secretPng } from '../../src/pages/api/me/secrets/[id].png';
+import { GET as settings } from '../../src/pages/api/me/settings';
 import { GET as shop } from '../../src/pages/api/me/shop';
+import { POST as claim } from '../../src/pages/api/me/stickers';
+import { GET as woffees } from '../../src/pages/api/me/woffees';
+import { GET as year } from '../../src/pages/api/me/year';
 import { SCC, SECRET_STICKERS } from '../../src/secret/scc/catalog';
 import { secretExplanation, secretLabel } from '../../src/secret/scc/i18n';
 import { apiCtx, seedUser, seedWorld } from '../helpers/fixtures';
 
 const DAY = 864e5, now = new Date(), soon = new Date(+now + 3 * DAY), later = new Date(+now + 20 * DAY), past = new Date(+now - DAY);
 const day = (n: number) => new Date(+now - n * DAY).toISOString().slice(0, 10);
-const ROUTES = { moi: [moi, ''], passport: [passport, ''], shop: [shop, ''], bons: [bons, '?cafeId=k1'], favorites: [favorites, ''], journal: [journal, '?cafeId=k1'] } as const;
+const ROUTES = { moi: [moi, ''], passport: [passport, ''], shop: [shop, ''], bons: [bons, '?cafeId=k1'], favorites: [favorites, ''], journal: [journal, '?cafeId=k1'], toutJournal: [journal, ''], annee: [year, ''], mois: [month, ''], releve: [woffees, ''], amis: [amis, ''], contributions: [contributions, ''], reglages: [settings, ''] } as const;
 type User = Awaited<ReturnType<typeof seedUser>>;
 let db: Db, ada: User, zoe: User, vide: User;
-const call = async (name: keyof typeof ROUTES, user?: User, query: string = ROUTES[name][1]) => {
-  const res = await (ROUTES[name][0] as (c: unknown) => Promise<Response>)(apiCtx(new Request(`https://wheres.coffee/api/me/${query}`), user));
+const call = async (name: keyof typeof ROUTES, user?: User, query: string = ROUTES[name][1], jar: Record<string, string> = {}) => {
+  const res = await (ROUTES[name][0] as (c: unknown) => Promise<Response>)({ ...apiCtx(new Request(`https://wheres.coffee/api/me/${query}`), user), cookies: { get: (k: string) => (jar[k] ? { value: jar[k] } : undefined) } });
   return { res, body: await res.json() as any };
 };
 const SECRETS = Object.values(SCC).flatMap((id) => [id, SECRET_STICKERS[id].name, SECRET_STICKERS[id].message, secretLabel(id, 'fr'), secretExplanation(id, 'fr')]).filter((x): x is string => !!x);
@@ -80,8 +90,9 @@ describe('lectures de membre (/api/me/)', () => {
 
   it.each(names)('%s : ni code de bon, ni clé de photo, ni donnée d’un autre membre ; la note seulement dans le journal', async (name) => {
     const text = JSON.stringify((await call(name, ada)).body);
-    for (const x of ['AAAA-1111', 'BBBB-2222', 'CCCC-3333', 'DDDD-4444', 'EEEE-5555', 'COMPTOIR5', 'cle-privee', 'NOTE-ZOE', 'dezoe', 'v4', '888777', 'zoe', '@example.com']) expect(text, x).not.toContain(x);
-    expect(text.includes('NOTE-ADA')).toBe(name === 'journal');
+    for (const x of ['AAAA-1111', 'BBBB-2222', 'CCCC-3333', 'DDDD-4444', 'EEEE-5555', 'COMPTOIR5', 'cle-privee', 'NOTE-ZOE', 'dezoe', 'v4', '888777', 'zoe', 'zoe@example.com']) expect(text, x).not.toContain(x);
+    expect(text.includes('ada@example.com')).toBe(name === 'reglages');
+    expect(text.includes('NOTE-ADA')).toBe(name === 'journal' || name === 'toutJournal');
   });
 
   it.each(names)('%s : un sticker secret pas obtenu ne dit ni nom, ni règle, ni dessin', async (name) => {
@@ -92,7 +103,7 @@ describe('lectures de membre (/api/me/)', () => {
     const spy = vi.spyOn(env.DB, 'prepare'), n: Record<string, [number, number]> = {};
     for (const name of names) { spy.mockClear(); await call(name); const guest = spy.mock.calls.length; spy.mockClear(); await call(name, ada); n[name] = [guest, spy.mock.calls.length]; }
     spy.mockRestore();
-    expect(n).toEqual({ moi: [0, 16], passport: [0, 17], shop: [1, 4], bons: [0, 1], favorites: [0, 2], journal: [0, 2] });
+    expect(n).toEqual({ moi: [0, 16], passport: [0, 17], shop: [1, 4], bons: [0, 1], favorites: [0, 2], journal: [0, 2], toutJournal: [0, 3], annee: [0, 3], mois: [0, 1], releve: [0, 10], amis: [0, 5], contributions: [0, 1], reglages: [0, 2] });
   });
 });
 
@@ -120,7 +131,7 @@ describe('Passeport', () => {
   it('sticker secret obtenu : nommé, compté, et rien des autres', async () => {
     await db.insert(s.secretStickers).values({ userId: 'ada', stickerId: SCC.zigzag, awardedAt: now });
     const { body } = await call('passport', ada), got = body.stickers.filter((x: any) => x.family === 'secret');
-    expect(got).toEqual([expect.objectContaining({ id: SCC.zigzag, art: `/api/scc/${SCC.zigzag}.svg`, seen: false })]);
+    expect(got).toEqual([expect.objectContaining({ id: SCC.zigzag, art: `/api/me/secrets/${SCC.zigzag}.png`, seen: false })]);
     expect(body.counts.stickers).toBe(2);
     expect((await db.select().from(s.secretStickers))[0].seenAt).toBeNull(); // la révélation reste à faire
     await db.update(s.secretStickers).set({ seenAt: now });
@@ -181,7 +192,6 @@ describe('À visiter et journal d’un café', () => {
     const { body } = await call('journal', ada);
     expect(body).toMatchObject({ total: 2, next: null, passages: [{ id: 'v1', status: 'confirmed', note: 'NOTE-ADA', photo: '/api/visits/v1/photo/' }, { id: 'v2', day: '2025-03', status: 'souvenir', note: null, photo: null }] });
     for (const q of ['?cafeId=k9', '?cafeId=inconnu']) expect((await call('journal', ada, q)).body).toEqual({ signedIn: true, total: 0, passages: [], next: null });
-    expect((await call('journal', ada, '')).res.status).toBe(400);
   });
   it('plus de 30 passages : deux tranches sans trou ni doublon ; le curseur d’un autre membre ne montre jamais les siens', async () => {
     const many = (userId: string, n: number) => Array.from({ length: n }, (_, i) => ({ id: `${userId}-${i}`, userId, cafeId: 'k4', visitedOn: new Date(Date.UTC(2026, 0, 1 + i)).toISOString().slice(0, 10), confirmation: 'declared' as const, createdAt: now }));
@@ -192,7 +202,184 @@ describe('À visiter et journal d’un café', () => {
     const zoes = (await call('journal', zoe, '?cafeId=k4')).body.next, got = (await call('journal', ada, `?cafeId=k4&apres=${zoes}`)).body;
     expect(got.passages.length).toBeGreaterThan(0);
     expect(got.passages.every((p: any) => p.id.startsWith('ada-'))).toBe(true);
-    expect((await call('journal', ada, "?cafeId=k4&apres=1' OR 1=1")).body.passages).toHaveLength(30); // curseur illisible : la première tranche
+    expect((await call('journal', ada, '?cafeId=k4&apres=')).body.passages).toHaveLength(30); // vide : la première tranche
+    for (const bad of ["1' OR 1=1", 'abc', first.next.slice(0, 12)]) {
+      const { res, body } = await call('journal', ada, `?cafeId=k4&apres=${encodeURIComponent(bad)}`);
+      expect([res.status, res.headers.get('cache-control'), body], bad).toEqual([400, 'private, no-store', { error: 'apres invalide' }]);
+    }
+  });
+});
+
+describe('journal complet, année, mois', () => {
+  it('journal : tout, puis filtré par statut, ville, année ; « Mes cafés » et les choix de filtres dans la première tranche', async () => {
+    const { body } = await call('toutJournal', ada);
+    expect(body.passages.map((p: any) => [p.id, p.cafe.id])).toEqual([['v1', 'k1'], ['v2', 'k1'], ['v3', 'k2']]); // sans date : en dernier
+    expect(body.filters).toEqual({ cities: [{ id: 'lg', name: 'Liège' }], years: [day(2).slice(0, 4), '2025'], statuses: ['confirmed', 'declared', 'souvenir'] });
+    expect(body.cafes).toEqual(expect.arrayContaining([expect.objectContaining({ id: 'k1', passages: 2, lastDay: day(2), status: 'confirmed' }), expect.objectContaining({ id: 'k2', passages: 1, lastDay: null, status: 'souvenir' })]));
+    const ids = async (q: string) => { const b = (await call('toutJournal', ada, q)).body; expect(b.total).toBe(b.passages.length); return b.passages.map((p: any) => p.id); };
+    expect(await ids('?statut=souvenir')).toEqual(['v2', 'v3']);
+    expect(await ids('?statut=confirmed&ville=lg')).toEqual(['v1']);
+    expect(await ids('?annee=2025')).toEqual(['v2']);
+    expect(await ids('?ville=nulle-part')).toEqual([]);
+    expect((await call('toutJournal', vide)).body).toMatchObject({ total: 0, passages: [], cafes: [], next: null });
+  });
+  it('« Mes cafés » : un souvenir daté au mois donne le mois, jamais un jour inventé ; un jour connu du même mois passe devant', async () => {
+    const v = { userId: 'vide', confirmation: 'declared' as const, createdAt: now };
+    await db.insert(s.visits).values([{ ...v, id: 'm1', cafeId: 'k1', visitedOn: '2025-03-01', retro: 'month' }, { ...v, id: 'm2', cafeId: 'k2', visitedOn: '2025-03-01', retro: 'month' }, { ...v, id: 'm3', cafeId: 'k2', visitedOn: '2025-03-02' }, { ...v, id: 'm4', cafeId: 'k3', visitedOn: '2025-04-01', retro: 'month' }, { ...v, id: 'm5', cafeId: 'k3', visitedOn: '2025-03-31' }]);
+    const { cafes, filters } = (await call('toutJournal', vide)).body;
+    expect(Object.fromEntries(cafes.map((c: any) => [c.id, c.lastDay]))).toEqual({ k1: '2025-03', k2: '2025-03-02', k3: '2025-04' });
+    expect(cafes.toSorted((a: any, b: any) => b.lastDay.localeCompare(a.lastDay)).map((c: any) => c.id)).toEqual(['k3', 'k2', 'k1']); // l'ordre de la page
+    expect(filters.years).toEqual(['2025']);
+  });
+  it('année : un écran par donnée présente, un secret compté sans être nommé ; vide sans passage', async () => {
+    await db.insert(s.secretStickers).values({ userId: 'ada', stickerId: SCC.zigzag, awardedAt: now });
+    await db.update(s.visits).set({ visitedOn: day(0) }).where(eq(s.visits.id, 'v1')); // dans l'année en cours, quel que soit le jour du test
+    const { body } = await call('annee', ada), text = JSON.stringify(body);
+    expect(body.screens.find((x: any) => x.id === 'stickers')).toMatchObject({ value: 1, note: 'Dont 1 sticker secret.' });
+    expect(body.shareText).toContain('en cafés');
+    for (const x of SECRETS) expect(text).not.toContain(JSON.stringify(x).slice(1, -1));
+    expect((await call('annee', vide)).body).toMatchObject({ passages: 0, screens: [], stickers: [] });
+  });
+  it('mois : celui demandé, jamais dans le futur ; coupé sur cet appareil, rien n’est lu', async () => {
+    expect((await call('mois', ada, '?m=2025-03')).body).toMatchObject({ off: false, month: '2025-03', label: 'mars 2025', current: false, previous: null, passages: 1, figures: [{ value: 1, unit: 'passage' }, { value: 1, unit: 'café différent' }, { value: 1, unit: 'nouveau café' }], lines: [] });
+    expect((await call('mois', ada, '?m=2999-01')).body.current).toBe(true);
+    expect((await call('mois', ada, '', { wc_manies: 'ada|off' })).body).toEqual({ signedIn: true, off: true });
+    expect((await call('mois', ada, '', { wc_manies: 'zoe|off' })).body.off).toBe(false); // le réglage d'un autre compte
+  });
+});
+
+describe('stickers en attente', () => {
+  const post = async (user?: User) => (claim as (c: unknown) => Promise<Response>)(apiCtx(new Request('https://wheres.coffee/api/me/stickers/', { method: 'POST' }), user));
+  const state = async () => ({ badges: (await db.select().from(s.userBadges)).map((b) => [b.userId, b.badgeId]).sort(), ledger: (await db.select().from(s.woffeeLedger)).map((l) => [l.userId, l.reason, l.ref, l.amount]).sort() });
+  it('attribue exactement ce que le passeport du site attribue, une seule fois, même demandé deux fois ensemble', async () => {
+    await evaluateBadges(db, 'ada');
+    const wanted = await state();
+    await db.delete(s.userBadges); await db.delete(s.woffeeLedger).where(eq(s.woffeeLedger.reason, 'badge'));
+    const answers = await Promise.all((await Promise.all([post(ada), post(ada)])).map((r) => r.json() as any));
+    expect(await state()).toEqual(wanted);
+    const told = answers.flatMap((a) => a.stickers.map((x: any) => x.id));
+    expect(told.sort()).toEqual(wanted.badges.map(([, id]) => id).sort()); // chacun annoncé une fois
+    expect((await call('passport', ada)).body.pending).toBe(false);
+    const again = await (await post(ada)).json() as any;
+    expect(again).toMatchObject({ signedIn: true, stickers: [] });
+    expect(await state()).toEqual(wanted);
+  });
+  it('secrets : les mêmes qu’à l’ouverture du passeport du site, prêts à être révélés', async () => {
+    for (let i = 1; i <= 12; i++) await db.insert(s.visits).values({ id: `p${i}`, userId: 'vide', cafeId: `k${i}`, visitedOn: day(3), confirmation: 'declared', createdAt: now });
+    const secrets = async () => (await db.select().from(s.secretStickers)).map((x) => `${x.userId} ${x.stickerId}`).sort();
+    await loadPassport(db, 'vide', { award: true });
+    const wanted = { ...await state(), secrets: await secrets() };
+    expect(wanted.secrets).toEqual([`vide ${SCC.jackpot}`]);
+    for (const t of [s.userBadges, s.secretStickers]) await db.delete(t);
+    await db.delete(s.woffeeLedger).where(eq(s.woffeeLedger.reason, 'badge'));
+    expect((await post(vide)).status).toBe(200);
+    expect({ ...await state(), secrets: await secrets() }).toEqual(wanted);
+    expect((await call('passport', vide)).body.stickers).toContainEqual(expect.objectContaining({ id: SCC.jackpot, family: 'secret', seen: false }));
+  });
+  it('trop d’appels : 429 avec un délai, rien d’attribué ; les autres membres passent', async () => {
+    const max = await seedUser(db, 'max');
+    for (let i = 0; i < 20; i++) expect((await post(max)).status).toBe(200);
+    await db.insert(s.visits).values({ id: 'trop', userId: 'max', cafeId: 'k1', visitedOn: day(1), confirmation: 'confirmed', confirmedAt: now, createdAt: now });
+    const before = await state(), res = await post(max);
+    expect([res.status, res.headers.get('retry-after')]).toEqual([429, '60']);
+    expect(await state()).toEqual(before);
+    expect((await call('passport', max)).body.pending).toBe(true);
+    expect((await post(zoe)).status).toBe(200);
+  });
+  it('sans session : 401, rien d’écrit', async () => {
+    const before = await state();
+    try { await post(); expect.unreachable(); } catch (e) { expect((e as { response: Response }).response.status).toBe(401); }
+    expect(await state()).toEqual(before);
+  });
+});
+
+it('image d’un sticker secret : pour qui l’a, et la même 404 pour tous les autres cas', async () => {
+  await db.insert(s.secretStickers).values({ userId: 'ada', stickerId: SCC.zigzag, awardedAt: now });
+  const get = async (id: string, user?: User) => { const r = await (secretPng as (c: unknown) => Promise<Response>)(apiCtx(new Request('https://wheres.coffee/x'), user, { id })); return { r, bytes: new Uint8Array(await r.arrayBuffer()) }; };
+  const ok = await get(SCC.zigzag, ada);
+  expect([ok.r.status, ok.r.headers.get('content-type'), ok.r.headers.get('cache-control'), [...ok.bytes.slice(1, 4)]]).toEqual([200, 'image/png', 'private, max-age=86400', [80, 78, 71]]);
+  const no = await Promise.all([get(SCC.zigzag, zoe), get(SCC.zigzag), get(SCC.jackpot, ada), get('inconnu', ada), get('../catalog', ada)]);
+  for (const x of no) expect([x.r.status, new TextDecoder().decode(x.bytes), x.r.headers.get('cache-control')]).toEqual([404, 'Introuvable', 'private, no-store']);
+  // Chaque secret a son image, et aucune n'est dans public/.
+  await db.insert(s.secretStickers).values(Object.values(SCC).map((stickerId) => ({ userId: 'vide', stickerId, awardedAt: now })));
+  for (const id of Object.values(SCC)) expect((await get(id, vide)).r.status, id).toBe(200);
+  expect(Object.keys(import.meta.glob('/public/**/scc_*'))).toEqual([]);
+});
+
+describe('relevé, amis, contributions, réglages', () => {
+  it('relevé : du plus récent au plus ancien, solde courant ; règles dans la Boutique, aussi pour un invité', async () => {
+    await db.insert(s.woffeeLedger).values({ id: 'l3', userId: 'ada', amount: -75, reason: 'sticker', ref: 'sticker:premium-solo', createdAt: new Date(+now + 1000) });
+    expect((await call('releve', ada)).body).toMatchObject({ woffees: 125, entries: [{ label: 'Sticker Solo', amount: -75, balance: 125 }, { amount: 200, balance: 200 }] });
+    expect((await call('shop')).body.rules[0]).toEqual({ woffees: 30, label: 'Première visite confirmée sur place d’un café' });
+  });
+  it('amis : un ami qui cache ses passages n’a ni nombre ni café ; un inconnu ne voit rien', async () => {
+    await db.update(s.user).set({ handle: 'zoe-h', friendsHideVisits: true }).where(eq(s.user.id, 'zoe'));
+    await db.update(s.visits).set({ confirmation: 'confirmed', confirmedAt: now }).where(eq(s.visits.id, 'v4'));
+    await db.insert(s.friendships).values({ id: 'f1', fromId: 'ada', toId: 'zoe', toHandle: 'zoe-h', createdAt: now, acceptedAt: now } as never);
+    expect((await call('amis', ada)).body.friends).toEqual([{ id: 'f1', name: 'zoe-h', url: null, cafes: null, last: [] }]);
+    await db.update(s.user).set({ friendsHideVisits: false }).where(eq(s.user.id, 'zoe'));
+    expect((await call('amis', ada)).body.friends).toEqual([{ id: 'f1', name: 'zoe-h', url: null, cafes: 1, last: [{ name: 'Café 1', url: '/fr/belgique/liege/cafe-1/', week: expect.any(String) }] }]);
+    expect((await call('amis', vide)).body).toMatchObject({ incoming: [], outgoing: [], friends: [], board: [] });
+  });
+  describe('amis : ce que la page tait', () => {
+    beforeEach(async () => { for (const id of ['ada', 'zoe', 'vide']) await db.update(s.user).set({ handle: `${id}-h` }).where(eq(s.user.id, id)); });
+    const demand = async (from: string, to: string) => (await requestFriend(db, from, `${to}-h`)).id;
+    it('je cache mes passages : je ne vois plus ceux de mes amis, ni le classement', async () => {
+      await db.update(s.visits).set({ confirmation: 'confirmed', confirmedAt: now }).where(eq(s.visits.id, 'v4'));
+      const id = await demand('ada', 'zoe');
+      await acceptFriend(db, 'zoe', id);
+      expect((await call('amis', ada)).body).toMatchObject({ hidesVisits: false, friends: [{ cafes: 1 }] });
+      await db.update(s.user).set({ friendsHideVisits: true }).where(eq(s.user.id, 'ada'));
+      expect((await call('amis', ada)).body).toMatchObject({ hidesVisits: true, friends: [{ id, name: 'zoe-h', cafes: null, last: [] }], board: [] });
+      expect((await call('amis', zoe)).body.friends).toEqual([{ id, name: 'ada-h', url: null, cafes: null, last: [] }]);
+    });
+    it('demande refusée ou d’un membre bloqué : absente chez moi, toujours « envoyée » chez l’autre', async () => {
+      const refused = await demand('zoe', 'ada'), blocked = await demand('vide', 'ada');
+      expect((await call('amis', ada)).body.incoming).toHaveLength(2);
+      await dropFriend(db, 'ada', refused);
+      await blockRequester(db, 'ada', blocked);
+      expect((await call('amis', ada)).body).toMatchObject({ incoming: [], outgoing: [], friends: [] });
+      expect((await call('moi', ada)).body.counts.friendRequests).toBe(0);
+      expect((await call('amis', zoe)).body.outgoing).toEqual([{ id: refused, name: 'ada-h' }]);
+      expect((await call('amis', vide)).body.outgoing).toEqual([{ id: blocked, name: 'ada-h' }]);
+    });
+    it('demande à un pseudo inexistant : la même forme qu’à un pseudo qui existe', async () => {
+      const real = await demand('ada', 'zoe'), ghost = await demand('ada', 'personne');
+      const { outgoing } = (await call('amis', ada)).body;
+      expect(outgoing.toSorted((a: any, b: any) => a.name.localeCompare(b.name))).toEqual([{ id: ghost, name: 'personne-h' }, { id: real, name: 'zoe-h' }]);
+    });
+    it('ancien ami : plus rien, ni chez l’un ni chez l’autre', async () => {
+      await db.update(s.visits).set({ confirmation: 'confirmed', confirmedAt: now }).where(eq(s.visits.id, 'v4'));
+      const id = await demand('ada', 'zoe');
+      await acceptFriend(db, 'zoe', id);
+      await dropFriend(db, 'zoe', id);
+      for (const u of [ada, zoe]) expect((await call('amis', u)).body).toMatchObject({ incoming: [], outgoing: [], friends: [], board: [] });
+    });
+  });
+  it('contributions : refus avec le mot de la rédaction ; pas de lien vers une fiche en brouillon', async () => {
+    const c = { userId: 'ada', payload: { kind: 'hours' } as never, createdAt: now, updatedAt: now };
+    await db.update(s.cafes).set({ status: 'draft' }).where(eq(s.cafes.id, 'k9'));
+    await db.insert(s.contributions).values([{ ...c, id: 'r1', kind: 'hours', cafeId: 'k1', clientKey: 'r1', status: 'refused', memberReason: 'MOT-REDACTION' }, { ...c, id: 'r2', kind: 'hours', cafeId: 'k9', clientKey: 'r2', status: 'pending' }] as never);
+    const rows = (await call('contributions', ada)).body.contributions, by = (id: string) => rows.find((x: any) => x.id === id);
+    await db.update(s.cafes).set({ status: 'published' }).where(eq(s.cafes.id, 'k9')); // la base est commune au fichier
+    expect(by('r1')).toMatchObject({ url: '/fr/belgique/liege/cafe-1/', status: 'refused', canWithdraw: false, message: { body: expect.stringContaining('MOT-REDACTION') } });
+    expect(by('r2')).toMatchObject({ name: 'Café 9', url: null, message: null, canWithdraw: true });
+  });
+  it('réglages : un membre bloqué à profil privé reste « Membre », un profil public garde son pseudo', async () => {
+    await db.update(s.user).set({ handle: 'zoe-cachee' }).where(eq(s.user.id, 'zoe'));
+    await db.update(s.user).set({ handle: 'vide-public', profilePublic: true }).where(eq(s.user.id, 'vide'));
+    await db.insert(s.userBlocks).values(['zoe', 'vide'].map((blockedId) => ({ blockerId: 'ada', blockedId, createdAt: now })));
+    const { body } = await call('reglages', ada);
+    expect(Object.fromEntries(body.blocked.map((b: any) => [b.id, b.name]))).toEqual({ zoe: 'Membre', vide: 'vide-public' });
+    expect(JSON.stringify(body)).not.toContain('zoe-cachee');
+  });
+  it('contributions : les miennes, avec le mot de la rédaction ; jamais celles d’un autre', async () => {
+    const c = { kind: 'new_place' as const, payload: { kind: 'new_place', name: 'Chez Test', city: 'Liège' } as never, createdAt: now, updatedAt: now };
+    await db.insert(s.contributions).values([{ ...c, id: 'c1', userId: 'ada', clientKey: 'a', status: 'pending' }, { ...c, id: 'c2', userId: 'zoe', clientKey: 'b', status: 'pending' }] as never);
+    expect((await call('contributions', ada)).body.contributions).toEqual([expect.objectContaining({ id: 'c1', name: 'Chez Test', url: null, status: 'pending', message: null, canWithdraw: true })]);
+  });
+  it('réglages : ceux du compte et ceux de cet appareil', async () => {
+    expect((await call('reglages', ada, '', { wc_pres: 'ada|off', wc_manies: 'zoe|off' })).body).toMatchObject({ email: 'ada@example.com', handle: null, profilePublic: false, blocked: [], device: { dhab: true, dhabSince: null, manies: true, pres: false } });
   });
 });
 

@@ -32,7 +32,7 @@ export const onRequest: MiddlewareHandler = async (ctx, next) => {
     // Une panne de lecture laisse le membre invité le temps de la requête, mais elle se voit dans les journaux (message seul, jamais le cookie).
     const s = await getAuth(env, ctx.request.url).api.getSession({ headers: ctx.request.headers, returnHeaders: true })
       .catch((e) => { console.error('[auth] lecture de session impossible :', e instanceof Error ? e.message : e); return 'panne' as const; });
-    if (s === 'panne' && ctx.request.method === 'GET' && SAYS_SIGNED_IN.test(path)) return Response.json({ error: 'indisponible' }, { status: 503, headers: { 'retry-after': '30', 'cache-control': 'private, no-store', 'x-content-type-options': 'nosniff' } });
+    if (s === 'panne' && (ctx.request.method === 'GET' || path.startsWith('/api/me/')) && SAYS_SIGNED_IN.test(path)) return Response.json({ error: 'indisponible' }, { status: 503, headers: { 'retry-after': '30', 'cache-control': 'private, no-store', 'x-content-type-options': 'nosniff' } });
     if (s !== 'panne') {
       ctx.locals.user = s.response?.user ?? null;
       ctx.locals.sessionStart = s.response?.session.createdAt;

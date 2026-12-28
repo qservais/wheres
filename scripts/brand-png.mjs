@@ -34,6 +34,13 @@ for (const sub of ['', 'quartiers/', 'partenaires/', 'eclaireurs/', 'premium/'])
   }
 }
 
+// Écrans natifs du Passeport : timbres de ville (src/lib/city-stamps.ts stampPng), et stickers secrets, hors de public/ : /api/me/secrets/ ne les sert qu'à qui les a.
+mkdirSync(new URL('city-stamps/png/', dir), { recursive: true });
+for (const f of readdirSync(new URL('city-stamps/', dir)).filter((x) => x.endsWith('.svg'))) await sharp(readFileSync(new URL(`city-stamps/${f}`, dir)), { density: 216 }).resize(800, 800, { fit: 'inside' }).png({ palette: true }).toFile(out(`city-stamps/png/${f.replace('.svg', '.png')}`));
+const secret = new URL('../src/secret/scc/', import.meta.url);
+mkdirSync(new URL('png/', secret), { recursive: true });
+for (const f of readdirSync(secret).filter((x) => x.endsWith('.svg'))) await sharp(readFileSync(new URL(f, secret)), { density: 144 }).resize(408, 408, { fit: 'contain', background: '#0000' }).png({ palette: true }).toFile(new URL(`png/${f.replace('.svg', '.png')}`, secret).pathname);
+
 // Icône de l'app iPhone et sources de `npm run assets` (mobile/). Android garde le personnage entier, que son masque et sa parallaxe ne coupent pas.
 const mobile = new URL('../mobile/', import.meta.url);
 for (const f of ['assets/icon-only.png', 'ios/App/App/Assets.xcassets/AppIcon.appiconset/AppIcon-512@2x.png']) await render('app-icon.svg', 1024).flatten().toFile(new URL(f, mobile).pathname);

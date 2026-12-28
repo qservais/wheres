@@ -62,6 +62,27 @@ export function shareText(m: Manies) {
 /** Le mois demandé, borné : ni futur, ni mal écrit. Défaut : le mois en cours à Bruxelles. */
 export const pickMonth = (asked: string | null, now: Date) => { const cur = local(now).day.slice(0, 7); return asked && /^\d{4}-(0[1-9]|1[0-2])$/.test(asked) && asked <= cur ? asked : cur; };
 
+/** La feuille d'un mois : ses chiffres, ses manies nettes, et les mois voisins. */
+export function monthStory(journal: MonthVisit[], asked: string | null, now: Date) {
+  const cur = pickMonth(null, now), month = pickMonth(asked, now);
+  // Les mois voisins qui ont quelque chose à raconter, et toujours le mois en cours.
+  const months = [...new Set([...journal.filter((v) => v.retro !== 'unknown').map((v) => v.visitedOn.slice(0, 7)).filter((x) => x <= cur), cur])].sort();
+  const m = manies(month, journal), s = (n: number, one: string, many = `${one}s`) => (n > 1 ? many : one);
+  const figures = [
+    [m.passages, s(m.passages, 'passage')],
+    [m.cafes, s(m.cafes, 'café différent', 'cafés différents')],
+    ...(m.nouveaux ? [[m.nouveaux, s(m.nouveaux, 'nouveau café', 'nouveaux cafés')]] : []),
+  ] as [number, string][];
+  // Chaque part dit son dénominateur : « 4 de tes 6 boissons notées, soit 67 % ».
+  const of = (p: { n: number; sur: number }, what: string) => `${p.n} de tes ${p.sur} ${what}, soit ${pct(p)} %`;
+  const lines = [
+    m.boisson && { id: 'boisson', t: 'Ta boisson du mois', v: m.boisson.label, d: of(m.boisson, 'boissons notées') },
+    m.quartier && { id: 'quartier', t: 'Ton quartier', v: m.quartier.key, d: of(m.quartier, m.jours === m.passages ? 'passages' : 'passages datés au jour') },
+    m.creneau && { id: 'creneau', t: 'Ton créneau', v: m.creneau.key, d: of(m.creneau, 'tampons sur place') },
+  ].flatMap((l) => l || []);
+  return { month, cur, prev: months.findLast((x) => x < month), next: months.find((x) => x > month), label: monthLabel(month), m, figures, lines };
+}
+
 export async function loadJournal(db: Db, userId: string): Promise<MonthVisit[]> {
   return db.select({
     cafeId: visits.cafeId, cafe: cafes.name, quartier: cafes.quartier, visitedOn: visits.visitedOn, confirmation: visits.confirmation,

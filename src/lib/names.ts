@@ -11,5 +11,11 @@ const plain = (s: string) => ` ${s.normalize('NFD').replace(/\p{M}/gu, '').toLow
 /** L'antenne ne dit rien de plus que l'adresse (« rue des Guillemins » pour « Rue des Guillemins 106 ») : l'adresse seule suffit. */
 export const branchInAddress = (branch: string, address: string) => plain(address).includes(plain(branch));
 
+/** Une adresse parmi celles d'une même maison : l'antenne si elle dit quelque chose de plus que l'adresse, sinon l'adresse seule. */
+export function addressLabel(c: { name: string; address: string }) {
+  const { branch } = splitCafeName(c.name), named = !!branch && !branchInAddress(branch, c.address);
+  return { label: named ? branch : c.address, detail: named ? c.address : null };
+}
+
 /** Titre affiché : jamais de retour à la ligne juste après un trait d'union (« BASH- / O »). Ajoute un gluon invisible (U+2060). */
 export const keepHyphens = (s: string) => s.replace(/-(?=\S)/g, '-\u2060');

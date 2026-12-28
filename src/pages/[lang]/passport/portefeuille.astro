@@ -7,44 +7,19 @@ import Bon from '../../../components/Bon.astro';
 import Icon from '../../../components/Icon.astro';
 import { requireUser } from '../../../auth/guards';
 import { getDb } from '../../../db/client';
-import { evaluateBadges } from '../../../domain/badges';
-import { listVisits } from '../../../domain/collection';
-import { myRedemptions } from '../../../domain/shop';
-import { ledger, WOFFEE_RULES } from '../../../domain/woffees';
+import { loadReleve } from '../../../domain/releve';
+import { WOFFEE_RULES } from '../../../domain/woffees';
 import { isPublishedLang, t } from '../../../lib/i18n';
-import { bonState, offerText } from '../../../lib/offers';
-import { ownedSticker } from '../../../lib/stickers';
+import { bonState } from '../../../lib/offers';
 
 const { lang } = Astro.params;
 if (!isPublishedLang(lang)) return new Response(null, { status: 404 });
 const user = requireUser(Astro);
 const db = getDb(env);
-const { info } = await evaluateBadges(db, user.id, new Date(), { award: false }); // libellés seulement
-const [history, entries, redemptions] = await Promise.all([listVisits(db, user.id), ledger(db, user.id), myRedemptions(db, user.id)]);
-
-const visitName = new Map(history.map((v) => [v.id, v.cafeName]));
-const cafeById = new Map(history.map((v) => [v.cafeId, v.cafeName]));
-const offerName = new Map(redemptions.map((r) => [r.id, offerText(r.title)]));
+const { releve, solde, redemptions } = await loadReleve(db, user.id);
 // À utiliser d'abord ; utilisés et expirés à part, pour qu'on ne cherche pas son bon parmi les anciens. Du plus récent au plus ancien.
 const bons = redemptions.filter((r) => bonState(r) === 'active');
 const past = redemptions.filter((r) => bonState(r) !== 'active');
-const refLabel = (reason: string, ref: string) => {
-  if (reason === 'badge') return `Sticker ${info[ref]?.family === 'ville' ? `${info[ref].name} (${info[ref].city})` : info[ref]?.name ?? 'obtenu'}`;
-  if (reason === 'redemption') return `Échange : ${offerName.get(ref) ?? 'offre'}`;
-  if (reason === 'sticker') return `Sticker ${ownedSticker(ref.slice('sticker:'.length))?.info.name ?? 'de la boutique'}`;
-  if (reason.startsWith('review')) return reason === 'review' ? 'Avis publié' : 'Avis retiré';
-  if (reason === 'streak') return `Série de ${ref.slice('streak:'.length)} semaines`;
-  if (reason === 'quest') return 'Quête de la semaine';
-  if (reason === 'crown') return `Couronne du comptoir${cafeById.get(ref.slice('crown:'.length)) ? ` chez ${cafeById.get(ref.slice('crown:'.length))}` : ''}`;
-  const cafe = visitName.get(ref);
-  if (reason === 'visit_reversal') return 'Visite supprimée';
-  if (reason === 'retro') return `Souvenir${cafeById.get(ref.slice('retro:'.length)) ? ` de ${cafeById.get(ref.slice('retro:'.length))}` : ''}`;
-  if (reason === 'visit_upgrade') return `Présence confirmée${cafe ? ` chez ${cafe}` : ''}`;
-  return `Visite${cafe ? ` chez ${cafe}` : ''}`;
-};
-let run = 0;
-const releve = entries.map((e) => ({ ...e, label: refLabel(e.reason, e.ref), solde: (run += e.amount) })).reverse();
-const solde = run;
 const shortDate = (d: Date) => d.toLocaleDateString('fr-BE', { day: '2-digit', month: '2-digit', year: '2-digit', timeZone: 'Europe/Brussels' });
 const u = (p: string) => `/${lang}/${p}`;
 const error = Astro.url.searchParams.get('erreur'); // refus de /api/shop/used, sans JS

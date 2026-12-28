@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { cafeContract, type Around } from '../../src/domain/cafe-contract';
+import { BADGE_LABEL } from '../../src/domain/cafe-badges';
 import type { CafeDetail } from '../../src/domain/cafes';
 import { PARTNER_STICKERS } from '../../src/lib/stickers';
 
@@ -30,7 +31,8 @@ const around: Around = {
   regulars: { crown: { userId: 'membre-prive-1', handle: 'ada', days: 4, public: true }, rows: [{ rank: 1, handle: 'ada', days: 4, public: true }, { rank: 2, handle: 'zoe', days: 1, public: false }] },
   reviews: [{ id: 'av1', body: 'Très bon filtre.', tags: ['filtre'], createdAt: new Date('2026-06-01T08:00:00Z'), updatedAt: new Date('2026-06-02T08:00:00Z'), author: 'ada', handle: 'ada', reply: { body: 'Merci !', createdAt: new Date('2026-06-03T08:00:00Z') } }],
   reviewTags: [{ tag: 'filtre', count: 1 }],
-  city: [{ ...cafe(), id: '01VOISIN', slug: 'voisin', name: 'Voisin', lat: 50.648 }, { ...cafe(), id: '01LOIN', slug: 'loin', name: 'Loin', tags: ['terrasse'], lat: 50.7 }, ...['a', 'b'].map((k) => ({ ...cafe(), id: k, slug: k, name: k, tags: [], lat: 50.6475 }))],
+  groups: new Map([['01TEST', 'balio'], ['01VOISIN', 'balio'], ['01LOIN', 'autre']].map(([id, g]) => [id, { id: g, slug: g, name: g, cityId: 'lg' }])),
+  city: [{ ...cafe(), id: '01VOISIN', slug: 'voisin', name: 'Baliô Café (Médiacité)', address: 'Boulevard Poincaré 7', lat: 50.648 }, { ...cafe(), id: '01LOIN', slug: 'loin', name: 'Loin', tags: ['terrasse'], lat: 50.7 }, ...['a', 'b'].map((k) => ({ ...cafe(), id: k, slug: k, name: k, tags: [], lat: 50.6475 }))],
 };
 const build = (over: Partial<CafeDetail> = {}, now = at('10:00')) => cafeContract(cafe({ tags: ['specialty', 'inconnu'], ...over }), { now, site: SITE, around });
 
@@ -51,6 +53,7 @@ describe('contrat du détail d’un café (v1)', () => {
         description: 'string', priceNote: 'string',
         photos: [{ url: 'string', thumb: 'string', large: 'string', author: 'string', platform: 'string', alt: 'string' }],
         sticker: 'null',
+        distinctions: [{ kind: 'string', label: 'string' }], addresses: [{ id: 'string', slug: 'string', name: 'string', citySlug: 'string', countrySlug: 'string', label: 'string', detail: 'string', current: 'boolean' }],
         hours: [{ weekday: 'number', opens: 'string', closes: 'string' }], hoursVerifiedAt: 'string', hoursSource: { url: 'string' },
         exceptions: [{ date: 'string', closed: 'boolean', opens: 'null', closes: 'null', note: 'string', source: 'string' }],
         open: { state: 'string', lead: 'string', rest: 'string' },
@@ -125,6 +128,13 @@ describe('contrat du détail d’un café (v1)', () => {
   it('sticker : seulement pour un café partenaire, en PNG et en chemin relatif', () => {
     expect(build().cafe.sticker).toBeNull();
     expect(build({ id: PARTNER_STICKERS[0].cafeId }).cafe.sticker).toEqual({ url: '/brand/stickers/png/partenaires/sticker-yoshclub.png' });
+  });
+
+  it('distinctions du guide, et toutes les adresses de la même maison, celle-ci comprise', () => {
+    const { distinctions, addresses } = build().cafe;
+    expect(distinctions).toEqual([{ kind: 'new', label: BADGE_LABEL.new }]);
+    expect(addresses).toMatchObject([{ id: '01VOISIN', label: 'Médiacité', detail: 'Boulevard Poincaré 7', current: false }, { id: '01TEST', label: 'Rue Hors-Château 5', detail: null, current: true }]);
+    expect(build({ id: 'seul' }).cafe.addresses).toEqual([]);
   });
 
   it('source des horaires : seulement une page publique, jamais « owner » ni notre méthode', () => {

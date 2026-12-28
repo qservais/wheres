@@ -6,7 +6,7 @@ import { activeOffers, myRedemptions, myStickers, stickerOfBon, stickerSections,
 import { bonState } from '../../lib/offers';
 import { partnerStickerOf, stickerSrc } from '../../lib/stickers';
 import { balance, WOFFEE_RULES } from '../../domain/woffees';
-import { STREAK_TIERS } from '../../domain/streak';
+import { GAIN_NOTE, gainRules } from '../../domain/releve';
 import { isPublishedLang, t } from '../../lib/i18n';
 import { OG_ALT, ogImage } from '../../lib/og';
 import Bon from '../../components/Bon.astro';
@@ -33,15 +33,7 @@ const ticket = mine.find((r) => r.id === Astro.url.searchParams.get('echange'));
 const ticketSticker = user && ticket ? await stickerOfBon(db, user.id, ticket) : null;
 const error = Astro.url.searchParams.get('erreur');
 const R = WOFFEE_RULES;
-const rules = [
-  [`+${R.firstConfirmedVisit}`, 'Première visite confirmée sur place d’un café'],
-  [`+${R.repeatConfirmedVisit}`, 'Nouvelle visite confirmée du même café, un autre jour'],
-  [`+${R.declaredVisit}`, 'Visite notée, sans confirmation, une fois par café'],
-  [`+${R.firstReview}`, 'Premier avis sur un café'],
-  [`+${R.badge}`, 'Chaque sticker gagné'],
-  [`+${R.streak}`, `Série de ${new Intl.ListFormat('fr').format(STREAK_TIERS.map(String))} semaines avec un café confirmé, une fois par palier`],
-  [`+${R.quest}`, 'Quête de la semaine réussie, une fois par semaine'],
-];
+const rules = gainRules();
 ---
 <Base lang={lang} title="Boutique" description="Échange tes woffees, les points de la maison, contre des stickers pour ton passeport et les offres des cafés partenaires." canonical={new URL(self, Astro.site).href} ogImage={ogImage('boutique', OG_ALT.boutique)}>
   <div class="shop">
@@ -150,9 +142,9 @@ const rules = [
         <p class="gain-note" aria-hidden="true"><span class="hand">Première visite confirmée : {R.firstConfirmedVisit / R.declaredVisit}× plus qu’une visite notée.</span></p>
       </div>
       <table class="rules">
-        <tbody>{rules.map(([n, what]) => <tr><td>{n}</td><th scope="row">{what}</th></tr>)}</tbody>
+        <tbody>{rules.map(([n, what]) => <tr><td>+{n}</td><th scope="row">{what}</th></tr>)}</tbody>
       </table>
-      <p class="small">Un café rapporte au plus une fois par jour. Un « j’aime » ne rapporte rien. Supprimer une visite ou un avis annule ses woffees.</p>
+      <p class="small">{GAIN_NOTE}</p>
     </section>
   </div>
 </Base>

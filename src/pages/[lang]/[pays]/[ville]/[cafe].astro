@@ -30,7 +30,7 @@ import { cityProgress } from '../../../../domain/collection';
 import { todayInBrussels } from '../../../../domain/secret-stickers';
 import { lastVisitLine, visitStatus } from '../../../../lib/cafe-status';
 import { partnerStickerOf } from '../../../../lib/stickers';
-import { groupsOf } from '../../../../domain/cafe-groups';
+import { addressesOf, groupsOf } from '../../../../domain/cafe-groups';
 import { visitedCafeIds } from '../../../../domain/cafes';
 import { cafeLinks } from '../../../../lib/linking';
 import { cafeData } from '../../../../lib/once';
@@ -39,7 +39,7 @@ import { menuPriced } from '../../../../lib/menu';
 import { FIXED_OPEN } from '../../../../lib/open-status';
 import { ECLAIREURS } from '../../../../lib/features';
 import { isPublishedLang, t } from '../../../../lib/i18n';
-import { branchInAddress, keepHyphens, splitCafeName } from '../../../../lib/names';
+import { addressLabel, branchInAddress, keepHyphens, splitCafeName } from '../../../../lib/names';
 import { cafeDescription, cafeTitle, jsonLdBreadcrumb, jsonLdCafe } from '../../../../lib/seo';
 import { cityPages } from '../../../../lib/themes';
 
@@ -61,8 +61,7 @@ const ogImage = cafe.photo && { alt: cafe.photo.alt, ...((!user && await env.MED
 const others = listed.filter((c) => c.id !== cafe.id);
 // Enseigne multi-adresses : chaque adresse garde sa fiche (URL canonique, QR, check-in) ; on liste ses sœurs.
 const group = groups.get(cafe.id) ?? null;
-const siblings = group ? others.filter((o) => groups.get(o.id)?.id === group.id) : [];
-const addresses = siblings.length ? [cafe, ...siblings].sort((a, b) => a.name.localeCompare(b.name, 'fr')) : [];
+const addresses = addressesOf<(typeof listed)[number]>(cafe, others, groups);
 const seen = user && addresses.length ? await visitedCafeIds(db, user.id) : null;
 const links = cafeLinks(cafe, others); // maillage : 3 plus proches, puis 3 qui partagent une envie (sans doublon)
 
@@ -195,11 +194,11 @@ const passStatus = (v: (typeof mine)[number]) => visitStatus({ confirmation: v.c
             <section class="addresses" aria-labelledby="choose" data-addresses>
               <SectionLabel id="choose" text="Choisir une adresse" />
               <ul role="list">
-                {addresses.map((a) => { const here = a.id === cafe.id; const done = seen?.has(a.id); const b = splitCafeName(a.name).branch; const named = b && !branchInAddress(b, a.address); return (
+                {addresses.map((a) => { const here = a.id === cafe.id; const done = seen?.has(a.id); const { label, detail } = addressLabel(a); return (
                   <li>
                     <a href={`${cityPath}${a.slug}/`} aria-current={here ? 'page' : undefined} class:list={['addr-card', { here }]}>
-                      <span class="a-name">{named ? b : a.address}</span>
-                      {named && <span class="a-addr">{a.address}</span>}
+                      <span class="a-name">{label}</span>
+                      {detail && <span class="a-addr">{detail}</span>}
                       <span class="a-foot">
                         {seen && <span class:list={['a-state', { done }]}>{done ? 'Visitée' : 'À découvrir'}</span>}
                         {here && <span class="visually-hidden">Adresse sélectionnée</span>}

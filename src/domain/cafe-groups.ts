@@ -32,5 +32,11 @@ export function groupByBrand<T extends { id: string; citySlug: string }>(list: T
   return [...out.values()];
 }
 
+/** Toutes les adresses listées de la maison d'un café, la sienne comprise, par nom ; vide s'il est seul. */
+export function addressesOf<T extends { id: string; name: string }>(cafe: T, city: T[], groups: Map<string, CafeGroup>): T[] {
+  const group = groups.get(cafe.id), siblings = group ? city.filter((o) => o.id !== cafe.id && groups.get(o.id)?.id === group.id) : [];
+  return siblings.length ? [cafe, ...siblings].sort((a, b) => a.name.localeCompare(b.name, 'fr')) : [];
+}
+
 /** « 1/2 visitées » : adresses visitées de l'enseigne, chacune comptée à part. */
 export const visitedCount = (members: { id: string }[], visited: Set<string>) => members.filter((m) => visited.has(m.id)).length;
