@@ -23,6 +23,6 @@ export const screenName = (p: Payload, cafe?: string) => cafe ?? (p.kind === 'ne
 export const actorName = (actor: string | null, me: string) => (actor === me ? 'toi' : actor === OPS_ACTOR ? 'Claude' : 'la rédaction');
 /** Une ligne du tableau « avant, après », avec les mots et les dates du site. */
 export const cells = (kind: ContributionKind, p: Payload, r: { label: string | null; before: string; after: string }) => ({
-  label: r.label ?? t('fr', p.kind === 'attribute' ? `contrib.attr.${p.attribute}` : `contrib.kind.${kind}`), before: frDates(r.before), after: p.kind === 'attribute' ? r.after.split(' : ')[1] : frDates(r.after), changed: r.before !== r.after,
+  label: r.label ? frDates(r.label) : t('fr', p.kind === 'attribute' ? `contrib.attr.${p.attribute}` : `contrib.kind.${kind}`), before: frDates(r.before), after: p.kind === 'attribute' ? r.after.split(' : ')[1] : frDates(r.after), changed: r.before !== r.after,
 });
 export const undoNote = (p: Payload, published: boolean) => `${p.kind === 'photo' && published ? 'La photo quitte la fiche. Tu peux la remettre pendant 90 jours.' : p.kind === 'new_place' || p.kind === 'other' ? 'La fiche du café ne bouge pas.' : 'La fiche reprend sa valeur d’avant.'} Les stickers du membre restent.`;

@@ -23,6 +23,8 @@ export const holidayNote = (day: string) => { const h = holiday(day); return h ?
 
 /** « 18 h », « 18 h 30 » : la ligne d'une carte est courte. */
 export const heure = (m: number) => { const h = Math.floor(m / 60) % 24, r = m % 60; return !h && !r ? 'minuit' : `${h}\u202Fh${r ? `\u202F${String(r).padStart(2, '0')}` : ''}`; };
+/** « 9 h–12 h 30 » : un créneau aussi court, pour la Gestion et l'espace gérant. */
+export const plage = (opens: string, closes: string) => `${heure(mins(opens))}–${heure(mins(closes))}`;
 
 /** Créneaux d'un jour en minutes (au-delà de 1440 : après minuit), ou null si on ne sait pas : horaires absents, ou férié non confirmé. */
 export function slots(t: Times, day: string): [number, number][] | null {

@@ -6,7 +6,7 @@ import { getDb } from '../../../db/client';
 import { OpsError } from '../../../domain/cafe-ops';
 import { acceptContribution, closeContribution, closeTwins, reopenContribution, reviewContribution, undoContribution } from '../../../domain/contribution-review';
 import { queueView } from '../../../domain/gestion-view';
-import { CONTRIBUTIONS_PATH, FLASH, type Flash } from '../../../lib/gestion';
+import { CONTRIBUTIONS_PATH, FLASH, type Flash, frDates } from '../../../lib/gestion';
 import { memberError, memberJson, wantsJson } from '../../../lib/member-json';
 
 /** La file, pour l'app. Mêmes filtres que la page : statut, type, ville, cafe. */
@@ -42,7 +42,7 @@ export const POST: APIRoute = async (ctx) => {
   let flash: Flash;
   try { flash = { ok: true, text: await run() }; } catch (e) {
     if (!(e instanceof OpsError)) throw e;
-    flash = { ok: false, text: e.web };
+    flash = { ok: false, text: frDates(e.web) };
   }
   if (wantsJson(ctx.request)) return flash.ok ? Response.json({ message: flash.text }) : memberError(422, flash.text);
   ctx.cookies.set(FLASH, flash, { path: CONTRIBUTIONS_PATH, maxAge: 60, httpOnly: true, secure: true, sameSite: 'lax' });
