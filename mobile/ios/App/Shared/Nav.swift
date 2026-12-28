@@ -81,12 +81,12 @@ extension ShopScreen {
 extension Screen {
     /// L'écran natif qui remplace une page du site, s'il y en a un.
     init?(site path: String) {
-        if let s = MeScreen(site: path) { self = .me(s) } else if let s = ShopScreen(site: path) { self = .shop(s) } else if let s = PassportScreen(path) { self = .passport(s) } else { return nil }
+        if let s = MeScreen(site: path) { self = .me(s) } else if let s = ShopScreen(site: path) { self = .shop(s) } else if let s = PassportScreen(path) { self = .passport(s) } else if let s = ClubScreen(path) { self = .club(s) } else { return nil }
     }
     /// L'adresse du site que cet écran remplace.
-    var site: String? { switch self { case .me(let s): s.rawValue; case .shop(let s): s.site; case .cafe, .list, .web, .passport: nil } }
+    var site: String? { switch self { case .me(let s): s.rawValue; case .shop(let s): s.site; case .cafe, .list, .web, .passport, .club: nil } }
     /// Il montre ce qui est au membre.
-    var isMembers: Bool { switch self { case .me, .shop, .passport: true; case .cafe, .list, .web: false } }
+    var isMembers: Bool { switch self { case .me, .shop, .passport: true; case .club(let s): s.isPersonal; case .cafe, .list, .web: false } }
 }
 
 struct Nav: Codable, Equatable {
@@ -122,6 +122,7 @@ struct Nav: Codable, Equatable {
         case .list: return false
         case .me, .shop: return Screen(site: path) == screen
         case .passport(let s): return s.same(as: PassportScreen(path))
+        case .club(let s): return s.same(as: ClubScreen(path))
         case nil: return SitePath.root(path) == t
         }
     }
@@ -149,9 +150,10 @@ struct Nav: Codable, Equatable {
         if !self.path.isEmpty, shows(self.path.dropLast().last, path, in: tab) { self.path.removeLast(); refilter(path); return }
         if case .cafe(let r) = SiteLink(SitePath.url(path)), native(r) { push(.cafe(r)) } else if !shows(self.path.last, path, in: tab) { push(site: path) } else { refilter(path) }
     }
-    /// L'écran du Passeport déjà là, demandé avec d'autres filtres (« ?filtre=a-gagner ») : les siens cèdent la place. Une adresse nue les garde.
+    /// L'écran déjà là, demandé avec d'autres filtres (« ?filtre=a-gagner ») : les siens cèdent la place. Une adresse nue les garde.
     private mutating func refilter(_ path: String) {
         if path.contains("?"), case .passport(let now) = self.path.last, let asked = PassportScreen(path), asked != now { self.path[self.path.count - 1] = .passport(asked) }
+        if path.contains("?") || path.contains("#"), case .club(let now) = self.path.last, let asked = ClubScreen(path), asked != now { self.path[self.path.count - 1] = .club(asked) }
     }
 
     private mutating func arrive(_ t: AppTab, _ path: String) {
@@ -190,8 +192,9 @@ struct Nav: Codable, Equatable {
         case "boutique": return (.shop, [])
         case "passport": // les bons se retrouvent depuis la Boutique, un bon depuis « Mes bons »
             switch ShopScreen(site: path) { case .bons: return (.shop, []); case .bon: return (.shop, [ShopScreen.bons.site]); case nil: return (.passport, []) }
-        case "profil": return (nil, p.count > 2 ? ["/fr/profil/"] : [])
-        case "conditions", "confidentialite", "mentions-legales", "methode", "contribuer", "proprietaire", "desabonnement": return (nil, ["/fr/profil/"])
+        case "profil": return (nil, p.count > 2 ? ["/fr/profil/"] + (p[2] == "gestion" && p.count > 3 ? ["/fr/profil/gestion/"] : []) : [])
+        case "proprietaire": return (nil, ["/fr/profil/"] + (p.count > 2 ? ["/fr/proprietaire/"] : []))
+        case "conditions", "confidentialite", "mentions-legales", "methode", "contribuer", "desabonnement": return (nil, ["/fr/profil/"])
         case "connexion", "classement", "favorites", "membres": return (nil, [])
         default: return (.home, []) // pays, ville, quartier, thème
         }
@@ -241,6 +244,7 @@ extension Nav {
                 switch $0 {
                 case .web(let p) where SitePath.isPrivate(p.path) || SitePath.isPrivate(address(p)): nil
                 case .shop(.bon): nil
+                case .club(let s) where s.isPersonal: nil
                 case .passport(let s): .passport(s.bare)
                 default: $0
                 }

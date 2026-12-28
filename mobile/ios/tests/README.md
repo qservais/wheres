@@ -90,6 +90,7 @@ Attendu : `Boutique : ok`, puis `fausse boutique : ok`. Le premier : états des 
 | `App/Me/`, `Shared/Me.swift` | Moi et ses écrans, À visiter, Aide ; `MeModel` lit et écrit pour tous, en mémoire seulement |
 | `App/Passport/`, `Shared/Passport.swift` | Le Passeport : racine, journal, planche, bilans, révélation ; ses règles, pures et testées |
 | `App/Shop/`, `Shared/Shop.swift` | Boutique, échange, Mes bons, bon à présenter ; `ShopModel` lit et écrit, en mémoire seulement |
+| `App/Club/`, `App/Reading/`, `App/Manage/`, `Shared/Club.swift`, `Shared/Manage.swift` | Membres, classement, villes, textes, espace gérant, revendication, Gestion ; `Desk` (`ClubKit.swift`) lit et envoie pour chaque écran, en mémoire seulement |
 | `App/CafeMember.swift` | Cœur, signet et intention d'un café : une seule source pour toutes ses fiches ouvertes |
 
 Retour arrière : `WCShellV3` à `false` dans `Info.plist`, ou `-WCShellV3 NO` au lancement, rend l'app d'avant (`NativeRoot.swift`).
@@ -102,16 +103,29 @@ Une adresse nue de la première colonne ouvre l'écran natif. Avec un `?` ou une
 
 | Natif | Page du site |
 |---|---|
-| Moi (`/fr/profil/`) | Page publique, classement, espace gérant, Gestion (`/fr/profil/gestion/`, admin) |
-| Mes amis (`/fr/profil/amis/`) : accepter, refuser, demander, annuler, retirer, bloquer | Lien d'invitation (`?ami=`), page d'un ami |
+| Moi (`/fr/profil/`) | |
+| Mes amis (`/fr/profil/amis/`) : accepter, refuser, demander, annuler, retirer, bloquer | Lien d'invitation reçu (`?ami=`) |
 | Mes contributions (`/fr/profil/contributions/`), retrait compris | Proposer un café |
 | Mon portefeuille (`/fr/passport/portefeuille/`, `#woffees`, `#releve`) : solde, bons à utiliser, relevé | |
 | Réglages (`/fr/profil/parametres/`, ancres comprises) : interrupteurs, pseudo et nom, membres bloqués, rappels, export, déconnexion, suppression (`App/Account/`) | |
 | Connexion (`/fr/connexion/`, lien reçu par e-mail, après accord) : une feuille par-dessus l'écran affiché | |
 | À visiter (`/fr/favorites/`) : retirer, annuler, fiche, Carte | |
-| Aide et infos, licences, version | Méthode, confidentialité, conditions, mentions légales |
+| Aide et infos, licences, version | |
+| Page d'un membre (`/fr/membres/{pseudo}/`), classement (`?periode=mois`, `?ville=`) | |
+| Méthode, horaires, confidentialité, conditions, mentions légales : le texte de `/api/pages/{page}.json`, ancres comprises | |
+| Guide d'une ville, sélections, quartier et son tour, ouverts aujourd'hui (`?jour=`) | Les villes d'un pays hors de `ClubScreen.countries` |
+| Espace gérant (`/fr/proprietaire/`, `/fr/proprietaire/{café}/`), revendication (`…/revendiquer/`) | |
+| Gestion (`/fr/profil/gestion/`, filtres, détail, historique) : admin, vérifié par le site | |
 
 À rejouer après toute retouche : changer un réglage, quitter l'écran, revenir (la ligne a changé) ; se déconnecter (Moi en invité) ; scénario `lent`, passer à `invite` pendant l'attente (rien de l'ancien membre n'apparaît). Pilote : `moi`, `visiter`, `aide`, `montrer:<slug>` (« Voir sur la carte »).
+
+### Club, textes, espace gérant et Gestion
+
+```sh
+swiftc -parse-as-library ios/App/Shared/{Cafes,CafeGuide,Fiche,Nav,MapContext,Passport,Club,Manage}.swift ios/tests/club-test.swift -o /tmp/club && /tmp/club
+```
+
+Attendu : `club, textes, gérant et Gestion : ok`. Le contrat est dans `docs/api-mobile.md`. Un envoi relit toujours l'écran ; sans réponse, l'app dit de vérifier, jamais que c'est fait. Le tour d'un quartier partage sa session avec `coffee-tour.ts` (`wc:app:tour`) : toute retouche de l'un se reporte dans l'autre (`Router+Tour.swift`). Le faux site ne sert pas encore ces lectures.
 
 ### Le compte et la connexion (`App/Account/`)
 

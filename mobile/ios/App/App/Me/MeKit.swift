@@ -33,7 +33,21 @@ struct MePage<Content: View>: View {
     @EnvironmentObject private var router: AppRouter
 
     var body: some View {
-        let active = router.path.last == .me(screen)
+        PageFrame(title: title, active: router.path.last == .me(screen), read: { await router.mine.follow(parts) }) { content }
+    }
+}
+
+/// Le même cadre pour tout écran qui lit le site (App/Club/, App/Reading/, App/Manage/).
+struct PageFrame<Content: View>: View {
+    let title: String
+    let active: Bool
+    /// Une autre adresse à lire (un filtre) : la lecture repart.
+    var key = ""
+    let read: () async -> Void
+    @ViewBuilder let content: Content
+    @EnvironmentObject private var router: AppRouter
+
+    var body: some View {
         ScrollView {
             LazyVStack(alignment: .leading, spacing: T.s5) { content }
                 .padding(.horizontal, T.s4).padding(.top, T.s3).padding(.bottom, T.s5)
@@ -41,8 +55,8 @@ struct MePage<Content: View>: View {
         }
         .modifier(GrainScroll(active: active))
         .scrollDismissesKeyboard(.interactively)
-        .refreshable { router.reread(); await router.mine.follow(parts) }
-        .task(id: [active, router.signedIn, router.rereads] as [AnyHashable]) { if active { await router.mine.follow(parts) } }
+        .refreshable { router.reread(); await read() }
+        .task(id: [active, router.signedIn, router.rereads, key] as [AnyHashable]) { if active { await read() } }
         .onReceive(NotificationCenter.default.publisher(for: UIApplication.willEnterForegroundNotification)) { _ in if active { router.reread() } }
         .background(T.crema.ignoresSafeArea())
         .navigationTitle(title)

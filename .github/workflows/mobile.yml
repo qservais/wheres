@@ -201,6 +201,9 @@ jobs:
           swiftc -parse-as-library ios/App/Shared/{Cafes,CafeGuide,Feed,Me,Shop}.swift ios/tests/shop-test.swift -o "$RUNNER_TEMP/shop" && "$RUNNER_TEMP/shop"
           python3 -B ios/tests/faux_boutique.py
 
+      - name: Club, textes, espace gérant et Gestion, logique
+        run: swiftc -parse-as-library ios/App/Shared/{Cafes,CafeGuide,Fiche,Nav,MapContext,Passport,Club,Manage}.swift ios/tests/club-test.swift -o "$RUNNER_TEMP/club" && "$RUNNER_TEMP/club"
+
       - name: Build simulateur (sans signature)
         working-directory: mobile/ios/App
         run: |

@@ -1,0 +1,176 @@
+import SwiftUI
+
+/// L'écran natif demandé.
+struct ClubDestination: View {
+    let screen: ClubScreen
+    let active: Bool
+    let store: ExploreStore
+    var body: some View {
+        switch screen {
+        case .member(let handle): MemberView(handle: handle, active: active)
+        case .ranking(let filter): RankingView(filter: filter, active: active)
+        case .text(let page, let anchor): TextPageView(page: page, anchor: anchor, active: active)
+        case .city(let city): CityView(city: city, active: active)
+        case .theme(let city, let path): ThemeView(city: city, path: path, active: active, store: store)
+        case .openDay(_, let day): OpenDayView(day: day, active: active, store: store)
+        case .owner: OwnerHomeView(active: active)
+        case .managed(let id): OwnerCafeView(id: id, active: active)
+        case .claim(let route): ClaimView(route: route, active: active, store: store)
+        case .queue(let filter): QueueView(filter: filter, active: active)
+        case .proposal(let id): ProposalView(id: id, active: active)
+        case .decisions: DecisionsView(active: active)
+        }
+    }
+}
+
+/// Ce qui appartient au membre connecté : effacé avec lui, et sans foi dès qu'une page du site a pu le changer.
+@MainActor protocol Forgets: AnyObject { func forget(); func doubt() }
+
+/// La lecture d'un écran, et ses envois. En mémoire, le temps de l'écran. Une réponse demandée pour le membre d'avant n'est pas gardée ; une panne
+/// ne fait jamais disparaître ce qu'on montrait, ni passer pour une déconnexion.
+@MainActor final class Desk<Value: Decodable & Equatable>: ObservableObject, Forgets {
+    @Published private(set) var heard = Heard<Value>()
+    /// Privé, inconnu ou sans droit.
+    @Published private(set) var absent = false
+    @Published private(set) var sending = false
+
+    /// Vrai : la page est publique, un invité la lit aussi.
+    private let open: Bool
+    private var path: String?
+    /// `life` : une réponse en route date d'avant. `member` : elle est d'un autre.
+    private var life = 0, member = 0, round = 0
+    private let reading = Lecture()
+    private let router = AppRouter.shared
+
+    init(open: Bool = false) { self.open = open; router.mine.desks.add(self) }
+
+    func forget() { doubt(); member += 1; heard = Heard(); absent = false }
+    func doubt() { life += 1; reading.drop() }
+
+    /// L'écran est affiché : sa lecture, réessayée tant que le site ne répond pas (Relire).
+    func follow(_ path: String) async {
+        if path != self.path { if self.path != nil { doubt(); heard = Heard(); absent = false }; self.path = path }
+        await Relire.follow(clock: { ProcessInfo.processInfo.systemUptime }, sleep: { try? await Task.sleep(nanoseconds: UInt64($0 * 1_000_000_000)) },
+                            read: { _ in await self.read() }, warn: { if !self.absent { self.heard.hear(nil) { _ in nil } } })
+    }
+    func retry() { heard.retrying(); router.reread() }
+
+    /// Vrai : le site a répondu, fût-ce par une panne.
+    private func read() async -> Bool {
+        if !open, router.signedIn == false { heard = Heard(); heard.hear(Self.guest) { _ in nil }; return true }
+        return await reading.run(turn: router.rereads + round) { [self] in
+            let now = (life, round)
+            guard let path, let answer = await router.relay(path, tries: 4), now == (life, round) else { return false }
+            take(answer)
+            return true
+        }
+    }
+    private static var guest: SiteAnswer { SiteAnswer(status: 200, body: ["signedIn": false]) }
+    private func take(_ answer: SiteAnswer) {
+        switch Lu(status: answer.status) {
+        case .guest: router.learned(signedIn: false); heard = Heard(); heard.hear(Self.guest) { _ in nil }
+        case .absent: absent = true; heard = Heard()
+        case .heard:
+            var answer = answer
+            if answer.status == 200 { absent = false; router.learned(signedIn: answer.body["signedIn"] as? Bool) }
+            if open { answer.body["signedIn"] = nil }
+            heard.hear(answer) { decoded($0) }
+        }
+    }
+
+    /// Un envoi à la fois, puis une relecture : elle seule dit ce qui est vrai. nil : un autre envoi est en route, ou le membre a changé.
+    func send(_ path: String, _ fields: FormFields, file: FormFile? = nil) async -> (sent: Sent, body: [String: Any])? {
+        guard !sending else { return nil }
+        sending = true
+        defer { sending = false }
+        Haptic.action()
+        let mine = member
+        guard await router.siteThere() else { return (.refused("Pas de réseau. Rien n’est parti."), [:]) }
+        let answer = await router.form(path, fields, file: file)
+        guard mine == member else { return nil }
+        let sent = Sent(answer)
+        if sent == .signIn { router.learned(signedIn: false); return (sent, [:]) }
+        round += 1
+        if await !read(), mine == member { heard.hear(nil) { _ in nil } } // ce qu'on montre date d'avant l'envoi : le dire
+        return mine == member ? (sent, answer?.body ?? [:]) : nil
+    }
+    /// La suite d'une liste.
+    func grow(_ change: (inout Value) -> Void) { heard.grow(change) }
+}
+
+/// Attente, invité, panne, introuvable, ou le contenu.
+struct DeskGate<Value: Decodable & Equatable, Content: View>: View {
+    @ObservedObject var desk: Desk<Value>
+    /// Ce que la connexion apporte ici.
+    var guest = "Connecte-toi pour continuer."
+    let absent: (title: String, text: String)
+    @ViewBuilder let content: (Value) -> Content
+    @EnvironmentObject private var router: AppRouter
+    var body: some View {
+        if desk.absent {
+            StateMessage(title: absent.title, text: absent.text, drawing: "Vide") { EmptyView() }.padding(.vertical, T.s4)
+        } else {
+            switch desk.heard.shown {
+            case .waiting: Waiting(label: "Chargement").frame(height: 240)
+            case .guest:
+                StateMessage(title: "Ton passeport t’attend", text: guest) { Button("Me connecter") { Haptic.action(); router.openLogin(.sheet(next: nil), follow: false) }.buttonStyle(ActStyle(main: true)) }.padding(.vertical, T.s4)
+            case .failed:
+                StateMessage(title: "Pas de réponse du site", text: "Rien n’est perdu. Vérifie ta connexion, puis réessaie.", drawing: "Pluie") { Button("Réessayer") { desk.retry() }.buttonStyle(ActStyle()) }.padding(.vertical, T.s4)
+            case .ready(let value):
+                VStack(alignment: .leading, spacing: T.s5) { // pas la pile paresseuse de PageFrame : une feuille ou une saisie posée plus bas doit exister dès l'ouverture
+                    if desk.heard.late { OfflineBanner(text: "Le site ne répond pas. Ce que tu vois peut dater. Tire vers le bas pour réessayer.") }
+                    content(value)
+                }
+            }
+        }
+    }
+}
+
+/// Une lecture publique (textes, villes) : la dernière copie reçue reste sur le téléphone, et se montre sans réseau.
+@MainActor final class Shelf<Value: Decodable & Equatable>: ObservableObject {
+    enum State { case waiting, failed, absent, ready }
+    @Published private(set) var value: Value?
+    @Published private(set) var state = State.waiting
+    /// Le site ne répond pas : ce qu'on montre est la copie.
+    @Published private(set) var old = false
+
+    /// `path` : « api/pages/methode.json ».
+    func load(_ path: String) async {
+        let file = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0].appendingPathComponent(path.replacingOccurrences(of: "/", with: "-"))
+        if value == nil, let data = try? Data(contentsOf: file), let copy = try? JSONDecoder().decode(Value.self, from: data) { value = copy; state = .ready }
+        do {
+            let data = try await API.get(API.base.appendingPathComponent(path)), new = try JSONDecoder().decode(Value.self, from: data)
+            if value != new { value = new }
+            state = .ready; old = false
+            try? data.write(to: file, options: .atomic)
+        } catch {
+            if Task.isCancelled { return }
+            if (error as? URLError)?.code == .fileDoesNotExist { value = nil; state = .absent } else if value == nil { state = .failed } else { old = true }
+        }
+    }
+}
+
+struct ShelfGate<Value: Decodable & Equatable, Content: View>: View {
+    @ObservedObject var shelf: Shelf<Value>
+    @ViewBuilder let content: (Value) -> Content
+    @EnvironmentObject private var router: AppRouter
+    var body: some View {
+        if let value = shelf.value {
+            if shelf.old { OfflineBanner(text: "Hors ligne : voici la dernière version reçue.") }
+            content(value)
+        } else if shelf.state == .waiting { Waiting(label: "Chargement").frame(height: 240) }
+        else if shelf.state == .absent { StateMessage(title: "Cette page n’est plus là", text: "Elle a peut-être changé d’adresse.", drawing: "Vide") { EmptyView() }.padding(.vertical, T.s4) }
+        else { StateMessage(title: "Pas de réponse du site", text: "Vérifie ta connexion, puis réessaie.", drawing: "Pluie") { Button("Réessayer") { router.reread() }.buttonStyle(ActStyle()) }.padding(.vertical, T.s4) }
+    }
+}
+
+/// Une ligne vers une adresse du site : l'écran natif s'il existe.
+struct SiteRow: View {
+    let title: String
+    var icon: String?
+    var detail: String?
+    var value: String?
+    let path: String
+    @EnvironmentObject private var router: AppRouter
+    var body: some View { Button { router.go(path) } label: { NavRow(title: title, icon: icon, detail: detail, value: value) }.buttonStyle(PressStyle()) }
+}

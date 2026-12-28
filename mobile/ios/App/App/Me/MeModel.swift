@@ -25,6 +25,8 @@ final class MeModel: ObservableObject {
     /// Change à chaque geste : une lecture partie avant lui ne compte plus.
     private var rounds: [MeScreen: Int] = [:]
     private var readings: [MeScreen: Lecture] = [:]
+    /// Les écrans de membre, de gérant et de Gestion ouverts (Desk) : ils s'effacent en même temps que Moi.
+    let desks = NSHashTable<AnyObject>.weakObjects()
     private unowned let router: AppRouter
     init(router: AppRouter) { self.router = router }
 
@@ -33,9 +35,10 @@ final class MeModel: ObservableObject {
         doubt()
         me = nil; friends = nil; contributions = nil; releve = nil; reglages = nil; favoris = nil
         failed = []; removed = []; busy = []; refused = [:]
+        desks.allObjects.forEach { ($0 as? Forgets)?.forget() }
     }
     /// Une page du site s'ouvre : on y change un réglage, on y retire un ami. Une réponse déjà en route date d'avant.
-    func doubt() { life += 1; readings.values.forEach { $0.drop() } }
+    func doubt() { life += 1; readings.values.forEach { $0.drop() }; desks.allObjects.forEach { ($0 as? Forgets)?.doubt() } }
 
     // MARK: Lire
 

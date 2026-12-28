@@ -1,0 +1,131 @@
+import Foundation
+
+// Membres, classement, villes, textes, espace gérant et Gestion : les adresses, ce qu'une réponse du site change, et ce qui part vers lui.
+// Depuis mobile/ : swiftc -parse-as-library ios/App/Shared/{Cafes,CafeGuide,Fiche,Nav,MapContext,Passport,Club,Manage}.swift ios/tests/club-test.swift -o /tmp/club-test && /tmp/club-test
+
+@main struct ClubTest {
+    static func main() {
+        adresses(); reponses(); membre(); classement(); textes(); ouverts(); semaine(); gerant(); gestion()
+        print("club, textes, gérant et Gestion : ok")
+    }
+
+    static func adresses() {
+        let kawa = CafeRoute(city: "liege", slug: "kawa")
+        for (path, screen) in [
+            ("/fr/membres/lea-cafe/", ClubScreen.member("lea-cafe")), ("/fr/classement/", .ranking(RankingFilter())), ("/fr/classement/?periode=mois", .ranking(RankingFilter(month: true))),
+            ("/fr/methode/", .text(.method, anchor: nil)), ("/fr/methode/horaires/", .text(.hours, anchor: nil)), ("/fr/confidentialite/", .text(.privacy, anchor: nil)),
+            ("/fr/belgique/liege/", .city("liege")), ("/fr/belgique/liege/quartier/carre/", .theme(city: "liege", path: "quartier/carre")),
+            ("/fr/proprietaire/", .owner), ("/fr/proprietaire/01CAFE/", .managed("01CAFE")),
+            ("/fr/profil/gestion/contributions/", .queue(QueueFilter())), ("/fr/profil/gestion/contributions/01X/", .proposal("01X")), ("/fr/profil/gestion/historique/", .decisions),
+        ] { precondition(ClubScreen(path) == screen, "\(path) : \(String(describing: ClubScreen(path)))") }
+        precondition(ClubScreen("/fr/contribuer/") == nil && ClubScreen("/fr/belgique/liege/kawa/") == nil, "le reste n'est pas à nous")
+        precondition(ClubScreen.ranking(RankingFilter(month: true)).same(as: .ranking(RankingFilter(city: "liege"))) && !ClubScreen.member("a").same(as: .member("b")), "un filtre garde l'écran, un autre membre en ouvre un autre")
+        for mine in [ClubScreen.member("a"), .ranking(RankingFilter()), .owner, .managed("x"), .claim(kawa), .queue(QueueFilter()), .proposal("x"), .decisions] { precondition(mine.isPersonal, "\(mine) nomme quelqu'un ou dépend de lui : jamais gardé") }
+        for open in [ClubScreen.text(.privacy, anchor: nil), .city("liege"), .openDay(city: "liege", day: nil)] { precondition(!open.isPersonal) }
+        var n = Nav(); n.push(.club(.city("liege"))); n.push(.club(.queue(QueueFilter()))); n.push(.club(.proposal("x")))
+        _ = n.tap(.map); n.dropOthersPages() // l'écran affiché, lui, s'efface sur place (Desk.forget)
+        precondition(n[.home] == [.club(.city("liege"))], "au changement de membre, la Gestion quitte la pile")
+    }
+
+    static func reponses() {
+        precondition(Lu(status: 401) == .guest && Lu(status: 403) == .absent && Lu(status: 404) == .absent && Lu(status: 503) == .heard, "une panne n'est ni une déconnexion ni un refus")
+        precondition(Sent(nil) == .unknown && Sent(SiteAnswer(status: 503, body: ["error": "indisponible"])) == .unknown, "sans réponse, on ne dit rien de fait")
+        precondition(Sent(SiteAnswer(status: 201, body: [:])) == .done && Sent(SiteAnswer(status: 401, body: [:])) == .signIn)
+        precondition(Sent(SiteAnswer(status: 403, body: ["error": "confirmer", "message": "Reconnecte-toi."])) == .confirm("Reconnecte-toi."))
+        precondition(Sent(SiteAnswer(status: 422, body: ["error": "Date invalide."])) == .refused("Date invalide."))
+        if case .refused(let t) = Sent(SiteAnswer(status: 404, body: ["error": "not_found"])) { precondition(!t.contains("_"), "jamais un code à l'écran") } else { preconditionFailure() }
+        if case .refused = Sent(SiteAnswer(status: 403, body: [:])) {} else { preconditionFailure("un 403 en texte simple est un refus") }
+        if case .refused = Sent(SiteAnswer(status: 302, body: [:])) {} else { preconditionFailure("une redirection n'est pas un succès") }
+    }
+
+    static func membre() {
+        let body: [String: Any] = ["signedIn": false, "handle": "lea", "rank": NSNull(), "cafes": 3, "stickerCount": 1, "friend": ["state": "in", "id": "01D"], "sees": "…", "crowns": [], "visas": [["slug": "liege", "name": "Liège", "countryName": "Belgique", "cafes": 3, "complete": false, "stamp": NSNull()]], "stickers": [], "stamps": [], "reviews": []]
+        let m: ClubMember? = decoded(body)
+        precondition(m?.friend?.state == .in && m?.friend?.id == "01D" && m?.rank == nil && m?.visas.first?.stamp == nil)
+        var guest = body; guest["friend"] = NSNull()
+        precondition((decoded(guest) as ClubMember?)?.friend == nil, "invité : pas d'amitié à montrer")
+        precondition((decoded(["handle": "x"]) as ClubMember?) == nil, "une réponse incomplète est une panne, pas une page vide")
+    }
+
+    static func classement() {
+        precondition(Ranking.Next(handle: "max", cafes: 1, passes: true).said == "Plus que 1 café pour passer devant max." && Ranking.Next(handle: "max", cafes: 2, passes: false).said == "Plus que 2 cafés pour rejoindre max.")
+        precondition(RankingFilter().api == "/api/leaderboard/" && RankingFilter(city: "liege").api == "/api/leaderboard/?ville=liege", RankingFilter(city: "liege").api)
+    }
+
+    static func textes() {
+        let json = #"{"title":"T","updated":null,"blocks":[{"type":"p","text":[{"text":"a"}]},{"type":"inconnu","x":1}]}"#
+        let page = try? JSONDecoder().decode(TextPage.self, from: Data(json.utf8))
+        precondition(page?.blocks.count == 2 && page?.blocks.last?.body == nil, "un bloc que cette version ne connaît pas ne casse pas la page")
+    }
+
+    static func cafe(_ id: String, _ hours: String, exceptions: String = "[]") -> Cafe {
+        try! JSONDecoder().decode(Cafe.self, from: Data(#"{"id":"\#(id)","slug":"\#(id)","name":"\#(id)","citySlug":"liege","countrySlug":"belgique","address":"rue","lat":50.6,"lon":5.5,"status":"published","hours":\#(hours),"exceptions":\#(exceptions)}"#.utf8))
+    }
+    static func ouverts() {
+        let monday = Heure.date("2026-06-15")! // lundi, midi
+        let tout = (0..<7).map { #"{"weekday":\#($0),"opens":"08:00","closes":"18:00"}"# }.joined(separator: ",")
+        let ouvert = cafe("a", "[\(tout)]"), tard = cafe("b", #"[{"weekday":0,"opens":"14:00","closes":"18:00"}]"#), ferme = cafe("c", #"[{"weekday":1,"opens":"08:00","closes":"18:00"}]"#), vide = cafe("d", "[]")
+        let matin = cafe("e", #"[{"weekday":0,"opens":"07:00","closes":"11:00"}]"#)
+        precondition([ouvert, tard, ferme, vide, matin].map { OpenDay.row($0, on: monday, now: monday).group } == [.now, .later, .closed, .unsure, .closed], "sans horaires : à confirmer, jamais fermé")
+        precondition(OpenDay.groups([ouvert, tard, ferme, vide], on: OpenDay.days(from: monday)[1], now: monday).map(\.group) == [.open, .unsure, .closed], "demain n'a pas de « maintenant »")
+        precondition(TourStart.warning([ouvert, tard, vide], seen: [], now: monday) == nil, "ouvrir plus tard, ou ne pas savoir, n'alerte pas")
+        precondition(TourStart.warning([ouvert, ferme], seen: [], now: monday)?.hasPrefix("Une adresse du tour est fermée") == true)
+        precondition(TourStart.warning([ouvert, ferme], seen: ["c"], now: monday) == nil, "une adresse déjà visitée ne compte plus")
+        precondition(TourStart.warning([ouvert, ferme, matin], seen: ["a"], now: monday)?.hasPrefix("Toutes les adresses") == true)
+        precondition(TourStart.length(847) == "850 m" && TourStart.length(1234) == "1,2 km")
+    }
+
+    static func semaine() {
+        func h(_ d: Int, _ o: String, _ c: String) -> OwnerCafe.Hours { OwnerCafe.Hours(weekday: d, opens: o, closes: c) }
+        let old = Week([h(0, "14:00", "18:00"), h(0, "08:00", "12:00"), h(5, "18:00", "02:00")])
+        let sent = Dictionary(old.fields, uniquingKeysWith: { a, _ in a })
+        precondition(sent["opens-0"] == "08:00" && sent["closes-0-2"] == "18:00" && sent["closed-1"] == "on" && sent["closes-5"] == "02:00", "\(sent)")
+        precondition((0..<7).allSatisfy { sent["closed-\($0)"] != nil || sent["opens-\($0)"] != nil }, "les sept jours partent toujours")
+        precondition(Week([]).fields.isEmpty && Week([]).problem != nil, "une fiche sans horaires ne part pas « fermée » toute la semaine")
+        var new = old; new.days[1] = [Slot(opens: 480, closes: 480)]
+        precondition(new.problem != nil && new.fields.isEmpty && new.changed(1, from: old) && !new.changed(0, from: old))
+        precondition(Slot.problem([Slot(opens: 480, closes: 800), Slot(opens: 780, closes: 1000)]) != nil && Slot.problem([Slot(opens: 480, closes: 720), Slot(opens: 1080, closes: 60)]) == nil, "seul le dernier créneau passe minuit")
+        precondition(Slot.problem([Slot(opens: 1080, closes: 60), Slot(opens: 1200, closes: 1300)]) != nil)
+        new.days[1] = [Slot(), Slot(), Slot()]
+        precondition(new.fields.isEmpty, "un troisième créneau n'est jamais perdu en silence")
+    }
+
+    static func gerant() {
+        let c = OwnerCafe.Facts(id: "1", name: "Kawa", address: "rue 1", website: "https://k.be", phone: nil, instagram: nil, facebook: nil, url: "/")
+        let old = OwnerInfos(c); var new = old
+        precondition(new.fields(since: old).isEmpty, "rien n'a changé, rien ne part")
+        new.website = ""; new.phone = " 04 "
+        precondition(new.fields(since: old).map(\.0) == ["section", "phone", "website"] && new.fields(since: old)[1].1 == "04", "vide efface, absent ne change rien")
+        new.name = " "
+        precondition(new.problem != nil)
+        precondition(VoucherCode.clean("k7mz3qxa99") == "K7MZ-3QXA" && VoucherCode.isWhole("K7MZ-3QXA") && !VoucherCode.isWhole("K7MZ-3Q") && VoucherCode.clean("k7mz") == "K7MZ")
+    }
+
+    static func proposal(_ value: String, twins: String = "[]", manager: Bool = false) -> GestionCase {
+        let json = #"{"id":"P","name":"Kawa","kindLabel":"x","status":"pending","statusLabel":"x","receivedAt":"2026-12-20T10:00:00.000Z","cafe":{"id":"1","name":"Kawa","address":"rue","postalCode":null,"status":"published","city":"Liège","url":"/","hours":[{"weekday":2,"opens":"09:00","closes":"17:00"}]},"author":{"accepted":2},"photo":null,"stale":false,"says":null,"rows":[],"text":null,"value":\#(value),"near":[],"twins":\#(twins),"history":[],"source":null,"memberReason":null,"decision":{"confirm":false,"blocked":null,"warning":null,"managerMustKnow":\#(manager),"undoNote":null,"actions":["accept","futur","refuse"]},"next":null}"#
+        return try! JSONDecoder().decode(GestionCase.self, from: Data(json.utf8))
+    }
+    static func gestion() {
+        let twins = #"[{"id":"T1","same":true,"open":true,"says":"a","at":"2026-12-20T10:00:00.000Z","photo":null},{"id":"T2","same":false,"open":false,"says":"b","at":"2026-12-20T10:00:00.000Z","photo":null}]"#
+        let hours = proposal(#"{"kind":"hours","days":{"0":[{"opens":"08:00","closes":"12:00"}],"1":[],"2":null}}"#, twins: twins, manager: true)
+        precondition(hours.decision.actions == [.accept, .refuse], "une action inconnue ne casse rien, et ne s'affiche pas")
+        var fix = Correction(hours)
+        precondition(fix.unknown == [2] && fix.problem?.contains("mercredi") == true, "un jour que le membre dit faux se remplit avant d'envoyer")
+        fix.set(2, [Slot(opens: 600, closes: 720), Slot(opens: 780, closes: 1080)])
+        precondition(fix.problem == nil && fix.fields.map { "\($0.0)=\($0.1)" } == ["jour=0", "j0=open", "j0-o1=08:00", "j0-c1=12:00", "jour=1", "j1=closed", "jour=2", "j2=open", "j2-o1=10:00", "j2-c1=12:00", "j2-o2=13:00", "j2-c2=18:00", "j2-deux=oui"], "\(fix.fields)")
+
+        var ok = Verdict(.accept, hours)
+        precondition(ok.problem != nil && ok.twins.isEmpty && ok.openTwins.map(\.id) == ["T1"], "rien n'est coché d'avance, un signalement réglé ne se règle plus")
+        ok.source = "appelé"; precondition(ok.problem?.contains("gérant") == true)
+        ok.managerKnows = true; ok.twins = ["T1", "T2"]
+        precondition(ok.problem == nil && ok.fields.map { "\($0.0)=\($0.1)" } == ["id=P", "action=accept", "source=appelé", "gerant=oui", "avec=T1"], "\(ok.fields)")
+        var no = Verdict(.refuse, hours); precondition(no.problem != nil); no.reason = "Faux"
+        precondition(no.problem == nil && no.fields.contains { $0 == ("raison", "Faux") } && !no.fields.contains { $0.0 == "gerant" })
+        precondition(Verdict(.duplicate, hours).problem != nil && Verdict(.undo, proposal(#"{"kind":"photo","use":"gallery","credit":"L"}"#, manager: true)).problem == nil)
+
+        let close = Correction(proposal(#"{"kind":"closure","state":"temporary","from":"2026-12-20","to":"2026-12-10"}"#))
+        precondition(close.problem != nil && close.fields.map(\.0) == ["etat", "du", "au"])
+        precondition(Correction(proposal(#"{"kind":"attribute","attribute":"wifi","value":"no"}"#)).fields.map(\.1) == ["wifi", "no"])
+        precondition(Moment.said("2026-12-20T10:05:00.000Z", now: Heure.date("2026-12-28")!) == "20 décembre, 11\u{202F}h\u{202F}05", "à l'heure de Bruxelles")
+    }
+}

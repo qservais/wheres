@@ -98,6 +98,21 @@
 		C0FFEE219700000000000107 /* Shop.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0FFEE219700000000000007 /* Shop.swift */; };
 		C0FFEE219600000000000101 /* MeModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0FFEE219600000000000001 /* MeModel.swift */; };
 		C0FFEE219600000000000102 /* MeKit.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0FFEE219600000000000002 /* MeKit.swift */; };
+		C0FFEE219A00000000000101 /* ClubKit.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0FFEE219A00000000000001 /* ClubKit.swift */; };
+		C0FFEE219A00000000000102 /* MemberView.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0FFEE219A00000000000002 /* MemberView.swift */; };
+		C0FFEE219A00000000000103 /* RankingView.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0FFEE219A00000000000003 /* RankingView.swift */; };
+		C0FFEE219A00000000000104 /* CityView.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0FFEE219A00000000000004 /* CityView.swift */; };
+		C0FFEE219A00000000000105 /* Router+Tour.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0FFEE219A00000000000005 /* Router+Tour.swift */; };
+		C0FFEE219A00000000000106 /* TextPageView.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0FFEE219A00000000000006 /* TextPageView.swift */; };
+		C0FFEE219A00000000000107 /* Router+Forms.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0FFEE219A00000000000007 /* Router+Forms.swift */; };
+		C0FFEE219A00000000000108 /* ManageKit.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0FFEE219A00000000000008 /* ManageKit.swift */; };
+		C0FFEE219A00000000000109 /* OwnerHomeView.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0FFEE219A00000000000009 /* OwnerHomeView.swift */; };
+		C0FFEE219A00000000000110 /* OwnerCafeView.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0FFEE219A00000000000010 /* OwnerCafeView.swift */; };
+		C0FFEE219A00000000000111 /* ClaimView.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0FFEE219A00000000000011 /* ClaimView.swift */; };
+		C0FFEE219A00000000000112 /* QueueView.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0FFEE219A00000000000012 /* QueueView.swift */; };
+		C0FFEE219A00000000000113 /* ProposalView.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0FFEE219A00000000000013 /* ProposalView.swift */; };
+		C0FFEE219A00000000000114 /* Club.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0FFEE219A00000000000014 /* Club.swift */; };
+		C0FFEE219A00000000000115 /* Manage.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0FFEE219A00000000000015 /* Manage.swift */; };
 		C0FFEE219600000000000103 /* MeHome.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0FFEE219600000000000003 /* MeHome.swift */; };
 		C0FFEE21960000000E000103 /* Export.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0FFEE21960000000E000003 /* Export.swift */; };
 		C0FFEE219600000000000104 /* FriendsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0FFEE219600000000000004 /* FriendsView.swift */; };
@@ -237,6 +252,21 @@
 		C0FFEE219700000000000007 /* Shop.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Shop.swift"; sourceTree = "<group>"; };
 		C0FFEE219600000000000001 /* MeModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "MeModel.swift"; sourceTree = "<group>"; };
 		C0FFEE219600000000000002 /* MeKit.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "MeKit.swift"; sourceTree = "<group>"; };
+		C0FFEE219A00000000000001 /* ClubKit.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "ClubKit.swift"; sourceTree = "<group>"; };
+		C0FFEE219A00000000000002 /* MemberView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "MemberView.swift"; sourceTree = "<group>"; };
+		C0FFEE219A00000000000003 /* RankingView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "RankingView.swift"; sourceTree = "<group>"; };
+		C0FFEE219A00000000000004 /* CityView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "CityView.swift"; sourceTree = "<group>"; };
+		C0FFEE219A00000000000005 /* Router+Tour.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Router+Tour.swift"; sourceTree = "<group>"; };
+		C0FFEE219A00000000000006 /* TextPageView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "TextPageView.swift"; sourceTree = "<group>"; };
+		C0FFEE219A00000000000007 /* Router+Forms.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Router+Forms.swift"; sourceTree = "<group>"; };
+		C0FFEE219A00000000000008 /* ManageKit.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "ManageKit.swift"; sourceTree = "<group>"; };
+		C0FFEE219A00000000000009 /* OwnerHomeView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "OwnerHomeView.swift"; sourceTree = "<group>"; };
+		C0FFEE219A00000000000010 /* OwnerCafeView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "OwnerCafeView.swift"; sourceTree = "<group>"; };
+		C0FFEE219A00000000000011 /* ClaimView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "ClaimView.swift"; sourceTree = "<group>"; };
+		C0FFEE219A00000000000012 /* QueueView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "QueueView.swift"; sourceTree = "<group>"; };
+		C0FFEE219A00000000000013 /* ProposalView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "ProposalView.swift"; sourceTree = "<group>"; };
+		C0FFEE219A00000000000014 /* Club.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Club.swift"; sourceTree = "<group>"; };
+		C0FFEE219A00000000000015 /* Manage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Manage.swift"; sourceTree = "<group>"; };
 		C0FFEE219600000000000003 /* MeHome.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "MeHome.swift"; sourceTree = "<group>"; };
 		C0FFEE21960000000E000003 /* Export.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Export.swift"; sourceTree = "<group>"; };
 		C0FFEE219600000000000004 /* FriendsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "FriendsView.swift"; sourceTree = "<group>"; };
@@ -412,6 +442,9 @@
 				C0FFEE21930000000000001D /* Fiche */,
 				C0FFEE2197000000000000F0 /* Shop */,
 				C0FFEE2196000000000000F0 /* Me */,
+				C0FFEE219A000000000000B0 /* Club */,
+				C0FFEE219A000000000000B1 /* Reading */,
+				C0FFEE219A000000000000B2 /* Manage */,
 				C0FFEE2198000000000000F0 /* Account */,
 				9575E846302683BC004C1ED7 /* CapacitorView.swift */,
 				9575E844302683A6004C1ED7 /* App.swift */,
@@ -447,6 +480,8 @@
 				C0FFEE219300000000000015 /* Nav.swift */,
 				C0FFEE219300000000000016 /* Feed.swift */,
 				C0FFEE219500000000000009 /* Passport.swift */,
+				C0FFEE219A00000000000014 /* Club.swift */,
+				C0FFEE219A00000000000015 /* Manage.swift */,
 				C0FFEE219400000000000006 /* MapContext.swift */,
 				C0FFEE21930000000000001C /* Fiche.swift */,
 				C0FFEE219700000000000007 /* Shop.swift */,
@@ -501,6 +536,40 @@
 				C0FFEE219600000000000007 /* Licences.txt */,
 			);
 			path = Me;
+			sourceTree = "<group>";
+		};
+		C0FFEE219A000000000000B0 /* Club */ = {
+			isa = PBXGroup;
+			children = (
+				C0FFEE219A00000000000001 /* ClubKit.swift */,
+				C0FFEE219A00000000000002 /* MemberView.swift */,
+				C0FFEE219A00000000000003 /* RankingView.swift */,
+				C0FFEE219A00000000000004 /* CityView.swift */,
+				C0FFEE219A00000000000005 /* Router+Tour.swift */,
+			);
+			path = Club;
+			sourceTree = "<group>";
+		};
+		C0FFEE219A000000000000B1 /* Reading */ = {
+			isa = PBXGroup;
+			children = (
+				C0FFEE219A00000000000006 /* TextPageView.swift */,
+			);
+			path = Reading;
+			sourceTree = "<group>";
+		};
+		C0FFEE219A000000000000B2 /* Manage */ = {
+			isa = PBXGroup;
+			children = (
+				C0FFEE219A00000000000007 /* Router+Forms.swift */,
+				C0FFEE219A00000000000008 /* ManageKit.swift */,
+				C0FFEE219A00000000000009 /* OwnerHomeView.swift */,
+				C0FFEE219A00000000000010 /* OwnerCafeView.swift */,
+				C0FFEE219A00000000000011 /* ClaimView.swift */,
+				C0FFEE219A00000000000012 /* QueueView.swift */,
+				C0FFEE219A00000000000013 /* ProposalView.swift */,
+			);
+			path = Manage;
 			sourceTree = "<group>";
 		};
 /* End PBXGroup section */
@@ -721,6 +790,21 @@
 				C0FFEE219700000000000107 /* Shop.swift in Sources */,
 				C0FFEE219600000000000101 /* MeModel.swift in Sources */,
 				C0FFEE219600000000000102 /* MeKit.swift in Sources */,
+				C0FFEE219A00000000000101 /* ClubKit.swift in Sources */,
+				C0FFEE219A00000000000102 /* MemberView.swift in Sources */,
+				C0FFEE219A00000000000103 /* RankingView.swift in Sources */,
+				C0FFEE219A00000000000104 /* CityView.swift in Sources */,
+				C0FFEE219A00000000000105 /* Router+Tour.swift in Sources */,
+				C0FFEE219A00000000000106 /* TextPageView.swift in Sources */,
+				C0FFEE219A00000000000107 /* Router+Forms.swift in Sources */,
+				C0FFEE219A00000000000108 /* ManageKit.swift in Sources */,
+				C0FFEE219A00000000000109 /* OwnerHomeView.swift in Sources */,
+				C0FFEE219A00000000000110 /* OwnerCafeView.swift in Sources */,
+				C0FFEE219A00000000000111 /* ClaimView.swift in Sources */,
+				C0FFEE219A00000000000112 /* QueueView.swift in Sources */,
+				C0FFEE219A00000000000113 /* ProposalView.swift in Sources */,
+				C0FFEE219A00000000000114 /* Club.swift in Sources */,
+				C0FFEE219A00000000000115 /* Manage.swift in Sources */,
 				C0FFEE219600000000000103 /* MeHome.swift in Sources */,
 				C0FFEE21960000000E000103 /* Export.swift in Sources */,
 				C0FFEE219600000000000104 /* FriendsView.swift in Sources */,

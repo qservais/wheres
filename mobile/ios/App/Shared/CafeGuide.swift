@@ -183,6 +183,8 @@ enum Screen: Hashable, Codable {
     case passport(PassportScreen)
     /// Mes bons, et le bon à présenter (V3, App/Shop/).
     case shop(ShopScreen)
+    /// Membres, classement, textes, villes, espace gérant et Gestion (V3, App/Club/, App/Reading/, App/Manage/).
+    case club(ClubScreen)
     var cafe: CafeRoute? { if case .cafe(let r) = self { return r } else { return nil } }
 }
 
@@ -225,6 +227,117 @@ enum PassportScreen: Hashable, Codable {
     }
     /// Ce qui peut s'écrire sur le disque : l'écran, jamais ce que le membre y cherchait.
     var bare: PassportScreen { switch self { case .journal: .journal(JournalFilter()); case .month: .month(nil); case .board, .year: self } }
+}
+
+/// Les dernières pages du site devenues natives, et l'adresse que chacune remplace.
+enum ClubScreen: Hashable, Codable {
+    case member(String), ranking(RankingFilter)
+    case text(TextPage.Name, anchor: String?)
+    case city(String), theme(city: String, path: String), openDay(city: String, day: String?)
+    case owner, managed(String), claim(CafeRoute)
+    case queue(QueueFilter), proposal(String), decisions
+
+    /// shortcut: un seul pays dans le guide ; un autre s'ouvre en page du site jusqu'à ce que son nom soit ajouté ici.
+    private static let countries: Set<String> = ["belgique"]
+
+    /// nil : ce n'est pas une de ces pages, ou un paramètre que l'app ne sait pas servir ; le site la garde. Une ancre ne fait que placer la page.
+    init?(_ path: String) {
+        guard let c = URLComponents(string: path) else { return nil }
+        let q = Dictionary((c.queryItems ?? []).map { ($0.name, $0.value ?? "") }) { a, _ in a }, only = { (names: Set<String>) in Set(q.keys).isSubset(of: names) }
+        let text = { (k: String) in q[k].flatMap { $0.isEmpty ? nil : $0 } }
+        let p = c.path.split(separator: "/").map(String.init)
+        guard p.count > 1, p[0] == "fr" else { return nil }
+        if p[1] == "classement", p.count == 2, only(["periode", "ville"]) { self = .ranking(RankingFilter(month: q["periode"] == "mois", city: text("ville"))); return }
+        if p[1] == "profil", p.count > 2, p[2] == "gestion" {
+            switch p.dropFirst(3).joined(separator: "/") {
+            case "", "contributions": guard only(["statut", "type", "ville", "cafe"]) else { return nil }; self = .queue(QueueFilter(status: text("statut"), kind: text("type"), city: text("ville"), cafe: text("cafe")))
+            case "historique" where q.isEmpty: self = .decisions
+            case let rest where rest.hasPrefix("contributions/") && p.count == 5 && q.isEmpty: self = .proposal(p[4])
+            default: return nil
+            }
+            return
+        }
+        if Self.countries.contains(p[1]), p.count > 2 {
+            let city = p[2]
+            if p.count == 5, p[3] == "cafes", p[4] == "ouverts-aujourdhui", only(["jour"]) { self = .openDay(city: city, day: text("jour")); return }
+            guard q.isEmpty else { return nil }
+            if p.count == 3 { self = .city(city) }
+            else if p.count == 5, p[3] == "cafes" || p[3] == "quartier" { self = .theme(city: city, path: "\(p[3])/\(p[4])") }
+            else if p.count == 5, p[4] == "revendiquer" { self = .claim(CafeRoute(city: city, slug: p[3])) }
+            else { return nil }
+            return
+        }
+        guard q.isEmpty else { return nil }
+        switch (p[1], p.count) {
+        case ("membres", 3): self = .member(p[2])
+        case ("proprietaire", 2): self = .owner
+        case ("proprietaire", 3): self = .managed(p[2])
+        default:
+            guard let page = TextPage.Name.allCases.first(where: { $0.path == p.dropFirst().joined(separator: "/") }) else { return nil }
+            self = .text(page, anchor: c.fragment.flatMap { $0.isEmpty ? nil : $0 })
+        }
+    }
+    /// Le même écran, quels que soient ses filtres.
+    func same(as other: ClubScreen?) -> Bool { page == other?.page }
+    /// L'écran sans ses filtres ni son ancre.
+    var page: ClubScreen { switch self { case .ranking: .ranking(RankingFilter()); case .queue: .queue(QueueFilter()); case .text(let n, _): .text(n, anchor: nil); case .openDay(let c, _): .openDay(city: c, day: nil); default: self } }
+    /// Nomme un membre, ou dépend de qui est connecté : ni sur le disque, ni à l'écran d'un autre.
+    var isPersonal: Bool { switch self { case .text, .city, .theme, .openDay: false; default: true } }
+}
+
+/// Le classement : tous les temps, ce mois-ci, ou une ville ; jamais deux à la fois, comme le site.
+struct RankingFilter: Hashable, Codable {
+    var month = false, city: String?
+    var api: String { month ? "/api/leaderboard/?periode=mois" : "/api/leaderboard/" + SiteQuery.of([("ville", city)]) }
+}
+
+/// Les filtres de la file de la Gestion, au nom des paramètres du site.
+struct QueueFilter: Hashable, Codable {
+    var status: String?, kind: String?, city: String?, cafe: String?
+    var isEmpty: Bool { [status, kind, city, cafe].allSatisfy { $0 == nil } }
+    var api: String { "/api/gestion/contributions/" + SiteQuery.of([("statut", status), ("type", kind), ("ville", city), ("cafe", cafe)]) }
+}
+
+enum SiteQuery {
+    static func of(_ items: [(String, String?)]) -> String {
+        var c = URLComponents(); c.queryItems = items.compactMap { k, v in v.map { URLQueryItem(name: k, value: $0) } }
+        let q = (c.percentEncodedQuery ?? "").replacingOccurrences(of: "+", with: "%2B") // le site lirait un « + » comme une espace
+        return q.isEmpty ? "" : "?" + q
+    }
+}
+
+/// Une page de texte du site (GET /api/pages/{page}.json) : une seule source, rien n'est recopié ici.
+struct TextPage: Decodable, Equatable {
+    enum Name: String, Codable, CaseIterable {
+        case method = "methode", hours = "horaires", privacy = "confidentialite", terms = "conditions", legal = "mentions-legales"
+        /// Son adresse, sans la langue.
+        var path: String { self == .hours ? "methode/horaires" : rawValue }
+        /// Le titre court de la barre ; celui du texte ouvre la page.
+        var bar: String { switch self { case .method: "Méthode"; case .hours: "Horaires"; case .privacy: "Confidentialité"; case .terms: "Conditions"; case .legal: "Mentions légales" } }
+    }
+    struct Span: Decodable, Equatable { let text: String; let href: String?; let strong, em, code: Bool? }
+    enum Body: Equatable { case heading([Span]), text([Span]), list([[Span]]), table(caption: String?, head: [String], rows: [[[Span]]]), consent }
+    struct Block: Decodable, Equatable {
+        let id: String?
+        /// nil : un bloc que cette version de l'app ne connaît pas ; il se saute.
+        let body: Body?
+        private enum K: String, CodingKey { case type, id, spans, items, caption, head, rows }
+        init(from decoder: Decoder) throws {
+            let c = try decoder.container(keyedBy: K.self)
+            id = try? c.decodeIfPresent(String.self, forKey: .id)
+            switch try c.decode(String.self, forKey: .type) {
+            case "heading": body = .heading(try c.decode([Span].self, forKey: .spans))
+            case "text": body = .text(try c.decode([Span].self, forKey: .spans))
+            case "list": body = .list(try c.decode([[Span]].self, forKey: .items))
+            case "table": body = .table(caption: try c.decodeIfPresent(String.self, forKey: .caption), head: try c.decodeIfPresent([String].self, forKey: .head) ?? [], rows: try c.decode([[[Span]]].self, forKey: .rows))
+            case "consent": body = .consent
+            default: body = nil
+            }
+        }
+    }
+    let title: String
+    let updated: String?
+    let blocks: [Block]
 }
 
 /// Les vues de la planche, au nom de leur filtre dans l'adresse.

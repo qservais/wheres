@@ -531,7 +531,7 @@ struct NativeRoot: View {
                         switch screen {
                         case .cafe(let route): CafeView(route: route, member: router.member(route), store: router.store).id(route) // un autre café : un autre écran, sans l'état du précédent
                         case .list(let list): FilteredListView(list: list, store: router.store)
-                        case .web, .me, .passport, .shop: EmptyView() // V3 seulement
+                        case .web, .me, .passport, .shop, .club: EmptyView() // V3 seulement
                         }
                     }
             }
