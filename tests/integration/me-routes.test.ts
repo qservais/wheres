@@ -8,6 +8,7 @@ import { acceptFriend, blockRequester, dropFriend, requestFriend } from '../../s
 import { loadPassport } from '../../src/domain/passport';
 import { GET as detail } from '../../src/pages/api/cafes/[city]/[cafe].json';
 import { GET as bons } from '../../src/pages/api/me/bons';
+import { GET as bon } from '../../src/pages/api/me/bons/[id]';
 import { GET as amis } from '../../src/pages/api/me/friends';
 import { GET as contributions } from '../../src/pages/api/me/contributions';
 import { GET as favorites } from '../../src/pages/api/me/favorites';
@@ -149,6 +150,20 @@ describe('Passeport', () => {
 });
 
 describe('Boutique et bons', () => {
+  it('un bon : son code pour son membre seulement, et tant qu’il est à utiliser', async () => {
+    const read = async (id: string, user?: User) => {
+      const res = await (bon as (c: unknown) => Promise<Response>)({ ...apiCtx(new Request(`https://wheres.coffee/api/me/bons/${id}/`), user), params: { id } });
+      expect([res.status, res.headers.get('cache-control')]).toEqual([200, 'private, no-store']);
+      return await res.json() as any;
+    };
+    expect(await read('bientot', ada)).toMatchObject({ signedIn: true, bon: { id: 'bientot', state: 'active', counter: false, code: 'BBBB-2222', title: 'Un filtre offert' } });
+    expect((await read('actif', ada)).bon).toMatchObject({ counter: true, code: 'COMPTOIR5' }); // le code à encoder à la caisse, comme sur la page
+    for (const [id, state] of [['expire', 'expired'], ['utilise', 'used']]) expect((await read(id, ada)).bon).toMatchObject({ state, code: null });
+    for (const id of ['dezoe', 'inconnu', '']) expect(await read(id, ada)).toEqual({ signedIn: true, bon: null });
+    expect(await read('bientot', zoe)).toEqual({ signedIn: true, bon: null });
+    expect(await read('bientot')).toEqual({ signedIn: false });
+  });
+
   it('membre : bons actifs d’abord, sans code ; état de chaque offre et de chaque sticker', async () => {
     const { body } = await call('shop', ada);
     expect(body.bons.slice(0, 2).map((b: any) => b.state)).toEqual(['active', 'active']);

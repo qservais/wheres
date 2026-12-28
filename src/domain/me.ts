@@ -127,6 +127,12 @@ export async function cafeBon(db: Db, me: SessionUser, cafeId: string, now = new
   return { count: bons.length, bon: bons.length ? bonView(bons[0], now) : null };
 }
 
+/** Un bon à présenter : la seule lecture qui porte un code, pour son membre et tant qu'il est à utiliser. */
+export async function bonDetail(db: Db, me: SessionUser, id: string, now = new Date()) {
+  const r = (await myRedemptions(db, me.id)).find((b) => b.id === id);
+  return { bon: r ? { ...bonView(r, now), description: r.description && offerText(r.description), gotOn: civilDay(r.createdAt), code: bonState(r, now) === 'active' ? r.code : null } : null };
+}
+
 /** À visiter, dans l'ordre de la page. Photo, horaires et position : déjà dans /api/cafes.json, par `id` ; un café fermé pour de bon n'y est plus. */
 export async function toVisitView(db: Db, me: SessionUser) {
   const { todo, done, statuses } = await loadToVisit(db, me.id);
