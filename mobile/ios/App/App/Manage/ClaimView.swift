@@ -23,7 +23,7 @@ struct ClaimView: View {
     var body: some View {
         PageFrame(title: "Ton établissement", active: active, key: id ?? "", read: { if let id { await desk.follow("/api/claims/?cafeId=\(id)") } else { await store.refresh() } }, compact: true) {
             if id == nil {
-                if store.phase == .failed { Unavailable { Task { await store.refresh() } } } else { Waiting(label: "Chargement").frame(height: 240) }
+                if store.phase == .failed { Unavailable { Task { await store.refresh() } } } else if !store.cafes.isEmpty { Unavailable(cause: .gone) { EmptyView() } } else { Waiting(label: "Chargement").frame(height: 240) }
             } else {
                 DeskGate(desk: desk, guest: "Connecte-toi pour revendiquer ta fiche. C’est gratuit.", absent: ("Fiche introuvable", "Ce café n’est plus sur Where’s Coffee?.")) { state in
                     switch state.state {

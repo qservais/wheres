@@ -4,6 +4,7 @@ import SwiftUI
 struct FriendsView: View {
     @ObservedObject var model: MeModel
     @EnvironmentObject private var router: AppRouter
+    @Environment(\.dynamicTypeSize) private var size
     @State private var handle = ""
     @State private var answer: (ok: Bool, text: String)?
     /// Retirer ou bloquer se confirme : rien ne l'annule d'ici.
@@ -32,7 +33,7 @@ struct FriendsView: View {
     }
 
     private func incoming(_ list: [Friends.Request], sees: String) -> some View {
-        MeGroup(title: "Demandes reçues", note: sees) { // ce qu'on partage se lit avant d'accepter
+        MeGroup(title: "Demandes reçues", note: size.isAccessibilitySize ? nil : sees) { // ce qu'on partage se lit avant d'accepter ; en très grand texte, juste après, pour que la demande tienne à l'écran
             ForEach(list) { r in
                 VStack(alignment: .leading, spacing: T.s2) {
                     name(r.name, r.url)
@@ -46,6 +47,7 @@ struct FriendsView: View {
                 }
                 .padding(.vertical, T.s3).frame(maxWidth: .infinity, alignment: .leading).overlay(alignment: .bottom) { Hairline() }
             }
+            if size.isAccessibilitySize { Text(sees).font(.subheadline).foregroundStyle(T.muted).fixedSize(horizontal: false, vertical: true).padding(.top, T.s2) }
         }
     }
 
@@ -166,7 +168,7 @@ struct ContributionsView: View {
 
     private func row(_ c: Contributions.Item) -> some View {
         let day = Heure.date(c.day).map { Heure.day($0, now: Clock.now()) } ?? c.day
-        let line = NavRow(title: c.name, icon: c.status == "accepted" ? "checkmark.circle.fill" : c.open ? "clock" : "minus.circle", detail: "\(c.statusLabel)\n\(c.kindLabel) · \(day)", leads: c.url != nil, line: false)
+        let line = NavRow(title: c.name, icon: c.status == "accepted" ? "checkmark.circle.fill" : c.open ? "clock" : "minus.circle", detail: (c.open || c.status == "accepted" ? "" : "\(c.statusLabel)\n") + "\(c.kindLabel) · \(day)", leads: c.url != nil, line: false)
         return VStack(alignment: .leading, spacing: 0) {
             if let url = c.url {
                 Button { router.route(SitePath.url(url), fromWeb: true) } label: { line }.buttonStyle(PressStyle()).accessibilityHint("Ouvre la fiche")

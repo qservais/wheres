@@ -53,7 +53,7 @@ struct MeHome: View {
                 Image(systemName: "chevron.right").font(.footnote.bold()).dynamicTypeSize(...DynamicTypeSize.xxxLarge).accessibilityHidden(true)
             }
             .font(.subheadline.bold()).foregroundStyle(T.cobalt).padding(.horizontal, T.s4).padding(.vertical, T.s2).frame(minHeight: T.tap)
-            .background(RoundedRectangle(cornerRadius: T.s5).fill(T.miel))
+            .background(RoundedRectangle(cornerRadius: T.s5).fill(T.miel)).dynamicTypeSize(...DynamicTypeSize.accessibility1) // une nouvelle, pas une affiche : elle ne chasse pas le reste de l’écran
         }
         .buttonStyle(PressStyle())
     }

@@ -231,13 +231,13 @@ private struct QuartierHead: View {
         let done = seen.map { s in page.cafes.filter { s.contains($0.id) }.count }
         VStack(alignment: .leading, spacing: T.s3) {
             PageTitle(text: page.label)
-            SideBySide(gap: T.s4) {
-                VStack(alignment: .leading, spacing: T.s3) {
+            SideBySide(alignment: .center, gap: T.s4) {
+                VStack(alignment: .leading, spacing: T.s2) {
+                    Text(plural(page.cafes.count, "café", "cafés") + (page.tourMeters.map { ", environ \(TourStart.length($0)) à vol d’oiseau" } ?? "")).font(.body.bold())
                     if let done { InkCount(done: done, of: page.cafes.count) }
-                    Text(page.intro).font(.body).lineSpacing(3).fixedSize(horizontal: false, vertical: true)
                 }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                StickerArt(path: page.sticker, side: size.isAccessibilitySize ? 96 : 120, won: done == nil || done == page.cafes.count)
+                .fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
+                StickerArt(path: page.sticker, side: size.isAccessibilitySize ? 96 : 112, won: done == nil || done == page.cafes.count)
             }
         }
         .foregroundStyle(T.cobalt)
@@ -365,7 +365,7 @@ private struct TourPanel: View {
     var body: some View {
         VStack(alignment: .leading, spacing: T.s3) {
             SectionTitle(text: "Le tour à pied")
-            Text("Dans l’ordre de marche, environ \(TourStart.length(meters)) à vol d’oiseau.").font(.body)
+            Text(page.intro).font(.body).lineSpacing(3)
             if let warning { Text(warning).font(.subheadline) }
             if let problem { Problem(text: problem) }
             if Self.possible, done.map({ $0 < ids.count }) ?? running { // la dernière visite finit le tour : plus rien à arrêter
