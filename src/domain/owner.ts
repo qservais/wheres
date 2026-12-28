@@ -4,7 +4,7 @@ import type { SessionUser } from '../auth/auth';
 import type { Db } from '../db/client';
 import { cafes, cities, countries, editRequests, openingExceptions, openingHours } from '../db/schema';
 import { civilDay } from '../lib/offers';
-import { CLAIM_LABEL, claimsOf, isActiveManager, managedCafes, officialDomain, openClaims, pendingClaim } from './claims';
+import { CLAIM_LABEL, claimsOf, isActiveManager, managedCafes, officialDomain, openClaims, pendingClaim, seenHours, seenInfos } from './claims';
 import { listReviews } from './reviews';
 import { todayInBrussels } from './secret-stickers';
 
@@ -17,7 +17,7 @@ export async function loadOwned(db: Db, cafeId: string, today = todayInBrussels(
     db.select({ field: editRequests.field, newValue: editRequests.newValue }).from(editRequests).where(and(eq(editRequests.cafeId, cafeId), eq(editRequests.status, 'pending'))),
     listReviews(db, cafeId, 30),
   ]);
-  return cafe ? { cafe, hours, exceptions, pending, reviews } : null;
+  return cafe ? { cafe, hours, exceptions, pending, reviews, seen: { infos: seenInfos(cafe), hours: seenHours(hours) } } : null;
 }
 
 /** GET /api/owner/ : mes cafés en gestion et mes demandes encore ouvertes ou refusées. */
@@ -39,6 +39,7 @@ export async function ownerView(db: Db, cafeId: string) {
     pending: { name: waiting('name'), address: waiting('address'), photos: o.pending.filter((p) => p.field === 'photo').length },
     hours: o.hours.map(({ weekday, opens, closes }) => ({ weekday, opens, closes })),
     exceptions: o.exceptions.map(({ date, closed, opens, closes, note }) => ({ date, closed, opens, closes, note })),
+    seen: o.seen,
     reviews: o.reviews.map(({ id, author, body, reply }) => ({ id, author, body, reply: reply?.body ?? null })),
   };
 }

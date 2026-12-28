@@ -6,6 +6,7 @@ import * as s from '../../src/db/schema';
 import { OPS_ACTOR } from '../../src/domain/audit';
 import { getCafe } from '../../src/domain/cafes';
 import { claimsOf, createClaim, decideClaim, decideEdit, managedCafes } from '../../src/domain/claims';
+import { loadOwned } from '../../src/domain/owner';
 import { addVisit, toggleFavorite } from '../../src/domain/collection';
 import { POST as postOwner } from '../../src/pages/api/owner/[cafe]';
 import { GET as getVisitPhoto } from '../../src/pages/api/visits/[id]/photo';
@@ -89,6 +90,30 @@ describe('espace propriétaire', () => {
     expect((await getCafe(db, 'liege', 'cafe-1'))?.hours).toEqual(two);
     expect((await send('14:00')).headers.get('location')).toContain('erreur=');
     expect((await getCafe(db, 'liege', 'cafe-1'))?.hours).toEqual(two);
+  });
+
+  it('fiche changée depuis l’ouverture : 409, rien n’est écrit ; à jour, ou sans `vu`, ça passe', async () => {
+    const json = async (fields: Record<string, string>) => {
+      const body = new FormData();
+      for (const [k, v] of Object.entries(fields)) body.set(k, v);
+      return postOwner(apiCtx(new Request('https://wheres.coffee/api/owner/k1/', { method: 'POST', body, headers: { accept: 'application/json' } }), owner, { cafe: 'k1' }));
+    };
+    const week = { section: 'hours', 'opens-0': '08:00', 'closes-0': '18:00' }, hours = async () => (await getCafe(db, 'liege', 'cafe-1'))?.hours;
+    const empty = (await loadOwned(db, 'k1'))!.seen;
+    expect((await json({ ...week, vu: empty.hours })).status).toBe(200);
+    const before = await hours(), log = await db.$count(s.editRequests);
+    expect((await json({ section: 'hours', 'opens-3': '10:00', 'closes-3': '12:00', vu: empty.hours })).status).toBe(409);
+    expect(await hours()).toEqual(before);
+    expect((await json({ ...week, 'opens-0': '09:00', 'opens-1': '09:00', 'closes-1': '12:00', vu: (await loadOwned(db, 'k1'))!.seen.hours })).status).toBe(200);
+    expect(await hours()).toHaveLength(2);
+
+    await db.update(s.cafes).set({ phone: '+32 4 000 00 00' }).where(eq(s.cafes.id, 'k1'));
+    const late = await json({ section: 'infos', phone: '+32 4 111 11 11', name: 'Autre nom', vu: empty.infos });
+    expect([late.status, ((await late.json()) as { error: string }).error]).toEqual([409, expect.stringContaining('Rien n’a été enregistré')]);
+    expect((await db.select().from(s.cafes).where(eq(s.cafes.id, 'k1')).get())?.phone).toBe('+32 4 000 00 00');
+    expect(await db.$count(s.editRequests)).toBe(log + 1); // la seconde semaine seulement
+    expect((await json({ section: 'infos', phone: '+32 4 111 11 11', vu: (await loadOwned(db, 'k1'))!.seen.infos })).status).toBe(200);
+    expect((await post('k1', { section: 'infos', phone: '+32 4 222 22 22', vu: empty.infos })).headers.get('location')).toContain('erreur=');
   });
 
   it('horaires : remplacés, source owner ; horaires invalides refusés sans écriture', async () => {

@@ -19,7 +19,7 @@ export const GET: APIRoute = async (ctx) => {
   return ctx.locals.user && !view ? memberError(404, 'not_found') : memberJson(ctx.locals.user, async () => view!);
 };
 
-/** POST multipart, champ `section` = infos | hours | exception | photo. Le droit est vérifié avant toute lecture du formulaire. JSON : { pending } (vrai : à vérifier avant publication) ou { error }. */
+/** POST multipart, champ `section` = infos | hours | exception | photo. Le droit est vérifié avant toute lecture du formulaire. `vu`, facultatif (infos, hours) : la valeur `seen` lue ; si la fiche a changé depuis, 409 et rien n'est écrit. JSON : { pending } (vrai : à vérifier avant publication) ou { error }. */
 export const POST: APIRoute = async (ctx) => {
   const cafeId = ctx.params.cafe ?? '';
   const user = await requireCafeManager(ctx, cafeId);
@@ -29,7 +29,7 @@ export const POST: APIRoute = async (ctx) => {
   const section = str('section');
   const back = (q: string) => ctx.redirect(`/fr/proprietaire/${cafeId}/?${q}#${section}`, 303);
 
-  const patch: OwnerPatch = {};
+  const patch: OwnerPatch = { seen: str('vu') };
   let key: string | null = null;
   try {
     if (section === 'infos') {
