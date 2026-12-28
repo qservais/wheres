@@ -6,8 +6,12 @@ import SwiftUI
 final class Dock: ObservableObject {
     @Published private(set) var collapsed = false
     /// Une saisie est en cours (clavier levé) : rien ne se replie, et la barre s'efface.
-    @Published var typing = false
+    @Published private(set) var typing = false
+    /// Le clavier est levé dans l'écran, pas dans une feuille posée dessus : la place de la barre lui revient.
+    @Published private(set) var lifted = false
     @Published private(set) var notice: String?
+    /// Le téléphone a un réseau (AppRouter.watchNetwork).
+    @Published var online = true
     private var grain = Grain()
 
     func scrolled(to y: Double, end: Double) {
@@ -15,6 +19,13 @@ final class Dock: ObservableObject {
         if grain.collapsed != collapsed { collapsed = grain.collapsed }
     }
     func open() { grain.open(); if collapsed { collapsed = false } }
+
+    /// Les écrans affichés qui portent leur action en bas (ActionFooter), par onglet : la coupe est la leur, la tranche n'en trace pas une seconde.
+    @Published private var feet: [AppTab: Int] = [:]
+    func footed(_ tab: AppTab) -> Bool { feet[tab, default: 0] > 0 }
+    func foot(_ tab: AppTab?, _ here: Bool) { if let tab { feet[tab, default: 0] += here ? 1 : -1 } }
+
+    func keyboard(up: Bool, inSheet: Bool) { if typing != up { typing = up }; if lifted != (up && !inSheet) { lifted = up && !inSheet } }
 
     /// Dit à l'écran et à VoiceOver.
     func say(_ text: String) {

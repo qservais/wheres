@@ -114,7 +114,7 @@ final class AppRouter: NSObject, ObservableObject, WKScriptMessageHandler {
     func watchNetwork() {
         network.pathUpdateHandler = { path in
             let up = path.status == .satisfied
-            Task { @MainActor in if AppRouter.shared.map.network(up: up) { AppRouter.shared.reread(); AppRouter.shared.passport.outdated() } }
+            Task { @MainActor in if AppRouter.shared.dock.online != up { AppRouter.shared.dock.online = up }; if AppRouter.shared.map.network(up: up) { AppRouter.shared.reread(); AppRouter.shared.passport.outdated() } }
         }
         network.start(queue: .main)
     }
@@ -548,8 +548,8 @@ struct NativeRoot: View {
                     if !dock.typing { NativeTabBar(router: router, dock: dock) }
                 }
             }
-            .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { _ in dock.typing = true }
-            .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in dock.typing = false }
+            .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { _ in dock.keyboard(up: true, inSheet: true) }
+            .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in dock.keyboard(up: false, inSheet: false) }
             .accessibilityHidden(router.showsWeb)
             if router.showsWeb {
                 // La webview n'entre dans la hiérarchie qu'ici : Explorer et la fiche se dessinent sans elle.
@@ -811,6 +811,8 @@ extension AppRouter {
             case "opennow": filter.openNow = true
             case "explore": backToExplore()
             case "bas": await Glisse.bottom()
+            case "defiler": Glisse.by(Double(arg) ?? 0) // « defiler:-60 » : d'où il est, animé
+            case "grain": dock.open()
             case "glisser": await Glisse(arg).run()
             case "relais": _ = try? await web.webView?.evaluateJavaScript(arg, in: nil, contentWorld: .defaultClient) // dans le monde du relais : « relais:Object.defineProperty(navigator,'onLine',{get:()=>false}) »
             case "lire": Perf.mark("lu \((try? await web.webView?.evaluateJavaScript(arg)) ?? "rien")") // une mesure prise dans la page
@@ -835,6 +837,7 @@ extension AppRouter {
         return found
     }
     private static func end(_ s: UIScrollView) -> CGFloat { s.contentSize.height + s.adjustedContentInset.bottom - s.bounds.height }
+    static func by(_ y: Double) { if let s = front { s.setContentOffset(CGPoint(x: 0, y: min(end(s), max(-s.adjustedContentInset.top, s.contentOffset.y + y))), animated: true) } }
     static func bottom() async {
         for _ in 0..<8 { // une liste paresseuse grandit en chemin
             guard let s = front else { return }

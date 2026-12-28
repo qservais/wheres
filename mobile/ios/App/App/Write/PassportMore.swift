@@ -11,7 +11,7 @@ struct DocumentScreen: View {
     @Environment(\.dynamicTypeSize) private var size
 
     var body: some View {
-        PassportPage(title: "Mon document", active: active) {
+        PassportPage(title: "Mon document", active: active, compact: true) {
             MemberGate(heard: model.heard, waiting: "Chargement de ton document", retry: { passport.retry() }) { d in
                 VStack(alignment: .leading, spacing: T.s6) {
                     Booklet { cover(d) } inside: { identity(d) }
@@ -164,7 +164,7 @@ struct FillScreen: View {
     private var name: String { cafes.first?.cityName ?? "ta ville" }
 
     var body: some View {
-        PassportPage(title: "Remplir mon passeport", active: active) {
+        PassportPage(title: "Remplir mon passeport", active: active, compact: true) {
             if router.signedIn == false { GuestPassport() }
             else if failed { StateMessage(title: "Pas de réponse du site", text: "Rien n’est perdu. Vérifie ta connexion, puis réessaie.", drawing: "Pluie") { Button("Réessayer") { Task { await load() } }.buttonStyle(ActStyle()) } }
             else if let had, !cafes.isEmpty { list(had) }
