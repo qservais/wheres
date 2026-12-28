@@ -102,7 +102,7 @@ private struct OwnerFacts: View {
     var body: some View {
         MeGroup(title: "Coordonnées") {
             ForEach([("Téléphone", cafe.phone), ("Site", cafe.website), ("Instagram", cafe.instagram), ("Facebook", cafe.facebook)], id: \.0) { label, value in
-                VStack(alignment: .leading, spacing: 2) { Text(label).font(.footnote).foregroundStyle(T.muted); Text(value ?? "Pas renseigné").font(.body) }
+                VStack(alignment: .leading, spacing: 2) { Text(label).font(.footnote).foregroundStyle(T.muted); Text(value.map(OwnerCafe.short) ?? "Pas renseigné").font(.body) }
                     .foregroundStyle(T.cobalt).padding(.vertical, T.s2).frame(maxWidth: .infinity, alignment: .leading).overlay(alignment: .bottom) { Hairline() }.accessibilityElement(children: .combine)
             }
             Button("Changer les coordonnées", action: edit).buttonStyle(ActStyle()).padding(.top, T.s3)

@@ -133,7 +133,7 @@ private struct CaseDecision: View {
         VStack(alignment: .leading, spacing: T.s3) {
             if let blocked = c.decision.blocked { Problem(text: blocked) }
             if let warning = c.decision.warning { Text(warning).font(.body).foregroundStyle(T.cobalt).fixedSize(horizontal: false, vertical: true) }
-            if !c.isOpen { SiteRow(title: c.next == nil ? "Retour à la file" : "Proposition suivante", icon: "arrow.right", path: "/fr/profil/gestion/contributions/" + (c.next.map { "\($0)/" } ?? "")) }
+            if !c.isOpen { Button(c.next == nil ? "Retour à la file" : "Proposition suivante") { router.go("/fr/profil/gestion/contributions/" + (c.next.map { "\($0)/" } ?? "")) }.buttonStyle(ActStyle(main: true)) }
             if c.decision.confirm, !c.decision.actions.isEmpty {
                 Text("Ta connexion date de plus de 24 h. Confirme que c’est toi avant de décider.").font(.body).foregroundStyle(T.cobalt).fixedSize(horizontal: false, vertical: true)
                 Button("Confirmer que c’est moi", action: confirm).buttonStyle(ActStyle(main: true))

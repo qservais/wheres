@@ -39,6 +39,8 @@ struct OwnerHome: Decodable, Equatable {
 }
 
 struct OwnerCafe: Decodable, Equatable {
+    /// Une adresse web telle qu'on la lit : « botaniqueliege.be/fr ». Un numéro ou un pseudo reste tel quel.
+    static func short(_ link: String) -> String { link.replacingOccurrences(of: "^https?://(www\\.)?|/$", with: "", options: .regularExpression) }
     struct Facts: Decodable, Equatable { let id, name, address: String; let website, phone, instagram, facebook: String?; let url: String }
     struct Pending: Decodable, Equatable { let name, address: String?; let photos: Int }
     struct Hours: Decodable, Equatable { let weekday: Int; let opens, closes: String }

@@ -11,6 +11,7 @@ import Foundation
 
     static func adresses() {
         let kawa = CafeRoute(city: "liege", slug: "kawa")
+        precondition(["https://www.exemple.be/fr/cafe", "http://facebook.com/cafe.7/", "+32 4 000 00 00", "cafe.exemple"].map(OwnerCafe.short) == ["exemple.be/fr/cafe", "facebook.com/cafe.7", "+32 4 000 00 00", "cafe.exemple"])
         precondition(ClubScreen("/fr/belgique/liege/") == nil, "sans la liste des cafés, aucun pays n'est connu")
         ClubScreen.countries = ["belgique", "france"]
         for (path, screen) in [

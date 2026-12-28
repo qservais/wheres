@@ -11,10 +11,10 @@ struct ReviewSheet: View {
 
     var body: some View {
         let page = router.signedIn == false ? nil : heard.value
-        WriteFrame(title: page?.mine == nil ? "Ton avis" : "Modifier mon avis", detail: spot.name) {
+        WriteFrame(title: "Ton avis", detail: spot.name) {
             if router.signedIn == false { guest } else {
                 switch heard.shown {
-                case .waiting: Waiting(label: "Chargement").frame(height: 240)
+                case .waiting: Waiting(label: "Chargement", atOnce: true).frame(height: 240)
                 case .guest: guest
                 case .failed: StateMessage(title: "Pas de réponse du site", text: "Rien n’est perdu. Vérifie ta connexion, puis réessaie.") { Button("Réessayer") { heard.retrying(); Task { await load() } }.buttonStyle(ActStyle()) }
                 case .ready(let page): if page.canWrite { form(page) } else { confirm }; if page.mine != nil { remove }
