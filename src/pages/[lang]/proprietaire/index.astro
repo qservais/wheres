@@ -4,7 +4,7 @@ import { env } from 'cloudflare:workers';
 import Base from '../../../layouts/Base.astro';
 import { loginUrl } from '../../../auth/guards';
 import { getDb } from '../../../db/client';
-import { claimsOf, managedCafes } from '../../../domain/claims';
+import { CLAIM_LABEL, claimsOf, managedCafes, openClaims } from '../../../domain/claims';
 import { isPublishedLang } from '../../../lib/i18n';
 import '../../../styles/account.css';
 
@@ -14,8 +14,7 @@ const user = Astro.locals.user;
 if (!user) return Astro.redirect(loginUrl(Astro.url), 303);
 const db = getDb(env);
 const [cafesList, claims] = await Promise.all([managedCafes(db, user.id), claimsOf(db, user.id)]);
-const open = claims.filter((c) => c.status === 'pending' || c.status === 'disputed' || c.status === 'refused');
-const label = { pending: 'En cours de vérification', disputed: 'Contestée : on te contacte', refused: 'Refusée', verified: 'Vérifiée', revoked: 'Révoquée' } as const;
+const open = openClaims(claims);
 ---
 <Base lang={lang} title="Espace propriétaire" description="Gère gratuitement la fiche de ton café." canonical={new URL(`/${lang}/proprietaire/`, Astro.site).href} noindex>
   <section class="ow wrap" aria-labelledby="t">
@@ -39,7 +38,7 @@ const label = { pending: 'En cours de vérification', disputed: 'Contestée : on
         <h2 id="d">Mes demandes</h2>
         <ul class="list">
           {open.map((c) => (
-            <li class="row"><span><strong>{c.cafeName}</strong><span class="hint">Envoyée le {c.createdAt.toLocaleDateString('fr-BE', { timeZone: 'Europe/Brussels' })}</span></span><span class={`pill ${c.status}`}>{label[c.status]}</span></li>
+            <li class="row"><span><strong>{c.cafeName}</strong><span class="hint">Envoyée le {c.createdAt.toLocaleDateString('fr-BE', { timeZone: 'Europe/Brussels' })}</span></span><span class={`pill ${c.status}`}>{CLAIM_LABEL[c.status]}</span></li>
           ))}
         </ul>
       </section>

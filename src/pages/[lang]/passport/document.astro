@@ -9,6 +9,7 @@ import Icon from '../../../components/Icon.astro';
 import { requireUser } from '../../../auth/guards';
 import { getDb } from '../../../db/client';
 import { user as users } from '../../../db/schema';
+import { passportDocument } from '../../../domain/document';
 import { loadPassport, plural } from '../../../domain/passport';
 import memberSeal from '../../../../public/brand/stamps/identity-member.svg?raw';
 import { isPublishedLang } from '../../../lib/i18n';
@@ -20,18 +21,7 @@ const db = getDb(env);
 const [pp, pub] = await Promise.all([loadPassport(db, user.id), db.select({ handle: users.handle }).from(users).where(eq(users.id, user.id)).get()]);
 const { history, ownedCount } = pp;
 
-// Ligne « lisible par machine », décorative, au format réel NOM<<PRÉNOMS, depuis le nom complet du compte (page privée).
-const mrzPart = (s: string) => s.normalize('NFD').replace(/[-']/g, ' ').replace(/[^A-Za-z ]/g, '').trim().toUpperCase().split(/\s+/).filter(Boolean).join('<');
-const holder = (user.name || user.publicName || '').trim();
-const [given = '', ...rest] = holder.split(/\s+/);
-const mrz = `P<WOFFEE${rest.length ? `<${mrzPart(rest.join(' '))}<<${mrzPart(given)}` : `<<${mrzPart(given)}`}`.slice(0, 44).padEnd(44, '<');
-const surname = rest.join(' ');
-const visitsByCity = new Map<string, number>();
-for (const v of history) visitsByCity.set(v.cityName, (visitsByCity.get(v.cityName) ?? 0) + 1);
-const homeCity = [...visitsByCity].sort((a, b) => b[1] - a[1])[0]?.[0];
-const fnv = (str: string) => { let h = 2166136261; for (const ch of str) h = Math.imul(h ^ ch.charCodeAt(0), 16777619) >>> 0; return h; };
-// N° de membre : empreinte stable de l'id, qui ne permet pas de le retrouver.
-const memberNo = String(fnv(`membre:${user.id}`) % 1e8).padStart(8, '0').replace(/^(\d{4})/, '$1 ');
+const { holder, given, surname, memberNo, homeCity, mrz } = passportDocument(user, history);
 const memberSealSvg = memberSeal.replace(/(fill|stroke)="#(?!F5EDDA)[0-9A-F]{6}"/gi, '$1="#2044B8"').replace(/<title>[^<]*<\/title>/, '').replace(/ role="img" aria-label="[^"]*"/, ' aria-hidden="true"');
 const created = new Date(user.createdAt);
 const memberSince = created.toLocaleDateString('fr-BE', { day: '2-digit', month: '2-digit', year: 'numeric', timeZone: 'Europe/Brussels' }).replace(/\//g, '.');
@@ -83,7 +73,7 @@ const memberSinceMonth = created.toLocaleDateString('fr-BE', { month: 'long', ye
           <p class="sig">{holder}</p>
           <p class="sig-l">Signature du titulaire</p>
         </div>
-        <p class="mrz" aria-hidden="true">{mrz}<br />{`${memberNo.replace(' ', '')}<`.padEnd(44, '<')}</p>
+        <p class="mrz" aria-hidden="true">{mrz[0]}<br />{mrz[1]}</p>
         <div class="rows"><ActionRow icon="edit" title="Modifier mon profil" desc="Pseudo, photo et visibilité" href={`/${lang}/profil/parametres/`} /></div>
       </div>
     </section>

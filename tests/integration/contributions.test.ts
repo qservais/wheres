@@ -599,7 +599,7 @@ describe('retour à 14 jours', () => {
 
 describe('espace de gestion', () => {
   const as = (user: unknown, body?: Record<string, string | string[]>, params = {}, sessionStart = new Date()) => {
-    const ctx = apiCtx(new Request('https://wheres.coffee/api/gestion/contributions/', { method: body ? 'POST' : 'GET', body: body && form(body), headers: { accept: 'application/json' } }), user, params), jar: any[] = [];
+    const ctx = apiCtx(new Request('https://wheres.coffee/api/gestion/contributions/', { method: body ? 'POST' : 'GET', body: body && form(body), headers: { accept: body && user ? 'text/html' : 'application/json' } }), user, params), jar: any[] = [];
     ctx.locals.sessionStart = sessionStart; ctx.cookies = { set: (_: string, v: unknown) => jar.push(v) };
     return Object.assign(ctx, { jar });
   };

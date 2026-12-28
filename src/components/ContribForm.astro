@@ -3,7 +3,7 @@
 // feuille d'une fiche, d'Explorer ou d'un ticket (src/scripts/contrib.ts). Tout marche sans JS : les panneaux s'ouvrent en CSS.
 import Icon, { type IconName } from './Icon.astro';
 import ContribFields from './ContribFields.astro';
-import type { ContributionKind, Match, Slot } from '../domain/contributions';
+import { CAFE_KINDS, type ContributionKind, type Match, type Slot } from '../domain/contributions';
 import { t, type MessageKey } from '../lib/i18n';
 
 interface Props {
@@ -13,7 +13,7 @@ interface Props {
 }
 const { lang, signedIn, type, cafe, prefill = {}, error, matches = [], sent, self } = Astro.props;
 const T = (k: MessageKey) => t(lang, k);
-const KINDS: [ContributionKind, IconName][] = [['hours', 'clock'], ['exception', 'calendar'], ['closure', 'door'], ['address', 'pin'], ['attribute', 'coffee'], ['photo', 'camera'], ['other', 'edit']];
+const ICONS: Record<(typeof CAFE_KINDS)[number], IconName> = { hours: 'clock', exception: 'calendar', closure: 'door', address: 'pin', attribute: 'coffee', photo: 'camera', other: 'edit' };
 const step = (k: ContributionKind) => `/${lang}/contribuer/?${new URLSearchParams({ ...(cafe ? { cafe: cafe.id } : {}), type: k })}`;
 const title = type ? T(`contrib.kind.${type}`) : cafe ? T('contrib.what') : T('contrib.propose');
 ---
@@ -33,8 +33,8 @@ const title = type ? T(`contrib.kind.${type}`) : cafe ? T('contrib.what') : T('c
   </header>
   {!type ? (
     <ul class="ctr-kinds" role="list">
-      {KINDS.map(([k, icon]) => (
-        <li><a href={step(k)} data-contrib-step><Icon name={icon} size={24} /><span><strong>{T(`contrib.kind.${k}`)}</strong><small>{T(`contrib.kind.${k}.d` as MessageKey)}</small></span><Icon name="chevron-right" size={20} /></a></li>
+      {CAFE_KINDS.map((k) => (
+        <li><a href={step(k)} data-contrib-step><Icon name={ICONS[k]} size={24} /><span><strong>{T(`contrib.kind.${k}`)}</strong><small>{T(`contrib.kind.${k}.d`)}</small></span><Icon name="chevron-right" size={20} /></a></li>
       ))}
     </ul>
   ) : (

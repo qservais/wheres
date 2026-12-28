@@ -107,7 +107,7 @@ describe('visites passées (souvenirs)', () => {
     const json = (body: unknown) => postPast(apiCtx(new Request('https://wheres.coffee/api/visits/past/', {
       method: 'POST', body: JSON.stringify(body), headers: { 'content-type': 'application/json', accept: 'application/json' },
     }), u1));
-    expect(await (await json({ items: [{ cafeId: 'k3', visitedOn: '2020-01-05' }] })).json()).toEqual({ added: 1, woffees: 5, newBadges: [], completedCities: [] });
+    expect(await (await json({ items: [{ cafeId: 'k3', visitedOn: '2020-01-05' }] })).json()).toEqual({ added: 1, woffees: 5, newBadges: [], stickers: [], completedCities: [] });
     expect((await json({ items: [{ cafeId: 'nope' }] })).status).toBe(404);
   });
 

@@ -4,7 +4,7 @@
 import { env } from 'cloudflare:workers';
 import { getDb } from '../db/client';
 import type { CafeMenu } from '../db/schema';
-import { REVIEW_MAX, REVIEW_TAGS, reviewTagLabel as label, tagsFor } from '../domain/reviews';
+import { REVIEW_MAX, reviewTagLabel as label, tagGroups } from '../domain/reviews';
 import { cafeData } from '../lib/once';
 import Icon from './Icon.astro';
 import SectionLabel from './SectionLabel.astro';
@@ -15,16 +15,7 @@ const db = getDb(env);
 const user = Astro.locals.user;
 const [list, tags, mine] = await cafeData(Astro.locals, cafeId).reviews();
 
-// Formulaire : les étiquettes rangées par sujet, pour qu'on comprenne d'un coup d'œil ce qu'on coche.
-const TAG_GROUPS: [string, (typeof REVIEW_TAGS)[number][]][] = [
-  ['À boire', ['espresso', 'filtre', 'matcha']],
-  ['À manger', ['brunch', 'lunch', 'patisseries', 'vegetal']],
-  ['Le lieu', ['accueil', 'ambiance', 'terrasse', 'calme-pour-travailler', 'wifi', 'chiens']],
-  ['Pratique', ['a-emporter', 'prix']],
-];
-// Un choix déjà fait reste proposé, même si le menu a changé depuis : le modifier ne doit pas l'effacer.
-const offered = new Set<string>([...tagsFor({ menu, tags: attrs }), ...(mine?.tags ?? [])]);
-const groups = TAG_GROUPS.map(([name, ids]) => [name, ids.filter((t) => offered.has(t))] as const).filter(([, ids]) => ids.length);
+const groups = tagGroups({ menu, tags: attrs }, mine?.tags);
 const steps = groups.length > 0; // rien à proposer : une seule étape, le texte
 const q = Astro.url.searchParams;
 const BLOCKED = 'Membre bloqué. Tu ne verras plus ses avis. Pour le débloquer : Paramètres, Confidentialité.';

@@ -17,6 +17,7 @@ import { GET as journal } from '../../src/pages/api/me/journal';
 import { GET as month } from '../../src/pages/api/me/month';
 import { GET as passport } from '../../src/pages/api/me/passport';
 import { GET as secretPng } from '../../src/pages/api/me/secrets/[id].png';
+import { GET as document } from '../../src/pages/api/me/document';
 import { GET as settings } from '../../src/pages/api/me/settings';
 import { GET as shop } from '../../src/pages/api/me/shop';
 import { POST as claim } from '../../src/pages/api/me/stickers';
@@ -28,7 +29,7 @@ import { apiCtx, seedUser, seedWorld } from '../helpers/fixtures';
 
 const DAY = 864e5, now = new Date(), soon = new Date(+now + 3 * DAY), later = new Date(+now + 20 * DAY), past = new Date(+now - DAY);
 const day = (n: number) => new Date(+now - n * DAY).toISOString().slice(0, 10);
-const ROUTES = { moi: [moi, ''], passport: [passport, ''], shop: [shop, ''], bons: [bons, '?cafeId=k1'], favorites: [favorites, ''], journal: [journal, '?cafeId=k1'], toutJournal: [journal, ''], annee: [year, ''], mois: [month, ''], releve: [woffees, ''], amis: [amis, ''], contributions: [contributions, ''], reglages: [settings, ''] } as const;
+const ROUTES = { moi: [moi, ''], passport: [passport, ''], shop: [shop, ''], bons: [bons, '?cafeId=k1'], favorites: [favorites, ''], journal: [journal, '?cafeId=k1'], toutJournal: [journal, ''], annee: [year, ''], mois: [month, ''], releve: [woffees, ''], amis: [amis, ''], contributions: [contributions, ''], reglages: [settings, ''], document: [document, ''] } as const;
 type User = Awaited<ReturnType<typeof seedUser>>;
 let db: Db, ada: User, zoe: User, vide: User;
 const call = async (name: keyof typeof ROUTES, user?: User, query: string = ROUTES[name][1], jar: Record<string, string> = {}) => {
@@ -104,7 +105,7 @@ describe('lectures de membre (/api/me/)', () => {
     const spy = vi.spyOn(env.DB, 'prepare'), n: Record<string, [number, number]> = {};
     for (const name of names) { spy.mockClear(); await call(name); const guest = spy.mock.calls.length; spy.mockClear(); await call(name, ada); n[name] = [guest, spy.mock.calls.length]; }
     spy.mockRestore();
-    expect(n).toEqual({ moi: [0, 16], passport: [0, 17], shop: [1, 4], bons: [0, 1], favorites: [0, 2], journal: [0, 2], toutJournal: [0, 3], annee: [0, 3], mois: [0, 1], releve: [0, 10], amis: [0, 5], contributions: [0, 1], reglages: [0, 2] });
+    expect(n).toEqual({ moi: [0, 16], passport: [0, 17], shop: [1, 4], bons: [0, 1], favorites: [0, 2], journal: [0, 2], toutJournal: [0, 3], annee: [0, 3], mois: [0, 1], releve: [0, 10], amis: [0, 5], contributions: [0, 1], reglages: [0, 2], document: [0, 12] });
   });
 });
 

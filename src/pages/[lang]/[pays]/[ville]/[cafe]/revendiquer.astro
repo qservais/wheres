@@ -1,13 +1,11 @@
 ---
 import Icon from '../../../../../components/Icon.astro';
 import { env } from 'cloudflare:workers';
-import { and, eq } from 'drizzle-orm';
 import Base from '../../../../../layouts/Base.astro';
 import { loginUrl } from '../../../../../auth/guards';
 import { getDb } from '../../../../../db/client';
-import { businessClaims } from '../../../../../db/schema';
 import { getCafe } from '../../../../../domain/cafes';
-import { isActiveManager, officialDomain } from '../../../../../domain/claims';
+import { isActiveManager, officialDomain, pendingClaim } from '../../../../../domain/claims';
 import { isPublishedLang } from '../../../../../lib/i18n';
 import '../../../../../styles/account.css';
 
@@ -22,8 +20,7 @@ const user = Astro.locals.user;
 const self = `/${lang}/${pays}/${ville}/${slug}/revendiquer/`;
 const cafePath = `/${lang}/${pays}/${ville}/${slug}/`;
 const manager = user ? await isActiveManager(db, user.id, cafe.id) : false;
-const pending = user ? await db.select().from(businessClaims)
-  .where(and(eq(businessClaims.userId, user.id), eq(businessClaims.cafeId, cafe.id), eq(businessClaims.status, 'pending'))).get() : null;
+const pending = user ? await pendingClaim(db, user.id, cafe.id) : null;
 const error = Astro.url.searchParams.get('erreur');
 const domain = officialDomain(cafe.website);
 ---

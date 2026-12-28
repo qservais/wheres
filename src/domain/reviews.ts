@@ -1,10 +1,10 @@
 // Avis des membres : réservés à une visite confirmée, publiés tout de suite, masqués dès le signalement d'un membre (file ops).
-import { and, desc, eq, isNull, notInArray, or, sql } from 'drizzle-orm';
+import { and, desc, eq, inArray, isNull, notInArray, or, sql } from 'drizzle-orm';
 import type { Db } from '../db/client';
 import { businessManagers, type CafeMenu, cafes, cities, reviewReplies, reviewReports, reviews, user, userBlocks, visits, woffeeLedger } from '../db/schema';
 import { ulid } from '../lib/id';
 import { logAudit } from './audit';
-import { NotFoundError, visibleCafe } from './collection';
+import { NotFoundError, VISIBLE_CAFE_STATUS, visibleCafe } from './collection';
 import { unfriend } from './friends';
 import { credit, reversalFor, WOFFEE_RULES } from './woffees';
 
@@ -32,6 +32,18 @@ export function tagsFor(cafe: { menu: CafeMenu | null; tags: string[] }): (typeo
     .normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().replace(/laits? vegeta(l|ux)/g, ''); // un lait végétal n'est pas un plat
   const served = REVIEW_TAGS.filter((t) => { const s = SERVED[t]; return s && (s.menu.test(text) || (!!s.attr && cafe.tags.includes(s.attr))); });
   return served.length ? REVIEW_TAGS.filter((t) => !SERVED[t] || served.includes(t)) : [];
+}
+/** Les étiquettes rangées par sujet, pour qu'on comprenne d'un coup d'œil ce qu'on coche. */
+const TAG_GROUPS: [string, (typeof REVIEW_TAGS)[number][]][] = [
+  ['À boire', ['espresso', 'filtre', 'matcha']],
+  ['À manger', ['brunch', 'lunch', 'patisseries', 'vegetal']],
+  ['Le lieu', ['accueil', 'ambiance', 'terrasse', 'calme-pour-travailler', 'wifi', 'chiens']],
+  ['Pratique', ['a-emporter', 'prix']],
+];
+/** Ce que le formulaire propose. Un choix déjà fait (`chosen`) reste proposé, même si le menu a changé depuis : le modifier ne doit pas l'effacer. */
+export function tagGroups(cafe: { menu: CafeMenu | null; tags: string[] }, chosen: string[] = []) {
+  const offered = new Set<string>([...tagsFor(cafe), ...chosen]);
+  return TAG_GROUPS.map(([name, ids]) => [name, ids.filter((t) => offered.has(t))] as const).filter(([, ids]) => ids.length);
 }
 export const REVIEW_MAX = 280;
 export const REPLY_MAX = 500;
@@ -64,6 +76,16 @@ function cleanTags(raw: string[]): string[] {
   return tags;
 }
 
+/** Un avis exige une visite confirmée sur place. */
+const mayReview = async (db: Db, userId: string, cafeId: string) => !!(await db.select({ id: visits.id }).from(visits)
+  .where(and(eq(visits.userId, userId), eq(visits.cafeId, cafeId), eq(visits.confirmation, 'confirmed'))).get());
+
+/** De quoi écrire un avis dans l'app : le droit, la longueur, les étiquettes rangées et nommées. null : café inconnu. */
+export async function reviewForm(db: Db, userId: string, cafeId: string, chosen?: string[]) {
+  const [cafe, canWrite] = await Promise.all([db.select({ menu: cafes.menu, tags: cafes.tags }).from(cafes).where(and(eq(cafes.id, cafeId), inArray(cafes.status, [...VISIBLE_CAFE_STATUS]))).get(), mayReview(db, userId, cafeId)]);
+  return cafe ? { canWrite, max: REVIEW_MAX, groups: tagGroups(cafe, chosen).map(([name, ids]) => ({ name, tags: ids.map((tag) => ({ tag, label: reviewTagLabel(tag) })) })) } : null;
+}
+
 const woffeeRef = (cafeId: string) => `review:${cafeId}`;
 
 /**
@@ -75,9 +97,7 @@ export async function upsertReview(db: Db, userId: string, input: { cafeId: stri
     if (e instanceof NotFoundError) throw new ReviewError(404, 'Café introuvable.');
     throw e;
   }
-  const visited = await db.select({ id: visits.id }).from(visits)
-    .where(and(eq(visits.userId, userId), eq(visits.cafeId, input.cafeId), eq(visits.confirmation, 'confirmed'))).get();
-  if (!visited) throw new ReviewError(403, 'Pour laisser un avis, confirme d’abord une visite sur place dans ce café.');
+  if (!(await mayReview(db, userId, input.cafeId))) throw new ReviewError(403, 'Pour laisser un avis, confirme d’abord une visite sur place dans ce café.');
   const body = cleanText(input.body, REVIEW_MAX);
   const tags = cleanTags(input.tags ?? []);
   const now = new Date();

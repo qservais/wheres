@@ -458,6 +458,16 @@ export async function forgetContributor(db: Db, bucket: R2Bucket, userId: string
 }
 
 /** Cafés d'une proposition possible, pour le formulaire : le café consulté, jamais l'ensemble de ses adresses. */
-export const listedCafe = (db: Db, id: string) => db.select({ id: cafes.id, slug: cafes.slug, name: cafes.name, address: cafes.address, postalCode: cafes.postalCode, status: cafes.status, tags: cafes.tags, specialties: cafes.specialties, city: cities.nameFr, citySlug: cities.slug, country: countries.slug })
+export const listedCafe = (db: Db, id: string) => db.select({ id: cafes.id, slug: cafes.slug, name: cafes.name, address: cafes.address, postalCode: cafes.postalCode, status: cafes.status, website: cafes.website, tags: cafes.tags, specialties: cafes.specialties, city: cities.nameFr, citySlug: cities.slug, country: countries.slug })
   .from(cafes).innerJoin(cities, eq(cities.id, cafes.cityId)).innerJoin(countries, eq(countries.id, cities.countryId))
   .where(and(eq(cafes.id, id), inArray(cafes.status, [...VISIBLE_STATUS]), eq(cities.status, 'published'))).get();
+
+/** Ce qu'on peut corriger sur une fiche, dans l'ordre proposé. Un nouveau café se propose sans fiche. */
+export const CAFE_KINDS = ['hours', 'exception', 'closure', 'address', 'attribute', 'photo', 'other'] as const satisfies readonly ContributionKind[];
+export const hasAttribute = (cafe: { tags: string[]; specialties: string[] }, a: Attribute) => (cafe[ATTRIBUTES[a].column] as string[]).includes(ATTRIBUTES[a].value);
+export const formHours = (db: Db, cafeId: string) => db.select({ weekday: openingHours.weekday, opens: openingHours.opens, closes: openingHours.closes }).from(openingHours).where(eq(openingHours.cafeId, cafeId)).orderBy(openingHours.weekday, openingHours.opens);
+/** La fiche qu'une proposition corrige, avec ses horaires. */
+export async function formCafe(db: Db, id: string) {
+  const cafe = await listedCafe(db, id);
+  return cafe && { ...cafe, hours: await formHours(db, id) };
+}

@@ -267,9 +267,9 @@ describe('session (middleware)', () => {
     broken.mockRestore(); log.mockRestore();
   });
 
-  it('panne de lecture de session : export et collection des widgets en 503, jamais 401 ni collection vide', async () => {
+  it('panne de lecture de session : export, collection des widgets, page d’un membre, classement, espace gérant et gestion en 503, jamais 401 ni invité', async () => {
     const cookie = await signIn('export@example.com', '10.0.1.11'), log = vi.spyOn(console, 'error').mockImplementation(() => {});
-    for (const path of ['/api/account/export/', '/api/stickers.json']) {
+    for (const path of ['/api/account/export/', '/api/stickers.json', '/api/members/lea/', '/api/leaderboard/', '/api/claims/?cafeId=a', '/api/owner/', '/api/owner/a/', '/api/gestion/contributions/', '/api/gestion/historique/']) {
       const next = vi.fn(async () => new Response('ok'));
       const read = () => onRequest({ url: new URL(ORIGIN + path), request: new Request(ORIGIN + path, { headers: { cookie } }), locals: {} as App.Locals, cookies: { get: () => undefined, set: () => {} } } as never, next) as Promise<Response>;
       expect((await read()).status, path).toBe(200);

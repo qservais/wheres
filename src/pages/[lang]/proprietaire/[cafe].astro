@@ -4,12 +4,10 @@ import DateSelect from '../../../components/DateSelect.astro';
 import Icon from '../../../components/Icon.astro';
 import TimeField from '../../../components/TimeField.astro';
 import { env } from 'cloudflare:workers';
-import { and, asc, eq, gte } from 'drizzle-orm';
 import Base from '../../../layouts/Base.astro';
 import { HttpError, loginUrl, requireCafeManager } from '../../../auth/guards';
 import { getDb } from '../../../db/client';
-import { cafes, cities, countries, editRequests, openingExceptions, openingHours } from '../../../db/schema';
-import { listReviews } from '../../../domain/reviews';
+import { loadOwned } from '../../../domain/owner';
 import { todayInBrussels } from '../../../domain/secret-stickers';
 import { offerText } from '../../../lib/offers';
 import { isPublishedLang } from '../../../lib/i18n';
@@ -23,15 +21,9 @@ Astro.response.headers.set('cache-control', 'private, no-store');
 
 const db = getDb(env);
 const today = todayInBrussels();
-const [cafe, hours, exceptions, pending] = await Promise.all([
-  db.select({ id: cafes.id, slug: cafes.slug, name: cafes.name, address: cafes.address, website: cafes.website, phone: cafes.phone, instagram: cafes.instagram, facebook: cafes.facebook, ville: cities.slug, pays: countries.slug })
-    .from(cafes).innerJoin(cities, eq(cities.id, cafes.cityId)).innerJoin(countries, eq(countries.id, cities.countryId)).where(eq(cafes.id, cafeId)).get(),
-  db.select().from(openingHours).where(eq(openingHours.cafeId, cafeId)).orderBy(asc(openingHours.opens)),
-  db.select().from(openingExceptions).where(and(eq(openingExceptions.cafeId, cafeId), gte(openingExceptions.date, today))).orderBy(asc(openingExceptions.date)),
-  db.select({ field: editRequests.field, newValue: editRequests.newValue }).from(editRequests).where(and(eq(editRequests.cafeId, cafeId), eq(editRequests.status, 'pending'))),
-]);
-if (!cafe) return new Response(null, { status: 404 });
-const reviews = await listReviews(db, cafeId, 30);
+const owned = await loadOwned(db, cafeId, today);
+if (!owned) return new Response(null, { status: 404 });
+const { cafe, hours, exceptions, pending, reviews } = owned;
 const valid = Astro.url.searchParams.get('valide');
 const replied = Astro.url.searchParams.get('reponse') === 'ok';
 const self = `/${lang}/proprietaire/${cafe.id}/`;

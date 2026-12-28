@@ -173,6 +173,7 @@ Deux écritures communes au site ont lieu avant la route, dans `src/middleware.t
 | `GET /api/me/friends/` | Mes amis | 0, 5 |
 | `GET /api/me/contributions/` | Mes contributions | 0, 1 |
 | `GET /api/me/settings/` | Mes réglages | 0, 2 |
+| `GET /api/me/document/` | Mon document : couverture et feuillet d'identité | 0, 12 |
 
 S'y ajoute la lecture de la session, commune à toutes les routes. Le détail public d'un café (`/api/cafes/{ville}/{café}.json`) en fait 14. `/api/me/bons/` sans `cafeId` : 400.
 
@@ -282,6 +283,132 @@ Au-delà de 20 appels par minute : 429, avec `Retry-After: 60`, et rien n'est at
 - Amis : `cafes` vaut `null` et `last` est vide quand l'un des deux cache ses passages. Une demande envoyée ne dit jamais si le pseudo existe : l'app ne l'invente pas. `board` est vide sans ami.
 - Réglages : `device` vient de cookies propres à la webview. Les rappels et alertes de l'iPhone ne sont pas ici, ils vivent sur l'appareil.
 
+### Document, passage, souvenirs
+
+`GET /api/me/document/` : `{ "signedIn": true, "handle": null, "given": "Ada", "surname": "Lovelace", "signature": "Ada Lovelace", "city": "Liège", "memberNo": "1234 5678", "stickers": 3, "image": null, "since": "2026-12-20", "mrz": ["P<WOFFEE<LOVELACE<<ADA<…", "12345678<…"] }`. `mrz` : deux lignes de 44 signes, décoratives. Un nom ou une ville inconnus valent `null`.
+
+- **Remplir mon passeport** : pas de lecture à part. Les cafés viennent de `/api/cafes.json?city=`, ceux déjà faits de `cafes` dans `GET /api/me/journal/`. 60 cafés au plus par envoi ; `visitedOn` vaut un jour, un mois (AAAA-MM), ou rien.
+- **Passeport d'une autre ville** : `cities` du Passeport, puis `GET /api/me/journal/?ville=`.
+- **Corriger un passage** : note et photo se remplacent, elles ne s'effacent pas (un champ vide ne change rien), comme sur le site. Seule la suppression du passage les enlève.
+
+### Avis d'un café
+
+`GET /api/reviews/?cafeId=` : `{ signedIn, reviews, tags, labels, mine, form }`, privé, même pour un invité. 400 sans `cafeId`, 503 en panne de session (les avis d'un auteur bloqué ressortiraient).
+
+- `reviews` : `id`, `body`, `tags`, `createdAt`, `updatedAt`, `author`, `handle` (`null` : profil privé, pas de lien), `reply`. Les auteurs que le membre a bloqués n'y sont pas.
+- `labels` : le nom de chaque étiquette citée. `mine` : l'avis du membre ; un `status` autre que `published` veut dire « masqué le temps d'être relu ».
+- `form` : `null` sans session. `{ "canWrite": true, "max": 280, "groups": [{ "name": "À boire", "tags": [{ "tag": "espresso", "label": "Bon espresso" }] }] }`. `canWrite` faux : il faut d'abord un tampon confirmé ici. `groups` vide : on écrit directement.
+
+### Proposer un café ou une correction
+
+`GET /api/contributions/form/?cafe={id}` : public, cinq minutes de cache. Le formulaire se remplit sans compte ; l'envoi en demande un. Sans `cafe`, un nouveau café. 404 si la fiche n'est pas visible.
+
+`{ "cafe": { id, name, address, postalCode, status, "hours": [{ weekday, opens, closes }] }, "kinds": [{ kind, label, detail }], "attributes": [{ id, label, "present": true }], "texts": { "days": "Quels jours sont à corriger ?", … } }`. `weekday` : 0 pour lundi. `texts` : tous les mots de la page, par leur clé dans `src/i18n/fr.json` sans `contrib.`.
+
+Envoi, `POST /api/contributions/`, en plus de `type`, `cafeId` et `cle` (8 à 64 lettres, chiffres ou tirets, tirée une fois par proposition : la même ne crée rien deux fois). `texte` (500 caractères) et `photo` sont acceptés partout.
+
+| `type` | Champs |
+|---|---|
+| `hours` | `jour` répété (0 à 6) ; par jour `j0` = `open`, `closed` ou `unknown` ; ouvert : `j0-o1`, `j0-c1`, et avec `j0-deux=oui`, `j0-o2`, `j0-c2` |
+| `exception` | `date` (AAAA-MM-JJ), `etat` = `open` ou `closed` ; ouvert : `ex-o1`, `ex-c1` |
+| `closure` | `etat` = `temporary`, `permanent` ou `reopened` (si la fiche n'est pas `published`) ; `du`, `au` facultatifs ; `texte` obligatoire pour `permanent` |
+| `address` | `adresse`, `cp?`, `demenage` = `oui` ou `non` |
+| `attribute` | `attribut`, `valeur` = `yes`, `no` ou `unknown` |
+| `photo` | `photo`, `usage` = `proof` ou `gallery` ; galerie : `credit`, et `droits`, `publication`, `personnes` à `oui`, trois accords cochés par le membre, jamais d'avance |
+| `other` | `texte` |
+| `new_place` | `nom`, `ville`, `adresse` ou `lien`, `texte?`, `photo?`. 409 avec `matches` : des fiches ressemblent ; `autre=oui` confirme que c'est une autre adresse |
+
+201 : créée. 200 : déjà reçue. 429 : trop d'envois (texte simple ou `{ error, message }`). 413 : plus de 9 Mo.
+
+### Membre et classement
+
+`GET /api/members/{pseudo}/` : la page publique d'un membre. 404 `{ "error": "not_found" }` si le profil est privé ou inconnu, sans distinguer. Un ami au profil privé n'a pas de page : son nombre de cafés et ses trois derniers tampons sont dans `GET /api/me/friends/`.
+
+`{ signedIn, handle, rank, cafes, stickerCount, friend, sees, crowns, visas, stickers, stamps, reviews }`. `rank` : `null` si le membre ne participe pas au classement. `friend` : `null` pour un invité, sinon `state` = `self`, `none`, `out` (demande envoyée), `in` (demande reçue, `id` pour y répondre), `friends` ou `blocked` (par qui lit ; l'inverse ne se voit jamais). `sees` : la phrase à montrer avant de demander. `crowns[].art` : `null` pour la tasse couronnée. `stamps` : les cafés confirmés, sans date. `reviews` : vingt au plus, vide si l'auteur est bloqué, `month` en AAAA-MM.
+
+Demander, accepter, bloquer : `POST /api/friends/`. **Lien d'invitation** : `shareUrl` de `GET /api/me/friends/`, c'est-à-dire la page publique du membre ; `null` tant que le profil est privé ou sans pseudo. `?ami=` n'est pas une invitation, c'est le retour d'une action sur le site.
+
+`GET /api/leaderboard/` : lisible sans compte. `?periode=mois` (mois civil de Bruxelles) ou `?ville=liege`, jamais les deux ; une ville inconnue rend le classement global. `{ signedIn, "period": "all", "city": null, "cities": [{ slug, name }], "rows": [{ rank, handle, cafes, woffees, url, me }], "me": { rank, cafes, woffees, rankingOptIn, url, "next": { handle, cafes, passes } } }`. `me` : `null` pour un invité. Sans participation, `rank` est son rang, que lui seul lit, et `next` vaut `null`. `passes` : ces cafés suffisent pour passer devant ; sinon ils le rejoignent.
+
+### Connexion
+
+Les routes de Better Auth suffisent, aucune n'est à écrire. JSON dans les deux sens. Chaque réponse réussie pose le cookie de session (`__Secure-better-auth.session_token`, trente jours) : l'app le garde dans le magasin de cookies de ses requêtes, et le partage avec la webview tant qu'il en reste une. Toujours envoyer `Origin: https://wheres.coffee` : sans lui, un envoi qui porte un cookie est refusé (403).
+
+| Geste | Route | Corps |
+|---|---|---|
+| Apple | `POST /api/auth/sign-in/social` | `{ "provider": "apple", "idToken": { "token": "…", "nonce": "…", "user": { "name": { "firstName": "…", "lastName": "…" } } } }`. `nonce` : la valeur en clair ; Apple reçoit son SHA-256 en hexadécimal. Le nom ne vient qu'à la première connexion |
+| Google | `POST /api/auth/sign-in/social` | `{ "provider": "google", "idToken": { "token": "…", "nonce": "…" } }`, jeton demandé avec l'identifiant iOS (`GOOGLE_IOS_CLIENT_ID`, `src/lib/app.ts`) |
+| Recevoir un code | `POST /api/auth/email-otp/send-verification-otp` | `{ "email": "…", "type": "sign-in" }` |
+| Donner le code | `POST /api/auth/sign-in/email-otp` | `{ "email": "…", "otp": "123456" }` ; refus : `code` = `INVALID_OTP`, `OTP_EXPIRED` ou `TOO_MANY_ATTEMPTS` |
+| Recevoir un lien | `POST /api/auth/sign-in/magic-link` | `{ "email": "…", "callbackURL": "/fr/profil/" }` |
+| Session en cours | `GET /api/auth/get-session` | `null` sans session. Pour savoir qui est là, préférer `GET /api/me/`, qui dit une panne |
+| Se déconnecter | `POST /api/auth/sign-out` | `{}` |
+
+Code : dix minutes, trois essais. Lien : quinze minutes, une fois. Lien universel : il ouvre l'app sur `/api/auth/magic-link/verify?token=…` ; l'app fait elle-même ce `GET` avec ses cookies, la session arrive dans la réponse (302 vers `callbackURL`, ou `errorCallbackURL` avec `?error=`). Si iOS l'ouvre dans le navigateur, c'est là que la personne est connectée : le code reste le chemin le plus sûr. 429 : quinze essais par minute et par adresse IP. Cinq e-mails par heure et par adresse : au-delà la réponse reste celle d'un envoi réussi, rien ne part. L'app écrit donc « Si rien n'arrive, réessaie plus tard ».
+
+Déjà dans l'app : `mobile/ios/App/App/SignInPlugin.swift` ouvre les fenêtres d'Apple et de Google et rend le jeton et le nonce ; `App.entitlements` porte « Se connecter avec Apple » et le domaine `applinks:wheres.coffee` ; l'identifiant est `coffee.wheres.app`. Supprimer son compte et décider dans la Gestion demandent une connexion de moins de 24 h.
+
+### Pages de texte
+
+`GET /api/pages/{page}.json` : `methode`, `horaires`, `confidentialite`, `conditions`, `mentions-legales`. Public, cinq minutes de cache. Le texte vient de la page du site, rendue au moment de la lecture (`src/lib/text-page.ts`) : une seule source, rien à recopier dans l'app. `{ page, url, title, updated, blocks }`.
+
+| `type` | Contenu |
+|---|---|
+| `heading`, `text` | `spans`, `id?` (ancre : `amis`, `mesure`, `suppression`) |
+| `list` | `items` : une liste de `spans` par point |
+| `table` | `caption`, `head` (textes, vide si la première colonne sert d'intitulé), `rows` : lignes, cellules, `spans` |
+| `consent` | l'emplacement des boutons de mesure du site : l'app y met son propre réglage |
+
+Un `span` : `text`, et selon le cas `href` (adresse du site, `https:` ou `mailto:`), `strong`, `em`, `code`. Un `type` inconnu se saute. Sans réseau, l'app montre la dernière copie reçue.
+
+### Espace gérant et revendication
+
+Le droit est vérifié à chaque appel, en base. `POST` : formulaire et `Accept: application/json`. Une demande ne donne aucun droit ; seule une décision humaine en donne.
+
+- `GET /api/claims/?cafeId=` : `{ "signedIn": true, "cafe": { id, name }, "domain": "cafe.be", "email": "lea@example.test", "state": "none", "claim": null }`. `state` : `none`, `pending` ou `manager`. `domain` : `null` si aucun site officiel n'est connu, la preuve par le site est alors indisponible. `claim` (en attente) : `{ id, proEmail, proofType, challengeToken, sentOn }`. Le code se publie en TXT sur `_wheres-coffee.{domain}` ou dans `https://{domain}/.well-known/wheres-coffee.txt`.
+- `POST /api/claims/` : `cafeId`, `role`, `proEmail`, `proofType` = `domain_challenge`, `phone_callback` (`proofRef` : le numéro) ou `document` (`document` : PDF ou photo, 8 Mo). 201 `{ claim: { id, status, challengeToken } }`, ou `{ error }` 404, 409 (déjà gérant, déjà demandé), 422.
+- `GET /api/owner/` : `cafes` (`id`, `name`, `address`) et `claims` (`cafeId`, `cafeName`, `sentOn`, `status`, `statusLabel`).
+- `GET /api/owner/{cafe}/` : 403 sans droit sur ce café. `cafe` (coordonnées et `url`), `pending` (`name`, `address` proposés, nombre de `photos`), `hours`, `exceptions` à venir, `reviews` (trente au plus, `reply`).
+- `POST /api/owner/{cafe}/` : une `section` par envoi. `{ "pending": true }` : vérifié avant d'être publié ; `false` : déjà en ligne. `{ error }` 403, 404, 422.
+
+| `section` | Champs |
+|---|---|
+| `infos` | `phone`, `website`, `instagram`, `facebook` (liens en https), `name`, `address`. Un champ absent ne change rien, un champ vide efface (sauf nom et adresse) |
+| `hours` | **toute la semaine**, elle remplace l'ancienne : `opens-0`, `closes-0`, second créneau `opens-0-2`, `closes-0-2`, `closed-0`. Un jour absent est fermé |
+| `exception` | `date`, `closed` = `on`, ou `opens` et `closes` ; `note?`. Remplace celle du même jour |
+| `photo` | `photo` (JPEG, PNG, WebP, 8 Mo), `credit?`, `rights` = `on`, coché par la personne |
+
+Valider un bon au comptoir : `POST /api/shop/validate/`. Répondre à un avis : `POST /api/reviews/{id}/reply/`.
+
+### Gestion
+
+Rôle administrateur, relu en base à chaque appel : 401 sans session, **404 pour tout autre membre**, comme une adresse qui n'existe pas. L'app ne montre l'entrée que si `admin` vaut `true` dans `GET /api/me/`. Aucun membre n'est nommé.
+
+- `GET /api/gestion/contributions/` : `?statut=`, `?type=`, `?ville=`, `?cafe=`, sans filtre tout ce qui est à traiter. `total`, `active`, `filters` (les choix et leurs libellés), `reopen` (fermetures dont la fin est passée), `contributions` : `id`, `name`, `city`, `kind`, `kindLabel`, `status`, `statusLabel`, `says`, `reports` (signalements identiques, celui-ci compris), `conflict`, `photo`, `receivedAt`, `late`. Cent au plus avec un statut.
+- `GET /api/gestion/contributions/{id}/` : la fiche (`cafe`), le tableau `rows` (`label`, `before`, `after`, `changed`) ou la phrase `says`, le mot du membre `text`, `photo`, `near` (déjà au guide ?), `twins`, `history`, `source`, `memberReason`, `next` (la suivante, une fois tranchée) et `decision`. `value` : la proposition brute, pour préremplir « Corriger ».
+- `decision` : `actions` permises ici, `confirm` (vrai : se reconnecter avant de décider), `blocked` (ce qui empêche de valider), `warning`, `managerMustKnow` (cocher « Le gérant de cette fiche est prévenu »), `undoNote`.
+- `GET /api/gestion/historique/` : `decisions` (`id`, `action`, `name`, `kindLabel`, `by`, `at`) et `next`, à renvoyer dans `?avant=`.
+- `GET /api/gestion/photo/{id}/` : l'image d'une proposition, avec la session.
+
+`POST /api/gestion/contributions/` : `id`, `action`, et selon l'action les champs du tableau. `{ message }` à montrer, ou `{ error }` : 403 `confirmer`, 422 avec la phrase à montrer.
+
+| `action` | Champs |
+|---|---|
+| `accept` | `source` (comment c'est vérifié), `gerant=oui` si `managerMustKnow`, `avec` répété (`twins` ouverts à régler aussi) |
+| `correct` | comme `accept`, plus les champs du sujet (voir « Proposer ») ; pour une photo, `credit` |
+| `refuse` | `raison`, lue par le membre ; `avec` |
+| `duplicate` | `de` : la proposition gardée |
+| `undo` | `raison?`, `gerant=oui` si `managerMustKnow` |
+| `review`, `reopen` | rien de plus |
+
+### Ville, tours de quartier, sélections
+
+`GET /api/cities/{ville}.json` : public, cinq minutes de cache, 404 si la ville n'est pas publiée ou n'a pas de café. `slug`, `name`, `countryName`, `url`, `cafeCount`, `intro` et `method` (paragraphes), `faq` (`q`, `a`, `links`), et `pages` : chaque sélection (`kind` : `cafes`) et chaque quartier (`quartier`) qui a au moins trois cafés, comme sur le site.
+
+Une page : `slug`, `url`, `label`, `title`, `intro`, `faq`, `sticker` (PNG du quartier, ou `null`), `tourMeters` (longueur du tour à vol d'oiseau, `null` hors quartier) et `cafes`, dans l'ordre de marche pour un quartier : `id`, `name`, `fact`, `note`, `hours` (`day`, `slots`). Photo, position et ouverture : `/api/cafes.json`, par `id`. Cafés déjà vus : `cafes` de `GET /api/me/journal/`.
+
+« Ouverts aujourd'hui » se calcule dans l'app avec les horaires de `/api/cafes.json`. La source de chaque annonce est dans le détail du café.
+
 ## Carte
 
 `/api/cafes.json` suffit pour les points, les filtres, l'état d'ouverture, la photo et la distance (calculée sur l'appareil). Il n'y manque que ce qui dépend du membre : « déjà visité » vient de `cafes` dans `GET /api/me/journal/`. Le point important d'une photo recadrée (`focal`) n'est pas exposé : l'app centre l'image.
@@ -294,28 +421,43 @@ L'app se sert des routes du site, avec sa session, en formulaire. `Accept: appli
 |---|---|---|---|
 | Ami : demander | `POST /api/friends/` | `action=request`, `handle` | `{ ok, id? }` ou `{ error, message }` |
 | Ami : accepter, annuler ou retirer, bloquer | `POST /api/friends/` | `action=accept`, `drop` ou `block`, `id` | pareil |
+| Avis : écrire ou modifier | `POST /api/reviews/` | `cafeId`, `body`, `tags` (répété) | `{ review, woffees, secrets }` ou `{ error }` 403, 404, 422 |
+| Avis : supprimer le sien | `POST /api/reviews/{id}/delete/` | | `{ balance }` ou `{ error }` 404 |
+| Avis : signaler (même sans compte) | `POST /api/reviews/{id}/report/` | `reason?` | `{ reported }` ou `{ error }` 404 |
+| Avis : bloquer son auteur | `POST /api/reviews/{id}/block/` | | `{ blocked }` ou `{ error }` 404, 422 |
+| Avis : répondre (gérant du café) | `POST /api/reviews/{id}/reply/` | `body`, 500 caractères | la réponse, ou `{ error }` 403, 404, 409, 422 |
 | Proposer (Éclaireurs) | `POST /api/contributions/` | `type`, `cle`, `cafeId?`, champs du sujet, `photo?`, `autre?` | `{ id }` ou `{ error, message, matches? }` |
-| Retirer une proposition | `POST /api/contributions/retirer/` | `id` | non : 303, `?retrait=ok` si c'est fait |
+| Retirer une proposition | `POST /api/contributions/retirer/` | `id` | `{ withdrawn }`, ou 409 `{ error }` si elle est tranchée ou pas à soi |
+| Répondre à la question du ticket | `POST /api/contributions/question/` | `visite`, `reponse` (`yes`, `no`, `unknown`, `skip`) | `{ ok }` |
 | Pseudo, profil public, classement | `POST /api/profile/` | `handle?`, `profilePublic?`, `rankingOptIn?` (`on` ou `off`, absent : inchangé) | `{ handle, profilePublic, rankingOptIn }` ou `{ error }` |
-| Pseudo et nom public | `POST /fr/profil/parametres/` | `section=identite`, `handle`, `publicName` (les deux, vide efface) | non : la page |
-| Langue, récap, questions, réglages de l'appareil | `POST /fr/profil/parametres/` | `section=prefs`, `lang`, `emailRecap` (absent : éteint), `visitQuestions?`, `dhab?`, `manies?`, `pres?` | non : la page |
-| Habitudes remises à zéro | `POST /fr/profil/parametres/` | `section=dhab`, `since=zero` ou `tout` | non : la page |
-| Visibilité, passages cachés aux amis | `POST /fr/profil/parametres/` | `section=public`, `profilePublic`, `rankingOptIn`, `friendsHideVisits` (absent : éteint) | non : la page |
-| Débloquer un membre | `POST /fr/profil/parametres/` | `section=blocages`, `blocked` | non : la page |
-| Se déconnecter | `POST /fr/profil/parametres/` | `action=logout` | non : 303 |
+| Tous mes réglages | `POST /api/me/settings/` | ce qui change, et rien d'autre : voir plus bas | les réglages relus, comme `GET`, ou `{ error }` 422, 409 |
+| Se déconnecter | `POST /api/auth/sign-out` | corps JSON `{}`, en-tête `Origin` (voir « Connexion ») | `{ success }`, cookies effacés |
 | Exporter mes données | `GET /api/account/export/` | | un fichier JSON |
-| Supprimer mon compte | `POST /api/account/delete/` | connexion de moins de 24 h | non : 303 |
-| Date d'un passage | `POST /api/visits/{id}/date/` | `visitedOn` | non : 303, `erreur=date` si refusée |
+| Supprimer mon compte | `POST /api/account/delete/` | connexion de moins de 24 h | `{ deleted }`, ou 403 `{ error: "confirmer", message }` : se reconnecter, puis redemander |
+| Date d'un passage | `POST /api/visits/{id}/date/` | `visitedOn` (AAAA-MM-JJ) | `{ visitedOn }`, ou 422 `{ error: "date", message }` : futur, doublon, ou passage confirmé sur place |
 | Boisson d'un passage | `POST /api/visits/{id}/drink/` | `drink` (vide efface) | `{ drink }` |
 | Note et photo d'un passage | `POST /api/visits/{id}/note/` | `note?`, `photo?` | `{ ok }` |
 | Supprimer un passage | `POST /api/visits/{id}/delete/` | | `{ balance }` |
-| Souvenirs | `POST /api/visits/past/` | JSON `{ items: [{ cafeId, visitedOn? }] }` | `{ added, woffees, newBadges, completedCities }` |
+| Souvenirs | `POST /api/visits/past/` | JSON `{ items: [{ cafeId, visitedOn? }] }` | `{ added, woffees, newBadges, stickers, completedCities }` : `stickers` nomme et dessine `newBadges`, comme `POST /api/me/stickers/` |
 | Échanger une offre | `POST /api/shop/redeem/` | `offerId`, `key` (ULID tiré par l'app : la même clé ne débite qu'une fois) | `{ id, code, balance, sticker }` ou `{ error }` |
 | Échanger un sticker | `POST /api/shop/sticker/` | `stickerId` | `{ stickerId, price, balance }` ou `{ error }` |
 | Bon à code comptoir utilisé | `POST /api/shop/used/` | `bon` | `{ id, usedAt }` ou `{ error }` |
 | Secrets révélés | `POST /api/scc/reveal/` | | 204 |
 
-Les réglages passés par la page Paramètres restent mieux servis par la page embarquée : elle n'a pas de réponse JSON, et `section=prefs` éteint le récap si le champ manque.
+**Réglages**, `POST /api/me/settings/` : un champ absent ne change pas, à la différence de la page Paramètres, qui envoie des sections entières.
+
+| Champ | Valeur |
+|---|---|
+| `handle`, `publicName` | texte ; vide efface. Nom public : 40 caractères au plus |
+| `lang` | `fr`, `nl`, `en` ou `es` |
+| `emailRecap`, `visitQuestions`, `profilePublic`, `rankingOptIn`, `friendsHideVisits` | `on` ou `off` |
+| `dhab`, `manies`, `pres` | `on` ou `off`, sur cet appareil (cookies) |
+| `since` | `zero` repart de zéro aujourd'hui, `tout` annule |
+| `unblock` | `id` d'un membre de `blocked` |
+
+Profil public et classement exigent un pseudo (422). Un refus n'écrit rien, sauf `friendsHideVisits`, toujours enregistré d'abord : envoyer un réglage à la fois évite la question.
+
+Écran par écran : `docs/api-mobile-tout-natif.md`. Autres lectures de l'app : `src/domain/member-page.ts`, `owner.ts`, `gestion-view.ts`, partagées avec les pages ; `src/lib/text-page.ts` ; tests `tests/integration/app-*.test.ts`.
 
 Code : `src/domain/me.ts` (forme), `src/lib/member-json.ts` (session et cache), `src/pages/api/me/`. Les règles viennent des fonctions que lisent les pages (`loadPassport`, `offerState`, `stickerState`, `visibleGoals`, `loadToVisit`, `yearStory`, `monthStory`, `loadReleve`, `listFriends`, `loadSettings`). Tests : `tests/integration/me-routes.test.ts`.
 

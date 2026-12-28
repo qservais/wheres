@@ -4,6 +4,7 @@ import { safeNext } from '../../../auth/auth';
 import { requireUser } from '../../../auth/guards';
 import { getDb } from '../../../db/client';
 import { addPastVisits, InvalidVisitError, NotFoundError, PAST_VISITS_MAX, type PastVisitInput } from '../../../domain/collection';
+import { newStickersView } from '../../../domain/me';
 import { rateLimiter, tooMany } from '../../../lib/voter';
 
 const limited = rateLimiter(20);
@@ -12,7 +13,7 @@ const limited = rateLimiter(20);
  * Visites passées (souvenirs). Deux formes :
  * - JSON `{ items: [{ cafeId, visitedOn? }] }` (visitedOn : 'AAAA-MM-JJ', 'AAAA-MM', absent = date inconnue) ;
  * - formulaire : `cafeId` répété, `when-<cafeId>` = 'AAAA-MM' ou vide (date inconnue), `next?`.
- * Réponse JSON (Accept: application/json) : { added, woffees, newBadges, completedCities },
+ * Réponse JSON (Accept: application/json) : { added, woffees, newBadges, stickers, completedCities } (stickers : les mêmes que newBadges, nommés et dessinés),
  * sinon 303 vers `next?souvenirs=…&woffees=…&timbres=…&ville=…`.
  */
 export const POST: APIRoute = async (ctx) => {
@@ -45,7 +46,7 @@ export const POST: APIRoute = async (ctx) => {
   }
 
   if (ctx.request.headers.get('accept')?.includes('application/json')) {
-    return Response.json({ added: r.added.length, woffees: r.woffees, newBadges: r.newBadges, completedCities: r.completedCities });
+    return Response.json({ added: r.added.length, woffees: r.woffees, newBadges: r.newBadges, stickers: await newStickersView(getDb(env), user.id, r.newBadges), completedCities: r.completedCities });
   }
   const to = new URL(safeNext(next, '/fr/passport/'), ctx.url);
   to.searchParams.set('souvenirs', String(r.added.length));

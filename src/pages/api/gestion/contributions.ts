@@ -5,9 +5,14 @@ import { confirmUrl, requireAdmin, recentLogin } from '../../../auth/guards';
 import { getDb } from '../../../db/client';
 import { OpsError } from '../../../domain/cafe-ops';
 import { acceptContribution, closeContribution, closeTwins, reopenContribution, reviewContribution, undoContribution } from '../../../domain/contribution-review';
+import { queueView } from '../../../domain/gestion-view';
 import { CONTRIBUTIONS_PATH, FLASH, type Flash } from '../../../lib/gestion';
+import { memberError, memberJson, wantsJson } from '../../../lib/member-json';
 
-/** POST : id, action (accept, correct, refuse, duplicate, review, reopen, undo), source, raison, gerant=oui, de, avec[] et les champs corrigés. */
+/** La file, pour l'app. Mêmes filtres que la page : statut, type, ville, cafe. */
+export const GET: APIRoute = (ctx) => memberJson(requireAdmin(ctx), (db) => queueView(db, ctx.url.searchParams));
+
+/** POST : id, action (accept, correct, refuse, duplicate, review, reopen, undo), source, raison, gerant=oui, de, avec[] et les champs corrigés. JSON : { message }, ou { error } 403 (connexion de plus de 24 h) et 422. */
 export const POST: APIRoute = async (ctx) => {
   const { id: actor } = requireAdmin(ctx);
   const form = await ctx.request.formData().catch(() => null);
@@ -15,7 +20,7 @@ export const POST: APIRoute = async (ctx) => {
   const id = get('id', 40), action = get('action');
   if (!form || !id || !/^\w+$/.test(id)) return new Response('Formulaire invalide', { status: 400 });
   const page = `${CONTRIBUTIONS_PATH}${id}/`;
-  if (!recentLogin(ctx.locals)) return ctx.redirect(confirmUrl(page), 303);
+  if (!recentLogin(ctx.locals)) return wantsJson(ctx.request) ? memberError(403, 'confirmer', { message: 'Ta connexion date de plus de 24 h. Reconnecte-toi avant de décider.' }) : ctx.redirect(confirmUrl(page), 303);
 
   const db = getDb(env), now = new Date(), reason = get('raison'), twins = [...new Set(form.getAll('avec').map(String))];
   const run = async (): Promise<string> => {
@@ -39,6 +44,7 @@ export const POST: APIRoute = async (ctx) => {
     if (!(e instanceof OpsError)) throw e;
     flash = { ok: false, text: e.web };
   }
+  if (wantsJson(ctx.request)) return flash.ok ? Response.json({ message: flash.text }) : memberError(422, flash.text);
   ctx.cookies.set(FLASH, flash, { path: CONTRIBUTIONS_PATH, maxAge: 60, httpOnly: true, secure: true, sameSite: 'lax' });
   return ctx.redirect(page, 303);
 };

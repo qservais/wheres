@@ -3,7 +3,7 @@
 import Icon from './Icon.astro';
 import DateSelect from './DateSelect.astro';
 import TimeField from './TimeField.astro';
-import { ATTRIBUTES, type ContributionKind, type Payload, type Slot } from '../domain/contributions';
+import { ATTRIBUTES, hasAttribute, type ContributionKind, type Payload, type Slot } from '../domain/contributions';
 import { slot } from '../lib/hours';
 import { t, type MessageKey } from '../lib/i18n';
 
@@ -20,7 +20,6 @@ const days = [...Array(7).keys()].map((d) => ({
   slots: cafe.hours.filter((h) => h.weekday === d) ?? [],
 }));
 const year = Number(new Date().toLocaleDateString('en-CA', { timeZone: 'Europe/Brussels' }).slice(0, 4));
-const has = (a: keyof typeof ATTRIBUTES) => (cafe[ATTRIBUTES[a].column] as string[]).includes(ATTRIBUTES[a].value);
 ---
 {type === 'hours' && (
   <fieldset>
@@ -77,7 +76,7 @@ const has = (a: keyof typeof ATTRIBUTES) => (cafe[ATTRIBUTES[a].column] as strin
 )}
 {type === 'attribute' && (
   <>
-    <fieldset data-recap={T('contrib.kind.attribute')}><legend>{T('contrib.attribute.which')}</legend><div class="ctr-pills">{(Object.keys(ATTRIBUTES) as (keyof typeof ATTRIBUTES)[]).map((a) => <label><input type="radio" name="attribut" value={a} checked={attr?.attribute === a} required /><span>{T(`contrib.attr.${a}`)}{has(a) && <Icon name="check" size={14} label={T('contrib.now')} />}</span></label>)}</div><p class="ctr-hint"><Icon name="check" size={14} /> {T('contrib.now')}</p></fieldset>
+    <fieldset data-recap={T('contrib.kind.attribute')}><legend>{T('contrib.attribute.which')}</legend><div class="ctr-pills">{(Object.keys(ATTRIBUTES) as (keyof typeof ATTRIBUTES)[]).map((a) => <label><input type="radio" name="attribut" value={a} checked={attr?.attribute === a} required /><span>{T(`contrib.attr.${a}`)}{hasAttribute(cafe, a) && <Icon name="check" size={14} label={T('contrib.now')} />}</span></label>)}</div><p class="ctr-hint"><Icon name="check" size={14} /> {T('contrib.now')}</p></fieldset>
     <fieldset data-recap={T('contrib.attribute.has')}><legend>{T('contrib.attribute.has')}</legend><div class="ctr-pills"><label><input type="radio" name="valeur" value="yes" checked={attr?.value === 'yes'} required /><span>{T('contrib.yes')}</span></label><label><input type="radio" name="valeur" value="no" checked={attr?.value === 'no'} required /><span>{T('contrib.no')}</span></label><label><input type="radio" name="valeur" value="unknown" required /><span>{T('contrib.unknown')}</span></label></div></fieldset>
   </>
 )}

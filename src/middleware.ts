@@ -10,7 +10,7 @@ import { evaluateSecrets, recordActivityDay, todayInBrussels } from './domain/se
 const DOWN = '<!doctype html><html lang="fr"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><meta name="robots" content="noindex"><title>Petite panne</title><style>body{font:18px/1.5 system-ui;max-width:32rem;margin:15vh auto;padding:0 1.5rem;background:#f6efe2;color:#1d1d1b}a{color:inherit}</style><h1>La machine chauffe.</h1><p>Le site ne répond pas pour le moment. Réessaie dans quelques instants.</p><p><a href="">Réessayer</a></p></html>';
 
 /** Lectures qui dépendent du membre (docs/api-mobile.md) : une panne n'y passe jamais pour une déconnexion. L'app effacerait l'écran du membre, viderait ses widgets, ou montrerait les avis d'un auteur qu'il a bloqué. */
-const MEMBER_READ = /^\/api\/((me|favorites|visits|reviews|account\/export)\/|stickers\.json$)/;
+const MEMBER_READ = /^\/api\/((me|favorites|visits|reviews|members|leaderboard|claims|owner|gestion|account\/export)\/|stickers\.json$)/;
 
 export const onRequest: MiddlewareHandler = async (ctx, next) => {
   ctx.locals.user = null;

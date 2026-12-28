@@ -37,9 +37,7 @@ export async function createClaim(db: Db, userId: string, cafeId: string, input:
   const cafe = await db.select({ id: cafes.id }).from(cafes).where(and(eq(cafes.id, cafeId), inArray(cafes.status, [...VISIBLE_STATUS]))).get();
   if (!cafe) throw new ClaimError(404, 'Café introuvable.');
   if (await isActiveManager(db, userId, cafeId)) throw new ClaimError(409, 'Tu gères déjà cette fiche.');
-  const pending = await db.select({ id: businessClaims.id }).from(businessClaims)
-    .where(and(eq(businessClaims.userId, userId), eq(businessClaims.cafeId, cafeId), eq(businessClaims.status, 'pending'))).get();
-  if (pending) throw new ClaimError(409, 'Une demande est déjà en cours pour cette fiche.');
+  if (await pendingClaim(db, userId, cafeId)) throw new ClaimError(409, 'Une demande est déjà en cours pour cette fiche.');
 
   const claim: Claim = {
     id: ulid(), cafeId, userId, role, proEmail, proofType: input.proofType, proofRef: input.proofRef?.trim().slice(0, 500) || null,
@@ -50,6 +48,10 @@ export async function createClaim(db: Db, userId: string, cafeId: string, input:
   await logAudit(db, userId, 'claim.create', 'business_claim', claim.id, { cafeId, proofType: claim.proofType });
   return claim;
 }
+
+/** La demande en cours de ce membre sur cette fiche. */
+export const pendingClaim = (db: Db, userId: string, cafeId: string) => db.select().from(businessClaims)
+  .where(and(eq(businessClaims.userId, userId), eq(businessClaims.cafeId, cafeId), eq(businessClaims.status, 'pending'))).get();
 
 /** Domaine officiel (sans www) tiré du site du café, ou null. */
 export function officialDomain(website: string | null | undefined): string | null {
@@ -132,6 +134,10 @@ export function claimsOf(db: Db, userId: string) {
     .from(businessClaims).innerJoin(cafes, eq(cafes.id, businessClaims.cafeId))
     .where(eq(businessClaims.userId, userId));
 }
+
+/** « Mes demandes » : ce qui attend, est contesté ou refusé, avec les mots de la page. */
+export const CLAIM_LABEL = { pending: 'En cours de vérification', disputed: 'Contestée : on te contacte', refused: 'Refusée', verified: 'Vérifiée', revoked: 'Révoquée' } as const;
+export const openClaims = <T extends { status: Claim['status'] }>(claims: T[]) => claims.filter((c) => c.status === 'pending' || c.status === 'disputed' || c.status === 'refused');
 
 export const TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
 const DAY = /^\d{4}-\d{2}-\d{2}$/;

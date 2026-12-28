@@ -5,6 +5,7 @@ import { requireUser } from '../../../../auth/guards';
 import { getDb } from '../../../../db/client';
 import { deleteReview, ReviewError } from '../../../../domain/reviews';
 import { balance } from '../../../../domain/woffees';
+import { memberError, wantsJson } from '../../../../lib/member-json';
 
 /** POST (formulaire, + next?) : supprime l'avis du membre et annule ses woffees. JSON { balance } ou 303 vers `next` ; 404 si ce n'est pas le sien. */
 export const POST: APIRoute = async (ctx) => {
@@ -14,7 +15,7 @@ export const POST: APIRoute = async (ctx) => {
   try {
     await deleteReview(db, user.id, ctx.params.id ?? '');
   } catch (e) {
-    if (e instanceof ReviewError) return new Response(e.message, { status: e.status });
+    if (e instanceof ReviewError) return wantsJson(ctx.request) ? memberError(e.status, e.message) : new Response(e.message, { status: e.status });
     throw e;
   }
   if (ctx.request.headers.get('accept')?.includes('application/json')) return Response.json({ balance: await balance(db, user.id) });
