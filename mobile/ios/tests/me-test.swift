@@ -35,7 +35,7 @@ import Foundation
         precondition(c.groups.map(\.title) == ["En attente", "Validées", "Refermées"] && all([one("w", "2026-12-27", "withdrawn", said: false)]).groups.map(\.title) == ["Refermées"], "rien ne se perd, aucun titre vide")
         precondition(c.news(now: now)?.id == "b" && c.detail == "1 en attente, 2 traitées")
         precondition(all([one("c", "2026-12-01", "refused", said: true)]).news(now: now) == nil, "trop ancienne pour qu'on sache quand la réponse est venue")
-        precondition(all([one("p", "2026-12-27", "pending", said: false), one("r", "2026-12-27", "review", said: false), one("b", "2026-12-20", "accepted", said: true), one("c", "2026-10-01", "refused", said: true)]).contributions.map(\.saysStatus) == [false, true, false, true], "« À revoir » se distingue de « En attente »")
+        precondition(all([one("p", "2026-12-27", "pending", said: false), one("r", "2026-12-27", "review", said: false), one("b", "2026-12-20", "accepted", said: true), one("c", "2026-10-01", "refused", said: true)]).contributions.map(\.saysStatus) == [false, true, false, true], "« À vérifier » se distingue de « En attente »")
         precondition(all([]).detail == nil && all([one("w", "2026-12-27", "withdrawn", said: false)]).detail == nil)
     }
 

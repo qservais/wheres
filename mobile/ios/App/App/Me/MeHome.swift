@@ -35,13 +35,13 @@ struct MeHome: View {
         }
     }
 
-    /// Une seule nouvelle, en une ligne : quelqu'un attend ma réponse ; sinon, la rédaction vient de me donner la sienne. Le reste se lit dans les lignes.
+    /// En une ligne chacune : quelqu'un attend ma réponse, en miel ; la rédaction vient de me donner la sienne, en contour.
     @ViewBuilder private func news(_ me: Me) -> some View {
         let n = me.counts.friendRequests
-        if n > 0 { call(n == 1 ? "Une demande d’ami t’attend" : "\(n) demandes d’amis t’attendent", icon: "person.badge.plus", to: .friends) }
-        else if let c = model.contributions?.news(now: Clock.now()) { call("\(c.name) : \(c.statusLabel.prefix(1).lowercased())\(c.statusLabel.dropFirst())", icon: "checkmark.bubble", to: .contributions) }
+        if n > 0 { call(n == 1 ? "Une demande d’ami t’attend" : "\(n) demandes d’amis t’attendent", icon: "person.badge.plus", to: .friends, waits: true) }
+        if let c = model.contributions?.news(now: Clock.now()) { call(c.message?.title ?? "\(c.name) : \(c.statusLabel.prefix(1).lowercased())\(c.statusLabel.dropFirst())", icon: "checkmark.bubble", to: .contributions) }
     }
-    private func call(_ text: String, icon: String, to screen: MeScreen) -> some View {
+    private func call(_ text: String, icon: String, to screen: MeScreen, waits: Bool = false) -> some View {
         Button { router.open(screen) } label: {
             HStack(spacing: T.s2) {
                 Image(systemName: icon).dynamicTypeSize(...DynamicTypeSize.xxxLarge).accessibilityHidden(true)
@@ -49,7 +49,7 @@ struct MeHome: View {
                 Image(systemName: "chevron.right").font(.footnote.bold()).dynamicTypeSize(...DynamicTypeSize.xxxLarge).accessibilityHidden(true)
             }
             .font(.subheadline.bold()).foregroundStyle(T.cobalt).padding(.horizontal, T.s4).padding(.vertical, T.s2).frame(minHeight: T.tap)
-            .background(RoundedRectangle(cornerRadius: T.s5).fill(T.miel)).dynamicTypeSize(...DynamicTypeSize.accessibility1) // une nouvelle, pas une affiche : elle ne chasse pas le reste de l’écran
+            .background(RoundedRectangle(cornerRadius: T.s5).fill(waits ? T.miel : T.paperHi)).overlay(RoundedRectangle(cornerRadius: T.s5).strokeBorder(T.cobalt, lineWidth: waits ? 0 : T.stroke)).dynamicTypeSize(...DynamicTypeSize.accessibility1) // une nouvelle, pas une affiche : elle ne chasse pas le reste de l’écran
         }
         .buttonStyle(PressStyle())
     }
@@ -62,7 +62,7 @@ private struct Holder: View {
     @EnvironmentObject private var router: AppRouter
     @State private var heard = Heard<Passport>()
     @State private var round = 0
-    /// Tant que rien n'est venu, la place reste prise : la demande d'ami ne descend pas sous le doigt.
+    /// Rien n'est encore venu : la place est gardée, vide.
     @State private var waiting = true
     var body: some View {
         VStack(alignment: .leading, spacing: T.s3) {
@@ -73,23 +73,31 @@ private struct Holder: View {
                 } else { Text("Profil privé").font(.subheadline).foregroundStyle(T.muted) }
             }
             let known = heard.value ?? router.passport.heard.value
-            if known == nil, waiting { Color.clear.frame(height: 134) }
             if let p = known, p.cafes > 0 {
-                Button { router.go("/fr/passport/") } label: {
-                    VStack(alignment: .leading, spacing: T.s2) {
-                        ViewThatFits(in: .horizontal) { stuck(p, 3); stuck(p, 2); stuck(p, 1) }
-                        Text([plural(p.cafes, "café", "cafés"), p.stickerCount > 0 ? plural(p.stickerCount, "sticker", "stickers") : nil].compactMap { $0 }.joined(separator: ", ")).font(.body.bold())
-                    }
-                    .frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle())
+                strip([plural(p.cafes, "café", "cafés"), p.stickerCount > 0 ? plural(p.stickerCount, "sticker", "stickers") : nil].compactMap { $0 }.joined(separator: ", "), open: { router.go("/fr/passport/") }) {
+                    ViewThatFits(in: .horizontal) { stuck(p, 3); stuck(p, 2); stuck(p, 1) }
                 }
-                .buttonStyle(PressStyle()).accessibilityHint("Ouvre ton passeport")
-            }
+                .accessibilityHint("Ouvre ton passeport")
+            } else if known != nil { strip("Ton premier tampon", open: router.stampHere) { blank } }
+            else if waiting { strip("12 cafés, 3 stickers", open: {}) { blank }.hidden() }
+            else { strip("Ouvrir mon passeport", open: { router.go("/fr/passport/") }) { blank } } // une panne : ni chiffre, ni trou
         }
         .foregroundStyle(T.cobalt)
         .task(id: [active, router.signedIn, router.rereads, round] as [AnyHashable]) { if active { await read() } }
         .onReceive(router.passport.$life.dropFirst()) { _ in heard = Heard() }
         .onReceive(router.passport.$round.dropFirst()) { round = $0 }
     }
+    /// Toujours la même place, quoi qu'on sache : ce qui suit ne bouge pas sous le doigt.
+    private func strip<Art: View>(_ said: String, open: @escaping () -> Void, @ViewBuilder art: () -> Art) -> some View {
+        let art = art()
+        return Button(action: open) {
+            VStack(alignment: .leading, spacing: T.s2) { art.frame(height: 104); Text(said).font(.body.bold()).multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true) }
+                .frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle())
+        }
+        .buttonStyle(PressStyle())
+    }
+    /// Un cachet vide, à l'encre pâle.
+    private var blank: some View { CachetView(center: .blank, id: "premier-tampon", day: nil, side: 104).opacity(0.45) }
     /// L'encre d'abord, puis les stickers, collés l'un sur l'autre comme sur une couverture.
     private func stuck(_ p: Passport, _ n: Int) -> some View {
         HStack(spacing: -T.s2) {

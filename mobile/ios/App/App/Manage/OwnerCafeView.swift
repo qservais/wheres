@@ -16,12 +16,10 @@ struct OwnerCafeView: View {
             DeskGate(desk: desk, guest: "Connecte-toi avec le compte qui gère ton café.", absent: ("Fiche introuvable", "Ce compte ne gère pas cette fiche.")) { owner in
                 VStack(alignment: .leading, spacing: T.s5) {
                     Text(owner.cafe.address).font(.body).foregroundStyle(T.cobalt)
+                    Button("Valider un bon") { Haptic.action(); router.go("/fr/proprietaire/") }.buttonStyle(ActStyle(main: true)) // au comptoir, devant le client : le premier geste
                     OwnerPending(pending: owner.pending)
                     if !waiting(owner).isEmpty { OwnerReviews(title: "Avis sans réponse", reviews: Array(waiting(owner).prefix(2))) { form = .reply($0) } }
-                    MeGroup {
-                        SiteRow(title: "Valider un bon", icon: "ticket", detail: "Le code que ton client te montre", path: "/fr/proprietaire/")
-                        SiteRow(title: "Voir la fiche publique", icon: "eye", path: owner.cafe.url)
-                    }
+                    MeGroup { SiteRow(title: "Voir la fiche publique", path: owner.cafe.url) }
                     OwnerHours(owner: owner) { form = .hours } special: { form = .special }
                     OwnerFacts(cafe: owner.cafe) { form = .infos }
                     MeGroup(title: "Photos", note: "Vérifiées avant d’être publiées.") { Button("Proposer une photo") { form = .photo }.buttonStyle(ActStyle()).padding(.top, T.s2) }
@@ -133,7 +131,7 @@ private struct OwnerReviews: View {
                 VStack(alignment: .leading, spacing: T.s2) {
                     Text("« \(r.body) »").font(r.reply == nil ? .title3.weight(.semibold) : .body) // sa voix d'abord, en grand tant qu'elle attend
                     Text(r.author).font(.subheadline.bold()).foregroundStyle(T.muted)
-                    if let said = r.reply { Text("Ta réponse").font(.footnote.bold()).foregroundStyle(T.muted); Text(said).font(.body) } else { Button("Répondre") { reply(r) }.buttonStyle(SmallAct(main: true)).padding(.top, T.s1).accessibilityLabel("Répondre à \(r.author)") }
+                    if let said = r.reply { Text("Ta réponse").font(.footnote.bold()).foregroundStyle(T.muted); Text(said).font(.body) } else { Button("Répondre") { reply(r) }.buttonStyle(SmallAct()).padding(.top, T.s1).accessibilityLabel("Répondre à \(r.author)") }
                 }
                 .foregroundStyle(T.cobalt).fixedSize(horizontal: false, vertical: true).padding(.vertical, T.s3).frame(maxWidth: .infinity, alignment: .leading).overlay(alignment: .bottom) { Hairline() }
             }

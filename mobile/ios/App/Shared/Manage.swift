@@ -258,6 +258,8 @@ struct GestionVerdict: Equatable {
 
     /// Quelque chose est écrit ou coché. Repris après une reconnexion, le texte compte encore.
     var touched: Bool { self != GestionVerdict(act, about) }
+    /// Prendre cette autre décision ferait perdre ce qui est écrit : on demande d'abord.
+    func lost(to other: GestionCase.Act) -> Bool { touched && other != act }
     var needsSource: Bool { act == .accept || act == .correct }
     var needsManager: Bool { about.decision.managerMustKnow && (needsSource || act == .undo && about.value.kind != "photo") }
     var openTwins: [GestionCase.Twin] { needsSource || act == .refuse ? about.twins.filter(\.open) : [] }

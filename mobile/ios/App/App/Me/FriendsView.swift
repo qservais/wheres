@@ -38,7 +38,7 @@ struct FriendsView: View {
                 let first = r.id == list.first?.id
                 VStack(alignment: .leading, spacing: T.s2) {
                     if let url = r.url { name(r.name, url) } else { Text(r.name).font(.title3.bold()).fixedSize(horizontal: false, vertical: true) }
-                    if first { Text("Une fois amis, chacun voit les cafés tamponnés de l’autre, la semaine et sa place du mois.").font(.subheadline).fixedSize(horizontal: false, vertical: true) } // lu avant d'accepter ; tout le détail est juste dessous
+                    if first { Text("Une fois amis, chacun voit les cafés tamponnés par l’autre, la semaine de ses derniers tampons et sa place au classement du mois entre amis.").font(.subheadline).fixedSize(horizontal: false, vertical: true) } // lu avant d'accepter ; tout le détail est juste dessous
                     SideBySide(alignment: .center, gap: T.s2) {
                         Button("Accepter") { send(.accept, r.id, r.name) }.buttonStyle(SmallAct(main: true)).accessibilityLabel("Accepter \(r.name)")
                         Button("Refuser") { send(.drop, r.id, r.name) }.buttonStyle(SmallAct()).accessibilityLabel("Refuser \(r.name)")
@@ -129,7 +129,7 @@ struct FriendsView: View {
     private func stamp(_ seen: Friends.Seen) -> some View {
         Button { router.route(SitePath.url(seen.url), fromWeb: true) } label: {
             VStack(spacing: 2) {
-                CachetView(undated: true, id: seen.url, day: nil, side: 72).padding(.bottom, T.s1)
+                CachetView(center: .bean, id: seen.url, day: nil, side: 72).padding(.bottom, T.s1)
                 Text(seen.name).font(.subheadline.bold()); Text(seen.week).font(.footnote).foregroundStyle(T.muted)
             }
             .foregroundStyle(T.cobalt).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity)

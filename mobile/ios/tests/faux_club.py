@@ -57,7 +57,7 @@ def fresh():
 
 
 state = fresh()
-STATUS = {"pending": "En attente", "review": "À revoir", "accepted": "Acceptée", "refused": "Pas retenue", "duplicate": "Doublon"}
+STATUS = {"pending": "En attente", "review": "À vérifier", "accepted": "Acceptée", "refused": "Pas retenue", "duplicate": "Doublon"}
 
 
 def is_open(c):

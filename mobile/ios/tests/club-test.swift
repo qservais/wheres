@@ -5,7 +5,7 @@ import Foundation
 
 @main struct ClubTest {
     static func main() {
-        adresses(); reponses(); membre(); classement(); textes(); ouverts(); semaine(); gerant(); gestion(); essais(); latest()
+        adresses(); reponses(); membre(); classement(); textes(); ouverts(); semaine(); gerant(); gestion(); essais(); latest(); faitDeVille()
         print("club, textes, gérant et Gestion : ok")
     }
 
@@ -133,6 +133,13 @@ import Foundation
         new.closed = true; precondition(new.problem == nil && new.fields.map(\.0) == ["section", "date", "closed"])
         new.closed = false; new.note = "Nouvel an"; precondition(new.fields.map { "\($0.0)=\($0.1)" } == ["section=exception", "date=2027-01-01", "opens=08:00", "closes=18:00", "note=Nouvel an"], "\(new.fields)")
     }
+    static func faitDeVille() {
+        func page(_ kind: String, _ slug: String, _ ids: [String]) -> String { #"{"kind":"\#(kind)","slug":"\#(slug)","url":"/","label":"","title":"","intro":"","tourMeters":null,"sticker":null,"faq":[],"cafes":[\#(ids.map { #"{"id":"\#($0)","name":"","fact":"","note":null,"hours":null}"# }.joined(separator: ","))]}"# }
+        let g = try! JSONDecoder().decode(CityGuide.self, from: Data(#"{"slug":"liege","name":"Liège","countryName":"","url":"/","cafeCount":4,"intro":[],"method":[],"faq":[],"pages":[\#(page("quartier", "a", ["1", "2"])),\#(page("cafes", "brunch", ["2", "3"]))]}"#.utf8))
+        let seen: Set<String> = ["1", "2", "ailleurs"], quartier = g.pages(.quartier)[0].cafes.filter { seen.contains($0.id) }.count
+        precondition(g.visited(seen, listed: []) == 2 && quartier == 2, "liste de l'Accueil vide : la tête et les quartiers s'accordent")
+        precondition(g.visited(["1", "4"], listed: ["1", "4"]) == 2 && g.visited([], listed: ["1"]) == 0)
+    }
     static func latest() {
         func sticker(_ id: String, _ day: String, seen: Bool = true, art: String = "/x.png") -> [String: Any] { ["id": id, "name": id, "seen": seen, "awardedOn": day, "art": art] }
         let p = Passport(["signedIn": true, "counts": [String: Any](), "cities": [[String: Any]](), "stickers": [sticker("a", "2026-10-01"), sticker("neuf", "2026-12-27", seen: false), sticker("b", "2026-12-01"), sticker("nu", "2026-12-20", art: ""), sticker("c", "2026-11-01"), sticker("d", "2026-09-01")]])!
@@ -157,6 +164,7 @@ import Foundation
         // Reprise après une reconnexion : le texte reste ; un signalement disparu, ou une fiche changée, ne se reprend pas.
         ok.fix = fix
         precondition(ok.again(hours) == ok)
+        precondition(ok.lost(to: .refuse) && !ok.lost(to: ok.act) && !GestionVerdict(.accept, hours).lost(to: .refuse), "une autre décision ne vide pas un brouillon sans demander")
         precondition(ok.again(hours).touched && !GestionVerdict(.accept, hours).touched, "repris après une reconnexion, le texte se protège encore")
         let sans = ok.again(proposal(#"{"kind":"hours","days":{"0":[]}}"#, manager: true))
         precondition(sans.source == "appelé" && sans.managerKnows && sans.twins.isEmpty && sans.fix == Correction(sans.about))

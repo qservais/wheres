@@ -12,8 +12,8 @@ struct CityView: View {
     var body: some View {
         PageFrame(title: shelf.value?.name ?? "Guide", active: active, read: { await shelf.load("api/cities/\(city).json") }, titled: false) {
             ShelfGate(shelf: shelf) { guide in
-                CityHead(guide: guide, done: seen.map { s in store.cafes.filter { $0.citySlug == city && s.contains($0.id) }.count })
-                if !guide.pages(.quartier).isEmpty { CityQuartiers(pages: guide.pages(.quartier), seen: seen, won: won) }
+                CityHead(guide: guide, done: seen.map { guide.visited($0, listed: store.cafes.filter { $0.citySlug == city }.map(\.id)) })
+                if !guide.pages(.quartier).isEmpty { CityQuartiers(pages: guide.pages(.quartier), seen: seen, won: { router.won($0, in: city) }) }
                 MeGroup {
                     SiteRow(title: "Tous les cafés", icon: "list.bullet", path: "/fr/explore/")
                     SiteRow(title: "Ouverts aujourd’hui", icon: "clock", path: guide.url + "cafes/ouverts-aujourdhui/")
@@ -25,8 +25,11 @@ struct CityView: View {
         }
         .modifier(Visited(seen: $seen, active: active))
     }
-    /// Les stickers de quartier déjà obtenus, si le Passeport a été lu.
-    private var won: Set<String> { Set((router.passport.heard.value?.stickers ?? []).map(\.id).filter { $0.hasPrefix("quartier:\(city):") }) }
+}
+
+private extension AppRouter {
+    /// Ce sticker de quartier est-il déjà obtenu ? Faux tant que le Passeport n'est pas lu.
+    func won(_ page: CityGuide.Page, in city: String) -> Bool { passport.heard.value?.stickers.contains { $0.id.hasPrefix("quartier:\(city):") && $0.id.hasSuffix(":\(page.slug)") } == true }
 }
 
 /// Les cafés déjà au passeport ; nil : invité, ou pas encore lu. Relu quand l'écran revient, quand un tampon arrive, et vidé avec le membre.
@@ -96,7 +99,7 @@ struct CityParagraphs: View {
 private struct CityQuartiers: View {
     let pages: [CityGuide.Page]
     let seen: Set<String>?
-    let won: Set<String>
+    let won: (CityGuide.Page) -> Bool
     @Environment(\.dynamicTypeSize) private var size
     var body: some View {
         VStack(alignment: .leading, spacing: T.s4) {
@@ -105,7 +108,7 @@ private struct CityQuartiers: View {
             else { Rangs(columns: 2, gap: T.s3, rowGap: T.s5) { ForEach(pages, id: \.slug) { door($0, wide: false) } } }
         }
     }
-    private func door(_ p: CityGuide.Page, wide: Bool) -> some View { QuartierDoor(page: p, seen: seen, won: won.contains { $0.hasSuffix(":\(p.slug)") }, wide: wide) }
+    private func door(_ p: CityGuide.Page, wide: Bool) -> some View { QuartierDoor(page: p, seen: seen, won: won(p), wide: wide) }
 }
 
 /// L'entrée d'un quartier : son sticker, son nom, ce qu'il reste à y voir. Le sticker prend ses couleurs une fois gagné ; un invité le voit tel quel.
@@ -137,6 +140,7 @@ private struct QuartierDoor: View {
             }
         }
         .foregroundStyle(T.cobalt).buttonStyle(PressStyle()).accessibilityElement(children: .combine).accessibilityAddTraits(.isButton)
+        .accessibilityHint(left == 0 || won ? "" : "Visite tous les cafés du quartier pour décrocher son sticker.")
     }
     @ViewBuilder private var words: some View {
         Text(page.label).font(.headline).fixedSize(horizontal: false, vertical: true)
@@ -196,7 +200,7 @@ struct ThemeView: View {
             ShelfGate(shelf: shelf) { guide in
                 if let page = guide.pages.first(where: { $0.path == path }) {
                     if let meters = page.tourMeters {
-                        QuartierHead(page: page, seen: seen)
+                        QuartierHead(page: page, seen: seen, won: router.won(page, in: city))
                         Walk(stops: page.cafes, seen: seen, store: store)
                         TourPanel(page: page, meters: meters, seen: seen, store: store, active: active)
                     } else {
@@ -226,6 +230,7 @@ struct ThemeView: View {
 private struct QuartierHead: View {
     let page: CityGuide.Page
     let seen: Set<String>?
+    let won: Bool
     @Environment(\.dynamicTypeSize) private var size
     var body: some View {
         let done = seen.map { s in page.cafes.filter { s.contains($0.id) }.count }
@@ -237,7 +242,7 @@ private struct QuartierHead: View {
                     if let done { InkCount(done: done, of: page.cafes.count) }
                 }
                 .fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
-                StickerArt(path: page.sticker, side: size.isAccessibilitySize ? 96 : 112, won: done == nil || done == page.cafes.count)
+                StickerArt(path: page.sticker, side: size.isAccessibilitySize ? 96 : 112, won: done == nil || done == page.cafes.count || won)
             }
         }
         .foregroundStyle(T.cobalt)

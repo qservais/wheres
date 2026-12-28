@@ -42,7 +42,7 @@ struct Contributions: Decodable, Equatable {
         let canWithdraw: Bool
         var decided: Bool { ["accepted", "refused", "duplicate"].contains(status) }
         var open: Bool { ["pending", "review"].contains(status) }
-        /// Le titre du groupe dit déjà « En attente » ou « Validées » ; tout autre état, « À revoir » compris, s'écrit sur la ligne.
+        /// Le titre du groupe dit déjà « En attente » ou « Validées » ; tout autre état, « À vérifier » compris, s'écrit sur la ligne.
         var saysStatus: Bool { !["pending", "accepted"].contains(status) }
     }
     let contributions: [Item]

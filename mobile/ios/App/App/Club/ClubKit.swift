@@ -193,7 +193,8 @@ struct RankLine: View {
     var detail: String?
     var body: some View {
         SideBySide(alignment: .center, stacked: 2) {
-            Text("\(rank)").font(rank <= 3 ? .lead : .body.bold().monospacedDigit()).frame(minWidth: 36, alignment: .leading)
+            Text("\(rank)").font(rank <= 3 ? .lead : .body.bold().monospacedDigit()).padding(me ? T.s1 : 0).frame(minWidth: 40, minHeight: 40, alignment: me ? .center : .leading)
+                .background { if me { Capsule().fill(T.miel).overlay(Capsule().strokeBorder(T.cobalt, lineWidth: 2)) } } // « Toi », comme sur la Carte
             VStack(alignment: .leading, spacing: 2) {
                 Text(me ? "Toi" : name).font(me ? .body.bold() : .body)
                 if let detail { Text(detail).font(.subheadline).foregroundStyle(T.muted) }
@@ -202,7 +203,6 @@ struct RankLine: View {
             Text(plural(cafes, "café", "cafés")).font(.body.bold().monospacedDigit())
         }
         .foregroundStyle(T.cobalt).padding(.vertical, T.s2).frame(minHeight: T.rowH).contentShape(Rectangle()).overlay(alignment: .bottom) { Hairline() }
-        .background { if me { T.paperLo.overlay(alignment: .leading) { Rectangle().fill(T.cobalt).frame(width: 5) }.padding(.horizontal, -T.s4) } }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(["Rang \(rank)", me ? "toi" : name, plural(cafes, "café", "cafés"), detail].compactMap { $0 }.joined(separator: ", "))
     }

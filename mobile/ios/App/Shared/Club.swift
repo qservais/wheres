@@ -105,6 +105,8 @@ struct CityGuide: Decodable, Equatable {
     let faq: [Question]
     let pages: [Page]
     func pages(_ kind: Page.Kind) -> [Page] { pages.filter { $0.kind == kind } }
+    /// Les cafés de la ville déjà vus. Le guide d'abord, comme ses quartiers : la liste de l'Accueil, vide ou en panne, ne fait jamais un faux « 0 ». `listed` ajoute un café qu'aucune page ne cite.
+    func visited(_ seen: Set<String>, listed: [String]) -> Int { min(cafeCount, seen.intersection(Set(pages.flatMap(\.cafes).map(\.id)).union(listed)).count) }
 }
 
 /// « Ouverts aujourd'hui », calculé sur le téléphone avec la règle de la fiche (Cafe.slots, Cafe.status), comme dayLine (src/lib/open-status.ts).

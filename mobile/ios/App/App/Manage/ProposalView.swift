@@ -10,6 +10,8 @@ struct ProposalView: View {
     /// Ce qui était écrit quand le site a demandé de se reconnecter : en mémoire, le temps de l'écran et du membre.
     @State private var draft: GestionVerdict?
     @State private var asking: GestionCase.Act?
+    /// Une autre décision que celle du brouillon, à confirmer.
+    @State private var instead: GestionCase.Act?
 
     var body: some View {
         PageFrame(title: desk.heard.value?.name ?? "Proposition", active: active, read: { await desk.follow("/api/gestion/contributions/\(id)/") }, compact: true) {
@@ -27,15 +29,23 @@ struct ProposalView: View {
         }
         .actionFooter {
             if !desk.absent, let c = desk.heard.value {
-                CaseDecision(c: c, confirm: { confirmLogin() }) { act in if act == .review || act == .reopen { asking = act } else { deciding = Deciding(verdict: draft?.act == act ? draft!.again(c) : GestionVerdict(act, c)); draft = nil } }.disabled(desk.sending)
+                CaseDecision(c: c, confirm: { confirmLogin() }) { act in if draft?.lost(to: act) == true { instead = act } else { decide(act, c) } }.disabled(desk.sending)
             }
         }
         .sheet(item: $deciding) { VerdictForm(desk: desk, verdict: $0.verdict, confirm: confirmLogin).environmentObject(router) }
         .confirmationDialog(asking?.title ?? "", isPresented: Binding { asking != nil } set: { if !$0 { asking = nil } }, titleVisibility: .visible, presenting: asking) { act in
             Button(act.title) { send(act, id) }
         }
-        .onChange(of: desk.heard.value == nil) { if $0 { deciding = nil; asking = nil } } // le droit est parti : la feuille aussi
+        .alert("Abandonner ce que tu as écrit ?", isPresented: Binding { instead != nil } set: { if !$0 { instead = nil } }, presenting: instead) { act in
+            Button("Abandonner", role: .destructive) { draft = nil; if let c = desk.heard.value { decide(act, c) } }
+            Button("Garder", role: .cancel) {}
+        } message: { _ in Text("Ta décision « \(draft?.act.title ?? "") » n’est pas envoyée.") }
+        .onChange(of: desk.heard.value == nil) { if $0 { deciding = nil; asking = nil; instead = nil } } // le droit est parti : la feuille aussi
         .onChange(of: desk.heard.value == nil) { if $0 { draft = nil } }
+    }
+    private func decide(_ act: GestionCase.Act, _ c: GestionCase) {
+        if act == .review || act == .reopen { asking = act; return }
+        deciding = Deciding(verdict: draft?.act == act ? draft!.again(c) : GestionVerdict(act, c)); draft = nil
     }
     private func send(_ act: GestionCase.Act, _ id: String) {
         Task {
@@ -51,7 +61,7 @@ struct ProposalView: View {
     }
     /// Une connexion de plus d'un jour ne décide pas : on se reconnecte au même compte, sans quitter l'écran.
     private func confirmLogin(keeping verdict: GestionVerdict? = nil) {
-        draft = verdict; deciding = nil
+        draft = verdict ?? draft; deciding = nil // une connexion abandonnée puis reprise garde encore le brouillon
         Task { if let id = await router.whoIs(tries: 3).id { router.confirmLogin(of: id, to: .decide) } else { router.say("Le service ne répond pas. Réessaie.") } }
     }
 }

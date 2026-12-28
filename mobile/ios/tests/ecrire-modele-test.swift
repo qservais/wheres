@@ -12,10 +12,13 @@ enum UIAccessibility { enum N { case announcement }; static func post(notificati
     var answers: [SiteAnswer?] = [], posts: [(path: String, fields: [(String, String)], json: String, photo: Bool)] = [], authors: [String?] = []
     var reads: [String: SiteAnswer] = [:], asked: Writing?, wrotes = 0
     var during: (() -> Void)?
+    /// Une réponse retenue : elle n'arrive que quand le test appelle `release`.
+    var hold = false, release: (() -> Void)?
     lazy var write = WriteModel(router: self)
     func submit(_ path: String, by author: String?, _ fields: [(String, String)], json: String = "", photo: Data? = nil, progress: @escaping (Double) -> Void) async -> SiteAnswer? {
         authors.append(author); posts.append((path, fields, json, photo != nil))
         await Task.yield(); during?()
+        if hold { await withCheckedContinuation { c in release = { c.resume() } } }
         return answers.isEmpty ? nil : answers.removeFirst()
     }
     func relay(_ path: String, tries: Int) async -> SiteAnswer? { reads[path] }
@@ -201,9 +204,10 @@ func ok(_ body: [String: Any]) -> SiteAnswer { SiteAnswer(status: 200, body: bod
         write(); m.forget(); r.back(as: "A"); precondition(m.drafts == .init(), "déconnecté : effacé")
         // Le membre change pendant un envoi : sa réponse ne touche plus à rien.
         write(); r.answers = [ok(["woffees": 15])]
+        r.hold = true
         async let late = m.publish(spot, was: nil)
-        while r.posts.count < 3 { await Task.yield() }
-        m.forget(); let none = await late
+        while r.release == nil { await Task.yield() }
+        m.forget(); r.release?(); let none = await late
         precondition(none == nil && r.woffees == nil && !m.busy)
     }
 }
