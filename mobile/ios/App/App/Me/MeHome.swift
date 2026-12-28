@@ -62,6 +62,8 @@ private struct Holder: View {
     @EnvironmentObject private var router: AppRouter
     @State private var heard = Heard<Passport>()
     @State private var round = 0
+    /// Tant que rien n'est venu, la place reste prise : la demande d'ami ne descend pas sous le doigt.
+    @State private var waiting = true
     var body: some View {
         VStack(alignment: .leading, spacing: T.s3) {
             VStack(alignment: .leading, spacing: 0) {
@@ -70,7 +72,9 @@ private struct Holder: View {
                     Button { router.visit(page) } label: { MoreText(text: "Ma page publique", font: .subheadline.weight(.semibold)) }.buttonStyle(PressStyle())
                 } else { Text("Profil privé").font(.subheadline).foregroundStyle(T.muted) }
             }
-            if let p = heard.value, p.cafes > 0 {
+            let known = heard.value ?? router.passport.heard.value
+            if known == nil, waiting { Color.clear.frame(height: 134) }
+            if let p = known, p.cafes > 0 {
                 Button { router.go("/fr/passport/") } label: {
                     VStack(alignment: .leading, spacing: T.s2) {
                         ViewThatFits(in: .horizontal) { stuck(p, 3); stuck(p, 2); stuck(p, 1) }
@@ -98,7 +102,7 @@ private struct Holder: View {
         guard router.signedIn == true else { return }
         let life = router.passport.life, answer = await router.relay("/api/me/passport/")
         guard life == router.passport.life, !Task.isCancelled else { return }
-        heard.hear(answer, Passport.init)
+        heard.hear(answer, Passport.init); waiting = false
     }
 }
 

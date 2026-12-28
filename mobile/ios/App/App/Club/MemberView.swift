@@ -28,7 +28,8 @@ struct MemberView: View {
 private struct MemberHead: View {
     let member: ClubMember
     var body: some View {
-        WhoHead(initial: String(member.handle.prefix(1)).uppercased(), name: member.handle) {
+        VStack(alignment: .leading, spacing: T.s1) {
+            PosterText(text: member.handle, font: .poster).foregroundStyle(T.cobalt).accessibilityAddTraits(.isHeader)
             Text([member.rank.map { "Rang \($0)" }, plural(member.cafes, "café confirmé", "cafés confirmés"), plural(member.stickerCount, "sticker", "stickers")].compactMap { $0 }.joined(separator: " · "))
                 .font(.subheadline).foregroundStyle(T.muted).fixedSize(horizontal: false, vertical: true)
         }

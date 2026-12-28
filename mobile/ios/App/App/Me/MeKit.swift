@@ -111,30 +111,9 @@ private struct MeShape: View {
     var body: some View {
         PageShape(label: "Chargement") {
             if who {
-                HStack(spacing: T.s3) {
-                    Circle().fill(T.paperLo).frame(width: 56, height: 56)
-                    VStack(alignment: .leading, spacing: T.s1) { Text("Mon prénom").font(.title2.bold()); Text("Ma page").font(.subheadline) }
-                }
+                VStack(alignment: .leading, spacing: T.s1) { Text("Mon prénom").font(.poster); Text("Ma page publique").font(.subheadline) }
             }
             VStack(spacing: 0) { ForEach(0..<5, id: \.self) { _ in NavRow(title: "Une ligne", detail: "Ce qu’elle dit en plus", leads: false) } }
-        }
-    }
-}
-
-/// Qui l'on regarde : son initiale, son nom, ce qu'on en sait. Le même en-tête pour moi et pour un membre.
-struct WhoHead<Below: View>: View {
-    let initial: String
-    let name: String
-    @ViewBuilder let below: Below
-    var body: some View {
-        SideBySide(alignment: .center) {
-            Text(initial).font(.section).foregroundStyle(T.crema).dynamicTypeSize(...DynamicTypeSize.xxxLarge)
-                .frame(width: 56, height: 56).background(Circle().fill(T.cobalt)).accessibilityHidden(true)
-            VStack(alignment: .leading, spacing: 0) {
-                Text(name).font(.title2.bold()).foregroundStyle(T.cobalt).fixedSize(horizontal: false, vertical: true).accessibilityAddTraits(.isHeader)
-                below
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
         }
     }
 }

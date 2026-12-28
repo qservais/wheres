@@ -38,7 +38,7 @@ struct FriendsView: View {
                 let first = r.id == list.first?.id
                 VStack(alignment: .leading, spacing: T.s2) {
                     if let url = r.url { name(r.name, url) } else { Text(r.name).font(.title3.bold()).fixedSize(horizontal: false, vertical: true) }
-                    if first { Text("Une fois amis, vous voyez les cafés tamponnés l’un de l’autre.").font(.subheadline).fixedSize(horizontal: false, vertical: true) } // lu avant d'accepter ; tout le détail est juste dessous
+                    if first { Text("Une fois amis, chacun voit les cafés tamponnés de l’autre, la semaine et sa place du mois.").font(.subheadline).fixedSize(horizontal: false, vertical: true) } // lu avant d'accepter ; tout le détail est juste dessous
                     SideBySide(alignment: .center, gap: T.s2) {
                         Button("Accepter") { send(.accept, r.id, r.name) }.buttonStyle(SmallAct(main: true)).accessibilityLabel("Accepter \(r.name)")
                         Button("Refuser") { send(.drop, r.id, r.name) }.buttonStyle(SmallAct()).accessibilityLabel("Refuser \(r.name)")
