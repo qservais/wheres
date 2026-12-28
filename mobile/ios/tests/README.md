@@ -161,7 +161,7 @@ Le code ne vit que dans `ShopModel.bon`, tant que l'écran du bon est affiché. 
 
 ### La Carte, à rejouer après toute retouche de `Map/` ou de `Shell/`
 
-Au doigt : toucher un regroupement, puis un café, ouvrir sa fiche, revenir, changer d'onglet et revenir : cadrage, choix et hauteur identiques. Panneau déplié, liste lancée, toucher une ligne : la fiche arrive barre ouverte. Retoucher Carte depuis la fiche : retour à la racine.
+« Toi » ne couvre jamais le nombre d’un regroupement (`MeMark`) : `simctl location` à 40 m d’un café, zoomer et dézoomer. Au doigt : toucher un regroupement, puis un café, ouvrir sa fiche, revenir, changer d'onglet et revenir : cadrage, choix et hauteur identiques. Panneau déplié, liste lancée, toucher une ligne : la fiche arrive barre ouverte. Retoucher Carte depuis la fiche : retour à la racine.
 
 En Debug : `-WCCam <lat>,<lon>,<zoom>` impose le premier cadrage (comparer au site), `-WCCarteCoupee YES` coupe le réseau du fond et vide son cache, `-WCCarteCoupee cache` le coupe en gardant ce qui a déjà été vu (message après 8 s, cafés toujours là ; un relais HTTPS lancé sur le port 9099 le rétablit, pour essayer « Réessayer »), `-WCPerf YES` écrit la cadence des images de chaque mouvement quand le suivant commence.
 

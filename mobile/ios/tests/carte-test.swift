@@ -12,7 +12,7 @@ import Foundation
         return try! JSONDecoder().decode(Cafe.self, from: Data(#"{"id":"\#(slug)","slug":"\#(slug)","name":"\#(slug.uppercased())","status":"open","address":"Rue Test 1","quartier":"Centre","citySlug":"liege","cityName":"Liège","countrySlug":"belgique","lat":\#(lat),"lon":\#(lon),"tags":[],"hours":\#(hours),"url":"https://wheres.coffee/fr/belgique/liege/\#(slug)/"}"#.utf8))
     }
 
-    @MainActor static func main() { cadrage(); panneau(); liste(); fond(); liens(); reprise(); position(); recadrage(); reseau(); print("carte native : ok") }
+    @MainActor static func main() { cadrage(); panneau(); liste(); fond(); liens(); reprise(); position(); recadrage(); reseau(); toi(); print("carte native : ok") }
 
     static func cadrage() {
         // Même échelle que le site : à zoom 13, un degré de longitude fait 512 × 2^13 / 360 points.
@@ -145,6 +145,15 @@ import Foundation
         m.frame(set(3, low), cafes: all); let kept = m.context.camera; m.frame(set(3), cafes: all); precondition(m.context.camera == kept)
         let g = MapModel(); g.frame(set(3), cafes: all); g.settled(Camera(lat: 50, lon: 5, zoom: 12)); g.frame(set(3, low), cafes: all)
         precondition(g.context.camera == Camera(lat: 50, lon: 5, zoom: 12), "déplacée au doigt : plus rien ne la recadre")
+    }
+
+    static func toi() {
+        let P = { (x: CGFloat, y: CGFloat) in CGPoint(x: x, y: y) }
+        let seul = MeMark(groups: []); precondition(seul.dot && seul.name == P(0, -32), "sans voisin : le rond, l'étiquette au-dessus")
+        let dessus = MeMark(groups: [P(0, -40)]); precondition(dessus.dot && dessus.name == P(0, 32), "un nombre au-dessus : l'étiquette passe dessous")
+        let pris = MeMark(groups: [P(0, -40), P(0, 40)]); precondition(pris.dot && pris.name == nil, "pris des deux côtés : le rond suffit")
+        let sur = MeMark(groups: [P(6, -5)]); precondition(!sur.dot && sur.name == P(6, -45), "posé sur un nombre : l'étiquette se colle au regroupement")
+        let serre = MeMark(groups: [P(0, 0), P(0, -50), P(0, 50)]); precondition(!serre.dot && serre.name != nil, "« Toi » ne disparaît jamais en entier")
     }
 
     @MainActor static func reseau() {

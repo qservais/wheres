@@ -4,6 +4,7 @@ import SwiftUI
 struct FilterSheet: View {
     @ObservedObject var store: ExploreStore
     @Binding var filter: ExploreFilter
+    @EnvironmentObject private var router: AppRouter
     @Environment(\.dismiss) private var dismiss
     @Environment(\.dynamicTypeSize) private var size
 
@@ -18,7 +19,7 @@ struct FilterSheet: View {
                 }
                 FilterChip(label: "Ouverts maintenant", on: filter.openNow) { filter.openNow.toggle() }
                 group("Moment", ["ouvert", "demain"], label: label, on: filter.tags.contains, toggle: flip)
-                if AppRouter.shared.signedIn == true || filter.tags.contains(Envies.unvisited) { group("Ton passeport", [Envies.unvisited], label: label, on: filter.tags.contains, toggle: flip) }
+                if router.signedIn == true || filter.tags.contains(Envies.unvisited) { group("Ton passeport", [Envies.unvisited], label: label, on: filter.tags.contains, toggle: flip) }
                 if VisitsNeeded.stops(filter, store) { VisitsNeeded(visits: store.visits, filter: $filter) }
                 group("Quartier", ExploreFilter.quartiers(in: store.cafes), label: { $0 }, on: { filter.quartier == $0 }) { filter.quartier = filter.quartier == $0 ? nil : $0 }
                 group("Envies", Envies.available(in: store.cafes), label: { Envies.label($0) ?? $0 }, on: { filter.tags.contains($0) }) { if filter.tags.remove($0) == nil { filter.tags.insert($0) } }

@@ -1,4 +1,5 @@
 import Combine
+import CoreGraphics
 import CoreLocation
 import Foundation
 
@@ -219,4 +220,23 @@ struct Backdrop: Equatable {
     /// Le délai est passé sans rien recevoir (la description des tuiles elle-même ne vient pas).
     mutating func timedOut() { if !loaded { lost = true } }
     mutating func retry() { self = Backdrop() }
+}
+
+/// « Toi » face aux regroupements voisins, mesurés depuis la position. Posée sur un regroupement, la position s'efface sous son nombre et
+/// l'étiquette se colle à lui ; à côté, l'étiquette passe dessous si le dessus est pris, ou se tait.
+struct MeMark: Equatable {
+    static let radius: CGFloat = 28 // le plus grand regroupement (src/lib/map-style.ts), son bord compris
+    static let label = CGSize(width: 40, height: 24)
+    let dot: Bool
+    let name: CGPoint?
+
+    init(groups: [CGPoint]) {
+        let under = groups.filter { hypot($0.x, $0.y) < Self.radius }.min { hypot($0.x, $0.y) < hypot($1.x, $1.y) }
+        let base = under ?? .zero, gap: CGFloat = under == nil ? 32 : Self.radius + Self.label.height / 2
+        let wide = Self.radius + Self.label.width / 2, high = Self.radius + Self.label.height / 2
+        func free(_ at: CGPoint) -> Bool { groups.allSatisfy { abs($0.x - at.x) >= wide || abs($0.y - at.y) >= high } }
+        let over = CGPoint(x: base.x, y: base.y - gap), below = CGPoint(x: base.x, y: base.y + gap)
+        dot = under == nil
+        name = free(over) ? over : free(below) ? below : under == nil ? nil : over // la position effacée, l'étiquette reste
+    }
 }

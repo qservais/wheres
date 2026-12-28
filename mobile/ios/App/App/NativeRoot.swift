@@ -148,7 +148,9 @@ final class AppRouter: NSObject, ObservableObject, WKScriptMessageHandler {
     /// à la fois : passer du choix au tampon remplace l'une par l'autre, sans présenter pendant qu'une autre se ferme.
     enum Sheet: Identifiable {
         case stamp(Cafe, Stamp.Day), nearby([(cafe: Cafe, meters: Double)]), choose, filters, exchange(String), login(Int), write(Writing)
-        var id: String { switch self { case .stamp(let cafe, _): "tampon-\(cafe.id)"; case .nearby: "proches"; case .choose: "choix"; case .filters: "filtres"; case .exchange(let id): "echange-\(id)"; case .login(let turn): "connexion-\(turn)"; case .write(let what): "ecrire-\(what.id)" } }
+        /// « Où es-tu ? », les cafés à portée et « Ma visite » : la même feuille change de contenu, sans rendre l'écran du dessous entre deux.
+        var id: String { switch self { case .stamp, .nearby, .choose: "visite"; default: what } }
+        var what: String { switch self { case .stamp(let cafe, _): "tampon-\(cafe.id)"; case .nearby: "proches"; case .choose: "choix"; case .filters: "filtres"; case .exchange(let id): "echange-\(id)"; case .login(let turn): "connexion-\(turn)"; case .write(let what): "ecrire-\(what.id)" } }
     }
     @Published var sheet: Sheet?
     /// Le tampon attend une lecture (position, passage du jour) : elle se voit. `stampAsk` : la demande en cours ; une nouvelle l'annule.
@@ -167,7 +169,7 @@ final class AppRouter: NSObject, ObservableObject, WKScriptMessageHandler {
     /// Le café dont on lit le passage du jour : sa ligne montre l'attente.
     @Published var opening: String?
     /// Où l'on est : une lecture (position, passage du jour) qui revient après un changement d'écran n'ouvre rien.
-    var place: [AnyHashable] { [nav.tab, path, showsWeb, sheet?.id] }
+    var place: [AnyHashable] { [nav.tab, path, showsWeb, sheet?.what] }
     private var lastLink: (url: URL, at: Date)?
     /// Un lien a déjà décidé de l'écran : l'état mémorisé de la scène ne le remplace pas.
     var routed = false
@@ -563,7 +565,7 @@ struct NativeRoot: View {
         .tint(T.cobalt)
         .sheet(item: $router.sheet) { sheet in
             switch sheet {
-            case .stamp(let cafe, let day): StampSheet(cafe: cafe, before: day).environmentObject(router)
+            case .stamp(let cafe, let day): StampSheet(cafe: cafe, before: day).environmentObject(router).id(sheet.what)
             case .nearby(let near): NearbySheet(near: near).environmentObject(router)
             case .choose, .filters, .exchange, .login, .write: EmptyView() // V3 seulement
             }

@@ -378,7 +378,7 @@ struct NearbySheet: View {
                         .accessibilityElement(children: .combine).accessibilityHint("Ouvre le tampon de ce café")
                     }
                 }
-                Button("Un autre café") { dismiss(); router.stampPicker() }.buttonStyle(ActStyle())
+                Button("Un autre café") { if !AppRouter.isV3 { dismiss() }; router.stampPicker() }.buttonStyle(ActStyle())
                 Button("Annuler") { dismiss() }.buttonStyle(ActStyle())
             }
             .padding(.horizontal, T.s4).padding(.top, 28).padding(.bottom, 16)

@@ -96,9 +96,19 @@ struct MapCanvas: UIViewRepresentable {
 
         func mark(_ map: MLNMapView) {
             guard let here = view.here else { if let me { map.removeAnnotation(me); self.me = nil }; return }
-            if let me { if me.coordinate.latitude != here.latitude || me.coordinate.longitude != here.longitude { me.coordinate = here }; return }
+            if let me { if me.coordinate.latitude != here.latitude || me.coordinate.longitude != here.longitude { me.coordinate = here; name(map) }; return }
             let new = MLNPointAnnotation(); new.coordinate = here
             me = new; map.addAnnotation(new)
+        }
+
+        /// « Toi » ne couvre jamais le nombre d'un regroupement (MeMark).
+        private func name(_ map: MLNMapView) {
+            guard let me, let view = map.view(for: me) as? MeView else { return }
+            let at = map.convert(me.coordinate, toPointTo: map)
+            let groups = map.visibleFeatures(in: CGRect(origin: at, size: .zero).insetBy(dx: -70, dy: -80), styleLayerIdentifiers: ["clusters"]).map {
+                let p = map.convert($0.coordinate, toPointTo: map); return CGPoint(x: p.x - at.x, y: p.y - at.y)
+            }
+            view.show(MeMark(groups: groups))
         }
 
         // MARK: Toucher
@@ -120,6 +130,7 @@ struct MapCanvas: UIViewRepresentable {
 
         func mapView(_ map: MLNMapView, didFinishLoading style: MLNStyle) { filled = nil; fill(map) }
         func mapView(_ map: MLNMapView, regionDidChangeWith reason: MLNCameraChangeReason, animated: Bool) {
+            name(map)
             guard reason != .programmatic else { return } // demandé par l'app : déjà connu, et un message en retard effacerait le cadrage suivant
             let c = map.centerCoordinate, model = view.model, camera = MapContext.Camera(lat: c.latitude, lon: c.longitude, zoom: map.zoomLevel)
             DispatchQueue.main.async { model.settled(camera) } // la carte peut le dire pendant une mise à jour de SwiftUI
@@ -130,7 +141,7 @@ struct MapCanvas: UIViewRepresentable {
             let text = NSAttributedString(string: String(name.dropFirst()), attributes: [.font: UIFont.systemFont(ofSize: 14, weight: .bold), .foregroundColor: UIColor(hex: DesignTokens.paperHi)])
             return UIGraphicsImageRenderer(size: text.size()).image { _ in text.draw(at: .zero) }
         }
-        func mapViewDidFinishRenderingMap(_ map: MLNMapView, fullyRendered: Bool) { if fullyRendered { Perf.once("carte-ready") } }
+        func mapViewDidFinishRenderingMap(_ map: MLNMapView, fullyRendered: Bool) { name(map); if fullyRendered { Perf.once("carte-ready") } }
         nonisolated func mapView(_ mapView: MLNMapView, tileDidTriggerAction operation: MLNTileOperation, x: Int, y: Int, z: Int, wrap: Int, overscaledZ: Int, sourceID: String) {
             guard sourceID == "omt", [.loadFromNetwork, .endParse, .error].contains(operation) else { return }
             Task { @MainActor in
@@ -140,6 +151,7 @@ struct MapCanvas: UIViewRepresentable {
             }
         }
         func mapView(_ map: MLNMapView, viewFor annotation: MLNAnnotation) -> MLNAnnotationView? { annotation === me ? MeView(reuseIdentifier: "moi") : nil }
+        func mapView(_ map: MLNMapView, didAdd views: [MLNAnnotationView]) { name(map) }
 
         #if DEBUG
         /// `-WCPerf YES` : cadence des images pendant un mouvement, écrite quand il s'arrête.
@@ -156,15 +168,23 @@ struct MapCanvas: UIViewRepresentable {
 
 /// « Toi », comme sur le site : un rond Miel cerclé de Cobalt et son étiquette. Lue sur l'appareil, elle n'en sort pas.
 private final class MeView: MLNAnnotationView {
+    private let name = UILabel()
+    private var dots: [UIView] = []
     override init(reuseIdentifier: String?) {
         super.init(reuseIdentifier: reuseIdentifier)
         frame = CGRect(x: 0, y: 0, width: 28, height: 28); isUserInteractionEnabled = false
         let cobalt = UIColor(hex: DesignTokens.cobalt), miel = UIColor(hex: DesignTokens.miel)
         let ring = UIView(frame: bounds); ring.backgroundColor = UIColor(hex: DesignTokens.paperHi); ring.layer.cornerRadius = 14
         let dot = UIView(frame: bounds.insetBy(dx: 3, dy: 3)); dot.backgroundColor = miel; dot.layer.cornerRadius = 11; dot.layer.borderWidth = 3; dot.layer.borderColor = cobalt.cgColor
-        let name = UILabel(); name.text = "Toi"; name.font = .systemFont(ofSize: 13, weight: .heavy); name.textColor = cobalt; name.backgroundColor = miel; name.textAlignment = .center
+        name.text = "Toi"; name.font = .systemFont(ofSize: 13, weight: .heavy); name.textColor = cobalt; name.backgroundColor = miel; name.textAlignment = .center
         name.frame = CGRect(x: -6, y: -30, width: 40, height: 24); name.layer.borderWidth = 1.5; name.layer.borderColor = cobalt.cgColor; name.layer.cornerRadius = 12; name.clipsToBounds = true
+        dots = [ring, dot]
         [ring, dot, name].forEach(addSubview)
+    }
+    func show(_ mark: MeMark) {
+        dots.forEach { $0.isHidden = !mark.dot }
+        name.isHidden = mark.name == nil
+        if let at = mark.name { name.center = CGPoint(x: bounds.midX + at.x, y: bounds.midY + at.y) }
     }
     @available(*, unavailable) required init?(coder: NSCoder) { nil }
 }

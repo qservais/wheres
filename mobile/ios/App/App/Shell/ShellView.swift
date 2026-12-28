@@ -45,6 +45,9 @@ struct ShellView: View {
                 case .write(let what): WriteSheet(what: what, model: router.write)
                 }
             }
+            .id(sheet.what).transition(.opacity)
+            .animation(Motion.change, value: sheet.what)
+            .onChange(of: sheet.what) { _ in UIAccessibility.post(notification: .screenChanged, argument: nil) }
             .environmentObject(router)
         }
         .environmentObject(router)
