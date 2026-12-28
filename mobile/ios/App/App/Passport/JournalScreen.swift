@@ -72,6 +72,9 @@ struct JournalScreen: View {
             } else {
                 Text(plural(log.total, "passage", "passages")).font(.subheadline.weight(.semibold)).foregroundStyle(T.muted)
                 LazyVStack(alignment: .leading, spacing: 0) {
+                    #if DEBUG
+                    Color.clear.frame(height: 0).onChange(of: router.anchor) { a in if a == "journal:corriger", let v = log.visits.first { router.correct(v); router.anchor = nil } }
+                    #endif
                     ForEach(log.months) { month in
                         SectionTitle(text: month.title).padding(.top, T.s4).padding(.bottom, T.s2)
                         ForEach(month.visits) { v in

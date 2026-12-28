@@ -6,6 +6,9 @@ struct StampMoment: View {
     let ticket: Stamp.Ticket
     let cafe: Cafe
     @ObservedObject var passport: PassportModel
+    static let receiptID = "ticket"
+    /// Le détail se déplie : la feuille amène le ticket entier sous les yeux.
+    let showReceipt: () -> Void
     @EnvironmentObject private var router: AppRouter
     @Environment(\.dismiss) private var dismiss
     @Environment(\.accessibilityReduceMotion) private var still
@@ -28,11 +31,11 @@ struct StampMoment: View {
         VStack(alignment: .leading, spacing: T.s4) {
             if stamps { paper }
             VStack(alignment: .leading, spacing: T.s1) {
-                PosterText(text: ticket.title, font: .poster).foregroundStyle(T.cobalt).fixedSize(horizontal: false, vertical: true).accessibilityAddTraits(.isHeader)
+                PosterText(text: ticket.title.replacingOccurrences(of: " !", with: "\u{00A0}!"), font: .poster).foregroundStyle(T.cobalt).fixedSize(horizontal: false, vertical: true).accessibilityAddTraits(.isHeader)
                 Text(ticket.text).font(.body).foregroundStyle(T.cobalt).fixedSize(horizontal: false, vertical: true)
             }
             if !ticket.won.isEmpty { stickers }
-            if ticket.woffees > 0 || !ticket.context.isEmpty || !ticket.lines.isEmpty { receipt }
+            if ticket.woffees > 0 || !ticket.context.isEmpty || !ticket.lines.isEmpty { receipt.id(Self.receiptID) }
             if AppRouter.isV3 {
                 if let bon = ticket.bon { BonAsk(title: bon.title) { dismiss(); router.visit(ShopScreen.bon(bon.id).site) } }
                 if let q = ticket.question { QuestionAsk(question: q, visit: ticket.visitId) }
@@ -47,6 +50,10 @@ struct StampMoment: View {
         }
         .task { await play() }
         .onChange(of: won) { _ in if over { stick(won ?? []) } } // arrivés après la fin : ils se collent quand même
+        .onChange(of: unfolded) { open in // la feuille est déjà pleine : les lignes viennent sous les yeux
+            guard open else { return }
+            Task { await pause(0.05); withAnimation(still ? nil : Motion.change) { showReceipt() } }
+        }
         #if DEBUG
         .onChange(of: router.anchor) { if $0 == "feuille:passer" { finish(); router.anchor = nil } else if $0 == "feuille:detail" { unfolded = true; router.anchor = nil } }
         #endif

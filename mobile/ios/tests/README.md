@@ -194,7 +194,7 @@ Le style ne se retouche que dans `src/lib/map-style.ts`, puis `node scripts/map-
 
 Les chiffres, règles et objectifs viennent de l'API (`docs/api-mobile.md`), l'app n'en calcule aucun. Rien du membre n'est écrit sur l'appareil.
 
-À rejouer après toute retouche de `Passport/`, avec le faux site (`-WCStampBase`, membre et passages inventés). Scénarios de plus : `neuf`, `attente` (un sticker à demander), `perdu` (attribué, réponse jamais rendue), `limite` (429, `Retry-After: 6`), `indispo` (503) ; `curl -X POST http://127.0.0.1:8765/reset/` remet le sticker à demander. Attendu : un seul sticker montré, une seule fois ; en panne, le dernier passeport lu reste avec son message ; en `invite`, le passeport d'exemple et plus rien du membre. Étapes du pilote : `scroll:planche`, `scroll:quartiers`, `scroll:semaine`, `scroll:suite`.
+À rejouer après toute retouche de `Passport/`, avec le faux site (`-WCStampBase`, membre et passages inventés). Scénarios de plus : `neuf`, `attente` (un sticker à demander), `perdu` (attribué, réponse jamais rendue), `limite` (429, `Retry-After: 6`), `indispo` (503) ; `curl -X POST http://127.0.0.1:8765/reset/` remet le sticker à demander. Attendu : un seul sticker montré, une seule fois ; en panne, le dernier passeport lu reste avec son message ; en `invite`, le passeport d'exemple et plus rien du membre. Étapes du pilote : `scroll:planche`, `scroll:quartiers`, `scroll:semaine`, `scroll:suite`, `scroll:page:avant` et `scroll:page:apres` (tourner une page), `scroll:journal:corriger` (le premier passage), `scroll:remplir:cocher` (deux cafés).
 
 ### Session expirée et relance, à rejouer après toute retouche du compte ou d'Accueil
 
@@ -243,7 +243,7 @@ xcrun simctl launch <udid> coffee.wheres.app -WCStampBase http://127.0.0.1:8765 
   -WCScript "wait:9000;tamponner;wait:3000;scroll:feuille:confirmer"
 ```
 
-Scénarios (`gerant` : gérant et administrateur ; `echo loin > mobile/ios/tests/scenario`, fichier ignoré par git) : `membre`, `invite`, `loin`, `panne` (503), `muet` (visite enregistrée, réponse jamais rendue), `retour` (les 2 h de « Rebonjour ! » tenues pour écoulées). Le faux site répond aussi à `GET /api/visits/?cafeId=`. Étapes du pilote propres au tampon : `tamponner` (bouton de la fiche), `stamp` (tampon central), `scroll:feuille:confirmer`, `scroll:feuille:noter`, `scroll:feuille:fermer`. `-WCStampBase` n'existe que dans un build Debug.
+Scénarios (`gerant` : gérant et administrateur ; `echo loin > mobile/ios/tests/scenario`, fichier ignoré par git) : `membre`, `invite`, `loin`, `panne` (503), `muet` (visite enregistrée, réponse jamais rendue), `retour` (les 2 h de « Rebonjour ! » tenues pour écoulées). Le faux site répond aussi à `GET /api/visits/?cafeId=`. Étapes du pilote propres au tampon : `tamponner` (bouton de la fiche), `stamp` (tampon central), `scroll:feuille:confirmer`, `scroll:feuille:noter`, `scroll:feuille:fermer`, `scroll:feuille:hier` (une date passée), `scroll:feuille:passer` (le toucher qui va à la fin), `scroll:feuille:detail`. À regarder image par image : le tampon tombe, l'encre n'apparaît qu'à son départ, les stickers un par un, les woffees en dernier ; revenir au Passeport : aucun sticker déjà collé n'y rejoue. `-WCStampBase` n'existe que dans un build Debug.
 
 Membres, classement, ville, textes, espace gérant, revendication et Gestion : `faux_club.py`, refus compris (codes du comptoir et cas en tête du fichier). Scénarios de plus : `vieux` (gérant et admin, connexion de plus de 24 h), `concurrent` (la fiche change pendant la correction : 409).
 

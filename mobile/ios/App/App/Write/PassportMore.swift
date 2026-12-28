@@ -180,6 +180,9 @@ struct FillScreen: View {
             }
         }
         .task(id: [router.signedIn == false ? 0 : 1, passport.life]) { model.open(); await load() }
+        #if DEBUG
+        .onChange(of: router.anchor) { a in if a == "remplir:cocher", let had { cafes.filter { !had.contains($0.id) }.prefix(2).forEach { toggle($0.id) }; router.anchor = nil } }
+        #endif
     }
 
     private func load() async {

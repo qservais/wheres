@@ -35,13 +35,14 @@ struct StampSheet: View {
     var body: some View {
         VStack(spacing: 0) {
             head.background(Measure())
-            ScrollView {
+            ScrollViewReader { reader in ScrollView {
                 VStack(alignment: .leading, spacing: T.s4) {
-                    if let ticket { StampMoment(ticket: ticket, cafe: cafe, passport: router.passport) } else if flow.phase == .done { known } else if before.confirmed == true { again } else { choose }
+                    if let ticket { StampMoment(ticket: ticket, cafe: cafe, passport: router.passport) { reader.scrollTo(StampMoment.receiptID, anchor: .bottom) } } else if flow.phase == .done { known } else if before.confirmed == true { again } else { choose }
                 }
                 .padding(.horizontal, T.s4).padding(.top, T.s1).padding(.bottom, T.s4).background(Measure())
-            }
-            if let ticket { foot(ticket).background(Measure()) }
+            } }
+            if let ticket { foot(ticket).background(Measure())
+                .overlay(alignment: .top) { LinearGradient(colors: [T.crema.opacity(0), T.crema], startPoint: .top, endPoint: .bottom).frame(height: T.s4).offset(y: -T.s4).allowsHitTesting(false) } } // rien n'est coupé net au-dessus du bouton
         }
         .onPreferenceChange(Tall.self) { tall = $0 }
         .background(T.crema.ignoresSafeArea())
@@ -68,7 +69,7 @@ struct StampSheet: View {
                 Text(cafe.shortName).font(.subheadline.weight(.semibold)).foregroundStyle(title == nil ? T.cobalt : T.muted).fixedSize(horizontal: false, vertical: true)
             }
             .frame(maxWidth: .infinity, minHeight: T.tap, alignment: .leading)
-            Button { dismiss() } label: { Image(systemName: "xmark").font(.body.bold()).foregroundStyle(T.cobalt).frame(width: T.tap, height: T.tap).background(Circle().fill(T.paperHi)).contentShape(Circle()) }
+            Button { dismiss() } label: { Image(systemName: "xmark").font(.system(size: 17, weight: .bold)).foregroundStyle(T.cobalt).frame(width: T.tap, height: T.tap).background(Circle().fill(T.paperHi)).contentShape(Circle()) }
                 .buttonStyle(PressStyle()).disabled(flow.busy).opacity(flow.busy ? 0.4 : 1).accessibilityLabel("Fermer")
         }
         .padding(.horizontal, T.s4).padding(.top, T.s5).padding(.bottom, T.s2)
