@@ -2,6 +2,8 @@ declare namespace App {
   interface Locals {
     /** Utilisateur de la session courante (posé par src/middleware.ts), null si anonyme. */
     user: import('./auth').SessionUser | null;
+    /** Un cookie de session est là mais sa lecture a échoué : `user` est null sans que le membre soit déconnecté. */
+    authDown?: boolean;
     /** Ouverture de la session courante (connexion), pour les gestes qui exigent une connexion récente. */
     sessionStart?: Date;
     /** Lectures déjà lancées pour cette requête (src/lib/once.ts). */

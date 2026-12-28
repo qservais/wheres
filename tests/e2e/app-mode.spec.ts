@@ -950,6 +950,54 @@ test.describe('page embarquée', () => {
     await web.context().close();
   });
 
+  test.describe('accord de mesure, sans réponse', () => {
+    // Le réglage commun des tests a déjà répondu « Refuser » : ici, la même visite sans réponse.
+    test.use({ storageState: async ({ storageState }, use) => { const s = storageState as any; await use({ ...s, origins: s.origins.map((o: any) => ({ ...o, localStorage: o.localStorage.filter((x: any) => x.name !== 'wc:mesure') })) }); } });
+    const nothing = (page: Page) => page.evaluate(() => !('dataLayer' in window) && localStorage.getItem('wc:mesure') === null && !document.querySelector('script[src*="googletagmanager"]'));
+
+    for (const path of ['/fr/connexion/', '/fr/explore/']) test(`${path} : la question suit le contenu, au-dessus de la barre native ; rien de mesuré avant la réponse`, async ({ page, context }) => {
+      await context.clearCookies(); // la connexion ne se montre qu'à un invité
+      await page.goto(path);
+      const card = page.getByRole('region', { name: /On compte les visites/ }), [no, yes] = [card.getByRole('button', { name: 'Refuser' }), card.getByRole('button', { name: 'Accepter' })];
+      await expect(card).toBeVisible();
+      expect(await card.evaluate((c) => c.getBoundingClientRect().top >= document.querySelector('main')!.getBoundingClientRect().bottom && !!(document.querySelector('main')!.compareDocumentPosition(c) & Node.DOCUMENT_POSITION_FOLLOWING))).toBe(true);
+      await no.focus(); // comme VoiceOver ou un clavier : la page défile jusqu'au bouton, jamais sous la barre
+      const [a, b] = [(await no.boundingBox())!, (await yes.boundingBox())!];
+      expect(a.y + a.height).toBeLessThanOrEqual(page.viewportSize()!.height - BAR);
+      expect([a.width, a.height, a.y]).toEqual([b.width, b.height, b.y]);
+      await page.keyboard.press('Tab');
+      await expect(yes).toBeFocused();
+      await page.evaluate(() => scrollTo(0, document.documentElement.scrollHeight));
+      expect(await card.evaluate((c) => c.getBoundingClientRect().bottom)).toBeLessThanOrEqual(page.viewportSize()!.height - BAR);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
+      expect(await nothing(page)).toBe(true);
+      await no.click();
+      await expect(card).toBeHidden();
+      expect(await page.evaluate(() => [JSON.parse(localStorage.getItem('wc:mesure')!).ok, 'dataLayer' in window])).toEqual([false, false]);
+    });
+
+    for (const path of ['/fr/carte/', ...(cookie ? ['/fr/passport/annee/'] : [])]) test(`${path} : ni montrée, ni lue, ni mesurée ; posée à la page suivante`, async ({ page }) => {
+      await page.goto(path);
+      const box = page.locator('[data-consent]');
+      await expect(box).not.toHaveAttribute('hidden'); // toujours sans réponse
+      await expect(box).toBeHidden();
+      await expect(page.getByRole('region', { name: /On compte les visites/ })).toHaveCount(0); // absente de l'arbre d'accessibilité
+      expect(await nothing(page)).toBe(true);
+      await page.goto('/fr/boutique/');
+      await expect(box).toBeVisible();
+      expect(await nothing(page)).toBe(true);
+    });
+  });
+
+  test('Passeport : la pastille de solde s’efface, celle de Moi reste', async ({ page }) => {
+    test.skip(!cookie, 'PASSPORT_COOKIE absent : pas de session locale');
+    await page.goto('/fr/passport/');
+    await expect(page.locator('main .wpill')).toHaveCount(1);
+    await expect(page.locator('main .wpill')).toBeHidden();
+    await page.goto('/fr/profil/');
+    await expect(page.locator('main .wpill')).toBeVisible();
+  });
+
   test('feuille ouverte par l’app : « Où es-tu ? » reste entre l’encoche et la barre native', async ({ page }) => {
     await page.goto('/fr/boutique/');
     await page.evaluate(() => document.querySelector<HTMLElement>('[data-stamp]')!.click()); // comme NativeRoot.swift
@@ -978,4 +1026,22 @@ test.describe('page embarquée', () => {
     await page.evaluate(() => document.dispatchEvent(new CustomEvent('wc:swipe', { detail: { phase: 'start', x: 40, speed: 0 } })));
     await expect(page.locator('.wc-under')).toHaveCount(0);
   });
+});
+
+// Le mode embarqué ne change rien ailleurs : la question flotte au-dessus de la barre, Carte comprise, et le Passeport de l'app garde son solde.
+for (const where of ['app actuelle', 'navigateur', 'navigateur avec l’attribut']) test(`accord de mesure et solde, ${where} : comme avant`, async ({ browser, baseURL }) => {
+  const app = where === 'app actuelle', cookie = process.env.PASSPORT_COOKIE;
+  const ctx = await browser.newContext({ ...devices['iPhone 13'], viewport: { width: 390, height: 844 }, baseURL, ...(app && { userAgent: `${WEB_UA}${APP_SUFFIX} (ios)` }),
+    storageState: { cookies: [], origins: [{ origin: baseURL!, localStorage: [{ name: 'wc:intro:v1:seen', value: '1' }, { name: 'wc:intro:v1:last-shown', value: '9999999999999' }] }] } });
+  if (cookie) await ctx.addCookies([{ name: '__Secure-better-auth.session_token', value: cookie, domain: new URL(baseURL!).hostname, path: '/', secure: true, httpOnly: true, sameSite: 'Lax' }]);
+  if (where.endsWith('attribut')) await ctx.addInitScript({ content: `new MutationObserver((_, o) => { if (document.documentElement) { document.documentElement.dataset.shell = 'native'; o.disconnect(); } }).observe(document, { childList: true });` });
+  const page = await ctx.newPage();
+  for (const path of ['/fr/explore/', '/fr/carte/']) {
+    await page.goto(path);
+    const card = page.locator('[data-consent]');
+    await expect(card).toBeVisible();
+    expect(await card.evaluate((c) => { const s = getComputedStyle(c), r = c.getBoundingClientRect(); return [s.position, s.zIndex, s.left, s.right, s.bottom, s.transitionProperty, r.width]; }), path).toEqual(['fixed', '55', '12px', '12px', '88px', 'translate, display', 366]);
+  }
+  if (cookie) { await page.goto('/fr/passport/'); await expect(page.locator('main .wpill')).toBeVisible({ visible: app }); }
+  await ctx.close();
 });

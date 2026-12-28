@@ -4,6 +4,7 @@ import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { callAuth, getAuth, MAIL_MAX, safeNext } from '../../src/auth/auth';
 import { HttpError, requireCafeManager, requireRole, requireUser } from '../../src/auth/guards';
 import { getDb } from '../../src/db/client';
+import { accountTag } from '../../src/lib/once';
 import { onRequest } from '../../src/middleware';
 import { GET as favorites } from '../../src/pages/api/favorites';
 import { GET as me } from '../../src/pages/api/me/index';
@@ -278,6 +279,22 @@ describe('session (middleware)', () => {
     expect(log.mock.calls.some((c) => String(c[0]).includes('lecture de session impossible'))).toBe(true);
     expect(JSON.stringify(log.mock.calls)).not.toContain(cookie.split('=')[1]);
     log.mockRestore();
+  });
+
+  it('balise du compte (wc-me) : remplie pour un membre, vide pour un invité, absente quand la session est illisible', async () => {
+    const cookie = await signIn('balise@example.com', '10.0.1.9'), log = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const tag = async (jar?: string) => {
+      const locals = {} as App.Locals, res = await page(jar, locals);
+      return [accountTag(locals), res.headers.get('cache-control')];
+    };
+    const { id } = (await env.DB.prepare("SELECT id FROM user WHERE email = 'balise@example.com'").first<{ id: string }>())!;
+    expect(await tag(cookie)).toEqual([id.slice(0, 8), 'private, no-store']);
+    expect(await tag()).toEqual(['', PUBLIC]);
+    const broken = vi.spyOn(getAuth(env, ORIGIN).api, 'getSession').mockRejectedValueOnce(new Error('D1 indisponible'));
+    expect(await tag(cookie)).toEqual([null, 'private, no-store']); // une page d'invité rendue par erreur ne va pas dans un cache partagé
+    broken.mockRestore(); log.mockRestore();
+    await env.DB.prepare('DELETE FROM session WHERE user_id = ?').bind(id).run();
+    expect((await tag(cookie))[0]).toBe(''); // session terminée : bien un invité
   });
 });
 

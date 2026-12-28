@@ -33,7 +33,8 @@ export const onRequest: MiddlewareHandler = async (ctx, next) => {
     const s = await getAuth(env, ctx.request.url).api.getSession({ headers: ctx.request.headers, returnHeaders: true })
       .catch((e) => { console.error('[auth] lecture de session impossible :', e instanceof Error ? e.message : e); return 'panne' as const; });
     if (s === 'panne' && (ctx.request.method === 'GET' || path.startsWith('/api/me/')) && SAYS_SIGNED_IN.test(path)) return Response.json({ error: 'indisponible' }, { status: 503, headers: { 'retry-after': '30', 'cache-control': 'private, no-store', 'x-content-type-options': 'nosniff' } });
-    if (s !== 'panne') {
+    if (s === 'panne') ctx.locals.authDown = true;
+    else {
       ctx.locals.user = s.response?.user ?? null;
       ctx.locals.sessionStart = s.response?.session.createdAt;
       authCookies = s.headers.getSetCookie();
@@ -66,7 +67,7 @@ export const onRequest: MiddlewareHandler = async (ctx, next) => {
     // Les photos (/media/) sont publiques et identiques pour tous : elles gardent leur cache long, même connecté.
     // Une réponse qui pose un cookie ne va jamais dans un cache partagé.
     // Une réponse déjà « private » garde sa consigne (photo du journal : private, no-cache).
-    if ((ctx.locals.user || res.headers.has('set-cookie')) && !res.headers.get('cache-control')?.startsWith('private')) res.headers.set('cache-control', 'private, no-store');
+    if ((ctx.locals.user || ctx.locals.authDown || res.headers.has('set-cookie')) && !res.headers.get('cache-control')?.startsWith('private')) res.headers.set('cache-control', 'private, no-store');
     // Une action réussie périme les écrans que la page garde en mémoire (src/scripts/router.ts). Une simple heure, lisible par la page ; il vit autant qu'eux.
     if (!['GET', 'HEAD', 'OPTIONS'].includes(ctx.request.method) && res.status < 400 && !ctx.locals.silent) res.headers.append('set-cookie', `wc_rev=${Date.now().toString(36)}; Path=/; Max-Age=300; SameSite=Lax${ctx.url.protocol === 'https:' ? '; Secure' : ''}`);
     // Lu d'avance alors qu'il a un sticker à attribuer (passeport) : la page est prévenue et l'ouvrira pour de vrai.
