@@ -1,6 +1,6 @@
-# Explorer et fiche café natifs (iOS) : vérifier
+# App iPhone native : vérifier
 
-Premier lot natif de l'issue 219. Écrans natifs : Explorer et la fiche café. Tout le reste (Carte, Tampon, Passeport, Moi, connexion, boutique…) reste la webview du site.
+Tous les écrans de la V3 sont natifs (décision du 28/12/2026). Une webview cachée porte la session et relaie les envois. Une adresse du site que l'app ne connaît pas le dit et propose Safari. Les tableaux « Moi », « Boutique et bons » et « Passeport » plus bas donnent l'adresse de chaque écran.
 
 | Fichier | Rôle |
 |---|---|
@@ -86,7 +86,7 @@ Attendu : `Boutique : ok`, `modèle de la Boutique : ok`, puis `fausse boutique 
 | `Shared/Nav.swift` | Les règles : onglets, piles, adresses du site, reprise. Pures, testées |
 | `App/Shell/ShellView.swift` | Une `NavigationStack` par onglet, gardée en vie ; haut des racines ; photo vers fiche |
 | `App/Shell/DockBar.swift`, `Dock.swift` | La barre et le grain |
-| `App/Shell/WebStage.swift`, `WebScreen.swift` | La seule webview, montrée dans l'écran web affiché ; image fixe des autres ; pages à relire après une action native |
+| `App/Shell/WebStage.swift`, `WebScreen.swift` | La seule webview : cachée, elle porte la session. L'affichage d'une page dans l'app reste dans le code, aucun écran connu ne l'emploie |
 | `App/Shell/Router+Shell.swift` | Les gestes, la connexion et la reprise |
 | `App/Home/` | Accueil et les listes |
 | `App/Map/`, `Shared/MapContext.swift` | La Carte : écran, panneau, MapLibre ; ses calculs, purs et testés |
@@ -101,11 +101,11 @@ Retour arrière : `WCShellV3` à `false` dans `Info.plist`, ou `-WCShellV3 NO` a
 
 Étapes du pilote en plus : `tab:Accueil|Carte|Passeport|Boutique`, `follow:<url>` (lien touché dans une page), `moi`, `visiter`, `scroll:filtres`, `scroll:recherche`, `choisir:<slug>` (une ligne de « Où es-tu ? »), `lire:<js>` (écrit dans le journal, avec `-WCPerf YES`, la valeur d'une expression sans point-virgule prise dans la page). `-WCKit YES` ouvre la galerie du kit. `-WCWidth 375` et `-WCHeight 647` dessinent l'app à cette taille (647 + la barre d'état : un écran de 375 × 667).
 
-### Moi : natif ou page du site
+### Moi : les adresses
 
-Une adresse nue de la première colonne ouvre l'écran natif. Avec un `?` ou une ancre, c'est la page du site, dans le cadre natif : elle porte un geste.
+Un paramètre ou une ancre que l'app ne connaît pas s'ignore.
 
-| Natif | Page du site |
+| Natif | Ce que l'app ne reprend pas |
 |---|---|
 | Moi (`/fr/profil/`) | |
 | Mes amis (`/fr/profil/amis/`) : accepter, refuser, demander, annuler, retirer, bloquer | |
@@ -117,7 +117,7 @@ Une adresse nue de la première colonne ouvre l'écran natif. Avec un `?` ou une
 | Aide et infos, licences, version | |
 | Page d'un membre (`/fr/membres/{pseudo}/`), classement (`?periode=mois`, `?ville=`) | |
 | Méthode, horaires, confidentialité, conditions, mentions légales : le texte de `/api/pages/{page}.json`, ancres comprises | |
-| Guide d'une ville, sélections, quartier et son tour, ouverts aujourd'hui (`?jour=`) | Une envie inconnue de l’app (`tag=`) ; une ville filtrée, le jour où le guide en a deux |
+| Guide d'une ville, sélections, quartier et son tour, ouverts aujourd'hui (`?jour=`) | Une envie inconnue (`tag=`) : la liste s'ouvre sans ce filtre et un message le dit |
 | Espace gérant (`/fr/proprietaire/`, `/fr/proprietaire/{café}/`), revendication (`…/revendiquer/`) | |
 | Gestion (`/fr/profil/gestion/`, filtres, détail, historique) : admin, vérifié par le site | |
 
@@ -147,13 +147,13 @@ Chaque écriture dit pour quel membre elle part : `AppRouter.post(…, by:)` pos
 
 Avec le faux site : `invite` (Tamponner ou le signet sur une fiche, se connecter avec un code quelconque, l'action reprend ; `000000` code faux, `111111` périmé, `222222` trop d'essais), `limite` (429, compte à rebours de 40 s), `vieux` (la suppression demande de se reconnecter), `muet` (réponse perdue : l'état relu décide), `panne` (rien ne change, personne n'est déconnecté) ; pseudo `pris` : refusé ; `apple` (le membre se connecte avec Apple : étapes après la suppression ; pilote `retireapple`, avec `-WCAppleRetire YES`, la session se ferme ; sans, rien ne bouge). Pilote : `connexion`, `compte:identite`, `compte:bloques`, `compte:rappels`, `compte:supprimer`. Apple, Google et le cookie lui-même ne se prouvent que contre le vrai site.
 
-### Boutique et bons : natif ou page du site
+### Boutique et bons : les adresses
 
-| Natif | Page du site |
+| Natif | Autre part dans l'app |
 |---|---|
 | Boutique (`/fr/boutique/`) : solde, bons, stickers, offres, échange ; un invité se connecte dans la feuille, puis confirme de nouveau | |
 | Mes bons (`/fr/passport/portefeuille/#bons`) | |
-| Un bon et son code (`#bon-<id>`), « Je l’ai utilisé » pour un code comptoir | Validation d'un code unique par le café |
+| Un bon et son code (`#bon-<id>`), « Je l’ai utilisé » pour un code comptoir | Validation d'un code unique par le café : espace gérant |
 
 Le code ne vit que dans `ShopModel.bon`, tant que l'écran du bon est affiché. Aucun journal, cache, préférence ni état repris ne le reçoit ; `scenePhase` le couvre avant la photo du sélecteur d'apps.
 
@@ -167,12 +167,12 @@ En Debug : `-WCCam <lat>,<lon>,<zoom>` impose le premier cadrage (comparer au si
 
 ```sh
 -wc.v3.resume 0 -WCOpen "https://wheres.coffee/fr/carte/?tag=matcha"    # carte native, filtre posé, cafés cadrés
--wc.v3.resume 0 -WCOpen "https://wheres.coffee/fr/carte/?tag=inconnu"  # page du site, par-dessus la carte native
+-wc.v3.resume 0 -WCOpen "https://wheres.coffee/fr/carte/?tag=inconnu"  # carte native sans ce filtre, avec un message
 ```
 
 Le style ne se retouche que dans `src/lib/map-style.ts`, puis `node scripts/map-style.mjs`. `tests/unit/map-style.test.ts` échoue si les deux divergent. MapLibre Native est lié au projet Xcode, pas à `CapApp-SPM` que `npx cap sync` réécrit.
 
-### Le Passeport, natif ou web
+### Le Passeport : les adresses
 
 | Adresse | Où elle s'ouvre |
 |---|---|
@@ -182,7 +182,7 @@ Le style ne se retouche que dans `src/lib/map-style.ts`, puis `node scripts/map-
 | `/fr/passport/document/`, `/fr/passport/remplir/`, tous paramètres et ancres | Natif |
 | `/fr/passport/planche/`, un sticker en grand | Natif |
 | `/fr/passport/mois/`, `/fr/passport/annee/` | Natif |
-| Un paramètre ou une ancre que l'app ne connaît pas | Page du site, cadre natif |
+| Un paramètre ou une ancre que l'app ne connaît pas | S'ignore : l'écran natif s'ouvre |
 
 Les chiffres, règles et objectifs viennent de l'API (`docs/api-mobile.md`), l'app n'en calcule aucun. Rien du membre n'est écrit sur l'appareil.
 
