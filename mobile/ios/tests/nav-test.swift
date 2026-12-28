@@ -164,7 +164,7 @@ import Foundation
         var w: Wish? = .favorite(cafe("kawa", "Centre")); let wanted = w!
         precondition(w.take(wanted) && !w.take(wanted) && w == nil, "deux fiches attendent la même intention : une seule l'obtient")
         // Un toucher auquel le site répond trop tard.
-        var c = Nav(); _ = c.tap(.passport); let map = c.page!
+        var c = open("/fr/passport/document/"); let map = c.page!
         precondition(c.heeds(linkFrom: map, turn: 3, now: 3) && c.heeds(linkFrom: map, turn: nil, now: 3))
         precondition(!c.heeds(linkFrom: map, turn: 3, now: 4), "parti puis revenu : ce toucher-là est oublié")
         precondition(c.touch(byHand: true, sinceActive: 9, from: map, turn: 3, now: 3) == .follow && c.touch(byHand: true, sinceActive: 0, from: map, turn: 3, now: 4) == .stale, "au doigt : suivi, ou périmé, même juste après un retour")
@@ -175,12 +175,12 @@ import Foundation
     }
 
     static func reprise() {
-        var n = Nav(); n.push(.cafe(kawa)); _ = n.tap(.shop); n.push(site: "/fr/passport/portefeuille/")
-        let now = Date(timeIntervalSince1970: 1_800_000_000), saved = Resume(nav: n, filter: ExploreFilter(tags: ["matcha"]), top: "x", ys: [-2: 420], savedAt: now)
+        var n = Nav(); n.push(.cafe(kawa)); _ = n.tap(.shop); n.push(site: "/fr/classement/")
+        let web = n.page!.id, now = Date(timeIntervalSince1970: 1_800_000_000), saved = Resume(nav: n, filter: ExploreFilter(tags: ["matcha"]), top: "x", ys: [web: 420], savedAt: now)
         let read = try! JSONDecoder().decode(Resume.self, from: JSONEncoder().encode(saved))
         precondition(read.nav == n, "tout l'état passe par le disque")
         let soon = read.at(now.addingTimeInterval(60)), late = read.at(now.addingTimeInterval(3 * 3600))
-        precondition(soon.nav.tab == .shop && soon.nav[.home] == [.cafe(kawa)] && soon.ys[-2] == 420, "arrêtée puis reprise : même onglet, mêmes piles, même position")
+        precondition(soon.nav.tab == .shop && soon.nav[.home] == [.cafe(kawa)] && soon.ys[web] == 420, "arrêtée puis reprise : même onglet, mêmes piles, même position")
         precondition(late.nav == Nav() && late.filter.tags == ["matcha"] && late.top == "x", "lancement ordinaire : Accueil, avec ses filtres et sa position")
         var g = Nav(); _ = g.tap(.shop); g.push(.shop(.bons)); g.push(.shop(.bon("SECRET")))
         precondition(Resume(nav: g, filter: ExploreFilter(), top: nil, ys: [:], savedAt: now).clean.nav[.shop] == [.shop(.bons)], "le bon présenté ne s'écrit pas sur le disque")
@@ -190,7 +190,7 @@ import Foundation
         let disk = Resume(nav: o, filter: ExploreFilter(), top: nil, ys: Dictionary(uniqueKeysWithValues: o.pages.map { ($0.id, 1.0) }), savedAt: now)
         for r in [disk.clean, disk.at(now)] {
             let text = String(data: try! JSONEncoder().encode(r), encoding: .utf8)!
-            precondition(!text.contains("SECRET") && !text.contains("quelquun") && r.nav[.home] == [.cafe(kawa)] && sites(r.nav) == ["/fr/classement/"] && r.ys.count == 2, text)
+            precondition(!text.contains("SECRET") && !text.contains("quelquun") && r.nav[.home] == [.cafe(kawa)] && sites(r.nav) == ["/fr/classement/"] && r.ys.count == 1, text)
         }
         for path in ["/fr/passport/portefeuille/#bon-1", "/fr/passport/journal/?cafe=x", "/fr/passport/mois/?m=2026-12", "/fr/passport/annee/", "/fr/passport/planche/", "/fr/passport/remplir/?ville=liege", "/fr/passport/document/", "/fr/profil/amis/?ami=CODE", "/fr/belgique/liege/kawa/?visite=confirmed&ticket=1-2-ID#ticket"] {
             precondition(SitePath.isPrivate(path), "dit quelque chose du membre : \(path)")
