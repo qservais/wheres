@@ -15,6 +15,18 @@ Le détail répond `404` avec `{ "error": "not_found" }` pour un café inconnu, 
 
 Tout statut autre que 200, ou une réponse qui n'est pas du JSON (le site sert une page HTML en 503 quand la base ne répond pas), veut dire panne.
 
+## Liste des cafés
+
+`{ "v": 1, "cafes": [ … ] }`. Un café porte `id`, `slug`, `name`, `address`, `postalCode`, `cityName`, `citySlug`, `countrySlug`, `quartier`, `lat`, `lon`, `status`, `toConfirm`, `specialties`, `hours` et `exceptions`, comme dans le détail, avec ces différences :
+
+| Champ | Règle |
+|---|---|
+| `tags` | Les codes seuls (`terrasse`), sans libellé. |
+| `badges` | Les distinctions du guide, par priorité : `new`, `institution`, `popular`. Une carte ne montre que la première. Liste vide le plus souvent. Dans le détail : `distinctions`, avec leur libellé. |
+| `photo` | La première photo, ou `null` : `url`, `thumb` (320 px de large), `author`, `platform`. Ni `alt`, ni dimensions : l'app retient le format d'une photo quand elle l'a décodée. |
+| `exceptions` | `unconfirmed` vrai : jour férié sans annonce du café, à dire « à confirmer ». |
+| `distance_m` | Seulement avec `near`. |
+
 ## Détail d'un café
 
 ```json

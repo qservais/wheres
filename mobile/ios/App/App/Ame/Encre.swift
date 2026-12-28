@@ -140,29 +140,35 @@ private struct InkUnderSole: ViewModifier, Animatable {
     let onHit: () -> Void
     var animatableData: Double { get { share } set { share = newValue } }
     func body(content: Content) -> some View {
-        let up = settled ? 1 : share < InkTime.hit ? 0 : min(1, InkTime.height(share))
+        let up = settled ? 1 : share < InkTime.hit ? 0 : min(1, InkTime.height(share)), tall = side * CachetView.ratio
         content
-            .mask(alignment: .bottom) { Rectangle().padding(.horizontal, -side * 0.2).frame(height: side * 1.3 * up).offset(y: side * 0.12 * min(1, up * 4)) }
+            .mask(alignment: .bottom) { Rectangle().padding(.horizontal, -side * 0.2).frame(height: tall * 1.4 * up).offset(y: side * 0.1 * min(1, up * 4)) }
             .onChange(of: share >= InkTime.hit) { if $0, !settled { onHit() } }
     }
 }
 
-/// L'outil, au même temps que l'encre : il s'écrase un rien au choc, son ombre se resserre en approchant. Il n'existe que pendant le geste.
+/// L'outil, au même temps que l'encre : il s'écrase un rien au choc, son ombre à plat se resserre en approchant. Il n'existe que pendant le geste.
 struct InkTool: View, Animatable {
     var share: Double
+    /// La largeur du cachet qu'il frappe.
     let side: CGFloat
     var animatableData: Double { get { share } set { share = newValue } }
+    /// La semelle, un peu plus étroite que l'empreinte ; les hauteurs du geste se comptent en semelles.
+    private var sole: CGFloat { side * 0.75 }
     var body: some View {
-        let height = InkTime.height(share), near = min(1, height), dent = InkTime.depth(share)
-        Color.clear.frame(width: side, height: side)
-            .overlay(alignment: .bottom) {
-                if share > 0, share < 1 {
-                    StampTool(side: side * 1.08).scaleEffect(x: 1 + 0.05 * dent, y: 1 - 0.1 * dent, anchor: .bottom)
-                        .rotationEffect(.degrees((share < InkTime.hit ? -7 : 4) * near), anchor: .bottom).offset(y: side * (0.04 - height))
-                        .background(alignment: .bottom) { Ellipse().fill(T.espresso.opacity(max(0, 0.34 * (1 - height)) + 0.2 * dent)).frame(width: side * (1.14 + 0.08 * dent), height: 16 + 6 * dent).blur(radius: 3 + 8 * near).offset(y: side * 0.08) }
-                }
-            }
+        Color.clear.frame(width: side, height: side * CachetView.ratio)
+            .overlay(alignment: .bottom) { if share > 0, share < 1 { tool } }
             .allowsHitTesting(false).accessibilityHidden(true)
+    }
+    private var tool: some View {
+        let height = InkTime.height(share), near = min(1, height), dent = InkTime.depth(share)
+        let lean = (share < InkTime.hit ? -7 : 4) * near
+        return StampTool(side: sole).scaleEffect(x: 1 + 0.05 * dent, y: 1 - 0.1 * dent, anchor: .bottom)
+            .rotationEffect(.degrees(lean), anchor: .bottom).offset(y: -sole * height)
+            .background(alignment: .bottom) {
+                Ellipse().fill(T.espresso.opacity(0.16 * max(0, 1 - height) + 0.1 * dent))
+                    .frame(width: sole * (1.06 + 0.14 * near), height: 14 + 10 * near).offset(y: 7)
+            }
     }
 }
 
@@ -234,60 +240,86 @@ struct TicketLine: Equatable {
     }
 }
 
-/// Le ticket d'un passage. En tête, le café et le jour ; dessous, ce que la visite a donné ; au talon, les woffees et rien d'autre.
-/// Le papier se pose, l'en-tête Miel monte, les lignes s'impriment, le talon compte. Le facultatif (boisson, note, photo) vient sous le ticket, pas dedans.
-/// Il ne sert qu'une fois : pour le rejouer, lui donner un autre `.id`, sinon le talon reste détaché.
-struct PaperTicket: View {
-    /// En attente, posé, rangé : il part par le bas, plus vite qu'il n'est venu.
-    enum Stage { case waiting, laid, away }
-    /// Du papier qui se pose au dernier woffee compté, et la sortie.
-    static let seconds = 1.2, leaves = 0.24
+/// En attente, posé, rangé : il part par le haut, plus vite qu'il n'est venu.
+enum TicketStage { case waiting, laid, away }
 
+/// Le ticket d'un passage. Un aplat déchiré en tête, ce que la visite a donné, puis `content`, au choix de l'écran (photo, nom du café, cachet, sticker
+/// qui déborde sur la couture) ; au talon, les woffees. Coins vifs : le découpage tient aux deux encoches et aux pointillés.
+/// Le papier se pose, l'en-tête descend, les lignes s'impriment, le talon compte. Le facultatif (boisson, note, photo) vient sous le ticket, pas dedans.
+/// Il ne sert qu'une fois : pour le rejouer, lui donner un autre `.id`, sinon le talon reste détaché.
+struct PaperTicket<Content: View>: View {
     let title: String
-    var detail: String?
-    var lines: [TicketLine] = []
+    let detail: String?
+    let lines: [TicketLine]
     /// Zéro : pas de talon.
-    var woffees = 0
-    let stage: Stage
-    var rushed = false
-    /// Le talon se détache d'un geste de côté : la même action que le bouton « Fermer » de l'écran, jamais la seule façon d'y arriver. nil : il tient.
-    var onTear: (() -> Void)?
+    let woffees: Int
+    let stage: TicketStage
+    let rushed: Bool
+    /// Miel pour un gain ; Crema pour une visite notée, pas confirmée ou déjà tamponnée.
+    let tone: Tone
+    /// Le rayon des encoches.
+    let notch: CGFloat
+    /// Les lignes attendent au talon, sous « Le détail ».
+    let tucked: Bool
+    /// Le talon se détache d'un geste de côté : la même action que le bouton « Ranger le ticket » de l'écran, jamais la seule façon d'y arriver. nil : il tient.
+    let onTear: (() -> Void)?
+    let content: Content
     @Environment(\.accessibilityReduceMotion) private var still
     @State private var p = 0.0
     @State private var away = 0.0
     @State private var seen = false
     private var calm: Bool { still || UIAccessibility.isVoiceOverRunning }
 
+    init(title: String, detail: String? = nil, lines: [TicketLine] = [], woffees: Int = 0, stage: TicketStage, rushed: Bool = false, tone: Tone = .miel,
+         notch: CGFloat = 8, tucked: Bool = false, onTear: (() -> Void)? = nil, @ViewBuilder content: () -> Content) {
+        self.title = title; self.detail = detail; self.lines = lines; self.woffees = woffees; self.stage = stage; self.rushed = rushed
+        self.tone = tone; self.notch = notch; self.tucked = tucked; self.onTear = onTear; self.content = content()
+    }
+
     var body: some View {
-        TicketFace(title: title, detail: detail, lines: lines, woffees: woffees, settled: calm || rushed, onTear: onTear, p: p)
+        TicketFace(title: title, detail: detail, lines: lines, woffees: woffees, tone: tone, notch: notch, tucked: tucked && woffees > 0, settled: calm || rushed, onTear: onTear, content: content, p: p)
             .modifier(TicketAway(p: away))
             .opacity(seen ? 1 : 0).allowsHitTesting(stage == .laid).accessibilityHidden(stage != .laid)
             .onAppear { move(stage) }.onChange(of: stage) { move($0) }
     }
-    private func move(_ now: Stage) {
+    private func move(_ now: TicketStage) {
         switch now {
         case .waiting: p = 0; away = 0; seen = false
         case .laid:
             guard !seen || away > 0 else { return }
             away = 0
             withAnimation(calm ? Motion.touch : nil) { seen = true }
-            withAnimation(calm || rushed ? nil : InkTime.pace(Motion.scene(Self.seconds))) { p = 1 }
+            withAnimation(calm || rushed ? nil : InkTime.pace(Motion.scene(InkTime.laying))) { p = 1 }
         case .away:
-            if calm { withAnimation(Motion.touch) { seen = false } } else { withAnimation(InkTime.pace(.easeIn(duration: Self.leaves))) { away = 1 } }
+            if calm { withAnimation(Motion.touch) { seen = false } } else { withAnimation(InkTime.pace(.easeIn(duration: InkTime.leaving))) { away = 1 } }
         }
     }
 }
 
+extension PaperTicket where Content == EmptyView {
+    init(title: String, detail: String? = nil, lines: [TicketLine] = [], woffees: Int = 0, stage: TicketStage, rushed: Bool = false, tone: Tone = .miel,
+         notch: CGFloat = 8, tucked: Bool = false, onTear: (() -> Void)? = nil) {
+        self.init(title: title, detail: detail, lines: lines, woffees: woffees, stage: stage, rushed: rushed, tone: tone, notch: notch, tucked: tucked, onTear: onTear) { EmptyView() }
+    }
+}
+
+extension InkTime {
+    /// Du papier qui se pose au dernier woffee compté, et la sortie.
+    static let laying = 1.2, leaving = 0.24
+    /// Le papier se pose : de travers, un rien de l'autre côté, à plat.
+    fileprivate static let sway = Keys([(0, -2.5, .pose), (0.6, 0.7, .pose), (1, 0, .pose)]), drop = Keys([(0, -16, .pose), (0.6, 0, .pose)])
+}
+
 /// Le ticket à un instant donné : un seul temps, des fenêtres dedans.
-private struct TicketFace: View, Animatable {
-    let title: String, detail: String?, lines: [TicketLine], woffees: Int, settled: Bool
+private struct TicketFace<Content: View>: View, Animatable {
+    let title: String, detail: String?, lines: [TicketLine], woffees: Int, tone: Tone, notch: CGFloat, tucked: Bool, settled: Bool
     let onTear: (() -> Void)?
+    let content: Content
     var p: Double
     var animatableData: Double { get { p } set { p = newValue } }
 
-    private var now: Double { (settled ? 1 : p) * PaperTicket.seconds }
-    /// Le papier se pose : de travers, un rien de l'autre côté, à plat.
-    private static let sway = Keys([(0, -2.5, .pose), (0.6, 0.7, .pose), (1, 0, .pose)]), drop = Keys([(0, -16, .pose), (0.6, 0, .pose)])
+    private var now: Double { (settled ? 1 : p) * InkTime.laying }
+    private var shown: [TicketLine] { tucked ? [] : lines }
     /// Quatre départs au plus : la suite vient avec le dernier.
     private func starts(_ row: Int) -> Double { 0.45 + 0.09 * Double(min(row, 3)) }
     private func printed(_ row: Int) -> Double { Ease.pose(span(now, starts(row), starts(row) + 0.32)) }
@@ -295,62 +327,107 @@ private struct TicketFace: View, Animatable {
     var body: some View {
         let t = span(now, 0, 0.55)
         VStack(spacing: 0) {
-            VStack(alignment: .leading, spacing: 0) {
-                head.modifier(Unveil(p: Ease.pose(span(now, 0.2, 0.6))))
-                if !lines.isEmpty {
-                    VStack(alignment: .leading, spacing: T.s2) { ForEach(Array(lines.enumerated()), id: \.offset) { n, l in row(l).modifier(Unveil(p: printed(n))) } }
-                        .padding(.horizontal, T.s4).padding(.vertical, T.s3)
-                }
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .modifier(TicketHalf(cut: woffees > 0 ? .bottom : nil))
+            upper.zIndex(1) // un sticker collé sur la couture passe devant le talon
             if woffees > 0 {
-                TicketStub(woffees: woffees, printed: printed(lines.count), counted: span(now, starts(lines.count), starts(lines.count) + 0.45), onTear: onTear)
+                TicketStub(woffees: woffees, lines: tucked ? lines : [], notch: notch, printed: printed(shown.count + 1), counted: span(now, starts(shown.count + 1), starts(shown.count + 1) + 0.45), onTear: onTear)
             }
         }
         .foregroundStyle(T.cobalt)
         .modifier(Unveil(p: Ease.pose(t / 0.25), from: .top)) // bord net : il n'apparaît pas, il se déroule
-        .rotationEffect(.degrees(Self.sway(t)), anchor: .top)
-        .offset(y: Self.drop(t))
+        .rotationEffect(.degrees(InkTime.sway(t)), anchor: .top)
+        .offset(y: InkTime.drop(t))
         .accessibilityElement(children: .contain)
     }
 
-    private var head: some View {
-        VStack(alignment: .leading, spacing: 2) {
-            PosterText(text: title, font: .lead).fixedSize(horizontal: false, vertical: true)
-            if let detail { Text(detail).font(.subheadline.weight(.semibold)).fixedSize(horizontal: false, vertical: true) }
+    private var upper: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            TicketHead(title: title, detail: detail, tone: tone).modifier(Unveil(p: Ease.pose(span(now, 0.2, 0.6)), from: .top))
+            if !shown.isEmpty {
+                VStack(alignment: .leading, spacing: T.s2) { ForEach(Array(shown.enumerated()), id: \.offset) { n, l in TicketRow(line: l).modifier(Unveil(p: printed(n))) } }
+                    .padding(.horizontal, T.s4).padding(.vertical, T.s3)
+            }
+            if Content.self != EmptyView.self {
+                content.padding(.horizontal, T.s4).padding(.top, shown.isEmpty ? T.s4 : 0).padding(.bottom, T.s5).modifier(Unveil(p: printed(shown.count), from: .top))
+            }
         }
-        .padding(.horizontal, T.s4).padding(.vertical, T.s3).frame(maxWidth: .infinity, alignment: .leading).background(T.miel)
-        .accessibilityElement(children: .combine).accessibilityAddTraits(.isHeader)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .modifier(TicketHalf(cut: woffees > 0 ? .bottom : nil, notch: notch))
     }
-    private func row(_ l: TicketLine) -> some View {
+}
+
+/// L'en-tête : un aplat, le mot énorme, un bord déchiré.
+private struct TicketHead: View {
+    let title: String, detail: String?, tone: Tone
+    var body: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            ViewThatFits(in: .horizontal) { word(44); word(36); word(30); PosterText(text: Self.bound(title), font: .poster).fixedSize(horizontal: false, vertical: true) }
+            if let detail { Text(detail).font(.body.weight(.semibold)).fixedSize(horizontal: false, vertical: true) }
+        }
+        .padding(.horizontal, T.s4).padding(.top, T.s2).padding(.bottom, T.s4).frame(maxWidth: .infinity, alignment: .leading)
+        .background { tone.ground.clipShape(TornEdge(.bottom)) }
+        .accessibilityElement(children: .ignore).accessibilityLabel([title, detail].compactMap { $0 }.joined(separator: ", ")).accessibilityAddTraits(.isHeader)
+    }
+    private func word(_ size: CGFloat) -> some View {
+        Text(Self.bound(title).poster).font(.custom("BowlbyOne-Regular", size: size, relativeTo: .title)).lineLimit(1).fixedSize().dynamicTypeSize(...DynamicTypeSize.accessibility2)
+    }
+    /// « ! » ne passe jamais seul à la ligne.
+    private static func bound(_ text: String) -> String { text.replacingOccurrences(of: " !", with: "\u{00A0}!") }
+}
+
+private struct TicketRow: View {
+    let line: TicketLine
+    var body: some View {
         SideBySide(alignment: .firstTextBaseline, gap: T.s3, stacked: 0) {
-            Text(l.label).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
-            if let amount = l.amount { Text("+\(amount)").bold().monospacedDigit() }
+            Text(line.label).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
+            if let amount = line.amount { Text("+\(amount)").font(.custom("BowlbyOne-Regular", size: 15, relativeTo: .subheadline)) }
         }
         .font(.subheadline).multilineTextAlignment(.leading).accessibilityElement(children: .combine)
     }
 }
 
-/// Le talon : les woffees. Tiré de côté, il pivote sur sa ligne de trous, se déchire et tombe ; lâché trop tôt, il revient.
+/// Le talon : les woffees, et le détail s'il attend là. Tiré de côté, il pivote sur ses pointillés, se déchire et tombe ; lâché trop tôt, il revient.
 private struct TicketStub: View {
-    let woffees: Int, printed: Double, counted: Double
+    let woffees: Int, lines: [TicketLine], notch: CGFloat, printed: Double, counted: Double
     let onTear: (() -> Void)?
     @Environment(\.accessibilityReduceMotion) private var still
+    @Environment(\.dynamicTypeSize) private var size
     /// La part tirée, de -1 à 1 : le signe est le côté. Un geste interrompu la rend d'elle-même.
     @GestureState(resetTransaction: Transaction(animation: Motion.morph)) private var pull = 0.0
     @State private var torn = 0.0
+    @State private var open = false
 
     var body: some View {
-        WoffeeCount(woffees: woffees, share: counted).modifier(Unveil(p: printed))
+        inside.modifier(Unveil(p: printed))
             .padding(.horizontal, T.s4).padding(.vertical, T.s3).frame(maxWidth: .infinity, alignment: .leading)
-            .modifier(TicketHalf(cut: .top))
+            .modifier(TicketHalf(cut: .top, notch: notch))
             .modifier(StubTear(tear: still ? 0 : torn != 0 ? torn : pull))
             .opacity(still && torn != 0 ? 0 : 1)
             .contentShape(Rectangle())
             .simultaneousGesture(drag, including: onTear == nil ? .subviews : .all) // la page défile encore sous le doigt
-            .accessibilityElement(children: .combine)
-            .accessibilityActions { if onTear != nil { Button("Détacher le talon") { tear(1) } } }
+            .accessibilityElement(children: .contain)
+    }
+    private var inside: some View {
+        VStack(alignment: .leading, spacing: T.s2) {
+            SideBySide(alignment: .center, gap: T.s3, stacked: 0) {
+                WoffeeCount(woffees: woffees, share: counted, named: lines.isEmpty)
+                    .accessibilityActions { if onTear != nil { Button("Détacher le talon") { tear(1) } } }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                if !lines.isEmpty {
+                    VStack(alignment: size.isAccessibilitySize ? .leading : .trailing, spacing: 0) {
+                        Text(woffees < 2 ? "woffee" : "woffees").font(.body.bold()).accessibilityHidden(true) // déjà dit par le nombre
+                        unfold
+                    }
+                }
+            }
+            if open { ForEach(Array(lines.enumerated()), id: \.offset) { _, l in TicketRow(line: l).padding(.vertical, T.s1).overlay(alignment: .top) { Hairline() }.transition(.unveil(.top)) } }
+        }
+    }
+    private var unfold: some View {
+        Button { withAnimation(still ? Motion.touch : Motion.change) { open.toggle() } } label: {
+            HStack(spacing: T.s1) { Text("Le détail").font(.subheadline.bold()); KitIcon(.chevronDown, size: 16, relativeTo: .subheadline).rotationEffect(.degrees(open ? 180 : 0)) }
+                .frame(minWidth: T.tap, minHeight: T.tap).contentShape(Rectangle())
+        }
+        .buttonStyle(PressStyle()).accessibilityLabel("Le détail").accessibilityValue(open ? "Déplié" : "Replié")
     }
     private var drag: some Gesture {
         DragGesture(minimumDistance: 12)
@@ -367,8 +444,8 @@ private struct TicketStub: View {
     private func tear(_ way: Double) {
         guard torn == 0, let onTear else { return }
         Haptic.action()
-        withAnimation(still ? Motion.touch : InkTime.pace(.easeIn(duration: PaperTicket.leaves))) { torn = 2 * way }
-        Task { @MainActor in await InkTime.pause(PaperTicket.leaves); onTear() }
+        withAnimation(still ? Motion.touch : InkTime.pace(.easeIn(duration: InkTime.leaving))) { torn = 2 * way }
+        Task { @MainActor in await InkTime.pause(InkTime.leaving); onTear() }
     }
 }
 
@@ -391,36 +468,73 @@ private struct TicketAway: ViewModifier, Animatable {
     func body(content: Content) -> some View { content.modifier(Unveil(p: 1 - p, from: .top)).offset(y: -10 * p) }
 }
 
-/// Une moitié de TicketShape, coupée au milieu de ses encoches, une rangée de trous le long de la coupe. Les deux se touchent : un seul ticket. nil : le ticket entier.
-struct TicketHalf: ViewModifier {
-    let cut: VerticalEdge?
-    /// Ce qui dépasse derrière la coupe, plus grand que l'arrondi et l'encoche.
-    private static let past: CGFloat = 40
-    private var shape: TicketShape { TicketShape(stub: cut == nil ? nil : Self.past) }
-    func body(content: Content) -> some View {
-        content.background(T.paperHi)
-            .mask { whole(shape.fill(.black)) }
-            .overlay { whole(shape.strokeBorder(T.hairline, lineWidth: T.stroke)).allowsHitTesting(false) }
-            .mask { Perforation(cut: cut) }
+/// Le contour d'un ticket : coins vifs, une encoche ronde à chaque bout de la couture. `stub` : la taille du talon, comptée depuis le bord `from` ;
+/// zéro met les encoches au bord, pour une moitié de ticket ; nil, un simple rectangle.
+struct TicketCut: Shape {
+    var stub: CGFloat?
+    var from = Edge.bottom
+    var notch: CGFloat = 8
+    func path(in r: CGRect) -> Path {
+        guard let stub, notch > 0 else { return Path(r) }
+        let bites = Path { p in for c in Self.ends(r, stub, from) { p.addEllipse(in: CGRect(x: c.x - notch, y: c.y - notch, width: 2 * notch, height: 2 * notch)) } }
+        return Path(Path(r).cgPath.subtracting(bites.cgPath))
     }
-    /// Le ticket dépasse sous la coupe ; pour le talon, le même, retourné.
-    private func whole<V: View>(_ v: V) -> some View { v.padding(.bottom, cut == nil ? 0 : -Self.past).scaleEffect(x: 1, y: cut == .top ? -1 : 1) }
+    /// Les deux bouts de la couture.
+    fileprivate static func ends(_ r: CGRect, _ stub: CGFloat, _ from: Edge) -> [CGPoint] {
+        switch from {
+        case .bottom: [CGPoint(x: r.minX, y: r.maxY - stub), CGPoint(x: r.maxX, y: r.maxY - stub)]
+        case .top: [CGPoint(x: r.minX, y: r.minY + stub), CGPoint(x: r.maxX, y: r.minY + stub)]
+        case .trailing: [CGPoint(x: r.maxX - stub, y: r.minY), CGPoint(x: r.maxX - stub, y: r.maxY)]
+        case .leading: [CGPoint(x: r.minX + stub, y: r.minY), CGPoint(x: r.minX + stub, y: r.maxY)]
+        }
+    }
 }
 
-/// Un rectangle, mordu de demi-trous le long d'un bord.
-private struct Perforation: Shape {
-    let cut: VerticalEdge?
+/// Les pointillés, d'une encoche à l'autre.
+private struct TicketSeam: Shape {
+    let stub: CGFloat, from: Edge, notch: CGFloat
     func path(in r: CGRect) -> Path {
-        let hole: CGFloat = 2, step: CGFloat = 9, room = r.width - T.s4 * 2
-        guard let cut, room > step else { return Path(r) }
-        let n = Int(room / step), first = r.midX - CGFloat(n - 1) * step / 2
-        let holes = (0..<n).map { first + CGFloat($0) * step }
+        let ends = TicketCut.ends(r, stub, from), gap = notch + 4, across = from == .bottom || from == .top
         return Path { p in
-            p.move(to: CGPoint(x: r.minX, y: r.minY))
-            if cut == .top { for x in holes { p.addLine(to: CGPoint(x: x - hole, y: r.minY)); p.addArc(center: CGPoint(x: x, y: r.minY), radius: hole, startAngle: .degrees(180), endAngle: .degrees(0), clockwise: true) } }
-            p.addLine(to: CGPoint(x: r.maxX, y: r.minY)); p.addLine(to: CGPoint(x: r.maxX, y: r.maxY))
-            if cut == .bottom { for x in holes.reversed() { p.addLine(to: CGPoint(x: x + hole, y: r.maxY)); p.addArc(center: CGPoint(x: x, y: r.maxY), radius: hole, startAngle: .degrees(0), endAngle: .degrees(180), clockwise: true) } }
-            p.addLine(to: CGPoint(x: r.minX, y: r.maxY)); p.closeSubpath()
+            p.move(to: CGPoint(x: ends[0].x + (across ? gap : 0), y: ends[0].y + (across ? 0 : gap)))
+            p.addLine(to: CGPoint(x: ends[1].x - (across ? gap : 0), y: ends[1].y - (across ? 0 : gap)))
+        }
+    }
+    static let dash = StrokeStyle(lineWidth: T.stroke, dash: [6, 5])
+}
+
+extension View {
+    /// Pose la vue sur un ticket : papier à coins vifs, encoches, pointillés, ombre à plat. `stub` : la taille du talon depuis le bord `from`
+    /// (`.trailing` pour un bon couché) ; nil : ni encoche ni pointillés. Rien n'est coupé : un sticker peut déborder.
+    func ticketPaper(_ paper: Color = T.paperHi, stub: CGFloat? = nil, from: Edge = .bottom, notch: CGFloat = 8) -> some View {
+        let cut = TicketCut(stub: stub, from: from, notch: notch)
+        return background {
+            ZStack {
+                cut.fill(T.espresso.opacity(0.16)).offset(y: 3)
+                cut.fill(paper)
+                if let stub { TicketSeam(stub: stub, from: from, notch: notch).stroke(T.cobalt.opacity(0.4), style: TicketSeam.dash) }
+            }
+            .accessibilityHidden(true)
+        }
+    }
+}
+
+/// Une moitié de ticket, coupée au milieu de ses encoches : celle d'avant la couture (`.bottom`, `.trailing`) porte les pointillés, celle d'après
+/// (`.top`, `.leading`) est le talon. Bout à bout, elles font un seul ticket, quelle que soit la taille du texte. nil : le ticket entier, sans talon.
+struct TicketHalf: ViewModifier {
+    let cut: Edge?
+    var notch: CGFloat = 8
+    var paper = T.paperHi
+    private var before: Bool { cut == .bottom || cut == .trailing }
+    func body(content: Content) -> some View {
+        let shape = TicketCut(stub: cut == nil ? nil : 0, from: cut ?? .bottom, notch: notch)
+        content.background {
+            ZStack {
+                if cut != .bottom { shape.fill(T.espresso.opacity(0.16)).offset(y: 3) } // sous la couture, le talon est du même papier : pas d'ombre
+                shape.fill(paper)
+                if before, let cut { TicketSeam(stub: 0, from: cut, notch: notch).stroke(T.cobalt.opacity(0.4), style: TicketSeam.dash) }
+            }
+            .accessibilityHidden(true)
         }
     }
 }
@@ -431,16 +545,15 @@ private struct Perforation: Shape {
 struct WoffeeCount: View, Animatable {
     let woffees: Int
     var share = 1.0
-    @ScaledMetric(relativeTo: .title) private var bean: CGFloat = 22
+    /// Faux : l'écran écrit « woffees » ailleurs. VoiceOver le dit toujours.
+    var named = true
     var animatableData: Double { get { share } set { share = newValue } }
     var body: some View {
         let now = Int((Double(woffees) * (1 - pow(1 - min(1, max(0, share)), 2))).rounded())
         SideBySide(alignment: .firstTextBaseline, gap: T.s2, stacked: 0) {
-            HStack(alignment: .firstTextBaseline, spacing: T.s2) {
-                Image("NavBean").resizable().scaledToFit().frame(width: bean, height: bean).alignmentGuide(.firstTextBaseline) { $0[.bottom] }
-                Text("+\(woffees)").hidden().overlay(alignment: .leading) { Text("+\(now)").fixedSize() }.font(.poster.monospacedDigit()) // la place du total, dès le premier chiffre
-            }
-            Text(woffees < 2 ? "woffee" : "woffees").font(.body.bold())
+            Text("+\(woffees)").hidden().overlay(alignment: .leading) { Text("+\(now)").fixedSize() } // la place du total, dès le premier chiffre
+                .font(.custom("BowlbyOne-Regular", size: 58, relativeTo: .largeTitle)).lineLimit(1).dynamicTypeSize(...DynamicTypeSize.accessibility2)
+            if named { Text(woffees < 2 ? "woffee" : "woffees").font(.body.bold()).lineLimit(1) }
         }
         .foregroundStyle(T.cobalt)
         .accessibilityElement(children: .ignore).accessibilityLabel(plural(woffees, "woffee gagné", "woffees gagnés"))
@@ -451,6 +564,8 @@ struct WoffeeCount: View, Animatable {
 /// La scène entière, puis ses pièces à l'arrêt. Un toucher sur la page va droit à la fin.
 struct AmeEncreDemo: View {
     @State private var round = 0
+    /// Un passage par matrice.
+    private static let ten: [String] = Cachet.Frame.allCases.compactMap { f in (0..<400).map { "essai-\($0)" }.first { Cachet($0).frame == f } }
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: T.s5) {
@@ -465,6 +580,12 @@ struct AmeEncreDemo: View {
                 SectionTitle(text: "Sans gain")
                 PaperTicket(title: "Café du coin", detail: "28 décembre 2026", lines: [TicketLine(label: "Déjà tamponné aujourd’hui.")], stage: .laid, rushed: true)
                 WoffeeCount(woffees: 1)
+                SectionTitle(text: "Les dix matrices")
+                LazyVGrid(columns: [GridItem(.adaptive(minimum: 150))], spacing: T.s4) { ForEach(Self.ten, id: \.self) { CachetView(id: $0, day: "2026-12-28", side: 150) } }
+                HStack { CachetView(id: "demoA", day: "2026-04-05", side: 72); CachetView(id: "demoB", day: nil, side: 100, pale: true); CachetView(id: "demoC", day: nil, side: 100, core: .bean) }
+                SectionTitle(text: "Le talon de côté")
+                HStack { Text("Un café offert").bold(); Spacer(); Text("Présenter").bold() }
+                    .foregroundStyle(T.cobalt).padding(T.s4).ticketPaper(stub: 104, from: .trailing)
             }
             .padding(T.s4)
         }
@@ -475,7 +596,7 @@ struct AmeEncreDemo: View {
         @State private var struck = false
         @State private var hit = false
         @State private var rushed = false
-        @State private var stage = PaperTicket.Stage.waiting
+        @State private var stage = TicketStage.waiting
         var body: some View {
             VStack(alignment: .leading, spacing: T.s4) {
                 Color.clear.frame(height: 160) // la place d'où vient le tampon
@@ -485,8 +606,14 @@ struct AmeEncreDemo: View {
                 } page: { T.paperHi.frame(height: 240).overlay(alignment: .leading) { PageFold() } }
                     .contentShape(Rectangle()).onTapGesture { rushed = true }
                 StampedWord(shown: hit, rushed: rushed)
-                PaperTicket(title: "Café du coin", detail: "Lundi 28 décembre 2026", lines: [TicketLine(label: "Visite confirmée", amount: 10), TicketLine(label: "Première fois ici", amount: 5), TicketLine(label: "Troisième café de la semaine.")],
-                            woffees: 15, stage: stage, rushed: rushed) { stage = .away }
+                PaperTicket(title: "Tamponné !", lines: [TicketLine(label: "Visite confirmée", amount: 10), TicketLine(label: "Première fois ici", amount: 5), TicketLine(label: "Troisième café de la semaine.")],
+                            woffees: 15, stage: stage, rushed: rushed, tucked: true, onTear: { stage = .away }) {
+                    VStack(alignment: .leading, spacing: T.s3) {
+                        PosterText(text: "Café du coin", font: .poster)
+                        Text("Ton 13e café à Liège.").font(.body.weight(.semibold))
+                        CachetView(id: "demoA", day: "2026-12-28", side: 220).overlay(alignment: .bottomTrailing) { StickerView(art: "/brand/stickers/png/quartiers/outremeuse.png", id: "outremeuse", side: 104).offset(x: 96, y: 36) }
+                    }
+                }
             }
             .onAppear { struck = true }
             .onChange(of: rushed) { if $0, hit, stage == .waiting { stage = .laid } } // touché entre le choc et le ticket : il est là aussitôt

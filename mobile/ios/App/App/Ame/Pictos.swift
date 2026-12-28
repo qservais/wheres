@@ -1,8 +1,8 @@
 import SwiftUI
 
-// Les pictos de la maison. `NavPicto` redonne ceux de la barre, trait pour trait, en morceaux séparés pour que chacun ait son geste (M6).
-// `KitIcon` pose les autres, tels quels, depuis public/brand/icons. Les deux prennent la couleur du texte et se taisent pour VoiceOver :
-// le nom va sur le bouton. Aucune couleur, aucun fond, aucun dessin nouveau ici.
+// Les pictos de la maison, pris au kit wheres-coffee-icons (grille de 24, trait de 1,65). `NavPicto` redonne ceux de la barre, trait pour trait,
+// en morceaux séparés pour que chacun ait son geste (M6). `KitIcon` pose les autres, tels quels, depuis le catalogue.
+// Les deux prennent la couleur du texte et se taisent pour VoiceOver : le nom va sur le bouton. Aucune couleur, aucun fond, aucun dessin nouveau ici.
 
 /// Un picto de la barre. `playing` qui passe à vrai joue le geste une fois ; déjà vrai à l'arrivée, il ne joue rien. `count` le rejoue à chaque
 /// changement : le tampon, qui n'a pas d'état ouvert. Le repli en grain et le retour d'un écran ne touchent ni l'un ni l'autre : rien ne joue.
@@ -42,19 +42,17 @@ private struct NavDrawing: View, Animatable {
     var animatableData: Double { get { turn } set { turn = newValue } }
     var body: some View {
         let parts = NavInk.parts(kind, at: turn - turn.rounded(.down))
-        ZStack { ForEach(parts.indices, id: \.self) { parts[$0].fill(style: FillStyle(eoFill: parts[$0].hollow)) } }
+        ZStack { ForEach(parts.indices, id: \.self) { parts[$0] } }
             .compositingGroup() // d'un seul tenant : dans un fondu, les traits qui se croisent ne se voient pas deux fois
     }
 }
 
 // MARK: Les tracés
 
-/// Un morceau de picto, sur la grille de 24 du kit : un trait rond de 2,25, ou un aplat (`weight` à zéro). Le geste déplace le morceau, jamais ses points.
+/// Un morceau de picto, sur la grille de 24 du kit : un trait rond de 1,65, plus fin pour un détail, ou un aplat (`weight` à zéro). Le geste déplace le morceau, jamais ses points.
 private struct NavTrace: Shape {
     let line: Path
-    var weight: CGFloat = 2.25
-    /// La fente de l'aiguille : dedans, le papier.
-    var hollow = false
+    var weight: CGFloat = 1.65
     var move = CGAffineTransform.identity
     func path(in rect: CGRect) -> Path {
         let k = min(rect.width, rect.height) / 24
@@ -65,25 +63,29 @@ private struct NavTrace: Shape {
     }
 }
 
-/// Les tracés de `wc-nav-explore`, `-map`, `-passport`, `-checkin` (sprite.svg) et de `shopping-bag.svg` au trait de la barre, découpés par morceaux.
+/// Les tracés de nav-explore, nav-map, nav-checkin, nav-passport et nav-shop : le `d` de chaque SVG recopié tel quel, découpé par morceaux, lu une fois.
 private enum NavInk {
     /// Ce qu'on voit à `p`, de 0 à 1. Les deux bouts sont le dessin d'origine.
     static func parts(_ kind: NavPicto.Kind, at p: Double) -> [NavTrace] {
         switch kind {
-        case .home: // une boussole qui se cale
-            return [NavTrace(line: dial), NavTrace(line: needle, weight: 0, hollow: true, move: about(12, 12, degrees: ease(p, [(0, 40), (0.35, 75), (0.7, 28), (1, 40)])))]
-        case .map: // l'épingle saute, retombe et s'enfonce ; la carte ne bouge pas
-            let hop = CGAffineTransform(translationX: 0, y: ease(p, [(0, 0), (0.28, -2.5), (0.6, 0.5), (1, 0)]))
-            return [NavTrace(line: sheet), NavTrace(line: stem, move: hop), NavTrace(line: head, weight: 0, move: hop)]
-        case .passport: // le cachet tamponne le carnet
-            let seal = about(17.2, 16.6, scale: ease(p, [(0, 1), (0.25, 1.35), (0.6, 0.92), (1, 1)]))
-            return [NavTrace(line: book), NavTrace(line: rim, move: seal), NavTrace(line: core, weight: 0, move: seal)]
-        case .shop: // on prend le sac par l'anse, il se balance dessous
-            return [NavTrace(line: bag, move: about(12, 7, degrees: ease(p, [(0, 0), (0.2, 0), (0.5, -4), (0.78, 2), (1, 0)]))),
-                    NavTrace(line: handle, move: CGAffineTransform(translationX: 0, y: ease(p, [(0, 0), (0.3, -1.2), (0.6, -1.2), (1, 0)])))]
-        case .stamp: // l'outil efface en descendant, encre au contact, remonte
-            let ink = p < 0.4 ? dashes(from: ease(p, [(0, 0), (0.3, 1)]), to: 1) : dashes(from: 0, to: ease(p, [(0, 0), (0.4, 0), (0.85, 1)]))
-            return [NavTrace(line: tool, move: CGAffineTransform(translationX: 0, y: ease(p, [(0, 0), (0.4, 1.6), (0.52, 1.6), (1, 0)]))), NavTrace(line: ink)]
+        case .home: // la boussole : le grain sert d'aiguille, il dévie, revient trop loin et se cale
+            let swing = about(12, 12, degrees: ease(p, [(0, 0), (0.3, 20), (0.62, -14), (0.84, 5), (1, 0)]))
+            return [NavTrace(line: dial), NavTrace(line: ticks, weight: 1.35), NavTrace(line: bean, move: swing), NavTrace(line: crease, weight: 1.25, move: swing)]
+        case .map: // l'épingle saute et se plante dans le pli, un peu tassée sur sa pointe ; la carte ne bouge pas
+            let squash = ease(p, [(0, 1), (0.3, 1.06), (0.52, 1), (0.64, 0.92), (1, 1)])
+            let hop = about(15.3, 7, x: 1 / squash, y: squash).concatenating(CGAffineTransform(translationX: 0, y: ease(p, [(0, 0), (0.3, -2.6), (0.6, 0.9), (1, 0)])))
+            return [NavTrace(line: sheet), NavTrace(line: marks, weight: 1.1), NavTrace(line: pin, weight: 1.45, move: hop)]
+        case .passport: // le sceau se lève, un peu de biais, et s'imprime dans le livret
+            let lift = ease(p, [(0, 1), (0.3, 1.14), (0.6, 0.86), (1, 1)])
+            let seal = about(13.3, 10.1, degrees: ease(p, [(0, 0), (0.3, -12), (0.6, 0)]), x: lift, y: lift)
+            return [NavTrace(line: book), NavTrace(line: seed, move: seal), NavTrace(line: slit, weight: 1.1, move: seal)]
+        case .shop: // on tient l'anse par le haut ; le sac pend dessous et suit avec un temps de retard
+            let held = about(12, 2.5, degrees: ease(p, [(0, 0), (0.25, 3), (0.58, -2.5), (0.84, 1), (1, 0)]))
+            let hung = about(12, 7.6, degrees: ease(p, [(0, 0), (0.36, 4), (0.68, -3), (1, 0)])).concatenating(held)
+            return [NavTrace(line: handle, move: held), NavTrace(line: bag, move: hung), NavTrace(line: fold, weight: 1.15, move: hung), NavTrace(line: eyelets, weight: 0, move: hung)]
+        case .stamp: // la ligne s'efface, le tampon descend jusqu'à elle et la laisse entière en remontant
+            let press = CGAffineTransform(translationX: 0, y: ease(p, [(0, 0), (0.36, 3.7), (0.48, 3.7), (0.82, -0.5), (1, 0)]))
+            return [NavTrace(line: tool, move: press), NavTrace(line: band, weight: 1.05, move: press), NavTrace(line: ink(p < 0.36 ? ease(p, [(0, 1), (0.24, 0)]) : 1))]
         }
     }
 
@@ -93,76 +95,104 @@ private enum NavInk {
         let t = span(p, steps[i].at, steps[i + 1].at)
         return steps[i].to + (steps[i + 1].to - steps[i].to) * t * t * (3 - 2 * t)
     }
-    private static func about(_ x: CGFloat, _ y: CGFloat, degrees: Double = 0, scale: Double = 1) -> CGAffineTransform {
-        CGAffineTransform(translationX: x, y: y).rotated(by: degrees * .pi / 180).scaledBy(x: scale, y: scale).translatedBy(x: -x, y: -y)
+    /// Tourner ou étirer autour d'un point.
+    private static func about(_ cx: CGFloat, _ cy: CGFloat, degrees: Double = 0, x: Double = 1, y: Double = 1) -> CGAffineTransform {
+        CGAffineTransform(translationX: cx, y: cy).rotated(by: degrees * .pi / 180).scaledBy(x: x, y: y).translatedBy(x: -cx, y: -cy)
     }
-    private static func at(_ x: CGFloat, _ y: CGFloat) -> CGPoint { CGPoint(x: x, y: y) }
-    private static func disc(_ x: CGFloat, _ y: CGFloat, _ r: CGFloat) -> Path { Path(ellipseIn: CGRect(x: x - r, y: y - r, width: r * 2, height: r * 2)) }
+    private static func disc(_ x: CGFloat, _ y: CGFloat, _ r: CGFloat) -> CGRect { CGRect(x: x - r, y: y - r, width: r * 2, height: r * 2) }
 
-    // Accueil : le cadran et ses quatre repères, puis le grain fendu qui sert d'aiguille, debout ; il repose à 40°.
-    private static let dial = Path { p in
-        p.addPath(disc(12, 12, 9.4))
-        for (a, b) in [(at(12, 5.2), at(12, 6.6)), (at(12, 17.4), at(12, 18.8)), (at(5.2, 12), at(6.6, 12)), (at(17.4, 12), at(18.8, 12))] { p.move(to: a); p.addLine(to: b) }
-    }
-    private static let needle = Path { p in
-        p.addEllipse(in: CGRect(x: 9.4, y: 7.6, width: 5.2, height: 8.8))
-        p.move(to: at(12.7, 8.6))
-        p.addCurve(to: at(11.3, 15.4), control1: at(10.6, 10.6), control2: at(13.6, 13.4))
-        p.addCurve(to: at(12.7, 8.6), control1: at(12.6, 13.2), control2: at(9.9, 10.8))
-        p.closeSubpath()
-    }
+    // Accueil : le cadran, ses quatre repères, le grain et sa fente.
+    private static let dial = Path(ellipseIn: disc(12, 12, 9.1))
+    private static let ticks = svg("M12 4.8v.8M12 18.4v.8M4.8 12h.8M18.4 12h.8")
+    private static let bean = svg("M15.1 8.1c1.7 1.2 1.3 3.7-.5 5.9-1.9 2.4-4.2 3.3-5.8 2.0-1.7-1.3-1.3-3.7.5-6 1.9-2.4 4.2-3.2 5.8-1.9Z")
+    private static let crease = svg("M14.7 8.3c-2.9 2-1.8 4.3-5.4 7.4")
 
-    // Carte : la feuille et ses deux plis, puis l'épingle. Sa tête est pleine et cernée : un seul disque, cerne compris (2,4 + 1,125).
-    private static let sheet = Path { p in
-        p.addLines([at(2.8, 9.6), at(8.6, 7.8), at(15.4, 9.6), at(21.2, 7.8), at(21.2, 18.8), at(15.4, 20.6), at(8.6, 18.8), at(2.8, 20.6)]); p.closeSubpath()
-        p.move(to: at(8.6, 7.8)); p.addLine(to: at(8.6, 18.8))
-        p.move(to: at(15.4, 9.6)); p.addLine(to: at(15.4, 20.6))
-    }
-    private static let stem = Path { p in p.move(to: at(12, 6.6)); p.addLine(to: at(12, 12.8)) }
-    private static let head = disc(12, 4.4, 3.525)
+    // Carte : la feuille et ses plis, les chemins, l'épingle.
+    private static let sheet = svg("M3.3 8.8 8.7 7l6.6 1.8 5.4-1.8v12.6l-5.4 1.8-6.6-1.8-5.4 1.8zM8.7 7v12.6M15.3 8.8v12.6")
+    private static let marks = svg("M4.9 15.5 6.8 14M10.7 14.3l2.5 1.1M17 15l1.8-1.8")
+    private static let pin = svg("M15.3 7c-1.6-1.4-2.5-2.6-2.5-3.8a2.5 2.5 0 0 1 5 0c0 1.2-.9 2.4-2.5 3.8Z")
 
-    // Passeport : le carnet, ouvert là où se pose le cachet, puis le cachet et son point.
-    private static let book = Path { p in
-        p.move(to: at(14.8, 21.2))
-        p.addArc(tangent1End: at(4.8, 21.2), tangent2End: at(4.8, 19.8), radius: 1.4)
-        p.addArc(tangent1End: at(4.8, 2.8), tangent2End: at(6.2, 2.8), radius: 1.4)
-        p.addArc(tangent1End: at(18.2, 2.8), tangent2End: at(18.2, 4.2), radius: 1.4)
-        p.addLine(to: at(18.2, 10.4))
-        p.move(to: at(8.4, 3)); p.addLine(to: at(8.4, 21))
-    }
-    private static let rim = disc(17.2, 16.6, 4.4), core = disc(17.2, 16.6, 1.1)
+    // Passeport : le livret et son dos, le sceau et sa fente.
+    private static let book = svg("M18.5 20.9H6.5a2 2 0 0 1-2-2v-14a2 2 0 0 1 2-2h12a1 1 0 0 1 1 1v13.6H6.5a1.7 1.7 0 0 0 0 3.4h12zM7.7 3v14.5")
+    private static let seed = svg("M15.7 7.1c1.4 1 .8 3.1-.5 4.7-1.4 1.7-3.3 2.2-4.5 1.2-1.3-1-.8-3.1.6-4.7 1.4-1.7 3.2-2.2 4.4-1.2Z")
+    private static let slit = svg("M15.3 7.2c-2.5 1.7-1.3 3.8-4 5.6")
 
-    // Boutique : le sac, puis son anse.
-    private static let bag = Path { p in p.addLines([at(5, 7), at(19, 7), at(21, 21), at(3, 21)]); p.closeSubpath() }
-    private static let handle = Path { p in
-        p.move(to: at(8, 7)); p.addLine(to: at(8, 5))
-        p.addArc(center: at(12, 5), radius: 4, startAngle: .degrees(180), endAngle: .degrees(360), clockwise: false)
-        p.addLine(to: at(16, 7))
+    // Boutique : l'anse, le sac, son pli et ses deux œillets.
+    private static let handle = svg("M8.7 8V5.8a3.3 3.3 0 1 1 6.6 0V8")
+    private static let bag = svg("M5.2 7.6h13.6l1.5 13.2H3.7L5.2 7.6Z")
+    private static let fold = svg("M7.5 18.1h9")
+    private static let eyelets = Path { p in p.addEllipse(in: disc(8.7, 9.6, 0.65)); p.addEllipse(in: disc(15.3, 9.6, 0.65)) }
+
+    // Tampon : le manche et la semelle, le filet de la semelle, puis la ligne d'encre (M5.8 20.3h12.4), qui se retire vers son milieu.
+    // Au contact, le bas de la semelle la recouvre exactement : elle revient sans qu'on la voie apparaître.
+    private static let tool = svg("M9.8 11.6 10.1 8.3C8.7 7.6 8 6.6 8 5a4 4 0 0 1 8 0c0 1.6-.7 2.6-2.1 3.3l.3 3.3M4.2 14a2.4 2.4 0 0 1 2.4-2.4h10.8a2.4 2.4 0 0 1 2.4 2.4v2.6H4.2z")
+    private static let band = svg("M7.8 14.1h8.4")
+    private static func ink(_ part: Double) -> Path {
+        Path { p in if part > 0 { p.move(to: CGPoint(x: 12 - 6.2 * part, y: 20.3)); p.addLine(to: CGPoint(x: 12 + 6.2 * part, y: 20.3)) } }
     }
 
-    // Tampon : la boule, le manche et la semelle d'une pièce, puis les trois tirets d'encre.
-    private static let tool = Path { p in
-        p.addPath(disc(12, 5.2, 2.6))
-        p.addLines([at(10.6, 7.6), at(10, 11.6), at(14, 11.6), at(13.4, 7.6)])
-        p.move(to: at(4.6, 13.4))
-        p.addArc(tangent1End: at(4.6, 11.6), tangent2End: at(6.4, 11.6), radius: 1.8)
-        p.addArc(tangent1End: at(19.4, 11.6), tangent2End: at(19.4, 13.4), radius: 1.8)
-        p.addLine(to: at(19.4, 15.8)); p.addLine(to: at(4.6, 15.8)); p.closeSubpath()
-    }
-    /// Les tirets font 3,2 chacun : la part de `from` à `to` se compte sur les trois mis bout à bout, l'espace entre eux ne prend pas de temps.
-    private static func dashes(from: Double, to: Double) -> Path {
-        Path { p in
-            for (i, x) in [5, 10.4, 15.8].enumerated() {
-                let a = min(1, max(0, from * 3 - Double(i))), b = min(1, max(0, to * 3 - Double(i)))
-                if b > a { p.move(to: at(x + 3.2 * a, 20.4)); p.addLine(to: at(x + 3.2 * b, 20.4)) }
+    /// Lit un `d` de SVG : M, L, H, V, C, A (cercle seulement) et Z, absolus ou relatifs. Ni S, ni Q, ni T : le kit de la barre n'en a pas.
+    private static func svg(_ d: String) -> Path {
+        let s = Array(d)
+        var i = 0
+        func skip() { while i < s.count, s[i] == " " || s[i] == "," { i += 1 } }
+        func number() -> CGFloat {
+            skip()
+            let from = i
+            var dot = false
+            if i < s.count, s[i] == "-" { i += 1 }
+            while i < s.count, s[i].isNumber || (s[i] == "." && !dot) { if s[i] == "." { dot = true }; i += 1 }
+            return CGFloat(Double(String(s[from..<i])) ?? 0)
+        }
+        return Path { p in
+            var command: Character = "M", now = CGPoint.zero, start = CGPoint.zero
+            while true {
+                skip()
+                guard i < s.count else { return }
+                if s[i].isLetter { command = s[i]; i += 1 } else if command == "M" { command = "L" } else if command == "m" { command = "l" }
+                let from = command.isLowercase ? now : .zero
+                func point() -> CGPoint { let x = number(), y = number(); return CGPoint(x: from.x + x, y: from.y + y) }
+                switch command {
+                case "M", "m": now = point(); start = now; p.move(to: now)
+                case "L", "l": now = point(); p.addLine(to: now)
+                case "H", "h": now.x = from.x + number(); p.addLine(to: now)
+                case "V", "v": now.y = from.y + number(); p.addLine(to: now)
+                case "C", "c": let a = point(), b = point(); now = point(); p.addCurve(to: now, control1: a, control2: b)
+                case "A", "a":
+                    let r = number(); _ = number(); _ = number()
+                    let large = number() == 1, sweep = number() == 1, end = point()
+                    arc(&p, from: now, to: end, radius: r, large: large, sweep: sweep)
+                    now = end
+                case "Z", "z": p.closeSubpath(); now = start
+                default: return assertionFailure("Commande SVG inconnue : \(command)")
+                }
             }
+        }
+    }
+    /// Un arc de cercle, en courbes d'un quart de tour au plus.
+    private static func arc(_ p: inout Path, from a: CGPoint, to b: CGPoint, radius: CGFloat, large: Bool, sweep: Bool) {
+        let hx = (a.x - b.x) / 2, hy = (a.y - b.y) / 2, half = hx * hx + hy * hy
+        guard half > 0 else { return }
+        let r = max(radius, half.squareRoot()), k = (large == sweep ? -1 : 1) * (max(0, r * r - half) / half).squareRoot()
+        let cx = (a.x + b.x) / 2 + k * hy, cy = (a.y + b.y) / 2 - k * hx
+        var angle = atan2(a.y - cy, a.x - cx), turn = atan2(b.y - cy, b.x - cx) - angle
+        if sweep, turn < 0 { turn += 2 * .pi } else if !sweep, turn > 0 { turn -= 2 * .pi }
+        let quarters: CGFloat = abs(turn) / (CGFloat.pi / 2)
+        let n = max(1, Int(ceil(quarters - 0.001)))
+        let step: CGFloat = turn / CGFloat(n), pull: CGFloat = r * tan(step / 4) * 4 / 3
+        for i in 1...n {
+            let next = angle + step
+            let to = i == n ? b : CGPoint(x: cx + r * cos(next), y: cy + r * sin(next))
+            p.addCurve(to: to, control1: CGPoint(x: cx + r * cos(angle) - pull * sin(angle), y: cy + r * sin(angle) + pull * cos(angle)),
+                       control2: CGPoint(x: cx + r * cos(next) + pull * sin(next), y: cy + r * sin(next) - pull * cos(next)))
+            angle = next
         }
     }
 }
 
 // MARK: Les icônes du kit
 
-/// Une icône du kit, telle que dessinée (grille de 24, trait de 1,8), à la couleur du texte. Comme sur le site : 16 pour une précision, 20 pour une
+/// Une icône du kit, telle que dessinée (grille de 24, trait de 1,65), à la couleur du texte : 16 pour une précision, 20 pour une
 /// action, 24 seule dans un bouton. Elle grandit avec le texte ; un `dynamicTypeSize(...)` posé dessus la borne comme lui.
 struct KitIcon: View {
     let name: Name
@@ -173,17 +203,17 @@ struct KitIcon: View {
         Image(decorative: name.rawValue).renderingMode(.template).resizable().frame(width: side, height: side).onCapitals()
     }
 
-    /// Le nom du fichier dans public/brand/icons ; la valeur est celui du catalogue d'images (Ame/Pictos, ou l'icône déjà là).
+    /// Le nom du fichier dans le kit ; la valeur est celui du catalogue d'images (Ame/Pictos, ou l'icône déjà là).
     enum Name: String, CaseIterable {
         // Aller, ouvrir, fermer.
         case chevronRight = "KitChevronRight", chevronLeft = "KitChevronLeft", chevronDown = "KitChevronDown"
         case arrowRight = "KitArrowRight", arrowLeft = "KitArrowLeft", arrowUpRight = "KitArrowUpRight", externalLink = "KitExternalLink", close = "KitClose"
         // Dire un état.
-        case check = "KitCheck", checkCircle = "KitCheckCircle", error = "KitError", alert = "KitAlert", info = "KitInfo", lock = "KitLock", eye = "KitEye", verified = "KitVerified"
+        case check = "KitCheck", checkCircle = "KitCheckCircle", circle = "KitCircle", offline = "KitOffline", error = "KitError", alert = "KitAlert", info = "KitInfo", lock = "KitLock", eye = "KitEye", verified = "KitVerified"
         // Agir.
         case search = "IconSearch", sliders = "IconSliders", heart = "IconHeart", heartFilled = "IconHeartFilled", bookmark = "IconBookmark", bookmarkFilled = "IconBookmarkFilled"
         case share = "KitShare", edit = "KitEdit", trash = "KitTrash", plus = "KitPlus", minus = "KitMinus", refresh = "KitRefresh", sort = "KitSort", list = "KitList", grid = "KitGrid"
-        case camera = "KitCamera", photo = "KitPhoto", noPhoto = "KitNoPhoto", qr = "KitQr", bell = "KitBell", settings = "KitSettings", logout = "KitLogout"
+        case camera = "KitCamera", photo = "KitPhoto", noPhoto = "KitNoPhoto", qr = "KitQr", bell = "KitBell", settings = "KitSettings", logout = "KitLogout", copy = "KitCopy", dice = "KitDice"
         // Le lieu et le temps.
         case map = "KitMap", pin = "KitPin", locate = "KitLocate", route = "KitRoute", explore = "KitExplore", clock = "KitClock", calendar = "KitCalendar", history = "KitHistory", door = "KitDoor"
         // Joindre un café, le tenir.
@@ -207,17 +237,14 @@ extension Label where Title == Text, Icon == KitIcon {
     init(_ title: String, kit: KitIcon.Name, size: CGFloat = 20) { self.init { Text(title) } icon: { KitIcon(kit, size: size) } }
 }
 
-/// Coché ou non, dans une liste de choix : `check-circle` du kit, et son seul cercle quand rien n'est choisi. L'état se dit sur la ligne (`.isSelected`).
+/// Coché ou non, dans une liste de choix : `check-circle` du kit, et `circle`, le même cercle vide, quand rien n'est choisi. L'état se dit sur la ligne (`.isSelected`).
 struct KitTick: View {
     let on: Bool
     @ScaledMetric private var side: CGFloat
     init(on: Bool, size: CGFloat = 24, relativeTo style: Font.TextStyle = .body) { self.on = on; _side = ScaledMetric(wrappedValue: size, relativeTo: style) }
     var body: some View {
-        ZStack {
-            if on { Image(decorative: KitIcon.Name.checkCircle.rawValue).renderingMode(.template).resizable() }
-            else { Circle().inset(by: side * 2.1 / 24).strokeBorder(lineWidth: side * 1.8 / 24) } // rayon 9, trait de 1,8
-        }
-        .frame(width: side, height: side).onCapitals().accessibilityHidden(true)
+        Image(decorative: (on ? KitIcon.Name.checkCircle : .circle).rawValue).renderingMode(.template).resizable()
+            .frame(width: side, height: side).onCapitals().accessibilityHidden(true)
     }
 }
 

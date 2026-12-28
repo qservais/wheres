@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
-"""Inscrit au projet Xcode tout fichier .swift de App/App qui n'y est pas encore, et retire ceux qui n'existent plus.
+"""Inscrit au projet Xcode tout fichier .swift de App/App et de App/Shared qui n'y est pas encore, et retire ceux qui n'existent plus.
    python3 mobile/scripts/projet-ios.py            (sans effet si tout est à jour)
+Cible d'un fichier neuf : App pour App/ et Shared/, Widget pour Widget/, Stickers pour Stickers/. Un fichier partagé par plusieurs cibles le dit
+   dans ses cinq premières lignes : // Cibles : App, Widget, Stickers
 Les identifiants viennent du chemin : deux branches qui ajoutent le même fichier écrivent la même ligne."""
 import hashlib, pathlib, re
 app = pathlib.Path(__file__).resolve().parent.parent / 'ios/App'
@@ -16,10 +18,10 @@ def into(gid, line):
 
 added, gone = [], []
 names = {}
-for f in (app / 'App').rglob('*.swift'): names.setdefault(f.name, []).append(str(f.relative_to(app)))
+for f in [*(app / 'App').rglob('*.swift'), *(app / 'Shared').glob('*.swift')]: names.setdefault(f.name, []).append(str(f.relative_to(app)))
 for n, where in names.items():
     if len(where) > 1: raise SystemExit(f'Deux fichiers portent le nom {n} : {", ".join(where)}. Xcode les refuse : en renommer un.')
-for f in sorted((app / 'App').rglob('*.swift')):
+for f in sorted((app / 'App').rglob('*.swift')) + [f for d in ('Shared', 'Widget', 'Stickers') for f in sorted((app / d).glob('*.swift'))]:
     n, folder = f.name, f.parent.name
     if re.search(r'path = "?' + re.escape(n) + r'"?;', s): continue
     g = grp(folder)
@@ -29,13 +31,18 @@ for f in sorted((app / 'App').rglob('*.swift')):
             f'\t\t{gid} /* {folder} */ = {{\n\t\t\tisa = PBXGroup;\n\t\t\tchildren = (\n\t\t\t);\n\t\t\tpath = {folder};\n\t\t\tsourceTree = "<group>";\n\t\t}};\n')
         into(re.search(r'([0-9A-F]{24}) /\* Design \*/,', s) and next(m[1] for m in re.finditer(r'\t\t([0-9A-F]{24}) /\* [^\n]* \*/ = \{\n\t\t\tisa = PBXGroup;\n\t\t\tchildren = \(\n(?:[^;]*?)/\* Design \*/,', s)), f'\t\t\t\t{gid} /* {folder} */,\n')
     else: gid = g[1]
-    r, b = uid('fichier', f'{folder}/{n}'), uid('source', f'{folder}/{n}')
-    s = s.replace('/* Begin PBXBuildFile section */\n', f'/* Begin PBXBuildFile section */\n\t\t{b} /* {n} in Sources */ = {{isa = PBXBuildFile; fileRef = {r} /* {n} */; }};\n')
+    r = uid('fichier', f'{folder}/{n}')
     s = s.replace('/* Begin PBXFileReference section */\n', f'/* Begin PBXFileReference section */\n\t\t{r} /* {n} */ = {{isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "{n}"; sourceTree = "<group>"; }};\n')
     into(gid, f'\t\t\t\t{r} /* {n} */,\n')
-    # La phase de compilation de l'app est celle qui contient déjà NativeRoot.swift.
-    i = s.index('/* Begin PBXSourcesBuildPhase section */'); j = s.index('/* NativeRoot.swift in Sources */,', i); k = s.rindex('files = (\n', i, j) + len('files = (\n')
-    s = s[:k] + f'\t\t\t\t{b} /* {n} in Sources */,\n' + s[k:]
+    said = re.search(r'^// Cibles : (.+)$', '\n'.join(f.read_text().split('\n')[:5]), re.M)
+    targets = [t.strip() for t in said[1].split(',')] if said else [folder if folder in ('Widget', 'Stickers') else 'App']
+    for t in targets:
+        # La phase de compilation d'une cible est celle qui contient déjà ce fichier-là.
+        known = {'App': 'NativeRoot.swift', 'Widget': 'NearbyWidget.swift', 'Stickers': 'StickersViewController.swift'}[t]
+        b = uid('source' if t == 'App' else 'source ' + t, f'{folder}/{n}')
+        s = s.replace('/* Begin PBXBuildFile section */\n', f'/* Begin PBXBuildFile section */\n\t\t{b} /* {n} in Sources */ = {{isa = PBXBuildFile; fileRef = {r} /* {n} */; }};\n')
+        i = s.index('/* Begin PBXSourcesBuildPhase section */'); j = s.index(f'/* {known} in Sources */,', i); k = s.rindex('files = (\n', i, j) + len('files = (\n')
+        s = s[:k] + f'\t\t\t\t{b} /* {n} in Sources */,\n' + s[k:]
     added.append(f'{folder}/{n}')
 here = {f.name for d in ('App', 'Shared', 'Widget', 'Stickers', 'CapApp-SPM') for f in (app / d).rglob('*.swift')}
 for n in set(re.findall(r'lastKnownFileType = sourcecode\.swift; path = "?([^";]+?)"?;', s)):

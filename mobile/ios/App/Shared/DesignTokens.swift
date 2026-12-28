@@ -61,13 +61,19 @@ enum DesignTokens {
 
     // Propres à l'app iPhone : tailles en points, durées (t…) en secondes.
     static let stroke: CGFloat = 1.5
+    static let strokeBold: CGFloat = 2
+    static let sole: CGFloat = 3
+    static let cut: CGFloat = 3
     static let fieldH: CGFloat = 48
     static let stamp: CGFloat = 56
     static let stampRise: CGFloat = 10
     static let dockRoom: CGFloat = 82
     static let grain: CGFloat = 48
     static let grainFoot: CGFloat = 16
-    static let dockMax: CGFloat = 460
+    static let dockMax: CGFloat = 416
+    static let dockFoot: CGFloat = 22
+    static let dockFootPlain: CGFloat = 12
+    static let dockAir: CGFloat = 20
     static let fsPoster: CGFloat = 30
     static let fsSection: CGFloat = 20
     static let fsBar: CGFloat = 16

@@ -6,6 +6,7 @@ set -uo pipefail
 cd "$(dirname "$0")/.."
 MODE=${1:-tout} TMP=${2:-$HOME/Library/Caches/wc-ame}
 mkdir -p "$TMP/tests"; T="$TMP/tests"; KO=0
+# Enchaîner par && : avec un point-virgule, un échec au milieu passerait pour un succès.
 essai() { if bash -c "set -e; T='$T'; $2" > "$T/journal.txt" 2>&1; then echo "ok      $1"; else KO=1; echo "ÉCHEC   $1"; grep -E 'error:|Fatal|échec' "$T/journal.txt" | head -12; tail -4 "$T/journal.txt"; fi; }
 if [ "$MODE" != build ]; then
 essai "Choix des cafés surveillés" 'swiftc -parse-as-library ios/App/Shared/Cafes.swift scripts/proximite-test.swift -o "$T/proximite" && "$T/proximite"'
@@ -20,11 +21,13 @@ essai "Compte natif, logique (connexion, réglages, suppression, rappels)" 'swif
 essai "Compte natif, connexion et départ d'un membre avec un faux routeur" 'swiftc -parse-as-library ios/App/Shared/{Cafes,CafeGuide,Fiche,Nav,MapContext,Passport,Compte,Rappels}.swift ios/App/App/Account/{LoginModel,Reminders}.swift ios/App/App/NearbyPlugin.swift ios/tests/depart-test.swift -o "$T/depart" && "$T/depart"'
 essai "Passeport natif, logique" 'swiftc -parse-as-library ios/App/Shared/{Cafes,CafeGuide,Fiche,Passport}.swift ios/tests/passport-test.swift -o "$T/passeport" && "$T/passeport"'
 essai "Passeport natif, modèle avec un faux routeur" 'swiftc -parse-as-library ios/App/Shared/{Cafes,CafeGuide,Fiche,Nav,MapContext,Passport}.swift ios/App/App/Passport/PassportModel.swift ios/tests/passport-model-test.swift -o "$T/modele" && "$T/modele"'
-essai "Boutique et bons, logique (refus du site, réponse perdue, code)" 'swiftc -parse-as-library ios/App/Shared/{Cafes,CafeGuide,Feed,Me,Shop}.swift ios/tests/shop-test.swift -o "$T/shop" && "$T/shop"; swiftc -parse-as-library ios/App/Shared/{Cafes,CafeGuide,Fiche,Nav,MapContext,Feed,Passport,Me,Shop}.swift ios/App/App/Shop/ShopModel.swift ios/tests/shop-model-test.swift -o "$T/boutique" && "$T/boutique"; python3 -B ios/tests/faux_boutique.py'
+essai "Boutique et bons, logique (refus du site, réponse perdue, code)" 'swiftc -parse-as-library ios/App/Shared/{Cafes,CafeGuide,Feed,Me,Shop}.swift ios/tests/shop-test.swift -o "$T/shop" && "$T/shop" && swiftc -parse-as-library ios/App/Shared/{Cafes,CafeGuide,Fiche,Nav,MapContext,Feed,Passport,Me,Shop}.swift ios/App/App/Shop/ShopModel.swift ios/tests/shop-model-test.swift -o "$T/boutique" && "$T/boutique" && python3 -B ios/tests/faux_boutique.py'
 essai "Club, textes, espace gérant et Gestion, logique" 'swiftc -parse-as-library ios/App/Shared/{Cafes,CafeGuide,Fiche,Nav,MapContext,Passport,Club,Manage}.swift ios/tests/club-test.swift -o "$T/club" && "$T/club"'
 essai "Écrire, logique (passage, avis, visites passées, proposition, photo)" 'swiftc -parse-as-library ios/App/Shared/{Cafes,CafeGuide,Fiche,Nav,MapContext,Passport,Ecrire}.swift ios/tests/ecrire-test.swift -o "$T/ecrire" && "$T/ecrire"'
 essai "Écrire, envois avec un faux routeur" 'swiftc -parse-as-library ios/App/Shared/{Cafes,CafeGuide,Fiche,Nav,MapContext,Passport,Ecrire,Compte,Rappels}.swift ios/App/App/Write/WriteModel.swift ios/tests/ecrire-modele-test.swift -o "$T/envois" && "$T/envois"'
 essai "Routeur, liens d'un écran natif et retour" 'swiftc -parse-as-library ios/App/Shared/{Cafes,CafeGuide,Fiche,Nav,MapContext,Passport,Compte,Rappels}.swift ios/App/App/Shell/Router+Shell.swift ios/tests/routeur-test.swift -o "$T/routeur" && "$T/routeur"'
+essai "Titres d'affiche, coupe et accents" 'swiftc -parse-as-library ios/App/Shared/PosterCut.swift ios/tests/affiche-test.swift -o "$T/affiche" && "$T/affiche"'
+essai "Barre et grain" 'swiftc -parse-as-library ios/App/Shared/{Cafes,CafeGuide,DesignTokens}.swift ios/tests/dock-test.swift -o "$T/dock" && "$T/dock"'
 fi
 if [ "$MODE" != tests ]; then
   L="$TMP/build.log"

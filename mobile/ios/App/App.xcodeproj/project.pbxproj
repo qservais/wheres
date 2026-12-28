@@ -7,6 +7,17 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		66CD4A10B07AA1AF5C211BD2 /* PosterCut.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0FBE73F6031EFB763C2A1D59 /* PosterCut.swift */; };
+		0109881FAD76F46F5BBF93E6 /* PhotoShapes.swift in Sources */ = {isa = PBXBuildFile; fileRef = 88BDA3794A884F5EF1C0511B /* PhotoShapes.swift */; };
+		4EBC88C7AC4B06C565C3AE80 /* Scene.swift in Sources */ = {isa = PBXBuildFile; fileRef = 04EE849CFFB3F82930EF431F /* Scene.swift */; };
+		8F387C29CF0544E44C76AD90 /* Progression.swift in Sources */ = {isa = PBXBuildFile; fileRef = 50B6C503499B6330ECA21C84 /* Progression.swift */; };
+		2EBD21E0AFC215B166431177 /* PieceIdentite.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9668BB50D8DDE3E4ED1034D4 /* PieceIdentite.swift */; };
+		D65A30515ECA31BABB3C51E0 /* Onglet.swift in Sources */ = {isa = PBXBuildFile; fileRef = F55D65674468694D2D0500C4 /* Onglet.swift */; };
+		A707D82C1E01DB4150EFC0B5 /* Mosaique.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6BA284CE766329A050957371 /* Mosaique.swift */; };
+		6268DA3D1591A0C45954743A /* Emplacement.swift in Sources */ = {isa = PBXBuildFile; fileRef = B3380E1EBF4BBC0408C16FA9 /* Emplacement.swift */; };
+		0093F09539F2185EB31EFE84 /* Chrome.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0A80D67AADF83612C6DCF061 /* Chrome.swift */; };
+		13CD2E113F1DDB90E89965AA /* Affiche.swift in Sources */ = {isa = PBXBuildFile; fileRef = FA0B096A1906C74EF4CBF741 /* Affiche.swift */; };
+		32FC3882B942D421974A90CC /* Dessins.swift in Sources */ = {isa = PBXBuildFile; fileRef = FCE0126637F7A895CFF3277F /* Dessins.swift */; };
 		18692D33558CA342ADA2660B /* AmeGalerie.swift in Sources */ = {isa = PBXBuildFile; fileRef = 16023A7E751FCBF1251254BB /* AmeGalerie.swift */; };
 		F8C9E5F2A8CE4C16F17EBA0E /* Pictos.swift in Sources */ = {isa = PBXBuildFile; fileRef = 060DD9966A28D7DADAEE48EE /* Pictos.swift */; };
 		3018F95040CD53C67AC92967 /* Photo.swift in Sources */ = {isa = PBXBuildFile; fileRef = 78419681F97F108DD03A6B92 /* Photo.swift */; };
@@ -186,6 +197,17 @@
 /* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
+		0FBE73F6031EFB763C2A1D59 /* PosterCut.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "PosterCut.swift"; sourceTree = "<group>"; };
+		88BDA3794A884F5EF1C0511B /* PhotoShapes.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "PhotoShapes.swift"; sourceTree = "<group>"; };
+		04EE849CFFB3F82930EF431F /* Scene.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Scene.swift"; sourceTree = "<group>"; };
+		50B6C503499B6330ECA21C84 /* Progression.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Progression.swift"; sourceTree = "<group>"; };
+		9668BB50D8DDE3E4ED1034D4 /* PieceIdentite.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "PieceIdentite.swift"; sourceTree = "<group>"; };
+		F55D65674468694D2D0500C4 /* Onglet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Onglet.swift"; sourceTree = "<group>"; };
+		6BA284CE766329A050957371 /* Mosaique.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Mosaique.swift"; sourceTree = "<group>"; };
+		B3380E1EBF4BBC0408C16FA9 /* Emplacement.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Emplacement.swift"; sourceTree = "<group>"; };
+		0A80D67AADF83612C6DCF061 /* Chrome.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Chrome.swift"; sourceTree = "<group>"; };
+		FA0B096A1906C74EF4CBF741 /* Affiche.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Affiche.swift"; sourceTree = "<group>"; };
+		FCE0126637F7A895CFF3277F /* Dessins.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Dessins.swift"; sourceTree = "<group>"; };
 		16023A7E751FCBF1251254BB /* AmeGalerie.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "AmeGalerie.swift"; sourceTree = "<group>"; };
 		060DD9966A28D7DADAEE48EE /* Pictos.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Pictos.swift"; sourceTree = "<group>"; };
 		78419681F97F108DD03A6B92 /* Photo.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Photo.swift"; sourceTree = "<group>"; };
@@ -357,9 +379,25 @@
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
+		AAC66E7308E831E8CF2A40E7 /* Ecrans */ = {
+			isa = PBXGroup;
+			children = (
+				04EE849CFFB3F82930EF431F /* Scene.swift */,
+				50B6C503499B6330ECA21C84 /* Progression.swift */,
+				9668BB50D8DDE3E4ED1034D4 /* PieceIdentite.swift */,
+				F55D65674468694D2D0500C4 /* Onglet.swift */,
+				6BA284CE766329A050957371 /* Mosaique.swift */,
+				B3380E1EBF4BBC0408C16FA9 /* Emplacement.swift */,
+				0A80D67AADF83612C6DCF061 /* Chrome.swift */,
+				FA0B096A1906C74EF4CBF741 /* Affiche.swift */,
+			);
+			path = Ecrans;
+			sourceTree = "<group>";
+		};
 		A3A8A5A3188953E0E8E05DAA /* Ame */ = {
 			isa = PBXGroup;
 			children = (
+				FCE0126637F7A895CFF3277F /* Dessins.swift */,
 				16023A7E751FCBF1251254BB /* AmeGalerie.swift */,
 				060DD9966A28D7DADAEE48EE /* Pictos.swift */,
 				78419681F97F108DD03A6B92 /* Photo.swift */,
@@ -377,6 +415,7 @@
 		C0FFEE219300000000000008 /* Design */ = {
 			isa = PBXGroup;
 			children = (
+				88BDA3794A884F5EF1C0511B /* PhotoShapes.swift */,
 				C0FFEE219300000000000001 /* Controls.swift */,
 				C0FFEE219300000000000002 /* GrainScroll.swift */,
 				C0FFEE219300000000000003 /* KitGallery.swift */,
@@ -502,6 +541,7 @@
 		504EC3061FED79650016851F /* App */ = {
 			isa = PBXGroup;
 			children = (
+				AAC66E7308E831E8CF2A40E7 /* Ecrans */,
 				A3A8A5A3188953E0E8E05DAA /* Ame */,
 				C0FFEE219300000000000008 /* Design */,
 				C0FFEE219300000000000010 /* Shell */,
@@ -544,6 +584,7 @@
 		C0FFEE000000000000000022 /* Shared */ = {
 			isa = PBXGroup;
 			children = (
+				0FBE73F6031EFB763C2A1D59 /* PosterCut.swift */,
 				C0FFEE000000000000000012 /* Cafes.swift */,
 				C0FFEE2190000000000000E6 /* DesignTokens.swift */,
 				C0FFEE2190000000000000E5 /* CafeGuide.swift */,
@@ -810,6 +851,17 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				66CD4A10B07AA1AF5C211BD2 /* PosterCut.swift in Sources */,
+				0109881FAD76F46F5BBF93E6 /* PhotoShapes.swift in Sources */,
+				4EBC88C7AC4B06C565C3AE80 /* Scene.swift in Sources */,
+				8F387C29CF0544E44C76AD90 /* Progression.swift in Sources */,
+				2EBD21E0AFC215B166431177 /* PieceIdentite.swift in Sources */,
+				D65A30515ECA31BABB3C51E0 /* Onglet.swift in Sources */,
+				A707D82C1E01DB4150EFC0B5 /* Mosaique.swift in Sources */,
+				6268DA3D1591A0C45954743A /* Emplacement.swift in Sources */,
+				0093F09539F2185EB31EFE84 /* Chrome.swift in Sources */,
+				13CD2E113F1DDB90E89965AA /* Affiche.swift in Sources */,
+				32FC3882B942D421974A90CC /* Dessins.swift in Sources */,
 				18692D33558CA342ADA2660B /* AmeGalerie.swift in Sources */,
 				F8C9E5F2A8CE4C16F17EBA0E /* Pictos.swift in Sources */,
 				3018F95040CD53C67AC92967 /* Photo.swift in Sources */,

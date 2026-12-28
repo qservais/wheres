@@ -6,11 +6,14 @@ struct RemoteImage: View {
     let url: URL?
     /// Les autres tailles de la même photo, de la meilleure à la moindre : montrées tout de suite si elles sont en mémoire, chargées si `url` manque.
     var others: [URL] = []
+    /// Le slug du café : sans photo, il choisit le dessin de repli, toujours le même.
+    var key = ""
     @State private var image: UIImage?
     @State private var missing = false
 
-    init(url: URL?, others: [URL] = []) {
+    init(url: URL?, others: [URL] = [], key: String = "") {
         self.url = url
+        self.key = key
         self.others = others
         _image = State(initialValue: Self.known([url].compactMap { $0 } + others))
     }
@@ -19,7 +22,7 @@ struct RemoteImage: View {
         T.paperLo
             .overlay {
                 if let image { Image(uiImage: image).resizable().scaledToFill() }
-                else if missing || url == nil { Image("NavBean").resizable().frame(width: 28, height: 28).foregroundStyle(T.muted) }
+                else if missing || url == nil { PhotoFallback(key: key) }
             }
             .clipped()
             .task(id: url) { // l'adresse change (vignette, puis photo du détail) : l'ancienne image reste le temps que la nouvelle arrive
@@ -49,6 +52,7 @@ struct RemoteImage: View {
         if let hit = cache.object(forKey: key as NSURL) { return hit }
         guard let (data, response) = try? await session.data(from: url), (response as? HTTPURLResponse)?.statusCode ?? 200 == 200,
               let full = UIImage(data: data) else { return nil }
+        if url.path.hasPrefix("/media/cafes/") { PhotoShapes.note(full.size, for: url) } // pas les stickers, qui passent aussi par ici
         let small = side.map { full.size.fitting($0 * 3) } // en pixels de l'image : trois par point
         guard let image = if let small { await full.byPreparingThumbnail(ofSize: small) } else { await full.byPreparingForDisplay() } else { return nil }
         cache.setObject(image, forKey: key as NSURL, cost: (image.cgImage?.bytesPerRow ?? 0) * (image.cgImage?.height ?? 0))

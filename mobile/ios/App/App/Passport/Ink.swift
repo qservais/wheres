@@ -4,7 +4,7 @@ import SwiftUI
 // L'encre d'un cachet, et le choc du tampon.
 
 /// Ce que l'encre a pris, en blanc : un appui plus lourd d'un côté, des plages usées, des points que le papier a gardés (Encre, Passport.swift).
-/// Un dessin fixe par passage, posé en masque sur la matrice : rien ne bouge au défilement.
+/// Un dessin fixe par passage, posé en masque sur le cachet d'une visite notée : rien ne bouge au défilement. L'usure ordinaire est dans la matrice.
 struct InkMask: View {
     let ink: Encre
     var body: some View {

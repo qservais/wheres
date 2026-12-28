@@ -88,11 +88,11 @@ extension Screen {
         if let s = MeScreen(site: path) { self = .me(s) } else if let s = ShopScreen(site: path) { self = .shop(s) } else if let s = PassportScreen(path) { self = .passport(s) } else if let s = ClubScreen(path) { self = .club(s) } else { return nil }
     }
     /// L'adresse du site que cet écran remplace.
-    var site: String? { switch self { case .me(let s): s.rawValue; case .shop(let s): s.site; case .cafe, .list, .web, .passport, .club: nil } }
+    var site: String? { switch self { case .me(let s): s.rawValue; case .shop(let s): s.site; case .cafe, .list, .catalogue, .web, .passport, .club: nil } }
     /// Il montre ce qui est au membre, nomme quelqu'un, ou dépend de qui est connecté.
     var isMembers: Bool {
         switch self {
-        case .cafe, .list, .web, .club(.text), .club(.city), .club(.theme), .club(.openDay): false
+        case .cafe, .list, .catalogue, .web, .club(.text), .club(.city), .club(.theme), .club(.openDay): false
         case .me, .shop, .passport, .club: true
         }
     }
@@ -128,7 +128,7 @@ struct Nav: Codable, Equatable {
         switch screen {
         case .web(let p): return SitePath.page(address(p)) == SitePath.page(path)
         case .cafe(let r): return SitePath.cafe(path) == r
-        case .list: return false
+        case .list, .catalogue: return false
         case .me, .shop: return Screen(site: path) == screen
         case .passport(let s): return s.same(as: PassportScreen(path))
         case .club(let s): return s.same(as: ClubScreen(path))

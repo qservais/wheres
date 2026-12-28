@@ -20,7 +20,9 @@ extension UIColor {
 enum T {
     // Couleurs de la maison.
     static let crema = Color(hex: DesignTokens.crema), cobalt = Color(hex: DesignTokens.cobalt), miel = Color(hex: DesignTokens.miel)
-    static let tomate = Color(hex: DesignTokens.tomate), espresso = Color(hex: DesignTokens.espresso)
+    static let tomate = Color(hex: DesignTokens.tomate), praline = Color(hex: DesignTokens.praline), espresso = Color(hex: DesignTokens.espresso)
+    /// La tomate qui se lit en petit, et l'aplat d'une suppression.
+    static let tomateText = Color(hex: DesignTokens.tomateText)
     /// Papier clair des commandes, papier foncé des pistes et des photos qui arrivent.
     static let paperHi = Color(hex: DesignTokens.paperHi), paperLo = Color(hex: DesignTokens.paperLo)
     /// Texte secondaire et filet : pleins Cobalt en contraste accru.
@@ -31,6 +33,10 @@ enum T {
     static let s1 = DesignTokens.s1, s2 = DesignTokens.s2, s3 = DesignTokens.s3, s4 = DesignTokens.s4, s5 = DesignTokens.s5, s6 = DesignTokens.s6
     // Hauteurs et traits. Les commandes sont des pilules (Capsule), le contenu garde ses bords nets : il n'y a pas d'autre rayon.
     static let actionH = DesignTokens.actionH, rowH = DesignTokens.rowH, tap = DesignTokens.tap, stroke = DesignTokens.stroke
+    /// Le filet d'une action et d'une pastille ; `stroke` reste celui des capsules découpées.
+    static let strokeBold = DesignTokens.strokeBold
+    /// La semelle d'une action principale, et la marge claire d'une commande découpée.
+    static let sole = DesignTokens.sole, cut = DesignTokens.cut
 }
 
 /// Typographie : Bowlby One pour les titres, la police du système pour le texte (styles `.body`, `.headline`, `.subheadline`, `.footnote`).

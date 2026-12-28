@@ -93,9 +93,9 @@ import Foundation
         g.scrolled(to: 400, end: 2000); g.scrolled(to: 430, end: 2300); precondition(!g.collapsed, "on repart d'où l'écran se trouve")
         g.scrolled(to: 445, end: 2600); precondition(g.collapsed, "la hauteur estimée d'une liste qui se construit n'empêche pas le repli")
 
-        // Le tampon ne se touche qu'une fois la barre posée ; le mot de l'onglet y est déjà plein.
+        // Le tampon ne se touche qu'une fois la barre posée ; les mots y sont déjà revenus.
         precondition(Fold(p: 0).open && Fold(p: 0.1).open && [0.15, 0.3, 0.5, 1].allSatisfy { !Fold(p: $0).open }, "un double toucher sur le grain n'ouvre pas le tampon")
-        precondition(Fold(p: 0.019).word == 1 && Fold(p: 0.08).word == 0 && Fold(p: 0.05).bean == 0 && Fold(p: 1).close == 1)
+        precondition(Fold(p: 0.02).drop == 0 && Fold(p: 0.22).drop == 1 && Fold(p: 0.2).out == 1 && Fold(p: 0.05).into == 0 && Fold(p: 0.26).into == 1 && Fold(p: 0.6).dive == 1 && Fold(p: 0.08).close == 0 && Fold(p: 1).close == 1)
 
         // Vues de la fiche : selon le menu et la connexion.
         precondition(FicheTab.available(closed: false, signedIn: false) == [.infos, .prix], "invité : pas de journal ; sans carte, la vue des prix le dit")
@@ -156,6 +156,26 @@ import Foundation
         stack.removeLast(); precondition(stack == [.cafe(here)] && root == ExploreFilter(query: "c", tags: ["brunch"]), "retour à la fiche d'où l'on vient")
         let kept = try JSONDecoder().decode([Screen].self, from: JSONEncoder().encode([Screen.cafe(here), .list(ListFilter(quartier: "Le Carré"))]))
         precondition(kept == [.cafe(here), .list(ListFilter(quartier: "Le Carré"))], "la pile se retrouve après un arrêt en arrière-plan")
+
+        // Le catalogue : un écran de la pile comme un autre. Une pile écrite avant lui, et avant `envie`, se relit.
+        precondition(Screen.catalogue.cafe == nil && StampTarget.resolve(top: .catalogue, status: known) == .picker)
+        let avant = #"[{"list":{"_0":{"tag":"matcha"}}},{"cafe":{"_0":{"city":"liege","slug":"a"}}}]"#
+        let relue = try JSONDecoder().decode([Screen].self, from: Data(avant.utf8))
+        precondition(relue == [.list(ListFilter(tag: "matcha")), .cafe(here)], "une ancienne pile se relit")
+        let neuve: [Screen] = [.catalogue, .list(ListFilter(envie: "travailler")), .cafe(here)], rendue = try JSONDecoder().decode([Screen].self, from: JSONEncoder().encode(neuve))
+        precondition(rendue == neuve)
+        let filtre = try JSONDecoder().decode(ExploreFilter.self, from: Data(#"{"query":"a","tags":["matcha"],"openNow":false}"#.utf8))
+        precondition(filtre == ExploreFilter(query: "a", tags: ["matcha"]), "un ancien filtre aussi")
+
+        // Les rubriques d'Accueil : les six du site ; « Pour travailler » compte aussi les lieux où travailler ; aucune sous trois cafés.
+        precondition(Envies.home.map(\.slug) == ["torrefie-sur-place", "specialite", "brunch", "matcha", "terrasse", "travailler"])
+        var bureau = cafe("bureau"); bureau.specialties = ["télétravail"]
+        let wifi = cafe("wifi", tags: #"["teletravail"]"#), autre = cafe("autre", tags: #"["brunch"]"#), lieux = [bureau, wifi, autre]
+        precondition(ListFilter(envie: "travailler").filter.apply(to: lieux, now: monday).map(\.slug) == ["bureau", "wifi"] && ListFilter(envie: "travailler").title == "Pour travailler")
+        precondition(ListFilter(tag: "teletravail").filter.apply(to: lieux, now: monday).map(\.slug) == ["wifi"], "le filtre « Wi-Fi annoncé » reste plus étroit")
+        precondition(ListFilter(envie: "partie").filter.apply(to: lieux, now: monday).count == 3 && ListFilter(envie: "partie").title.isEmpty, "une rubrique retirée ne vide pas la liste")
+        precondition(Envies.home(in: lieux).isEmpty && Envies.home(in: lieux + [wifi]).map { "\($0.envie.slug) \($0.count)" } == ["travailler 3"])
+        precondition(!ListFilter(envie: "brunch").filter.isEmpty && ExploreFilter().isEmpty)
 
         // Navigation web : pont ou chargement, rattrapage, fin d'un détour par la connexion.
         let u = { (s: String) in URL(string: "https://wheres.coffee" + s)! }, site = "wheres.coffee", offline = URL(string: "capacitor://localhost/offline.html")

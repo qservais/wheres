@@ -7,3 +7,16 @@ ame-pictos|actif|wait:3500|-WCAme Pictos
 ame-livret|actif|wait:3500|-WCAme Livret
 ame-autocollant|actif|wait:3500|-WCAme Autocollant
 ame-encre|actif|wait:4500|-WCAme Encre
+ame-dessins|actif|wait:3500|-WCAme Dessins
+ame-ecrans-titres|actif|wait:3500|-WCAme Ecrans-titres
+ame-ecrans-affiche|actif|wait:3500|-WCAme Ecrans-affiche
+ame-ecrans-etats|actif|wait:3500|-WCAme Ecrans-etats
+ame-ecrans-nuit|actif|wait:3500|-WCAme Ecrans-nuit
+ame-ecrans-panne|actif|wait:3500|-WCAme Ecrans-panne
+ame-ecrans-chrome|actif|wait:3500|-WCAme Ecrans-chrome
+ame-ecrans-boutons|actif|wait:3500|-WCAme Ecrans-boutons
+ame-ecrans-vides|actif|wait:3500|-WCAme Ecrans-vides
+ame-ecrans-pieces|actif|wait:3500|-WCAme Ecrans-pieces
+ame-ecrans-compte|actif|wait:3500|-WCAme Ecrans-compte
+ame-affiche|actif|wait:3500|-WCAme Affiche
+ame-chrome|actif|wait:2500|-WCAme Chrome

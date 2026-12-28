@@ -2,20 +2,11 @@ import SwiftUI
 import UIKit
 
 // La photo d'un café : comment elle se coupe, s'imprime, s'encadre, et comment elle va de la carte à la fiche.
-// Une photo garde ses bords nets. 30 des 38 photos du guide sont en hauteur : un cadre 4:5 les montre presque entières, un cadre large les ampute.
+// Une photo garde ses bords nets. La plupart des photos du guide sont en hauteur : un cadre 4:5 les montre presque entières, un cadre large les ampute.
 
 // MARK: Cadrer
 
-/// Où tombe la photo dans son cadre. Même règle que `object-position` sur le site (focus, src/domain/cafes.ts) : à 85 %, le point situé à 85 % de
-/// la photo se pose à 85 % du cadre. L'API ne donne pas encore ce point : sans lui, on centre, et c'est le format du cadre qui protège le sujet.
-enum PhotoCrop {
-    static func rect(image: CGSize, in frame: CGSize, focus: UnitPoint = .center) -> CGRect {
-        guard image.width > 0, image.height > 0 else { return CGRect(origin: .zero, size: frame) }
-        let k = max(frame.width / image.width, frame.height / image.height)
-        let size = CGSize(width: image.width * k, height: image.height * k)
-        return CGRect(origin: CGPoint(x: (frame.width - size.width) * focus.x, y: (frame.height - size.height) * focus.y), size: size)
-    }
-}
+// Le format du cadre et la coupe se calculent dans Design/PhotoShapes.swift, sans interface.
 
 /// Une image déjà décodée, coupée autour de son point. À découper par celui qui la pose : elle déborde.
 private struct FocalImage: View {
@@ -23,7 +14,7 @@ private struct FocalImage: View {
     var focus: UnitPoint = .center
     var body: some View {
         GeometryReader { g in
-            let r = PhotoCrop.rect(image: image.size, in: g.size, focus: focus)
+            let r = PhotoCrop.rect(image: image.size, in: g.size, focus: CGPoint(x: focus.x, y: focus.y))
             Image(uiImage: image).resizable().frame(width: r.width, height: r.height).offset(x: r.minX, y: r.minY)
         }
     }
@@ -40,8 +31,10 @@ enum PhotoFrame: Hashable {
     /// Le double filet Cobalt d'une vieille enseigne : une institution.
     case sign
 
-    /// Les formats de la maison (audit des photos du guide, 28/12/2026).
-    static let portrait: CGFloat = 4 / 5, square: CGFloat = 1, landscape: CGFloat = 3 / 2
+    /// Les formats de la maison (audit des photos du guide, 28/12/2026). `landscape`, la borne large : seulement pour une photo couchée.
+    static let portrait = PhotoShapes.portrait, square: CGFloat = 1, landscape = PhotoShapes.widest
+    /// Le format de la photo elle-même, borné, s'il est déjà connu ; sinon 4:5. Décidé avant l'image, il ne bouge plus.
+    static let own: CGFloat = 0
 
     static func scissors(for key: String) -> PhotoFrame { .cut(PhotoFrame.seed(key) % Scissors.cuts.count) }
     /// Le cadre d'une carte, d'après la première distinction du café.
@@ -53,27 +46,26 @@ enum PhotoFrame: Hashable {
     fileprivate var margin: CGFloat { self == .sign ? 9 : 0 }
 }
 
-/// Un rectangle coupé aux ciseaux : quatre bords droits, des coins rentrés de quelques points. `depth` à 0 : un vrai rectangle (la photo s'ouvre en vol).
+/// Un rectangle coupé aux ciseaux : des bords droits, jamais tout à fait d'équerre. `depth` à 0 : un vrai rectangle (la photo s'ouvre en vol).
 struct Scissors: Shape {
     var cut: Int
     var depth: CGFloat = 1
     var animatableData: CGFloat { get { depth } set { depth = newValue } }
 
-    /// Les retraits des coins, en points : haut gauche, haut droit, bas droit, bas gauche.
+    /// Les trois découpes du catalogue, en parts du cadre : la même coupe sur une vignette et sur une couverture.
     fileprivate static let cuts: [[CGPoint]] = [
-        [CGPoint(x: 0, y: 5), CGPoint(x: 3, y: 0), CGPoint(x: 0, y: 4), CGPoint(x: 5, y: 0)],
-        [CGPoint(x: 4, y: 0), CGPoint(x: 0, y: 6), CGPoint(x: 5, y: 0), CGPoint(x: 0, y: 3)],
-        [CGPoint(x: 0, y: 2), CGPoint(x: 5, y: 4), CGPoint(x: 0, y: 0), CGPoint(x: 3, y: 5)],
+        [CGPoint(x: 0, y: 0.011), CGPoint(x: 0.986, y: 0), CGPoint(x: 1, y: 0.989), CGPoint(x: 0.012, y: 1)],
+        [CGPoint(x: 0.013, y: 0), CGPoint(x: 1, y: 0.014), CGPoint(x: 0.988, y: 1), CGPoint(x: 0, y: 0.986)],
+        [CGPoint(x: 0, y: 0), CGPoint(x: 0.99, y: 0.012), CGPoint(x: 1, y: 0.992), CGPoint(x: 0.52, y: 1), CGPoint(x: 0.008, y: 0.984)],
     ]
     func path(in rect: CGRect) -> Path {
-        let c = Self.cuts[abs(cut) % Self.cuts.count].map { CGPoint(x: $0.x * depth, y: $0.y * depth) }
-        return Path { p in
-            p.move(to: CGPoint(x: rect.minX + c[0].x, y: rect.minY + c[0].y))
-            p.addLine(to: CGPoint(x: rect.maxX - c[1].x, y: rect.minY + c[1].y))
-            p.addLine(to: CGPoint(x: rect.maxX - c[2].x, y: rect.maxY - c[2].y))
-            p.addLine(to: CGPoint(x: rect.minX + c[3].x, y: rect.maxY - c[3].y))
-            p.closeSubpath()
-        }
+        let corners = Self.cuts[abs(cut) % Self.cuts.count].map { CGPoint(x: rect.minX + rect.width * at($0.x), y: rect.minY + rect.height * at($0.y)) }
+        return Path { p in p.addLines(corners); p.closeSubpath() }
+    }
+    /// Un coin, entre l'équerre et sa coupe.
+    private func at(_ v: CGFloat) -> CGFloat {
+        let square: CGFloat = v < 0.1 ? 0 : v > 0.9 ? 1 : v
+        return square + (v - square) * depth
     }
 }
 
@@ -82,7 +74,7 @@ private struct Framed: ViewModifier {
     func body(content: Content) -> some View {
         switch frame {
         case .edge: content.clipShape(Rectangle())
-        case .cut(let n): content.clipShape(Scissors(cut: n))
+        case .cut(let n): content.clipShape(Scissors(cut: n)).background { Scissors(cut: n).fill(T.espresso.opacity(0.18)).offset(y: 3) } // l'ombre du site, à plat
         case .sign:
             content.clipShape(Rectangle()).padding(frame.margin).background(T.crema)
                 .overlay { Rectangle().strokeBorder(T.cobalt, lineWidth: 3) }
@@ -103,7 +95,7 @@ enum PhotoMark: String, CaseIterable {
 struct PhotoTag: View {
     let mark: PhotoMark
     var body: some View {
-        Text(mark.label.poster).font(.bar).foregroundStyle(mark == .institution ? T.crema : T.espresso)
+        Text(mark.label.poster).font(.bar).foregroundStyle(ink)
             .lineLimit(2).minimumScaleFactor(0.7).multilineTextAlignment(.leading)
             .padding(.horizontal, T.s3).padding(.vertical, 6)
             .background { ground }
@@ -111,11 +103,13 @@ struct PhotoTag: View {
             .dynamicTypeSize(...DynamicTypeSize.accessibility1) // au-delà, elle couvrirait la photo ; la carte dit le mot à VoiceOver
             .accessibilityLabel(mark.label) // les capitales de l'affiche peuvent s'épeler
     }
+    /// Un petit texte : Cobalt sur Miel, mais Espresso sur Praline, où le Cobalt ne se lit pas assez (4,23:1).
+    private var ink: Color { switch mark { case .new: T.cobalt; case .institution: T.crema; case .popular: T.espresso } }
     @ViewBuilder private var ground: some View {
         switch mark {
         case .new: Teeth().fill(T.miel)
         case .institution: Rectangle().fill(T.cobalt).overlay { Rectangle().strokeBorder(T.crema, lineWidth: 1).padding(3) }
-        case .popular: Scissors(cut: 1).fill(Color(hex: DesignTokens.praline))
+        case .popular: Scissors(cut: 1, depth: 3).fill(Color(hex: DesignTokens.praline))
         }
     }
 }
@@ -161,6 +155,10 @@ struct PrintedPhoto: View {
     /// nil : la photo prend la place qu'on lui donne.
     let ratio: CGFloat?
     let framing: PhotoFrame
+    /// Une photo que l'appelant charge lui-même (celles du journal sont privées). `urls` est alors vide.
+    private let handed: Handed?
+    private struct Handed: Equatable { let image: UIImage? }
+    fileprivate var tape: Tape?
 
     @Environment(\.accessibilityReduceMotion) private var still
     @State private var image: UIImage?
@@ -168,30 +166,48 @@ struct PrintedPhoto: View {
     /// L'image couvre tout : le papier rayé n'a plus à être dessiné.
     @State private var dry: Bool
     @State private var missing = false
+    /// Le cadre d'une photo donnée, choisi à la création : arrivée après, l'image ne le change pas.
+    @State private var held: CGFloat
 
-    init(urls: [URL], key: String = "", focus: UnitPoint = .center, ratio: CGFloat? = PhotoFrame.portrait, framing: PhotoFrame = .edge) {
-        self.urls = urls; self.key = key; self.focus = focus; self.ratio = ratio; self.framing = framing
-        let known = RemoteImage.known(urls)
+    /// `ratio` : `.own` par défaut, `PhotoFrame.portrait` pour une grille régulière.
+    init(urls: [URL], key: String = "", focus: UnitPoint = .center, ratio: CGFloat? = PhotoFrame.own, framing: PhotoFrame = .edge) {
+        self.init(urls: urls, handed: nil, key: key, focus: focus, ratio: ratio == PhotoFrame.own ? PhotoShapes.frame(for: urls.first) : ratio, framing: framing)
+    }
+    /// Une image déjà lue. nil : elle arrive, le papier l'attend ; elle s'imprimera. L'appelant retire la vue si elle ne vient pas.
+    init(image: UIImage?, focus: UnitPoint = .center, ratio: CGFloat? = PhotoFrame.own, framing: PhotoFrame = .edge) {
+        self.init(urls: [], handed: Handed(image: image), key: "", focus: focus, ratio: ratio, framing: framing)
+    }
+    private init(urls: [URL], handed: Handed?, key: String, focus: UnitPoint, ratio: CGFloat?, framing: PhotoFrame) {
+        self.urls = urls; self.handed = handed; self.key = key; self.focus = focus; self.ratio = ratio; self.framing = framing
+        let known = handed?.image ?? RemoteImage.known(urls)
+        _held = State(initialValue: PhotoShapes.frame(known.map { $0.size.width / $0.size.height }))
         _image = State(initialValue: known)
         _shown = State(initialValue: known == nil ? 0 : 1)
         _dry = State(initialValue: known != nil)
     }
     /// La photo d'un café de la liste. `width` : 320, 480, 640 ou 1080, les largeurs que le site fabrique.
-    init(_ photo: Cafe.Photo?, key: String, width: Int = 640, focus: UnitPoint = .center, ratio: CGFloat? = PhotoFrame.portrait, framing: PhotoFrame = .edge) {
+    init(_ photo: Cafe.Photo?, key: String, width: Int = 640, focus: UnitPoint = .center, ratio: CGFloat? = PhotoFrame.own, framing: PhotoFrame = .edge) {
         let sizes = photo?.sizes(width)
         self.init(urls: [sizes?.url].compactMap { $0 } + (sizes?.others ?? []), key: key, focus: focus, ratio: ratio, framing: framing)
     }
 
-    var body: some View {
-        plate.overlay { picture.modifier(Framed(frame: framing)) }
-            .task(id: urls) { await load() }
-            .accessibilityHidden(true)
-    }
+    /// Un tirage : bord de papier, ombre à plat, un bout de scotch. Un seul par vue. L'aspect donné est celui de la photo, le bord s'ajoute autour.
+    /// `when` : faux, sa place reste vide ; il se pose quand il devient vrai. Déjà vrai à l'ouverture, il est posé.
+    func taped(_ tilt: Double = 5, when: Bool = true) -> PrintedPhoto { var copy = self; copy.tape = Tape(tilt: tilt, when: when); return copy }
 
-    @ViewBuilder private var plate: some View { if let ratio { Color.clear.aspectRatio(ratio, contentMode: .fit) } else { Color.clear } }
+    var body: some View {
+        sheet.task(id: Wanted(urls: urls, handed: handed)) { await load() }.accessibilityHidden(true)
+    }
+    private struct Wanted: Equatable { let urls: [URL], handed: Handed? }
+
+    @ViewBuilder private var sheet: some View { if let tape { photo.modifier(Taped(tape: tape)) } else { photo } }
+    private var photo: some View { plate.overlay { picture.modifier(Framed(frame: framing)) } }
+
+    private var shape: CGFloat? { ratio == PhotoFrame.own ? held : ratio }
+    @ViewBuilder private var plate: some View { if let ratio = shape { Color.clear.aspectRatio(ratio, contentMode: .fit) } else { Color.clear } }
 
     @ViewBuilder private var picture: some View {
-        if missing || urls.isEmpty { PhotoFallback(key: key).transition(.identity) } else {
+        if missing || urls.isEmpty && handed == nil { PhotoFallback(key: key).transition(.identity) } else {
             ZStack {
                 if !dry { T.paperLo; Hatch().stroke(T.cobalt.opacity(0.07), lineWidth: 1) }
                 // Le masque est posé avant l'image : arrivée avec lui, elle n'aurait pas de départ d'où monter.
@@ -202,20 +218,96 @@ struct PrintedPhoto: View {
     }
 
     private func load() async {
+        if let handed {
+            if let given = handed.image { await show(given) }
+            return
+        }
         for url in urls {
             if let loaded = await RemoteImage.load(url) {
-                guard !Task.isCancelled else { return }
-                image = loaded; missing = false
-                if shown == 0 { withAnimation(still ? nil : Motion.print) { shown = 1 } } // une vignette devenue grande photo ne se réimprime pas
-                if !dry {
-                    try? await Task.sleep(nanoseconds: 400_000_000)
-                    if !Task.isCancelled { dry = true } // interrompue en pleine impression, elle garde son papier : la lecture suivante l'ôtera
-                }
+                if !Task.isCancelled { await show(loaded) }
                 return
             }
             if Task.isCancelled { return }
         }
         if image == nil { missing = !urls.isEmpty } // l'ancienne taille reste plutôt qu'un dessin
+    }
+    private func show(_ arrived: UIImage) async {
+        image = arrived; missing = false
+        if shown == 0 { withAnimation(still ? nil : Motion.print) { shown = 1 } } // une vignette devenue grande photo ne se réimprime pas
+        if !dry {
+            try? await Task.sleep(nanoseconds: 400_000_000)
+            if !Task.isCancelled { dry = true } // interrompue en pleine impression, elle garde son papier : la lecture suivante l'ôtera
+        }
+    }
+}
+
+// MARK: Scotcher
+
+private struct Tape: Equatable { var tilt: Double, when: Bool; static let border: CGFloat = 5 }
+
+/// Le tirage posé sur une page. Il pivote sous son scotch en se posant (M9), comme les titres scotchés.
+private struct Taped: ViewModifier {
+    let tape: Tape
+    /// 0 : pas encore là. 1 : posé.
+    @State private var laid: Double
+    @Environment(\.accessibilityReduceMotion) private var still
+    @Environment(\.accessibilityReduceTransparency) private var opaque
+    @Environment(\.dynamicTypeSize) private var type
+
+    init(tape: Tape) { self.tape = tape; _laid = State(initialValue: tape.when ? 1 : 0) }
+
+    func body(content: Content) -> some View {
+        let tilt = type.isAccessibilitySize ? 0 : tape.tilt // très grand texte : rien de penché
+        paper(content).modifier(Laying(p: laid, part: .paper))
+            .overlay { strip(1 - 1.5 * tilt) }
+            .rotationEffect(.degrees(tilt))
+            .onChange(of: tape.when) { on in
+                if on { withAnimation(still ? nil : Motion.scene(0.78)) { laid = 1 } } else { laid = 0 }
+            }
+    }
+    private func paper(_ content: Content) -> some View {
+        content.padding(Tape.border).background(T.paperHi).background { Rectangle().fill(T.espresso.opacity(0.28)).offset(x: 2, y: 3) }
+    }
+    private func strip(_ lean: Double) -> some View {
+        GeometryReader { g in
+            TapeStrip(opaque: opaque).frame(width: min(g.size.width * 0.51, 64), height: 16)
+                .modifier(Laying(p: laid, part: .tape))
+                .rotationEffect(.degrees(lean)).offset(y: -9).frame(width: g.size.width)
+        }
+    }
+}
+
+/// Le ruban des titres scotchés (Papier.swift), à la taille d'un tirage.
+private struct TapeStrip: View {
+    let opaque: Bool
+    var body: some View {
+        Color(hex: 0xFADE9A).opacity(opaque ? 1 : 0.86)
+            .overlay { Ends().stroke(T.cobalt.opacity(0.25), style: StrokeStyle(lineWidth: 1, dash: [3, 2])) }
+    }
+    private struct Ends: Shape {
+        func path(in r: CGRect) -> Path {
+            Path { p in for x in [r.minX + 0.5, r.maxX - 0.5] { p.move(to: CGPoint(x: x, y: r.minY)); p.addLine(to: CGPoint(x: x, y: r.maxY)) } }
+        }
+    }
+}
+
+/// `sl-land` et `sl-tape` du site, comme `TapedTitle` : le papier tombe et se balance, le scotch claque quand il touche. À 0, rien.
+private struct Laying: ViewModifier, Animatable {
+    enum Part { case paper, tape }
+    var p: Double
+    let part: Part
+    var animatableData: Double { get { p } set { p = newValue } }
+
+    private static let swing = Keys([(0, -7, .contact), (0.26, 0, .out), (0.42, 2.6, .inOut), (0.6, -1.4, .inOut), (0.78, 0.7, .inOut), (0.9, -0.3, .inOut), (1, 0, .inOut)])
+    private static let drop = Keys([(0, -14, .contact), (0.26, 0, .out), (1, 0, .out)])
+
+    func body(content: Content) -> some View {
+        let paper = part == .paper, stuck = paper ? 1 : span(p, 0.2 / 0.78, 0.36 / 0.78)
+        content
+            .scaleEffect(CGFloat(1.5 - 0.5 * Ease.contact(stuck)))
+            .opacity(p > 0 && stuck > 0 ? 1 : 0)
+            .rotationEffect(.degrees(paper ? Self.swing(p) : 0), anchor: .top)
+            .offset(y: paper ? CGFloat(Self.drop(p)) : 0)
     }
 }
 
@@ -243,7 +335,7 @@ struct PhotoFallback: View {
                     for i in 0..<3 { let y = top + disc * (0.957 + 0.1 * CGFloat(i)); p.move(to: CGPoint(x: 0, y: y)); p.addLine(to: CGPoint(x: g.size.width, y: y)) }
                 }
                 .stroke(T.cobalt.opacity(0.28), lineWidth: 1)
-                Circle().fill(odd ? T.crema : T.miel).overlay { GrainView(odd ? .coffeeBreak : .lookout).frame(width: disc * 0.82) }
+                Circle().fill(odd ? T.crema : T.miel).overlay { GrainView(odd ? .coffeeBreak : .lookout).frame(width: disc * 0.957).offset(y: disc * -0.036) } // 134 pour un rond de 140, les pieds au comptoir
                     .frame(width: disc, height: disc).offset(y: top)
             }
         }
@@ -370,21 +462,22 @@ private final class PhotoProbe: UIView {
 }
 
 private struct ProbeView: UIViewRepresentable {
-    let flight: PhotoFlight, route: CafeRoute, landing: Bool, urls: [URL], focus: UnitPoint, framing: PhotoFrame, ready: Bool
+    let flight: PhotoFlight, route: CafeRoute, landing: Bool, urls: [URL], focus: UnitPoint, framing: PhotoFrame, ready: Bool, border: CGFloat
     func makeUIView(context: Context) -> PhotoProbe { let view = PhotoProbe(); view.isUserInteractionEnabled = false; view.backgroundColor = .clear; return view }
     func updateUIView(_ view: PhotoProbe, context: Context) {
-        view.flight = flight; view.landing = landing; view.urls = urls; view.focus = focus; view.blade = framing.blade; view.margin = framing.margin; view.ready = ready
+        view.flight = flight; view.landing = landing; view.urls = urls; view.focus = focus; view.blade = framing.blade; view.margin = framing.margin + border; view.ready = ready
         if view.route != route { view.route = route; view.setNeedsLayout() }
     }
 }
 
 private struct PhotoSpot: ViewModifier {
     let route: CafeRoute?, landing: Bool, urls: [URL], focus: UnitPoint, framing: PhotoFrame, ready: Bool
+    var border: CGFloat = 0 // le papier d'un tirage : la photo part de son bord à elle
     @Environment(\.photoFlight) private var flight
     func body(content: Content) -> some View {
         if PhotoFlight.flies, let flight, let route {
             content.modifier(Leaving(flight: flight, route: route, landing: landing))
-                .background { ProbeView(flight: flight, route: route, landing: landing, urls: urls, focus: focus, framing: framing, ready: ready) }
+                .background { ProbeView(flight: flight, route: route, landing: landing, urls: urls, focus: focus, framing: framing, ready: ready, border: border) }
         } else { content }
     }
 }
@@ -411,9 +504,12 @@ extension View {
     func photoFlights() -> some View { modifier(FlightDeck()) }
 }
 extension PrintedPhoto {
-    /// `photoSource`, avec l'adresse, le point et la découpe de cette photo.
-    func source(of route: CafeRoute?) -> some View { photoSource(route, urls: urls, focus: focus, framing: framing) }
-    func landing(for route: CafeRoute?, ready: Bool = true) -> some View { photoLanding(route, urls: urls, focus: focus, framing: framing, ready: ready) }
+    /// `photoSource`, avec l'adresse, le point, la découpe et le bord de cette photo.
+    func source(of route: CafeRoute?) -> some View { modifier(PhotoSource(id: route)).modifier(spot(route, landing: false)) }
+    func landing(for route: CafeRoute?, ready: Bool = true) -> some View { modifier(spot(route, landing: true, ready: ready)) }
+    private func spot(_ route: CafeRoute?, landing: Bool, ready: Bool = true) -> PhotoSpot {
+        PhotoSpot(route: route, landing: landing, urls: urls, focus: focus, framing: framing, ready: ready, border: tape == nil ? 0 : Tape.border)
+    }
 }
 
 private struct FlightDeck: ViewModifier {
@@ -492,6 +588,7 @@ struct AmePhotoDemo: View {
     @State private var cafes: [Cafe] = []
     @State private var path: [CafeRoute] = []
     @State private var round = 0
+    @State private var posed = false
     @Namespace private var space
 
     var body: some View {
@@ -506,20 +603,31 @@ struct AmePhotoDemo: View {
                     }
                     if let cafe = cafes.first(where: { $0.slug == "grain-liege" }) ?? cafes.first {
                         part("Le même sujet, au centre puis à 85 %") {
-                            PrintedPhoto(cafe.photo, key: cafe.slug, ratio: 1.6)
-                            PrintedPhoto(cafe.photo, key: cafe.slug, focus: UnitPoint(x: 0.5, y: 0.85), ratio: 1.6)
+                            PrintedPhoto(cafe.photo, key: cafe.slug, ratio: PhotoFrame.landscape)
+                            PrintedPhoto(cafe.photo, key: cafe.slug, focus: UnitPoint(x: 0.5, y: 0.85), ratio: PhotoFrame.landscape)
                         }
-                        part("4:5, 1:1, 3:2") {
+                        part("4:5, 1:1, 1,34") {
                             HStack(alignment: .top, spacing: T.s2) { ForEach([PhotoFrame.portrait, PhotoFrame.square, PhotoFrame.landscape], id: \.self) { PrintedPhoto(cafe.photo, key: cafe.slug, ratio: $0) } }
                         }
                     }
                     part("Les trois découpes, l'enseigne") {
                         HStack(spacing: T.s3) { ForEach([PhotoFrame.cut(0), .cut(1), .cut(2), .sign], id: \.self) { PrintedPhoto(cafes.last?.photo, key: "demo", framing: $0) } }
                     }
+                    part("Le format de chaque photo") {
+                        HStack(alignment: .top, spacing: T.s3) { ForEach(cafes.prefix(4), id: \.id) { PrintedPhoto($0.photo, key: $0.slug) } }
+                    }
+                    part("Le tirage : posé, puis une photo donnée") {
+                        HStack(spacing: T.s5) {
+                            PrintedPhoto(cafes.first?.photo, key: "demo", width: 320, ratio: nil).taped(5).frame(width: 86, height: 108)
+                            PrintedPhoto(image: UIImage(named: "Splash"), ratio: 4 / 3).taped(-2.5, when: posed).frame(width: 168)
+                        }
+                        .padding(.vertical, T.s3)
+                        Button(posed ? "Ôter" : "Poser") { posed.toggle() }.buttonStyle(ActStyle())
+                    }
                     part("Les étiquettes") { ForEach(PhotoMark.allCases, id: \.self) { PhotoTag(mark: $0) } }
                     part("Sans photo") {
                         HStack(alignment: .top, spacing: T.s3) { PrintedPhoto(urls: [], key: "a"); PrintedPhoto(urls: [], key: "b"); PrintedPhoto(urls: [], key: "a", ratio: PhotoFrame.square) }
-                        PrintedPhoto(urls: [], key: "b", ratio: 1.6)
+                        PrintedPhoto(urls: [], key: "b", ratio: PhotoFrame.landscape)
                     }
                     part("Adresse morte, puis papier rayé") {
                         HStack { PrintedPhoto(urls: [Site.base.appendingPathComponent("media/absente.webp")], key: "a"); T.paperLo.overlay { Hatch().stroke(T.cobalt.opacity(0.07), lineWidth: 1) }.clipped().aspectRatio(0.8, contentMode: .fit) }

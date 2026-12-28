@@ -24,6 +24,14 @@ enum Tone: CaseIterable {
         case .praline, .tomate: T.espresso
         }
     }
+    /// Un titre en Bowlby, à partir de 20 pt. Seule différence avec `ink` : le Cobalt est permis sur Praline (4,23:1), pas en petit texte.
+    var title: Color {
+        switch self {
+        case .crema, .miel, .praline: T.cobalt
+        case .cobalt: T.crema
+        case .tomate: T.espresso
+        }
+    }
     /// Le feutre : tomate sur le papier, et ce qui tranche ailleurs.
     var mark: Color {
         switch self {
@@ -37,15 +45,17 @@ enum Tone: CaseIterable {
 
 // MARK: Le titre scotché
 
-/// Les trois tailles d'un titre scotché. `section` est celle des h2 du site ; `lead` et `poster`, celles de ses rubriques en aplat.
-enum TapedSize {
-    case section, lead, poster
-    fileprivate var font: Font { switch self { case .section: .section; case .lead: .lead; case .poster: .poster } }
-    fileprivate var points: CGFloat { switch self { case .section: DesignTokens.fsSection; case .lead: DesignTokens.fsLg; case .poster: DesignTokens.fsPoster } }
-    fileprivate var style: Font.TextStyle { switch self { case .section: .title3; case .lead: .title2; case .poster: .title } }
+/// Les tailles d'un titre scotché. `section` est celle des h2 du site ; `lead` et `poster`, celles de ses rubriques en aplat ;
+/// `points`, une taille de Bowlby One donnée par la composition (13 à 62).
+enum TapedSize: Equatable {
+    case section, lead, poster, points(CGFloat)
+    fileprivate var font: Font { switch self { case .section: .section; case .lead: .lead; case .poster: .poster; case .points(let n): .custom("BowlbyOne-Regular", size: n, relativeTo: style) } }
+    fileprivate var points: CGFloat { switch self { case .section: DesignTokens.fsSection; case .lead: DesignTokens.fsLg; case .poster: DesignTokens.fsPoster; case .points(let n): n } }
+    fileprivate var style: Font.TextStyle { switch self { case .section: .title3; case .lead: .title2; case .poster: .title; case .points(let n): n < DesignTokens.fsLg ? .title3 : n < DesignTokens.fsPoster ? .title2 : .title } }
 }
 
 /// Un titre de section : une étiquette de papier déchiré, scotchée de travers. Papier clair et encre Cobalt sur tous les aplats, comme sur le site.
+/// Trop long, il passe à la ligne et s'équilibre ; un retour à la ligne dans le texte impose la coupe.
 /// Il se pose quand il entre à l'écran ; déjà là à l'ouverture, il se balance seulement. Sous le doigt, il se balance encore : dans un bouton,
 /// ajouter `.allowsHitTesting(false)`. `when: false` le fait attendre son tour dans une scène.
 struct TapedTitle: View {
@@ -71,7 +81,7 @@ struct TapedTitle: View {
             else { label(type) }
         }
         .onTapGesture { if stage == .posed, !still, calm < Date() { play(.swing, 0.55) } }
-        .accessibilityElement(children: .ignore).accessibilityLabel(text).accessibilityAddTraits(.isHeader)
+        .accessibilityElement(children: .ignore).accessibilityLabel(PosterCut.spoken(text)).accessibilityAddTraits(.isHeader)
         .onSight { seen = $0; settle(seen: $0, when: when) }
         .onChange(of: when) { settle(seen: seen, when: $0) }
     }
@@ -106,13 +116,9 @@ private struct TapedLabel: View {
         self.text = text; self.tone = tone; self.tilt = tilt; self.size = size; self.tight = tight; self.scene = scene; self.turn = turn; self.sway = sway
         _s = ScaledMetric(wrappedValue: size.points, relativeTo: size.style)
     }
-    /// Un signe seul ne passe jamais à la ligne.
-    private var words: [String] {
-        ["?", "!", ":", ";", "»"].reduce(text.poster) { $0.replacingOccurrences(of: " \($1)", with: "\u{00A0}\($1)") }.split(separator: " ").map(String.init)
-    }
     var body: some View {
-        let words = self.words
-        TitleLines(align: align, tight: tight) { ForEach(words.indices, id: \.self) { Text(words[$0]).lineLimit(1).minimumScaleFactor(0.5) } }
+        let rows = PosterCut.words(text), words = rows.flatMap { $0 }
+        TitleLines(align: align, tight: tight, rows: rows.map(\.count)) { ForEach(words.indices, id: \.self) { Text(words[$0]).lineLimit(1).minimumScaleFactor(0.5) } }
             .font(size.font).foregroundStyle(T.cobalt)
             .padding(.top, 0.548 * s).padding(.horizontal, 0.655 * s).padding(.bottom, 0.238 * s)
             .background(T.paperHi).clipShape(TornEdge(.horizontal, depth: 6 * max(1, s / DesignTokens.fsSection)))
@@ -166,8 +172,11 @@ private struct TitleLines: Layout {
     let align: TextAlignment
     /// Sans largeur imposée : celle du mot le plus long, ce que ViewThatFits compare, plutôt que tout sur une ligne.
     let tight: Bool
-    /// En hauteurs de ligne de Bowlby One (1,566 fois sa taille) : 1,12 cadratin du site, et son espace.
-    private static let line: CGFloat = 0.851, gap: CGFloat = 0.223
+    /// Les mots de chaque ligne écrite : une coupe demandée ne se referme pas.
+    let rows: [Int]
+    /// En hauteurs de ligne de Bowlby One (1,566 fois sa taille) : la première ligne, 1,12 cadratin du site ; les suivantes, 1,2 fois la taille,
+    /// le moins où un É ne touche pas la ligne du dessus ; et l'espace.
+    private static let line: CGFloat = 0.851, step: CGFloat = 0.766, gap: CGFloat = 0.223
     private typealias Row = (words: Range<Int>, width: CGFloat)
 
     func makeCache(subviews: Subviews) -> [CGSize] { subviews.map { $0.sizeThatFits(.unspecified) } }
@@ -175,9 +184,10 @@ private struct TitleLines: Layout {
     private func tall(_ words: [CGSize]) -> CGFloat { words.map(\.height).max() ?? 0 }
     private func fill(_ words: [CGSize], _ width: CGFloat) -> [Row] {
         let gap = tall(words) * Self.gap
-        var rows: [Row] = []
+        var rows: [Row] = [], first = Set<Int>(), n = 0
+        for count in self.rows { first.insert(n); n += count }
         for i in words.indices {
-            if let last = rows.last, last.width + gap + words[i].width <= width { rows[rows.count - 1] = (last.words.lowerBound..<(i + 1), last.width + gap + words[i].width) }
+            if let last = rows.last, !first.contains(i), last.width + gap + words[i].width <= width { rows[rows.count - 1] = (last.words.lowerBound..<(i + 1), last.width + gap + words[i].width) }
             else { rows.append((i..<(i + 1), words[i].width)) }
         }
         return rows
@@ -191,7 +201,7 @@ private struct TitleLines: Layout {
     }
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout [CGSize]) -> CGSize {
         let room = proposal.width ?? (tight ? 0 : .infinity), rows = balance(cache, room), h = tall(cache), widest = rows.map(\.width).max() ?? 0
-        return CGSize(width: tight ? widest : min(widest, max(room, h)), height: h * Self.line * CGFloat(rows.count))
+        return CGSize(width: tight ? widest : min(widest, max(room, h)), height: h * (Self.line + Self.step * CGFloat(max(0, rows.count - 1))))
     }
     func placeSubviews(in b: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout [CGSize]) {
         let h = tall(cache), over = h * (1 - Self.line) / 2
@@ -200,7 +210,7 @@ private struct TitleLines: Layout {
             var x = b.minX + (align == .center ? free / 2 : align == .trailing ? free : 0)
             for i in row.words {
                 let long = cache[i].width > b.width + 0.5 // un mot plus large que l'écran : il se réduit
-                subviews[i].place(at: CGPoint(x: x, y: b.minY + h * Self.line * CGFloat(n) - over), proposal: long ? ProposedViewSize(width: b.width, height: h) : .unspecified)
+                subviews[i].place(at: CGPoint(x: x, y: b.minY + h * Self.step * CGFloat(n) - over), proposal: long ? ProposedViewSize(width: b.width, height: h) : .unspecified)
                 x += cache[i].width + h * Self.gap
             }
         }
@@ -211,31 +221,72 @@ private struct TitleLines: Layout {
 
 /// Un papier déchiré sur les bords choisis, net sur les autres. Les dents sont celles de l'étiquette du site, répétées sur un long bord :
 /// toujours les mêmes, d'une ouverture à l'autre. `T.cobalt.clipShape(TornEdge(.bottom))` ferme un aplat.
+/// Avec `seed`, une déchirure plus libre, propre à un café ou à un titre, et toujours la même pour lui : `TornEdge.seed(cafe.id)`.
+/// Pour voir la fibre du papier le long du bord : `.torn(…)`.
 struct TornEdge: Shape {
     let edges: Edge.Set
     /// La plus grande dent, prise dans le cadre.
     let depth: CGFloat
-    init(_ edges: Edge.Set = .bottom, depth: CGFloat = 6) { self.edges = edges; self.depth = depth }
+    let seed: Int?
+    /// La feuille du dessus s'arrête 4 pt avant le bord ; celle du dessous s'effiloche de 0 à 2 pt : il en paraît 2 à 4.
+    fileprivate enum Sheet { case only, over, under }
+    fileprivate var sheet = Sheet.only
+
+    init(_ edges: Edge.Set = .bottom, depth: CGFloat = 6, seed: Int? = nil) { self.edges = edges; self.depth = depth; self.seed = seed }
+    fileprivate init(_ edges: Edge.Set, depth: CGFloat, seed: Int?, sheet: Sheet) { self.init(edges, depth: depth, seed: seed); self.sheet = sheet }
+
+    /// La graine d'un identifiant, la même d'un lancement à l'autre, ce que `hashValue` n'est pas.
+    static func seed(_ id: String) -> Int { id.utf16.reduce(7) { ($0 * 31 + Int($1)) % 99_991 } }
 
     /// Où, le long du bord, et combien de la profondeur.
     private static let right: [(CGFloat, CGFloat)] = [(0, 4), (0.16, 0), (0.33, 5), (0.5, 1), (0.68, 6), (0.84, 0), (1, 3)]
     private static let left: [(CGFloat, CGFloat)] = [(0, 5), (0.18, 0), (0.35, 6), (0.52, 1), (0.7, 5), (0.86, 0), (1, 4)]
-    private func teeth(_ torn: Bool, _ bites: [(CGFloat, CGFloat)], _ length: CGFloat) -> [CGPoint] {
+    private func teeth(_ torn: Bool, _ bites: [(CGFloat, CGFloat)], _ length: CGFloat, _ side: Int) -> [CGPoint] {
         guard torn else { return [CGPoint(x: 0, y: 0), CGPoint(x: length, y: 0)] }
+        let edge = seed.map { rip($0 &+ side, length) } ?? regular(bites, length)
+        switch sheet {
+        case .only: return edge
+        case .over: return edge.map { CGPoint(x: $0.x, y: $0.y + 4) }
+        case .under: return edge.enumerated().map { CGPoint(x: $1.x, y: $1.y + CGFloat($0 * 37 % 5) * 0.5) }
+        }
+    }
+    /// Une main qui déchire : le bord dérive, et tremble tous les 4 à 16 pt.
+    private func rip(_ seed: Int, _ length: CGFloat) -> [CGPoint] {
+        var state = abs(seed % 200_003) * 7919 + 13, x: CGFloat = 0, drift: CGFloat = 0, points: [CGPoint] = []
+        func next() -> CGFloat { state = state * 16_807 % 2_147_483_647; return CGFloat(state) / 2_147_483_647 }
+        while x < length {
+            drift = max(-1, min(1, drift + (next() - 0.5) * 0.9))
+            let bite = 0.5 + drift * 0.36 + (next() - 0.5) * 0.34
+            points.append(CGPoint(x: x, y: max(0, min(1, bite)) * depth))
+            x += 11 * (0.35 + next() * 1.1)
+        }
+        return points + [CGPoint(x: length, y: depth / 2)]
+    }
+    private func regular(_ bites: [(CGFloat, CGFloat)], _ length: CGFloat) -> [CGPoint] {
         let turns = max(1, Int((length / 160).rounded())), step = length / CGFloat(turns)
-        return (0..<turns).flatMap { n in
-            (n == turns - 1 ? bites[...] : bites.dropLast()).map { CGPoint(x: (CGFloat(n) + $0.0) * step, y: $0.1 / 6 * depth) }
+        return (0..<turns).flatMap { n -> [CGPoint] in
+            let start = CGFloat(n) * step, part = n == turns - 1 ? bites[...] : bites.dropLast()
+            return part.map { CGPoint(x: start + $0.0 * step, y: $0.1 / 6 * depth) }
         }
     }
     func path(in r: CGRect) -> Path {
         let leading = edges.contains(.leading), trailing = edges.contains(.trailing)
         // Un coin appartient au côté déchiré ; sinon, au haut ou au bas.
-        func across(_ torn: Bool, _ bites: [(CGFloat, CGFloat)]) -> ArraySlice<CGPoint> { teeth(torn, bites, r.width).dropFirst(leading ? 1 : 0).dropLast(trailing ? 1 : 0) }
-        var points = across(edges.contains(.top), Self.left).map { CGPoint(x: r.minX + $0.x, y: r.minY + $0.y) }
-        if trailing { points += teeth(true, Self.right, r.height).map { CGPoint(x: r.maxX - $0.y, y: r.minY + $0.x) } }
-        points += across(edges.contains(.bottom), Self.right).reversed().map { CGPoint(x: r.minX + $0.x, y: r.maxY - $0.y) }
-        if leading { points += teeth(true, Self.left, r.height).reversed().map { CGPoint(x: r.minX + $0.y, y: r.minY + $0.x) } }
+        func across(_ torn: Bool, _ bites: [(CGFloat, CGFloat)], _ side: Int) -> ArraySlice<CGPoint> { teeth(torn, bites, r.width, side).dropFirst(leading ? 1 : 0).dropLast(trailing ? 1 : 0) }
+        var points = across(edges.contains(.top), Self.left, 0).map { CGPoint(x: r.minX + $0.x, y: r.minY + $0.y) }
+        if trailing { points += teeth(true, Self.right, r.height, 1).map { CGPoint(x: r.maxX - $0.y, y: r.minY + $0.x) } }
+        points += across(edges.contains(.bottom), Self.right, 2).reversed().map { CGPoint(x: r.minX + $0.x, y: r.maxY - $0.y) }
+        if leading { points += teeth(true, Self.left, r.height, 3).reversed().map { CGPoint(x: r.minX + $0.y, y: r.minY + $0.x) } }
         return Path { $0.addLines(points); $0.closeSubpath() }
+    }
+}
+
+extension View {
+    /// Déchire la vue sur ces bords, et laisse voir la fibre claire du papier. `fibre: nil` : l'encre va jusqu'au bord.
+    /// Le bandeau d'une fiche : `T.cobalt.torn(.top, depth: 12, seed: TornEdge.seed(cafe.id))`.
+    func torn(_ edges: Edge.Set = .bottom, depth: CGFloat = 12, seed: Int? = nil, fibre: Color? = T.paperHi) -> some View {
+        clipShape(TornEdge(edges, depth: depth, seed: seed, sheet: fibre == nil ? .only : .over))
+            .background { if let fibre { TornEdge(edges, depth: depth, seed: seed, sheet: .under).fill(fibre) } }
     }
 }
 
@@ -518,6 +569,8 @@ struct AmePapierDemo: View {
                     Checker(tone: tone)
                 }
                 T.cobalt.frame(height: 90).clipShape(TornEdge(.bottom, depth: 10))
+                T.miel.frame(height: 60)
+                T.cobalt.frame(height: 90).torn(.top, seed: TornEdge.seed("kito-cafe")).padding(.top, -12)
                 Button("Rejouer") { again += 1 }.buttonStyle(ActStyle(main: true)).padding(T.s4)
                 Color.clear.frame(height: 700) // sous la ligne : le dernier titre se pose en arrivant
                 TapedTitle("Les villes du guide").padding(T.s4)
@@ -535,6 +588,7 @@ private struct PaperSheet: View {
             TapedTitle("Offres", tone: tone)
             TapedTitle("Pour le café de spécialité", tone: tone, size: .poster)
             TapedTitle("Comme d’hab ?", tone: tone, tilt: 1.5, size: .lead)
+            TapedTitle("À découvrir\nà Liège", tone: tone, size: .points(26))
             TapedTitle("Un café au nom vraiment très long, antenne de la rue Saint-Adalbert", tone: tone)
             Flow(spacing: T.s5) { ForEach(Scribble.Kind.allCases, id: \.self) { Scribble($0, width: $0 == .underline || $0 == .circle ? 160 : 48, tone: tone, delay: 0.6) } }
             HStack(spacing: T.s4) { ForEach(Trame.Kind.allCases, id: \.self) { Trame($0, tone: tone).frame(height: 72) } }

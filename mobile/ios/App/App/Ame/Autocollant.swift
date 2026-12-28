@@ -17,8 +17,11 @@ enum StickerBlade {
     /// La marge de papier autour de l'encre, et le creux que la lame saute, en fractions du côté du dessin.
     static let margin: CGFloat = 0.032, leap: CGFloat = 0.075
 
-    /// `filled` nil : le sticker. Sinon son emplacement, en creux dans la feuille, rempli de Miel à cette part (0 à 1).
-    static func cut(_ art: CGImage, pixels n: Int, filled: Double? = nil) -> DieCut? {
+    /// Le sticker en couleurs ; son emplacement en creux, rempli de Miel à cette part (0 à 1) ; ou son dessin imprimé d'avance, en une encre.
+    /// `line` : le trait de coupe de cette impression, en fractions du côté ; `strong` : le contraste accru.
+    enum Finish: Equatable, Sendable { case sticker, hollow(Double), oneInk(line: CGFloat, strong: Bool = false) }
+
+    static func cut(_ art: CGImage, pixels n: Int, finish: Finish = .sticker) -> DieCut? {
         guard n > 8 else { return nil }
         let side = CGFloat(n), jump = Float(side * leap), rim = jump - Float(side * margin), pad = Int(jump.rounded(.up)) + 2, w = n + 2 * pad, count = w * w
         guard let space = CGColorSpace(name: CGColorSpace.sRGB),
@@ -45,11 +48,19 @@ enum StickerBlade {
             if paper[i] >= 0.5 { top = min(top, i / w); bottom = max(bottom, i / w); reach = max(reach, i / w + i % w) }
         }
 
+        if case .oneInk(let line, let strong) = finish {
+            // Le trait suit le dehors seulement : un petit creux refermé par la lame n'en a pas.
+            let rimmed = distances(to: (0..<count).map { seen[$0] && paper[$0] < 0.5 }, w)
+            imprint(px, paper: paper, edge: rimmed, line: Float(side * line), strong: strong)
+            return ctx.makeImage().map { DieCut(image: UIImage(cgImage: $0), span: CGFloat(w) / side, reach: CGFloat(reach) / CGFloat(w)) }
+        }
+
         // Tout se peint en un passage. Le sticker : l'encre, sur le papier, sur la tranche. Le trou : un fond d'ombre, plus noir sous le bord d'où vient la lumière.
         let edge = max(1, Int((side * 0.008).rounded())), deep = max(1, Int((side * 0.022).rounded()))
         let hi = parts(DesignTokens.paperHi), ink = parts(DesignTokens.espresso), miel = parts(DesignTokens.miel)
         let slice = zip(parts(DesignTokens.paperLo), ink).map { 0.75 * $0 + 0.25 * $1 } // la tranche : le papier foncé, à l'ombre
-        let level = filled.map { Double(bottom) + 1 - min(1, max(0, $0)) * Double(bottom + 1 - top) }
+        var level: Double?
+        if case .hollow(let filled) = finish { level = Double(bottom) + 1 - min(1, max(0, filled)) * Double(bottom + 1 - top) }
         for i in 0..<count {
             let s = paper[i], under = (i >= edge * w ? paper[i - edge * w] : 0) * (1 - s), p = i * 4
             if s == 0, under == 0 { px[p] = 0; px[p + 1] = 0; px[p + 2] = 0; px[p + 3] = 0; continue }
@@ -70,6 +81,37 @@ enum StickerBlade {
         }
         guard let made = ctx.makeImage() else { return nil }
         return DieCut(image: UIImage(cgImage: made), span: CGFloat(w) / side, reach: CGFloat(reach) / CGFloat(w))
+    }
+
+    /// La place vide : un papier un ton plus foncé que la feuille.
+    private static let bed: UInt32 = 0xEBE2CD
+
+    /// Une seule encre Cobalt sur le papier de la place. Les gris du dessin s'étirent d'abord d'un bout à l'autre : sans cela, un rouge et un vert
+    /// voisins donnent le même gris, et le sticker n'est plus qu'une tache.
+    private static func imprint(_ px: UnsafeMutablePointer<UInt8>, paper: [Float], edge: [Float], line: Float, strong: Bool) {
+        func gray(_ p: Int) -> Int { (54 * Int(px[p]) + 183 * Int(px[p + 1]) + 19 * Int(px[p + 2])) >> 8 }
+        var tally = [Int](repeating: 0, count: 256), solid = 0
+        for i in 0..<paper.count where px[i * 4 + 3] > 230 { tally[gray(i * 4)] += 1; solid += 1 }
+        func mark(_ share: Double) -> Float {
+            var sum = 0
+            for (v, n) in tally.enumerated() { sum += n; if Double(sum) >= share * Double(solid) { return Float(v) } }
+            return 255
+        }
+        let dark = mark(0.04), light = max(mark(0.96), dark + 64)
+        let sheet = parts(bed), ink = parts(DesignTokens.cobalt), load: Float = strong ? 0.8 : 0.62, stroke: Float = strong ? 1 : 0.55
+        for i in 0..<paper.count {
+            let p = i * 4, s = paper[i]
+            if s == 0 { px[p] = 0; px[p + 1] = 0; px[p + 2] = 0; px[p + 3] = 0; continue }
+            let alpha = Float(px[p + 3]) / 255, plain = alpha > 0 ? Float(gray(p)) / alpha : 255
+            let g = min(1, max(0, (plain - dark) / (light - dark))), tone = g * g * (3 - 2 * g)
+            let inked = load * alpha * (1 - tone), trim = stroke * min(1, max(0, line + 0.5 - edge[i]))
+            for c in 0..<3 {
+                let drawn: Float = sheet[c] * (1 - inked * (1 - ink[c])) // l'encre multiplie le papier
+                let value: Float = drawn * (1 - trim) + ink[c] * trim
+                px[p + c] = UInt8(min(255, 255 * s * value))
+            }
+            px[p + 3] = UInt8(min(255, 255 * s))
+        }
     }
 
     /// Rouge, vert, bleu, et l'opacité pleine.
@@ -115,24 +157,31 @@ enum StickerBlade {
     private static let kept: NSCache<NSString, DieCut> = { let c = NSCache<NSString, DieCut>(); c.totalCostLimit = 64 << 20; return c }()
     private static func pixels(_ side: CGFloat) -> Int { min(560, max(48, Int((side * 3).rounded()))) }
     private static func isPrivate(_ art: String?) -> Bool { art?.hasPrefix("/api/") == true }
-    static func key(_ art: String?, _ side: CGFloat, _ filled: Double?) -> String { "\(art ?? "")#\(pixels(side))#\(filled.map { String(Int(($0 * 100).rounded())) } ?? "")" }
+    static func key(_ art: String?, _ side: CGFloat, _ finish: StickerBlade.Finish) -> String {
+        let end = switch finish {
+        case .sticker: ""
+        case .hollow(let part): "\(Int((part * 100).rounded()))"
+        case .oneInk(_, let strong): strong ? "encre+" : "encre"
+        }
+        return "\(art ?? "")#\(pixels(side))#\(end)"
+    }
 
     /// La part faite, entre 0 et 1. Un objectif encore sans nombre (0 sur 0) reste vide.
     static func part(_ share: Double) -> Double { share.isFinite ? min(1, max(0, share)) : 0 }
 
     /// Déjà découpé : montré dans la même image.
-    static func known(_ art: String?, side: CGFloat, filled: Double? = nil) -> DieCut? { kept.object(forKey: key(art, side, filled) as NSString) }
+    static func known(_ art: String?, side: CGFloat, finish: StickerBlade.Finish = .sticker) -> DieCut? { kept.object(forKey: key(art, side, finish) as NSString) }
 
     /// Pas de dessin, ou pas de réseau : le jeton de la maison. Un emplacement n'essaie jamais de lire un dessin du membre : un secret n'a pas de silhouette.
-    static func cut(_ art: String?, side: CGFloat, filled: Double? = nil) async -> DieCut? {
-        if let hit = known(art, side: side, filled: filled) { return hit }
+    static func cut(_ art: String?, side: CGFloat, finish: StickerBlade.Finish = .sticker) async -> DieCut? {
+        if let hit = known(art, side: side, finish: finish) { return hit }
         var drawn: UIImage?
-        if let art, isPrivate(art) { if filled == nil { drawn = await AppRouter.shared.passport.image(art) } }
+        if let art, isPrivate(art) { if finish == .sticker { drawn = await AppRouter.shared.passport.image(art) } }
         else if let url = Site.media(art) { drawn = await RemoteImage.load(url, side: side) }
         let n = pixels(side), source = drawn?.cgImage ?? token(n)
         guard !Task.isCancelled, let source else { return nil }
-        let made = await Task.detached(priority: .userInitiated) { StickerBlade.cut(source, pixels: n, filled: filled) }.value
-        if let made, !isPrivate(art), drawn != nil || art == nil { kept.setObject(made, forKey: key(art, side, filled) as NSString, cost: (made.image.cgImage?.bytesPerRow ?? 0) * (made.image.cgImage?.height ?? 0)) }
+        let made = await Task.detached(priority: .userInitiated) { StickerBlade.cut(source, pixels: n, finish: finish) }.value
+        if let made, !isPrivate(art), drawn != nil || art == nil { kept.setObject(made, forKey: key(art, side, finish) as NSString, cost: (made.image.cgImage?.bytesPerRow ?? 0) * (made.image.cgImage?.height ?? 0)) }
         return made
     }
 
@@ -184,7 +233,7 @@ struct StickerView: View {
             .frame(width: gauge.size.width, height: gauge.size.height)
             .rotationEffect(.degrees(tilted ? StickerGauge.tilt(id) : 0))
             .contentShape(Rectangle())
-            .task(id: StickerPress.key(art, gauge.side, nil)) { if let made = await StickerPress.cut(art, side: gauge.side), !Task.isCancelled { cut = made } }
+            .task(id: StickerPress.key(art, gauge.side, .sticker)) { if let made = await StickerPress.cut(art, side: gauge.side), !Task.isCancelled { cut = made } }
             .accessibilityElement(children: .ignore).accessibilityLabel(label ?? "").accessibilityAddTraits(.isImage).accessibilityHidden(label == nil)
     }
 }
@@ -240,23 +289,31 @@ private struct FoldedCorner: View {
 
 // MARK: L'emplacement
 
-/// La place d'un sticker pas encore gagné : sa silhouette en creux dans la feuille. `share` : la part déjà faite, un aplat Miel qui monte.
-/// Pour un sticker dont le nom est public seulement. Un secret n'a pas d'emplacement ; sans dessin public, le creux est un simple rond.
+/// La place d'un sticker pas encore gagné, à la taille exacte du sticker qui viendra. Son nom est public : un secret n'a pas de place, il n'y a que
+/// le jeton « ? ». Le compte (« 3/5 ») s'écrit à côté, jamais ici.
 struct StickerSlot: View {
+    /// `oneInk` : l'album imprimé d'avance, le dessin public en une encre Cobalt pâle, droit. `hollow` : le trou dans la feuille, de travers comme
+    /// le sticker qui y tombera, avec `share` en aplat Miel qui monte.
+    enum Style { case oneInk, hollow }
     let art: String?
     let id: String
     var side: CGFloat = 96
     var share = 0.0
+    var style = Style.oneInk
     var label: String?
+    @Environment(\.colorSchemeContrast) private var contrast
     @State private var cut: DieCut?
 
+    /// Le trait de coupe fait 1,1 pt, quelle que soit la taille.
+    private func finish(_ real: CGFloat) -> StickerBlade.Finish { style == .hollow ? .hollow(StickerPress.part(share)) : .oneInk(line: 1.1 / max(1, real), strong: contrast == .increased) }
+
     var body: some View {
-        let gauge = StickerGauge(art, side), part = StickerPress.part(share)
-        ZStack { if let cut = cut ?? StickerPress.known(art, side: gauge.side, filled: part) { StickerPrint(cut: cut, side: gauge.side).offset(gauge.offset) } }
+        let gauge = StickerGauge(art, side), finish = finish(gauge.side)
+        ZStack { if let cut = cut ?? StickerPress.known(art, side: gauge.side, finish: finish) { StickerPrint(cut: cut, side: gauge.side).offset(gauge.offset) } }
             .frame(width: gauge.size.width, height: gauge.size.height)
-            .rotationEffect(.degrees(StickerGauge.tilt(id))) // l'angle du sticker qui viendra : il tombe juste dans son trou
+            .rotationEffect(.degrees(style == .hollow ? StickerGauge.tilt(id) : 0))
             .contentShape(Rectangle())
-            .task(id: StickerPress.key(art, gauge.side, part)) { if let made = await StickerPress.cut(art, side: gauge.side, filled: part), !Task.isCancelled { cut = made } }
+            .task(id: StickerPress.key(art, gauge.side, finish)) { if let made = await StickerPress.cut(art, side: gauge.side, finish: finish), !Task.isCancelled { cut = made } }
             .accessibilityElement(children: .ignore).accessibilityLabel(label ?? "").accessibilityAddTraits(.isImage).accessibilityHidden(label == nil)
     }
 }
@@ -443,8 +500,9 @@ struct AmeAutocollantDemo: View {
                     Button("Rejouer") { done = false; round += 1 }.buttonStyle(ActStyle(main: true))
                     Button("Passer") { done = true }.buttonStyle(ActStyle())
                 }
-                part("À gagner", T.paperHi, T.cobalt) { slots }
-                part("Les emplacements sur Cobalt", T.cobalt, T.crema) { slots }
+                part("À gagner", T.crema, T.cobalt) { slots(.oneInk) }
+                part("En creux", T.paperHi, T.cobalt) { slots(.hollow) }
+                part("Les emplacements sur Cobalt", T.cobalt, T.crema) { slots(.oneInk) }
                 part(picked ?? "Une feuille de 120", T.cobalt, T.crema) {
                     StickerSheetLayout(calm: size.isAccessibilitySize) {
                         ForEach(Self.many) { p in
@@ -458,11 +516,11 @@ struct AmeAutocollantDemo: View {
         .background(T.crema.ignoresSafeArea())
     }
 
-    private var slots: some View {
+    private func slots(_ style: StickerSlot.Style) -> some View {
         StickerSheetLayout(rowGap: T.s4, gap: T.s2, calm: true) {
             ForEach(0..<6, id: \.self) { i in
                 VStack(spacing: T.s1) {
-                    StickerSlot(art: i == 5 ? nil : Self.arts[4 + i * 7], id: "vide-\(i)", share: Double(i) / 6)
+                    StickerSlot(art: i == 5 ? nil : Self.arts[4 + i * 7], id: "vide-\(i)", share: Double(i) / 6, style: style)
                     Text("\(i) sur 6").font(.footnote.weight(.semibold).monospacedDigit())
                 }
                 .accessibilityElement(children: .combine).sheetSeed("vide-\(i)")
