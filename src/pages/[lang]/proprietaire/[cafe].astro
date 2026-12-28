@@ -1,5 +1,6 @@
 ---
-import { slot } from '../../../lib/hours';
+import { frDates } from '../../../lib/gestion';
+import { plage } from '../../../lib/open-status';
 import DateSelect from '../../../components/DateSelect.astro';
 import Icon from '../../../components/Icon.astro';
 import TimeField from '../../../components/TimeField.astro';
@@ -81,7 +82,7 @@ const fmtDay = (d: string) => new Date(`${d}T12:00:00Z`).toLocaleDateString('fr-
       <input type="hidden" name="section" value="exception" />
       <div><h2>Jour férié, congés, fermeture</h2><p class="hint">Affiché sur la fiche jusqu'à la date passée.</p></div>
       {exceptions.length > 0 && (
-        <ul class="exc">{exceptions.map((e) => <li><strong>{fmtDay(e.date)}</strong> : {e.closed ? 'fermé' : slot({ opens: e.opens!, closes: e.closes! })}{e.note && ` (${e.note})`}</li>)}</ul>
+        <ul class="exc">{exceptions.map((e) => <li><strong>{frDates(fmtDay(e.date))}</strong> : {e.closed ? 'fermé' : plage(e.opens!, e.closes!)}{e.note && ` (${e.note})`}</li>)}</ul>
       )}
       <div class="field"><span>Date</span><DateSelect name="date" label="Date" years={[Number(today.slice(0, 4)), Number(today.slice(0, 4)) + 1]} year={Number(today.slice(0, 4))} required /></div>
       <label class="check"><input type="checkbox" name="closed" checked />Fermé toute la journée</label>

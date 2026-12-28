@@ -45,7 +45,7 @@ test('de Moi à la décision : comparer, corriger, annuler, retrouver l’histor
     await page.locator('select[name=type]').selectOption('hours');
     await expect(page).toHaveURL(/type=hours/);
     await page.locator(`a[href="${LIST}${id}/"]`).click();
-    await expect(page.locator('.gst-cmp .diff')).toContainText(/06\s?h\s?15.*16\s?h\s?00/);
+    await expect(page.locator('.gst-cmp .diff')).toContainText(/6\s?h\s?15–16\s?h$/);
     expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
     for (const x of await page.locator('.gst-do summary').all()) expect((await x.boundingBox())!.height).toBeGreaterThanOrEqual(44);
     await shot(page, '2-proposition');
@@ -55,7 +55,7 @@ test('de Moi à la décision : comparer, corriger, annuler, retrouver l’histor
     await shot(page, '3-correction');
     await page.getByRole('button', { name: 'Valider la correction' }).click();
     await expect(page.locator('.msg.ok')).toContainText('Validé');
-    await expect(page.locator('.gst-cmp')).toContainText(/06\s?h\s?30/);
+    await expect(page.locator('.gst-cmp')).toContainText(/6\s?h\s?30/);
     await shot(page, '4-validee');
     await page.locator('summary', { hasText: 'Annuler' }).click();
     await page.getByRole('button', { name: 'Annuler la validation' }).click();
