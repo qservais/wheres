@@ -224,7 +224,7 @@ private struct BalanceRoom: View {
     var body: some View {
         if dock.online {
             HStack(spacing: T.s1) { Image("NavBean").resizable().frame(width: 18, height: 18); Text("000").font(.subheadline.bold().monospacedDigit()).hidden() }
-                .padding(.horizontal, T.s1).frame(minHeight: T.tap).modifier(BarDisc()).accessibilityHidden(true)
+                .foregroundStyle(T.cobalt).padding(.horizontal, T.s1).frame(minHeight: T.tap).modifier(BarDisc()).accessibilityHidden(true)
         }
     }
 }

@@ -14,7 +14,7 @@ struct PassportView: View {
         ScrollViewReader { proxy in
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
-                    if case .waiting = model.heard.shown { PassportShape() }
+                    if case .waiting = model.heard.shown { if router.asGuest { GuestPassport() } else { PassportShape() } }
                     else { MemberGate(heard: model.heard, waiting: "Chargement de ton passeport", retry: model.retry, content: page) }
                 }
                 .padding(.horizontal, T.s4).padding(.top, T.s3).padding(.bottom, T.s6).frame(maxWidth: .infinity, alignment: .leading)

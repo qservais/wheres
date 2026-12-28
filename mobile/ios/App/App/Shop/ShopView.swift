@@ -16,7 +16,7 @@ struct ShopView: View {
                     TimelineView(.everyMinute) { tick in page(shop, now: Clock.now(tick.date)) }.id(Self.topID)
                 } else if model.failed {
                     Unavailable(kept: "Rien n’est perdu.") { model.retry() }.padding(.vertical, T.s4)
-                } else { ShopShape() }
+                } else { VStack(alignment: .leading, spacing: T.s6) { if router.asGuest { guest }; ShopShape(guest: router.asGuest) } }
             }
             .onChange(of: toTop) { _ in guard active else { return }; if still { proxy.scrollTo(Self.topID, anchor: .top) } else { withAnimation(Motion.morph) { proxy.scrollTo(Self.topID, anchor: .top) } } }
             #if DEBUG
@@ -98,11 +98,13 @@ struct ShopView: View {
 
 /// La Boutique avant sa première réponse : sa forme, sans rien inventer.
 private struct ShopShape: View {
+    /// Ses bons n'y sont pas, et la série est une grille.
+    let guest: Bool
     @Environment(\.dynamicTypeSize) private var size
     var body: some View {
         PageShape(label: "Chargement de la Boutique") {
-            NavRow(title: "Tous mes bons", leads: false)
-            SectionTitle(text: "Série du mois").padding(.top, T.s4)
+            if !guest { NavRow(title: "Tous mes bons", leads: false) }
+            SectionTitle(text: "Série du mois").padding(.top, guest ? 0 : T.s4)
             HStack(spacing: T.s4) {
                 ForEach(0..<(size.isAccessibilitySize ? 1 : 2), id: \.self) { _ in
                     VStack(spacing: T.s2) { Circle().fill(T.paperLo).frame(width: 140, height: 140); Text("Sticker").font(.footnote) }
