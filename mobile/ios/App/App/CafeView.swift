@@ -345,7 +345,7 @@ struct CafeView: View {
             }
             if !closed { // fermé pour de bon : ni itinéraire, ni tampon, ni bon
                 actions(cafe).padding(.top, T.s1)
-                if failed { offline }
+                if failed { Unsent(retry: reload) }
                 TimelineView(.everyMinute) { tick in // passé minuit, un bon expiré s'en va
                     if let bon = member.bon, bon.valid(on: Heure.key(Clock.now(tick.date))) { present(bon, cafe).transition(.opacity) }
                 }
@@ -358,7 +358,7 @@ struct CafeView: View {
     /// Sous l'état : ce qui vient bientôt le contredire, puis d'où il sort et de quand.
     private func under(_ cafe: Cafe, _ d: CafeDetail?, now: Date) -> [String] {
         guard cafe.status != "closed" else { return [] }
-        if failed, let saved = store.lastSuccess { return [cafe.comingUp(from: now), "Hors ligne : horaires enregistrés le \(ExploreView.stamp(saved))"].compactMap { $0 } }
+        if failed, let saved = store.lastSuccess { return [cafe.comingUp(from: now), (Trouble.now == .offline ? "Hors ligne\u{00A0}: horaires" : "Horaires") + " enregistrés le \(ExploreView.stamp(saved))"].compactMap { $0 } }
         return [cafe.comingUp(from: now), cafe.week.isEmpty ? nil : FicheInfos.verified(d?.cafe, now: now).map { "Vérifié le \($0)" }].compactMap { $0 }
     }
 
@@ -373,11 +373,15 @@ struct CafeView: View {
         return SmallTicket(title: bon.title, detail: until, bon: id) { present(bon) }
     }
 
-    /// Avant de toucher « Tamponner », pas après avoir tout rempli.
-    private var offline: some View {
-        HStack(spacing: T.s3) {
-            Text("Tamponner demande du réseau\u{00A0}: rien ne s’enregistre hors ligne.").font(.footnote).foregroundStyle(T.muted).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
-            Button("Réessayer") { Haptic.action(); Task { await reload() } }.buttonStyle(SmallAct())
+    /// Avant de toucher « Tamponner », pas après avoir tout rempli. Le réseau n'est en cause que si le téléphone n'en a pas.
+    private struct Unsent: View {
+        let retry: () async -> Void
+        @ObservedObject private var dock = AppRouter.shared.dock
+        var body: some View {
+            HStack(spacing: T.s3) {
+                Text(dock.online ? "Le service ne répond pas. Ton tampon risque de ne pas s’enregistrer." : "Tamponner demande du réseau\u{00A0}: rien ne s’enregistre hors ligne.").font(.footnote).foregroundStyle(T.muted).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
+                Button("Réessayer") { Haptic.action(); Task { await retry() } }.buttonStyle(SmallAct())
+            }
         }
     }
 

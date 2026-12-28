@@ -12,7 +12,7 @@ import Foundation
         return try! JSONDecoder().decode(Cafe.self, from: Data(#"{"id":"\#(slug)","slug":"\#(slug)","name":"\#(slug.uppercased())","status":"open","address":"Rue Test 1","quartier":"Centre","citySlug":"liege","cityName":"Liège","countrySlug":"belgique","lat":\#(lat),"lon":\#(lon),"tags":[],"hours":\#(hours),"url":"https://wheres.coffee/fr/belgique/liege/\#(slug)/"}"#.utf8))
     }
 
-    @MainActor static func main() { cadrage(); panneau(); liste(); fond(); liens(); reprise(); position(); recadrage(); reseau(); toi(); print("carte native : ok") }
+    @MainActor static func main() { cadrage(); panneau(); liste(); sansFond(); fond(); liens(); reprise(); position(); recadrage(); reseau(); toi(); print("carte native : ok") }
 
     static func cadrage() {
         // Même échelle que le site : à zoom 13, un degré de longitude fait 512 × 2^13 / 360 points.
@@ -83,6 +83,15 @@ import Foundation
         precondition(MapList.nearest(all, to: paris)!.frame == false && MapList.nearest([], to: place) == nil, "à Paris, la carte ne bouge pas")
     }
 
+    /// Sans fond de carte, la liste prend l'écran et le cadrage ne bouge pas.
+    static func sansFond() {
+        func room(_ lost: Bool) -> MapRoom { MapRoom(width: 402, height: 874, head: 64, low: 100, top: 170, lost: lost) }
+        for step in PanelStep.allCases { let z = room(true).zone(step); precondition(z == room(false).zone(step) && z.height - z.top - z.bottom > 100, "la zone de \(step.spoken) reste ordinaire") }
+        precondition(room(true).panel == [704, 704, 704] && room(false).panel[1] < 704)
+        let cafes = [cafe("a", 50.64, 5.57), cafe("b", 50.645, 5.575)], camera = room(false).zone(.half).fitting(cafes.map(\.coordinate))!
+        precondition(room(true).zone(.half).visible(cafes, camera).count == 2, "une recherche hors ligne voit ce qui est sous les yeux : elle ne dézoome pas")
+    }
+
     static func fond() {
         var b = Backdrop()
         b.missed(); b.missed(); precondition(!b.lost, "deux tuiles ratées : on attend")
@@ -92,7 +101,14 @@ import Foundation
         b.got(network: true); precondition(!b.lost, "revenu : le message s'en va")
         b.timedOut(); precondition(!b.lost, "déjà affiché : le délai ne compte plus")
         var plein = Backdrop(); plein.got(network: false); plein.timedOut(); precondition(!plein.lost, "tout vient du cache : rien ne manque")
-        var c = Backdrop(); c.timedOut(); precondition(c.lost, "rien n'est jamais venu"); c.got(network: false); precondition(!c.lost, "la carte est arrivée après le délai : le message s'en va"); c.timedOut(); precondition(!c.lost); c.missed(); c.missed(); c.missed(); precondition(c.lost); c.retry(); precondition(!c.lost)
+        var c = Backdrop(); c.timedOut(); precondition(c.lost, "rien n'est jamais venu"); c.got(network: false); precondition(!c.lost, "la carte est arrivée après le délai : le message s'en va"); c.timedOut(); precondition(!c.lost); c.missed(); c.missed(); c.missed(); precondition(c.lost)
+        // Un nouvel essai ne remontre pas la carte vide : elle revient avec sa première tuile.
+        c.retry(); precondition(c.lost && c.trying && c.misses == 0, "pendant l'essai, le fond reste dit manquant")
+        c.got(network: false, offline: true); precondition(c.lost, "sans réseau, une tuile gardée ne prouve rien")
+        c.timedOut(); precondition(c.lost && !c.trying, "l'essai est fini, sans fond")
+        c.retry(); c.got(network: true); precondition(!c.lost && !c.trying, "première tuile : la carte est là")
+        c.missed(); c.missed(); c.missed(); c.retry(); c.got(network: false); precondition(!c.lost, "réseau présent : le fond gardé suffit")
+        var neuf = Backdrop(); neuf.retry(); precondition(!neuf.lost && !neuf.trying, "rien ne manquait : rien à dire")
     }
 
     static func liens() {
@@ -167,7 +183,7 @@ import Foundation
     @MainActor static func reseau() {
         let m = MapModel(); m.network(up: true); precondition(m.reloads == 0, "premier état : rien à refaire")
         let sec = MapModel(); sec.network(up: false); precondition(m.patience == 8 && sec.patience == 1, "sans réseau, la liste prend la place tout de suite")
-        m.network(up: false); m.backdrop.timedOut(); m.network(up: true); precondition(m.reloads == 1 && !m.backdrop.lost, "réseau revenu : un essai")
+        m.network(up: false); m.backdrop.timedOut(); m.network(up: true); precondition(m.reloads == 1 && m.backdrop.trying, "réseau revenu : un essai")
         precondition(!m.network(up: true) && m.reloads == 1, "un seul")
         m.backdrop.got(network: true); precondition(!m.network(up: false) && m.network(up: true) && m.reloads == 1, "le fond est là : on ne refait pas la carte")
         // Hors ligne, cache à moitié rempli : tuiles du cache et ratées se mêlent sans fin, la carte ne se refait jamais.

@@ -150,7 +150,7 @@ struct MapCanvas: UIViewRepresentable {
             guard sourceID == "omt", [.loadFromNetwork, .endParse, .error].contains(operation) else { return }
             Task { @MainActor in
                 var next = view.model.backdrop
-                if operation == .error { next.missed() } else { next.got(network: operation == .loadFromNetwork) } // `endParse` vient aussi du cache : il ne prouve pas que le réseau est là
+                if operation == .error { next.missed() } else { next.got(network: operation == .loadFromNetwork, offline: view.model.offline) } // `endParse` vient aussi du cache : il ne prouve pas que le réseau est là
                 if next != view.model.backdrop { view.model.backdrop = next }
             }
         }

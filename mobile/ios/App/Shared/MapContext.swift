@@ -78,8 +78,9 @@ final class MapModel: ObservableObject {
     }
     func reload() { backdrop.retry(); reloads += 1 }
     private var up: Bool?
+    var offline: Bool { up == false }
     /// Ce qu'on attend avant de dire que le fond manque, en secondes. Sans réseau, inutile de laisser des points sur du vide.
-    var patience: Double { up == false ? 1 : 8 }
+    var patience: Double { offline ? 1 : 8 }
     /// Le réseau du téléphone (AppRouter.watchNetwork). Revenu après une coupure, il vaut un seul nouvel essai, si le fond manque. Vrai : il vient de revenir.
     @discardableResult func network(up now: Bool) -> Bool {
         let back = up == false && now
@@ -117,6 +118,22 @@ enum PanelStep: Int, Codable, CaseIterable, Comparable {
         let full = max(head + low, screen - top), peek = head + low
         return [peek, min(full, max(peek + 120, screen * 0.46)), full]
     }
+}
+
+/// Ce que le panneau occupe, et ce que la carte laisse voir. Sans fond, la liste prend l'écran ; le cadrage garde les hauteurs ordinaires, pour qu'une recherche ne le défasse pas
+/// et qu'on le retrouve au retour du réseau.
+struct MapRoom {
+    static let credits = 48.0
+    /// Les hauteurs du panneau affiché.
+    let panel: [Double]
+    private let usual: [Double], width: Double, height: Double, top: Double
+    init(width: Double, height: Double, head: Double, low: Double, top: Double, lost: Bool) {
+        self.width = width; self.height = height; self.top = top
+        usual = PanelStep.heights(screen: height, head: head, low: low, top: top + Self.credits)
+        panel = lost ? Array(repeating: height - top, count: 3) : usual
+    }
+    /// Déplié, on lit la liste : la vue de référence reste celle de mi-hauteur.
+    func zone(_ step: PanelStep) -> MapZone { MapZone(width: width, height: height, top: top, bottom: usual[min(step, .half).rawValue] + Self.credits) }
 }
 
 /// La partie de la carte que ni le haut ni le panneau ne couvrent. La carte n'est ni tournée ni inclinée : tout se calcule ici, sans elle.
@@ -231,12 +248,17 @@ struct Backdrop: Equatable {
     private(set) var misses = 0
     private(set) var loaded = false
     private(set) var lost = false
-    /// Une tuile est là, même gardée sur l'appareil : si seul le délai avait parlé, il parlait trop tôt.
-    mutating func got(network: Bool) { loaded = true; if network { misses = 0 }; if misses < 3 { lost = false } }
-    mutating func missed() { misses += 1; if misses >= 3 { lost = true } }
+    /// Un nouvel essai est en route : le fond reste dit manquant jusqu'à sa première tuile, la carte vide ne se remontre pas.
+    private(set) var trying = false
+    /// Une tuile est là, même gardée sur l'appareil : si seul le délai avait parlé, il parlait trop tôt. `offline` : pendant un nouvel essai sans réseau, une tuile gardée ne prouve rien.
+    mutating func got(network: Bool, offline: Bool = false) {
+        if trying, offline, !network { return }
+        loaded = true; if network { misses = 0 }; if misses < 3 { lost = false; trying = false }
+    }
+    mutating func missed() { misses += 1; if misses >= 3 { lost = true; trying = false } }
     /// Le délai est passé sans rien recevoir (la description des tuiles elle-même ne vient pas).
-    mutating func timedOut() { if !loaded { lost = true } }
-    mutating func retry() { self = Backdrop() }
+    mutating func timedOut() { if !loaded { lost = true }; trying = false }
+    mutating func retry() { misses = 0; loaded = false; trying = lost }
 }
 
 /// « Toi » face aux regroupements voisins, mesurés depuis la position. Posée sur un regroupement, la position reste un petit point à sa vraie

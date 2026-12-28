@@ -78,7 +78,7 @@ struct LoginSheet: View {
         } else {
             title(aim?.title ?? "Chaque café, une page de plus")
             if let what = aim?.what { Text(what).font(.headline).foregroundStyle(T.muted).fixedSize(horizontal: false, vertical: true) }
-            text(aim != nil ? "Ouvre ou crée ton passeport : on revient juste après là où tu en étais. Pas de mot de passe à retenir." : "Ouvre ou crée ton passeport\u{00A0}: tamponne tes visites au comptoir, gagne des stickers et des woffees. Pas de mot de passe à retenir.")
+            text(aim != nil ? "Ouvre ou crée ton passeport\u{00A0}: on revient juste après là où tu en étais. Pas de mot de passe à retenir." : "Ouvre ou crée ton passeport\u{00A0}: tamponne tes visites au comptoir, gagne des stickers et des woffees. Pas de mot de passe à retenir.")
         }
         if let error = model.error { Problem(text: error) }
         Group {

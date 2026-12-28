@@ -34,7 +34,15 @@ enum Clock {
         return nil
         #endif
     }()
-    static func now(_ real: Date = Date()) -> Date { fixed ?? real }
+    /// Debug (`-WCFrom <date>`) : l'horloge part de là et avance, pour passer minuit.
+    private static let shift: TimeInterval = {
+        #if DEBUG
+        return UserDefaults.standard.string(forKey: "WCFrom").flatMap { ISO8601DateFormatter().date(from: $0) }.map { $0.timeIntervalSinceNow } ?? 0
+        #else
+        return 0
+        #endif
+    }()
+    static func now(_ real: Date = Date()) -> Date { fixed ?? real.addingTimeInterval(shift) }
 }
 
 @MainActor
@@ -88,7 +96,10 @@ final class ExploreStore: ObservableObject {
         if !isFresh || cafes.isEmpty || staleSince != nil || !AppRouter.shared.dock.online { await refresh() } // sans réseau, la lecture rate aussitôt et la liste se dit enregistrée
     }
 
-    func refresh() async {
+    /// Une seule lecture en vol, partagée par Accueil, la Carte et la fiche. Le réseau revenu en demande une neuve : celle partie sans lui ne vaut rien.
+    func refresh() async { _ = await reading.run(turn: AppRouter.shared.dock.online ? 1 : 0) { await self.read(); return true } }
+    private let reading = Lecture()
+    private func read() async {
         refreshing = true
         defer { refreshing = false }
         do {
@@ -251,8 +262,9 @@ struct ExploreView: View {
 
     private func offline(_ since: Date) -> some View { OfflineBanner(text: Self.stale(since)).padding(.horizontal, T.s4).padding(.bottom, T.s2) }
     static func stale(_ since: Date) -> String {
-        since == .distantPast ? "Hors ligne : les horaires ont pu changer. Tire vers le bas pour réessayer."
-            : "Hors ligne : liste du \(stamp(since)). Les horaires ont pu changer. Tire vers le bas pour réessayer."
+        let why = Trouble.now == .offline ? "Hors ligne" : "Le service ne répond pas" // la cause vraie, pas toujours le réseau
+        return since == .distantPast ? "\(why)\u{00A0}: les horaires ont pu changer. Tire vers le bas pour réessayer."
+            : "\(why)\u{00A0}: liste du \(stamp(since)). Les horaires ont pu changer. Tire vers le bas pour réessayer."
     }
 
     /// « 27 décembre à 14 h 05 »

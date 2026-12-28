@@ -26,8 +26,7 @@ struct CarteView: View {
         GeometryReader { g in
             let safe = g.safeAreaInsets, size = CGSize(width: g.size.width, height: g.size.height + safe.top + safe.bottom), top = safe.top + chrome
             let lost = map.backdrop.lost // sans fond, des points isolés ne font pas une carte : la liste prend l'écran, le cadrage attend
-            let heights = lost ? Array(repeating: size.height - top, count: 3) : PanelStep.heights(screen: size.height, head: head, low: safe.bottom, top: top + Self.creditsRoom)
-            let zone = { (step: PanelStep) in MapZone(width: size.width, height: size.height, top: top, bottom: heights[min(step, .half).rawValue] + Self.creditsRoom) } // déplié, on lit la liste : la vue de référence reste celle de mi-hauteur
+            let room = MapRoom(width: size.width, height: size.height, head: head, low: safe.bottom, top: top, lost: lost), zone = room.zone
             TimelineView(.everyMinute) { tick in
                 let now = Clock.now(tick.date), found = filter.apply(to: store.cafes, now: now)
                 let list = MapList(found, camera: map.context.camera, zone: zone(map.context.step), chosen: map.context.chosen, me: store.here, plain: lost, now: now)
@@ -43,7 +42,7 @@ struct CarteView: View {
                     LinearGradient(colors: [T.crema.opacity(0.94), T.crema.opacity(0)], startPoint: .top, endPoint: .bottom).frame(height: safe.top + T.s5).frame(maxHeight: .infinity, alignment: .top).allowsHitTesting(false) // l'heure se lit sur le plan
                     T.crema.opacity(lost || map.context.step == .full ? 1 : 0).allowsHitTesting(lost).accessibilityHidden(true) // déplié, on lit une liste : pas de lambeau de carte
                     above(now, zone: zone).padding(.top, safe.top).frame(maxHeight: .infinity, alignment: .top).accessibilitySortPriority(2)
-                    MapPanel(step: lost ? .constant(.full) : $map.context.step, heights: heights, fixed: lost, active: active, title: store.cafes.isEmpty ? "Les cafés" : list.title, detail: store.staleSince.map { $0 == .distantPast ? "Horaires enregistrés" : "Horaires enregistrés le \(ExploreView.stamp($0))" } ?? list.detail, awayDetail: list.awayDetail, top: AnyHashable([AnyHashable(map.context.chosen), AnyHashable(filter.query), AnyHashable(filter.tags), AnyHashable(toTop)]), head: $head, low: safe.bottom) {
+                    MapPanel(step: lost ? .constant(.full) : $map.context.step, heights: room.panel, fixed: lost, active: active, title: store.cafes.isEmpty ? "Les cafés" : list.title, detail: store.staleSince.map { $0 == .distantPast ? "Horaires enregistrés" : "Horaires enregistrés le \(ExploreView.stamp($0))" } ?? list.detail, awayDetail: list.awayDetail, top: AnyHashable([AnyHashable(map.context.chosen), AnyHashable(filter.query), AnyHashable(filter.tags), AnyHashable(toTop)]), head: $head, low: safe.bottom) {
                         if !lost { floating(found, zone) }
                     } rows: { rows(list, found: found, now: now, zone: zone) } away: { if !found.isEmpty { away(list, now) } }
                 }
@@ -72,7 +71,6 @@ struct CarteView: View {
         } message: { Text("Autorise-la dans les réglages de l’iPhone pour voir les cafés autour de toi. Ta position reste sur l’appareil.") }
     }
 
-    private static let creditsRoom = 48.0
     private func set(_ change: () -> Void) { still ? change() : withAnimation(Motion.morph, change) }
 
     // MARK: Cadrer
@@ -126,6 +124,7 @@ struct CarteView: View {
                 HStack(spacing: T.s3) {
                     Text("Fond de carte indisponible").font(.footnote.weight(.semibold)).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
                     Button("Réessayer") { Haptic.action(); map.reload() }.font(.footnote.bold()).frame(minHeight: T.tap).contentShape(Rectangle())
+                        .disabled(map.backdrop.trying).opacity(map.backdrop.trying ? 0 : 1).overlay { if map.backdrop.trying { ProgressView().tint(T.cobalt).accessibilityLabel("Nouvel essai") } }
                 }
                 .foregroundStyle(T.cobalt).padding(.horizontal, T.s4).background(Capsule().fill(T.miel)).padding(.horizontal, T.s3)
                 .transition(.opacity)
@@ -232,7 +231,7 @@ private struct MapCredits: View {
                 .padding(.horizontal, T.s2).padding(.vertical, T.s1).background(RoundedRectangle(cornerRadius: 14).fill(T.crema.opacity(0.92)))
                 .frame(minHeight: T.tap).contentShape(Rectangle())
         }
-        .dynamicTypeSize(...DynamicTypeSize.xxLarge) // deux lignes au plus (creditsRoom) ; l'appui ouvre la liste en grand
+        .dynamicTypeSize(...DynamicTypeSize.xxLarge) // deux lignes au plus (MapRoom.credits) ; l'appui ouvre la liste en grand
         .accessibilityLabel("Crédits de la carte : OpenStreetMap, OpenMapTiles, OpenFreeMap")
         .sheet(isPresented: $licences) { MapLicences() }
     }
