@@ -89,7 +89,7 @@ extension AppRouter {
         switch wish {
         case .stamp(let cafe): wish = nil; reopenStamp(cafe)
         case .exchange(let id): wish = nil; Task { await shop.reopen(id) }
-        case .write(let what): wish = nil; write(what)
+        case .write(let what): wish = nil; write(what, again: true)
         case .favorite, nil: break
         }
     }

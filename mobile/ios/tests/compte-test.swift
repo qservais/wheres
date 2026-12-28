@@ -47,7 +47,7 @@ import Foundation
 
     static func apple() {
         let one: [String: Any] = ["providerId": "apple", "accountId": "000.essai"], google: [String: Any] = ["providerId": "google", "accountId": "1"]
-        precondition(AppleLink(status: 200, accounts: [google, one]) == .user("000.essai") && AppleLink(status: 200, accounts: [google]) == .none && AppleLink(status: 200, accounts: []) == .none)
+        precondition(AppleLink(status: 200, accounts: [google, one]) == .user("000.essai", others: true) && AppleLink(status: 200, accounts: [one]) == .user("000.essai", others: false) && AppleLink(status: 200, accounts: [google]) == .none && AppleLink(status: 200, accounts: []) == .none)
         for s in [nil, 401, 429, 503] as [Int?] { precondition(AppleLink(status: s, accounts: nil) == .unknown, "une panne ne dit pas « pas Apple »") }
         precondition(AppleLink.none.farewell == nil && AppleLink.unknown.farewell!.hasPrefix("Si tu te connectais avec Apple"))
     }

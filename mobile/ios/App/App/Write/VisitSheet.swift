@@ -50,7 +50,7 @@ struct VisitSheet: View {
         }
         WritePart(title: "Ta photo", hint: "Toi seul la vois. Sa position et les réglages de l’appareil sont effacés avant l’envoi.", optional: true) {
             if f.photo != nil, d.photo == nil { Text("Une photo est déjà là. Une nouvelle la remplace.").font(.body).foregroundStyle(T.cobalt).fixedSize(horizontal: false, vertical: true) }
-            PhotoField(title: f.photo == nil ? "Ajouter une photo" : "Remplacer la photo", photo: Binding(get: { d.photo }, set: { v in put { $0.photo = v } }))
+            PhotoField(title: f.photo == nil ? "Ajouter une photo" : "Remplacer la photo", photo: Binding(get: { d.photo }, set: { v in put { $0.photo = v } }), model: model)
         }
         Button("Supprimer ce passage") { asking = true }.buttonStyle(DangerStyle()).disabled(model.busy).padding(.top, T.s3)
     }

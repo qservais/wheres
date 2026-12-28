@@ -181,6 +181,7 @@ private struct PickLine<Picker: View>: View {
 struct PhotoField: View {
     let title: String
     @Binding var photo: Data?
+    @ObservedObject var model: WriteModel
     @State private var item: PhotosPickerItem?
     @State private var working = false
     @State private var bad = false
@@ -196,8 +197,9 @@ struct PhotoField: View {
         .task(id: item) {
             guard let picked = item else { return }
             working = true; bad = false
+            let mine = model.life
             let ready = await Self.prepare(picked)
-            guard !Task.isCancelled else { return }
+            guard !Task.isCancelled, mine == model.life else { return } // le membre a changé : sa photo ne rejoint pas un autre brouillon
             working = false; bad = ready == nil; item = nil // la même photo peut se rechoisir
             if let ready { photo = ready }
         }

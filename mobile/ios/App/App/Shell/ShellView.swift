@@ -63,7 +63,7 @@ struct ShellView: View {
         .task { await router.watchApple() }
         .background(VisitsKeeper(passport: router.passport, router: router, asked: router.filter.tags.contains(Envies.unvisited)))
         .onChange(of: phase) { now in // iOS 16 : la forme à un paramètre est la seule disponible
-            if now == .active { router.activeAt = Date(); router.passport.outdated(); router.reminders.keep(); router.tidyExport() } else { router.keep(top: router.store.cafes.isEmpty ? nil : rows.note()) }
+            if now == .active { router.activeAt = Date(); router.passport.outdated(); router.reminders.keep(); router.tidyExport(); router.login.recheck() } else { router.keep(top: router.store.cafes.isEmpty ? nil : rows.note()) }
         }
         .onReceive(router.$nav) { _ in rows.note() } // avant que l'écran change : ensuite Accueil n'est plus dans la fenêtre
         .onReceive(router.store.$phase) { if $0 != .loading { LaunchIntro.shared.ready() } }
@@ -75,6 +75,7 @@ struct ShellView: View {
             Perf.mark("web-create")
             router.web.loadViewIfNeeded()
             Perf.mark("web-created")
+            await router.checkApple()
         }
     }
 }

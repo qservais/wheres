@@ -22,12 +22,13 @@ struct LoginSheet: View {
             }
             .scrollDismissesKeyboard(.interactively)
             .background(T.crema.ignoresSafeArea())
-            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Fermer") { dismiss() }.foregroundStyle(T.cobalt) } }
+            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Fermer") { dismiss() }.foregroundStyle(T.cobalt).disabled(model.doing == .link) } }
             .toolbarBackground(T.crema, for: .navigationBar)
         }
         .tint(T.cobalt)
         .presentationDetents([.large])
         .presentationDragIndicator(.visible)
+        .interactiveDismissDisabled(model.doing == .link) // le lien est parti : on attend de pouvoir dire quel compte il a ouvert
         .sheet(item: $reading) { ReadingSheet(path: $0.id) }
         .onDisappear { model.closed(turn) }
     }
@@ -49,7 +50,7 @@ struct LoginSheet: View {
     }
     @ViewBuilder private func arrived(_ email: String) -> some View {
         title("Compte ouvert")
-        if email.isEmpty { text("Le site n’a pas dit quel compte ce lien a ouvert. Vérifie son adresse dans Réglages.") } else { text("Tu es connecté avec cette adresse\u{00A0}:"); Text(email).font(.title3.bold()).foregroundStyle(T.cobalt).textSelection(.enabled) }
+        if email.isEmpty { text("Un compte est ouvert sur cet iPhone, mais le site n’a pas dit son adresse. Vérifie-la dans Réglages.") } else { text("Tu es connecté avec cette adresse\u{00A0}:"); Text(email).font(.title3.bold()).foregroundStyle(T.cobalt).textSelection(.enabled) }
         Button("Continuer") { model.keepOpened() }.buttonStyle(ActStyle(main: true)).padding(.top, T.s2)
         Button("Ce n’est pas mon compte") { model.refuseOpened() }.buttonStyle(ActStyle()).accessibilityHint("Le ferme sur cet iPhone")
     }

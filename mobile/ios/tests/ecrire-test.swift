@@ -93,6 +93,14 @@ import ImageIO
         precondition(g.problem(today: "") == "err.credit"); g["credit"] = "Essai"; precondition(g.problem(today: "") == nil)
         g["usage"] = "proof"; precondition(!g.fields(cafe: "01A").contains { $0.0 == "droits" || $0.0 == "credit" }, "aucun accord ne part pour un justificatif")
         precondition(Lookalike.list(["matches": [["id": "1", "name": "A", "href": "/fr/x/"], ["id": "2"]]]).count == 1 && Proposal().key != Proposal().key)
+        // Un lien vers un sujet, un jour : il l'emporte sur le brouillon, sans rien en perdre.
+        let page = ProposalForm(["kinds": [["kind": "hours"]], "texts": [String: String]()])!
+        var l = Proposal(kind: "other"); l["texte"] = "Déjà écrit"; l.ready = true
+        l.aim("hours", day: 2, page); precondition(l.kind == "hours" && l.days == [2] && l["texte"] == "Déjà écrit" && !l.ready)
+        l.ready = true; l.aim("hours", day: 2, page); precondition(l.days == [2] && l.ready, "déjà ce sujet et ce jour : rien ne bouge")
+        l.unsure = true; l.aim("closure", day: nil, page); precondition(l.kind == "hours", "partie sans réponse : elle ne change plus")
+        var h = Proposal(kind: "new_place"); h["nom"] = "Brûlerie"; h.distinct = true
+        h["ville"] = "Liège"; h["nom"] = "Brûlerie"; precondition(h.distinct); h["nom"] = "Torréfaction"; precondition(!h.distinct, "un autre nom peut ressembler à un autre café")
     }
 
     static func photo() {

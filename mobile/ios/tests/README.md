@@ -54,7 +54,7 @@ La connexion, les réglages, la suppression et les rappels :
 swiftc -parse-as-library ios/App/Shared/{Cafes,CafeGuide,Nav,MapContext,Compte,Rappels}.swift ios/tests/compte-test.swift -o /tmp/compte && /tmp/compte
 swiftc -parse-as-library ios/App/Shared/{Cafes,CafeGuide,Fiche,Nav,MapContext,Passport,Compte,Rappels}.swift ios/App/App/Account/{LoginModel,Reminders}.swift ios/App/App/NearbyPlugin.swift ios/tests/depart-test.swift -o /tmp/depart && /tmp/depart
 swiftc -parse-as-library ios/App/Shared/{Cafes,CafeGuide,Fiche,Nav,MapContext,Passport,Ecrire}.swift ios/tests/ecrire-test.swift -o /tmp/ecrire && /tmp/ecrire
-swiftc -parse-as-library ios/App/Shared/{Cafes,CafeGuide,Fiche,Nav,MapContext,Passport,Ecrire}.swift ios/App/App/Write/WriteModel.swift ios/tests/ecrire-modele-test.swift -o /tmp/envois && /tmp/envois
+swiftc -parse-as-library ios/App/Shared/{Cafes,CafeGuide,Fiche,Nav,MapContext,Passport,Ecrire,Compte,Rappels}.swift ios/App/App/Write/WriteModel.swift ios/tests/ecrire-modele-test.swift -o /tmp/envois && /tmp/envois
 ```
 
 `connexion et départ : ok` : les vrais `LoginModel`, `Reminders` et `NearbyPlugin` avec un faux routeur. Un lien reçu n'ouvre rien sans accord et n'exécute aucune intention ; un membre qui part emporte ses notifications, hors ligne aussi.
@@ -138,6 +138,8 @@ Avec le faux site, à rejouer après toute retouche : `muet` (réponse perdue : 
 ### Le compte et la connexion (`App/Account/`)
 
 Une seule session : le cookie HttpOnly de la webview. L'app appelle Better Auth depuis elle, en même origine, puis relit `GET /api/auth/get-session` : ni une connexion, ni une déconnexion, ni une suppression ne s'annoncent sur la seule réponse à l'envoi. Aucun jeton de session ne passe le pont.
+
+Un compte que l'app n'attendait pas (lien reçu, lecture de fond) s'annonce toujours : l'ancien membre est oublié, la feuille « Compte ouvert » dit l'adresse. Un lien parti sans réponse laisse l'heure de la session d'avant dans `wc.lien.avant` (ni jeton ni membre) : la première lecture qui aboutit, même après un arrêt de l'app, la fait vérifier.
 
 Avec le faux site : `invite` (Tamponner ou le signet sur une fiche, se connecter avec un code quelconque, l'action reprend ; `000000` code faux, `111111` périmé, `222222` trop d'essais), `limite` (429, compte à rebours de 40 s), `vieux` (la suppression demande de se reconnecter), `muet` (réponse perdue : l'état relu décide), `panne` (rien ne change, personne n'est déconnecté) ; pseudo `pris` : refusé ; `apple` (le membre se connecte avec Apple : étapes après la suppression ; pilote `retireapple`, avec `-WCAppleRetire YES`, la session se ferme ; sans, rien ne bouge). Pilote : `connexion`, `compte:identite`, `compte:bloques`, `compte:rappels`, `compte:supprimer`. Apple, Google et le cookie lui-même ne se prouvent que contre le vrai site.
 

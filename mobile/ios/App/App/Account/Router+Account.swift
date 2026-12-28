@@ -86,7 +86,7 @@ extension AppRouter {
         openLogin(link, follow: true)
     }
 
-    private func presentLogin() {
+    func presentLogin() {
         let turn = login.turn
         sheet = nil
         Task { // une feuille qui se ferme encore empêcherait celle-ci de s'ouvrir
@@ -148,10 +148,20 @@ extension AppRouter {
     static let appleRetired = ASAuthorizationAppleIDProvider.credentialRevokedNotification
     /// iOS prévient qu'un accès Apple a été retiré, sans dire lequel : la session ne se ferme que si c'est celui du membre que le site reconnaît.
     func watchApple() async {
-        for await _ in NotificationCenter.default.notifications(named: Self.appleRetired) { await appleRevoked() }
+        for await _ in NotificationCenter.default.notifications(named: Self.appleRetired) { await appleRevoked(told: true) }
     }
-    private func appleRevoked() async {
-        guard case .user(let user) = await appleLink(tries: 3), await Self.appleState(user) == .revoked, await closeSession() == .guest else { return }
+    /// Retiré pendant que l'app était fermée : iOS ne prévient plus, on le lui demande au lancement.
+    func checkApple() async {
+        for _ in 0..<20 where signedIn == nil { try? await Task.sleep(nanoseconds: 500_000_000) } // la première page le dit
+        if signedIn == true { await appleRevoked(told: false) }
+    }
+    private func appleRevoked(told: Bool) async {
+        guard case .user(let user, let others) = await appleLink(tries: 3), await Self.appleState(user) == .revoked else { return }
+        if others { // il s'ouvre encore autrement : rien à fermer, et rien à répéter à chaque lancement
+            if told { say("Tu as retiré l’accès Apple de l’app. Ton compte reste ouvert\u{00A0}: tu peux toujours te connecter autrement.") }
+            return
+        }
+        guard await closeSession() == .guest else { return }
         say("Tu as retiré l’accès Apple de l’app\u{00A0}: ton compte est fermé sur cet iPhone. Rien n’est effacé.")
     }
     private static func appleState(_ user: String) async -> ASAuthorizationAppleIDProvider.CredentialState? {

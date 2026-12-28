@@ -19,9 +19,16 @@ enum UIAccessibility { enum N { case announcement }; static func post(notificati
     }
     func relay(_ path: String, tries: Int) async -> SiteAnswer? { reads[path] }
     func cutUpload() async {}
+    var session = WhoIs.unknown
+    func whoIs(tries: Int) async -> WhoIs { session }
     func say(_ s: String) {}
     func wrote() { wrotes += 1 }
-    func learned(signedIn on: Bool?) { if signedIn == true, on == false { signedIn = false; who = ""; write.forget() } }
+    func learned(signedIn on: Bool?, who id: String? = nil) {
+        guard let on else { return }
+        let gone = signedIn == true && (!on || (id != nil && id != who))
+        signedIn = on; who = on ? id ?? who : ""
+        if gone { write.forget() }
+    }
     func signIn(toWrite w: Writing) { asked = w; write.lapse(); learned(signedIn: false) }
     func passportSignIn() {}
     func back(as id: String) { signedIn = true; who = id; write.open() }
@@ -37,7 +44,7 @@ func ok(_ body: [String: Any]) -> SiteAnswer { SiteAnswer(status: 200, body: bod
     static let log = "/api/me/journal/?cafeId=01A", reviews = "/api/reviews/?cafeId=01A", spot = Spot(id: "01A", name: "Café")
 
     @MainActor static func main() async {
-        await passage(); await avis(); await passees(); await proposition(); await session()
+        await passage(); await avis(); await passees(); await proposition(); await session(); await partiel(); await signaler(); await relu()
         print("envois : ok")
     }
 
@@ -59,6 +66,47 @@ func ok(_ body: [String: Any]) -> SiteAnswer { SiteAnswer(status: 200, body: bod
         done = await m.erase(visit: "01V"); precondition(!done && m.facts["01V"] != nil)
         r.answers = [nil]; r.reads[log] = ok(["signedIn": true, "passages": [[String: Any]]()])
         done = await m.erase(visit: "01V"); precondition(done && m.facts["01V"] == nil)
+    }
+
+    /// La date passe, puis le réseau tombe : « rien n'est parti » serait faux.
+    @MainActor static func partiel() async {
+        for (status, whole, part) in [(Verdict.notSent, "Rien n’est parti", "Le reste n’est pas parti"), (Verdict.cut, "Rien n’est parti", "Le reste n’est pas parti")] {
+            let r = AppRouter(), m = r.write
+            m.know(VisitFacts(Passport.Visit(visit())!)); m.drafts.visits["01V"] = VisitDraft(day: "2026-12-04", drink: "the")
+            r.answers = [ok([:]), SiteAnswer(status: status)]
+            var done = await m.save("01V"); precondition(!done && m.problem!.contains(part) && !m.problem!.contains(whole), m.problem!)
+            r.answers = [SiteAnswer(status: status)]
+            done = await m.save("01V"); precondition(!done && m.problem!.contains(whole), "cette fois, rien n'est parti")
+        }
+    }
+
+    @MainActor static func signaler() async {
+        let about = Writing.about(spot, review: "01R", author: "Membre")
+        func go(_ session: WhoIs, signedIn: Bool?, after: [String]?) async -> (Bool?, AppRouter) {
+            let r = AppRouter(); r.session = session; r.signedIn = signedIn; r.who = signedIn == true ? "A" : ""; r.answers = [ok(["reported": true])]
+            if let after { r.reads[reviews] = ok(["reviews": after.map { ["id": $0] }]) }
+            return (await r.write.report("01R", spot, reason: "", about), r)
+        }
+        let a = WhoIs.member(id: "A", since: Date())
+        var (hidden, r) = await go(a, signedIn: true, after: ["01S"]); precondition(hidden == true && r.posts.count == 1, "relu : il n'y est plus")
+        (hidden, r) = await go(a, signedIn: true, after: ["01R"]); precondition(hidden == false, "toujours là : seulement transmis")
+        (hidden, r) = await go(a, signedIn: true, after: nil); precondition(hidden == false, "pas relu : on ne dit pas masqué")
+        (hidden, r) = await go(.guest, signedIn: false, after: ["01S"]); precondition(hidden == false && r.posts.count == 1)
+        (hidden, r) = await go(.guest, signedIn: true, after: []); precondition(hidden == nil && r.posts.isEmpty && r.asked == about, "session expirée : se reconnecter d'abord")
+        (hidden, r) = await go(.unknown, signedIn: true, after: []); precondition(hidden == nil && r.posts.isEmpty && r.write.problem != nil)
+        (hidden, r) = await go(.member(id: "B", since: Date()), signedIn: true, after: []); precondition(hidden == nil && r.posts.isEmpty, "un autre compte : rien ne part en son nom")
+    }
+
+    /// Un passage ouvert par une adresse se relit ; celui qu'on touche dans le journal est déjà sous les yeux.
+    @MainActor static func relu() async {
+        let r = AppRouter(), m = r.write, old = VisitFacts(Passport.Visit(visit())!)
+        r.reads[log] = ok(["signedIn": true, "passages": [visit(drink: "Thé")]])
+        m.know(old); var f = await m.load("01V"); precondition(f == .here(old))
+        f = await m.load("01V"); precondition(f != .here(old) && m.facts["01V"]?.drink == "the", "relu")
+        r.reads = [:]; f = await m.load("01V"); precondition(f != .unknown, "muet : ce qu'on en savait")
+        r.reads[log] = ok(["signedIn": true, "passages": [[String: Any]]()])
+        f = await m.load("01V"); precondition(f == .absent && m.facts["01V"] == nil)
+        m.asked(.visit("01V")); precondition(m.takeFresh(.visit("01V")) && !m.takeFresh(.visit("01V")), "une seule fois par ouverture")
     }
 
     @MainActor static func avis() async {

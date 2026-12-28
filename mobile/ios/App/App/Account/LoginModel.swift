@@ -35,10 +35,23 @@ final class LoginModel: ObservableObject {
     private(set) var reason = LoginReason.erase
     /// Un lien reçu, pas encore ouvert : n'importe qui peut en envoyer un, vers son propre compte. Seule la personne décide.
     @Published private(set) var link: String?
-    /// Le compte qu'un lien vient d'ouvrir, à lire à l'écran ; « » : le site n'a pas dit son adresse.
+    /// Le compte qu'un lien vient d'ouvrir, ou que le site reconnaît à la place de celui que l'app croyait : à lire à l'écran, jusqu'à la réponse de la
+    /// personne. « » : le site n'a pas (encore) dit son adresse.
     @Published private(set) var opened: String?
     private var next: String?
     private var done = false
+    /// Une connexion est partie : elle finira par dire elle-même quel compte est ouvert.
+    private var settling = false
+    private var checking = false
+    /// La personne a répondu à l'annonce (`opened`) : la feuille s'en va, une autre peut la remplacer.
+    private var answered = false
+    /// Un lien est parti et l'app n'a pas encore vu quel compte il a ouvert : l'heure de la session d'avant (0 : un invité), rien d'autre. Sur le disque,
+    /// parce que l'app peut être tuée entre l'envoi et la réponse.
+    private static let doubtKey = "wc.lien.avant"
+    private var doubt: Double? {
+        get { UserDefaults.standard.object(forKey: Self.doubtKey) as? Double }
+        set { if let newValue { UserDefaults.standard.set(newValue, forKey: Self.doubtKey) } else { UserDefaults.standard.removeObject(forKey: Self.doubtKey) } }
+    }
     /// Change à chaque feuille : la réponse d'une feuille refermée n'écrit rien dans la suivante.
     private(set) var turn = 0
     private let system = SystemSignIn()
@@ -52,16 +65,13 @@ final class LoginModel: ObservableObject {
     /// le compte qu'il ouvre.
     func open(next: String?, confirming: String? = nil, reason: LoginReason = .erase, link: String? = nil) {
         turn += 1 // une connexion en cours ne dira plus rien ici
-        self.next = next; self.confirming = confirming; self.reason = reason; self.link = link; opened = nil
+        self.next = next; self.confirming = confirming; self.reason = reason; self.link = link; if answered { opened = nil }
         codeFor = nil; doing = nil; error = nil; notice = nil; email = ""; code = ""; waits = [:]; done = false
         guard link != nil else { return }
         router.wish = nil
         Task { // la question dit si un compte sera remplacé
-            switch await router.whoIs(tries: 3) {
-            case .member(let id, _): router.learned(signedIn: true, who: id)
-            case .guest: router.learned(signedIn: false)
-            case .unknown: break
-            }
+            let who = await router.whoIs(tries: 3)
+            if who != .unknown { router.learned(signedIn: who != .guest, who: who.id) }
         }
     }
     /// La feuille est partie. Refermée sans connexion, l'intention tombe : rien ne se rejouera plus tard.
@@ -69,7 +79,7 @@ final class LoginModel: ObservableObject {
         guard sheet == turn else { return } // une autre connexion l'a déjà remplacée
         turn += 1
         if !done { router.wish = nil }
-        doing = nil; email = ""; code = ""; codeFor = nil; link = nil; waits = [:]
+        doing = nil; email = ""; code = ""; codeFor = nil; link = nil; waits = [:]; opened = nil; confirming = nil
     }
 
     // MARK: Les gestes
@@ -121,20 +131,21 @@ final class LoginModel: ObservableObject {
     func acceptLink() {
         guard let path = link else { return }
         run(.link) { [self] mine in
-            guard mine == turn else { return }
-            link = nil
-            await finish(.link, mine) { await self.router.send(path, follow: true) }
+            await finish(.link, mine) { self.link = nil; return await self.router.send(path, follow: true) }
         }
     }
     /// Le compte ouvert par le lien est le bon.
     func keepOpened() {
         guard opened != nil else { return }
+        guard link == nil else { opened = nil; return } // un autre lien attendait dessous : la question revient
+        answered = true
         router.sheet = nil
         if confirming != nil { router.nav.path = []; return router.say(reason.other) }
         goNext()
     }
     func refuseOpened() {
         guard opened != nil else { return }
+        answered = true
         router.sheet = nil
         Task { await router.signOut() }
     }
@@ -153,37 +164,45 @@ final class LoginModel: ObservableObject {
 
     private func finish(_ ask: LoginAsk, _ mine: Int, _ call: () async -> AppRouter.AccountAnswer?) async {
         let before = await router.whoIs(tries: 2)
+        guard mine == turn else { return } // rien n'est parti
+        // Sans savoir qui est là, on ne saurait pas dire ensuite si le lien a changé le compte.
+        if ask == .link, before == .unknown { return fail("Pas de réponse du site. Réessaie.") }
+        if before != .unknown { router.learned(signedIn: before != .guest, who: before.id) } // le compte remplacé, que l'app pouvait ne pas encore connaître : il partira vraiment
+        guard mine == turn else { return } // un autre compte était déjà ouvert : `found` l'annonce
+        let believed = router.who
+        settling = true
+        defer { settling = false }
+        if ask == .link { doubt = before.since }
         let r = await call()
         // Une réponse perdue ou une panne : la connexion a pu s'ouvrir quand même.
         let asked = ask == .link || (r.map { $0.status == 200 || $0.status >= 500 } ?? true) // un lien ne répond rien de lisible : seule la relecture le dit
-        let who = asked ? await router.whoIs(tries: 3) : before
-        // Sans l'état d'avant, seule une réponse claire prouve que cette session est la nouvelle.
-        if case .member(let id, _) = who, before == .unknown ? r?.status == 200 && ask != .link : who.opened(since: before) { return await enter(id, mine, before: before, link: ask == .link) }
+        var who = asked ? await router.whoIs(tries: 3) : before
+        if let seen = router.who, !seen.isEmpty, seen != believed, !asked || who == .unknown { who = .member(id: seen, since: .distantFuture) } // une lecture de fond l'a appris entre-temps
+        // Sans l'état d'avant, une réponse claire, ou un autre compte que celui que l'app croyait, prouve que cette session est la nouvelle.
+        if case .member(let id, _) = who, before == .unknown ? r?.status == 200 || believed.map({ $0 != id }) ?? false : who.opened(since: before) { return await enter(id, mine, from: believed, link: ask == .link) }
+        if ask == .link, who != .unknown { doubt = nil }
         guard mine == turn else { return }
         fail(ask.said(r?.status == 200 || (asked && who == .unknown) ? nil : r?.status, code: r?.body["code"] as? String ?? ""))
         if ask == .verify, r?.status != nil { code = "" }
     }
 
     /// Le site reconnaît le membre. La page gardée hors écran est relue avant tout le reste : l'intention reprend par elle, et elle le nommait encore invité.
-    private func enter(_ id: String, _ mine: Int, before: WhoIs, link: Bool) async {
+    private func enter(_ id: String, _ mine: Int, from old: String?, link: Bool) async {
         router.stage.renew()
         _ = await router.siteBack(tries: 20)
-        if let old = before.id { router.learned(signedIn: true, who: old) } // le compte remplacé, que l'app pouvait ne pas encore connaître : il part vraiment
         let other = confirming.map { $0 != id } ?? false
-        router.learned(signedIn: true, who: id)
-        router.passport.outdated()
-        router.reread()
-        router.reminders.keep()
-        Task { await router.readMe() }
-        guard mine == turn else { return } // feuille refermée entre-temps : on est connecté, rien ne se rejoue
-        let next = next, confirmed = confirming != nil, reason = reason
+        settle(id)
+        // Feuille refermée entre-temps : rien ne se rejoue, mais un compte qui a changé se dit.
+        guard mine == turn else { settling = false; if link || id != old { found() }; return }
+        let confirmed = confirming != nil, reason = reason
         done = true
         Haptic.success()
+        if !link { doubt = nil } // un lien d'avant, resté sans réponse, ne compte plus
         if link, !confirmed || other {
-            let name = await router.accountEmail()
-            guard mine == turn else { return }
-            opened = name ?? ""
-            return announce(name.map { "Compte ouvert\u{00A0}: \($0)" } ?? "Un compte est ouvert.")
+            opened = ""; answered = false
+            await tell()
+            if opened == nil { settling = false; found() } // la feuille est partie avant de l'avoir dit
+            return
         }
         router.sheet = nil
         try? await Task.sleep(nanoseconds: 500_000_000) // la feuille finit de se fermer avant qu'une autre s'ouvre
@@ -193,6 +212,46 @@ final class LoginModel: ObservableObject {
         goNext()
         router.signedInAgain()
     }
+    /// Tout ce que l'app montre devient celui de ce compte ; l'ancien membre est oublié (`learned`).
+    private func settle(_ id: String) {
+        router.learned(signedIn: true, who: id)
+        router.passport.outdated()
+        router.reread()
+        router.reminders.keep()
+        Task { await router.readMe() }
+    }
+
+    // MARK: Un compte que l'app n'attendait pas
+
+    /// Le site reconnaît un autre compte que celui que l'app croyait, hors d'une connexion en cours : il s'annonce, par-dessus tout le reste.
+    func found() {
+        guard !settling, opened == nil else { return }
+        turn += 1; doing = nil; error = nil; notice = nil; codeFor = nil; next = nil; done = true
+        router.wish = nil
+        opened = ""; answered = false
+        Task { await tell(); if opened != nil { router.presentLogin() } }
+    }
+    private func tell() async {
+        let name = await router.accountEmail()
+        guard opened != nil else { return }
+        opened = name ?? ""; doubt = nil
+        announce(name.map { "Compte ouvert\u{00A0}: \($0)" } ?? "Un compte est ouvert.")
+    }
+    /// Un lien est resté sans réponse : dès que le site reparle, on lui demande quel compte est ouvert.
+    func recheck() {
+        guard !settling, !checking, opened == nil, let was = doubt else { return }
+        checking = true
+        Task {
+            let who = await router.whoIs()
+            checking = false
+            guard !settling, opened == nil, doubt != nil, who != .unknown else { return }
+            guard let id = who.id, who.since > was else { doubt = nil; return router.learned(signedIn: who != .guest, who: who.id) }
+            router.stage.renew()
+            settle(id)
+            found()
+        }
+    }
+
     private func goNext() {
         if let next, router.nav.page.map(router.nav.address).map(SitePath.sansAncre) != SitePath.sansAncre(next) { router.shellRoute(SitePath.url(next), fromWeb: true) }
     }

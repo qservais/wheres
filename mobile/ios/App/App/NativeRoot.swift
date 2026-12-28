@@ -89,6 +89,8 @@ final class AppRouter: NSObject, ObservableObject, WKScriptMessageHandler {
         if next != account { account = next }
         if next.signedIn == false { if woffees != nil { woffees = nil }; if initial != nil { initial = nil } }
         if gone { closeExport(); forgetMember() }
+        guard Self.isV3, signedIn != nil else { return }
+        if gone, next.signedIn == true { login.found() } else { login.recheck() } // un autre compte que celui qu'on croyait : il se dit à l'écran
     }
     /// Une seule source par café (CafeMember) : deux fiches ouvertes du même café disent toujours la même chose.
     private var members: [CafeRoute: CafeMember] = [:]
@@ -119,6 +121,7 @@ final class AppRouter: NSObject, ObservableObject, WKScriptMessageHandler {
     /// Le membre est parti, ou un autre est là : rien du précédent ne reste, ni à l'écran, ni dans les images gardées, ni dans une intention.
     private func forgetMember() {
         woffees = nil; initial = nil; wish = nil
+        switch sheet { case .write, .exchange, .stamp: sheet = nil; default: break } // ce qu'elles montrent est à lui
         members.values.forEach { $0.forget() }; mine.forget(); shop.forget()
         if Self.isV3 { nav.dropOthersPages(); stage.forget(); map.visited = []; passport.forget(); emptyPocket(); reminders.forget(); write.forget() }
         // Une page du site garde ses images sur le disque, photos du journal comprises. Ni cookies ni stockage local : une connexion qui vient de s'ouvrir tient.

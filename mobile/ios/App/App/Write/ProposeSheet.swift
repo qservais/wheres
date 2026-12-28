@@ -44,8 +44,8 @@ struct ProposeSheet: View {
         guard !Task.isCancelled else { return }
         form = a.flatMap { $0.status == 200 ? ProposalForm($0.body) : nil }
         failed = form == nil
-        guard let form, model.drafts.proposals[slot] == nil else { return }
-        if cafe == nil || kind != nil { put { d in d.kind = cafe == nil ? "new_place" : kind; if d.kind == "hours", let day { d.toggle(day, form) } } } // un lien vers un jour précis : le membre l'a déjà choisi
+        guard let form, model.takeFresh(what) || model.drafts.proposals[slot] == nil else { return }
+        if let wanted = cafe == nil ? "new_place" : kind { put { $0.aim(wanted, day: day, form) } }
     }
 
     // MARK: Le bas de la feuille
@@ -151,7 +151,7 @@ struct ProposeSheet: View {
         }
         if p.kind != "photo" { WritePart(title: f[p.photoLabel], hint: f["private"], optional: true) { photo(f) } }
     }
-    private func photo(_ f: ProposalForm) -> some View { PhotoField(title: f["photo.pick"], photo: Binding(get: { p.photo }, set: { v in put { $0.photo = v } })) }
+    private func photo(_ f: ProposalForm) -> some View { PhotoField(title: f["photo.pick"], photo: Binding(get: { p.photo }, set: { v in put { $0.photo = v } }), model: model) }
 
     /// Un accord se donne, il n'est jamais coché d'avance.
     private func agree(_ name: String, _ text: String) -> some View {

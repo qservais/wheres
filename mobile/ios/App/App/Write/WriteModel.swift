@@ -17,6 +17,12 @@ final class WriteModel: ObservableObject {
     @Published private(set) var problem: String?
     /// Change avec le membre : la réponse d'un envoi parti avant ne compte plus.
     private(set) var life = 0
+    /// Une partie de l'envoi en cours est arrivée : « rien n'est parti » serait faux.
+    private var some = false
+    /// La feuille s'ouvre à neuf (un bouton, un lien), et non au retour de la connexion : ce qu'elle demande l'emporte sur le brouillon.
+    private var fresh: Writing?
+    /// Le passage qu'on avait sous les yeux : lui seul n'a pas à être relu.
+    private var seen: String?
     /// Session perdue pendant qu'on écrivait : les brouillons attendent ce membre-là, et lui seul.
     private var lapsed: String?
     private var held: (who: String, drafts: Drafts)?
@@ -24,7 +30,9 @@ final class WriteModel: ObservableObject {
     init(router: AppRouter) { self.router = router }
 
     func open() { if !busy { problem = nil }; back() }
-    func know(_ f: VisitFacts) { facts[f.id] = f }
+    func know(_ f: VisitFacts) { facts[f.id] = f; seen = f.id }
+    func asked(_ what: Writing) { fresh = what }
+    func takeFresh(_ what: Writing) -> Bool { defer { fresh = nil }; return fresh == what }
     func warn(_ text: String?) { problem = text; if let text { UIAccessibility.post(notification: .announcement, argument: text) } }
 
     // MARK: Le membre
@@ -61,7 +69,7 @@ final class WriteModel: ObservableObject {
     /// Autour d'un geste : un seul à la fois, et rien de lui si le membre a changé.
     private func act(_ what: Writing?, _ work: () async -> Verdict) async -> Bool {
         guard !busy else { return false }
-        busy = true; problem = nil
+        busy = true; problem = nil; some = false
         let mine = life, v = await work()
         guard mine == life else { return false }
         busy = false
@@ -71,8 +79,8 @@ final class WriteModel: ObservableObject {
             if let what { router.signIn(toWrite: what); router.say("Ta session a expiré. Ce que tu as écrit t’attend.") } else { lapse(); router.learned(signedIn: false); router.passportSignIn() } // un écran, pas une feuille : il est toujours là au retour
         case .gone: warn("Ça n’existe plus sur le site.")
         case .refused(let said): warn(said)
-        case .offline: warn("Pas de réseau. Rien n’est parti, rien n’est perdu.")
-        case .cancelled: warn("Envoi annulé. Rien n’est parti.")
+        case .offline: warn(some ? "Pas de réseau. Le reste n’est pas parti, il t’attend ici." : "Pas de réseau. Rien n’est parti, rien n’est perdu.")
+        case .cancelled: warn(some ? "Envoi annulé. Le reste n’est pas parti." : "Envoi annulé. Rien n’est parti.")
         case .lost: warn("Pas de réponse du site. Ce qui manque est resté ici\u{00A0}: tu peux réessayer.")
         }
         return false
@@ -96,10 +104,14 @@ final class WriteModel: ObservableObject {
         return .unknown
     }
     func load(_ id: String) async -> Found {
-        if let f = facts[id] { return .here(f) }
+        if seen == id, let f = facts[id] { seen = nil; return .here(f) }
         let mine = life, found = await find(id)
         guard mine == life else { return .unknown }
-        if case .here(let f) = found { facts[id] = f }
+        switch found {
+        case .here(let f): facts[id] = f
+        case .absent: facts[id] = nil
+        case .unknown: if let f = facts[id] { return .here(f) } // faute de mieux, ce qu'on en savait
+        }
         return found
     }
 
@@ -128,6 +140,7 @@ final class WriteModel: ObservableObject {
                 default: end = r.verdict; break steps
                 }
             }
+            some = (drafts.visits[id].flatMap { d in facts[id].map { d.steps(from: $0).count } } ?? 0) < draft.steps(from: first).count
             if end == .done { drafts.visits[id] = nil } else { router.wrote() } // une partie a pu passer
             return end
         }
@@ -179,7 +192,25 @@ final class WriteModel: ObservableObject {
         }
     }
     /// Signaler ou bloquer : répétés, ces gestes ne changent rien de plus.
-    func report(_ id: String, reason: String, _ from: Writing) async -> Bool { await act(from) { await send("/api/reviews/\(id)/report/", reason.trimmed.isEmpty ? [] : [("reason", reason.trimmed)]).verdict } }
+    /// Le signalement d'un membre masque l'avis, celui d'un invité est seulement transmis : on demande d'abord au site qui il reconnaît, et on ne dit
+    /// « masqué » qu'après avoir relu. Vrai : masqué. Faux : transmis. nil : pas parti.
+    func report(_ id: String, _ spot: Spot, reason: String, _ from: Writing) async -> Bool? {
+        var hidden = false
+        let ok = await act(from) {
+            let who = await router.whoIs(tries: 2)
+            if who == .unknown { return .lost }
+            if who == .guest, router.signedIn == true { return .guest }
+            let mine = life
+            router.learned(signedIn: who != .guest, who: who.id)
+            guard mine == life else { return .cancelled } // un autre compte est ouvert : rien ne part en son nom
+            let v = await send("/api/reviews/\(id)/report/", reason.trimmed.isEmpty ? [] : [("reason", reason.trimmed)]).verdict
+            if v == .done, who != .guest, let list = await read("/api/reviews/?cafeId=\(spot.id)")?["reviews"] as? [[String: Any]] {
+                hidden = list.count < 50 && !list.contains { $0["id"] as? String == id } // au-delà de 50, le site n'envoie pas les plus anciens : absent ne prouve rien
+            }
+            return v
+        }
+        return ok ? hidden : nil
+    }
     func block(author id: String, _ from: Writing) async -> Bool { await act(from) { await send("/api/reviews/\(id)/block/").verdict } }
 
     /// Le membre gère-t-il ce café, et cet avis attend-il sa réponse ? Sans route ou sans droit : non.

@@ -4,9 +4,11 @@ import WebKit
 /// Écrire au site : l'envoi, son avancée, son annulation. Tout part de la webview, en même origine, avec la session du site.
 extension AppRouter {
     /// Ouvrir une feuille d'écriture. Son brouillon l'attend s'il y en a un.
-    func write(_ what: Writing) {
+    /// `again` : au retour de la connexion, tel qu'on l'avait laissé.
+    func write(_ what: Writing, again: Bool = false) {
         Haptic.action()
         write.open()
+        if !again { write.asked(what) }
         guard sheet != nil else { sheet = .write(what); return }
         sheet = nil // une feuille à la fois : celle-ci attend que l'autre soit partie
         Task { try? await Task.sleep(nanoseconds: 500_000_000); if sheet == nil { sheet = .write(what) } }

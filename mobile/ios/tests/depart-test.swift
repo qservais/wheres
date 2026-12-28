@@ -67,16 +67,27 @@ final class UNUserNotificationCenter: @unchecked Sendable {
     var bons: SiteAnswer?
     var beforeBons: (() -> Void)?
 
-    func whoIs(tries: Int = 1) async -> WhoIs { await Task.yield(); return session }
+    func whoIs(tries: Int = 1) async -> WhoIs { await Task.yield(); return reads.isEmpty ? session : reads.removeFirst() }
     func send(_ path: String, _ json: [String: Any] = [:], follow: Bool = false) async -> AccountAnswer? {
         sent.append(path)
         await Task.yield()
         guard let (now, answer) = acts[path] else { return nil }
         if let now { session = now }
+        await during?()
         return answer
     }
     /// Comme le vrai (NativeRoot) : la même règle (Account), et forgetMember qui vide l'intention et les rappels.
-    func learned(signedIn: Bool?, who: String? = nil) { if account.learn(signedIn: signedIn, who: who) { wish = nil; reminders.forget() } }
+    func learned(signedIn: Bool?, who: String? = nil) {
+        let gone = account.learn(signedIn: signedIn, who: who)
+        if gone { wish = nil; reminders.forget(); left += 1 }
+        guard signedIn != nil else { return }
+        if gone, account.signedIn == true { login.found() } else { login.recheck() }
+    }
+    /// Combien de fois un membre a été oublié, et les feuilles présentées.
+    var left = 0, shown = 0
+    func presentLogin() { shown += 1; sheet = .login(login.turn) }
+    /// Les lectures de session, dans l'ordre, avant `session` ; et ce qui arrive pendant un envoi.
+    var reads: [WhoIs] = [], during: (() async -> Void)?
     func siteBack(tries: Int = 1) async -> Bool { storage != nil }
     func call(_ js: String, arguments: [String: Any]) async -> [String: Any]? {
         guard storage != nil else { return nil }
@@ -105,7 +116,7 @@ final class UNUserNotificationCenter: @unchecked Sendable {
     }
 
     @MainActor static func main() async {
-        await lien(); await lienCroise(); await perdue(); await attente(); await depart(); await enRoute()
+        UserDefaults.standard.removeObject(forKey: doubt); await lien(); await lienCroise(); await lienMuet(); await lienFerme(); await lienPerdu(); await lienTue(); await fond(); await perdue(); await attente(); await depart(); await enRoute()
         print("connexion et départ : ok")
     }
 
@@ -131,6 +142,93 @@ final class UNUserNotificationCenter: @unchecked Sendable {
         r.login.open(next: nil, link: link); r.login.acceptLink(); await settle()
         r.login.refuseOpened(); await settle()
         precondition(r.sent == [link, "sign-out"], "« Ce n'est pas mon compte » le ferme")
+    }
+
+    static let doubt = "wc.lien.avant", lea = member("lea00000", 100), tiers = member("tiers000", 200)
+    @MainActor static func asked(_ r: AppRouter) async {
+        r.wish = .stamp(cafe); r.acts[link] = (tiers, AppRouter.AccountAnswer(status: 0))
+        r.login.open(next: nil, link: link); await settle()
+    }
+    @MainActor static func told(_ r: AppRouter, _ why: String) {
+        precondition(r.login.opened == "tiers000@example.test" && r.who == "tiers000" && r.left == 1 && r.wish == nil && r.resumed == 0, "\(why) : \(r.login.opened ?? "rien"), \(r.who ?? "?"), \(r.left)")
+        precondition(UserDefaults.standard.object(forKey: doubt) == nil, "\(why) : c'est dit, plus rien à vérifier")
+    }
+
+    /// La session d'avant ne se lit pas : le lien ne part pas, et attend toujours.
+    @MainActor static func lienMuet() async {
+        let r = router(lea); await asked(r)
+        r.reads = [.unknown]; r.login.acceptLink(); await settle()
+        precondition(r.sent.isEmpty && r.login.link == link && r.login.error == "Pas de réponse du site. Réessaie." && r.login.doing == nil && r.who == "lea00000")
+        r.login.acceptLink(); await settle()
+        precondition(r.sent == [link]); told(r, "réessayé")
+    }
+
+    /// La feuille s'en va pendant l'envoi, seule ou remplacée par un autre lien : le compte ouvert se dit quand même.
+    @MainActor static func lienFerme() async {
+        var r = router(lea); await asked(r)
+        r.during = { r.login.closed(r.login.turn) }
+        r.login.acceptLink(); await settle()
+        told(r, "feuille partie"); precondition(r.shown == 1)
+
+        r = router(lea); await asked(r)
+        r.during = { r.during = nil; r.login.open(next: nil, link: "/autre") }
+        r.login.acceptLink(); await settle()
+        told(r, "un autre lien par-dessus")
+        r.login.keepOpened(); precondition(r.login.opened == nil && r.login.link == "/autre" && r.sent == [link], "sa question revient, il n'est pas parti")
+
+        // Partie avant l'envoi : rien ne part.
+        r = router(lea); await asked(r)
+        r.login.acceptLink(); r.login.closed(r.login.turn); await settle()
+        precondition(r.sent.isEmpty && r.who == "lea00000")
+
+        // Une connexion Apple dont la feuille est partie ouvre un autre compte : il se dit aussi.
+        r = router(lea); r.login.open(next: nil); await settle()
+        SystemSignIn.last!.window = { SystemSignIn.Proof(token: "t", nonce: "n") }
+        r.acts[social] = (tiers, AppRouter.AccountAnswer(status: 200)); r.during = { r.login.closed(r.login.turn) }
+        r.login.apple(); await settle(); told(r, "Apple, feuille partie")
+    }
+
+    /// Le site a ouvert le compte, puis ne répond plus : dès qu'il reparle, le compte se dit. Un lien sans effet, lui, ne dit rien.
+    @MainActor static func lienPerdu() async {
+        for opens in [true, false] {
+            let r = router(lea); await asked(r)
+            r.acts[link] = (opens ? tiers : nil, nil)
+            r.during = { r.reads = [.unknown] }
+            r.login.acceptLink(); await settle()
+            precondition(r.login.opened == nil && r.login.error != nil && r.who == "lea00000" && UserDefaults.standard.object(forKey: doubt) as? Double == 100, "on ne sait pas encore")
+            r.login.closed(r.login.turn)
+            r.reads = [.unknown]; r.learned(signedIn: true); await settle()
+            precondition(r.login.opened == nil && UserDefaults.standard.object(forKey: doubt) != nil, "toujours muet : on redemandera")
+            r.learned(signedIn: true); await settle() // n'importe quelle lecture de fond, sans dire de qui
+            if opens { told(r, "réponse perdue"); precondition(r.shown == 1) } else { precondition(r.login.opened == nil && r.who == "lea00000" && r.left == 0 && UserDefaults.standard.object(forKey: doubt) == nil) }
+        }
+        // La lecture de fond nomme le compte pendant l'envoi, et la relecture échoue.
+        let r = router(lea); await asked(r)
+        r.during = { r.reads = [.unknown]; r.learned(signedIn: true, who: "tiers000") }
+        r.login.acceptLink(); await settle(); told(r, "appris en route")
+    }
+
+    /// L'app est tuée pendant l'envoi : au lancement suivant, elle ne connaît personne, et le dit quand même.
+    @MainActor static func lienTue() async {
+        for before in [100.0, 0] {
+            UserDefaults.standard.set(before, forKey: doubt)
+            let r = AppRouter(); r.session = tiers; r.storage = [:]
+            r.learned(signedIn: true, who: "tiers000"); await settle()
+            precondition(r.login.opened == "tiers000@example.test" && r.shown == 1 && UserDefaults.standard.object(forKey: doubt) == nil)
+        }
+        UserDefaults.standard.set(100.0, forKey: doubt)
+        let r = AppRouter(); r.session = lea; r.storage = [:]
+        r.learned(signedIn: true, who: "lea00000"); await settle()
+        precondition(r.login.opened == nil && r.shown == 0 && UserDefaults.standard.object(forKey: doubt) == nil, "le lien n'était pas parti")
+    }
+
+    /// Une lecture de fond montre un autre compte, sans qu'aucune connexion soit en cours.
+    @MainActor static func fond() async {
+        let r = router(lea); r.wish = .stamp(cafe); r.session = tiers
+        r.learned(signedIn: true, who: "tiers000"); await settle()
+        told(r, "lecture de fond"); precondition(r.shown == 1)
+        r.learned(signedIn: true, who: "tiers000"); await settle(); precondition(r.shown == 1, "une seule fois")
+        r.login.refuseOpened(); await settle(); precondition(r.sent == ["sign-out"])
     }
 
     /// Un lien ouvert pendant une connexion Apple : la fenêtre d'Apple ne connecte plus personne.

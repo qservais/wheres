@@ -216,7 +216,16 @@ struct Proposal: Equatable {
     var unsure = false
 
     init(kind: String? = nil, key: String = UUID().uuidString) { self.kind = kind; self.key = key }
-    subscript(_ name: String) -> String { get { values[name] ?? "" } set { values[name] = newValue } }
+    subscript(_ name: String) -> String {
+        get { values[name] ?? "" }
+        set { if name == "nom", newValue != self[name] { distinct = false }; values[name] = newValue } // « c'est un autre café » valait pour le nom d'avant
+    }
+    /// Un lien demande ce sujet, ou ce jour : il l'emporte, et ce qui était rempli reste. Une proposition partie sans réponse, elle, ne change plus.
+    mutating func aim(_ wanted: String, day: Int?, _ form: ProposalForm) {
+        guard !unsure else { return }
+        if kind != wanted { kind = wanted; ready = false }
+        if wanted == "hours", let day, !days.contains(day) { toggle(day, form); ready = false }
+    }
 
     /// Un jour coché part des heures de la fiche, comme sur le site.
     mutating func toggle(_ day: Int, _ form: ProposalForm) {

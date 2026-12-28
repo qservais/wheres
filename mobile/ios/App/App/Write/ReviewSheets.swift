@@ -34,7 +34,10 @@ struct ReviewSheet: View {
     private func load() async {
         let a = await model.reviews(spot.id)
         guard !Task.isCancelled else { return }
-        if a?.status == 200, a?.body["signedIn"] as? Bool == false { model.lapse(); router.learned(signedIn: false) } // la session a expiré : le brouillon attend son membre
+        if a?.status == 200, a?.body["signedIn"] as? Bool == false { // la session a expiré : le brouillon attend son membre
+            guard router.signedIn == true else { return router.learned(signedIn: false) }
+            router.signIn(toWrite: .review(spot)); return router.say("Ta session a expiré. Ce que tu as écrit t’attend.")
+        }
         heard.hear(a, ReviewPage.init)
     }
     private func publish(_ page: ReviewPage) {
@@ -100,11 +103,10 @@ struct AboutReviewSheet: View {
                 StateMessage(title: "C’est ton avis", text: "Tu peux le changer ou le supprimer.") { Button("Modifier mon avis") { router.write(.review(spot)) }.buttonStyle(ActStyle(main: true)) }
             } else {
                 if manages { answer }
-                WritePart(title: "Signaler", hint: router.signedIn == true ? "L’avis est masqué le temps d’être examiné." : "Les signalements sont examinés sous 24 heures.") {
+                WritePart(title: "Signaler", hint: "Les signalements sont examinés sous 24 heures.") {
                     WordsField(label: "Pourquoi le signaler, facultatif", prompt: "Pourquoi\u{00A0}? (facultatif)", text: $reason, max: 500, lines: 2)
                     Button("Signaler cet avis") {
-                        let member = router.signedIn == true
-                        Task { if await model.report(review, reason: reason, what) { done = member ? ("Merci", "L’avis est masqué le temps d’être examiné.") : ("Merci, c’est transmis", "Les signalements sont examinés sous 24 heures.") } }
+                        Task { if let hidden = await model.report(review, spot, reason: reason, what) { done = hidden ? ("Merci", "L’avis est masqué le temps d’être examiné.") : ("Merci, c’est transmis", "Les signalements sont examinés sous 24 heures.") } }
                     }
                     .buttonStyle(ActStyle()).disabled(model.busy)
                 }

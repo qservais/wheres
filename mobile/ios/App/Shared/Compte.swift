@@ -38,6 +38,7 @@ enum WhoIs: Equatable {
         self = .member(id: id, since: Date(timeIntervalSince1970: (since ?? 0) / 1000))
     }
     var id: String? { if case .member(let id, _) = self { id } else { nil } }
+    var since: Double { if case .member(_, let at) = self { at.timeIntervalSince1970 } else { 0 } }
     /// Le site n'efface un compte que si la connexion a moins d'un jour (guards.ts, recentLogin). Dix minutes de marge : le temps de confirmer.
     func recent(at now: Date) -> Bool { if case .member(_, let since) = self { now.timeIntervalSince(since) < 86400 - 600 } else { false } }
     /// Une connexion s'est-elle ouverte depuis `before` ? Un membre déjà connecté qui se reconnecte garde le même repère : seule l'heure le dit.
@@ -129,11 +130,12 @@ enum DeleteReply: Equatable {
 
 /// Le membre de la session se connecte-t-il avec Apple (GET /api/auth/list-accounts) ? Sans réponse claire, on ne sait pas : jamais « non ».
 enum AppleLink: Equatable {
-    case user(String), none, unknown
+    /// `others` : le compte s'ouvre aussi autrement (Google…).
+    case user(String, others: Bool), none, unknown
     init(status: Int?, accounts: [[String: Any]]?) {
         guard status == 200, let accounts else { self = .unknown; return }
         guard let apple = accounts.first(where: { $0["providerId"] as? String == "apple" }) else { self = .none; return }
-        self = (apple["accountId"] as? String).map { .user($0) } ?? .unknown
+        self = (apple["accountId"] as? String).map { .user($0, others: accounts.contains { $0["providerId"] as? String != "apple" }) } ?? .unknown
     }
     /// Après la suppression : l'app ne garde aucun jeton Apple, elle ne peut donc pas retirer l'accès elle-même. nil : rien à faire.
     var farewell: String? {
