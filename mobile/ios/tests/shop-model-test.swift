@@ -179,7 +179,7 @@ enum Haptic { static func action() {}; static func success() {} }
         precondition(!m.failed && m.shop?.woffees == 500 && m.shop?.bons.count == 1, "la relecture fait foi")
 
         // Déclaré utilisé, puis relecture en échec : le code est déjà parti.
-        await m.present("A")
+        r.reads["/api/me/bons/A/"] = [one("A")]; await m.present("A")
         r.reads["/api/me/bons/A/"] = [(503, [:])]; r.reads[shopPath] = [(503, [:])]; r.writes = [(200, [:])]
         let used = await m.use("A")
         precondition(used == .done && m.bon?.code == nil && m.bon?.bon.usable(on: "2026-01-01") == false, "le code s'oublie dès que le site l'a noté")
