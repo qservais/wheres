@@ -142,6 +142,9 @@ struct MapCanvas: UIViewRepresentable {
             let text = NSAttributedString(string: String(name.dropFirst()), attributes: [.font: UIFont.systemFont(ofSize: 14, weight: .bold), .foregroundColor: UIColor(hex: DesignTokens.paperHi)])
             return UIGraphicsImageRenderer(size: text.size()).image { _ in text.draw(at: .zero) }
         }
+        /// Au repos, les regroupements sont les bons : avant, leurs milieux datent du cadrage précédent.
+        func mapViewDidBecomeIdle(_ map: MLNMapView) { name(map) }
+        func mapViewRegionIsChanging(_ map: MLNMapView) { if let me, (map.view(for: me) as? MeView)?.ringed == true { name(map) } } // l'anneau reste sur son groupe
         func mapViewDidFinishRenderingMap(_ map: MLNMapView, fullyRendered: Bool) { name(map); if fullyRendered { Perf.once("carte-ready") } }
         nonisolated func mapView(_ mapView: MLNMapView, tileDidTriggerAction operation: MLNTileOperation, x: Int, y: Int, z: Int, wrap: Int, overscaledZ: Int, sourceID: String) {
             guard sourceID == "omt", [.loadFromNetwork, .endParse, .error].contains(operation) else { return }
@@ -185,7 +188,9 @@ private final class MeView: MLNAnnotationView {
         halo.strokeColor = miel.cgColor; halo.fillColor = nil; halo.lineWidth = 4; layer.addSublayer(halo)
         [ring, dot, name].forEach(addSubview)
     }
+    private(set) var ringed = false
     func show(_ mark: MeMark) {
+        ringed = mark.ring != nil
         let mid = CGPoint(x: bounds.midX, y: bounds.midY)
         dots.forEach { $0.transform = mark.ring == nil ? .identity : CGAffineTransform(scaleX: 0.4, y: 0.4); $0.isHidden = !mark.dot }
         let path = UIBezierPath()

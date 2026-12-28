@@ -84,7 +84,7 @@ struct SmallTicket: View {
             }
             .buttonStyle(PressStyle())
             .accessibilityElement(children: .ignore).accessibilityAddTraits(.isButton)
-            .accessibilityLabel([title, detail].filter { !$0.isEmpty }.joined(separator: ", ")).accessibilityHint(bon == nil ? "Affiche tes bons" : "Affiche le bon et ses conditions")
+            .accessibilityLabel([title, detail.replacingOccurrences(of: "\n", with: ", ")].filter { !$0.isEmpty }.joined(separator: ", ")).accessibilityHint(bon == nil ? "Affiche tes bons" : "Affiche le bon et ses conditions")
             if let bon { PresentButton(bon: bon, title: title, main: main) } else { Image(systemName: "chevron.right").font(.footnote.bold()).accessibilityHidden(true) }
         }
         .foregroundStyle(T.cobalt).padding(.leading, T.s5).padding(.trailing, T.s4).padding(.vertical, T.s2)
