@@ -13,7 +13,7 @@ on:
       ios:
         description: "Compiler aussi iOS (la minute macOS compte dix fois : décocher pour un essai Android seul)"
         type: boolean
-        default: true
+        default: false
       testflight:
         description: "Envoyer le build iPhone à TestFlight (secours : d'habitude, l'envoi part d'un Mac)"
         type: boolean
@@ -144,7 +144,8 @@ jobs:
 
   ios:
     name: iOS
-    if: github.event_name != 'workflow_dispatch' || inputs.ios
+    # Jamais sur un push (Quentin, 28/12/2026) : l'iPhone se compile, se teste et s'envoie depuis son Mac (mobile/scripts/controle-ios.sh).
+    if: github.event_name == 'workflow_dispatch' && inputs.ios
     # Capacitor 9 exige Xcode 27 : image dédiée de GitHub (Xcode 27 par défaut).
     runs-on: xcode-27
     timeout-minutes: 45
