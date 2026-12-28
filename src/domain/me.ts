@@ -90,7 +90,7 @@ export async function passportView(db: Db, me: SessionUser) {
   };
 }
 
-/** Un bon sans son code : le code ne sort que sur le bon lui-même, à `url`. */
+/** Un bon sans son code : le code ne sort que sur le bon lui-même, à `url` ou par `bonDetail`. */
 const bonView = (r: Awaited<ReturnType<typeof myRedemptions>>[number], now: Date) => ({
   id: r.id, offerId: r.offerId, title: offerText(r.title), state: bonState(r, now), counter: r.counter,
   lastDay: lastCivilDay(r.endsAt), usedOn: r.usedAt && civilDay(r.usedAt),
