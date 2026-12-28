@@ -123,7 +123,7 @@ struct CityPage: View {
                 VStack(alignment: .leading, spacing: 2) {
                     PosterText(text: city.name, font: .poster).fixedSize(horizontal: false, vertical: true).accessibilityAddTraits(.isHeader)
                     Text(count).font(.body.bold())
-                    if city.complete || city.progress?.hint != nil { Text(city.complete ? "Ville complète." : city.progress?.hint ?? "").font(.subheadline).foregroundStyle(T.muted).fixedSize(horizontal: false, vertical: true) }
+                    if city.complete { Text("Ville complète.").font(.subheadline).foregroundStyle(T.muted).fixedSize(horizontal: false, vertical: true) }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 if city.stamp != nil, !size.isAccessibilitySize { StickerArt(path: city.stamp, side: 96).rotationEffect(.degrees(-3)) }

@@ -60,7 +60,7 @@ struct CachetView: View {
         }
         .foregroundStyle(c.ink.color).frame(width: side, height: side)
         .mask { InkMask(ink: Encre(id, pale: pale)).padding(-side * 0.08) }
-        .rotationEffect(.degrees(c.tilt)).opacity(pale ? 0.66 : 0.92 + 0.08 * wet) // l'encre laisse voir le papier
+        .rotationEffect(.degrees(c.tilt)).brightness(-0.08 * wet).opacity(pale ? 0.66 : 0.92 + 0.08 * wet) // l'encre laisse voir le papier
         .accessibilityHidden(true)
     }
 }

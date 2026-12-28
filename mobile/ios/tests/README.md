@@ -99,7 +99,7 @@ Attendu : `Boutique : ok`, `modèle de la Boutique : ok`, puis `fausse boutique 
 | `App/Home/` | Accueil et les listes |
 | `App/Map/`, `Shared/MapContext.swift` | La Carte : écran, panneau, MapLibre ; ses calculs, purs et testés |
 | `App/Me/`, `Shared/Me.swift` | Moi et ses écrans, À visiter, Aide ; `MeModel` lit et écrit pour tous, en mémoire seulement |
-| `App/Passport/`, `Shared/Passport.swift` | Le Passeport : racine, journal, planche, bilans, révélation ; ses règles, pures et testées |
+| `App/Passport/`, `Shared/Passport.swift` | Le Passeport : racine, journal, planche, bilans, révélation ; ses règles, pures et testées. `PassagePiece.swift` sert aussi hors du Passeport : `PassageRow(passage:cafe:open:edit:photo:)`, un passage écrit partout pareil (`cafe` nil sur la fiche du café), et `TodayTrace(trace:open:)`, la trace du jour, à nourrir de `router.passport.trace(cafe.id, now:)` (nil : ne rien poser) |
 | `App/Shop/`, `Shared/Shop.swift` | Boutique, échange, Mes bons, bon à présenter ; `ShopModel` lit et écrit, en mémoire seulement |
 | `App/Club/`, `App/Reading/`, `App/Manage/`, `Shared/Club.swift`, `Shared/Manage.swift` | Membres, classement, villes, textes, espace gérant, revendication, Gestion ; `Desk` (`ClubKit.swift`) lit et envoie pour chaque écran, en mémoire seulement |
 | `App/Write/`, `Shared/Ecrire.swift` | Écrire : corriger un passage, avis, propositions, visites passées, document, autre ville ; brouillons en mémoire, envoi, photo ; règles pures et testées |
@@ -194,7 +194,7 @@ Le style ne se retouche que dans `src/lib/map-style.ts`, puis `node scripts/map-
 
 Les chiffres, règles et objectifs viennent de l'API (`docs/api-mobile.md`), l'app n'en calcule aucun. Rien du membre n'est écrit sur l'appareil.
 
-À rejouer après toute retouche de `Passport/`, avec le faux site (`-WCStampBase`, membre et passages inventés). Scénarios de plus : `neuf`, `attente` (un sticker à demander), `perdu` (attribué, réponse jamais rendue), `limite` (429, `Retry-After: 6`), `indispo` (503) ; `curl -X POST http://127.0.0.1:8765/reset/` remet le sticker à demander. Attendu : un seul sticker montré, une seule fois ; en panne, le dernier passeport lu reste avec son message ; en `invite`, le passeport d'exemple et plus rien du membre. Étapes du pilote : `scroll:planche`, `scroll:quartiers`, `scroll:semaine`, `scroll:suite`, `scroll:page:avant` et `scroll:page:apres` (tourner une page), `scroll:journal:corriger` (le premier passage), `scroll:remplir:cocher` (deux cafés).
+`-WCLent 12` joue le tampon et la couverture douze fois plus lentement (Debug) : filmé ainsi, une image toutes les 0,2 s vaut un soixantième de seconde. À rejouer après toute retouche de `Passport/`, avec le faux site (`-WCStampBase`, membre et passages inventés). Scénarios de plus : `neuf`, `attente` (un sticker à demander), `perdu` (attribué, réponse jamais rendue), `limite` (429, `Retry-After: 6`), `indispo` (503) ; `curl -X POST http://127.0.0.1:8765/reset/` remet le sticker à demander. Attendu : un seul sticker montré, une seule fois ; en panne, le dernier passeport lu reste avec son message ; en `invite`, le passeport d'exemple et plus rien du membre. Étapes du pilote : `scroll:planche`, `scroll:quartiers`, `scroll:semaine`, `scroll:suite`, `scroll:page:avant` et `scroll:page:apres` (tourner une page), `scroll:journal:corriger` (le premier passage), `scroll:remplir:cocher` (deux cafés).
 
 ### Session expirée et relance, à rejouer après toute retouche du compte ou d'Accueil
 

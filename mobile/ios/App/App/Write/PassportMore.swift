@@ -67,6 +67,9 @@ private struct Booklet<Cover: View, Inside: View>: View {
     @ViewBuilder let cover: Cover
     @ViewBuilder let inside: Inside
     @State private var open = false
+    /// Où le doigt tient la couverture, de 0 fermée à 1 ouverte. nil : personne ne la tient.
+    @State private var held: Double?
+    @State private var wide: CGFloat = 1
     @State private var met = false
     @Environment(\.accessibilityReduceMotion) private var still
     var body: some View {
@@ -75,11 +78,15 @@ private struct Booklet<Cover: View, Inside: View>: View {
                 .background(alignment: .trailing) { T.paperLo.frame(width: T.s4).offset(x: 4, y: 4) } // les pages d'après
                 .overlay {
                     if still { cover.opacity(open ? 0 : 1).animation(Motion.change, value: open) }
-                    else { cover.modifier(Turned(share: open ? 1 : 0)).animation(.timingCurve(0.45, 0.05, 0.2, 1, duration: 0.75), value: open) }
+                    else { cover.modifier(Turned(share: held ?? (open ? 1 : 0))).animation(held == nil ? .timingCurve(0.45, 0.05, 0.2, 1, duration: Self.seconds) : nil, value: held ?? (open ? 1 : 0)) }
                 }
+                .background(GeometryReader { g in Color.clear.onAppear { wide = max(1, g.size.width) }.onChange(of: g.size.width) { wide = max(1, $0) } })
+                .contentShape(Rectangle())
                 .onTapGesture { if !open { turn() } }
-            Button(open ? "Voir la couverture" : "Ouvrir", action: turn).buttonStyle(SmallAct())
+                .simultaneousGesture(hand)
+            Button(open ? "Voir la couverture" : "Ouvrir", action: turn).buttonStyle(SmallAct()).padding(.top, T.s2)
         }
+        .padding(.top, T.s3) // la couverture déborde un rien en se levant
         .task {
             guard !met else { return }
             met = true
@@ -88,13 +95,33 @@ private struct Booklet<Cover: View, Inside: View>: View {
         }
     }
     private func turn() { Haptic.choice(); open.toggle() }
+    /// On la tient : vers la gauche elle s'ouvre, vers la droite elle se referme. Lâchée, elle finit du côté où elle penche.
+    private var hand: some Gesture {
+        DragGesture(minimumDistance: 16).onChanged { d in
+            guard !still, held != nil || abs(d.translation.width) > abs(d.translation.height) * 1.5 else { return }
+            held = min(1, max(0, (open ? 1 : 0) - d.translation.width / wide))
+        }
+        .onEnded { d in
+            guard held != nil else { return }
+            let to = (open ? 1 : 0) - d.predictedEndTranslation.width / wide > 0.5
+            if to != open { Haptic.choice() }
+            held = nil; open = to
+        }
+    }
+    private static var seconds: Double {
+        #if DEBUG
+        0.75 * max(1, UserDefaults.standard.double(forKey: "WCLent"))
+        #else
+        0.75
+        #endif
+    }
 }
 private struct Turned: ViewModifier, Animatable {
     var share: Double
     var animatableData: Double { get { share } set { share = newValue } }
     func body(content: Content) -> some View {
         content.overlay(T.espresso.opacity(0.35 * share).allowsHitTesting(false))
-            .rotation3DEffect(.degrees(-100 * share), axis: (x: 0, y: 1, z: 0), anchor: .leading, perspective: 0.16)
+            .rotation3DEffect(.degrees(-100 * share), axis: (x: 0, y: 1, z: 0), anchor: .leading, perspective: 0.1)
             .opacity(share > 0.9 ? 0 : 1).allowsHitTesting(share < 0.1).accessibilityHidden(share > 0.5) // passé la tranche, elle est hors de l'écran
     }
 }
@@ -158,6 +185,7 @@ struct FillScreen: View {
     @State private var failed = false
     @State private var query = ""
     @State private var added: WriteModel.Added?
+    @Environment(\.shellTab) private var tab
     @FocusState private var typing: Bool
 
     private var draft: PastDraft { model.drafts.past[city] ?? PastDraft() }
@@ -166,7 +194,7 @@ struct FillScreen: View {
     var body: some View {
         PassportPage(title: "Remplir mon passeport", active: active, compact: true) {
             if router.signedIn == false { GuestPassport() }
-            else if failed { StateMessage(title: "Pas de réponse du site", text: "Rien n’est perdu. Vérifie ta connexion, puis réessaie.", drawing: "Pluie") { Button("Réessayer") { Task { await load() } }.buttonStyle(ActStyle()) } }
+            else if failed { Unavailable { Task { await load() } } }
             else if let had, !cafes.isEmpty { list(had) }
             else { Waiting(label: "Chargement des cafés").frame(height: 320) }
         }
@@ -175,8 +203,9 @@ struct FillScreen: View {
                 WriteFoot(model: model) {
                     let n = draft.picks.count
                     SendButton(title: "Ajouter \(plural(n, "café", "cafés")) à mon passeport", busy: model.busy, enabled: n <= PastDraft.max) { send() }
-                    if n > PastDraft.max { FineText(text: "\(n) cochés\u{00A0}: \(PastDraft.max) au plus par envoi.") }
+                    FineText(text: n > PastDraft.max ? "\(n) cochés\u{00A0}: \(PastDraft.max) au plus par envoi." : "Ils comptent pour tes stickers, pas pour le classement.")
                 }
+                .onAppear { router.dock.foot(tab, true) }.onDisappear { router.dock.foot(tab, false) } // la coupe est la sienne, la barre n'en trace pas une seconde
             }
         }
         .task(id: [router.signedIn == false ? 0 : 1, passport.life]) { model.open(); await load() }
@@ -216,11 +245,7 @@ struct FillScreen: View {
     @ViewBuilder private func list(_ had: Set<String>) -> some View {
         let key = { (s: String) in s.folding(options: [.diacriticInsensitive, .caseInsensitive], locale: Locale(identifier: "fr_BE")) }
         let found = query.trimmed.isEmpty ? cafes : cafes.filter { key($0.name).contains(key(query.trimmed)) }
-        VStack(alignment: .leading, spacing: T.s2) {
-            Text("Touche les cafés de \(name) que tu as déjà faits. Une date\u{00A0}? Si tu l’as, sinon tant pis.").font(.body).foregroundStyle(T.cobalt)
-            FineText(text: "Les visites passées remplissent ton passeport et comptent pour tes stickers. Le classement et la Couronne du comptoir ne comptent que les visites confirmées sur place.")
-        }
-        .fixedSize(horizontal: false, vertical: true)
+        Text("Touche les cafés de \(name) que tu as déjà faits.").font(.body).foregroundStyle(T.cobalt).fixedSize(horizontal: false, vertical: true)
         if let added {
             VStack(alignment: .leading, spacing: T.s2) {
                 Label(said(added), systemImage: "checkmark.circle.fill").font(.body.bold()).foregroundStyle(T.cobalt).fixedSize(horizontal: false, vertical: true)

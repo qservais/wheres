@@ -35,18 +35,16 @@ struct StampSheet: View {
     var body: some View {
         VStack(spacing: 0) {
             head.background(Measure())
-            ScrollViewReader { reader in ScrollView {
-                VStack(alignment: .leading, spacing: T.s4) {
-                    if let ticket { StampMoment(ticket: ticket, cafe: cafe, passport: router.passport) { reader.scrollTo(StampMoment.receiptID, anchor: .bottom) } } else if flow.phase == .done { known } else if before.confirmed == true { again } else { choose }
+            if let ticket { StampMoment(ticket: ticket, cafe: cafe, passport: router.passport) { foot(ticket) }.zIndex(1) } else {
+                ScrollView {
+                    VStack(alignment: .leading, spacing: T.s4) { if flow.phase == .done { known } else if before.confirmed == true { again } else { choose } }
+                        .padding(.horizontal, T.s4).padding(.top, T.s1).padding(.bottom, T.s4).background(Measure())
                 }
-                .padding(.horizontal, T.s4).padding(.top, T.s1).padding(.bottom, T.s4).background(Measure())
-            } }
-            if let ticket { foot(ticket).background(Measure())
-                .overlay(alignment: .top) { LinearGradient(colors: [T.crema.opacity(0), T.crema], startPoint: .top, endPoint: .bottom).frame(height: T.s4).offset(y: -T.s4).allowsHitTesting(false) } } // rien n'est coupé net au-dessus du bouton
+            }
         }
         .onPreferenceChange(Tall.self) { tall = $0 }
         .background(T.crema.ignoresSafeArea())
-        .presentationDetents(size.isAccessibilitySize ? [.large] : tall > 0 ? [.height(tall)] : [.medium]) // à la taille de ce qu'elle dit ; plus haut que l'écran, elle défile
+        .presentationDetents(size.isAccessibilitySize || ticket?.fresh == true ? [.large] : tall > 0 ? [.height(tall)] : [.medium]) // à la taille de ce qu'elle dit ; plus haut que l'écran, elle défile
         .presentationDragIndicator(.visible)
         .interactiveDismissDisabled(flow.busy) // pas de retour pendant l'envoi
         .onChange(of: flow.busy) { router.stampBusy = $0 }
@@ -282,13 +280,12 @@ struct StampSheet: View {
                     .accessibilityHint("Ouvre le ticket complet sur le site : stickers, note, photo")
             }
         }
-        .padding(.horizontal, T.s4).padding(.top, T.s2).padding(.bottom, T.s3)
     }
 }
 
 /// La hauteur de la feuille : la somme de ses trois étages.
-private struct Tall: PreferenceKey { static var defaultValue: CGFloat { 0 }; static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) { value += nextValue() } }
-private struct Measure: View { var body: some View { GeometryReader { g in Color.clear.preference(key: Tall.self, value: g.size.height) } } }
+struct Tall: PreferenceKey { static var defaultValue: CGFloat { 0 }; static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) { value += nextValue() } }
+struct Measure: View { var body: some View { GeometryReader { g in Color.clear.preference(key: Tall.self, value: g.size.height) } } }
 
 /// Le ticket demande si le bon de ce café vient de servir : personne d'autre ne peut le dire. Il se déclare sur le bon, qui redemande.
 struct BonAsk: View {

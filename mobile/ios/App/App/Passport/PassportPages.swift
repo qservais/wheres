@@ -99,7 +99,7 @@ struct Leaf: View {
         }
         .padding(.horizontal, T.s2).padding(.vertical, virgin ? T.s5 : T.s3)
         .frame(maxWidth: .infinity, alignment: .top)
-        .background { T.paperHi.overlay(alignment: .leading) { LinearGradient(colors: [T.espresso.opacity(0.1), .clear], startPoint: .leading, endPoint: .trailing).frame(width: 22) } } // le pli du livre
+        .background { T.paperHi.overlay(alignment: .leading) { Fold() } }
     }
     private func place<Mark: View>(name: String, @ViewBuilder _ mark: () -> Mark) -> some View {
         VStack(spacing: T.s1) {
