@@ -244,7 +244,6 @@ Le faux site ne passe pas par le relais WebView. Pour exercer le vrai `POST /api
 ```sh
 git worktree add --detach /tmp/site-local origin/main && cd /tmp/site-local && npm ci
 npx tsx scripts/e2e-prepare.ts            # copie neuve seulement : base locale, guide, membres de test déjà connectés (.wrangler/e2e.env)
-npx tsx scripts/app-donnees.ts            # facultatif : amie, demande d'ami, classement, gérant (CAISSE_COOKIE), Gestion (ADMIN_COOKIE) et sa file ; pas avant les tests e2e
 npx astro dev --port 4419                 # tourne en fond ; `npx astro dev stop` l'arrête
 # certificat local, HORS du dépôt : une autorité jetable et un certificat « localhost » (SAN DNS:localhost, serverAuth) dans /tmp/wc-certs
 xcrun simctl keychain <udid> add-root-cert /tmp/wc-certs/ca.crt
