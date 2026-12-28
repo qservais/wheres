@@ -267,6 +267,20 @@ describe('session (middleware)', () => {
     broken.mockRestore(); log.mockRestore();
   });
 
+  it('panne de lecture de session : export et collection des widgets en 503, jamais 401 ni collection vide', async () => {
+    const cookie = await signIn('export@example.com', '10.0.1.11'), log = vi.spyOn(console, 'error').mockImplementation(() => {});
+    for (const path of ['/api/account/export/', '/api/stickers.json']) {
+      const next = vi.fn(async () => new Response('ok'));
+      const read = () => onRequest({ url: new URL(ORIGIN + path), request: new Request(ORIGIN + path, { headers: { cookie } }), locals: {} as App.Locals, cookies: { get: () => undefined, set: () => {} } } as never, next) as Promise<Response>;
+      expect((await read()).status, path).toBe(200);
+      const broken = vi.spyOn(getAuth(env, ORIGIN).api, 'getSession').mockRejectedValueOnce(new Error('D1 indisponible'));
+      expect((await read()).status, path).toBe(503);
+      expect(next, path).toHaveBeenCalledTimes(1);
+      broken.mockRestore();
+    }
+    log.mockRestore();
+  });
+
   it('écriture d’un script pendant une panne de session : 503, jamais 401 (l’app oublierait le membre)', async () => {
     const guard = (locals: object) => { try { requireUser({ url: new URL(`${ORIGIN}/api/favorites/`), locals: locals as App.Locals }); } catch (e) { if (e instanceof HttpError) return e.response; } throw new Error('aucune réponse levée'); };
     expect(guard({ user: null }).status).toBe(401);
