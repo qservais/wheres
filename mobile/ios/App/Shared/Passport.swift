@@ -345,4 +345,4 @@ struct Cachet: Equatable {
 }
 
 /// « 1 passage », « 2 passages » : le singulier vaut pour zéro, comme en français.
-func plural(_ n: Int, _ one: String, _ many: String) -> String { "\(n) \(n < 2 ? one : many)" }
+func plural(_ n: Int, _ one: String, _ many: String) -> String { "\(n.formatted(.number.locale(Locale(identifier: "fr_BE")))) \(n < 2 ? one : many)" }

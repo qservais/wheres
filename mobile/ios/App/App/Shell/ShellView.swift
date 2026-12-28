@@ -213,7 +213,7 @@ private struct Balance: View {
             HStack(spacing: T.s1) { Image("NavBean").resizable().frame(width: 18, height: 18); Text("\(seen ?? woffees)").font(.subheadline.bold().monospacedDigit()).contentTransition(still ? .opacity : .numericText()) }
                 .foregroundStyle(T.cobalt).padding(.horizontal, T.s1).frame(minHeight: T.tap).modifier(BarDisc()).contentShape(Rectangle())
         }
-        .accessibilityLabel(woffees == 1 ? "1 woffee" : "\(woffees) woffees").accessibilityHint(tab == .shop ? "Ouvre ton portefeuille" : "Ouvre la Boutique")
+        .accessibilityLabel(Releve.said(woffees)).accessibilityHint(tab == .shop ? "Ouvre ton portefeuille" : "Ouvre la Boutique")
         .onAppear { if clear { seen = woffees } }
         .onChange(of: [clear ? 1 : 0, woffees]) { now in if now[0] == 1 { withAnimation(Motion.morph) { seen = now[1] } } } // `now` : la fermeture garde les anciennes valeurs
     }
