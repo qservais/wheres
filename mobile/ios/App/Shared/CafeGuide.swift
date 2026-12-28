@@ -692,8 +692,8 @@ struct Fold: Equatable {
     var bean: Double { span(0.07, 0.13) }
     var close: Double { span(0.08, 1) }
     var dive: Double { span(0, 0.6) }
-    /// La barre est posée : le tampon se touche. Avant, le second coup d'un doigt trop vif sur le grain l'aurait pris.
-    var open: Bool { p < 0.02 }
+    /// Le grain a quitté le milieu : le tampon, découvert, se touche. Avant, le second coup d'un doigt trop vif sur le grain l'aurait pris.
+    var open: Bool { p < 0.15 }
 }
 
 /// Comment une adresse arrive à la webview, et quand on la rejoue.

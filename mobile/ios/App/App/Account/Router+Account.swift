@@ -86,7 +86,10 @@ extension AppRouter {
         stampAsk += 1; waiting = nil; opening = nil // une demande de tampon en route ouvrirait sa feuille à la place de celle-ci
         afterClose(first: login.opened != nil) { [self] in if turn == login.turn { sheet = .login(turn) } }
     }
-    static var presenting: Bool { UIApplication.shared.connectedScenes.compactMap { ($0 as? UIWindowScene)?.keyWindow?.rootViewController?.presentedViewController }.first != nil }
+    /// Une feuille est posée sur l'écran et y reste : le clavier qui se lève est à elle. Celle qui se ferme ne compte plus.
+    static var typingInSheet: Bool {
+        UIApplication.shared.connectedScenes.compactMap { ($0 as? UIWindowScene)?.keyWindow?.rootViewController?.presentedViewController }.first?.isBeingDismissed == false
+    }
 
     // MARK: Partir
 

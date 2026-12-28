@@ -118,14 +118,14 @@ final class AppRouter: NSObject, ObservableObject, Presenter, WKScriptMessageHan
     func watchNetwork() {
         network.pathUpdateHandler = { path in
             let up = path.status == .satisfied
-            Task { @MainActor in
-                let router = AppRouter.shared
-                if router.dock.online != up { router.dock.online = up }
-                if !up { router.store.saved() }
-                if router.map.network(up: up) { router.reread(); router.passport.outdated(); await router.store.refreshIfOld() }
-            }
+            Task { @MainActor in await AppRouter.shared.heardNetwork(up: up) }
         }
         network.start(queue: .main)
+    }
+    private func heardNetwork(up: Bool) async {
+        if dock.online != up { dock.online = up }
+        if !up { store.saved() }
+        if map.network(up: up) { reread(); passport.outdated(); await store.refreshIfOld() }
     }
     /// Une page du site est à l'écran : ce que les fiches ouvertes savent des avis se vérifie au retour.
     func doubtMembers() { members.values.forEach { $0.doubt() }; mine.doubt(); shop.doubt() }
@@ -835,6 +835,7 @@ extension AppRouter {
             case "defiler": Glisse.by(Double(arg) ?? 0) // « defiler:-60 » : d'où il est, animé
             case "grain": dock.open()
             case "replier": dock.fold()
+            case "reseau": await heardNetwork(up: arg == "1") // « reseau:0 » : comme si le téléphone perdait le réseau
             case "glisser": await Glisse(arg).run()
             case "relais": _ = try? await web.webView?.evaluateJavaScript(arg, in: nil, contentWorld: .defaultClient) // dans le monde du relais : « relais:Object.defineProperty(navigator,'onLine',{get:()=>false}) »
             case "lire": Perf.mark("lu \((try? await web.webView?.evaluateJavaScript(arg)) ?? "rien")") // une mesure prise dans la page

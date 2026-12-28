@@ -26,7 +26,9 @@ final class Dock: ObservableObject {
     /// Les écrans affichés qui portent leur action en bas (ActionFooter), par onglet : la coupe est la leur, la tranche n'en trace pas une seconde.
     @Published private var feet = Feet()
     func footed(_ tab: AppTab) -> Bool { feet.on(tab) }
-    func foot(_ tab: AppTab?, _ id: UUID, _ here: Bool) { if let tab, feet.has(id, tab) != here { feet.set(id, tab, here) } }
+    /// Ce qu'il prend au-dessus de la barre ou du clavier : un message bref se pose plus haut.
+    func footing(_ tab: AppTab) -> CGFloat { feet.height(tab) }
+    func foot(_ tab: AppTab?, _ id: UUID, _ height: CGFloat) { if let tab, feet.height(id, tab) != height { feet.set(id, tab, height) } }
 
     func keyboard(up: Bool, inSheet: Bool) { if typing != up { typing = up }; if lifted != (up && !inSheet) { lifted = up && !inSheet } }
 

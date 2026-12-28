@@ -291,10 +291,12 @@ import Foundation
         let kept = all.map { var c = $0; c.stale = true; return c }, sureKept = sure.map { var c = $0; c.stale = true; return c }
         precondition(Feed.closedNote(sureKept, now: night) == nil, "hors ligne : « Tout est fermé » ne s'affirme pas")
         precondition(Feed.items(kept, grouped: true, now: noon, meters: { _ in nil }).allSatisfy { if case .title(_, _, let open) = $0 { open == 0 } else { true } }, "hors ligne : aucun compte d'ouverts")
+        precondition(Feed.noneOpen(sureKept, now: night).title == "Aucun café selon l’horaire", "hors ligne : personne n'est dit fermé")
         var feet = Feet(); let un = UUID(), deux = UUID()
-        feet.set(un, .home, true); feet.set(un, .home, true); feet.set(deux, .home, true); feet.set(un, .home, false); feet.set(un, .home, false)
-        precondition(feet.on(.home) && !feet.on(.map), "annoncé deux fois, parti deux fois : le pied de l'autre écran tient")
-        feet.set(deux, .home, false); precondition(!feet.on(.home))
+        feet.set(un, .home, 60); feet.set(un, .home, 80); feet.set(deux, .home, 70); precondition(feet.height(.home) == 80 && feet.height(deux, .home) == 70)
+        feet.set(un, .home, 0); feet.set(un, .home, 0)
+        precondition(feet.on(.home) && feet.height(.home) == 70 && !feet.on(.map), "parti deux fois : le pied de l'autre écran tient")
+        feet.set(deux, .home, 0); precondition(!feet.on(.home) && feet.height(.home) == 0)
     }
 
     /// Le vrai routeur de feuilles (`Presenter`) devant un faux iOS, qui met du temps à fermer : `ended` dit la fin.

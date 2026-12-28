@@ -75,6 +75,7 @@ import Foundation
         let ouvert = cafe("a", "[\(tout)]"), tard = cafe("b", #"[{"weekday":0,"opens":"14:00","closes":"18:00"}]"#), ferme = cafe("c", #"[{"weekday":1,"opens":"08:00","closes":"18:00"}]"#), vide = cafe("d", "[]")
         let matin = cafe("e", #"[{"weekday":0,"opens":"07:00","closes":"11:00"}]"#)
         precondition([ouvert, tard, ferme, vide, matin].map { OpenDay.row($0, on: monday, now: monday).group } == [.now, .later, .closed, .unsure, .closed], "sans horaires : à confirmer, jamais fermé")
+        precondition(OpenDay.row(ouvert, on: monday, now: Heure.date("2026-06-15")!.addingTimeInterval(5 * 3600 + 45 * 60)).text == "Ferme dans 15 min", "jamais « Ouvert Ferme »")
         precondition(OpenDay.Group.now.title(saved: true) == "Ouverts selon l’horaire" && OpenDay.Group.now.title(saved: false) == "Ouverts maintenant", "hors ligne : jamais « maintenant »")
         precondition(OpenDay.groups([ouvert, tard, ferme, vide], on: OpenDay.days(from: monday)[1], now: monday).map(\.group) == [.open, .unsure, .closed], "demain n'a pas de « maintenant »")
         precondition(TourStart.warning([ouvert, tard, vide], seen: [], now: monday) == nil, "ouvrir plus tard, ou ne pas savoir, n'alerte pas")

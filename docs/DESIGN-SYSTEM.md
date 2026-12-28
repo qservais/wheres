@@ -73,9 +73,9 @@ Le même kit, en SwiftUI : `mobile/ios/App/App/Design/`. Galerie des composants 
 | Lien dans l'app | `MoreText` (un nom, une phrase et un chevron), `NavRow` ou `SmallAct` ; jamais de soulignement |
 | Ticket | `TicketShape` : papier clair, contour fin, deux encoches (bon de la fiche, ticket du tampon). Pas d'aplat Miel : il reste à l'action principale |
 | Pastille passive | `AttrChip(passive:)` : papier foncé, sans contour ; avec contour, elle mène quelque part |
-| Action d'un écran de décision | `.actionFooter { }` : papier opaque, au-dessus de la barre et du clavier ; une principale, une seconde au plus |
+| Action d'un écran de décision | `.actionFooter { }` : papier opaque, au-dessus de la barre et du clavier ; une principale, une seconde au plus. Sans action, il ne prend ni place ni toucher. Un message bref se pose au-dessus de lui |
 | Côte à côte | `SideBySide` : en ligne, puis l'un sous l'autre dès les tailles d'accessibilité |
-| Ouvert ou fermé | `OpenLine` : disque plein, ouvert ; à moitié, ferme bientôt ; barré, fermé ; anneau, à confirmer ; horloge, « Horaire enregistré » (hors ligne, `Cafe.stale` : l'horaire se dit, le présent ne s'affirme pas). Cobalt et Tomate sur le papier, Miel et Crema sur le Cobalt |
+| Ouvert ou fermé | `OpenLine` : disque plein, ouvert ; à moitié, ferme bientôt ; barré, fermé ; anneau, à confirmer ; horloge, « Horaire enregistré » (hors ligne, `Cafe.stale` : l'horaire se dit, le présent ne s'affirme pas ; les comptes se taisent, par `Opens`). Cobalt et Tomate sur le papier, Miel et Crema sur le Cobalt |
 | Très grand texte | La structure change, jamais la taille demandée : `Seg` passe à une vue par ligne et ne s'épingle plus, les pastilles d'Accueil s'empilent avec « Filtres » d'abord, `CafeRow` met la photo au-dessus du nom. Deux plafonds seulement : la barre du bas, comme une barre d'onglets du système, avec la loupe à l'appui long ; l'en-tête du panneau de la Carte (AX1), sinon un petit écran ne montre plus une rangée |
 
 ## Mascotte
