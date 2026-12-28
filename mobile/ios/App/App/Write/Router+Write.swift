@@ -9,9 +9,7 @@ extension AppRouter {
         Haptic.action()
         write.open()
         if !again { write.asked(what) }
-        guard sheet != nil else { sheet = .write(what); return }
-        sheet = nil // une feuille à la fois : celle-ci attend que l'autre soit partie
-        Task { try? await Task.sleep(nanoseconds: 500_000_000); if sheet == nil { sheet = .write(what) } }
+        show(.write(what))
     }
     /// Corriger un passage qu'on a sous les yeux : la feuille n'a rien à relire.
     func correct(_ visit: Passport.Visit) { write.know(VisitFacts(visit)); write(.visit(visit.id)) }

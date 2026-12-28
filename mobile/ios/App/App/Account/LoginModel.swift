@@ -239,8 +239,7 @@ final class LoginModel: ObservableObject {
             return
         }
         doubt = nil // la personne sait quel compte elle ouvre : un lien d'avant, resté sans réponse, ne compte plus
-        router.sheet = nil
-        try? await Task.sleep(nanoseconds: 500_000_000) // la feuille finit de se fermer avant qu'une autre s'ouvre
+        await router.closeSheet()
         if replaced(id) { settling = false; return found() }
         if other { router.nav.path = []; return router.say(reason.other) }
         if confirmed { return router.say(reason.done) }

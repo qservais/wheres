@@ -409,7 +409,7 @@ extension AppRouter {
             guard answered(mine), at == place else { return } // autre demande, ou l'écran a changé pendant la lecture : rien ne s'ouvre par-dessus
             guard let here else { return stampPicker() }
             let near = Stamp.nearby(store.cafes, meters: { $0.meters(from: here) }, accuracy: here.horizontalAccuracy)
-            if let only = Stamp.direct(near) { stamp(only) } else if near.isEmpty { stampPicker() } else { sheet = .nearby(near) }
+            if let only = Stamp.direct(near) { stamp(only) } else if near.isEmpty { stampPicker() } else { show(.nearby(near)) }
         }
     }
 
@@ -428,10 +428,10 @@ extension AppRouter {
             let day = (Self.nativeStamp || Self.isV3) && !closed ? await visitDay(cafeId: cafe.id) : nil
             guard answered(mine), at == place else { return }
             switch Self.isV3 ? Stamp.shell(closed: closed, day: day) : Stamp.path(native: Self.nativeStamp, closed: closed, day: day) {
-            case .back: if let day { sheet = .stamp(cafe, day) }
+            case .back: if let day { show(.stamp(cafe, day, mine)) }
             case .closed: sheet = nil; say("Ce café est fermé pour de bon\u{00A0}: il ne se tamponne plus.")
             case .unknown: sheet = nil; say("Le site ne répond pas. Rien n’est enregistré, réessaie dans un instant.")
-            case .sheet: if let day { sheet = .stamp(cafe, day) }
+            case .sheet: if let day { show(.stamp(cafe, day, mine)) }
             case .signIn: sheet = nil; signIn(for: cafe, stamp: true)
             case .web: sheet = nil; stampOnSite(cafe)
             }
@@ -490,7 +490,7 @@ extension AppRouter {
             guard mine == stampAsk, sheet == nil, login.opened == nil, at == place else { return }
             guard let day else { return say("Le site ne répond pas encore. Touche « Tamponner » pour reprendre.") } // l'intention n'est pas perdue en silence
             switch Self.isV3 ? Stamp.shell(closed: cafe.status == "closed", day: day) : Stamp.path(native: Self.nativeStamp, closed: cafe.status == "closed", day: day) {
-            case .sheet, .back: sheet = .stamp(cafe, day)
+            case .sheet, .back: show(.stamp(cafe, day, mine))
             default: break
             }
         }

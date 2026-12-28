@@ -28,6 +28,7 @@ enum UIAccessibility { enum Notification { case screenChanged }; static func pos
     func cafe(_ r: CafeRoute) -> Cafe? { nil }
     func stamp(_ c: Cafe) {}
     func stampNearby() {}
+    func show(_ s: Sheet) { sheet = s }
     func say(_ s: String) { said.append(s) }
     func write(_ w: Writing, again: Bool = false) { written.append(w) }
     func openLogin(_ l: LoginLink, follow: Bool) { logins += 1 }

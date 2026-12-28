@@ -349,6 +349,33 @@ struct Account: Equatable {
     }
 }
 
+/// Une feuille ne s'ouvre qu'une fois la précédente réellement partie : demandée pendant une fermeture, iOS l'oublie. Ici, ce qui est encore à l'écran,
+/// fermeture comprise, et la seule demande qui attend : la dernière reçue. L'écran, lui, est dans NativeRoot (`afterClose`).
+struct Covers<Ask> {
+    enum Cover { case sheet, full }
+    private var up: Set<Cover> = []
+    private var next: (ask: Ask, own: Bool, first: Bool)?
+    var busy: Bool { !up.isEmpty }
+
+    mutating func opened(_ cover: Cover) { up.insert(cover) }
+    /// Rend la demande à faire tout de suite, si rien n'est à l'écran ; nil : elle attend, ou s'efface devant une annonce.
+    /// `own` : elle est au membre, et part avec lui. `first` : « Compte ouvert », que seule une autre annonce remplace.
+    mutating func ask(_ ask: Ask, own: Bool = false, first: Bool = false) -> Ask? {
+        guard busy else { return ask }
+        if next?.first != true || first { next = (ask, own, first) }
+        return nil
+    }
+    /// Fermé pour de bon, par l'app ou au doigt : rend la demande qui attendait, une seule fois.
+    mutating func closed(_ cover: Cover) -> Ask? {
+        up.remove(cover)
+        guard !busy else { return nil }
+        defer { next = nil }
+        return next?.ask
+    }
+    /// Un autre membre, ou plus personne.
+    mutating func forget() { if next?.own == true { next = nil } }
+}
+
 /// Ce que l'app retrouve à son retour. Reprise (moins d'une demi-heure) : tout, comme si elle ne s'était jamais arrêtée. Lancement ordinaire :
 /// Accueil, à sa racine, avec la recherche, les filtres et la position qu'on y avait.
 struct Resume: Codable {

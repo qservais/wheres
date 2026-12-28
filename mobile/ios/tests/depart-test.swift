@@ -109,6 +109,7 @@ final class UNUserNotificationCenter: @unchecked Sendable {
     func accountEmail() async -> String? { let was = session; await Task.yield(); mail?(); return "\(was.id ?? "")@example.test" }
     func signOut() async { sent.append("sign-out") }
     func reread() {}
+    func closeSheet() async { sheet = nil }
     func readMe() async {}
     func say(_ text: String) { said.append(text) }
     func shellRoute(_ url: URL, fromWeb: Bool) { routed.append(url) }

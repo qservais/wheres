@@ -11,7 +11,7 @@ import Foundation
 
     static func main() {
         ClubScreen.countries = ["belgique"]
-        piles(); retoucher(); liens(); directs(); frontiere(); connexion(); deconnexion(); reprise(); adresses(); gestes(); toutes(); accueil(); grain()
+        piles(); retoucher(); liens(); directs(); frontiere(); connexion(); deconnexion(); reprise(); adresses(); gestes(); toutes(); accueil(); covers(); grain()
         print("navigation V3 : ok")
     }
 
@@ -288,6 +288,31 @@ import Foundation
         let k = [cafe("k", "Centre")], avant = ISO8601DateFormatter().date(from: "2026-12-28T16:50:00Z")!, apres = avant.addingTimeInterval(900)
         guard case .title(_, 1, 0) = Feed.items(k, grouped: true, now: apres, sortedAt: avant, meters: { _ in nil })[0] else { preconditionFailure("rangé à 17 h 50, compté à 18 h 05") }
         precondition(Feed.closedNote([all[0]], now: noon) == nil, "rien n'est promis sans horaire sûr")
+    }
+
+    /// Une feuille qui en suit une autre s'ouvre quand la première est partie, et rien ne reste bloqué.
+    static func covers() {
+        var c = Covers<String>()
+        precondition(c.ask("a") == "a" && !c.busy, "rien n'est ouvert : tout de suite, et rien n'attend")
+        precondition(c.closed(.sheet) == nil)
+        c.opened(.sheet)
+        precondition(c.ask("a") == nil && c.ask("b") == nil, "la feuille est encore là")
+        precondition(c.closed(.sheet) == "b", "deux demandes de suite : la dernière")
+        precondition(c.closed(.sheet) == nil && c.ask("c") == "c", "une seule fois, puis l'écran est libre")
+        // Le membre part pendant l'attente : ce qui était à lui aussi, pas la connexion.
+        c.opened(.sheet); _ = c.ask("avis", own: true); c.forget()
+        precondition(c.closed(.sheet) == nil && c.ask("d") == "d")
+        c.opened(.sheet); _ = c.ask("connexion"); c.forget()
+        precondition(c.closed(.sheet) == "connexion")
+        // Refermée au doigt sans demande : la suivante ne trouve personne. Refermée au doigt pendant l'attente : une seule fin, une seule ouverture.
+        c.opened(.sheet); precondition(c.closed(.sheet) == nil && c.ask("e") == "e")
+        c.opened(.sheet); _ = c.ask("f"); precondition(c.closed(.sheet) == "f" && c.closed(.sheet) == nil)
+        // Le plein écran du comptoir, avec une feuille dessous : les deux doivent être partis.
+        c.opened(.sheet); c.opened(.full); _ = c.ask("g")
+        precondition(c.closed(.full) == nil && c.closed(.sheet) == "g")
+        // « Compte ouvert » passe avant ; une autre annonce la remplace.
+        c.opened(.sheet); _ = c.ask("compte", first: true); _ = c.ask("avis"); precondition(c.closed(.sheet) == "compte")
+        c.opened(.sheet); _ = c.ask("avis"); _ = c.ask("compte", first: true); _ = c.ask("autre compte", first: true); precondition(c.closed(.sheet) == "autre compte")
     }
 
     static func grain() { // les seuils eux-mêmes sont dans guide-test.swift ; ici, la fin de page et le changement d'onglet
