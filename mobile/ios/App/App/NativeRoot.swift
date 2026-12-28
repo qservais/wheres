@@ -371,7 +371,7 @@ final class AppRouter: NSObject, ObservableObject, WKScriptMessageHandler {
             if siteReady != nil { patience = 10; return true }
             // Un chargement qui n'aboutit jamais bloquerait tout : on le coupe, puis la page repart ci-dessous. Deux fois plus patient chaque fois : un réseau lent finit par passer.
             if Self.isV3, writes == 0, let since = stage.busySince, -since.timeIntervalSinceNow > patience { patience *= 2; web.webView?.stopLoading() }
-            if !reloaded, i > 1, !showsWeb, web.isViewLoaded, let page = web.webView, !page.isLoading, page.url?.host != Site.base.host { reloaded = true; page.load(URLRequest(url: SitePath.url("/fr/"))) }
+            if !reloaded, i > 1, !showsWeb, web.isViewLoaded, let page = web.webView, !page.isLoading, page.url?.host != Site.base.host || page.url?.scheme != "https" { reloaded = true; page.load(URLRequest(url: SitePath.url("/fr/"))) }
             if i + 1 < tries { try? await Task.sleep(nanoseconds: 300_000_000) }
         }
         return false

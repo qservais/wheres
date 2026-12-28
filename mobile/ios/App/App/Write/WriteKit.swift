@@ -50,7 +50,7 @@ struct WriteFoot<Actions: View>: View {
             actions.disabled(model.busy)
         }
         .padding(.horizontal, T.s4).padding(.vertical, T.s3).frame(maxWidth: .infinity, alignment: .leading)
-        .background(T.crema).overlay(alignment: .top) { Hairline() }
+        .background(T.crema).overlay(alignment: .top) { GeometryReader { g in if g.size.height > T.s3 * 2 { Hairline() } } } // sans action, pas de filet
     }
 }
 

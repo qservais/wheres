@@ -24,7 +24,7 @@ struct LoginSheet: View {
             }
             .scrollDismissesKeyboard(.interactively)
             .background(T.crema.ignoresSafeArea())
-            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Fermer") { dismiss() }.foregroundStyle(T.cobalt).disabled(model.doing == .link) } }
+            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Fermer") { dismiss() }.foregroundStyle(model.doing == .link ? T.muted : T.cobalt).disabled(model.doing == .link) } }
             .toolbarBackground(T.crema, for: .navigationBar)
         }
         .tint(T.cobalt)

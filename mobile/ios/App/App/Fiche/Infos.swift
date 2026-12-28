@@ -162,10 +162,8 @@ struct FicheInfos: View {
                     if let on = r.createdAt.flatMap({ Heure.date(String($0.prefix(10))) }) { Text("Le \(Heure.day(on, now: Clock.now()))").font(.footnote).foregroundStyle(T.muted) }
                 }
                 Spacer(minLength: T.s2)
-                Menu {
-                    Button("Répondre, signaler ou bloquer") { router.write(.about(spot, review: r.id, author: r.author)) }
-                } label: { Image(systemName: "ellipsis").font(.body.bold()).foregroundStyle(T.cobalt).frame(width: T.tap, height: T.tap).contentShape(Rectangle()) }
-                    .padding(.trailing, -T.s3).accessibilityLabel("Plus d’actions sur l’avis de \(r.author)") // les points s'alignent sur la marge
+                Button { router.write(.about(spot, review: r.id, author: r.author)) } label: { Image(systemName: "ellipsis").font(.body.bold()).foregroundStyle(T.cobalt).frame(width: T.tap, height: T.tap).contentShape(Rectangle()) }
+                    .padding(.trailing, -T.s3).accessibilityLabel("Répondre à l’avis de \(r.author), le signaler ou bloquer") // les points s'alignent sur la marge
             }
             if let body = r.body, !body.isEmpty { Text(body).font(.body).foregroundStyle(T.cobalt).fixedSize(horizontal: false, vertical: true) }
             let tags = (r.tags ?? []).compactMap(\.label)
