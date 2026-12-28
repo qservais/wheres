@@ -8,6 +8,7 @@ import { accountTag } from '../../src/lib/once';
 import { onRequest } from '../../src/middleware';
 import { GET as favorites } from '../../src/pages/api/favorites';
 import { GET as me } from '../../src/pages/api/me/index';
+import { GET as reviews } from '../../src/pages/api/reviews';
 import { GET as visits } from '../../src/pages/api/visits';
 import * as s from '../../src/db/schema';
 import { NOW, seedUser, seedWorld } from '../helpers/fixtures';
@@ -255,6 +256,15 @@ describe('session (middleware)', () => {
     }
     log.mockRestore();
     expect(await (await api('/api/me/', 'autre=1')).res.json()).toEqual({ signedIn: false }); // sans session : bien déconnecté
+  });
+
+  it('panne de lecture de session : les avis ne sont pas rendus comme à un invité, ceux d’un auteur bloqué ressortiraient', async () => {
+    const cookie = await signIn('avis@example.com', '10.0.1.10'), path = '/api/reviews/?cafeId=a', log = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const read = () => onRequest({ url: new URL(ORIGIN + path), request: new Request(ORIGIN + path, { headers: { cookie } }), locals: {} as App.Locals, cookies: { get: () => undefined, set: () => {} } } as never, async (c?: unknown) => reviews((c ?? { url: new URL(ORIGIN + path), locals: {} }) as never)) as Promise<Response>;
+    expect((await read()).status).toBe(200);
+    const broken = vi.spyOn(getAuth(env, ORIGIN).api, 'getSession').mockRejectedValueOnce(new Error('D1 indisponible'));
+    expect((await read()).status).toBe(503);
+    broken.mockRestore(); log.mockRestore();
   });
 
   it('jour d’activité : un écran natif (/api/me/) le note, une fois par jour ; les autres lectures non', async () => {
