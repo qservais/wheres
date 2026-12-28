@@ -32,6 +32,12 @@ final class MapModel: ObservableObject {
     @Published var visited: Set<String> = []
     /// Un lien a posé des filtres : la carte va montrer ce qu'ils donnent.
     @Published var refit = false
+    /// Un café à montrer (« Voir sur la carte ») : il attend la mise en page si la Carte n'a jamais été ouverte.
+    private var wanted: Cafe?
+    func reveal(_ cafe: Cafe) {
+        choose(cafe); context.step = .half
+        if let zone = setting?.zone { go(zone.centering(cafe.lat, cafe.lon, zoom: street)) } else { wanted = cafe }
+    }
     /// Le fond est à relire (« Réessayer », retour sur la Carte, réseau revenu) : une carte neuve, MapLibre garde sinon ses demandes manquées.
     @Published private(set) var reloads = 0
 
@@ -44,6 +50,7 @@ final class MapModel: ObservableObject {
     /// Le premier cadrage, ou celui d'un lien filtré. Ensuite filtrer ne bouge jamais la carte, comme sur le site.
     func frame(_ now: Setting, cafes: [Cafe]) {
         let was = setting; setting = now
+        if let cafe = wanted { wanted = nil; refit = false; return go(now.zone.centering(cafe.lat, cafe.lon, zoom: street), animated: false) }
         if let was, was.found != now.found, context.camera != nil { framing = nil }
         guard !now.found.isEmpty, context.camera == nil || refit || (framing != nil && was?.zone != now.zone) else { return }
         #if DEBUG
@@ -74,7 +81,7 @@ final class MapModel: ObservableObject {
     @discardableResult func network(up now: Bool) -> Bool {
         let back = up == false && now
         up = now
-        if back, backdrop.lost || !backdrop.loaded { reload() }
+        if back, backdrop.lost || !backdrop.loaded || backdrop.misses > 0 { reload() }
         return back
     }
     func restore(_ saved: MapContext?) {

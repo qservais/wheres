@@ -61,6 +61,7 @@ extension AppRouter {
         if nav.page != nil, nav.page != old.page { doubtMembers() } // avant le geste de retour, qui laisse déjà voir la fiche dessous
         if let page = nav.page, page != old.page { stage.show(page, at: nav.address(page)) }
         stage.hush()
+        if old.page != nil, nav.page == nil { passport.outdated() } else { passport.shown() } // une page du site a pu changer ce qu'il montre
         if nav.path != old.path || nav.tab != old.tab { UIAccessibility.post(notification: .screenChanged, argument: nil) }
         Debug.dump("nav")
     }
@@ -91,12 +92,12 @@ extension AppRouter {
     /// Le haut des racines : solde et initiale (GET /api/me/). Route absente (site pas encore à jour) ou muette : rien ne change, le solde reste
     /// celui que la page affiche.
     func readMe() async {
-        guard signedIn == true, let me = await call("""
-        try { const r = await fetch('/api/me/', { headers: { accept: 'application/json' }, signal: AbortSignal.timeout(8000) }); return r.ok ? await r.json() : null; } catch (e) { return null; }
-        """, arguments: [:]) else { return }
+        let life = passport.life, before = woffees
+        guard signedIn == true, let answer = await relay("/api/me/"), answer.status == 200, life == passport.life else { return } // tard, d'un autre compte : rien
+        let me = answer.body
         learned(signedIn: me["signedIn"] as? Bool)
         guard signedIn == true else { return }
-        if let n = me["woffees"] as? Int, n != woffees { woffees = n }
+        if let n = me["woffees"] as? Int, n != woffees, woffees == before { woffees = n } // un solde plus récent est arrivé entre-temps : il reste
         if let s = me["initial"] as? String, let first = s.first.map(String.init), first != initial { initial = first }
     }
 

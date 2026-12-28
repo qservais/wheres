@@ -182,6 +182,15 @@ jobs:
       - name: Fiche, logique (positions, avis, bon, journal, carte)
         run: swiftc -parse-as-library ios/App/Shared/{Cafes,CafeGuide,Fiche}.swift ios/tests/fiche-test.swift -o "$RUNNER_TEMP/fiche" && "$RUNNER_TEMP/fiche"
 
+      - name: Moi et À visiter, logique
+        run: swiftc -parse-as-library ios/App/Shared/{Cafes,CafeGuide,Feed,Me}.swift ios/tests/me-test.swift -o "$RUNNER_TEMP/me" && "$RUNNER_TEMP/me"
+
+      - name: Passeport natif, logique
+        run: swiftc -parse-as-library ios/App/Shared/{Cafes,CafeGuide,Fiche,Passport}.swift ios/tests/passport-test.swift -o "$RUNNER_TEMP/passeport" && "$RUNNER_TEMP/passeport"
+
+      - name: Passeport natif, modèle avec un faux routeur
+        run: swiftc -parse-as-library ios/App/Shared/{Cafes,CafeGuide,Fiche,Nav,MapContext,Passport}.swift ios/App/App/Passport/PassportModel.swift ios/tests/passport-model-test.swift -o "$RUNNER_TEMP/modele" && "$RUNNER_TEMP/modele"
+
       - name: Build simulateur (sans signature)
         working-directory: mobile/ios/App
         run: |

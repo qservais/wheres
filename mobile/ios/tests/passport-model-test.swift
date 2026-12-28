@@ -1,0 +1,86 @@
+import SwiftUI
+
+// Le vrai PassportModel avec un faux routeur, sur le Mac (README.md) : quand il lit, ce qu'il redemande, ce qu'il n'oublie pas.
+typealias UIImage = NSImage
+
+@MainActor final class AppRouter: ObservableObject {
+    var nav = Nav(), woffees: Int?, initial: String? = "E", pockets = 0
+    /// Ce que le site répond, dans l'ordre ; vide : la dernière réponse du Passeport.
+    var answers: [String: [SiteAnswer?]] = [:]
+    var asked: [String] = []
+    func relay(_ path: String, post: Bool = false) async -> SiteAnswer? {
+        asked.append(path)
+        await Task.yield()
+        guard var queue = answers[path], !queue.isEmpty else { return nil }
+        let a = queue.removeFirst()
+        if !queue.isEmpty { answers[path] = queue }
+        return a
+    }
+    func count(_ path: String) -> Int { asked.filter { $0 == path }.count }
+    func learned(signedIn: Bool?) {}
+    func readMe() async {}
+    func readPhoto(_ path: String) async -> UIImage? { nil }
+    func pocketStickers() async -> Bool { pockets += 1; return true }
+    func say(_ text: String) {}
+}
+
+@main struct PassportModelTest {
+    static let me = "/api/me/passport/", claim = "/api/me/stickers/", seen = "/api/scc/reveal/"
+    static func sticker(_ id: String, seen: Bool = true) -> [String: Any] { ["id": id, "name": id, "description": "Test.", "family": "ville", "seen": seen] }
+    static func passport(_ ids: [String], pending: Bool = false, unseen: Set<String> = []) -> SiteAnswer {
+        SiteAnswer(status: 200, body: ["signedIn": true, "woffees": 370, "counts": ["cafes": 1, "stickers": ids.count], "pending": pending, "cities": [[String: Any]](), "stickers": ids.map { sticker($0, seen: !unseen.contains($0)) }])
+    }
+    static func given(_ ids: [String]) -> SiteAnswer { SiteAnswer(status: 200, body: ["signedIn": true, "stickers": ids.map { sticker($0) }]) }
+    @MainActor static func settle() async { for _ in 0..<200 { await Task.yield() }; try? await Task.sleep(nanoseconds: 20_000_000); for _ in 0..<200 { await Task.yield() } }
+    @MainActor static func make(_ tab: AppTab = .passport) -> (AppRouter, PassportModel) { let r = AppRouter(); _ = r.nav.tap(tab); return (r, PassportModel(router: r)) }
+
+    @MainActor static func main() async {
+        // La planche ouverte ailleurs que dans l'onglet Passeport, le site en panne puis revenu.
+        var (r, m) = make(.shop)
+        r.nav.push(.passport(.board(.all)))
+        r.answers[me] = [SiteAnswer(status: 503), passport(["un"])]
+        m.load(); await settle()
+        precondition(m.heard.shown == .failed && r.count(me) == 1)
+        m.retry(); await settle()
+        precondition(m.heard.value?.stickers.count == 1 && r.count(me) == 2, "« Réessayer » relit, quel que soit l'onglet")
+        m.forget(); await settle()
+        precondition(r.count(me) == 3 && m.heard.value != nil, "le membre a changé : la planche affichée se relit")
+        precondition(r.pockets == 2, "les widgets suivent la collection, et celle du nouveau membre")
+        m.outdated(); await settle()
+        precondition(r.count(me) == 4 && r.pockets == 2, "rien de neuf dans la collection : rien à leur dire")
+        withExtendedLifetime(m) {}
+
+        // « Vu » que le site n'a pas reçu : il repart à la lecture suivante, sans rejouer le sticker.
+        (r, m) = make()
+        r.answers[me] = [passport(["un"], unseen: ["un"])]
+        r.answers[seen] = [SiteAnswer(status: 503), SiteAnswer(status: 204)]
+        m.shown(); await settle()
+        precondition(m.take()?.id == "un")
+        m.revealed(); await settle()
+        precondition(r.count(seen) == 1)
+        m.outdated(); await settle()
+        precondition(r.count(seen) == 2 && m.take() == nil, "renvoyé, pas rejoué")
+        m.outdated(); await settle()
+        precondition(r.count(seen) == 2, "reçu : plus rien ne part")
+        withExtendedLifetime(m) {}
+
+        // Demande perdue, puis relecture en échec : le sticker se colle à la première lecture qui aboutit.
+        (r, m) = make()
+        r.answers[me] = [passport(["un"], pending: true), SiteAnswer(status: 503), SiteAnswer(status: 503), passport(["un", "deux"])] // la relecture est retentée une fois d’elle-même
+        r.answers[claim] = [nil]
+        m.shown(); await settle()
+        precondition(m.take() == nil && r.count(claim) == 1)
+        m.retry(); await settle()
+        precondition(m.take()?.id == "deux" && m.take() == nil && r.count(claim) == 1, "gardé d'une lecture à l'autre")
+        withExtendedLifetime(m) {}
+
+        // Demande perdue, le site encore occupé ; la seconde demande ne rend rien, la première avait tout donné.
+        (r, m) = make()
+        r.answers[me] = [passport(["un"], pending: true), passport(["un"], pending: true), passport(["un", "deux"])]
+        r.answers[claim] = [nil, given([])]
+        m.shown(); await settle()
+        precondition(r.count(claim) == 2 && m.take()?.id == "deux" && m.take() == nil, "une réponse vide se compare aussi")
+        withExtendedLifetime(m) {}
+        print("modèle du passeport : ok")
+    }
+}

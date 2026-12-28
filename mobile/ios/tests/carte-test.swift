@@ -154,5 +154,9 @@ import Foundation
         // Hors ligne, cache à moitié rempli : tuiles du cache et ratées se mêlent sans fin, la carte ne se refait jamais.
         for _ in 0..<50 { m.backdrop.got(network: false); m.backdrop.missed() }
         precondition(m.reloads == 1 && m.backdrop.lost)
+        // Coupure courte : une seule tuile ratée laisse un trou, sans que le fond soit perdu.
+        let court = MapModel(); court.network(up: true); court.backdrop.got(network: true)
+        court.network(up: false); court.backdrop.missed(); precondition(!court.backdrop.lost)
+        court.network(up: true); precondition(court.reloads == 1 && court.backdrop.misses == 0, "le trou se rebouche au retour du réseau")
     }
 }

@@ -67,6 +67,8 @@ enum Motion {
     static let touch = house(DesignTokens.tTouch)
     /// Un état qui change : filtre, message, vue.
     static let change = house(DesignTokens.tChange)
+    /// Un tampon ou un sticker qui touche le papier : il tombe, et s'arrête net.
+    static let press = Animation.easeIn(duration: DesignTokens.tTouch)
     /// La barre qui devient grain, la pastille qui glisse. Un ressort critique : interrompu, il repart d'où il est, à la vitesse où il est.
     static let morph = Animation.spring(response: DesignTokens.tMorph, dampingFraction: 1)
     /// Le cœur qu'on donne : le seul rebond de la maison (demande #219, point 6).

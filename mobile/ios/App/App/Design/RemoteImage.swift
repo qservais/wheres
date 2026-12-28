@@ -43,11 +43,15 @@ struct RemoteImage: View {
         return URLSession(configuration: c)
     }()
 
-    static func load(_ url: URL) async -> UIImage? {
-        if let hit = cache.object(forKey: url as NSURL) { return hit }
+    /// `side` : la place où elle se pose, en points ; l'image se garde à cette taille. Une planche entière tient alors en mémoire.
+    static func load(_ url: URL, side: CGFloat? = nil) async -> UIImage? {
+        let key = side.flatMap { URL(string: "#\(Int($0))", relativeTo: url)?.absoluteURL } ?? url
+        if let hit = cache.object(forKey: key as NSURL) { return hit }
         guard let (data, response) = try? await session.data(from: url), (response as? HTTPURLResponse)?.statusCode ?? 200 == 200,
-              let image = await UIImage(data: data)?.byPreparingForDisplay() else { return nil }
-        cache.setObject(image, forKey: url as NSURL, cost: (image.cgImage?.bytesPerRow ?? 0) * (image.cgImage?.height ?? 0))
+              let full = UIImage(data: data) else { return nil }
+        let small = side.map { full.size.fitting($0 * 3) } // en pixels de l'image : trois par point
+        guard let image = if let small { await full.byPreparingThumbnail(ofSize: small) } else { await full.byPreparingForDisplay() } else { return nil }
+        cache.setObject(image, forKey: key as NSURL, cost: (image.cgImage?.bytesPerRow ?? 0) * (image.cgImage?.height ?? 0))
         return image
     }
 }
@@ -60,4 +64,8 @@ extension Cafe.Photo {
         guard let first = wanted.first else { return (small, []) }
         return (first, wanted.dropFirst().filter { $0 != first } + [small].compactMap { $0 })
     }
+}
+
+private extension CGSize {
+    func fitting(_ side: CGFloat) -> CGSize { let k = min(1, side / max(width, height, 1)); return CGSize(width: width * k, height: height * k) }
 }

@@ -53,6 +53,9 @@ final class AppRouter: NSObject, ObservableObject, WKScriptMessageHandler {
     // V3 (App/Shell/) : la scène des pages du site, le solde qu'elles affichent, et ce qu'un invité voulait faire avant de se connecter.
     private(set) lazy var stage = WebStage(router: self)
     let map = MapModel()
+    /// Moi, À visiter et leurs écrans (App/Me/).
+    private(set) lazy var mine = MeModel(router: self)
+    private(set) lazy var passport = PassportModel(router: self)
     @Published var woffees: Int?
     @Published var initial: String?
     @Published var wish: Wish?
@@ -86,6 +89,8 @@ final class AppRouter: NSObject, ObservableObject, WKScriptMessageHandler {
         members[route] = new
         return new
     }
+    /// Le signet d'un café a changé hors de sa fiche (À visiter). nil : la réponse s'est perdue, elle le relira.
+    func kept(_ route: CafeRoute, _ favorite: Bool?) { members[route]?.kept(favorite) }
     /// Cette fiche est l'écran affiché.
     func shows(_ route: CafeRoute) -> Bool { path.last == .cafe(route) && !showsWeb }
     /// La fiche affichée relit cœurs, signet, bon, avis et journal : feuille refermée, retour au premier plan, réseau revenu.
@@ -96,23 +101,23 @@ final class AppRouter: NSObject, ObservableObject, WKScriptMessageHandler {
     func watchNetwork() {
         network.pathUpdateHandler = { path in
             let up = path.status == .satisfied
-            Task { @MainActor in if AppRouter.shared.map.network(up: up) { AppRouter.shared.reread() } }
+            Task { @MainActor in if AppRouter.shared.map.network(up: up) { AppRouter.shared.reread(); AppRouter.shared.passport.outdated() } }
         }
         network.start(queue: .main)
     }
     /// Une page du site est à l'écran : ce que les fiches ouvertes savent des avis se vérifie au retour.
-    func doubtMembers() { members.values.forEach { $0.doubt() } }
+    func doubtMembers() { members.values.forEach { $0.doubt() }; mine.doubt() }
     /// Le membre est parti, ou un autre est là : rien du précédent ne reste, ni à l'écran, ni dans les images gardées, ni dans une intention.
     private func forgetMember() {
         woffees = nil; initial = nil; wish = nil
-        members.values.forEach { $0.forget() }
-        if Self.isV3 { nav.dropOthersPages(); stage.forget(); map.visited = [] }
+        members.values.forEach { $0.forget() }; mine.forget()
+        if Self.isV3 { nav.dropOthersPages(); stage.forget(); map.visited = []; passport.forget(); emptyPocket() }
         // Une page du site garde ses images sur le disque, photos du journal comprises. Ni cookies ni stockage local : une connexion qui vient de s'ouvrir tient.
         WKWebsiteDataStore.default().removeData(ofTypes: [WKWebsiteDataTypeDiskCache, WKWebsiteDataTypeMemoryCache], modifiedSince: .distantPast) { Perf.mark("cache-vide") }
     }
     /// Un envoi au site est en route (visite, cœur, signet) : recharger la page le couperait.
     var writing: Bool { stampBusy || writes > 0 }
-    private var writes = 0
+    var writes = 0
     /// La webview n'a pas encore l'écran demandé : un voile Crema évite de montrer la page d'avant.
     @Published private(set) var settling = false
     /// La webview n'est pas sur le site (page hors ligne) : son grain manque, l'app offre le retour.
@@ -132,10 +137,12 @@ final class AppRouter: NSObject, ObservableObject, WKScriptMessageHandler {
     @Published var waiting: String?
     var stampAsk = 0
     /// Un envoi de visite est en cours : un lien reçu ne ferme pas sa feuille.
+    /// L'export du compte est demandé : un second toucher attend.
+    var exporting = false
     var stampBusy = false
     /// L'app a écrit sur le site (visite, cœur, signet) : la page que montre la webview date d'avant, `show` la recharge.
     var webStale = false {
-        didSet { if webStale, Self.isV3 { webStale = false; stage.outdated() } } // V3 : toutes les pages ouvertes, pas seulement celle-là
+        didSet { if webStale, Self.isV3 { webStale = false; stage.outdated(); passport.outdated() } } // V3 : toutes les pages ouvertes, pas seulement celle-là
     }
     /// Le café dont on lit le passage du jour : sa ligne montre l'attente.
     @Published var opening: String?
@@ -313,55 +320,82 @@ final class AppRouter: NSObject, ObservableObject, WKScriptMessageHandler {
         return state
     }
 
-    /// Une lecture privée du site (GET, même origine, session du site). nil : pas de réponse. Un 503 est une panne, pas une déconnexion.
-    func read(_ path: String) async -> (status: Int, body: [String: Any])? {
+    /// Une lecture privée du site, tout de suite. nil : pas de réponse. Un 503 est une panne, pas une déconnexion.
+    func read(_ path: String) async -> (status: Int, body: [String: Any])? { await relay(path, tries: 1).map { ($0.status, $0.body) } }
+
+    /// Le relais du membre : GET, ou POST sans corps, en même origine, avec la session du site ; rien n'est gardé (`no-store`). nil : pas de réponse,
+    /// et un envoi a pu aboutir. `tries` : combien de temps attendre que la page du site soit là (siteBack) ; un envoi n'attend pas.
+    func relay(_ path: String, post: Bool = false, tries: Int = 40) async -> SiteAnswer? {
         #if DEBUG
-        if Debug.stampBase != nil { return await Debug.site(String(path.dropFirst()), post: nil) }
+        if let base = Debug.stampBase { return await Debug.fetch(path, post: post, base: base).map { SiteAnswer(status: $0.1.statusCode, body: (try? JSONSerialization.jsonObject(with: $0.0)) as? [String: Any] ?? [:], retryAfter: $0.1.value(forHTTPHeaderField: "Retry-After").flatMap(Double.init)) } }
         #endif
-        let out = await call("""
-        try { const r = await fetch(path, { headers: { accept: 'application/json' }, signal: AbortSignal.timeout(8000) }); let body = {}; try { body = await r.json(); } catch (e) {} return { status: r.status, body: body }; } catch (e) { return null; }
-        """, arguments: ["path": path])
-        guard let out, let status = out["status"] as? Int else { return nil }
-        return (status, out["body"] as? [String: Any] ?? [:])
+        guard await siteBack(tries: post ? 1 : tries) else { return nil }
+        if post { writes += 1 }
+        defer { if post { writes -= 1 } }
+        guard let out = await call("""
+        const r = await fetch(path, { method: post ? 'POST' : 'GET', cache: 'no-store', headers: { accept: 'application/json' }, signal: AbortSignal.timeout(post ? 15000 : 8000) });
+        let body = {}; try { body = await r.json(); } catch (e) {}
+        return { status: r.status, body: body, retry: Number(r.headers.get('retry-after')) || 0 };
+        """, arguments: ["path": path, "post": post], within: post ? 20 : 10), let status = out["status"] as? Int else { return nil }
+        return SiteAnswer(status: status, body: out["body"] as? [String: Any] ?? [:], retryAfter: (out["retry"] as? Double).flatMap { $0 > 0 ? $0 : nil })
     }
 
-    /// Une photo privée du membre, réduite dans la page avant de passer le pont.
+    /// La page du site est prête à relayer : on lui laisse le temps du lancement ou d'une navigation. Restée sur la page hors ligne sans écran web pour
+    /// la relancer, on la recharge une fois.
+    func siteBack(tries: Int = 12) async -> Bool {
+        #if DEBUG
+        if Debug.stampBase != nil { return true }
+        #endif
+        var reloaded = false
+        for i in 0..<tries {
+            if siteReady != nil { return true }
+            if !reloaded, i > 1, !showsWeb, web.isViewLoaded, let page = web.webView, !page.isLoading, page.url?.host != Site.base.host { reloaded = true; page.load(URLRequest(url: SitePath.url("/fr/"))) }
+            if i + 1 < tries { try? await Task.sleep(nanoseconds: 300_000_000) }
+        }
+        return false
+    }
+
+    /// Une image qui demande la session, réduite dans la page avant de passer le pont : photo d'un passage, ou sticker (sa transparence reste).
     func readPhoto(_ path: String) async -> UIImage? {
         #if DEBUG
-        if let base = Debug.stampBase, let url = URL(string: String(path.dropFirst()), relativeTo: base) { return (try? await URLSession(configuration: .ephemeral).data(from: url)).flatMap { UIImage(data: $0.0) } }
+        if let base = Debug.stampBase { return await Debug.fetch(path, post: false, base: base).flatMap { $0.1.statusCode == 200 ? UIImage(data: $0.0) : nil } }
         #endif
+        guard await siteBack() else { return nil }
         let out = await call("""
         try {
           const r = await fetch(path, { cache: 'no-store', signal: AbortSignal.timeout(15000) }); if (!r.ok) return null;
           const image = await createImageBitmap(await r.blob()), k = Math.min(1, 1080 / Math.max(image.width, image.height));
           const c = document.createElement('canvas'); c.width = Math.round(image.width * k); c.height = Math.round(image.height * k);
           c.getContext('2d').drawImage(image, 0, 0, c.width, c.height);
-          return { data: c.toDataURL('image/jpeg', 0.85).split(',')[1] };
+          return { data: c.toDataURL(path.startsWith('/api/visits/') ? 'image/jpeg' : 'image/png', 0.85).split(',')[1] };
         } catch (e) { return null; }
         """, arguments: ["path": path], within: 20)
         return (out?["data"] as? String).flatMap { Data(base64Encoded: $0) }.flatMap(UIImage.init(data:))
     }
 
     /// Une bascule du site (POST, formulaire `cafeId`) : le cœur ou le signet.
-    func toggle(_ api: SiteAPI, cafeId: String) async -> (status: Int, body: [String: Any])? {
+    func toggle(_ api: SiteAPI, cafeId: String) async -> (status: Int, body: [String: Any])? { await write(api, ["cafeId": cafeId]).map { ($0.status, $0.body) } }
+
+    /// Un formulaire du site. `at` : l'adresse où il a mené, seule réponse d'une route qui redirige. nil : pas de réponse, l'écriture a pu avoir lieu.
+    func write(_ api: SiteAPI, _ form: [String: String]) async -> (status: Int, body: [String: Any], at: String)? {
         let js = """
-        const b = new FormData(); b.append('cafeId', id);
+        const b = new FormData(); for (const k in form) b.append(k, form[k]);
         const r = await fetch('\(api.rawValue)', { method: 'POST', body: b, headers: { accept: 'application/json' }, signal: AbortSignal.timeout(8000) });
         let body = {}; try { body = await r.json(); } catch (e) {}
-        return { status: r.status, body: body };
+        return { status: r.status, body: body, at: r.url };
         """
         #if DEBUG
-        if Debug.stampBase != nil { return await Debug.site(String(api.rawValue.dropFirst()), post: ["cafeId": cafeId]) } // faux site : rien ne part vers le vrai
+        if Debug.stampBase != nil { return await Debug.site(String(api.rawValue.dropFirst()), post: form) } // faux site : rien ne part vers le vrai
         #endif
         writes += 1
         defer { writes -= 1 }
-        guard let out = await call(js, cafeId: cafeId), let status = out["status"] as? Int else { return nil }
+        guard let out = await call(js, arguments: ["form": form]), let status = out["status"] as? Int else { return nil }
         if status == 200 { webStale = true }
-        return (status, out["body"] as? [String: Any] ?? [:])
+        return (status, out["body"] as? [String: Any] ?? [:], out["at"] as? String ?? "")
     }
 
-    /// Les seules routes d'écriture que l'app relaie (src/pages/api/likes.ts, favorites.ts).
-    enum SiteAPI: String { case like = "/api/likes/", favorite = "/api/favorites/" }
+    /// Les seules routes d'écriture que l'app relaie ainsi (src/pages/api/likes.ts, favorites.ts, friends.ts, contributions/retirer.ts).
+    enum SiteAPI: String { case like = "/api/likes/", favorite = "/api/favorites/", friends = "/api/friends/", withdraw = "/api/contributions/retirer/" }
 
     func backToExplore() { if Self.isV3 { nav.open("/fr/explore/", native: { _ in true }); return }; detour = nil; cameFromWeb = false; path = []; webOver = false }
 
@@ -490,7 +524,7 @@ struct NativeRoot: View {
                         switch screen {
                         case .cafe(let route): CafeView(route: route, member: router.member(route), store: router.store).id(route) // un autre café : un autre écran, sans l'état du précédent
                         case .list(let list): FilteredListView(list: list, store: router.store)
-                        case .web: EmptyView() // V3 seulement
+                        case .web, .me, .passport: EmptyView() // V3 seulement
                         }
                     }
             }
@@ -660,7 +694,15 @@ enum Debug {
         return testHost
     }
 
-    static func site(_ path: String, post: [String: String]?) async -> (status: Int, body: [String: Any])? {
+    /// Le faux site répond au relais du membre : une lecture, ou un envoi sans corps.
+    static func fetch(_ path: String, post: Bool, base: URL) async -> (Data, HTTPURLResponse)? {
+        guard let url = URL(string: path, relativeTo: base) else { return nil }
+        var request = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 8)
+        if post { request.httpMethod = "POST" }
+        guard let (data, response) = try? await URLSession.shared.data(for: request), let http = response as? HTTPURLResponse else { return nil }
+        return (data, http)
+    }
+    static func site(_ path: String, post: [String: String]?) async -> (status: Int, body: [String: Any], at: String)? {
         guard let base = stampBase, let url = URL(string: path, relativeTo: base) else { return nil }
         var request = URLRequest(url: url, timeoutInterval: 8)
         request.setValue("application/json", forHTTPHeaderField: "accept")
@@ -671,7 +713,7 @@ enum Debug {
             request.setValue("application/x-www-form-urlencoded", forHTTPHeaderField: "content-type")
         }
         guard let (data, response) = try? await URLSession.shared.data(for: request), let http = response as? HTTPURLResponse else { return nil }
-        return (http.statusCode, (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] ?? [:])
+        return (http.statusCode, (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] ?? [:], http.url?.absoluteString ?? "")
     }
     #endif
 
@@ -739,8 +781,10 @@ extension AppRouter {
             case "tab": if Self.isV3 { AppTab.allCases.first { $0.title == arg }.map(choose) } else { Tab(rawValue: arg).map(select) }
             case "follow": if let url = URL(string: arg) { route(url, fromWeb: true) } // un lien touché dans une page
             case "choisir": if let cafe = store.cafes.first(where: { $0.slug == arg }) { stamp(cafe) } // une ligne de « Où es-tu ? »
-            case "moi": visit(Site.base.appendingPathComponent("fr/profil/"))
-            case "visiter": visit(Site.base.appendingPathComponent("fr/favorites/"))
+            case "moi": open(.me)
+            case "montrer": if let cafe = store.cafes.first(where: { $0.slug == arg }) { showOnMap(cafe) }
+            case "visiter": open(.toVisit)
+            case "aide": open(.help)
             case "stamp": Self.isV3 ? stampHere() : select(.stamp)
             case "query": filter.query = arg
             case "tags": filter.tags = Set(arg.split(separator: ",").map(String.init))

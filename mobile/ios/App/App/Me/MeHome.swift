@@ -1,0 +1,103 @@
+import SwiftUI
+
+/// Moi : qui je suis, ce qui m'attend, puis où aller. La progression (cafés, stickers, journal) reste au Passeport.
+struct MeHome: View {
+    @ObservedObject var model: MeModel
+    @EnvironmentObject private var router: AppRouter
+
+    var body: some View {
+        MePage(screen: .me, title: "Moi", parts: [.me, .contributions]) {
+            MeData(part: .me, value: model.me, guest: "Connecte-toi pour garder tes adresses à visiter, tes tampons et tes stickers. Pas de mot de passe à retenir.", model: model) { me in
+                identity(me)
+                waiting(me)
+                MeGroup {
+                    MeLink(title: "À visiter", icon: "bookmark", value: me.counts.toVisit == 0 ? nil : "\(me.counts.toVisit)", to: .screen(.toVisit))
+                    MeLink(title: "Mes amis", icon: "person.2", to: .screen(.friends))
+                    MeLink(title: "Mes contributions", icon: "lightbulb", detail: model.contributions?.detail, to: .screen(.contributions))
+                    MeLink(title: "Mes woffees", icon: "list.bullet.rectangle", value: "\(router.woffees ?? me.woffees)", to: .screen(.woffees))
+                    MeLink(title: "Classement", icon: "trophy", to: .site("/fr/classement/"))
+                }
+                if me.manager || me.admin {
+                    MeGroup(title: "Gérer") {
+                        if me.manager { MeLink(title: "Espace gérant", icon: "storefront", to: .site("/fr/proprietaire/")) }
+                        if me.admin { MeLink(title: "Gestion", icon: "tray.full", value: me.counts.gestion == 0 ? nil : "\(me.counts.gestion)", to: .site("/fr/profil/gestion/")) }
+                    }
+                }
+            }
+            MeGroup {
+                if router.signedIn == false { MeLink(title: "À visiter", icon: "bookmark", to: .screen(.toVisit)) }
+                MeLink(title: "Réglages", icon: "gearshape", detail: router.signedIn == false ? "Position et notifications" : "Compte, confidentialité, notifications", to: .screen(.settings))
+                MeLink(title: "Aide et infos", icon: "questionmark.circle", to: .screen(.help))
+            }
+        }
+    }
+
+    private func identity(_ me: Me) -> some View {
+        HStack(spacing: T.s3) {
+            Text(me.initial).font(.section).foregroundStyle(T.crema).dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+                .frame(width: 56, height: 56).background(Circle().fill(T.cobalt)).accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 0) {
+                Text(me.name).font(.title2.bold()).foregroundStyle(T.cobalt).fixedSize(horizontal: false, vertical: true).accessibilityAddTraits(.isHeader)
+                if let page = me.profileUrl {
+                    Button { router.visit(page) } label: { Text("Voir ma page publique").multilineTextAlignment(.leading) }.font(.subheadline.weight(.semibold)).foregroundStyle(T.cobalt).underline().frame(minHeight: T.tap).contentShape(Rectangle())
+                } else { Text("Profil privé").font(.subheadline).foregroundStyle(T.muted) }
+            }
+            Spacer(minLength: 0)
+        }
+    }
+
+    /// Seulement s'il y a quelque chose : une demande d'ami, une réponse récente de la rédaction.
+    @ViewBuilder private func waiting(_ me: Me) -> some View {
+        let news = model.contributions?.news(now: Clock.now()), n = me.counts.friendRequests
+        if n > 0 || news != nil {
+            MeGroup {
+                if n > 0 { call(n == 1 ? "1 demande d’ami" : "\(n) demandes d’amis", "À accepter ou à refuser", icon: "person.badge.plus", to: .friends) }
+                if let news { call(news.message?.title ?? news.statusLabel, news.name, icon: "checkmark.bubble", to: .contributions) }
+            }
+        }
+    }
+    /// Une ligne comme les autres ; le rond Miel dit qu'elle attend quelqu'un.
+    private func call(_ title: String, _ detail: String, icon: String, to screen: MeScreen) -> some View {
+        Button { router.open(screen) } label: {
+            HStack(spacing: T.s3) {
+                Image(systemName: icon).foregroundStyle(T.cobalt).dynamicTypeSize(...DynamicTypeSize.xxxLarge).frame(width: T.tap, height: T.tap).background(Circle().fill(T.miel)).accessibilityHidden(true)
+                NavRow(title: title, detail: detail)
+            }
+        }
+        .buttonStyle(PressStyle())
+    }
+}
+
+/// Le relevé, en entier comme sur le site. Le solde ouvre l'écran ; chaque ligne dit ce qui l'a changé.
+struct ReleveView: View {
+    @ObservedObject var model: MeModel
+    var body: some View {
+        MePage(screen: .woffees, title: "Mes woffees", parts: [.woffees]) {
+            MeData(part: .woffees, value: model.releve, guest: "Connecte-toi pour voir tes woffees et ce qui les a fait bouger.", model: model) { releve in
+                PosterText(text: Releve.said(releve.woffees), font: .poster).foregroundStyle(T.cobalt).accessibilityAddTraits(.isHeader)
+                MeLink(title: "Mes bons", icon: "ticket", to: .site("/fr/passport/portefeuille/#bons"))
+                if releve.entries.isEmpty {
+                    Text("Ton premier tampon ouvrira ce relevé.").font(.body).foregroundStyle(T.cobalt)
+                } else {
+                    SectionTitle(text: "Relevé")
+                    LazyVStack(spacing: 0) { ForEach(Array(releve.entries.enumerated()), id: \.offset) { _, line in ReleveLine(line: line) } } // un relevé ne se réordonne pas : la place suffit
+                }
+            }
+        }
+    }
+}
+private struct ReleveLine: View {
+    let line: Releve.Line
+    var body: some View {
+        HStack(alignment: .firstTextBaseline, spacing: T.s3) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(line.label).font(.body.weight(.semibold))
+                Text((Heure.date(line.day).map { Heure.day($0, now: Clock.now()) } ?? line.day) + " · solde \(line.balance)").font(.subheadline).foregroundStyle(T.muted)
+            }
+            .fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
+            Text(Releve.signed(line.amount)).font(.body.bold().monospacedDigit())
+        }
+        .foregroundStyle(T.cobalt).padding(.vertical, T.s3).overlay(alignment: .bottom) { Hairline() }
+        .accessibilityElement(children: .combine)
+    }
+}

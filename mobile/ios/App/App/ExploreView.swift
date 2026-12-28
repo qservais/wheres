@@ -352,9 +352,13 @@ struct CafeRow: View {
     let distance: String?
     /// La photo s'agrandit vers celle de la fiche (la Carte).
     var zoom = false
+    /// Faux : la ligne porte ses propres boutons à droite (À visiter).
+    var chevron = true
+    /// Sans fond de carte, la rue situe mieux que le quartier (comme data-fond, carte.astro).
+    var street = false
     @Environment(\.dynamicTypeSize) private var size
 
-    private var place: String { [cafe.branch, cafe.quartier, distance].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " · ") }
+    private var place: String { [cafe.branch, street ? cafe.address : cafe.quartier, distance].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " · ") }
 
     var body: some View {
         HStack(alignment: .top, spacing: 12) {
@@ -368,7 +372,7 @@ struct CafeRow: View {
             }
             .fixedSize(horizontal: false, vertical: true)
             Spacer(minLength: 0)
-            Image(systemName: "chevron.right").font(.footnote.bold()).foregroundStyle(T.cobalt).padding(.top, 4).accessibilityHidden(true)
+            if chevron { Image(systemName: "chevron.right").font(.footnote.bold()).foregroundStyle(T.cobalt).padding(.top, 4).accessibilityHidden(true) }
         }
         .padding(.horizontal, T.s4).padding(.vertical, 12)
         .frame(minHeight: T.rowH)
