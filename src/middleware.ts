@@ -9,8 +9,8 @@ import { evaluateSecrets, recordActivityDay, todayInBrussels } from './domain/se
 
 const DOWN = '<!doctype html><html lang="fr"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><meta name="robots" content="noindex"><title>Petite panne</title><style>body{font:18px/1.5 system-ui;max-width:32rem;margin:15vh auto;padding:0 1.5rem;background:#f6efe2;color:#1d1d1b}a{color:inherit}</style><h1>La machine chauffe.</h1><p>Le site ne répond pas pour le moment. Réessaie dans quelques instants.</p><p><a href="">Réessayer</a></p></html>';
 
-/** Lectures qui disent `signedIn` (docs/api-mobile.md) : une panne n'y passe jamais pour une déconnexion, l'app effacerait l'écran du membre. */
-const SAYS_SIGNED_IN = /^\/api\/(me|favorites|visits)\//;
+/** Lectures qui dépendent du membre (docs/api-mobile.md) : une panne n'y passe jamais pour une déconnexion. L'app effacerait l'écran du membre, ou montrerait les avis d'un auteur qu'il a bloqué. */
+const MEMBER_READ = /^\/api\/(me|favorites|visits|reviews)\//;
 
 export const onRequest: MiddlewareHandler = async (ctx, next) => {
   ctx.locals.user = null;
@@ -32,7 +32,7 @@ export const onRequest: MiddlewareHandler = async (ctx, next) => {
     // Une panne de lecture laisse le membre invité le temps de la requête, mais elle se voit dans les journaux (message seul, jamais le cookie).
     const s = await getAuth(env, ctx.request.url).api.getSession({ headers: ctx.request.headers, returnHeaders: true })
       .catch((e) => { console.error('[auth] lecture de session impossible :', e instanceof Error ? e.message : e); return 'panne' as const; });
-    if (s === 'panne' && (ctx.request.method === 'GET' || path.startsWith('/api/me/')) && SAYS_SIGNED_IN.test(path)) return Response.json({ error: 'indisponible' }, { status: 503, headers: { 'retry-after': '30', 'cache-control': 'private, no-store', 'x-content-type-options': 'nosniff' } });
+    if (s === 'panne' && (ctx.request.method === 'GET' || path.startsWith('/api/me/')) && MEMBER_READ.test(path)) return Response.json({ error: 'indisponible' }, { status: 503, headers: { 'retry-after': '30', 'cache-control': 'private, no-store', 'x-content-type-options': 'nosniff' } });
     if (s === 'panne') ctx.locals.authDown = true;
     else {
       ctx.locals.user = s.response?.user ?? null;

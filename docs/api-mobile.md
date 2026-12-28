@@ -150,7 +150,7 @@ Ces routes existent pour le site et servent aussi aux apps, avec la session du s
 
 Lectures privées pour les écrans natifs, avec la session du site. 200 et `private, no-store`, sauf mention contraire. Sans session : `{ "signedIn": false }` et rien d'autre, sauf la Boutique, dont le catalogue se lit sans compte. Aucune de ces lectures n'attribue ni ne marque quoi que ce soit comme vu ; seule l'action `POST /api/me/stickers/` attribue, à la demande.
 
-Une panne ne veut jamais dire « déconnecté » : si la session ne peut pas être lue, ces routes, `GET /api/favorites/` et `GET /api/visits/` répondent 503 (`{ "error": "indisponible" }`). L'app garde ce qu'elle montrait et réessaie. Seul un 200 avec `signedIn` faux veut dire déconnecté.
+Une panne ne veut jamais dire « déconnecté » : si la session ne peut pas être lue, ces routes, `GET /api/favorites/`, `GET /api/visits/` et `GET /api/reviews/` répondent 503 (`{ "error": "indisponible" }`). L'app garde ce qu'elle montrait et réessaie. Seul un 200 avec `signedIn` faux veut dire déconnecté.
 
 Deux écritures communes au site ont lieu avant la route, dans `src/middleware.ts` :
 - **Session prolongée** : une session de plus d'un jour est prolongée de 30 jours, et la réponse porte un `Set-Cookie`. L'app doit le garder (même magasin de cookies que la webview), sinon le membre est déconnecté à l'ancienne échéance.
