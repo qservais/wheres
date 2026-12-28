@@ -137,6 +137,7 @@ struct StampSheet: View {
             Perf.mark("stamp-ticket")
             message = nil
             router.webStale = true
+            router.map.visited.insert(cafe.id) // son rond passe en Tomate sur la Carte
             if !got.back { router.visitRecorded(confirmed: got.status == .confirmed) }
             if got.fresh { Haptic.success() } // rien de nouveau confirmé : ni vibration, ni cachet
             ticket = got

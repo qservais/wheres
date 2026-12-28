@@ -174,7 +174,10 @@ jobs:
         run: swiftc -parse-as-library ios/App/Shared/Cafes.swift ios/App/Shared/CafeGuide.swift ios/tests/guide-test.swift -o "$RUNNER_TEMP/guide" && "$RUNNER_TEMP/guide" ios/tests/fixtures/cafe-detail.json
 
       - name: Navigation V3 et Accueil, logique
-        run: swiftc -parse-as-library ios/App/Shared/{Cafes,CafeGuide,Nav,Feed}.swift ios/tests/nav-test.swift -o "$RUNNER_TEMP/nav" && "$RUNNER_TEMP/nav"
+        run: swiftc -parse-as-library ios/App/Shared/{Cafes,CafeGuide,Nav,MapContext,Feed}.swift ios/tests/nav-test.swift -o "$RUNNER_TEMP/nav" && "$RUNNER_TEMP/nav"
+
+      - name: Carte native, logique
+        run: swiftc -parse-as-library ios/App/Shared/{Cafes,CafeGuide,Nav,MapContext}.swift ios/tests/carte-test.swift -o "$RUNNER_TEMP/carte" && "$RUNNER_TEMP/carte"
 
       - name: Build simulateur (sans signature)
         working-directory: mobile/ios/App

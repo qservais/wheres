@@ -111,6 +111,14 @@ final class ExploreStore: ObservableObject {
         here = await reader.current()
     }
 
+    /// « Autour de moi », sur la Carte : le seul endroit qui pose la question, au toucher. nil : refusée, ou introuvable.
+    func askPosition() async -> CLLocation? {
+        let reader = OneShotLocation()
+        guard await reader.allowed(ask: true) else { here = nil; return nil }
+        here = await firstAnswer(within: 10) { await reader.current() }
+        return here
+    }
+
     func meters(to cafe: Cafe) -> Double? { here.map(cafe.meters).flatMap { $0 <= Cafes.reach ? $0 : nil } }
     func distance(to cafe: Cafe) -> String? {
         meters(to: cafe).map(Cafes.label) // hors des villes du guide, une distance ne dit rien
@@ -342,6 +350,8 @@ struct CafeRow: View {
     let cafe: Cafe
     let status: OpenStatus
     let distance: String?
+    /// La photo s'agrandit vers celle de la fiche (la Carte).
+    var zoom = false
     @Environment(\.dynamicTypeSize) private var size
 
     private var place: String { [cafe.branch, cafe.quartier, distance].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " · ") }
@@ -350,6 +360,7 @@ struct CafeRow: View {
         HStack(alignment: .top, spacing: 12) {
             RemoteImage(url: Site.media(cafe.photo?.thumb ?? cafe.photo?.url))
                 .frame(width: size.isAccessibilitySize ? 56 : 76, height: size.isAccessibilitySize ? 56 : 76)
+                .modifier(PhotoSource(id: zoom ? cafe.route : nil))
             VStack(alignment: .leading, spacing: 4) {
                 Text(cafe.shortName).font(.headline).foregroundStyle(T.cobalt)
                 if !place.isEmpty { Text(place).font(.subheadline).foregroundStyle(T.muted) }

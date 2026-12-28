@@ -81,7 +81,9 @@ private struct TabStack: View {
     var body: some View {
         NavigationStack(path: $path) {
             Group {
-                if let root = tab.root { WebScreen(page: root, root: tab, stage: router.stage) } else { HomeView(store: router.store, filter: $router.filter, rows: rows, active: router.nav.tab == .home && path.isEmpty, toTop: router.toTop, anchor: path.isEmpty ? router.anchor : nil) }
+                if let root = tab.root { WebScreen(page: root, root: tab, stage: router.stage) }
+                else if tab == .map { CarteView(store: router.store, filter: $router.filter, map: router.map, active: router.nav.tab == .map && path.isEmpty, toTop: router.toTop, signedIn: router.signedIn == true, filtering: router.sheet?.id == AppRouter.Sheet.filters.id) }
+                else { HomeView(store: router.store, filter: $router.filter, rows: rows, active: router.nav.tab == .home && path.isEmpty, toTop: router.toTop, anchor: path.isEmpty ? router.anchor : nil) }
             }
             .modifier(RootBar(tab: tab))
             .navigationDestination(for: Screen.self) { screen in
@@ -104,6 +106,11 @@ private struct RootBar: ViewModifier {
     @EnvironmentObject private var router: AppRouter
 
     func body(content: Content) -> some View {
+        // La Carte passe sous la barre d'état : sa recherche, le signet et l'avatar flottent (CarteView).
+        if tab == .map { content.navigationTitle(tab.title).toolbar(.hidden, for: .navigationBar) } else { bar(content) }
+    }
+
+    private func bar(_ content: Content) -> some View {
         content
             .navigationTitle(tab.title)
             .navigationBarTitleDisplayMode(.inline)
@@ -116,22 +123,11 @@ private struct RootBar: ViewModifier {
                     // Un seul élément : séparés, le système replie signet et avatar dans « … » dès que le solde grandit sur un petit écran.
                     HStack(spacing: Surface.plain ? T.s1 : 0) {
                         if tab == .passport || tab == .shop, let woffees = router.woffees { balance(woffees) }
-                        Button { router.visit(Site.base.appendingPathComponent("fr/favorites/")) } label: { BarIcon("IconBookmark").frame(minWidth: T.tap) }
-                            .accessibilityLabel("À visiter")
-                        Button { router.visit(Site.base.appendingPathComponent("fr/profil/")) } label: { avatar.frame(minWidth: T.tap) }
-                            .accessibilityLabel("Moi")
+                        RootActions()
                     }
                     .buttonStyle(PressStyle()).fixedSize()
                 }
             }
-    }
-
-    /// L'initiale du membre dès que le site la donne, sinon la casquette de la maison.
-    @ViewBuilder private var avatar: some View {
-        if let initial = router.initial {
-            Text(initial).font(.subheadline.bold()).foregroundStyle(T.crema).frame(width: 28, height: 28).background(Circle().fill(T.cobalt))
-                .frame(minWidth: Surface.plain ? T.tap : 32, minHeight: T.tap).modifier(BarDisc()).contentShape(Rectangle())
-        } else { BarIcon("NavProfile") }
     }
 
     /// Le titre, toujours à gauche et aligné sur le contenu, sur les quatre racines : il ne bouge ni d'un onglet à l'autre, ni à la connexion.
@@ -150,6 +146,28 @@ private struct RootBar: ViewModifier {
     }
 }
 
+/// À visiter et Moi, les mêmes sur les quatre racines.
+struct RootActions: View {
+    @EnvironmentObject private var router: AppRouter
+    var body: some View {
+        HStack(spacing: Surface.plain ? T.s1 : 0) {
+            Button { router.visit(Site.base.appendingPathComponent("fr/favorites/")) } label: { BarIcon("IconBookmark").frame(minWidth: T.tap) }
+                .accessibilityLabel("À visiter")
+            Button { router.visit(Site.base.appendingPathComponent("fr/profil/")) } label: { avatar.frame(minWidth: T.tap) }
+                .accessibilityLabel("Moi")
+        }
+        .buttonStyle(PressStyle()).fixedSize()
+    }
+
+    /// L'initiale du membre dès que le site la donne, sinon la casquette de la maison.
+    @ViewBuilder private var avatar: some View {
+        if let initial = router.initial {
+            Text(initial).font(.subheadline.bold()).foregroundStyle(T.crema).frame(width: 28, height: 28).background(Circle().fill(T.cobalt))
+                .frame(minWidth: Surface.plain ? T.tap : 32, minHeight: T.tap).modifier(BarDisc()).contentShape(Rectangle())
+        } else { BarIcon("NavProfile") }
+    }
+}
+
 /// Un pictogramme du site dans la barre du haut : 44 pt, rond Crema avant iOS 26.
 struct BarIcon: View {
     let name: String
@@ -164,10 +182,10 @@ extension EnvironmentValues { @Entry var photoSpace: Namespace.ID? }
 /// La photo touchée dans la liste. À partir d'iOS 18, elle grandit jusqu'à la fiche et y revient (zoom du système, geste compris). Avant, ou
 /// avec « Réduire les animations », la fiche arrive comme tout écran de la pile.
 struct PhotoSource: ViewModifier {
-    let id: CafeRoute
+    let id: CafeRoute?
     @Environment(\.photoSpace) private var space
     func body(content: Content) -> some View {
-        if #available(iOS 18.0, *), let space { content.matchedTransitionSource(id: id, in: space) } else { content }
+        if #available(iOS 18.0, *), let space, let id { content.matchedTransitionSource(id: id, in: space) } else { content }
     }
 }
 struct PhotoZoom: ViewModifier {

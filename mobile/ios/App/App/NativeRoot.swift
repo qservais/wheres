@@ -51,6 +51,7 @@ final class AppRouter: NSObject, ObservableObject, WKScriptMessageHandler {
 
     // V3 (App/Shell/) : la scène des pages du site, le solde qu'elles affichent, et ce qu'un invité voulait faire avant de se connecter.
     private(set) lazy var stage = WebStage(router: self)
+    let map = MapModel()
     @Published var woffees: Int?
     @Published var initial: String?
     @Published var wish: Wish?
@@ -90,7 +91,7 @@ final class AppRouter: NSObject, ObservableObject, WKScriptMessageHandler {
     private func forgetMember() {
         woffees = nil; initial = nil; wish = nil
         members.values.forEach { $0.forget() }
-        if Self.isV3 { nav.dropOthersPages(); stage.forget() }
+        if Self.isV3 { nav.dropOthersPages(); stage.forget(); map.visited = [] }
     }
     /// Un envoi au site est en route (visite, cœur, signet) : recharger la page le couperait.
     var writing: Bool { stampBusy || writes > 0 }

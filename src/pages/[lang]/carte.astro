@@ -202,7 +202,7 @@ const canonical = new URL(`/${lang}/carte/`, Astro.site).href;
 
 <script>
   import type { GeoJSONSource, Map as MlMap } from 'maplibre-gl';
-  import { paperStyle } from '../../lib/map-style';
+  import { cafeLayers, CLUSTER, paperStyle } from '../../lib/map-style';
   import { corePoints, haversineMeters } from '../../lib/geo';
   import { locate, locateMessage, locationAllowed, type Pos } from '../../lib/locate';
   import { initCafeFilter } from '../../scripts/cafe-filter';
@@ -235,7 +235,6 @@ const canonical = new URL(`/${lang}/carte/`, Astro.site).href;
     try { sessionStorage.setItem('wc:carte', JSON.stringify(v)); } catch { /* navigation privée pleine : l'historique suffit */ }
   };
 
-  const COBALT = '#2044B8', TOMATE = '#EC4C2F', PAPIER = '#FFFDF7';
   let map: MlMap | null = null;
   let me: { remove(): void } | null = null;
   let relayout: (() => void) | null = null;
@@ -362,23 +361,9 @@ const canonical = new URL(`/${lang}/carte/`, Astro.site).href;
       // Dès que le style est lu, sans attendre les tuiles (`load`) : si elles ne viennent jamais, les cafés sont quand même posés.
       map.once('style.load', () => {
         const m = map!;
-        m.addSource('cafes', { type: 'geojson', data: features(), cluster: true, clusterRadius: 44, clusterMaxZoom: 15 });
+        m.addSource('cafes', { type: 'geojson', data: features(), ...CLUSTER });
         m.addSource('sel', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
-        const isVisited = ['get', 'visited'] as ['get', string];
-        // Tampons : pastille de regroupement cobalt avec le nombre, café à visiter cerclé cobalt, café visité Tomate.
-        m.addLayer({ id: 'clusters', type: 'circle', source: 'cafes', filter: ['has', 'point_count'],
-          paint: { 'circle-color': COBALT, 'circle-radius': ['step', ['get', 'point_count'], 17, 5, 21, 15, 25], 'circle-stroke-color': PAPIER, 'circle-stroke-width': 3 } });
-        m.addLayer({ id: 'cluster-n', type: 'symbol', source: 'cafes', filter: ['has', 'point_count'],
-          layout: { 'text-field': ['get', 'point_count_abbreviated'], 'text-font': ['Noto Sans Bold'], 'text-size': 14, 'text-allow-overlap': true },
-          paint: { 'text-color': PAPIER } });
-        m.addLayer({ id: 'points', type: 'circle', source: 'cafes', filter: ['!', ['has', 'point_count']],
-          paint: { 'circle-radius': 11, 'circle-color': ['case', isVisited, TOMATE, PAPIER], 'circle-stroke-color': ['case', isVisited, TOMATE, COBALT], 'circle-stroke-width': 2.5 } });
-        m.addLayer({ id: 'points-ring', type: 'circle', source: 'cafes', filter: ['!', ['has', 'point_count']],
-          paint: { 'circle-radius': 6, 'circle-color': 'rgba(0,0,0,0)', 'circle-stroke-color': ['case', isVisited, PAPIER, COBALT], 'circle-stroke-width': 1.5 } });
-        m.addLayer({ id: 'sel', type: 'circle', source: 'sel',
-          paint: { 'circle-radius': 16, 'circle-color': ['case', isVisited, TOMATE, COBALT], 'circle-stroke-color': PAPIER, 'circle-stroke-width': 4 } });
-        m.addLayer({ id: 'sel-ring', type: 'circle', source: 'sel',
-          paint: { 'circle-radius': 7, 'circle-color': 'rgba(0,0,0,0)', 'circle-stroke-color': PAPIER, 'circle-stroke-width': 2 } });
+        for (const l of cafeLayers) m.addLayer(l);
 
         // Toucher : on cherche dans un carré de 32 px, plus tolérant qu'un point au doigt.
         m.on('click', async (e) => {

@@ -1,5 +1,5 @@
 // Navigation de la V3 et composition d'Accueil, sans simulateur. Depuis mobile/ :
-// swiftc -parse-as-library ios/App/Shared/{Cafes,CafeGuide,Nav,Feed}.swift ios/tests/nav-test.swift -o /tmp/nav && /tmp/nav
+// swiftc -parse-as-library ios/App/Shared/{Cafes,CafeGuide,Nav,MapContext,Feed}.swift ios/tests/nav-test.swift -o /tmp/nav && /tmp/nav
 import Foundation
 
 @main struct Check {
@@ -18,7 +18,7 @@ import Foundation
         var n = Nav()
         n.push(.cafe(kawa)); n.push(.cafe(kawa))
         precondition(n.path == [.cafe(kawa)], "le même écran ne s'empile pas deux fois de suite")
-        precondition(n.tap(.map) == .switched && n.path.isEmpty && n.page == AppTab.map.root, "un onglet a sa propre pile")
+        precondition(n.tap(.map) == .switched && n.path.isEmpty && n.page == nil, "un onglet a sa propre pile")
         n.push(.cafe(yosh))
         precondition(n.tap(.home) == .switched && n.path == [.cafe(kawa)], "Accueil est tel qu'on l'a laissé")
         precondition(n.tap(.map) == .switched && n.path == [.cafe(yosh)] && n.page == nil, "la Carte aussi, sa fiche au-dessus")
@@ -42,7 +42,7 @@ import Foundation
         n = follow("/fr/passport/", from: n)
         precondition(n.tab == .passport && n.path.isEmpty && n[.map] == [.cafe(kawa)], "la racine d'un onglet s'ouvre dans son onglet, sans toucher aux autres")
         n = follow("/fr/carte/?q=matcha", from: n)
-        precondition(n.tab == .map && n.path.isEmpty && n.address(AppTab.map.root!) == "/fr/carte/?q=matcha", "une racine filtrée")
+        precondition(n.tab == .map && n.path.isEmpty && n.page == nil, "la Carte filtrée est native : le filtre part au routeur, pas à une page")
         var moi = Nav(); moi.push(site: "/fr/profil/"); moi.push(site: "/fr/profil/parametres/")
         precondition(sites(follow("/fr/profil/", from: moi)) == ["/fr/profil/"], "réglages, puis « Moi » : un retour, pas une troisième page")
         precondition(follow("/fr/explore/", from: moi).path.isEmpty, "Explorer du site est l'Accueil de l'app")
@@ -106,7 +106,7 @@ import Foundation
         precondition(q.moved(q.page!, to: "/fr/", pushed: true, native: native) == .replaced && q.tab == .home && q.path.isEmpty && q[.passport].isEmpty, "déconnecté : Accueil, et plus rien de Moi ni des réglages")
         var r = open("/fr/passport/journal/")
         _ = r.moved(r.page!, to: "/fr/carte/?q=matcha", pushed: true, native: native)
-        precondition(r.tab == .map && r.path.isEmpty && r.address(AppTab.map.root!) == "/fr/carte/?q=matcha" && r[.passport].isEmpty, "une page envoyée sur une racine change d'onglet")
+        precondition(r.tab == .map && r.path.isEmpty && r.page == nil && r[.passport].isEmpty, "une page envoyée sur une racine change d'onglet")
         var o = open("/fr/passport/journal/")
         _ = o.tap(.map); o.push(.cafe(yosh)); _ = o.tap(.home); o.push(.cafe(kawa)); o.push(site: "/fr/profil/")
         o.dropOthersPages()
@@ -126,7 +126,7 @@ import Foundation
         var w: Wish? = .favorite(cafe("kawa", "Centre")); let wanted = w!
         precondition(w.take(wanted) && !w.take(wanted) && w == nil, "deux fiches attendent la même intention : une seule l'obtient")
         // Un toucher auquel le site répond trop tard.
-        var c = Nav(); _ = c.tap(.map); let map = c.page!
+        var c = Nav(); _ = c.tap(.shop); let map = c.page!
         precondition(c.heeds(linkFrom: map, turn: 3, now: 3) && c.heeds(linkFrom: map, turn: nil, now: 3))
         precondition(!c.heeds(linkFrom: map, turn: 3, now: 4), "parti puis revenu : ce toucher-là est oublié")
         precondition(c.touch(byHand: true, sinceActive: 9, from: map, turn: 3, now: 3) == .follow && c.touch(byHand: true, sinceActive: 0, from: map, turn: 3, now: 4) == .stale, "au doigt : suivi, ou périmé, même juste après un retour")
@@ -150,7 +150,7 @@ import Foundation
         let disk = Resume(nav: o, filter: ExploreFilter(), top: nil, ys: Dictionary(uniqueKeysWithValues: o.pages.map { ($0.id, 1.0) }), savedAt: now)
         for r in [disk.clean, disk.at(now)] {
             let text = String(data: try! JSONEncoder().encode(r), encoding: .utf8)!
-            precondition(!text.contains("SECRET") && !text.contains("quelquun") && r.nav[.home] == [.cafe(kawa)] && sites(r.nav) == ["/fr/classement/"] && r.ys.count == 4, text)
+            precondition(!text.contains("SECRET") && !text.contains("quelquun") && r.nav[.home] == [.cafe(kawa)] && sites(r.nav) == ["/fr/classement/"] && r.ys.count == 3, text)
         }
         var after = read.nav; after.push(site: "/fr/classement/")
         precondition(Set(after.pages.map(\.id)).count == after.pages.count, "une page ouverte après la reprise a son propre numéro")

@@ -269,6 +269,7 @@ final class WebStage: NSObject, ObservableObject, WKScriptMessageHandler {
             follow { _ = router.nav.moved(page, to: path, pushed: body["how"] as? String != "replace" && body["how"] as? String != "traverse", native: router.isNativeCafe) }
         }
         if router.nav.tab == .home, router.nav.path.isEmpty, case .explore(let wanted?) = SiteLink(SitePath.url(path)) { router.filter = wanted }
+        if router.nav.tab == .map, router.nav.path.isEmpty, case .map(let wanted?) = SiteLink(SitePath.url(path)) { router.filter = wanted; router.map.refit = true }
         if SitePath.isLogin(old), !SitePath.isLogin(path) { router.signedInAgain() }
         if let now = router.nav.page { // connexion finie, page poussée par un script : la webview est déjà sur la bonne
             if owner != now { owner = now; past = false }
