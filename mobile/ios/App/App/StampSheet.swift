@@ -43,6 +43,9 @@ struct StampSheet: View {
             }
         }
         .onPreferenceChange(Tall.self) { tall = $0 }
+        #if DEBUG
+        .frame(maxWidth: ShellView.asked("WCWidth"), maxHeight: ShellView.asked("WCHeight")).frame(maxWidth: .infinity) // le même petit écran que la coque
+        #endif
         .background(T.crema.ignoresSafeArea())
         .presentationDetents(size.isAccessibilitySize || ticket?.fresh == true ? [.large] : tall > 0 ? [.height(tall)] : [.medium]) // à la taille de ce qu'elle dit ; plus haut que l'écran, elle défile
         .presentationDragIndicator(.visible)

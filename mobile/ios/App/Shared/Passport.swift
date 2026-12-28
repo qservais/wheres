@@ -411,6 +411,11 @@ enum Folio {
             shown = page; busy = true
             return page
         }
+        /// La page que découvre un doigt parti vers la droite (les plus anciennes) ou vers la gauche ; nil : il n'y en a pas, ou une autre tourne.
+        func under(finger dx: Double, of count: Int) -> Int? {
+            let page = shown + (dx > 0 ? 1 : -1)
+            return !busy && dx != 0 && 0..<count ~= page ? page : nil
+        }
         /// Le doigt a pris la page.
         mutating func grab() { busy = true }
         mutating func land(on page: Int) { shown = page; busy = false }
