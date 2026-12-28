@@ -372,3 +372,11 @@ struct Resume: Codable {
         return Resume(nav: nav, filter: filter.saved, top: top, ys: ys.filter { kept.contains($0.key) }, savedAt: savedAt, map: map?.saved)
     }
 }
+
+/// Les pieds d'écran affichés, par onglet. Par identifiant : un écran annoncé deux fois, ou parti deux fois, ne fausse rien.
+struct Feet {
+    private var ids: [AppTab: Set<UUID>] = [:]
+    func on(_ tab: AppTab) -> Bool { ids[tab]?.isEmpty == false }
+    func has(_ id: UUID, _ tab: AppTab) -> Bool { ids[tab]?.contains(id) == true }
+    mutating func set(_ id: UUID, _ tab: AppTab, _ here: Bool) { if here { ids[tab, default: []].insert(id) } else { ids[tab]?.remove(id) } }
+}

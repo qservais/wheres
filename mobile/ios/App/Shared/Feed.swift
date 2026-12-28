@@ -24,7 +24,7 @@ enum Feed {
 
     /// `grouped` : par quartier, le plus proche d'abord si on sait où l'on est, sinon le plus fourni. Sinon une seule suite de résultats.
     /// `lead` : une tête d'affiche par quartier, sur l'accueil sans filtre seulement ; un résultat ne se met pas en avant.
-    /// `sortedAt` : l'heure du rangement, quand il date d'avant `now` (rien ne bouge sous le doigt) ; les comptes, eux, sont ceux de `now`.
+    /// `sortedAt` : l'heure du rangement, quand il date d'avant `now` (rien ne bouge sous le doigt) ; les comptes, eux, sont ceux de `now`, et se taisent sur un horaire enregistré.
     static func items(_ cafes: [Cafe], grouped: Bool, lead: Bool = true, now: Date, sortedAt: Date? = nil, meters: (Cafe) -> Double?) -> [Item] {
         let all = sorted(cafes, now: sortedAt ?? now, meters: meters)
         guard grouped else { return rows(all) }
@@ -33,7 +33,7 @@ enum Feed {
         let names = by.keys.sorted { (near[$0]!, -by[$0]!.count, $0) < (near[$1]!, -by[$1]!.count, $1) }
         return names.flatMap { q -> [Item] in
             let here = by[q]!
-            return [.title(quartier: q, count: here.count, open: here.filter { $0.status(at: now).isOpen }.count)] + (lead ? [.lead(here[0])] + rows(Array(here.dropFirst())) : rows(here))
+            return [.title(quartier: q, count: here.count, open: here.filter { let s = $0.status(at: now); return s.isOpen && !s.saved }.count)] + (lead ? [.lead(here[0])] + rows(Array(here.dropFirst())) : rows(here))
         }
     }
     private static func rows(_ cafes: [Cafe]) -> [Item] { stride(from: 0, to: cafes.count, by: 2).map { .row(Array(cafes[$0..<min($0 + 2, cafes.count)])) } }
@@ -47,10 +47,10 @@ enum Feed {
         }
     }
 
-    /// Aucun café ouvert : lequel ouvre le premier. nil s'il y en a un d'ouvert, ou un seul aux horaires à confirmer : il l'est peut-être, rien n'est affirmé.
+    /// Aucun café ouvert : lequel ouvre le premier. nil s'il y en a un d'ouvert, ou un seul aux horaires à confirmer : il l'est peut-être, rien n'est affirmé. Un horaire enregistré n'affirme rien non plus.
     static func closedNote(_ cafes: [Cafe], now: Date) -> String? {
         let states = cafes.map { ($0, $0.status(at: now)) }
-        guard !states.contains(where: { $0.1.isOpen || $0.1.state == .unsure }), let first = states.filter({ $0.1.next != nil }).min(by: { $0.1.next! < $1.1.next! }), let rest = first.1.rest else { return nil }
+        guard !states.contains(where: { $0.1.isOpen || $0.1.saved || $0.1.state == .unsure }), let first = states.filter({ $0.1.next != nil }).min(by: { $0.1.next! < $1.1.next! }), let rest = first.1.rest else { return nil }
         return "Tout est fermé. \(first.0.shortName) ouvre en premier, \(rest.replacingOccurrences(of: "Rouvre ", with: ""))."
     }
 }

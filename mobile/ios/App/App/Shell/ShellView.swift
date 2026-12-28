@@ -53,8 +53,8 @@ struct ShellView: View {
         #if DEBUG
         .overlay { if UserDefaults.standard.bool(forKey: "WCKit") { KitGallery() } }
         #endif
-        .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { _ in router.dock.keyboard(up: true, inSheet: router.sheet != nil) }
-        .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in router.dock.keyboard(up: false, inSheet: false) }
+        .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { note in withAnimation(Self.pace(note)) { router.dock.keyboard(up: true, inSheet: router.sheet != nil || AppRouter.presenting) } } // une feuille posée par un écran compte aussi
+        .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { note in withAnimation(Self.pace(note)) { router.dock.keyboard(up: false, inSheet: false) } }
         .onAppear {
             guard !restored else { return }
             restored = true
@@ -80,6 +80,11 @@ struct ShellView: View {
             await router.checkApple()
         }
     }
+}
+
+extension ShellView {
+    /// Le pas du clavier : l'action de l'écran monte et descend avec lui, sans saut.
+    fileprivate static func pace(_ note: Notification) -> Animation { .easeOut(duration: note.userInfo?[UIResponder.keyboardAnimationDurationUserInfoKey] as? Double ?? DesignTokens.tChange) }
 }
 
 /// « Pas encore visités » suit le passeport : relu à chaque changement, oublié avec le membre. Sa propre vue : la coquille n'observe pas le passeport.

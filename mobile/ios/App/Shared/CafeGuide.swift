@@ -673,6 +673,21 @@ struct Grain: Equatable {
     mutating func open() { started = false; collapsed = false }
 }
 
+/// Où en est la barre, de ses onglets (0) au grain (1), et ce que chaque pièce en fait. Trois temps qui se chevauchent : pictos et mots s'éteignent,
+/// le papier se referme pendant que la pilule va au centre, le grain roule et se pose. À l'ouverture, les mêmes à rebours.
+struct Fold: Equatable {
+    let p: Double
+    private func span(_ a: Double, _ b: Double) -> Double { min(1, max(0, (p - a) / (b - a))) }
+    var tabs: Double { 1 - span(0.02, 0.16) }
+    /// Pleins avant la toute fin : le ressort s'y attarde. Dans la pilule : le mot sort, puis le grain entre, avant qu'elle parte. Jamais l'un sur l'autre.
+    var word: Double { 1 - span(0.02, 0.08) }
+    var bean: Double { span(0.07, 0.13) }
+    var close: Double { span(0.08, 1) }
+    var dive: Double { span(0, 0.6) }
+    /// La barre est posée : le tampon se touche. Avant, le second coup d'un doigt trop vif sur le grain l'aurait pris.
+    var open: Bool { p < 0.02 }
+}
+
 /// Comment une adresse arrive à la webview, et quand on la rejoue.
 enum WebRetry {
     enum Delivery: Equatable { case bridge, load }

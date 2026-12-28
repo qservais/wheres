@@ -59,6 +59,27 @@ typealias UIImage = NSImage
         precondition(r.count(me) == 4 && r.pockets == 2, "rien de neuf dans la collection : rien à leur dire")
         withExtendedLifetime(m) {}
 
+        // La lecture d'avance : ratée, elle se tait ; dépassée par l'ouverture de l'onglet, elle ne compte plus.
+        (r, m) = make(.home)
+        r.answers[me] = [SiteAnswer(status: 503), passport(["un"])]
+        m.ahead(); await settle()
+        precondition(m.heard.shown == .waiting && r.count(me) == 1, "personne ne regarde : pas de panne à dire")
+        _ = r.nav.tap(.passport); m.shown(); await settle()
+        precondition(m.heard.value?.stickers.map(\.id) == ["un"] && r.count(me) == 2)
+        withExtendedLifetime(m) {}
+        (r, m) = make(.home)
+        r.answers[me] = [passport(["vieux"]), passport(["neuf"])]
+        m.ahead(); while r.count(me) == 0 { await Task.yield() }
+        _ = r.nav.tap(.passport); m.shown(); await settle()
+        precondition(m.heard.value?.stickers.map(\.id) == ["neuf"] && r.count(me) == 2, "deux lectures : la plus récente gagne")
+        withExtendedLifetime(m) {}
+        (r, m) = make(.home)
+        r.answers[me] = [passport(["ancien compte"]), passport(["nouveau"])]
+        m.ahead(); while r.count(me) == 0 { await Task.yield() }
+        m.forget(); await settle()
+        precondition(m.heard.shown == .waiting, "le membre a changé : la lecture d'avance de l'autre ne s'affiche jamais")
+        withExtendedLifetime(m) {}
+
         // « Vu » que le site n'a pas reçu : il repart à la lecture suivante, sans rejouer le sticker.
         (r, m) = make()
         r.answers[me] = [passport(["un"], unseen: ["un"])]

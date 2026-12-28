@@ -41,13 +41,20 @@ struct PressStyle: ButtonStyle {
 struct ActionFooter<Actions: View>: ViewModifier {
     @ViewBuilder let actions: Actions
     @Environment(\.shellTab) private var tab
+    @State private var id = UUID()
+    @State private var shown = false
+    /// Sans action, il n'y a que ses marges : la coupe reste à la barre.
+    @State private var full = false
     func body(content: Content) -> some View {
-        content.onAppear { AppRouter.shared.dock.foot(tab, true) }.onDisappear { AppRouter.shared.dock.foot(tab, false) }.safeAreaInset(edge: .bottom, spacing: 0) {
+        content.onAppear { shown = true }.onDisappear { shown = false; AppRouter.shared.dock.foot(tab, id, false) }
+        .onChange(of: shown && full) { AppRouter.shared.dock.foot(tab, id, $0) }
+        .safeAreaInset(edge: .bottom, spacing: 0) {
             SideBySide(alignment: .center, gap: T.s2, stacked: T.s2) { actions }
                 .dynamicTypeSize(...DynamicTypeSize.accessibility3) // au-delà, elle prendrait la place de ce qu'elle décide
                 .padding(.horizontal, T.s4).padding(.vertical, T.s3).frame(maxWidth: .infinity)
-                .background(T.crema).contentShape(Rectangle())
-                .overlay(alignment: .top) { GeometryReader { g in if g.size.height > T.s3 * 2 { PaperEdge() } } } // sans action, pas de coupe
+                .background { T.crema.contentShape(Rectangle()).ignoresSafeArea(edges: .bottom) } // le papier descend sous la barre, et arrête le doigt jusqu'en bas
+                .overlay(alignment: .top) { if full { PaperEdge() } }
+                .background { GeometryReader { g in Color.clear.onAppear { full = g.size.height > T.s3 * 2 }.onChange(of: g.size.height) { full = $0 > T.s3 * 2 } } }
         }
     }
 }

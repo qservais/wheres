@@ -288,6 +288,13 @@ import Foundation
         let k = [cafe("k", "Centre")], avant = ISO8601DateFormatter().date(from: "2026-12-28T16:50:00Z")!, apres = avant.addingTimeInterval(900)
         guard case .title(_, 1, 0) = Feed.items(k, grouped: true, now: apres, sortedAt: avant, meters: { _ in nil })[0] else { preconditionFailure("rangé à 17 h 50, compté à 18 h 05") }
         precondition(Feed.closedNote([all[0]], now: noon) == nil, "rien n'est promis sans horaire sûr")
+        let kept = all.map { var c = $0; c.stale = true; return c }, sureKept = sure.map { var c = $0; c.stale = true; return c }
+        precondition(Feed.closedNote(sureKept, now: night) == nil, "hors ligne : « Tout est fermé » ne s'affirme pas")
+        precondition(Feed.items(kept, grouped: true, now: noon, meters: { _ in nil }).allSatisfy { if case .title(_, _, let open) = $0 { open == 0 } else { true } }, "hors ligne : aucun compte d'ouverts")
+        var feet = Feet(); let un = UUID(), deux = UUID()
+        feet.set(un, .home, true); feet.set(un, .home, true); feet.set(deux, .home, true); feet.set(un, .home, false); feet.set(un, .home, false)
+        precondition(feet.on(.home) && !feet.on(.map), "annoncé deux fois, parti deux fois : le pied de l'autre écran tient")
+        feet.set(deux, .home, false); precondition(!feet.on(.home))
     }
 
     static func grain() { // les seuils eux-mêmes sont dans guide-test.swift ; ici, la fin de page et le changement d'onglet

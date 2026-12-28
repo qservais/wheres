@@ -91,6 +91,10 @@ import Foundation
         g.scrolled(to: 400, end: 2000); g.scrolled(to: 430, end: 2300); precondition(!g.collapsed, "on repart d'où l'écran se trouve")
         g.scrolled(to: 445, end: 2600); precondition(g.collapsed, "la hauteur estimée d'une liste qui se construit n'empêche pas le repli")
 
+        // Le tampon ne se touche qu'une fois la barre posée ; le mot de l'onglet y est déjà plein.
+        precondition(Fold(p: 0).open && Fold(p: 0.01).open && [0.02, 0.1, 0.5, 1].allSatisfy { !Fold(p: $0).open }, "un double toucher sur le grain n'ouvre pas le tampon")
+        precondition(Fold(p: 0.019).word == 1 && Fold(p: 0.08).word == 0 && Fold(p: 0.05).bean == 0 && Fold(p: 1).close == 1)
+
         // Vues de la fiche : selon le menu et la connexion.
         precondition(FicheTab.available(closed: false, signedIn: false) == [.infos, .prix], "invité : pas de journal ; sans carte, la vue des prix le dit")
         precondition(FicheTab.available(closed: false, signedIn: true) == [.infos, .prix, .journal])

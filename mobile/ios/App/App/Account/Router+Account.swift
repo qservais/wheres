@@ -90,7 +90,7 @@ extension AppRouter {
             if sheet == nil || login.opened != nil, turn == login.turn { sheet = .login(turn) }
         }
     }
-    private static var presenting: Bool { UIApplication.shared.connectedScenes.compactMap { ($0 as? UIWindowScene)?.keyWindow?.rootViewController?.presentedViewController }.first != nil }
+    static var presenting: Bool { UIApplication.shared.connectedScenes.compactMap { ($0 as? UIWindowScene)?.keyWindow?.rootViewController?.presentedViewController }.first != nil }
 
     // MARK: Partir
 

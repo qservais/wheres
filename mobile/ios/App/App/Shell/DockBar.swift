@@ -115,6 +115,7 @@ private struct DockFace: View {
             Capsule().fill(T.cobalt).frame(width: wide, height: size.height).offset(x: from * (1 - k))
             row { mark($0).foregroundStyle(T.crema) }.frame(width: max(0, width)).opacity(fold.word)
                 .mask { Capsule().frame(width: wide, height: size.height).offset(x: from * (1 - k)) }
+                .accessibilityHidden(true) // le même mot que l'onglet dessous
             Button { Haptic.choice(); dock.open() } label: {
                 // Il roule sans glisser : un tour de grain pour chaque tour de chemin.
                 Image("NavBean").resizable().frame(width: 26, height: 26).foregroundStyle(T.crema)
@@ -174,24 +175,12 @@ private struct DockFace: View {
         // Il descend dans la barre, à peine plus petit que le grain, et reste plein et jaune jusqu'à ce que le grain le couvre.
         .scaleEffect(1 - (1 - (DesignTokens.grain - 4) / DesignTokens.stamp) * fold.dive).offset(y: -DesignTokens.stampRise * (1 - fold.dive))
         .opacity(fold.p < 1 ? 1 : 0)
-        .allowsHitTesting(!closed).accessibilityHidden(closed)
+        .allowsHitTesting(!closed && self.fold.open) // celui de l'écran : le fondu calme dessine toujours la barre posée.accessibilityHidden(closed)
         .accessibilityLabel(cafe.map { "Tamponner \($0)" } ?? "Tamponner").accessibilityHint(cafe == nil ? "Choisis d’abord le café" : "")
         .accessibilityShowsLargeContentViewer { Label { Text("Tamponner") } icon: { Image("NavStamp") } }
     }
 }
 
-/// Où en est la barre, de ses onglets (0) au grain (1), et ce que chaque pièce en fait. Trois temps qui se chevauchent : pictos et mots s'éteignent,
-/// le papier se referme pendant que la pilule va au centre, le grain roule et se pose. À l'ouverture, les mêmes à rebours.
-struct Fold: Equatable {
-    let p: Double
-    private func span(_ a: Double, _ b: Double) -> Double { min(1, max(0, (p - a) / (b - a))) }
-    var tabs: Double { 1 - span(0.02, 0.16) }
-    /// Pleins avant la toute fin : le ressort s'y attarde. Dans la pilule : le mot sort, puis le grain entre, avant qu'elle parte. Jamais l'un sur l'autre.
-    var word: Double { 1 - span(0.02, 0.08) }
-    var bean: Double { span(0.07, 0.13) }
-    var close: Double { span(0.08, 1) }
-    var dive: Double { span(0, 0.6) }
-}
 /// Donne à la barre son état de chaque image, plutôt que ses deux bouts.
 private struct Folding: ViewModifier, Animatable {
     var p: Double
