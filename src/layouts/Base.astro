@@ -13,7 +13,7 @@ import SecretReveal from '../components/SecretReveal.astro';
 import AppGuide from '../components/AppGuide.astro';
 import Consent from '../components/Consent.astro';
 import QrScanner from '../components/QrScanner.astro';
-import { headerData, showRanking } from '../lib/once';
+import { accountTag, headerData, showRanking } from '../lib/once';
 import { APP_UA } from '../lib/app';
 import { GUIDE, SCANNER } from '../lib/features';
 import { OG_ALT } from '../lib/og';
@@ -36,7 +36,7 @@ export interface Props {
 }
 const { title, description, canonical, noindex = false, ogImage, jsonLd = [], lang, tabbar = true, back } = Astro.props;
 const fullTitle = title.includes("Where's Coffee?") ? title : `${title} · Where's Coffee?`;
-const user = Astro.locals.user;
+const user = Astro.locals.user, me = accountTag(Astro.locals);
 const [[woffees, secretsUnseen], ranking] = await Promise.all([user ? headerData(Astro.locals) : ([null, []] as [null, never[]]), showRanking()]);
 // Pied de page : complet sur les pages publiques, compact dans le carnet (passeport, profil), absent sur la carte plein écran.
 const path = Astro.url.pathname;
@@ -54,7 +54,7 @@ const og = ogImage ?? { src: '/brand/og-default.png', alt: OG_ALT.default, width
         « Accessibilité » ; au-delà, des écrans débordent à 375 px. */}
     <script is:inline set:html={`(function(m,d){d.startViewTransition=undefined;if(m){d.documentElement.dataset.app=m[1];d.querySelector('meta[name=viewport]').content+=',maximum-scale=1,user-scalable=no';if(m[1]==='ios'){var r=d.documentElement,z=function(){r.style.font='-apple-system-body';var k=parseFloat(getComputedStyle(r).fontSize)/17;r.style.font='';r.style.fontSize=Math.min(1.35,Math.max(1,k))*100+'%'};z();d.addEventListener('visibilitychange',z)}}})(navigator.userAgent.match(${APP_UA}),document)`} />
     {/* Le routeur garde les écrans en mémoire pour ce compte et cette version du site ; l'un ou l'autre change, et la page se recharge entière. */}
-    <meta name="wc-me" content={user?.id.slice(0, 8) ?? ''} />
+    {me !== null && <meta name="wc-me" content={me} />}
     <meta name="wc-build" content={__WC_BUILD__} />
     <ClientRouter fallback="swap" />
     <script>

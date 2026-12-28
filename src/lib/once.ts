@@ -24,6 +24,9 @@ export function once<T>(locals: App.Locals, key: string, fn: () => Promise<T>): 
   return p;
 }
 
+/** `<meta name="wc-me">` : le compte de la page, vide pour un invité. null : session illisible, on ne sait pas, et la balise n'est pas émise (docs/api-mobile.md). */
+export const accountTag = ({ authDown, user }: App.Locals) => (authDown ? null : user?.id.slice(0, 8) ?? '');
+
 /** En-tête de toutes les pages d'un membre : solde de woffees et stickers secrets pas encore vus. */
 export const headerData = (locals: App.Locals) => once(locals, 'header', () => {
   const db = getDb(env), id = locals.user!.id;

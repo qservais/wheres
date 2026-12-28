@@ -337,6 +337,7 @@ L'attribut ne compte qu'avec l'User-Agent de l'app (`data-app`). Sans lui, rien 
 | Liens | L'app intercepte un lien dont le chemin (`pathname`) change et pousse un écran. Même chemin, autre `?` ou `#` : elle laisse faire le site (vues, filtres, ancres). Un formulaire reste au site, redirection comprise. |
 | Transitions | Le site anime une vue de la même page et la suite d'un formulaire. Un écran ouvert ou refermé par l'app à travers le routeur (`appUrlOpen`, `history.back()`) arrive sans animation. Le geste `wc:swipe` est ignoré : c'est celui d'iOS. |
 | Feuilles du site | Elles montent au-dessus de la page et gardent leurs commandes au-dessus de la barre native. `document.querySelector('[data-stamp]').click()` ouvre toujours « Où es-tu ? ». |
+| Compte | `<meta name="wc-me">` : rempli, un membre ; vide, un invité ; absent, on ne sait pas (la session n'a pas pu être lue, la page est rendue comme pour un invité). Absent ne veut jamais dire déconnecté : l'app garde l'état qu'elle connaît. Même règle que le 503 de `/api/me/`. |
 | Accord de mesure | La question suit le contenu, en fin de page, au lieu de le couvrir. Elle n'est ni montrée ni lue sur la Carte et sur l'année en cafés, qui remplissent l'écran : elle attend une autre page. Sans réponse, rien n'est mesuré, nulle part. |
 | Solde | La pastille de woffees du Passeport est masquée : la barre native la porte. |
 
