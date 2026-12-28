@@ -28,7 +28,7 @@ struct LoginSheet: View {
         .tint(T.cobalt)
         .presentationDetents([.large])
         .presentationDragIndicator(.visible)
-        .sheet(item: $reading) { LegalPage(url: SitePath.url($0.id)).ignoresSafeArea() }
+        .sheet(item: $reading) { ReadingSheet(path: $0.id) }
         .onDisappear { model.closed(turn) }
     }
 

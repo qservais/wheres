@@ -29,12 +29,14 @@ enum SitePath {
         isLogin(path) || page(path) == "/fr/desabonnement" || ["/fr/membres/", "/fr/passport/", "/fr/profil/"].contains { page(path).hasPrefix($0) }
             || path.contains("ticket=") || path.contains("visite=")
     }
+    /// La fiche que nomme une adresse, quels que soient ses paramètres : ils demandent un geste dessus (CafeAsk), jamais une autre page.
+    static func cafe(_ path: String) -> CafeRoute? { if case .cafe(let r) = SiteLink(url(page(path) + "/")) { return r } else { return nil } }
     /// L'onglet dont cette adresse est la racine. Une demande qu'Accueil ou la Carte ne savent pas servir (« non visités », un tri) garde la page du site.
     static func root(_ path: String) -> AppTab? {
         let p = page(path)
         if p == "/fr" { return .home }
         if p == "/fr/explore" || p == "/fr/carte" { return SiteLink(url(String(path.prefix { $0 != "#" }))) == .web ? nil : p == "/fr/carte" ? .map : .home }
-        if p == "/fr/passport" { return ["", "carnet", "visas"].contains(path.drop { $0 != "#" }.dropFirst()) ? .passport : nil } // une ancre de l'ancien passeport mène à son écran
+        if p == "/fr/passport" { return PassportScreen(path) == nil ? .passport : nil } // une ancre de l'ancien passeport mène à son écran
         if p == "/fr/boutique" { return ShopScreen(site: path) == nil ? .shop : nil } // « ?echange= » : le bon obtenu
         return nil
     }
@@ -50,17 +52,14 @@ enum SitePath {
 }
 
 extension MeScreen {
-    /// L'écran natif d'une adresse, quels que soient ses paramètres. Une ancre inconnue garde la page du site ; dans les réglages, elle choisit l'écran.
+    /// L'écran natif d'une adresse, quels que soient ses paramètres et son ancre ; dans les réglages, elle choisit l'écran.
     init?(site path: String) {
         if SitePath.page(path) == "/fr/profil/parametres" {
             self = switch path.drop(while: { $0 != "#" }) { case "#identite": .identity; case "#bloques": .blocked; case "#prefs": .reminders; default: .settings }
             return
         }
         // `?ami=envoyee`, `?retrait=ok` : le site rend compte d'un geste fait chez lui. L'écran se relit, l'adresse n'annonce rien.
-        let path = String(path.prefix { $0 != "?" && $0 != "#" } + path.drop { $0 != "#" })
-        let bare = { (p: String) in p.hasSuffix("/") ? String(p.dropLast()) : p.replacingOccurrences(of: "/#", with: "#") }
-        if ["", "#woffees", "#releve"].contains(path.drop { $0 != "#" }), SitePath.page(path) == "/fr/passport/portefeuille" { self = .woffees; return }
-        guard path.hasPrefix("/fr/"), let s = Self.allCases.first(where: { bare($0.rawValue) == bare(path) }) else { return nil }
+        guard path.hasPrefix("/fr/"), ShopScreen(site: path) == nil, let s = Self.allCases.first(where: { SitePath.page($0.rawValue) == SitePath.page(path) }) else { return nil }
         self = s
     }
 }
@@ -127,7 +126,7 @@ struct Nav: Codable, Equatable {
     private func shows(_ screen: Screen?, _ path: String, in t: AppTab) -> Bool {
         switch screen {
         case .web(let p): return SitePath.page(address(p)) == SitePath.page(path)
-        case .cafe(let r): if case .cafe(let other) = SiteLink(SitePath.url(SitePath.page(path) + "/")) { return other == r } else { return false }
+        case .cafe(let r): return SitePath.cafe(path) == r
         case .list: return false
         case .me, .shop: return Screen(site: path) == screen
         case .passport(let s): return s.same(as: PassportScreen(path))
@@ -157,7 +156,7 @@ struct Nav: Codable, Equatable {
         let path = SitePath.current(path)
         if let t = SitePath.root(path) { return arrive(t, path) }
         if !self.path.isEmpty, shows(self.path.dropLast().last, path, in: tab) { self.path.removeLast(); refilter(path); return }
-        if case .cafe(let r) = SiteLink(SitePath.url(path)), native(r) { push(.cafe(r)) } else if !shows(self.path.last, path, in: tab) { push(site: path) } else { refilter(path) }
+        if let r = SitePath.cafe(path), native(r) { push(.cafe(r)) } else if !shows(self.path.last, path, in: tab) { push(site: path) } else { refilter(path) }
     }
     /// L'écran déjà là, demandé avec d'autres filtres (« ?filtre=a-gagner ») : les siens cèdent la place. Une adresse nue les garde.
     private mutating func refilter(_ path: String) {
@@ -174,7 +173,7 @@ struct Nav: Codable, Equatable {
     /// regardait. Moi, la connexion et les pages sans onglet s'ouvrent dans l'onglet affiché.
     mutating func open(_ path: String, native: (CafeRoute) -> Bool) {
         let path = SitePath.current(path)
-        if case .cafe(let r) = SiteLink(SitePath.url(path)), native(r) {
+        if let r = SitePath.cafe(path), native(r) {
             tab = .home
             self[.home] = [.cafe(r)]
             return
@@ -231,7 +230,7 @@ struct Nav: Codable, Equatable {
             arrive(t, path)
             return .replaced
         }
-        let own: Screen? = if case .cafe(let r) = SiteLink(SitePath.url(path)), native(r) { .cafe(r) } else { Screen(site: path) }
+        let own: Screen? = if let r = SitePath.cafe(path), native(r) { .cafe(r) } else { Screen(site: path) }
         if self.path.isEmpty || (pushed && !SitePath.isLogin(old)) { // la racine d'un onglet ne devient jamais une autre page
             if let own { push(own) } else { push(site: path) }
             return .pushed
@@ -271,6 +270,20 @@ extension Nav {
     func touch(byHand: Bool, sinceActive: TimeInterval, from: WebPage?, turn: Int?, now: Int) -> Touch {
         if byHand { return heeds(linkFrom: from, turn: turn, now: now) ? .follow : .stale }
         return sinceActive <= 2 || from == nil || page != from ? .direct : .follow
+    }
+}
+
+/// Ce qu'une adresse de fiche demande en plus de l'ouvrir. Le tampon ouvre sa feuille : il ne se pose jamais seul, et un QR n'y change rien.
+enum CafeAsk: Equatable {
+    case stamp, reviews, tab(FicheTab)
+    init?(_ path: String) {
+        guard SitePath.cafe(path) != nil, let c = URLComponents(string: path) else { return nil }
+        let q = { (k: String) in c.queryItems?.first { $0.name == k }?.value }
+        if q("tampon") == "1" || q("scan") == "1" { self = .stamp }
+        else if ["visite", "ticket", "souvenirs"].contains(where: { q($0) != nil }) { self = .tab(.journal) } // le geste est déjà fait : le passage s'y lit
+        else if c.fragment?.hasPrefix("avis") == true { self = .reviews }
+        else if let tab = q("vue").flatMap(FicheTab.init) { self = .tab(tab) }
+        else { return nil }
     }
 }
 

@@ -178,6 +178,17 @@ import Foundation
         precondition(Stamp.path(native: true, closed: false, day: nil) == .web, "état inconnu : le chemin du site")
         precondition(Stamp.path(native: false, closed: false, day: free) == .web, "WCNativeStamp à faux : comme avant")
         precondition(Stamp.path(native: true, closed: true, day: free) == .web)
+        // La V3 ne passe jamais par le site.
+        precondition(Stamp.shell(closed: false, day: free) == .sheet(confirmOnly: false) && Stamp.shell(closed: false, day: notedDay) == .sheet(confirmOnly: true) && Stamp.shell(closed: false, day: visitor) == .signIn)
+        precondition(Stamp.shell(closed: false, day: doneDay) == .back && Stamp.shell(closed: false, day: nil) == .unknown && Stamp.shell(closed: true, day: free) == .closed, "déjà confirmé, muet, fermé : un état natif chacun")
+        // « Rebonjour ! », comme src/lib/rebonjour.ts.
+        precondition(doneDay?.confirmedAt == Date(timeIntervalSince1970: 1_798_450_000) && notedDay?.confirmedAt == nil)
+        let nine = at("2026-12-28T08:30:00Z") // 9 h 30 à Bruxelles
+        let back = { (now: String, held: Bool) in Stamp.Back(first: nine, held: held, now: at(now)) }
+        precondition(back("2026-12-28T10:29:00Z", false) == .early && back("2026-12-28T10:30:00Z", false) == .ready && back("2026-12-28T10:30:00Z", true) == .held && back("2026-12-28T23:30:00Z", true) == .stale)
+        precondition(Stamp.Back(first: at("2026-12-28T21:30:00Z"), held: false, now: at("2026-12-28T22:00:00Z")) == .tomorrow && Stamp.Back(first: nil, held: false, now: nine) == .held, "les 2 h tombent après minuit ; heure inconnue : rien n'est promis")
+        let early = Stamp.Back.early.copy(first: nine).text
+        precondition(early.contains("à \(Heure.label(9 * 60 + 30)).") && early.contains("de \(Heure.label(11 * 60 + 30)) pour"), early)
         precondition(Stamp.confirm(locationAllowed: true) == .read && Stamp.confirm(locationAllowed: false) == .askOnSite, "jamais de demande d'autorisation dans la feuille native")
         // Date : vide tant qu'aucun autre jour n'est choisi, le serveur prend le sien ; une feuille ouverte avant minuit ne tamponne pas « hier ».
         let eve = at("2026-12-28T22:59:00Z"), after = at("2026-12-28T23:01:00Z") // 23 h 59 et 0 h 01 à Bruxelles
@@ -197,6 +208,11 @@ import Foundation
         precondition(flow.begin(locating: true) && flow.busy && !flow.begin(locating: true) && !flow.begin(locating: false), "deux touchers : un seul départ")
         flow.located(); precondition(flow.phase == .sending && !flow.begin(locating: false))
         flow.failed(); precondition(flow.begin(locating: false), "après un échec, on peut réessayer")
+        // « Vérifier » relit, sans jamais rouvrir l'envoi tant que le site n'a rien dit.
+        var perdu = Stamp.Flow(); _ = perdu.begin(locating: false); perdu.lostAnswer()
+        precondition(!perdu.recheck(), "une relecture à la fois")
+        perdu.checked(.site); precondition(perdu.phase == .lost && !perdu.begin(locating: false) && perdu.recheck() && perdu.phase == .checking && !perdu.begin(locating: false))
+        perdu.checked(.retry); precondition(perdu.begin(locating: false), "le site dit que rien n'est enregistré : on peut renvoyer")
         flow.finished(); precondition(!flow.begin(locating: false) && !flow.busy, "le ticket est là : plus d'envoi")
         // Réponse perdue : pas d'envoi à l'aveugle, on relit d'abord le passage du jour.
         var blind = Stamp.Flow()
@@ -267,11 +283,11 @@ import Foundation
         // Liens du site.
         let link = { (s: String) in SiteLink(URL(string: s)!) }
         precondition(link("https://wheres.coffee/fr/belgique/liege/the-coffee-liege-yosh-club/") == .cafe(CafeRoute(city: "liege", slug: "the-coffee-liege-yosh-club")))
-        precondition(link("https://wheres.coffee/fr/belgique/liege/the-coffee-liege-yosh-club/?tampon=1") == .web, "le tampon reste au site")
+        precondition(link("https://wheres.coffee/fr/belgique/liege/the-coffee-liege-yosh-club/?tampon=1") == .web, "V2 : le tampon reste au site ; en V3, CafeAsk")
         precondition(link("https://wheres.coffee/fr/explore/") == .explore(nil))
         precondition(link("https://wheres.coffee/fr/explore/?tag=matcha&tag=maintenant&q=carr%C3%A9") == .explore(ExploreFilter(query: "carré", tags: ["matcha"], openNow: true)))
-        precondition(link("https://wheres.coffee/fr/explore/?tag=ouvert") == .web && link("https://wheres.coffee/fr/explore/?tag=matcha&tag=demain") == .web, "ouvert, demain : la page du site")
-        precondition(link("https://wheres.coffee/fr/explore/?tri=likes") == .web && link("https://wheres.coffee/fr/passport/") == .web)
+        precondition(link("https://wheres.coffee/fr/explore/?tag=ouvert") == .explore(ExploreFilter()) && link("https://wheres.coffee/fr/explore/?tag=matcha&tag=demain") == .explore(ExploreFilter(tags: ["matcha"])), "une envie inconnue ne vide pas la liste")
+        precondition(link("https://wheres.coffee/fr/explore/?tri=likes&utm_source=x") == .explore(nil) && link("https://wheres.coffee/fr/passport/") == .web && link("https://wheres.coffee/fr/explore/?nonvisites=1") == .web)
         precondition(link("https://wheres.coffee/en/explore/") == .web && link("https://exemple.org/fr/explore/") == .web && link("https://wheres.coffee/fr/belgique/liege/") == .web)
 
         // Détail : la fixture du contrat, puis une réponse abîmée.

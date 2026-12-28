@@ -23,6 +23,9 @@ struct StampSheet: View {
     @State private var lostOtherDay = false
     @State private var sealed = false
     @State private var tall: CGFloat = 0
+    /// Le jour du dernier envoi : passé minuit, « rien aujourd'hui » n'en dit plus rien.
+    @State private var sentOn = ""
+    @State private var refused = false
 
     private var confirmOnly: Bool { noted || before.confirmed == false }
 
@@ -31,7 +34,7 @@ struct StampSheet: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
-                if let ticket { done(ticket) } else if flow.phase == .done { known } else { choose }
+                if let ticket { done(ticket) } else if flow.phase == .done { known } else if before.confirmed == true { again } else { choose }
             }
             .padding(.horizontal, T.s4).padding(.top, 28).padding(.bottom, 16)
             .background { GeometryReader { g in Color.clear.onAppear { tall = g.size.height }.onChange(of: g.size.height) { tall = $0 } } }
@@ -46,7 +49,7 @@ struct StampSheet: View {
         #if DEBUG
         .onChange(of: router.anchor) { step in // pilote de debug : « scroll:feuille:confirmer », « scroll:feuille:noter », « scroll:feuille:fermer »
             guard let step, step.hasPrefix("feuille:") else { return }
-            if step == "feuille:fermer" { dismiss() } else if !Debug.mayWrite(step) {} else if step == "feuille:confirmer" { confirm(); confirm() } else if step == "feuille:noter" { note() } // deux touchers : un seul envoi
+            if step == "feuille:fermer" { dismiss() } else if step == "feuille:verifier" { verify() } else if !Debug.mayWrite(step) {} else if step == "feuille:confirmer" { confirm(); confirm() } else if step == "feuille:noter" { note() } // deux touchers : un seul envoi
             router.anchor = nil
         }
         #endif
@@ -68,9 +71,11 @@ struct StampSheet: View {
             .accessibilityElement(children: .combine)
         }
         if flow.phase == .lost {
-            // Ni réponse, ni relecture : la fiche du site, relue, sait si la visite est là (« Tamponné », « Notée ») et propose la suite.
+            // Ni réponse, ni relecture : on relit encore, sans rien renvoyer. L'envoi ne revient que si le site dit que la visite n'y est pas.
             if lostOtherDay { // la fiche ne parle que d'aujourd'hui : une visite d'un autre jour se retrouve dans le journal
                 Button("Vérifier dans mon journal") { dismiss(); router.journalPage() }.buttonStyle(ActStyle(main: true))
+            } else if AppRouter.isV3 {
+                Button("Vérifier") { verify() }.buttonStyle(ActStyle(main: true))
             } else {
                 Button("Vérifier sur la fiche du site") { dismiss(); router.stampOnSite(cafe, fresh: true) }.buttonStyle(ActStyle(main: true))
             }
@@ -86,7 +91,8 @@ struct StampSheet: View {
             if !confirmOnly { Button { note() } label: { Label("Noter ma visite", systemImage: "book.closed") }.buttonStyle(ActStyle()) }
         }
         .disabled(flow.busy) // l'envoi est parti : les boutons se voient inactifs (ActStyle)
-        Text(Self.locationAllowed ? "Ta position est lue une fois, au clic, puis oubliée." : "La position se permet sur la page du café : « Confirmer sur place » t’y emmène.")
+        if refused { settings }
+        Text(Self.locationAllowed ? "Ta position est lue une fois, au clic, puis oubliée." : AppRouter.isV3 ? "« Confirmer sur place » demande ta position : elle est lue une fois, puis oubliée." : "La position se permet sur la page du café : « Confirmer sur place » t’y emmène.")
             .font(.footnote).foregroundStyle(T.muted).fixedSize(horizontal: false, vertical: true)
         if !confirmOnly { // une visite déjà notée aujourd'hui se confirme aujourd'hui
             DisclosureGroup {
@@ -102,11 +108,11 @@ struct StampSheet: View {
         Button("Annuler") { dismiss() }.buttonStyle(ActStyle()).disabled(flow.busy)
     }
 
-    /// « Confirmer sur place » : une lecture de position, une seule, si elle est déjà permise. Sinon la page du café, où le site pose la question.
+    /// « Confirmer sur place » : une lecture de position, une seule. Pas encore permise : le téléphone pose sa question (V2 : la page du café la pose).
     private func confirm() {
         guard flow.begin(locating: true) else { return }
         Perf.mark("stamp-confirm")
-        guard Stamp.confirm(locationAllowed: Self.locationAllowed) == .read else {
+        guard AppRouter.isV3 || Stamp.confirm(locationAllowed: Self.locationAllowed) == .read else {
             flow.failed()
             dismiss()
             return router.stampOnSite(cafe)
@@ -114,10 +120,12 @@ struct StampSheet: View {
         say("On cherche où tu es…")
         Task {
             // La position ne sert qu'à cet envoi : ni gardée, ni journalisée.
-            guard let here = await router.readPosition(), Stamp.usable(accuracy: here.horizontalAccuracy) else {
+            guard let here = await router.readPosition(ask: AppRouter.isV3), Stamp.usable(accuracy: here.horizontalAccuracy) else {
                 flow.failed()
-                return say(confirmOnly ? Stamp.Failure.positionNoted : Stamp.Failure.position)
+                refused = !Self.locationAllowed
+                return say(before.confirmed == true ? Stamp.Back.failed : confirmOnly ? Stamp.Failure.positionNoted : Stamp.Failure.position)
             }
+            refused = false
             flow.located()
             await send(.onsite, (here.coordinate.latitude, here.coordinate.longitude, here.horizontalAccuracy))
         }
@@ -130,9 +138,11 @@ struct StampSheet: View {
 
     private func send(_ mode: Stamp.Mode, _ position: (lat: Double, lon: Double, accuracy: Double)?) async {
         say("Enregistrement de ta visite…")
-        let on = Stamp.visitedOn(chosen: day, openedOn: opened)
+        let on = before.confirmed == true ? opened : Stamp.visitedOn(chosen: day, openedOn: opened) // un retour ne vaut que pour le jour du premier tampon
+        sentOn = Heure.key(Date())
         let sent = await router.sendVisit(Stamp.fields(cafeId: cafe.id, next: cafe.url.path + "/", mode: mode, visitedOn: on, position: position))
         if case .answer(status: 200, body: let body) = sent, let got = Stamp.Ticket(body) {
+            if before.confirmed == true, !got.back { flow.failed(); return say(Stamp.Back.failed) } // trop loin, ou trop tôt pour le serveur : rien n'a bougé
             flow.finished()
             Perf.mark("stamp-ticket")
             message = nil
@@ -154,6 +164,7 @@ struct StampSheet: View {
         switch Stamp.Failure.from(sent: left, status: status) {
         case .signIn: flow.failed(); dismiss(); router.signIn(for: cafe, stamp: true)
         case .retry(let text): flow.failed(); say(text)
+        case .lost where before.confirmed == true: flow.failed(); say(Stamp.Back.lost) // la visite du jour y est déjà : le site fusionne un nouvel essai
         case .lost: await recover(otherDate: !on.isEmpty)
         }
     }
@@ -162,13 +173,23 @@ struct StampSheet: View {
     private func recover(otherDate: Bool) async {
         flow.lostAnswer()
         say("La réponse n’est pas arrivée. On vérifie…")
-        let sentOn = Heure.key(Date())
+        await reread(otherDate: otherDate)
+    }
+    /// « Vérifier » : la même relecture, jamais un envoi.
+    private func verify() {
+        guard flow.recheck() else { return }
+        say("On vérifie…")
+        Task { await reread(otherDate: false) }
+    }
+    private func reread(otherDate: Bool) async {
         let day = otherDate ? nil : await router.visitDay(cafeId: cafe.id)
-        let found = Stamp.afterLost(day: day, otherDate: otherDate, dayChanged: Heure.key(Date()) != sentOn)
+        let later = Heure.key(Date()) != sentOn
+        if AppRouter.isV3, !otherDate, !later, day?.signedIn == false { flow.failed(); dismiss(); return router.signIn(for: cafe, stamp: true) } // au retour, la feuille se rouvre sur ce que le site sait
+        let found = Stamp.afterLost(day: day, otherDate: otherDate, dayChanged: later)
         flow.checked(found)
         if case .recorded = found { router.webStale = true }
         switch found {
-        case .site: lostOtherDay = otherDate; say(otherDate ? Stamp.Failure.otherDay : Stamp.Failure.unknown)
+        case .site: lostOtherDay = otherDate || later; say(lostOtherDay ? Stamp.Failure.otherDay : Stamp.Failure.unknown)
         case .retry: say(Stamp.Failure.nothing)
         case .recorded(confirmed: false): noted = true; say(Stamp.Failure.noted)
         case .recorded(confirmed: true): message = nil; UIAccessibility.post(notification: .screenChanged, argument: "Tamponné aujourd’hui. \(Self.knownText)")
@@ -178,6 +199,42 @@ struct StampSheet: View {
     private func say(_ text: String) {
         message = text
         UIAccessibility.post(notification: .announcement, argument: text)
+    }
+
+    /// Position refusée au téléphone : lui seul peut la rendre.
+    private var settings: some View {
+        Button("Ouvrir les réglages") { if let url = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(url) } }.buttonStyle(ActStyle())
+    }
+
+    // MARK: Rebonjour
+
+    /// Déjà confirmé aujourd'hui : quand repasser, puis « Tamponner à nouveau ». L'heure tourne pendant que la feuille est ouverte.
+    private var again: some View {
+        TimelineView(.everyMinute) { tick in
+            let state = Stamp.Back(first: before.confirmedAt, held: router.passport.stickers.contains { $0.id == "rebonjour" }, now: tick.date), copy = state.copy(first: before.confirmedAt)
+            VStack(alignment: .leading, spacing: 16) {
+                VStack(alignment: .leading, spacing: 4) {
+                    SectionTitle(text: copy.title)
+                    Text(cafe.shortName).font(.subheadline.weight(.semibold)).foregroundStyle(T.muted)
+                }
+                if !copy.text.isEmpty { Text(copy.text).font(.body).foregroundStyle(T.cobalt).fixedSize(horizontal: false, vertical: true) }
+                if let message {
+                    HStack(spacing: 10) {
+                        if flow.busy { ProgressView().tint(T.cobalt) }
+                        Text(message).font(.subheadline.weight(.semibold)).foregroundStyle(T.cobalt).fixedSize(horizontal: false, vertical: true)
+                    }
+                    .accessibilityElement(children: .combine)
+                }
+                VStack(spacing: 12) {
+                    if state == .ready { Button { confirm() } label: { Label(message == nil || flow.busy ? "Tamponner à nouveau" : "Réessayer", systemImage: "location.fill") }.buttonStyle(ActStyle(main: true)) }
+                    if refused { settings }
+                    if state == .held { Button("Voir mon journal") { dismiss(); router.journal(of: cafe) }.buttonStyle(ActStyle(main: true)) }
+                    if state == .stale { Button("Actualiser") { dismiss(); router.stamp(cafe) }.buttonStyle(ActStyle(main: true)) } // minuit est passé
+                    Button("Fermer") { dismiss() }.buttonStyle(ActStyle())
+                }
+                .disabled(flow.busy)
+            }
+        }
     }
 
     // MARK: Ticket
@@ -191,7 +248,8 @@ struct StampSheet: View {
         }
         .accessibilityElement(children: .combine)
         VStack(spacing: 12) {
-            Button("Voir sur la fiche du site") { dismiss(); router.stampOnSite(cafe, fresh: true) }.buttonStyle(ActStyle(main: true))
+            if AppRouter.isV3 { Button("Voir mon journal") { dismiss(); router.journal(of: cafe) }.buttonStyle(ActStyle(main: true)) }
+            else { Button("Voir sur la fiche du site") { dismiss(); router.stampOnSite(cafe, fresh: true) }.buttonStyle(ActStyle(main: true)) }
             Button("Fermer") { dismiss() }.buttonStyle(ActStyle())
         }
     }
@@ -220,8 +278,14 @@ struct StampSheet: View {
         }
         .padding(16).frame(maxWidth: .infinity, alignment: .leading).background(T.miel) // ticket Miel, bords nets
         .accessibilityElement(children: .combine)
+        if AppRouter.isV3 {
+            if let bon = t.bon { BonAsk(title: bon.title) { dismiss(); router.visit(ShopScreen.bon(bon.id).site) } }
+            if let q = t.question { QuestionAsk(question: q, visit: t.visitId) }
+        }
         VStack(spacing: 12) {
-            if let url = t.url(cafe: cafe.url) {
+            if AppRouter.isV3 {
+                Button("Compléter mon passage") { router.write(.visit(t.visitId)) }.buttonStyle(ActStyle(main: true)).accessibilityHint("Boisson, note et photo, facultatives")
+            } else if let url = t.url(cafe: cafe.url) {
                 Button("Voir mon ticket") { dismiss(); router.passport.shownOnSite(t.won); router.showTicket(cafe, url) }.buttonStyle(ActStyle(main: true))
                     .accessibilityHint("Ouvre le ticket complet sur le site : stickers, note, photo")
             }
@@ -236,6 +300,56 @@ struct StampSheet: View {
             Text(amount).monospacedDigit()
         }
         .font(strong ? .body.bold() : .body).foregroundStyle(T.cobalt)
+    }
+}
+
+/// Le ticket demande si le bon de ce café vient de servir : personne d'autre ne peut le dire. Il se déclare sur le bon, qui redemande.
+private struct BonAsk: View {
+    let title: String
+    let open: () -> Void
+    var body: some View {
+        VStack(alignment: .leading, spacing: T.s2) {
+            Text("Tu as utilisé ton bon «\u{00A0}\(title)\u{00A0}»\u{00A0}?").font(.body).foregroundStyle(T.cobalt).fixedSize(horizontal: false, vertical: true)
+            Button("Ouvrir mon bon", action: open).buttonStyle(SmallAct())
+        }
+    }
+}
+
+/// La question facultative du site après une visite confirmée. Une seule réponse, la première ; elle ne change rien à la fiche.
+private struct QuestionAsk: View {
+    let question: Stamp.Question
+    let visit: String
+    @EnvironmentObject private var router: AppRouter
+    @State private var said: String?
+    @State private var wrong = false
+    @State private var busy = false
+    @State private var over = false
+
+    var body: some View {
+        if !over {
+            VStack(alignment: .leading, spacing: T.s2) {
+                Text(question.text).font(.body.bold()).foregroundStyle(T.cobalt).fixedSize(horizontal: false, vertical: true)
+                if !question.slots.isEmpty { Text("\(Heure.jours[question.weekday].capitalized) : \(question.slots.joined(separator: ", "))").font(.subheadline).foregroundStyle(T.cobalt).fixedSize(horizontal: false, vertical: true) }
+                if let said { Text(said).font(.subheadline.bold()).foregroundStyle(T.cobalt).fixedSize(horizontal: false, vertical: true) }
+                if said == nil || said == Self.failed {
+                    Flow { ForEach([(Stamp.Question.Answer.yes, "Oui"), (.no, "Non"), (.unknown, "Je ne sais pas"), (.skip, "Passer")], id: \.0) { a in Button(a.1) { answer(a.0) }.buttonStyle(SmallAct()) } }.disabled(busy)
+                } else if wrong {
+                    Button("Corriger les horaires") { router.write(.propose(cafe: question.cafeId, kind: "hours", day: question.weekday)) }.buttonStyle(SmallAct())
+                }
+            }
+        }
+    }
+    private static let failed = "Pas enregistré. Réessaie."
+    private func answer(_ a: Stamp.Question.Answer) {
+        busy = true
+        Task {
+            let sent = Verdict(await router.submit("/api/contributions/question/", [("visite", visit), ("reponse", a.rawValue)]))
+            busy = false
+            if a == .skip { over = true; return }
+            wrong = a == .no && question.field == "hours"
+            said = sent == .done ? "Merci, c’est noté." : Self.failed
+            UIAccessibility.post(notification: .announcement, argument: said)
+        }
     }
 }
 
@@ -300,7 +414,7 @@ extension AppRouter {
     /// ne part nulle part). Un seul : sa feuille ; plusieurs ou aucun à portée : on choisit. Sans permission, ou position trop vague : la
     /// feuille « Où es-tu ? » du site. La lecture se voit, et rien ne s'ouvre si l'écran a changé entre-temps.
     func stampNearby() {
-        guard Self.nativeStamp, Self.locationAllowed else { return stampPicker() }
+        guard Self.nativeStamp || Self.isV3, Self.locationAllowed else { return stampPicker() }
         let mine = ask(Self.locatingText), at = place
         Task {
             let here = await readPosition()
@@ -321,15 +435,23 @@ extension AppRouter {
         let mine = ask("Un instant…"), at = place
         opening = cafe.id
         Task {
-            let day = Self.nativeStamp && cafe.status != "closed" ? await visitDay(cafeId: cafe.id) : nil
+            let closed = cafe.status == "closed"
+            if Self.isV3, !closed { _ = await siteBack(tries: 20) } // un lien reçu au lancement arrive avant la page du site
+            let day = (Self.nativeStamp || Self.isV3) && !closed ? await visitDay(cafeId: cafe.id) : nil
             guard answered(mine), at == place else { return }
-            switch Stamp.path(native: Self.nativeStamp, closed: cafe.status == "closed", day: day) {
+            switch Self.isV3 ? Stamp.shell(closed: closed, day: day) : Stamp.path(native: Self.nativeStamp, closed: closed, day: day) {
+            case .back: if let day { sheet = .stamp(cafe, day) }
+            case .closed: sheet = nil; say("Ce café est fermé pour de bon\u{00A0}: il ne se tamponne plus.")
+            case .unknown: sheet = nil; say("Le site ne répond pas. Rien n’est enregistré, réessaie dans un instant.")
             case .sheet: if let day { sheet = .stamp(cafe, day) }
             case .signIn: sheet = nil; signIn(for: cafe, stamp: true)
             case .web: sheet = nil; stampOnSite(cafe)
             }
         }
     }
+
+    /// Mes passages dans ce café.
+    func journal(of cafe: Cafe) { nav.push(.passport(.journal(JournalFilter(cafe: cafe.id)))) }
 
     /// Le passage du jour du membre dans ce café (GET /api/visits/?cafeId=), par le relais. nil : pas de réponse lisible. Dit aussi si
     /// quelqu'un est connecté.
@@ -388,7 +510,10 @@ extension AppRouter {
             }
             guard sheet == nil, at == place else { return }
             guard let day else { return say("Le site ne répond pas encore. Touche « Tamponner » pour reprendre.") } // l'intention n'est pas perdue en silence
-            if case .sheet = Stamp.path(native: Self.nativeStamp, closed: cafe.status == "closed", day: day) { sheet = .stamp(cafe, day) }
+            switch Self.isV3 ? Stamp.shell(closed: cafe.status == "closed", day: day) : Stamp.path(native: Self.nativeStamp, closed: cafe.status == "closed", day: day) {
+            case .sheet, .back: sheet = .stamp(cafe, day)
+            default: break
+            }
         }
     }
 }

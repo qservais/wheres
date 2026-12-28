@@ -33,7 +33,7 @@ extension AppRouter {
         guard let path = SitePath.of(url) else { return }
         if let login = LoginLink(path) { return openLogin(login, follow: true) }
         if let what = Writing(path) { return write(what) }
-        if case .cafe(let route) = SiteLink(url) { origin[route] = url }
+        if let route = SitePath.cafe(path) { origin[route] = url; asked = CafeAsk(path).map { Asked(route: route, what: $0) } }
         if case .explore(let wanted?) = SiteLink(url) { filter = wanted }
         if case .map(let wanted?) = SiteLink(url) { filter = wanted; map.refit = true } // le même contexte que sur le site : ses filtres, et ce qu'ils donnent à l'écran
         // « Je suis sur place » (raccourci de l'icône) est un geste, pas une page.

@@ -89,7 +89,7 @@ import Foundation
         func link(_ s: String) -> SiteLink { SiteLink(URL(string: "https://wheres.coffee" + s)!) }
         precondition(link("/fr/carte/") == .map(nil), "sans filtre dans l'adresse : ceux du moment restent")
         precondition(link("/fr/carte/?tag=matcha&tag=maintenant&q=carr%C3%A9") == .map(ExploreFilter(query: "carré", tags: ["matcha"], openNow: true)))
-        precondition(link("/fr/carte/?nonvisites=1") == .web && link("/fr/carte/?tag=inconnu") == .web && link("/en/carte/") == .web, "ce que la carte native ne sait pas filtrer reste au site")
+        precondition(link("/fr/carte/?nonvisites=1") == .web && link("/fr/carte/?tag=inconnu") == .map(ExploreFilter()) && link("/en/carte/") == .web, "ce que la carte native ne sait pas filtrer reste au site")
         var n = Nav(); n.open("/fr/carte/?tag=matcha", native: { _ in true })
         precondition(n.tab == .map && n.path.isEmpty && n.page == nil, "un lien direct ouvre la carte native, sans page du site")
         n.open("/fr/carte/?nonvisites=1", native: { _ in true })

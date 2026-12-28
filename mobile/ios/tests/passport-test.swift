@@ -94,7 +94,9 @@ import Foundation
         precondition(PassportScreen("/fr/passport/mois/?m=2026-11") == .month("2026-11") && PassportScreen("/fr/passport/annee/") == .year)
         precondition(PassportScreen("/fr/passport/document/#identite") == .document && PassportScreen("/fr/passport/remplir/?ville=namur") == .fill("namur") && PassportScreen("/fr/passport/remplir/?souvenirs=2&woffees=10#haut") == .fill(nil) && PassportScreen("/fr/passport/document/?x=1") == .document && PassportScreen.fill("namur").bare == .fill(nil) && PassportScreen.city("namur").bare == .city(nil))
         precondition(PassportScreen("/fr/passport/#historique") == .journal(JournalFilter()))
-        for web in ["/fr/passport/", "/fr/passport/portefeuille/", "/fr/passport/journal/?passage=01V#edition", "/fr/passport/journal/?erreur=date", "/fr/passport/planche/#autre", "/fr/boutique/"] {
+        for path in ["/fr/passport/journal/?passage=01V#edition", "/fr/passport/journal/?erreur=date&apres=x"] { precondition(PassportScreen(path) == .journal(JournalFilter()), "le reste de l'adresse s'ignore") }
+        precondition(PassportScreen("/fr/passport/planche/#autre") == .board(.all))
+        for web in ["/fr/passport/", "/fr/passport/portefeuille/", "/fr/boutique/"] {
             precondition(PassportScreen(web) == nil, "\(web) : page du site ou racine")
         }
         precondition(PassportScreen.journal(JournalFilter(cafe: "01A")).bare == .journal(JournalFilter()), "rien de ce que le membre cherchait ne s'écrit")

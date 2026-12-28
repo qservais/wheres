@@ -107,6 +107,17 @@ struct CafeView: View {
         if still { proxy.scrollTo(id, anchor: under) } else { withAnimation(Motion.morph) { proxy.scrollTo(id, anchor: under) } }
     }
 
+    /// Ce que le lien demandait en plus de la fiche (CafeAsk), une seule fois.
+    private func answer(_ cafe: Cafe, _ proxy: ScrollViewProxy) {
+        guard let asked = router.asked, asked.route == route, onScreen else { return }
+        router.asked = nil
+        switch asked.what {
+        case .stamp: router.stamp(cafe)
+        case .tab(let wanted): tab = wanted // le journal attend de savoir qui regarde ; jusque-là, les infos
+        case .reviews: tab = .infos; Task { try? await Task.sleep(nanoseconds: 300_000_000); bring("avis", proxy) } // la fiche se pose d'abord
+        }
+    }
+
     /// Une autre vue : le sélecteur ne bouge pas sous le doigt, et la vue reprend où on l'avait laissée (FicheScroll).
     private func pick(_ new: FicheTab) {
         guard new != tab else { return }
@@ -178,6 +189,8 @@ struct CafeView: View {
                 }
                 .modifier(GrainScroll(active: router.path.last == .cafe(route)))
                 .scrollDismissesKeyboard(.immediately)
+                .onAppear { answer(cafe, proxy) }
+                .onChange(of: router.asked) { _ in answer(cafe, proxy) }
                 .onChange(of: router.anchor) { id in // pilote de debug : « vue:prix », « act:fav », « demo:actifs », ou une partie à amener en haut
                     guard let id, router.path.last == .cafe(route) else { return }
                     if id.hasPrefix("vue:") { if let new = FicheTab(rawValue: String(id.dropFirst(4))) { pick(new) } } else if id == "act:horaires" { showHours(proxy) }

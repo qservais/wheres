@@ -133,6 +133,9 @@ final class AppRouter: NSObject, ObservableObject, WKScriptMessageHandler {
     @Published private(set) var webLost = false
     /// Debug (`-WCScript`) : la ligne ou la section à amener en haut de l'écran, faute de doigt dans un simulateur sans interface.
     @Published var anchor: String?
+    /// Ce que le lien d'une fiche demandait en plus : elle le fait une fois à l'écran.
+    @Published var asked: Asked?
+    struct Asked: Equatable { let route: CafeRoute, what: CafeAsk }
 
     private var cameFromWeb = false
     /// La feuille du tampon et le choix des cafés proches, présentés par la racine : ils s'ouvrent aussi depuis Explorer. Une seule feuille
@@ -250,10 +253,11 @@ final class AppRouter: NSObject, ObservableObject, WKScriptMessageHandler {
     }
 
     static var locationAllowed: Bool { [.authorizedWhenInUse, .authorizedAlways].contains(CLLocationManager().authorizationStatus) }
-    /// Une position, lue une fois, précise et fraîche, si elle est déjà permise. Jamais de question, jamais de suivi.
-    func readPosition() async -> CLLocation? {
+    /// Une position, lue une fois, précise et fraîche. Jamais de suivi.
+    /// `ask` : la personne vient de toucher un bouton qui la demande ; le téléphone pose alors sa question, une fois.
+    func readPosition(ask: Bool = false) async -> CLLocation? {
         let reader = OneShotLocation()
-        guard await reader.allowed(ask: false) else { return nil }
+        guard await reader.allowed(ask: ask) else { return nil }
         return await firstAnswer(within: 10) { await reader.current(precise: true) } // iOS finit en général par répondre ; sinon rien ne reste figé
     }
 

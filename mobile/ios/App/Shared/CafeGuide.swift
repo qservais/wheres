@@ -201,21 +201,18 @@ enum MeScreen: String, Hashable, Codable, CaseIterable {
 enum PassportScreen: Hashable, Codable {
     case journal(JournalFilter), board(BoardView), month(String?), year, document, fill(String?), city(String?)
 
-    /// nil : cette adresse demande quelque chose que l'app ne sait pas faire (corriger un passage, une ancre inconnue) ; le site la sert.
+    /// nil : ce n'est pas une de ces pages. Un paramètre ou une ancre inconnus s'ignorent (`erreur`, `apres`, le suivi d'une campagne) : l'écran se relit de toute façon.
     init?(_ path: String) {
         guard let c = URLComponents(string: path) else { return nil }
         let q = Dictionary((c.queryItems ?? []).map { ($0.name, $0.value ?? "") }) { a, _ in a }, anchor = c.fragment ?? ""
-        let only = { (names: Set<String>, anchors: Set<String>) in Set(q.keys).isSubset(of: names) && (anchor.isEmpty || anchors.contains(anchor) || anchors.contains("v-") && anchor.hasPrefix("v-")) }
         let text = { (k: String) in q[k].flatMap { $0.isEmpty ? nil : $0 } }
         switch c.path.split(separator: "/").joined(separator: "/") {
         case "fr/passport/journal":
-            guard only(["vue", "tri", "ville", "statut", "annee", "cafe", "n"], ["journal", "historique", "v-"]) else { return nil }
             self = .journal(JournalFilter(cafes: q["vue"] == "cafes", often: q["tri"] == "visites", city: text("ville"), status: text("statut"), year: text("annee"), cafe: text("cafe")))
         case "fr/passport/planche":
-            guard only(["filtre"], ["planche", "stickers", "collection"]) else { return nil }
             self = .board(BoardView(rawValue: q["filtre"] ?? "") ?? .all)
-        case "fr/passport/mois" where only(["m"], []): self = .month(text("m"))
-        case "fr/passport/annee" where only([], []): self = .year
+        case "fr/passport/mois": self = .month(text("m"))
+        case "fr/passport/annee": self = .year
         case "fr/passport/document": self = .document
         case "fr/passport/remplir": self = .fill(text("ville"))
         case "fr/passport" where q.isEmpty && ["journal", "historique"].contains(anchor): self = .journal(JournalFilter()) // les ancres de l'ancien passeport (passport.astro)
@@ -243,18 +240,18 @@ enum ClubScreen: Hashable, Codable {
     static var countries: Set<String> = []
 
     /// nil : ce n'est pas une de ces pages, ou un filtre que l'app ne sait pas servir ; le site la garde. Une ancre ne fait que placer la page. Un
-    /// paramètre inconnu (suivi d'une campagne, message d'un formulaire) ne retient que les pages qui filtrent : les autres se relisent, et l'ignorent.
+    /// paramètre inconnu (suivi d'une campagne, message d'un formulaire) s'ignore.
     init?(_ path: String) {
         guard let c = URLComponents(string: path) else { return nil }
-        let q = Dictionary((c.queryItems ?? []).map { ($0.name, $0.value ?? "") }) { a, _ in a }, only = { (names: Set<String>) in Set(q.keys).isSubset(of: names) }
+        let q = Dictionary((c.queryItems ?? []).map { ($0.name, $0.value ?? "") }) { a, _ in a }
         let text = { (k: String) in q[k].flatMap { $0.isEmpty ? nil : $0 } }
         let p = c.path.split(separator: "/").map(String.init)
         guard p.count > 1, p[0] == "fr" else { return nil }
-        if p[1] == "classement", p.count == 2, only(["periode", "ville"]) { self = .ranking(RankingFilter(month: q["periode"] == "mois", city: text("ville"))); return }
+        if p[1] == "classement", p.count == 2 { self = .ranking(RankingFilter(month: q["periode"] == "mois", city: text("ville"))); return }
         if p[1] == "profil", p.count > 2, p[2] == "gestion" {
             switch p.dropFirst(3).joined(separator: "/") {
-            case "", "contributions": guard only(["statut", "type", "ville", "cafe"]) else { return nil }; self = .queue(QueueFilter(status: text("statut"), kind: text("type"), city: text("ville"), cafe: text("cafe")))
-            case "historique" where only([]): self = .decisions
+            case "", "contributions": self = .queue(QueueFilter(status: text("statut"), kind: text("type"), city: text("ville"), cafe: text("cafe")))
+            case "historique": self = .decisions
             case let rest where rest.hasPrefix("contributions/") && p.count == 5: self = .proposal(p[4])
             default: return nil
             }
@@ -262,7 +259,7 @@ enum ClubScreen: Hashable, Codable {
         }
         if Self.countries.contains(p[1]), p.count > 2 {
             let city = p[2]
-            if p.count == 5, p[3] == "cafes", p[4] == "ouverts-aujourdhui", only(["jour"]) { self = .openDay(city: city, day: text("jour")); return }
+            if p.count == 5, p[3] == "cafes", p[4] == "ouverts-aujourdhui" { self = .openDay(city: city, day: text("jour")); return }
             if p.count == 3 { guard ["q", "tag", "nonvisites", "toggle", "hasard"].allSatisfy({ q[$0] == nil }) else { return nil }; self = .city(city) }
             else if p.count == 5, p[3] == "cafes" || p[3] == "quartier" { self = .theme(city: city, path: "\(p[3])/\(p[4])") }
             else if p.count == 5, p[4] == "revendiquer" { self = .claim(CafeRoute(city: city, slug: p[3])) }
@@ -440,15 +437,15 @@ enum SiteLink: Equatable {
         guard parts.first == "fr" else { return }
         let items = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems ?? []
         if parts.count == 2, parts[1] == "explore" || parts[1] == "carte" {
-            // Seuls `tag` et `q` ont un équivalent natif : un autre paramètre (tri, non visités) garde la page du site.
-            guard items.allSatisfy({ ["tag", "q"].contains($0.name) }) else { return }
+            // « Pas encore visités » n'a pas d'équivalent natif : la page du site. Un paramètre qui ne filtre rien (tri, suivi d'une campagne) s'ignore.
+            guard !items.contains(where: { ["nonvisites", "toggle"].contains($0.name) }) else { return }
+            let known = items.filter { ["tag", "q"].contains($0.name) }
             var f = ExploreFilter()
             f.tags = Set(items.filter { $0.name == "tag" }.compactMap(\.value))
             f.openNow = f.tags.remove("maintenant") != nil
-            // « ouvert », « demain » et toute envie inconnue de l'app n'ont pas d'équivalent natif : la page du site les sert.
-            guard f.tags.allSatisfy({ Envies.label($0) != nil }) else { return }
+            f.tags = f.tags.filter { Envies.label($0) != nil } // une envie que l'app ne connaît pas viderait la liste
             f.query = items.first { $0.name == "q" }?.value ?? ""
-            self = parts[1] == "carte" ? .map(items.isEmpty ? nil : f) : .explore(items.isEmpty ? nil : f)
+            self = parts[1] == "carte" ? .map(known.isEmpty ? nil : f) : .explore(known.isEmpty ? nil : f)
         } else if parts.count == 4, items.isEmpty {
             self = .cafe(CafeRoute(city: parts[2], slug: parts[3])) // à confirmer contre la liste : d'autres pages ont cette forme
         }
@@ -748,6 +745,8 @@ enum Stamp {
         var signedIn: Bool
         /// nil : pas de passage aujourd'hui (ou invité). Sinon, vrai s'il est confirmé, faux s'il est seulement noté.
         var confirmed: Bool?
+        /// L'heure du premier tampon confirmé du jour : « Rebonjour ! » compte ses 2 h de là.
+        var confirmedAt: Date?
         /// nil : la route n'a pas répondu comme attendu (pas encore déployée, panne). Rien n'est présumé.
         init?(_ json: [String: Any]?) {
             guard let json, let on = json["signedIn"] as? Bool else { return nil }
@@ -755,6 +754,7 @@ enum Stamp {
             if let today = json["today"] as? [String: Any] {
                 guard on, let c = today["confirmation"] as? String, c == "confirmed" || c == "declared" else { return nil }
                 confirmed = c == "confirmed"
+                confirmedAt = (today["confirmedAt"] as? Double).map { Date(timeIntervalSince1970: $0 / 1000) }
             } else if !(json["today"] is NSNull) {
                 return nil // `today` absent ou d'un autre type : réponse inexploitable, pas « aucun passage »
             }
@@ -762,7 +762,43 @@ enum Stamp {
     }
 
     /// Par où passe « Tamponner ». `confirmOnly` : la visite du jour est déjà notée, il ne reste qu'à la confirmer sur place.
-    enum Path: Equatable { case web, signIn, sheet(confirmOnly: Bool) }
+    /// `back` : déjà confirmé aujourd'hui. `closed` : fermé pour de bon. `unknown` : le site n'a pas répondu, rien ne se présume.
+    enum Path: Equatable { case web, signIn, sheet(confirmOnly: Bool), back, closed, unknown }
+
+    /// La V3 ne passe jamais par le site.
+    static func shell(closed: Bool, day: Day?) -> Path {
+        if closed { return .closed }
+        guard let day else { return .unknown }
+        if day.confirmed == true { return .back }
+        return day.signedIn ? .sheet(confirmOnly: day.confirmed == false) : .signIn
+    }
+
+    /// « Rebonjour ! » : un second tampon confirmé sur place, le même jour, au moins 2 h après le premier. Copie de src/lib/rebonjour.ts ; le serveur
+    /// reste seul juge. `held` : sticker déjà gagné. `stale` : minuit est passé, l'état du jour est à relire.
+    enum Back: Equatable {
+        case early, tomorrow, ready, held, stale
+        static let gap: TimeInterval = 2 * 3600
+        static let failed = "On n’a pas pu confirmer ton retour. Ton premier tampon reste dans ton passeport."
+        static let lost = "On ne sait pas si ton retour est compté : la réponse n’est pas arrivée. Ton premier tampon reste dans ton passeport. Tu peux réessayer, rien ne compte deux fois."
+
+        init(first: Date?, held: Bool, now: Date) {
+            guard let first else { self = .held; return }
+            if Heure.key(now) != Heure.key(first) { self = .stale }
+            else if held { self = .held }
+            else if now.timeIntervalSince(first) >= Self.gap { self = .ready }
+            else { self = Heure.key(first + Self.gap) == Heure.key(first) ? .early : .tomorrow }
+        }
+        func copy(first: Date?) -> (title: String, text: String) {
+            switch self {
+            case .ready: return ("Tiens, te revoilà\u{00A0}!", "")
+            case .held, .stale: return ("Rebonjour\u{202F}!", "Tu as déjà tamponné ici aujourd’hui. Ton passeport compte une visite par café et par jour.")
+            case .early:
+                let at = { (d: Date) in Heure.label(Cafe.calendar.component(.hour, from: d) * 60 + Cafe.calendar.component(.minute, from: d)) }, first = first ?? Date()
+                return ("Déjà tamponné", "Tu as déjà tamponné ici à \(at(first)). Repasse à partir de \(at(first + Self.gap)) pour gagner «\u{00A0}Rebonjour\u{202F}!\u{00A0}».")
+            case .tomorrow: return ("Déjà tamponné", "Tu as ton tampon du jour. Pour gagner «\u{00A0}Rebonjour\u{202F}!\u{00A0}», il faut deux tampons le même jour, espacés d’au moins 2 h. Tente ta chance une autre fois\u{00A0}!")
+            }
+        }
+    }
 
     /// `native` : la clé WCNativeStamp. `day` : ce que le site vient de répondre (nil : rien). Déjà confirmé aujourd'hui : le « Rebonjour ! »
     /// (revenir après 2 h) se joue sur la fiche du site, qui connaît l'heure du premier tampon. État inconnu : le site aussi.
@@ -815,6 +851,12 @@ enum Stamp {
             guard phase == .checking else { return }
             phase = r == .site ? .lost : r == .recorded(confirmed: true) ? .done : .idle
         }
+        /// « Vérifier » : relire encore, sans rien renvoyer.
+        mutating func recheck() -> Bool {
+            guard phase == .lost else { return false }
+            phase = .checking
+            return true
+        }
         mutating func finished() { phase = .done }
     }
 
@@ -836,14 +878,14 @@ enum Stamp {
         /// 401 : la connexion du site. `retry` : le serveur a répondu sans rien écrire, on peut réessayer. `lost` : pas de réponse, ou une
         /// panne qui a pu tomber après l'écriture ; l'app ne sait pas si la visite existe et renvoie à la fiche du site.
         case signIn, retry(String), lost(String)
-        static let unknown = "On ne sait pas si ta visite est enregistrée : la réponse n’est pas arrivée. Vérifie sur la fiche du site, elle ne sera pas comptée deux fois."
+        static let unknown = "On ne sait pas si ta visite est enregistrée : la réponse n’est pas arrivée. Vérifie avant de recommencer, elle ne sera pas comptée deux fois."
         static let position = "Position refusée ou introuvable. Tu peux la noter sans confirmation."
         /// La visite du jour est déjà notée : il n'y a plus de bouton « Noter », le texte du site le dit (CafeActions.astro).
         static let positionNoted = "Position refusée ou introuvable : ta visite reste notée. Tu peux réessayer au comptoir."
         static let otherDay = "On ne sait pas si ta visite est enregistrée : la réponse n’est pas arrivée. Vérifie dans ton journal, elle ne sera pas comptée deux fois."
         static let busy = "Trop de demandes à la fois. Réessaie dans un instant."
         static let other = "Impossible pour le moment. Réessaie."
-        static let notReady = "Rien n’est parti : la page du site n’est pas prête. Réessaie dans un instant."
+        static let notReady = "Rien n’est parti : le site ne répond pas encore. Réessaie dans un instant."
         static let nothing = "La réponse n’est pas arrivée et rien n’est enregistré pour aujourd’hui. Tu peux réessayer."
         static let noted = "La réponse n’est pas arrivée, mais ta visite est bien notée, sans confirmation."
         /// `sent` faux : la requête n'est jamais partie, on peut réessayer sans risque. `status` nil : partie, sans réponse (coupure, délai).
@@ -864,6 +906,9 @@ enum Stamp {
         var lines: [Line]
         var context: [String]
         var visitsHere: Int?
+        /// Le bon de ce café, à déclarer utilisé, et la question facultative du site.
+        var bon: (id: String, title: String)?
+        var question: Question?
         /// Stickers gagnés : le Passeport les collera, ou le ticket du site s'il est ouvert avant.
         var won: [String]
         var stickers: Int { won.count }
@@ -886,13 +931,18 @@ enum Stamp {
             woffees = json["woffees"] as? Int ?? 0
             lines = (t["lines"] as? [[String: Any]] ?? []).compactMap { l in (l["label"] as? String).flatMap { label in (l["amount"] as? Int).map { Line(label: label, amount: $0) } } }
             context = t["context"] as? [String] ?? []
+            context += t["week"] as? [String] ?? [] // série et quête
             visitsHere = t["visitsHere"] as? Int
+            bon = status == .confirmed ? (t["bon"] as? [String: Any]).flatMap { b in (b["id"] as? String).flatMap { id in (b["title"] as? String).map { (id, $0) } } } : nil
+            question = (t["question"] as? [String: Any]).flatMap(Question.init)
             won = json["newBadges"] as? [String] ?? []
             back = json["back"] as? Bool ?? false
             wonBack = t["back"] as? Bool ?? false
             confirmedMs = visit["confirmedAt"] as? Double
             confirmedAt = confirmedMs.map { Date(timeIntervalSince1970: $0 / 1000) }
         }
+
+        static func == (a: Ticket, b: Ticket) -> Bool { a.visitId == b.visitId && a.from == b.from && a.to == b.to && a.status == b.status }
 
         /// Ce geste vient de confirmer la visite : son heure de confirmation tombe dans la fenêtre de cette requête. Faux pour un tampon du
         /// jour déjà confirmé (le serveur répond « confirmed » avec l'heure du premier tampon) et pour un retour : ni cachet, ni vibration.
@@ -916,6 +966,24 @@ enum Stamp {
         }
         /// Le ticket complet du site (stickers, note, photo, avis, bon) : l'adresse que construit applyVisit (CafeActions.astro).
         func url(cafe: URL) -> URL? { URL(string: cafe.absoluteString + "?visite=\(status.rawValue)&ticket=\(from)-\(to)-\(visitId)#ticket") }
+    }
+
+    /// La question qui suit parfois une visite confirmée (VisitQuestion.astro) : trois réponses, ou rien. Un champ inconnu de l'app ne se pose pas.
+    struct Question: Equatable {
+        let field: String, cafeId: String, weekday: Int, slots: [String]
+        init?(_ q: [String: Any]) {
+            guard let f = q["field"] as? String, Self.texts[f] != nil, let cafe = q["cafeId"] as? String, let day = q["weekday"] as? Int, 0...6 ~= day else { return nil }
+            field = f; cafeId = cafe; weekday = day
+            slots = (q["slots"] as? [[String: Any]] ?? []).compactMap { s in
+                guard let a = (s["opens"] as? String).flatMap(Heure.minutes), let b = (s["closes"] as? String).flatMap(Heure.minutes) else { return nil }
+                return "\(Heure.label(a)) à \(Heure.label(b))"
+            }
+        }
+        var text: String { Self.texts[field] ?? "" }
+        /// src/i18n/fr.json, contrib.q.
+        private static let texts = ["hours": "Les horaires affichés sur la porte correspondent à la fiche\u{00A0}?", "terrace": "Tu as vu une terrasse\u{00A0}?", "dogs": "Les chiens sont les bienvenus\u{00A0}?",
+                                    "laptop": "On peut travailler sur son ordi ici\u{00A0}?", "milk": "Il y a du lait végétal à la carte\u{00A0}?"]
+        enum Answer: String { case yes, no, unknown, skip }
     }
 
     /// Tampon central sur Explorer : les cafés où cette position confirmerait une visite (même règle que /api/nearby : 150 m, précision de
