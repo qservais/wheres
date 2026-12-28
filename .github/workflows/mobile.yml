@@ -173,6 +173,9 @@ jobs:
       - name: Explorer et fiche natifs, logique
         run: swiftc -parse-as-library ios/App/Shared/Cafes.swift ios/App/Shared/CafeGuide.swift ios/tests/guide-test.swift -o "$RUNNER_TEMP/guide" && "$RUNNER_TEMP/guide" ios/tests/fixtures/cafe-detail.json
 
+      - name: Navigation V3 et Accueil, logique
+        run: swiftc -parse-as-library ios/App/Shared/{Cafes,CafeGuide,Nav,Feed}.swift ios/tests/nav-test.swift -o "$RUNNER_TEMP/nav" && "$RUNNER_TEMP/nav"
+
       - name: Build simulateur (sans signature)
         working-directory: mobile/ios/App
         run: |

@@ -6,7 +6,7 @@ Premier lot natif de l'issue 219. Écrans natifs : Explorer et la fiche café. T
 |---|---|
 | `ios/App/Shared/CafeGuide.swift` | Logique sans interface : décodage du contrat (`docs/api-mobile.md`), état d'ouverture de la liste, filtres, liens du site |
 | `ios/App/App/NativeRoot.swift` | `AppRouter` (qui est à l'écran, natif ou webview), barre basse native, outils de debug |
-| `ios/App/App/ExploreView.swift`, `CafeView.swift`, `NativeKit.swift` | Les deux écrans et les pièces du kit d'interface en SwiftUI |
+| `ios/App/App/ExploreView.swift`, `CafeView.swift`, `Design/` | Les deux écrans et les pièces du kit d'interface en SwiftUI |
 
 ## Retour arrière
 
@@ -21,6 +21,46 @@ swiftc -parse-as-library ios/App/Shared/Cafes.swift ios/App/Shared/CafeGuide.swi
 ```
 
 Attendu : `guide natif : ok`. Le test couvre l'état d'ouverture (fuseau de Bruxelles été et hiver, après minuit, exceptions, férié non confirmé), la semaine et les jours particuliers, les filtres, les liens du site et les quartiers, les seuils du grain et le décodage (fixture du contrat, réponse abîmée, café mal formé dans la liste, page HTML d'une panne). Le job iOS de `.github/workflows/mobile.yml` le lance (étape « Explorer et fiche natifs, logique »), avec les trois autres tests Swift.
+
+Navigation de la V3 et composition d'Accueil :
+
+```sh
+swiftc -parse-as-library ios/App/Shared/{Cafes,CafeGuide,Nav,Feed}.swift ios/tests/nav-test.swift -o /tmp/nav && /tmp/nav
+```
+
+Attendu : `navigation V3 : ok`. Piles par onglet, onglet retouché, liens dans l'app, parent d'un lien direct, page du site qui bouge seule, retour de connexion, reprise après un arrêt, rangement des cafés, fin de page et grain.
+
+## V3 (App/Shell/, App/Home/, App/Design/)
+
+| Fichier | Rôle |
+|---|---|
+| `Shared/Nav.swift` | Les règles : onglets, piles, adresses du site, reprise. Pures, testées |
+| `App/Shell/ShellView.swift` | Une `NavigationStack` par onglet, gardée en vie ; haut des racines ; photo vers fiche |
+| `App/Shell/DockBar.swift`, `Dock.swift` | La barre et le grain |
+| `App/Shell/WebStage.swift`, `WebScreen.swift` | La seule webview, montrée dans l'écran web affiché ; image fixe des autres ; pages à relire après une action native |
+| `App/Shell/Router+Shell.swift` | Les gestes, la connexion et la reprise |
+| `App/Home/` | Accueil et les listes |
+| `App/CafeMember.swift` | Cœur, signet et intention d'un café : une seule source pour toutes ses fiches ouvertes |
+
+Retour arrière : `WCShellV3` à `false` dans `Info.plist`, ou `-WCShellV3 NO` au lancement, rend l'app d'avant (`NativeRoot.swift`).
+
+Étapes du pilote en plus : `tab:Accueil|Carte|Passeport|Boutique`, `follow:<url>` (lien touché dans une page), `moi`, `visiter`, `scroll:filtres`, `scroll:recherche`, `choisir:<slug>` (une ligne de « Où es-tu ? »), `lire:<js>` (écrit dans le journal, avec `-WCPerf YES`, la valeur d'une expression sans point-virgule prise dans la page). `-WCKit YES` ouvre la galerie du kit. `-WCWidth 375` et `-WCHeight 647` dessinent l'app à cette taille (647 + la barre d'état : un écran de 375 × 667).
+
+### La Carte, à rejouer après toute retouche de `Shell/`
+
+La Carte se mesure en arrivant. Construite dans une webview sans taille ou pas encore posée, elle garde 300 pt de haut et choisit seule le premier café. Au doigt : lancer avec un filtre gardé, défiler, ouvrir un café, revenir par le bord, toucher Carte. Au pilote, deux parcours (après une fiche, puis en première page) :
+
+```sh
+-WCPerf YES -WCScript "wait:5000;pushcafe:grain-liege;wait:3000;back;wait:3000;tab:Carte;wait:3000;lire:JSON.stringify([innerWidth,innerHeight,document.querySelector('.maplibregl-canvas').style.height,document.querySelector('.ribbon').offsetHeight,JSON.parse(sessionStorage.getItem('wc:carte')||'null')?.s])"
+-WCPerf YES -WCScript "wait:5000;tab:Carte;wait:3000;lire:…"
+```
+
+Attendu : la largeur de l'écran, un canvas de la hauteur de la page, un ruban d'environ 150 pt, aucun café choisi. Toucher ensuite un café du ruban puis aussitôt Accueil pendant que la page est occupée : aucun écran ne surgit (`lien périmé` dans le journal).
+
+### Session expirée et relance, à rejouer après toute retouche du compte ou d'Accueil
+
+- Avec le site local et le proxy (plus bas), une fiche ouverte : supprimer la ligne du membre dans la table `session` de la base locale, toucher le signet, remettre la ligne, revenir à la fiche. Attendu dans le journal du proxy : `POST /api/favorites/` 401 puis un seul 200. Même chose pour le tampon, feuille déjà ouverte : elle se rouvre après la connexion.
+- Accueil défilé, puis une fiche (ou un autre onglet) devant, quitter, relancer, revenir : la même rangée en haut. `-wc.v3.resume 0` au lancement ignore l'état gardé.
 
 ## Au simulateur
 

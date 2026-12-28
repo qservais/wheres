@@ -10,6 +10,8 @@ final class LaunchIntro {
     private static let patience: TimeInterval = 6 // réseau trop lent : on laisse voir la page, où qu'elle en soit
 
     private var window: UIWindow?
+    /// L'animation est à l'écran : rien de lourd sur le fil principal avant sa fin.
+    var isUp: Bool { window != nil }
     private var leftAt: Date?
     private var started = false
     private var rested = false
@@ -59,6 +61,7 @@ final class LaunchIntro {
     private func play() {
         guard let window, !started else { return }
         started = true
+        Perf.mark("intro-play")
         (window.rootViewController as? IntroViewController)?.intro.play()
         after(IntroLayer.rest, window) { $0.rested = true; if $0.pageReady { $0.leave() } }
     }
@@ -70,6 +73,7 @@ final class LaunchIntro {
     private func leave() {
         guard let window, window.isUserInteractionEnabled else { return }
         window.isUserInteractionEnabled = false
+        Perf.mark("intro-leave")
         (window.rootViewController as? IntroViewController)?.intro.leave()
         after(IntroLayer.exit, window) { $0.close() }
     }

@@ -1,0 +1,120 @@
+import SwiftUI
+import UIKit
+
+/// La V3 : les gestes de la navigation. Les règles sont dans Nav (Shared/Nav.swift), prouvées sans simulateur.
+extension AppRouter {
+    func isNativeCafe(_ r: CafeRoute) -> Bool { store.cafe(r) != nil || store.knownDetail(r) != nil || store.cafes.contains { $0.citySlug == r.city } }
+
+    // MARK: Onglets et tampon
+
+    func choose(_ tab: AppTab) {
+        Perf.mark("onglet \(tab.title)")
+        Haptic.choice()
+        if nav.tap(tab) == .top { dock.open(); if nav.page == nil { toTop += 1 } else { stage.toTop() } }
+    }
+
+    /// Le tampon de la barre : une action, sur place. Sur une fiche, son café ; ailleurs, les cafés à portée ou le choix du café.
+    func stampHere() {
+        if case .cafe(let route) = StampTarget.resolve(top: path.last, status: { self.cafe($0)?.status }), let cafe = cafe(route) { return stamp(cafe) }
+        Haptic.action()
+        stampNearby()
+    }
+
+    /// Le choix du café, par-dessus l'écran affiché. Une feuille déjà là se ferme d'abord.
+    func chooseCafe() {
+        guard sheet != nil else { sheet = .choose; return }
+        sheet = nil
+        Task { try? await Task.sleep(nanoseconds: 500_000_000); if sheet == nil { sheet = .choose } }
+    }
+
+    // MARK: Adresses
+
+    func shellRoute(_ url: URL, fromWeb: Bool) {
+        guard let path = SitePath.of(url) else { return }
+        if case .cafe(let route) = SiteLink(url) { origin[route] = url }
+        if case .explore(let wanted?) = SiteLink(url) { filter = wanted }
+        // « Je suis sur place » (raccourci de l'icône) est un geste, pas une page.
+        if !fromWeb, SitePath.page(path) == "/fr/passport", path.contains("scan=1") { return stampHere() }
+        let was = nav
+        if fromWeb { nav.follow(path, native: isNativeCafe) } else { nav.open(path, native: isNativeCafe) }
+        // Une racine rouverte sur une autre adresse (« /fr/carte/?q=… ») : même écran, la page doit y aller.
+        if nav.page == was.page, let page = nav.page, nav.address(page) != was.address(page) { stage.show(page, at: nav.address(page)) }
+    }
+
+    /// Un lien rendu par une page du site : touché, ouvert par la page, ou une notification que le site relaie (Nav.touch).
+    func touched(_ url: URL, byHand: Bool, turn: Int?) {
+        switch nav.touch(byHand: byHand, sinceActive: Date().timeIntervalSince(activeAt), from: stage.owner, turn: turn, now: stage.turn) {
+        case .stale: Perf.mark("lien périmé")
+        case .direct: shellRoute(url, fromWeb: false)
+        case .follow: shellRoute(url, fromWeb: true)
+        }
+    }
+
+    /// Une page du site par-dessus l'écran affiché : À visiter, Moi, le journal, un ticket.
+    func visit(_ url: URL) { if let path = SitePath.of(url) { nav.push(site: path) } }
+
+    /// L'écran affiché a changé, d'où que ça vienne : la webview suit.
+    func shellMoved(from old: Nav) {
+        if nav.tab != old.tab, !opened.contains(nav.tab) { opened.insert(nav.tab) }
+        if wish != nil, !stage.following, !nav.signingIn { wish = nil } // l'invité est parti sans se connecter : rien ne se rejouera plus tard
+        if let page = nav.page, page != old.page { stage.show(page, at: nav.address(page)) }
+        stage.hush()
+        if nav.path != old.path || nav.tab != old.tab { UIAccessibility.post(notification: .screenChanged, argument: nil) }
+        Debug.dump("nav")
+    }
+
+    // MARK: Connexion
+
+    /// La connexion du site, posée sur l'écran d'où l'on vient. Elle revient à cette adresse, l'app la retire de la pile et reprend l'action.
+    /// Tampon demandé hors d'une fiche (Accueil, Carte) : la fiche se pose d'abord, dans l'onglet d'où l'on vient ; la reprise se fait sur elle.
+    func shellSignIn(_ wanted: Wish) {
+        learned(signedIn: false) // session expirée : le départ du membre se règle avant l'intention, qu'il effacerait sinon à l'arrivée de la page
+        if case .stamp(let cafe) = wanted { nav.path = Stack.onTop(.cafe(cafe.route), in: nav.path) }
+        let back = nav.path.last?.cafe != nil ? wanted.cafe.url.path + "/" : nav.page.map(nav.address) ?? "/fr/explore/"
+        var login = URLComponents(url: Site.base.appendingPathComponent("fr/connexion/"), resolvingAgainstBaseURL: false)
+        login?.queryItems = [URLQueryItem(name: "next", value: back.replacingOccurrences(of: "//", with: "/"))]
+        guard let url = login?.url else { return }
+        visit(url)
+        wish = wanted
+    }
+
+    /// Connecté : la connexion a quitté la pile. Le tampon rouvre sa feuille ; le signet, c'est la fiche qui le pose (CafeView).
+    func signedInAgain() {
+        guard let wanted = wish else { return }
+        guard case .stamp(let cafe) = wanted else { return }
+        wish = nil
+        reopenStamp(cafe)
+    }
+
+    /// Le haut des racines : solde et initiale (GET /api/me/). Route absente (site pas encore à jour) ou muette : rien ne change, le solde reste
+    /// celui que la page affiche.
+    func readMe() async {
+        guard signedIn == true, let me = await call("""
+        try { const r = await fetch('/api/me/', { headers: { accept: 'application/json' }, signal: AbortSignal.timeout(8000) }); return r.ok ? await r.json() : null; } catch (e) { return null; }
+        """, arguments: [:]) else { return }
+        learned(signedIn: me["signedIn"] as? Bool)
+        guard signedIn == true else { return }
+        if let n = me["woffees"] as? Int, n != woffees { woffees = n }
+        if let s = me["initial"] as? String, let first = s.first.map(String.init), first != initial { initial = first }
+    }
+
+    // MARK: Garder
+
+    private static let key = "wc.v3.resume"
+    func keep(top: String?) {
+        if let page = nav.page, page == stage.owner, let y = web.webView?.scrollView.contentOffset.y { stage.ys[page.id] = Double(y) }
+        let saved = Resume(nav: nav, filter: filter, top: top, ys: stage.ys, savedAt: Date()).clean // ni jeton ni membre sur le disque
+        UserDefaults.standard.set(try? JSONEncoder().encode(saved), forKey: Self.key)
+    }
+    /// Rend la rangée d'Accueil à remettre en haut.
+    func restore() -> String? {
+        guard let data = UserDefaults.standard.data(forKey: Self.key) else { return nil }
+        guard let read = try? JSONDecoder().decode(Resume.self, from: data) else { UserDefaults.standard.removeObject(forKey: Self.key); return nil }
+        UserDefaults.standard.set(try? JSONEncoder().encode(read.clean), forKey: Self.key) // un état écrit par une version d'avant pouvait garder un jeton
+        let saved = read.at(Date())
+        if !routed { opened.insert(saved.nav.tab); stage.ys = saved.ys; nav = saved.nav } // un lien a déjà décidé de l'écran…
+        else if !filter.isEmpty { return nil } // … et peut-être des cafés à montrer
+        filter = saved.filter
+        return saved.top
+    }
+}

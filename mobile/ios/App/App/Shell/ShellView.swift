@@ -1,0 +1,180 @@
+import SwiftUI
+
+/// La V3 : quatre onglets, une pile chacun, une barre.
+///
+/// Les piles sont gardées vivantes dans une ZStack plutôt que dans une TabView à barre masquée : masquer la barre du système est un réglage que
+/// chaque écran poussé doit répéter (elle réapparaît sinon, selon la version d'iOS), et la nôtre doit rester seule, d'une pièce, pendant les
+/// transitions, pour se changer en grain. Un onglet naît à sa première visite et ne se détruit plus : sa pile, ses filtres et sa position
+/// restent là ; `Resume` les rend après un arrêt.
+struct ShellView: View {
+    @ObservedObject private var router = AppRouter.shared
+    @State private var rows = RowTracker()
+    @State private var restored = false
+    @Environment(\.scenePhase) private var phase
+
+    #if DEBUG
+    private static func asked(_ key: String) -> CGFloat { UserDefaults.standard.object(forKey: key) == nil ? .infinity : UserDefaults.standard.double(forKey: key) }
+    #endif
+
+    var body: some View {
+        ZStack {
+            ForEach(AppTab.allCases, id: \.self) { tab in
+                if router.opened.contains(tab) {
+                    let on = tab == router.nav.tab
+                    TabStack(tab: tab, path: $router.nav[tab], rows: rows)
+                        .opacity(on ? 1 : 0).allowsHitTesting(on).accessibilityHidden(!on) // sans zIndex : il ôtait à VoiceOver les boutons de la barre du haut
+                }
+            }
+        }
+        .overlay(alignment: .bottom) { DockBar(router: router, dock: router.dock, tab: router.nav.tab, cafe: router.path.last?.cafe.flatMap(router.cafe)?.shortName) }
+        #if DEBUG
+        .frame(maxWidth: Self.asked("WCWidth"), maxHeight: Self.asked("WCHeight")).frame(maxHeight: .infinity, alignment: .top) // un écran plus petit que celui du simulateur
+        #endif
+        .tint(T.cobalt)
+        .sheet(item: $router.sheet) { sheet in
+            Group {
+                switch sheet {
+                case .stamp(let cafe, let day): StampSheet(cafe: cafe, before: day)
+                case .nearby(let near): NearbySheet(near: near)
+                case .choose: CafePicker(store: router.store)
+                case .filters: FilterSheet(store: router.store, filter: $router.filter)
+                }
+            }
+            .environmentObject(router)
+        }
+        .environmentObject(router)
+        #if DEBUG
+        .overlay { if UserDefaults.standard.bool(forKey: "WCKit") { KitGallery() } }
+        #endif
+        .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { _ in router.dock.typing = true }
+        .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in router.dock.typing = false }
+        .onAppear {
+            guard !restored else { return }
+            restored = true
+            rows.restore = router.restore()
+        }
+        .onChange(of: phase) { now in // iOS 16 : la forme à un paramètre est la seule disponible
+            if now == .active { router.activeAt = Date() } else { router.keep(top: router.store.cafes.isEmpty ? nil : rows.note()) }
+        }
+        .onReceive(router.$nav) { _ in rows.note() } // avant que l'écran change : ensuite Accueil n'est plus dans la fenêtre
+        .onReceive(router.store.$phase) { if $0 != .loading { LaunchIntro.shared.ready() } }
+        .task {
+            // La webview se crée après la liste : sa mise en route occupe le fil principal et retarderait la première image. Une page du site
+            // déjà demandée (reprise, lien) l'a créée elle-même.
+            try? await Task.sleep(nanoseconds: 1_500_000_000)
+            while LaunchIntro.shared.isUp { try? await Task.sleep(nanoseconds: 100_000_000) } // elle figeait la sortie de l'intro
+            Perf.mark("web-create")
+            router.web.loadViewIfNeeded()
+            Perf.mark("web-created")
+        }
+    }
+}
+
+/// La pile d'un onglet.
+private struct TabStack: View {
+    let tab: AppTab
+    @Binding var path: [Screen]
+    let rows: RowTracker
+    @EnvironmentObject private var router: AppRouter
+    @Namespace private var photos
+
+    var body: some View {
+        NavigationStack(path: $path) {
+            Group {
+                if let root = tab.root { WebScreen(page: root, root: tab, stage: router.stage) } else { HomeView(store: router.store, filter: $router.filter, rows: rows, active: router.nav.tab == .home && path.isEmpty, toTop: router.toTop, anchor: path.isEmpty ? router.anchor : nil) }
+            }
+            .modifier(RootBar(tab: tab))
+            .navigationDestination(for: Screen.self) { screen in
+                switch screen {
+                case .cafe(let route): CafeView(route: route, member: router.member(route), store: router.store).id(route).modifier(PhotoZoom(id: route)) // un autre café : un autre écran
+                case .list(let list): ListScreen(list: list, store: router.store)
+                case .web(let page): WebScreen(page: page, root: nil, stage: router.stage)
+                }
+            }
+        }
+        // La place de la barre, toujours la même, repliée ou non : rien ne bouge quand elle change, et rien ne finit dessous.
+        .safeAreaInset(edge: .bottom, spacing: 0) { Spacer(minLength: 0).frame(height: DesignTokens.dockRoom) }
+        .environment(\.photoSpace, photos)
+    }
+}
+
+/// Le haut d'une racine : à gauche ce qui situe (ville, recherche, solde), à droite À visiter et Moi.
+private struct RootBar: ViewModifier {
+    let tab: AppTab
+    @EnvironmentObject private var router: AppRouter
+
+    func body(content: Content) -> some View {
+        content
+            .navigationTitle(tab.title)
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbarBackground(T.crema, for: .navigationBar)
+            .toolbarBackground(.visible, for: .navigationBar)
+            .toolbar {
+                ToolbarItem(placement: .principal) { Color.clear.frame(width: 1, height: 1).accessibilityHidden(true) } // le titre est déjà à gauche
+                leading
+                ToolbarItem(placement: .navigationBarTrailing) {
+                    // Un seul élément : séparés, le système replie signet et avatar dans « … » dès que le solde grandit sur un petit écran.
+                    HStack(spacing: Surface.plain ? T.s1 : 0) {
+                        if tab == .passport || tab == .shop, let woffees = router.woffees { balance(woffees) }
+                        Button { router.visit(Site.base.appendingPathComponent("fr/favorites/")) } label: { BarIcon("IconBookmark").frame(minWidth: T.tap) }
+                            .accessibilityLabel("À visiter")
+                        Button { router.visit(Site.base.appendingPathComponent("fr/profil/")) } label: { avatar.frame(minWidth: T.tap) }
+                            .accessibilityLabel("Moi")
+                    }
+                    .buttonStyle(PressStyle()).fixedSize()
+                }
+            }
+    }
+
+    /// L'initiale du membre dès que le site la donne, sinon la casquette de la maison.
+    @ViewBuilder private var avatar: some View {
+        if let initial = router.initial {
+            Text(initial).font(.subheadline.bold()).foregroundStyle(T.crema).frame(width: 28, height: 28).background(Circle().fill(T.cobalt))
+                .frame(minWidth: Surface.plain ? T.tap : 32, minHeight: T.tap).modifier(BarDisc()).contentShape(Rectangle())
+        } else { BarIcon("NavProfile") }
+    }
+
+    /// Le titre, toujours à gauche et aligné sur le contenu, sur les quatre racines : il ne bouge ni d'un onglet à l'autre, ni à la connexion.
+    @ToolbarContentBuilder private var leading: some ToolbarContent {
+        // shortcut: une seule ville dans le guide ; ce titre devient un choix le jour où une deuxième ouvre.
+        if #available(iOS 26.0, *) { ToolbarItem(placement: .navigationBarLeading) { heading }.sharedBackgroundVisibility(.hidden) } else { ToolbarItem(placement: .navigationBarLeading) { heading } }
+    }
+    private var heading: some View { Text((tab == .home ? router.store.cafes.first?.cityName ?? "Liège" : tab.title).poster).font(.section).foregroundStyle(T.cobalt).fixedSize().accessibilityAddTraits(.isHeader) }
+
+    private func balance(_ woffees: Int) -> some View {
+        Button { if tab != .shop { router.choose(.shop) } } label: {
+            HStack(spacing: T.s1) { Image("NavBean").resizable().frame(width: 18, height: 18); Text("\(woffees)").font(.subheadline.bold().monospacedDigit()) }
+                .foregroundStyle(T.cobalt).padding(.horizontal, T.s1).frame(minHeight: T.tap).modifier(BarDisc()).contentShape(Rectangle())
+        }
+        .accessibilityLabel(woffees == 1 ? "1 woffee" : "\(woffees) woffees").accessibilityHint(tab == .shop ? "" : "Ouvre la Boutique")
+    }
+}
+
+/// Un pictogramme du site dans la barre du haut : 44 pt, rond Crema avant iOS 26.
+struct BarIcon: View {
+    let name: String
+    init(_ name: String) { self.name = name }
+    var body: some View { Image(name).resizable().frame(width: 24, height: 24).foregroundStyle(T.cobalt).frame(minWidth: Surface.plain ? T.tap : 32, minHeight: T.tap).modifier(BarDisc()).contentShape(Rectangle()) } // le verre du système ajoute sa marge
+}
+
+// MARK: Photo vers fiche
+
+extension EnvironmentValues { @Entry var photoSpace: Namespace.ID? }
+
+/// La photo touchée dans la liste. À partir d'iOS 18, elle grandit jusqu'à la fiche et y revient (zoom du système, geste compris). Avant, ou
+/// avec « Réduire les animations », la fiche arrive comme tout écran de la pile.
+struct PhotoSource: ViewModifier {
+    let id: CafeRoute
+    @Environment(\.photoSpace) private var space
+    func body(content: Content) -> some View {
+        if #available(iOS 18.0, *), let space { content.matchedTransitionSource(id: id, in: space) } else { content }
+    }
+}
+struct PhotoZoom: ViewModifier {
+    let id: CafeRoute
+    @Environment(\.photoSpace) private var space
+    @Environment(\.accessibilityReduceMotion) private var still
+    func body(content: Content) -> some View {
+        if #available(iOS 18.0, *), let space, !still { content.navigationTransition(.zoom(sourceID: id, in: space)) } else { content }
+    }
+}

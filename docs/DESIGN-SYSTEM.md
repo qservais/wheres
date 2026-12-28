@@ -52,6 +52,20 @@ Les commandes ont un air de famille : mêmes hauteurs, mêmes rayons, mêmes fil
 - **Exceptions** : seuls les commandes et les sélecteurs s'arrondissent. Photos, panneaux, feuilles et tickets gardent leurs bords nets. Le grain flottant ne fait pas partie du kit et ne change pas. L'ancien bouton rectangulaire (`.btn` et ses variantes) n'existe plus : `tests/unit/kit-seul.test.ts` échoue s'il revient dans `src/`. La liste « Que veux-tu signaler ? » reprend la ligne d'`ActionRow` en CSS global (`contrib.css`), parce que son formulaire est injecté dans d'autres pages.
 - **Nouvel écran** : on prend ces composants. S'il manque un état, on l'ajoute au composant et à la galerie, pas à la page.
 
+### Sur iPhone (V3)
+
+Le même kit, en SwiftUI : `mobile/ios/App/App/Design/`. Galerie des composants et de leurs états, en Debug : `-WCKit YES`.
+
+| Besoin | Nom |
+|---|---|
+| Couleurs, espacements, hauteurs | `T.cobalt`, `T.s4`, `T.tap`… Texte discret et filets se renforcent seuls en contraste accru |
+| Titres (Bowlby One) | `.poster`, `.lead`, `.section`, `.bar` ; le texte prend les styles du système, tout suit la taille de texte de l'iPhone |
+| Mouvement | `Motion.touch`, `.change`, `.morph`, sans rebond |
+| Vibration | `Haptic.choice` (un choix change), `.action` (une action part), `.success` (gain confirmé par le serveur) |
+| Commandes | `ActStyle`, `PressStyle`, `FilterChip`, `Seg`, `NavRow`, `SearchField`, `OpenLine` |
+| États | `StateMessage` (vide, erreur), `Waiting`, `OfflineBanner`, `Notice` |
+| Commande flottante | `.commandSurface(_:tint:)` : verre teinté de papier à partir d'iOS 26, aplat cerné de Cobalt avant et avec « Réduire la transparence ». Jamais sur du contenu |
+
 ## Mascotte
 
 Un grain de café bleu avec bras et jambes. On utilise les 30 poses du kit telles quelles. On ne change ni ses proportions, ni son trait, ni ses couleurs, et on n'invente pas de pose : une pose manquante se demande. Décorative, elle est ignorée des lecteurs d'écran et ne s'anime « en réussite » qu'après un vrai succès.

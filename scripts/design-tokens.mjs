@@ -11,7 +11,7 @@ export const OUTPUTS = {
   kotlin: 'mobile/android/app/src/main/java/coffee/wheres/app/ui/DesignTokens.kt',
 };
 
-/** Couleurs en 0xRRGGBB (UInt32), tailles en points (CGFloat). Sans SwiftUI, pour servir à l'app comme au widget. Le fichier n'est dans aucune cible Xcode tant que le chantier iOS ne l'y ajoute pas. */
+/** Couleurs en 0xRRGGBB (UInt32), tailles en points (CGFloat). Sans SwiftUI, pour servir à l'app comme au widget. Porte aussi les valeurs que l'app iPhone est seule à lire (`derived`, `motion`, `native`). */
 export const swift = (t) => `${HEAD(CMD)}
 import CoreGraphics
 
@@ -32,6 +32,16 @@ ${rows(t.space, (k, v) => `static let ${k}: CGFloat = ${v}`)}
 
     // Tailles de texte de base, en points (à passer par Dynamic Type).
 ${rows(t.text, (k, v) => `static let ${k}: CGFloat = ${v}`)}
+
+    // Valeurs dérivées de tokens.css (color-mix, filet).
+    static let paperLo: UInt32 = 0x${hex(t.derived['paper-lo'])}
+    static let hairlineAlpha: Double = ${t.derived['hairline-alpha']}
+
+    // Courbe de la maison : cubic-bezier.
+    static let easeOut: (x1: Double, y1: Double, x2: Double, y2: Double) = (${t.motion['ease-out'].join(', ')})
+
+    // Propres à l'app iPhone : tailles en points, durées (t…) en secondes.
+${rows(t.native, (k, v) => `static let ${k}: ${/^t[A-Z]/.test(k) ? 'Double' : 'CGFloat'} = ${v}`)}
 }
 `;
 

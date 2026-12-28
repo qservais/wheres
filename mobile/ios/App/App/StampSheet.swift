@@ -22,6 +22,7 @@ struct StampSheet: View {
     /// La réponse perdue portait sur un autre jour : c'est le journal du site qui dira si la visite y est.
     @State private var lostOtherDay = false
     @State private var sealed = false
+    @State private var tall: CGFloat = 0
 
     private var confirmOnly: Bool { noted || before.confirmed == false }
 
@@ -33,9 +34,10 @@ struct StampSheet: View {
                 if let ticket { done(ticket) } else if flow.phase == .done { known } else { choose }
             }
             .padding(.horizontal, T.s4).padding(.top, 28).padding(.bottom, 16)
+            .background { GeometryReader { g in Color.clear.onAppear { tall = g.size.height }.onChange(of: g.size.height) { tall = $0 } } }
         }
         .background(T.crema.ignoresSafeArea())
-        .presentationDetents([.medium, .large])
+        .presentationDetents(tall > 0 ? [.height(tall)] : [.medium]) // à la taille de ce qu'elle dit ; plus haut que l'écran, elle défile
         .presentationDragIndicator(.visible)
         .interactiveDismissDisabled(flow.busy) // pas de retour pendant l'envoi
         .onChange(of: flow.busy) { router.stampBusy = $0 }
@@ -55,7 +57,7 @@ struct StampSheet: View {
     @ViewBuilder private var choose: some View {
         VStack(alignment: .leading, spacing: 4) {
             SectionTitle(text: "Ma visite")
-            Text(cafe.shortName).font(.subheadline.weight(.semibold)).foregroundStyle(Kit.muted)
+            Text(cafe.shortName).font(.subheadline.weight(.semibold)).foregroundStyle(T.muted)
         }
         if confirmOnly { Label("Notée aujourd’hui", systemImage: "book.closed").font(.subheadline.bold()).foregroundStyle(T.cobalt) }
         if let message {
@@ -83,9 +85,9 @@ struct StampSheet: View {
             Button { confirm() } label: { Label("Confirmer sur place", systemImage: "location.fill") }.buttonStyle(ActStyle(main: true))
             if !confirmOnly { Button { note() } label: { Label("Noter ma visite", systemImage: "book.closed") }.buttonStyle(ActStyle()) }
         }
-        .disabled(flow.busy).opacity(flow.busy ? 0.5 : 1) // l'envoi est parti : les boutons se voient inactifs
+        .disabled(flow.busy) // l'envoi est parti : les boutons se voient inactifs (ActStyle)
         Text(Self.locationAllowed ? "Ta position est lue une fois, au clic, puis oubliée." : "La position se permet sur la page du café : « Confirmer sur place » t’y emmène.")
-            .font(.footnote).foregroundStyle(Kit.muted).fixedSize(horizontal: false, vertical: true)
+            .font(.footnote).foregroundStyle(T.muted).fixedSize(horizontal: false, vertical: true)
         if !confirmOnly { // une visite déjà notée aujourd'hui se confirme aujourd'hui
             DisclosureGroup {
                 // Le jour est celui de Bruxelles, comme au serveur, où que soit le téléphone.
@@ -136,7 +138,7 @@ struct StampSheet: View {
             message = nil
             router.webStale = true
             if !got.back { router.visitRecorded(confirmed: got.status == .confirmed) }
-            if got.fresh { UINotificationFeedbackGenerator().notificationOccurred(.success) } // rien de nouveau confirmé : ni vibration, ni cachet
+            if got.fresh { Haptic.success() } // rien de nouveau confirmé : ni vibration, ni cachet
             ticket = got
             UIAccessibility.post(notification: .screenChanged, argument: "\(got.title) \(got.text)") // un nouvel écran : VoiceOver s'y pose
             if reduceMotion { sealed = true } else { withAnimation(.spring(response: 0.4, dampingFraction: 1)) { sealed = true } }
@@ -247,21 +249,11 @@ struct NearbySheet: View {
                 VStack(spacing: 0) {
                     ForEach(near, id: \.cafe.id) { item in
                         Button { router.stamp(item.cafe) } label: { // la feuille du tampon remplace celle-ci (AppRouter.Sheet)
-                            HStack(spacing: 12) {
-                                VStack(alignment: .leading, spacing: 2) {
-                                    Text(item.cafe.shortName).font(.headline)
-                                    Text([item.cafe.branch, item.cafe.quartier].compactMap { $0 }.joined(separator: " · ")).font(.subheadline).foregroundStyle(Kit.muted)
-                                }
-                                .multilineTextAlignment(.leading)
-                                Spacer(minLength: 8)
-                                Text(Cafes.label(meters: item.meters)).font(.subheadline.bold().monospacedDigit())
-                                Image(systemName: "chevron.right").font(.footnote.bold()).accessibilityHidden(true)
-                            }
-                            .foregroundStyle(T.cobalt).frame(minHeight: T.rowH).contentShape(Rectangle())
+                            NavRow(title: item.cafe.shortName, detail: [item.cafe.branch, item.cafe.quartier].compactMap { $0 }.joined(separator: " · "),
+                                   value: Cafes.label(meters: item.meters), busy: router.opening == item.cafe.id)
                         }
                         .buttonStyle(.plain)
                         .accessibilityElement(children: .combine).accessibilityHint("Ouvre le tampon de ce café")
-                        Hairline()
                     }
                 }
                 Button("Un autre café") { dismiss(); router.stampPicker() }.buttonStyle(ActStyle())
@@ -287,6 +279,7 @@ extension AppRouter {
     /// Une demande de tampon commence : elle annule la précédente (un autre café touché entre-temps) et dit qu'elle attend.
     private func ask(_ text: String) -> Int {
         stampAsk += 1
+        opening = nil
         waiting = text
         UIAccessibility.post(notification: .announcement, argument: text)
         return stampAsk
@@ -295,6 +288,7 @@ extension AppRouter {
     private func answered(_ ask: Int) -> Bool {
         guard ask == stampAsk else { return false }
         waiting = nil
+        opening = nil
         return true
     }
 
@@ -318,9 +312,10 @@ extension AppRouter {
     /// connexion du site, puis retour et feuille rouverte (Stamp.path). La lecture se voit ; un autre café touché pendant qu'elle dure la
     /// remplace, et rien ne s'ouvre si l'écran a changé.
     func stamp(_ cafe: Cafe) {
-        Kit.impact()
+        Haptic.action()
         if case .stamp = sheet { return }
         let mine = ask("Un instant…"), at = place
+        opening = cafe.id
         Task {
             let day = Self.nativeStamp && cafe.status != "closed" ? await visitDay(cafeId: cafe.id) : nil
             guard answered(mine), at == place else { return }
@@ -342,7 +337,7 @@ extension AppRouter {
         json = await call(Self.dayScript, cafeId: cafeId)
         #endif
         guard let day = Stamp.Day(json) else { return nil }
-        if day.signedIn != signedIn { signedIn = day.signedIn }
+        learned(signedIn: day.signedIn)
         return day
     }
     private static let dayScript = """
@@ -381,13 +376,13 @@ extension AppRouter {
     /// puis la feuille s'ouvre si cette fiche est toujours l'écran du dessus et que le site y invite (Stamp.path).
     func reopenStamp(_ cafe: Cafe) {
         Task {
-            let until = Date().addingTimeInterval(10)
+            let at = place, until = Date().addingTimeInterval(10)
             var day: Stamp.Day?
             while day == nil, Date() < until {
                 day = await visitDay(cafeId: cafe.id)
                 if day == nil { try? await Task.sleep(nanoseconds: 400_000_000) }
             }
-            guard sheet == nil, path.last == .cafe(cafe.route), !showsWeb else { return }
+            guard sheet == nil, at == place else { return }
             guard let day else { return say("Le site ne répond pas encore. Touche « Tamponner » pour reprendre.") } // l'intention n'est pas perdue en silence
             if case .sheet = Stamp.path(native: Self.nativeStamp, closed: cafe.status == "closed", day: day) { sheet = .stamp(cafe, day) }
         }

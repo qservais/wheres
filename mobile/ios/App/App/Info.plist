@@ -88,6 +88,9 @@
 	<!-- Explorer et la fiche café en natif (NativeRoot.swift). À false, l'app démarre dans la webview seule, comme avant le lot natif. -->
 	<key>WCNativeExplorer</key>
 	<true/>
+	<!-- V3 : quatre onglets, une pile chacun (App/Shell/). À false, l'app démarre comme avant ce lot (NativeRoot.swift). -->
+	<key>WCShellV3</key>
+	<true/>
 	<!-- Tampon natif (StampSheet.swift). À false, « Tamponner » ouvre la fiche du site, comme avant ce lot. -->
 	<key>WCNativeStamp</key>
 	<true/>

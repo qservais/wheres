@@ -42,13 +42,32 @@
 		C0FFEE0000000000000000F7 /* TourActivity.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0FFEE0000000000000000F3 /* TourActivity.swift */; };
 		C0FFEE0000000000000000F9 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = C0FFEE0000000000000000F8 /* PrivacyInfo.xcprivacy */; };
 		C0FFEE2190000000000000D1 /* NativeRoot.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0FFEE2190000000000000E1 /* NativeRoot.swift */; };
-		C0FFEE2190000000000000D2 /* NativeKit.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0FFEE2190000000000000E2 /* NativeKit.swift */; };
 		C0FFEE2190000000000000D3 /* ExploreView.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0FFEE2190000000000000E3 /* ExploreView.swift */; };
 		C0FFEE2190000000000000D4 /* CafeView.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0FFEE2190000000000000E4 /* CafeView.swift */; };
 		C0FFEE2190000000000000D5 /* CafeGuide.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0FFEE2190000000000000E5 /* CafeGuide.swift */; };
 		C0FFEE2190000000000000D6 /* DesignTokens.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0FFEE2190000000000000E6 /* DesignTokens.swift */; };
 		C0FFEE2190000000000000D7 /* BowlbyOne-Regular.ttf in Resources */ = {isa = PBXBuildFile; fileRef = C0FFEE000000000000000016 /* BowlbyOne-Regular.ttf */; };
 		C0FFEE2190000000000000D8 /* StampSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0FFEE2190000000000000E8 /* StampSheet.swift */; };
+		C0FFEE2190000000000003D1 /* CafeMember.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0FFEE2190000000000003E1 /* CafeMember.swift */; };
+		C0FFEE219300000000000101 /* Controls.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0FFEE219300000000000001 /* Controls.swift */; };
+		C0FFEE219300000000000102 /* GrainScroll.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0FFEE219300000000000002 /* GrainScroll.swift */; };
+		C0FFEE219300000000000103 /* KitGallery.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0FFEE219300000000000003 /* KitGallery.swift */; };
+		C0FFEE219300000000000104 /* RemoteImage.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0FFEE219300000000000004 /* RemoteImage.swift */; };
+		C0FFEE219300000000000105 /* States.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0FFEE219300000000000005 /* States.swift */; };
+		C0FFEE219300000000000106 /* Surface.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0FFEE219300000000000006 /* Surface.swift */; };
+		C0FFEE219300000000000107 /* Tokens.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0FFEE219300000000000007 /* Tokens.swift */; };
+		C0FFEE219300000000000109 /* CafePicker.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0FFEE219300000000000009 /* CafePicker.swift */; };
+		C0FFEE21930000000000010A /* Dock.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0FFEE21930000000000000A /* Dock.swift */; };
+		C0FFEE21930000000000010B /* DockBar.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0FFEE21930000000000000B /* DockBar.swift */; };
+		C0FFEE21930000000000010C /* Router+Shell.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0FFEE21930000000000000C /* Router+Shell.swift */; };
+		C0FFEE21930000000000010D /* ShellView.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0FFEE21930000000000000D /* ShellView.swift */; };
+		C0FFEE21930000000000010E /* WebScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0FFEE21930000000000000E /* WebScreen.swift */; };
+		C0FFEE21930000000000010F /* WebStage.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0FFEE21930000000000000F /* WebStage.swift */; };
+		C0FFEE219300000000000111 /* CafeFeed.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0FFEE219300000000000011 /* CafeFeed.swift */; };
+		C0FFEE219300000000000112 /* FilterSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0FFEE219300000000000012 /* FilterSheet.swift */; };
+		C0FFEE219300000000000113 /* HomeView.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0FFEE219300000000000013 /* HomeView.swift */; };
+		C0FFEE219300000000000115 /* Nav.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0FFEE219300000000000015 /* Nav.swift */; };
+		C0FFEE219300000000000116 /* Feed.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0FFEE219300000000000016 /* Feed.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -119,12 +138,31 @@
 		C0FFEE0000000000000000F3 /* TourActivity.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "TourActivity.swift"; sourceTree = "<group>"; };
 		C0FFEE0000000000000000F8 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; lastKnownFileType = text.xml; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
 		C0FFEE2190000000000000E1 /* NativeRoot.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NativeRoot.swift; sourceTree = "<group>"; };
-		C0FFEE2190000000000000E2 /* NativeKit.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NativeKit.swift; sourceTree = "<group>"; };
 		C0FFEE2190000000000000E3 /* ExploreView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ExploreView.swift; sourceTree = "<group>"; };
 		C0FFEE2190000000000000E4 /* CafeView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CafeView.swift; sourceTree = "<group>"; };
 		C0FFEE2190000000000000E5 /* CafeGuide.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CafeGuide.swift; sourceTree = "<group>"; };
 		C0FFEE2190000000000000E6 /* DesignTokens.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DesignTokens.swift; sourceTree = "<group>"; };
 		C0FFEE2190000000000000E8 /* StampSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StampSheet.swift; sourceTree = "<group>"; };
+		C0FFEE2190000000000003E1 /* CafeMember.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CafeMember.swift; sourceTree = "<group>"; };
+		C0FFEE219300000000000001 /* Controls.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Controls.swift"; sourceTree = "<group>"; };
+		C0FFEE219300000000000002 /* GrainScroll.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "GrainScroll.swift"; sourceTree = "<group>"; };
+		C0FFEE219300000000000003 /* KitGallery.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "KitGallery.swift"; sourceTree = "<group>"; };
+		C0FFEE219300000000000004 /* RemoteImage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "RemoteImage.swift"; sourceTree = "<group>"; };
+		C0FFEE219300000000000005 /* States.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "States.swift"; sourceTree = "<group>"; };
+		C0FFEE219300000000000006 /* Surface.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Surface.swift"; sourceTree = "<group>"; };
+		C0FFEE219300000000000007 /* Tokens.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Tokens.swift"; sourceTree = "<group>"; };
+		C0FFEE219300000000000009 /* CafePicker.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "CafePicker.swift"; sourceTree = "<group>"; };
+		C0FFEE21930000000000000A /* Dock.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Dock.swift"; sourceTree = "<group>"; };
+		C0FFEE21930000000000000B /* DockBar.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "DockBar.swift"; sourceTree = "<group>"; };
+		C0FFEE21930000000000000C /* Router+Shell.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Router+Shell.swift"; sourceTree = "<group>"; };
+		C0FFEE21930000000000000D /* ShellView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "ShellView.swift"; sourceTree = "<group>"; };
+		C0FFEE21930000000000000E /* WebScreen.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "WebScreen.swift"; sourceTree = "<group>"; };
+		C0FFEE21930000000000000F /* WebStage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "WebStage.swift"; sourceTree = "<group>"; };
+		C0FFEE219300000000000011 /* CafeFeed.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "CafeFeed.swift"; sourceTree = "<group>"; };
+		C0FFEE219300000000000012 /* FilterSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "FilterSheet.swift"; sourceTree = "<group>"; };
+		C0FFEE219300000000000013 /* HomeView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "HomeView.swift"; sourceTree = "<group>"; };
+		C0FFEE219300000000000015 /* Nav.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Nav.swift"; sourceTree = "<group>"; };
+		C0FFEE219300000000000016 /* Feed.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Feed.swift"; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -153,6 +191,44 @@
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
+		C0FFEE219300000000000008 /* Design */ = {
+			isa = PBXGroup;
+			children = (
+				C0FFEE219300000000000001 /* Controls.swift */,
+				C0FFEE219300000000000002 /* GrainScroll.swift */,
+				C0FFEE219300000000000003 /* KitGallery.swift */,
+				C0FFEE219300000000000004 /* RemoteImage.swift */,
+				C0FFEE219300000000000005 /* States.swift */,
+				C0FFEE219300000000000006 /* Surface.swift */,
+				C0FFEE219300000000000007 /* Tokens.swift */,
+			);
+			path = Design;
+			sourceTree = "<group>";
+		};
+		C0FFEE219300000000000010 /* Shell */ = {
+			isa = PBXGroup;
+			children = (
+				C0FFEE219300000000000009 /* CafePicker.swift */,
+				C0FFEE21930000000000000A /* Dock.swift */,
+				C0FFEE21930000000000000B /* DockBar.swift */,
+				C0FFEE21930000000000000C /* Router+Shell.swift */,
+				C0FFEE21930000000000000D /* ShellView.swift */,
+				C0FFEE21930000000000000E /* WebScreen.swift */,
+				C0FFEE21930000000000000F /* WebStage.swift */,
+			);
+			path = Shell;
+			sourceTree = "<group>";
+		};
+		C0FFEE219300000000000014 /* Home */ = {
+			isa = PBXGroup;
+			children = (
+				C0FFEE219300000000000011 /* CafeFeed.swift */,
+				C0FFEE219300000000000012 /* FilterSheet.swift */,
+				C0FFEE219300000000000013 /* HomeView.swift */,
+			);
+			path = Home;
+			sourceTree = "<group>";
+		};
 		C0FFEE0000000000000000C5 /* Stickers */ = {
 			isa = PBXGroup;
 			children = (
@@ -187,6 +263,9 @@
 		504EC3061FED79650016851F /* App */ = {
 			isa = PBXGroup;
 			children = (
+				C0FFEE219300000000000008 /* Design */,
+				C0FFEE219300000000000010 /* Shell */,
+				C0FFEE219300000000000014 /* Home */,
 				9575E846302683BC004C1ED7 /* CapacitorView.swift */,
 				9575E844302683A6004C1ED7 /* App.swift */,
 				50379B222058CBB4000EE86E /* capacitor.config.json */,
@@ -198,9 +277,9 @@
 				C0FFEE0000000000000000F2 /* TourPlugin.swift */,
 				C0FFEE0000000000000000E2 /* LaunchIntro.swift */,
 				C0FFEE2190000000000000E8 /* StampSheet.swift */,
+				C0FFEE2190000000000003E1 /* CafeMember.swift */,
 				C0FFEE2190000000000000E4 /* CafeView.swift */,
 				C0FFEE2190000000000000E3 /* ExploreView.swift */,
-				C0FFEE2190000000000000E2 /* NativeKit.swift */,
 				C0FFEE2190000000000000E1 /* NativeRoot.swift */,
 				504EC30E1FED79650016851F /* Assets.xcassets */,
 				C0FFEE0000000000000000F8 /* PrivacyInfo.xcprivacy */,
@@ -218,6 +297,8 @@
 				C0FFEE000000000000000012 /* Cafes.swift */,
 				C0FFEE2190000000000000E6 /* DesignTokens.swift */,
 				C0FFEE2190000000000000E5 /* CafeGuide.swift */,
+				C0FFEE219300000000000015 /* Nav.swift */,
+				C0FFEE219300000000000016 /* Feed.swift */,
 				C0FFEE0000000000000000F1 /* CoffeeTour.swift */,
 				C0FFEE0000000000000000B2 /* StickerBook.swift */,
 				C0FFEE0000000000000000BA /* Extension.entitlements */,
@@ -401,12 +482,31 @@
 				C0FFEE0000000000000000F6 /* TourPlugin.swift in Sources */,
 				C0FFEE0000000000000000E1 /* LaunchIntro.swift in Sources */,
 				C0FFEE2190000000000000D8 /* StampSheet.swift in Sources */,
+				C0FFEE2190000000000003D1 /* CafeMember.swift in Sources */,
 				C0FFEE2190000000000000D6 /* DesignTokens.swift in Sources */,
 				C0FFEE2190000000000000D5 /* CafeGuide.swift in Sources */,
 				C0FFEE2190000000000000D4 /* CafeView.swift in Sources */,
 				C0FFEE2190000000000000D3 /* ExploreView.swift in Sources */,
-				C0FFEE2190000000000000D2 /* NativeKit.swift in Sources */,
 				C0FFEE2190000000000000D1 /* NativeRoot.swift in Sources */,
+				C0FFEE219300000000000101 /* Controls.swift in Sources */,
+				C0FFEE219300000000000102 /* GrainScroll.swift in Sources */,
+				C0FFEE219300000000000103 /* KitGallery.swift in Sources */,
+				C0FFEE219300000000000104 /* RemoteImage.swift in Sources */,
+				C0FFEE219300000000000105 /* States.swift in Sources */,
+				C0FFEE219300000000000106 /* Surface.swift in Sources */,
+				C0FFEE219300000000000107 /* Tokens.swift in Sources */,
+				C0FFEE219300000000000109 /* CafePicker.swift in Sources */,
+				C0FFEE21930000000000010A /* Dock.swift in Sources */,
+				C0FFEE21930000000000010B /* DockBar.swift in Sources */,
+				C0FFEE21930000000000010C /* Router+Shell.swift in Sources */,
+				C0FFEE21930000000000010D /* ShellView.swift in Sources */,
+				C0FFEE21930000000000010E /* WebScreen.swift in Sources */,
+				C0FFEE21930000000000010F /* WebStage.swift in Sources */,
+				C0FFEE219300000000000111 /* CafeFeed.swift in Sources */,
+				C0FFEE219300000000000112 /* FilterSheet.swift in Sources */,
+				C0FFEE219300000000000113 /* HomeView.swift in Sources */,
+				C0FFEE219300000000000115 /* Nav.swift in Sources */,
+				C0FFEE219300000000000116 /* Feed.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
