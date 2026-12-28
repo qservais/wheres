@@ -199,6 +199,8 @@ final class AppRouter: NSObject, ObservableObject, WKScriptMessageHandler {
     /// Le tampon attend une lecture (position, passage du jour) : elle se voit. `stampAsk` : la demande en cours ; une nouvelle l'annule.
     @Published var waiting: String?
     var stampAsk = 0
+    /// L'adresse demandée en dernier.
+    var routeAsk = 0
     /// L'export du compte est demandé : un second toucher attend.
     var exporting = false
     /// La feuille d'iOS qui tient la copie exportée.
@@ -844,7 +846,7 @@ extension AppRouter {
             case "aide": open(.help)
             case "presenter": shop.counter = arg.isEmpty ? nil : .init(id: arg) // comme « Présenter » sur un ticket
             case "relire": reread() // comme de retour dans l'app
-            case "echange": sheet = arg.isEmpty ? nil : .exchange(arg)
+            case "echange": if arg.isEmpty { sheet = nil } else { show(.exchange(arg)) }
             case "compte": if let screen = MeScreen(rawValue: arg) { open(screen) }
             case "retireapple": NotificationCenter.default.post(name: Self.appleRetired, object: nil)
             case "connexion": openLogin(.sheet(next: nil), follow: false)

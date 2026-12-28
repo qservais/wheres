@@ -27,9 +27,10 @@ extension AppRouter {
 
     func shellRoute(_ url: URL, fromWeb: Bool) {
         guard let path = SitePath.of(url) else { return }
+        routeAsk += 1
         if shop.counter != nil { // le comptoir couvre tout : il part d'abord, et ce qui est demandé ne reste pas dessous
             shop.counter = nil
-            return afterClose { self.shellRoute(url, fromWeb: fromWeb) }
+            return afterClose { [turn = routeAsk] in if turn == self.routeAsk { self.shellRoute(url, fromWeb: fromWeb) } } // un autre lien reçu entre-temps : le dernier gagne
         }
         if let login = LoginLink(path) { return openLogin(login, follow: true) }
         if let what = Writing(path) { return write(what) }

@@ -31,6 +31,7 @@ enum UIAccessibility { enum Notification { case screenChanged }; static func pos
     func show(_ s: Sheet) { sheet = s }
     /// L'écran se ferme : la suite attend `closed`.
     var closed: () -> Void = {}
+    var routeAsk = 0
     func afterClose(_ then: @escaping () -> Void) { closed = then }
     func say(_ s: String) { said.append(s) }
     func write(_ w: Writing, again: Bool = false) { written.append(w) }
@@ -75,6 +76,9 @@ enum UIAccessibility { enum Notification { case screenChanged }; static func pos
         let c = AppRouter(); c.shop.counter = "BON"; c.visit(SitePath.url("/fr/contribuer/"))
         precondition(c.shop.counter == nil && c.written.isEmpty, "rien ne se présente pendant que l'autre se ferme")
         c.closed(); precondition(c.written.count == 1, "la feuille demandée s'ouvre ensuite")
+
+        c.shop.counter = "BON"; c.visit(SitePath.url("/fr/contribuer/")); c.visit(SitePath.url("/fr/belgique/liege/essai/")); let here = c.nav; c.closed()
+        precondition(c.nav == here && c.written.count == 1, "deux liens coup sur coup : le premier n'arrive pas par-dessus le second")
 
         // Les cafés visités ne sont rendus qu'au membre qui les a demandés.
         r.reply = ["ids": ["A"]]
