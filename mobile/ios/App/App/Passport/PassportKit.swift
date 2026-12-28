@@ -209,7 +209,7 @@ struct MemberGate<Value: Equatable, Content: View>: View {
         case .waiting: Waiting(label: waiting).frame(height: 320)
         case .guest: GuestPassport()
         case .failed:
-            StateMessage(title: "Ton passeport ne répond pas", text: "Rien n’est perdu. Vérifie ta connexion, puis réessaie.", drawing: "Pluie") { Button("Réessayer", action: retry).buttonStyle(ActStyle()) }.padding(.top, T.s6)
+            Unavailable(retry: retry).padding(.top, T.s6)
         case .ready(let value):
             if heard.late { OfflineBanner(text: "Le site ne répond pas : voici ton passeport à la dernière lecture.").padding(.bottom, T.s4) }
             content(value)

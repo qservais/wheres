@@ -67,8 +67,8 @@ private struct Booklet<Cover: View, Inside: View>: View {
     @ViewBuilder let cover: Cover
     @ViewBuilder let inside: Inside
     @State private var open = false
-    /// Où le doigt tient la couverture, de 0 fermée à 1 ouverte. nil : personne ne la tient.
-    @State private var held: Double?
+    /// Où le doigt tient la couverture, de 0 fermée à 1 ouverte. nil : personne ne la tient, ou le défilement a repris la main.
+    @GestureState private var held: Double?
     @State private var wide: CGFloat = 1
     @State private var met = false
     @Environment(\.accessibilityReduceMotion) private var still
@@ -97,17 +97,18 @@ private struct Booklet<Cover: View, Inside: View>: View {
     private func turn() { Haptic.choice(); open.toggle() }
     /// On la tient : vers la gauche elle s'ouvre, vers la droite elle se referme. Lâchée, elle finit du côté où elle penche.
     private var hand: some Gesture {
-        DragGesture(minimumDistance: 16).onChanged { d in
-            guard !still, held != nil || abs(d.translation.width) > abs(d.translation.height) * 1.5 else { return }
+        DragGesture(minimumDistance: 16).updating($held) { d, held, _ in
+            guard !still, held != nil || sideways(d) else { return }
             held = min(1, max(0, (open ? 1 : 0) - d.translation.width / wide))
         }
         .onEnded { d in
-            guard held != nil else { return }
+            guard !still, sideways(d) else { return }
             let to = (open ? 1 : 0) - d.predictedEndTranslation.width / wide > 0.5
             if to != open { Haptic.choice() }
-            held = nil; open = to
+            open = to
         }
     }
+    private func sideways(_ d: DragGesture.Value) -> Bool { abs(d.translation.width) > abs(d.translation.height) * 1.5 }
     private static var seconds: Double {
         #if DEBUG
         0.75 * max(1, UserDefaults.standard.double(forKey: "WCLent"))
