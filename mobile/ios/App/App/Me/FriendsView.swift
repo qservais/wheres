@@ -129,7 +129,7 @@ struct FriendsView: View {
     private func stamp(_ seen: Friends.Seen) -> some View {
         Button { router.route(SitePath.url(seen.url), fromWeb: true) } label: {
             VStack(spacing: 2) {
-                CachetView(id: seen.url, day: nil, side: 72, undated: true).padding(.bottom, T.s1)
+                CachetView(undated: true, id: seen.url, day: nil, side: 72).padding(.bottom, T.s1)
                 Text(seen.name).font(.subheadline.bold()); Text(seen.week).font(.footnote).foregroundStyle(T.muted)
             }
             .foregroundStyle(T.cobalt).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity)

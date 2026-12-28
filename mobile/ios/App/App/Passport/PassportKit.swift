@@ -38,11 +38,11 @@ private struct CachetEdge: Shape {
 
 /// Le cachet d'un passage : son encre, sa forme, sa date. Une image : la date se lit à côté, et VoiceOver ne la répète pas.
 struct CachetView: View {
+    /// Le passage d'un ami : sa date ne se partage pas, l'emblème de la maison prend sa place.
+    var undated = false
     let id: String
     let day: String?
     let side: CGFloat
-    /// Le passage d'un ami : sa date ne se partage pas, l'emblème de la maison prend sa place.
-    var undated = false
     var body: some View {
         let c = Cachet(id), text = Jour.cachet(day), small = max(11, side * 0.135)
         ZStack {
