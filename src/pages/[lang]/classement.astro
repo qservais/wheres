@@ -4,12 +4,9 @@ import Base from '../../layouts/Base.astro';
 import Icon from '../../components/Icon.astro';
 import Seg from '../../components/Seg.astro';
 import { getDb } from '../../db/client';
-import { listCities } from '../../domain/cafes';
-import { leaderboard, monthStart, rankOf } from '../../domain/leaderboard';
+import { loadRanking } from '../../domain/member-page';
 import { isPublishedLang } from '../../lib/i18n';
 import { OG_ALT, ogImage } from '../../lib/og';
-import { eq } from 'drizzle-orm';
-import { cities as citiesT, user as users } from '../../db/schema';
 
 const { lang } = Astro.params;
 if (!isPublishedLang(lang)) return new Response(null, { status: 404 });
@@ -17,22 +14,14 @@ Astro.response.headers.set('cache-control', 'private, no-store');
 const db = getDb(env);
 const user = Astro.locals.user;
 
-const cities = await listCities(db);
-// Un onglet à la fois : « Ce mois-ci » (mois civil de Bruxelles) ou une ville, jamais les deux.
+// Un onglet à la fois : « Ce mois-ci » ou une ville.
 const mois = Astro.url.searchParams.get('periode') === 'mois';
-const villeSlug = Astro.url.searchParams.get('ville');
-const ville = mois ? undefined : cities.find((c) => c.slug === villeSlug);
-const cityId = ville ? (await db.select({ id: citiesT.id }).from(citiesT).where(eq(citiesT.slug, ville.slug)).get())?.id : undefined;
-const scope = { cityId, since: mois ? monthStart() : undefined };
-const [rows, me] = await Promise.all([leaderboard(db, scope), user ? rankOf(db, user.id, scope) : null]);
-const myHandle = user ? (await db.select({ h: users.handle }).from(users).where(eq(users.id, user.id)).get())?.h ?? null : null;
+const { cities, ville, rows, me, myHandle, next } = await loadRanking(db, user?.id, { month: mois, city: Astro.url.searchParams.get('ville') });
 const podium = rows.filter((r) => r.rank <= 3);
 const rest = rows.filter((r) => r.rank > 3);
 const base = `/${lang}/classement/`;
 const cafesLabel = (n: number) => `${n} café${n > 1 ? 's' : ''}`;
 const monthName = new Date().toLocaleDateString('fr-BE', { month: 'long', timeZone: 'Europe/Brussels' });
-// L'écart ne se dit qu'à un participant : hors classement, « passer devant » ne voudrait rien dire.
-const next = me?.rankingOptIn ? me.next : null;
 ---
 <Base lang={lang} title={ville ? `Classement de ${ville.nameFr}` : mois ? `Classement de ${monthName}` : 'Classement'} description="Les membres qui ont visité le plus de cafés, visites confirmées sur place." canonical={new URL(base, Astro.site).href} ogImage={ogImage('classement', OG_ALT.classement)} noindex={!!ville || mois}>
   <div class="lb">

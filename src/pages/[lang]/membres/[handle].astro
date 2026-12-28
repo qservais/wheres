@@ -6,34 +6,19 @@ import Base from '../../../layouts/Base.astro';
 import BadgeBoard from '../../../components/BadgeBoard.astro';
 import FriendAsk from '../../../components/FriendAsk.astro';
 import { getDb } from '../../../db/client';
-import { evaluateBadges } from '../../../domain/badges';
-import { listCities } from '../../../domain/cafes';
-import { crownsOf, publicProfile, rankOf } from '../../../domain/leaderboard';
-import { listBlocked, memberReviews } from '../../../domain/reviews';
-import { activeOffers } from '../../../domain/shop';
+import { loadMember } from '../../../domain/member-page';
 import { isPublishedLang } from '../../../lib/i18n';
-import { crownVisual, partnerStickerOf } from '../../../lib/stickers';
+import { crownVisual } from '../../../lib/stickers';
 
 const { lang, handle = '' } = Astro.params;
 if (!isPublishedLang(lang)) return new Response(null, { status: 404 });
 const db = getDb(env);
-const p = await publicProfile(db, handle);
-if (!p) return new Response(null, { status: 404 }); // profil privé ou inconnu : même réponse
-// Cache court : un profil repassé en privé (ou retiré du classement) disparaît en une minute au plus.
+const m = await loadMember(db, handle, Astro.locals.user?.id);
+if (!m) return new Response(null, { status: 404 }); // profil privé ou inconnu : même réponse
+// Cache court : un profil repassé en privé (ou retiré du classement) disparaît en une minute au plus (private, no-store pour un connecté).
 Astro.response.headers.set('cache-control', 'public, s-maxage=60');
-
-// Un membre bloqué par le visiteur : ses avis restent cachés ici aussi (réponse private, no-store pour un connecté).
-const viewer = Astro.locals.user;
-const blocked = viewer ? (await listBlocked(db, viewer.id)).some((b) => b.id === p.userId) : false;
-const [rank, evaluation, reviews, cities, crowns] = await Promise.all([rankOf(db, p.userId), evaluateBadges(db, p.userId, new Date(), { award: false }), blocked ? [] : memberReviews(db, p.userId, 20), listCities(db), crownsOf(db, p.userId)]);
-// Une lecture de plus seulement si une couronne est chez un café partenaire ; une offre en rupture reste une offre active.
-const partnerOffers = new Set(crowns.some((c) => partnerStickerOf(c.id)) ? (await activeOffers(db, new Date(), { soldOut: true })).map((o) => o.cafeId) : []);
+const { p, rank, evaluation, reviews, crowns, partnerOffers, confirmed, visas, pays } = m;
 const held = new Set(p.badges);
-const confirmed = p.stamps.filter((s) => s.confirmed);
-const visas = cities
-  .map((c) => ({ ...c, n: confirmed.filter((s) => s.citySlug === c.slug).length, done: p.citiesCompleted.includes(c.slug) }))
-  .filter((c) => c.n > 0);
-const pays = (citySlug: string) => cities.find((c) => c.slug === citySlug)?.countrySlug ?? 'belgique';
 const month = (d: Date) => d.toLocaleDateString('fr-BE', { month: 'long', year: 'numeric', timeZone: 'Europe/Brussels' });
 ---
 <Base lang={lang} title={`${p.handle}, membre`} description={`${p.handle} : ${p.confirmedCafes} cafés confirmés sur Where's Coffee?.`} canonical={new URL(`/${lang}/membres/${p.handle}/`, Astro.site).href} noindex>
@@ -45,7 +30,7 @@ const month = (d: Date) => d.toLocaleDateString('fr-BE', { month: 'long', year: 
           <h1>{p.handle}</h1>
         </div>
         <dl class="facts">
-          <div><dt>Rang</dt><dd>{(rank?.rankingOptIn && rank.rank) || '–'}</dd></div>
+          <div><dt>Rang</dt><dd>{rank || '–'}</dd></div>
           <div><dt>Cafés confirmés</dt><dd>{p.confirmedCafes}</dd></div>
           <div><dt>Stickers</dt><dd>{p.badges.length}</dd></div>
         </dl>

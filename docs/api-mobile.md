@@ -320,6 +320,34 @@ Envoi, `POST /api/contributions/`, en plus de `type`, `cafeId` et `cle` (8 à 64
 
 201 : créée. 200 : déjà reçue. 429 : trop d'envois (texte simple ou `{ error, message }`). 413 : plus de 9 Mo.
 
+### Membre et classement
+
+`GET /api/members/{pseudo}/` : la page publique d'un membre. 404 `{ "error": "not_found" }` si le profil est privé ou inconnu, sans distinguer. Un ami au profil privé n'a pas de page : son nombre de cafés et ses trois derniers tampons sont dans `GET /api/me/friends/`.
+
+`{ signedIn, handle, rank, cafes, stickerCount, friend, sees, crowns, visas, stickers, stamps, reviews }`. `rank` : `null` si le membre ne participe pas au classement. `friend` : `null` pour un invité, sinon `state` = `self`, `none`, `out` (demande envoyée), `in` (demande reçue, `id` pour y répondre), `friends` ou `blocked` (par qui lit ; l'inverse ne se voit jamais). `sees` : la phrase à montrer avant de demander. `crowns[].art` : `null` pour la tasse couronnée. `stamps` : les cafés confirmés, sans date. `reviews` : vingt au plus, vide si l'auteur est bloqué, `month` en AAAA-MM.
+
+Demander, accepter, bloquer : `POST /api/friends/`. **Lien d'invitation** : `shareUrl` de `GET /api/me/friends/`, c'est-à-dire la page publique du membre ; `null` tant que le profil est privé ou sans pseudo. `?ami=` n'est pas une invitation, c'est le retour d'une action sur le site.
+
+`GET /api/leaderboard/` : lisible sans compte. `?periode=mois` (mois civil de Bruxelles) ou `?ville=liege`, jamais les deux ; une ville inconnue rend le classement global. `{ signedIn, "period": "all", "city": null, "cities": [{ slug, name }], "rows": [{ rank, handle, cafes, woffees, url, me }], "me": { rank, cafes, woffees, rankingOptIn, url, "next": { handle, cafes, passes } } }`. `me` : `null` pour un invité. Sans participation, `rank` est son rang, que lui seul lit, et `next` vaut `null`. `passes` : ces cafés suffisent pour passer devant ; sinon ils le rejoignent.
+
+### Connexion
+
+Les routes de Better Auth suffisent, aucune n'est à écrire. JSON dans les deux sens. Chaque réponse réussie pose le cookie de session (`__Secure-better-auth.session_token`, trente jours) : l'app le garde dans le magasin de cookies de ses requêtes, et le partage avec la webview tant qu'il en reste une. Toujours envoyer `Origin: https://wheres.coffee` : sans lui, un envoi qui porte un cookie est refusé (403).
+
+| Geste | Route | Corps |
+|---|---|---|
+| Apple | `POST /api/auth/sign-in/social` | `{ "provider": "apple", "idToken": { "token": "…", "nonce": "…", "user": { "name": { "firstName": "…", "lastName": "…" } } } }`. `nonce` : la valeur en clair ; Apple reçoit son SHA-256 en hexadécimal. Le nom ne vient qu'à la première connexion |
+| Google | `POST /api/auth/sign-in/social` | `{ "provider": "google", "idToken": { "token": "…", "nonce": "…" } }`, jeton demandé avec l'identifiant iOS (`GOOGLE_IOS_CLIENT_ID`, `src/lib/app.ts`) |
+| Recevoir un code | `POST /api/auth/email-otp/send-verification-otp` | `{ "email": "…", "type": "sign-in" }` |
+| Donner le code | `POST /api/auth/sign-in/email-otp` | `{ "email": "…", "otp": "123456" }` ; refus : `code` = `INVALID_OTP`, `OTP_EXPIRED` ou `TOO_MANY_ATTEMPTS` |
+| Recevoir un lien | `POST /api/auth/sign-in/magic-link` | `{ "email": "…", "callbackURL": "/fr/profil/" }` |
+| Session en cours | `GET /api/auth/get-session` | `null` sans session. Pour savoir qui est là, préférer `GET /api/me/`, qui dit une panne |
+| Se déconnecter | `POST /api/auth/sign-out` | `{}` |
+
+Code : dix minutes, trois essais. Lien : quinze minutes, une fois. Lien universel : il ouvre l'app sur `/api/auth/magic-link/verify?token=…` ; l'app fait elle-même ce `GET` avec ses cookies, la session arrive dans la réponse (302 vers `callbackURL`, ou `errorCallbackURL` avec `?error=`). Si iOS l'ouvre dans le navigateur, c'est là que la personne est connectée : le code reste le chemin le plus sûr. 429 : quinze essais par minute et par adresse IP. Cinq e-mails par heure et par adresse : au-delà la réponse reste celle d'un envoi réussi, rien ne part. L'app écrit donc « Si rien n'arrive, réessaie plus tard ».
+
+Déjà dans l'app : `mobile/ios/App/App/SignInPlugin.swift` ouvre les fenêtres d'Apple et de Google et rend le jeton et le nonce ; `App.entitlements` porte « Se connecter avec Apple » et le domaine `applinks:wheres.coffee` ; l'identifiant est `coffee.wheres.app`. Supprimer son compte et décider dans la Gestion demandent une connexion de moins de 24 h.
+
 ## Carte
 
 `/api/cafes.json` suffit pour les points, les filtres, l'état d'ouverture, la photo et la distance (calculée sur l'appareil). Il n'y manque que ce qui dépend du membre : « déjà visité » vient de `cafes` dans `GET /api/me/journal/`. Le point important d'une photo recadrée (`focal`) n'est pas exposé : l'app centre l'image.
