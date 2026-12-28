@@ -112,6 +112,11 @@ describe('woffees des visites', () => {
     const res = await postVisit(apiCtx(new Request('https://wheres.coffee/api/visits/', { method: 'POST', body: fd, headers: { accept: 'application/json' } }), user));
     const body = await res.json() as { woffees: number; confirmed: boolean; visit: { id: string } };
     expect(body).toMatchObject({ woffees: R.declaredVisit + R.badge, confirmed: false });
+    // De quoi coller les stickers sans relire le passeport : exactement les nouveaux, nommés et dessinés.
+    const gained = body as unknown as { newBadges: string[]; stickers: { id: string; name: string; art: string | null }[] };
+    expect(gained.newBadges).toContain('first-sip');
+    expect(gained.stickers.map((x) => x.id)).toEqual(gained.newBadges);
+    expect(gained.stickers.every((x) => x.name && /\.png$/.test(x.art ?? ''))).toBe(true);
     // « Et maintenant ? » : l'objectif le plus proche, calculé après la visite (1/5 du palier Bronze), avec les cafés qui comptent.
     expect(body).toMatchObject({ ticket: { status: 'declared', next: { text: 'Plus que 4 cafés à Liège pour décrocher le sticker Bronze\u00a0!', href: '/fr/belgique/liege/?nonvisites=1#toutes', cta: 'Voir les cafés qui comptent' } } });
 
