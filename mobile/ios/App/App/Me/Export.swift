@@ -7,6 +7,11 @@ extension AppRouter {
     /// Au lancement aussi : l'app a pu s'arrêter feuille ouverte.
     static func dropExport() { try? FileManager.default.removeItem(at: exported) }
 
+    /// Retour au premier plan : sans feuille ouverte, plus rien ne se sert de la copie.
+    func tidyExport() { if exportSheet == nil, !exporting { Self.dropExport() } }
+    /// Le membre part : sa feuille et sa copie aussi.
+    func closeExport() { exportSheet?.dismiss(animated: true); Self.dropExport() }
+
     func exportData() {
         guard !exporting else { return }
         exporting = true
@@ -26,6 +31,8 @@ extension AppRouter {
             let sheet = UIActivityViewController(activityItems: [Self.exported], applicationActivities: nil)
             sheet.completionWithItemsHandler = { action, done, _, _ in if done || action == nil { Self.dropExport() } } // une action annulée laisse la feuille ouverte : la copie sert encore
             top.present(sheet, animated: true)
+            exportSheet = sheet.presentingViewController == nil ? nil : sheet
+            if exportSheet == nil { Self.dropExport(); say("Impossible pour le moment. Réessaie.") }
         }
     }
 }

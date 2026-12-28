@@ -62,7 +62,7 @@ struct ShellView: View {
         }
         .task { await router.watchApple() }
         .onChange(of: phase) { now in // iOS 16 : la forme à un paramètre est la seule disponible
-            if now == .active { router.activeAt = Date(); router.passport.outdated(); router.reminders.keep() } else { router.keep(top: router.store.cafes.isEmpty ? nil : rows.note()) }
+            if now == .active { router.activeAt = Date(); router.passport.outdated(); router.reminders.keep(); router.tidyExport() } else { router.keep(top: router.store.cafes.isEmpty ? nil : rows.note()) }
         }
         .onReceive(router.$nav) { _ in rows.note() } // avant que l'écran change : ensuite Accueil n'est plus dans la fenêtre
         .onReceive(router.store.$phase) { if $0 != .loading { LaunchIntro.shared.ready() } }
@@ -218,12 +218,14 @@ struct RootActions: View {
         .buttonStyle(PressStyle()).fixedSize()
     }
 
-    /// L'initiale du membre dès que le site la donne, sinon la casquette de la maison.
+    /// L'initiale du membre dès que le site la donne, sinon une silhouette.
     @ViewBuilder private var avatar: some View {
         if let initial = router.initial {
             Text(initial).font(.subheadline.bold()).foregroundStyle(T.crema).frame(width: 28, height: 28).background(Circle().fill(T.cobalt))
                 .frame(minWidth: Surface.plain ? T.tap : 32, minHeight: T.tap).modifier(BarDisc()).contentShape(Rectangle())
-        } else { BarIcon("NavProfile") }
+        } else { // une silhouette : dessinée seule, la casquette se lisait comme une cloche
+            Image(systemName: "person.crop.circle").resizable().scaledToFit().frame(width: 25, height: 25).foregroundStyle(T.cobalt).frame(minWidth: Surface.plain ? T.tap : 32, minHeight: T.tap).modifier(BarDisc()).contentShape(Rectangle())
+        }
     }
 }
 

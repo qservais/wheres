@@ -88,7 +88,7 @@ final class AppRouter: NSObject, ObservableObject, WKScriptMessageHandler {
         let gone = next.learn(signedIn: signedIn, who: who)
         if next != account { account = next }
         if next.signedIn == false { if woffees != nil { woffees = nil }; if initial != nil { initial = nil } }
-        if gone { forgetMember() }
+        if gone { closeExport(); forgetMember() }
     }
     /// Une seule source par café (CafeMember) : deux fiches ouvertes du même café disent toujours la même chose.
     private var members: [CafeRoute: CafeMember] = [:]
@@ -148,9 +148,11 @@ final class AppRouter: NSObject, ObservableObject, WKScriptMessageHandler {
     /// Le tampon attend une lecture (position, passage du jour) : elle se voit. `stampAsk` : la demande en cours ; une nouvelle l'annule.
     @Published var waiting: String?
     var stampAsk = 0
-    /// Un envoi de visite est en cours : un lien reçu ne ferme pas sa feuille.
     /// L'export du compte est demandé : un second toucher attend.
     var exporting = false
+    /// La feuille d'iOS qui tient la copie exportée.
+    weak var exportSheet: UIViewController?
+    /// Un envoi de visite est en cours : un lien reçu ne ferme pas sa feuille.
     var stampBusy = false
     /// L'app a écrit sur le site (visite, cœur, signet) : la page que montre la webview date d'avant, `show` la recharge.
     var webStale = false {
