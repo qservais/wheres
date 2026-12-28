@@ -57,7 +57,10 @@ import ImageIO
     static func passees() {
         var p = PastDraft(picks: ["01B": "2025-03", "01A": ""], unsure: true)
         precondition(p.items == [["cafeId": "01A"], ["cafeId": "01B", "visitedOn": "2025-03"]])
-        precondition(p.settle(now: ["01A", "01Z"]) == 1 && p == PastDraft(picks: ["01B": "2025-03"], unsure: true) && p.settle(now: ["01A"]) == 0, "ce qui est arrivé ne repart pas")
+        let key = p.key
+        precondition(p.settle(now: ["01A", "01Z"]) == 1 && p.picks == ["01B": "2025-03"] && p.unsure && p.settle(now: ["01A"]) == 0, "ce qui est arrivé ne repart pas")
+        p.unsure = false; p.picks["01B"] = "2025-03"; precondition(p.key == key, "le même envoi garde sa clé")
+        p.picks["01B"] = ""; let dated = p.key; p.picks["01C"] = ""; precondition(Set([key, dated, p.key]).count == 3, "une date ou un café change : un autre envoi")
         precondition(PastDraft.months(year: 2026, today: "2026-03-09") == ["2026-01", "2026-02", "2026-03"])
     }
 

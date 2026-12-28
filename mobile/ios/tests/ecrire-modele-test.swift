@@ -81,6 +81,31 @@ func ok(_ body: [String: Any]) -> SiteAnswer { SiteAnswer(status: 200, body: bod
         added = await m.fill("liege"); precondition(added?.cafes == 2 && r.posts.count == 1 && m.drafts.past["liege"]?.picks.isEmpty == true, "arrivés : jamais renvoyés")
         m.drafts.past["liege"] = PastDraft(picks: ["01C": ""]); r.answers = [ok(["added": 1, "woffees": 10])]
         added = await m.fill("liege"); precondition(added == .init(cafes: 1, woffees: 10) && r.posts.last!.json.contains("01C"))
+        await cles(book)
+    }
+
+    /// La clé d'envoi des visites passées, telle qu'elle part.
+    @MainActor static func cles(_ book: ([String]) -> SiteAnswer) async {
+        let r = AppRouter(), m = r.write, all = "/api/me/journal/"
+        let sent = { (try! JSONSerialization.jsonObject(with: Data(r.posts.last!.json.utf8)) as! [String: Any])["cle"] as! String }
+        m.drafts.past["liege"] = PastDraft(picks: ["01A": ""])
+        r.reads[all] = book([]); r.answers = [nil]
+        var added = await m.fill("liege"); let first = sent()
+        precondition(added == nil && first.range(of: "^[A-Za-z0-9_-]{8,64}$", options: .regularExpression) != nil && m.drafts.past["liege"]?.key == first)
+        r.answers = [ok(["added": 0, "woffees": 0])]
+        added = await m.fill("liege"); precondition(added == .init(cafes: 0, woffees: 0) && r.posts.count == 2 && sent() == first && m.drafts.past["liege"] == nil, "réponse perdue : la même clé repart, 0 veut dire déjà au passeport")
+        m.drafts.past["liege"] = PastDraft(picks: ["01B": "2025-03"]); r.answers = [nil]
+        added = await m.fill("liege"); let lost = sent()
+        m.drafts.past["liege"]?.picks["01B"] = "2025-04"; r.answers = [ok(["added": 1, "woffees": 5])]
+        added = await m.fill("liege"); precondition(added?.cafes == 1 && r.posts.count == 4 && sent() != lost && r.posts.last!.json.contains("2025-04"), "date corrigée : un autre envoi")
+        // Session perdue, un autre membre se connecte : ni la liste ni la clé ne le suivent, ni ne reviennent.
+        m.drafts.past["liege"] = PastDraft(picks: ["01C": ""]); r.answers = [SiteAnswer(status: 401)]
+        added = await m.fill("liege"); let his = sent()
+        precondition(added == nil && m.drafts == .init())
+        r.back(as: "B"); precondition(m.drafts.past.isEmpty)
+        m.drafts.past["liege"] = PastDraft(picks: ["01C": ""]); r.answers = [ok(["added": 1])]
+        added = await m.fill("liege"); precondition(added?.cafes == 1 && sent() != his, "la même liste chez un autre membre : une autre clé")
+        r.back(as: "A"); precondition(m.drafts.past.isEmpty)
     }
 
     @MainActor static func proposition() async {

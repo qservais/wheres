@@ -130,15 +130,19 @@ struct ReviewDraft: Equatable {
 
 struct PastDraft: Equatable {
     static let max = 60
+    init(picks: [String: String] = [:], unsure: Bool = false) { self.picks = picks; self.unsure = unsure }
     /// Café coché, et son mois (« 2025-03 ») ; vide : « Je ne sais plus ».
-    var picks: [String: String] = [:]
+    var picks: [String: String] = [:] { didSet { if picks != oldValue { key = UUID().uuidString } } }
+    /// `cle` : le site ne compte pas deux fois un même envoi. Une liste ou une date changée est un autre envoi.
+    private(set) var key = UUID().uuidString
     /// Un envoi n'a pas eu de réponse : on relit le passeport avant d'en refaire un. Un souvenir sans date renvoyé un autre jour compterait double.
     var unsure = false
     var items: [[String: String]] { picks.sorted { $0.key < $1.key }.map { $0.value.isEmpty ? ["cafeId": $0.key] : ["cafeId": $0.key, "visitedOn": $0.value] } }
     /// Relu : un café déjà au passeport ne se coche pas, donc un café coché qui s'y trouve vient d'arriver. Il ne repart pas. Rend leur nombre.
     mutating func settle(now: Set<String>) -> Int {
-        let landed = picks.keys.filter(now.contains)
+        let landed = picks.keys.filter(now.contains), sent = key
         landed.forEach { picks[$0] = nil }
+        key = sent // ce qui reste appartient au même envoi, qui peut encore arriver
         return landed.count
     }
     static func months(year: Int, today: String) -> [String] { (1...12).map { String(format: "%04d-%02d", year, $0) }.filter { $0 <= today.prefix(7) } }

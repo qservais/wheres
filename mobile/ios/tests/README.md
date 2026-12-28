@@ -133,7 +133,7 @@ Attendu : `club, textes, gérant et Gestion : ok`. Le contrat est dans `docs/api
 
 ### Écrire (`App/Write/`)
 
-Avec le faux site, à rejouer après toute retouche : `muet` (réponse perdue : l'app relit, jamais deux envois), `refus`, `panne`, `invite` (la connexion s'ouvre, puis la feuille revient avec son brouillon), `gerant` (répondre), `semblable` (café ressemblant), `ferme`, `neuf` (pas encore le droit de donner un avis), `ancien` (site sans ces lectures). Pilote : `avis:<id du café>`, `ecrire:/fr/contribuer/?cafe=<id>`, `ecrire:/fr/contribuer/`, `ecrire:/fr/passport/journal/?passage=01DEMO03`.
+Avec le faux site, à rejouer après toute retouche : `muet` (réponse perdue : l'app relit, jamais deux envois ; les visites passées repartent avec la même `cle`, que le site ne compte qu'une fois), `refus`, `panne`, `invite` (la connexion s'ouvre, puis la feuille revient avec son brouillon), `gerant` (répondre), `semblable` (café ressemblant), `ferme`, `neuf` (pas encore le droit de donner un avis), `ancien` (site sans ces lectures). Pilote : `avis:<id du café>`, `ecrire:/fr/contribuer/?cafe=<id>`, `ecrire:/fr/contribuer/`, `ecrire:/fr/passport/journal/?passage=01DEMO03`.
 
 ### Le compte et la connexion (`App/Account/`)
 

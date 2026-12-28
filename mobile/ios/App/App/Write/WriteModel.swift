@@ -203,6 +203,7 @@ final class WriteModel: ObservableObject {
 
     /// Ce qui est déjà au passeport n'est plus à envoyer.
     @discardableResult func settle(_ city: String, _ now: Set<String>) -> Int { drafts.past[city]?.settle(now: now) ?? 0 }
+    /// `cafes` à 0 : tout était déjà au passeport.
     struct Added: Equatable { let cafes: Int, woffees: Int? }
     func fill(_ city: String) async -> Added? {
         var added: Added?
@@ -213,11 +214,11 @@ final class WriteModel: ObservableObject {
                 drafts.past[city]?.unsure = false
                 if n > 0 { added = Added(cafes: n, woffees: nil); return .done }
             }
-            guard let items = drafts.past[city]?.items, !items.isEmpty, let data = try? JSONSerialization.data(withJSONObject: ["items": items]) else { return .done }
+            guard let draft = drafts.past[city], !draft.picks.isEmpty, let data = try? JSONSerialization.data(withJSONObject: ["cle": draft.key, "items": draft.items]) else { return .done }
             let r = await send("/api/visits/past/", json: String(decoding: data, as: UTF8.self))
             switch r.verdict {
             case .done:
-                added = Added(cafes: r.body["added"] as? Int ?? items.count, woffees: r.body["woffees"] as? Int)
+                added = Added(cafes: r.body["added"] as? Int ?? draft.picks.count, woffees: r.body["woffees"] as? Int)
                 drafts.past[city] = nil
             case .lost:
                 drafts.past[city]?.unsure = true

@@ -4,12 +4,12 @@ Scénarios : muet (l'écriture a lieu, sa réponse n'arrive jamais), refus (tout
 répondre aux avis), semblable (un nouveau café ressemble à un autre : 409, puis accepté avec `autre=oui`), ferme (café fermé pour un temps),
 ancien (le site d'avant : pas de `form`, la date redirige vers une page).
 """
-import json, pathlib, time, urllib.parse
+import json, pathlib, re, time, urllib.parse
 import faux_passeport
 
 # Le troisième avis de la fiche de test (01AVISC) vient d'un auteur bloqué : il manque toujours.
 AVIS = ("01AVISA", "01AVISB", "01AVISD", "01AVISE")
-reviews, keys, replies, blocked = {}, {}, {}, set()
+reviews, keys, replies, blocked, past = {}, {}, {}, set(), set()  # past : (cle, café) déjà comptés
 proposals = []  # la liste de faux-site.py
 DRINKS = {"espresso": "Espresso", "filtre": "Café filtre", "cappuccino": "Cappuccino", "flat-white": "Flat white", "latte": "Latte", "matcha": "Matcha", "chai": "Chai", "the": "Thé", "autre": "Autre"}
 KINDS = ["hours", "exception", "closure", "address", "attribute", "photo", "other"]
@@ -116,6 +116,11 @@ def act(p, fields, f, s):
         items = f["json"].get("items", [])
         if no or not 0 < len(items) <= 60:
             return 422, {"error": "60 cafés au plus par envoi"}
+        cle = f["json"].get("cle")
+        if cle is not None and not re.fullmatch(r"[A-Za-z0-9_-]{8,64}", str(cle)):
+            return 422, "Clé d’envoi invalide".encode()
+        items = [i for i in items if (cle, i["cafeId"]) not in past]
+        past.update((cle, i["cafeId"]) for i in items if cle)
         faux_passeport.added.update({i["cafeId"]: i.get("visitedOn") for i in items})
         return 200, {"added": len(items), "woffees": 5 * len(items), "newBadges": [], "stickers": [], "completedCities": []}
     known = next((v for v in faux_passeport.visits() if v["id"] == p[2]), None)

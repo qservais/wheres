@@ -170,7 +170,7 @@ struct FillScreen: View {
             if let now = await model.visited() { model.settle(city, now); had = now }
         }
     }
-    private func said(_ a: WriteModel.Added) -> String { "\(plural(a.cafes, "café ajouté", "cafés ajoutés")) à ton passeport." + (a.woffees.map { $0 > 0 ? " +\(plural($0, "woffee", "woffees"))." : "" } ?? "") }
+    private func said(_ a: WriteModel.Added) -> String { (a.cafes == 0 ? "Déjà au passeport, rien n’est compté deux fois." : "\(plural(a.cafes, "café ajouté", "cafés ajoutés")) à ton passeport.") + (a.woffees.map { $0 > 0 ? " +\(plural($0, "woffee", "woffees"))." : "" } ?? "") }
 
     @ViewBuilder private func list(_ had: Set<String>) -> some View {
         let key = { (s: String) in s.folding(options: [.diacriticInsensitive, .caseInsensitive], locale: Locale(identifier: "fr_BE")) }
